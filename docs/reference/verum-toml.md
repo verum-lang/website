@@ -88,11 +88,27 @@ when a version is present; publication does not rewrite them. An explicit
 `"*"` is accepted, while a missing version is an error. See
 [Cog packages](/docs/tooling/cog-packages#dependencies).
 
-Version specifiers follow SemVer:
+### Version requirements
+
+Source publication uses Cargo-compatible requirement syntax:
+
 - `"1.4"` — `^1.4` (`>= 1.4.0, < 2.0.0`).
 - `"=1.4.2"` — exactly 1.4.2.
 - `"~1.4.2"` — `>= 1.4.2, < 1.5.0`.
-- `">=1.4, <2.0"` — explicit range.
+- `">=1.4, <2.0"` — both comparators must match.
+- `"0"` or `"^0"` — stable `0.x` versions; `"^0.0"` narrows this to stable `0.0.x`.
+
+Use commas between comparators. ASCII spaces around operators are allowed,
+including `">= 1.4, < 2.0"`; `||` alternatives and whitespace-only conjunctions
+such as `">=1.4 <2.0"` are refused. A requirement has at most 32 comparators.
+An explicit `"*"` is allowed on its own; empty text is an error.
+
+Prereleases require an explicit prerelease operand with the same
+major/minor/patch triple, and all comparisons must still match. Build metadata
+does not affect matching. The standard library exposes this grammar through
+[`parse_cargo`](/docs/stdlib/base#semver_constraint--version-requirements);
+`parse_extended` and its `parse` alias also accept expressions that cannot be
+published as dependency requirements.
 
 ## `[features]`
 
