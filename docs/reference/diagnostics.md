@@ -161,26 +161,30 @@ followed (`pre_release` vs `prerelease`, `peer_addr` vs `peer`).
 | `E203` | module not found | **no** — see below |
 | `E204` | circular constant dependency | yes |
 
-:::warning Three of these four never fire
-only `E201` has an emit site. `E200`, `E202` and
-`E203` are registry entries that nothing produces, and the conditions
-they name are reported by the **type** codes instead:
+:::note Module lookup diagnostics
+`E200` and `E203` are registered codes without emit sites. Missing imports
+and modules are reported by **type** diagnostics instead:
 
 ```verum
 mount core.zzz.nothing;                      // error<E402>: module `core.zzz` not found
 mount core.collections.list.{NoSuchSymbol};  // error<E401>: cannot find `NoSuchSymbol` in module …
 ```
 
-So a reader who meets "module not found" and looks up `E203` finds a
-code the compiler will never show them, while the one they did see —
-`E402` — is filed under Type below, described as "module not found;
-also `Send` not implemented, and …". One code, several jobs.
-
-`E202` fires for nothing because import privacy is not enforced at all:
-the five-level visibility table in
-[language/modules](/docs/language/modules) is documentation of an
-intent, not of a check.
+Use the code shown in the diagnostic: a missing symbol is reported as
+`E401`, and a missing module as `E402`.
 :::
+
+`E202` reports visibility violations. Record-field reads, writes, field
+patterns and construction use the field's declared policy and module owner.
+For private fields, use the record's public factory or accessor methods;
+exporting the type does not export its fields. See
+[record field visibility](/docs/language/types#field-visibility).
+
+An absent archived field policy is unknown, even if a coarse archive flag
+marks the field public. If the diagnostic asks to rebuild the declaring cog,
+follow the [archive compatibility guidance](/docs/architecture/vbc-bytecode#archive-compatibility-and-field-visibility).
+Import availability has separate
+[limitations](/docs/language/modules#visibility).
 
 ## Memory — `E3xx`
 

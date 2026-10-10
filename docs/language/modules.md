@@ -125,12 +125,12 @@ does that.
 
 ## Visibility
 
-Visibility modifiers apply to individual declarations. `public` and `pub`
-are equivalent spellings; an unmarked declaration is private. The grammar also
-accepts restricted public forms, `internal`, `protected` and explicit `private`.
+Visibility modifiers apply to declarations and record fields. `public` and
+`pub` are equivalent spellings; an unmarked declaration or field is private.
+The grammar also accepts restricted public forms, `internal`, `protected`
+and explicit `private`.
 
-The current module access checker applies these rules when an exported item
-reaches it:
+The module access checker uses these rules:
 
 | Modifier | Rule in the module access checker |
 |----------|-----------------------------------|
@@ -152,9 +152,17 @@ this check. See the
 [declaration model](https://github.com/verum-lang/verum/blob/main/crates/verum_ast/src/decl.rs)
 and [`VisibilityChecker`](https://github.com/verum-lang/verum/blob/main/crates/verum_modules/src/visibility.rs).
 
+Importing a type and accessing its fields are separate operations. Record
+fields keep their declaring module and policy when the receiver is returned
+by a factory or reached through a type or module alias. An alias changes the
+spelling, not access permissions. A declaring-relative `pub(in path)` scope
+is resolved from the field's declaring module, not the importing module or
+archive bundle. See [record field visibility](/docs/language/types#field-visibility).
+
 :::caution Import visibility is not uniform across compiler paths
 
-The access rules above apply only after an item reaches an export table.
+Imported-item checks require the item to reach an export table. This is
+separate from record-field checks against the original declaration.
 Ordinary source export extraction includes unrestricted `public` declarations
 only. It omits restricted forms such as `pub(cog)`, `pub(super)` and
 `pub(in path)`, as well as private, `internal` and `protected` declarations.

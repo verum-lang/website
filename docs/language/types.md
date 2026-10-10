@@ -73,10 +73,7 @@ let bad = Point { x: 1.0 };
 
 That holds wherever the literal appears and however its head is spelled —
 `Point { … }`, `Self { … }` inside an `implement` block, a `let` with or
-without a type annotation, a function's return position. It held only
-*sometimes* until recently: an annotated binding and every `Self { … }`
-were accepted with fields missing, and the omitted slot then read back as
-a value of the wrong type — a field declared `Int` printing `0.0`.
+without a type annotation, a function's return position.
 
 Struct update fills the rest from a base, and is the one form that may
 name a subset:
@@ -84,6 +81,30 @@ name a subset:
 ```verum
 let p2 = Point { x: 3.0, ..p };    // same y as p
 ```
+
+### Field visibility
+
+Exporting a record type does not export its fields. Each field has its own
+[visibility](/docs/language/modules#visibility); an unmarked field is private
+to its declaring module. Declare a field `public` when it is part of the
+public data API. Otherwise, expose public factory or accessor methods.
+The examples above access fields within their declaring module.
+
+Reading, writing or binding a field in a pattern requires access to that
+field. Constructing a record requires access to every declared field,
+including fields supplied by defaults or `..base`. Owning a record value
+does not grant access to its private fields. Passing or borrowing it as its
+original named type does not require access to those fields.
+
+A conversion to a closed structural record type cannot expose private
+fields. Converting a structural record to a named record must also respect
+the destination's construction permissions. Matching field names and types
+do not grant access. Conversions involving accessible fields remain subject
+to the normal type compatibility rules.
+
+Type aliases and module aliases retain the field's declaring owner. For an
+archived type, missing field policy cannot authorize external access; see
+[archive compatibility and field visibility](/docs/architecture/vbc-bytecode#archive-compatibility-and-field-visibility).
 
 ### Row polymorphism
 
