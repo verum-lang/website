@@ -107,6 +107,15 @@ the manifest. A detailed published dependency must contain an explicit valid
 version requirement; an explicit `"*"` is allowed, but a missing version is an
 error.
 
+The publication client validates these strings as Cargo-compatible requirements.
+Use comma-separated comparators such as `">= 1.4, < 2.0"`. Empty strings,
+`||` alternatives and whitespace-only conjunctions are refused. The standard
+library's `parse_extended` and `parse` accept extra expression syntax; use
+[`parse_cargo`](/docs/stdlib/base#semver_constraint--version-requirements) for
+publication validation. See the [manifest reference](/docs/reference/verum-toml#version-requirements)
+for partial versions and prerelease matching. Requirement validation does not
+establish that a registry can resolve or install the dependency.
+
 Local and Git sources can be declared for development:
 
 ```toml

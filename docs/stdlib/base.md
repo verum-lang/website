@@ -75,8 +75,8 @@ for the discovery contract).
 | `coercion.vr`        | **complete** | [core-tests/base/coercion](https://github.com/verum-lang/verum/tree/main/core-tests/base/coercion) — 1/2. IntCoercible / Indexable / RangeLike / TensorLike / BytewiseFfi marker protocols loaded from .vr; `numeric_field_coercion` blocked by field-index drift. |
 | `mod.vr`             | **partial** | [core-tests/base/mod](https://github.com/verum-lang/verum/tree/main/core-tests/base/mod) — the conformance suite is green under the interpreter. 16 unit + 9 property + 13 integration + 9 prelude + 14 regression pins (2 `@ignore`'d). Prelude re-exports (Maybe / Result / Ordering / List / Map / Set / Heap), type aliases (Byte / Bytes / TextResult), VERSION / VERSION_MAJOR / _MINOR / _PATCH constants, and Eq / Ord / Clone protocol accessibility all green. Two `@ignore`'d pins: (a) `(1..=10).sum()` returns 45 instead of 55 — the `..=` inclusive range drops the upper bound (defect in either the desugar or Range.sum() default-method body). (b) `take(&mut x)` returns value correctly but doesn't reset `x` to `T.default()`. Both multi-day stdlib + VBC codegen fixes. |
 | `string_distance.vr` | **partial** | [core-tests/base/string_distance](https://github.com/verum-lang/verum/tree/main/core-tests/base/string_distance) — the conformance suite is green under the interpreter. 27 unit + 9 property + 11 integration + 7 regression pins. Levenshtein full + bounded (Wagner-Fischer, rolling-window), Jaro and Jaro-Winkler similarity, `closest_text` / `closest_n` "did you mean ..." autocorrect API. All non-`@ignore`'d tests pass. Pre-fix every test file used a hallucinated API (`&str.chars()`, `StringDistanceOptions`, `"x".bytes()` → `Bytes`, `[].to_bytes()`, 2-arg `closest_text`); rewritten end-to-end using `Text.as_bytes()` and explicit `max_distance`. One `@ignore`'d pin (`§G`) for tuple-field access through `List<(Text, Int)>[i].0` / `.1` subscript losing element type (the same field-index root; clone and destructure through a typed local). |
-| `semver.vr`          | **partial** | [core-tests/base/semver](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver) — unit, property, integration and regression suites green under the interpreter; the data surface — the five-field `SemVer` record, ordering per the specification's precedence rules, and the four-variant `SemVerError` — is fully covered.  |
-| `semver_constraint.vr` | **partial** | [core-tests/base/semver_constraint](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver_constraint) — unit, property, integration and regression suites green under the interpreter. The whole constraint algebra is covered: the nine-variant `SemVerConstraint` (`Any`, `Empty`, `Eq`, `Gt`, `Gte`, `Lt`, `Lte`, `And`, `Or`), the convenience constructors (`exact`, `caret`, `tilde`, `tilde_major`, `tilde_minor`, `x_range_major`, `x_range_minor`), flatten-and-absorb composition through `and` / `or`, and `MatchOptions` in strict and allow-prerelease modes.  |
+| `semver.vr`          | **partial** | Version parsing and precedence comparison. Major, minor and patch components fit `UInt64`; numeric prerelease identifiers are compared as decimal strings without that width limit. See [Semantic Versioning](#semver--semantic-versioning-200). |
+| `semver_constraint.vr` | **partial** | [Version requirements](#semver_constraint--version-requirements): Cargo-compatible publication syntax, an explicit extended expression parser, comparator matching and prerelease options. Parsed `Comparator` values retain omitted version components alongside the programmatic comparison and composition variants. |
 | `retry.vr`           | **partial** | [core-tests/base/retry](https://github.com/verum-lang/verum/tree/main/core-tests/base/retry) — unit, property, integration and regression suites green under the interpreter, covering the three-variant `RetryBackoff`, the `RetryOptions<E>` builder chain (`.simple`, `.exponential`, `.linear`, `.with_should_retry`) and first-attempt success through every entry point.  |
 
 The status table is the runtime truth, not the file's `lifecycle` annotation — `lifecycle: Lifecycle.Theorem("v0.1")` is the *spec* lifecycle (what the contract promises), while the table above is the *implementation* lifecycle (what the runtime currently delivers). When the two diverge, the table is the source of truth for callers.
@@ -1539,7 +1539,43 @@ Strict §9 parser — leading zeros in numeric identifiers
 rejected. Full §11 total ordering: major/minor/patch →
 prerelease-vs-release → numeric < alphanumeric → fewer
 identifiers < more at common prefix equal. Build metadata
-ignored in precedence (§10).
+ignored in precedence (§10). Major, minor and patch components must fit
+`UInt64`. Numeric prerelease identifiers have no integer-width limit; their
+decimal value is compared without conversion to a machine integer.
+
+### `semver_constraint` — version requirements
+
+`core.base.semver_constraint` parses requirements separately from complete
+versions:
+
+| Entry point | Accepted requirement syntax |
+| --- | --- |
+| `parse_cargo` | Cargo-compatible requirements for publication: a standalone wildcard or up to 32 comma-separated comparators. ASCII spaces may appear around operators and separators. |
+| `parse_extended` | Comparison expressions with `\|\|` alternatives and comma-, space- or tab-separated conjunctions. Each conjunction allows up to 32 comparators. |
+| `parse` | Alias for `parse_extended`. Use `parse_cargo` when validating a publication requirement. |
+
+Both parsers return `Result<SemVerConstraint, SemVerConstraintError>`.
+An empty requirement is an error; use an explicit `*` for wildcard matching. The extended API does not implement the full npm range language:
+hyphen ranges and parenthesized expressions are unsupported. Its extra syntax
+is not accepted by [source publication](/docs/tooling/cog-packages#dependencies).
+
+Omitted version components keep their meaning: `0` and `^0` admit stable
+`0.x` versions, while `^0.0` admits stable `0.0.x` versions. They do not become
+exact `0.0.0` requirements. Numeric components must fit `UInt64`, and numeric
+components and numeric prerelease identifiers cannot have leading zeros.
+Prerelease and build suffixes require a complete `major.minor.patch` operand.
+Build metadata is validated but does not affect matching.
+
+`matches_default` admits a prerelease only when it satisfies the comparisons
+and a prerelease operand with the same major/minor/patch triple appears in the
+same satisfied conjunction. An unsuccessful `||` alternative cannot admit it.
+`matches_allow_prerelease`, or `matches` with
+`match_options_allow_prerelease()`, removes that extra admission rule while
+preserving the comparisons.
+
+See the [manifest requirement forms](/docs/reference/verum-toml#version-requirements)
+and [parser and matcher source](https://github.com/verum-lang/verum/blob/main/core/base/semver_constraint.vr).
+Parsing a requirement does not resolve or install its dependencies.
 
 ### `glob` — shell-style pattern matching
 
