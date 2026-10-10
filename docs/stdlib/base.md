@@ -1526,14 +1526,31 @@ collision ≈ 1 per 2.4 × 10¹⁸ IDs at default length.
 
 ### `semver` — Semantic Versioning 2.0.0
 
-```verum
-let v = semver.parse(&Text.from("1.0.0-beta.1+build.5"))?;
-// v.major = 1, v.pre_release = ["beta", "1"], v.build_meta = ["build", "5"]
+`SemVer` fields are private. Parse versions with `SemVer.parse`, inspect them
+through read-only methods, and use `Display` to format the complete version,
+including build metadata.
 
-let a = semver.parse(&Text.from("1.0.0-alpha"))?;
-let b = semver.parse(&Text.from("1.0.0"))?;
-assert(semver.cmp(&a, &b) < 0);      // release > prerelease (§11.3)
+```verum
+mount core.base.semver.{SemVer};
+mount core.base.ordering.{Ordering};
+
+let v = SemVer.parse(&Text.from("1.0.0-beta.1+build.5"))?;
+assert(v.major() == 1_u64);
+assert(v.prerelease_identifiers().len() == 2);
+
+let a = SemVer.parse(&Text.from("1.0.0-alpha"))?;
+let b = SemVer.parse(&Text.from("1.0.0"))?;
+assert(a.cmp(&b) is Ordering.Less); // a prerelease precedes the release
 ```
+
+| Method | Result | Meaning |
+| --- | --- | --- |
+| `major()`, `minor()`, `patch()` | `UInt64` | Read a core version component. |
+| `prerelease_identifiers()` | `&List<Text>` | Borrow the prerelease identifiers without permitting mutation. An empty list denotes a release. |
+| `compare_prerelease(identifiers: &List<Text>)` | `Ordering` | Compare only prerelease precedence against already parsed identifiers, such as another version's `prerelease_identifiers()`. |
+
+`compare_prerelease` does not parse or validate its argument and does not compare
+major, minor or patch components. Use `cmp` for complete version precedence.
 
 Strict §9 parser — leading zeros in numeric identifiers
 rejected. Full §11 total ordering: major/minor/patch →
