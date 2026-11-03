@@ -456,8 +456,9 @@ and its local names. Select the mount to visit its source range, or a name
 with a workspace definition to visit its declaration.
 
 The coverage line counts inspected source modules and unresolved imports across
-the index. The selected file also shows the resolver's reason for each failed
-mount. Configuration determines which imports are active. The relationships
+the index. Expand a nonzero count to inspect failures by importing module,
+including closed files. Select a workspace mount to jump to its source range.
+The selected module also shows its own failures and their resolver messages. Configuration determines which imports are active. The relationships
 describe name resolution for the displayed project revision. To establish
 whether a path runs or a contract holds, run the corresponding execution or
 proof. Agent tools receive the same relationships in `import_topology` from
