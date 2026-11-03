@@ -448,6 +448,21 @@ aliases and re-exports. Dependency edits invalidate unchanged consumers as well.
 Use the project refresh control after external changes; returning focus also
 refreshes the current source analysis.
 
+Open **Source architecture** on a saved project file to inspect the selected
+module. **Imported by** lists modules that import bindings from it, including
+files closed in the editor. **Imports from** groups the selected module's
+resolved names by provider. Expand a module to see the original `mount`
+and its local names. Select the mount to visit its source range, or a name
+with a workspace definition to visit its declaration.
+
+The coverage line counts inspected source modules and unresolved imports across
+the index. The selected file also shows the resolver's reason for each failed
+mount. Configuration determines which imports are active. The relationships
+describe name resolution for the displayed project revision. To establish
+whether a path runs or a contract holds, run the corresponding execution or
+proof. Agent tools receive the same relationships in `import_topology` from
+`verum_project`.
+
 A project manifest selects the project layout: `src/` is the source root when
 that directory exists. Without a manifest, the workspace directory is the
 source root; a nested `src/` remains an ordinary module namespace and does not
