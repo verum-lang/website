@@ -20,9 +20,9 @@ verum cert-replay formats --output json
 verum cert-replay backends --output json
 ```
 
-`replay` always performs structural inspection first. A structural-only result does not satisfy its proof-success exit condition. `cross-check --require-consensus` also fails when any available participant has only structural evidence. Missing tools are reported separately; an empty set of successful checks is not a proof.
+`replay` and `cross-check` always retain the kernel inspection result. Both return a nonzero exit status when only structural evidence is available, including `cross-check` without `--require-consensus`. Reports remain available in plain text, JSON and Markdown on failure. Missing requested adapters or tools also prevent success; removing `--require-consensus` does not bypass these requirements.
 
-Production external adapters report unavailable until actual solver replay is connected. A mock adapter is a test double, not a supported proof backend. Listing a format or recognizing its rule names does not imply semantic replay support for that format.
+External inference replay adapters are not implemented. Selecting Z3, CVC5, veriT, OpenSMT or MathSAT produces an `Error` naming the absent adapter. Installing a solver executable does not implement the adapter. Test doubles exist only in unit-test builds and cannot be selected by the CLI. Listing a backend or format does not imply semantic replay support.
 
 ## Result authority
 

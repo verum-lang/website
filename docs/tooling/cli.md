@@ -486,13 +486,12 @@ verum cert-replay formats     [--output ...]
 verum cert-replay backends    [--output ...]
 ```
 
-Multi-backend SMT certificate cross-validation surface.  The
-kernel-only structural check makes solvers external to the trusted
-computing base — a tampered cert is caught regardless of what
-external solvers claim.  Multi-backend `cross-check
---require-consensus` is the `@verify(certified)` semantics: every
-available backend must accept.  Full guide in **[Tooling → SMT
-certificate replay](/docs/tooling/cert-replay)**.
+SMT certificate inspection and adapter reports. The kernel-only adapter checks
+integrity and structure; it does not establish logical validity or remove solvers
+from the trusted computing base. External inference replay adapters are not yet
+implemented. Both replay commands emit their reports and fail when proof authority
+is absent, including cross-checks without `--require-consensus`. See
+[SMT certificate inspection](/docs/tooling/cert-replay) for result meanings and limits.
 
 ## Continuous benchmarking
 

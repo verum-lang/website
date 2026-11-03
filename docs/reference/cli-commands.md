@@ -71,6 +71,12 @@ Flags:
 - `--aot` — LLVM AOT, mutually exclusive with `--interp`.
 - `--release`.
 - `--timings`.
+- `--stdin-filepath PATH` — resolve interpreted stdin (`-`) as this project file
+  without writing it, including its project imports.
+- `--stdin-mode source|script` — parsing policy for that stdin entry. `source`
+  preserves module declarations and script headers; `script` also permits bare
+  top-level statements. Requires `--stdin-filepath`; omitted mode preserves the
+  CLI stdin scripting default. Imported files retain their source-declared mode.
 - Arguments after `--` are forwarded to the program.
 - `--runtime-report FILE` — write bounded CBGR errors and VBC method-dispatch measurements; requires
   `--interp` and a source file, stdin (`-`) or expression (`-e`), not a project run.
@@ -92,7 +98,12 @@ Type-check only.
 
 Flags:
 - `--workspace` — check every workspace member.
-- `--parse-only` — stop after parsing (for parse-pass regression tests).
+- `--parse-only` — explicitly stop after syntax checking.
+- `--script` — permit top-level statements in the selected entry file; cannot
+  be used for a project or with `--workspace`.
+
+Ordinary checking performs type analysis. Test-runner comments such as `@skip`,
+`@test: parser` or `@expect` do not alter the compiler check.
 
 ### `verum test`
 
@@ -514,7 +525,8 @@ admitted through kernel checking, never trusted directly. Subcommands:
 
 ### `verum cert-replay <COMMAND>`
 
-SMT certificate replay with multi-backend cross-validation.
+SMT certificate inspection and adapter reports. Structural inspection is not
+logical proof replay; see [supported behavior](/docs/tooling/cert-replay).
 Subcommands: `replay`, `cross-check`, `formats`, `backends`.
 
 ### `verum cache-closure <COMMAND>`

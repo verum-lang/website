@@ -198,8 +198,15 @@ been saved. Script mode uses the same language and standard-library
 implementation as the CLI; Studio does not translate experiments into
 another language.
 
-Open **Options** to select the wall-time budget and script permission
-mode. **Source / CLI defaults** preserves the CLI's frontmatter policy; without
+Open **Execution options** to select **Source mode**, the wall-time budget and
+script permissions. **Source declarations** preserves module syntax and recognizes
+a script header. **Script entry** explicitly permits top-level statements in the
+current document. This choice applies to editor analysis, Run and Check together;
+it does not change how imported files are parsed. The selection lasts for the
+current browser tab. Use the script header when the intent must travel with the
+file. Proof operations require **Source declarations**.
+
+ **Source / CLI defaults** preserves the CLI's frontmatter policy; without
 an explicit policy, execution can be unrestricted. **Deny all grants** passes
 `--deny-all`, clearing grants including those in frontmatter. **Allow all grants**
 passes `--allow-all`. These are interpreter policy controls, not operating-system
@@ -223,9 +230,11 @@ fn main() {
 }
 ```
 
-The script header selects script parsing for the CLI, LSP and Studio.
-Without it, **Run** still uses stdin scripting, while **Check module** and
-editor analysis apply module syntax.
+The script header selects script parsing for the CLI, LSP and Studio. Bare
+top-level statements require **Script entry** in Studio. Switching the mode
+invalidates analysis and plans even when the source bytes are unchanged.
+Receipts record the mode: a different mode, or an older receipt without a
+recorded mode, cannot be presented as evidence for the current document.
 
 Studio serializes its own saves and compares the disk revision with the
 revision you opened before replacing a file. A detected external edit
@@ -508,8 +517,10 @@ The declaration/context view is a source
 projection for exploring Architecture as Type; it is not evidence of runtime
 implementation correspondence. See [LSP analysis scope](./lsp.md#diagnostics)
 for source-capture limits and dependency coverage.
-The live analysis uses module syntax. Run top-level scripts through **Run**;
-module-analysis errors alone do not establish that a script is invalid.
+The live analysis and operation planner share the selected source mode.
+Agent requests accept `source_mode: "source"` or `source_mode: "script"`,
+defaulting to `source`; the evidence packet requires the same mode in its
+analysis and retained operation.
 
 The reviewed agent tools `verum_analyze` and `verum_project` use this same
 service and snapshot format. Analysis can inspect submitted source without

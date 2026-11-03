@@ -24,7 +24,13 @@ completion, hover and definition navigation from the same source registry.
 Source files beginning with `#!` are analyzed as scripts, including files with
 a UTF-8 BOM. Their top-level statements use the compiler's script scope, and
 diagnostics retain original source positions. Files without a script header
-use module syntax.
+use module syntax by default. Clients can explicitly open an entry with
+`languageId: "verum-script"` to permit top-level statements, or `"verum"` to
+preserve source declarations. The mode belongs to that document, participates
+in the project revision and survives incremental edits. It does not authorize
+script syntax in imported files. To change the mode, close and reopen the
+document with the corresponding language ID. Studio exposes this shared policy
+in its execution options.
 
 The workspace root selects `src/` when present. `Verum.toml` or `verum.toml`
 supplies the cog name and local path dependencies. Open buffers override captured
