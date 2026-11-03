@@ -37,10 +37,11 @@ types in its signature. Those types resolve in the file that declares the
 function, including through that file's own mounts. A same-named type in
 the caller cannot substitute for the return type.
 
-User modules receive an implicit `mount core.prelude.*;` unless the file
-declares `@![no_implicit_prelude]`. This supplies names such as `Result` in
-both the entry file and imported project modules. For other library items,
-mount the declaration from its owning module. A glob such as `mount core.*;`
+User modules receive a private implicit `mount core.prelude.*;`. This supplies
+names such as `Result` in both the entry file and imported project modules
+without re-exporting them. The source parser does not support disabling this
+implicit mount per file. For other library items, mount the declaration from
+its owning module. A glob such as `mount core.*;`
 requests the exports of the entire root and can substantially increase
 compilation work.
 
@@ -159,7 +160,12 @@ parameters. In VBC source compilation, a namespace mount or namespace alias
 can qualify a type exposed through that public API. Renaming the import does
 not change the type or make a private declaration public. A missing or
 ambiguous exported type is rejected even if another module declares the same
-short name. The loader-specific visibility limitations above still apply.
+short name. Library metadata preserves the canonical declaring module through
+named imports, wildcard imports and re-export chains. Reloading a declaration
+uses those bindings instead of resolving its type names in the caller. An
+unresolved explicit re-export cannot be replaced by a same-named type from a
+second wildcard import. The loader-specific visibility limitations above still
+apply.
 
 A glob — whether mounted or re-exported — carries the target's public
 types, protocols and constants, and carries free functions that reach

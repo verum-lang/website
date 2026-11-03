@@ -171,9 +171,11 @@ argument of `extra`. Changing `read` to return `Type(0)` is rejected.
 Protocol result annotations receive the same level checks, including
 calls through qualified protocol bounds. The archive reader checks the
 carried declaration against the descriptor's structural layout and
-rejects conflicting declarations for one owner. Private type imports and
-renamed bindings belong to that declaring module: an unrelated type with
-the same name cannot supply a missing import. Conflicting declaration
+rejects conflicting declarations for one owner. Named imports, wildcard
+imports and re-export chains retain the canonical declaring type in library
+metadata. Private type imports and renamed bindings remain local to the
+declaration's module: an unrelated type with the same name cannot supply a
+missing import. Conflicting declaration
 metadata or a changed import environment must be rejected before a cached
 type can be reused. A failed declaration load cannot certify its provisional
 type or variant constructors for a later lookup. These checks do not establish
