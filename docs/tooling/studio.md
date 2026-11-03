@@ -272,6 +272,20 @@ The report states whether CBGR checks were enabled when capture started.
 At most 256 dispatch observations are retained; a full capture reports dropped
 observations explicitly. One failure can appear at several call boundaries.
 
+**Task queue** shows a snapshot of up to 64 recent cooperative tasks, including
+tasks whose handles were discarded. Each row retains its task ID, current
+scheduler status and the actual entry function when a frame was entered.
+Failed tasks show the same recorded interpreter error that an awaiting caller
+receives. Error text is limited to 2048 UTF-8 bytes; truncation and omitted
+older tasks are explicit. A completed task may return an application error
+value. Completion does not establish correctness.
+
+The snapshot is collected when the CLI run finishes; it is not live telemetry
+from a running server. Nursery jobs and native worker threads are outside this
+capture. An older executable may omit task observations entirely; absence does
+not mean that zero tasks ran. Capture does not change scheduling, propagate a
+detached failure into the parent, or shorten task-handle lifetimes.
+
 The report must match both the operation ID and submitted source hash.
 Missing, malformed or mismatched reports remain unavailable. They cannot turn
 into an empty successful capture. These are diagnostic records from a trusted

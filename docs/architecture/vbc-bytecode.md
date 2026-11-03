@@ -132,7 +132,7 @@ A VBC module has a self-describing layout:
 
 ```
 header:
-  magic:        "VBC\0"
+  magic:        "VBC1"
   version:      (major, minor)
   flags:        bitfield
 type_table:     list of interned types
@@ -144,13 +144,13 @@ proof_certificates:  optional — for @verify(certified)
 metadata:            module-level attributes
 ```
 
-Modules compress with LZ4. Deserialisation is zero-copy where
-possible (mmap + fixup).
+Module bytecode supports LZ4 and Zstd compression. Loading constructs decoded
+tables and bytecode; the format does not promise zero-copy deserialisation.
 
 ### Archive compatibility and field visibility
 
-The current VBC module format is **2.25**. Its field descriptors can carry
-full declared visibility, including restrictions to a cog or module scope.
+The current VBC module format is **2.35**. Since 2.25, field descriptors can
+carry full declared visibility, including restrictions to a cog or module scope.
 This is the inner module format; the outer `.vbca` archive container has
 its own version, **1.0**.
 
@@ -164,6 +164,27 @@ asks to rebuild the declaring cog, rebuild that cog from source with the
 current toolchain using [`verum cog precompile`](/docs/reference/cli-commands#verum-cog-precompile).
 Rebuilding preserves the source declarations' policies in the new archive;
 changing an archive's version header does not supply missing metadata.
+
+### Scoped polymorphic function types
+
+Rank-2 type parameters have explicit lexical scope. Under a binder introducing
+`N` parameters, IDs below `N` refer to local parameters; ID `N + k` refers to
+parameter `k` of the enclosing scope. Nested binders apply the same rule.
+Substitution preserves locally quantified parameters and shifts free parameters
+when crossing a binder, so an outer type cannot capture a local one.
+
+VBC 2.35 uses type tag `0x0C` for this representation in both module signatures
+and instruction operands. The earlier rank-2 tags, `0x09` in module tables and
+`0x08` in instructions, are rejected because they did not distinguish these
+scopes. Changing a header cannot repair the missing distinction: rebuild the
+cog and standard-library artifacts from source with the matching compiler.
+Other supported legacy type encodings retain their meaning.
+
+JSON type carriers use `ScopedRank2Function`; the old `Rank2Function` name is
+rejected. Unversioned binary serde encodings cannot distinguish the two meanings
+and are refused for rank-2 types. Binary tools must use the versioned VBC codec.
+Source-use signature seals also use that canonical type encoding and a new
+hash domain; an earlier seal cannot authorize changed scope semantics.
 
 ### Source body presence
 
