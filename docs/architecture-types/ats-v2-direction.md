@@ -18,28 +18,10 @@ inverts, and the first pieces are **already shipping**.
 
 ## The two-layer law
 
-1. **Inferred Shape** — the compiler *computes* every module's
-   capability surface from its body. Inference is row-based:
-   per-function summaries solved over the call graph (SCC fixpoint),
-   so capabilities propagate *transitively* — a helper's `Network`
-   reaches the module surface through its callers, and mounted
-   callees resolve across module boundaries. Higher-order code stays
-   polymorphic through **capability rows**: a combinator like `map`
-   is transparent (its surface is exactly its argument's), so the
-   corpus never collapses to "may do anything". There is deliberately
-   *no* "any capability" element: the widest expressible surface is
-   an explicit list, and every widening is legible in a diff.
-2. **Pinned Shape** — the annotation now *pins intent* rather than
-   inventing the record. The judgment runs in **both directions**:
-   code exceeding its pin is a *capability escalation*; a pinned
-   right nothing exercises is a *dead right* (feeding a rights-rot
-   discipline where cold-path rights stay alive only with executed
-   drills).
+1. **Inferred Shape.** The compiler gathers capability facts for recognized operations and propagates them through resolved calls, including mutually recursive helpers. A compilation session can supply summaries for previously compiled modules. A single-file query lists mounted callees it could not resolve. A higher-order summary can retain an open row for a callback until its caller supplies an argument.
+2. **Pinned Shape.** A module can declare its intended capability surface. The comparison identifies inferred capabilities outside that pin. When all tracked edges and row variables are resolved, it can also identify pinned rights absent from the extracted facts.
 
-Provenance is part of every fact: an atom is `computed` when the
-inference derived it, or carries a *citation* (an extern pin, a
-protocol's declared bound) — one evidence discipline from the proof
-kernel to the architecture.
+Each fact carries its provenance. A computed fact comes from the analysis. A cited fact relies on a declared bound. A citation encountered anywhere in a recursive call chain propagates to the callers that depend on it. An absent callback argument keeps its row open. To close a callback as pure, its actual argument must supply an empty row.
 
 ## Bounded seams
 
@@ -65,8 +47,10 @@ at the boundary"), not a runtime surprise kill.
 ## What ships today
 
 * `verum arch query --at FILE [--json]` — the inferred surface, the
-  pin, and the two-direction judgment, with per-atom provenance and
-  per-function summaries. The JSON schema is append-only: it is the
+  pin, per-atom provenance and per-function summaries. In JSON,
+  `comparison` distinguishes `unpinned`, `partial`, `ground_match` and
+  `ground_difference`. A partial result retains known escalations and leaves
+  `dead_rights` null. A ground match compares the extracted facts with the pin. The JSON schema is append-only: it is the
   machine contract for coding agents (ask → patch → diff).
 * Transitive, cross-module inference in the compiler phase feeding
   the same AP-001 machinery this section documents.
