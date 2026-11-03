@@ -285,10 +285,10 @@ public type ConcurrencyContext is {
     executor:       &dyn Executor,          // work-stealing scheduler
     @cfg(feature = "io")
     io_driver:      &dyn RuntimeIoDriver,   // completion-based I/O
-    isolation:      IsolationLevel,
+    isolation:      EnvIsolationLevel,
     parallelism:    ParallelismConfig,
-    task_id:        TaskId,
-    restart_policy: Maybe<RestartPolicy>,
+    task_id:        EnvTaskId,
+    restart_policy: Maybe<RuntimeRestartPolicy>,
     task_locals:    TaskLocalStorage,
 };
 ```
@@ -308,7 +308,7 @@ public type ConcurrencyContext is {
 ## Isolation models
 
 ```verum
-public type IsolationLevel is
+public type EnvIsolationLevel is
     | Shared     // default — share parent's context
     | SendOnly   // must transmit only Send-safe values
     | Full;      // no shared mutable state
