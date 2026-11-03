@@ -543,37 +543,21 @@ Cubical / HoTT primitive catalogue. Subcommands:
 
 ### `verum profile [FILE]`
 
-Performance profiling — CBGR overhead, hot-function CPU, cache
-behaviour, and compilation phases. Report is printed to stdout unless
-`--output` redirects it.
+Check a source file or the current cog and report the work performed by the compiler.
+With no section flags, the command includes all available sections.
 
-**Slice selection** (pick one or more; `--all` short-circuits the lot):
-- `--memory` — Tier 0 / 1 / 2 reference distribution, per-function
-  heap-allocation report.
-- `--cpu` — hot-function profile.
-- `--cache` — proof-cache performance.
-- `--compilation` — phase-level compilation timings.
-- `--all` — enable all four slices and render the unified dashboard.
-  Conflicts with the individual slice flags.
+| Option | Evidence in the report |
+| --- | --- |
+| `--cpu`, `--compilation` | Elapsed wall-clock time for the check and individual compiler phases that recorded timings. |
+| `--memory` | Reference tiers recorded by the compiler and per-function CBGR cost estimates from source. The JSON report includes the model assumptions. |
+| `--cache` | Number of entries retained in the compiler's CBGR analysis cache. |
+| `--all` | All three sections from one check. |
+| `--functions a,b` | Filter function estimates by exact bare or qualified name. Compiler timings and tier counts cover the full check. |
+| `--hot-threshold PCT`, `--suggest` | Flag functions whose modeled CBGR overhead reaches the threshold. The default is five percent. |
+| `--precision us`, `--precision ns` | Display elapsed time in microseconds or nanoseconds. |
+| `--json`, `-o PATH` | Emit one JSON document on stdout or write the report to the specified file. The options can be combined. |
 
-**Thresholds & sampling**:
-- `--hot-threshold <PCT>` (default `5.0`) — percent CPU considered
-  "hot" for ranking.
-- `--sample-rate <PERCENT>` (default `1.0`) — CBGR sampling rate.
-  Lower reduces overhead on hot paths; `1.0` is safe for production.
-- `--precision <UNIT>` (default `us`) — timing resolution, `us`
-  (microseconds) or `ns` (RDTSC-based, more expensive, distinguishes
-  sub-microsecond checks).
-
-**Scope**:
-- `--functions <NAMES>` — comma-separated function-name allowlist; only
-  samples from these functions are reported.
-
-**Output**:
-- `--output <PATH>` / `-o <PATH>` — write the report to a file instead
-  of stdout.
-- `--suggest` — print actionable optimisation hints alongside the
-  numbers.
+Project mode checks imports and installed dependencies as part of the ordinary project check. A checking error exits unsuccessfully. Use a benchmark to measure execution of the program.
 
 ## Documentation & diagnostics
 

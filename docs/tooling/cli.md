@@ -529,26 +529,20 @@ verum-corpus): the corpus IS the paper draft.  Full guide in
 ## Profiling — `verum profile` {#profiling}
 
 ```bash
-verum profile [FILE] [--compilation] [--memory] [--cpu] [--cache] [--all] \
-                     [--hot-threshold 5.0] [--sample-rate PERCENT] \
-                     [--functions NAME1,NAME2] [--precision us|ns] \
-                     [--output OUT] [--suggest]
+verum profile --compilation
+verum profile --all --json -o profile.json src/main.vr
+verum profile --memory --functions main src/main.vr
 ```
 
-`--memory` reports CBGR tier distribution (Tier 0 / 1 / 2 breakdown);
-`--cpu` shows runtime cost; `--cache` analyses cache behaviour;
-`--compilation` shows compiler-phase timings. `--all` expands to every
-slice and renders them in a single **unified dashboard** (spec §6) —
-one header, correlated sections, ranked hot-spots, actionable
-recommendations. `--suggest` emits optimisation hints.
+The first command times a check of the current cog. The second checks one
+file and saves the same report it prints. The last restricts the static
+cost model to the named function. A project report qualifies function
+names with their modules so that two functions with the same name remain
+distinguishable.
 
-### CBGR sampling knobs
-
-| Flag | Purpose |
-|------|---------|
-| `--sample-rate PERCENT` | Sampling rate for the CBGR profiler, `0.0`–`100.0`. Smaller values reduce overhead; `1.0` is the safe default. |
-| `--functions a,b,c` | Restrict the report to these exact function names. The filter is applied upstream, so every downstream section (hot-spots, breakdown, recommendations) sees the same population. |
-| `--precision us\|ns` | Timer granularity. `us` renders timings in milliseconds (default); `ns` uses the native `Instant.now` resolution and dynamically picks `ns` / `µs` / `ms` per magnitude so sub-microsecond costs stay legible. |
+Use compiler timings to investigate slow checks. Use the CBGR model to
+inspect references and choose what to benchmark. Runtime execution and
+proof verification have their own measurements.
 
 ## Docs & diagnostics
 

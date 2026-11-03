@@ -35,8 +35,8 @@ promotes references in your specific code.
 
 ```bash
 verum bench                              # run all @bench functions
-verum profile --cpu [file.vr]            # sampling profile + hot functions
-verum profile --memory [file.vr]         # CBGR tier 0/1/2 breakdown
+verum profile --cpu [file.vr]            # elapsed compiler time
+verum profile --memory [file.vr]         # compiler reference tiers and static cost model
 verum profile --compilation [file.vr]    # per-phase compilation timings
 verum analyze --escape                   # reference-tier promotion report
 verum analyze --refinement               # refinement coverage

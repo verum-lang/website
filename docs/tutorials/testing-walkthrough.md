@@ -409,8 +409,8 @@ the suite forever.
 
 ## Step 10 — write a benchmark
 
-Hot path detection: `verum profile --cpu` says `reverse` is taking
-9 % of a workload. Lock it down:
+To measure the cost of `reverse`, run it repeatedly on the same input
+and compare results across changes.
 
 ```verum
 // benches/reverse_bench.vr
