@@ -232,6 +232,14 @@ Its field `truncation` has type `IsTrunc<carrier, N>`, so both the carrier
 of the receiver and its integer truncation index matter. The fields have
 module visibility.
 
+VBC archives retain the carrier's declaring record and field position, and
+preserve the `meta` index `N` in the generic parameter order. This preserves
+the declaration; it does not provide complete dependent-type execution.
+Executable code with an unsubstituted field-type projection is rejected by
+the interpreter and AOT. Ambiguous generic arguments that could hide a carrier
+dependency are also rejected until their type or value roles are established
+from the target declaration.
+
 A checked signature does not supply a runtime representation for arbitrary
 types. The level algebra also does not imply support for `imax`, infinite
 levels or arbitrary arithmetic inside `Type(...)`.
