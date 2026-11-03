@@ -154,6 +154,13 @@ public mount .self.util.*;            // re-exports everything public from `util
 Re-exports let you build a flat public API from a deeper internal
 structure.
 
+A re-export keeps the original nominal type identity, including its generic
+parameters. In VBC source compilation, a namespace mount or namespace alias
+can qualify a type exposed through that public API. Renaming the import does
+not change the type or make a private declaration public. A missing or
+ambiguous exported type is rejected even if another module declares the same
+short name. The loader-specific visibility limitations above still apply.
+
 A glob — whether mounted or re-exported — carries the target's public
 types, protocols and constants, and carries free functions that reach
 you through the prelude's re-export chain:
