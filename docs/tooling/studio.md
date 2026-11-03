@@ -85,6 +85,7 @@ toolbar buttons use the same actions and availability checks.
 | Find in source | Command/Ctrl + F |
 | Go to line | Alt + G |
 | Go to definition | F12 |
+| Navigate back / forward | Ctrl + F12 / Ctrl + Shift + F12 |
 | Next / previous diagnostic in the editor | F8 / Shift + F8 |
 | Format document | Alt + Shift + F |
 | Request completion | Ctrl + Space |
@@ -129,6 +130,14 @@ repeat. In the tree, Alt + Enter opens a changed file's review and does nothing
 for an unchanged file.
 
 ## Navigate a project and review changes
+
+Source navigation keeps file locations and selections for this session. Use the
+Back/Forward icons or their keyboard commands to return from definitions,
+diagnostics and architecture links. Edits remap locations within the current
+buffer. Cancelling a file switch preserves the draft and the history destination.
+If a saved file changed externally, Studio opens the current source and reports
+that it did not restore the obsolete selection. These commands can be remapped
+in **Settings → Keyboard shortcuts**.
 
 Explorer loads directories when you expand them. Closed subtrees do not require
 an initial recursive scan. Folder expansion is remembered per workspace. Use
@@ -502,6 +511,14 @@ files closed in the editor. **Imports from** groups the selected module's
 resolved names by provider. Expand a module to see the original `mount`
 and its local names. Select the mount to visit its source range, or a name
 with a workspace definition to visit its declaration.
+
+**Indirect import dependents** lists modules reachable through two or more
+resolved imports, ordered by shortest distance. Expand a module to inspect one
+shortest chain and select a mount to visit its source. The view uses the same
+revision-bound resolver edges exposed to agent tools; it does not infer links
+from text matching or naming conventions. Cycles do not repeat modules. This is
+import reachability, not a proof that an edit changes behavior. Unresolved imports
+and sources outside the index can hide additional paths.
 
 The coverage line counts inspected source modules and unresolved imports across
 the index. Expand a nonzero count to inspect failures by importing module,
