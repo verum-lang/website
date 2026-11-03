@@ -32,18 +32,33 @@ script syntax in imported files. To change the mode, close and reopen the
 document with the corresponding language ID. Studio exposes this shared policy
 in its execution options.
 
-The workspace root selects `src/` when present. `Verum.toml` or `verum.toml`
-supplies the cog name and local path dependencies. Open buffers override captured
-disk contents. Changes to effective dependency contents recheck open consumers,
+A `Verum.toml` or `verum.toml` manifest supplies the cog name and local path
+dependencies, and selects `src/` as the source root when that directory exists.
+Without a manifest, the workspace directory remains the source root. Open
+buffers override captured disk contents. Changes to effective dependency contents recheck open consumers,
 including consumers whose document version has not changed. Opening or closing
 an unchanged saved source reuses the other documents' analysis. Closing an
-unsaved dependency restores its disk contents and invalidates consumers when
-those contents differ. Reuse is based on the actual module data read by the
+edited dependency in the source layout restores its disk contents and invalidates
+consumers when those contents differ. Closing a never-saved file removes its
+declarations from the generation. Reuse is based on the actual module data read by the
 checker, including failed lookups and aliases. Unrelated edits can retain a
 completed check while advancing its project-generation receipt. Re-exports,
 observed declaration changes and newly resolvable imports invalidate that reuse;
 a catalogue scan conservatively depends on the complete catalogue. File watcher notifications and analysis requests also
 detect changed disk sources and manifests.
+
+Open entries inside the project but outside its configured source root also
+participate in analysis. Their project-relative module ownership and exact
+buffer bytes enter the same source generation; the service does not need to
+save them first or search additional directories. These entries participate
+while open. Imports, types and navigation use the same registry as regular
+project sources. Two source files claiming the same module are rejected as
+ambiguous; neither file overrides the other. Explicit script mode does not
+bypass this rule or allow an entry to replace an installed library module.
+Module ownership is preserved when the project namespace is configured. Local
+and dependency modules with the same suffix keep distinct identities; an
+ambiguous relative request must be qualified rather than selecting one by
+registration order.
 
 Each published diagnostic set includes its document version; snapshot requests
 also return a project generation hash derived from effective sources, project

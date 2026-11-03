@@ -517,6 +517,13 @@ that directory exists. Without a manifest, the workspace directory is the
 source root; a nested `src/` remains an ordinary module namespace and does not
 hide scripts beside it.
 
+A new unsaved entry can still use project imports, types and definition
+navigation, including when its path is outside `src/` but inside the workspace.
+Its module identity and editor buffer are captured together. Entries outside
+the source layout participate through their document sessions without requiring
+a file on disk. A conflicting module owner is diagnosed rather than chosen by
+file order. The same rules apply to source-declared and explicit script mode.
+
 `verum studio` uses the release compiler's embedded standard-library metadata.
 The standalone server accepts `--stdlib-metadata /path/to/runtime.core_metadata`
 from the matching release. The editor, Structure view and reviewed agent tools
