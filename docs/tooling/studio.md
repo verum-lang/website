@@ -286,6 +286,20 @@ capture. An older executable may omit task observations entirely; absence does
 not mean that zero tasks ran. Capture does not change scheduling, propagate a
 detached failure into the parent, or shorten task-handle lifetimes.
 
+The serialized JSON report has a shared **1 MiB** limit. JSON escaping counts
+against that limit. If necessary, export removes whole observations and reports
+separate counts for omitted CBGR records, method sites and task outcomes. These
+are additional to the capture's dropped-call and older-task counts. Retained
+errors and measurements are not rewritten to fit. Source and run identity stay
+intact. CBGR and method records retain their original prefix; task records retain
+the most recent entries. Empty sections with omissions do not establish that no
+failures occurred.
+
+The `verum.runtime-report/2` envelope requires `export_loss` accounting, including
+zero counts. Studio also reads version 1 reports, whose absent export accounting
+does not establish a byte-budget guarantee. Consumers that only understand
+version 1 must reject version 2 instead of silently ignoring its loss metadata.
+
 The report must match both the operation ID and submitted source hash.
 Missing, malformed or mismatched reports remain unavailable. They cannot turn
 into an empty successful capture. These are diagnostic records from a trusted
@@ -298,8 +312,9 @@ and cached bytecode without entry-source identity remain bytecode observations;
 Studio does not guess a source location.
 
 This capture does not trace allocation lifetimes, successful reference checks,
-other interpreter instances, or native/AOT execution. An empty CBGR capture means
-no covered CBGR error was observed; it is not a proof of memory safety.
+other interpreter instances, or native/AOT execution. An empty CBGR capture
+without capture or export omissions means no covered CBGR error was observed;
+it is not a proof of memory safety.
 
 ## Inspect proof evidence
 
