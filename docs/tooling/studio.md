@@ -237,13 +237,23 @@ Run, Check and Prove apply to `.vr` sources; supporting text uses plain-text
 editing without Verum diagnostics. Hidden paths, parent traversal, binary
 content and symlinks are refused.
 
-## Inspect CBGR runtime observations
+## Inspect runtime diagnostics
 
-Choose **Run with CBGR diagnostics** in the command palette, or enable
-**Capture CBGR dispatch failures** in Execution options. The command can have
+Choose **Run with runtime diagnostics** in the command palette, or enable
+**Record runtime diagnostics** in Execution options. The command can have
 its own binding in Keyboard shortcuts. The reviewed agent tool `verum_run`
 accepts the same `runtime_diagnostics: true` option and returns the same receipt.
 Use a Verum executable that supports `--runtime-report`.
+
+**Method dispatch measurements** records executed VBC `CallM` dispatches in this
+interpreter. Each row identifies the module instance, caller, bytecode position,
+method selector and outcome, with a call count and total/maximum handler time in
+nanoseconds. Rows are sorted by total handler time. This is time inside the
+method-dispatch handler: a call that enters another function's frame does not
+include that function's later execution. Synchronous nested calls can overlap,
+so adding all rows does not give total program time. The bounded capture retains
+up to 64 distinct site/outcome rows and reports dropped calls explicitly.
+Statically resolved calls and other instructions are not counted as `CallM`.
 
 The operation retains a bounded report of CBGR errors returned by that
 interpreter's table dispatcher. Inspect the failure kind, register or opaque
@@ -265,7 +275,7 @@ and cached bytecode without entry-source identity remain bytecode observations;
 Studio does not guess a source location.
 
 This capture does not trace allocation lifetimes, successful reference checks,
-other interpreter instances, or native/AOT execution. An empty capture means
+other interpreter instances, or native/AOT execution. An empty CBGR capture means
 no covered CBGR error was observed; it is not a proof of memory safety.
 
 ## Inspect proof evidence
