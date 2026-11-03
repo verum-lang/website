@@ -497,6 +497,26 @@ bodies have not received the open-buffer check. Other files are marked as not
 analyzed.
 Invalid or pending source revisions do not display an older structure as current.
 
+**Structure** also shows [`@arch_module`](../architecture-types/index.md)
+declarations on their owning module or item. **Declared architecture** means the
+attribute was interpreted by the same kernel parser used by the compiler. It
+does not mean the declared constraints have been checked or the module proved.
+Explicit arguments, such as `foundation`, `stratum` and `lifecycle`, retain their
+source spelling. Select an argument value or the attribute name to navigate to
+its exact range in the captured revision.
+
+Expand **Kernel interpretation and defaults** to inspect the canonical shape,
+including values supplied by the parser. Those defaults are separate from the
+explicit source arguments. An **Invalid architecture declaration** retains its
+arguments and reports the interpretation error without presenting a canonical
+shape. If the file cannot be parsed, architecture declarations are unavailable;
+an absent annotation does not establish architectural correctness.
+
+Agent analysis and evidence requests receive these same declaration states,
+arguments and source ranges in the revision-bound snapshot. Compiler diagnostics,
+executions and proof results remain separate evidence; a lifecycle annotation
+cannot substitute for a successful proof check.
+
 The shared service resolves module-path imports against captured project sources
 and local path dependencies, using the compiler's module registry and declaration
 preparation. **Structure** displays resolved import bindings and inferred declaration
