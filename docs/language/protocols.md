@@ -252,15 +252,36 @@ number** of parameters the protocol declared.  Binding
 `type Out = Int` against a declared `type Out<T>` is a conformance
 error (`E405`), reported at the binding.
 
+### Bounds on associated families
+
+For families parameterised by ordinary types, the source checker checks
+protocol bounds and associated-type equalities for every admitted argument.
+A declaration such as `type Rows<R>: Stream<Item = R>;` promises that the
+selected family implements `Stream` and that its `Item` is exactly `R`.
+An implementation cannot satisfy this promise with a stream of `Text` for
+arbitrary `R`, or with a conditional implementation that needs an undeclared
+`R: Row` assumption. Declare that requirement on the protocol family when it
+is part of the API. An implementation cannot strengthen it independently.
+
+Owner parameters, family parameters and method parameters have separate
+scopes. Inherited bounds and associated-type defaults are checked using
+their declaring scopes. A possible specialised implementation must preserve
+the family's promised associated-type equalities. Missing, conflicting or
+unsupported evidence produces a conformance diagnostic.
+
+**VBC limitation:** parameterised projections such as `Self.Rows<R>` do not
+yet retain all arguments in emitted method-type metadata. Source checking
+and a successful execution example do not establish that an exported VBC
+signature preserves this contract. Do not rely on these projections as a
+verified boundary for compiled libraries. The source-checking rules above
+do not imply complete support in code generation or archives.
+
 ### Lifetimes do not parameterise a GAT
 
-The grammar accepts a lifetime wherever a type parameter may appear,
-so `type Item<'a>` parses.  It does not mean what the same spelling
-means in Rust: lifetime annotations in Verum are **parsed and
-discarded** — `&'static Text` and `&Text` check identically — so an
-associated type parameterised only by a lifetime is, to the checker,
-parameterised by nothing.  Write the type parameter you actually
-want to vary.
+The parser accepts `type Item<'a>`, but source checking rejects that
+associated-family parameter with `E405`. It is not an empty parameter list
+and does not provide Rust-style lifetime quantification. Use a type
+parameter for a family whose result varies with a type.
 
 ## Static vs dynamic dispatch
 
