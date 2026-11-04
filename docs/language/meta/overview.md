@@ -19,6 +19,13 @@ that runs at compile time — `@attribute`, `@derive`, `@sql_query(...)`,
 `meta fn`s, proof tactics — resolves through the machinery
 described here. The deeper pages elaborate each component.
 
+Compile-time evaluation supports a subset of expression forms; accepting the
+syntax does not establish evaluator support. Parentheses preserve computation.
+Unsupported evaluation is a diagnostic, not an implicit quotation: use
+`quote { ... }` when the result should be syntax rather than an evaluated value.
+Meta declarations with uninstantiated generic parameters are not executed
+merely because they have no value parameters.
+
 ## What compile-time Verum gives you
 
 Four capabilities, in increasing order of expressiveness:
