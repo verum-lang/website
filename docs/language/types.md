@@ -50,6 +50,18 @@ both widths (`is_finite`, `is_nan`) are correct, which is why this stayed
 invisible.
 :::
 
+## Empty type
+
+The type `!` has no values. A diverging expression can be used where any
+result type is expected; this does not make `!` equal to that type.
+Neither `()`, an `unknown` value, nor a record literal can construct it.
+Aliases preserve this rule, while the spelling of an unrelated nominal
+type grants no special behavior.
+
+`core.math.logic.Void` is an alias of `!`. Its `Proof<P>` record retains
+an actual value of `P` as its witness; an arbitrary integer does not prove
+an arbitrary proposition.
+
 ## Records (product types)
 
 ```verum
