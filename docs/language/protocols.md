@@ -198,6 +198,14 @@ implement Iterator for Range<Int> {
 }
 ```
 
+An implementation must preserve every applicable method signature, including
+inherited signatures, after substituting its protocol arguments and associated
+types. Choosing `Item = Bool` cannot satisfy a method returning `Self.Item`
+with a method returning `Int`. Receiver ownership and async mode must also
+agree. Method-local generic names may differ, but an implementation cannot
+require stronger bounds than callers of the protocol must provide. This
+checks type conformance; behavioral laws still need their own proofs.
+
 ### Method-local generics under projection
 
 A protocol method may introduce its own generics, which
