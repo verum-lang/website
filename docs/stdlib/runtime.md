@@ -405,7 +405,7 @@ public type RuntimeRetryConfig is {
 
 public type RecoveryRetryPolicy is {
     config:          RuntimeRetryConfig,
-    current_attempt: Int,               // 1-indexed
+    current_attempt: Int,               // retries recorded; starts at zero
     total_retries:   Int,
     last_error:      Maybe<Text>,
 };

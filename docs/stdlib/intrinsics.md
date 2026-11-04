@@ -970,43 +970,28 @@ for configured flavours.
 
 ### Async (`runtime/async_ops.vr`)
 
-```verum
-// Opaque handles
-JoinHandleOpaque       ExecutorHandle        FutureHandle
-SupervisorHandleOpaque ChildSpecOpaque        ExecutionEnvOpaque
-RecoveryContextOpaque   CircuitBreakerOpaque  AllocHandle
-IODriverHandle          SharedRegistryOpaque  MiddlewareChainOpaque
-SingleThreadExecutorOpaque
+This module declares the raw runtime ABI. Its opaque handles do not implement
+`Future`, and a declaration alone does not establish backend support.
 
-// Spawn & block
-spawn_with_env<T>(future) -> JoinHandleOpaque
-executor_spawn<T>(exec, future) -> JoinHandleOpaque
-executor_block_on<T>(future) -> T
-future_poll_sync<T>(future: &mut F) -> Maybe<T>
-default_executor() -> ExecutorHandle
+The typed one-shot polling function is
+`core.async.intrinsics.future_poll_sync<F: Future>(&mut F) -> Maybe<F.Output>`.
+It invokes the selected `Future.poll` implementation once with a no-op waker,
+returning `Some(value)` for `Poll.Ready(value)` and `None` for `Poll.Pending`.
+It does not drive an executor or arrange later wakeups.
 
-// Sleep
-async_sleep_ms(ms: Int)
-async_sleep_ns(ns: Int)
+The raw `@intrinsic("future_poll_sync")` and
+`@intrinsic("exec_with_recovery")` operations have no implementation.
+Calls to these declarations are rejected by the VM; AOT lowering rejects
+reachable unsupported declarations. Neither a pending result nor successful
+recovery may be inferred from these raw operations. Use the typed Future
+interface for polling; recovery APIs require their own implementation and
+validation.
 
-// Supervision
-spawn_supervised(...)                     supervisor_log_escalation(...)
-supervisor_set_parent(child, parent)      exec_with_recovery(...)
-
-// Globals
-global_allocator() -> AllocHandle
-default_io_driver() -> IODriverHandle
-shared_registry_global() -> SharedRegistryOpaque
-middleware_chain_empty() -> MiddlewareChainOpaque
-single_thread_block_on<T>(future) -> T
-
-// Recovery error type
-type RecoveryError is
-    | MaxRetriesExceeded
-    | CircuitOpen
-    | Timeout
-    | InnerError(Error);
-```
+Other raw declarations include `spawn_with_env`, `executor_spawn`,
+`executor_block_on`, `default_executor`, `spawn_supervised`, and
+`supervisor_set_parent`. Their contracts use the `Raw*` handle types declared
+in the module. See [async](/docs/stdlib/async) and
+[runtime](/docs/stdlib/runtime) for the typed APIs and their limitations.
 
 ### TLS (`runtime/tls.vr`)
 
@@ -1041,6 +1026,11 @@ realtime_secs() -> Int64       realtime_nanos() -> UInt64
 num_cpus() -> Int
 sleep_ms(ms) / sleep_ns(ns)
 ```
+
+`num_cpus()` queries the execution host at runtime. AOT lowering supplies
+an implementation for Linux and macOS; unsupported targets are rejected.
+An operating-system query failure is reported as an error rather than a
+fabricated processor count.
 
 ### Raw memory (`runtime/mem_raw.vr`)
 
