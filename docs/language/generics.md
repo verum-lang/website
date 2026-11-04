@@ -324,65 +324,40 @@ no function body to run — the compiler substitutes at instantiation.
 
 ## Meta parameters
 
-A **compile-time value**, usable in types, and carrying a refinement the
-compiler checks where the argument is supplied.
+A **meta parameter** is a compile-time value that participates in type
+identity. A refinement restricts which values may be supplied.
 
 ```verum
-public type Hash<N: meta USize { it == 32 || it == 64 }> is {
-    bytes: [Byte; N],
-};
+type Extent<N: meta Int{>= 0}> is { value: () };
+
+fn preserve<N: meta Int{>= 0}>(x: Extent<N>) -> Extent<N> { x }
+fn accept_zero(x: &Extent<0>) {}
+fn accept_positive<M: meta Int{> 0}>(x: &Extent<M>) {}
 ```
 
-Two separate guarantees come out of that one line.
+The argument's value and its domain are separate obligations:
 
-**The width is part of the type's identity.** `Hash<32>` and `Hash<64>`
-are different types, so a function taking one cannot be handed the
-other:
+- **Identity:** `Extent<0>` and `Extent<1>` are different types.
+  Passing the same declared parameter preserves its identity; two unrelated
+  parameters are not equal merely because both have type `Int`.
+- **Domain:** a constant must satisfy the declared refinement.
+  `Extent<-1>` is rejected. Closed arithmetic such as `2 + 3` is evaluated
+  before checking the argument.
+- **Symbolic arguments:** the argument's declared domain must imply the
+  required domain. In `accept_positive`, `M > 0` establishes `M >= 0`.
+  An unconstrained `M: meta Int` cannot be passed to `Extent<M>`.
+  Aliases preserve these obligations.
 
-```text
-error<E400>: Type mismatch: expected 'Hash<32>', found 'Hash<64>'
-```
+Symbolic domain checking supports Boolean combinations of comparisons between
+canonical `Int` parameters and exactly represented integer literals. Unknown
+predicates and unsupported expressions are refused; identical predicate text
+is not itself a proof.
 
-There is no length check to forget, because there is no comparison
-across widths to write. For a digest that matters: a 32-byte hash
-compared against the first 32 bytes of a 64-byte one is equal for as
-long as anyone looks.
-
-**The refinement says which values the parameter admits at all**, and it
-is decided at compile time — which is the point of a compile-time
-parameter:
-
-```verum
-let sha1: Hash<20> = …;
-```
-
-```text
-error<E506>: meta argument 1 of `Hash` violates its refinement:
-             `20` does not satisfy `it == 32 || it == 64`
-```
-
-The alternative in most languages is an assertion inside one
-constructor, which runs after the value exists and is absent from the
-next constructor someone adds.
-
-Only arguments that **evaluate at compile time** are judged. A
-parameter passed through from an enclosing generic has no value yet, so
-nothing is concluded about it:
-
-```verum
-// Accepted: `N` is symbolic here, and a refusal has to be a fact
-// about a value.
-public fn width_of<N: meta USize>(h: &Hash<N>) -> Int { h.bytes.len() }
-```
-
-`where meta <expr>` is the other spelling, adding a constraint beside
-the signature rather than on the parameter:
-
-```verum
-fn statically_sized_vec<dim: meta Int>() -> Vector<dim>
-    where meta dim > 0 && dim <= 4
-{ ... }
-```
+Passing a declared value parameter and evaluating a closed expression are
+supported. General symbolic index arithmetic is not represented yet:
+`Extent<N + 1>` and `Extent<N - 1>` are rejected, rather than being treated
+as `Extent<N>`. This limitation also applies when the arithmetic's result
+would satisfy the required domain.
 
 ## Context parameters
 
