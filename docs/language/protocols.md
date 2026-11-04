@@ -261,7 +261,8 @@ selected family implements `Stream` and that its `Item` is exactly `R`.
 An implementation cannot satisfy this promise with a stream of `Text` for
 arbitrary `R`, or with a conditional implementation that needs an undeclared
 `R: Row` assumption. Declare that requirement on the protocol family when it
-is part of the API. An implementation cannot strengthen it independently.
+is part of the API. An implementation cannot strengthen that requirement
+while proving the declared result bounds.
 
 Owner parameters, family parameters and method parameters have separate
 scopes. Inherited bounds and associated-type defaults are checked using
@@ -269,12 +270,18 @@ their declaring scopes. A possible specialised implementation must preserve
 the family's promised associated-type equalities. Missing, conflicting or
 unsupported evidence produces a conformance diagnostic.
 
-**VBC limitation:** parameterised projections such as `Self.Rows<R>` do not
-yet retain all arguments in emitted method-type metadata. Source checking
-and a successful execution example do not establish that an exported VBC
-signature preserves this contract. Do not rely on these projections as a
-verified boundary for compiled libraries. The source-checking rules above
-do not imply complete support in code generation or archives.
+**Implementation boundary:** Applied projections such as `Self.Rows<R>`
+retain their receiver and arguments through type substitution and VBC
+archives. Preserving a projection does not establish a valid family
+instantiation. Runtime type loading rejects projections without an
+unambiguous declaration-owned binding. Metadata publication requires source
+binding evidence and rejects protocol-qualified projections without a typed
+metadata carrier.
+
+Complete family application checking, instantiation and imported conformance
+remain incomplete. In families without result bounds, source checking can
+still miss additional local arguments and strengthened local bounds. The
+checks above do not establish a verified boundary for compiled libraries.
 
 ### Lifetimes do not parameterise a GAT
 
