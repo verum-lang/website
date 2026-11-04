@@ -270,18 +270,27 @@ their declaring scopes. A possible specialised implementation must preserve
 the family's promised associated-type equalities. Missing, conflicting or
 unsupported evidence produces a conformance diagnostic.
 
-**Implementation boundary:** Applied projections such as `Self.Rows<R>`
-retain their receiver and arguments through type substitution and VBC
-archives. Preserving a projection does not establish a valid family
-instantiation. Runtime type loading rejects projections without an
-unambiguous declaration-owned binding. Metadata publication requires source
-binding evidence and rejects protocol-qualified projections without a typed
-metadata carrier.
+**Implementation boundary:** Families with ordinary type parameters retain
+separate receiver and local parameter scopes through source checking and
+VBC archives. Application substitutes the implementation's own local
+parameters, including renamed or shadowed parameters, without replacing
+fixed types in the result. Reordered receiver parameters retain their
+identity. Each application checks its argument count and declared domain;
+implementation conditions, including callable contracts, must also hold.
+Inherited families retain their declaring protocol's actual arguments.
 
-Complete family application checking, instantiation and imported conformance
-remain incomplete. Source checking still has gaps in local argument arity
-and declaration-owned instantiation. The domain checks above do not
-establish a verified boundary for compiled libraries.
+Archive metadata retains the implementation header and the family's local
+parameters and result expression. Publication and import elaborate this
+signature in its declaring module and check protocol and receiver ownership,
+the declared domain and result bounds. Missing or inconsistent declaration
+evidence is rejected. These checks validate signatures and type applications;
+runtime implementation correspondence requires separate verification.
+
+Value, higher-kinded and lifetime family parameters remain unsupported.
+Explicitly protocol-qualified family applications and associated result
+refinements without checked proof are rejected. References to inherited
+families through `Self` inside a protocol's own declaration are not fully
+supported.
 
 ### Lifetimes do not parameterise a GAT
 
