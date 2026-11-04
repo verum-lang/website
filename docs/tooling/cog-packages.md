@@ -21,7 +21,18 @@ uploading a package to a self-hosted instance, send an unauthenticated
 For a persistence check, publish to a test registry, restart it with the same
 store, and retrieve the release by name and version.
 
-For PostgreSQL, apply the registry’s schema migration, give its runtime role `SELECT` and `INSERT` on `public.verum_publications`, and set `VERUM_REGISTRY_STORAGE=postgres`. The adapter stores the complete record in one insert. An identical retry succeeds, while different content at the same coordinate returns a conflict. The storage gate checks competing Verum writers and reads the original bytes after an unclean PostgreSQL restart. Native server execution and the full HTTP publication-to-installation workflow still require end-to-end validation. See the [registry configuration and test commands](https://github.com/verum-lang/registry/blob/main/README.md).
+For PostgreSQL, apply both registry schema migrations in order, give its runtime
+role `SELECT` and `INSERT` on `public.verum_publications`, and set
+`VERUM_REGISTRY_STORAGE=postgres`. The projection migration refuses a populated
+legacy table; it does not invent missing release metadata.
+
+The adapter stores the complete record and its name, version and index projection
+in one insert. An identical retry must match the original bytes and projection;
+different content at the same coordinate returns a conflict. PostgreSQL-level
+checks exercise concurrent writes, rollback and recovery after an unclean restart.
+The rebuilt Verum adapter and the full HTTP publication-to-installation workflow
+still require end-to-end validation. See the
+[registry configuration and test commands](https://github.com/verum-lang/registry/blob/main/README.md).
 
 ## Configure a registry
 
@@ -227,6 +238,14 @@ failures, malformed responses, and a lack of matching non-yanked versions are
 errors, not an indication that dependencies are current. Registry reads and
 resolution finish before the command writes the manifest or lockfile; a failure
 at this stage leaves both files unchanged.
+
+The client requests `GET /api/v1/cogs/{name}/index`, retaining any configured
+base-path prefix and encoding the cog name as one path segment. It requires
+HTTP `200`, matching package identity, valid exact versions and SHA-256 checksums,
+and complete feature and yank fields. Duplicate versions or JSON keys, partial
+responses, and redirects are errors. The complete response is limited to 1 MiB
+and 1024 versions; exceeding either limit fails instead of returning a truncated
+version set.
 
 The reference server does not yet provide the version-index endpoint needed by
 `deps update`. Publishing an immutable release does not by itself establish
