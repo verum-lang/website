@@ -5,6 +5,8 @@ description: core.runtime — the Verum runtime (ExecutionEnv, executor, supervi
 status: partial
 status_detail: "Interpreter supervisor access works; native use of borrowed results through lazy-initialization accessors can fail. Mutex guard lifetime and general native resource cleanup remain incomplete. Consult the API and submodule limitations below."
 status_defects:
+  - area: "native threads in the interpreter"
+    summary: "pthread creation, join and detach refuse explicitly. The interpreter does not provide isolated concurrent execution of native thread callbacks."
   - area: "thread pool"
     summary: "Submitting and joining work runs under the interpreter. Retrieving a value through a task handle is still being filled in — use a channel to carry the result meanwhile."
   - area: "context bridge"
@@ -53,7 +55,7 @@ for the full open-defects list + deferred-action ranking.
 | `runtime.async_ops` | partial | elapsed time measured across a sleep is unreliable |
 | `runtime.ctx_bridge` | partial | parallel writes to one context slot are not coherent |
 | `runtime.pool` | partial | submit and join run; retrieving a value through a handle is being filled in |
-| `runtime.thread` | partial | spawn and join run under the interpreter |
+| `runtime.thread` | partial | pthread creation, join and detach refuse in the interpreter; native execution requires its own validation |
 | `runtime.config` | partial | two display paths pending |
 | `runtime.stack_alloc` | regression-only | allocators available; methods on a const-generic `implement` block do not resolve |
 | `runtime.recovery` | partial | a foreign `Drop` implementation on a scope guard is not run |
@@ -447,6 +449,17 @@ tasks. `RuntimeRecoveryStrategy` selects between them.
 OS-level threads. Available only on profiles that have threading
 (`full`, `no_async`). Suspended on `single_thread`, `no_heap`,
 `embedded`.
+
+The interpreter refuses calls to `pthread_create`, `pthread_join` and
+`pthread_detach`, including declarations with an explicit foreign link name.
+It does not run thread callbacks synchronously or return synthetic successful
+handles. Native thread execution requires isolated VM state, thread-local
+storage and ownership-aware handoff before it can be supported here. On Linux,
+the interpreter also rejects raw `clone` and `clone3` syscalls.
+
+These refusals do not implement concurrent execution or certify the AOT thread
+runtime. A profile enabling threads is not evidence that every backend supports
+its execution contract.
 
 ```verum
 public type ThreadId is { /* opaque */ };

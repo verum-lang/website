@@ -348,6 +348,10 @@ The argument's value and its domain are separate obligations:
   An unconstrained `M: meta Int` cannot be passed to `Extent<M>`.
   Aliases preserve these obligations.
 
+Freshly built library archives retain the same parameter declarations for
+import checking. Rebuild archives produced without these declarations: erased
+metadata cannot establish the same guarantees.
+
 Symbolic domain checking supports Boolean combinations of comparisons between
 canonical `Int` parameters and exactly represented integer literals. Unknown
 predicates and unsupported expressions are refused; identical predicate text
