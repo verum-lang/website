@@ -262,7 +262,7 @@ An implementation cannot satisfy this promise with a stream of `Text` for
 arbitrary `R`, or with a conditional implementation that needs an undeclared
 `R: Row` assumption. Declare that requirement on the protocol family when it
 is part of the API. An implementation cannot strengthen that requirement
-while proving the declared result bounds.
+even when the family has no result bounds.
 
 Owner parameters, family parameters and method parameters have separate
 scopes. Inherited bounds and associated-type defaults are checked using
@@ -279,9 +279,9 @@ binding evidence and rejects protocol-qualified projections without a typed
 metadata carrier.
 
 Complete family application checking, instantiation and imported conformance
-remain incomplete. In families without result bounds, source checking can
-still miss additional local arguments and strengthened local bounds. The
-checks above do not establish a verified boundary for compiled libraries.
+remain incomplete. Source checking still has gaps in local argument arity
+and declaration-owned instantiation. The domain checks above do not
+establish a verified boundary for compiled libraries.
 
 ### Lifetimes do not parameterise a GAT
 
