@@ -244,14 +244,17 @@ type parameters on associated families do not provide this evidence.
 
 ### Runtime and library boundaries
 
-The examples above specify source type checking. VBC compilation of value-generic
-function signatures remains incomplete: a source-checked declaration can still
-be refused because its value parameter is unresolved during signature export.
-Execution additionally needs
-a runtime witness for every value read by a generic function. VBC provides a
-signed 64-bit `Int` value-witness representation; a different carrier requires
-its own representation. A checked source signature alone does not establish
-support for every execution backend or library call path.
+VBC preserves declaration-owned value parameters through function signatures,
+calls and bytecode serialization. Explicit arguments, inference from nominal
+arguments and forwarding from another generic function use the same witness
+slots. A method's local parameters remain separate from its receiver's
+parameters, including when they have the same name.
+
+Every value read by a generic function needs an actual runtime witness.
+Missing witnesses are errors. The supported VBC scalar witness is a signed
+64-bit `Int`; other carriers and out-of-range integers are refused.
+These guarantees do not establish support for every execution backend or
+library call path.
 
 Library metadata must retain the declaration's value parameters and domains.
 Erased runtime types cannot establish those guarantees. Rebuild libraries
