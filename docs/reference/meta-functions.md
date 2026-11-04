@@ -205,6 +205,13 @@ type Backend is EpollBackend;
 type Backend is KqueueBackend;
 ```
 
+As an attribute, `@cfg` selects the declaration it annotates. Put it on the
+file’s `module` header to select the whole file; a condition on a `mount`
+selects only that import. Selection uses the compilation target, including
+when collecting signatures and compiling incremental bodies. An inactive
+parent cannot enable a child, and malformed module conditions are errors
+even after a condition that evaluates to false.
+
 See `@cfg` conditions in the full form at
 [reference/attribute-registry](/docs/reference/attribute-registry).
 
