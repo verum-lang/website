@@ -38,8 +38,9 @@ Do not include `/api/v1` in `index`.
 
 `verum package publish`, `search`, and `install` use this setting. An invalid
 project manifest causes an error instead of silently selecting another registry.
-Implicit defaults differ between manifest-backed and projectless operations, so
-an explicit URL is required for a predictable workflow.
+Without an explicit setting, manifest-backed and projectless operations use the
+same default base, `https://vcogs.io`. Configure a URL when using a self-hosted
+registry. Selecting a default address does not establish service availability.
 
 The [local cog registry](/docs/tooling/cog-registry) is a separate catalogue of
 verification manifests, with its own `verum cog-registry` commands.
@@ -220,6 +221,16 @@ verum tree --duplicates --depth 3
 `deps add` and `deps remove` accept `--dev` or `--build` to select the dependency
 table. `deps update` optionally accepts one package name. These commands expose
 no `--require-verification` flag.
+
+`deps update` requires a successful version-index response. Network and HTTP
+failures, malformed responses, and a lack of matching non-yanked versions are
+errors, not an indication that dependencies are current. Registry reads and
+resolution finish before the command writes the manifest or lockfile; a failure
+at this stage leaves both files unchanged.
+
+The reference server does not yet provide the version-index endpoint needed by
+`deps update`. Publishing an immutable release does not by itself establish
+that dependency updates are available.
 
 ## Workspace publishing
 
