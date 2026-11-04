@@ -6,7 +6,7 @@ description: Type parameters, bounds, HKT, existentials, kind annotations, conte
 
 # Generics
 
-Generics in Verum parameterise items by **types**, **const values**,
+Generics in Verum parameterise items by **types**, **compile-time values**,
 **kinds**, **contexts**, and (rarely) **universe levels**. This page
 walks through every form.
 
@@ -166,73 +166,97 @@ See [language/functions](/docs/language/functions#contracts) and
 [verification → contracts](/docs/verification/contracts) for the
 full grammar.
 
-## Const generics
+## Meta parameters
 
-Parameters that are **compile-time values**:
+A **meta parameter** is a compile-time value that participates in type
+identity. Write `N: meta Int` to declare a value parameter with carrier `Int`.
+Type parameters and value parameters occupy their own declared positions;
+a value cannot replace a type argument, or a type replace a value argument.
 
 ```verum
-type Matrix<const R: Int, const C: Int, T> is {
-    data: [[T; C]; R],
-};
+type Cell<N: meta Int> is { value: () };
 
-fn identity<const N: Int, T: Numeric>() -> Matrix<N, N, T> {
-    let mut m = Matrix { data: [[T.zero(); N]; N] };
-    for i in 0..N { m.data[i][i] = T.one(); }
-    m
+fn id<N: meta Int>(cell: Cell<N>) -> Cell<N> { cell }
+
+fn explicit_call(cell: Cell<7>) -> Cell<7> { id<7>(cell) }
+fn inferred_call(cell: Cell<7>) -> Cell<7> { id(cell) }
+fn forward<M: meta Int>(cell: Cell<M>) -> Cell<M> { id(cell) }
+```
+
+Each call instantiates the function's own parameter. In `inferred_call`,
+`Cell<7>` determines `N`; in `forward`, the result retains the caller's `M`.
+`Cell<1>` and `Cell<2>` are different types. Two independently declared
+parameters do not become equal merely because both have carrier `Int` or
+share the same name.
+
+### Value domains
+
+A refinement restricts which values may be supplied:
+
+```verum
+type Extent<N: meta Int{>= 0}> is { value: () };
+
+fn preserve<N: meta Int{>= 0}>(x: Extent<N>) -> Extent<N> { x }
+fn accept_zero(x: &Extent<0>) {}
+fn accept_positive<M: meta Int{> 0}>(x: &Extent<M>) {}
+fn preserve_positive<M: meta Int{>= 7}>(x: Extent<M>) -> Extent<M> {
+    preserve(x)
 }
-
-// Usage:
-let m3: Matrix<3, 3, Float> = identity<3, Float>();
 ```
 
-This example is the intended shape, not working code today: `for i in
-0..N` reads the parameter as a VALUE, and a const generic read as a
-value gives `nil` — see the measured warning at the end of this section.
+Identity and domain are separate obligations:
 
+- A constant must satisfy the declared refinement. `Extent<-1>` is rejected.
+- A symbolic argument's declared domain must imply the required domain.
+  Here `M > 0` and `M >= 7` each establish `M >= 0`. An unconstrained
+  `M: meta Int` cannot be used as the argument of `Extent<M>`.
+- Explicit and inferred function arguments must satisfy the same domain.
+  Inference does not waive a refinement. Aliases preserve these obligations.
 
-Const generics can carry **refinements**:
+Symbolic domain checking supports Boolean combinations of comparisons between
+canonical `Int` parameters and exactly represented integer literals. Unknown
+predicates and unsupported expressions are refused; identical predicate text
+is not itself a proof.
+
+### Const generics
+
+The legacy spelling `const N: Int` declares a value parameter too. Prefer
+`N: meta Int` in new code; `const` is retained for existing declarations.
 
 ```verum
-type RingBuffer<const N: Int { self > 0 }, T> is {
-    data: [T; N],
-    head: Int { 0 <= self && self < N },
-    len:  Int { 0 <= self && self <= N },
-};
+type LegacyCell<const N: Int> is { value: () };
+
+fn legacy_id<const N: Int>(cell: LegacyCell<N>) -> LegacyCell<N> { cell }
+fn legacy_call(cell: LegacyCell<7>) -> LegacyCell<7> { legacy_id<7>(cell) }
 ```
-
-The refinement `N > 0` is *intended* to be checked at every
-instantiation.
-
-:::warning not checkable with the syntax available
-Two ways to reach it, both blocked:
-
-```verum
-identity<0, Float>(x)          // error<E408>: expects 1 explicit type
-                               //   argument — a const generic cannot be
-                               //   supplied positionally at a call site
-fn take<const N: Int { self > 0 }>(buf: &[Byte; N]) -> Int { N }
-take(&([] : [Byte; 0]))        // accepted — the refinement does not fire
-```
-
-and the second is not evidence either, because the parameter is not a
-usable value: the same function's body returns `N`, and printing it
-gives `nil` rather than the length. Until a const generic can be
-supplied explicitly and read as a value, a refinement on one documents
-an intention.
-:::
 
 ### Const expressions in generic positions
 
-```verum
-fn double_sized<const N: Int>(xs: [Int; N]) -> [Int; N * 2] { ... }
+Closed arithmetic such as `2 + 3` is evaluated before checking a value
+argument. Passing an existing parameter preserves that parameter's identity.
+General symbolic index arithmetic is not represented: `Extent<N + 1>` and
+`Extent<N - 1>` are rejected, including when their result would satisfy the
+required domain. They cannot be silently treated as `Extent<N>`.
 
-type Concat<const A: Int, const B: Int, T> is [T; A + B];
-```
+Value parameters on associated type families are not supported yet. Their
+local value binders require their own identity, carrier and domain; ordinary
+type parameters on associated families do not provide this evidence.
 
-The grammar restricts const expressions in type positions to a
-**bounded arithmetic fragment** — `+`, `-`, `*`, `/`, and references
-to other const generics. Anything more complex requires an explicit
-`const fn` evaluation.
+### Runtime and library boundaries
+
+The examples above specify source type checking. VBC compilation of value-generic
+function signatures remains incomplete: a source-checked declaration can still
+be refused because its value parameter is unresolved during signature export.
+Execution additionally needs
+a runtime witness for every value read by a generic function. VBC provides a
+signed 64-bit `Int` value-witness representation; a different carrier requires
+its own representation. A checked source signature alone does not establish
+support for every execution backend or library call path.
+
+Library metadata must retain the declaration's value parameters and domains.
+Erased runtime types cannot establish those guarantees. Rebuild libraries
+whose metadata lacks the source declarations rather than relying on inferred
+parameter names or an unconstrained replacement type.
 
 ## Higher-kinded types (HKT)
 
@@ -321,47 +345,6 @@ type ListOr<T> = List<Maybe<T>>;
 
 The right side is a type expression using the parameters; there's
 no function body to run — the compiler substitutes at instantiation.
-
-## Meta parameters
-
-A **meta parameter** is a compile-time value that participates in type
-identity. A refinement restricts which values may be supplied.
-
-```verum
-type Extent<N: meta Int{>= 0}> is { value: () };
-
-fn preserve<N: meta Int{>= 0}>(x: Extent<N>) -> Extent<N> { x }
-fn accept_zero(x: &Extent<0>) {}
-fn accept_positive<M: meta Int{> 0}>(x: &Extent<M>) {}
-```
-
-The argument's value and its domain are separate obligations:
-
-- **Identity:** `Extent<0>` and `Extent<1>` are different types.
-  Passing the same declared parameter preserves its identity; two unrelated
-  parameters are not equal merely because both have type `Int`.
-- **Domain:** a constant must satisfy the declared refinement.
-  `Extent<-1>` is rejected. Closed arithmetic such as `2 + 3` is evaluated
-  before checking the argument.
-- **Symbolic arguments:** the argument's declared domain must imply the
-  required domain. In `accept_positive`, `M > 0` establishes `M >= 0`.
-  An unconstrained `M: meta Int` cannot be passed to `Extent<M>`.
-  Aliases preserve these obligations.
-
-Freshly built library archives retain the same parameter declarations for
-import checking. Rebuild archives produced without these declarations: erased
-metadata cannot establish the same guarantees.
-
-Symbolic domain checking supports Boolean combinations of comparisons between
-canonical `Int` parameters and exactly represented integer literals. Unknown
-predicates and unsupported expressions are refused; identical predicate text
-is not itself a proof.
-
-Passing a declared value parameter and evaluating a closed expression are
-supported. General symbolic index arithmetic is not represented yet:
-`Extent<N + 1>` and `Extent<N - 1>` are rejected, rather than being treated
-as `Extent<N>`. This limitation also applies when the arithmetic's result
-would satisfy the required domain.
 
 ## Context parameters
 
