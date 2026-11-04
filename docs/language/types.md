@@ -248,17 +248,26 @@ the pointer of `&buf[..]`.
 ```verum
 type Pred<T>      is fn(T) -> Bool;
 type Reducer<A,R> is fn(R, A) -> R;
-type AsyncHandler is async fn(Request) -> Response using [Http];
+type AsyncHandler is async fn(Int) -> Int;
 ```
 
 Function **types** include:
+
+- an optional `async` marker,
 - parameter types,
 - return type,
 - `using [...]` context clause,
-- `throws(E)` (if any),
 - rank-2 / universal quantification for higher-rank types:
   `fn<R>(Reducer<B, R>) -> Reducer<A, R>` (the caller does _not_
   choose `R` — the function must work for every `R`).
+
+The result of `async fn(A) -> B` is `B`: calling it does not construct an
+implicit future. A synchronous callable can satisfy an asynchronous callable
+parameter; the reverse requires the synchronous contract to be established.
+Neither annotation promises purity. `using [...]` describes runtime context
+dependencies, separately from inferred computational properties. Typed error
+boundaries belong to function declarations; `throws(E)` is not callable-type
+syntax.
 
 ## Type aliases
 

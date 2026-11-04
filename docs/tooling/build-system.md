@@ -194,10 +194,19 @@ When you need to inspect the compiler's output step by step:
 verum build --emit-asm      # → target/*.s     (target-specific assembly)
 verum build --emit-llvm     # → target/*.ll    (LLVM IR, human-readable)
 verum build --emit-bc       # → target/*.bc    (LLVM bitcode, for external LTO)
-verum build --emit-types    # → target/*.vtyp  (type metadata for separate compilation)
+verum build --emit-types    # → source-adjacent *.vtyp (restricted type snapshot)
 verum build --emit-vbc      # → target/*.vbc.txt (VBC disassembly)
 verum build --keep-temps    # don't delete scratch files after build
 ```
+
+`--emit-types` exports an optional `.vtyp` snapshot beside the input source.
+Its source extractor supports a restricted set of explicit type annotations.
+It reports an error for contracts it cannot preserve, including generic or
+context-dependent declarations, inferred return types, and imported declaration
+identities. The implicit prelude is also an import, so ordinary modules using
+it are not yet supported by this exporter. An export error must not be treated
+as a successful snapshot. Standard-library VBC archives and their typechecking
+metadata use separate formats.
 
 Any combination can be passed; each flag is independent. These replace
 the output binary when set (a build that only emits `--emit-llvm`

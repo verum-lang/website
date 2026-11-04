@@ -8,30 +8,29 @@ title: Functions
 ## Anatomy
 
 ```verum
-pub async fn fetch_user<T: Parse>(id: UserId)
-    throws  (NetworkError | ParseError)
-    -> Result<T, Error>
-    using   [Http, Logger, Cache]
-    where   ensures result is Ok(u) => u.id == id
-{
-    Logger.info(f"fetching user {id}");
-    let bytes = Http.get(f"/users/{id}").await?;
-    T.parse(&bytes)
+public async fn invoke(callback: async fn(&mut Int) -> Int,
+                       counter: &mut Int) -> Int {
+    callback(counter)
 }
 ```
 
 From outside in:
 
-- `pub` — visibility.
-- `async` — returns a `Future<Result<T, Error>>`.
-- `fn` — function.
-- `<T: Parse>` — type parameters with bounds.
-- `(id: UserId)` — parameters with refined types.
-- `-> Result<T, Error>` — return type.
-- `using [...]` — context clause (effects / capabilities).
-- `throws (...)` — typed error boundary.
-- `where ensures ...` — postcondition (refinement on the return value).
-- `{ ... }` — body.
+- `public` — visibility; `pub` is also accepted.
+- `async` — permits asynchronous operations; the call runs eagerly and returns its declared result.
+- `fn` — function declaration.
+- `callback: async fn(&mut Int) -> Int` — a callable parameter with an explicit asynchronous contract.
+- `counter: &mut Int` — a mutable reference parameter.
+- `-> Int` — the result type, without an implicit future wrapper.
+- `{ ... }` — the body; its final expression supplies the result.
+
+Generic parameters, `using [...]` context requirements, typed error boundaries,
+and preconditions or postconditions are separate signature components. Contexts
+provide runtime dependencies; computational properties describe operations
+inferred from the body. A callable annotation does not establish purity.
+See [context injection](./context-system.md),
+[error handling](./error-handling.md), and
+[async and concurrency](./async-concurrency.md).
 
 ## Function modifiers
 
@@ -41,108 +40,43 @@ Order matters. The full list, from the grammar
 | Modifier | Meaning | Implies |
 |----------|---------|---------|
 | `pub` / `internal` / `pub(super)` / `pub(in path)` | visibility | — |
-| `pure` | compiler-verified no side effects | `using [!IO, !State<_>, !Random]` |
+| `pure` | requests a check of inferred computational properties | no context-clause expansion; see the limitations below |
 | `meta` / `meta(N)` | compile-time executable at stage N | `pure`; may `using` meta contexts only |
-| `async` | returns `Future<Output = T>` | caller must `.await` or `spawn` |
+| `async` | executes eagerly and returns the declared result | use `spawn` for a separate task; explicit futures have their own polling contract |
 | `cofix` | coinductive fixpoint (corecursive) | must satisfy a productivity check |
 | `unsafe` | may perform unchecked operations | callers require `unsafe { ... }` block |
 
-The compiler checks legal combinations:
+Modifiers and context requirements express different contracts. In particular,
+`async` does not request purity, and `using [...]` declares runtime dependencies
+rather than a set of computational properties.
 
-| Combination | Valid? | Note |
-|-------------|--------|------|
-| `pure async` | ✓ | pure w.r.t. effects; `.await` is a suspension, not a side effect |
-| `pure unsafe` | ✗ | `unsafe` admits arbitrary effects |
-| `meta async` | ✗ | `meta fn` runs at compile time — no executor |
-| `async unsafe` | ✓ | rare: raw async IO kernels |
-| `meta(2) pure` | ✓ | multi-stage compile-time, still pure |
+### Purity and computational properties
 
-### What `pure` rejects today
+`pure fn` checks the computational requirements of its body and the
+callables it invokes. Its property rule excludes `IO`, `Async`, `Mutates`,
+`ReadsExternal`, `WritesExternal`, `FFI` and `Spawns`. It permits
+`Fallible`, `Divergent` and `Allocates`: purity does not establish
+termination or freedom from failure. Resource-specific property variants
+are not all covered by this exclusion rule; see the
+[property requirement implementation](https://github.com/verum-lang/verum/blob/main/crates/verum_types/src/computational_properties.rs).
 
-Two parts of this are settled by design, and a third is a measured gap
-worth knowing before you lean on the modifier.
+Call requirements come from the selected callable's type. A known body
+footprint or a declared restriction can establish the required property;
+missing information cannot establish purity. In particular, neither
+`fn(A) -> B` nor `async fn(A) -> B` alone promises a pure callback.
 
-**By design, `pure` permits `Fallible` and `Divergent`.** A function that
-returns an error or panics is still pure: both outcomes are deterministic
-functions of the input. So neither `?` nor `panic` trips the check, and
-that is intentional rather than an oversight.
+Inferred property information can be unavailable for forward calls and
+imported declarations. A call without sufficient evidence can therefore be rejected
+inside a pure function even when its implementation is pure. There is no
+general guarantee of declaration-order-independent property inference or
+complete property transport through compiled libraries.
 
-**The violation is `E503`.** Measured on the current binary:
-
-| body of a `pure fn` | result |
-|---|---|
-| `spawn { 1 }` | `error<E503>` |
-| `(spawn { 1 })` | `error<E503>` |
-| `let _ = (spawn { 1 }, 0).1` | `error<E503>` |
-| `let _ = f"{spawn { 1 }}"` | `error<E503>` |
-| `if a < 0 { panic("neg") } else { a }` | accepted — `Divergent` is allowed |
-
-The wrapper rows are listed because until recently they were *not*
-reported: property inference treated 45 of the language's 73 expression
-forms as pure without inspecting their contents, so one pair of
-parentheses was enough to hide an impure operation from the check. Those
-four rows are now a conformance pin in both directions — the same wrappers
-around genuinely pure expressions must stay silent.
-
-**The three rows this page used to list as a gap now fire.** Checked on `verum check`, each probe differing from its control in one
-value:
-
-| body of a `pure fn` | result |
-|---|---|
-| `a + b` (control) | accepted |
-| `print("x")` | `error<E503>: pure function \`f\` has side effects: IO` |
-| `*x = 1` through a `&mut` parameter | `error<E503>: ... side effects: Mutates` |
-| a call to a non-`pure` function | `error<E503>: ... side effects: IO` |
-| a `pure` method calling an impure method on the same type | `error<E503>: ... side effects: IO` |
-
-Writing a **local** is still not an effect — a loop accumulating into
-`let mut acc` is as pure as the fold it is written out from. The
-distinction the compiler draws is whether the assignment reaches its
-target through a reference the caller handed in.
-
-Properties travel across call sites by a fixpoint over the module's
-functions, so declaration order does not decide the answer: an impure
-callee defined *below* its pure caller is still caught. Method
-properties are keyed per name, and a probe with `A.reset` impure and
-`B.reset` pure confirms that calling `B.reset` from a `pure fn` stays
-accepted — the two do not collide.
-
-The negative-context form is **not** a substitute for `pure`, and the
-measurements say so rather than the reasoning. Checked,
-each with a control that must stay silent:
-
-| probe | result |
-|---|---|
-| `fn ok() using [C] { needs_c() }` (control) | accepted |
-| `fn f() using [!C] { print("x") }` | accepted — the exclusion is not checked against the body |
-| `fn g() using [!C] { needs_c() }` | accepted — declaring `!C` does not refuse a call that requires `C` |
-| `fn h() { needs_c() }` | `error<E613>: context \`C\` used but not declared in function signature` |
-
-The last row used to be listed here as unreported; **it is reported
-now**, and it is the row that matters most — a context requirement does
-propagate to a caller that declares nothing. What a negative context
-still does not do is contradict the body: `!C` neither refuses a call
-requiring `C` nor rejects an effect of that shape.
-
-One caveat about the spelling. `IO` is not a declared context anywhere
-in `core/` — the declared set is `Logger`, `Database`, `Clock`,
-`FileSystem`, `Random`, `Config`, `Cache`, `Metrics`, `Tracer`, `Auth`
-and their kin. A positive `using [IO]` is refused with
-`error<E605>: undefined context: IO`. A negative `using [!IO]` used to be
-accepted — negative contexts were not validated against the declared set
-— but that gap is closed, and **both directions now refuse an
-undeclared name**: checked, `using [!IO]` gives the same
-`error<E605>: undefined context: IO`.
-
-So `pure`'s documented expansion to `using [!IO, !State<_>, !Random]`
-names one context that exists and two spellings that do not — and
-writing that expansion by hand is now refused in both polarities. `pure`
-itself is unaffected, because it is checked by property inference (the
-table above) rather than by the context system: `pure fn double(n: Int)
--> Int { n * 2 }` checks clean.
-
-These are compile-time claims measured with `verum check`; a later phase
-may add its own diagnostics.
+Context requirements are separate. `using [C]` declares a runtime dependency
+and is disallowed in a pure function. `using [!C]` is not a purity annotation,
+and exclusion of context use from the
+body is not fully enforced. Computational properties such as IO are not
+implicitly available context declarations. See
+[context injection](./context-system.md) for the supported context checks.
 
 ## Parameters
 
@@ -170,7 +104,9 @@ fn checked(&checked self) { ... } // proven-safe borrow
 The last expression in the body is the return value. `return expr;`
 is a control-flow operator for early return.
 
-Functions with no explicit return type return `()`.
+An omitted return annotation can be inferred from the function body. Use an
+explicit return type at a public boundary; a function that returns no value
+has type `()`.
 
 A declared `List<T>` result supports copying directly produced packed
 numeric arrays into a new growable list, subject to the

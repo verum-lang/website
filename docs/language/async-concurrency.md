@@ -15,22 +15,21 @@ operation that has already run from a value that still needs polling.
 async fn answer() -> Int { 7 }
 ```
 
-The language's asynchronous model associates a result with a future.
-The current lowering of `async fn` does not yet implement that model
-as a suspended state machine.
+Calling an `async fn` executes its body eagerly and returns its declared
+result. This is the language's call model in the interpreter and native
+lowering. The `async` marker does not wrap that result in a future, and adding
+`.await` to a direct call does not defer the work already performed.
 
-**Known limitation:** calling an `async fn` executes
-its body eagerly and returns its result. Adding `.await` to that direct
-call does not defer its side effects. This applies to the current
-interpreter and native lowering; it is not a promise that all other
-async behaviour agrees between them.
+Explicit futures and spawned tasks have separate completion mechanisms.
+Their scheduling, cancellation and cross-tier limitations are described below;
+the eager call law does not establish that those mechanisms are complete.
 
 ```verum
 async fn answer() -> Int { 7 }
 fn takes_int(value: Int) -> Int { value }
 
 fn main() {
-    // Currently accepted: answer() supplies Int directly.
+    // The eager call supplies Int directly.
     print(takes_int(answer()));
 }
 ```
@@ -53,7 +52,7 @@ There are three distinct cases:
 |---|---|
 | An explicit value implementing `Future` | Its `poll` method returns `Poll.Pending` or `Poll.Ready(value)`; `.await` yields the declared `Output`. |
 | A handle inferred from the `spawn` keyword | Completion of the spawned task, yielding its body's result on the current keyword path. |
-| A direct `async fn` call | The eagerly computed result, under the limitation above. |
+| A direct `async fn` call | Its eagerly computed result; the call itself does not create a future. |
 
 The explicit protocol is declared in `core.async.future`. Its `Output`
 is an associated type, so a future may yield a scalar, record, or
