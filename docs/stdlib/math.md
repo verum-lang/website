@@ -754,10 +754,10 @@ RAGPipeline.new(retriever, llm, prompt_template)
 
 ## Pure mathematics
 
-Self-contained formalisations, used by the verification system
-and by `theory_interop`. Depth varies per branch; most define
-the usual algebraic structures and their universal
-constructions.
+Interfaces, executable models and explicit mathematical assumptions used
+by the verification system and `theory_interop`. Support varies by branch:
+a declared protocol, a Boolean law check and a kernel-checked proof provide
+different guarantees.
 
 - **`algebra/`** — groups, rings, fields, lattices, modules.
 - **`category/`** — categories, functors, natural transformations,
@@ -780,6 +780,53 @@ constructions.
 - **`operad/`** — operads, `E_n` operads, ∞-operads.
 - **`number_theory/`** — Peano naturals, primes, modular arithmetic.
 
+### Categorical models and law evidence
+
+[`core.math.category`](https://github.com/verum-lang/verum/blob/main/core/math/category.vr)
+exposes `Category<Obj, Mor>` with explicit object and morphism carriers.
+`Mor` is a flat type: `source` and `target` are operations, not indices that
+restrict which objects a morphism connects. `compose(f, g)` means **g after f**.
+Its signature does not enforce `target(f) == source(g)`; a general model
+must handle that domain condition explicitly.
+
+The `left_identity`, `right_identity` and `associativity` methods return
+`Bool`. They are diagnostic queries. Protocol conformance and a returned
+`true` do not establish the universal category laws or supply kernel proof
+values.
+
+[`core.math.concrete_accessible`](https://github.com/verum-lang/verum/blob/main/core/math/concrete_accessible.vr)
+provides `TerminalCategory`, implementing `Category<(), ()>`. It has one
+object and one arrow, so every pair of arrows is composable. Its identity,
+composition, source and target operations are executable; the law queries
+compare expressions built from those operations. Source checking, a generic
+category consumer and VBC serialization/execution exercise this concrete
+model. It is not an implementation of Set, Cat or Top, and the module
+provides no universal accessibility or Grothendieck-construction witness.
+
+[`core.math.accessible`](https://github.com/verum-lang/verum/blob/main/core/math/accessible.vr)
+retains the carriers in `AccessibleCategory<Obj, Mor, kappa>` and
+`LambdaPresentable<Obj, Mor, C, lambda>`, where `C` must implement
+`Category<Obj, Mor>`. A presentable object's `underlying_object` returns
+`Obj`. These interfaces state model requirements; their Boolean queries
+are not proofs of regularity, presentability or accessibility. Declarations
+written as `axiom` remain explicit assumptions.
+
+[`core.math.category_finite`](https://github.com/verum-lang/verum/blob/main/core/math/category_finite.vr)
+stores finite presentations. Constructing `FiniteCategory` or adding a table
+entry does not certify its laws. Its identity and composition lookup APIs
+return empty `Text` for missing entries, so callers must not interpret a
+missing entry as an established identity or composite.
+
+The separate
+[native finite-category checker](https://github.com/verum-lang/verum/blob/main/crates/verum_types/src/category_algebra.rs)
+validates a finite presentation snapshot. It requires an identity for every
+object and a composite for every composable pair, checks endpoints, and
+checks identity and associativity equations. It also rechecks stored table
+entries, including those affected by replacing a morphism. This checker
+is not automatically invoked by the Verum presentation API, and success
+for an enumerated finite model does not prove a claim about an infinite
+category.
+
 ### ∞-Topos foundations
 
 - **`quantum_logic/`** — `OrthomodularLattice`, `EpistemicHilbertSpace`,
@@ -797,7 +844,8 @@ constructions.
 ### Miscellaneous
 
 - **`complex/`** — complex numbers.
-- **`category_finite/`** — finite categories (decidable equality).
+- **`category_finite/`** — finite category presentations: objects, morphisms,
+  identity and composition tables.
 - **`bitvec/`** — bit-vectors for cryptography.
 - **`observational/`** — observational type theory.
 - **`examples/`** — worked examples covering the algebra and topology layers.
