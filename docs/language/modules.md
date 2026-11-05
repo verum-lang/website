@@ -39,9 +39,18 @@ the caller cannot substitute for the return type.
 
 User modules receive a private implicit `mount core.prelude.*;`. This supplies
 names such as `Result` in both the entry file and imported project modules
-without re-exporting them. The source parser does not support disabling this
-implicit mount per file. For other library items, mount the declaration from
-its owning module. A glob such as `mount core.*;`
+without re-exporting them. To disable the implicit mount for a file, place
+`@no_implicit_prelude` directly on its module header:
+
+```verum
+@no_implicit_prelude
+module example;
+
+fn answer() -> Int { 42 }
+```
+
+Explicit mounts still apply in that module. For other library items, mount
+the declaration from its owning module. A glob such as `mount core.*;`
 requests the exports of the entire root and can substantially increase
 compilation work.
 
