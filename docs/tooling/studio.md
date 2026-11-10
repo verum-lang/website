@@ -330,11 +330,11 @@ Missing, malformed or mismatched reports remain unavailable. They cannot turn
 into an empty successful capture. These are diagnostic records from a trusted
 local process, not tamper-resistant certificates for hostile programs.
 
-**Reveal source line** is available only when an exact source-map entry refers
-to the compiler's captured entry source and the editor still has that revision.
-The CLI's synthetic script header is accounted for. Dependencies, missing maps
-and cached bytecode without entry-source identity remain bytecode observations;
-Studio does not guess a source location.
+**Reveal source line** opens the recorded workspace file when an exact source-map
+entry identifies it. Studio checks the source revision before selecting the
+line and accounts for the CLI's synthetic script header. For dependencies and
+cached bytecode without a matching source map, the report shows bytecode
+locations.
 
 This capture does not trace allocation lifetimes, successful reference checks,
 other interpreter instances, or native/AOT execution. An empty CBGR capture
@@ -379,10 +379,9 @@ report** to inspect the exact source ranges and proof bundle.
 
 Use **Reveal proof location** beside a declaration, obligation or located
 diagnostic to select its exact source. Call obligations reveal the call site;
-function contracts reveal their declaration. Navigation checks the source and
-range hashes and preserves Unicode character boundaries. Changing the editor
-revision disables old locations; an edit made while navigation is resolving
-also prevents the old range from selecting new text.
+function contracts reveal their declaration. Navigation can reopen the recorded file. Studio verifies the source and range
+hashes, preserves Unicode character boundaries and checks the editor revision
+again before moving the selection.
 
 Each result records its selected profile, declaration and source revision.
 Editing the buffer marks an older result as belonging to a different revision.
