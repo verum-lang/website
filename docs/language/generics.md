@@ -34,20 +34,22 @@ follows them.
 
 ## Explicit type arguments
 
-Verum uses the spaceless `<T>` form everywhere — both in type position and
-when supplying explicit type arguments to a generic call:
+Place explicit type arguments directly after the function name. A call can also
+infer them from the receiver, the value arguments or the expected result type.
 
 ```verum
-let xs: List<Int> = List.new();    // type position
-let xs = List.new<Int>();          // explicit type arg on a generic call
-let n  = size_of<Int>();           // explicit type arg on a free function
+fn width<T>(value: T) -> Int { T.size }
+
+fn widths() -> Int {
+    width<Int>(-8) + width(-8_i16)
+}
 ```
 
-Verum has **no Rust-style turbofish (`<T>`)**: `::` is not a token in
-[`grammar/verum.ebnf`](../reference/grammar-ebnf.md). The grammar disambiguates
-`foo<T>(args)` from `foo < T` by lookahead — the parser knows whether the
-identifier names a generic-capable function in scope, and switches arms
-accordingly.
+In the first call, `<Int>` fixes the type of the operand. In the second,
+the `_i16` suffix determines `Int16` through the negation. The two values
+occupy eight and two bytes respectively, so `widths()` returns `10`.
+Supply an explicit type argument when the available constraints leave a
+parameter undetermined.
 
 ## Bounds
 
@@ -55,8 +57,6 @@ accordingly.
 fn max<T: Ord>(a: T, b: T) -> T {
     if a > b { a } else { b }
 }
-
-fn serialise<T: Serialize + Send + !Sync>(x: T) -> List<Byte> { ... }
 ```
 
 Semantics:
