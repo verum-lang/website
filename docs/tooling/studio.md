@@ -181,6 +181,22 @@ not changed while a read or confirmation was pending. If you keep typing,
 Studio keeps that draft and announces that the transition must be retried.
 Saving a draft also preserves edits made while the save request is in flight.
 
+## Review project lint
+
+Open **Results → Diagnostics** and select **Project lint**. Studio scans saved
+Verum sources across the workspace and applies the lint configuration of each
+package. The summary shows how many files the parser accepted. Filter by file
+path, rule or message, then select a finding to open its source location.
+
+Choose **Review suggested edit** to inspect the exact text a rule would change.
+**Apply to editor** creates a single undoable edit. Save the file when the
+change is ready. If the source changed after inspection, refresh the report
+before applying the suggestion.
+
+The command palette exposes **Inspect project with linter**. Agents use
+`verum_lint` and command-line clients use `verum lint --inspect`. Each report
+includes the source SHA-256 and UTF-16 edit ranges for each affected file.
+
 ## Choose an interface language
 
 Open **Settings** to choose English or Russian and inspect the workspace path,
