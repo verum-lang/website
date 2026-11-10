@@ -512,6 +512,11 @@ bodies have not received the open-buffer check. Other files are marked as not
 analyzed.
 Invalid or pending source revisions do not display an older structure as current.
 
+Open **Project files** under **Source architecture** to browse workspace sources
+in path order. **Load more source files** appends the next page and keeps the
+previous files available. The agent tool `verum_project` uses the same inventory.
+Pass `workspace.next` as `after` to continue. A null cursor marks the last page.
+
 **Structure** also shows [`@arch_module`](../architecture-types/index.md)
 declarations on their owning module or item. **Declared architecture** means the
 attribute was interpreted by the same kernel parser used by the compiler. It
