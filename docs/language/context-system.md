@@ -176,6 +176,17 @@ The `provide ... in { ... }` scope injects the value. `using [Logger,
 Database]` declares the contexts the function needs. Within the provided scope,
 `Logger.info(...)` routes to the installed backend.
 
+Providers have lexical scope. `provide Context = value;` lasts until the
+end of the enclosing block; `provide Context = value in { ... }` lasts
+only for that body. A nested provider shadows the outer value, which is
+restored on exit, including an early return. Duplicate providers in the
+same scope and undeclared context names are rejected.
+
+A nested named function declares its own dependencies with `using [...]`
+or installs providers inside its own body. A provider active where that
+function is declared does not become part of its contract. Calls use the
+provider active at the call site.
+
 ## Choosing between the two
 
 | Use static `@injectable` | Use dynamic `provide`/`using` |

@@ -62,8 +62,10 @@ fn parse_addr(s: Text) throws(ParseError | DnsError) -> Addr {
 }
 ```
 
-- `throws(E)` is a checked effect. Every call-site must handle the
-  error or re-propagate via `throws`.
+- `throws(E)` declares the intended thrown error types. A `throw` outside
+  `try/recover` with a missing or incompatible `throws` declaration currently
+  produces a warning. This annotation does not establish that every failure
+  is handled.
 - `throw ErrorValue` constructs and propagates.
 - Multiple error types are written `throws(A | B | C)` — the compiler
   synthesises the sum type.
@@ -95,6 +97,13 @@ try { risky_op() } recover |e| {
     default_value()
 }
 ```
+
+Each recovery handler owns its pattern bindings. They are available in
+that handler's guard and body, and are unavailable in sibling handlers or
+after `recover`. A guard must have type `Bool`, whether the surrounding
+expression's type is inferred or annotated. A handler may shadow an outer
+binding without replacing it after the handler exits.
+
 
 ### Nested callables and recovery
 
