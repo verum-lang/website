@@ -71,6 +71,21 @@ guessed at.
 General function calls, recursion, mutation, and I/O are **not** allowed
 in predicates.
 
+### Dependent calls preserve lexical scope
+
+A predicate may depend on earlier function parameters. At a call, those
+parameters are substituted simultaneously: an expression from the caller
+keeps its meaning even if its variable names also occur in the callee.
+The predicate's own subject remains separately bound. Local `let`, closure,
+match and quantifier bindings cannot capture variables from the caller;
+an internal binder may be renamed to preserve that distinction.
+
+A construct requiring an unsupported scope or dependent-type transport
+rule produces a compiler error. Scope preservation alone does not establish
+that the predicate is true. In particular, `W0500` means the obligation was
+not verified and is not enforced at that site; successful compilation with
+that warning is not a proof or a promise of a runtime check.
+
 ## Where refinements get checked
 
 Anywhere a value flows from an unrefined type to a refined one.
@@ -79,7 +94,7 @@ Anywhere a value flows from an unrefined type to a refined one.
 fn divide(a: Int, b: Int { self != 0 }) -> Int { a / b }
 
 fn caller(x: Int) {
-    divide(10, x);      // error: cannot prove x != 0
+    divide(10, 2);      // a concrete nonzero divisor
     if x != 0 {
         divide(10, x);  // OK: flow-sensitive refinement strengthens x
     }
@@ -107,9 +122,10 @@ positions that carry it today are these:
 The named-type row is worth stating explicitly because it is the
 spelling programs actually use — you name the domain type once
 (`Positive`, `Port`, `NonEmpty`) and write the name everywhere after
-that. It carries both halves: a value the compiler can disprove is
+that. A value the compiler can disprove is
 refused at compile time (`error<E500>: refinement constraint failed`),
-and one it cannot decide is checked when the program runs.
+while an unresolved obligation requires inspecting the diagnostic and
+the verification mode; it must not be assumed to have a runtime check.
 
 The last row is the one to know about, because nothing at the
 declaration marks it: the refinement is accepted, reads as a guarantee,
