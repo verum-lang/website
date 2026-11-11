@@ -39,12 +39,13 @@ The refinement language is intentionally small and decidable:
 - **Arithmetic**: `+`, `-`, `*`, `/`, `%` (with nonlinearity routed to the backend with the stronger nonlinear core).
 - **Bitwise**: `&`, `|`, `^`, `<<`, `>>`.
 :::info What names the value, and what happens to a typo
-Three spellings bind the value under refinement, and they are
-interchangeable:
+The predicate's form determines which names bind the value:
 
-- `self` — used throughout this page;
-- `it` — the implicit binder, seen in `Int{ it >= 0 }`;
-- the name a `where` form introduces, e.g. `T where |x| x > 0`.
+- An inline refinement accepts `self` or `it`, as in `Int{ it >= 0 }`.
+- An inline meta domain also accepts its parameter name:
+  `N: meta USize {N > 0}`.
+- An explicit binder, such as `T where |x| x > 0`, binds only `x`.
+  It does not also bind `it` or `self`.
 
 **Every other name in a predicate must be in scope.** An unknown name
 produces `error<E100>: unbound variable in refinement predicate`.

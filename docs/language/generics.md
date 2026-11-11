@@ -213,8 +213,16 @@ Identity and domain are separate obligations:
 - Explicit and inferred function arguments must satisfy the same domain.
   Inference does not waive a refinement. Aliases preserve these obligations.
 
+An inline meta domain may name its parameter explicitly. In
+`N: meta USize {N > 0}`, `N`, `it` and `self` refer to that same value.
+The binding remains attached to its declaration across imports, function
+calls and implementation scopes; the caller may use a different parameter
+name. A refinement inherited from a type alias keeps the alias's own binding.
+An explicit refinement binder binds only its declared name.
+
 Symbolic domain checking supports Boolean combinations of comparisons between
-canonical `Int` parameters and exactly represented integer literals. Unknown
+primitive integer parameters and exactly represented integer literals within
+their carrier's range. Unknown
 predicates and unsupported expressions are refused; identical predicate text
 is not itself a proof.
 
