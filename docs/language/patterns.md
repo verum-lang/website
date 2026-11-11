@@ -136,29 +136,67 @@ match event {
 
 ## And-patterns
 
+`&` requires every constituent pattern to match. A binding does not remove
+another constituent's restriction:
+
 ```verum
-match value {
-    (x & 1..100) => ...,   // x bound, constrained to [1, 100)
+fn small_positive(value: Int) -> Int {
+    match value {
+        (n & 1..100) => n,
+        _ => 0,
+    }
 }
 ```
 
 ## Guards
 
-Arbitrary boolean expressions extending a pattern:
+A guard is a boolean condition evaluated after its pattern matches:
 
 ```verum
-match n {
-    x if x < 0        => "negative",
-    0                  => "zero",
-    x if x.is_prime() => "prime",
-    _                 => "composite",
-}
-
-// `where` is a synonym for guard:
-match xs {
-    [x, ..] where x > 0 => ...,
+fn sign(value: Int) -> Int {
+    match value {
+        n if n < 0 => -1,
+        0 => 0,
+        _ => 1,
+    }
 }
 ```
+
+A conditional arm does not provide unconditional coverage. The ordinary source
+checker does not automatically prove arbitrary guard expressions: even
+mathematically complementary conditions require an unconditional covering arm
+unless their coverage is independently established by a supported proof path.
+
+## Coverage checking
+
+The compiler checks coverage for booleans, sum types, `Int` and `Float` in both
+annotated and inferred expressions. `Int` ranges are checked over the full
+signed 64-bit domain, with exact inclusive and exclusive endpoints. For example,
+this partition needs no wildcard:
+
+```verum
+fn side(value: Int) -> Int {
+    match value {
+        ..0 => -1,
+        0.. => 1,
+    }
+}
+```
+
+`Float` literal patterns use IEEE equality. Include a fallback: `NaN` does not
+equal any floating-point literal. Or-patterns combine coverage; and-patterns
+intersect it.
+
+An established missing case produces `E0601`. When conditional arms prevent
+establishing coverage, the diagnostic says **coverage is not established**;
+it does not present an unproved candidate as a counterexample. Studio and LSP
+preserve that distinction.
+
+Coverage analysis is not complete for all compound patterns. Some nested
+record, array, type-test and view patterns produce `W0601` when coverage cannot
+be established. This warning does not certify totality. If no arm matches at
+runtime, the interpreter reports a non-exhaustive match; it does not execute
+the final arm unconditionally.
 
 ## Type tests
 

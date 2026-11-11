@@ -288,7 +288,7 @@ the full active-pattern story.
 
 ## Step 10 — Exhaustiveness
 
-The compiler checks that every match is exhaustive. Remove an arm:
+For this sum type, the compiler checks that the match covers every variant. Remove an arm:
 
 ```verum
 fn description(t: &Token) -> Text {
@@ -304,7 +304,7 @@ fn description(t: &Token) -> Text {
 
 ```bash
 $ verum check
-error[V2001]: non-exhaustive patterns
+error[E0601]: non-exhaustive patterns
   --> src/main.vr:3:11
    |
  3 |     match t {
