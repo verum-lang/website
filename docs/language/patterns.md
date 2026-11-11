@@ -183,6 +183,23 @@ fn side(value: Int) -> Int {
 }
 ```
 
+Integer refinements can restrict the domain that must be covered. The source
+checker recognizes comparisons between the declared subject and integer
+literals, combined with `&&`, `||` and `!`, including nested refinements:
+
+```verum
+fn bounded(value: Int{it >= 0 && it <= 100}) -> Int {
+    match value {
+        0..=100 => value + 1,
+    }
+}
+```
+
+Unsupported predicates do not establish a narrower domain or justify a
+counterexample. For example, a modulo constraint needs unconditional coverage
+when the coverage checker cannot establish its admissible values. Checking a
+few values from a range never establishes coverage of the whole range.
+
 `Float` literal patterns use IEEE equality. Include a fallback: `NaN` does not
 equal any floating-point literal. Or-patterns combine coverage; and-patterns
 intersect it.
