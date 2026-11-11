@@ -547,6 +547,23 @@ mls_level            = "public"      # public | secret | top_secret
 forbid_stdlib_extern = false
 ```
 
+File commands (`check`, `build`, `run`, and `verify`) use the
+manifest that owns the source file, then apply explicit CLI overrides.
+They use the same project boundary as module loading: the manifest's
+directory, its immediate child directories, and its `src` tree.
+An unrelated standalone file uses default settings even when the command
+is launched from a project directory.
+
+`unsafe_allowed = false` also applies inside closures, deferred work,
+and nested declarations. `ffi = false` rejects external declarations;
+`ffi_boundary = "strict"` emits a warning for an external declaration
+without `unsafe`, while `"lenient"` omits that warning.
+
+An elevated `mls_level` enables classification checks on declarations
+and configured context boundaries. This is not a proof of information-flow
+security across the call graph; see the
+[classification boundaries](/docs/stdlib/security/capabilities#compiler-classification-annotations).
+
 ### `[test]`
 
 ```toml

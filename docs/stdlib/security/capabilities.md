@@ -46,6 +46,13 @@ from runtime `Labeled<T>` tags. In the classification down-flow walker,
 It does not extract a `Labeled<T>`, require an `@cap` grant, or prove
 that releasing data is safe.
 
+The ordinary compilation pipeline enforces declaration and context-boundary
+checks under an elevated `mls_level`. The call-classification walker is
+not integrated into that pipeline, and its classification sidecar does not
+provide lexical or imported-signature tracking. Passing the declaration
+checks therefore does not establish noninterference or prevent every
+interprocedural disclosure.
+
 The annotation reader and walker are defined in
 [`verum_types::infer`](https://github.com/verum-lang/verum/blob/main/crates/verum_types/src/infer/mod.rs)
 and
