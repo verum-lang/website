@@ -271,6 +271,18 @@ arbitrary refinement of `Int`. This automatic path is separate from SMT-backed
 obligations and does not establish that every language position enforces its
 refinements; the limitations below still apply.
 
+## Protocol evidence
+
+A protocol implementation belongs to its exact receiver type. A value conversion
+from a refinement to its carrier does not transfer a protocol witness. Conversely,
+an implementation for the carrier does not prove that producers or mutating
+methods preserve a refinement. Declare and check the required implementation
+for the refined type itself.
+
+Carrier and refined implementations may have different associated outputs; an
+obligation checks the output of the matching implementation. A symbolic receiver
+cannot borrow a concrete refined witness without evidence from its own bounds.
+
 ## Relation to SMT
 
 Refinements are:
