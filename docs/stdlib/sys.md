@@ -418,6 +418,12 @@ Platform picks:
 - **macOS**: `KqueueDriver`
 - **Windows**: `IocpDriver`
 
+`create_io_engine` converts backend initialization failures to `EngineIoError`.
+Known categories remain structured; errors without a portable category retain
+their OS code and diagnostic message in `Unknown`. Linux tries epoll when
+io_uring initialization fails and returns the epoll error if that fallback
+also fails. The factory does not retain both failures.
+
 ---
 
 ## Filesystem watcher — `sys.fs_watch`

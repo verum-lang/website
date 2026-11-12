@@ -95,15 +95,14 @@ and [`VisibilityChecker`](https://github.com/verum-lang/verum/blob/main/crates/v
 
 :::caution Import visibility is not uniform across compiler paths
 
-The access rules above apply only after an item reaches an export table.
-Ordinary source export extraction includes unrestricted `public` declarations
-only. It omits restricted forms such as `pub(cog)`, `pub(super)` and
-`pub(in path)`, as well as private, `internal` and `protected` declarations.
-A restricted helper can therefore be refused during import even when its
-intended scope includes the caller.
+Ordinary source export extraction preserves restricted declarations and their
+access policies. Named imports and direct wildcard imports apply those policies
+to the importing module: a `public(cog)` helper is available within its cog and
+remains inaccessible from another cog. Importing one public function does not
+bring its module's private functions into the caller's bare-name scope.
 
-The compiler uses that public-only extraction for source cog dependencies and
-cross-file module registration. A separate project-file loading path places
+The compiler uses this declaration-preserving extraction for source cog
+dependencies and cross-file module registration. A separate project-file loading path places
 otherwise non-public declarations in its export table as public. Consequently,
 accepting an import through one path does not establish that private helpers
 remain hidden through every compilation path. These are current implementation
