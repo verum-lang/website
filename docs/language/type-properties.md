@@ -25,6 +25,10 @@ its type arguments. Interpreted generic calls retain those arguments as witnesse
 Layout and identity use these properties directly; there are no parallel
 `size_of<T>()`, `align_of<T>()`, `stride_of<T>()`, `bits_of<T>()`,
 `type_id<T>()` or `type_name<T>()` standard-library functions.
+These names are not implicit compiler builtins. A project can declare its own
+functions with these names; ordinary signature and argument checks apply.
+The `@size_of(T)` and `@align_of(T)` forms are refused: use `T.size` and
+`T.alignment`, or `T.stride` when spacing elements in an array.
 
 ## The full property set
 

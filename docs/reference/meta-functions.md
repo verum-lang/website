@@ -709,6 +709,7 @@ marked *refused* is rejected at the call with a diagnostic naming it.
 | `@clamp(v, lo, hi)` | `Int` or `Float`         | compile | works |
 | `@pow(a, b)`        | `Int` or `Float`         | compile | works |
 | `@sqrt(x)` `@sin` `@cos` `@tan` `@log` `@exp` `@floor` `@ceil` `@round` | `Float` | compile | works |
+| `@size_of(T)` / `@align_of(T)` | `Int` | compile | refused; use type properties |
 | `@type_name<T>()`   | `Text`                   | compile | refused |
 | `@type_of(e)`       | type                     | compile | refused |
 | `@type_fields<T>()` | `List<FieldDescriptor>`  | compile | refused |
