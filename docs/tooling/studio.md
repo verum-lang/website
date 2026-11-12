@@ -85,11 +85,17 @@ toolbar buttons use the same actions and availability checks.
 | Find in source | Command/Ctrl + F |
 | Go to line | Alt + G |
 | Go to definition | F12 |
+| Show type and documentation | Command/Ctrl + Shift + Space |
 | Navigate back / forward | Ctrl + F12 / Ctrl + Shift + F12 |
 | Next / previous diagnostic in the editor | F8 / Shift + F8 |
 | Format document | Alt + Shift + F |
 | Request completion | Ctrl + Space |
 | Send agent message, with the composer focused | Command/Ctrl + Enter |
+
+**Show type and documentation** opens the same LSP hover used by the mouse,
+including formatted signatures and documentation. Press Escape
+to dismiss it. Moving the cursor or editing the document closes the keyboard
+popup. The command is also available in the palette and can be remapped.
 
 **Format document** uses the shared Verum LSP formatting operation and the
 configured Verum executable. It edits the current buffer without saving and
