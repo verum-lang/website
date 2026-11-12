@@ -174,6 +174,18 @@ type CStruct is {
 };
 ```
 
+The interpreter lays out fixed-size array fields inline, including arrays of
+records and nested arrays. It converts between the declared native layout and
+the actual Verum storage in both directions; a fixed array is not replaced with
+a pointer. Array extents must resolve to positive constants. Incompatible
+storage, excessive nesting and oversized fields are rejected before a foreign
+call.
+
+AOT does not yet implement general field-by-field adaptation for record
+parameters. It rejects parameters requiring that adaptation, including records
+containing inline arrays, rather than passing an incompatible object address.
+Interpreter support for a layout does not establish AOT support.
+
 `@repr(transparent)` for newtype wrappers:
 
 ```verum
