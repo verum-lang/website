@@ -19,8 +19,8 @@ let n = Int.name;          // "Int"
 ```
 
 No parentheses. No intrinsic function. Properties are values attached
-to the type itself; the compiler resolves them during monomorphisation
-and emits a constant.
+to the type itself; the compiler resolves them from the declaration and
+its type arguments. Interpreted generic calls retain those arguments as witnesses.
 
 The facility replaces the older `size_of<T>()`, `align_of<T>()`, and
 `stride_of<T>()` intrinsics. Those names still exist in
@@ -45,10 +45,12 @@ type_property_name = 'size' | 'alignment' | 'stride'
 | `T.max`      | `T`     | Maximum value (numeric types only).                  |
 | `T.bits`     | `Int`   | Bit width (numeric types only).                      |
 | `T.name`     | `Text`  | The canonical type name as a compile-time string.    |
-| `T.id`       | `u64`   | Stable hash of the canonical name — a type identifier. |
+| `T.id`       | `UInt64` | Checked identity of the complete type within one linked program. |
 
-All values are **compile-time constants**. Using them in a `const`
-context is legal; no runtime overhead, no panic.
+The compiler resolves properties from declaration metadata. Generic queries
+retain their type witnesses until specialization or interpreted execution.
+Missing metadata is an error; a property is not a promise that arbitrary
+reflection can execute in a constant-expression context.
 
 ## Works on any type expression
 
@@ -123,24 +125,32 @@ Map<Text, User>.name            // "core.collections.Map<core.text.Text, User>"
 Point.name                      // "crate.geom.Point" (if defined in crate.geom)
 ```
 
-`T.id` is the FNV-64 hash of the canonical name. It is **stable**
-across builds of the same source — two compilations of the same
-program produce the same `T.id`. Across different Verum versions,
-stability is not guaranteed (but is preserved when possible).
-
-Use `T.id` for type-indexed maps and dispatch:
+`T.id` identifies a complete resolved type **within one linked program**.
+Aliases normalize to their targets. Distinct nominal declarations, generic
+arguments, array lengths, and reference mutability or safety tiers remain
+distinct. Display names do not establish identity.
 
 ```verum
-type TypeMap<V> is { table: Map<u64, V> };
+type Tag<T> is { value: T };
+type Alias<T> is Tag<T>;
 
-fn put<T, V>(&mut self, value: V) {
-    self.table.insert(T.id, value);
-}
+fn identity<T>() -> UInt64 { T.id }
 
-fn get<T, V>(&self) -> Maybe<&V> {
-    self.table.get(&T.id)
+fn main() {
+    assert(identity<Tag<Int>>() == identity<Alias<Int>>());
+    assert(identity<Tag<Int>>() != identity<Tag<UInt64>>());
 }
 ```
+
+Each compact identifier is checked against its complete canonical key. A
+collision fails instead of equating two types. Unresolved witnesses, missing
+declarations, cyclic aliases and excessive nesting also fail. Callable types
+whose metadata omits the full computational contract cannot be identified.
+
+Use identities to compare resolved types inside the program. They are not
+stable across builds, separately linked programs or compiler versions; do not
+store them as database schema identifiers or network protocol tags. Equality
+of two numbers alone does not authorize a cast or replace a checked type witness.
 
 ## References, slices, and tuples
 
@@ -211,24 +221,6 @@ fn main() {
 ```verum
 const _: () = if Int.size != 8 { @error("Expected 8-byte Int") };
 ```
-
-### Polymorphic dispatch by type id
-
-```verum
-fn handle<T>(event: &Event)
-    using [Handlers]
-{
-    match T.id {
-        Click.id   => handle_click(event),
-        Keypress.id => handle_keypress(event),
-        _ => handle_default<T>(event),
-    }
-}
-```
-
-`T.id` at the pattern position constrains the solver to constant
-values — the match is compile-time-monomorphised, not a runtime
-dispatch table.
 
 ## The underlying protocol
 

@@ -567,14 +567,22 @@ calls and saved bytecode.
 | `T.alignment` | `align_of<T>()` | `USize` |
 | `T.stride` | `stride_of<T>()` | `USize` |
 | `T.bits` | `bits_of<T>()` | `USize` |
+| `T.id` | `type_id<T>()` | `UInt64` |
 
 Sizes come from the resolved declaration, including aliases and generic
 arguments. A type's spelling does not establish its layout. Missing layout
 metadata is an error; it does not produce a default machine-word size.
 
-The compatibility declarations `type_id<T>()`, `type_name<T>()`,
-`needs_drop<T>()` and `min_align()` do not yet have complete checked intrinsic
-contracts. Their `meta` definitions are rejected; they are not supported APIs.
+`T.id` and `type_id<T>()` identify the complete resolved type within one linked
+program. Aliases share identity with their targets; nominal declarations and
+generic arguments remain distinct. The implementation checks the complete key
+before accepting a compact identifier. Missing witnesses or a collision produce
+an error. These numbers are not persistent schema or cross-build identifiers.
+See [type properties](/docs/language/type-properties#names-and-identifiers).
+
+The compatibility declarations `type_name<T>()`, `needs_drop<T>()` and
+`min_align()` do not yet have complete checked intrinsic contracts. Their `meta`
+definitions are rejected; they are not supported APIs.
 
 ---
 
