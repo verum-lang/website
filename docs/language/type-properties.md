@@ -22,10 +22,9 @@ No parentheses. No intrinsic function. Properties are values attached
 to the type itself; the compiler resolves them from the declaration and
 its type arguments. Interpreted generic calls retain those arguments as witnesses.
 
-The facility replaces the older `size_of<T>()`, `align_of<T>()`, and
-`stride_of<T>()` intrinsics. Those names still exist in
-[`stdlib/mem`](/docs/stdlib/mem) but are now trivial wrappers around
-`T.size` et al.
+Layout and identity use these properties directly; there are no parallel
+`size_of<T>()`, `align_of<T>()`, `stride_of<T>()`, `bits_of<T>()`,
+`type_id<T>()` or `type_name<T>()` standard-library functions.
 
 ## The full property set
 
@@ -117,18 +116,32 @@ usize.max    // 2^64 - 1 on 64-bit platforms
 
 ## Names and identifiers
 
-`T.name` is the canonical path-qualified name:
+`T.name` is diagnostic text derived from the resolved declaration. Nominal
+types include their module; aliases use the target name, and generic arguments
+remain visible. A diagnostic name does not authorize a cast or establish identity.
 
 ```verum
-List<Int>.name                  // "core.collections.List<Int>"
-Map<Text, User>.name            // "core.collections.Map<core.text.Text, User>"
-Point.name                      // "crate.geom.Point" (if defined in crate.geom)
+module reflection;
+
+type Word is UInt32;
+type Tag<T> is { value: T };
+type Alias<T> is Tag<T>;
+
+fn declared_name<T>() -> Text { T.name }
+
+fn main() {
+    assert(declared_name<Word>() == "UInt32");
+    assert(declared_name<Tag<Word>>() == "reflection.Tag<UInt32>");
+    assert(declared_name<Alias<Word>>() == declared_name<Tag<UInt32>>());
+}
 ```
 
 `T.id` identifies a complete resolved type **within one linked program**.
 Aliases normalize to their targets. Distinct nominal declarations, generic
 arguments, array lengths, and reference mutability or safety tiers remain
 distinct. Display names do not establish identity.
+Identity queries need the linked program's declarations; a standalone meta
+evaluator cannot materialize an identity from source spelling.
 
 ```verum
 type Tag<T> is { value: T };

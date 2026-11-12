@@ -361,8 +361,8 @@ when you have a type parameter.
 | `TypeInfo.fields_of<T>()`               | `List<FieldInfo>` (records) |
 | `TypeInfo.variants_of<T>()`             | `List<VariantInfo>` (sums) |
 | `TypeInfo.kind_of<T>()`                 | `TypeKind` enum           |
-| `TypeInfo.size_of<T>()`                 | bytes                     |
-| `TypeInfo.alignment_of<T>()`            | bytes                     |
+| `T.size`                              | bytes                     |
+| `T.alignment`                         | bytes                     |
 | `TypeInfo.implements<T, P>()`           | `Bool` — compile-time    |
 | `TypeInfo.impls_of<T>()`                | `List<ProtocolRef>`      |
 | `TypeInfo.attributes_of<T>()`           | `List<AttributeAst>`     |

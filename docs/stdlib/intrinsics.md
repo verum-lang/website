@@ -102,7 +102,7 @@ per-module deep findings live in `core-tests/intrinsics/<module>/audit.md`.
 | `float` | ⚠️ partial | Interp 85 live; 7 pins (`roundeven/rint/nearbyint`, `minimum/maximum`, `is_subnormal`/sign classify need opcodes); AOT libm cluster open (`fneg`/`fms`, `hypot`/`cbrt`/`expm1`/`log1p`/`powi`). |
 | `memory` | ⚠️ partial | Value-level operations and the raw-pointer bridge are covered. `memcpy`, `memmove`, `memset`, `memcmp` and `secure_zero` accept either an integer address or a pointer, and `ptr_is_aligned_to` is available.  |
 | `atomic` | ⚠️ partial | Interp 30/30; AOT 25/30 (compare-and-swap `(observed, succeeded)` tuple under AOT — ATOMIC-CAS-AOT). |
-| `type_info` | ⚠️ partial | `T.size`/`T.bits`/… property surface complete both tiers (102 tests). The legacy meta-fn forms (`size_of<T>()`, `align_of<T>()`) are `@deprecated` and return 0 through every path — use the type-property syntax. |
+| `type_info` | partial | Type properties preserve declaration witnesses in both execution tiers. `needs_drop<T>()` reads the declared destruction plan; incomplete witnesses are refused. |
 | `conversion` | ⚠️ partial | Endian byte results have representation failures in the interpreter and AOT; see [byte conversion limitations](#byte-conversion-limitations). Float32 bit reinterpretation also has an AOT limitation. |
 | `control` | ⚠️ partial | Both tiers 36/36; 1 pin (generic `expect<T>` result mis-tag under arithmetic). |
 | `platform` | ✅ complete | Both tiers green. |
@@ -557,32 +557,42 @@ correctly. Partly covered today by the [`mem`](/docs/stdlib/mem) and
 
 ## Type info
 
-Prefer declaration properties for storage layout. The compatibility functions
-use the same VBC operations and preserve the exact type argument through generic
-calls and saved bytecode.
+Use type properties for storage layout and identity. They retain exact type
+arguments through generic calls and saved bytecode.
 
-| Property | Compatibility function | Function result |
-|----------|------------------------|-----------------|
-| `T.size` | `size_of<T>()` | `USize` |
-| `T.alignment` | `align_of<T>()` | `USize` |
-| `T.stride` | `stride_of<T>()` | `USize` |
-| `T.bits` | `bits_of<T>()` | `USize` |
-| `T.id` | `type_id<T>()` | `UInt64` |
+| Property | Result | Meaning |
+|----------|--------|---------|
+| `T.size` | `Int` | Declared storage size in bytes |
+| `T.alignment` | `Int` | Required storage alignment |
+| `T.stride` | `Int` | Aligned array-element stride |
+| `T.bits` | `Int` | Declared storage size in bits |
+| `T.id` | `UInt64` | Checked identity within one linked program |
+| `T.name` | `Text` | Diagnostic name of the complete type |
 
 Sizes come from the resolved declaration, including aliases and generic
 arguments. A type's spelling does not establish its layout. Missing layout
 metadata is an error; it does not produce a default machine-word size.
 
-`T.id` and `type_id<T>()` identify the complete resolved type within one linked
-program. Aliases share identity with their targets; nominal declarations and
-generic arguments remain distinct. The implementation checks the complete key
-before accepting a compact identifier. Missing witnesses or a collision produce
-an error. These numbers are not persistent schema or cross-build identifiers.
+`T.id` identifies the complete resolved type within one linked program.
+Aliases share identity with their targets; nominal declarations and generic
+arguments remain distinct. The implementation checks the complete key before
+accepting a compact identifier. Missing witnesses or a collision produce an
+error. These numbers are not persistent schema or cross-build identifiers.
 See [type properties](/docs/language/type-properties#names-and-identifiers).
 
-The compatibility declarations `type_name<T>()`, `needs_drop<T>()` and
-`min_align()` do not yet have complete checked intrinsic contracts. Their `meta`
-definitions are rejected; they are not supported APIs.
+`T.name` resolves aliases and includes nominal owners and generic arguments.
+It is diagnostic text, not a unique key or authorization to cast a value.
+Callable types whose complete computational contract is unavailable to VBC
+and unresolved projections are refused rather than assigned an erased name.
+
+`core.intrinsics.type_info` exports two additional queries:
+
+- `needs_drop<T>() -> Bool` reports whether the actual declaration-owned
+  destruction plan performs cleanup. Missing field or destructor evidence is
+  an error. An owned record requires cleanup even if its fields are scalars.
+- `min_align() -> USize` obtains the minimum primitive alignment from the
+  declared byte layout.
+
 
 ---
 

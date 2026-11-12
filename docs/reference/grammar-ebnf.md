@@ -1377,7 +1377,7 @@ const PTR_SIZE: Int = (&Int).size;            // 16 (ThinRef)
 const FLOAT_ALIGN: Int = Float.alignment;     // 8
 ```
 
-Replaces deprecated intrinsic functions (`size_of<T>()`, etc.).
+Type properties are the canonical surface for declared layout and identity.
 
 ### 2.17 Built-in functions (no `!` suffix)
 
