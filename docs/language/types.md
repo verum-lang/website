@@ -162,8 +162,12 @@ let c = Color.Red;
 
 A constructor retains its declaring sum type and type arguments. For example,
 `Color.Red` has type `Color`; protocol bounds are checked against that declared
-type. Constructing a case is synchronous. Calls that compute its payload keep
-their own computational properties, including asynchronous execution.
+type. Constructing a declared case or tuple record can allocate and fail, but
+does not invoke a user callback or access external state. It is permitted in a
+`pure fn`. Calls that compute the payload retain their own computational
+properties; wrapping an asynchronous or impure call in a constructor does not
+make that call pure. A function that shadows a constructor name keeps the
+function’s own contract.
 
 ## Tuples
 

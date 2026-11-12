@@ -70,8 +70,13 @@ establish the operation's computational properties. Without a known operation
 contract, the checker retains an unrestricted footprint and refuses to use it
 as evidence of purity. Operations lowered to constants obtain their pure
 contract from the canonical VBC registry; this does not grant purity to
-runtime operations or their arguments. Statements excluded by the compilation target's
-`@cfg` predicates contribute no properties.
+runtime operations or their arguments. Checked scalar addition, subtraction,
+multiplication and signed division have a value-construction bound: they may
+allocate their `Maybe` result and fail to allocate, but do not call user code or
+access external state. Arithmetic overflow is represented by `Maybe.None`.
+This bound also applies to selected data constructors, independently of the
+requirements of their arguments. Statements excluded by the compilation
+target’s `@cfg` predicates contribute no properties.
 
 A bodyless intrinsic declaration inherits only the bound established by its
 selected VBC lowering, including through imported aliases. An intrinsic
