@@ -68,7 +68,9 @@ missing information cannot establish purity. In particular, neither
 The same rule applies to `@intrinsic(...)`: checking its operands does not
 establish the operation's computational properties. Without a known operation
 contract, the checker retains an unrestricted footprint and refuses to use it
-as evidence of purity. Statements excluded by the compilation target's
+as evidence of purity. Operations lowered to constants obtain their pure
+contract from the canonical VBC registry; this does not grant purity to
+runtime operations or their arguments. Statements excluded by the compilation target's
 `@cfg` predicates contribute no properties.
 
 Inferred property information can be unavailable for forward calls and
