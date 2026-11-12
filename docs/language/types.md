@@ -160,6 +160,11 @@ let s = Shape.Circle { radius: 1.5 };
 let c = Color.Red;
 ```
 
+A constructor retains its declaring sum type and type arguments. For example,
+`Color.Red` has type `Color`; protocol bounds are checked against that declared
+type. Constructing a case is synchronous. Calls that compute its payload keep
+their own computational properties, including asynchronous execution.
+
 ## Tuples
 
 ```verum
