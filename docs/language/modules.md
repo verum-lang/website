@@ -310,14 +310,16 @@ and raw `@repr(C)` exports.
 
 ## Incremental and parallel loading
 
-The module loader is **VBC-first** and tracks a content hash on every
-module; on rebuild, only modules whose hash changed (plus their
-transitive dependents) are re-parsed and re-typed. Independent
-modules in the same dependency layer load in parallel via `tokio`
-(async builds) or `rayon` (synchronous builds). Typical effect on a
-clean rebuild with warm caches: 3–8× speedup on multi-core machines.
-See **[Architecture → incremental compilation](/docs/architecture/incremental-compilation)**
-for the full cache layout.
+The module loader caches parsed sources; compiler analysis separately tracks
+module dependencies and item hashes. Standard-library compilation can check
+independent source modules with a bounded worker pool, selected by
+`verum stdlib precompile --threads N`. Every selected source must pass before
+archive emission, and final diagnostics retain source order.
+
+These are distinct stages: parallel loading does not imply parallel execution
+of every compiler pass or a fixed speedup. See
+[incremental compilation](/docs/architecture/incremental-compilation) for cache
+boundaries, worker controls and profiling.
 
 ## Privacy is by item, not by file
 

@@ -1,245 +1,118 @@
 ---
 sidebar_position: 10
 title: Incremental Compilation
-description: Fingerprinting, content-addressed artefacts, cache invalidation, performance.
+description: Compilation caches, invalidation boundaries, parallel stdlib checks and profiling.
 ---
 
 # Incremental Compilation
 
-Incremental compilation reuses artefacts whose fingerprints haven't
-changed. Typical edit-rebuild cycles are 10–15× faster than a clean
-build on a 50 K-LOC project.
+Verum uses several caches at different compilation stages. A parsed module,
+a compiled script and a native object have different inputs and validity
+conditions. A hit in one cache does not establish that the rest of a build can
+be skipped.
 
-## The fingerprint
+## Cache boundaries
 
-Every function receives a **fingerprint** — a SHA-256 of four
-components:
+| Cache | Reused work | Scope |
+|---|---|---|
+| Parsed modules | Source parsing | Module-loader state, with source hashes and file metadata |
+| Incremental analysis | Module dependencies and item hashes | Compiler analysis; distinguishes signature changes from body changes |
+| Standard-library archive | Compiled library bodies and metadata | A validated archive with matching source and producer inputs |
+| Script bytecode | Whole-script compilation | `verum run` and its recorded dependency closure |
+| Native objects | LLVM lowering and object emission | Eligible repeated AOT compilations of the same inputs |
 
-```
-fingerprint = SHA256(
-    source_hash     ||   // function body + annotations
-    type_hash       ||   // signature + generic instantiation
-    deps_hash       ||   // transitive hashes of callees + types used
-    config_hash         // compiler flags, target, opt level
-)
-```
+These mechanisms do not form a uniform per-function cache of VBC, LLVM IR,
+object files and proof certificates. The incremental analysis infrastructure
+is not a guarantee that every command skips every unchanged function.
 
-### `source_hash`
+## Cache identity
 
-Canonical form of the function's AST, normalised to drop whitespace /
-comments / spans. Includes:
+Script bytecode and native object caches include the content digest of the
+compiler executable. A changed compiler cannot reuse an entry merely because
+its version, file length and timestamp match. An identical executable copied
+to another path retains the same content identity. Executables must remain
+immutable while running.
 
-- Body tokens.
-- All attribute annotations (`@verify`, `@inline`, `@cfg`, etc.).
-- Nested closures (hashed recursively).
+Script keys also include source bytes, compilation flags and the bytecode
+schema. Lookup checks the recorded source and dependency metadata. If the
+compiler identity cannot be read, the script key cannot be created.
 
-### `type_hash`
+The native object key includes source content, the selected on-disk standard
+library, target and lowering configuration. An unavailable compiler identity
+disables object reuse for that compilation. The native cache is bypassed when
+its key cannot cover the compilation, including merged project modules or
+external cogs, builds without an embedded library archive, and modes requiring
+live LLVM output such as LTO or IR emission.
 
-Signature projected onto canonical form:
+Cache acceptance does not replace the verification obligations of the program.
+See [verification caching](/docs/architecture/verification-pipeline#56--caching)
+for the separate verification path.
 
-```
-fn f<T: Eq + Ord>(x: &List<T>, n: Int { self > 0 }) -> Maybe<T>
-  using [Logger] throws(E)
-```
+## Standard-library compilation
 
-→ hash of the tuple:
+The standard-library precompiler snapshots its source inputs before checking
+and emitting an archive. Its producer identity covers the local Cargo
+dependency closure and supported build inputs. Cargo manifests, the lockfile,
+local dependency sources and compiler configuration participate in invalidation.
+This is not a claim of hermetic execution for arbitrary build-script environment
+variables or external native tools.
 
-```
-(generics, params_with_refinements, return_type, context_clause, throws)
-```
+Independent original-source checks use isolated type-checking state and a
+bounded worker pool. All selected modules must pass before lowering proceeds.
+Independent failures are collected together; final diagnostics retain source
+order. A failed run does not publish its staged archive as a successful result.
 
-### `deps_hash`
+From a Verum source checkout, the worker budget can be selected explicitly:
 
-Merkle-hash of everything the function references:
-
-```
-deps_hash = SHA256(
-    sorted_concat(
-        fingerprint(callee) for callee in directly_called
-        fingerprint(type)   for type   in referenced_types
-        fingerprint(logic)  for logic  in reflected_logic_fns
-    )
-)
-```
-
-A deep dependency change bubbles up through every caller.
-
-### `config_hash`
-
-Captures compiler options that affect codegen:
-
-- `--profile dev | release`
-- `--target ...`
-- `--opt-level`
-- `lto`, `codegen-units`, `panic`
-- enabled `features`
-- default verification level
-
-## Artefact layout
-
-```
-target/.verum-cache/
-├── stdlib/
-│   ├── registry_<hash>.bin              # ModuleRegistry snapshot
-│   └── types_<hash>.bin                 # TypeRegistry snapshot
-├── functions/
-│   ├── <fp>.vbc                         # VBC bytecode
-│   ├── <fp>.llvm-ir                     # LLVM IR (AOT mode)
-│   ├── <fp>.o                           # platform object (AOT mode)
-│   ├── <fp>.dwarf                       # debug info
-│   └── <fp>.meta                        # sidecar: fingerprint graph
-├── smt/
-│   └── obligations/
-│       └── <obligation_fp>.result       # sat / unsat / unknown + proof blob
-├── proofs/
-│   └── <fp>.proof                       # machine-checked proof term
-└── reports/
-    └── <build_id>.json                  # build metadata
+```bash
+verum stdlib precompile --stdlib-path ./core --out ./target/precompiled-stdlib/runtime.vbca --threads 4
 ```
 
-## Build flow
+`--threads 1` selects serial admission. Omitting the option uses the compiler's
+available-parallelism default. The worker budget controls independent source
+checks; it does not make every code-generation or linking phase parallel.
+Automatic compiler builds accept the same budget through
+`VERUM_PRECOMPILE_THREADS`.
 
-```mermaid
-flowchart TD
-    P5["Phase 5 · VBC codegen"]
-    LOOP{{"for each function"}}
-    FP["new_fp = compute_fingerprint<br/>(fn, deps, config)"]
-    HIT{{"cache hit?"}}
-    REUSE["reuse cached VBC + LLVM IR + .o"]
-    BUILD["compile & write artefacts to cache"]
-    P6["Phase 6 · monomorphization<br/><i>dedupe against cached instantiations</i>"]
-    P7["Phase 7 · execute<br/><i>Tier 0 interp · Tier 1 collects .o files</i>"]
-    P75["Phase 7.5 · link (AOT only)<br/><i>final binary with LTO</i>"]
-
-    P5 --> LOOP --> FP --> HIT
-    HIT -- "yes" --> REUSE
-    HIT -- "no" --> BUILD
-    REUSE --> P6
-    BUILD --> P6
-    P6 --> P7 --> P75
-```
-
-### Cache invalidation triggers
-
-| Trigger | Invalidates |
-|---|---|
-| Edit function body | that function + all (transitive) callers |
-| Change function signature | function + all callers + all generic instantiations |
-| Edit type definition | every function referencing the type |
-| Edit reflected predicate | every obligation that reflected it |
-| Change `--profile` / `--target` / `--opt-level` | all functions (config_hash changes) |
-| Add / remove `features` | functions gated by that feature |
-| Upgrade compiler | all (version-tuple in config_hash) |
-
-Fine-grained: editing a function that only its own tests call won't
-invalidate unrelated modules.
-
-## Stdlib caching
-
-`core/` is compiled once per `(compiler_version, target, profile)`
-tuple. The cache is shared across projects (`~/.verum/stdlib-cache/`)
-unless `VERUM_STDLIB_CACHE=local` is set. First use of a target may
-take 10-20 seconds; subsequent projects start instantly.
-
-## SMT cache
-
-Separate from the function cache but uses the same fingerprint
-machinery. See
-[Verification pipeline → caching](/docs/architecture/verification-pipeline#56--caching).
-Typical hit rate: 60–70% on incremental rebuilds.
+The archive is published with matching metadata and a producer receipt. A
+cached archive must match those inputs; a stale successful build does not
+qualify a different source tree or compiler. See
+[the CLI reference](/docs/tooling/cli) for archive production and installation.
 
 ## Inspection tools
 
 ```bash
-verum build --timings                 # per-phase time
-verum cache path                      # print the cache root
-verum cache list [--limit N] [--sort] # entries, newest access first
-verum cache show <key>                # metadata for one entry
-verum cache gc --max-size <bytes>     # evict least-recently-accessed
-verum cache clear [--yes]             # delete every entry
+verum build --timings
+verum cache path
+verum cache list --limit 20
+verum cache gc --max-size 256M --dry-run
 ```
 
-:::warning What `verum cache` manages, and what it does not
-`verum cache` operates the **script cache** — whole-program bytecode
-for `verum run <file>.vr`, keyed per source file. It is not a view of
-the per-function incremental machinery this page describes, and there
-is no command that prints per-function hit rates.
+`verum cache` manages the script bytecode cache, normally under
+`~/.verum/script-cache`. It does not report per-function compiler hit rates or
+manage the native object cache. Native objects use the project's
+`target/aot-object-cache` directory.
 
-A report of the shape
+For compiler investigations, `RUST_LOG=verum_compiler::profile=info` exposes
+recorded compilation phase intervals. Adding
+`verum_compiler::phases::semantic_analysis=debug` identifies standard-library
+source checks and their workers. Keep the exact producer, source snapshot,
+target, worker count and process outcome with a measurement.
 
-```
-functions      12,421 total  |  new/changed 38 (0.31%)  |  hit rate 99.69%
-```
+## Interpreting performance
 
-stood here as `$ verum cache stats` output. No such subcommand exists
-(the roster is `path`, `list`, `show`, `gc`, `clear`), and neither did
-`cache diff`, `cache explain` or `cache prune`, which were listed
-beside it with arguments each.
-:::
+Measure clean builds, warm-cache rebuilds and failed diagnostic passes
+separately. A failed admission pass is not a full compilation time. An
+unoptimized compiler build is also a different measurement from an optimized
+distributed executable.
 
-### Example cache report
-
-What the shipped command prints:
-
-```
-$ verum cache list --limit 2
-cache root : /Users/you/.verum/script-cache
-entries    : 2
-total size : 7.73 MiB
-
-KEY                     SIZE      ACCESSED  COMPILER              SOURCE
-fd2cc4b296d5bd54    2.07 MiB       11m ago  0.1.0                 …/probe/p1214.vr
-c323f83bf201e4a4    5.66 MiB       11m ago  0.1.0                 …/probe/ctrl2.vr
-```
-
-The `COMPILER` column displays the version for inspection. Cache identity
-also includes a digest of the executable's bytes: different compiler
-binaries do not share entries merely because they report the same version.
-An identical binary copied to another path keeps the same content identity.
-If that identity cannot be read, the runner refuses to create a cache key.
-
-## Performance impact
-
-On a 50 K-LOC project, Apple M3 Max, `--profile release`:
-
-| Scenario | Clean | Incremental | Speedup |
-|---|---:|---:|---:|
-| Full rebuild | 5.9 s | — | — |
-| Change one function body | — | 0.42 s | 14× |
-| Change one function signature | — | 1.21 s | 4.9× |
-| Edit a type used in 30 callers | — | 2.08 s | 2.8× |
-| No-op rebuild | — | 0.05 s | 118× |
-| Upgrade toolchain minor | — | 5.9 s | 1× (full invalidate) |
-
-## Determinism
-
-Given identical inputs + config + compiler version, the generated
-binaries are bit-identical. Sources of non-determinism are
-quarantined:
-
-- SMT query ordering is deterministic (sorted by obligation id).
-- Parallel execution uses a stable scheduler in artefact emission.
-- Fingerprints exclude spans and timestamps.
-- Link order is fixed by symbol enumeration order.
-
-## Limitations and current work
-
-- **Parallel compilation**: the outer phase loop is single-threaded
-  today. Function-level parallelism in Phases 6/7 is available, but
-  a true multi-worker phase coordinator is on the near-term
-  roadmap.
-- **Stdlib loading**: the stdlib is **not**
-  parsed on every build start, and this entry used to say it was. The
-  bake embeds it as a binary blob with sidecars, and the pipeline's
-  default for a normal build defers decoding that blob until something
-  actually reads it. A run served from the VBC script cache bypasses the
-  frontend and never decodes it at all. What remains true is the shape
-  once it *is* decoded: the in-memory metadata is whole-stdlib sized,
-  not per-module, so the first read pays for everything whether the
-  program touches one module or forty.
+Worker count can improve throughput where checks are independent, while
+increasing concurrent memory use. Compare complete workloads under the same
+conditions; neither a cache hit nor a small parallel fixture establishes a
+universal speedup or byte-for-byte determinism for every native build.
 
 ## See also
 
-- **[Compilation pipeline](/docs/architecture/compilation-pipeline)** — where incremental fits.
-- **[Verification pipeline → caching](/docs/architecture/verification-pipeline#56--caching)**.
-- **[Performance](/docs/guides/performance)** — end-to-end build tuning.
+- [Compilation pipeline](/docs/architecture/compilation-pipeline)
+- [Performance](/docs/guides/performance)
+- [Modules and imports](/docs/language/modules)
