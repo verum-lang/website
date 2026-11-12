@@ -744,9 +744,23 @@ rdtscp() -> (UInt64, UInt32)
 spin_hint()                                // pause / yield instruction
 ```
 
-`target_has_atomic<T>()` and `target_has_feature(feature)` have source declarations
-but lack registered executable implementations. They are not available APIs;
-compiling their current definitions is rejected.
+`target_has_atomic<T>()` reports atomic storage support for a declared integer,
+boolean or pointer type, including aliases. It combines the selected backend's
+atomic-width limit with the widths implemented by VBC. Equal size does not make
+a record atomic; unresolved type arguments are rejected. Generic bytecode keeps
+the type witness and evaluates it against the execution target.
+
+`target_has_feature(feature: Text)` checks the selected CPU feature catalog by
+exact name. Disabled and unknown names return `false`; unavailable target
+metadata is an error. CPU and feature options govern both queries and native
+code generation. Invalid CPU names and feature toggles are rejected.
+
+Atomic storage support follows the target's execution model; it does not promise
+shared-memory threading. For example, WebAssembly can support atomic storage
+operations in its single-threaded model without the `atomics` CPU feature. Use
+the feature query when that distinction matters. These functions do not extend
+the supported `@cfg` predicates. Standalone VBC embedders must supply target
+capabilities explicitly; missing capabilities never become a guessed answer.
 
 ---
 
