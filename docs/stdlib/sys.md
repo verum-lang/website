@@ -87,33 +87,27 @@ Windows support. In particular:
 ## Common types
 
 `OSError` exposes raw platform failure data through its public `code` and
-`message` fields. Interpret a code using the originating operating system;
-the message is diagnostic text, not a portable error category.
+`message` fields. `OSError.from_code(code)` constructs an error from a native
+code; `OSError.new(code, message)` preserves a supplied diagnostic message.
+`kind()` returns an `OSErrorKind` category for the compilation target. The
+category type is available from `core.sys.error` and `core.sys.common`.
 
-```verum
-public type OSError is { public code: Int, public message: Text };
-type FileDesc is (Int);                // type-safe file descriptor wrapper
-type IOVec is { base: &unsafe Byte, len: Int };
-type PageSize is Int;
+Classification uses Linux errno, macOS errno or Windows WinError constants,
+including Winsock errors in the Windows domain. Equal integers from different
+systems need not mean the same failure. `would_block()` and `interrupted()`
+use this target-specific classification. Unrecognized codes, and targets
+without a declared classification table, yield `OSErrorKind.Unknown`; the
+original `Int` code and message remain available. Diagnostic text does not
+determine the category.
 
-type MemProt is bitflags {
-    None   = 0x0,
-    Read   = 0x1,
-    Write  = 0x2,
-    Exec   = 0x4
-};
-
-type MapFlags is bitflags {
-    Shared  = 0x01,
-    Private = 0x02,
-    Anon    = 0x20,
-    Fixed   = 0x10,
-    Stack   = 0x20000,
-    HugeTlb = 0x40000
-};
-
-type MemoryOrdering is Relaxed | Acquire | Release | AcqRel | SeqCst;
-```
+| Type | Meaning |
+|------|---------|
+| `OSError` | Native `code: Int` and `message: Text`, with portable classification through `kind()`. |
+| `FileDesc` | Distinct type wrapping an `Int` file descriptor. |
+| `IOVec` | A byte-buffer address and length for vectored I/O. |
+| `PageSize` | Alias of `USize`. |
+| `MemProt` | Record representing read, write and execute permissions. |
+| `MapFlags` | Record representing sharing, privacy, anonymous mapping and fixed placement. |
 
 ### Constants
 
@@ -419,10 +413,19 @@ Platform picks:
 - **Windows**: `IocpDriver`
 
 `create_io_engine` converts backend initialization failures to `EngineIoError`.
+Use `EngineIoError.from_os(error)` for an `OSError`, or
+`EngineIoError.from_os_code(code)` for a native `Int` code from the compilation
+target. Neither conversion narrows the code to `Int32`.
+
 Known categories remain structured; errors without a portable category retain
 their OS code and diagnostic message in `Other`. Linux tries epoll when
 io_uring initialization fails and returns the epoll error if that fallback
 also fails. The factory does not retain both failures.
+
+These converters interpret errno or WinError codes, not NTSTATUS values.
+The Windows IOCP completion path still needs correct NTSTATUS translation
+and full-width completion byte counts; portable error-classification support
+does not establish correctness of that completion backend.
 
 ---
 
