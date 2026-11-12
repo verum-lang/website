@@ -86,8 +86,12 @@ Windows support. In particular:
 
 ## Common types
 
+`OSError` exposes raw platform failure data through its public `code` and
+`message` fields. Interpret a code using the originating operating system;
+the message is diagnostic text, not a portable error category.
+
 ```verum
-type OSError is { code: Int, message: Text };
+public type OSError is { public code: Int, public message: Text };
 type FileDesc is (Int);                // type-safe file descriptor wrapper
 type IOVec is { base: &unsafe Byte, len: Int };
 type PageSize is Int;
