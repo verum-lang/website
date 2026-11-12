@@ -45,7 +45,7 @@ AOT, `--test-threads 1`).
 | `waker.vr`         | **partial**  | [core-tests/async/waker](https://github.com/verum-lang/verum/tree/main/core-tests/async/waker) — 9 working + 2 pinned regressions (inline-vtable redesign + record-literal Clone-corruption fix + Waker construction inlining; waker construction + clone + wake_by_ref + will_wake all now green; 2 residual pins: fn_ref-as-Int identity stability and Debug auto-derive precedence for record types) |
 | `future.vr`        | **partial**  | [core-tests/async/future](https://github.com/verum-lang/verum/tree/main/core-tests/async/future) — 17 working (construction + SelectResult variant algebra + Maybe interop) + 14 pinned regressions (the Future.poll / FutureExt.block surface is gated by the same `&self` auto-deref defect as waker §C) |
 | `backoff.vr`       | **partial**  | [core-tests/async/backoff](https://github.com/verum-lang/verum/tree/main/core-tests/async/backoff) — 14 working (BackoffStrategy variant + match-coverage) + 7 pinned regressions (Backoff.<ctor> blocked by upstream CSPRNG intrinsic gap shared with reservoir) |
-| `task.vr`          | **partial**  | [core-tests/async/task](https://github.com/verum-lang/verum/tree/main/core-tests/async/task) — 16 working (JoinError variant algebra + TaskId record construction + List<TaskId> bookkeeping) + 2 pinned (TaskId.new atomic counter + JoinError Debug, both gated by upstream defects) |
+| `task.vr`          | **partial**  | [core-tests/async/task](https://github.com/verum-lang/verum/tree/main/core-tests/async/task) — task identities and join-error algebra have focused coverage; complete scheduler execution remains limited by runtime integration. |
 | `diagnostics.vr`   | **partial**  | [core-tests/async/diagnostics](https://github.com/verum-lang/verum/tree/main/core-tests/async/diagnostics) — 15 working (TaskLifecycleState 6-variant lifecycle + partition + terminal-state classification + List-histogram). Pure data-type module — no runtime dependency. |
 | `cancellation.vr`  | **partial**  | [core-tests/async/cancellation](https://github.com/verum-lang/verum/tree/main/core-tests/async/cancellation) — 11 working (CancelReason 4-variant + Aborted(Text) payload + List bookkeeping). Timeout{deadline} arm deferred to integration once Instant works under interp. |
 | `channel.vr`       | **partial**  | [core-tests/async/channel](https://github.com/verum-lang/verum/tree/main/core-tests/async/channel) — 12 working (TrySendError + TryRecvError variant algebra + payload recovery + retry-signal classification). |
@@ -271,25 +271,24 @@ timeout(fut, duration)         -> Result<T, TimeoutError>
 
 ## Tasks
 
-```verum
-type TaskId is { id: Int };
-type Task<T>  is { ... };
-type JoinHandle<T> is { ... };
-type JoinError is Cancelled | Panicked;
-
-spawn(future) -> JoinHandle<T>                   // shorthand
-spawn_blocking(f) -> JoinHandle<T>               // on thread pool
-spawn_detached(future) -> ()                     // fire-and-forget
-yield_now() -> YieldNow                          // cooperate
-
-h.cancel()                                        // request cancellation
-h.is_finished() -> Bool
-h.id() -> TaskId
-h.await -> Result<T, JoinError>                   // via Future
-```
-
-These are the declarations of the library types in
+The task APIs are declared in
 [`core.async.task`](https://github.com/verum-lang/verum/blob/main/core/async/task.vr).
+`TaskId` is opaque: obtain it from `Task.id()` or `JoinHandle.id()`, compare
+identifiers with `PartialEq` / `Eq`, and use `as_int()` to read their numeric
+identity. Its field and constructor are private. `JoinError` also supports
+`PartialEq` and `Eq`; its cases are `Cancelled` and `Panicked`.
+
+| Operation | Result / behavior |
+| --- | --- |
+| `spawn(future)` | `JoinHandle<F.Output>` for the supplied future |
+| `spawn_blocking(f)` | `JoinHandle<T>` for a blocking function returning `T` |
+| `spawn_detached(future)` | Starts a task without a join handle |
+| `yield_now()` | `YieldNow`, a cooperative scheduling future |
+| `h.cancel()` | Requests cancellation of a `JoinHandle` |
+| `h.is_finished()` | `Bool` |
+| `h.id()` | `TaskId` |
+| `h.await` | `Result<T, JoinError>` through the handle's `Future` implementation |
+
 Its `Future` implementation adds the join result: for a task whose `T` is
 `Result<Value, WorkError>`, its `Output` is
 `Result<Result<Value, WorkError>, JoinError>`. An application error and a
