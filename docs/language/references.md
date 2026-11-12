@@ -250,6 +250,25 @@ with an explicit lifetime parameter, does not transfer ownership or
 extend the referent's lifetime. The resource-cleanup limitation above
 still applies to native execution.
 
+## Borrowing during iteration
+
+A managed borrow created for a `for` iterand ends with the loop when no
+reference escapes. The collection can then be changed:
+
+```verum
+fn update_after_iteration() -> Int {
+    let mut values = [1, 2];
+    for item in &values { let _read = *item; }
+    values[0] = 7;
+    values[0]
+}
+```
+
+Saving an item reference in an outer variable or data structure keeps its
+source borrowed after the loop. Passing the reference through a function
+does not remove that obligation. A reference into temporary iteration
+storage cannot be saved in a place that outlives that storage.
+
 ## Taking addresses
 
 ```verum
