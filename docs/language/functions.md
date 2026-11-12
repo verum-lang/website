@@ -73,6 +73,12 @@ contract from the canonical VBC registry; this does not grant purity to
 runtime operations or their arguments. Statements excluded by the compilation target's
 `@cfg` predicates contribute no properties.
 
+A bodyless intrinsic declaration inherits only the bound established by its
+selected VBC lowering, including through imported aliases. An intrinsic
+annotation on a source body does not replace checking that body. A synchronous
+bound excludes suspension; it does not establish purity or remove the
+requirements of argument expressions. Unclassified operations remain unrestricted.
+
 After a method body is checked, its inferred bound remains attached to that
 method for direct calls and use as a function value. Another method with the
 same name cannot supply that evidence.
