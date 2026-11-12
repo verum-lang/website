@@ -145,6 +145,24 @@ fn stored() -> Result<Int{it >= 0}, Text> { Result.Ok(0) }
 fn count() -> Int{it >= 0} { 0 }
 ```
 
+### Reading and replacing compound values
+
+A refinement preserves its carrier's readable structure. Tuple projections
+such as `.0` and `.1` work through named refinements, aliases and references
+of all three tiers. The index and result type are checked against the carrier;
+a refinement of a scalar does not make that scalar a tuple.
+
+Reading a field does not grant permission to change the enclosing value.
+Projected assignment and mutable field borrowing are rejected when they would
+expose part of a refined carrier for mutation. Replace the whole value with
+another value satisfying its declared type instead. This restriction also
+applies through aliases and references returned by functions; the compiler
+does not yet prove invariant preservation for arbitrary field updates.
+
+Methods selected through aliases retain their declared computational properties
+and generic obligations. A pure caller cannot acquire permission to call an
+impure method by going through an alias.
+
 ## Common patterns
 
 ### Nonzero / positive
