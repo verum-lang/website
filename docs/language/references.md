@@ -232,9 +232,11 @@ the outside.
 
 ## References in data structures
 
-Storing a reference in a record commits you to its lifetime. In Verum
-that commitment is enforced by CBGR at the dereference, not by an
-annotation on the record:
+Storing a reference in a record does not extend the referent's lifetime.
+The compiler rejects known escapes of local storage, including references
+selected by `match` and references carried in returned data. Managed
+references also receive CBGR checks when dereferenced. Use an owning field
+when the data structure must keep its contents alive:
 
 ```verum
 type Cache is {

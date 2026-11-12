@@ -27,6 +27,17 @@ original value. Matching `&value` borrows its payloads immutably; matching
 `&mut value` borrows them mutably. A method called on a mutable payload binding
 updates the original payload, including when the variant is a record field.
 
+A payload reference can also be the result of `match`. It continues to borrow
+its source after the pattern's scope ends: the original variant cannot be
+replaced while that reference remains live. Every arm that reaches the
+continuation contributes its possible source; an arm that returns from the
+function contributes no result there. Returning a reference to local storage
+does not extend that storage's lifetime.
+
+Some loans are conservatively retained until their enclosing block ends.
+Use a block returning an owned result when subsequent code needs to mutate
+the original value after inspection.
+
 ```verum
 fn main() {
     let mut description: Maybe<Text> = Maybe.Some("A cog");
