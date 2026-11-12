@@ -704,6 +704,16 @@ The `arg_unchecked(i)` form is the canonical path for `core.cli.*`'s
 argv parser — user code should reach for `core.base.env.arg(i) -> Maybe<Text>`
 which performs the bounds check internally.
 
+The low-level `init_process_args(argc, argv)` entry in
+`core.sys.common` and its `core.base.env` forwarding API is unsafe.
+It accepts the OS-owned `*const *const Byte` argument table, not a managed
+reference. The caller must initialize it once before starting other threads
+and keep the table and its NUL-terminated strings alive for the process
+lifetime. The raw argument and environment getters preserve that ownership
+contract; they do not extend the lifetime of a local buffer. On macOS,
+`core.sys.darwin.libsystem.process_environment()` reads the process environment
+table; callers must synchronize access with changes to that environment.
+
 ---
 
 ## Raw TCP / UDP — `sys.net_ops`
