@@ -727,6 +727,10 @@ non-generic `likely` / `unlikely` are unaffected.
 
 ## Platform
 
+The target and build-mode constants use the selected compilation configuration.
+`is_debug()` follows its debug-assertions flag; `is_release()` is its complement.
+These queries describe the target, not the machine running the compiler.
+
 ```verum
 is_debug() -> Bool          is_release() -> Bool
 
@@ -735,13 +739,14 @@ target_arch() -> UInt8
 target_pointer_width() -> UInt32
 target_is_little_endian() -> Bool
 
-target_has_atomic<T>() -> Bool
-target_has_feature(feature: Text) -> Bool
-
 rdtsc() -> UInt64                         // x86_64
 rdtscp() -> (UInt64, UInt32)
 spin_hint()                                // pause / yield instruction
 ```
+
+`target_has_atomic<T>()` and `target_has_feature(feature)` have source declarations
+but lack registered executable implementations. They are not available APIs;
+compiling their current definitions is rejected.
 
 ---
 

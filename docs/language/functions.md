@@ -73,6 +73,10 @@ contract from the canonical VBC registry; this does not grant purity to
 runtime operations or their arguments. Statements excluded by the compilation target's
 `@cfg` predicates contribute no properties.
 
+After a method body is checked, its inferred bound remains attached to that
+method for direct calls and use as a function value. Another method with the
+same name cannot supply that evidence.
+
 Inferred property information can be unavailable for forward calls and
 imported declarations. A call without sufficient evidence can therefore be rejected
 inside a pure function even when its implementation is pure. There is no

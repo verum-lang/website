@@ -124,21 +124,10 @@ will confirm the promotion was possible.
 
 ### Explicit SIMD via `core.simd`
 
-```verum
-mount core.simd.{Vec8f, Mask8};
-
-@cfg(target_has_feature("avx2"))
-fn dot(a: &[Float32], b: &[Float32]) -> Float32 {
-    let mut acc = Vec8f.splat(0.0);
-    for chunk in a.chunks_exact(8).zip(b.chunks_exact(8)) {
-        let (ca, cb) = chunk;
-        let va = Vec8f.load_unaligned(ca.as_ptr());
-        let vb = Vec8f.load_unaligned(cb.as_ptr());
-        acc = va.fma(&vb, acc);
-    }
-    acc.reduce_add() + dot_scalar(&a[a.len() - a.len() % 8..], &b[a.len() - a.len() % 8..])
-}
-```
+Explicit SIMD requires a known deployment target. The platform CPU-feature
+query currently lacks an executable implementation, so
+`@cfg(target_has_feature("avx2"))` cannot establish that the target supports
+AVX2. Choose instructions only when the deployment target guarantees them.
 
 See [`simd`](/docs/stdlib/simd).
 
