@@ -557,17 +557,24 @@ correctly. Partly covered today by the [`mem`](/docs/stdlib/mem) and
 
 ## Type info
 
-```verum
-// Deprecated (prefer T.size etc.)
-size_of<T>() -> Int         align_of<T>() -> Int        stride_of<T>() -> Int
-bits_of<T>() -> Int         type_id<T>() -> UInt64      type_name<T>() -> Text
+Prefer declaration properties for storage layout. The compatibility functions
+use the same VBC operations and preserve the exact type argument through generic
+calls and saved bytecode.
 
-// Meta
-needs_drop<T>() -> Bool     min_align() -> Int
-```
+| Property | Compatibility function | Function result |
+|----------|------------------------|-----------------|
+| `T.size` | `size_of<T>()` | `USize` |
+| `T.alignment` | `align_of<T>()` | `USize` |
+| `T.stride` | `stride_of<T>()` | `USize` |
+| `T.bits` | `bits_of<T>()` | `USize` |
 
-Replaced by the type-property syntax — `T.size`, `T.alignment`,
-`T.stride`, `T.bits`, `T.id`, `T.name`.
+Sizes come from the resolved declaration, including aliases and generic
+arguments. A type's spelling does not establish its layout. Missing layout
+metadata is an error; it does not produce a default machine-word size.
+
+The compatibility declarations `type_id<T>()`, `type_name<T>()`,
+`needs_drop<T>()` and `min_align()` do not yet have complete checked intrinsic
+contracts. Their `meta` definitions are rejected; they are not supported APIs.
 
 ---
 
