@@ -106,6 +106,31 @@ parametrised tests, deterministic seed replay, CI output formats
 Full guide in **[Tooling → Testing](/docs/tooling/testing)**;
 PBT deep dive in **[Tooling → Property testing](/docs/tooling/property-testing)**.
 
+## Standard-library compilation
+
+Compile a selected standard-library source tree into an archive and matching
+metadata:
+
+```bash
+verum stdlib precompile --stdlib-path ./core --out ./build/runtime.vbca --threads 4
+```
+
+`--threads N` bounds the number of independent source-admission workers.
+Use `1` for sequential admission; omit the option to use the compiler's
+available-parallelism default. Zero and non-integer counts are rejected.
+The worker budget does not parallelize every compilation phase. Each worker
+owns its inference state, while declarations are shared through an immutable
+project snapshot. Source diagnostics retain their original order.
+
+Any source-admission failure prevents archive publication. A successful
+production call writes the archive, type metadata, symbol graph and their
+validation receipt. `--target`, when supplied, must match the archive
+producer's build target.
+
+When building the Rust toolchain, set `VERUM_PRECOMPILE_THREADS` to the same
+positive worker count to control automatic stdlib compilation. This scheduling
+setting does not make a stale archive valid or disable any semantic checks.
+
 ## Architecture queries & tier identity
 
 ```bash
