@@ -20,6 +20,13 @@ result. This is the language's call model in the interpreter and native
 lowering. The `async` marker does not wrap that result in a future, and adding
 `.await` to a direct call does not defer the work already performed.
 
+An `async { … }` block follows the same eager rule: it executes immediately
+and has the type of its body's result. It permits `.await` within the block
+without making the enclosing function an async context. References returned
+by the block retain their ordinary borrowing and lifetime restrictions;
+`async` does not extend a local value's lifetime. Use `spawn { … }` when the
+work must belong to a separate task.
+
 Explicit futures and spawned tasks have separate completion mechanisms.
 Their scheduling, cancellation and cross-tier limitations are described below;
 the eager call law does not establish that those mechanisms are complete.
