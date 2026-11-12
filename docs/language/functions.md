@@ -65,6 +65,12 @@ footprint or a declared restriction can establish the required property;
 missing information cannot establish purity. In particular, neither
 `fn(A) -> B` nor `async fn(A) -> B` alone promises a pure callback.
 
+The same rule applies to `@intrinsic(...)`: checking its operands does not
+establish the operation's computational properties. Without a known operation
+contract, the checker retains an unrestricted footprint and refuses to use it
+as evidence of purity. Statements excluded by the compilation target's
+`@cfg` predicates contribute no properties.
+
 Inferred property information can be unavailable for forward calls and
 imported declarations. A call without sufficient evidence can therefore be rejected
 inside a pure function even when its implementation is pure. There is no
