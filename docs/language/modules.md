@@ -61,6 +61,11 @@ file's mount list alone can miss these ambient names.
 
 ## Visibility
 
+Source-defined associated constants retain their declaring type and visibility
+through imports and renamed bindings. Importing a type does not expose its
+private constants. A local value that shares a type name takes precedence;
+member access then uses that value rather than the type constructor.
+
 Visibility modifiers apply to individual declarations. `public` and `pub`
 are equivalent spellings; an unmarked declaration is private. The grammar also
 accepts restricted public forms, `internal`, `protected` and explicit `private`.
