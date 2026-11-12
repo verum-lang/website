@@ -490,6 +490,11 @@ interruptible or charged to a semantic work budget.
 Studio runs the same LSP service used by `verum lsp` on a dedicated analysis
 worker. Diagnostics refer to the current buffer, including unsaved edits.
 Select the analysis indicator in the editor status bar to open **Diagnostics**.
+Diagnostics from an imported declaration show the dependency file and its own
+source range. They do not underline text in the importing file. Selecting one
+opens the dependency and checks its source hash and project revision before
+selecting the range; changed sources require fresh analysis.
+
 Select a diagnostic to navigate to its source range. When a write would
 invalidate a dependent witness, the main diagnostic selects the write target or the mutating method name. Its
 related location selects the earlier field projection that established the

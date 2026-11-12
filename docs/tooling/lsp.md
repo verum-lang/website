@@ -85,6 +85,13 @@ declarations, not every dependency body or whole-project contracts. Use the CLI
 project checker for build acceptance. Optional disk lint runs only when the saved
 source matches the buffer; cursor refinement validation is a separate request.
 
+Diagnostic ranges belong to the file and source revision that produced them.
+Errors discovered while importing a dependency are published for that dependency,
+including closed files; diagnostic pull responses include them as related document
+reports. Document snapshots expose them in `dependency_diagnostics`, with the
+source URI and SHA-256, separately from diagnostics for the current buffer.
+Unicode columns use LSP UTF-16 coordinates.
+
 The `verum/documentSnapshot` and `verum/projectSnapshot` requests expose these
 same declarations, resolved bindings, source hashes, project revision and capture
 issues to Studio, VS Code's Architecture view and reviewed agent tools. Source
