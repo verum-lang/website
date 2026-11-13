@@ -521,6 +521,17 @@ Statements carry their own cursor table; the "bridge" helpers
 synchronise cursor positions between statement and connection so
 that multi-statement transactions see each other's work.
 
+### Virtual table providers
+
+A provider implements `VirtualTable` from `core.database.sqlite.native.vtabs.protocol`.
+Its `create` and `connect` methods return a `VtabSchema` describing the columns,
+their affinities and which columns are hidden. In `best_index`, the provider reads
+the constraints and requested ordering from `IndexInfo`. For each constraint it
+accepts, it sets the corresponding `constraint_usage` entry. A positive
+`arg_slot` assigns a one-based argument to the cursor's `filter` method. Zero
+leaves the constraint unused. Set `omit` only when the cursor enforces the
+constraint itself.
+
 ## Observability
 
 Every layer emits tracing spans:
