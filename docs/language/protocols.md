@@ -325,30 +325,38 @@ parameter for a family whose result varies with a type.
 
 ## Static vs dynamic dispatch
 
-### Generic bound (static)
-
-Verum has no `impl Trait`-in-argument-position sugar — write the type
-parameter and its bound explicitly:
+A generic bound preserves the concrete receiver. A `dyn` object lets callers choose between different receiver types at runtime. Associated type equalities keep the method signature visible across that boundary.
 
 ```verum
-fn draw_each<T: Drawable>(shapes: &[T]) { ... }
+type Reading is protocol {
+    type Item;
+    fn read(&self) -> Self.Item;
+};
+
+type Counter is { value: Int };
+
+implement Reading for Counter {
+    type Item = Int;
+    fn read(&self) -> Int { self.value }
+}
+
+fn read_static<R: Reading<Item = Int>>(source: &R) -> Int {
+    source.read()
+}
+
+fn read_dynamic(source: &dyn Reading<Item = Int>) -> Int {
+    source.read()
+}
+
+fn main() -> Int {
+    let sensor = Counter { value: 21 };
+    read_static(&sensor) + read_dynamic(&sensor)
+}
 ```
 
-- Monomorphised per concrete type.
-- Zero overhead.
-- Different monomorphisations are different compiled functions.
+`read_static` takes the concrete type `R`. In `read_dynamic`, the caller knows that `read()` returns an `Int` and the object selects the implementing method. An implementation with `Item = Bool` cannot be passed to either function.
 
-### `dyn P` (dynamic)
-
-```verum
-fn draw_each(shapes: &[dyn Drawable]) { ... }
-```
-
-- Single compiled function, virtual dispatch.
-- Allows a heterogeneous collection.
-- One pointer + one vtable pointer per value.
-
-Rule of thumb: a generic bound unless you need runtime polymorphism.
+When a method returns `Self.Item`, bind `Item` explicitly on the object. This also applies when the result contains the projection inside a tuple or another type. An associated type default supplies a choice for implementers, who may override it. A method that returns the receiver type `Self` itself requires a concrete receiver.
 
 ## Negative bounds
 
