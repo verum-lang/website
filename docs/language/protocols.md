@@ -237,8 +237,10 @@ implementer's `Item` choice.
 
 ## Generic associated types (GATs)
 
-An associated type may carry type parameters of its own, so the
-implementer supplies a type *constructor* rather than a single type:
+An associated type can take type or value parameters. Projects that
+declare or use such a family must enable `generic_associated_types`
+in the `[protocols]` section of `Verum.toml`. The following protocol
+maps each input type to an output type.
 
 ```verum
 type Mapper is protocol {
@@ -299,7 +301,16 @@ the declared domain and result bounds. Missing or inconsistent declaration
 evidence is rejected. These checks validate signatures and type applications;
 runtime implementation correspondence requires separate verification.
 
-Value, higher-kinded and lifetime family parameters remain unsupported.
+A value parameter such as `type Cell<N: meta Int{>= 0}>;` indexes the
+result by a particular nonnegative integer. If an implementation defines
+`Cell<M>` as `Indexed<M>`, then `Owner.Cell<3>` has type `Indexed<3>`.
+A caller requesting `Indexed<4>` receives a type mismatch. The same rule
+applies to symbolic indices and to Boolean parameters declared with
+`meta Bool`. An implementation must accept every value in the protocol's
+declared domain. The compiler checks these rules when publishing a library
+and when resolving an application from its archive.
+
+Higher-kinded and lifetime family parameters remain unsupported.
 Explicitly protocol-qualified family applications and associated result
 refinements without checked proof are rejected. References to inherited
 families through `Self` inside a protocol's own declaration are not fully
