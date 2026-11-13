@@ -536,42 +536,39 @@ This box stops being true when `frame_address` appears in the archive
 alongside `capture`.
 :::
 
-## Thread pool — `runtime.pool`
+## Blocking worker pools
 
-A fixed-size thread pool for CPU-bound tasks that do not need the
-full async scheduler.  The task shape is deliberately minimal —
-`fn(Int) -> Int` — matching the native `verum_pool_*` runtime ABI;
-richer task shapes ride the async executor instead.
+Use `ThreadPool` for blocking work with an integer argument and result.
+Use a free function or a closure with no captured values. Submission checks
+the callable even when it arrives through another function. A callback that
+captures a value or reference is refused before the job enters the queue.
+
+A local pool reuses its workers. The process-wide pool starts on its first
+submission. Each call returns a handle, so jobs can be collected in any order.
 
 ```verum
-public type ThreadPool is { handle: Int };
-public type PoolTaskHandle is { handle: Int, awaited: Bool };
+mount core.runtime.pool.ThreadPool;
 
-implement ThreadPool {
-    /// num_workers <= 0 defaults to 4.
-    public fn new(num_workers: Int) -> ThreadPool;
-    public fn submit(&self, func: fn(Int) -> Int, arg: Int) -> PoolTaskHandle;
-    /// Static: submit to the lazily-initialized global pool.
-    public fn global_submit(func: fn(Int) -> Int, arg: Int) -> PoolTaskHandle;
-    /// RAII: Drop releases the pool; explicit destroy for early release.
-    public fn destroy(&self);
-}
+fn triple(x: Int) -> Int { x * 3 }
 
-implement PoolTaskHandle {
-    /// Block until the task completes and return its result.
-    /// Use `join` for this synchronous handle; `.await` is async-expression syntax.
-    /// Drop drains an un-joined handle.
-    public fn join(&mut self) -> Int;
+fn main() {
+    let pool = ThreadPool.new(2);
+    let mut first = pool.submit(triple, 15);
+    let mut second = ThreadPool.global_submit(triple, 9);
+    assert_eq(second.join(), 27);
+    assert_eq(first.join(), 45);
 }
 ```
 
-**Tier semantics.** Tier-1 (AOT) runs tasks on real native worker
-threads (`verum_pool_*`).  Tier-0 (interpreter) executes each task
-EAGERLY at the submit point on the interpreter thread and parks the
-result in a slot-recycling handle table — observable `join()` results
-are identical for any result-observing program; only the interleaving
-differs, which the language does not promise. See `core-tests/runtime/pool/`
-for the execution and result-observation controls.
+The interpreter executes each job during submission. On Darwin, native workers
+execute the callback on operating-system threads. Other native targets do not
+yet provide this pool. A positive worker count selects the size of a local
+pool. Passing zero or a negative count selects four workers.
+
+Dropping the local pool joins its workers. A completion handle can outlive that
+pool. Its first `join()` returns the callback result, and subsequent calls
+return zero. Dropping an uncollected handle waits for completion and discards
+the result.
 
 ## Time — `runtime.time`
 
