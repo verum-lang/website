@@ -108,6 +108,11 @@ b"bytes only, ASCII"              // byte string — produces &[Byte]
 f"interpolated {expr}"            // format literal — splices checked
 ```
 
+Byte string literals produce immutable `&[Byte]` values. Their length includes
+embedded zero bytes. A `\xNN` escape encodes one byte. Making the binding
+mutable permits replacing the reference while preserving the literal's
+read-only storage.
+
 ### `format(fmt, …args)`
 
 `format("…", args…)` is a **compile-time desugar** that rewrites into an
