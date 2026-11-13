@@ -96,12 +96,15 @@ options. Object members follow map iteration order, without canonical key
 sorting. Check floating-point values for finiteness before serialization;
 the serializer returns `Text`, without a validation-error result.
 
-`JsonError` exposes four public diagnostic fields: `kind: JsonErrorKind`,
-`line: Int`, `column: Int` and `message: Text`. Callers can construct and
-update diagnostics; the record alone does not establish that a parser
-produced it. Errors returned by the parser use one-based positions, with
-columns counted in bytes. Parser errors describe JSON syntax and limits;
-application field validation needs its own error policy.
+`JsonError` exposes `kind`, `message`, `line`, `column` and `byte_offset`.
+Parser lines and columns start at one. A column counts UTF-8 bytes since the
+start of its line. The byte offset starts at zero and counts from the start of
+the entire input. A duplicate-key diagnostic points to the opening quote of
+the repeated key. An error at the end of the input can have an offset equal
+to the input length.
+
+Callers can construct and update these diagnostic records. Application
+field validation can use separate diagnostics for its own rules.
 The public signatures and parser behavior are defined in
 [`core/encoding/json.vr`](https://github.com/verum-lang/verum/blob/main/core/encoding/json.vr).
 

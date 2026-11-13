@@ -143,7 +143,9 @@ public type ConfigError is {
 `config_err` constructs an error with `path` set to `Maybe.None`.
 `with_path(error, path)` returns an error with that document path and
 preserves the format, kind, source position and message. Use
-`format_id_json()` for diagnostics from JSON.
+`format_id_json()` for diagnostics from JSON. `core.configuration.json.from_json_error`
+translates a parser diagnostic to the configuration taxonomy and preserves
+its reported coordinates and message.
 
 `kind` identifies the particular failure.
 
