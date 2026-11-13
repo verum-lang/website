@@ -260,6 +260,11 @@ number** of parameters the protocol declared.  Binding
 `type Out = Int` against a declared `type Out<T>` is a conformance
 error (`E405`), reported at the binding.
 
+Associated-type defaults may include refinements: `type Size = Int{it > 0};`
+places the predicate on the default type. Bounds following `:` name protocols;
+a scalar refinement is not a protocol bound. An associated declaration may
+place its `where` clause before or after the default, but not in both positions.
+
 ### Bounds on associated families
 
 For families parameterised by ordinary types, the source checker checks

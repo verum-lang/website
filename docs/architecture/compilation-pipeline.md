@@ -147,6 +147,20 @@ discharged before the type checker sees the annotated function.
 
 ## Phase 4 — Semantic analysis
 
+Standard-library admission and the common compiler API share an ordered
+source-checking worker runner. The complete declaration graph is registered
+before checking begins. Each source owner receives its own inference and
+solver state; workers share the declaration graph, not inferred bindings.
+Independent module failures are collected in source order, including when
+checking uses several workers.
+
+Embedding callers configure `CommonPipelineConfig.source_threads` with a
+nonzero worker limit. Its default is one, allowing a host application to
+coordinate concurrent compilation requests. Standard-library production uses
+`verum stdlib precompile --threads N`. These controls parallelize source
+checking; VBC lowering and archive publication remain sequential. Worker
+traces retain the caller's tracing subscriber and name the source module.
+
 - **Bidirectional inference** (`verum_types::infer`).
 - **Refinement types** — narrowed by flow analysis where possible;
   unresolved predicates become SMT obligations at this phase. The

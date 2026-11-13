@@ -400,6 +400,17 @@ context protocol Clock {
 }
 ```
 
+The equivalent type-definition form is `context type Clock is protocol { ... };`.
+Both forms preserve the same generic parameters, associated types, constraints
+and context method contracts. A plain context record is not a protocol and
+cannot be the protocol in an `implement` declaration.
+
+A renamed mount retains the selected protocol's identity. Calls through its
+`using` binding check the declared argument and result types, including any
+additional contexts required by the method. Importing a type does not also
+mount the types or contexts used by its fields; mount each name you use in
+your own source explicitly.
+
 ## Meta contexts — the compile-time mirror
 
 The context system extends to compile-time programming: `meta fn`
