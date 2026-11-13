@@ -198,6 +198,17 @@ Heap.try_new(value) -> Result<Heap<T>, AllocError>
 Heap.from_raw(ptr) -> Heap<T>                   // unsafe
 ```
 
+### Ownership
+
+`Heap<T>` has an affine owner. A by-value argument transfers that owner.
+Borrowing with `&Heap<T>` or `&mut Heap<T>` leaves ownership with the caller.
+An inferred binding such as `let item = Heap.new(value)` carries the same
+ownership contract as an explicitly typed binding.
+
+A `List<Heap<T>>` owns each allocation inserted into it. Passing a named
+heap value to `push` transfers responsibility for releasing that allocation,
+including when the submitting function returns before the list is read.
+
 ### Introspection
 
 ```verum
@@ -225,6 +236,11 @@ that result recursively independent: nested references and `Shared`
 handles retain the sharing specified by their own clone contracts.
 See [copy depth](/docs/language/memory-model#copy-depth); `T: Clone` alone
 does not promise a deeply isolated snapshot or support in every backend.
+
+The interpreter currently rejects an explicit `Heap.clone()` on its native
+CBGR allocation with a carrier-layout diagnostic. This operation requires
+further interpreter support for the declared clone contract.
+[Interpreter carrier checks](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/method_dispatch.rs).
 
 ---
 
