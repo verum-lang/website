@@ -127,62 +127,54 @@ public type ExecutionTier is
     | Tier3_Unchecked; // no checks: 0 ns (unsafe)
 ```
 
-## Runtime configuration — `runtime.config`
+## Runtime configuration
+
+`core.runtime.config.RuntimeConfig` associates each profile with an allocator,
+an executor and an I/O driver. Every executor has a lifecycle. Code generic over
+`RuntimeExecutor` can inspect its task count and shut it down. For example, the
+synchronous profile has no scheduled asynchronous work.
 
 ```verum
-public type RuntimeConfig is protocol {
-    type Allocator; type Executor; type IoDriver;
-    fn init() -> Result<Self, RuntimeInitError>;
-    fn shutdown(&mut self);
-    fn allocator_ref(&self) -> &Self.Allocator;
-    fn executor_handle(&self) -> &Self.Executor;
-    fn io_driver_ref(&self) -> &Self.IoDriver;
-};
-```
+mount core.runtime.executor.{NoopExecutor, RuntimeExecutor};
 
-The canonical implementation for the `full` profile is
-`DefaultRuntimeConfig`, which reads from the `[runtime]` section of
-`verum.toml` and falls back to sensible defaults (`worker_threads =
-num_cpus`, `max_blocking_threads = 512`, `stack_size = 2 MiB`,
-`cbgr_tier = Tier0_Full`).
-
-## Starting a runtime — `Runtime`
-
-`core.async.executor.Runtime` is the top-level handle returned by
-`RuntimeBuilder`. One is created in `fn main()` (implicitly by the
-language runtime) or explicitly by `Runtime.new()` in tests.
-
-```verum
-public type Runtime is { /* private */ };
-
-implement Runtime {
-    public fn builder() -> RuntimeBuilder;
-    public fn new() -> Runtime;                        // default config
-    public fn spawn<F: Future>(&self, f: F) -> JoinHandle<F.Output>;
-    public fn block_on<F: Future>(&self, f: F) -> F.Output;
-    public fn shutdown(self, timeout: Duration) -> Result<(), ShutdownError>;
+fn active_after_shutdown<E: RuntimeExecutor>(executor: &E) -> Int {
+    executor.shutdown();
+    executor.active_tasks()
 }
 
-/// Enter the async world from a synchronous function.
-public fn block_on<F: Future>(future: F) -> F.Output;
-```
-
-`RuntimeBuilder` is the fluent configuration surface:
-
-```verum
-public type RuntimeBuilder is { /* private */ };
-
-implement RuntimeBuilder {
-    public fn new() -> Self;
-    public fn worker_threads(self, n: Int) -> Self;
-    public fn thread_stack_size(self, bytes: Int) -> Self;
-    public fn enable_io(mut self) -> RuntimeBuilder;
-    public fn enable_time(mut self) -> RuntimeBuilder;
-    public fn thread_name(self, prefix: Text) -> Self;
-    public fn max_blocking_threads(self, n: Int) -> Self;
-    public fn build(self) -> AsyncRuntime;
+fn main() {
+    let executor = NoopExecutor;
+    assert_eq(active_after_shutdown(&executor), 0);
 }
 ```
+
+`FullRuntime` and `SingleThreadRuntime` use `ProfileExecutor`. Its
+`AsyncExecutor` contract adds two operations. `block_on(future)` returns the
+concrete future's associated `Output`. `spawn(future)` returns a
+`JoinHandle<F.Output>` and requires both the future and its output to satisfy
+`Send`. Code that needs either operation can declare an `AsyncExecutor` bound.
+
+## Configuring asynchronous workers
+
+`AsyncRuntimeConfig.worker_threads(count)` overrides the profile's worker
+count. Zero keeps polling on the calling thread. A positive value requests
+that many workers. A negative value returns an error.
+
+```verum
+mount core.async.executor.AsyncRuntimeConfig;
+
+fn main() {
+    let local = AsyncRuntimeConfig.default().worker_threads(0).unwrap();
+    assert_eq(local.configured_worker_threads(), 0);
+    let parallel = local.worker_threads(3).unwrap();
+    assert_eq(parallel.configured_worker_threads(), 3);
+    assert(parallel.worker_threads(-1).is_err());
+}
+```
+
+Pass the validated configuration to `AsyncRuntime.with_config`. The full
+profile requests the host's logical CPU count. The single-thread profile
+sets the count to zero and disables work stealing.
 
 ## Supervision — `runtime.supervisor`
 
