@@ -147,6 +147,10 @@ preserves the format, kind, source position and message. Use
 translates a parser diagnostic to the configuration taxonomy and preserves
 its reported coordinates and message.
 
+`FormatId` is a refined `Text` with explicit `PartialEq`, `Eq` and `Hash`
+implementations. Comparison and hashing observe the underlying text through
+read-only borrows. Equal identifiers have the same hash as their text carrier.
+
 `kind` identifies the particular failure.
 
 | Group | Kinds |
