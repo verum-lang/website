@@ -158,10 +158,11 @@ Checked against `core/`:
 | `core.security.x509.sign.{FileSigner}` | no `sign.vr` module, and no `FileSigner` anywhere |
 | `ServerOptions.from_cert(chain, Heap(signer))` | **exists** — `core/net/h3/server.vr:85` |
 
-The PEM parsing that does exist is `Certificate.from_pem_chain(&Text)
--> Result<List<Certificate>, LegacyTlsError>` in
-`core/security/x509/credential.vr`, and a trust bundle is
-`TrustStore.from_pem_bundle`.
+`core.security.x509.credential.Certificate.from_pem_chain` returns
+`Result<List<Certificate>, CredentialError>`. It preserves the order of
+certificate blocks. Use `TrustStore.from_pem_bundle` to load trust anchors.
+TLS callers can propagate a credential error into `LegacyTlsError`
+with `?`.
 
 The signer half has no substitute. `from_cert` wants a
 `Heap<dyn CertSigner>`, and the protocol is declared once with no

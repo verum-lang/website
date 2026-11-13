@@ -355,26 +355,16 @@ keys, Stellar StrKey, IPFS v0 CIDs, Monero subaddresses.
 
 ## `pem` — RFC 7468
 
-```verum
-mount core.encoding.pem.{
-    PemBlock, encode_block, encode_bundle, decode_one, decode_all,
-};
-```
+`core.encoding.pem` encodes and decodes labelled blocks. Each
+`PemBlock` exposes its label and decoded bytes. `encode_block` and
+`encode_bundle` wrap Base64 at 64 characters.
 
-Textual envelope for DER blobs. Label-agnostic — callers dispatch
-on `block.label` to pick the parser (`"CERTIFICATE"`,
-`"PRIVATE KEY"`, `"RSA PRIVATE KEY"`, `"CERTIFICATE REQUEST"`,
-`"X509 CRL"`, etc.).
-
-```verum
-let text = pem.encode_block("CERTIFICATE", der.as_slice());
-let blocks = pem.decode_all(&text)?;     // concatenated-bundle aware
-```
-
-Line-wraps at 64 base64 chars per §2. Preamble text before the
-first `-----BEGIN` is ignored per §2 (the `openssl x509 -text`
-headers pass through). Label-mismatch on begin/end returns
-`MismatchedLabels` — the RFC-required rejection.
+`decode_all` validates the bundle and returns every block in input order.
+`decode_one` also validates the bundle and returns its first block.
+For incremental reads, create a `PemReader` with `PemReader.new(&text)`.
+Each call to `next_block()` returns a block, the end of input, or a
+`PemError`. The reader skips preamble text and checks matching labels,
+Base64 data and size limits as it reads each block.
 
 ## Example — JSON round-trip
 

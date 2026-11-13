@@ -150,10 +150,10 @@ Checked against `core/`, the same finding as
 | `core.security.x509.sign.{FileSigner}` | no `sign.vr` module, no such type |
 | `ServerOptions.from_cert(chain, Heap(signer))` | **exists** — `core/net/h3/server.vr:85` |
 
-PEM parsing does exist, under a different name:
-`Certificate.from_pem_chain(&Text) -> Result<List<Certificate>, LegacyTlsError>`
-(`core/security/x509/credential.vr:81`), with `TrustStore.from_pem_bundle`
-for a trust bundle.
+Load the certificate chain with `Certificate.from_pem_chain` from
+`core.security.x509.credential`. Its result is
+`Result<List<Certificate>, CredentialError>`. Use
+`TrustStore.from_pem_bundle` to load a trust bundle.
 
 The signer has no substitute. `from_cert` wants a `Heap<dyn CertSigner>`;
 `CertSigner` is declared at
