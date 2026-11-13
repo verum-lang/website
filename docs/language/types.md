@@ -169,6 +169,12 @@ properties; wrapping an asynchronous or impure call in a constructor does not
 make that call pure. A function that shadows a constructor name keeps the
 function’s own contract.
 
+Distinct sum declarations remain different types even when their cases and
+payloads coincide, or one declaration contains all the cases of another. Convert
+between them by explicitly constructing the destination cases. A transparent
+[alias](#type-aliases) retains the original declaration; inspecting its cases
+with pattern matching does not change that identity.
+
 ## Tuples
 
 ```verum
