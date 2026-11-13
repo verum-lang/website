@@ -414,7 +414,8 @@ talk to this surface uniformly.
 
 ```verum
 public type VfsProtocol is protocol {
-    fn open(&self, path: &Text, flags: OpenFlags) -> Result<SqliteFile, VfsError>;
+    type File;
+    fn open(&self, path: &Text, flags: OpenFlags) -> Result<Self.File, VfsError>;
     fn delete(&self, path: &Text, sync_dir: Bool) -> Result<(), VfsError>;
     fn access(&self, path: &Text, kind: AccessKind) -> Result<Bool, VfsError>;
     fn full_pathname(&self, path: &Text) -> Result<Text, VfsError>;
@@ -424,6 +425,13 @@ public type VfsProtocol is protocol {
     fn sleep_us(&self, micros: Int);
 };
 ```
+
+Each provider declares its associated `File` type. The shared records
+`OpenFlags`, `SyncFlags`, `DeviceFlags`, `Timestamp` and `ShmLockFlags`
+expose their fields so providers can read requests and report capabilities.
+`VfsError` exposes `kind` and `message` for callers to handle storage failures.
+`flags_default`, `flags_rwc`, `flags_ro`, `sync_default`, `sync_full` and
+`device_flags_default` supply the corresponding initial values.
 
 | Backend | Purpose |
 |---------|---------|
