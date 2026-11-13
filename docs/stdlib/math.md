@@ -424,80 +424,37 @@ run.
 
 ## Layer 4 — Tensor system
 
-Defines `Tensor<T, const S: Shape>` (statically shaped) and `DynTensor<T>`
-(dynamic), plus all the usual operations.
+A `DynTensor<T>` has an element type and a shape determined at runtime.
+`Tensor<T>` and `RuntimeShapedTensor<T>` are aliases for the same type.
+A `DynTensor<USize>` can carry indices, and a `DynTensor<Bool>` can carry
+the predicates produced by an element-wise comparison.
 
-:::caution Tier 1 is partial, and says so at the call site
-
-Tensor operations run under the interpreter. The AOT tier lowers some of
-them and announces the rest: of the 107 tensor runtime helpers the
-compiler references, 71 are panic stubs that name themselves when
-reached. Checked:
-
-```
-verum run             shape ok
-verum run --tier aot  PANIC: verum_tensor_arange_i: no Tier-1 lowering
-                      yet
-```
-
-This is deliberate. A helper declared without a body would either break
-the link or silently return zero; a stub that panics with its own name
-fails where you can see it, and names the epic that is landing the real
-lowerings per operation.
-
-What is not yet measured is WHICH operations survive Tier 1 — every
-tensor spec in the conformance suite runs at tier 0, so the boundary is
-known to exist and not known in detail. If you are targeting AOT, run
-your kernel under `--tier aot` before depending on it.
-:::
+Shape queries use the same interface for every element type. `rank()` and
+`ndim()` give the number of axes. `dim(axis)` reads the length of one axis
+and requires `axis < rank()`. Arithmetic functions declare their own
+requirements. For example, `tensor_sqrt` requires a `RealField` element.
 
 ```verum
-// Construction
-zeros<Float, shape[3, 4]>() -> Tensor<Float, shape[3, 4]>
-ones<Float, shape[3, 4]>()
-full<Float, shape[2, 2]>(value: 3.14)
-eye<Float, 5>()                        // identity
-arange(start, stop, step) -> DynTensor<Float>
-linspace(start, stop, n) -> Tensor<Float, shape[n]>
-rand<Float, shape[3, 4]>()             // uniform [0, 1)
-randn<Float, shape[3, 4]>()            // standard normal
+mount core.math.tensor.{DynTensor, Tensor, RuntimeShapedTensor, tensor_sqrt};
+mount core.math.algebra.RealField;
 
-// Shape — these ARE methods on the tensor
-t.shape()  t.rank()  t.ndim()  t.dim(i)  t.numel()
-t.reshape(...)  t.squeeze()  t.unsqueeze(axis)  t.permute(axes)
-t.slice(...)  t.get(...)  t.set(...)  t.item()  t.cast(...)  t.to(device)
-t.contiguous()  t.is_contiguous()  t.clone()  t.device()
-
-// Everything else is a FREE FUNCTION taking the tensor by reference
-transpose(&t)          flatten(&t)          cumsum(&t, axis)
-matmul(&a, &b)         mm(&a, &b)           bmm(&a, &b)
-sum(&t)  mean(&t)  prod(&t)  argmax(&t)  argmin(&t)     // whole tensor
-sum_axis(&t, axis)     mean_axis(&t, axis)  max_axis(&t, axis)
-min_axis(&t, axis)     argmax_axis(&t, axis)  all_axis / any_axis
-softmax(&t)            softmax_axis(&t, axis)   log_softmax(&t, axis)
-
-// Comparison — free, and they return a Bool tensor
-eq(&a, &b)  ne(&a, &b)  lt(&a, &b)  le(&a, &b)  gt(&a, &b)  ge(&a, &b)
-
-// Selection
-where_tensor(&mask, &a, &b)      where_scalar(&mask, a, b)
-masked_select(&t, &mask)   masked_sum / masked_mean / masked_min / masked_max
-
-// Composition
-cat(&tensors, axis) / stack(&tensors, axis)
-split(t, sizes, axis) / chunk(t, n, axis)
-hstack / vstack / dstack
+fn index_rank(indices: &DynTensor<USize>) -> USize { indices.rank() }
+fn mask_rank(mask: &Tensor<Bool>) -> USize { mask.ndim() }
+fn first_dimension<T>(values: &RuntimeShapedTensor<T>) -> USize { values.dim(0) }
+fn numeric_root<T: RealField>(values: &DynTensor<T>) -> DynTensor<T> { tensor_sqrt(values) }
 ```
 
-:::caution Call style
-The tensor API is **free functions over `&DynTensor<T>`**, not methods.
-`t.matmul(other)` does not compile; `matmul(&t, &other)` does. Only the
-shape and storage operations in the first block are methods.
+The compiler accepts a rank query on an index tensor. Applying
+`tensor_sqrt` to that tensor produces a bound error at the call.
+The same distinction holds for functions generic over the element type.
 
-Normalisation is likewise not a tensor method: `layer_norm(shape)` and
-`rms_norm(dim)` **build a module** (`LayerNorm`, `RMSNorm`) that you then
-apply. There is no `batch_norm`, no `masked_fill`, no `logical_and`, and
-a tensor does not report its own `dtype`.
+:::caution Allocation and execution
+The CPU tensor kernel supports runtime shape metadata for boolean,
+unsigned-integer and floating-point storage. The source implementation of
+`TensorHandle.allocate` passes a byte count and device to
+`MEM_ALLOC_TENSOR`; the interpreter handler expects a shape and element
+type. This prevents relying on constructors that use this path for
+end-to-end execution. Native tensor coverage also depends on the operation.
 :::
 
 ---
