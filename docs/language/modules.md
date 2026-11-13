@@ -335,8 +335,11 @@ A cog is the unit of distribution. Cogs are described in `verum.toml`;
 see **[Cog Packages](/docs/tooling/cog-packages)** and
 **[verum.toml reference](/docs/reference/verum-toml)**.
 
-Within code, `.crate` refers to the cog's root module. `cog.name`
-refers to a dependency cog.
+In a qualified path, `cog` starts at the root of the current package.
+For example, `cog.api` names its `api` item. A bare `cog` in a value
+expression reads the local binding of that name, so `&cog` borrows it.
+The same distinction applies to a bare `super` and a path starting at the
+parent module, such as `super.api`.
 
 ## Reserved module names
 
