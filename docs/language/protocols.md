@@ -377,6 +377,25 @@ fn main() -> Int {
 
 When a method returns `Self.Item`, bind `Item` explicitly on the object. This also applies when the result contains the projection inside a tuple or another type. An associated type default supplies a choice for implementers, who may override it. A method that returns the receiver type `Self` itself requires a concrete receiver.
 
+### Mutable dynamic references
+
+A direct mutable dynamic reference supports methods declared with `&mut self`.
+The selected implementation operates on the concrete receiver's storage.
+
+Mutable references to nominal containers retain their exact type arguments.
+For a record `type Carrier<T> is { value: T };`, an `&mut Carrier<Counter>`
+cannot become an `&mut Carrier<dyn Reading<Item = Int>>`. Such a reference
+would permit replacing the stored `Counter` with a different implementation.
+Aliases, explicit casts and function-value conversions preserve this rule.
+It applies to managed, checked and unsafe reference tiers.
+
+Whole-value copying through an erased reference still has an unresolved
+storage-checking limitation. A generic function that assigns `*destination = *source`
+can accept independently erased receivers whose concrete types differ.
+Method-dispatch checks and container invariance do not establish correctness of
+that operation. Keep the concrete pointee type when copying or replacing a whole
+value through a reference.
+
 ## Negative bounds
 
 ```verum
