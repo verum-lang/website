@@ -29,6 +29,15 @@ Verum's security stdlib is a consolidated subtree covering:
 For the full map and architectural context, start at the
 **[security overview](/docs/stdlib/security/overview)**.
 
+## X.509 object identifiers
+
+`core.security.x509.oid.Oid` stores an ordered sequence of `UInt32` arc
+values. `Oid.from` copies the supplied slice. Its `PartialEq` and `Eq`
+implementations compare the complete sequence. Its `Hash` implementation
+uses the canonical `List` hash, including the sequence length and each arc.
+Separately allocated identifiers with equal arcs compare equal and feed the
+same values into a hasher. Generic functions can require these protocols.
+
 ## Quick links
 
 ### Cryptographic primitives
