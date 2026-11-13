@@ -122,25 +122,30 @@ field path in `path` and the human-readable reason in `message`.
 
 ## Error taxonomy
 
-`ConfigError` is a RECORD carrying one `ConfigErrorKind`, not a sum of
-payload-bearing variants. The position fields are always present, so
-every error can point at the source whether or not it has a semantic
-path:
+A `ConfigError` carries the format that reported it, a structured kind and a
+message. Callers can read each field directly. For an error located in source,
+`line` and `column` start at one. The column counts UTF-8 bytes from the
+beginning of the line. `byte_offset` counts bytes from the beginning of the
+document, starting at zero.
 
 ```verum
 public type ConfigError is {
-    format_id:   FormatId,
-    kind:        ConfigErrorKind,
-    line:        Int,          // 1-indexed
-    column:      Int,          // 1-indexed, byte-counted (sources are UTF-8)
-    byte_offset: Int,          // 0-indexed
-    message:     Text,
-    path:        Maybe<Text>,  // set for SEMANTIC errors only
+    public format_id: FormatId,
+    public kind: ConfigErrorKind,
+    public line: Int,
+    public column: Int,
+    public byte_offset: Int,
+    public message: Text,
+    public path: Maybe<Text>,
 };
 ```
 
-The category is the `kind`, and there are 32 of them, grouped by the
-phase that raises them:
+`config_err` constructs an error with `path` set to `Maybe.None`.
+`with_path(error, path)` returns an error with that document path and
+preserves the format, kind, source position and message. Use
+`format_id_json()` for diagnostics from JSON.
+
+`kind` identifies the particular failure.
 
 | Group | Kinds |
 |---|---|
@@ -151,13 +156,6 @@ phase that raises them:
 | References | `InvalidReference` `CircularReference` |
 | Conversion | `LossyConversion` `UnsupportedFeature` |
 | I/O | `IoFileNotFound` `IoPermissionDenied` `IoOther` |
-
-`path` is `Maybe<Text>` and is populated for SEMANTIC errors — the
-typed-loader and reference groups. A syntax error has a line and a
-column but no path through the config tree, because the tree did not
-parse. Handle `Maybe.None` when inspecting `path` on a parse failure.
-
-Transcribed from `core/configuration/error.vr`.
 
 ## Merge + interpolation
 
