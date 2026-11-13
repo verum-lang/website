@@ -645,15 +645,9 @@ BalanceLoss.new(num_experts)
 
 ### `math.distributed`
 
-```verum
-DataParallel.new(module, devices)
-DistributedDataParallel.new(module, process_group)
-FSDP.new(module, sharding_strategy)          // fully-sharded data parallel
+`DataParallel` holds a model and a nonempty list of device IDs. `DistributedDataParallel` takes a model and a process group.
 
-ActorMesh.new(layout)                          Supervision(...)
-RdmaContext                                    // remote direct memory access:
-  get_ref(actor_id, &tensor) / prefetch(&refs) / wait_all()
-```
+Use `ActorMesh.broadcast` to submit a message to every mailbox. The call requires a mutable mesh and a clonable message of the mesh’s actor type. The returned `List<Bool>` follows handle order. Each entry records whether the corresponding mailbox accepted the message. A full or closed mailbox returns `false`. An actor can process an accepted message later.
 
 ---
 
