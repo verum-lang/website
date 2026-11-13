@@ -344,7 +344,7 @@ parameter for a family whose result varies with a type.
 
 ## Static vs dynamic dispatch
 
-A generic bound preserves the concrete receiver. A `dyn` object lets callers choose between different receiver types at runtime. Associated type equalities keep the method signature visible across that boundary.
+With a concrete receiver, a generic call preserves that receiver's type. A `dyn` object lets callers choose between different receiver types at runtime. Associated type equalities keep the method signature visible across that boundary.
 
 ```verum
 type Reading is protocol {
@@ -373,14 +373,22 @@ fn main() -> Int {
 }
 ```
 
-`read_static` takes the concrete type `R`. In `read_dynamic`, the caller knows that `read()` returns an `Int` and the object selects the implementing method. An implementation with `Item = Bool` cannot be passed to either function.
+`read_static` checks the call using the bound on `R`. In `read_dynamic`, the caller knows that `read()` returns an `Int` and the object selects the implementing method. An implementation with `Item = Bool` cannot be passed to either function.
 
 When a method returns `Self.Item`, bind `Item` explicitly on the object. This also applies when the result contains the projection inside a tuple or another type. An associated type default supplies a choice for implementers, who may override it. A method that returns the receiver type `Self` itself requires a concrete receiver.
+
+An object reference retains its declared protocol evidence at generic calls.
+A receiver of type `&dyn Reading<Item = Int>` can also be passed to `read_static`.
+The evidence includes the defining protocol, its exact associated equalities
+and inherited bounds with their declared arguments. The compiler preserves
+these requirements when loading a compiled library.
 
 ### Mutable dynamic references
 
 A direct mutable dynamic reference supports methods declared with `&mut self`.
 The selected implementation operates on the concrete receiver's storage.
+A mutable object reference can also be forwarded to a generic `&mut T`
+parameter whose bound declares the invoked methods.
 
 Mutable references to nominal containers retain their exact type arguments.
 For a record `type Carrier<T> is { value: T };`, an `&mut Carrier<Counter>`
