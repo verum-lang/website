@@ -200,10 +200,11 @@ them back.
 Owns cursors that scan forward / backward / seek by key, plus the
 balance algorithm that splits and merges pages on insert/delete.
 
-**Files.** `core/database/sqlite/native/l3_btree/` (7 files).
+Selected modules in `core/database/sqlite/native/l3_btree/`
 
 | File | Purpose |
 |------|---------|
+| `comparator.vr` | Compares signed 64-bit rowids and locates a key or its insertion position on one page |
 | `btree.vr` | Public `Btree` surface — `open_table(rootpgno)`, `cursor_open`, `cursor_close` |
 | `cursor.vr` | `Cursor.seek_ge(key)`, `Cursor.next`, `Cursor.prev`, `Cursor.row()`, `Cursor.insert(key, payload)`, `Cursor.delete()`, `Cursor.close` |
 | `page_layout.vr` | The 4-cell-kind page format: leaf-table (0x0D), interior-table (0x05), leaf-index (0x0A), interior-index (0x02) |
@@ -215,7 +216,13 @@ balance algorithm that splits and merges pages on insert/delete.
 **Upward boundary.**  `Cursor` — a stateful position inside a b-tree;
 opaque to the VDBE except via the cursor methods.
 
-**Invariants.** All discharged by SMT in the L2 conformance suite:
+`binary_search_cells` takes a sorted page's cell count, a target and a
+callback that reads the cell key at an index. On a hit it returns that index
+with `Equal`. On a miss it returns the first greater cell with `Greater`, or
+the cell count with `Less` if the cursor belongs past the end. An empty page
+returns index zero with `Less`.
+
+The B-tree design has these invariants.
 - B-tree depth never exceeds `log_minfanout(table_size)`.
 - After `balance()`, all leaf pages have ≥ min-local fill or are root.
 - Overflow chains are acyclic (encoded in `core.collections.btree`).

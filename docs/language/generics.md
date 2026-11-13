@@ -69,7 +69,9 @@ Semantics:
 - `F: fn(Float) -> Float` requires a callable that accepts one `Float`
   and returns a `Float`. A numerical differentiation routine can use this
   bound to call its argument at two nearby points. The compiler checks the
-  argument count, parameter types and result type at the call site.
+  argument count, parameter types and result type at the call site. A named
+  function and a closure that captures a local value can both satisfy the
+  same signature. The caller invokes either one as `f(x)`.
 
 ### Associated-type bounds
 
