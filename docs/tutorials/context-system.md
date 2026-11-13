@@ -238,26 +238,15 @@ fn fast_path(x: &Data)
 Build without `--features cache` and the `Cache` requirement
 disappears; build with it, and callers must provide a `Cache`.
 
-## Step 8 — Advanced: multiple instances
+## Step 8 — Choose context identities
 
-Need two of the same context (e.g. primary + replica database)?
+Suppose an order must be written to a primary database and a replica in one
+operation. Give each role its own context declaration and require both in
+the operation's signature. The provider can connect each role to a
+different database.
 
-```verum
-fn replicate(order: &Order)
-    using [Database as primary, Database as replica]
-{
-    primary.save(order);
-    replica.save(order);
-}
-
-// Provider:
-provide Database as primary = primary_db,
-        Database as replica = replica_db {
-    replicate(&order);
-}
-```
-
-Aliases disambiguate; each alias is its own name in the callee.
+Use an alias such as `Database as db` to choose the local name for a
+dependency. Two aliases of the same declaration share one runtime slot.
 
 ## What you learned
 
@@ -268,7 +257,7 @@ Aliases disambiguate; each alias is its own name in the callee.
   different values.
 - How negative contexts (`!IO`) encode purity.
 - How conditional contexts (`X if cfg.flag`) give feature-flag DI.
-- How aliased contexts allow multiple instances.
+- When independent dependencies need separate context declarations.
 
 ## Where to go next
 

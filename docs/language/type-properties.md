@@ -141,6 +141,8 @@ fn main() {
 ```
 
 `T.id` identifies a complete resolved type **within one linked program**.
+On a record value, `entry.id` reads the declared field with its own type.
+Field lookup through a dereferencing owner follows the same rule.
 Aliases normalize to their targets. Distinct nominal declarations, generic
 arguments, array lengths, and reference mutability or safety tiers remain
 distinct. Display names do not establish identity.

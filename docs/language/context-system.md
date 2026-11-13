@@ -312,30 +312,14 @@ reason. The page previously said the opposite; it was written before
 
 ### Named and aliased contexts
 
-Two instances of the same context type require disambiguation — use
-`as` or a prefixed name:
+A requirement written as `Database as db` or `db: Database` binds the
+local name `db`. Calls through that name use the provider registered for
+the selected context declaration.
 
-```verum
-// Using `as` — the alias is the symbol inside the function body:
-fn replicate(data: &Record)
-    using [Database as primary, Database as replica]
-{
-    primary.write(data);
-    replica.write(data);
-}
-
-// Using `name: Context` — the name is the symbol:
-fn handle(req: Request)
-    using [db: Database, log: Logger]
-{
-    log.info(f"req {req}");
-    db.query(...)
-}
-```
-
-Both forms are equivalent. Inside the function, the alias (or name)
-is what you call methods on; the bare context type (`Database`) is
-**not** in scope when there are aliases.
+Two aliases of one declaration address the same runtime slot. To supply
+independent providers simultaneously, declare a context for each role.
+A nested `provide` for the same declaration temporarily replaces its
+provider and restores the outer binding when the scope exits.
 
 ### Conditional contexts (feature flags)
 
