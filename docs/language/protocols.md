@@ -100,15 +100,17 @@ type Copy  is protocol extends Clone {
 
 ## Default methods
 
-From the real `core/base/protocols.vr` definition:
+`PartialEq` declares comparison methods. `Eq` adds the reflexivity contract.
 
 ```verum
-type Eq is protocol {
+type PartialEq is protocol {
     fn eq(&self, other: &Self) -> Bool;
     fn ne(&self, other: &Self) -> Bool { !self.eq(other) }
 };
 
-type Ord is protocol where Self: Eq {
+type Eq is protocol extends PartialEq {};
+
+type Ord is protocol extends Eq {
     fn cmp(&self, other: &Self) -> Ordering;
 
     // Default methods — overridable in implementations.
@@ -118,17 +120,34 @@ type Ord is protocol where Self: Eq {
     fn ge(&self, other: &Self) -> Bool { !(self.cmp(other) is Less) }
     fn max(self, other: Self) -> Self { if self.ge(&other) { self } else { other } }
     fn min(self, other: Self) -> Self { if self.le(&other) { self } else { other } }
-    fn clamp(self, min: Self, max: Self) -> Self { self.max(min).min(max) }
+    fn clamp(self, min_val: Self, max_val: Self) -> Self {
+        assert(min_val.le(&max_val), "min must be <= max");
+        if self.lt(&min_val) { min_val }
+        else if self.gt(&max_val) { max_val }
+        else { self }
+    }
 };
 ```
 
-A method with a body is a **default**: an implementation may take it as
-written or override it. A method without one is **required** — an
-`implement` block must provide it, and a bound `T: Ord` is a promise to
-every caller that `cmp` is there. So `Eq` asks an implementation for `eq`
-alone, and `Ord` for `cmp` alone; the other nine methods come for free and
-are worth overriding only when a type can answer them more directly than
-the default does.
+A method with a body supplies a default that implementations may override.
+A method without a body is required. Implement `eq` in `PartialEq` and
+`cmp` in `Ord`. An `Eq` implementation must also satisfy `PartialEq`, and
+an `Ord` implementation must satisfy `Eq`. Each parent obligation is
+checked with the declared type arguments and associated bindings.
+
+For example, an integer key can provide its comparison and then declare
+reflexive equality.
+
+```verum
+type Key is { value: Int };
+implement PartialEq for Key {
+    fn eq(&self, other: &Key) -> Bool { self.value == other.value }
+}
+implement Eq for Key {}
+```
+
+`Key.ne` uses the default comparison body. Placing `eq` inside the marker
+implementation produces a missing `PartialEq` implementation diagnostic.
 
 ## Specialisation
 
