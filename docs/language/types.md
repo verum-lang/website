@@ -153,6 +153,16 @@ type Shape is
 Variants with no data, with named fields, or with tuple payloads are
 all supported in the same declaration.
 
+A tuple-payload constructor copies an unrestricted value read from a named
+place or explicit dereference. An affine or linear local transfers its
+ownership into the payload. A reference payload keeps its reference type and
+points to the original value. A freshly computed value becomes the payload
+directly.
+
+Native output still has a limitation for record payloads constructed from an
+explicit dereference. With `Choice.Value(*borrowed)`, later mutation of the
+original record can change the payload.
+
 Constructors are namespaced under the type name:
 
 ```verum
