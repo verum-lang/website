@@ -206,16 +206,19 @@ fn throughput_bench(c: &mut Criterion) { ... }
 
 ### Conditional compilation — `@cfg`
 
+Stacked conditions on a declaration must all hold. A condition on a sum
+case controls whether the case exists. A condition on a named payload
+field controls the fields available to constructors and patterns.
+
 ```verum
-@cfg(feature = "gpu")
-fn gpu_entry() { ... }
-
-@cfg(target_os = "linux")
-mount os.linux;
-
-@cfg(not(debug_assertions))
-const RELEASE: Bool = true;
+public type Packet is
+    Data { always: Int, @cfg(target_os = "windows") extra: Bool }
+    | @cfg(target_arch = "aarch64") @cfg(target_os = "windows") ArmWindows
+    | @cfg(target_os = "macos") Darwin;
 ```
+
+On macOS, `Data` has one field and `Darwin` is available. On Windows,
+`Data` also has `extra`, and `ArmWindows` is available on AArch64.
 
 `@cfg` is not restricted to declarations. It also gates a **block of
 statements**, a **method inside an `implement` block**, and it can be read
