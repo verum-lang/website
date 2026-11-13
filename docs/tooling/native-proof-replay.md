@@ -898,12 +898,18 @@ between samples and is not an instantaneous allocation guarantee. Deployments
 requiring a hard aggregate memory boundary must additionally constrain the
 worker service at the OS or container level.
 
-Native substitution normalization has an internal reduction budget. Exhaustion
-propagates as `resource_exhausted`; the checker never returns the unfinished term
-as a normal form or reports it as a type mismatch. Independent Lean replay also
-propagates exhaustion explicitly. Its recursive-depth budget and Rust's cumulative
-budget measure different work; neither is a normalization theorem. Structural
-limits alone do not bound normalization cost. Untrusted input must use isolated replay.
+Native replay first checks a judgment by explicit substitution, then by
+normalization by evaluation. Each algorithm tracks the typing premises it
+still needs to establish on an explicit work stack. If a derivation exhausts
+its premise budget, the report carries `resource_exhausted` with diagnostic
+code `derivation_limit`. The substitution checker separately reports
+`normalization_limit` when weak-head reduction runs out of steps. Both
+outcomes leave the judgment open.
+
+Independent Lean replay runs its own typing rules and reports its own resource
+limits. Its recursion-depth budget and the native checkers' premise and
+reduction budgets count different operations. Use isolated replay for
+untrusted input to bound CPU time and memory as well.
 
 Portable certificate controls require completed semantic verdicts from native
 and independent checking. Empty batteries, unsupported results, exhausted checks
