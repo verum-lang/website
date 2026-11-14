@@ -127,6 +127,15 @@ refused at compile time (`error<E500>: refinement constraint failed`),
 while an unresolved obligation requires inspecting the diagnostic and
 the verification mode; it must not be assumed to have a runtime check.
 
+A library archive retains both the declared base representation and the
+original predicate of a named refinement. Layout and ownership use the base;
+typing and generated runtime checks use the predicate of the selected
+declaration. Qualified and renamed imports preserve that owner, even when
+another module declares the same type name. The base representation neither
+proves the predicate nor establishes semantic equality with the base type.
+VBC type-identity queries reject refined carriers when their predicate cannot
+be represented, rather than returning the base type's identity.
+
 The last row is the one to know about, because nothing at the
 declaration marks it: the refinement is accepted, reads as a guarantee,
 and no check is emitted. It comes from *instantiating* a generic whose
