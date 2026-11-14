@@ -383,6 +383,19 @@ The evidence includes the defining protocol, its exact associated equalities
 and inherited bounds with their declared arguments. The compiler preserves
 these requirements when loading a compiled library.
 
+Positional protocol arguments in an object annotation, such as
+`dyn Policy<Int>`, currently produce `E405`. Named associated type equalities,
+such as `dyn Reading<Item = Int>`, describe the supported associated-type
+contract.
+
+Owning dynamic payloads require a concrete runtime resource descriptor.
+The interpreter refuses an unresolved descriptor with
+`generic ownership requires a resolved declaration witness`. This currently
+affects initialization of the configuration format registry, whose storage
+contains `Shared<dyn ConfigFormat>`. Borrowed object method calls, including
+methods returning a bound associated type, execute through VBC and retain
+their contract after serialization.
+
 ### Mutable dynamic references
 
 A direct mutable dynamic reference supports methods declared with `&mut self`.
