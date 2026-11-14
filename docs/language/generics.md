@@ -129,14 +129,20 @@ fn drive(status: Register<UInt32, ReadOnly>) {
 }
 ```
 
-Slot-matching rules:
+Matching uses the selected implementation's complete receiver type:
 
-- An implement-level generic slot (`T` in `implement<T: Copy> Register<T,
-  ReadOnly>`) matches **any** concrete argument at the same position.
-- A concrete slot (like `ReadOnly`) must match the receiver's
-  corresponding argument structurally.
-- A receiver whose slot is still a type variable stays permissive so
-  inference isn't pinned prematurely.
+- Implementation parameters are inferred from the receiver and must satisfy
+  their declared bounds. Repeated occurrences of one parameter must agree.
+- Concrete and nested arguments retain their declaration identity, reference
+  permissions and callable bounds. Aliases resolve to their declared targets.
+- Value arguments retain their scalar sort and declared domain. Refinement
+  predicates must describe the same permitted values in both directions.
+- Ordinary call-site inference variables can be inferred. A caller's universally
+  quantified parameter retains its identity and cannot be specialized by a
+  candidate implementation.
+
+Method parameters are inferred from that method call independently of the
+implementation's receiver parameters.
 
 ## Where clauses
 
