@@ -38,6 +38,24 @@ uses the canonical `List` hash, including the sequence length and each arc.
 Separately allocated identifiers with equal arcs compare equal and feed the
 same values into a hasher. Generic functions can require these protocols.
 
+## Local TUF repositories
+
+`core.security.tuf.repository.LocalRepository` reads metadata and targets through
+`core.io.file.read_async`. Metadata paths follow the role, version and
+`consistent_snapshot` setting. The methods preserve the returned bytes and
+apply the declared metadata or target size limit.
+
+An operating-system `NotFound` error becomes `RepoError.NotFound` for metadata
+or `RepoError.TargetNotFound` for a target. Other file errors remain
+`RepoError.IoFailure`; permission and path-resolution failures are not reported
+as missing content. The methods do not require a filesystem context.
+
+Both reader bodies have source-checking coverage. Complete execution through
+the file-reading dependencies is not yet established; this does not qualify
+the HTTP repository or TUF verification workflow.
+
+Source: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr).
+
 ## Quick links
 
 ### Cryptographic primitives

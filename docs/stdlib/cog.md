@@ -119,14 +119,19 @@ public type ModuleEntry is {
 };
 ```
 
-`read_header` reads the fixed header; `read_archive_bytes` decodes the archive
-and checks its index and payload bounds. `find_module`, `module_bytes`,
-`dependency_graph`, and `topological_order` expose its contents.
+`read_header` reads the fixed header. `read_archive_bytes` declares index and
+payload-bound checks; `find_module`, `module_bytes`, `dependency_graph`, and
+`topological_order` expose the resulting contents.
 
-Index decoding requires the `vbc_archive_decode_index` runtime intrinsic.
-A supported declaration or a `FLAG_SIGNED` bit alone does not establish archive
-validation or signature verification on a particular backend. This module has
-no public archive-writing function.
+The path-based `read_archive` calls `core.io.file.read_async` and maps file errors
+to `ArchiveError.IoFailure`. It has no filesystem context requirement. Source
+checking still rejects its return through `read_archive_bytes`: the decoder's
+result has no proved independence from the local byte buffer.
+
+Index decoding also calls `vbc_archive_decode_index`, which has no registered
+runtime implementation. These APIs therefore do not establish an executable
+archive reader. A `FLAG_SIGNED` bit does not establish signature verification.
+This module has no public archive-writing function.
 
 Source: [`core/cog/archive.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/archive.vr).
 
