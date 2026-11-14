@@ -84,6 +84,11 @@ implement<T: Numeric + Ord> Iterator for Range<T> {
 }
 ```
 
+Automatic cleanup uses an implementation of the canonical
+`core.base.protocols.Drop` declaration; qualified and renamed mounts preserve
+that identity. An unrelated protocol named `Drop` or an inherent method named
+`drop` does not register automatic cleanup.
+
 ## Protocol inheritance
 
 Protocols can extend others:
