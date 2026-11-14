@@ -215,6 +215,40 @@ accessor chain is one affected case. Checking the stored value alone does
 not validate a reference returned through the whole call chain. See
 [runtime coverage](/docs/stdlib/runtime#submodule-status-overview).
 
+## Copying owned values
+
+An explicit `.clone()` uses the selected method and its declared contract.
+When no declared method applies, the compiler can admit a structural copy of
+an unrestricted value whose complete layout is known. Nested records, tuples,
+sum payloads and fixed arrays copy their owned components independently:
+
+```verum
+type Leaf is { value: Int };
+type Wrap<T> is { item: T };
+
+fn duplicate(source: &Wrap<Leaf>) -> Wrap<Leaf> {
+    source.clone()
+}
+
+fn main() -> Int {
+    let original = Wrap { item: Leaf { value: 0 } };
+    let mut copied = duplicate(&original);
+    copied.item.value = 73;
+    original.item.value + copied.item.value
+}
+```
+
+The result is `73`: changing `copied.item` leaves `original.item` unchanged.
+A reference field retains its reference and lifetime; copying the surrounding
+record does not copy its referent or allow a local borrow to escape.
+
+Structural copying requires permission for every owned component. Affine and
+linear resources, mutable references, unknown callable captures and opaque
+storage are refused. A generic function therefore cannot assume that every
+possible `T` supports this operation. Collection and shared-handle methods
+retain their own declared ownership contracts; the structural rule is not a
+universal snapshot of an arbitrary object graph.
+
 ## Mutable references
 
 Each tier has a mutable variant.
