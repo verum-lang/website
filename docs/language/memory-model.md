@@ -29,28 +29,42 @@ A reference borrows access and does not become an owner when copied.
 ### Copy depth
 
 The [value-copy contract](https://github.com/verum-lang/verum/blob/main/docs/architecture/value-copy-contract.md)
-defines a copy at one level. Copying an outer value does not recursively
-duplicate everything reachable through its fields.
+follows declared ownership. A supported typed copy duplicates owned
+components while preserving explicit borrowing and sharing.
 
 | Value being copied | Copy-depth contract |
 |---|---|
-| Scalar | The same scalar value. |
-| Record, variant or tuple | Fresh outer storage containing shallow copies of its fields or payload. |
-| `List`, `Map`, `Set` or `Deque` | Fresh container storage and backing array; nested element values are not recursively cloned. |
-| Reference or raw pointer | Another alias to the same referent; copying it does not extend the referent's lifetime. |
-| `Shared<T>` | Another owning handle to the same cell, with a strong-reference count increment. |
+| Scalar or immutable text | Preserve the value. |
+| Record, variant or tuple | Independent storage, with owned fields copied according to their declarations. |
+| Fixed array | Independent elements, each copied according to its declared type. |
+| Supported collection storage | Independent backing storage with copies of initialized owned elements. |
+| Reference | Another reference to the same referent; copying it does not extend the referent's lifetime. |
+| `Shared<T>` | Another owning handle to the same allocation, with a strong-reference count increment. |
 
-For example, copying a record that contains a list does not by itself
-copy that nested list's backing array. Copying the list itself has a
-different boundary: it copies the backing array, while nested values
-inside that array remain shallow. A fresh outer value is therefore not
-a deeply isolated snapshot.
+For example, a copied record owns its nested record independently:
+
+```verum
+type Leaf is { value: Int };
+type Branch is { leaf: Leaf };
+
+fn main() -> Int {
+    let mut original = Branch { leaf: Leaf { value: 73 } };
+    let copied = original;
+    original.leaf.value = 0;
+    copied.leaf.value // 73
+}
+```
+
+A reference field or shared handle keeps its explicit sharing boundary.
+Copying an arbitrary object graph is therefore not a deeply isolated snapshot.
+The runtime rejects cycles through owned storage and enforces work and
+allocation limits. It does not traverse arbitrary raw pointers or silently
+accept missing ownership declarations.
 
 Resource use follows the type's [affine or linear discipline](/docs/language/linearity).
-These copy-depth rules do not authorize duplicating an exclusive resource
-or creating a second destruction obligation. Collection and backend
-support must be checked separately; see the
-[copy limitations](#move-vs-copy) below.
+These rules do not authorize duplicating an exclusive resource or creating a
+second destruction obligation. Supported source boundaries and remaining
+limitations are described [below](#move-vs-copy).
 
 ## References: the three tiers
 
@@ -208,12 +222,16 @@ fields: a `Shared<T>` clone retains the same cell, and a copied reference
 retains the same referent. See [derives](/docs/language/meta/derives#clone)
 for the separate generator status and semantics.
 
-**Implementation limits:** the copy-depth contract is not evidence that
-every copy expression or backend implements it correctly. Copying from an
-explicit dereference, `.clone()` dispatch and native copying require
-separate validation. Do not use a dereferenced borrow or a generic clone
-as proof of deep snapshot isolation. An API that promises isolation must
-define how its mutable nested values are reconstructed.
+**Implementation limits:** declaration-aware copying is connected to ordinary
+bindings, assignments, record and sum fields, explicit dereferences and mutable
+value parameters. Some runtime-intercepted collection arguments and repeat
+initialization paths still use older copy producers. A declaration-aware
+runtime operation does not establish that all collection APIs use it.
+Callable captures, unsupported dynamic ownership, complete call-boundary
+ownership and native destruction also need separate validation. An API that
+promises snapshot isolation must state how references, shared handles and
+mutable nested components are treated; neither a generic `.clone()` nor a
+successful outer copy establishes that promise.
 
 ## Summary
 
