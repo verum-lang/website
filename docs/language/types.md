@@ -347,8 +347,14 @@ fn boil() -> Celsius { Celsius(100.0) }
 // `Celsius(100.0)` is NOT assignable to `Fahrenheit` without a conversion.
 ```
 
-Newtypes cost nothing at runtime; they exist purely for the type
-checker's benefit.
+Newtypes use their payload's runtime representation. Value copies and
+structural cleanup follow the payload's declared ownership rules; an affine
+or linear payload does not become copyable. See
+[copying owned values](./references.md#copying-owned-values).
+
+Typed destruction currently rejects an explicit `Drop` implementation on a
+transparent newtype. It does not bypass the declared destructor by silently
+dropping only the payload.
 
 ## Unit type
 
