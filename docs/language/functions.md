@@ -60,6 +60,10 @@ termination or freedom from failure. Resource-specific property variants
 are not all covered by this exclusion rule; see the
 [property requirement implementation](https://github.com/verum-lang/verum/blob/main/crates/verum_types/src/computational_properties.rs).
 
+Default argument expressions and `requires`/`ensures` clauses also contribute
+to the checked function bound. Unknown operations in these expressions remain
+unknown through forwarding wrappers.
+
 Call requirements come from the selected callable's type. A known body
 footprint or a declared restriction can establish the required property;
 missing information cannot establish purity. In particular, neither
