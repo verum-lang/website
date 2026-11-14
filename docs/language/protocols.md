@@ -230,6 +230,14 @@ agree. Method-local generic names may differ, but an implementation cannot
 require stronger bounds than callers of the protocol must provide. This
 checks type conformance; behavioral laws still need their own proofs.
 
+For integer refinements, method conformance requires the same base type and
+checked implication in both directions. Repeating `Int{>=0}` in separate
+declarations preserves the domain; replacing it with `Int{>0}` does not.
+Predicates outside the supported proof fragment need an established common
+identity, such as the same declared alias; matching text alone is insufficient.
+See [automatic implication checks](/docs/language/refinement-types#automatic-implication-checks)
+for supported predicates and refusal cases.
+
 ### Method-local generics under projection
 
 A protocol method may introduce its own generics, which
