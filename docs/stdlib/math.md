@@ -792,6 +792,15 @@ category.
 - **`sdg/`** — synthetic differential geometry: `D`, `TangentBundle`,
   `DifferentialForm`, `Connection`.
 
+The [`cohesive` declarations](https://github.com/verum-lang/verum/blob/main/core/math/cohesive.vr)
+`CohesiveToposData<H>` and `DifferentiallyCohesiveData<H>` require
+`H: InfinityTopos` and store operator functions and adjunction data. These
+records do not construct transformed objects for an arbitrary payload or
+certify the stated laws. A cohesive object tower also needs a concrete
+ambient model and verified comparison maps;
+[`sdg`](https://github.com/verum-lang/verum/blob/main/core/math/sdg.vr)
+does not supply that carrier.
+
 ### Miscellaneous
 
 - **`complex/`** — complex numbers.
