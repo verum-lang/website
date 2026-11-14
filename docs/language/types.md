@@ -316,6 +316,18 @@ type UserMap is Map<UserId, User>;
 Aliases are transparent — the compiler treats `UserId` and the
 underlying refined `Int` as the same type for unification.
 
+The language scope includes the low-level aliases `Epoch` (`Int`), `u32`
+(`UInt32`), and `RawPtr` (`*mut Int`). Declared type parameters, local type
+declarations, and explicitly mounted types can shadow these names. Qualified
+archive declarations retain their owner instead of replacing a language alias
+through a matching short name.
+
+The VBC ABI representation of a raw pointer is opaque. Its layout alone does
+not establish ownership or a typed copy/destruction witness. Source field
+metadata retains a semantic type only when every component has a declared
+representation; see
+`crates/verum_vbc/src/codegen/formal_parameters.rs::field_declaration_type`.
+
 > **Note:** Top-level type definitions use `is`, not `=`. The `=` form is
 > reserved for **associated-type bindings inside `implement` / `protocol`
 > blocks** (e.g. `type Item = WatchEvent<T>;` inside an
