@@ -153,6 +153,13 @@ type Shape is
 Variants with no data, with named fields, or with tuple payloads are
 all supported in the same declaration.
 
+Named variant fields have their own visibility. Exporting a sum type does not
+export its private fields. Outside the declaring module, construction requires
+access to every field in the selected payload. Patterns may bind visible fields
+and omit the rest with `..`; explicitly naming a private field is rejected even
+with `_`. Renamed imports and type aliases preserve the original declaration’s
+field visibility.
+
 A tuple-payload constructor copies an unrestricted value read from a named
 place or explicit dereference. An affine or linear local transfers its
 ownership into the payload. A reference payload keeps its reference type and
