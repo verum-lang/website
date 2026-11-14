@@ -39,7 +39,7 @@ every registered format with the same call-site shape.
 |---|---|
 | `mod.vr` | re-exports + `Configuration<T>::load*` user API |
 | `value.vr` | `ConfigValue` ADT — categorical hub for all formats |
-| `format.vr` | `Format` protocol + format registry |
+| `format.vr` | `ConfigFormat`, options, capabilities and format registry |
 | `convert.vr` | `ConfigValue ↔ Verum types` conversion |
 | `error.vr` | `ConfigError` taxonomy |
 | `toml.vr` | TOML adapter (Cargo / pyproject / etc. ergonomics) |
@@ -72,21 +72,26 @@ into `ConfigValue` and serialises from `ConfigValue`. Cross-format
 conversion is then free composition: parse one format to
 `ConfigValue`, serialise back to another.
 
-## Format protocol
+## Format protocol and options
 
-```verum
-public type Format is protocol {
-    fn name(&self) -> Text;                                  // "toml", "yaml", ...
-    fn extensions(&self) -> List<Text>;                      // ["toml"]
-    fn parse(&self, source: &Text)
-        -> Result<ConfigValue, ConfigError>;
-    fn serialise(&self, value: &ConfigValue, opts: &SerialiseOptions)
-        -> Result<Text, ConfigError>;
-};
-```
+`ConfigFormat` identifies an adapter through `format_id()`,
+`display_name()`, `extensions()` and `mime_types()`. Its `parse` and
+`stringify` methods convert between text and `ConfigValue`. The corresponding
+`parse_with_options` and `stringify_with_options` methods receive a
+`&ConfigFormatOptions` argument.
 
-Adapters implement this protocol; the registry resolves by
-`name` or `extension`.
+`ConfigFormatOptions.payload` is a public `ConfigValue`. `empty_options()`
+constructs an empty table. Adapters that accept only this default call
+`options.require_empty(format_id)`. A nonempty table or any other value
+returns `ConfigErrorKind.UnsupportedFeature` with that format identifier,
+zero source coordinates and `Maybe.None` as the path.
+
+`capabilities()` returns `FormatCapabilities` with public fields that callers
+can inspect before conversion. `default_capabilities()` sets `has_null`,
+`has_heterogeneous_arrays` and `single_root` to `true`. Comment preservation,
+bytes, offset and local datetimes, durations, references and key-order
+preservation default to `false`. Each adapter supplies the capabilities its
+codec supports.
 
 ## Typed `Configuration<T>`
 
@@ -184,13 +189,13 @@ env map.
 |---|---|
 | `mod.vr` | **undocumented** — full load/save surface — no conformance suite yet |
 | `value.vr` | **unverified** — 8-variant ADT — [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) |
-| `format.vr` | **undocumented** — protocol + registry — no conformance suite yet |
+| `format.vr` | Options and capability fields have executable coverage. Registry lifetime and initialization remain under validation. [Format tests](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) |
 | `convert.vr` | **unverified** — ConfigValue ↔ T (incl. refinement preservation) — [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) |
 | `error.vr` | **regression-only** — full taxonomy — [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) |
 | `toml.vr` | **undocumented** — parse/serialise round-trip — no conformance suite yet |
 
 YAML / JSON / INI / env-var adapters are tracked as future work.
-The `Format` protocol's open-registry design means landing a new
+The `ConfigFormat` protocol's open-registry design means landing a new
 adapter is purely additive — zero upstream code change.
 
 ## Composition example
