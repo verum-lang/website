@@ -85,7 +85,7 @@ API being used. See the linked per-module audits for their test scope.
 | `thin_ref.vr` | `ThinRef<T>` (16 bytes) |
 | `fat_ref.vr` | `FatRef<T>` (32 bytes) |
 | `hazard.vr` | `HazardGuard<T>` — concurrent-safe deref protection |
-| `epoch.vr` | `EpochManager` — generation wraparound safety |
+| `epoch.vr` | `EpochManager` — epoch tracking and invalidation callbacks |
 | `capability.vr` | `Capability` bits — read/write/execute/delegate/revoke/borrowed/mutable/no-escape; `pack_epoch_caps` / `unpack_*` |
 | `arena.vr` | `GenerationalArena<T>` — O(1) mass invalidation |
 | `segment.vr` | `Segment` — 32 MiB virtual regions, mimalloc-style |
@@ -502,9 +502,14 @@ type EpochCallback is fn(UInt64);
 type RevocationCallback is fn(&unsafe Byte, UInt32, UInt32, UInt16);
 ```
 
-Epochs are the safety net for 32-bit generation wraparound: a reference
-with a stale epoch fails the check even if the generation field
-collided. Two details a reader has to get right:
+Epoch matching is a separate part of snapshot validation. The interpreter
+bridge allocator and native CBGR allocator use a bounded generation issuer:
+allocation refuses exhaustion instead of wrapping, and retiring an allocation
+sets its generation to zero. An explicit generation request uses the same
+issuer and raises a runtime failure when exhausted; it does not revoke existing
+allocations. These rules do not make released metadata safe to access.
+
+For the standard-library epoch manager:
 
 * the counter is **`UInt64`**, but only its low 16 bits reach a
   reference — that is the `EPOCH_MAX: UInt16 = 0xFFFF` half of

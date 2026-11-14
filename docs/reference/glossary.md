@@ -58,8 +58,10 @@ second depends on the first), path types.
 
 ## E
 
-**Epoch** — A counter in CBGR that prevents generation wraparound. Each
-thread advances its epoch periodically.
+**Epoch** — An additional version checked against allocation metadata in
+CBGR reference snapshots. Epochs advance through explicit operations, not a
+periodic clock. Allocation-generation exhaustion is handled separately. See
+[Memory management](/docs/stdlib/mem).
 
 **Escape analysis** — Compile-time inference of whether a reference can
 outlive the scope that produced it. Used to promote `&T` to `&checked T`.
