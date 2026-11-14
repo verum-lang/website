@@ -136,6 +136,17 @@ proves the predicate nor establishes semantic equality with the base type.
 VBC type-identity queries reject refined carriers when their predicate cannot
 be represented, rather than returning the base type's identity.
 
+Once bytecode generation selects a runtime predicate, failure to resolve or
+compile it is an error; the compiler cannot silently omit its assertion.
+Variant payload checks likewise require the selected type's declaration:
+a constructor name and tag alone are insufficient. Runtime checks preserve
+both implicit subject names (`it` and `self`), or only the explicit binder
+when one is declared.
+
+This guarantee does not yet cover inherited predicates through alias chains
+or runtime evaluation of free helper and constant names across module scopes.
+These forms must not be treated as established runtime enforcement.
+
 The last row is the one to know about, because nothing at the
 declaration marks it: the refinement is accepted, reads as a guarantee,
 and no check is emitted. It comes from *instantiating* a generic whose
