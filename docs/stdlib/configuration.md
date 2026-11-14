@@ -152,7 +152,9 @@ preserves the format, kind, source position and message. Use
 translates a parser diagnostic to the configuration taxonomy and preserves
 its reported coordinates and message.
 
-`FormatId` is a refined `Text` with explicit `PartialEq`, `Eq`, `Hash` and
+`FormatId` accepts 1–32 ASCII bytes: the first must be a lowercase `a`–`z`,
+and the rest may be lowercase letters, digits, `_` or `-`.
+It is a refined `Text` with explicit `PartialEq`, `Eq`, `Hash` and
 `Debug` implementations. Comparison and hashing observe the underlying text
 through read-only borrows. Equal identifiers have the same hash as their text
 carrier. Debug formatting uses the text formatter to quote and escape the
