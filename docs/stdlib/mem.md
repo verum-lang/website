@@ -107,16 +107,20 @@ API being used. See the linked per-module audits for their test scope.
 public type ThinRef<T> is {
     ptr: &unsafe T,
     generation: UInt32,
-    epoch_and_caps: UInt32,   // bits 0-15: epoch; bits 16-31: capability flags
+    epoch_and_caps: UInt32,   // bits 0-15: capability flags; bits 16-31: epoch
 };
 ```
 
 Used for `&T` when `T: Sized`. The `generation` and `epoch_and_caps` are
 fixed at reference creation; the CBGR check compares them against the
-allocation's `AllocationHeader` on every deref.
+allocation's `AllocationHeader` during validation. The native validator checks
+nonzero generation, epoch and the intersection of snapshot and current
+capabilities. Its header must remain addressable throughout that check.
+Validation after the native allocator releases the containing OS page is not
+safe yet; generation checks alone do not keep metadata alive.
 
-The packed halves are **epoch low, capabilities high** — `pack_epoch_caps`
-(`capability.vr`) is `((caps as UInt32) << 16) | (epoch as UInt32)`. Read
+The reference packs **capabilities low, epoch high**: `pack_epoch_caps`
+(`capability.vr`) is `((epoch as UInt32) << 16) | (caps as UInt32)`. Read
 them with `unpack_epoch` / `unpack_caps`, or with the `.epoch()` /
 `.capabilities()` accessors on the reference, rather than shifting by hand.
 
@@ -127,7 +131,7 @@ them with `unpack_epoch` / `unpack_caps`, or with the `.epoch()` /
 public type FatRef<T> is {
     ptr: &unsafe Byte,        // erased to Byte; the element type stays in `T`
     generation: UInt32,
-    epoch_and_caps: UInt32,   // bits 0-15: epoch; bits 16-31: capabilities
+    epoch_and_caps: UInt32,   // bits 0-15: capabilities; bits 16-31: epoch
     metadata: Int,            // slice length, dyn-protocol vtable pointer, etc.
     offset_from_base: UInt32, // non-zero for interior references
     reserved: UInt32,         // padding + room for future fields
@@ -156,7 +160,10 @@ public type AllocationHeader is {
 
 Exactly 32 bytes, 32-byte aligned, and the field order IS the byte order —
 `ALLOCATION_HEADER_EPOCH_OFFSET` (12) and `_CAPABILITIES_OFFSET` (14) index
-into `epoch_and_caps` directly on a little-endian target.
+into the header’s `epoch_and_caps` directly on a little-endian target.
+This allocation-header representation differs from the reference snapshot.
+Read header fields through `load_epoch()` and `load_capabilities()`; the
+reference pack/unpack helpers apply only to ThinRef and FatRef snapshots.
 
 Prepended to every CBGR-tracked allocation. The header lives in the
 same cache line as (or adjacent to) the object, so the CBGR check is
@@ -170,7 +177,7 @@ fn deref<T>(r: ThinRef<T>) -> &T {
     if hdr.generation != r.generation {
         handle_use_after_free(&r, &hdr);
     }
-    if unpack_epoch(r.epoch_and_caps) != unpack_epoch(hdr.epoch_and_caps) {
+    if unpack_epoch(r.epoch_and_caps) != hdr.load_epoch() {
         handle_epoch_mismatch(&r, &hdr);
     }
     unsafe { &*r.ptr }
@@ -552,8 +559,8 @@ implement Capability {
 }
 ```
 
-Embedded in the **high** 16 bits of the `epoch_and_caps` field of
-references — `unpack_caps` is `(epoch_and_caps >> 16) as UInt16`.
+Embedded in the **low** 16 bits of the `epoch_and_caps` field of
+references — `unpack_caps` is `(epoch_and_caps & 0xFFFF) as UInt16`.
 `Database with [Read]` compiles to a reference with only `CAP_READ`
 set; attempts to call a write method hit a compile-time check against
 the method's required capability set.
