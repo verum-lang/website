@@ -84,6 +84,17 @@ annotation on a source body does not replace checking that body. A synchronous
 bound excludes suspension; it does not establish purity or remove the
 requirements of argument expressions. Unclassified operations remain unrestricted.
 
+Text byte length and byte views, slice length, and built-in slice/array pointer
+views have a value-construction bound. They read the supplied input and may
+allocate or fail; their operand computations retain their own requirements.
+
+A reference-only wrapper can preserve an intrinsic's bound before its full
+body is checked when it forwards declared parameters directly to that selected
+operation. Generic parameters must belong to the declaration, argument types
+must agree exactly, and any scalar conversion must pass the ordinary cast
+check. Extra executable work, hidden inputs or an unproved conversion do not
+inherit this evidence.
+
 After a method body is checked, its inferred bound remains attached to that
 method for direct calls and use as a function value. Another method with the
 same name cannot supply that evidence.
