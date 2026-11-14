@@ -280,7 +280,7 @@ is why `E200`/`E203` above are dead: their conditions were folded into
 `E401`/`E402` and the module namespace was left standing.
 
 `E400` is the most common diagnostic in the language, and its message always
-names both sides. Three shapes are worth recognising:
+names both sides. These shapes are worth recognising:
 
 **A container is not its element.**
 
@@ -316,6 +316,21 @@ fn head(xs: &List<Int>) -> Maybe<Int> {
 ```
 
 The fix is to return `xs.first()` directly.
+
+**A callable bound is separate from its observed properties.**
+
+When callable property bounds disagree, the diagnostic shows both the required
+bound and the available body information. For example, `bound: excludes {Async}` promises synchronous
+execution, while `bound: unrestricted` supplies no such promise.
+`observed: unknown` means that no finite body-property set has been established;
+it does not mean that the function is known to be asynchronous or synchronous.
+An upper bound such as `bound: at most {Async}` permits that property without
+claiming it was observed. A known `observed: {Async}` is displayed with the
+`async fn` prefix, and a known `observed: Pure` has no asynchronous property.
+
+These bracketed annotations are diagnostic evidence, not source syntax. A
+callback with unknown properties still cannot satisfy a bound excluding
+`Async`. See [Functions](../language/functions.md) for callable annotations.
 
 `E407` means a type contains itself with no indirection — a value of it
 would need infinite size. Insert `Heap<T>`, which puts the recursive
