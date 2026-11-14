@@ -143,6 +143,12 @@ it. Receiver-owned methods take precedence over looking through a
 `Deref` chain. A mutable operation also needs the appropriate mutable
 reference and `DerefMut` contract; `Deref` alone does not grant mutation.
 
+A `Deref` target is borrowed even when the wrapper itself is owned.
+Calling a method that takes an affine or linear target by value therefore
+requires ownership that `Deref` does not supply. Methods taking `&self`
+can inspect the target repeatedly. This distinction also applies through
+reference aliases and nested dereferences.
+
 `Heap<T>` and `Shared<T>` declare this relationship in the standard
 library. A lock guard can also expose its protected value through
 `Deref`, but dereference behaviour and lock release are separate issues.
@@ -189,6 +195,13 @@ A reference borrows access to a value; the resource owner decides how
 that value is destroyed. Passing `&T`, dereferencing a wrapper, or
 casting an address does not establish a new owner. Reference validity
 checks therefore cannot replace correct `Drop` behaviour.
+
+The resource discipline belongs to the value, not to a reference pointing
+at it. Matching or reborrowing a reference to an affine or linear value
+does not consume the owner. Reading a resource by value from borrowed
+storage is rejected, including through fields, tuple elements, indexing
+and implicit argument conversion. Reference tiers do not remove this
+ownership requirement.
 
 **Known limitation:** general native owned-object
 destruction and lock-guard release are incomplete. Interpreter mutex

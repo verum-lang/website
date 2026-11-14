@@ -108,6 +108,25 @@ workload rather than enumeration.
 
 ## `List<T>` — dynamic array
 
+### Owned storage and borrowed elements
+
+`List<T>`, `Map<K, V>`, `Set<T>` and `Deque<T>` own their backing storage.
+Their allocation pointers do not by themselves make an owned result
+borrow its caller's local variables. The compiler distinguishes that
+storage from references carried by the actual element, key or value types:
+returning `List<Int>` differs from returning `List<&Int>` whose elements
+still borrow other values. Nested records and type aliases preserve this
+distinction.
+
+Owning the allocation does not extend the lifetime of a view into it.
+A callback returning a reference into a collection must retain the
+collection's lifetime, and a collection of references cannot outlive its
+referents. The same rules apply when declarations come from a compiled
+cog. A user type with the same short name does not inherit a standard
+collection's storage contract.
+
+### Operations
+
 O(1) amortised push/pop at the end; O(1) random access; O(n) insert-
 in-middle.
 
