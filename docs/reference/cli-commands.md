@@ -879,6 +879,11 @@ Shells: `bash`, `zsh`, `fish`, `powershell`, `elvish`.
 
 Flags: `--verbose`.
 
+Verbose output includes the embedded Git revision and dirty state, build
+timestamp in Unix seconds, actual Rust compiler version and target triple.
+These are the same application-owned values used in crash reports. Git-free
+source builds report `unknown` for revision and dirty state.
+
 ## Language-feature overrides
 
 All commands that compile or check code (`build`, `run`, `check`,

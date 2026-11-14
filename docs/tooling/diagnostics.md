@@ -20,6 +20,12 @@ a structured report on disk with:
 - a Rust backtrace, which resolves to `file:line` when the binary
   ships with DWARF line tables (see [profiles](#debug-info-profile)).
 
+Build metadata comes from the executable that installs the reporter. The
+`verum` CLI and its `lsp` command use the same embedded identity, including
+Git revision and dirty state, target and build-host triples, compiler version,
+build profile and timestamp. A source archive without Git metadata reports
+`unknown` for revision and dirty state.
+
 Reports live under `~/.verum/crashes/` as a matching `.log` (human)
 and `.json` (schema-versioned) pair. The reporter keeps the last 50
 by default and rotates older ones out.
@@ -301,6 +307,7 @@ All of the above is controlled by
 |-------|---------|------------------|
 | `app_name` | `"verum"` | Verbatim brand string surfaced in five places: the `=== {Titlecased} crash report ===` log header (first letter title-cased automatically), the `Build: {app_name} {ver} (...)` line of the human report, the `app_name` field of the JSON envelope's `environment` block, the `{app_name}: internal compiler error...` stderr prefix, and the `run \`{app_name} diagnose bundle\`` hint shown after a crash. Embedders override this to rebrand every surface in one place. |
 | `app_version` | `env!("CARGO_PKG_VERSION")` | Mirrored into `EnvSnapshot.verum_version` (kept under that name for schema stability) and rendered in the human report's Build line. |
+| `build` | `BuildIdentity::default()` | The embedding executable's profile, target, build host, compiler version, Git revision, dirty state and timestamp. Unspecified fields say `not supplied`; the CLI passes its own embedded identity. |
 | `report_dir` | `None` | Unset means `default_report_dir()`: `~/.verum/crashes/` when `HOME` (or `USERPROFILE`) resolves, and `$TMPDIR/verum-crashes` when it does not — a headless CI container hits the second. Created at install time so the signal handler doesn't have to. |
 | `retention` | `50` | Older reports rotated off after every successful write — the rotator deletes oldest first by mtime. |
 | `capture_backtrace` | `true` | Also forces `RUST_BACKTRACE=1` so the symbolizer captures frames even if the user hasn't set the env var. |
@@ -317,9 +324,11 @@ override rebrands the whole reporter without touching any rendering
 code:
 
 In practice an embedder constructs a `CrashReporterConfig`,
-overrides `app_name` and `issue_tracker_url` to its own
-identifiers, leaves the remaining fields at their defaults, and
-calls `verum_error.crash.install(cfg)`.
+sets `app_name` and `issue_tracker_url` to its own identifiers, supplies
+its embedded `BuildIdentity` through `build`, and calls
+`verum_error.crash.install(cfg)`. The error-handling library does not derive
+the application's identity from its own compilation or from runtime
+environment variables.
 
 The header title-cases the first letter, so `myapp` renders as
 `Myapp`. The lowercased `app_name` is used verbatim in the
