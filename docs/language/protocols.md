@@ -389,12 +389,13 @@ such as `dyn Reading<Item = Int>`, describe the supported associated-type
 contract.
 
 Owning dynamic payloads require a concrete runtime resource descriptor.
-The interpreter refuses an unresolved descriptor with
-`generic ownership requires a resolved declaration witness`. This currently
-affects initialization of the configuration format registry, whose storage
-contains `Shared<dyn ConfigFormat>`. Borrowed object method calls, including
-methods returning a bound associated type, execute through VBC and retain
-their contract after serialization.
+The interpreter refuses a missing or unresolved declaration witness with
+`generic ownership requires a resolved declaration witness`. Protocol bounds
+describe available operations; they do not establish an allocation layout
+or destruction plan. An enclosing carrier must retain its own declared
+resource contract. Borrowed object method calls, including methods returning
+a bound associated type, execute through VBC and retain their contract
+after serialization.
 
 ### Mutable dynamic references
 
