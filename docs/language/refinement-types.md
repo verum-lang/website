@@ -143,9 +143,16 @@ a constructor name and tag alone are insufficient. Runtime checks preserve
 both implicit subject names (`it` and `self`), or only the explicit binder
 when one is declared.
 
-This guarantee does not yet cover inherited predicates through alias chains
-or runtime evaluation of free helper and constant names across module scopes.
-These forms must not be treated as established runtime enforcement.
+For named parameter, return and binding annotations, runtime lowering follows
+the declared alias chain and checks each predicate in its own module, under
+its declared type and value arguments. Consumer locals and same-named helper
+functions or constants cannot replace those bindings. A compiled predicate
+must produce `Bool`; an integer or an iterator is not a truth value.
+Non-generic variant payload predicates also retain their declaring module.
+
+Complete declaration-scope transport for record fields and fully instantiated
+generic variant payloads remains incomplete. Do not infer those guarantees
+from support for named annotations or non-generic variants.
 
 The last row is the one to know about, because nothing at the
 declaration marks it: the refinement is accepted, reads as a guarantee,
@@ -219,11 +226,10 @@ type Palindrome           is Text   { self == self.reversed() };
 
 ### Textual shape
 
-```verum
-type Email is Text { self.matches(rx#"^[^@]+@[^@]+\.[^@]+$") };
-type IPv4  is Text { self.matches(rx#"^(\d{1,3}\.){3}\d{1,3}$") };
-type UUID  is Text { self.len() == 36 && self.matches(rx#"^[0-9a-f-]+$") };
-```
+Use an explicit validator returning `Bool`. `Text.matches` is a substring
+iterator, not a regular-expression predicate, and cannot establish a text
+refinement. The standard library's [configuration identifiers](/docs/stdlib/configuration#error-taxonomy)
+use a byte validator for a bounded ASCII naming grammar.
 
 ## Proving the refinement at construction
 
