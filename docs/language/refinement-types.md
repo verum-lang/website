@@ -150,9 +150,16 @@ functions or constants cannot replace those bindings. A compiled predicate
 must produce `Bool`; an integer or an iterator is not a truth value.
 Non-generic variant payload predicates also retain their declaring module.
 
-Complete declaration-scope transport for record fields and fully instantiated
-generic variant payloads remains incomplete. Do not infer those guarantees
-from support for named annotations or non-generic variants.
+Record construction and field assignment, including compound assignment,
+select the field from the complete declared record application. Their runtime
+checks follow refined field aliases in the owning module. Compiled libraries
+retain the declarations and helper dependencies needed to perform those
+checks in a new consumer; an unavailable declaration or predicate prevents
+bytecode generation.
+
+Predicates dependent on other stored field values and fully instantiated
+generic variant payloads still lack complete declaration-scope transport.
+Support for named annotations does not establish those guarantees.
 
 The last row is the one to know about, because nothing at the
 declaration marks it: the refinement is accepted, reads as a guarantee,

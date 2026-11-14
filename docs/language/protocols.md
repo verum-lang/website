@@ -393,6 +393,13 @@ Positional protocol arguments in an object annotation, such as
 such as `dyn Reading<Item = Int>`, describe the supported associated-type
 contract.
 
+VBC lowering preserves the complete protocol application when resolving a
+receiver through a declared `Deref` implementation or an alias. The object's
+hidden `Self` remains scoped to that object; it cannot become a caller's
+generic parameter. The frontend limitation above still applies. General
+existential opening and arbitrary associated-type results require their own
+supported declaration witnesses.
+
 Owning dynamic payloads require a concrete runtime resource descriptor.
 The interpreter refuses a missing or unresolved declaration witness with
 `generic ownership requires a resolved declaration witness`. Protocol bounds
