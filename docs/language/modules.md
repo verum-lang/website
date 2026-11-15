@@ -5,7 +5,7 @@ title: Modules
 
 # Modules
 
-Verum's module system is directory-driven: each `.vr` file is a module;
+By default, Verum's module paths follow the directory structure: each `.vr` file is a module;
 each directory containing `mod.vr` is a module; imports are explicit
 with `mount`.
 
@@ -27,6 +27,11 @@ underscores. A file contributes its stem unless it is named `mod.vr`, in
 which case the surrounding directory supplies the module path. The entry
 function is checked in its own file's module, with the same visibility rules
 as its siblings. [Work through a two-file example](/docs/getting-started/project-structure#mounting-modules).
+
+An explicit, fully qualified `module` declaration supplies the file's declared
+namespace. The entry file uses this identity consistently for imports and
+protocol coherence. It cannot replace a different loaded source under the
+same declared module identity.
 
 ## `mount` — import
 
