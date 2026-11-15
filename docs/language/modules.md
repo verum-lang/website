@@ -33,6 +33,13 @@ namespace. The entry file uses this identity consistently for imports and
 protocol coherence. It cannot replace a different loaded source under the
 same declared module identity.
 
+Source type checking uses the same rules for standard-library and project
+code. Placing a file under `core/`, including a directory with `mod.vr`,
+does not suppress type errors or accept unresolved methods and fields.
+Dependencies must resolve to their declarations before their uses can be
+checked. A successful check of one source file does not establish that an
+entire library archive has been built and validated.
+
 ## `mount` — import
 
 A named mount selects declarations from a module. In a cog named
