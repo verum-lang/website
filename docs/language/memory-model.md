@@ -222,16 +222,31 @@ fields: a `Shared<T>` clone retains the same cell, and a copied reference
 retains the same referent. See [derives](/docs/language/meta/derives#clone)
 for the separate generator status and semantics.
 
-**Implementation limits:** declaration-aware copying is connected to ordinary
-bindings, assignments, record and sum fields, explicit dereferences and mutable
-value parameters. Some runtime-intercepted collection arguments and repeat
-initialization paths still use older copy producers. A declaration-aware
-runtime operation does not establish that all collection APIs use it.
-Callable captures, unsupported dynamic ownership, complete call-boundary
-ownership and native destruction also need separate validation. An API that
-promises snapshot isolation must state how references, shared handles and
-mutable nested components are treated; neither a generic `.clone()` nor a
-successful outer copy establishes that promise.
+Synchronous source calls with complete parameter declarations establish an
+owner at the argument boundary. Copyable places retain their caller's owner
+through a declared value copy; affine values transfer ownership, and fresh
+temporaries pass directly. Both immutable and mutable value parameters are
+cleaned on return. A returned parameter keeps its obligation, while a returned
+field or element is copied before its enclosing parameter is cleaned.
+References and raw addresses do not transfer ownership of their referent.
+
+**Implementation limits:** some runtime-intercepted collection arguments and
+repeat initialization paths still use older copy producers. Captured callable
+environments without a proved ownership lifecycle are refused during owned
+parameter cleanup. Copying a callable into an owned record or variant payload
+is also unsupported, including a function with no captures. Native callable
+cleanup and erased indirect calls also
+require producer ownership information that is not yet available. Incompatible
+archive calling conventions are refused before the selected body executes;
+a declaration alone does not certify cleanup. These boundaries do not qualify
+all collection APIs, closure lifecycles or native destruction.
+
+Parameter cleanup also does not prove reference lifetimes. The checker can
+accept a reference to a by-value parameter stored in caller-owned state; this
+does not extend the parameter's lifetime. An API that promises snapshot
+isolation must state how references, shared handles and mutable nested
+components are treated; neither a generic `.clone()` nor a successful outer
+copy establishes that promise.
 
 ## Summary
 
