@@ -44,9 +44,9 @@ type_property_name = 'size' | 'alignment' | 'stride'
 | `T.size`     | `Int`   | Size of a value of `T` in bytes.                     |
 | `T.alignment`| `Int`   | Required alignment in bytes.                         |
 | `T.stride`   | `Int`   | Size rounded up to alignment — the stride in an array. |
-| `T.min`      | `T`     | Minimum value (numeric types only).                  |
-| `T.max`      | `T`     | Maximum value (numeric types only).                  |
-| `T.bits`     | `Int`   | Bit width (numeric types only).                      |
+| `T.min`      | `T`     | Least finite value of a numeric scalar type.        |
+| `T.max`      | `T`     | Greatest finite value of a numeric scalar type.     |
+| `T.bits`     | `Int`   | Storage width of a numeric type, `Bool` or `Char`.   |
 | `T.name`     | `Text`  | The canonical type name as a compile-time string.    |
 | `T.id`       | `UInt64` | Checked identity of the complete type within one linked program. |
 
@@ -57,7 +57,8 @@ reflection can execute in a constant-expression context.
 
 ## Works on any type expression
 
-Properties work on every type — not just primitives.
+The applicable properties depend on the resolved type. Layout properties
+work on user-defined types as well as primitives.
 
 ```verum
 // Primitives
@@ -98,25 +99,45 @@ Inside `describe<T>`, each monomorphisation substitutes the concrete
 
 ## Numeric properties
 
-`min`, `max`, and `bits` are defined only on numeric types. Reading
-them from a non-numeric type is a compile error with a diagnostic
-pointing at the offending property.
+`T.min` and `T.max` give the least and greatest finite values of a
+registered integer or floating-point scalar type. The resolved declaration
+supplies the representation, width and signedness. Transparent aliases
+preserve those bounds, including all 128 bits of `Int128` and `UInt128`.
 
 ```verum
-i8.min       // -128
-i8.max       // 127
-i8.bits      // 8
-
-u16.min      // 0
-u16.max      // 65535
-
-f32.min      // -3.4028235e38
-f32.max      //  3.4028235e38
-f32.bits     // 32
-f64.bits     // 64
-
-usize.max    // 2^64 - 1 on 64-bit platforms
+type Wide is UInt128; fn probe() -> Wide { Wide.max }
 ```
+
+Here `probe` returns `2^128 - 1`. A type named like a numeric type does not
+acquire its representation. Implementing `Numeric` alone also does not supply
+scalar bounds: records, `Bool` and `Char` cannot use `min` or `max`.
+An unsupported concrete query is a compile error.
+
+For floating-point types, `min` is the most negative finite value, and `max`
+is the greatest positive finite value. Neither property returns infinity;
+`min` does not mean the smallest positive value.
+
+```verum
+type Scalar is Float32; fn probe() -> Scalar { Scalar.min }
+```
+
+This returns the finite `Float32` lower bound, approximately `-3.4028235e38`.
+The corresponding `Float64` bounds are approximately `-1.7976931348623157e308`
+and `1.7976931348623157e308`.
+
+A generic query remains deferred until specialization or interpreted
+execution supplies the complete type witness:
+
+```verum
+fn bound<T>() -> T { T.min }
+fn probe() -> Int128 { bound<Int128>() }
+```
+
+The specialized `probe` returns `-2^127`. An interpreted call fails if its
+witness is missing or resolves to a type without scalar bounds.
+
+`T.bits` describes storage width and is also available for `Bool` and `Char`;
+that availability does not give either type numeric extrema.
 
 ## Names and identifiers
 
@@ -241,29 +262,9 @@ fn main() {
 const _: () = if Int.size != 8 { @error("Expected 8-byte Int") };
 ```
 
-## The underlying protocol
-
-Every type implicitly implements `TypeMetadata`:
-
-```verum
-type TypeMetadata is protocol {
-    const size: Int;
-    const alignment: Int;
-    const stride: Int;
-    const min: Self;        // numeric only
-    const max: Self;        // numeric only
-    const bits: Int;        // numeric only
-    const name: Text;
-    const id: u64;
-};
-```
-
-You cannot implement `TypeMetadata` yourself — the compiler
-synthesises it for every type.
-
 ## See also
 
 - **[Types](/docs/language/types)** — the type grammar.
 - **[Refinement Types](/docs/language/refinement-types)** — using `T.size` in predicates.
-- **[`stdlib/mem`](/docs/stdlib/mem)** — legacy `size_of/align_of/stride_of`.
-- **[Metaprogramming](/docs/language/meta/overview)** — `@type_name`, `@type_fields`.
+- **[`stdlib/mem`](/docs/stdlib/mem)** — memory operations.
+- **[Metaprogramming](/docs/language/meta/overview)** — compile-time programming.
