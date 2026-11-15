@@ -452,6 +452,9 @@ syntax. From `protocols.vr`:
 | `AsMut<T>` | `&mut Self -> &mut T` | `as_mut(&mut self) -> &mut T` |
 | `Borrow<B>` / `BorrowMut<B>` | hash-key borrowing | `borrow(&self) -> &B` |
 
+`TypeId` implements `Clone`: cloning preserves the complete 64-bit identifier.
+It also satisfies the element `Clone` bound of `List<TypeId>`.
+
 ### Numeric protocols
 
 ```verum
