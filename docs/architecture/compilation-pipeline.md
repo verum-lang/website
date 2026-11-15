@@ -95,11 +95,15 @@ MIR.
 
 ## Phase 0 — Stdlib preparation
 
-Compiles `core/` modules once per build and caches stdlib metadata
-for the type checker and VBC codegen. The persistent disk cache
-(`target/.verum-cache/stdlib/`) keys on content hash, so unrelated
-edits never invalidate stdlib artefacts. `verum check` skips this
-phase entirely — signatures come directly from built-ins.
+Normal compilation uses embedded standard-library metadata for type
+checking and a precompiled VBC archive for code generation. Complete
+archive-based module registries can be reused within the compiler process;
+a registry restricted to one import closure is not cached as a complete one.
+
+An explicitly selected standard-library source tree is parsed and registered
+in the current compilation session, preserving its source-file identities.
+`verum check` loads standard-library declarations and checks types without
+generating or executing VBC.
 
 ## Phase 1 — Lexical & parsing
 
