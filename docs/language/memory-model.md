@@ -230,16 +230,23 @@ cleaned on return. A returned parameter keeps its obligation, while a returned
 field or element is copied before its enclosing parameter is cleaned.
 References and raw addresses do not transfer ownership of their referent.
 
+The interpreter copies functions and empty closures, including those stored in
+records and variants, only after checking the actual producer, semantic
+signature and live environment receipt. A function type alone is insufficient.
+Native local copies and calls also require the exact empty-environment producer;
+register overwrites, control-flow joins and intervening operations that invalidate
+this information cannot reuse it. Closure bodies explicitly declare their
+environment and user parameters, independently of their generated names.
+
 **Implementation limits:** some runtime-intercepted collection arguments and
-repeat initialization paths still use older copy producers. Captured callable
-environments without a proved ownership lifecycle are refused during owned
-parameter cleanup. Copying a callable into an owned record or variant payload
-is also unsupported, including a function with no captures. Native callable
-cleanup and erased indirect calls also
-require producer ownership information that is not yet available. Incompatible
-archive calling conventions are refused before the selected body executes;
-a declaration alone does not certify cleanup. These boundaries do not qualify
-all collection APIs, closure lifecycles or native destruction.
+repeat initialization paths still use older copy producers. Copying a callable
+inside a native aggregate remains unsupported because its payload does not yet
+retain the required producer evidence. Captured callable environments without
+a proved ownership lifecycle are refused during copying and owned parameter
+cleanup. Native callable cleanup still requires an environment ownership receipt.
+Incompatible archive calling conventions are refused before the selected body
+executes; a declaration alone does not certify cleanup. These boundaries do not
+qualify all collection APIs, closure lifecycles or native destruction.
 
 Parameter cleanup also does not prove reference lifetimes. The checker can
 accept a reference to a by-value parameter stored in caller-owned state; this
