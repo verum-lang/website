@@ -119,7 +119,7 @@ The compiler validates each field individually and then validates
 the *combination* against the body of the cog. A claim of
 `Capability.Network(Tcp, Outbound)` that the body doesn't actually
 exercise is permitted (over-declaration is conservative); the
-opposite — the body exercises a network call but the `exposes`
+opposite — the body exercises a network call but an explicit `requires`
 list omits it — is [`AP-001 CapabilityEscalation`](../anti-patterns/classical.md#ap-001).
 
 ## 4. The discipline of "no new grammar"

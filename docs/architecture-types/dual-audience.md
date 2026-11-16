@@ -90,8 +90,9 @@ has its associated metadata (rank, glyph, tag).
 
 ## 2. Two views of the same diagnostic
 
-When a check fails, the compiler renders the diagnostic in two
-forms.
+The following illustrative renderings show the information a capability
+diagnostic needs to preserve. The current machine-readable capability query
+is documented in [the query contract](./ats-v2-direction.md#what-ships-today).
 
 ### 2.1 Developer view — the message
 
@@ -101,11 +102,11 @@ error[ATS-V-AP-001]: capability escalation
    |
 42 |     net.tcp.connect("fraud.svc:443")
    |     ^^^^^^^^^^^^^^^ body opens outbound TCP, but cog
-   |                     does not expose Network capability.
+   |                     does not permit it in required capabilities.
    |
 note: cog declares
-        @arch_module(exposes: [Capability.Read(Database("ledger"))])
-help: add `Capability.Network(Tcp, Outbound)` to `exposes`,
+        @arch_module(requires: [Capability.Read(Database("ledger"))])
+help: add `Capability.Network(Tcp, Outbound)` to `requires`,
       or move the network call into a child cog whose Shape
       encapsulates the capability.
 ```
@@ -133,10 +134,10 @@ seconds.
     "predicate": {
       "kind":      "capability_escalation",
       "exercised": "Network(Tcp, Outbound)",
-      "exposed":   ["Read(Database(\"ledger\"))"]
+      "required":  ["Read(Database(\"ledger\"))"]
     },
     "remediation": [
-      "add Capability.Network(Tcp, Outbound) to exposes",
+      "add Capability.Network(Tcp, Outbound) to requires",
       "factor the network call into a child cog"
     ]
   }

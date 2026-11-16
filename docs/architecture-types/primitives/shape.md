@@ -18,29 +18,13 @@ out the others — it ties every primitive together.
 
 ## 1. The Shape record
 
-```verum
-public type Shape is {
-    exposes:        List<Capability>,
-    requires:       List<Capability>,
-    preserves:      List<BoundaryInvariant>,
-    consumes:       List<Text>,
-    at_tier:        Tier,
-    foundation:     Foundation,
-    stratum:        MsfsStratum,
-    cve_closure:    CveClosure,
-    lifecycle:      Lifecycle,
-    composes_with:  List<Text>,
-    strict:         Bool,
-};
-```
-
-Eleven fields — seven of the eight ATS-V primitives plus
-`consumes`, `cve_closure`, and `strict`.
+The standard-library carrier is `core.architecture.types.ModuleShape`. The compiler uses `verum_kernel::arch::Shape`. Both retain capability-field presence separately from the stored lists. Their fields include:
 
 | Field | Type | What it carries |
 |-------|------|-----------------|
-| `exposes` | `List<Capability>` | What the cog *may* do |
-| `requires` | `List<Capability>` | What the cog *needs* from the runtime context |
+| `exposes` | `List<Capability>` | Capabilities offered to other components |
+| `requires` | `List<Capability>` | Required capabilities constrained against body-use inference |
+| `capability_fields` | `CapabilityFieldPresence` | Whether `requires` and `exposes` were authored, including empty lists |
 | `preserves` | `List<BoundaryInvariant>` | The Boundary's invariants the cog honours |
 | `consumes` | `List<Text>` | Renewable / one-time runtime resources |
 | `at_tier` | `Tier` | Execution placement |
@@ -149,13 +133,19 @@ Every field optional. Defaults are sensible:
 | `stratum` | `MsfsStratum.LFnd` |
 | `lifecycle` | `Lifecycle.Plan("unspecified")` (in non-strict) |
 | `at_tier` | `Tier.Aot` |
-| `exposes` | `[]` |
-| `requires` | `[]` |
+| `exposes` | Omitted constraint; stored list is empty |
+| `requires` | Omitted constraint; stored list is empty |
 | `preserves` | `[]` |
 | `consumes` | `[]` |
 | `composes_with` | (permissive default — imports allowed) |
 | `cve_closure` | all `None` |
 | `strict` | `false` |
+
+The parser retains whether each capability field was present. Explicit
+`requires: []` constrains required capabilities to the empty set; omitting the
+field makes no such claim. `exposes` has its own presence flag. The Verum
+`ModuleShape` carrier retains both flags in `capability_fields`; an inferred
+list does not become authored intent.
 
 A cog with all-default Shape carries no architectural information
 beyond its existence. The compiler does not reject it, but the
@@ -170,10 +160,12 @@ cog body in five phases:
 1. **Field validation.** Each field's type is checked
    independently. Invalid values (`Foundation.UnknownProfile(...)`
    without a citation) are rejected.
-2. **Body-against-Shape.** The cog body is walked; every
-   capability the body exercises is matched against `exposes`.
-   Under-declaration triggers `AP-001`. Over-declaration is
-   permitted.
+2. **Body-against-Shape.** Inferred body capabilities are compared with an
+   explicitly declared `requires` constraint. A capability outside that
+   constraint triggers `AP-001`. An omitted requirement remains unconstrained.
+   `exposes` describes an offered surface and cannot widen the body's permission.
+   Unresolved calls remain visible; a partial result cannot establish that
+   unused declared capabilities are unnecessary.
 3. **Cross-cog graph.** The composes_with edges are walked
    project-wide. Cycles trigger `AP-003`. Lifecycle ordering
    triggers `AP-009` / `AP-026`. Foundation compatibility

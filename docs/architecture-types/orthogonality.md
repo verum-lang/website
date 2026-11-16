@@ -23,7 +23,7 @@ catches that the others cannot.
 
 | Axis | Where it lives | What it tracks | Phase | Cost | Failure mode |
 |------|----------------|----------------|-------|------|--------------|
-| **Capability** | `@arch_module(exposes: [...], requires: [...])` | What the cog is *permitted* to do | compile-time architectural | 0 ns | `AP-001 CapabilityEscalation` — body does X but cog doesn't expose X |
+| **Capability** | `@arch_module(exposes: [...], requires: [...])` | What the cog is *permitted* to do | compile-time architectural | 0 ns | `AP-001 CapabilityEscalation` — body requires X beyond its explicit requirement constraint |
 | **Property** | `PropertySet` carried on function types | What the function's *body* actually does | compile-time function-type | 0 ns | Property-system mismatch — `{Pure}` function calls `{IO}` function |
 | **Context** | `using [Database, Logger]` clause on `fn` | Which providers the runtime must inject *now* | compile-time DI signature; runtime lookup | ~5–30 ns | `unresolved_provider` — call site lacks a `provide` block |
 

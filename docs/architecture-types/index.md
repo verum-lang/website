@@ -276,7 +276,7 @@ confused. ATS-V makes the orthogonality explicit and checkable.
 
 | Axis | Carrier | Phase | Cost | What it tracks |
 |------|---------|-------|------|----------------|
-| **Capability** | `@arch_module(exposes: …)`, `Capability` enum | compile-time architectural | 0 ns | What the cog is *permitted* to do |
+| **Capability** | `@arch_module(requires: …, exposes: …)`, `Capability` enum | compile-time architectural | 0 ns | What the cog is *permitted* to do |
 | **Property** | `PropertySet` (Pure / IO / Async / Fallible / Mutates / …) | compile-time on function types | 0 ns | What the function's *body* actually does |
 | **Context** | `using [Database, Logger, Clock]` | runtime DI | ~5–30 ns lookup | Which providers the function needs *now* |
 

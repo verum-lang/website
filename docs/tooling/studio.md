@@ -571,14 +571,22 @@ from text matching or naming conventions. Cycles do not repeat modules. This is
 import reachability, not a proof that an edit changes behavior. Unresolved imports
 and sources outside the index can hide additional paths.
 
-The coverage line counts inspected source modules and unresolved imports across
-the index. Expand a nonzero count to inspect failures by importing module,
-including closed files. Select a workspace mount to jump to its source range.
+The coverage line shows inspected modules against indexed sources, unresolved
+imports and sources that could not be inspected. Expand it to see parsing or
+module-registration gaps and resolver failures, including closed files. Filter
+the list and reveal additional entries without rendering the entire index at
+once. Select a source or mount to visit its location. An empty resolved edge
+list does not establish isolation when coverage is incomplete.
 The selected module also shows its own failures and their resolver messages. Configuration determines which imports are active. The relationships
 describe name resolution for the displayed project revision. To establish
 whether a path runs or a contract holds, run the corresponding execution or
 proof. Agent tools receive the same relationships in `import_topology` from
-`verum_project`.
+`verum_project`. The topology identifies its scope as `indexed-source-mounts`,
+carries the project revision and attaches the captured source identity to each
+relationship or failure. Studio refuses to combine these results with a
+different project revision or source hash. Editor versions are refreshed even
+when source bytes remain unchanged. These are import relationships; they do not
+claim data flow, runtime order or proof coverage.
 
 A project manifest selects the project layout: `src/` is the source root when
 that directory exists. Without a manifest, the workspace directory is the

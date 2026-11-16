@@ -110,56 +110,34 @@ protocols where direction semantics is `Bidirectional`.
 
 ## 2. The two slots — `exposes` vs `requires`
 
-A cog's `Shape` carries capabilities in two distinct slots:
+A cog's `Shape` carries two independently authored constraints:
 
-- **`exposes: List<Capability>`** — capabilities the cog claims
-  *its body uses*. Every `exposes` entry is a promise: "if you
-  compose with me, the resulting program may exercise this
-  capability through me".
-- **`requires: List<Capability>`** — capabilities the cog
-  *needs the surrounding context to provide*. Every `requires`
-  entry is an ask: "for me to function, the runtime context must
-  inject something matching this capability".
+- **`requires`** limits the capabilities the component requires. The compiler
+  compares inferred body usage with this constraint. A recognized use outside
+  an explicit requirement is an `AP-001 CapabilityEscalation`.
+- **`exposes`** describes capabilities offered to other components for
+  composition. It does not grant the body additional permissions, and body-use
+  inference alone does not verify this offered surface.
 
-The two slots are not symmetric. `exposes` is a *static commitment*;
-`requires` is a *runtime dependency*. A cog may expose
-`Capability.Read(Database("ledger"))` while requiring
-`Capability.Read(Logger)` — it reads the ledger itself, but only
-needs a logger from the surrounding context.
+An omitted field imposes no constraint on that surface. An explicit empty list
+constrains it to be empty. Metadata such as `foundation` or `lifecycle` does not
+imply `requires: []`. Capability declarations do not install runtime context
+providers; that is the role of `provide` and `using` in the
+[context system](../../language/context-system.md).
 
 ## 3. Capability conservation across composition
 
-Capabilities flow through composition. If cog A exposes capability
-`C` and cog B imports A, then B's exposed capability set
-acquires `C` *transitively* — unless B explicitly *encapsulates*
-the capability (turns the call site into a private operation that
-B's own boundary mediates).
+The structural composition check compares a consumer's requirements with a
+provider's exposed capabilities. This checks the supplied architectural values;
+it does not by itself prove that the implementation delivers those capabilities,
+that a runtime provider is installed, or that replacing a component preserves
+behavior and resource ownership.
 
-The discipline:
-
-```verum
-// Cog A exposes Network capability:
-@arch_module(exposes: [Capability.Network(Tcp, Outbound)])
-module storage.s3_client;
-
-// Cog B imports A but DOES NOT expose Network — must encapsulate:
-@arch_module(exposes: [Capability.Read(ResourceTag.Database("user_avatars"))])
-module app.avatar_store;
-```
-
-The compiler reads B's annotation as a *contract*: "B promises that
-its public surface only exposes a Database read; any Network
-capability flowing in from A must be confined inside B's body".
-If B exports a function whose body calls A's network method
-*without an intermediate boundary*, the
-[`AP-001 CapabilityEscalation`](../anti-patterns/classical.md#ap-001)
-diagnostic fires.
-
-The same conservation applies in reverse: if A's `requires` list
-asks for `Capability.Read(Logger)` and B does not provide a Logger,
-then composition fails at compile time. This is the architectural
-analogue of the [context system](../../language/context-system.md)'s
-runtime DI check, but performed at the static-shape layer.
+Compiler capability inference separately propagates facts through resolved calls.
+Making a helper private does not remove its required capabilities. Unresolved
+calls and open rows remain visible in the query, and their absence cannot be
+inferred from an incomplete graph. A sound implementation-correspondence claim
+also needs evidence for the selected code, configuration and boundary contract.
 
 ## 4. Ergonomic constructors
 
