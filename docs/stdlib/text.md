@@ -26,9 +26,9 @@ status_defects:
 > immediately turn the test green.
 
 `Text` is Verum's string type: UTF-8, mutable in-place via `&mut`, with
-**SSO** (small-string optimisation — up to 23 bytes stored inline,
-no allocation). The flat layout `{ptr: &unsafe Byte, len: Int, cap: Int}`
-is 24 bytes; `cap == 0` indicates a static / immutable string literal.
+small-string storage for short values. Its declared flat record
+`{ptr: &unsafe Byte, len: Int, cap: Int}` is 24 bytes; `cap == 0` covers
+empty text and immutable byte views.
 
 | File | What's in it | Status |
 |---|---|---|
@@ -102,7 +102,7 @@ reallocating. The semantics differ by underlying representation:
 |----------------|--------------|
 | Static literal `"..."` (cap = 0, immutable) | `len()` |
 | Small-string (NaN-boxed inline, ≤6 bytes) | `len()` |
-| Heap-allocated flat `[hdr][len:u64][bytes…]` | `len()` |
+| Heap Text record with immutable inline bytes (cap = 0) | `len()` |
 | Builder layout `{ptr, len, cap}` (from `with_capacity` / `try_with_capacity` / `reserve`) | the `cap` field |
 
 The first three are immutable views — pushing past `len()` requires
@@ -114,6 +114,16 @@ field that can exceed `len()`.
 `try_with_capacity` results must preserve the capacity field. Regression
 controls pin this requirement at `core-tests/text/text/regression_test.vr::
 regression_with_capacity_reports_capacity` (+ siblings).
+
+Copying `Text` preserves its initialized bytes, not its spare capacity. A
+copied nonempty heap Text receives independent byte storage; reserve on
+the result if later writes need extra capacity.
+
+Native copying assumes a live, valid Text record and backing buffer; it
+does not validate arbitrary unsafe pointers. Automatic reclamation of
+every heap Text representation remains incomplete: mutation isolation
+does not establish complete cleanup. See
+[copying owned values](../language/references.md#copying-owned-values).
 
 ### Indexing (byte- and char-based)
 
