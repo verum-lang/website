@@ -457,28 +457,35 @@ It also satisfies the element `Clone` bound of `List<TypeId>`.
 
 ### Numeric protocols
 
-```verum
-type Zero    is protocol { fn zero() -> Self; fn is_zero(&self) -> Bool; }
-type One     is protocol { fn one()  -> Self; fn is_one(&self) -> Bool; }
-type Numeric        is protocol;   // implemented by all primitive numerics
-type SignedNumeric  is protocol extends Numeric;
-type Integer        is protocol extends Atomic;
-type SignedInteger  is protocol extends Integer;
-type Atomic         is protocol;   // safe for atomic ops
-```
+| Protocol | Parents | Meaning |
+|---|---|---|
+| `Zero` | — | Additive identity: `zero()` and `is_zero()` |
+| `One` | — | Multiplicative identity: `one()` and `is_one()` |
+| `Numeric` | `Copy + Sized` | Primitive integer and floating-point arithmetic |
+| `SignedNumeric` | `Numeric` | Signed arithmetic |
+| `Integer` | `Numeric` | Integer arithmetic, including 128-bit integers |
+| `SignedInteger` | `Integer` | Signed integer arithmetic |
+| `Atomic` | `Copy + Sized` | Representations admitted by atomic operations |
+
+`Integer` does not imply `Atomic`. Generic atomic arithmetic and bitwise
+operations require both bounds, `T: Atomic + Integer`. Target support remains
+separate: use `target_has_atomic<T>()` for the selected execution target.
 
 ### Capability protocols
 
-```verum
-type Sized  is protocol;        // statically sized; auto for almost all types
-type Send   is protocol;        // safe to move across threads
-type Sync   is protocol;        // safe to share `&Self` across threads
-type Unpin  is protocol;        // not structurally pinned
-type Any    is protocol { fn type_id(&self) -> TypeId; }
-```
+| Protocol | Meaning |
+|---|---|
+| `Sized` | Explicit fixed-layout capability |
+| `Send` | Safe to move across threads |
+| `Sync` | Safe to share `&Self` across threads |
+| `Unpin` | Not structurally pinned |
+| `Any` | Runtime type identity through `type_id(&self) -> TypeId` |
 
 `Send` and `Sync` are auto-derived; opt out with `!Send` / `!Sync` in
 generic bounds (`fn f<T: Send + !Sync>(x: T)`).
+
+`Sized` implementations are declared alongside the primitive types. A record
+does not acquire this protocol merely because its fields have known sizes.
 
 ### Error protocols
 
@@ -502,7 +509,7 @@ type ToString is protocol { fn to_string(&self) -> Text; }
 | `Numeric` | every primitive integer + every `Float*` |
 | `Integer` | every primitive integer |
 | `SignedInteger` | `Int8..Int128`, `Int`, `ISize` |
-| `Atomic` | every primitive integer + `Bool` |
+| `Atomic` | 8-, 16-, 32- and 64-bit primitive integers, their aliases, and `Bool`; excludes 128-bit integers |
 | `Hasher` | `DefaultHasher` (FxHash-based, `wrapping_mul` core) |
 
 ### The Display + Debug + Eq triple — error-type contract

@@ -399,28 +399,36 @@ Suite: `core-tests/intrinsics/float/`
 
 ## Atomic
 
-```verum
-type MemoryOrder is Relaxed | Acquire | Release | AcqRel | SeqCst;
+`MemoryOrder` has five variants: `Relaxed`, `Acquire`, `Release`, `AcqRel`
+and `SeqCst`. Every operation takes an explicit ordering.
 
-const ORDERING_RELAXED: MemoryOrder;
-const ORDERING_ACQUIRE: MemoryOrder;
-const ORDERING_RELEASE: MemoryOrder;
-const ORDERING_ACQ_REL: MemoryOrder;
-const ORDERING_SEQ_CST: MemoryOrder;
+| Operation | Generic bound | Storage and result |
+|---|---|---|
+| `atomic_load` | `T: Atomic` | Reads `&T`, returns `T` |
+| `atomic_store` | `T: Atomic` | Writes a value to `&mut T` |
+| `atomic_xchg` | `T: Atomic` | Exchanges through `&mut T`, returns the old value |
+| `atomic_cmpxchg`, `atomic_cmpxchg_weak` | `T: Atomic` | Compares and exchanges through `&mut T`, returns `(T, Bool)` |
+| `atomic_add`, `atomic_sub` | `T: Atomic + Integer` | Updates through `&mut T`, returns the old value |
+| `atomic_max`, `atomic_min` | `T: Atomic + Integer` | Uses signed comparison and returns the old value |
+| `atomic_umax`, `atomic_umin` | `T: Atomic + Integer` | Uses unsigned comparison and returns the old value |
+| `atomic_and`, `atomic_nand`, `atomic_or`, `atomic_xor` | `T: Atomic + Integer` | Performs a bitwise update and returns the old value |
 
-// Generic
-atomic_load<T>(ptr: *const T, order: MemoryOrder) -> T
-atomic_store<T>(ptr: *mut T, value: T, order: MemoryOrder)
-atomic_xchg<T>(ptr, value, order) -> T
+Compare-and-exchange takes separate success and failure orderings. The weak
+variant may fail spuriously. `atomic_fence(order)` and `compiler_fence(order)`
+provide fences without a storage operand.
 
-atomic_cmpxchg<T>(ptr, current, new, success, failure) -> Result<T, T>
-atomic_cmpxchg_weak<T>(...) -> Result<T, T>
+`Atomic` and `Integer` are independent capabilities: integer arithmetic includes
+128-bit values, while the standard atomic implementations cover scalar widths
+up to 64 bits. `target_has_atomic<T>()` checks support for the selected target;
+a protocol implementation alone does not establish target support or lock freedom.
 
-atomic_add / atomic_sub / atomic_max / atomic_min / atomic_umax / atomic_umin
-atomic_and / atomic_nand / atomic_or / atomic_xor
-
-atomic_fence(order)     compiler_fence(order)
-```
+The generic wrappers are not fully qualified for runtime use. Their current VBC
+aliases select 64-bit operations even for a narrower type; use the explicit
+width-specific primitives for such storage. Generic forwarding functions can
+also be rejected with `E312` while the checker establishes stored-reference
+provenance. These limitations are in the generic wrapper path, independently
+of the target capability query. See the
+[intrinsic dispatch implementation](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/intrinsics/mod.rs).
 
 ### VBC-direct width-specific primitives
 
