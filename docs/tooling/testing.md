@@ -133,10 +133,17 @@ document:
 
 | `--format …` | Consumer |
 |--------------|----------|
-| `json` | Newline-delimited JSON — one `{"event":"test"}` per test plus `{"event":"summary"}`. Best for ad-hoc scripts and custom dashboards. |
+| `json` | Newline-delimited JSON with a `suite` event, a named `test` event for each result, and a final `summary` event. |
 | `junit` / `junit-xml` | JUnit XML 2.x — GitHub Actions, GitLab, Jenkins, CircleCI, Buildkite. |
 | `tap` | TAP v13 with YAML error blocks — classic CI meta-runners, Perl toolchains, `prove`, and most enterprise dashboards. |
 | `sarif` | SARIF 2.1.0 — GitHub Code Scanning uploads, Azure DevOps security dashboards, static-analysis aggregation pipelines. |
+
+An executed test reports its `outcome` and `duration_ms`. A compilation
+refusal has outcome `compile-error`. Its `error` contains the compiler's
+reason, including source diagnostic codes and messages when available.
+Captured `stdout` and `stderr` appear when nonempty. An isolated AOT failure
+includes the test process's `exit_code` or Unix `signal` when known. A worker
+that fails before producing a native test status reports its own termination.
 
 Example (abbreviated):
 
