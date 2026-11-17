@@ -12,24 +12,19 @@ detection) but not its Elm loop, this is your level.
 
 ## `RawTerminal`
 
+`TerminalMode` holds the saved mode used by the raw terminal backends.
+Its fields are restricted to `core.term.raw`. Applications change modes
+through `RawTerminal` methods. `TerminalSize` is public data returned by
+`size()`; callers can read its cell grid and optional pixel dimensions.
+
 ```verum
 public type RawTerminal is protocol extends Read + Write { ... };
 
-// A RECORD holding what a restore needs, not a Raw / Cooked / CBreak
-// enumeration.
-public type TerminalMode is {
-    original: TermiosState,
-    fd: FileDesc,
-    is_raw: Bool,
-    is_alternate: Bool,
-};
-
-// The width field is `columns`, and the pixel dimensions are part of it.
 public type TerminalSize is {
-    columns: Int,
-    rows: Int,
-    pixel_width: Maybe<Int>,
-    pixel_height: Maybe<Int>,
+    public columns: Int,
+    public rows: Int,
+    public pixel_width: Maybe<Int>,
+    public pixel_height: Maybe<Int>,
 };
 
 // Each shape is a BLINKING/STEADY pair; the third pair is `Bar`.

@@ -18,33 +18,25 @@ Layer 4  Layout engine            Rect, LayoutConstraint, TermLayout, Flex, Flex
 Layer 3  Rendering engine         Cell, Buffer, Frame, DiffRender, Viewport, Terminal
 Layer 2  Style & color            Color, Rgb, Hsl, Style, Theme, Modifier, ColorProfile
 Layer 1  Event system             Event, KeyEvent, MouseEvent, InputParser, EventStream
-Layer 0  Raw terminal I/O         RawTerminal, TerminalMode, TermiosState, EscapeWriter
+Layer 0  Raw terminal I/O         RawTerminal, TerminalMode, TerminalSize, EscapeWriter
 ```
 
 ---
 
 ## Layer 0 — raw terminal
 
+Use `RawTerminal` methods to change terminal modes. The fields of
+`TerminalMode` are restricted to backend modules within `core.term.raw`.
+`TerminalSize` exposes the cell grid and optional pixel dimensions as
+public fields.
+
 ```verum
-// `TerminalMode` is a RECORD holding what a restore needs — it is not a
-// Raw / Cooked / CBreak enumeration.
-type TerminalMode is {
-    original: TermiosState,
-    fd: FileDesc,
-    is_raw: Bool,
-    is_alternate: Bool,
+public type TerminalSize is {
+    public columns: Int,
+    public rows: Int,
+    public pixel_width: Maybe<Int>,
+    public pixel_height: Maybe<Int>,
 };
-
-// The width field is `columns`, and the size carries the pixel
-// dimensions a terminal may report alongside the cell grid.
-type TerminalSize is {
-    columns: Int,
-    rows: Int,
-    pixel_width: Maybe<Int>,
-    pixel_height: Maybe<Int>,
-};
-
-type TermiosState is { ... };                     // saved state for restore
 
 // Each shape is a BLINKING/STEADY pair — there is no bare `Block`,
 // `Line` or `Underline`, and the third pair is `Bar`, not `Line`.
