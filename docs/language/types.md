@@ -254,6 +254,10 @@ allocates list storage and copies each element, so the caller can grow the
 result with `push`. An empty array produces an empty list that can also
 grow. The copy takes time proportional to the number of elements.
 
+This conversion uses the canonical `List` declaration and its supported
+construction operation. A same-named user type, matching generic
+arguments or an `ArrayCoercible` marker alone does not authorize it.
+
 This support covers explicit `return` and tail expressions for locally
 constructed byte, integer and floating-point arrays. The compiler must be
 able to follow the array construction and direct value moves to the return,

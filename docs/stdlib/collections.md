@@ -142,9 +142,15 @@ List.with_capacity(capacity: Int) -> List<T>
 List.from_slice(slice: &[T]) -> List<T>    // T: Clone
 List.from(iter)                            // from any Iterator<Item=T>
 
-let xs = [1, 2, 3];                    // macro — array of items
+let xs = [1, 2, 3];                    // array literal
 let ys = [0; 10];                           // repeat form — 10 copies of 0
 ```
+
+Use `List.new()` in a `List<T>` context to construct an empty list.
+Array-literal construction uses the canonical collection declaration and
+its supported construction operation. A user type named `List`, generic
+type arguments, or an `ArrayCoercible` marker alone does not grant that
+operation.
 
 A function or closure returning `List<T>` can copy a directly produced
 packed numeric array into a new list that supports growth. This conversion
