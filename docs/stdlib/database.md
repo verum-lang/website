@@ -376,6 +376,20 @@ matters at a `match`. This one is loom's, in
 `AuthFailed`, `Adapter` — and it is what a Postgres or MySQL adapter
 raises.
 
+Adapters can construct a `DbError.QueryFailed` with a `SqlState` from
+`SqlState.parse`, which accepts five uppercase ASCII letters or digits.
+`state.code()` borrows the validated text. For a vendor-specific error,
+`AdapterSpecific.new(adapter, code, message, retryable)` records the adapter's
+own code and diagnostic message. Its `code()` and `message()` accessors borrow
+those values. Vendor messages can contain server details.
+
+Services can use `DbError.is_retryable()` for retry decisions and
+`as_constraint_violation()` for structured constraint failures.
+The returned violation exposes `kind()` and `detected_at()`, plus optional
+`column()` and `predicate()`. A client-side refinement supplies its column and
+predicate. A server-side violation derives its kind from SQLSTATE and can
+supply a quoted constraint name in `predicate()`.
+
 ```verum
 public type SqliteApiDbError is
       DbOk
