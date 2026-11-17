@@ -35,6 +35,12 @@ cargo run -p verum_proof --features process --bin verum-proof < identity.json
 
 The process emits one JSON report. A successful report has `outcome: "accepted"`, `accepted: true`, `diagnostic: null`, the logical profile and an identity derived from the exact checking sources. Reports also record the selected admission limits and, for isolated replay, the requested process policy and installed OS ceilings. Failure exits nonzero. The checker identity supports reproducibility; it is not a digital signature or a proof of the checker's soundness.
 
+## Definitional equality
+
+For a dependent function, conversion compares the two sides at the same fresh bound argument. For example, if `g c` is a function, then `λx. g ((λy. c) x) x` and `g c` are definitionally equal. The inner application reduces to `c`. Replacing it with `x` preserves a real dependency, so reflexivity alone cannot establish that equality for arbitrary `g`. The intensional profile admits the first equality by reflexivity.
+
+Universe parameters range independently over the natural numbers. Two level expressions are equal exactly when every assignment gives them the same value. For example, `max(u, u + 1)` equals `u + 1`. The expressions `max(u, v)` and `u` differ when `v > u`. Compact offsets retain their mathematical value across the wire integer boundary.
+
 ## Function extensionality
 
 The separate `verum-native-funext/1` profile adds dependent function
