@@ -112,6 +112,12 @@ checker implements the judgment, that reduction preserves typing, or that
 the encoded system is consistent. Those require separate implementation
 correspondence and metatheory arguments.
 
+For refinement rules, distinguish a proposition under its bound variable from
+an unapplied predicate function, and formation from introduction. Introduction
+requires a witness of the predicate instantiated at the proposed value. A lemma
+about an exported rule with those premises establishes that rule's interface;
+it does not establish that the implementation generates or checks the premises.
+
 The kernel-soundness export ships a **real `Typing` predicate**
 across all four foundations — never opaque `well_typed t T`
 placeholders. Each foundation declares the predicate in the

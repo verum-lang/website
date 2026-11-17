@@ -88,6 +88,16 @@ also receives an inductive registry. Their trust boundaries include the
 checked declarations and explicit assumptions used by those routes. A successful registry audit is not a replacement for
 checking a particular proof against its complete statement.
 
+For named `CoreTerm::Refine`, formation requires a base type in a universe
+and an open predicate of type `Prop` in the context extended by the refinement
+binder. The checker normalizes the inferred predicate type and independently
+enforces the depth restriction. An ordinary Boolean, data value, type or proof
+of another proposition cannot replace the proposition itself. A Boolean source
+predicate needs checked reflection into a proposition before this boundary.
+Formation establishes that the refinement is a type; it supplies no inhabitant
+and proves no instance of its predicate. This rule does not extend the separate
+portable certificate calculus with a refinement constructor.
+
 ## The substitute function
 
 The minimal checker implements capture avoidance through de Bruijn
