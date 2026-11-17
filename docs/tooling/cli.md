@@ -120,7 +120,14 @@ Use `1` for sequential admission; omit the option to use the compiler's
 available-parallelism default. Zero and non-integer counts are rejected.
 The worker budget does not parallelize every compilation phase. Each worker
 owns its inference state, while declarations are shared through an immutable
-project snapshot. Source diagnostics retain their original order.
+project snapshot. Source diagnostics retain their original order and point
+to files in the selected source tree.
+
+When several modules report the same related source range, the failure
+summary lists its file, line, diagnostic code when available, and the
+number of affected modules. For example, several field-access errors can
+lead to the same visibility declaration. Each individual error still
+identifies the use that the compiler rejected.
 
 Any source-admission failure prevents archive publication. A successful
 production call writes the archive, type metadata, symbol graph and their
