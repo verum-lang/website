@@ -21,7 +21,7 @@ requires distinguishing the following surfaces.
 | `proof_checker::Certificate::verify` | Closed `Term` and `claimed_type` | The pair passes the implemented dependent-function, pair, identity and ordinary-induction rules |
 | `proof_checker_nbe::verify_certificate` | The same certificate language | A second checking algorithm gives its verdict on the same pair |
 | `infer` / `verify_full` | Broader `CoreTerm`, context and registries | Acceptance under that API's rules and registered assumptions |
-| `replay_smt_cert_with_obligation` | SMT envelope and expected obligation hash | Envelope checks and goal association; the current witness is a solver-attributed axiom |
+| `replay_smt_cert_with_obligation` | SMT envelope and expected obligation hash | Envelope checks and goal association, followed by explicit refusal until checked reconstruction is available |
 | Audit registries | Rule manifests, citations and declared requirements | Recorded dependencies and policy checks, with their declared coverage |
 
 Sources: [`proof_checker.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/proof_checker.rs),
@@ -39,7 +39,7 @@ flowchart LR
     B --> D["Differential audit"]
     A --> D
     S["Solver result + envelope"] --> R["Envelope and obligation checks"]
-    R --> W["Solver-attributed axiom witness"]
+    R --> W["Refused: no checked proof reconstruction"]
     F["Framework declarations"] --> T["Assumption and foundation inventory"]
 ```
 
@@ -138,23 +138,22 @@ construct a faithful interpretation between arbitrary foundations.
 ## The SMT certificate
 
 `SmtCertificate` carries an envelope version, backend identity, trace bytes,
-obligation hash and diagnostic metadata. In
-`support.rs::replay_smt_cert`, the checker validates the envelope, recognizes
-a backend and first rule tag, and constructs a `CoreTerm::Axiom` attributed
-to that backend. It does not reconstruct every inference of a native Z3
-proof or an Alethe derivation.
+obligation hash and diagnostic metadata. The executable kernel validates the
+envelope before reporting `UnsupportedSmtCertificate`: opaque solver output
+has no checked reconstruction and cannot produce an axiom witness or a proof.
+Malformed envelopes retain their specific validation errors.
 
 `replay_smt_cert_with_obligation` additionally compares the supplied expected
-hash. This prevents accepting an envelope for a different named obligation;
-it does not establish that the solver's answer is correct. The producer,
-translation and solver remain trusted for this route's substantive claim.
-The expected hash must come from the consuming goal, not from the certificate
-itself.
+hash before refusing unsupported evidence. This detects an envelope for a
+different obligation; a matching hash is neither a proof nor permission to
+admit the solver's result. The expected hash must come from the consuming goal,
+not from the certificate itself.
 
-Removing that trust requires checked rule-by-rule reconstruction, or a
-separate verified decision procedure whose input is the exact obligation.
-The current attributed witness should be stored as solver evidence with
-its assumptions, not relabelled as a minimal `.vproof` derivation.
+Admission requires checked rule-by-rule reconstruction or a verified decision
+procedure applied to the exact obligation. Solver diagnostics and traces remain
+useful evidence for investigation, but are not minimal `.vproof` derivations.
+The abstract rule inventory records `K_Smt` as `Unsupported` and excludes it
+from exported inference rules and theorem aggregates.
 
 ## TCB enumeration
 

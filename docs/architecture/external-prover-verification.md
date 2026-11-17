@@ -81,6 +81,11 @@ the same theorem, or that the Rust implementation satisfies it. In
 particular, enabling Agda's cubical mode does not prove a postulated
 cubical rule sound.
 
+The audit reports unsupported rules separately from admitted assumptions.
+A clean export can omit unsupported rules, so its verdict must be read together
+with that inventory. Neither the rule counts nor the aggregate theorem establish
+soundness of the executable Rust checker.
+
 Each backend reports one of four verdicts:
 
 - **`clean`** — backend exited 0 with no diagnostics. The
@@ -92,8 +97,9 @@ Each backend reports one of four verdicts:
   Isabelle, `postulate <Rule>-sound` blocks in Agda) whose count
   matches the corpus's declared admit list.
   **The IOU registry is currently empty**
-  (`iou_axiom_specs() == vec![]`) — every rule is structurally
-  `Proved` or `DischargedByFramework`. A future brand-new rule
+  (`iou_axiom_specs() == vec![]`). Unsupported rules are a separate
+  category and are omitted from exported inference rules; an empty IOU
+  registry does not mean every kernel feature is supported. A new rule
   that hasn't yet been proved would re-introduce an `iou-only`
   verdict; the audit gate's drift-check catches the
   re-introduction.
@@ -124,19 +130,19 @@ placeholders. Each foundation declares the predicate in the
 shape its own elaborator handles best:
 
 - **Lean 4** and **Coq / Rocq**: a single `inductive Typing :
-  Ctx → CoreTerm → CoreTerm → Prop` declaration with all 38
-  introduction rules. Lazy elimination-principle generation
+  Ctx → CoreTerm → CoreTerm → Prop` declaration for the supported
+  rule schemas. Lazy elimination-principle generation
   scales naturally to large constructor sets.
 - **Isabelle/HOL**: a 9-rule `inductive Typing` covering the
   structural fragment (`Var` / `Universe` / `Pi` / `Lam` / `App`
-  / `Sigma` / `Pair` / `Fst` / `Snd`) plus 29 **independent
+  / `Sigma` / `Pair` / `Fst` / `Snd`) plus **independent
   per-rule `axiomatization where T_<n>: "..."` blocks** for the
   cubical / refinement / quotient / modal / Diakrisis fragments.
   Independent blocks scope the type-inference unifier to one
   rule at a time. The export's main theorem is a `lemmas
   kernel_full_soundness =` bundle aggregating every per-rule
-  lemma; auditors invoke `print_facts kernel_full_soundness` to
-  enumerate the entire soundness corpus.
+  supported lemma; auditors invoke `print_facts kernel_full_soundness`
+  to enumerate this aggregate. Unsupported rules are not included.
 - **Cubical Agda**: per-rule `postulate <Rule>-sound`
   declarations whose signatures are still type-checked end-to-
   end (promoting these postulates to a structural `data Typing
@@ -224,19 +230,17 @@ So `external-prover-replay` verifies:
      mathlib4 / Coq stdlib / ZFC upstream artifacts — the
      trust-extension surface a foreign auditor clicks through
      to verify a discharge.
-- ✅ The shape of `CoreTerm`, `CoreType`, `KernelRule` mirrors the
-  kernel's data definitions exactly (encoder bug surface).
+- ✅ Schema drift checks compare the declared corpus with the exports.
+  Unsupported rules remain inventoried but are excluded from the exported
+  `KernelRule` and `Typing` constructors.
 - ✅ The IOU axiom registry is currently **empty**
-  (`iou_axiom_specs()` returns `vec![]`) — every kernel rule has
-  been promoted from open IOU to either a structurally-premised
-  `Proved` constructor or a `DischargedByFramework` rule citing
-  an attributed upstream result. This classification does not replay that
-  result or establish its applicability. See [framework axioms — IOU registry](/docs/verification/framework-axioms#the-iou-axiom-registry--kernel-rule-trust-extension)
-  for the full discharge protocol. The historical IOU enumeration
-  in §4 below is preserved as context — every entry there has
-  since been closed; the drift-check in
-  `SoundnessExporter::drift_check` continues to enforce the
-  empty-registry invariant.
+  (`iou_axiom_specs()` returns `vec![]`). `Proved` denotes an abstract
+  rule-schema lemma; `DischargedByFramework` records an upstream
+  attribution. `Unsupported` records a refused rule with no exported
+  inference rule or proof. A framework attribution neither replays its
+  cited proof nor establishes its applicability. See [framework axioms — IOU registry](/docs/verification/framework-axioms#the-iou-axiom-registry--kernel-rule-trust-extension)
+  for the discharge protocol. `SoundnessExporter::drift_check` checks
+  agreement between the status inventory, emitted rules and assumptions.
 
 For a complementary check that exercises the **runtime kernel** —
 not just the meta-theory shape — see [differential-lean-checker](./differential-lean-checker.md).
@@ -250,9 +254,10 @@ The kernel's trust-extension surface used to admit a handful of
 **open IOU axioms** — kernel rules whose soundness lemma was
 exported as `axiom <Rule>_iou : Ctx → … → Prop` rather than
 proved structurally. The registry is now **empty**:
-`iou_axiom_specs()` returns `vec![]`, and every `KernelRule`
-carries either a `Proved` or `DischargedByFramework` status in
-`canonical_rules()`.
+`iou_axiom_specs()` returns `vec![]`. The inventory distinguishes
+`Proved`, `DischargedByFramework`, `Admitted` and `Unsupported` in
+`canonical_rules()`. Absence of admissions does not establish executable
+checker soundness or supported-rule completeness.
 
 Each entry below names how the rule is currently discharged.
 The historical "open IOU" framing is preserved alongside, since
@@ -308,10 +313,10 @@ boundary.
 
 ### SMT / replay correctness
 
-* `K_Smt` — **`Proved`**. Discharged via the structural premise
-  `T : Universe i ⇒ SmtProof solver_tag : T`; the SMT-certificate
-  replay is a kernel runtime contract enforced by
-  `replay_smt_cert`.
+* `K_Smt` — **`Unsupported`**. An opaque SMT envelope has no checked
+  reconstruction. `replay_smt_cert` refuses it, and exports omit the
+  corresponding inference rule and theorem. A backend identity, obligation
+  hash or solver status cannot substitute for a derivation.
 
 ### Diakrisis (biadjunction + bridge-audit)
 
