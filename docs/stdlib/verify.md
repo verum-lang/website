@@ -35,7 +35,7 @@ narrow, ergonomic API on top so user code can:
 |---|---|
 | `mod.vr` | re-exports + user-facing surface |
 | `level.vr` | `VerificationLevel` enum + level-aware predicates |
-| `attempt.vr` | `attempt_verify` / `VerificationOutcome` + retry helpers |
+| `attempt.vr` | `ProofAttempt` / `VerificationOutcome` + policy dispatch and outcome predicates |
 | `certificate.vr` | proof certificates (`Certificate`, `SerializedCertificate`) |
 | `coherence.vr` | implementation-coherence checks (overlap, orphan rule) |
 | `kernel_v0/` | trusted kernel — minimal proof-checker (read-only at user side) |
@@ -87,12 +87,11 @@ public fn nu_finite_offset(level: VerificationLevel) -> Int; // as ω·c + k
 public fn nu_render(level: VerificationLevel) -> Text;
 ```
 
-A library that wants to emit dynamic checks below `Proof` and elide
-them at or above it asks `allows_runtime_fallback(level)` or
-`is_stricter_than(level, VerificationLevel.Proof)`, rather than
-comparing level values by hand — the ladder is ordinal, and `Coherent`
-sits above `Certified` above `Reliable`, which a naive comparison would
-get wrong.
+`allows_runtime_fallback(level)` returns `true` for `Runtime` and
+`Static`. `Fast`, `Formal`, `Proof` and all other proof or coherent
+strategies require a successful proof. `is_stricter_than` compares
+ordinal ranks; use `evaluate_attempt` to decide what a particular
+proof result permits.
 
 ## Type-level witnesses
 
@@ -129,34 +128,41 @@ trusted kernel without retraversing the SMT solver.
 
 ```verum
 // What the PROVER found:
-type ProofAttempt is
+public type ProofAttempt is
     | Proven
     | Failed(Text)
     | Unattempted;
 
 // What the COMPILER should do about it. Not generic, and not a report
 // of the proof — it is the decision.
-type VerificationOutcome is
+public type VerificationOutcome is
     | ElideCheck                    // proved; drop the run-time check
     | EmitRuntimeCheck              // not proved; keep the check
     | FallbackWithWarning(Text)     // not proved; keep it, and say so
     | HardFail(Text);               // not proved, and the level forbids that
 
-fn evaluate_attempt(level: VerificationLevel, attempt: ProofAttempt)
+public fn evaluate_attempt(level: VerificationLevel, attempt: ProofAttempt)
     -> VerificationOutcome;
 
-fn requires_runtime_check(outcome: VerificationOutcome) -> Bool;
-fn is_hard_failure(outcome: VerificationOutcome) -> Bool;
-fn is_warning(outcome: VerificationOutcome) -> Bool;
+public fn requires_runtime_check(outcome: VerificationOutcome) -> Bool;
+public fn is_hard_failure(outcome: VerificationOutcome) -> Bool;
+public fn is_warning(outcome: VerificationOutcome) -> Bool;
 ```
 
-There is no `attempt_verify`, `VerifyStrategy` or `Counterexample`, and
-no timeout or deadline in this API. The split is the point: a
-`ProofAttempt` says what the prover found, and `evaluate_attempt` turns
-that plus the active level into the compiler's decision. The same
-`Failed` attempt is a warning at a lax level and a `HardFail` at a
-strict one, which is exactly what library code wanting
-verify-or-fall-back needs to branch on.
+These types and functions are available through `core.verify` and
+`core.verify.attempt`. `ProofAttempt` records the prover's result;
+`evaluate_attempt` maps that result and the supplied level to an outcome.
+
+| Level | `Proven` | `Failed(reason)` | `Unattempted` |
+|---|---|---|---|
+| `Runtime` | `EmitRuntimeCheck` | `EmitRuntimeCheck` | `EmitRuntimeCheck` |
+| `Static` | `ElideCheck` | `FallbackWithWarning(reason)` | `FallbackWithWarning(…)` |
+| All other strategies, including `Fast` and coherent modes | `ElideCheck` | `HardFail(reason)` | `HardFail(…)` |
+
+A failed proof retains its supplied reason. An unattempted proof receives
+a diagnostic explaining that no solver attempt occurred. This policy
+function does not invoke a solver or verify a proof; callers supply the
+attempt result.
 
 ## Coherence
 

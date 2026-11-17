@@ -411,7 +411,7 @@ types exposed under `core.verify`:
 
 | Module                      | Surface                                                                                   |
 |-----------------------------|-------------------------------------------------------------------------------------------|
-| `core.verify.level`         | `VerificationLevel { Runtime \| Static \| Proof }` + `parse_level` / `to_annotation` / `requires_smt` / `allows_runtime_fallback` |
+| `core.verify.level`         | [`VerificationLevel` strategies](../stdlib/verify.md#verification-levels) + `parse_level` / `to_annotation` / `requires_smt` / `allows_runtime_fallback` |
 | `core.verify.attempt`       | `ProofAttempt { Proven \| Failed(Text) \| Unattempted }` + `VerificationOutcome { ElideCheck \| EmitRuntimeCheck \| FallbackWithWarning(Text) \| HardFail(Text) }` + `evaluate_attempt` policy dispatch |
 | `core.verify.certificate`   | `CertificateSummary` (read-only view of `verum_kernel::SmtCertificate` envelope fields) + `validate_schema` + `get_metadata` |
 
@@ -423,12 +423,14 @@ compiler enforces go through `evaluate_attempt(level, attempt)
 |---------|-------------|----------------------------|------------------------------|
 | Runtime | `EmitRuntimeCheck` | `EmitRuntimeCheck`  | `EmitRuntimeCheck`           |
 | Static  | `ElideCheck`       | `FallbackWithWarning(r)` | `FallbackWithWarning(…)` |
-| Proof   | `ElideCheck`       | `HardFail(r)`       | `HardFail(…)`                |
+| All other strategies, including `Fast` and coherent modes | `ElideCheck` | `HardFail(r)` | `HardFail(…)` |
 
-This is exactly the table enforced by the compiler's
-`VerificationLevel::evaluate_attempt` — user libraries
-cannot roll their own policy without diverging from the
-compiler's enforcement.
+The source API and the compiler use this policy for every strategy.
+`allows_runtime_fallback` is true only for `Runtime` and `Static`;
+ordinal rank alone does not determine fallback. `Failed(r)` preserves
+its reason, while `Unattempted` produces a missing-attempt diagnostic.
+Calling `evaluate_attempt` maps a supplied result to an outcome; it
+does not run the solver or establish a proof.
 
 Construction of real certificates remains on the kernel
 side; `CertificateSummary` is an inspection-only view, so
