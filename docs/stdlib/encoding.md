@@ -366,6 +366,17 @@ Each call to `next_block()` returns a block, the end of input, or a
 `PemError`. The reader skips preamble text and checks matching labels,
 Base64 data and size limits as it reads each block.
 
+## `der`
+
+`DerReader.peek_tag()` returns the next ASN.1 tag and preserves the cursor.
+`read_tag_length()` returns the tag and payload length and advances to the
+first payload byte. A `Tag` literal has three public fields. Its `class_`
+holds a `TagClass`, `constructed` is the constructed bit, and `number`
+is the decoded `UInt32` tag number.
+
+`DerReader.new(input)` copies the input slice into an owned byte list.
+Use `position()` to observe the reader's current byte offset.
+
 ## Example — JSON round-trip
 
 ```verum
