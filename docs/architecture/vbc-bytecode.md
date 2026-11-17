@@ -135,6 +135,8 @@ header:
   magic:        "VBC1"
   version:      (major, minor)
   flags:        bitfield
+  module_name_offset: string-table offset
+string_table:   unique UTF-8 strings, with the empty string at offset 0
 type_table:     list of interned types
 const_table:    list of interned constants
 function_table: list of function definitions
@@ -149,10 +151,18 @@ tables and bytecode; the format does not promise zero-copy deserialisation.
 
 ### Archive compatibility and field visibility
 
-The current VBC module format is **2.35**. Since 2.25, field descriptors can
+The current VBC module format is **2.62**. Since 2.25, field descriptors can
 carry full declared visibility, including restrictions to a cog or module scope.
 This is the inner module format; the outer `.vbca` archive container has
 its own version, **1.0**.
+
+String offset zero always identifies the empty string. Nonempty names have
+distinct offsets; the module header identifies its name through
+`module_name_offset`. String entries have unique, contiguous byte offsets.
+Loading rejects tables with a missing empty-string entry, duplicate strings
+or inconsistent offsets, rather than guessing which declaration an offset
+was intended to name. Rebuild affected archives from source with the current
+toolchain; changing the version header cannot repair ambiguous identities.
 
 Modules from before VBC 2.25 decode without this declaration policy. An
 absent policy remains unknown: the older coarse visibility flag cannot
