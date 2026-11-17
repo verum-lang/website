@@ -86,18 +86,20 @@ file-granular for compilation; smaller files iterate faster on edits.
 
 ## Assertions — pick the right one
 
-| Situation | Use this | Not this |
-|-----------|----------|----------|
-| Boolean predicate | `assert(cond, "msg")` | a custom panic |
-| Equality on `Eq` types | `assert_eq(left, right)` | `assert(left == right, …)` (worse error) |
-| Inequality | `assert_ne(a, b)` | `assert(a != b, …)` |
-| Float comparison | `assert_approx_eq(a, b, tol)` | `assert_eq(a, b)` (NEVER on Float) |
-| Range check | `assert_between(v, lo, hi)` | two `assert`s |
-| List in ascending order | `assert_is_sorted(&xs)` | hand-rolled loop |
-| Membership | `assert_contains(&xs, &needle)` | linear search by hand |
-| Expecting a panic | `assert_panics(\|\| risky())` | `catch_unwind` + match |
-| Optional/Result success | `assert_some(opt)`, `assert_ok(res)` | `match` with `panic` arms |
-| Optional/Result failure | `assert_none`, `assert_err` | manual checks |
+| Situation | Assertion |
+|-----------|-----------|
+| Boolean predicate | `assert(cond, "msg")` |
+| Equality on `Eq` types | `assert_eq(left, right)` |
+| Inequality | `assert_ne(a, b)` |
+| Float comparison | `assert_approx_eq(a, b, tol)` |
+| Range check | `assert_between(v, lo, hi)` |
+| List in ascending order | `assert_is_sorted(&xs)` |
+| Membership | `assert_contains(&xs, &needle)` |
+| Expecting a panic | `assert_panics(\|\| risky())` |
+| Optional/Result success | `assert_some(opt)`, `assert_ok(res)` |
+| Optional/Result failure | `assert_none`, `assert_err` |
+
+A third string literal on `assert_eq` or `assert_ne` gives the failure a message specific to the test.
 
 ### Float comparison — the one bug to never write
 

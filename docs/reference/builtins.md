@@ -88,9 +88,12 @@ fn assert_eq<T: Eq + Debug>(left: T, right: T);
 fn assert_ne<T: Eq + Debug>(left: T, right: T);
 ```
 
-Panics with both values formatted when inequality is detected (or
-equality for `assert_ne`). Faster than writing `assert(a == b)` — the
-failure message includes the actual values.
+Both assertions evaluate the left operand, then the right operand, once each.
+They use the same equality operation as `left == right`. `assert_eq` fails
+when the operands differ. `assert_ne` fails when they compare equal.
+Pass a string literal as the third argument to identify the failed expectation.
+With two arguments, the failure message is `assertion failed: left != right`
+or `assertion failed: left == right`, respectively.
 
 ```verum
 assert_eq(result, expected);
