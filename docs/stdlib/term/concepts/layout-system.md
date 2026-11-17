@@ -13,21 +13,19 @@ view.
 
 ## `Rect`
 
-```verum
-public type Rect is { x: Int, y: Int, width: Int, height: Int };
-```
-
-Everything below returns `Rect`s and everything in the widget layer consumes
-`Rect`s. The coordinate origin is the top-left of the terminal; `x` grows
-right, `y` grows down.
-
-Helpers:
+Layout engines produce rectangles in terminal cells and widgets render inside
+them. The origin is at the top left. Increasing `x` moves right and increasing
+`y` moves down. The right and bottom edges are exclusive.
 
 ```verum
-rect.inner(margin)       // shrink by Margin on all sides
-rect.right()             // x + width
-rect.bottom()            // y + height
-rect.is_empty()          // width == 0 || height == 0
+mount core.term.layout.{Margin, Rect};
+
+fn main() {
+    let content = Rect.new(0, 0, 20, 8).inner(Margin.uniform(1));
+    assert_eq(content.x, 1);
+    assert_eq(content.width(), 18);
+    assert_eq(content.height(), 6);
+}
 ```
 
 ## `Constraint` — linear splitter
@@ -147,7 +145,7 @@ Returns `Breakpoint.Mobile` (<80 cols), `Tablet` (<120), `Desktop` (<180),
 `Wide` (≥180). Use this in `view()` to pick a different layout per size:
 
 ```verum
-match current_breakpoint(area.width) {
+match current_breakpoint(area.width()) {
     Mobile | Tablet => render_stacked(frame),
     _               => render_side_by_side(frame),
 }

@@ -11,42 +11,40 @@ page](../concepts/layout-system.md) for guided usage.
 
 ## `Rect`
 
-```verum
-public type Rect is { x: Int, y: Int, width: Int, height: Int };
+A rectangle covers a half-open range of terminal cells. Construct it with
+`Rect.new(x, y, width, height)`. The origin is signed and writable. The
+constructor clamps negative dimensions to zero. Read the dimensions with
+`width()` and `height()`.
 
-Rect.new(x, y, w, h) -> Rect
-    fn area(&self)   -> Int           // width * height
-    fn left(&self)   -> Int           // x
-    fn top(&self)    -> Int           // y
-    fn right(&self)  -> Int           // x + width
-    fn bottom(&self) -> Int           // y + height
-    fn is_empty(&self) -> Bool
-    fn contains(&self, x: Int, y: Int) -> Bool
-    fn inner(&self, m: Margin) -> Rect
-    fn intersection(&self, other: &Rect) -> Rect
-    fn union(&self, other: &Rect) -> Rect
-    fn centered(&self, width: Int, height: Int) -> Rect
-    fn clamp_position(&self, x: Int, y: Int) -> (Int, Int)
-    // Both split at ONE position and answer the PAIR:
-    fn split_horizontal(&self, at: Int) -> (Rect, Rect)
-    fn split_vertical(&self, at: Int)   -> (Rect, Rect)
+```verum
+mount core.term.layout.Rect;
+
+fn main() {
+    let viewport = Rect.new(-2, 3, 10, 5);
+    let (left, right) = viewport.split_horizontal(4);
+    assert_eq(left.width(), 4);
+    assert_eq(right.x, 2);
+    assert_eq(right.height(), 5);
+    assert(!viewport.contains(8, 3));
+}
 ```
+
+| Operation | Result |
+| --- | --- |
+| `left()`, `top()` | Coordinates of the first cell |
+| `right()`, `bottom()` | Exclusive end coordinates |
+| `area()`, `is_empty()` | Cell count and whether either dimension is zero |
+| `contains(x, y)`, `clamp_position(x, y)` | Test membership or clamp a position to the bounds. An empty axis clamps to its origin. |
+| `inner(margin)`, `centered(width, height)` | Inset the bounds or center a rectangle whose dimensions fit inside them |
+| `intersection(&other)`, `union(&other)` | Overlap or bounding rectangle |
+| `split_horizontal(at)`, `split_vertical(at)` | Two rectangles split at a clamped offset from the left or top edge |
 
 ## `Margin`
 
-```verum
-public type Margin is { top: Int, right: Int, bottom: Int, left: Int };
-
-// There is no `Margin.new`, `.all` or `.custom`. Four constructors,
-// and `symmetric` takes HORIZONTAL first.
-Margin.uniform(n: Int) -> Margin
-Margin.horizontal(n: Int) -> Margin
-Margin.vertical(n: Int) -> Margin
-Margin.symmetric(h: Int, v: Int) -> Margin
-Margin.ZERO                                      // the const
-    fn total_horizontal(&self) -> Int
-    fn total_vertical(&self) -> Int
-```
+The signed fields are `top`, `right`, `bottom` and `left`. Use `Margin.ZERO`,
+`Margin.uniform(n)`, `Margin.horizontal(n)`, `Margin.vertical(n)` or
+`Margin.symmetric(horizontal, vertical)`. The methods `total_horizontal()`
+and `total_vertical()` sum the corresponding sides.
 
 ## `LayoutConstraint`
 

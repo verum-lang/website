@@ -280,8 +280,10 @@ t.backend_mut() -> &mut PosixTerminal
 
 ## Layer 4 — layout
 
-```verum
-type Rect is { x: Int, y: Int, width: Int, height: Int };
+Construct a rectangle with `Rect.new(x, y, width, height)`. Its origin is signed.
+Read its nonnegative dimensions with `width()` and `height()`.
+
+```text
 rect.area() -> Int              rect.contains(x, y) -> Bool
 rect.left() / .right() / .top() / .bottom() -> Int
 rect.is_empty() -> Bool         rect.centered(width, height) -> Rect
@@ -725,7 +727,7 @@ incrementally. `Style.reset()` clears everything.
 ### Responsive layout
 
 ```verum
-let layout = if area.width > 120 {
+let layout = if area.width() > 120 {
     TermLayout.horizontal().constraints(cs)
 } else {
     TermLayout.vertical().constraints(cs)

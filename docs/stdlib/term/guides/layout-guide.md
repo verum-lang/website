@@ -120,7 +120,7 @@ let grid = GridLayout.new(
 ## Responsive three-column
 
 ```verum
-match current_breakpoint(area.width) {
+match current_breakpoint(area.width()) {
     Mobile | Tablet => {
         // Stack vertically
         TermLayout.vertical().constraints([
