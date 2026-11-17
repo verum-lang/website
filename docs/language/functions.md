@@ -316,6 +316,11 @@ An ordinary `fn(T) -> U` value can represent a named function or a closure
 with a shared environment. A closure uses `|parameters| expression`; write
 `|| expression` when there are no parameters.
 
+A callable contract supplies the types of omitted closure parameters. When you
+annotate a parameter, it must accept every input the caller can pass. For
+example, a closure taking `Bool` cannot fill a `fn(Int) -> Int` parameter.
+The same rule applies to `fn<A>(A) -> A` for every choice of `A`.
+
 ```verum
 fn probe() -> Int {
     let value: Int = 7;
