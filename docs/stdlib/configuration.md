@@ -93,6 +93,11 @@ bytes, offset and local datetimes, durations, references and key-order
 preservation default to `false`. Each adapter supplies the capabilities its
 codec supports.
 
+The TOML adapter reports `has_heterogeneous_arrays` as `true`. For example,
+`parse_table` reads `items = [1, true, "two"]` as an integer, a boolean and
+a string in that order. TOML tables use `Map`, so `preserves_key_order` is
+`false`.
+
 ## Typed `Configuration<T>`
 
 ```verum
