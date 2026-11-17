@@ -73,6 +73,14 @@ Semantics:
   function and a closure that captures a local value can both satisfy the
   same signature. The caller invokes either one as `f(x)`.
 
+A callable bound is directional: a synchronous function can satisfy an
+asynchronous call allowance, while an asynchronous function cannot satisfy a
+synchronous-only requirement. Nested callable parameters are checked
+contravariantly and callable results covariantly; other components retain
+exact type identity and context requirements. By contrast, `where F = fn(A)
+-> B` is an exact type equation, not a callable allowance. Both the source
+checker and retained archive declarations preserve this distinction.
+
 ### Associated-type bounds
 
 Constrain a protocol's associated type:

@@ -330,6 +330,12 @@ an affine or linear resource cannot enter an ordinary shared callable.
 Missing type evidence is a refusal, not permission to copy. Function
 parameter and result types do not describe ownership of its environment.
 
+In the interpreter, an immutable capture owns a copy made using the captured
+type's ordinary value-copy rules. Copying the resulting callable retains that
+same environment. Its captured values are destroyed when the final callable
+owner is released. Binding a callable read from a record field retains an
+owner too; ending that binding does not invalidate the record's callable.
+
 Mutable captures use shared cells. The check applies to the cell's contents,
 so boxing a resource does not bypass its ownership restriction:
 
@@ -346,6 +352,10 @@ This function returns `9`: both calls access the same cell. Sharing a
 callable does not promise independent state or thread safety. Explicit
 references retain their reference type and remain subject to borrow and
 lifetime rules; this ownership check does not prove those rules by itself.
+Mutable capture cells do not yet carry the typed lifecycle needed for owned
+callable arguments or captured callable owners. Those boundaries refuse the
+unsupported carrier; local cell-based invocation remains available in the
+interpreter.
 
 Generic closures retain their creator's exact type arguments, independently
 of captured values. Those arguments remain available after the creator returns,
@@ -365,7 +375,14 @@ fn probe() -> Int {
 This function returns `7`. Different instantiations retain separate type
 arguments. Invocation, synchronous callbacks and panic recovery use the
 closure's own evidence. Native specialization follows closure creation and
-specializes the nested bodies, removing the dynamic type arguments.
+specializes nested bodies, removing dynamic type arguments. Native execution
+currently requires the callable's exact producer to remain available to the
+lowerer. Immutable environments formed and copied locally have typed
+lifecycles; callable values crossing parameters, return values, aggregate
+storage or control-flow joins can still be refused when their producer
+contract cannot be established. Neither a matching signature nor a pointer
+with the expected shape grants that missing authority. Complete reclamation
+of all named function values and mutable environments is not yet established.
 
 Missing arguments, unresolved associated types and ambiguous legacy generic
 slots are refused. A named generic function value needs a complete expected

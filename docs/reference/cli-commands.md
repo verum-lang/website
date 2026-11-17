@@ -718,12 +718,13 @@ source tree, and writes the archive to the canonical registry path
 precompiled cog lets consumers skip recompiling its source when its format
 and declaration metadata are compatible with the consuming toolchain.
 
-If the compiler reports unknown archived field visibility or rejects an
-archive's string-table identity, rebuild the declaring cog with
-`verum cog precompile --cog-dir <DIR>` using the current toolchain. The source
-directory must contain `Verum.toml`. Older archives can lack the full declared
-field policy or encode ambiguous string identities. Editing the archive's
-version header cannot reconstruct this information. See [archive compatibility and field visibility](/docs/architecture/vbc-bytecode#archive-compatibility-and-field-visibility).
+If the compiler reports unknown archived field visibility, ambiguous string
+identity or missing callable declaration authority, rebuild the declaring cog
+with `verum cog precompile --cog-dir <DIR>` using the current toolchain. The
+source directory must contain `Verum.toml`. Rebuilding also regenerates
+compiler metadata caches for the current schema. Editing version headers
+cannot recover missing field policies, source type equations or capture
+ownership. See [archive compatibility](/docs/architecture/vbc-bytecode#archive-compatibility-and-field-visibility).
 
 Flags:
 - `--cog-dir <DIR>` — cog directory containing `Verum.toml` (default:

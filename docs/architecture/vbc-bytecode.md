@@ -151,7 +151,7 @@ tables and bytecode; the format does not promise zero-copy deserialisation.
 
 ### Archive compatibility and field visibility
 
-The current VBC module format is **2.62**. Since 2.25, field descriptors can
+The current VBC module format is **2.64**. Since 2.25, field descriptors can
 carry full declared visibility, including restrictions to a cog or module scope.
 This is the inner module format; the outer `.vbca` archive container has
 its own version, **1.0**.
@@ -174,6 +174,28 @@ asks to rebuild the declaring cog, rebuild that cog from source with the
 current toolchain using [`verum cog precompile`](/docs/reference/cli-commands#verum-cog-precompile).
 Rebuilding preserves the source declarations' policies in the new archive;
 changing an archive's version header does not supply missing metadata.
+
+### Callable declarations and environments
+
+Source metadata distinguishes the callable requirement `F: fn(A) -> B`
+from the exact type equation `where F = fn(A) -> B`. A callable requirement
+checks whether an argument satisfies the declared call contract; it does not
+replace that argument's identity with the signature. VBC 2.64 preserves this
+distinction in retained function, type and implementation declarations. Older
+carriers that cannot establish the distinction are rejected; unrelated,
+unambiguous declarations do not require that newer source representation.
+Compiler metadata caches use schema 11 and must be regenerated when their
+schema does not match the consuming compiler.
+
+Closure creation carries its declared capture types, lexical type arguments
+and an explicit environment ownership contract. VBC 2.63 adds that ownership
+contract to the witnessed creation instruction. A function signature alone
+does not establish who owns its captures. The interpreter copies immutable
+captures through the shared typed-copy transaction and retains the resulting
+environment across callable copies; the final owner destroys its captures.
+Missing, inconsistent or unsupported evidence is a refusal. See
+[closures](/docs/language/functions#closures) for the native and mutable-capture
+boundaries.
 
 ### Scoped polymorphic function types
 
