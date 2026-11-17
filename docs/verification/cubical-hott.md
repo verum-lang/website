@@ -249,19 +249,14 @@ paths described in [A Cubical Approach to Synthetic Homotopy Theory](https://dli
 Higher inductive elimination remains refused until its path-coherence
 evidence is checked; see [current limitations](/docs/architecture/verification-pipeline#current-limitations).
 
-## External-prover cross-check via Cubical Agda
+## Cubical Agda inventory
 
-The kernel-soundness export ships a **Cubical Agda** theory file
-alongside the Lean / Coq / Isabelle exports. Cubical Agda is the
-only major prover with native CCHM cubical support
-(`{-# OPTIONS --cubical #-}`) — it natively reduces `transport`,
-`hcomp`, and `Glue` primitives instead of treating them as
-opaque postulates. The export at
-`verification/external/agda/KernelSoundness.agda` is re-checked
-by `agda --cubical KernelSoundness.agda` as part of the
-`verum audit --external-prover-replay` gate; see
-[external-prover-verification](/docs/architecture/external-prover-verification)
-for the four-foundation cross-export pipeline.
+The exported `verification/external/agda/KernelSoundness.agda` describes
+syntax and lists supported rule names and omissions. Agda's cubical mode
+can check these declarations. The artifact contains no derivation of
+transport, composition or gluing for Verum's checker. The native checker
+refuses `HComp` and `Glue` where boundary evidence would be required.
+The CLI replay runs Lean, Coq and Isabelle. [External-prover verification](/docs/architecture/external-prover-verification)
 
 Applications:
 - **Quotient types**: express `Q = A / R` as a HIT, prove universal

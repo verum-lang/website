@@ -56,15 +56,12 @@ soundness follows from the list.
 | K-FwAx | `rules/k_fwax.vr` | Proved | Foundation-aware axiom admission (Prop-only) |
 | K-Pos | `rules/k_pos.vr` | Proved | Positivity check (Berardi 1998 — non-positive ⇒ ⊥) |
 
-Status reflects the broader 38-rule kernel-soundness corpus at
-`core/verify/kernel_soundness/`. **Four** of the ten are already
-proved structurally; **six** are `DischargedByFramework` with
-cited upstream proofs (mathlib4 / lean4_stdlib). **Zero** rules
-sit at `Admitted` — both the kernel-v0 manifest's status table
-below AND the broader 38-rule registry have an empty
-`iou_axiom_specs()`. See
-[framework axioms — IOU registry](./framework-axioms.md#the-iou-axiom-registry--kernel-rule-trust-extension)
-for the discharge protocol.
+The ten-rule bootstrap manifest uses its own `DischargeStatus`.
+It classifies four rules as structurally discharged and six as
+`DischargedByFramework`. That label records a citation. The separate
+kernel-rule schema inventory uses `UnverifiedFrameworkReference` for
+unverified citations and tracks missing model judgments explicitly.
+[Framework axioms](./framework-axioms.md#the-iou-axiom-registry--kernel-rule-trust-extension)
 
 The audit gate `verum audit --kernel-v0-roster` walks the
 manifest and confirms every rule has its corresponding `.vr`
@@ -152,56 +149,14 @@ Each of the 10 rule files has the same structure — judgment +
 encoding + lemma + discharge or admit. Auditors read the file
 end-to-end without external dependencies.
 
-## 7. Discharge dashboard — every rule is audit-clean
+## 7. Reading the bootstrap roster
 
-The 10 kernel_v0 rules split into two L4-acceptable discharge
-classes:
-
-```text
-$ verum audit --kernel-v0-roster
-
-  rule           status                     citation
-  ─────────────  ──────────────────────     ───────────────────────────────────
-  K-Var          discharged                 (structural — verum_kernel::proof_checker)
-  K-Univ         discharged                 (structural — verum_kernel::proof_checker)
-  K-Pi-Form      discharged_by_framework    mathlib4 / Mathlib.LambdaCalculus.LambdaPi
-                                                       .KindPreservation.pi_form_universe_max
-  K-Lam-Intro    discharged_by_framework    mathlib4 / Mathlib.LambdaCalculus.LambdaPi
-                                                       .Substitution.context_extension
-  K-App-Elim     discharged_by_framework    mathlib4 / Mathlib.LambdaCalculus.LambdaPi
-                                                       .Substitution.subst_preserves_typing
-  K-Beta         discharged_by_framework    mathlib4 / Mathlib.Computability.Lambda.ChurchRosser
-  K-Eta          discharged_by_framework    lean4_stdlib / Function.funext
-  K-Sub          discharged_by_framework    mathlib4 / Mathlib.SetTheory.Ordinal.Cumulative
-                                                       .cumulative_hierarchy
-  K-FwAx         discharged                 (structural — verum_kernel::proof_checker)
-  K-Pos          discharged                 (structural — Berardi 1998 positivity check)
-
-  4 / 10  structurally discharged
-  6 / 10  discharged-by-framework (vetted upstream citation)
-  0 / 10  admitted_with_iou
-  0 / 10  not_yet_attested
-
-  audit-clean: 10 / 10  ✓ load-bearing
-```
-
-The 6 framework-discharged rules each carry a **structured
-citation triple** `(lemma_path, framework, citation)`:
-
-* `lemma_path` — the path to the discharge stub in
-  `core/verify/kernel_v0/lemmas/` carrying the same `@framework`
-  attribute (e.g. `core.verify.kernel_v0.lemmas.beta.church_rosser_confluence`).
-* `framework` — the upstream framework name
-  (`mathlib4` / `lean4_stdlib`).
-* `citation` — the concrete upstream artefact identifier
-  (e.g. `Mathlib.Computability.Lambda.ChurchRosser`).
-
-The audit policy accepts both structurally discharged and
-framework-attributed statuses. These are different evidence kinds. A citation
-triple can identify an intended upstream result; it does not verify that
-result's existence, its exact assumptions, or its applicability to this
-implementation merely by being present. A consumer requiring local replay
-must retain the corresponding proof artifact and interpretation separately.
+`verum audit --kernel-v0-roster --format json` lists each manifest entry's
+rule name, lemma symbol, source file and bootstrap status. Rows classified
+as `discharged_by_framework` also include the local lemma path, framework
+identifier and upstream citation. The audit checks the roster against the
+source files. Checking the cited proof and its correspondence to the
+bootstrap rule requires separate evidence.
 
 ## 8. Why a separate Verum-side mirror
 

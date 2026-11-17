@@ -97,10 +97,9 @@ CLI compatibility checks from strict generated AOT checks.
 
 The SMT backend is bundled in-binary and routed via capability profiles
 ([SMT routing](/docs/verification/smt-routing)); no separate solver install
-is required for default workflows. External provers — Lean 4 and Coq /
-Rocq — are needed only for the
-[external-prover replay](/docs/architecture/external-prover-verification)
-gate (`verum audit --external-prover-replay`).
+is required for default workflows. Install the selected external provers when running
+`verum audit --external-prover-replay`. Its default selection is Lean 4,
+Coq / Rocq and Isabelle/HOL. [External-prover verification](/docs/architecture/external-prover-verification)
 
 ### What programs compiled by `verum build` link against
 

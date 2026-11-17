@@ -12,9 +12,9 @@ description: "N-way agreement gate over the canonical 24-cert battery: Slot A (p
 
 ## 1. Why this gate exists
 
-The kernel-soundness pipeline checks **theorem statement
-well-formedness** across four foundations
-([Lean / Coq / Isabelle / Cubical Agda](./external-prover-verification.md)).
+The kernel schema audit inventories 38 rules. The external replay checks the
+subset encoded by each selected prover. [External-prover verification](./external-prover-verification.md)
+
 The differential Lean-checker gate checks **runtime kernel verdicts
 against an independent Lean re-implementation
 cross-language**
@@ -183,8 +183,6 @@ When **finding a kernel disagreement**:
 - [Differential Lean Checker](./differential-lean-checker.md) —
   the cross-language complement (trusted-base kernel ↔ Lean
   ReferenceChecker over the same canonical battery).
-- [External-Prover Verification](./external-prover-verification.md)
-  — the meta-theory shape gate (theorem statements typecheck across
-  four foundations).
+- For per-backend coverage of the exported rule schemas, see [External-prover verification](./external-prover-verification.md).
 - [`verum audit` CLI surface](../tooling/cli.md#kernel-soundness-band-13-gates)
   — full audit-flag table.

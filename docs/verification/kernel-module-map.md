@@ -147,8 +147,8 @@ the [framework-axiom audit](./framework-axioms.md).
 | `accessibility` | Adámek-Rosický 1.26 — algorithmic λ-filtered colimit closure of κ-accessible categories (the second MSFS load-bearing pivot after HTT 5.1.4 Grothendieck construction; unblocks MSFS §6.1 β-part Step 4 and the AR-AFT-based Lemma 10.3 (ι, r) construction). |
 | `foundation_profile` | The `FoundationProfile` enum — 10 variants spanning the ZFC family (`Zfc`, `ZfcOneInaccessible`, `ZfcTwoInaccessibles`, `ZfcThreeInaccessibles`), the MLTT family (`Mltt`, `MlttUip`, `PredicativeMltt`), `Hott`, `Cubical`, and `Cic`. Drives per-corpus foundation classification + audit filtering. |
 | `foreign_system` | The `ForeignSystem` enum — single source of truth for the 7 external proof systems Verum exports / re-checks against (`Coq`, `Lean4`, `Mizar`, `Isabelle`, `Agda`, `Dedukti`, `Metamath`). |
-| `diakrisis_bridge` | Diakrisis bridge admits + `BridgeAudit` ledger — explicit named axioms that surface type-theoretic results currently outside the kernel's decidable fragment (confluence-of-modal-rewrite, quotient canonical-representative, cohesive adjunction unit/counit, ε-μ τ-witness, Drake reflection extended). Trusted boundary for `K-Round-Trip`'s universal-canonicalize discipline. |
-| `eps_mu` | `K-Eps-Mu` kernel-rule machinery — verifies the canonical 2-natural equivalence `τ : ε ∘ M ≃ A ∘ ε` from Diakrisis Proposition 5.1 / Corollary 5.10 (ν = e ∘ ε). |
+| `diakrisis_bridge` | Records explicitly assumed bridge results in a `BridgeAudit` for consumers of the round-trip and coherence helpers. |
+| `eps_mu` | Checks conditions on supplied articulation and enactment terms. The general τ-witness remains a bridge assumption. The schema inventory therefore omits the general `K_Eps_Mu` typing rule. |
 | `depth` | M-iteration depth witnesses for the refinement family — both `m_depth` (finite-valued, Diakrisis T-2f*, used by baseline `K-Refine`) and `m_depth_omega` (ordinal-valued via Cantor-normal-form prefix below ε₀, Theorem 136.T transfinite stratification, used by `K-Refine-omega`). |
 
 ### 7a. The `soundness/` submodule
@@ -162,22 +162,21 @@ with an original corpus theorem. The modules include:
 
 | Module | Role |
 |--------|------|
-| `soundness::mod` | The IOU axiom registry (`iou_axiom_specs`), the canonical 38-rule list (`canonical_rules`) with `LemmaStatus = Proved | DischargedByFramework | Admitted`, and the cross-foundation drift checker. These are manifest classifications: an empty IOU list or a cited framework does not itself supply a checked proof. |
-| `soundness::lean` | `LeanBackend` — emits `inductive Typing : Ctx → CoreTerm → CoreTerm → Prop` with all 38 introduction rules + a case-analysis `theorem kernel_soundness : ∀ rule, Soundness rule`. |
-| `soundness::coq` | `CoqBackend` — emits the same shape in Coq syntax, with `apply (T_var ...)` style lemma proofs and the same case-analysis aggregate theorem. |
-| `soundness::isabelle` | `IsabelleBackend` — emits Isabelle/HOL with the 9 structural rules as an `inductive Typing` declaration; the remaining 29 rules as **independent per-rule `axiomatization where T_<n>: "..."` blocks** (no `and`-chaining), each axiom statement data-driven from the rule's `assumes`/`shows` lemma signature. Per-rule lemmas with status `Admitted` / `DischargedByFramework` emit as their own `axiomatization where K_<n>_sound: "..."` blocks (the lemma name registers as a kernel-level fact without requiring `quick_and_dirty` mode). The aggregate theorem is the `lemmas kernel_full_soundness =` bundle — no case-of `definition Soundness`, since Isabelle's eager `definition` elaboration cannot handle a 38-branch case-of body at universe-polymorphic free-variable density. |
-| `soundness::agda` | `AgdaBackend` — emits Cubical Agda (`{-# OPTIONS --cubical #-}`); per-rule `K_<n>-sound` postulates whose signatures are type-checked end-to-end, plus per-IOU `<Rule>_iou : Ctx → … → Set` postulate blocks generated via `render_iou_axioms_agda()` (the `_agda` member of the four-foundation IOU lockstep — see `IouArgType::agda_repr()`). Type-checking those postulates does not prove them. |
-| `soundness::discharge_status` | The `DischargeStatus` / `LemmaStatus` ADT shared with `kernel_v0_manifest` and `codegen_attestation`. |
+| `soundness::mod` | Owns the canonical rule status inventory, registered IOU assumptions and drift checks. Records native refusals and missing model judgments separately. |
+| `soundness::lean` | Emits the supported abstract `Typing` schemas and their constructor proofs in Lean. |
+| `soundness::coq` | Emits the supported abstract `Typing` schemas and their constructor proofs in Coq. |
+| `soundness::isabelle` | Emits a proof for the structural fragment covering variables, universes, dependent functions and dependent pairs. |
+| `soundness::agda` | Emits a rule inventory in Cubical Agda. The artifact records citations and omissions and supplies no typing proofs. |
+| `soundness::discharge_status` | Defines the separate `DischargeStatus` used by the bootstrap and codegen attestation manifests. |
 | `soundness::kernel_v0_manifest` | The `kernel_v0` manifest verifier table (10 bootstrap rules: K-Var/K-Univ/K-Pi-Form/…). |
 | `soundness::apply_graph` | Dependency-resolution walker. Reports `dependencies_resolved` separately from `proof_status` and `unverified_theorems`; it does not type-check proof applications. |
 | `soundness::corpus_export` | Per-foundation corpus serialiser. |
 | `soundness::expr_translate` + `soundness::proof_body_translate` | AST → per-foundation expression / tactic-script translators. |
 
-The trust-extension report (`verum audit --trust-extension-report`)
-walks `iou_axiom_specs()` and emits the structured Proved /
-DischargedByFramework / Admitted breakdown — see
-[framework axioms](./framework-axioms.md#the-iou-axiom-registry--kernel-rule-trust-extension)
-for the full discharge protocol.
+`verum audit --trust-extension-report` classifies the rules in
+`canonical_rules()` as `Proved`, `UnverifiedFrameworkReference`,
+`Admitted`, `Unsupported` or `ModelUnavailable`. The `Proved`
+classification concerns the abstract rule schema. [Framework axioms](./framework-axioms.md#the-iou-axiom-registry--kernel-rule-trust-extension)
 
 ---
 
@@ -208,7 +207,7 @@ codegen pass's per-pass invariant.
 
 | Module | Role |
 |--------|------|
-| `round_trip` | `K-Round-Trip` kernel rule — OC/DC translation round-trip admission (Theorem 108.T / Theorem 16.10). Surface: `check_round_trip{,_v2}`, `canonical_form`, `enumerate_bridge_admits`. Drives `verum audit --round-trip` (108.T round-trip per theorem). |
+| `round_trip` | Compares supplied terms through structural and canonical-form operations. `check_round_trip_v2` records the bridge assumptions it uses. The schema inventory omits the general `K_Round_Trip` typing rule. |
 | `cross_format_gate` | Cross-format CI hard gate — coverage matrix tracking which proofs export to which prover, surfacing gaps to the audit pipeline. |
 
 These modules record translation and coverage checks. The public

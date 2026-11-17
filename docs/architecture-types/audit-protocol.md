@@ -89,7 +89,7 @@ the catalog has **~45 gates** organised into eight bands:
 |------|----------|--------|
 | `--kernel-rules` | The trusted-base inference rule list (one row per rule with citation) | `kernel-rules.json` |
 | `--kernel-recheck` | Re-checks every theorem in the project against the trusted base | `kernel-recheck.json` |
-| `--kernel-soundness` | Per-rule discharge inventory + parallel Coq / Lean / Isabelle export | `kernel-soundness/` (multi-file) |
+| `--kernel-soundness` | Abstract rule inventory, per-backend coverage and Lean / Coq schema files | `kernel-soundness/` (multi-file) |
 | `--kernel-v0-roster` | The kernel_v0 Verum-self-hosted manifest vs filesystem | `kernel-v0-roster.json` |
 | `--kernel-intrinsics` | Kernel intrinsic registry — every `kernel_*` dispatch entry | `kernel-intrinsics.json` |
 | `--kernel-discharged-axioms` | Intrinsic evidence inventory; structural status and zero proof discharges | `kernel-discharged-axioms.json` |
@@ -118,7 +118,7 @@ the catalog has **~45 gates** organised into eight bands:
 | `--framework-soundness` | Corpus-side citation metadata classifier; references do not certify proofs | `framework-soundness.json` |
 | `--foundation-profiles` | Foundation-by-cog inventory (ZFC / HoTT / Cubical / Cic / MLTT / Eff / Custom) | `foundation-profiles.json` |
 | `--accessibility` | `@accessibility(λ)` Diakrisis Axi-4 marker enumeration | `accessibility.json` |
-| `--soundness-iou` | Outstanding "admitted" lemmas + IOU manifest | `soundness-iou.json` |
+| `--soundness-iou` | Unresolved rules by category, with distinct counts for admissions, unverified references, unsupported operations and missing model judgments | `soundness-iou.json` |
 | `--dependent-theorems <axiom>` | Apply-graph walker for downstream theorem impact | `dependent-theorems-<axiom>.json` |
 | `--apply-graph` | Dependency resolution, separately reported unverified theorem obligations | `apply-graph.json` |
 | `--bridge-discharge` | Diakrisis-bridge `@effect(...)` marker discharge | `bridge-discharge.json` |
@@ -338,6 +338,10 @@ commands share one schema.
 |---|---|---|
 | `--proof-honesty` | `1` | Syntactic classification only; no proof replay result. |
 | `--kernel-discharged-axioms` | `3` | `proof_status`, `citation_count`, `discharge_count`, `evidence_breakdown`. |
+| `--kernel-soundness` | `2` | `backend_models` counts abstract typing-schema derivations. `external_replay` is `not_run`. |
+| `--external-prover-replay` | `2` | `execution_passes`, `schema_elaboration_complete`, `axiom_dependencies` and `implementation_correspondence`. |
+| `--trust-extension-report` | `2` | Rule classifications, unresolved citations and reasons. |
+| `--soundness-iou` | `3` | Separate totals and rows for each kind of unresolved rule. |
 | `--reflection-tower` | `4` | `proof_status`, `load_bearing`, `structurally_consistent`, positive diagnostic counts and separate zero discharge counts. |
 
 The apply-graph report exposes `dependencies_resolved` for each theorem

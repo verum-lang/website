@@ -196,136 +196,46 @@ reviewer in seconds, and provenance never leaks.
 
 ## Interaction with the trusted kernel
 
-`@framework` axioms are registered in the kernel's `AxiomRegistry`
-with their `FrameworkId { framework, citation }` attribution. The
-kernel's LCF-style checker (see
-**[Architecture → trusted kernel](/docs/architecture/verification-pipeline#trusted-kernel)**)
-treats them as black-box postulates: a use of `sheafification_is_topos`
-elaborates to a `CoreTerm::Axiom { name, ty, framework }` node, and
-the kernel accepts it only if the axiom name is in the registry and
-its declared type matches.
-
-This is the explicit counterpart to the implicit trust most proof
-assistants carry: axioms are **not** in the library by default; you
-have to register them, and every registration is enumerable.
+In the native named-term checker, `infer` resolves a `CoreTerm::Axiom` by
+name in the supplied `AxiomRegistry`. A successful lookup returns the type
+stored by the registry. An unknown name fails. When both the current theorem
+and the registered axiom have coordinates, the checker also applies the
+coordinate policy. The authorization for this use comes from the registered
+declaration. A citation records the origin of an assumption.
+[Checking APIs](../architecture/verification-pipeline.md#checking-apis)
 
 ## The IOU axiom registry — kernel-rule trust extension
 
-`@framework` axioms above are *user-facing* mathematical postulates.
-There is a second, distinct trust-extension surface inside the
-kernel itself: the **IOU axiom registry**, which tracks how each
-of the kernel's own canonical inference rules is discharged.
+User declarations marked `@framework` record assumptions made by a proof.
+The kernel-rule inventory describes which inference rules have an abstract
+schema and which obligations remain for those rules.
+The exporter reads `canonical_rules()` in `verum_kernel::soundness`.
 
-Every canonical kernel rule
-(`canonical_rules()` enumerates 38 — `K_Var`, `K_Univ`, `K_Pi_Form`,
-`K_Lam_Intro`, `K_App_Elim`, `K_Sigma_Form`, `K_Pair_Intro`,
-`K_Fst_Elim`, `K_Snd_Elim`, `K_Path_Ty_Form`, `K_Refl_Intro`,
-`K_Path_Over_Form`, `K_HComp`, `K_Transp`, `K_Glue`,
-`K_Refine_Erase`, `K_Refine`, `K_Refine_Omega`, `K_Refine_Intro`,
-`K_Quot_Form`, `K_Quot_Intro`, `K_Quot_Elim`, `K_Inductive`,
-`K_Pos`, `K_Elim`, `K_Smt`, `K_FwAx`, `K_Eps_Mu`,
-`K_Universe_Ascent`, `K_Round_Trip`, `K_Epsilon_Of`, `K_Alpha_Of`,
-`K_Modal_Box`, `K_Modal_Diamond`, `K_Modal_Big_And`, `K_Shape`,
-`K_Flat`, `K_Sharp`) carries a `LemmaStatus` with one
-of three values:
+| Status | What the inventory records |
+|---|---|
+| `Proved` | A local rule-schema derivation over the exported typing relation. |
+| `UnverifiedFrameworkReference` | An upstream reference, with `lemma_path`, `framework` and `citation`. Its applicability to the implementation remains open. |
+| `Admitted` | An explicitly unresolved rule obligation and its reason. The exporter omits the theorem. The named IOU inventory is available through `iou_axiom_specs()`. |
+| `Unsupported` | An executable refusal or an inference with no native rule. |
+| `ModelUnavailable` | A native judgment whose required evidence is absent from the export. |
 
-| Status | Meaning | Audit-clean? |
-|--------|---------|---|
-| **`Proved`** | A real proof exists in `proof_checker.rs`'s `Typing` constructor + `lean.rs` / `coq.rs` / `isabelle.rs` / `agda.rs` exporters | yes |
-| **`DischargedByFramework`** | Discharged by a vetted upstream proof (mathlib4, lean4_stdlib, CCHM, Mac Lane Theorem IV.7.3, etc.) with `lemma_path`, `framework`, `citation` fields | yes (L4-acceptable) |
-| **`Admitted`** | Open obligation — the rule's soundness lemma is admitted in the per-foundation export (`sorry` in Lean, `Admitted.` in Coq, per-rule `axiomatization where K_<n>_sound: "..."` in Isabelle, `postulate` in Agda) | no |
+For example, the seven dependent function and pair rules with references
+have constructor proofs in the Lean and Coq models. Applying one of those
+constructors proves the declared schema. Importing and instantiating the
+cited upstream result for the concrete checker would be a separate proof.
+`K_FwAx` itself is `ModelUnavailable` because the export lacks the
+authoritative registry lookup and coordinate policy used by the native
+checker.
 
-**Current registry state**: every canonical kernel rule is
-either `Proved` (full structural proof in Lean / Coq + per-rule
-`apply (rule T_<n>)` axiomatization-fact discharge in Isabelle
-+ shape-checked postulate in Cubical Agda) or
-`DischargedByFramework` (cited upstream proof). **No rules sit
-at `Admitted`** — see
-the kernel's IOU axiom specifications,
-which returns `vec![]`. Adding a brand-new rule that hasn't yet
-been proved is allowed (it lands as `Admitted` plus an
-`iou_axiom_specs` entry), but the audit gate flips to failure
-as soon as that happens — `Admitted` is never the steady-state.
+### The `--trust-extension-report` audit
 
-Consequently `#print axioms kernel_soundness` (Lean) /
-`Print Assumptions kernel_soundness.` (Coq) /
-`print_facts kernel_full_soundness` (Isabelle) on the
-exported soundness corpus enumerates **exactly** the
-framework citations — every other constructor's discharge is
-structural.
-
-### The `--trust-extension-report` audit gate
-
-```bash
-$ verum audit --trust-extension-report
-Trust extension report
-────────────────────────────────────────
-
-  ▸ Proved:
-      K_Var, K_Univ, K_Pi_Form, K_Lam_Intro, K_App_Elim,
-      K_Sigma_Form, K_Pair_Intro, K_Fst_Elim, K_Snd_Elim,
-      K_Refine, K_Refine_Intro, K_Path_Ty_Form, K_Refl_Intro,
-      K_Path_Over_Form, K_HComp, K_Transp, K_Glue,
-      K_Quot_Form, K_Quot_Intro, K_Inductive,
-      K_Pos, K_Elim, …
-
-  ▸ DischargedByFramework:
-      · K_Pi_Form          mathlib4              CategoryTheory.Adjunction
-      · K_Lam_Intro        mathlib4              CategoryTheory.Adjunction
-      · K_App_Elim         mathlib4              CategoryTheory.Adjunction
-      · K_Sigma_Form       mathlib4              CategoryTheory.Limits.Sigma
-      · K_Pair_Intro       mathlib4              CategoryTheory.Limits.Sigma
-      · K_Fst_Elim         mathlib4              CategoryTheory.Limits.Sigma
-      · K_Snd_Elim         mathlib4              CategoryTheory.Limits.Sigma
-      · K_Eps_Mu           Mac Lane              Categories for the Working Mathematician, Theorem IV.7.3
-      · K_Round_Trip       Verum-internal        bridge-audit specification
-
-  ▸ Admitted:
-      (none — the IOU registry is empty)
-
-Trust extension surface: framework citations only; no open IOUs.
-```
-
-A new `Admitted` entry — i.e. a kernel rule whose soundness lemma
-is `sorry`-equivalent in the export — flips this gate to failure.
-The discipline ensures every load-bearing meta-theory dependency
-is enumerable from the kernel itself, with the same
-"`@framework(name, citation)` audit shape" as user-facing axioms.
-
-### Adding or rewinding an IOU
-
-Removing a `DischargedByFramework` entry by promoting it to
-`Proved` requires landing the corresponding structural proof in
-`proof_checker.rs`'s `Typing` inductive **and** the per-foundation
-exporters; the audit gate's `drift_check` cross-validates that
-the per-rule `LemmaStatus` in `mod.rs` agrees with both
-`canonical_rules()` and `iou_axiom_specs()`.
-
-Re-introducing an `Admitted` entry (when a brand-new kernel rule
-is added that we haven't yet proved) requires the inverse:
-register it in `iou_axiom_specs()` with its arity and citation
-comment, and revert the per-foundation `Typing` constructor's
-structural premises to the `IOU-hypothesis` form. The drift check
-catches half-completed transitions.
-
-### Four foundations agree
-
-The IOU registry status is **exported in lock-step** to all four
-foundations: Lean 4 (`verification/external/lean/`), Coq / Rocq
-(`verification/external/coq/`), Isabelle/HOL
-(`verification/external/isabelle/`), and Cubical Agda
-(`verification/external/agda/`). The export pipeline walks
-`iou_axiom_specs()` once and emits the same structured citation
-in each foundation's syntax via `render_iou_axioms_lean()` /
-`_coq()` / `_isabelle()` / `_agda()` — `axiom <Rule>_iou` in
-Lean, `Axiom <Rule>_iou` in Coq, `axiomatization … <Rule>_iou`
-blocks in Isabelle, and `postulate <Rule>_iou : Ctx → … → Set`
-blocks in Cubical Agda. Cross-foundation disagreement on a
-rule's discharge status is structurally impossible — the
-registry *is* the single source of truth. Drift between the
-four foundations' emitted text is closed by construction: every
-backend's IOU block is a cached projection of the same
-`iou_axiom_specs()` walk.
+`verum audit --trust-extension-report --format json` lists the rule
+classifications, references and reasons. The 38 entries include 21 classified
+as `Proved`, seven unverified references, five unsupported rules and five
+native judgments outside the model. The explicit `Admitted` count and the
+named IOU list are both zero. Those two counts cover only the explicit
+assumptions registered through that mechanism. The external replay has
+different coverage for each backend. [External-prover verification](../architecture/external-prover-verification.md)
 
 ## Worked example — bridging two proof systems
 

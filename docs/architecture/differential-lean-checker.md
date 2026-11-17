@@ -12,19 +12,13 @@ description: "Cert-by-cert agreement gate between Verum's trusted-base kernel an
 
 ## 1. Why this gate exists
 
-The kernel-soundness export pipeline ([`--kernel-soundness`](../verification/cli-workflow.md))
-verifies that the **theorem statements** of the 38 kernel rules
-typecheck. The tri-prover replay
-([`--external-prover-replay`](./external-prover-verification.md))
-verifies that those theorem statements typecheck across **four
-independent foundations** (Lean 4, Coq / Rocq, Isabelle / HOL,
-Cubical Agda).
+The schema audit checks the declared rule inventory and exports abstract
+typing judgments. Lean and Coq can replay the supported rule schemas.
+Isabelle checks the structural fragment. Agda records the inventory.
+[External-prover verification](./external-prover-verification.md)
 
-Neither of those checks ever asks the question:
-
-> *Given the same certificate, do the trusted-base kernel and an
-> independent re-implementation of the same rules produce the
-> same verdict?*
+The differential checker asks whether the native checker and its Lean
+counterpart accept or reject the same certificate.
 
 A bug in either kernel that doesn't surface as a meta-theory shape
 mismatch — a wrong de Bruijn shift, a missed eta case, an
@@ -309,10 +303,7 @@ When **finding a kernel disagreement** (i.e., the gate failed):
 
 ## 9. Cross-references
 
-- [External-Prover Verification](./external-prover-verification.md)
-  — the complementary gate that checks **theorem statements**
-  across four foundations (vs this page checks runtime verdicts
-  in two implementations).
+- The scope and assumptions of the generated rule schemas are described in [External-prover verification](./external-prover-verification.md).
 - [Trusted Kernel](./trusted-kernel.md) — the TCB this gate is one
   layer of differential second-opinion on.
 - [`verum audit` CLI surface](../tooling/cli.md#kernel-soundness-band-13-gates)

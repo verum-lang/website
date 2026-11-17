@@ -234,10 +234,10 @@ for the workflow see
 |------|----------|
 | `--kernel-rules` | The trusted-base inference rule list (one row per rule with citation) |
 | `--kernel-recheck` | Re-checks every theorem in the project against the trusted base |
-| `--kernel-soundness` | Per-rule discharge inventory + parallel Coq / Lean / Isabelle export |
-| `--trust-extension-report` | Auditor-facing snapshot of the kernel-rule trust extension surface — every `KernelRule` partitioned into `Proved` / `DischargedByFramework { lemma_path, framework, citation }` / `Admitted { reason }` buckets. The current steady state is zero `Admitted`; an `Admitted` entry trips the gate. See [framework axioms — IOU registry](/docs/verification/framework-axioms#the-iou-axiom-registry--kernel-rule-trust-extension). |
-| `--external-prover-replay` | Drives the kernel-soundness export through Lean 4 (`lake build`), Coq / Rocq (`coqc`), and Isabelle/HOL (`isabelle build`); reports per-backend `clean` / `iou-only` / `hard-error` / `not-available`. Results concern the generated model and its declared assumptions; they do not establish source correspondence. Backend filter via `--backend lean,coq,isabelle,all`; `--strict` requires all installed. See [external-prover-verification](/docs/architecture/external-prover-verification). |
-| `--differential-lean-checker` | Cert-by-cert agreement gate: a 24-cert battery (T-Univ / T-Var / identity at multiple universes / polymorphic identity / T-Pi-Form / T-App-Elim correct + mismatched / T-App on non-function / boundary-pin certs / nested binders / η-redex / negative shapes) is run through both the Rust kernel (`Certificate::verify`) and the Lean executable `verum_replay_checker` (built via `lake build`); per-cert verdicts must agree. Where `--external-prover-replay` checks meta-theory shape (the 38 `K_*_sound` theorem statements type-check across four foundations), `--differential-lean-checker` checks the operational kernel — same accept/reject judgements as a re-implementation. See [differential-lean-checker](/docs/architecture/differential-lean-checker). |
+| `--kernel-soundness` | Checks the abstract rule inventory and emits Lean and Coq schema files. The report lists unsupported operations and missing model judgments. External tool execution and Rust correspondence have separate evidence. |
+| `--trust-extension-report` | Lists each rule's schema status, unverified framework reference, explicit admission, executable refusal or missing model judgment. [Framework axioms](/docs/verification/framework-axioms#the-iou-axiom-registry--kernel-rule-trust-extension) |
+| `--external-prover-replay` | Runs Lean, Coq and Isabelle on their respective exports. Lean and Coq check the supported rule schemas. Isabelle covers the structural fragment. A `SchemaElaborated` result means the tool accepted its generated schema. `--backend` selects the prover and `--strict` requires each selected prover to be available. [External-prover verification](/docs/architecture/external-prover-verification) |
+| `--differential-lean-checker` | Runs the canonical certificate battery through Rust and the Lean executable and compares accept/reject decisions for each input. [Differential Lean checker](/docs/architecture/differential-lean-checker) |
 | `--kernel-v0-roster` | The kernel_v0 Verum-self-hosted manifest vs filesystem |
 | `--kernel-intrinsics` | Kernel intrinsic registry — every `kernel_*` dispatch entry |
 | `--kernel-discharged-axioms` | Intrinsic evidence inventory; `structural_only`, zero proof discharges, nonzero for unverified obligations |
@@ -266,7 +266,7 @@ for the workflow see
 | `--framework-soundness` | per-axiom K-FwAx classification (`sound` / `trivial-placeholder`) |
 | `--foundation-profiles` | Foundation-by-cog inventory |
 | `--accessibility` | enact / EpsilonOf without `@accessibility(λ)` |
-| `--soundness-iou` | outstanding "admitted" lemmas + IOU manifest |
+| `--soundness-iou` | Lists unresolved rules by category, distinguishing explicit admissions, unverified references, unsupported operations and native checks outside the model. |
 | `--dependent-theorems <axiom>` | apply-graph walker for downstream impact |
 | `--apply-graph` | Dependency resolution and unverified theorem inventory; resolution does not prove applications |
 | `--bridge-discharge` | Diakrisis-bridge `@effect(...)` marker discharge |
