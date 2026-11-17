@@ -32,27 +32,27 @@ reuses the existing language surface:
 Zero new keywords; zero new compiler phases; everything reuses the
 existing attribute + axiom + cross-side pin machinery.
 
-## Coverage is universal, and enforced
+## Module declarations and coverage
 
-`@arch_module(...)` is not advisory and not opt-in: **every cog under
-`core/` carries one**, currently 2 252 of them. The invariant is held by a
-pin — `pin_universal_arch_module_coverage_in_core` in `verum_kernel` —
-which walks the whole tree and fails with the name of any file that lacks
-an attestation.
+Every module under `core/` must have a parsed `@arch_module(...)`
+declaration. The `pin_universal_arch_module_coverage_in_core` gate checks
+module attributes and validates their arguments through the architecture
+attribute parser. A comment containing the attribute name is not a declaration.
+The gate reports missing or malformed declarations; it does not establish
+functional correctness or completeness of a module's architectural analysis.
 
-This is what makes the roster below meaningful. An architectural type
-system that most modules declared and a few quietly skipped would let the
-unattested ones drift outside every capability, boundary and lifecycle
-check the system performs — and the gap would be invisible, because
-nothing downstream distinguishes "attested as unconstrained" from "never
-attested". A single missing attestation is therefore a hole in the
-guarantee, not a rounding error, which is why the pin names the offending
-file rather than reporting a percentage.
+`Lifecycle.Definition` identifies a definition rather than a proved theorem.
+Do not add theorem labels, preserved invariants or proof witnesses solely to
+satisfy coverage. Add only the constraints and evidence the module actually
+supplies. In particular, an omitted `requires` or `exposes` field imposes no
+authored constraint, whereas an explicitly empty list constrains that surface
+to be empty. An inferred or default value is not evidence of authored intent.
 
-Adding a module to `core/` means adding its attestation in the same
-change. The values are not free-form: `foundation`, `stratum` and
-`lifecycle` all draw from the canonical primitives in `types.vr` below,
-so a new module inherits the vocabulary its siblings already use.
+The typed vocabulary is shared with `core.architecture.types`. A declaration
+must still be interpreted alongside the compiler's resolved operations,
+available analysis inputs and any independently checked evidence. See
+[inferred and pinned architecture](../architecture-types/ats-v2-direction.md) for the
+separate roles of declarations, inferred dependencies and proof obligations.
 
 ## Module roster (12 files, 4 703 lines)
 
@@ -117,16 +117,12 @@ public type Lifecycle is
     | Obsolete(Text, Maybe<Text>);
 ```
 
-The `@arch_module(...)` attribute on a module declares its
-canonical position in this space:
+A module header can describe definitions without asserting a proof. For
+example, the Windows error-code module declares:
 
 ```verum
-@arch_module(
-    foundation: Foundation.ZfcTwoInacc,
-    stratum: MsfsStratum.LFnd,
-    lifecycle: Lifecycle.Theorem("v0.1")
-)
-module core.architecture.mod;
+@arch_module(lifecycle = Lifecycle.Definition)
+module core.sys.windows.winerror;
 ```
 
 ## Anti-pattern roster (`anti_patterns.vr`)
