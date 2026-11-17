@@ -26,9 +26,10 @@ status_defects:
 > immediately turn the test green.
 
 `Text` is Verum's string type: UTF-8, mutable in-place via `&mut`, with
-small-string storage for short values. Its declared flat record
-`{ptr: &unsafe Byte, len: Int, cap: Int}` is 24 bytes; `cap == 0` covers
-empty text and immutable byte views.
+small-string storage for short values. Its source fields are
+`{ptr: &unsafe Byte, len: Int, cap: Int}`. The runtime also tracks storage
+ownership; capacity alone does not identify the allocator or permit freeing
+the buffer. These fields do not define a portable external ABI.
 
 | File | What's in it | Status |
 |---|---|---|
@@ -120,9 +121,11 @@ copied nonempty heap Text receives independent byte storage; reserve on
 the result if later writes need extra capacity.
 
 Native copying assumes a live, valid Text record and backing buffer; it
-does not validate arbitrary unsafe pointers. Automatic reclamation of
-every heap Text representation remains incomplete: mutation isolation
-does not establish complete cleanup. See
+does not validate arbitrary unsafe pointers. Owned locals and parameters
+use typed cleanup with storage ownership supplied by the allocating operation.
+Assignments to owned locals and record fields release their previous storage; pooled literal bytes
+remain shared. Complete reclamation across all containers and exceptional exits
+is still unverified. See
 [copying owned values](../language/references.md#copying-owned-values).
 
 ### Indexing (byte- and char-based)
@@ -395,9 +398,9 @@ s += "!";                                      // via AddAssign
 - **byte index ≠ char index** — `s.find("…") -> Maybe<Int>` returns a
   byte offset. Slicing by a char offset requires `byte_index_of_char`
   or `char_indices()`.
-- **Static literals have `cap == 0`** — mutating methods like
-  `truncate`/`clear` on a `let mut s: Text = "hello"` need the
-  null-pointer guard documented in `core-tests/text/text/audit.md §E`.
+- **Literal storage is shared** — `truncate` creates owned storage before
+  shortening a literal-backed value. It preserves UTF-8 character boundaries
+  and rejects negative lengths. `clear` uses the same truncation operation.
 - **Inserting / popping on a mutable Text invokes `&mut Char` deref** —
   see `core-tests/text/char/audit.md §A` for the active defect class.
 
@@ -942,10 +945,13 @@ crt2(r1: &BigInt, m1: &BigInt, r2: &BigInt, m2: &BigInt) -> Result<BigInt, Modul
 
 ## Implementation notes
 
-- **SSO**: 23 bytes stored inline. Transitions to heap silently; no
-  user-visible type change.
-- **UTF-8 invariants**: `Text` never contains invalid UTF-8. APIs that
-  could introduce invalidity (byte manipulation) are `unsafe`.
+- **Storage**: the interpreter can encode up to six UTF-8 bytes directly in
+  a value. Larger values use a descriptor and byte storage. Native storage
+  has a separate representation; neither layout is a portable source-level ABI.
+- **UTF-8 validation**: `from_utf8` validates input and its lossy counterpart
+  replaces invalid sequences. The public `push_byte` method currently assumes
+  valid UTF-8 without enforcing it. Use character and validated-text operations
+  when maintaining the invariant; arbitrary bytes belong in a byte collection.
 - **`&Text` vs `Text`**: `&Text` is the borrowed form (cheap to pass);
   `Text` is owned. Protocols like `AsRef<Text>` let most APIs take either.
 - **Concatenation cost**: `s + &t` allocates a new `Text`. For heavy
