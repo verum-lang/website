@@ -434,7 +434,12 @@ the declaration and proof profile. The preview leaves the request pending.
 If it fails, **Decline** is the only available action.
 When the operation finishes, its tool response includes the full receipt and
 reports success only for the `succeeded` status. Read the checker report
-for a proof judgment.
+for a proof judgment. The receipt records the connection, conversation and
+turn, plus the host-issued `review_id` for the approved request. Select
+**Open operation receipt** on the completed request to see its receipt in
+**Results**. Attaching the operation to an evidence packet includes these
+identifiers as recorded. For older agent receipts without a review ID, the turn is the
+most specific identifier available.
 
 Use **Reviewer** for a fresh assessment. Give it the question, expected
 behavior and any run IDs it should inspect. Studio sends the selected path and
