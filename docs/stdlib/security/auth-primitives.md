@@ -390,6 +390,12 @@ node_hash(l, r) = SHA-256(0x01 || l || r)
 The 0x00 / 0x01 prefix bytes prevent second-preimage collisions
 across leaves and internal nodes (Halevi-Krawczyk 1997).
 
+For Rekor v1 entries, `core.security.sigstore.entry_id.RekorEntryId.parse`
+accepts a 64-character hex leaf hash with an optional 16-character hex tree
+ID prefix. Its `decode_body` method returns the decoded bytes when their leaf
+hash matches. To establish inclusion, verify the audit path against an
+authenticated checkpoint.
+
 ### Odd-leaf handling
 
 When a level has an odd number of entries, the last entry is
