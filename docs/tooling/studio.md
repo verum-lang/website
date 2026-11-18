@@ -33,9 +33,9 @@ is stored in the current browser tab and checked on every API request. Rejected
 session access locks the workspace again while preserving your editor draft.
 
 CLI builds containing Studio also provide `verum studio DIRECTORY`, with
-`verum playground` as an alias. `--codex` selects the Codex executable;
-`--proof` selects the source proof worker. The default executable names
-are resolved through `PATH`.
+`verum playground` as an alias. Use `--codex` or `--agy` to select the local
+provider executable and `--proof` to select the source proof worker. Studio
+looks up the default executable names on `PATH`.
 
 Studio listens on the loopback interface. Remote hosting, shared workspaces,
 and collaborative editing are not supported. Programs run with your local
@@ -409,19 +409,22 @@ not truncated to the console stream limit.
 
 ## Work with an agent
 
-Studio connects to a local Codex CLI through its app-server protocol.
-Choose **Connect**, then sign in with ChatGPT when requested. No API key is
-required. Use a current Codex installation that supports app-server v2 and
-dynamic tools. Account access and subscription usage limits still apply.
+In Collaborator, choose a provider, then **Connect**. Codex uses a local
+Codex CLI with app-server v2 and dynamic tools. Antigravity uses a local
+`agy` CLI that supports the Agent Client Protocol (ACP) through `agy acp`.
+Connecting checks the protocol and the saved provider session. **Sign in** uses the provider's own account
+flow, ChatGPT for Codex or Google for Antigravity. Studio keeps a separate
+profile for each provider in the operating system's local application-data
+directory under `VerumStudio`. Account access and subscription limits apply.
 
-Studio owns a separate provider profile in the operating system's local
-application-data directory under `VerumStudio/codex`. It does not copy
-another application's credentials or store them inside your project.
-Authentication remains in Codex's supported login flow.
+Antigravity receives the text you send and uses the account's default model.
+It runs in a private working directory. Studio checks the profile's tool
+restrictions before forwarding a prompt. A leading `/` invokes the CLI's command
+syntax, so Studio rejects that input in a text conversation.
 
-Choose a role before sending the first message. An **Author** receives the
-selected editor buffer, including unsaved edits, and its saved revision. It
-can propose a source replacement or request a Verum run, check or proof.
+Choose a role before sending the first message. A Codex **Author** receives
+the selected editor buffer, including unsaved edits, and its saved revision.
+It can propose a source replacement or request a Verum run, check or proof.
 Review the exact proposal before accepting it. A replacement requires the
 expected disk revision.
 
@@ -441,7 +444,7 @@ turn, plus the host-issued `review_id` for the approved request. Select
 identifiers as recorded. For older agent receipts without a review ID, the turn is the
 most specific identifier available.
 
-Use **Reviewer** for a fresh assessment. Give it the question, expected
+Use a Codex **Reviewer** for a fresh assessment. Give it the question, expected
 behavior and any run IDs it should inspect. Studio sends the selected path and
 saved revision with the task. The reviewer can inspect the saved code, Git
 changes, compiler diagnostics, definitions and retained operation receipts.
@@ -449,10 +452,25 @@ The host restricts this role to reviewed reads throughout the conversation.
 To run an independent review while the author works, choose **New conversation**,
 select **Reviewer**, and send the review question. Use the **Conversation**
 selector or the **Switch conversation** keyboard command to move between them.
-Each conversation keeps its own draft, model, transcript and event history.
+Each conversation keeps its own draft, transcript and event history.
 A background review request appears in the collaborator panel. Switch to its
 conversation to inspect and approve it. **Stop** interrupts the selected turn.
 These conversations belong to the current browser tab and provider session.
+
+Use **Forward message…** on a completed agent reply to share it with another
+conversation. Choose the recipient and review the exact text. Studio identifies
+both sender and recipient by provider connection and conversation ID, selects
+the reply by its event sequence number and checks the SHA-256 of its UTF-8
+text. **Send to inbox** stores the approved message in the project's mailbox.
+Open **Shared messages** to read the delivered text. **Entire project**
+lets the operator find a transfer after its original provider session
+has ended. Delivery leaves the recipient's next turn up to the operator.
+
+A Codex author can propose a transfer with `verum_handoff`. The operator
+reviews the same message before delivery. A Codex author or reviewer can
+request `verum_inbox` to read its own mailbox. For an Antigravity conversation,
+open **Shared messages** and insert the received quote into the draft before
+sending it.
 
 Expand **Action order** in Collaborator to inspect the selected conversation.
 The host follows each review ID across interleaved calls. It checks that
@@ -464,7 +482,7 @@ decision, an unfinished call, omitted steps or a completed execution missing
 its receipt or review identity. **Violation** identifies the first conflicting
 observation.
 
-Authors and reviewers can request `verum_action_sequence` without arguments
+Codex authors and reviewers can request `verum_action_sequence` without arguments
 to inspect their own conversation. The returned snapshot excludes that
 in-progress read and names its review ID in `inspecting_review`. The
 operator's panel includes the read in the conversation's action order.
@@ -493,8 +511,9 @@ inspect the declaration, proof profile and checker result. For a claim about
 native execution, inspect the additional evidence linking the model to that
 implementation.
 
-The integration uses the
-[Codex app-server authentication and tool protocol](https://learn.chatgpt.com/docs/app-server).
+The local clients use the documented provider protocols.
+[Codex app-server authentication and tools](https://learn.chatgpt.com/docs/app-server) ·
+[Antigravity CLI and ACP](https://antigravity.google/docs/cli/acp).
 Claude subscription integration is not provided: the
 [Claude Agent SDK documentation](https://code.claude.com/docs/en/agent-sdk/overview)
 requires Anthropic approval for third-party products offering Claude
