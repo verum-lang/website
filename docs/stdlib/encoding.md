@@ -376,6 +376,8 @@ is the decoded `UInt32` tag number.
 
 `DerReader.new(input)` copies the input slice into an owned byte list.
 Use `position()` to observe the reader's current byte offset.
+A parser in another module can construct a `DerError` record with `kind`,
+`position` and `message`, and read these fields when a decoder returns an error.
 
 ## Example — JSON round-trip
 
