@@ -249,6 +249,14 @@ possible `T` supports this operation. Collection and shared-handle methods
 retain their own declared ownership contracts; the structural rule is not a
 universal snapshot of an arbitrary object graph.
 
+A failed ownership check identifies the evidence needed to copy a value or
+share a closure capture. A missing VBC declaration names the type whose
+descriptor the bytecode needs. A missing field type points to the declaring
+record and field, even when the outer value contains several records.
+An affine or linear ownership diagnostic names the component that imposes
+that constraint. Borrow that component or transfer its owner when duplication
+would violate the constraint.
+
 ## Mutable references
 
 Each tier has a mutable variant.
