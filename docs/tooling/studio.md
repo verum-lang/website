@@ -423,8 +423,18 @@ Choose a role before sending the first message. An **Author** receives the
 selected editor buffer, including unsaved edits, and its saved revision. It
 can propose a source replacement or request a Verum run, check or proof.
 Review the exact proposal before accepting it. A replacement requires the
-expected disk revision. The proof tool uses the same declaration, profile and
-request checks as the Studio proof panel.
+expected disk revision.
+
+For `verum_run`, `verum_check` and `verum_proof`, the host builds the plan
+from the exact request awaiting approval in the author's active turn. Expand
+**Inspect exact source** to read the submitted text. Review its path and
+SHA-256, the executable, parsing mode and time limit. Runs also show the
+script permission mode and runtime diagnostics setting. Proof checks show
+the declaration and proof profile. The preview leaves the request pending.
+If it fails, **Decline** is the only available action.
+When the operation finishes, its tool response includes the full receipt and
+reports success only for the `succeeded` status. Read the checker report
+for a proof judgment.
 
 Use **Reviewer** for a fresh assessment. Give it the question, expected
 behavior and any run IDs it should inspect. Studio sends the selected path and
