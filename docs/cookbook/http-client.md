@@ -75,7 +75,7 @@ async fn create_user(name: &Text, email: &Text) -> Result<User, ApiError>
         .send().await
         .map_err(|e| ApiError.Transport(e))?;
 
-    match resp.status.code() {
+    match resp.status_code().code() {
         200..=299 => {
             let text = resp.body_text();
             json.parse<User>(&text).map_err(|e| ApiError.BadPayload(f"{e}"))
@@ -85,7 +85,7 @@ async fn create_user(name: &Text, email: &Text) -> Result<User, ApiError>
             // `Headers.get` already answers the FIRST value as a
             // `Maybe<&Text>`; `get_all` is the one that returns every
             // occurrence. There is no `get_first`.
-            let retry = resp.headers.get(&"Retry-After")
+            let retry = resp.headers().get(&"Retry-After")
                 .and_then(|s| s.parse_int().ok())
                 .unwrap_or(60);
             Result.Err(ApiError.RateLimited { retry_after_secs: retry })
@@ -172,13 +172,13 @@ async fn fetch_once(url: &Text) -> Result<Text, HttpError> using [Http] {
 
 ### Download
 
-:::caution The body is not streamed
+:::caution Downloads are buffered
 
-`Response` holds its body as a `List<Byte>` field and exposes it through
-`body()`, `body_bytes()` and `body_text()` — `core/net/http.vr:613`.
-There is no `into_body_stream`, no `next_chunk`, and no
-`write_all_async`; a response is fully in memory by the time you have
-it. Size the download accordingly, or bound it at the server.
+The complete response body is already in memory. Use `resp.body_bytes()`
+to borrow its bytes, `resp.body_text()` to decode them as text, or
+`resp.into_body()` to consume the response and take its `List<Byte>`.
+If you need the headers, borrow them with `resp.headers()` before
+consuming the response. Bound the download size at the server.
 
 :::
 
@@ -187,8 +187,8 @@ async fn download(url: &Text, dst: &Path) -> Result<(), Error>
     using [Http, IO]
 {
     let resp = Http.get(url).await?;
-    if !resp.status.is_success() {
-        return Result.Err(Error.new(&f"HTTP {resp.status.code()}"));
+    if !resp.is_success() {
+        return Result.Err(Error.new(&f"HTTP {resp.status_code().code()}"));
     }
     // The whole body, already received. `write_bytes` is a FREE
     // function in `core.io.file` taking a path as `&Text`, not a
