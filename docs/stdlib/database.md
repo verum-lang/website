@@ -546,10 +546,16 @@ fall back rather than crash mid-query.
 - transaction state machine (`TxState.Autocommit` / `Deferred` /
   `Immediate` / `Exclusive`)
 
-Statements carry their own cursor table; the "bridge" helpers
-(`seed_cursors_from_connection`, `writeback_cursors_to_connection`)
-synchronise cursor positions between statement and connection so
-that multi-statement transactions see each other's work.
+Each prepared statement reads a snapshot of the in-memory rows for its table
+roots. Closing or reopening a cursor preserves the statement's changes.
+After a manual writer reaches `StepResult.Done`, pass the statement to
+`Database.flush_statement`. It returns the statement on success. A failed
+statement leaves the connection's rows intact. If another statement has
+changed the same root, prepare the writer again from the latest rows.
+
+The connection's transaction API restores its in-memory rows on rollback
+and retains them on commit. The in-memory cursor identifies a table row by
+its position. Deleting a preceding row can change the row's reported ROWID.
 
 ### Virtual table providers
 
