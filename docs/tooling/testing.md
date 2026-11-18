@@ -66,11 +66,14 @@ tests; differences are in failure-mode reporting and performance:
 | Coverage (`--coverage`) | n/a | LLVM profile instrumentation |
 | Typical use | fast local iteration, flaky-test reproduction | CI, release validation, coverage runs |
 
-`verum test --interp` type-checks the selected test file together with the
-cog root (`src/lib.vr` or `src/main.vr`, when present). A type mismatch
-points to the offending line in either file. A malformed root also stops the
-test before execution. Ignored tests selected with `--ignored` or
-`--include-ignored` go through the same check.
+`verum test --interp` type-checks and compiles the selected test file, the
+cog root (`src/lib.vr` or `src/main.vr`, when present), and the sibling
+`src` modules it imports. A root function can use a sibling type in its
+signature, call a sibling function, or return a value computed with `@const`.
+A type mismatch points to the offending line, even in a sibling function the
+test never calls. A malformed root also stops the test before execution.
+Ignored tests selected with `--ignored` or `--include-ignored` go through
+the same check.
 
 The CLI flags are identical to `verum run`:
 
