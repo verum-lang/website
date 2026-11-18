@@ -78,6 +78,8 @@ loom is explicitly *not* a self-contained silo. It uses:
 
 ## Opening a database
 
+`Database.from_connection(connection)` takes ownership of an open `SqliteNativeConnection`, preserving its access mode and any active transaction.
+
 ```verum
 mount core.database.sqlite.native.l7_api.{Database, DbError,
     open_memory_db, open_readwrite};
