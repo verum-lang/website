@@ -79,10 +79,10 @@ Two hash families ship as first-class primitives:
 
 | Variant | Block size | Output size | Typical use |
 |---|---|---|---|
-| SHA-256 | 64 B | 32 B | TLS 1.3 HKDF default, most signatures, checksums |
+| SHA-256 | 64 B | 32 B | TLS 1.3 HKDF default, most signatures, checksums, Rekor v1 entry IDs |
 | SHA-384 | 128 B | 48 B | `TLS_AES_256_GCM_SHA384` suite, ML-DSA-65 |
 | SHA-512 | 128 B | 64 B | Ed25519 internal hash, HKDF-SHA512, wide-output variants |
-| BLAKE3 | 64 B | 32 B (default) / arbitrary (XOF) | content addressing, IPFS CIDv1, sigstore Rekor, Merkle commitment, fast streaming |
+| BLAKE3 | 64 B | 32 B (default) / arbitrary (XOF) | content addressing, IPFS CIDv1, Merkle commitment, fast streaming |
 
 All variants are natively constant-time and route hot-path
 compression through `@intrinsic` so SIMD / hardware-acceleration
