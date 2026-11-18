@@ -57,6 +57,19 @@ public fn run(cmd: Text) -> ShellResult<ProcessExit>  using [ShellContext];
 | `sh_check(cmd)` | `ShellResult<Text>` | as `sh` but fail on non-zero exit code |
 | `run(cmd)` | `ShellResult<ProcessExit>` | run command, return full `ProcessExit` (exit code + stdout + stderr + duration) |
 
+A caller in another module can construct a `ShellError` variant or bind its
+named fields in a `match`. Every variant identifies the associated command
+in a public `command: Text` field.
+
+| Variant | Other public fields |
+| --- | --- |
+| `NonZeroExit` | `status: ExitStatus`, `stderr: Text` |
+| `SpawnFailed` | `reason: Text` |
+| `Timeout` | `after_ms: Int` |
+| `PermissionDenied` | `kind: Text` |
+| `ParseError` | `format: Text`, `cause: Text` |
+| `Cancelled` | `reason: Text` |
+
 Every executor takes the surrounding `ShellContext` via the
 context system — there is no global `cwd` or `env`; the context
 is explicit.
