@@ -357,15 +357,17 @@ patch releases.
 The shape every Rust / Python / JS developer recognises: rule code
 in brackets, file path with `--> `, the offending source line, a
 caret underline at the column the issue points to, and a help line
-when the rule provides a suggestion.
+when the rule provides a suggestion. For `Box::new(5)`, the allocation
+diagnostic appears at column 13. A second diagnostic points to the
+`::` separator at column 16.
 
 ```text
-error[deprecated-syntax]: Use 'Heap(x)' instead of 'Box.new(x)'
+error[deprecated-syntax]: Use 'Heap.new(x)' instead of 'Box::new(x)'
   --> src/main.vr:2:13
      |
- 2 |     let x = Box.new(5);
+ 2 |     let x = Box::new(5);
      |             ^^^
-   = help: Use 'Heap(x)' instead of 'Box.new(x)'
+   = help: Use 'Heap.new(x)' instead of 'Box::new(x)'
 ```
 
 Caret length walks through the identifier-like token starting at
@@ -383,7 +385,7 @@ for back-compat with existing scripts that grep its output.
 One issue per line. Every line carries `schema_version` so a
 consumer can assert it understands the shape before parsing fields.
 Adding new fields is non-breaking; renaming or removing fields
-bumps the version.
+bumps the version. The allocation diagnostic below is expanded for readability.
 
 ```json
 {
@@ -392,11 +394,11 @@ bumps the version.
   "rule": "deprecated-syntax",
   "level": "error",
   "file": "src/main.vr",
-  "line": 4,
+  "line": 2,
   "column": 13,
-  "message": "use `Heap(x)` instead of `Box.new(x)`",
-  "fixable": true,
-  "suggestion": "Heap(x)"
+  "message": "Use 'Heap.new(x)' instead of 'Box::new(x)'",
+  "fixable": false,
+  "suggestion": "Use 'Heap.new(x)' instead of 'Box::new(x)'"
 }
 ```
 
@@ -642,7 +644,8 @@ that single rule.
 | `strict` | Every error stays an error; **Safety** and **Verification** warnings are *promoted to errors*; everything else keeps its level. CI-grade. |
 | `relaxed` | Errors stay errors; warnings → info; info → hint. Useful as an IDE-only "suggestion mode" without breaking the build. |
 
-The full mapping for the 22 built-in rules:
+The table shows how the presets affect common rules. Use `verum lint --list-rules`
+for the full catalog.
 
 | Rule | category | default | minimal | recommended | strict | relaxed |
 |------|---------|---------|---------|------------|--------|---------|
@@ -652,7 +655,6 @@ The full mapping for the 22 built-in rules:
 | `empty-refinement-bound` | verification | error | error | error | error | error |
 | `unchecked-refinement` | verification | warn | off | warn | error | info |
 | `unused-import` | style | warn | off | warn | warn | info |
-| `unnecessary-heap` | performance | warn | off | warn | warn | info |
 | `missing-error-context` | safety | warn | off | warn | error | info |
 | `large-copy` | performance | warn | off | warn | warn | info |
 | `unused-result` | safety | warn | off | warn | error | info |

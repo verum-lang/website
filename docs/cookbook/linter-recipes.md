@@ -278,12 +278,9 @@ verum lint --fix                  # apply every fixable rule's suggestion
 verum lint --fix && git diff      # review the result
 ```
 
-Today the biggest beneficiary is `deprecated-syntax`:
-
-- `Box.new(x)` → `Heap(x)`
-- `Vec<T>` → `List<T>`
-- `String` → `Text`
-- `::` → `.`
+For example, `--fix` can replace `Vec<T>` with `List<T>`. For a Rust
+`Box::new(x)` call, the `deprecated-syntax` diagnostic suggests the
+manual edit `Heap.new(x)`.
 
 ## Suppressing one issue
 

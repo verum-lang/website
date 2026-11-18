@@ -148,7 +148,7 @@ Checked against `core/`, the same finding as
 |---|---|
 | `core.security.x509.parse.{parse_cert_chain_pem}` | no `parse.vr` module, no such function |
 | `core.security.x509.sign.{FileSigner}` | no `sign.vr` module, no such type |
-| `ServerOptions.from_cert(chain, Heap(signer))` | **exists** — `core/net/h3/server.vr:85` |
+| `ServerOptions.from_cert(chain, Heap.new(signer))` | **exists** — `core/net/h3/server.vr:85` |
 
 Load the certificate chain with `Certificate.from_pem_chain` from
 `core.security.x509.credential`. Its result is
@@ -190,7 +190,7 @@ pub async fn main() -> Result<(), H3ServerError> {
 
     // Compose options. Defaults are production-ready; override only
     // what we need.
-    let mut opts = ServerOptions.from_cert(chain, Heap(signer));
+    let mut opts = ServerOptions.from_cert(chain, Heap.new(signer));
     opts.alpn_prefs = [b"h3".to_list()];
     opts.idle_timeout = Duration.from_secs(120);
     opts.params.initial_max_streams_bidi = 1024_u64;

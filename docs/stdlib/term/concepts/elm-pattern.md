@@ -130,20 +130,21 @@ public type Subscription<Msg> is
     | Batch(List<Subscription<Msg>>);
 ```
 
-Typical patterns:
+For an animation tick every 60 ms, pass a callback of type `fn() -> Msg`
+to `interval(Duration.from_millis(60), on_tick)`.
+To combine a clock and a filesystem watcher, pass the watcher's owned stream to the subscription.
 
 ```verum
-// Fire a Tick every 60 ms for animations.
+fn clock_and_watcher<Msg>(
+    watcher: Heap<dyn Stream<Item = Msg>>,
+    on_clock: fn(Instant) -> Msg,
+) -> Subscription<Msg> {
+    sub_batch([
+        every(Duration.from_secs(1), on_clock),
+        sub_from_stream(watcher),
+    ])
+}
 ```
-
-| | |
-|---|---|
-| `interval(Duration.from_millis(60), \|\| Msg.AnimationTick)` |  |
-| `// Combine a clock and a filesystem watcher.` |  |
-| `sub_batch([` |  |
-| `every(Duration.from_secs(1), \|t\| Msg.Clock(t)),` |  |
-| `sub_from_stream(Heap(fs_watcher("./"))),` |  |
-| `])` |  |
 
 ## Execution model
 

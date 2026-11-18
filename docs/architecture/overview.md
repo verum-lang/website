@@ -272,9 +272,9 @@ inherits the parent's context stack by default, but explicit forward
 
 ### 5. No hidden allocation
 
-Every allocation is explicit: `Heap(x)`, `Shared.new(x)`, collections
-with a `with_capacity(n)` form, or the arena pool API. The compiler
-does not insert allocations behind the scenes.
+Use `Heap.new(value)` for a unique owner and `Shared.new(value)` for a
+reference-counted owner. Collections can reserve storage with
+`with_capacity(n)`. Arena pools expose their own allocation API.
 
 ### 6. Exhaustiveness is checked where it can be decided
 

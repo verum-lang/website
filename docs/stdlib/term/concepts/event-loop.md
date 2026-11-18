@@ -118,10 +118,13 @@ expose this.
 
 The default channel is unbounded — fast async producers can outrun the
 loop's drain. If this is a concern, wrap your producers in the
-`throttle`/`debounce` combinators from `core.async.timer`:
+`throttle`/`debounce` methods from `core.async.stream.StreamExt`:
 
 ```verum
-sub_from_stream(Heap(
-    raw_stream.throttle(Duration.from_millis(50))
-))
+let throttled = raw_stream.throttle(1, Duration.from_millis(50));
 ```
+
+`sub_from_stream` takes an owned `Heap<dyn Stream<Item = Msg>>`. Pass a stream
+that already has this type. For example, applying `Heap.new` to the throttled
+stream from `stream_once(7)` produces a heap containing its concrete type.
+Passing that value directly to `sub_from_stream` raises `E400`.

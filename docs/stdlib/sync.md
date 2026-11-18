@@ -80,8 +80,9 @@ assert_eq(o.name(), "Acquire");
 
 ### Atomic integer types
 
-`AtomicInt`, `AtomicU8`, `AtomicU16`, `AtomicU32`, `AtomicU64`, `AtomicBool`,
-`AtomicPtr<T>` — all expose the same shape:
+`AtomicInt`, `AtomicU8`, `AtomicU16`, `AtomicU32`, `AtomicU64` and
+`AtomicBool` expose operations on scalar values. The available
+operations depend on the value type.
 
 ```verum
 A.new(value) -> A
@@ -89,9 +90,6 @@ a.load(order) -> V
 a.store(value, order)
 a.swap(value, order) -> V
 a.compare_exchange(current, new, success_order, failure_order) -> Result<V, V>
-// One CAS, not two: there is no `_weak` variant that may fail
-// spuriously, so a retry loop around `compare_exchange` is retrying a
-// real conflict and nothing else.
 a.fetch_add(delta, order) -> V
 a.fetch_sub(delta, order) -> V
 a.fetch_and(mask, order)  / fetch_or  / fetch_xor       // bitwise
@@ -118,21 +116,24 @@ compiler_fence(order)     // prevents compiler reordering only
 | `AcqRel`  | read-modify-write that both acquires and releases |
 | `SeqCst`  | total order across all `SeqCst` ops (strongest; use when in doubt) |
 
-### Lazy-init idiom
+### Heap ownership and atomic pointers
+
+`AtomicPtr.null()` creates an empty address slot. `Heap.new(value)` creates
+an owner for the allocated value.
 
 ```verum
-let ptr: AtomicPtr<T> = AtomicPtr.new(null_ptr<T>());
-if ptr.load(MemoryOrdering.Acquire).is_null() {
-    let new_ptr = Heap(T.default());
-    match ptr.compare_exchange(
-        null_ptr<T>(), new_ptr,
-        MemoryOrdering.Release, MemoryOrdering.Relaxed
-    ) {
-        Result.Ok(_) => (),
-        Result.Err(_) => { /* someone beat us; drop new_ptr */ }
-    }
-}
+let slot: AtomicPtr<Int> = AtomicPtr.null();
+assert(slot.is_null());
+let owner: Heap<Int> = Heap.new(42);
+assert_eq(*owner, 42);
 ```
+
+`AtomicPtr.compare_exchange` takes an expected address and a replacement
+address, both of type `&unsafe T`. A successful exchange publishes the
+address. The caller must keep the allocation alive until all readers finish.
+Reclaiming an allocation through `Heap.from_raw(raw)` can fail in the
+interpreter with a null dereference in `AllocationHeader.load_generation`,
+even when `raw` comes directly from `Heap.new(42).into_raw()`.
 
 ---
 

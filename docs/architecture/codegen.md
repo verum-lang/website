@@ -75,8 +75,8 @@ separate [conversion with its own limits](/docs/language/types#returning-an-arra
 `runtime.rs` generates:
 - CBGR helper functions (fast-path open-coded inline; slow-path
   emitted as IR helpers in the same module).
-- Allocation entry points: every `Heap(...)` lowers to a wrapper
-  that calls `verum_os_alloc` / `verum_os_free`, themselves emitted
+- `Heap.new(value)` uses the heap allocator. Its OS allocation helpers are
+  `verum_os_alloc` and `verum_os_free`. Both are emitted
   by `platform_ir.rs` against `mmap` / `munmap` on Unix and
   `VirtualAlloc` / `VirtualFree` on Windows. These helpers implement
   the allocator's OS boundary; they do not establish the dependency

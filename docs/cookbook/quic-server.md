@@ -146,7 +146,7 @@ mount core.security.x509.sign.{FileSigner};
 
 let chain = parse_cert_chain_pem(&fs.read_text("/etc/letsencrypt/live/example.com/fullchain.pem").await?)?;
 let signer = FileSigner.from_pem_path("/etc/letsencrypt/live/example.com/privkey.pem").await?;
-let opts = QuicServerOptions.from_cert(chain, Heap(signer));
+let opts = QuicServerOptions.from_cert(chain, Heap.new(signer));
 ```
 
 :::danger These two mounts name modules that do not exist
@@ -156,7 +156,7 @@ Checked against `core/`:
 |---|---|
 | `core.security.x509.parse.{parse_cert_chain_pem}` | no `parse.vr` module, and no `parse_cert_chain_pem` anywhere |
 | `core.security.x509.sign.{FileSigner}` | no `sign.vr` module, and no `FileSigner` anywhere |
-| `ServerOptions.from_cert(chain, Heap(signer))` | **exists** — `core/net/h3/server.vr:85` |
+| `ServerOptions.from_cert(chain, Heap.new(signer))` | **exists** — `core/net/h3/server.vr:85` |
 
 `core.security.x509.credential.Certificate.from_pem_chain` returns
 `Result<List<Certificate>, CredentialError>`. It preserves the order of

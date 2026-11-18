@@ -156,8 +156,9 @@ They interoperate with C via `extern "C"`. Dereferencing requires
 ## Heap allocation
 
 ```verum
-let boxed: Heap<Tree> = Heap(Tree.Leaf);
-let shared: Shared<Config> = Shared(load_config());
+let leaf: Tree = Tree.Leaf(42);
+let boxed: Heap<Tree> = Heap.new(leaf);
+let shared: Shared<Config> = Shared.new(load_config());
 let cloned = shared.clone();   // bumps the refcount
 ```
 

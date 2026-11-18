@@ -21,7 +21,7 @@ a working guide; for the types themselves see [the Elm pattern](../concepts/elm-
 | One-shot timer → Msg after `d` | `tick(d, \|\| Msg.Timeout)` |
 | Periodic tick | `interval(d, \|\| Msg.Tick)` |
 | Tick with timestamp | `every(d, \|t\| Msg.Clock(t))` |
-| Receive from a long-lived stream | `sub_from_stream(Heap(stream))` |
+| Receive from an owned `Heap<dyn Stream<Item = Msg>>` | `sub_from_stream(stream)` |
 | Quit | `quit()` |
 
 All async work observes the app's global `CancellationToken` — when the
@@ -96,10 +96,13 @@ implement Model for ClockApp {
 ## Example: combining timer + stream
 
 ```verum
-fn subscriptions(&self) -> Subscription<Msg> {
+fn timer_and_stream<Msg>(
+    log_stream: Heap<dyn Stream<Item = Msg>>,
+    on_tick: fn() -> Msg,
+) -> Subscription<Msg> {
     sub_batch([
-        interval(Duration.from_millis(60), || Msg.AnimationTick),
-        sub_from_stream(Heap(self.log_stream.clone())),
+        interval(Duration.from_millis(60), on_tick),
+        sub_from_stream(log_stream),
     ])
 }
 ```
@@ -130,8 +133,10 @@ Two remedies:
 
 1. **Throttle / debounce at the source.**
    ```verum
-   sub_from_stream(Heap(raw.throttle(Duration.from_millis(50))))
+   let throttled = raw.throttle(1, Duration.from_millis(50));
    ```
+
+   For the stream type accepted by the subscription, see [Backpressure](../concepts/event-loop.md#backpressure).
 2. **Drop duplicates in `update`.** If the newest Msg supersedes older
    ones, just discard the stale state transition.
 

@@ -357,16 +357,6 @@ error: module `core.math.linalg` may not use context `Database`
 
 ## Performance
 
-### `unnecessary-heap` — *warn*
-
-Heap allocation for a small type (Int, Bool, Char, small record)
-that could live on the stack.
-
-```verum
-let n: Heap<Int> = Heap(42);    // fires — Int is 8 bytes
-let n: Int = 42;                // silenced
-```
-
 ### `large-copy` — *warn*
 
 A record ≥ 256 bytes (default) is passed by value rather than by
@@ -495,7 +485,7 @@ correct replacement:
 
 | Rust-ism | Verum |
 |---------|-------|
-| `Box.new(x)` | `Heap(x)` |
+| `Box::new(x)` | `Heap.new(x)` |
 | `Vec<T>` | `List<T>` |
 | `String` | `Text` |
 | `struct Name { … }` | `type Name is { … };` |
@@ -503,7 +493,8 @@ correct replacement:
 | `impl Trait for T` | `implement Trait for T` |
 | `::` path separator | `.` |
 
-This is the most-common autofix target with `verum lint --fix`.
+For `Box::new(x)`, apply the suggested change by hand. Other findings,
+such as `Vec<T>`, have edits that `verum lint --fix` can apply.
 
 ### `empty-match-arm` — *warn*
 
@@ -829,7 +820,6 @@ those tokens essentially never appear in safe code.
 | `empty-refinement-bound` | verification | error | **AST** (lint_engine.rs) |
 | `unchecked-refinement` | verification | warn | text-scan |
 | `unused-import` | style | warn | text-scan |
-| `unnecessary-heap` | performance | warn | text-scan + autofix |
 | `missing-error-context` | safety | warn | text-scan |
 | `large-copy` | performance | warn | text-scan |
 | `unused-result` | safety | warn | text-scan |

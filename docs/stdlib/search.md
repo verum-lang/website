@@ -72,9 +72,11 @@ public type SortDirection is Asc | Desc;
 public type SortSpec is { field: Text, direction: SortDirection };
 ```
 
-There is no `Neq` and no `Exists` — negate with `Not(Heap(Eq{..}))` —
-and the escape hatch is `RawFilter(Text)`, which hands a backend its own
-query language verbatim. `Not` wraps a `Heap`, not a `Box`.
+Given a `comparison: SearchFilter`, negate it with
+`SearchFilter.Not(Heap.new(comparison))`. For backend-specific predicates,
+`SearchFilter.RawFilter(text)` passes the expression through verbatim.
+Constructing `SearchFilter.Eq { field, value }` outside `core.search.types`
+can raise `E202` on the private `field` member.
 
 Highlighting is a list of field names on the query, not a pair of
 markup tags: the backend chooses its own delimiters, and the marked-up

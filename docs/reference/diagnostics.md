@@ -339,7 +339,9 @@ occurrence behind an allocation:
 ```verum
 type Tree is Leaf(Int) | Node { left: Heap<Tree>, right: Heap<Tree> };
 
-let t = Tree.Node { left: Heap(Tree.Leaf(1)), right: Heap(Tree.Leaf(2)) };
+let left: Tree = Tree.Leaf(1);
+let right: Tree = Tree.Leaf(2);
+let t = Tree.Node { left: Heap.new(left), right: Heap.new(right) };
 match t {
     Leaf(v)             => print(v),
     Node { left, right } => print(0),
