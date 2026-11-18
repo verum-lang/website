@@ -523,6 +523,12 @@ type affinity) → planner (search-space cost model) → codegen
 | TX | `BEGIN [DEFERRED \| IMMEDIATE]`, `COMMIT`, `ROLLBACK` |
 | Expressions | arithmetic, comparison, `IS NULL`, `IN (…)`, `CASE … WHEN`, built-in scalar fns |
 
+The native SQL parser accepts `ON CONFLICT … DO NOTHING` and
+`ON CONFLICT … DO UPDATE SET …` in an `INSERT`. It preserves the order of
+conflict clauses, their `WHERE` predicates, and expressions such as
+`excluded.name`. Executing either form through the native database returns
+a planning error before any rows change.
+
 Extended SQL features (recursive CTE, `WITHIN GROUP`, `OVER (…)`,
 FTS, RTree) are surfaced through the `core.database.sqlite.native`
 catalogue — the engine recognises the keyword shapes and returns a
