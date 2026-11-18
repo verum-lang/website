@@ -59,12 +59,18 @@ tests; differences are in failure-mode reporting and performance:
 
 |  | Interpreter (`--interp`) | AOT (`--aot`, default) |
 |--|--------------------------|------------------------|
-| How a test runs | compile file → VBC → `execute_function` in-process | compile file → native binary → spawn |
+| How a test runs | compile checked source → VBC → execute in-process | compile file → native binary → spawn |
 | Startup | ~0 ms | LLVM path + process spawn (~200 ms first time) |
 | Panic reporting | Verum `Panic` enum, full interpreter diagnostics | exit code + captured stdout/stderr |
 | `@property` | ✅ (the only tier that supports PBT — per-iteration argument injection requires in-process Value construction) | downgrades to interpreter automatically |
 | Coverage (`--coverage`) | n/a | LLVM profile instrumentation |
 | Typical use | fast local iteration, flaky-test reproduction | CI, release validation, coverage runs |
+
+`verum test --interp` type-checks the selected test file together with the
+cog root (`src/lib.vr` or `src/main.vr`, when present). A type mismatch
+points to the offending line in either file. A malformed root also stops the
+test before execution. Ignored tests selected with `--ignored` or
+`--include-ignored` go through the same check.
 
 The CLI flags are identical to `verum run`:
 
