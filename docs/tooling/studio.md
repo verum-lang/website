@@ -454,6 +454,21 @@ A background review request appears in the collaborator panel. Switch to its
 conversation to inspect and approve it. **Stop** interrupts the selected turn.
 These conversations belong to the current browser tab and provider session.
 
+Expand **Action order** in Collaborator to inspect the selected conversation.
+The host follows each review ID across interleaved calls. It checks that
+approval precedes dispatch and that the outcome belongs to the same tool,
+turn and review. Declining a request ends it before dispatch. A **checked**
+sequence can include a failed call or a refusal before dispatch. The host
+retains up to 128 steps per conversation. **Incomplete** identifies a pending
+decision, an unfinished call, omitted steps or a completed execution missing
+its receipt or review identity. **Violation** identifies the first conflicting
+observation.
+
+Authors and reviewers can request `verum_action_sequence` without arguments
+to inspect their own conversation. The returned snapshot excludes that
+in-progress read and names its review ID in `inspecting_review`. The
+operator's panel includes the read in the conversation's action order.
+
 From the architecture view, choose **Inspect document evidence** or the
 evidence button beside a declaration. The packet shows the exact source
 revision, compiler analysis scope, document diagnostic count and the selected
