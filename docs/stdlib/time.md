@@ -328,14 +328,14 @@ fn now_line(msg: Text, program_start: Instant) -> LogLine {
 mount core.time.rfc3339.{Rfc3339Time, parse, format_utc, format_with_offset};
 
 // Parse.
-let t = rfc3339.parse(&Text.from("2026-04-22T14:30:00.123Z"))?;
-// t.unix_seconds = 1777213800  (UTC)
-// t.nanos        = 123_000_000
-// t.offset_minutes = 0         (Z preserved)
+let t = parse(&Text.from("2026-04-22T14:30:00.123Z")).unwrap();
+assert_eq(t.unix_seconds, 1_776_868_200);
+assert_eq(t.nanos, 123_000_000);
+assert_eq(t.offset_minutes, 0);
 
 // Format.
-let s = rfc3339.format_utc(t.unix_seconds, t.nanos);
-let tz = rfc3339.format_with_offset(t.unix_seconds, 0, 180);  // +03:00
+let s = format_utc(t.unix_seconds, t.nanos);
+let tz = format_with_offset(t.unix_seconds, 0, 180);  // +03:00
 ```
 
 Full RFC 3339 grammar with Howard Hinnant civil-from-days date
