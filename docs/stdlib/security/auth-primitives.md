@@ -380,6 +380,12 @@ let ok = merkle.verify_inclusion_proof(
 );
 ```
 
+To transmit a proof, call `proof.into_siblings()`. The result contains the
+32-byte SHA-256 sibling hashes in leaf-to-root order. Reconstruct the proof
+with `InclusionProof.from_siblings(siblings)` and verify it against the
+authenticated root, tree size, leaf index and original leaf bytes. An
+extra or missing sibling makes verification fail.
+
 ### Domain-separated hashing
 
 ```
