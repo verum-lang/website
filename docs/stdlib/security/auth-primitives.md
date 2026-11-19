@@ -409,6 +409,30 @@ promoted unchanged to the next level — matches RFC 6962 and
 avoids the Bitcoin-family CVE-2012-2459 duplication collision
 where two distinct trees could hash to the same root.
 
+## Sigstore responses
+
+`core.security.sigstore.fulcio.parse_signing_cert_response` takes a byte
+slice containing a Fulcio v2 response. It accepts one embedded or detached
+SCT variant and returns each PEM certificate as DER, in the order supplied.
+The detached variant also returns the decoded `signedCertificateTimestamp`
+bytes in `scts_raw`. Embedded timestamps stay in the certificate. The parser
+checks the 256 KiB limit, UTF-8, duplicate JSON keys and the label and number
+of PEM blocks in each array element. A `P256PublicKey` supplies its SEC 1 encoding through
+`into_bytes()`. Fulcio public-key and proof-of-possession helpers return a
+`Result` so callers can propagate a P-256 key operation failure.
+
+`core.security.sigstore.rekor.parse_log_entry_response` takes a byte list
+containing a single Rekor v1 entry. It checks the UUID against the exact
+decoded body and retains the original Base64 body and signed entry timestamp.
+It decodes hashedrekord 0.0.1, intoto 0.0.2 and dsse 0.0.1. Other kinds
+and versions carry their original JSON in `EntryBody.Raw`. The parsed digest
+provides its algorithm and hexadecimal string through `algorithm()` and `hex()`.
+
+`core.security.sigstore.rekor.verify_inclusion_proof` checks membership at
+the proof's shard-local index. The entry also carries its signed virtual
+log index. Authenticate the checkpoint and the SET to use the result as
+signed log evidence.
+
 ## Further reading
 
 - [`hash`](/docs/stdlib/hash) — underlying SHA / CRC /
