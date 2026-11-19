@@ -10,6 +10,11 @@ use Rust `std::net` and libc; generated AOT networking must obey the strict
 no-libc target boundary. Both paths must implement the same API semantics.
 See the [host and AOT dependency requirements](/docs/architecture/no-libc-architecture).
 
+`core.net.url.Url.parse` parses a URL into its components. The `host()`
+method returns the host from its authority. For a URL such as
+`https://user@example.org:443/path`, the returned host is `example.org`.
+A URL without an authority returns `None`.
+
 ## See also
 
 - **[io](/docs/stdlib/io)** — `Read`/`Write`/`AsyncRead`/`AsyncWrite` protocols.

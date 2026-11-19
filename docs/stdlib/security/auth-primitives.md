@@ -433,6 +433,26 @@ the proof's shard-local index. The entry also carries its signed virtual
 log index. Authenticate the checkpoint and the SET to use the result as
 signed log evidence.
 
+`TrustedCheckpoint.new(log_id_hex, first_log_index, tree_size, root_hash)`
+constructs a Rekor checkpoint from authenticated shard metadata. An unsharded
+log starts at zero. A proof at position 2 in a shard starting at 1000 must
+accompany a signed entry at index 1002. The verifier requires the same log,
+tree size and root, verifies the signed entry timestamp, and recomputes the
+Merkle path. Invalid hashes and unrepresentable index ranges return `None`.
+
+`IdentityMatcher.matches(subject)` tests an exact subject, a glob or a domain.
+A `?` in a glob matches one Unicode scalar. A domain matches the host of an
+HTTP or HTTPS subject URI, or the domain of an email subject. URL user
+information, paths, queries and fragments do not supply the host. Fulcio's
+current OIDC issuer extension encodes one DER UTF8String. When a certificate
+also carries the legacy issuer extension, their text must agree.
+
+Create the verifier inputs with `ExpectedIdentity.new(issuer, matcher)` and
+`SigstoreTrustRoot.new(fulcio_store, rekor_instances, checkpoints, ct_log_keys)`.
+A `RekorClientConfig.new(base_url, public_key, log_id_hex)` takes the P-256
+key and log identifier from the caller's trusted metadata and checks the
+32-byte identifier encoding. The log ID and SET use the exact recorded bytes.
+
 ## Further reading
 
 - [`hash`](/docs/stdlib/hash) — underlying SHA / CRC /

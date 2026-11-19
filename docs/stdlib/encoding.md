@@ -184,6 +184,11 @@ Errors (`VarintErrorKind`):
 
 ## `jcs` — JSON Canonicalization Scheme (RFC 8785)
 
+`canonicalize_str` requires unique JSON member names. A repeated key is
+rejected even when one spelling uses a Unicode escape. Canonical objects
+sort their member names by UTF-16 code units, including nested objects.
+
+
 ```verum
 mount core.encoding.jcs.{canonicalize_value, canonicalize_str};
 
