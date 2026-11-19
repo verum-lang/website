@@ -215,6 +215,10 @@ let ys: &[Int]       = &xs[..];                // slice (length-carrying referen
 `[T; N]` is a **fixed-size** type: `N` is part of it, so `xs.len()` is a
 compile-time constant and cannot change under a binding.
 
+A parameter of type `[T; _]` leaves the length unspecified and retains the
+element type `T`. With `pairs: &[(Int, Bool); _]`, a `for pair in pairs`
+loop reads an `Int` from `pair.0` and a `Bool` from `pair.1`.
+
 A reference to an array **unsizes to a slice**. All four spellings below
 produce the same length-carrying reference, so a function that takes
 `&[T]` accepts an array directly:
