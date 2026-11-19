@@ -460,6 +460,20 @@ returns the complete DER-encoded TBSCertificate that the issuer signed, and
 unused-bit count. Each slice borrows its certificate. Verifiers can compare
 or hash the original bytes without re-encoding the certificate.
 
+`validate_chain` takes the end-entity certificate first, followed by any
+intermediates and optionally the trust anchor. An empty path or a path
+containing only the trusted anchor returns `ChainError.EmptyChain`.
+`TrustStore.contains` compares the encoded subject name and public key.
+An unknown issuer, a leaf before its validity window and an expired leaf
+produce distinct errors.
+
+DNS name constraints use the permitted and excluded `GeneralSubtrees`
+fields in the certificate. Matching is ASCII case-insensitive and respects
+label boundaries. An excluded subtree also excludes its descendants.
+Ed25519 certificate authentication requires a registered
+`verum.ed25519.verify` operation. The interpreter traps when verification
+reaches that operation in a build without it.
+
 ## Further reading
 
 - [`hash`](/docs/stdlib/hash) — underlying SHA / CRC /
