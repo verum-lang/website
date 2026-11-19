@@ -50,63 +50,31 @@ wire-mirror implementations:
 
 ## Typed session flow
 
-The client session carries its phase as a type parameter. The
-compiler enforces that `write`/`read` are only callable on
-`TlsClient<Established>`.
+Build a client configuration with an application trust store, a fresh
+32-byte CSPRNG value for ClientHello.random, and the groups, cipher suites,
+signature schemes and ALPN protocols to offer.
 
 ```verum
-mount core.net.tls13.session.{TlsClient, Progress};
-mount core.net.tls13.handshake.{ClientConfig};
-mount core.net.tls13.cipher_suite.{CipherSuite};
-mount core.net.tls13.named_group.{NamedGroup};
-mount core.net.tls13.sig_scheme.{SignatureScheme};
-mount core.security.x509.{TrustStore};
+mount core.net.tls13.handshake.client_sm.Tls13ClientConfig;
+mount core.net.tls13.cipher_suite.CipherSuite;
+mount core.net.tls13.named_group.NamedGroup;
+mount core.net.tls13.sig_scheme.SignatureScheme;
+mount core.net.tls13.error.TlsError;
+mount core.security.x509.TrustStore;
 
-async fn tls_handshake(transport: &mut TcpStream)
-    -> Result<TlsClient<Established>, TlsError>
-{
-    let cfg = ClientConfig {
-        server_name:       "example.test",
-        alpn:              [b"h3".to_list()],
-        trust:             TrustStore.system()?,
-        groups:            [NamedGroup.X25519],
-        suites:            [CipherSuite.TlsAes128GcmSha256],
-        sig_schemes:       SignatureScheme.default_offer_list(),
-        verify_hostname:   true,
-        random:            csprng_32()?,
-        key_shares:        [],
-    };
-
-    // Start handshake — get the ClientHello to ship.
-    let (mut client, first_wire) = TlsClient.new(cfg)?;
-    transport.write_all(first_wire.as_slice()).await?;
-
-    // Drive to Established.
-    loop {
-        // `read_record` is YOURS to write — no transport in `core/`
-        // frames TLS records for you. Read the 5-byte record header,
-        // then its length. For handshake messages specifically,
-        // `core.net.tls13.record.fragment.HandshakeReassembler`
-        // (`push` / `take_next` / `buffered`) does the reassembly once
-        // the records are unwrapped.
-        let inbound = transport.read_record().await?;
-        match client.progress(inbound.as_slice())? {
-            Progress.Done(established) => return Ok(established),
-            Progress.Continue(next) => {
-                client = next;
-                if let Some(out) = client.drain_outbound() {
-                    transport.write_all(out.as_slice()).await?;
-                }
-            }
-        }
-    }
+fn client_config(name: Text, trust: TrustStore, random: [Byte; 32])
+    -> Result<Tls13ClientConfig, TlsError> {
+    Tls13ClientConfig.new(name, trust, random, [NamedGroup.X25519],
+        [CipherSuite.TlsAes128GcmSha256], [SignatureScheme.Ed25519Scheme], [])
 }
 ```
 
-The returned `TlsClient<Established>` exposes `write(&mut self, buf)`
-and `read(&mut self, buf)` — neither method exists on
-`TlsClient<Handshaking>`, so the compile-time proof "session in
-handshake cannot emit application data" is free.
+`TlsClient.new(config)` starts the handshake and returns the handshaking
+session and its outbound ClientHello bytes. `progress` accepts one decoded
+record's handshake message. `Progress.Continue` carries the next session,
+while `Progress.Done` carries an established session with `write` and
+`recv`. The X25519 and Ed25519 runtime primitives required by this
+configuration are unavailable.
 
 ## Key schedule (RFC 8446 §7.1)
 

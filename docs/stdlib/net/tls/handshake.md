@@ -6,13 +6,13 @@ description: Typed-state client and server handshake state machines, message lay
 
 # TLS 1.3 handshake — RFC 8446 §4
 
-`core.net.tls13.handshake` implements the full 1-RTT (and resumption +
-0-RTT) handshake with *typed* state transitions — every state boundary
-is a distinct type, and illegal transitions don't compile.
+`core.net.tls13.handshake` defines the messages and states of a TLS 1.3
+handshake. The client consumes each decoded handshake message through
+`ClientSm.on_handshake` and returns the next state or a TLS error.
 
 ## Typed state machine
 
-The client machine progresses through these six states:
+The client state carries the data needed for the next message.
 
 ```verum
 // Every arm carries an `Sm` suffix — the bare names are the state
@@ -29,9 +29,12 @@ public type ClientSm is
     | ClosedSm;
 ```
 
-Each `recv_*` method returns the *next* state value. The compiler
-rejects `ws.recv_server_hello(...)` on a `WaitFinished` — it's a
-type error, not a runtime check.
+`ClientSm.start()` obtains ephemeral keypairs from `LocalDhePool`.
+An application with its own source of ephemeral keys can pass a `DhePool`
+to `start_with_key_pool`. `DheKeyPair.from_x25519_secret` derives the
+public half from a fresh caller-provided private key. The client sends
+each public share and keeps the matching private half for ServerHello.
+The current runtime lacks X25519 scalar multiplication.
 
 Server machine mirrors the transitions: `Start → WaitClientHello →
 AfterServerHello → AfterEncryptedExtensions → AfterCertificate →
@@ -141,6 +144,17 @@ beyond the standard 4-byte handshake wrapper.
 See [`finished_mac`](#references) and [`finished_encode_kat`](#references).
 
 ## CertificateVerify (§4.4.3)
+
+After a server Certificate message, `WaitCertVerify.received_certificate()`
+borrows the parsed leaf and `received_chain_der()` borrows the original DER
+entries in wire order. At this stage the peer has presented these bytes.
+Authenticating the peer still requires CertificateVerify, trust-chain and
+hostname checks, and Finished verification. `StepOutput.is_connected()`
+reports whether a step produced an established connection.
+
+To encode a server Certificate message, pass DER entries in their intended
+order to `CertificateMessage.server_chain`. The encoder emits an empty
+request context and empty per-entry extension lists.
 
 The signature is computed over:
 
