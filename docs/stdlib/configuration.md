@@ -20,7 +20,7 @@ merging, and interpolating configuration in any supported format.
 ├──────────────────────────────────────────────────────────┤
 │ Layer 2 — format protocol + registry, error              │
 ├──────────────────────────────────────────────────────────┤
-│ Layer 1 — format adapters (toml, yaml, ini, ...)         │
+│ Layer 1 — format adapters (TOML and JSON)         │
 ├──────────────────────────────────────────────────────────┤
 │ Layer 0 — value (ConfigValue ADT — categorical hub)      │
 └──────────────────────────────────────────────────────────┘
@@ -42,7 +42,8 @@ every registered format with the same call-site shape.
 | `format.vr` | `ConfigFormat`, options, capabilities and format registry |
 | `convert.vr` | `ConfigValue ↔ Verum types` conversion |
 | `error.vr` | `ConfigError` taxonomy |
-| `toml.vr` | TOML adapter (Cargo / pyproject / etc. ergonomics) |
+| `toml.vr` | TOML parser, writer and configuration adapter |
+| `json.vr` | JSON adapter built on `core.encoding.json` |
 
 ## ConfigValue — the categorical hub
 
@@ -67,10 +68,7 @@ public type ConfigValue is
     | ConfigTagged(Text, Heap<ConfigValue>);
 ```
 
-Every supported format (TOML, YAML, JSON, INI, env, …) parses
-into `ConfigValue` and serialises from `ConfigValue`. Cross-format
-conversion is then free composition: parse one format to
-`ConfigValue`, serialise back to another.
+Adapters parse source text into `ConfigValue` and serialize supported values back to text. A caller can pass the value produced by one adapter to another.
 
 ## Format protocol and options
 
@@ -97,6 +95,14 @@ The TOML adapter reports `has_heterogeneous_arrays` as `true`. For example,
 `parse_table` reads `items = [1, true, "two"]` as an integer, a boolean and
 a string in that order. TOML tables use `Map`, so `preserves_key_order` is
 `false`.
+
+The TOML writer emits table names and keys in sorted order and preserves the
+order of array entries, including arrays of tables.
+
+The JSON adapter preserves integers, floating-point values, strings, booleans,
+null, arrays and objects. Its writer returns `InvalidNumber` for non-finite
+floats and `UnsupportedFeature` for values such as bytes, dates and durations.
+A malformed document carries the JSON parser's line, column and byte offset.
 
 ## Typed `Configuration<T>`
 
@@ -195,31 +201,29 @@ env map.
 | File | Status |
 |---|---|
 | `mod.vr` | **undocumented** — full load/save surface — no conformance suite yet |
-| `value.vr` | **unverified** — 8-variant ADT — [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) |
+| `value.vr` | Fourteen value variants — [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) |
 | `format.vr` | Options and capability fields have executable coverage. Registry lifetime and initialization remain under validation. [Format tests](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) |
 | `convert.vr` | **unverified** — ConfigValue ↔ T (incl. refinement preservation) — [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) |
 | `error.vr` | **regression-only** — full taxonomy — [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) |
-| `toml.vr` | **undocumented** — parse/serialise round-trip — no conformance suite yet |
-
-YAML / JSON / INI / env-var adapters are tracked as future work.
-The `ConfigFormat` protocol's open-registry design means landing a new
-adapter is purely additive — zero upstream code change.
+| `toml.vr` | Nested tables, arrays of tables, ordered writes, typed errors and round trips. [TOML tests](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) |
+| `json.vr` | Nested object round trips, identifier, error coordinates and unsupported option handling. [JSON tests](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) |
 
 ## Composition example
 
-The top-level `load_text` / `dump_text` functions in `mod.vr` take text
-and a `FormatId`, such as `format_id_toml()` or `format_id_yaml()` from
-`core/configuration/error.vr`. Read file contents separately:
+This function converts a TOML document containing JSON-compatible values.
+For example, `answer = 42` produces `{"answer":42}`. The caller receives
+the parsing or serialization error if either operation fails.
 
 ```verum
-mount core.configuration.{load_text, dump_text};
-mount core.configuration.error.{format_id_toml, format_id_yaml};
-mount core.io.fs;
+mount core.configuration.error.ConfigError;
+mount core.configuration.format.ConfigFormat;
+mount core.configuration.json.json_format;
+mount core.configuration.toml.toml_format;
 
-// Load TOML, save the same data as YAML.
-let toml_text = fs.read_to_string(&path)?;
-let cfg  = load_text(&toml_text, &format_id_toml())?;
-let yaml = dump_text(&cfg, &format_id_yaml())?;
+fn toml_to_json(source: &Text) -> Result<Text, ConfigError> {
+    let value = toml_format().parse(source)?;
+    json_format().stringify(&value)
+}
 ```
 
 For bulk environment enumeration: unlike the JSON case on
