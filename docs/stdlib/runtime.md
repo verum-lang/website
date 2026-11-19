@@ -429,6 +429,13 @@ public type CircuitBreakerError<E> is
     | Failed(E);               // the call ran and failed, carrying E
 ```
 
+`execute_with_retry` takes a mutable policy and a zero-argument function. Each
+attempt calls that function to create a fresh future with `Output = Result<T, E>`.
+`execute_with_circuit_breaker` takes a shared breaker and the same kind of
+function. An open breaker returns `CircuitBreakerError.Open` before invoking
+the function. A failed call returns `CircuitBreakerError.Failed(error)`, even
+when the configured predicate excludes that error from the failure counter.
+
 ### The inline variants
 
 `InlineCircuitBreaker` and `InlineRetryPolicy` are stored by value to

@@ -185,12 +185,20 @@ blocking one, or a batch you count yourself.
 
 ## Retries
 
+Pass the policy by mutable reference and supply a function that creates one future per attempt. The future returns the value or error of that attempt.
+
 ```verum
-let cfg = RetryConfig {
-    attempts: 3,
-    backoff:  Backoff.Exponential(100.ms),
-};
-execute_with_retry(cfg, || fetch()).await
+mount core.async.future.{ready, ReadyFuture};
+mount core.base.result.Result;
+mount core.runtime.recovery.{execute_with_retry, RecoveryRetryPolicy};
+
+fn read_value() -> ReadyFuture<Result<Int, Text>> {
+    ready(Result.Ok(73))
+}
+
+async fn read_with_retry(policy: &mut RecoveryRetryPolicy) -> Result<Int, Text> {
+    execute_with_retry(policy, read_value).await
+}
 ```
 
 ## `panic` and `assert`
