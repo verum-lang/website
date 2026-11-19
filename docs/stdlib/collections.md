@@ -479,6 +479,9 @@ occ.remove_entry() -> (K, V)
 `keys()` and `values()` return iterators. Call `next()` to advance them;
 exhaustion returns `Maybe.None`. `keys_list()` and `values_list()` collect
 owned values into lists and require `Clone` for the corresponding item type.
+For a key or value iterator, `len()` counts the entries still available.
+A successful `next()` reduces this count by one. An iterator over an empty map
+has length zero.
 These operations have interpreter coverage for populated and empty maps.
 
 This complete example sorts collected keys to obtain a predictable order:
