@@ -453,6 +453,13 @@ A `RekorClientConfig.new(base_url, public_key, log_id_hex)` takes the P-256
 key and log identifier from the caller's trusted metadata and checks the
 32-byte identifier encoding. The log ID and SET use the exact recorded bytes.
 
+A parsed `X509Certificate` exposes the original bytes through immutable
+slices. `der_bytes()` returns the entire certificate, `tbs_der_bytes()`
+returns the complete DER-encoded TBSCertificate that the issuer signed, and
+`signature_bytes()` returns the signature octets after the BIT STRING's
+unused-bit count. Each slice borrows its certificate. Verifiers can compare
+or hash the original bytes without re-encoding the certificate.
+
 ## Further reading
 
 - [`hash`](/docs/stdlib/hash) — underlying SHA / CRC /
