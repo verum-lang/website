@@ -211,6 +211,13 @@ is separate from the `Copy` protocol and from affine or linear resource
 transfer; absence of `Copy` does not mean every assignment or argument
 automatically moves ownership.
 
+Assigning through a mutable reference replaces the value in the caller's
+slot. In `*slot = next`, the replacement becomes visible before the old
+owner's destructor runs. The new owner is destroyed when its own lifetime
+ends. This also applies when another function forwards the reference.
+Overwriting a live linear value would lose its outstanding obligation, so
+the checker rejects that assignment, including through a field.
+
 An explicit `.clone()` follows the selected type's clone contract.
 For an ordinary record with no declared clone method, the checker inspects its
 field types before allowing the VM to copy the outer record. An exclusive
