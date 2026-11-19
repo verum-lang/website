@@ -698,8 +698,15 @@ HNSWIndex.new(dim, m, ef_construction)
 TextChunker.new(chunk_size, overlap)
 BM25Index.new()
 HybridRetriever.new(dense_store, sparse_index)   // dense_weight defaults to 0.5
-RAGPipeline.new(retriever, llm, prompt_template)
+RAGPipeline.new(embedder, generator, vector_store)
 ```
+
+`TextChunker.chunk_with_metadata(&text, &metadata)` returns a list of documents.
+Each document owns a metadata map with the supplied entries, the zero-based
+`chunk_index`, and the `total_chunks` count. A text `source` supplies the document
+ID prefix. For example, a source of `manual` gives `manual_0` and `manual_1`.
+A missing source or a source of another type gives the prefix `doc`.
+The input map keeps its original contents.
 
 ---
 
