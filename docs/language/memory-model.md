@@ -55,6 +55,12 @@ fn main() -> Int {
 }
 ```
 
+An owned field declared as `P.Output` takes its copy and cleanup rules from
+the implementation selected for `P`. If `Output` is a record, its fields get
+independent storage when the enclosing value is copied. If `Output` is affine,
+the enclosing value also requires a transfer. Missing or ambiguous associated
+type information prevents the runtime from authorizing a copy.
+
 A reference field or shared handle keeps its explicit sharing boundary.
 Copying an arbitrary object graph is therefore not a deeply isolated snapshot.
 The runtime rejects cycles through owned storage and enforces work and
