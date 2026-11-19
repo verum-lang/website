@@ -45,6 +45,12 @@ analysis can select the checked tier for its uses and eliminate runtime
 validation. Promotion is a compile-time decision based on the actual
 reference flow; a short example alone is not proof of promotion.
 
+A by-value record can hold a mutable reference. For example, if the
+record field `entry.current` has type `&mut Cell`, a method taking
+`self` can assign to `self.current.value`. Replacing the reference in
+`self.current` requires mutable access to the record. Borrowing the
+record through `&Entry` grants read access along that path.
+
 ## Tier 1 — `&checked T` (zero-cost)
 
 A raw 8-byte pointer with a **compile-time proof** that the pointer is
