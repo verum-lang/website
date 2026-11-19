@@ -248,6 +248,8 @@ if let Expr.Symbol(op) = &head
 }
 ```
 
+A `ref` binding borrows the selected payload for use in the successful branch. Use `ref mut` when the subject permits writes. Each guard in a chain sees the bindings from the preceding successful guards. If a guard fails, execution enters `else` with the outer bindings and any moves already performed while evaluating the guards.
+
 ## Step 8 — `let else` for refutable bindings
 
 When a pattern **must** match or the function cannot proceed:
