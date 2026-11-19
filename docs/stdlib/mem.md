@@ -368,9 +368,9 @@ Implements `Display` (routes via `.message()`), `Debug`, and `Eq`
 
 ```verum
 fn cbgr_alloc(size: Int, align: Int)
-    -> Result<(&unsafe Byte, UInt32, UInt16), AllocError>
+    -> Result<(&unsafe mut Byte, UInt32, UInt16), AllocError>
 fn cbgr_alloc_zeroed(size: Int, align: Int)
-    -> Result<(&unsafe Byte, UInt32, UInt16), AllocError>
+    -> Result<(&unsafe mut Byte, UInt32, UInt16), AllocError>
 fn cbgr_dealloc(ptr: &unsafe Byte) -> Result<(), AllocError>
 fn cbgr_realloc(ptr: &unsafe Byte, old_size: Int, new_size: Int, align: Int)
     -> Result<(&unsafe Byte, UInt32, UInt16), AllocError>
