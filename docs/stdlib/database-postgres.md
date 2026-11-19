@@ -358,6 +358,8 @@ high-level operation surfaces a unified
 `ErrorResponse` → `DbError` translation (preserves SQLSTATE class
 + severity + message).
 
+The migration runner returns the original `DbError` when a step fails and cleanup succeeds. If recording the failure, rolling back an earlier step, or releasing the lock also fails, the runner returns an adapter error with code `migration_cleanup_failed`. Its message preserves both causes and names the cleanup phase. The combined error reports `false` from `is_retryable()`.
+
 ## Typed row façade — `core.database.postgres.row.Row`
 
 `Row` is a column-name-keyed view over the wire-level
