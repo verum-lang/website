@@ -379,6 +379,13 @@ Use `position()` to observe the reader's current byte offset.
 A parser in another module can construct a `DerError` record with `kind`,
 `position` and `message`, and read these fields when a decoder returns an error.
 
+`read_utc_time()` and `read_generalized_time()` check the Gregorian date,
+time of day and final UTC marker. A parsed `DerTime` exposes
+`unix_seconds()`. UTCTime years 50 through 99 refer to 1950–1999,
+and years 00 through 49 refer to 2000–2049. Dates before 1970 produce
+negative Unix timestamps. X.509 callers can use `CertValidity.unix_bounds()`
+to read both inclusive endpoints.
+
 ## Example — JSON round-trip
 
 ```verum
