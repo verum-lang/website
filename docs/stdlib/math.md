@@ -310,6 +310,9 @@ inverse(A) -> Maybe<Matrix<T>>
 solve(A, b) -> Maybe<Vector<T>>           // Ax = b
 ```
 
+`EigenDecomposition<T>.into_eigenvalues()` consumes the decomposition and
+returns its eigenvalues as a `List<T>` in their stored order.
+
 ---
 
 ## Layer 3 — Numerical analysis & random
