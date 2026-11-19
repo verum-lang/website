@@ -386,6 +386,11 @@ and years 00 through 49 refer to 2000–2049. Dates before 1970 produce
 negative Unix timestamps. X.509 callers can use `CertValidity.unix_bounds()`
 to read both inclusive endpoints.
 
+`DerReader.skip_element()` consumes one complete tag, length and payload.
+A truncated element returns a `DerError`. A decoded `BitString` has an
+`into_parts()` method that returns its bytes and the number of unused bits
+in the last byte.
+
 ## Example — JSON round-trip
 
 ```verum
