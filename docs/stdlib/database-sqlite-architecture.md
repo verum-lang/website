@@ -326,6 +326,16 @@ codegen**.
 | `compile.vr` | Top-level pipeline driver — `compile(sql) → Result<Program, CompileError>` |
 | `mod.vr` | Public re-exports |
 
+The `planner_cost` API accepts observations for individual columns. Create
+a `TableStats` with `table_stats_default(table_name, row_count)`, then call
+`record_column_distribution(column_name, distinct, null_rows)`. Both counts
+must be nonnegative. The NULL count can reach the table's row count, and the
+distinct count can reach the number of non-NULL rows. Invalid counts return
+`false` and preserve the previous measurements. Equality estimates use the
+reciprocal of a positive distinct count. A missing or zero distinct count
+uses the default estimate of 0.1. The SQL compiler currently creates an
+empty statistics catalogue for each compilation.
+
 **Upward boundary.**  `Program` (a complete VDBE program) plus
 `CompileError` (structured diagnostics).
 
