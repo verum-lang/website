@@ -49,7 +49,7 @@ is not a native-parity guarantee. Status names follow the
 |---|---|---|
 | `atomic.vr`    | **stable** | [core-tests/sync/atomic](https://github.com/verum-lang/verum/tree/main/core-tests/sync/atomic) — 8 unit + 14 property + 10 regression. MemoryOrdering 5-variant pairwise disjointness + `name()` canonical-token injectivity + Eq laws. AtomicInt/AtomicBool single-threaded load/store/fetch_add round-trip in regression suite. Live atomic contention deferred to vcs/specs/L2-standard/sync/atomic/. |
 | `mutex.vr` | **partial** | [core-tests/sync/mutex](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mutex) — construction and poison-state checks do not establish guard lifetime. See the backend limitations below. |
-| `rwlock.vr`    | **stable** | [core-tests/sync/rwlock](https://github.com/verum-lang/verum/tree/main/core-tests/sync/rwlock) — 14 unit + 10 property + 4 regression. RwLock.new + poison protocol + re-exported error types (LockResult / TryLockResult / PoisonError / TryLockError) destructure round-trip + multi-instance independence matrix. Writer-preference fairness pinned by data-shape; live verification at L2. |
+| `rwlock.vr` | **partial** | The source defines writer preference, poison recovery and separate wait queues. Concurrent guard handoff still needs end-to-end runtime validation. [RwLock audit](https://github.com/verum-lang/verum/tree/main/core-tests/sync/rwlock) |
 | `semaphore.vr` | **stable** | [core-tests/sync/semaphore](https://github.com/verum-lang/verum/tree/main/core-tests/sync/semaphore) — 15 unit + 8 property + 4 regression. try_acquire / release / try_acquire_many / release_many full sequential cycle. add_permits dual-bump (capacity AND availability) + forget_permit asymmetric shrink + binary() ≡ new(1) pinned in regression. Live contention at L2. |
 | `condvar.vr` | **partial** | The public API supports predicate waits, timeouts and guard recovery. Blocking delivery has interpreter and native limitations described below. [Condition variable](#condvar--condition-variable) |
 | `barrier.vr`   | **stable** | [core-tests/sync/barrier](https://github.com/verum-lang/verum/tree/main/core-tests/sync/barrier) — 21 unit + 8 property + 8 regression, of which 15 @ignore'd (audit § 3.1 secondary — same Tier-0 futex FFI symbol gap; Phaser.register/terminate and CountDownLatch.count_down-to-zero touch futex_wait/wake).  Live path (Barrier.new + accessors + BarrierWaitResult shape + Default + Phaser.new + atomic accessors + CountDownLatch.new + zero-counter drained-immediate fast-path) all GREEN.  Live multi-thread rendezvous + futex paths at L2. |
@@ -196,12 +196,9 @@ rw.is_poisoned() / rw.poison() / rw.clear_poison()
 rw.get_mut() / rw.into_inner()
 ```
 
-- Multiple concurrent readers, OR one writer.
-- **Writer-preferred fairness**: when at least one writer is queued
-  (`writers_waiting > 0`), incoming readers step aside and sleep so the
-  queued writer can drain the reader pile. Bounded writer wait-time at the
-  cost of mild reader latency under sustained writer pressure. See
-  `core/sync/rwlock.vr:57-67`.
+Multiple readers can hold the lock together. A writer needs exclusive access. Once a reader observes a queued writer, it waits until it can acquire a guard without delaying that writer. The last reader wakes one waiting writer. A writer releases the lock and signals both queues so that eligible readers can proceed together. Scheduling determines how long an individual writer waits.
+
+A successful acquisition returns a guard. A poisoned acquisition returns an error containing the guard. Use `into_inner()` on the poison error to inspect or repair the protected value. `try_read()` and `try_write()` return `WouldBlock` on contention. [RwLock implementation](https://github.com/verum-lang/verum/blob/main/core/sync/rwlock.vr)
 
 ---
 
