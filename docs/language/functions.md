@@ -64,6 +64,12 @@ Default argument expressions and `requires`/`ensures` clauses also contribute
 to the checked function bound. Unknown operations in these expressions remain
 unknown through forwarding wrappers.
 
+A recursive function can satisfy a synchronous callback requirement when the
+compiler can follow every reachable call and rule out suspension. This also
+applies to mutually recursive functions in different modules. A reachable
+asynchronous or unresolved call leaves the bound open. A synchronous recursive
+function can still run indefinitely.
+
 Call requirements come from the selected callable's type. A known body
 footprint or a declared restriction can establish the required property;
 missing information cannot establish purity. In particular, neither
