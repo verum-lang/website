@@ -192,35 +192,28 @@ yours to guarantee.
 
 ## Associated-type projections — `Self.Item`
 
-When a protocol declares an associated type, you can project
-through it from inside any signature on the same protocol or
-implementation:
+An associated type belongs to the protocol that declares it. In this
+example, `Samples` declares `Item`. Its child `Readable` uses that same
+type as the result of `read`.
 
 ```verum
-type IntoIter is protocol {
-    type Item;
-    type Iter;
-    fn into_iter(self) -> Self.Iter;
+type Sensor is protocol {};
+type Samples is protocol { type Item; };
+type Readable is protocol extends Samples {
+    fn read(self) -> Self.Item;
 };
+type Sample<T> is { value: T };
 
-type Iterator is protocol {
-    type Item;
-    fn next(&mut self) -> Maybe<Self.Item>;
-    fn map<U, F: fn(Self.Item) -> U>(self, f: F) -> Map<Self, F>;
-    fn collect<C: FromIter<Self.Item>>(self) -> C;
-};
-```
-
-The projection `Self.Item` is resolved lazily against the
-*implementing* type, not against the protocol declaration.  The
-implementer chooses the concrete type:
-
-```verum
-implement Iterator for Range<Int> {
-    type Item = Int;            // Self.Item = Int for Range<Int>
-    fn next(&mut self) -> Maybe<Int> { ... }
+implement<T: Sensor> Samples for Sample<T> { type Item = T; }
+implement<T: Sensor> Readable for Sample<T> {
+    fn read(self) -> T { self.value }
 }
 ```
+
+For `Sample<T>`, the `Samples` implementation sets `Item = T` whenever
+`T: Sensor`. The same bound on the `Readable` implementation establishes
+that its `read` method returns the required type. Removing that bound
+leaves the parent implementation unproven.
 
 An implementation must preserve every applicable method signature, including
 inherited signatures, after substituting its protocol arguments and associated
@@ -251,12 +244,11 @@ type Iterator is protocol {
 }
 ```
 
-Inside `fold`, `U` is method-local (each call site picks one)
-while `Self.Item` is implementation-fixed.  The compiler keeps
-the two scopes distinct: a default-method body can mention both
-without ambiguity, and downstream call sites get the proper
-substitution chain (`Self.Item` → implementer's choice; `U` →
-caller's choice).
+`Self.Item` comes from the iterator implementation. Each call chooses
+`U`. Signature checking preserves both scopes. VBC lowering still
+rejects a call such as `self.iter.rfold(init, f)` in the standard
+library's `Rev.fold`, where the receiver is known through a protocol
+bound and the selected method has its own type parameters.
 
 ### Default-method bodies
 
