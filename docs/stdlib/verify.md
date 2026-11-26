@@ -38,7 +38,7 @@ narrow, ergonomic API on top so user code can:
 | `attempt.vr` | `ProofAttempt` / `VerificationOutcome` + policy dispatch and outcome predicates |
 | `certificate.vr` | proof certificates (`Certificate`, `SerializedCertificate`) |
 | `coherence.vr` | implementation-coherence checks (overlap, orphan rule) |
-| `kernel_v0/` | trusted kernel — minimal proof-checker (read-only at user side) |
+| `kernel_v0/` | bootstrap rule declarations and checked derivation constructors |
 | `kernel_soundness/` | meta-theorem registry — soundness proofs of the kernel rules themselves |
 | `codegen_soundness/` | meta-theorem registry — soundness proofs of codegen passes |
 | `separation_soundness/` | meta-theorem registry — separation-logic soundness |
@@ -206,7 +206,7 @@ deployment time without re-running the SMT solver.
 | `attempt.vr` | **undocumented** | `attempt_verify` stable; retry helpers TBD — no conformance suite yet |
 | `certificate.vr` | **undocumented** | full save/load + content-addressing — no conformance suite yet |
 | `coherence.vr` | **unverified** | overlap + orphan check — [core-tests/verify/coherence](https://github.com/verum-lang/verum/tree/main/core-tests/verify/coherence) |
-| `kernel_v0/` | **unverified** | minimal proof-checker (read-only API to user side) — [core-tests/verify/kernel_v0](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0) |
+| `kernel_v0/` | **unverified** | bootstrap rule model with opaque derivations — [core-tests/verify/kernel_v0](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_v0) |
 | `kernel_soundness/` | **unverified** | meta-theorem registry (all soundness proofs registered) — [core-tests/verify/kernel_soundness](https://github.com/verum-lang/verum/tree/main/core-tests/verify/kernel_soundness) |
 | `codegen_soundness/` | **undocumented** | meta-theorem registry — no conformance suite yet |
 | `separation_soundness/` | **undocumented** | meta-theorem registry — no conformance suite yet |

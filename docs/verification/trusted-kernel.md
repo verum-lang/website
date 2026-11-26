@@ -70,11 +70,28 @@ The ten rules:
 | `rules/k_pi_form.vr` | `K-Pi-Form` | Π-type formation `Γ ⊢ A : U`, `Γ, x:A ⊢ B : U` ⊢ `Π x:A.B : U` |
 | `rules/k_lam_intro.vr` | `K-Lam-Intro` | λ-abstraction introduction |
 | `rules/k_app_elim.vr` | `K-App-Elim` | Application elimination |
-| `rules/k_sub.vr` | `K-Sub` | Substitution lemma |
+| `rules/k_sub.vr` | `K-Sub` | Universe cumulativity |
 | `rules/k_beta.vr` | `K-Beta` | β-conversion `(λx:A. b) a ↝ b[x ↦ a]` |
 | `rules/k_eta.vr` | `K-Eta` | η-equivalence `λx. f x ≡ f` |
 | `rules/k_pos.vr` | `K-Pos` | Strict positivity (Berardi 1998) |
 | `rules/k_fwax.vr` | `K-FwAx` | Framework-axiom admission |
+
+The source model exposes raw object-language terms through `core_term`.
+The `judgment` module owns the private payloads of `Derivation`. Rule
+functions check the contexts and types of their premises before
+constructing a result. Use `extend_context` with a derivation whose
+term is a type. Variable lookup lifts the stored binder type into the
+current context. Universe introduction returns `None` when the next
+universe level exceeds `Int.MAX`. Application substitutes the argument
+for the binder in the codomain and rejects an unrepresentable index. Conversion replays directed witness steps against the type
+carried by the original derivation.
+
+`term_of` and `type_of` return optional values. A positivity witness
+describes a constructor declaration and has neither a term nor a type.
+A forward axiom has a declared type and requires a sealed, context-bound
+authorization. The source library has no public issuer for such
+authorizations. The native proof checker and manifest audit provide
+separate evidence from type-checking these source modules.
 
 The audit gate `verum audit --kernel-v0-roster` walks the
 manifest and confirms every rule has its corresponding `.vr`
