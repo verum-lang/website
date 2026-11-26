@@ -221,6 +221,14 @@ resumed / 0-RTT variant; Appendix C the HRR variant.
 - **CertificateRequest (§4.6.2):** post-handshake mutual auth — the
   client's `post_handshake_auth` extension opts in at ClientHello time.
 
+The `core.net.tls13.handshake.ticket_issuer` functions
+`issue_post_handshake_ticket` and `issue_post_handshake_tickets` take an
+unsigned Unix timestamp in seconds as their final argument. The server
+stores that timestamp inside the encrypted ticket. Each ticket uses fresh
+OS randomness for its age obfuscator and nonce. On an OS entropy failure,
+issuance stops before a ticket can be returned. The client records its
+local receipt time with a monotonic `Instant` when it creates a session.
+
 ## References
 
 - `vcs/specs/L2-standard/net/tls13/client_hello_encode.vr`

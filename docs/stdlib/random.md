@@ -76,7 +76,7 @@ mount core.random.secure.{fill_secure, fill_secure_array};
 mount core.collections.{List};
 
 let mut nonce: [Byte; 12] = [0 as Byte; 12];
-fill_secure_array(&mut nonce);       // const-N form
+fill_secure_array<12>(&mut nonce);   // fixed-size form
 
 let mut buf: List<Byte> = List.from_elem(0 as Byte, 32);
 fill_secure(&mut buf);               // dynamic-size form
@@ -88,8 +88,11 @@ list of length `n`, and length is what `fill_secure` fills (it reads
 `buf.len()`, so a `with_capacity` list of length zero would come back
 empty).
 
-Use the `_array` form when the buffer length is known at compile
-time (key, nonce, MAC tag); use `fill_secure` when it's dynamic.
+Use `fill_secure_array<N>` for a fixed-size key or nonce and supply its
+declared length as `N`. Use `fill_secure` for a list. A failed OS entropy
+draw terminates the process before either function can return to its caller.
+Key and nonce generators therefore publish their result only after all
+required draws succeed.
 
 ### What NOT to use
 
