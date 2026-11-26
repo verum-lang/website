@@ -424,6 +424,14 @@ prepare-step-finalize cycle.
 (`CommitHook` / `RollbackHook` / `UpdateHook` / `PreUpdateHook` /
 `AuthorizerHook` / `BusyHandler` / `ProgressHandler` / `TraceHook`).
 
+The standalone `bind_zeroblob.engine` stores the size of each zero-filled
+BLOB by its one-based parameter index. `bound_size(index)` returns
+`Some(0)` for an empty BLOB and `None` after clearing that parameter.
+A negative signed 32-bit size binds an empty BLOB. With a 64-bit size,
+`bind_with_budget` checks the connection's current length limit before
+replacing the binding. An oversized request returns `SQLITE_TOOBIG`
+and preserves the prior value.
+
 Applications can also record measurements in a `MetricRegistry` from
 `core.database.sqlite.native.observability.registry`. The `json_lines()`
 exporter in the sibling `exporter` module renders one JSON object per
