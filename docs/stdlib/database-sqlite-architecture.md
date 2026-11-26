@@ -290,6 +290,14 @@ terminator, so an empty block contributes one instruction to
 checks each successor and computes the predecessor lists. Read them through
 `prog.graph().get(&id).predecessor_count()` and `predecessor_at(index)`.
 
+`ssa.dominator.build_dom_tree(prog.graph())` reads the current terminators and
+follows successor edges from the entry. A reachable block dominates itself.
+`immediate_dominator(&id)` returns `None` for the entry, an unreachable block
+or an unknown ID. A block appears in `frontier_of(&id)` when `id` dominates
+one of its reachable predecessors and does not strictly dominate the block
+itself. A backedge can put a loop header in its own frontier. Unreachable
+blocks and unknown IDs have an empty frontier and dominate no blocks.
+
 **Upward boundary.**  `VdbeState` (program counter + register file +
 cursor table) plus the `step()` driver.  L6 calls `step()` and gets
 `Row(reg_start, n_cols)` for each result row.
