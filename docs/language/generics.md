@@ -209,6 +209,11 @@ Each call instantiates the function's own parameter. In `inferred_call`,
 parameters do not become equal merely because both have carrier `Int` or
 share the same name.
 
+A fixed array can carry a value parameter in its length. Given a parameter
+`bytes: &mut [Byte; N]`, a caller with a 12-byte array can supply `<12>`
+explicitly or let the argument determine `N`. Supplying `<16>` for that
+array produces a length mismatch.
+
 ### Value domains
 
 A refinement restricts which values may be supplied:
