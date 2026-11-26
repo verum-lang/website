@@ -8,7 +8,7 @@ status_defects:
   - area: "MutexGuard"
     summary: "The interpreter can report a lock released while its guard is still in scope. Native scope-exit cleanup is also incomplete."
   - area: "Condvar"
-    summary: "An interpreter wake can race with park registration, and a broadcast can satisfy a later wait on the same address. Native guard cleanup and target-specific futex support also limit blocking waits."
+    summary: "A ThreadBuilder worker that calls lock or notify_one can be rejected during type checking. Native guard cleanup and target-specific futex support limit blocking waits."
   - area: "OnceLock"
     summary: "Native initialization can succeed once while using the borrowed result through subsequent accessor calls fails."
 ---
@@ -291,7 +291,7 @@ A waiter snapshots a 32-bit sequence while holding the mutex, releases the guard
 
 `wait_timeout` returns the reacquired guard and a timeout flag. A nonpositive duration requests immediate reacquisition. A poisoned mutex returns a `PoisonError` carrying the guard and the timeout flag.
 
-The interpreter's parking table can miss a notification during registration. A broadcast on a previously used address can also leave wake tokens for later waits. Native blocking depends on guard cleanup and the target's futex implementation. The native futex emitter generates Darwin operations without selecting the target OS. [Interpreter parking implementation](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [Native futex implementation](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
+The interpreter compares the sequence and registers the waiter under one queue lock. Waking an empty address returns zero. A broadcast reaches only threads registered at that address. A `ThreadBuilder.spawn` callback that calls `Mutex.lock` or `Condvar.notify_one` can be rejected because the compiler lacks synchronous property evidence for the imported method. Native blocking also depends on guard cleanup and the target's futex implementation. The native futex emitter generates Darwin operations without selecting the target OS. [Interpreter parking implementation](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [Native futex implementation](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
 
 ```verum
 // `producer_consumer_pair<T>(initial: T) -> (Mutex<T>, Condvar)` takes
