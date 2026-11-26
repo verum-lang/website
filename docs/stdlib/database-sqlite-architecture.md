@@ -222,6 +222,19 @@ with `Equal`. On a miss it returns the first greater cell with `Greater`, or
 the cell count with `Less` if the cursor belongs past the end. An empty page
 returns index zero with `Less`.
 
+`materialize_page(bytes, db_header_offset, budget)` reads the cells on one
+B-tree page. Construct `budget` with `compute_local_payload_budget(page_size,
+reserved)` using the database header values. Use offset 100 for page one and 0
+for other pages. The codec checks the supplied page size and refuses repacking
+when the database reserves bytes at the end of the page.
+
+`serialize_page` repacks a materialized page at its original page size. For a
+cell with overflow payload, the materialized cell contains the bytes stored on
+that page and the four-byte pointer to the first overflow page. Reading the
+rest of the record requires following the overflow chain. The choice of local
+payload length depends on both the B-tree page type and the usable page size.
+[SQLite B-tree page format](https://www.sqlite.org/fileformat2.html#b_tree_pages)
+
 The B-tree design has these invariants.
 - B-tree depth never exceeds `log_minfanout(table_size)`.
 - After `balance()`, all leaf pages have ≥ min-local fill or are root.
