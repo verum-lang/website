@@ -41,15 +41,15 @@ Listener-level overrides flow through `ListenerConfig.connection`.
 public async fn serve_http1<T: WeftTransport, S: Handler>(
     mut stream: T,
     peer_addr: SocketAddr,
-    app: Heap<S>,
+    app: &S,
     token: CancellationToken,
     draining: Shared<AtomicBool>,
     config: ConnectionConfig,
 ) -> Result<(), ConnError>;
 ```
 
-Generic over the transport (`WeftTransport` protocol) and the
-handler (`Handler` protocol) — zero-cost monomorphisation.
+The runner owns the handler for the duration of the connection. The
+HTTP/1.1 loop borrows that handler across each request.
 
 Behaviour:
 

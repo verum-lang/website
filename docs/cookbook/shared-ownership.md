@@ -21,23 +21,26 @@ let copy2 = config.clone();        // 3
 config.strong_count();            // -> 3
 ```
 
-All clones point to the same heap allocation. The allocation is
-freed when the last `Shared<Config>` is dropped.
+All clones point to the same payload. The last strong owner drops the
+payload. Weak handles can outlive it and retain the allocation used for
+reference counts.
 
-### `get_mut` — safe interior mutation
+### Exclusive access with `get_mut`
 
 ```verum
-// The counts and the accessors are METHODS on the value, not
-// associated functions taking a reference — there is no
-// `Shared.get_mut(&mut s)`.
 let mut s: Shared<Int> = Shared.new(42);
-*s.get_mut().unwrap() += 1;               // Some only when strong == 1 and weak == 0
+*s.get_mut().unwrap() += 1;
 ```
 
-Returns `Some(&mut T)` only when there is one strong reference and no
-weak references. `is_unique()` checks the strong count alone.
-Cloning a `Shared` handle keeps the same allocation and increments its
-strong count; it does not create a uniquely mutable copy of the value.
+Use `borrow()` for a shared read. A write through `get_mut()` requires
+a mutable handle, one strong owner and zero weak handles.
+`is_unique()` checks only the strong count.
+
+The implementation in `core/base/memory.vr` reads the strong and weak
+counts separately. A concurrent weak upgrade followed by release of the
+weak handle can change ownership between those reads. Use exclusive
+access only where another task cannot perform that transition. For a
+counter updated by several tasks, share an atomic counter.
 
 ### Cycles leak without `Weak`
 

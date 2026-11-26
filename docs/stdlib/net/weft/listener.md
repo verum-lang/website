@@ -101,7 +101,7 @@ Plus `Http2cRunner` for HTTP/2 cleartext upgrade.
 
 ```verum
 public type PlainHttp1Runner<H> is {
-    app: Heap<H>,
+    app: Shared<H>,
     token: CancellationToken,
     draining: Shared<AtomicBool>,
     connection_cfg: ConnectionConfig,
@@ -109,7 +109,7 @@ public type PlainHttp1Runner<H> is {
 
 implement<H: Handler + Send + Sync + 'static> PlainHttp1Runner<H> {
     public fn new(
-        app: Heap<H>,
+        app: Shared<H>,
         token: CancellationToken,
         draining: Shared<AtomicBool>,
         connection_cfg: ConnectionConfig,
@@ -139,11 +139,12 @@ monomorphisation, no boxed protocol objects on the hot path. The loop:
 2. Checks the `draining` flag; breaks if draining was requested.
 3. Calls `listener.accept_cancellable(&token)`. On error other than
    cancellation (`EMFILE` etc.) sleeps 10 ms before retrying.
-4. On success, increments the available counter atomically and:
-   - if at or above `max_concurrent_connections`, decrements and
-     calls `runner.refuse_overloaded(stream)` synchronously,
-   - otherwise spawns the connection on a fresh task that runs
-     `runner.run(stream, peer)` then decrements the counter.
+4. On success, the accept loop looks up the peer in its own map and
+   acquires a per-peer slot, then a global connection slot. A refused
+   connection goes to `runner.refuse_overloaded`.
+5. The connection task receives its ticket and a runner that shares the
+   handler. Dropping the ticket releases the counters. The peer map
+   stays in the accept loop.
 
 After the loop exits, drains: waits for available connections to
 complete up to `drain_grace_ms` (poll-based, 50 ms tick).
@@ -153,7 +154,7 @@ complete up to `drain_grace_ms` (poll-based, 50 ms tick).
 ```verum
 public type Server<H> is {
     listener: TcpListener,
-    app: Heap<H>,
+    app: Shared<H>,
     config: ListenerConfig,
     token: CancellationToken,
     draining: Shared<AtomicBool>,
