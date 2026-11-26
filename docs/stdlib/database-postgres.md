@@ -234,13 +234,14 @@ Frame builders + parsers live under `core.database.postgres.wire`:
 
 | Module | Surface |
 |---|---|
-| `wire.frame` | `Frame { tag: Byte, payload: List<Byte> }`; length-prefixed framing |
+| `wire.frame` | `try_parse_tagged(bytes)` reads a length-prefixed frame. A complete result yields a `PgFrame` through `into_frame()`. |
 | `wire.frontend` | `startup`, `simple_query`, `parse`, `bind`, `execute`, `sync`, `flush`, `terminate`, `cancel_request`, `copy_data`, `copy_done`, `copy_fail`, SCRAM helpers |
 | `wire.backend` | `parse_backend(frame, formats)` → `BackendMessage`; `BmAuth` / `BmReadyForQuery` / `BmRowDescription` / `BmDataRow` / `BmCommandComplete` / `BmError` / `BmNotice` / `BmNotification` / `BmCopyInResponse` / `BmCopyOutResponse` / `BmCopyData` / `BmCopyDone` / `BmParseComplete` / `BmBindComplete` / `BmCloseComplete` / etc. |
 | `wire.types` | `BE_*` / `FE_*` byte constants, `TX_*` status bytes, `AUTH_*` SASL sub-codes |
 
-All decoded `&arena` references live in connection-arena;
-`recv_buf` / `last_formats` reset at connection drop.
+In a `DataRow`, a column length of `-1` denotes SQL NULL and a length of zero denotes a present empty value. Both row decoders reject truncated columns, other negative lengths and extra bytes after the declared columns. The arena decoder rolls back allocations from a failed row.
+
+Arena-backed rows refer to the connection arena. Resetting it invalidates their slices. A growing arena can relocate its backing buffer while existing slices still hold the previous addresses. Keep the total allocation within the current arena capacity while consuming those slices, or use heap-backed rows.
 
 ## Binary type codecs
 
@@ -351,12 +352,7 @@ the row-resolver.
 
 ## Error model
 
-Every wire-decode failure becomes `BackendDecodeError`; every
-high-level operation surfaces a unified
-`core.database.common.error.DbError`.  See
-`core.database.postgres.error.dberr_from_pg` for the server-side
-`ErrorResponse` → `DbError` translation (preserves SQLSTATE class
-+ severity + message).
+Backend payload decoders return `BackendDecodeError` for malformed replies. The driver translates server `ErrorResponse` messages through `dberr_from_pg`. SQLSTATE class `08` produces `DbError.ConnectionFailed`, and class `28` produces `DbError.AuthFailed`. Other classes produce `DbError.QueryFailed` with the SQLSTATE, server message and optional numeric statement position. A missing or invalid SQLSTATE uses `XX000`.
 
 The migration runner returns the original `DbError` when a step fails and cleanup succeeds. If recording the failure, rolling back an earlier step, or releasing the lock also fails, the runner returns an adapter error with code `migration_cleanup_failed`. Its message preserves both causes and names the cleanup phase. The combined error reports `false` from `is_retryable()`.
 
@@ -396,10 +392,10 @@ Getter coverage:
 | `get_int` / `get_int_opt` | `INT2`, `INT4`, `INT8` | parse_int (TEXT) or sign-extending big-endian (BINARY) | `_opt` returns `Ok(None)` |
 | `get_bytes` | `BYTEA` | `\x<hex>` per `bytea_output=hex` (TEXT) or raw (BINARY) | error |
 | `get_timestamp` / `get_timestamp_opt` | `TIMESTAMP`, `TIMESTAMPTZ` | postgres `YYYY-MM-DD HH:MM:SS+00` → RFC 3339 | `_opt` returns `Ok(None)` |
-| `get_text_array` | `_text` (1009), `_varchar` (1015), `_bpchar` (1014) | `{a,b,"c"}` literal (TEXT) or length-prefix (BINARY) | NULL elements collapse to `""` |
+| `get_text_array` | `_text` (1009), `_varchar` (1015), `_bpchar` (1014) | `{a,b,"c"}` literal (TEXT) or a one-dimensional array (BINARY). An empty binary array can have zero dimensions. | SQL NULL elements yield `""`. The quoted element `"NULL"` retains its text. |
 
 Plus introspection: `column_count()`, `column_index(name) -> Maybe<Int>`,
-`is_null(name) -> Bool`, `Row.new(description, values)` for adapter
+`is_null(name) -> Bool`, `PgRow.new(description, values)` for adapter
 wiring.  Errors via `DbError.DecodeFailed { fault: DecodeFault {
 column_index, column_name, expected_type, found_oid, detail } }` for
 type-family mismatches; `DbError.Adapter("PG_ROW_COL_NOT_FOUND")` for
