@@ -52,6 +52,15 @@ Paragraph.new() -> Paragraph
     .scroll(offset: (Int, Int)) -> Self   // (x, y), not a single Int
 ```
 
+Build a line from styled runs with `Line.from(spans)` or chain two runs with
+`first.then(second)`. Use the following methods to inspect the line.
+
+| Method | Result |
+|--------|--------|
+| `line.spans()` | A read-only slice `&[TextSpan]` in display order. |
+| `span.content()` | A shared reference to the run's `Text`. |
+| `span.style()` | A `Style` value that can be queried or used as the starting point for another style. |
+
 ## `SelectableList`
 
 ```verum
