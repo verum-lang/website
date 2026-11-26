@@ -336,6 +336,11 @@ reciprocal of a positive distinct count. A missing or zero distinct count
 uses the default estimate of 0.1. The SQL compiler currently creates an
 empty statistics catalogue for each compilation.
 
+For sorted STAT4 samples, `Stat4Histogram.estimate_lt(key)` returns the
+recorded count of rows strictly below an exact sample key. Between two
+samples, it uses the number of rows at or below the earlier sample.
+`estimate_range(lo, hi)` includes the lower bound and excludes the upper bound.
+
 **Upward boundary.**  `Program` (a complete VDBE program) plus
 `CompileError` (structured diagnostics).
 
