@@ -432,6 +432,17 @@ A negative signed 32-bit size binds an empty BLOB. With a 64-bit size,
 replacing the binding. An oversized request returns `SQLITE_TOOBIG`
 and preserves the prior value.
 
+The standalone connection counter in `core.database.sqlite.native.changes.counter`
+records completed writes with `record_statement(direct_rows)`. Use
+`record_statement_with_auxiliary(direct_rows, auxiliary_rows)` to include
+trigger and foreign-key writes in the total. A read
+leaves the last completed statement count intact. A subsequent update that
+affects zero rows sets it to zero. Use `sqlite3_changes64` and
+`sqlite3_total_changes64` from the sibling `engine` module for counts above
+the signed 32-bit range. `snapshot_of` captures the statement count, total
+and last insert rowid together. [SQLite statement counts](https://www.sqlite.org/c3ref/changes.html)
+and [connection totals](https://www.sqlite.org/c3ref/total_changes.html).
+
 The in-memory recorder in `core.database.sqlite.native.session.recorder`
 returns a `ChangeSet` from `take_changeset()` and starts a fresh set.
 `entries()` borrows the recorded events in order. Each `Change` exposes its
