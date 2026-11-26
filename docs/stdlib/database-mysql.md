@@ -205,10 +205,12 @@ Frame builders + parsers live under `core.database.mysql.wire`:
 
 | Module | Surface |
 |---|---|
-| `wire.frame` | `MysqlPacket { length: u24, seq: u8, payload }`; length-encoded integers + strings |
+| `wire.frame` | `try_parse_packet` reads the three-byte little-endian payload length and sequence byte. `MysqlPacket.sequence()` and `payload()` expose the decoded packet. |
 | `wire.frontend` | `handshake_response`, `com_query`, `com_ping`, `com_quit`, `com_init_db`, `com_reset_connection`, `com_stmt_prepare`, `com_stmt_execute`, `com_stmt_close`, `com_stmt_reset`, `auth_switch_response`, param encoders for the binary-EXECUTE protocol |
 | `wire.backend` | `parse_initial_handshake`, `parse_ok`, `parse_err`, `parse_auth_switch`, `parse_auth_more`, `parse_column_def`, `parse_stmt_prepare_ok`, `parse_binary_row`, `classify(payload, capabilities) -> ServerPacketKind` |
 | `wire.types` | Capability flags (`CLIENT_*`), status flags (`STATUS_*`), `COM_*` opcodes, `MY_TYPE_*` field-type bytes |
+
+A packet decoder checks the minimum header length before reading its tag. Match `MyFrameError.FeShort { wanted, available }` for a truncated header. When the tag belongs to another packet type, `MyFrameError.FeUnexpectedHeader { expected, actual }` carries both wire bytes.
 
 The capability set `SPINDLE_CLIENT_FLAGS` negotiates:
 `CLIENT_PROTOCOL_41 | CLIENT_SECURE_CONNECTION | CLIENT_PLUGIN_AUTH
