@@ -1416,11 +1416,14 @@ pads it on the left. The sign counts toward the width. For example, a width
 of four with `.` as the fill character renders `-7` as `..-7`. A width at or
 below the length of the number preserves every digit.
 
-The integer and floating-point methods `to_ne_bytes` and `from_ne_bytes`
-use the compilation target’s byte order. Fixed-width numbers use byte arrays
-of exactly their storage width. For example, `UInt128.to_ne_bytes` returns
-`[Byte; 16]`. For `ISize` and `USize` the byte sequence is a `List<Byte>`
-whose length must match the target’s pointer width in bytes.
+The numeric methods `to_ne_bytes` and `from_ne_bytes` use the compilation
+target’s byte order. Each value occupies its full storage width. For example,
+`Int` produces an eight-element `List<Byte>` and `UInt128` produces a
+16-element `List<Byte>`. These lists are independently owned and mutable.
+`Int32`, `UInt32` and the floating-point types use fixed byte arrays.
+`ISize` and `USize` use a `List<Byte>` whose length matches the target’s
+pointer width in bytes. A list passed to `from_ne_bytes` must contain
+exactly the number of bytes required by the receiver type.
 
 ### `Int` (64-bit signed)
 
