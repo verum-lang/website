@@ -176,13 +176,24 @@ algorithm (RFC 9000 §A.3). See [`pn_encoding_kat`](#references).
 ## Build pipeline
 
 ```
-frames: List<Frame>
+frames: List<QuicFrame>
   → encode_frame for each (→ payload bytes)
   → build header (first byte | version | CIDs | [token] | length | pn)
   → AEAD-seal(aead_key, nonce = iv XOR pn, aad = header, payload)
   → apply HP mask from sample = ciphertext[4..20]
   → wire datagram
 ```
+
+The packet builders in `core.net.quic.connection_sm.tx` accept borrowed
+inputs. `LongPacketInput.new` takes the long packet type, version,
+destination and source connection IDs, token, packet number, largest
+acknowledged number, frames and directional keys. `ShortPacketInput.new`
+takes the destination ID, spin bit, key phase, packet number, largest
+acknowledged number, frames and directional keys. Pass the input to
+`build_long_packet` or `build_short_packet`. For example, a one-byte packet
+number and a one-byte PING require two PADDING bytes to provide the
+header-protection sample. Packet numbers must be below 2⁶². Retry packets
+use their own integrity-tag format.
 
 [`build_long_packet_integration_kat`](#references) drives the whole
 pipeline with RFC 9001 §A.1 initial keys and asserts the post-HP
@@ -191,12 +202,12 @@ preserved, AEAD expansion bounded).
 [`build_short_packet_integration_kat`](#references) is the 1-RTT
 analog.
 
-The authenticated receive functions `parse_long_packet` and
-`parse_short_packet` return `InboundPacket`. For the `Long` and
+The receive functions `parse_long_packet` and `parse_short_packet` return
+`InboundPacket`. Its `consumed()` method gives the number of wire bytes in
+the packet, including a Version Negotiation packet. For the `Long` and
 `Short` variants, `packet_number()` returns the reconstructed number,
-`payload()` borrows the authenticated frame bytes and `consumed()`
-gives the number of bytes to advance through the UDP datagram. A tag
-failure returns `RxError.AeadFailure`.
+and `payload()` borrows the authenticated frame bytes. A tag failure returns
+`RxError.AeadFailure`.
 
 ## References
 

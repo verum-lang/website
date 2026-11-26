@@ -159,6 +159,22 @@ header-protection key. The Key Phase bit of a short header distinguishes
 successive generations. The sender can initiate another update after an ACK
 confirms a packet from the current generation. [RFC 9001 §6](https://www.rfc-editor.org/rfc/rfc9001.html#section-6)
 
+## CRYPTO stream reassembly
+
+Each encryption level has a separate `CryptoStream` in
+`core.net.quic.connection_sm.handshake_driver`. Its
+`insert(offset, bytes)` method returns a result. It buffers out-of-order
+ranges, joins adjacent ranges and accepts matching retransmissions.
+Conflicting buffered overlap and offsets beyond the 62-bit stream limit
+return `TlsError.IllegalParameter`. Bytes below the read cursor have
+already been delivered. `drain_readable()` returns the contiguous prefix,
+and `reserve_outbound(n)` reserves a checked range for outgoing bytes.
+
+The handshake driver waits for the complete TLS handshake header and body
+before advancing the TLS state. `completion()` borrows the completed
+client or server handshake result. The pump derives application sending
+and receiving keys according to the endpoint role.
+
 ## References
 
 - `vcs/specs/L2-standard/net/kat/rfc9001_client_initial.vr`
