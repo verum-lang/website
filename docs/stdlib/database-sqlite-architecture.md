@@ -225,8 +225,8 @@ returns index zero with `Less`.
 `materialize_page(bytes, db_header_offset, budget)` reads the cells on one
 B-tree page. Construct `budget` with `compute_local_payload_budget(page_size,
 reserved)` using the database header values. Use offset 100 for page one and 0
-for other pages. The codec checks the supplied page size and refuses repacking
-when the database reserves bytes at the end of the page.
+for other pages. The codec checks the supplied geometry and retains reserved
+bytes at the end of each physical page.
 
 `serialize_page` repacks a materialized page at its original page size. For a
 cell with overflow payload, the materialized cell contains the bytes stored on
@@ -234,6 +234,17 @@ that page and the four-byte pointer to the first overflow page. Reading the
 rest of the record requires following the overflow chain. The choice of local
 payload length depends on both the B-tree page type and the usable page size.
 [SQLite B-tree page format](https://www.sqlite.org/fileformat2.html#b_tree_pages)
+
+A root stays at its existing page number when its height changes.
+`apply_balance_decision` moves the B-tree contents into an allocated child
+on growth. Supply the destination page buffer when the database uses
+reserved space. On contraction, the operation follows the root's only child.
+If its contents fit in the root, the result contains the replacement root
+and the child page number to retire. If they do not fit, the result contains
+no page changes. The returned writes and retirements must be applied
+together in a pager transaction. The database header on page one and existing page trailers
+stay at their physical locations. A VFS extension that maintains checksums
+or authenticated trailers owns any changes those trailers require.
 
 The B-tree design has these invariants.
 - B-tree depth never exceeds `log_minfanout(table_size)`.
