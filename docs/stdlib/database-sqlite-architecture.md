@@ -443,6 +443,23 @@ the signed 32-bit range. `snapshot_of` captures the statement count, total
 and last insert rowid together. [SQLite statement counts](https://www.sqlite.org/c3ref/changes.html)
 and [connection totals](https://www.sqlite.org/c3ref/total_changes.html).
 
+The standalone collectors in `core.database.sqlite.native.status` accept
+events and measurements from their caller. `ProcessStatus.note_allocation`
+takes the requested size and the size charged by the allocator. Freeing
+that allocation reduces both the bytes in use and the outstanding count.
+Reading and resetting a process counter returns its old peak and starts the
+next interval at the current value. Allocation-request and parser-depth
+peaks start their next interval at zero. [SQLite process counters](https://www.sqlite.org/c3ref/c_status_malloc_count.html).
+
+`DbStatus.read` returns a pair. Lookaside allocation hits and the two
+reasons for misses appear in its second component. Pager cache hits,
+misses and writes appear in its first component. `read_and_reset` clears
+the selected event count and returns its previous value. A memory reading
+continues to report the live byte count. For the eight event selectors in
+`StmtStatus`, both methods return a single count. Resetting the sort count
+leaves the run count intact. [SQLite connection counters](https://www.sqlite.org/c3ref/c_dbstatus_options.html)
+and [prepared statement counters](https://www.sqlite.org/c3ref/stmt_status.html).
+
 The in-memory recorder in `core.database.sqlite.native.session.recorder`
 returns a `ChangeSet` from `take_changeset()` and starts a fresh set.
 `entries()` borrows the recorded events in order. Each `Change` exposes its
