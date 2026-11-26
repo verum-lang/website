@@ -21,6 +21,12 @@ Scalar parameters encode their value as a QUIC varint inside the
 value region; flag parameters have a zero-length value; complex
 parameters (preferred_address) carry a sub-structure.
 
+A new connection enforces its local receive limits immediately. Remote send
+credit starts at zero. After authenticating the peer's transport parameters,
+call `install_peer_parameters(params)` on the handshake-phase connection to
+install the peer's initial byte and stream limits. A repeated call or a
+parameter set that fails the bounds check returns an error.
+
 ## Parameter catalogue
 
 | ID | Name | Type | Default | Carrier |

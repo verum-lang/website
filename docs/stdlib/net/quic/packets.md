@@ -191,6 +191,13 @@ preserved, AEAD expansion bounded).
 [`build_short_packet_integration_kat`](#references) is the 1-RTT
 analog.
 
+The authenticated receive functions `parse_long_packet` and
+`parse_short_packet` return `InboundPacket`. For the `Long` and
+`Short` variants, `packet_number()` returns the reconstructed number,
+`payload()` borrows the authenticated frame bytes and `consumed()`
+gives the number of bytes to advance through the UDP datagram. A tag
+failure returns `RxError.AeadFailure`.
+
 ## References
 
 - `vcs/specs/L2-standard/net/quic/initial_handshake_parse_kat.vr`

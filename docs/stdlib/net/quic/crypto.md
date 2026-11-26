@@ -6,10 +6,8 @@ description: Initial secret derivation, per-packet AEAD seal/open, header protec
 
 # QUIC cryptography — RFC 9001
 
-`core.net.quic.crypto` wraps the TLS 1.3 key schedule into the
-per-packet-protection operations QUIC requires. Every public function
-either takes or returns typed secrets that satisfy refinement
-contracts (length, AEAD tag size, directional separation).
+The QUIC v1 key schedule derives distinct keys for each traffic direction.
+Packet operations accept an opaque `QuicSpaceKeys` value.
 
 ## Initial secret derivation (§5.2)
 
@@ -36,27 +34,21 @@ RFC 9001 §A.1 known-answer for client DCID `0x8394c8f03e515708`:
 | `client_initial_iv` | `fa044b2f42a3fd3b46fb255c` |
 | `client_initial_hp` | `9f50449e04a0e810283a1e9933adedd2` |
 
-API:
-
-```verum
-mount core.net.quic.crypto.initial.{
-    derive_initial_secrets, derive_initial_keys, InitialKeys,
-};
-
-let secrets = derive_initial_secrets(&dcid_bytes)?;
-let client_keys: InitialKeys = derive_initial_keys(secrets.client.as_slice())?;
-// client_keys.key  : List<Byte>  (16 bytes)
-// client_keys.iv   : [Byte; 12]
-// client_keys.hp   : List<Byte>  (16 bytes)
-```
+`derive_initial_secrets(dcid)` accepts the original destination connection
+ID from the client's Initial. Call `client_packet_keys()` on its result for
+packets sent by the client, or `server_packet_keys()` for packets sent by
+the server. Both methods return `Result<QuicSpaceKeys, QuicKeyError>`.
 
 See [`rfc9001_initial_secret_kat`](#references) and
 [`initial_salt_label_kat`](#references).
 
 ## Per-packet AEAD (§5.3)
 
-Each packet protects its payload with AEAD_AES_128_GCM (or GCM-256 /
-ChaCha20-Poly1305 post-handshake):
+The connection uses AES-128-GCM for Initial packets. For handshake and
+application traffic, `derive_space_keys(secret, suite)` takes a TLS
+`TrafficSecret` and its negotiated `AeadKind`. It supports AES-128-GCM,
+AES-256-GCM and ChaCha20-Poly1305. Other suites return
+`QuicKeyError.UnsupportedAlgorithm`.
 
 ```
 nonce       = iv XOR pad_left_64(packet_number, 12 bytes)
@@ -161,17 +153,11 @@ key_N+1            = HKDF-Expand-Label(current_secret_N+1, "quic key", "", key_l
 iv_N+1             = HKDF-Expand-Label(current_secret_N+1, "quic iv",  "", 12)
 ```
 
-HP keys are *not* rotated (per spec). The key_phase bit in short-header
-first byte signals which generation a packet uses. Limits:
-
-- **Confidentiality:** max 2²³ records for AES-GCM, 2²³ records for
-  ChaCha20-Poly1305 (RFC 8446 §5.5).
-- **Integrity:** 2⁵² invalid records observed triggers a
-  `AEAD_LIMIT_REACHED` close.
-
-V2 theorem ([`v2_key_update_theorem`](#references)) proves the counter
-is monotonic, the peer gap is at most 1, and the per-direction record
-sequence resets on rotation.
+`rotate_space_keys(secret, current_keys)` derives the next directional
+traffic secret, packet key and IV. The returned packet keys retain the
+header-protection key. The Key Phase bit of a short header distinguishes
+successive generations. The sender can initiate another update after an ACK
+confirms a packet from the current generation. [RFC 9001 §6](https://www.rfc-editor.org/rfc/rfc9001.html#section-6)
 
 ## References
 
