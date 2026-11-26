@@ -84,6 +84,12 @@ implement<T: Numeric + Ord> Iterator for Range<T> {
 }
 ```
 
+When a concrete receiver has an applicable inherent method, a call such as
+`g.reading()` selects that method even if a protocol defines a member with
+the same name. The order of the two implementations does not affect the
+selection. In a generic function with `T: Sample`, the checker uses the
+signature declared by `Sample` to check calls on `T`.
+
 Automatic cleanup uses an implementation of the canonical
 `core.base.protocols.Drop` declaration; qualified and renamed mounts preserve
 that identity. An unrelated protocol named `Drop` or an inherent method named
