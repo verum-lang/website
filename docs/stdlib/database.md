@@ -356,6 +356,24 @@ particularly on panic or cancellation. See the release paths in
 
 An admin handle can narrow to read/write/transaction or read-only access. It can also explicitly delegate COPY. The resulting `DbCopy` handle carries READ, WRITE and COPY. It can narrow to `DbRead`. A PostgreSQL notification handle carries READ and NOTIFY. Create one from a pool using `notify_database_from_pool`. The database server enforces the privileges of the authenticated role for the SQL text sent by a method. [Database handle](https://github.com/verum-lang/verum/blob/main/core/database/common/db_handle.vr) · [Capability markers](https://github.com/verum-lang/verum/blob/main/core/database/common/capability.vr)
 
+### Catalog snapshots
+
+PostgreSQL and MySQL expose `introspect_schema(conn, schema)` in each adapter's
+`introspect` module. The result is a `core.database.common.schema.SchemaSnapshot`.
+Use `snapshot.table("", name)` to look up a table in the captured default schema,
+or pass a schema name explicitly. `schema_diff.diff(before, after)` returns an
+ordered list of changes and keeps both input snapshots available to the caller.
+
+Composite foreign keys keep each local column paired with its corresponding
+referenced column. The PostgreSQL adapter reads those pairs in constraint order,
+including when the foreign key names the referenced columns in a different order
+from the unique index.
+
+SQLite catalog introspection still has a lifetime-checking error on queries
+built from table names. Its native PRAGMA dispatcher also produces empty row
+sets for `table_info`, `index_list`, `index_info` and `foreign_key_list`. These
+paths cannot supply a complete SQLite schema snapshot.
+
 ### Postgres + MySQL parity surface
 
 The same architectural patterns extend to the other backends:
