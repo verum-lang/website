@@ -350,6 +350,12 @@ particularly on panic or cancellation. See the release paths in
 `core/database/postgres/async_pool.vr` and
 `core/database/mysql/async_pool.vr` for the source-level behavior.
 
+### Capability-typed pool handles
+
+`Database<P, C>` keeps a shared pool of type `P`. Its marker `C` selects the adapter methods a handler can call. The adapter borrows the underlying pool for checkout. Applications can inspect the marker through `capability_name()` and the runtime flags through `capabilities().has(flag)`.
+
+An admin handle can narrow to read/write/transaction or read-only access. It can also explicitly delegate COPY. The resulting `DbCopy` handle carries READ, WRITE and COPY. It can narrow to `DbRead`. A PostgreSQL notification handle carries READ and NOTIFY. Create one from a pool using `notify_database_from_pool`. The database server enforces the privileges of the authenticated role for the SQL text sent by a method. [Database handle](https://github.com/verum-lang/verum/blob/main/core/database/common/db_handle.vr) · [Capability markers](https://github.com/verum-lang/verum/blob/main/core/database/common/capability.vr)
+
 ### Postgres + MySQL parity surface
 
 The same architectural patterns extend to the other backends:
