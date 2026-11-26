@@ -87,6 +87,17 @@ best-effort rollback after `Err`. A rollback failure does not replace the
 original body error. Panic and cancellation cleanup are not established by
 this helper or by the affine declaration.
 
+The async transaction API returns an `AsyncPgTransaction` after the connection
+actor acknowledges `BEGIN`. Commit and rollback consume that token. The
+transaction and savepoint helpers return an adapter error with code
+`ACTOR_CLOSED` if the mailbox rejects a request or the reply channel closes.
+If a reply is lost after submission, the caller cannot infer the database
+outcome from that error.
+
+Source checking of the complete `AsyncPgConnection` module rejects the
+blocking callback used by `cancel_running_query_with_local_bind`. This limits
+execution of the async driver from a fresh source build.
+
 ```verum
 mount core.database.postgres.{
     PgTransaction, PgTxOpts,
