@@ -239,19 +239,27 @@ Swap controllers by constructing the connection SM with a different
 
 ## Observability
 
-Every connection exposes a `QuicStats` record (RTT samples, CC state,
-packet counters, loss-detection state). The endpoint-level
-`EndpointStats` aggregates across connections and flushes to Prometheus
-via `core.net.quic.stats_prometheus`:
+Applications populate `QuicStats` with the measurements they collect.
+Use `set_counter` for cumulative totals and `set_gauge` for samples such as
+the smoothed RTT. Both operations take a typed metric name from
+`core.net.quic.stats`. A new snapshot starts at zero.
+
+`EndpointStats.merge_connection` sums the counters of the snapshots supplied
+to it. For each gauge it keeps the most recent nonzero reading. Merging the
+same cumulative snapshot twice therefore counts its totals twice. Endpoint
+counters and the active-connection gauge are recorded separately.
 
 ```verum
-mount core.net.quic.stats_prometheus.{render_endpoint};
-mount core.net.quic.api.{QuicServer};
+mount core.net.quic.stats.EndpointStats;
+mount core.net.quic.stats_prometheus.render_endpoint;
 
-fn metrics_endpoint(server: &QuicServer) -> Text {
-    render_endpoint(&server.stats())
+fn endpoint_metrics(endpoint: &EndpointStats) -> Text {
+    render_endpoint(endpoint)
 }
 ```
+
+The endpoint samples have no connection label. The aggregate connection
+samples use `conn="aggregate"`.
 
 ## Testing scaffolding
 

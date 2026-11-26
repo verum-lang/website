@@ -222,18 +222,21 @@ Initials carry the proof of liveness.
 
 ## Observability
 
-Per-connection stats expose pacing rate, loss counters, cwnd, and
-key-phase generation:
+Keep an `EndpointStats` in the component that collects measurements.
+Merge each connection's final snapshot once and update the active-connection
+gauge when the count changes.
 
 ```verum
-accepted.stats().snapshot().pretty();
+mount core.net.quic.stats.{EndpointStats, QuicStats};
+
+fn record_closed_connection(endpoint: &mut EndpointStats, final_stats: &QuicStats, active: UInt64) {
+    endpoint.merge_connection(final_stats);
+    endpoint.set_active_connections(active);
+}
 ```
 
-Prometheus rendering lives in `core.net.quic.stats_prometheus`, which
-exports `render_connection(&QuicStats, &Text)` and
-`render_endpoint(&EndpointStats)` — both return the exposition text.
-Serving it at `/metrics` is yours to wire; there is no
-`listener_exporter`, and no exporter that takes a server.
+Pass the endpoint snapshot to `render_endpoint` from
+`core.net.quic.stats_prometheus` to produce the text for a metrics response.
 
 ## See also
 

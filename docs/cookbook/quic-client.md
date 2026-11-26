@@ -166,38 +166,25 @@ state is cleaned up automatically (structured-concurrency rule —
 
 ## Observability
 
-:::caution The counters exist; nothing fills them for you
-`QuicStats` (`core/net/quic/stats.vr:43`, 22 counters) and
-`EndpointStats` are declared and re-exported, and
-`core.net.quic.stats_prometheus` renders either of them. What does NOT
-exist is a producer: `QuicClient` carries `connect`,
-`open_bidi_stream`, `open_uni_stream`, `send_datagram`, `close`,
-`authority` and `peer_addr` — no `stats()` — and nothing anywhere in
-`core/net/quic/` constructs, stores or returns a `QuicStats`. This page
-used to show `client.stats().snapshot()`, which is two methods neither
-type has.
-:::
-
-The counters are a form you fill in and render yourself:
+Record measurements collected by the application in a `QuicStats` snapshot.
+A counter holds an observed cumulative total. Gauges hold individual
+measurements such as the smoothed RTT in microseconds and the congestion
+window in bytes.
 
 ```verum
-mount core.net.quic.stats.{QuicStats};
-mount core.net.quic.stats_prometheus.{render_connection};
+mount core.net.quic.stats.{QuicStats, QuicCounter, QuicGauge};
+mount core.net.quic.stats_prometheus.render_connection;
 
-let mut s = QuicStats.new();
-s.packets_lost            = 3_u64;
-s.rtt_smoothed_us         = 12500_u64;   // MICROseconds — not `_ms`
-s.congestion_window_bytes = 14720_u64;
-
-let text = render_connection(&s, &Text.from("conn-1"));
+fn connection_metrics(lost: UInt64, rtt_us: UInt64, cwnd_bytes: UInt64) -> Text {
+    let mut stats = QuicStats.new();
+    stats.set_counter(QuicCounter.PacketsLost, lost);
+    stats.set_gauge(QuicGauge.RttSmoothedUs, rtt_us);
+    stats.set_gauge(QuicGauge.CongestionWindowBytes, cwnd_bytes);
+    render_connection(&stats, &Text.from("conn-1"))
+}
 ```
 
-The field names matter and the earlier version of this page got two of
-three wrong: it is `rtt_smoothed_us` (microseconds), not
-`smoothed_rtt_ms`, and `congestion_window_bytes`, not `cwnd`.
-`packets_lost` was correct. The exporter functions are
-`render_connection(&QuicStats, &Text)` and
-`render_endpoint(&EndpointStats)` — there is no `expose`.
+The rendered samples carry the connection label `conn="conn-1"`.
 
 ## See also
 
