@@ -432,6 +432,17 @@ A negative signed 32-bit size binds an empty BLOB. With a 64-bit size,
 replacing the binding. An oversized request returns `SQLITE_TOOBIG`
 and preserves the prior value.
 
+The in-memory recorder in `core.database.sqlite.native.session.recorder`
+returns a `ChangeSet` from `take_changeset()` and starts a fresh set.
+`entries()` borrows the recorded events in order. Each `Change` exposes its
+operation, table name, primary key, and old and new column values.
+`iter()` returns an independently owned list of events.
+
+The session's `patch.from_changeset` projects updated columns into patch
+cells. A cell containing `None` preserves the stored value. A cell
+containing `Some(Register.RNull)` writes SQL NULL. Inverting a changeset
+reverses event order and swaps the old and new row values.
+
 Applications can also record measurements in a `MetricRegistry` from
 `core.database.sqlite.native.observability.registry`. The `json_lines()`
 exporter in the sibling `exporter` module renders one JSON object per
