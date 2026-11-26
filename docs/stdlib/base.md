@@ -1411,6 +1411,11 @@ the smaller or larger operand using the receiver’s integer ordering. With
 it, and `x` inside it. All three methods preserve the full integer width,
 including for `Int128` and `UInt128`.
 
+Numeric `value.format_width(width, fill)` renders the default decimal text and
+pads it on the left. The sign counts toward the width. For example, a width
+of four with `.` as the fill character renders `-7` as `..-7`. A width at or
+below the length of the number preserves every digit.
+
 ### `Int` (64-bit signed)
 
 ```

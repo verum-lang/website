@@ -340,6 +340,10 @@ s.remove_matches(pattern: &Text)                            // &mut self
 
 ### Padding & Centering
 
+`pad_left`, `pad_right` and `pad_center` measure width in Unicode scalar
+values. Each padding position holds one full `Char`. Padding `é7` on the
+left to a width of four with `界` produces `界界é7`.
+
 ```verum
 s.pad_left(width: Int, fill: Char) -> Text     // right-align, fill on left
 s.pad_right(width: Int, fill: Char) -> Text    // left-align, fill on right
