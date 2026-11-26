@@ -423,7 +423,12 @@ prepare-step-finalize cycle.
 `BackupSession`, `PragmaValue`, `DbError`, eight hook protocols
 (`CommitHook` / `RollbackHook` / `UpdateHook` / `PreUpdateHook` /
 `AuthorizerHook` / `BusyHandler` / `ProgressHandler` / `TraceHook`).
-Everything an application imports lives here.
+
+Applications can also record measurements in a `MetricRegistry` from
+`core.database.sqlite.native.observability.registry`. The `json_lines()`
+exporter in the sibling `exporter` module renders one JSON object per
+metric. Reading its `name` as a JSON string recovers the original text,
+including quotes, backslashes, control characters and Unicode.
 
 ## How an INSERT flows (bottom-up)
 
