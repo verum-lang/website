@@ -550,7 +550,13 @@ source range. They do not underline text in the importing file. Selecting one
 opens the dependency and checks its source hash and project revision before
 selecting the range; changed sources require fresh analysis.
 
-Select a diagnostic to navigate to its source range. When a write would
+Select a diagnostic to navigate to its source range. Expand **Compiler details**
+beside a finding to read the compiler’s notes and suggested action. The editor
+shows the same details in its diagnostic tooltip. For errors inside a function,
+the note names the enclosing declaration when the compiler can locate it.
+The agent analysis tool receives those notes and suggestions with the diagnostic.
+
+When a write would
 invalidate a dependent witness, the main diagnostic selects the write target or the mutating method name. Its
 related location selects the earlier field projection that established the
 witness's type. Both ranges track edits to the current buffer.
