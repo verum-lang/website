@@ -208,8 +208,10 @@ Suite: `core-tests/intrinsics/arithmetic/`
 `overflowing_add/sub/mul` aliases**; `wrapping_add/sub/mul/neg/shl/shr`
 (Int) and the width-specific `wrapping_*_u8/_i8/_u32`;
 `saturating_mul/neg/abs` and `saturating_*_u8/_u16/_u32/_i32`;
-`min` `max` `clamp`; `ilog2`. Ring/order algebraic laws pinned by
-the property suite.
+`ilog2`. The arithmetic suite also exercises `min`, `max` and `clamp` on
+small integers. These generic free functions use floating-point `minnum`
+and `maxnum` in their source definitions. For exact integer ordering, use
+the receiver methods `x.min(y)`, `x.max(y)` and `x.clamp(lo, hi)`.
 
 **Arithmetic lowering:**
 

@@ -1405,6 +1405,12 @@ bisimilar_up_to(left, right, depth)      // BisimulationResult
 Inherent methods on the built-in numeric / character types. Selected
 highlights — see source for full list.
 
+For signed and unsigned integer receivers, `x.min(y)` and `x.max(y)` select
+the smaller or larger operand using the receiver’s integer ordering. With
+`lo <= hi`, `x.clamp(lo, hi)` returns `lo` below the interval, `hi` above
+it, and `x` inside it. All three methods preserve the full integer width,
+including for `Int128` and `UInt128`.
+
 ### `Int` (64-bit signed)
 
 ```
