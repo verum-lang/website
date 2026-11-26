@@ -116,9 +116,11 @@ aborts with `TlsError.ProtocolVersion`. See
 ## Transcript hash (§4.4.1)
 
 A single running hash accumulates every handshake message byte from
-`ClientHello1` through the current point. After HelloRetryRequest,
-the transcript is *reseeded* with the synthetic `message_hash`
-record:
+`ClientHello1` through the current point. `Transcript.snapshot()` returns
+an owned `List<Byte>` of 32 bytes for SHA-256 or 48 bytes for SHA-384.
+Callers can keep or modify a snapshot while the transcript accepts
+more messages. HelloRetryRequest reseeds the transcript with a synthetic
+`message_hash` record.
 
 ```
 new transcript := type(254) || length(hash_len) || Hash(ClientHello1)

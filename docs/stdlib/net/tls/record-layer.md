@@ -132,20 +132,22 @@ nonce = iv XOR pad_left_64(seq, 12 bytes)
 
 `AeadState.open(record)`:
 
-1. Split header + body; verify outer type is `ApplicationData`.
-2. Recompute nonce from current `seq` + `iv`.
-3. `inner = AEAD_open(key, nonce, aad, body)`.
-4. Parse inner_plaintext, extract (type, content).
-5. `seq += 1`.
+1. Check the outer type and encoded length, then split the five-byte header
+   from the ciphertext and tag.
+2. Derive the nonce from the static IV and the current sequence number.
+3. Authenticate the ciphertext with the received header as associated data.
+   An invalid tag returns `Tls13RecordError.AeadFailure` and preserves the
+   sequence number.
+4. After authentication succeeds, increment the sequence number and parse
+   the inner content type and payload. A malformed inner plaintext returns
+   `Tls13RecordError.InnerPlaintextMalformed` after the increment.
 
-V8 theorem ([`v8_aead_seq_theorem`](#references)) proves `seq`
-strictly increases by 1 per successful seal/open — this is the
-AEAD nonce-uniqueness invariant.
+The sequence arithmetic is specified in [`v8_aead_seq_theorem`](#references).
 
 ## Error catalogue
 
 ```verum
-public type RecordError is
+public type Tls13RecordError is
       SequenceOverflow
     | AeadFailure
     | PlaintextTooLarge(Int)
