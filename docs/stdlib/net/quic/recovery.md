@@ -198,15 +198,16 @@ See [`pacer_surface`](#references) and
 
 ## ACK ranges (§19.3.1)
 
-`AckRanges` is refinement-typed — the type system guarantees:
+`AckRanges.empty()` creates an empty packet-number set. The consuming
+operation `insert_pn(pn)` keeps ranges in descending order and merges
+adjacent entries. Inserting a duplicate preserves the set. For example,
+inserting 9, 5, 6, 4 and 5 produces the closed intervals [9, 9] and [4, 6].
 
-- **Non-overlapping** between any two ranges.
-- **Strictly descending** (largest-PN-first order).
-- **Gap ≥ 2** between adjacent ranges (matches the wire encoding where
-  `gap = prev.smallest − curr.largest − 2`).
-
-V3 theorem ([`v3_ackranges_theorem`](#references)) proves `insert_pn`
-preserves the invariant for every sequence of insertions.
+`contains(pn)` tests membership. `is_valid()` checks the endpoint order,
+the descending order of the intervals and the gap between neighbours.
+`PnSpace.build_ack_frame(delay)` takes a snapshot of the received intervals
+for transmission. An empty set yields `Maybe.None`.
+[RFC 9000 §19.3.1](https://www.rfc-editor.org/rfc/rfc9000.html#section-19.3.1)
 
 ## References
 
