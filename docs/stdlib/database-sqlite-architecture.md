@@ -277,6 +277,19 @@ defines its instruction set.
 | `optimizer.vr` | Bytecode-level peephole optimisation; inert today |
 | `mod.vr` | Public re-exports |
 
+The standalone `ssa.builder` module builds a control-flow graph from typed
+instructions. Value ID zero is reserved, and the first fresh value has ID
+one. A value exposes its ID and declared kind through `id()` and `kind()`.
+`SsaProgram.value_count()` gives the next value ID. A block accepts phi
+instructions at its entry, ordinary instructions in its body and one
+terminator, so an empty block contributes one instruction to
+`total_instr_count()`.
+
+`Cfg.try_get_mut(id)` returns `None` for a block outside the graph.
+`get(&id)` and `get_mut(&id)` require an existing block. Finalizing a builder
+checks each successor and computes the predecessor lists. Read them through
+`prog.graph().get(&id).predecessor_count()` and `predecessor_at(index)`.
+
 **Upward boundary.**  `VdbeState` (program counter + register file +
 cursor table) plus the `step()` driver.  L6 calls `step()` and gets
 `Row(reg_start, n_cols)` for each result row.
