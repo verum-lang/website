@@ -228,6 +228,12 @@ default 256) sits in `core.database.postgres.stmt_cache` so
 repeated queries with the same `fingerprint = hash(normalised_sql_ast)`
 skip the Parse round-trip.
 
+### Pipeline batches
+
+`PgPipeline.submit` accepts the encoded request and returns an affine `PipelineHandle`. The connection driver writes a batch with one trailing Sync and routes replies to their handles in submission order. After pumping the connection, call `handle.wait()` once to take its result. Handles may be collected in a different order from submission.
+
+At the wire level, `flush_into` returns zero while a Sync round is outstanding. An ErrorResponse reaches the statement that failed. At ReadyForQuery, later statements sent in the same batch receive `PIPELINE_ABORTED`. Statements queued after the flush remain available for the next batch. An early ReadyForQuery with a missing terminal reply produces `PIPELINE_INCOMPLETE` for the affected statements. Closing or dropping the pipeline wakes outstanding handles.
+
 ## Wire-protocol surface
 
 Frame builders + parsers live under `core.database.postgres.wire`:
