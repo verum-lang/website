@@ -7,6 +7,8 @@ status_detail: "Synchronization APIs have partial backend coverage. Mutex guard 
 status_defects:
   - area: "MutexGuard"
     summary: "The interpreter can report a lock released while its guard is still in scope. Native scope-exit cleanup is also incomplete."
+  - area: "Condvar"
+    summary: "An interpreter wake can race with park registration, and a broadcast can satisfy a later wait on the same address. Native guard cleanup and target-specific futex support also limit blocking waits."
   - area: "OnceLock"
     summary: "Native initialization can succeed once while using the borrowed result through subsequent accessor calls fails."
 ---
@@ -49,7 +51,7 @@ is not a native-parity guarantee. Status names follow the
 | `mutex.vr` | **partial** | [core-tests/sync/mutex](https://github.com/verum-lang/verum/tree/main/core-tests/sync/mutex) — construction and poison-state checks do not establish guard lifetime. See the backend limitations below. |
 | `rwlock.vr`    | **stable** | [core-tests/sync/rwlock](https://github.com/verum-lang/verum/tree/main/core-tests/sync/rwlock) — 14 unit + 10 property + 4 regression. RwLock.new + poison protocol + re-exported error types (LockResult / TryLockResult / PoisonError / TryLockError) destructure round-trip + multi-instance independence matrix. Writer-preference fairness pinned by data-shape; live verification at L2. |
 | `semaphore.vr` | **stable** | [core-tests/sync/semaphore](https://github.com/verum-lang/verum/tree/main/core-tests/sync/semaphore) — 15 unit + 8 property + 4 regression. try_acquire / release / try_acquire_many / release_many full sequential cycle. add_permits dual-bump (capacity AND availability) + forget_permit asymmetric shrink + binary() ≡ new(1) pinned in regression. Live contention at L2. |
-| `condvar.vr`   | **stable** | [core-tests/sync/condvar](https://github.com/verum-lang/verum/tree/main/core-tests/sync/condvar) — 12 unit + 7 property + 5 regression, of which 9 @ignore'd (audit § 3.6 — Tier-0 futex FFI symbol gap; notify_one/notify_all calls trip "FFI symbol not found: FfiSymbolId(61)").  Live path (Condvar.new + Default + waiter_count + WaitTimeoutResult shape + CondvarNotifyGuard + producer_consumer_pair) all GREEN.  notify_one/notify_all and live wait/wait_timeout/wait_while at vcs/specs/L2-standard/sync/condvar/. |
+| `condvar.vr` | **partial** | The public API supports predicate waits, timeouts and guard recovery. Blocking delivery has interpreter and native limitations described below. [Condition variable](#condvar--condition-variable) |
 | `barrier.vr`   | **stable** | [core-tests/sync/barrier](https://github.com/verum-lang/verum/tree/main/core-tests/sync/barrier) — 21 unit + 8 property + 8 regression, of which 15 @ignore'd (audit § 3.1 secondary — same Tier-0 futex FFI symbol gap; Phaser.register/terminate and CountDownLatch.count_down-to-zero touch futex_wait/wake).  Live path (Barrier.new + accessors + BarrierWaitResult shape + Default + Phaser.new + atomic accessors + CountDownLatch.new + zero-counter drained-immediate fast-path) all GREEN.  Live multi-thread rendezvous + futex paths at L2. |
 | `waitgroup.vr` | **partial** | [core-tests/sync/waitgroup](https://github.com/verum-lang/verum/tree/main/core-tests/sync/waitgroup) — 9 unit + 7 property + 4 regression. **§A closed this round**: Tier-0 interpreter handle-table at `crates/verum_vbc/src/interpreter/waitgroup.rs` replaces inert no-op stubs. **§B closed this round**: Duration-bias `"add"` intercept on Int-receivers at `method_dispatch.rs:4059` removed — fired for any single-field-record-unboxed receiver. Live concurrent wait()+done() at L2. |
 | `once.vr`      | **stable** | [core-tests/sync/once](https://github.com/verum-lang/verum/tree/main/core-tests/sync/once) — 6 unit + 11 property + 6 regression. OnceState 4-variant pairwise disjointness matrix + `name()` canonical tokens ("New" / "InProgress" / "Done" / "Poisoned") + Eq reflexivity / inequality. Live Once.call_once / call_once_force multi-threaded at L2. |
@@ -285,17 +287,11 @@ cv.notify_all()
 cv.waiter_count() -> Int
 ```
 
-### Unconditional notify
+A waiter snapshots a 32-bit sequence while holding the mutex, releases the guard, and parks if the sequence still matches. Each notification increments the sequence before waking waiters. This also covers a producer that releases the predicate mutex before notifying. `wait_while` checks the predicate under the reacquired mutex after each wake.
 
-`notify_one` / `notify_all` always bump the sequence counter AND issue
-`futex_wake`. The previous gate `if waiters > 0` was unsafe in the
-notify-without-lock pattern (producer modifies state under mutex,
-releases the mutex, then calls `notify_one()`): a concurrent consumer's
-`waiters.fetch_add` may not be observed before the notifier's
-`waiters.load`, so the notifier skips the wake; the consumer sleeps
-forever. The cost of the unconditional wake is one syscall per notify
-on truly-uncontended condvars (kernel returns immediately when nothing
-is waiting). See `core/sync/condvar.vr:217-230`.
+`wait_timeout` returns the reacquired guard and a timeout flag. A nonpositive duration requests immediate reacquisition. A poisoned mutex returns a `PoisonError` carrying the guard and the timeout flag.
+
+The interpreter's parking table can miss a notification during registration. A broadcast on a previously used address can also leave wake tokens for later waits. Native blocking depends on guard cleanup and the target's futex implementation. The native futex emitter generates Darwin operations without selecting the target OS. [Interpreter parking implementation](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) · [Native futex implementation](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/src/llvm/platform_ir.rs)
 
 ```verum
 // `producer_consumer_pair<T>(initial: T) -> (Mutex<T>, Condvar)` takes
