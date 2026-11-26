@@ -29,6 +29,28 @@ Verum's security stdlib is a consolidated subtree covering:
 For the full map and architectural context, start at the
 **[security overview](/docs/stdlib/security/overview)**.
 
+## Certificate identity, paths and revocation
+
+`parse_certificate` retains the bytes of the certificate, the signed
+TBSCertificate and the signature. Cloning an `X509Certificate` shares its
+immutable parse result. `verify_server_identity` matches DNS names against
+DNS subject alternative names and IP literals against IP entries. A DNS
+entry containing an IP address cannot satisfy an IP reference.
+
+`build_paths` returns candidate chains ending at an anchor from the supplied
+trust store. Callers must validate the selected chain. `build_ocsp_request`
+encodes the leaf serial number and hashes of the issuer's encoded subject
+name and public-key bit string. The OCSP and CRL response parsers currently
+return errors. Hard-fail revocation checking therefore cannot establish a
+good status from a fetched response. A poisoned CRL cache lock returns
+`CrlOperationError.CachePoisoned`.
+
+WebAuthn packed and FIDO U2F attestations verify the signature using the
+credential or the leaf attestation certificate, as specified by the format.
+The caller checks an attestation certificate chain against its configured
+trust roots. Apple attestation returns `WebAuthnError.InvalidAttestation`
+because its certificate nonce and credential-key binding are unsupported.
+
 ## X.509 object identifiers
 
 `core.security.x509.oid.Oid` stores an ordered sequence of `UInt32` arc

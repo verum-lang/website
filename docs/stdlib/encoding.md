@@ -258,6 +258,12 @@ let s = json_pointer.format_json_pointer(&p);   // "/users/0/name"
 
 ## `cbor` — Concise Binary Object Representation (RFC 8949)
 
+`CborValue.as_int()` returns `Maybe.Some(Int)` for either CBOR integer
+major type when the decoded value fits in `Int`. Other value types and
+out-of-range integers return `Maybe.None`. A negative-integer payload of
+zero represents −1.
+
+
 ```verum
 mount core.encoding.cbor.{CborValue, encode, decode, encode_canonical};
 
