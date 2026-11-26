@@ -75,6 +75,15 @@ footprint or a declared restriction can establish the required property;
 missing information cannot establish purity. In particular, neither
 `fn(A) -> B` nor `async fn(A) -> B` alone promises a pure callback.
 
+A closure can call a concrete source method through a chain of other
+methods and still satisfy a synchronous callback parameter. The checker
+follows the selected implementations and checks the calls they make.
+For example, a callback can parse a `Text` with `parse_int()`, transform
+the success value with `Result.map` and transform the error with
+`Result.map_err`. Both transformations must satisfy their declared
+synchronous callback types. Passing an asynchronous transformation fails
+at the call that requires it.
+
 The same rule applies to `@intrinsic(...)`: checking its operands does not
 establish the operation's computational properties. Without a known operation
 contract, the checker retains an unrestricted footprint and refuses to use it
