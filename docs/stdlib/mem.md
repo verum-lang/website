@@ -202,7 +202,7 @@ Heap.new(value) -> Heap<T>                      // panics on OOM
 Heap.new_default() -> Heap<T>                   // T: Default
 Heap.new_zeroed() -> Heap<T>
 Heap.try_new(value) -> Result<Heap<T>, AllocError>
-Heap.from_raw(ptr) -> Heap<T>                   // unsafe
+Heap.from_raw(ptr: &unsafe mut T) -> Heap<T>    // unsafe
 ```
 
 ### Ownership
@@ -212,6 +212,9 @@ Borrowing with `&Heap<T>` or `&mut Heap<T>` leaves ownership with the caller.
 An inferred binding such as `let item = Heap.new(value)` carries the same
 ownership contract as an explicitly typed binding.
 
+`into_raw` transfers the allocation to the caller. To reclaim it, pass that
+same pointer exactly once to `Heap.from_raw` with its original element type.
+
 A `List<Heap<T>>` owns each allocation inserted into it. Passing a named
 heap value to `push` transfers responsibility for releasing that allocation,
 including when the submitting function returns before the list is read.
@@ -220,7 +223,7 @@ including when the submitting function returns before the list is read.
 
 ```verum
 h.as_ref() -> &T                   h.as_mut() -> &mut T
-h.into_inner() -> T                h.into_raw() -> &unsafe T   (leaks)
+h.into_inner() -> T                h.into_raw() -> &unsafe mut T
 h.leak() -> &mut T                 // leaks; returns static-lifetime mut ref
 h.generation() -> UInt32
 h.epoch() -> UInt16
