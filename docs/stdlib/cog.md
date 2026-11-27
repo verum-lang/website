@@ -88,52 +88,44 @@ Source: [`core/cog/manifest.vr`](https://github.com/verum-lang/verum/blob/main/c
 
 ## Archive format (`.vbca`)
 
-The archive holds the module INDEX and the payloads separately —
-`modules[i]` describes what `module_data[i]` contains — and it carries
-its own content hash. There is no `metadata` or `envelope` field on it.
+The 32-byte, little-endian header contains the `VBCA` magic, major and minor
+versions, flags, module count, index offset and index size. Version 1.0 stores
+the module payloads between the header and the index. Older 1.0 writers left
+the index size at zero. Readers can determine its extent from the file length.
 
-```verum
-public type CogArchive is {
-    header:      ArchiveHeader,
-    modules:     List<ModuleEntry>,
-    module_data: List<List<Byte>>,   // module_data[i].len() == modules[i].data_size
-    sha256:      Text { len == 64 }, // hex SHA-256 of the whole archive
-};
+Each index entry contains a UTF-8 name prefixed with its 32-bit byte length,
+three unsigned 64-bit fields (payload offset, stored size and content hash),
+and a 32-bit dependency count followed by 32-bit module indices.
+The writer computes the module hash from the first eight BLAKE3 digest bytes
+of the original module, interpreted as a little-endian `UInt64`.
 
-public type ArchiveHeader is {
-    magic:         [Byte; 4],                     // "VBCA"
-    version_major: Int { >= 0, <= 65535 },
-    version_minor: Int { >= 0, <= 65535 },        // major AND minor
-    flags:         Int { >= 0, <= 4294967295 },
-    module_count:  Int { >= 0 },
-    index_offset:  Int { >= 0 },
-    index_size:    Int { >= 0 },
-};
+| Header flag | Value |
+| --- | --- |
+| Standard library | 0x01 |
+| Compressed payloads | 0x02 |
+| Debug information | 0x04 |
+| Source map | 0x08 |
+| Field names stripped | 0x10 |
+| Variant names stripped | 0x20 |
+| Constraints stripped | 0x40 |
+| Protocol details stripped | 0x80 |
 
-public type ModuleEntry is {
-    name:         Text,              // e.g. "core.collections.list"
-    data_offset:  Int { >= 0 },
-    data_size:    Int { >= 0 },
-    content_hash: Int,               // 64-bit, for cache invalidation
-    dependencies: List<Int>,         // indices into `modules[]`
-};
-```
+`read_header(&bytes)` returns an `ArchiveHeader`.
+`read_archive_bytes(&bytes)` validates the index, including UTF-8 names,
+duplicate names, dependency indices and payload bounds. The resulting
+`CogArchive` exposes `header()` and `sha256()`, the lowercase hex SHA-256 of
+the entire input. `find_module` returns the matching `ModuleEntry`, and
+`module_bytes` borrows its stored bytes, including the compression prefix in
+a compressed archive. `total_payload_size` sums the stored sizes.
 
-`read_header` reads the fixed header. `read_archive_bytes` declares index and
-payload-bound checks; `find_module`, `module_bytes`, `dependency_graph`, and
-`topological_order` expose the resulting contents.
+`dependency_graph` maps names to the names of their dependencies.
+`topological_order` returns dependency-first order and reports cycles.
+The asynchronous `read_archive(&path)` reads through `core.io.file.read_async`.
+File errors carry their original `StreamError` in `ArchiveError.IoFailure`,
+so callers can inspect its `kind()`.
 
-The path-based `read_archive` calls `core.io.file.read_async` and maps file errors
-to `ArchiveError.IoFailure`. It has no filesystem context requirement. Source
-checking still rejects its return through `read_archive_bytes`: the decoder's
-result has no proved independence from the local byte buffer.
-
-Index decoding also calls `vbc_archive_decode_index`, which has no registered
-runtime implementation. These APIs therefore do not establish an executable
-archive reader. A `FLAG_SIGNED` bit does not establish signature verification.
-This module has no public archive-writing function.
-
-Source: [`core/cog/archive.vr`](https://github.com/verum-lang/verum/blob/main/core/cog/archive.vr).
+[Verum reader](https://github.com/verum-lang/verum/blob/main/core/cog/archive.vr)
+and [archive writer](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/archive.rs).
 
 ## Ed25519 signing
 
