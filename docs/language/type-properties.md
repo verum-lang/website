@@ -93,6 +93,12 @@ fn describe<T>() {
 }
 ```
 
+An ordinary sum type reserves eight bytes for the variant tag and field count.
+Each field of the largest variant adds one eight-byte value slot. A sum with
+only unit variants has size eight. A sum whose largest variant carries three
+fields has size and stride 32 and alignment eight. Generic payloads occupy
+the same slots. These properties exclude the allocation header.
+
 Inside `describe<T>`, each monomorphisation substitutes the concrete
 `T` — there is one version per `T` the caller supplies, each with
 `T.size` folded to its constant.
