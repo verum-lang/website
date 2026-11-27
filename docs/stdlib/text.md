@@ -72,7 +72,7 @@ let s3 = Text.with_capacity(64);       // pre-allocate; len() == 0
 let s4 = Text.try_with_capacity(1024); // fallible counterpart
 let s5 = Text.from_utf8(bytes)?;       // Result<Text, Utf8Error>
 let s5a = Text.from_bytes(bytes)?;     // alias for from_utf8 (compat alias)
-let s6 = Text.from_utf8_lossy(bytes);  // replaces invalid bytes with U+FFFD
+let s6 = Text.from_utf8_lossy(bytes);  // replaces malformed UTF-8 with U+FFFD
 let s7 = Text.from_utf16(units)?;      // Result<Text, Utf16Error>
 let s8 = Text.from_utf16_lossy(units); // U+FFFD on unpaired surrogates
 let s9 = Text.from_char('A');          // single-char Text
@@ -954,10 +954,13 @@ crt2(r1: &BigInt, m1: &BigInt, r2: &BigInt, m2: &BigInt) -> Result<BigInt, Modul
 - **Storage**: the interpreter can encode up to six UTF-8 bytes directly in
   a value. Larger values use a descriptor and byte storage. Native storage
   has a separate representation; neither layout is a portable source-level ABI.
-- **UTF-8 validation**: `from_utf8` validates input and its lossy counterpart
-  replaces invalid sequences. The public `push_byte` method currently assumes
-  valid UTF-8 without enforcing it. Use character and validated-text operations
-  when maintaining the invariant; arbitrary bytes belong in a byte collection.
+- **UTF-8 decoding.** On failure, `from_utf8` returns an `Utf8Error` whose
+  `valid_up_to()` gives the length in bytes of the valid prefix.
+  `from_utf8_lossy` emits one U+FFFD for each maximal subpart of an ill-formed
+  sequence. For example, `E2 82 41` decodes to `�A`, and `FF FF` decodes to
+  `��`. The public `push_byte` method expects the caller to preserve valid
+  UTF-8. Use a byte collection for arbitrary input.
+  [Unicode Standard, §3.9](https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-3/)
 - **`&Text` vs `Text`**: `&Text` is the borrowed form (cheap to pass);
   `Text` is owned. Protocols like `AsRef<Text>` let most APIs take either.
 - **Concatenation cost**: `s + &t` allocates a new `Text`. For heavy

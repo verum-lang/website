@@ -356,28 +356,17 @@ failure.
 
 ## `merkle` — Binary Merkle tree (RFC 6962 §2.1)
 
-```verum
-mount core.security.merkle.{
-    MerkleTree, InclusionProof,
-    leaf_hash, node_hash, verify_inclusion_proof,
-};
-```
-
-The Certificate-Transparency-style tree layout used by Sigstore,
-TUF, Noms content-addressed storage, Bitcoin-family chains.
+Each leaf commits to its original bytes and position. A verifier uses the
+authenticated root and tree size to check an inclusion proof.
 
 ```verum
-// Build.
-let tree = MerkleTree.from_leaves(&leaves);
-let root = tree.root();
+mount core.security.merkle.{MerkleError, MerkleTree, verify_inclusion_proof};
 
-// Prove.
-let proof = tree.inclusion_proof(index)?;
-
-// Verify on the remote side.
-let ok = merkle.verify_inclusion_proof(
-    leaf_bytes, index, tree.len(), &proof, &root,
-);
+fn check_leaf(leaves: &List<List<Byte>>, index: Int, leaf: &[Byte]) -> Result<Bool, MerkleError> {
+    let tree = MerkleTree.from_leaves(leaves);
+    let proof = tree.inclusion_proof(index)?;
+    Result.Ok(verify_inclusion_proof(leaf, index, tree.len(), &proof, &tree.root()))
+}
 ```
 
 To transmit a proof, call `proof.into_siblings()`. The result contains the
@@ -385,6 +374,13 @@ To transmit a proof, call `proof.into_siblings()`. The result contains the
 with `InclusionProof.from_siblings(siblings)` and verify it against the
 authenticated root, tree size, leaf index and original leaf bytes. An
 extra or missing sibling makes verification fail.
+
+For an append-only log, `core.security.transparency_log.consistency_proof`
+produces a path between two prefix sizes, including a historical head.
+`verify_consistency` checks that path against both supplied tree heads.
+It rejects malformed hash lengths, changed roots for nonempty prefixes,
+and extra siblings. Verify each head's signature against the expected
+operator key before trusting it. [RFC 9162, Merkle consistency proofs](https://www.rfc-editor.org/rfc/rfc9162.html#section-2.1.4)
 
 ### Domain-separated hashing
 
