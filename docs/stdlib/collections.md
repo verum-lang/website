@@ -796,6 +796,10 @@ q.clear()  q.retain(|x| pred(x))  q.extend(iter)
 
 Use as FIFO (`push_back` + `pop_front`) or LIFO (`push_back` + `pop_back`).
 
+`q.split_off(at)` moves the suffix into a new deque in its original order.
+The first `at` elements stay in `q`. Splitting supports affine elements and
+panics if `at` is negative or exceeds `q.len()`.
+
 ---
 
 ## `BinaryHeap<T>` / `MinHeap<T>` — priority queue
