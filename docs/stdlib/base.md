@@ -1112,6 +1112,10 @@ vars_list() -> List<(Text, Text)>
 
 `VarError` is `NotPresent | NotUnicode(List<Byte>)`.
 
+`vars()` takes a snapshot of the process environment. Each pair contains
+the name and its value, including an empty value or any `=` characters
+within the value. Changes made after the call are visible to a new iterator.
+
 ### Standard locations
 
 ```verum

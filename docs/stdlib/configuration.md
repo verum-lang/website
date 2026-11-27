@@ -226,10 +226,8 @@ fn toml_to_json(source: &Text) -> Result<Text, ConfigError> {
 }
 ```
 
-For bulk environment enumeration: unlike the JSON case on
-[cookbook → shell scripting](../cookbook/shell-scripting.md), this one
-**does** exist — `core.base.env.vars()` returns an iterator of every
-`(Text, Text)` pair in the process environment:
+Use `core.base.env.vars()` to read a snapshot of the process environment.
+Each iteration yields a `(Text, Text)` pair containing a name and its value.
 
 ```verum
 mount core.base.env.{vars};
