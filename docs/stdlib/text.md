@@ -466,7 +466,11 @@ c.escape_default() -> Text
 
 ### `GeneralCategory`
 
-29 variants matching Unicode UCD categories:
+`Char.general_category()` returns one of the 30 categories defined by Unicode 17.0.
+For example, `'ǅ'` is a titlecase letter (`GeneralCategory.Lt`), and `'Ⅻ'` is a
+letter number (`GeneralCategory.Nl`). The `Cs` category describes surrogate code
+points, which are outside the range of valid `Char` values.
+[Unicode General_Category data](https://www.unicode.org/Public/17.0.0/ucd/extracted/DerivedGeneralCategory.txt)
 
 ```verum
 type GeneralCategory is
