@@ -152,21 +152,25 @@ length is a single byte followed by the CID bytes. See
 
 ## API
 
+`TransportParams.defaults()` constructs the RFC defaults for absent parameters.
+`TransportParams.client_defaults()` and `TransportParams.server_defaults()`
+construct the local advertisements used by the endpoint builders, including
+their connection and per-stream windows. The public encoder accepts either
+profile or the borrow returned by the options' `transport_params()` method. The decoder accepts the extension
+payload and returns a `Result`.
+
 ```verum
-mount core.net.quic.transport_params.{TransportParams, encode, decode};
+mount core.collections.list.{List};
+mount core.net.quic.api.{QuicClientOptions};
+mount core.net.quic.transport_params.{encode, decode};
 
-let mut tp = TransportParams.defaults();
-tp.max_udp_payload_size = 1200_u64;
-tp.initial_max_data = 1_048_576_u64;
-tp.initial_max_streams_bidi = 100_u64;
-
-// Encode into scratch buffer.
-let mut wire: List<Byte> = [];
-encode(&tp, &mut wire);
-
-// Decode + validate bounds (callers treat `!bounds_ok()` as fatal).
-let parsed = decode(wire.as_slice()).unwrap();
-assert(parsed.bounds_ok());
+fn main() {
+    let opts = QuicClientOptions.default();
+    let mut wire: List<Byte> = [];
+    encode(opts.transport_params(), &mut wire);
+    let parsed = decode(wire.as_slice()).unwrap();
+    assert(parsed.bounds_ok());
+}
 ```
 
 ## References

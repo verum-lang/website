@@ -138,32 +138,19 @@ provers consulted) surface in that audit.
 
 ## Using the high-level facade
 
-`core.net.quic.api` exposes builders that wrap the connection SM. Use
-this surface when you don't need to customise individual layers.
+`core.net.quic.api` exports the endpoint option builders and the stream
+handle types `QuicApiStream`, `QuicSendStream` and `QuicRecvStream`.
+`QuicApiStream.into_halves()` preserves the stream ID on both halves.
 
-```verum
-mount core.net.quic.api.client.{QuicClient, QuicClientOptions};
+Both option builders expose `transport_params()`, a read-only view of the
+receive limits the local endpoint advertises. A client advertises a 1 MiB
+connection window and a server advertises 10 MiB. The peer's authenticated
+parameters establish the sender's initial credit.
 
-async fn fetch_example() -> Result<(), QuicClientError> {
-    // `QuicClientOptions`, not `QuicClientConfig`, and its `default()`
-    // already sets the transport parameters an example would otherwise
-    // spell out: initial_max_data 1 MiB, bidi-local stream data 256 KiB.
-    // `with_alpn` takes a LIST of protocols, and `with_system_trust` is
-    // a constructor rather than a link in the chain.
-    let opts = QuicClientOptions.with_system_trust()
-        .with_alpn([b"h3"]);
-
-    // `connect` takes the AUTHORITY as text and resolves it itself —
-    // there is no SocketAddr to build first.
-    let mut conn = QuicClient.connect(&"example.test:4433", opts).await?;
-    let mut stream = conn.open_bidi_stream().await?;
-    stream.write_all(b"GET /\r\n").await?;
-    let mut buf: [Byte; 4096] = [0; 4096];
-    let n = stream.read(&mut buf).await?;
-    let _ = buf[..n];
-    conn.close(0x00_u64, b"done").await
-}
-```
+The client facade reports `QuicClientError.Handshake` after successful name
+resolution. Server binding reports `QuicServerError.Bind` while the UDP
+listener transport is unavailable. For encoding the local advertisement, see
+[QUIC transport parameters](/docs/stdlib/net/quic/transport-params).
 
 ## Dropping down to the connection SM
 
