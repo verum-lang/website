@@ -316,6 +316,7 @@ s.remove_matches(pattern: &Text)                            // &mut self
 | | |
 |---|---|
 | `s.push(ch: Char)` |  |
+| `s.push_int(n: Int)` | Appends signed decimal digits to the current buffer. |
 | `s.push_byte(b: Byte)` | assumes valid UTF-8 context |
 | `s.push_str(other: &Text)` |  |
 | `s.insert(idx: Int, ch: Char)` |  |

@@ -1443,6 +1443,10 @@ euclidean:    div_euclid, rem_euclid
 range:        in_range, ilog2, ilog10, abs_diff
 ```
 
+Use `n.unsigned_abs()` when the magnitude must fit for every `Int`.
+Its `UInt64` result represents the magnitude of `Int.MIN` exactly as
+`9223372036854775808_u64`.
+
 ### `Float` (64-bit)
 
 ```
