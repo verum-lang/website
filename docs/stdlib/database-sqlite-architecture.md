@@ -298,6 +298,17 @@ one of its reachable predecessors and does not strictly dominate the block
 itself. A backedge can put a loop header in its own frontier. Unreachable
 blocks and unknown IDs have an empty frontier and dominate no blocks.
 
+The standalone SSA optimizer, `ssa.optimizer.optimize_ssa(&mut prog)`, repeats
+dead-code elimination and jump threading until both passes report zero edits.
+Values used by result rows, callbacks, branch conditions and return addresses
+keep their transitive definitions live, including loop-carried phi inputs.
+
+Jump threading folds an integer condition to its false arm for zero and its
+true arm for any other value. A null condition takes the false arm. Removing
+an edge also removes its input from each phi in the destination block. When
+both arms target the same block, the shared input stays. Threading an empty
+jump chain preserves the predecessor that supplies each phi value.
+
 **Upward boundary.**  `VdbeState` (program counter + register file +
 cursor table) plus the `step()` driver.  L6 calls `step()` and gets
 `Row(reg_start, n_cols)` for each result row.
