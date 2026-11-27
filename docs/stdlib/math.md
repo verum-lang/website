@@ -110,10 +110,28 @@ div_euclidean(a, b)     mod_euclidean(a, b)   mod_floor(a, b)
 div(a, b, mode: DivMode)                      divmod(a, b) -> (q, r)
 
 gcd(a, b) -> Int        gcd_binary(a, b) -> Int      lcm(a, b) -> Int
-extended_gcd(a, b) -> (gcd, x, y)                  // ax + by = gcd
+gcd_extended(a, b) -> (gcd, x, y)                  // ax + by = gcd
 mod_inverse(a, m) -> Maybe<Int>
 mod_pow(base, exp, m) -> Int
 ```
+
+`gcd`, `gcd_binary` and `lcm` return nonnegative signed integers. They
+panic if the result exceeds `Int.MAX`. The checked forms `try_gcd` and
+`try_lcm` return `Maybe<Int>`. For example, `try_gcd(Int.MIN, -12)`
+returns `Some(4)`, and `lcm(0, Int.MIN)` returns zero.
+
+`gcd_magnitude(a, b)` returns the exact divisor as `UInt64`. It is also
+available as `core.math.number_theory.gcd`. For `(Int.MIN, 0)` the divisor
+is 9223372036854775808. To compute a least common multiple with a
+`UInt64` result, use `try_lcm_magnitude(a, b)`. It returns `None` once the
+product exceeds `UInt64.MAX`.
+
+`core.math.number_theory.prime_factors` factors the magnitude and repeats
+each prime according to its multiplicity. For `Int.MIN` it returns 63 twos.
+`IntFraction.try_new(p, q)` reduces both components before testing their
+signed ranges. It returns `None` for a zero denominator or a reduced
+fraction that cannot have a positive denominator with both components in
+`Int`.
 
 ### `math.bits`
 
