@@ -309,6 +309,13 @@ an edge also removes its input from each phi in the destination block. When
 both arms target the same block, the shared input stays. Threading an empty
 jump chain preserves the predecessor that supplies each phi value.
 
+`ssa.to_register_vm.lower_ssa_to_vdbe(&prog)` assigns registers to SSA
+definitions and emits explicit destinations for both arms of a branch. Phi
+inputs are copied together when their incoming edge runs, including backward
+edges that exchange two values. An undefined operand or a missing phi input
+aborts lowering. The converter also rejects instructions it cannot execute,
+including cursor side exits, aggregate operations and subroutine returns.
+
 **Upward boundary.**  `VdbeState` (program counter + register file +
 cursor table) plus the `step()` driver.  L6 calls `step()` and gets
 `Row(reg_start, n_cols)` for each result row.
