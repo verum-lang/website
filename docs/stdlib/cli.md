@@ -182,45 +182,24 @@ let schema = json_schema.render(&spec);
 
 ## 4. The error model
 
-Parsing failures surface as a `ParseError`.  Diagnostics are
-empathetic — they include did-you-mean suggestions, the offending
-argv slice, and (where applicable) the source `RfC` reference for
-the rule that fired:
-
-```
-error[CLI-EARG]: missing required argument 'name'
-  ┌─ wave
-  │
-1 │ wave
-  │ ^^^^ expected `name` here
-
-  did you mean: `wave Maxim`?
-  see: --help
-```
-
-`ParseDiagnostic` exposes the same content as a structured value
-when JSON output is requested:
+`App.try_run` returns a `ParseError` when argument parsing fails. Use
+`message()` to borrow its summary and `diagnostics()` to borrow the ordered
+slice of hints. Each hint can render itself with `to_text()`. The error
+kind determines the exit status through `exit_code()`. For example, an
+unknown flag maps to `ExitCode.Usage`, whose numeric code is 2.
 
 ```verum
-// `try_run` is the entry that hands the error back; `run_or_exit`
-// calls it with `env.args()` and exits for you. There is no
-// `parse_with_errors`, no `env.argv()` and no `env.is_json_mode()`.
-match app.try_run(env.args()) {
-    Result.Ok(code) => code,
-    Result.Err(err) => {
-        // `ParseError` is a RECORD carrying the structured hints:
-        //   { kind, field: Maybe<Text>, value: Maybe<Text>,
-        //     message: Text, diagnostics: List<ParseDiagnostic> }
-        eprint(&err.message);
-        for d in &err.diagnostics {
-            // `ParseDiagnostic` is a SUM — DidYouMean(Text) |
-            // ExpectedOneOf(List<Text>) | ValidRange(Text) |
-            // SeeHelp(Text) — and `to_text` renders one hint line.
-            // There is no `render_pretty` and no `to_json`.
-            eprint(&d.to_text());
-        }
-        ExitCode.Usage
+mount core.cli.error.{ExitCode, ParseDiagnostic, ParseError, ParseErrorKind};
+
+fn main() {
+    let error = ParseError.bare(ParseErrorKind.UnknownFlag, "unknown --colour")
+        .with_diagnostic(ParseDiagnostic.Note("try --color"));
+
+    print(error.message());
+    for hint in error.diagnostics() {
+        print(hint.to_text());
     }
+    assert(error.exit_code() is ExitCode.Usage);
 }
 ```
 
