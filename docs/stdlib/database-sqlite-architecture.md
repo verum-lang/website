@@ -449,18 +449,28 @@ endpoint produce an empty result.
 **Responsibility.** Per-connection state — the open VFS file, pager
 handle, schema cache, transaction state, prepared-statement cache.
 
-**Files.** `core/database/sqlite/native/l6_session/` (5 files).
+**Selected files in `core/database/sqlite/native/l6_session/`**
 
 | File | Purpose |
 |------|---------|
 | `connection.vr` | `Connection` aggregate: `SqliteFile` + `Pager` + `SchemaCache` + `TxState` + per-conn pragma bag |
-| `statement.vr` | `Statement` — wraps a compiled `Program` plus its cursor table; bridges to/from `Connection` cursors |
+| `statement.vr` | `PreparedStatement` owns the compiled program, execution state and parameter bindings |
+| `statement_lifecycle.vr` | Bind values, step through rows, inspect their columns, reset or finalize a statement |
 | `schema_cache.vr` | In-memory catalog of tables / indexes / triggers / views; rebuilt on DDL; per-tx snapshot |
 | `bridge.vr` | `seed_cursors_from_connection` / `writeback_cursors_to_connection` — synchronise cursor positions across multi-statement transactions |
 | `mod.vr` | Public re-exports |
 
-**Upward boundary.**  `Connection` and `Statement` — the abstractions
-L7 wraps in its public types.
+Positional bindings start at one. `step_one` returns `SoRowReady` when a
+row is available. Read its zero-based columns before the next step.
+`column_value` returns a null register outside that window or for an
+invalid index. Column names and declared types are available before
+stepping. Invalid metadata indices return empty text.
+
+`reset(&mut stmt, false)` rewinds execution and keeps bound values.
+`reset(&mut stmt, true)` clears them to SQL NULL. `finalize` releases
+the execution state and bindings. Further bind, reset and finalize
+operations return `LeAlreadyFinalized`, and `step_one` returns
+`SoErrored`.
 
 **Transaction state.**  `TxState ∈ { Autocommit, Deferred, Immediate, Exclusive }`.
 Transitions match SQLite's classic semantics:
