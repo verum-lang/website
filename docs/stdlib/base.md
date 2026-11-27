@@ -62,7 +62,7 @@ for the discovery contract).
 | `protocols.vr`       | **partial** | [core-tests/base/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/base/protocols) — unit, property, integration and protocol-agnostic suites green under the interpreter, covering the operator and capability protocols: `Eq`, `Ord`, `Hash`, `Clone`, `Copy`, `Default`, `Debug`, `Display`, `From`, `Into` and `Add` through `Shr`.  |
 | `iterator.vr`        | **partial** | [core-tests/base/iterator](https://github.com/verum-lang/verum/tree/main/core-tests/base/iterator) — the basic, property, integration, protocol-agnostic and regression suites are green under the interpreter; the unit suite has a documented tail of deferred cases. **Transducers work end to end.** `Transducer.map`, `.filter`, `.filter_map`, `.take_while`, `.identity`, `.inspect` and `.compose2` all drive correctly through `.transduce(…)`, and `.take`, `.drop`, `.drop_while` and `.dedupe` through `.transduce_stateful(…)` — measured over `[1, 2, 3, 4]`, `compose2(map(x*2), filter(>4))` answers `6 8`. `Range.reduce_with` answers, and `try_fold` answers on every receiver tried. **Deferred:** `reduce_with` is refused on an iterator whose `Iterator` implementation lives in a module other than the one declaring the protocol — `xs.iter()`, `xs.into_iter()`, `Deque.iter()` and `"ab".chars()` report a type mismatch on the reducer's return, while `(1..4)` and every adapter (`.map`, `.take`, `.rev`, `.filter`) answer. Inserting any adapter above a refused receiver rescues it. |
 | `cell.vr`            | **partial** | [core-tests/base/cell](https://github.com/verum-lang/verum/tree/main/core-tests/base/cell) — the `Cell` family is stable, and dereferencing a `RefCell` guard yields the value: `*rc.borrow()` on a `RefCell<Int>` holding 42 answers 42. What does NOT yet work is reaching a method THROUGH the guard without writing the `*`: a call like `guard.some_method()` resolves against the guard type rather than the value's, so write the dereference explicitly until that is fixed. `LazyCell` now dereferences too — `*cell` computes the value on the first read and returns the cached one afterwards, with the initialiser called exactly once — so `force()`, which returns by value and therefore requires `T: Clone`, is no longer the only way in.  |
-| `memory.vr`          | **partial** | [core-tests/base/memory](https://github.com/verum-lang/verum/tree/main/core-tests/base/memory) — `Heap.new` / `Heap.into_inner` / `Heap.try_new` / nested-heap round-trips stable in both interpreter and AOT. CBGR introspection surface (`is_valid`, `is_allocated`, `is_freed`, `generation`, `epoch`, `header_generation`, `current_epoch`, `header_epoch`, `capabilities`, `header_size`) exposed and round-trip-tested under `cbgr_test.vr`, where most of the suite does not yet pass: the failures are `assertion failed: left != right` (incl. `test_heap_default`, `test_heap_cbgr_after_modification`); root-cause hypothesis is `T.default()` primitive-protocol-default dispatch resolving to non-zero sentinel in interpreter. Stdlib companion fix landed in this branch: duplicate `Heap.is_freed` definition removed; language-level dup-method check added (see Open defects below). |
+| `memory.vr`          | **partial** | The interpreter and native backend exercise `Heap<T>` construction, payload borrows and mutation, raw ownership transfers, and destruction. [Heap lifecycle tests](https://github.com/verum-lang/verum/blob/main/crates/verum_codegen/tests/heap_lifecycle.rs) · [Memory conformance suite](https://github.com/verum-lang/verum/tree/main/core-tests/base/memory) |
 | `panic.vr`           | **partial** | [core-tests/base/panic](https://github.com/verum-lang/verum/tree/main/core-tests/base/panic) — the conformance suite is green under the interpreter. 95 unit + 28 property + 11 integration + 9 regression pins (4 `@ignore`'d). Full panic / abort / exit / unreachable / todo + assert family (`assert`, `assert_eq`, `assert_ne`, `assert_some`, `assert_none`, `assert_ok`, `assert_err`, `assert_approx_eq`, `assert_between`, `assert_is_sorted`, `assert_contains`, `assert_panics`) + Location 3-field record + PanicInfo 2-field record + catch_unwind / CatchResult / PanicHook surface covered. Four `@ignore`'d pins for **`Formatter.write_int` lenient-stub defect**: the integer→bytes path references `Text.from_utf8_unchecked` which was private at text.vr:455; fix already staged in ulid commit (`unsafe fn` → `public unsafe fn`), activates on next precompiled-stdlib refresh. Every `loc.fmt_debug(&mut formatter)` / `Display.fmt` call eventually hits write_int and panics until then. |
 | `env.vr`             | **partial** | [core-tests/base/env](https://github.com/verum-lang/verum/tree/main/core-tests/base/env) — the conformance suite is green under the interpreter. 31 unit + property + integration + 8 regression pins (3 `@ignore`'d). Full process args + env var + exit code + std helper surface (`args` / `arg` / `args_count` / `args_os` / `var` / `var_opt` / `set_var` / `remove_var` / `VarError` 2-variant / `exit` / `exit_success` / `exit_failure` / `home_dir` / `user` / `path` / `temp_dir` / `shell` / `locale`). Three `@ignore`'d pins for **argv plumbing inconsistency**: `args_count()` returns > 0 but `arg(0)` returns None — `init_process_args` not invoked or args_count/arg(i) read from different sources. |
 | `data.vr`            | **partial** | [core-tests/base/data](https://github.com/verum-lang/verum/tree/main/core-tests/base/data) — the conformance suite is green under the interpreter. 60+ unit + property + integration + 10 regression pins (2 `@ignore`'d). Full Data 7-variant ADT (Null/Bool/Int/Float/Text/Array/Object) + DataBuilder (new / set / push / build) + parse_json + to_json + path traversal surface covered. Two `@ignore`'d pins: chained DataBuilder return-value defect — `.new().set(...).set(...).build()` followed by `.len()` mis-routes (same root family as base/log §A and base/mod §A — chained-builder type tracking through `.build()` return). |
@@ -841,12 +841,10 @@ For thread-safe equivalents, see [`sync`](/docs/stdlib/sync) (`AtomicCell`,
 
 ### `Heap<T>`
 
-`Heap<T>` is the unique-ownership heap allocation. Each `Heap` carries a
-16-byte `(ptr, generation: UInt32, epoch: UInt16)` triple; deref-time
-CBGR validation re-reads the allocation header's atomic generation and
-epoch and panics on mismatch — that is how use-after-free is detected
-at Tier 0 with ~15ns overhead. Tier 1 elides the check when the
-compiler proves the reference cannot outlive the allocation.
+A `Heap<T>` owns one allocation. Passing the owner by value transfers
+ownership. To borrow the payload, `as_ref()` and `as_mut()` compare
+the owner's stored generation and epoch with the allocation header.
+A mismatch raises a panic.
 
 **Construction**
 
@@ -857,6 +855,10 @@ Heap.new_zeroed() -> Heap<T>                           // bit-pattern 0
 Heap.try_new(value: T) -> Result<Heap<T>, AllocError>  // non-panicking
 ```
 
+`Heap.new_default()` and the `Default` implementation for `Heap<T>`
+allocate the value returned by `T.default()`. A record can supply its
+own initial field values through its `Default` implementation.
+
 **Deref (CBGR-checked)**
 
 ```verum
@@ -865,19 +867,25 @@ h.as_mut() -> &mut T
 *h            // implicit deref via Deref protocol — same CBGR check
 ```
 
-**Move / leak / round-trip**
+**Taking or transferring the payload**
 
 ```verum
-h.into_inner() -> T                  // free header, return value
-h.into_raw()   -> &unsafe T          // intentional leak; pair with from_raw
-unsafe Heap.from_raw(p: &unsafe T) -> Heap<T>
-h.leak()       -> &mut T             // 'static-lifetime reference
+h.into_inner() -> T
+h.into_raw() -> &unsafe mut T
+Heap.from_raw(p: &unsafe mut T) -> Heap<T>
+h.leak() -> &mut T
 ```
 
-**CBGR introspection** — read the underlying allocation header directly,
-skipping the cached `(generation, epoch)` triple stored on the `Heap`.
-Use these for diagnostics and conformance tests; in production code the
-implicit deref handles validation for you.
+`into_inner()` moves the value out and releases the allocation.
+`into_raw()` keeps the allocation live and transfers responsibility for
+it to the caller. To reclaim ownership, call `Heap.from_raw(p)` once
+inside an `unsafe` block with the pointer returned by `into_raw()`.
+`leak()` consumes the owner and returns a mutable reference. The
+allocation stays live after the owner leaves scope.
+
+**CBGR introspection**
+
+Use the following methods to inspect an owner and its allocation header.
 
 ```verum
 h.generation()         -> UInt32     // cached value from construction
@@ -892,21 +900,16 @@ h.capabilities()       -> UInt16     // header capability bits
 h.header_size()        -> Int        // CBGR header byte size — currently 32
 ```
 
-All introspection methods use atomic loads with `ORDERING_ACQUIRE`, so
-they synchronise correctly across threads. `header_size()` returns the
-constant `32`; if the allocator's `AllocationHeader` ever changes size,
-**this constant must update in lockstep with
-`crates/verum_common/src/layout.rs::ALLOCATION_HEADER_SIZE`** (which is
-32 today, and is the value `header_size()` reports) —
-the inline `- 32` offset is repeated at six sites inside
-`core/base/memory.vr` and is tracked as a hoist-to-constant audit item.
+`generation()` and `epoch()` read the values stored on the owner.
+`header_generation()` and `current_epoch()` read the corresponding
+values from the allocation header with acquire ordering.
 
 **Protocol implementations**
 
 | Protocol | Bound | Behaviour |
 |---|---|---|
 | `Deref` / `DerefMut` | always | `*h` calls `as_ref` / `as_mut` (CBGR-checked) |
-| `Drop` | always | runs `drop_in_place` on `*self.ptr`, then `cbgr_dealloc` (header generation increment for CBGR invalidation) |
+| `Drop` | always | Destroys the owned payload, then releases its allocation. |
 | `Clone` | `T: Clone` | `Heap.new((**self).clone())` — independent allocation |
 | `Debug` | `T: Debug` | wraps as `Heap(<inner>)` |
 | `Display` | `T: Display` | transparent — delegates to `T.fmt`, wrapper invisible |
