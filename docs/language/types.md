@@ -198,11 +198,13 @@ with pattern matching does not change that identity.
 let pair: (Int, Text) = (42, "hello");
 let (n, s) = pair;
 let triple: (Int, Int, Int) = (1, 2, 3);
+let single: (Int,) = (42,);
+let only = single.0;
 let unit: () = ();
 ```
 
-Single-element tuples: `(x,)` — the trailing comma distinguishes them
-from parenthesised expressions.
+The comma constructs a one-element tuple in both the value `(42,)` and the
+type `(Int,)`. Parentheses alone group the enclosed expression or type.
 
 ## Arrays and slices
 
