@@ -277,6 +277,14 @@ defines its instruction set.
 | `optimizer.vr` | Bytecode-level peephole optimisation; inert today |
 | `mod.vr` | Public re-exports |
 
+The scalar functions in `builtins.string_fns` preserve the entire signed
+64-bit range. For an integer register containing `-9223372036854775808`,
+`sql_quote` returns the decimal text and `length` returns 20, including the
+minus sign. In `builtins.datetime_fns`, `date_fn` renders the year before
+year zero as `-0001`. The `%Y` format in `strftime` counts the sign within
+its four-character width and renders that year as `-001`. Both `%s` and
+`unixepoch` give `-1` for `1969-12-31 23:59:59.750`.
+
 The standalone `ssa.builder` module builds a control-flow graph from typed
 instructions. Value ID zero is reserved, and the first fresh value has ID
 one. A value exposes its ID and declared kind through `id()` and `kind()`.
