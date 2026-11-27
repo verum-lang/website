@@ -802,14 +802,19 @@ category.
 - **`sdg/`** — synthetic differential geometry: `D`, `TangentBundle`,
   `DifferentialForm`, `Connection`.
 
-The [`cohesive` declarations](https://github.com/verum-lang/verum/blob/main/core/math/cohesive.vr)
-`CohesiveToposData<H>` and `DifferentiallyCohesiveData<H>` require
-`H: InfinityTopos` and store operator functions and adjunction data. These
-records do not construct transformed objects for an arbitrary payload or
-certify the stated laws. A cohesive object tower also needs a concrete
-ambient model and verified comparison maps;
-[`sdg`](https://github.com/verum-lang/verum/blob/main/core/math/sdg.vr)
-does not supply that carrier.
+`cohesive_topos_data<H, M>` takes a model implementing `CohesiveStructure<H>`
+and collects its base topos, four functors, three composed modalities and three
+adjunction witnesses in a `CohesiveToposData<H>` record.
+`differentially_cohesive_data<H, M>` takes a `DifferentiallyCohesive<H>`
+model and includes its three infinitesimal modalities and two further
+adjunctions in `DifferentiallyCohesiveData<H>`. Both require
+`H: InfinityTopos`. The model supplies synchronous functions on integer
+object handles. [Cohesive declarations](https://github.com/verum-lang/verum/blob/main/core/math/cohesive.vr)
+
+Constructing transformed objects and proving the cohesion laws for a payload
+requires a concrete ambient model and verified comparison maps. The modal
+wrappers in `sdg` expose their underlying values.
+[SDG declarations](https://github.com/verum-lang/verum/blob/main/core/math/sdg.vr)
 
 ### Miscellaneous
 
