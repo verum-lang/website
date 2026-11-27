@@ -732,6 +732,11 @@ The input map keeps its original contents.
 `Document.clone()` gives the copy its own metadata map. You can replace or add
 a metadata entry on the copy while the original document keeps its entries.
 
+`HNSWIndex.search(&query, k)` ranks neighbors by Euclidean distance and returns
+up to `k` pairs of document ID and similarity score. The score is
+`1 / (1 + distance)`, so nearer neighbors appear first. A search with `k = 0`
+returns an empty list.
+
 ---
 
 ## Pure mathematics
