@@ -800,6 +800,9 @@ Use as FIFO (`push_back` + `pop_front`) or LIFO (`push_back` + `pop_back`).
 The first `at` elements stay in `q`. Splitting supports affine elements and
 panics if `at` is negative or exceeds `q.len()`.
 
+`q.truncate(n)` drops excess elements from the back and retains the allocated
+capacity. A negative length empties the deque.
+
 ---
 
 ## `BinaryHeap<T>` / `MinHeap<T>` — priority queue
