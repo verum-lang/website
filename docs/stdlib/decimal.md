@@ -75,6 +75,12 @@ implement Decimal {
 `(coefficient: 1, scale: 0)`.  `from_int` cannot fail.
 `from_parts` rejects `scale ∉ [0, 18]`.
 
+## Exact components and conversions
+
+`coefficient()` returns the signed integer and `scale()` returns the number of decimal places, including trailing zeros. For example, the components of `-12.340` are `-12340` and `3`. Both methods borrow the decimal. A fixed `Decimal` returns an `Int` coefficient, and a `BigDecimal` returns a shared `&BigInt`.
+
+`BigDecimal.from_decimal(&value)` preserves both components. In the other direction, `try_to_decimal()` returns `Maybe.Some` when the coefficient fits in `Int` and the scale is in `0..=18`. It returns `Maybe.None` for a larger coefficient or scale, including zero at scale 19. `Rational.from_decimal` and `Rational.from_bigdecimal` construct the reduced fraction exactly. For example, `-12.340` gives `-617/50`.
+
 ## Predicates
 
 ```verum
