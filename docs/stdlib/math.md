@@ -729,6 +729,9 @@ ID prefix. For example, a source of `manual` gives `manual_0` and `manual_1`.
 A missing source or a source of another type gives the prefix `doc`.
 The input map keeps its original contents.
 
+`Document.clone()` gives the copy its own metadata map. You can replace or add
+a metadata entry on the copy while the original document keeps its entries.
+
 ---
 
 ## Pure mathematics
