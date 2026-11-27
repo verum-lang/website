@@ -185,6 +185,12 @@ CAP_DEPRECATE_EOF aware: MySQL 8+ skips intermediate EOF packets
 between ColumnDefinitions, so the driver conditionally `recv_packet`
 an EOF only when the capability is NOT negotiated.
 
+## Binary decimal fields
+
+`core.database.mysql.decimal_codec` writes signed `Decimal` and `BigDecimal` values to a MySQL `DECIMAL(precision, scale)` field through `encode_mysql_decimal` and `encode_mysql_decimal_from_bigdecimal`. Both return a `Bool`. They truncate excess fractional digits toward zero and return `false` if the integer part exceeds the column width.
+
+`mysql_decimal_byte_length` returns the field size in bytes, or zero for an invalid declaration. Precision ranges from 1 to 65 and scale ranges from 0 to 30, up to the precision. `decode_mysql_decimal_to_bigdecimal` preserves the signed coefficient and declared scale. A truncated field, an invalid declaration or a digit group too large for its width returns a `DbError`. Binlog row events use the same field decoder. [MySQL DECIMAL storage format](https://dev.mysql.com/doc/refman/8.4/en/precision-math-decimal-characteristics.html)
+
 ## `caching_sha2_password` authentication
 
 `core.database.mysql.auth.caching_sha2` — MySQL 8 default plugin.
