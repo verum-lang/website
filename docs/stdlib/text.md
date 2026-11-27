@@ -85,40 +85,31 @@ let sd = f"x={x}, y={y + 1}";          // format literal
 ### Length & Capacity
 
 ```verum
-s.len()              -> Int            // byte length
-s.is_empty()         -> Bool
-s.char_count()       -> Int            // Unicode-scalar count (iterates)
-s.capacity()         -> Int            // capacity (see "Capacity tracking" below)
-s.as_str()           -> &Text          // borrow as &Text
-s.as_bytes()         -> &[Byte]        // raw UTF-8 byte view
-s.as_ptr()           -> &unsafe Byte   // raw pointer (unsafe APIs)
+mount core.text.text.Text;
+
+fn byte_extents(text: &Text) -> (Int, Int) {
+    (text.len(), text.capacity())
+}
 ```
+
+`len()` counts initialized UTF-8 bytes, including embedded NUL bytes.
+`char_count()` counts Unicode scalar values. `as_bytes()` borrows the initialized
+bytes. Spare capacity and the trailing NUL terminator are outside that view.
 
 #### Capacity tracking
 
-`capacity()` reports the byte budget the buffer can hold without
-reallocating. The semantics differ by underlying representation:
+`capacity()` is the number of bytes the current storage can hold. A fixed text
+value reports its byte length. `Text.with_capacity(n)` produces empty text
+with room for at least `n` bytes when `n` is positive. Nonpositive requests
+produce empty text with zero capacity.
 
-| Representation | `capacity()` |
-|----------------|--------------|
-| Static literal `"..."` (cap = 0, immutable) | `len()` |
-| Small-string (NaN-boxed inline, ≤6 bytes) | `len()` |
-| Heap Text record with immutable inline bytes (cap = 0) | `len()` |
-| Builder layout `{ptr, len, cap}` (from `with_capacity` / `try_with_capacity` / `reserve`) | the `cap` field |
+`Text.try_with_capacity(n)` reports allocation failures through `AllocError`.
+When adding the terminator would overflow, it returns
+`AllocError.CapacityOverflow { requested: n }` before allocating.
+`Text.with_capacity(n)` panics on allocation failure.
 
-The first three are immutable views — pushing past `len()` requires
-migrating to a builder layout, so the reported capacity equals the
-current byte length. Only the builder layout carries a separate `cap`
-field that can exceed `len()`.
-
-**Interpreter capacity contract:** `Text.with_capacity` and
-`try_with_capacity` results must preserve the capacity field. Regression
-controls pin this requirement at `core-tests/text/text/regression_test.vr::
-regression_with_capacity_reports_capacity` (+ siblings).
-
-Copying `Text` preserves its initialized bytes, not its spare capacity. A
-copied nonempty heap Text receives independent byte storage; reserve on
-the result if later writes need extra capacity.
+An owned copy preserves the initialized bytes. Spare capacity belongs to the
+particular buffer. Use `reserve` on the copy when it needs room for more bytes.
 
 Native copying assumes a live, valid Text record and backing buffer; it
 does not validate arbitrary unsafe pointers. Owned locals and parameters

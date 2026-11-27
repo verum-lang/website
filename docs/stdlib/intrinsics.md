@@ -1159,6 +1159,7 @@ The copy owns its UTF-8 bytes and preserves embedded NULs. The length counts byt
 
 | Operation | Result |
 | --- | --- |
+| `text_capacity(&Text)` | Usable storage capacity in bytes |
 | `text_parse_int(&Text)`, `text_parse_float(&Text)` | `Maybe<Int>` and `Maybe<Float>` |
 | `int_to_text(Int)`, `float_to_text(Float)` | Owned `Text` |
 | `utf8_decode_char(bytes, byte_idx)`, `utf8_decode_char_len(bytes, byte_idx)` | `Char` and `(Char, Int)` for a byte slice |
