@@ -279,25 +279,21 @@ REPL, audit-log replay).
 
 ### Incremental BLOB I/O
 
-`sqlite3_blob_*`-equivalent surface for reading / writing BLOB
-columns *without* materialising the whole payload:
+Open a handle on a BLOB or TEXT cell in a rowid table. Reads copy the requested byte range. Writes preserve the storage type and the original byte length. A TEXT write that would produce invalid UTF-8 returns `DbDataTypeMismatch` and leaves the cell intact.
 
 ```verum
-mount core.database.sqlite.native.l7_api.{
-    blob_open, blob_bytes, blob_read, blob_write, blob_reopen, blob_close,
-};
+mount core.database.sqlite.native.l7_api.database.{Database, SqliteApiDbError};
+mount core.database.sqlite.native.l7_api.blob.{blob_open, blob_write, blob_close};
 
-let h = blob_open(&mut db, &"main".into(), &"docs".into(),
-                  &"body".into(), 42 as Int64, /*write_mode=*/ true)?;
-let total = blob_bytes(&db, h)?;
-let chunk = blob_read(&db, h, 0, 4096)?;       // List<Byte>
-blob_write(&mut db, h, 4096, &more_bytes)?;
-blob_close(&mut db, h)?;
+fn replace_first_byte(db: &mut Database, rowid: Int64, value: Byte) -> Result<(), SqliteApiDbError> {
+    let handle = blob_open(db, &"main", &"docs", &"body", rowid, true)?;
+    let written = blob_write(db, handle, 0, &[value]);
+    blob_close(db, handle)?;
+    written
+}
 ```
 
-Constraints (matching SQLite): writes cannot grow the BLOB beyond
-its open-time size; only `RBlob` / `RText` columns are addressable;
-`RText` becomes `RBlob` on first write.
+`blob_bytes` returns the size recorded at open. An empty operation still checks the handle, offset and write permission. A failed `blob_reopen` invalidates the handle. The native row store currently identifies rows by position, so close handles before deleting or reordering rows in the table.
 
 ### Spindle adapter façade
 
