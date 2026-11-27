@@ -241,8 +241,8 @@ Pure-Verum implementations of common file operations. Faster than spawning
 ```verum
 mkdir_p(&PathBuf.from("/tmp/out").as_path())?;
 write_str(&PathBuf.from("/tmp/out/data.json").as_path(), &payload)?;
-let exists = command_exists(&"git".into());
-let path   = which(&"git".into());
+let exists = command_exists(&"git");
+let path   = which(&"git");
 ```
 
 ## Refinement-typed configurations
