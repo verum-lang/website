@@ -185,10 +185,26 @@ Only the first equals sign separates the name from the value. For example,
 `--mode=λ=x` supplies `λ=x`, and `--mode=` supplies an empty value.
 The command parser and the flag combinator use the same rule.
 
-An optional parser returns `Maybe.None` when its inner parser declines the
-input without consuming an argument. Once the inner parser has consumed an
-argument, its error reaches the caller. An optional value-taking flag at the
-end of the input therefore reports the missing value.
+A parser combinator reads a shared slice of argv tokens. Call
+`parser.parse(tokens, at)` with a zero-based position, or use position 1
+to skip the program name in `env.args()`. The result is a
+`core.cli.parser.ParseStep<A>` with three variants.
+
+| Result | Meaning |
+| --- | --- |
+| `Matched { value, next }` | The parser produced a value. Continue at `next`, which may equal the length of the slice. A value can borrow from the input. |
+| `Mismatch(error)` | The parser declined the input at the starting position. Another parser can try that position. |
+| `Failed(error)` | The parser reports a committed error, such as a matching long flag missing its value. |
+
+For example, `many<Text, FlagParser>(flag(FlagSpec.value("mode", "Mode")))`
+collects consecutive `--mode` values and stops at the first different
+token. Each successful repetition must advance within the slice. An
+invalid position or a match that makes no progress produces `Failed`.
+
+Use `optional<Text, FlagParser>(flag(FlagSpec.value("mode", "Mode")))`
+to read at most one occurrence. When the flag is absent, the result
+contains `Maybe.None` and the original position. A present flag with a
+missing value reports its error through both combinators.
 
 ## 4. The error model
 
