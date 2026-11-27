@@ -248,18 +248,22 @@ let path   = which(&"git".into());
 ## Refinement-typed configurations
 
 `core/shell/verify.vr` provides reusable refinement atoms. Constructors
-return `Err` on invalid input, so a successfully built `DeployConfig` is a
-proof that every field is valid:
+return `Err` on invalid input. `NonEmpty.from_list` accepts an owned list
+and reports `ShellError.SpawnFailed` for an empty input. For a nonempty
+input, `first()` borrows its first element and `into_list()` returns the
+elements in their original order.
 
 ```verum
-let config = DeployConfig.parse(
-    "myservice".into(),
-    "1.2.3".into(),         // SemVer-validated
-    "production".into(),    // DNS-1123 namespace
-    "manifest.yaml".into(), // .yaml/.yml ending enforced
-    300,                    // PortNumber 1..65535
-)?;
+let services: List<Text> = ["api", "worker"];
+let targets = NonEmpty.from_list(services)?;
+let first = targets.first();
+assert_eq(*first, "api");
+let ordered = targets.into_list();
+assert_eq(ordered[1], "worker");
 ```
+
+`DeployConfig.parse` also checks the service name, version, namespace,
+manifest extension and timeout.
 
 ## Interactive prompts
 

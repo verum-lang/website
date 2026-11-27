@@ -116,7 +116,8 @@ slices and emits:
 - `ChunkOutput { consumed, data_start, data_len }` for each chunk's
   payload (the connection appends `data_len` bytes to the body
   output buffer);
-- `ChunkEnd { .. }` when the terminating zero-length chunk arrives;
+- `ChunkEnd { consumed }` after the zero-length chunk and trailer terminator.
+  The count includes the final blank line.
 - `ChunkNeedMore` when more bytes are needed (the connection reads
   more from the stream and re-feeds);
 - `ChunkErr(error)` on protocol violation — the connection writes

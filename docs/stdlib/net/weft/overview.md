@@ -93,7 +93,7 @@ and validated by types at compile time.
 | `refined_routes` | `core/net/weft/refined_routes.vr` | `PathRefinement<T>` plus factories (`int_between`, `text_one_of`, `slug`); bridge to the language refinement system. |
 | `spiffe` | `core/net/weft/spiffe.vr` | `Principal`, `SpiffeAuthLayer<P>` (JWT / mTLS), `TrustBundleProvider`. |
 | `dst` | `core/net/weft/dst.vr` | Deterministic Simulation Testing primitives — `TestClock`, `SeededRng`, `SimNetworkConfig`, `TaskSchedule`, `WeftSimulator`. |
-| `wasm_filter` | `core/net/weft/wasm_filter.vr` | Proxy-Wasm 0.2.1 sandbox plus `WasmCapabilities` plus CPU / memory / instruction caps. |
+| `wasm_filter` | `core/net/weft/wasm_filter.vr` | `WasmFilter.load_from_bytes` checks the minimum header length and Wasm magic. The layer counts invocations and forwards each request to its inner handler, preserving its error type. Module execution and resource-limit enforcement are unavailable. |
 
 **Total:** 32 weft modules, plus `core/net/proxy/` — the L7
 reverse-proxy kit (see below).
