@@ -713,9 +713,10 @@ public fn arg_count() -> Int
 public fn arg_unchecked(index: Int) -> Text
 ```
 
-The `arg_unchecked(i)` form is the canonical path for `core.cli.*`'s
-argv parser — user code should reach for `core.base.env.arg(i) -> Maybe<Text>`
-which performs the bounds check internally.
+`args()` and `arg_count()` expose the same invocation as `core.base.env`.
+Use `core.base.env.arg(i)` for optional indexed access. Use
+`arg_unchecked(i)` when the caller has established `0 <= i < arg_count()`.
+An out-of-range index stops execution.
 
 The low-level `init_process_args(argc, argv)` entry in
 `core.sys.common` and its `core.base.env` forwarding API is unsafe.

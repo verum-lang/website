@@ -180,6 +180,16 @@ let outcome: Result<ExitCode, ParseError> =
 let schema = json_schema.render(&spec);
 ```
 
+A value-taking long flag accepts both `--mode value` and `--mode=value`.
+Only the first equals sign separates the name from the value. For example,
+`--mode=λ=x` supplies `λ=x`, and `--mode=` supplies an empty value.
+The command parser and the flag combinator use the same rule.
+
+An optional parser returns `Maybe.None` when its inner parser declines the
+input without consuming an argument. Once the inner parser has consumed an
+argument, its error reaches the caller. An optional value-taking flag at the
+end of the input therefore reports the missing value.
+
 ## 4. The error model
 
 `App.try_run` returns a `ParseError` when argument parsing fails. Use

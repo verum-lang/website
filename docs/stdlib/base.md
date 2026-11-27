@@ -25,7 +25,7 @@ This page enumerates **every** public item.
 | `memory.vr` | `Heap<T>`, `Shared<T>`, `Weak<T>`, `Cow<T>`, `Pin<P>`, `ManuallyDrop<T>`, `MaybeUninit<T>` |
 | `panic.vr` | `panic`, `assert`, `unreachable`, `todo`, `catch_unwind`, `PanicInfo` |
 | *(uuid, ulid, nanoid, snowflake)* | **moved** | Identifier generators now live in [`core.id`](/docs/stdlib/id). They read a wall clock and draw entropy, so they are not primitives of the language — `core.base.snowflake` claimed a Snowflake ID belongs next to `Maybe` and `Result`. |
-| `env.vr` | `args`, `var`, `home_dir`, `os_name`, `arch`, `exit` |
+| `env.vr`             | **partial** | Process arguments, environment variables, exit status and standard locations. [Environment conformance tests](https://github.com/verum-lang/verum/tree/main/core-tests/base/env). |
 | `data.vr` | `Data` (dynamic JSON-like value), `parse_json` |
 | `serde.vr` | `Serialize`, `Deserialize`, `Serializer`, `Deserializer` |
 | `error.vr` | `StackFrame`, `Backtrace`, `ErrorProtocol`, `ErrorChain` |
@@ -1089,12 +1089,15 @@ let total = dbg(items.iter().filter(|x| x.is_active()).count());
 
 ### CLI arguments
 
-```verum
-args() -> List<Text>            // all argv
-arg(i) -> Maybe<Text>
-args_count() -> Int
-args_os() -> Args               // iterator
-```
+`args()` returns the program name followed by its arguments as a `List<Text>`.
+In the interpreter, index zero is the input path. In a native executable it
+is the program name supplied by the operating system. Empty arguments and
+literal `--` values passed to the program each occupy one position.
+
+`args_count()` returns the number of entries. `arg(i)` reads one entry as
+`Maybe<Text>` and returns `Maybe.None` for an index outside the list.
+`args_os()` iterates over the same entries as text. At the OS boundary,
+ill-formed UTF-8 is decoded with the standard replacement character.
 
 ### Environment variables
 
