@@ -108,8 +108,13 @@ PBT deep dive in **[Tooling → Property testing](/docs/tooling/property-testing
 
 ## Standard-library compilation
 
-Compile a selected standard-library source tree into an archive and matching
-metadata:
+To check individual modules during development, pass their qualified file-module names. The compiler resolves imports against the full target-selected source tree and type-checks the bodies of the named modules.
+
+```bash
+verum stdlib check --stdlib-path ./core core.cli.error core.cli.config
+```
+
+To check every module and produce the archive and its metadata, run the full build.
 
 ```bash
 verum stdlib precompile --stdlib-path ./core --out ./build/runtime.vbca --threads 4
