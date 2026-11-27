@@ -237,7 +237,12 @@ total(&xs[..]);     // explicit whole-range subslice
 total(&xs[1..3]);   // a narrower window: length 2
 ```
 
-Writing through `&mut [T]` writes through to the caller's array:
+A range on an array, slice or `List<T>` borrows its elements. Both
+`xs[1..3]` and `&xs[1..3]` produce a shared `&[T]` over the same two
+elements. When `xs` is writable, `&mut xs[1..3]` allows updates to
+those elements. The view borrows its backing storage for its lifetime.
+
+Writing through a mutable slice updates the caller's array.
 
 ```verum
 fn fill(v: &mut [Int]) {
@@ -330,6 +335,11 @@ type UserMap is Map<UserId, User>;
 
 Aliases are transparent — the compiler treats `UserId` and the
 underlying refined `Int` as the same type for unification.
+
+A static call through a type alias retains the selected method’s parameter
+types and computational properties. A synchronous callback can call the
+same synchronous method through either spelling. A payload constructor
+reached through an alias also checks the computations in its arguments.
 
 The language scope includes the low-level aliases `Epoch` (`Int`), `u32`
 (`UInt32`), and `RawPtr` (`*mut Int`). Declared type parameters, local type
