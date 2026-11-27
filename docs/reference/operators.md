@@ -57,6 +57,12 @@ value: `x = (a |> f)`.
 
 Implement the listed protocol to make an operator work on your type.
 
+In a generic comparison, the bound selects the ordering. The default methods
+for `Ord` use `cmp`. Those for `PartialOrd` use `partial_cmp` and return
+`false` for an incomparable pair (`Maybe.None`).
+A generic `T: PartialOrd` comparison can fail at runtime when the type obtains
+`PartialOrd` through the blanket implementation for `Ord`.
+
 | Operator       | Protocol                 | Method signature                                      |
 |----------------|--------------------------|-------------------------------------------------------|
 | `a + b`        | `Add<Rhs = Self>`        | `fn add(self, rhs: Rhs) -> Self.Output`               |
@@ -77,7 +83,7 @@ Implement the listed protocol to make an operator work on your type.
 | `a -= b`       | `SubAssign`              | `fn sub_assign(&mut self, rhs: Rhs)`                  |
 | (similarly for `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=`)                                   |
 | `a == b`       | `Eq`, `PartialEq`        | `fn eq(&self, other: &Self) -> Bool`                  |
-| `a < b`        | `Ord`, `PartialOrd`      | via `cmp(&Self) -> Ordering`                          |
+| `<`, `<=`, `>`, `>=` | `Ord`, `PartialOrd` | `lt`, `le`, `gt`, `ge` take `&self` and `&Self` and return `Bool` |
 | `a[i]`         | `Index<Idx>`             | `fn index(&self, i: Idx) -> &Self.Output`             |
 | `a[i] = v`     | `IndexMut<Idx>`          | `fn index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `*a`           | `Deref<Target = T>`      | `fn deref(&self) -> &Self.Target`                     |
