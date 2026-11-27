@@ -178,7 +178,7 @@ The killer extractor. Five gates in fixed order:
    `Err(InvalidUtf8 { offset })`.
 4. **Syntax parse** — `core.encoding.json.parse`. Errors yield
    `Err(ParseError { json_err })`.
-5. **Type-directed materialisation** — `T.from_json(&value, &path)`
+5. **Type-directed materialisation** — `T.from_json(value, path)`
    via the `JsonDeserialize<T>` protocol. Refinement-type violations
    bubble as `Err(RefinementViolation { reason, path })`.
 
@@ -195,8 +195,7 @@ implement<T> FromRequest for Json<T>
 {
     type Rejection = JsonExtractError;
     async fn from_request(req: &mut WeftRequest) -> Result<Json<T>, JsonExtractError> {
-        let cfg = JsonExtractorConfig.default();
-        let value = extract_json<T>(req, &cfg)?;
+        let value = extract_json<T>(req, JsonExtractorConfig.default())?;
         Ok(Json { inner: value })
     }
 }
@@ -204,24 +203,44 @@ implement<T> FromRequest for Json<T>
 
 #### `JsonExtractorConfig`
 
-```verum
-public type JsonExtractorConfig is {
-    max_body_bytes: Int,        // default 1 * 1024 * 1024 (1 MiB)
-    accept_plus_json: Bool,     // RFC 6838 +json suffix (default true)
-    require_content_type: Bool, // strict mode (default true)
-};
+The default accepts `application/json` and `application/*+json`, requires a
+content-type header and limits the body to 1 MiB. Use `with_max_body_bytes`
+to set a different limit. Use `relaxed_content_type()` when a missing header
+should be accepted. Pass the configuration by value to `extract_json`. Its
+three settings can be copied and reused across requests.
 
-implement JsonExtractorConfig {
-    public fn default() -> JsonExtractorConfig { ... }
-    public fn with_max_body_bytes(mut self, n: Int) -> JsonExtractorConfig { ... }
-    public fn relaxed_content_type(mut self) -> JsonExtractorConfig { ... }
+```verum
+mount core.net.weft.json_extractor.JsonExtractorConfig;
+
+fn json_config() -> JsonExtractorConfig {
+    JsonExtractorConfig.default().with_max_body_bytes(65536)
 }
 ```
 
-#### Built-in `JsonDeserialize<T>` impls
+#### Implementing `JsonDeserialize<T>`
 
-Out of the box: `Int`, `Float`, `Bool`, `Text`, `List<T>`, `Map<K,V>`,
-`Maybe<T>`. Records and sum types — derive via `@derive(JsonDeserialize)`.
+Weft supplies implementations for `Int`, `Float`, `Bool`, `Text`,
+`List<T>` and `Maybe<T>`. Implement the protocol for an application type
+to describe its JSON representation. The implementation owns the input
+tree and the path used to report errors. Array elements receive paths
+such as `$[2]`.
+
+This type uses the built-in text decoder. A JSON string transfers its text
+into the label. A different JSON shape returns an error at the caller's path.
+
+```verum
+mount core.encoding.json.JsonValue;
+mount core.net.weft.json_extractor.{JsonDeserialize, JsonExtractError};
+
+type Label is (Text);
+
+implement JsonDeserialize<Label> for Label {
+    fn from_json(value: JsonValue, path: Text) -> Result<Label, JsonExtractError> {
+        let text = Text.from_json(value, path)?;
+        Result.Ok(Label(text))
+    }
+}
+```
 
 #### `JsonExtractError` — typed rejection
 
@@ -303,16 +322,6 @@ be named functions for traceability.
 | 422 for refinement violation | Manual | Automatic |
 | Handler signature derives Service | Procedural macro | `meta fn Weft.handler(...)` |
 | Effect-typed handler | None | `using [Database]` plus properties |
-
-## Status
-
-- **Implementation**: handler module complete; json_extractor module
-  complete.
-- **Conformance**: `handler_basic` passing; `json_extractor` test
-  blocked on a compiler enhancement (explicit type arguments at
-  call site).
-- **JSON deserialization** uses the `JsonDeserialize` derive; call-site
-  conformance remains subject to the compiler limitation above.
 
 ## Related documentation
 
