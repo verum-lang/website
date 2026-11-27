@@ -603,14 +603,20 @@ public type FormatSpec is {
 };
 ```
 
-| | |
+| Operation | Result |
 |---|---|
-| `FormatSpec.default()` | (' ', Left, Minus, None, None, false, None) |
-| `FormatSpec.new()` | alias of default() |
-| `spec.with_width(w)` |  |
-| `spec.with_precision(p)` |  |
-| `spec.with_align(a)` |  |
-| `spec.with_fill(c)` |  |
+| `FormatSpec.new()`, `FormatSpec.default()` | Left alignment, space fill, a minus sign for negative numbers and decimal integer output. |
+| `spec.with_width(w)` | Sets the minimum field width. |
+| `spec.with_precision(p)` | Sets the precision. |
+| `spec.with_align(a)` | Selects left, right or center alignment. |
+| `spec.with_fill(c)` | Selects the padding character. |
+| `spec.zero_padded()` | Selects right alignment and a zero fill. |
+| `spec.with_type(t)` | Selects the integer radix with `'b'`, `'o'`, `'x'` or `'X'`. |
+| `spec.alternate_form()` | Includes the radix prefix, even for zero. |
+
+Each builder returns the updated specification. For example, a formatter using
+`FormatSpec.new().with_type('x').alternate_form()` writes `0x0` for zero and
+`-0x8000000000000000` for `Int.MIN`.
 
 ### `Formatter` / `TextFormatter`
 
