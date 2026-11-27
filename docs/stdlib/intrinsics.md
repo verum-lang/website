@@ -1148,23 +1148,22 @@ cbgr_realloc(user_ptr: Int, new_size: Int) -> Int  // preserves min(old,new)
 ### Text (`runtime/text.vr`)
 
 ```verum
-text_from_static(s: &'static str) -> Text
-text_byte_len(t: &Text) -> Int
+mount core.intrinsics.runtime.text.{text_copy, text_byte_len};
 
-text_parse_int(t: &Text) -> Result<Int, ParseError>
-text_parse_float(t: &Text) -> Result<Float, ParseError>
-int_to_text(n: Int) -> Text       float_to_text(f: Float) -> Text
-
-utf8_decode_char(bytes: *const Byte) -> (Char, Int)
-utf8_decode_char_len(bytes: *const Byte) -> Int
-char_encode_utf8(c: Char) -> (UInt32, Int)
-
-char_is_alphabetic(c) / is_numeric / is_alphanumeric / is_whitespace / is_control
-char_is_uppercase / is_lowercase
-char_to_uppercase / to_lowercase
-char_general_category(c) -> GeneralCategory
-char_escape_debug(c) -> Text
+fn snapshot(source: &Text) -> (Text, Int) {
+    (text_copy(source), text_byte_len(source))
+}
 ```
+
+The copy owns its UTF-8 bytes and preserves embedded NULs. The length counts bytes. Both operations accept borrowed text, including values created at runtime.
+
+| Operation | Result |
+| --- | --- |
+| `text_parse_int(&Text)`, `text_parse_float(&Text)` | `Maybe<Int>` and `Maybe<Float>` |
+| `int_to_text(Int)`, `float_to_text(Float)` | Owned `Text` |
+| `utf8_decode_char(bytes, byte_idx)`, `utf8_decode_char_len(bytes, byte_idx)` | `Char` and `(Char, Int)` for a byte slice |
+| `char_encode_utf8(ch, buf)` | Number of UTF-8 bytes written to the mutable byte slice |
+
 
 ### Execution mode (`runtime/mode.vr`)
 
