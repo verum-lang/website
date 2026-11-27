@@ -403,6 +403,24 @@ samples, it uses the number of rows at or below the earlier sample.
 [`glob_pattern_api`](#), [`regexp_fn_api`](#),
 [`iif_three_arg_fn`](#), [`format_fn`](#).
 
+### ALTER TABLE operations
+
+`core.database.sqlite.native.alter` separates schema validation from execution.
+Build the validation snapshot with `validator.snapshot_new()`, `column_shape`
+and `table_shape`. Mark a populated table with `mark_non_empty()` so validation
+can reject an added `NOT NULL` column without a default.
+
+Pass an operation from `op` to `engine.engine_new`. On each `step`, supply the
+snapshot and a SQL executor. The engine quotes table and column names, doubling
+embedded quotation marks. Its executor returns `Maybe.None` on success or
+`Maybe.Some(message)` on failure. A successful execution yields a schema delta.
+A validation failure skips execution, and a terminal engine ignores further steps.
+The executor determines which SQL statements the database accepts.
+
+For an impact report, pass a delta and a list of `delta.dependent_object`
+values to `delta.report_for`. The report exposes the number of affected objects
+and records rewrite suggestions with `add_hint` and `rewrite_hint_count`.
+
 ### R-tree range queries
 
 `core.database.sqlite.native.vtabs.rtree` provides a standalone in-memory
