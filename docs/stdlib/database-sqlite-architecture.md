@@ -403,6 +403,21 @@ samples, it uses the number of rows at or below the earlier sample.
 [`glob_pattern_api`](#), [`regexp_fn_api`](#),
 [`iif_three_arg_fn`](#), [`format_fn`](#).
 
+### R-tree range queries
+
+`core.database.sqlite.native.vtabs.rtree` provides a standalone in-memory
+spatial index. Create a tree with `tree.rtree_new(dimensions)` for one to five
+dimensions. Insert a row ID with a box of the same dimension. An insertion
+with a mismatched dimension or an empty box fails before the tree changes.
+
+`search(&box)` returns row IDs whose boxes overlap the probe, including boxes
+that touch its boundary. The index maintains the bounding box of each child
+when nodes split or rows are deleted. A query built from coordinate predicates
+provides candidates. For example, a row required to start at or below 1 and end
+at or above 10 must contain 1. A probe at 1 finds candidates, and the caller
+checks both endpoints before accepting a row. Incompatible bounds on the same
+endpoint produce an empty result.
+
 ## L6 — session
 
 **Responsibility.** Per-connection state — the open VFS file, pager
