@@ -61,7 +61,7 @@ implement Model for Counter {
     // returning `Maybe.None` means "not for me".
     fn handle_event(&self, e: Event) -> Maybe<Msg> {
         match e {
-            Event.Key(k) => match k.code {
+            Event.Key(k) => match k.code() {
                 KeyCode.Char('+') | KeyCode.Up    => Maybe.Some(Msg.Increment),
                 KeyCode.Char('-') | KeyCode.Down  => Maybe.Some(Msg.Decrement),
                 KeyCode.Char('r') | KeyCode.Char('R') => Maybe.Some(Msg.Reset),

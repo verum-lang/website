@@ -111,7 +111,7 @@ implement Model for Model {
     fn handle_event(&self, event: Event) -> Maybe<Msg> {
         let Event.Key(ke) = event else { return None; };
         match self.mode {
-            Browsing => match ke.code {
+            Browsing => match ke.code() {
                 KeyCode.Char('a')                 => Some(Msg.StartAdd),
                 KeyCode.Char(' ') | KeyCode.Enter => Some(Msg.Toggle),
                 KeyCode.Char('d') | KeyCode.Delete => Some(Msg.Delete),
@@ -121,12 +121,12 @@ implement Model for Model {
                 KeyCode.Char('q') | KeyCode.Escape   => Some(Msg.Quit),
                 _ => None,
             },
-            Adding => match ke.code {
+            Adding => match ke.code() {
                 KeyCode.Escape                       => Some(Msg.CancelAdd),
                 KeyCode.Enter                     => Some(Msg.FinishAdd),
                 _                                 => Some(Msg.InputKey(ke)),
             },
-            Confirming => match ke.code {
+            Confirming => match ke.code() {
                 KeyCode.Char('y') | KeyCode.Enter => Some(Msg.ConfirmClearAll),
                 _                                 => Some(Msg.CancelClearAll),
             },

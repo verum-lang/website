@@ -43,7 +43,7 @@ implement Model for Model {
 
     fn handle_event(&self, event: Event) -> Maybe<Msg> {
         match event {
-            Event.Key(ke) => match ke.code {
+            Event.Key(ke) => match ke.code() {
                 KeyCode.Up    | KeyCode.Char('+') => Some(Msg.Increment),
                 KeyCode.Down  | KeyCode.Char('-') => Some(Msg.Decrement),
                 KeyCode.Char('r')                 => Some(Msg.Reset),

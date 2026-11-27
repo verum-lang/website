@@ -74,7 +74,7 @@ implement Model for Model {
 
     fn handle_event(&self, event: Event) -> Maybe<Msg> {
         match event {
-            Event.Key(ke) => match ke.code {
+            Event.Key(ke) => match ke.code() {
                 KeyCode.Char('q') | KeyCode.Escape => Some(Msg.Quit),
                 _ => Some(Msg.SplitKey(ke)),
             },

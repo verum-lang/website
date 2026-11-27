@@ -31,15 +31,12 @@ implement Event {
 ## `KeyEvent`
 
 ```verum
-public type KeyEvent is {
-    code: KeyCode,
-    modifiers: Modifiers,
-    kind: KeyEventKind,
-};
-
 public type KeyEventKind is Press | Release | Repeat;
 
 implement KeyEvent {
+    fn code(&self) -> KeyCode;
+    fn modifiers(&self) -> Modifiers;
+    fn kind(&self) -> KeyEventKind;
     fn press(code: KeyCode) -> KeyEvent;
     fn with_mods(code: KeyCode, mods: Modifiers) -> KeyEvent;
     fn is_ctrl_c(&self) -> Bool;
@@ -93,12 +90,11 @@ implement Modifiers {
 ## `MouseEvent`
 
 ```verum
-public type MouseEvent is {
-    kind: MouseEventKind,
-    column: Int,
-    row: Int,
-    modifiers: Modifiers,
-};
+implement MouseEvent {
+    fn kind(&self) -> MouseEventKind;
+    fn position(&self) -> (Int, Int);
+    fn modifiers(&self) -> Modifiers;
+}
 
 public type MouseEventKind is
     | Down(MouseButton) | Up(MouseButton) | Drag(MouseButton)
@@ -107,6 +103,11 @@ public type MouseEventKind is
 
 public type MouseButton is Left | Right | Middle;
 ```
+
+The SGR decoder takes a button code and two positive coordinates. It returns
+`Maybe.None` for unsupported button reports, an invalid final byte, or an
+incomplete position. A button-free motion report yields `Moved`. The parser
+retains partial input between `feed` calls. [XTerm mouse tracking](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html#h2-Mouse-Tracking)
 
 ## `EventStream`
 

@@ -234,14 +234,15 @@ DropdownState.new() -> DropdownState
     fn toggle(&mut self)
     fn close(&mut self)
     fn open_it(&mut self)
+    fn selected_index(&self) -> Maybe<Int>
     fn handle_key<T>(&mut self, d: &Dropdown<T>, ke: KeyEvent) -> Bool
 ```
 
-## `Split`
+## `TermSplit`
 
 ```verum
-TermSplit.horizontal() -> Split
-TermSplit.vertical()   -> Split
+TermSplit.horizontal() -> TermSplit
+TermSplit.vertical()   -> TermSplit
     .divider_style(s: Style) -> Self
     .dragging_style(s: Style) -> Self
     .show_divider(on: Bool) -> Self
@@ -258,8 +259,8 @@ SplitState.fixed(n: Int)   -> SplitState
     fn set_ratio(&mut self, r: Float)
     fn set_fixed(&mut self, n: Int)
     fn focus_next(&mut self)
-    fn handle_resize_key(&mut self, split: &Split, area: Rect, ke: KeyEvent, step: Int) -> Bool
-    fn handle_mouse(&mut self, split: &Split, area: Rect, me: MouseEvent) -> Bool
+    fn handle_resize_key(&mut self, split: &TermSplit, area: Rect, ke: KeyEvent, step: Int) -> Bool
+    fn handle_mouse(&mut self, split: &TermSplit, area: Rect, me: MouseEvent) -> Bool
 ```
 
 ## Other widgets

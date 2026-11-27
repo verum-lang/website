@@ -8,23 +8,17 @@ description: Handling input at every level — from KeyCode pattern-match to SGR
 
 ## Key events
 
-Every keyboard input becomes an `Event.Key(KeyEvent)` where:
-
-```verum
-KeyEvent { code: KeyCode, modifiers: Modifiers, kind: KeyEventKind }
-```
-
-`kind` is `Press` by default on most terminals. Kitty keyboard protocol
-also delivers `Release` and `Repeat`; if you depend on release events,
-check `caps.has_kitty_keyboard` first.
+A keyboard input arrives as `Event.Key(ke)`. Read its key code with
+`ke.code()` and test its modifier flags with `ke.modifiers()`. The ANSI
+`InputParser` emits `KeyEventKind.Press` for its recognized key sequences.
 
 ### Matching
 
 ```verum
 match event {
-    Event.Key(ke) => match ke.code {
-        KeyCode.Char('q') if ke.modifiers.is_empty() => quit(),
-        KeyCode.Char('s') if ke.modifiers.contains(Modifiers.CTRL) => save(),
+    Event.Key(ke) => match ke.code() {
+        KeyCode.Char('q') if ke.modifiers().is_empty() => quit(),
+        KeyCode.Char('s') if ke.modifiers().contains(Modifiers.CTRL) => save(),
         KeyCode.Fn(5) => refresh(),        // the variant is `Fn`, not `F`
         KeyCode.Escape | KeyCode.Char('q') => quit(),
         _ => {}
@@ -46,11 +40,10 @@ match event {
 
 ## Mouse events
 
-SGR Extended 1006 is auto-enabled if supported:
-
-```verum
-Event.Mouse(MouseEvent { kind, column, row, modifiers })
-```
+In SGR mode a mouse report arrives as `Event.Mouse(me)`. The parser
+converts the terminal's one-based column and row to a zero-based position.
+Use `me.kind()` to distinguish button actions, motion and wheel input. Shift,
+Alt and Ctrl remain available through `me.modifiers()`.
 
 Variants of `MouseEventKind`:
 
@@ -62,7 +55,8 @@ Variants of `MouseEventKind`:
 
 ```verum
 let r = some_widget_area;
-if r.contains(me.column, me.row) {
+let (column, row) = me.position();
+if r.contains(column, row) {
     // clicked inside widget
 }
 ```
@@ -116,7 +110,7 @@ fn handle_event(&self, event: Event) -> Maybe<Msg> {
     // Per-focused-widget
     match self.focus {
         FocusSearch => Some(Msg.SearchKey(ke)),
-        FocusList   => match ke.code {
+        FocusList   => match ke.code() {
             KeyCode.Up   => Some(Msg.ListUp),
             KeyCode.Down => Some(Msg.ListDown),
             _ => None,
