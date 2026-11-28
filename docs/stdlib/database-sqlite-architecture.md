@@ -543,6 +543,12 @@ Reading and resetting a process counter returns its old peak and starts the
 next interval at the current value. Allocation-request and parser-depth
 peaks start their next interval at zero. [SQLite process counters](https://www.sqlite.org/c3ref/c_status_malloc_count.html).
 
+The allocation model in `core.database.sqlite.native.free_api` returns
+opaque handles. `FreeEngine.sqlite3_msize` reads a handle's requested size.
+`FreeEngine.snapshot()` returns outstanding bytes, successful allocations,
+frees and resizes in that order. A resize that exceeds the configured hard
+limit preserves the original handle and its accounting.
+
 `DbStatus.read` returns a pair. Lookaside allocation hits and the two
 reasons for misses appear in its second component. Pager cache hits,
 misses and writes appear in its first component. `read_and_reset` clears
