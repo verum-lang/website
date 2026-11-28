@@ -76,6 +76,8 @@ public type RespError is
     | TooLarge { size: Int, limit: Int };
 ```
 
+`RespValue` implements `PartialEq`. Two replies compare equal when their variants match and their payloads compare equal. Arrays, sets and maps compare their stored entries in order. A `Double` with a NaN payload compares unequal to itself, including inside nested replies.
+
 Two names carry a trailing underscore — `Error_` and `Nil_` — because
 the bare forms collide with the prelude.
 
