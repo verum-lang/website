@@ -23,6 +23,14 @@ connections share one monotonic budget. Synchronous name resolution also
 consumes the budget and can return after the deadline. A successful call
 returns a blocking stream supporting the standard `Read` and `Write` protocols.
 
+## Socket ownership
+
+A `TcpStream` or `UdpSocket` owns its socket handle. On Linux and macOS,
+`try_clone()` returns a second handle to the same endpoint. Each handle
+closes independently, so the duplicate can send and receive after the
+original goes out of scope. On Windows, both methods return an I/O error
+with kind `Unsupported`.
+
 ## See also
 
 - **[io](/docs/stdlib/io)** — `Read`/`Write`/`AsyncRead`/`AsyncWrite` protocols.
