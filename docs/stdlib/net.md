@@ -15,6 +15,14 @@ method returns the host from its authority. For a URL such as
 `https://user@example.org:443/path`, the returned host is `example.org`.
 A URL without an authority returns `None`.
 
+## TCP connection timeout
+
+`core.net.tcp.TcpStream.connect_timeout(address, timeout_ms)` accepts a
+`ToSocketAddrs` endpoint and a positive timeout in milliseconds. Candidate
+connections share one monotonic budget. Synchronous name resolution also
+consumes the budget and can return after the deadline. A successful call
+returns a blocking stream supporting the standard `Read` and `Write` protocols.
+
 ## See also
 
 - **[io](/docs/stdlib/io)** — `Read`/`Write`/`AsyncRead`/`AsyncWrite` protocols.
