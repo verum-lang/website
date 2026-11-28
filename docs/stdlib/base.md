@@ -431,7 +431,7 @@ syntax. From `protocols.vr`:
 | `PartialOrd` | `<`, `<=`, `>`, `>=` | `partial_cmp(&self, other: &Self) -> Maybe<Ordering>` |
 | `Ord` | (sortable) | `cmp(&self, other: &Self) -> Ordering`; `min`, `max`, `clamp` |
 | `Hash` | hashing | `hash<H: Hasher>(&self, h: &mut H)` |
-| `Clone` | `.clone()` | `clone(&self) -> Self`, `clone_from(&mut self, other: &Self)` |
+| `Clone` | `.clone()` | `clone(&self) -> Self` |
 | `Copy` | implicit copy | extends `Clone`; marker only |
 | `Default` | `T.default()` | `default() -> Self` |
 | `Debug` | `{:?}` | `fmt_debug(&self, f: &mut Formatter) -> FmtResult` |
@@ -452,7 +452,9 @@ syntax. From `protocols.vr`:
 | `AsMut<T>` | `&mut Self -> &mut T` | `as_mut(&mut self) -> &mut T` |
 | `Borrow<B>` / `BorrowMut<B>` | hash-key borrowing | `borrow(&self) -> &B` |
 
-`TypeId` implements `Clone`: cloning preserves the complete 64-bit identifier.
+An assignment such as `target = source.clone()` checks whether the previous value may be discarded. To keep ownership of that value, call `core.base.memory.replace(&mut target, replacement)` and use the result. For an existing `Text` buffer, `target.clone_from(&source)` reuses its allocation when the capacity is sufficient.
+
+Cloning a `TypeId` preserves the complete 64-bit identifier.
 It also satisfies the element `Clone` bound of `List<TypeId>`.
 
 ### Numeric protocols
