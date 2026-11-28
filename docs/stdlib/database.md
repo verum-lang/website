@@ -188,49 +188,45 @@ A failed terminal operation requires connection recovery before reuse.
 
 ### Online backup
 
+`backup_to_path_in_one_go` copies the committed SQLite pages, closes the
+destination and reopens the completed file. It returns an open `Database` or
+an error from the copy, finalization, close or reopen.
+
 ```verum
-mount core.database.sqlite.native.l7_api.{
-    BackupSession,
-    backup_init_to_path, backup_init_into,
-    backup_step, backup_finish, backup_abandon, backup_to_path_in_one_go,
-};
-mount core.database.sqlite.native.backup_api.request.{
-    BackupStepRequest, from_n_pages,
-};
+mount core.base.result.Result;
+mount core.database.sqlite.native.l7_api.backup.backup_to_path_in_one_go;
+mount core.database.sqlite.native.l7_api.database.{Database, SqliteApiDbError};
 
-// One-shot copy.
-let dst = backup_to_path_in_one_go(&mut db, &"/tmp/snapshot.db".into())?;
-
-// Throttled — caller sleeps between batches.
-let mut sess = backup_init_to_path(&db, &"/tmp/snapshot.db".into())?;
-loop {
-    match backup_step(&mut sess, &mut db, from_n_pages(100)) {
-        BoOk     => { /* sleep_ms(10).await; */ }
-        BoDone   => break,
-        _ => { // Busy, locked, or failed: end the session before returning.
-            let partial_dst = backup_abandon(sess);
-            partial_dst.close();
-            return Err(...);
-        }
-    }
+fn snapshot_to(source: &Database, path: &Text) -> Result<(), SqliteApiDbError> {
+    let snapshot = backup_to_path_in_one_go(source, path)?;
+    snapshot.close();
+    Result.Ok(())
 }
-let _dst = backup_finish(sess);
 ```
 
-`BackupSession` is declared `affine`, without `@must_consume`. End a
-manual session with `backup_finish`, or use `backup_abandon` after an error.
-Both consume the session and **return the owned destination `Database`**;
-neither closes or flushes that database. The caller must retain it for
-further use or call its `close` API. The current L7 `Database.close` body
-only consumes the value; it does not itself perform a pager flush or close.
-Implicit cleanup, durable writes and cleanup after failure, panic or
-cancellation must not be inferred from the affine declaration or from the
-example's terminal calls.
+For a bounded copy, `backup_init_to_path(&source, path)` opens the destination.
+`backup_init_into(&source, destination)` accepts an existing writable database.
+The returned affine `BackupSession` owns that destination. Pass the same source
+connection to every `backup_step`. Use `from_n_pages(n)` to request a batch.
+Zero requests no work and a negative value requests all remaining pages.
+`session.page_count()` and `session.remaining()` report progress in pages.
 
-Concurrent writers on the source are tolerated: each `backup_step` re-reads
-the source's total page count, so a source that grows mid-backup
-has its tail picked up on the next step (matches SQLite's
-semantics).
+A successful final step writes the staged pages, resizes the destination to
+the source extent, checks its physical size and applies the destination's
+configured synchronization policy. It returns `BoDone` after those operations.
+An I/O failure returns `BoFailed`. `backup_finish` and `backup_abandon` both
+transfer the owned destination to the caller. An interrupted session can
+contain partial pages. `Database.close()` flushes pending pages and releases
+the underlying handle. It returns unit. An I/O failure during finalization can
+leave the destination partially written.
+
+The source must use rollback journaling and its header page size must match
+the pager. The file-opening helpers use 4096-byte pages. Keep external writers
+out of each batch. Between batches, a changed page count or SQLite header
+change counter restarts the copy, including a commit that keeps the file the
+same size. An active source transaction or dirty pager returns `DbBusy` at
+initialization. A WAL source or SQL changes still held in the connection's
+in-memory catalog or row store return `DbUnsupported`.
 
 ### Connection-level hooks
 
