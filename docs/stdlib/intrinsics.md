@@ -502,8 +502,8 @@ ptr_read_volatile<T>(p: *const T) -> T
 ptr_write<T>(p: *mut T, v: T)
 ptr_write_unaligned<T>(p, v)                       ptr_write_volatile<T>(p, v)
 ptr_write_bytes<T>(p: *mut T, byte: Byte, count: Int)
-ptr_offset<T>(p: *const T, count: Int) -> *const T
-ptr_offset_mut<T>(p: *mut T, count: Int) -> *mut T
+ptr_offset<T>(p: *const T, count: ISize) -> *const T
+ptr_offset_mut<T>(p: *mut T, count: ISize) -> *mut T
 ptr_add<T>(p, count) / ptr_sub<T>(p, count)
 null_ptr<T>() -> *const T          null_ptr_mut<T>() -> *mut T
 ptr_is_null<T>(p) -> Bool
@@ -511,9 +511,9 @@ ptr_is_aligned<T>(p) -> Bool       ptr_is_aligned_to<T>(p, align: Int) -> Bool
 drop_in_place<T>(p: *mut T)
 
 // Slice (unsafe)
-slice_from_raw_parts<T>(p: *const T, len: Int) -> &[T]
-slice_from_raw_parts_mut<T>(p: *mut T, len: Int) -> &mut [T]
-slice_len<T>(s: &[T]) -> Int
+slice_from_raw_parts<T>(p: *const T, len: USize) -> &[T]
+slice_from_raw_parts_mut<T>(p: *mut T, len: USize) -> &mut [T]
+slice_len<T>(s: &[T]) -> USize
 slice_as_ptr<T>(s: &[T]) -> *const T
 slice_as_mut_ptr<T>(s: &mut [T]) -> *mut T
 slice_get_unchecked<T>(s: &[T], i: Int) -> &T
@@ -536,6 +536,12 @@ volatile_copy<T>(dst, src, count)                  volatile_set<T>(dst, v, count
 ptr_to_ref<T>(p: *const T) -> &T                   // UB if null
 ptr_to_mut_ref<T>(p: *mut T) -> &mut T
 ```
+
+A raw slice over `*const Byte` reads contiguous bytes beginning at the supplied
+address. To write bytes in place, supply a `*mut Byte` to
+`slice_from_raw_parts_mut`. The length counts elements. When the owner is a
+`List<Byte>`, use its `as_slice()` or `as_mut_slice()` method so the view
+retains the list’s storage layout.
 
 ### Conformance status — memory ⚠️ partial
 

@@ -137,7 +137,7 @@ unsafe {
     // You must know the length: C gives you a pointer, not a slice.
     // `strlen` if the library does not tell you, then decode.
     // core.intrinsics.memory.slice_from_raw_parts
-    let bytes = slice_from_raw_parts(ptr as &Byte, len);
+    let bytes = slice_from_raw_parts(ptr, len);
     let text  = Text.from_utf8(bytes)?;
     // ptr is borrowed; if C owns it, do not free.
 }

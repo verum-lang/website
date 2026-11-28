@@ -111,7 +111,7 @@ raw integer stride`). The corresponding sub-ops:
 | `SliceGetUnchecked`| 0x07  | `dst, slice_ref, index`                  | Same, no bounds check. |
 | `SliceSubslice`    | 0x08  | `dst, src, start, end`                   | Stride-aware subslicing. |
 | `SliceSplitAt`     | 0x09  | `dst1, dst2, src, mid`                   | Two FatRefs `[0..mid)` / `[mid..len)`. |
-| `RefSliceRaw`      | 0x0A  | `dst, ptr, len`                          | Build a FatRef from a raw pointer (no ObjectHeader inference); used for `slice_from_raw_parts`, byte buffers, and the middle of heap strings. |
+| `RefSliceRaw`      | 0x0A  | `dst, ptr, len, stride:u8`               | Build a FatRef starting at the raw pointer with the specified element stride (1, 2, 4 or 8 bytes). |
 
 `TextSubOpcode::AsBytes` (`0x34`, under `TextExtended` 0x79) is the
 dispatch target for `text.as_bytes()` regardless of whether the

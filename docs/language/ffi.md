@@ -203,7 +203,7 @@ decode explicitly.
 mount core.intrinsics.memory.{slice_from_raw_parts};
 
 let c: *const Byte = ...;
-let bytes          = unsafe { slice_from_raw_parts(c as &Byte, len) };
+let bytes          = unsafe { slice_from_raw_parts(c, len) };
 let text: Text     = Text.from_utf8(bytes)?;
 ```
 
