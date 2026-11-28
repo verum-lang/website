@@ -7,19 +7,17 @@ status: regression-only
 
 # `core.redis` — Multi-purpose Redis subsystem
 
-Production-grade Redis client speaking RESP2 / RESP3. Used as a
-multi-purpose data store: cache, pub/sub, streams (event queue),
-transactions, sorted-set leaderboards, distributed locks.
+The Redis client sends RESP2 and RESP3 commands over TCP. The standard
+library provides command helpers for caches, pub/sub, streams, transactions
+and scripting.
 
 ## Architectural composition
 
-Lower layers (`protocol.vr`, `client.vr`) handle RESP framing +
-connection pool + cluster redirects.  Upper layers (`commands.vr`,
-`pubsub.vr`, `stream.vr`, `transaction.vr`, `script.vr`) provide
-typed surfaces.  Every command goes through `client.exec` (or
-`exec_bytes` for binary-safe, `exec_pipeline` for a batch), which
-acquires a pool slot, writes the framed RESP, reads one reply, releases
-the slot.
+The protocol module encodes commands and decodes replies. The client uses
+a semaphore to limit concurrent requests and a pool of idle TCP connections.
+Each command or pipeline holds one permit through its final reply. A socket
+read, write or decoding failure discards the connection and releases its permit.
+The next request can open a new connection.
 
 **Composes against** lower stdlib subsystems:
 
@@ -103,7 +101,7 @@ public type RedisConfig is {
     password:           Maybe<Text>,
     db:                 Int { >= 0, <= 15 },
     pool_size:          Int { >= 1, <= 1024 },
-    command_timeout_ms: Int { >= 1 },       // one timeout, not read+write
+    command_timeout_ms: Int { >= 1 },
     connect_timeout_ms: Int { >= 1 },
     tls:                Bool,
     cluster_mode:       Bool,
@@ -111,33 +109,34 @@ public type RedisConfig is {
     client_name:        Maybe<Text>,
 };
 
-public fn connect(config: &RedisConfig) -> Result<RedisClient, RedisError>;
-public fn connect_url(url: &Text) -> Result<RedisClient, RedisError>;
+public async fn connect(config: RedisConfig) -> Result<RedisClient, RedisError> using [Logger];
+public async fn connect_url(url: &Text) -> Result<RedisClient, RedisError> using [Logger];
 public fn redis_config_default() -> RedisConfig;
 ```
 
-`host` + `port` is one `address` field, and the read/write timeout pair
-is one `command_timeout_ms` — a Redis command is a round trip, so
-splitting the two invites a configuration that cannot be honoured.
-Authentication (`username` / `password` / `db` / `client_name`) and
-`tls` are config, not connection-string trivia.
+`connect_timeout_ms` supplies one connection budget across the resolved
+endpoints. `command_timeout_ms` sets the blocking socket's read and write
+timeouts individually. A pipeline can span several reads.
 
-Cluster awareness is opt-in via `cluster_mode`. When enabled the client
-transparently follows `MOVED` and `ASK` redirects; there are no separate
-`follow_moved` / `follow_asking` switches, and the loop guard is
-`max_redirects`, refined to `1..=32` so a misconfiguration cannot ask
-for an unbounded chase.
+Use `redis://` for the TCP transport. A `rediss://` URL or `tls = true`
+returns a network error before the client opens a socket or transmits
+credentials. The client negotiates RESP3 with `HELLO 3`. A server reporting
+that `HELLO` is an unknown command triggers RESP2 authentication. An
+authentication rejection is returned to the caller.
 
-Defaults from `redis_config_default()`: `127.0.0.1:6379`, db 0, pool 16,
-both timeouts 5000 ms, no TLS, no cluster, 6 redirects.
+With `cluster_mode` enabled, `exec` reports a server's `MOVED` or `ASK`
+reply as `RedisError.Backend`. The caller chooses whether to follow it.
+The default configuration connects to `127.0.0.1:6379`, selects database
+0 and permits 16 concurrent commands. Both timeout settings default to
+5000 milliseconds.
 
 ## Command execution surface
 
 | Function | Purpose |
 |---|---|
-| `exec(client, args)` | UTF-8 args + UTF-8 reply path |
-| `exec_bytes(client, args)` | Binary-safe — args/replies as `List<Byte>` |
-| `exec_pipeline(client, batches)` | Batched send + batched receive in pool slot |
+| `exec(client, args)` | Text arguments and a decoded `RespValue` reply |
+| `exec_bytes(client, args)` | Binary arguments as `List<List<Byte>>` and a decoded `RespValue` reply |
+| `exec_pipeline(client, batches)` | Ordered `List<RespValue>` replies on one pooled connection |
 
 The typed wrappers in `commands.vr` are the recommended entry
 point — they encapsulate argument formatting and reply parsing for
@@ -164,8 +163,7 @@ public type StreamEntry is { id: Text, fields: List<(Text, List<Byte>)> };
 Stream semantics match Redis 5+: append-only log keyed per stream,
 consumer-group acknowledgement, optional `MKSTREAM` on first
 group create. The typed `xread` / `xreadgroup` block on the
-underlying socket via `core.async` so the call site can `await`
-without blocking the executor.
+underlying socket until a reply or socket timeout. Callers await the result.
 
 ## Pub/Sub
 
@@ -220,7 +218,7 @@ optimised fast path.
 | File | Status |
 |---|---|
 | `protocol.vr` | **regression-only** — RESP2 + RESP3 framing complete — [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) |
-| `client.vr` | **undocumented** — connection pool + cluster redirects — no conformance suite yet |
+| `client.vr` | TCP transport, pooled commands and pipelines |
 | `commands.vr` | **undocumented** — common commands wrapped; long tail TBD — no conformance suite yet |
 | `pubsub.vr` | **unverified** — publish + subscriber loops — [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) |
 | `transaction.vr` | **unverified** — MULTI/EXEC wrapped; WATCH-based CAS TBD — [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) |
