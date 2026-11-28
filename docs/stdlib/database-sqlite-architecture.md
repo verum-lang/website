@@ -139,7 +139,7 @@ checkpoint loop.  Everything above L1 sees pages — never bytes.
 | `checkpointer.vr` | WAL-mode checkpoint loop.  Runs as sibling actor with backpressure via mailbox depth |
 | `savepoint.vr` | SAVEPOINT / RELEASE / ROLLBACK TO bookkeeping inside the pager |
 | `snapshot.vr` | sqlite3_snapshot_get / _open implementation; plumbs to [`snapshot_get_open_api`](#) |
-| `journal/wal.vr` | WAL frame layout (24-byte frame header + 8-byte file header) — encoded per [`wal_frame_layout`](#) |
+| `journal/wal.vr` | WAL checksum and wire format. A 32-byte file header precedes frames, each with a 24-byte header and one page of data. |
 | `journal/rollback.vr` | Rollback-journal layout — encoded per [`journal_header_api`](#) |
 | `mod.vr` | Public re-exports |
 
@@ -151,8 +151,10 @@ arranges pages into b-trees.
 - A `Page` borrowed for read remains valid until the pager's
   transaction boundary, even if checkpointing rotates underlying
   storage — the CBGR generation tag detects use-after-recycle.
-- WAL frame checksums (CRC32 from `core.hash.checksum.crc32`) catch
-  partial-write corruption.
+- The WAL magic selects little-endian or big-endian input words for two rolling
+  32-bit sums. Recovery checks the first 24 bytes of the file header, then the
+  first eight bytes of every frame header and its page contents. A reopened
+  writer resumes at the last verified commit. [SQLite WAL file format](https://www.sqlite.org/fileformat2.html#walformat)
 - Hot-journal detection runs before the first read on every open.
 
 **Catalogues that pin behaviour.**  [`pager_state_machine`](#),

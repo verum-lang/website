@@ -452,8 +452,7 @@ let digest: UInt32 = h.finalize();
 Standard IEEE 802.3 / RFC 1952 (gzip) polynomial 0xEDB88320 with
 reflected input, reflected output, pre-XOR `0xFFFFFFFF`, and final
 XOR `0xFFFFFFFF`. Matches zlib's `crc32`, the `crc32` CLI, Python's
-`binascii.crc32`, and Rust's `crc32fast.hash`. Used internally by
-`core.database.sqlite.native` for WAL frame checksums.
+`binascii.crc32`, and Rust's `crc32fast.hash`.
 
 ## `crc32c` — Castagnoli polynomial
 
