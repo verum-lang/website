@@ -133,7 +133,7 @@ checkpoint loop.  Everything above L1 sees pages — never bytes.
 |------|---------|
 | `pager.vr` | Public surface — `Pager.read_page(pgno)`, `Pager.write_page(pgno, bytes)`, `Pager.begin_tx`, `Pager.commit`, `Pager.rollback` |
 | `actor.vr` | The pager runs as a supervised actor.  Concurrent readers share a snapshot; writes serialise through the mailbox |
-| `page_cache.vr` | LRU cache backed by `core.mem.arena` with CBGR generational tags so a stray cursor past restart fails closed |
+| `page_cache.vr` | LRU cache of owned page buffers. Generation stamps invalidate stale entries. Pinned pages and current dirty pages stay resident until they can be released. |
 | `db_header.vr` | The 100-byte SQLite database file header (`magic`, `page_size`, `file_change_counter`, `database_size`, `freelist_trunk`, `application_id` at offset 68, `user_version` at offset 60, etc.).  Offsets pin to catalogues [`application_id_pragma`](#) and [`user_version_pragma`](#) |
 | `recovery.vr` | Hot-journal detection and rollback on connection-open.  See [`hot_journal_detector`](#) catalogue |
 | `checkpointer.vr` | WAL-mode checkpoint loop.  Runs as sibling actor with backpressure via mailbox depth |
@@ -143,14 +143,14 @@ checkpoint loop.  Everything above L1 sees pages — never bytes.
 | `journal/rollback.vr` | Rollback-journal layout — encoded per [`journal_header_api`](#) |
 | `mod.vr` | Public re-exports |
 
-**Upward boundary.**  `Page` — a borrowed slice of bytes plus its page
-number plus a generation stamp.  L2 reads/writes records by page; L3
-arranges pages into b-trees.
+**Page access.** `pager_read` returns an owned `PageFrame`. Use `page_number()`,
+`bytes()` and `is_dirty()` to inspect a frame. To replace a page, pass
+`PageFrame.new(number, data)` to `pager_write`. Writes reach the database
+file during `pager_flush` or `pager_commit`.
 
 **Invariants.**
-- A `Page` borrowed for read remains valid until the pager's
-  transaction boundary, even if checkpointing rotates underlying
-  storage — the CBGR generation tag detects use-after-recycle.
+- A frame returned from a read owns its page image. Later cache replacements
+  and checkpoints preserve the bytes in that frame.
 - The WAL magic selects little-endian or big-endian input words for two rolling
   32-bit sums. Recovery checks the first 24 bytes of the file header, then the
   first eight bytes of every frame header and its page contents. A reopened

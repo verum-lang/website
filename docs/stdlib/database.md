@@ -69,7 +69,7 @@ loom is explicitly *not* a self-contained silo. It uses:
 |------------------|-------|
 | `core.encoding.varint` | SQLite varint encoding (record headers, rowids) |
 | `core.collections.{btree, map}` | In-memory ordered maps (temp tables, sorter) |
-| `core.mem.arena` | Page-cache allocator with CBGR epoch tags |
+| `core.collections.list`, `core.collections.map` | Owned page buffers and page-number lookup in the pager cache |
 | `core.async.{nursery, channel}` | Pager actor mailbox + checkpointer worker |
 | `core.runtime.supervisor` | Pager + checkpointer supervision |
 | `core.tracing`, `core.metrics` | Observability |
