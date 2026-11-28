@@ -216,17 +216,25 @@ the source extent, checks its physical size and applies the destination's
 configured synchronization policy. It returns `BoDone` after those operations.
 An I/O failure returns `BoFailed`. `backup_finish` and `backup_abandon` both
 transfer the owned destination to the caller. An interrupted session can
-contain partial pages. `Database.close()` flushes pending pages and releases
+contain partial pages. Its file stays exclusively locked until the returned
+destination closes. `Database.close()` flushes pending pages and releases
 the underlying handle. It returns unit. An I/O failure during finalization can
 leave the destination partially written.
 
-The source must use rollback journaling and its header page size must match
-the pager. The file-opening helpers use 4096-byte pages. Keep external writers
-out of each batch. Between batches, a changed page count or SQLite header
-change counter restarts the copy, including a commit that keeps the file the
-same size. An active source transaction or dirty pager returns `DbBusy` at
-initialization. A WAL source or SQL changes still held in the connection's
-in-memory catalog or row store return `DbUnsupported`.
+The file-opening helpers use 4096-byte pages. The source must use rollback
+journaling and its header page size must match the pager. Use the same
+pathname that SQLite uses for each database and its journals. A batch holds a
+shared SQLite lock on the source. Between batches, a changed page count or
+SQLite header change counter restarts the copy, including a commit that keeps
+the file the same size. The destination holds an exclusive SQLite lock from
+initialization through the final synchronization. A conflicting lock, active
+source transaction or dirty pager returns `DbBusy` at initialization.
+
+The operation refuses a source or destination with an adjacent `-journal` or
+`-wal`, including journals retained after a crash. Complete recovery with
+SQLite before copying. A WAL source and SQL changes held in the connection's
+in-memory catalog or row store also return `DbUnsupported`. A copy whose
+source and destination are the same file returns `DbMisuse`.
 
 ### Connection-level hooks
 

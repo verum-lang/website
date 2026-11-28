@@ -1109,7 +1109,7 @@ cs.release()                                     // re-enables on drop
 ## Byte-range file locking — `sys.locking`
 
 Advisory byte-range locking, typed and capability-safe. Wraps
-`fcntl(F_OFD_SETLK)` on Linux, `fcntl(F_SETLK)` on macOS, and
+`fcntl(F_OFD_SETLK)` on Linux and macOS, and
 `LockFileEx` on Windows. Used by [`core.database`](/docs/stdlib/database)
 to implement SQLite's 5-state locking protocol.
 
