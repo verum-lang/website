@@ -206,6 +206,8 @@ let unit: () = ();
 The comma constructs a one-element tuple in both the value `(42,)` and the
 type `(Int,)`. Parentheses alone group the enclosed expression or type.
 
+A declaration such as `type Position is (Int, Int);` introduces a named tuple record. Construct it with `Position(12, 5)`. The expression `(12, 5)` has the anonymous type `(Int, Int)`. Both forms support positional patterns. In a pattern such as `(first, .., last)`, the last binding selects the last declared field, including when the product is nested inside a sum case.
+
 ## Arrays and slices
 
 ```verum
