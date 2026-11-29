@@ -15,6 +15,12 @@ method returns the host from its authority. For a URL such as
 `https://user@example.org:443/path`, the returned host is `example.org`.
 A URL without an authority returns `None`. Mount `Url` from `core.net` for the general URL type and `HttpUrl` for the HTTP client's URL type.
 
+## DNS records
+
+`core.net.dns.DnsRecord.record_type()` returns an owned `Text` containing
+the record's mnemonic, such as `A`, `AAAA` or `MX`. The label remains
+available after the record goes out of scope.
+
 ## TCP connection timeout
 
 `core.net.tcp.TcpStream.connect_timeout(address, timeout_ms)` accepts a
