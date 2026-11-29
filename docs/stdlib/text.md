@@ -713,15 +713,7 @@ The matcher uses backtracking. Ambiguous repetitions can take exponential time i
 
 ### Replacement syntax
 
-`replace` / `replace_all` support numbered back-references:
-
-- `$0` — whole match
-- `$1`, `$2`, … — numbered capture groups (non-participating groups
-  substitute as empty)
-
-Named groups (`(?<name>…)` / `${name}`) are not in the v2 surface —
-the parser rejects them loudly rather than mis-matching.
-- `$$` — literal `$`
+Both replacement methods read `$0` as the whole match, `$1`, `$2`, and subsequent numbers as capture groups, and `$$` as one literal dollar. They consume all consecutive decimal digits in a group number. A missing or non-participating group contributes an empty string. A dollar followed by ordinary text, such as `$x`, stays literal.
 
 ### Capture groups
 
