@@ -229,52 +229,29 @@ theme.role(&"primary")               theme.role(&"text_dim")
 
 ## Layer 3 — rendering
 
+`Buffer` stores terminal columns. A grapheme can occupy two columns. The first cell holds its text and style, and the second records the continuation. A merge copies both columns together when they fit inside the destination and the requested rectangle.
+
 ```verum
-// The cell type is `RenderCell`, and it stores the grapheme as TEXT —
-// a cluster can be several code points, so a `Char` would not hold one.
-// `skip` marks the trailing cell of a wide cluster.
-type RenderCell is {
-    grapheme: Text,
-    style: Style,
-    skip: Bool,
-};
+mount core.term.render.buffer.Buffer;
+mount core.term.layout.rect.Rect;
+mount core.term.style.style.Style;
+mount core.term.style.color.Color;
 
-type Buffer is { ... };
-Buffer.new(width: Int, height: Int) -> Buffer
-Buffer.from_rect(area: Rect) -> Buffer
-
-// Cells are REACHED, not set through a setter: `get_mut` hands back the
-// `&mut RenderCell` you write. And `get` answers a `&RenderCell`
-// directly — NOT a `Maybe` — so an out-of-range index is a bounds
-// error, not a None. `in_bounds` is the check.
-b.get(x: Int, y: Int) -> &RenderCell
-b.get_mut(x: Int, y: Int) -> &mut RenderCell
-b.in_bounds(x: Int, y: Int) -> Bool
-b.set_string(x: Int, y: Int, text: &Text, style: Style) -> Int
-b.set_style(area: Rect, style: Style)
-b.fill(ch: &Text, style: Style)     // the WHOLE buffer, not a region
-b.reset()                            b.to_lines() -> List<Text>
-b.merge(&other: &Buffer, area: Rect)  // the area is not optional
-
-type Frame is { ... };              // conceptually a Buffer + metadata
-f.size()   f.width()   f.height()   f.render_widget(...)   f.set_cursor(...)
-
-// `Viewport` is a SUM, not a scrollable object:
-type Viewport is Fullscreen | Inline { height: Int } | Fixed { area: Rect };
-
-// `Terminal.new` takes NOTHING — it opens the process's own terminal.
-// Cursor and clearing are NOT on it: `set_cursor` is a `Frame` method,
-// and hiding/showing/clearing/flushing live on the raw backend
-// (`EscapeWriter.clear(mode)`, `set_cursor_visible`, `flush`), reachable
-// through `backend_mut()`.
-type Terminal is { ... };
-Terminal.new() -> IoResult<Terminal>
-t.init() -> IoResult<()>             t.restore() -> IoResult<()>
-t.draw(|f: &mut Frame| { … })        // diff-based render
-t.size() -> IoResult<TerminalSize>
-t.color_profile() -> ColorProfile    t.capabilities() -> &TermCapabilities
-t.backend_mut() -> &mut PosixTerminal
+fn render_line() -> Text {
+    let red = Style.new().underline_color(Color.Red);
+    let mut src = Buffer.new(2, 1);
+    src.get_mut(0, 0).set_char(&"界", red);
+    src.get_mut(1, 0).set_continuation(red);
+    let mut dst = Buffer.new(3, 1);
+    dst.merge(&src, Rect.new(1, 0, 2, 1));
+    assert(dst.get(2, 0).is_continuation());
+    dst.to_lines()[0].clone()
+}
 ```
+
+`render_line()` returns `" 界"`. For a string of graphemes, `Buffer.set_string` writes continuation cells automatically and returns the next column. Use `in_bounds(x, y)` before reading externally supplied coordinates. `get` borrows a cell and `get_mut` borrows it exclusively. On a cell, `grapheme()` borrows the text, `style()` reads the style, and `set_style` preserves its column role. Cell equality includes the underline color.
+
+A `Frame` gives widgets their drawing area and records the requested cursor position. A `Viewport` can cover the full terminal, reserve a number of inline rows, or occupy a fixed rectangle. `Terminal.new()` opens the process terminal. Its `draw` method renders a frame and flushes the difference between buffers. The backend exposes cursor visibility, clearing and flushing.
 
 ---
 
