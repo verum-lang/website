@@ -139,6 +139,12 @@ for row in result.rows.iter() {
 conn.close_prepared(&stmt)?;
 ```
 
+`AsyncMysqlPreparedSession.query_cached` keeps prepared statements for one
+physical connection. Clones of that connection can use the same session.
+If MySQL returns `ER_UNKNOWN_STMT_HANDLER` (1243), the session prepares the
+SQL again and executes it once with the original parameter values. A second
+1243 or any other execution error reaches the caller.
+
 `StmtParam` covers the binary-protocol type set:
 
 ```verum
@@ -244,10 +250,9 @@ because it cannot establish that their transport calls run without suspension.
 
 ## What's NOT in this module (yet)
 
-* The MySQL stream adapter fails strict source compilation when it bridges
-  the legacy TLS read and write methods. This blocks a complete
-  `connect()` call, including connections configured with `MtmDisable`.
-  The legacy TLS handshake and encrypted I/O also need runtime support.
+* With `MtmDisable`, the stream reads and writes TCP directly. A TLS
+  upgrade consumes the connection. Encrypted connections require a
+  runtime provider for the handshake and record operations.
 * Group replication topology detection — primary/secondary
   routing for read-preference workloads.  Spec §6.3.5.
 * GTID tracking for resume-from-offset replication.

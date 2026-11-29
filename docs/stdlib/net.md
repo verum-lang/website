@@ -31,6 +31,19 @@ closes independently, so the duplicate can send and receive after the
 original goes out of scope. On Windows, both methods return an I/O error
 with kind `Unsupported`.
 
+## TLS transport
+
+`core.net.tls.TlsStream.connect` consumes a connected TCP stream and a
+client configuration. A server passes its stream and a configuration with
+an identity to `TlsStream.accept`. `TlsConfig.is_server()` reports the
+configured role. An established stream exposes its local address through
+`local_addr()` and accepts a socket timeout through `set_read_timeout()`.
+
+The MySQL and PostgreSQL adapters switch to encrypted I/O only after the
+handshake succeeds. Weft's `Server.serve_tls` accepts TCP connections and
+passes each one through the server handshake before invoking HTTP. These
+handshake operations require a TLS provider in the runtime.
+
 ## See also
 
 - **[io](/docs/stdlib/io)** — `Read`/`Write`/`AsyncRead`/`AsyncWrite` protocols.

@@ -85,7 +85,7 @@ TLS, UDS, vsock, and QUIC bidi-stream adapters.
 | Type | Module | Notes |
 |---|---|---|
 | `TcpStream` | `core.net.tcp` | Blanket impl, this file. |
-| `TlsStream<T>` | `core.net.weft.tls` | Wraps any `WeftTransport` with TLS termination. |
+| `TlsTransport` | `core.net.weft.tls` | Exposes an established `TlsStream` to the HTTP runner. |
 | `UnixStream` | `core.net.unix` | UDS — blanket impl in the unix module. |
 | `VsockStream` | (planned) | vsock for VM-host edge cases. |
 | `QuicBidiStream` | (planned) | One bidirectional QUIC stream as a transport. |
