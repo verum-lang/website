@@ -70,11 +70,17 @@ fn client_config(name: Text, trust: TrustStore, random: [Byte; 32])
 ```
 
 `TlsClient.new(config)` starts the handshake and returns the handshaking
-session and its outbound ClientHello bytes. `progress` accepts one decoded
-record's handshake message. `Progress.Continue` carries the next session,
-while `Progress.Done` carries an established session with `write` and
-`recv`. The X25519 and Ed25519 runtime primitives required by this
-configuration are unavailable.
+session and its outbound ClientHello bytes. Pass one decoded handshake
+message to `progress`. Call `take_pending()` on the session returned by
+either `Progress.Continue` or `Progress.Done`. It transfers the queued
+handshake messages once. The final client flight includes Finished. The
+record layer must protect that message with the client handshake traffic
+key before sending application data. [RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)
+
+An established client or server exposes `write` and `recv`.
+`TlsServer<Closed>.connected_summary()` lends the negotiation summary for
+the lifetime of the closed server. The X25519 and Ed25519 operations
+required by the example configuration are unavailable.
 
 ## Key schedule (RFC 8446 §7.1)
 
@@ -147,48 +153,16 @@ axiomatised against its RFC 5869 specification (visible via
 
 ## 0-RTT / resumption
 
-Resumption uses RFC 8446 §4.6.1 `NewSessionTicket` messages; the
-server mints a `ClientSession` (ticket + master secret handle + max
-early data size), and the client's next connection offers it in the
-pre-shared-key extension.
+A server can send a NewSessionTicket after it receives the client's
+Finished. On an established client, `recv` makes the latest
+post-handshake event available through `last_post_handshake()`. When that
+event is `NewSession(ticket)`, the caller owns the ticket. Take it before
+processing the next post-handshake message or closing the session.
+`close` clears this event. [RFC 8446 §4.6.1](https://www.rfc-editor.org/rfc/rfc8446#section-4.6.1)
 
-```verum
-mount core.net.tls13.handshake.{ClientConfig, early_data};
-mount core.net.tls13.session.{TlsClient};
-
-async fn resume_with_0rtt(
-    cfg: ClientConfig,
-    session: ClientSession,
-    early_payload: &[Byte],
-) -> Result<TlsClient<Established>, TlsError> {
-    if (early_payload.len() as UInt32) > session.max_early_data_size {
-        return Err(TlsError.EarlyDataTooLarge(early_payload.len()));
-    }
-    // ⚠ THE RESUMED CONSTRUCTOR DOES NOT EXIST — see the note below.
-    let (mut client, first_wire) = TlsClient.new(cfg)?;
-    // ship first_wire ... drive progress as before.
-}
-```
-
-:::caution The 0-RTT client entry point is not shipped
-`TlsClient.new_resumed(cfg, session, early_payload)` is not declared.
-
-What DOES ship is everything around it, which is why the gap is easy to
-miss. `ClientSession` is complete — `ticket`, `ticket_age_add`,
-`ticket_lifetime_sec`, `cipher_suite`, `resumption_secret`,
-`max_early_data_size`, `created_at`, `ticket_nonce` — and
-`core/net/tls13/handshake/` carries `resumption.vr`, `early_data.vr`,
-`psk.vr` and `resume_verify.vr`. The client STORES a session
-(`TlsClient.session: Maybe<ClientSession>`, filled from the state
-machine's `NewSession(..)` outcome) and hands it back through
-`take_session()`.
-
-What is missing is the other direction: no constructor CONSUMES a
-`ClientSession`. `TlsClient.new(config)` is the only entry point, it
-returns `(TlsClient<Handshaking>, List<Byte>)` — two values, not three —
-and it always initialises `session: Maybe.None`. So a ticket can be
-obtained and persisted today, and cannot yet be presented.
-:::
+`TlsClient.new(config)` starts a fresh handshake. Presenting a saved
+ticket and sending early application data require a resumed-client
+constructor, which the public API does not provide.
 
 The server must enforce anti-replay. `zero_rtt_antireplay` offers two
 strategies — single-use tickets (burn on first use) and bloom-filter
