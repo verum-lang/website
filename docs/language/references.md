@@ -223,7 +223,7 @@ not validate a reference returned through the whole call chain. See
 
 ## Copying owned values
 
-An explicit `.clone()` uses the selected method and its declared contract.
+An explicit `.clone()` uses the selected method and its declared contract. A pair `(A, B)` implements the `Clone` protocol when both components implement it. Cloning a pair calls each component’s implementation and preserves its position. Generic code that requires `T: Clone` checks both witnesses.
 When no declared method applies, the compiler can admit a structural copy of
 an unrestricted value whose complete layout is known. Nested records, tuples,
 sum payloads and fixed arrays copy their owned components independently:
