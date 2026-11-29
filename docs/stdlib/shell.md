@@ -238,23 +238,21 @@ you pass explicitly, and read results off `ShellResult` —
 `.stdout()`, `.text()`, `.lines()`, `.code()`, `.success()`.
 :::
 
-## 9. Concurrency primitives
+## 9. Background jobs
+
+Call `background(command)` or `background_with_grace(command, grace)` inside a running async task. The job takes ownership of the command text and returns a `JobHandle` immediately. Use `command()` to inspect the submitted command and `is_finished()` to check its state.
 
 ```verum
-let (alice, bob) = parallel(
-    || sh#"curl -s https://alice.example/profile",
-    || sh#"curl -s https://bob.example/profile",
-)?;
+mount core.shell.jobs.{JobWait, background_with_grace};
+mount core.time.duration.Duration;
 
-fanout(["a.txt", "b.txt", "c.txt"], |path| sh#"shasum {path}")?
+fn start_background(command: Text, grace: Duration, cancel: Bool) -> JobWait {
+    let job = background_with_grace(command, grace);
+    if cancel { job.kill() } else { job.wait() }
+}
 ```
 
-| Primitive | Use case |
-|-----------|----------|
-| `background(f)` | run `f` in a child task, returns `JobHandle` |
-| `parallel(a, b, ...)` | run several closures in parallel, await all |
-| `fanout(items, f)` | apply `f` to each item in parallel |
-| `fail_fast(items, f)` | as `fanout` but cancel siblings on first failure |
+Both `wait()` and `kill()` consume the handle and return a `JobWait` future. Await it to receive `Result<ShellResult, ShellError>`. A normal exit preserves the process exit code, including a nonzero code, together with stdout and stderr. Cancellation takes effect when requested. A running process has the specified grace period to terminate before the runtime forces termination and reaps it.
 
 ## 10. Streaming — bounded line readers
 
