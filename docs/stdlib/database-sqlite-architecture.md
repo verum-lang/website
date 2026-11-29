@@ -474,6 +474,16 @@ the execution state and bindings. Further bind, reset and finalize
 operations return `LeAlreadyFinalized`, and `step_one` returns
 `SoErrored`.
 
+The `limits` module provides a quota tracker for callers that report usage.
+Pass a dimension, cap and policy to `policy_config`, then register the
+configuration with `LimitTracker.configure`. A value equal to the cap is
+allowed. Above the cap, a permissive policy records and allows each breach,
+a strict policy denies it, and a soft-warning policy warns once before
+denying further breaches in that dimension. Reconfiguration preserves the
+current value and breach count. `reset_running_values` clears usage totals.
+`rearm_soft_warn` clears the breach counts for soft-warning dimensions.
+Both operations preserve the breach journal.
+
 The `attach_detach_api` catalog tracks auxiliary schemas in memory.
 Pass an owned directive to `AttachEngine.attach`. Lookup with `get` and
 removal with `detach` use the same ASCII case-insensitive comparison.
