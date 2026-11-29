@@ -146,6 +146,8 @@ The sequence arithmetic is specified in [`v8_aead_seq_theorem`](#references).
 
 ## Error catalogue
 
+Mount `Tls13RecordError` from `core.net.tls13` to match record-layer failures.
+
 ```verum
 public type Tls13RecordError is
       SequenceOverflow

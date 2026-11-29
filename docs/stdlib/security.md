@@ -51,6 +51,10 @@ The caller checks an attestation certificate chain against its configured
 trust roots. Apple attestation returns `WebAuthnError.InvalidAttestation`
 because its certificate nonce and credential-key binding are unsupported.
 
+`core.security.x509.SpkiRsaPublicKey` represents the RSA components decoded
+from SubjectPublicKeyInfo. The signature verifier takes the separate
+`core.security.sig.rsa.RsaPublicKey` type.
+
 ## X.509 object identifiers
 
 `core.security.x509.oid.Oid` stores an ordered sequence of `UInt32` arc
