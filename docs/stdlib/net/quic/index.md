@@ -148,9 +148,16 @@ connection window and a server advertises 10 MiB. The peer's authenticated
 parameters establish the sender's initial credit.
 
 The client facade reports `QuicClientError.Handshake` after successful name
-resolution. Server binding reports `QuicServerError.Bind` while the UDP
-listener transport is unavailable. For encoding the local advertisement, see
+resolution. The server facade reports `QuicServerError.Bind`. For encoding
+the local advertisement, see
 [QUIC transport parameters](/docs/stdlib/net/quic/transport-params).
+
+At the UDP layer, `RealUdpTransport.bind` binds a socket address and
+`local_addr()` returns the assigned port, including when the caller requested
+port zero. Each successful `recv()` returns one complete datagram. Use
+`bytes()`, `peer_address()`, and `ecn()` on the result. A datagram above
+`max_datagram_size()` produces `TransportError.TooLarge`. Calling
+`close()` consumes the endpoint and releases its port.
 
 ## Dropping down to the connection SM
 
