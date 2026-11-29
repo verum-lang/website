@@ -160,6 +160,11 @@ resolve the hostname and port together, including IPv6 literals. A successful
 return means the driver wrote the complete request. PostgreSQL sends no reply
 and may already have completed the query.
 
+`PgConnection.cancel_running_query` uses the primary connection’s local IP
+and IPv6 interface scope when available. The operating system allocates a
+separate local port for the cancellation socket so the primary session can
+remain connected.
+
 ## LISTEN / NOTIFY
 
 ```verum

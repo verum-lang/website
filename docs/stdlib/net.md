@@ -13,7 +13,7 @@ See the [host and AOT dependency requirements](/docs/architecture/no-libc-archit
 `core.net.url.Url.parse` parses a URL into its components. The `host()`
 method returns the host from its authority. For a URL such as
 `https://user@example.org:443/path`, the returned host is `example.org`.
-A URL without an authority returns `None`.
+A URL without an authority returns `None`. Mount `Url` from `core.net` for the general URL type and `HttpUrl` for the HTTP client's URL type.
 
 ## TCP connection timeout
 
@@ -22,6 +22,10 @@ A URL without an authority returns `None`.
 connections share one monotonic budget. Synchronous name resolution also
 consumes the budget and can return after the deadline. A successful call
 returns a blocking stream supporting the standard `Read` and `Write` protocols.
+
+A `SocketAddr` retains its IP address, IPv6 flow information and interface
+scope when you call `with_port(port)`. Ports range from 0 to 65535. Use
+`address.with_port(0)` to request an available port when binding a new socket.
 
 ## Socket ownership
 
