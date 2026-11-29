@@ -704,10 +704,9 @@ Catalogues are organised loosely by topic:
 | **Diagnostics / introspection** | `dbstatus_op_codes`, `db_status_api`, `db_release_memory_per_conn_api`, `stmt_status_op_codes`, `set_authorizer_codes`, `mutex_class_api`, `scanstatus_v2_op_codes`, `scanstatus_v2`, `integrity_walker_api`, `cell_size_check_pragma`, `eqp_node_emitter`, `bytecode_vtab_row_shape`, `random_vtab_api`, `random_bytes_stream_api`, `dbsig_path_helper`, `print_format_api`, `printf_api`, `sqlite3_str_builder_api`, `bytecode_vtab_api`, `column_origin_name_api` | ~25 |
 | **Misc / catalogues from waves 1-30** | `sqlar_api`, `csv_vtab_api`, `dbpage_vtab_api`, `client_data`, `keyword_api`, `extended_codes`, `iocap_flags`, `shm_flags`, `access_flags`, `sync_flags`, `lock_modes`, `pragma_op_list`, `autovacuum_pages_api`, `cksm_file`, `interrupt_deadline`, `result_codes`, `limits_api`, `scanstatus_v2`, `pcache_methods`, `mem_methods`, `bind_pointer`, `value_api`, `context_api`, `hooks_api`, `master_journal_api`, `transition_table_api` | ~40 |
 
-Each catalogue ships a paired smoke test under
-`vcs/specs/L2-standard/database/sqlite/<name>/<name>_smoke.vr`
-(`@test: typecheck-pass`) so name resolution and type signatures are
-exercised; ~503 such smokes are green at HEAD.
+The SQLite string builder counts bytes. If an append would exceed its limit, the builder keeps the previous contents and reports `SQLITE_TOOBIG`. Further appends preserve that error until `reset`. This applies to both text appends and repeated single bytes.
+
+Use `finish_bytes` to take ownership of the byte list, including embedded NULs or invalid UTF-8. Use `finish` to read a text result. It validates the accumulated bytes and returns `FErr(SQLITE_MISMATCH)` for invalid UTF-8.
 
 ## Layer-by-layer file inventory
 
