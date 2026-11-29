@@ -131,7 +131,7 @@ O(1) amortised push/pop at the end; O(1) random access; O(n) insert-
 in-middle.
 
 ```verum
-public type List<T> is { ptr: &unsafe T, len: Int, cap: Int };
+public type List<T> is { len: Int, cap: Int, ptr: *mut T };
 ```
 
 ### Construction
@@ -206,12 +206,24 @@ Two things follow, and both bite in practice:
   `core/base/maybe.vr` makes the dereference unwrap the `Maybe`. That is
   exactly why the extra `.unwrap()` is easy to miss.
 
-The by-value signature is not an oversight. `list.vr` records that the raw
-`*self.ptr.offset(idx)` form returned bytes from the heap object header,
-because codegen resolves `self.ptr` to the start of the backing object
-rather than past the header; returning a copy is the retreat from that.
+Use `&xs[i]` or `&mut xs[i]` to borrow an element in place. The borrow keeps the list alive and uses the physical stride of its storage.
 
 :::
+
+### Raw pointers
+
+`xs.as_ptr()` returns `*const T`. With exclusive access, `xs.as_mut_ptr()` returns `*mut T`. Keep the owner alive and the allocation stable while using a pointer. The initialized range contains `xs.len()` elements. A list with zero capacity can return a null pointer.
+
+`List<Byte>.new()`, `List<Byte>.with_capacity(n)` and literals with a declared `List<Byte>` destination store consecutive bytes. Generic code gets the same layout when its element type resolves to `Byte`. These lists can supply a raw byte span to a foreign function.
+
+A list supplied by a host or loaded from bytecode can hold each byte in a wider value slot. Both pointer methods check the stride before issuing a multi-element span. Indexing, iteration and borrowed slices also work with these wider slots. To obtain consecutive bytes from such a list, create a packed owner and copy the elements.
+
+```verum
+let mut packed: List<Byte> = List.with_capacity(xs.len());
+for i in 0..xs.len() { packed.push(xs[i]); }
+```
+
+For other element types, a foreign API also requires its own scalar or record encoding. A pointer into a Verum value-slot allocation exposes that allocation's representation.
 
 ### Mutation
 
