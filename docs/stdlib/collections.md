@@ -225,8 +225,8 @@ For other element types, a foreign API also requires its own scalar or record en
 | `xs.sort_by_key(\|x\| key(x))` |  |
 | `xs.sort_unstable()` | T: Ord, faster, not stable |
 | `xs.reverse()` |  |
-| `xs.fill(value)` | T: Clone |
-| `xs.fill_with(\|\| make())` |  |
+| `xs.fill(value)` | Borrows the value and clones it once per element. Requires `T: Clone`. |
+| `xs.fill_with(\|\| make())` | Calls the generator once per element. An empty list makes zero calls. |
 | `xs.resize(new_len, value)` | T: Clone |
 
 ### Slicing
