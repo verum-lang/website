@@ -64,7 +64,7 @@ cover those operations, not every `List` method or another collection.
 | `alias_sampler.vr`  | **regression-only** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) — 1 unit + 1 property + 1 integration + 4 regressions. AliasSampler construction gated on RNG + wrapper-record layout. Working surface: AliasError variant. |
 | `toposort.vr`       | **unverified** | [core-tests/collections/toposort](https://github.com/verum-lang/verum/tree/main/core-tests/collections/toposort) — the active conformance suite is green under the interpreter; the cyclic-graph cases are deferred behind the defect named below. Acyclic path fully covered: topological-order invariant (dep precedes dependent ∀ edges), permutation/totality, stable tie-break, determinism, duplicate-edge in-degree counting, add_node idempotence; cross-stdlib build-order / install-order / incremental-constraint scenarios. **Open, and the reason this row is not higher:** `toposort()` PANICS instead of returning `Err(Cycle)` for any cyclic graph: the cycle branch calls the generic free fn `node_label(n)` from inside the generic `implement<N> TopoGraph<N>` method and VBC codegen mislays the call frame (`field write out of bounds: field index 80 … type_id=0`). 4 cycle property tests `@ignore`'d; fix = thread the monomorphisation frame for generic-free-fn-from-generic-method calls (or stdlib workaround: inline `Text.from("<node>")`, drop `node_label`). See audit.md §1. |
 | `trie.vr`           | **regression-only** | [core-tests/collections/trie](https://github.com/verum-lang/verum/tree/main/core-tests/collections/trie) — mutators depend on `Map.get_mut`; a working Map accessor alone does not validate trie insertion or removal. Mutation coverage remains incomplete. |
-| `union_find.vr`     | **unverified** | [core-tests/collections/union_find](https://github.com/verum-lang/verum/tree/main/core-tests/collections/union_find) — 31 unit + 14 property + 7 integration + 11 pinned regressions |
+| `union_find.vr` | Dense and generic forests | [Shared queries, compression and key collisions](#unionfindint-and-unionfindt--disjoint-set-union) |
 
 ### Core data structures
 
@@ -1220,127 +1220,67 @@ then replicas.
 
 ## `UnionFindInt` and `UnionFind<T>` — Disjoint-Set Union
 
-> **Status: partial**.
-> `UnionFindInt` (Int-keyed dense path) is conformance-tested end-to-end
-> on both `--interp` and `--aot`. Generic `UnionFind<T: Hash + Eq>` is
-> tested along the working axis (distinct-key make, find on unregistered
-> keys, union creates keys, len tracking) and `@ignore`d in
-> `regression_test.vr` for the broken axis (idempotent make on duplicate
-> keys, component_size after union). Every defect that gates the
-> remaining coverage is reproduced in the regression suite and tracked.
+Use a disjoint-set forest to track components as edges arrive. A successful union merges two components. Repeating the union returns `false`. Queries can determine membership, component size, or the representative shared by every member.
 
-DSU — Tarjan 1975, with both path compression and union-by-rank, giving
-amortised inverse-Ackermann (`O(α(n)) ≈ O(1)`) cost per operation.
+### Dense integer keys
 
-Two APIs. Pick the dense one when keys are densely-indexed integers
-(graph nodes 0..n-1, slot indices, etc.); pick the generic one for
-strings, UUIDs, or any `Hash + Eq` carrier.
-
-### `UnionFindInt` — dense Int-keyed (array-backed)
+`UnionFindInt.new(n)` creates one component for each integer in `0..n`. A shared borrow can inspect the forest with `representative`. With an exclusive borrow, `find` also compresses the path, making subsequent queries cheaper.
 
 ```verum
-public type UnionFindInt is {
-    parent:     List<Int>,
-    rank:       List<Int>,
-    components: Int,
-    size:       List<Int>,
-};
+mount core.collections.union_find.UnionFindInt;
+
+fn connected(forest: &UnionFindInt, left: Int, right: Int) -> Bool {
+    forest.representative(left) == forest.representative(right)
+}
+
+fn main() -> Int {
+    let mut forest = UnionFindInt.new(4);
+    assert(forest.union(0, 1));
+    assert(forest.union(2, 3));
+    assert(!connected(&forest, 0, 3));
+    assert(forest.union(1, 2));
+    assert(connected(&forest, 0, 3));
+    assert(forest.component_size(3) == 4);
+    forest.clear();
+    assert(forest.component_count() == 4);
+    0
+}
 ```
+
+### Generic keys
+
+`UnionFind<T>` accepts keys implementing `Hash` and `Eq`. It stores each distinct key once and resolves hash collisions using equality. A dense integer forest tracks the components. Only `find`, which returns an owned key, requires `T: Clone`.
 
 ```verum
-let mut uf = UnionFindInt.new(n);
+mount core.collections.union_find.UnionFind;
 
-uf.find(x: Int) -> Int                 // canonical root, path-compressed
-uf.union(a: Int, b: Int) -> Bool       // true iff this call merged distinct sets
-uf.same_set(a: Int, b: Int) -> Bool
-uf.component_size(x: Int) -> Int
-uf.component_count() -> Int            // O(1) — cached
-uf.len() -> Int                        // total elements (== n)
-uf.clear()                             // restore initial singleton state
+fn main() -> Int {
+    let mut forest: UnionFind<Int> = UnionFind.new();
+    forest.make(41);
+    forest.make(41);
+    assert(forest.len() == 1);
+    assert(forest.union(41, 93));
+    assert(forest.same_set(&41, &93));
+    assert(forest.component_count() == 1);
+    assert(forest.find(&41) == forest.find(&93));
+    assert(forest.component_size(&500) == 1);
+    assert(forest.len() == 2);
+    0
+}
 ```
 
-Behavioural contract (laws pinned by `property_test.vr`):
+`make` registers a key and `union` registers both endpoints. Queries treat an unregistered key as its own singleton and leave the registered key count unchanged. The representative can change after a union. Use `same_set` to test membership.
 
-* **Reflexivity**:    `same_set(x, x)`
-* **Symmetry**:       `same_set(a, b) = same_set(b, a)`
-* **Transitivity**:   `same_set(a, b) ∧ same_set(b, c) ⇒ same_set(a, c)`
-* **Union introduces equivalence**: `union(a, b) ⇒ same_set(a, b)`
-* **Union return-value partition**: `union(a, b) = true` iff `a` and `b`
-  were in distinct sets at call entry.
-* **Idempotent union**: a second `union(a, b)` is a no-op; state and
-  `component_count()` are unchanged.
-* **Component-count invariant**: each successful union decrements the
-  count by exactly 1; failed unions leave it unchanged.
-* **Component-size sum**: `Σ component_size(root_i) = n` over distinct
-  roots.
-* **Find idempotency**: `find(find(x)) = find(x)`.
-* **`same_set` definition**: `same_set(a, b) = (find(a) == find(b))`.
-* **Clear restores singletons**: post-`clear()`, every element is its
-  own root and `component_count() = n`.
+### Operation costs
 
-Use cases (industry-standard DSU territory):
+| Operation | Dense forest |
+| --- | --- |
+| `representative` through a shared borrow | `O(log n)` worst case by union by rank |
+| `find`, `union`, `same_set`, `component_size` | Amortized `O(α(n))` with path compression |
+| `len`, `component_count` | `O(1)` |
+| `clear` on `UnionFindInt` | `O(n)` |
 
-* **Kruskal MST** — sort edges by weight, union endpoints, accept the
-  edge iff the union returned `true`.
-* **CRDT add-wins set reconciliation** — per-key DSU over causal-set
-  representatives.
-* **Static-analyser equivalence classes** — variable aliasing, escape
-  analysis, type-variable bands.
-* **Image-segmentation connected-component labelling** —
-  4/8-connected pixels via two raster passes.
-* **Cycle detection in incremental graph construction** —
-  `same_set(u, v)` before adding edge `(u, v)`.
-
-### `UnionFind<T: Hash + Eq>` — generic, map-backed
-
-```verum
-public type UnionFind<T: Hash + Eq> is {
-    parent:     Map<T, T>,
-    rank:       Map<T, Int>,
-    size:       Map<T, Int>,
-    components: Int,
-};
-```
-
-```verum
-let mut uf: UnionFind<Text> = UnionFind.new();
-
-uf.make(x: T)                          // ensure x is known; idempotent
-uf.find(x: &T) -> T                    // canonical root, path-compressed
-uf.union(a: T, b: T) -> Bool           // true iff merge happened
-uf.same_set(a: &T, b: &T) -> Bool
-uf.component_size(x: &T) -> Int
-uf.component_count() -> Int
-uf.len() -> Int                        // distinct keys ever introduced
-```
-
-Same algebraic laws as `UnionFindInt`. The "make is idempotent on
-duplicate keys" axis is currently blocked by upstream
-`Map.contains_key(&K)` defect (see [Open defects](#open-defects-in-collections)).
-
-### Length protocol
-
-Both types implement `Length`, so the free-function form works:
-
-```verum
-assert_eq(uf.len(), len(&uf));
-```
-
-### Performance
-
-* `find`: amortised `O(α(n))` ≈ `O(1)`. α is the inverse Ackermann
-  function — bounded by 4 for any conceivable input size.
-* `union`: amortised `O(α(n))`.
-* `component_count`: `O(1)`. The counter is maintained in-line, not
-  recomputed.
-* `component_size`: `O(α(n))` (one find).
-* `clear` (UnionFindInt only): `O(n)` on the dense backing arrays.
-
-### Conformance suite
-
-`core-tests/collections/union_find/` — 52 non-ignored tests, 11 pinned
-regressions. Run with `verum test --interp --filter test_uf_` and
-`verum test --interp --filter property_int_`.
+Generic operations also hash each queried key and compare keys that share its hash. When every key has the same hash, a lookup can examine all registered keys.
 
 ---
 
