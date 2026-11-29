@@ -58,6 +58,8 @@ let mut conn = connect(&cfg)?;
 let result = conn.simple_query(&"SELECT 1".into())?;
 ```
 
+An owned `MysqlConfig` implements `Send` and can move to the thread that opens the connection.
+
 `with_connect_timeout_ms` sets the TCP connection budget in milliseconds. The
 default is 10,000. An expired connection attempt returns `DbError.TimedOut`
 with phase `TpConnect`. A refused connection returns `DbError.ConnectionFailed`

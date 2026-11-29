@@ -69,6 +69,8 @@ let mut conn = connect(&cfg)?;
 let result = conn.simple_query(&"SELECT 1".into())?;
 ```
 
+An owned `PgConfig` implements `Send` and can move to the thread that opens the connection.
+
 Synchronous `PgPool` checkouts require an explicit healthy or discard
 release. Async guards have separate channel-based return paths; automatic
 cleanup is not established by their affine declaration. See
