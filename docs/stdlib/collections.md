@@ -127,26 +127,26 @@ collection's storage contract.
 
 ### Operations
 
-O(1) amortised push/pop at the end; O(1) random access; O(n) insert-
-in-middle.
-
-```verum
-public type List<T> is { len: Int, cap: Int, ptr: *mut T };
-```
+Pushing or popping at the end takes amortised O(1) time. Indexing takes
+O(1). Inserting in the middle takes O(n) because later elements move.
 
 ### Construction
 
-```verum
-List.new() -> List<T>
-List.with_capacity(capacity: Int) -> List<T>
-List.from_slice(slice: &[T]) -> List<T>    // T: Clone
-List.from(iter)                            // from any Iterator<Item=T>
+| Operation | Result |
+| --- | --- |
+| `List.new()` | An empty list. A surrounding `List<T>` annotation can supply the element type. |
+| `List.with_capacity(n)` | An empty list with space for the requested elements. Allocation failure raises a panic. |
+| `List<T>.try_with_capacity(n)` | A `Result<List<T>, AllocError>`. A negative capacity yields `AllocError.CapacityOverflow`. |
+| `List.from(array)` | Clones the elements of a fixed-size array into a list. |
+| `List.from_slice(slice)` | Clones the elements of a borrowed slice into a list. |
 
-let xs = [1, 2, 3];                    // array literal
-let ys = [0; 10];                           // repeat form — 10 copies of 0
-```
+A successful reservation leaves the length unchanged. If a list stores
+references, growing its buffer preserves their referents. A borrow of an
+element slot must end before an operation that can relocate the buffer.
+The specialized constructor can appear directly in a `match` expression,
+including when the element type is a reference.
 
-Use `List.new()` in a `List<T>` context to construct an empty list.
+`[1, 2, 3]` constructs an array literal. `[0; 10]` repeats its element ten times.
 Array-literal construction uses the canonical collection declaration and
 its supported construction operation. A user type named `List`, generic
 type arguments, or an `ArrayCoercible` marker alone does not grant that
