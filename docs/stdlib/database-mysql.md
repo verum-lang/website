@@ -58,6 +58,11 @@ let mut conn = connect(&cfg)?;
 let result = conn.simple_query(&"SELECT 1".into())?;
 ```
 
+`with_connect_timeout_ms` sets the TCP connection budget in milliseconds. The
+default is 10,000. An expired connection attempt returns `DbError.TimedOut`
+with phase `TpConnect`. A refused connection returns `DbError.ConnectionFailed`
+with cause `CekConnectRefused`.
+
 Synchronous `MysqlPool` checkouts require an explicit healthy or discard
 release. `AsyncMysqlPoolGuard` uses a different channel-based return path;
 affine ownership does not establish automatic cleanup. See
@@ -198,12 +203,15 @@ Path:
 
 1. Server sends scrambled challenge in initial Handshake.
 2. Client computes `SHA256(password) XOR SHA256(SHA256(SHA256(password)) ‖ scramble)`.
-3. Server replies with either `AuthMoreData(0x03)` (fast-path,
-   cached server-side) or `AuthMoreData(0x04)` (full-auth needed —
-   client must fall back to RSA-encrypted password).
+3. A server with a cached password verifier can return `AuthMoreData(0x03)`
+   followed by an OK packet. `AuthMoreData(0x04)` requests full authentication.
+   The driver sends the password inside TLS or requests the server's RSA
+   public key on a plaintext connection.
 
-Pre-shared-cache fast-path works end-to-end; RSA-over-insecure
-full-auth path is parked behind a future feature flag.
+The initial handshake exposes the authentication plugin advertised by the
+server. The X.509 decoder extracts the unsigned modulus and exponent from a
+DER-encoded RSA public key. The connection driver also requires the MySQL
+stream adapter to complete authentication.
 
 ## Wire-protocol surface
 
@@ -236,9 +244,10 @@ because it cannot establish that their transport calls run without suspension.
 
 ## What's NOT in this module (yet)
 
-* TLS `MtmRequired` mode — currently rejects at connect with
-  "TLS_PENDING" adapter error; depends on `core.net.tls`
-  integration.
+* The MySQL stream adapter fails strict source compilation when it bridges
+  the legacy TLS read and write methods. This blocks a complete
+  `connect()` call, including connections configured with `MtmDisable`.
+  The legacy TLS handshake and encrypted I/O also need runtime support.
 * Group replication topology detection — primary/secondary
   routing for read-preference workloads.  Spec §6.3.5.
 * GTID tracking for resume-from-offset replication.
