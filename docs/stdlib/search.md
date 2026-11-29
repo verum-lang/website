@@ -1,233 +1,82 @@
 ---
 sidebar_position: 24
 title: search
-description: Abstract search subsystem — SearchIndex protocol + concrete adapters (MeiliSearch today; Elasticsearch / Typesense / SQLite FTS5 / in-memory future).
+description: Construct typed search queries, consume results and connect an index to the Meilisearch HTTP adapter.
 status: regression-only
 ---
 
-# `core.search` — Abstract search subsystem
+# `core.search`
 
-`core.search` provides a backend-agnostic full-text search
-interface. Consumers program against the `SearchIndex` protocol
-and pick a concrete adapter at construction time.
-
-Same composition discipline as `core.cache`: protocol-level
-concerns (query shape, hit format, filter language) live in
-`types.vr`; adapters delegate to engine-specific subsystems
-(`core.search.meilisearch` over MeiliSearch v1 REST; future
-adapters over Elasticsearch / Typesense / SQLite FTS5 / in-memory).
-
-## Layout
-
-| File | What's in it |
-|---|---|
-| `mod.vr` | re-exports |
-| `types.vr` | `SearchIndex` protocol + Document / Query / Filter / Hit / Results model |
-| `meilisearch/` | MeiliSearch v1 REST adapter |
+A `SearchIndex` represents one index. Application code supplies a `SearchQuery` and receives `SearchResults`. An adapter implements the same protocol over a search service. The standard library provides a Meilisearch adapter backed by a caller-supplied `HttpClient`.
 
 ## Document model
 
-```verum
-public type Document is {
-    id:     Text,                                    // unique key
-    fields: Map<Text, Data>,                         // JSON-like field map
-};
-```
-
-Documents are schema-flexible — `fields: Map<Text, Data>` accepts
-any `core.base.data::Data` value (string / number / bool / null /
-array / object). Backends are expected to index across all
-fields' textual content by default; per-field filterable /
-sortable / searchable attributes are configured via `IndexConfig`.
+A `Document` has two public fields. Its `id: Text` identifies the document during upsert and deletion. Its `fields: JsonValue` holds the payload. Use a JSON object for a Meilisearch document.
 
 ## Query model
 
+The following functions build a query and read the first result. Applications and adapters can construct the query, match filter payloads and read results across module boundaries.
+
 ```verum
-public type SearchQuery is {
-    q:         Text,                                 // full-text query string
-    filter:    Maybe<SearchFilter>,                  // optional filter expression
-    sort:      List<SortSpec>,                       // multi-field sort
-    facets:    List<Text>,                           // facet field names
-    limit:     Int { >= 1, <= 1000 },
-    offset:    Int { >= 0 },
-    fields:    List<Text>,                           // projection; empty = all
-    highlight: List<Text>,                           // fields to highlight
-};
+mount core.encoding.json.JsonValue;
+mount core.search.types.{SearchFilter, SearchQuery, SearchResults, SortDirection, SortSpec};
 
-// Every comparison arm is a RECORD with named `field` / `value`, and
-// values are `JsonValue`, not a `Data` type.
-public type SearchFilter is
-    | Eq  { field: Text, value: JsonValue }
-    | Gt  { field: Text, value: JsonValue }
-    | Gte { field: Text, value: JsonValue }
-    | Lt  { field: Text, value: JsonValue }
-    | Lte { field: Text, value: JsonValue }
-    | In  { field: Text, values: List<JsonValue> }
-    | And(List<SearchFilter>)
-    | Or(List<SearchFilter>)
-    | Not(Heap<SearchFilter>)
-    | RawFilter(Text);                               // backend passthrough
+fn release_query() -> SearchQuery {
+    SearchQuery {
+        q: "compiler",
+        filter: Maybe.Some(SearchFilter.Eq { field: "stable", value: JsonValue.JsonBool(true) }),
+        sort: [SortSpec { field: "downloads", direction: SortDirection.Desc }],
+        facets: ["language"],
+        limit: 25,
+        offset: 0,
+        fields: ["id", "name"],
+        highlight: ["name"],
+    }
+}
 
-public type SortDirection is Asc | Desc;
-public type SortSpec is { field: Text, direction: SortDirection };
+fn first_hit_id(results: &SearchResults) -> Maybe<Text> {
+    if results.hits.is_empty() { return Maybe.None; }
+    Maybe.Some(results.hits[0].id.clone())
+}
 ```
 
-Given a `comparison: SearchFilter`, negate it with
-`SearchFilter.Not(Heap.new(comparison))`. For backend-specific predicates,
-`SearchFilter.RawFilter(text)` passes the expression through verbatim.
-Constructing `SearchFilter.Eq { field, value }` outside `core.search.types`
-can raise `E202` on the private `field` member.
+An empty query string matches all documents. `search_query_match_all(limit, offset)` constructs that query with empty filter, sort and projection settings. The page size ranges from 1 to 1000 inclusive. The offset is a nonnegative integer. The adapter encodes both as JSON integers.
 
-Highlighting is a list of field names on the query, not a pair of
-markup tags: the backend chooses its own delimiters, and the marked-up
-copy comes back in `SearchHit.formatted`.
-
-`limit` and `offset` are refined (`1..=1000`, `>= 0`), so an
-out-of-range page is a type error rather than a backend rejection, and
-`search_query_match_all(limit, offset)` is the empty-query shorthand.
-
-The filter algebra is intentionally minimal — every backend can
-lower it to its native query language without lossy
-approximations. Backends that don't support a particular filter
-combinator (e.g. SQLite FTS5 doesn't have native `In` for arbitrary
-arrays) MUST surface `SearchError.InvalidQuery(...)` naming the
-combinator it could not lower, rather than silently degrade.
+| Query field | Use |
+| --- | --- |
+| `filter` | Compare fields with `Eq`, `Gt`, `Gte`, `Lt` or `Lte`. Use `In` for membership, `And` and `Or` for groups, and `Not(Heap.new(filter))` for negation. `RawFilter` passes a backend expression through verbatim. |
+| `sort` | Ordered list of field names and directions. The first entry is the primary sort. |
+| `facets` | Attributes for which to request matching value counts. |
+| `fields` | Attributes to retrieve. Include `id` in an explicit projection when consuming identified hits from Meilisearch. |
+| `highlight` | Attributes to highlight. The formatted result accompanies each hit when the backend supplies it. |
 
 ## Hit + Results
 
-```verum
-public type SearchHit is {
-    id:        Text,                                 // primary key of the hit
-    document:  JsonValue,
-    score:     Maybe<Float>,                         // None if the backend has none
-    formatted: Maybe<JsonValue>,                     // the document with highlights
-};
+`SearchHit.id` identifies the document. `document` retains the returned JSON, `score` is an optional floating-point ranking score and `formatted` is optional JSON. Meilisearch accepts integer document identifiers as well as text identifiers. Its adapter exposes both as text in the typed hit and preserves the original JSON in `document`. [Meilisearch search API](https://www.meilisearch.com/docs/reference/api/search/search-with-post)
 
-// An ordered list of (value, count), not a Map: a facet distribution
-// has an order the backend chose, and a Map would discard it.
-public type FacetDistribution is {
-    field:  Text,
-    values: List<(Text, Int)>,
-};
-
-public type SearchResults is {
-    hits:                 List<SearchHit>,
-    estimated_total_hits: Int { >= 0 },              // ESTIMATED, not exact
-    offset:               Int { >= 0 },              // echoes the query
-    facets:               List<FacetDistribution>,
-    processing_ms:        Int { >= 0 },
-};
-```
-
-`estimated_total_hits` is named for what it is. A search backend
-answering an approximate count is the normal case, and a field called
-`total` would invite a reader to paginate off it exactly.
-
-`score` is `Maybe<Float>` because not every backend exposes a
-relevance score (SQLite FTS5's rank is exposed; some adapters'
-default-mode queries are unranked). Consumers branching on
-relevance MUST handle the `None` case explicitly.
+`SearchResults` carries the hits, estimated total, page offset, processing time in milliseconds and facet distributions. Each `FacetDistribution` names an attribute and holds a list of value/count pairs. Invalid response counts and hits without a usable identifier produce `SearchError.Backend`.
 
 ## IndexConfig
 
-```verum
-public type IndexConfig is {
-    primary_key:           Text,                     // required, not Maybe
-    searchable_attributes: List<Text>,
-    filterable_attributes: List<Text>,
-    sortable_attributes:   List<Text>,
-    stop_words:            List<Text>,
-    synonyms:              List<(Text, List<Text>)>,
-    distinct_attribute:    Maybe<Text>,
-    ranking_rules:         List<Text>,               // engine-specific
-};
-```
-
-The fields are `*_attributes`, not `*_fields`. There is no `name` — the
-index is named by whoever creates it, not by its config — and no
-`typo_tolerance` flag; typo behaviour rides in `ranking_rules`.
-`primary_key` is a plain `Text` because an index without one cannot be
-addressed. `synonyms` is an ordered list of pairs rather than a `Map`.
-`index_config_default(primary_key)` fills the ranking rules with
-words / typo / proximity / attribute and leaves the rest empty.
-
-Backend adapters validate the config against their capabilities at
-`create_index` time and surface `SearchError.SchemaConflict(...)`
-for unsupported options — the variant the library actually declares.
+`index_config_default(primary_key)` creates an index configuration with the default ranking rules. Its public fields specify the primary key, searchable, filterable and sortable attributes, stop words, synonyms, the optional distinct attribute and the ranking rules. Synonyms are pairs of a term and a list of alternatives.
 
 ## SearchIndex protocol
 
-`Document` implements `PartialEq` through its identifier and JSON fields.
-Documents containing a directly constructed JSON NaN compare unequal even
-when their identifiers match.
+| Operation | Result on success |
+| --- | --- |
+| `search` | The typed search page. |
+| `upsert_documents` | Submission of a batch of documents. |
+| `delete_document` | Submission of a deletion by document ID. |
+| `delete_by_filter` | An integer. The Meilisearch adapter currently returns zero on task submission. The deletion count becomes available separately in task details. |
+| `configure` | Submission of settings for the index. |
+| `health` | Completion of the backend health request. |
 
-```verum
-public type Document is { id: Text, fields: JsonValue };
-
-// The protocol IS one index. No method takes an index name, and there
-// is no create/delete/list of indexes here — an implementation is
-// handed to you already bound to one.
-public type SearchIndex is protocol {
-    async fn search(&self, query: &SearchQuery)
-        -> Result<SearchResults, SearchError>;
-    async fn upsert_documents(&self, docs: &List<Document>)
-        -> Result<(), SearchError>;
-    async fn delete_document(&self, id: &Text) -> Result<(), SearchError>;
-    async fn delete_by_filter(&self, filter: &SearchFilter)
-        -> Result<Int, SearchError>;
-    async fn configure(&self, config: &IndexConfig) -> Result<(), SearchError>;
-    async fn health(&self) -> Result<(), SearchError>;
-};
-```
-
-Every op is `async fn` and errors surface as `Result<T, SearchError>`,
-so callers pattern-match on the failure mode.
-
-Three shapes worth noting. Writing is `upsert_documents` — documents
-are matched on the primary key and replaced, so there is no separate
-add-versus-update. Deletion comes in two forms, one document by id or a
-whole filter's worth with `delete_by_filter`, which answers how many it
-removed. And there is no `get_document`: reading one document is a
-`search` with a filter on the primary key.
-
-`configure` applies an `IndexConfig` to the live index; each adapter
-documents the subset it supports, and silently ignores the rest.
+Meilisearch processes index changes asynchronously. A successful submission can precede visibility in search. When you have a task UID, `wait_for_task` polls until completion, failure, cancellation or timeout.
 
 ## Error surface
 
-```verum
-public type SearchError is
-    | Network(Text)
-    | InvalidQuery(Text)
-    | IndexNotFound(Text)
-    | DocumentNotFound(Text)
-    | SchemaConflict(Text)
-    | TooManyDocuments { count: Int, limit: Int }
-    | Backend(Text);
-```
-
-The variants above are declared in `core/search/types.vr`. Match their
-actual payload shapes, including `SchemaConflict(Text)` and
-`TooManyDocuments { count, limit }`.
-
-## Status
-
-| File | Status | Notes |
-|---|---|---|
-| `mod.vr` | **undocumented** | re-exports only — no conformance suite yet |
-| `types.vr` | **unverified** | full protocol + model — [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) |
-| `meilisearch/` | **undocumented** | MeiliSearch v1 REST adapter; basic CRUD + search; per-field facet config + custom-ranking-rules TBD — no conformance suite yet |
+Every protocol operation returns a `Result` with `SearchError`. The variants distinguish network and backend failures, invalid queries, missing indexes or documents, schema conflicts and oversized batches. `TooManyDocuments` exposes the submitted count and limit.
 
 ## Adapter contract for new backends
 
-To add a backend `XYZ`:
-
-1. Add `core/search/xyz/` directory with `mod.vr`.
-2. Implement `SearchIndex` for `XyzAdapter`.
-3. Surface `SearchError.InvalidQuery(<filter-shape>)` for
-   any combinator the backend can't lower losslessly; NEVER silently
-   degrade to a permissive query.
-4. Surface `SearchError.SchemaConflict(<option-name>)` at
-   `create_index` time for unsupported config flags.
-5. Add a regression test under `core-tests/search/xyz/` that
-   exercises the full protocol surface against a backend stub.
+Implement `SearchIndex` for a type bound to an index. Translate query filters, order, projection and pagination into the backend request. Report unsupported filters as `SearchError.InvalidQuery` and preserve backend errors. Exercise result decoding with both valid replies and malformed data.
