@@ -91,18 +91,13 @@ cover those operations, not every `List` method or another collection.
 | `reservoir.vr` | `Reservoir<T>` — Algorithm R uniform streaming sample |
 | `consistent_hash.vr` | `ConsistentHashRing` — Ketama-compatible distribution |
 
-Every core data structure implements `Iterator`, `IntoIterator`,
-`Clone`, `Debug`, `Display`, `Eq`, `Hash`, `Default`.  Hash is always
-consistent with Eq under the structure's equality semantics — for
-order-independent collections (`Set`, `Map`, `BinaryHeap`) hashing
-is deliberately order-independent (XOR-fold over element hashes for
-`Set`/`Map`, sort-then-fold for `BinaryHeap`) so the
-`a == b → hash(a) == hash(b)` contract holds across distinct internal
-arrangements of the same multiset.
-
-Caches and sketches carry stats counters (hits/misses/evicted)
-instead of the `Iterator` shape since they're lossy or ordered by
-workload rather than enumeration.
+Each collection declares the protocols available for its element types.
+For example, `List<T>` implements `IntoIterator`, and `list.iter()` returns
+a `ListIter<T>` that implements `Iterator`. A `Set<T>` requires
+`T: Hash + Eq` for iteration. The collection sections give the bounds for
+cloning, comparison and hashing. Equal collections must produce the same
+hash even when their insertion orders differ, if their equality ignores
+insertion order.
 
 ---
 

@@ -176,8 +176,13 @@ let (evens, odds): (List<Int>, List<Int>) =
 
 ## for loops
 
-`for` drives an iterator directly, and binds the item — no stars needed
-in the body for arithmetic:
+A `for` loop binds each element with its declared `Item` type. For a
+collection, `IntoIterator.IntoIter` names the iterator that produces those
+elements. In generic code the caller must establish the bounds on the
+selected implementation. For example, iterating a `BTreeMapIter<K, V>`
+requires `K: Ord` and yields `(&K, &V)`.
+
+For a list of integers, the iterator supports arithmetic on the elements.
 
 ```verum
 for v in xs.iter() {
