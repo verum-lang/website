@@ -60,7 +60,7 @@ AOT, `--test-threads 1`).
 | `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — the construction surface for `Sleep`, `SleepUntil` and `Delay`, the immediate-versus-first-tick partition of `TimerInterval`, debounce and throttle state-machine round-trips, refusal of a non-monotonic instant, reset-then-acquire across representative intervals, and `TimeoutError` equality. Regression pins cover the `Duration.from_millis` misroute described under Known limitations. |
 | `parallel.vr`      | **complete** (interp) | [core-tests/async/parallel](https://github.com/verum-lang/verum/tree/main/core-tests/async/parallel) — `parallel_map`, `parallel_filter_map`, `parallel_for_each`, `parallel_reduce` and the Blelloch `parallel_scan_exclusive`. The pinned properties are the interesting part: results are invariant under worker count, Blelloch agrees with a reference exclusive prefix scan for `+` and `max`, `parallel_reduce` agrees with a left fold, and `filter_map` yields an index subset of `map`. Validation of the native-compiled path waits on ahead-of-time compilation. |
 | `panic_fence.vr`   | **partial**  | [core-tests/async/panic_fence](https://github.com/verum-lang/verum/tree/main/core-tests/async/panic_fence) — the `panic_safe` factory, record-literal inners, `Ready(Ok)` round-trips over several element types, classification of a fence outcome into its tag, and sequential consumption of a list of fenced futures. One pin remains on in-place mutation of a generic record field through `&mut self`, which is what the fence's documented "inner is empty after Ready" invariant rests on. Coverage of the panicking arm waits on a panicking-future test bed. |
-| `semaphore.vr` | **regression-only** outside variant algebra | [core-tests/async/semaphore](https://github.com/verum-lang/verum/tree/main/core-tests/async/semaphore) — `SemaphoreError.Closed` matching and Result/Maybe wrapping have coverage. Construction has a focused control below; lifecycle coverage remains incomplete and must be validated separately. |
+| `semaphore.vr` | **permit lifecycle** (interpreter) | Queued acquisition, cancellation, permit return and closure are exercised against the standard library. [Semaphore lifecycle test](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/tests/semaphore_waiters.rs) |
 | `async_iterator.vr`| **complete** (protocol surface) | [core-tests/async/async_iterator](https://github.com/verum-lang/verum/tree/main/core-tests/async/async_iterator) — 4 unit + 3 property + 2 integration + 1 regression GREEN under interpreter. Pins: both protocols (`AsyncIterator`, `IntoAsyncIterator`) mount cleanly without archive-load panic; protocol-bound generic functions compile (`A: AsyncIterator`, `B: IntoAsyncIterator + Clone`); IntoAsyncIterator self-conversion blanket compiles via @inline-identity body; associated-type projection `B.IntoAsyncIter` resolves at function boundary; `List<A: AsyncIterator>` round-trip signature compiles. Stream→AsyncIterator blanket impl deferred behind upstream protocol-resolver projection-reduction work (each Stream-shaped type carries its own direct AsyncIterator impl in its owning module until the resolver lands). |
 | `intrinsics.vr`    | **partial**  | [core-tests/async/intrinsics](https://github.com/verum-lang/verum/tree/main/core-tests/async/intrinsics) — 19 working (Executor.current/in_async_context coherence + future_poll_sync ReadyFuture round-trip across Int/Text/Bool payloads + IntrinsicsYieldNow two-state lifecycle Pending→Ready with exactly-one-Pending tightness). Spawn family + sleep family @intrinsics deferred pending the live-executor test-bed. |
 
@@ -82,8 +82,9 @@ This control establishes basic eager async execution, not full executor or
 resource-cleanup correctness.
 
 An acquired semaphore permit consumes one slot. Explicit release and scope
-exit both return the slot exactly once. After the semaphore closes, acquisition
-returns `SemaphoreError.Closed`.
+exit both return that slot once. Waiters acquire in queue order. If a notified
+waiter is dropped before taking the permit, the next live waiter is woken.
+Closing the semaphore wakes pending acquirers with `SemaphoreError.Closed`.
 
 ## `Poll<T>` — the two-state algebra
 
@@ -364,17 +365,15 @@ rx.try_recv() -> Result<T, TryRecvError>                  // Empty | Disconnecte
 
 ### Async backpressure
 
-For bounded channels, `send_async(value).await` is the idiomatic way to
-apply backpressure:
+The sending endpoint can be cloned. The receiving endpoint has one owner
+and can be moved. A bounded channel accepts `send_async(value)` immediately
+when it has space. When the queue is full, polling registers the sender's
+waker. Removing a message wakes waiting senders to retry. Dropping a pending
+send removes its registration.
 
-- If the channel has slack — push and resolve `Ok(())` immediately.
-- If full — register the caller's waker in `sender_wakers`, return
-  `Poll.Pending`. When the receiver pops, the sender's waker fires and
-  the future re-polls, now with space.
-
-The blocking `send()` method uses the same notification path but via
-futex, for non-async callers. Both paths share state; a bounded
-channel is safe to use from a mix of async and blocking senders.
+Closing the receiver wakes pending sends with their unsent values. Messages
+already in the queue remain available to the receiver. A synchronous
+`send(value)` waits on the same capacity condition using an OS wait word.
 
 ### Cancellation integration
 
