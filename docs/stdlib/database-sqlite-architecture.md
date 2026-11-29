@@ -523,6 +523,14 @@ prepare-step-finalize cycle.
 (`CommitHook` / `RollbackHook` / `UpdateHook` / `PreUpdateHook` /
 `AuthorizerHook` / `BusyHandler` / `ProgressHandler` / `TraceHook`).
 
+The standalone `bind_blob_v2.engine` and `bind_text_v2.engine` track the
+specification registered at each one-based parameter slot. In both engines,
+`bound_size(index)` returns `Some(0)` for a bound zero-length value and
+`None` for an empty or out-of-range slot. For text, a registered length of
+`-1` requests NUL termination. Rebinding replaces that slot, and
+`clear(index)` clears just that slot. A rejected bind increments
+`rejection_count()` and preserves the previous binding.
+
 The standalone `bind_zeroblob.engine` stores the size of each zero-filled
 BLOB by its one-based parameter index. `bound_size(index)` returns
 `Some(0)` for an empty BLOB and `None` after clearing that parameter.
