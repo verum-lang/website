@@ -211,7 +211,7 @@ Frame builders + parsers live under `core.database.mysql.wire`:
 
 | Module | Surface |
 |---|---|
-| `wire.frame` | `try_parse_packet` reads the three-byte little-endian payload length and sequence byte. `MysqlPacket.sequence()` and `payload()` expose the decoded packet. |
+| `wire.frame` | `try_parse_packet` returns `None` while a frame is incomplete. For a complete frame, `outcome.into_parts()` returns the packet and the number of bytes to consume from the input. `MysqlPacket.sequence()` and `payload()` expose the sequence byte and payload. |
 | `wire.frontend` | `handshake_response`, `com_query`, `com_ping`, `com_quit`, `com_init_db`, `com_reset_connection`, `com_stmt_prepare`, `com_stmt_execute`, `com_stmt_close`, `com_stmt_reset`, `auth_switch_response`, param encoders for the binary-EXECUTE protocol |
 | `wire.backend` | `parse_initial_handshake`, `parse_ok`, `parse_err`, `parse_auth_switch`, `parse_auth_more`, `parse_column_def`, `parse_stmt_prepare_ok`, `parse_binary_row`, `classify(payload, capabilities) -> ServerPacketKind` |
 | `wire.types` | Capability flags (`CLIENT_*`), status flags (`STATUS_*`), `COM_*` opcodes, `MY_TYPE_*` field-type bytes |
