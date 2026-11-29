@@ -298,6 +298,40 @@ fn replace_first_byte(db: &mut Database, rowid: Int64, value: Byte) -> Result<()
 
 `blob_bytes` returns the size recorded at open. An empty operation still checks the handle, offset and write permission. A failed `blob_reopen` invalidates the handle. The native row store currently identifies rows by position, so close handles before deleting or reordering rows in the table.
 
+### Caching compiled statement IDs
+
+The `core.database.sqlite.native.stmt_cache.cache` module provides
+`StatementCache<P>` for callers that assign integer IDs to compiled
+statements. Create one with `cache_new(capacity, lru())`, `lfu()` or `fifo()`
+from the sibling `policy` module. The cache owns the supplied policy. To
+choose a policy at runtime, pass `borrow_policy(policy)` with a live
+`&dyn EvictionPolicy`.
+
+`insert` and `lookup` take SQL text and a monotonic timestamp in nanoseconds.
+A hit updates the entry’s timestamp and reuse count. Inserting an equivalent
+key replaces its program ID and records a reuse. LRU evicts the oldest
+timestamp. LFU evicts the least-used entry and breaks ties by timestamp.
+FIFO selects by insertion order. A custom policy can inspect
+`evictable()`, `use_count()` and `last_used_ns()` on each candidate.
+A full cache returns `CeNoSpace` if the policy declines to evict or
+selects a pinned or out-of-range entry.
+
+`pin` protects an entry across evictions and `clear_unpinned()`.
+`stats_snapshot()` reports hits, misses, evictions, pinned count and capacity.
+`CacheKey.positional_parameter_count()` and `named_parameter_count()`
+report anonymous placeholder occurrences and distinct named parameters.
+
+### Reading FTS5 postings
+
+The `core.database.sqlite.native.fts5.index` module accepts occurrences
+through `InvertedIndex.add_posting(term, posting(rowid, column, position))`.
+`flush()` moves the current term dictionary into an L0 segment. A subsequent
+`lookup(&term)` merges matching occurrences from every segment and the
+live buffer in ascending row ID, column and token position.
+`PostingList.get(index)` returns an optional occurrence with those three
+coordinates. `term_frequency()` counts occurrences and `unique_rowids()`
+counts distinct signed row IDs.
+
 ### Spindle adapter façade
 
 `core.database.sqlite.SqliteConnection` is the cross-vendor
