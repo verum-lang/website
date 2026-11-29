@@ -531,25 +531,21 @@ compare a `Map`'s iteration against a literal in a test.
 `MapKeys.next` returns `Maybe<K>`, not `Maybe<&K>`. That is the opposite
 of `List.iter()`, which yields `&T`.
 
-`iter_mut` and `values_mut` yield mutable references into the map.
-`drain` also takes `&mut self`, but yields owned `(K, V)` pairs and removes
-them from the map; it does not yield borrowed items. Keep the map and
-its table intact while using borrowed items, following the access rules
-above. A mutable receiver signature alone does
-not demonstrate that all invalid uses are rejected.
-
-:::caution `values_mut` does not run at Tier 0
-Checked:
+`iter_mut()` borrows the map exclusively and yields a shared key and a mutable
+value. A write through the returned value changes the entry seen by `get()`.
+`values_mut()` yields the mutable value alone. Keep the map alive until its
+iterator and its borrowed entries are finished. `drain()` removes entries
+and yields owned pairs.
 
 ```verum
-for v in m.values_mut() { *v = *v * 10; }
-// Null pointer dereference: op=opcode 0x62 at MapValuesMut.next (pc=60)
+let mut scores: Map<Int, Int> = Map.new();
+scores.insert(3, 37);
+scores.insert(5, 41);
+for value in scores.values_mut() { *value = *value * 10; }
+for (key, value) in scores.iter_mut() { *value = *value + *key; }
+assert(scores.get(3) is Maybe.Some(373));
+assert(scores.get(5) is Maybe.Some(415));
 ```
-
-This iterator path has its own runtime limitation. Coverage of a single
-mutable lookup does not establish support for mutable iteration. Rebuild
-the map from `iter()` when you need to change every value.
-:::
 
 The declared iterator item types differ:
 
