@@ -1079,6 +1079,20 @@ catch_unwind(|| risky()) -> Result<T, PanicInfo>
 resume_unwind(panic_info) -> !
 ```
 
+Use `catch_unwind_async` when the callback awaits work. A normal return yields
+`Result.Ok(value)`. A panic that unwinds through that callback yields the same
+message and source location as the synchronous operation.
+
+```verum
+mount core.base.panic.{catch_unwind_async, PanicInfo};
+
+async fn sample() -> Int { 37 }
+
+async fn checked_sample() -> Result<Int, PanicInfo> {
+    catch_unwind_async(async || -> Int { sample().await }).await
+}
+```
+
 ### Compile-time helpers
 
 | | |
