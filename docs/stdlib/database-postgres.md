@@ -330,6 +330,12 @@ Call `decode_composite(&slice, &arena)` to read a binary record. The decoded val
 
 `encode_composite(buf, arena, fields)` writes a sequence of fields to an `ArenaWireBuf` through a mutable `SpindleArena`.
 
+For typed access, `decode_composite_at` produces a `TvComposite`. Its `arity()` and `field_at(index)` methods expose fields in PostgreSQL declaration order. Each field retains its wire type OID even when its value is SQL NULL.
+
+Use `populate_from_pg_type` with a connection and a `CompositeRegistry` to look fields up by name. The async connection uses `populate_from_pg_type_async`. An unqualified type name follows the connection’s search path. Schema-qualified and quoted identifiers follow PostgreSQL’s type-name syntax. A single catalog query reads the visible type and its ordered fields, including the empty layout of a composite with zero attributes. The driver registers the snapshot after decoding every row.
+
+`field_by_name` borrows the selected field when the name exists, the arities agree and that field’s OID matches the schema. A present SQL NULL has a field whose `value()` is `Maybe.None`. A missing name, stale arity or mismatched OID makes the lookup itself return `Maybe.None`.
+
 ## Error model
 
 Backend payload decoders return `BackendDecodeError` for malformed replies. The driver translates server `ErrorResponse` messages through `dberr_from_pg`. SQLSTATE class `08` produces `DbError.ConnectionFailed`, and class `28` produces `DbError.AuthFailed`. Other classes produce `DbError.QueryFailed` with the SQLSTATE, server message and optional numeric statement position. A missing or invalid SQLSTATE uses `XX000`.
