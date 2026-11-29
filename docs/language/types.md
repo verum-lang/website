@@ -392,6 +392,9 @@ type Marker is ();
 let m: Marker = Marker;
 ```
 
+An ordinary named unit type has size and stride zero and an alignment of one byte.
+A generic unit type has the same layout for every type argument.
+
 ## Existential (opaque) types
 
 ```verum
