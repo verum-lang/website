@@ -516,6 +516,12 @@ type ToString is protocol { fn to_string(&self) -> Text; }
 | `Atomic` | 8-, 16-, 32- and 64-bit primitive integers, their aliases, and `Bool`; excludes 128-bit integers |
 | `Hasher` | `DefaultHasher` (FxHash-based, `wrapping_mul` core) |
 
+A custom `Hasher` implements `write_byte` to update its state and `finish` to
+read the hash. The default `write` processes a byte slice in order. The
+default `write_int` feeds all eight bytes in little-endian order. A bulk
+implementation can specialize `write` while preserving the result of
+successive `write_byte` calls.
+
 ### The Display + Debug + Eq triple — error-type contract
 
 Every public stdlib type whose name ends in `Error` (and every
