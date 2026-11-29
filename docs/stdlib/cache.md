@@ -59,14 +59,17 @@ public type CacheError is
     | NotFound(Text)                                         // key absent or expired
     | Network(Text)                                          // backend reachability
     | Encoding(Text)                                         // serialisation / deserialisation
-    | TypeMismatch { expected: Text, found: Text }           // requested variant didn't match storage
+    | TypeMismatch { public expected: Text, public found: Text }
     | TooLarge { size: Int, limit: Int }                     // value exceeded backend limit
     | InvalidKey(Text)                                       // key violates backend constraints
     | Backend(Text);                                         // generic backend-specific failure
 ```
 
-`Display` + `Debug` are implemented; every variant produces a
-human-readable diagnostic suitable for logging at the call site.
+A backend reports the requested and stored types in the public `expected` and
+`found` fields of `CacheError.TypeMismatch`. The Redis cache adapter preserves
+both names when converting a `RedisError.TypeMismatch`.
+
+`Display` and `Debug` format each variant for logging.
 
 ## CacheBackend protocol
 

@@ -128,6 +128,8 @@ authentication rejection is returned to the caller.
 
 With `cluster_mode` enabled, `exec` reports a server's `MOVED` or `ASK`
 reply as `RedisError.Backend`. The caller chooses whether to follow it.
+A `RedisError.RedirectLoop` carries the public `hops` count. A
+`RedisError.TypeMismatch` carries the public `expected` and `found` type names.
 The default configuration connects to `127.0.0.1:6379`, selects database
 0 and permits 16 concurrent commands. Both timeout settings default to
 5000 milliseconds.
