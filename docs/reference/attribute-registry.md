@@ -83,43 +83,17 @@ lists from parting again.
 
 ## Derive
 
-**Two generators exist today** (`Ord` and `Default`), and one more
-protocol needs none — `PartialOrd` arrives through the standard
-library's blanket impl. Every other `@derive` on this list is accepted,
-then reported as not applied:
+| Attribute | Target | Result |
+| --- | --- | --- |
+| `@derive(Clone)` | Nominal value type | Reconstructs the value using the declared operations of its components. |
+| `@clone(copy)` | Named field of a type deriving `Clone` | Copies the stored value exactly. Requires `Copy` on its carrier and preserves the field's declared refinement. |
+| `@derive(PartialEq)` | Nominal value type | Generates a structural comparison using the field implementations. |
+| `@derive(Eq)` | Nominal value type | Generates structural comparison and requires `Eq` on its components. |
+| `@derive(Hash)` | Nominal value type | Hashes fields and the active discriminator for sum types. |
+| `@derive(Ord)` | Non-empty project record | Generates lexicographic comparison. The standard library provides `PartialOrd` through its blanket implementation for `Ord`. |
+| `@derive(Default)` | Non-empty project record | Constructs the record from the defaults of its field types. |
 
-```
-warning<W0507>: `@derive(Clone)` on `Wrap` was not applied
-                — no generator for this protocol yet
-```
-
-Most of the operations still work, because records get structural
-behaviour whether or not a `@derive` generated anything — which is why
-the missing generators went unnoticed. The table says which is which,
-measured rather than intended.
-
-| Attribute | Generator | What you get today |
-|-----------|-----------|--------------------|
-| `@derive(Ord, PartialOrd)` | `Ord`; `PartialOrd` needs none | `<` `<=` `>` `>=` and `partial_cmp` all work — the latter through `implement<T: Ord> PartialOrd for T`, so no warning is emitted for it. |
-| `@derive(Clone)` | — | `.clone()` works structurally. |
-| `@derive(Eq, PartialEq)` | — | `==` and `!=` work structurally. |
-| `@derive(Hash)` | — | the type is usable as a `Map` key. |
-| `@derive(Debug)` | — | `f"{x}"` renders the fields positionally: `{3}`, not `Shown { w: 3 }`. |
-| `@derive(Display)` | — | same positional rendering as `Debug`; no separate `Display.format`. |
-| `@derive(Default)` | yes | `T.default()` exists; each field takes its own type's default. A field type without `Default` fails naming **that type**, not the derive. |
-| `@derive(Copy)` | — | no marker is recorded. |
-| `@derive(Serialize)` / `@derive(Deserialize)` | — | nothing generated. |
-| `@derive(Builder)` | — | nothing generated. |
-| `@derive(Error)` | — | nothing generated. |
-| `@derive(From<T>)` / `@derive(Into<T>)` | — | nothing generated. |
-
-Both gaps that were visible rather than absorbed are now closed. For
-everything else the structural behaviour is what a derive would have
-produced, up to rendering — and `Debug`/`Display` are the two whose
-generators wait on a decision rather than on code: fields render
-positionally today (`{3}`, not `Shown { w: 3 }`), and generating one
-without settling that contract would make a single type print two ways
-depending on whether the derive ran.
+An unsupported derive in a project produces `W0507`. A type requiring `Copy`, serialization, display, or a builder needs an explicit implementation of the corresponding contract. See the [derive examples](/docs/language/meta/derives).
 
 ## Layout
 
