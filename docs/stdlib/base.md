@@ -164,7 +164,7 @@ m.unwrap_or_default()      // requires T: Default
 | `m.map_or(default, \|x\| x + 1)` |  |
 | `m.map_or_else(\|\| default(), \|x\| x + 1)` |  |
 | `m.filter(\|x\| *x > 0)` |  |
-| `m.flatten()` | Maybe<Maybe<T>> -> Maybe<T> (T: Default) |
+| `m.flatten()` | `Maybe<Maybe<T>> → Maybe<T>`. Either absent layer yields `None`. |
 
 ### Combining
 
@@ -287,6 +287,8 @@ r.and(other)                           // (Ok(_), x) -> x; (Err(e), _) -> Err(e)
 r.or(other)
 r.flatten()                            // Result<Result<T,E>,E> -> Result<T,E>
 ```
+
+Both layers of a nested `Result` must use the same error type to call `flatten()`. An error from either layer passes through unchanged.
 
 ### Borrowing & inspection
 
