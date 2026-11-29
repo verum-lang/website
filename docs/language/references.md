@@ -197,6 +197,12 @@ as evidence that the compiler selected the right record layout.
 
 ## Resource lifetime
 
+When a function parameter or result requires an `Int`, it can receive a
+borrowed integer. For example, a function declared `fn slot(n: &Int) -> Int`
+can return `n`, and the caller can use its result as an array index. An
+unrestricted record passed this way supplies an independent copy. A parameter
+whose selected type is `&T` keeps the reference and its access permissions.
+
 A reference borrows access to a value; the resource owner decides how
 that value is destroyed. Passing `&T`, dereferencing a wrapper, or
 casting an address does not establish a new owner. Reference validity
