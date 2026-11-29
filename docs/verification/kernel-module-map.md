@@ -19,6 +19,10 @@ consume these modules see
 
 ---
 
+## Inspecting a typing context in Verum
+
+In the standard library, `core.verify.kernel_soundness.judgment.Context` owns an ordered sequence of name and type bindings. Create an empty context with `Context.new()` and extend it with `bind`. When two bindings share a name, `context_lookup` borrows the most recent type. A missing name yields `Maybe.None`. `context_length` counts every binding, including shadowed ones. Use `core_term_head` to inspect the outer form of a borrowed term while the context retains its payload.
+
 ## 1. Trust layer A — the irreducible core
 
 The minimum that must be trusted for soundness:
