@@ -75,9 +75,12 @@ footprint or a declared restriction can establish the required property;
 missing information cannot establish purity. In particular, neither
 `fn(A) -> B` nor `async fn(A) -> B` alone promises a pure callback.
 
-A closure can call a concrete source method through a chain of other
-methods and still satisfy a synchronous callback parameter. The checker
-follows the selected implementations and checks the calls they make.
+A closure or a named function can satisfy a synchronous callback parameter
+when its concrete source methods call other synchronous operations. When
+the body iterates over an owned value, the checker follows the selected
+`into_iter` and `next` methods and checks cleanup of the cursor and its
+elements. An unknown operation in any of these paths leaves the callback
+bound open.
 For example, a callback can parse a `Text` with `parse_int()`, transform
 the success value with `Result.map` and transform the error with
 `Result.map_err`. Both transformations must satisfy their declared
