@@ -182,6 +182,8 @@ signed two's-complement values of that width. `carrying_add` and
 when the arguments have a signed type. For example, multiplying two
 `255_u8` values produces `(1_u8, 254_u8)`. The word operations accept primitive
 integers and their transparent aliases through `core.base.protocols.Integer`.
+Converting a `UInt128` value with `as T` uses the destination’s width and signedness
+when `T: Integer`. For example, `254_u128` becomes `-2_i8` for `Int8` and `254_u8` for `UInt8`.
 User-defined records can provide arithmetic with operator protocols such as `Mul`.
 
 Width-specific variants (e.g. `wrapping_add_u32`, `saturating_mul_u8`)
