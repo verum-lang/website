@@ -365,6 +365,11 @@ Hash map with `K: Hash + Eq`. The
 uses Robin Hood probing; the interpreter uses a separate runtime representation. See
 [Map support](#map-support) for the resulting API limitations.
 
+Two maps compare equal when they contain the same keys and each corresponding
+value compares equal, regardless of insertion order. `V: PartialEq` supports
+comparison. `V: Eq` additionally gives the map reflexive equality. Keys and
+values can participate without implementing `Debug`.
+
 The signatures and call shapes in this section are reference excerpts,
 not standalone programs. For a complete lookup example, see the
 [collections cookbook](/docs/cookbook/collections#map-values-and-mutable-access).
@@ -649,7 +654,7 @@ let diff: Set<Int>       = a.difference(&b);            // {1,2}
 ```verum
 implement<T: Hash + Eq + Clone>     Clone   for Set<T>;
 implement<T: Hash + Eq>             Default for Set<T>;
-implement<T: Hash + Eq + Debug>     Eq      for Set<T>;  // delegates to inner Map
+implement<T: Hash + Eq>             Eq      for Set<T>;
 implement<T: Hash + Eq>             Hash    for Set<T>;  // order-independent
 implement<T: Hash + Eq + Debug>     Debug   for Set<T>;  // {a, b, c}
 implement<T: Hash + Eq + Display>   Display for Set<T>;  // {a, b, c}
