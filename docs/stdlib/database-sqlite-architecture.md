@@ -663,30 +663,15 @@ code matches a well-known class — `DbConstraint`, `DbBusy`,
 | L6 | ✓ | — | — | — |
 | L7 | ✓ | — | — | — |
 
-### Lenient impl-block compilation
+### Comparing observed results
 
-`compile_module_items_lenient` in the VBC codegen tolerates
-unresolved cross-module references inside impl-block method bodies:
-when a method like `Database.execute` calls `parse_one` from L5 and
-the L5 module's signatures aren't in scope at the call site, the
-codegen drops the method's body and emits a `warn`-level diagnostic:
+The differential comparator accepts two `RunResult` values and a comparison mode. Exact rows preserve order. Rowset equivalence allows reordering and requires the same multiplicity for every row. Error-class comparisons require both executions to report the expected error class.
 
-```text
-WARN [lenient] SKIP Database.execute: undefined function:
-     parse_one (in function Database.execute) — runtime calls to
-     this method will panic 'method 'Database.execute' not found on
-     value'.  Add the missing dependency to the caller's mount list
-     or fix the cross-module reference in Database stdlib.
-```
+For a side-effect comparison, build the observation with `side_effect(changes, last_insert_rowid, pragmas_after)`. Each `pragma_state(name, value)` records one observed setting. The comparator checks both counters and the observed names and values, including repeated observations. Changing one setting produces a mismatch even when the number of observations stays the same.
 
-The warning is the only diagnostic — runtime dispatch on a dropped
-method then panics with `method 'X.Y' not found on value`.  Workaround
-on the consumer side: add the missing module to the `mount` list
-(e.g., `mount core.database.sqlite.native.l5_sql.{parse_one}` alongside
-`mount core.database.sqlite.native.l7_api.*`).
+### Building the library
 
-In the meantime, **L1's `page_roundtrip.vr`** is the deepest
-end-to-end run-test that exists, exercising L0+L1 round-trip.
+The standard-library precompiler checks the selected source modules and lowers method bodies under the strict VBC policy. An unresolved reference in a library method must be fixed in the module that declares the call. A failed semantic check prevents publication of the library archive.
 
 ## See also
 
