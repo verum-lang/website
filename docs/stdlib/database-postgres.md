@@ -484,6 +484,15 @@ A lookup shares that same descriptor. A later schema announcement replaces
 the cache entry. Events already delivered keep their previous column names
 and type OIDs, even after the cache is released.
 
+`decode_pgoutput` reads one payload at a time. A stream start distinguishes
+the first segment from a continuation. A stream abort carries the top-level
+transaction ID and the aborted subtransaction ID. Its optional `position`
+contains both the WAL position and the abort timestamp. PostgreSQL sends this
+pair when parallel streaming is enabled from protocol version 4 onward.
+The decoder rejects malformed flags, partial pairs, and extra bytes on
+recognized messages. It preserves the payload of unknown message tags.
+[PostgreSQL logical replication message formats](https://www.postgresql.org/docs/current/protocol-logicalrep-message-formats.html).
+
 Call `update_received` when a consumer receives WAL, `confirm_flush` after
 durable storage, and `confirm_apply` after downstream application. The tracker
 reports the applied prefix up to the confirmed flush position. Its shutdown
