@@ -198,11 +198,16 @@ with `yield` points — define a generator function (`fn*`) instead. See
 
 ### `for` clause
 
-Draws elements by pattern. The pattern follows the normal pattern
-grammar and can destructure tuples, records, and variants:
+A list comprehension uses the same iterator and item type as a `for` loop. Iterating over a borrowed list lends each element, so an expression can inspect its fields while the caller retains the list.
 
 ```verum
-[user.name for User { name, active: true, .. } in users]
+mount core.collections.list.List;
+
+type Reading is { value: Int };
+
+fn doubled(readings: &List<Reading>) -> List<Int> {
+    [row.value * 2 for row in readings if row.value > 0]
+}
 ```
 
 Multiple `for` clauses nest (leftmost is outermost):
