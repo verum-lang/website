@@ -383,6 +383,12 @@ the call completes. The statement passed to `execute_step` is a shared
 `&Text`. The runner borrows it from the migration plan for both forward and
 rollback steps.
 
+The native SQLite adapter reports `migration_atomicity_unavailable` before
+running a transactional step because schema changes survive rollback. With
+`transactional` set to `false`, it executes the SQL and then writes the
+journal entry. An SQL failure carries the `migration_sql` code and the
+underlying SQLite diagnostic.
+
 ### Postgres + MySQL parity surface
 
 The same architectural patterns extend to the other backends:
@@ -575,10 +581,12 @@ fall back rather than crash mid-query.
 - the open `SqliteFile` (via L0)
 - the pager handle (actor ref)
 - a `SchemaCache` — in-memory catalog of tables / indexes / triggers,
-  rebuilt on DDL, snapshotted per transaction
+  updated by DDL
 - transaction state machine (`TxState.Autocommit` / `Deferred` /
   `Immediate` / `Exclusive`)
 
+`PreparedStatement.sql_text()` borrows the original SQL from the compiled
+program. It preserves whitespace and comments across statement resets.
 Each prepared statement reads a snapshot of the in-memory rows for its table
 roots. Closing or reopening a cursor preserves the statement's changes.
 After a manual writer reaches `StepResult.Done`, pass the statement to
