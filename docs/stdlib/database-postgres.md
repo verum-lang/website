@@ -258,7 +258,7 @@ Frame builders + parsers live under `core.database.postgres.wire`:
 
 In a `DataRow`, a column length of `-1` denotes SQL NULL and a length of zero denotes a present empty value. Both row decoders reject truncated columns, other negative lengths and extra bytes after the declared columns. The arena decoder rolls back allocations from a failed row.
 
-Arena-backed rows refer to the connection arena. Resetting it invalidates their slices. A growing arena can relocate its backing buffer while existing slices still hold the previous addresses. Keep the total allocation within the current arena capacity while consuming those slices, or use heap-backed rows.
+Read arena-backed rows with the same connection arena that produced them. A slice follows its allocation when the backing buffer grows. Discarding a query scope expires the allocations made inside it, including present empty fields. Earlier allocations remain readable. Resetting or destroying the arena expires all its slices. To keep bytes beyond that point, call `slice.to_owned(&arena)` while the slice is live.
 
 ## Binary type codecs
 
