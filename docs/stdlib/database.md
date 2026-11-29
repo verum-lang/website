@@ -458,6 +458,11 @@ Adapters can construct a `DbError.QueryFailed` with a `SqlState` from
 own code and diagnostic message. Its `code()` and `message()` accessors borrow
 those values. Vendor messages can contain server details.
 
+The SQLite adapter preserves the native message for `IOERR` and `CANTOPEN`.
+Both yield a non-retryable `DbError.Adapter`. Lock contention (`BUSY` or
+`LOCKED`) permits a retry. An interrupted statement yields `DbError.Cancelled`,
+and a constraint failure carries SQLSTATE `23000`.
+
 Services can use `DbError.is_retryable()` for retry decisions and
 `as_constraint_violation()` for structured constraint failures.
 The returned violation exposes `kind()` and `detected_at()`, plus optional
