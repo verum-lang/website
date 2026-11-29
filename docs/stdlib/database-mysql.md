@@ -139,6 +139,11 @@ for row in result.rows.iter() {
 conn.close_prepared(&stmt)?;
 ```
 
+`MysqlStmtCache.lookup(&sql)` and `invalidate(&sql)` compare the original SQL
+text. Whitespace inside a quoted value is significant. `insert(statement)`
+uses the SQL recorded by the prepared statement and returns any displaced
+server handle for the caller to close.
+
 `AsyncMysqlPreparedSession.query_cached` keeps prepared statements for one
 physical connection. Clones of that connection can use the same session.
 If MySQL returns `ER_UNKNOWN_STMT_HANDLER` (1243), the session prepares the

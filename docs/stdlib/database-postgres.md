@@ -237,6 +237,11 @@ be treated as a connection or handshake deadline.
 Execute / Sync. The per-connection LRU in `core.database.postgres.pg_stmt_cache`
 holds 128 prepared statements by default. A cache hit skips Parse.
 
+`PgStmtCache.lookup(&sql)` and `invalidate(&sql)` compare the original SQL
+text. Whitespace inside a quoted value is significant. `insert(statement)`
+uses the SQL recorded by the prepared statement and returns any displaced
+server handle for the caller to close.
+
 Use an `AsyncPgPreparedSession` with one physical connection, including clones
 of its async handle. If an execution reports SQLSTATE `26000`
 (`invalid_sql_statement_name`), `query_cached` prepares the SQL again and
