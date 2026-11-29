@@ -121,17 +121,20 @@ These operators have fixed semantics:
 
 ## Range operators
 
-```verum
-0..10         // exclusive:  0, 1, ..., 9       Range<Int>
-0..=10        // inclusive:  0, 1, ..., 10      RangeInclusive<Int>
-..10          // prefix:     anything up to 10  RangeTo<Int>
-0..           // suffix:     0 and above        RangeFrom<Int>
-..            // unbounded                      RangeFull
-```
+Both bounded operators construct a `core.base.iterator.Range<T>`. The value
+records whether iteration includes the upper bound. A function accepting
+`Range<Int>` can receive either spelling.
 
-Ranges are values. They implement `Iterator` when the element type
-is ordered and incrementable (integers, characters). Float ranges
-*don't* iterate — use `stride(0.0, 1.0, 0.1)` or a manual `for`.
+| Expression | Values yielded |
+|------------|----------------|
+| `1..4`     | 1, 2, 3        |
+| `1..=4`    | 1, 2, 3, 4     |
+| `2..2`     | Empty          |
+
+In a slice index you can omit either bound. For example, `&bytes[1..]`
+borrows the suffix starting at offset 1 and `&bytes[0..=1]` borrows the
+first two bytes. Iterating a range requires an iterator implementation for
+its element type.
 
 ## Unary reference operators
 
