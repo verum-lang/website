@@ -151,12 +151,14 @@ conn.cancel_running_query(&"localhost".into(), 5432)?;
 // Standalone — for callers that hold the tuple outside a PgConnection
 // (pool reservations, supervisor watchdogs, audit-log replay).
 mount core.database.postgres.cancel_running_query_at;
-cancel_running_query_at(&"localhost".into(), 5432, pid, secret_key)?;
+cancel_running_query_at(&"localhost", 5432, pid, secret_key, Maybe.None)?;
 ```
 
-Race semantics match Postgres: the server may complete the query
-before the cancel arrives, in which case the cancel is silently
-ignored.  Don't treat cancel as guaranteed delivery.
+Pass `Maybe.Some(local_addr)` to bind the cancellation socket to a local endpoint.
+With `Maybe.None`, the operating system chooses the source address. Both forms
+resolve the hostname and port together, including IPv6 literals. A successful
+return means the driver wrote the complete request. PostgreSQL sends no reply
+and may already have completed the query.
 
 ## LISTEN / NOTIFY
 
@@ -227,9 +229,17 @@ Cleartext-password and MD5 challenges are rejected at runtime. A server that
 uses `trust` can send authentication success without a password challenge;
 configure the server to require SCRAM. There is no `@allow_legacy_auth` opt-in.
 
-`PgConfig.with_connect_timeout_ms` stores the requested timeout, but the
-connection path does not yet enforce it across TCP, TLS and SCRAM. It must not
-be treated as a connection or handshake deadline.
+`PgConfig.with_connect_timeout_ms(ms)` sets the TCP connection deadline
+across resolved addresses. Zero selects blocking TCP connection attempts.
+TLS negotiation and SCRAM authentication use the connected stream’s blocking
+reads and writes.
+
+`PtmDisable` uses plaintext. Other modes first send an SSLRequest on the TCP
+connection. `PtmAllow` accepts a server's plaintext refusal. The remaining
+modes report `TLS_REJECTED_BY_SERVER` when the server declines TLS. If the
+server accepts and the TLS provider fails, the driver reports
+`TLS_HANDSHAKE_FAILED`. Both `PtmVerifyCa` and `PtmVerifyFull` request full
+certificate verification, including the hostname.
 
 ## Extended protocol
 
@@ -260,7 +270,7 @@ Frame builders + parsers live under `core.database.postgres.wire`:
 
 | Module | Surface |
 |---|---|
-| `wire.frame` | `try_parse_tagged(bytes)` reads a length-prefixed frame. A complete result yields a `PgFrame` through `into_frame()`. |
+| `wire.frame` | `try_parse_tagged(bytes)` reads a length-prefixed frame. `into_frame()` returns the decoded `PgFrame`. `into_parts()` returns the frame and the number of input bytes it consumed, including the tag and length field. |
 | `wire.frontend` | `startup`, `simple_query`, `parse`, `bind`, `execute`, `sync`, `flush`, `terminate`, `cancel_request`, `copy_data`, `copy_done`, `copy_fail`, SCRAM helpers |
 | `wire.backend` | `parse_backend(frame, formats)` → `BackendMessage`; `BmAuth` / `BmReadyForQuery` / `BmRowDescription` / `BmDataRow` / `BmCommandComplete` / `BmError` / `BmNotice` / `BmNotification` / `BmCopyInResponse` / `BmCopyOutResponse` / `BmCopyData` / `BmCopyDone` / `BmParseComplete` / `BmBindComplete` / `BmCloseComplete` / etc. |
 | `wire.types` | `BE_*` / `FE_*` byte constants, `TX_*` status bytes, `AUTH_*` SASL sub-codes |
@@ -496,9 +506,6 @@ as `write_lsn`, `flush_lsn`, and `replay_lsn` in `pg_stat_replication`.
 
 ## What's NOT in this module (yet)
 
-* TLS `verify-full` — TLS handshake works (`PtmDisable` mode), but
-  `verify-full` mode currently rejects with a "TLS_PENDING" adapter
-  error; depends on `core.net.tls` channel-binding wiring.
 * Connection-pool resilience patterns (auto-reconnect + retry).
 * `pgvector` typed codec.
 
