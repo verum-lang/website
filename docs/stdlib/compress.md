@@ -127,10 +127,11 @@ methods. Encoding takes a level; decoding takes an output limit. Both accept a
 byte slice and mutable output list and return the number of appended bytes
 through `Result<Int, CompressError>`.
 
-The free functions in `core.compress` add an initial `Algorithm` argument and
-dispatch to the selected codec. `decode` rejects a nonpositive output limit
-before dispatch. `Identity` preserves input bytes and applies that bound;
-selecting an unavailable codec does not make its backend available.
+Pass an `Algorithm` to the free `encode` and `decode` functions to select a
+codec at runtime. With `Algorithm.Identity`, both functions append the input
+bytes to the existing destination. Decoding requires a positive limit. If
+the input exceeds it, match `CompressError.OutputTooLarge { limit }` to read
+the supplied limit. The destination still contains exactly its previous bytes.
 
 ## See also
 
