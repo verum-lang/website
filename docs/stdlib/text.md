@@ -679,39 +679,24 @@ dbg<T: Debug>(value: T) -> T                          // prints to stderr, passe
 
 ## Regex
 
-```verum
-public type Regex is { pattern: Text };
-public type RegexError is { message: Text };
-```
+`Regex.new(pattern)` compiles a pattern once. It returns `Result<Regex, RegexError>`. A parse error reports the byte offset where parsing stopped. Keep the `Regex` value to search multiple texts or apply several operations to the same text.
 
-### API
-
-```verum
-Regex.new(pattern: Text) -> Result<Regex, RegexError>
-                       // REAL validation: Err on unclosed group/class,
-                       // dangling quantifier, stray ')'
-
-r.is_match(text: Text) -> Bool                    // any match
-r.find(text: Text) -> Maybe<Text>                 // first match
-r.find_all(text: Text) -> List<Text>              // every match
-r.replace(text: Text, repl: Text) -> Text         // first match
-r.replace_all(text: Text, repl: Text) -> Text     // every match
-r.split(text: Text) -> List<Text>                 // split on every match
-r.captures(text: Text) -> Maybe<List<Text>>       // ordered capture groups,
-                                                  // index 0 = whole match,
-                                                  // missing groups = ""
-r.as_str() -> Text                                // recover raw pattern
-```
+| Method | Result | Meaning |
+|--------|--------|---------|
+| `is_match(text)` | `Bool` | Whether a match exists |
+| `find(text)` | `Maybe<Text>` | First match |
+| `find_all(text)` | `List<Text>` | All non-overlapping matches |
+| `replace(text, replacement)` | `Text` | Replace the first match |
+| `replace_all(text, replacement)` | `Text` | Replace every match |
+| `split(text)` | `List<Text>` | Text segments between matches |
+| `captures(text)` | `Maybe<List<Text>>` | Whole match followed by numbered captures |
+| `as_str()` | `Text` | Original pattern |
 
 ### Engine
 
-All seven operations execute on the **pure-Verum engine** in
-[`core/text/regex_engine.vr`](https://github.com/verum-lang/verum/tree/main/core/text/regex_engine.vr)
-— one implementation compiled as stdlib code for both the Tier-0
-interpreter and Tier-1 AOT binaries.
+All seven matching operations borrow the same compiled program. The [matcher is written in Verum](https://github.com/verum-lang/verum/blob/main/core/text/regex_engine.vr).
 
-Supported pattern surface (malformed constructs are rejected by
-`Regex.new`, never mis-accepted):
+The matcher supports the following constructs.
 
 | Feature | Notes |
 |---------|-------|
@@ -724,9 +709,7 @@ Supported pattern surface (malformed constructs are rejected by
 | `a\|b` (top level and grouped) | leftmost-first alternation |
 | `^` `$` | anchors |
 
-Complexity is backtracking worst-case; typical validation patterns are
-linear-ish. A lazy-DFA can replace the matcher core behind the same
-search surface.
+The matcher uses backtracking. Ambiguous repetitions can take exponential time in the length of the input.
 
 ### Replacement syntax
 
@@ -743,20 +726,18 @@ the parser rejects them loudly rather than mis-matching.
 ### Capture groups
 
 ```verum
-let r = Regex.new("(\\d+)-(\\w+)").unwrap();
-match r.captures("id-42-foo extra") {
-    Some(groups) => {
-        // groups[0] = "42-foo" (whole match)
-        // groups[1] = "42"     (first group)
-        // groups[2] = "foo"    (second group)
-    },
-    None => panic("no match"),
+mount core.text.regex.Regex;
+
+fn main() {
+    let regex = Regex.new("(ab)+").unwrap();
+    let groups = regex.captures("xabab").unwrap();
+    assert_eq(groups[0], "abab");
+    assert_eq(groups[1], "ab");
+    assert_eq(regex.replace_all("abxab", "($1)"), "(ab)x(ab)");
 }
 ```
 
-Non-participating groups appear as empty strings — re-checking group
-membership against the pattern is the caller's responsibility for now.
-A future `Maybe<Text>` per-group surface is on the v2 list.
+A group that did not participate contributes an empty string.
 
 ---
 
