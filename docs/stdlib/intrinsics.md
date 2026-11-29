@@ -149,11 +149,12 @@ overflowing_sub / overflowing_mul / overflowing_neg
 overflowing_shl / overflowing_shr
 
 // Wrapping — modular arithmetic, no overflow
-wrapping_add<T>(a, b) -> T        wrapping_sub / wrapping_mul
+wrapping_add<T: Integer>(a, b) -> T       wrapping_sub / wrapping_mul
 wrapping_neg / wrapping_abs / wrapping_shl / wrapping_shr
 
 // Saturating — clamp at T.MIN / T.MAX
-saturating_add<T>(a, b) -> T      saturating_sub / saturating_mul / saturating_div
+saturating_add<T>(a, b) -> T      saturating_sub / saturating_mul
+saturating_div<T: Integer>(a, b) -> T
 saturating_neg / saturating_abs
 
 // Comparison
@@ -161,18 +162,27 @@ eq<T>(a, b) -> Bool        ne / lt / le / gt / ge
 min<T>(a, b) -> T          max<T>(a, b) -> T        clamp<T>(x, lo, hi) -> T
 
 // Wide arithmetic
-widening_mul<T>(a, b) -> (T, T)          // low, high
-widening_mul_signed<T>(a, b) -> (T, T)
-carrying_add<T>(a, b, carry: Bool) -> (T, Bool)
-borrowing_sub<T>(a, b, borrow: Bool) -> (T, Bool)
+widening_mul<T: Integer>(a, b) -> (T, T)          // low, high
+widening_mul_signed<T: Integer>(a, b) -> (T, T)
+carrying_add<T: Integer>(a, b, carry: Bool) -> (T, Bool)
+borrowing_sub<T: Integer>(a, b, borrow: Bool) -> (T, Bool)
 
 // Utilities
 leading_sign_bits<T>(a) -> Int
 ilog2<T>(a) -> Int                       ilog10<T>(a) -> Int
-is_power_of_two<T>(a) -> Bool
-checked_next_power_of_two<T>(a) -> Maybe<T>
-wrapping_next_power_of_two<T>(a) -> T
+is_power_of_two<T: Integer>(a) -> Bool
+checked_next_power_of_two<T: Integer>(a) -> Maybe<T>
+wrapping_next_power_of_two<T: Integer>(a) -> T
 ```
+
+`widening_mul` returns the low and high halves of the unsigned product at the
+declared integer width. `widening_mul_signed` interprets both operands as
+signed two's-complement values of that width. `carrying_add` and
+`borrowing_sub` return an unsigned carry or borrow at the same width, including
+when the arguments have a signed type. For example, multiplying two
+`255_u8` values produces `(1_u8, 254_u8)`. The word operations accept primitive
+integers and their transparent aliases through `core.base.protocols.Integer`.
+User-defined records can provide arithmetic with operator protocols such as `Mul`.
 
 Width-specific variants (e.g. `wrapping_add_u32`, `saturating_mul_u8`)
 are provided to avoid generic instantiation in hot paths.
