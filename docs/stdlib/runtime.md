@@ -405,6 +405,10 @@ public type RecoveryRetryPolicy is {
 };
 ```
 
+The retry policy takes ownership of the message passed to `record_retry(message)`.
+The latest message is available in `last_error`. Calling `reset()` clears it and
+resets `current_attempt`. The lifetime counter `total_retries` is preserved.
+
 ### Circuit breaker
 
 ```verum
