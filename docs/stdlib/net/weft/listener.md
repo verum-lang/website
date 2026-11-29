@@ -183,6 +183,15 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
 }
 ```
 
+## WebSocket connections
+
+`WsServer.bind(addr, handler, listener_cfg, ws_cfg)` takes ownership of one
+handler. Each accepted connection passes its own `WsSession` to that
+handler's `on_connect` method. A counter stored in the handler therefore
+observes every session served by that server. The handler type must implement
+`WsHandler`, `Send` and `Sync` and satisfy `'static`. It can hold state
+that has no `Clone` implementation.
+
 ## Two-phase shutdown
 
 Phase 1 — `begin_drain()`:
