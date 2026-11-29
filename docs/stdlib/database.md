@@ -549,6 +549,16 @@ public type StepResult is
     | ExecError(Int, Text);    // extended SQLite error code + message
 ```
 
+The optional SSA pipeline lifts a register program with
+`lift_vdbe_to_ssa(&program)`. It returns `Result<SsaProgram, Text>`.
+A successful program can be optimized or passed to `lower_ssa_to_vdbe`.
+At a branch or loop, a register read uses the value from the edge that
+actually entered the block. A register read before its first write uses
+its initial value from `VdbeState`. Fresh states initialize registers to
+SQL `NULL`, and `set_reg` can supply an explicit input before execution.
+Lifting returns an error with the instruction address when it encounters
+an unsupported operation, such as a positional parameter binding.
+
 ## L5 — SQL frontend
 
 Classic pipeline: lexer → parser → AST → resolver (name binding +
