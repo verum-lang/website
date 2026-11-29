@@ -135,6 +135,10 @@ Errors are `StreamError` values. Inspect `error.kind()` to obtain an
 latency and packet-size requirements. `set_keepalive(true)` enables TCP
 keepalive; it does not replace application deadlines.
 
+A `TcpListener` owns its bound socket. Passing the listener by value transfers
+ownership. Borrow it to accept connections or inspect its local address.
+Dropping the owner closes the listener.
+
 Backlog and listener sharing are selected at bind time with
 `TcpListener.bind_with_backlog(address, backlog)` or
 `TcpListener.bind_reuseport(address)`. A listen backlog is a kernel queue limit,
