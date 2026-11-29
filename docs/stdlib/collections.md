@@ -255,11 +255,19 @@ For other element types, a foreign API also requires its own scalar or record en
 
 ```verum
 xs[a..b]              // panics on OOB range
-xs.slice(a, b)        xs.slice_mut(a, b)
-xs.split_at(i) -> (&[T], &[T])
+xs.take(n) -> List<T>
+xs.skip(n) -> List<T>
+xs.slice(a, b) -> List<T>
+xs.split_at(i) -> (List<T>, List<T>)
 xs.split_first() -> Maybe<(&T, &[T])>
 xs.split_last()  -> Maybe<(&T, &[T])>
 ```
+
+For `T: Clone`, `xs.take(n)`, `xs.skip(n)` and `xs.slice(start, end)` each
+return an independently owned `List<T>`. They call the element's `clone()`
+once per selected position, in source order. An empty result calls no
+element method. The two bounds of `slice` are clamped to the list and the
+end is exclusive.
 
 ### Iteration
 

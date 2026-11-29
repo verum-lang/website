@@ -81,6 +81,13 @@ for the discovery contract).
 
 The status table is the runtime truth, not the file's `lifecycle` annotation — `lifecycle: Lifecycle.Theorem("v0.1")` is the *spec* lifecycle (what the contract promises), while the table above is the *implementation* lifecycle (what the runtime currently delivers). When the two diverge, the table is the source of truth for callers.
 
+## Observation traces
+
+`ObservationTrace.prefix(n)` returns an owned trace containing up to the
+first `n` observations. Each selected observation has its own label and
+payload text. The source trace can be read again or leave scope while the
+prefix remains in use. A prefix of length zero contains no observations.
+
 ## Method-dispatch surface
 
 The interpreter's method-dispatch flow combines several mechanisms — each
