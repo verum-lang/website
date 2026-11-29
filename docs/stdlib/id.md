@@ -22,6 +22,10 @@ id and a sequence number.
 | `core.id.nanoid` | short, URL-safe, entropy only — 21 chars, 126 bits |
 | `core.id.snowflake` | 64-bit: timestamp + machine + sequence |
 
+## UUID ordering
+
+`Uuid` implements `Clone`, `Eq`, and `Ord`. Comparison examines the 16 network-order bytes lexicographically. For example, `7fffffff-ffff-ffff-ffff-ffffffffffff` sorts before `80000000-0000-0000-0000-000000000000`. The same order applies when UUIDs identify sources in a MySQL GTID set.
+
 ## An identifier is not a secret
 
 All four draw from [`core.random.secure`](/docs/stdlib/random), so the
