@@ -474,6 +474,13 @@ the execution state and bindings. Further bind, reset and finalize
 operations return `LeAlreadyFinalized`, and `step_one` returns
 `SoErrored`.
 
+The `attach_detach_api` catalog tracks auxiliary schemas in memory.
+Pass an owned directive to `AttachEngine.attach`. Lookup with `get` and
+removal with `detach` use the same ASCII case-insensitive comparison.
+A successful lookup borrows the original alias, filename and URI flag.
+The names `main` and `temp` are reserved. Rejected operations preserve
+the catalog and its counters.
+
 **Transaction state.**  `TxState ∈ { Autocommit, Deferred, Immediate, Exclusive }`.
 Transitions match SQLite's classic semantics:
 
