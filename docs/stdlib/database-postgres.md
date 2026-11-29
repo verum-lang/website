@@ -438,6 +438,22 @@ the `typed_row_to_wire_values` helper, so the Row façade's TEXT-decode
 path handles both simple-query and prepared-statement-typed result
 sets uniformly.
 
+## Asynchronous listeners and base backups
+
+`AsyncPgListener` sends each notification to every matching subscriber with
+space in its queue. A full subscriber queue drops that subscriber's copy.
+Once the listener's command queue closes, `close().await` reports
+`LISTENER_ACTOR_CLOSED` through each remaining handle.
+
+Cloned `AsyncBaseBackupSession` handles consume one event stream.
+`close().await` drains unread events and returns the worker's terminal result.
+If one reader already consumed `BseFailed`, every handle can still retrieve
+the original database error from `close()`.
+
+Strict source checking rejects the blocking workers in `connect_listener_async`
+and `connect_and_start_async` because their transport calls lack a verified
+guarantee of execution without suspension.
+
 ## Streaming replication
 
 A replication connection enters streaming mode when PostgreSQL sends

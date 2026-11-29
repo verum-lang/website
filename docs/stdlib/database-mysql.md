@@ -224,13 +224,21 @@ The capability set `SPINDLE_CLIENT_FLAGS` negotiates:
 CLIENT_TRANSACTIONS | CLIENT_LONG_FLAG | CLIENT_DEPRECATE_EOF |
 CLIENT_MULTI_RESULTS`.
 
+## Asynchronous binlog shutdown
+
+An `AsyncMysqlBinlogStream` and its clones consume one event stream. Calling
+`close().await` requests shutdown and drains unread events so the worker can
+finish publishing to a full queue. Each clone receives the same final result,
+including a read or close error already reported by `next_event_message()`.
+
+Strict source checking rejects the blocking workers in `connect_binlog_async`
+because it cannot establish that their transport calls run without suspension.
+
 ## What's NOT in this module (yet)
 
 * TLS `MtmRequired` mode — currently rejects at connect with
   "TLS_PENDING" adapter error; depends on `core.net.tls`
   integration.
-* Binlog streaming consumer (`core.database.mysql.binlog`) — CDC
-  events for downstream stream-processing.  Spec §6.3.4.
 * Group replication topology detection — primary/secondary
   routing for read-preference workloads.  Spec §6.3.5.
 * GTID tracking for resume-from-offset replication.
