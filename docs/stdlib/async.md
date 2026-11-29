@@ -397,10 +397,18 @@ select {
 ### One-shot — `oneshot<T>()`
 
 ```verum
-let (tx, rx) = oneshot<Result<Data, Error>>();
-spawn async move { tx.send(compute()); };
-let result = rx.await;
+mount core.async.channel.{oneshot, RecvError};
+
+async fn one_reply() -> Result<Int, RecvError> {
+    let (sender, receiver) = oneshot<Int>();
+    let _ = sender.send(73);
+    receiver.await
+}
 ```
+
+Each endpoint has one owner. Dropping the sender before it sends wakes a
+waiting receiver, which returns `Err(RecvError)`. If the receiver has already
+been dropped, `send(value)` returns the unsent value in `Err(value)`.
 
 ### Broadcast (MPMC) — `broadcast_channel`
 
