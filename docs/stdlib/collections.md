@@ -164,46 +164,29 @@ xs.shrink_to_fit()            xs.shrink_to(min_capacity)
 
 ### Access
 
+| Operation | Result | Out of bounds or empty |
+|---|---|---|
+| `xs[i]` | Element at index `i` | Panics |
+| `get(i)`, `first()`, `last()` | `Maybe<T>` | `None` |
+| `get_mut(i)`, `first_mut()`, `last_mut()` | `Maybe<&mut T>` | `None` |
+
+Use a mutable accessor to edit an element in place. A successful lookup gives
+the caller exclusive access to that slot. The list can grow or move again
+after the last use of the borrow. Negative indices also return `None`.
+
 ```verum
-xs[i]                 // panics on OOB
-xs.get(i) -> Maybe<T>
-xs.get_mut(i) -> Maybe<T>
-xs.first() / xs.last() -> Maybe<T>
-xs.first_mut() / xs.last_mut() -> Maybe<T>
+mount core.collections.list.List;
+mount core.base.maybe.Maybe;
+
+fn main() {
+    let mut xs: List<Int> = [10, 20, 30];
+    match xs.get_mut(1) {
+        Maybe.Some(item) => *item = *item + 3,
+        Maybe.None => panic("missing middle element"),
+    };
+    assert(xs[1] == 23);
+}
 ```
-
-:::caution These return the element BY VALUE, not a reference
-
-`core/collections/list.vr` declares `Maybe<T>` for these accessors.
-They return an element value; a mutable-sounding name does not imply a
-returned mutable reference.
-
-Two things follow, and both bite in practice:
-
-- **`get_mut` cannot mutate.** Its body is `self.get(idx)`, and the comment
-  above it says "returns copy of element value". So
-  `xs.get_mut(i).field = v` writes to a copy; where the element is a record
-  the compiler rejects it outright with `E103: Cannot access field on
-  non-record type`. Use `xs.set(i, value)`, or `get_unchecked_mut` inside
-  `unsafe` when you need a reference. The caller must establish
-  `0 <= i && i < xs.len()`. The reference designates the indexed element,
-  including when the list stores packed bytes. It is the only `get_mut` in the
-  standard library that does not return `&mut T` — the ones on
-  `RenderCell`, `File`, `BufWriter` and `Mutex` all do.
-
-- **Do not dereference the unwrapped element.** `xs.get(i)` already yields
-  the value, so `xs.get(i).unwrap()` is a `T`. Writing
-  `*xs.get(i).unwrap()` dereferences a value; in generic code that binds the
-  function's own type parameter to a reference and produces a cascade of
-  "ambiguous type" errors on lines that are perfectly well annotated.
-
-  `*xs.get(i)` on its own IS valid — `implement<T> Deref for Maybe<T>` in
-  `core/base/maybe.vr` makes the dereference unwrap the `Maybe`. That is
-  exactly why the extra `.unwrap()` is easy to miss.
-
-Use `&xs[i]` or `&mut xs[i]` to borrow an element in place. The borrow keeps the list alive and uses the physical stride of its storage.
-
-:::
 
 ### Raw pointers
 
