@@ -30,7 +30,7 @@ Any number of clauses can chain, in any order, after the first `for`.
 
 ## Lists — `[expr for ... ]`
 
-Eager. Produces a materialised `List<T>`.
+A list comprehension evaluates eagerly. Its default result is a `List<T>`. When the expected type is a fixed array, one unfiltered half-open range can establish its exact length. For example, `let sequence: [Int; 3] = [i for i in 1..4];` stores 1, 2, and 3. A range `0..N` also matches `[T; N]` when `N` is the same constant parameter. A run-time bound or filter cannot establish the array length.
 
 ```verum
 let squares: List<Int> = [x * x for x in 0..10];
