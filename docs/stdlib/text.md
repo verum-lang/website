@@ -372,6 +372,16 @@ s.into_bytes() -> List<Byte>                   // consumes
 s.encode_utf16() -> List<Int>
 ```
 
+`parse_float()` accepts a complete signed decimal with an optional point and
+exponent. It rounds to the nearest binary64 value, choosing the even
+significand at an exact midpoint. For example, `"0.75"` is represented
+exactly and `"5e-324"` rounds to the smallest positive subnormal. Values
+beyond the overflow threshold round to signed infinity.
+
+`to_float()` reads a decimal prefix after leading whitespace. For example,
+`"  +.75tail".to_float()` returns `0.75`. The same input gives a
+`ParseError` with `parse_float()`.
+
 `FromStr` is implemented for every primitive: `Int`, `Int8`, `Int16`,
 `Int32`, `Int64`, `Int128`, `UInt8`, `UInt16`, `UInt32`, `UInt64`,
 `UInt128`, `ISize`, `USize`, `Float`, `Float32`, `Float64`, `Bool`,
