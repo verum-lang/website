@@ -373,6 +373,16 @@ built from table names. Its native PRAGMA dispatcher also produces empty row
 sets for `table_info`, `index_list`, `index_info` and `foreign_key_list`. These
 paths cannot supply a complete SQLite schema snapshot.
 
+### Migration journal entries
+
+The vendor-neutral `MigrationStore` protocol in
+`core.database.common.migrations.store` takes ownership of the
+`JournalEntry` passed to `upsert_entry(entry)` and
+`execute_step(sql, entry)`. An adapter can retain the row in its journal after
+the call completes. The statement passed to `execute_step` is a shared
+`&Text`. The runner borrows it from the migration plan for both forward and
+rollback steps.
+
 ### Postgres + MySQL parity surface
 
 The same architectural patterns extend to the other backends:
