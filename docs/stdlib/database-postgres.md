@@ -234,10 +234,14 @@ be treated as a connection or handshake deadline.
 ## Extended protocol
 
 `core.database.postgres.extended` covers Parse / Bind / Describe /
-Execute / Sync.  Per-connection LRU prepared-statement cache (size
-default 256) sits in `core.database.postgres.stmt_cache` so
-repeated queries with the same `fingerprint = hash(normalised_sql_ast)`
-skip the Parse round-trip.
+Execute / Sync. The per-connection LRU in `core.database.postgres.pg_stmt_cache`
+holds 128 prepared statements by default. A cache hit skips Parse.
+
+Use an `AsyncPgPreparedSession` with one physical connection, including clones
+of its async handle. If an execution reports SQLSTATE `26000`
+(`invalid_sql_statement_name`), `query_cached` prepares the SQL again and
+executes it once with the original typed parameters. A second `26000` or any
+other execution error reaches the caller.
 
 ### Pipeline batches
 
