@@ -423,6 +423,8 @@ decoded body and retains the original Base64 body and signed entry timestamp.
 It decodes hashedrekord 0.0.1, intoto 0.0.2 and dsse 0.0.1. Other kinds
 and versions carry their original JSON in `EntryBody.Raw`. The parsed digest
 provides its algorithm and hexadecimal string through `algorithm()` and `hex()`.
+`EntryBody` implements `PartialEq`. Its `Raw` variant compares the preserved
+JSON structurally.
 
 `core.security.sigstore.rekor.verify_inclusion_proof` checks membership at
 the proof's shard-local index. The entry also carries its signed virtual

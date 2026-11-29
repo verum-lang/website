@@ -157,6 +157,10 @@ for unsupported options — the variant the library actually declares.
 
 ## SearchIndex protocol
 
+`Document` implements `PartialEq` through its identifier and JSON fields.
+Documents containing a directly constructed JSON NaN compare unequal even
+when their identifiers match.
+
 ```verum
 public type Document is { id: Text, fields: JsonValue };
 

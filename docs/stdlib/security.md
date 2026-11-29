@@ -60,7 +60,16 @@ uses the canonical `List` hash, including the sequence length and each arc.
 Separately allocated identifiers with equal arcs compare equal and feed the
 same values into a hasher. Generic functions can require these protocols.
 
+## Provenance value equality
+
+`ResourceDescriptor`, `BuildDefinition`, `Builder`, `RunDetails` and
+`SlsaProvenance` implement `PartialEq`. They use JSON value equality
+for annotations and build parameters.
+
 ## Local TUF repositories
+
+`TufKey` compares its key type, scheme and JSON key material through
+`PartialEq`.
 
 `core.security.tuf.repository.LocalRepository` reads metadata and targets through
 `core.io.file.read_async`. Metadata paths follow the role, version and

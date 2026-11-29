@@ -61,6 +61,17 @@ public fn stringify(value: &JsonValue) -> Text;
 public fn stringify_pretty(value: &JsonValue) -> Text;
 ```
 
+`JsonValue` implements `PartialEq`. Arrays compare element by element in order.
+Objects compare their keys and corresponding values, regardless of insertion
+order. Strings compare by their Unicode content. The JSON Patch `test`
+operation uses the same comparison. [RFC 6902 §4.6](https://www.rfc-editor.org/rfc/rfc6902#section-4.6).
+
+`JsonInt` and `JsonFloat` compare equal when they represent the same number.
+For example, the integer `9007199254740993` differs from the binary64 value
+`9007199254740992.0`. A directly constructed `JsonFloat(Float.nan())`
+compares unequal to itself, including inside an array or object. Generic
+code that compares JSON values can require `PartialEq`.
+
 `parse` reads a complete document and rejects trailing content, comments,
 trailing commas and single-quoted strings. Repeated object keys retain the
 last value. `decode` is an alias for `parse`; `encode` is an alias for
