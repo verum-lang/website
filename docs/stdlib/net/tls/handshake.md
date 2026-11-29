@@ -36,9 +36,14 @@ public half from a fresh caller-provided private key. The client sends
 each public share and keeps the matching private half for ServerHello.
 The current runtime lacks X25519 scalar multiplication.
 
-Server machine mirrors the transitions: `Start → WaitClientHello →
-AfterServerHello → AfterEncryptedExtensions → AfterCertificate →
-AfterCertificateVerify → AfterFinished → Connected`.
+`ServerConfig.new` takes a leaf-first DER certificate chain, a `CertSigner`,
+a `DhePool`, the accepted groups, the ALPN preferences, and the cipher suites.
+Each server handshake draws a fresh `ServerHello.random`. Connections using a
+shared policy use the same signer and ask the configured pool for their own
+ephemeral keypair. The lock on the pool covers only that request.
+
+`ServerSm` waits for a ClientHello, produces its flight, and verifies the
+client Finished before reporting a connected session.
 
 ## Handshake message table
 
