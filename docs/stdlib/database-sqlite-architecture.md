@@ -574,6 +574,16 @@ opaque handles. `FreeEngine.sqlite3_msize` reads a handle's requested size.
 frees and resizes in that order. A resize that exceeds the configured hard
 limit preserves the original handle and its accounting.
 
+The heap policy in `core.database.sqlite.native.soft_heap` tracks outstanding
+bytes once. A soft threshold triggers a reclamation callback. The allocation
+can still succeed when the callback frees nothing. A hard threshold refuses
+an allocation that would exceed it after reclamation. On refusal, outstanding usage falls by the number of bytes actually reclaimed.
+
+In `memory_stats.engine`, `sqlite3_memory_highwater(&mut counter, true)` returns the
+previous peak and resets it to current usage. A negative argument to either
+heap-limit setter reads the current limit. [SQLite heap limits](https://www.sqlite.org/c3ref/hard_heap_limit64.html)
+and [allocator statistics](https://www.sqlite.org/c3ref/memory_highwater.html).
+
 `DbStatus.read` returns a pair. Lookaside allocation hits and the two
 reasons for misses appear in its second component. Pager cache hits,
 misses and writes appear in its first component. `read_and_reset` clears
