@@ -298,74 +298,37 @@ The wire codecs cover PostgreSQL built-in scalar, array and composite
 types, including `NUMERIC` and `tsvector`. Parameter binding uses these
 codecs without falling back to `FmtText` for built-in types.
 
-### `NUMERIC` parameter binding
+### Numeric parameters
 
-Three encoders cover the full surface:
-
-```verum
-// Integer fast-path — no Decimal allocation.
-public fn encode_numeric_from_int(
-    buf:   &mut WireBuf,
-    arena: &Arena,
-    n:     Int,
-) -> Bool;
-
-// V1 — non-integer NUMERIC values.
-public fn encode_numeric_from_decimal(
-    buf:   &mut WireBuf,
-    arena: &Arena,
-    d:     &Decimal,
-) -> Bool;
-
-// Convenience: Text → Decimal → encode.
-public fn encode_numeric_from_text(
-    buf:   &mut WireBuf,
-    arena: &Arena,
-    s:     &Text,
-) -> Bool;
-```
-
-The decimal path bridges through
-[`core.text.numeric.decimal`](./decimal.md), so non-integer
-binding is full-fidelity (no rounding) for any value within the
-V0 i64-coefficient range.
-
-### `tsvector` decode
+Use `encode_numeric_from_int` for whole numbers. The decimal and text encoders accept the same output buffer and mutable connection arena. Each returns a boolean indicating whether the parameter was written. The binary decoder takes the input slice and its arena.
 
 ```verum
-public type PgTsVector  is { lexemes: List<PgTsLexeme> };
-public type PgTsLexeme  is { text: ArenaSlice, positions: List<PgTsPosition> };
-public type PgTsPosition is { position: Int, weight: Int };
+mount core.database.common.arena.SpindleArena;
+mount core.database.common.types.ArenaWireBuf;
+mount core.database.postgres.wire.codec.encode_numeric_from_int;
 
-public fn decode_tsvector(slice: &ArenaSlice) -> Result<PgTsVector, DbError>;
+fn write_amount(buf: &mut ArenaWireBuf, arena: &mut SpindleArena, amount: Int) -> Bool {
+    encode_numeric_from_int(buf, arena, amount)
+}
 ```
 
-Constants `PG_TS_WEIGHT_{D,C,B,A}` (0=D, 1=C, 2=B, 3=A) match
-the PG source.  Encode is a V1 follow-up — most callers ship
-`Text` and let PG run `to_tsvector` server-side.
+### Reading a text search vector
 
-### `composite` codec
+Call `decode_tsvector(&slice, &arena)` and use `lexemes()` on the returned vector. Each lexeme exposes its text as an arena slice and its positions as a borrowed sequence. A stripped lexeme has an empty sequence. PostgreSQL positions count words starting at one. Weights D, C, B and A have values 0, 1, 2 and 3 respectively.
 
 ```verum
-public type PgComposite      is { fields: List<PgCompositeField> };
-public type PgCompositeField is { type_oid: Int, value: Maybe<ArenaSlice> };
+mount core.database.postgres.wire.codec.PgTsPosition;
 
-public fn decode_composite(
-    slice:    &ArenaSlice,
-) -> Result<PgComposite, DbError>;
-
-public fn encode_composite(
-    buf:    &mut WireBuf,
-    arena:  &Arena,
-    fields: &List<PgCompositeField>,
-) -> Bool;
+fn is_title_match(hit: &PgTsPosition) -> Bool {
+    hit.position() == 1 && hit.weight() == 3
+}
 ```
 
-Decoded fields surface as `(type_oid, ArenaSlice)` so callers
-dispatch via the existing per-OID decoder table sql# uses for
-top-level columns.  Auto-encoding from a Verum record value
-(deriving `type_oid` and per-field encoder) is V1 and depends on
-the row-resolver.
+### Composite fields
+
+Call `decode_composite(&slice, &arena)` to read a binary record. The decoded value exposes `field_count()` and `into_fields()`. Each field provides its PostgreSQL type OID via `type_oid()`. Its consuming `into_parts()` returns the OID and an optional arena slice. An absent slice means SQL NULL. Use the same arena when reading a present field.
+
+`encode_composite(buf, arena, fields)` writes a sequence of fields to an `ArenaWireBuf` through a mutable `SpindleArena`.
 
 ## Error model
 
