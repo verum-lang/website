@@ -477,6 +477,13 @@ Clones of an async connection share the socket. Reads pull frames on demand.
 The handshake and commands use synchronous transport, and idle streaming
 reads release the session lock between timed attempts.
 
+For logical replication with `pgoutput`, each row change carries the relation
+description in effect when the change was decoded. `PgoRelationCache.record`
+stores a descriptor by relation ID and returns a `Shared<RelationMessage>`.
+A lookup shares that same descriptor. A later schema announcement replaces
+the cache entry. Events already delivered keep their previous column names
+and type OIDs, even after the cache is released.
+
 Call `update_received` when a consumer receives WAL, `confirm_flush` after
 durable storage, and `confirm_apply` after downstream application. The tracker
 reports the applied prefix up to the confirmed flush position. Its shutdown
