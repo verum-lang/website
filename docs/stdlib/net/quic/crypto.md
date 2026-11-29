@@ -129,18 +129,17 @@ RETRY_INTEGRITY_KEY_V1   = 0xbe0c690b9f66575a1d766b54e368c84e
 RETRY_INTEGRITY_NONCE_V1 = 0x461599d35d632bf2239825bb
 ```
 
-API:
+Pass the length-prefixed original destination ID and the received Retry bytes
+preceding the tag as one slice to `compute_retry_integrity_tag(pseudo)`.
+`verify_retry_integrity_tag(pseudo, &wire_tag)` checks the 16-byte tag.
 
-```verum
-mount core.net.quic.crypto.{
-    compute_retry_integrity_tag, verify_retry_integrity_tag,
-};
-
-let tag: [Byte; 16] = compute_retry_integrity_tag(&odcid, &retry_header)?;
-let ok = verify_retry_integrity_tag(&odcid, &retry_packet_bytes)?;
-```
-
-See [`rfc9001_retry_integrity_kat`](#references).
+At the connection layer, call `accept_retry(wire, original_dcid, client_scid)`
+with the entire received packet. It checks the destination ID and authenticates
+the original header bytes, including the low four bits of the first byte.
+On success, `into_parts()` returns the server's source ID, the retry token,
+the client write keys and the server write keys. Use that ID as the
+destination for the next Initial. The opaque key handles support QUIC packet
+protection in their respective directions. [RFC 9001 Appendix A.4](https://www.rfc-editor.org/rfc/rfc9001#appendix-A.4)
 
 ## Key update (§6)
 

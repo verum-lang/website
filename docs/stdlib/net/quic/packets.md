@@ -80,12 +80,12 @@ derived during resumption.
 
 ### Retry (§17.2.5)
 
-Retry packets have no PN field and no encrypted payload. Instead the
-trailing 16 bytes carry an AEAD integrity tag that authenticates
-(odcid || retry_header_without_tag):
+A QUIC v1 Retry carries the server’s selected source connection ID, a token
+and a 16-byte integrity tag. The destination ID echoes the client’s source
+ID from its Initial packet.
 
 ```
-0xF0                                       ← first byte, type=11 (Retry)
+0xF0–0xFF                                  ← first byte, type=11 (Retry)
 0x00 0x00 0x00 0x01                        ← VERSION_1
 [DCID length + DCID]
 [SCID length + SCID]
@@ -100,9 +100,12 @@ RETRY_INTEGRITY_KEY_V1   = 0xbe0c690b9f66575a1d766b54e368c84e
 RETRY_INTEGRITY_NONCE_V1 = 0x461599d35d632bf2239825bb
 ```
 
-The AAD is the original DCID (length-prefixed) followed by every byte
-of the Retry packet up to but excluding the tag. RFC 9001 §A.4
-known-answer is pinned in [`rfc9001_retry_integrity_kat`](#references).
+The AAD is the length-prefixed original destination ID followed by every
+received byte of the Retry preceding the tag. To construct a packet, pass
+the version, original destination ID, client source ID, server Retry source
+ID and token to `build_server_retry` in `core.net.quic.connection_sm.retry`.
+The server’s Retry source ID is the HKDF input keying material for the next
+Initial keys. [RFC 9001 §5.2](https://www.rfc-editor.org/rfc/rfc9001#section-5.2)
 
 ### Version Negotiation (§17.2.1)
 
