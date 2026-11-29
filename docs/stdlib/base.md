@@ -1083,8 +1083,15 @@ resume_unwind(panic_info) -> !
 | `@module()` |  |
 | `@current_location()` |  |
 
-`PanicInfo` carries `message: Text`, optional `Location { file, line, column }`.
-`set_panic_handler(hook)` installs a global hook (`fn(&PanicInfo)`).
+With unwinding enabled, `catch_unwind` returns `Result.Err(PanicInfo)` when
+the callback panics. For a panic raised by `panic_at`, `info.location()`
+returns the recorded file, line and column in `Maybe.Some`. For
+`panic(message)`, it returns `Maybe.None`. `resume_unwind` preserves the original message and location.
+
+The unsafe function `core.sys.init.set_panic_handler` installs a callback
+of type `fn(&SysInitPanicInfo)`. It runs once when a panic begins and
+receives the message, file, line and column. The default handler writes
+these details to standard error.
 
 ### `dbg` — print-and-pass-through
 
