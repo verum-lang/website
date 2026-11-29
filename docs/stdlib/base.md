@@ -1410,19 +1410,24 @@ plumbing covered in [`stdlib/context`](./context.md).
 
 ## `coinductive` — productivity & bisimulation analysis
 
-For corecursive function bodies. Most users will not import this
-directly; it backs the `cofix` modifier's productivity check.
+Use `corec_call` to record a recursive call and its guard depth. `check_productivity` reports the names of unguarded calls. For observed behaviour, build a trace from labelled observations with `trace`.
+
+`bisimilar_up_to(left, right, depth)` compares labels and payloads in order. `Distinct.divergence_at` is the zero-based index of the first differing observation, including an observation present on just one side. `Bisimilar.observed_depth` counts how many observations agreed within the requested bound. A bound of zero inspects neither trace.
 
 ```verum
-type CorecursiveCall is { callee: Text, guard_depth: Int{>= 0} };
-type ProductivityResult is Productive | NonProductive { unguarded: List<Text> };
+module cog;
+mount core.base.coinductive.{BisimulationResult, bisimilar_up_to, observation, trace};
 
-corec_call(callee, depth)                check_productivity(calls)
-is_guarded(call)
-observation(label, payload)              trace(steps)
-trace_prefix(t, n)
-observations_equal(a, b)
-bisimilar_up_to(left, right, depth)      // BisimulationResult
+fn probe_first_difference() -> Int {
+    let left = trace([observation("read", "a"), observation("read", "b")]);
+    let right = trace([observation("read", "z")]);
+    match bisimilar_up_to(left, right, 2) {
+        BisimulationResult.Distinct { divergence_at } => divergence_at + 1,
+        BisimulationResult.Bisimilar { .. } => 0,
+    }
+}
+
+fn main() { assert(probe_first_difference() == 1); }
 ```
 
 ---
