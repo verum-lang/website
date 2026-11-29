@@ -138,6 +138,13 @@ after `recover`. A guard must have type `Bool`, whether the surrounding
 expression's type is inferred or annotated. A handler may shadow an outer
 binding without replacing it after the handler exits.
 
+When an exception leaves a scope, cleanup retires the live owners before
+the enclosing handler receives the exception. If a `Drop` method also
+raises, the runtime reports its owner and the secondary failure on
+standard error. Cleanup continues, and `recover` receives the original
+exception. A `Drop` failure during an ordinary return propagates to the
+enclosing handler.
+
 
 ### Nested callables and recovery
 
