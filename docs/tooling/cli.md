@@ -126,7 +126,9 @@ available-parallelism default. Zero and non-integer counts are rejected.
 The worker budget does not parallelize every compilation phase. Each worker
 owns its inference state, while declarations are shared through an immutable
 project snapshot. Source diagnostics retain their original order and point
-to files in the selected source tree.
+to files in the selected source tree. When one method fails, the compiler
+continues checking the other active methods in the same implementation.
+Each diagnostic points to the method that caused it.
 
 When several modules report the same related source range, the failure
 summary lists its file, line, diagnostic code when available, and the

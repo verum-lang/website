@@ -190,7 +190,9 @@ Two things follow, and both bite in practice:
   `xs.get_mut(i).field = v` writes to a copy; where the element is a record
   the compiler rejects it outright with `E103: Cannot access field on
   non-record type`. Use `xs.set(i, value)`, or `get_unchecked_mut` inside
-  `unsafe` when you need a reference. It is the only `get_mut` in the
+  `unsafe` when you need a reference. The caller must establish
+  `0 <= i && i < xs.len()`. The reference designates the indexed element,
+  including when the list stores packed bytes. It is the only `get_mut` in the
   standard library that does not return `&mut T` — the ones on
   `RenderCell`, `File`, `BufWriter` and `Mutex` all do.
 
