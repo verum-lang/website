@@ -290,13 +290,18 @@ async fn build_and_release() -> Result<(), ShellError> using [ShellContext] {
 }
 ```
 
-For unbounded operations:
+Start the spinner from a task on the active runtime. A download can keep the returned handle until its completion event. Return the stop future to the scheduler to print the final byte count after the animation has stopped. Dropping the handle cancels the animation and clears the line.
 
 ```verum
-let mut spinner = Spinner.new("Connecting".into());
-spinner.start().await;
-let conn = connect(&endpoint).await?;
-spinner.stop("✓ connected".into()).await;
+mount core.shell.progress.{Spinner, SpinnerStop};
+
+fn download_started() -> Spinner {
+    Spinner.start("Downloading")
+}
+
+fn download_finished(spinner: Spinner, bytes: Int) -> SpinnerStop {
+    spinner.stop(f"Received {bytes} bytes")
+}
 ```
 
 ## Permissions (frontmatter)
