@@ -39,116 +39,52 @@ per direction, exactly as the RFC prescribes.
 | Huffman (RFC 7541 App B) | `core.net.h3.qpack.huffman` | `encode`, `decode`, canonical table |
 | Errors | `core.net.h3.error` | `H3Error`, `H3ErrorCode` |
 
-## Client flow
+## Request and response data
+
+`H3Request.get(authority, path)` and `H3Request.post(authority, path, body)`
+build requests. Call `with_header(name, value)` to append a field. A returned
+`H3Response` exposes its status, ordered headers, body bytes and trailers.
+Each `QpackHeaderField` has public `name` and `value` fields. Repeated names
+retain their insertion order.
 
 ```verum
-mount core.net.h3.client.{H3Client, ClientOptions, H3ClientError};
-mount core.net.h3.request.{H3Request};
-mount core.time.duration.{Duration};
+mount core.net.h3.request.H3Response;
+mount core.net.h3.qpack.QpackHeaderField;
 
-async fn fetch_example() -> Result<(), H3ClientError> {
-    // `ClientOptions` is a record with two constructors — `default()`
-    // and `with_system_trust()` — and NO builder methods. The knobs are
-    // set by record update.
-    let opts = ClientOptions {
-        idle_timeout: Duration.from_secs(30),
-        max_field_section_size: 65536_u64,
-        ..ClientOptions.default()
-    };
-
-    let mut client = H3Client.connect(&"https://example.test/", opts).await?;
-
-    // Two ways in. `client.get(path)` / `client.post(path, ct, body)`
-    // are the short forms; `H3Request.get(authority, path)` plus
-    // `client.send(&req)` is the long one, and it is what you need as
-    // soon as a request carries its own headers.
-    let req = H3Request.get(client.authority(), Text.from("/api/users/42"))
-        .with_header(Text.from("accept"), Text.from("application/json"));
-    let response = client.send(&req).await?;
-
-    // `status`, `headers`, `body` and `trailers` are FIELDS of
-    // `H3Response`, not accessor methods.
-    let status: UInt16 = response.status;
-    for header in response.headers.iter() {
-        let _ = (header.name, header.value);
-    }
-    let body: List<Byte> = response.body;
-    let _ = (status, body);
-    Result.Ok(())
+fn example_response() -> H3Response {
+    let mut response = H3Response.status(404_u16)
+        .with_header("vary", "accept-encoding")
+        .with_header("vary", "origin");
+    let body: List<Byte> = [0_u8, 255_u8];
+    response.body = body;
+    response.trailers.push(QpackHeaderField { name: "server", value: "" });
+    response
 }
 ```
 
-`H3Client.connect` performs QUIC connect + TLS 1.3 handshake + ALPN
-negotiation + H3 unistream setup (control, qpack encoder, qpack
-decoder) before returning. By the time `client.send(&req)` is called,
-the connection is in 1-RTT and HEADERS frames can be issued
-immediately. `H3Request.get(authority, path)` and
-`H3Request.post(authority, path, body)` are the two request builders,
-and `.with_header(name, value)` chains onto either. The client also
-carries `get` / `post` / `send` / `connect_resumed` directly — they are
-declared `pub` rather than `public`, which `grammar/verum.ebnf:497`
-admits as the same visibility.
+`H3Connection.send_response(stream_id, &response)` queues a HEADERS frame
+with `:status` first, a DATA frame for a nonempty body, and a second HEADERS
+frame for nonempty trailers. The queued write carries FIN. To retrieve the
+encoded stream bytes, call `drain_outbound()`.
 
-## Server flow
+## Connection settings and transport
 
-```verum
-mount core.net.h3.server.{H3Server, ServerOptions, H3Handler};
-mount core.net.addr.{SocketAddr};
-mount core.net.h3.request.{H3Request, H3Response, H3Method};
+`H3Settings.defaults()` leaves the field-section size limit unspecified.
+Use `with_field_section_limit(maximum)` to advertise a finite limit,
+including zero. Pass the resulting settings to `ClientOptions.with_settings`
+or `ServerOptions.with_settings`. The connection writes them in its first
+control-stream frame. See [HTTP/3 frames](/docs/stdlib/net/http3/frames).
 
-type MyHandler is { /* app state */ };
+The HTTP/3 connection driver accepts QUIC stream bytes and queues outbound
+writes. The high-level client resolves a peer and builds the HTTP/3 state.
+Its transport read returns an empty batch and its write discards the batch,
+so a request through this facade cannot yet receive a network response.
+`H3Server.bind` parses the local address. Attaching its connection loop to
+a UDP listener also requires transport integration.
 
-implement H3Handler for MyHandler {
-    async fn handle(&mut self, req: H3Request) -> H3Response {
-        match (req.method(), req.path().as_str()) {
-            (H3Method.Get, "/health") =>
-                // `ok` TAKES the body; there is no `with_body`.
-                H3Response.ok(Text.from("ok").as_bytes())
-                    .with_header("content-type", "text/plain"),
-
-            _ => H3Response.status(404_u16),
-        }
-    }
-}
-
-async fn serve() -> Result<(), H3ServerError> {
-    let handler = MyHandler { /* ... */ };
-    // `ServerOptions` has no `default()` and no PEM builders. Its
-    // constructor takes a parsed chain and a signer; `with_alpn` and
-    // `with_idle_timeout` are the only builders.
-    let opts = ServerOptions.from_cert(cert_chain, signer)
-        .with_alpn(alpn_list);
-    // `SocketAddr.from_text`, not `"…".parse()`: `Text` has no `parse`
-    // method, and the call binds an unrelated free function taking
-    // `&Text` — it type-checks and panics at run time.
-    let addr = SocketAddr.from_text(&"0.0.0.0:443")?;
-    let server = H3Server.bind(&addr, opts).await?;
-    server.serve(handler).await
-}
-```
-
-:::note Corrected, and re-counted
-
-`H3Response` has **two** constructors, one builder and one converter —
-four public methods, which is the list below. The sentence here said
-"three constructors and one builder" and disagreed with its own list:
-
-```verum
-H3Response.ok(body: List<Byte>) -> H3Response     // 200, body included
-H3Response.status(code: UInt16) -> H3Response     // any code, EMPTY body
-resp.with_header(name: Text, value: Text) -> H3Response
-resp.to_field_list() -> List<QpackHeaderField>
-```
-
-`with_body`, `streaming` and `html` do not exist. A body goes in through
-`ok`; to give a non-200 response a body, update the record directly —
-`status`, `headers`, `body` and `trailers` are public fields.
-
-:::
-
-The `H3Handler` protocol is `async fn(H3Request) -> H3Response`; the
-server handles connection setup, stream multiplexing, and QPACK
-state in the background.
+The high-level client exposes `get(path)`, `post(path, content_type, body)`
+and `send(&request)`. The server accepts a closure with `run(handler)` or
+an implementation of `H3Handler.serve(&self, req)` with `run_with(handler)`.
 
 ## QPACK
 
@@ -158,8 +94,8 @@ receiver can process header blocks out of order.
 
 - **Static table** — 99 entries per RFC 9204 Appendix A. Constant
   lookups; always safe to reference by index.
-- **Dynamic table** — bounded by `max_field_section_size` and
-  `qpack_max_table_capacity` negotiated via SETTINGS. The decoder
+- **Dynamic table** — its capacity is bounded by the peer’s
+  `QPACK_MAX_TABLE_CAPACITY` setting. The decoder
   maintains "known-received" indices via the
   QPACK_DECODER stream; the encoder blocks on insertions whose
   acknowledgement hasn't been observed.

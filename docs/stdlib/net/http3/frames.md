@@ -59,13 +59,18 @@ Registered identifiers:
 | ID | Name | Default | RFC |
 |---:|------|--------:|-----|
 | 0x01 | `QPACK_MAX_TABLE_CAPACITY` | 0 | RFC 9204 §5 |
-| 0x06 | `MAX_FIELD_SECTION_SIZE` | u64.MAX | RFC 9114 §7.2.4.1 |
+| 0x06 | `MAX_FIELD_SECTION_SIZE` | Unspecified | RFC 9114 §7.2.4.1 |
 | 0x07 | `QPACK_BLOCKED_STREAMS` | 0 | RFC 9204 §5 |
 | 0x08 | `ENABLE_CONNECT_PROTOCOL` | 0 (off) | RFC 9220 |
 | 0x33 | `H3_DATAGRAM` | 0 (off) | RFC 9297 |
 
-`core.net.h3.settings.H3Settings.defaults()` matches the spec
-defaults. `from_entries` / `to_entries` round-trips the wire form.
+`H3Settings.defaults()` omits identifier 0x06. To advertise a finite
+maximum uncompressed field-section size, call `with_field_section_limit(n)`.
+Zero is encoded explicitly. Values above 2⁶² − 1 return
+`H3Error.SettingOutOfRange` because they cannot fit in a QUIC variable-length
+integer. `field_section_limit()` returns `Maybe.None` when the peer omitted
+the setting and `Maybe.Some(n)` when it supplied a value.
+[RFC 9114 §4.2.2](https://www.rfc-editor.org/rfc/rfc9114#section-4.2.2)
 
 Byte-exact SETTINGS with `qpack_max_table_capacity=4`,
 `max_field_section_size=8`:
