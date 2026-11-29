@@ -114,8 +114,15 @@ Plus a per-primitive monad in `core/action/monads/`:
 | `monads/state.vr` | `StateM<S>` | thread state through enactment chains |
 | `monads/writer.vr` | `WriterM<W>` | accumulate a log over enactment chains |
 | `monads/reader.vr` | `ReaderM<R>` | thread environment through enactments |
+| `monads/nondeterm.vr` | `Nondeterm<A>` | enumerate finite alternatives in order |
 | `monads/io.vr` | `IoM` | runtime I/O effect |
 | `monads/either.vr` | `EitherM<E>` | failure-handling monad |
+
+`nondeterm_map(m, f)` calls `f` once per candidate and preserves their order.
+`nondeterm_bind(m, f)` concatenates the alternatives returned by each call in
+the same order. Empty alternatives contribute no values. Both functions infer
+the callable type from a named function or a closure. A reference returned
+from an input or a capture must outlive the result that stores it.
 
 ## 4. Ludics — interactive proof structure
 
