@@ -51,6 +51,40 @@ needs a specific error.
 See [the standard-library conversion table](/docs/stdlib/base#controlflowb-c-and-try)
 for the `Try` and `FromResidual` contracts.
 
+### Collecting and partitioning results
+
+`collect_results` returns the successful values in order and stops as soon
+as it sees an error. `partition_results` consumes the whole input and keeps
+the original order within each of its two output lists.
+
+```verum
+mount core.base.iterator.IntoIterator;
+mount core.base.result.{Result, collect_results, partition_results};
+mount core.collections.list.List;
+
+fn main() {
+    let batch: List<Result<Int, Text>> = [Result.Ok(1), Result.Err("late")];
+    match collect_results(batch.into_iter()) {
+        Result.Err(message) => assert(message == "late"),
+        Result.Ok(_) => panic("expected an error"),
+    }
+
+    let items: List<Result<Int, Text>> = [Result.Ok(3), Result.Err("bad"), Result.Ok(5)];
+    let (values, errors) = partition_results(items.into_iter());
+    assert(values.len() == 2 && values[0] == 3 && values[1] == 5);
+    assert(errors.len() == 1 && errors[0] == "bad");
+}
+```
+
+Custom lazy sources implement `core.base.iterator.ConsumingIterator`.
+Declare its `Item` as `Result<T, E>`. Each call to
+`into_next(self) -> Maybe<(Self.Item, Self)>` consumes the current cursor.
+Return `Maybe.Some((item, next_cursor))` for an item and `Maybe.None` at
+the end. This lets a collector retain each item while it advances or drops
+the rest of the cursor. A returned reference must have a referent that
+outlives the consumed cursor. The optional `remaining_lower_bound` method
+provides a capacity hint and defaults to zero.
+
 ## `throws`
 
 Some functions declare a typed error boundary:
