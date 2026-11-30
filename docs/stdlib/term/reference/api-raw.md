@@ -53,45 +53,32 @@ implement RawTerminal {
     fn set_cursor_shape(&mut self, shape: CursorShape) -> IoResult<()>
     fn set_cursor_visible(&mut self, visible: Bool) -> IoResult<()>
 }
-
-// Cursor movement, clearing and synchronised update are on the OTHER
-// protocol — `EscapeWriter` (`core/term/raw/escape.vr:44`, extends
-// Write) — not on `RawTerminal`.
-implement EscapeWriter {
-    fn write_csi(&mut self, params: &[Int], final_byte: Byte) -> IoResult<()>
-    fn write_osc(&mut self, code: Int, data: &Text) -> IoResult<()>
-    fn write_dcs(&mut self, data: &Text) -> IoResult<()>
-    fn move_to(&mut self, col: Int, row: Int) -> IoResult<()>
-    fn clear(&mut self, mode: ClearMode) -> IoResult<()>
-    fn begin_sync(&mut self) -> IoResult<()>
-    fn end_sync(&mut self) -> IoResult<()>
-}
 ```
 
 ## `PosixTerminal`
 
 ```verum
-PosixTerminal.stdin()  -> IoResult<PosixTerminal>
-PosixTerminal.stdout() -> IoResult<PosixTerminal>
+PosixTerminal.new()                 -> IoResult<PosixTerminal>
+PosixTerminal.from_fd(fd: FileDesc) -> IoResult<PosixTerminal>
 
 implement RawTerminal for PosixTerminal { /* ... */ }
 ```
 
 ## `EscapeWriter`
 
-Low-level helpers for writing CSI / OSC / DCS / SS3 sequences. Most code
-should not need to talk at this level; use `RawTerminal` methods.
+Use `write_sequence` for a complete UTF-8 control sequence. Use the typed
+methods for CSI parameters or OSC and DCS payloads. Each call passes
+ownership to the backend, which may buffer the data. The inherited
+`Write.write_all` accepts a borrowed byte slice.
 
 ```verum
-public type EscapeWriter is protocol {
-    fn write_all(&mut self, data: &[Byte]) -> IoResult<()>;
-    fn write_csi(&mut self, params: &[Int], final_byte: Byte) -> IoResult<()>;
-    fn write_osc(&mut self, code: Int, payload: &Text) -> IoResult<()>;
-    fn write_dcs(&mut self, data: &Text) -> IoResult<()>;
-    fn write_ss3(&mut self, code: Byte) -> IoResult<()>;
-    fn flush(&mut self) -> IoResult<()>;
-
-    fn move_to(&mut self, x: Int, y: Int) -> IoResult<()>;
+public type EscapeWriter is protocol extends Write {
+    fn write_sequence(&mut self, sequence: Text) -> IoResult<()>;
+    fn write_csi(&mut self, params: List<Int>, final_byte: Byte) -> IoResult<()>;
+    fn write_osc(&mut self, code: Int, data: Text) -> IoResult<()>;
+    fn write_dcs(&mut self, data: Text) -> IoResult<()>;
+    fn move_to(&mut self, col: Int, row: Int) -> IoResult<()>;
+    fn clear(&mut self, mode: ClearMode) -> IoResult<()>;
     fn begin_sync(&mut self) -> IoResult<()>;
     fn end_sync(&mut self) -> IoResult<()>;
 };

@@ -115,7 +115,7 @@ public fn create_graphics_renderer(
 `create_graphics_renderer` auto-selects:
 
 1. **Kitty graphics protocol** (base64 APC, preferred)
-2. **Sixel** (DCS, Rgb24)
+2. **Sixel** accepts RGB24 pixels. Other formats return `IoErrorKind.Unsupported` before the renderer writes a control sequence.
 3. **iTerm2 inline images** (OSC 1337)
 4. **Braille fallback** (U+2800..U+28FF, works everywhere)
 

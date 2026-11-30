@@ -72,25 +72,19 @@ t.set_bracketed_paste(enable: Bool) -> IoResult<()>
 t.set_cursor_visible(visible: Bool) -> IoResult<()>
 t.set_cursor_shape(shape: CursorShape) -> IoResult<()>
 
-// `EscapeWriter` is also a PROTOCOL (`core/term/raw/escape.vr:44`,
-// extends Write), and it is where cursor movement and clearing live —
-// not on RawTerminal.
-ew.write_csi(params: &[Int], final_byte: Byte) -> IoResult<()>
-ew.write_osc(code: Int, data: &Text)           -> IoResult<()>
-ew.write_dcs(data: &Text)                      -> IoResult<()>
+// EscapeWriter extends Write and handles cursor movement and control sequences.
+ew.write_sequence(sequence: Text)              -> IoResult<()>
+ew.write_csi(params: List<Int>, final_byte: Byte) -> IoResult<()>
+ew.write_osc(code: Int, data: Text)            -> IoResult<()>
+ew.write_dcs(data: Text)                       -> IoResult<()>
 ew.move_to(col: Int, row: Int)                 -> IoResult<()>
 ew.clear(mode: ClearMode)                      -> IoResult<()>
 ew.begin_sync()                                 ew.end_sync()
 ```
 
-:::caution Styling is not on `EscapeWriter`
-
-`ew.style()`, `ew.fg()`, `ew.bg()`, `ew.reset()` and `ew.write_cell()`
-do not exist. The protocol emits escape sequences —
-`write_csi` / `write_osc` / `write_dcs` — and styling is composed at
-Layer 3 through `Style` and the render `Buffer`.
-
-:::
+The writer takes ownership of a complete sequence, the CSI parameter list, or
+the OSC and DCS payload. A backend can buffer these values after the call.
+Use `Style` and the render `Buffer` to compose styles at Layer 3.
 
 Use Layer 0 when you need raw control or are targeting environments
 higher layers don't support.
