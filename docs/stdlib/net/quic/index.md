@@ -116,6 +116,18 @@ Three design commitments shape every layer:
    connection's scope; cancellation of the connection cancels all
    three atomically.
 
+### Receiving streams and rotating connection IDs
+
+`RecvStream.read()` returns the contiguous prefix starting at the next
+unread byte and a flag indicating that it reached the final size. A gap
+leaves later bytes buffered. Overlapping and repeated fragments deliver
+each byte once, including when a new fragment joins two buffered runs.
+
+`CidPool.on_new_connection_id(...)` checks the active limit after
+accounting for the proposed retirements. A successful admission returns
+the sequences to retire. A rejected admission preserves the active IDs
+and the retirement watermark.
+
 ## Refinement contracts
 
 Ten invariants (V1–V10) drive the QUIC protocol-correctness
