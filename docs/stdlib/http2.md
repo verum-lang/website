@@ -30,7 +30,7 @@ transparent proxy is assembled.
 | `core.net.http2.settings` | `Settings`, `SettingId`, RFC §6.5.2 defaults, bounds-checking `apply` |
 | `core.net.http2.huffman` | RFC 7541 §B canonical Huffman table (`@intrinsic`-backed) |
 | `core.net.http2.static_table` | 61-entry HPACK static table (RFC 7541 §A) |
-| `core.net.http2.hpack` | `HpackEncoder`, `HpackDecoder`, `HeaderField`, `DynamicTable`, `HpackError` |
+| `core.net.http2.hpack` | `HpackEncoder`, `HpackDecoder`, `HeaderField`, `Http2DynamicTable`, `HpackError` |
 | `core.net.http2.stream` | `StreamFsm`, `StreamState`, `StreamEvent`, `StreamTransitionError` |
 
 ## Connection preface
@@ -176,32 +176,24 @@ HPACK encodes a sequence of header fields as *representations*:
 
 ### Encoder / decoder pair
 
+Keep an encoder and decoder for each direction of a connection. Here the first literal enters the dynamic table. The second uses the never-indexed representation.
+
 ```verum
-mount core.net.http2.{HpackEncoder, HpackDecoder, HeaderField};
+mount core.net.http2.hpack.{HeaderField, HpackEncoder, HpackDecoder, HpackError};
 
-// One encoder per outbound direction; maintains dynamic table state.
-let mut enc = HpackEncoder.new();
-let mut headers: List<HeaderField> = List.new();
-headers.push(HeaderField.new(":method".into(), "GET".into()));
-headers.push(HeaderField.new(":scheme".into(), "https".into()));
-headers.push(HeaderField.new(":path".into(), "/api/v1".into()));
-headers.push(HeaderField.new(":authority".into(), "example.com".into()));
-headers.push(HeaderField.new("accept".into(), "application/json".into()));
-
-let mut block: List<Byte> = List.new();
-enc.encode(&headers, &mut block);
-
-// Never-indexed literals — §7.1 recommends this for Authorization /
-// Cookie to mitigate CRIME-class timing attacks against shared caches.
-enc.encode_never_indexed(
-    &HeaderField.new("authorization".into(), "Bearer t0ken".into()),
-    &mut block,
-);
-
-// One decoder per inbound direction.
-let mut dec = HpackDecoder.new();
-let parsed: List<HeaderField> = dec.decode(&block)?;
+fn encode_and_read() -> Result<List<HeaderField>, HpackError> {
+    let mut enc = HpackEncoder.new();
+    let mut headers: List<HeaderField> = List.new();
+    headers.push(HeaderField.new("x-key", "second"));
+    let mut block: List<Byte> = List.new();
+    enc.encode(&headers, &mut block);
+    enc.encode_never_indexed(&HeaderField.new("x-another", "third"), &mut block);
+    let mut dec = HpackDecoder.new();
+    dec.decode(block.as_slice())
+}
 ```
+
+The decoder returns fields in wire order. Each field’s `name()` and `value()` borrow its text. Invalid indices produce `HpackError.InvalidIndex`.
 
 ### Dynamic table sizing
 
@@ -211,18 +203,17 @@ decoder resizes immediately (§6.3). The encoder can schedule a resize
 via `schedule_resize(new_max)` — the next `encode` call emits a §6.3
 update representation ahead of the header block.
 
-Per-entry size is `name_len + value_len + 32` (§4.1). Entries that
-would individually exceed `max_size` are silently dropped rather than
-evicting the entire table; callers MUST still emit the header literal
-uncompressed.
+Each entry costs the byte lengths of its name and value plus 32 bytes.
+An insertion larger than the maximum clears the dynamic table. The oversized
+field still appears in the decoded header list.
 
 ## Static table (RFC 7541 §A)
 
-61 entries covering common request / response fields
-(`:method GET`, `:status 200`, `content-type`, `cache-control`, …).
-Lookups in `core.net.http2.static_table` are O(1) by index and return
-`Maybe<(Text, Text)>`. The table is frozen; new entries only arrive
-in the dynamic table.
+`core.net.http2.static_table.entry(index)` returns `Maybe<HpackStaticEntry>`.
+Indices 1 through 61 select entries from `:authority` through
+`www-authenticate`. Any other index yields `Maybe.None`. Both `name()` and
+`value()` borrow static text. In a combined lookup with `Http2DynamicTable.lookup`,
+index 62 selects the newest dynamic entry.
 
 ## Stream state machine (RFC 7540 §5.1)
 
