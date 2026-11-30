@@ -108,10 +108,14 @@ public type UpstreamEntry is {
 | `Random` | Skewed load; avoids coordination cost and thundering-herd on a "next" counter |
 | `WeightedLeastConn` | Mixed capacity; picks `argmin(in_flight / weight)` — Envoy / HAProxy default |
 
-Every policy returns `Maybe<Upstream>` — `None` surfaces as
-`WeftError.Overloaded` when every upstream is unhealthy. Maglev and
-power-of-two-choices variants arrive alongside consistent hashing in
-a Phase-3 follow-up.
+`LbPool.pick(request_salt)` returns the selected entry index as `Maybe<Int>`.
+An empty pool or a pool with no healthy entries returns `Maybe.None`.
+`entry(index)` borrows the corresponding entry and returns `Maybe.None` for
+a negative or out-of-range index. Call `mark_acquire()` when assigning the
+request and `mark_release()` when it finishes. Weighted least connections
+treats weights below one as one. In the interpreter, marking an entry updates
+the next selection. Building this pool for native macOS can fail while
+specializing the shared atomic counters in its constructor.
 
 ## Circuit breaker (RFC-shaped three-state)
 

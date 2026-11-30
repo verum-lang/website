@@ -57,6 +57,10 @@ Choose the accessor according to the input your handler needs:
 - `body_text` replaces invalid UTF-8. The `body` field and `body_bytes`
   retain the bytes, including binary data.
 
+`to_http_request(url)` uses the supplied destination URL and copies the
+method, all headers in insertion order, and any non-empty binary body.
+An empty Weft body produces an HTTP request with an absent body.
+
 ## `Handler` — protocol implementing `Service`
 
 ```verum

@@ -28,53 +28,21 @@ CANCEL_PUSH(id) ───────►                          ← reject out
 
 ## PushEmitter (RFC 9114 §4.6)
 
-Server-side tracker for push budget + outstanding / cancelled pushes:
+`PushEmitter.new()` starts without a client grant. `reserve(headers)` returns
+`PushError.BudgetExhausted` until the peer advertises a maximum push ID.
+`grant(0)` permits exactly one reservation, for ID 0. Higher limits include
+the advertised ID. Repeating a grant or passing a lower value preserves the
+highest limit received.
 
-```verum
-public type PushEmitter is {
-    limit_inclusive:    UInt64,       // MAX_PUSH_ID, INCLUSIVE
-    next_push_id:       UInt64,
-    cancelled:          List<UInt64>,
-    client_goneaway_at: Maybe<UInt64>,
-};
-```
+A successful reservation exposes its ID through `id()`. Pass its `into_frame()`
+result to `encode_frame` to write a PUSH_PROMISE on the request stream. The
+frame carries the same ID and the QPACK header bytes supplied to `reserve`.
+The interpreter encodes these frames. On macOS, a native call to `encode_frame`
+can terminate the program with exit code 1, including for a one-byte DATA frame.
 
-Public API:
-
-```verum
-implement PushEmitter {
-    public fn new() -> PushEmitter;
-    public fn on_peer_max_push_id(&mut self, id: UInt64);
-    public fn on_peer_cancel_push(&mut self, id: UInt64);
-    public fn on_peer_goaway(&mut self, cap: UInt64);
-
-    public fn allocate(&mut self) -> Result<UInt64, PushError>;
-    public fn mark_completed(&mut self, id: UInt64);
-}
-
-public type PushError is
-    | BudgetExhausted { requested: UInt64, limit: UInt64 }
-    | AlreadyCancelled(UInt64)
-    | ClientGoneAway;
-```
-
-Rules:
-
-- The budget is `limit_inclusive`, so `allocate` fails with
-  `BudgetExhausted { requested, limit }` when `next_push_id >
-  limit_inclusive` — the id EQUAL to the limit is still usable, which is
-  the off-by-one RFC 9114 puts in the frame's name.
-- The error arms carry their subject: `BudgetExhausted` reports both
-  numbers and `AlreadyCancelled` names the id, so a caller logs the
-  failure without re-reading the emitter.
-- There is no `outstanding` set. The emitter tracks the next id, the
-  cancelled ids and the GOAWAY watermark; a completed push leaves no
-  entry behind.
-- Client `MAX_PUSH_ID(n)` MUST be non-decreasing; emitter clamps
-  incoming updates to their max.
-- Client `CANCEL_PUSH(id)` moves `id` to `cancelled`; any subsequent
-  data for that push is dropped.
-- Inbound `GOAWAY(cap)` — server stops allocating push_ids above `cap`.
+When a client cancels an ID, pass it to `mark_cancelled(id)` and consult
+`is_cancelled(id)` before sending more data. `mark_client_goneaway(cap)`
+rejects subsequent reservations at or above `cap`.
 
 ## PUSH_PROMISE frame (§7.2.5)
 
@@ -112,8 +80,8 @@ MAX_PUSH_ID Frame {
 }
 ```
 
-Client uses this to raise the ceiling. The server MUST NOT emit
-`PUSH_PROMISE` with `push_id ≥ max_push_id`.
+A client raises the ceiling by sending MAX_PUSH_ID. The server may use IDs
+up to and including the advertised maximum.
 
 ## CANCEL_PUSH frame (§7.2.3)
 
@@ -131,9 +99,8 @@ opened the stream, it resets with `H3_REQUEST_CANCELLED`.
 
 ## Configuration
 
-Clients opt out of push entirely by never sending `MAX_PUSH_ID` —
-default `max_push_id = 0` means "no pushes allowed". Servers check
-the budget before each `allocate` and simply skip the push if denied.
+A client can leave server push disabled by omitting MAX_PUSH_ID. A server
+can skip a denied reservation and continue serving the original request.
 
 ## References
 

@@ -12,18 +12,9 @@ to HTTP/2 (RFC 9113 §5.3.2) and HTTP/3 (this module).
 
 ## Typed priority
 
-```verum
-public type H3Priority is {
-    urgency:     UInt8,         // 0..=7; 0 = highest priority
-    incremental: Bool,          // deliver progressively or contiguous
-};
-```
-
-Defaults (§4.1):
-
-- `urgency = 3` (DEFAULT_URGENCY)
-- `incremental = false`
-- `urgency` is clamped on construction to `[0, MAX_URGENCY=7]`.
+`H3Priority.default()` returns urgency 3 with incremental delivery disabled.
+`H3Priority.new(urgency, incremental)` clamps urgency to 7, with 0 the
+highest priority. Use `urgency()` and `is_incremental()` to read the values.
 
 ## Priority header (§4)
 
@@ -41,17 +32,19 @@ Parser:
 ```verum
 mount core.net.h3.priority.{H3Priority, parse_header, encode_header};
 
-let p = parse_header(f"u=0, i").unwrap();
-assert(p.urgency == 0);
-assert(p.incremental == true);
+let p = parse_header("u=0, i".as_bytes()).unwrap();
+assert(p.urgency() == 0_u8);
+assert(p.is_incremental());
 
-let hdr_value = encode_header(&p);       // produces the Structured-Header text
+let hdr_value = encode_header(&p);       // encoded header bytes
 ```
 
 Silent-tolerance rules (§4.2):
 
 - Unknown dictionary keys are ignored.
-- Out-of-range urgency values clamp to the nearest valid value.
+- `parse_header` rejects out-of-range urgency. Weft’s `PrioritySlot` uses its
+  default when parsing fails. Use `is_explicit()` to check whether a parsed
+  value was used and `into_h3_priority()` to obtain that value.
 - Missing keys fall back to defaults.
 
 See [`priority_rfc9218`](#references).

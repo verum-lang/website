@@ -30,43 +30,16 @@ validation. Treat the APIs below as contracts subject to those limits; see
 
 ## `ListenerConfig`
 
-```verum
-public type ListenerConfig is {
-    /// Soft cap on available connections. Sockets accepted while
-    /// at the cap are refused via the runner's overload hook.
-    max_concurrent_connections: Int,
+`ListenerConfig.default()` uses a 10,000-connection limit, default HTTP/1
+connection settings, a 30-second drain grace period and a per-IP limit of
+100. `max_connections()` reads the configured connection limit.
 
-    /// Per-connection config handed to `serve_http1`.
-    connection: ConnectionConfig,
-
-    /// Maximum milliseconds shutdown() will wait for available
-    /// connections to finish before forcibly dropping them.
-    /// 30s matches the Kubernetes default.
-    drain_grace_ms: Int,
-
-    /// Bind with SO_REUSEPORT — enables seamless blue/green handoff
-    /// at the OS level.
-    reuseport: Bool,
-};
-```
-
-Sensible defaults:
-
-```verum
-ListenerConfig {
-    max_concurrent_connections: 10_000,
-    connection: ConnectionConfig.default(),
-    drain_grace_ms: 30_000,
-    reuseport: false,
-}
-```
-
-Builder helpers:
-
-```verum
-public fn with_drain_grace_ms(self, ms: Int) -> ListenerConfig
-public fn with_reuseport(self, enabled: Bool) -> ListenerConfig
-```
+On a `WeftApp`, `with_max_connections(n)` sets that limit and
+`with_connection_config(cfg)` selects the per-connection settings. Each
+builder preserves the other setting. `listener_config()` borrows the
+resulting listener configuration. On `ListenerConfig`, `with_drain_grace_ms`,
+`with_reuseport` and `with_per_ip_max` configure graceful shutdown, port sharing
+and per-peer limits.
 
 ## `ConnectionRunner` — pluggable per-connection strategy
 
