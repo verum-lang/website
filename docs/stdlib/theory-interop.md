@@ -457,47 +457,41 @@ these same record types.
 
 ## MSFS coordinate (`coord.vr`)
 
-The Modular-Stratified-Foundation coordinate type. Every
-imported theory acquires a position in the MSFS lattice — a
-`(Foundation, ν, τ)` triple where `Foundation` names the
-meta-theoretic profile (ZFC / HoTT / Cubical / CIC / MLTT / Eff /
-custom), `ν` is the verification ladder ν-ordinal (see
-[gradual-verification](/docs/verification/gradual-verification)),
-and `τ` is the intensional / extensional axis.
+`coord_of(articulation)` returns an `MsfsCoord` containing its framework
+name, an ordinal ν and the Boolean τ. A true τ renders as intensional
+and a false τ renders as extensional. The framework name determines the
+coordinate. Two articulations with the same framework and different
+citations have the same coordinate.
 
-```verum
-public type Ordinal is { ... };
+| Framework | ν | τ |
+| --- | --- | --- |
+| `actic.raw` | 0 | extensional |
+| `petz_classification` | 2 | extensional |
+| `arnold_catastrophe` | 2 | intensional |
+| `owl2_fs` | 1 | intensional |
+| `lurie_htt` | ω | intensional |
+| `connes_reconstruction` | ω | extensional |
+| `baez_dolan` | ω + 1 | intensional |
+| `schreiber_dcct` | ω + 2 | intensional |
+| Any other framework name | 0 | intensional |
 
-public fn ord_zero() -> Ordinal;
-public fn ord_finite(n: Int) -> Ordinal;
-public fn ord_omega() -> Ordinal;
-public fn ord_omega_plus(k: Int) -> Ordinal;
-public fn ord_omega_times(n: Int) -> Ordinal;
-public fn ord_omega_times_plus(n: Int, k: Int) -> Ordinal;
-public fn ord_lt(a: Ordinal, b: Ordinal) -> Bool;
-public fn ord_eq(a: Ordinal, b: Ordinal) -> Bool;
-public fn ord_max(a: Ordinal, b: Ordinal) -> Ordinal;
-public fn ord_is_finite(o: Ordinal) -> Bool;
-```
+`Ordinal` stores an integer coefficient of ω and a finite offset.
+`ord_omega_times_plus(n, k)` constructs ω·n + k. `ord_lt` compares the
+coefficient first and then the offset. `theorem_coord` retains the framework
+names in input order and takes the greatest ordinal. Its τ is intensional
+when every input is intensional. An empty input has ordinal zero and an
+intensional τ.
 
-`Ordinal` encodes Cantor-normal-form ordinals below ε_0 — the
-range Verum's verification ladder occupies. Audit gates
-(`--coord`, `--coord-consistency`, `--no-coord`) consume the
-coord values to verify cross-cog and cross-theory consistency.
+`verdict_of(obstruction)` classifies the translation by its obstruction score.
+`verdict_admits` accepts the first four verdicts in the table.
 
-```verum
-public type TranslationVerdict is
-    | Faithful
-    | Approximating
-    | Refuted;
-
-public fn verdict_of(obstruction: Float) -> TranslationVerdict;
-public fn verdict_admits(v: TranslationVerdict) -> Bool;
-```
-
-`TranslationVerdict` classifies each cross-framework translation
-attempt; the audit chronicle archives the verdict per bridge
-edge.
+| Obstruction | `TranslationVerdict` |
+| --- | --- |
+| ≤ 0 | `Morita` |
+| Above 0 through 0.05 | `Strong` |
+| Above 0.05 through 0.20 | `Moderate` |
+| Above 0.20 through 0.50 | `Weak` |
+| Above 0.50 | `Untranslatable` |
 
 ---
 
