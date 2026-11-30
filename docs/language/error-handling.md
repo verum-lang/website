@@ -40,6 +40,10 @@ conversion. A record field, function argument or annotated local may
 supply an expected type for an expression; it does not change that
 return boundary.
 
+A callback bound such as `F: fn(Int) -> Result<Int, E>` supplies the
+closure's error type `E` from the selected call. A nested callback
+propagates `?` through its own result type.
+
 When the operand and return type use different error types,
 `Result<_, F>` propagates into `Result<_, E>` through `E.from(error)`
 with the bound `E: From<F>`. Propagating `Maybe.None` into a `Result`
