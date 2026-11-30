@@ -413,6 +413,20 @@ samples, it uses the number of rows at or below the earlier sample.
 [`glob_pattern_api`](#), [`regexp_fn_api`](#),
 [`iif_three_arg_fn`](#), [`format_fn`](#).
 
+### Constraint descriptors
+
+`core.database.sqlite.native.constraints.spec` defines the schema records
+for CHECK, NOT NULL, UNIQUE, PRIMARY KEY, FOREIGN KEY and generated columns.
+Their fields are public. Use `constraint_set_new()` to start with empty
+constraint lists and an absent primary key. A CHECK, NOT NULL, UNIQUE or
+PRIMARY KEY descriptor created by its constructor starts with `OcAbort`.
+Set its `on_conflict` field to select another policy.
+
+The `constraints.conflict` module parses the five ASCII policy names
+without regard to case. An unknown name yields `Maybe.None`.
+`decision_for` maps ABORT and FAIL to a statement error, IGNORE to a skipped
+row, REPLACE to replacement and ROLLBACK to a transaction rollback.
+
 ### ALTER TABLE operations
 
 `core.database.sqlite.native.alter` separates schema validation from execution.
