@@ -549,6 +549,15 @@ The `sqlite3_filename_*` accessors in `filename_api.engine` return owned text
 that remains usable after the handle goes out of scope.
 [SQLite URI filenames](https://www.sqlite.org/uri.html) · [Open targets](https://github.com/verum-lang/verum/blob/main/core/database/sqlite/native/open_v2/target.vr)
 
+`open_v2_flags_api.flags.access_for(bits)` recognizes the three SQLite access
+modes `SQLITE_OPEN_READONLY`, `SQLITE_OPEN_READWRITE`, and
+`SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE`. Other combinations of those
+three bits return `AmInvalid`. `open_v2.flags.is_valid` also rejects mutually
+exclusive mutex or cache options. An `OpenResult.OrOpened` exposes the
+`handle` and `target` fields. An `OpenResult.OrFailed` exposes the extended
+`code` and the `reason`. `result_extended_code` returns zero on success and
+the numeric extended code on failure. [SQLite opening flags](https://www.sqlite.org/c3ref/open.html)
+
 `database_file_object.registry.FileObjectRegistry` maps schema names to opaque
 file addresses supplied by the caller. Duplicate registration preserves the
 original address. Lookup returns an owned handle whose `file_ptr()` is zero for
