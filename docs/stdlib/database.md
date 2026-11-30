@@ -345,27 +345,25 @@ MySQL.
 ### Connection pools and release
 
 The synchronous `SqlitePool`, `PgPool` and `MysqlPool` wrappers use
-`core.database.common.pool_impl.ConnectionPool<C>`. Their `acquire` methods
-return `PooledConnection<C>`, whose declaration has no `affine`, `linear` or
-`@must_consume` modifier. Its effective aggregate usage discipline depends
-on its component types; that discipline does not establish cleanup.
+`core.database.common.pool_impl.ConnectionPool<C>`. A successful `acquire`
+returns an affine `PooledConnection<C>` with a fresh checkout ID. Its
+connection and arena travel together. Returning a healthy checkout makes
+the same connection available for reuse, including changes made through
+`conn_mut()`.
 
-Callers must explicitly choose a release path after handling the operation's
-result, including ordinary error returns:
+Both release methods consume the checkout. Choose its disposition on each
+return path, including errors.
 
 | Call | Behavior after acquiring the pool lock | Limits |
 |---|---|---|
 | `release_healthy()` | Resets the connection arena, requeues the connection and arena, decrements the checkout count, then notifies a waiter. | The caller supplies the healthy verdict; this call does not perform a health check. |
 | `release_discard(reason)` | Destroys the arena, relinquishes the connection value, decrements the checkout count, then notifies a waiter. | There is no explicit vendor close call; discarding the value does not prove that its underlying resources were closed. |
 
-Both methods return `()`. If the pool lock is poisoned, the release route
-returns before updating the queue or checkout count, without reporting that
-failure. `PooledConnection` has no `Drop` implementation that returns an
-abandoned checkout. Do not depend on scope exit, panic or cancellation to
-return a connection automatically. Before `drain`, callers must stop new
-acquisitions themselves: the pool has no shutdown-state flag. Drain waits
-for outstanding checkouts, destroys idle arenas and replaces the idle lists;
-it does not explicitly close each vendor connection.
+Both methods return `()`. A poisoned lock prevents the queue and counters
+from being updated. Scope exit, panic and cancellation can leave a checkout
+outstanding. Stop new acquisitions before calling `drain`. It waits for
+outstanding checkouts up to the deadline and destroys the arenas of idle
+connections. Vendor connection cleanup depends on the connection type.
 
 `core.database.common.pool.PoolHandle<C>` is a separate, affine protocol
 representation. It provides a constructor and accessors, but no `release`,
