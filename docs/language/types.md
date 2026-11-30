@@ -219,6 +219,11 @@ let ys: &[Int]       = &xs[..];                // slice (length-carrying referen
 `[T; N]` is a **fixed-size** type: `N` is part of it, so `xs.len()` is a
 compile-time constant and cannot change under a binding.
 
+A fixed array can call methods declared on slices. For example,
+`mac.finalize().to_list()` evaluates a fixed-array digest once and copies
+its bytes into the list. A shared receiver can read the original array.
+A mutable slice method requires a writable array or a fresh array value.
+
 A parameter of type `[T; _]` leaves the length unspecified and retains the
 element type `T`. With `pairs: &[(Int, Bool); _]`, a `for pair in pairs`
 loop reads an `Int` from `pair.0` and a `Bool` from `pair.1`.

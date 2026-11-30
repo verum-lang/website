@@ -150,6 +150,12 @@ verify_data  = HMAC-Hash(finished_key, Transcript-Hash(everything so far))
 Finished handshake message is exactly `verify_data` with no framing
 beyond the standard 4-byte handshake wrapper.
 
+Both handshake state machines check that the MAC has the negotiated hash
+length and compare its bytes in constant time. After a valid client Finished,
+the server state machine and its completion output share the negotiated
+session. The output retains the client and server application traffic
+secrets after the state machine is released.
+
 See [`finished_mac`](#references) and [`finished_encode_kat`](#references).
 
 ## CertificateVerify (§4.4.3)
