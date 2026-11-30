@@ -80,6 +80,20 @@ and `next_down` return the adjacent representable value in the chosen
 direction. `ulp_distance` counts representable steps, treats both
 signed zeros as equal and returns `UInt64.MAX` if either input is NaN.
 
+The intrinsic `core.intrinsics.conversion.f64_from_bits` reinterprets a
+`UInt64` as binary64. Native bitcasts and serialized float constants
+preserve all 64 bits, including NaN payloads.
+
+Interpreter registers preserve every finite value, infinity and signalling
+NaN. For a quiet NaN, the sign and the low 48 fraction bits always survive.
+The upper three payload bits (fraction bits 50 through 48) determine which
+quiet NaNs fit exactly. A positive quiet NaN fits when these bits are zero.
+A negative quiet NaN fits for values zero through six. For either remaining
+case, an explicit bitcast or a float constant load reports the register
+limit. Arithmetic results, floats imported from a script or foreign call, and
+floats read from packed storage may already have these three bits cleared
+when `f64_to_bits` observes the value.
+
 ### `math.ieee754_deterministic`
 
 :::caution Declared and publicly mountable — every call traps
