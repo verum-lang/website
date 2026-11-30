@@ -124,6 +124,14 @@ the same order. Empty alternatives contribute no values. Both functions infer
 the callable type from a named function or a closure. A reference returned
 from an input or a capture must outlive the result that stores it.
 
+`nondeterm_strength` and `prob_strength` borrow their shared input and call
+its `Clone` implementation for each alternative. The alternatives retain
+their order and each probability keeps its weight. If a clone contains a
+reference to its source, keep the source alive while using the result.
+`prob_bind` multiplies each outer weight by the weight of the corresponding
+inner outcome. `writer_bind` combines the earlier output with the callback
+output in that order.
+
 ## 4. Ludics — interactive proof structure
 
 `core.action` ships a **ludics** layer (Girard's interaction-based
