@@ -44,6 +44,11 @@ A callback bound such as `F: fn(Int) -> Result<Int, E>` supplies the
 closure's error type `E` from the selected call. A nested callback
 propagates `?` through its own result type.
 
+A named generic function can also supply the recovery operation. Given
+`value: Result<T, ParseError>`, passing `recover<X>(ParseError) -> Result<X, FrameError>`
+to `value.or_else(recover)` selects `X = T` and produces `Result<T, FrameError>`.
+Each type parameter of the named function must be determined by the call.
+
 When the operand and return type use different error types,
 `Result<_, F>` propagates into `Result<_, E>` through `E.from(error)`
 with the bound `E: From<F>`. Propagating `Maybe.None` into a `Result`
