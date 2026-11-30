@@ -16,14 +16,17 @@ Source: `core/net/weft/error.vr`.
 ```verum
 public type IntoResponse is protocol {
     fn into_response(self) -> Response;
+    fn into_route_result(self) -> Result<Response, WeftError> {
+        Result.Ok(self.into_response())
+    }
 };
 ```
 
-Any `Service.Error` in Weft must implement `IntoResponse`. If a
-handler returns `Err`, the framework calls `into_response` on the
-error and ships the resulting `Response` to the client. There is
-no path through Weft where an error becomes a connection abort,
-a 500 with a leaked stack trace, or a hung request.
+Each handler's associated error implements `IntoResponse`. At the route
+boundary, the default `into_route_result` returns its rendered response.
+`WeftError` overrides that method to return the original classified error.
+A caller can therefore distinguish a handler timeout from an application
+response with status 409 or 422.
 
 Built-in impls cover the common cases:
 

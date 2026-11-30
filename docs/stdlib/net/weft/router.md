@@ -6,9 +6,7 @@ description: O(k) path matching on a radix tree. Static / param / wildcard segme
 
 # `core.net.weft.router`
 
-The router is a radix-tree dispatcher that turns `(method, path)`
-to handler lookups into a constant-time tree walk — the cost depends
-on the path's depth, not on how many routes are registered. It
+The router matches each request by HTTP method and path segment. It
 implements `Handler` itself, so a Router can be composed
 inside another Router via `.nest()`, can be wrapped in `.layer()`,
 and can serve as the root `WeftApp` handler.
@@ -62,9 +60,17 @@ The five method shortcuts are sugar over
 `.route(pattern, Method.X, handler)`. For `PUT`-with-conditional
 or `OPTIONS` handling, use `.route` directly.
 
-When the path matches but the method does not, the router responds
-`405 Method Not Allowed` — translated from `WeftError.MethodNotAllowed`
-through the `IntoResponse` chain.
+Registering a handler for an existing method and path replaces that entry.
+A request whose method has no entry continues to nested routers and the
+configured fallback. Without a match or fallback, dispatch returns
+`WeftError.RouteNotFound`.
+
+A handler can return its own error type implementing `IntoResponse`.
+By default the router returns the response produced by that implementation,
+including its status and body. A handler that returns `WeftError.Timeout`
+preserves the error for the dispatch caller. On macOS, a native program
+that registers and dispatches multiple such handlers can terminate with a
+segmentation fault. The interpreter returns the individual responses.
 
 ## Nesting — `.nest()`
 
@@ -160,11 +166,12 @@ let app = ServiceBuilder.new(routes)
 
 ```verum
 public fn match_request(&self, req: &mut WeftRequest)
-    -> Maybe<&Heap<dyn Handler>>
+    -> Maybe<&RouteHandler>
 ```
 
-For tools (LSP, route-introspection) that need to find the matching
-handler without dispatching. Populates `req.path_params` on match.
+A successful match populates `req.path_params` and borrows the registered
+`RouteHandler` from the router. Its `Handler.handle` method returns
+`Result<Response, WeftError>`.
 
 ## Refinement-typed routes
 
