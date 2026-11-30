@@ -812,6 +812,11 @@ into a new deque and inserts one clone of the separator between each pair.
 A clone can retain a reference to its source, so the borrowed exemplar must
 outlive any such reference in the result.
 
+`q.fold(seed, step)` visits elements from front to back. Each call to `step`
+takes the previous accumulator by value and borrows the current element.
+An empty deque returns the seed. References carried by the seed, borrowed
+from an element or captured by the callback retain their original lifetimes.
+
 `q.is_sorted()` compares adjacent elements in logical order. The comparison
 function passed to `is_sorted_by` and the key function passed to
 `is_sorted_by_key` borrow the original elements. These operations also work
