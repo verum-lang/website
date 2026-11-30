@@ -123,6 +123,8 @@ aborts with `TlsError.ProtocolVersion`. See
 A single running hash accumulates every handshake message byte from
 `ClientHello1` through the current point. `Transcript.snapshot()` returns
 an owned `List<Byte>` of 32 bytes for SHA-256 or 48 bytes for SHA-384.
+The cipher suite's `HashKind` implements `Clone`. Cloning the selector
+preserves the algorithm for use in the transcript and the key schedule.
 Callers can keep or modify a snapshot while the transcript accepts
 more messages. HelloRetryRequest reseeds the transcript with a synthetic
 `message_hash` record.
