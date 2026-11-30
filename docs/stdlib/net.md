@@ -15,6 +15,11 @@ method returns the host from its authority. For a URL such as
 `https://user@example.org:443/path`, the returned host is `example.org`.
 A URL without an authority returns `None`. Mount `Url` from `core.net` for the general URL type and `HttpUrl` for the HTTP client's URL type.
 
+An HTTP transport implementing `core.net.http.HttpClient` can consume the
+request with `request.into_parts()`. The tuple contains the method, URL, HTTP
+version, headers and optional owned body. `None` and an explicitly supplied
+empty body remain distinguishable.
+
 ## DNS records
 
 `core.net.dns.DnsRecord.record_type()` returns an owned `Text` containing
