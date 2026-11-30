@@ -345,6 +345,20 @@ free list has room, the next request can reuse that arena. Acquiring while
 the list is empty creates another arena and increments `bursts_total()`.
 The pool destroys excess arenas as their leases return.
 
+#### Fixed buffer leases
+
+`BufferPool` owns one fixed, zero-initialized byte allocation. Its configured
+slot count must be positive, each slot must hold at least 4096 bytes, and the
+total size must fit in `Int`. `acquire()` returns `Maybe.None` once all slots
+are leased. Dropping a handle makes its slot available again.
+
+`BufferHandle.slot()` gives the byte offset and length in the allocation.
+`write_at(data)` writes from the beginning of that slot and returns the
+number of bytes copied, up to the slot length. `build_iovecs()` returns one
+descriptor per slot in ascending offset order. Keep the pool alive until I/O
+using those descriptors has completed. On Linux, unregister fixed buffers
+from the same driver before releasing the pool.
+
 ### 4. Supervision tree as the root architecture
 
 `core.runtime.supervisor` ships full OTP strategies (OneForOne /
