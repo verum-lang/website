@@ -540,6 +540,22 @@ prepare-step-finalize cycle.
 (`CommitHook` / `RollbackHook` / `UpdateHook` / `PreUpdateHook` /
 `AuthorizerHook` / `BusyHandler` / `ProgressHandler` / `TraceHook`).
 
+The `open_v2.target.parse_target(filename, uri_enabled)` catalog classifies
+an empty name as temporary and the exact name `:memory:` as in-memory. With
+URI handling enabled, a lowercase `file:` prefix selects a URI. The returned
+target retains its original UTF-8 text, including escapes and query parameters.
+`filename_api.filename.new_handle(path)` builds conventional sidecar names.
+The `sqlite3_filename_*` accessors in `filename_api.engine` return owned text
+that remains usable after the handle goes out of scope.
+[SQLite URI filenames](https://www.sqlite.org/uri.html) · [Open targets](https://github.com/verum-lang/verum/blob/main/core/database/sqlite/native/open_v2/target.vr)
+
+`database_file_object.registry.FileObjectRegistry` maps schema names to opaque
+file addresses supplied by the caller. Duplicate registration preserves the
+original address. Lookup returns an owned handle whose `file_ptr()` is zero for
+an unknown schema or a registered zero address. Removing a registration leaves
+previously returned handle values intact. The VFS controls the lifetime of the
+underlying file object. [File object registry](https://github.com/verum-lang/verum/blob/main/core/database/sqlite/native/database_file_object/registry.vr)
+
 The standalone `bind_blob_v2.engine` and `bind_text_v2.engine` track the
 specification registered at each one-based parameter slot. In both engines,
 `bound_size(index)` returns `Some(0)` for a bound zero-length value and
