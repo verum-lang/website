@@ -1314,16 +1314,21 @@ Helper builders:
 
 ## `error` — backtraces and chains
 
+A `StackFrame` exposes its function name, file name, line and column. Read the
+frames of a `Backtrace` through `frames()` in order from innermost to outermost.
+
 ```verum
-type StackFrame is { function: Text, file: Text, line: Int, column: Int };
-type Backtrace  is { frames: List<StackFrame> };
+let frame = StackFrame.new("parse", "config.vr", 7, 3);
+assert_eq(frame.function, "parse");
+assert_eq(frame.line, 7);
 ```
 
-| | |
+| Method | Result |
 |---|---|
-| `Backtrace.capture() -> Backtrace` | current stack (best-effort) |
-| `Backtrace.from_frames(frames) -> Backtrace` | |
-| `bt.frames()`, `bt.is_empty()`, `bt.len()` | |
+| `Backtrace.capture()` | Captures the current VBC call stack in the interpreter. Native code returns an empty trace. |
+| `Backtrace.from_frames(frames)` | Retains the supplied frames in order. |
+| `bt.frames()` | Borrows the list of frames. |
+| `bt.is_empty()`, `bt.len()` | Report whether the list is empty and how many frames it contains. |
 
 ### `ErrorProtocol`
 
@@ -1336,9 +1341,11 @@ type ErrorProtocol is protocol extends ErrorSource {
 
 ### Chain rendering
 
-```verum
-format_error_chain(&error) -> Text   // walks .source() and prints all
-```
+`format_error_chain(&error)` returns the first description followed by one
+line beginning with `caused by: ` for each source. `ErrorChain.new(&error)`
+yields the same descriptions in order. Use `next()` inside a loop to consume
+the chain. The checker can reject successive calls written as separate
+statements when it loses track of the stored reference.
 
 ```verum
 match result {
