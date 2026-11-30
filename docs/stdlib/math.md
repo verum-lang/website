@@ -49,18 +49,36 @@ Layer 0  Foundation                             ieee754/ integers/ bits/ checked
 
 ### `math.ieee754`
 
+The decomposition functions return records with three public fields. `sign`
+is true for a negative sign bit. `exponent` is the unsigned biased exponent
+field. `mantissa` contains the stored fraction bits. The corresponding
+composition function accepts the record type shown below.
+
+| Format | Decompose | Record | Compose |
+| --- | --- | --- | --- |
+| Binary64 | `f64_decompose(x: Float)` | `F64Bits { sign: Bool, exponent: UInt16, mantissa: UInt64 }` | `f64_compose(bits: F64Bits) -> Float` |
+| Binary32 | `f32_decompose(x: Float32)` | `F32Bits { sign: Bool, exponent: UInt8, mantissa: UInt32 }` | `f32_compose(bits: F32Bits) -> Float32` |
+
 ```verum
-type FpCategory is NaN | Infinite | Zero | Subnormal | Normal;
+mount core.math.ieee754.{F64Bits, f64_compose, f64_decompose};
 
-f64_decompose(f: Float64) -> (sign: Bool, exp: Int, mantissa: UInt64)
-f32_decompose(f: Float32) -> (Bool, Int, UInt32)
-f64_compose(sign, exp, mantissa) -> Float64
-f32_compose(sign, exp, mantissa) -> Float32
+fn main() {
+    let bits = f64_decompose(-1.5);
+    assert(bits.sign);
+    assert_eq(bits.exponent, 1023);
+    assert_eq(bits.mantissa, 0x8000000000000_u64);
 
-classify(f: Float64) -> FpCategory         classify_f32(f: Float32) -> FpCategory
-is_nan / is_infinite / is_finite / is_normal / is_subnormal
-copysign(x, y)          signbit(x) -> Bool
+    let one = F64Bits { sign: false, exponent: 1023, mantissa: 0 };
+    assert_eq(f64_compose(one), 1.0);
+}
 ```
+
+`classify` and `classify_f32` distinguish zero, subnormal, normal,
+infinite and NaN values. The module also provides the corresponding
+predicates, plus `signbit` and `copysign`. For binary64, `next_up`
+and `next_down` return the adjacent representable value in the chosen
+direction. `ulp_distance` counts representable steps, treats both
+signed zeros as equal and returns `UInt64.MAX` if either input is NaN.
 
 ### `math.ieee754_deterministic`
 
