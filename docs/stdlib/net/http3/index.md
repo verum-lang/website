@@ -47,6 +47,20 @@ build requests. Call `with_header(name, value)` to append a field. A returned
 Each `QpackHeaderField` has public `name` and `value` fields. Repeated names
 retain their insertion order.
 
+`H3Request.body_bytes()` borrows the payload. Consuming a request with
+`into_parts()` yields its method, scheme, authority, request target, ordinary
+fields and body, in that order. Weft splits the target at the first `?`.
+The targets `/cogs` and `/cogs?` produce an absent query and an empty query,
+respectively. The HTTP/3 authority supplies the `host` value. Other repeated
+header fields keep their order. The extension method `TRACE` maps to
+`Method.Trace`, and an unsupported method returns `WeftError.MethodNotAllowed`.
+
+To supply repeated fields in a response, append each value to a `Headers`
+and pass it to `Response.with_headers(headers)`. The Weft conversion preserves
+the status, ordered fields and body. On macOS the native compiler currently
+declines a conversion that reads a packed array across control flow. The
+interpreter executes the same conversion.
+
 ```verum
 mount core.net.h3.request.H3Response;
 mount core.net.h3.qpack.QpackHeaderField;
