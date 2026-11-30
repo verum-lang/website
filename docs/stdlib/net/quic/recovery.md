@@ -169,6 +169,16 @@ Probe-BW / Probe-RTT / Startup state machine driven by delivery-rate
 measurements. See [`bbr_state_machine`](#references),
 [`bbr_surface`](#references), [`bbr_typecheck`](#references).
 
+`Bbr.phase()` returns an owned snapshot. During `ProbeBw`, the gain
+cycle visits six cruise positions, one up position and one down
+position. When bandwidth probing enters `ProbeRtt`, the controller
+holds that phase for at least 200 milliseconds. An acknowledgement
+at or after that interval returns it to the first cruise position.
+
+A separate `PmtuTracker` keeps the proposed datagram size across two
+losses. The third loss ends the search. An acknowledgement of the
+outstanding probe before that limit raises the confirmed path MTU.
+
 ## Pacer (§7.7)
 
 Token-bucket rate limiter decouples "cwnd allows" from "send right
