@@ -243,6 +243,14 @@ identity, such as the same declared alias; matching text alone is insufficient.
 See [automatic implication checks](/docs/language/refinement-types#automatic-implication-checks)
 for supported predicates and refusal cases.
 
+A bound on an associated type supplies its methods to generic callers. If
+`Source` declares `type Failure: Render;` and `issue(&self) -> Self.Failure`,
+a caller constrained by `S: Source` can call `sample.issue().status()` when
+`Render` declares `status`. The selected implementation belongs to the actual
+failure type. An inherited `Source<Int>` bound also preserves the `Int`
+argument of `Render<Int>`. If two bounds declare the same method, the
+unqualified call is ambiguous.
+
 ### Method-local generics under projection
 
 A protocol method may introduce its own generics, which
