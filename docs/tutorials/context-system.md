@@ -53,24 +53,24 @@ Let's fix it.
 
 ## Step 1 — Identify the dependencies
 
-Two: `Logger` and `Database`. Make them **contexts**:
+Declare `Logger` and `Database` as context protocols so the application can supply a concrete implementation of each.
 
 ```verum
-context Logger {
+context protocol Logger {
     fn info(&self, msg: Text);
     fn warn(&self, msg: Text);
     fn error(&self, msg: Text);
 }
 
-context Database {
+context protocol Database {
     fn find_order(&self, id: Int) -> Maybe<Order>;
     fn save(&self, order: &Order) -> Result<(), DbError>;
 }
 ```
 
-`context` is a Verum keyword for a DI-injectable type. It acts as
-both a protocol (implementations satisfy the methods) and a context
-(functions request it).
+Each declaration gives an implementation its method contract and gives
+callers a name to request with `using`. At `provide`, the compiler
+checks that the supplied value implements the selected protocol.
 
 ## Step 2 — Declare the dependencies in the signature
 
@@ -132,9 +132,6 @@ that stores orders in memory. We could just as easily implement
 
 ```verum
 fn main() {
-    // No type annotation: a context is a separate namespace, not a
-    // type, so `let logger: Logger = …` is `error<E101>: type not
-    // found: Logger`. The binding holds the IMPLEMENTING value.
     let logger = ConsoleLogger { prefix: "app" };
     let db     = MemoryDatabase {
         orders: Shared.new(Mutex.new(Map.new())),

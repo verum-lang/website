@@ -79,102 +79,56 @@ already-built `&Logger`.
 
 ### Level 2: dynamic `provide` / `using`
 
-Runtime DI with ~5–30 ns overhead (task-local lookup).
+A function declares its runtime dependencies with `using`. A caller selects
+the implementation with `provide`. For a context protocol, the supplied
+value must implement that protocol. A generic provider can establish this
+through its declared bound.
 
 ```verum
-type UserId is (Int);
-type User is { id: UserId, name: Text };
+context type Store is protocol {
+    fn read(&self) -> Int;
+};
 
-// Your own sink. `core.base.log` gives you the `Logger` PROTOCOL and
-// `LogLevel` — not a concrete logger, so this is yours to write.
-type ConsoleLogger is { min_level: LogLevel };
-
-implement ConsoleLogger {
-    fn info(&self, message: Text)  { print(f"[info] {message}"); }
-    fn error(&self, message: Text) { print(f"[error] {message}"); }
+type Local is { value: Int };
+implement Store for Local {
+    fn read(&self) -> Int { self.value }
 }
 
-type InMemoryDb is { only: User };
-
-implement InMemoryDb {
-    fn query(&self, id: UserId) -> User { self.only }
+type Mirror is { value: Int };
+implement Store for Mirror {
+    fn read(&self) -> Int { self.value * 2 }
 }
 
-public context Logger {
-    fn info(message: Text);
-    fn error(message: Text);
-}
+fn read() -> Int using [Store] { Store.read() }
 
-public context Database {
-    fn query(id: UserId) -> User;
-}
-
-fn fetch_user(id: UserId) -> User using [Logger, Database] {
-    Logger.info("fetching user");
-    Database.query(id)
+fn use_generic<P: Store>(value: P) -> Int {
+    provide Store = value in { return read(); }
 }
 
 fn main() {
-    let log = ConsoleLogger { min_level: LogLevel.Info };
-    let db  = InMemoryDb { only: User { id: UserId(42), name: "ada" } };
-    provide Logger = log;
-    provide Database = db in {
-        let u = fetch_user(UserId(42));
-        print(f"user={u.name}");
-    };
+    provide Store = Local { value: 7 };
+    assert_eq(read(), 7);
+    provide Store = Mirror { value: 4 } in { assert_eq(read(), 8); }
+    assert_eq(read(), 7);
+    assert_eq(use_generic(Mirror { value: 3 }), 6);
 }
 ```
 
-Run it and you get:
+Here the inner call reads from `Mirror`. On leaving that block, the next call
+reads from the outer `Local` again. Supplying a number or a type with an
+unrelated `read` method produces a compile error at `provide Store`.
 
-```text
-[info] fetching user
-user=ada
-```
+A plain context such as `context Storage { fn read(key: Int) -> Int; }`
+uses the accessible methods of the concrete provider. The compiler checks
+every required method against that provider's type arguments, receiver
+permissions, parameter and result types, and declared dependencies.
 
-:::caution `provide` does not check that the provider implements the context
-The dispatch above resolves `Logger.info` by METHOD NAME on whatever
-value was provided. Delete the `implement ConsoleLogger` block and the
-programme still compiles, still runs, and still prints `user=ada` — the
-log line simply disappears, with no diagnostic.
-
-Compare the block above with the same source minus its implementation:
-
-```
-sed '/^implement ConsoleLogger {/,/^}$/d' with_impl.vr > without_impl.vr
-
-verum run with_impl.vr        # [info] fetching user
-                              # user=ada          exit 0
-verum run without_impl.vr     # user=ada          exit 0
-```
-
-Both exit 0. The only difference a reader sees is a line of output that
-is not there, which is why this is a caution rather than a footnote: a
-rename or a typo in a provider's method removes the call instead of
-failing the build.
-
-A neighbouring case has the same root — `provide` handed a record
-literal of the context itself aborts the compiler with an internal error
-instead of a diagnostic.
+:::caution Calling a plain context in the interpreter
+A call through a plain context supplied by inherent methods can fail with
+`no implementation of declared protocol member` when the interpreter
+dispatches the first operation. The context protocol and explicit
+implementations in the example above execute on the interpreter.
 :::
-
-Three syntactic facts worth noting against the stdlib's own contexts
-in `core/context/standard.vr`:
-
-- `context` declarations carry `public` (or no visibility prefix)
-  — not `pub`, and they do **not** end with a semicolon. The body
-  is enclosed in `{ … }` like any other item.
-- Context methods do **not** take `&self`. They're called
-  statically as `Logger.info(msg)` — the runtime looks up the
-  installed backend from the current task-local context stack.
-- `print` is a built-in, so `fn main()` does not need
-  `using [...]`. User-defined contexts (Logger, Database, Clock,
-  Metrics, RateLimiter, ...) do appear there whenever the function
-  depends on them.
-
-The `provide ... in { ... }` scope injects the value. `using [Logger,
-Database]` declares the contexts the function needs. Within the provided scope,
-`Logger.info(...)` routes to the installed backend.
 
 Providers have lexical scope. `provide Context = value;` lasts until the
 end of the enclosing block; `provide Context = value in { ... }` lasts
