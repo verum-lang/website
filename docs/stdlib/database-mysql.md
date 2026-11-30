@@ -208,6 +208,15 @@ CAP_DEPRECATE_EOF aware: MySQL 8+ skips intermediate EOF packets
 between ColumnDefinitions, so the driver conditionally `recv_packet`
 an EOF only when the capability is NOT negotiated.
 
+## Decoding typed binlog rows
+
+`core.database.mysql.typed_row.MysqlTypedRow` reads a shared slice of binlog
+column values. Pass `row.as_slice()` to `T.from_mysql_row` when you have a
+`DecodedRow`. To decode one column, call `decode_field<T>(row.as_slice(), index)`.
+Indices start at zero. The decoder receives a one-column view of the original
+row. An index below zero or beyond the last column returns `DbError.Adapter`
+with code `MYSQL_TYPED_ROW_DECODE`.
+
 ## Binary decimal fields
 
 `core.database.mysql.decimal_codec` writes signed `Decimal` and `BigDecimal` values to a MySQL `DECIMAL(precision, scale)` field through `encode_mysql_decimal` and `encode_mysql_decimal_from_bigdecimal`. Both return a `Bool`. They truncate excess fractional digits toward zero and return `false` if the integer part exceeds the column width.

@@ -368,6 +368,15 @@ Backend payload decoders return `BackendDecodeError` for malformed replies. The 
 
 The migration runner returns the original `DbError` when a step fails and cleanup succeeds. If recording the failure, rolling back an earlier step, or releasing the lock also fails, the runner returns an adapter error with code `migration_cleanup_failed`. Its message preserves both causes and names the cleanup phase. The combined error reports `false` from `is_retryable()`.
 
+## Decoding typed wire rows
+
+`core.database.postgres.typed_row.TypedRow` reads a shared slice of
+`TypedValue` and an optional row description. To decode one column, call
+`decode_field<T>(cells, index, desc)`. Indices start at zero. The decoder
+receives a one-column view of the original row and the supplied description.
+An index below zero or beyond the last column returns `DbError.Adapter`
+with code `TYPED_ROW_DECODE`.
+
 ## Typed row façade — `core.database.postgres.row.Row`
 
 `Row` is a column-name-keyed view over the wire-level
