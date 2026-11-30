@@ -42,8 +42,12 @@ Every extension wraps its body in a `u16` length prefix:
 | 51 | `key_share` | CH, SH, HRR | [`key_share_extension_kat`](#references) |
 | 57 | `quic_transport_parameters` (RFC 9001 §8.2) | CH, EE | [`quic_tp_record_size_ext_kat`](#references) |
 
-GREASE extension IDs (16 reserved values from RFC 8701) are emitted
-by `core.net.tls13.handshake.grease` and ignored on decode.
+`core.net.tls13.handshake.grease.grease_extension(entropy)` selects one of
+the 16 GREASE identifiers using the low four bits of its `UInt64` input.
+For example, input `2` encodes as `2a 2a 00 00`, an identifier followed by
+a zero-length body. The extension decoder preserves the identifier and body
+of an unknown extension on re-encoding. A truncated body returns
+`CodecError.Truncated`.
 
 ## Key share (§4.2.8) — three carriers
 
