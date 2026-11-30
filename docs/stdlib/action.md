@@ -156,14 +156,15 @@ to recognise α/ε bidirectional games.
 
 ## 5. Gauge canonicalisation — the counit witness
 
-The Morita-duality counit identity holds *up to gauge*. Two
-enactments that target the same articulation may use different
-primitives or different cert payloads — they are equivalent if
-their gauge-canonical forms agree:
+Canonicalisation replaces each run of consecutive `EpsilonObserve` steps
+with one observation and preserves the order of the other primitives.
+An empty enactment becomes the rank-zero identity for its original
+articulation. A nonempty enactment keeps its rank and articulation.
 
-There is no `GaugeCanonical` type: the canonical form of an enactment
-is another `Enactment`, and equivalence is decided by comparing the two
-canonicalised values.
+`gauge_equivalent` compares the activation ranks and the ordered primitive
+sequences of two canonical forms. Read the rank with `activation_rank()`,
+the length with `step_count()` and an individual primitive with `step(index)`.
+Indices start at zero. An index outside the sequence returns `Maybe.None`.
 
 ```verum
 public fn canonicalise(e: Enactment) -> Enactment;
