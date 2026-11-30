@@ -1363,10 +1363,10 @@ match result {
 ```verum
 type LogLevel is Trace | Debug | Info | Warn | Error;
 
-type Logger is protocol {
+context type Logger is protocol {
     fn log(&self, level: LogLevel, message: &Text);
     fn is_enabled(&self, level: LogLevel) -> Bool;
-}
+};
 
 type LogRecord is {
     level: LogLevel,
@@ -1430,26 +1430,30 @@ let rec = LogRecordBuilder.new()
 
 Defaults: `Info` / empty message / no fields / no source location.
 
-### Convenience functions (require `Logger` in context)
+### Logging with a provider
+
+`trace`, `debug`, `info`, `warn` and `error` forward their level and message
+to the logger in the current scope. Declare `using [Logger]` on functions
+that use these operations and supply a backend with `provide`.
 
 ```verum
-fn handle(req: Request) using [Logger] {
-    info(&"received request");
-    debug(&f"path = {req.path}");
-    if !req.is_authenticated() {
-        warn(&f"unauthorised access from {req.remote_addr}");
+mount core.base.log.{Logger, NullLogger, info};
+
+fn announce(message: &Text) using [Logger] {
+    info(message);
+}
+
+fn main() {
+    provide Logger = NullLogger.new() in {
+        announce(&"ready");
     }
-    error(&f"unexpected: {err}");
 }
 ```
 
-### Backends
-
-`NullLogger` (no-op, useful in tests). Real backends are in user code
-or third-party cogs (file logger, journald, syslog, …). To wire a
-backend, `implement Logger for MyBackend { … }` and provide it via
-`provide MyBackend.new() as Logger { … }` — the same context-system
-plumbing covered in [`stdlib/context`](./context.md).
+`NullLogger` discards messages. To supply an application backend, implement
+`Logger.log` and `Logger.is_enabled` on its type. A nested `provide Logger`
+selects the inner backend for that block and restores the outer backend when
+the block ends. [Context providers](./context.md)
 
 ---
 
