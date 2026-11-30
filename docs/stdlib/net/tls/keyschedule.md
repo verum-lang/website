@@ -104,6 +104,12 @@ e_exp_master  = Derive-Secret(EarlySecret, "e exp master", ClientHello)
 derived_es    = Derive-Secret(EarlySecret, "derived", "")
 ```
 
+`early.early_exporter_master(&client_hello_hash)` takes the transcript digest
+through the complete ClientHello, including PSK binders, and returns
+`Result<SecretBytes, HkdfError>`. Its output is 32 bytes for SHA-256 and
+48 bytes for SHA-384. The early-data handshake calls this method and derives
+the client traffic secret separately.
+
 `EarlySecret.derive_no_psk(hash)` produces the no-PSK variant where the
 PSK input is the all-zero vector. See
 [`early_secret_paths`](#references) and
