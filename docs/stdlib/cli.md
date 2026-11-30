@@ -35,6 +35,22 @@ Everything else (help text, completions, man pages, JSON-schema
 description, dry-run mode) is derived from this spec by the
 runtime.
 
+### Verify a command tree
+
+`core.cli.verify.verify(&command)` checks the root and each subcommand in
+declaration order. `VerificationReport.is_clean()` reports whether it found an
+error. `to_text()` includes the full command path, such as
+`error [tool > stage]: group 'one' references unknown flag '--missing'`.
+
+`core.cli.smt_verify.verify_smt(&command, &properties)` visits the same
+tree. `Property.RequiredReachable` checks whether each required flag can
+participate in a valid invocation.
+
+The interpreter currently stops during set cleanup when checking duplicate
+names across multiple flags or exploring unresolved flag assignments. On
+macOS, native execution of a nested verification client can also stop before
+returning a report.
+
 ## 2. Declarative API — `@command` derive (Phase 1)
 
 :::caution Not shipped
