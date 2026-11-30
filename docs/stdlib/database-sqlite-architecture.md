@@ -491,6 +491,13 @@ A successful lookup borrows the original alias, filename and URI flag.
 The names `main` and `temp` are reserved. Rejected operations preserve
 the catalog and its counters.
 
+The `hash_api.table` module maps identifier names to `Int64` handles.
+It folds the ASCII letters A–Z before each map operation and preserves
+all other characters. `find_value` and `remove` return `Maybe<Int64>`,
+so a stored zero is distinguishable from an absent key. Replacing a
+handle leaves the insertion count unchanged. A successful removal
+increments the removal count once.
+
 **Transaction state.**  `TxState ∈ { Autocommit, Deferred, Immediate, Exclusive }`.
 Transitions match SQLite's classic semantics:
 
