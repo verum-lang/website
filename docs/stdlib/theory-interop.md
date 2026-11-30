@@ -443,8 +443,8 @@ pair.
 ### `bridges/oc_dc_bridge.vr`
 
 The bridge operates on the `Articulation` and `Enactment` records from
-`core.action`. On the VBC interpreter, `translate(articulation)` creates
-an enactment containing the supplied articulation. `inverse(enactment)` returns that stored
+`core.action`. `translate(articulation)` creates an enactment containing
+the supplied articulation. `inverse(enactment)` returns that stored
 articulation, preserving its framework, citation and lineage.
 
 `canonicalize(articulation)` currently returns its input. The gauge

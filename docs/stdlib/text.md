@@ -103,6 +103,10 @@ value reports its byte length. `Text.with_capacity(n)` produces empty text
 with room for at least `n` bytes when `n` is positive. Nonpositive requests
 produce empty text with zero capacity.
 
+Appending past the reserved capacity grows the same text value. For example,
+pushing the bytes for `a` and `b` into `Text.with_capacity(1)` leaves the
+value equal to `"ab"` with a byte length of two.
+
 `Text.try_with_capacity(n)` reports allocation failures through `AllocError`.
 When adding the terminator would overflow, it returns
 `AllocError.CapacityOverflow { requested: n }` before allocating.
