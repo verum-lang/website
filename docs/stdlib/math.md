@@ -205,13 +205,11 @@ delegates to an `@intrinsic("atan2")`, so it answers exactly;
 `mount core.math.*` resolves to the ELEMENTARY one. Name the module when
 the last digits matter.
 
-**Still open.** `asin(0.5)` answers 0.523596119295823 against
-0.5235987755982988 and `acos(0.5)` 1.0472002074990736 against
-1.0471975511965976 — both off from the sixth decimal by the same
-2.66e-6, while `asin(0.1)` and `asin(0.9)` are accurate to 1e-16 and
-1e-10. The loss peaks in the middle of the range: both the series and
-the half-angle identity it falls back on are weakest at exactly 0.5, so
-moving the split between them does not help.
+`core.math.elementary.asin` and `acos` take values in `[−1, 1]` and
+return radians. At `0.5` the results are π/6 and π/3 to floating-point
+precision. Near `1`, `acos` computes the small angle directly.
+For an input whose range is unknown, `asin_safe` and `acos_safe`
+return `None` for NaN or a value outside the interval.
 :::
 
 ### `math.constants`
