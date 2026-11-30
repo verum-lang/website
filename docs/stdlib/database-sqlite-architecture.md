@@ -651,6 +651,19 @@ previous peak and resets it to current usage. A negative argument to either
 heap-limit setter reads the current limit. [SQLite heap limits](https://www.sqlite.org/c3ref/hard_heap_limit64.html)
 and [allocator statistics](https://www.sqlite.org/c3ref/memory_highwater.html).
 
+`core.database.sqlite.native.release_memory_global` tracks a byte budget
+supplied by the caller. Create a `ReleaseEngine` with `engine.new_engine()`
+and set its available bytes with `set_reclaimable`. A negative budget becomes
+zero. `request.from_int` creates a request and treats nonpositive values as
+zero. In the interpreter, `sqlite3_release_memory(&request)` returns the
+smaller of the requested and available byte counts and deducts that amount
+from the budget. `released_bytes()` reports the cumulative bytes released.
+`call_count()` includes requests that release zero bytes.
+
+On macOS arm64, native code can consume the whole budget for a smaller
+positive request. With 50 bytes available, a zero request followed by a
+20-byte request returns 50 on the second call.
+
 `DbStatus.read` returns a pair. Lookaside allocation hits and the two
 reasons for misses appear in its second component. Pager cache hits,
 misses and writes appear in its first component. `read_and_reset` clears
