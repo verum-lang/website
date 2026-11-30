@@ -893,10 +893,12 @@ category.
 
 ### ∞-Topos foundations
 
-- **`quantum_logic/`** — `OrthomodularLattice`, `EpistemicHilbertSpace`,
-  measure, commutator.
-- **`giry/`** — `MeasurableSpace`, `ProbabilityMeasure`, Giry monad,
-  `LlmOracle`.
+The top-level `core.math` module re-exports `OrthomodularLattice` from
+`core.math.algebra`, `MeasurableSpace` from `core.math.analysis`, and
+`SymmetricMonoidalCategory` from `core.math.category`.
+
+- **`quantum_logic/`** — `EpistemicHilbertSpace`, measure, commutator.
+- **`giry/`** — `ProbabilityMeasure`, Giry monad, `LlmOracle`.
 - **`epistemic/`** — `EpistemicStatus`, `Theory`, `EpistemicTopology`,
   theory-site.
 - **`cohesive/`** — cohesive structure: Π ⊣ Disc ⊣ Γ ⊣ coDisc.
