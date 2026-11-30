@@ -22,6 +22,21 @@ id and a sequence number.
 | `core.id.nanoid` | short, URL-safe, entropy only — 21 chars, 126 bits |
 | `core.id.snowflake` | 64-bit: timestamp + machine + sequence |
 
+## ULID text format
+
+`Ulid.parse` and `parse` read the same 26 Crockford Base32 digits. Both accept lowercase input and the aliases I and L for 1 and O for 0. The first digit must decode to 0 through 7. A larger value returns `UlidError.Overflow`. The formatter emits uppercase digits with the timestamp followed by all ten entropy bytes in network order. [ULID specification](https://github.com/ulid/spec#overflow-errors-when-parsing-base32-strings)
+
+```verum
+mount core.id.ulid.{Ulid, UlidError};
+
+fn main() {
+    let value = Ulid.parse(&"014d2pf2db20s58xmrqbefw492").unwrap();
+    assert(value.timestamp_ms() == 0x0123456789ab);
+    assert(value.to_text().eq("014D2PF2DB20S58XMRQBEFW492"));
+    assert(Ulid.parse(&"80000000000000000000000000") is Result.Err(UlidError.Overflow));
+}
+```
+
 ## UUID ordering
 
 `Uuid` implements `Clone`, `Eq`, and `Ord`. Comparison examines the 16 network-order bytes lexicographically. For example, `7fffffff-ffff-ffff-ffff-ffffffffffff` sorts before `80000000-0000-0000-0000-000000000000`. The same order applies when UUIDs identify sources in a MySQL GTID set.
@@ -44,6 +59,6 @@ None of these is a hash. For content addressing see
 | file | status | detail |
 |---|---|---|
 | `uuid.vr`            | **partial** | [core-tests/base/uuid](https://github.com/verum-lang/verum/tree/main/core-tests/base/uuid) — `Uuid.parse` and `Uuid.from_bytes` are stable.  |
-| `ulid.vr`            | **partial** | [core-tests/base/ulid](https://github.com/verum-lang/verum/tree/main/core-tests/base/ulid) — unit, property, integration and regression suites green under the interpreter. The data surface is fully covered: the `from_parts` and `from_parts_seeded` factories, parse validation, the Crockford alphabet, the two-variant `UlidError`, and the 48-bit timestamp round trip. **Known limitation:** `Ulid.new()` does not run — it panics before producing a value, reporting an unresolved stub for a uniquely-named public function. Build a ULID from explicit parts with `from_parts` until it lands; the data surface above is unaffected. The generating entry points `Ulid.now` and `generate` share `new`'s path. |
+| `ulid.vr`            | **partial** | [core-tests/base/ulid](https://github.com/verum-lang/verum/tree/main/core-tests/base/ulid) — unit, property, integration and regression suites green under the interpreter. The data surface is fully covered: the `from_parts` and `from_parts_seeded` factories, parse validation, the Crockford alphabet, the typed errors for length, invalid digits and overflow, and the 48-bit timestamp round trip. **Known limitation:** `Ulid.new()` does not run — it panics before producing a value, reporting an unresolved stub for a uniquely-named public function. Build a ULID from explicit parts with `from_parts` until it lands; the data surface above is unaffected. The generating entry points `Ulid.now` and `generate` share `new`'s path. |
 | `nanoid.vr`          | **partial** | [core-tests/base/nanoid](https://github.com/verum-lang/verum/tree/main/core-tests/base/nanoid) — the conformance suite is green under the interpreter. 16 unit + 14 property + 9 integration + 12 regression pins. Pure-data surface — `NANOID_ALPHABET` (64-char URL-safe alphabet: A-Z + a-z + 0-9 + `_` + `-`), `NANOID_DEFAULT_LENGTH = 21`, alphabet composition, URL-safety, 126-bit-entropy invariant — fully covered. Three `@ignore`'d pins for two cascading stdlib defects (both fixed in this branch, activate on next precompiled-stdlib refresh): (a) **§A `Text.from("")` undefined** — `core/base/nanoid.vr:138` called a non-existent `Text.from` factory; fix: `→ Text.new()`. (b) **§B `Text.from_utf8_unchecked` private** — same fix as ulid §A (text.vr:455 `unsafe fn` → `public unsafe fn`). Combined effect: every code path through `generate_with_alphabet` (including `generate()` and `generate_len`) lenient-stubbed at precompile, panics at runtime. Workaround: constant + alphabet-invariant surface exclusively. |
 | `snowflake.vr`       | **partial** | [core-tests/base/snowflake](https://github.com/verum-lang/verum/tree/main/core-tests/base/snowflake) — unit, property, integration and regression suites green under the interpreter. The data surface is fully covered: `Snowflake.new` validation, the layout constants, the `SnowflakeError` variants and their equality, the parse-then-build identity, `SnowflakeParts` construction and the accessors.  |
