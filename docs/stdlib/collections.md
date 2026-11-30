@@ -208,7 +208,10 @@ For other element types, a foreign API also requires its own scalar or record en
 | | |
 |---|---|
 | `xs.push(value)` |  |
-| `xs.pop() -> Maybe<T>` |  |
+| `xs.pop() -> Maybe<T>` | Moves out the last element. |
+| `xs.pop_front() -> Maybe<T>` | Moves out the first element. An empty list returns `None`. |
+| `xs.append(&mut other)` | Moves all elements to the end in order. The emptied list keeps its capacity. |
+| `xs.split_off(at) -> List<T>` | Moves the suffix starting at `at` into a new list. |
 | `xs.insert(index, value)` |  |
 | `xs.remove(index) -> T` |  |
 | `xs.swap_remove(index) -> T` | O(1); destroys order |
@@ -253,7 +256,7 @@ end is exclusive.
 xs.iter()                 // ListIter<T>      lazy, Item = &T
 xs.iter_mut()             // ListIterMut<T>   lazy, Item = &mut T
 xs.into_iter()            // IntoList<T>      lazy, Item = T; consumes xs
-xs.drain(start, end)      // Drain<T>         lazy, Item = T
+xs.drain(start, end)      // Drain<T> owns the removed range, Item = T
 
 xs.chunks(n)              // List<List<T>>    MATERIALISED
 xs.chunks_exact(n)        // List<List<T>>    MATERIALISED, remainder DROPPED
@@ -293,12 +296,11 @@ Until that is fixed, prefer the intercepted spellings above, and check
 any list-returning method you rely on by printing it once.
 :::
 
-Two things in that list are easy to read past, and both change what the
-code does rather than how it looks.
-
-**`drain` takes two `Int`s, not a range.** `core/collections/list.vr`
-declares `fn drain(&mut self, start: Int, end: Int) -> Drain<T>`;
-`xs.drain(a..b)` does not typecheck.
+`xs.drain(start, end)` removes the half-open range immediately. The list
+can be used while its removed elements are consumed from either end.
+Dropping the iterator releases each remaining element once. Both bounds
+must satisfy `0 <= start <= end <= xs.len()`. An empty range leaves the
+list intact.
 
 **The lower group allocates.** `List` does not implement `Iterator` —
 `chunks`, `windows` and `enumerate` are methods on `List` itself and each

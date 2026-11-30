@@ -104,6 +104,14 @@ null, arrays and objects. Its writer returns `InvalidNumber` for non-finite
 floats and `UnsupportedFeature` for values such as bytes, dates and durations.
 A malformed document carries the JSON parser's line, column and byte offset.
 
+For cross-format conversion, `convert_value_to_text` applies the destination's
+declared capabilities. With `LossPolicy.AcceptWithWarnings`, a byte value
+destined for JSON becomes a string in the standard padded Base64 alphabet.
+The returned `ConvertedDocument` exposes `text` and `warnings`. Each warning
+identifies the original `feature`, its `coerced_to` representation and the
+`path` in the source document. Use `LossPolicy.Reject` to return a conversion
+error when the destination cannot represent the value directly.
+
 ## Typed `Configuration<T>`
 
 ```verum
