@@ -463,12 +463,14 @@ type IntoStream is protocol { ... };
 type StreamExt is protocol extends Stream { ... };
 ```
 
+`StreamNext.new(&mut stream)` creates a future for the next item. After a pending poll, dropping the future releases its borrow of the stream. A new future can resume polling the same stream.
+
 ### Factories
 
 ```verum
 iter(iterable) -> Iter<I>                    // any IntoIterator
 once(item) -> StreamOnce<T>
-once_future(fut) -> StreamOnce<Output>
+once_future(fut) -> OnceFuture<Fut>
 empty<T>() -> StreamEmpty
 repeat(item) -> StreamRepeat<T>              // infinite (T: Clone)
 repeat_n(item, n) -> StreamRepeatN<T>

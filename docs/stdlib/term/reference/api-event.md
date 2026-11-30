@@ -123,6 +123,8 @@ EventStream.stdin() -> EventStream
     fn reset(&mut self)
 ```
 
+On macOS and Linux, the stream returns already parsed events before reading the descriptor again. `try_read()` returns `Maybe.None` while an open pipe is empty. The stream must be the descriptor’s only reader.
+
 ## `AsyncEventStream`
 
 ```verum
@@ -137,13 +139,21 @@ implement AsyncIterator for AsyncEventStream {
 }
 ```
 
-Usage:
+On Linux and macOS, `events.next_event()` returns a `StreamNext<AsyncEventStream>` for use in `select`. It polls the descriptor once per turn and retains partial input in the stream’s parser. Dropping a pending future leaves the next event available to a subsequent consumer. EOF or a read error ends iteration with `Maybe.None`.
+
 ```verum
-let mut events = AsyncEventStream.stdin();
-for await event in &mut events {
-    match event { Event.Key(ke) => ..., _ => ... }
+mount core.async.future.ready;
+mount core.term.event.{AsyncEventStream, Event};
+
+async fn event_if_ready(events: &mut AsyncEventStream) -> Maybe<Event> {
+    select biased {
+        event = events.next_event().await => event,
+        _ = ready(()).await => Maybe.None,
+    }
 }
 ```
+
+The VBC interpreter supports this descriptor path on macOS. Native macOS compilation can stop while proving the storage used for the fixed-size polling buffer.
 
 ## Mouse protocol helpers
 

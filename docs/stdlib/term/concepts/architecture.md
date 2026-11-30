@@ -85,7 +85,7 @@ events (`Event.Key`, `Event.Mouse`, `Event.Resize`, `Event.Paste`,
 `Event.FocusGained`, `Event.FocusLost`). Two front-ends exist:
 
 * `EventStream` — synchronous, blocking or timed poll.
-* `AsyncEventStream` — implements `AsyncIterator`; integrates with `select!` and `async for`.
+* `AsyncEventStream` implements `AsyncIterator` for `for await`. On Linux and macOS it also provides `next_event()` for a `select` arm.
 
 Mouse events are parsed in SGR Extended (1006) format by default. The parser
 also understands X10, Xterm normal, and urxvt encodings.
