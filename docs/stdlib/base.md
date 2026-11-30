@@ -211,11 +211,14 @@ for x in m.iter_mut() { ... }
 
 ### Module-level helpers
 
-```verum
-collect_maybe(iter)        // Iterator<Maybe<T>> -> Maybe<List<T>> (all-or-nothing)
-flatten_maybe(items)       // &List<Maybe<T>> -> List<T>  (skip None)
-flatten_maybe_iter(iter)   // Iterator<Maybe<T>> -> List<T>
-```
+`collect_maybe` consumes a `ConsumingIterator<Item = Maybe<T>>`. It returns
+`None` at the first absent item. An empty cursor yields `Some` with an empty
+list. `flatten_maybe_iter` consumes the same kind of cursor to exhaustion,
+skips absent items and preserves the order of present values. Pass
+`items.into_iter()` to transfer a list to either helper.
+
+`flatten_maybe(&items)` borrows a `List<Maybe<T>>` and clones each present
+element into the output list. It requires `T: Clone`.
 
 ### `?` operator
 
