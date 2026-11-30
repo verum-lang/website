@@ -1349,9 +1349,9 @@ type ErrorProtocol is protocol extends ErrorSource {
 
 `format_error_chain(&error)` returns the first description followed by one
 line beginning with `caused by: ` for each source. `ErrorChain.new(&error)`
-yields the same descriptions in order. Use `next()` inside a loop to consume
-the chain. The checker can reject successive calls written as separate
-statements when it loses track of the stored reference.
+yields the same descriptions in order. Each call to `next()` advances to
+the next cause. Once the iterator returns `Maybe.None`, further calls
+return `Maybe.None`.
 
 ```verum
 match result {
