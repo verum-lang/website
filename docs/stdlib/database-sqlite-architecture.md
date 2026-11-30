@@ -254,6 +254,14 @@ together in a pager transaction. The database header on page one and existing pa
 stay at their physical locations. A VFS extension that maintains checksums
 or authenticated trailers owns any changes those trailers require.
 
+The VDBE cursor operations `op_insert` and `op_delete` write the encoded
+cells of a materialized leaf. Inserts require a complete cell in SQLite's
+on-page format. Before replacing the page, the writer validates its geometry,
+the cursor position and space for the result. Page one retains its database
+header and every page retains its reserved trailer. An operation that needs a
+split, a sibling, a parent separator update or an overflow-chain change returns an error and
+leaves the stored page intact.
+
 The B-tree design has these invariants.
 - B-tree depth never exceeds `log_minfanout(table_size)`.
 - After `balance()`, all leaf pages have ≥ min-local fill or are root.
@@ -488,6 +496,13 @@ handle, schema cache, transaction state, prepared-statement cache.
 | `schema_cache.vr` | In-memory catalog of tables / indexes / triggers / views; rebuilt on DDL; per-tx snapshot |
 | `bridge.vr` | `seed_cursors_from_connection` / `writeback_cursors_to_connection` — synchronise cursor positions across multi-statement transactions |
 | `mod.vr` | Public re-exports |
+
+`load_schema_from_rows` loads table and view entries from five-column
+`sqlite_schema` rows. It parses the stored CREATE statement, checks the
+object name and kind, and requires a positive root page for a table and
+zero for a view. Tables retain their parsed columns, primary keys and DDL
+under the supplied schema name. A malformed statement or inconsistent
+catalog entry increments the report's parse-error count.
 
 Positional bindings start at one. `step_one` returns `SoRowReady` when a
 row is available. Read its zero-based columns before the next step.
@@ -750,6 +765,21 @@ returns a `ChangeSet` from `take_changeset()` and starts a fresh set.
 `entries()` borrows the recorded events in order. Each `Change` exposes its
 operation, table name, primary key, and old and new column values.
 `iter()` returns an independently owned list of events.
+
+Pass a mutable conflict resolver to `session.apply.apply` to process a
+changeset. The storage callbacks and the resolver borrow each event in
+recording order. A stateful resolver can retain the table name or an owned
+snapshot and inspect it after the changeset has gone out of scope. The
+report counts applied, skipped and replaced events. Each decision records
+what happened to that event, including omission. An abort stops before
+the next event.
+
+The replication producer keeps a separate outbox for each registered
+replica. Acknowledging a queued position removes its prefix from that
+outbox. A future position is refused. Draining one replica leaves the
+others available to their own consumers. The consumer records the
+position and epoch after the supplied page applier succeeds, so a failed
+write can be retried.
 
 The session's `patch.from_changeset` projects updated columns into patch
 cells. A cell containing `None` preserves the stored value. A cell

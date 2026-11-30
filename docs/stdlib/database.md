@@ -280,6 +280,15 @@ Generic surface (`pragma_get` / `pragma_set`) returns / accepts
 for callers that need to hold the value abstractly (CLI driver,
 REPL, audit-log replay).
 
+`pragmas.dispatch.execute` also accepts an in-memory `PragmaConfig`.
+It resolves names case-insensitively and accepts either an assigned
+register or a parenthesized argument. Reading `pragma_list` returns the
+names in the same catalogue used for lookup. Invalid values return
+`PrError` and preserve the previous setting. For example, `page_size`
+accepts powers of two from 512 to 65536. Operations that need page or
+schema data, including `integrity_check`, return `PrError` at this entry
+point.
+
 ### Incremental BLOB I/O
 
 Open a handle on a BLOB or TEXT cell in a rowid table. Reads copy the requested byte range. Writes preserve the storage type and the original byte length. A TEXT write that would produce invalid UTF-8 returns `DbDataTypeMismatch` and leaves the cell intact.
