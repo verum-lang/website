@@ -97,10 +97,16 @@ or SQL — only files and bytes.
 | `memdb_vfs.vr` | Pure-RAM implementation for `:memory:` databases and DST runs.  Page-aligned chunk store; deterministic |
 | `mock_vfs.vr` | Fault-injection backend.  `pwrite_returns_short`, `fsync_fails`, scheduled delays — used by deterministic simulation testing |
 | `locking.vr` | SQLite's five-state file-level lock state machine (UNLOCKED → SHARED → RESERVED → PENDING → EXCLUSIVE) plus the well-known byte offsets `PENDING_BYTE = 0x40000000`, `RESERVED_BYTE = 0x40000001`, `SHARED_FIRST = 0x40000002`, `SHARED_SIZE = 510` |
-| `shm.vr` | Shared-memory file (`-shm`) for WAL mode; xShmMap / xShmLock / xShmBarrier |
+| `shm.vr` | Process-local WAL-index segments with region mapping and advisory locks |
 | `clock.vr` | xCurrentTime / xCurrentTimeInt64 surfaces; see catalogue [`vfs_xcurrenttime_api`](#) |
 | `registry.vr` | Named-VFS registry (`sqlite3_vfs_register`); resolves the VFS chain at open time |
 | `mod.vr` | Public re-exports |
+
+`ShmSegment.map(index, size, extend)` returns a mutable slice of a 32 KiB
+region. A new region is zero-filled. Once the slice goes out of scope, mapping
+the same index again reveals the bytes written through it. A missing index with
+`extend=false` returns `NotFound`. Both segment implementations keep their
+regions in process memory. `MappedFileShm` also records the VFS path.
 
 **Upward boundary.**  `SqliteFile` (an opened-file handle) plus the
 `VfsProtocol` instance.  L1 acquires both at connection-open time and
@@ -389,6 +395,13 @@ For sorted STAT4 samples, `Stat4Histogram.estimate_lt(key)` returns the
 recorded count of rows strictly below an exact sample key. Between two
 samples, it uses the number of rows at or below the earlier sample.
 `estimate_range(lo, hi)` includes the lower bound and excludes the upper bound.
+
+On a rowid table, an equality on an unshadowed `rowid`, `_rowid_`, or `oid`
+can use a rowid lookup. A single `INTEGER PRIMARY KEY` column also aliases
+the rowid. SQLite matches these identifiers without regard to ASCII case.
+When an index supplies part of a `WHERE` condition, the access planner keeps
+the remaining SQL expressions in source order, including their operators,
+qualified column names, and subqueries.
 
 **Upward boundary.**  `Program` (a complete VDBE program) plus
 `CompileError` (structured diagnostics).
