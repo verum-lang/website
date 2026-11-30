@@ -205,6 +205,19 @@ preserved, AEAD expansion bounded).
 [`build_short_packet_integration_kat`](#references) is the 1-RTT
 analog.
 
+To coalesce packets, pass a list of `CoalescedPacket.initial`, `.zero_rtt`,
+`.handshake` or `.one_rtt` values to
+`CoalescePlan.new(version, dcid, scid, packets, pad_to)` and call
+`assemble(&plan)`. Supply the packet number, largest acknowledged number
+and directional keys for each packet's number space. A short-header packet
+can appear once, at the end of the datagram.
+
+`pad_to` sets the minimum datagram size in bytes. The last packet carries
+the additional PADDING frames inside its authenticated payload. A long
+packet's Length includes that padding, and crossing a Length encoding
+boundary can make the datagram slightly larger than the requested minimum.
+An empty plan can produce an empty datagram when `pad_to` is zero.
+
 The receive functions `parse_long_packet` and `parse_short_packet` return
 `InboundPacket`. Its `consumed()` method gives the number of wire bytes in
 the packet, including a Version Negotiation packet. For the `Long` and
