@@ -29,21 +29,13 @@ integrating external automated reasoners, read on.
 
 ## Module layout
 
-Line counts checked.
-
-| File | Lines | What's in it |
-|---|---:|---|
-| `core.vr` | 700 | `TheoryRegistry`, `LoadedTheory`, `TranslationResult`, `CoherenceResult`, `AuditResult` — loading (Yoneda), translation (Kan), coherence (descent), audit |
-| `protocol.vr` | 614 | JSON-RPC 2.0 wire protocol — `JsonRpcRequest`, `JsonRpcResponse`, `JsonRpcError`, `TheoryInteropServer`, `serve_request` |
-| `coord.vr` | 467 | theory-coordinate system + canonical identifier resolution across registries |
-| `congruence_closure.vr` | 420 | decision procedure for theory-internal congruence over function symbols |
-| `mod.vr` | 139 | re-exports + module header |
-| `bridges/owl2_to_htt.vr` | 559 | OWL2 description logic → HoTT |
-| `bridges/htt_to_owl2.vr` | 244 | HoTT → OWL2 (partial — the ∞-groupoid-free fragment) |
-| `bridges/oc_dc_bridge.vr` | 174 | round trip between articulation and enactment records |
-| `bridges/mod.vr` | 174 | bridge registry + dispatch |
-
-3 491 lines in total.
+| Module | Operations |
+|---|---|
+| `core` | Load theories, translate claims, check coherence and audit dependencies |
+| `protocol` | Dispatch requests and encode JSON results |
+| `coord` | Resolve published frameworks to coordinates |
+| `congruence_closure` | Decide equality between terms with uninterpreted function symbols |
+| `bridges` | Translate between supported theory representations |
 
 ## Architecture stack
 
@@ -78,324 +70,140 @@ Mathematical foundation (core/math/)
 ## Quick start
 
 ```verum
-mount core.theory_interop.*;
+mount core.math.epistemic.{Theory, Claim, ClaimType, EpistemicStatus};
+mount core.theory_interop.core.{new_registry, load_theory};
 
-let mut reg = new_registry();
-let a = load_theory(&mut reg, first_theory);
-let b = load_theory(&mut reg, second_theory);
-
-// Translate with a partial mapping
-let result = translate(&a, &b, &partial_map);
-print(f"Translation quality: {result.quality}");
-
-// Check coherence across translations
-let coherence = check_coherence(&reg, &pairs);
-match coherence {
-    CoherenceResult.Coherent { global_quality } =>
-        print(f"Coherent! Quality: {global_quality}"),
-    CoherenceResult.Obstruction { violations, severity } =>
-        print(f"Incoherent: {violations.len()} violations, severity {severity}"),
+fn main() {
+    let mut registry = new_registry();
+    let mut theory = Theory.new("Geometry");
+    assert(theory.add_claim(Claim.new("point", ClaimType.Concept,
+        "An object in the plane", EpistemicStatus.Definition)));
+    let loaded = load_theory(&mut registry, theory).unwrap();
+    assert_eq(loaded.claim_count(), 1);
+    assert_eq(loaded.handle(), 1);
 }
 ```
-
----
 
 ## Core types
 
 ### Registry
 
-```verum
-public type TheoryRegistry is {
-    theories: List<LoadedTheory>,
-    translations: List<TranslationRecord>,
-    next_handle: Int,
-};
-
-public fn new_registry() -> TheoryRegistry;
-```
+`new_registry()` returns an empty registry. `list_theories(&registry)` returns
+the names in load order. `find_theory(&registry, &name)` returns a borrowed
+entry when that name is present. `load_theory` returns `None` for an empty or
+already registered name. The next successful load receives the next handle.
 
 ### `LoadedTheory`
 
-```verum
-public type LoadedTheory is {
-    /// The underlying theory data (statements + dependencies).
-    theory: Theory,
-    /// Sheaf handle: the Yoneda image y(T) in the sheaf category.
-    sheaf_handle: Int,
-    /// Number of claims in the theory.
-    claim_count: Int,
-    /// Number of dependency edges.
-    dependency_count: Int,
-};
-```
-
-Theories are keyed **by name** (Text) rather than by a separate id
-type — the sheaf handle exists for internal bookkeeping and is not
-part of the query surface.
+`handle()` identifies the entry. `claim_count()` counts statements and
+`dependency_count()` counts individual directed edges. `snapshot()` returns
+an owned graph for operations such as status propagation.
 
 ### Loading
 
-```verum
-public fn load_theory(registry: &mut TheoryRegistry, theory: Theory) -> LoadedTheory;
-public fn find_theory(registry: &TheoryRegistry, name: &Text) -> Maybe<&LoadedTheory>;
-public fn list_theories(registry: &TheoryRegistry) -> List<Text>;
-```
-
-Conceptually, `load_theory` is the **Yoneda embedding**: the theory
-becomes a representable sheaf y(T)(S) = Hom(S, T) over its own
-syntactic category. The registry is the collection of loaded
-representables; `next_handle` monotonically assigns fresh sheaf
-handles.
-
-Properties (SMT-discharged on registration):
-
-- *y is fully faithful*: `Hom(T₁, T₂) ≃ Hom(y(T₁), y(T₂))`
-- *y preserves limits*: `y(lim Tᵢ) = lim y(Tᵢ)`
-- *y(T) is always a sheaf*: representables are sheaves
-
----
+`Theory.new(name)` creates an empty named claim graph. `add_claim(claim)`
+accepts each nonempty claim identifier once. Identifiers keep their insertion
+order, which defines the indices used in a claim mapping. `add_dependency(source,
+target)` records an edge from a known claim to a prerequisite. It refuses
+empty targets and duplicate edges. It retains a missing target for the auditor.
 
 ## Translation
 
 ### `TranslationResult`
 
-```verum
-public type TranslationResult is {
-    /// Left Kan extension Lan_F: optimistic translation.
-    /// Each target claim mapped to the colimit of matching source claims.
-    optimistic: List<KanExtensionResult>,
-    /// Right Kan extension Ran_F: conservative translation.
-    /// Each target claim mapped to the limit of matching source claims.
-    conservative: List<KanExtensionResult>,
-    /// Obstruction data: measures information loss per claim.
-    obstruction: ObstructionData,
-    /// Overall translation quality (0 = perfect, 1 = total loss).
-    quality: Float,
-};
+Each target has a place in the result. `optimistic_rank(index)` returns the
+strongest status among the claims mapped there. `conservative_rank(index)`
+returns the weakest. Both return `None` if the target has no contribution or
+the index is out of range. `target_count()` includes unmapped targets.
 
-public type TranslationRecord is {
-    source_name: Text,
-    target_name: Text,
-    result: TranslationResult,
-};
-```
-
-Every translation surfaces **both** the optimistic (`Lan_F`) and the
-conservative (`Ran_F`) readings — downstream callers pick based on
-risk tolerance. The `obstruction` measures the deviation
-`Ran_F ∘ F* - Id`, the categorical witness for information loss.
+For a mapped target the obstruction is the absolute distance between the
+conservative and original status ranks, divided by the greater of one and
+the original rank, capped at one. An unmapped target contributes one.
+`quality()` equals one minus the mean obstruction. An empty target has
+quality one.
 
 ### Operations
 
-```verum
-public fn translate(
-    source: &LoadedTheory,
-    target: &LoadedTheory,
-    partial_map: &List<(Int, Int)>,   // (source_claim_idx, target_claim_idx)
-) -> TranslationResult;
+`translate(&source, &target, &mapping)` returns `Some(result)` for a valid
+partial function. Each pair connects a source index to a target index.
+Several sources can map to one target. A repeated source or an out-of-range
+index returns `None`.
 
-public fn translate_with_oracle<C, D: InfinityCategory>(
-    source: &LoadedTheory,
-    target: &LoadedTheory,
-    oracle: &InfinityFunctor<C, D>,
-) -> TranslationResult;
-```
-
-Translation is implemented as a **Kan extension** along the partial
-functor `F: C_S → C_T` specified by `partial_map`. The oracle variant
-consumes a suggested ∞-functor (typically from an LLM or another
-solver); the compiler re-verifies every suggestion against descent
-coherence before accepting it.
-
----
+`registry.translate_claims(&source_name, &target_name, &mapping)` also
+records the correspondence for coherence checks. A successful call replaces
+the previous correspondence for that ordered pair. An invalid mapping
+leaves the previous record available.
 
 ## Coherence
 
-A translation is **coherent** iff it respects the descent conditions
-of the ∞-topos: the translated image of every gluing condition in
-the source remains gluing in the target.
-
 ### `CoherenceResult`
 
-```verum
-public type CoherenceResult is
-    /// All translations coherent: a global section exists.
-    | Coherent { global_quality: Float }
-    /// Translations incoherent: descent fails.
-    | Obstruction { violations: List<CoherenceViolation>, severity: Float };
-```
-
-The result is a **sum type**, not a record — callers pattern-match
-and extract either the global quality score or the list of descent
-violations.
+`is_coherent(&result)` reports the verdict. `coherence_quality(&result)`
+reports the global quality. An obstructed result also exposes
+`violation_count()` and `obstruction_severity()`.
 
 ### Operations
 
-```verum
-public fn check_coherence(
-    registry: &TheoryRegistry,
-    translation_pairs: &List<(Text, Text)>,
-) -> CoherenceResult;
-```
-
-`check_coherence` consumes a web of `(source_name, target_name)`
-pairs and verifies three properties:
-
-1. **Functorial composition**: `F_jk ∘ F_ij ≈ F_ik`
-2. **Descent condition**: the Čech nerve of the covering resolves
-3. **No circular contradictions** in epistemic status
-
-An incoherent result is still informative — callers can reduce the
-target theory (drop gluing conditions), enrich the translation
-(supply more witnesses), or accept the obstruction and operate
-piecewise.
-
----
+`check_coherence(&registry, &pairs)` examines recorded translations for
+the ordered theory-name pairs supplied. Missing records produce violations.
+For a composable pair it checks that mapped claims can continue into the
+next theory. Where a direct translation exists, it compares the actual
+claim targets and the deviation of the direct and composed translations.
 
 ## Auditing
 
-```verum
-public type AuditResult is {
-    theory_name: Text,
-    claim_count: Int,
-    dependency_count: Int,
-    /// Claims with status downgrades after propagation.
-    status_changes: List<StatusChange>,
-    /// Detected circular dependencies (each path listed by claim id).
-    circular_dependencies: List<List<Text>>,
-    /// Dependency targets that reference non-existent claims.
-    dangling_references: List<(Text, Text)>,
-    /// Overall health score (0 = broken, 1 = perfect).
-    health: Float,
-};
-
-public fn audit_theory(theory: &mut Theory) -> AuditResult;
-public fn audit_meta() -> AuditResult;
-```
-
-`audit_theory` checks four invariants:
-
-1. **Status propagation** — no claim has a stronger status (e.g.
-   `Proven`) than its weakest dependency.
-2. **Circular dependencies** — no claim transitively depends on
-   itself.
-3. **Dangling references** — every dependency target exists.
-4. **Epistemic coherence** — theorem claims have valid proof chains.
-
-`audit_meta` runs the registry's self-audit — the module's
-own internal consistency check, independent of any loaded
-theory.
-
-The audit checks: unbound names, type mismatches, circular definitions,
-missing proofs for theorems, statements whose justifications the
-coherence check cannot replay.
-
----
+`audit_theory(&mut theory)` propagates statuses through the claim graph.
+A claim with a weaker prerequisite can be downgraded. The result reports the
+number of status changes, detected dependency cycles and dangling references,
+as well as claim and edge counts. The RPC operation audits an owned snapshot.
+`audit_meta()` audits the built-in three-claim graph.
 
 ## JSON-RPC protocol (`protocol.vr`)
 
-The theory-interop layer can run as an MCP-style service — handy
-for integrations with external tools (notebooks, LLM harnesses,
-proof-browsers).
-
 ### Envelope types
 
-```verum
-public type JsonRpcRequest is {
-    id:     Int,        // -1 signals a notification
-    method: Text,       // e.g. "theory/list"
-    params: Text,       // method-specific payload as a JSON Text blob
-};
-
-public type JsonRpcResponse is {
-    id:     Int,
-    result: Maybe<Text>,                  // present on success
-    error:  Maybe<JsonRpcError>,          // present on failure
-};
-
-public type JsonRpcError is {
-    code:    Int,
-    message: Text,
-};
-```
-
-**Shape notes.** The envelopes are intentionally minimal — no
-`jsonrpc: "2.0"` version field, `params` is a raw JSON Text blob the
-handler parses, and `id` is a plain `Int` rather than an arbitrary
-JSON value. The error record has no `data` field. Exactly one of
-`result` / `error` is `Some`.
+Construct a request with `JsonRpcRequest.new(id, method, params)`. The ID is
+an integer and the parameters are JSON object text. The response preserves
+the ID. Successful responses carry JSON text in `result()`. On failure,
+`error_code(&response)` returns the numeric code.
 
 ### Typed parameter records
 
-```verum
-public type TranslateParams   is { source: Text, target: Text, map_json: Text };
-public type AuditParams       is { theory_name: Text };
-public type LoadParams        is { name: Text, body: Text };
-public type CoherenceParams   is { pairs_json: Text };
-
-public fn parse_translate_params(params: &Text) -> Maybe<TranslateParams>;
-public fn parse_audit_params(params: &Text) -> Maybe<AuditParams>;
-public fn parse_load_params(params: &Text) -> Maybe<LoadParams>;
-public fn parse_coherence_params(params: &Text) -> Maybe<CoherenceParams>;
-```
+The decoder reads a complete JSON document and refuses duplicate decoded
+object keys. A load body contains optional `claims` and `dependencies`
+arrays. A claim supplies its unique `id`, `claim_type`, text `content`
+and `status` using the variant names from `core.math.epistemic`. Each
+dependency is a pair of claim identifiers. A translation map contains pairs
+of integer indices. A coherence request contains pairs of theory names.
+A body or pair array can also be supplied as a JSON-encoded string.
 
 ### Server
 
-```verum
-public type TheoryInteropServer is { registry: TheoryRegistry };
-
-public fn new_server() -> TheoryInteropServer;
-
-public fn handle_request(server: &mut TheoryInteropServer, req: &JsonRpcRequest)
-    -> JsonRpcResponse;
-public fn serve_request(server: &mut TheoryInteropServer, json_line: &Text) -> Text;
-
-public fn make_request(method: Text, params: Text) -> JsonRpcRequest;
-public fn is_ok(resp: &JsonRpcResponse) -> Bool;
-public fn is_err(resp: &JsonRpcResponse) -> Bool;
-public fn error_code(resp: &JsonRpcResponse) -> Int;
-```
+`new_server()` returns an empty server. `handle_request(&mut server, request)`
+consumes a request and returns its response. A malformed claim, mapping or
+dependency yields error `-32602` before the server publishes the new state.
+Loading an existing name is also an error. An unknown theory produces
+`1001`. A coherence request without a recorded translation produces
+`1002`. Unknown methods produce `-32601`.
 
 ### Method catalogue
 
-| Method | Purpose |
-|--------|---------|
-| `theory/list` | enumerate loaded theories |
-| `theory/load` | load a theory from an inline JSON body |
-| `theory/audit` | one-theory audit |
-| `theory/coherence` | descent check across named translation pairs |
-| `claim/translate` | produce a translation record via Kan extension |
-
----
+| Method | Parameters | Result |
+|---|---|---|
+| `theory/list` | Object | Registered theory names in load order |
+| `theory/load` | `name`, `body` | Registered name and handle |
+| `theory/audit` | `theory` | Counts, status changes, cycle and dangling-reference counts, health |
+| `claim/translate` | `source`, `target`, optional `map` | Extension counts, mean and maximum obstruction, quality |
+| `theory/coherence` | `pairs` | Coherence verdict and global quality or severity |
+| `meta/audit` | Object | Built-in audit result |
 
 ## Example
 
-```verum
-fn main() {
-    let mut reg = new_registry();
-    let zfc = reg.load(&Path.from("theories/zfc.math"))?;
-    let hott = reg.load(&Path.from("theories/hott.math"))?;
+A load request can carry an ordinary JSON object as its body.
 
-    let zfc_theory = reg.find(zfc).unwrap();
-    let hott_theory = reg.find(hott).unwrap();
-
-    let tr = translate(zfc_theory, hott_theory);
-    for lost in &tr.lost {
-        eprint(f"could not translate: {lost:?}");
-    }
-
-    match check_coherence(hott_theory) {
-        CoherenceResult { ok: true, .. } => print("theory is coherent"),
-        CoherenceResult { obstructions, .. } => {
-            for o in &obstructions {
-                eprint(f"obstruction: {o.reason}");
-            }
-        }
-    }
-}
+```json
+{"name":"Geometry","body":{"claims":[{"id":"point","claim_type":"Concept","content":"An object in the plane","status":"Definition"}],"dependencies":[]}}
 ```
-
----
 
 ## Cross-framework bridges (`bridges/`)
 
