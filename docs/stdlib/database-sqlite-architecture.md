@@ -537,7 +537,7 @@ errors to user-facing `DbError`, holds capability gates
 `execute` / `query_first_row` / `query_all` shortcuts on top of the
 prepare-step-finalize cycle.
 
-**Files.** `core/database/sqlite/native/l7_api/` (7 files).
+**Files.** `core/database/sqlite/native/l7_api/`.
 
 | File | Purpose |
 |------|---------|
@@ -547,7 +547,21 @@ prepare-step-finalize cycle.
 | `hooks.vr` | `set_commit_hook` / `set_rollback_hook` / `set_update_hook` / `set_pre_update_hook` / `set_authorizer` / `set_busy_handler` / `set_progress_handler` / `set_trace_hook` plus `clear_*` / `has_*` |
 | `pragma_api.vr` | Typed `pragma_get` / `pragma_set` over `PragmaValue { PvNull \| PvInt \| PvText \| PvBool }`; shaped wrappers `pragma_get_int` / `_text` / `_bool` |
 | `blob.vr` | Incremental BLOB I/O — `blob_open` / `_bytes` / `_read` / `_write` / `_reopen` / `_close` |
+| `typed_connection.vr` | `TypedConnection<C>`, in-memory and file-backed constructors, and capability narrowing |
+| `capability.vr` | `ReadCap`, `WriteCap`, and `AdminCap` |
 | `mod.vr` | Public re-exports |
+
+`open_memory_readonly()`, `open_memory_readwrite()`, and `open_memory_admin()`
+return typed connections with read, write, and administrative access,
+respectively. The file-backed equivalents are `open_typed_readonly(path)`,
+`open_typed_readwrite(path)`, and `open_typed_admin(path)` in `l7_api`.
+An administrator can call `demote_to_write()` or
+`demote_to_read()`. A writer can call `demote_to_read()`. Each call consumes
+the connection and preserves its session with the narrower mode. A shared
+`as_untyped()` borrow exposes the same mode to `ensure_writable()` and
+`ensure_admin()`. A read connection returns `NotWritable` and `NotAdmin`
+from those guards. A write connection passes the write guard and returns
+`NotAdmin` from the administrative guard.
 
 **Upward boundary.**  `Database`, `PreparedStatement`, `Transaction`,
 `BackupSession`, `PragmaValue`, `DbError`, eight hook protocols
