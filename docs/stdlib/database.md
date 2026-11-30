@@ -383,6 +383,16 @@ particularly on panic or cancellation. See the release paths in
 `core/database/postgres/async_pool.vr` and
 `core/database/mysql/async_pool.vr` for the source-level behavior.
 
+### Retrying a database operation
+
+Use `run_with_retry_sync(policy, body)` for an operation that can safely run again. The body returns `Result<R, DbError>`. The runner returns the first success, or the original error when `DbError.is_retryable()` is false or the attempt budget is exhausted. `RetryPolicy.default()` permits five attempts including the first, `aggressive()` permits ten, and `disabled()` runs the body once. [Retry policy](https://github.com/verum-lang/verum/blob/main/core/database/common/retry.vr)
+
+Each retry draws a delay between zero and the current exponential ceiling. `policy.with_seed(seed)` reproduces the same delays on each run. A zero seed selects the default sequence. The synchronous runner waits before the next attempt. The async `run_with_retry` accepts the same body and awaits the timer. The `run_with_retry_inspect_sync` and `run_with_retry_inspect` variants call an observer before each retry with the failed attempt number (starting at one), the error message and the selected delay in milliseconds. [Retry runners](https://github.com/verum-lang/verum/blob/main/core/database/common/retry_run.vr)
+
+### Adaptive pool sizing
+
+`VegasSizerState.new(AdaptiveSizerConfig.default(cpu_count))` starts at one connection per CPU, with a minimum of one. The default ceiling is twice the initial size, capped at `Int.MAX`. Feed acquisition latencies in milliseconds to `record_acquire_latency`. After observing a positive latency, `tick()` compares the smoothed latency with the minimum recorded latency. A difference below 3 ms grows the recommendation by one and a difference above 6 ms reduces it by one. Values from 3 through 6 ms hold the current size. `resize_count()` counts changes to the recommended size. [Sizing configuration](https://github.com/verum-lang/verum/blob/main/core/database/common/pool.vr) · [Pool supervisor](https://github.com/verum-lang/verum/blob/main/core/database/common/pool_supervisor.vr)
+
 ### Capability-typed pool handles
 
 `Database<P, C>` keeps a shared pool of type `P`. Its marker `C` selects the adapter methods a handler can call. The adapter borrows the underlying pool for checkout. Applications can inspect the marker through `capability_name()` and the runtime flags through `capabilities().has(flag)`.
