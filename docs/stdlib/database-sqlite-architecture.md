@@ -686,6 +686,21 @@ opaque handles. `FreeEngine.sqlite3_msize` reads a handle's requested size.
 frees and resizes in that order. A resize that exceeds the configured hard
 limit preserves the original handle and its accounting.
 
+The per-connection model in `core.database.sqlite.native.db_release_memory_api`
+counts both occupied lookaside slots and releasable page-cache bytes.
+`DbReleaseEngine.sqlite3_db_release_memory()` drains both. Read the
+cumulative byte count with `released_bytes()`. A second drain leaves the
+count unchanged until more memory becomes available.
+
+The `cksm_file` verification model records the result of a page check.
+`CksmEngine.verification_status()` borrows the latest status. Pass it to
+`status.is_ok` or `status.corrupt_count` to check the outcome. A report
+with corrupt pages returns `SQLITE_CORRUPT` (11) and records those pages.
+
+The standalone `deserialize` engine rejects an empty image or a
+nonpositive page size. On a nonempty image with a positive page size,
+the read-only flag takes precedence over the resizable flag.
+
 The heap policy in `core.database.sqlite.native.soft_heap` tracks outstanding
 bytes once. A soft threshold triggers a reclamation callback. The allocation
 can still succeed when the callback frees nothing. A hard threshold refuses
