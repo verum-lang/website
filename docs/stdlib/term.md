@@ -180,8 +180,9 @@ type Color is
     | TrueColor(Rgb)                // not `Rgb(Rgb)`
     | FromHsl(Hsl);                 // not `Hsl(Hsl)`
 
-type Rgb is { r: UInt8, g: UInt8, b: UInt8 };
-type Hsl is { h: Float, s: Float, l: Float };
+type Rgb is { public r: UInt8, public g: UInt8, public b: UInt8 };
+type Hsl is { public h: Float, public s: Float, public l: Float };
+type Lab is { public l: Float, public a: Float, public b: Float };
 
 // Parsing lives on Rgb and answers Maybe, not Result — there is no
 // `Color.from_hex` and no `ColorError`.
