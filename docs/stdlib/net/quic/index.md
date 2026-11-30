@@ -42,6 +42,7 @@ are the compiled `verum verify` discharge pointers.
 | Transport parameters | `core.net.quic.transport_params` | `TransportParams` (RFC §18), `encode`, `decode` |
 | Crypto | `core.net.quic.crypto` | Initial/Handshake/1-RTT AEAD, header protection, Retry integrity tag |
 | Path validation | `core.net.quic.path` | `PathManager`, PATH_CHALLENGE / PATH_RESPONSE, anti-amplification |
+| Path scheduling | `core.net.quic.multipath` | `PathSet`, `PathId`, `WeightedScheduler` |
 | Stream state machine | `core.net.quic.stream_sm` | `SendStream`, `RecvStream`, `ConnFlowControl` |
 | Connection SM | `core.net.quic.connection_sm` | Typed phases (`Initial → Handshake → OneRtt → Closing`) |
 | Stateless reset | `core.net.quic.stateless_reset` | `StatelessResetKey`, `ResetTokenSet` |
@@ -54,6 +55,12 @@ are the compiled `verum verify` discharge pointers.
 | Transport / UDP pump | `core.net.quic.transport` | `UdpTransport`, `SimNetwork`, `ConnectionPump` |
 | High-level facade | `core.net.quic.api` | `QuicClient`, `QuicServer`, user-facing builders |
 | Observability | `core.net.quic.stats`, `core.net.quic.stats_prometheus` | Counters, exposition format |
+
+`WeightedScheduler.next_path(&paths)` returns a `Maybe<PathId>`. It chooses
+the eligible path with the lowest ratio of previous selections to weight.
+Ties follow path order. A shared scheduler counts each selection before the
+next call chooses a path. Retired paths and paths with zero weight are
+skipped. An empty set of eligible paths returns `Maybe.None`.
 
 ## Architecture
 
