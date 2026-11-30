@@ -77,9 +77,21 @@ for the discovery contract).
 | `string_distance.vr` | **partial** | [core-tests/base/string_distance](https://github.com/verum-lang/verum/tree/main/core-tests/base/string_distance) — the conformance suite is green under the interpreter. 27 unit + 9 property + 11 integration + 7 regression pins. Levenshtein full + bounded (Wagner-Fischer, rolling-window), Jaro and Jaro-Winkler similarity, `closest_text` / `closest_n` "did you mean ..." autocorrect API. All non-`@ignore`'d tests pass. Pre-fix every test file used a hallucinated API (`&str.chars()`, `StringDistanceOptions`, `"x".bytes()` → `Bytes`, `[].to_bytes()`, 2-arg `closest_text`); rewritten end-to-end using `Text.as_bytes()` and explicit `max_distance`. One `@ignore`'d pin (`§G`) for tuple-field access through `List<(Text, Int)>[i].0` / `.1` subscript losing element type (the same field-index root; clone and destructure through a typed local). |
 | `semver.vr`          | **partial** | [core-tests/base/semver](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver) — unit, property, integration and regression suites green under the interpreter; the data surface — the five-field `SemVer` record, ordering per the specification's precedence rules, and the four-variant `SemVerError` — is fully covered.  |
 | `semver_constraint.vr` | **partial** | [core-tests/base/semver_constraint](https://github.com/verum-lang/verum/tree/main/core-tests/base/semver_constraint) — unit, property, integration and regression suites green under the interpreter. The whole constraint algebra is covered: the nine-variant `SemVerConstraint` (`Any`, `Empty`, `Eq`, `Gt`, `Gte`, `Lt`, `Lte`, `And`, `Or`), the convenience constructors (`exact`, `caret`, `tilde`, `tilde_major`, `tilde_minor`, `x_range_major`, `x_range_minor`), flatten-and-absorb composition through `and` / `or`, and `MatchOptions` in strict and allow-prerelease modes.  |
-| `retry.vr`           | **partial** | [core-tests/base/retry](https://github.com/verum-lang/verum/tree/main/core-tests/base/retry) — unit, property, integration and regression suites green under the interpreter, covering the three-variant `RetryBackoff`, the `RetryOptions<E>` builder chain (`.simple`, `.exponential`, `.linear`, `.with_should_retry`) and first-attempt success through every entry point.  |
+| `retry.vr`           | **partial** | [Retry conformance tests](https://github.com/verum-lang/verum/tree/main/core-tests/base/retry). The retry helpers return the first success or the error from the attempt that stopped the operation. Error types can be used without a `Clone` implementation. |
 
 The status table is the runtime truth, not the file's `lifecycle` annotation — `lifecycle: Lifecycle.Theorem("v0.1")` is the *spec* lifecycle (what the contract promises), while the table above is the *implementation* lifecycle (what the runtime currently delivers). When the two diverge, the table is the source of truth for callers.
+
+## Retry behavior
+
+The `max_attempts` argument includes the first call and must be at least one.
+`retry_with_strategy` calls the predicate with a reference to the current
+error when another attempt is available. A false result returns that error
+immediately. A true result applies the configured delay and calls the
+operation again. The first delay uses attempt index zero. On the final failed
+attempt, the helper returns that attempt’s error directly.
+
+Native compilation of a retry operation can fail when the compiler loses
+the callback’s calling convention during specialization.
 
 ## Observation traces
 
