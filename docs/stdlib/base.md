@@ -1242,28 +1242,30 @@ d.as_array_mut()  d.as_object_mut()
 d.type_name() -> Text
 ```
 
-### Object / array operations
+### Object and array access
 
-```verum
-d.get(key)       d.get_mut(key)       d.contains_key(key)
-d.set(key, value) -> Result<(), DataError>
-d.remove(key) -> Maybe<Data>
-d.at(index)      d.at_mut(index)
-d.push(value) -> Result<(), DataError>
-d.pop() -> Maybe<Data>
-d.len() -> Int   d.is_empty() -> Bool
-d.keys()   -> Maybe<List<Text>>     // None unless this is an Object
-d.values() -> Maybe<List<Data>>     // None unless this is an Object
-```
+An object uses a `Text` key and an array uses an `Int` index. Brackets select
+the stored `Data` value, so expressions such as `root["items"][0]` can follow
+nested values. A missing key, an out-of-range index or the wrong kind of
+container causes a panic.
 
-### Path access, merging, output
+| Operation | Result |
+|---|---|
+| `value.get(key)`, `value.at(index)` | A shared reference in `Maybe.Some` when the slot exists. |
+| `value.get_mut(key)`, `value.at_mut(index)` | A mutable reference in `Maybe.Some`. Writing through it updates the container. |
+| `value.keys()`, `value.values()` | An optional list of keys or values from an object. |
 
-```verum
-d.path("user.address.city") -> Maybe<&Data>
-d.merge(&other)         d.deep_merge(&other)
-d.to_json()             d.to_json_pretty()
-d.to_string()           d.to_number()
-```
+Optional lookups return `Maybe.None` for a missing key, a negative or
+out-of-range index, or a different kind of container. A slot containing
+`Data.Null` still yields `Maybe.Some`.
+
+### Merging and text output
+
+`value.merge(&other)` and `value.deep_merge(&other)` combine values.
+`value.to_json()` renders JSON and `value.to_json_pretty()` adds
+indentation. Object keys and text values are quoted and escaped.
+`value.to_string()` returns the original characters of a text value and
+uses the compact JSON form for other variants.
 
 ### `DataError`
 
