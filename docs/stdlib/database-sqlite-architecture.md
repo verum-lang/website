@@ -488,6 +488,23 @@ the execution state and bindings. Further bind, reset and finalize
 operations return `LeAlreadyFinalized`, and `step_one` returns
 `SoErrored`.
 
+`next_stmt.StmtList` tracks live statement handles in registration order.
+Zero is reserved. `sqlite3_next_stmt(&list, 0)` returns the first handle,
+and passing the last handle or an unknown handle returns zero. Finalizing
+one handle preserves the order of the others. `walk_all` visits each live
+handle once.
+
+`iter.collect_all` passes the statement handle to the row callback and
+returns counters through `rows_yielded()`, `steps_taken()` and `busy_count()`.
+A busy outcome ends this collection attempt. Stepping a terminal `StmtCursor`
+returns `RawMisuse` without calling the host again.
+
+`ViewStore.lookup` returns an owned view definition. Editing its aliases
+leaves the stored definition intact. `if_not_exists` preserves the first
+definition on a duplicate, and `names()` lists views in insertion order.
+`BuildManifest.has_feature` checks the exact feature name recorded in the
+manifest. The separate `feature_lookup` catalogue accepts ASCII case variants.
+
 The `limits` module provides a quota tracker for callers that report usage.
 Pass a dimension, cap and policy to `policy_config`, then register the
 configuration with `LimitTracker.configure`. A value equal to the cap is
@@ -629,6 +646,20 @@ A negative signed 32-bit size binds an empty BLOB. With a 64-bit size,
 `bind_with_budget` checks the connection's current length limit before
 replacing the binding. An oversized request returns `SQLITE_TOOBIG`
 and preserves the prior value.
+
+The standalone queue in `core.database.sqlite.native.unlock_notify` tracks
+which connections are waiting for each blocker. Register a request with
+`UnlockNotifyEngine.sqlite3_unlock_notify`. It returns zero on success and
+six (`SQLITE_LOCKED`) if the request would create a wait cycle. Passing
+`cancel_request(blocked)` removes that connection's registration.
+`blocker_released` removes all registrations for that blocker and returns
+their count. Registrations for other blockers stay queued.
+
+On macOS, native code can return an incorrect `sqlite3_value_int64` after
+setting the subtype and bind flags on an integer value. A sequence of
+schema-name, filename and read-only queries on a standalone `DbHandle`
+can also terminate the native program. The interpreter returns the integer
+payload and completes these schema queries.
 
 The standalone connection counter in `core.database.sqlite.native.changes.counter`
 records completed writes with `record_statement(direct_rows)`. Use
