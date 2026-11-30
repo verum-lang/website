@@ -102,16 +102,21 @@ with_transaction(&mut conn, |c| {
 })?;
 ```
 
-`MyTxOpts` builder selects isolation + access mode:
+`MyTxOpts` selects the isolation level and access mode for one transaction.
 
 | Field | Values |
 |---|---|
-| `isolation: MyTxKind` | `MyTkRepeatableRead` (server default — vs Postgres's READ COMMITTED), `MyTkReadCommitted`, `MyTkReadUncommitted`, `MyTkSerializable` |
+| `isolation: MyTxKind` | `MyTkRepeatableRead` (driver default), `MyTkReadCommitted`, `MyTkReadUncommitted`, `MyTkSerializable` |
 | `mode: MyAccessMode` | `MyAmReadWrite` (default), `MyAmReadOnly` |
 
-MySQL 8.0+ supports `START TRANSACTION ISOLATION LEVEL ...,
-READ {ONLY|WRITE}` in one statement — used by `render_sql()` so
-`begin_tx` is one round-trip.
+`MyTxOpts.begin_statements()` returns the two commands in execution order.
+For example, serializable read-only options produce
+`SET TRANSACTION ISOLATION LEVEL SERIALIZABLE` followed by
+`START TRANSACTION READ ONLY`. The synchronous driver waits for the first
+reply before sending the second command on the same connection. The async
+driver performs both steps in one actor request. Both return a transaction
+handle only after the server accepts both commands. The isolation setting
+applies only to the next transaction. [MySQL transaction characteristics](https://dev.mysql.com/doc/refman/8.4/en/set-transaction.html)
 
 ## Prepared statements (binary protocol)
 
