@@ -40,7 +40,7 @@ Line counts checked.
 | `mod.vr` | 139 | re-exports + module header |
 | `bridges/owl2_to_htt.vr` | 559 | OWL2 description logic → HoTT |
 | `bridges/htt_to_owl2.vr` | 244 | HoTT → OWL2 (partial — the ∞-groupoid-free fragment) |
-| `bridges/oc_dc_bridge.vr` | 174 | open/closed-world ↔ description-logic bridge |
+| `bridges/oc_dc_bridge.vr` | 174 | round trip between articulation and enactment records |
 | `bridges/mod.vr` | 174 | bridge registry + dispatch |
 
 3 491 lines in total.
@@ -442,13 +442,16 @@ pair.
 
 ### `bridges/oc_dc_bridge.vr`
 
-The Object-Centric ↔ Dependency-Centric bridge — the Diakrisis
-108.T α/ε Morita-duality made operational. Translates between
-the AC-side (`core.math.*` articulations — *what exists*) and the
-DC-side (`core.action.*` enactments — *what is done*) for any
-proposition. Used by the `coherent_*` verification strategies
-([gradual-verification](/docs/verification/gradual-verification))
-to recognise α/ε bidirectional games.
+The bridge operates on the `Articulation` and `Enactment` records from
+`core.action`. On the VBC interpreter, `translate(articulation)` creates
+an enactment containing the supplied articulation. `inverse(enactment)` returns that stored
+articulation, preserving its framework, citation and lineage.
+
+`canonicalize(articulation)` currently returns its input. The gauge
+predicate `gauge_verdict_for(&left, &right)` accepts two articulations
+and currently returns `GaugeVerdict.SemiDecidable` for every pair.
+The Diakrisis framework axioms state their assumptions over values of
+these same record types.
 
 ---
 
