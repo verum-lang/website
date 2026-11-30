@@ -785,8 +785,8 @@ q.len()  q.is_empty()  q.capacity()
 q.push_front(v)   q.push_back(v)
 q.pop_front() -> Maybe<T>
 q.pop_back()  -> Maybe<T>
-q.front() / q.back() -> Maybe<&T>
-q.front_mut() / q.back_mut()
+q.front() / q.back() -> Maybe<T>
+q.front_mut() / q.back_mut() -> Maybe<&mut T>
 
 q.get(i) / q.get_mut(i)   // 0 = front
 q[i]                      // panics on OOB
@@ -803,6 +803,16 @@ panics if `at` is negative or exceeds `q.len()`.
 
 `q.truncate(n)` drops excess elements from the back and retains the allocated
 capacity. A negative length empties the deque.
+
+`q.is_sorted()` compares adjacent elements in logical order. The comparison
+function passed to `is_sorted_by` and the key function passed to
+`is_sorted_by_key` borrow the original elements. These operations also work
+with affine elements.
+
+`q.extract_if(predicate)` visits each element from front to back. It moves
+matching elements into a list and keeps the others in the deque. Both retain
+their original order. If the predicate throws, every element remains in its
+original slot.
 
 ---
 
