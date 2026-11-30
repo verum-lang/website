@@ -806,6 +806,12 @@ panics if `at` is negative or exceeds `q.len()`.
 `q.truncate(n)` drops excess elements from the back and retains the allocated
 capacity. A negative length empties the deque.
 
+`q.resize(n, &value)` calls `value.clone()` once per added element. Shrinking
+drops elements from the back. `q.intersperse(&separator)` clones the elements
+into a new deque and inserts one clone of the separator between each pair.
+A clone can retain a reference to its source, so the borrowed exemplar must
+outlive any such reference in the result.
+
 `q.is_sorted()` compares adjacent elements in logical order. The comparison
 function passed to `is_sorted_by` and the key function passed to
 `is_sorted_by_key` borrow the original elements. These operations also work
