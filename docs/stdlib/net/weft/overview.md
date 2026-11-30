@@ -334,18 +334,16 @@ Computational properties (`Pure`, `IO`, `Async`, `Fallible`,
 must be `Pure` in its composition logic — silently performing a DB call
 inside `wrap` leaks into the effect set and is rejected at compile time.
 
-### 3. CBGR arena as the request-path standard
+### 3. Request arena leases
 
-`core.net.weft.arena_pool` simultaneously provides:
+`ArenaPool.acquire()` returns an `ArenaLease`. Clones of the pool share the
+same free list and counters. The lease owns its arena, and `arena_mut()`
+borrows it for the lifetime of that lease.
 
-- Zero-allocation request path (Netty class).
-- Memory safety (Rust class).
-- Runtime diagnostics through CBGR — using a stale reference is a
-  controlled error, not undefined behaviour.
-- O(1) destruction through generation bump.
-
-This is not an optimisation; it is a semantic. The user writes
-handlers in the style of "allocate freely, do not think about it".
+Dropping a lease resets its used space and advances its generation. If the
+free list has room, the next request can reuse that arena. Acquiring while
+the list is empty creates another arena and increments `bursts_total()`.
+The pool destroys excess arenas as their leases return.
 
 ### 4. Supervision tree as the root architecture
 
