@@ -159,6 +159,15 @@ port zero. Each successful `recv()` returns one complete datagram. Use
 `max_datagram_size()` produces `TransportError.TooLarge`. Calling
 `close()` consumes the endpoint and releases its port.
 
+`ServerListener.bind` shares one bound UDP endpoint among its connections.
+Call `receive_one().await` to process one datagram. An authenticated client
+Initial creates a connection when capacity is available. Its ACK comes from
+the listener's bound port. Retransmitted Initials from the same peer can
+address either its original destination ID or the server's ID while the
+handshake is in progress. `accept().await` waits for TLS to verify Finished.
+Releasing the last session can report a destruction error for a boxed TLS
+credential after the UDP port has been released.
+
 ## Dropping down to the connection SM
 
 The typed SM at `core.net.quic.connection_sm` is the right entry
