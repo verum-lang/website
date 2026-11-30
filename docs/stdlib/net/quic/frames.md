@@ -114,6 +114,13 @@ Values 0x08, 0x09, 0x0C, 0x0D are valid on the wire (LEN bit clear —
 length derived from the enclosing packet). warp emits only the `L`-set
 forms because it coalesces multiple frames per packet.
 
+`assemble_stream_frames` accounts for the complete encoded frame against
+packet space and the congestion window. Only new application bytes consume
+the connection's flow-control credit. A closed stream can send one empty
+FIN when its header fits, even with zero data credit. New frames start at
+the next unsent offset. The returned cursor selects the stream after the
+last one that emitted a frame.
+
 ## ACK frame layout
 
 ```
