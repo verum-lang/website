@@ -816,6 +816,12 @@ matching elements into a list and keeps the others in the deque. Both retain
 their original order. If the predicate throws, every element remains in its
 original slot.
 
+`q.dedup()` keeps the first element in each run of equal values and returns
+the number removed. `dedup_by` supplies the equality test, and `dedup_by_key`
+compares the keys of the last retained element and the current element.
+If a comparison or key function throws, the deque keeps all its original
+elements in order.
+
 ---
 
 ## `BinaryHeap<T>` / `MinHeap<T>` — priority queue
