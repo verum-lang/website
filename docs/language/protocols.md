@@ -425,6 +425,8 @@ after serialization.
 
 A direct mutable dynamic reference supports methods declared with `&mut self`.
 The selected implementation operates on the concrete receiver's storage.
+A method such as `fn measure(&mut self, q: &Quota) -> Int64` can update
+the receiver and read `q.amount` from the record supplied by each call.
 A mutable object reference can also be forwarded to a generic `&mut T`
 parameter whose bound declares the invoked methods.
 
