@@ -706,15 +706,33 @@ Use `ActorMesh.broadcast` to submit a message to every mailbox. The call require
 
 ### `math.agent`
 
+`Agent.think(&mut self, observation: Text)` returns a `Text` response.
+`Agent.act(&mut self, action: Text)` returns `Result<Value, Error>`.
+Both methods receive an owned request, which a stateful agent can save
+after a call returns.
+
+`GuardedAgent.new(agent, input_guardrail, output_guardrail)` accepts
+separate implementations of `Guardrail`. For example, an input
+`LengthGuardrail.max_only(3).with_truncation()` passes `"écl"` to the
+agent for the observation `"éclair"`. The output rule checks the response
+from `think`. A blocked action returns an error before `act` reaches the
+underlying agent.
+
+`GuardedAgent<A>` defaults both policy types to `GuardrailChain`. A
+chain that owns heterogeneous rules currently raises a runtime error
+when it releases an erased rule. Repeated mutable calls on an agent with
+these chains can also produce a stored-reference diagnostic during
+type checking. Concrete rule types preserve their ownership information.
+
 ```verum
 type Tokenizer is protocol { fn encode(text) -> List<Int>; fn decode(ids) -> Text; }
 type KVCache is { ... };                       PagedKVCache.new(num_blocks, block_size, num_heads, head_dim)
 type SpeculativeDecoder is { ... };
 type ContinuousBatcher is { ... };
 
-LLMAgent.new(model, tokenizer)
-ReActAgent.new(llm, tool_registry, max_iterations)
-MemoryStore.new(vector_store)
+LLMAgent.new(model, tokenizer, system_prompt)
+ReActAgent.new(model, tokenizer)
+MemoryStore.new(embedding_model, embedding_dimension)
 
 flash_attention(q, k, v, scale) / paged_attention(...)
 sample_top_p(logits, p) / sample_temperature(logits, t) / sample_greedy(logits)
@@ -731,14 +749,21 @@ QuantizedLinear.new(in_dim, out_dim, bits: Int)    // INT4/INT8
 
 ### `math.guardrails`
 
-| | |
+Use `ClassificationResult.new()` to create an empty result. Call
+`set_score(label, score)` to record or replace a confidence between 0 and 1
+inclusive. `get(&label)` returns `Maybe<Float>`. A missing label returns
+`Maybe.None`. A score of zero returns `Maybe.Some(0.0)`.
+`exceeds_threshold(&label, threshold)` accepts equality and returns `false`
+for a missing label.
+
+| API | Purpose |
 |---|---|
-| `ContentClassifier.new(categories, threshold)` |  |
-| `Guardrail.new(&classifiers)` |  |
-| `PIIFilter.new(patterns)` |  |
-| `TopicGuardrail.new(allowed_topics)` |  |
-| `GuardrailChain.new(&rails)` |  |
-| `GuardedAgent.new(agent, chain)` |  |
+| `ContentClassifier.new(model)` | Wrap a model with the default category thresholds. |
+| `Guardrail` | Protocol for checking input and output text. |
+| `PIIFilter.with_patterns(patterns, replacement)` | Use caller-supplied redaction patterns and replacement text. |
+| `TopicGuardrail.new(classifier, allowed_topics, blocked_topics)` | Check topic scores against the configured lists. |
+| `GuardrailChain.new(mode)` | Assemble input and output checks under a `GuardrailMode`. |
+| `GuardedAgent.new(agent, input_guardrails, output_guardrails)` | Attach separate checks to the agent's input and output. |
 
 ### `math.rag`
 
