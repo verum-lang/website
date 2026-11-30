@@ -769,6 +769,20 @@ different guarantees.
 
 ### Categorical models and law evidence
 
+An `InfinityCategory` declares its object type `Object`, its arrow type
+`Arrow` and the pure endpoint operations `source` and `target`. For
+`p: &F` with `F: InfPresheaf<C>`, `p.sections(c)` is the type of sections
+of that presheaf at the object `c`. Restriction along `f: C.Arrow` takes a
+section of type `p.sections(C.target(f))` and returns one of type
+`p.sections(C.source(f))`. A section from another presheaf or another
+endpoint needs evidence that the two types agree.
+
+A `SheafInfinityTopos<C>` model supplies a sheafification type for each
+presheaf and a representable sheaf type for its Yoneda embedding.
+`construct_sheaf_topos<C, X>(site)` calls the selected model's
+`X.from_site(site)` and returns an `X`.
+[Sheaf and site declarations](https://github.com/verum-lang/verum/blob/main/core/math/infinity_topos.vr)
+
 [`core.math.category`](https://github.com/verum-lang/verum/blob/main/core/math/category.vr)
 exposes `Category<Obj, Mor>` with explicit object and morphism carriers.
 `Mor` is a flat type: `source` and `target` are operations, not indices that
