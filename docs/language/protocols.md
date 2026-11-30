@@ -216,6 +216,12 @@ implement<T: Sensor> Readable for Sample<T> {
 }
 ```
 
+A protocol method can use an associated type as an argument to a constrained
+record. For example, the database `Pool` declares `type Conn: Connection`.
+That bound allows its `acquire` method to return `PoolHandle<Self.Conn>` inside
+a `Result`, since `PoolHandle<C>` requires `C: Connection`.
+[Database pool protocol](https://github.com/verum-lang/verum/blob/main/core/database/common/pool.vr)
+
 For `Sample<T>`, the `Samples` implementation sets `Item = T` whenever
 `T: Sensor`. The same bound on the `Readable` implementation establishes
 that its `read` method returns the required type. Removing that bound
