@@ -706,6 +706,14 @@ Use `ActorMesh.broadcast` to submit a message to every mailbox. The call require
 
 ### `math.agent`
 
+`StructuredOutputPrompt<T>` takes a system message and supplies the JSON
+Schema returned by `T.json_schema()`. Implement `JsonSchemaType` and
+`TryFrom<JsonValue, Error = AgentParseError>` on the result type. Examples
+passed to `add_example` use `core.encoding.json.JsonValue`.
+`parse_response` accepts a complete JSON document or a fenced JSON answer,
+rejects duplicate object keys and propagates the result type’s conversion
+error. A syntax error carries its byte offset in the response.
+
 `Agent.think(&mut self, observation: Text)` returns a `Text` response.
 `Agent.act(&mut self, action: Text)` returns `Result<Value, Error>`.
 Both methods receive an owned request, which a stateful agent can save
