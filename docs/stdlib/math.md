@@ -37,7 +37,7 @@ Layer 0  Foundation                             ieee754/ integers/ bits/ checked
 `number_theory/`.
 
 **∞-topos foundations**: `quantum_logic/`, `giry/`, `epistemic/`,
-`cohesive/`, `day_convolution/`, `sdg/`.
+`cohesive/`, `day_convolution`, `sdg/`.
 
 **Others**: `complex/`, `category_finite/`, `bitvec/`,
 `observational/`, `examples/`, `internal/`, `simple/`, `advanced/`,
@@ -867,10 +867,22 @@ category.
 - **`epistemic/`** — `EpistemicStatus`, `Theory`, `EpistemicTopology`,
   theory-site.
 - **`cohesive/`** — cohesive structure: Π ⊣ Disc ⊣ Γ ⊣ coDisc.
-- **`day_convolution/`** — `SymmetricMonoidalCategory`, `DayConvolution`,
+- **`day_convolution`** — finite Day convolution, the Yoneda unit and
   `CognitiveExtension`.
 - **`sdg/`** — synthetic differential geometry: `D`, `TangentBundle`,
   `DifferentialForm`, `Connection`.
+
+In `core.math.day_convolution`, `Presheaf<C>` carries the section-set handle,
+restriction and functoriality functions for a base category `C: Category<Int, Int>`.
+Call `day_conv(base, f, g)` to pair two presheaves on that category.
+The five arguments to `convolve` are the borrowed convolution, a borrowed
+witness implementing `SmcFull<C>`, the target object, and two functions that
+enumerate the sections of `f` and `g` at an object. For each arrow from
+`a ⊗ b` to the target, the result contains one `FactorizationTriple` per
+pair of sections. Its public fields are `obj_a`, `obj_b`, `mor`, `fa`
+and `gb`. This list is the free presentation of the coend. Computing the
+coend itself requires quotienting by reindexing along morphisms.
+[Day convolution declarations](https://github.com/verum-lang/verum/blob/main/core/math/day_convolution.vr)
 
 `cohesive_topos_data<H, M>` takes a model implementing `CohesiveStructure<H>`
 and collects its base topos, four functors, three composed modalities and three

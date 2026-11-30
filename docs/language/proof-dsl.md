@@ -450,14 +450,17 @@ attribute may also sit **between the parameter list and the contract
 clauses** — this is the spelling the HoTT / ∞-topos stdlib uses:
 
 ```verum
-theorem day_conv_symmetric<V: SmcFull<Int>>(
-    base: Int, f: Presheaf<V>, g: Presheaf<V>, c: Int,
+theorem day_conv_symmetric<C: Category<Int, Int>>(
+    base: Int, f: Presheaf<C>, g: Presheaf<C>, c: Int,
 )
     @verify(formal)
     ensures day_conv(base, f, g).base_cat
          == day_conv(base, g, f).base_cat
     proof by auto;
 ```
+
+This example comes from inside the Day convolution module. Its contract
+checks that exchanging the presheaves preserves the stored base-category handle.
 
 The parser treats the mid-decl `@attr(args)` position as a tactic /
 hint marker — it is discarded at AST level but preserved for proof
