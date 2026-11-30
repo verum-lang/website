@@ -558,12 +558,33 @@ exclusive mutex or cache options. An `OpenResult.OrOpened` exposes the
 `code` and the `reason`. `result_extended_code` returns zero on success and
 the numeric extended code on failure. [SQLite opening flags](https://www.sqlite.org/c3ref/open.html)
 
+The `filename_api.engine.sqlite3_uri_boolean` and `sqlite3_uri_int64`
+accessors return the caller’s default for a missing key. The integer accessor
+accepts signed decimal values through both `Int64` limits and hexadecimal
+words such as `0xffffffffffffffff` (−1). Invalid and overflowing values return
+the default. The boolean accessor recognizes `yes`, `true`, `on`, `no`,
+`false`, and `off` regardless of ASCII case. When the text starts with a
+digit, the catalog follows its SQLite 3.45.0 compatibility target and tests the
+low byte of a nonnegative integer prefix that fits an `Int32`. An overflowing
+numeric prefix gives false. For example, `22tail` is true and `256` is false. The standalone
+`uri_param_decode_api.decoder` uses the same conversions.
+[SQLite URI parameter values](https://www.sqlite.org/c3ref/uri_boolean.html)
+
 `database_file_object.registry.FileObjectRegistry` maps schema names to opaque
 file addresses supplied by the caller. Duplicate registration preserves the
 original address. Lookup returns an owned handle whose `file_ptr()` is zero for
 an unknown schema or a registered zero address. Removing a registration leaves
 previously returned handle values intact. The VFS controls the lifetime of the
 underlying file object. [File object registry](https://github.com/verum-lang/verum/blob/main/core/database/sqlite/native/database_file_object/registry.vr)
+
+The `schema_version_api.engine.VersionEngine` catalog models the schema
+cookie, user version, and application ID as signed 32-bit header words.
+`bump_schema_version()` counts a writable schema change in `ddl_commits()`.
+The cookie wraps from 2147483647 to −2147483648. A read-only engine preserves
+all three words and returns `SoReadOnly` from both setters. In writable mode,
+an out-of-range integer passed to `set_user_version` or `set_application_id`
+stores zero, matching SQLite’s decimal PRAGMA assignment.
+[SQLite database header](https://www.sqlite.org/fileformat2.html#the_database_header)
 
 The standalone `bind_blob_v2.engine` and `bind_text_v2.engine` track the
 specification registered at each one-based parameter slot. In both engines,
