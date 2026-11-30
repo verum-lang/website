@@ -1249,6 +1249,10 @@ the stored `Data` value, so expressions such as `root["items"][0]` can follow
 nested values. A missing key, an out-of-range index or the wrong kind of
 container causes a panic.
 
+On macOS, native code can abort while constructing a `Data` object containing
+an array and a second field, before the first lookup. The interpreter can
+construct and index the same object.
+
 | Operation | Result |
 |---|---|
 | `value.get(key)`, `value.at(index)` | A shared reference in `Maybe.Some` when the slot exists. |
