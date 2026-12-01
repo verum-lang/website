@@ -125,6 +125,15 @@ After a method body is checked, its inferred bound remains attached to that
 method for direct calls and use as a function value. Another method with the
 same name cannot supply that evidence.
 
+When a record field and an instance method have the same name, a member
+expression reads the field. Otherwise, a selected method such as
+`counter.read` keeps the concrete receiver type when it becomes a callable.
+Its ordinary parameters, result and async bound still apply. For example,
+an `async fn read(&self, n: Int) -> Int` method may be stored as
+`async fn(Int) -> Int`. A consumer requiring `fn(Int) -> Int` rejects it.
+An imported `pure fn` signature supplies a synchronous bound even when its
+implementation body is unavailable.
+
 Inferred property information can be unavailable for forward calls and
 imported declarations. A call without sufficient evidence can therefore be rejected
 inside a pure function even when its implementation is pure. There is no
