@@ -52,7 +52,7 @@ cover those operations, not every `List` method or another collection.
 | `deque.vr`          | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) — the active conformance suite is green under the interpreter. Sections 8–14 added (get / get_mut after wrap-around / contains / clear+refill / with_capacity / singleton edge cases / repeated push_front / drain-to-empty refill / alternating push-pop). Stdlib type-decl field order matches runtime intercept allocation. |
 | `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — construction, `push_pop` and `replace` in every variant, `try_push`, singletons, insertion in either order, duplicates, the list conversions, `clear` and bulk drain are all covered. The internals moved off raw pointer reads onto the safe indexed accessors.  |
 | `btree.vr`          | **regression-only** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — 6 unit + 5 property + 2 integration + 17 regressions.  Pattern-match ref-deref works: the `IsVar` / `GetVariantData` / `AsVar` handlers auto-deref heap-interior pointers in `cbgr_mutable_ptrs`.  Stdlib refactored `BTreeMap.get/get_mut/insert/remove` from `.as_ref().expect()` to `match &self.root { Some(node) => … }`.  **Residual**: end-to-end `m.insert(1,100); m.get(&1)` still hits `field index 3 OOB on size 24` inside `search_node` chain — `&Heap<BTreeNode<K,V>>` argument-passing through generic methods loses inner T type (sister defect tracked separately).  Empty-state surface remains green. |
-| `slice.vr` | **partial** | Borrowed access, searching by key, stable ordering of affine elements and the first result of chunk, window and split iterators are covered in the interpreter. [Slice utilities](#slice-utilities-slicevr) |
+| `slice.vr` | **partial** | Borrowed access, searching by key, stable ordering of affine elements, successive chunks and the first result of window and split iterators are covered in the interpreter. [Slice utilities](#slice-utilities-slicevr) |
 | `lru.vr` | **partial** | Recency, collisions and owned replacement values are covered in the interpreter. [Caches](#caches) |
 | `ttl_cache.vr` | **partial** | Live value borrowing, deadline expiry, purging and capacity eviction are covered in the interpreter. [Caches](#caches) |
 | `bloom.vr`          | **regression-only** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) — `BloomFilter.try_new` and the error variants are covered.  |
@@ -1095,9 +1095,11 @@ fn main() -> Int {
 `fill(42)` is borrowed automatically. `copy_from` and `copy_from_slice`
 require equal slice lengths and `Copy` elements.
 
-The interpreter returns the first chunk, exact chunk, sliding window or
-predicate-delimited piece from a slice. The source checker can reject a
-second `Chunks.next()` because it loses the lifetime of the stored slice.
+`rows.as_slice().chunks(2)` borrows from `rows`. With `[11, 13, 17]`,
+successive calls to `next()` yield `[11, 13]`, then `[17]`, then `Maybe.None`.
+You can still read the first chunk after obtaining the second while `rows`
+remains alive. The interpreter also returns the first exact chunk, sliding
+window or predicate-delimited piece.
 On macOS, native compilation can also reject the slice method target for
 `binary_search_by_key` or the comparator call in `sort_by`.
 
