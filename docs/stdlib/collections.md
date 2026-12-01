@@ -48,7 +48,7 @@ cover those operations, not every `List` method or another collection.
 | `list.vr` | **partial** | [core-tests/collections/list](https://github.com/verum-lang/verum/tree/main/core-tests/collections/list) — interpreter shrink/regrow and reserve checks preserve Byte and Int values. Native byte-list allocation remains unsafe on that path; see the backend limitation above. Other method coverage remains partial. |
 | `map.vr`            | **partial** | [core-tests/collections/map](https://github.com/verum-lang/verum/tree/main/core-tests/collections/map) — interpreter coverage includes lookup, insertion, removal and mutation through `get_mut`. Entry operations, iterator helpers and map copying remain incomplete. See [Map support](#map-support). Native coverage is not established by interpreter results. |
 | `set.vr`            | **partial** | [core-tests/collections/set](https://github.com/verum-lang/verum/tree/main/core-tests/collections/set) — 23 unit + 10 property + 5 integration + 4 pinned regressions. Set.insert returns Bool (was Unit); Set.union / Set.intersection auto-deref CBGR ref needle. |
-| `multiset.vr`       | **partial** | [core-tests/collections/multiset](https://github.com/verum-lang/verum/tree/main/core-tests/collections/multiset) — 21 unit + 10 property + 5 integration + 12 regressions. Construction / insert / remove / count / contains / clear / cardinality / distinct_len / is_subset / with-empty algebraic ops green; per-element-correct union/intersection/sum/difference and direct iter() pinned (gated on MultisetIter wrapping Map.iter() — wrapper-type dispatch defect, same class as slice §D). |
+| `multiset.vr` | **partial** | Constructors, borrowed queries, count algebra and interrupted retention pass in the interpreter. Native duplicate insertion with an affine key can report the wrong count. [Multiset](#multisett--hash-bag-with-multiplicities). |
 | `deque.vr`          | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) — the active conformance suite is green under the interpreter. Sections 8–14 added (get / get_mut after wrap-around / contains / clear+refill / with_capacity / singleton edge cases / repeated push_front / drain-to-empty refill / alternating push-pop). Stdlib type-decl field order matches runtime intercept allocation. |
 | `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — construction, `push_pop` and `replace` in every variant, `try_push`, singletons, insertion in either order, duplicates, the list conversions, `clear` and bulk drain are all covered. The internals moved off raw pointer reads onto the safe indexed accessors.  |
 | `btree.vr`          | **regression-only** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — 6 unit + 5 property + 2 integration + 17 regressions.  Pattern-match ref-deref works: the `IsVar` / `GetVariantData` / `AsVar` handlers auto-deref heap-interior pointers in `cbgr_mutable_ptrs`.  Stdlib refactored `BTreeMap.get/get_mut/insert/remove` from `.as_ref().expect()` to `match &self.root { Some(node) => … }`.  **Residual**: end-to-end `m.insert(1,100); m.get(&1)` still hits `field index 3 OOB on size 24` inside `search_node` chain — `&Heap<BTreeNode<K,V>>` argument-passing through generic methods loses inner T type (sister defect tracked separately).  Empty-state surface remains green. |
@@ -720,12 +720,22 @@ the caller pick prevents silent wrong-size bugs.
 
 ### Construction
 
-| | |
+| Constructor | Behavior |
 |---|---|
-| `Multiset.new()` |  |
-| `Multiset.with_capacity(cap)` |  |
-| `let m = Multiset.from([1, 2, 2, 3, 3, 3])` |  |
-| `let m = Multiset.from_counts([(1, 1), (2, 2), (3, 3)])` | (element, multiplicity) |
+| `Multiset.new()` | Creates an empty bag. |
+| `Multiset.with_capacity(cap)` | Preallocates buckets for distinct keys. |
+| `Multiset.try_with_capacity(cap)` | Returns the bag or an `AllocError`. A capacity overflow retains the requested size. |
+| `Multiset.from(values)` | Takes an array of keys and counts each occurrence. |
+| `Multiset.from_counts(pairs)` | Takes an array of key and count pairs. Positive counts add together. Zero and negative counts contribute nothing. |
+
+Both array constructors take ownership of their keys. Keys need `Hash + Eq`. Borrowed lookups and removals also work for keys without a `Clone` implementation.
+
+```verum
+let mut bag: Multiset<Int> = Multiset.from_counts([(2, 3), (2, 2), (7, 0)]);
+assert_eq(bag.cardinality(), 5);
+assert_eq(bag.distinct_len(), 1);
+assert_eq(bag.remove_n(&2, 2), 3);
+```
 
 ### Access
 
@@ -774,6 +784,12 @@ m.distinct_iter()              // Iterator<&T>                  — distinct onl
 m.to_list()       -> List<T>   // expand by multiplicity (cardinality entries)
 m.to_count_list() -> List<(T, Int)>   // (element, count) without expansion
 ```
+
+Both cursors lend the stored keys. Creating another owned bag with the algebra methods or expanding its contents with `to_list` or `to_count_list` requires `T: Clone`.
+
+If a `retain` predicate throws, entries already rejected stay removed. The bag retains the correct total multiplicity of the surviving keys.
+
+On macOS, adding three occurrences of an affine key already present twice can return an incorrect multiplicity in a native executable. The interpreter returns five.
 
 ### Statistics
 
