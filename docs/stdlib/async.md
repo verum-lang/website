@@ -604,6 +604,7 @@ public type NurseryError is
     | Single(Heap<Error>)                    // single-task failure
     | Multiple(List<Heap<Error>>)            // WaitAll collected multiple failures
     | Timeout { pending_count: Int, completed_count: Int }
+    | Closed
     | Cancelled
     | Panic(Text)
     | TaskLimitExceeded { limit: Int, attempted: Int };
@@ -618,17 +619,37 @@ implement NurseryOptions {
     public fn with_error_behavior(self, behavior: NurseryErrorBehavior) -> Self;
 }
 
-// Underlying async functions the nursery { ... } block lowers to:
-public async fn with_nursery<T>(
+// Scoped standard-library functions:
+public async fn with_nursery<T, F: fn(Shared<Nursery>) -> T>(
     options: NurseryOptions,
-    f: fn(&mut Nursery) -> T,
+    f: F,
 ) -> Result<T, NurseryError>;
 
-public async fn with_nursery_timeout<T>(
+public async fn with_nursery_timeout<T, F: fn(Shared<Nursery>) -> T>(
     duration: Duration,
-    f: fn(&mut Nursery) -> T,
+    f: F,
 ) -> Result<T, NurseryError>;
 ```
+
+`with_nursery` passes the callback a `Shared<Nursery>`. Call
+`scope.get().try_spawn(future)` to submit a child to the active runtime.
+The future and its output must satisfy `Send`. A successful call returns a
+`TaskHandle<T>` for awaiting the result or requesting cancellation with
+`abort()`. Dropping that handle leaves the nursery responsible for the child.
+
+```verum
+mount core.async.nursery.{Nursery, NurseryOptions, NurseryError, with_nursery};
+
+async fn closed_scope() -> Result<Shared<Nursery>, NurseryError> {
+    with_nursery(NurseryOptions.new(), |scope| scope).await
+}
+```
+
+All copies of the handle observe the same admission state. After normal
+scope completion, `try_spawn` returns `NurseryError.Closed`. Cancellation
+returns `NurseryError.Cancelled`. Reaching a configured concurrency limit
+returns `NurseryError.TaskLimitExceeded { limit, attempted }`. The `spawn`
+convenience method panics on these failures.
 
 ### Usage
 
@@ -654,13 +675,18 @@ async fn fetch_batch(urls: &List<Text>) -> List<Bytes> using [Http] {
 
 ### Guarantees
 
-- Every spawned task completes, fails, or is cancelled **before** the
-  nursery scope exits.
-- `on_error` policies:
-  - `cancel_all` — one failure cancels all siblings.
-  - `wait_all` — collect all results including errors.
-  - `fail_fast` — return the first error immediately.
-- Context stacks are inherited by spawned tasks.
+- The scoped functions wait until every admitted producer finishes, fails or
+  acknowledges cancellation. Dropping a directly owned `Nursery` requests
+  cancellation for its remaining children.
+- `spawned_count()` counts admissions. `pending_count()` and
+  `completed_count()` reflect producer retirement independently of result
+  consumption.
+- `CancelAll` requests sibling cancellation on the first observed failure.
+  `WaitAll` collects all failures. `FailFast` preserves the first observed
+  failure, then cancels and drains the remaining children before returning.
+- A timeout records the pending and completed counts and starts cancellation.
+  The scoped functions then wait for the remaining producers to retire.
+- Spawned tasks inherit the context stack.
 
 ---
 
