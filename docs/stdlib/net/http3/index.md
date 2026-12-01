@@ -106,6 +106,8 @@ so a request through this facade cannot yet receive a network response.
 `H3Server.bind` parses the local address. Attaching its connection loop to
 a UDP listener also requires transport integration.
 
+Both client constructors require an HTTPS URL with a host. They use port 443 when the authority omits a port and preserve explicit ports in the HTTP authority. A bracketed IPv6 literal is parsed locally. User information and the request path are excluded from the authority. The resumed constructor rejects early data larger than the ticket’s allowance before resolving the peer.
+
 The high-level client exposes `get(path)`, `post(path, content_type, body)`
 and `send(&request)`. The server accepts a closure with `run(handler)` or
 an implementation of `H3Handler.serve(&self, req)` with `run_with(handler)`.
