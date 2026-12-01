@@ -342,6 +342,11 @@ many elements. An empty list can represent a matrix with zero rows or zero
 columns. `get(row, col)` and `set(row, col, value)` require both coordinates to
 be within their own axis. An out-of-bounds coordinate panics.
 
+`transpose()` exchanges the row and column counts, including when either is
+zero. `matmul()` on an `m` by `k` matrix and a `k` by `n` matrix returns an
+`m` by `n` matrix in row-major order. When `k` is zero, every output entry
+is the additive identity. `matvec()` follows the same rule for each output row.
+
 `Vector.get_ref(i)` and `Matrix.get_ref(row, col)` return a shared reference to
 the stored element. Both check each index, including its lower bound. Use
 these accessors to inspect an affine element through its owner.
