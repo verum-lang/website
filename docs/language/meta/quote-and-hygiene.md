@@ -144,57 +144,36 @@ one stage boundary, `$$$` to cross two, and so on. This is the only
 place double-dollar appears. See the
 [Staging](./staging) page for when this is needed.
 
-## Quoting non-identifier values
+## Building token streams
 
-:::warning `Quotable` and `Ident` do not exist; the vocabulary is `Token*`
-Checked across every `type`, `context` and `protocol`
-declared in `core/` — the keyword matters, and asking only about `type`
-is how an earlier census on a sibling page got its answer wrong:
+`core.meta.quote.QuoteBuilder` constructs token streams programmatically.
+Use `ident` for names and `keyword` for a source spelling represented by
+`core.meta.token.Keyword`. Spellings are case-sensitive. For example,
+`"fn"`, `"Some"` and `"mount"` produce three distinct keyword tokens.
+`Keyword.from_name(&name)` returns `Maybe.None` for an unrecognized
+spelling. Passing it directly to `QuoteBuilder.keyword` panics.
 
-```bash
-grep -rnE '^ *(public |pub )?(type|context|protocol) +(Quotable|Ident)\b' \
-     core/ --include='*.vr'                                        # nothing
-```
-
-What `core/meta/` does declare for this job: `TokenStream`, `Token`,
-`TokenKind`, `TokenTree`, `TokenGroup`, `Delimiter`, `Spacing`,
-`Keyword` and `Literal` in `token.vr`, and `QuoteBuilder`,
-`GroupBuilder` and `QuotePart` in `quote.vr`. `Span` is real too, as an
-alias in `meta/span.vr` — note that `core/tracing` declares an unrelated
-type of the same name, so mount the one you mean.
-
-Read the protocol and the conversion table below as the shape the quote
-layer is being built towards.
-:::
-
-The `Quotable` protocol defines how a value turns into tokens. The
-standard implementations cover the common cases:
-
-| Type                | Quoted form                                 |
-|---------------------|---------------------------------------------|
-| `Int`, `Float`, `Bool` | the literal                              |
-| `Text`              | a `"..."` string literal                    |
-| `Ident`             | the identifier verbatim                     |
-| `TokenStream`       | the tokens inline                           |
-| `List<T: Quotable>` | comma-separated token sequence              |
-| `Span`              | **not** quotable — spans live in metadata   |
-
-For your own types, implement `Quotable`:
+`new_spanned(span)` and `with_span(span)` set the span for newly emitted
+leaves and group delimiters. `splice(stream)` preserves the supplied
+trees and their original spans. `operator("->")` emits two punctuation
+tokens with `Joint` spacing on the first and `Alone` on the second.
 
 ```verum
-implement Quotable for Color {
-    fn to_tokens(&self) -> TokenStream {
-        quote { Color { r: ${self.r}, g: ${self.g}, b: ${self.b} } }
-    }
+fn declaration() -> TokenStream {
+    let body = QuoteBuilder.new().let_binding("copy", TokenStream.ident("input")).build();
+    QuoteBuilder.new().function("read", TokenStream.ident("input"), TokenStream.ident("Int"), body).build()
 }
 ```
 
-`lift(value)` is sugar for `value.to_tokens()` that makes the intent
-explicit at the call site:
+`core.meta.quote.join_with(streams, separator)` inserts a copy of the
+separator between neighboring streams and preserves their group boundaries.
+With an empty input it returns an empty stream. A singleton keeps its
+original tokens.
 
-```verum
-quote { let name = ${lift(current_type_name)}; }
-```
+At compile time, `QuoteBuilder.interpolate` converts a `T: ToTokens`
+through `to_tokens` and splices the resulting stream. `QuoteBuilder.join`
+takes a `List<T>` with the same bound and emits the separator text as
+punctuation between items. Both methods require the `AstAccess` context.
 
 ## The hygiene model
 

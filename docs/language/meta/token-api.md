@@ -107,6 +107,8 @@ type TokenStream is {
 | `stream.push(tree)` / `.append(other)` / `.prepend(other)` | `TokenStream` | consumes the stream and returns the combined trees |
 | `stream.first()` / `.last()` | `Maybe<&TokenTree>` | borrows a top-level tree from the stream |
 | `stream.trees()` | `&List<TokenTree>` | borrows all top-level trees in source order |
+| `stream.into_trees()` | `List<TokenTree>` | consumes the stream and returns its top-level trees in source order |
+| `stream.clone()` | `TokenStream` | copies the stream and its nested groups with their spans |
 | `stream.to_trees()` | `List<TokenTree>` | copies every group, delimiter, leaf and span |
 | `stream.flatten()` | `List<Token>` | copies the leaves in source order, descending into groups |
 | `stream.split_at(index)` | `(TokenStream, TokenStream)` | moves the ordered parts at a boundary from zero through `stream.len()` |
@@ -189,24 +191,21 @@ let setter = Ident.from(&f"set_{field.name}");
 
 ## `Literal`
 
-Wraps numeric, string, and boolean literals with their source-level
-representation.
+A literal token carries a `Literal`. Borrow it with `token.as_literal()`.
+The constructors `Literal.int`, `Literal.float`, `Literal.string`,
+`Literal.char` and `Literal.bool` construct ordinary literal values.
+`Literal.raw_string` and `Literal.format_string` retain the corresponding
+string kind.
 
-```verum
-type Literal is
-    | Int(Int, Span)
-    | Float(Float, Span)
-    | Text(Text, Span)
-    | Bool(Bool, Span)
-    | Char(Char, Span)
-    | Byte(u8, Span)
-    | ByteString(List<u8>, Span)
-    | Tagged(tag: Text, content: Text, Span);
-```
+| Accessor | Successful result |
+|---|---|
+| `literal.as_int()` | The integer as `Maybe<Int>` |
+| `literal.as_float()` | The floating-point value as `Maybe<Float64>` |
+| `literal.as_string()` | The string contents as `Maybe<&Text>`, borrowed from the literal |
 
-Use `Literal.int(42)` / `Literal.text("hello")` / etc. to construct,
-and pattern-match on the variants to inspect. `Literal` is quotable:
-`${Literal.int(42)}` splices `42`.
+Each accessor returns `Maybe.None` for another literal kind. Match
+`Literal.Char(character)` and `Literal.Bool(value)` to read those values.
+The enclosing token carries the source span.
 
 ## `Punct`
 
@@ -556,22 +555,16 @@ pub meta fn sql(tokens: TokenStream) -> TokenStream
 }
 ```
 
-The walk the first line uses, written out — `TokenStream` carries
-`first`, `last`, `trees`, `flatten`, `len`, `span`, `take`, `skip`,
-`split_at`, `map`, `filter`, and nothing that decodes a literal for you:
+The helper follows the public views from the first tree to its string
+contents and returns an owned copy of that text.
 
 ```verum
 fn text_literal_of(ts: &TokenStream) -> Maybe<Text> {
-    match ts.first() {
-        Maybe.Some(tree) => match tree.as_token() {
-            Maybe.Some(tok) => match tok {
-                Token.Literal(Literal.String { value, .. }) => Maybe.Some(value.clone()),
-                _ => Maybe.None,
-            },
-            Maybe.None => Maybe.None,
-        },
-        Maybe.None => Maybe.None,
-    }
+    let tree = ts.first()?;
+    let token = tree.as_token()?;
+    let literal = token.as_literal()?;
+    let text = literal.as_string()?;
+    Maybe.Some(text.clone())
 }
 ```
 
