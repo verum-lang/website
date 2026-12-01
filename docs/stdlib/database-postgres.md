@@ -71,6 +71,11 @@ let result = conn.simple_query(&"SELECT 1".into())?;
 
 An owned `PgConfig` implements `Send` and can move to the thread that opens the connection.
 
+`AsyncPgPool.launch` accepts a positive maximum and a minimum between
+zero and that maximum. A zero minimum starts an empty pool and defers the first
+connection until checkout. An invalid size returns the adapter error
+`ASYNC_POOL` before opening a connection.
+
 Synchronous `PgPool` checkouts require an explicit healthy or discard
 release. Async guards have separate channel-based return paths; automatic
 cleanup is not established by their affine declaration. See
@@ -430,8 +435,11 @@ programmer error.
 ## Parameterised query API — `AsyncPgPoolGuard`
 
 Four methods on `AsyncPgPoolGuard` prepare and execute a statement, then
-attempt `close_prepared` after execution succeeds; an execution error can
-bypass that close attempt. Query results use the `PgRow` façade. Keep the guard until the operation
+attempt `close_prepared` after either an execution result or an execution
+error. Each `PgRow` retains its columns’ binary values and SQL nulls. The
+timestamp getter returns nanoseconds for microseconds before and after the
+PostgreSQL epoch, and reports a decode error for infinite timestamps.
+Keep the guard until the operation
 completes, capture its result, then explicitly attempt release before
 propagating an ordinary query error. `release().await` returns no delivery
 acknowledgement or health verdict; panic and cancellation cleanup remain
@@ -454,7 +462,7 @@ let rows: List<PgRow> = query_result?;
 |---|---|
 | `query` | All rows as `List<PgRow>`. |
 | `query_one` | The first `PgRow`; reports SQLSTATE `02000` when no row is available. |
-| `query_one_opt` | The first row as `Maybe<PgRow>`, with `None` when no row or row description is available. |
+| `query_one_opt` | The first row as `Maybe<PgRow>`, with `None` for an empty result. Rows supplied without a description produce an adapter error. |
 | `execute_with_params` | The command tag as `Text`, such as `UPDATE 3`. |
 
 Plus four parameter-less delegations forwarding to the inner
