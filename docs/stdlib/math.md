@@ -342,6 +342,10 @@ many elements. An empty list can represent a matrix with zero rows or zero
 columns. `get(row, col)` and `set(row, col, value)` require both coordinates to
 be within their own axis. An out-of-bounds coordinate panics.
 
+`gemv` accepts `Transpose.NoTrans`, `Transpose.Trans` and `Transpose.ConjTrans`.
+For a matrix with `m` rows and `n` columns, a transposed multiplication reads
+`m` input elements and updates `n` output elements. A shape mismatch panics.
+
 `Vector<T>` and `Matrix<T>` have runtime dimensions. `StaticVector<T, N>`
 and `StaticMatrix<T, M, N>` carry their positive dimensions as `meta USize`
 parameters. `StaticMatrix.from_rows` takes exactly `M` rows of `N` elements.
@@ -366,7 +370,7 @@ copy(src, dst)                            swap(a, b)
 rotg(a, b) -> (c, s)                     rot(x, y, c, s)
 
 // Level 2 (matrix-vector)
-gemv(alpha, A, x, beta, y)               // y := α A x + β y
+gemv(trans, alpha, A, x, beta, y)        // y := α op(A) x + β y
 trsv(upper, A, x)                         // triangular solve
 ger(alpha, x, y, A)                       // A := α x yᵀ + A
 syr(alpha, x, A)                           // symmetric rank-1
