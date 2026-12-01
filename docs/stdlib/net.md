@@ -15,6 +15,8 @@ method returns the host from its authority. For a URL such as
 `https://user@example.org:443/path`, the returned host is `example.org`.
 A URL without an authority returns `None`. Mount `Url` from `core.net` for the general URL type and `HttpUrl` for the HTTP client's URL type.
 
+The parsed URL also exposes its lowercase scheme through `scheme()` and its explicit numeric port through `port()`. The port is `None` when the URL omits it.
+
 An HTTP transport implementing `core.net.http.HttpClient` can consume the
 request with `request.into_parts()`. The tuple contains the method, URL, HTTP
 version, headers and optional owned body. `None` and an explicitly supplied
