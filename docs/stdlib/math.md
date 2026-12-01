@@ -196,6 +196,18 @@ independently verified.
 
 ## Layer 1 — Scalar math
 
+### Complex multiplication
+
+`core.math.complex.Complex<T>` supports `left * right` when the components
+implement `Copy` and addition, subtraction and multiplication each return
+`T`. For example, `Complex<Int>.new(2, 3) * Complex<Int>.new(4, 5)` equals
+`Complex<Int>.new(-7, 22)`.
+
+For components that implement `Clone`, `left.product(&right)` borrows both
+operands and multiplies their cloned components. Keep the operands alive if
+the component type can borrow from a clone's receiver. `left.scale(&factor)`
+multiplies both components by a borrowed scalar of type `T`.
+
 :::note Scalar math behaviour and precision
 
 The recorded `core.math.elementary` controls use nonzero inputs to
