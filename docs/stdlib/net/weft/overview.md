@@ -78,7 +78,7 @@ and validated by types at compile time.
 | `http3` | `core/net/weft/http3.vr` | `WeftQuicConfig`, `Http3WeftServer<H>`, post-quantum hybrid TLS defaults. |
 | `h3` | `core/net/weft/h3.vr` | WebTransport / Datagrams / Multipath QUIC server adapter. |
 | `h3_priority` | `core/net/weft/h3_priority.vr` | RFC 9218 Extensible Priorities — urgency 0..7 + incremental flag. |
-| `zero_rtt_gate` | `core/net/weft/zero_rtt_gate.vr` | 0-RTT replay-safe handler annotation enforcement (`@allow_0rtt(idempotent_only=true)`). |
+| `zero_rtt_gate` | `core/net/weft/zero_rtt_gate.vr` | `ZeroRttGateLayer` applies a policy to requests marked as early data. Rejected requests receive HTTP 425 by default. Forwarded requests retain the inner handler’s error type. |
 | `websocket` | `core/net/weft/websocket.vr` | RFC 6455 full handshake, CONT re-assembly, auto-PONG, Close-echo, `WsServer<H>`. |
 | `rpc` | `core/net/weft/rpc.vr` | Connect-RPC (wire-compatible with gRPC) — 17 status codes plus HTTP mapping plus `Router.rpc_unary()`. |
 | `arena_pool` | `core/net/weft/arena_pool.vr` | Per-request arena lease with RAII reset-on-drop; CBGR-backed O(1) generational invalidation. |
