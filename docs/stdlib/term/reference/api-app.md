@@ -92,8 +92,25 @@ public fn multi_select(message: Text, options: &List<Text>) -> IoResult<List<Int
 public fn password(message: Text) -> IoResult<Text>;
 ```
 
-All prompts take over the terminal, render a single interactive view,
-and restore on return. Suitable for CLI tools that need a quick choice.
+An interactive prompt renders a frame before reading the next key event from
+standard input. On exit it attempts to restore the terminal. Setup,
+drawing and input failures propagate through `IoResult`. If an answer
+was accepted or cancelled, a restoration failure is returned to the caller.
+
+Both selection functions return zero-based indices. Empty options yield
+`Maybe.None` or an empty list immediately. Escape returns the same
+values. In `confirm`, Enter, Escape and `n` answer `false`, while `y`
+answers `true`. Both letters also accept uppercase.
+
+`input` and `password` use the text widget's grapheme-boundary
+approximation. For example, they move and delete a letter with its
+combining accent together, and `password` displays one mask glyph for
+that pair. Enter returns the edited text and an Escape event returns empty
+text.
+
+On terminals that send a single ESC byte, the event reader waits for a
+following byte to distinguish Escape from the start of an escape sequence.
+A standalone Escape press can therefore leave a prompt waiting.
 
 ## Accessibility
 

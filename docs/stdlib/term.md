@@ -599,9 +599,15 @@ async fn main() {
 
 ### Interactive prompts (non-TUI)
 
-Drop-in for simple scripts. `select` and `multi_select` answer with the
-chosen INDEX (or indices) into the options you passed — not with the
-option value, and they are not generic.
+These synchronous prompts read key events from standard input. In a choice
+prompt, Up and Down (or `k` and `j`) wrap through the options. Space
+toggles an item in a multiple selection. Enter accepts the highlighted
+index or the set of checked indices in their original order.
+
+Escape cancels. A cancelled or empty selection returns `Maybe.None` for
+`select` and an empty list for `multi_select`. An empty option list returns
+before the terminal opens. In a confirmation prompt, Enter accepts the
+default answer `false`.
 
 ```verum
 mount core.term.app.{confirm, select, multi_select, input, password};
