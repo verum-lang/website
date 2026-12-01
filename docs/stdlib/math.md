@@ -324,8 +324,20 @@ until that lands.
 
 ### `math.linalg`
 
-BLAS-style API. Types: `Vector<T>`, `Matrix<T>`, `StaticVector<T, const N>`,
-`StaticMatrix<T, const R, const C>`, and the `Numeric` protocol.
+`Vector<T>` and `Matrix<T>` have runtime dimensions. `StaticVector<T, N>`
+and `StaticMatrix<T, M, N>` carry their positive dimensions as `meta USize`
+parameters. `StaticMatrix.from_rows` takes exactly `M` rows of `N` elements.
+Calling `into_rows()` consumes the matrix and returns the rows in their
+original order.
+The VBC interpreter supports extracting these fixed rows. Native compilation
+of a program that extracts and indexes them can stop while proving the
+storage of the returned array across control flow.
+
+```verum
+let wide: StaticMatrix<Int, 2, 3> = StaticMatrix.from_rows([[1, 2, 3], [4, 5, 6]]);
+let rows = wide.into_rows();
+assert(rows[1][0] == 4);
+```
 
 ```verum
 // Level 1 (vector ops)
