@@ -108,9 +108,9 @@ combining accent together, and `password` displays one mask glyph for
 that pair. Enter returns the edited text and an Escape event returns empty
 text.
 
-On terminals that send a single ESC byte, the event reader waits for a
-following byte to distinguish Escape from the start of an escape sequence.
-A standalone Escape press can therefore leave a prompt waiting.
+A terminal can send the same initial byte for Escape, Alt and arrow keys.
+The event reader waits up to 30 milliseconds for the next byte. Pressing
+Escape on its own cancels the prompt after that interval.
 
 ## Accessibility
 

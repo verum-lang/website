@@ -117,13 +117,24 @@ public type EventStream is { ... };
 EventStream.new(fd: FileDesc) -> EventStream
 EventStream.stdin() -> EventStream
     fn poll(&mut self, timeout: Duration) -> Maybe<Event>
+    fn poll_result(&mut self, timeout: Duration) -> IoResult<Maybe<Event>>
     fn read(&mut self) -> IoResult<Event>
     fn try_read(&mut self) -> Maybe<Event>
     fn drain_pending(&mut self) -> List<Event>
     fn reset(&mut self)
 ```
 
-On macOS and Linux, the stream returns already parsed events before reading the descriptor again. `try_read()` returns `Maybe.None` while an open pipe is empty. The stream must be the descriptor’s only reader.
+The stream delivers queued events before it reads the descriptor again.
+Use `poll_result(timeout)` to distinguish a timeout (`Ok(None)`), a
+decoded event (`Ok(Some(event))`), and an input error (`Err(error)`).
+End of input reports `UnexpectedEof` after the last queued event. The
+convenience methods `poll` and `try_read` return `None` on a timeout or
+input error. The stream must be the descriptor’s only reader.
+
+A single ESC byte starts a 30-millisecond wait for an Alt key or
+terminal control sequence. If that interval expires, the stream emits
+one Escape key event. Short polls share the same deadline. A second
+byte received in time can turn the prefix into an arrow key or Alt key.
 
 ## `AsyncEventStream`
 
