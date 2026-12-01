@@ -618,31 +618,33 @@ use. Collect changes and apply them after iteration, or use `retain`.
 
 ### Construction
 
-| | |
+| Constructor | Result |
 |---|---|
-| `Set.new()` |  |
-| `Set.with_capacity(cap)` |  |
-| `Set.from(values)` |  |
-| `let s: Set<Int> = Set.from([1, 2, 3])` |  |
+| `Set.new()` | An empty set |
+| `Set.with_capacity(cap)` | An empty set with room for at least `cap` elements |
+| `Set.from(values)` | A set containing the distinct values from the array |
 
 ### Size & access
 
 ```verum
 s.len()  s.is_empty()  s.capacity()
-s.contains(&v) -> Bool
+s.contains(v) -> Bool
 s.get(&v) -> Maybe<&T>         // returns the stored value
 ```
 
 `s.iter()` borrows the set and has item type `&T`. Both `s.into_iter()`
-and `s.drain()` yield owned elements. In the interpreter, creating a set
-with `Set.new()` can fail during destruction even when the set is empty.
+and `s.drain()` yield owned elements. Inserting a duplicate returns `false`
+and preserves the stored key. Cloning a set whose elements implement `Clone`
+produces an independent set. On macOS, native programs that create and
+copy a `Set<Text>` or store keys with a custom destructor can terminate
+during execution.
 
 ### Mutation
 
 ```verum
 s.insert(value) -> Bool        // true if it was new
-s.remove(&value) -> Bool
-s.take(&value) -> Maybe<T>     // remove + return the stored value
+s.remove(value) -> Bool
+s.take(value) -> Maybe<T>     // remove + return the stored value
 s.replace(value) -> Maybe<T>   // replace if present
 s.clear()
 s.retain(|v| pred(v))

@@ -46,10 +46,9 @@ error. `to_text()` includes the full command path, such as
 tree. `Property.RequiredReachable` checks whether each required flag can
 participate in a valid invocation.
 
-The interpreter currently stops during set cleanup when checking duplicate
-names across multiple flags or exploring unresolved flag assignments. On
-macOS, native execution of a nested verification client can also stop before
-returning a report.
+The diagnostic for a duplicate long flag includes the command path and the
+repeated flag name. On macOS, native execution of a nested verification
+client can stop before returning a report.
 
 ### Query a Boolean constraint
 
