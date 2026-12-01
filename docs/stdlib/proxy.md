@@ -163,9 +163,14 @@ a timer task.
 
 ### Retryability
 
-Only errors classified `ErrorCategory.Transient` or `Upstream` retry.
-`Permanent` / `Client` / `Security` errors short-circuit immediately —
-you never retry a `401 Unauthorized` or a `SIGABRT` from the upstream.
+By default the layer forwards a non-idempotent request such as POST once and
+returns its upstream response, including the status and body.
+For an idempotent request such as GET, HTTP 502, 503 and 504 and errors in the
+`Transient` or `Upstream` categories are eligible for another attempt.
+The layer checks the shared budget before waiting for backoff. If the budget
+is empty, it returns the last upstream error. For an HTTP 503 that error is
+`WeftError.UpstreamIo("upstream 503")`. A successful retry returns the new
+upstream response.
 
 ## Rate limiting
 
