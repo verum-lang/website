@@ -383,15 +383,12 @@ span.set_status(SpanStatus.ok());
 
 Concurrency and lifecycle semantics:
 
-* `Span` is a thread-safe handle. Its `SpanContext` is immutable and
-  lives outside the lock — propagation and formatting never contend
-  with mutators. Non-recording spans short-circuit every mutator
-  before any lock.
-* Mutation after `end()` is **silently ignored** — the OTel
-  "frozen after end" contract. An atomic ended-flag provides the
-  lock-free fast path; the authoritative check runs against the
-  guarded state, which is updated copy-on-write (costs are bounded
-  by the per-span limits).
+* `Span.clone()` returns another handle to the same recording. Each
+  handle carries the immutable context for propagation. Formatting a
+  recording span briefly locks its state to read the current name.
+* Every handle observes renames and completion. Ending a span seals
+  the data under its lock. Later attempts to record attributes, names
+  and events have no effect.
 * `is_recording()` is lock-free.
 * Per-span caps: `SPAN_EVENT_LIMIT` = 128 events,
   `SPAN_LINK_LIMIT` = 128 links, attribute cap from
@@ -408,12 +405,11 @@ span.end();                    // freeze now + deliver to the processor
 span.end_at(explicit_instant); // replay / tests
 ```
 
-`end()` freezes the span at the given instant and **delivers the
-immutable `SpanData` to the attached processor** — this is the step
-that makes the span exportable. It is idempotent: subsequent calls
-do nothing. Delivery currently runs while the span's internal lock
-is held; in-tree processors never re-enter the span, and the lock is
-per-span, so no interaction with other spans is possible.
+`end()` records the current instant. `end_at(instant)` uses the supplied
+instant. The first call from any handle seals the span and releases its
+lock before passing the immutable `SpanData` to the processor. Further
+calls return immediately, including calls through a clone. The final
+name remains available for formatting.
 
 `SpanData` is the exported form: name, context, `parent_span_id`,
 kind, monotonic start/end instants (`duration()` is derived), the
