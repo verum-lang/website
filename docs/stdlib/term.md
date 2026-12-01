@@ -30,6 +30,21 @@ Use `RawTerminal` methods to change terminal modes. The fields of
 `TerminalSize` exposes the cell grid and optional pixel dimensions as
 public fields.
 
+On macOS, `core.term.raw.get_terminal_size(fd)` reads the window size of
+that descriptor. A zero pixel dimension is returned as `Maybe.None`.
+A descriptor that cannot report a window size returns a `StreamError`.
+
+`core.term.raw.screen.query_cursor_position(fd)` sends a DSR request on
+`fd` and returns zero-based `(row, column)` coordinates. Put the terminal
+in raw mode before calling it. A malformed complete report returns
+`InvalidData`. An incomplete report times out after 100 ms.
+
+`core.term.raw.query_background_color(fd)` sends OSC 11 on standard output
+and reads the reply from `fd` under the same deadline. It accepts a BEL or
+ST terminator and returns `Maybe<QueryRgb>`. The public `r`, `g` and `b`
+fields contain eight-bit components. A missing or malformed reply returns
+`Maybe.None`.
+
 ```verum
 public type TerminalSize is {
     public columns: Int,
