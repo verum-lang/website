@@ -353,7 +353,7 @@ type IOEngine is protocol {
     fn submit(&mut self, ops: &[(CompletionOp, UInt64)])
         -> Result<Int{>= 0}, EngineIoError>;
     fn submit_one(&mut self, op: CompletionOp, user_data: UInt64)
-        -> Result<(), EngineIoError>;          // default impl over `submit`
+        -> Result<(), EngineIoError>;
     fn poll(&mut self, results: &mut [CompletionResult])
         -> Result<Int{>= 0}, EngineIoError>;   // default impl over `wait`
     fn wait(&mut self, results: &mut [CompletionResult],
@@ -365,8 +365,8 @@ type IOEngine is protocol {
 }
 
 type CompletionOp is
-    | Read  { fd: ValidFd, buf: &mut [Byte], offset: Int64{>= 0} }
-    | Write { fd: ValidFd, buf: &[Byte], offset: Int64{>= 0} }
+    | Read  { fd: ValidFd, buf: &mut [Byte], offset: Int64{>= -1} }
+    | Write { fd: ValidFd, buf: &[Byte], offset: Int64{>= -1} }
     | ReadV { fd: ValidFd, iovecs: &[IOVec] }
     | WriteV { fd: ValidFd, iovecs: &[IOVec] }
     | Accept { fd: ValidFd, addr: &mut RawSocketAddr }
@@ -376,7 +376,7 @@ type CompletionOp is
     | RecvMsg { fd: ValidFd, msg: &mut MsgHdr, flags: Int32 }
     | SendMsg { fd: ValidFd, msg: &MsgHdr, flags: Int32 }
     | Close { fd: Fd }              // Fd, not ValidFd — may be closed already
-    | Timeout { ts: &TimeSpec }
+    | Timeout { ts: TimeSpec }
     | Cancel { user_data: UInt64 }
     | Fsync { fd: ValidFd, datasync: Bool }
     | Poll { fd: ValidFd, events: UInt32 };
@@ -392,6 +392,7 @@ implement CompletionResult {
     pure fn error(user_data: UInt64, errno: ErrnoCode) -> CompletionResult;
     pure fn is_success(&self) -> Bool;
     pure fn is_error(&self) -> Bool;
+    pure fn user_data(&self) -> UInt64;
 }
 
 type BytesTransferred is UInt32;
@@ -400,11 +401,11 @@ type ErrnoCode is Int32 { > 0 };    // refined: an errno is never <= 0
 fn create_io_engine(sq_entries: UInt32) -> Result<some E: IOEngine, EngineIoError>;
 ```
 
-There is no `SubmissionId` and no `IoEngineConfig`: a submission carries
-an opaque `user_data: UInt64` that the completion echoes back, and the
-engine is created from a queue depth. `IOEngine` is a protocol, so
-`create_io_engine` returns an opaque `some E: IOEngine` rather than a
-`Heap`.
+Each driver implements `submit_one(op, user_data)` and takes ownership of that operation. `submit(ops)` accepts a borrowed batch in order. A successful count identifies the accepted prefix. Failure on the first operation returns an error. Read and write buffers must remain live until completion. `op_timeout(ts)` takes its two-field `TimeSpec` by value.
+
+On Darwin, two no-ops can carry the same 64-bit tag. Each produces a separate zero-byte completion, and `user_data()` returns the original tag. The same wait can collect an immediate result and a kernel timer event. Generic Darwin read and write completion still uses readiness notifications. Use the descriptor read and write APIs when you need transferred bytes.
+
+`create_io_engine` takes a queue depth and returns `some E: IOEngine`.
 
 Platform picks:
 
