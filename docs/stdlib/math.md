@@ -573,7 +573,7 @@ DiffMode.auto(input_dim, output_dim) -> DiffMode
 
 type Differentiable is protocol {
     type Tangent;     type Cotangent;
-    fn zero_tangent() -> Self.Tangent;
+    fn zero_tangent(&self) -> Self.Tangent;
     fn add_tangent(a: Self.Tangent, b: Self.Tangent) -> Self.Tangent;
     fn scale_tangent(t: Self.Tangent, s: Float) -> Self.Tangent;
 }
@@ -618,41 +618,29 @@ This interpreter behavior does not establish tensor or native
 differentiation, or validate the separate compiler transformation for
 `@differentiable` functions. See [autodiff compilation](/docs/architecture/compilation-pipeline#phase-4a--autodiff-compilation).
 
-`core/math/autodiff.vr` declares four `Differentiable`
-implementations — for `Float`, `DynTensor<T: RealField>`,
-`Vector<Float>` and `Matrix<Float>`. There are none for `Float32` or
-`Float64`.
+### Tangent values and scalar coefficients
 
-Two caveats, both measured on the current toolchain rather than read
-off the source:
+`core.math.differentiable` defines `Differentiable` and `AutodiffScalar`.
+Both are available through `core.math` and `core.math.autodiff`.
+Call `primal.zero_tangent()` for an additive identity. A vector keeps its
+length, a matrix keeps its row and column counts, and a dynamic tensor uses
+the primal tensor's shape and device.
 
-* A `<T: Differentiable>` bound **is satisfied by `Float`** (it was not when this page was first written). Measured
-  with the control that makes the result mean something:
+`Float`, `Vector<Float>` and `Matrix<Float>` implement `Differentiable`.
+Their tangents have the same type as the primal. `scale_tangent` multiplies
+each element by the supplied coefficient and returns the scaled tangent.
+Dynamic tensors implement the protocol for elements satisfying
+`AutodiffScalar`, which extends `RealField` with
+`from_float(value: Float) -> Self`.
 
-  | probe | result |
-  |---|---|
-  | `needs_diff(1.0)` where `f: Float` | accepted |
-  | `needs_diff(p)` where `p` implements nothing | `error<E405>: type \`Plain\` does not implement \`Differentiable\`` |
-
-  The negative case is the point: a clean result on `Float` alone would
-  equally mean "the bound is not checked at all".
-
-  **`Float32` and `Float64` are still refused** — `core/math/autodiff.vr`
-  declares `implement Differentiable for Float` and nothing for the
-  sized spellings, so this is a missing implementation rather than a
-  carrier defect. The underlying cause the page used to describe (a
-  protocol impl is carried by its target type's descriptor, and built-in
-  scalars have none) has since been repaired.
-
-* `@derive(Differentiable)` on a user record does **not** generate an
-  implementation. The compiler says so rather than pretending:
-
-  ```
-  warning<W0507>: `@derive(Differentiable)` on `Params` was not applied
-                  — no generator for this protocol yet
-  ```
-
-  Write the implementation by hand until a generator lands.
+The `Float` conversion preserves the coefficient. The `Float32`
+conversion rounds to binary32. For example, 16777217 converts to
+16777216 as `Float32` and stays 16777217 as `Float`. These conversions
+let tensor rules express a constant in the element type.
+The standalone scalar implementation of `Differentiable` is for `Float`.
+User-defined records can implement the protocol directly.
+`@derive(Differentiable)` reports warning `W0507` because the compiler
+has no generator for that protocol.
 
 ---
 
