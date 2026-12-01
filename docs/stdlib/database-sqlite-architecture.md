@@ -244,6 +244,13 @@ reserved)` using the database header values. Use offset 100 for page one and 0
 for other pages. The codec checks the supplied geometry and retains reserved
 bytes at the end of each physical page.
 
+`op_column` reads the selected table or index record through the cursor's
+page store. It follows overflow pages, respects reserved trailer bytes and
+decodes text with the database header’s UTF-8, UTF-16LE or UTF-16BE encoding.
+A stored SQL `NULL` remains null in every column. Use `op_rowid` to read the
+signed row identifier of a table cell. Missing pages, malformed records and
+invalid cursor positions return cursor errors.
+
 `serialize_page` repacks a materialized page at its original page size. For a
 cell with overflow payload, the materialized cell contains the bytes stored on
 that page and the four-byte pointer to the first overflow page. Reading the
