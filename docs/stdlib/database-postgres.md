@@ -511,6 +511,11 @@ can pass `source.token()` and keep control through `source.cancel()`. The
 connection accepts an already-cancelled token. Closing the connection
 withdraws its outstanding registrations.
 
+Closing a live replication session sends one PostgreSQL `Terminate` frame
+and releases the socket. If writing the frame fails, `close().await` returns
+the transport error. A subsequent read reports the terminal error once,
+then returns `Maybe.None`. A second close on the shared session succeeds.
+
 For logical replication with `pgoutput`, each row change carries the relation
 description in effect when the change was decoded. `PgoRelationCache.record`
 stores a descriptor by relation ID and returns a `Shared<RelationMessage>`.
