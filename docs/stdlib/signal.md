@@ -104,6 +104,8 @@ async fn serve(listener: TcpListener) {
 }
 ```
 
+Each connection guard owns one charge against the in-flight count. Moving a guard transfers that charge, and dropping it releases the charge once. A zero-duration `wait_drained` immediately returns `Ok(())` when the count is zero or `ShutdownError.DrainTimeout { remaining }` with the observed count. The first call to `initiate` signals the cancellation token.
+
 ## Architecture
 
 ```mermaid
