@@ -182,6 +182,8 @@ elements. In generic code the caller must establish the bounds on the
 selected implementation. For example, iterating a `BTreeMapIter<K, V>`
 requires `K: Ord` and yields `(&K, &V)`.
 
+A loop over a shared slice `&[T]` yields `&T` pointing into the original storage. A loop over `&mut [T]` gives write access to each slot through `&mut T`. Leaving the loop early preserves every element in its owner. If a slot itself holds a reference, a shared loop borrows that slot as `&&T`.
+
 For a list of integers, the iterator supports arithmetic on the elements.
 
 ```verum
