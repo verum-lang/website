@@ -126,22 +126,17 @@ concatenation invites SQL injection).
 
 ```verum
 mount core.database.mysql.{
-    MysqlPreparedStatement, MysqlPreparedResult,
-    StmtParam, param_null, param_int, param_text, param_blob, param_double,
+    typed_prepared_rows, StmtParam, param_null, param_int, param_text, param_blob, param_double,
 };
 
-let stmt = conn.prepare(&"SELECT id, name FROM users WHERE age > ? AND active = ?".into())?;
+let stmt = conn.prepare(&"SELECT id, name FROM users WHERE age > ? AND active = ?")?;
 
 let mut params: List<StmtParam> = List.new();
 params.push(param_int(18 as Int64));
 params.push(param_int(1 as Int64));        // BOOL → MY_TYPE_TINY
 
 let result = conn.execute_prepared(&stmt, &params)?;
-for row in result.rows.iter() {
-    let id_bytes = row[0].as_ref();        // Maybe<List<Byte>> per column
-    let name_bytes = row[1].as_ref();
-    // Decode per stmt.column_types[i]
-}
+let rows = typed_prepared_rows(&result, &stmt)?;
 
 conn.close_prepared(&stmt)?;
 ```
@@ -176,33 +171,20 @@ public type StmtParam is
 `MY_TYPE_VAR_STRING=0xFD`, `MY_TYPE_BLOB=0xFC`, …) cover the field-
 type wire bytes.
 
-`MysqlPreparedStatement`:
+`typed_prepared_rows(&result, &stmt)` converts every row using the column
+types recorded when the statement was prepared. An empty result produces an
+empty list. To decode a single raw row returned by `parse_binary_row`, use
+`typed_prepared_row(&row, &column_types)`.
 
-```verum
-public type MysqlPreparedStatement is {
-    statement_id: Int,
-    num_params: Int,
-    num_columns: Int,
-    param_types: List<Int>,    // MY_TYPE_* per parameter
-    column_types: List<Int>,
-    sql: Text,                 // for tracing
-};
-```
+The packet reader consumes the length prefix for each variable-width field.
+The typed decoder preserves NULL positions, reads signed integer and IEEE
+floating-point fields, and returns BLOB contents as bytes. A string field
+returns text for valid UTF-8 and bytes for other input. A row with a different
+number of values and column types returns `PREPARED_ROW_ARITY`. An incorrectly
+sized numeric cell returns `PREPARED_CELL`.
 
-`MysqlPreparedResult`:
-
-```verum
-public type MysqlPreparedResult is {
-    affected_rows: Int,
-    last_insert_id: Int,
-    rows: List<List<Maybe<List<Byte>>>>,    // binary rows
-};
-```
-
-`execute_prepared` returns `affected_rows` / `last_insert_id` for
-non-SELECT shapes; `rows` is empty in that case.  Param-count
-mismatch (caller passes wrong number of params) returns
-`DbError.Adapter` with code `"PARAM_COUNT_MISMATCH"`.
+A call to `execute_prepared` with the wrong number of parameters returns
+`DbError.Adapter` with code `PARAM_COUNT_MISMATCH`.
 
 CAP_DEPRECATE_EOF aware: MySQL 8+ skips intermediate EOF packets
 between ColumnDefinitions, so the driver conditionally `recv_packet`
