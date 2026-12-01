@@ -90,6 +90,11 @@ the same name. The order of the two implementations does not affect the
 selection. In a generic function with `T: Sample`, the checker uses the
 signature declared by `Sample` to check calls on `T`.
 
+A concrete implementation preserves the declared sum types of its
+parameters and results. Its instance and associated methods can exchange
+values of the same sum type. Two separate declarations remain distinct
+even when they list the same variants with the same payload types.
+
 Automatic cleanup uses an implementation of the canonical
 `core.base.protocols.Drop` declaration; qualified and renamed mounts preserve
 that identity. An unrelated protocol named `Drop` or an inherent method named
