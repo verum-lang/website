@@ -390,6 +390,12 @@ particularly on panic or cancellation. See the release paths in
 `core/database/postgres/async_pool.vr` and
 `core/database/mysql/async_pool.vr` for the source-level behavior.
 
+### Observing COPY transfers
+
+PostgreSQL COPY and MySQL bulk transfer writers expose a `CopyMetricsSnapshot`. Its `chunks_sent()` and `bytes_sent()` methods count successful writes. `cancellations()` reports cancellation events. `last_write_us()` returns the last write time in microseconds since the Unix epoch, with zero at initialization.
+
+`CopyMetrics.clone()` shares the live counters. A snapshot holds copied numbers and keeps its values as the transfer continues. Each counter is sampled independently during concurrent writes. `microseconds_since_last_write()` returns `-1` before the first write and clamps the elapsed time to zero if the wall clock moved backwards.
+
 ### Retrying a database operation
 
 Use `run_with_retry_sync(policy, body)` for an operation that can safely run again. The body returns `Result<R, DbError>`. The runner returns the first success, or the original error when `DbError.is_retryable()` is false or the attempt budget is exhausted. `RetryPolicy.default()` permits five attempts including the first, `aggressive()` permits ten, and `disabled()` runs the body once. [Retry policy](https://github.com/verum-lang/verum/blob/main/core/database/common/retry.vr)
