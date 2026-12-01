@@ -45,27 +45,22 @@ mount core.verify.coherence;
 // Three-valued classifier for α-cert ⟺ ε-cert correspondence.
 public type CoherenceVerdict is
     | Decidable
-    | SemiDecidable { bound: Text }
-    | Undecidable { reason: Text };
+    | SemiDecidable { public bound: Text }
+    | Undecidable { public reason: Text };
 
-// Carrier protocol — bidirectional witness surface.
 public type CoherenceCert is protocol {
-    fn theorem_identifier(self) -> Text;
-    fn articulation_witness(self) -> &Articulation;
-    fn enactment_witness(self) -> &Enactment;
-    fn is_round_trip_id(self) -> Bool;
-    fn verdict(self) -> CoherenceVerdict;
+    fn theorem_identifier(&self) -> Text;
+    fn articulation_witness(&self) -> &Articulation;
+    fn enactment_witness(&self) -> &Enactment;
+    pure fn is_round_trip_id(&self) -> Bool;
+    pure fn verdict(&self) -> CoherenceVerdict;
 };
 
-// Pure decision function — runs at compile-time under
-// @verify(coherent_static), at runtime under @verify(coherent_runtime),
-// symbolically under @verify(coherent).
-public pure fn verify_alpha_epsilon_correspondence(
-    cert: &CoherenceCert,
+public pure fn verify_alpha_epsilon_correspondence<C: CoherenceCert>(
+    cert: &C,
 ) -> CoherenceVerdict;
 
-// Boolean shortcut: production-ready iff Decidable + round-trip-id.
-public pure fn cert_is_production_ready(cert: &CoherenceCert) -> Bool;
+public pure fn cert_is_production_ready<C: CoherenceCert>(cert: &C) -> Bool;
 ```
 
 ### `CoherenceVerdict` variants
@@ -84,6 +79,13 @@ public pure fn cert_is_production_ready(cert: &CoherenceCert) -> Bool;
   theorems where the gauge-equivalence checker is co-RE.
 
 ### `CoherenceCert` accessors
+
+Each accessor borrows the certificate. References to its articulation and
+enactment remain tied to that borrow. A concrete certificate and a
+borrowed `dyn CoherenceCert` both support classification. Implementations
+must keep `is_round_trip_id` and `verdict` pure. The first verification
+function returns the certificate’s declared verdict. The readiness check
+requires both a round-trip identity and a decidable verdict.
 
 | Accessor | Returns | What it certifies |
 |---|---|---|
