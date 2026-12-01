@@ -65,6 +65,11 @@ default is 10,000. An expired connection attempt returns `DbError.TimedOut`
 with phase `TpConnect`. A refused connection returns `DbError.ConnectionFailed`
 with cause `CekConnectRefused`.
 
+`AsyncMysqlPool.launch` accepts a positive maximum and a minimum between
+zero and that maximum. A zero minimum starts an empty pool and defers the first
+connection until checkout. An invalid size returns the adapter error
+`ASYNC_POOL` before opening a connection.
+
 Synchronous `MysqlPool` checkouts require an explicit healthy or discard
 release. `AsyncMysqlPoolGuard` uses a different channel-based return path;
 affine ownership does not establish automatic cleanup. See
