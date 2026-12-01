@@ -17,14 +17,14 @@ executes these operations on source and serialized bytecode.
 Public-key derivation, signing, verification and pairings require additional
 curve primitives. For example, `Ed25519.public_key()` requires
 `verum.ed25519.keygen`, which has no registered implementation. The X25519
-constructor `secret_key_from_bytes()` applies the scalar clamp. Its random
-constructor and scalar multiplication require separate backend operations.
+constructors `generate_secret_key()` and `secret_key_from_bytes()` apply the
+RFC 7748 clamp. `P256.generate_private_key()` samples a nonzero group scalar
+and returns its 32-byte big-endian encoding. X25519 scalar multiplication
+requires a separate VBC primitive.
 
 :::
 
-Five primitives ship under one umbrella. All operations are
-constant-time on every CPU; secret-data-dependent branches and
-secret-indexed memory accesses are absent throughout the layer.
+The module declares five curve interfaces.
 
 | Primitive | Curve | Use case |
 |---|---|---|
@@ -98,9 +98,8 @@ then KDF both shared secrets together. The exchange is secure if
 EITHER is secure — a belt-and-braces bet against both classical
 breaks of ML-KEM and quantum breaks of ECDH.
 
-Verum supports this out of the box: X25519 here + [`ml_kem`](/docs/stdlib/security/pq)
-in the `pq` module. TLS 1.3 / QUIC handshake in `core.net.tls`
-negotiates the hybrid by default.
+A hybrid construction needs both X25519 scalar multiplication and ML-KEM key
+encapsulation. Verum declares the two interfaces separately. [ML-KEM reference](/docs/stdlib/security/pq)
 
 ---
 
@@ -253,17 +252,8 @@ In practice, implementations use a **conditional swap** (`cswap`)
 to unify both branches into a single constant-time code path. This
 is what makes Curve25519 famously easy to implement safely.
 
-Verum's reference routes the scalar-mult through an intrinsic
-(`verum.x25519.scalar_mult`) that binds at link-time to:
-
-- The **fiat-crypto** synthesised constant-time code (default).
-  This is F\*-verified-at-compile-time C, same as BoringSSL /
-  rustls / libsodium use. Machine-checked by Coq.
-- Hardware variants (ARMv8.2 PACGA, RISC-V K extension, Intel
-  AVX-512 IFMA) where they beat fiat-crypto on throughput.
-- A Verum-native ref10 port — tracked as a future audit-hardening
-  item. Differentially tested against the intrinsic via DST
-  property tests.
+The X25519 API calls `verum.x25519.scalar_mult`. Public-key derivation and
+ECDH require an implementation of that operation in the intrinsic registry.
 
 ### Base point
 
@@ -326,42 +316,13 @@ you need non-contributory (Signal, some X3DH variants), catch
 
 ---
 
-## Performance
-
-| Platform | ECDH per second |
-|---|---|
-| x86_64 fiat-crypto ref | ~50,000/s |
-| x86_64 AVX-512 IFMA | ~180,000/s |
-| ARMv8 Apple M2 | ~100,000/s |
-| ARMv8 Cortex-A53 (budget mobile) | ~8,000/s |
-
-ECDH is done once per TLS handshake; these rates are more than
-adequate for even very high-traffic servers.
-
----
-
 ## Security considerations
 
-### What the library is designed to handle
-
-Read this list against the caution at the top of the page: three of the
-four are delivered by the intrinsic backends that this build does not
-implement, so they describe the DESIGN, not what runs today.
-
-- 🟡 Scalar clamping — pure Verum, in `secret_key_from_bytes`; reached
-  today. `generate_secret_key` does not, because it needs the missing
-  CSPRNG first.
-- ❌ Constant-time Montgomery ladder — `verum.x25519.scalar_mult`, which
-  has no registry entry. Nothing constant-time runs, because nothing
-  runs.
-- ❌ All-zero shared-secret rejection — the check lives past the ladder
-  and is not reached.
-- ❌ Side-channel-resistant CSPRNG — `verum.rng.fill_secure`, also
-  missing; every `generate_*` stops here.
-
-Marked this way deliberately: a ✅ beside a property the build cannot
-deliver is worse than no line at all, because a reader auditing the
-security surface reads the checklist and not the banner.
+`X25519.generate_secret_key()` fills a fixed array from the operating system.
+Both X25519 secret-key constructors clear the three low bits of the first
+byte, clear the high bit of the last byte, and set its next highest bit.
+The shared-secret zero check follows scalar multiplication. That check can
+run once the Montgomery ladder is available.
 
 ### What you must handle
 
@@ -425,9 +386,8 @@ bob_pk   = de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f
 shared = 4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742
 ```
 
-Our library produces bit-exact matches for these vectors. Full
-validation in `vcs/specs/L1-core/security/x25519.vr` plus
-intrinsic-level unit tests in the runtime crate.
+These values come from RFC 7748 and give the expected results for scalar
+multiplication. The available clamping operation can be exercised separately.
 
 ---
 
@@ -440,10 +400,6 @@ intrinsic-level unit tests in the runtime crate.
 | `core/security/ecc/x25519.vr`    | Curve25519 / X25519 — surface + intrinsic dispatch |
 | `core/security/ecc/vrf.vr`       | ECVRF-EDWARDS25519-SHA512-TAI per RFC 9381 |
 | `core/security/ecc/bls12_381.vr` | BLS12-381 group ops + pairing + IETF signatures + threshold |
-
-The actual Montgomery-ladder implementation lives in the runtime
-behind `verum.x25519.scalar_mult`. Future work: ship a pure-Verum
-ref10 port for bootstrap / audit purposes.
 
 ## Related modules
 
@@ -463,7 +419,7 @@ ref10 port for bootstrap / audit purposes.
 - [RFC 8446 §4.2.8](https://datatracker.ietf.org/doc/html/rfc8446#section-4.2.8) — TLS 1.3 key_share
 - [RFC 9001](https://datatracker.ietf.org/doc/html/rfc9001) — QUIC
 - Bernstein, [Curve25519: new Diffie-Hellman speed records](https://cr.yp.to/ecdh/curve25519-20060209.pdf) (2006)
-- [The fiat-crypto project](https://github.com/mit-plv/fiat-crypto) — formally verified C source used under Verum's `@intrinsic` hook
+- [The fiat-crypto project](https://github.com/mit-plv/fiat-crypto) — research on synthesizing verified field arithmetic
 - [NIST SP 800-186](https://doi.org/10.6028/NIST.SP.800-186) — Recommendations for Discrete Logarithm-based Cryptography
 
 ---
@@ -637,9 +593,9 @@ pinned by `BlsCipherSuite.dst()` per IETF draft §4.2.3.
 
 ### Backend
 
-Heavy operations route through `@intrinsic("verum.crypto.bls12_381_*")`
-to the audited Supranational `blst` library — the same implementation
-lineage that powers Eth2 consensus clients.
+The BLS API declares operations for group arithmetic and pairings. Public-key
+derivation, signing and verification require implementations of those
+operations. The scalar constructor and sampler execute independently.
 
 ### References
 
