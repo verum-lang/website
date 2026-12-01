@@ -218,6 +218,13 @@ Encoder chooses Huffman iff the encoded length is strictly shorter
 than the raw byte length. See [`qpack_huffman_roundtrip`](#references)
 and [`rfc9204_qpack_huffman`](#references).
 
+The public decoder accepts zero to seven trailing one bits from the EOS
+prefix. It rejects a complete EOS code in the input, longer padding and
+incomplete codewords. With the RFC codebook, `www.example.com` uses 89
+content bits and occupies 12 bytes. The interpreter also round-trips
+the complete 256-byte alphabet. Native compilation on macOS currently
+stops when lowering the decoder's fixed-size working array.
+
 ## API surface
 
 Symmetric client + server consumption:
