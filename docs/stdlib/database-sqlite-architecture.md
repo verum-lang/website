@@ -497,6 +497,18 @@ handle, schema cache, transaction state, prepared-statement cache.
 | `bridge.vr` | `seed_cursors_from_connection` / `writeback_cursors_to_connection` — synchronise cursor positions across multi-statement transactions |
 | `mod.vr` | Public re-exports |
 
+Each connection owns its transaction and row callbacks. A commit hook can
+return `CdAbort(reason)`. The connection rolls back, calls its rollback hook
+once and returns `IoFailure(reason)` to the caller. A connection with an
+empty commit slot proceeds with the commit.
+
+`UpdateHook.on_update(op, db, table, rowid)` takes ownership of the database
+and table names. The L6 bridge delivers recorded changes when a completed
+statement publishes its rows. An opaque registration in
+`hooks_api.engine.HooksEngine` stores a numeric user-data handle.
+`install` returns the previous handle for that event kind. The dispatcher
+accepts a `HookCallbacks` registry containing executable callback objects.
+
 `load_schema_from_rows` loads table and view entries from five-column
 `sqlite_schema` rows. It parses the stored CREATE statement, checks the
 object name and kind, and requires a positive root page for a table and
