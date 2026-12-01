@@ -68,8 +68,12 @@ See [`qpack_integer_kat`](#references).
 | 29 | `:status` | `500` |
 | 79 | `user-agent` | `` |
 
-Full 99 rows in `core.net.h3.qpack.static_table.STATIC_TABLE` —
-exhaustive pin in [`qpack_static_table_rfc9204`](#references).
+Use `core.net.h3.qpack.static_table.get(index)` to read an entry. The field
+decoder returns the indexed name and value in order. A static indexed field
+with index 99 returns `QpackDecodeError.InvalidIndex(99)`. A dynamic indexed
+field in the field-section decoder returns `DynamicTableNotSupported`.
+The interpreter executes these paths. On macOS their native compilation
+currently stops while lowering the error-mapping callback.
 
 ## Dynamic table (§3.2.1)
 
