@@ -914,6 +914,12 @@ The top-level `core.math` module re-exports `OrthomodularLattice` from
 - **`sdg/`** — synthetic differential geometry: `D`, `TangentBundle`,
   `DifferentialForm`, `Connection`.
 
+`core.math.quantum_logic.axiom_antitone(a, b)` and `axiom_orthomodular_law(a, b)`
+accept an `OrthomodularLattice` with `PartialEq`. Both derive the order from
+`a.meet(b).eq(a)`. When `a ≤ b`, the first checks `b⊥ ≤ a⊥` and the second
+checks `a ∨ (a⊥ ∧ b) = b`. Both implications hold when `a ≤ b` is false.
+`Bool2` and `Pow2` in `core.math.examples` provide this equality.
+
 In `core.math.day_convolution`, `Presheaf<C>` carries the section-set handle,
 restriction and functoriality functions for a base category `C: Category<Int, Int>`.
 Call `day_conv(base, f, g)` to pair two presheaves on that category.
