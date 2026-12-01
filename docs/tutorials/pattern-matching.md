@@ -51,6 +51,11 @@ fn display_token(t: &Token) -> Text {
 **Variant patterns** destructure sum types. `Token.IntTok(n)` matches
 the `IntTok` variant and binds its integer payload to `n`.
 
+When a `match` selects a value containing a reference, the reference keeps
+its original lifetime. A function can return that value when every returning
+arm takes its references from data that outlives the call. A reference to a
+local variable in any such arm prevents the value from escaping.
+
 ## Step 2 — The lexer (range patterns, guards)
 
 ```verum
