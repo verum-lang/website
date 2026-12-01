@@ -57,7 +57,7 @@ Theory-interop application layer (this module)
         │
         ▼
 Mathematical foundation (core/math/)
- ├── epistemic.vr       — EpistemicStatus, Theory, EpistemicTopology
+ ├── epistemic.vr       — EpistemicStatus, Theory and finite claim coverage
  ├── infinity_topos.vr  — ∞-topos, descent, coherence violations
  ├── kan_extension.vr   — Lan/Ran, comma categories, obstruction
  ├── quantum_logic.vr   — quantum epistemic states, density matrices

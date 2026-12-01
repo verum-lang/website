@@ -950,8 +950,18 @@ The top-level `core.math` module re-exports `OrthomodularLattice` from
 
 - **`quantum_logic/`** — `EpistemicHilbertSpace`, measure, commutator.
 - **`giry/`** — `ProbabilityMeasure`, Giry monad, `LlmOracle`.
-- **`epistemic/`** — `EpistemicStatus`, `Theory`, `EpistemicTopology`,
-  theory-site.
+- **`epistemic/`** — finite claim graphs and status coverage.
+  `Theory.is_covered_by(&witnesses)` accepts a list of maps from claim IDs
+  to `EpistemicStatus`. Each target claim must occur in at least one map
+  at or above its status. Different maps may witness different claims.
+  An empty target is covered by the empty family. A retracted target claim
+  still needs a witness under its own ID.
+  [Theory and status declarations](https://github.com/verum-lang/verum/blob/main/core/math/epistemic.vr)
+
+  Callers building a sheaf model supply its `Site<C>` to
+  `core.math.infinity_topos.construct_sheaf_topos<C, X>(site)`.
+  The caller chooses a model `X: SheafInfinityTopos<C>` for that site.
+  [Site and model declarations](https://github.com/verum-lang/verum/blob/main/core/math/infinity_topos.vr)
 - **`cohesive/`** — cohesive structure: Π ⊣ Disc ⊣ Γ ⊣ coDisc.
 - **`day_convolution`** — finite Day convolution, the Yoneda unit and
   `CognitiveExtension`.
