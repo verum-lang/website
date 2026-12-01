@@ -260,6 +260,28 @@ bound on per-line size — protects against unbounded memory growth
 on adversarial input. The unbounded `stream_lines` exists but is
 discouraged outside trusted inputs.
 
+### Watching paths
+
+`core.shell.watch.watch(pattern)` polls the current directory every 200 ms. Use
+`watch_with(pattern, interval, filter)` to change the interval or configure a
+`WatchFilter`. The primary glob and any filter pattern match paths relative to
+the watched directory. Use `/` between components in a glob.
+
+`WatchFilter.default()` skips existing paths and uses a 100 ms debounce
+window. `with_initial(true)` reports existing matches as `Created`.
+`with_pattern(pattern)` restricts the matches further. `with_debounce(window)`
+publishes the net changes at the first scan at or after the window expires.
+A change that reverts before that scan produces no event. A zero window
+publishes changes on the scan that observes them. Polling compares
+modification times at one-second resolution.
+
+On macOS and Linux, `watch_native(pattern)` subscribes to the paths that
+match at startup. A native rename carries the path reported by the OS.
+Native modifications carry `Maybe.None` for both timestamps. Polling
+modifications carry `Maybe.Some` with the previous and current Unix timestamps.
+Read events from the handle’s `receiver` and await `job.kill()` to stop the
+watcher. A registration or observation error is available through the job.
+
 ## 11. Cross-references
 
 - [Cookbook → CLI tool](../cookbook/cli-tool.md) — building
