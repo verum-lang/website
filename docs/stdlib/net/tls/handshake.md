@@ -70,6 +70,17 @@ Every message encodes with a common 4-byte wrapper:
 Round-trip encode → decode is exercised in
 [`handshake_roundtrip`](#references) for all 10 emitted variants.
 
+The encoder reserves the length in the output and fills it after the body succeeds.
+A failed writer keeps the bytes it has already appended. A body too large for
+its prefix returns `CodecError.Overflow`. The public `vec_u8`, `vec_u16` and
+`vec_u24` functions require a synchronous writer.
+
+For a PSK offer, construct each identity with `PskIdentity.new(identity, age)`,
+then pass the identities and their corresponding binders to `OfferedPsks.new`.
+Both constructors return a `Result`. An identity contains 1–65,535 bytes.
+`encode_binders` writes one byte of length for each 32–255-byte binder.
+An empty offer or a different number of identities and binders is rejected.
+
 ## ClientHello
 
 ```
