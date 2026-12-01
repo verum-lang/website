@@ -19,6 +19,7 @@ MessagePack, DER, varint), and the interoperability-critical
 | Submodule | Purpose | Reference |
 |-----------|---------|-----------|
 | `encoding.json` | JSON parsing into `JsonValue` and serialization | RFC 8259 |
+| `encoding.value` | Conversion between JSON and the shared `Value` type | `core.encoding.value` |
 | `encoding.jcs` | JSON Canonicalization Scheme (signing-deterministic) | RFC 8785 |
 | `encoding.json_pointer` | Path syntax for JSON sub-value lookup | RFC 6901 |
 | `encoding.cbor` | Concise Binary Object Representation | RFC 8949 |
@@ -118,6 +119,21 @@ Callers can construct and update these diagnostic records. Application
 field validation can use separate diagnostics for its own rules.
 The public signatures and parser behavior are defined in
 [`core/encoding/json.vr`](https://github.com/verum-lang/verum/blob/main/core/encoding/json.vr).
+
+## `value`
+
+`from_json(&json)` converts JSON objects to `VMap` entries in the source
+map's iteration order. Nested objects and arrays retain their contents.
+`to_json(&value)` returns a `Result` and reports a conversion error for
+bytes, UUIDs, decimal128 values, timestamps and extension values.
+
+If a `VMap` repeats an object name, `to_json` returns `CeDuplicateMapKey(name)`.
+The JSONB `encode_value` function carries this error in `JbeBadValue`.
+`to_json_lossy` keeps the last value for each repeated name.
+`to_json_lossy(&value)` represents timestamps as integer milliseconds.
+It writes binary data as lowercase hexadecimal with the prefix `bytes:`,
+`uuid:`, `decimal:` or `ext(tag):`. For example, the bytes
+`[0_u8, 15_u8, 160_u8, 255_u8]` produce the JSON string `"bytes:000fa0ff"`.
 
 ## `base64`
 
