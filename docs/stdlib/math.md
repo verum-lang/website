@@ -1043,6 +1043,27 @@ checking the candidate.
 - **`examples/`** — worked examples covering the algebra and topology layers.
 - **`internal/`** — library internals (`@internal` marked).
 - **`simple/` / `advanced/`** — convenience API / fine-grained API.
+  `core.math.advanced.Workspace.from_buffer(&mut bytes, first, length)`
+  borrows a range of an existing `List<Byte>`. It returns
+  `Maybe.Some(workspace)` when the range fits in the initialized list and
+  its bytes occupy consecutive addresses. An empty range is valid.
+  Out-of-range positions and nonempty spans of word-sized byte slots return
+  `Maybe.None`. The workspace uses the supplied host-addressable storage.
+
+  `workspace.alloc(size, alignment)` returns a mutable slice of exactly
+  `size` bytes. Alignment is a positive power of two measured at the
+  actual storage address, including the starting position of a subslice.
+  Insufficient space and invalid alignment return `Maybe.None` and preserve
+  the cursor. A zero-byte request can consume alignment padding. Empty
+  storage without a byte address supports alignment one.
+  `capacity()` reports the original length, `used()` includes padding and
+  `remaining()` reports the space still available. After a returned slice's
+  final use, `reset()` makes the whole buffer available again and preserves
+  its contents.
+
+  To make successive reservations, pass the workspace to a function taking
+  `&mut Workspace`. A second direct `alloc` on a local workspace extracted
+  from `Maybe.Some` can report `E312` even after the first slice's final use.
 - **`tactics/`** — tactic library for proof automation.
 
 ---
