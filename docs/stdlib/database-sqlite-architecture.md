@@ -149,6 +149,14 @@ checkpoint loop.  Everything above L1 sees pages — never bytes.
 | `journal/rollback.vr` | Rollback-journal layout — encoded per [`journal_header_api`](#) |
 | `mod.vr` | Public re-exports |
 
+The page ciphers in `native.encryption.cipher` use a 32-byte key.
+AES-256-GCM and ChaCha20-Poly1305 encode a 12-byte nonce, the encrypted page
+bytes and a 16-byte authentication tag. Decryption returns `CeAuthFailure`
+for a wrong key or an altered tag, and `CeMalformedPage` for a frame too
+short to hold the nonce and tag. Encryption derives the nonce from the page
+number. Rewriting the same page under the same key reuses that nonce, so
+these constructors require a fresh key for such a rewrite.
+
 **Page access.** `pager_read` returns an owned `PageFrame`. Use `page_number()`,
 `bytes()` and `is_dirty()` to inspect a frame. To replace a page, pass
 `PageFrame.new(number, data)` to `pager_write`. Writes reach the database
