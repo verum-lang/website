@@ -908,7 +908,7 @@ const CAP_AUDIT_RING_CAPACITY: Int = 256;       // power of 2 for efficient mod
 is_enabled() -> Bool
 enable()                                         // idempotent
 disable()
-count() -> UInt64                                // total commits since enable
+count() -> UInt64                                // last sequence reserved since reset
 recent(n: Int) -> List<CapEvent>                 // bounded by min(n, ring fill)
 
 // Each writer takes only the fields its own kind can change, and each
@@ -930,9 +930,9 @@ record_epoch_advance(epoch_before: UInt16, epoch_after: UInt16,
 commit(event: CapEvent) -> UInt64                // the writers' shared tail
 ```
 
-When the ring is disabled, every `record_*` writer is a short-circuit
-no-op — `count()` does not advance, no allocation, no atomic.  This
-keeps audit-disabled production builds zero-overhead.
+`count()` returns the latest reserved sequence. A writer can still be publishing that event when the counter is read. Disabling recording preserves the counter and existing entries.
+
+`recent(n)` examines at most 256 slots and returns events in ascending sequence order. A nonpositive request returns an empty list. A reader takes a slot while copying its payload and skips an occupied or overwritten slot. Each returned event is an independent snapshot, so later commits and a test reset preserve the contents already returned.
 
 ---
 
