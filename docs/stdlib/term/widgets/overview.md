@@ -23,6 +23,11 @@ Block.new()
     .style(Style.new().fg(Color.Cyan))
 ```
 
+For a custom border, pass `BorderType.Custom { chars }` to
+`border_type`. Construct `chars` as a `BorderChars` record with a glyph for each
+edge (`top`, `bottom`, `left`, `right`) and each corner (`top_left`,
+`top_right`, `bottom_left`, `bottom_right`).
+
 ### `Split`
 Two panes with an interactive divider (horizontal or vertical).
 
