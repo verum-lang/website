@@ -101,15 +101,16 @@ type TokenStream is {
 
 | Method                                 | Returns             | Purpose                                         |
 |----------------------------------------|---------------------|------------------------------------------------|
-| `TokenStream.empty()`                  | `TokenStream`       | an empty stream                                |
-| `TokenStream.of(tt: TokenTree)`        | `TokenStream`       | single-token stream                            |
-| `ts.push(&mut self, tt: TokenTree)`    | `()`                | append a token tree                            |
-| `ts.append(&mut self, other: TokenStream)` | `()`            | concatenate                                     |
-| `ts.len()`                             | `Int`               | number of tokens                               |
-| `ts.is_empty()`                        | `Bool`              | test                                           |
-| `ts.iter()`                            | `Iterator<TokenTree>` | walk                                         |
-| `ts.to_text()`                         | `Text`              | the source form, whitespace-normalised         |
-| `ts.to_pretty()`                       | `Text`              | the source form, pretty-printed                |
+| `TokenStream.empty()` | `TokenStream` | an empty stream |
+| `TokenStream.from_token(token)` / `.from_tree(tree)` | `TokenStream` | one leaf or tree |
+| `TokenStream.from_trees(trees)` | `TokenStream` | takes ownership of an ordered list of trees |
+| `stream.push(tree)` / `.append(other)` / `.prepend(other)` | `TokenStream` | consumes the stream and returns the combined trees |
+| `stream.first()` / `.last()` | `Maybe<&TokenTree>` | borrows a top-level tree from the stream |
+| `stream.trees()` | `&List<TokenTree>` | borrows all top-level trees in source order |
+| `stream.to_trees()` | `List<TokenTree>` | copies every group, delimiter, leaf and span |
+| `stream.flatten()` | `List<Token>` | copies the leaves in source order, descending into groups |
+| `stream.split_at(index)` | `(TokenStream, TokenStream)` | moves the ordered parts at a boundary from zero through `stream.len()` |
+| `stream.map(f)` / `.filter(predicate)` / `.filter_map(f)` | `TokenStream` | transforms top-level trees in source order with a synchronous callback |
 
 ### Concatenation shorthand
 
