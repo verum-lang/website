@@ -50,125 +50,45 @@ attestations.
 
 ---
 
-## Halo2 — `core.security.zk.halo2`
+## Halo2 circuit layout
 
-Plonk-style proof system over BLS12-381 with KZG10 as the
-polynomial commitment scheme. Used by Zcash Sapling/Orchard,
-Penumbra, Filecoin EVM, and many recent rollup designs.
-
-### Sub-modules
-
-```
-core/security/zk/halo2/
-├── circuit.vr   — Circuit DSL: Column / ColumnType / Selector / Region / Cell
-│                  / Constraint / Gate / Lookup / Permutation / Circuit +
-│                  Configure / SynthesizeContext + generic helpers
-├── prover.vr    — ProvingKey / Halo2Proof + precompute + prove + prove_with_aux
-├── verifier.vr  — VerifyingKey + verify + verify_batch
-└── srs.vr       — UniversalSrs + setup + setup_with_entropy + load + serialize
-```
-
-### Circuit DSL — what a Halo2 circuit really is
-
-A "circuit" in Halo2 is *not* a Boolean or arithmetic circuit. It
-is a **layout**: a fixed grid of N rows × M columns, where each
-column is one of `Advice` (witness), `Instance` (public input),
-`Fixed` (baked-in constant), or `Selector` (one-bit gate
-activator). Gates are low-degree polynomial constraints over
-`(column, row)` cells; lookups are Plonkish constraints that some
-tuple of cells be a row of an enumerated table.
-
-The user describes the layout once via `Circuit.configure`, then
-fills in witness values via `Circuit.synthesize`.
-
-### API surface
+`core.security.zk.halo2` exports `CircuitColumnType`, `GateConstraint`,
+`ConfigureContext`, `Circuit`, `ProvingKey`, `VerifyingKey` and `precompute`.
+The configuration assigns consecutive indices independently to advice,
+instance, fixed and selector columns. `build(k)` consumes the configuration and
+returns its columns, selectors, gates and lookups in declaration order. The
+row count is `2^k` and must fit in a signed `Int`.
 
 ```verum
-mount core.security.zk.halo2.{
-    // Layout primitives
-    Column, ColumnType, Selector, Region, Cell,
-    // Constraints
-    Constraint, Gate, Lookup, Permutation,
-    // Circuit container
-    Circuit, ConfigureContext, SynthesizeContext,
-    // Generic constraint shapes
-    range_constraint, set_membership_constraint, hash_preimage_constraint,
-    // Prover / verifier
-    Halo2Proof, ProvingKey, prove, prove_with_aux,
-    VerifyingKey, verify, verify_batch,
-    // SRS
-    UniversalSrs, SrsParams, setup, setup_with_entropy,
-    // Errors
-    CircuitError, ProverError, VerifierError, SrsError,
-};
+mount core.security.zk.halo2.{ConfigureContext, GateConstraint, Gate};
 
-// 1. Build circuit description.
-let mut cfg = ConfigureContext.new();
-let advice = cfg.alloc_advice("x".into());
-let selector = cfg.alloc_selector("range_proof".into());
-range_constraint(&mut cfg, "x ∈ [0, 2^16)".into(), selector, advice, 16)?;
-
-// 2. Specialise against an SRS (one-time per circuit).
-let (pk, vk) = precompute(&circuit, &srs)?;
-
-// 3. Prove.
-let proof = prove(&pk, &public_inputs, |ctx| {
-    ctx.assign(Cell { column: advice, row_offset: 0 }, &x_bytes)?;
-    ctx.enable(&selector, 0)?;
-    Ok(())
-})?;
-
-// 4. Verify.
-verify(&vk, &public_inputs, &proof, &srs)?;
+fn main() {
+    let mut cfg = ConfigureContext.new();
+    let x = cfg.alloc_advice("x");
+    let expected = cfg.alloc_instance("public x");
+    let selector = cfg.alloc_selector("on");
+    let equation = GateConstraint.column(x).sub(GateConstraint.column(expected));
+    cfg.add_gate(Gate.new("public equality", selector, [equation]));
+    match cfg.build(5) {
+        Result.Ok(circuit) => {
+            assert(circuit.dimension_exponent() == 5);
+            assert(circuit.column_count() == 3 && circuit.gate_count() == 1);
+        }
+        Result.Err(_) => assert(false, "expected a valid layout"),
+    }
+}
 ```
 
-### Generic constraint helpers
+Each gate needs at least one constraint. A lookup needs an allocated selector
+and one fixed table column for each input expression. `set_membership_constraint`
+adds a single-column lookup and rejects a table of the wrong kind.
+`gate_count()`, `lookup_count()`, `selector_count()` and `column_count()` inspect
+the stored layout.
 
-Three patterns reused across most circuits — pre-baked so authors
-don't reinvent them:
-
-| Helper | What it asserts |
-|---|---|
-| `range_constraint(cfg, name, selector, advice, bits)` | `0 ≤ x < 2^bits`. Implemented as Plonkish lookup against a 0..2^bits table. |
-| `set_membership_constraint(cfg, name, selector, advice, table)` | `x ∈ {a₀, …, a_{k-1}}` against a Fixed-column table. |
-| `hash_preimage_constraint(cfg, name, selector, inputs, output, hash_name)` | `out == H(in₀, …, in_k)` for a Plonk-friendly hash (Poseidon / Rescue / MiMC). |
-
-### Universal SRS
-
-Halo2 + KZG10 requires a one-shot universal trusted setup. A single
-ceremony produces an SRS that any circuit up to its capacity (`2^k`
-rows) can use. There is no per-circuit ceremony.
-
-```verum
-// Development / testnet only — single-machine ceremony has no
-// distributed-trust guarantee.
-let srs = setup(SrsParams.new(20, "synarc-testnet".into()))?;
-
-// Production — multi-party computation. Each participant contributes
-// signed entropy; transcript hash chained.
-let srs = setup_with_entropy(params, contributions)?;
-```
-
-### Performance characteristics
-
-* Prover runtime: O(N · log N) field ops + O(N) G1 mul, dominated
-  by FFTs.
-* Memory peak: ~`(num_columns × 2^k × 32 B) + (FFT scratch)`. A
-  k=14 leaf circuit ≈ 3–4 MB; a k=20 circuit ≈ 150 MB.
-* GPU MSMs deliver 5–30× speedup on `Tier.Gpu` when the
-  `tier_gpu` runtime feature is enabled.
-
-### Proof size + verifier time
-
-| Use case | Circuit size (k) | Proving time | Verification gas | Wire size |
-|---|---|---|---|---|
-| Range proof (balance ≥ amount) | 14 (~16K) | ~100 ms (GPU) | 50,000 | ~1 KB |
-| Set membership in 2²⁰ set | 16 (~64K) | ~500 ms (GPU) | 200,000 | ~1.5 KB |
-| Cross-shard receipt proof | 17 (~128K) | ~1 s (GPU) | 350,000 | ~1.5 KB |
-| Holon consciousness predicate | 17 | ~1 s (GPU) | 350,000 | ~1.5 KB |
-| Cog execution attestation | 20 (~1M) | ~16 s (GPU) | 1,500,000 | ~2 KB |
-
----
+`UniversalSrs.capacity_exponent()` gives its supported dimension. `precompute`
+compares that exponent with the circuit before requesting a proving key and a
+verifying key. Setup, key generation, proof generation, and verification require
+cryptographic operations that are unavailable in the distributed backend.
 
 ## STARK + FRI — `core.security.zk.stark`
 
