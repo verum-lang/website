@@ -425,10 +425,12 @@ referenced column. The PostgreSQL adapter reads those pairs in constraint order,
 including when the foreign key names the referenced columns in a different order
 from the unique index.
 
-SQLite catalog introspection still has a lifetime-checking error on queries
-built from table names. Its native PRAGMA dispatcher also produces empty row
-sets for `table_info`, `index_list`, `index_info` and `foreign_key_list`. These
-paths cannot supply a complete SQLite schema snapshot.
+SQLite exposes `introspect(&mut conn)` in `core.database.sqlite.introspect`.
+It reads the engine version from `sqlite_version()` and checks the storage class
+and position of catalog fields. A missing version, a malformed row or a known
+table with no column metadata returns a database error. The native SQL engine
+still lacks row generation for catalog PRAGMAs, so a complete live SQLite
+schema snapshot remains unavailable.
 
 ### Migration journal entries
 
