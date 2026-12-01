@@ -68,6 +68,16 @@ public type ConfigValue is
     | ConfigTagged(Text, Heap<ConfigValue>);
 ```
 
+A format registry retains each registered adapter. `get_format` looks up its
+registered identifier and returns a handle to the same adapter. Path and MIME
+detection compare case-insensitively and invoke adapters after releasing the
+registry read lock. A missing identifier, extension or MIME type yields
+`Maybe.None`. Registering the same identifier twice returns an error.
+
+The interpreter currently reports an error when the last shared owner of a
+registered `dyn ConfigFormat` is destroyed, after a successful lookup and
+adapter call.
+
 Adapters parse source text into `ConfigValue` and serialize supported values back to text. A caller can pass the value produced by one adapter to another.
 
 ## Format protocol and options
