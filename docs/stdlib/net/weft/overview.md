@@ -89,7 +89,7 @@ and validated by types at compile time.
 | `tracing` | `core/net/weft/tracing.vr` | W3C Trace Context propagation, `TracingLayer`. |
 | `metrics` | `core/net/weft/metrics.vr` | Prometheus-text registry, standard RPS / latency-histogram / connection-count metrics. |
 | `metrics_otlp` | `core/net/weft/metrics_otlp.vr` | OTLP/gRPC + OTLP/HTTP+JSON push exporter, tail-based sampling hooks, exemplar attach. |
-| `health` | `core/net/weft/health.vr` | `/_health/live` + `/_health/ready` plus supervisor-state probe and dep-readiness aggregator. |
+| `health` | `core/net/weft/health.vr` | Liveness, registered readiness checks and shutdown tokens. |
 | `refined_routes` | `core/net/weft/refined_routes.vr` | `PathRefinement<T>` plus factories (`int_between`, `text_one_of`, `slug`); bridge to the language refinement system. |
 | `spiffe` | `core/net/weft/spiffe.vr` | `Principal`, `SpiffeAuthLayer<P>` (JWT / mTLS), `TrustBundleProvider`. |
 | `dst` | `core/net/weft/dst.vr` | Deterministic Simulation Testing primitives — `TestClock`, `SeededRng`, `SimNetworkConfig`, `TaskSchedule`, `WeftSimulator`. |
@@ -97,6 +97,14 @@ and validated by types at compile time.
 
 **Total:** 32 weft modules, plus `core/net/proxy/` — the L7
 reverse-proxy kit (see below).
+
+## Liveness and readiness
+
+`health_handlers(readiness)` creates a liveness handler and a readiness handler. Liveness returns HTTP 200 with `ok`. Readiness returns 200 when all registered checks succeed and every bound cancellation token is active. It returns 503 when a check fails or shutdown begins.
+
+Register a dependency with `readiness.add(check)`. The check implements `ReadinessCheck`, with `is_ready()` for its current state and `name()` for diagnostics. A readiness response samples each check once. Its text body lists the name and result of each check in registration order. A check added during a probe takes part in the next probe. The registry releases its mutex before invoking checks, so a suspended application check can coexist with new registrations.
+
+`clone_handle()` shares registrations and shutdown state. `bind_to_shutdown(&token)` begins observing that token immediately, including when it has already been cancelled. A draining response starts with `draining=true`. A registered implementation must own the data it needs after the registering function returns.
 
 ## `core.net.proxy` — L7 reverse-proxy kit
 
