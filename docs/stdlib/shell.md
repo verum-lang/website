@@ -74,6 +74,17 @@ Every executor takes the surrounding `ShellContext` via the
 context system — there is no global `cwd` or `env`; the context
 is explicit.
 
+### Filesystem globbing
+
+`core.shell.glob.glob_in(base, pattern, include_hidden)` returns sorted
+`PathBuf` values for matches below an explicit base directory. `glob`,
+`glob_files` and `glob_dirs` use the process working directory and
+exclude names beginning with a dot. `glob_with_hidden` lets the caller
+include them. `glob_files` selects regular files and `glob_dirs` selects
+directories. A link can match its target's kind. The traversal enters real
+directories and skips descent through links, including links to ancestors.
+An invalid pattern returns `ShellError.SpawnFailed`.
+
 ## 3. Tagged-literal shell dispatch
 
 ```verum
