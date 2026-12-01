@@ -159,6 +159,16 @@ Raw pointers are pure addresses — no size, no lifetime, no generation.
 They interoperate with C via `extern "C"`. Dereferencing requires
 `unsafe`.
 
+An element pointer returned by a helper keeps its position in an array of
+records. For a three-field record `Reading`, reading or writing a field
+through `*mut Reading` reaches that field of the selected element. A pointer
+of type `*const Reading` permits reading the fields.
+
+On macOS native builds, the generic `ptr_write` call can leave a multi-field
+record partially initialized when its destination comes from `base.offset(i)`.
+Individual field assignments on the allocated element initialize the record
+in both execution tiers.
+
 ## Heap allocation
 
 ```verum
