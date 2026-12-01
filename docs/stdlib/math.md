@@ -881,10 +881,19 @@ section of type `p.sections(C.target(f))` and returns one of type
 `p.sections(C.source(f))`. A section from another presheaf or another
 endpoint needs evidence that the two types agree.
 
-A `SheafInfinityTopos<C>` model supplies a sheafification type for each
-presheaf and a representable sheaf type for its Yoneda embedding.
-`construct_sheaf_topos<C, X>(site)` calls the selected model's
-`X.from_site(site)` and returns an `X`.
+A site pairs a category with a topology on that category. Given `category: C`
+and `topology: J`, where `J: GrothendieckTopology<C>`,
+`Site.new(category, topology)` constructs a `Site<C, J>`. Its `category()`
+and `topology()` methods borrow the supplied values. For example, on a
+category with one object and its identity arrow, the coarsest topology
+requires the sieve to contain the identity. The topology in which every
+sieve covers also accepts the empty sieve.
+
+A `SheafInfinityTopos<C>` model declares its `Topology`, a sheafification
+type for each presheaf and a representable sheaf type for its Yoneda
+embedding. For a `site: Site<C, X.Topology>`,
+`construct_sheaf_topos<C, X>(site)` calls `X.from_site(site)` and returns
+the caller's chosen model `X`.
 [Sheaf and site declarations](https://github.com/verum-lang/verum/blob/main/core/math/infinity_topos.vr)
 
 For geometric morphisms `f: X → Y` and `g: Y → Z`,
@@ -958,10 +967,6 @@ The top-level `core.math` module re-exports `OrthomodularLattice` from
   still needs a witness under its own ID.
   [Theory and status declarations](https://github.com/verum-lang/verum/blob/main/core/math/epistemic.vr)
 
-  Callers building a sheaf model supply its `Site<C>` to
-  `core.math.infinity_topos.construct_sheaf_topos<C, X>(site)`.
-  The caller chooses a model `X: SheafInfinityTopos<C>` for that site.
-  [Site and model declarations](https://github.com/verum-lang/verum/blob/main/core/math/infinity_topos.vr)
 - **`cohesive/`** — cohesive structure: Π ⊣ Disc ⊣ Γ ⊣ coDisc.
 - **`day_convolution`** — finite Day convolution, the Yoneda unit and
   `CognitiveExtension`.
