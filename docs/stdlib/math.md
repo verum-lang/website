@@ -810,6 +810,13 @@ a declared protocol, a Boolean law check and a kernel-checked proof provide
 different guarantees.
 
 - **`algebra/`** — groups, rings, fields, lattices, modules.
+- **`graph.dijkstra`** computes minimum weights from one vertex in a directed graph
+  with nonnegative edge weights. The returned `Map` assigns zero to the starting
+  vertex, even if it is absent from the graph, and omits other unreachable vertices.
+  Parallel edges and zero-weight edges participate in the same path calculation.
+  The interpreter runs the algorithm on `AdjacencyList`. On macOS, native
+  compilation currently stops while resolving the integer range iterator in the
+  minimum-distance scan.
 - **`category/`** — categories, functors, natural transformations,
   adjunctions, monads, limits, colimits.
 - **`topology/`** — point-set topology, manifolds, homology.
