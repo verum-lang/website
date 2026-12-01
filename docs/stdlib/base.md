@@ -1560,6 +1560,12 @@ ops:          min, max, clamp, copysign, fma, hypot
 conversion:   to_int, to_bits, from_bits, to_string, parse_float
 ```
 
+`Float32` uses IEEE 754 binary32 precision. A cast from `Float`, an `f32`
+literal, and a literal assigned to a `Float32` binding all round to that
+precision. For example, `16777217.0 as Float32` widens back to
+`16777216.0`. `Float32.to_bits()` returns a `UInt32`. The encoding of
+`1.0f32` is `0x3f800000`, and `1e-40` is subnormal in binary32.
+
 ### `Bool`
 
 ```
