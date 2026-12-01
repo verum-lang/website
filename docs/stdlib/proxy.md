@@ -35,7 +35,7 @@ without re-learning concepts.
 | Submodule | Purpose |
 |-----------|---------|
 | `core.net.proxy.upstream_pool` | `Upstream`, `UpstreamPool`, `ConnectionLease` — per-origin TCP reuse |
-| `core.net.proxy.health_check` | `HealthStatus`, `HealthProbe`, `HealthCheckLayer` — active + passive probing |
+| `core.net.proxy.health_check` | `ProxyHealthStatus`, `HealthProbe`, `ActiveHealthChecker` — probe outcomes and health transitions |
 | `core.net.proxy.loadbalancer` | `LoadBalancer` (RoundRobin / Random / WeightedLeastConn), `UpstreamEntry` |
 | `core.net.proxy.circuit_breaker` | `CircuitBreakerLayer` — Hystrix-style three-state FSM |
 | `core.net.proxy.retry` | `RetryLayer`, `RetryBudget` — exponential backoff with global budget |
@@ -72,20 +72,20 @@ prevent unbounded growth.
 
 ## Health checks
 
-```verum
-public type HealthStatus is { /* is_healthy, failure_count, last_probe_ms */ };
+`ActiveHealthChecker` pairs an `Upstream` and a shared
+`ProxyHealthStatus` with a `HealthCheck` policy. A transport implements
+the asynchronous `HealthProbe.probe(&self, upstream, path, timeout_ms)`
+and returns `Result<Bool, HealthCheckError>`. A successful probe returns
+`Ok(true)`, an unsuccessful response returns `Ok(false)`, and a transport
+failure returns `Err`.
 
-public type HealthProbe is protocol {
-    fn probe(&self, upstream: &Upstream) -> Result<(), WeftError>;
-};
-```
-
-Two modes:
-
-| Mode | Mechanism |
-|------|-----------|
-| **Active** | `HealthProbe.probe` runs on a timer against every registered upstream; transitions `HealthStatus` on consecutive-success / consecutive-failure thresholds |
-| **Passive** | Live traffic result feeds the status — a 5xx from a request flips the observed health, closing the feedback loop with the circuit breaker |
+`tick` counts an attempt and records a response. It returns transport
+errors to the caller. The periodic `run` loop records each such error as
+one failed probe and continues after the configured interval.
+`HealthCheck.active(period_ms, path)` uses a 1,000 ms timeout, marks the
+upstream unhealthy after three consecutive failures, and restores it
+after two consecutive successes. `stop()` requests an end to the loop.
+Disabled and passive policies return immediately from `run`.
 
 ## Load balancers
 
