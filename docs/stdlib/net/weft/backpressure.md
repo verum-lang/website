@@ -160,35 +160,23 @@ Behaviour:
 Use case: protect the application against bufferbloat at the
 application layer, independent of kernel-level queue management.
 
-## Layer 1: tenant-aware WFQ (Weighted Fair Queueing)
+## Tenant-weighted admission
 
-```verum
-public type WfqConfig is {
-    weights: Map<TenantId, Int>,
-    default_weight: Int,
-};
+`WfqLayer.with_quantum_us(quantum)` creates an admission controller. The
+default quantum from `WfqLayer.new()` is 1,000 microseconds. Register a
+positive weight with `register_tenant(name, weight)`. Updating a weight
+preserves the tenant's accumulated credit.
 
-public type WfqLayer is { /* opaque */ };
-```
+Each `admit(tenant, cost_us)` call adds `quantum × weight` to that tenant's
+credit. If the balance covers the positive cost, the controller deducts the
+cost and admits the request. Otherwise it keeps the credit for the next
+attempt. A nonpositive cost is rejected. Unregistered tenants share the
+`_default` balance when a default has been registered. Without a default,
+requests for unregistered tenants with positive cost are admitted.
 
-Behaviour:
-
-- Each request is tagged with a tenant identifier (extracted from
-  SPIFFE SVID, `Authorization` header claim, or custom extractor).
-- Pending requests are queued per-tenant.
-- Dispatch picks the tenant whose **virtual finish time** is
-  smallest under the WFQ formula:
-
-  ```
-  vftime(tenant) = max(now, last_vftime(tenant)) + service_time / weight(tenant)
-  ```
-
-- Result: an aggressive tenant cannot starve a quiet one even
-  under sustained overload — its weight cap dominates as the queue
-  saturates.
-
-The WFQ layer pairs with SPIFFE identity to make tenant identification
-authenticated.
+The handler reads `x-weft-tenant` and `x-weft-cost-us`. A missing tenant
+selects `_default`. A missing or unparseable cost selects the configured
+quantum. A refusal returns `WeftError.Overloaded` to the caller.
 
 ## `select biased` for handler event-loop
 
