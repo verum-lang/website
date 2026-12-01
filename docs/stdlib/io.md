@@ -524,6 +524,8 @@ normalize(path: &Path) -> PathBuf   // lexical "." / ".." resolution, no fs hit
 fs.canonicalize(&path) -> IoResult<PathBuf>   // resolves symlinks (hits disk)
 ```
 
+Lexical normalization preserves the UTF-8 bytes of each ordinary path component. It removes `.` and cancels a preceding component for each `..`. An absolute path stops at its root. A relative path retains leading `..` components, and an empty result becomes `.`. On Unix, a backslash is an ordinary filename character. Windows paths use drive or UNC prefixes and accept either separator between components.
+
 ### Constants
 
 ```verum
