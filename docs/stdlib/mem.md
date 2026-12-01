@@ -289,6 +289,10 @@ w.is_alive() -> Bool
 w.strong_count() -> Int             w.weak_count() -> Int
 ```
 
+Copying a weak handle increments `weak_count()` by one. Dropping that copy
+releases one observer. The allocation remains available to other observers
+after the last strong owner drops, and `upgrade()` then returns `Maybe.None`.
+
 ---
 
 ## Allocator protocol

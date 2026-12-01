@@ -963,6 +963,11 @@ weak.upgrade() -> Maybe<Shared<T>>
 s.strong_count() / s.weak_count()
 ```
 
+A value copy of a weak handle and an explicit `clone()` each add one weak
+observer. Storing the handle in a record gives that record its own observer.
+After the last strong owner drops, existing observers can still be copied
+and their `upgrade()` calls return `Maybe.None`.
+
 `Weak<T>` carries identity-based **`Eq`** and **`Hash`** — two
 `Weak<T>` compare equal iff they were produced from the same
 `Shared<T>` allocation (matching `pointer + generation + epoch`).
