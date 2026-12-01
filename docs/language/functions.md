@@ -372,6 +372,15 @@ same environment. Its captured values are destroyed when the final callable
 owner is released. Binding a callable read from a record field retains an
 owner too; ending that binding does not invalidate the record's callable.
 
+An instance method can also be saved as a callable. Evaluating
+`let read = make_counter().read` evaluates `make_counter()` once and keeps
+the resulting receiver available for each call. The original temporary and
+the callable's copy each follow ordinary destruction rules. To save a method
+that takes `&mut self` on a record, bind it through a live mutable reference,
+such as `let loan = &mut counter; let update = loan.update;`. Calls through
+`update` then change `counter`. A mutable record that would require an owning
+capture cell receives a diagnostic when that cell has no typed lifecycle.
+
 Mutable captures use shared cells. The check applies to the cell's contents,
 so boxing a resource does not bypass its ownership restriction:
 
