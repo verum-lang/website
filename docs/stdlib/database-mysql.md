@@ -241,6 +241,14 @@ The capability set `SPINDLE_CLIENT_FLAGS` negotiates:
 CLIENT_TRANSACTIONS | CLIENT_LONG_FLAG | CLIENT_DEPRECATE_EOF |
 CLIENT_MULTI_RESULTS`.
 
+## Streaming a local infile
+
+`load_data_local_async(&conn, &sql, chunk_capacity).await` sends the supplied SQL to the connection actor and waits for its acknowledgement before returning a writer. Calling `writer.cancel(&reason).await` delivers that reason to the actor and waits for a separate cancellation reply. If the request mailbox or its reply channel closes during opening, the call returns `DbError.Adapter` with code `ACTOR_CLOSED`.
+
+## Consuming asynchronous binlog events
+
+`attach_table_map_cache(stream)` wraps an existing stream. Its `next_change().await` returns `BcTableMap` when a schema arrives. For a row event it returns `BcRowsRaw` until the matching table ID has a schema, then `BcRowsDecoded` with the rows and their schema snapshot. A later table map for the same ID governs subsequent rows. An earlier decoded change keeps its original snapshot. A row decoding error returns `BcTerminated`, and unrelated events retain their original payload in `BcOther`.
+
 ## Asynchronous binlog shutdown
 
 An `AsyncMysqlBinlogStream` and its clones consume one event stream. Calling
