@@ -283,11 +283,15 @@ arguments and forwarding from another generic function use the same witness
 slots. A method's local parameters remain separate from its receiver's
 parameters, including when they have the same name.
 
-Every value read by a generic function needs an actual runtime witness.
-Missing witnesses are errors. The supported VBC scalar witness is a signed
-64-bit `Int`; other carriers and out-of-range integers are refused.
-These guarantees do not establish support for every execution backend or
-library call path.
+VBC stores an integral value argument in a signed 64-bit slot. The declaration
+supplies the integer type. An inferred `USize` dimension therefore keeps its
+unsigned range when a method forwards it. A value must fit both its declared
+type and the slot. For example, `UInt8` can carry 255, while `UInt64` values
+above 9,223,372,036,854,775,807 exceed the slot.
+
+The source checker currently rejects an explicit argument such as `7_u8` in a
+free call with `N: meta UInt8`. Inference from a nominal receiver works for
+positive `USize` matrix dimensions.
 
 Library metadata must retain the declaration's value parameters and domains.
 Erased runtime types cannot establish those guarantees. Rebuild libraries
