@@ -887,6 +887,16 @@ presheaf and a representable sheaf type for its Yoneda embedding.
 `X.from_site(site)` and returns an `X`.
 [Sheaf and site declarations](https://github.com/verum-lang/verum/blob/main/core/math/infinity_topos.vr)
 
+For geometric morphisms `f: X → Y` and `g: Y → Z`,
+`compose_geometric(f, g)` returns a morphism from `X` to `Z`.
+Calling `apply_direct_image(&simplex)` applies the direct actions of
+`f` then `g`. Calling `apply_inverse_image(&simplex)` applies the inverse
+actions of `g` then `f`. The two middle categories must agree.
+`id_geometric<X>()` supplies identity actions that preserve the input
+simplex. The library stores the adjunction and left-exactness declarations
+as booleans. Evaluating a simplex map checks its action at that input.
+[Geometric morphism declarations](https://github.com/verum-lang/verum/blob/main/core/math/infinity_topos.vr)
+
 [`core.math.category`](https://github.com/verum-lang/verum/blob/main/core/math/category.vr)
 exposes `Category<Obj, Mor>` with explicit object and morphism carriers.
 `Mor` is a flat type: `source` and `target` are operations, not indices that
@@ -986,6 +996,39 @@ Constructing transformed objects and proving the cohesion laws for a payload
 requires a concrete ambient model and verified comparison maps. The modal
 wrappers in `sdg` expose their underlying values.
 [SDG declarations](https://github.com/verum-lang/verum/blob/main/core/math/sdg.vr)
+
+#### Finite Čech covers
+
+`core.math.infinity_topos.compute_cech_nerve(&cover, target, max_level)`
+returns `Result<CechNerve, CechNerveError>`. At level `k` a component
+consists of `k + 1` ordered positions in the cover. The index represents
+levels 0 through 5 and accepts at most `MAX_CECH_COMPONENTS` (1,000,000)
+components across the requested levels. It checks the count before
+allocating its copy of the cover. It computes individual tuples on request.
+
+`component_count(level)` gives the number of tuples. `component(level,
+ordinal)` returns their member handles in lexicographic position order.
+`face(level, ordinal, position)` removes one position, and
+`degeneracy(level, ordinal, position)` repeats it. These operations return
+`Maybe`. Equal handles at different positions retain separate ordinals.
+For a cover `[1001, -12]`, ordinal 2 at level 1 denotes `[-12, 1001]`.
+Its faces have ordinals 0 and 1.
+
+`check_descent(&restrictions, &local_sections, &nerve, candidate)` checks
+a proposed global integer section of a finite set-valued presheaf. Supply
+a `CechRestrictions` implementation whose `to_member` restricts the
+candidate to a cover member. Its `from_first` and `from_second` restrict
+the two local sections to the same ordered overlap. A nonempty cover
+requires level 1. The check compares all local sections and every ordered
+overlap exactly. A failure identifies the missing data or the first
+disagreement. Success verifies this candidate. Existence of a section
+for every matching family, uniqueness, and higher descent require
+additional mathematical evidence.
+
+Code that previously passed the section list first must now supply the
+restriction maps and handle the result of `compute_cech_nerve` before
+checking the candidate.
+[Finite Čech declarations](https://github.com/verum-lang/verum/blob/main/core/math/infinity_topos.vr)
 
 ### Miscellaneous
 
