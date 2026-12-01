@@ -1314,7 +1314,14 @@ Helper builders:
 | `ListSerializer.serialize_element(&value)` |  |
 | `MapSerializer.serialize_key(&k)` |  |
 | `MapSerializer.serialize_value(&v)` |  |
-| `RecordSerializer.serialize_field(name, &value)` |  |
+| `RecordSerializer.new(serializer, field_count)` | A format driver borrows its active serializer when it begins a record. |
+| `RecordSerializer.serialize_field(name, &value)` | Writes the field name, then asks the value to serialize itself into the same format. |
+| `RecordSerializer.end()` | Consumes the writer and returns the output of the format’s `serialize_none()`. |
+
+A name error stops the field write before the format receives its value.
+A value error is returned to the caller after the name has been written.
+The checker can reject `end()` after `serialize_field()` because it loses
+track of the borrow stored in the writer.
 
 `SerdeError` is the common error: constructors include
 `unexpected_type(expected, found)`, `missing_field(name)`,
