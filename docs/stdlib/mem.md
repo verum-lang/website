@@ -807,31 +807,34 @@ for cross-thread frees.
 
 The reference-validation surface returns two error sum types:
 
-### `UseAfterFreeError` — 5-field record
+### `UseAfterFreeError`
+
+`expected_snapshot()` returns the generation and epoch stored in the reference.
+`actual_snapshot()` returns `Maybe.Some((generation, epoch))` when the check
+observed both values. A null reference, a capability refusal, an owner mismatch
+or an allocation check that returned only a boolean carries `Maybe.None`.
+`type_name()` identifies the value type. `message()` describes the refusal.
 
 ```verum
-type UseAfterFreeError is {
-    expected_gen:   UInt32,
-    actual_gen:     UInt32,
-    expected_epoch: UInt16,
-    actual_epoch:   UInt16,
-    type_name:      Text,
-};
+mount core.base.memory.Heap;
+mount core.mem.capability.CAP_READ;
+mount core.mem.thin_ref.thin_ref_from_heap;
 
-implement UseAfterFreeError {
-    fn new(eg: UInt32, ag: UInt32, ee: UInt16, ae: UInt16,
-           tn: Text) -> UseAfterFreeError;
-    // `null_pointer` sets both gens to GEN_UNALLOCATED — `.message()`
-    // routes through the "null pointer" branch.
-    fn null_pointer(type_name: Text) -> UseAfterFreeError;
-    fn capability_violation(capability: Text, type_name: Text)
-        -> UseAfterFreeError;
-    fn message(&self) -> Text;  // null-pointer / use-after-free branches
+fn set_value(slot: &mut Int) { *slot = 53; }
+
+fn main() {
+    let (mut owner, snapshot) = unsafe { thin_ref_from_heap(Heap.new(41), CAP_READ) };
+    let err = snapshot.try_with_mut(&mut owner, set_value).unwrap_err();
+    assert(err.actual_snapshot().is_none());
+    assert(err.message().contains("write"));
+    assert(*owner.as_ref() == 41);
 }
 ```
 
-Implements `Display` (routes via `.message()`), `Debug`, and `Eq`
-(field-by-field compare).
+Use `UseAfterFreeError.new(expected_gen, actual_gen, expected_epoch, actual_epoch, type_name)`
+when both observed values are available. `null_pointer(type_name)` and
+`capability_violation(capability, type_name)` construct the corresponding
+diagnostics. `Display` and `Debug` include the message.
 
 ### `RevocationError` — 4-variant sum
 
