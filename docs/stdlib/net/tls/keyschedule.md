@@ -110,6 +110,12 @@ through the complete ClientHello, including PSK binders, and returns
 48 bytes for SHA-384. The early-data handshake calls this method and derives
 the client traffic secret separately.
 
+Choose a PSK binder key with `derive_binder_key(&early, flavor)` from
+`core.net.tls13.handshake.psk`. Use `BinderFlavor.ResumptionBinder` for a
+session ticket and `BinderFlavor.ExternalBinder` for an externally provisioned
+PSK. The choice selects the HKDF label used by the key schedule and separates
+the two binder MACs for the same PSK and transcript.
+
 `EarlySecret.derive_no_psk(hash)` produces the no-PSK variant where the
 PSK input is the all-zero vector. See
 [`early_secret_paths`](#references) and
