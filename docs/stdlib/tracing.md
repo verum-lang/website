@@ -81,67 +81,40 @@ dropping a span without `end()` loses it, by design.
 ## Setup
 
 ```verum
-mount core.tracing.tracer.{TracerProvider, set_global_tracer_provider, get_tracer};
+mount core.tracing.tracer.{TracerProvider, set_global_tracer_provider, global_tracer_provider, get_tracer};
 mount core.tracing.resource.{Resource};
 mount core.tracing.sampler.{always_on, parent_based};
 mount core.tracing.processor.{ProcessorHandle};
 mount core.tracing.exporter.{ExporterHandle};
-mount core.time.duration.{Duration};
-
+let service_name = "weft-edge".to_text();
+let scope_name = "edge.handler".to_text();
+let version = "1.0".to_text();
 set_global_tracer_provider(
     TracerProvider.builder()
-        .with_resource(Resource.service(&"weft-edge".into(), &"1.0".into()))
+        .with_resource(Resource.service(&service_name, &version))
         .with_sampler(parent_based(always_on()))
         .with_processor(ProcessorHandle.simple(ExporterHandle.stdout()))
         .build()
 );
 
-let tracer = get_tracer(&"edge.handler".into(), &"1.0".into());
+let tracer = get_tracer(&scope_name, &version);
 
-// ... on orderly exit:
-let _ = global_tracer_provider().shutdown(Duration.from_secs(5));
 ```
 
-:::danger The global provider comes back empty at Tier 0
-Checked. The setup above builds correctly — a provider with
-one processor really has one — but the value does not survive the global
-slot:
+Install a provider once at startup and resolve a tracer for each component.
+On orderly exit, pass a timeout to `global_tracer_provider().shutdown(timeout)`.
+The global registry holds a shared handle to the installed provider.
+Repeated calls to `global_tracer_provider()` return handles to the same
+provider. Each call to `get_tracer(name, version)` creates a tracer for
+that scope and version, using the provider selected under the mutex.
 
-```verum
-set_global_tracer_provider(provider);   // before-store processors = 1
-let g = global_tracer_provider();       // after-load  processors = 0
-```
-
-`get_tracer(...)` then takes the interpreter down with an internal
-error, because `TracerProvider.tracer` reaches `self.processors.len()`
-on the emptied value.
-
-It is not a tracing defect: an eighteen-line programme with a
-`static SLOT: Mutex<Maybe<Q>>` and a two-field record loses both fields
-the same way, with no `Shared` involved. Every global registry
-in the library sits on the same shape.
-
-Until it lands, hold the provider as a VALUE and call
-`provider.tracer(&name, &version)` on it directly — that path is
-measured working, and it is the only difference between the two runs.
-:::
-
-Call `set_global_tracer_provider` once at startup. Afterwards
-`get_tracer(name, version)` resolves the same `(name, version)` pair
-to the same cached tracer. Notes on the global registry:
-
-* The global slot is guarded by a mutex; both `set` and `get`
-  acquire it. Resolve tracers once per component at startup rather
-  than per request.
-* Installing a new provider **replaces** the previous one without
-  flushing its processors — call `shutdown` on the old provider
-  first if it could hold buffered spans.
-* If no provider is installed, `global_tracer_provider()` returns a
-  no-op provider, so `get_tracer(...)` always succeeds and
-  instrumented code never branches on "is tracing configured".
-* A provider with **no processors** hands out no-op tracers: spans
-  cost almost nothing, record nothing, and still propagate parent
-  contexts.
+* Installing a replacement leaves the previous provider and its tracers
+  usable for callers that still hold them. To flush buffered spans, call
+  `shutdown` on the previous provider.
+* Before installation, `global_tracer_provider()` returns a fresh no-op
+  provider. A provider with an empty processor list creates no-op tracers
+  that propagate parent contexts. A configured processor selects an SDK
+  tracer.
 * `ProcessorHandle.batch(...)` spawns its worker with
   `spawn_detached`, so batch export requires the async runtime.
   `ProcessorHandle.simple(...)` is fully synchronous.
