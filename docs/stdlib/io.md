@@ -532,7 +532,7 @@ const MAIN_SEPARATOR: Char = '\\';       // Windows
 ## Filesystem operations
 
 ```verum
-fs.metadata(&path) -> IoResult<Metadata>
+fs.metadata(&path) -> IoResult<Metadata>             // follows symbolic links
 fs.symlink_metadata(&path) -> IoResult<Metadata>     // doesn't follow symlinks
 fs.exists(&path) -> Bool
 fs.is_file(&path) -> Bool
@@ -560,6 +560,11 @@ fs.set_current_dir(&path) -> IoResult<()>
 
 fs.set_permissions(&path, perm: Permissions) -> IoResult<()>
 ```
+
+A dangling link has its own metadata. Calling `symlink_metadata` on it
+returns a value with `is_symlink()` set. Calling `metadata` returns the
+error from looking up its missing target.
+
 
 ### `Metadata`
 
