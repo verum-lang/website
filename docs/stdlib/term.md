@@ -467,16 +467,10 @@ Scrollbar.vertical()                      // or Scrollbar.horizontal()
     .render(area, f.buffer, &mut state)
 
 // --- canvas ---------------------------------------------------------
-// `paint` takes a SHAPE, not a closure, and the bounds are two Floats
-// rather than an array. The drawing primitives (`line`, `circle`,
-// `rect_outline`, `set_color`) live on `Painter`, which the shape's own
-// `draw` receives — the canvas never hands the caller a `ctx`.
-Canvas.new()
-    .x_bounds(0.0, 100.0)
-    .y_bounds(0.0, 100.0)
-    .marker(Marker.Braille)
-    .paint(Heap.new(LineShape.new(0.0, 0.0, 50.0, 50.0, Color.Red)))
-    .paint(Heap.new(CircleShape.new(25.0, 25.0, 10.0, Color.Cyan)))
+// Paint a diagonal between the opposite corners. Both endpoints are visible.
+let node = Heap.new(LineShape.new(-2.0, 10.0, 2.0, 20.0, Color.Green));
+Canvas.new().mode(CanvasMode.Block).x_bounds(-2.0, 2.0).y_bounds(10.0, 20.0)
+    .paint(node as Heap<dyn Shape>)
 
 // --- sparkline / bar chart -------------------------------------------
 Sparkline.new(values)                     // values: List<Float>

@@ -190,15 +190,20 @@ BarChart.new(groups).bar_width(4).group_gap(2).direction(Direction.Vertical)
 ```
 
 ### `Canvas`
-Pixel canvas with Braille (2×4), half-block (1×2), or block (1×1) modes.
+A Braille cell holds 2×4 dots, a half-block cell holds 1×2 pixels, and a
+block cell holds one pixel. Both ends of each world-coordinate range are
+visible. The minimum x maps to the leftmost pixel and the minimum y maps to
+the bottom pixel. Lines include both endpoints.
 
 ```verum
-Canvas.new()
-    .x_bounds(0.0, 100.0)
-    .y_bounds(0.0, 100.0)
-    .marker(Marker.Braille)
-    .paint(Heap.new(LineShape.new(0.0, 0.0, 100.0, 100.0, Color.Red)))
+let node = Heap.new(LineShape.new(-2.0, 10.0, 2.0, 20.0, Color.Green));
+Canvas.new().mode(CanvasMode.Block).x_bounds(-2.0, 2.0).y_bounds(10.0, 20.0)
+    .paint(node as Heap<dyn Shape>)
 ```
+
+In the VBC interpreter, releasing a canvas that owns a shape can report
+`typed destruction lacks a concrete owned declaration` when the shape is
+dropped.
 
 ## Navigation
 
