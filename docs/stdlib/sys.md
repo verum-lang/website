@@ -412,6 +412,14 @@ Platform picks:
 - **macOS**: `KqueueDriver`
 - **Windows**: `IocpDriver`
 
+On macOS, `KqueueDriver.add_read_oneshot(fd, token)` registers one readiness
+notification. `add_timer(id, milliseconds, token, oneshot)` registers a timer.
+`poll(0)` returns immediately, a positive timeout is measured in milliseconds,
+and a negative timeout waits indefinitely. Read `get_event(i)` for indices
+below the returned count. The completion carries the original 64-bit token.
+`close()` releases the descriptor and dropping a live driver also closes it.
+A readable descriptor still needs a read to transfer its bytes.
+
 `create_io_engine` converts backend initialization failures to `EngineIoError`.
 Use `EngineIoError.from_os(error)` for an `OSError`, or
 `EngineIoError.from_os_code(code)` for a native `Int` code from the compilation
@@ -813,7 +821,7 @@ VBC interpreter) and `verum test --aot` (Tier 2 LLVM AOT).
 | **`darwin/thread`** | **partial** | [core-tests/sys/darwin/thread](https://github.com/verum-lang/verum/tree/main/core-tests/sys/darwin/thread) — 14u + 5p + 3r. DarwinThreadError 10-variant + ONCE_INIT/RUNNING/COMPLETE lifecycle; Eq reflexive + payload-sensitive + variant-disjoint; monotone-increasing-lifecycle defect pin. Live thread.spawn deferred. |
 | **`darwin/time`** | **partial** | [core-tests/sys/darwin/time](https://github.com/verum-lang/verum/tree/main/core-tests/sys/darwin/time) — 6u + 3p + 2r. CLOCK_*_ID constants (MONOTONIC=6 NOT Linux's 1); pairwise distinctness; kernel-range bound. Live clock readers deferred. |
 | **`darwin/tls`** | **partial** | [core-tests/sys/darwin/tls](https://github.com/verum-lang/verum/tree/main/core-tests/sys/darwin/tls) — 17u + 7p + 4r. MAX_CONTEXT_SLOTS=256, CONTEXT_STACK_DEPTH=8, TCB_MAGIC=0x5645525_5_4D5F_5443 ("VERUM_TC"); 8-variant SysTlsError with payload-sensitive Eq + is_retryable always-false. Live TCB allocation deferred. |
-| **`darwin/io`** | **partial** | [core-tests/sys/darwin/io](https://github.com/verum-lang/verum/tree/main/core-tests/sys/darwin/io) — 30u + 5p + 4r. DarwinIoDriverError 13-variant ADT + DarwinIoOpKind 9-variant + from_errno mapper + is_retryable classifier + MAX_EVENTS=256/DEFAULT_TIMEOUT_NS=1e9. Live kqueue deferred. |
+| **`darwin/io`** | **partial** | [core-tests/sys/darwin/io](https://github.com/verum-lang/verum/tree/main/core-tests/sys/darwin/io) — 30u + 5p + 4r. DarwinIoDriverError 13-variant ADT + DarwinIoOpKind 9-variant + from_errno mapper + is_retryable classifier + MAX_EVENTS=256/DEFAULT_TIMEOUT_NS=1e9. Readiness is checked with a real pipe, one-shot timers and a rejected registration. |
 | **`darwin/mod`** | **partial** | [core-tests/sys/darwin/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/darwin/mod) — 23u + 11p + 7i + 5r. Umbrella path-equivalence: every umbrella ↔ direct submodule value preserved across libsystem/mach/errno/tls/io/thread/time. |
 | **`linux/errno`** | **complete** | [core-tests/sys/linux/errno](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/errno) — 25u + 8p + 4r. EAGAIN=11 NOT Darwin's 35; EWOULDBLOCK≡EAGAIN; 30-element low-POSIX 1..=30 pairwise distinct + consecutive sequence; predicate disjointness. |
 | **`linux/mem`** | **complete** | [core-tests/sys/linux/mem](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/mem) — 17u + 6p + 3r. PROT_* universal (1/2/4); MAP_* Linux-specific (MAP_ANON=0x20 NOT Darwin's 0x1000; MAP_ANONYMOUS≡MAP_ANON); MAP_* pairwise distinct sweep. |
