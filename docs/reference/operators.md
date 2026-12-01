@@ -83,6 +83,10 @@ Implement the listed protocol to make an operator work on your type.
 | `*a`           | `Deref<Target = T>`      | `fn deref(&self) -> &Self.Target`                     |
 | `a()`          | `FnOnce` / `FnMut` / `Fn`| (closure protocols — see below)                       |
 
+For `T: Neg<Output = Int>`, `-value` returns an `Int` even when `value`
+is a record of type `T`. An inherited `Neg` bound supplies the same result
+type. A separate protocol on `T` may declare its own `Output`.
+
 ## Closure protocols
 
 Function types come in three flavours:
