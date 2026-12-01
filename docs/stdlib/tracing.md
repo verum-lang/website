@@ -507,27 +507,22 @@ let bp = ProcessorHandle.batch_with(
 );
 ```
 
-Batch-worker behaviour:
+`on_end` enqueues a sampled span without blocking its caller. A full queue
+increments `BatchProcessor.dropped_spans()`. The background task exports at
+`max_export_batch_size` or when `scheduled_delay` expires. It keeps one
+receiver for the duration of the processor.
 
-* `on_end` performs one non-blocking `try_send`; when the queue is
-  full the span is **dropped**, per the OTel default policy — losing
-  spans is preferred over stalling the hot path.
-  `BatchProcessor.dropped_spans()` exposes the running drop count.
-* The worker flushes when the buffered batch reaches
-  `max_export_batch_size` and on a **deadline-based
-  `scheduled_delay` cadence** (fixed intervals, immune to
-  message-traffic timer resets).
-* `force_flush(timeout)` / `shutdown(timeout)` are **drain
-  barriers**: they enqueue a control message carrying a reply
-  channel and wait for the worker's confirmation up to `timeout`.
-  Failure modes are structured: `QueueFull` when the control message
-  cannot be enqueued, `Timeout` when the worker misses the deadline,
-  `ShutDown` when the worker is already gone.
+`force_flush(timeout)` and `shutdown(timeout)` enqueue a request and wait for
+the exporter to acknowledge it. The calling thread can advance this processor
+while it waits. Both operations use one deadline across enqueue and
+acknowledgement. A full queue at that deadline returns `QueueFull`, an
+unanswered request returns `Timeout`, and a closed processor returns
+`ShutDown`.
 
 ## Exporters
 
 ```verum
-public type SpanExporter is protocol {
+public type SpanExporter is protocol extends Send + Sync {
     fn export(&self, spans: &List<SpanData>) -> TraceExportResult;
     fn force_flush(&self, timeout: Duration) -> TraceExportResult;
     fn shutdown(&self, timeout: Duration) -> TraceExportResult;
@@ -540,7 +535,7 @@ public type SpanExporter is protocol {
 |--------|-----------|
 | `ExporterHandle.noop()` | Discards everything |
 | `ExporterHandle.stdout()` | One human-readable line per span; a mutex serialises concurrent batches |
-| `ExporterHandle.in_memory(exp)` | Collecting test sink — inspect with `len()`, `take()`, `clear()`. NOTE: `clone()` currently yields an independent buffer (see limitation 2) |
+| `ExporterHandle.in_memory(exp)` | Clones share an output buffer. `lines_len()` counts its entries and `take_text()` drains them. |
 | `ExporterHandle.custom(shared_dyn)` | User `SpanExporter` implementation — see the custom-stage note |
 
 `ExporterHandle.stdout()` line shape:
@@ -695,10 +690,6 @@ Design budgets for the hot path:
 | `SpanContext.clone()` | copies ids + flags; deep-copies trace-state entries (usually zero) |
 
 ## Current limitations
-
-`InMemoryExporter` clones share a buffer: a span exported through one
-handle can be read back through another. That focused conformance control
-does not establish custom-stage dispatch or batch-worker correctness.
 
 1. **Custom2. **Custom (`…Custom`) pipeline stages cannot be invoked yet.**
    Protocol-object dispatch (`Shared<dyn Sampler>` and friends) is
