@@ -9,32 +9,11 @@ status: regression-only
 
 Vectorised data types with platform dispatch.
 
-:::caution Neither tier vectorises today
-The intent is SSE/AVX/AVX-512 on x86_64 and NEON/SVE on aarch64. What
-runs, on **both** the interpreter and AOT, is a scalar fallback in which
-a "vector" register carries one lane — stated as such in the
-implementation, and the reason AOT emits no LLVM vector intrinsics.
-Measured consequences are listed under [`Vec<T, N>`](#vect-n) below, and
-they include silently wrong numbers, so read them before using this
-module for anything.
-
-Run this and compare — it takes a second and settles it for your build:
-
-```verum
-mount core.simd.{Vec4f};
-
-fn main() {
-    let src: [Float32; 4] = [10.0, 20.0, 30.0, 40.0];
-    let v = Vec4f.from_array(src);
-    print(f"reduce_add -> {v.reduce_add()}");   // 100.0 if it vectorises
-    let w = Vec4f.from_array(src);
-    let s = v + w;
-    print(f"v+w        -> {s.to_array()}");     // [20,40,60,80] if it does
-}
-```
-
-Today the first line prints `[10.0, 20.0, 30.0, 40.0]` and the second a
-different number on every run.
+:::caution Execution support
+The interpreter constructs and reads all lanes of a `Vec<T, N>` through
+its fixed array. The arithmetic and reduction intrinsics still use scalar
+registers. Native compilation can also stop when proving the storage of a
+returned array. See the construction and reduction sections below.
 :::
 
 | File | What's in it |
@@ -54,7 +33,7 @@ type SimdElement is protocol {
     const LANES_512: Int;
 }
 
-type Vec<T: SimdElement, N: meta USize> is (/* opaque — SIMD register */);
+type Vec<T: SimdElement, N: meta USize> is { lanes: [T; N] };
 ```
 
 ### Aliases (most commonly used widths)
@@ -98,6 +77,23 @@ v.store_aligned(ptr: *mut T)
 v.store_unaligned(ptr: *mut T)
 ```
 
+The lane array is private. `from_array` takes exactly `N` elements of type
+`T`, and `to_array` consumes the vector. `splat` evaluates its argument
+once and broadcasts it to all `N` positions. For example, the interpreter
+preserves the sign bit of binary32 negative zero in each of four lanes.
+
+```verum
+mount core.simd.Vec4f;
+mount core.intrinsics.float.{f32_from_bits, f32_to_bits};
+
+fn main() {
+    let bits = 2147483648_u32;
+    let v: Vec4f = Vec4f.splat(f32_from_bits(bits));
+    let lanes = v.to_array();
+    for i in 0..4 { assert(f32_to_bits(lanes[i]) == bits); }
+}
+```
+
 ### Arithmetic
 
 ```verum
@@ -114,97 +110,17 @@ v.reduce_add() -> T        v.reduce_mul() -> T
 v.reduce_min() -> T        v.reduce_max() -> T
 ```
 
-:::danger Construction and extraction work; arithmetic and reduction do not
+:::danger Multi-lane arithmetic and reductions
+The scalar reduction of a four-lane vector containing `10.0f32`,
+`20.0f32`, `30.0f32` and `40.0f32` fails to produce the required
+`100.0f32`. Adding four-lane broadcasts of `3.0f32` and `4.0f32` can
+fail a typed storage check while reading the result. For interpreter code
+that needs a sum, consume the input with `to_array()` and accumulate the
+elements explicitly.
 
-**Known limitation.** Three separate failures, each
-run rather than inferred.
-
-**1. All seven reductions return their receiver.** `reduce_add`,
-`reduce_mul`, `reduce_min`, `reduce_max`, `reduce_and`, `reduce_or`,
-`reduce_xor` — none of them reduces:
-
-```verum
-Vec4f.from_array([10.0, 20.0, 30.0, 40.0]).reduce_add()
-```
-
-answers `[10.0, 20.0, 30.0, 40.0]`, not `100.0`.
-
-**2. `splat` does not broadcast.** It stores the scalar, so lane 0 reads
-and lanes 1..3 fail with `Invalid operand: GetE: expected pointer`.
-`Vec4f.splat(2.0).reduce_add()` therefore prints `2.0` — a well-formed
-number that is wrong twice over, since neither the broadcast nor the
-reduction happened.
-
-**3. `add` no longer ends the build — it returns a DIFFERENT NUMBER
-EVERY RUN.** this is the one entry above that
-changed, and it changed for the worse. Where it used to stop with
-`internal compiler error (panic: Expected float, got Some(3))`, the same
-programme now completes and prints:
-
-```text
-$ verum run add.vr        # let s = v + w; print(f"{s.to_array()}")
-100335881120
-$ verum run add.vr
-69199173152
-$ verum run add.vr
-86872981888
-```
-
-Three runs, one file, three answers. A control on the same route —
-`let x = 10.0 + 20.0` — prints `30` every time, so the non-determinism
-is not the runtime's. The numbers are heap ADDRESSES: the arithmetic
-arms read each operand with a scalar conversion, and when the operand
-came from `from_array` the register holds a multi-lane list, so the
-conversion yields the pointer.
-
-The three spellings fail three different ways, which is worth knowing
-before you reach for a workaround:
-
-| Written as | Answers |
-|---|---|
-| `let s = v + w;` | a different number each run |
-| `let s = v.add(w);` | `NaN` |
-| `Vec4f.splat(3.0) + Vec4f.splat(4.0)` | does not compile |
-
-**Why all of this happens, from the implementation's own words.** The
-interpreter's SIMD handler states its contract in its module docstring:
-"BOTH tiers implement the same scalar fallback — a 'vector' register
-carries one lane — because the wire erases the element type and lane
-count of the source-level `Vec<T, N>`. AOT does NOT emit LLVM vector
-intrinsics." So the scalar fallback is by construction and is not an
-oversight, and **the page's opening sentence about SSE/AVX-512 and
-NEON/SVE describes an intent, not what runs** — on either tier.
-
-What the fallback's premise does not survive is `from_array`, a public
-documented constructor that puts a real four-element list in the
-register the fallback assumes holds one lane. Everything above follows
-from that one mismatch: the reductions return the list, and the
-arithmetic converts it to a number.
-
-**What works today**, run on the same day:
-
-```verum
-mount core.simd.{Vec4f};
-
-fn main() {
-    let src: [Float32; 4] = [10.0, 20.0, 30.0, 40.0];
-    let v = Vec4f.from_array(src);
-    let out = v.to_array();
-
-    let mut total: Float32 = 0.0;
-    for i in 0..4 { total = total + out[i]; }
-    print(f"lanes={out[0]},{out[1]},{out[2]},{out[3]} total={total}");
-}
-```
-
-```text
-lanes=10.0,20.0,30.0,40.0 total=100
-```
-
-`from_array` fills every lane and `to_array` reads them all back, so the
-vector is a real four-lane value — build it from an array and reduce over
-the array yourself until this note goes away.
-
+On macOS, the native backend can lower the fixed-array broadcast operation.
+A program that then reads a returned array through the public vector API can
+stop during native lowering with `UnprovenArrayStorage`.
 :::
 
 ### Comparison → `Mask<N>`
