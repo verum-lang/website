@@ -173,6 +173,10 @@ m.unwrap_or_else(|| compute())
 m.unwrap_or_default()      // requires T: Default
 ```
 
+If a `Maybe<&T>` contains a reference, `expect` returns that reference.
+Its lifetime comes from the stored value. The error message may be a local
+`Text` that goes out of scope before the caller uses the reference.
+
 ### Transforming
 
 | | |
