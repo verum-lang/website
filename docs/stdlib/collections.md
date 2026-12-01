@@ -515,11 +515,11 @@ occ.remove_entry() -> (K, V)
 
 | Method | Iterator | Item |
 |---|---|---|
-| `iter()` | `MapIter<K, V>` | `(K, V)` |
+| `iter()` | `MapIter<K, V>` | `(&K, &V)` |
 | `iter_mut()` | `MapIterMut<K, V>` | `(&K, &mut V)` |
 | `into_iter()` | `MapIntoIter<K, V>` | `(K, V)`; consumes the map |
-| `keys()` | `MapKeys<K, V>` | `K` |
-| `values()` | `MapValues<K, V>` | `V` |
+| `keys()` | `MapKeys<K, V>` | `&K` |
+| `values()` | `MapValues<K, V>` | `&V` |
 | `values_mut()` | `MapValuesMut<K, V>` | `&mut V` |
 | `drain()` | `MapDrain<K, V>` | `(K, V)`; consumes entries |
 
@@ -531,30 +531,21 @@ A successful `next()` reduces this count by one. An iterator over an empty map
 has length zero.
 These operations have interpreter coverage for populated and empty maps.
 
-This complete example sorts collected keys to obtain a predictable order:
+The interpreter reads both fields in place and computes 76 in this example.
+On macOS the native program terminates with a segmentation fault.
 
 ```verum
 fn main() {
-    let mut scores: Map<Text, Int> = Map.new();
-    scores.insert("Ada", 7);
-    scores.insert("Lin", 11);
-    let mut names = scores.keys_list();
-    names.sort();
-    assert_eq(names.len(), 2);
-    assert_eq(names[0], "Ada");
-    assert_eq(names[1], "Lin");
+    let mut scores: Map<Int, Int> = Map.new();
+    scores.insert(3, 7);
+    scores.insert(5, 11);
 
-    let mut values = scores.values();
+    let mut entries = scores.iter();
     let mut total = 0;
-    while let Maybe.Some(score) = values.next() {
-        total = total + score;
+    while let Maybe.Some((key, score)) = entries.next() {
+        total += *key * *score;
     }
-    assert_eq(total, 18);
-    assert(values.next() is Maybe.None);
-
-    let collected = scores.values_list();
-    assert_eq(collected.len(), 2);
-    assert_eq(collected[0] + collected[1], 18);
+    assert(total == 76);
 }
 ```
 
@@ -567,9 +558,9 @@ otherwise, and the `Hash` impl below is deliberately order-independent
 for the same reason. Sort the keys when you need an order, and never
 compare a `Map`'s iteration against a literal in a test.
 
-**`iter`, `keys` and `values` yield OWNED values, not references** —
-`MapKeys.next` returns `Maybe<K>`, not `Maybe<&K>`. That is the opposite
-of `List.iter()`, which yields `&T`.
+Shared iteration keeps ownership in the map. Affine keys and values can be
+inspected through the returned references, including when several keys share a
+hash. `into_iter()` transfers ownership of each key and value to the caller.
 
 `iter_mut()` borrows the map exclusively and yields a shared key and a mutable
 value. A write through the returned value changes the entry seen by `get()`.
@@ -586,15 +577,6 @@ for (key, value) in scores.iter_mut() { *value = *value + *key; }
 assert(scores.get(3) is Maybe.Some(373));
 assert(scores.get(5) is Maybe.Some(415));
 ```
-
-The declared iterator item types differ:
-
-```verum
-for k in m.keys() { … }        // k is a K — you own it
-for (k, v) in m.iter_mut() { } // k is a &K, v is a &mut V
-```
-
-The first loop receives `K` by value; the second receives `&K`.
 
 ### Entry API sketches
 
@@ -648,6 +630,10 @@ s.len()  s.is_empty()  s.capacity()
 s.contains(&v) -> Bool
 s.get(&v) -> Maybe<&T>         // returns the stored value
 ```
+
+`s.iter()` borrows the set and has item type `&T`. Both `s.into_iter()`
+and `s.drain()` yield owned elements. In the interpreter, creating a set
+with `Set.new()` can fail during destruction even when the set is empty.
 
 ### Mutation
 
