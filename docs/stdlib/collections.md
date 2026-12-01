@@ -58,7 +58,7 @@ cover those operations, not every `List` method or another collection.
 | `bloom.vr`          | **regression-only** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) — `BloomFilter.try_new` and the error variants are covered.  |
 | `hyperloglog.vr`    | **partial** | [core-tests/collections/hyperloglog](https://github.com/verum-lang/verum/tree/main/core-tests/collections/hyperloglog) — the constructors, the precision constants, the error variant and the precision-mismatch case of `merge` are all covered.  |
 | `count_min.vr`      | **partial** | [core-tests/collections/count_min](https://github.com/verum-lang/verum/tree/main/core-tests/collections/count_min) — construction and the error algebra are covered.  |
-| `reservoir.vr`      | **unverified**  | [core-tests/collections/reservoir](https://github.com/verum-lang/verum/tree/main/core-tests/collections/reservoir) — 14 unit + 7 property + 4 integration + 4 pinned regressions (CSPRNG-gated replacement phase) |
+| `reservoir.vr` | **partial** | [Reservoir](#reservoirt) covers filling, uniform replacement, ownership, reset and the stream-count limit. |
 | `consistent_hash.vr`| **partial** | [core-tests/collections/consistent_hash](https://github.com/verum-lang/verum/tree/main/core-tests/collections/consistent_hash) — 5 unit + 5 property + 2 integration + 4 PASS-GUARDs + 1 @ignore'd populated-ring pin. Empty-ring surface (new / with_virtual_nodes / node_count / position_count / node_for_key-on-empty / nodes_for_key-on-empty / DEFAULT_VIRTUAL_NODES) green; add_node integration deferred pending Text.from reachability. |
 | `adjacency_list.vr` | **partial** | Isolated vertices, parallel edges, self-loops and borrowed edge lists are covered in the interpreter. [Graph collections](#graph-collections) |
 | `alias_sampler.vr`  | **regression-only** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) — 1 unit + 1 property + 1 integration + 4 regressions. AliasSampler construction gated on RNG + wrapper-record layout. Working surface: AliasError variant. |
@@ -1180,63 +1180,33 @@ items past 4 billion observations.
 
 ### `Reservoir<T>`
 
-> **Status: partial**.
-> Fill-phase API (`new`, `offer` while `len < capacity`, `len`,
-> `capacity`, `seen`, `take`, `reset`) is conformance-tested on
-> `--interp` and `--aot`. The replacement-phase path (`offer` after
-> `len == capacity`) is currently gated on the missing
-> `core.sys.common.random_bytes` intrinsic in the VBC dispatch table —
-> tests pinned in `core-tests/collections/reservoir/regression_test.vr`.
+`Reservoir.new(k)` clamps capacity to at least one. `offer(item)` retains
+the first `capacity()` items. Once full, it draws an unbiased rank from the
+operating system's random source. When the rank is below capacity, the new
+item replaces that slot. The return value tells whether this offer retained
+the item. After observing `n` items, each has retention probability
+`min(1, capacity / n)`.
 
 ```verum
-public type Reservoir<T> is {
-    samples:  List<T>,
-    capacity: Int,
-    seen:     UInt64,
-};
-```
+mount core.collections.reservoir.Reservoir;
 
-```verum
-let mut res: Reservoir<TraceId> = Reservoir.new(1000);
-while let Some(trace) = stream.next() {
-    let _ = res.offer(trace);   // Bool: true iff item retained.
+fn main() -> Int {
+    let mut sample: Reservoir<Int> = Reservoir.new(1);
+    if !sample.offer(17) { return 1; }
+    let retained = sample.offer(33);
+    let rows = sample.take();
+    if (retained && rows[0] == 33) || (!retained && rows[0] == 17) { 0 } else { 1 }
 }
-let sample: List<TraceId> = res.take();
 ```
 
-API:
+`len()` counts retained samples and `seen()` counts accepted calls to
+`offer`, including calls that discarded their inputs. The counter supports
+the full `UInt64` range. Offering one more item after `UInt64.MAX` observations
+panics before the sample changes.
 
-```verum
-Reservoir.new(capacity: Int) -> Reservoir<T>     // capacity < 1 clamped to 1
-res.offer(item: T) -> Bool                       // true iff item retained
-res.take(self) -> List<T>                        // consumes
-res.len() -> Int                                 // current sample count
-res.capacity() -> Int                            // configured cap
-res.seen() -> UInt64                             // total items observed
-res.reset()                                      // drop samples + zero seen
-```
-
-Behavioural laws (pinned by `property_test.vr`):
-
-* **Capacity clamping**: `new(n).capacity() = max(n, 1)`.
-* **Seen counter**: `seen()` advances exactly once per `offer`.
-* **Fill-phase retention**: every `offer` returns true while
-  `seen ≤ capacity`.
-* **Length ceiling**: `len() ≤ capacity()` at all times.
-* **Reset round-trip**: `reset() ⇒ len = 0 ∧ seen = 0`; `capacity` is
-  preserved.
-* **Reset idempotency**: repeated `reset()` calls leave the same
-  observable state.
-* **Capacity invariance**: no public API call besides construction
-  changes `capacity()`.
-
-Vitter 1985 Algorithm R — uniform sampling from a stream of
-unknown length. Every item has marginal probability
-`capacity / stream_length` of surviving. Used by tail-sampling
-tracers, streaming analytics, ML out-of-core shuffling.
-
-Conformance suite: `core-tests/collections/reservoir/` —
-14 unit + 7 property + 4 integration + 4 pinned regressions.
+`reset()` drops retained elements, preserves capacity and resets the count
+to zero. `take()` consumes the reservoir and transfers its samples, including
+affine records, into an owned `List<T>`. Sample elements do not need `Clone`.
 
 ---
 
@@ -1374,8 +1344,7 @@ These behaviours have individual execution controls:
   on different ones.
 * **`Text.from_utf8_unchecked`** builds a Text whose `as_bytes().len()`
   matches its `len()` — two bytes in, two bytes out.
-* **`Reservoir.offer`** uses the `random_u64` intrinsic directly in
-  `core/collections/reservoir.vr`.
+* **`Reservoir.offer`** uses the operating-system entropy provided by `random_u64`.
 
 Use the runnable controls and linked per-module audits to evaluate the
 relevant API and execution backend.
@@ -1389,7 +1358,7 @@ the interpreter, and what to reach for instead where it does not.
 |---|---|---|
 | `lru` | stable | — |
 | `deque` | stable | — |
-| `reservoir` | usable | the sampling phase is less covered than construction |
+| `reservoir` | usable | [Reservoir](#reservoirt) describes replacement, transfer and count overflow. |
 | `toposort` | partial | [Graph collections](#graph-collections) describes ordering and macOS native coverage. |
 | `heap` | usable | `Heap.into_inner` does not dispatch on a generic receiver |
 | `set` | usable | `into_list` and `extract_if` |
