@@ -330,6 +330,13 @@ while !set.is_empty() {
 
 ### MPSC — `Sender<T>` / `Receiver<T>`
 
+Each endpoint is affine. Moving a sender into a record transfers that sender to
+the record. Call `tx.clone()` when two owners need to send. Dropping one sender
+leaves its peers connected. After the last sender is dropped, the receiver
+can drain queued messages, then `try_recv()` reports `TryRecvError.Disconnected`.
+Dropping the receiver makes `try_send(value)` return the unsent value in
+`TrySendError.Disconnected(value)`.
+
 ```verum
 channel<T>() -> (Sender<T>, Receiver<T>)                // unbounded
 bounded<T>(capacity) -> (Sender<T>, Receiver<T>)
