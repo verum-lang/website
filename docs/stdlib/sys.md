@@ -412,6 +412,11 @@ Platform picks:
 - **macOS**: `KqueueDriver`
 - **Windows**: `IocpDriver`
 
+`op_read(fd, buffer, offset)` and `op_write(fd, buffer, offset)` preserve the
+signed byte offset. Pass `-1` to advance from the current file position, `0`
+to start at the beginning, or a positive offset for positional I/O. Both
+constructors reject offsets below `-1`.
+
 On macOS, `KqueueDriver.add_read_oneshot(fd, token)` registers one readiness
 notification. `add_timer(id, milliseconds, token, oneshot)` registers a timer.
 `poll(0)` returns immediately, a positive timeout is measured in milliseconds,
