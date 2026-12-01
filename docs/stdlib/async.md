@@ -936,83 +936,42 @@ until this note goes away.
 
 ## Spawn configuration
 
+`core.async.spawn_config.spawn_with_config` submits a future to the active runtime and returns a `JoinHandle` for its output. Both the future and its output must implement `Send`. Scheduling uses the active runtime's defaults. The priority, isolation, recovery, restart, timeout and name settings currently have no scheduling effect through this function.
+
 ```verum
-type SpawnConfig is { ... };                // builder
-// The no-recovery arm is `NoRecovery`, not `None`, and `Fallback`
-// carries an Int rather than a closure.
-type RecoveryStrategy is
-    | NoRecovery
-    | Retry(RetryConfig)
-    | CircuitBreaker(CircuitBreakerConfig)
-    | Fallback(Int)
-    | Supervised;
-type RestartPolicy is Permanent | Transient | Temporary;
-type IsolationLevel is Shared | SendOnly | Full;
-type Priority is Low | Normal | High | Critical;
-
-let cfg = SpawnConfig.new()
-    .with_priority(Priority.High)
-    .with_isolation(IsolationLevel.Full)
-    .with_recovery(RecoveryStrategy.Retry(RetryConfig.default()))
-    .with_timeout_ms(5000)
-    .with_name("worker-42");
-
-let handle = spawn_with(cfg, task());
+fn submit<F: Future + Send>(future: F) -> JoinHandle<F.Output>
+where F.Output: Send
+{
+    spawn_with_config(SpawnConfig.new(), future)
+}
 ```
 
 ---
 
 ## Retry and circuit breaker
 
-Every field name here was wrong, and so were both constructors:
-`RetryConfig` has FOUR fields and a single `default()`.
+`execute_with_retry(f, max_attempts, backoff_ms)` calls a synchronous operation returning `Result<T, Text>`. After each failure it waits for the base delay multiplied by the number of failed attempts. It returns the first successful result or the last error. An empty attempt budget returns an error immediately.
+
+`execute_with_retry_config(f, config)` applies exponential backoff. `RetryConfig.new` takes the total number of attempts, initial delay in milliseconds, maximum delay in milliseconds and integer growth factor. The maximum applies to every delay, including the first. The default allows three attempts, with a 100 ms initial delay, a factor of two and a 5 s cap.
 
 ```verum
-type RetryConfig is {
-    max_retries: Int,        // not `max_attempts`
-    initial_delay_ms: Int,   // not `initial_backoff_ms`
-    max_delay_ms: Int,       // not `max_backoff_ms`
-    backoff_factor: Int,     // an Int multiplier, not a Float
-};
-
-RetryConfig.default()        // 3 attempts, 100 ms initial, 2x, 5 s cap
+let retry = RetryConfig.new(4, 25, 200, 2);
 ```
-
-There is no `RetryConfig.fixed` and no `RetryConfig.exponential`; build
-the record directly when the default does not suit. The two free
-functions take positional arguments — the language has no named ones:
-
-```verum
-execute_with_retry(f, max_attempts: Int, backoff_ms: Int) -> Result<T, Text>
-execute_with_retry_config(f, config: RetryConfig)          -> Result<T, Text>
-```
-
 
 ### Circuit breaker
 
+`CircuitBreakerConfig.new` accepts the number of consecutive failures that opens the circuit, the cooldown in milliseconds and the maximum number of trial calls during recovery. All three values must be nonnegative. A zero failure threshold opens the circuit on its first failure. A zero trial limit keeps an open circuit from admitting recovery calls.
+
 ```verum
-type CircuitBreakerConfig is {
-    failure_threshold: Int,
-    reset_timeout_ms: Int,
-    half_open_max_calls: Int,
-};
-type CircuitState is Closed | Open | HalfOpen;
-
-let breaker = CircuitBreaker.new(CircuitBreakerConfig {
-    failure_threshold: 5,
-    reset_timeout_ms: 30_000,
-    half_open_max_calls: 1,
-});
-
-if breaker.is_call_allowed() {
-    match call_remote().await {
-        Result.Ok(v)  => { breaker.record_success(); Result.Ok(v) }
-        Result.Err(e) => { breaker.record_failure(); Result.Err(e) }
-    }
-} else {
-    Result.Err(Error.new("circuit open"))
-}
+let mut breaker = CircuitBreaker.new(CircuitBreakerConfig.new(2, 30_000, 1));
+assert(breaker.is_call_allowed());
+breaker.record_failure();
+assert(breaker.is_call_allowed());
+breaker.record_failure();
+assert(!breaker.is_call_allowed());
 ```
+
+After the cooldown, each successful `is_call_allowed()` check reserves one trial. Further checks return `false` once the trial limit is reached. A successful trial closes the circuit. A failed trial starts another cooldown. A success reported while the circuit is already open leaves it open.
 
 ---
 
