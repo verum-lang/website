@@ -533,6 +533,22 @@ The compiler accepts a rank query on an index tensor. Applying
 `tensor_sqrt` to that tensor produces a bound error at the call.
 The same distinction holds for functions generic over the element type.
 
+The `core.math.simple` constructors `zeros`, `ones`, `full`, `arange`,
+`linspace`, `eye` and `tensor` require the caller's `ComputeDevice`.
+The sampling functions `rand` and `randn`, and the layer constructors
+`linear` and `linear_no_bias`, require both `Random` and `ComputeDevice`.
+A caller can declare these contexts in its signature or provide them
+before the call. For example, the following declarations type-check.
+
+```verum
+mount core.context.random.Random;
+mount core.math.gpu.ComputeDevice;
+mount core.math.simple.{SimpleTensor, full, randn};
+
+fn constant(shape: &[USize]) -> SimpleTensor using [ComputeDevice] { full(shape, 4.5) }
+fn normal(shape: &[USize]) -> SimpleTensor using [Random, ComputeDevice] { randn(shape) }
+```
+
 :::caution Allocation and execution
 The CPU tensor kernel supports runtime shape metadata for boolean,
 unsigned-integer and floating-point storage. The source implementation of
