@@ -353,8 +353,9 @@ total size must fit in `Int`. `acquire()` returns `Maybe.None` once all slots
 are leased. Dropping a handle makes its slot available again.
 
 `BufferHandle.slot()` gives the byte offset and length in the allocation.
-`write_at(data)` writes from the beginning of that slot and returns the
-number of bytes copied, up to the slot length. `build_iovecs()` returns one
+`handle.write_at(data)` copies from the input slice into the beginning of the slot
+and returns the number of bytes copied, up to the slot length. It accepts a shared
+reference to the handle. The caller can reuse or change the input after the copy. `build_iovecs()` returns one
 descriptor per slot in ascending offset order. Keep the pool alive until I/O
 using those descriptors has completed. On Linux, unregister fixed buffers
 from the same driver before releasing the pool.
