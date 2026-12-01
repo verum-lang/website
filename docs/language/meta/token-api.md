@@ -369,20 +369,17 @@ when you have a type parameter.
 | `TypeInfo.attributes_of<T>()`           | `List<AttributeAst>`     |
 | `TypeInfo.generic_params_of<T>()`       | `List<GenericParam>`     |
 
-```verum
-type FieldInfo is {
-    name: Ident,
-    ty: TypeAst,
-    attributes: List<AttributeAst>,
-    offset: Int,
-    span: Span,
-};
+`FieldInfo` and `VariantInfo` are records supplied by the reflection context.
+Both support `has_attribute(name)` and `get_attribute(name)`. The latter
+returns `Maybe<&Attribute>` and selects the first matching attribute in
+source order. The returned reference borrows the metadata record. An empty
+field name or an ASCII decimal name identifies a tuple field.
 
-type VariantInfo is
-    | Unit(Ident)
-    | Tuple(Ident, List<TypeAst>)
-    | Record(Ident, List<FieldInfo>);
-```
+`ProtocolInfo.all_methods()` borrows the required methods followed by the
+provided methods, preserving each list's order. `FunctionInfo.self_param()`
+borrows the leading receiver when present, and `non_self_params()` borrows
+the remaining parameters. `VariantInfo.pattern()`, `FunctionInfo.signature()`
+and `LifetimeParam.declaration()` return owned text.
 
 ### Checking before emitting
 
