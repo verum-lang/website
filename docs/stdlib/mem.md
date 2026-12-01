@@ -134,12 +134,32 @@ public type FatRef<T> is {
     epoch_and_caps: UInt32,   // bits 0-15: capabilities; bits 16-31: epoch
     metadata: Int,            // slice length, dyn-protocol vtable pointer, etc.
     offset_from_base: UInt32, // non-zero for interior references
-    reserved: UInt32,         // padding + room for future fields
+    reserved: UInt32,         // slice storage format
 };
 ```
 
-Used when `T` is unsized — slices (`[T]`) and protocol objects (`dyn P`) —
-and for interior references that need an offset into a larger allocation.
+A slice snapshot stores its element count and the byte offset from the original allocation. Its storage format records how far apart elements sit in memory. Zero denotes eight-byte value slots, 1, 2, 4 and 8 denote packed integers, and `0x84` and `0x88` denote packed floats. A protocol object's metadata holds its vtable pointer. The slice operations accept `FatRef<[T]>`.
+
+For a live CBGR allocation, the unsafe `fat_ref_from_heap` constructor reads the generation, epoch and current rights from the allocation header. Supply the initialized element count, requested rights and actual storage format. `slice_view` and `split_at` preserve that identity and compute offsets in bytes, including for nested slices.
+
+Pass the original typed backing when accessing an element. `read_element` copies a value whose type implements `Copy`. The two visitors receive a single-element slice, shared for `with_element` and exclusive for `with_element_mut`. In this example the write reaches index 3 of the original backing.
+
+```verum
+mount core.mem.UseAfterFreeError;
+mount core.mem.fat_ref.{FatRef, read_element, slice_view, with_element_mut};
+
+fn set_in_subslice(
+    snapshot: &FatRef<[Byte]>, backing: &mut [Byte],
+) -> Result<Byte, UseAfterFreeError> {
+    let part = slice_view(snapshot, 2, 3)?;
+    with_element_mut(&part, backing, 1, |cell: &mut [Byte]| { cell[0] = 42_u8; })?;
+    read_element(&part, backing, 1)
+}
+```
+
+Revocation also borrows the original backing. With the revoke right, `snapshot.revoke(backing)` invalidates every copy and subslice of that generation. A repeated revocation returns an error.
+
+The physical carrier has the layout shown above. A bytecode query such as `FatRef<[Int]>.size` needs target layout evidence for this C representation. An image without that evidence reports `unresolved declared type layout`.
 
 ### `AllocationHeader` — 32 bytes, cache-aligned
 
