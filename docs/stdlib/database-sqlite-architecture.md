@@ -529,6 +529,14 @@ statement publishes its rows. An opaque registration in
 `install` returns the previous handle for that event kind. The dispatcher
 accepts a `HookCallbacks` registry containing executable callback objects.
 
+Each connection has a case-sensitive registry for extension data. Use
+`connection.registry_mut().client_data_mut()` to register a named `Int64`
+handle with `sqlite3_set_clientdata(name, handle, destructor)`. The destructor
+is an optional `fn(Int64)`. Replacing a handle, clearing its name or dropping
+the connection calls that destructor once with the released handle. Passing
+zero clears the name. `sqlite3_get_clientdata` returns zero for a missing
+name. New registrations report allocation errors to the caller.
+
 `load_schema_from_rows` loads table and view entries from five-column
 `sqlite_schema` rows. It parses the stored CREATE statement, checks the
 object name and kind, and requires a positive root page for a table and
