@@ -48,6 +48,20 @@ closes independently, so the duplicate can send and receive after the
 original goes out of scope. On Windows, both methods return an I/O error
 with kind `Unsupported`.
 
+## Unix-domain streams
+
+On Linux and macOS, `core.net.unix.UnixListener.bind(&path)` creates a
+local stream listener. A client uses `UnixStream.connect(&path)`. Both
+`listener.accept()` and `listener.accept_async().await` return the peer
+stream and its optional pathname. Remove a filesystem socket's pathname
+after closing the listener if you need to reuse that name.
+
+`UnixStream.read_async(&mut bytes).await` appends to a `List<Byte>` with
+space reserved for the read. The result gives the number of bytes appended.
+After the peer calls `shutdown(ShutdownKind.Write)`, a read returns zero
+once previously sent bytes have been consumed. `send_fds` and `recv_fds`
+currently return `FdPassingError.NotImplemented`.
+
 ## TLS transport
 
 `core.net.tls.TlsStream.connect` consumes a connected TCP stream and a
