@@ -65,17 +65,20 @@ Every type in Verum has a **resource kind** — a classification the
 compiler derives from the type definition.
 
 ```
-ResourceKind = Copy      // unrestricted, bit-copyable
+ResourceKind = Copy      // unrestricted use
              | Affine    // at most once
              | Linear    // exactly once
 ```
 
 Rules:
 
-- A type is **Copy** if every field/variant-payload is Copy *and*
-  the type is not declared `affine` or `linear`. Primitives
-  (`Int`, `Float`, `Bool`, `Char`, `()`, function pointers,
-  `&checked T`) are Copy.
+- An ordinary value has **unrestricted** use. For a `T: Copy` bound,
+  the checker verifies the canonical `Copy` implementation against the
+  stored fields and variant payloads. An immutable reference can be
+  duplicated. Exclusive references and affine or linear payloads are
+  rejected. A generic field of type `T` requires evidence that `T: Copy`.
+  A `Drop` specialization may coexist when its type arguments exclude
+  every case covered by `Copy`.
 - A type is **Affine** if it is declared `affine` **or** any field
   is Affine.
 - A type is **Linear** if it is declared `linear` **or** any field
@@ -499,8 +502,8 @@ fn drop_silently<T: Affine>(_: T) {}
 // callable only when T is Copy or Affine, never Linear
 ```
 
-(`Affine` and `Linear` are built-in kind protocols; `Copy` is the
-default when no bound is given.)
+A function that needs implicit duplication of an unknown parameter can
+require `T: Copy`. The caller must supply the matching declaration.
 
 Compiled declaration interfaces retain source parameter and result types
 separately from erased calling conventions. Constructor results and callable
@@ -553,10 +556,9 @@ not establish the other.
 **Is linearity inherited by `&T`?** No. References are always
 unrestricted; only the underlying owner is tracked.
 
-**Can I implement `Clone` for a linear type?** No. That would be a
-contradiction — `.clone()` by definition duplicates. You can
-implement a `.split(self) -> (Self, Self)` method if the semantics
-genuinely permit it (e.g., a read-half/write-half pair).
+**Can I implement `Clone` for a linear type?** Yes. An explicit `clone`
+can construct a fresh resource that carries its own consumption obligation.
+Declaring the canonical `Copy` marker on the same linear storage yields E405.
 
 **Does linearity impact runtime performance?** No. It is a
 compile-time discipline. The generated code is identical to what a
