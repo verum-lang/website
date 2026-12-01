@@ -352,6 +352,10 @@ slot count must be positive, each slot must hold at least 4096 bytes, and the
 total size must fit in `Int`. `acquire()` returns `Maybe.None` once all slots
 are leased. Dropping a handle makes its slot available again.
 
+The pool issues one affine `BufferHandle` for each acquired slot. Assigning a
+handle to another binding transfers the lease. Borrow it to inspect the slot
+or write to it. When its owner leaves scope, the slot becomes available again.
+
 `BufferHandle.slot()` gives the byte offset and length in the allocation.
 `handle.write_at(data)` copies from the input slice into the beginning of the slot
 and returns the number of bytes copied, up to the slot length. It accepts a shared
