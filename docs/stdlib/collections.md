@@ -53,8 +53,8 @@ cover those operations, not every `List` method or another collection.
 | `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — construction, `push_pop` and `replace` in every variant, `try_push`, singletons, insertion in either order, duplicates, the list conversions, `clear` and bulk drain are all covered. The internals moved off raw pointer reads onto the safe indexed accessors.  |
 | `btree.vr`          | **regression-only** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — 6 unit + 5 property + 2 integration + 17 regressions.  Pattern-match ref-deref works: the `IsVar` / `GetVariantData` / `AsVar` handlers auto-deref heap-interior pointers in `cbgr_mutable_ptrs`.  Stdlib refactored `BTreeMap.get/get_mut/insert/remove` from `.as_ref().expect()` to `match &self.root { Some(node) => … }`.  **Residual**: end-to-end `m.insert(1,100); m.get(&1)` still hits `field index 3 OOB on size 24` inside `search_node` chain — `&Heap<BTreeNode<K,V>>` argument-passing through generic methods loses inner T type (sister defect tracked separately).  Empty-state surface remains green. |
 | `slice.vr`          | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — 47 unit + 10 property + 5 integration + 17 regressions (5 PASS-GUARDs + 12 defect-pins). Sections 7–11 added (index_of / rindex_of value-search; contains via full + subrange; get/first + get/last Maybe-destructure coherence; slice-of-slice nesting independence; split_at boundary cases zero/one/full). `index_of` / `rindex_of` work. Slice-only methods (eq_slice/cmp_slice/to_list/binary_search/partition_point/chunks/windows) still unreachable via CallM because `&[T]` shares the `List` runtime kind. |
-| `lru.vr`            | **complete**  | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — construction with a capacity clamp, the prior value returned by `insert`, `get` / `peek` / `remove` / `contains`, `clear`, eviction under capacity pressure, recency tracking through `get`, the size / hit / miss / eviction counters, and the invariant that `peek` does not change recency — all covered. |
-| `ttl_cache.vr`      | **regression-only** | [core-tests/collections/ttl_cache](https://github.com/verum-lang/verum/tree/main/core-tests/collections/ttl_cache) — 6 unit + 5 property + 3 integration + 11 regressions (4 PASS-GUARDs on the working surface + 7 @ignore'd insert-path pins). Fundamental source-level defect closed in this branch: `ttl_cache.vr:109` called the non-existent `Instant.add_duration(Duration)`; fixed to use the canonical `Instant.checked_add(Duration) -> Maybe<Instant>` API.  Same fix landed at the parallel QUIC PMTU site (`path_mtu.vr:138`).  Promotes to **stable** after `cargo build --release` refreshes the embedded precompiled stdlib in the verum binary. |
+| `lru.vr` | **partial** | Recency, collisions and owned replacement values are covered in the interpreter. [Caches](#caches) |
+| `ttl_cache.vr` | **partial** | Live value borrowing, deadline expiry, purging and capacity eviction are covered in the interpreter. [Caches](#caches) |
 | `bloom.vr`          | **regression-only** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) — `BloomFilter.try_new` and the error variants are covered.  |
 | `hyperloglog.vr`    | **partial** | [core-tests/collections/hyperloglog](https://github.com/verum-lang/verum/tree/main/core-tests/collections/hyperloglog) — the constructors, the precision constants, the error variant and the precision-mismatch case of `merge` are all covered.  |
 | `count_min.vr`      | **partial** | [core-tests/collections/count_min](https://github.com/verum-lang/verum/tree/main/core-tests/collections/count_min) — construction and the error algebra are covered.  |
@@ -1066,38 +1066,65 @@ s.as_ptr() / s.as_mut_ptr() -> *const/mut T    // unsafe bridge
 
 ### `LruCache<K, V>`
 
+Inserting an equal key replaces its value and returns the previous value.
+`get` moves the matching entry to the most recently used position.
+`peek` leaves its position unchanged. Both return an owned copy and
+require `V: Clone`. Keys require `Hash + Eq`. `remove` transfers the
+stored value to the caller, including affine values.
+
 ```verum
-let mut cache: LruCache<Text, User> = LruCache.new(1024);
-let prev = cache.insert(key.clone(), user);
-match cache.get(&key) { Some(u) => ..., None => ... }
+mount core.collections.lru.LruCache;
+
+fn main() -> Int {
+    let mut cache: LruCache<Int, Int> = LruCache.new(2);
+    cache.insert(10, 100);
+    cache.insert(20, 200);
+    let value = cache.get(&10).unwrap_or(-1);
+    cache.insert(30, 300);
+    if value == 100 && !cache.contains(&20) && cache.stats().evicted() == 1_u64 {
+        0
+    } else { 1 }
+}
 ```
 
-Capacity-bounded hash map with LRU eviction on full. `insert`
-returns the prior value when the key was already present
-(useful for refcount bookkeeping). `peek` inspects without
-touching LRU order; `remove` / `clear` / `contains` cover the
-usual surface. `stats()` returns `{ size, hits, misses, evicted }`.
+`stats()` provides read-only `size()`, `hits()`, `misses()` and
+`evicted()` counters. Both caches clamp capacities below one to one
+and preserve their counters across `clear()`.
 
 ### `TtlCache<K, V>`
 
-```verum
-let cfg = TtlCacheConfig { capacity: 1024, default_ttl: Duration.from_secs(300) };
-let mut cache: TtlCache<Text, Session> = TtlCache.new(cfg);
+`TtlCacheConfig.new(capacity, default_ttl)` sets the capacity and the
+default lifetime. `insert_with_ttl` sets an individual entry's lifetime.
+`get` checks the monotonic deadline and returns a reference to the stored
+value while the entry is live. Bind the query before keeping an explicitly
+typed `Maybe<&V>`, and finish using the reference before mutating the cache.
 
-cache.insert(key.clone(), session);                               // default TTL
-cache.insert_with_ttl(key2, session2, Duration.from_secs(60));   // override
-cache.purge_expired();                                            // periodic sweep
+```verum
+mount core.collections.ttl_cache.{TtlCache, TtlCacheConfig};
+mount core.time.duration.Duration;
+
+fn main() -> Int {
+    let config = TtlCacheConfig.new(2, Duration.from_secs(300));
+    let mut cache: TtlCache<Int, Int> = TtlCache.new(config);
+    cache.insert(10, 100);
+    cache.insert_with_ttl(20, 200, Duration.zero());
+    let removed = cache.purge_expired();
+    let query = 10;
+    let found = match cache.get(&query) {
+        Maybe.Some(value) => *value,
+        Maybe.None => -1,
+    };
+    if removed == 1 && found == 100 { 0 } else { 1 }
+}
 ```
 
-Combines capacity-based LRU eviction with per-entry time-based
-expiration. Expiry is lazy on read (hot-path cost = one
-compare) — callers schedule `purge_expired` for idle reclamation.
-`TtlCacheStats` surfaces hit/miss/expired/evicted counts for
-scraping.
+`purge_expired()` returns the number of removed entries. A lookup or
+purge that removes an expired entry increments `expired()`. Capacity
+eviction increments `evicted()`. The remaining statistics use the same
+accessors as `LruCache`.
 
-Use `LruCache` when only capacity matters; use `TtlCache` when
-freshness windows also apply (session cache, JWT replay cache,
-DNS cache).
+On macOS, a native client that exercises both caches can terminate with
+a segmentation fault. The interpreter completes the same operations.
 
 ---
 
