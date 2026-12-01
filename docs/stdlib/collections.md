@@ -52,7 +52,7 @@ cover those operations, not every `List` method or another collection.
 | `deque.vr`          | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) — the active conformance suite is green under the interpreter. Sections 8–14 added (get / get_mut after wrap-around / contains / clear+refill / with_capacity / singleton edge cases / repeated push_front / drain-to-empty refill / alternating push-pop). Stdlib type-decl field order matches runtime intercept allocation. |
 | `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — construction, `push_pop` and `replace` in every variant, `try_push`, singletons, insertion in either order, duplicates, the list conversions, `clear` and bulk drain are all covered. The internals moved off raw pointer reads onto the safe indexed accessors.  |
 | `btree.vr`          | **regression-only** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — 6 unit + 5 property + 2 integration + 17 regressions.  Pattern-match ref-deref works: the `IsVar` / `GetVariantData` / `AsVar` handlers auto-deref heap-interior pointers in `cbgr_mutable_ptrs`.  Stdlib refactored `BTreeMap.get/get_mut/insert/remove` from `.as_ref().expect()` to `match &self.root { Some(node) => … }`.  **Residual**: end-to-end `m.insert(1,100); m.get(&1)` still hits `field index 3 OOB on size 24` inside `search_node` chain — `&Heap<BTreeNode<K,V>>` argument-passing through generic methods loses inner T type (sister defect tracked separately).  Empty-state surface remains green. |
-| `slice.vr`          | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — 47 unit + 10 property + 5 integration + 17 regressions (5 PASS-GUARDs + 12 defect-pins). Sections 7–11 added (index_of / rindex_of value-search; contains via full + subrange; get/first + get/last Maybe-destructure coherence; slice-of-slice nesting independence; split_at boundary cases zero/one/full). `index_of` / `rindex_of` work. Slice-only methods (eq_slice/cmp_slice/to_list/binary_search/partition_point/chunks/windows) still unreachable via CallM because `&[T]` shares the `List` runtime kind. |
+| `slice.vr` | **partial** | Borrowed access, searching by key, stable ordering of affine elements and the first result of chunk, window and split iterators are covered in the interpreter. [Slice utilities](#slice-utilities-slicevr) |
 | `lru.vr` | **partial** | Recency, collisions and owned replacement values are covered in the interpreter. [Caches](#caches) |
 | `ttl_cache.vr` | **partial** | Live value borrowing, deadline expiry, purging and capacity eviction are covered in the interpreter. [Caches](#caches) |
 | `bloom.vr`          | **regression-only** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) — `BloomFilter.try_new` and the error variants are covered.  |
@@ -1008,7 +1008,7 @@ let recent_total: Float = last_minute.iter().map(|m| m.value).sum();
 >
 > The slice-only surface — `eq_slice`, `cmp_slice`, `to_list`,
 > `binary_search`, `partition_point`, `position` / `rposition`,
-> `is_sorted`, `starts_with` / `ends_with`, `chunks`, `windows` —
+> `is_sorted`, `starts_with` / `ends_with` —
 > is gated on the architectural fix to give `&[T]` a distinct
 > runtime kind (or to teach codegen to emit `Call(Slice.<m>_fid)`
 > rather than `CallM` when the receiver's static type is `&[T]`).
@@ -1036,6 +1036,50 @@ s.as_ptr() / s.as_mut_ptr() -> *const/mut T    // unsafe bridge
 
 `List<T>.as_slice()` and `List<T>.as_mut_slice()` give you `&[T]` /
 `&mut [T]` for interop with slice-accepting functions.
+
+### Searching and ordering borrowed slices
+
+`binary_search_by_key` takes a borrowed query and a function that extracts
+an ordered key from each element. The slice must already be sorted by that
+key. A hit returns `Result.Ok(index)` at one matching element. A miss
+returns `Result.Err(index)` at the insertion position, including either end.
+
+`sort_by` and `sort_by_key` preserve the original order of equal elements.
+They compare borrowed elements and move them by swapping, so affine elements
+and keys can participate. Their temporary storage is proportional to the
+slice length and holds integer positions.
+
+```verum
+mount core.collections.slice.*;
+
+fn decade(element: &Int) -> Int { *element / 10 }
+
+fn main() -> Int {
+    let mut rows: List<Int> = [31, 9, 30, 51];
+    rows.as_mut_slice().sort_by_key(decade);
+    let values = rows.as_slice();
+    let target = 3;
+    match values.binary_search_by_key(&target, decade) {
+        Result.Ok(index) => {
+            if (index == 1 || index == 2) && values[1] == 31 && values[2] == 30 {
+                0
+            } else { 1 }
+        },
+        Result.Err(_) => 1,
+    }
+}
+```
+
+`fill` borrows its donor and clones it into each element. An integer such as
+`fill(42)` is borrowed automatically. `copy_from` and `copy_from_slice`
+require equal slice lengths and `Copy` elements.
+
+The interpreter returns the first chunk, exact chunk, sliding window or
+predicate-delimited piece from a slice. The source checker can reject a
+second `Chunks.next()` because it loses the lifetime of the stored slice.
+On macOS, native compilation can also reject the slice method target for
+`binary_search_by_key` or the comparator call in `sort_by`.
+
 
 ---
 
