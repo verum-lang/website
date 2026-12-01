@@ -342,6 +342,15 @@ many elements. An empty list can represent a matrix with zero rows or zero
 columns. `get(row, col)` and `set(row, col, value)` require both coordinates to
 be within their own axis. An out-of-bounds coordinate panics.
 
+`Vector.get_ref(i)` and `Matrix.get_ref(row, col)` return a shared reference to
+the stored element. Both check each index, including its lower bound. Use
+these accessors to inspect an affine element through its owner.
+
+`clone()` on either container requires `T: Clone` and calls the element's
+clone implementation. `Vector.swap(&mut other)` exchanges the backing lists
+of equal-length vectors. `Matrix.swap_rows(i, j)` exchanges the two rows in
+place. Both swaps also support elements without a clone implementation.
+
 `gemv` accepts `Transpose.NoTrans`, `Transpose.Trans` and `Transpose.ConjTrans`.
 For a matrix with `m` rows and `n` columns, a transposed multiplication reads
 `m` input elements and updates `n` output elements. A shape mismatch panics.
