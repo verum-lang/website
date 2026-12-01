@@ -85,6 +85,11 @@ directories. A link can match its target's kind. The traversal enters real
 directories and skips descent through links, including links to ancestors.
 An invalid pattern returns `ShellError.SpawnFailed`.
 
+`*` stays within one path component. A trailing `**` can consume the whole
+remaining path, including separators. In `**/file`, the prefix matches zero
+or more complete directory components. The pattern matches `file` and
+`src/file` and excludes `profile`. The `?` wildcard matches one byte.
+
 ## 3. Tagged-literal shell dispatch
 
 ```verum
