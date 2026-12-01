@@ -168,47 +168,28 @@ There is no `defer` ceremony.
 }  // // lock released here, automatically
 ```
 
-## 7. Permission-typed shell context
+## 7. Shell permissions
+
+A `PermissionSet` holds separate rules for launching programs, reading and writing paths, contacting hosts and accessing environment variables. Build a policy with `PermissionSet.deny_all()` and enable each capability it needs. Each `with_*` method replaces that capability’s allowlist. An empty list denies all requests for that capability.
 
 ```verum
-public type PermissionSet is {
-    /// `Maybe.None` = unrestricted. `Maybe.Some([])` = deny-all.
-    /// `Maybe.Some([..])` = explicit allow-list.
-    run:      Maybe<List<Text>>,
-    fs_read:  Maybe<List<Text>>,
-    fs_write: Maybe<List<Text>>,
-    net:      Maybe<List<Text>>,
-    env:      Maybe<List<Text>>,
-    /// Deny when no allow-list is set. Default `false`, so a script
-    /// without permission frontmatter still runs.
-    strict:   Bool,
-};
+mount core.shell.context.PermissionSet;
 
-public type ShellContext is {
-    cwd:           Maybe<Text>,          // None = inherit parent's cwd
-    env_overrides: List<(Text, Text)>,   // additive, per spawn
-    flavour:       ShellFlavour,
-    shell_program: Maybe<Text>,          // None = autodetect $SHELL / COMSPEC
-    permissions:   PermissionSet,
-    mock:          Maybe<MockLayer>,
-    verbose:       Bool,                 // log every dispatched command
-    dry_run:       Bool,                 // print, don't spawn
-};
+fn main() {
+    let policy = PermissionSet.deny_all().with_env(["REGION"]).with_run(["build"]);
+    assert(policy.check_env("REGION").is_ok());
+    assert(policy.check_env("MODE").is_err());
+    assert(policy.check_run("/tools/build").is_ok());
+}
 ```
 
-A `ShellContext` declares what the script *may* do. A command outside
-`permissions.run` produces `ShellError.PermissionDenied` *before* the
-command runs.
+Pass the policy to `ShellContext.with_permissions`. The command runner checks the program before spawning it and returns `ShellError.PermissionDenied` when the check fails. Program rules accept an exact command or its basename. Environment rules match the complete variable name.
 
-**The three-state permission field is the part to read carefully.**
-Each entry is a `Maybe<List<Text>>` and the two "empty" values mean
-opposite things: `Maybe.None` is *unrestricted*, `Maybe.Some([])` is
-*deny everything*. A gate written as "if the list is empty, allow"
-inverts the deny-all case.
+Use `with_fs_read` and `with_fs_write` for path rules. The two checks compare an absolute path after lexical normalization. A literal directory covers its descendants. Glob patterns such as `/project/out/*.log` select matching paths. Symbolic links are resolved by the filesystem when the caller uses the path.
 
-The fields above are declared in `core/shell/context.vr`. In particular,
-`net` is a host allowlist, so its entries determine which network destinations
-a shell action may access.
+Use `with_net` for exact hosts, wildcard domains and IPv4 or IPv6 networks. Append a port to restrict a rule, for example `*.example.invalid:443` or `[::1]:22`. A caller that passes port zero requests a host-only check.
+
+`core.shell.permissions.parse_frontmatter` reads `// !@permission(...)` directives, starting with a deny-all policy and collecting the listed grants. A script without a directive receives `PermissionSet.unrestricted()`.
 
 ## 8. MockLayer — testable shell scripts
 
