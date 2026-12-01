@@ -6,8 +6,11 @@ description: Halo2 + KZG10 (Plonk-style over BLS12-381) and STARK + FRI (PQ-secu
 
 # `core.security.zk` — zero-knowledge proof systems
 
-Two zero-knowledge proof systems ship side-by-side, complementary
-in their guarantees:
+The module declares Halo2 and STARK interfaces. The STARK builder checks and
+freezes an algebraic intermediate representation (AIR). Producing a proof,
+computing a verifier-key digest, and verifying a proof require separate
+cryptographic operations. The table gives characteristics of the underlying
+proof systems.
 
 | System | Setup | PQ-secure | Proof size | Verifier time | Best for |
 |---|---|:---:|---|---|---|
@@ -211,28 +214,27 @@ public type FieldChoice is
 
 ```verum
 mount core.security.zk.stark.{
-    Air, AirBuilder, TransitionConstraint, BoundaryConstraint,
-    TraceLayout, FieldChoice, ProofParams,
-    StarkProof, prove, AirVk, verify, verify_batch,
-    AirError, ProverError, VerifierError,
+    Air, AirBuilder, AirError, BoundaryConstraint, Expr,
+    FieldChoice, TraceLayout, TransitionConstraint,
 };
 
-// 1. Define the algebraic relation.
-let mut b = AirBuilder.new(FieldChoice.Goldilocks, TraceLayout.new(1024, 8));
-b.add_transition(TransitionConstraint { /* poly over current + next row */ });
-b.add_boundary(BoundaryConstraint { column: 0, row: 0, value: input_bytes });
-let air = b.with_public_input_arity(2).build()?;
-
-// 2. Choose proof params.
-let params = ProofParams.production();   // 128-bit soundness
-
-// 3. Prove — trace is a row-major flat byte buffer.
-let proof = prove(&air, &trace_bytes, &public_inputs, &params)?;
-
-// 4. Verify.
-let vk = AirVk.from_air(air);
-verify(&vk, &proof, &public_inputs, &params)?;
+fn relation() -> Result<Air, AirError> {
+    let mut builder = AirBuilder.new(FieldChoice.Goldilocks, TraceLayout.new(4, 2));
+    let step = Expr.next(1).sub(Expr.cell(0).mul(Expr.cell(1)));
+    builder.add_transition(TransitionConstraint.new("step", step));
+    let value: List<Byte> = [0; 8];
+    builder.add_boundary(BoundaryConstraint.new("initial", 1, 0, value));
+    builder.with_public_input_arity(1).build()
+}
 ```
+
+`build()` consumes the builder. It checks the power-of-two row count, positive
+column count, representable byte length and public-input arity. Each transition
+can reference the current or next row. Columns, boundary rows and polynomial
+exponents are checked before the AIR is returned. `prove()` checks the input
+count and trace shape before requesting proof generation. A partial final row
+reports the actual trace length in bytes and the required bytes per row.
+
 
 ### Proof params
 
@@ -245,57 +247,13 @@ size trade-off:
 
 Or supply explicit `(blowup_factor, num_queries, grinding_factor)`.
 
-### Verifier characteristics
+### Proof generation and verification
 
-Verifier runtime is `O(polylog N)` — independent of trace length.
-~5–15 ms for typical params on commodity CPUs. `verify_batch`
-amortises FRI random-linear-combination across N proofs sharing a
-single VK; ~1.5–2× faster than N independent verifies for N ≥ 4.
-
----
-
-## Backend dispatch
-
-Both systems route hot operations through `@intrinsic` so the
-algorithmic core can be supplied by audited implementations
-without changing the surface API:
-
-* Halo2: `verum.crypto.halo2_*` — backend is `halo2_proofs` /
-  `halo2-axiom` / equivalent. KZG10 over BLS12-381 inherits
-  `verum.crypto.bls12_381_*` for pairing operations.
-* STARK: `verum.crypto.stark_*` — backend is plonky3-style
-  (Goldilocks NTT, FRI commitment, BLAKE3 Merkle).
-
-When no backend feature flag is selected, the surface compiles
-but proving / verifying raises `BackendNotReady`. There is no
-pure-Verum reference path for these systems at v0.1 — algorithmic
-ZK is too domain-specific to ship a fallback that's worth audit.
-
----
-
-## Lifecycle status
-
-Both systems ship at `Lifecycle.Conditional(...)`:
-
-```verum
-@arch_module(
-    foundation: Foundation.ZfcTwoInacc,
-    stratum: MsfsStratum.LFnd,
-    lifecycle: Lifecycle.Conditional([
-        "BLS12-381 + BLAKE3 stdlib lands (done)",
-        "ZK prover backends bound at runtime layer",
-    ]),
-)
-module core.security.zk;
-```
-
-The architectural contract is complete; algorithmic backends
-slot in at runtime feature-flag time. Promotion to
-`Lifecycle.Theorem` follows end-to-end soundness re-statement in
-the Verum kernel via `@framework(halo2_2019, ...)` /
-`@framework(stark_2018, ...)`.
-
----
+A well-shaped trace still needs the STARK prover. The registered VBC operations
+do not implement `verum.crypto.stark_prove`, `verum.crypto.stark_air_digest`
+or `verum.crypto.stark_verify`. A call reaching one of those operations cannot
+produce a proof or a verification result. The builder and its input checks run
+independently of these operations.
 
 ## Related modules
 
