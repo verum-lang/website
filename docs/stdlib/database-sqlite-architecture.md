@@ -593,8 +593,15 @@ prepare-step-finalize cycle.
 | `pragma_api.vr` | Typed `pragma_get` / `pragma_set` over `PragmaValue { PvNull \| PvInt \| PvText \| PvBool }`; shaped wrappers `pragma_get_int` / `_text` / `_bool` |
 | `blob.vr` | Incremental BLOB I/O — `blob_open` / `_bytes` / `_read` / `_write` / `_reopen` / `_close` |
 | `typed_connection.vr` | `TypedConnection<C>`, in-memory and file-backed constructors, and capability narrowing |
+| `hook_registry.vr` | Independent callback registry with multiple subscribers per event |
 | `capability.vr` | `ReadCap`, `WriteCap`, and `AdminCap` |
 | `mod.vr` | Public re-exports |
+
+`hook_handle_registry_new()` creates an independent registry. Each registration
+returns a handle scoped to that registry. `is_live` and `unregister` reject
+handles from another registry even when both issued the same slot number for
+the same event. Removing a subscriber leaves other handles valid. Commit
+callbacks run in registration order and any veto aborts the combined decision.
 
 `open_memory_readonly()`, `open_memory_readwrite()`, and `open_memory_admin()`
 return typed connections with read, write, and administrative access,
