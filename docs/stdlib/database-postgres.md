@@ -505,6 +505,12 @@ Clones of an async connection share the socket. Reads pull frames on demand.
 The handshake and commands use synchronous transport, and idle streaming
 reads release the session lock between timed attempts.
 
+`AsyncPgReplicationConnection.attach_cancellation_token` and
+`LsnTracker.attach_cancellation_token` accept `&CancellationToken`. The caller
+can pass `source.token()` and keep control through `source.cancel()`. The
+connection accepts an already-cancelled token. Closing the connection
+withdraws its outstanding registrations.
+
 For logical replication with `pgoutput`, each row change carries the relation
 description in effect when the change was decoded. `PgoRelationCache.record`
 stores a descriptor by relation ID and returns a `Shared<RelationMessage>`.
