@@ -95,6 +95,12 @@ parameters and results. Its instance and associated methods can exchange
 values of the same sum type. Two separate declarations remain distinct
 even when they list the same variants with the same payload types.
 
+Several protocols can inherit the same method for a concrete receiver.
+When they refer to one declaration and the receiver has one implementation,
+that implementation determines where a returned reference points. For
+example, `ListIter<Int>.next()` can yield a reference into the original
+list. The list must remain alive while its element is used.
+
 Automatic cleanup uses an implementation of the canonical
 `core.base.protocols.Drop` declaration; qualified and renamed mounts preserve
 that identity. An unrelated protocol named `Drop` or an inherent method named
