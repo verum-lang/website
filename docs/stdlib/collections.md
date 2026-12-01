@@ -63,8 +63,25 @@ cover those operations, not every `List` method or another collection.
 | `adjacency_list.vr` | **partial** | Isolated vertices, parallel edges, self-loops and borrowed edge lists are covered in the interpreter. [Graph collections](#graph-collections) |
 | `alias_sampler.vr`  | **regression-only** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) — 1 unit + 1 property + 1 integration + 4 regressions. AliasSampler construction gated on RNG + wrapper-record layout. Working surface: AliasError variant. |
 | `toposort.vr` | **partial** | The interpreter covers stable dependency order, collisions, duplicate edges, cycles and consuming traversal of owned keys. [Graph collections](#graph-collections) |
-| `trie.vr`           | **regression-only** | [core-tests/collections/trie](https://github.com/verum-lang/verum/tree/main/core-tests/collections/trie) — mutators depend on `Map.get_mut`; a working Map accessor alone does not validate trie insertion or removal. Mutation coverage remains incomplete. |
+| `trie.vr` | **partial** | Exact lookup, prefix enumeration, empty keys and affine value ownership are covered in the interpreter. [Byte trie](#byte-trie) |
 | `union_find.vr` | Dense and generic forests | [Shared queries, compression and key collisions](#unionfindint-and-unionfindt--disjoint-set-union) |
+
+### Byte trie
+
+`Trie<V>` accepts arbitrary byte slices, including the empty key. `insert`
+returns the previous value for an exact match. `remove` transfers that value
+to the caller and keeps longer keys reachable. Either operation accepts
+non-Clone values. `contains` only tests for an exact key.
+
+`get`, `longest_prefix` and `entries_with_prefix` return owned copies and
+require `V: Clone`. Longest-prefix lookup can return the empty key as a
+fallback. Prefix enumeration returns full keys in unspecified order and
+traverses deep branches iteratively.
+
+On macOS arm64, inserting, enumerating and removing a 2048-byte list-backed
+key works in native code. A longest-prefix lookup after populating several
+related keys can fault. The native compiler can also reject fixed-array keys
+when converting them to byte slices.
 
 ### Graph collections
 
@@ -1439,7 +1456,7 @@ the interpreter, and what to reach for instead where it does not.
 | `list` | usable | `List.of`, `from_elem`, `fill` and the shuffle helpers |
 | `slice` | usable | `position` dispatches to the wrong method |
 | `multiset` | limited | `iter()` does not dispatch through the wrapper |
-| `trie` | limited | Its mutable Map traversal requires separate validation; a passing Map accessor does not establish trie support. |
+| `trie` | partial | The interpreter supports exact and prefix operations. macOS native execution has limits for fixed-array keys and longest-prefix lookup. [Byte trie](#byte-trie) |
 | `btree` | **avoid** | a record field holding an optional heap value is cleared on write, so `BTreeMap.insert` followed by `get` faults. Use `Map` until this lands. |
 | `bloom` / `hyperloglog` / `count_min` | limited | the hashing helper they share does not resolve across module boundaries |
 | `alias_sampler` | limited | construction is blocked by the same resolution defect |
