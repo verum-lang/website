@@ -1167,8 +1167,10 @@ purge that removes an expired entry increments `expired()`. Capacity
 eviction increments `evicted()`. The remaining statistics use the same
 accessors as `LruCache`.
 
-On macOS, a native client that exercises both caches can terminate with
-a segmentation fault. The interpreter completes the same operations.
+On macOS native builds, the first `insert(5, 19)` completes in both
+caches and the LRU reports a size of one. The subsequent `get(&5)` can
+give an incorrect result in either cache. The interpreter retrieves 19
+from both.
 
 ---
 
