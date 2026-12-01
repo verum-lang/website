@@ -60,11 +60,34 @@ cover those operations, not every `List` method or another collection.
 | `count_min.vr`      | **partial** | [core-tests/collections/count_min](https://github.com/verum-lang/verum/tree/main/core-tests/collections/count_min) — construction and the error algebra are covered.  |
 | `reservoir.vr`      | **unverified**  | [core-tests/collections/reservoir](https://github.com/verum-lang/verum/tree/main/core-tests/collections/reservoir) — 14 unit + 7 property + 4 integration + 4 pinned regressions (CSPRNG-gated replacement phase) |
 | `consistent_hash.vr`| **partial** | [core-tests/collections/consistent_hash](https://github.com/verum-lang/verum/tree/main/core-tests/collections/consistent_hash) — 5 unit + 5 property + 2 integration + 4 PASS-GUARDs + 1 @ignore'd populated-ring pin. Empty-ring surface (new / with_virtual_nodes / node_count / position_count / node_for_key-on-empty / nodes_for_key-on-empty / DEFAULT_VIRTUAL_NODES) green; add_node integration deferred pending Text.from reachability. |
-| `adjacency_list.vr` | **partial** | [core-tests/collections/adjacency_list](https://github.com/verum-lang/verum/tree/main/core-tests/collections/adjacency_list) — 4 unit + 3 property + 2 integration + 5 regressions (3 PASS-GUARDs + 2 @ignore'd edge-mutator pins). add_edge panics with field-write-out-of-bounds (same layout-drift class as BTreeMap §A but for the inner edge-Map). Vertex-only surface green. |
+| `adjacency_list.vr` | **partial** | Isolated vertices, parallel edges, self-loops and borrowed edge lists are covered in the interpreter. [Graph collections](#graph-collections) |
 | `alias_sampler.vr`  | **regression-only** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) — 1 unit + 1 property + 1 integration + 4 regressions. AliasSampler construction gated on RNG + wrapper-record layout. Working surface: AliasError variant. |
-| `toposort.vr`       | **unverified** | [core-tests/collections/toposort](https://github.com/verum-lang/verum/tree/main/core-tests/collections/toposort) — the active conformance suite is green under the interpreter; the cyclic-graph cases are deferred behind the defect named below. Acyclic path fully covered: topological-order invariant (dep precedes dependent ∀ edges), permutation/totality, stable tie-break, determinism, duplicate-edge in-degree counting, add_node idempotence; cross-stdlib build-order / install-order / incremental-constraint scenarios. **Open, and the reason this row is not higher:** `toposort()` PANICS instead of returning `Err(Cycle)` for any cyclic graph: the cycle branch calls the generic free fn `node_label(n)` from inside the generic `implement<N> TopoGraph<N>` method and VBC codegen mislays the call frame (`field write out of bounds: field index 80 … type_id=0`). 4 cycle property tests `@ignore`'d; fix = thread the monomorphisation frame for generic-free-fn-from-generic-method calls (or stdlib workaround: inline `Text.from("<node>")`, drop `node_label`). See audit.md §1. |
+| `toposort.vr` | **partial** | The interpreter covers stable dependency order, collisions, duplicate edges, cycles and consuming traversal of owned keys. [Graph collections](#graph-collections) |
 | `trie.vr`           | **regression-only** | [core-tests/collections/trie](https://github.com/verum-lang/verum/tree/main/core-tests/collections/trie) — mutators depend on `Map.get_mut`; a working Map accessor alone does not validate trie insertion or removal. Mutation coverage remains incomplete. |
 | `union_find.vr` | Dense and generic forests | [Shared queries, compression and key collisions](#unionfindint-and-unionfindt--disjoint-set-union) |
+
+### Graph collections
+
+`AdjacencyList<V, L>` preserves vertex insertion order. `add_edge` registers
+both endpoints, preserves parallel edges in their insertion order and moves
+the label into the edge. For an isolated vertex, `out_edges_ref(&v)` returns
+`Some` with an empty list. An unknown vertex yields `None`. Edge lists stay
+borrowed from the graph.
+
+`TopoGraph<N>` stores each distinct node once. Nodes implement `Hash + Eq`.
+When hashes match, the graph compares the keys for equality. Repeated edges
+count as one prerequisite. Each wave of ready nodes follows vertex insertion
+order. A cycle returns `TopoError.Cycle` with labels such as `"node 0"` for
+the zero-based insertion positions of unresolved nodes, including nodes
+whose prerequisites depend on a cycle.
+
+`toposort()` returns owned copies and requires `N: Clone`.
+`append_sorted(&mut output)` consumes the graph and moves the original values
+after the existing output prefix. A cycle leaves the whole output unchanged.
+
+On macOS, a native client that checks parallel edge labels and another that
+sorts record keys with equal hashes can return different results from
+the interpreter.
 
 ### Core data structures
 
@@ -1367,7 +1390,7 @@ the interpreter, and what to reach for instead where it does not.
 | `lru` | stable | — |
 | `deque` | stable | — |
 | `reservoir` | usable | the sampling phase is less covered than construction |
-| `toposort` | usable | an error payload built from `Text.from` is wrong |
+| `toposort` | partial | [Graph collections](#graph-collections) describes ordering and macOS native coverage. |
 | `heap` | usable | `Heap.into_inner` does not dispatch on a generic receiver |
 | `set` | usable | `into_list` and `extract_if` |
 | `map` | partial | [Map support](#map-support) describes lookup, mutation, entry and iterator limitations. |
@@ -1386,6 +1409,4 @@ one whose home module the program never mounted directly — can land on
 an unrelated function. It is a single fix, and closing it moves all
 four at once.
 
-`btree` and `adjacency_list` share the other: writing a record field
-whose type is an optional heap value resets the record's data area, so
-a later read finds nothing there.
+The `btree` limitation concerns reads after a write to an optional heap field.
