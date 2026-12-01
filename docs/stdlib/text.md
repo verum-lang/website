@@ -643,24 +643,42 @@ implement Display for Point {
     }
 }
 
-implement Debug for Point {
-    fn fmt_debug(&self, f: &mut Formatter) -> Result<(), FormatError> {
-        f.debug_struct("Point")
-            .field("x", &self.x)
-            .field("y", &self.y)
-            .finish()
-    }
-}
 ```
 
 ### Debug helpers
 
-| | |
-|---|---|
-| `f.debug_struct("Name").field("x", &x).field("y", &y).finish()` |  |
-| `f.debug_tuple("Name").field(&a).field(&b).finish()` |  |
-| `f.debug_list().entries(iter).finish()` |  |
-| `f.debug_map().entries(iter).finish()` |  |
+A builder borrows its destination until formatting finishes. Use `field` for
+a struct or tuple, `entry` for a list or map, and `finish()` to write the
+representation. The member order is the order in which you added the values.
+
+| Builder | Members | Example output |
+|---|---|---|
+| `DebugStruct` | Labeled fields | `Rect { x: 12, y: 7 }` |
+| `DebugTuple` | Positional fields | `Pair(12, 7)` |
+| `DebugList` | Values | `[start, a, bc]` |
+| `DebugMap` | Key/value pairs | `{left: 1, right: 2}` |
+
+For example, a function can take a mutable tuple builder and format both
+coordinates through their `Debug` implementations.
+
+```verum
+mount core.base.protocols.{Formatter, FormatError};
+mount core.text.format.DebugTuple;
+
+fn pair_fields(fields: &mut DebugTuple, first: &Int, second: &Int) -> Result<(), FormatError> {
+    fields.field(first).field(second).finish()
+}
+```
+
+Create the builder with `let mut fields = out.debug_tuple("Pair")`, then pass
+`&mut fields` and the two coordinates to `pair_fields`.
+
+`DebugList.entries` accepts an `Iterator` whose item implements `Debug`.
+Map builders format each key before its value. When a member returns a
+`FormatError`, the builder preserves that error, skips subsequent members
+and returns it from `finish()`. The destination retains its previous text.
+On success the destination formatter applies its active format specification
+to each component it writes.
 
 ### Print functions (require `[IO]`)
 
