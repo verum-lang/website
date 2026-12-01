@@ -400,32 +400,25 @@ if !TypeInfo.implements<T, Copy>() {
 
 ## `Span`
 
-A source position range. Every AST node and every token carries a
-`Span`. Spans are used by diagnostics, by the (unimplemented)
-`verum expand-macros` to
-trace provenance, and by the LSP to locate hover tooltips.
-
-`Span` is a public alias for `MetaSpan` (`core/meta/span.vr:101`), and
-it is an OPAQUE HANDLE — `{ id, hygiene, flags }` — not a file, line and
-column. That is the shape worth understanding before the table: a span
-identifies a position, and resolving it to a human-readable location is
-a separate, fallible step.
+Tokens and macro AST nodes carry a `MetaSpan` from `core.meta.span`.
+The handle records source identity and hygiene. Call `location()` to
+resolve it to a file, line and column when source information is available.
 
 | Method                          | Returns                 | Purpose                                        |
 |---------------------------------|-------------------------|------------------------------------------------|
-| `Span.call_site()`              | `Span`                  | the caller's span — the usual choice           |
-| `Span.def_site()`               | `Span`                  | the macro definition's own span                 |
-| `Span.mixed_site()`             | `Span`                  | call-site hygiene, def-site resolution          |
-| `Span.synthetic()`              | `Span`                  | no source position at all                       |
+| `MetaSpan.call_site()`              | `MetaSpan`                  | the caller's span — the usual choice           |
+| `MetaSpan.def_site()`               | `MetaSpan`                  | the macro definition's own span                 |
+| `MetaSpan.mixed_site()`             | `MetaSpan`                  | call-site hygiene, def-site resolution          |
+| `MetaSpan.synthetic()`              | `MetaSpan`                  | no source position at all                       |
 | `span.location()`               | `Maybe<SourceLocation>` | file, line and column — MAYBE, see below        |
 | `span.start()` / `span.end()`   | `Int`                   | byte offsets                                    |
 | `span.len()` / `span.is_empty()`| `Int` / `Bool`          | width                                           |
-| `span.join(other)`              | `Span`                  | smallest containing range                       |
-| `span.subspan(start, end)`      | `Maybe<Span>`           | a narrower span inside this one                 |
+| `span.join(other)`              | `MetaSpan`                  | smallest containing range                       |
+| `span.subspan(start, end)`      | `Maybe<MetaSpan>`           | a narrower span inside this one                 |
 | `span.source_text()`            | `Maybe<Text>`           | the source bytes, when there are any            |
 | `span.overlaps` / `.contains`   | `Bool`                  | range relations                                  |
 | `span.is_expansion()` / `.is_synthetic()` | `Bool`        | where this span came from                       |
-| `span.resolved_at_call_site()` / `.resolved_at_def_site()` | `Span` | re-hygiene an existing span          |
+| `span.resolved_at_call_site()` / `.resolved_at_def_site()` | `MetaSpan` | re-hygiene an existing span          |
 
 THE TWO `Maybe`s ARE THE POINT. `location()` and `source_text()` both
 return `Maybe` because a synthetic span — one a macro invented — has no
@@ -442,6 +435,14 @@ match span.location() {
 
 Spans are mostly handled for you — any identifier, literal, or AST
 node you receive already has one, and `to_tokens()` preserves them.
+
+### Iterating diagnostic spans
+
+`MultiSpan.iter()` returns an owned snapshot. The primary span, when
+present, comes first with a `Maybe.None` label. Additional spans follow in
+insertion order with their labels. Changing the original `MultiSpan` or
+a returned label leaves the other values independent. Use `into_iter()`
+when passing ownership of the collection to the iterator.
 
 ## Diagnostics — `CompileDiag`
 
