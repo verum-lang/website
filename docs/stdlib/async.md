@@ -899,6 +899,8 @@ rt.spawn(future) -> JoinHandle<T>
 rt.shutdown()                              // no deadline variant exists
 ```
 
+Within a running `AsyncRuntime`, `.await` on a `Future` gives it a waker. While that future is pending, the runtime services queued tasks and due timers. A task can await a sibling's `JoinHandle` immediately after spawning it. Outside a registered runtime, awaiting a standalone future continues to poll it after cooperative yields.
+
 ### Global helpers
 
 ```verum
