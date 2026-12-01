@@ -505,6 +505,10 @@ type EpochCallback is fn(UInt64);
 type RevocationCallback is fn(&unsafe Byte, UInt32, UInt32, UInt16);
 ```
 
+The global epoch and wraparound counters are read from the same manager that records generation changes. An advance updates the counters before invoking registered callbacks. The manager snapshots its callback list under the lock and releases the lock before invoking the callbacks. Removing a callback prevents it from joining subsequent snapshots.
+
+`MemHeaderView.from_header(&header)` captures the allocation flags when the snapshot is created. Calling `flags()` on that snapshot returns the captured value after later changes to the header.
+
 Epoch matching is a separate part of snapshot validation. The interpreter
 bridge allocator and native CBGR allocator use a bounded generation issuer:
 allocation refuses exhaustion instead of wrapping, and retiring an allocation
