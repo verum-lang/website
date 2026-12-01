@@ -202,6 +202,8 @@ xs.reserve(additional)        xs.reserve_exact(additional)
 xs.shrink_to_fit()            xs.shrink_to(min_capacity)
 ```
 
+`List.is_empty()` and `Deque.len()` can be called from a `pure fn`, including when the container holds affine elements. Both borrow the container and leave its elements live.
+
 ### Access
 
 | Operation | Result | Out of bounds or empty |
