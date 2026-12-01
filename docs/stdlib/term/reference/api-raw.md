@@ -64,6 +64,14 @@ PosixTerminal.from_fd(fd: FileDesc) -> IoResult<PosixTerminal>
 implement RawTerminal for PosixTerminal { /* ... */ }
 ```
 
+On macOS and Linux, `new()` saves the current attributes of standard input.
+`from_fd(fd)` saves the attributes of the supplied descriptor. Both constructors return an I/O error for an invalid descriptor or a non-terminal.
+`enable_raw_mode()` disables canonical input, echo, signal processing and
+output post-processing. A blocking read can then return a single byte.
+`disable_raw_mode()` restores the saved attributes. Dropping a terminal that
+still has raw mode enabled also attempts restoration. Call `disable_raw_mode()`
+explicitly when the caller needs to observe a restoration error.
+
 ## `EscapeWriter`
 
 Use `write_sequence` for a complete UTF-8 control sequence. Use the typed

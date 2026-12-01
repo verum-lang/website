@@ -58,7 +58,7 @@ Module: `core.term.raw`
 
 | File | Responsibility |
 |---|---|
-| `termios.vr` | POSIX termios state save/restore (`@ffi("libc")`) |
+| `termios.vr` | POSIX terminal state save and restore through libSystem on macOS and direct terminal ioctls on Linux |
 | `wincon.vr` | Windows Console Host / VT enable (`@ffi("kernel32")`) |
 | `escape.vr` | `EscapeWriter` — CSI / OSC / DCS / SS3 helpers |
 | `screen.vr` | Alternate screen enter/leave |
