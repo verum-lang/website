@@ -324,6 +324,12 @@ until that lands.
 
 ### `math.linalg`
 
+`Matrix.from_data(data, rows, cols)` takes a row-major list. Both dimensions must
+be nonnegative, their product must fit in `Int`, and the list must have that
+many elements. An empty list can represent a matrix with zero rows or zero
+columns. `get(row, col)` and `set(row, col, value)` require both coordinates to
+be within their own axis. An out-of-bounds coordinate panics.
+
 `Vector<T>` and `Matrix<T>` have runtime dimensions. `StaticVector<T, N>`
 and `StaticMatrix<T, M, N>` carry their positive dimensions as `meta USize`
 parameters. `StaticMatrix.from_rows` takes exactly `M` rows of `N` elements.
