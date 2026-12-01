@@ -267,6 +267,21 @@ OS randomness for its age obfuscator and nonce. On an OS entropy failure,
 issuance stops before a ticket can be returned. The client records its
 local receipt time with a monotonic `Instant` when it creates a session.
 
+`client_session_from_nst` creates a client session from the received
+`NewSessionTicket`. Call `offer_identity(now)` on that session to produce its
+opaque identity and current masked age. The issuer authenticates the lifetime,
+age mask, issue time and early-data limit in the encrypted ticket. The
+maximum lifetime is seven days. A zero lifetime disables resumption.
+
+`verify_offered_psks(key, offer, suite, truncated_hash, now_unix)` returns
+the selected identity index and an early-data byte limit. An age difference
+of more than ten seconds permits 1-RTT resumption with a zero early-data
+limit. Only the first offered identity can receive early data. The server
+still needs its deployment's replay protection before accepting 0-RTT.
+A mismatched binder on a selected ticket fails the handshake. The verifier
+skips expired tickets, future issue times and older ticket formats that
+carry no authenticated lifetime.
+
 ## References
 
 - `vcs/specs/L2-standard/net/tls13/client_hello_encode.vr`
