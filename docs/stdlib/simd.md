@@ -83,7 +83,7 @@ once and broadcasts it to all `N` positions. For example, the interpreter
 preserves the sign bit of binary32 negative zero in each of four lanes.
 
 ```verum
-mount core.simd.Vec4f;
+mount core.simd.{Vec, Vec4f};
 mount core.intrinsics.float.{f32_from_bits, f32_to_bits};
 
 fn main() {
