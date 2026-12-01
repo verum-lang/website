@@ -542,6 +542,12 @@ The compiler accepts a rank query on an index tensor. Applying
 `tensor_sqrt` to that tensor produces a bound error at the call.
 The same distinction holds for functions generic over the element type.
 
+`core.math.tensor.Device.from_device_id(id)` converts a registry identifier
+to `Maybe<Device>`. The CPU identifier yields `Maybe.Some(Device.CPU)`. An indexed GPU preserves its index. A TPU identifier yields `Maybe.None`.
+`Device.current()` reads this placement from the supplied `ComputeDevice`.
+`core.math.simple.device()` reads the registry's default placement. Both
+report an unsupported placement if the selected identifier cannot be represented.
+
 The `core.math.simple` constructors `zeros`, `ones`, `full`, `arange`,
 `linspace`, `eye` and `tensor` require the caller's `ComputeDevice`.
 The sampling functions `rand` and `randn`, and the layer constructors
