@@ -558,13 +558,24 @@ fn constant(shape: &[USize]) -> SimpleTensor using [ComputeDevice] { full(shape,
 fn normal(shape: &[USize]) -> SimpleTensor using [Random, ComputeDevice] { randn(shape) }
 ```
 
+`core.math.simple.reshape` accepts signed axis lengths. One `-1` requests
+the unique length that preserves the input element count. For 24 elements,
+`[2, -1, 3]` resolves to `[2, 4, 3]`. An empty shape describes one
+scalar. For an empty tensor, `[3, -1]` resolves to `[3, 0]`, while
+`[0, -1]` leaves the inferred axis ambiguous. The shape calculation
+rejects multiple inferred axes, other negative lengths, a product that
+exceeds `USize` and a change in element count.
+
 :::caution Allocation and execution
 The CPU tensor kernel supports runtime shape metadata for boolean,
 unsigned-integer and floating-point storage. The source implementation of
 `TensorHandle.allocate` passes a byte count and device to
 `MEM_ALLOC_TENSOR`; the interpreter handler expects a shape and element
 type. This prevents relying on constructors that use this path for
-end-to-end execution. Native tensor coverage also depends on the operation.
+end-to-end execution. The CPU kernel for `eye(3)` computes the identity
+matrix. Its current return representation causes `rank()` and `reshape`
+on that value to fail when reading its shape through `DynTensor<Float>`.
+Native tensor coverage also depends on the operation.
 :::
 
 ---
