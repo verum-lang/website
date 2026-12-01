@@ -265,6 +265,12 @@ The result is `73`: changing `copied.item` leaves `original.item` unchanged.
 A reference field retains its reference and lifetime; copying the surrounding
 record does not copy its referent or allow a local borrow to escape.
 
+A getter can return a record containing a retained copy of a shared handle.
+For example, consuming the token returned by `CancellationTokenSource.token()`
+leaves the source available for `cancel()`. References stored in the handle
+keep their original lifetimes. A handle carrying a reference to a local value
+must stay within that value’s lifetime.
+
 Structural copying requires permission for every owned component. Affine and
 linear resources, mutable references, unknown callable captures and opaque
 storage are refused. A generic function therefore cannot assume that every
