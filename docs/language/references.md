@@ -203,6 +203,14 @@ can return `n`, and the caller can use its result as an array index. An
 unrestricted record passed this way supplies an independent copy. A parameter
 whose selected type is `&T` keeps the reference and its access permissions.
 
+A record can hold a slice into storage owned by its caller. For a field
+`data: &[Int]`, `&cursor.data[i]` borrows an element of that storage.
+`&cursor.data[start..end]` borrows a range with the same lifetime bound.
+A local cursor can return either value while the backing storage remains
+alive. Taking `&cursor.data` borrows the descriptor field in the cursor
+itself. A method with several returns must satisfy the lifetime bound on
+every returning branch.
+
 A reference borrows access to a value; the resource owner decides how
 that value is destroyed. Passing `&T`, dereferencing a wrapper, or
 casting an address does not establish a new owner. Reference validity
