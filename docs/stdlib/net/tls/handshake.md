@@ -81,6 +81,18 @@ Both constructors return a `Result`. An identity contains 1–65,535 bytes.
 `encode_binders` writes one byte of length for each 32–255-byte binder.
 An empty offer or a different number of identities and binders is rejected.
 
+Configure `ExactMatchResolver` from `core.net.tls13.handshake.sni_resolver` with
+`with_exact(host, identity)`, `with_wildcard(pattern, identity)` and
+`with_default(identity)`. Each method returns the configured resolver.
+`ServerIdentity.new(chain, signer)` keeps the leaf-first certificate chain
+and signing backend together. An exact host takes precedence over a wildcard,
+which matches one nonempty label. The default covers unmatched or absent
+names. A resolver with no matching entry or default returns `NoMatch` or
+`NoSniProvided`.
+
+The interpreter currently reports an error when it releases the last
+owned handle to a dynamically implemented `CertSigner`.
+
 ## ClientHello
 
 ```
