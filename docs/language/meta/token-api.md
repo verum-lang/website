@@ -425,6 +425,10 @@ spans. `call_site()`, `def_site()` and `mixed_site()` retain distinct hygiene
 identities. `synthetic()` shares the call-site hygiene identity. These identities
 are preserved when the program is saved and loaded as VBC.
 
+For these locationless spans, `a.join(b)` returns an owned span with the
+hygiene of `a`. The valid empty range `a.subspan(0, 0)` yields `Maybe.Some`
+with that identity. Any other offsets yield `Maybe.None`.
+
 THE TWO `Maybe`s ARE THE POINT. `location()` and `source_text()` both
 return `Maybe` because a synthetic span — one a macro invented — has no
 file and no source bytes, and a macro that assumes otherwise crashes on
