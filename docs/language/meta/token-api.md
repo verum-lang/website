@@ -420,6 +420,11 @@ resolve it to a file, line and column when source information is available.
 | `span.is_expansion()` / `.is_synthetic()` | `Bool`        | where this span came from                       |
 | `span.resolved_at_call_site()` / `.resolved_at_def_site()` | `MetaSpan` | re-hygiene an existing span          |
 
+When called by an ordinary program, the four site constructors return synthetic
+spans. `call_site()`, `def_site()` and `mixed_site()` retain distinct hygiene
+identities. `synthetic()` shares the call-site hygiene identity. These identities
+are preserved when the program is saved and loaded as VBC.
+
 THE TWO `Maybe`s ARE THE POINT. `location()` and `source_text()` both
 return `Maybe` because a synthetic span — one a macro invented — has no
 file and no source bytes, and a macro that assumes otherwise crashes on
