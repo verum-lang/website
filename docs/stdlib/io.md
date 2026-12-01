@@ -513,6 +513,10 @@ c.as_text() -> Maybe<&Text>     // Some for Prefix/Normal, None for the rest
 c.to_text() -> Text             // RootDir → "/", CurDir → ".", etc.
 ```
 
+`PathBuf.as_path()` returns an owned `Path`. The caller can keep it after
+the buffer goes out of scope. Changing the buffer leaves the returned
+path text intact.
+
 ### Canonicalisation
 
 ```verum
