@@ -1320,8 +1320,10 @@ Helper builders:
 
 A name error stops the field write before the format receives its value.
 A value error is returned to the caller after the name has been written.
-The checker can reject `end()` after `serialize_field()` because it loses
-track of the borrow stored in the writer.
+A format that stores only scalar counters can finish the same writer with
+`end()` after a successful field write or after handling a field error.
+If the format keeps a reference to a field value, that value must live as
+long as the format uses it.
 
 `SerdeError` is the common error: constructors include
 `unexpected_type(expected, found)`, `missing_field(name)`,
