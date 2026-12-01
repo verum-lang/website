@@ -23,7 +23,7 @@ proof-heavy user code that wants to reason about these systems.
 
 | File        | What's in it                                                        |
 |-------------|---------------------------------------------------------------------|
-| `kripke.vr` | `World`, `Edge`, `KripkeFrame`, `ModalForm`, `WorldFact`, `Valuation`, `evaluate` |
+| `kripke.vr` | `World`, `KripkeEdge`, `KripkeFrame`, `ModalForm`, `WorldFact`, `Valuation`, `evaluate` |
 | `linear.vr` | `LinForm` + smart constructors + dualities + predicates             |
 
 ---
@@ -34,14 +34,14 @@ proof-heavy user code that wants to reason about these systems.
 
 ```verum
 public type World       is { id: Text };
-public type Edge        is { from: World, to: World };
+public type KripkeEdge  is { from: World, to: World };
 public type KripkeFrame is { worlds: List<World>, edges: List<KripkeEdge> };
 
 // Smart constructors
 public fn world(id: Text) -> World;
-public fn edge(from: World, to: World) -> Edge;
-public fn frame(worlds: List<World>, edges: List<Edge>) -> KripkeFrame;
-public fn accessible(f: KripkeFrame, w: World) -> List<World>;
+public fn edge(from: World, to: World) -> KripkeEdge;
+public fn frame(worlds: List<World>, edges: List<KripkeEdge>) -> KripkeFrame;
+public fn accessible(f: &KripkeFrame, w: &World) -> List<World>;
 ```
 
 A **Kripke frame** is a set of worlds plus a binary accessibility
@@ -53,12 +53,13 @@ relation. Modal formulas are evaluated **at a world**.
 public type WorldFact  is { world_id: Text, atom: Text, truth: Bool };
 public type Valuation  is { facts: List<WorldFact> };
 
+public fn world_fact(w: &World, atom: Text, truth: Bool) -> WorldFact;
 public fn valuation(facts: List<WorldFact>) -> Valuation;
-public fn lookup(v: Valuation, w: World, atom: Text) -> Bool;
+public fn lookup(v: &Valuation, w: &World, atom: &Text) -> Bool;
 ```
 
-A `Valuation` is a flat list of `(world, atom, truth)` facts; a
-`lookup` defaults to `false` for atoms with no entry.
+Use `world_fact` to assign a truth value to an atom at a particular world.
+An absent fact evaluates to `false`.
 
 ### Formulas
 
@@ -88,10 +89,10 @@ public fn modal_diamond(inner: ModalForm) -> ModalForm;
 
 ```verum
 public fn evaluate(
-    formula: ModalForm,
-    f:       KripkeFrame,
-    v:       Valuation,
-    w:       World,
+    formula: &ModalForm,
+    f:       &KripkeFrame,
+    v:       &Valuation,
+    w:       &World,
 ) -> Bool;
 ```
 
@@ -117,22 +118,18 @@ monotonically-growing evidence.
 ### Example
 
 ```verum
-// Frame with two worlds and w0 → w1.
-let f: KripkeFrame = frame(
-    [world("w0".into()), world("w1".into())],
-    [edge(world("w0".into()), world("w1".into()))],
-);
+mount core.logic.kripke.{world, edge, frame, valuation, world_fact, modal_atom, modal_box, evaluate};
 
-// Valuation: "p" holds at w1.
-let v: Valuation = valuation([
-    WorldFact { world_id: "w1".into(), atom: "p".into(), truth: true },
-]);
+let source = world("w0");
+let target = world("w1");
+let model = frame([source.clone(), target.clone()], [edge(source.clone(), target.clone())]);
+let v = valuation([world_fact(&target, "p", true)]);
+let atom = modal_atom("p");
+let necessary = modal_box(modal_atom("p"));
 
-// □p holds at w0 (every world reachable from w0 satisfies p):
-assert(evaluate(modal_box(modal_atom("p".into())), f, v, world("w0".into())));
-
-// But p itself does NOT hold at w0:
-assert(!evaluate(modal_atom("p".into()), f, v, world("w0".into())));
+assert(evaluate(&necessary, &model, &v, &source));
+assert(!evaluate(&atom, &model, &v, &source));
+assert(evaluate(&atom, &model, &v, &target));
 ```
 
 ---
@@ -252,10 +249,10 @@ assert(lin_is_nnf(g));
 
 ```verum
 public fn valid_in_frame(
-    f: KripkeFrame, v: Valuation, formula: ModalForm
+    f: &KripkeFrame, v: &Valuation, formula: &ModalForm
 ) -> Bool;
 public fn semantically_equivalent(
-    f: KripkeFrame, v: Valuation, a: ModalForm, b: ModalForm
+    f: &KripkeFrame, v: &Valuation, a: &ModalForm, b: &ModalForm
 ) -> Bool;
 
 public fn is_serial(f: KripkeFrame) -> Bool;       // axiom D
@@ -265,6 +262,11 @@ public fn is_symmetric(f: KripkeFrame) -> Bool;    // axiom B
 public fn is_euclidean(f: KripkeFrame) -> Bool;    // axiom 5
 public fn is_s5(f: KripkeFrame) -> Bool;           // T + 4 + B
 ```
+
+Each call borrows the formula and model, so the same formula can be checked
+across worlds and compared with other formulas. Structural equality compares
+the operators, atoms and ordered children. Semantic equivalence checks truth
+values at every world in the supplied model.
 
 `valid_in_frame` lifts the per-world `evaluate` to a frame-level
 "holds at every world" judgement. The five frame-property
