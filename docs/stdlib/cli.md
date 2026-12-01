@@ -51,6 +51,28 @@ names across multiple flags or exploring unresolved flag assignments. On
 macOS, native execution of a nested verification client can also stop before
 returning a report.
 
+### Query a Boolean constraint
+
+A `BoolFormula` owns its operands. Use `iff` for equivalence and
+`imply_` for implication. The evaluator borrows a formula, so you can
+ask several questions about the same tree. Under a partial assignment,
+`evaluate` returns `EvalResult.Unknown` when either side of an
+equivalence remains undetermined.
+
+```verum
+mount core.cli.sat.{iff, var, not_, is_sat, is_unsat, is_valid};
+
+let same = iff(var("p"), var("p"));
+let opposite = iff(var("p"), not_(var("p")));
+assert(is_valid(&same));
+assert(is_sat(&same));
+assert(is_unsat(&opposite));
+```
+
+`find_model(&formula)` returns a satisfying assignment when one exists.
+`is_valid(&formula)` searches for a counterexample and returns true
+when every assignment satisfies the constraint.
+
 ## 2. Declarative API — `@command` derive (Phase 1)
 
 :::caution Not shipped
