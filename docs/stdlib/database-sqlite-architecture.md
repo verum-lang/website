@@ -293,6 +293,18 @@ defines its instruction set.
 | `optimizer.vr` | Bytecode-level peephole optimisation; inert today |
 | `mod.vr` | Public re-exports |
 
+`ABS` preserves the storage class of integer and real arguments. For text and
+blobs it reads a decimal prefix and returns a real. An argument without a
+numeric prefix gives `0.0`. SQL NULL produces NULL. The magnitude of
+`-9223372036854775808` exceeds the signed integer range, so the statement
+reports `integer overflow`.
+
+The scalar forms of `min` and `max` return NULL if any argument is NULL.
+They compare numbers, text and blobs in SQLite storage-class order. Integer
+and real comparisons retain all 64 integer bits. When values compare equal,
+`min` takes the last argument and `max` takes the first. For example,
+`min(7, 7.0)` returns a real and `max(7, 7.0)` returns an integer.
+
 The scalar functions in `builtins.string_fns` preserve the entire signed
 64-bit range. For an integer register containing `-9223372036854775808`,
 `sql_quote` returns the decimal text and `length` returns 20, including the
