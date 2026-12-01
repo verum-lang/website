@@ -36,6 +36,17 @@ flowchart LR
   escape sequences to transition `prev → next` on the real terminal.
 * Buffers swap; the old `next` becomes the new `prev`.
 
+For a model that draws directly, call `terminal.begin_frame()?` to clear the
+drawing buffer and pick up terminal resizes. Pass `terminal.frame_mut()` to
+the view, then call `terminal.present()?` to write the changes and apply the
+requested cursor position. `terminal.draw(callback)` performs the same three
+steps.
+
+After `terminal.init()?`, call `terminal.restore()` to restore the cursor,
+leave the alternate screen and restore the original input settings. Restoration
+attempts each acquired step and returns the first I/O error. You can retry
+after an error. Repeating a successful restoration produces no terminal output.
+
 ## Diff algorithm
 
 `flush_diff` has three fast paths:
