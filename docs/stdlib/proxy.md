@@ -43,32 +43,21 @@ without re-learning concepts.
 
 ## `Upstream` + pool
 
-An *upstream* is an origin identified by `(scheme, host, port)` plus a
-human label and a load-balancing weight:
+`Upstream` identifies an origin by scheme, host and port. Its label and weight can vary without changing its connection pool key. `UpstreamPool.acquire` opens a TCP stream, or checks out a fresh idle stream for that origin. The returned `ConnectionLease` owns the stream exclusively until release.
 
 ```verum
-mount core.net.proxy.upstream_pool.{Upstream, UpstreamPool, ConnectionLease};
+mount core.net.http.HttpPoolConfig;
+mount core.net.proxy.upstream_pool.{Upstream, UpstreamPool};
 
-let api = Upstream.new("https".into(), "api.example.com".into(), 443)
-    .with_weight(10)
-    .with_name("api-primary".into());
-
-let pool = UpstreamPool.new(HttpPoolConfig.new());   // takes the pool config
+let origin = Upstream.new("http", "127.0.0.1", 8080);
+let pool = UpstreamPool.new(HttpPoolConfig.new().with_max_idle(20).with_max_per_host(4));
 ```
 
-### Acquire / release
+### Releasing a stream
 
-```verum
-let mut lease: ConnectionLease = pool.acquire(&api).await?;
-lease.stream_mut().write_all(&request).await?;   // &mut TcpStream
-// drop(lease) returns the connection to the pool iff still healthy.
-```
+Dropping the lease makes its stream available for reuse. After an application or protocol error, call `lease.close()` to discard the stream. `lease.stream_mut()` borrows the TCP stream while the lease is live. Apply TLS separately when an origin requires an encrypted connection.
 
-`ConnectionLease` is an RAII guard — its `Drop` impl routes the
-connection back to `UpstreamPool` via a weak reference. Unhealthy
-connections (per `ReusableConnection` checks) are dropped rather than
-returned. Per-upstream bounded capacity plus an idle-timeout sweeper
-prevent unbounded growth.
+The default pool keeps up to 100 idle streams across all origins and 10 per origin. A zero capacity disables retention. When an origin is full, the pool replaces its oldest idle stream. When the total cap is full, a release to an origin below its cap closes the incoming stream. `idle_count(&origin)` reports stored entries. Checkout discards entries whose idle age has reached `idle_timeout_ms` or whose age since opening has reached the configured maximum lifetime. Both ages use monotonic time. The default idle timeout is 90 seconds and a zero maximum lifetime allows unlimited age.
 
 ## Health checks
 
