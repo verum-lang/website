@@ -81,6 +81,16 @@ with `:status` first, a DATA frame for a nonempty body, and a second HEADERS
 frame for nonempty trailers. The queued write carries FIN. To retrieve the
 encoded stream bytes, call `drain_outbound()`.
 
+Call `into_parts()` on each outbound `StreamWrite` to take its stream ID,
+bytes and FIN flag. A peer can receive the frame one byte at a time.
+`take_request()` and `take_response(stream_id)` deliver completed messages
+once, after FIN. Informational responses leave the stream open for the final
+response. A response's trailing fields stay separate from its initial
+headers. DATA before the initial headers and FIN within a partial frame
+are errors. These send and receive paths execute in the interpreter.
+On macOS native compilation currently stops on the Huffman decoder's
+fixed-size working array.
+
 ## Connection settings and transport
 
 `H3Settings.defaults()` leaves the field-section size limit unspecified.
