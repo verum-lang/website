@@ -6,28 +6,7 @@ status: regression-only
 
 # `core.metrics` — metrics registry
 
-A Prometheus-native, OTel-compatible metrics surface. Every family
-(Counter, UpDownCounter, Gauge, Histogram) maps one-to-one to both a
-[Prometheus metric type](https://prometheus.io/docs/concepts/metric_types/)
-and an [OpenTelemetry instrument](https://opentelemetry.io/docs/specs/otel/metrics/api/),
-so the same application code can be scraped by Prometheus or pushed
-via OTLP by swapping the exporter.
-
-## Design invariants
-
-- **Lock-free fast path.** Scalar instruments are a single
-  `AtomicF64` CAS-loop add (~5 ns uncontended). Histogram observations
-  are O(bucket count) atomic ops.
-- **Bounded cardinality.** Each `MetricFamily` owns a small linear
-  table of (label-set → instrument) entries. A few dozen label-sets
-  per family is the fast path; thousands is a design smell and should
-  be rejected at the instrumentation boundary, not at the registry.
-- **Snapshot semantics.** Exporters see a *point-in-time* clone of the
-  registry — observations in flight during a scrape may land in the
-  next snapshot, never corrupt the current one.
-- **Zero allocation on the recording path.** Once a metric and its
-  labels are resolved (via `.with(...)`), recording is a single
-  atomic op; callers are encouraged to cache the resolved handle.
+The registry groups counters, gauges and histograms by metric name and label values. The Prometheus encoder writes their observations to a text buffer. Scalar instruments use atomic operations. Histogram observations update each matching bucket, the sum and the total count.
 
 ## Module layout
 
@@ -60,86 +39,41 @@ semantics tolerate slight read skew.
 
 ## Registration
 
-Every family is created via a typed config record that pins name,
-help, label schema, and (for histograms) bucket bounds:
+Use a configuration record to register each metric family. `labels` gives the label names in order. Call `with` with values in the same order, or `unlabeled()` for a family with no labels. The handle owns a reference to the shared instrument. Call `get()` to record a value.
 
 ```verum
-public type CounterConfig is
-    { name: Text, help: Text, labels: List<Text> };
-public type UpDownCounterConfig is
-    { name: Text, help: Text, labels: List<Text> };
-public type GaugeConfig is
-    { name: Text, help: Text, labels: List<Text> };
-public type HistogramConfig is
-    { name: Text, help: Text, labels: List<Text>, buckets: HistogramBuckets };
+mount core.metrics.{Registry, CounterConfig, encode};
+
+fn scrape() -> Text {
+    let registry = Registry.new();
+    let requests = registry.counter(CounterConfig {
+        name: "http_requests_total",
+        help: "Completed requests",
+        labels: ["method"],
+    });
+    let method: Text = "GET";
+    let counter = requests.with(&[&method]);
+    counter.get().inc();
+    counter.get().add(2.0);
+    encode(&registry)
+}
 ```
 
-```verum
-mount core.metrics.{Registry, CounterConfig, HistogramConfig, HistogramBuckets};
-
-let registry = Registry.new();
-
-let requests = registry.counter(CounterConfig {
-    name: "http_requests_total".into(),
-    help: "Total HTTP requests".into(),
-    labels: ["method".into(), "status".into()].to_list(),
-});
-
-let latency = registry.histogram(HistogramConfig {
-    name: "request_duration_seconds".into(),
-    help: "Request latency (seconds)".into(),
-    labels: ["route".into()].to_list(),
-    buckets: HistogramBuckets.exponential(0.001, 2.0, 12),
-});
-```
-
-## Recording
-
-:::danger Blocked at Tier 0 — the handles cannot be resolved
-`handle.with(…)` and `handle.unlabeled()` both panic in the interpreter.
-Checked:
+The resulting text is
 
 ```text
-reg.counter(cfg).unlabeled()
-  Panic: field access out of bounds: field index 5 (offset 40+8 = 48)
-  exceeds object data size 24 type_id=520 type='Shared'
-  backtrace=[MetricFamily.resolve_counter <- CounterHandle.unlabeled]
-  — declared fields (3): [ptr, generation, epoch]
+# HELP http_requests_total Completed requests
+# TYPE http_requests_total counter
+http_requests_total{method="GET"} 3
 ```
 
-A method called on a `Shared<T>` receiver reads `T`'s field offsets off
-the `Shared` wrapper. `MetricFamily.entries` is field 5, past the
-wrapper's three, so it is caught — but a target field at index 1 or 2
-is NOT: it answers with the wrapper's `generation` or `epoch` and
-returns cleanly. That is the reason nothing on this page has execution
-evidence.
-
-The defect is in reference dispatch, not in `core.metrics`: an
-eighteen-line program with a two-field record reproduces it. Tracked as
-a P0.
-:::
-
-`family.with(&[&label_value_1, &label_value_2, …])` returns a
-`Shared<Counter>` / `Shared<Gauge>` / `Shared<Histogram>` bound to that
-label tuple. Repeated calls with identical values hit the same
-underlying atomic.
-
-```verum
-requests.with(&[&"GET".into(),  &"200".into()]).inc();
-requests.with(&[&"POST".into(), &"201".into()]).add(3.0);
-
-latency.with(&[&"/v1/orders".into()]).observe(0.023);
-```
-
-**Caching tip.** Hot paths should resolve the instrument once at
-setup and keep the `Shared<Counter>` handle — `.with(...)` does a
-linear scan over the family's entry table.
+Resolving the same family and label values again returns the same instrument. Keeping the resolved handle avoids a scan through the family's entries on each observation.
 
 ## Histogram buckets
 
 ```verum
 implement HistogramBuckets {
-    public fn defaults() -> HistogramBuckets;                       // 11 buckets, 5 ms–10 s, 2× steps
+    public fn defaults() -> HistogramBuckets;                       // 11 upper bounds from 5 ms to 10 s
     public fn custom(bounds: &[Float]) -> HistogramBuckets;         // sorted + deduped on construction
     public fn linear(start: Float, width: Float, count: Int) -> HistogramBuckets;
     public fn exponential(start: Float, factor: Float, count: Int) -> HistogramBuckets;
@@ -148,8 +82,7 @@ implement HistogramBuckets {
 
 The default set (`DEFAULT_BUCKETS`) is the Prometheus client\_golang
 default: `[0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0]`.
-A `+Inf` bucket is implicit in the encoded output — total count minus
-the sum of all bounded-bucket counts.
+Each finite bucket includes all observations at or below its upper bound. The `+Inf` bucket contains the total observation count.
 
 | Bucket recipe | When to use |
 |---------------|-------------|
@@ -163,45 +96,25 @@ the sum of all bounded-bucket counts.
 ```verum
 public type MetricKind is KCounter | KUpDownCounter | KGauge | KHistogram;
 
-public type MetricFamily is { /* name, help, kind, label_names, entries */ };
-
-implement Registry {
-    public fn new() -> Registry;
-    public fn counter(&self, cfg: CounterConfig) -> CounterHandle;
-    public fn up_down_counter(&self, cfg: UpDownCounterConfig) -> UpDownCounterHandle;
-    public fn gauge(&self, cfg: GaugeConfig) -> GaugeHandle;
-    public fn histogram(&self, cfg: HistogramConfig) -> HistogramHandle;
-
-    public fn families(&self) -> List<Shared<MetricFamily>>;  // snapshot for export
-}
+public type MetricSample is Scalar(Float) | Distribution(HistogramSnapshot);
+public type MetricEntry is { public labels: LabelSet, public sample: MetricSample };
 ```
 
-Re-registering a family under the same name returns the existing
-`Shared<MetricFamily>` — callers SHOULD treat the registry as the
-source of truth and never construct a family manually.
+`Registry.snapshot()` returns a `List<Shared<MetricFamily>>`. For each family, `family.get().snapshot_entries()` reads the series and returns an owned `List<MetricEntry>`. Each entry keeps its ordered label values and the observation taken at that read. Recording later leaves that entry's value unchanged. Each histogram counter is read separately, so a concurrent observation can overlap the scrape.
 
 ## Prometheus text format
 
 ```verum
-mount core.metrics.prometheus;
+mount core.metrics.{Registry, encode, encode_into};
 
-// Full snapshot → Text
-let body: Text = core.metrics.prometheus.encode(&registry);
-
-// Streaming into an HTTP response buffer
-let mut buf = Text.with_capacity(4096);
-core.metrics.prometheus.encode_into(&registry, &mut buf);
+fn append_scrape(registry: &Registry, body: &mut Text) {
+    encode_into(registry, body);
+}
 ```
 
-Output conforms to Prometheus exposition format 0.0.4:
+`encode` returns the complete text. `encode_into` appends it to the supplied buffer. The encoder uses each registered name verbatim. It escapes backslashes and newlines in help text, and also escapes quotation marks in label values. UTF-8 characters are preserved.
 
-- `# HELP` and `# TYPE` comments per family
-- Label values escaped (`\\` → `\\\\`, `"` → `\\"`, newline → `\\n`)
-- Histograms emitted as *cumulative* bucket counts plus a synthetic
-  `le="+Inf"` bucket carrying the total
-- Counter output suffix convention: `_total` if the name does not
-  already end in it — callers who want strict control should name
-  their counters with the `_total` suffix explicitly
+Histograms emit a cumulative line for every upper bound, a `+Inf` bucket, the sum and the count. Bidirectional counters use the Prometheus `gauge` type.
 
 ## Exporter protocol
 
@@ -214,11 +127,7 @@ public type MetricsExporter is protocol {
 };
 ```
 
-In-tree implementation is `core.metrics.prometheus` (text format +
-HTTP scrape handler). Out-of-tree exporters (OTLP, StatsD, Datadog,
-Graphite, CloudWatch) live in separate cogs and all conform to the
-same two-method protocol. `shutdown` MUST drain any outstanding
-export work — pushing exporters typically flush on shutdown.
+The `core.metrics.prometheus` module supplies text encoding. A serving application can place that text in an HTTP response. Other exporters can implement this protocol for their transport.
 
 ## `core.metrics.ewma` — smoothed rate estimators
 
@@ -287,11 +196,7 @@ cardinality is almost always a design bug, not a registry bug.
 
 ## Label-cardinality control
 
-There is no built-in hard limit on entries per family; callers are
-expected to enforce bounded cardinality at instrumentation time (e.g.
-avoid raw user-IDs or request-IDs as label values — use a bucketed
-percentile or a dedicated trace instead). A future `CardinalityBudget`
-helper may enforce this at the registry boundary as an opt-in guard.
+A family retains up to 4096 distinct label sets. Once the table is full, an existing series remains available. Resolving a new set returns an instrument whose values are local to the handle and omitted from export. Choose labels with a bounded set of values when a series must remain visible.
 
 ## See also
 
