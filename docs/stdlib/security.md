@@ -89,6 +89,16 @@ Both reader bodies have source-checking coverage. Complete execution through
 the file-reading dependencies is not yet established; this does not qualify
 the HTTP repository or TUF verification workflow.
 
+For consistent snapshots, `compose_target_url` adds the hash prefix to the
+last component of the target path. Directory names and Unicode filenames are
+preserved. With no prefix, the target keeps its original name.
+
+`repo_cache_insert` stores a byte list and its insertion time.
+`repo_cache_lookup` returns an independent copy while the entry is within its
+TTL, including the expiration second. A read after expiration, before the
+insertion timestamp, or from a poisoned lock yields `Maybe.None`. The first
+writer that recovers a poisoned cache replaces its contents with the new entry.
+
 Source: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr).
 
 ## Quick links
