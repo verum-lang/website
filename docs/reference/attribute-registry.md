@@ -517,6 +517,28 @@ Validation lives in the meta-fns `parse_effect_attr`,
 `parse_infinity_category`, `parse_autopoietic`, `parse_ludic_design`,
 `parse_cut_elimination` (all in `core/meta/diakrisis_attrs.vr`).
 
+### Reading advisory attributes
+
+Read the name and source span through `Attribute.name()` and `Attribute.span()`.
+`first_arg()` and `get_arg(index)` borrow arguments in source order. A missing
+argument, a negative index or an index past the end returns `Maybe.None`.
+`AttributeArg.is_named()` distinguishes named arguments from positional ones.
+`has_name(name)`, `as_ident()`, `as_string()` and `as_int()` check the
+argument's actual name and value kind.
+
+`get_named_arg(name)` borrows the first matching argument. `named_args()` and
+`positional_args()` each retain the order of the matching entries, including
+duplicates. `as_key_values()` returns owned names and borrowed values. To keep
+complete key-value pairs after the attribute goes out of scope, consume it with
+`into_key_values()`. Both operations preserve duplicate names and omit
+positional entries.
+
+The advisory parsers retain the supplied source span. For example, an identifier
+`ExN` passed to `parse_effect_attr` yields the canonical kind
+`DiakrisisEffectKind.Exception`. A string literal with the same spelling yields
+`Maybe.None`. Read the validated value with `kind()`, `level()`, `epsilon()` and
+`depth()`, or `bound()`, depending on the attribute.
+
 ## Custom attributes
 
 User-defined via `@meta_macro` (see
