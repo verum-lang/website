@@ -146,6 +146,12 @@ A method without a body is required. Implement `eq` in `PartialEq` and
 an `Ord` implementation must satisfy `Eq`. Each parent obligation is
 checked with the declared type arguments and associated bindings.
 
+Inside a default method, `Self.number()` calls the receiver-free `number`
+method supplied by the implementing type. The protocol can declare that
+method itself or inherit it from a parent. The call checks the parent's
+applied type arguments and any required `using` contexts. If two parents
+declare independent methods with the same name, the call is ambiguous.
+
 For example, an integer key can provide its comparison and then declare
 reflexive equality.
 
