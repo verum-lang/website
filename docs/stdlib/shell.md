@@ -253,17 +253,11 @@ Both `wait()` and `kill()` consume the handle and return a `JobWait` future. Awa
 
 ## 10. Streaming — bounded line readers
 
-```verum
-let mut lines = stream_lines_bounded(input, max_line_bytes: 4096);
-while let Some(line) = lines.next()? {
-    process(line);
-}
-```
+Call `core.shell.stream.stream_lines_bounded(&command, config).await` from an active `AsyncRuntime`. It starts the shell command and returns `Result<LineStream, ShellError>`. The receiver yields stdout lines as UTF-8. Line endings are removed, and a final line can end at EOF. Invalid UTF-8 produces a `ShellError.SpawnFailed` carrying the command.
 
-`stream_lines_bounded` reads line-by-line with an explicit upper
-bound on per-line size — protects against unbounded memory growth
-on adversarial input. The unbounded `stream_lines` exists but is
-discouraged outside trusted inputs.
+`StreamConfig.default()` buffers up to 256 lines, reads up to 8192 bytes at a time, and limits total stdout to 16 MiB including line endings. A full buffer makes the producer wait. `StreamConfig.lossy(capacity)` discards the oldest buffered line when full. `StreamConfig.sampled(capacity, interval)` keeps the first line and then one line every `interval` positions. Capacity and interval must be positive.
+
+`stream.collect().await` drains a `LineStream` into `Result<List<Text>, ShellError>`. Await `stream.job.wait()` for the command's exit status. The `stream_lines(&command)` async generator uses bounded prefetch and has no total byte limit.
 
 ### Watching paths
 
