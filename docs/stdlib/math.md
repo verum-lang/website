@@ -973,7 +973,14 @@ adjunction witnesses in a `CohesiveToposData<H>` record.
 model and includes its three infinitesimal modalities and two further
 adjunctions in `DifferentiallyCohesiveData<H>`. Both require
 `H: InfinityTopos`. The model supplies synchronous functions on integer
-object handles. [Cohesive declarations](https://github.com/verum-lang/verum/blob/main/core/math/cohesive.vr)
+object handles.
+
+`composed_apply<H>(&modality, &handle)` applies the inner function once
+and passes its result to the outer function. The modality retains its
+declared ambient topos `H`. When the inner function adds four and the outer
+function triples the result, the composed shape modality maps the handle
+`5` to `27`.
+[Cohesive declarations](https://github.com/verum-lang/verum/blob/main/core/math/cohesive.vr)
 
 Constructing transformed objects and proving the cohesion laws for a payload
 requires a concrete ambient model and verified comparison maps. The modal
