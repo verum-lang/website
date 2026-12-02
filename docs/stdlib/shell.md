@@ -45,17 +45,19 @@ After this one mount line, the caller has access to:
 
 ## 2. The three executor functions
 
-```verum
-public fn sh(cmd: Text) -> ShellResult<Text>          using [ShellContext];
-public fn sh_check(cmd: Text) -> ShellResult<Text>    using [ShellContext];
-public fn run(cmd: Text) -> ShellResult<ProcessExit>  using [ShellContext];
-```
+| Function | Returns | Behavior |
+| --- | --- | --- |
+| `sh(&command).await` | `ShellResult` | Runs shell text and captures stdout, stderr and the exit status. A dispatch error produces a result with exit code 255. |
+| `sh_check(&command).await` | `Result<ShellResult, ShellError>` | Runs shell text and returns dispatch errors to the caller. A completed child retains its exit status. |
+| `run(&program, args).await` | `Result<ShellResult, ShellError>` | Passes a `List<Text>` of arguments directly to the program and captures its output. |
 
-| Function | Returns | Behaviour |
-|----------|---------|-----------|
-| `sh(cmd)` | `ShellResult<Text>` | run command, capture stdout, return text |
-| `sh_check(cmd)` | `ShellResult<Text>` | as `sh` but fail on non-zero exit code |
-| `run(cmd)` | `ShellResult<ProcessExit>` | run command, return full `ProcessExit` (exit code + stdout + stderr + duration) |
+Use `result.code()`, `result.stdout()` and `result.stderr()` to inspect a completed process. Calling `result.ok()` converts an unsuccessful exit into `ShellError.NonZeroExit` with the command, status and stderr.
+
+### Retrying a command
+
+`Executor.new().sh(&command).await` and `Executor.new().run(&program, args).await` return the completed child’s status, including a nonzero exit. Configure `with_retry(policy)` to treat that exit as a `ShellError.NonZeroExit`. The predicate receives the error while another attempt is available. The first dispatch counts toward the limit. A later successful attempt returns its own output. A rejected or exhausted retry returns the last error.
+
+`with_timeout(duration)` applies one deadline across attempts and backoff. `with_cancel(token)` also accepts cancellation from the caller. Either can interrupt the retry delay. When a running command is cancelled, the executor stops the child and returns `ShellError.Cancelled`.
 
 A caller in another module can construct a `ShellError` variant or bind its
 named fields in a `match`. Every variant identifies the associated command
@@ -69,10 +71,6 @@ in a public `command: Text` field.
 | `PermissionDenied` | `kind: Text` |
 | `ParseError` | `format: Text`, `cause: Text` |
 | `Cancelled` | `reason: Text` |
-
-Every executor takes the surrounding `ShellContext` via the
-context system — there is no global `cwd` or `env`; the context
-is explicit.
 
 ### Filesystem globbing
 
