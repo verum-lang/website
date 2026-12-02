@@ -645,6 +645,13 @@ and `k` must be between one and the number of classes. For signed scores
 and labels, `true_positives`, `false_positives` and `false_negatives`
 use values greater than zero as the positive class.
 
+In VBC with a CPU compute provider, `bernoulli<Float>(shape, p)` takes one
+uniform draw from the active `Random` provider per element. A draw below
+`p` yields 1.0, and a draw equal to or above `p` yields 0.0. The accepted
+range for `p` is 0 through 1 inclusive. For logits of shape
+`[rows, classes]`, `categorical_sample<Float>(&logits)` draws once per
+logit and returns one integer class index for each row.
+
 
 
 ---
