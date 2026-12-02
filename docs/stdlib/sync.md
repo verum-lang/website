@@ -3,14 +3,14 @@ sidebar_position: 2
 title: sync
 description: Atomics, Mutex, RwLock, Once, Semaphore, Condvar, Barrier, WaitGroup — thread synchronization primitives.
 status: partial
-status_detail: "Synchronization APIs have partial backend coverage. Mutex guard lifetime remains incomplete in both execution backends. Native initialization through OnceLock can succeed while later use of its borrowed result fails; construction and atomic state changes do not establish accessor or cleanup correctness."
+status_detail: "Synchronization APIs have partial backend coverage. Mutex guard lifetime remains incomplete in both execution backends. Native OnceLock supports publishing and reading an integer from competing threads on macOS. Generic initializer calls and some wrappers that forward a borrowed record have limited native support."
 status_defects:
   - area: "MutexGuard"
     summary: "The interpreter can report a lock released while its guard is still in scope. Native scope-exit cleanup is also incomplete."
   - area: "Condvar"
     summary: "A ThreadBuilder worker that calls lock or notify_one can be rejected during type checking. Native guard cleanup and target-specific futex support limit blocking waits."
   - area: "OnceLock"
-    summary: "Native initialization can succeed once while using the borrowed result through subsequent accessor calls fails."
+    summary: "Native compilation can reject calls through a generic initializer. A wrapper that forwards a reference to a stored record can fail when its caller reads a field."
 ---
 
 # `core.sync` — Synchronisation primitives
@@ -230,7 +230,7 @@ fn probe_limit() -> Int {
 
 `set(value)` returns `Ok(())` when it installs the value. `try_get_or_set(value)` returns `Ok(&T)` to the winning caller. Both return the caller's supplied value in `Err(value)` if the slot is already initialized. `get_or_try_init(f)` leaves the slot available when the initializer returns an error. After an initializer panics, exclusive `take()` clears the poison.
 
-Native compilation can reject calls through a generic initializer, and a native wrapper can fail when it reads the published reference. [Runtime coverage](./runtime.md#submodule-status-overview)
+On macOS, competing calls to `set` and `try_get_or_set` can publish an integer that each thread then reads through `get()`. Native compilation can still reject a call through a generic initializer. Forwarding a borrowed record through a wrapper can also fail when the caller reads a field. [Runtime coverage](./runtime.md#submodule-status-overview)
 
 ---
 
