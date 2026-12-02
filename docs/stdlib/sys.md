@@ -808,7 +808,7 @@ VBC interpreter) and `verum test --aot` (Tier 2 LLVM AOT).
 | `cabi.vr`          | **complete** | [core-tests/sys/cabi](https://github.com/verum-lang/verum/tree/main/core-tests/sys/cabi) — 22 unit + 9 property + 5 regression all green. Every alias (CInt / CUInt / CLong / CULong / CSize / CSSize / COff / CMode / CPid / CUid / CGid / CClockId / CSockLen / CFd) round-trips through tuple-newtype construction; CFD_STDIN / CFD_STDOUT / CFD_STDERR sentinel triple pinned. Transparent-wrapper newtype constructor registration fix in `archive_ctx_loader.rs` Pass 5 closed every CFD_* / direct-CFd-construction test. |
 | `bitfield.vr`      | **partial** | [core-tests/sys/bitfield](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield) — unit, property, integration and regression suites all covered. The property suite sweeps single-bit, mask, field-mask and extract-insert round trips. Calling a free function across a module boundary returns a real value here, which it did not before. |
 | `mmio.vr`          | **partial** | [core-tests/sys/mmio](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mmio) — `BarrierKind`'s five variants and their dispatch, `compiler_barrier`/`dmb`, the `MemoryFlags` bitfield laws (single-bit power-of-two, pairwise disjointness, OR combines to the union, self-OR idempotent) and `MemoryRegion.end`/`.contains` over start, middle, the excluded end and below-start, all green under `--interp`. The `BarrierKind` half was silently wrong until recently and the way it was wrong is worth knowing: a `match` whose arms never matched fell through to the LAST arm, so a check that only ever constructed one variant passed. The pin now asserts the pair — the same value against its arm first and against its arm last — because only that pair distinguishes a real tag match from a fall-through. `MemoryFlags` constants and the `MemoryRegion` helpers that consume them remain gated by the `TypeName.CONST.0` typechecker gap, the same one `FileDesc.STDIN` hits. `MmioRegister<T, MODE>` and the `VerifiedRegister` ghost state are deferred: they need a real memory-mapped fixture. |
-| `interrupt.vr`     | **partial** | [core-tests/sys/interrupt](https://github.com/verum-lang/verum/tree/main/core-tests/sys/interrupt) — `CriticalSection` (enter / is_active / nesting), `InterruptCell<T>` construction and read-back over Int, Text, Bool, the integer extremes and a user record, and the `@const` no-side-effect pin, all green under `--interp`. `InterruptCell` was unusable until recently for a reason worth stating plainly: its field named a type the standard library does not define, so the constructor never compiled and every `InterruptCell.new(v)` was read as a method call on `v` itself. The field holds the value directly now, and the raw pointer comes from the same address-of idiom the rest of the library uses. Privileged ring-0 paths — `@interrupt` vector handlers, exception-frame I/O and context switching — are exercised by the conformance specs rather than here. |
+| `interrupt.vr` | **partial** | `InterruptCell<T>` supports nonblocking state updates, exclusive borrows and detection of a failed update. Hosted `CriticalSection` leaves the hardware interrupt mask under OS control. [Interrupt conformance suite](https://github.com/verum-lang/verum/tree/main/core-tests/sys/interrupt) |
 | `time_ops.vr`      | **partial** | [core-tests/sys/time_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/time_ops) — the arithmetic API (`SysTimeOpsDuration.from_*`, `as_*`, `zero`) is green under both the interpreter and ahead-of-time compilation, and the clock API (`SysTimeOpsInstant.now`, `elapsed`, `duration_since`) is green after a fix that replaced a hardcoded dependency with real propagation. |
 | `file_ops.vr`      | **partial** | [core-tests/sys/file_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/file_ops) — OpenMode bit-patterns (read=0 / write=0x301 / append=0x409 / create=0x241 / read_write=2) + error-sentinel paths (missing path → None / -1 / false) pinned end-to-end. replaced stale `mount super.raw.*` (pointed at deleted `core/sys/raw.vr` post-migration) with canonical `mount core.intrinsics.runtime.os.{__file_*_raw}`. Pre-fix every `__file_*_raw` call silently compiled to a lenient panic-stub. Happy-path round-trip (write→read of same content) deferred to integration suite with tmpdir fixture. |
 | `net_ops.vr`       | **partial** | [core-tests/sys/net_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/net_ops) — Raw\* canonical-name (RawTcpStream / RawTcpListener / RawUdpSocket; #75 shadow-break) + fd round-trip + connect→None on unroutable-port sweep pinned. same architectural fix as file_ops. Live socket round-trip deferred (needs fixture pair). |
@@ -1109,14 +1109,26 @@ volatile intrinsics take a `*volatile` pointer, not a bare address.
 
 ### Interrupts
 
-```verum
-type ExceptionFrame is { ... };                 // CPU context at exception
-type CriticalSection is { ... };
+`core.sys.interrupt.InterruptCell<T>` stores one value. A synchronous callback passed to `try_with` takes ownership of that value and returns `(replacement, result)`. The cell installs the replacement and returns `Result.Ok(result)`. The result can borrow a value supplied independently by the caller.
 
-fn disable_interrupts() -> CriticalSection       // RAII guard
-fn enable_interrupts()
-cs.release()                                     // re-enables on drop
+```verum
+mount core.sys.interrupt.InterruptCell;
+
+fn increment(value: Int) -> (Int, Int) {
+    let next = value + 1;
+    (next, next)
+}
+
+fn main() {
+    let cell: InterruptCell<Int> = InterruptCell.new(40);
+    assert(cell.try_with(increment) is Result.Ok(41));
+    assert(cell.try_with(increment) is Result.Ok(42));
+}
 ```
+
+A recursive call or another caller trying to update the same cell receives `Result.Err(InterruptCellError.Busy)` immediately. If the callback unwinds, the guard releases the cell and subsequent access returns `InterruptCellError.Poisoned`. A caller with exclusive access to the cell can use `get_mut()` to obtain `Result<&mut T, InterruptCellError>`.
+
+`with_disabled` applies the same update inside a `CriticalSection`. Its guard saves and restores the local interrupt mask on targets that implement hardware interrupt masking. In a hosted process, the operating system controls that mask and the cell's lock serializes updates.
 
 ---
 
