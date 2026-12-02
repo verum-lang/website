@@ -975,6 +975,16 @@ category with one object and its identity arrow, the coarsest topology
 requires the sieve to contain the identity. The topology in which every
 sieve covers also accepts the empty sieve.
 
+The terminal model `point_simplicial_set()` implements `InfinityTopos` with
+one object and one arrow, both of type `()`. Its presheaf presentation uses
+the empty category. In each degree, the single empty family of components
+corresponds to the constant simplex at vertex zero. Taking a face or a
+degeneracy rejects a simplex at a different vertex. On this model,
+`is_presentable()` returns `true`, and `is_cocartesian_closed()` checks the
+two composites of evaluation and transposition on the unique arrow. Both
+methods return `Bool`.
+[Terminal point model](https://github.com/verum-lang/verum/blob/main/core/math/examples.vr)
+
 A `SheafInfinityTopos<C>` model declares its `Topology`, a sheafification
 type for each presheaf and a representable sheaf type for its Yoneda
 embedding. For a `site: Site<C, X.Topology>`,
