@@ -12,8 +12,7 @@ written **θ+** in the compiler sources. θ+ is how four concerns that
 are normally separate systems in other languages fit together in
 Verum without ever being coordinated by hand:
 
-- **Memory** — CBGR tier, allocator, generation/epoch trackers,
-  shared-ownership registry.
+- **Memory** — CBGR tier, allocator, and generation and epoch counters.
 - **Capabilities** — dependency injection (both compile-time
   `@injectable` and runtime `provide`/`using`).
 - **Error recovery** — supervision, circuit breakers, retry
@@ -28,21 +27,15 @@ layout, the fork/merge rules, the measured costs, and the language
 constructs that ride on top of it. Everything below matches the
 production code.
 
-## Total layout — 2,560 bytes per task
+## Environment fields
 
-A θ+ is a single value, laid out inline (no per-pillar heap
-allocation):
-
-| Offset | Size (B) | Section             | What's in it                                                             |
-|-------:|---------:|---------------------|--------------------------------------------------------------------------|
-|      0 |       64 | Header              | `id`, `created_at`, `parent_id`, flags                                   |
-|     64 |      128 | `MemoryContext`     | CBGR tier, allocator, shared-ownership registry, generation tracker      |
-|    192 |    2 048 | `CapabilityContext` | 256-slot inline context array, dynamic-context map pointer, snapshot link |
-|  2 240 |      192 | `RecoveryContext`   | Supervisor handle, 8 inline circuit breakers, 4 inline retry policies, defer stack |
-|  2 432 |      128 | `ConcurrencyContext`| Executor handle, I/O driver, isolation model, parallelism, task id, task-locals |
-
-Total: **2,560 bytes** per task. Each pillar below is documented
-against the struct definition in `core/runtime/env.vr`.
+| Section | Contents |
+| --- | --- |
+| Header | Environment ID, creation time, parent ID, flags |
+| `MemoryContext` | CBGR tier, allocator, generation tracker, send-boundary state |
+| `CapabilityContext` | Context slots and dynamic bindings |
+| `RecoveryContext` | Supervisor, circuit breakers, retry policies, deferred handlers |
+| `ConcurrencyContext` | Scheduler, I/O driver, isolation, parallelism and task identity |
 
 ## Pillar 1 — `MemoryContext`
 
@@ -50,7 +43,6 @@ against the struct definition in `core/runtime/env.vr`.
 public type MemoryContext is {
     cbgr_tier:            ExecutionTier,      // see below — four variants
     allocator:            &dyn Alloc,         // may be arena, pool, or global
-    shared_registry:      &SharedRegistry,    // Shared<T> ownership tracking
     gen_tracker:          GenTracker,         // CBGR generation + epoch
     send_boundary:        Bool,               // true once value crossed a task
     send_boundary_count:  Int,                // how many times
@@ -89,7 +81,6 @@ public fn fork(&self) -> MemoryContext {
     Self {
         cbgr_tier:           self.cbgr_tier,
         allocator:           self.allocator,
-        shared_registry:     self.shared_registry,
         gen_tracker:         GenTracker.new(),   // fresh generation
         send_boundary:       true,                // marks cross-task
         send_boundary_count: 0,
@@ -97,11 +88,12 @@ public fn fork(&self) -> MemoryContext {
 }
 ```
 
-A spawned child **shares** its parent's allocator and
-shared-registry references, but **gets a fresh generation tracker**
-— so CBGR generation IDs issued in the child cannot collide with
-the parent's. The `send_boundary` flag is set to `true` so that
-cross-task reference flow is visible to the type checker.
+A child inherits the allocator and starts with its own generation tracker.
+The fork sets its `send_boundary` flag.
+
+Each `Shared<T>` allocation carries its own strong and weak counts. A new
+owner starts with a strong count of one. Cloning the owner raises that count
+to two. When the cloned owner leaves its block, the count returns to one.
 
 ## Pillar 2 — `CapabilityContext`
 
