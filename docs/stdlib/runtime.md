@@ -59,10 +59,10 @@ for the full open-defects list + deferred-action ranking.
 | `runtime.config` | partial | two display paths pending |
 | `runtime.stack_alloc` | partial | Stack, arena and pool allocations run in source-compiled and saved VBC; archive lookup for const-generic methods has a separate limitation. |
 | `runtime.recovery` | partial | a foreign `Drop` implementation on a scope guard is not run |
-| `runtime.spawn` | partial | a constructor chain can leak an unresolved stub |
+| `runtime.spawn` | partial | configured detached tasks require scheduler support for their options |
 | `runtime.task_queue` | complete (interp) | — |
 | `runtime.supervisor` | complete (interp) | native borrowed root-supervisor access can fail; see below |
-| `runtime.mod` | partial | accessor receiver resolution through a renamed mount |
+| `runtime.mod` | partial | synchronous scopes restore thread-local state in the interpreter; native callback entry has an outstanding ownership limitation |
 
 Backend coverage must be validated separately. Successful interpreter
 checks do not establish native returned-reference or resource-lifetime
@@ -98,36 +98,57 @@ reliable. See [mutex limitations](./sync.md#mutext) and
 | `runtime.cbgr`    | CBGR-runtime glue: generation / epoch trackers.                    |
 | `runtime.ctx_bridge` | Bridges between slot-based context access and the language's `using [...]` clause. |
 | `runtime.async_ops` | Implementation of `await` / `select` at the op-code level.       |
-| `runtime.spawn`   | Low-level `spawn` primitive (the language's `spawn` compiles to this). |
+| `runtime.spawn`   | Scoped environment options and typed submission to the active async executor. |
 
 ## Execution environment — `runtime.env`
 
-The centrepiece. `ExecutionEnv` (θ+) is a 2,560-byte structure
-holding the four pillars of execution state. Full layout, fork
-rules, and hot-path costs are documented in
-**[architecture → execution environment](/docs/architecture/execution-environment)**.
+`ExecutionEnv.new()` creates a root. `root.fork()` creates a child with a
+separate identity and binding tables. To scope an environment to a synchronous
+operation, call `core.runtime.run` with a function taking `&mut ExecutionEnv`,
+or implement `RuntimeOperation` and pass the value to `run_operation`.
+Nested calls have independent environments. The interpreter restores the
+enclosing context slots on normal return and panic. Native callback entry
+can still fail during an owned-value copy.
 
-The user-facing API is deliberately small — most Verum code never
-touches `runtime.env` directly, because the language's `&T`,
-`using [...]`, `provide`, `defer`, and `spawn` constructs read and
-write it implicitly.
+A capability holder borrows its original value. Keep the value and the holder
+alive for every environment that uses them. This example replaces a quota in
+a child and reads both quotas back. The checked lookup runs in the interpreter.
+Native compilation currently stops at the dynamic type test.
 
 ```verum
-/// Get the current task's environment (usually you don't need this).
-public fn current_env() -> Maybe<&ExecutionEnv>;
-
-/// Run a closure inside a freshly forked environment.
-public fn with_forked_env<T, F: fn() -> T>(f: F) -> T;
-
-/// CBGR safety tier (four variants, see architecture docs).
-public type ExecutionTier is
-    | Tier0_Full       // full CBGR: ≤ 15 ns design target; 1.2–1.7 ns (gen+epoch)
-    | Tier1_Epoch      // gen + epoch: 1.2–1.7 ns
-    | Tier2_Gen        // gen only: < Tier1_Epoch
-    | Tier3_Unchecked; // no checks: 0 ns (unsafe)
+mount core.runtime.env.{CapabilityContext, CapabilityLoan};
+type Quota is { limit: Int };
+type Audit is { limit: Int };
+fn main() {
+    let original = Quota { limit: 41 };
+    let override_value = Quota { limit: 73 };
+    let root_loan = CapabilityLoan.new(&original);
+    let child_loan = CapabilityLoan.new(&override_value);
+    let root = CapabilityContext.new().provide(&root_loan);
+    let child = root.fork().provide(&child_loan);
+    let parent_quota = root.get<Quota>().expect("parent quota");
+    let child_quota = child.get<Quota>().expect("child quota");
+    assert_eq(parent_quota.limit, 41);
+    assert_eq(child_quota.limit, 73);
+    assert(child.get<Audit>().is_none());
+}
 ```
 
+`SupervisorSpawnConfig.with_context(&holder)` supplies the same kind of
+binding to `apply_to_env(parent.fork())`. Detached `spawn_with` accepts a
+`Send` future with a `Send` output and returns a `Result`. Its success value
+is the active executor's typed join handle. Each error owns the input future.
+`NoActiveExecutor` reports a missing executor, `ScopedEnvironment` an explicitly
+active borrowed environment, and `UnsupportedConfiguration` an override the
+executor cannot retain across polls. See [environment fields and fork semantics](/docs/architecture/execution-environment).
+
 ## Runtime configuration
+
+`with_runtime<R>(callback)` initializes the selected profile and lends its
+services to a synchronous callback. The profile's `shutdown` runs once after
+the callback on ordinary return or panic in the interpreter. The callback's
+first argument borrows the profile and its second borrows the environment.
+`run` and `run_operation` create a scope without a custom profile.
 
 `core.runtime.config.RuntimeConfig` associates each profile with an allocator,
 an executor and an I/O driver. Every executor has a lifecycle. Code generic over

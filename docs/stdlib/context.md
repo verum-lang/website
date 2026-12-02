@@ -283,10 +283,8 @@ get_context<T>(slot_id: Int) -> Maybe<T>       // O(1) slot read, ~2 ns
 has_context(slot_id: Int) -> Bool
 ```
 
-The slot-based lookup uses a fixed-size array (256 slots) in the
-task-local `CapabilityContext`, giving O(1) access (~2 ns) instead
-of O(n) stack scanning (~20 ns). The compiler assigns well-known
-context types to compile-time slot indices.
+The language's context bridge uses runtime slots. Applications that explicitly
+construct a `core.runtime.env.CapabilityContext` have their own binding table.
 
 ---
 
@@ -551,46 +549,25 @@ declares `using [!IO]` cannot transitively call any function whose
 
 ## CapabilityContext internals
 
-From `core/runtime/env.vr` — the per-task structure that backs the
-context system:
+`core.runtime.env.CapabilityContext` owns a table for numbered slots and a
+second table keyed by `TypeId`. Each entry borrows a typed `CapabilityLoan`.
+The holder and its original value must remain alive through all reads.
 
 ```verum
 type CapabilityContext is {
-    slots: ContextSlots,                   // O(1) slot array for well-known contexts
-    dynamic_ctx: &Map<TypeId, &dyn Any>,          // provide/using runtime contexts
-    middleware: List<Heap<dyn ContextMiddleware>>,
+    slots: Map<Int, CapabilityBinding>,
+    dynamic_ctx: Map<TypeId, CapabilityBinding>,
 };
-```
-
-- **Slots (0–255)**: compile-time indices for standard context types.
-  Lookup is a direct array index (~2 ns).
-- **Dynamic frames**: for user-defined contexts that don't have a
-  compile-time slot, `provide` pushes a frame and `using` scans
-  the stack (~20 ns).
-- **Middleware**: intercepts `provide` / access events for logging,
-  tracing, or security checks.
-
-```verum
-type ContextMiddleware is protocol {
-    fn on_provide(&self, type_id: TypeId, value: &dyn Any) -> Result<(), ContextError>;
-    fn on_access(&self, type_id: TypeId) -> Result<(), ContextError>;
-}
 ```
 
 ### Fork semantics
 
-```verum
-implement CapabilityContext {
-    fn fork(&self) -> CapabilityContext;   // shallow clone for child tasks
-    fn provide<T>(&mut self, value: &T);  // install a context value
-    fn get_slot(slot_id: Int) -> Maybe<T>; // fast-path slot read
-    fn get_dynamic<T>() -> Maybe<&T>;     // dynamic-frame scan
-}
-```
-
-`fork()` is what `spawn` calls. The child shares slot references
-with the parent (copy-on-write semantics) so context propagation
-across `spawn` is cheap.
+`parent.fork()` copies both tables. Calling `provide(&loan)` on the child
+returns a child with the new binding. `get<T>()` reads a typed dynamic entry,
+and `get_slot<T>(slot)` reads an entry installed with `set_slot`.
+A mismatched requested type yields `Maybe.None`. The parent keeps its own
+bindings. A [worked example](/docs/stdlib/runtime#execution-environment--runtimeenv)
+reads two different quotas through the parent and child.
 
 ---
 

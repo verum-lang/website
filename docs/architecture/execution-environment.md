@@ -6,26 +6,12 @@ description: How memory, capabilities, error recovery, and concurrency unify in 
 
 # Unified Execution Environment (θ+)
 
-Every Verum task — from `fn main()` downwards — executes inside a
-**single typed structure** called the **Execution Environment**,
-written **θ+** in the compiler sources. θ+ is how four concerns that
-are normally separate systems in other languages fit together in
-Verum without ever being coordinated by hand:
-
-- **Memory** — CBGR tier, allocator, and generation and epoch counters.
-- **Capabilities** — dependency injection (both compile-time
-  `@injectable` and runtime `provide`/`using`).
-- **Error recovery** — supervision, circuit breakers, retry
-  policies, `defer`/`errdefer` stacks.
-- **Concurrency** — executor handle, I/O driver, isolation model,
-  parallelism configuration, task identity.
-
-A developer never constructs an `ExecutionEnv` directly. Ordinary
-language features — `&T`, `using [...]`, `Result`, `spawn`, `nursery`
-— read from and propagate it transparently. This page explains the
-layout, the fork/merge rules, the measured costs, and the language
-constructs that ride on top of it. Everything below matches the
-production code.
+`core.runtime.env.ExecutionEnv` holds the memory settings, capability bindings,
+recovery state and task identity of an explicitly created execution environment.
+`ExecutionEnv.new()` creates a standalone root. `core.runtime.run` supplies a
+fresh root to a synchronous callback as `&mut ExecutionEnv`. Keep the borrow
+inside the callback. `fork()` creates a child with its own identity and a link
+to the parent ID.
 
 ## Environment fields
 
@@ -41,21 +27,19 @@ production code.
 
 ```verum
 public type MemoryContext is {
-    cbgr_tier:            ExecutionTier,      // see below — four variants
-    allocator:            &dyn Alloc,         // may be arena, pool, or global
-    gen_tracker:          GenTracker,         // CBGR generation + epoch
-    send_boundary:        Bool,               // true once value crossed a task
-    send_boundary_count:  Int,                // how many times
+    cbgr_tier: ExecutionTier,
+    allocator: Maybe<&dyn Alloc>,
+    gen_tracker: GenTracker,
+    send_boundary: Bool,
+    send_boundary_count: Int,
 };
 ```
 
+A standalone root has no attached allocator. A configured environment borrows the allocator from its owning profile.
+
 ### Runtime safety tiers (CBGR)
 
-The `cbgr_tier` field is **not** an execution-mode tier. Nor is it a
-per-function annotation, which this paragraph used to claim:
-`core/runtime/mod.vr:466` fills it from `detect_cbgr_tier()`, which
-chooses by `@cfg(debug_assertions)` and the embedded-runtime flags —
-once, for the whole build.
+`detect_optimal_tier()` chooses the environment setting for the current build.
 
 The per-reference tier the compiler actually assigns is the
 three-variant `CbgrTier` in `crates/verum_cbgr`; see
@@ -99,85 +83,32 @@ to two. When the cloned owner leaves its block, the count returns to one.
 
 ```verum
 public type CapabilityContext is {
-    slots:              ContextSlots,            // 256 inline entries
-    static_deps:        &Map<TypeId, &dyn Any>,  // @injectable
-    dynamic_ctx:        &Map<TypeId, &dyn Any>,  // provide / using
-    parent_snapshot:    Maybe<&CapabilityContext>,
-    middleware_chain:   &MiddlewareChain,
+    slots: Map<Int, CapabilityBinding>,
+    dynamic_ctx: Map<TypeId, CapabilityBinding>,
 };
 ```
 
-### Why slots, not hash maps
+### Providing and retrieving a value
 
-The common case — "this function asked for `Logger` and `Database`"
-— should be as close to free as the compiler can make it. Verum's
-context system reserves **256 inline slots** for well-known context
-types. Compile-time-assigned TypeId → slot mappings let the runtime
-index into the slot array in **~2 ns**. Dynamic lookup falls back
-to a hashmap at **~20 ns** only when the slot is not pre-assigned.
+Create a `CapabilityLoan<T>` from an existing value and pass a reference to
+that holder to `provide`. A binding keeps the holder borrowed. Both the holder
+and its value must live through the last use of the environment. `get<T>()`
+returns `Maybe<&T>` and checks the requested type against the one registered
+by the holder. A different record with identical fields is a different type.
+Native compilation of this checked lookup currently stops at the runtime type
+test. The interpreter supports it in source-compiled and saved bytecode.
 
-### Lookup path
+### Numbered slots
 
-```verum
-public fn get<T>(&self) -> Maybe<&T> {
-    let type_id = TypeId.of<T>();              // ~20 ns
-    self.dynamic_ctx
-        .get(&type_id)
-        .map(|any| any.downcast_ref<T>())
-        .flatten()
-}
-```
+`set_slot` installs a typed holder at an explicit index. `get_slot<T>` checks
+the slot bounds and the recorded type. Numbered entries and dynamic entries
+have separate maps. A lookup can return `Maybe.None` without accessing a value.
 
-:::caution The slot fast path is not written yet
+### Forking bindings
 
-`get<T>` above has no fast path, and the ~2 ns figure quoted before it
-describes a route the library does not take. The reason is in the
-function's own doc comment, which the compiler repository keeps as the
-record of why it was removed: the fast path read
-
-```
-let slot = @const_slot_for<T>();
-if slot < CONTEXT_SLOT_COUNT { return self.slots.get<T>(slot); }
-```
-
-and `@const_slot_for` is in none of the compiler's meta-function
-rosters, so it types as `Unit` and the comparison compared a `Unit`.
-
-The address for this, which anyone can run:
-
-```
-grep -c "@const_slot_for" core/runtime/env.vr        3
-grep -c "let slot = @const_slot_for" core/runtime/env.vr   1   ← inside `///`
-strings runtime.vbca | grep -c const_slot_for        0
-```
-
-Three mentions, every one of them in a doc comment, and nothing in the
-shipped archive. The slot array and `CONTEXT_SLOT_COUNT` are left in
-place for the day the meta-function exists.
-
-**Everything else on this page is unaffected** — the dynamic path is
-what runs, and it works.
-:::
-
-### Fork: panic-isolated snapshot
-
-When a task forks, the child's `parent_snapshot` field points at the
-parent's `CapabilityContext`. If the child panics, the unwinder
-restores the parent's exact capability state — no half-applied
-`provide` can leak across a panic boundary.
-
-```verum
-@inline
-public fn fork(&self) -> CapabilityContext {
-    Self {
-        slots:           self.slots.clone(),   // shallow copy of array
-        static_deps:     self.static_deps,     // shared
-        dynamic_ctx:     self.dynamic_ctx,     // shared
-        parent_snapshot: Some(self),           // isolation point
-        middleware_chain: self.middleware_chain,
-    }
-}
-```
+`fork()` copies both binding tables. Parent and child may read the same
+provided value. Replacing a child's binding leaves the parent table intact.
+The original holder must remain alive while either table refers to it.
 
 ## Pillar 3 — `RecoveryContext`
 
@@ -187,14 +118,13 @@ the hot path pays zero allocations.
 
 ```verum
 public type RecoveryContext is {
-    supervision:               Maybe<&Supervisor>,
-    circuit_breakers_inline:   [InlineCircuitBreaker; 8],   // 64 B each
-    circuit_breaker_count:     UInt8,
-    circuit_breakers_overflow: Maybe<&Map<Text, CircuitBreaker>>,
-    retry_policies_inline:     [InlineRetryPolicy; 4],      // 32 B each
-    retry_policy_count:        UInt8,
-    retry_policies_overflow:   Maybe<&Map<TypeId, RetryPolicy>>,
-    defer_stack:               &List<DeferHandler>,
+    supervision: Maybe<&SupervisorHandle>,
+    strategy: Maybe<RuntimeRecoveryStrategy>,
+    circuit_breakers: EnvCircuitBreakers,
+    retry_policies_inline: [EnvInlineRetryPolicy; 4],
+    retry_policy_count: UInt8,
+    retry_policies_overflow: Maybe<Map<TypeId, RecoveryRetryPolicy>>,
+    defer_stack: List<DeferHandler>,
 };
 ```
 
@@ -215,9 +145,11 @@ public type InlineCircuitBreaker is {
 };
 ```
 
-Up to **8 circuit breakers per task** live inline; beyond that a
-heap map takes overflow. Inline lookup is ~10 ns; overflow lookup
-~25 ns. Most real tasks never exceed the inline budget.
+Each environment owns eight compact breaker slots and an overflow table. A
+compact slot can hold a name of up to 24 UTF-8 bytes, 16-bit failure and
+trial counts, and a 32-bit cooldown in milliseconds. Wider policies, longer
+names and additional entries use the table. Looking up an unregistered name
+returns `Maybe.None`.
 
 ### `InlineRetryPolicy` — 32 bytes
 
@@ -235,86 +167,43 @@ public type InlineRetryPolicy is {
 };
 ```
 
-Four inline slots, same overflow strategy.
+Four slots hold inline retry policies. The optional overflow map belongs to the environment.
 
 ### Inheritance rules
 
-```verum
-@inline
-public fn inherit(&self) -> RecoveryContext {
-    Self {
-        supervision:               self.supervision,            // inherited
-        circuit_breakers_inline:   [InlineCircuitBreaker.default(); 8],
-        circuit_breaker_count:     0,                           // task-local
-        circuit_breakers_overflow: None,
-        retry_policies_inline:     self.retry_policies_inline,  // inherited
-        retry_policy_count:        self.retry_policy_count,
-        retry_policies_overflow:   self.retry_policies_overflow,
-        defer_stack:               &List.new(),                 // fresh
-    }
-}
-```
+A child inherits the supervisor and retry settings. It starts with an empty
+breaker table and defer stack. The parent keeps its own tables.
 
-Read the code, not just the names: **circuit breakers are *not*
-inherited** (they're task-local by design — a child's failures
-should not trip the parent's breaker), **retry policies are
-inherited** (callers define the retry contract, not each child
-independently), and **the defer stack is fresh** per task (each task
-runs its own `defer`s at its own scope exit).
+### Deferred handlers
 
-### `defer` stack
-
-`defer { ... }` pushes an RAII handler onto `defer_stack`. When the
-task completes (normally or abnormally), `run_defers()` runs them
-in LIFO order. `errdefer { ... }` pushes a handler that runs only on
-the error path.
+`push_defer` registers a `fn()` on this environment. `run_defers()` removes
+handlers in reverse registration order and calls each once. This explicit
+stack can be exercised independently of the language's lexical `defer`.
 
 ## Pillar 4 — `ConcurrencyContext`
 
 ```verum
 public type ConcurrencyContext is {
-    @cfg(feature = "async")
-    executor:       &dyn Executor,          // work-stealing scheduler
-    @cfg(feature = "io")
-    io_driver:      &dyn RuntimeIoDriver,   // completion-based I/O
-    isolation:      EnvIsolationLevel,
-    parallelism:    ParallelismConfig,
-    task_id:        EnvTaskId,
+    executor: Maybe<&dyn RuntimeExecutor>,
+    io_driver: Maybe<&dyn RuntimeIoDriver>,
+    isolation: EnvIsolationLevel,
+    parallelism: ParallelismConfig,
+    task_id: EnvTaskId,
     restart_policy: Maybe<RuntimeRestartPolicy>,
-    task_locals:    TaskLocalStorage,
+    task_locals: TaskLocalStorage,
 };
 ```
 
-### Target performance (`core/runtime/env.vr` header)
-
-| Metric                | Target  | Measured |
-|-----------------------|--------:|---------:|
-| Environment creation  | <1 μs   | ~800 ns  |
-| Context lookup (slot) | <10 ns  | ~2 ns    |
-| Error propagation     | <100 ns | ~50 ns   |
-| Task spawn overhead   | <200 ns | ~150 ns  |
-| Environment fork      | <100 ns | ~50–70 ns|
-| Memory per task       | <4 kB   | ~2.5 kB  |
-| Allocations per spawn | 0       | 0 (stack)|
+A newly created environment has its own task ID. A fork records the parent
+identity, inherits configured services and starts with its own task-local
+storage. A standalone root leaves the executor and I/O driver empty.
 
 ## Isolation models
 
-```verum
-public type EnvIsolationLevel is
-    | Shared     // default — share parent's context
-    | SendOnly   // must transmit only Send-safe values
-    | Full;      // no shared mutable state
-```
-
-- **Shared** (default) — child sees parent's contexts, shared
-  registry, open file handles, etc. Cheapest; relies on the type
-  checker to ensure Send/Sync correctness.
-- **SendOnly** — the type checker rejects captures that are not
-  `Send`. Appropriate for message-passing designs and worker pools
-  that never share state.
-- **Full** — cloned environment with empty dynamic_ctx; a
-  completely isolated task. The cost is one environment allocation
-  plus any clones required by `Clone` bounds.
+`Shared`, `SendOnly` and `Full` are environment settings. Setting an isolation
+or priority override in a `SupervisorSpawnConfig` describes a scoped child.
+The detached submission API currently returns the future to the caller for
+settings that its scheduler cannot apply.
 
 ## Runtime profiles
 
@@ -335,62 +224,24 @@ A program requiring more than the selected profile supports is a
 link against `runtime = "no_heap"` if a transitive dependency uses
 `Heap<T>`.
 
-## Fork and merge — the lifecycle
+## Scope and task lifecycle
 
-### `spawn` path
+`core.runtime.is_initialized()` reports whether the calling thread has entered
+an explicit environment scope. `run` and `run_operation` hold a frame token
+until the synchronous callback completes. Nested scopes enter their own
+frames. On return or unwind the interpreter restores the preceding thread-local
+context slots. A native unwind can still fail before reaching the callback.
 
-```text
-parent θ+ ──fork()──► child θ+ ──► task body runs ──► result
-                                                  │
-                                                  ├── Ok(v)  ──► caller .await reads v
-                                                  ├── Err(e) ──► recovery path
-                                                  └── panic  ──► parent_snapshot restored
-```
+`SupervisorSpawnConfig.apply_to_env(parent.fork())` applies typed bindings
+and supported environment settings to a scoped child. The returned environment
+retains its provider borrows and remains in their scope. Detached submission
+uses the active `AsyncRuntime` and a typed `JoinHandle`. A rejected submission
+returns its original future through `ConfiguredSpawnError`. See the
+[standard library runtime reference](/docs/stdlib/runtime#execution-environment--runtimeenv).
 
-A fork is a shallow copy of each pillar with pillar-specific rules
-(fresh generation tracker; inherited retry policies; cleared circuit
-breakers; fresh defer stack; `send_boundary = true`). Total cost:
-~50–70 ns.
-
-### Panic path
-
-When a task panics, the unwinder:
-
-1. Runs the task's `errdefer` handlers in LIFO order.
-2. Runs the task's `defer` handlers in LIFO order.
-3. Restores `CapabilityContext.parent_snapshot` — the parent's
-   capability state as of the fork is re-applied.
-4. Consults `RecoveryContext.supervision`. If a supervisor is set,
-   the failure is forwarded; the supervisor decides retry, restart,
-   or escalation.
-5. If no supervisor is set, the panic propagates up the await chain
-   as a `JoinError::Panicked`.
-
-### Merge (completion)
-
-On a successful completion, the child's `ErrorContext.error_chain`
-(if any warnings were emitted) is merged into the parent's so
-cross-task diagnostics remain visible. The child's circuit-breaker
-state is **not** merged; breakers are task-local by design.
-
-## Language constructs that read θ+ transparently
-
-The programmer never writes `env.` anywhere. The mapping:
-
-| Language construct                 | θ+ pillar reads/writes                        |
-|------------------------------------|-----------------------------------------------|
-| `&T`, `&mut T` (CBGR)              | `MemoryContext.cbgr_tier`, `gen_tracker`     |
-| `using [X]`                        | `CapabilityContext.slots` / `dynamic_ctx`     |
-| `provide X = v in { ... }`         | `CapabilityContext` push/pop                  |
-| `@injectable`                      | `CapabilityContext.static_deps`               |
-| `defer { ... }` / `errdefer { ... }` | `RecoveryContext.defer_stack`              |
-| `spawn`, `spawn_with`              | `ConcurrencyContext.executor.spawn(fork(self))` |
-| `nursery { ... }`                  | Scoped sub-supervisor + `defer { await all children }` |
-| `throws` / `try` / `recover`       | `RecoveryContext.supervision` / retry policy  |
-
-Nothing in this list is an effect handler. Every mechanism is a
-normal function call against an inline structure; the compiler
-arranges for the structure to be in scope.
+Language-level dependency injection and asynchronous polling have their own
+APIs. An application can use explicit capability bindings independently of
+`provide` and `using`.
 
 ## Bytecode and the OS boundary {#zero-ffi-execution-path}
 
@@ -417,7 +268,7 @@ same declared operation semantics. See the
 - **[Runtime tiers](/docs/architecture/runtime-tiers)** — the
   interpreter/AOT choice and how θ+ interacts with each.
 - **[Async & concurrency](/docs/language/async-concurrency)** — the
-  language-surface constructs that manipulate θ+.
+  language-level scheduling and joining.
 - **[CBGR internals](/docs/architecture/cbgr-internals)** —
   MemoryContext semantics.
 - **[Context system](/docs/language/context-system)** —
