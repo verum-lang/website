@@ -302,6 +302,14 @@ file.write(path: &Text, contents: &Text) -> IoResult<()>
 file.write_bytes(path: &Text, bytes: &[Byte]) -> IoResult<()>
 ```
 
+`core.io.file.read_async(&path).await` returns the complete byte sequence,
+including an empty list for an empty file. Opening a missing file yields an
+I/O error whose kind is `IoErrorKind.NotFound`.
+
+`AsyncFile` owns its descriptor. Scope exit closes it. `get_ref()` and
+`get_mut()` borrow the underlying `File`. `into_inner()` consumes the wrapper
+and transfers the open descriptor to the returned `File`.
+
 ### Open flag constants (POSIX-stable)
 
 ```verum
