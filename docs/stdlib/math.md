@@ -880,11 +880,15 @@ type ChatMessage is { role: AgentRole, content: MessageContent };
 type FunctionSchema is { name: Text, parameters: JsonSchema };
 type ExecutableTool is protocol {
     fn schema(&self) -> FunctionSchema;
-    fn execute(&self, arguments: Text) -> Result<Value, Error>;
+    fn execute(&self, arguments: Text) -> Result<JsonValue, Error>;
 }
 
 QuantizedLinear.new(in_dim, out_dim, bits: Int)    // INT4/INT8
 ```
+
+`CallableTool<Params, Output>` parses one JSON document and calls the supplied function when `Params.try_from` accepts its value. Implement `JsonSchemaType` and `TryFrom<JsonValue, Error = AgentParseError>` on the parameter type, and `Into<JsonValue>` on the output type. For example, a tool that doubles a nonnegative integer returns `JsonValue.JsonInt(14)` for the argument text `7`. Malformed JSON and values rejected by the parameter type produce an error.
+
+`FunctionCallResult.success(id, value).to_message_content()` returns `MessageContent.FunctionResultContent`. Its public `name` field contains the call ID and its public `content` field contains the JSON text of the result.
 
 ### `math.guardrails`
 
