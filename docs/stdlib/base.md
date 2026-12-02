@@ -653,6 +653,8 @@ type Iterator is protocol {
 
 ### Consuming methods (terminal)
 
+`last()` consumes its cursor. An empty cursor returns `Maybe.None`. For a list such as `[8, 13]`, `list.iter().last()` returns a reference to the final element, 13. The list must remain alive while that reference is in use. A custom cursor can likewise return a reference it received from its caller. A reference into storage owned by the consumed cursor cannot outlive the call.
+
 ```verum
 .count()                 // -> Int
 .last()                  // -> Maybe<Item>
