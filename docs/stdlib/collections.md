@@ -901,16 +901,18 @@ elements in order.
 Max-heap: `BinaryHeap<T>`. Min-heap: `MinHeap<T>`. `T: Ord`.
 
 ```verum
-let mut pq: BinaryHeap<Int> = [3, 1, 4, 1, 5, 9, 2, 6];
-pq.push(7);
-pq.peek();              // Maybe.Some(&9)
-let top = pq.pop();     // Maybe.Some(9)
-let all_sorted: List<Int> = pq.into_sorted_list();  // ascending
+let mut heap: BinaryHeap<Int> = BinaryHeap.new();
+heap.push(8);
+heap.push(5);
+assert_eq(heap.push_pop(4), 8);
+assert_eq(heap.replace(6).unwrap(), 5);
+assert_eq(heap.pop().unwrap(), 6);
+assert_eq(heap.pop().unwrap(), 4);
 ```
 
 ```verum
 BinaryHeap.new()  BinaryHeap.with_capacity(cap)
-BinaryHeap.from(list)        // heapify in O(n)
+BinaryHeap.from_list(list)   // heapify in O(n)
 
 h.len()  h.is_empty()  h.capacity()
 h.push(v)       h.pop() -> Maybe<T>
@@ -922,6 +924,13 @@ h.drain_sorted()          // yields in heap order; HeapDrainSorted
 h.into_sorted_list() -> List<T>   // ascending; `to_list` keeps heap order
 h.iter()                  // unordered
 ```
+
+`push_pop(value)` returns the input when the heap is empty or the input ranks at
+least as high as its current maximum. Otherwise it returns the old maximum and
+keeps the input. `replace(value)` always keeps the input and returns the previous
+maximum as a `Maybe<T>`. On a nonempty heap, `PeekMut.replace(value)` consumes
+the guard and returns the old maximum directly. All three operations transfer
+ownership of the returned element and accept affine values that implement `Ord`.
 
 ### Min-heap via wrapping
 
