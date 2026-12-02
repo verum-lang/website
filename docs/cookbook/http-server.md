@@ -268,47 +268,19 @@ let auth = req.headers.get("authorization")
 
 ## Graceful shutdown
 
-Wait for SIGINT or SIGTERM and stop accepting new connections while
-letting available handlers complete:
+On Linux and macOS, a server can wait for SIGINT or SIGTERM while its accept loop runs. Choose these two signals explicitly if SIGHUP should continue to mean “reload configuration”.
 
 ```verum
-mount core.signal.{signal_stream};
-mount core.sys.signal.{Signal};
+mount core.signal.{wait_for, SignalStreamError};
+mount core.sys.signal.Signal;
 
-async fn serve_graceful() using [Database, Logger, Network] {
-    let listener = TcpListener.bind("0.0.0.0:8080").await?;
-    Logger.info("listening on :8080");
-
-    let shutdown = Shared.new(AtomicBool.new(false));
-    let s = shutdown.clone();
-    spawn async move {
-        let mut sigs = signal_stream(&[Signal.Int, Signal.Term]);
-        let _ = sigs.next().await;
-        Logger.info("shutdown requested");
-        s.store(true, MemoryOrdering.Release);
-    };
-
-    nursery(on_error: wait_all) {
-        while !shutdown.load(MemoryOrdering.Acquire) {
-            match select {
-                accept = listener.accept_async().await => accept,
-                _ = sleep(100.millis()).await => continue,
-            } {
-                Result.Ok((stream, peer)) => {
-                    spawn handle(stream, peer);
-                }
-                Result.Err(e) => Logger.warn(f"accept: {e}"),
-            }
-        }
-        Logger.info("stopped accepting, draining connections");
-    }
-    Logger.info("all connections drained");
-    Result.Ok(())
+async fn server_stop_signal() -> Result<Signal, SignalStreamError> {
+    let watched = [Signal.Int, Signal.Term];
+    wait_for(&watched).await
 }
 ```
 
-The nursery's scope guarantees that even after the accept loop
-exits, outstanding handlers complete before `serve_graceful` returns.
+Run `server_stop_signal()` alongside the accept loop. On `Ok(signal)`, call `shutdown.initiate()` on the server's `GracefulShutdown` controller and stop accepting new connections. Handle `Err(error)` as a failure to monitor signals. Keep each connection's `shutdown.track()` guard alive until its handler exits, then await `shutdown.wait_drained(timeout)` before returning. See the [signal subscription reference](../stdlib/signal.md).
 
 ## Backpressure
 

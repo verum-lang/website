@@ -1,134 +1,47 @@
 ---
 title: signal
-description: Async signal subscription (SIGTERM, SIGINT, SIGHUP)
+description: Subscribe to process signals on Linux and macOS
 status: partial
 ---
 
 # `core.signal`
 
-**Layer 3.3 — Async signal subscription**
+On Linux and macOS, use `core.signal` to wait for a process signal or to keep a subscription open across several deliveries. Signal names come from `core.sys.signal.Signal`.
 
-Async-friendly wrappers over OS signal delivery. Backed by the
-self-pipe + atomic-flag pattern: signal handlers set flags
-asynchronously; a background poll task reads the flags and fans
-events out through a broadcast channel.
+## Wait for one signal
 
-This keeps user-facing API safe to call from any async context —
-no signal-handler UB, no partial writes, no missed signals under
-concurrent subscribers.
+| Function | Successful result |
+| --- | --- |
+| `ctrl_c()` | `()` after `Signal.Int` |
+| `terminate()` | `()` after `Signal.Term` |
+| `hup()` | `()` after `Signal.Hup` |
+| `shutdown_signals()` | The first observed `Signal.Int`, `Signal.Term`, or `Signal.Hup` |
+| `wait_for(signals)` | One signal from the supplied slice |
 
-## Top-level one-shot awaits
+Each function is asynchronous and returns a `Result` with error type `SignalStreamError`. `wait_for` returns `EmptySubscription` for an empty slice.
 
-```verum
-mount core.signal.*;
+## Keep a subscription open
 
-// Wait for exactly one signal; return when it arrives.
-public async fn ctrl_c();                // SIGINT
-public async fn terminate();             // SIGTERM
-public async fn hup();                   // SIGHUP
-
-// Wait for ANY shutdown-class signal (SIGINT | SIGTERM | SIGHUP).
-// Returns the signal that actually arrived so callers can distinguish
-// reload-config (SIGHUP) from terminate (Int/Term).
-public async fn shutdown_signals() -> Signal;
-```
-
-These are one-shot futures — `.await` resolves the first time the
-signal fires. For a repeating stream, use `signal_stream` below.
-
-## Explicit subscription
+`signal_stream(signals)` registers the requested signals and returns `Result<SignalStream, SignalStreamError>`. A terminal application can subscribe to window-size changes once and keep the stream alongside its other inputs.
 
 ```verum
-public fn signal_stream(signals: &[Signal]) -> SignalStream;
-```
+mount core.signal.{signal_stream, SignalStream, SignalStreamError};
+mount core.sys.signal.Signal;
 
-`Signal` is a sum type over the common POSIX signals (`Signal.Int`,
-`Signal.Term`, `Signal.Hup`, `Signal.Usr1`, `Signal.Usr2`,
-`Signal.Child`, `Signal.Pipe`). An empty slice yields a stream that
-terminates on first `.next()`. Multiple overlapping subscriptions
-are fanned out — every subscriber sees every matching signal.
-
-## `SignalStream`
-
-```verum
-public type SignalStream is { ... };
-
-implement Stream for SignalStream { type Item = Signal; ... }
-implement AsyncIterator for SignalStream { type Item = Signal; ... }
-```
-
-Use as an async iterator:
-
-```verum
-// Subscribe, then iterate. shutdown_signals().await is a one-shot
-// convenience that returns the single Signal that fired; use
-// signal_stream(...) when you want multiple fires.
-let mut stream = signal_stream(&[Signal.Int, Signal.Term, Signal.Hup]);
-for await _sig in stream {
-    initiate_graceful_shutdown();
-    break;
+fn window_changes() -> Result<SignalStream, SignalStreamError> {
+    let signals = [Signal.Winch];
+    signal_stream(&signals)
 }
 ```
 
-## Example — graceful HTTP server shutdown
+- `stream.try_next()` returns `Ok(Some(signal))` for a pending notification or `Ok(None)` when there is none. It acquires the registry lock and returns without waiting for a delivery.
+- `stream.next().await` returns `Some(Ok(signal))` on delivery and `Some(Err(error))` on a polling failure. An empty stream returns `None` immediately. An active stream polls again after an asynchronous 20 ms sleep when nothing is pending.
+- `SignalStream` implements `AsyncIterator` with item type `Result<Signal, SignalStreamError>`.
 
-```verum
-mount core.signal.*;
-mount core.net.shutdown.GracefulShutdown;
-mount core.async.task.spawn_detached;
+Each subscription starts at the current delivery state. Two overlapping subscriptions can both observe a later delivery, and polling one leaves the other's notification available. Repeating a signal in the input creates one subscription to that signal. Multiple deliveries can coalesce into one notification.
 
-async fn serve(listener: TcpListener) {
-    let shutdown = GracefulShutdown.new();
-    let token = shutdown.token();
+## Registration and errors
 
-    spawn_detached(async move {
-        let _sig: Signal = shutdown_signals().await;
-        shutdown.initiate();
-    });
+The process retains each kernel watch for its lifetime, including after individual streams are dropped. Coordinate any direct changes to the same signal's disposition with that owner. If registering a set fails partway, registrations that already succeeded remain owned by the process.
 
-    loop {
-        match listener.accept_cancellable(&token).await {
-            Err(_) => break,           // cancelled
-            Ok(Err(_)) => continue,    // transient accept error
-            Ok(Ok((stream, _))) => {
-                let guard = shutdown.track();
-                spawn_detached(async move {
-                    serve_one(stream, &token).await;
-                    drop(guard);
-                });
-            }
-        }
-    }
-
-    let _ = shutdown.wait_drained(Duration.from_secs(30)).await;
-}
-```
-
-Each connection guard owns one charge against the in-flight count. Moving a guard transfers that charge, and dropping it releases the charge once. A zero-duration `wait_drained` immediately returns `Ok(())` when the count is zero or `ShutdownError.DrainTimeout { remaining }` with the observed count. The first call to `initiate` signals the cancellation token.
-
-## Architecture
-
-```mermaid
-flowchart LR
-    OS[OS signal] --> H[Signal handler]
-    H -->|set flag| F[AtomicBool flag]
-    F -->|polled| P[Background poll task]
-    P -->|broadcast| B[BroadcastSender]
-    B -->|clones| S1[SignalStream A]
-    B -->|clones| S2[SignalStream B]
-```
-
-- Signal handler does only a single `AtomicBool.set()` — async-
-  signal-safe, no heap touch, no mutex.
-- Poll task wakes every 20ms, scans the flag set, fans out via
-  the process-global `BroadcastSender`.
-- Each subscriber has its own buffered receiver — dropping one
-  subscriber doesn't affect siblings.
-
-## Platform notes
-
-- Linux: signal handlers via `rt_sigaction` (sys/linux/syscall.vr)
-- macOS: `sigaction` via libSystem (sys/darwin/libsystem.vr)
-- Windows: mapped to `SetConsoleCtrlHandler` for Ctrl+C / Ctrl+Break;
-  SIGHUP / SIGTERM not delivered — SignalStream for those returns
-  immediately with no items.
+`Uncatchable(signal)` identifies `Signal.Kill` or `Signal.Stop`. `OperatingSystem(signal, error)` preserves a platform error from registering or polling the watch. `Poisoned` reports a poisoned registry lock. `SequenceExhausted(signal)` reports exhaustion of the notification sequence for that signal.
