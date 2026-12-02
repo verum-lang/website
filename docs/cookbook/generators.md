@@ -13,6 +13,12 @@ Verum has two flavours:
 - `async fn*` — async generator, returns `Stream<T>` (consume with
   `for await`).
 
+The bytecode interpreter can reject a `fn*` generator's first resume when it
+has a value parameter, before its first `yield`. The standard library also
+provides callback-based iterators and streams that can yield, report pending
+work, and release their state at completion. [Standard-library generator
+constructors](/docs/stdlib/async#generators).
+
 For the coinductive (observation-oriented) counterpart, see
 [language/copatterns](/docs/language/copatterns). Generators are
 imperative — you drive them with `yield`; `cofix` functions are

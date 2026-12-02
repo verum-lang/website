@@ -551,6 +551,54 @@ async fn monitor(sensor: &Sensor) using [Logger] {
 
 ## Generators
 
+The constructors in `core.async.generator` produce items on demand. A synchronous
+callback passed to `Generator.from_fn` or `generator_from_fn` yields each
+`Maybe.Some(item)`. The first `Maybe.None` releases the callback and its captures.
+`AsyncGenerator.from_fn` accepts a poll callback with the signature
+`fn(&mut Context) -> Poll<Maybe<T>>`. It receives the caller's context on each
+poll. `Pending` keeps the callback live, and `Ready(None)` ends the stream.
+`close()` releases an active callback early. Subsequent polls report exhaustion.
+
+| Constructor | Sequence |
+| --- | --- |
+| `generator_range(start, end)` | Integers from `start` up to the exclusive `end`. An empty or descending range yields no items. |
+| `generator_repeat(value)` | Clones of the seed until `close()` releases it. |
+| `generator_successors(first, step)` | The seed, then the successive results of `step`. The item implements `Copy` and the callback takes it by value. |
+| `generator_unfold(initial, step)` | Each call takes ownership of the state and returns `(item, next_state)`. This accepts affine state. |
+
+```verum
+mount core.async.generator.generator_successors;
+
+fn double(n: Int) -> Int { n * 2 }
+
+fn first_four_powers() -> Int {
+    let mut total = 0;
+    for n in generator_successors(1, double) {
+        total = total + n;
+        if n == 8 { break; }
+    }
+    total
+}
+```
+
+`first_four_powers()` returns 15. A `for` loop can drive a callback-bearing
+iterator through multiple items. Two separate `next()` expressions on the same
+callback-bearing local can still be rejected during lifetime checking, even for
+a named function with no captures.
+
+With a range generator, chaining `filter` and `map` can fail during method
+lookup. Collecting a `take` adapter into a list can fail in the interpreter
+when it resolves `FromIterator`.
+
+### Generator function syntax
+
+Generator functions declared with `fn*` use a suspended language frame. The
+bytecode interpreter can reject the first resume of a function such as
+`fn* numbers(seed: Int) -> Int { yield seed; }` with
+`incompatible owned parameter calling conventions`. The callback constructors
+above run through ordinary iterator and stream methods. [Generator syntax and
+examples](/docs/cookbook/generators).
+
 ```verum
 fn* fibonacci() -> Int {
     let (mut a, mut b) = (0, 1);
