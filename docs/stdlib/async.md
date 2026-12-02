@@ -58,7 +58,7 @@ AOT, `--test-threads 1`).
 | `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — unit, property, integration and regression suites all green under the interpreter. Pinned behaviour includes the `size_hint` laws at the empty / once / repeat boundaries, poll-loop exhaustion stickiness, generator-driven termination through `stream_from_fn`, draining a `List` through a manual poll driver, and clone of a generic element type. Coverage of chained adapters (`map` / `filter` / `take` over one another) is deferred behind dispatch through constrained `implement` blocks. |
 | `generator.vr`     | unverified   | — runtime-bound; deferred pending the executor test-bed |
 | `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — the construction surface for `Sleep`, `SleepUntil` and `Delay`, the immediate-versus-first-tick partition of `TimerInterval`, debounce and throttle state-machine round-trips, refusal of a non-monotonic instant, reset-then-acquire across representative intervals, and `TimeoutError` equality. Regression pins cover the `Duration.from_millis` misroute described under Known limitations. |
-| `parallel.vr`      | **complete** (interp) | [core-tests/async/parallel](https://github.com/verum-lang/verum/tree/main/core-tests/async/parallel) — `parallel_map`, `parallel_filter_map`, `parallel_for_each`, `parallel_reduce` and the Blelloch `parallel_scan_exclusive`. The pinned properties are the interesting part: results are invariant under worker count, Blelloch agrees with a reference exclusive prefix scan for `+` and `max`, `parallel_reduce` agrees with a left fold, and `filter_map` yields an index subset of `map`. Validation of the native-compiled path waits on ahead-of-time compilation. |
+| `parallel.vr` | **partial** (interpreter) | The collection helpers process elements in order. The interpreter supports owned captures and rejects mutable stack captures in a visitor. [Collection tests](https://github.com/verum-lang/verum/tree/main/core-tests/async/parallel) |
 | `panic_fence.vr`   | **partial**  | [core-tests/async/panic_fence](https://github.com/verum-lang/verum/tree/main/core-tests/async/panic_fence) — the `panic_safe` factory, record-literal inners, `Ready(Ok)` round-trips over several element types, classification of a fence outcome into its tag, and sequential consumption of a list of fenced futures. One pin remains on in-place mutation of a generic record field through `&mut self`, which is what the fence's documented "inner is empty after Ready" invariant rests on. Coverage of the panicking arm waits on a panicking-future test bed. |
 | `semaphore.vr` | **permit lifecycle** (interpreter) | Queued acquisition, cancellation, permit return and closure are exercised against the standard library. [Semaphore lifecycle test](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/tests/semaphore_waiters.rs) |
 | `async_iterator.vr`| **complete** (protocol surface) | [core-tests/async/async_iterator](https://github.com/verum-lang/verum/tree/main/core-tests/async/async_iterator) — 4 unit + 3 property + 2 integration + 1 regression GREEN under interpreter. Pins: both protocols (`AsyncIterator`, `IntoAsyncIterator`) mount cleanly without archive-load panic; protocol-bound generic functions compile (`A: AsyncIterator`, `B: IntoAsyncIterator + Clone`); IntoAsyncIterator self-conversion blanket compiles via @inline-identity body; associated-type projection `B.IntoAsyncIter` resolves at function boundary; `List<A: AsyncIterator>` round-trip signature compiles. Stream→AsyncIterator blanket impl deferred behind upstream protocol-resolver projection-reduction work (each Stream-shaped type carries its own direct AsyncIterator impl in its owning module until the resolver lands). |
@@ -1060,17 +1060,28 @@ After the cooldown, each successful `is_call_allowed()` check reserves one trial
 
 ## Parallel helpers
 
-Data-parallel patterns, implemented in a portable way that the work-
-stealing runtime can pick up.
+The helpers consume a list in input order. `parallel_map` returns one value
+per input, `parallel_filter_map` keeps each `Some` payload, and
+`parallel_for_each` calls its visitor once per element. A mapper can return
+an owned value or a reference to an external argument that lives long enough.
+The interpreter supports a visitor that captures a `Shared<AtomicInt>` by
+value. It rejects a visitor that mutates a captured stack variable.
+
+`parallel_reduce` performs a left fold and returns `Maybe.None` for an
+empty list. These four helpers process their input sequentially for every
+worker count, including zero.
+
+`parallel_scan_exclusive` takes an associative operation and an initial
+value. Its first output is the initial value and each subsequent output
+includes the preceding inputs. An empty list produces an empty list.
+A nonempty length must be a power of two. Other lengths panic.
 
 ```verum
-parallel_map(items, worker_count, |x| f(x)) -> List<U>
-parallel_filter_map(items, worker_count, |x| maybe_transform(x)) -> List<U>
-parallel_for_each(items, worker_count, |x| side_effect(x))
-parallel_reduce(items, worker_count, |a, b| combine(a, b)) -> Maybe<T>
+let inputs: List<Int> = [3, 1, 4, 1];
+let doubled = parallel_map(inputs, 0, |n: Int| n * 2);
+let prefixes = parallel_scan_exclusive(doubled, 0, |a: Int, b: Int| a + b);
+assert(prefixes[3] == 16);
 ```
-
-`worker_count = 0` means "default to `num_cpus()`".
 
 ---
 
