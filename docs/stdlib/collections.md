@@ -269,6 +269,7 @@ For other element types, a foreign API also requires its own scalar or record en
 | `xs.pop_front() -> Maybe<T>` | Moves out the first element. An empty list returns `None`. |
 | `xs.append(&mut other)` | Moves all elements to the end in order. The emptied list keeps its capacity. |
 | `xs.split_off(at) -> List<T>` | Moves the suffix starting at `at` into a new list. |
+| `xs.extract_if(predicate) -> List<T>` | Moves matching elements into a new list. Both lists preserve their original order. If the predicate panics, the source list keeps all its elements. |
 | `xs.insert(index, value)` |  |
 | `xs.remove(index) -> T` |  |
 | `xs.swap_remove(index) -> T` | O(1); destroys order |
@@ -932,6 +933,28 @@ maximum as a `Maybe<T>`. On a nonempty heap, `PeekMut.replace(value)` consumes
 the guard and returns the old maximum directly. All three operations transfer
 ownership of the returned element and accept affine values that implement `Ord`.
 
+`BinaryHeap.from_list(items)` consumes the list and builds the heap in its
+existing allocation in linear time. `into_sorted_list()` returns the elements
+in ascending order in that allocation. These operations and
+`heap.extract_if(predicate)` move elements, including affine values.
+Extraction restores heap order for the retained elements. If the predicate
+panics, the heap keeps all its elements.
+
+`heap.top_k(k)` clones the largest elements in descending order.
+`heap.bottom_k(k)` clones the smallest in ascending order. Both return an
+empty list when `k <= 0` and include duplicates.
+
+```verum
+let items: List<Int> = [4, 1, 5, 2, 5, 3];
+let mut heap = BinaryHeap.from_list(items);
+let high = heap.top_k(3);
+assert_eq(high[0], 5);
+assert_eq(high[2], 4);
+let removed = heap.extract_if(|item: &Int| *item % 2 == 0);
+assert_eq(removed.len(), 2);
+assert_eq(heap.pop().unwrap(), 5);
+```
+
 ### Min-heap via wrapping
 
 For "min by custom key", wrap values in `Reverse<T>`:
@@ -948,21 +971,18 @@ let Reverse((k, v)) = h.pop().unwrap();  // (1, "one")
 | bounds | protocol | type | |
 |---|---|---|---|
 | `implement<T: Ord>` | `IntoIterator` | `BinaryHeap<T>` |  |
-| `implement<T: Ord + Eq>` | `Eq` | `BinaryHeap<T>` | sorts then compares |
+| `implement<T: Ord + Eq>` | `Eq` | `BinaryHeap<T>` | compares elements in priority order |
 | `implement<T: Ord + Clone>` | `Clone` | `BinaryHeap<T>` |  |
 | `implement<T: Ord>` | `Default` | `BinaryHeap<T>` |  |
 | `implement<T: Ord + Debug>` | `Debug` | `BinaryHeap<T>` |  |
 | `implement<T: Ord + Display>` | `Display` | `BinaryHeap<T>` |  |
-| `implement<T: Ord + Hash + Clone>` | `Hash` | `BinaryHeap<T>` | sorts then hashes |
+| `implement<T: Ord + Hash>` | `Hash` | `BinaryHeap<T>` | hashes elements in ascending order |
 | `implement<T: Ord>` | `FromIterator` | `BinaryHeap<T>` |  |
 | `implement<T: Ord>` | `Extend` | `BinaryHeap<T>` |  |
 
-`Eq` and `Hash` both **sort the contents before comparing/hashing**
-so the `a == b → hash(a) == hash(b)` invariant holds across distinct
-internal heap arrangements of the same multiset of elements.  Two
-heaps built from the same input list, even via different push orders,
-are interchangeable as keys in a `Map<BinaryHeap<T>, V>` or as
-elements of a `Set<BinaryHeap<T>>`.
+Equality and hashing rank the positions of the elements and leave the heaps
+intact. Heaps with the same elements and multiplicities compare equal and
+produce the same hash across different insertion orders.
 
 ---
 
