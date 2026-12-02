@@ -129,11 +129,12 @@ implement Database {
     public fn begin_tx_exclusive(&mut self) -> Result<SqliteTransaction, SqliteApiDbError>;
     public fn commit_tx(&mut self, tx: SqliteTransaction)   -> Result<(), SqliteApiDbError>;
     public fn rollback_tx(&mut self, tx: SqliteTransaction) -> Result<(), SqliteApiDbError>;
-    public fn with_transaction<R>(
-        &mut self,
-        body: fn(&mut Database) -> Result<R, DbError>,
-    ) -> Result<R, DbError>;
-    public fn with_transaction_immediate<R>(...) -> Result<R, DbError>;
+    public fn with_transaction<W: SqliteTransactionWork>(
+        self, work: W,
+    ) -> (Database, Result<W.Output, SqliteApiDbError>);
+    public fn with_transaction_immediate<W: SqliteTransactionWork>(
+        self, work: W,
+    ) -> (Database, Result<W.Output, SqliteApiDbError>);
 
     public fn close(self);                                        // affine consume
 }
@@ -169,22 +170,47 @@ Defence-in-depth: `commit_tx` checks the connection's tx-depth
 refuses to fire if a savepoint was left dangling — surfaces
 `DbMisuse(...)` rather than corrupting tx state.
 
-Recommended idiom — `with_transaction` callback combinator:
+### Scoped transactions
+
+`Database.with_transaction(work)` takes ownership of an open connection and returns it alongside the result. It starts a deferred transaction. `with_transaction_immediate(work)` starts an immediate transaction. If a transaction is already open, the caller receives the same connection and a `DbMisuse` error. The previously open transaction remains active.
+
+Implement `SqliteTransactionWork`, declare its associated `Output`, and implement `run(self, session: SqliteTransactionSession) -> Result<Self.Output, SqliteApiDbError>`. The result can carry owned data or a reference supplied by the caller that outlives the transaction.
+
+During `run`, `session.execute(&sql)` executes SQL on the original connection. `session.query_all(&sql)` reads owned rows, and `session.inspect(observer)` lends the database to a synchronous observer returning `Result<(), SqliteApiDbError>`. The enclosing operation owns transaction control. Issuing `BEGIN`, `COMMIT`, `ROLLBACK`, `SAVEPOINT` or `RELEASE` through `session.execute` returns `DbMisuse`.
+
+A transaction session closes before the connection is returned. A retained session returns `DbMisuse` on later use. An `Ok` result commits changed rows. A commit error is returned to the caller. An `Err` result rolls back row changes and preserves the error from the operation. Schema changes such as `CREATE TABLE` survive a rollback in the native connection's in-memory catalog.
+
+This callback creates a table and writes a payment. The caller uses the returned connection to read the committed amount of `41`.
 
 ```verum
-db.with_transaction(|d| {
-    d.execute(&"INSERT INTO accounts (id, balance) VALUES (1, 100)".into())?;
-    d.execute(&"UPDATE accounts SET balance = balance + 50 WHERE id = 1".into())?;
-    Ok(())
-})?;
-```
+mount core.base.result.Result;
+mount core.database.sqlite.native.l4_vdbe.register.Register;
+mount core.database.sqlite.native.l7_api.{
+    SqliteApiDbError, SqliteTransactionSession, SqliteTransactionWork, open_admin,
+};
 
-The body receives `&mut Database`; an ordinary `Ok` result triggers a
-commit attempt, while `Err` triggers a best-effort rollback. The helper
-returns a commit error, or the original body error even if rollback fails.
-The user never names a `Transaction` value. The implementation handles
-these `Result` branches; it does not install a panic or cancellation guard.
-A failed terminal operation requires connection recovery before reuse.
+const CREATE_PAYMENT: Text = "CREATE TABLE payment (amount INTEGER)";
+const READ_PAYMENT: Text = "SELECT amount FROM payment";
+
+type AddPayment is {};
+implement SqliteTransactionWork for AddPayment {
+    type Output = ();
+    fn run(self, session: SqliteTransactionSession) -> Result<(), SqliteApiDbError> {
+        session.execute(&CREATE_PAYMENT)?;
+        session.execute(&"INSERT INTO payment VALUES (41)")
+    }
+}
+
+fn payment_total() -> Result<Int, SqliteApiDbError> {
+    let db = open_admin()?;
+    let (mut committed, result) = db.with_transaction(AddPayment {});
+    result?;
+    let rows = committed.query_all(&READ_PAYMENT)?;
+    if rows.len() == 1 && rows[0].len() == 1 {
+        match rows[0][0] { Register.RInt(n) => Result.Ok(n), _ => Result.Ok(0) }
+    } else { Result.Ok(0) }
+}
+```
 
 ### Online backup
 
@@ -343,13 +369,7 @@ counts distinct signed row IDs.
 
 ### Spindle adapter façade
 
-`core.database.sqlite.SqliteConnection` is the cross-vendor
-adapter façade.  It forwards every L7 surface above
-(`begin_tx` / `commit_tx` / `with_transaction` / backup / hooks /
-`pragma_get_int` / blob) to the loom L7 entry points and translates
-the loom `DbError` into the unified `core.database.common.error.
-DbError` so handler code is portable across SQLite / Postgres /
-MySQL.
+`core.database.sqlite.SqliteConnection` adapts explicit transaction handles, backup, hooks, PRAGMAs and blob operations to `core.database.common.error.DbError`. Use `begin_tx`, `commit_tx` and `rollback_tx` on the adapter. Use `core.database.sqlite.native.l7_api.Database` for scoped transaction work.
 
 ### Connection pools and release
 

@@ -674,7 +674,7 @@ prepare-step-finalize cycle.
 | File | Purpose |
 |------|---------|
 | `database.vr` | `Database` aggregate; `open_memory_db`, `open_readonly`, `open_readwrite`, `open_admin`, `open_path*`; the high-level surface |
-| `transaction.vr` | Affine `Transaction` + `TxKind` + `with_transaction` callback combinator (spec database.md §5.5) |
+| `transaction.vr` | Affine `SqliteTransaction` handle and `TxKind`. The scoped `Database.with_transaction` operation and its session live in `database.vr`. |
 | `backup.vr` | Online backup — affine `BackupSession`, `backup_init_to_path` / `_step` / `_finish` / `_to_path_in_one_go` |
 | `hooks.vr` | `set_commit_hook` / `set_rollback_hook` / `set_update_hook` / `set_pre_update_hook` / `set_authorizer` / `set_busy_handler` / `set_progress_handler` / `set_trace_hook` plus `clear_*` / `has_*` |
 | `pragma_api.vr` | Typed `pragma_get` / `pragma_set` over `PragmaValue { PvNull \| PvInt \| PvText \| PvBool }`; shaped wrappers `pragma_get_int` / `_text` / `_bool` |
