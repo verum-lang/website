@@ -72,6 +72,17 @@ meta fn answer() -> TokenStream {
 }
 ```
 
+A compiler-provided expression, type, item or pattern can emit its tokens through `ToTokens`. The input keeps its original token order and source positions. A transformed node emits its current syntax. Use `core.meta.contexts.Type` for a type-syntax parameter. Bare `Type` denotes a universe.
+
+```verum
+mount core.meta.contexts.{AstAccess, MetaExpr, ToTokens};
+mount core.meta.token.TokenStream;
+
+public meta fn expression(node: &MetaExpr) -> TokenStream using AstAccess {
+    node.to_tokens()
+}
+```
+
 ### `$var` — shorthand for `${var}` on identifiers
 
 A convenience form. These two lines are equivalent:
