@@ -70,6 +70,30 @@ same values into a hasher. Generic functions can require these protocols.
 `SlsaProvenance` implement `PartialEq`. They use JSON value equality
 for annotations and build parameters.
 
+## TUF role signatures
+
+`core.security.tuf.role_verify.verify_role_signatures` checks the canonical
+bytes of the envelope's `signed` member against a `RoleDef` and a trusted
+key map. Each authorized key identifier counts once after a successful
+verification. Repeated signatures and keys outside the role do not increase
+the count. `RoleDef.new(keyids, threshold)` returns `Maybe.None` for a
+threshold below one. When a role falls short, `InsufficientSignatures`
+reports the verified count and the required threshold.
+
+The Verum TUF profile uses RFC 8785 JSON Canonicalization Scheme (JCS).
+For RSA, the key's `public` value contains a PEM `PUBLIC KEY`
+(SubjectPublicKeyInfo), the modulus has at least 2048 bits and the signature
+is hexadecimal. Supported schemes are `rsassa-pkcs1v15-sha256` and
+`rsassa-pss-sha256`. PSS uses SHA-256 for MGF1 and a 32-byte salt.
+`verify_one_signature` returns `UnavailableVerifier` for Ed25519 and P-256.
+
+The lower-level `core.security.sig.rsa` functions verify PKCS#1 v1.5 and
+PSS with SHA-256, SHA-384 or SHA-512. `verify_pkcs1_v15` and `verify_pss`
+take message bytes. Their `_prehashed` counterparts take a digest of the
+selected hash's exact length. Both PSS functions take an explicit salt length.
+[Role verification](https://github.com/verum-lang/verum/blob/main/core/security/tuf/role_verify.vr)
+and [RSA verification](https://github.com/verum-lang/verum/blob/main/core/security/sig/rsa.vr).
+
 ## Local TUF repositories
 
 `TufKey` compares its key type, scheme and JSON key material through
