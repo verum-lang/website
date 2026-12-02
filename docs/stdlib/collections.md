@@ -940,6 +940,10 @@ in ascending order in that allocation. These operations and
 Extraction restores heap order for the retained elements. If the predicate
 panics, the heap keeps all its elements.
 
+`heap.iter()` visits elements in heap order. The first call to `next()` on a
+nonempty max-heap yields a reference to its largest element. The reference
+borrows the heap and can outlive the local cursor that produced it.
+
 `heap.top_k(k)` clones the largest elements in descending order.
 `heap.bottom_k(k)` clones the smallest in ascending order. Both return an
 empty list when `k <= 0` and include duplicates.
