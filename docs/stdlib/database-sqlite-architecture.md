@@ -427,9 +427,28 @@ which rows qualify before the limit applies.
 
 `standard_pipeline()` returns a `List<PlanPass>`. The `PlanPass` variants
 name each built-in rewrite, and `PlanPass.Custom` accepts a synchronous
-`PlanPassFn`. Callers can also supply a `List<PlanPassFn>` to
-`run_plan_passes`. Each pass takes the current `PlanNode` and returns the
-next plan together with its edit count.
+`PlanPassFn`. The two standard implementations of `PlanPassSequence`
+accept a `List<PlanPass>` or a `List<PlanPassFn>`. Each pass consumes the
+current `PlanNode` and returns the next plan with its edit count.
+
+For a function list, give the callback its `PlanPassFn` type before
+constructing the list. This pass reports seven edits on every call, so the
+two-sweep limit gives fourteen reported edits.
+
+```verum
+mount core.collections.list.List;
+mount core.database.sqlite.native.l5_sql.{PlanNode, PlanPassFn, run_plan_passes};
+
+fn count_edit(plan: PlanNode) -> (PlanNode, Int) { (plan, 7) }
+
+fn main() {
+    let callback: PlanPassFn = count_edit;
+    let passes: List<PlanPassFn> = List.from([callback]);
+    let (plan, report) = run_plan_passes(PlanNode.PnNoop, passes, 2);
+    assert(plan is PlanNode.PnNoop);
+    assert(report.total_edits + 0 == 14);
+}
+```
 
 When matching `Expr.ELit(SqlLiteral.LInt(value))` through a shared reference,
 `value` refers to the integer payload. Use `*value` to read it. For example,
