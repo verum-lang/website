@@ -172,8 +172,23 @@ O(1). Inserting in the middle takes O(n) because later elements move.
 | `List.new()` | An empty list. A surrounding `List<T>` annotation can supply the element type. |
 | `List.with_capacity(n)` | An empty list with space for the requested elements. Allocation failure raises a panic. |
 | `List<T>.try_with_capacity(n)` | A `Result<List<T>, AllocError>`. A negative capacity yields `AllocError.CapacityOverflow`. |
-| `List.from(array)` | Clones the elements of a fixed-size array into a list. |
+| `List.from(array)` | Transfers the elements of an owned array into a list in source order. |
 | `List.from_slice(slice)` | Clones the elements of a borrowed slice into a list. |
+
+An array containing affine values is consumed by `List.from`. Use
+`List.from_slice(&values[..])` to clone elements and keep the original array.
+A list can also carry independent exclusive references to their original values.
+
+```verum
+fn update(first: &mut Int, second: &mut Int) {
+    let loans: List<&mut Int> = List.from([first, second]);
+    let mut increment: Int = 5;
+    for target in loans {
+        *target += increment;
+        increment += 3;
+    }
+}
+```
 
 A successful reservation leaves the length unchanged. If a list stores
 references, growing its buffer preserves their referents. A borrow of an
