@@ -741,13 +741,15 @@ panic(msg: Text) -> !
 abort() -> !                          // immediate; no unwinding
 debug_assert(cond, msg)
 unreachable_unchecked(msg) -> !
-panic_impl(info: &PanicInfo) -> !
+panic_impl(message: Text, file: Text, line: Int, column: Int) -> Never
 
-catch_unwind<T, F>(f: F) -> Result<T, PanicInfo>
+catch_unwind<T>(f: fn() -> T) -> Result<T, IntrinsicPanicInfo>
 
 random_float() -> Float               // OS RNG
 random_u64() -> UInt64
 ```
+
+`core.intrinsics.control.catch_unwind` runs a synchronous callback and returns its value in `Result.Ok`. If it catches a panic, the error is an `IntrinsicPanicInfo`. Call `message()` to borrow its text and `location()` to obtain an optional borrowed `IntrinsicSourceLocation`. Read the site with `file()`, `line()`, `column()` and `offset()`. The `panic_impl` entry supplies the file, line and column and records a zero offset. [Panic payload tests](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/tests/catch_unwind_payload.rs)
 
 ### Conformance status — control ✅ value surface (both tiers)
 
@@ -776,10 +778,7 @@ mis-tagged (boxed) representation — correct for compare/print/assign but
 **arithmetic on the result yields garbage** (`acc + expect(i*i, 0)`); the
 non-generic `likely` / `unlikely` are unaffected.
 
-**Not value-tested:** the diverging `Never`-typed intrinsics (`trap`,
-`unreachable`, `panic`, `abort`, `unreachable_unchecked`, `panic_impl`) and the
-`catch_unwind` / `prefetch_*` surfaces (raw-pointer + unwinding harness) — see
-`core-tests/intrinsics/control/audit.md`.
+Panic-payload tests cover normal callback completion and recovery of a located panic in the interpreter, including execution from serialized bytecode. The control conformance suite lists the remaining coverage for diverging and prefetch operations. [Control conformance audit](https://github.com/verum-lang/verum/blob/main/core-tests/intrinsics/control/audit.md)
 
 ---
 
