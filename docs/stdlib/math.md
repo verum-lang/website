@@ -360,6 +360,30 @@ place. Both swaps also support elements without a clone implementation.
 For a matrix with `m` rows and `n` columns, a transposed multiplication reads
 `m` input elements and updates `n` output elements. A shape mismatch panics.
 
+`gemm` computes `C = α op(A) op(B) + β C`. The two transpose flags
+independently select the original matrix, its transpose or its complex
+conjugate transpose. The inner dimensions must agree, and `C` must have
+the resulting row and column counts. With an empty inner dimension, the
+operation scales `C` by `β`.
+
+`trsm` overwrites `B` with the solution of `op(A) X = α B` on the left
+or `X op(A) = α B` on the right. The triangle flag describes the stored
+square matrix `A` before transposition. `DiagonalType.Unit` treats its
+diagonal as ones.
+
+`syrk` updates the selected triangle of a square output with
+`α A Aᵀ + β C` or `α Aᵀ A + β C`. The opposite triangle keeps its
+original entries. This symmetric product uses ordinary transpose even when
+the caller supplies `Transpose.ConjTrans`.
+
+```verum
+let a = Matrix.from_data([1.0, 2.0, 3.0, 4.0], 2, 2);
+let mut c = Matrix.from_data([1.0, 2.0, 77.0, 4.0], 2, 2);
+syrk(TriangularType.Upper, Transpose.NoTrans, 1.0, &a, 2.0, &mut c);
+assert(c.get(0, 0) == 7.0 && c.get(0, 1) == 15.0);
+assert(c.get(1, 0) == 77.0 && c.get(1, 1) == 33.0);
+```
+
 `Vector<T>` and `Matrix<T>` have runtime dimensions. `StaticVector<T, N>`
 and `StaticMatrix<T, M, N>` carry their positive dimensions as `meta USize`
 parameters. `StaticMatrix.from_rows` takes exactly `M` rows of `N` elements.
@@ -390,9 +414,9 @@ ger(alpha, x, y, A)                       // A := α x yᵀ + A
 syr(alpha, x, A)                           // symmetric rank-1
 
 // Level 3 (matrix-matrix)
-gemm(alpha, A, B, beta, C)               // C := α A B + β C
-trsm(upper, alpha, A, B)                  // triangular solve
-syrk(alpha, A, beta, C)                   // symmetric rank-k
+gemm(trans_a, trans_b, alpha, A, B, beta, C)
+trsm(side, uplo, trans_a, diag, alpha, A, B)
+syrk(uplo, trans, alpha, A, beta, C)
 
 // Decompositions
 lu(A) -> LUDecomposition<T>
