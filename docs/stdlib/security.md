@@ -100,9 +100,12 @@ and [RSA verification](https://github.com/verum-lang/verum/blob/main/core/securi
 `PartialEq`.
 
 `core.security.tuf.repository.LocalRepository` reads metadata and targets through
-`core.io.file.read_async`. Metadata paths follow the role, version and
-`consistent_snapshot` setting. The methods preserve the returned bytes and
-apply the declared metadata or target size limit.
+`core.io.file.read_async`. A request for root version 2 reads
+`metadata/2.root.json` in either snapshot mode. Timestamp always uses
+`metadata/timestamp.json`. In consistent-snapshot mode, a requested version
+also prefixes the names of snapshot, targets and delegated metadata.
+`compose_metadata_url` follows the same naming rules for HTTP repositories.
+Both transports apply the size limit for the requested role or target.
 
 An operating-system `NotFound` error becomes `RepoError.NotFound` for metadata
 or `RepoError.TargetNotFound` for a target. Other file errors remain
@@ -129,9 +132,11 @@ uses the verified metadata already present in the state. Repository
 implementations can return `RepoError.NotFound { role, version }` for a
 missing metadata revision.
 
-For consistent snapshots, `compose_target_url` adds the hash prefix to the
-last component of the target path. Directory names and Unicode filenames are
-preserved. With no prefix, the target keeps its original name.
+For a consistent snapshot, both `LocalRepository.fetch_target` and
+`compose_target_url` prepend the supplied hash to the target's basename.
+For example, the logical path `bin/café` becomes `bin/<hash>.café`. With
+consistent snapshots disabled or with no supplied hash, the path stays
+`bin/café`.
 
 `repo_cache_insert` stores a byte list and its insertion time.
 `repo_cache_lookup` returns an independent copy while the entry is within its
