@@ -420,10 +420,10 @@ been dropped, `send(value)` returns the unsent value in `Err(value)`.
 
 ```verum
 broadcast_channel<T>(capacity) -> (BroadcastSender<T>, BroadcastReceiver<T>)
-broadcast_channel_with<T>(capacity, policy) -> (Sender, Receiver)
+broadcast_channel_with<T>(capacity, policy) -> (BroadcastSender<T>, BroadcastReceiver<T>)
 
 // Sender
-tx.send(value) -> Result<Int, SendError<T>>               // returns listener count
+tx.send(value) -> Result<Int, BroadcastSendError<T>>      // returns listener count
 tx.clone() -> BroadcastSender<T>                           // multi-producer
 tx.subscribe() -> BroadcastReceiver<T>                     // new receiver starting now
 tx.receiver_count() -> Int
@@ -433,7 +433,7 @@ tx.close()
 
 // Receiver — implements Future AND Stream
 rx.recv() -> BroadcastRecv<T>                              // awaitable future
-rx.recv_cancellable(&token) -> Result<Result<T, RecvError>, CancellationError>
+rx.recv_cancellable(&token) -> Result<Result<T, BroadcastRecvError>, CancellationError>
 rx.try_recv() -> TryRecvResult<T>                          // Value/Empty/Closed/Lagged
 rx.len() -> Int
 rx.is_empty() -> Bool
@@ -441,21 +441,29 @@ rx.is_empty() -> Bool
 
 ### Lag policies — `LagPolicy`
 
-Controls behavior when a receiver falls behind the ring capacity:
+A receiver applies its lag policy when it next polls or calls `try_recv()` after the ring has overwritten an unread message.
 
 | Variant | Semantics |
 |---|---|
-| `LagTolerant` (default) | Return `RecvError.Lagged(n)`; advance to oldest available message. |
+| `LagTolerant` (default) | Return `BroadcastRecvError.Lagged(n)`; advance to oldest available message. |
 | `DropOldest` | Advance silently; never return `Lagged`. Senders never block. |
-| `DropSlowReceiver` | Unsubscribe the slow receiver entirely. For strict keep-up SLAs. |
+| `DropSlowReceiver` | Close that subscription and decrement the active receiver count once. Further receives return `Closed`. |
 
-Broadcast receivers observe every value **sent after subscription**;
-they do not see historic values.
+Each endpoint is affine. Assigning it to a new binding transfers the handle.
+Call `tx.clone()` for a second producer and `tx.subscribe()` for a receiver
+with its own cursor. A new receiver starts at the current publication position.
 
-`BroadcastReceiver<T>` implements both `Future<Output = Result<T, RecvError>>`
-(direct `.await`) and `Stream<Item = Result<T, RecvError>>` (for-await loops
-and combinators). Sender and receiver counts are maintained atomically;
-last-sender-drop closes the channel and wakes all receivers.
+Each receive takes a typed copy of the published value. `Text` readers own
+their text, and copies of `Shared<T>` retain the same allocation. To fan out
+access to an affine object, publish a `Shared<T>` handle to it. Reading an
+unwrapped affine value from a broadcast channel fails the ownership check.
+
+`BroadcastReceiver<T>` implements both `Future<Output = Result<T, BroadcastRecvError>>`
+(direct `.await`) and `Stream<Item = Result<T, BroadcastRecvError>>` (for-await loops
+and combinators). Dropping the last sender closes the channel and wakes pending
+receivers. Each receiver can drain its remaining values before it observes
+`Closed`. Wakers run after the channel releases its publication and registration
+locks.
 
 ---
 
