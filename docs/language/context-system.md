@@ -123,12 +123,33 @@ uses the accessible methods of the concrete provider. The compiler checks
 every required method against that provider's type arguments, receiver
 permissions, parameter and result types, and declared dependencies.
 
-:::caution Calling a plain context in the interpreter
-A call through a plain context supplied by inherent methods can fail with
-`no implementation of declared protocol member` when the interpreter
-dispatches the first operation. The context protocol and explicit
-implementations in the example above execute on the interpreter.
-:::
+Calls through a context alias use the methods selected at `provide`. In this
+example, `lookup()` returns `12` before the inner block, `22` inside it and
+`12` again after it. `scoped_reads()` returns `46`.
+
+```verum
+context Storage { fn read(key: Int) -> Int; }
+
+type Memory is { offset: Int };
+implement Memory {
+    fn read(&self, key: Int) -> Int { self.offset + key }
+}
+
+fn lookup() -> Int using [Storage as backend] { backend.read(2) }
+
+fn scoped_reads() -> Int {
+    provide Storage = Memory { offset: 10 };
+    let first = lookup();
+    let mut second = 0;
+    provide Storage = Memory { offset: 20 } in { second = lookup(); }
+    first + second + lookup()
+}
+```
+
+A provider may be a concrete instantiation of a generic type. A method that
+introduces its own type parameter, such as `echo<T>(value: T) -> T`, can
+pass source checking and fail bytecode validation when installed in a plain
+context.
 
 Providers have lexical scope. `provide Context = value;` lasts until the
 end of the enclosing block; `provide Context = value in { ... }` lasts
