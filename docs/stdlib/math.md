@@ -625,6 +625,27 @@ five coordinates retain `7.25`. The CPU factories `eye`, `arange` and
 `linspace` expose the shape and element type of their computed storage.
 For example, `eye(2)` has shape `[2, 2]`, with ones on its diagonal.
 
+### Reductions and classification
+
+In VBC, `core.math.simple.sum`, `mean`, `min` and `max` reduce the whole
+tensor to a scalar. `sum_dim` and `mean_dim` remove the selected axis and
+keep the remaining axes in order. A negative axis counts from the end.
+For a tensor containing the integers from 0 through 23 in shape
+`[2, 3, 4]`, the sum along axis 1 has shape `[2, 4]` and its element
+at `[1, 2]` is 54. `core.math.tensor.sum_keepdim` preserves that axis
+with length one. An axis outside the tensor's rank raises an error.
+On the macOS native backend, an axis reduction on shape `[2, 3]` can
+produce a one-element tensor where three column sums are required.
+
+`core.math.tensor.accuracy` counts equal elements in tensors of the same
+shape. `top_k_accuracy` accepts scores of shape `[rows, classes]` and
+one class index per row, which can come from `argmax_axis`. When scores
+tie, the lower class index ranks first. Class indices must be in range,
+and `k` must be between one and the number of classes. For signed scores
+and labels, `true_positives`, `false_positives` and `false_negatives`
+use values greater than zero as the positive class.
+
+
 
 ---
 
