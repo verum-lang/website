@@ -416,6 +416,27 @@ codegen**.
 | `compile.vr` | Top-level pipeline driver — `compile(sql) → Result<Program, CompileError>` |
 | `mod.vr` | Public re-exports |
 
+`run_plan_passes(plan, standard_pipeline(), max_iter)` runs the four built-in
+rewrites on an owned `PlanNode`. It returns the resulting plan and a
+`PlanPassReport`. The report counts completed sweeps (`iterations`), individual
+pass calls (`passes_run`) and reported edits (`total_edits`). A sweep with
+zero edits ends the run. The limit defaults to eight sweeps when `max_iter`
+is zero or negative. For example, two adjacent `DISTINCT` nodes with the same
+row width become one. A `LIMIT` above `DISTINCT` stays above it, preserving
+which rows qualify before the limit applies.
+
+`standard_pipeline()` returns a `List<PlanPass>`. The `PlanPass` variants
+name each built-in rewrite, and `PlanPass.Custom` accepts a synchronous
+`PlanPassFn`. Callers can also supply a `List<PlanPassFn>` to
+`run_plan_passes`. Each pass takes the current `PlanNode` and returns the
+next plan together with its edit count.
+
+When matching `Expr.ELit(SqlLiteral.LInt(value))` through a shared reference,
+`value` refers to the integer payload. Use `*value` to read it. For example,
+a plan with rows `3` and `8` retains `8` in the second row after redundant
+`DISTINCT` elimination. On native macOS, using the reference directly in
+arithmetic such as `value + 0` can produce an incorrect result.
+
 The `planner_cost` API accepts observations for individual columns. Create
 a `TableStats` with `table_stats_default(table_name, row_count)`, then call
 `record_column_distribution(column_name, distinct, null_rows)`. Both counts
