@@ -410,6 +410,10 @@ Each retry draws a delay between zero and the current exponential ceiling. `poli
 
 `Database<P, C>` keeps a shared pool of type `P`. Its marker `C` selects the adapter methods a handler can call. The adapter borrows the underlying pool for checkout. Applications can inspect the marker through `capability_name()` and the runtime flags through `capabilities().has(flag)`.
 
+Use `SqliteConnection.query_all(&sql)` to read every row in result order. `query_first(&sql)` stops after the first row and returns an empty list when the query produces none. Both methods accept a shared connection reference. They read SELECT results and catalog PRAGMAs. A write submitted through either query method returns SQLSTATE `25006`. Use `SqliteConnection.execute` for changes.
+
+For a pooled `Database<SqlitePool, C>`, mount `core.database.sqlite.SqliteReadDatabase`. Its `query_rows` and `query_first` methods require `C: CanRead`. A successful empty query returns an empty list from `query_rows` and `Maybe.None` from `query_first`. Source checking of the SQLite pool constructor reports an unresolved synchronous property for `SqliteConfig.open_for_pool`. [SQLite connection](https://github.com/verum-lang/verum/blob/main/core/database/sqlite/connection.vr) · [Pooled SQLite queries](https://github.com/verum-lang/verum/blob/main/core/database/sqlite/typed_database.vr)
+
 An admin handle can narrow to read/write/transaction or read-only access. It can also explicitly delegate COPY. The resulting `DbCopy` handle carries READ, WRITE and COPY. It can narrow to `DbRead`. A PostgreSQL notification handle carries READ and NOTIFY. Create one from a pool using `notify_database_from_pool`. The database server enforces the privileges of the authenticated role for the SQL text sent by a method. [Database handle](https://github.com/verum-lang/verum/blob/main/core/database/common/db_handle.vr) · [Capability markers](https://github.com/verum-lang/verum/blob/main/core/database/common/capability.vr)
 
 ### Catalog snapshots
