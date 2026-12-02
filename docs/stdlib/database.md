@@ -665,6 +665,9 @@ fall back rather than crash mid-query.
 
 `PreparedStatement.sql_text()` borrows the original SQL from the compiled
 program. It preserves whitespace and comments across statement resets.
+SQLite resolves each table name against the connection's catalog when it
+prepares a statement. Reads, inserts, updates and deletes address the rows of
+that table. A compound query can read several tables on the same connection.
 Each prepared statement reads a snapshot of the in-memory rows for its table
 roots. Closing or reopening a cursor preserves the statement's changes.
 After a manual writer reaches `StepResult.Done`, pass the statement to
