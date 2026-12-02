@@ -204,38 +204,33 @@ A successful acquisition returns a guard. A poisoned acquisition returns an erro
 
 ## `Once` — one-time initialisation
 
-```verum
-static INIT: Once = Once.new();
-INIT.call_once(|| setup_global_state());
-```
+`Once.call_once(f)` runs one synchronous initializer. A caller that arrives during initialization waits for it to finish. A caller that sees a completed `Once` returns immediately. `state()` reports `OnceState.New`, `InProgress`, `Done` or `Poisoned`.
 
-`OnceState` (New / InProgress / Done / Poisoned) inspects why a call
-short-circuited. Implements `name()` + `Display` + `Debug` + `Eq`.
+If the initializer panics, the caller receives the panic and a later `call_once` reports that the cell is poisoned. `call_once_force` can claim a poisoned cell and run a recovery initializer. `try_call_once` also accepts an initializer that returns `Result`. Returning `Err(e)` passes the error back to the caller and makes the cell available for another attempt.
+
+`OnceLock<T>` stores the value produced by the winning initializer. `get()` returns `Maybe<&T>`. Use `get_or_init(f)` to borrow the stored value or initialize it first. The borrow must end before `take(&mut self)` moves the value out and makes the slot available again.
 
 ```verum
-assert_eq(once.state(), OnceState.Done);
+mount core.sync.once.OnceLock;
+
+fn read_limit() -> Int { 64 }
+
+fn probe_limit() -> Int {
+    let mut limit: OnceLock<Int> = OnceLock.new();
+    {
+        let value: &Int = limit.get_or_init(read_limit);
+        if *value != 64 { return 0; }
+    }
+    match limit.take() {
+        Maybe.Some(64) => 1,
+        _ => 0,
+    }
+}
 ```
 
-`OnceLock<T>` is the typed variant — get-or-init container with
-single-shot publication:
+`set(value)` returns `Ok(())` when it installs the value. `try_get_or_set(value)` returns `Ok(&T)` to the winning caller. Both return the caller's supplied value in `Err(value)` if the slot is already initialized. `get_or_try_init(f)` leaves the slot available when the initializer returns an error. After an initializer panics, exclusive `take()` clears the poison.
 
-```verum
-let cfg = CONFIG.get_or_init(|| load_config());
-```
-
-**Known limitation:** native initialization can
-publish the expected value once while borrowed access through later
-wrapper calls fails. This occurs on the `root_supervisor()` accessor
-path; verify the returned reference's use, not just the initializer's
-result or invocation count. See [runtime coverage](./runtime.md#submodule-status-overview).
-
-### `OnceGuard.drop` soundness fix
-
-`OnceGuard.drop` uses CAS-based poisoning to avoid overwriting a
-successful `COMPLETE` with `POISONED` in a panic-during-publication race
-window. Pinned in the source-side doc-comment at
-`core/sync/once.vr:50-72`; LOCKed at the L2-spec level once the
-multi-threaded harness lands.
+Native compilation can reject calls through a generic initializer, and a native wrapper can fail when it reads the published reference. [Runtime coverage](./runtime.md#submodule-status-overview)
 
 ---
 
