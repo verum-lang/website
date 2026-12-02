@@ -834,6 +834,10 @@ passed to `add_example` use `core.encoding.json.JsonValue`.
 rejects duplicate object keys and propagates the result type’s conversion
 error. A syntax error carries its byte offset in the response.
 
+`FunctionCall.parse_arguments<T>()` reads one complete JSON document from the call. Implement `TryFrom<JsonValue, Error = AgentParseError>` on `T` to validate the decoded arguments. Trailing text, Markdown fences, and values rejected by the conversion return an error.
+
+`PromptTemplate<Params>` uses the text values supplied by `Params.to_map()`. For a template such as `é {name}, {name}`, rendering with the name `Ada` produces `é Ada, Ada`. Rendering preserves unknown placeholders and braces inside replacement values. Use `validate(&params)` to check that each placeholder has a supplied value.
+
 `Agent.think(&mut self, observation: Text)` returns a `Text` response.
 `Agent.act(&mut self, action: Text)` returns `Result<Value, Error>`.
 Both methods receive an owned request, which a stateful agent can save
