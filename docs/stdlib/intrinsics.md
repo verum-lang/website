@@ -539,10 +539,15 @@ uninit<T>() -> MaybeUninit<T>
 zeroed<T>() -> MaybeUninit<T>
 maybe_uninit_is_init<T>(m: &MaybeUninit<T>) -> Bool
 
-// Volatile
-volatile_load<T>(p: *const T) -> T
-volatile_store<T>(p: *mut T, v: T)
-volatile_copy<T>(dst, src, count)                  volatile_set<T>(dst, v, count)
+// Single-register operations from core.intrinsics.lowlevel.mmio
+volatile_load<T: Copy>(ptr: *volatile T) -> T
+volatile_store<T: Copy>(ptr: *volatile mut T, value: T)
+volatile_load_acquire<T: Copy>(ptr: *volatile T) -> T
+volatile_store_release<T: Copy>(ptr: *volatile mut T, value: T)
+
+// Block operations from core.intrinsics.memory
+volatile_copy<T>(src: *const T, dst: *mut T, count: USize)
+volatile_set<T>(dst: *mut T, val: T, count: USize)
 
 // Reference conversion
 ptr_to_ref<T>(p: *const T) -> &T                   // UB if null

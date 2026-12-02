@@ -1093,19 +1093,23 @@ type MemoryFlags  is (UInt32);          // READ | WRITE | EXEC | DMA
 implement MemoryRegion { fn contains(&self, addr: USize) -> Bool; }
 
 // From core.intrinsics.lowlevel.mmio, re-exported here.
-fn volatile_load<T>(ptr: *volatile T) -> T;
-fn volatile_store<T>(ptr: *volatile mut T, value: T);
-fn volatile_load_acquire<T>(ptr: *volatile T) -> T;
-fn volatile_store_release<T>(ptr: *volatile mut T, value: T);
+fn volatile_load<T: Copy>(ptr: *volatile T) -> T;
+fn volatile_store<T: Copy>(ptr: *volatile mut T, value: T);
+fn volatile_load_acquire<T: Copy>(ptr: *volatile T) -> T;
+fn volatile_store_release<T: Copy>(ptr: *volatile mut T, value: T);
 
-fn dmb();                                        // data memory barrier
-fn compiler_barrier();                           // reorder fence only
+fn barrier(kind: BarrierKind);
+fn dmb();
+fn compiler_barrier();
+fn dsb();
+fn isb();
 ```
 
-There is no `Register`, no `barrier(order)`, no `dsb` and no `isb`, and
-`MemoryOrdering` is not a type in this module — acquire/release
-ordering is chosen by picking the `_acquire` / `_release` accessor. The
-volatile intrinsics take a `*volatile` pointer, not a bare address.
+Use `volatile_load_acquire` when later memory operations must follow the
+register read. Use `volatile_store_release` when earlier operations must
+precede the register write. `core.sys.mmio` also exports `BarrierKind`
+for calls to `barrier`. The current host implementation of `barrier`
+has an empty body.
 
 ### Interrupts
 
