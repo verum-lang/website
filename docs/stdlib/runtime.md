@@ -57,7 +57,7 @@ for the full open-defects list + deferred-action ranking.
 | `runtime.pool` | partial | submit and join run; retrieving a value through a handle is being filled in |
 | `runtime.thread` | partial | pthread creation, join and detach refuse in the interpreter; native execution requires its own validation |
 | `runtime.config` | partial | two display paths pending |
-| `runtime.stack_alloc` | regression-only | allocators available; methods on a const-generic `implement` block do not resolve |
+| `runtime.stack_alloc` | partial | Stack, arena and pool allocations run in source-compiled and saved VBC; archive lookup for const-generic methods has a separate limitation. |
 | `runtime.recovery` | partial | a foreign `Drop` implementation on a scope guard is not run |
 | `runtime.spawn` | partial | a constructor chain can leak an unresolved stub |
 | `runtime.task_queue` | complete (interp) | — |
@@ -668,9 +668,33 @@ implement<const SIZE: Int> StackAllocator<SIZE> {
 }
 ```
 
-**Known gap:** methods of `implement<const N>` blocks are currently
-unresolvable on archive-loaded types (CONST-GENERIC-IMPL-METHODS-1) —
-the conformance suites are written and pinned on that task.
+The three allocators implement `core.mem.allocator.Alloc`. Stack allocations align the returned address within the backing buffer. An arena moves to a later chunk when the requested size and alignment cannot fit in the current one. A pool tracks its free blocks separately from their contents, including blocks smaller than a machine word. An oversized or exhausted request preserves live allocations. Reallocation preserves the initialized prefix that fits the new size.
+
+This pool has room for one block. The second allocation reports exhaustion, and the byte in the first block stays readable until it is freed.
+
+```verum
+mount core.runtime.stack_alloc.PoolAllocator;
+mount core.mem.allocator.{Alloc, AllocError, Layout};
+
+fn reserve_byte<A: Alloc>(store: &mut A) -> Result<*mut Byte, AllocError> {
+    store.alloc(Layout.from_size_align(1, 1))
+}
+
+fn pooled_byte() -> Bool {
+    let mut pool = PoolAllocator<4, 1>.new();
+    let byte = match reserve_byte(&mut pool) {
+        Result.Ok(ptr) => ptr,
+        Result.Err(_) => return false,
+    };
+    unsafe { *byte = 37; }
+    let full = pool.alloc_block() is Result.Err;
+    let retained = unsafe { *byte } == 37;
+    pool.free_block(byte);
+    full && retained && pool.available() == 1
+}
+```
+
+The concrete types and calls through `Alloc` work in source-compiled and saved VBC. Loading a const-generic method through the standard-library archive still has a separate method-lookup limitation.
 
 ```verum
 public type Arena is { /* stack-backed */ };
