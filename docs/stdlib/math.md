@@ -858,9 +858,12 @@ type checking. Concrete rule types preserve their ownership information.
 
 The result is a pair containing the emitted `List<U32>` and its length. At the first disagreement, the list ends with the target's correction. If all proposals match, the list includes one additional target token. A budget of zero calls the target once and returns one token.
 
+`ContinuousBatcher.new(model, max_batch_size)` accepts a positive batch size. Submit token IDs and a generation budget with `add_request` and keep the returned request ID. Each `step()` admits queued requests in arrival order, makes one model call for the active requests that need tokens, and returns completed `(id, tokens)` pairs. A request completes at its token budget or on EOS (token ID 2). A zero-budget request returns an empty list. A positive budget requires a nonempty prefix.
+
+The model receives a right-padded CPU tensor shaped `[batch, time]` and returns logits shaped `[batch, time, vocabulary]`. The scheduler takes each prediction at the final token of that request. A step containing only zero-budget requests skips the model call.
+
 ```verum
 type KVCache is { ... };                       PagedKVCache.new(num_blocks, block_size, num_heads, head_dim)
-type ContinuousBatcher is { ... };
 
 LLMAgent.new(model, tokenizer, system_prompt)
 ReActAgent.new(model, tokenizer)
