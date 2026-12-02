@@ -717,60 +717,42 @@ has no generator for that protocol.
 
 ## Layer 7 — Neural networks
 
+Choose a forward contract by the dependencies the layer needs. `Module<In, Out>` has a context-free `forward(&self, input: In) -> Out`. `StochasticModule<In, Out>` declares `using [Random, ComputeDevice]` on the same operation. Import `Random` from `core.context.random` and `ComputeDevice` from `core.math.gpu`. Both protocols expose `parameters()` and `parameters_mut()` for borrowing the tensor weights.
+
 ```verum
-type Module is protocol { ... };
-type Trainable is protocol { ... };
-// Not generic, and it carries the autograd flag: a Parameter IS a
-// float tensor plus its gradient plus whether one is wanted.
-type Parameter is {
-    data: DynTensor<Float>,
-    grad: Maybe<DynTensor<Float>>,
-    requires_grad: Bool,
-};
-Parameter.new(shape: &[USize]) -> Parameter        // zeros, requires_grad
-
-// Layers
-Linear.new(in_features, out_features, use_bias: Bool) -> Linear
-Embedding.new(vocab, dim) -> Embedding
-Conv2d.new(in_channels, out_channels, kernel_size: (USize, USize))
-// no stride / padding parameters — both are fixed
-LayerNorm.new(shape)       RMSNorm.new(shape)        BatchNorm.new(features)
-
-// Activations
-relu / gelu / silu / sigmoid / softmax / softplus / tanh
-
-// Dropout
-Dropout.new(p)
-
-// Attention
-MultiHeadAttention.new(embed_dim, num_heads, dropout)
-FeedForward.new(dim, hidden_dim, dropout_p, activation: Activation)
-TransformerBlock.new(embed_dim, num_heads, hidden_dim, dropout)
-RoPE.new(dim, max_positions)
-
-// Optimisers
-type Optimizer is protocol {
-    fn step(&mut self, params: &mut List<&mut Parameter>);
-    fn zero_grad(&mut self, params: &mut List<&mut Parameter>);
-    fn lr(&self) -> Float;
-    fn set_lr(&mut self, lr: Float);
+fn predict<M: Module<Int, Int>>(layer: &M, input: Int) -> Int {
+    layer.forward(input)
 }
-// The optimisers do NOT take the parameter list; they are handed it
-// per step. SGD.simple(lr) fills momentum and weight_decay with 0.
-SGD.new(lr, momentum, weight_decay)
-AdamW.new(lr, weight_decay)          // betas fixed at 0.9 / 0.999, eps 1e-8
 
-// Schedulers — `LRScheduler` is a protocol (`get_lr(step) -> Float`),
-// so you construct a concrete one, not a factory method on the protocol.
-CosineScheduler.new(initial_lr, min_lr, warmup_steps, total_steps)
-LinearWarmup { target_lr, warmup_steps }
-
-// Loss
-mse_loss(pred, target) / cross_entropy(pred, target) / bce_loss(pred, target)
-
-// Utility
-clip_grad_norm(params, max_norm)
+fn sample<M: StochasticModule<Int, Int>>(layer: &M, input: Int) -> Int using [Random, ComputeDevice] {
+    layer.forward(input)
+}
 ```
+
+`Linear`, `Embedding`, `Conv1d`, `Conv2d` and the normalization layers implement `Module`. Their constructors can require a device or random initialization even when their forward pass is context-free. `Dropout`, `MultiHeadAttention`, `FeedForward` and `TransformerBlock` implement `StochasticModule`. The attention and transformer blocks take `AttentionInput(input, mask)`. For a state-space model containing attention, use the stochastic bound when calling `Jamba`, `JambaLayer` or `MoETransformerBlock`.
+
+`Dropout.new(p)` accepts `0 ≤ p < 1` and starts in training mode. `eval()` switches it to inference. Inference and training with `p == 0` return the input unchanged and make zero random draws. With positive `p`, the forward operation samples a mask and scales retained elements by `1 / (1 - p)`. On the interpreter, training on an input created by `arange` currently fails when reading its shape. A call to an injected `Random` provider implemented with ordinary record methods can also fail at runtime when selecting the provider method.
+
+Use `Parameterized.params()` and `params_mut()` for parameter records with gradient state. `Parameter.from_tensor(data)` takes an existing float tensor. `Parameter.new(shape)` creates zeros and requires `ComputeDevice`. An optimizer receives the mutable parameter references in `step` and `zero_grad`. Both `SGD.simple(lr)` and `AdamW.new(lr, weight_decay)` support reading and changing the learning rate through `Optimizer`.
+
+| Operation | Inputs |
+| --- | --- |
+| `Linear.new` | Input width, output width, bias flag |
+| `Embedding.new` | Vocabulary size, embedding width |
+| `Conv2d.new` | Input channels, output channels, `(height, width)` |
+| `LayerNorm.new` / `RMSNorm.new` / `BatchNorm.new` | Shape slice / width / feature count |
+| `MultiHeadAttention.new` | Embedding width, head count, dropout probability |
+| `FeedForward.new` | Width, hidden width, dropout probability, activation |
+| `TransformerBlock.new` | Width, head count, hidden width, dropout probability |
+| `RoPE.new` | Positive even width and positive frequency base |
+| `SGD.new` | Learning rate, momentum, weight decay |
+| `CosineScheduler.new` | Initial rate, minimum rate, warmup steps, total steps |
+| `LinearWarmup` | `target_lr` and `warmup_steps` |
+| `cross_entropy_loss` | Float logits `[batch, classes]` and integer class indices `[batch]` |
+| `mse_loss` / `binary_cross_entropy` | Prediction and target tensors |
+| `clip_grad_norm` | Mutable parameter list and nonnegative maximum norm |
+
+The activation functions include `relu`, `gelu`, `silu`, `sigmoid`, `softmax_axis` and `softplus`.
 
 ---
 
