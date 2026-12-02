@@ -601,17 +601,30 @@ scalar. For an empty tensor, `[3, -1]` resolves to `[3, 0]`, while
 rejects multiple inferred axes, other negative lengths, a product that
 exceeds `USize` and a change in element count.
 
-:::caution Allocation and execution
-The CPU tensor kernel supports runtime shape metadata for boolean,
-unsigned-integer and floating-point storage. The source implementation of
-`TensorHandle.allocate` passes a byte count and device to
-`MEM_ALLOC_TENSOR`; the interpreter handler expects a shape and element
-type. This prevents relying on constructors that use this path for
-end-to-end execution. The CPU kernel for `eye(3)` computes the identity
-matrix. Its current return representation causes `rank()` and `reshape`
-on that value to fail when reading its shape through `DynTensor<Float>`.
-Native tensor coverage also depends on the operation.
-:::
+Filled tensors use the CPU storage selected by the caller's `ComputeDevice`.
+`full<Float>` stores 64-bit values and `full<Float32>` stores 32-bit values.
+`zeros_like`, `ones_like` and `full_like` allocate on the input tensor's
+device with its shape. An empty shape contains one scalar. A zero-length
+axis makes the tensor empty and preserves the other axis lengths. The CPU
+storage supports up to eight axes. A request to fill on a GPU fails
+before allocation.
+
+```verum
+mount core.math.gpu.ComputeDevice;
+mount core.math.tensor.{DynTensor, full};
+
+fn make_sheet() -> DynTensor<Float> using [ComputeDevice] {
+    let mut t = full<Float>(&[2, 3], 7.25);
+    t.set(&[1, 2], -3.5);
+    t
+}
+```
+
+With a CPU provider, `make_sheet().get(&[1, 2])` reads `-3.5` and the other
+five coordinates retain `7.25`. The CPU factories `eye`, `arange` and
+`linspace` expose the shape and element type of their computed storage.
+For example, `eye(2)` has shape `[2, 2]`, with ones on its diagonal.
+
 
 ---
 
@@ -731,7 +744,7 @@ fn sample<M: StochasticModule<Int, Int>>(layer: &M, input: Int) -> Int using [Ra
 
 `Linear`, `Embedding`, `Conv1d`, `Conv2d` and the normalization layers implement `Module`. Their constructors can require a device or random initialization even when their forward pass is context-free. `Dropout`, `MultiHeadAttention`, `FeedForward` and `TransformerBlock` implement `StochasticModule`. The attention and transformer blocks take `AttentionInput(input, mask)`. For a state-space model containing attention, use the stochastic bound when calling `Jamba`, `JambaLayer` or `MoETransformerBlock`.
 
-`Dropout.new(p)` accepts `0 ≤ p < 1` and starts in training mode. `eval()` switches it to inference. Inference and training with `p == 0` return the input unchanged and make zero random draws. With positive `p`, the forward operation samples a mask and scales retained elements by `1 / (1 - p)`. On the interpreter, training on an input created by `arange` currently fails when reading its shape. A call to an injected `Random` provider implemented with ordinary record methods can also fail at runtime when selecting the provider method.
+`Dropout.new(p)` accepts `0 ≤ p < 1` and starts in training mode. `eval()` switches it to inference. Inference and training with `p == 0` return the input unchanged and make zero random draws. With positive `p`, the forward operation samples a mask and scales retained elements by `1 / (1 - p)`. A call to an injected `Random` provider implemented with ordinary record methods can also fail at runtime when selecting the provider method.
 
 Use `Parameterized.params()` and `params_mut()` for parameter records with gradient state. `Parameter.from_tensor(data)` takes an existing float tensor. `Parameter.new(shape)` creates zeros and requires `ComputeDevice`. An optimizer receives the mutable parameter references in `step` and `zero_grad`. Both `SGD.simple(lr)` and `AdamW.new(lr, weight_decay)` support reading and changing the learning rate through `Optimizer`.
 
