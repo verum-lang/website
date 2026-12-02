@@ -372,6 +372,29 @@ same environment. Its captured values are destroyed when the final callable
 owner is released. Binding a callable read from a record field retains an
 owner too; ending that binding does not invalidate the record's callable.
 
+A generic function can return a closure that calls a supplied function.
+When that function returns a copy of a captured shared reference, the
+returned reference still points to the original value. In this example
+`later(4)` returns a reference to `value`, and `probe_reference()` reads `73`.
+
+```verum
+fn relay_read<T>(read: fn(Int) -> T) -> fn(Int) -> T {
+    move |n: Int| -> T { read(n) }
+}
+
+fn probe_reference() -> Int {
+    let value = 73;
+    let saved = &value;
+    let read: fn(Int) -> &Int = move |_n: Int| -> &Int { saved };
+    let later = relay_read(read);
+    *later(4)
+}
+```
+
+The original value must live through the last use of the reference. If
+the supplied function borrows a field of its own captured receiver, that
+receiver must also remain alive while the result is in use.
+
 An instance method can also be saved as a callable. Evaluating
 `let read = make_counter().read` evaluates `make_counter()` once and keeps
 the resulting receiver available for each call. The original temporary and
