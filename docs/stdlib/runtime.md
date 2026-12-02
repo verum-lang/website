@@ -453,6 +453,13 @@ OS-level threads. Available only on profiles that have threading
 (`full`, `no_async`). Suspended on `single_thread`, `no_heap`,
 `embedded`.
 
+On macOS, `ThreadId.current()` and `Thread.current_id()` return the Darwin
+kernel identifier for the calling thread. Yielding preserves that identity.
+`Thread.available_parallelism()` reports the number of processors available
+to the process. `Thread.sleep_ms(n)` and `Thread.sleep(duration)` suspend the
+calling thread. A zero or negative duration returns immediately. Scheduling
+may cause a positive sleep to last longer than requested.
+
 The interpreter refuses calls to `pthread_create`, `pthread_join` and
 `pthread_detach`, including declarations with an explicit foreign link name.
 It does not run thread callbacks synchronously or return synthetic successful
