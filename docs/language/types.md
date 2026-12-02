@@ -350,6 +350,11 @@ types and computational properties. A synchronous callback can call the
 same synchronous method through either spelling. A payload constructor
 reached through an alias also checks the computations in its arguments.
 
+A generic factory can return a record holding a callback. For example,
+`Rule<Int>.new(even)` can store the named function `even` in a
+`Rule<Int>`. A factory that stores a borrowed argument also carries its
+lifetime into the returned record.
+
 The language scope includes the low-level aliases `Epoch` (`Int`), `u32`
 (`UInt32`), and `RawPtr` (`*mut Int`). Declared type parameters, local type
 declarations, and explicitly mounted types can shadow these names. Qualified
