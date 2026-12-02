@@ -814,7 +814,7 @@ BalanceLoss.new(num_experts)
 
 In the bytecode interpreter, `DataParallel<M, I, O>.new(model, devices)` configures a clonable `Module<DynTensor<I>, DynTensor<O>>` to process a row batch. `I` and `O` default to `Float`. Pass a nonempty slice of `Device.CPU` entries. On one CPU entry, `forward` calls the original model once. With multiple entries it visits the nonempty shards in order, giving each a model clone. Shard sizes differ by at most one row, with the extra rows assigned to the first shards. For example, five rows and two entries produce batches of three and two. The outputs are concatenated along axis zero in input order. An empty batch goes through the original model once.
 
-`parameters()` and `parameters_mut()` expose the original model’s weights. Changes made there are visible to clones created by the next `forward`. GPU entries are rejected when constructing the wrapper. Native compilation of a multi-replica forward stops at the tensor slice used to split the batch.
+`parameters()` and `parameters_mut()` expose the original model’s weights. Changes made there are visible to clones created by the next `forward`. GPU entries are rejected when constructing the wrapper. On macOS, native compilation of a multi-replica forward can stop before execution when the compiler cannot determine the storage of a packed array across branches.
 
 `DistributedDataParallel` takes a model and a process group.
 
