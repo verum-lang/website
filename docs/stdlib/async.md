@@ -62,7 +62,7 @@ AOT, `--test-threads 1`).
 | `panic_fence.vr`   | **partial**  | [core-tests/async/panic_fence](https://github.com/verum-lang/verum/tree/main/core-tests/async/panic_fence) — the `panic_safe` factory, record-literal inners, `Ready(Ok)` round-trips over several element types, classification of a fence outcome into its tag, and sequential consumption of a list of fenced futures. One pin remains on in-place mutation of a generic record field through `&mut self`, which is what the fence's documented "inner is empty after Ready" invariant rests on. Coverage of the panicking arm waits on a panicking-future test bed. |
 | `semaphore.vr` | **permit lifecycle** (interpreter) | Queued acquisition, cancellation, permit return and closure are exercised against the standard library. [Semaphore lifecycle test](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/tests/semaphore_waiters.rs) |
 | `async_iterator.vr`| **complete** (protocol surface) | [core-tests/async/async_iterator](https://github.com/verum-lang/verum/tree/main/core-tests/async/async_iterator) — 4 unit + 3 property + 2 integration + 1 regression GREEN under interpreter. Pins: both protocols (`AsyncIterator`, `IntoAsyncIterator`) mount cleanly without archive-load panic; protocol-bound generic functions compile (`A: AsyncIterator`, `B: IntoAsyncIterator + Clone`); IntoAsyncIterator self-conversion blanket compiles via @inline-identity body; associated-type projection `B.IntoAsyncIter` resolves at function boundary; `List<A: AsyncIterator>` round-trip signature compiles. Stream→AsyncIterator blanket impl deferred behind upstream protocol-resolver projection-reduction work (each Stream-shaped type carries its own direct AsyncIterator impl in its owning module until the resolver lands). |
-| `intrinsics.vr`    | **partial**  | [core-tests/async/intrinsics](https://github.com/verum-lang/verum/tree/main/core-tests/async/intrinsics) — 19 working (Executor.current/in_async_context coherence + future_poll_sync ReadyFuture round-trip across Int/Text/Bool payloads + IntrinsicsYieldNow two-state lifecycle Pending→Ready with exactly-one-Pending tightness). Spawn family + sleep family @intrinsics deferred pending the live-executor test-bed. |
+| `intrinsics.vr`    | **partial**  | [Polling tests](https://github.com/verum-lang/verum/tree/main/core-tests/async/intrinsics) cover ready payloads, a pending future and caller-supplied wake notification. The spawn and sleep operations require a configured executor. |
 
 ### Backend coverage
 
@@ -1096,20 +1096,20 @@ assert(prefixes[3] == 16);
 ## Low-level intrinsics (`intrinsics.vr`)
 
 ```verum
-type Executor is { ... };                  // opaque handle
+type ExecutorHandle is { ... };
 
-Executor.current() -> Maybe<Executor>
-Executor.in_async_context() -> Bool
+ExecutorHandle.current() -> Maybe<ExecutorHandle>
+ExecutorHandle.in_async_context() -> Bool
 
 spawn_with_env(future) -> JoinHandle<T>
 executor_spawn(&exec, future) -> JoinHandle<T>
 executor_block_on(future) -> Output
-future_poll_sync(&mut future) -> Maybe<Output>      // single poll, sync
+future_poll_sync(&mut future, &mut cx) -> Maybe<Output>
 
 async_sleep_ms(ms) / async_sleep_ns(ns)
 ```
 
-User code rarely touches these; they exist for runtime authors.
+`future_poll_sync` polls a `Future` once. It returns `Maybe.Some(output)` on completion and `Maybe.None` while pending. The future receives the waker from the caller’s `Context`. For a manual poll loop, keep the waker alive and create a context from it for each poll. A borrowed output follows the lifetime of its source.
 
 ---
 
