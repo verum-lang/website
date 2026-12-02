@@ -109,9 +109,25 @@ or `RepoError.TargetNotFound` for a target. Other file errors remain
 `RepoError.IoFailure`; permission and path-resolution failures are not reported
 as missing content. The methods do not require a filesystem context.
 
-Both reader bodies have source-checking coverage. Complete execution through
-the file-reading dependencies is not yet established; this does not qualify
-the HTTP repository or TUF verification workflow.
+Pass a content-pinned `root.json` envelope to `parse_root_public`, then pass
+the resulting root to `trusted_state_new`. `rotate_root(&mut state, bytes)`
+accepts exactly the next root version after verifying the signed payload
+under the previous root's role and the proposed root's role. On failure,
+`state.root_version()` continues to return the previous version.
+
+`update(&mut state, &repository).await` authenticates timestamp, snapshot
+and top-level targets metadata. `download_target(&state, &repository, &path)`
+fetches matching delegations as needed. Each parent supplies the authorized
+keys, signature threshold and path restrictions for its child. A path can
+match a signed glob or a SHA-256 prefix of its UTF-8 bytes. The client
+checks the downloaded target's length and declared hashes before returning
+its bytes.
+
+For offline lookup, `cache_delegated_targets` verifies a signed delegated
+envelope against the trusted snapshot and its named parent. `lookup_target`
+uses the verified metadata already present in the state. Repository
+implementations can return `RepoError.NotFound { role, version }` for a
+missing metadata revision.
 
 For consistent snapshots, `compose_target_url` adds the hash prefix to the
 last component of the target path. Directory names and Unicode filenames are
