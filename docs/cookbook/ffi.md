@@ -171,23 +171,33 @@ For transparent newtypes over primitives, `@repr(transparent)`.
 
 ### Callbacks
 
-Passing a Verum function as a callback requires `extern "C"`:
+On macOS, `bsearch` in libSystem takes a comparator over two element addresses. Declare the callback type on the foreign function and pass the name of the Verum comparator. Load each element using its declared width.
 
 ```verum
-@extern("C")
-fn on_tick(ctx: *mut Void, ms: Int64) {
-    let state = unsafe { &mut *(ctx as *mut TimerState) };
-    state.ticks += 1;
-}
-
-@ffi("libtimer.so")
 extern "C" {
-    fn register_callback(ctx: *mut Void, cb: extern "C" fn(*mut Void, Int64));
+    fn bsearch(key: *const Byte, base: *const Byte, count: USize, width: USize,
+               compare: fn(*const Byte, *const Byte) -> Int32) -> *mut Byte;
 }
 
-let mut state = TimerState { ticks: 0 };
-unsafe { register_callback(&mut state as *mut TimerState as *mut Void, on_tick); }
+fn compare_bytes(left: *const Byte, right: *const Byte) -> Int32 {
+    let a = @intrinsic("load_byte", left as Int);
+    let b = @intrinsic("load_byte", right as Int);
+    if a < b { -1 } else if a == b { 0 } else { 1 }
+}
 ```
+
+These two calls belong in the same function so the key and array storage lives across each search.
+
+```verum
+let sorted: [Byte; 4] = [3, 17, 41, 101];
+let needle: Byte = 41;
+let missing: Byte = 32;
+let base = &sorted[0] as *const Byte;
+let present = unsafe { bsearch(&needle as *const Byte, base, 4, 1, compare_bytes) };
+let absent = unsafe { bsearch(&missing as *const Byte, base, 4, 1, compare_bytes) };
+```
+
+The first lookup returns a pointer to the element with value 41. The second returns a null pointer because 32 is absent. The comparator runs synchronously during each call.
 
 ### Linking
 

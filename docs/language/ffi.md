@@ -214,25 +214,22 @@ instead. Raw non-null-terminated byte sequences use `&unsafe [Byte]`.
 
 ## Callbacks
 
-Passing Verum functions to C requires they be plain (no closures, no
-contexts, no panics that cross the boundary):
+Pass a named Verum function to a function-typed parameter of an `extern "C"` declaration. The native compiler uses the parameter and result types to generate the C entry point. The following comparator receives two pointers to live bytes and returns a negative, zero or positive `Int32`.
 
 ```verum
-@extern("C")
-fn my_callback(ctx: *mut Void, data: *const Byte) -> Int {
-    // plain code, no `using`, no `async`, no `Heap` allocations that
-    // escape.
+extern "C" {
+    fn bsearch(key: *const Byte, base: *const Byte, count: USize, width: USize,
+               compare: fn(*const Byte, *const Byte) -> Int32) -> *mut Byte;
 }
 
-// Elsewhere:
-unsafe {
-    c_lib.register(my_callback as *const Void);
+fn compare_bytes(left: *const Byte, right: *const Byte) -> Int32 {
+    let a = @intrinsic("load_byte", left as Int);
+    let b = @intrinsic("load_byte", right as Int);
+    if a < b { -1 } else if a == b { 0 } else { 1 }
 }
 ```
 
-Panics that cross the FFI boundary are **undefined behaviour**. Wrap
-the body in `try { ... } recover { _ => 1 /* error sentinel */ }` if
-you need to suppress them.
+A callback can take raw pointers and supported scalar values. Its arguments and return value must match the declared C signature. The native entry has program lifetime. The caller must keep any data reached through a pointer alive for each invocation. Captured state, runtime contexts, asynchronous functions, throwing signatures and aggregates passed by value require a different interface.
 
 ## Build-system integration
 
