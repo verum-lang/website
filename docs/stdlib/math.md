@@ -852,10 +852,14 @@ when it releases an erased rule. Repeated mutable calls on an agent with
 these chains can also produce a stored-reference diagnostic during
 type checking. Concrete rule types preserve their ownership information.
 
+`LlmTokenizer.encode(&text)` returns a `List<U32>`, and `decode(tokens)` takes a `&[U32]`. To feed token IDs to a model, build a CPU tensor with `DynTensor.from_indices(values, shape)`. The input values are a row-major `&[USize]` and their count must equal the product of the dimensions. `to_indices()` returns the exact integer values in row-major order.
+
+`SpeculativeDecoder.new(draft, target, k)` takes two causal models implementing `Module<DynTensor<USize>, DynTensor<Float>>`. Pass a nonempty CPU token tensor shaped `[1, length]` to `generate_step(&ids)`. Each model receives a complete prefix and returns logits shaped `[1, prefix length, vocabulary]`. The draft proposes `k` greedy tokens. A single target call checks the proposals against the predictions from the preceding input positions.
+
+The result is a pair containing the emitted `List<U32>` and its length. At the first disagreement, the list ends with the target's correction. If all proposals match, the list includes one additional target token. A budget of zero calls the target once and returns one token.
+
 ```verum
-type Tokenizer is protocol { fn encode(text) -> List<Int>; fn decode(ids) -> Text; }
 type KVCache is { ... };                       PagedKVCache.new(num_blocks, block_size, num_heads, head_dim)
-type SpeculativeDecoder is { ... };
 type ContinuousBatcher is { ... };
 
 LLMAgent.new(model, tokenizer, system_prompt)
