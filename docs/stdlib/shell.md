@@ -249,6 +249,12 @@ fn start_background(command: Text, grace: Duration, cancel: Bool) -> JobWait {
 
 Both `wait()` and `kill()` consume the handle and return a `JobWait` future. Await it to receive `Result<ShellResult, ShellError>`. A normal exit preserves the process exit code, including a nonzero code, together with stdout and stderr. Cancellation takes effect when requested. A running process has the specified grace period to terminate before the runtime forces termination and reaps it.
 
+`parallel(commands).await` returns the outcome of each command in input order. `parallel_bounded(commands, limit).await` keeps up to `limit` commands in flight when the limit is positive. Both preserve the exit status of each completed process.
+
+`fail_fast(commands).await` returns the successful results in input order. If a command fails while an earlier one is still running, the group cancels its peers and waits for their cleanup before returning the first observed error. A nonzero exit yields `ShellError.NonZeroExit` with the original status and stderr.
+
+`fanout(commands, NurseryErrorBehavior.WaitAll).await` runs the commands in a nursery and returns one outcome per input. A command that exits unsuccessfully contributes a `ShellError.NonZeroExit` at its position. The nursery reports its own task failures through the outer `Result`.
+
 ## 10. Streaming — bounded line readers
 
 Call `core.shell.stream.stream_lines_bounded(&command, config).await` from an active `AsyncRuntime`. It starts the shell command and returns `Result<LineStream, ShellError>`. The receiver yields stdout lines as UTF-8. Line endings are removed, and a final line can end at EOF. Invalid UTF-8 produces a `ShellError.SpawnFailed` carrying the command.
