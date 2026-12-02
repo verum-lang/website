@@ -42,12 +42,12 @@ AOT, `--test-threads 1`).
 | Module | Status | Conformance suite |
 |---|---|---|
 | `poll.vr`          | **partial** | [core-tests/async/poll](https://github.com/verum-lang/verum/tree/main/core-tests/async/poll) — 42 unit + 21 property + 14 integration + 7 regression-as-guardrail (79 working, 0 pinned) |
-| `waker.vr`         | **partial**  | [core-tests/async/waker](https://github.com/verum-lang/verum/tree/main/core-tests/async/waker) — 9 working + 2 pinned regressions (inline-vtable redesign + record-literal Clone-corruption fix + Waker construction inlining; waker construction + clone + wake_by_ref + will_wake all now green; 2 residual pins: fn_ref-as-Int identity stability and Debug auto-derive precedence for record types) |
+| `waker.vr` | **partial** | `Waker.will_wake` compares the data address and the two wake callbacks. A clone compares equal to its source. Two independently constructed `noop_waker()` values can compare unequal in the interpreter. [Waker identity tests](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/async/cancellation/address_backed_waker.vr) |
 | `future.vr`        | **partial**  | [core-tests/async/future](https://github.com/verum-lang/verum/tree/main/core-tests/async/future) — 17 working (construction + SelectResult variant algebra + Maybe interop) + 14 pinned regressions (the Future.poll / FutureExt.block surface is gated by the same `&self` auto-deref defect as waker §C) |
 | `backoff.vr`       | **partial**  | [core-tests/async/backoff](https://github.com/verum-lang/verum/tree/main/core-tests/async/backoff) — 14 working (BackoffStrategy variant + match-coverage) + 7 pinned regressions (Backoff.<ctor> blocked by upstream CSPRNG intrinsic gap shared with reservoir) |
 | `task.vr`          | **partial**  | [core-tests/async/task](https://github.com/verum-lang/verum/tree/main/core-tests/async/task) — task identities and join-error algebra have focused coverage; complete scheduler execution remains limited by runtime integration. |
 | `diagnostics.vr`   | **partial**  | [core-tests/async/diagnostics](https://github.com/verum-lang/verum/tree/main/core-tests/async/diagnostics) — 15 working (TaskLifecycleState 6-variant lifecycle + partition + terminal-state classification + List-histogram). Pure data-type module — no runtime dependency. |
-| `cancellation.vr`  | **partial**  | [core-tests/async/cancellation](https://github.com/verum-lang/verum/tree/main/core-tests/async/cancellation) — 11 working (CancelReason 4-variant + Aborted(Text) payload + List bookkeeping). Timeout{deadline} arm deferred to integration once Instant works under interp. |
+| `cancellation.vr` | **partial** | A pending observer can replace its waker or deregister when dropped. Cancelling wakes registered observers and publishes the reason before invoking callbacks. [Cancellation observer tests](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/async/cancellation/observer_lifecycle.vr) |
 | `channel.vr`       | **partial**  | [core-tests/async/channel](https://github.com/verum-lang/verum/tree/main/core-tests/async/channel) — 12 working (TrySendError + TryRecvError variant algebra + payload recovery + retry-signal classification). |
 | `broadcast.vr`     | **partial**  | [core-tests/async/broadcast](https://github.com/verum-lang/verum/tree/main/core-tests/async/broadcast) — 18 working (BroadcastRecvError + TryRecvResult<T> 4-variant + LagPolicy 3-variant + Maybe interop). |
 | `select.vr`        | **partial**  | [core-tests/async/select](https://github.com/verum-lang/verum/tree/main/core-tests/async/select) — 12 working (Either<A,B> + SelectError + race-outcome bookkeeping). |
@@ -811,7 +811,7 @@ select {
 }
 ```
 
-The future deregisters its waker on drop; no stale wake-ups.
+Repeated pending polls with an equivalent waker keep one registration. When the data address or a wake callback changes, the next poll replaces the previous waker. Cancelling the token wakes the current waker once. Dropping the pending future removes its registration.
 
 ### Sync callback bridge — `Registration`
 
