@@ -111,12 +111,29 @@ Plus a per-primitive monad in `core/action/monads/`:
 
 | File | Monad | What it does |
 |------|-------|--------------|
-| `monads/state.vr` | `StateM<S>` | thread state through enactment chains |
+| `monads/state.vr` | `State<S, A>` | pass state of type `S` from one computation to the next and produce a value of type `A` |
 | `monads/writer.vr` | `WriterM<W>` | accumulate a log over enactment chains |
 | `monads/reader.vr` | `ReaderM<R>` | thread environment through enactments |
 | `monads/nondeterm.vr` | `Nondeterm<A>` | enumerate finite alternatives in order |
 | `monads/io.vr` | `IoM` | runtime I/O effect |
 | `monads/either.vr` | `EitherM<E>` | failure-handling monad |
+
+`state_run` returns the computed value followed by the final state. In this example, `state_modify` increments the input and `state_bind` passes the updated state to `state_get`. Calling `value_and_state(18)` returns `(20, 20)`.
+
+```verum
+mount core.action.monads.state.{State, state_bind, state_get, state_modify, state_run};
+
+fn add_two(value: Int) -> Int { value + 2 }
+
+fn read_updated(_unit: ()) -> State<Int, Int> { state_get<Int>() }
+
+fn value_and_state(initial: Int) -> (Int, Int) {
+    let update: State<Int, ()> = state_modify(add_two);
+    state_run(state_bind(update, read_updated), initial)
+}
+```
+
+`state_get` duplicates the incoming value through its `Clone` implementation. A clone can carry a shared reference already stored in that value. Returning a reference to an inline field of the state would outlive the invocation and is rejected. If the same local computation is passed to `state_run` twice, the second call can report a possible write. For a copyable computation, bind its second copy before the first call.
 
 `nondeterm_map(m, f)` calls `f` once per candidate and preserves their order.
 `nondeterm_bind(m, f)` concatenates the alternatives returned by each call in
