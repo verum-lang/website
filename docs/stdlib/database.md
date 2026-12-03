@@ -394,6 +394,14 @@ outstanding. Stop new acquisitions before calling `drain`. It waits for
 outstanding checkouts up to the deadline and destroys the arenas of idle
 connections. Vendor connection cleanup depends on the connection type.
 
+`pool.stats()` returns a `PoolStatsSnapshot`. Its `idle` field counts parked
+connections. `in_use` counts checked-out connections and reservations whose
+factory is still opening a connection. `total` is their sum. `total_acquired`
+counts successful checkouts, `total_timeouts` counts acquisition timeouts, and
+`total_errors` counts failed factory calls. Each healthy release increments
+`total_arena_resets`. A poisoned pool lock produces a snapshot with all seven
+fields set to zero. [Connection pool](https://github.com/verum-lang/verum/blob/main/core/database/common/pool_impl.vr)
+
 `core.database.common.pool.PoolHandle<C>` is a separate, affine protocol
 representation. It provides a constructor and accessors, but no `release`,
 `with_connection` or `Drop` implementation. It is not the concrete handle
