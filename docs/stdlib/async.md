@@ -43,7 +43,7 @@ AOT, `--test-threads 1`).
 |---|---|---|
 | `poll.vr`          | **partial** | [core-tests/async/poll](https://github.com/verum-lang/verum/tree/main/core-tests/async/poll) — 42 unit + 21 property + 14 integration + 7 regression-as-guardrail (79 working, 0 pinned) |
 | `waker.vr` | **partial** | `Waker.will_wake` compares the data address and the two wake callbacks. A clone compares equal to its source. Two independently constructed `noop_waker()` values can compare unequal in the interpreter. [Waker identity tests](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/async/cancellation/address_backed_waker.vr) |
-| `future.vr`        | **partial**  | [core-tests/async/future](https://github.com/verum-lang/verum/tree/main/core-tests/async/future) — 17 working (construction + SelectResult variant algebra + Maybe interop) + 14 pinned regressions (the Future.poll / FutureExt.block surface is gated by the same `&self` auto-deref defect as waker §C) |
+| `future.vr`        | **partial**  | [core-tests/async/future](https://github.com/verum-lang/verum/tree/main/core-tests/async/future) — construction, SelectResult variants and Maybe interop. Self-driving futures can return an owned value or a reference held for the caller. Generic join and select have additional ownership restrictions. |
 | `backoff.vr`       | **partial**  | [core-tests/async/backoff](https://github.com/verum-lang/verum/tree/main/core-tests/async/backoff) — 14 working (BackoffStrategy variant + match-coverage) + 7 pinned regressions (Backoff.<ctor> blocked by upstream CSPRNG intrinsic gap shared with reservoir) |
 | `task.vr`          | **partial**  | [core-tests/async/task](https://github.com/verum-lang/verum/tree/main/core-tests/async/task) — task identities and join-error algebra have focused coverage; complete scheduler execution remains limited by runtime integration. |
 | `diagnostics.vr`   | **partial**  | [core-tests/async/diagnostics](https://github.com/verum-lang/verum/tree/main/core-tests/async/diagnostics) — 15 working (TaskLifecycleState 6-variant lifecycle + partition + terminal-state classification + List-histogram). Pure data-type module — no runtime dependency. |
@@ -244,6 +244,17 @@ type FutureExt is protocol extends Future {
     fn block(mut self) -> Self.Output;              // block current thread
 }
 ```
+
+`FutureExt.block()` consumes the future and polls it with a no-op waker. After
+`Pending` it yields the current thread and polls again. Use it for futures that
+make progress on successive polls. Use the async runtime for futures that need
+an I/O event, a timer, or a channel to wake them.
+
+A future may return a reference supplied by its caller. For example, a future
+holding `source: &Int` can return `Pending` while it updates a `Bool` field,
+then return `Poll.Ready(self.source)`. The caller must keep the original
+integer alive while using the result. A reference to the consumed future's
+own field or to the temporary polling context cannot escape `block()`.
 
 ### Factories
 
