@@ -763,7 +763,7 @@ check, or a `CancelScope` exit.
 ### Core types
 
 ```verum
-// Owner — only holder can cancel.
+// Source for a cancellation flag.
 CancellationTokenSource.new()
   .token()     -> CancellationToken                  // observer handle (clone-cheap)
   .cancel()                                          // with default CancelReason.Cancelled
@@ -772,7 +772,7 @@ CancellationTokenSource.new()
   .reason() -> Maybe<CancelReason>
   .linked_to(&parent)                                 // child source, propagates from parent
 
-// Observer — read-only view.
+// Handle for observing or cancelling the shared flag.
 token: CancellationToken
   .is_cancelled() -> Bool
   .reason() -> Maybe<CancelReason>
@@ -785,6 +785,8 @@ token: CancellationToken
   .with_deadline(Instant) -> CancellationToken
   .never() -> CancellationToken                       // sentinel; never fires
 ```
+
+`CancellationToken` implements `Clone`. The original and its copies share one cancellation flag, including when a token is copied inside `Maybe<CancellationToken>`. Calling `cancel()` on any of these handles makes `is_cancelled()` true for all of them. A separate `CancellationToken.new()` has its own flag.
 
 ### Structured reasons
 

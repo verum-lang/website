@@ -22,6 +22,8 @@ request with `request.into_parts()`. The tuple contains the method, URL, HTTP
 version, headers and optional owned body. `None` and an explicitly supplied
 empty body remain distinguishable.
 
+Cloning a `core.net.http.Cookie` preserves its optional `SameSite` policy. A cookie without a policy omits the attribute from `to_set_cookie_header()`. An explicit `SameSite.None` produces `SameSite=None`. `SameSite.Lax` and `SameSite.Strict` retain their corresponding header values.
+
 ## DNS records
 
 `core.net.dns.DnsRecord.record_type()` returns an owned `Text` containing

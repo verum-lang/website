@@ -266,6 +266,8 @@ priority 100; `ChildSpec.permanent(name)` differs only in the restart
 strategy. `ShutdownStrategy.graceful()` is 5000 ms and
 `ShutdownStrategy.brutal()` is 100 ms.
 
+`ChildSpec` and `SupervisorRestartStrategy` implement `Clone`. Cloning a child specification preserves its name, restart policy, limits, timeout and priority. A configuration can also hold and clone an optional child specification.
+
 ### Creating a supervisor
 
 ```verum
