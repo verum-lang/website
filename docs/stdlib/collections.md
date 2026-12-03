@@ -861,6 +861,11 @@ q.clear()  q.retain(|x| pred(x))  q.extend(iter)
 
 Use as FIFO (`push_back` + `pop_front`) or LIFO (`push_back` + `pop_back`).
 
+`Deque.from_iter(cursor)` consumes the cursor and appends each item in the order
+returned by `next()`. A deque can keep references the cursor held to external
+values. A reference into the consumed cursor would outlive its storage and is
+rejected.
+
 `q.split_off(at)` moves the suffix into a new deque in its original order.
 The first `at` elements stay in `q`. Splitting supports affine elements and
 panics if `at` is negative or exceeds `q.len()`.
@@ -939,6 +944,10 @@ in ascending order in that allocation. These operations and
 `heap.extract_if(predicate)` move elements, including affine values.
 Extraction restores heap order for the retained elements. If the predicate
 panics, the heap keeps all its elements.
+
+`BinaryHeap.from_iter(cursor)` collects the items and builds a heap in linear
+time. `extend` and `try_extend` insert items into the existing heap. Equal
+items keep their multiplicity when popped.
 
 `heap.iter()` visits elements in heap order. The first call to `next()` on a
 nonempty max-heap yields a reference to its largest element. The reference
