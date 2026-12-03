@@ -637,6 +637,20 @@ with length one. An axis outside the tensor's rank raises an error.
 On the macOS native backend, an axis reduction on shape `[2, 3]` can
 produce a one-element tensor where three column sums are required.
 
+In VBC, `core.math.tensor.softmax` and `log_softmax` normalize each lane
+along the selected axis. Rows are independent when the axis is `-1`.
+For logits `[[1000, 1001], [1000, 999]]`, the first row has probabilities
+`[0.26894142, 0.73105858]`. Along axis `0`, the first column has
+probabilities `[0.5, 0.5]`. Both functions preserve the tensor's shape and
+element type. Native softmax currently normalizes all elements together.
+
+`core.math.tensor.one_hot<Float32>(labels, 3)` turns a `DynTensor<USize>`
+containing `[2, 0, 1]` into the three rows `[0, 0, 1]`, `[1, 0, 0]` and
+`[0, 1, 0]` in VBC. `one_hot<Float>` produces double-precision entries.
+Labels must form a rank-one tensor, the class count must be positive, and
+each label must be smaller than that count. An empty label vector yields
+shape `[0, classes]`. The native one-hot operation raises an error.
+
 `core.math.tensor.accuracy` counts equal elements in tensors of the same
 shape. `top_k_accuracy` accepts scores of shape `[rows, classes]` and
 one class index per row, which can come from `argmax_axis`. When scores
