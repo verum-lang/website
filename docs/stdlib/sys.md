@@ -1288,21 +1288,9 @@ fn mach_vm_deallocate(task, addr, size) -> KernReturn
 
 ### Windows (`@cfg(target_os = "windows")`)
 
-```verum
-mount sys.windows;
+The Windows standard streams resolve `FileDesc.STDIN`, `FileDesc.STDOUT`, and `FileDesc.STDERR` with `GetStdHandle`. Other file descriptors carry their existing Win32 handles. Synchronous reads and writes pass a byte buffer to `ReadFile` or `WriteFile` and report the byte count that Windows supplies. A read that encounters end of file or a broken pipe returns zero bytes.
 
-// kernel32
-@extern("C") fn VirtualAlloc(lp: *mut Byte, size: Int, type: UInt32, protect: UInt32) -> *mut Byte
-@extern("C") fn VirtualFree(lp: *mut Byte, size: Int, type: UInt32) -> Int32
-@extern("C") fn ReadFile(h: Handle, buf: *mut Byte, count: UInt32, read: *mut UInt32, overlapped: *mut Overlapped) -> Int32
-@extern("C") fn CreateFileW(...)
-
-// ntdll
-@extern("stdcall") fn NtCreateFile(...) -> NtStatus
-
-// I/O driver
-type IocpDriver is { ... };
-```
+`core.sys.windows.kernel32` imports `GetStdHandle`, `GetLastError`, `ReadFile`, and `WriteFile` from `kernel32.dll` with the system calling convention. It also declares file and virtual-memory APIs such as `CreateFileW`, `VirtualAlloc`, and `VirtualFree`. Native file APIs such as `NtCreateFile` are declared in `core.sys.windows.ntdll`. The Windows I/O completion port driver is available as `core.sys.windows.IocpDriver`.
 
 ---
 
