@@ -658,22 +658,46 @@ logit and returns one integer class index for each row.
 
 ## Layer 5 — GPU
 
-| | |
+`get_registry()` discovers devices on its first call and returns a shared
+snapshot. The CPU occupies index zero. `get_device(DeviceId.cpu())` returns
+its processor information, and `select_device(DeviceSelector.ByIndex(i))`
+returns `None` for an index beyond the registry. In the default interpreter,
+allocations and copies on `DeviceId.cpu()` use host memory. Physical GPU
+enumeration through this registry is unavailable for Metal, CUDA, ROCm and
+Vulkan.
+
+| Operation | Result |
 |---|---|
-| `type GPUBackend, DeviceId, DeviceInfo, ComputeCapability` |  |
-| `type DeviceSelector, DeviceRegistry` |  |
-| `type MemorySpace, DevicePtr<T>, GPUBuffer<T>, PinnedBuffer<T>` |  |
-| `type Stream, Event, LaunchConfig, CudaGraph` |  |
-| `GPUBackend.default() -> GPUBackend` |  |
-| `device.allocate<T>(count) -> GPUBuffer<T>` |  |
-| `device.launch(config, kernel, args)` |  |
-| `device.sync()` |  |
+| `get_registry().device_count()` | Number of registered devices, including the CPU |
+| `GPUBuffer.allocate(count, device)` | Owned storage for `count` elements of the declared buffer type |
+| `to_device(&values[..], device)` | Owned buffer containing the elements of the host slice |
+| `to_host(&buffer)` | A new `List<T>` in the original element order |
+| `buffer.free()` | Consumes the buffer and releases its allocation |
+| `parallel_devices(&ids[..], &data[..], f)` | Applies `f(device, &element)` in device order and returns the results in a list |
+
+Transfers accept machine-sized integers, 8-, 16-, 32- and 64-bit integers,
+`Float32` and `Float`. They check the element type and byte count before
+copying. An empty numeric slice yields an empty buffer and reads back as
+an empty list. Device mapping requires at least one input element per requested
+device.
+
+```verum
+let words: [UInt16; 3] = [17767, 256, 65531];
+let buffer: GPUBuffer<UInt16> = to_device(&words[..], DeviceId.cpu());
+let result = to_host(&buffer);
+assert_eq(result[1], words[1]);
+```
 
 `unsafe { ptr.add(n) }` advances a `DevicePtr<T>` by `n` elements. The
 original handle keeps its address. Advancing by three elements moves three
 bytes for `UInt8` and six bytes for `UInt16`. The byte offset must fit in
 `ISize`. The result must stay in the same allocation or point one past its
 end. Only an in-bounds pointer can be dereferenced.
+
+`MemorySpace` describes placement, and `PinnedBuffer<T>` identifies a pinned
+host range. The kernel API declares `launch(config, kernel, args)` and
+`device_synchronize()`. Its stream, event and graph types are `GpuStream`,
+`GpuEvent` and `CudaGraph`.
 
 See [`simd.gpu`](/docs/stdlib/simd#gpu-simdgpu) and
 [`intrinsics → gpu`](/docs/stdlib/intrinsics#gpu) for device-side
