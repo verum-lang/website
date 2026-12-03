@@ -883,8 +883,10 @@ type ExecutableTool is protocol {
     fn execute(&self, arguments: Text) -> Result<JsonValue, Error>;
 }
 
-QuantizedLinear.new(in_dim, out_dim, bits: Int)    // INT4/INT8
+QuantizedLinear.from_float(&layer, bits)
 ```
+
+`QuantizedLinear.from_float(&layer, bits)` builds an inference layer from a `Linear` and preserves its optional bias. Each output row of the weight matrix gets its own scale and zero point. Both supported code widths, 4 and 8 bits, use signed-byte storage. On the interpreter, `forward` accepts an input vector or a batch of vectors whose last dimension is the input width.
 
 `CallableTool<Params, Output>` parses one JSON document and calls the supplied function when `Params.try_from` accepts its value. Implement `JsonSchemaType` and `TryFrom<JsonValue, Error = AgentParseError>` on the parameter type, and `Into<JsonValue>` on the output type. For example, a tool that doubles a nonnegative integer returns `JsonValue.JsonInt(14)` for the argument text `7`. Malformed JSON and values rejected by the parameter type produce an error.
 
