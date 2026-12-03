@@ -483,19 +483,13 @@ sets uniformly.
 
 ## Asynchronous listeners and base backups
 
-`AsyncPgListener` sends each notification to every matching subscriber with
-space in its queue. A full subscriber queue drops that subscriber's copy.
-Once the listener's command queue closes, `close().await` reports
-`LISTENER_ACTOR_CLOSED` through each remaining handle.
+`AsyncPgListener` delivers notifications received during the acknowledgement of a `LISTEN` or `UNLISTEN` command before it reads the next frame. Every matching subscriber with room in its queue receives a copy. A full queue drops that subscriber's copy. When all command senders disconnect, the listener sends PostgreSQL a `Terminate` message and closes the socket.
 
-Cloned `AsyncBaseBackupSession` handles consume one event stream.
-`close().await` drains unread events and returns the worker's terminal result.
-If one reader already consumed `BseFailed`, every handle can still retrieve
-the original database error from `close()`.
+Each tablespace entry reports its PostgreSQL OID (`oid`), its source path (`location`) and its estimated size in 1024-byte blocks (`size_kb`). A tablespace chunk carries its zero-based index and its bytes in `BseTsChunk { ts_idx, bytes }`.
 
-Strict source checking rejects the blocking workers in `connect_listener_async`
-and `connect_and_start_async` because their transport calls lack a verified
-guarantee of execution without suspension.
+Cloned `AsyncBaseBackupSession` handles consume one event stream. Calling `close().await` drains unread events and returns the worker's terminal result. Every handle can retrieve the original database error even after one reader has consumed `BseFailed`. Dropping the last handle interrupts an outstanding socket read.
+
+The interpreter runs these workers on the submitting thread. A listener waiting for commands can therefore hold up the call that would return its handle. A backup can also hold up its caller when the event queue fills.
 
 ## Streaming replication
 

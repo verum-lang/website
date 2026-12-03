@@ -256,13 +256,9 @@ CLIENT_MULTI_RESULTS`.
 
 ## Asynchronous binlog shutdown
 
-An `AsyncMysqlBinlogStream` and its clones consume one event stream. Calling
-`close().await` requests shutdown and drains unread events so the worker can
-finish publishing to a full queue. Each clone receives the same final result,
-including a read or close error already reported by `next_event_message()`.
+An `AsyncMysqlBinlogStream` and its clones consume one event stream. Calling `close().await` requests shutdown, interrupts an outstanding socket read, and drains unread events. Each clone receives the same terminal result. A server or decoding error already reported by `next_event_message()` is also available from `close()`. Dropping the last handle requests shutdown and interrupts the read.
 
-Strict source checking rejects the blocking workers in `connect_binlog_async`
-because it cannot establish that their transport calls run without suspension.
+The interpreter runs the binlog worker on the submitting thread. A server that keeps the dump open, or fills the event queue, can hold up the call that would return the stream handle.
 
 ## What's NOT in this module (yet)
 
