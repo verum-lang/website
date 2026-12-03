@@ -198,6 +198,14 @@ inside the cursor produces `E312` because the cursor's storage ends at
 the return. The same check applies through a forwarding function and
 through an imported declaration.
 
+A static method can return the same kind of result. For example, an
+implementation of `Source<T>` can declare
+`origin<I: Feed<Item = T>>(input: I) -> T`. If the selected `read` method
+copies an existing reference from `input`, `Source<&Int>.origin(input)`
+returns a reference to the original integer. That integer must outlive
+the result. The same requirement applies when `origin` forwards `input`
+to a generic helper that calls `read`.
+
 A tuple can carry the method result alongside its original input. Here
 `pair(73)` returns `(73, 73)`. For a record with a shared-reference field,
 the selected `clone` may copy the field's existing reference when its target
