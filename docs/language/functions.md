@@ -177,6 +177,27 @@ An omitted return annotation can be inferred from the function body. Use an
 explicit return type at a public boundary; a function that returns no value
 has type `()`.
 
+A generic function can return the result of a borrowed method on a parameter
+it owns. In this example the cursor is consumed when `take_first` returns.
+The selected `next` implementation determines whether its item can outlive
+the cursor.
+
+```verum
+mount core.base.iterator.Iterator;
+mount core.base.maybe.Maybe;
+
+fn take_first<I: Iterator>(mut cursor: I) -> Maybe<I.Item> {
+    cursor.next()
+}
+```
+
+A cursor that yields an integer can return it by value. A cursor that copies
+a shared reference from a field can return that reference for as long as
+its original target lives. Returning a reference to an integer stored
+inside the cursor produces `E312` because the cursor's storage ends at
+the return. The same check applies through a forwarding function and
+through an imported declaration.
+
 A declared `List<T>` result supports copying directly produced packed
 numeric arrays into a new growable list, subject to the
 [array return limitations](./types.md#returning-an-array-as-a-list).
