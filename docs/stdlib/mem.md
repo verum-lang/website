@@ -380,6 +380,7 @@ type AllocError is
     | MmapFailed       { code: Int }
     | MunmapFailed     { code: Int }
     | PageExhausted
+    | ThreadIdUnavailable
     | InvalidPointer
     | CapacityOverflow { requested: Int }
     | UnsupportedOs    { op: Text }
@@ -748,24 +749,20 @@ type LocalHeap is { ... };
 // Lifecycle
 init_thread_heap() -> Result<(), HeapError>
 shutdown_thread_heap()
-get_heap() -> &mut LocalHeap        // lazy-init on first call
+unsafe fn get_heap() -> Result<&mut LocalHeap, HeapError>;
 
 // Allocation (Tier-0: through CBGR `cbgr_alloc` rather than directly)
 heap_alloc(size: Int) -> Result<(&unsafe Byte, UInt32, UInt16), HeapError>
 heap_alloc_zeroed(size: Int) -> Result<(&unsafe Byte, UInt32, UInt16), HeapError>
 heap_free(ptr: &unsafe Byte) -> Result<(), HeapError>
-heap_free_validated(ptr: &unsafe Byte, gen: UInt32, caps: UInt16)
+heap_free_validated(ptr: &unsafe Byte, gen: UInt32, epoch: UInt16)
     -> Result<(), HeapError>
 
 // Observability
 get_heap_stats() -> HeapStats
 ```
 
-`heap_alloc` returns `(ptr, generation, capabilities)` — the generation
-is the CBGR `header.generation` at allocation time, and the capabilities
-are the bitflags the allocator deemed safe for the slot.  Callers
-typically don't invoke this directly: the public `Heap<T>` /
-`Shared<T>` constructors are the user-facing API.
+`heap_alloc` returns `(ptr, generation, epoch)`. For a slab allocation the generation is the page’s base generation plus its slot counter. A dedicated huge allocation takes both values from the segment header. Pass the saved generation and epoch to `heap_free_validated`. Each heap operation borrows the current thread’s heap for the duration of the call. A caller that takes a mutable reference with `get_heap` must release it before the next heap operation or shutdown. The first allocation obtains the current thread ID from the OS. An unavailable ID produces `ThreadIdUnavailable`. Reading statistics leaves an uninitialized heap untouched.
 
 ### `HeapStats`
 
@@ -790,6 +787,7 @@ HeapStats.new() -> HeapStats   // every field zero — bootstrap initialiser
 type HeapError is
     | OutOfMemory
     | PageExhausted
+    | ThreadIdUnavailable
     | InvalidPointer
     | InvalidSize        { size: Int }
     | InvalidAlignment   { alignment: Int }
@@ -818,8 +816,11 @@ const PAGE_FLAG_HAS_ALIGNED:     UInt16 = 0x0002;
 const PAGE_FLAG_ZERO_INIT:       UInt16 = 0x0004;
 ```
 
-Thread-local heap. Lock-free fast path; spills into the global heap
-for cross-thread frees.
+Each thread owns its heap. A cross-thread free adds the returned block to its owning page’s atomic list.
+
+Each slab page reserves 128 bytes for its header. Its contiguous block storage is followed by one generation byte per block. `blocks_per_page(bin)` accounts for both regions. A 64 KiB page holds 7,267 eight-byte blocks.
+
+`PageQueue.peek()` returns the mapped address of the front page. The unsafe methods `push_front`, `push_back` and `remove` require an exclusively owned queue. A linked page must stay mapped at the same address until removal. Removing a page which belongs to another queue returns `false` and preserves both queues.
 
 ---
 

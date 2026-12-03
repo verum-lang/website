@@ -372,8 +372,8 @@ through transient allocation spikes.
 Allocation returns a triple `(ptr, generation, epoch)`:
 
 - the **ptr** identifies the slot,
-- the **generation** is `segment.base_generation + page.slot_generations[i]`,
-- the **epoch** is the current value of `segment.epoch`.
+- the **generation** is the page’s base generation plus the block’s generation byte,
+- the **epoch** is the value stored when the page is initialized. A dedicated huge allocation uses the generation and epoch in its segment header.
 
 A `ThinRef<T>` stores `(ptr, generation, epoch_caps)` in 16 bytes; on
 deref, it re-reads the three atomics and fails the check if either
