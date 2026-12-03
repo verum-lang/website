@@ -258,7 +258,7 @@ CLIENT_MULTI_RESULTS`.
 
 An `AsyncMysqlBinlogStream` and its clones consume one event stream. Calling `close().await` requests shutdown, interrupts an outstanding socket read, and drains unread events. Each clone receives the same terminal result. A server or decoding error already reported by `next_event_message()` is also available from `close()`. Dropping the last handle requests shutdown and interrupts the read.
 
-The interpreter runs the binlog worker on the submitting thread. A server that keeps the dump open, or fills the event queue, can hold up the call that would return the stream handle.
+When the binlog event queue is full, the worker yields until a reader makes room. Events retain their wire order. In the interpreter, reading from an idle server socket can still occupy the submitting thread.
 
 ## What's NOT in this module (yet)
 

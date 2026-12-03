@@ -491,7 +491,7 @@ Each tablespace entry reports its PostgreSQL OID (`oid`), its source path (`loca
 
 Cloned `AsyncBaseBackupSession` handles consume one event stream. Calling `close().await` drains unread events and returns the worker's terminal result. Every handle can retrieve the original database error even after one reader has consumed `BseFailed`. Dropping the last handle interrupts an outstanding socket read.
 
-In the interpreter the listener yields between socket reads, so callers can subscribe, issue commands and receive notifications on the same connection. The backup worker uses a synchronous send when delivering events. A full backup queue can hold up the submitting thread.
+In the interpreter the listener yields between socket reads, so callers can subscribe, issue commands and receive notifications on the same connection. When the backup event queue is full, the worker yields until a reader makes room. Tablespace chunks, manifest chunks and the final event retain their protocol order. In the interpreter, an outstanding read from the backup socket can still occupy the submitting thread.
 
 ## Streaming replication
 
