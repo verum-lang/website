@@ -205,6 +205,12 @@ wrapper's clock in the returned worker, the call produces `E312` because
 the clock is destroyed with the wrapper. The same check applies when the
 caller imports the implementation from an archive.
 
+The same rule applies when a function takes a worker out of a mutable
+`Maybe<F>` slot. It can put the worker back on `Pending` and read a result
+from caller-owned data on the next poll. Storing a reference to the poll's
+temporary context in the worker produces `E312` even when the function
+returns only a Boolean.
+
 A static method can return the same kind of result. For example, an
 implementation of `Source<T>` can declare
 `origin<I: Feed<Item = T>>(input: I) -> T`. If the selected `read` method
