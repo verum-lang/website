@@ -218,6 +218,8 @@ m.get_or_insert_default()      // T: Default
 m.take_if(|x| should_take(x))
 ```
 
+A stored reference keeps its original referent across `take()`. If you put an affine resource back into the slot, dropping the `Maybe` runs the destructor of that resource once.
+
 ### Iteration
 
 ```verum
