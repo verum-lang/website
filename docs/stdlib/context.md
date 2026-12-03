@@ -234,24 +234,21 @@ they live at different layers.
 ### `Provider<T>` — lazy factory with caching
 
 ```verum
-type Provider<T> is {
-    factory: fn() -> T,
-    cached: Maybe<T>,
-};
-
-implement Provider<T> {
+implement<T: Clone> Provider<T> {
     fn new(factory: fn() -> T) -> Self;   // create from factory
     fn of(value: T) -> Self;              // create from pre-computed value
     fn get(&mut self) -> T;               // resolve (lazy; caches result)
     fn get_ref(&mut self) -> &T;          // resolve + borrow without cloning
     fn is_resolved(&self) -> Bool;
-    fn reset(&mut self);                  // clear cache, next get() re-runs factory
+    fn reset(&mut self);
 
     // Functor / monad composition (eager: resolve self, then apply f).
-    fn map<U, F: fn(T) -> U>(&mut self, f: F) -> Provider<U>;
-    fn flat_map<U, F: fn(T) -> Provider<U>>(&mut self, f: F) -> Provider<U>;
+    fn map<U: Clone, F: fn(T) -> U>(&mut self, f: F) -> Provider<U>;
+    fn flat_map<U: Clone, F: fn(T) -> Provider<U>>(&mut self, f: F) -> Provider<U>;
 }
 ```
+
+`reset()` marks the provider unresolved. For `Provider.new(factory)`, it releases the cached value and the next read calls the factory again. For `Provider.of(value)`, it retains the supplied value and the next read marks it resolved again. `get()` returns an owned clone. A value borrowed through `get_ref()` must finish being used before the provider can be reset.
 
 `map` / `flat_map` are **eager**: they resolve `self` (running its
 factory) and apply `f` immediately, returning an already-resolved
