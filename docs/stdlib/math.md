@@ -896,6 +896,8 @@ The result is a pair containing the emitted `List<U32>` and its length. At the f
 
 The model receives a right-padded CPU tensor shaped `[batch, time]` and returns logits shaped `[batch, time, vocabulary]`. The scheduler takes each prediction at the final token of that request. A step containing only zero-budget requests skips the model call.
 
+In the interpreter, `sample_top_p(logits, p)` treats the elements of a nonempty `DynTensor<Float>` as one distribution. It sorts token probabilities from highest to lowest, keeps the shortest prefix whose probabilities sum to at least `p`, and samples within that prefix. The returned `U32` is the index in logical row-major order. At zero probability mass, the sampler selects the most likely token. An empty tensor or a `p` outside `[0, 1]` raises an error. The native backend lowers this operation to argmax for every `p`.
+
 ```verum
 type KVCache is { ... };                       PagedKVCache.new(num_blocks, block_size, num_heads, head_dim)
 
