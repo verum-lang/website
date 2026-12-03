@@ -683,6 +683,8 @@ fn reduce_item(item: &Int) -> Maybe<&Int> {
 
 The default `try_fold(initial, step)` returns `Result.Ok(initial)` for an empty cursor. A successful step supplies the next accumulator. On the first `Result.Err`, the method returns that error immediately, without requesting another item. An error may carry a reference from an item when its referent outlives the returned result.
 
+The default `sum()` starts with `Self.Item.zero()` and adds each item in order. The default `product()` starts with `Self.Item.one()` and multiplies each item in order. An empty cursor returns the corresponding identity. Both methods call `next()` directly, including on cursors that override `fold`.
+
 ```verum
 .count()                 // -> Int
 .last()                  // -> Maybe<Item>
