@@ -951,9 +951,13 @@ error. A syntax error carries its byte offset in the response.
 `PromptTemplate<Params>` uses the text values supplied by `Params.to_map()`. For a template such as `é {name}, {name}`, rendering with the name `Ada` produces `é Ada, Ada`. Rendering preserves unknown placeholders and braces inside replacement values. Use `validate(&params)` to check that each placeholder has a supplied value.
 
 `Agent.think(&mut self, observation: Text)` returns a `Text` response.
-`Agent.act(&mut self, action: Text)` returns `Result<Value, Error>`.
+`Agent.act(&mut self, action: Text)` returns `Result<JsonValue, Error>`. Its success value uses `core.encoding.json.JsonValue`.
 Both methods receive an owned request, which a stateful agent can save
 after a call returns.
+
+Register a `Tool` with `LLMAgent.with_tool(tool)` or `ReActAgent.with_tool(tool)` and use the returned agent. `Tool.execute` receives a shared `Map<Text, JsonValue>` and returns `Result<JsonValue, Error>`. A tool that adds a label’s character count to a number receives the text `é,к` and the integer `7` from `score(label="é,к", count=7)`, and can return `JsonValue.JsonInt(10)`. The JSON form `{"name":"score","arguments":{"label":"x","count":3}}` passes the same argument types. An unknown tool or a malformed named argument returns an error.
+
+A successful tool call adds its JSON result to the conversation. A ReAct run presents that result to the model as its next observation, or presents the error when a tool fails. A final answer ends the loop. Exhausting `with_max_iterations(n)` returns an error. Replacing a tool under the same name preserves the tool in any other agent that still owns it. Consecutive direct `act` calls on the same registered `LLMAgent` can report a stored-reference diagnostic during type checking.
 
 An `LLMAgent` includes the system prompt and earlier turns when it generates a response. `generate(&prompt)` reads the conversation history. `think(observation)` also saves the user message and the assistant’s response as one turn. Calling `reset()` clears the turns and preserves the system prompt.
 
@@ -1007,6 +1011,14 @@ QuantizedLinear.from_float(&layer, bits)
 `QuantizedLinear.from_float(&layer, bits)` builds an inference layer from a `Linear` and preserves its optional bias. Each output row of the weight matrix gets its own scale and zero point. Both supported code widths, 4 and 8 bits, use signed-byte storage. On the interpreter, `forward` accepts an input vector or a batch of vectors whose last dimension is the input width.
 
 `CallableTool<Params, Output>` parses one JSON document and calls the supplied function when `Params.try_from` accepts its value. Implement `JsonSchemaType` and `TryFrom<JsonValue, Error = AgentParseError>` on the parameter type, and `Into<JsonValue>` on the output type. For example, a tool that doubles a nonnegative integer returns `JsonValue.JsonInt(14)` for the argument text `7`. Malformed JSON and values rejected by the parameter type produce an error.
+
+`FunctionCallingAgent.with_tool(tool)` registers an `ExecutableTool`. Its schema supplies the name, description and parameter schema sent to the model. `generate_with_tools(messages)` accepts a model response with a `tool_calls` array. Each entry supplies an ID, a name and a JSON argument value. For example, this response calls two arithmetic tools in order.
+
+```json
+{"tool_calls":[{"id":"first","name":"offset","arguments":2},{"id":"second","name":"scale","arguments":4}]}
+```
+
+When `offset` adds three and `scale` multiplies by three, the next model input contains `5` under `first` and `12` under `second`. Tool errors also carry their call ID. The model can then return its final text. A batch that exceeds the remaining budget runs zero calls. A missing argument or empty batch returns an error. `ToolChoice.Required` requires an initial call, `Specific(name)` checks the whole batch against that name, and `None` skips tool dispatch.
 
 `FunctionCallResult.success(id, value).to_message_content()` returns `MessageContent.FunctionResultContent`. Its public `name` field contains the call ID and its public `content` field contains the JSON text of the result.
 
