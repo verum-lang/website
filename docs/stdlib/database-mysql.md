@@ -60,6 +60,8 @@ let result = conn.simple_query(&"SELECT 1".into())?;
 
 An owned `MysqlConfig` implements `Send` and can move to the thread that opens the connection.
 
+`core.database.mysql.async_connection.connect(&cfg, capacity).await` returns a handle after authentication. Its clones share the connection ID from the server greeting. The worker preserves the server’s affected-row count. `cancel_running_query().await` opens a second connection using the original credentials and sends `KILL QUERY` with that ID. `close().await` sends `COM_QUIT` on the primary session.
+
 `with_connect_timeout_ms` sets the TCP connection budget in milliseconds. The
 default is 10,000. An expired connection attempt returns `DbError.TimedOut`
 with phase `TpConnect`. A refused connection returns `DbError.ConnectionFailed`

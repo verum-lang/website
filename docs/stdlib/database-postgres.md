@@ -101,9 +101,7 @@ transaction and savepoint helpers return an adapter error with code
 If a reply is lost after submission, the caller cannot infer the database
 outcome from that error.
 
-Source checking of the complete `AsyncPgConnection` module rejects the
-blocking callback used by `cancel_running_query_with_local_bind`. This limits
-execution of the async driver from a fresh source build.
+`core.database.postgres.async_connection.connect(&cfg, capacity).await` returns the handle after the server reaches `ReadyForQuery`. Clones submit requests to the same primary session. `execute(&sql).await` returns the server’s command tag. `cancel_running_query().await` opens a separate socket and sends the process ID and secret from `BackendKeyData`. If the server omitted the key, cancellation returns `CANCEL_NO_KEY`.
 
 ```verum
 mount core.database.postgres.{
