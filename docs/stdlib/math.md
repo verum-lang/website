@@ -890,6 +890,10 @@ QuantizedLinear.new(in_dim, out_dim, bits: Int)    // INT4/INT8
 
 `FunctionCallResult.success(id, value).to_message_content()` returns `MessageContent.FunctionResultContent`. Its public `name` field contains the call ID and its public `content` field contains the JSON text of the result.
 
+`MemoryStore.new(model, dimension)` takes an embedding model that returns one finite, nonzero vector of the specified dimension for each text. `add(content, metadata)` stores one entry. `add_batch(contents, metadata_list)` pairs each text with the metadata map at the same position and requires equally long lists.
+
+`retrieve(&query, k)` returns up to `k` pairs of text and cosine similarity, ordered by score with earlier entries first on ties. An empty store or a zero limit returns an empty list without invoking the model. `remove(predicate)` removes each entry whose metadata satisfies the predicate.
+
 ### `math.guardrails`
 
 Use `ClassificationResult.new()` to create an empty result. Call
