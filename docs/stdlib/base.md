@@ -660,6 +660,18 @@ fn last_item<I: Iterator>(cursor: I) -> Maybe<I.Item> { cursor.last() }
 fn forward_last<I: Iterator>(cursor: I) -> Maybe<I.Item> { last_item(cursor) }
 ```
 
+The default `fold(initial, step)` returns `initial` for an empty cursor. For each item, it calls `step` with the current accumulator and the item, then carries the returned value into the next call. A fold can therefore return a reference from the initial accumulator, an item, or the callback’s captured values. The storage supplying that reference must remain alive while the result is in use.
+
+For a cursor of type `OneItem` that yields a reference supplied by its caller, this fold selects the final item.
+
+```verum
+fn latest(acc: &Int, item: &Int) -> &Int { item }
+
+fn from_item(initial: &Int, item: &Int) -> &Int {
+    OneItem { item: item, emitted: false }.fold(initial, latest)
+}
+```
+
 ```verum
 .count()                 // -> Int
 .last()                  // -> Maybe<Item>
