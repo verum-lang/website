@@ -14,13 +14,15 @@ element against the subgroup order. `Scalar.random()` samples a field element
 and `BlsSecretKey.generate()` samples a nonzero secret scalar. The interpreter
 executes these operations on source and serialized bytecode.
 
-Public-key derivation, signing, verification and pairings require additional
+Ed25519 public-key derivation, signing, verification and pairings require additional
 curve primitives. For example, `Ed25519.public_key()` requires
 `verum.ed25519.keygen`, which has no registered implementation. The X25519
 constructors `generate_secret_key()` and `secret_key_from_bytes()` apply the
 RFC 7748 clamp. `P256.generate_private_key()` samples a nonzero group scalar
-and returns its 32-byte big-endian encoding. X25519 scalar multiplication
-requires a separate VBC primitive.
+and returns its 32-byte big-endian encoding. The interpreter executes X25519
+public-key derivation and Diffie–Hellman exchange from source and serialized
+bytecode. Native compilation of these public calls can stop during fixed-array
+lowering.
 
 :::
 
@@ -321,8 +323,8 @@ you need non-contributory (Signal, some X3DH variants), catch
 `X25519.generate_secret_key()` fills a fixed array from the operating system.
 Both X25519 secret-key constructors clear the three low bits of the first
 byte, clear the high bit of the last byte, and set its next highest bit.
-The shared-secret zero check follows scalar multiplication. That check can
-run once the Montgomery ladder is available.
+`X25519.diffie_hellman` checks all 32 bytes after scalar multiplication and
+returns `X25519Error.AllZeroOutput` for an all-zero result.
 
 ### What you must handle
 

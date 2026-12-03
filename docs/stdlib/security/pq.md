@@ -20,9 +20,9 @@ ml_kem_keygen(MlKemVariant.MlKem768)
 ```
 
 `ml_kem_encapsulate` / `ml_kem_decapsulate` and the whole `ml_dsa_*`
-family behave the same way. The hybrid described below pairs X25519 with
-ML-KEM, and X25519 is in the same state — see
-[`ecc`](/docs/stdlib/security/ecc).
+family behave the same way. The interpreter executes the classical X25519 leg.
+The missing ML-KEM operation prevents the hybrid exchange from completing.
+[X25519](/docs/stdlib/security/ecc)
 
 **What works today:** the variant enums, key and ciphertext types, and
 their size constants are ordinary Verum and match FIPS 203 / 204 as

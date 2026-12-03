@@ -41,23 +41,12 @@ Annotations you will see:
 
 ---
 
-## Declared but not implemented — 288 keys
+## Unimplemented intrinsic keys
 
-The table below covers `core/intrinsics/**`, the canonical home. It is not
-the whole picture: **288 distinct `@intrinsic("verum.…")` keys declared
-across `core/` have no implementation anywhere in `crates/`**, and calling
-one is a runtime trap on both tiers —
-
-```
-Panic: @intrinsic("verum.x25519.scalar_mult") is not implemented in this
-build (called from scalar_mult); it has no registry entry, so there is no
-value to return
-```
-
-That abort is deliberate and recent: an unregistered key used to lower to a
-silent `nil`, which is how a signature routine could "succeed" and return
-nothing. Refusing to fabricate a result is the correct behaviour; the gap it
-reports is real.
+A function declared with an unregistered `@intrinsic` key traps when called.
+For example, deriving an Ed25519 public key requires `verum.ed25519.keygen`.
+The diagnostic names the missing key. X25519 scalar multiplication has a
+registered VBC operation.
 
 The largest families, by declared-key count:
 

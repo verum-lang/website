@@ -79,8 +79,9 @@ key before sending application data. [RFC 8446 §4.4](https://www.rfc-editor.org
 
 An established client or server exposes `write` and `recv`.
 `TlsServer<Closed>.connected_summary()` lends the negotiation summary for
-the lifetime of the closed server. The X25519 and Ed25519 operations
-required by the example configuration are unavailable.
+the lifetime of the closed server. The interpreter can generate the X25519
+client key share. The example configuration also requires Ed25519 signing,
+which lacks a runtime implementation.
 
 ## Key schedule (RFC 8446 §7.1)
 

@@ -179,13 +179,9 @@ is implementable with modules from this subtree alone.
 
 :::caution What this matrix claims, and what it does not
 
-It claims the modules are **present and composable** — every cell links to
-code that exists in this subtree. It does **not** claim every cell runs
-today. Checked: the `x25519` cell traps on both tiers (its
-intrinsic has no registry entry), `ml_kem-768` likewise, and every hash, KDF
-and AEAD cell is correct under the interpreter but faults under AOT. The
-per-primitive status table below carries the measurement for each one; read
-it before planning against a row here.
+The interpreter executes X25519 public-key derivation and shared-secret
+calculation. ML-KEM key generation requires an unimplemented intrinsic. The
+table below lists the execution limits of the hash, KDF and AEAD operations.
 
 :::
 
@@ -247,7 +243,7 @@ it before planning against a row here.
 | ChaCha20 | ⚠️ Interpreter only | RFC 8439. Correct under the interpreter — `chacha20_xor` over 8 zero bytes returns 8 non-zero keystream bytes — and the AOT binary faults at `0x7a385155bee7079f`. That address is the keystream itself used as a pointer: `chacha20_block` RETURNS a packed `[Byte; 64]`, and indexing it hits the same runtime container classifier described under the digests. Checked through both the low-level block function and the `chacha20_xor` API, which fault at the identical address. |
 | Poly1305 | ⚠️ Interpreter only | 5 × 26-bit limbs. Correct under the interpreter — `poly1305_mac` returns a 16-byte all-non-zero tag — and the AOT binary faults at `0x0` inside `Poly1305.update`, the same shape as the digests: a `[Byte; N]` buffer field read through the runtime container classifier. Checked. |
 | ChaCha20-Poly1305 AEAD | ⚠️ Interpreter only | RFC 8439. Correct under the interpreter: a 4-byte plaintext gives a 4-byte ciphertext and a 16-byte all-non-zero tag. The AOT binary faults at `0x0` inside `chacha20_block` — both of this construction's halves are affected on their own (see the two rows above), and it dies in the cipher half first. Checked. |
-| X25519 | ❌ Not implemented | The scalar-mult intrinsic (`verum.x25519.scalar_mult`) has no registry entry, so the call traps on BOTH tiers: the interpreter panics with "is not implemented in this build" and the AOT binary exits on a trap. Checked with the RFC 7748 §6.1 secret key. |
+| X25519 | Interpreter | Public-key derivation and key agreement reproduce the RFC 7748 vectors from source and serialized bytecode. The native scalar operation implements the Montgomery ladder. A native build of the public methods can stop during fixed-array lowering. |
 | ML-KEM | ❌ Not implemented | FIPS 203 shape is declared, but `verum.pq.ml_kem_keygen` has no registry entry and `ml_kem_keygen` traps on BOTH tiers. Checked (ML-KEM-768). |
 | ML-DSA | ❌ Not implemented | FIPS 204 shape is declared, but `verum.pq.ml_dsa_keygen` has no registry entry and `ml_dsa_keygen` traps on BOTH tiers. Checked (ML-DSA-65). |
 | Ed25519 | 🟡 Planned P1 | Modern signatures |

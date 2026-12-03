@@ -34,7 +34,9 @@ An application with its own source of ephemeral keys can pass a `DhePool`
 to `start_with_key_pool`. `DheKeyPair.from_x25519_secret` derives the
 public half from a fresh caller-provided private key. The client sends
 each public share and keeps the matching private half for ServerHello.
-The current runtime lacks X25519 scalar multiplication.
+With X25519 selected, the QUIC client can emit an Initial flight containing
+the TLS ClientHello, its 32-byte random and a 32-byte X25519 public share.
+This path runs in the interpreter from source and serialized bytecode.
 
 `ServerConfig.new` takes a leaf-first DER certificate chain, a `CertSigner`,
 a `DhePool`, the accepted groups, the ALPN preferences, and the cipher suites.

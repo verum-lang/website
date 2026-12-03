@@ -12,17 +12,12 @@ risks.
 
 :::caution What this guide recommends, and what this build runs
 
-The recommendations below are the right ones to design against. Three of
-them cannot be executed by this build, and a security guide that does not
-say so is worse than none — a reader follows it and ships code that stops
-at the first call.
-
-Checked, both tiers:
+The table lists the execution tiers available for each primitive.
 
 | Recommended here | State in this build |
 |---|---|
 | ML-DSA signatures, ML-KEM-768 exchange | ❌ `verum.pq.*` has no implementation — traps on both tiers |
-| X25519 key exchange | ❌ `verum.x25519.scalar_mult` likewise; `generate_*` also needs the missing CSPRNG |
+| X25519 key exchange | Public-key derivation and shared-secret calculation run in the interpreter. Native compilation of these public calls can stop during fixed-array lowering. |
 | HKDF, HMAC, SHA-2 | ⚠️ correct under the interpreter, fault under AOT (A147) |
 | AES-128 / AES-256 block cipher | ✅ verified against the FIPS-197 vectors at both tiers |
 | ChaCha20, Poly1305, the AEADs | ⚠️ correct under the interpreter, fault under AOT |
