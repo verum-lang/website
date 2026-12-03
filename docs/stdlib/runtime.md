@@ -603,7 +603,7 @@ fn main() {
 }
 ```
 
-The interpreter executes each job during submission. On Darwin, native workers
+The interpreter executes jobs submitted with `submit` and `global_submit` on the calling thread. On Darwin, native workers
 execute the callback on operating-system threads. Other native targets do not
 yet provide this pool. A positive worker count selects the size of a local
 pool. Passing zero or a negative count selects four workers.
@@ -611,8 +611,11 @@ pool. Passing zero or a negative count selects four workers.
 For a job that publishes its own completion, use `pool.dispatch(callback, arg)`
 or `ThreadPool.global_dispatch(callback, arg)`. These accept a `fn(Int)`
 callback and return `Unit`. On Darwin they return once the queue accepts the
-job. A full queue waits for capacity. The interpreter executes the callback
-before returning. A local pool drains accepted jobs when it closes.
+job. A full queue waits for capacity. In the interpreter, local `dispatch`
+executes the callback during submission. A global callback can suspend at a
+cooperative yield and resume on a later scheduler turn. Its local values
+remain live across the yield. Nested global dispatches enqueue their callbacks
+for the scheduler. A local pool drains accepted jobs when it closes.
 
 Dropping the local pool joins its workers. A completion handle can outlive that
 pool. Its first `join()` returns the callback result, and subsequent calls

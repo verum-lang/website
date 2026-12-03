@@ -483,13 +483,15 @@ sets uniformly.
 
 ## Asynchronous listeners and base backups
 
+`connect_listener_async(config).await` returns the handle after the worker authenticates and configures the socket. Call `subscribe(channel, capacity).await` to create a local receiver, then `listen(channel).await` to register the channel with PostgreSQL. Read `channel`, `payload` and `sender_pid` from each notification.
+
 `AsyncPgListener` delivers notifications received during the acknowledgement of a `LISTEN` or `UNLISTEN` command before it reads the next frame. Every matching subscriber with room in its queue receives a copy. A full queue drops that subscriber's copy. When all command senders disconnect, the listener sends PostgreSQL a `Terminate` message and closes the socket.
 
 Each tablespace entry reports its PostgreSQL OID (`oid`), its source path (`location`) and its estimated size in 1024-byte blocks (`size_kb`). A tablespace chunk carries its zero-based index and its bytes in `BseTsChunk { ts_idx, bytes }`.
 
 Cloned `AsyncBaseBackupSession` handles consume one event stream. Calling `close().await` drains unread events and returns the worker's terminal result. Every handle can retrieve the original database error even after one reader has consumed `BseFailed`. Dropping the last handle interrupts an outstanding socket read.
 
-The interpreter runs these workers on the submitting thread. A listener waiting for commands can therefore hold up the call that would return its handle. A backup can also hold up its caller when the event queue fills.
+In the interpreter the listener yields between socket reads, so callers can subscribe, issue commands and receive notifications on the same connection. The backup worker uses a synchronous send when delivering events. A full backup queue can hold up the submitting thread.
 
 ## Streaming replication
 
