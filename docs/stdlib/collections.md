@@ -1108,6 +1108,27 @@ s.as_ptr() / s.as_mut_ptr() -> *const/mut T    // unsafe bridge
 `List<T>.as_slice()` and `List<T>.as_mut_slice()` give you `&[T]` /
 `&mut [T]` for interop with slice-accepting functions.
 
+### Exchanging elements across a split
+
+For a mutable slice, `split_at_mut(middle)` returns the part before `middle`
+and the part starting there. The two parts borrow the same owner. An element
+from each part can be passed to `swap` in the same call. Splitting at zero
+leaves the first part empty. Splitting at the length leaves the second empty.
+
+```verum
+mount core.base.memory.{swap as exchange};
+mount core.collections.slice;
+
+fn exchange_elements(values: &mut [Int], middle: Int, left_index: Int, right_index: Int) {
+    let (left, right) = values.split_at_mut(middle);
+    exchange(&mut left[left_index], &mut right[right_index]);
+}
+```
+
+A slice also has a `swap(a, b)` method. Both indices are relative to that
+slice. Equal indices leave the element in place, and either index outside the
+slice triggers a bounds assertion.
+
 ### Searching and ordering borrowed slices
 
 `binary_search_by_key` takes a borrowed query and a function that extracts
