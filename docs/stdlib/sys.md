@@ -106,8 +106,8 @@ determine the category.
 | `FileDesc` | Distinct type wrapping an `Int` file descriptor. |
 | `IOVec` | A byte-buffer address and length for vectored I/O. |
 | `PageSize` | Alias of `USize`. |
-| `MemProt` | Record representing read, write and execute permissions. |
-| `MapFlags` | Record representing sharing, privacy, anonymous mapping and fixed placement. |
+| `MemProt` | Read, write and execute permissions. Use `NONE`, `READ`, `READ_WRITE`, `READ_EXEC` or `READ_WRITE_EXEC` on `MemProt`. |
+| `MapFlags` | Sharing and placement flags. `MapFlags.PRIVATE_ANON` creates a private anonymous mapping. `MapFlags.SHARED` shares a file-backed mapping. |
 
 ### Constants
 
@@ -1242,9 +1242,9 @@ unsafe fn syscall6(num: Int, a0..a5: Int) -> Int
 unsafe fn read(fd: Int, buf: *mut Byte, count: Int) -> Int
 unsafe fn write(fd: Int, buf: *const Byte, count: Int) -> Int
 unsafe fn close(fd: Int) -> Int
-unsafe fn mmap(addr: *mut Byte, len: Int, prot: Int, flags: Int, fd: Int, offset: Int) -> *mut Byte
-unsafe fn munmap(addr: *mut Byte, len: Int) -> Int
-unsafe fn mprotect(addr: *mut Byte, len: Int, prot: Int) -> Int
+fn mmap(addr: Int, len: Int, prot: MemProt, flags: MapFlags, fd: FileDesc, offset: Int) -> Result<&unsafe Byte, OSError>
+fn munmap(addr: &unsafe Byte, len: Int) -> Result<(), OSError>
+fn mprotect(addr: &unsafe Byte, len: USize, prot: Int32) -> Result<(), OSError>
 
 // Processes
 fn getpid() -> Int           fn gettid() -> Int
