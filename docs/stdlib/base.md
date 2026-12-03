@@ -721,7 +721,15 @@ For example, consider five records with keys 2, 1, 4, 1, 4, in that order. With 
 
 A cursor may yield a record containing a reference to external data. An extrema method can return that record when the referent outlives the result. The type checker rejects returning an item that borrows a field of the consumed cursor itself.
 
-On a `List<Int>` named `l`, strict checking currently rejects both `l.iter().min_by(|a, b| a.cmp(b))` and `l.iter().min_by_key(|x| *x)` with `E312`. The same restriction applies to their `max` counterparts. These cursors yield references into the list slice, and the checker cannot yet establish that those references survive the cursor.
+`List<Int>.iter()` yields `&Int`, so a key function for this cursor receives `&&Int`. Dereference twice to compare the integers. On the list below, `low` is 1 and `high` is 3.
+
+```verum
+let l: List<Int> = List.from([3, 1, 2]);
+let low = match l.iter().min_by_key(|x| *(*x)) { Maybe.Some(v) => *v, Maybe.None => -1 };
+let high = match l.iter().max_by_key(|x| *(*x)) { Maybe.Some(v) => *v, Maybe.None => -1 };
+```
+
+A comparator for the same cursor takes two `&&Int` arguments. For example, `l.iter().min_by(|a, b| (*(*a)).cmp(*b))` compares the underlying integers and returns a reference into `l`. The list must outlive that reference.
 
 ```verum
 .min_max()               // -> Maybe<(Item, Item)>
