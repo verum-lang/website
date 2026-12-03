@@ -715,49 +715,13 @@ A mapper can forward a reference already stored in the item when its referent ou
 .min_by(|a,b| cmp) / .max_by
 ```
 
-:::warning
+The default extrema methods return the first item with the winning value or key. An empty cursor returns `Maybe.None`. A singleton returns its item without calling the comparator or key function. With each later item, `min_by` and `max_by` pass the candidate first and the current winner second. The keyed methods compute the key of each of those two items for the comparison.
 
-**Known limitation:** `min_by` and `max_by` crash
-the compiler. This call —
+For example, consider five records with keys 2, 1, 4, 1, 4, in that order. With those keys as the ordinary ordering, `min()` returns the second record and `max()` returns the third. A comparator that orders keys from largest to smallest reverses those results. The comparator runs four times over these five records.
 
-```verum
-l.iter().min_by(|a, b| a.cmp(b))
-```
+A cursor may yield a record containing a reference to external data. An extrema method can return that record when the referent outlives the result. The type checker rejects returning an item that borrows a field of the consumed cursor itself.
 
-— ends the build with
-
-```text
-verum: internal compiler error — a crash report has been saved.
-       (panic: Expected int, got Some(0))
-```
-
-The keyed forms are fine. Run on the same list:
-
-```verum
-mount core.collections.{List};
-
-fn main() {
-    let l: List<Int> = List.from([3, 1, 2]);
-    match l.iter().min_by_key(|x| *x) {
-        Maybe.Some(v) => print(f"min={v}"),
-        Maybe.None => print("min=none"),
-    }
-    match l.iter().max_by_key(|x| *x) {
-        Maybe.Some(v) => print(f"max={v}"),
-        Maybe.None => print("max=none"),
-    }
-}
-```
-
-```text
-min=1
-max=3
-```
-
-Use those until this note goes away; the difference is the comparator's
-shape, not the iterator.
-
-:::
+On a `List<Int>` named `l`, strict checking currently rejects both `l.iter().min_by(|a, b| a.cmp(b))` and `l.iter().min_by_key(|x| *x)` with `E312`. The same restriction applies to their `max` counterparts. These cursors yield references into the list slice, and the checker cannot yet establish that those references survive the cursor.
 
 ```verum
 .min_max()               // -> Maybe<(Item, Item)>
