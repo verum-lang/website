@@ -373,8 +373,13 @@ counts distinct signed row IDs.
 
 ### Connection pools and release
 
-The synchronous `SqlitePool`, `PgPool` and `MysqlPool` wrappers use
-`core.database.common.pool_impl.ConnectionPool<C>`. A successful `acquire`
+`SqlitePool`, `PgPool` and `MysqlPool` own their adapter configurations.
+`launch` validates the limits and opens the configured minimum number of
+connections. A minimum of zero defers the first connection attempt until
+`acquire`. When an adapter returns an opening error, the pool forwards it to
+the caller. A custom `ConnectionPool<C>` takes a synchronous factory.
+
+A successful `acquire`
 returns an affine `PooledConnection<C>` with a fresh checkout ID. Its
 connection and arena travel together. Returning a healthy checkout makes
 the same connection available for reuse, including changes made through
@@ -456,8 +461,9 @@ handle can call.
 A successful query with zero rows returns an empty list from `query_rows` and
 `Maybe.None` from `query_first`. Each transaction holds one pool checkout
 until `commit()` or `rollback()` consumes its `SqliteTxScope<SqlitePool>`.
-Source checking of the SQLite pool constructor reports an unresolved
-synchronous property for `SqliteConfig.open_for_pool`.
+An anonymous in-memory SQLite database belongs to one connection. A pool
+with a maximum of one preserves its tables across healthy releases. Discarding
+that connection makes the next checkout open a fresh database.
 [SQLite connection](https://github.com/verum-lang/verum/blob/main/core/database/sqlite/connection.vr) · [Pooled SQLite operations](https://github.com/verum-lang/verum/blob/main/core/database/sqlite/typed_database.vr)
 
 An admin handle can narrow to read/write/transaction or read-only access. It can also explicitly delegate COPY. The resulting `DbCopy` handle carries READ, WRITE and COPY. It can narrow to `DbRead`. A PostgreSQL notification handle carries READ and NOTIFY. Create one from a pool using `notify_database_from_pool`. The database server enforces the privileges of the authenticated role for the SQL text sent by a method. [Database handle](https://github.com/verum-lang/verum/blob/main/core/database/common/db_handle.vr) · [Capability markers](https://github.com/verum-lang/verum/blob/main/core/database/common/capability.vr)
