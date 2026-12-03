@@ -669,6 +669,12 @@ logit and returns one integer class index for each row.
 | `device.launch(config, kernel, args)` |  |
 | `device.sync()` |  |
 
+`unsafe { ptr.add(n) }` advances a `DevicePtr<T>` by `n` elements. The
+original handle keeps its address. Advancing by three elements moves three
+bytes for `UInt8` and six bytes for `UInt16`. The byte offset must fit in
+`ISize`. The result must stay in the same allocation or point one past its
+end. Only an in-bounds pointer can be dereferenced.
+
 See [`simd.gpu`](/docs/stdlib/simd#gpu-simdgpu) and
 [`intrinsics → gpu`](/docs/stdlib/intrinsics#gpu) for device-side
 intrinsics.
