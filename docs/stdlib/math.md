@@ -884,6 +884,10 @@ fn sample<M: StochasticModule<Int, Int>>(layer: &M, input: Int) -> Int using [Ra
 
 Use `Parameterized.params()` and `params_mut()` for parameter records with gradient state. `Parameter.from_tensor(data)` takes an existing float tensor. `Parameter.new(shape)` creates zeros and requires `ComputeDevice`. An optimizer receives the mutable parameter references in `step` and `zero_grad`. Both `SGD.simple(lr)` and `AdamW.new(lr, weight_decay)` support reading and changing the learning rate through `Optimizer`.
 
+`core.math.simple.train` accepts a model implementing both `Trainable<SimpleTensor, SimpleTensor>` and `Parameterized`. Implement `zero_grad` to clear the model's gradients and `backward` to accumulate the supplied derivative in its parameters. Each nonempty batch supplies one integer class index per row of logits. The training loop clears gradients, runs the model's forward and backward passes, then passes `params_mut()` to `AdamW.step`. The optimizer keeps its moments across epochs in the same call to `train`. An empty epoch leaves the weights unchanged.
+
+For example, consider a two-class model that adds one bias per class to zero inputs. Start both biases at `1.0` and train on class `1`, once per epoch. On the CPU VBC interpreter, two epochs at the built-in learning rate `0.001` and weight decay `0.01` give biases of approximately `0.9979800363` and `1.0019799639`. The reported loss falls from `0.6931` to `0.6921`.
+
 | Operation | Inputs |
 | --- | --- |
 | `Linear.new` | Input width, output width, bias flag |
