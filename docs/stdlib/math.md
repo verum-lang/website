@@ -873,6 +873,10 @@ error. A syntax error carries its byte offset in the response.
 Both methods receive an owned request, which a stateful agent can save
 after a call returns.
 
+An `LLMAgent` includes the system prompt and earlier turns when it generates a response. `generate(&prompt)` reads the conversation history. `think(observation)` also saves the user message and the assistant’s response as one turn. Calling `reset()` clears the turns and preserves the system prompt.
+
+`with_max_tokens(n)` limits each response to `n` generated tokens. A zero budget skips the model call. With a positive budget, the tokenizer must supply a nonempty prefix. The model receives the complete prefix at each step and supplies logits shaped `[1, prefix length, vocabulary]`. Generation stops before adding EOS (token ID 2) to the response.
+
 `GuardedAgent.new(agent, input_guardrail, output_guardrail)` accepts
 separate implementations of `Guardrail`. For example, an input
 `LengthGuardrail.max_only(3).with_truncation()` passes `"écl"` to the
