@@ -270,8 +270,8 @@ For other element types, a foreign API also requires its own scalar or record en
 | `xs.append(&mut other)` | Moves all elements to the end in order. The emptied list keeps its capacity. |
 | `xs.split_off(at) -> List<T>` | Moves the suffix starting at `at` into a new list. |
 | `xs.extract_if(predicate) -> List<T>` | Moves matching elements into a new list. Both lists preserve their original order. If the predicate panics, the source list keeps all its elements. |
-| `xs.insert(index, value)` |  |
-| `xs.remove(index) -> T` |  |
+| `xs.insert(index, value)` | Moves the value into the list and shifts the following elements one position to the right. |
+| `xs.remove(index) -> T` | Moves out the stored element and shifts the following elements left. References carried by the returned value still borrow their original referents. |
 | `xs.swap_remove(index) -> T` | O(1); destroys order |
 | `xs.swap(i, j)` |  |
 | `xs.clear()` |  |
