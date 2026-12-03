@@ -609,13 +609,16 @@ yet provide this pool. A positive worker count selects the size of a local
 pool. Passing zero or a negative count selects four workers.
 
 For a job that publishes its own completion, use `pool.dispatch(callback, arg)`
-or `ThreadPool.global_dispatch(callback, arg)`. These accept a `fn(Int)`
-callback and return `Unit`. On Darwin they return once the queue accepts the
-job. A full queue waits for capacity. In the interpreter, local `dispatch`
-executes the callback during submission. A global callback can suspend at a
-cooperative yield and resume on a later scheduler turn. Its local values
-remain live across the yield. Nested global dispatches enqueue their callbacks
-for the scheduler. A local pool drains accepted jobs when it closes.
+or `ThreadPool.global_dispatch(callback, arg)`. Both take a `fn(Int)` and
+return `Unit`. The public pool callbacks must complete without suspending.
+On Darwin, dispatch returns when the queue accepts the job. A full queue
+waits for capacity. The interpreter runs a local callback during submission
+and queues nested global callbacks for the next scheduler turn. Closing a
+local pool drains its accepted jobs.
+
+Asynchronous database workers and filesystem watchers enter through a
+separate scheduler operation. The interpreter queues the worker before
+running its first instruction and preserves its local values across a yield.
 
 Dropping the local pool joins its workers. A completion handle can outlive that
 pool. Its first `join()` returns the callback result, and subsequent calls
