@@ -278,12 +278,11 @@ A change that reverts before that scan produces no event. A zero window
 publishes changes on the scan that observes them. Polling compares
 modification times at one-second resolution.
 
-On macOS and Linux, `watch_native(pattern)` subscribes to the paths that
-match at startup. A native rename carries the path reported by the OS.
-Native modifications carry `Maybe.None` for both timestamps. Polling
-modifications carry `Maybe.Some` with the previous and current Unix timestamps.
-Read events from the handle’s `receiver` and await `job.kill()` to stop the
-watcher. A registration or observation error is available through the job.
+Start a watcher inside an active `AsyncRuntime`. On macOS, `watch_native(pattern)` uses kqueue to subscribe to the paths that match at startup. A native rename carries the path reported by the OS. Native modifications carry `Maybe.None` for both timestamps. Polling modifications carry `Maybe.Some` with the previous and current Unix timestamps.
+
+Read an event with `handle.receiver.recv_fut().await`. Awaiting `handle.job.kill()` requests cancellation and returns `ShellError.Cancelled` after the worker stops. The event receiver closes when the worker exits. Await `handle.job.wait()` to observe a registration or filesystem error.
+
+The Linux native backend selects inotify and currently fails to compile. The Windows polling backend requires directory enumeration from `core.io.fs`, which is unavailable on Windows.
 
 ## 11. Cross-references
 
