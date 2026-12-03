@@ -233,6 +233,8 @@ implement<T: Sensor> Readable for Sample<T> {
 }
 ```
 
+A method’s `where` clause uses the associated type from its declaring protocol. If both `Supplier` and `Sibling` define `Item` for one concrete type, a `Supplier` method with `where Self.Item: Enabled` checks the type selected by `Supplier`. The same rule applies when the protocol comes from an imported module.
+
 A protocol method can use an associated type as an argument to a constrained
 record. For example, the database `Pool` declares `type Conn: Connection`.
 That bound allows its `acquire` method to return `PoolHandle<Self.Conn>` inside
