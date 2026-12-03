@@ -1133,6 +1133,34 @@ The top-level `core.math` module re-exports `OrthomodularLattice` from
 - **`sdg/`** — synthetic differential geometry: `D`, `TangentBundle`,
   `DifferentialForm`, `Connection`.
 
+#### Expectations and relative entropy
+
+A `MeasuredSpace` supplies `integrate_reference`, which integrates a scalar
+observable over its reference measure. Use `Shared.new(space)` once and pass
+clones of that handle to densities on the same reference measure.
+`ProbabilityMeasure.new(density, reference)` requires a density of type
+`fn(Float) -> NonNegative`, where `NonNegative` comes from `core.math.constants`.
+The constructor checks that the integrated mass differs from one by at most
+`1e-12`. `measure.expect(&observable)` weights the observable by the density.
+Points of zero density contribute zero, even when the observable is infinite there.
+
+For example, give points 0 and 1 reference weights 2 and 1. Densities
+`p = (1/8, 3/4)` and `q = (1/4, 1/2)` then give probabilities `(1/4, 3/4)`
+and `(1/2, 1/2)`. The mean of `p` is 0.75. With natural logarithms,
+`kl_divergence(&p, &q)` is about 0.130812 and the reverse is about 0.143841.
+A set of positive `p` mass where `q` vanishes gives positive infinity.
+`RadonNikodym.new(q, p)` gives the density of `p` relative to `q`, here 0.5
+at point 0 and 1.5 at point 1. The constructor rejects positive `p` mass
+on a `q`-null set. Its derivative takes the value zero on common null points.
+
+A Dirac measure evaluates the observable at its point. Construct one with
+`giry_unit(reference, point)`, or use `measure.into_giry()` for a density.
+`giry_map(mu, f, target)` computes expectations by composing the observable
+with `f`. `giry_bind(mu, kernel)` integrates the kernel's conditional
+expectation against `mu`. Construct the kernel with
+`MarkovKernel.new(source, target, conditional)`, using the same shared source
+as `mu`. To compose two kernels, share the first target with the second source.
+
 `core.math.quantum_logic.axiom_antitone(a, b)` and `axiom_orthomodular_law(a, b)`
 accept an `OrthomodularLattice` with `PartialEq`. Both derive the order from
 `a.meet(b).eq(a)`. When `a ≤ b`, the first checks `b⊥ ≤ a⊥` and the second
