@@ -741,9 +741,73 @@ GradientScope { fn enter() / exit() }
 with_no_grad(|| pure_inference())
 
 // Memory
-checkpoint(f, x) -> y                        // trade recompute for memory
+core.math.autodiff.checkpoint(f, x)         // mark the active gradient tape
 recompute(values)
 ```
+
+### Tensor checkpoints
+
+In the bytecode interpreter, `core.math.advanced.checkpoint(segment, inputs)`
+runs a tensor segment once. Its `GradientCheckpoint` owns the segment and its
+input tensors. Call `value()` for the forward result and `pullback(seed)` for
+a list of input gradients in input order. Each pullback recomputes the segment.
+Implement `CheckpointSegment.forward` so that replay produces the same result
+from the saved inputs. Its `pullback` receives those inputs, the recomputed
+output and the incoming gradient. Supply the vector–Jacobian product for your
+operation. The seed must match the output’s shape and device, and each returned
+gradient must match its input.
+
+For the square of 3, a seed of −2 gives the gradient −12.
+
+```verum
+module checkpoint_doc_example;
+mount core.math.advanced.{CheckpointSegment, checkpoint};
+mount core.math.gpu.{ComputeDevice, CPUDevice};
+mount core.math.tensor.{DynTensor, full, mul, mul_scalar};
+
+type Square is ();
+
+implement CheckpointSegment<Float> for Square {
+    fn forward(&self, inputs: &[DynTensor<Float>]) -> DynTensor<Float> {
+        mul(&inputs[0], &inputs[0])
+    }
+
+    fn pullback(&self, inputs: &[DynTensor<Float>], output: &DynTensor<Float>,
+                seed: &DynTensor<Float>) -> List<DynTensor<Float>> {
+        List.of(mul(&mul_scalar(&inputs[0], 2.0), seed))
+    }
+}
+
+fn square_and_pullback(x: Float, seed: Float) -> (Float, Float) {
+    provide ComputeDevice = CPUDevice;
+    let square: Square = Square;
+    let inputs: List<DynTensor<Float>> = List.of(full<Float>(&[1], x));
+    let tape = checkpoint(square, inputs);
+    let grads = tape.pullback(full<Float>(&[1], seed));
+    (tape.value().item(), grads[0].item())
+}
+```
+
+For a sequence of unary segments, `optimal_checkpoint(layers, input)` keeps
+the input at each block boundary. Each block contains up to
+`ceil(sqrt(layers.len()))` layers. A backward pass visits the blocks in
+reverse order, recomputes the outputs of each block, and applies the segment
+pullbacks from last to first. An empty sequence returns the input and passes
+the seed through. The separately qualified `core.math.autodiff.checkpoint`
+marks the active gradient tape in the interpreter. Use the tensor API above
+when a backward pass needs to replay a supplied segment.
+
+### Mixed-precision loss scaling
+
+`core.math.advanced.MixedPrecisionContext.with_scale(s)` takes a positive,
+finite `Float`. `scale_loss` applies that scale before rounding the result to
+the tensor’s storage precision. For example, with scale 4 a stored Float32
+gradient of −10 unscales to −2.5. `unscale_and_check(&mut grads)` updates
+every tensor in the list, including strided views. It returns `false` when
+any result is infinite or NaN. That step halves the scale and resets the
+growth counter. After 2,000 consecutive finite steps the scale doubles.
+An update keeps the previous scale if the new value would underflow to zero
+or overflow to infinity.
 
 ### Scalar gradients in the interpreter
 
