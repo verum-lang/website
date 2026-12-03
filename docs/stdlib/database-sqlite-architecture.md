@@ -226,8 +226,10 @@ Selected modules in `core/database/sqlite/native/l3_btree/`
 | `page_layout.vr` | The 4-cell-kind page format: leaf-table (0x0D), interior-table (0x05), leaf-index (0x0A), interior-index (0x02) |
 | `balance.vr` | The 3-strategy balancer (Quick / Deeper / Nonroot) per [`btree_balance_strategy`](#) |
 | `overflow.vr` | Cell-payload overflow chain.  Min/max-local thresholds match the spec formula |
-| `integrity.vr` | `PRAGMA integrity_check` walker — 8 checks, severity 0..5 |
+| `integrity.vr` | Structural checks on a B-tree page and a separate free-list chain check |
 | `mod.vr` | Public re-exports |
+
+`check_page(page_no, page_bytes, page_start)` reports the page number for a truncated header or pointer array, an invalid header offset, or a cell pointer outside the declared content region. An unknown page type retains its raw byte. The pointer array is in key order, so its physical offsets may increase or decrease. `check_tree` checks the supplied root page. `check_freelist` follows the free-list trunk chain and compares its count with the declared length.
 
 **Upward boundary.**  `Cursor` — a stateful position inside a b-tree;
 opaque to the VDBE except via the cursor methods.
