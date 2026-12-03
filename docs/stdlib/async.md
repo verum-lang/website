@@ -290,6 +290,14 @@ identity. Its field and constructor are private. `JoinError` also supports
 | `h.id()` | `TaskId` |
 | `h.await` | `Result<T, JoinError>` through the handle's `Future` implementation |
 
+A blocking callback can transfer an owned value to its worker. Pass a named
+synchronous function, or pass a `move` closure directly to `spawn_blocking`.
+The captured values and the result must implement `Send`. For example, if
+`input` owns a `Send` record with `n` equal to `74`, then
+`spawn_blocking(move || { input.n + 3 })` produces a handle that completes
+with `Result.Ok(77)`. Capturing a reference to a caller's local variable
+fails the transfer check.
+
 Its `Future` implementation adds the join result: for a task whose `T` is
 `Result<Value, WorkError>`, its `Output` is
 `Result<Result<Value, WorkError>, JoinError>`. An application error and a
