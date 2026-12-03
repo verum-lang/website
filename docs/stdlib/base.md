@@ -653,7 +653,12 @@ type Iterator is protocol {
 
 ### Consuming methods (terminal)
 
-`last()` consumes its cursor. An empty cursor returns `Maybe.None`. For a list such as `[8, 13]`, `list.iter().last()` returns a reference to the final element, 13. The list must remain alive while that reference is in use. A custom cursor can likewise return a reference it received from its caller. A reference into storage owned by the consumed cursor cannot outlive the call.
+`last()` consumes its cursor. An empty cursor returns `Maybe.None`. For a list such as `[8, 13]`, `list.iter().last()` returns a reference to the final element, 13. The list must remain alive while that reference is in use. A custom cursor can likewise return a reference it received from its caller. A reference into storage owned by the consumed cursor cannot outlive the call. A generic function can forward this operation across a module boundary. The caller must keep the storage that supplied the final element alive.
+
+```verum
+fn last_item<I: Iterator>(cursor: I) -> Maybe<I.Item> { cursor.last() }
+fn forward_last<I: Iterator>(cursor: I) -> Maybe<I.Item> { last_item(cursor) }
+```
 
 ```verum
 .count()                 // -> Int
@@ -727,6 +732,8 @@ shape, not the iterator.
 
 ### Adapter methods (lazy — return new iterators)
 
+Constructing a cycle calls the cursor's `clone()` and stores the original cursor alongside the copy. A cursor can copy a reference to external data. If its clone takes the address of an inline field of the original cursor, the compiler rejects construction. The generic restart step currently fails strict type checking when it replaces the active cursor.
+
 ```verum
 .map(|x| f(x))                // MappedIter
 .filter(|x| pred(x))          // FilterIter
@@ -746,7 +753,7 @@ shape, not the iterator.
 .step_by(stride)              // StepByIter
 .inspect(|x| log(x))          // InspectIter — pass-through with side effect
 .fuse()                       // FuseIter — None stays None
-.cycle()                      // CycleIter — repeats forever
+.cycle()                      // CycleIter
 .cloned() / .copied()         // Iter<&T> -> Iter<T>
 .chunks(n)                    // ChunksIter — windows of n
 .windows(n)                   // WindowsIter — sliding window
