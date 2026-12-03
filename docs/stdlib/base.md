@@ -685,6 +685,14 @@ The default `try_fold(initial, step)` returns `Result.Ok(initial)` for an empty 
 
 The default `sum()` starts with `Self.Item.zero()` and adds each item in order. The default `product()` starts with `Self.Item.one()` and multiplies each item in order. An empty cursor returns the corresponding identity. Both methods call `next()` directly, including on cursors that override `fold`.
 
+The defaults `sum_by(map)` and `product_by(map)` call `map` once with a shared reference to each item, in cursor order. They start with the result type’s additive or multiplicative identity. For a cursor yielding 4, 3, 2, 1, the mapper below gives a sum of 14 and a product of 120. An empty integer cursor gives 0 and 1, respectively.
+
+```verum
+fn next_value(item: &Int) -> Int { *item + 1 }
+```
+
+A mapper can forward a reference already stored in the item when its referent outlives the result. A reference to a temporary item’s own field cannot escape the call. A custom accumulator record carrying a shared reference can still raise a typed destruction error in the interpreter during `sum_by`.
+
 ```verum
 .count()                 // -> Int
 .last()                  // -> Maybe<Item>
