@@ -1112,6 +1112,13 @@ The top-level `core.math` module re-exports `OrthomodularLattice` from
 
 - **`quantum_logic/`** — `EpistemicHilbertSpace`, measure, commutator.
 - **`giry/`** — `ProbabilityMeasure`, Giry monad, `LlmOracle`.
+  Use `FunctorProposal.new(name, log_prob)` to supply scores in vocabulary
+  order. The oracle's `softmax_probs(&proposals)` returns one probability per
+  proposal in the same order. At temperature 2, scores of `2 * ln(3)`, zero
+  and negative infinity give probabilities of 0.75, 0.25 and zero.
+  Negative infinity masks a proposal. An empty list produces an empty list.
+  A nonempty list must contain a finite score. The method rejects NaN and
+  positive infinity, and the oracle requires a positive finite temperature.
 - **`epistemic/`** — finite claim graphs and status coverage.
   `Theory.is_covered_by(&witnesses)` accepts a list of maps from claim IDs
   to `EpistemicStatus`. Each target claim must occur in at least one map
