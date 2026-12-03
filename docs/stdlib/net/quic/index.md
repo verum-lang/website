@@ -208,6 +208,8 @@ loop over one mutable binding has nowhere to put that transition; the
 compiler tracks the handshake instead of a runtime predicate, which is
 the point of the design and the opposite of what the example showed.
 
+An event loop that borrows a `HandshakeDriver` can transfer received TLS bytes with `driver.receive_crypto_chunk(chunk)`. Construct the fragment with `CryptoChunk.new(space, offset, bytes)` from `core.net.quic.connection_sm.dispatch`. Each packet number space has its own byte offsets. The driver buffers an incomplete TLS message. A complete Finished message belongs to the Handshake space. Use `driver.completion()` to borrow the verified result while the driver is alive.
+
 The pieces that do exist, so a reader can find the seam:
 
 | what the loop wanted | what to call |
