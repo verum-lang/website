@@ -672,6 +672,15 @@ fn from_item(initial: &Int, item: &Int) -> &Int {
 }
 ```
 
+The default `reduce(step)` calls `next()` once. If the cursor is empty, the result is `Maybe.None`. Otherwise it passes the first item and `step` to the cursor’s `fold` and returns `Maybe.Some` of the result. A cursor that implements its own `fold` controls how the remaining items are combined.
+
+```verum
+fn reduce_item(item: &Int) -> Maybe<&Int> {
+    let cursor = OneItem { item: item, emitted: false };
+    cursor.reduce(latest)
+}
+```
+
 ```verum
 .count()                 // -> Int
 .last()                  // -> Maybe<Item>
