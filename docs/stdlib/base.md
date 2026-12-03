@@ -731,6 +731,8 @@ let high = match l.iter().max_by_key(|x| *(*x)) { Maybe.Some(v) => *v, Maybe.Non
 
 A comparator for the same cursor takes two `&&Int` arguments. For example, `l.iter().min_by(|a, b| (*(*a)).cmp(*b))` compares the underlying integers and returns a reference into `l`. The list must outlive that reference.
 
+The default `min_max()` finds both extrema in one traversal. For the integers 7, 2, 6, 9, 1, 4, it returns `Maybe.Some((1, 9))`. A cursor containing only 7 returns `Maybe.Some((7, 7))`, and an empty cursor returns `Maybe.None`.
+
 ```verum
 .min_max()               // -> Maybe<(Item, Item)>
 ```
