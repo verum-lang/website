@@ -401,7 +401,7 @@ fn cbgr_alloc_zeroed(size: Int, align: Int)
     -> Result<(&unsafe mut Byte, UInt32, UInt16), AllocError>
 fn cbgr_dealloc(ptr: &unsafe Byte) -> Result<(), AllocError>
 fn cbgr_realloc(ptr: &unsafe Byte, old_size: Int, new_size: Int, align: Int)
-    -> Result<(&unsafe Byte, UInt32, UInt16), AllocError>
+    -> Result<(&unsafe mut Byte, UInt32, UInt16), AllocError>
 ```
 
 `cbgr_dealloc` takes only the pointer — the size it needs is in the
@@ -410,34 +410,35 @@ layout you allocated with" obligation to get wrong.
 
 ### Context-scoped allocator
 
-```verum
-get_allocator() -> &dyn Allocator          // context slot 1, else GlobalAllocator
-set_context_allocator(allocator: &dyn Allocator)
+A function declares `using [AllocationContext]` to use a caller’s allocator. Bind the instance with `provide AllocationContext = AllocationProvider.new(&allocator as &dyn Allocator);`. A nested scope may supply its own instance. Leaving that scope restores the enclosing provider.
 
-ctx_alloc(size: Int, align: Int)
-    -> Result<(&unsafe Byte, UInt32, UInt16), AllocError>
-ctx_alloc_zeroed(size: Int, align: Int)
-    -> Result<(&unsafe Byte, UInt32, UInt16), AllocError>
-ctx_dealloc(ptr: &unsafe Byte) -> Result<(), AllocError>
-ctx_realloc(ptr: &unsafe Byte, old_size: Int, new_size: Int, align: Int)
-    -> Result<(&unsafe Byte, UInt32, UInt16), AllocError>
-```
-
-Each `ctx_*` is a one-line forward to `get_allocator()`, which reads
-`CONTEXT_SLOT_ALLOCATOR` and falls back to `GlobalAllocator`.
-
-Using a bump allocator for a task tree — `MemStackAllocator` is the
-`Allocator` implementor for that shape (`GenerationalArena` is a handle
-table, not an `Allocator`; the four implementors are `GlobalAllocator`,
-`TieredAllocator`, `SimpleAllocator` and `MemStackAllocator`):
+`alloc`, `alloc_zeroed` and `realloc` return a writable raw pointer, the allocation generation, and the epoch. Pass the pointer back to the same allocator. For a `MemStackAllocator`, `reset()` makes the reserved bytes available for reuse and `shutdown()` releases the backing block. Finish using any outstanding pointers first.
 
 ```verum
-let mut arena = MemStackAllocator.init(1 << 20)?;
-provide Allocator = arena in {
-    build_parse_tree(source).await
-};
-arena.reset();      // O(1) — rewinds the bump offset for the next tree
+mount core.base.result.Result;
+mount core.intrinsics.runtime.mem_raw.{load_byte, store_byte};
+mount core.mem.allocator.{AllocationContext, AllocationProvider, Allocator, AllocError, GlobalAllocator};
+
+fn write_byte() -> Result<Int, AllocError> using [AllocationContext] {
+    let (ptr, _, _) = AllocationContext.alloc_zeroed(8, 8)?;
+    store_byte(ptr as Int, 73);
+    let value = load_byte(ptr as Int);
+    AllocationContext.dealloc(ptr)?;
+    Result.Ok(value)
+}
+
+fn with_global_allocator() -> Result<Int, AllocError> {
+    let global: GlobalAllocator = GlobalAllocator;
+    provide AllocationContext = AllocationProvider.new(&global as &dyn Allocator);
+    write_byte()
+}
 ```
+
+### Slab heap statistics
+
+`AllocatorLocalHeap.new(thread_id)` creates an explicit heap. Its `stats()` snapshot counts successful allocations, deallocations, direct large mappings, cumulative requested bytes and currently mapped slab pages. The process-wide `mapped_slab_pages()` counts the slab mappings across these heaps. An empty page can remain mapped for reuse. Call `release_empty_pages()` on the owner to collect returned slots and unmap empty pages. The successful result gives the number of pages released.
+
+For a live block obtained directly from `cbgr_alloc` or `cbgr_realloc`, the unsafe `get_header_from_ptr` reads its inline CBGR header.
 
 ---
 
