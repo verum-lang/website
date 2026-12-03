@@ -198,6 +198,20 @@ inside the cursor produces `E312` because the cursor's storage ends at
 the return. The same check applies through a forwarding function and
 through an imported declaration.
 
+A tuple can carry the method result alongside its original input. Here
+`pair(73)` returns `(73, 73)`. For a record with a shared-reference field,
+the selected `clone` may copy the field's existing reference when its target
+outlives the returned pair.
+
+```verum
+mount core.base.protocols.Clone;
+
+fn pair<T: Clone>(value: T) -> (T, T) {
+    let other = value.clone();
+    (other, value)
+}
+```
+
 A declared `List<T>` result supports copying directly produced packed
 numeric arrays into a new growable list, subject to the
 [array return limitations](./types.md#returning-an-array-as-a-list).
