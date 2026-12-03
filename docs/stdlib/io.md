@@ -40,7 +40,7 @@ variants are provided.
 | `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — O_* constants (POSIX-stable values), OpenOptions fluent builder, File.options factory. File I/O gated by #io-1 + #io-8 (temp-dir harness). |
 | `fs.vr` | **partial** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) — FileType 4-variant + predicates, Permissions mode round-trip. Live fs ops gated by #io-1 + #io-8. |
 | `process.vr` | **partial** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) — Stdio 3-variant, ExitStatus over POSIX waitpid encoding, Command fluent builder. Live spawn gated by #io-1 + #io-8. |
-| `async_protocols.vr` | **partial** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — ReadFuture / WriteFuture / FlushFuture construction + read_async/write_async/flush_async factories. Polling gated by #io-1 + executor. |
+| `async_protocols.vr` | **partial** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — Read, write and flush future construction. Write polling covers pending, partial progress, completion and I/O errors. |
 | `engine.vr` | **partial** | [core-tests/io/engine](https://github.com/verum-lang/verum/tree/main/core-tests/io/engine) — capacity constants + IoEvent Read/Write/ReadWrite flag laws. Engine lifecycle gated by #io-16 (sandboxed test harness). |
 | `mod.vr` | **partial** | [core-tests/io/mod](https://github.com/verum-lang/verum/tree/main/core-tests/io/mod) — IoError = StreamError alias verified; IoErrorKind / SeekFrom / IoResult / print fn reachability through `core.io.*`. |
 
@@ -199,10 +199,7 @@ public type AsyncRead is protocol {
 };
 
 public type AsyncWrite is protocol {
-    // `buf` is `&List<Byte>`, not a slice — byte-typed end to end, and
-    // the declaration says so in its own comment. Reaching for
-    // `&[Byte]` here is the reflex this block is correcting.
-    fn poll_write(&mut self, cx: &mut Context, buf: &List<Byte>)
+    fn poll_write(&mut self, cx: &mut Context, buf: List<Byte>)
         -> Poll<IoResult<Int>>;
     fn poll_flush(&mut self, cx: &mut Context)    -> Poll<IoResult<()>>;
     fn poll_shutdown(&mut self, cx: &mut Context) -> Poll<IoResult<()>>;
@@ -214,16 +211,17 @@ public type AsyncBufRead is protocol {
 };
 ```
 
-**What you CALL is a set of free functions, not methods.** Awaiting
-happens on the future they hand back:
+Use `read_async(reader, input)`, `write_async(writer, bytes)` and
+`flush_async(writer)` to create futures. Awaiting `write_async(writer, bytes)`
+returns the total byte count or the writer's I/O error.
 
-```verum
-mount core.async.io_protocols.{read_async, write_async, flush_async};
-
-let n = read_async(reader, buf).await?;   // ReadFuture<R>
-let n = write_async(writer, buf).await?;  // WriteFuture<W>
-flush_async(writer).await?;               // FlushFuture<W>
-```
+Each call to `poll_write` gives the writer an owned list containing the
+unwritten bytes. The writer can keep that list. When it returns
+`Poll.Pending`, it reports zero progress. The next poll retries the same window.
+When the writer reports a positive partial count, the future wakes the task
+and sends the remaining suffix on its next poll. An empty input completes
+with zero. For nonempty input, a zero count produces `WriteZero`. A negative
+count or a count larger than the offered window produces `InvalidData`.
 
 :::caution The convenience names are on the TYPES, not the protocols
 
