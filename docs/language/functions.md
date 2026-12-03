@@ -198,6 +198,13 @@ inside the cursor produces `E312` because the cursor's storage ends at
 the return. The same check applies through a forwarding function and
 through an imported declaration.
 
+A worker can keep a reference to caller-owned data across a pending poll.
+For example, a wrapper can call `self.work.read(&mut self.clock)` and return
+the worker to the caller. If the selected `read` stores a reference to the
+wrapper's clock in the returned worker, the call produces `E312` because
+the clock is destroyed with the wrapper. The same check applies when the
+caller imports the implementation from an archive.
+
 A static method can return the same kind of result. For example, an
 implementation of `Source<T>` can declare
 `origin<I: Feed<Item = T>>(input: I) -> T`. If the selected `read` method
