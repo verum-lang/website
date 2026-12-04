@@ -45,3 +45,19 @@ Each subscription starts at the current delivery state. Two overlapping subscrip
 The process retains each kernel watch for its lifetime, including after individual streams are dropped. Coordinate any direct changes to the same signal's disposition with that owner. If registering a set fails partway, registrations that already succeeded remain owned by the process.
 
 `Uncatchable(signal)` identifies `Signal.Kill` or `Signal.Stop`. `OperatingSystem(signal, error)` preserves a platform error from registering or polling the watch. `Poisoned` reports a poisoned registry lock. `SequenceExhausted(signal)` reports exhaustion of the notification sequence for that signal.
+
+## Scoped callback delivery
+
+On macOS and Linux, `core.sys.signal.SignalRegistration.install(signal, handler)`
+acquires a watch and stores a synchronous `fn()`. The handler can capture data
+that remains valid for the registration. Call `dispatch_pending()` on the thread
+that should run the handler. It returns `Ok(true)` after one callback for a
+nonempty batch of signals, or `Ok(false)` when the watch is quiet.
+
+`registration.replace(handler)` returns the registration with its new callback.
+The new callback receives any pending notification. `close()` restores the
+previous disposition. An active watch prevents other watches and the raw
+`ignore_signal` and `reset_signal` operations from changing its disposition.
+With no active watch, `ignore_signal` installs the operating system's ignore
+action and `reset_signal` reinstates its default action. Both reject `Signal.Kill`
+and `Signal.Stop`.
