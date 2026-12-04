@@ -796,6 +796,10 @@ When `chain` reaches the end of its first cursor while moving forward, it drops 
 
 `peekable().peek()` borrows the next item and `peek_mut()` lets the caller change it. Repeated peeks reuse the same item. The next call to `next()` takes the cached item with its current value. An empty poll is cached too. After `next()` delivers that empty result, a later poll resumes the underlying cursor. Dropping the adapter drops any item still in its cache.
 
+Use `windows(n)` to read overlapping groups of `n` items from a cursor whose item type implements `Clone`. Each full window clones its elements into a new list. After the first window, each new source item advances the window by one position. A source shorter than the window yields `Maybe.None`.
+
+`zip_longest(other)` polls the two cursors independently. Once a side ends, its place in each later pair is `Maybe.None`. The zipped cursor ends when both sides have finished.
+
 `step_by(n)` yields the first item and drops the items it skips between yields. `inspect(f)` lends each yielded item to the callback once, in the order the caller reads it. The caller receives the same item after the callback returns.
 
 `cloned()` calls the item’s `Clone.clone` once for each reference yielded from either end. An empty poll skips cloning. `cycle()` saves a clone of its starting cursor. When the current cursor ends, it drops that cursor and polls a fresh clone once. If that poll is empty, the call returns `Maybe.None`.
