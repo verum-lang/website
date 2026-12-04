@@ -666,6 +666,10 @@ s.clear()
 s.retain(|v| pred(v))
 ```
 
+`replace(value)` inserts a missing key and returns `Maybe.None`. For an equal key, the set stores the incoming key and returns the previous key in `Maybe.Some`.
+`into_list()` consumes the set and returns its keys in unspecified order. The list keeps ownership of every stored key.
+Both operations accept affine keys that implement `Hash` and `Eq`.
+
 ### Set algebra
 
 ```verum
