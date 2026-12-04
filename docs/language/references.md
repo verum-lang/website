@@ -211,6 +211,12 @@ alive. Taking `&cursor.data` borrows the descriptor field in the cursor
 itself. A method with several returns must satisfy the lifetime bound on
 every returning branch.
 
+A polling frame can hold a worker by exclusive reference and pass a separate
+scratch field to the worker’s method. If the worker returns an `&Int` it
+already holds, the caller can keep that reference after the frame is consumed.
+The original integer must remain alive. The same lifetime check applies when
+the caller imports the worker protocol and frame from a compiled archive.
+
 A closure returned inside a variant retains each captured value. A concrete
 protocol method declared as `fn command(&self) -> Job` can copy an `Int`
 field with `let n = self.n` and return `Job.Run(move || n)`. The command
