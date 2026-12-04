@@ -764,7 +764,7 @@ Constructing a cycle calls the cursor's `clone()` and stores the original cursor
 .filter(|x| pred(x))          // FilterIter
 .filter_map(|x| ...)          // FilterMapIter
 .flat_map(|x| produce_seq(x)) // FlatMapIter
-.flatten()                    // FlattenIter — Iter<Iter<T>> -> Iter<T>
+.flatten()                    // FlattenIter — outer items implement IntoIterator
 .take(n)                      // TakeIter
 .skip(n)                      // SkipIter
 .take_while(|x| pred(x))      // TakeWhileIter
@@ -789,6 +789,8 @@ Constructing a cycle calls the cursor's `clone()` and stores the original cursor
 .map_while(|x| ...)           // MapWhileIter — stops on None
 .by_ref()                     // ByRef — iterate without consuming
 ```
+
+`flatten()` calls `into_iter()` on each outer item and yields the inner items in order. The first `Maybe.None` from an inner cursor ends that cursor. A fused outer cursor makes the flattened cursor fused even when its inner cursors can resume after `Maybe.None`.
 
 `interleave` reads from the first cursor, then the second, alternating while both yield items. When one cursor is exhausted, the other supplies the remaining items. Two fused cursors with the same item type produce a fused cursor. For example, interleaving `1, 2, 3` with `7` yields `1, 7, 2, 3`.
 
