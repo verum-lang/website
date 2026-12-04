@@ -229,21 +229,23 @@ fn classify(p: Poll<Result<Int, Text>>) -> Text {
 type Future is protocol {
     type Output;
     fn poll(&mut self, cx: &mut Context) -> Poll<Self.Output>;
-}
+};
 
 type IntoFuture is protocol {
     type Future: Future;
     fn into_future(self) -> Self.Future;
-}
+};
 
 type FutureExt is protocol extends Future {
-    fn map<U, F>(self, f: F) -> MapFuture<Self, F>
-        where F: fn(Self.Output) -> U;
-    fn and_then<U, F, Fut2>(self, f: F) -> AndThenFuture<Self, F, Fut2>
-        where F: fn(Self.Output) -> Fut2, Fut2: Future<Output = U>;
-    fn block(mut self) -> Self.Output;              // block current thread
-}
+    fn map<T, F: fn(Self.Output) -> T>(self, f: F) -> MapFuture<Self, F>;
+    fn and_then<Fut2: Future, F: fn(Self.Output) -> Fut2>(self, f: F) -> AndThenFuture<Self, F, Fut2>;
+    fn block(mut self) -> Self.Output;
+};
 ```
+
+`FutureExt.map` calls its callback once, when the input future yields `Ready`.
+For example, suppose `reading` yields `Pending` twice, then `Ready(41)`.
+If `adjust` adds `32` to an integer, `reading.map(adjust).await` returns `73`.
 
 `FutureExt.block()` consumes the future and polls it with a no-op waker. After
 `Pending` it yields the current thread and polls again. Use it for futures that
