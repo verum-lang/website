@@ -577,6 +577,11 @@ first stream returns `Pending`, the second stream stays idle. Dropping the adapt
 at that point releases both cursors. Once the first stream reports exhaustion,
 the adapter drops it and polls the second in the same call.
 
+A peekable stream keeps a ready item until `poll_next` transfers it to the caller.
+Repeated calls to `peek` borrow the same item. Dropping the cursor releases a
+buffered item. The cursor also caches end-of-stream. After `Pending`, the next
+peek polls the source again.
+
 `then(make)` polls one mapped future at a time. If that future returns `Pending`,
 the next poll resumes it before requesting another source item. Dropping the adapter releases its pending future.
 
