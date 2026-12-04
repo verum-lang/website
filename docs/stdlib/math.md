@@ -422,7 +422,7 @@ syrk(uplo, trans, alpha, A, beta, C)
 lu(A) -> LUDecomposition<T>
 qr(A) -> QRDecomposition<T>
 cholesky(A) -> Maybe<CholeskyDecomposition<T>>
-svd(A) -> SvdDecomposition<T>
+svd(A) -> SVDDecomposition<T>
 
 // Solvers
 determinant(A) -> T
@@ -454,8 +454,33 @@ the residual is orthogonal to the columns of the input. If a diagonal entry
 of the triangular factor has magnitude at most machine epsilon, `qr_solve`
 sets that solution component to zero.
 
-`EigenDecomposition<T>.into_eigenvalues()` consumes the decomposition and
-returns its eigenvalues as a `List<T>` in their stored order.
+For a finite real matrix with `m` rows and `n` columns, `svd(&a).into_factors()`
+returns `(u, values, vt)`. With `k = min(m, n)`, `u` has `k` orthonormal
+columns, `values` contains `k` nonnegative singular values in descending
+order, and `vt` is the full `n` by `n` transposed right factor. Multiplying
+`u`, the diagonal of `values`, and the first `k` rows of `vt` reconstructs `a`.
+
+```verum
+let a = Matrix.from_data([1.0, 2.0, 2.0, 1.0], 2, 2);
+let (_, values, _) = svd<Float>(&a).into_factors();
+assert((values.get(0) - 3.0).abs() < 1e-12);
+assert((values.get(1) - 1.0).abs() < 1e-12);
+assert((cond<Float>(&a) - 3.0).abs() < 1e-12);
+```
+
+`try_cond(&a)` returns `Maybe.Some` of the ratio of the largest to the smallest
+singular value. An empty spectrum or a zero smallest singular value yields
+`Maybe.None`. `cond(&a)` panics on an empty spectrum. For a singular matrix,
+it divides one by zero in the scalar type. `Float` and `Float32` return
+positive infinity. `rank(&a, tol)` counts singular values strictly above the
+nonnegative absolute tolerance. The columns of `null_space(&a, tol)` form an
+orthonormal basis for the corresponding right null space.
+
+For a finite symmetric square matrix, `eigh(&a).into_eigenpairs()` returns
+the eigenvalues in descending order and a matrix whose columns are their
+corresponding eigenvectors. An asymmetric input triggers an assertion.
+`into_eigenvalues()` consumes the same decomposition and returns only its
+eigenvalues as a `List<T>`.
 
 ---
 
