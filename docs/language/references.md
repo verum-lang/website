@@ -149,6 +149,11 @@ it. Receiver-owned methods take precedence over looking through a
 `Deref` chain. A mutable operation also needs the appropriate mutable
 reference and `DerefMut` contract; `Deref` alone does not grant mutation.
 
+Use `&*guard` to borrow the target of a `Deref` implementation. If the
+binding is mutable and its type implements `DerefMut`, `&mut *guard`
+borrows the same target exclusively. Writes through that reference remain
+visible through the guard after the borrow ends.
+
 The caller's generic bounds determine whether a conditional implementation is available on the wrapper. For `value: &Maybe<T>` in a function with `T: Clone`, `value.clone()` returns `Maybe<T>`. A present value clones its payload once. An empty value returns `None`.
 
 A `Deref` target is borrowed even when the wrapper itself is owned.
