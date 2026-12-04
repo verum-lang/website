@@ -1007,6 +1007,8 @@ An equal key replaces the stored value. `insert` returns the previous value in `
 
 `get_mut(&key)` returns a mutable reference to the value for an existing key. Mutating the borrowed value updates the entry in place. `remove_entry(&key)` removes the entry whose key compares equal to the argument. The returned pair contains the stored key and its value. Both operations return `Maybe.None` when the key is absent. `pop_first()` removes the least entry and `pop_last()` removes the greatest.
 
+`drain()` empties the map and yields its stored key-value pairs in key order. The map can accept new entries while the drain iterator is still in use. `into_keys()` and `into_values()` consume the map and return the stored keys or values in the same order. `destination.append(&mut source)` moves the entries into the destination and empties the source. For equal keys, the destination keeps its stored key and takes the value from the source.
+
 ```verum
 let mut prices: BTreeMap<Int, Int> = BTreeMap.new();
 prices.insert(11, 34);
@@ -1030,7 +1032,7 @@ Here `previous` is `Maybe.Some(34)`, `current` is `Maybe.Some(73)`, and `prices.
 | `.iter()` | sorted ascending |
 | `.keys() / .values() / .values_mut()` | map only |
 | `.into_iter()` |  |
-| `.drain(range)` |  |
+| `.drain()` | drain all entries |
 | `.retain(\|k, v\| pred) / \|v\| pred` |  |
 | `.clear()` |  |
 
