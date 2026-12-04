@@ -354,6 +354,8 @@ type Cache is {
 };
 ```
 
+A sum field can hold a shared reference supplied by the caller. For `type Slot is Missing | Held(&Int);`, a setter can assign `self.slot = Slot.Held(input);`. The caller can return the record while the original referent is alive. Returning it with a reference to a local that goes out of scope is a lifetime error.
+
 Use an owning type such as `Shared<T>` when the record needs to keep a
 value alive beyond the scope that created it. A borrowed reference, even
 with an explicit lifetime parameter, does not transfer ownership or
