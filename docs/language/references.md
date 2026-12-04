@@ -300,6 +300,30 @@ The standard aliasing rules apply at each tier: while a mutable
 reference exists, no other reference to the same value (of any tier)
 may coexist.
 
+An exclusive reference can travel inside a result. The extracted reference keeps its original owner borrowed.
+Here the inner block releases the first borrow before the code borrows
+the same heap allocation again. Keeping both references live causes a
+borrow error at the second call.
+
+```verum
+mount core.base.memory.Heap;
+mount core.base.result.Result;
+
+fn lend(owner: &mut Heap<Int>) -> Result<&mut Int, ()> {
+    Result.Ok(owner.as_mut())
+}
+
+fn probe_scopes() -> Int {
+    let mut owner = Heap.new(40);
+    {
+        let first = lend(&mut owner).unwrap();
+        *first = *first + 1;
+    }
+    let next = lend(&mut owner).unwrap();
+    *next + 32
+}
+```
+
 ## Interior mutability
 
 Sometimes you need mutation through an immutable reference (caching,
