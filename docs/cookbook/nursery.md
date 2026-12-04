@@ -1,14 +1,13 @@
 ---
 title: Structured concurrency with nursery
-description: Fan out parallel work with guaranteed join, cancel, recover, and timeout.
+description: Group child tasks, join them at the end of a block, and recover a typed failure.
 ---
 
 # Structured concurrency with `nursery`
 
-A **nursery** is a lexical scope that owns a set of tasks and refuses
-to exit until they all complete. This is the single feature that
-makes concurrency *composable* — you can read any function's type and
-know it never leaves tasks running in the background.
+A **nursery** groups child tasks. The interpreter joins them when
+execution reaches the end of the body. A child can report a typed
+failure to the surrounding `recover` block.
 
 Verum's nursery grammar:
 
@@ -23,116 +22,39 @@ nursery_cancel  = 'on_cancel' , block_expr ;
 nursery_recover = 'recover' , recover_body ;
 ```
 
-## Parallel fetch with fail-fast
+## Recover a child failure
+
+The worker and its caller share the `NurseryError` declaration. The caller
+checks the actual message and returns `37`.
 
 ```verum
-async fn fetch_all(urls: &List<Url>) -> Result<List<Bytes>, Error>
-    using [Http]
-{
-    nursery(on_error: cancel_all, timeout: 10.secs()) {
-        let handles: List<JoinHandle<Bytes>> = urls.iter()
-            .map(|u| spawn Http.get(u.clone()))
-            .collect();
-        try_join_all(handles).await
-    }
-    on_cancel {
-        metrics.increment("fetch_all.cancelled");
-    } recover |e| {
-        Result.Err(Error.from(e))
-    }
+mount core.async.nursery.NurseryError;
+
+async fn checked_step() -> Int {
+    throw NurseryError.Panic("child 37")
 }
-```
 
-The nursery:
-
-1. Spawns *N* fetches.
-2. If any one errors, cancels the rest.
-3. If the whole block takes longer than 10s, cancels everything.
-4. On external cancellation, runs `on_cancel`.
-5. On nursery failure, runs `recover` with the aggregated error.
-
-After 10 s or the first error, **no tasks are left running**. The
-scope is airtight.
-
-## The three `on_error` policies
-
-### `cancel_all` — default
-
-First error cancels every sibling; the nursery returns that error.
-Use when tasks are independent and one failure invalidates the
-others (e.g. fetch N resources for a response).
-
-```verum
-nursery(on_error: cancel_all) {
-    spawn step_a();
-    spawn step_b();   // cancelled if step_a fails
-}
-```
-
-### `wait_all` — gather
-
-Every task runs to completion regardless of errors; the nursery
-returns a `NurseryError.Multiple([...])` if any failed. Use when you
-want all results, warts and all.
-
-```verum
-nursery(on_error: wait_all) {
-    for item in items {
-        spawn process(item);
+public async fn recover_step() -> Int {
+    nursery(on_error: wait_all) {
+        spawn checked_step();
+        0
+    } recover |fault| {
+        match fault {
+            NurseryError.Panic(message) => if message == "child 37" { 37 } else { -1 },
+            _ => -2,
+        }
     }
 }
 ```
 
-### `fail_fast` — best-effort
+## Scheduling options
 
-Like `cancel_all`, but **does not wait** for sibling tasks to
-acknowledge cancellation. Returns the first error the moment it's
-observed. Use when latency on failure trumps cleanup correctness.
-
-```verum
-nursery(on_error: fail_fast, timeout: 1.secs()) {
-    for replica in replicas {
-        spawn replica.send(data);
-    }
-}
-// returns within 1 s, even if replicas are slow to die
-```
-
-## Timeouts
-
-```verum
-nursery(timeout: 5.secs()) {
-    ...
-}
-```
-
-When the nursery block exceeds the timeout, every available task is
-cancelled and the nursery returns `NurseryError.Timeout`. The
-timeout applies to the **whole block**, not per-task. For per-task
-timeouts, wrap individual spawns:
-
-```verum
-nursery {
-    for u in urls {
-        spawn async move {
-            timeout(3.secs(), fetch(u)).await
-        };
-    }
-}
-```
-
-## `max_tasks`
-
-```verum
-nursery(max_tasks: 1000) {
-    for x in stream { spawn handle(x); }
-}
-```
-
-If more than `max_tasks` are available, `spawn` blocks until a slot
-is free. Use to bound memory when the task rate is unpredictable.
-Often combined with a `Semaphore` for finer-grained backpressure
-(see next section).
+The interpreter records `on_error`, `max_tasks` and integer `timeout`
+values. When the body reaches its end, children are joined even after
+one fails. A 75 ms child can finish under a 12 ms budget. The configured
+limit and error policy alone provide neither deadline enforcement nor
+automatic sibling cancellation. The language reference describes the
+options and their types. [Nursery options](/docs/language/async-concurrency#options)
 
 ## Bounded parallelism
 
@@ -166,8 +88,7 @@ async fn process_bounded<T, U>(
 let results = process_bounded(urls, 16, |u| Http.get(u)).await?;
 ```
 
-The `Semaphore` caps concurrency at 16; the `nursery` guarantees
-every spawned task finishes before `process_bounded` returns.
+The semaphore supplies the concurrency limit. On normal exit the nursery joins the children.
 
 ## Fire-and-forget with supervision
 
@@ -202,82 +123,15 @@ async fn main() using [Logger] {
 Supervisors extend nursery semantics with restart policies — see
 [`stdlib/runtime`](/docs/stdlib/runtime).
 
-## Handlers in detail
+## Handlers
 
-### `on_cancel`
+Use `recover |error| { ... }` to handle a child failure. The body and its
+recovery expression must produce the same type. A thrown `NurseryError`
+retains its variant and payload. The surrounding function receives the
+failure when the nursery has no recovery handler.
 
-Runs if the nursery is cancelled **from outside** — a parent nursery
-is cancelling it, or a signal handler called `cancel_current()`. It
-does **not** run on internal errors or timeouts.
-
-```verum
-nursery {
-    ...
-}
-on_cancel {
-    Logger.warn("parent cancelled us");
-    publish_cancelled_metric();
-}
-```
-
-Runs exactly once. Must not itself panic or throw — exceptions from
-`on_cancel` are swallowed (with a warning) to preserve the
-cancellation chain.
-
-### `recover`
-
-Runs if the nursery fails — any sibling's error propagated, timeout
-expired, external cancellation, or task panic. The `NurseryError`
-carries structured information:
-
-```verum
-type NurseryError is
-    | Single(Error)
-    | Multiple(List<Error>)
-    | Timeout
-    | Cancelled
-    | Panic(PanicInfo)
-    | TaskLimitExceeded(Int);
-```
-
-Two recover syntaxes:
-
-`recover` attaches to a `try`, it is not a statement of its own:
-
-```verum
-// Match-arm form:
-try {
-    run_nursery()
-} recover {
-    NurseryError.Timeout => default_value,
-    NurseryError.Cancelled => Result.Err(Error.Cancelled),
-    NurseryError.Single(e) => Result.Err(e),
-    _ => Result.Err(Error.Unknown),
-}
-
-// Closure form:
-try {
-    run_nursery()
-} recover |e| {
-    log_error(e);
-    Result.Err(Error.from(e))
-}
-```
-
-## Guarantees
-
-- **No orphan tasks**: every `spawn` inside the nursery's scope
-  completes, fails, or is cancelled before the `nursery { ... }`
-  block returns.
-- **Error propagation**: with `on_error: cancel_all`, the first
-  failure cancels all siblings and returns the error.
-- **Cleanup**: `on_cancel` runs exactly once if the nursery is
-  cancelled from outside; `recover` runs on internal failure.
-- **Context inheritance**: each `spawn` inherits the parent's
-  context stack (see
-  [async-concurrency → spawn](/docs/language/async-concurrency#spawn)).
-- **Panic safety**: a panic in a child task is caught, wrapped in
-  `NurseryError.Panic`, and surfaced to `recover`.
+The grammar also accepts `on_cancel`. External cancellation and
+early-return cleanup require support from the executing scheduler.
 
 ## Pitfalls
 
@@ -320,10 +174,7 @@ to guarantee the task cannot outlive its caller.
 
 ### Nesting nurseries
 
-Nurseries nest — inner nursery errors propagate to the outer nursery,
-which can cancel outer siblings. This is how large systems compose:
-each subsystem is its own nursery; the top-level nursery supervises
-them all.
+An inner nursery joins its own children. When a child creates its own nursery, the outer scope waits for that child as a single task.
 
 ## See also
 

@@ -184,76 +184,54 @@ for general scalable asynchronous execution.
 
 ## `nursery` — structured concurrency
 
-A nursery is a lexical scope that owns a set of tasks. It does not
-return until all tasks have either completed, failed, or been cancelled.
+A nursery groups the tasks spawned inside its body. In the interpreter,
+reaching the end of the body waits for those tasks. A nested nursery keeps
+its own group while the scheduler runs other tasks.
+
+The `recover` parameter has type `core.async.nursery.NurseryError`. This
+example returns `37`. The child supplies the message inspected by the
+parent.
 
 ```verum
-async fn fetch_all(urls: &List<Text>) -> List<Bytes>
-    using [Http]
-{
-    nursery(on_error: cancel_all) {
-        let handles = urls.iter()
-            .map(|u| spawn fetch(u.clone()))
-            .collect();
-        try_join_all(handles).await?
+mount core.async.nursery.NurseryError;
+
+async fn checked_step() -> Int {
+    throw NurseryError.Panic("child 37")
+}
+
+public async fn recover_step() -> Int {
+    nursery(on_error: wait_all) {
+        spawn checked_step();
+        0
+    } recover |fault| {
+        match fault {
+            NurseryError.Panic(message) => if message == "child 37" { 37 } else { -1 },
+            _ => -2,
+        }
     }
-    on_cancel { metrics.increment("fetch_all.cancelled") } recover |e| { List.new() }
 }
 ```
 
 ### Options
 
-```verum
-nursery(timeout: 5.secs(),
-        on_error: cancel_all,
-        max_tasks: 100)
-{
-    ...
-}
-```
+| Option | Accepted source type or values | Interpreter behavior |
+|---|---|---|
+| `timeout` | `Duration` or integer milliseconds | Records integer milliseconds. A child taking 75 ms can complete successfully under a 12 ms timeout. |
+| `max_tasks` | `Int` | Records the configured limit. The current scheduler can start more tasks. |
+| `on_error` | `cancel_all`, `wait_all`, `fail_fast` | Records the policy. At the end of the body the interpreter waits for the children, including remaining siblings after a failure. The default is `cancel_all`. |
 
-| Option     | Type                                          | Default        |
-|------------|-----------------------------------------------|----------------|
-| `timeout`  | `Duration`                                    | no timeout     |
-| `on_error` | `cancel_all \| wait_all \| fail_fast`         | `cancel_all`   |
-| `max_tasks`| `Int`                                         | unbounded      |
+### Completion and recovery
 
-`on_error` policies:
+A successful nursery returns the value of its body. On a child failure,
+the parent receives a `NurseryError`. A `recover` block can return a
+replacement value of the same type as the body. A nursery without a
+`recover` block propagates the failure. A source `throw 37` escaping a
+child appears as `NurseryError.Panic` with the message
+`unhandled exception: 37`.
 
-- `cancel_all` — on first error, cancel every sibling task and
-  propagate the error. The default.
-- `wait_all` — let every sibling run to completion regardless of
-  errors; collect all errors in a `NurseryErrors` aggregate.
-- `fail_fast` — drop sibling tasks immediately (best-effort cancel),
-  return the first error without waiting.
-
-### Handlers
-
-```verum
-nursery { ... }
-on_cancel { cleanup_on_cancel() }     // only runs on external cancellation
-recover {
-    TimeoutError        => default_value,
-    NetworkError(e)     => fallback(e),
-}
-```
-
-- `on_cancel` runs if the nursery is cancelled from outside (e.g. a
-  parent nursery is cancelling). Runs before handlers / closure
-  drops.
-- `recover` catches errors from child tasks. Supports both match-arm
-  form (above) and closure form `recover |e| { ... }`. See
-  [error-handling](/docs/language/error-handling).
-
-### Guarantees
-
-- No task started in the nursery outlives the nursery's scope.
-- If any child fails (per the `on_error` policy), the rest are
-  cancelled and awaited.
-- `on_cancel` runs if the nursery is cancelled from outside.
-- `recover` handles exceptions without propagating them upward.
-- Exceptions from `on_cancel` and `recover` follow ordinary error
-  handling (they propagate unless caught).
+The language also accepts an `on_cancel` block. External cancellation
+and a bounded return time require scheduler support. Use an explicit
+task join when leaving the body early.
 
 ## Generators: `fn*` and `async fn*`
 
