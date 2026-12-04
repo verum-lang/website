@@ -655,6 +655,8 @@ type Iterator is protocol {
 
 ### Consuming methods (terminal)
 
+The default `collect<C>()` consumes the cursor and calls the selected `C.from_iter` implementation. A deque preserves the order in which the cursor yields its items. For example, collecting 12, 40 and 21 into `Deque<Int>` yields those values in that order. A collection of references can outlive its cursor when the original referents remain alive. A factory that keeps an item cannot return a reference to a field of the consumed cursor. A factory that ignores the cursor can return its own empty collection.
+
 `last()` consumes its cursor. An empty cursor returns `Maybe.None`. For a list such as `[8, 13]`, `list.iter().last()` returns a reference to the final element, 13. The list must remain alive while that reference is in use. A custom cursor can likewise return a reference it received from its caller. A reference into storage owned by the consumed cursor cannot outlive the call. A generic function can forward this operation across a module boundary. The caller must keep the storage that supplied the final element alive.
 
 ```verum
