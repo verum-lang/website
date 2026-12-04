@@ -305,6 +305,17 @@ try_first(futures)             -> SelectAllResult<Output> // first Ok
 timeout(fut, duration)         -> Result<T, TimeoutError>
 ```
 
+`join(left, right).await` preserves the order of the two inputs. If each child
+returns a reference supplied by the caller, the pair holds those two references.
+Both references still point to the original integers. For example, dereferencing
+the results for inputs that refer to `41` and `32` gives a sum of `73`.
+
+`core.async.future.select(left, right).await` polls the left child first.
+If both are ready, it returns `SelectResult.Left` and drops the right child.
+The winning child can return a reference to a caller-owned value. Each child
+must keep references to its own fields and to the polling context within its
+poll. If the checker cannot establish that lifetime, the call receives `E312`.
+
 ---
 
 ## Tasks
