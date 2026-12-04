@@ -149,6 +149,8 @@ it. Receiver-owned methods take precedence over looking through a
 `Deref` chain. A mutable operation also needs the appropriate mutable
 reference and `DerefMut` contract; `Deref` alone does not grant mutation.
 
+The caller's generic bounds determine whether a conditional implementation is available on the wrapper. For `value: &Maybe<T>` in a function with `T: Clone`, `value.clone()` returns `Maybe<T>`. A present value clones its payload once. An empty value returns `None`.
+
 A `Deref` target is borrowed even when the wrapper itself is owned.
 Calling a method that takes an affine or linear target by value therefore
 requires ownership that `Deref` does not supply. Methods taking `&self`
