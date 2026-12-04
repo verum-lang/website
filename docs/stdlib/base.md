@@ -790,6 +790,10 @@ Constructing a cycle calls the cursor's `clone()` and stores the original cursor
 .by_ref()                     // ByRef — iterate without consuming
 ```
 
+`filter(predicate)` tests items until it finds one to yield. The predicate receives a shared reference to each item it visits. On a double-ended cursor, `next_back()` tests the items in reverse order.
+
+When the inner cursor is double-ended and has an exact size, `take(n).next_back()` yields the last remaining item in the first `n` items. It drops any items beyond that prefix before returning. If `skip(n)` encounters `Maybe.None` while skipping, that poll counts toward `n`. A later call continues with the remaining skip count.
+
 `flat_map(f)` reads each cursor returned by `f` in order. The callback runs once per outer item reached. It reads the next outer item after the current inner cursor first returns `Maybe.None`. When the outer cursor is fused, the resulting cursor is fused as well.
 
 `flatten()` calls `into_iter()` on each outer item and yields the inner items in order. The first `Maybe.None` from an inner cursor ends that cursor. A fused outer cursor makes the flattened cursor fused even when its inner cursors can resume after `Maybe.None`.
