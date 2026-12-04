@@ -276,8 +276,15 @@ further interpreter support for the declared clone contract.
 
 ## `Shared<T>` — atomically ref-counted
 
-The counts and the unwrap are **methods on the value**, not associated
-functions taking a reference — there is no `Shared.strong_count(&s)`.
+Each successful call to `Shared.new(value)` creates a separate allocation.
+Cloning a handle adds a strong owner of the same allocation. If `s` starts as
+the sole owner, `s.ptr_eq(&copy)` returns `true` for `let copy = s.clone();`.
+The strong count rises from one to two and returns to one when `copy` leaves scope.
+
+A module that declares its own `Shared<T>` can import the standard type with
+`mount core.base.memory.Shared as SharedAllocation;`. In that module,
+`SharedAllocation.new(37)` calls the standard constructor and `Shared.new(36)`
+calls the locally declared constructor.
 
 ```verum
 Shared.new(value) -> Shared<T>
