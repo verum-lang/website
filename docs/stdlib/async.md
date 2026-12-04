@@ -610,6 +610,8 @@ s.peekable()               s.flatten()               s.fuse()
 s.throttle(rate)           s.debounce(duration)      s.chunks(n)
 ```
 
+`flatten()` calls `into_stream()` once for each outer item. It keeps the inner cursor across `Pending` and polls it to completion before advancing the outer stream. Dropping the adapter also drops its active inner cursor.
+
 :::caution Three combinators on that list do not exist
 
 `buffer_unordered(n)`, `buffered(n)` and `timeout_each(duration)` are

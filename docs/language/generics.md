@@ -548,6 +548,10 @@ let m: Map<Text, Int, SipHasher> = Map.new();
 // H explicitly SipHasher
 ```
 
+A trailing default can use earlier type arguments. For example, with `Packet<A, B = Boxed<A>, C = B>`, writing `Packet<Int>` gives both `B` and `C` the type `Boxed<Int>`. Writing `Packet<Int, Bool>` gives `C` the type `Bool`.
+
+A default such as `V = S.Item` selects `Item` through the protocol bound declared on `S`. This also holds when the concrete type implements another protocol with an associated type called `Item`.
+
 ## Coherence and orphan rules
 
 `implement P for T` is coherent only if *either*:
