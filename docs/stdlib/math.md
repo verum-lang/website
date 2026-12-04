@@ -1041,6 +1041,29 @@ once. It requires the group collective, as does a gathered column-parallel
 
 `DistributedDataParallel` takes a model and a process group.
 
+`PipelineParallel.new(stages, stage_devices, num_microbatches)` takes an ordered
+list of unary `CheckpointSegment<T>` stages and their world ranks. For the
+local `OneFOneBSchedule`, `forward_backward_1f1b(inputs, &objective)` runs
+each microbatch through every stage, applies the scalar objective, then calls
+each stage’s `pullback` in reverse order. A remote placement fails before the
+first stage runs. The other schedule variants have no executor.
+
+The objective is a unary `CheckpointSegment<T>` whose output has one element.
+Its pullback receives a seed of `1 / num_microbatches`. The returned
+`PipelineStep<T>` exposes the mean loss through `mean_loss()` and one input
+gradient per microbatch, in input order, through `input_gradients()`. For
+inputs `2` and `−1`, stages `x²` and `3x + 1`, and a squared objective, the
+mean loss is `92.5` and the input gradients are `156` and `−24`.
+
+`FSDP<M, In, Out>` wraps a `Module<In, Out>`. The input and output types
+default to `DynTensor<Float>`. In a singleton group, each parameter and its
+gradient retain their original shapes and values. Calls to `parameters_mut()`
+change the model used by the next `forward`. `NoShard` and `ShardGradOp` can
+run a replicated forward locally. With several participants, `FullShard`
+requires a parameter exchange and `reduce_scatter_grads()` requires a
+gradient exchange. Requesting either exchange or configuring mixed precision
+produces an error before a model call or parameter update.
+
 Use `ActorMesh.broadcast` to submit a message to every mailbox. The call requires a mutable mesh and a clonable message of the mesh’s actor type. The returned `List<Bool>` follows handle order. Each entry records whether the corresponding mailbox accepted the message. A full or closed mailbox returns `false`. An actor can process an accepted message later.
 
 ---
