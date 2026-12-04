@@ -621,7 +621,10 @@ run.
 A `DynTensor<T>` has an element type and a shape determined at runtime.
 `Tensor<T>` and `RuntimeShapedTensor<T>` are aliases for the same type.
 A `DynTensor<USize>` can carry indices, and a `DynTensor<Bool>` can carry
-the predicates produced by an element-wise comparison.
+the predicates produced by an element-wise comparison. Pass that mask to
+`where_tensor(&mask, &x, &y)` to select an element from `x` at each true
+position and from `y` at each false position. All three tensors must have the
+same shape and device. The result retains the shape and element type of `x`.
 
 Shape queries use the same interface for every element type. `rank()` and
 `ndim()` give the number of axes. `dim(axis)` reads the length of one axis
