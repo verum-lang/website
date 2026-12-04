@@ -780,7 +780,7 @@ Constructing a cycle calls the cursor's `clone()` and stores the original cursor
 .fuse()                       // FuseIter — None stays None
 .cycle()                      // CycleIter
 .cloned() / .copied()         // Iter<&T> -> Iter<T>
-.chunks(n)                    // ChunksIter — windows of n
+.chunks(n)                    // ChunksIter — non-overlapping groups of up to n
 .windows(n)                   // WindowsIter — sliding window
 .intersperse(separator)       // IntersperseIter
 .intersperse_with(|| sep())   // IntersperseWithIter
@@ -795,6 +795,8 @@ Constructing a cycle calls the cursor's `clone()` and stores the original cursor
 When `chain` reaches the end of its first cursor while moving forward, it drops that cursor and continues with the second. From the back it polls the second cursor first. `fuse` drops its inner cursor on the first empty poll from either end. Later polls stay empty.
 
 `peekable().peek()` borrows the next item and `peek_mut()` lets the caller change it. Repeated peeks reuse the same item. The next call to `next()` takes the cached item with its current value. An empty poll is cached too. After `next()` delivers that empty result, a later poll resumes the underlying cursor. Dropping the adapter drops any item still in its cache.
+
+`chunks(n)` moves consecutive items into lists of up to `n` elements. It yields the final partial group once. After the source first returns `Maybe.None`, the cursor stays exhausted. The size must be positive.
 
 Use `windows(n)` to read overlapping groups of `n` items from a cursor whose item type implements `Clone`. Each full window clones its elements into a new list. After the first window, each new source item advances the window by one position. A source shorter than the window yields `Maybe.None`.
 
