@@ -790,6 +790,8 @@ Constructing a cycle calls the cursor's `clone()` and stores the original cursor
 .by_ref()                     // ByRef — iterate without consuming
 ```
 
+`flat_map(f)` reads each cursor returned by `f` in order. The callback runs once per outer item reached. It reads the next outer item after the current inner cursor first returns `Maybe.None`. When the outer cursor is fused, the resulting cursor is fused as well.
+
 `flatten()` calls `into_iter()` on each outer item and yields the inner items in order. The first `Maybe.None` from an inner cursor ends that cursor. A fused outer cursor makes the flattened cursor fused even when its inner cursors can resume after `Maybe.None`.
 
 `interleave` reads from the first cursor, then the second, alternating while both yield items. When one cursor is exhausted, the other supplies the remaining items. Two fused cursors with the same item type produce a fused cursor. For example, interleaving `1, 2, 3` with `7` yields `1, 7, 2, 3`.
