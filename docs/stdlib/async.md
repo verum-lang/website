@@ -299,7 +299,8 @@ lazy(|| compute()) -> Lazy<F, T>           // deferred closure
 ```verum
 join(fut1, fut2)               -> Join2<Fut1, Fut2>      // (O1, O2)
 join3(fut1, fut2, fut3)        -> Join3                   // (O1, O2, O3)
-join_all(futures)              -> List<Output>            // for List<F>
+join_all(futures).await        -> List<Output>
+try_join_all(futures).await    -> Result<List<T>, E>      // for children returning Result<T, E>
 try_join(fut1, fut2)           -> Result<(O1, O2), E>     // fail-fast on Err
 select(fut1, fut2)             -> Select2                 // first to complete wins
 select_either(fut1, fut2)      -> Either<A, B>
@@ -308,6 +309,11 @@ select_all(futures)            -> SelectAllResult<T>      // first + index
 try_first(futures)             -> SelectAllResult<Output> // first Ok
 timeout(fut, duration)         -> Result<T, TimeoutError>
 ```
+
+`try_join_all(futures).await` polls the children in input order. When a child
+returns an error, the call returns that error immediately and releases the other
+children. On success, the values appear in input order even when later children
+finish first. An empty input succeeds with an empty list.
 
 `join(left, right).await` preserves the order of the two inputs. If each child
 returns a reference supplied by the caller, the pair holds those two references.
