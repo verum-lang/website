@@ -691,6 +691,8 @@ therefore requires `T: Clone`.
 
 `a.extend_from_set(&b)` adds keys and preserves the representative in `a` when the sets contain equal keys. `a.remove_from_set(&b)` removes their common keys. `a.symmetric_difference_update(&b)` removes common keys and adds keys found only in `b`. Each update borrows the source set for the duration of the call.
 
+The in-place intersection `a.retain_from_set(&b)` removes every key of `a` that has no equal key in `b`. Each surviving key keeps its original value in the receiving set. This operation also accepts affine keys.
+
 ### Example
 
 ```verum
