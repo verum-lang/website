@@ -1001,7 +1001,18 @@ produce the same hash across different insertion orders.
 
 ## `BTreeMap<K, V>` / `BTreeSet<T>` — ordered
 
-Red-black tree (B-factor 12 internally, cache-friendly). `K: Ord`.
+A B-tree keeps keys in the order defined by `K: Ord`. Each node holds up to eleven keys. When a node fills, insertion splits it and moves the median key and its value into the parent.
+
+An equal key replaces the stored value. `insert` returns the previous value in `Maybe.Some` and preserves the entry count. Inserting a new key returns `Maybe.None`. `get(&key)` uses the same ordering and returns `Maybe.None` when the key is absent.
+
+```verum
+let mut prices: BTreeMap<Int, Int> = BTreeMap.new();
+prices.insert(11, 34);
+let previous = prices.insert(11, 73);
+let current = prices.get(&11);
+```
+
+Here `previous` is `Maybe.Some(34)`, `current` is `Maybe.Some(73)`, and `prices.len()` is `1`.
 
 ### Common operations (BTreeMap/BTreeSet both)
 
@@ -1193,8 +1204,8 @@ On macOS, native compilation can also reject the slice method target for
 | `List<T>` | growable contiguous buffer, factor = 2 | `@repr(contiguous, growth = N)` overrideable |
 | `Map<K,V>` | Robin Hood probing in source; separate interpreter storage | See [Map support](#map-support); one shared entry representation is not yet established. |
 | `Set<T>` | Swiss-set | same as `Map` |
-| `BTreeMap<K,V>` | red-black tree, B = 12 | cache-friendly node layout |
-| `BTreeSet<T>` | red-black tree | same engine |
+| `BTreeMap<K,V>` | B-tree of minimum degree 6 | up to eleven keys per node |
+| `BTreeSet<T>` | `BTreeMap<T, ()>` | ordered by `T: Ord` |
 | `BinaryHeap<T>` | array-backed binary heap | 4-ary pending evaluation |
 | `Deque<T>` | ring buffer | rotation is pointer-update only |
 
@@ -1543,7 +1554,7 @@ the interpreter, and what to reach for instead where it does not.
 | `slice` | usable | `position` dispatches to the wrong method |
 | `multiset` | limited | `iter()` does not dispatch through the wrapper |
 | `trie` | partial | The interpreter supports exact and prefix operations. macOS native execution has limits for fixed-array keys and longest-prefix lookup. [Byte trie](#byte-trie) |
-| `btree` | **avoid** | a record field holding an optional heap value is cleared on write, so `BTreeMap.insert` followed by `get` faults. Use `Map` until this lands. |
+| `btree` | partial | The interpreter supports map insertion, replacement and lookup across node splits. Native execution on macOS can fault during a program that grows the map across multiple node splits. |
 | `bloom` / `hyperloglog` / `count_min` | limited | the hashing helper they share does not resolve across module boundaries |
 | `alias_sampler` | limited | construction is blocked by the same resolution defect |
 
@@ -1553,5 +1564,3 @@ id within the producing module, so a stdlib body reached transitively —
 one whose home module the program never mounted directly — can land on
 an unrelated function. It is a single fix, and closing it moves all
 four at once.
-
-The `btree` limitation concerns reads after a write to an optional heap field.
