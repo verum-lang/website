@@ -232,7 +232,8 @@ type Future is protocol {
 };
 
 type IntoFuture is protocol {
-    type Future: Future;
+    type Output;
+    type Future: Future<Output = Self.Output>;
     fn into_future(self) -> Self.Future;
 };
 
