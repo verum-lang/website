@@ -696,6 +696,16 @@ five coordinates retain `7.25`. The CPU factories `eye`, `arange` and
 `linspace` expose the shape and element type of their computed storage.
 For example, `eye(2)` has shape `[2, 2]`, with ones on its diagonal.
 
+`core.math.tensor.mm` multiplies two rank-two tensors. For example,
+`[[1, -2, 3], [4, 0, -1]]` times `[[2, 1], [-1, 3], [0, 2]]`
+yields `[[4, 1], [8, 2]]`. `bmm` pairs matrices in two rank-three tensors
+with equal batch sizes. `matmul` broadcasts leading batch dimensions and
+contracts the last axis of the left operand with the matrix row axis of
+the right operand. Singleton batch axes can expand independently.
+Two vectors produce a scalar dot product. A vector paired with a matrix
+produces a vector. An empty contraction produces zeros. Incompatible
+contraction or batch dimensions raise an error.
+
 ### Reductions and classification
 
 In VBC, `core.math.simple.sum`, `mean`, `min` and `max` reduce the whole
