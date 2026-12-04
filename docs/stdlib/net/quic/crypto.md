@@ -50,6 +50,11 @@ application traffic, `derive_space_keys(secret, suite)` takes a TLS
 AES-256-GCM and ChaCha20-Poly1305. Other suites return
 `QuicKeyError.UnsupportedAlgorithm`.
 
+After each received packet, the connection pump installs any Handshake keys
+made available by TLS before opening the next packet in the same datagram.
+The client sends with the client handshake traffic secret and the server sends
+with the server handshake traffic secret.
+
 ```
 nonce       = iv XOR pad_left_64(packet_number, 12 bytes)
 aad         = plaintext header bytes (up through PN field)
