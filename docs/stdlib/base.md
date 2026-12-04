@@ -717,7 +717,7 @@ A mapper can forward a reference already stored in the item when its referent ou
 .min_by(|a,b| cmp) / .max_by
 ```
 
-The default extrema methods return the first item with the winning value or key. An empty cursor returns `Maybe.None`. A singleton returns its item without calling the comparator or key function. With each later item, `min_by` and `max_by` pass the candidate first and the current winner second. The keyed methods compute the key of each of those two items for the comparison.
+The single-result extrema methods return the first item with the winning value or key. An empty cursor returns `Maybe.None`. A singleton returns its item without calling the comparator or key function. With each later item, `min_by` and `max_by` pass the candidate first and the current winner second. The keyed methods compute the key of each of those two items for the comparison.
 
 For example, consider five records with keys 2, 1, 4, 1, 4, in that order. With those keys as the ordinary ordering, `min()` returns the second record and `max()` returns the third. A comparator that orders keys from largest to smallest reverses those results. The comparator runs four times over these five records.
 
@@ -732,6 +732,8 @@ let high = match l.iter().max_by_key(|x| *(*x)) { Maybe.Some(v) => *v, Maybe.Non
 ```
 
 A comparator for the same cursor takes two `&&Int` arguments. For example, `l.iter().min_by(|a, b| (*(*a)).cmp(*b))` compares the underlying integers and returns a reference into `l`. The list must outlive that reference.
+
+The default `min_max_by_key(f)` compares cached keys through their `Ord.cmp` method. Equal keys keep the first item in input order. For a nonempty cursor it calls `f` twice on the first item and once on each later item. An empty cursor makes no calls to `f`. Any reference in a cached key must remain valid while the cursor advances.
 
 The default `min_max()` finds both extrema in one traversal. For the integers 7, 2, 6, 9, 1, 4, it returns `Maybe.Some((1, 9))`. A cursor containing only 7 returns `Maybe.Some((7, 7))`, and an empty cursor returns `Maybe.None`.
 
