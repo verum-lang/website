@@ -452,6 +452,11 @@ resource contract. Borrowed object method calls, including methods returning
 a bound associated type, execute through VBC and retain their contract
 after serialization.
 
+An owning `Heap<dyn P>` retains the concrete type used by `Heap.new`.
+When the owner goes out of scope, the interpreter and native code run the
+destructor for that concrete value, including its owned fields. Passing the
+heap to another function transfers the same owner.
+
 ### Mutable dynamic references
 
 A direct mutable dynamic reference supports methods declared with `&mut self`.
