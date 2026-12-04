@@ -408,6 +408,9 @@ annotate a parameter, it must accept every input the caller can pass. For
 example, a closure taking `Bool` cannot fill a `fn(Int) -> Int` parameter.
 The same rule applies to `fn<A>(A) -> A` for every choice of `A`.
 
+A cast to a function type requires a callable with a compatible signature.
+An integer or raw pointer cannot supply a callback, even inside `unsafe`.
+
 ```verum
 fn probe() -> Int {
     let value: Int = 7;
