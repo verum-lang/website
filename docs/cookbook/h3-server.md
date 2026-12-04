@@ -5,104 +5,26 @@ description: Serve HTTP/3 requests with `core.net.h3.server.H3Server` on top of 
 
 # HTTP/3 server
 
-:::caution `using [Nursery]` does not compile
+## Bind a UDP endpoint
 
-Every listing on this page opens with `using [Nursery]`, and that line
-does not work today. Measured:
-
-```
-error<E605>: undefined context: Nursery
-```
-
-`Nursery` is declared as a **type** — `public type Nursery is { … }` in
-`core/async/nursery.vr` — and `using [...]` takes a **context**, which
-the grammar spells `public context Name { … }`. `core/context/` declares
-five of those (`Random`, `Logger`, `Database`, `Auth`, `Config`);
-`Nursery` is not among them.
-
-Mounting the type is not the fix. It quiets the checker and leaves the
-program wrong: with `mount core.async.nursery.{Nursery};` added, the
-listing type-checks, and running it warns
-
-```
-WARN Context 'Nursery' in function 'main' has no matching context
-     declaration
-```
-
-before hanging. The loud `E605` is the honest answer, so the listings
-are left as they are until structured concurrency has a real context to
-name.
-
-Below the `using` line the QUIC surface has its own gap: `QuicConnection`
-is backed entirely by `@intrinsic("verum.quic.…")`, and all seventeen of
-those keys sit in the frozen unimplemented set, so a dial would stop
-there with a panic naming the key — the form measured on sibling
-families, for example
-[`pq`](/docs/stdlib/security/pq). Read rather than run here: the
-`using` line stops the listing before the dial is reached.
-
-This note stops being true when `Nursery` becomes a context, or when the
-listings stop claiming one.
-
-:::
-
-
-`core.net.h3.server.H3Server` is the request handler above the QUIC
-transport. Each accepted QUIC connection runs an `H3Connection` that
-dispatches incoming request streams to user-supplied handlers.
-
-## Minimum viable server
-
-:::caution `serve` is the HANDLER's method, not the server's
-`H3Server` declares `bind`, `run` and `run_with` (`core/net/h3/server.vr:188,
-205, 223`) — no `serve`. The name exists one type over: `H3Handler` is a
-protocol whose single method is `async fn serve(&self, req: H3Request) ->
-H3Response`, which is why `server.serve(...)` reads correctly and is not.
-
-The two forms differ in more than the name. `run<F>` is bounded
-`where F: fn(H3Request) -> H3Response` — SYNCHRONOUS — so an `async move`
-closure does not satisfy it as written; `run_with(Heap<dyn H3Handler>)`
-is the asynchronous form, and the protocol's own method is the `async
-fn serve` above. The blocks below use the closure spelling for
-readability; an async body needs `run_with` and a handler object.
-:::
+Supply a certificate chain and an owning signer to `ServerOptions.from_cert`.
+Binding opens the socket. The following function asks the operating system
+for an available local port and releases it before returning.
 
 ```verum
-using [Nursery]
+mount core.net.h3.server.{H3Server, H3ServerError, ServerOptions};
 
-mount core.*;
-mount core.net.h3.server.{H3Server, ServerOptions};
-mount core.net.h3.request.{H3Request, H3Response};
-
-pub async fn main() -> Result<(), core.net.h3.server.H3ServerError> {
-    let cert_chain = load_der_chain("/etc/ssl/certs/server.pem");
-    let signer     = load_signer("/etc/ssl/private/server.key");
-    // ^ YOURS TO WRITE. Neither helper exists in `core/`; the standard
-    //   library ships no certificate loader. Read the file with
-    //   `core.io.file` and build the signer from the bytes.
-
-    let opts = ServerOptions.from_cert(cert_chain, signer);
-
-    let server = H3Server.bind(&f"[::]:443", opts).await?;
-    // `local_addr` is a FIELD of `H3Server` (server.vr:138), not an
-    // accessor — no parentheses. `QuicServer` next door DOES have a
-    // `local_addr()` method, which is why the parenthesised form
-    // reads correctly and is not.
-    print(f"HTTPS listening on {server.local_addr}");
-
-    server.run(|req: H3Request| async move {
-        match req.path().as_str() {
-            "/health" =>
-                H3Response.ok(f"ok".as_bytes().to_list()),
-            "/metrics" =>
-                H3Response.ok(prometheus_expose()),
-            _ =>
-                H3Response.status(404_u16),
-        }
-    }).await?;
-    Ok(())
+async fn bound_port(options: ServerOptions) -> Result<Int, H3ServerError> {
+    let address: Text = "127.0.0.1:0";
+    let server = H3Server.bind(&address, options).await?;
+    let port = server.local_addr().port();
+    server.close().await?;
+    Result.Ok(port)
 }
 ```
+
+Request dispatch through the high-level server still needs the QUIC stream transport.
+The handler examples below describe the request and response interfaces.
 
 :::warning `H3Response.ok()` takes the body; `.text` / `.bytes` / `.html` do not exist
 Checked against `core/net/h3/request.vr:138`. The whole

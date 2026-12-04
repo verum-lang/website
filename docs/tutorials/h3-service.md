@@ -6,45 +6,9 @@ description: End-to-end walkthrough — TLS 1.3 cert setup, QUIC server bind, re
 
 # Build a verified HTTP/3 service
 
-:::caution `using [Nursery]` does not compile
-
-Every listing on this page opens with `using [Nursery]`, and that line
-does not work today. Measured:
-
-```
-error<E605>: undefined context: Nursery
-```
-
-`Nursery` is declared as a **type** — `public type Nursery is { … }` in
-`core/async/nursery.vr` — and `using [...]` takes a **context**, which
-the grammar spells `public context Name { … }`. `core/context/` declares
-five of those (`Random`, `Logger`, `Database`, `Auth`, `Config`);
-`Nursery` is not among them.
-
-Mounting the type is not the fix. It quiets the checker and leaves the
-program wrong: with `mount core.async.nursery.{Nursery};` added, the
-listing type-checks, and running it warns
-
-```
-WARN Context 'Nursery' in function 'main' has no matching context
-     declaration
-```
-
-before hanging. The loud `E605` is the honest answer, so the listings
-are left as they are until structured concurrency has a real context to
-name.
-
-Below the `using` line the QUIC surface has its own gap: `QuicConnection`
-is backed entirely by `@intrinsic("verum.quic.…")`, and all seventeen of
-those keys sit in the frozen unimplemented set, so a dial would stop
-there with a panic naming the key — the form measured on sibling
-families, for example
-[`pq`](/docs/stdlib/security/pq). Read rather than run here: the
-`using` line stops the listing before the dial is reached.
-
-This note stops being true when `Nursery` becomes a context, or when the
-listings stop claiming one.
-
+:::note Transport coverage
+The binding example opens a real UDP endpoint. Request handling through the
+high-level HTTP/3 server still needs the QUIC stream transport.
 :::
 
 
@@ -140,71 +104,22 @@ system did.
 
 ## 4. Server scaffold
 
-:::danger The TLS half of this tutorial cannot be written today
-Checked against `core/`, the same finding as
-[cookbook/quic-server](/docs/cookbook/quic-server):
-
-| written here | reality |
-|---|---|
-| `core.security.x509.parse.{parse_cert_chain_pem}` | no `parse.vr` module, no such function |
-| `core.security.x509.sign.{FileSigner}` | no `sign.vr` module, no such type |
-| `ServerOptions.from_cert(chain, Heap.new(signer))` | **exists** — `core/net/h3/server.vr:85` |
-
-Load the certificate chain with `Certificate.from_pem_chain` from
-`core.security.x509.credential`. Its result is
-`Result<List<Certificate>, CredentialError>`. Use
-`TrustStore.from_pem_bundle` to load a trust bundle.
-
-The signer has no substitute. `from_cert` wants a `Heap<dyn CertSigner>`;
-`CertSigner` is declared at
-`core/net/tls13/handshake/server_sm.vr:83` with two methods —
-
-    fn sign(&self, scheme: SignatureScheme, signed_input: &[Byte])
-        -> Result<List<Byte>, TlsError>;
-    fn scheme(&self) -> SignatureScheme;
-
-— and **nothing in `core/` implements it**. A reader who supplies their
-own implementation of those two methods can use everything else on this
-page; a reader expecting to load a key from a file cannot.
-:::
+Build `ServerOptions` with a leaf-first DER certificate chain and a
+`Heap<dyn CertSigner>`. The signer supplies its signature scheme and signs
+the handshake transcript. With those options, this example binds the
+loopback interface and returns the port after closing the endpoint.
 
 ```verum
-using [Nursery]
+mount core.net.h3.server.{H3Server, H3ServerError, ServerOptions};
 
-mount core.*;
-mount core.net.quic.api.{QuicServerOptions};
-mount core.net.h3.server.{H3Server, ServerOptions, H3ServerError};
-mount core.net.h3.request.{H3Request, H3Response};
-// DOES NOT COMPILE. Measured against `core/`: there is no `parse.vr`
-// and no `sign.vr` under `core.security.x509`, no `parse_cert_chain_pem`
-// and no `FileSigner` anywhere. See the note after this listing.
-mount core.security.x509.parse.{parse_cert_chain_pem};
-mount core.security.x509.sign.{FileSigner};
-
-pub async fn main() -> Result<(), H3ServerError> {
-    // Load cert chain + signer.
-    let chain_pem = fs.read_text("tls/cert.pem").await
-        .map_err(|e| H3ServerError.Bind(f"read cert: {e}"))?;
-    let chain = parse_cert_chain_pem(&chain_pem)?;
-    let signer = FileSigner.from_pem_path("tls/key.pem").await?;
-
-    // Compose options. Defaults are production-ready; override only
-    // what we need.
-    let mut opts = ServerOptions.from_cert(chain, Heap.new(signer));
-    opts.alpn_prefs = [b"h3".to_list()];
-    opts.idle_timeout = Duration.from_secs(120);
-    opts.params.initial_max_streams_bidi = 1024_u64;
-
-    // Bind + serve.
-    let server = H3Server.bind(&f"[::]:8443", opts).await?;
-    print(f"tickr listening on {server.local_addr()}");
-
-    server.serve(handle).await
+async fn bound_port(options: ServerOptions) -> Result<Int, H3ServerError> {
+    let address: Text = "127.0.0.1:0";
+    let server = H3Server.bind(&address, options).await?;
+    let port = server.local_addr().port();
+    server.close().await?;
+    Result.Ok(port)
 }
 ```
-
-`H3Server.bind` opens the UDP socket, `H3Server.serve(handler)`
-spawns one task per accepted stream into the implicit nursery.
 
 ## 5. Request handling
 
