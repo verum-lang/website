@@ -533,6 +533,8 @@ complete key-value pairs after the attribute goes out of scope, consume it with
 `into_key_values()`. Both operations preserve duplicate names and omit
 positional entries.
 
+`as_ident_list()` copies the identifier values of positional and named arguments, in source order. Repeated identifiers keep their positions. String literals and numbers are skipped. The returned names remain available after the attribute goes out of scope.
+
 The advisory parsers retain the supplied source span. For example, an identifier
 `ExN` passed to `parse_effect_attr` yields the canonical kind
 `DiakrisisEffectKind.Exception`. A string literal with the same spelling yields
