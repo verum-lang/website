@@ -172,10 +172,12 @@ guaranteed-decoded.
 
 ### `Json<T>` — typed JSON body
 
-The killer extractor. Five gates in fixed order:
+Weft checks each request in this order.
 
-1. **Content-Type check** — `application/json` (with optional
-   `;charset=utf-8`). Anything else returns `Err(WrongContentType)`.
+1. **Content-Type check** — the default accepts `application/json` and
+   `application/*+json`, including a media type with a `charset` parameter.
+   A missing header yields `MissingContentType`. Other media types yield
+   `WrongContentType`.
 2. **Body-size cap** — caller-configured (default 1 MiB). Oversize
    returns `Err(PayloadTooLarge { len, cap })`.
 3. **UTF-8 validation** — invalid sequences return
@@ -185,6 +187,10 @@ The killer extractor. Five gates in fixed order:
 5. **Type-directed materialisation** — `T.from_json(value, path)`
    via the `JsonDeserialize<T>` protocol. Refinement-type violations
    bubble as `Err(RefinementViolation { reason, path })`.
+
+For a request with an `application/json` header and the body `73`, awaiting
+`Json<Int>.from_request` yields a value whose `into_inner()` returns `73`.
+With a `text/plain` header, the same body yields `WrongContentType`.
 
 ```verum
 public type Json<T> is { inner: T };
