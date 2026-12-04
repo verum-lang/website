@@ -434,7 +434,9 @@ solve(A, b) -> Maybe<Vector<T>>           // Ax = b
 matrix element type and `R` is the real type returned by its norm. Use
 `lu_solve` with the same square factor for successive right-hand sides.
 An exact zero on the diagonal of the upper factor causes `lu_solve` to panic.
-`solve<T, R>` returns `Maybe.None` for a singular square matrix.
+`solve<T, R>` returns `Maybe.None` for a singular square matrix. `inverse<T, R>`
+solves for every column of the inverse with one LU factorization and also
+returns `Maybe.None` for a singular matrix.
 
 ```verum
 let a = Matrix.from_data([0.0, 3.0, 2.0, 4.0], 2, 2);
@@ -481,6 +483,26 @@ the eigenvalues in descending order and a matrix whose columns are their
 corresponding eigenvectors. An asymmetric input triggers an assertion.
 `into_eigenvalues()` consumes the same decomposition and returns only its
 eigenvalues as a `List<T>`.
+
+For a finite real square matrix, `schur(&a).into_factors()` returns `(t, z)`.
+The orthogonal columns of `z` satisfy `a z = z t`. The diagonal of `t`
+contains real one-by-one blocks and two-by-two blocks for conjugate pairs.
+`eig(&a).into_parts()` returns parallel vectors of real and imaginary parts
+in block order. Each conjugate pair lists its positive imaginary part first.
+The Schur iteration panics if it reaches its iteration limit.
+
+```verum
+let a = Matrix.from_data([0.0, -2.0, 2.0, 0.0], 2, 2);
+let (real, imaginary) = eig<Float>(&a).into_parts();
+assert(real.get(0) == 0.0 && real.get(1) == 0.0);
+assert(imaginary.get(0) == 2.0 && imaginary.get(1) == -2.0);
+```
+
+`power_iteration(&a, max_iter, tol)` starts with the normalized all-ones
+vector. It stops when the Euclidean norm of `a v − λ v` is at most `tol`
+or the iteration budget runs out. `inverse_iteration(&a, sigma, max_iter, tol)`
+reuses the factorization of `a − sigma I`. Successive unit vectors that differ
+only by sign represent the same direction. A singular shifted solve panics.
 
 ---
 
