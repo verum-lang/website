@@ -825,7 +825,7 @@ type Differentiable is protocol {
 
 // Gradients
 grad(f) -> fn(input) -> Cotangent
-value_and_grad(f, x) -> (output, gradient)
+value_and_grad(f) -> fn(input) -> (output, gradient)
 grad_argnums(f, argnums) -> fn(*args) -> Tuple<Cotangent>
 
 // Vector-Jacobian products
@@ -847,6 +847,14 @@ with_no_grad(|| pure_inference())
 core.math.autodiff.checkpoint(f, x)         // mark the active gradient tape
 recompute(values)
 ```
+
+### Checkpoint positions
+
+`core.math.autodiff.compute_checkpoint_schedule(layer_count, budget)` returns
+layer positions in increasing order. An empty sequence has no positions. For a
+nonempty sequence, position zero represents the initial input. The budget limits
+how many additional positions the schedule keeps. Nine layers with one extra
+slot give `[0, 5]`. With eight slots, square-root spacing gives `[0, 3, 6]`.
 
 ### Tensor checkpoints
 
@@ -928,6 +936,16 @@ Passing a record with its own `Differentiable` implementation raises an
 unsupported-carrier error during scalar forward differentiation.
 
 ### Scalar gradients in the interpreter
+
+`grad(f)` returns a derivative function. `value_and_grad(f)` returns a function
+that evaluates the primal once and returns both its value and its derivative.
+The input type for these synchronous functions implements `Differentiable` and
+`Copy`. A `Copy` witness ensures that retiring the input cannot run a user
+destructor. The general `vjp` and `jvp` interfaces take a `Differentiable` input.
+Their scalar tape executes `Float` arithmetic in the interpreter.
+
+For `f(x) = (x − 2)⁴ + x`, `value_and_grad(f)(4.0)` gives `(20.0, 33.0)`,
+and `value_and_grad(f)(-1.0)` gives `(80.0, -107.0)`.
 
 `vjp(f, x)` evaluates `f` once. The result keeps its primal value and recorded
 operations. Call `primal()` to borrow that value and `pullback(seed)` to
