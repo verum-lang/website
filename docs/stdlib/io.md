@@ -364,6 +364,8 @@ c.get_ref() / c.get_mut() / c.into_inner()
 // For Cursor<List<Byte>>: implements Read + Write + Seek + BufRead.
 ```
 
+For an owned byte list or a borrowed byte slice, reading at or beyond the end returns zero and preserves the cursor position and destination bytes. A negative read position returns `InvalidInput`. For an owned list, `fill_buf()` returns an empty slice at EOF, and `consume(n)` advances by at most the number of available bytes.
+
 ### `FdReader`
 
 ```verum
