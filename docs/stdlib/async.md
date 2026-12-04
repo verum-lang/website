@@ -261,6 +261,12 @@ preserves the lifetime of that reference through `Pending` and `Ready`. If
 `poll` returns `&self.value`, keep the future in a local binding. Use the
 reference before polling or changing the future again.
 
+Awaiting a parameter of type `F: Future` calls its selected `poll` method.
+A generic async function can forward the future and return `F.Output`.
+For a result that borrows a caller's value, keep that value alive through the
+last use of the result. In native code, dereferencing a reference captured by
+a `select` arm can currently return its address.
+
 An imported implementation whose archive supplies only the declaration of
 `poll` can produce `E312` for a reference result, including one returned by
 `Poll.Ready(self.source)`. The checker needs the origin of that reference.
