@@ -54,6 +54,9 @@ notifications and invokes the current callback. The process can receive several
 instances of a signal before the worker runs. The callback runs once for that
 batch. A subsequent registration replaces the callback for future deliveries.
 
+`raise_signal` can return before the worker invokes the callback. A caller that
+needs to observe completion can wait for an atomic counter updated by the handler.
+
 `core.shell.signal.SignalGuard.install(signal, handler)` associates the callback
 with a guard. Releasing the current guard restores the previous operating-system
 disposition. Releasing an older guard leaves its replacement active. A callback

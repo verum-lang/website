@@ -152,6 +152,11 @@ i + duration        i - duration
 i < other    i == other                   // comparison
 ```
 
+Mount `core.base.protocols.Ord` to compare two instants with `cmp`. For
+`early = Instant.from_nanos(17)` and `late = Instant.from_nanos(43)`,
+`early.cmp(&late)` returns `Ordering.Less`. Swapping the arguments returns
+`Ordering.Greater`. Comparing an instant with itself returns `Ordering.Equal`.
+
 ### Typical measurement
 
 ```verum
