@@ -625,6 +625,9 @@ the predicates produced by an element-wise comparison. Pass that mask to
 `where_tensor(&mask, &x, &y)` to select an element from `x` at each true
 position and from `y` at each false position. All three tensors must have the
 same shape and device. The result retains the shape and element type of `x`.
+On CPU, `ge(&scores, &zero)` includes scores equal to zero. For scores
+`[-1, 3, 0, -2]`, the mask selects the second and third values from `x`
+and the first and fourth from `y`. Each operand uses its own strides.
 
 Shape queries use the same interface for every element type. `rank()` and
 `ndim()` give the number of axes. `dim(axis)` reads the length of one axis
@@ -648,6 +651,8 @@ The same distinction holds for functions generic over the element type.
 `core.math.tensor.Device.from_device_id(id)` converts a registry identifier
 to `Maybe<Device>`. The CPU identifier yields `Maybe.Some(Device.CPU)`. An indexed GPU preserves its index. A TPU identifier yields `Maybe.None`.
 `Device.current()` reads this placement from the supplied `ComputeDevice`.
+Two CPU placements compare equal. Two GPU placements compare equal when their
+device indices match. A CPU placement and a GPU placement compare unequal.
 `core.math.simple.device()` reads the registry's default placement. Both
 report an unsupported placement if the selected identifier cannot be represented.
 
