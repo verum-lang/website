@@ -610,7 +610,9 @@ s.peekable()               s.flatten()               s.fuse()
 s.throttle(rate)           s.debounce(duration)      s.chunks(n)
 ```
 
-`flatten()` calls `into_stream()` once for each outer item. It keeps the inner cursor across `Pending` and polls it to completion before advancing the outer stream. Dropping the adapter also drops its active inner cursor.
+`flatten()` calls `into_stream()` once for each outer item. It keeps the inner cursor across `Pending` and polls it to completion before advancing the outer stream. Dropping the adapter also drops its active inner cursor. `flat_map(f)` applies `f` to each outer item, converts its result into a stream, and keeps that cursor across `Pending`.
+
+`inspect` observes each ready item and then yields it unchanged. With inputs `2`, `3`, and `5`, a `scan` callback that starts at `10`, adds each item, and returns `Maybe.Some(total)` yields `12`, `15`, and `20`. A pending source poll leaves both callbacks idle.
 
 :::caution Three combinators on that list do not exist
 
