@@ -148,6 +148,8 @@ s.match_indices(pat) -> TextMatchIndices  // Iterator<(Int, Text)> — see below
 s.to_chars()     -> List<Char>     // collect-to-list shortcut, MATERIALISED
 ```
 
+The list contains one element per Unicode scalar value, in source order. For example, `"Aλ🙂".to_chars()` yields `['A', 'λ', '🙂']`. Empty text produces an empty list.
+
 :::danger `matches` and `match_indices` answer EMPTY at Tier 0
 Checked, and it is a wrong answer rather than a crash:
 
