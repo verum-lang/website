@@ -687,6 +687,8 @@ fn reduce_item(item: &Int) -> Maybe<&Int> {
 
 The default `try_fold(initial, step)` returns `Result.Ok(initial)` for an empty cursor. A successful step supplies the next accumulator. On the first `Result.Err`, the method returns that error immediately, without requesting another item. An error may carry a reference from an item when its referent outlives the returned result.
 
+The default `partition(predicate)` creates two accumulators with `Default.default()`. The first accumulator receives the items that satisfy the predicate. The second receives the remaining items. Each accepted item is added with `extend_one`.
+
 The default `unzip()` starts two accumulators with `Default.default()`. For each pair it calls `extend_one` on the left accumulator with the first value and on the right accumulator with the second. Both accumulators receive their items in cursor order.
 
 The default `try_collect()` calls `extend_one` for each `Result.Ok` item and returns the accumulator in `Result.Ok` when the cursor is exhausted. Collection stops at the first error. Its value is returned in `Result.Err`.
