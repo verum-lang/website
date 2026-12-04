@@ -590,6 +590,15 @@ A pending source leaves the skip count unchanged. On the input `3`, `5`, `7`, `9
 is below `6` examines `3`, `5`, and `7`. It yields `7` and `9` and finishes after
 three predicate calls.
 
+`intersperse(separator)` yields a clone of the separator between adjacent
+items. For a source that yields `2`, pauses, then yields `3` and `5`, using
+`0` as the separator produces `2, 0, 3, 0, 5`. After yielding a separator,
+the adapter holds the next item until the caller polls again or drops the cursor.
+
+`fuse()` drops its source at the first end-of-stream. Later polls return
+`Poll.Ready(Maybe.None)` immediately. Dropping the cursor while its source
+is pending also releases the source.
+
 `filter`, `take_while`, `find`, `any`, and `all` pass each available item to the predicate by shared reference. A pending source leaves the predicate untouched. On a stream of `41`, `6`, and `8`, an even-number predicate makes `filter` yield `6` and `8` in order. With the same input, `find` returns `6` after examining two items. `take_while` stops at `41`, and subsequent polls leave the predicate untouched.
 
 ```verum
