@@ -889,7 +889,7 @@ For thread-safe equivalents, see [`sync`](/docs/stdlib/sync) (`AtomicCell`,
 | `Shared<T>` | atomically ref-counted; `Send + Sync` if `T: Send + Sync` |
 | `Weak<T>` | non-owning ref to a `Shared<T>` (breaks cycles) |
 | `Cow<T>` | clone-on-write — borrowed `&T` until you call `.to_mut()` |
-| `Pin<P>` | structurally pinned (used for self-referential futures) |
+| `Pin<T>` | wraps a value and provides shared access to it |
 | `ManuallyDrop<T>` | wraps `T` to prevent automatic drop |
 | `MaybeUninit<T>` | wraps possibly-uninit memory; safe initialisation |
 
@@ -1003,6 +1003,12 @@ transitivity.  Identity equality lets `Map<Weak<T>, V>` work
 let c: Cow<List<Int>> = Cow.Borrowed(&xs);
 let owned: &mut List<Int> = c.to_mut();   // clones if Borrowed
 ```
+
+### `Pin<T>`
+
+`pin.set(value)` requires `T: Unpin`. It stores the replacement and returns the previous value. The caller takes ownership of that value and must consume it when `T` is linear. Calling `pin.into_inner()` transfers the replacement to the caller.
+
+The payload lives inline in the wrapper. Moving the wrapper can change the payload's address.
 
 ### Raw pointer helpers
 
