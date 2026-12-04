@@ -324,6 +324,8 @@ fn probe_scopes() -> Int {
 }
 ```
 
+A record can own a list of heap allocations. If its field is `children: List<Heap<Node<T>>>`, a call to `bucket.children[0].as_mut()` borrows the stored node. The selected child stays borrowed while the handle is live. After the handle goes out of scope, the caller can update a sibling field such as `bucket.keys`. A reference appended to the node through the handle must live long enough for the node to keep it.
+
 ## Interior mutability
 
 Sometimes you need mutation through an immutable reference (caching,
