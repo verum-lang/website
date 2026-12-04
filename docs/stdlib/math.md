@@ -944,6 +944,26 @@ This interpreter behavior does not establish tensor or native
 differentiation, or validate the separate compiler transformation for
 `@differentiable` functions. See [autodiff compilation](/docs/architecture/compilation-pipeline#phase-4a--autodiff-compilation).
 
+### Scaled dot-product attention
+
+`core.math.autodiff.memory_efficient_attention(q, k, v)` takes queries
+of shape `[B,H,Q,D]`, keys of shape `[B,H,K,D]` and values of shape
+`[B,H,K,V]`. Its output has shape `[B,H,Q,V]`. All three tensors
+share a device. Each batch and head computes its own softmax over the
+keys with a scale of `1 / sqrt(D)`. The feature width must be positive,
+and a nonempty query sequence needs at least one key.
+
+`memory_efficient_attention_pullback(q, k, v, dy)` accepts a cotangent
+with the output shape and returns the three input gradients in query,
+key and value order. The pullback recomputes one row of attention weights
+at a time. Both functions support CPU `Float` and `Float32` tensors in
+the interpreter. Call the tensor pullback directly for this operation.
+
+For one batch and one head, queries `[0, ln(3)]` and keys `[0, 1]`
+give row probabilities `[1/2, 1/2]` and `[1/4, 3/4]`. With values
+`[[2, -1], [6, 3]]`, the output is `[[4, 1], [5, 2]]`. An output
+cotangent of `[[2, -1], [-3, 2]]` gives query gradients `[1, -0.75]`.
+
 ### Tangent values and scalar coefficients
 
 `core.math.differentiable` defines `Differentiable` and `AutodiffScalar`.
