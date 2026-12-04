@@ -235,6 +235,8 @@ implement<T: Sensor> Readable for Sample<T> {
 
 A method’s `where` clause uses the associated type from its declaring protocol. If both `Supplier` and `Sibling` define `Item` for one concrete type, a `Supplier` method with `where Self.Item: Enabled` checks the type selected by `Supplier`. The same rule applies when the protocol comes from an imported module.
 
+A method can destructure an item whose shape is fixed by an associated type equality. With `where Self.Piece = (Int, Int)`, a method that reads a `Self.Piece` can unpack it with `let (left, right) = self.read();`. With `where Self.Piece = Choice<Int>`, it can match `Choice.Value(value)` and `Choice.Empty`. Field visibility follows the declared sum type.
+
 A default method can pass its item to a bounded generic function. For a function declared as `fn identity<T: Mark>(value: T) -> T`, both `identity(value)` and `identity<Self.Item>(value)` use the method’s `Self.Item: Mark` bound.
 
 A protocol method can use an associated type as an argument to a constrained
