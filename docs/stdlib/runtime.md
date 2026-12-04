@@ -463,6 +463,12 @@ function. An open breaker returns `CircuitBreakerError.Open` before invoking
 the function. A failed call returns `CircuitBreakerError.Failed(error)`, even
 when the configured predicate excludes that error from the failure counter.
 
+Both helpers can return a reference that the factory already holds. The
+referent must outlive the returned result. A future can suspend and then
+return that reference. Returning a reference to a field owned by the
+temporary future would leave the caller with a dangling reference, so the
+compiler rejects that implementation.
+
 ### The inline variants
 
 `InlineCircuitBreaker` and `InlineRetryPolicy` are stored by value to
