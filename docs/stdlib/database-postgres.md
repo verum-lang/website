@@ -81,6 +81,15 @@ release. Async guards have separate channel-based return paths; automatic
 cleanup is not established by their affine declaration. See
 [connection pools and release](./database#connection-pools-and-release).
 
+`async_database_from_pool(pool)` returns a `Database<AsyncPgPool, DbReadWriteTx>`.
+Mount `AsyncPgTransactions` from `core.database.postgres` to call `begin().await`
+or `begin_with_opts(&opts).await`. Both return an `AsyncPgTxScope`. Run statements
+on `tx.conn_ref()` and finish the scope with `tx.commit().await` or `tx.rollback().await`.
+
+Mount `AsyncPgReadDatabase` for `query_simple` and `AsyncPgWriteDatabase` for
+`execute_simple`. A `DbRead` handle can query rows. Starting a transaction requires
+`CanTx`, and executing a write requires `CanWrite`.
+
 ## Affine `PgTransaction`
 
 `PgTransaction` follows the same declared affine discipline as the SQLite

@@ -77,6 +77,18 @@ release. `AsyncMysqlPoolGuard` uses a different channel-based return path;
 affine ownership does not establish automatic cleanup. See
 [connection pools and release](./database#connection-pools-and-release).
 
+`async_mysql_database_from_pool(pool)` returns a `Database<AsyncMysqlPool, DbReadWriteTx>`.
+Mount `AsyncMysqlTransactions` from `core.database.mysql` to call `begin().await`
+or `begin_with_opts(&opts).await`. Both return an `AsyncMysqlTxScope`. Run statements
+on `tx.conn_ref()` and finish the scope with `tx.commit().await` or `tx.rollback().await`.
+
+Mount `AsyncMysqlReadDatabase` for `query_simple` and `AsyncMysqlWriteDatabase` for
+`execute_simple`. A `DbRead` handle can query rows. Starting a transaction requires
+`CanTx`, and executing a write requires `CanWrite`.
+
+Executing a simple query returns `MySimpleQueryResult`. Call `result.rows()` to borrow
+the rows in server order. A query with no matching rows returns an empty list.
+
 ## Affine `MysqlTransaction`
 
 `MysqlTransaction` is declared `affine`, with no `@must_consume`
