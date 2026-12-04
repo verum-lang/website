@@ -84,7 +84,7 @@ API being used. See the linked per-module audits for their test scope.
 | `header.vr` | `AllocationHeader` (32-byte CBGR metadata), `MemValidationError` / `ValidationError` alias, FLAG_* bits |
 | `thin_ref.vr` | `ThinRef<T>` (16 bytes) |
 | `fat_ref.vr` | `FatRef<T>` (32 bytes) |
-| `hazard.vr` | `HazardGuard<T>` — concurrent-safe deref protection |
+| `hazard.vr` | `HazardGuard` — protection for an explicitly retired allocation |
 | `epoch.vr` | `EpochManager` — epoch tracking and invalidation callbacks |
 | `capability.vr` | `Capability` bits — read/write/execute/delegate/revoke/borrowed/mutable/no-escape; `pack_epoch_caps` / `unpack_*` |
 | `arena.vr` | `GenerationalArena<T>` — O(1) mass invalidation |
@@ -458,24 +458,18 @@ There is no `is_aligned(value, align)` — test it as
 
 ## Hazard pointers
 
-```verum
-type HazardGuard is { ... };
-acquire_hazard(ptr: &unsafe Byte) -> HazardGuard
-guard.release()                       // explicit drop also works
-force_reclaim_all()                   // scan + reclaim retired nodes
-cleanup_thread_hazards()              // called on thread exit
-```
+A reader calls `acquire_hazard(ptr)`, rechecks the shared source that supplied the pointer, and keeps the returned `HazardGuard` alive throughout the access. Each thread can hold eight guards. Dropping a guard frees its slot for immediate reuse, in any order. The consuming method `guard.release()` ends the protection explicitly.
 
-Used internally to keep reads safe against a concurrent `free`. A
-reader installs its target in a hazard slot before the CBGR check; a
-freer scans all hazard slots before returning memory to the pool.
+The owning thread removes the allocation from shared publication before calling `unsafe { retire_hazard(ptr, size); }` exactly once. Pass a block obtained from `cbgr_alloc` or `cbgr_allocate` and its original positive size. A scan releases the underlying CBGR storage after the last guard protecting the address has been dropped. `force_reclaim_all()` scans pending retirements from all threads. `cleanup_thread_hazards()` releases the calling thread’s registration. Guards that remain live continue to protect their allocations.
+
+The temporary guard inside `ThinRef.try_deref()` lasts until the method returns. A caller using its returned borrow across concurrent retirement needs an independent guard or an owner that keeps the allocation live.
 
 ### Observability — `HazardStats`
 
 ```verum
 type HazardStats is {
-    protected_count: Int,    // currently protected pointers across all threads
-    retired_count:   Int,    // retired nodes awaiting reclamation
+    protected_count: Int,    // distinct non-null protected addresses across all threads
+    retired_count:   Int,    // pending retirements across all threads
     thread_count:    Int,    // registered threads
 };
 

@@ -103,10 +103,9 @@ Freeing an object:
 1. Atomically increments `header.generation`.
 2. Pushes the slot onto the page's free list.
 
-Concurrent readers are protected by hazard pointers (`HazardGuard`):
-a reader installs its reference's target into a thread-local slot
-before the CBGR check; a freer checks all slots before recycling the
-memory.
+A reader can explicitly publish a CBGR allocation through `acquire_hazard`, recheck its source, and retain the guard until the final access. An owner that removes the allocation from publication passes it to `retire_hazard`. The process-wide scan keeps a retired allocation while any guard protects its address. Guarded readers and the retiring owner must participate in this protocol.
+
+The guard local to `ThinRef.try_deref` ends when the method returns. An owner or a separately held guard must cover subsequent concurrent uses of the returned borrow.
 
 ## Generation wraparound
 
