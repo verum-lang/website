@@ -561,6 +561,8 @@ interval(duration) -> Interval
 
 ### Adapters (return new streams)
 
+`filter`, `take_while`, `find`, `any`, and `all` pass each available item to the predicate by shared reference. A pending source leaves the predicate untouched. On a stream of `41`, `6`, and `8`, an even-number predicate makes `filter` yield `6` and `8` in order. With the same input, `find` returns `6` after examining two items. `take_while` stops at `41`, and subsequent polls leave the predicate untouched.
+
 ```verum
 s.map(|x| f(x))            s.filter(|x| pred(x))     s.filter_map(|x| ...)
 s.take(n)                  s.skip(n)
