@@ -572,6 +572,11 @@ later polls report exhaustion without calling the factory again.
 
 ### Adapters (return new streams)
 
+`first.chain(second)` accepts two stream types with the same item type. When the
+first stream returns `Pending`, the second stream stays idle. Dropping the adapter
+at that point releases both cursors. Once the first stream reports exhaustion,
+the adapter drops it and polls the second in the same call.
+
 `then(make)` polls one mapped future at a time. If that future returns `Pending`,
 the next poll resumes it before requesting another source item. Dropping the adapter releases its pending future.
 
