@@ -46,6 +46,20 @@ The process retains each kernel watch for its lifetime, including after individu
 
 `Uncatchable(signal)` identifies `Signal.Kill` or `Signal.Stop`. `OperatingSystem(signal, error)` preserves a platform error from registering or polling the watch. `Poisoned` reports a poisoned registry lock. `SequenceExhausted(signal)` reports exhaustion of the notification sequence for that signal.
 
+## Automatic callbacks
+
+On macOS and Linux, `core.sys.signal.on_signal(signal, handler)` registers a
+synchronous `fn()` with no captures. A runtime worker receives operating-system
+notifications and invokes the current callback. The process can receive several
+instances of a signal before the worker runs. The callback runs once for that
+batch. A subsequent registration replaces the callback for future deliveries.
+
+`core.shell.signal.SignalGuard.install(signal, handler)` associates the callback
+with a guard. Releasing the current guard restores the previous operating-system
+disposition. Releasing an older guard leaves its replacement active. A callback
+that captures data returns `RequiresOwnedRegistration(signal)` from `on_signal`.
+Use a scoped registration to control where and when such a callback runs.
+
 ## Scoped callback delivery
 
 On macOS and Linux, `core.sys.signal.SignalRegistration.install(signal, handler)`
@@ -56,7 +70,7 @@ nonempty batch of signals, or `Ok(false)` when the watch is quiet.
 
 `registration.replace(handler)` returns the registration with its new callback.
 The new callback receives any pending notification. `close()` restores the
-previous disposition. An active watch prevents other watches and the raw
+previous disposition. A scoped registration prevents other watches and the raw
 `ignore_signal` and `reset_signal` operations from changing its disposition.
 With no active watch, `ignore_signal` installs the operating system's ignore
 action and `reset_signal` reinstates its default action. Both reject `Signal.Kill`
