@@ -256,6 +256,15 @@ then return `Poll.Ready(self.source)`. The caller must keep the original
 integer alive while using the result. A reference to the consumed future's
 own field or to the temporary polling context cannot escape `block()`.
 
+When a concrete future returns a reference supplied by its caller, `.await`
+preserves the lifetime of that reference through `Pending` and `Ready`. If
+`poll` returns `&self.value`, keep the future in a local binding. Use the
+reference before polling or changing the future again.
+
+An imported implementation whose archive supplies only the declaration of
+`poll` can produce `E312` for a reference result, including one returned by
+`Poll.Ready(self.source)`. The checker needs the origin of that reference.
+
 ### Factories
 
 ```verum
