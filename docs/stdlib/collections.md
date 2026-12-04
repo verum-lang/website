@@ -51,7 +51,7 @@ cover those operations, not every `List` method or another collection.
 | `multiset.vr` | **partial** | Constructors, borrowed queries, count algebra and interrupted retention pass in the interpreter. Native duplicate insertion with an affine key can report the wrong count. [Multiset](#multisett--hash-bag-with-multiplicities). |
 | `deque.vr`          | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) — the active conformance suite is green under the interpreter. Sections 8–14 added (get / get_mut after wrap-around / contains / clear+refill / with_capacity / singleton edge cases / repeated push_front / drain-to-empty refill / alternating push-pop). Stdlib type-decl field order matches runtime intercept allocation. |
 | `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — construction, `push_pop` and `replace` in every variant, `try_push`, singletons, insertion in either order, duplicates, the list conversions, `clear` and bulk drain are all covered. The internals moved off raw pointer reads onto the safe indexed accessors.  |
-| `btree.vr`          | **regression-only** | [core-tests/collections/btree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) — 6 unit + 5 property + 2 integration + 17 regressions.  Pattern-match ref-deref works: the `IsVar` / `GetVariantData` / `AsVar` handlers auto-deref heap-interior pointers in `cbgr_mutable_ptrs`.  Stdlib refactored `BTreeMap.get/get_mut/insert/remove` from `.as_ref().expect()` to `match &self.root { Some(node) => … }`.  **Residual**: end-to-end `m.insert(1,100); m.get(&1)` still hits `field index 3 OOB on size 24` inside `search_node` chain — `&Heap<BTreeNode<K,V>>` argument-passing through generic methods loses inner T type (sister defect tracked separately).  Empty-state surface remains green. |
+| `btree.vr` | partial | The interpreter supports insertion, mutable lookup and removal on populated maps. Tests exercise root splits, merging, and ordering of user-defined keys. [B-tree tests](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) |
 | `slice.vr` | **partial** | Borrowed access, searching by key, stable ordering of affine elements, successive chunks and the first result of window and split iterators are covered in the interpreter. [Slice utilities](#slice-utilities-slicevr) |
 | `lru.vr` | **partial** | Recency, collisions and owned replacement values are covered in the interpreter. [Caches](#caches) |
 | `ttl_cache.vr` | **partial** | Live value borrowing, deadline expiry, purging and capacity eviction are covered in the interpreter. [Caches](#caches) |
@@ -1005,6 +1005,8 @@ A B-tree keeps keys in the order defined by `K: Ord`. Each node holds up to elev
 
 An equal key replaces the stored value. `insert` returns the previous value in `Maybe.Some` and preserves the entry count. Inserting a new key returns `Maybe.None`. `get(&key)` uses the same ordering and returns `Maybe.None` when the key is absent.
 
+`get_mut(&key)` returns a mutable reference to the value for an existing key. Mutating the borrowed value updates the entry in place. `remove_entry(&key)` removes the entry whose key compares equal to the argument. The returned pair contains the stored key and its value. Both operations return `Maybe.None` when the key is absent. `pop_first()` removes the least entry and `pop_last()` removes the greatest.
+
 ```verum
 let mut prices: BTreeMap<Int, Int> = BTreeMap.new();
 prices.insert(11, 34);
@@ -1554,7 +1556,7 @@ the interpreter, and what to reach for instead where it does not.
 | `slice` | usable | `position` dispatches to the wrong method |
 | `multiset` | limited | `iter()` does not dispatch through the wrapper |
 | `trie` | partial | The interpreter supports exact and prefix operations. macOS native execution has limits for fixed-array keys and longest-prefix lookup. [Byte trie](#byte-trie) |
-| `btree` | partial | The interpreter supports map insertion, replacement and lookup across node splits. Native execution on macOS can fault during a program that grows the map across multiple node splits. |
+| `btree` | partial | The interpreter supports insertion, mutable lookup, removal of stored entries and extraction of both ends across node splits and merges. Native execution on macOS can fault during a program that grows the map across multiple node splits. |
 | `bloom` / `hyperloglog` / `count_min` | limited | the hashing helper they share does not resolve across module boundaries |
 | `alias_sampler` | limited | construction is blocked by the same resolution defect |
 
