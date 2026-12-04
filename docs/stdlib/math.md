@@ -1009,6 +1009,36 @@ In the bytecode interpreter, `DataParallel<M, I, O>.new(model, devices)` configu
 
 `parameters()` and `parameters_mut()` expose the original model’s weights. Changes made there are visible to clones created by the next `forward`. GPU entries are rejected when constructing the wrapper. On macOS, native compilation of a multi-replica forward can stop before execution when the compiler cannot determine the storage of a packed array across branches.
 
+`ProcessGroup.world()` reads the launched worker's `WORLD_SIZE` and `RANK`,
+or Open MPI's `OMPI_COMM_WORLD_SIZE` and `OMPI_COMM_WORLD_RANK`. Each pair
+must be supplied together. If both pairs exist, their sizes and ranks must
+agree. With neither pair, a process has rank zero in a world of one.
+`ProcessGroup.from_ranks(ranks)` takes a nonempty ordered list of distinct
+world ranks. Its `rank()` is the caller's position in that list. A caller
+outside the group cannot participate. [Worker environment](https://docs.pytorch.org/docs/stable/elastic/run.html) · [Open MPI environment](https://docs.open-mpi.org/en/main/tuning-apps/environment-var.html)
+
+In a singleton group, reductions preserve the supplied values. `all_gather`
+and `gather` add a leading axis of length one. `broadcast` and `gather`
+identify their source or destination by world rank. A collective that
+requires a second process reports that inter-process transport is unavailable.
+
+`ColumnParallelLinear.new(in_features, out_features, group, gather_output)`
+splits output features across the group. With gathering disabled each rank
+returns its own output columns. `RowParallelLinear.new(in_features,
+out_features, group, input_is_parallel)` splits input features. Both
+constructors require `Random` and `ComputeDevice`, and the partitioned
+feature count must divide evenly by the group size. `with_bias()` adds a
+zero-initialized trainable bias. `parameters_mut()` exposes the local weight
+matrix followed by its optional bias.
+
+`RowParallelLinear.local_contribution(input)` computes the local product
+before summation or bias. For full input `[1, 2, 3, 4]` and local weight
+rows `[1, 2]` and `[3, 4]`, the two contributions are `5` and `25`.
+With `input_is_parallel` enabled, pass only this rank's input features.
+A complete row-parallel `forward` sums the contributions and adds the bias
+once. It requires the group collective, as does a gathered column-parallel
+`forward`.
+
 `DistributedDataParallel` takes a model and a process group.
 
 Use `ActorMesh.broadcast` to submit a message to every mailbox. The call requires a mutable mesh and a clonable message of the mesh’s actor type. The returned `List<Bool>` follows handle order. Each entry records whether the corresponding mailbox accepted the message. A full or closed mailbox returns `false`. An actor can process an accepted message later.
