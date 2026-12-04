@@ -323,6 +323,8 @@ xs.windows(n)             // List<List<T>>    MATERIALISED
 xs.enumerate()            // List<(Int, T)>   MATERIALISED
 ```
 
+An owning list iterator moves its elements. For a `List<(Int, &Int)>`, each pair keeps its reference to the original integer. Collecting these pairs preserves both references in their original order.
+
 :::caution Some of these return heap addresses instead of elements
 Checked at Tier 0 on `[1, 2, 3, 4]`, and the split is not
 where you would guess:
