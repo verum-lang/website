@@ -421,7 +421,7 @@ syrk(uplo, trans, alpha, A, beta, C)
 // Decompositions
 lu(A) -> LUDecomposition<T>
 qr(A) -> QRDecomposition<T>
-cholesky(A) -> CholeskyDecomposition<T>
+cholesky(A) -> Maybe<CholeskyDecomposition<T>>
 svd(A) -> SvdDecomposition<T>
 
 // Solvers
@@ -429,6 +429,30 @@ determinant(A) -> T
 inverse(A) -> Maybe<Matrix<T>>
 solve(A, b) -> Maybe<Vector<T>>           // Ax = b
 ```
+
+`lu<T, R>(&a)` selects a pivot by magnitude in each column. `T` is the
+matrix element type and `R` is the real type returned by its norm. Use
+`lu_solve` with the same square factor for successive right-hand sides.
+An exact zero on the diagonal of the upper factor causes `lu_solve` to panic.
+`solve<T, R>` returns `Maybe.None` for a singular square matrix.
+
+```verum
+let a = Matrix.from_data([0.0, 3.0, 2.0, 4.0], 2, 2);
+let b = Vector.from_list([-3.0, 4.0]);
+let factors = lu<Float, Float>(&a);
+let x = lu_solve<Float>(&factors, &b);
+assert(x.get(0) == 4.0 && x.get(1) == -1.0);
+```
+
+`cholesky(&a)` factors a symmetric positive definite square matrix using its
+lower triangle. A nonpositive pivot returns `Maybe.None`. Pass the factor
+to `cholesky_solve` to solve another system with the same matrix.
+
+For a real matrix with at least as many rows as columns, `qr_solve` uses its
+Householder QR factorization to solve least squares. For full column rank,
+the residual is orthogonal to the columns of the input. If a diagonal entry
+of the triangular factor has magnitude at most machine epsilon, `qr_solve`
+sets that solution component to zero.
 
 `EigenDecomposition<T>.into_eigenvalues()` consumes the decomposition and
 returns its eigenvalues as a `List<T>` in their stored order.
