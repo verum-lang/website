@@ -822,7 +822,7 @@ grad_argnums(f, argnums) -> fn(*args) -> Tuple<Cotangent>
 
 // Vector-Jacobian products
 vjp(f, x) -> VJPResult<In, Out>
-jvp(f, x, tangent) -> (output, tangent_out)
+jvp(f, x, direction) -> JVPResult<Out>
 
 // Higher-order
 jacobian(f) -> fn(x) -> Tensor
@@ -903,6 +903,21 @@ any result is infinite or NaN. That step halves the scale and resets the
 growth counter. After 2,000 consecutive finite steps the scale doubles.
 An update keeps the previous scale if the new value would underflow to zero
 or overflow to infinity.
+
+### Scalar forward-mode derivatives
+
+`jvp(f, x, direction)` returns a `JVPResult`. Call `primal()` to borrow the
+value of `f(x)` and `tangent()` to borrow the directional derivative. The
+callback runs once. For the square of 3, a direction of −2 gives a primal
+value of 9 and a tangent of −12. A zero direction gives a zero tangent.
+For a function that always returns 3, the tangent is zero even when its
+input also equals 3.
+
+The interpreter and the macOS native backend support these `Float`
+polynomials, including a callback that captures an independent coefficient.
+A nested gradient recording raises a higher-order differentiation error.
+Passing a record with its own `Differentiable` implementation raises an
+unsupported-carrier error during scalar forward differentiation.
 
 ### Scalar gradients in the interpreter
 
