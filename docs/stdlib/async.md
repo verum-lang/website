@@ -572,6 +572,14 @@ later polls report exhaustion without calling the factory again.
 
 ### Adapters (return new streams)
 
+`then(make)` polls one mapped future at a time. If that future returns `Pending`,
+the next poll resumes it before requesting another source item. Dropping the adapter releases its pending future.
+
+A pending source leaves the skip count unchanged. On the input `3`, `5`, `7`, `9`,
+`skip(2)` yields `7` and `9`. A `skip_while` predicate that tests whether an item
+is below `6` examines `3`, `5`, and `7`. It yields `7` and `9` and finishes after
+three predicate calls.
+
 `filter`, `take_while`, `find`, `any`, and `all` pass each available item to the predicate by shared reference. A pending source leaves the predicate untouched. On a stream of `41`, `6`, and `8`, an even-number predicate makes `filter` yield `6` and `8` in order. With the same input, `find` returns `6` after examining two items. `take_while` stops at `41`, and subsequent polls leave the predicate untouched.
 
 ```verum
