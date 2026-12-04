@@ -725,6 +725,8 @@ A mapper can forward a reference already stored in the item when its referent ou
 .min_by(|a,b| cmp) / .max_by
 ```
 
+The predicate passed to `try_find` borrows each item once, in input order. A true result returns `Result.Ok(Maybe.Some(item))`. When the cursor is exhausted, the result is `Result.Ok(Maybe.None)`. The first error stops the search. An error can carry a reference already stored in the item while its target remains alive. The compiler rejects an error that borrows an inline field of the temporary item, even if the caller reads the error immediately.
+
 The single-result extrema methods return the first item with the winning value or key. An empty cursor returns `Maybe.None`. A singleton returns its item without calling the comparator or key function. With each later item, `min_by` and `max_by` pass the candidate first and the current winner second. The keyed methods compute the key of each of those two items for the comparison.
 
 For example, consider five records with keys 2, 1, 4, 1, 4, in that order. With those keys as the ordinary ordering, `min()` returns the second record and `max()` returns the third. A comparator that orders keys from largest to smallest reverses those results. The comparator runs four times over these five records.
