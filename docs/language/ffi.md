@@ -181,10 +181,16 @@ a pointer. Array extents must resolve to positive constants. Incompatible
 storage, excessive nesting and oversized fields are rejected before a foreign
 call.
 
-AOT does not yet implement general field-by-field adaptation for record
-parameters. It rejects parameters requiring that adaptation, including records
-containing inline arrays, rather than passing an incompatible object address.
-Interpreter support for a layout does not establish AOT support.
+On 64-bit ARM and x86 targets, an AOT caller can lend a locally constructed
+flat `@repr(C)` record of Boolean and integer fields to a fixed-signature
+foreign function. The compiler lays out each field at its declared C offset.
+For a mutable parameter it copies the fields back after the call. For example,
+Darwin `kevent` reports four available bytes for a pipe containing four bytes.
+Its signed filter and the full pointer-sized user value reach the caller.
+
+The compiler must be able to identify the record's allocation and match its
+declared field names and types. Native adaptation rejects a record whose
+storage is unknown, an inline array or a nested record requiring conversion.
 
 `@repr(transparent)` for newtype wrappers:
 
