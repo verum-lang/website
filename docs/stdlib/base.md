@@ -790,6 +790,8 @@ Constructing a cycle calls the cursor's `clone()` and stores the original cursor
 .by_ref()                     // ByRef — iterate without consuming
 ```
 
+`interleave` reads from the first cursor, then the second, alternating while both yield items. When one cursor is exhausted, the other supplies the remaining items. Two fused cursors with the same item type produce a fused cursor. For example, interleaving `1, 2, 3` with `7` yields `1, 7, 2, 3`.
+
 ### Idiomatic chains
 
 ```verum
