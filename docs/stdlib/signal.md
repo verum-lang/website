@@ -75,3 +75,7 @@ previous disposition. A scoped registration prevents other watches and the raw
 With no active watch, `ignore_signal` installs the operating system's ignore
 action and `reset_signal` reinstates its default action. Both reject `Signal.Kill`
 and `Signal.Stop`.
+
+A freestanding native Linux AArch64 application that installs a capturing
+handler currently stops at link time. Its allocation and exception paths
+reference memory and I/O functions and the POSIX thread-local storage API.

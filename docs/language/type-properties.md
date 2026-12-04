@@ -173,6 +173,7 @@ Field lookup through a dereferencing owner follows the same rule.
 Aliases normalize to their targets. Distinct nominal declarations, generic
 arguments, array lengths, and reference mutability or safety tiers remain
 distinct. Display names do not establish identity.
+The unit type can be used as a generic argument in an identity query.
 Identity queries need the linked program's declarations; a standalone meta
 evaluator cannot materialize an identity from source spelling.
 
@@ -184,6 +185,7 @@ fn identity<T>() -> UInt64 { T.id }
 
 fn main() {
     assert(identity<Tag<Int>>() == identity<Alias<Int>>());
+    assert(identity<Tag<()>>() == identity<Alias<Unit>>());
     assert(identity<Tag<Int>>() != identity<Tag<UInt64>>());
 }
 ```
