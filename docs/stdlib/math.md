@@ -821,7 +821,7 @@ value_and_grad(f, x) -> (output, gradient)
 grad_argnums(f, argnums) -> fn(*args) -> Tuple<Cotangent>
 
 // Vector-Jacobian products
-vjp(f, x) -> (output, vjp_fn: fn(cotangent) -> Cotangent)
+vjp(f, x) -> VJPResult<In, Out>
 jvp(f, x, tangent) -> (output, tangent_out)
 
 // Higher-order
@@ -905,6 +905,16 @@ An update keeps the previous scale if the new value would underflow to zero
 or overflow to infinity.
 
 ### Scalar gradients in the interpreter
+
+`vjp(f, x)` evaluates `f` once. The result keeps its primal value and recorded
+operations. Call `primal()` to borrow that value and `pullback(seed)` to
+multiply the derivative by a cotangent seed. Each pullback starts with the
+supplied seed, so you can reuse a result after differentiating another input.
+
+For `f(x) = x³ − 4x + 1`, the primal at 2 is 1 and the derivative is 8.
+A seed of −0.5 gives −4. At −1 the primal is 4 and the derivative is −1.
+A seed of 3 then gives −3. The interpreter retains the recorded scalar tape
+after the result goes out of scope, so repeated recordings can grow memory.
 
 During scalar `Float` gradient recording, a selected numeric source method
 contributes the arithmetic executed by its body. The receiver and explicit
