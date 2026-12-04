@@ -796,6 +796,12 @@ When `chain` reaches the end of its first cursor while moving forward, it drops 
 
 `step_by(n)` yields the first item and drops the items it skips between yields. `inspect(f)` lends each yielded item to the callback once, in the order the caller reads it. The caller receives the same item after the callback returns.
 
+`cloned()` calls the item’s `Clone.clone` once for each reference yielded from either end. An empty poll skips cloning. `cycle()` saves a clone of its starting cursor. When the current cursor ends, it drops that cursor and polls a fresh clone once. If that poll is empty, the call returns `Maybe.None`.
+
+`enumerate().next_back()` reads the inner cursor’s exact length before polling its back, including on an empty cursor. Backward reads keep the same zero-based indices as forward reads.
+
+`scan(state, f)` calls `f` when the inner cursor yields an item. The callback can change the stored state and return `Maybe.None`. A later poll continues from the updated state.
+
 `filter(predicate)` tests items until it finds one to yield. The predicate receives a shared reference to each item it visits. On a double-ended cursor, `next_back()` tests the items in reverse order.
 
 When the inner cursor is double-ended and has an exact size, `take(n).next_back()` yields the last remaining item in the first `n` items. It drops any items beyond that prefix before returning. If `skip(n)` encounters `Maybe.None` while skipping, that poll counts toward `n`. A later call continues with the remaining skip count.
