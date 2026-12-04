@@ -211,6 +211,16 @@ alive. Taking `&cursor.data` borrows the descriptor field in the cursor
 itself. A method with several returns must satisfy the lifetime bound on
 every returning branch.
 
+A closure returned inside a variant retains each captured value. A concrete
+protocol method declared as `fn command(&self) -> Job` can copy an `Int`
+field with `let n = self.n` and return `Job.Run(move || n)`. The command
+can run after the model goes out of scope. If `n` is a field of type
+`&Int`, copying the field keeps the original reference. Its referent must
+remain alive through the last use of the command. Taking `&self.n` for an
+`Int` field borrows the model itself and prevents mutation of that field
+while the command holds the borrow. These lifetime checks also apply when
+the caller imports the implementation from a compiled archive.
+
 A reference borrows access to a value; the resource owner decides how
 that value is destroyed. Passing `&T`, dereferencing a wrapper, or
 casting an address does not establish a new owner. Reference validity
