@@ -264,6 +264,10 @@ preserves the lifetime of that reference through `Pending` and `Ready`. If
 `poll` returns `&self.value`, keep the future in a local binding. Use the
 reference before polling or changing the future again.
 
+In the interpreter, awaiting a temporary future drops it once when polling
+returns `Ready` or throws. The caller receives the original thrown value.
+Awaiting a named future keeps it alive until its owner drops it.
+
 Awaiting a parameter of type `F: Future` calls its selected `poll` method.
 A generic async function can forward the future and return `F.Output`.
 For a result that borrows a caller's value, keep that value alive through the
