@@ -655,6 +655,9 @@ produces an independent set. On macOS, native programs that create and
 copy a `Set<Text>` or store keys with a custom destructor can terminate
 during execution.
 
+
+`find(predicate)` returns `Maybe.Some` with the first matching key in traversal order, or `Maybe.None` when the predicate matches no key. The returned reference borrows the stored key from the set.
+
 ### Mutation
 
 ```verum
@@ -685,6 +688,8 @@ a.is_disjoint(&b)   a.is_subset(&b)   a.is_superset(&b)   // Bool
 `self` and inserts the other side's elements. They are not lazy views,
 there is nothing to `.collect()`, and `Set<T>` has no `.copied()`. Each
 therefore requires `T: Clone`.
+
+`a.extend_from_set(&b)` adds keys and preserves the representative in `a` when the sets contain equal keys. `a.remove_from_set(&b)` removes their common keys. `a.symmetric_difference_update(&b)` removes common keys and adds keys found only in `b`. Each update borrows the source set for the duration of the call.
 
 ### Example
 
