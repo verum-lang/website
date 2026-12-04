@@ -305,10 +305,20 @@ try_join(fut1, fut2)           -> Result<(O1, O2), E>     // fail-fast on Err
 select(fut1, fut2)             -> Select2                 // first to complete wins
 select_either(fut1, fut2)      -> Either<A, B>
 race(fut1, fut2)               -> T                       // winner; loser cancelled
-select_all(futures)            -> SelectAllResult<T>      // first + index
-try_first(futures)             -> SelectAllResult<Output> // first Ok
+select_all(futures).await      -> Result<SelectAllResult<T, F>, SelectError>
+try_first(futures).await       -> Result<T, TryFirstError<E>>
 timeout(fut, duration)         -> Result<T, TimeoutError>
 ```
+
+`core.async.select.select_all` polls the futures in input order until one is
+ready. Its `value` and zero-based `index` identify the winner. The
+`remaining` list transfers the other futures to the caller in their original
+order. Empty input returns `SelectError.EmptyInput`.
+
+`core.async.select.try_first` awaits each future in input order until one
+succeeds. It returns that value and releases the unpolled futures. If every
+future fails, it returns `TryFirstError.LastError` with the last error. Empty
+input returns `TryFirstError.EmptyInput`.
 
 `try_join_all(futures).await` polls the children in input order. When a child
 returns an error, the call returns that error immediately and releases the other
