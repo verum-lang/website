@@ -267,6 +267,14 @@ For a result that borrows a caller's value, keep that value alive through the
 last use of the result. In native code, dereferencing a reference captured by
 a `select` arm can currently return its address.
 
+A generic function can publish which future it awaits. For example,
+`async fn finish<F: Future>(job: F) -> F.Output { job.await }` can be
+imported and called with a future that returns a reference supplied by the
+caller. The caller needs evidence that the selected `poll` returns that
+reference. A result pointing into the consumed future or its temporary
+polling context receives `E312`. A function that only returns a separate
+fallback value can accept the same future without polling it.
+
 An imported implementation whose archive supplies only the declaration of
 `poll` can produce `E312` for a reference result, including one returned by
 `Poll.Ready(self.source)`. The checker needs the origin of that reference.
