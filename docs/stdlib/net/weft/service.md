@@ -75,6 +75,14 @@ fn setting_value(layer: &Setting) -> &Int {
 
 `Identity.new()` supplies a layer whose `wrap` returns the inner value unchanged.
 
+## Set a request deadline
+
+Use `TimeoutLayer.ms(limit)` from `core.net.weft.timeout` with a `Handler`. Pass the layer by reference to `ServiceBuilder.layer` and call `build()` to obtain the `TimeoutHandler`. Each request gets a fresh deadline. A nonpositive budget returns `WeftError.Timeout` before dispatch. A positive duration rounds up to the next whole millisecond when necessary.
+
+A successful handler response keeps its status and body. A handler that returns `WeftError.BadRequest` keeps its message. A custom error uses its `IntoResponse` implementation, so a response with status 422 keeps that status. An expired request returns `WeftError.Timeout`, which maps to HTTP 504.
+
+The interpreter waits for the request task and its children to finish. Suspension points can interrupt a pending handler. Blocking code, or a handler that catches interruption, can extend the wait. Native lowering of the generic request task is unavailable.
+
 ## Related documentation
 
 - Weft request handling and extractors. [Handler](./handler)
