@@ -826,16 +826,17 @@ type Differentiable is protocol {
 // Gradients
 grad(f) -> fn(input) -> Cotangent
 value_and_grad(f) -> fn(input) -> (output, gradient)
-grad_argnums(f, argnums) -> fn(*args) -> Tuple<Cotangent>
+grad_argnums(f, positions) -> fn(input) -> List<Cotangent>
 
 // Vector-Jacobian products
 vjp(f, x) -> VJPResult<In, Out>
 jvp(f, x, direction) -> JVPResult<Out>
 
 // Higher-order
-jacobian(f) -> fn(x) -> Tensor
-hessian(f) -> fn(x) -> Tensor
-hvp(f, x, v) -> Tensor                      // Hessian-vector product
+jacobian(f, &x) -> Matrix<Float>
+hessian(f) -> fn(&Vector<Float>) -> Matrix<Float>
+hvp(f, &x, &v) -> Vector<Float>             // Hessian-vector product
+gnvp(f, &x, &v) -> Vector<Float>            // Gauss–Newton product
 
 // Control
 stop_gradient(x) -> T
@@ -946,6 +947,17 @@ Their scalar tape executes `Float` arithmetic in the interpreter.
 
 For `f(x) = (x − 2)⁴ + x`, `value_and_grad(f)(4.0)` gives `(20.0, 33.0)`,
 and `value_and_grad(f)(-1.0)` gives `(80.0, -107.0)`.
+
+`grad_argnums(f, positions)` takes a callback with one positional argument.
+Selecting `[0]` returns a list containing that argument’s cotangent. Selecting
+`[]` evaluates the callback once and returns an empty list. A repeated position
+or an index outside the callback’s parameter list raises an error when the
+transform is constructed.
+
+`jacobian` and `gnvp` take a callback of type `fn(&Vector<Float>) ->
+Vector<Float>`. Their inputs and derivatives are vectors. Executing these
+products on nonempty vectors requires aggregate recording, which the scalar
+interpreter tape does not support.
 
 `vjp(f, x)` evaluates `f` once. The result keeps its primal value and recorded
 operations. Call `primal()` to borrow that value and `pullback(seed)` to
