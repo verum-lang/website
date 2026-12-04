@@ -314,6 +314,11 @@ returns a reference supplied by the caller, the pair holds those two references.
 Both references still point to the original integers. For example, dereferencing
 the results for inputs that refer to `41` and `32` gives a sum of `73`.
 
+A pending poll keeps both children alive. When both complete on the next poll,
+`join` returns their outputs and releases each child once. With `select`, if the
+left child is pending and the right child returns `73`, the result is
+`SelectResult.Right(73)`. Both children have been released when this poll returns.
+
 `core.async.future.select(left, right).await` polls the left child first.
 If both are ready, it returns `SelectResult.Left` and drops the right child.
 The winning child can return a reference to a caller-owned value. Each child
@@ -551,13 +556,19 @@ repeat(item) -> StreamRepeat<T>              // infinite (T: Clone)
 stream_repeat_n(item, n) -> StreamRepeatN<T>
 from_fn(|| produce_next()) -> StreamFromFn
 poll_fn(|cx| ...) -> StreamFromFn
-unfold(state, |s| (item, new_state)) -> StreamUnfold
+stream_unfold(initial, step) -> StreamUnfold
 interval(duration) -> Interval
 ```
 
 `once_future(fut)` keeps polling the same future after `Pending`. It yields one item upon completion. Later polls return the end of the stream. The supplied future stays alive until the stream is dropped.
 
 `stream_repeat_n(item, n)` calls `clone()` for the first `n - 1` items and moves the stored value out on the final poll. A nonpositive count gives an empty stream with an exact size hint of zero.
+
+`stream_unfold(initial, step)` calls `step` with the current state and polls the
+future it returns. `Maybe.Some((item, next_state))` yields the item and saves
+the next state. Each cursor retains its own step across `Pending`.
+Dropping a cursor also drops its pending step. Once a step returns `Maybe.None`,
+later polls report exhaustion without calling the factory again.
 
 ### Adapters (return new streams)
 
