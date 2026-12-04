@@ -1014,6 +1014,8 @@ Use `Parameterized.params()` and `params_mut()` for parameter records with gradi
 
 For example, consider a two-class model that adds one bias per class to zero inputs. Start both biases at `1.0` and train on class `1`, once per epoch. On the CPU VBC interpreter, two epochs at the built-in learning rate `0.001` and weight decay `0.01` give biases of approximately `0.9979800363` and `1.0019799639`. The reported loss falls from `0.6931` to `0.6921`.
 
+In training mode, `BatchNorm.new(channels).forward(input)` keeps axis 1 for channels and computes each channel’s mean and population variance across the batch and all spatial axes. The output has the same shape as the input. With the initial scale of one and offset of zero, a channel with constant input produces zeros.
+
 | Operation | Inputs |
 | --- | --- |
 | `Linear.new` | Input width, output width, bias flag |
