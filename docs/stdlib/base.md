@@ -741,6 +741,8 @@ let high = match l.iter().max_by_key(|x| *(*x)) { Maybe.Some(v) => *v, Maybe.Non
 
 A comparator for the same cursor takes two `&&Int` arguments. For example, `l.iter().min_by(|a, b| (*(*a)).cmp(*b))` compares the underlying integers and returns a reference into `l`. The list must outlive that reference.
 
+On a double-ended iterator, `items.rev().fold(initial, combine)` calls `items.rfold(initial, combine)`. In the other direction, `items.rev().rfold(initial, combine)` calls `items.fold(initial, combine)`. The reverse iterator passes the initial value and callback to the selected method. For an iterator over the digits 1, 2, 3 with the default folds, folding the reverse iterator with an initial value of 0 and the callback `|acc, digit| acc * 10 + digit` produces 321.
+
 The default `is_sorted()`, `is_sorted_by(compare)`, and `is_sorted_by_key(key)` stop at the first out-of-order pair. An empty iterator is sorted. The comparator receives the earlier item first. The key function runs on both items of each adjacent pair, so for the input `1, 3, 2` it sees `1, 3, 3, 2`. The default `is_partitioned(predicate)` stops at the first matching item that follows a nonmatching item.
 
 The default `min_max_by_key(f)` compares cached keys through their `Ord.cmp` method. Equal keys keep the first item in input order. For a nonempty cursor it calls `f` twice on the first item and once on each later item. An empty cursor makes no calls to `f`. Any reference in a cached key must remain valid while the cursor advances. For a record with fields `score: &Int` and `serial: Int`, a key containing `reading.score` keeps the original reference. The search rejects a key containing `&reading.serial` because it may retain that key after the item is dropped.
