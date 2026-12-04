@@ -1239,6 +1239,8 @@ HybridRetriever.new(dense_store, sparse_index)   // dense_weight defaults to 0.5
 RAGPipeline.new(embedder, generator, vector_store)
 ```
 
+`TextChunker.chunk` measures the size and overlap in Unicode scalar values. The separator counts toward the target size. With a target of four, an overlap of one, and `|` as the separator, `A🙂|λ|界` produces `A🙂|λ` and `λ|界`. Paragraphs stay intact, so a chunk can exceed the target.
+
 `TextChunker.chunk_with_metadata(&text, &metadata)` returns a list of documents.
 Each document owns a metadata map with the supplied entries, the zero-based
 `chunk_index`, and the `total_chunks` count. A text `source` supplies the document
