@@ -295,7 +295,7 @@ implement SupervisorHandle {
     public fn id(&self) -> SupervisorId;
     public fn name(&self) -> Text;
     public fn status(&self) -> SupervisorStatus;
-    public fn set_parent(&self, parent: SupervisorHandle);
+    public fn set_parent(&self, parent: &SupervisorHandle) -> Result<(), SupervisorError>;
 
     public async fn supervise<F, T>(...) -> Result<ChildId, SupervisorError>;
     public async fn restart(&self, child_id: ChildId)
@@ -322,22 +322,32 @@ public type SupervisorError is
     | Other(Text);
 ```
 
-`shutdown()` takes no argument — the strategy comes from the config the
-supervisor was built with. There is no `start`, `start_child`,
-`which_children` or `count_children`: a supervisor is constructed with
-`new`/`root`, work is attached with `supervise`, and the census is
-`status()`.
+Pass a factory to `supervise` so each restart creates a fresh future. Use
+`status()` to inspect the registered and running child counts. During
+`shutdown()`, the supervisor closes registration and stops its children in
+priority order.
+
+`set_parent(&parent)` keeps a weak link. Keep a handle to the parent for
+as long as it should receive escalations. Attempting to link a supervisor
+to itself or to one of its descendants returns `SupervisorError.InvalidSpec`
+and preserves its existing parent.
 
 ### Built-in shortcuts
 
 ```verum
 public fn root_supervisor() -> &SupervisorHandle;
 
-public async fn spawn_supervised<F, T>(future: F) -> Result<ChildId, SupervisorError>
-    where F: Future<Output = T> + Send + 'static, T: Send + 'static;
+public async fn spawn_supervised<F, T>(future_factory: fn() -> F)
+    -> Result<ChildId, SupervisorError>
+    where type F: Future<Output = T> + Send, T: Send;
 
-public async fn spawn_permanent<F, T>(future: F, name: Text) -> Result<ChildId, SupervisorError>;
-public async fn spawn_temporary<F, T>(future: F, name: Text) -> Result<ChildId, SupervisorError>;
+public async fn spawn_permanent<F, T>(name: Text, future_factory: fn() -> F)
+    -> Result<ChildId, SupervisorError>
+    where type F: Future<Output = T> + Send, T: Send;
+
+public async fn spawn_temporary<F, T>(name: Text, future_factory: fn() -> F)
+    -> Result<ChildId, SupervisorError>
+    where type F: Future<Output = T> + Send, T: Send;
 ```
 
 ### Escalation
@@ -365,11 +375,11 @@ public type EscalationReason is
     | AllStrategiesExhausted;
 ```
 
-There is no `CustomHandler` arm and no `EscalationAction` type — the
-policy is a closed set of four, and `EscalationReason.description()`
-renders any of them for a log line. `SubSupervisorEscalation` nests
-through `Heap<EscalationReason>`, which is how a deep tree reports the
-original cause upward.
+`EscalateToParent` follows live parent links until it reaches a supervisor
+with another policy. If the last supervisor in the chain also uses
+`EscalateToParent`, it logs the failure and shuts down its children.
+The escalation message includes the originating failure and the IDs of
+the supervisors that forwarded it.
 
 ## Recovery — `runtime.recovery`
 
