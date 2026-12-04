@@ -184,9 +184,11 @@ for general scalable asynchronous execution.
 
 ## `nursery` — structured concurrency
 
-A nursery groups the tasks spawned inside its body. In the interpreter,
-reaching the end of the body waits for those tasks. A nested nursery keeps
-its own group while the scheduler runs other tasks.
+A nursery scopes the tasks spawned in its body. In the interpreter, each
+exit waits for the children before releasing the body’s local values. This
+includes an early `return`, a loop exit and an exception. An ordinary spawn
+inside a child also belongs to the scope. A nested nursery tracks its own
+children and inherits the earlier deadline.
 
 The `recover` parameter has type `core.async.nursery.NurseryError`. This
 example returns `37`. The child supplies the message inspected by the
@@ -216,7 +218,7 @@ public async fn recover_step() -> Int {
 
 | Option | Accepted source type or values | Interpreter behavior |
 |---|---|---|
-| `timeout` | `Duration` or integer milliseconds | Records integer milliseconds. A child taking 75 ms can complete successfully under a 12 ms timeout. |
+| `timeout` | `Duration` or integer milliseconds | An integer sets a monotonic deadline in milliseconds. Expiry interrupts pending children at cooperative suspension points and reports `NurseryError.Timeout` after they retire. |
 | `max_tasks` | `Int` | Records the configured limit. The current scheduler can start more tasks. |
 | `on_error` | `cancel_all`, `wait_all`, `fail_fast` | Records the policy. At the end of the body the interpreter waits for the children, including remaining siblings after a failure. The default is `cancel_all`. |
 
@@ -229,9 +231,11 @@ replacement value of the same type as the body. A nursery without a
 child appears as `NurseryError.Panic` with the message
 `unhandled exception: 37`.
 
-The language also accepts an `on_cancel` block. External cancellation
-and a bounded return time require scheduler support. Use an explicit
-task join when leaving the body early.
+The timeout records how many direct children were pending and how many
+had finished successfully when the scheduler observed expiry. A task
+that blocks its thread, or catches the interruption, can extend the wait.
+The original exception from the body survives cleanup. The `on_cancel`
+syntax still requires scheduler support for external cancellation.
 
 ## Generators: `fn*` and `async fn*`
 

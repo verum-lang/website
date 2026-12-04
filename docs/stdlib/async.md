@@ -774,24 +774,25 @@ returns `NurseryError.Cancelled`. Reaching a configured concurrency limit
 returns `NurseryError.TaskLimitExceeded { limit, attempted }`. The `spawn`
 convenience method panics on these failures.
 
-### Usage
+### A deadline on a lexical nursery
+
+In the interpreter, this function returns 504. The sleeping task is interrupted at its next suspension point, and the nursery waits for it before returning. The budget uses integer milliseconds. A blocking operation can extend the wait.
 
 ```verum
-async fn fetch_batch(urls: &List<Text>) -> List<Bytes> using [Http] {
-    nursery(
-        timeout: 10.secs(),
-        on_error: cancel_all,
-        max_tasks: 100,
-    ) {
-        let handles: List<JoinHandle<Bytes>> = urls.iter()
-            .map(|u| spawn Http.get(u.clone()))
-            .collect();
-        try_join_all(handles).await?
-    } on_cancel {
-        metrics.increment("fetch_batch.cancelled");
-    } recover |e| {
-        log_error(&e);
-        List.new()
+mount core.async.nursery.NurseryError;
+mount core.async.timer.sleep_ms;
+
+async fn read_part() { sleep_ms(650).await; }
+
+public async fn probe_batch_status() -> Int {
+    nursery(timeout: 140) {
+        spawn read_part();
+        200
+    } recover |fault| {
+        match fault {
+            NurseryError.Timeout { .. } => 504,
+            _ => 500,
+        }
     }
 }
 ```

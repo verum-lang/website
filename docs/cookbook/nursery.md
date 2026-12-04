@@ -5,8 +5,8 @@ description: Group child tasks, join them at the end of a block, and recover a t
 
 # Structured concurrency with `nursery`
 
-A **nursery** groups child tasks. The interpreter joins them when
-execution reaches the end of the body. A child can report a typed
+A **nursery** groups child tasks. The interpreter joins them on every exit
+from the body, while its local values are still alive. A child can report a typed
 failure to the surrounding `recover` block.
 
 Verum's nursery grammar:
@@ -49,12 +49,12 @@ public async fn recover_step() -> Int {
 
 ## Scheduling options
 
-The interpreter records `on_error`, `max_tasks` and integer `timeout`
-values. When the body reaches its end, children are joined even after
-one fails. A 75 ms child can finish under a 12 ms budget. The configured
-limit and error policy alone provide neither deadline enforcement nor
-automatic sibling cancellation. The language reference describes the
-options and their types. [Nursery options](/docs/language/async-concurrency#options)
+An integer timeout sets the budget in milliseconds. The interpreter checks
+the monotonic deadline when a child yields or awaits work. If the time
+expires, the nursery interrupts pending work and waits for it to retire.
+A child that handles the interruption or blocks its thread can extend
+this wait. The interpreter records `max_tasks` and `on_error`. Their
+scheduling behavior is described in the language reference. [Nursery options](/docs/language/async-concurrency#options)
 
 ## Bounded parallelism
 
@@ -130,8 +130,8 @@ recovery expression must produce the same type. A thrown `NurseryError`
 retains its variant and payload. The surrounding function receives the
 failure when the nursery has no recovery handler.
 
-The grammar also accepts `on_cancel`. External cancellation and
-early-return cleanup require support from the executing scheduler.
+An early return waits for the children before releasing local values.
+External cancellation through `on_cancel` requires scheduler support.
 
 ## Pitfalls
 
