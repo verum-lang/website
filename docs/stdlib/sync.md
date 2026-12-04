@@ -100,6 +100,12 @@ a.get_mut() -> &mut V                                   // unique access
 a.into_inner() -> V                                     // consumes
 ```
 
+On an `AtomicU16`, `swap`, `fetch_add`, `fetch_sub`, `fetch_and` and
+`fetch_or` return the previous 16-bit value. Addition and subtraction wrap
+modulo 65,536. A successful `compare_exchange` returns the previous value
+in `Ok`. A failed comparison returns the observed value in `Err` and leaves
+the counter unchanged. Each operation accesses the addressed counter.
+
 ### Memory fence
 
 ```verum
