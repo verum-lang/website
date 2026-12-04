@@ -1074,7 +1074,11 @@ requires a parameter exchange and `reduce_scatter_grads()` requires a
 gradient exchange. Requesting either exchange or configuring mixed precision
 produces an error before a model call or parameter update.
 
-Use `ActorMesh.broadcast` to submit a message to every mailbox. The call requires a mutable mesh and a clonable message of the mesh’s actor type. The returned `List<Bool>` follows handle order. Each entry records whether the corresponding mailbox accepted the message. A full or closed mailbox returns `false`. An actor can process an accepted message later.
+`ActorMesh.spawn(dims, init, capacity)` creates local actors and bounded FIFO mailboxes. The launcher supports one host. It calls `init(rank)` once per logical GPU and pipeline slot in rank order. For example, `MeshDims.new(1, 2, 2)` creates four actors with ranks 0 through 3. Use `mesh.state_at(rank)` to read an actor’s current state.
+
+Call `mesh.broadcast(message)` with a clonable message of the actor type. Its `List<Bool>` records whether each mailbox accepted the message in rank order. A full or closed mailbox returns `false`. Calling `mesh.process_one(rank)` delivers the oldest message to that actor and returns its optional reply. An empty mailbox reports `TryRecvError.Empty` while open and `TryRecvError.Disconnected` after closing.
+
+`mesh.slice_mesh(selector)` selects ranks along the host, GPU, and pipeline axes. Two overlapping selections address the same actors. Pass the original mesh to a selection’s `broadcast`, `process_one`, or `close` method. For a mesh with two GPUs and two pipeline slots, selecting GPU 1 and all pipeline slots targets ranks 2 and 3.
 
 ---
 
