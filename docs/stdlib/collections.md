@@ -487,6 +487,8 @@ m.retain(|k, v| pred(k, v))
 m.extend(iter)                         // iter yields (K, V)
 ```
 
+With `m.insert_if_absent(key, value)`, a vacant key returns `Result.Ok` with a mutable reference to the newly stored value. A duplicate key preserves the stored key and value. In this case `Result.Err` returns the supplied value to the caller. End the mutable borrow before removing entries or reserving capacity.
+
 ### Map support
 
 Focused interpreter checks cover present and missing keys, scalar replacement
