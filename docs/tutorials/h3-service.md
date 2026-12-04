@@ -260,46 +260,12 @@ them compile while teaching a design that is not settled.
 
 ## 6. Streaming subscribe
 
-:::caution `H3Response.streaming(...)` does not exist — but the pieces do
-`H3Response` carries four public methods and none of them is
-`streaming`. ```
-awk '/implement H3Response/,/^}/' core/net/h3/request.vr | grep 'public fn'
-# ok, status, with_header, to_field_list — four, and that is all
-```
-
-The `awk` range matters: a plain `grep 'public fn' core/net/h3/request.vr`
-answers **12**, because the file also declares `H3Request`. And
-`format_status`, just below the block, is a free function rather than a
-fifth method.
-
-An earlier wording of this box drew the wrong conclusion from that
-count: it said there is no writer to hand a closure to and no
-cancellation to translate `STOP_SENDING` into. Both are wrong, and both
-live one module over:
-
-```
-grep -nE '^(public )?(type|implement)' core/net/h3/streaming.vr
-# ten lines: five public types — H3DataSink, H3StreamWriter (a
-# protocol), H3StreamingResponse, BytesWriter, CallbackWriter — three
-# inherent `implement` blocks, and TWO `implement H3StreamWriter for …`
-```
-
-`CallbackWriter<F>` is precisely a writer built from a closure — its
-bound is `F: fn() -> Maybe<List<Byte>> + Send` — and `H3DataSink` carries
-`signal_cancellation()` and `is_cancelled()`, whose doc comments name
-`STOP_SENDING` as what sets them. The module holds no `@intrinsic`, so
-it is ordinary Verum rather than a stub wall, and
-`vcs/specs/L2-standard/net/h3/streaming_response.vr` pins its surface.
-
-What is actually missing is the ROUTE. `H3Server`'s handler protocol is
-`async fn serve(&self, req: H3Request) -> H3Response`, so a streaming
-response has nowhere to go through this server; the weft HTTP/3 layer is
-where `H3StreamingResponse` is plumbed today. Note also that the
-conformance spec is `@test: typecheck-pass` — it fixes the shape, not
-the behaviour.
-
-The block below is the shape a `.streaming(...)` method WOULD take. It
-does not compile.
+:::caution The high-level handler returns a buffered response
+`H3Handler.serve` returns `H3Response`, which accepts an owned byte list.
+The `.streaming(...)` builder in the sketch below is unavailable. The separate
+`core.net.h3.streaming` module provides `H3StreamingResponse`. Its writer
+implements `H3StreamWriter`. The built-in `BytesWriter` accepts a byte list
+and `CallbackWriter` pulls successive chunks from a callback.
 :::
 
 A successful `/subscribe` upgrades the stream to a long-lived
@@ -335,20 +301,23 @@ async fn handle_subscribe(mut req: H3Request) -> H3Response {
 }
 ```
 
-Such a `streaming` callback WOULD run to completion or until the peer
-reset the stream, and `core.net.h3.server` WOULD translate the client's
-QUIC `STOP_SENDING` into a cancellation that unwound this `async fn`
-cleanly. Neither happens today; the tense is deliberate.
-
 ## 7. Backpressure
 
-`writer` is bounded by the peer's flow-control window. If the
-client is slow, `write_all` awaits `MAX_STREAM_DATA` — which is
-exactly what we want: the server does not buffer indefinitely.
+`H3DataSink.with_drain(initial_credit, token)` returns a writer and a transport
+handle that share one byte window. The writer accepts a borrowed slice with
+`write` or an owned byte list with `write_chunk`. When the input exceeds the
+window, the writer queues a prefix and waits for more credit.
 
-When the per-connection `initial_max_streams_uni` cap is hit, the
-server's stream allocator returns `StreamError.StreamLimitReached`
-and the handler can surface a 429 instead of blocking.
+The transport calls `take_pending()` to take the queued bytes in order.
+After a successful transport write, it returns the number of bytes accepted
+with `acknowledge(count)`. Cancelling the drain or its token causes a waiting
+writer to return `H3Error.StreamCancelled`.
+
+The Weft adapter uses this window while it emits a streaming response.
+It sends trailers and closes the stream after the writer succeeds. The
+end-to-end listener also requires the HTTP/3 server operations declared in
+`core/net/http3/server.vr`, including binding a real QUIC endpoint and
+writing a response body.
 
 ## 8. Observability
 
