@@ -687,6 +687,10 @@ fn reduce_item(item: &Int) -> Maybe<&Int> {
 
 The default `try_fold(initial, step)` returns `Result.Ok(initial)` for an empty cursor. A successful step supplies the next accumulator. On the first `Result.Err`, the method returns that error immediately, without requesting another item. An error may carry a reference from an item when its referent outlives the returned result.
 
+The default `unzip()` starts two accumulators with `Default.default()`. For each pair it calls `extend_one` on the left accumulator with the first value and on the right accumulator with the second. Both accumulators receive their items in cursor order.
+
+The default `try_collect()` calls `extend_one` for each `Result.Ok` item and returns the accumulator in `Result.Ok` when the cursor is exhausted. Collection stops at the first error. Its value is returned in `Result.Err`.
+
 The default `sum()` starts with `Self.Item.zero()` and adds each item in order. The default `product()` starts with `Self.Item.one()` and multiplies each item in order. An empty cursor returns the corresponding identity. Both methods call `next()` directly, including on cursors that override `fold`.
 
 The defaults `sum_by(map)` and `product_by(map)` call `map` once with a shared reference to each item, in cursor order. They start with the result type’s additive or multiplicative identity. For a cursor yielding 4, 3, 2, 1, the mapper below gives a sum of 14 and a product of 120. An empty integer cursor gives 0 and 1, respectively.
