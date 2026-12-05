@@ -159,12 +159,16 @@ destination, all subsequent data comes from the second reader.
 
 ```verum
 type Write is protocol {
-    fn write(&mut self, @noescape buf: &[Byte]) -> IoResult<Int>;
-    fn flush(&mut self) -> IoResult<()>;
+    fn write(@noescape &mut self, @noescape buf: &[Byte]) -> IoResult<Int>;
+    fn flush(@noescape &mut self) -> IoResult<()>;
     fn write_all(&mut self, @noescape buf: &[Byte]) -> IoResult<()>;            // default; retries EINTR
     fn write_fmt(&mut self, @noescape s: &Text) -> IoResult<()>;                // default
 }
 ```
+
+A writer can update its own state during `write` or `flush`. The borrow of
+the writer ends when the method returns. A buffering implementation owns the
+bytes it needs after the call.
 
 ### `Seek`
 

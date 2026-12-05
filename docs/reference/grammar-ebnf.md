@@ -638,9 +638,10 @@ ref_modifier    = '&' , [ lifetime ] , [ ref_kind ] , [ 'mut' ] ;
 ref_kind        = 'checked' | 'unsafe' | epsilon ;
 ```
 
-`@noescape` is a parameter attribute on a named managed reference in a
-safe synchronous function. Its borrow ends at the call boundary. A
-protocol override inherits this requirement for the corresponding operand.
+A safe synchronous function can apply `@noescape` to a named managed
+reference or a managed receiver. The borrow ends at the call boundary.
+A protocol override inherits the requirement on the corresponding receiver
+or argument.
 
 ### 2.6 Generics
 

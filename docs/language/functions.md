@@ -198,7 +198,12 @@ borrow, storing it in a surviving object, or capturing it in a returned
 closure is a lifetime error. A reference already stored inside the
 referent keeps its own lifetime when copied.
 
-A protocol implementation inherits this requirement at the same argument
+The same attribute on `&self` or `&mut self` scopes the borrow of the receiver
+to the call. A method can return a reference previously stored in the receiver
+when its referent lives long enough. Borrowing the receiver's own storage and
+returning that borrow is a lifetime error.
+
+A protocol implementation inherits this requirement at the receiver or argument
 position, including when the implementation uses a different parameter
 name. Callers can pass a local buffer through either a generic protocol
 bound or a dynamic protocol receiver.
