@@ -168,6 +168,29 @@ fn consume(self) { ... }          // by value
 fn checked(&checked self) { ... } // proven-safe borrow
 ```
 
+
+### Names in function types
+
+A named input in a function type can appear in later input types and in
+the result. Each call substitutes its arguments in the order they were
+passed. Here the result is indexed by the two values supplied to `op`.
+
+```verum
+type IndexedResult is protocol {
+    pure fn at(first: Int, second: Int) -> Type;
+};
+
+fn apply_at<C: IndexedResult>(
+    op: fn(left: Int, right: Int) -> C.at(left, right)
+) -> C.at(11, 27) {
+    op(11, 27)
+}
+```
+
+A nested function type can use an outer input. An inner input with the
+same name shadows it. A name introduced inside a refinement such as
+`Int where |x| true` is local to its predicate.
+
 ## Return
 
 The last expression in the body is the return value. `return expr;`
