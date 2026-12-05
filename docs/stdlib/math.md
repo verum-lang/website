@@ -1348,7 +1348,10 @@ different guarantees.
 - **`logic/`** — propositions-as-types, proof terms, decidability.
 - **`hott/`** — cubical HoTT: `I`, `Path`, `refl`, `transport`, `hcomp`,
   `Equiv`, `IsContr`, `IsProp`, `ua`, `funext`, `S1`, `Susp`, `Trunc`,
-  `Quotient`.
+  `Quotient`. A quotient provider `Q` uses a relation `R` implementing
+  `QuotientRelation<A>`. For an ordered pair `(a, b)`, `R.at(a, b)` gives the
+  type of its evidence. Given a witness of that type, `Q.relate(a, b, witness)`
+  returns a path from `Q.class(a)` to `Q.class(b)`.
 - **`cubical/`** — interval operations, `Face`, `comp`, `Glue`.
 - **`simplicial/`** — `SimplicialSet`, `KanComplex`, `InfinityGroupoid`.
 - **`infinity_category/`** — `QuasiCategory`, `InfinityFunctor`, `MappingSpace`.
