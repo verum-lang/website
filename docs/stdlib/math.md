@@ -658,6 +658,8 @@ report an unsupported placement if the selected identifier cannot be represented
 
 The `core.math.simple` constructors `zeros`, `ones`, `full`, `arange`,
 `linspace`, `eye` and `tensor` require the caller's `ComputeDevice`.
+`layer_norm(shape)` uses the same context to create scale and bias tensors.
+`rms_norm(width)` uses it to create the scale tensor.
 The sampling functions `rand` and `randn`, and the layer constructors
 `linear` and `linear_no_bias`, require both `Random` and `ComputeDevice`.
 A caller can declare these contexts in its signature or provide them
