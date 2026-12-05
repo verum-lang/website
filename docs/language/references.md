@@ -380,6 +380,12 @@ type Cache is {
 };
 ```
 
+A record can borrow another record that already holds a shared reference.
+For example, if `handle.cell` points to a local record and `cell.loan`
+holds a reference supplied by the caller, reading `handle.cell.loan` copies
+that reference. It can outlive both records. If the selected field holds
+a reference to a local integer, the compiler rejects returning it.
+
 A sum field can hold a shared reference supplied by the caller. For `type Slot is Missing | Held(&Int);`, a setter can assign `self.slot = Slot.Held(input);`. The caller can return the record while the original referent is alive. Returning it with a reference to a local that goes out of scope is a lifetime error.
 
 Use an owning type such as `Shared<T>` when the record needs to keep a
