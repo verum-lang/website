@@ -310,6 +310,8 @@ and indefinite-length forms; encoder emits only definite (per
 §4.1 recommendation). f16/f32 payloads widen to f64 via bit-
 exact manual conversion — no float-cast intrinsic dependency.
 
+A malformed text string returns `CborError.InvalidUtf8`. Every chunk of an indefinite-length text string must contain complete Unicode scalars. Splitting the bytes of one scalar between chunks also returns this error.
+
 `encode_canonical` sorts map keys by encoded byte-lex order for
 deterministic signing (the form required by COSE).
 
@@ -331,6 +333,8 @@ Nesting guarded at `MAX_MSGPACK_NESTING = 128`; pathological
 inputs return `NestingTooDeep` rather than overflowing the
 stack. Trailing bytes after a complete value return
 `TrailingBytes` — no silent partial-parse.
+
+Decoding a malformed string payload returns `MsgPackError.InvalidUtf8`. Binary payloads preserve arbitrary bytes, including 0xFF.
 
 ## `base32` — RFC 4648 §6 / §7
 

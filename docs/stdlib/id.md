@@ -22,6 +22,10 @@ id and a sequence number.
 | `core.id.nanoid` | short, URL-safe, entropy only — 21 chars, 126 bits |
 | `core.id.snowflake` | 64-bit: timestamp + machine + sequence |
 
+## NanoID alphabets
+
+`generate_with_alphabet(alphabet, n)` accepts a UTF-8 byte slice with up to 256 symbols. Each sampled symbol is one whole Unicode scalar. With the alphabet `é` and a requested length of four, the result is `éééé`. A malformed or oversized alphabet causes a panic before the generator requests entropy. An empty alphabet or a nonpositive requested length returns empty text.
+
 ## ULID text format
 
 `Ulid.parse` and `parse` read the same 26 Crockford Base32 digits. Both accept lowercase input and the aliases I and L for 1 and O for 0. The first digit must decode to 0 through 7. A larger value returns `UlidError.Overflow`. The formatter emits uppercase digits with the timestamp followed by all ten entropy bytes in network order. [ULID specification](https://github.com/ulid/spec#overflow-errors-when-parsing-base32-strings)
@@ -60,5 +64,5 @@ None of these is a hash. For content addressing see
 |---|---|---|
 | `uuid.vr`            | **partial** | [core-tests/base/uuid](https://github.com/verum-lang/verum/tree/main/core-tests/base/uuid) — `Uuid.parse` and `Uuid.from_bytes` are stable.  |
 | `ulid.vr` | **partial** | `Ulid.new()`, `Ulid.now()` and `generate()` read the system clock and ten bytes of operating-system entropy. Entropy failure stops generation. The interpreter supports generation, formatting, parsing and explicit construction from parts. Native compilation of the fixed-array argument in `Ulid.from_parts` requires support for its argument storage. [ULID conformance tests](https://github.com/verum-lang/verum/tree/main/core-tests/base/ulid) |
-| `nanoid.vr`          | **partial** | [core-tests/base/nanoid](https://github.com/verum-lang/verum/tree/main/core-tests/base/nanoid) — the conformance suite is green under the interpreter. 16 unit + 14 property + 9 integration + 12 regression pins. Pure-data surface — `NANOID_ALPHABET` (64-char URL-safe alphabet: A-Z + a-z + 0-9 + `_` + `-`), `NANOID_DEFAULT_LENGTH = 21`, alphabet composition, URL-safety, 126-bit-entropy invariant — fully covered. Three `@ignore`'d pins for two cascading stdlib defects (both fixed in this branch, activate on next precompiled-stdlib refresh): (a) **§A `Text.from("")` undefined** — `core/base/nanoid.vr:138` called a non-existent `Text.from` factory; fix: `→ Text.new()`. (b) **§B `Text.from_utf8_unchecked` private** — same fix as ulid §A (text.vr:455 `unsafe fn` → `public unsafe fn`). Combined effect: every code path through `generate_with_alphabet` (including `generate()` and `generate_len`) lenient-stubbed at precompile, panics at runtime. Workaround: constant + alphabet-invariant surface exclusively. |
+| `nanoid.vr` | **partial** | [NanoID tests](https://github.com/verum-lang/verum/tree/main/core-tests/base/nanoid) cover the default URL-safe alphabet and length. The custom generator checks its UTF-8 alphabet and samples one character per output position. |
 | `snowflake.vr`       | **partial** | [core-tests/base/snowflake](https://github.com/verum-lang/verum/tree/main/core-tests/base/snowflake) — unit, property, integration and regression suites green under the interpreter. The data surface is fully covered: `Snowflake.new` validation, the layout constants, the `SnowflakeError` variants and their equality, the parse-then-build identity, `SnowflakeParts` construction and the accessors.  |
