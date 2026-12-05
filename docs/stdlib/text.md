@@ -310,6 +310,11 @@ s.make_ascii_lowercase()
 
 ### Replacement
 
+`Text.replace` searches from left to right and skips past each match.
+For example, `"ababa".replace(&"aba", &"X")` returns `"Xba"`. An empty
+pattern preserves the input. If the allocator rejects the size of the
+replacement text, the call raises an allocation panic.
+
 ```verum
 s.replace(pattern: &Text, replacement: &Text) -> Text       // all matches
 s.replacen(pattern: &Text, replacement: &Text, count: Int) -> Text
