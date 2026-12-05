@@ -1026,6 +1026,8 @@ An equal key replaces the stored value. `insert` returns the previous value in `
 
 `get_mut(&key)` returns a mutable reference to the value for an existing key. Mutating the borrowed value updates the entry in place. `remove_entry(&key)` removes the entry whose key compares equal to the argument. The returned pair contains the stored key and its value. Both operations return `Maybe.None` when the key is absent. `pop_first()` removes the least entry and `pop_last()` removes the greatest.
 
+`iter_mut()` visits entries in key order. Each pair borrows its shared key and mutable value from the same tree node. Updating the value is visible through a later `get`, including when the key orders by just one of its fields.
+
 `drain()` empties the map and yields its stored key-value pairs in key order. The map can accept new entries while the drain iterator is still in use. `into_keys()` and `into_values()` consume the map and return the stored keys or values in the same order. `destination.append(&mut source)` moves the entries into the destination and empties the source. For equal keys, the destination keeps its stored key and takes the value from the source.
 
 ```verum
