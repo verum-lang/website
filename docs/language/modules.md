@@ -113,6 +113,11 @@ to the importing module: a `public(cog)` helper is available within its cog and
 remains inaccessible from another cog. Importing one public function does not
 bring its module's private functions into the caller's bare-name scope.
 
+Compiled libraries also retain the declared scope of nominal types and type
+aliases. A sibling under `core` can name a `public(in core)` type by its
+qualified path or mount it under a local alias. A module outside `core`
+receives a visibility or import error for either spelling.
+
 The compiler uses this declaration-preserving extraction for source cog
 dependencies and cross-file module registration. A separate project-file loading path places
 otherwise non-public declarations in its export table as public. Consequently,
