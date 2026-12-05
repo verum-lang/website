@@ -691,6 +691,8 @@ The default `partition(predicate)` creates two accumulators with `Default.defaul
 
 The default `unzip()` starts two accumulators with `Default.default()`. For each pair it calls `extend_one` on the left accumulator with the first value and on the right accumulator with the second. Both accumulators receive their items in cursor order.
 
+The free function `unzip(cursor)` returns two lists. It polls the cursor directly and moves each component into its list in input order. A call to `cursor.unzip()` uses the implementation selected for that cursor.
+
 The default `try_collect()` calls `extend_one` for each `Result.Ok` item and returns the accumulator in `Result.Ok` when the cursor is exhausted. Collection stops at the first error. Its value is returned in `Result.Err`.
 
 The default `sum()` starts with `Self.Item.zero()` and adds each item in order. The default `product()` starts with `Self.Item.one()` and multiplies each item in order. An empty cursor returns the corresponding identity. Both methods call `next()` directly, including on cursors that override `fold`.
@@ -791,6 +793,8 @@ Constructing a cycle calls the cursor's `clone()` and stores the original cursor
 ```
 
 `take_while` drops the first item that fails its predicate and ends there. It also ends if its source returns `Maybe.None`. `skip_while` yields the first item that fails its predicate and each item that follows. A temporary end while skipping leaves the predicate active.
+
+`map_while(f)` ends on the first empty result from the source or the callback. Later polls stay empty and never call the source or the callback again.
 
 When `chain` reaches the end of its first cursor while moving forward, it drops that cursor and continues with the second. From the back it polls the second cursor first. `fuse` drops its inner cursor on the first empty poll from either end. Later polls stay empty.
 
