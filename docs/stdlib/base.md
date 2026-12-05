@@ -818,6 +818,8 @@ When the inner cursor is double-ended and has an exact size, `take(n).next_back(
 
 `flatten()` calls `into_iter()` on each outer item and yields the inner items in order. The first `Maybe.None` from an inner cursor ends that cursor. A fused outer cursor makes the flattened cursor fused even when its inner cursors can resume after `Maybe.None`.
 
+The cursor returned by `intersperse(separator)` clones its stored separator once between each pair of successive items. `intersperse_with(make_separator)` calls the supplied factory at the same positions. Empty and single-item inputs use no separator. Both adapters read the next item before yielding a separator and keep that item for the following call.
+
 `interleave` reads from the first cursor, then the second, alternating while both yield items. When one cursor is exhausted, the other supplies the remaining items. Two fused cursors with the same item type produce a fused cursor. For example, interleaving `1, 2, 3` with `7` yields `1, 7, 2, 3`.
 
 ### Idiomatic chains
