@@ -9,43 +9,28 @@ Verum's type system includes a **cubical** fragment — path types,
 higher-inductive types, and computational univalence. This allows
 equational reasoning that plain SMT cannot express.
 
-:::caution What on this page runs
+:::caution Running the path operations
 
-The machinery below the surface is real: each `@builtin_*` binds to a
-`CubicalExtended` VBC sub-op, the interpreter implements twelve of
-them, LLVM lowers them, and `verum_smt.cubical_tactic` reasons about
-the types. What is missing sits above all of that — type inference has
-no arm for these names.
+The bytecode interpreter evaluates a reflexive path at either interval endpoint.
+For an integer point, this function returns `54`.
 
-**Mounting the shipped library fails.** `core.math.hott` is what
-declares the signatures shown on this page, and a file that brings
-them in stops at the type checker:
+```verum
+mount core.math.hott.refl;
 
-```
-mount core.math.hott.{ HottPath, refl };
-fn same_value<T>(x: T) -> HottPath<T>(x, x) { refl(x) }
-
-error<E400>: Type mismatch: expected '@builtin_path', found 'Unit'
+public fn probe_scalar_point() -> Int {
+    @builtin_path_app(refl(54), @builtin_i0)
+}
 ```
 
-**Declaring them yourself compiles and runs — and checks nothing.**
-The same shape written into your own file is accepted, executes, and
-also accepts `let x: Int = myrefl(7);` — which prints `x=nil`. The
-checker has no trouble with the shape in general: an ordinary record in
-that position is refused with `error<E400>: Type mismatch: expected
-'Int', found 'Wrapped'`. The refusal goes missing specifically for a
-type declared through `@builtin_path`. The compiler's only remark is a
-warning:
+If the point is itself a function, calling the result of the path application
+in the interpreter raises `callable ownership requires a declared function carrier`.
+Native compilation of the integer example leaves `verum_cubical_path_refl`
+and `verum_cubical_path_app` unresolved, so linking fails.
 
-```
-warning<E0410>: unknown meta-function `@builtin_refl`; @ prefix is
-reserved for compile-time constructs
-```
-
-So the reduction rules, univalence and the tactic surface described
-below are implemented — but the path types in front of them are not
-yet enforced. This box stops being true when the two examples above
-swap places: the mount succeeding, and the `Int` binding refused.
+Checking all of `core.math.hott` reports errors, including the undeclared
+`@transport_roundtrip` used by `ua_inv`. The current source checker also
+accepts an input of type `HottPath<Int>(2, 5)` as a result of type
+`HottPath<Int>(5, 2)`. A proof of symmetry requires reversing the path.
 :::
 
 ## Why cubical
