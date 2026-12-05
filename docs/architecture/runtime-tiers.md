@@ -249,7 +249,10 @@ The runtime uses a work-stealing executor:
 
 - **Per-core worker threads**: number = `num_cpus()` by default
   (`async_worker_threads = 0` in `[runtime]`).
-- **Per-worker deque**: local tasks pushed / popped LIFO; stolen FIFO.
+- Each worker pops its newest task. A thief takes the oldest task. A successful
+  removal transfers ownership of the task to the caller, which can retain it
+  after the worker slot is destroyed. When the local queue is full, a push
+  returns the submitted task to the caller.
 - **Global queue**: for tasks spawned from outside the executor.
 - **IO reactor**: one thread driving `io_uring` (Linux) / `kqueue`
   (macOS/BSD) / `IOCP` (Windows).
