@@ -352,6 +352,14 @@ const DEFAULT_BUF_CAPACITY: Int = 8192;
 const MIN_BUF_CAPACITY: Int = 64;
 ```
 
+After a short write followed by an error, `BufWriter` keeps the unwritten
+suffix. Retrying `flush()` resumes at its first byte. If `into_inner()`
+returns an `IntoInnerError`, its `into_inner()` method recovers the buffered writer.
+
+`LineWriter.write()` returns the number of input bytes it accepted. If a
+flush fails after it accepts part of a line, the next write, explicit flush,
+or `into_inner()` reports the error. Retry from the reported byte count.
+
 ### Cursor
 
 ```verum
