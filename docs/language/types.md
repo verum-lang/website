@@ -206,6 +206,26 @@ let unit: () = ();
 The comma constructs a one-element tuple in both the value `(42,)` and the
 type `(Int,)`. Parentheses alone group the enclosed expression or type.
 
+A tuple component can name the value used to type a later component. In
+`(key: Int, C.at(key))`, the pure method `C.at` selects the type of the
+second component. A pair `p` has `p.1: C.at(p.0)`. Destructuring both
+components together preserves that relationship. Mixing the first component
+of one pair with the second component of another requires evidence that their
+indices agree.
+
+```verum
+type Catalog is protocol {
+    pure fn at(key: Int) -> Type;
+    fn pack(&self, n: Int, w: Self.at(n)) -> (key: Int, Self.at(key)) { (n, w) }
+    fn second(&self, p: (key: Int, Self.at(key))) -> Self.at(p.0) { p.1 }
+};
+```
+
+A write to `p.0` or a mutable borrow of it would invalidate `p.1`. Replace
+the whole pair when its old payload can be discarded. A raw refinement such
+as `(key: Int, Int where |value| value == key)` currently receives a
+diagnostic. Use a checked type family for a dependency on an earlier value.
+
 Selecting an affine field from a freshly returned tuple transfers that field
 and drops its siblings. For example, `let sender = oneshot<Int>().0;` keeps
 the sender. The discarded receiver closes the channel before the next statement.
