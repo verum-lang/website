@@ -1039,6 +1039,8 @@ Insertion and removal move keys and values. An affine key needs an `Ord` impleme
 
 `iter_mut()` visits entries in key order. Each pair borrows its shared key and mutable value from the same tree node. Updating the value is visible through a later `get`, including when the key orders by just one of its fields.
 
+`keys_list()` clones keys, `values_list()` clones values, and `to_entries()` clones both fields of each pair. All three lists follow the ordering of the keys. A clone can borrow a field of the stored entry. The tree must stay alive while that reference is in use.
+
 `into_iter()` consumes the tree and yields its stored entries in key order. A map yields `(K, V)` and a set yields `T`. Dropping the iterator drops its remaining entries. A stored reference remains usable while its referent is alive. Use `iter()` to borrow entries and keep the tree for later operations.
 
 `drain()` empties the map and yields its stored key-value pairs in key order. The map can accept new entries while the drain iterator is still in use. `into_keys()` and `into_values()` consume the map and return the stored keys or values in the same order. `destination.append(&mut source)` moves the entries into the destination and empties the source. For equal keys, the destination keeps its stored key and takes the value from the source.
