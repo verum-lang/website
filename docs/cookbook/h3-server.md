@@ -1,6 +1,6 @@
 ---
 title: HTTP/3 server
-description: Serve HTTP/3 requests with `core.net.h3.server.H3Server` on top of QuicServer.
+description: Bind a UDP endpoint and serve requests with a callback or an asynchronous HTTP/3 handler.
 ---
 
 # HTTP/3 server
@@ -23,41 +23,22 @@ async fn bound_port(options: ServerOptions) -> Result<Int, H3ServerError> {
 }
 ```
 
-Request dispatch through the high-level server still needs the QUIC stream transport.
-The handler examples below describe the request and response interfaces.
+## Serve a request
 
-:::warning `H3Response.ok()` takes the body; `.text` / `.bytes` / `.html` do not exist
-Checked against `core/net/h3/request.vr:138`. The whole
-surface is four methods:
+Pass a callback to `run` to handle complete requests. Each response returns on its request stream. This callback transfers the request body into a response with status `200`.
 
 ```verum
-H3Response.ok(body: List<Byte>) -> H3Response
-H3Response.status(code: UInt16) -> H3Response
-H3Response.with_header(name: Text, value: Text) -> H3Response   // chainable
-H3Response.to_field_list(&self) -> List<QpackHeaderField>
+mount core.net.h3.{H3Request, H3Response};
+
+pure fn echo(request: H3Request) -> H3Response {
+    let (_, _, _, _, _, body) = request.into_parts();
+    H3Response.ok(body)
+}
 ```
 
-So `H3Response.ok()` with no argument does not compile, and the
-`.text(…)` / `.bytes(…)` / `.html(…)` builders these examples chain
-onto it are not defined — `no method named \`text\` found for type
-\`H3Response\``. The spelling that does compile today:
+After binding, call `server.run(echo).await` on the mutable server. Two concurrent POST requests containing `left` and `right` receive those same bytes on their respective streams.
 
-```verum
-let body: List<Byte> = "ok".as_bytes().to_list();
-H3Response.ok(body);
-H3Response.status(404 as UInt16).with_header("x-k", "v");
-```
-
-The examples below are left in their original form rather than
-rewritten: the shape they show — a body-carrying `ok` and a builder
-chain — is the intended API, and a mechanical substitution would make
-them compile while teaching a design that is not settled.
-:::
-
-`H3Server.run(handler)` spawns one task per accepted stream into
-the caller's nursery. The handler receives `H3Request`, returns
-`H3Response`; the server serialises the response through QPACK + the
-H3 frame layer.
+For asynchronous work, implement `H3Handler.serve(&self, request: H3Request)` and pass an owning `Heap<dyn H3Handler>` to `run_with`. The server shares the handler across request tasks. Each task owns its request and the nursery joins the tasks before their responses are queued for transmission.
 
 ## Router pattern
 
@@ -183,21 +164,9 @@ server.run(|mut req: H3Request| async move {
 If the client sent `MAX_PUSH_ID = 0` (push disabled), `try_push`
 returns `None` and the server proceeds without pushing.
 
-## Graceful shutdown
+## Stop the listener
 
-```verum
-nursery.spawn(async {
-    server.run(handler).await.unwrap();
-});
-
-// Later — graceful shutdown.
-shutdown_signal.await;
-server.shutdown(Duration.from_secs(30)).await?;   // GOAWAY + drain
-```
-
-`shutdown` emits `GOAWAY` on every live connection, stops accepting
-new requests, and waits up to the deadline for available requests
-to complete before closing.
+A task can own the server and await `run` or `run_with`. Cancelling the enclosing nursery drops the task and its listener, releasing the UDP port for another bind. An idle, owned server can be closed explicitly with `server.close().await`.
 
 ## Observability
 

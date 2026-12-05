@@ -106,7 +106,7 @@ so a request through this facade cannot yet receive a network response.
 `H3Server.bind` opens a UDP endpoint and returns a bind error for an invalid
 address or an occupied port. Pass port zero to request an available port,
 read the bound address with `local_addr()`, and release it with `close().await`.
-The server's request loop still needs the QUIC stream transport.
+Each completed request gets one handler invocation. The server reads the body from the authenticated QUIC stream and sends the response headers and body on that same stream. The listener releases its socket when its owning task is cancelled.
 
 Both client constructors require an HTTPS URL with a host. They use port 443 when the authority omits a port and preserve explicit ports in the HTTP authority. A bracketed IPv6 literal is parsed locally. User information and the request path are excluded from the authority. The resumed constructor rejects early data larger than the ticket’s allowance before resolving the peer.
 

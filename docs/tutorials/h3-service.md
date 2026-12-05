@@ -7,8 +7,7 @@ description: End-to-end walkthrough — TLS 1.3 cert setup, QUIC server bind, re
 # Build a verified HTTP/3 service
 
 :::note Transport coverage
-The binding example opens a real UDP endpoint. Request handling through the
-high-level HTTP/3 server still needs the QUIC stream transport.
+The server accepts encrypted QUIC streams on its UDP socket. A client that trusts the certificate can negotiate `h3`, send multiple requests, and receive a response on each request stream.
 :::
 
 
@@ -21,7 +20,7 @@ Events` over a single QUIC stream. Along the way we'll:
 
 - Generate a self-signed TLS 1.3 certificate and configure the server
   trust chain.
-- Bring up `H3Server` over `core.net.quic.api.QuicServer`.
+- Bind `H3Server` and run its QUIC listener.
 - Use refinement types for the subscription topic (not strings).
 - Stream responses through a `nursery`-bounded fanout.
 - Inspect the QUIC + H3 stats Prometheus endpoint.
@@ -122,6 +121,8 @@ async fn bound_port(options: ServerOptions) -> Result<Int, H3ServerError> {
 ```
 
 ## 5. Request handling
+
+A synchronous callback is passed to `server.run`. For the asynchronous handler below, implement `H3Handler.serve` and supply it to `server.run_with` as a `Heap<dyn H3Handler>`. The server sends the returned body on the requesting stream.
 
 ```verum
 async fn handle(req: H3Request) -> H3Response {
@@ -230,9 +231,7 @@ writer to return `H3Error.StreamCancelled`.
 
 The Weft adapter uses this window while it emits a streaming response.
 It sends trailers and closes the stream after the writer succeeds. The
-end-to-end listener also requires the HTTP/3 server operations declared in
-`core/net/http3/server.vr`, including binding a real QUIC endpoint and
-writing a response body.
+`core.net.h3.server` handlers above return buffered bodies as `H3Response`.
 
 ## 8. Observability
 
