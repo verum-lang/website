@@ -89,17 +89,21 @@ lowering must preserve the selected operation.
 
 ## The interval `I`
 
-```verum
-type I = /* primitive: the unit interval with endpoints i0, i1 */;
+`core.math.hott` supplies the two closed endpoints `i0` and `i1`. Reversal
+exchanges them. Meet selects the lower endpoint and join selects the upper
+endpoint. Each of these operations takes coordinates of type `I`.
 
-// Operations
-i0, i1     : I                      // endpoints
-meet(i, j) : I                      // minimum
-join(i, j) : I                      // maximum
-rev(i)     : I                      // reversal (1 - i)
+```verum
+mount core.math.hott.{I, i0, i1};
+mount core.math.cubical.{interval_eq, join as interval_join, meet, rev};
+
+fn endpoint_laws() -> Bool {
+    interval_eq(rev(i0), i1) && interval_eq(meet(i1, i0), i0)
+        && interval_eq(interval_join(i0, i1), i1)
+}
 ```
 
-The interval obeys the axioms of a De Morgan algebra with `0` and `1`.
+`interval_eq` compares two endpoints and returns `Bool`.
 
 ## Transport
 
