@@ -333,13 +333,13 @@ after the last strong owner drops, and `upgrade()` then returns `Maybe.None`.
 ```verum
 type Allocator is protocol {
     fn alloc(&self, size: Int, align: Int)
-        -> Result<(&unsafe Byte, UInt32, UInt16), AllocError>;
+        -> Result<(&unsafe mut Byte, UInt32, UInt16), AllocError>;
     fn alloc_zeroed(&self, size: Int, align: Int)
-        -> Result<(&unsafe Byte, UInt32, UInt16), AllocError>;
-    fn dealloc(&self, ptr: &unsafe Byte) -> Result<(), AllocError>;
-    fn realloc(&self, ptr: &unsafe Byte, old_size: Int, new_size: Int,
+        -> Result<(&unsafe mut Byte, UInt32, UInt16), AllocError>;
+    unsafe fn dealloc(&self, ptr: &unsafe Byte) -> Result<(), AllocError>;
+    unsafe fn realloc(&self, ptr: &unsafe Byte, old_size: Int, new_size: Int,
                align: Int)
-        -> Result<(&unsafe Byte, UInt32, UInt16), AllocError>;
+        -> Result<(&unsafe mut Byte, UInt32, UInt16), AllocError>;
 };
 ```
 
@@ -412,20 +412,21 @@ fn cbgr_alloc(size: Int, align: Int)
     -> Result<(&unsafe mut Byte, UInt32, UInt16), AllocError>
 fn cbgr_alloc_zeroed(size: Int, align: Int)
     -> Result<(&unsafe mut Byte, UInt32, UInt16), AllocError>
-fn cbgr_dealloc(ptr: &unsafe Byte) -> Result<(), AllocError>
-fn cbgr_realloc(ptr: &unsafe Byte, old_size: Int, new_size: Int, align: Int)
+unsafe fn cbgr_dealloc(ptr: &unsafe Byte) -> Result<(), AllocError>
+unsafe fn cbgr_realloc(ptr: &unsafe Byte, old_size: Int, new_size: Int, align: Int)
     -> Result<(&unsafe mut Byte, UInt32, UInt16), AllocError>
 ```
 
-`cbgr_dealloc` takes only the pointer — the size it needs is in the
-header it is about to invalidate, so there is no "free with the same
-layout you allocated with" obligation to get wrong.
+Raw release and resizing require an unsafe scope. The caller exclusively
+owns the live block, supplies its original size when resizing, and ends all
+uses of the old address on success. A failed resize leaves the original
+allocation available. `cbgr_dealloc` reads the size from the allocation header.
 
 ### Context-scoped allocator
 
 A function declares `using [AllocationContext]` to use a caller’s allocator. Bind the instance with `provide AllocationContext = AllocationProvider.new(&allocator as &dyn Allocator);`. A nested scope may supply its own instance. Leaving that scope restores the enclosing provider.
 
-`alloc`, `alloc_zeroed` and `realloc` return a writable raw pointer, the allocation generation, and the epoch. Pass the pointer back to the same allocator. For a `MemStackAllocator`, `reset()` makes the reserved bytes available for reuse and `shutdown()` releases the backing block. Finish using any outstanding pointers first.
+`alloc`, `alloc_zeroed` and `realloc` return a writable raw pointer, the allocation generation, and the epoch. Pass the pointer back to the same allocator. For a `MemStackAllocator`, `reset()` makes the reserved bytes available for reuse and `shutdown()` releases the backing block. Finish using any outstanding pointers first. The arena has one owner. Dropping it releases the backing block.
 
 ```verum
 mount core.base.result.Result;
@@ -436,7 +437,7 @@ fn write_byte() -> Result<Int, AllocError> using [AllocationContext] {
     let (ptr, _, _) = AllocationContext.alloc_zeroed(8, 8)?;
     store_byte(ptr as Int, 73);
     let value = load_byte(ptr as Int);
-    AllocationContext.dealloc(ptr)?;
+    unsafe { AllocationContext.dealloc(ptr) }?;
     Result.Ok(value)
 }
 

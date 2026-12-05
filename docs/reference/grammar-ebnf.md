@@ -884,7 +884,7 @@ context_def      = visibility , ( 'context' , [ 'async' ] | 'async' , 'context' 
                  , identifier , [ generics ] , '{' , { context_item } , '}' ;
 
 context_item     = context_function | context_type | context_const ;
-context_function = visibility , [ 'async' ] , 'fn' , identifier , [ generics ]
+context_function = visibility , [ 'async' ] , [ 'unsafe' ] , 'fn' , identifier , [ generics ]
                  , '(' , param_list , ')' , [ '->' , type_expr ]
                  , [ context_clause ] , ';' ;
 ```

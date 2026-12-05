@@ -84,6 +84,11 @@ the implementation with `provide`. For a context protocol, the supplied
 value must implement that protocol. A generic provider can establish this
 through its declared bound.
 
+A context can declare an operation with `unsafe fn`. Calling it or taking
+it as a function value requires an unsafe block or an unsafe function body.
+Supplying the context with `provide` keeps this requirement in force.
+Safe operations on the same provider remain callable from safe code.
+
 ```verum
 context type Store is protocol {
     fn read(&self) -> Int;
