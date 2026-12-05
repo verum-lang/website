@@ -455,12 +455,16 @@ rx.try_recv() -> Result<T, TryRecvError>                  // Empty | Disconnecte
 
 The sending endpoint can be cloned. The receiving endpoint has one owner
 and can be moved. A bounded channel accepts `send_async(value)` immediately
-when it has space. When the queue is full, polling registers the sender's
-waker. Removing a message wakes waiting senders to retry. Dropping a pending
-send removes its registration.
+when it has space. A ready send completes without cloning its waker. When the
+queue is full, polling registers the sender's waker. If space opens or the
+receiver closes during registration, the sender schedules another poll.
+Removing a message wakes waiting senders to retry. Dropping a pending send
+removes its registration.
 
-Closing the receiver wakes pending sends with their unsent values. Messages
-already in the queue remain available to the receiver. A synchronous
+Closing the receiver wakes pending sends. The next poll returns
+`Result.Err(SendError(value))` with the original unsent value. A reference
+stored in the message keeps the lifetime of its referent. Messages already
+in the queue remain available to the receiver. A synchronous
 `send(value)` waits on the same capacity condition using an OS wait word.
 
 ### Cancellation integration
