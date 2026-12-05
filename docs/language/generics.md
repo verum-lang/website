@@ -430,6 +430,10 @@ A field with type `fn<R>(...)` holds a function that works for every `R`.
 Each call supplies its own accumulator type. The field can keep the same
 captured values across those calls.
 
+A synchronous rank-2 function can be passed by value to a parameter that
+accepts an `async fn<R>` with the same argument types, result and context
+requirements. A parameter declared with `fn<R>` requires a synchronous function.
+
 ```verum
 type Reducer<A, R> is fn(R, A) -> R;
 type Family<A> is { step: fn<R>(Reducer<A, R>) -> Reducer<A, R> };
