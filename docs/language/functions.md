@@ -209,6 +209,20 @@ fn apply_at<C: IndexedResult>(
 }
 ```
 
+A context-free `pure fn` declaration can supply an index. For example,
+`difference(left, right)` and `difference(right, left)` select distinct
+indices. An import alias preserves the identity of the original function.
+
+```verum
+pure fn difference(left: Int, right: Int) -> Int { left - right }
+
+fn keep<C: IndexedResult>(
+    left: Int, right: Int, value: C.at(difference(left, right), left)
+) -> C.at(difference(left, right), left) {
+    value
+}
+```
+
 A nested function type can use an outer input. An inner input with the
 same name shadows it. A name introduced inside a refinement such as
 `Int where |x| true` is local to its predicate.
