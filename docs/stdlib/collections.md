@@ -165,6 +165,13 @@ collection's storage contract.
 Pushing or popping at the end takes amortised O(1) time. Indexing takes
 O(1). Inserting in the middle takes O(n) because later elements move.
 
+| Operation | Element requirements | Result |
+| --- | --- | --- |
+| `items.join(separator)` | `T: Display` | Formats each element and inserts the separator between adjacent elements. An empty list produces empty text. |
+| `items.sum()` | `T: Add<Output = T> + Zero + Clone` | Adds cloned elements from left to right, starting with `T.zero()`. |
+| `items.product()` | `T: Mul<Output = T> + One + Clone` | Multiplies cloned elements from left to right, starting with `T.one()`. |
+| `rows.flatten()` | `List<List<T>>` with `T: Clone` | Returns a new `List<T>` containing the cloned elements of each row in order. Empty rows contribute no elements. |
+
 ### Construction
 
 | Operation | Result |
