@@ -103,6 +103,11 @@ the body iterates over an owned value, the checker follows the selected
 `into_iter` and `next` methods and checks cleanup of the cursor and its
 elements. A function or closure releases the by-value parameters it still owns
 when it returns. Returning an entire parameter passes ownership to the caller.
+A callback can pass the only fields of two affine records to a synchronous
+function. For example, in `sink(left.take(), right.take())`, each `take`
+consumes its record and returns its field. If a record has its own destructor
+or an early return leaves it unconsumed, its cleanup still counts toward the
+callback's bound.
 A record constructor that stores a copy of a callback keeps its captures alive
 in the returned record. An input record with its own `Drop` can still run that
 destructor when the original copy leaves scope. An unknown operation in any
