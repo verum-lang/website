@@ -876,6 +876,10 @@ q.clear()  q.retain(|x| pred(x))  q.extend(iter)
 
 Use as FIFO (`push_back` + `pop_front`) or LIFO (`push_back` + `pop_back`).
 
+Removing an element from the front of a `Deque<&Int>` returns the stored
+reference. That reference can outlive the deque when its referent does.
+Returning a reference to a local integer that went into the queue is rejected.
+
 `Deque.from_iter(cursor)` consumes the cursor and appends each item in the order
 returned by `next()`. A deque can keep references the cursor held to external
 values. A reference into the consumed cursor would outlive its storage and is
