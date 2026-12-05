@@ -794,6 +794,10 @@ Constructing a cycle calls the cursor's `clone()` and stores the original cursor
 
 `take_while` drops the first item that fails its predicate and ends there. It also ends if its source returns `Maybe.None`. `skip_while` yields the first item that fails its predicate and each item that follows. A temporary end while skipping leaves the predicate active.
 
+`dedup()` yields the first item of each run of consecutive equals. It saves a clone for comparison and drops each skipped item. Once an item has been yielded, the lower size bound is zero because every remaining item could equal the saved one.
+
+`pairwise()` polls its source once at construction. Each pair contains the saved previous item and the next item from the source. The cursor saves a clone of that next item for the following pair. Empty and single-item sources produce no pairs.
+
 `map_while(f)` ends on the first empty result from the source or the callback. Later polls stay empty and never call the source or the callback again.
 
 When `chain` reaches the end of its first cursor while moving forward, it drops that cursor and continues with the second. From the back it polls the second cursor first. `fuse` drops its inner cursor on the first empty poll from either end. Later polls stay empty.
