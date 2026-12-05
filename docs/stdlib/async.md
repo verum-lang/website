@@ -1211,6 +1211,12 @@ waker.wake_by_ref()  // enqueue without consuming
 waker.clone()
 ```
 
+A clone owns its notification handle and can outlive the original waker or
+the poll context. Adapters that implement raw callbacks construct a waker
+with `unsafe { Waker.from_raw(raw) }`. The caller transfers one live handle
+and guarantees that each clone retains valid data and callbacks.
+`wake_by_ref` preserves the handle. Either `wake` or `drop` consumes it.
+
 ---
 
 ## Context inheritance across `.await` and `spawn`

@@ -1056,6 +1056,13 @@ fn strcmp(a: Int, b: Int) -> Int
 Both bypass CBGR. Use only in allocator implementations, FFI
 boundaries, or when you can prove safety by other means.
 
+`core.base.memory.zero(&mut first, count)` requires an unsafe scope. The
+caller supplies an exclusively writable allocation covering `count` consecutive
+values and guarantees that zero bytes form a valid representation of each
+value. The count must be nonnegative and the total byte count must fit in
+`Int`. The operation overwrites the previous values without running their
+destructors.
+
 ---
 
 ## Constants
