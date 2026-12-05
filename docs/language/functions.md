@@ -75,6 +75,28 @@ footprint or a declared restriction can establish the required property;
 missing information cannot establish purity. In particular, neither
 `fn(A) -> B` nor `async fn(A) -> B` alone promises a pure callback.
 
+A parameter of type `pure fn(A) -> B` requires a synchronous callback
+whose operations satisfy the pure bound. The same bound applies to a
+locally quantified callback such as `pure fn<T>(T) -> T`.
+
+```verum
+pure fn difference(a: Int, b: Int) -> Int { a * 2 - b }
+
+fn apply(f: pure fn(Int, Int) -> Int, a: Int, b: Int) -> Int {
+    f(a, b)
+}
+
+fn forward() -> Int { apply(difference, 27, 11) } // 43
+fn reverse() -> Int { apply(difference, 11, 27) } // -5
+```
+
+Calling a borrowed pure function checks its invocation. Taking ownership
+also requires accounting for cleanup of its captures. In a type index,
+a context-free pure callback applied to stable inputs keeps the identity
+of the callback and the order of its arguments. For example, given
+`p: C.at(f(x))`, returning `p` as `C.at(g(x))` requires evidence that
+the index values agree.
+
 A closure or a named function can satisfy a synchronous callback parameter
 when its concrete source methods call other synchronous operations. When
 the body iterates over an owned value, the checker follows the selected
