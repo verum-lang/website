@@ -1029,7 +1029,7 @@ produce the same hash across different insertion orders.
 
 A B-tree keeps keys in the order defined by `K: Ord`. Each node holds up to eleven keys. When a node fills, insertion splits it and moves the median key and its value into the parent.
 
-An equal key replaces the stored value. `insert` returns the previous value in `Maybe.Some` and preserves the entry count. Inserting a new key returns `Maybe.None`. `get(&key)` uses the same ordering and returns `Maybe.None` when the key is absent.
+Insertion and removal move keys and values. An affine key needs an `Ord` implementation and the value can be affine as well. An equal key replaces the stored value. `insert` returns the previous value in `Maybe.Some` and preserves the entry count. Inserting a new key returns `Maybe.None`. `get(&key)` uses the same ordering and returns `Maybe.None` when the key is absent.
 
 `get_mut(&key)` returns a mutable reference to the value for an existing key. Mutating the borrowed value updates the entry in place. `remove_entry(&key)` removes the entry whose key compares equal to the argument. The returned pair contains the stored key and its value. Both operations return `Maybe.None` when the key is absent. `pop_first()` removes the least entry and `pop_last()` removes the greatest.
 
