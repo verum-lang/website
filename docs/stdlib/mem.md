@@ -235,6 +235,12 @@ ownership contract as an explicitly typed binding.
 `into_raw` transfers the allocation to the caller. To reclaim it, pass that
 same pointer exactly once to `Heap.from_raw` with its original element type.
 
+A heap can own a function or a closure. Its stored signature includes the
+parameter and return types, required contexts and whether the function may
+suspend. An operation that expects a different signature fails before the
+stored callback is released. A closure keeps its captured values alive until
+its last owner releases it.
+
 A `List<Heap<T>>` owns each allocation inserted into it. Passing a named
 heap value to `push` transfers responsibility for releasing that allocation,
 including when the submitting function returns before the list is read.
