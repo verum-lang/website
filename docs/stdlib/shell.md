@@ -132,6 +132,15 @@ let count = transduce_into(inputs, identity<Int>(), 70, step);  // 73
 `drain((), item)` releases the item and returns `ReduceResult.Continue(())`.
 A synchronous reducer requires synchronous cleanup for its input type.
 
+For a stateful fold, pass the operation and the caller's state separately to
+`transduce_stateful(inputs, operation, &mut state, initial, sink)`.
+The operation receives the sink and the mutable state once, before the first
+item. The returned reducer processes items in order and stops on `Reduced`.
+`StatefulTransducer.new(initial_state, operation)` pairs them for storage.
+Use `let (mut state, operation) = stage.into_parts();` to recover both by
+value and inspect the state after the fold. If the accumulator holds a
+reference, its referent must remain alive while the result is in use.
+
 ## 5. Typed command DSLs — `GitCmd`, `DockerCmd`
 
 `GitCmd` and `DockerCmd` are SUM TYPES with record variants, not fluent
