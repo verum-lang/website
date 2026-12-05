@@ -426,64 +426,36 @@ fn map_context<T, U, using C>(
 
 ## Rank-2 polymorphism
 
-Some function types quantify internally — the **caller cannot pick
-the inner type parameter**:
-
-```verum
-type Transducer<A, B> is {
-    transform: fn<R>(Reducer<B, R>) -> Reducer<A, R>,
-};
-```
-
-`fn<R>(...) -> ...` reads "for every `R`, this function produces…"
-The caller supplies a `Reducer` for an `R` of *its* choice; the
-transducer does not know `R` in advance.
-
-Rank-2 is how Verum expresses:
-
-- **Transducers** (data-independent stream transformers).
-- **CPS combinators** that work for any answer type.
-- **Stream fusion** primitives.
-
-See [cookbook/calc-proofs](/docs/cookbook/calc-proofs) for a rank-2
-example building a verified fold-combinator.
-
-A rank-2 **record field** used to be the sharp edge here: written exactly
-as above, the field was archived as `Unit`, so the transducer you got back
-was not the function you wrote. That is fixed — the archive now carries the
-quantified type, and the quantified names are bound per parse.
-
-Measured end to end, a two-field composition through such a record field:
+A field with type `fn<R>(...)` holds a function that works for every `R`.
+Each call supplies its own accumulator type. The field can keep the same
+captured values across those calls.
 
 ```verum
 type Reducer<A, R> is fn(R, A) -> R;
+type Family<A> is { step: fn<R>(Reducer<A, R>) -> Reducer<A, R> };
 
-type Xf<A, B> is {
-    transform: fn<R>(Reducer<B, R>) -> Reducer<A, R>,
-};
-
-fn doubler() -> Xf<Int, Int> {
-    Xf {
-        transform: |down: Reducer<Int, R>| -> Reducer<Int, R> {
-            |acc: R, x: Int| { down(acc, x * 2) }
-        },
-    }
+fn family<A>() -> Family<A> {
+    Family { step: |sink| sink }
 }
 
-let xf = doubler();
-let sum: Reducer<Int, Int> = |acc: Int, x: Int| { acc + x };
-(xf.transform)(sum)(0, 21)          // 42
+fn sum(total: Int, item: Int) -> Int { total + item }
+fn flip(seen: Bool, item: Int) -> Bool { seen || item == 7 }
+
+fn example() -> Bool {
+    let both = family<Int>();
+    let first: Reducer<Int, Int> = (both.step)(sum);
+    let second: Reducer<Int, Bool> = (both.step)(flip);
+    first(61, 12) == 73 && second(false, 7)
+}
 ```
 
-:::note One parameter is still unchecked
+Both calls consume integer items. The first reducer adds them to an integer
+accumulator. The second updates a Boolean when an item equals seven.
+Assigning a function specialized to integer accumulators to `step` fails
+because the field also accepts other accumulator types.
 
-A single call through a rank-2 field with a **mismatched element type**
-type-checks rather than being refused. The archive carries no
-generic-parameter list for an implementation, so the stage that would
-recover the bound has nothing to read. The value flows correctly; it is
-the rejection that is missing.
-
-:::
+The name `R` is in scope inside the field's function type. When constructing
+the field, the closure parameter `sink` gets its type from that declaration.
 
 ## Lifetime / region parameters
 
