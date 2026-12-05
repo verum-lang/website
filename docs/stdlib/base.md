@@ -691,7 +691,7 @@ The default `partition(predicate)` creates two accumulators with `Default.defaul
 
 The default `unzip()` starts two accumulators with `Default.default()`. For each pair it calls `extend_one` on the left accumulator with the first value and on the right accumulator with the second. Both accumulators receive their items in cursor order.
 
-The free function `unzip(cursor)` returns two lists. It polls the cursor directly and moves each component into its list in input order. A call to `cursor.unzip()` uses the implementation selected for that cursor.
+The free function `unzip(cursor)` returns two lists. It polls the cursor directly and moves each component into its list in input order. A call to `cursor.unzip()` uses the implementation selected for that cursor. For an owning list cursor over pairs such as `(Int, &Int)`, the first list contains the integers and the second contains the original references. Their referents must remain alive while those references are used.
 
 The default `try_collect()` calls `extend_one` for each `Result.Ok` item and returns the accumulator in `Result.Ok` when the cursor is exhausted. Collection stops at the first error. Its value is returned in `Result.Err`.
 
