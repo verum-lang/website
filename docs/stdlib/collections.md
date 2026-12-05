@@ -552,6 +552,8 @@ occ.remove_entry() -> (K, V)
 | `values_mut()` | `MapValuesMut<K, V>` | `&mut V` |
 | `drain()` | `MapDrain<K, V>` | `(K, V)`; consumes entries |
 
+Each call to `next()` on a map drain moves one occupied key and value to the caller. Dropping the drain early drops the remaining entries. The empty map keeps its capacity for later insertions.
+
 `keys()` and `values()` return iterators. Call `next()` to advance them;
 exhaustion returns `Maybe.None`. `keys_list()` and `values_list()` collect
 owned values into lists and require `Clone` for the corresponding item type.
@@ -666,6 +668,7 @@ produces an independent set. On macOS, native programs that create and
 copy a `Set<Text>` or store keys with a custom destructor can terminate
 during execution.
 
+A set drain skips removed keys. After exhaustion, further calls to `next()` return `Maybe.None`.
 
 `find(predicate)` returns `Maybe.Some` with the first matching key in traversal order, or `Maybe.None` when the predicate matches no key. The returned reference borrows the stored key from the set.
 
