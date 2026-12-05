@@ -212,6 +212,9 @@ The same attribute on `&self` or `&mut self` scopes the borrow of the receiver
 to the call. A method can return a reference previously stored in the receiver
 when its referent lives long enough. Borrowing the receiver's own storage and
 returning that borrow is a lifetime error.
+A method such as `pair.exchange(first, last)` can return both previous values
+and store two new references. Each new referent must stay alive while the
+caller uses the corresponding stored reference.
 
 A protocol implementation inherits this requirement at the receiver or argument
 position, including when the implementation uses a different parameter
