@@ -1038,6 +1038,8 @@ Insertion and removal move keys and values. An affine key needs an `Ord` impleme
 
 `iter_mut()` visits entries in key order. Each pair borrows its shared key and mutable value from the same tree node. Updating the value is visible through a later `get`, including when the key orders by just one of its fields.
 
+`into_iter()` consumes the tree and yields its stored entries in key order. A map yields `(K, V)` and a set yields `T`. Dropping the iterator drops its remaining entries. A stored reference remains usable while its referent is alive. Use `iter()` to borrow entries and keep the tree for later operations.
+
 `drain()` empties the map and yields its stored key-value pairs in key order. The map can accept new entries while the drain iterator is still in use. `into_keys()` and `into_values()` consume the map and return the stored keys or values in the same order. `destination.append(&mut source)` moves the entries into the destination and empties the source. For equal keys, the destination keeps its stored key and takes the value from the source.
 
 ```verum
@@ -1062,7 +1064,7 @@ Here `previous` is `Maybe.Some(34)`, `current` is `Maybe.Some(73)`, and `prices.
 | `.contains_key(&k) / .contains(&v)` |  |
 | `.iter()` | sorted ascending |
 | `.keys() / .values() / .values_mut()` | map only |
-| `.into_iter()` |  |
+| `.into_iter()` | consumes the tree and yields owned entries |
 | `.drain()` | drain all entries |
 | `.retain(\|k, v\| pred) / \|v\| pred` |  |
 | `.clear()` |  |
