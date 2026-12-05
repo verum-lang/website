@@ -461,6 +461,12 @@ receiver closes during registration, the sender schedules another poll.
 Removing a message wakes waiting senders to retry. Dropping a pending send
 removes its registration.
 
+Each call to `rx.recv_fut()` creates a future with its own wake registration.
+Several receive futures can wait on the same endpoint. Dropping one cancels
+its wait and leaves the other readers registered. Polling a pending receive
+again replaces its waker. A buffered message is delivered once, and a closed,
+drained channel returns `Maybe.None`. Both ready paths skip cloning the waker.
+
 Closing the receiver wakes pending sends. The next poll returns
 `Result.Err(SendError(value))` with the original unsent value. A reference
 stored in the message keeps the lifetime of its referent. Messages already
