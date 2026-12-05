@@ -113,9 +113,13 @@ result.run(stdin)?
 ```
 
 Each stage carries its input/output types in the `Pipeline<A,B>`
-parameter. `Transducer<A,B>` is the composable operator form
-(rank-2 polymorphic per the `core.collections.Transducer` shape).
-Composition is type-checked.
+parameter. A `core.base.iterator.Transducer<A, B>` transforms a reducer over
+`B` into a reducer over `A`. Each call chooses its accumulator type.
+
+`core.shell.transducer.transduce_into(xs, transform, initial, sink)` consumes
+the list in input order. The identity transformation passes each item to the
+sink. Returning `ReduceResult.Reduced(acc)` stops before the next item.
+An empty list returns the initial accumulator without calling the sink.
 
 ## 5. Typed command DSLs — `GitCmd`, `DockerCmd`
 
