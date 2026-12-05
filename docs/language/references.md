@@ -223,6 +223,11 @@ every returning branch.
 
 A method can borrow a field of an element stored in a list. For example, when `row = &rows[i]`, the `clone` method on `row.0` can return a value holding a reference to its own field. The source list must stay alive while the copy holds that reference.
 
+A method taking `@noescape &mut self` and `@noescape other: &Holder<T>`
+can return a reference already stored in either holder. Both borrows end
+when the call returns. The caller can borrow the receiver again while using
+the result, provided that the referenced value stays alive.
+
 A polling frame can hold a worker by exclusive reference and pass a separate
 scratch field to the worker’s method. If the worker returns an `&Int` it
 already holds, the caller can keep that reference after the frame is consumed.
