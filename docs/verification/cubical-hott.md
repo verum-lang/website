@@ -83,6 +83,10 @@ public fn trans<A>(a: A, b: A, c: A, p: HottPath<A>(a, b), q: HottPath<A>(b, c))
 }
 ```
 
+A `@builtin_path` declaration binds one carrier type and two endpoints.
+Both endpoint types must resolve to that carrier in the declaring module.
+A transparent type alias can name the carrier.
+
 Both forms reach their codegen arms and emit the corresponding
 `CubicalExtended` sub-op. The type checker accepts the `builtin_` namespace;
 lowering must preserve the selected operation.
