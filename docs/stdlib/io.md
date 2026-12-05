@@ -362,6 +362,13 @@ const DEFAULT_BUF_CAPACITY: Int = 8192;
 const MIN_BUF_CAPACITY: Int = 64;
 ```
 
+`copy` reads until EOF and completes each write before reading the next block.
+It returns the number of bytes copied. `read_all` returns the bytes in source
+order. Both helpers retry interrupted reads, and the default `write_all`
+retries interrupted writes. A reader or writer that reports a negative count
+or more bytes than its supplied slice causes `InvalidData`. A zero write
+while bytes remain causes `WriteZero`.
+
 After a short write followed by an error, `BufWriter` keeps the unwritten
 suffix. Retrying `flush()` resumes at its first byte. If `into_inner()`
 returns an `IntoInnerError`, its `into_inner()` method recovers the buffered writer.
