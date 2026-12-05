@@ -843,13 +843,20 @@ gnvp(f, &x, &v) -> Vector<Float>            // Gauss–Newton product
 // Control
 stop_gradient(x) -> T
 custom_vjp(primal, vjp_fn)
-GradientScope { fn enter() / exit() }
-with_no_grad(|| pure_inference())
+GradientScope.no_grad()
+GradientScope.enable_grad()
+GradientScope.inference_mode()
 
 // Memory
 core.math.autodiff.checkpoint(f, x)         // mark the active gradient tape
 recompute(values)
 ```
+
+### Recording scopes
+
+`GradientScope.no_grad()` suspends recording on the current tape. `GradientScope.enable_grad()` can resume recording inside a `no_grad` scope. `GradientScope.inference_mode()` keeps recording suspended through nested calls to `enable_grad`. Dropping the guard restores the enclosing mode. A checked exception restores the mode that was active on entry to the recovery block's `try` expression.
+
+These functions use `AutodiffContext`. `with_no_grad(f)` and `with_inference(f)` hold the corresponding guard while `f` runs. Starting a derivative while recording is suspended reports an error. A scalar calculation performed while recording is suspended still contributes its value to the result and contributes zero to its derivative.
 
 ### Checkpoint positions
 
