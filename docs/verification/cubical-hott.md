@@ -33,6 +33,12 @@ accepts an input of type `HottPath<Int>(2, 5)` as a result of type
 `HottPath<Int>(5, 2)`. A proof of symmetry requires reversing the path.
 :::
 
+The arguments of `core.math.cubical.Square<A>` start with the four corners
+`a00, a01, a10, a11`. The top edge goes from `a00` to `a01`, the bottom
+from `a10` to `a11`, the left from `a00` to `a10`, and the right from
+`a01` to `a11`. The source checker currently accepts a reversed edge
+at this boundary.
+
 ## Why cubical
 
 Traditional equality is either:
