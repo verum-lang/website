@@ -350,6 +350,8 @@ is the additive identity. `matvec()` follows the same rule for each output row.
 `Vector.get_ref(i)` and `Matrix.get_ref(row, col)` return a shared reference to
 the stored element. Both check each index, including its lower bound. Use
 these accessors to inspect an affine element through its owner.
+For a copyable element, `Vector.get_or(i, default)` returns the element when
+the index is in bounds and the supplied value otherwise.
 
 `clone()` on either container requires `T: Clone` and calls the element's
 clone implementation. `Vector.swap(&mut other)` exchanges the backing lists
@@ -929,6 +931,23 @@ any result is infinite or NaN. That step halves the scale and resets the
 growth counter. After 2,000 consecutive finite steps the scale doubles.
 An update keeps the previous scale if the new value would underflow to zero
 or overflow to infinity.
+
+### Hessians of scalar functions
+
+`hessian(f)(&point)` evaluates the callback once and returns a square
+`Matrix<Float>` in row-major order. Each input coordinate has its own
+derivative, including coordinates with equal values. An empty point gives
+a zero-by-zero matrix. The callback takes a shared `Vector<Float>` and
+returns a finite `Float`. Use `point.get_or(i, 0.0)` to read a coordinate.
+
+`hvp(f, &point, &direction)` computes the Hessian times a direction in one
+directional pass. It takes one finite direction component per input coordinate.
+For `f(x, y) = x³ + 2xy + xy²` at `(-2, 3)`, the Hessian rows are
+`[-12, 8]` and `[8, -4]`. The direction `(2, -3)` gives `(-48, 28)`.
+
+Both operations differentiate the scalar instructions reached by the callback.
+They reject a nonfinite input coordinate and report an error if the callback
+stores a differentiated coordinate in a record field.
 
 ### Scalar forward-mode derivatives
 
