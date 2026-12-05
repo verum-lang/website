@@ -198,6 +198,11 @@ borrow, storing it in a surviving object, or capturing it in a returned
 closure is a lifetime error. A reference already stored inside the
 referent keeps its own lifetime when copied.
 
+A `move` closure can own a record and pass it to a scoped function on each
+call. If that function copies a shared reference from the record into its
+result, the result borrows the original referent. A reference to the
+capture's own field stays within the call.
+
 The same attribute on `&self` or `&mut self` scopes the borrow of the receiver
 to the call. A method can return a reference previously stored in the receiver
 when its referent lives long enough. Borrowing the receiver's own storage and
