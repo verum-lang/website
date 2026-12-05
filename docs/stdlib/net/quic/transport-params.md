@@ -88,18 +88,14 @@ the §18.2 constraints that MUST hold for every valid parameter set:
 initial_max_streams_bidi     ≤ 2^60    (MAX_STREAMS_LIMIT)
 initial_max_streams_uni      ≤ 2^60
 ack_delay_exponent           ≤ 20      (MAX_ACK_DELAY_EXPONENT)
+max_ack_delay                < 16384 ms
 active_connection_id_limit   ≥ 2       (MIN_ACTIVE_CID_LIMIT)
 max_udp_payload_size         ≥ 1200    (MIN_MAX_UDP_PAYLOAD_SIZE)
 ```
 
-The call site treats a `false` return as fatal, closing the connection
-with the QUIC transport error code `PROTOCOL_VIOLATION` (`0x0A`,
-`TransportErrorCode.PROTOCOL_VIOLATION` in `core/net/quic/error.vr`).
-There is no `TransportError.ProtocolViolation` variant — the
-`TransportError` sum in `core/net/quic/transport/abstraction.vr` carries
-`TooLarge`, `IoFailed` and `WouldBlock`, and the wire-level code is a
-separate constant. The SMT layer discharges V9 at compile time
-([`v9_transport_params_theorem`](#references)).
+The public decoder checks these bounds before returning `TransportParams`. The largest accepted acknowledgment delay is 16383 milliseconds.
+
+Decoding rejects a repeated parameter ID, including an unknown ID. A single unknown parameter is skipped. If the declared length exceeds the available bytes, decoding returns `TpError.Truncated`. An invalid numeric value returns `TpError.InvalidValue`.
 
 ## Wire encoding
 
