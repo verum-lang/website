@@ -55,7 +55,7 @@ for the full open-defects list + deferred-action ranking.
 | `runtime.async_ops` | partial | elapsed time measured across a sleep is unreliable |
 | `runtime.ctx_bridge` | partial | parallel writes to one context slot are not coherent |
 | `runtime.pool` | partial | submit and join run; retrieving a value through a handle is being filled in |
-| `runtime.thread` | partial | pthread creation, join and detach refuse in the interpreter; native execution requires its own validation |
+| `runtime.thread` | partial | macOS native threads support spawn, join and detach. The interpreter can capture its call stack and refuses native thread creation. |
 | `runtime.config` | partial | two display paths pending |
 | `runtime.stack_alloc` | partial | Stack, arena and pool allocations run in source-compiled and saved VBC; archive lookup for const-generic methods has a separate limitation. |
 | `runtime.recovery` | partial | a foreign `Drop` implementation on a scope guard is not run |
@@ -499,24 +499,35 @@ to the process. `Thread.sleep_ms(n)` and `Thread.sleep(duration)` suspend the
 calling thread. A zero or negative duration returns immediately. Scheduling
 may cause a positive sleep to last longer than requested.
 
-The interpreter refuses calls to `pthread_create`, `pthread_join` and
-`pthread_detach`, including declarations with an explicit foreign link name.
-It does not run thread callbacks synchronously or return synthetic successful
-handles. Native thread execution requires isolated VM state, thread-local
-storage and ownership-aware handoff before it can be supported here. On Linux,
-the interpreter also rejects raw `clone` and `clone3` syscalls.
+On native macOS, `Thread.builder().name("sum").spawn(calculate)` starts a
+joinable thread. If `calculate` returns `19 * 4 - 3`, joining the handle
+returns `Result.Ok(73)`. The callback must be synchronous and capture no
+values. A closure with a captured local or a rejected stack size gives
+`ThreadError.SpawnFailed` before the callback runs. Use `ThreadBuilder.spawn`
+to handle startup failure. The convenience `Thread.spawn` panics on failure.
+The high-level builder returns `SpawnFailed` on native Linux and Windows.
 
-These refusals do not implement concurrent execution or certify the AOT thread
-runtime. A profile enabling threads is not evidence that every backend supports
-its execution contract.
+A handle can be joined once. Its identifier becomes available when the worker
+starts. Joining waits for the worker and moves its result to the caller.
+A panic in the callback produces `ThreadError.Panicked`. A failed native join
+produces `ThreadError.JoinFailed`. Dropping an unjoined handle detaches the
+worker. Its result is released once the worker is finished.
+
+The interpreter reports an unsupported operation for `pthread_create`,
+`pthread_join` and `pthread_detach`, including declarations with an explicit
+foreign link name. It also rejects raw Linux `clone` and `clone3` syscalls.
 
 ```verum
 public type ThreadId is { /* opaque */ };
 public type Thread   is ();
 
-// `ThreadJoinHandle`, not `JoinHandle` — the bare name is not declared
-// here.
-public type ThreadJoinHandle<T> is { /* opaque */ };
+public type affine ThreadJoinHandle<T> is { /* opaque */ };
+implement<T> ThreadJoinHandle<T> {
+    public fn id(&self) -> ThreadId;
+    public fn name(&self) -> Maybe<&Text>;
+    public fn is_finished(&self) -> Bool;
+    public fn join(mut self) -> Result<T, ThreadError>;
+}
 
 public type ThreadBuilder is { /* fluent */ };
 
@@ -540,58 +551,27 @@ implement Thread {
     public fn unpark(thread_id: ThreadId);
 }
 
-// Four variants. There is no StackTooSmall, OutOfMemory, NameTooLong or
-// ProfileUnsupported, and SpawnFailed carries no payload.
 public type ThreadError is
     | SpawnFailed | JoinFailed | Panicked | InvalidName;
 
-// `ThreadStackFrame`, and every resolvable field is a `Maybe` because
-// symbolication is deferred and may fail.
 public type ThreadStackFrame is {
-    ip:     UInt64,
-    symbol: Maybe<Text>,
-    file:   Maybe<Text>,
-    line:   Maybe<Int>,
-    column: Maybe<Int>,
+    public ip: UInt64,
+    public symbol: Maybe<Text>,
+    public file: Maybe<Text>,
+    public line: Maybe<Int>,
+    public column: Maybe<Int>,
 };
-
-public type StackTrace is { frames: List<ThreadStackFrame> };
 ```
 
-`StackTrace` records no thread id — `StackTrace.capture()` is written to
-walk the calling thread's own frames, up to 64 of them.
+`StackTrace.capture()` records up to 64 active frames on the calling thread,
+starting with the innermost call. The interpreter supplies function names and
+available source locations. Its frames have a zero instruction pointer.
+Native macOS frames contain return addresses. Their symbol and source fields
+are empty. Other native targets can return an empty trace.
 
-:::caution `capture()` does not walk anything yet
-
-Checked. The walk starts from `@frame_address(0)`, and type
-inference has no arm for that name, so it types as `Unit` — the frame
-pointer the loop tests and advances is not a pointer.
-
-The evidence is in the shipped bytecode rather than in a compiler run,
-because a single-file `verum check` over `core/` and the stdlib bake do
-not agree and the bake is what ships:
-
-```
-strings runtime.vbca | grep -c capture         38
-strings runtime.vbca | grep -c frame_address    0
-```
-
-The function is there. The intrinsic its walk depends on is not, under
-any name, anywhere in the archive.
-
-The gap is the same shape as the cubical `@builtin_*` family described
-on **[verification/cubical-hott](/docs/verification/cubical-hott)** — a
-name the compiler parses and does not type. It differs in one way worth
-knowing: there the failure is silent, here it is a visible `E400` that
-does not mention `@frame_address`, so a reader sees `found 'Unit'` and
-has nowhere to look for where the `Unit` came from.
-
-Nothing about `StackTrace`'s own shape is affected: the record, its
-fields and `ThreadStackFrame` are all real.
-
-This box stops being true when `frame_address` appears in the archive
-alongside `capture`.
-:::
+Use `trace.len()` or `trace.is_empty()` before indexing `trace.frames()`.
+For example, `trace.frames()[0].ip` reads the innermost return address on
+native macOS. `StackTrace.empty()` constructs an empty trace on every tier.
 
 ## Blocking worker pools
 
