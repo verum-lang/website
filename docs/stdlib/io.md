@@ -150,6 +150,11 @@ type Read is protocol {
 }
 ```
 
+A chained reader owns both input readers. A read into an empty destination
+returns zero without calling either reader. If the first reader returns an
+error, the next nonempty read retries it. Once that reader returns zero for a nonempty
+destination, all subsequent data comes from the second reader.
+
 ### `Write`
 
 ```verum
@@ -187,6 +192,11 @@ type BufRead is protocol extends Read {
     fn split(self, delim: Byte) -> SplitIter<Self>;
 }
 ```
+
+`read_until` appends bytes to the supplied list and includes the first
+matching delimiter. It returns the number of bytes appended. Any bytes
+after the delimiter remain available for the next read. At end of input
+it returns zero when it has appended no bytes.
 
 ### Async variants
 
