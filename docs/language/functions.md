@@ -530,6 +530,26 @@ The original value must live through the last use of the reference. If
 the supplied function borrows a field of its own captured receiver, that
 receiver must also remain alive while the result is in use.
 
+Pure callbacks carry the same storage requirements when a returned closure
+calls them. The input bound `A: Copy` lets each invocation pass its argument
+to the first callback and release the original argument synchronously.
+
+```verum
+mount core.base.protocols.Copy;
+
+public fn compose<A: Copy, B, C>(
+    first: pure fn(A) -> B, second: pure fn(B) -> C,
+) -> fn(A) -> C {
+    move |value: A| -> C { second(first(value)) }
+}
+```
+
+With doubling followed by adding three, the composition maps 20 to 43.
+Reversing the callbacks maps 20 to 46 and 11 to 28. If a generic callback
+can return a reference into its own captured storage, the caller must
+establish that the reference remains valid. Importing the composition
+from a compiled module preserves this check.
+
 An instance method can also be saved as a callable. Evaluating
 `let read = make_counter().read` evaluates `make_counter()` once and keeps
 the resulting receiver available for each call. The original temporary and
