@@ -271,7 +271,8 @@ For other element types, a foreign API also requires its own scalar or record en
 
 | | |
 |---|---|
-| `xs.push(value)` |  |
+| `xs.push(value)` | Appends one element. |
+| `xs.try_push(value) -> Result<(), AllocError>` | On a growth failure it returns the allocator error and keeps the existing elements and capacity. The rejected value is dropped. |
 | `xs.pop() -> Maybe<T>` | Moves out the last element. |
 | `xs.pop_front() -> Maybe<T>` | Moves out the first element. An empty list returns `None`. |
 | `xs.append(&mut other)` | Moves all elements to the end in order. The emptied list keeps its capacity. |
