@@ -191,6 +191,18 @@ fn checked(&checked self) { ... } // proven-safe borrow
 ```
 
 
+On a safe synchronous function, `@noescape` on a named `&T` or `&mut T`
+parameter limits the borrow to the call. The implementation can read the
+referent and can modify it through a mutable reference. Returning the
+borrow, storing it in a surviving object, or capturing it in a returned
+closure is a lifetime error. A reference already stored inside the
+referent keeps its own lifetime when copied.
+
+A protocol implementation inherits this requirement at the same argument
+position, including when the implementation uses a different parameter
+name. Callers can pass a local buffer through either a generic protocol
+bound or a dynamic protocol receiver.
+
 ### Names in function types
 
 A named input in a function type can appear in later input types and in

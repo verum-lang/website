@@ -140,10 +140,10 @@ EDEADLK=11), so a single shared table would silently mis-classify. See
 
 ```verum
 type Read is protocol {
-    fn read(&mut self, buf: &mut [Byte]) -> IoResult<Int>;
-    fn read_exact(&mut self, buf: &mut [Byte]) -> IoResult<()>;        // default
-    fn read_to_end(&mut self, buf: &mut List<Byte>) -> IoResult<Int>;  // default; retries EINTR
-    fn read_to_string(&mut self, out: &mut Text) -> IoResult<Int>;     // default
+    fn read(&mut self, @noescape buf: &mut [Byte]) -> IoResult<Int>;
+    fn read_exact(&mut self, @noescape buf: &mut [Byte]) -> IoResult<()>;        // default
+    fn read_to_end(&mut self, @noescape buf: &mut List<Byte>) -> IoResult<Int>;  // default; retries EINTR
+    fn read_to_string(&mut self, @noescape out: &mut Text) -> IoResult<Int>;     // default
     fn bytes(self) -> BytesIter<Self>;
     fn chain<R: Read>(self, next: R) -> Chain<Self, R>;
     fn take(self, limit: Int) -> Take<Self>;
@@ -159,10 +159,10 @@ destination, all subsequent data comes from the second reader.
 
 ```verum
 type Write is protocol {
-    fn write(&mut self, buf: &[Byte]) -> IoResult<Int>;
+    fn write(&mut self, @noescape buf: &[Byte]) -> IoResult<Int>;
     fn flush(&mut self) -> IoResult<()>;
-    fn write_all(&mut self, buf: &[Byte]) -> IoResult<()>;            // default; retries EINTR
-    fn write_fmt(&mut self, s: &Text) -> IoResult<()>;                // default
+    fn write_all(&mut self, @noescape buf: &[Byte]) -> IoResult<()>;            // default; retries EINTR
+    fn write_fmt(&mut self, @noescape s: &Text) -> IoResult<()>;                // default
 }
 ```
 
@@ -186,8 +186,8 @@ type BufRead is protocol extends Read {
     fn fill_buf(&mut self) -> IoResult<&[Byte]>;
     fn consume(&mut self, amt: Int);
     fn has_data_left(&mut self) -> IoResult<Bool>;                    // default
-    fn read_until(&mut self, delim: Byte, buf: &mut List<Byte>) -> IoResult<Int>;
-    fn read_line(&mut self, buf: &mut Text) -> IoResult<Int>;
+    fn read_until(&mut self, delim: Byte, @noescape buf: &mut List<Byte>) -> IoResult<Int>;
+    fn read_line(&mut self, @noescape buf: &mut Text) -> IoResult<Int>;
     fn lines(self) -> LinesIter<Self>;
     fn split(self, delim: Byte) -> SplitIter<Self>;
 }
