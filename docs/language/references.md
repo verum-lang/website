@@ -163,8 +163,11 @@ can inspect the target repeatedly. This distinction also applies through
 reference aliases and nested dereferences.
 
 `Heap<T>` and `Shared<T>` declare this relationship in the standard
-library. A lock guard can also expose its protected value through
-`Deref`, but dereference behaviour and lock release are separate issues.
+library. When an affine guard implements `Drop`, a reference obtained
+through its `Deref` or `DerefMut` implementation can be used only while
+the guard is live. This also applies when the guard stores a reference
+to data that outlives it. Read or update the protected value before the
+guard leaves scope.
 
 **Known limitation:** qualified wrapper receivers,
 chained method results, and nested fields through `Deref` still have
