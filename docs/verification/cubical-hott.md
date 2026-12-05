@@ -274,9 +274,10 @@ public type Equiv<A, B> is {
 };
 ```
 
-`forward` / `backward` are the canonical pair; `fwd` / `bwd` are
-short aliases the cubical-tactic dispatcher pattern-matches on. The
-`proof` field carries the full quasi-inverse witness `IsEquiv<A, B>`:
+The record stores four separate function values. Inside `core.math.hott`,
+`(e.forward)(a)` applies the function stored in `e.forward` to `a`.
+An importing module cannot read these private fields. The `proof` field
+carries the quasi-inverse witness `IsEquiv<A, B>`.
 
 ```verum
 public type IsEquiv<A, B> is {
@@ -289,9 +290,9 @@ public type IsEquiv<A, B> is {
 };
 ```
 
-All four function fields must be supplied at construction so the
-struct layout stays predictable. Constructing an `Equiv` is
-non-trivial; the `by cubical` tactic handles common cases.
+Construction inside `core.math.hott` supplies all four functions and
+the proof record. The field types allow the four functions to be
+supplied independently.
 
 ## Tactics for cubical
 
