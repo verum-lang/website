@@ -121,6 +121,17 @@ the list in input order. The identity transformation passes each item to the
 sink. Returning `ReduceResult.Reduced(acc)` stops before the next item.
 An empty list returns the initial accumulator without calling the sink.
 
+Pass `counter` as the sink to count items from an initial integer.
+
+```verum
+let inputs: List<Int> = [4, 8, 3];
+let step: Reducer<Int, Int> = counter;
+let count = transduce_into(inputs, identity<Int>(), 70, step);  // 73
+```
+
+`drain((), item)` releases the item and returns `ReduceResult.Continue(())`.
+A synchronous reducer requires synchronous cleanup for its input type.
+
 ## 5. Typed command DSLs — `GitCmd`, `DockerCmd`
 
 `GitCmd` and `DockerCmd` are SUM TYPES with record variants, not fluent
