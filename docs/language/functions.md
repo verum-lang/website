@@ -60,6 +60,11 @@ termination or freedom from failure. Resource-specific property variants
 are not all covered by this exclusion rule; see the
 [property requirement implementation](https://github.com/verum-lang/verum/blob/main/crates/verum_types/src/computational_properties.rs).
 
+A pure function can update a field of a record it owns. Assigning to the
+same field through a mutable reference changes the caller's record and
+contributes `Mutates`. Implicit field access through `DerefMut` follows
+the same rule. Reading the field preserves the pure bound.
+
 Default argument expressions and `requires`/`ensures` clauses also contribute
 to the checked function bound. Unknown operations in these expressions remain
 unknown through forwarding wrappers.
