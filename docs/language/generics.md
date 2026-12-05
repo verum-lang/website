@@ -81,6 +81,13 @@ exact type identity and context requirements. By contrast, `where F = fn(A)
 -> B` is an exact type equation, not a callable allowance. Both the source
 checker and retained archive declarations preserve this distinction.
 
+A protocol can put a callable bound on one of its own type parameters.
+For example, `Family<A, R: fn(A, A) -> Bool>` accepts
+`fn(Int, Int) -> Bool` for `R` when `A` is `Int`. Implementations and
+dynamic protocol types check the same callable bound. A second parameter
+of type `Bool`, an `Int` result, or an asynchronous callable fails this
+example. A generic implementation can supply its own matching callable bound.
+
 ### Associated-type bounds
 
 Constrain a protocol's associated type:
