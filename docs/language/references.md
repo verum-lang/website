@@ -221,6 +221,8 @@ alive. Taking `&cursor.data` borrows the descriptor field in the cursor
 itself. A method with several returns must satisfy the lifetime bound on
 every returning branch.
 
+A method can borrow a field of an element stored in a list. For example, when `row = &rows[i]`, the `clone` method on `row.0` can return a value holding a reference to its own field. The source list must stay alive while the copy holds that reference.
+
 A polling frame can hold a worker by exclusive reference and pass a separate
 scratch field to the worker’s method. If the worker returns an `&Int` it
 already holds, the caller can keep that reference after the frame is consumed.
