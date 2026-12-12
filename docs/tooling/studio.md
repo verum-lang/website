@@ -550,6 +550,17 @@ source range. They do not underline text in the importing file. Selecting one
 opens the dependency and checks its source hash and project revision before
 selecting the range; changed sources require fresh analysis.
 
+In **Current file**, search by diagnostic code, message or path. The search
+includes compiler notes and related locations. Enter several words to require
+all of them, in any order. Choose a severity to narrow the results further.
+The tab count shows matching findings and the total, including dependencies.
+
+**F8** and **Shift + F8** move between matching findings in the open file.
+Select a dependency finding in the list to open its source. Use **Reset filters**
+or press **Escape** in the filter controls to show all findings again.
+**Project lint** has its own search. While that view is open, the editor
+navigates all diagnostics in the current file.
+
 Select a diagnostic to navigate to its source range. Expand **Compiler details**
 beside a finding to read the compiler’s notes and suggested action. The editor
 shows the same details in its diagnostic tooltip. For errors inside a function,
