@@ -567,6 +567,20 @@ shows the same details in its diagnostic tooltip. For errors inside a function,
 the note names the enclosing declaration when the compiler can locate it.
 The agent analysis tool receives those notes and suggestions with the diagnostic.
 
+For an unknown context in a `using` list, **F8** selects the name. Press
+**Ctrl + .** (**Cmd + .** on macOS) to request code actions for the selection.
+Studio sends the diagnostics at that selection to the language service.
+Refactorings may also appear in the list.
+
+Choose a text edit to review its locations, removed text and inserted text.
+**F2** opens the same preview after you enter a new symbol name.
+**Apply to editor** changes the buffer. Save the file separately to keep the
+changes. **Cancel** leaves the buffer untouched.
+
+Studio accepts complete text edits for the open file. If an action needs to
+change another file, Studio leaves the entire edit unapplied. If you have
+edited the buffer while waiting, request the action again.
+
 Use **Copy diagnostic** beside one finding in **Current file** to prepare a
 bug report. The text includes the severity, code when available, file and
 one-based line and column. It includes the full message, notes, suggested
