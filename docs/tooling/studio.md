@@ -567,6 +567,10 @@ shows the same details in its diagnostic tooltip. For errors inside a function,
 the note names the enclosing declaration when the compiler can locate it.
 The agent analysis tool receives those notes and suggestions with the diagnostic.
 
+Choose **Quick fix / Code actions** beside a finding in the open file to
+request actions for that finding alone. The editor keeps its selection.
+For a finding in a dependency, open the dependency first.
+
 For an unknown context in a `using` list, **F8** selects the name. Press
 **Ctrl + .** (**Cmd + .** on macOS) to request code actions for the selection.
 Studio sends the diagnostics at that selection to the language service.
