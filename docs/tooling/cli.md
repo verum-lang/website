@@ -797,12 +797,37 @@ For panic / fatal-signal crash reports see the
 ## VBC archive inspection (`verum vbc-version`)
 
 ```bash
-verum vbc-version <FILE>
+verum vbc-version <FILE.vbc> [--raw]
+verum vbc-version <ARCHIVE.vbca> --dump-fn <SUBSTRING>
+verum vbc-version <ARCHIVE.vbca> --string <ID>
+verum vbc-version <ARCHIVE.vbca> --find-strings <TEXT>
 ```
 
-Inspect a VBC archive header (magic, version, sections, hashes).
-Used to debug compiler / interpreter version skew between a
-built artefact and the running toolchain.
+For a single `.vbc` module, the default command reads the fixed header
+and reports the magic, version, section offsets, hashes and compatibility
+with this toolchain. Use `--raw` for one line of `key=value` fields.
+The header check does not validate function bodies.
+
+For a `.vbca` archive, choose one query. Each query reads the modules
+in archive order and supports both compressed and uncompressed members.
+
+- `--dump-fn` prints the bytes and decoded instructions of every function
+  whose name contains the substring. A declaration with no bytecode is
+  marked `EMPTY BODY`.
+- `--string` looks up a numeric string ID in each module. IDs are local
+  to a module. When reading a method ID from a disassembly, use the row
+  for the module containing that function.
+- `--find-strings` searches for a case-sensitive substring in every string
+  table, including literals and diagnostic messages. The JSON report
+  contains `is_stdlib`, `module_count`, `modules_scanned`, `string_count`,
+  `match_count` and a `matches` array. Each match has `module`, `id` and
+  `text`. A successful search with no matches returns an empty array
+  in `matches`.
+
+An unreadable member or a decoding error in a selected function makes
+the command exit with an error. Check the exit status before using any
+rows already printed. The JSON report is written only after the scan
+completes.
 
 ## Git hooks (`verum hooks`)
 
