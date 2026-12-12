@@ -567,6 +567,18 @@ shows the same details in its diagnostic tooltip. For errors inside a function,
 the note names the enclosing declaration when the compiler can locate it.
 The agent analysis tool receives those notes and suggestions with the diagnostic.
 
+Use **Copy diagnostic** beside one finding in **Current file** to prepare a
+bug report. The text includes the severity, code when available, file and
+one-based line and column. It includes the full message, notes, suggested
+actions and related locations, even when **Compiler details** is collapsed.
+File locations use workspace-relative paths. If Studio cannot resolve a path
+in the workspace, it keeps the line and column and omits the path.
+
+Studio checks that the analysis is current before copying. If your browser
+blocks the clipboard, allow clipboard access and try again. Review the report
+before sharing it. Studio does not attach the editor buffer, but compiler
+messages can quote your source.
+
 When a write would
 invalidate a dependent witness, the main diagnostic selects the write target or the mutating method name. Its
 related location selects the earlier field projection that established the
