@@ -5,14 +5,14 @@ sidebar_position: 18
 
 # Proof-honesty audit
 
-`verum audit --proof-honesty` classifies public theorem and axiom declarations
+`verum audit --proof-honesty` classifies top-level axioms, theorems, lemmas and corollaries
 by proof-body shape. It helps locate missing bodies, shallow wrappers and
 concentrated dependencies. It does not type-check the reported proof terms
 or establish that a formal statement faithfully expresses a source theorem.
 
 A long body can prove the wrong proposition. A one-line term can prove the
-right one. Step counts organize review; they are not a measure of verified
-mathematics.
+right one. Use step counts to organize review. Certificate replay is a
+separate check.
 
 ## Companion audits {#companion-audits-v2--v3-trusted-boundary-surfaces}
 
@@ -77,35 +77,49 @@ certification separately; this command does not perform it implicitly.
 
 ## Classification semantics
 
-The labels describe the classifier's syntactic categories:
+| Kind | What the audit found |
+|---|---|
+| `axiom-placeholder` | An axiom declaration, including a private one. |
+| `theorem-admitted` | An `admit` or `sorry` in the body, even in a nested tactic. |
+| `theorem-vacuous` | The contract check flagged the statement, for example because the conclusion repeats a premise. |
+| `theorem-no-proof-body` | The declaration has no proof body. |
+| `theorem-trivial-true` | The body contains no counted steps. The label says nothing about the truth of the proposition. |
+| `theorem-axiom-only` | The sole proof head matches an axiom declaration in the same file. A theorem parameter with the same name takes precedence. |
+| `theorem-single-application` | A single application with another target, including an unresolved name. |
+| `theorem-single-step` | One other step, such as a solver tactic or a bare hypothesis. |
+| `theorem-multi-step` | More than one counted step. |
 
-| Kind | Classification | Interpretation |
-|---|---|---|
-| `axiom-placeholder` | A public axiom declaration. | An assumption or marker requiring review, not a proved theorem. |
-| `theorem-no-proof-body` | A theorem without a proof body. | No proof body was available to this walker. |
-| `theorem-trivial-true` | A body with no counted proof steps. | Historical label for an empty shape; it does not determine the proposition. |
-| `theorem-axiom-only` | A nonempty body with at most one counted apply step and no counted let binding. | Includes proof terms and method bodies; the name does not establish an axiom dependency. |
-| `theorem-multi-step` | A nonempty body with multiple counted apply steps or at least one counted let binding. | Structured syntax, not evidence of successful kernel replay. |
+The walker counts nested calls and closures in proof terms and `exact`
+expressions. It counts `apply` as one tactic, including its arguments.
+It visits branches even if a particular execution might skip them.
+An admission takes precedence over all other body classifications.
 
-The walker descends into tactic sequences. Term bodies and method bodies are
-counted as one step. `apply_count`, `let_bindings` and `proof_body_steps`
-therefore describe the representation of the body, not its mathematical
-strength. The classifier lives in
-`crates/verum_cli/src/commands/audit.rs::classify_proof_body`.
+The head is a syntactic clue. The audit cannot establish which imported
+declaration a call resolves to or which axioms a certificate transitively
+uses. A parameter can supply evidence, and a `requires` clause can make
+the result conditional. Neither establishes that a witness exists.
 
-## JSON schema (v1)
+## JSON schema (v3)
 
 | Field | Content |
 |---|---|
-| `schema_version` | `1` for the proof-body inventory. |
-| `scanned_files` | Number of files inspected. |
-| `totals` | Counts by classification. |
-| `by_lineage` | Path-based partitions of those counts. |
-| `rows` | Declaration name, kind, source file and syntactic step counts. |
+| `schema_version`, `evidence`, `kernel_replayed` | `3`, `"syntax-only"`, `false`. |
+| `scanned_files`, `parsed_files` | Files inspected and files with a usable syntax tree. |
+| `parse_errors`, `parse_error_details` | Files the inventory could not read or parse, with the path and reason. |
+| `rejected_files`, `source_errors`, `source_error_details` | Parsed files with blocking diagnostics, the number of diagnostics and their details. Rows from those files remain visible. |
+| `totals`, `by_lineage` | Counts by kind. The path components `msfs` and `diakrisis` define the two lineage groups. |
+| `rows` | File, declaration name, kind, step counts, `parameter_count` and `requires_count`. |
 
-The `by_lineage` grouping recognizes `/msfs/` and `/diakrisis/` in paths.
-This is an organizational convention, not a semantic analysis of a theory.
-Other audit commands have their own schema versions.
+For a single named step, `head` gives the name and `head_origin` describes
+the matching declaration or parameter. An unmatched name has origin
+`unresolved`. The two fields are null when there is no single bare name.
+The `review_required` flag highlights shallow or missing bodies, admissions,
+contract findings and axiom declarations. A false value leaves the proof
+unverified.
+
+A failed file check produces a nonzero exit status even when the JSON
+inventory contains rows. Check both the exit status and the diagnostic
+arrays before using the counts.
 
 ## CI gate pattern
 

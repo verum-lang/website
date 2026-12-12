@@ -486,11 +486,8 @@ read the subsections in this order:
 13. [CLI workflow](./cli-workflow.md) — end-to-end command use.
 14. [Proof corpora](./proof-corpora.md) — how large-scale
     proof corpora are structured on Verum.
-15. [Proof-honesty audit](./proof-honesty.md) — `verum audit
-    --proof-honesty` walker, classification semantics,
-    `audit-reports/proof-honesty.json` schema, and the
-    `core.math.*` carrier-protocol surface (DiakrisisPrimitive,
-    DualLAbsCandidate, OpenQuestion, StrictInclusionWitness, ...).
+15. [Proof-honesty audit](./proof-honesty.md) — proof-body classification,
+    source diagnostics and the JSON output of `verum audit --proof-honesty`.
 16. [Coord-consistency + framework-soundness audits](./coord-consistency-audit.md)
     — `verum audit --coord-consistency` (M4.B; supremum-of-cited-coords
     gate) and `verum audit --framework-soundness` (M4.A; corpus-side

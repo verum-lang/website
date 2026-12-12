@@ -393,9 +393,10 @@ Flags (specific audit modes; pick one):
   (Decidable / SemiDecidable / Undecidable).
 - `--coherent` — per-theorem `@verify(coherent*)` α-cert ⟺ ε-cert
   correspondence status.
-- `--proof-honesty` — per-theorem proof-body shape classification
-  (`axiom-placeholder` / `theorem-no-proof-body` / `theorem-trivial-true`
-  / `theorem-axiom-only` / `theorem-multi-step`) plus by-lineage totals.
+- `--proof-honesty` — [proof-body inventory](../verification/proof-honesty.md).
+  Reports declaration shapes, single-application targets and file diagnostics.
+  Use `--format json` for the machine-readable report. The command exits
+  with an error if parsing or source checks reject a file.
 - `--framework-soundness` (M4.A) — per-axiom K-FwAx classification
   (`sound` / `trivial-placeholder`). Mirror of kernel-side
   `SubsingletonRegime.ClosedPropositionOnly` gate at audit time.
