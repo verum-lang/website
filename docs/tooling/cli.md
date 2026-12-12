@@ -824,7 +824,8 @@ in archive order and supports both compressed and uncompressed members.
   `text`. A successful search with no matches returns an empty array
   in `matches`.
 
-An unreadable member or a decoding error in a selected function makes
+String queries validate all bytecode. `--dump-fn` checks member hashes
+and decodes only the matching function bodies. A failed check makes
 the command exit with an error. Check the exit status before using any
 rows already printed. The JSON report is written only after the scan
 completes.
