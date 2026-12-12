@@ -141,6 +141,20 @@ production call writes the archive, type metadata, symbol graph and their
 validation receipt. `--target`, when supplied, must match the archive
 producer's build target.
 
+`Modules with unavailable operations` counts distinct source modules where
+the compiler found an unavailable intrinsic or meta-function. One archive
+member can contain several source modules. The build can publish the archive
+with a nonzero count. Reaching a reported operation triggers a panic.
+
+With `--verbose`, `verum stdlib precompile` writes a report line to standard
+error after publication. Strip the prefix `[stdlib-unavailable] `, including
+the trailing space, and parse the rest of the line as JSON. The
+`affected_modules` field gives the count above. Each entry in `operations`
+identifies the source `module`, the zero-based byte `offset` in its source
+file, the enclosing `function` (or `<top-level>`) and the `operation`.
+An empty array means the compiler found no such sites in this build.
+Run the project to check the code paths it uses.
+
 When building the Rust toolchain, set `VERUM_PRECOMPILE_THREADS` to the same
 positive worker count to control automatic stdlib compilation. This scheduling
 setting does not make a stale archive valid or disable any semantic checks.
