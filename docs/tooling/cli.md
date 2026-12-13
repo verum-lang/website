@@ -657,6 +657,14 @@ concrete type and any required protocol. If it reports an invalid bytecode
 range, rebuild the affected library with the current compiler. `E801` refers
 to an ABI mismatch, and `E613` identifies an undeclared context requirement.
 
+If native compilation fails while checking a runtime type or dropping a
+value, the message can identify a function, a VBC instruction and a
+register. The instruction index starts at zero within that function. For
+example, `IsType` tests the identity of a value at runtime. A missing
+identity means the compiler could not determine how to perform that
+test on the target. Include the whole message and the target in your
+report. Use the source location for navigation when one is available.
+
 ## Crash reports
 
 The toolchain captures panics and fatal signals to structured reports

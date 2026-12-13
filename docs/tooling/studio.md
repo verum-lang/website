@@ -627,6 +627,14 @@ Studio accepts complete text edits for the open file. If an action needs to
 change another file, Studio leaves the entire edit unapplied. If you have
 edited the buffer while waiting, request the action again.
 
+In **Diagnostics**, select **Current file** and choose **Copy visible
+diagnostics** beside the filters to copy a report in display order. To
+collect just the errors in a dependency, select **Error** and enter its
+path in the search box. You can also focus the copy button and press
+**Enter**. Copying is available while the current analysis has at least
+one matching finding. The button belongs to the current file view, which
+includes its dependency diagnostics.
+
 Use **Copy diagnostic** beside one finding in **Current file** to prepare a
 bug report. The text includes the severity, code when available, file and
 one-based line and column. It includes the full message, notes, suggested

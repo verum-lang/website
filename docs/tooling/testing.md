@@ -36,15 +36,24 @@ verum bench                   # run every @bench with time-budget sampling
 
 | Attribute | What it becomes |
 |-----------|-----------------|
-| `@test fn f() { … }` | one test entry named `modulename.f` |
+| `@test fn f() { … }` | one test entry named `modulename::f` |
 | `@property fn f(args…) { … }` | one **property-based** entry — the harness feeds random inputs and shrinks on failure |
-| `@test_case(args…)` on one function | N entries, `modulename.f[0]`, `modulename.f[1]`, … |
+| `@test_case(args…)` on one function | N entries, `modulename::f[0]`, `modulename::f[1]`, … |
 | `@ignore` / `@ignored` | the entry is present but skipped by default |
-| whole-file test (file has `fn main()` and no `@test`) | one entry named after the file |
+| whole-file test (file has `fn main()` and no `@test` or `@property`) | one entry named after the file |
 
-Discovery is AST-driven — the file is parsed first, and a pattern-scan
-fallback kicks in only if parsing fails (so half-complete work still
-lists). You can always check what the runner sees with:
+The runner parses each file and evaluates `@cfg` before listing or running
+tests. Test mode enables `@cfg(test)`. The manifest's `[features].default`
+list supplies enabled features. A disabled test leaves no entry, even when
+the same file defines a helper `main`. If every test is disabled, the JSON
+suite and summary report zero tests.
+
+A parse error or malformed configuration predicate stops discovery. When
+you run a named test, a missing or ambiguous body causes a compilation
+error. The interpreter checks the selected declaration in its source file,
+including when another module defines a function with the same name.
+
+To inspect the active test list, run either command.
 
 ```bash
 verum test --list
