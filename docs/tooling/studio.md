@@ -197,6 +197,11 @@ filter is active. The summary also shows how many matches are on screen and
 how many files the parser accepted. Select a finding to open its source
 location.
 
+Use double quotes to search for an exact phrase within one field. You can
+combine a phrase with separate words. For example, `main.vr "unused import"`
+matches the path and the phrase in the same finding. Matching ignores case.
+An opening quote groups the rest of the text while you type.
+
 Press **Enter** in the project search field to open the first displayed
 finding. **Shift + Enter** opens the last displayed finding. Choose **Show
 more findings** to include the next group in keyboard navigation.
@@ -576,7 +581,9 @@ selecting the range; changed sources require fresh analysis.
 
 In **Current file**, search by diagnostic code, message or path. The search
 includes compiler notes and related locations. Enter several words to require
-all of them, in any order. Choose a severity to narrow the results further.
+all of them, in any order. As in project lint, double quotes keep a phrase
+together. For example, `E400 "type mismatch"` requires both the code and the
+phrase. Choose a severity to narrow the results further.
 The tab count shows matching findings and the total, including dependencies.
 
 In the diagnostics search field, press **Enter** to open the first displayed

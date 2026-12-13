@@ -326,6 +326,15 @@ fn head(xs: &List<Int>) -> Maybe<Int> {
 
 The fix is to return `xs.first()` directly.
 
+**An indirect call needs a resolved signature.**
+
+When the compiler cannot determine the type of a stored function, the
+diagnostic identifies a parameter by its one-based position or points to
+the return type. Check the type arguments supplied when constructing or
+calling the function. For an unresolved associated type, check which
+protocol implementation supplies it. A type nesting or size limit means
+the compiler could not finish checking the signature.
+
 **A callable bound is separate from its observed properties.**
 
 When callable property bounds disagree, the diagnostic shows both the required
