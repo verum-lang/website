@@ -191,17 +191,30 @@ Saving a draft also preserves edits made while the save request is in flight.
 
 Open **Results → Diagnostics** and select **Project lint**. Studio scans saved
 Verum sources across the workspace and applies the lint configuration of each
-package. The summary shows how many files the parser accepted. Filter by file
-path, rule or message, then select a finding to open its source location.
+package. Search by file path, rule, message or suggestion. Choose a severity
+to narrow the results. The tab shows the matching count and total when a
+filter is active. The summary also shows how many matches are on screen and
+how many files the parser accepted. Select a finding to open its source
+location.
 
-Choose **Review suggested edit** to inspect the exact text a rule would change.
-**Apply to editor** creates a single undoable edit. Save the file when the
-change is ready. If the source changed after inspection, refresh the report
-before applying the suggestion.
+Expand **Files that could not be parsed** to open any affected file, even
+when its findings are filtered out or on a later page. If a file failed to
+parse and the report has no parser diagnostic for it, Studio counts one
+error for that file. Rules that scan text can still report other findings.
+
+**Suggested action** shows the linter’s advice below the message. When the
+linter also supplies edits, choose **Review suggested edit** to inspect the
+exact text the rule would change. **Apply to editor** creates a single
+undoable edit. Save the file when the change is ready. If the source changed
+after inspection, refresh the report before applying the edit.
 
 The command palette exposes **Inspect project with linter**. Agents use
 `verum_lint` and command-line clients use `verum lint --inspect`. Each report
 includes the source SHA-256 and UTF-16 edit ranges for each affected file.
+In the JSON report, the optional `finding.suggestion` field holds plain text.
+A finding can have a suggestion with no machine-applicable edits. The
+language server includes the suggestion on a separate line of the diagnostic
+message.
 
 ## Choose an interface language
 
@@ -558,8 +571,9 @@ The tab count shows matching findings and the total, including dependencies.
 **F8** and **Shift + F8** move between matching findings in the open file.
 Select a dependency finding in the list to open its source. Use **Reset filters**
 or press **Escape** in the filter controls to show all findings again.
-**Project lint** has its own search. While that view is open, the editor
-navigates all diagnostics in the current file.
+**Project lint** keeps its own search and severity settings. While that view
+is open, **F8** and **Shift + F8** navigate all diagnostics in the current
+file. Switch back to **Current file** to resume using its filters.
 
 Select a diagnostic to navigate to its source range. Expand **Compiler details**
 beside a finding to read the compiler’s notes and suggested action. The editor

@@ -114,6 +114,14 @@ To check individual modules during development, pass their qualified file-module
 verum stdlib check --stdlib-path ./core core.cli.error core.cli.config
 ```
 
+By default, the check uses the host platform. Use `--target` to select the declarations and function bodies enabled by `@cfg` for a different platform. For example, you can check Linux sources on macOS.
+
+```bash
+verum stdlib check --stdlib-path ./core --target x86_64-unknown-linux-gnu core.sys.linux
+```
+
+A module excluded by the target fails the check. Source checks do not publish an archive or run target code.
+
 To check every module and produce the archive and its metadata, run the full build.
 
 ```bash
