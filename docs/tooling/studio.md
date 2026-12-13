@@ -584,8 +584,16 @@ The agent analysis tool receives those notes and suggestions with the diagnostic
 A saved operation can have messages in **Diagnostics / standard error**.
 Studio offers a lookup for each of the first eight distinct codes in
 formatted error and warning lines. Select a code to read its explanation.
+After the operation finishes, select a location such as `src/main.vr:2:19` to
+open the corresponding line and column. Studio lists up to eight distinct
+locations in Verum files within the workspace. For **Check**, the temporary
+filename maps back to the file you checked. For both **Check** and **Run**,
+the input file must still match the recorded source, including unsaved edits.
+A location in a dependency refers to the version currently open or on disk.
+
 A program can print text in this format too. Studio preserves the original
-output and operation status. A lookup never edits the current file.
+output and operation status. Opening a location or an explanation leaves the
+source unchanged.
 
 Choose **Quick fix / Code actions** beside a finding in the open file to
 request actions for that finding alone. The editor keeps its selection.

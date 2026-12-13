@@ -538,7 +538,7 @@ volatile_store<T: Copy>(ptr: *volatile mut T, value: T)
 volatile_load_acquire<T: Copy>(ptr: *volatile T) -> T
 volatile_store_release<T: Copy>(ptr: *volatile mut T, value: T)
 
-// Block operations from core.intrinsics.memory
+// Unsafe block operations from core.intrinsics.memory
 volatile_copy<T>(src: *const T, dst: *mut T, count: USize)
 volatile_set<T>(dst: *mut T, val: T, count: USize)
 
@@ -561,7 +561,16 @@ Use `ptr_read_unaligned<T>` or `ptr_write_unaligned<T>` for a value at an
 address that may lack the natural alignment of `T`. The caller still needs
 a live, readable or writable region covering the complete value. A value
 read from storage must have a valid representation for its declared type.
-Use the volatile operations for accesses that require volatile semantics.
+Call `volatile_copy` and `volatile_set` in an `unsafe` block. The count is in
+elements. Supply a concrete integer of width 8, 16, 32 or 64 bits, `Float32`,
+`Float64`, `Bool` or `Char`. An open type parameter or a record of the same
+size cannot establish the element type.
+
+For a nonzero count, provide aligned pointers and enough writable space
+at the destination. A copy also needs initialized, readable source elements.
+Overlapping ranges are allowed. A self-copy still performs each volatile
+read and write. A zero count permits null pointers. Volatile access supplies
+no atomicity or synchronization.
 
 A raw write transfers ownership of its argument and skips the destructor
 of the previous contents. Release any previous owner first. After reading an
