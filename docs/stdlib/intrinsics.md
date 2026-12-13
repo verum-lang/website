@@ -527,10 +527,9 @@ slice_subslice<T>(s: &[T], start, end) -> &[T]
 slice_split_at<T>(s: &[T], at: Int) -> (&[T], &[T])
 slice_split_at_mut<T>(s: &mut [T], at: Int) -> (&mut [T], &mut [T])
 
-// Uninit
-uninit<T>() -> MaybeUninit<T>
-zeroed<T>() -> MaybeUninit<T>
-maybe_uninit_is_init<T>(m: &MaybeUninit<T>) -> Bool
+// Raw initialization
+public unsafe fn uninit<T>() -> T
+public unsafe fn zeroed<T>() -> T
 
 // Single-register operations from core.intrinsics.lowlevel.mmio
 volatile_load<T: Copy>(ptr: *volatile T) -> T
@@ -552,6 +551,41 @@ address. To write bytes in place, supply a `*mut Byte` to
 `slice_from_raw_parts_mut`. The length counts elements. When the owner is a
 `List<Byte>`, use its `as_slice()` or `as_mut_slice()` method so the view
 retains the list’s storage layout.
+
+### Tracking initialization
+
+Use `Maybe<T>` when you need to check whether a slot holds a value.
+`is_some()` checks the variant without reading raw storage. `replace(value)`
+stores `Some(value)` and returns the previous option. `take()` returns the
+current option and leaves `None`. Zero is a valid payload.
+
+```verum
+fn main() {
+    let mut slot: Maybe<Int> = Maybe.None;
+    assert(!slot.is_some());
+    let previous = slot.replace(0);
+    assert(previous.is_none());
+    assert(slot.is_some());
+    let value = slot.take();
+    assert(value == Maybe.Some(0));
+    assert(slot.is_none());
+}
+```
+
+In `core.intrinsics.memory`, the unsafe functions `uninit<T>()` and
+`zeroed<T>()` return `T` directly. Initialize the storage from `uninit<T>()`
+before reading or dropping it. Use the result of `zeroed<T>()` as a value
+only when the all-zero bit pattern is valid for `T`.
+
+For manual initialization, `core.base.memory.MaybeUninit<T>` wraps a
+single `T` without an initialization tag. Track successful writes yourself,
+including writes through `as_mut_ptr()`. Call `assume_init()`,
+`assume_init_ref()` or `assume_init_mut()` only after establishing that the
+slot contains a valid `T`. A raw reference cannot establish that fact.
+
+The wrapper's `write(value)` overwrites the slot without dropping the old
+payload. Dropping the wrapper also skips the payload's destructor. Before
+reusing or releasing the storage, move out or drop any live value exactly once.
 
 ### Raw memory and alignment
 
