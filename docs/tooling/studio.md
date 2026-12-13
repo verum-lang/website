@@ -197,6 +197,13 @@ filter is active. The summary also shows how many matches are on screen and
 how many files the parser accepted. Select a finding to open its source
 location.
 
+Use **Copy visible diagnostics** beside the project filters to copy the
+displayed findings in order. **Show more findings** adds the next matches
+to the report. Each entry includes the severity, rule, workspace-relative
+path and message, plus the one-based line and column and **Suggested action**
+when available. The report excludes edit payloads, source hashes and
+unsaved changes. Refresh the inspection after changing saved sources.
+
 Expand **Files that could not be parsed** to open any affected file, even
 when its findings are filtered out or on a later page. If a file failed to
 parse and the report has no parser diagnostic for it, Studio counts one
@@ -632,8 +639,8 @@ diagnostics** beside the filters to copy a report in display order. To
 collect just the errors in a dependency, select **Error** and enter its
 path in the search box. You can also focus the copy button and press
 **Enter**. Copying is available while the current analysis has at least
-one matching finding. The button belongs to the current file view, which
-includes its dependency diagnostics.
+one matching finding. This view includes dependency diagnostics. For
+saved sources across the workspace, see [Review project lint](#review-project-lint).
 
 Use **Copy diagnostic** beside one finding in **Current file** to prepare a
 bug report. The text includes the severity, code when available, file and

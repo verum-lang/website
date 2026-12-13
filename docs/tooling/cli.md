@@ -665,6 +665,13 @@ identity means the compiler could not determine how to perform that
 test on the target. Include the whole message and the target in your
 report. Use the source location for navigation when one is available.
 
+For a typed callback, `CallClosureTyped` identifies the call site and the
+register holding the callback. If the compiler selected a specific function
+for that call, the message can also name it as the producer. An unresolved
+signature means that the compiler could not establish the callback's full
+type for native code. Include the callback declaration and the types used
+at the call site when reporting this error.
+
 ## Crash reports
 
 The toolchain captures panics and fatal signals to structured reports
