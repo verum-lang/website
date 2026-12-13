@@ -121,8 +121,10 @@ measurement and is updated as the defects close.
   with [ML-KEM-768](/docs/stdlib/security/pq) for PQ-hybrid is the
   TLS 1.3 / QUIC default.
 - **KDFs** — [HKDF-SHA-256 / -SHA-384 / -SHA-512](/docs/stdlib/security/kdf)
-  for key derivation from high-entropy IKM. Argon2id for password
-  hashing (different module, planned).
+  for key derivation from high-entropy IKM. The
+  [Argon2id interface](/docs/stdlib/security/auth-primitives#argon2id-support)
+  validates profiles, but the derivation function returns
+  `PasswordHashError.UnsupportedBackend`.
 - **MACs** — [HMAC-SHA-256](/docs/stdlib/mac) is the right
   default for cookie signing / token MACs. Always verify tags with
   `constant_time_eq`, never `==`.
