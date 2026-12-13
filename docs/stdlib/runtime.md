@@ -155,6 +155,13 @@ an executor and an I/O driver. Every executor has a lifecycle. Code generic over
 `RuntimeExecutor` can inspect its task count and shut it down. For example, the
 synchronous profile has no scheduled asynchronous work.
 
+A profile lends its own services through `allocator_ref()`, `executor_handle()`
+and `io_driver_ref()`. Mount `RuntimeConfig` to call them. These methods are
+part of the protocol in every profile, even when the application enables
+no package features. Custom profiles implement all three accessors.
+Synchronous profiles can return `NoopExecutor` and embedded profiles can
+return `NoopDriver`. The concrete service determines which operations work.
+
 ```verum
 mount core.runtime.executor.{NoopExecutor, RuntimeExecutor};
 
