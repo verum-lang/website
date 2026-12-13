@@ -40,7 +40,7 @@ verum bench                   # run every @bench with time-budget sampling
 | `@property fn f(args…) { … }` | one **property-based** entry — the harness feeds random inputs and shrinks on failure |
 | `@test_case(args…)` on one function | N entries, `modulename::f[0]`, `modulename::f[1]`, … |
 | `@ignore` / `@ignored` | the entry is present but skipped by default |
-| whole-file test (file has `fn main()` and no `@test` or `@property`) | one entry named after the file |
+| whole-file test (file has `fn main()` and no `@test`, `@test_case` or `@property`) | one entry named after the file |
 
 The runner parses each file and evaluates `@cfg` before listing or running
 tests. Test mode enables `@cfg(test)`. The manifest's `[features].default`
@@ -48,9 +48,9 @@ list supplies enabled features. A disabled test leaves no entry, even when
 the same file defines a helper `main`. If every test is disabled, the JSON
 suite and summary report zero tests.
 
-A parse error or malformed configuration predicate stops discovery. When
-you run a named test, a missing or ambiguous body causes a compilation
-error. The interpreter checks the selected declaration in its source file,
+Syntax errors and malformed `@cfg` conditions stop discovery. The message
+points to the line and column in the file the runner parsed. A missing
+or ambiguous body causes a compilation error when the test runs. The interpreter checks the selected declaration in its source file,
 including when another module defines a function with the same name.
 
 To inspect the active test list, run either command.
@@ -245,11 +245,11 @@ testing](/docs/tooling/property-testing)**.
 
 ## Parametrised tests
 
-Stack `@test_case` attributes to run the same function body against
-multiple input tuples:
+Each `@test_case` supplies one row of arguments. You can omit `@test`.
+The runner gives each row a separate result, so a failed assertion
+identifies the exact inputs. This example defines four rows.
 
 ```verum
-@test
 @test_case(0, 0, 0)
 @test_case(1, 2, 3)
 @test_case(-5, 5, 0)
@@ -259,18 +259,13 @@ fn add_table(a: Int, b: Int, expected: Int) {
 }
 ```
 
-Discovery emits one entry per invocation:
+With the file saved as `tests/prop_cases.vr`, `verum test --list` includes
+`prop_cases::add_table[0]` through `prop_cases::add_table[3]`.
 
-```text
-test prop_cases.add_table[0] ... ok (0.21ms)
-test prop_cases.add_table[1] ... ok (0.18ms)
-test prop_cases.add_table[2] ... ok (0.18ms)
-test prop_cases.add_table[3] ... ok (0.16ms)
-```
-
-Attribute args accept `Int`, `Bool`, `Text`, `Float`, and negated
-numeric literals. Expressions aren't supported — keep the arg list
-literal or refactor the logic into a helper and write multiple `@test`s.
+Use one literal for every parameter. Supported values include signed
+64-bit integers, floating-point numbers, booleans and text. A row with
+a missing argument, an out-of-range integer or an expression such as
+`1 + 2` stops discovery. Use a separate function for `@property` tests.
 
 ## Coverage
 
