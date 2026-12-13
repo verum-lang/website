@@ -42,6 +42,18 @@ A `SocketAddr` retains its IP address, IPv6 flow information and interface
 scope when you call `with_port(port)`. Ports range from 0 to 65535. Use
 `address.with_port(0)` to request an available port when binding a new socket.
 
+## Socket timeouts and traffic class
+
+On TCP streams and UDP sockets, `set_read_timeout` and `set_write_timeout`
+affect one direction at a time. Pass `Maybe.None` to clear that timeout.
+On Windows the timeout must fit an unsigned 32-bit millisecond value.
+
+For UDP, `set_ip_tos` and `set_ipv6_tclass` request an outgoing traffic
+class. The corresponding `set_ip_recvtos` and `set_ipv6_recvtclass` calls
+request ancillary data for incoming datagrams. Check each result. A socket
+provider can refuse an option. A successful request alone cannot establish
+the traffic class a peer received.
+
 ## Socket ownership
 
 A `TcpStream` or `UdpSocket` owns its socket handle. On Linux and macOS,

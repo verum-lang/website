@@ -60,7 +60,7 @@ for the full open-defects list + deferred-action ranking.
 | `runtime.stack_alloc` | partial | Stack, arena and pool allocations run in source-compiled and saved VBC; archive lookup for const-generic methods has a separate limitation. |
 | `runtime.recovery` | partial | a foreign `Drop` implementation on a scope guard is not run |
 | `runtime.spawn` | partial | configured detached tasks require scheduler support for their options |
-| `runtime.task_queue` | complete (interp) | — |
+| `runtime.task_queue` | partial | The generic queues use a mutex per ring. Native concurrency needs separate validation. |
 | `runtime.supervisor` | complete (interp) | native borrowed root-supervisor access can fail; see below |
 | `runtime.mod` | partial | synchronous scopes restore thread-local state in the interpreter; native callback entry has an outstanding ownership limitation |
 
@@ -168,6 +168,27 @@ fn main() {
     assert_eq(active_after_shutdown(&executor), 0);
 }
 ```
+
+### Choosing a runtime profile
+
+The default configuration for macOS and Linux on x86-64 or ARM64, and
+Windows on x86-64, enables `runtime = "full"`. An explicit runtime setting
+replaces that default. The profile used to prepare a library determines
+which declarations its archive contains. A reduced archive cannot supply
+`FullRuntime` to an application that requests it.
+
+The `full` and `single_thread` profiles expose `core.runtime.task_queue`.
+A `WorkDeque` owner pops the newest task. A stealer takes the oldest.
+A busy ring gives `StealResult.Retry` to `steal()`. Operations that wait
+for the ring mutex include `push`, `pop`, `try_pop` and `steal_retry`.
+The executor uses a separate queue for scheduled tasks.
+
+The platform I/O driver in `full`, `single_thread` and `no_async` performs
+the operation during `submit`. Submission can block. The driver queues
+the result and releases the caller's borrowed buffer before returning.
+Reads and writes can complete partially, with at most 4096 bytes per
+submission. Consume each result once with `wait(handle)` or `poll`.
+A missing handle gives `WouldBlock` while the driver is open.
 
 `FullRuntime` and `SingleThreadRuntime` use `ProfileExecutor`. Its
 `AsyncExecutor` contract adds two operations. `block_on(future)` returns the
