@@ -48,6 +48,17 @@ list supplies enabled features. A disabled test leaves no entry, even when
 the same file defines a helper `main`. If every test is disabled, the JSON
 suite and summary report zero tests.
 
+The interpreter compiles each test file separately. Two files under
+`tests/` or `core-tests/` can each define `main` and private helpers with
+the same names. Running a script at the package root does not load these
+test directories as application modules. A directory such as `src/tests/`
+still belongs to the application.
+
+Use `src/lib.vr` for declarations shared with tests. In a package with
+only `src/main.vr` as its source entry, a test file that defines its own
+`main` runs independently of the application entry. A test file without
+a `main` can use declarations from the application entry.
+
 Syntax errors and malformed `@cfg` conditions stop discovery. The message
 points to the line and column in the file the runner parsed. A missing
 or ambiguous body causes a compilation error when the test runs. The interpreter checks the selected declaration in its source file,
