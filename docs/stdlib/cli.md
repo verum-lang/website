@@ -35,6 +35,20 @@ Everything else (help text, completions, man pages, JSON-schema
 description, dry-run mode) is derived from this spec by the
 runtime.
 
+### Read arguments in `main`
+
+In the interpreter and native macOS executables, `fn main()` can read
+`core.base.env.args()`. Its first element is the program name.
+
+On both, `fn main(args: List<Text>) -> Int` receives an owned list of
+user arguments in order. The first user argument is `args[0]`. Passing
+no arguments gives an empty list. An empty string still counts as one
+argument. The returned integer sets the exit code.
+
+A native macOS executable rejects invalid UTF-8 before calling this entry
+point. Native Windows builds reject this signature because the startup
+code cannot supply the argument list. Use `fn main()` for that target.
+
 ### Verify a command tree
 
 `core.cli.verify.verify(&command)` checks the root and each subcommand in
@@ -74,36 +88,14 @@ when every assignment satisfies the constraint.
 
 ## 2. Declarative API — `@command` derive (Phase 1)
 
-:::caution Not shipped
-The derive does not run yet — measured, not guessed. The library says so
-itself, and says it in a place you can read without leaving the shell:
+:::caution Declarative syntax
+The compiler does not generate a command parser from `@command`.
+The example below illustrates the syntax. A handler taking a custom
+`Args` record cannot serve as the program entry point.
 
-```
-grep -nE 'Status: Phase 1|macro pass lands' core/cli/derive.vr
-#  7:// Status: Phase 1 — semantic-only, scaffolding for the meta1 macro pass
-# 18:// Until the macro pass lands, hand-written code uses `cli.builder` to
-```
-
-Copying the block below and
-running it today gives `error: No main function found in VBC module`,
-because the entry point Verum recognises is `fn main()` or
-`fn main(args: List<Text>)` — a typed `fn main(args: Args) -> ExitCode`
-is part of the desugaring that has not landed.
-
-Two smaller differences from the library while you read: the derive's own
-contract spells its arguments with `=` (`@command(name = "tool", version
-= "1.0")`), and the handler is a named function taking a
-`&HandlerContext`, not `main`.  `core/cli/derive_example.vr` is the
-end-to-end shape the library itself maintains.
-
-**What works today** is §1 above — `App.new`, the fluent builder, and the
-combinator parser.  `ExitCode.Ok` and `ExitCode.ok()` are both real
-(`core/cli/error.vr`); everything else in this section describes the
-planned surface.
+The declaration in `core/cli/derive_example.vr` uses `=` for attribute
+arguments and a named handler taking `&HandlerContext`.
 :::
-
-The terse, recommended form.  Annotate a record type with
-`@command(...)` and let the compiler generate the spec:
 
 ```verum
 mount core.cli.*;
@@ -223,8 +215,9 @@ Only the first equals sign separates the name from the value. For example,
 The command parser and the flag combinator use the same rule.
 
 A parser combinator reads a shared slice of argv tokens. Call
-`parser.parse(tokens, at)` with a zero-based position, or use position 1
-to skip the program name in `env.args()`. The result is a
+`parser.parse(tokens, at)` with position 0 for the list passed to
+`main(args: List<Text>)` or position 1 to skip the program name in
+`env.args()`. The result is a
 `core.cli.parser.ParseStep<A>` with three variants.
 
 | Result | Meaning |
