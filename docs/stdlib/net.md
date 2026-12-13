@@ -103,6 +103,13 @@ space reserved for the read. The result gives the number of bytes appended.
 After the peer calls `shutdown(ShutdownKind.Write)`, a read returns zero
 once previously sent bytes have been consumed.
 
+Use `stream.peer_cred()` to query the kernel for the connected peer. A
+successful result contains a `PeerCred` record with a process ID
+(`pid: Int32`), an effective user ID (`uid: UInt32`) and an effective
+group ID (`gid: UInt32`). A negative PID indicates an unknown process.
+Use the result of the query when checking identity. Application code can
+construct records with arbitrary numbers.
+
 ### Passing file descriptors
 
 The `SCM_RIGHTS` implementation in `core/net/unix.vr` targets little-endian
@@ -131,12 +138,11 @@ the associated bytes.
 | --- | --- |
 | `Os(code)` | A system call failed with the platform's `errno`. |
 | `Malformed(message)` | Invalid input or control data, including an empty byte slice or too many descriptors. |
-| `ControlBufferTooSmall { need, have }` | Insufficient space for ancillary data. On truncation, `need` can be a lower bound. |
+| `ControlBufferTooSmall { need, have }` | The public fields give required and available space in bytes. On truncation, `need` can be a lower bound. |
 | `NotImplemented(message)` | The build lacks descriptor passing for this target. |
 
-Live socket checks cover the methods in isolation in the macOS interpreter.
-End-to-end use through a packaged SDK, Linux execution and native binaries
-remain unverified.
+Live socket checks cover descriptor transfer through the packaged macOS
+interpreter. Linux execution and native binaries remain unverified.
 
 ## TLS transport
 
