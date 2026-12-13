@@ -634,18 +634,12 @@ Run `verum explain E404` to see how to correct a record field and how to
 give an empty list an element type. For a misspelled record field, the
 diagnostic points to the label. The compiler considers visible fields on the
 selected type and omits the suggested edit when several names are equally close.
-Codes without a worked example show their one-line meaning and category.
 
-This page used to carry a caveat here: that `E801` was printed for an
-undeclared context while the registry assigned it to an FFI ABI
-mismatch, so `explain` answered about the wrong thing. **That is fixed.**
-The missing-context diagnostic emits `E613`, which the registry
-describes as "context used but not declared in the function signature",
-and `crates/verum_types/src/lib.rs` records the history at the emit site.
-
-Checked across the whole registry: no documented code now
-describes something the compiler never prints. If an explanation still
-does not match the error you saw, trust the error and report it.
+Keep any leading zeros. `verum explain E0801` explains a failure while
+specializing generic code for a native build. Check the first message for the
+concrete type and any required protocol. If it reports an invalid bytecode
+range, rebuild the affected library with the current compiler. `E801` refers
+to an ABI mismatch, and `E613` identifies an undeclared context requirement.
 
 ## Crash reports
 

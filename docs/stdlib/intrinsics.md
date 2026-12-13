@@ -504,14 +504,15 @@ ptr_read<T>(p: *const T) -> T
 ptr_read_unaligned<T>(p: *const T) -> T
 ptr_read_volatile<T>(p: *const T) -> T
 ptr_write<T>(p: *mut T, v: T)
-ptr_write_unaligned<T>(p, v)                       ptr_write_volatile<T>(p, v)
+ptr_write_unaligned<T>(p: *mut T, v: T)
+ptr_write_volatile<T>(p: *mut T, v: T)
 ptr_write_bytes<T>(p: *mut T, byte: Byte, count: Int)
 ptr_offset<T>(p: *const T, count: ISize) -> *const T
 ptr_offset_mut<T>(p: *mut T, count: ISize) -> *mut T
 ptr_add<T>(p, count) / ptr_sub<T>(p, count)
 null_ptr<T>() -> *const T          null_ptr_mut<T>() -> *mut T
 ptr_is_null<T>(p) -> Bool
-ptr_is_aligned<T>(p) -> Bool       ptr_is_aligned_to<T>(p, align: Int) -> Bool
+ptr_is_aligned<T>(p) -> Bool       ptr_is_aligned_to<T>(p, align: USize) -> Bool
 drop_in_place<T>(p: *mut T)
 
 // Slice (unsafe)
@@ -552,31 +553,22 @@ address. To write bytes in place, supply a `*mut Byte` to
 `List<Byte>`, use its `as_slice()` or `as_mut_slice()` method so the view
 retains the list’s storage layout.
 
-### Conformance status — memory ⚠️ partial
+### Raw memory and alignment
 
-Suite: `core-tests/intrinsics/memory/` (unit + regression + `audit.md`).
-**Value-level subset GREEN on BOTH tiers (interp 11/11 + AOT 11/11):**
-`swap`, `replace`, `transmute`, `null_ptr`/`null_ptr_mut`/`ptr_is_null`,
-`zeroed`.
+Use `ptr_is_aligned<T>` to check the address against `T.alignment`. This
+check does not read the value or establish that the address is live.
+Use `ptr_read_unaligned<T>` or `ptr_write_unaligned<T>` for a value at an
+address that may lack the natural alignment of `T`. The caller still needs
+a live, readable or writable region covering the complete value. A value
+read from storage must have a valid representation for its declared type.
+Use the volatile operations for accesses that require volatile semantics.
 
-**Fix landed:** `null_ptr`/`ptr_is_null` returned `nil` — their registry
-strategies (`DirectOpcode(LoadI)` with no immediate; `DirectOpcode(EqI)` with a
-single operand) fell through to `LoadNil`. Now dedicated inline sequences
-(`LoadI 0` / `LoadI 0` + `CmpI eq`).
-
-**Raw-pointer coverage:** the surface has a focused
-harness over a `List`-backing pointer (`as_mut_ptr`). `ptr_read`/`ptr_write` work
-on AOT; **`ptr_offset`/`ptr_add`/`ptr_sub` were fixed** — they advanced by *bytes*
-not *elements*, so `ptr_offset(p, 1)` landed mid-slot (every backing slot is an
-8-byte NaN-boxed `Value`). The fix scales by the slot size on both tiers (AOT
-`lower_ptr_add`/`sub` GEP over `i64`; interpreter `offset × 8`), validated AOT
-`v0=99 v1=20 v2=30` with no regression (conversion 59/60). **Still deferred:**
-`memcpy`/`memset`/`memcmp`, `slice_*`, `ptr_is_aligned`, `ptr_to_ref`, `uninit`
-(the full `MEM-RAWPTR-HARNESS-1` both-tier surface); and an interpreter-tier
-`ptr_read` defect — a deref of a calloc'd `List`-backing pointer hits the
-identity-deref path (returns the pointer instead of `*p`); the AOT reads `*p`
-correctly. Partly covered today by the [`mem`](/docs/stdlib/mem) and
-`base/memory` suites (the CBGR safety layer).
+A raw write transfers ownership of its argument and skips the destructor
+of the previous contents. Release any previous owner first. After reading an
+affine value back, consume that owner once and treat the old bytes as
+uninitialized. A record with multiple fields occupies complete Verum value
+slots. For an external wire format, read individual scalar fields and account
+for byte order explicitly.
 
 ---
 
@@ -791,9 +783,15 @@ target_pointer_width() -> UInt32
 target_is_little_endian() -> Bool
 
 rdtsc() -> UInt64                         // x86_64
-rdtscp() -> (UInt64, UInt32)
+rdtscp() -> (UInt64, UInt32)              // x86_64
 spin_hint()                                // pause / yield instruction
 ```
+
+On x86_64, `rdtscp()` reads the time-stamp counter and `IA32_TSC_AUX`
+together. The operating system chooses the auxiliary value. It may have a
+different meaning from a processor ID. Execution requires permission to use
+CPUID and read the counter, and fails on a CPU without RDTSCP. This operation
+does not provide a full memory fence or synchronization across cores.
 
 `target_has_atomic<T>()` reports atomic storage support for a declared integer,
 boolean or pointer type, including aliases. It combines the selected backend's

@@ -581,6 +581,12 @@ shows the same details in its diagnostic tooltip. For errors inside a function,
 the note names the enclosing declaration when the compiler can locate it.
 The agent analysis tool receives those notes and suggestions with the diagnostic.
 
+A saved operation can have messages in **Diagnostics / standard error**.
+Studio offers a lookup for each of the first eight distinct codes in
+formatted error and warning lines. Select a code to read its explanation.
+A program can print text in this format too. Studio preserves the original
+output and operation status. A lookup never edits the current file.
+
 Choose **Quick fix / Code actions** beside a finding in the open file to
 request actions for that finding alone. The editor keeps its selection.
 For a finding in a dependency, open the dependency first.
