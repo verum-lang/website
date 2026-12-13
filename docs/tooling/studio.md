@@ -585,6 +585,16 @@ Choose **Quick fix / Code actions** beside a finding in the open file to
 request actions for that finding alone. The editor keeps its selection.
 For a finding in a dependency, open the dependency first.
 
+When the compiler supplies a text edit, **Compiler details** shows its title.
+You can search for the title in the diagnostics filter. Select a title in the
+open file to preview the edit. Studio asks the language service for a current
+action and checks that its file, range and replacement still match. If the
+action has changed or several actions match, select the current finding again.
+
+For example, the compiler may offer to correct a misspelled field when there
+is a single close match among the visible fields. For a shorthand initializer,
+check that the preview keeps the original variable on the right of the colon.
+
 For an unknown context in a `using` list, **F8** selects the name. Press
 **Ctrl + .** (**Cmd + .** on macOS) to request code actions for the selection.
 Studio sends the diagnostics at that selection to the language service.

@@ -624,14 +624,17 @@ verum smt-stats [--json] [--reset]     # last-session routing telemetry
 | `E1xx` | name resolution | `E100` undefined variable, `E102` wrong arity |
 | `E2xx` | modules | `E201` circular import |
 | `E3xx` | memory and lifetimes | `E305` uninitialized value, `E310` use after move |
-| `E4xx` | types | `E400` type mismatch, `E404` missing protocol impl |
+| `E4xx` | types | `E400` type mismatch, `E404` unknown member, unresolved type or missing protocol implementation |
 | `E5xx` | verification | `E502` refinement predicate false |
 | `E6xx` | contexts | `E600` context not provided |
 | `E8xx` | FFI | `E800` foreign call convention |
 | `E9xx` | internal | `E900` internal compiler error |
 
-Some codes carry a worked example with causes and fixes; the rest show
-their one-line meaning and category.
+Run `verum explain E404` to see how to correct a record field and how to
+give an empty list an element type. For a misspelled record field, the
+diagnostic points to the label. The compiler considers visible fields on the
+selected type and omits the suggested edit when several names are equally close.
+Codes without a worked example show their one-line meaning and category.
 
 This page used to carry a caveat here: that `E801` was printed for an
 undeclared context while the registry assigned it to an FFI ABI
