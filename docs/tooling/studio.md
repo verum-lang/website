@@ -589,6 +589,10 @@ open the corresponding line and column. Studio lists up to eight distinct
 locations in Verum files within the workspace. For **Check**, the temporary
 filename maps back to the file you checked. For both **Check** and **Run**,
 the input file must still match the recorded source, including unsaved edits.
+If the compiler marks an expression with carets and the entire source line
+matches, Studio selects that expression. For example, when a diagnostic
+underlines both digits of `42`, the link selects both digits. If the underline
+is missing or ambiguous, the link places the cursor at the reported column.
 A location in a dependency refers to the version currently open or on disk.
 
 A program can print text in this format too. Studio preserves the original

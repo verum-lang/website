@@ -635,6 +635,14 @@ give an empty list an element type. For a misspelled record field, the
 diagnostic points to the label. The compiler considers visible fields on the
 selected type and omits the suggested edit when several names are equally close.
 
+When you run a draft from standard input with `--stdin-filepath`, the
+diagnostic shows the text the compiler checked. The file on disk stays
+unchanged. If a location could refer to several different revisions in
+the same session, the compiler prints the location without a source excerpt.
+
+A failed project check prints one summary. Two errors on different lines
+still have separate locations, even when their messages match.
+
 A message such as `source dependencies changed while loading` names a
 declaration whose earlier type check depended on a different module
 registry. Look for the changed lookup, module alias or catalog in the
