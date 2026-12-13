@@ -335,6 +335,18 @@ calling the function. For an unresolved associated type, check which
 protocol implementation supplies it. A type nesting or size limit means
 the compiler could not finish checking the signature.
 
+**Native array access needs a known storage layout.**
+
+A fixed array can use packed storage or a list representation. To read
+its length or access an element, the native compiler must know which
+layout reaches that operation. Check the return values on each branch
+and the arguments passed to the function named in the diagnostic.
+
+For an error inside a function, the VBC instruction number is a zero-based
+position in the function's bytecode. A message that mentions parameter
+checking instead points to the incoming argument layout. Include the
+function name and the full diagnostic when reporting a failure.
+
 **A callable bound is separate from its observed properties.**
 
 When callable property bounds disagree, the diagnostic shows both the required
