@@ -101,8 +101,42 @@ after closing the listener if you need to reuse that name.
 `UnixStream.read_async(&mut bytes).await` appends to a `List<Byte>` with
 space reserved for the read. The result gives the number of bytes appended.
 After the peer calls `shutdown(ShutdownKind.Write)`, a read returns zero
-once previously sent bytes have been consumed. `send_fds` and `recv_fds`
-currently return `FdPassingError.NotImplemented`.
+once previously sent bytes have been consumed.
+
+### Passing file descriptors
+
+The `SCM_RIGHTS` implementation in `core/net/unix.vr` targets little-endian
+64-bit Linux and macOS. Both methods return `Result<Int, FdPassingError>`.
+Use `core.sys.common.FileDesc` for the descriptor type.
+The count gives the number of payload bytes transferred. Supply a nonempty
+byte slice. Each call handles up to 4096 bytes and 253 descriptors.
+
+- `stream.send_fds(buf, fds)` borrows a `&[Byte]` and a `&[FileDesc]`.
+  The sender retains ownership. After a positive short write, send the
+  remaining bytes without repeating the descriptors.
+- `stream.recv_fds(buf, fds)` writes into a `&mut [Byte]` and appends
+  new descriptors to a `&mut List<FileDesc>`. The caller owns each new
+  descriptor and must close it exactly once. If the peer sends only data,
+  the list stays unchanged. `Ok(0)` indicates end of stream.
+
+Linux sets close-on-exec when installing the descriptors. On macOS,
+`recv_fds` sets the flag after receipt. Serialize the call with `fork`
+and `exec` to prevent a child from inheriting descriptors in that interval.
+
+On a receive error, the method closes any descriptors it recovered and
+leaves existing entries untouched. The socket may already have consumed
+the associated bytes.
+
+| `FdPassingError` variant | Meaning |
+| --- | --- |
+| `Os(code)` | A system call failed with the platform's `errno`. |
+| `Malformed(message)` | Invalid input or control data, including an empty byte slice or too many descriptors. |
+| `ControlBufferTooSmall { need, have }` | Insufficient space for ancillary data. On truncation, `need` can be a lower bound. |
+| `NotImplemented(message)` | The build lacks descriptor passing for this target. |
+
+Live socket checks cover the methods in isolation in the macOS interpreter.
+End-to-end use through a packaged SDK, Linux execution and native binaries
+remain unverified.
 
 ## TLS transport
 
