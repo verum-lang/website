@@ -162,6 +162,17 @@ no package features. Custom profiles implement all three accessors.
 Synchronous profiles can return `NoopExecutor` and embedded profiles can
 return `NoopDriver`. The concrete service determines which operations work.
 
+To prepare a request, mount `IoOp` from `core.runtime.config`.
+Each variant exposes the fields needed to construct it. `Read` and `Write`
+take a descriptor, a borrowed buffer and an offset. `Connect` takes a
+descriptor and a borrowed socket address. `Accept` and `Close` take a
+descriptor. Constructing a request does not perform I/O.
+
+The full profile's driver performs the operation during `submit` and can
+block the caller. A successful submission returns an opaque `IoHandle`.
+Pass it to `wait` on the same driver to consume the result once. An
+operation can fail even when submission succeeded.
+
 ```verum
 mount core.runtime.executor.{NoopExecutor, RuntimeExecutor};
 

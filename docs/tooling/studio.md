@@ -197,6 +197,10 @@ filter is active. The summary also shows how many matches are on screen and
 how many files the parser accepted. Select a finding to open its source
 location.
 
+Press **Enter** in the project search field to open the first displayed
+finding. **Shift + Enter** opens the last displayed finding. Choose **Show
+more findings** to include the next group in keyboard navigation.
+
 Use **Copy visible diagnostics** beside the project filters to copy the
 displayed findings in order. **Show more findings** adds the next matches
 to the report. Each entry includes the severity, rule, workspace-relative
@@ -575,7 +579,12 @@ includes compiler notes and related locations. Enter several words to require
 all of them, in any order. Choose a severity to narrow the results further.
 The tab count shows matching findings and the total, including dependencies.
 
+In the diagnostics search field, press **Enter** to open the first displayed
+match or **Shift + Enter** to open the last. Both shortcuts can open a
+dependency. The search stays in place when you return to the list.
+
 **F8** and **Shift + F8** move between matching findings in the open file.
+When the only match is already selected, either key opens its tooltip.
 Select a dependency finding in the list to open its source. Use **Reset filters**
 or press **Escape** in the filter controls to show all findings again.
 **Project lint** keeps its own search and severity settings. While that view

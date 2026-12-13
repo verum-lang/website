@@ -210,7 +210,7 @@ own wording, because the second meaning is usually the one you will meet:
 
 | Code | Meaning |
 |------|---------|
-| `E400` | type mismatch |
+| `E400` | type mismatch, missing method or unresolved receiver type |
 | `E401` | a name is not found in the module named; also an invalid assignment or cast |
 | `E402` | **module not found**; also `Send` not implemented, and mixed `Int`/`Float` arithmetic |
 | `E403` | infinite (self-referential) type; also `Sync` not implemented, and undefined function |
@@ -279,8 +279,17 @@ meant to be used — you read the message, not the number. The overload
 is why `E200`/`E203` above are dead: their conditions were folded into
 `E401`/`E402` and the module namespace was left standing.
 
-`E400` is the most common diagnostic in the language, and its message always
-names both sides. These shapes are worth recognising:
+For `E400`, read the message to identify which type information is available.
+
+**The compiler cannot infer the receiver type.** In `item.consume()`, the
+receiver is `item`. Check its definition for an earlier error. If a call in
+the initializer failed, fix that call first and check again. If the receiver
+is an unconstrained closure parameter, provide its type. When the message
+names a concrete type and a missing method, check the method spelling and
+the protocols in scope.
+
+**A type mismatch** names the expected type and the type the expression
+produced. Common cases include the following.
 
 **A container is not its element.**
 
@@ -464,10 +473,10 @@ with your program. Report it with the smallest input that reproduces it.
 
 Three habits pay off:
 
-1. **Read both type names in an `E400`, not just the first.** The message
-   prints `expected` (what the context demands) then `found` (what the
-   expression produced). Which of the two is wrong is your judgement, and
-   the answer is not always "the expression".
+1. **Start with the earliest failing expression.** For a type mismatch,
+   compare `expected` with `found`. Either the annotation or the expression
+   may need to change. If a later method call has no inferred receiver type,
+   check it again after fixing the earlier expression.
 2. **Trust the caret over the line.** Context lines are shown for
    orientation; the `^^^^` marks the sub-expression that failed.
 3. **An `E1xx` before an `E4xx` usually explains it.** A name the compiler
