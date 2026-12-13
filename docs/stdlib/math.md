@@ -96,39 +96,19 @@ when `f64_to_bits` observes the value.
 
 ### `math.ieee754_deterministic`
 
-:::caution Declared and publicly mountable — every call traps
+The module exports `sqrt(x: Float) -> Float` and
+`sqrtf(x: Float32) -> Float32`. Both preserve the sign of zero.
+They return positive infinity for positive infinity and NaN for negative
+nonzero inputs. The interpreter and native code use a square root at the
+declared precision.
 
-`core.math.ieee754_deterministic` is re-exported from `core/math/mod.vr`,
-so `mount core.math.ieee754_deterministic.{sqrt}` resolves and compiles.
-Every one of its twenty-one functions then panics on its first call.
-Checked:
+:::caution Other deterministic operations
 
-```verum
-mount core.math.ieee754_deterministic.{sqrt};
-
-fn main() { print(f"sqrt={sqrt(4.0)}"); }   // panics — that IS the point
-```
-
-```
-Panic: @intrinsic("verum.libm_deterministic.sqrt") is not implemented
-in this build (called from sqrt); it has no registry entry
-```
-
-The module declares 42 `verum.libm_deterministic.*` intrinsic keys and
-the runtime implements none of them:
-
-```
-grep -c '@intrinsic' core/math/ieee754_deterministic.vr          # 42
-grep -rl 'verum.libm_deterministic' crates/ --include='*.rs'     # nothing
-```
-
-(`grep -rl`, not `-rc`: the counting form prints one `path:0` line for
-each of the 2442 files it looked at, which buries the answer it gives.)
-
-**Use `math.libm` instead**, above — it is pure Verum and it runs. This
-module exists for a future bit-exact cross-platform mode; the note stops
-being true the moment a `verum.libm_deterministic.*` key gets a runtime
-implementation.
+The other functions in `core/math/ieee754_deterministic.vr` call
+`verum.libm_deterministic.*` operations that have no registry entry.
+Calling one of these functions raises a panic. For general-purpose
+transcendental functions see `core.math.libm`. Results across platforms
+can differ in their last bits.
 
 :::
 
