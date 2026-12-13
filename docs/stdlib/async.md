@@ -917,6 +917,8 @@ token: CancellationToken
   .never() -> CancellationToken                       // sentinel; never fires
 ```
 
+`CancellationTokenSource.token()` returns an owned observer. You can return it together with its source or keep it after the source goes out of scope. The token returned by `GracefulShutdown.token()` also shares the flag without borrowing the controller.
+
 `CancellationToken` implements `Clone`. The original and its copies share one cancellation flag, including when a token is copied inside `Maybe<CancellationToken>`. Calling `cancel()` on any of these handles makes `is_cancelled()` true for all of them. A separate `CancellationToken.new()` has its own flag.
 
 ### Structured reasons

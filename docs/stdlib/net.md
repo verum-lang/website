@@ -50,6 +50,34 @@ closes independently, so the duplicate can send and receive after the
 original goes out of scope. On Windows, both methods return an I/O error
 with kind `Unsupported`.
 
+`TcpListener` and `UnixListener` are affine. Moving a listener transfers
+ownership. Dropping the owner closes its descriptor. The value returned by
+`as_raw_fd()` is borrowed. Duplicate it before giving another owner an
+independently closable handle.
+
+## Inherited listeners
+
+On Linux and macOS, call `core.net.shutdown.listen_fds()` at startup,
+before reusing descriptors or starting threads. It checks `LISTEN_PID`
+against the current process and reads a positive decimal `LISTEN_FDS`.
+If the supervisor supplies `LISTEN_PIDFDID`, the process must also be
+able to verify its Linux pidfd identity. A successful call enables
+close-on-exec on every advertised descriptor, starting at 3. An error
+on a later descriptor can leave earlier descriptors marked close-on-exec.
+
+`listen_fd(index)` looks up a zero-based position. Fetch all positions
+before closing any descriptor. The environment is retained, and repeated
+lookups return the same descriptor number.
+
+Use `core.net.shutdown.tcp_listener_from_raw_fd(fd)` or
+`core.net.shutdown.unix_listener_from_raw_fd(fd)` in an `unsafe` block
+only if you exclusively own the descriptor and can prevent concurrent
+close or replacement. The function checks the socket family, stream type
+and listening state and enables close-on-exec. On success, use only
+the returned listener. On `Err(IoError)`, you still own the descriptor.
+Unix listener addresses must be representable as UTF-8. On other
+platforms these functions return an unsupported-operation error.
+
 ## Unix-domain streams
 
 On Linux and macOS, `core.net.unix.UnixListener.bind(&path)` creates a

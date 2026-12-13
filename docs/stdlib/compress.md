@@ -1,16 +1,14 @@
 ---
 title: core.compress — compression codecs
-description: Bounded gzip and raw DEFLATE decoding, codec selection, and implementation limits.
+description: Gzip, raw DEFLATE, zlib and LZ4 compression, bounded decoding and codec selection.
 status: regression-only
 ---
 
 # `core.compress` — compression codecs
 
-`Gzip.decode`, `Gzip.decode_single` and `Deflate.decode` implement bounded
-decoding in Verum. `Identity` copies bytes without compression. Encoding and the
-Zlib, Brotli, Zstd and Lz4 codecs still call unavailable runtime intrinsics.
-Selecting one of those unavailable operations stops execution; it does not
-silently choose another codec.
+Gzip, raw DEFLATE, zlib and LZ4 provide encoders and bounded decoders
+written in Verum. `Identity` copies bytes without compression. Calling the
+Brotli or Zstd backends stops execution because those operations are unavailable.
 
 ## Decode one gzip member
 
@@ -47,6 +45,9 @@ All three supported decoding methods take `input: &[Byte]`, a positive
 | `Gzip.decode` | One or more consecutive complete gzip members. |
 | `Gzip.decode_single` | Exactly one complete gzip member. |
 | `Deflate.decode` | One complete raw DEFLATE stream, without a container. |
+| `Zlib.decode` | A single zlib stream with a valid window, header and Adler-32 checksum. |
+| `Lz4.decode` | Complete LZ4 frames, including skippable frames and dependent blocks. |
+| `Lz4.decode_raw` | A single raw LZ4 block. |
 
 The limit caps the bytes appended by this call, including all gzip members.
 Previously existing output bytes are retained. Failure leaves `out` unchanged,
@@ -81,23 +82,34 @@ own resource policy.
 | `DictionaryMismatch` | Declared dictionary incompatibility error. |
 | `IoFailure(Text)` | Declared I/O error carrier. |
 
-Unavailable intrinsic-backed codecs currently panic when called; their declared
-`UnsupportedAlgorithm` variant is not a guarantee that those calls return it.
-Do not use unavailable encoders to produce bytes for a decoding example.
+The zlib and LZ4 interfaces accept no preset dictionary. Streams that declare
+one fail with `DictionaryMismatch`. The unavailable Brotli and Zstd operations
+can panic before returning a `CompressError`.
+
+## Choose a compression level
+
+For `Gzip.encode`, `Deflate.encode` and `Zlib.encode`, level 0 stores blocks
+without compression. Levels 1 through 9 set the search depth for repeated
+sequences. The encoder writes stored or fixed-Huffman blocks. An out-of-range
+level selects 6.
+
+`Lz4.encode` writes independent blocks of up to 64 KiB with block and content
+checksums. Levels 1 through 12 control the search effort. Other values select
+level 1. Use `Lz4.encode_raw` when the surrounding format already supplies
+framing and the reader expects a single block.
 
 ## Module layout
 
 | Module | Types and operations |
 |---|---|
 | `core.compress` | `Algorithm`, `CompressError`, `Codec`, `encode`, `decode`. |
-| `core.compress.mod_gzip` | `Gzip`, `Deflate`, `Zlib`. Only gzip/raw-DEFLATE decoding is implemented. |
+| `core.compress.mod_gzip` | `Gzip`, `Deflate`, `Zlib`. Shared DEFLATE encoder and decoder with gzip and zlib framing. |
 | `core.compress.mod_brotli` | Declared `Brotli` API; backend unavailable. |
 | `core.compress.mod_zstd` | Declared `Zstd` and dictionary API; backend unavailable. |
-| `core.compress.mod_lz4` | Declared `Lz4` API; backend unavailable. |
+| `core.compress.mod_lz4` | LZ4 frames and raw blocks. |
 
-The implemented decoders use Verum arithmetic and the shared CRC32 code. They
-do not select a system zlib or a bundled C decoder. This implementation fact
-alone does not establish AOT dependency conformance for a compiled application.
+The Verum implementations use CRC32 for gzip, Adler-32 for zlib and XXH32
+for LZ4 frames. Check the dependencies of each native executable separately.
 
 ## Algorithm selection
 
@@ -115,10 +127,8 @@ returns `Maybe.None` for an unknown token.
 | `Lz4` | `lz4` |
 | `Identity` | `identity` |
 
-The helper maps the ambiguous `deflate` token to raw `Deflate`; it does not
-inspect zlib framing. An HTTP integration must apply its protocol's framing
-rules rather than assuming that this token helper implements negotiation or
-zlib decoding.
+The helper maps the ambiguous `deflate` token to raw `Deflate`. When a
+protocol requires zlib framing, select `Algorithm.Zlib` explicitly.
 
 ## Protocol and dispatch
 

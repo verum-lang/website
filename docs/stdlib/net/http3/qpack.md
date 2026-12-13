@@ -17,7 +17,7 @@ creating head-of-line blocking.
 | Module | Role |
 |--------|------|
 | `qpack.static_table` | RFC 9204 Appendix A — the 99 static entries |
-| `qpack.dynamic_table` | Size-bounded LRU insert window |
+| `qpack.dynamic_table` | Byte-limited table with oldest-first eviction |
 | `qpack.integer` | Prefixed-integer codec (§4.1.1) |
 | `qpack.huffman` | Huffman encoder / decoder (RFC 7541 Appendix B) |
 | `qpack.encoder` | Field-section emitter |
@@ -27,7 +27,7 @@ creating head-of-line blocking.
 
 ## Prefixed integers (§4.1.1)
 
-Integers are encoded with a variable-length prefix on the high bits
+Integers are encoded with a variable-length prefix in the low bits
 of the first byte plus continuation bytes with top bit set:
 
 ```
@@ -62,68 +62,29 @@ See [`qpack_integer_kat`](#references).
 | 0 | `:authority` | `` |
 | 1 | `:path` | `/` |
 | 17 | `:method` | `GET` |
-| 21 | `:method` | `OPTIONS` |
+| 19 | `:method` | `OPTIONS` |
 | 23 | `:scheme` | `https` |
 | 25 | `:status` | `200` |
-| 29 | `:status` | `500` |
-| 79 | `user-agent` | `` |
+| 71 | `:status` | `500` |
+| 95 | `user-agent` | `` |
 
 Use `core.net.h3.qpack.static_table.get(index)` to read an entry. The field
 decoder returns the indexed name and value in order. A static indexed field
 with index 99 returns `QpackDecodeError.InvalidIndex(99)`. A dynamic indexed
 field in the field-section decoder returns `DynamicTableNotSupported`.
-The interpreter executes these paths. On macOS their native compilation
-currently stops while lowering the error-mapping callback.
+Use a session to decode sections that refer to dynamic entries.
 
 ## Dynamic table (§3.2.1)
 
-Size-bounded by the `QPACK_MAX_TABLE_CAPACITY` SETTING the peer
-advertised. Insertions via the *encoder stream*; each entry has an
-absolute index assigned at insert time.
+`DynamicTable.new(max_capacity)` sets the upper limit in bytes. The table
+starts at zero capacity. `set_capacity` rejects values above the limit with
+`DynamicTableError.CapacityExceedsSettings`. Each entry costs the UTF-8 byte
+lengths of its name and value plus 32 bytes. Eviction begins with the oldest
+entry and stops at an entry that still has references.
 
-```verum
-public type DynamicTable is { /* ring-buffer + size accounting */ };
-
-public fn DynamicTable.new(max_capacity: UInt64) -> DynamicTable;
-
-public fn DynamicTable.insert(&mut self, name: Text, value: Text)
-    -> Result<UInt64, DynamicTableError>;      // absolute index
-public fn DynamicTable.insert_with_name_ref(&mut self, is_static: Bool,
-        name_idx: UInt64, value: Text)
-    -> Result<UInt64, DynamicTableError>;
-public fn DynamicTable.duplicate(&mut self, abs_idx: UInt64)
-    -> Result<UInt64, DynamicTableError>;
-
-public fn DynamicTable.get_by_absolute(&self, abs_idx: UInt64)
-    -> Maybe<DynEntry>;
-public fn DynamicTable.can_insert(&self, entry_size: UInt64) -> Bool;
-public fn DynamicTable.set_capacity(&mut self, new_cap: UInt64)
-    -> Result<(), DynamicTableError>;
-
-// Reference counting keeps an entry alive while a stream still names it.
-public fn DynamicTable.add_ref(&mut self, abs_idx: UInt64)
-    -> Result<(), DynamicTableError>;
-public fn DynamicTable.release_ref(&mut self, abs_idx: UInt64)
-    -> Result<(), DynamicTableError>;
-```
-
-Transcribed from `core/net/h3/qpack/dynamic_table.vr`. Four drifts are
-worth naming because each one changes caller code:
-
-* `set_max_capacity` does not exist; it is `set_capacity`, and it
-  **returns a `Result`** — it rejects a capacity above the peer's
-  settings with `DynamicTableError.CapacityExceedsSettings` rather than
-  silently accepting it. A caller written against the old `-> ()`
-  signature drops that refusal.
-* the index type is `UInt64`, not `Int`, on every method that takes or
-  returns one;
-* the error type is `DynamicTableError`, not `QpackError`;
-* the accessor is `get_by_absolute` returning `Maybe<DynEntry>` — the
-  name says which index space it reads, which matters here because
-  QPACK also has relative and post-base indices.
-
-Entries evict from the oldest end when `current_size > max_capacity`.
-`current_size = Σ (len(name) + len(value) + 32)` .1.
+`insert` and `duplicate` return absolute `UInt64` indices.
+`get_by_absolute` returns a `Maybe<DynEntry>`. Field sections use indices
+relative to the section base, including post-base indices for newer entries.
 
 See [`qpack_dynamic_table`](#references).
 
@@ -174,17 +135,17 @@ frame. Prefix:
 [field lines...]
 ```
 
-For the `QPACK_MAX_TABLE_CAPACITY = 0` profile warp defaults to
-(dynamic table disabled), both prefixes are 0 — wire prefix is
-`0x00 0x00`.
+A static-only section starts with `0x00 0x00`. The high bits of the next
+byte identify the representation. `T` selects the static table when set,
+`N` marks a field that must never be indexed and `H` indicates a Huffman name.
 
-Per-line opcodes:
-
-| Opcode | Line | Prefix |
+| Opcode | Field line | Prefix |
 |:------:|------|:------:|
-| `11T` | Indexed field line (T = static) | 6 bits |
-| `0101T` | Literal field line with name ref (static only in this profile) | 4 bits |
-| `0010NH` | Literal field line with literal name | 3 bits |
+| `1T` | Indexed | 6 bits |
+| `01NT` | Literal with a name reference | 4 bits |
+| `001NH` | Literal with a literal name | 3 bits |
+| `0001` | Indexed, post-base | 4 bits |
+| `0000N` | Literal with a post-base name reference | 3 bits |
 
 Example — `:method: GET` (static index 17):
 
@@ -227,21 +188,23 @@ stops when lowering the decoder's fixed-size working array.
 
 ## API surface
 
-Symmetric client + server consumption:
+Use `core.net.h3.qpack.encode_field_section` and `decode_field_section`
+for stateless sections with `QpackHeaderField`. For HTTP/2 `HeaderField`
+values, `core.net.http3.qpack` exposes `QpackEncoder` and `QpackDecoder`.
+Each instance owns mutable session state. Construct both with the agreed
+table capacity and blocked-stream limit.
 
-```verum
-mount core.net.h3.qpack.{QpackHeaderField, encode_field_section, decode_field_section};
-
-let headers: List<QpackHeaderField> = [
-    QpackHeaderField { name: f":status",      value: f"200" },
-    QpackHeaderField { name: f"content-type", value: f"application/json" },
-];
-let wire: List<Byte> = encode_field_section(&headers);
-// … send as a HEADERS frame payload …
-
-let parsed = decode_field_section(wire.as_slice()).unwrap();
-assert(parsed.len() == 2);
-```
+1. Call `encode` on a mutable encoder. It appends a field section and any
+   encoder-stream updates to separate output buffers.
+2. Feed ordered updates to `feed_encoder_stream`. A call may supply part of
+   an instruction. Call `decode` on a mutable decoder with the stream ID and
+   the complete field section.
+3. On `DecodeOutput.Blocked`, keep the input and retry it on the same stream
+   after more updates arrive. If abandoning the stream, call `cancel_stream`.
+   Exceeding the negotiated limit returns `BlockedStreamLimitExceeded`.
+4. Send the bytes from `take_decoder_stream` to the peer's
+   `feed_decoder_stream`. The feedback includes acknowledgments, insertion
+   count increments and cancellations that release outstanding references.
 
 ## References
 

@@ -77,8 +77,8 @@ The following functions live in `core.archive.tar` and return `TarEntry`:
 
 `write_archive(&List<TarEntry>)` returns `Result<List<Byte>, TarError>` containing
 uncompressed tar bytes. It does not write files, compress the result or grant
-permission to extract entries. Gzip encoding remains unavailable; see
-[compression codecs](/docs/stdlib/compress).
+permission to extract entries. To wrap the tar bytes in gzip, pass them to
+[`Gzip.encode`](/docs/stdlib/compress).
 
 ## Strict complete-stream reading
 

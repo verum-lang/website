@@ -346,9 +346,14 @@ fn main() using [GpuDevice] {
 
 ## Byte-scan primitives — `core.simd.bytes`
 
-High-level SIMD helpers for parsers (HTTP, JSON, CSV), checksums, and
-encoding. Built on `Vec<UInt8, N>`; SIMD width auto-selected per
-target at build time; runtime dispatch via `@multiversion`.
+The byte scans use scalar loops. The checksum and encoding helpers share
+the portable implementations in the checksum and encoding modules.
+
+Start `crc32c_update` with zero and pass its previous result to each new call.
+The encoders append to `out` and return the number of bytes added. Decoding
+returns that count on success. A malformed input leaves `out` unchanged and
+returns an error position measured in bytes. Use padded standard Base64 and
+either case for hexadecimal input.
 
 ```verum
 // Single-byte search
@@ -364,17 +369,17 @@ find_header_terminator(haystack: &[Byte]) -> Maybe<Int>
 // Substring — two-way + SIMD block-scan
 find_subslice(haystack: &[Byte], needle: &[Byte]) -> Maybe<Int>
 
-// UTF-8 validation — Lemire-style branchless
+// UTF-8 validation
 is_valid_utf8(bytes: &[Byte]) -> Bool
 
 // JSON structural-char / whitespace skip
 skip_whitespace(bytes: &[Byte]) -> Int
 
-// CRC-32C (Castagnoli — SSE4.2 accelerated)
+// CRC-32C (Castagnoli)
 crc32c(bytes: &[Byte]) -> u32
 crc32c_update(prev: u32, bytes: &[Byte]) -> u32
 
-// Base64 encode/decode (SIMD ~4-5× scalar)
+// Base64 encode/decode
 base64_encode(input: &[Byte], out: &mut List<Byte>) -> Int
 base64_decode(input: &[Byte], out: &mut List<Byte>) -> Result<Int, Int>
 

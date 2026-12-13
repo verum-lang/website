@@ -61,18 +61,34 @@ Choose the accessor according to the input your handler needs:
 method, all headers in insertion order, and any non-empty binary body.
 An empty Weft body produces an HTTP request with an absent body.
 
-## `Handler` — protocol implementing `Service`
+## `Handler` and middleware
+
+A handler receives the request by value. Its associated error type must
+implement `IntoResponse` and defaults to `WeftError`.
 
 ```verum
 public type Handler is protocol {
-    async fn handle(&self, req: WeftRequest) -> Result<Response, WeftError>;
+    type Error: IntoResponse = WeftError;
+    async fn handle(&self, req: WeftRequest) -> Result<Response, Self.Error>;
+};
+
+public type Middleware is protocol {
+    async fn call(&self, req: WeftRequest, next: Next) -> Response;
 };
 ```
 
-Every router, every plain handler closure, every typed-extractor
-wrapper conforms to `Handler`. The Router itself implements
-`Handler`, which lets you `.layer(L)` over a Router exactly the
-same way as over a single closure.
+Mount `Next`, `Middleware` and `catch_panic` from `core.net.weft.handler`.
+A middleware can return a response immediately or pass the request to
+`next.call(req).await`. The latter consumes the continuation. A second call
+on the same value is a type error.
+
+- `Next.new` accepts an async function from `WeftRequest` to `Response`.
+  Captured values travel with the continuation.
+- `Next.from_handler(handler)` preserves a successful response and converts
+  a handler error with `into_response()`.
+- `catch_panic` awaits a zero-argument async function that returns a
+  `Response`. Its result is `Result<Response, Text>`. A caught panic carries
+  the panic message. The caller chooses the HTTP status and response body.
 
 ## `FromRequest` — typed extractor protocol
 

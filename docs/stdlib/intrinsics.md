@@ -48,35 +48,27 @@ For example, deriving an Ed25519 public key requires `verum.ed25519.keygen`.
 The diagnostic names the missing key. X25519 scalar multiplication has a
 registered VBC operation.
 
-The largest families, by declared-key count:
+The following families still have operations without a registered implementation.
+Counts refer to distinct keys in the source tree. Target selection can exclude
+a declaration from a particular build.
 
-| Family | Keys | What it gates |
+| Family | Keys | Affected code |
 |---|---|---|
-| `verum.crypto.*` | 60 | accelerated digest/cipher backends |
-| `verum.libm_deterministic.*` | 42 | reproducible float maths (`core.math.ieee754_deterministic`) |
-| `verum.compress.*` | 17 | gzip / zstd / lz4 / brotli |
+| `verum.crypto.*` | 57 | Accelerated digest and cipher backends |
+| `verum.libm_deterministic.*` | 42 | Reproducible floating-point operations |
 | `verum.quic.*` | 17 | QUIC transport |
 | `verum.tls.*` | 17 | TLS record layer |
 | `verum.k8s.*` | 12 | Kubernetes client |
-| `verum.p256.*` | 12 | NIST P-256 |
+| `verum.p256.*` | 11 | NIST P-256 |
 | `verum.bpf.*` | 11 | eBPF program loading |
 | `verum.spiffe.*` | 11 | SPIFFE identity |
-| `verum.h3.*` | 10 | HTTP/3 |
-| `verum.pq.*` | 9 | ML-KEM / ML-DSA |
-| `verum.qpack.*` | 9 | QPACK header compression |
+| `verum.h3.*` | 10 | HTTP/3 client and server |
+| `verum.pq.*` | 9 | Post-quantum signatures and key encapsulation |
+| `verum.vault.*` | 9 | Vault secrets |
+| `verum.compress.*` | 7 | Brotli and Zstd |
 
-The full list is a tracked artefact — `scripts/ci/intrinsic_keys_unimplemented.txt`
-— frozen by a ratchet so the set cannot grow unnoticed, and a key leaves it
-the moment something implements it. A second gate refuses to let a
-documentation page call a primitive "Production" while its key is still on
-that list.
-
-**What this means when reading the rest of this page.** A module whose
-surface is documented here can still be unreachable at run time if its
-backend key is on that list: the documentation describes the declared
-contract, the roster says which contracts have an implementation behind
-them. Where a page knows its own backend is missing it says so in a banner
-— [`ecc`](/docs/stdlib/security/ecc) is the worked example.
+The [precompiler report](/docs/tooling/cli) identifies affected modules and
+operations in a particular build. A declared API can still fail when called.
 
 ## Conformance status by submodule
 
@@ -353,6 +345,17 @@ sinh / cosh / tanh / asinh / acosh / atanh
 is_nan / is_inf / is_finite / is_normal / is_subnormal
 is_sign_negative / is_sign_positive / is_infinite
 ```
+
+For `Float32` and `Float64`, `exp10(x)` computes ten raised to `x`. Both
+signed zeros give one. Negative infinity gives positive zero and positive
+infinity gives positive infinity.
+
+`remquo(x, y)` returns the IEEE remainder and an `Int`. It rounds the
+quotient to the nearest integer, breaking ties toward the even integer.
+The integer result keeps the low seven bits of the quotient magnitude
+with the sign of the quotient. A zero remainder keeps the sign of `x`.
+A NaN input, infinite dividend or zero divisor gives `(NaN, 0)`. For a
+finite dividend and infinite divisor, the result is `(x, 0)`.
 
 ### IEEE 754 bit operations
 
@@ -631,7 +634,7 @@ sext<S, D>(x: S) -> D                zext<S, D>(x: S) -> D
 itrunc<S, D>(x: S) -> D
 
 // Bit-level reinterpret
-bitcast<S, D>(x: S) -> D             // size(S) == size(D)
+unsafe fn bitcast<S, D>(x: S) -> D   // equal-width numeric scalars
 
 // Byte layouts
 to_le_bytes<T, const N: USize>(x: T) -> [Byte; N]
@@ -656,13 +659,15 @@ f32_to_bits(f) -> UInt32             f32_from_bits(b) -> Float32
 f64_to_bits(f) -> UInt64             f64_from_bits(b) -> Float64
 ```
 
-Runtime model: integer/float **width is static-only** (i64/f64 at runtime), so
-the widening conversions (`sext`/`zext`/`fpext`) and narrowing ones
-(`itrunc`/`fptrunc`) are value-preserving no-ops. The float↔int **bit
-reinterpretation** is a real opcode (it is *not* a move in the Tier-0 NaN-boxed
-representation), so use the size-typed `f{32,64}_{to,from}_bits` wrappers rather
-than the generic `unsafe bitcast<S, D>`. `to_le`/`from_le` are no-ops on a
-little-endian target; `to_be`/`from_be` byte-swap.
+Use `bitcast` inside an `unsafe` block to reinterpret the bits of an
+integer or IEEE floating-point value. Both type arguments must resolve to
+numeric scalars of equal bit width. A reference, record or handle cannot
+serve as a numeric scalar just because its storage has the same size.
+
+For the fixed IEEE pairs, use `f32_to_bits`, `f32_from_bits`, `f64_to_bits`
+and `f64_from_bits`. The interpreter rejects binary64 NaN patterns that
+would conflict with its value tags. On little-endian targets `to_le`
+and `from_le` preserve byte order and `to_be` and `from_be` reverse it.
 
 ### Conformance status — conversion ⚠️ partial
 

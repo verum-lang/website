@@ -28,7 +28,7 @@ transparent proxy is assembled.
 | `core.net.http2.error` | `Http2Error` scope-tagged variant, `ErrorCode` with all 14 RFC §7 constants |
 | `core.net.http2.frame` | `FrameHeader`, `Frame` typed ADT, `FrameType`, `FrameFlags`, encode / `decode_payload` |
 | `core.net.http2.settings` | `Settings`, `SettingId`, RFC §6.5.2 defaults, bounds-checking `apply` |
-| `core.net.http2.huffman` | RFC 7541 §B canonical Huffman table (`@intrinsic`-backed) |
+| `core.net.http2.huffman` | RFC 7541 Appendix B Huffman encoding and bounded decoding with the table shared by HPACK and QPACK |
 | `core.net.http2.static_table` | 61-entry HPACK static table (RFC 7541 §A) |
 | `core.net.http2.hpack` | `HpackEncoder`, `HpackDecoder`, `HeaderField`, `Http2DynamicTable`, `HpackError` |
 | `core.net.http2.stream` | `StreamFsm`, `StreamState`, `StreamEvent`, `StreamTransitionError` |

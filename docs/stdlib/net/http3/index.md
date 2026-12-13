@@ -32,9 +32,9 @@ per direction, exactly as the RFC prescribes.
 | Server facade | `core.net.h3.server` | `H3Server`, `ServerOptions`, `H3Handler`, `H3ServerError` |
 | Connection driver | `core.net.h3.connection` | `H3Connection`, `new_client`, `new_server`, `on_bidi_stream` |
 | Priority (RFC 9218) | `core.net.h3.priority` | `Priority`, `Urgency`, `Incremental` |
-| QPACK encoder | `core.net.h3.qpack.encoder` | `Encoder`, `EncoderInstruction` |
-| QPACK decoder | `core.net.h3.qpack.decoder` | `Decoder`, `DecoderInstruction`, `HeaderField` |
-| QPACK static table (99 entries) | `core.net.h3.qpack.static_table` | `STATIC_TABLE`, `lookup` |
+| QPACK encoder | `core.net.h3.qpack.encoder` | `encode_field_section` |
+| QPACK decoder | `core.net.h3.qpack.decoder` | `decode_field_section`, `QpackHeaderField` |
+| QPACK static table (99 entries) | `core.net.h3.qpack.static_table` | `STATIC_TABLE_SIZE`, `get`, `find` |
 | QPACK dynamic table | `core.net.h3.qpack.dynamic_table` | `DynamicTable`, capacity + eviction |
 | Huffman (RFC 7541 App B) | `core.net.h3.qpack.huffman` | `encode`, `decode`, canonical table |
 | Errors | `core.net.h3.error` | `H3Error`, `H3ErrorCode` |
@@ -116,50 +116,22 @@ an implementation of `H3Handler.serve(&self, req)` with `run_with(handler)`.
 
 ## QPACK
 
-QPACK is HPACK-for-HTTP/3 — header compression with the wrinkle that
-encoder state updates flow on a unidirectional stream so that the
-receiver can process header blocks out of order.
-
-- **Static table** — 99 entries per RFC 9204 Appendix A. Constant
-  lookups; always safe to reference by index.
-- **Dynamic table** — its capacity is bounded by the peer’s
-  `QPACK_MAX_TABLE_CAPACITY` setting. The decoder
-  maintains "known-received" indices via the
-  QPACK_DECODER stream; the encoder blocks on insertions whose
-  acknowledgement hasn't been observed.
-- **Huffman** — RFC 7541 Appendix B table, reused verbatim. String
-  literals are encoded Huffman-compressed when that strictly
-  decreases byte count.
+[QPACK](./qpack.md) encodes HTTP header fields using a 99-entry static table,
+literal strings and an optional dynamic table. The encoder sends table changes
+on a separate stream. A field section can arrive before an entry it needs.
 
 ### One session, both directions
 
-There is no `Encoder` type and no `Decoder` type. QPACK is a single
-`QpackSession` carrying both dynamic tables — yours and the peer's —
-which is why its constructor takes two capacities:
+Use `core.net.h3.qpack.QpackSession` when you manage both control streams.
+The first argument to `new` limits the encoder table and the second limits
+the decoder table. With both capacities set to zero, `encode_field_section`
+and `decode_field_section` work without any control-stream traffic.
 
-```verum
-mount core.net.h3.qpack.session.{QpackSession};
-mount core.net.h3.qpack.{QpackHeaderField};
-
-fn roundtrip(
-    headers: &List<QpackHeaderField>,
-) -> Result<List<QpackHeaderField>, QpackDecodeError> {
-    let mut qp = QpackSession.new(0, 0);      // own cap, peer cap
-    let wire = qp.encode_field_section(headers)?;
-    qp.decode_field_section(wire.as_slice())
-}
-```
-
-The instruction streams are the session's too — `drain_encoder_out`,
-`drain_decoder_out`, `on_peer_encoder_bytes`, `on_peer_decoder_bytes` —
-and capacity is changed with `set_encoder_capacity`, not
-`set_max_capacity`.
-
-With dynamic table capacity 0 (the v0.1 default), the encoder runs in
-"static + literal" mode — no inter-stream coordination needed. This
-matches what every major HTTP/3 client negotiates today. Dynamic-table
-mode lands in a v1.1 followup and requires wiring the encoder's
-blocking/unblocking queue into the QUIC stream scheduler.
+For dynamic references, set the encoder capacity and call `encode_stream`
+and `decode_stream` with the stream ID and blocked-stream limit. Exchange
+encoder updates and decoder feedback in order. When decoding returns
+`QpackProgress.Blocked`, retain the original block and retry after processing
+encoder updates. The caller schedules retries and cancellation.
 
 ### Known-answer test coverage
 
