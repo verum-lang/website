@@ -102,6 +102,19 @@ They return positive infinity for positive infinity and NaN for negative
 nonzero inputs. The interpreter and native code use a square root at the
 declared precision.
 
+`hypot(x, y)` and `hypotf(x, y)` compute the length of a two-dimensional
+vector. If either component is infinite, the result is positive infinity
+even when the other component is NaN. Two zero components give positive
+zero.
+
+`cbrt(x)` and `cbrtf(x)` compute the real cube root. They preserve the
+sign of zero and infinity and accept negative finite inputs.
+
+These four functions operate on the integer significands and round once
+to the nearest representable result, choosing the even significand in a
+tie. The names ending in `f` take and return `Float32`. The other two
+use `Float` (binary64).
+
 :::caution Other deterministic operations
 
 The other functions in `core/math/ieee754_deterministic.vr` call
