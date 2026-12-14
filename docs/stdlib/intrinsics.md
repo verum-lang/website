@@ -65,7 +65,6 @@ a declaration from a particular build.
 | `verum.h3.*` | 10 | HTTP/3 client and server |
 | `verum.pq.*` | 9 | Post-quantum signatures and key encapsulation |
 | `verum.vault.*` | 9 | Vault secrets |
-| `verum.compress.*` | 3 | Brotli |
 
 The [precompiler report](/docs/tooling/cli) identifies affected modules and
 operations in a particular build. A declared API can still fail when called.

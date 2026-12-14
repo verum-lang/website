@@ -1,14 +1,13 @@
 ---
 title: core.compress — compression codecs
-description: Gzip, raw DEFLATE, zlib, LZ4 and Zstd compression, bounded decoding and codec selection.
+description: Gzip, raw DEFLATE, zlib, LZ4, Brotli and Zstd compression, bounded decoding and codec selection.
 status: regression-only
 ---
 
 # `core.compress` — compression codecs
 
-Gzip, raw DEFLATE, zlib, LZ4 and Zstd provide encoders and bounded decoders
-written in Verum. `Identity` copies bytes without compression. The Brotli
-operations are unavailable and stop execution when called.
+Gzip, raw DEFLATE, zlib, LZ4, Brotli and Zstd provide encoders and bounded
+decoders written in Verum. `Identity` copies bytes without compression.
 
 ## Decode one gzip member
 
@@ -48,6 +47,7 @@ The decoding methods below take `input: &[Byte]`, a positive
 | `Zlib.decode` | A single zlib stream with a valid window, header and Adler-32 checksum. |
 | `Lz4.decode` | Complete LZ4 frames, including skippable frames and dependent blocks. |
 | `Lz4.decode_raw` | A single raw LZ4 block. |
+| `Brotli.decode` | Exactly one complete Brotli stream. |
 | `Zstd.decode` | Complete Zstandard frames, including concatenated and skippable frames. |
 | `Zstd.decode_with_dict` | Zstandard frames with a shared history prefix or trained dictionary. |
 
@@ -64,6 +64,24 @@ dynamic-Huffman blocks. Invalid code trees, reserved symbols, impossible
 back-references and truncated input are rejected. Trailing bytes, including
 zero padding, are rejected; `decode_single` also rejects a second gzip member.
 CRC and length checks detect corruption. They do not authenticate the sender.
+
+## Brotli streams
+
+Use `Algorithm.Brotli` for HTTP content encoded with `br`. The decoder
+uses the [RFC 7932 static dictionary](https://www.rfc-editor.org/rfc/rfc7932.html#section-8)
+automatically. Back-references can cross meta-block boundaries within the
+stream's window. Bytes already in `out` never enter that history.
+
+The `max_output_bytes` limit caps the combined output of all meta-blocks.
+`Brotli.decode` checks the final padding before appending any bytes.
+Truncation, nonzero padding bits and trailing data, including a second
+stream, produce `CorruptInput`. On error, `out` retains its original contents.
+
+The interpreter can read streams from the reference Brotli tools and
+write streams they can decode. When compiling the decoder from source,
+the LLVM backend can report `Unproven native array storage` for a packed
+array read in [`br_compressed`](https://github.com/verum-lang/verum/blob/main/core/compress/mod_brotli.vr).
+If you encounter this diagnostic, run the project with `verum run --tier interpret`.
 
 ## Zstandard frames and dictionaries
 
@@ -101,8 +119,7 @@ own resource policy.
 | `IoFailure(Text)` | Declared I/O error carrier. |
 
 The zlib and LZ4 interfaces accept no preset dictionary. Streams that declare
-one fail with `DictionaryMismatch`. Brotli operations can panic before
-returning a `CompressError`.
+one fail with `DictionaryMismatch`.
 
 ## Choose a compression level
 
@@ -115,6 +132,12 @@ level selects 6.
 checksums. Levels 1 through 12 control the search effort. Other values select
 level 1. Use `Lz4.encode_raw` when the surrounding format already supplies
 framing and the reader expects a single block.
+
+`Brotli.encode` accepts levels 0 through 11 and uses a 22-bit window.
+Higher levels allow a larger search table and shorter matches. An
+out-of-range level selects 4. Use
+`Brotli.encode_with(input, level, window_bits, out)` to set the window
+to 10 through 24 bits. Other window settings select 22.
 
 `Zstd.encode` uses raw blocks, runs of a repeated byte and matches against
 earlier bytes. It writes at most one match per compressed block. Levels 1–5
@@ -130,7 +153,7 @@ other encoders.
 |---|---|
 | `core.compress` | `Algorithm`, `CompressError`, `Codec`, `encode`, `decode`. |
 | `core.compress.mod_gzip` | `Gzip`, `Deflate`, `Zlib`. Shared DEFLATE encoder and decoder with gzip and zlib framing. |
-| `core.compress.mod_brotli` | Declared `Brotli` API; backend unavailable. |
+| `core.compress.mod_brotli` | `Brotli.encode`, `Brotli.encode_with` and `Brotli.decode`. |
 | `core.compress.mod_zstd` | Zstandard frames, raw history and trained dictionaries. |
 | `core.compress.mod_lz4` | LZ4 frames and raw blocks. |
 
