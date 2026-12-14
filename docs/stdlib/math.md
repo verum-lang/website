@@ -115,6 +115,15 @@ to the nearest representable result, choosing the even significand in a
 tie. The names ending in `f` take and return `Float32`. The other two
 use `Float` (binary64).
 
+`exp2(x)` returns two raised to a binary64 exponent. `exp2f(x)` uses
+binary32. Both return one for either sign of zero, zero for negative
+infinity and positive infinity for positive infinity. NaN inputs produce NaN.
+
+The implementation bounds each fractional result with integer arithmetic.
+It increases precision until both endpoints round to the same value,
+including for subnormal results. If the precision budget runs out before
+the endpoints agree, the operation panics.
+
 :::caution Other deterministic operations
 
 The other functions in `core/math/ieee754_deterministic.vr` call

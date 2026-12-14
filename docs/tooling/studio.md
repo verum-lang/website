@@ -254,7 +254,17 @@ Filter by any part of a module, function or operation name. Search ignores
 letter case. Matching groups expand and the filtered count appears separately
 from the build totals. Each entry gives the byte offset in the module source
 used for that build. **Clear filter** restores the previous groups. Choosing
-another file clears the search.
+another current report clears the search.
+
+To compare builds, choose the older file under **Previous report (optional)**.
+Studio lists which operations appeared, which disappeared and which remain.
+It groups repeated calls by module, function and operation. Moving a call
+to a different byte offset leaves its count unchanged.
+
+The comparison covers both full reports. The search field filters the
+current report only. Choose **Remove previous report** to return to a single
+build. A call can disappear when a module leaves the build, so use a separate
+runtime test to confirm that a feature works.
 
 ## Explore a script
 

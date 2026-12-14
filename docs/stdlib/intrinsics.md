@@ -54,8 +54,8 @@ a declaration from a particular build.
 
 | Family | Keys | Affected code |
 |---|---|---|
-| `verum.crypto.*` | 57 | Accelerated digest and cipher backends |
-| `verum.libm_deterministic.*` | 36 | Reproducible floating-point operations |
+| `verum.crypto.*` | 54 | Accelerated digest and cipher backends |
+| `verum.libm_deterministic.*` | 34 | Reproducible floating-point operations |
 | `verum.quic.*` | 17 | QUIC transport |
 | `verum.tls.*` | 17 | TLS record layer |
 | `verum.k8s.*` | 12 | Kubernetes client |
