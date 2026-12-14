@@ -19,7 +19,13 @@ curve primitives. For example, `Ed25519.public_key()` requires
 `verum.ed25519.keygen`, which has no registered implementation. The X25519
 constructors `generate_secret_key()` and `secret_key_from_bytes()` apply the
 RFC 7748 clamp. `P256.generate_private_key()` samples a nonzero group scalar
-and returns its 32-byte big-endian encoding. The interpreter executes X25519
+and returns its 32-byte big-endian encoding. In the interpreter,
+`P256.private_key_from_bytes(&raw)` reads a 32-byte array in the same order.
+It preserves all 32 bytes, including leading zeros, for scalars from 1 through
+`n - 1`, where `n` is the subgroup order. Zero and values at or above `n`
+return `P256Error.InvalidPrivateKey`. This check makes no timing guarantee.
+
+The interpreter executes X25519
 public-key derivation and Diffie–Hellman exchange from source and serialized
 bytecode. Native compilation of these public calls can stop during fixed-array
 lowering.
