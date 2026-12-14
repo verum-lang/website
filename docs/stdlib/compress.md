@@ -1,14 +1,14 @@
 ---
 title: core.compress — compression codecs
-description: Gzip, raw DEFLATE, zlib and LZ4 compression, bounded decoding and codec selection.
+description: Gzip, raw DEFLATE, zlib, LZ4 and Zstd compression, bounded decoding and codec selection.
 status: regression-only
 ---
 
 # `core.compress` — compression codecs
 
-Gzip, raw DEFLATE, zlib and LZ4 provide encoders and bounded decoders
-written in Verum. `Identity` copies bytes without compression. Calling the
-Brotli or Zstd backends stops execution because those operations are unavailable.
+Gzip, raw DEFLATE, zlib, LZ4 and Zstd provide encoders and bounded decoders
+written in Verum. `Identity` copies bytes without compression. The Brotli
+operations are unavailable and stop execution when called.
 
 ## Decode one gzip member
 
@@ -36,9 +36,9 @@ support for every compression operation.
 
 ## Decoding contract
 
-All three supported decoding methods take `input: &[Byte]`, a positive
+The decoding methods below take `input: &[Byte]`, a positive
 `max_output_bytes: Int` and `out: &mut List<Byte>`. They return
-`Result<Int, CompressError>`; the integer is the number of bytes appended.
+`Result<Int, CompressError>` with the number of bytes appended on success.
 
 | Method | Accepted input |
 |---|---|
@@ -48,8 +48,10 @@ All three supported decoding methods take `input: &[Byte]`, a positive
 | `Zlib.decode` | A single zlib stream with a valid window, header and Adler-32 checksum. |
 | `Lz4.decode` | Complete LZ4 frames, including skippable frames and dependent blocks. |
 | `Lz4.decode_raw` | A single raw LZ4 block. |
+| `Zstd.decode` | Complete Zstandard frames, including concatenated and skippable frames. |
+| `Zstd.decode_with_dict` | Zstandard frames with a shared history prefix or trained dictionary. |
 
-The limit caps the bytes appended by this call, including all gzip members.
+The limit applies to the sum of the bytes appended across all members or frames.
 Previously existing output bytes are retained. Failure leaves `out` unchanged,
 including when a later member fails after an earlier member decoded correctly.
 The decoder stages its output before appending it, so budget memory for both
@@ -62,6 +64,22 @@ dynamic-Huffman blocks. Invalid code trees, reserved symbols, impossible
 back-references and truncated input are rejected. Trailing bytes, including
 zero padding, are rejected; `decode_single` also rejects a second gzip member.
 CRC and length checks detect corruption. They do not authenticate the sender.
+
+## Zstandard frames and dictionaries
+
+Use `Algorithm.Zstd` for ordinary frames. The decoder accepts raw, repeated-byte
+and compressed blocks. It checks declared content sizes and verifies the low
+32 bits of the XXH64 checksum when present. Each frame starts with fresh
+history. The destination's previous contents cannot satisfy a back-reference.
+
+For dictionary compression, call `Zstd.encode_with_dict(input, dict, level, out)`
+and `Zstd.decode_with_dict(input, dict, max_output_bytes, out)`. Pass the same
+byte slice as `dict` on both sides. A trained [Zstandard dictionary](https://www.rfc-editor.org/rfc/rfc8878.html#section-5)
+includes an identifier, entropy tables and initial match distances. When a frame
+specifies a nonzero dictionary identifier, a missing or different identifier
+produces `DictionaryMismatch`. Raw history has no identifier. Keep track of
+the correct prefix separately because the decoder cannot reliably detect
+a different raw prefix.
 
 ## Limits and errors
 
@@ -79,12 +97,12 @@ own resource policy.
 | `UnsupportedAlgorithm(Algorithm)` | Declared error for an unavailable algorithm. |
 | `BufferTooSmall { need, have }` | Declared error for insufficient fixed output storage. |
 | `InvalidLevel { algo, level }` | Declared error for an invalid encoder level. |
-| `DictionaryMismatch` | Declared dictionary incompatibility error. |
+| `DictionaryMismatch` | An incompatible or unavailable dictionary. |
 | `IoFailure(Text)` | Declared I/O error carrier. |
 
 The zlib and LZ4 interfaces accept no preset dictionary. Streams that declare
-one fail with `DictionaryMismatch`. The unavailable Brotli and Zstd operations
-can panic before returning a `CompressError`.
+one fail with `DictionaryMismatch`. Brotli operations can panic before
+returning a `CompressError`.
 
 ## Choose a compression level
 
@@ -98,6 +116,14 @@ checksums. Levels 1 through 12 control the search effort. Other values select
 level 1. Use `Lz4.encode_raw` when the surrounding format already supplies
 framing and the reader expects a single block.
 
+`Zstd.encode` uses raw blocks, runs of a repeated byte and matches against
+earlier bytes. It writes at most one match per compressed block. Levels 1–5
+and 6–22 select two search table sizes. Negative levels down to −131072
+select a smaller table, with a search stride capped at 64 bytes. Level 0 and
+values outside this range select level 3. The encoder omits the optional
+content checksum. Level numbers do not imply the same compression ratio as
+other encoders.
+
 ## Module layout
 
 | Module | Types and operations |
@@ -105,11 +131,11 @@ framing and the reader expects a single block.
 | `core.compress` | `Algorithm`, `CompressError`, `Codec`, `encode`, `decode`. |
 | `core.compress.mod_gzip` | `Gzip`, `Deflate`, `Zlib`. Shared DEFLATE encoder and decoder with gzip and zlib framing. |
 | `core.compress.mod_brotli` | Declared `Brotli` API; backend unavailable. |
-| `core.compress.mod_zstd` | Declared `Zstd` and dictionary API; backend unavailable. |
+| `core.compress.mod_zstd` | Zstandard frames, raw history and trained dictionaries. |
 | `core.compress.mod_lz4` | LZ4 frames and raw blocks. |
 
-The Verum implementations use CRC32 for gzip, Adler-32 for zlib and XXH32
-for LZ4 frames. Check the dependencies of each native executable separately.
+The Verum implementations use CRC32 for gzip, Adler-32 for zlib, XXH32
+for LZ4 and XXH64 for Zstandard frames. Check the dependencies of each native executable separately.
 
 ## Algorithm selection
 

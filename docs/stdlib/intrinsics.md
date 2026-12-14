@@ -55,17 +55,17 @@ a declaration from a particular build.
 | Family | Keys | Affected code |
 |---|---|---|
 | `verum.crypto.*` | 57 | Accelerated digest and cipher backends |
-| `verum.libm_deterministic.*` | 42 | Reproducible floating-point operations |
+| `verum.libm_deterministic.*` | 36 | Reproducible floating-point operations |
 | `verum.quic.*` | 17 | QUIC transport |
 | `verum.tls.*` | 17 | TLS record layer |
 | `verum.k8s.*` | 12 | Kubernetes client |
-| `verum.p256.*` | 11 | NIST P-256 |
+| `verum.p256.*` | 10 | NIST P-256 |
 | `verum.bpf.*` | 11 | eBPF program loading |
 | `verum.spiffe.*` | 11 | SPIFFE identity |
 | `verum.h3.*` | 10 | HTTP/3 client and server |
 | `verum.pq.*` | 9 | Post-quantum signatures and key encapsulation |
 | `verum.vault.*` | 9 | Vault secrets |
-| `verum.compress.*` | 7 | Brotli and Zstd |
+| `verum.compress.*` | 3 | Brotli |
 
 The [precompiler report](/docs/tooling/cli) identifies affected modules and
 operations in a particular build. A declared API can still fail when called.
