@@ -242,6 +242,20 @@ without reloading the workspace or discarding drafts, undo history or active
 operations. Source code, compiler diagnostics, proof reports and agent responses
 retain their original text.
 
+## Inspect a standard library build
+
+In **Settings → Standard library report**, choose a local build log with a
+single `[stdlib-unavailable]` line or a JSON file containing the report from
+that line. The browser reads the selected file locally. The totals describe
+the build that produced the report. An empty list leaves runtime behavior
+untested.
+
+Filter by any part of a module, function or operation name. Search ignores
+letter case. Matching groups expand and the filtered count appears separately
+from the build totals. Each entry gives the byte offset in the module source
+used for that build. **Clear filter** restores the previous groups. Choosing
+another file clears the search.
+
 ## Explore a script
 
 The starter experiment is a complete Verum script:
