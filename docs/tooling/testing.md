@@ -273,10 +273,29 @@ fn add_table(a: Int, b: Int, expected: Int) {
 With the file saved as `tests/prop_cases.vr`, `verum test --list` includes
 `prop_cases::add_table[0]` through `prop_cases::add_table[3]`.
 
-Use one literal for every parameter. Supported values include signed
-64-bit integers, floating-point numbers, booleans and text. A row with
-a missing argument, an out-of-range integer or an expression such as
-`1 + 2` stops discovery. Use a separate function for `@property` tests.
+Supply one literal per positional parameter. Use a separate function for
+`@property` tests.
+
+- Integer literals must fit both the parameter type and any explicit
+  suffix. `Int` is signed and 64 bits wide. A `UInt64` parameter can take
+  `9223372036854775808u64`. A `Byte` parameter accepts values from 0 to 255.
+- Floating-point literals must be finite. A `Float32` parameter or an
+  `f32` suffix also requires a finite result at single precision.
+- Use `true` or `false` for `Bool`. A `Text` parameter receives the string
+  contents without the surrounding quotes. If a helper needs `&Text`,
+  accept `input: Text` and pass `&input` to the helper inside the test.
+
+Discovery rejects missing arguments, out-of-range literals and expressions
+such as `1 + 2`. An ignored row can stay out of a normal run. The runner
+validates its arguments when you list tests, request the row by exact name
+or select it with `--ignored` or `--include-ignored`. Syntax errors still
+stop discovery.
+
+Both execution tiers type-check the call for each selected row. To run
+only the third row above, use
+`verum test --exact --filter 'prop_cases::add_table[2]'`. Filtering limits
+which calls the runner generates. Type errors in the test file's active
+function bodies can still prevent compilation.
 
 ## Coverage
 
