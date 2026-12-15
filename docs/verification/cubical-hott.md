@@ -27,11 +27,20 @@ in the interpreter raises `callable ownership requires a declared function carri
 Native compilation of the integer example leaves `verum_cubical_path_refl`
 and `verum_cubical_path_app` unresolved, so linking fails.
 
-Checking all of `core.math.hott` reports errors, including the undeclared
-`@transport_roundtrip` used by `ua_inv`. The current source checker also
-accepts an input of type `HottPath<Int>(2, 5)` as a result of type
-`HottPath<Int>(5, 2)`. A proof of symmetry requires reversing the path.
+The source checker examines the operands of `@builtin_*` expressions,
+including closure bodies. It tracks borrows that a result can carry out of
+the caller. For example, returning `@builtin_refl(&x)` as a reference to
+a local variable `x` is rejected.
+
+The source checker can still accept an input of type `HottPath<Int>(2, 5)`
+as a result of type `HottPath<Int>(5, 2)`. A proof of symmetry requires
+reversing the path.
 :::
+
+The function `core.math.hott.happly<A: Copy, B>(f, g, p, x)` takes a path
+between two functions and applies it at a point `x` of type `A`. Evaluating
+the path can use that point repeatedly. The `Copy` bound prevents an
+exclusive reference from being duplicated through the results.
 
 The arguments of `core.math.cubical.Square<A>` start with the four corners
 `a00, a01, a10, a11`. The top edge goes from `a00` to `a01`, the bottom
