@@ -42,6 +42,11 @@ verum bench                   # run every @bench with time-budget sampling
 | `@ignore` / `@ignored` | the entry is present but skipped by default |
 | whole-file test (file has `fn main()` and no `@test`, `@test_case` or `@property`) | one entry named after the file |
 
+If a fixture under `tests/` contains a package with its own `Verum.toml`
+or `verum.toml`, discovery skips that package’s `target/` build directory.
+You can still use `tests/target/` for ordinary test sources when `tests/`
+has no package manifest.
+
 The runner parses each file and evaluates `@cfg` before listing or running
 tests. Test mode enables `@cfg(test)`. The manifest's `[features].default`
 list supplies enabled features. A disabled test leaves no entry, even when
