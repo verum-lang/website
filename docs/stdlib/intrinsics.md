@@ -537,6 +537,7 @@ volatile_load_acquire<T: Copy>(ptr: *volatile T) -> T
 volatile_store_release<T: Copy>(ptr: *volatile mut T, value: T)
 
 // Unsafe block operations from core.intrinsics.memory
+public unsafe fn list_storage_move<T>(list: &mut List<T>, source: Int, target: Int, count: Int) -> ()
 volatile_copy<T>(src: *const T, dst: *mut T, count: USize)
 volatile_set<T>(dst: *mut T, val: T, count: USize)
 
@@ -550,6 +551,13 @@ address. To write bytes in place, supply a `*mut Byte` to
 `slice_from_raw_parts_mut`. The length counts elements. When the owner is a
 `List<Byte>`, use its `as_slice()` or `as_mut_slice()` method so the view
 retains the list’s storage layout.
+
+`list_storage_move` moves `count` element slots within one exclusively
+borrowed list and returns `()`. Both ranges must fit within the list’s
+capacity and may overlap. The operation leaves the length unchanged and
+runs no element clones or drops. The caller must track which slots remain
+initialized and ensure each live value is dropped exactly once. Moving a
+reference between slots preserves its original lifetime.
 
 ### Tracking initialization
 

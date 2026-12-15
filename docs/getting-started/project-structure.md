@@ -174,6 +174,12 @@ For a cog named `my-project`, the compiler registers `src/main.vr` as
 checkout directory leaves both paths intact. A nested file adds a segment for
 each directory. For example, `src/handlers/mod.vr` owns `my_project.handlers`.
 
+A nested cog has its own source tree. When you build or run a project,
+the compiler starts from the resolved entry file and stops collecting
+sibling modules when it reaches a directory with its own `verum.toml` or
+`Verum.toml`. You can keep a second project there without adding its
+functions or its `main` to the parent cog.
+
 ### Mounting modules
 
 Start with this manifest in an empty directory.

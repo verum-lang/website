@@ -280,8 +280,8 @@ For other element types, a foreign API also requires its own scalar or record en
 | `xs.extract_if(predicate) -> List<T>` | Moves matching elements into a new list. Both lists preserve their original order. If the predicate panics, the source list keeps all its elements. |
 | `xs.insert(index, value)` | Moves the value into the list and shifts the following elements one position to the right. |
 | `xs.remove(index) -> T` | Moves out the stored element and shifts the following elements left. References carried by the returned value still borrow their original referents. |
-| `xs.swap_remove(index) -> T` | O(1); destroys order |
-| `xs.swap(i, j)` |  |
+| `xs.swap_remove(index) -> T` | Moves out the element at `index` and fills the gap with the last element in O(1) time. |
+| `xs.swap(i, j)` | Exchanges two elements in place. Equal indices leave the list unchanged. |
 | `xs.clear()` |  |
 | `xs.truncate(len)` |  |
 | `xs.extend(other)` | extend from an iterator |
@@ -297,6 +297,11 @@ For other element types, a foreign API also requires its own scalar or record en
 | `xs.fill(value)` | Borrows the value and clones it once per element. Requires `T: Clone`. |
 | `xs.fill_with(\|\| make())` | Calls the generator once per element. An empty list makes zero calls. |
 | `xs.resize(new_len, value)` | T: Clone |
+
+Both `swap` and `swap_remove` panic on an out-of-bounds index. Their
+`@noescape &mut self` receiver limits the exclusive borrow of the list to
+the call. If you remove an element from a `List<&Int>`, the returned
+reference still borrows the original integer.
 
 ### Slicing
 

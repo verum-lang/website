@@ -352,6 +352,11 @@ zero. `matmul()` on an `m` by `k` matrix and a `k` by `n` matrix returns an
 `m` by `n` matrix in row-major order. When `k` is zero, every output entry
 is the additive identity. `matvec()` follows the same rule for each output row.
 
+`Vector.get(i)` and `Matrix.get(row, col)` return the element by value.
+Both panic on an out-of-bounds index. Their `@noescape &self` receiver
+limits the shared borrow of the container to the call. Any references
+stored in the returned element keep their original lifetimes.
+
 `Vector.get_ref(i)` and `Matrix.get_ref(row, col)` return a shared reference to
 the stored element. Both check each index, including its lower bound. Use
 these accessors to inspect an affine element through its owner.

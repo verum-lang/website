@@ -16,6 +16,14 @@ it in an interpreter. Without that hook, source evaluation reports
 `CompilerUnavailable`; executing an already compiled module is a separate
 operation. Native embedding requires its own compiler/runtime integration.
 
+In native code, the low-level `core.intrinsics.runtime.scripting` engine
+can report this failure. `script_engine_eval` produces an outcome for
+which `script_outcome_is_ok` is false and `script_engine_last_error_kind`
+on the engine returns 4. Each failed outcome remains readable after the
+engine is freed. Release each outcome with `script_outcome_free` and
+each engine with `script_engine_free`. Passing an expired handle or the
+wrong kind of handle triggers a runtime error.
+
 ```verum
 mount core.script.{Engine, ScriptValue, ScriptResult};
 

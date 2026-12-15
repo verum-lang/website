@@ -106,6 +106,9 @@ remain compiler build responsibilities.
 
 - **Go to definition / declaration / type definition / implementation.**
 - **Find references** — including protocol method dispatches.
+  For a mounted function, the server follows the declaration across open
+  files, including calls through an import alias. A local binding with the
+  same name belongs to a different declaration.
 - **Document symbols** — collapsible tree of top-level items.
 - **Workspace symbols** — fuzzy-search across cogs.
 - **Call hierarchy** — who calls this function, who does it call.
@@ -131,6 +134,10 @@ remain compiler build responsibilities.
   - `using [...]` context clauses (when implicit).
   - Refinement predicates (when inferred).
 - **Rename** — symbol-aware, respects visibility.
+  For mounted functions, open the importing files before renaming the
+  declaration. If the project graph identifies a closed importer, the
+  server declines the rename to avoid a partial edit. It also declines
+  ambiguous edits and changes that would overwrite a local import alias.
 - **Code actions**:
   - Auto-import.
   - Derive missing protocol methods.
