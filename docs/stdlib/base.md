@@ -1215,10 +1215,12 @@ the callback panics. For a panic raised by `panic_at`, `info.location()`
 returns the recorded file, line and column in `Maybe.Some`. For
 `panic(message)`, it returns `Maybe.None`. `resume_unwind` preserves the original message and location.
 
-The unsafe function `core.sys.init.set_panic_handler` installs a callback
-of type `fn(&SysInitPanicInfo)`. It runs once when a panic begins and
-receives the message, file, line and column. The default handler writes
-these details to standard error.
+The unsafe function [`core.sys.init.set_panic_handler`](./sys.md#initialization)
+installs a callback that runs once when a panic begins. It receives the
+message, file, line and column through `&SysInitPanicInfo`. The compiler
+must be able to prove that both the call and the cleanup of any captured
+values complete without suspending. The default handler writes the panic
+details to standard error.
 
 ### `dbg` — print-and-pass-through
 

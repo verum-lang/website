@@ -599,13 +599,22 @@ type SysInitPanicInfo is {
 };
 
 fn panic_impl(message: Text, file: Text, line: Int, column: Int) -> !;
-unsafe fn set_panic_handler(handler: fn(&SysInitPanicInfo));
 ```
 
 The error arms name the subsystem that failed to come up, each with a
-`reason` — there is no `InvalidConfig` or `PlatformError`. The handler
-passed to `set_panic_handler` returns `()`, not `!`; `panic_impl` is
-the diverging one.
+`reason` — there is no `InvalidConfig` or `PlatformError`. The function `panic_impl`
+never returns.
+
+The unsafe function `core.sys.init.set_panic_handler` takes one callback.
+The callback receives `&SysInitPanicInfo`, returns `()` and must never panic.
+The compiler checks that the callback runs synchronously and that dropping
+every captured value can complete without suspending.
+
+A wrapper that accepts an arbitrary `fn(&SysInitPanicInfo)` loses the
+guarantee about captured values. Forwarding that parameter to
+`set_panic_handler` fails even inside an `unsafe` block. Pass a named
+synchronous function directly or register a closure where the compiler
+can check its captures.
 
 ---
 
