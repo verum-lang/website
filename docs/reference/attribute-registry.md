@@ -103,7 +103,9 @@ An unsupported derive in a project produces `W0507`. A type requiring `Copy`, se
 | `@repr(transparent)` | type (one field) | identical layout to inner |
 | `@repr(align(N))` | type | force alignment to N |
 | `@repr(packed)` | type | no padding between fields |
-| `@repr(u8/u16/u32/u64)` | variant | sum-type discriminant size |
+| `@repr(u8)`, `@repr(u16)`, `@repr(u32)`, `@repr(u64)` | sum type | Select the discriminant width. |
+
+The [type layout query](/docs/language/type-properties) can derive the size and alignment of a sum with data in every variant for a single unsigned 8-, 16- or 32-bit representation. The first field starts at the next eight-byte boundary.
 
 ## Verification
 

@@ -99,6 +99,17 @@ only unit variants has size eight. A sum whose largest variant carries three
 fields has size and stride 32 and alignment eight. Generic payloads occupy
 the same slots. These properties exclude the allocation header.
 
+A sum with an explicit unsigned discriminant can use this layout when
+every variant carries data. The compiler checks that every tag fits in
+the specified width. For example, `@repr(UInt8)` admits ordinals 0 through
+255. The payload still begins at the next eight-byte slot. A two-field
+variant therefore still needs 24 bytes.
+
+The layout query supports a single `@repr(UInt8)`, `@repr(UInt16)` or
+`@repr(UInt32)` directive on such a sum. With a unit variant, an additional
+layout directive or an unsupported representation, an explicit tag width
+alone cannot establish the size and alignment.
+
 Inside `describe<T>`, each monomorphisation substitutes the concrete
 `T` — there is one version per `T` the caller supplies, each with
 `T.size` folded to its constant.
