@@ -46,6 +46,11 @@ named selectors. `--release` changes build settings without overriding
 the selected backend. See [execution modes](/docs/architecture/runtime-tiers#selecting-the-execution-mode)
 for precedence and configuration.
 
+An explicit interpreted file selects its own entry point, including
+when the compiler reuses cached bytecode. If several modules in a
+project declare `main`, specify the file containing the one to run.
+See [entry points](/docs/getting-started/project-structure#entry-points).
+
 ### Script invocation
 
 **Single-file scripts** use a `#!` shebang line to enable top-level

@@ -121,6 +121,12 @@ The corresponding binary32 functions are `expf(x)` and `exp2f(x)`.
 All four return one for either sign of zero, zero for negative infinity
 and positive infinity for positive infinity. NaN inputs produce NaN.
 
+Use `expm1(x)` for *e* raised to *x* minus one, or `expm1f(x)` for
+binary32. These functions subtract one before rounding. This preserves
+small results near zero, where rounding the exponential first can give
+exactly one. Both preserve the sign of zero. Negative infinity maps to
+−1, positive infinity to positive infinity and NaN to NaN.
+
 The implementation bounds the result with integer arithmetic. For the
 natural exponential, it first encloses the remainder after subtracting a
 multiple of ln(2). It increases precision until both endpoints round to

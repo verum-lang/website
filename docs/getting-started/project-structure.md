@@ -263,6 +263,12 @@ modifier to establish an import boundary.
 
 ## Entry points
 
+When you pass a source file to `verum run --tier interpret`, the
+interpreter looks for `main` in that file's module. A sibling can
+provide declarations for the program without taking over as its
+entry point. For a regular module with no `main`, the command reports
+an error. Executable scripts can still use top-level statements.
+
 - **Applications** (`profile = "application"`): compile `src/main.vr`
   to an executable. Entry point is `fn main()`, which may be `async`.
 - **Libraries** (`profile = "systems"` or `"research"`): compile

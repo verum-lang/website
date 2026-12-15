@@ -77,7 +77,7 @@ per-module deep findings live in `core-tests/intrinsics/<module>/audit.md`.
 
 | Submodule | Status | State |
 |---|---|---|
-| `arithmetic` | ⚠️ partial | Interp green core (129 live). **ARITH-PURE-BODY-1**: the 14 historically-nil intrinsics (`widening_mul`, `carrying_add`, `borrowing_sub`, `checked_shl/shr/rem/next_power_of_two`, `overflowing_neg/shl/shr`, `saturating_div`, `ilog10`, `leading_sign_bits`, `is_power_of_two`) are now pure Verum bodies over the registered primitives — full 14-function battery green on the v20 bake. AOT sweep pending. |
+| `arithmetic` | ⚠️ partial | For integer addition, subtraction and multiplication, generic checked and saturating functions use the declared range of the operands. Other operation families need separate validation. |
 | `bitwise` | ✅ complete | Both tiers green (127/127). |
 | `float` | ⚠️ partial | Interp 85 live; 7 pins (`roundeven/rint/nearbyint`, `minimum/maximum`, `is_subnormal`/sign classify need opcodes); AOT libm cluster open (`fneg`/`fms`, `hypot`/`cbrt`/`expm1`/`log1p`/`powi`). |
 | `memory` | ⚠️ partial | Value-level operations and the raw-pointer bridge are covered. `memcpy`, `memmove`, `memset`, `memcmp` and `secure_zero` accept either an integer address or a pointer, and `ptr_is_aligned_to` is available.  |
@@ -112,6 +112,14 @@ pollution).
 
 Generic arithmetic over `T: Numeric`. Multiple flavours cover
 checked / wrapping / saturating / overflowing semantics.
+
+For integer arguments of the same type, `checked_add`, `checked_sub`
+and `checked_mul` return `None` if the exact result falls outside that
+type's range. The corresponding `saturating_add`, `saturating_sub` and
+`saturating_mul` clamp the result to the nearest bound. For example,
+adding 250 and 10 as `UInt8` gives `None` for checked addition and
+255 for saturating addition. With `Int64` operands, the same calls
+return `Some(260)` and 260.
 
 ```verum
 // Basic
