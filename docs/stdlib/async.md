@@ -640,19 +640,13 @@ s.throttle(rate)           s.debounce(duration)      s.chunks(n)
 
 `inspect` observes each ready item and then yields it unchanged. With inputs `2`, `3`, and `5`, a `scan` callback that starts at `10`, adds each item, and returns `Maybe.Some(total)` yields `12`, `15`, and `20`. A pending source poll leaves both callbacks idle.
 
-:::caution Three combinators on that list do not exist
+`buffered(capacity)` reads ahead by up to `capacity` items and yields them in
+source order. The capacity must be positive. If the source returns `Pending`,
+the adapter can still yield a buffered item. It drains the buffer before
+reporting the end of the stream.
 
-`buffer_unordered(n)`, `buffered(n)` and `timeout_each(duration)` are
-not declared on any stream type in `core/`. (`buffered` exists in
-`core/database/postgres` and `core/net/tls13` — different types, not
-reachable from a `Stream`.) Everything else above is real and lives in
-`core/async/stream.vr`.
-
-For bounded concurrency, drive the work through a `JoinSet` or a
-semaphore yourself; for a per-item deadline, wrap each future in the
-timeout combinator before it enters the stream.
-
-:::
+`StreamExt` has no `buffer_unordered` or `timeout_each` method. For a per-item
+deadline, wrap each future in a timeout.
 
 ### Consumers (terminal)
 
@@ -668,6 +662,17 @@ s.any(|x| pred) / s.all(|x| pred)
 s.count() / s.last() / s.nth(n)
 s.position(|x| pred) -> Maybe<Int>
 ```
+
+`for_each_concurrent(limit, f)` returns a future that calls `f` for each item
+and polls the resulting futures. Each must return `()`. Use `Maybe.Some(n)`
+with a positive `n` to bound the number of unfinished futures. `Maybe.None`
+leaves that number unbounded.
+
+If the source returns `Pending`, the consumer stays pending even when no
+child futures are running. It completes once the source has ended and all
+children have finished. With some callbacks, the compiler can reject repeated
+calls to `StreamForEachConcurrent.poll` with `E312`. The polling logic is in
+`core/async/stream.vr`.
 
 ### Example
 
