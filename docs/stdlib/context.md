@@ -12,14 +12,8 @@ via `using [...]` and `provide ... = ... in { ... }`; the types here
 are what the compiler lowers those constructs to, plus a typed API for
 building providers, layers, and scopes.
 
-| File | Lines | What's in it |
-|---|---:|---|
-| `mod.vr` | 108 | re-exports and module-level docs |
-| `scope.vr` | 200 | `Scope` (Singleton / Request / Transient), `ContextScope`, scope rules |
-| `provider.vr` | 318 | `Provider<T>`, `ScopedProvider<T>`, `get_context`, `has_context` |
-| `layer.vr` | 82 | `Layer` — declarative composition of multiple context providers (doc-only; compiler-side implementation) |
-| `error.vr` | 103 | `ContextError` (5 variants with error codes) |
-| `standard.vr` | 696 | 10 standard context types with full method signatures |
+The umbrella module re-exports scopes, providers, context errors and the
+standard context types. Layer composition is handled by the compiler.
 
 See **[Language → context system](/docs/language/context-system)** for
 the user-facing guide. For compile-time meta contexts, see
@@ -27,81 +21,14 @@ the user-facing guide. For compile-time meta contexts, see
 
 ## Module status
 
-Each `core.context.*` module carries an explicit conformance status — same
-contract as [`core.base`](./base.md#module-status),
-[`core.time`](./time.md#module-status), and
-[`core.collections`](./collections.md#module-status). The status row is
-the truth-table over the module's public API exercised by
-`core-tests/context/<module>/` under both Tier 0 (interpreter) and Tier 2
-(AOT). Disagreement between tiers is itself a test failure.
+Context support is partial. A scoped callback runs synchronously. The
+compiler can reject a callback if it cannot establish that every call
+and cleanup in its body finishes without suspending. This includes some
+error-reporting paths.
 
-| Status | Meaning |
-|---|---|
-| **complete** | Everything **stable** requires, plus the coverage bar the conformance inventory sets for its top mark: algebraic laws pinned by property tests, cross-stdlib integration verified, and the module's audit findings landed or routed. A **stable** module graduates to **complete** when those land — the two are not synonyms. |
-| **stable** | Every public method is conformance-tested. Algebraic laws are pinned by exhaustive or large-domain property tests. Cross-stdlib integration is verified. Interpreter and AOT agree on every test. Safe to depend on in production. |
-| **partial** | Subset conformance-tested + stable; remainder gated by upstream defects, documented per-module. |
-| **regression-only** | Tests gate on language-level defects; few/no public-API tests pass yet. |
-| **undocumented** | Snapshot from source; no runtime conformance pin yet. |
-| **unverified** | The conformance suite has not been run against this module, so nothing on this row is a measurement. Distinct from **undocumented**: the module IS routed into `core-tests/`, but no result has been recorded since the liveness check that began demanding one. |
-
-| Module | Status | Conformance suite |
-|---|---|---|
-| `scope.vr`     | **partial** | [core-tests/context/scope](https://github.com/verum-lang/verum/tree/main/core-tests/context/scope) — `Scope` ADT (variants / `name` / `rank` / 3×3 `can_depend_on`) + `ContextScope` depth chain. ~30 unit + ~20 property + integration + regression, GREEN under `--interp`. The cross-module `Transient`/`Request` collision is handled by qualifying as `Scope.<Variant>` (the established discipline). |
-| `error.vr`     | **partial** | [core-tests/context/error](https://github.com/verum-lang/verum/tree/main/core-tests/context/error) — `ContextError` 5-variant ADT: construction, `message()`, `Display`/`Debug`, full `Eq` matrix. ~24 unit + ~15 property + integration + regression, GREEN under `--interp`. |
-| `provider.vr`  | **partial** | [core-tests/context/provider](https://github.com/verum-lang/verum/tree/main/core-tests/context/provider) — `Provider<T>` lazy factory + `get_context`/`has_context`, with Text/List/Maybe/tuple/`ContextLogLevel` carriers, all green under `--interp`. `has_context` is checked at both polarities in one programme: `false` for a slot nothing provided, `true` inside an active provide, `false` again after the end — a predicate that answered a constant would pass a one-sided check. Not yet green: `ScopedProvider.run` and its slot-lifecycle regression, which fail on defects of their own (a null receiver inside `Sender.send`, and a `lock` method that does not resolve on an `Int` receiver) rather than on the context store. Lazy `map`/`flat_map` over env-capturing closures, the `Result` overload of `get_context`, and `@bitcast` payload sizing remain deferred. |
-| `standard.vr`  | **partial** | [core-tests/context/standard](https://github.com/verum-lang/verum/tree/main/core-tests/context/standard) — `ContextLogLevel` (severity/name/is_enabled/Eq/Ord/Clone/Debug + Display via bound-var) + `AuthUser` + `QueryResult` GREEN. Pinned `@ignore`'d: `Row.get`/`Row.get_index`/`Row` direct field read (CLASS-9 archive field-shift + `Maybe<&T>` archive-method SIGSEGV, audit §3.5/§3.7) and `f"{Type.Variant}"` Display non-dispatch (§3.6). The 10 `context Logger {} / …` protocols need `provide`/`using` runtime and are tested at the language level in [`vcs/specs/L2-standard/contexts/`](https://github.com/verum-lang/verum/tree/main/vcs/specs/L2-standard/contexts). |
-| `layer.vr`     | **undocumented** | `layer.vr` is doc-only — layer composition is a compiler construct (`grammar/verum.ebnf` `layer_def`/`layer_expr`), lowered in `crates/verum_compiler`. No runtime Verum surface; behaviour is tested at the language level. See [core-tests/context/layer/audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/context/layer/audit.md). |
-| `mod.vr`       | **partial** | [core-tests/context/mod](https://github.com/verum-lang/verum/tree/main/core-tests/context/mod) — umbrella re-export reachability (`mount core.context.*`) + re-exported-type laws + re-export regressions, GREEN under `--interp`. |
-
-The status table is the runtime truth, not the file's `lifecycle`
-annotation: `lifecycle: Lifecycle.Theorem("v0.1")` is the *spec*
-lifecycle (what the contract promises); the table above is the
-*conformance* lifecycle (what the implementation delivers under
-test today). They are aligned only when the status reads **stable**.
-
-### Open upstream defects gating context test runs
-
-`scope`, `error`, `provider`, `mod` and most of `standard` have passing
-interpreter coverage. Three codegen defects remain,
-all in the cross-module / archive-loaded **CLASS-9** family, all needing a
-compiler rebuild to fix:
-
-* **Archive-method `Maybe<&T>` return SIGSEGV** — calling a stdlib
-  (archive-loaded) record method that returns `Maybe<&T>` borrowed from a
-  `self.<List-field>[i].as_ref()` element, then consuming it, SIGSEGVs the
-  compiler during execution-compile. A byte-identical *locally-defined*
-  record works. Blocks `Row.get` / `Row.get_index` / `Display for Row`.
-  Pinned `@ignore`'d in
-  [standard/regression_test.vr](https://github.com/verum-lang/verum/tree/main/core-tests/context/standard) §3.5.
-* **`f"{Type.Variant}"` Display non-dispatch** — a direct variant
-  constructor in an interpolation placeholder renders the variant name
-  instead of dispatching the user `Display` impl; `let x = …; f"{x}"`
-  (bound variable) dispatches correctly, and `:?` Debug works in both
-  forms. Coverage uses the bound-var idiom; the broken form is pinned
-  `@ignore`'d (§3.6).
-* **Archive-record field-shift on direct field read** — reading an
-  archive-loaded record's own fields from user code (`r.columns` /
-  `r.values` on `Row`) mis-resolves the field index. The residual of the
-  CLASS-9 field-shift family for record layouts with `List<Maybe<T>>`
-  fields (§3.7).
-
-These do not gate the bulk of the suite — they constrain only the `Row`
-accessors and direct-constructor `Display` interpolation, both of which
-are pinned with minimal repros and worked around to preserve coverage.
-
-**Cross-tier (AOT) status**: the `--interp` numbers above are validated;
-`--aot` is currently blocked stdlib-wide by in-flight codegen work, so the
-`partial` status reflects the interpreter tier only. Of the two AOT
-blockers: the parallel-codegen LLVM SIGSEGV (`verum test --aot` default
-`parallel=true` was not thread-safe across per-test native compilation) is
-**fixed** (each test now writes to its own artifact path); the
-remaining blocker is a `MakeVariantTyped` field-count / tag ABI mismatch
-that miscompiles ADT construction — `Scope.Singleton.name()` still returns
-the wrong value under `--aot` (verified). Promotion to
-**complete** requires that mismatch fixed and the suite GREEN on both
-tiers.
-
----
+A provider can also be rejected if the compiler cannot establish the
+lifetime of stored references after a write. Keep reads through
+`get_ref()` inside the lifetime of the current cached value.
 
 ## Two levels of DI
 
@@ -194,16 +121,15 @@ implement ContextScope {
 
 ## Error type (`error.vr`)
 
-Five variants with associated error codes:
+The five variants have public fields. Call `message()` for a description of an error.
 
 ```verum
-type ContextError is
-    | NotFound { context_name: Text }
-    | NotProvided { context_name: Text, function_name: Text }
-    | TypeMismatch { context_name: Text, expected: Text, found: Text }
-    | CircularDependency { chain: List<Text> }
-    | ScopeViolation { dependent: Text, dependency: Text,
-                       dependent_scope: Text, dependency_scope: Text };
+public type ContextError is
+    NotFound { public context_name: Text }
+    | NotProvided { public context_name: Text, public function_name: Text }
+    | TypeMismatch { public context_name: Text, public expected: Text, public found: Text }
+    | CircularDependency { public chain: List<Text> }
+    | ScopeViolation { public dependent: Text, public dependency: Text, public dependent_scope: Text, public dependency_scope: Text };
 ```
 
 `ContextError` is the **runtime** error type (returned/propagated when a
@@ -253,8 +179,7 @@ implement<T: Clone> Provider<T> {
 `map` / `flat_map` are **eager**: they resolve `self` (running its
 factory) and apply `f` immediately, returning an already-resolved
 `Provider<U>`. A lazy variant that defers `f` until the derived provider
-is first accessed needs environment-capturing closures and is tracked as
-a follow-up.
+is first accessed needs environment-capturing closures and is unavailable.
 
 ### `ScopedProvider<T>` — provides and cleans up in a scope
 
@@ -269,6 +194,13 @@ implement ScopedProvider<T> {
     fn try_run<R, E>(&self, body: fn() -> Result<R, E>) -> Result<R, E>;
 }
 ```
+
+Use `ScopedProvider.new` to construct a binding. Nested runs temporarily
+shadow the outer value in the same slot. The parent becomes visible again
+when the callback returns, produces an error or unwinds. The slot bridge
+carries a machine word. Use integer payloads and retrieve each value with
+the type used to provide it. General ownership transfer of objects through
+this interface is unsupported.
 
 ### Runtime accessors
 
@@ -388,6 +320,9 @@ implement ContextLogLevel {
 any out-of-range ordinal — handy for serializing a level as its ordinal
 (e.g. a Prometheus label).
 
+`ContextLogRecord` exposes `level`, `message`, `target`, `timestamp` and
+`fields`. The last field holds a list of key–value pairs of type `(Text, Text)`.
+
 ### `Database` — relational access (6 methods)
 
 ```verum
@@ -401,6 +336,12 @@ context Database {
 }
 ```
 
+`QueryResult` exposes `rows` and `rows_affected`. Each `QueryRow` has
+`columns` and `values`. The first matching column name determines the
+index for `get`. Both `get` and `get_index` return a borrowed value when
+available. A missing column, a missing value at that index or a database
+null produces `Maybe.None`.
+
 ### `Auth` — authentication & authorisation (4 methods)
 
 ```verum
@@ -411,6 +352,9 @@ context Auth {
     fn has_role(role: Text) -> Bool;
 }
 ```
+
+`AuthUser` exposes `id`, `name` and `roles`. Call `has_role` to test
+membership in the role list.
 
 ### `Config` — application configuration (5 methods)
 

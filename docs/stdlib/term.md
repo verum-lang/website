@@ -30,6 +30,16 @@ Use `RawTerminal` methods to change terminal modes. The fields of
 `TerminalSize` exposes the cell grid and optional pixel dimensions as
 public fields.
 
+`Terminal.backend_mut()` borrows the active backend exclusively. On Linux
+and macOS it returns a `PosixTerminal` reference. On Windows it returns a
+`WindowsTerminal` reference. Both types are available from `core.term.raw`
+and `core.term` on their respective targets.
+
+The Windows constructor reads the console modes for standard input and
+output. It can fail with a `StreamError` if either handle is redirected.
+Output is buffered. If a flush fails after a partial write, retrying the
+flush resumes at the first unacknowledged byte.
+
 On macOS, `core.term.raw.get_terminal_size(fd)` reads the window size of
 that descriptor. A zero pixel dimension is returned as `Maybe.None`.
 A descriptor that cannot report a window size returns a `StreamError`.

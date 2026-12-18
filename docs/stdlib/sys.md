@@ -58,25 +58,11 @@ cross-platform revalidation. Read each row alongside its module page and
 linked audit. A passing interpreter suite does not establish native or
 Windows support. In particular:
 
-* **There is no Windows file layer.** Not a partial one. The two modules
-  that would carry it mount, on Windows, a total of two functions —
-  checked, and the whole finding fits on a screen:
-
-  ```
-  for f in core/io/file.vr core/io/fs.vr; do
-      awk '/@cfg\(target_os = "windows"\)/{p=1} p{print} p&&/};/{exit}' "$f"
-  done
-  ```
-
-  (The loop is not decoration. Handing both files to one `awk` prints
-  only the first: `exit` ends the program, not the file.)
-
-  `file.vr` brings in `safe_close` and ten constants; `fs.vr` brings in
-  `GetFileAttributesW` and nothing else. Run the same command with
-  `"linux"` and the two files answer with ten and eighteen functions —
-  `open`, `read`, `write`, `lseek`, `fstat`, `mkdir`, `unlink`, `rename`
-  and the rest. Anything on this page describing Windows file behaviour
-  describes an intention. See also [the file I/O page](./io.md).
+* The Windows file layer is incomplete. For example, `core.io.file`
+  selects the Windows file-position constants but still depends on file
+  operations that lack Windows implementations. Windows has a directory
+  iterator and wide path bindings. Their runtime behavior on Windows
+  remains unverified. See [file I/O](./io.md) for details.
 * Several `core.sys` surfaces are reachable only through the
   interpreter; the ahead-of-time path for programmes that mount a
   standard-library submodule is a separate question this page does not
@@ -350,7 +336,7 @@ public const STDERR_FD: ValidFd = Fd(2) as ValidFd;
 
 ```verum
 type IOEngine is protocol {
-    fn submit(&mut self, ops: &[(CompletionOp, UInt64)])
+    fn submit(&mut self, ops: &mut [(CompletionOp, UInt64)])
         -> Result<Int{>= 0}, EngineIoError>;
     fn submit_one(&mut self, op: CompletionOp, user_data: UInt64)
         -> Result<(), EngineIoError>;
@@ -401,7 +387,19 @@ type ErrnoCode is Int32 { > 0 };    // refined: an errno is never <= 0
 fn create_io_engine(sq_entries: UInt32) -> Result<some E: IOEngine, EngineIoError>;
 ```
 
-Each driver implements `submit_one(op, user_data)` and takes ownership of that operation. `submit(ops)` accepts a borrowed batch in order. A successful count identifies the accepted prefix. Failure on the first operation returns an error. Read and write buffers must remain live until completion. `op_timeout(ts)` takes its two-field `TimeSpec` by value.
+Use `submit_one(op, user_data)` to transfer one operation to a driver.
+For a batch, `submit(ops)` borrows a mutable slice of operations and their
+completion tags. `OpBatch.submit_to` needs a mutable batch. Its `as_slice()`
+method gives read-only access for inspection.
+
+The driver processes the batch in order. A successful count identifies
+the accepted prefix. If the first operation fails, the driver returns an
+error. Keep each accepted buffer alive until its operation completes or
+cancellation is confirmed. Keep writable buffers exclusive for that entire
+interval. The mutable borrow at submission alone does not enforce the
+lifetime of an outstanding operation.
+
+`op_timeout(ts)` takes its two-field `TimeSpec` by value.
 
 On Darwin, two no-ops can carry the same 64-bit tag. Each produces a separate zero-byte completion, and `user_data()` returns the original tag. The same wait can collect an immediate result and a kernel timer event. Generic Darwin read and write completion still uses readiness notifications. Use the descriptor read and write APIs when you need transferred bytes.
 

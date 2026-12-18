@@ -604,6 +604,11 @@ fs.set_current_dir(&path) -> IoResult<()>
 fs.set_permissions(&path, perm: Permissions) -> IoResult<()>
 ```
 
+Import `read_dir` from `core.io.fs`, `core.io` or `core.io.prelude` on Linux,
+macOS and Windows. On FreeBSD the iterator is unavailable. The Windows
+implementation uses wide paths and rejects malformed UTF-16 names.
+Directory traversal and link resolution still need testing on Windows.
+
 A dangling link has its own metadata. Calling `symlink_metadata` on it
 returns a value with `is_symlink()` set. Calling `metadata` returns the
 error from looking up its missing target.
