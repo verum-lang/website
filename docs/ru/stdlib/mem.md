@@ -1,0 +1,995 @@
+---
+sidebar_position: 4
+title: mem
+description: "CBGR (ссылки с поколениями и возможностями) — Heap, Shared, аллокатор, низкоуровневые операции."
+status: partial
+locale: "ru"
+canonicalId: "stdlib/mem"
+canonicalSha256: "fcb10e26924935aa"
+slug: "/ru/docs/stdlib/mem"
+---
+
+# `core.mem` — управление памятью {#core-mem-memory-management}
+
+Реализация CBGR (ссылок с поколениями и возможностями), трёхуровневой модели ссылок и стека аллокаторов. Пользовательский код обычно взаимодействует с `Heap`, `Shared` и ссылками через [`base`](/ru/docs/stdlib/base); на этой странице описан полный API модуля `mem` для системных программистов.
+
+## Статус модуля {#module-status}
+
+Каждый модуль стандартной библиотеки объявляет свою зрелость с помощью директивы `@arch_module(..., lifecycle: Lifecycle.X("vN.M"))` в начале своего исходного файла. Существует четыре состояния жизненного цикла:
+
+| Статус | Значение | Стабильность API |
+|---|---|---|
+| **🟢 Theorem(v0.1+)** | Реализация завершена, приложено механизированное доказательство, согласованный по уровням набор тестов проходит и на `--interp`, и на `--aot`. | Стабильный — только добавления, без критических изменений в пределах мажорной версии. |
+| **🟡 Conjecture(v0.1)** | Реализация завершена; доказательство в работе; тесты проходят как минимум на одном уровне. | По сути стабильный — возможны несовместимые изменения при исправлении ошибок, если дефект вынуждает переименовать сущность. |
+| **🟠 Draft(vX)** | Реализация не завершена или частично скрыта за флагами возможностей; API ещё может измениться. | Нестабильный — фиксируйте конкретную версию Verum. |
+| **⚫ Deprecated** | Заменён другим модулем; сохранён для совместимости на уровне исходного кода до следующей мажорной версии. | Будет удалён — выполните миграцию согласно примечанию об устаревании. |
+
+Ортогональные оси покрытия:
+
+| Ось | Обозначения | Значение |
+|---|---|---|
+| **Уровень** | `--interp` ✓ / `--aot` ✓ | Оба уровня задействуют публичный интерфейс модуля; `--interp` обязателен, `--aot` — «согласованная по уровням» проверка. |
+| **Покрытие тестами** | 🟢 full / 🟡 partial / 🔴 none | Статус «Full» требует наличия `core-tests/<x>/<y>/{unit,property,integration,regression}_test.vr` + `audit.md`. |
+
+### Статус по подмодулям `core.mem` {#core-mem-per-module-status}
+
+Таблица отражает директиву `@arch_module(... lifecycle: ...)`, объявленную в каждом исходном файле, ПЛЮС состояние тестового покрытия в `core-tests/mem/`.
+
+| Файл | Жизненный цикл | Уровень | Тесты | Примечания |
+|---|---|---|---|---|
+| `capability.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/capability/` — 4 файла + аудит |
+| `header.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/header/` — 4 файла + аудит |
+| `size_class.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/size_class/` — 4 файла + аудит; выявлены дефекты `clz_u64 → ctlz` + рассинхронизация PAGE_HEADER_SIZE (оба закрыты) |
+| `thin_ref.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/thin_ref/` — передача полей в конструктор и обратно, `.message()` и `.eq()` покрыты под интерпретатором. Поиск поля использует имя поля между пространствами имён интернирования строк; см. раздел 8 аудита. |
+| `fat_ref.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/fat_ref/` — 4 файла + аудит (только статическая форма) |
+| `hazard.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/hazard/` — **зелёный под интерпретатором** (раньше весь модуль падал с SIGSEGV): реальные вызовы `hazard_stats()` / `force_reclaim_all()` / `cleanup_thread_hazards()` проходят после TYPE-NAME-INFERENCE-1 + PROTOCOL-ITER-1 + CALLSYNC-R0-CLOBBER-1 (раздел 8 аудита) |
+| `epoch.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/epoch/` — `core-tests/mem/epoch/` — поверхность чтения и записи покрыта. Продвижение эпохи проходит через ту же скалярную ячейку и атомарные операции, что используют `current_epoch` и вспомогательная функция сброса, поэтому тестовое и реальное продвижение не могут расходиться. |
+| `allocator.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/allocator/` — статическая форма + реальный цикл cbgr_alloc через публичные `Heap<T>` / `Shared<T>` (раздел §A аудита закрыт); §B realloc-cross-boundary + §C ctx-allocator + §D protocol-impls + §E AllocStats + §F AOT sweep открыты |
+| `arena.vr` | **🟢 Theorem (v0.1)** | partial | 🟢 full | `core-tests/mem/arena/` — `core-tests/mem/arena/` — константы, конструкторы `ArenaConfig` (`default`, `fixed`, `custom`), проверка непересечения четырёх вариантов `ArenaError` и полезная нагрузка сообщения каждого из них полностью покрыты, как и реальный жизненный цикл аллокации. |
+| `segment.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/segment/` — фрагменты по 32 МиБ в стиле Mimalloc |
+| `heap.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/heap/` — локальный для потока быстрый путь; реальный heap_alloc поднят через публичный `Heap.new` (раздел §B аудита закрыт); 7 вариантов HeapError + все 8 полей HeapStats + подъём From&lt;SegmentError&gt; покрыты (раздел §D аудита закрыт) |
+| `diagnostics.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/diagnostics/` — интерфейс наблюдателя только для чтения |
+| `cap_audit.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/cap_audit/` — события переходов возможностей |
+| `cap_audit_ring.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/cap_audit_ring/` — неблокирующий SPMC-кольцевой буфер |
+| `mem_raw.vr` (в `core.intrinsics.runtime`) | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` ✓ | 🟢 full | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` — см. `core-tests/intrinsics/` |
+| `mod.vr` (корень модуля) | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/mod/` — типы корня модуля (`UseAfterFreeError`, `RevocationError`, `CbgrTier`), методы доступа к уровню исполнения и зонтичные реэкспорты через `mount core.mem.{Name}` покрыты под интерпретатором. Аудит фиксирует проверки раскладки полей и привязки возможностей. |
+
+Модули, для которых ожидаются отдельные наборы тестов, отслеживаются в `core-tests/INVENTORY.md`; новые модули переходят в статус `--interp` ✓ · `--aot` ✓ после добавления всех четырёх тестовых файлов **и** закрытия всех отложенных пунктов аудита на обоих уровнях.
+
+### Границы покрытия {#coverage-boundaries}
+
+Сфокусированный контрольный пример с итератором даёт совпадающие результаты в интерпретаторе и нативном коде:
+
+```verum
+let mut s: Int = 0;
+for x in xs.iter() { s = s + *x; }
+```
+
+Это не доказывает корректность каждого адаптера итератора или пути конструктора. Уровни ссылок, `Heap<T>`, арены и эпохи имеют наборы тестов соответствия для интерпретатора; нативное покрытие должно быть подтверждено для конкретного используемого API. См. связанные аудиты по каждому модулю для уточнения области тестирования.
+
+## Структура API по файлам {#file-by-file-api-surface}
+
+| Файл | Содержимое |
+|---|---|
+| `allocator.vr` | Протокол `Allocator`, `cbgr_alloc`/`cbgr_dealloc`/`cbgr_realloc`, `Layout`, `AllocError` |
+| `header.vr` | `AllocationHeader` (32-байтовые метаданные CBGR), `MemValidationError` / псевдоним `ValidationError`, биты FLAG_* |
+| `thin_ref.vr` | `ThinRef<T>` (16 байт) |
+| `fat_ref.vr` | `FatRef<T>` (32 байта) |
+| `hazard.vr` | `HazardGuard` — защита для явно отправленной на освобождение аллокации |
+| `epoch.vr` | `EpochManager` — отслеживание эпох и обратные вызовы инвалидации |
+| `capability.vr` | Биты `Capability` — read/write/execute/delegate/revoke/borrowed/mutable/no-escape; `pack_epoch_caps` / `unpack_*` |
+| `arena.vr` | `GenerationalArena<T>` — массовая инвалидация за O(1) |
+| `segment.vr` | `Segment` — виртуальные регионы по 32 МиБ в стиле mimalloc |
+| `size_class.vr` | Таблица из 73 классов размеров (в стиле Mimalloc); `size_to_bin` / `bin_to_size` / `aligned_size` |
+| `heap.vr` | `LocalHeap` — локальная для потока аллокация |
+| `diagnostics.vr` | Интерфейс наблюдателя `MemHeaderView` только для чтения; `live_allocations` |
+| `cap_audit.vr` | Тип события перехода возможностей `CapEvent` |
+| `cap_audit_ring.vr` | Неблокирующий кольцевой буфер SPMC для `CapEvent`; `record_revoke` / `record_attenuate` / `record_ref_*` / `record_gen_bump` |
+| `mem_raw.vr` (в `core.intrinsics.runtime`, не `core.mem`) | `memcpy_addr`, `memmove_addr`, `memset_addr`, `memcmp_addr`, `strlen`, `strcmp` — все принимают адреса |
+
+---
+
+## Ссылки — три уровня {#references-three-tiers}
+
+### `ThinRef<T>` — 16 байт {#thinref-16-bytes}
+
+```verum
+@repr(C, size(16), align(8))
+public type ThinRef<T> is {
+    ptr: &unsafe T,
+    generation: UInt32,
+    epoch_and_caps: UInt32,   // биты 0-15: флаги возможностей; биты 16-31: эпоха
+};
+```
+
+Используется для `&T`, когда `T: Sized`. Значения `generation` и `epoch_and_caps` фиксируются при создании ссылки; проверка CBGR сравнивает их с `AllocationHeader` аллокации во время валидации. Нативный валидатор проверяет ненулевое поколение, эпоху и пересечение снимка возможностей с текущими возможностями. Заголовок аллокации должен оставаться адресуемым на протяжении всей этой проверки. Валидация после того, как нативный аллокатор освободил содержащую заголовок страницу ОС, пока не является безопасной; сами по себе проверки поколения не удерживают метаданные живыми.
+
+Ссылка упаковывает **возможности в младшие биты, эпоху в старшие**: `pack_epoch_caps` (`capability.vr`) вычисляется как `((epoch as UInt32) << 16) | (caps as UInt32)`. Читайте их через `unpack_epoch` / `unpack_caps` или с помощью методов доступа `.epoch()` / `.capabilities()` на самой ссылке, вместо того чтобы выполнять битовые сдвиги вручную.
+
+### `FatRef<T>` — 32 байта {#fatref-32-bytes}
+
+```verum
+@repr(C, size(32), align(8))
+public type FatRef<T> is {
+    ptr: &unsafe Byte,        // тип стёрт до Byte; тип элемента остаётся в `T`
+    generation: UInt32,
+    epoch_and_caps: UInt32,   // биты 0-15: возможности; биты 16-31: эпоха
+    metadata: Int,            // длина среза, указатель на vtable dyn-протокола и т.д.
+    offset_from_base: UInt32, // ненулевое значение для внутренних ссылок
+    reserved: UInt32,         // формат хранения среза
+};
+```
+
+Снимок среза хранит количество элементов и байтовое смещение от исходной аллокации. Его формат хранения фиксирует, насколько далеко друг от друга располагаются элементы в памяти. Ноль обозначает восьмибайтовые слоты значений, 1, 2, 4 и 8 обозначают упакованные целые числа, а `0x84` и `0x88` — упакованные числа с плавающей запятой. Поле `metadata` объекта протокола хранит указатель на его vtable. Операции со срезами принимают `FatRef<[T]>`.
+
+Для живой CBGR-аллокации небезопасный конструктор `fat_ref_from_heap` считывает поколение, эпоху и текущие права из заголовка аллокации. Передайте количество инициализированных элементов, запрашиваемые права и фактический формат хранения. `slice_view` и `split_at` сохраняют эту идентичность и вычисляют смещения в байтах, в том числе для вложенных срезов.
+
+При обращении к элементу передавайте исходный типизированный буфер. `read_element` копирует значение, тип которого реализует `Copy`. Два посетителя принимают срез из одного элемента: разделяемый для `with_element` и эксклюзивный для `with_element_mut`. В этом примере запись попадает в индекс 3 исходного буфера.
+
+```verum
+mount core.mem.UseAfterFreeError;
+mount core.mem.fat_ref.{FatRef, read_element, slice_view, with_element_mut};
+
+fn set_in_subslice(
+    snapshot: &FatRef<[Byte]>, backing: &mut [Byte],
+) -> Result<Byte, UseAfterFreeError> {
+    let part = slice_view(snapshot, 2, 3)?;
+    with_element_mut(&part, backing, 1, |cell: &mut [Byte]| { cell[0] = 42_u8; })?;
+    read_element(&part, backing, 1)
+}
+```
+
+Отзыв прав также заимствует исходный буфер. При наличии права отзыва `snapshot.revoke(backing)` инвалидирует каждую копию и подсрез данного поколения. Повторный отзыв возвращает ошибку.
+
+Физический носитель имеет показанную выше раскладку. Запрос байткода вроде `FatRef<[Int]>.size` требует сведений о целевой раскладке для этого C-представления. Образ без таких сведений сообщает `unresolved declared type layout`.
+
+### `AllocationHeader` — 32 байта, выровнен по границе кэш-линии {#allocationheader-32-bytes-cache-aligned}
+
+```verum
+@repr(C, align(32))
+public type AllocationHeader is {
+    size:           UInt32,   // смещение  0 — байты полезной нагрузки, без учёта заголовка
+    alignment:      UInt16,   // смещение  4 — запрошенное выравнивание (проверяется <= 4096)
+    base_offset:    UInt16,   // смещение  6 — адрес заголовка - база malloc
+    generation:     UInt32,   // смещение  8 — атомарное; увеличивается при освобождении (HOT)
+    epoch_and_caps: UInt32,   // смещение 12 — атомарное; эпоха в младших битах, возможности в старших
+    type_id:        UInt32,   // смещение 16
+    flags:          UInt32,   // смещение 20
+    ref_count:      UInt32,   // смещение 24 — атомарное; аллокация начинается с 1
+    total:          UInt32,   // смещение 28 — начальный отступ + заголовок + полезная нагрузка
+};
+```
+
+Ровно 32 байта с выравниванием на 32 байта, и порядок полей ЕСТЬ порядок байтов — `ALLOCATION_HEADER_EPOCH_OFFSET` (12) и `_CAPABILITIES_OFFSET` (14) индексируются непосредственно в `epoch_and_caps` заголовка на целевой платформе с порядком байтов little-endian. Это представление заголовка аллокации отличается от снимка в ссылке. Читайте поля заголовка через `load_epoch()` и `load_capabilities()`; вспомогательные функции упаковки/распаковки ссылок применимы только к снимкам `ThinRef` и `FatRef`.
+
+Располагается перед каждой аллокацией, отслеживаемой CBGR. Заголовок находится в той же кэш-линии, что и объект (или рядом с ним), поэтому проверка CBGR обычно является горячим попаданием в кэш L1.
+
+### Валидация ссылок {#reference-validation}
+
+Безопасный доступ требует, чтобы метаданные аллокации оставались живыми на протяжении всей валидации и последующего обращения к памяти. Для живой аллокации проверка сравнивает ненулевое поколение и эпоху ссылки с заголовком аллокации, а затем пересекает возможности ссылки с текущими возможностями владельца. Чтение требует `Read`; изменение дополнительно требует `Write`. Отозванную возможность нельзя восстановить, создав ссылку на поле из более старого снимка.
+
+Нативный валидатор выполняет проверки снимка, но пока не удерживает метаданные живыми после того, как аллокатор освобождает страницу ОС. Вызов его для такой ссылки может обратиться к неотображённой памяти. Интерпретатор проверяет свой реестр аллокаций перед чтением заголовков мостовых аллокаций; это не гарантирует безопасность времени жизни в нативном режиме.
+
+Архитектура среды выполнения нацелена на проверку CBGR быстрее 15 нс. Это целевой бюджет производительности, а не гарантия для каждого бэкенда и не доказательство безопасности памяти.
+
+---
+
+## `Heap<T>` — уникальная владеемая аллокация {#heap-unique-owned-allocation}
+
+`Heap<T>` и `Shared<T>` объявлены в `core.base.memory`, а не в `core.mem` — импортируйте их из `core.base` (`mount core.base.{Heap, Shared};`). Они документированы здесь, поскольку их раскладка представляет собой тройку CBGR (`ptr`, `generation`, `epoch`), и каждая операция над ними проходит через аллокатор `core.mem`.
+
+```verum
+Heap.new(value) -> Heap<T>                      // паникует при OOM
+Heap.new_default() -> Heap<T>                   // T: Default
+Heap.new_zeroed() -> Heap<T>
+Heap.try_new(value) -> Result<Heap<T>, AllocError>
+Heap.from_raw(ptr: &unsafe mut T) -> Heap<T>    // unsafe
+```
+
+### Владение {#ownership}
+
+У `Heap<T>` аффинный владелец. Передача аргумента по значению переносит этого владельца. Заимствование через `&Heap<T>` или `&mut Heap<T>` оставляет владение у вызывающей стороны. Привязка с выведенным типом, например `let item = Heap.new(value)`, несёт тот же контракт владения, что и привязка с явно указанным типом.
+
+`into_raw` передаёт аллокацию вызывающей стороне. Чтобы вернуть её под управление, передайте тот же указатель ровно один раз в `Heap.from_raw` с исходным типом элемента.
+
+`Heap` может владеть функцией или замыканием. Его сохранённая сигнатура включает типы параметров и возвращаемого значения, требуемые контексты и признак того, может ли функция приостанавливаться. Операция, ожидающая другую сигнатуру, завершается ошибкой до освобождения сохранённого обратного вызова. Замыкание удерживает захваченные значения живыми до тех пор, пока его не освободит последний владелец.
+
+`List<Heap<T>>` владеет каждой помещённой в него аллокацией. Передача именованного значения кучи в `push` переносит ответственность за освобождение этой аллокации, в том числе когда передавшая функция возвращается до того, как список будет прочитан.
+
+### Интроспекция {#introspection}
+
+```verum
+h.as_ref() -> &T                   h.as_mut() -> &mut T
+h.into_inner() -> T                h.into_raw() -> &unsafe mut T
+h.leak() -> &mut T                 // утечка; возвращает mut-ссылку со статическим временем жизни
+h.generation() -> UInt32
+h.epoch() -> UInt16
+h.capabilities() -> UInt16
+h.is_valid() -> Bool
+h.is_allocated() / h.is_freed() -> Bool
+h.header_generation() / h.header_epoch() / h.header_size()
+h.current_epoch() -> UInt16        // эпоха заголовка, а не ссылки
+```
+
+### Реализуемые протоколы {#implements}
+
+`Deref`, `DerefMut`, `Drop`, `Clone` (если `T: Clone`), `Debug`, `Display` (оба, если их реализует `T`), `Eq`, `Ord`, `Hash`, `Default` (если `T: Default`).
+
+Объявленная реализация `Heap<T>.clone()` выделяет новый `Heap`, содержащий результат `T.clone()`. Новая аллокация не делает этот результат рекурсивно независимым: вложенные ссылки и дескрипторы `Shared` сохраняют совместное использование, определённое их собственными контрактами клонирования. См. [глубину копирования](/ru/docs/language/memory-model#copy-depth); одного ограничения `T: Clone` недостаточно, чтобы обещать глубоко изолированный снимок или поддержку в каждом бэкенде.
+
+Интерпретатор в настоящее время отклоняет явный вызов `Heap.clone()` на своей нативной CBGR-аллокации с диагностикой раскладки носителя. Эта операция требует дальнейшей поддержки интерпретатора для объявленного контракта клонирования. [Проверки носителя в интерпретаторе](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/method_dispatch.rs).
+
+---
+
+## `Shared<T>` — с атомарным подсчётом ссылок {#shared-atomically-ref-counted}
+
+Каждый успешный вызов `Shared.new(value)` создаёт отдельную аллокацию. Клонирование дескриптора добавляет сильного владельца той же аллокации. Если `s` изначально является единственным владельцем, `s.ptr_eq(&copy)` возвращает `true` для `let copy = s.clone();`. Счётчик сильных ссылок увеличивается с единицы до двух и возвращается к единице, когда `copy` выходит из области видимости.
+
+Модуль, объявляющий собственный `Shared<T>`, может импортировать стандартный тип с помощью `mount core.base.memory.Shared as SharedAllocation;`. В таком модуле `SharedAllocation.new(37)` вызывает стандартный конструктор, а `Shared.new(36)` вызывает локально объявленный конструктор.
+
+```verum
+Shared.new(value) -> Shared<T>
+Shared.try_new(value) -> Result<Shared<T>, AllocError>
+Shared.new_default() -> Shared<T>               // T: Default
+
+s.clone() -> Shared<T>              // увеличивает счётчик ссылок
+s.downgrade() -> Weak<T>            // не увеличивает счётчик сильных ссылок
+s.strong_count() -> Int
+s.weak_count() -> Int
+s.is_unique() -> Bool               // strong == 1; НИЧЕГО не говорит о weak
+s.get_mut() -> Maybe<&mut T>        // Some, когда strong == 1 И weak == 0
+s.make_unique() -> &mut T           // copy-on-write; T: Clone
+s.try_unwrap() -> Result<T, Shared<T>>          // Ok, когда уникален
+s.ptr_eq(&other) -> Bool            // та же аллокация, не то же значение
+s.borrow() -> &T                    s.borrow_mut() -> &mut T
+s.generation() -> UInt32            s.epoch() -> UInt16
+```
+
+Эти два условия не совпадают: после одного вызова `downgrade()` метод `is_unique()` по-прежнему возвращает `true`, тогда как `get_mut()` отвечает `None`. Проверено — `weak=0->1` при `unique=true` в той же строке.
+
+`Weak<T>` несёт ту же тройку и не удерживает значение живым:
+
+```verum
+Weak.from(&shared) -> Weak<T>
+w.upgrade() -> Maybe<Shared<T>>     // Some, пока цель жива
+w.is_alive() -> Bool
+w.strong_count() -> Int             w.weak_count() -> Int
+```
+
+Копирование слабого дескриптора увеличивает `weak_count()` на единицу. Удаление этой копии освобождает одного наблюдателя. Аллокация остаётся доступной для других наблюдателей после удаления последнего сильного владельца, и тогда `upgrade()` возвращает `Maybe.None`.
+
+---
+
+## Протокол `Allocator` {#allocator-protocol}
+
+```verum
+type Allocator is protocol {
+    fn alloc(&self, size: Int, align: Int)
+        -> Result<(&unsafe mut Byte, UInt32, UInt16), AllocError>;
+    fn alloc_zeroed(&self, size: Int, align: Int)
+        -> Result<(&unsafe mut Byte, UInt32, UInt16), AllocError>;
+    unsafe fn dealloc(&self, ptr: &unsafe Byte) -> Result<(), AllocError>;
+    unsafe fn realloc(&self, ptr: &unsafe Byte, old_size: Int, new_size: Int,
+               align: Int)
+        -> Result<(&unsafe mut Byte, UInt32, UInt16), AllocError>;
+};
+```
+
+В этой сигнатуре принципиально важны две вещи:
+
+* протокол принимает **`size` и `align` раздельно**, а не `Layout` — `Layout` является вспомогательным типом, используемым кодом контейнеров, и не входит в этот протокол;
+* `alloc` возвращает **тройку** `(ptr, generation, capabilities)`, а не голый указатель. Это в точности те три поля, которые нужны `ThinRef`, поэтому вызывающая сторона строит ссылку из ответа самого аллокатора, вместо того чтобы читать заголовок обратно.
+
+`GlobalAllocator` является реализацией по умолчанию; он перенаправляет вызовы к `cbgr_alloc` и связанным с ним функциям ниже.
+
+### `Layout` {#layout}
+
+```verum
+type Layout is {
+    size_:  Int,   // байты
+    align_: Int,   // байты (степень 2)
+};
+
+implement Layout {
+    fn new<T>() -> Layout                                   // T.size, T.alignment
+    fn from_size_align(size: Int, align: Int) -> Layout     // паникует при некорректном вводе
+    fn try_from_size_align(size: Int, align: Int)
+        -> Result<Layout, AllocError>                        // с обработкой ошибок
+    fn from_size(size: Int) -> Layout                       // естественное выравнивание
+    fn size(&self) -> Int
+    fn align(&self) -> Int
+    fn repeat(&self, n: Int) -> Layout                      // раскладка [T; N]
+    fn try_repeat(&self, n: Int) -> Result<Layout, AllocError>
+    fn extend(&self, other: Layout) -> Layout               // последовательная раскладка
+    fn try_extend(&self, other: Layout) -> Result<Layout, AllocError>
+}
+```
+
+`from_size_align` паникует при некорректном выравнивании (неположительном или не являющемся степенью двойки) или отрицательном размере — используйте `try_from_size_align` на любой границе доверия (FFI, десериализованный ввод).
+
+### `AllocError` {#allocerror}
+
+```verum
+type AllocError is
+    | OutOfMemory      { requested: Int }
+    | InvalidSize      { size: Int }
+    | InvalidAlignment { alignment: Int }
+    | MmapFailed       { code: Int }
+    | MunmapFailed     { code: Int }
+    | PageExhausted
+    | ThreadIdUnavailable
+    | InvalidPointer
+    | CapacityOverflow { requested: Int }
+    | UnsupportedOs    { op: Text }
+    ;
+
+e.message() -> Text          // человекочитаемое сообщение
+```
+
+Реализует `Display` (перенаправляет через `.message()`), `Debug` и `Eq` (по вариантам; варианты с полезной нагрузкой сравнивают её содержимое).
+
+### Аллокатор по умолчанию — `cbgr_alloc` {#default-allocator-cbgralloc}
+
+```verum
+fn cbgr_alloc(size: Int, align: Int)
+    -> Result<(&unsafe mut Byte, UInt32, UInt16), AllocError>
+fn cbgr_alloc_zeroed(size: Int, align: Int)
+    -> Result<(&unsafe mut Byte, UInt32, UInt16), AllocError>
+unsafe fn cbgr_dealloc(ptr: &unsafe Byte) -> Result<(), AllocError>
+unsafe fn cbgr_realloc(ptr: &unsafe Byte, old_size: Int, new_size: Int, align: Int)
+    -> Result<(&unsafe mut Byte, UInt32, UInt16), AllocError>
+```
+
+Низкоуровневое освобождение и изменение размера требуют области `unsafe`. Вызывающая сторона обладает эксклюзивным владением живым блоком, передаёт его исходный размер при изменении размера и прекращает любое использование старого адреса при успехе. Неудавшееся изменение размера оставляет исходную аллокацию доступной. `cbgr_dealloc` считывает размер из заголовка аллокации.
+
+### Контекстный аллокатор {#context-scoped-allocator}
+
+Функция объявляет `using [AllocationContext]`, чтобы использовать аллокатор вызывающей стороны. Привяжите экземпляр с помощью `provide AllocationContext = AllocationProvider.new(&allocator as &dyn Allocator);`. Вложенная область видимости может предоставить собственный экземпляр. Выход из этой области восстанавливает охватывающий провайдер.
+
+`alloc`, `alloc_zeroed` и `realloc` возвращают доступный для записи сырой указатель, поколение аллокации и эпоху. Передавайте указатель обратно тому же аллокатору. Для `MemStackAllocator` вызов `reset()` делает зарезервированные байты доступными для повторного использования, а `shutdown()` освобождает базовый блок. Завершите использование всех выданных указателей до этого. У арены один владелец. Её удаление освобождает базовый блок.
+
+```verum
+mount core.base.result.Result;
+mount core.intrinsics.runtime.mem_raw.{load_byte, store_byte};
+mount core.mem.allocator.{AllocationContext, AllocationProvider, Allocator, AllocError, GlobalAllocator};
+
+fn write_byte() -> Result<Int, AllocError> using [AllocationContext] {
+    let (ptr, _, _) = AllocationContext.alloc_zeroed(8, 8)?;
+    store_byte(ptr as Int, 73);
+    let value = load_byte(ptr as Int);
+    unsafe { AllocationContext.dealloc(ptr) }?;
+    Result.Ok(value)
+}
+
+fn with_global_allocator() -> Result<Int, AllocError> {
+    let global: GlobalAllocator = GlobalAllocator;
+    provide AllocationContext = AllocationProvider.new(&global as &dyn Allocator);
+    write_byte()
+}
+```
+
+### Статистика слэб-кучи {#slab-heap-statistics}
+
+`AllocatorLocalHeap.new(thread_id)` создаёт явную кучу. Снимок её `stats()` подсчитывает успешные аллокации, освобождения, прямые крупные отображения, суммарно запрошенные байты и отображённые в данный момент слэб-страницы. Глобальная для процесса функция `mapped_slab_pages()` подсчитывает слэб-отображения по этим кучам. Пустая страница может оставаться отображённой для повторного использования. Вызовите `release_empty_pages()` на владельце, чтобы собрать возвращённые слоты и снять отображение пустых страниц. При успехе возвращается количество освобождённых страниц.
+
+Для живого блока, полученного напрямую из `cbgr_alloc` или `cbgr_realloc`, небезопасная функция `get_header_from_ptr` считывает его встроенный заголовок CBGR.
+
+---
+
+## Выравнивание {#alignment}
+
+```verum
+fn align_up(value: Int, align: Int) -> Int      // core.mem.allocator
+fn align_down(value: Int, align: Int) -> Int    // core.mem.allocator
+fn aligned_size(size: Int, align: Int) -> Int   // core.mem.size_class
+```
+
+Функции `is_aligned(value, align)` не существует — проверяйте это как `align_down(value, align) == value`. Предикаты уровня указателей находятся в `core.intrinsics.memory` (`ptr_is_aligned`, `ptr_is_aligned_to`).
+
+---
+
+## Указатели опасности (Hazard pointers) {#hazard-pointers}
+
+Читатель вызывает `acquire_hazard(ptr)`, повторно проверяет разделяемый источник, из которого получен указатель, и удерживает возвращённый `HazardGuard` живым на протяжении всего обращения. Каждый поток может удерживать восемь стражей. Удаление стража освобождает его слот для немедленного повторного использования в любом порядке. Потребляющий метод `guard.release()` прекращает защиту явно.
+
+Владеющий поток удаляет аллокацию из разделяемой публикации перед однократным вызовом `unsafe { retire_hazard(ptr, size); }`. Передайте блок, полученный от `cbgr_alloc` или `cbgr_allocate`, и его исходный положительный размер. Сканирование освобождает базовое хранилище CBGR после того, как будет удалён последний страж, защищающий данный адрес. `force_reclaim_all()` сканирует ожидающие освобождения во всех потоках. `cleanup_thread_hazards()` освобождает регистрацию вызывающего потока. Стражи, остающиеся живыми, продолжают защищать свои аллокации.
+
+Временный страж внутри `ThinRef.try_deref()` действует до возврата из метода. Вызывающей стороне, использующей возвращённое заимствование на фоне конкурентного освобождения, нужен независимый страж или владелец, удерживающий аллокацию живой.
+
+### Наблюдаемость — `HazardStats` {#observability-hazardstats}
+
+```verum
+type HazardStats is {
+    protected_count: Int,    // различные ненулевые защищённые адреса по всем потокам
+    retired_count:   Int,    // ожидающие освобождения по всем потокам
+    thread_count:    Int,    // зарегистрированные потоки
+};
+
+fn hazard_stats() -> HazardStats;
+
+implement HazardStats {
+    fn needs_reclaim(&self) -> Bool {
+        self.retired_count >= RETIRED_THRESHOLD
+    }
+    fn estimated_retired_bytes(&self, avg_size: Int) -> Int {
+        self.retired_count * avg_size
+    }
+}
+```
+
+### Константы {#constants}
+
+```verum
+const HAZARD_POINTERS_PER_THREAD: Int = 8;      // число слотов на поток
+const RETIRED_THRESHOLD:          Int = 64;     // амортизирует стоимость сканирования
+const MAX_THREADS:                Int = 256;    // глобальный предел
+```
+
+---
+
+## Менеджер эпох {#epoch-manager}
+
+Один глобальный менеджер, доступный через статическую переменную `GLOBAL_EPOCH`, а не через конструктор `global()`:
+
+```verum
+static mut GLOBAL_EPOCH: EpochManager;
+
+implement EpochManager {
+    fn current_epoch(&self) -> UInt64;
+    fn increment_epoch(&mut self) -> UInt64;
+    fn wraparound_count(&self) -> Int;
+    fn register_callback(&mut self, callback: EpochCallback) -> Int;
+    fn unregister_callback(&mut self, id: Int) -> Bool;
+    fn register_revocation_callback(&mut self, cb: RevocationCallback) -> Int;
+    fn unregister_revocation_callback(&mut self, id: Int) -> Bool;
+}
+
+// Обёртки уровня модуля над той же статической переменной — предпочитайте их.
+fn current_epoch() -> UInt64
+fn wraparound_count() -> Int
+fn register_epoch_callback(callback: EpochCallback) -> Int
+fn unregister_epoch_callback(id: Int) -> Bool
+fn register_revocation_callback(callback: RevocationCallback) -> Int
+fn unregister_revocation_callback(id: Int) -> Bool
+
+type EpochCallback is fn(UInt64);
+type RevocationCallback is fn(&unsafe Byte, UInt32, UInt32, UInt16);
+```
+
+Глобальная эпоха и счётчики переполнений читаются из того же менеджера, который фиксирует изменения поколений. Продвижение обновляет счётчики до вызова зарегистрированных обратных вызовов. Менеджер снимает копию списка обратных вызовов под блокировкой и освобождает блокировку до их вызова. Удаление обратного вызова предотвращает его попадание в последующие снимки.
+
+`MemHeaderView.from_header(&header)` захватывает флаги аллокации в момент создания снимка. Вызов `flags()` на этом снимке возвращает захваченное значение и после последующих изменений заголовка.
+
+Сопоставление эпох — это отдельная часть валидации снимка. Мостовой аллокатор интерпретатора и нативный CBGR-аллокатор используют ограниченный генератор поколений: при исчерпании аллокация отклоняется вместо циклического переполнения, а вывод аллокации из эксплуатации обнуляет её поколение. Явный запрос поколения использует тот же генератор и вызывает ошибку времени выполнения при исчерпании; он не отзывает существующие аллокации. Эти правила не делают освобождённые метаданные безопасными для доступа.
+
+Для менеджера эпох стандартной библиотеки:
+
+* счётчик имеет тип **`UInt64`**, но в ссылку попадают только его младшие 16 бит — это половина `EPOCH_MAX: UInt16 = 0xFFFF` поля `epoch_and_caps`;
+* он продвигается, когда что-то вызывает `increment_epoch()`, а не по таймеру. `DEFAULT_SYNC_INTERVAL = 1000` — это количество **проверок** между перезагрузками в попоточном `EpochCache`, а не миллисекунды.
+
+```verum
+type EpochCache is { cached_epoch: UInt64, checks_since_sync: Int,
+                     sync_interval: Int };
+
+fn get_thread_epoch_cache() -> &mut EpochCache;
+fn cached_epoch() -> UInt64;
+fn invalidate_epoch_cache();
+```
+
+---
+
+## Возможности {#capabilities}
+
+```verum
+// Сырые битовые флаги, по одному на каждую возможность.
+const CAP_READ:      UInt16 = 1 << 0;
+const CAP_WRITE:     UInt16 = 1 << 1;
+const CAP_EXECUTE:   UInt16 = 1 << 2;
+const CAP_DELEGATE:  UInt16 = 1 << 3;
+const CAP_REVOKE:    UInt16 = 1 << 4;
+const CAP_BORROWED:  UInt16 = 1 << 5;
+const CAP_MUTABLE:   UInt16 = 1 << 6;
+const CAP_NO_ESCAPE: UInt16 = 1 << 7;
+const CAP_ALL:       UInt16 = 0x00FF;   // биты 8..15 не назначены
+
+// Именованные комбинации, определённые через биты выше.
+const CAP_READ_ONLY:     UInt16 = CAP_READ;
+const CAP_READ_WRITE:    UInt16 = CAP_READ | CAP_WRITE;
+const CAP_OWNED:         UInt16 = CAP_READ | CAP_WRITE | CAP_DELEGATE
+                                | CAP_REVOKE | CAP_MUTABLE;
+const CAP_BORROW_SHARED: UInt16 = CAP_READ | CAP_BORROWED;
+const CAP_BORROW_MUT:    UInt16 = CAP_READ | CAP_WRITE | CAP_BORROWED
+                                | CAP_MUTABLE;
+const CAP_EXECUTABLE:    UInt16 = CAP_READ | CAP_EXECUTE;
+
+// И типобезопасная обёртка над теми же восемью битами.
+type Capability is
+    | Read | Write | Execute | Delegate
+    | Revoke | Borrowed | Mutable | NoEscape
+    ;
+
+implement Capability {
+    fn to_bit(&self) -> UInt16;
+}
+```
+
+Встраиваются в **младшие** 16 бит поля `epoch_and_caps` ссылок — `unpack_caps` вычисляется как `(epoch_and_caps & 0xFFFF) as UInt16`. `Database with [Read]` компилируется в ссылку, в которой установлен только бит `CAP_READ`; попытки вызвать метод записи сталкиваются с проверкой на этапе компиляции по набору возможностей, требуемому методом.
+
+---
+
+## `GenerationalArena` {#generationalarena}
+
+**Бамп-арена поверх байтов**, а не slotmap: она не обобщённая, возвращает смещения, а не типизированные дескрипторы, и в ней нет `ArenaHandle`, `insert`, `get` или `remove`. Ничего не освобождается по отдельности — `reset()` увеличивает одно общее поколение и разом инвалидирует все выданные ссылки на арену.
+
+```verum
+type GenerationalArena is {
+    buffer: Int, capacity: Int, used: Int,
+    generation: Int, alloc_count: Int, reset_count: Int,
+    config: ArenaConfig,
+};
+
+GenerationalArena.new(capacity: Int) -> GenerationalArena
+GenerationalArena.with_config(config: ArenaConfig) -> GenerationalArena
+
+a.alloc(size: Int) -> Int                        // адрес; 0 при ошибке
+a.alloc_aligned(size: Int, alignment: Int) -> Int
+a.reset()                     // массовая инвалидация за O(1) через инкремент поколения
+a.destroy()
+
+a.generation() -> Int         a.used() -> Int        a.capacity() -> Int
+a.remaining() -> Int          a.alloc_count() -> Int a.reset_count() -> Int
+a.is_destroyed() -> Bool      a.contains_ptr(ptr: Int) -> Bool
+
+// Сохранение и откат позиции бамп-указателя в пределах одного поколения.
+type ArenaSnapshot is { used: Int, alloc_count: Int, generation: Int };
+a.snapshot() -> ArenaSnapshot
+a.restore(snap: ArenaSnapshot) -> Bool     // false, если между ними был вызван reset()
+```
+
+`restore` откатывает бамп-указатель **без** увеличения поколения, поэтому ссылки на откаченный участок становятся недействительными по адресу, но остаются действительными по поколению — проверка CBGR проходит и читает байты, которые арена с тех пор уже выдала повторно. Именно `reset()` делает устаревшую ссылку обнаружимой. У `GenerationalArena` также нет реализации `Drop`: буфер возвращается при явном вызове `destroy()`, а не при выходе из области видимости.
+
+`GenerationalArena` **не** реализует `Allocator` — чтобы сделать арену контекстным аллокатором области видимости, используйте `MemStackAllocator` (см. [контекстный аллокатор](#context-scoped-allocator)).
+
+Арены — идиоматичный выбор для:
+- деревьев AST (времена жизни парсера)
+- объектов игрового движка (привязанных к кадру)
+- данных уровня запроса (задачи веб-сервера)
+
+### Конфигурация — `ArenaConfig` {#configuration-arenaconfig}
+
+```verum
+type ArenaConfig is {
+    initial_capacity: Int,    // байты
+    max_capacity:     Int,    // байты; 0 = без ограничения
+    growth_factor:    Int,    // проценты; 200 = удвоение при росте
+};
+```
+
+| конструктор | начальная / макс. / рост |
+|---|---|
+| `ArenaConfig.default()` | 64 KiB / 256 MiB / 2× |
+| `ArenaConfig.fixed(capacity: Int)` | capacity / capacity / без роста (100%) |
+| `ArenaConfig.custom(initial, max, growth)` | |
+
+### Ошибки — `ArenaError` {#errors-arenaerror}
+
+```verum
+type ArenaError is
+    | OutOfMemory       { requested: Int, available: Int }
+    | ExceedsMaxCapacity { requested: Int, max: Int }
+    | InvalidAlignment   { alignment: Int }
+    | AlreadyDestroyed
+    ;
+
+e.message() -> Text                  // человекочитаемое форматирование
+```
+
+Реализует `Display` (перенаправляет через `.message()`) и `Debug` (выводит вариант + фигурные скобки полезной нагрузки).
+
+### Константы {#constants-1}
+
+```verum
+const DEFAULT_ARENA_CAPACITY: Int = 65_536;       // 64 KiB
+const MAX_ARENA_CAPACITY:     Int = 268_435_456;  // 256 MiB
+const DEFAULT_GROWTH_FACTOR:  Int = 200;          // 200% = удвоение
+const ARENA_ALIGNMENT:        Int = 8;            // 64-битное слово
+const ARENA_GEN_INITIAL:      Int = 1;            // соответствует GEN_INITIAL в CBGR
+```
+
+---
+
+## Сегментный аллокатор (внутренний) {#segment-allocator-internal}
+
+```verum
+// Константы разбиения
+const SEGMENT_SIZE:           Int = 32 * 1024 * 1024;   // 32 MiB
+const SLICE_SIZE:             Int = 64 * 1024;          // 64 KiB
+const SLICES_PER_SEGMENT:     Int = 512;                // 32 MiB ÷ 64 KiB
+const SEGMENT_ALIGN:          Int = SEGMENT_SIZE;
+const SMALL_PAGE_SIZE:        Int = SLICE_SIZE;
+const MEDIUM_PAGE_SIZE:       Int = 8 * SLICE_SIZE;     // 512 KiB
+const LARGE_PAGE_THRESHOLD:   Int = MEDIUM_PAGE_SIZE;
+
+// Байты состояния среза
+const SLICE_FREE:             UInt8 = 0;
+const SLICE_USED:             UInt8 = 1;
+const SLICE_SPAN_START:       UInt8 = 2;
+const SLICE_SPAN_CONTINUE:    UInt8 = 3;
+
+// Виды сегментов
+const SEGMENT_NORMAL:         UInt8 = 0;
+const SEGMENT_HUGE:           UInt8 = 1;
+
+type Segment is MemSegment;             // псевдоним
+type SegmentError is
+    | MmapFailed   { code: Int }
+    | MunmapFailed { code: Int }
+    | OutOfMemory
+    | UnsupportedOs { op: Text }
+    ;
+
+fn segment_alloc(thread_id: UInt64) -> Result<&mut MemSegment, SegmentError>;
+fn segment_free(seg: &mut MemSegment);
+fn segment_abandon(seg: &mut MemSegment);
+fn ptr_to_segment(ptr: &unsafe Byte) -> &MemSegment;
+```
+
+Аллокации сгруппированы в 73 класса размеров с интервалами ~12,5% (см. `size_class.vr`). Мелкие объекты выделяются из локальных для потока сегментов через `segment_alloc`; средние / крупные аллокации учитываются отдельно.
+
+---
+
+## `LocalHeap` {#localheap}
+
+```verum
+type LocalHeap is { ... };
+
+// Жизненный цикл
+init_thread_heap() -> Result<(), HeapError>
+shutdown_thread_heap()
+unsafe fn get_heap() -> Result<&mut LocalHeap, HeapError>;
+
+// Аллокация (Уровень 0: через `cbgr_alloc` CBGR, а не напрямую)
+heap_alloc(size: Int) -> Result<(&unsafe Byte, UInt32, UInt16), HeapError>
+heap_alloc_zeroed(size: Int) -> Result<(&unsafe Byte, UInt32, UInt16), HeapError>
+heap_free(ptr: &unsafe Byte) -> Result<(), HeapError>
+heap_free_validated(ptr: &unsafe Byte, gen: UInt32, epoch: UInt16)
+    -> Result<(), HeapError>
+
+// Наблюдаемость
+get_heap_stats() -> HeapStats
+```
+
+`heap_alloc` возвращает `(ptr, generation, epoch)`. Для слэб-аллокации поколение равно базовому поколению страницы плюс счётчик её слота. Выделенная огромная аллокация берёт оба значения из заголовка сегмента. Передайте сохранённые поколение и эпоху в `heap_free_validated`. Каждая операция кучи заимствует кучу текущего потока на время вызова. Вызывающая сторона, получившая изменяемую ссылку через `get_heap`, должна освободить её до следующей операции с кучей или завершения работы. Первая аллокация получает идентификатор текущего потока от ОС. Недоступность идентификатора порождает `ThreadIdUnavailable`. Чтение статистики не затрагивает неинициализированную кучу.
+
+### `HeapStats` {#heapstats}
+
+```verum
+type HeapStats is {
+    alloc_count:     UInt64,
+    dealloc_count:   UInt64,
+    bytes_allocated: UInt64,
+    bytes_freed:     UInt64,
+    live_count:      UInt64,
+    live_bytes:      UInt64,
+    pages_in_use:    UInt32,
+    segments_owned:  UInt32,
+};
+
+HeapStats.new() -> HeapStats   // все поля нулевые — начальный инициализатор
+```
+
+### Ошибки — `HeapError` {#errors-heaperror}
+
+```verum
+type HeapError is
+    | OutOfMemory
+    | PageExhausted
+    | ThreadIdUnavailable
+    | InvalidPointer
+    | InvalidSize        { size: Int }
+    | InvalidAlignment   { alignment: Int }
+    | SegmentError       { inner: SegmentError }    // From<SegmentError>
+    | UseAfterFree
+    ;
+```
+
+| | |
+|---|---|
+| `e.message() -> Text` | человекочитаемое сообщение |
+| `HeapError.from(seg_err: SegmentError) -> HeapError` | реализация `From` |
+
+Реализует `Display` (перенаправляет через `.message()`), `Debug` и `Eq` (по вариантам; варианты с полезной нагрузкой сравнивают её содержимое).
+
+### Константы {#constants-2}
+
+```verum
+const DIRECT_LOOKUP_SIZE:        Int    = 129;   // wsize 0..128 (неблокирующий быстрый путь)
+const PAGE_HEADER_SIZE:          Int    = 128;   // объявлено в size_class.vr,
+                                                 // где её использует blocks_per_page
+
+const PAGE_FLAG_IN_FULL_QUEUE:   UInt16 = 0x0001;
+const PAGE_FLAG_HAS_ALIGNED:     UInt16 = 0x0002;
+const PAGE_FLAG_ZERO_INIT:       UInt16 = 0x0004;
+```
+
+Каждый поток владеет своей кучей. Освобождение из другого потока добавляет возвращаемый блок в атомарный список его владеющей страницы.
+
+Каждая слэб-страница резервирует 128 байт под свой заголовок. За непрерывным хранилищем блоков следует по одному байту поколения на блок. `blocks_per_page(bin)` учитывает обе области. Страница размером 64 KiB вмещает 7 267 восьмибайтовых блоков.
+
+`PageQueue.peek()` возвращает отображённый адрес первой страницы. Небезопасные методы `push_front`, `push_back` и `remove` требуют эксклюзивно владеемой очереди. Связанная страница должна оставаться отображённой по тому же адресу до удаления. Удаление страницы, принадлежащей другой очереди, возвращает `false` и сохраняет обе очереди.
+
+---
+
+## Типы ошибок CBGR {#cbgr-error-types}
+
+Поверхность валидации ссылок возвращает две суммы типов ошибок:
+
+### `UseAfterFreeError` {#useafterfreeerror}
+
+`expected_snapshot()` возвращает поколение и эпоху, сохранённые в ссылке. `actual_snapshot()` возвращает `Maybe.Some((generation, epoch))`, когда проверка наблюдала оба значения. Нулевая ссылка, отказ по возможностям, несовпадение владельца или проверка аллокации, вернувшая только булево значение, несут `Maybe.None`. `type_name()` идентифицирует тип значения. `message()` описывает причину отказа.
+
+```verum
+mount core.base.memory.Heap;
+mount core.mem.capability.CAP_READ;
+mount core.mem.thin_ref.thin_ref_from_heap;
+
+fn set_value(slot: &mut Int) { *slot = 53; }
+
+fn main() {
+    let (mut owner, snapshot) = unsafe { thin_ref_from_heap(Heap.new(41), CAP_READ) };
+    let err = snapshot.try_with_mut(&mut owner, set_value).unwrap_err();
+    assert(err.actual_snapshot().is_none());
+    assert(err.message().contains("write"));
+    assert(*owner.as_ref() == 41);
+}
+```
+
+Используйте `UseAfterFreeError.new(expected_gen, actual_gen, expected_epoch, actual_epoch, type_name)`, когда доступны оба наблюдаемых значения. `null_pointer(type_name)` и `capability_violation(capability, type_name)` конструируют соответствующие диагностические сообщения. `Display` и `Debug` включают текст сообщения.
+
+### `RevocationError` — сумма из 4 вариантов {#revocationerror-4-variant-sum}
+
+```verum
+type RevocationError is
+    | NullPointer          { type_name: Text }
+    | CapabilityViolation  { type_name: Text }
+    | AlreadyRevoked       { type_name: Text }
+    | Internal             { type_name: Text, reason: Text }
+    ;
+
+implement RevocationError {
+    fn null_pointer(type_name: Text) -> RevocationError;
+    fn capability_violation(type_name: Text) -> RevocationError;
+    fn already_revoked(type_name: Text) -> RevocationError;
+    fn internal_error(type_name: Text, reason: Text) -> RevocationError;
+}
+```
+
+---
+
+## Кольцо аудита возможностей {#capability-audit-ring}
+
+Система CBGR фиксирует каждый переход состояния возможностей как `CapEvent` и записывает его в неблокирующее кольцо с одним производителем и несколькими потребителями (`cap_audit_ring.vr`). Наблюдатели — обработчики паники post-mortem, мониторы времени выполнения, будущие UI отладчиков — читают недавние события через `recent(n)`.
+
+### `CapEventKind` — тег из 6 вариантов {#capeventkind-6-variant-tag}
+
+```verum
+type CapEventKind is
+    | Revoke         // возможность отозвана (например, write→read)
+    | Attenuate      // возможность сужена (сохранено подмножество)
+    | RefIncr        // увеличение счётчика ссылок
+    | RefDecr        // уменьшение счётчика ссылок
+    | GenBump        // поле поколения увеличено (путь освобождения)
+    | EpochAdvance   // увеличение эпохи для защиты от переполнения
+    ;
+```
+
+### `CapEvent` — запись из 8 полей {#capevent-8-field-record}
+
+```verum
+type CapEvent is {
+    kind:                CapEventKind,
+    seq:                 UInt64,    // присваивается кольцом при фиксации; 0 = не зафиксировано
+    ptr_id:              UInt64,    // пользовательский адрес указателя CBGR как стабильный идентификатор
+    generation_before:   UInt32,
+    generation_after:    UInt32,    // равно generation_before, если событие не меняет поколение
+    capabilities_before: UInt16,
+    capabilities_after:  UInt16,    // равно capabilities_before, если событие не затрагивает возможности
+    timestamp_ns:        UInt64,    // монотонные часы; 0, если не поддерживаются
+};
+```
+
+Последнее поле — это **временная метка**, а не эпоха: кольцо фиксирует, когда произошёл переход, а эпоха в событие не входит.
+
+| | |
+|---|---|
+| `CapEvent.new(kind, ptr_id, gen_before, gen_after, caps_before, caps_after, timestamp_ns) -> CapEvent` | возвращает seq=0 |
+| `event.bumped_generation() -> Bool` | true для Revoke + GenBump |
+
+
+`bumped_generation()` **управляется видом события**, а не разницей значений: он возвращает `true` тогда и только тогда, когда `kind` равен `Revoke` или `GenBump`, независимо от того, различаются ли фактически значения поколения до и после. Такая семантика, основанная на намерении, соответствует контракту в doc-комментариях и зафиксирована в наборе аудита.
+
+### API кольца {#ring-api}
+
+```verum
+const CAP_AUDIT_RING_CAPACITY: Int = 256;       // степень двойки для быстрого взятия по модулю
+
+is_enabled() -> Bool
+enable()                                         // идемпотентна
+disable()
+count() -> UInt64                                // последний зарезервированный порядковый номер с момента сброса
+recent(n: Int) -> List<CapEvent>                 // ограничено min(n, заполненность кольца)
+
+// Каждый писатель принимает только те поля, которые может изменить его вид события,
+// и возвращает порядковый номер фиксации (0, если кольцо отключено).
+record_revoke(ptr_id: UInt64, gen_before: UInt32, gen_after: UInt32,
+              caps: UInt16, timestamp_ns: UInt64) -> UInt64
+record_attenuate(ptr_id: UInt64, generation: UInt32,
+                 caps_before: UInt16, caps_after: UInt16,
+                 timestamp_ns: UInt64) -> UInt64
+record_ref_incr(ptr_id: UInt64, generation: UInt32, caps: UInt16,
+                timestamp_ns: UInt64) -> UInt64
+record_ref_decr(ptr_id: UInt64, generation: UInt32, caps: UInt16,
+                timestamp_ns: UInt64) -> UInt64
+record_gen_bump(ptr_id: UInt64, gen_before: UInt32, gen_after: UInt32,
+                caps: UInt16, timestamp_ns: UInt64) -> UInt64
+record_epoch_advance(epoch_before: UInt16, epoch_after: UInt16,
+                     timestamp_ns: UInt64) -> UInt64   // глобальное; ptr_id = 0
+
+commit(event: CapEvent) -> UInt64                // общий хвост для писателей
+```
+
+`count()` возвращает последний зарезервированный порядковый номер. Писатель может всё ещё публиковать это событие в момент чтения счётчика. Отключение записи сохраняет счётчик и существующие записи.
+
+`recent(n)` просматривает не более 256 слотов и возвращает события в порядке возрастания порядкового номера. Неположительный запрос возвращает пустой список. Читатель захватывает слот на время копирования его полезной нагрузки и пропускает занятый или перезаписанный слот. Каждое возвращённое событие представляет собой независимый снимок, поэтому последующие фиксации и тестовый сброс не затрагивают уже возвращённое содержимое.
+
+---
+
+## Диагностика только для чтения {#read-only-diagnostics}
+
+`core.mem.diagnostics` — поверхность интроспекции без мутирующих операций. Используется обработчиками паники post-mortem, мониторами времени выполнения и будущими интеграциями отладчика.
+
+### `MemHeaderView` — снимок заголовка аллокации {#memheaderview-snapshot-of-an-allocation-header}
+
+```verum
+type MemHeaderView is {
+    generation:   UInt32,
+    epoch:        UInt16,   // младшие 16 бит поля epoch_and_caps заголовка
+    capabilities: UInt16,   // старшие 16 бит того же слова
+    size:         UInt32,
+    alignment:    UInt32,
+    type_id:      UInt32,
+    flags:        UInt32,
+    ref_count:    UInt32,
+};
+
+MemHeaderView.from_header(header: &AllocationHeader) -> MemHeaderView
+```
+
+### `CallFrame` — запись трассировки стека {#callframe-stack-trace-entry}
+
+```verum
+type CallFrame is {
+    function:            Text,   // пусто, если символизация не удалась
+    file:                Text,   // пусто, если карта исходников не найдена
+    line:                Int,    // индексация с 1; 0 = неизвестно
+    column:              Int,    // индексация с 1; 0 = неизвестно
+    instruction_pointer: UInt64, // 0 — маркер «нет кадра»
+};
+
+implement CallFrame {
+    fn from_ip(ip: UInt64) -> CallFrame;   // несимволизированный кадр
+}
+```
+
+### Функции {#functions}
+
+```verum
+live_allocations() -> List<MemHeaderView>
+live_allocation_count() -> Int
+current_call_stack(skip: Int) -> List<CallFrame>
+```
+
+Связывание на стороне производителя (запись снимков `MemHeaderView` из аллокатора при каждом `cbgr_alloc`, заполнение стека вызовов из отладочной информации VBC) принадлежит аллокатору CBGR и отладчику интерпретатора — они тестируются отдельно.
+
+---
+
+## Низкоуровневые операции с памятью {#raw-memory-operations}
+
+Существуют два семейства, и они не взаимозаменяемы.
+
+`core.intrinsics.memory` — принимает ссылки и понижается до одноимённого интринсика LLVM:
+
+```verum
+fn memcpy(dst: &mut Byte, src: &Byte, count: USize)
+fn memmove(dst: &mut Byte, src: &Byte, count: USize)   // безопасно при перекрытии
+fn memset(dst: &mut Byte, val: Byte, count: USize)
+fn memcmp(a: &Byte, b: &Byte, count: USize) -> Int
+```
+
+`core.intrinsics.runtime.mem_raw` — принимает **адреса**, имеет резервную реализацию для интерпретатора, написанную на Verum, и предназначено для кода, оперирующего сырым адресом, а не ссылкой:
+
+```verum
+fn memcpy_addr(dst: Int, src: Int, n: Int) -> Int
+fn memmove_addr(dst: Int, src: Int, n: Int) -> Int      // безопасно при перекрытии
+fn memset_addr(dst: Int, value: Int, n: Int) -> Int
+fn memcmp_addr(a: Int, b: Int, n: Int) -> Int
+fn strlen(s: Int) -> Int                                // с завершающим NUL
+fn strcmp(a: Int, b: Int) -> Int
+```
+
+Оба семейства обходят CBGR. Используйте их только в реализациях аллокаторов, на границах FFI или там, где безопасность можно доказать иными средствами.
+
+`core.base.memory.zero(&mut first, count)` требует области `unsafe`. Вызывающая сторона предоставляет аллокацию с эксклюзивным правом записи, покрывающую `count` последовательных значений, и гарантирует, что нулевые байты образуют корректное представление каждого значения. Значение `count` должно быть неотрицательным, а суммарное количество байтов должно помещаться в `Int`. Операция перезаписывает предыдущие значения без запуска их деструкторов.
+
+---
+
+## Константы {#constants-3}
+
+```verum
+const GEN_INITIAL:     UInt32 = 1;
+const GEN_MAX:         UInt32 = 0xFFFF_FFFE;
+const GEN_UNALLOCATED: UInt32 = 0;
+
+const EPOCH_MAX:       UInt16 = 0xFFFF;       // core.mem.epoch
+const DEFAULT_SYNC_INTERVAL: Int = 1000;      // период ресинхронизации кэша эпох
+
+const SSO_CAPACITY:    Int = 23;              // core.text — встроенная ёмкость
+const PAGE_SIZE:       Int = 65536;           // core.mem.allocator — 64 KiB,
+                                              // т.е. 16 страниц ОС по 4 KiB
+```
+
+`PAGE_SIZE` здесь — это страница **аллокатора**, а не страница ОС; 4096-байтовая страница — это `core.sys.common.PAGE_SIZE` (типа `USize`).
+
+---
+
+## Ошибки {#errors}
+
+Три типа ошибок объявлены по одному разу выше: `UseAfterFreeError` и `RevocationError` в разделе [Типы ошибок CBGR](#cbgr-error-types), `AllocError` в разделе [Протокол Allocator](#allocerror).
+
+При нарушении CBGR среда выполнения:
+1. Конструирует `UseAfterFreeError` с полным диагностическим контекстом.
+2. Вызывает установленный обработчик паники (по умолчанию: аварийное завершение с трассировкой стека).
+
+---
+
+## Уровни исполнения CBGR {#cbgr-execution-tiers}
+
+Собственный селектор `core.mem` — это `CbgrTier` с четырьмя вариантами, а не двумя, и типов или функций `ExecutionMode` или `current_mode()` не существует:
+
+```verum
+type CbgrTier is
+    | Interpreter    // полная валидация
+    | BaselineJit
+    | OptimizingJit
+    | Aot            // минимальная валидация
+    ;
+
+fn get_execution_tier() -> CbgrTier;
+fn set_execution_tier(tier: CbgrTier);
+```
+
+Зонды времени выполнения находятся в `core.intrinsics.runtime.tier`:
+
+```verum
+fn is_interpreted() -> Bool    // true только в интерпретаторе VBC
+fn get_tier() -> UInt8         // 0 = VBC, 1 = базовый JIT,
+                               // 2 = оптимизирующий JIT, 3 = AOT
+```
+
+В режиме AOT оба являются константами времени компиляции. Уровень влияет на то, как порождается проверка CBGR, а не на то, выполняется ли она:
+
+- **Интерпретатор**: программная проверка при каждом разыменовании через опкоды VBC `Deref` / `DerefMut` — безопасный по умолчанию путь, поскольку интерпретатор валидирует каждую ссылку независимо от её статического уровня CBGR.
+- **AOT**: каждый уровень CBGR понижается в отдельную последовательность кода в LLVM IR. Ссылки Уровня 0 порождают шаблон load-compare-branch; ссылки Уровня 1, безопасность которых доказана анализом ускользания, устраняются до прямого чтения (0 нс); ссылки Уровня 2 `&unsafe T` компилируются в прямое чтение без проверки.
+
+Промежуточного уровня JIT не существует; программа на Verum исполняется либо в интерпретаторе, либо как скомпилированный AOT нативный код. `CbgrTier.BaselineJit`, `CbgrTier.OptimizingJit`, а также значения `1` / `2` из `get_tier` являются зарезервированными именами, которые сегодня ничего не выбирает и не возвращает — трактуйте ненулевой уровень как «скомпилированный», а не как «JIT-скомпилированный».
+
+---
+
+## Перекрёстные ссылки {#cross-references}
+
+- **[Язык → модель памяти](/ru/docs/language/memory-model)** — обзор на уровне пользователя.
+- **[Язык → ссылки](/ru/docs/language/references)** — `&T` / `&checked T` / `&unsafe T`.
+- **[Язык → CBGR](/ru/docs/language/cbgr)** — концептуальная модель.
+- **[Архитектура → внутреннее устройство CBGR](/ru/docs/architecture/cbgr-internals)** — структуры данных и алгоритмы.
+- **[intrinsics](/ru/docs/stdlib/intrinsics)** — `ptr_read`, `ptr_write`, `volatile_load/store`.
+- **[sys](/ru/docs/stdlib/sys)** — системные `os_alloc` / `os_free` уровня ОС под сегментным аллокатором.

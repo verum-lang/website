@@ -1,0 +1,378 @@
+---
+sidebar_position: 20
+title: "Координата MSFS (Framework, ν, τ)"
+description: "Документация Verum: координата MSFS (Framework, ν, τ)."
+locale: "ru"
+canonicalId: "verification/msfs-coord"
+canonicalSha256: "4b79b71dc914b354"
+slug: "/ru/docs/verification/msfs-coord"
+---
+
+# Координата MSFS — решётка `(Framework, ν, τ)` для теорем {#msfs-coordinate-framework-ν-τ-lattice-for-theorems}
+
+> Каждая теорема в Verum имеет каноническую координату MSFS
+> `(Framework, ν, τ)`: от каких богатых (Rich) оснований она зависит, на
+> какой ν-страте Diakrisis она живёт и является ли её доказательство
+> интенсиональным (τ=1) или экстенсиональным (τ=0). Координата
+> вычисляется во время аудита и проецирует теорему в
+> классифицирующий 2-стек `𝔐` теории MSFS.
+
+
+---
+
+## 1. Классификатор MSFS {#1-the-msfs-classifier}
+
+`𝔐` — это пространство модулей формальных систем, классифицирующий
+2-стек MSFS ([Sereda 2026,
+DOI 10.5281/zenodo.19755781](https://doi.org/10.5281/zenodo.19755781)):
+его точками являются классы эквивалентности Мориты *богатых оснований* (Rich foundations)
+(формальных теорий, удовлетворяющих (R1)–(R5)), а его k-морфизмами —
+точные интерпретации и доказуемые естественные эквивалентности.
+
+Теорема T имеет *координату* `(Fw, ν, τ)` в `𝔐`:
+
+- **Fw** — охват фреймворков (framework footprint): множество аксиом `@framework(name,
+  citation)`, от которых зависит T. Вычисляется обходом CoreTerm теоремы T
+  и извлечением каждого узла `FrameworkAxiom`.
+- **ν** — ординал стратификации глубины Diakrisis: насколько
+  M-итерированным является рассуждение T. Конечный для обычных индуктивных
+  доказательств; ω для доказательств, обращающихся к ∞-категорной инфраструктуре;
+  ω·n+k для доказательств, комбинирующих несколько зависимостей ω-страты.
+- **τ** — флаг интенсиональности: `true` (интенсиональный, срез MLTT)
+  для доказательств, уважающих интенсиональное равенство; `false`
+  (экстенсиональный, срез ETT) для доказательств, зависящих от операторно-алгебраического
+  или дефиниционального коллапса (например, реконструкция
+  Конна, классификация Петца).
+
+Координата вычисляется и выводится с помощью:
+
+```bash
+verum audit --coord src/   # обычный вывод
+verum audit --coord --format json src/   # удобный для CI формат
+```
+
+---
+
+## 2. Тип Ordinal {#2-the-ordinal-type}
+
+ν — это *счётный ординал*; `core.theory_interop.coord` поставляет
+кодировку, охватывающую всё ниже ε₀ — гораздо больше, чем
+требуется стандартному набору six-pack. Кодировка представляет собой канонический
+префикс нормальной формы Кантора ниже ε₀:
+
+```verum
+@derive(Clone)
+public type Ordinal is {
+    omega_coefficient: Int,   // 0 ⇒ конечный; 1 ⇒ ω; 2 ⇒ ω·2; …
+    finite_offset:     Int,   // аддитивный остаток
+};
+```
+
+Пара `(omega_coefficient, finite_offset)` кодирует ординал
+`ω·omega_coefficient + finite_offset`, так что:
+
+| Ординал | `omega_coefficient` | `finite_offset` |
+|---------|---------------------|-----------------|
+| 0 | 0 | 0 |
+| 1, 2, 3, … | 0 | 1, 2, 3, … |
+| ω | 1 | 0 |
+| ω + 1, ω + 2 | 1 | 1, 2 |
+| ω·2 | 2 | 0 |
+| ω·2 + 1 | 2 | 1 |
+| ω·n + k | n | k |
+
+Конструкторы:
+
+```verum
+ord_zero()                   // 0
+ord_finite(n)                // n
+ord_omega()                  // ω
+ord_omega_plus(k)            // ω + k
+ord_omega_times(n)           // ω · n
+ord_omega_times_plus(n, k)   // ω·n + k
+```
+
+Сравнение `ord_lt(a, b)` является лексикографическим по паре —
+строго верным отношению `<` ординалов вплоть до ε₀:
+`ω·a₁ + b₁ < ω·a₂ + b₂  ⇔  a₁ < a₂ ∨ (a₁ = a₂ ∧ b₁ < b₂)`.
+`ord_max` возвращает лексикографический максимум; `ord_eq` — структурное равенство.
+
+Та же кодировка находится в `<implementation>
+commands/audit.rs::CliOrdinal`, поэтому стандартная библиотека `.vr` и CLI
+побайтово согласуются в отображении ν. Общая кодировка является
+единым источником истины.
+
+---
+
+## 3. Таблица ν стандартного набора six-pack {#3-the-standard-six-pack-ν-table}
+
+`core.theory_interop.coord::known_ordinal` поставляет курируемую таблицу
+поиска `(framework, ν)` для стандартного набора VVA six-pack
+([поверхность верификации](framework-axioms.md)) плюс нейтральная артикуляция
+Actic:
+
+| Фреймворк | ν | Обоснование |
+|-----------|---|-------------|
+| `actic.raw` | 0 | Без основания; нейтральный элемент решётки. |
+| `lurie_htt` | ω | ∞-категорные пополнения, инфраструктура ω-страты. |
+| `schreiber_dcct` | ω + 2 | Когезивный ∞-топос расширяет `lurie_htt` посредством `∫ ⊣ ♭ ⊣ ♯` (две дополнительные модальности). |
+| `connes_reconstruction` | ω | Операторно-алгебраическое ∞-представление; та же глубина, что и в Lurie HTT. |
+| `petz_classification` | 2 | Конечноразмерные матричные метрики; ограниченный анализ. |
+| `arnold_catastrophe` | 2 | Классификатор нормальных форм коразмерности ≤ 4; ограниченная коразмерность. |
+| `baez_dolan` | ω + 1 | n-категории с гипотезой стабилизации. |
+| `owl2_fs` | 1 | Разрешимый фрагмент SROIQ DL; логика первого порядка с ограниченной модальной глубиной. |
+
+Пользовательские фреймворки по умолчанию получают `(0, intensional)`. Таблица
+является *курируемой* — фреймворки сообщества запрашивают записи через
+стандартный конвейер регистрации `@framework`.
+
+---
+
+## 4. Флаг τ {#4-the-τ-flag}
+
+τ разделяет *интенсиональные* основания (Пер Мартин-Лёф — типы
+суть утверждения, равенство есть путь) и *экстенсиональные* основания
+(Бишоп — типы суть множества, равенство разрешимо). Ядро Verum
+имеет τ=1 (интенсиональное, кубическая база CCHM); пакет аксиом
+фреймворка имеет τ=1, если его тело говорит об интенсиональной структуре
+(эквивалентность, пути, гомотопия), и τ=0, если оно говорит об
+экстенсиональной структуре (операторные алгебры, проекции гильбертовых
+пространств, ограниченные матричные метрики).
+
+| Фреймворк | τ | Примечания |
+|-----------|---|------------|
+| `actic.raw` | extensional | Тривиально экстенсиональный — без основания. |
+| `lurie_htt` | intensional | Квазикатегории, ∞-категорная эквивалентность. |
+| `schreiber_dcct` | intensional | Примитивы когезивного ∞-топоса — это пути. |
+| `connes_reconstruction` | extensional | Дефинициональный коллапс спектральных троек. |
+| `petz_classification` | extensional | Операторно-монотонные функции, разрешимые с точностью до дефиниционального равенства. |
+| `arnold_catastrophe` | intensional | Топологические нормальные формы катастроф. |
+| `baez_dolan` | intensional | n-категорная инфраструктура интенсиональна. |
+| `owl2_fs` | intensional | Синтаксическое дерево DL несёт интенсиональную информацию о путях. |
+
+Функция `coord_of(α)` возвращает `(α.framework, ν, τ)` —
+напрямую из таблицы поиска.
+
+---
+
+## 5. Проекция `theorem_coord` {#5-the-theoremcoord-projection}
+
+Теорема обычно зависит от **нескольких** аксиом фреймворков.
+`theorem_coord` проецирует список координат MSFS на
+верхнюю грань в решётке `(Set<Framework>, Ordinal, TauFlag)`:
+
+```verum
+public type MsfsTheoremCoord is {
+    frameworks: List<Text>,    // отсортированный, без дубликатов
+    ordinal:    Ordinal,       // sup по зависимостям
+    tau:        Bool,          // ∧ (интенсиональна т. и т. т., когда все зависимости интенсиональны)
+};
+
+public fn theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord;
+```
+
+Теоретико-решёточная семантика:
+
+- **`frameworks`** — теоретико-множественное объединение имён фреймворков по всем аксиомам.
+  Этот список является *охватом* (footprint): какие богатые основания населяет
+  доказательство.
+- **`ordinal`** — супремум (лексикографический максимум) ординалов по всем аксиомам.
+  Теорема, использующая `lurie_htt` (ω) и `petz_classification` (2),
+  имеет ν = ω; использующая `schreiber_dcct` (ω+2) и `lurie_htt`
+  (ω), имеет ν = ω+2.
+- **`tau`** — *конъюнктивная* величина: теорема интенсиональна только в том случае, если
+  интенсиональна каждая зависимость. Единственная экстенсиональная зависимость
+  переключает всю теорему в экстенсиональную — экстенсиональность является
+  *поглощающим* элементом τ-конъюнкции, отражая тот
+  метатеоретический факт, что экстенсиональная аксиома в любом контексте
+  вынуждает своего потребителя перейти в экстенсиональный срез.
+
+Теоремы с пустым набором зависимостей попадают в `(∅, 0, intensional)` —
+наименьший элемент решётки, соответствующий базовому уровню только ядра.
+
+### 5.1 Разобранный пример {#5-1-worked-example}
+
+```verum
+mount core.action.articulation;
+mount core.theory_interop.coord;
+
+let mut deps: List<MsfsCoord> = List.new();
+deps.push(coord_of(articulation_new("lurie_htt", "Lurie 2009", "yoneda")));
+deps.push(coord_of(articulation_new("schreiber_dcct", "Schreiber 2013", "shape")));
+deps.push(coord_of(articulation_new("petz_classification", "Petz 1996", "monotone")));
+
+let agg: MsfsTheoremCoord = theorem_coord(deps);
+
+// sup над { ω, ω+2, 2 } = ω+2
+assert(ord_eq(agg.ordinal.clone(), ord_omega_plus(2)));
+
+// petz_classification экстенсионален ⇒ вся теорема экстенсиональна
+assert(!agg.tau);
+
+// Записаны три фреймворка.
+assert(agg.frameworks.len() == 3);
+```
+
+---
+
+## 6. CLI `verum audit --coord` {#6-the-verum-audit-coord-cli}
+
+`verum audit --coord` обходит каждый маркер `@framework(name, "citation")`
+в проекте (теоремы, леммы, следствия, аксиомы) и
+проецирует каждый уникальный фреймворк в его координату `(Framework, ν, τ)`.
+Обычный вывод группирует по фреймворку с заголовком ν / τ;
+вывод JSON выдаёт структурированную пару `(omega_coefficient,
+finite_offset)`, чтобы потребители могли сортировать лексикографически без повторного разбора
+юникодного представления.
+
+```bash
+$ verum audit --coord
+         --> Computing MSFS coordinate (Framework, ν, τ) per theorem
+
+MSFS coordinate (Framework, ν, τ) per theorem
+──────────────────────────────────────────────────
+  Parsed 1 .vr file(s), skipped 0 unparseable file(s).
+
+  Found 4 theorem-level marker(s) across 4 framework(s):
+
+  ▸ connes_reconstruction  ν=ω  τ=extensional  (1 marker)
+    · axiom spectral_reconstruction  —  Connes-Chamseddine 2008  (src/lib.vr)
+
+  ▸ lurie_htt  ν=ω  τ=intensional  (1 marker)
+    · axiom yoneda_full  —  Lurie 2009 — HTT 6.2.2.7  (src/lib.vr)
+
+  ▸ petz_classification  ν=2  τ=extensional  (1 marker)
+    · axiom monotone_metrics  —  Petz 1996  (src/lib.vr)
+
+  ▸ schreiber_dcct  ν=ω+2  τ=intensional  (1 marker)
+    · axiom cohesive_modalities  —  Schreiber arXiv:1310.7930  (src/lib.vr)
+```
+
+Вывод JSON (усечённый):
+
+```json
+{
+  "schema_version": 1,
+  "frameworks": [
+    {
+      "framework": "lurie_htt",
+      "ordinal": "ω",
+      "ordinal_omega_coefficient": 1,
+      "ordinal_finite_offset": 0,
+      "tau": true,
+      "usages": [
+        {
+          "item_kind": "axiom",
+          "item_name": "yoneda_full",
+          "citation": "Lurie 2009 — HTT 6.2.2.7",
+          "file": "src/lib.vr"
+        }
+      ]
+    }
+  ]
+}
+```
+
+Структурированная пара `(ordinal_omega_coefficient,
+ordinal_finite_offset)` позволяет информационным панелям корректно сортировать
+`{ω, ω+2, 2, 0}` без разбора глифов Юникода.
+
+---
+
+## 7. Три операции межтеорийного взаимодействия {#7-the-three-theory-interop-operations}
+
+`core.theory_interop.core` поставляет три операции поверхности верификации:
+
+```verum
+public fn load_theory(T: TheoryDescriptor) -> Articulation;        // §10.1
+public fn translate(source, target, partial)                       // §10.2
+    -> Result<ArticulationFunctor, ObstructionReport>;
+public fn check_coherence(translations: List<ArticulationFunctor>) // §10.3
+    -> Result<DescentWitness, CoherenceFailure>;
+```
+
+### 7.1 `load_theory` — вложение Йонеды {#7-1-loadtheory-yoneda-embedding}
+
+Загружает внешнюю теорию `T` (аксиомы + сигнатура + необязательная категория
+моделей) и регистрирует её как Articulation через вложение
+Йонеды `y: T → PSh(T)`. Вложение является вполне строгим (fully faithful), поэтому
+зарегистрированная Articulation категорно эквивалентна
+входной теории.
+
+### 7.2 `translate` — расширение Кана {#7-2-translate-kan-extension}
+
+Вычисляет частичный функтор `F₀: source.generators → target`, а затем
+поточечное левое расширение Кана `Lan F₀`. Возвращает либо
+`ArticulationFunctor` (свидетельство), либо `ObstructionReport`
+с метрикой `Obs(F) ∈ [0, 1]`.
+
+Пороговые значения вердикта по §10.2 (поставляются в
+`core.theory_interop.coord::TranslationVerdict`):
+
+| Диапазон | Вердикт | Допускает? |
+|----------|---------|------------|
+| `Obs(F) == 0` | Свидетельство эквивалентности Мориты (Morita-equivalence witness) | да |
+| `(0, 0.05]` | Сильная трансляция (Strong translation) | да |
+| `(0.05, 0.20]` | Умеренная трансляция (Moderate translation) | да |
+| `(0.20, 0.50]` | Слабая трансляция (Weak translation) | да |
+| `(0.50, 1]` | Нетранслируемо (Untranslatable — отказ) | нет |
+
+```verum
+let verdict: TranslationVerdict = verdict_of(0.10);
+match verdict {
+    Moderate => print("translation admitted with caveats"),
+    _        => panic("expected Moderate"),
+}
+assert(verdict_admits(Moderate));
+assert(!verdict_admits(Untranslatable));
+```
+
+### 7.3 `check_coherence` — спуск Чеха {#7-3-checkcoherence-čech-descent}
+
+Строит косимплициальную диаграмму попарных пересечений из списка
+трансляций и верифицирует условие коцикла на тройных
+перекрытиях. Возвращает либо `DescentWitness` (успех), либо
+`CoherenceFailure` (с указанием конкретного коцикла, который не прошёл).
+
+Это **операция спуска**, которая позволяет *сети* трансляций теорий
+образовать глобально согласованную картину: трансляции
+согласуются на тройных перекрытиях, следовательно, они склеиваются в единое глобальное
+сечение.
+
+---
+
+## 8. Где искать в кодовой базе {#8-where-to-look-in-the-codebase}
+
+| Поверхность | Исходный код |
+|-------------|--------------|
+| §10.1 `load_theory` (Йонеда) | `core/theory_interop/core.vr` |
+| §10.2 `translate` (расширение Кана) и `TranslationVerdict` | `core/theory_interop/core.vr`, `core/theory_interop/coord.vr` |
+| §10.3 `check_coherence` (спуск Чеха) | `core/theory_interop/core.vr` |
+| §10.4 проекция по одной артикуляции `coord_of(α)` | `core/theory_interop/coord.vr` |
+| §10.4 верхняя грань по нескольким фреймворкам `theorem_coord` | `core/theory_interop/coord.vr` |
+| обычный вывод + вывод JSON `verum audit --coord` | модуль `audit` |
+| Структурированный тип `Ordinal` (нормальная форма Кантора) | `core/theory_interop/coord.vr` |
+| API `register_framework_coord` для пользовательских фреймворков | `core/theory_interop/coord.vr` |
+
+`verum self-verify --corpus-coord` функционально покрывается
+`verum audit --coord`; оба имени выдают один и тот же артефакт.
+
+---
+
+## 9. Дополнительное чтение {#9-further-reading}
+
+- [Аксиомы фреймворков](framework-axioms.md) — система `@framework(name,
+  citation)`, порождающая используемые здесь Articulation.
+- [Двойственная стандартная библиотека OC / DC](actic-dual.md) — сторона двойственности,
+  ориентированная на зависимости; источник `Articulation` и `Enactment`.
+- [Гигиена артикуляции](articulation-hygiene.md) — гигиена поверхности
+  для самореферентных конструкций, взаимодействующих со
+  слоем аксиом фреймворков.
+- [Доверенное ядро](trusted-kernel.md) — правила ядра
+  (`K-FwAx`, `K-Refine`), потребляющие аксиомы фреймворков.
+- 
+- Спецификация MSFS — определяет 2-стек модулей `𝔐` и
+  проекцию `(Fw, ν, τ)`, которой следует API этого модуля. Базовый
+  документ (препринт Sereda, MSFS) служит нормативным
+  источником для четырёх страт `L_Fnd ⊋ L_Cls ⊋ L_Cls_top ⊋ L_Abs`
+  и доказательства AFN-T того, что `L_Abs == ∅`.
