@@ -232,8 +232,7 @@ if args.len() < 2 {
     print("usage: greet.vr <name>");
     2
 } else {
-    print("hello, ");
-    print(args[1]);
+    print(f"hello, {args[1]}!");
     0
 }
 ```
@@ -262,18 +261,20 @@ compiler is incremental enough.
 
 Concretely, a Verum script gets:
 
-- **Refinement types.** `let port: Int{1024..=65535} = …` is
-  checked at script load. A wrong literal fails before the
-  process does any I/O.
-- **Memory safety.** Three-tier CBGR (Cycle-Breaking Generation
-  References). Default `&T` costs **1.2–1.7 ns** per dereference;
-  `&checked T` is compile-time-proven safe and zero-cost. A
-  shell-replacement script gets the same `O(1)` no-leak guarantee
-  as a long-lived service.
-- **Computational properties.** The function's return type already says
-  whether it can fail, allocate, or perform I/O. A script that
-  crosses an unexpected effect boundary fails at compile time,
-  not three minutes into a deploy.
+- **Refinement types.** `let port: Int { self >= 1024 && self <= 65535 } = …`
+  is checked at script load. A wrong literal fails before the process
+  does any I/O.
+- **Memory safety.** Three-tier CBGR (**Capability-Based Generational
+  References**). Default `&T` carries a `< 15 ns` target check budget
+  per dereference; `&checked T` is compile-time-proven safe at `0 ns`
+  overhead. A shell-replacement script gets the same `O(1)` memory
+  safety model as a long-lived service.
+- **Computational properties and explicit contexts.** The compiler
+  infers computational properties (`Pure`, `IO`, `Async`, `Fallible`,
+  `Mutates`) at compile time, while runtime dependencies cross explicit
+  `using [...]` context boundaries. A script that violates a purity
+  constraint or crosses an undeclared context boundary fails at compile
+  time, not three minutes into a deploy.
 - **The full standard library.** HTTP clients, SQLite, JSON,
   concurrency nurseries — the primitives that make a binary
   worth shipping are also what make a 30-line script worth
@@ -305,10 +306,12 @@ metadata block delimited by `// /// script` lines. Frontmatter
 sits immediately after the shebang:
 
 ```verum
+#!/usr/bin/env verum
 // /// script
 // permissions = []
 // ///
-fn main() -> Int { 42 }
+print("sandboxed script");
+0
 ```
 
 Each grant has a **kind** and an optional **target**:

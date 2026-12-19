@@ -59,8 +59,8 @@ Pick the profile that fits the project:
 
 | Profile        | Defaults                                              |
 |----------------|-------------------------------------------------------|
-| `application`  | no `@unsafe`, refinements + runtime checks, safe-by-default (recommended) |
-| `systems`      | `@unsafe` allowed, manual memory control, FFI enabled |
+| `application`  | no `unsafe` blocks, refinements + runtime checks, safe-by-default (recommended) |
+| `systems`      | `unsafe` blocks and `&unsafe T` allowed, manual memory control, FFI enabled |
 | `research`     | dependent types + formal proofs + SMT verification    |
 
 See [Project Structure](/docs/getting-started/project-structure) for
@@ -72,7 +72,7 @@ the full manifest schema.
 
 ```verum
 // hello — Verum application
-// Profile: application (safe by default, no @unsafe)
+// Profile: application (safe by default, no `unsafe` blocks)
 
 mount core.base.{List, Text, Maybe};
 
@@ -170,7 +170,7 @@ Update `src/main.vr`:
 ```verum
 type Greeting is Text { !self.is_empty() && self.len() < 100 };
 
-fn greet(name: Text) -> Greeting {
+fn greet(name: Text { self.len() <= 50 }) -> Greeting {
     let msg = f"Hello, {name}!";
     print(msg);
     msg
@@ -182,14 +182,18 @@ fn main() {
 }
 ```
 
-`Greeting` is a `Text` constrained by a refinement predicate.
-`greet` is required to return a `Greeting` — the compiler must
-prove that every return path satisfies
-`!self.is_empty() && self.len() < 100`.
+`Greeting` is a `Text` constrained by a refinement predicate, and `name`
+is bounded to `self.len() <= 50`. Bounding the input parameter is what
+makes the return contract provable: with an arbitrary unbounded `Text`,
+`"Hello, " + name + "!"` could exceed 100 bytes and no solver could
+prove `Greeting`. With `name.len() <= 50`, every return value has length
+between 8 and 58, so `!self.is_empty() && self.len() < 100` always
+holds.
 
-For this case — a literal `"Hello, "` concatenated with any short
-name — the SMT solver discharges the obligation trivially, and
-**no runtime check is emitted**.
+Where a refinement falls within the solver's decidable fragment, the SMT
+backend discharges the obligation statically and **no runtime check is
+emitted**. Under the `application` profile, any check the solver cannot
+discharge statically falls back to a runtime assertion.
 
 ## Seeing the compiler reject an impossible refinement
 
@@ -304,14 +308,21 @@ see [tooling/cli](/docs/tooling/cli) for test filtering and options.
 You:
 
 - Created a project with `verum new`.
-- Called a function with an explicit `IO` context.
-- Wrote a refinement-type-checked function.
-- Saw the SMT solver find a counter-example.
+- Called the compiler built-in `print` (which requires no `using [...]`
+  clause) and saw how runtime dependencies such as `FileSystem`,
+  `Logger`, or a custom `IO` context are declared explicitly with
+  `using [...]` when a function needs them.
+- Wrote a refinement-type-checked function with a bounded input so its
+  return invariant is provable.
+- Saw `verum verify` reject an unsatisfiable refinement with a
+  compile-time error.
 - Wrote and ran tests.
 
 That is the whole shape of day-to-day Verum. Every program:
 
-1. Declares the contexts it needs in the function signatures.
+1. Keeps built-ins like `print` concise while declaring external runtime
+   dependencies explicitly with `using [...]` contexts (separate from
+   compile-time inferred computational properties such as `IO` or `Pure`).
 2. Attaches invariants to types (refinements) and to functions
    (`requires` / `ensures`).
 3. Lets the compiler verify what the static checker can prove;
@@ -321,6 +332,9 @@ That is the whole shape of day-to-day Verum. Every program:
 
 ## Next
 
+- **[Mental Model & Rosetta Stone](/docs/getting-started/mental-model)** —
+  side-by-side syntax map from Rust, TypeScript, Go, and C++ plus the
+  five core paradigm shifts.
 - **[Language Tour](/docs/getting-started/tour)** — the rest of the
   language in ten minutes.
 - **[Project Structure](/docs/getting-started/project-structure)** —

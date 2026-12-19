@@ -7,20 +7,41 @@ description: Install Verum — grab a daily prebuilt dev build for Linux, macOS,
 # Installation
 
 Verum ships as a **single binary** — `verum` — that contains the
-compiler, interpreter, LSP server, Studio, formatter, and test
-runner. Release archives package that executable. The current builds may
-still require system or third-party shared libraries; see the
-[dependency status](#what-the-verum-binary-itself-links-against) below.
+compiler, bytecode interpreter, LLVM AOT backend, LSP server, Studio,
+formatter, and test runner.
 
-There are two ways to get it:
+## Quick install (30 seconds)
 
-- **[Dev builds](#dev-builds-rolling-release)** — prebuilt binaries for
-  all six supported platforms, rebuilt automatically **every day** and
-  published to a rolling `dev` release. This is the fastest way to try
-  Verum; no toolchain, no compile.
-- **[Build from source](#build-from-source)** — compile the toolchain
-  yourself. Needed for platforms outside the prebuilt matrix, or when
-  you want to hack on the compiler.
+Download a daily prebuilt binary from the rolling
+[`dev`](https://github.com/verum-lang/verum/releases/tag/dev) release
+and verify `verum --version`:
+
+**macOS (Apple Silicon):**
+
+```bash
+curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-aarch64-apple-darwin.tar.gz
+tar xzf verum-dev-aarch64-apple-darwin.tar.gz
+xattr -d com.apple.quarantine verum 2>/dev/null || true
+sudo install -m755 verum /usr/local/bin/verum
+verum --version
+```
+
+**Linux (x86_64):**
+
+```bash
+curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-x86_64-unknown-linux-gnu.tar.gz
+tar xzf verum-dev-x86_64-unknown-linux-gnu.tar.gz
+sudo install -Dm755 verum /usr/local/bin/verum
+verum --version
+```
+
+Need **Windows PowerShell**, **Linux ARM64**, **Intel macOS**, or
+SHA-256 verification commands? Jump to
+**[Dev builds (rolling release)](#dev-builds-rolling-release)**.
+Want to compile the toolchain yourself? Jump to
+**[Build from source](#build-from-source)**. For shared-library
+requirements on clean OS installs, see
+**[dependency status](#what-the-verum-binary-itself-links-against)**.
 
 :::info{title="Pre-release, but prebuilt daily"}
 
@@ -549,7 +570,7 @@ profile = "application"          # application | systems | research
 # example: http = "1.0"
 
 [verify]
-default_strategy = "static"      # runtime | static | formal | proof | fast | thorough | reliable | certified | synthesize
+default_strategy = "static"      # runtime | static | fast | complexity_typed | formal | proof | thorough | reliable | certified | coherent_static | coherent_runtime | coherent | synthesize
 solver_timeout_ms = 5000
 
 [llvm]
@@ -784,6 +805,9 @@ The same applies to `cargo` / `rustup` — both honour the standard
 
 - **[Hello, World](/docs/getting-started/hello-world)** — write and
   run your first program.
+- **[Mental Model & Rosetta Stone](/docs/getting-started/mental-model)** —
+  side-by-side syntax map from Rust, TypeScript, Go, and C++ plus the
+  five core paradigm shifts.
 - **[Language Tour](/docs/getting-started/tour)** — the major
   features in context.
 - **[Project Structure](/docs/getting-started/project-structure)** —

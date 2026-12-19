@@ -19,10 +19,40 @@ platform's ambition is to connect these layers closely enough that a
 claim about a system can be traced to both its implementation and its
 validation.
 
+## Verum in 30 seconds
+
+```verum
+type Positive is Int { self > 0 };
+type Order is { id: Positive, amount: Positive };
+type Status is Pending | Paid(Positive);
+
+implement Order {
+    fn settle(&self) -> Status {
+        Status.Paid(self.amount)
+    }
+}
+
+fn main() {
+    let order = Order { id: 1, amount: 42 };
+    match order.settle() {
+        Status.Paid(total) => print(f"Order {order.id} paid: {total}"),
+        Status.Pending     => print(f"Order {order.id} pending"),
+    }
+}
+```
+
+Save this as `order.vr` and run `verum run --interp order.vr` (prints
+`Order 1 paid: 42`) or `verum verify order.vr` to discharge the
+`Positive` refinements statically. One unified `type ... is` form
+covers refinement types, records and sum types; `implement` attaches
+methods; `match` checks exhaustiveness; `print(f"...")` formats and
+writes output without macro syntax.
+
 ## Choose a starting point
 
 | Your goal | Start here | Continue with |
 |-----------|------------|---------------|
+| Coming from Rust, TypeScript, Go, or C++ | [Mental Model & Rosetta Stone](/docs/getting-started/mental-model) | [Migration guides](/docs/migrating/from-rust) |
 | Run a program | [Installation](/docs/getting-started/installation) | [Your first hour](/docs/getting-started/first-hour) |
 | Learn the syntax | [Language tour](/docs/getting-started/tour) | [Language reference](/docs/language/overview) |
 | Build an application | [Project structure](/docs/getting-started/project-structure) | [Standard library](/docs/stdlib/overview) |

@@ -1,12 +1,12 @@
 ---
 sidebar_position: 3
 title: Language Tour
-description: "Verum documentation: Language Tour."
+description: A ten-minute tour of Verum — types, protocols, refinements, references, contexts, concurrency, verification, and metaprogramming.
 ---
 
 # Language Tour
 
-Twelve minutes. Twelve features. No fluff. A fast syntax survey —
+Ten minutes. Eleven core features. No fluff. A fast syntax survey —
 every snippet is real Verum, not pseudocode, but several are
 deliberately abbreviated to keep the feature in focus (an async
 example that elides its own helper types, for instance). Treat this
@@ -87,16 +87,16 @@ a portfolio — based on the theory mix of the predicate.
 ## 5. Three-tier references
 
 ```verum
-fn managed(x: &T)         { /* 1.2–1.7 ns CBGR check (measured) */ }
+fn managed(x: &T)         { /* < 15 ns target CBGR check */ }
 fn proven (x: &checked T) { /* 0 ns — compiler verified */ }
-fn escape (x: &unsafe T)  { /* 0 ns — you swear it's OK */ }
+fn escape (x: &unsafe T)  { /* 0 ns — manual safety proof required */ }
 ```
 
 Start with `&T`. Profile. When escape analysis proves a reference
 cannot dangle, promote it to `&checked T`. Use `&unsafe T` only when
 you have an obligation the compiler cannot verify and you are willing
 to discharge it by inspection. The CBGR check lives in `verum_cbgr`
-and measures 1.2–1.7 ns today against a 15 ns design target.
+with a `< 15 ns` design budget.
 
 ## 6. Explicit contexts
 
@@ -113,7 +113,7 @@ fn build_response(user: Int, req: Request) -> Response {
     Response { body: f"{user}: {req.path}" }
 }
 
-fn handle(req: Request) -> Response;
+fn handle(req: Request) -> Response
     using [Database, Logger, Clock, RateLimiter]
 {
     let now = Clock.now();
@@ -172,160 +172,127 @@ fn binary_search(xs: &List<Int>, key: Int) -> Maybe<Int>
 
 - `where ensures ...` is a postcondition.
 - `invariant` and `decreases` make the loop discharge automatically.
-- `@verify(formal)` requests SMT-level verification.
+- `@verify(formal)` requests SMT-level verification. Verum provides
+  **13 verification strategies** along a monotone ladder — `runtime`,
+  `static`, `fast`, `complexity_typed`, `formal`, `proof`, `thorough`,
+  `reliable`, `certified`, `coherent_static`, `coherent_runtime`,
+  `coherent`, and `synthesize` — plus the audit-tracked `assume` escape
+  hatch (`verum audit --assumptions`). See
+  [Gradual verification](/docs/verification/gradual-verification).
 
-## 9. Dependent types and cubical HoTT
+## 9. Dependent types and theorems
+
+Dependent types let types depend on values, and `theorem` declarations
+let you state and check algebraic properties alongside ordinary code:
 
 ```verum
-/// Dependent pair: a length-indexed list.
-type Vec is n: Int, data: [Int; n];
+/// Dependent pair (Σ-type): a length-indexed vector.
+type SizedVec is n: Int, data: [Int; n];
 
-/// Dependent function: return type depends on the argument's value.
+/// Dependent function (Π-type): return type depends on the argument's value.
 fn replicate(n: Int { self >= 0 }, x: Int) -> [Int; n] {
     [x; n]
 }
 
-/// Path type from cubical HoTT — propositional equality is a type.
-mount core.math.hott.{ HottPath, refl, I };
-
-fn same_value<T>(x: T) -> HottPath<T>(x, x) {
-    refl(x)
-}
-```
-
-Σ-types (`n: Int, data: [Int; n]`), Π-types (`[Int; n]` where `n` is
-a value), and Path types (`HottPath<T>(x, y)` — the type of paths from
-`x` to `y`) coexist with refinement types and the rest of the surface
-language. The kernel's HoTT layer (`Transport`, `HComp`, `Glue`) is
-wired to its reduction rules in `verum_smt.cubical_tactic`.
-
-:::caution{title="The Path-type half does not compile yet"}
-
-The `HottPath` / `refl` / `I` block above is the intended surface, not a
-working example. Copied verbatim into a file and run, it stops at the
-type checker:
-
-```
-error<E400>: Type mismatch: expected '@builtin_path', found 'Unit'
-  --> main.vr:8:5
- 7 │ fn same_value<T>(x: T) -> HottPath<T>(x, x) {
- 8 │     refl(x)
-   │     ^^^^^^^
-```
-
-**It is the shipped stdlib, not the language feature.** The same shape
-written out in your own file compiles and runs:
-
-```verum
-public type MyPath<A>(a: A, b: A) is @builtin_path;
-public fn myrefl<A>(x: A) -> MyPath<A>(x, x) { @builtin_refl(x) }
-```
-
-Take that as a way to *see the opcodes work*, not as a working path
-type: `let x: Int = myrefl(7);` is accepted too, and runs — printing
-`nil`, not `7`. (A normal type refuses the same line: `let x: Int =
-wrap(7);` over a `Wrapped` record is `expected 'Int', found 'Wrapped'`.)
-Inference
-has no arm for these names, so the declared return type is never
-checked against the body — which is the same missing piece the mounted
-version fails on, only failing quietly instead of loudly.
-
-(That compiles with `warning<E0410>: unknown meta-function` on each
-`@builtin_*` — the parser's roster of known meta-functions has not been
-told about them — and runs anyway.)
-
-What fails is the archived `core.math.hott.refl`, whose recorded return
-type comes back as `Unit`: ask for it directly with `let x: Int =
-refl(7);` and the answer is `expected 'Int', found 'Unit'`. The rest of
-the machinery is present — code generation binds the `@builtin_*` calls
-to `CubicalExtended` VBC sub-ops, the interpreter implements twelve of
-them, and `verum_smt.cubical_tactic` reasons about the types.
-
-Σ-types, Π-types, `Vec` and `replicate` in the same block are unaffected
-and run.
-
-This limitation concerns the archived signature of `core.math.hott.refl`;
-the source declaration alone does not establish that the imported return
-type is preserved.
-
-:::
-
-## 10. Framework axioms
-
-```verum
-mount core.math.frameworks.lurie_htt.{ Site, sheafification_is_infinity_topos };
-//                                            ^ NOT DECLARED anywhere in
-//                                              core/. `Site` is real; the
-//                                              axiom name is not.
-
-/// A theorem that invokes Lurie HTT 6.2.2.7 as a trusted postulate.
-/// The dependency surfaces automatically in `verum audit --framework-axioms`.
-theorem sheaf_topos_on_bures<C: Site>(c: C) -> Bool
-    requires c.is_presentable()
+@verify(formal)
+fn clamp_nonneg(x: Int, limit: Int) -> Int
+    requires x >= 0 && limit >= 0
+    ensures result >= 0 && result <= limit
 {
-    proof by {
-        apply sheafification_is_infinity_topos;
-    }
+    if x > limit { limit } else { x }
+}
+
+theorem double_nonneg(n: Int)
+    requires n >= 0
+    ensures n + n >= 0
+{
+    proof by omega
 }
 ```
 
-`@framework(identifier, "citation")` marks axioms whose justification
-comes from external mathematics (Lurie HTT, Schreiber DCCT, Connes
-reconstruction, Petz classification, Arnold–Mather catastrophe,
-Baez–Dolan coherence). Six stdlib packages ship 36 citation-tagged
-axioms. Run `verum audit --framework-axioms` to enumerate the
-trusted boundary of any proof corpus — no hidden postulates.
+- Σ-types (`n: Int, data: [Int; n]`) and Π-types (`[Int; n]`) coexist
+  with refinement types and ordinary generics.
+- `requires` / `ensures` attach checked contracts directly to functions
+  and theorems.
+- `proof by ...` invokes built-in tactics — including `trivial`,
+  `assumption`, `contradiction`, `intro`/`intros`, `exact`, `apply`,
+  `simp`, `unfold`, `rewrite`, `omega`, `ring`, `field`, `induction`,
+  `cases`, `blast`, `auto`, `smt`, and higher-level domain tactics
+  (`cubical`, `category_simp`, `category_law`, `descent_check`). See the
+  [Tactic Catalogue](/docs/reference/tactics).
 
-## 11. Metaprogramming
+## 10. Metaprogramming
 
 ```verum
-@derive(Eq, Ord, Hash, Debug, Clone)
+@derive(Clone, Eq, Hash, Ord, Default)
 type Version is { major: Int, minor: Int, patch: Int };
 
-meta fn repeat(n: Int, body: TokenStream) -> TokenStream {
-    quote { for _ in 0..${n} { ${body} } }
+meta fn make_getter(field: Ident) -> TokenStream {
+    quote { fn get_${field}(&self) -> Int { self.${field} } }
 }
 
-fn warmup() {
-    @repeat(3, { print("warming"); })
+fn trace_location() {
+    print(f"reached {@file()}:{@line()}");
 }
 ```
 
-- `@derive(...)` generates instances with a visible, deterministic
-  expansion.
-- `meta fn` runs at compile time; `quote { ... }` builds ASTs
-  hygienically.
+- `@derive(...)` generates deterministic protocol implementations for
+  `Clone`, `PartialEq`, `Eq`, `Hash`, and (for non-empty records) `Ord`
+  and `Default`. See [Derived implementations](/docs/language/meta/derives).
+- `meta fn` runs at compile time with the same Verum syntax and type
+  system; `quote { ... }` constructs AST fragments hygienically.
+- Built-in compile-time meta-functions (`@file()`, `@line()`,
+  `@stringify(...)`, `@const(...)`, `@cfg(...)`) all use the `@` prefix
+  — never Rust-style `!`.
 
-## 12. The trusted kernel
+## 11. The trusted kernel
 
-All of the above — tactics, SMT discharge, cubical reductions,
-framework axioms, derive-generated code — eventually produces a
-proof term. That proof term is re-checked by `verum_kernel`, the
-LCF-style kernel that is the **sole** trusted checker in Verum's
-stack. It is held to a single-reviewer / single-session audit
-budget and ships an extensive lib-test suite pinning every
-typing rule.
+All proof work — tactics, SMT discharge, cubical reductions, and
+explicitly cited `@framework(id, "citation")` axioms — produces proof
+terms checked by `verum_kernel`, the LCF-style kernel that is the
+**sole** trusted checker in Verum's stack. It is held to a
+single-reviewer / single-session audit budget and ships an extensive
+lib-test suite pinning every typing rule.
 
 ```bash
-$ verum audit --framework-axioms    # enumerate the trusted boundary
-$ cargo test -p verum_kernel        # re-run the TCB test suite
+$ verum audit --framework-axioms    # enumerate any postulated external axioms
+$ cargo test -p verum_kernel        # re-run the trusted-kernel test suite
 ```
 
 A bug anywhere outside the kernel manifests as "refused a valid
 program" or "certificate replay failed", never as "false theorem
 accepted". See **[Architecture → trusted kernel](/docs/architecture/trusted-kernel)**.
 
+## Going deeper: formal proofs & cubical HoTT
+
+Once you are comfortable with everyday Verum (records, protocols,
+refinements, contexts, and `requires` / `ensures` contracts), you can
+opt into deeper formal-verification layers whenever a domain warrants
+them:
+
+- **[Formal Proofs](/docs/verification/proofs)** — structured
+  induction, calculational (`calc`) chains, `have` / `show` steps, and
+  custom tactics.
+- **[Cubical & HoTT](/docs/verification/cubical-hott)** — path types
+  (`HottPath<T>(a, b)`), `transport`, `hcomp`, and computational
+  univalence for higher equational reasoning.
+- **[Framework Axioms](/docs/verification/framework-axioms)** —
+  citation-tagged external mathematical postulates audited with
+  `verum audit --framework-axioms`.
+
 ## Where to next
 
 Every feature above has a dedicated chapter:
 
+- **Mental Model & Rosetta Stone**: [/docs/getting-started/mental-model](/docs/getting-started/mental-model)
 - **Types**: [/docs/language/types](/docs/language/types)
 - **Refinement types**: [/docs/language/refinement-types](/docs/language/refinement-types)
 - **Dependent types**: [/docs/language/dependent-types](/docs/language/dependent-types)
 - **References & memory**: [/docs/language/memory-model](/docs/language/memory-model)
 - **Context system**: [/docs/language/context-system](/docs/language/context-system)
 - **Async**: [/docs/language/async-concurrency](/docs/language/async-concurrency)
-- **Gradual verification** (9 strategies, 2-layer dispatch): [/docs/verification/gradual-verification](/docs/verification/gradual-verification)
+- **Gradual verification** (13 strategies + `assume`, 2-layer dispatch): [/docs/verification/gradual-verification](/docs/verification/gradual-verification)
+- **Formal proofs**: [/docs/verification/proofs](/docs/verification/proofs)
 - **Cubical & HoTT**: [/docs/verification/cubical-hott](/docs/verification/cubical-hott)
 - **Framework axioms** (trusted boundary): [/docs/verification/framework-axioms](/docs/verification/framework-axioms)
 - **Trusted kernel** (LCF-style TCB): [/docs/architecture/trusted-kernel](/docs/architecture/trusted-kernel)

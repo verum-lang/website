@@ -1,85 +1,51 @@
 ---
 sidebar_position: 4
 title: Attribute Registry
-description: "Verum documentation: Attribute Registry."
+description: "Complete reference of Verum's declaration attributes, valid targets, arguments, and validation rules."
 ---
 
 # Attribute Registry
 
-All standard attributes, organised by purpose. Each row lists the
-attribute, its valid targets, and a one-line semantics.
+All standard declaration attributes, organised by purpose. Each table lists the
+attribute spelling, its valid targets, and its semantics.
 
-:::caution{title="Twenty-four of these do not exist yet"}
-Checked by feeding each documented attribute to the
-compiler, one file per attribute, with `@zzq_control_absent` and
-`@inline` as controls inside the same run:
+Declaration attributes are validated by the parser's attribute validator
+(`crates/verum_fast_parser/src/attr_validation.rs`) and the standard attribute
+registry (`crates/verum_types/src/attr/standard.rs`). Every attribute in
+`standard.rs` is recognised by `attr_validation.rs`, together with compiler-
+consumed specification attributes and the `@builtin_*` prefix.
 
-    92 documented attributes tested
-    24 report `warning<W0400>: unknown attribute`
+:::caution{title="Attribute validation codes and unregistered names"}
 
-They are absent from the compiler's standard-attribute table as well,
-so nothing anywhere implements them:
+The parser validator emits four diagnostic codes on declaration attributes:
 
-`@access_pattern` `@autopoietic` `@bit_offset` `@branch_probability`
-`@cap` `@cpu_dispatch` `@cut_elimination` `@device` `@effect`
-`@extract` `@extract_contract` `@extract_witness` `@frequency` `@fuzz`
-`@infinity_category` `@lto` `@ludic_design` `@meta_macro` `@no_lto`
-`@no_return` `@reduce` `@requires_runtime` `@tactic`
-`@vbc_direct_lowering`
+| Code | Meaning |
+|------|---------|
+| `W0400` | Unknown attribute (accepted as a no-op warning in default mode). |
+| `W0401` | Valid attribute placed on an unsupported target (for example `@inline` on a field or `@value` on a function). |
+| `W0402` | Conflicting attribute pair on one item (`@cold` + `@hot`, `@cold` + `@inline`, `@likely` + `@unlikely`, `@vectorize` + `@no_vectorize`, `@unroll` + `@no_unroll`), or unknown attribute rejected in strict mode (`allow_unknown = false`). |
+| `W0403` | Duplicate non-repeatable attribute (`@inline`, `@cold`, `@hot`, `@repr`, `@derive`, `@verify`, `@specialize`, `@align`, `@packed`, `@optimize`, `@test`, `@bench`, `@ignore`, `@profile`, `@feature`). |
 
-An unknown attribute is a **warning**, not an error, so writing one is a
-silent no-op: the code compiles and the attribute does nothing. That
-matters most for `@cap` — see the note on
-[capabilities](/docs/stdlib/security/capabilities).
+In addition, `@repr` on a function is unconditionally rejected as a compile
+error during pipeline target validation
+(`crates/verum_compiler/src/pipeline/phases_orchestration.rs::phase_attribute_targets`).
 
-### Attribute coverage
+**Currently unregistered attributes (emit `W0400`):** the following names are
+documented as design-level or unsupported annotations and are **not**
+registered in `attr_validation.rs`:
 
-The run above tested the 92 attributes on THIS page. Repeating it over
-every ```verum block on the site — 145 attributes, one probe file each,
-`@zzq_control_nonsense` inside every file so a dead probe is visible by
-name rather than as a silent zero — gives **77 warned**, of which 47 are
-written in attribute position (the other 30 are meta-function calls like
-`@stringify(x)`, which are not attributes and are expected to warn when
-applied as one). Eleven of the 47 are already named above; the remaining
-36 appear on pages that give the reader no warning:
+- `@cap` — unsupported as a built-in authorization annotation (see
+  [capabilities](/docs/stdlib/security/capabilities)).
+- `@fuzz` — VCS fuzz-harness annotation (not in the compiler's attribute table).
+- `@requires_runtime` — planned runtime-feature dependency marker.
+- `@tactic` — proof tactics are declared via tactic syntax rather than an attribute.
+- `@vbc_direct_lowering` — internal lowering marker, not a registered source attribute.
 
-`@admissibility_certificate` `@arch_corpus` `@assign_to`
-`@bridge_encoding` `@bridge_foundation` `@bridge_tier`
-`@context_adaptive_literal` `@corecursive` `@current_location`
-`@declarative` `@deterministic` `@display` `@generated_for_shape`
-`@grad` `@interpolation_handler` `@lift` `@meta` `@mtac`
-`@mtac_decision` `@plan` `@println` `@proc_macro`
-`@proc_macro_attribute` `@proc_macro_derive` `@repeat`
-`@retracted_as_of` `@runtime` `@serde` `@specialise_for`
-`@suffixed_literal` `@suppress` `@tactic_provider` `@tag` `@theorem`
-`@traced` `@trigger`
+**Verum naming conventions:** Verum declares macros with `meta fn`,
+`meta name(...) { ... }`, `@derive_macro("Name")`, `@tagged_literal("tag")`,
+and `@interpolation_handler("name")` — all of which are registered. Use the
+canonical spellings `@noreturn`, `@offset(N)`, and `@ignore`.
 
-One cluster in that list is not a set of missing attributes but a
-borrowed vocabulary. `@proc_macro`, `@proc_macro_derive`,
-`@proc_macro_attribute` and `@declarative` are Rust's words for
-declaring a macro. Verum declares one with the **`meta` modifier**, and
-that works today:
-
-```verum
-meta fn twice(x: Int) -> Int { x + x }      // compiles clean
-```
-
-`grammar/verum.ebnf` says so in as many words — "User-defined macros
-(declared with `meta`)" — and has no `proc_macro` production at all. The
-only `proc_macro_*` in the tree is a **Rust** derive macro inside the
-LLVM bindings crate.
-
-`@repr` was the one probe the control marked untested: on a function it
-is a target error, which aborts before the unknown-attribute check. Run
-again on a type — where it belongs — the control fires and `@repr(C)`
-warns about nothing, so it is known. 145 tested, none left untested.
-
-Thirteen more were unknown until the same day for a different reason:
-they were registered but missing from the parser's own list, so the
-compiler called them unknown while the registry knew them. Those work
-now (`@trusted`, `@linkage`, `@section`, `@ownership`, `@visibility`,
-`@weak` and seven others), and `make check-parser-attrs` keeps the two
-lists from parting again.
 :::
 
 ## Derive
@@ -94,19 +60,33 @@ lists from parting again.
 | `@derive(Ord)` | Non-empty project record | Generates lexicographic comparison. The standard library provides `PartialOrd` through its blanket implementation for `Ord`. |
 | `@derive(Default)` | Non-empty project record | Constructs the record from the defaults of its field types. |
 
-An unsupported derive in a project produces `W0507`. A type requiring `Copy`, serialization, display, or a builder needs an explicit implementation of the corresponding contract. See the [derive examples](/docs/language/meta/derives).
+An unsupported derive in a project produces `W0507`. A type requiring `Copy`,
+serialization, display, or a builder needs an explicit implementation of the
+corresponding contract unless built through a tool-registered derive generator.
+See [derived protocol implementations](/docs/language/meta/derives).
 
 ## Layout
 
 | Attribute | Targets | Semantics |
 |-----------|---------|-----------|
-| `@repr(C)` | type | C-compatible layout, no reordering |
-| `@repr(transparent)` | type (one field) | identical layout to inner |
-| `@repr(align(N))` | type | force alignment to N |
+| `@repr(C)` | type | C-compatible layout, no field reordering |
+| `@repr(transparent)` | type (one field) | identical layout to the inner field |
+| `@repr(align(N))` | type | force alignment to `N` bytes |
 | `@repr(packed)` | type | no padding between fields |
-| `@repr(u8)`, `@repr(u16)`, `@repr(u32)`, `@repr(u64)` | sum type | Select the discriminant width. |
+| `@repr(u8)`, `@repr(u16)`, `@repr(u32)`, `@repr(u64)` | sum type | select the discriminant width |
+| `@align(N)` | type, field | force alignment to `N` bytes |
+| `@packed` | type | remove padding between fields (conflicts with `@bitfield`) |
+| `@bitfield` | type | declare a packed bitfield container (conflicts with `@repr` and `@packed`) |
+| `@bits(N)` | field | specify bit width `N` for a field in a `@bitfield` type |
+| `@offset(N)` | field | specify explicit bit offset `N` in a sparse `@bitfield` layout |
+| `@endian(big \| little \| native)` | type, field | specify byte order for multi-byte bitfields and serialization |
+| `@register_block` | type | mark a memory-mapped hardware register block |
+| `@used` | static, const | prevent dead-code elimination of the symbol |
 
-The [type layout query](/docs/language/type-properties) can derive the size and alignment of a sum with data in every variant for a single unsigned 8-, 16- or 32-bit representation. The first field starts at the next eight-byte boundary.
+The [type layout query](/docs/language/type-properties) can derive the size
+and alignment of a sum with data in every variant for a single unsigned 8-,
+16- or 32-bit representation. The first field starts at the next eight-byte
+boundary.
 
 ## Verification
 
@@ -121,29 +101,29 @@ The complete set admitted by the grammar:
 
 | Attribute | Targets | ν-ordinal | Semantics |
 |-----------|---------|:---------:|-----------|
-| `@verify(runtime)`           | fn, type | 0          | runtime assertion check only; no formal proof |
-| `@verify(static)`            | fn, type | 1          | static type-level verification only |
-| `@verify(fast)`              | fn, type | 2          | optimise for fast verification (capability router with reduced timeout); may sacrifice completeness on hard goals |
-| `@verify(complexity_typed)`  | fn, type | < ω (n)    | bounded-arithmetic verification (V₀ / V₁ / S¹₂ / V_NP / V_PH / IΔ₀); polynomial-time; CI budget ≤ 30 s. Use for crypto protocols, real-time, embedded |
-| `@verify(formal)`            | fn, type | ω          | full SMT verification with the default strategy (recommended production default) |
-| `@verify(proof)`             | fn, type | ω + 1      | user-supplied tactic block; kernel rechecks. Dominates SMT and admits induction. Use for theorems / foundational lemmas |
-| `@verify(thorough)`          | fn, type | ω · 2      | maximum completeness; portfolio race with extended timeout; mandatory `decreases` / `invariant` / `frame` |
-| `@verify(reliable)`          | fn, type | ω · 2 + 1  | `thorough` + cross-solver agreement: two independent solver adapters must both return UNSAT; any disagreement → UNKNOWN |
-| `@verify(certified)`         | fn, type | ω · 2 + 2  | `reliable` + certificate materialisation, kernel re-check, multi-format export — required for `.verum-cert` export (Coq / Lean / Dedukti / Metamath) |
-| `@verify(coherent_static)`   | fn, type | ω · 2 + 3  | weak operational coherence — α-cert + symbolic ε-claim; polynomial in `\|P\|·\|φ\|`; CI ≤ 60 s |
-| `@verify(coherent_runtime)`  | fn, type | ω · 2 + 4  | hybrid operational coherence — α-cert + runtime ε-monitor; trace-bounded; CI ≤ 5 min |
-| `@verify(coherent)`          | fn, type | ω · 2 + 5  | strict operational coherence — α/ε bidirectional check; single-exponential; CI ≤ 30 min. Use for critical-safety code requiring full operational coherence |
-| `@verify(synthesize)`        | fn, type | ≤ ω · 3 + 1 | synthesis mode — generate a term satisfying the spec rather than checking it; capability router dispatches to a synthesis-capable adapter (SyGuS-based) |
-| `@verify(assume)`            | fn, type | —          | escape hatch — trust the programmer; **no verification is performed**. Off-ladder; use only when the obligation is established by means outside the verification pipeline (manual review, external tooling, foundational axiom). Audit-tracked via `verum audit --assumptions` |
-| `@framework(name, "citation")` | axiom, theorem, lemma | — | Mark a statement as a trusted axiom borrowed from an external framework. `name` is the framework identifier (identifier syntax); the string is a human-readable citation (paper / URL / section). Surfaced by `verum audit --framework-axioms` for supply-chain review. |
+| `@verify(runtime)` | fn, type | 0 | runtime assertion check only; no formal proof |
+| `@verify(static)` | fn, type | 1 | static type-level verification only |
+| `@verify(fast)` | fn, type | 2 | optimise for fast verification (capability router with reduced timeout); may sacrifice completeness on hard goals |
+| `@verify(complexity_typed)` | fn, type | < ω (n) | bounded-arithmetic verification (V₀ / V₁ / S¹₂ / V_NP / V_PH / IΔ₀); polynomial-time; CI budget ≤ 30 s. Use for crypto protocols, real-time, embedded |
+| `@verify(formal)` | fn, type | ω | full SMT verification with the default strategy (recommended production default) |
+| `@verify(proof)` | fn, type | ω + 1 | user-supplied tactic block; kernel rechecks. Dominates SMT and admits induction. Use for theorems / foundational lemmas |
+| `@verify(thorough)` | fn, type | ω · 2 | maximum completeness; portfolio race with extended timeout; mandatory `decreases` / `invariant` / `frame` |
+| `@verify(reliable)` | fn, type | ω · 2 + 1 | `thorough` + cross-solver agreement: two independent solver adapters must both return UNSAT; any disagreement → UNKNOWN |
+| `@verify(certified)` | fn, type | ω · 2 + 2 | `reliable` + certificate materialisation, kernel re-check, multi-format export — required for `.verum-cert` export (Coq / Lean / Dedukti / Metamath) |
+| `@verify(coherent_static)` | fn, type | ω · 2 + 3 | weak operational coherence — α-cert + symbolic ε-claim; polynomial in `\|P\|·\|φ\|`; CI ≤ 60 s |
+| `@verify(coherent_runtime)` | fn, type | ω · 2 + 4 | hybrid operational coherence — α-cert + runtime ε-monitor; trace-bounded; CI ≤ 5 min |
+| `@verify(coherent)` | fn, type | ω · 2 + 5 | strict operational coherence — α/ε bidirectional check; single-exponential; CI ≤ 30 min. Use for critical-safety code requiring full operational coherence |
+| `@verify(synthesize)` | fn, type | ≤ ω · 3 + 1 | synthesis mode — generate a term satisfying the spec rather than checking it; capability router dispatches to a synthesis-capable adapter (SyGuS-based) |
+| `@verify(assume)` | fn, type | — | escape hatch — trust the programmer; **no verification is performed**. Off-ladder; audit-tracked via `verum audit --assumptions` |
+| `@framework(name, "citation")` | axiom, theorem, lemma | — | mark a statement as a trusted axiom borrowed from an external framework. Surfaced by `verum audit --framework-axioms`. |
+| `@framework_translate(src, dst, "citation")` | axiom, theorem, lemma | — | cross-framework translation bridge citation. |
 
-Multiple strategies may be chained (`@verify([proof, static, runtime])`)
-to express a verification *fallback chain* — the first successful
-strategy wins; later strategies serve as a safety net for obligations
-the earlier strategies couldn't discharge. Chains are written
-left-to-most-trusted; the kernel-side strategy ladder enforces strict
-monotonicity, so `@verify([runtime, proof])` is rejected as an
-ill-formed chain (the runtime fallback can never strengthen a proof).
+Multiple strategies may be chained (`@verify([proof, static, runtime])`) to
+express a verification *fallback chain* — the first successful strategy wins;
+later strategies serve as a safety net for obligations earlier strategies
+could not discharge. Chains are written left-to-most-trusted; the kernel-side
+strategy ladder enforces strict monotonicity, so `@verify([runtime, proof])`
+is rejected as an ill-formed chain.
 
 ## Safety
 
@@ -151,16 +131,20 @@ ill-formed chain (the runtime fallback can never strengthen a proof).
 |-----------|---------|-----------|
 | `@trusted` | fn | mark function as verified-safe despite unsafe ops (audit-tracked) |
 | `@unsafe_fn` | fn | mark function as requiring an unsafe context |
-| `@must_use` | fn, type, param | warn if return value is unused |
+| `@must_use` / `@must_use("msg")` | fn, type, param | warn if return value is unused |
+| `@must_consume` | type | alias for `type linear` — value must be consumed exactly once |
+| `@must_handle` | type | error/result type that callers must handle |
+| `@noescape` | param | restrict a managed parameter borrow to the synchronous call |
 | `@unreachable` | match arm, expr | document that this code path is unreachable |
-| `@deterministic_fp` | fn | bit-for-bit reproducible floating-point semantics. Locks round-mode to round-to-nearest-even; forbids FMA contraction (codegen emits separate mul+add even on FMA-capable targets); restricts libm calls to `core.math.ieee754_deterministic` (CORE-MATH-derived correctly-rounded transcendentals). Default warn-on-non-determ-callee (eases incremental adoption). |
-| `@deterministic_fp(strict)` | fn | strict mode: any call to a non-deterministic-fp function is a compile-time error rather than a warning. Required for consensus paths, CPTP-step Lindbladian dynamics, STARK trace generation. |
+| `@pure` | fn | attribute alias asserting no side effects (prefer the `pure fn` modifier) |
+| `@deterministic_fp` | fn | bit-for-bit reproducible floating-point semantics. Locks round mode to round-to-nearest-even; forbids FMA contraction; restricts libm calls to `core.math.ieee754_deterministic`. Default warn-on-non-deterministic-callee. |
+| `@deterministic_fp(strict)` | fn | strict mode: any call to a non-deterministic-fp callee is a compile-time error rather than a warning. |
+| `@constant_time` | fn | mark cryptographic code path as constant-time |
 
-Note: pure-function status uses the **`pure fn`** keyword form in the
-function signature (checked by `verum_types::computational_properties`
-as a 0 ns compile-time property), not an attribute. See
-**[language → attributes](/docs/language/attributes)** for the
-canonical syntax.
+Note: pure-function status canonically uses the **`pure fn`** keyword modifier
+in the function signature (tracked by `verum_types::computational_properties`
+at compile time with zero runtime overhead), rather than `@pure`. See
+**[language → attributes](/docs/language/attributes)**.
 
 ## Program extraction
 
@@ -258,33 +242,46 @@ public theorem div_uniqueness(
 ) -> Int { a / b }
 ```
 
-For the full guide — coverage matrix, audit trail, common
-pitfalls, build-pipeline integration — see
+For the full guide — coverage matrix, audit trail, common pitfalls, and
+build-pipeline integration — see
 **[Verification → Program extraction](/docs/verification/program-extraction)**.
 
 Project-wide defaults and per-module overrides live in the `[verify]`
-section of `verum.toml` — see **[reference → verum.toml](/docs/reference/verum-toml#verify-formal-verification)**.
+section of `verum.toml` — see
+**[reference → verum.toml](/docs/reference/verum-toml#verify-formal-verification)**.
 
-## FFI
+## FFI and platform
 
 | Attribute | Targets | Semantics |
 |-----------|---------|-----------|
 | `@extern("C")` | fn, extern block | C linkage |
 | `@extern("C", calling_convention = "X")` | fn | override calling convention |
+| `@export` / `@export("C")` | fn | export symbol for FFI |
+| `@import(from = "lib", name = "sym")` | fn | import external symbol |
+| `@link(name = "lib", kind = static \| dylib)` | module | link an external library |
+| `@calling_convention(C \| stdcall \| ...)` | fn | specify function calling convention |
+| `@no_mangle` | fn, static | preserve symbol name for linking |
+| `@link_name("name")` | fn | override linker symbol name |
+| `@link_section("name")` | fn | place symbol in a named ELF / Mach-O / PE section |
 | `@ownership(transfer_to = "caller" \| "callee")` | ffi item | ownership transfer at boundary |
-| `@ownership(borrow = [...])` | ffi item | params are borrowed, not transferred |
+| `@ownership(borrow = [...])` | ffi item | parameters are borrowed, not transferred |
+| `@console` | `fn main` | Windows PE `/SUBSYSTEM:CONSOLE` (default; ignored on non-Windows) |
+| `@gui` | `fn main` | Windows PE `/SUBSYSTEM:WINDOWS` (no console window; ignored on non-Windows) |
 
-## Target & dispatch
+## Target, dispatch, and concurrency
 
 | Attribute | Targets | Semantics |
 |-----------|---------|-----------|
-| `@device(cpu)` | fn | run on CPU (default, usually implicit) |
-| `@device(gpu)` | fn | route through MLIR GPU pipeline — triggers `VbcToMlirGpuLowering` in Phase 7 |
-| `@kernel` | fn | mark as a GPU kernel (implies `@device(gpu)`) with kernel-launch semantics |
-| `@differentiable` | fn | synthesise a VJP companion in Phase 4a autodiff |
-| `@thread_local` | static | per-thread storage |
-| `@naked` | fn | no prologue / epilogue (assembly trampolines only) |
-| `@intrinsic("name")` | fn | compiler-provided primitive (forward decl) |
+| `@device(cpu)` | fn | run on CPU (default) |
+| `@device(gpu)` | fn | route through GPU lowering |
+| `@kernel` | fn | mark as a GPU kernel with kernel-launch semantics |
+| `@differentiable(wrt = "x, y", mode = ...)` | fn | enable automatic differentiation (experimental) |
+| `@thread_local` | static, const | per-thread storage |
+| `@lock_level(level = N)` | type | declare lock ordering level for deadlock prevention |
+| `@deadlock_detection(enabled = ..., timeout = ...)` | fn, module | enable runtime deadlock detection |
+| `@naked` | fn | omit function prologue and epilogue (assembly trampolines only) |
+| `@interrupt` | fn | mark an interrupt handler |
+| `@intrinsic("name")` | fn | bind declaration to a compiler-provided VBC intrinsic |
 
 ## Optimisation
 
@@ -292,273 +289,268 @@ section of `verum.toml` — see **[reference → verum.toml](/docs/reference/ver
 
 | Attribute | Targets | Semantics |
 |-----------|---------|-----------|
-| `@inline`            | fn | suggest inlining (compiler decides — equivalent to `@inline(suggest)`) |
-| `@inline(always)`    | fn | force inlining at every call site |
-| `@inline(never)`     | fn | forbid inlining (e.g. for cold error paths) |
-| `@inline(release)`   | fn | inline only in release builds; treated as `suggest` in debug builds |
-| `@hot`               | fn | mark as hot path; bias optimisation / layout |
-| `@cold`              | fn | mark as cold path; bias away |
-| `@likely`            | branch | branch-prediction hint — taken-likely |
-| `@unlikely`          | branch | branch-prediction hint — taken-unlikely |
+| `@inline` | fn | suggest inlining (compiler decides — equivalent to `@inline(suggest)`) |
+| `@inline(always)` | fn | force inlining at every call site |
+| `@inline(never)` | fn | forbid inlining (for cold error paths) |
+| `@inline(release)` | fn | inline only in release builds; treated as `suggest` in debug builds |
+| `@hot` | fn, match arm | mark as hot path; bias optimisation / layout (conflicts with `@cold`) |
+| `@cold` | fn, match arm | mark as cold path; bias away (conflicts with `@hot` and `@inline`) |
+| `@likely` | expr, match arm | branch-prediction hint — taken-likely (conflicts with `@unlikely`) |
+| `@unlikely` | expr, match arm | branch-prediction hint — taken-unlikely (conflicts with `@likely`) |
 
 ### Loops & vectorisation
 
 | Attribute | Targets | Semantics |
 |-----------|---------|-----------|
-| `@unroll`             | loop | bare form requests full unrolling — equivalent to `@unroll(full)` |
-| `@unroll(N)`          | loop | unroll exactly `N` iterations |
-| `@unroll(full)`       | loop | fully unroll the loop |
-| `@no_unroll`          | loop | prevent loop unrolling |
-| `@vectorize`          | loop | enable auto-vectorisation (default — equivalent to `@vectorize(auto)`) |
-| `@vectorize(force)`   | loop | force vectorisation; emit a diagnostic if the loop cannot vectorise |
-| `@simd(prefer)`       | loop | try vectorisation, fall back to scalar if it would be unsafe |
-| `@simd(never)` / `@no_vectorize` | loop | disable vectorisation entirely |
-| `@vectorize(width: N)` | loop | optional width hint (e.g. 4, 8, 16); orthogonal to the mode |
-| `@no_alias`           | loop | assert pointers in the loop body don't alias |
-| `@ivdep`              | loop | assert no inter-iteration data dependencies (Intel-style hint) |
-| `@parallel`           | loop | mark for auto-parallelisation |
-| `@reduce(op)`         | loop | declare a reduction operator (`add` / `multiply` / `min` / `max` / `bitand` / `bitor` / `bitxor` / `and` / `or`; the operator form `+` / `*` / `&` / `|` / `^` / `&&` / `||` parses to the same variant) |
-| `@prefetch(read \| write, locality: N)` | expr | cache-prefetch hint; `locality` is 0–3 (0 = streaming / no temporal locality; 3 = high temporal locality) |
+| `@unroll(N)` | loop | unroll loop `N` iterations (conflicts with `@no_unroll`) |
+| `@unroll(full)` | loop | fully unroll the loop |
+| `@no_unroll` | loop | prevent loop unrolling (conflicts with `@unroll`) |
+| `@vectorize` | loop, fn | enable auto-vectorisation (default — equivalent to `@vectorize(auto)`) |
+| `@vectorize(force)` | loop, fn | force vectorisation; emit a diagnostic if the loop cannot vectorise |
+| `@vectorize(width: N)` | loop, fn | optional SIMD width hint (e.g. 4, 8, 16); orthogonal to mode |
+| `@simd` / `@simd(prefer)` / `@simd(never)` | loop, fn | SIMD vectorisation alias for `@vectorize` |
+| `@no_vectorize` | loop, fn | disable vectorisation entirely (conflicts with `@vectorize`) |
+| `@no_alias` | loop, fn, param | assert pointers do not alias |
+| `@ivdep` | loop | assert no inter-iteration data dependencies |
+| `@parallel` | loop | mark for parallel loop execution |
+| `@reduce(op)` | loop | declare a reduction operator (`add`, `multiply`, `min`, `max`, `bitand`, `bitor`, `bitxor`, `and`, `or`, or the corresponding operator tokens) |
+| `@prefetch(access = read \| write, locality = N)` | stmt, expr | cache-prefetch hint; `locality` is 0–3 (0 = streaming; 3 = high temporal locality) |
+| `@assume(expr)` | stmt, expr, fn | supply an optimisation assumption predicate |
 | `@access_pattern(sequential \| random \| streaming)` | field, expr | declare access pattern for layout / prefetch optimisations |
 
 ### Code generation
 
 | Attribute | Targets | Semantics |
 |-----------|---------|-----------|
-| `@optimize(none \| size \| speed \| balanced)` | fn | override the global optimisation level for this function |
-| `@multiversion`         | fn | emit multiple versions for CPU feature dispatch |
+| `@optimize(none \| size \| speed \| balanced)` | fn, module | override the optimisation level |
+| `@multiversion` | fn | emit multiple versions for CPU feature dispatch |
 | `@cpu_dispatch(features)` | fn | per-target-feature dispatch table |
-| `@target_cpu("name")`   | fn, module | force a specific target CPU (e.g. `"znver3"`, `"apple-m1"`) |
-| `@target_feature("+f1,-f2")` | fn | enable / disable specific CPU features |
-| `@black_box`            | fn, expr | optimisation barrier — prevents constant folding through the value |
-| `@const_eval` / `@const_fold` / `@const_prop` | fn | force compile-time evaluation / fold-with-optimisation / aggressive propagation respectively |
+| `@target_cpu("name")` | fn, module | target a specific CPU (e.g. `"native"`, `"znver3"`, `"apple-m1"`) |
+| `@target_feature("+f1,-f2")` | fn | enable or disable specific CPU features |
+| `@black_box` | expr | optimisation barrier preventing constant folding through a benchmark value |
+| `@optimize_barrier` | stmt | prevent compiler reordering across a statement |
+| `@const_eval` / `@const_fold` / `@const_prop` | fn | force compile-time evaluation / folding / propagation |
 | `@deterministic_fp` / `@deterministic_fp(strict)` | fn | bit-for-bit reproducible floating-point semantics — see [Safety](#safety) |
 
 ### LTO & linkage
 
 | Attribute | Targets | Semantics |
 |-----------|---------|-----------|
-| `@no_lto`              | fn, module | exclude from link-time optimisation |
-| `@lto(always)`         | fn, module | force LTO even in debug builds |
-| `@lto(thin)`           | fn, module | use Thin LTO for this unit |
-| `@visibility(hidden \| default \| protected)` | fn, static | symbol visibility |
-| `@linkage(external \| internal \| private \| weak \| linkonce \| linkonce_odr \| common \| available_externally)` | fn, static | fine-grained linkage. `weak` / `linkonce*` / `common` admit multiple definitions (linker-merged); the others require a single definition. |
-| `@weak`                | fn, static | shorthand for `@linkage(weak)` |
-| `@naked`               | fn | emit no prologue / epilogue (assembly-level control) |
-| `@used`                | fn, static | retain the symbol even if appears unreferenced |
-| `@no_return`           | fn | function never returns (panics / aborts / loops forever) |
-| `@link_section("name")` | fn, static | place into a named ELF / Mach-O / PE section |
-| `@no_mangle`           | fn, static | disable name mangling |
-| `@link_name("name")`   | fn, static | override the linker name |
+| `@no_lto` | fn, module | exclude from link-time optimisation |
+| `@lto(always)` | fn, module | force LTO even in debug builds |
+| `@lto(thin)` | fn, module | use Thin LTO for this unit |
+| `@visibility(hidden \| default \| protected)` | fn | symbol visibility |
+| `@linkage(external \| internal \| private \| weak \| linkonce \| linkonce_odr \| common \| available_externally)` | fn | fine-grained linkage (`weak` / `linkonce*` / `common` merge duplicates) |
+| `@weak` | fn | shorthand for `@linkage(weak)` |
+| `@noreturn` | fn | function never returns (panics, aborts, or loops forever) |
+| `@section("name")` | fn | place symbol in a named linker section |
 
-### PGO (profile-guided optimisation)
+### PGO (profile-guided optimisation) and module control
 
 | Attribute | Targets | Semantics |
 |-----------|---------|-----------|
-| `@profile`                   | fn | mark for profiling (instrumentation pass collects counts) |
-| `@profile("name")`           | fn | profile under a named bucket (segregate hot / cold reports) |
-| `@frequency(N)`              | fn | hand-supplied expected calls per second; the optimiser treats this as an oracle when no PGO data is available |
-| `@branch_probability(P)`     | branch | hand-supplied branch-taken probability (`0.0`–`1.0`) |
-
-### Memory layout
-
-| Attribute | Targets | Semantics |
-|-----------|---------|-----------|
-| `@align(N)`            | type, field | force alignment to `N` bytes |
-| `@bit_offset(N)` / `@bits(N)` | bitfield | bit-level placement / width |
-| `@endian(little \| big)` | type, field | byte-order for serialisation |
-| `@section(idx)`        | static | place in a non-default linker section index |
-| `@register_block` / `@register_offset(N)` | type | memory-mapped I/O layout |
-| `@bitfield`            | type | declare a packed bitfield record |
+| `@profile(application \| systems \| research)` | module | declare the module's language profile |
+| `@feature(enable: ["..."])` | module | enable opt-in language features for the module |
+| `@no_implicit_prelude` | module | disable implicit prelude imports |
+| `@frequency(N)` | fn | hand-supplied expected calls per second when no PGO data is available |
+| `@branch_probability(P)` | expr, match arm | hand-supplied branch-taken probability (`0.0`–`1.0`) |
 
 ### Tier discipline
 
 | Attribute | Targets | Semantics |
 |-----------|---------|-----------|
-| `@vbc_direct_lowering` | fn (intrinsic) | Intrinsic function lowers directly to a VBC opcode without a regular call frame. Used on time / CPU / sleep primitives in `core/intrinsics/runtime/`; users should not hand-apply this attribute. |
-| `@llvm_only`           | fn | function cannot run in the VBC interpreter (Tier 0). The compiler rejects `--tier=interpret` runs that reach this function. |
-| `@requires_runtime`    | fn | declares a specific runtime feature dependency (e.g. async runtime, GPU dispatch); failure to provide produces a typed link-time diagnostic. |
+| `@llvm_only` / `@llvm_only(reason = "...")` | fn | function cannot run in the Tier 0 VBC interpreter; `--tier=interpret` rejects calls reaching it |
+| `@vbc_direct_lowering` | fn (intrinsic) | unregistered internal marker (not a user-facing attribute; emits `W0400` in source) |
+| `@requires_runtime` | fn | unregistered planned marker (emits `W0400` in source) |
 
 ## Testing
 
 | Attribute | Targets | Semantics |
 |-----------|---------|-----------|
 | `@test` | fn (no args) | register as a unit test; passes iff it returns without panicking |
-| `@property` | fn (typed params) | property-based test — harness feeds N random inputs per invocation (default 100) and performs integrated shrinking on failure. See **[Tooling → Property testing](/docs/tooling/property-testing)**. |
+| `@property` | fn (typed params) | property-based test — harness feeds random inputs (default 100) and shrinks on failure. See **[Tooling → Property testing](/docs/tooling/property-testing)**. |
 | `@property(runs = N)` | fn | override per-property iteration count (positive integer). |
-| `@property(seed = 0x…)` | fn | pin a single deterministic seed — useful for CI and reproducing a specific failure. |
-| `@test_case(args…)` | fn (positional params) | parametrise a test. Repeating the attribute expands the function into `fn_name[0]`, `fn_name[1]`, … Each case runs as a separate test entry. Args accept `Int`, `Bool`, `Text`, `Float` literals (and negated forms). |
-| `@ignore` / `@ignored` | fn | skip in normal runs. Surfaces in `--format pretty` with `… ignored`. Re-enable with `--include-ignored` (all) or `--ignored` (only ignored). |
-| `@bench` | fn | register as a benchmark — see **[Tooling → Benchmarking](/docs/tooling/testing#benchmarking)** for the harness flags (`--warm-up-time`, `--measurement-time`, baselines, etc.). |
-| `@bench(group)` | fn | associate the bench with a named group (shown in the report and preserved in JSON/CSV output). |
-| `@fuzz` | fn | register as a fuzz target (VCS fuzz infra — distinct from PBT). |
-
+| `@property(seed = 0x…)` | fn | pin a single deterministic seed for CI or reproduction. |
+| `@test_case(args…)` | fn (positional params) | parametrise a test. Repeating the attribute expands into separate test cases accepting `Int`, `Bool`, `Text`, and `Float` literals. |
+| `@ignore` / `@ignore("reason")` | fn | skip in normal runs; re-enable with `--include-ignored` or `--ignored`. |
+| `@should_panic` / `@should_panic(expected = "...")` | fn | test passes only if it panics (optionally matching the message substring). |
+| `@bench` / `@bench(group)` | fn | register as a benchmark — see **[Tooling → Benchmarking](/docs/tooling/testing#benchmarking)**. |
+| `@fuzz` | fn | VCS fuzz-harness marker (unregistered in the parser validator; emits `W0400`). |
 
 ## Conditional compilation
 
 | Attribute | Targets | Semantics |
 |-----------|---------|-----------|
-| `@cfg(feature = "X")` | any | include if feature X is enabled |
-| `@cfg(target_os = "X")` | any | OS guard |
-| `@cfg(target_arch = "X")` | any | architecture guard |
-| `@cfg(debug_assertions)` | any | debug-only |
-| `@cfg(not(X))`, `@cfg(any(...))`, `@cfg(all(...))` | any | compose |
+| `@cfg(feature = "X")` | any | include if feature `X` is enabled |
+| `@cfg(target_os = "X")` | any | target OS guard (`"linux"`, `"macos"`, `"windows"`, …) |
+| `@cfg(target_arch = "X")` | any | target architecture guard (`"x86_64"`, `"aarch64"`, …) |
+| `@cfg(debug_assertions)` / `@cfg(debug)` / `@cfg(test)` | any | debug or test build guard |
+| `@cfg(not(X))`, `@cfg(any(...))`, `@cfg(all(...))` | any | boolean predicate combinators |
 
-## Parameters & fields
-
-| Attribute | Targets | Semantics |
-|-----------|---------|-----------|
-| `@unused` | param | silence unused-param warnings |
-| `@must_use` | fn, type, field | warn if result is discarded |
-| `@validate(min = X, max = Y)` | field | derive a refinement |
-| `@validate(matches = rx#"...")` | field | regex validation |
-| `@serialize(rename = "...", skip, skip_if_null)` | field | serialisation control |
-| `@deserialize(default, alias = "...")` | field | deserialisation control |
-
-## Meta
+## Parameters, serialization, and validation
 
 | Attribute | Targets | Semantics |
 |-----------|---------|-----------|
-| `@const expr` | expr | force compile-time evaluation |
-| `@meta_macro` | meta fn | expose as a callable `@name(...)` macro |
-| `@tactic` | meta fn | expose as a proof tactic |
-| `@llvm_only` | fn | cannot run in VBC interpreter |
-| `@requires_runtime` | fn | needs a specific runtime feature |
+| `@unused` | param, field, item | silence unused warnings |
+| `@must_use` | fn, type, param | warn if result is discarded |
+| `@validate(min_length = N, max_length = N, min = X, max = Y)` | type, field | validation constraints |
+| `@range(min = X, max = Y)` | field | numeric range constraint |
+| `@length(min = N, max = N, exact = N)` | field | text or collection length constraint |
+| `@pattern("regex")` | field | regular-expression constraint |
+| `@custom(validator_path)` | type, field | custom validator function |
+| `@serialize(rename = "...", as = ..., with = path)` | type, field, variant | customize serialization |
+| `@deserialize(rename = "...", default = ..., with = path)` | type, field | customize deserialization |
+| `@skip_serialize` | field | exclude field from serialization |
+| `@skip_deserialize` | field | exclude field from deserialization |
+| `@rename(name = "...")` | field, variant | alternative serialized name |
+| `@flatten` | field | inline nested fields during serialization |
+| `@default` / `@default(expr)` | field, variant | default value when missing during deserialization |
+| `@flag("-x")` / `@positional` | field | `ShellRender` command-line argument markers |
+
+## Meta-system registration
+
+| Attribute | Targets | Semantics |
+|-----------|---------|-----------|
+| `@derive_macro("Name")` | `meta fn` | register a custom derive macro handler |
+| `@tagged_literal("tag")` | `meta fn` | register a compile-time tagged literal handler (`tag#"..."`) |
+| `@interpolation_handler("name")` | `meta fn` | register a safe string interpolation handler (`name"..."`) |
+| `@const_eval` | fn | force compile-time evaluation |
+| `@llvm_only` | fn | cannot run in the VBC interpreter |
 
 ## Documentation
 
 | Attribute | Targets | Semantics |
 |-----------|---------|-----------|
-| `@doc("...")` | any | documentation comment |
-| `@doc(hidden)` | any | exclude from generated docs |
-| `@deprecated(since = "...", note = "...")` | any | mark deprecated |
+| `@doc("...")` | any (repeatable) | documentation comment (`///` desugars to `@doc`) |
+| `@deprecated(since = "...", use = "...", reason = "...")` | any | mark item as deprecated |
+| `@experimental` | any | mark API as experimental / unstable |
+| `@todo` / `@todo("...")` | any (repeatable) | mark incomplete implementation |
 
-## Miscellaneous
+## Protocols and miscellaneous
 
 | Attribute | Targets | Semantics |
 |-----------|---------|-----------|
-| `@std` | any | standard library marker |
-| `@internal` | any | internal-only (ignored by `verum doc`) |
-| `@specialize` | impl | specialisation instance |
-| `@universe_poly` | fn, type | enable universe polymorphism |
-| `@cap(name = "X", domain = "Y")` | fn | Unsupported as a built-in authorization annotation; see [capability limitations](/docs/stdlib/security/capabilities). |
+| `@std` / `@std(Group)` | fn, type | automatic standard context provisioning |
+| `@specialize` / `@specialize(negative = ..., rank = N)` | impl | protocol implementation specialization |
+| `@marker` | protocol | mark protocol as a marker protocol (no methods) |
+| `@auto` | protocol | auto-implement protocol for qualifying types |
+| `@sealed` | protocol, type | prevent external implementations or extensions |
+| `@prototype` | fn, module | enable relaxed type inference for rapid prototyping |
+| `@internal` | any | internal-only (excluded from generated docs) |
+| `@universe_poly` | fn, type | mark declaration as universe-polymorphic |
+| `@sync_cleanup` | type | synchronous cleanup semantics |
+| `@cap(name = "X", domain = "Y")` | fn | unregistered / unsupported as a built-in authorization annotation; see [capability limitations](/docs/stdlib/security/capabilities). |
 
 ## Lint suppression / promotion
 
-In-source severity overrides for `verum lint`. The first arg is the
-**string-literal** rule name (kebab-case, matches `[lint.severity]`
-keys exactly); `reason = "..."` is optional today but recommended.
+In-source severity overrides for `verum lint`. The first argument is the
+rule name (matching `[lint.severity]` keys); `reason = "..."` is optional
+and recommended.
 
 | Attribute | Targets | Semantics |
 |-----------|---------|-----------|
-| `@allow("rule", reason = "...")` | fn, type, theorem/lemma/corollary, axiom, module-level | suppress diagnostics of the named rule for everything inside the item's source span |
-| `@deny("rule")` | same | force the rule to **error** for everything inside the item's span |
-| `@warn("rule")` | same | force the rule to **warning** |
+| `@allow("rule", reason = "...")` | any (repeatable) | suppress diagnostics of the named rule within the item's span |
+| `@deny("rule")` | any (repeatable) | force the named rule to **error** within the item's span |
+| `@warn("rule")` | any (repeatable) | force the named rule to **warning** |
 
 Examples:
 
 ```verum
 @allow("redundant-refinement", reason = "kept for documentation")
-type Always is Int{ true };
+type Always is Int{ self >= 0 || self < 0 };
 
 @deny("todo-in-code")
-public fn release_critical() { … }
+public fn release_critical() { ... }
 
 @warn("deprecated-syntax")
-fn experimental() { … }
+fn experimental() { ... }
 ```
 
 Most-specific (smallest source-span) suppression wins on overlap;
 in-source attributes always beat `[lint.severity]` and CLI flags.
 See **[Reference → Lint configuration → precedence stack](/docs/reference/lint-configuration#precedence-stack)**.
 
-## Diakrisis Part B advisory attributes
+## Diakrisis advisory attributes
 
-These attributes annotate functions / theorems / types along Diakrisis
-foundational axes. They are *advisory* — the compiler does not
-dispatch on them; they are validated by meta-fns in
-`core/meta/diakrisis_attrs.vr` and surfaced to downstream tooling
-(audit, IDE, future verification ladders) without grammar bloat.
+These attributes annotate functions, theorems, and types along Diakrisis
+foundational axes. They are *advisory* — the compiler accepts them without
+hard-coded dispatch, and semantic parsing lives in `core/meta/diakrisis_attrs.vr`
+so downstream tooling (audit, IDE, verification ladders) can inspect them.
+
+Note that `@effect(<kind>)` here is a Diakrisis advisory classifier — it is
+separate from Verum's inferred **computational properties** (`Pure`, `IO`,
+`Async`, `Fallible`, `Mutates`) and runtime **contexts** (`using [...]`).
 
 | Attribute | Targets | Semantics |
 |-----------|---------|-----------|
-| `@effect(<kind>)` | fn, theorem | computational-effect classifier. Kinds: `pure` \| `io` \| `state` \| `async` \| `exception` (alias `exn`) \| `nondet` (alias `non_det`) \| `quantum`. |
-| `@infinity_category(<level>)` | type | (∞,∞)-categorical level. Level: integer \| `omega` \| `omega_omega`. |
-| `@autopoietic(epsilon = <str>, depth = <int>)` | fn | ε-fixpoint coordinate + finite-depth approximation budget (Theorem 141.T). |
+| `@effect(<kind>)` | fn, theorem | Diakrisis advisory classifier. Kinds: `pure` \| `io` \| `state` \| `async` \| `exception` (alias `exn`) \| `nondet` (alias `non_det`) \| `quantum`. |
+| `@infinity_category(<level>)` | type | (∞,∞)-categorical level: integer \| `omega` \| `omega_omega`. |
+| `@autopoietic(epsilon = <str>, depth = <int>)` | fn | ε-fixpoint coordinate + finite-depth approximation budget. |
 | `@ludic_design` | type, value | marks a value as a ludics design (lazy-evaluated proof tree). |
-| `@cut_elimination[(bound = <int>)]` | fn, theorem | cut-elimination step bound. Default 1000. |
+| `@cut_elimination` / `@cut_elimination(bound = <int>)` | fn, theorem | cut-elimination step bound (default 1000). |
 
 Examples:
 
 ```verum
-// Function classified as performing IO.
 @effect(io)
 public fn read_config() -> Result<Config, Error> { ... }
 
-// (∞, 1)-category type marker (Lurie HTT level).
 @infinity_category(omega)
 public type Topos is { ... };
 
-// Autopoietic recursive computation with depth-32 cutoff.
 @autopoietic(epsilon = "ε_construct", depth = 32)
 public fn fold_autonomy(seed: Genome) -> Organism { ... }
 
-// Ludics proof design with default cut-elimination bound (1000).
 @ludic_design
 @cut_elimination
 public theorem cut_admissible() -> Bool { ... }
 
-// Explicit lower bound for budget-tight CI.
 @cut_elimination(bound = 100)
 public theorem fast_cut() -> Bool { ... }
 ```
-
-**Architectural note**: these attributes are advisory markers, not
-compiler-dispatch primitives. They live in the meta-system per the
-principle *typed-attrs are reserved for compiler-internal dispatch*.
-Validation lives in the meta-fns `parse_effect_attr`,
-`parse_infinity_category`, `parse_autopoietic`, `parse_ludic_design`,
-`parse_cut_elimination` (all in `core/meta/diakrisis_attrs.vr`).
 
 ### Reading advisory attributes
 
 Read the name and source span through `Attribute.name()` and `Attribute.span()`.
 `first_arg()` and `get_arg(index)` borrow arguments in source order. A missing
-argument, a negative index or an index past the end returns `Maybe.None`.
+argument, a negative index, or an index past the end returns `Maybe.None`.
 `AttributeArg.is_named()` distinguishes named arguments from positional ones.
-`has_name(name)`, `as_ident()`, `as_string()` and `as_int()` check the
-argument's actual name and value kind.
+`has_name(name)`, `as_ident()`, `as_string()`, and `as_int()` check the
+argument's name and value kind.
 
 `get_named_arg(name)` borrows the first matching argument. `named_args()` and
-`positional_args()` each retain the order of the matching entries, including
-duplicates. `as_key_values()` returns owned names and borrowed values. To keep
-complete key-value pairs after the attribute goes out of scope, consume it with
-`into_key_values()`. Both operations preserve duplicate names and omit
+`positional_args()` retain source order, including duplicates. `as_key_values()`
+returns owned names and borrowed values; `into_key_values()` consumes the
+attribute to yield owned key-value pairs. Both preserve duplicate names and omit
 positional entries.
 
-`as_ident_list()` copies the identifier values of positional and named arguments, in source order. Repeated identifiers keep their positions. String literals and numbers are skipped. The returned names remain available after the attribute goes out of scope.
+`as_ident_list()` copies identifier values from positional and named arguments
+in source order, skipping string literals and numbers.
 
-The advisory parsers retain the supplied source span. For example, an identifier
-`ExN` passed to `parse_effect_attr` yields the canonical kind
-`DiakrisisEffectKind.Exception`. A string literal with the same spelling yields
-`Maybe.None`. Read the validated value with `kind()`, `level()`, `epsilon()` and
-`depth()`, or `bound()`, depending on the attribute.
+The advisory parsers in `core.meta.diakrisis_attrs` (`parse_effect_attr`,
+`parse_infinity_category`, `parse_autopoietic`, `parse_ludic_design`,
+`parse_cut_elimination`) retain the supplied source span. For example, an
+identifier `ExN` passed to `parse_effect_attr` yields
+`DiakrisisEffectKind.Exception`, while a string literal with the same spelling
+yields `Maybe.None`. Read validated values with `kind()`, `level()`,
+`epsilon()` and `depth()`, or `bound()`.
 
 ## Custom attributes
 
-User-defined via `@meta_macro` (see
-**[Language → metaprogramming](/docs/language/meta/overview)**).
-
-The Diakrisis Part B advisory attributes above are themselves
-implemented through this same meta-macro infrastructure — users can
-add their own classifiers in sibling meta-modules without modifying
-the compiler.
+User-defined compile-time handlers are written with `meta fn` and registered
+with `@derive_macro("Name")`, `@tagged_literal("tag")`, or
+`@interpolation_handler("name")` (see
+**[Language → metaprogramming](/docs/language/meta/overview)**). Advisory
+classifiers can also be parsed directly from `Attribute` values using
+`core.meta.attribute`, just as `core.meta.diakrisis_attrs` does.
 
 ## See also
 
 - **[Language → attributes](/docs/language/attributes)** — usage-level
   guide.
 - **[Language → metaprogramming](/docs/language/meta/overview)** —
-  writing your own.
+  writing meta functions and handlers.
+- **[Reference → meta functions](/docs/reference/meta-functions)** —
+  expression-position `@name(...)` functions.
 - **[Reference → grammar](/docs/reference/grammar-ebnf#2-2-visibility-and-attributes)** —
-  full attribute classification (compiler-internal vs meta-system).
+  attribute grammar productions.

@@ -1,78 +1,70 @@
 ---
 sidebar_position: 5
 title: Multi-Stage Quoting
-description: Running meta functions that produce meta functions — cross-stage references, `lift`, and the `$$` escape.
+description: N-level staged metaprogramming in Verum — `meta(N)`, `quote(M)`, cross-stage `lift`, `$(stage N){ ... }`, and `$$` escapes.
 ---
 
 # Multi-stage quoting
 
-In ordinary meta programming, a `meta fn` at **stage 1** produces
-code that runs at **stage 0** (the program proper). That is enough
-for derives, simple DSLs, and most compile-time code generation.
-Sometimes it is not enough.
+In single-stage metaprogramming, a `meta fn` runs at **stage 1** and produces
+code for **stage 0** (runtime). Verum generalises this to **N-stage quoting**:
+a stage-2 function generates stage-1 meta functions, a stage-3 function
+generates stage-2 functions, and so on.
 
-Verum supports **N-stage quoting** — a meta function can itself
-produce a meta function, which produces another, and so on. Each
-additional stage opens new ways to factor compile-time work, but it
-also adds conceptual complexity. This page is about when you need
-more than one stage, how to manage the extra bookkeeping, and how
-the compiler tracks references that cross stage boundaries.
+## Stages and stage arithmetic
 
-## Stages at a glance
+| Stage | Syntax | Generates |
+|:-----:|--------|-----------|
+| 0 | `fn` (runtime) | Executes at runtime |
+| 1 | `meta fn` / `meta(1) fn` | `quote { ... }` or `quote(0) { ... }` → stage-0 code |
+| 2 | `meta(2) fn` | `quote { ... }` or `quote(1) { ... }` → stage-1 `meta fn` code |
+| 3 | `meta(3) fn` | `quote { ... }` or `quote(2) { ... }` → stage-2 `meta(2) fn` code |
 
-| Stage | What runs where                                                  |
-|:-----:|------------------------------------------------------------------|
-| 0     | Runtime — the program the user executes                          |
-| 1     | Compile time — meta functions, derive expansions, attribute macros |
-| 2     | Meta-meta — a meta function that generates a meta function        |
-| 3     | Meta-meta-meta — rarely needed; reserved for extension-writing    |
+The fundamental stage-coherence invariant (`grammar/verum.ebnf` `meta_modifier`
+and `quote_expr`, enforced by error code **`M405`**):
 
-An ordinary `meta fn` is at stage 1. Its body can contain
-`quote { ... }` blocks that target stage 0. When the meta function
-returns, the returned `TokenStream` is spliced into stage-0 code.
+> Inside a function at stage `N`, bare `quote { ... }` targets stage `N - 1`.
+> An explicit `quote(M) { ... }` **must satisfy `M < N`**.
 
-A `meta(2) fn` is at stage 2. Its body can contain `quote(2) { ... }`
-blocks that target stage 1. Inside a stage-2 quote you can nest a
-stage-1 quote — that is how you build a meta function that builds a
-meta function.
+Writing `quote(2) { ... }` directly inside a `meta(2) fn` is a stage error
+(`M405: Quote stage 2 >= current stage 2`); a stage-2 function quotes
+**stage-1** code with `quote(1) { ... }` (or bare `quote { ... }`), and inside
+that generated stage-1 `meta fn`, `quote(0) { ... }` (or bare `quote { ... }`)
+quotes **stage-0** code.
 
 ## When multi-stage is worth it
 
-Most metaprogramming tasks need exactly one stage. Reach for
-`meta(2)` only when you have a genuine two-level code-generation
-need:
+Most compile-time code needs only stage 1. Reach for `meta(2)` when you have a
+genuine two-level generation problem:
 
-- **Macro-generating libraries** — a library that exports a
-  `@declare_codec<Proto>()` meta fn, where the user wants to define
-  their own `@derive(Codec)`-style macro specialised to that proto.
-- **Staged evaluation for performance** — produce a specialised
-  meta fn at compile time that itself elaborates further at a later
-  build stage (common in ML frameworks: shape-specialise kernels
-  now, fuse passes later).
-- **Proof scripts that produce tactics** — a `meta(2) fn` generates
-  a tactic combinator that the proof engine will run at stage 1
-  against a specific goal.
+- **Macro-generating libraries** — a library generates specialised stage-1
+  derives or codecs tailored to a user-provided schema or protocol.
+- **Staged specialisation** — stage 2 emits a stage-1 generator specialised to
+  fixed dimensions or layouts, which stage 1 then expands into runtime kernels.
+- **Tactic generators** — stage 2 produces reusable stage-1 proof tactics.
 
-If you cannot point at one of these needs, you probably want a
-one-stage `meta fn`. Multi-stage quoting has a real cognitive cost.
-
-## Declaring a multi-stage function
+## Declaring a stage-2 function
 
 ```verum
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.{TypeInfo, AstAccess, Hygiene};
+
 meta(2) fn generator_for<T>() -> TokenStream
     using [TypeInfo, AstAccess]
 {
     let name = TypeInfo.name_of<T>();
+    let fn_ident = Token.ident(f"make_{TypeInfo.simple_name_of<T>().to_lower()}");
+    let ty_ident = Token.ident(name);
 
-    quote(2) {
-        // This is stage 2, producing stage 1.
+    // Stage 2 generates Stage 1 code with quote(1) (or bare quote):
+    quote(1) {
         meta fn inner() -> TokenStream
             using [TypeInfo, Hygiene]
         {
-            // This is stage 1, producing stage 0.
-            quote {
-                fn make_${lift(name)}() -> ${lift(name)} {
-                    ${lift(name)} { ... }
+            // Stage 1 generates Stage 0 runtime code with quote(0) (or bare quote):
+            quote(0) {
+                fn $$fn_ident() -> $$ty_ident {
+                    $$ty_ident.default()
                 }
             }
         }
@@ -80,138 +72,134 @@ meta(2) fn generator_for<T>() -> TokenStream
 }
 ```
 
-Reading from the outside in:
+Reading outside-in:
 
-1. `meta(2) fn generator_for<T>` runs at compile time.
-2. It returns a `quote(2)` — tokens that, when spliced, become a
-   `meta fn` (stage 1).
-3. That `meta fn`, when called at compile time, returns a quote
-   that, when spliced, becomes a stage-0 function.
+1. `meta(2) fn generator_for<T>` runs at stage 2.
+2. `quote(1) { ... }` lowers the stage from 2 to 1, producing the tokens of a
+   stage-1 `meta fn inner()`.
+3. Inside `inner()`, `quote(0) { ... }` lowers the stage from 1 to 0, producing
+   a runtime function.
 
 ## Cross-stage references
 
-The interesting bookkeeping is how a value bound at stage N becomes
-available inside a stage-(N − 1) quote. The rule:
+A binding created at stage `N` is **not implicitly visible** inside a quoted
+block targeting stage `N - 1` or lower; you must cross the stage boundary
+explicitly. Three mechanisms handle this:
 
-> A stage-N binding is **invisible** inside a stage-(N − 1) quote
-> unless you explicitly transport it across the stage boundary.
+### `lift(expr)` — lift a value into tokens
 
-Two operations transport values across stages:
-
-### `lift(value)` — value-into-tokens
-
-`lift` converts a compile-time value into a literal token. The
-value must implement `Quotable`.
+`lift(expr)` evaluates `expr` at the current stage and embeds its value as a
+token literal into the quoted output (syntactic sugar for
+`$(stage current){ expr }`):
 
 ```verum
 meta fn staged() -> TokenStream {
-    let x = compute_at_compile_time();   // stage-1 binding
-    quote {
-        let y = ${lift(x)};              // the value of x is baked in
-                                         //   as a stage-0 literal
+    let x: Int = 6 * 7;          // stage-1 binding
+    quote(0) {
+        let y: Int = lift(x);    // baked as literal 42 in stage-0 code
     }
 }
 ```
 
-`${lift(x)}` and `${x}` are equivalent for most types; `lift` makes
-the crossing explicit. Prefer `lift` in multi-stage code to make
-the boundary legible.
+### `$(stage N){ expr }` — explicit stage escape
 
-### `$(stage N){ expr }` — cross-stage evaluation splice
-
-The general form. `$(stage N){ expr }` evaluates `expr` at stage N
-and splices the result into the enclosing quote. Shorthand: `${expr}`
-when the stage is unambiguous (usually the next stage up).
+Evaluates `expr` at stage `N` and splices the result into the enclosing quote:
 
 ```verum
-meta(2) fn outer() -> TokenStream {
-    let fields = compute_fields();   // stage-2 binding
+mount core.meta.token.{Token, TokenStream};
 
-    quote(2) {
+meta(2) fn outer(names: List<Text>) -> TokenStream {
+    quote(1) {
         meta fn generated() -> TokenStream {
-            let f_list = $(stage 2){ lift(fields) };
-                                     // evaluates at stage 2,
-                                     // splices the literal f_list
-                                     // into the stage-1 meta body
-            quote {
-                $[for f in f_list { ${f.to_tokens()} }]
+            let items: List<Text> = $(stage 2){ lift(names) };
+            quote(0) {
+                $[for item in items {
+                    print(${lift(item)});
+                }]
             }
         }
     }
 }
 ```
 
-### `$$var` — raw tokens across one stage boundary
+### Multi-stage splice depth (`$`, `$$`, `$$$`)
 
-When you want to splice a **token tree** (not a value) from an
-outer stage into an inner quote, `$$var` performs one stage
-unescape. Every additional `$` strips one stage.
+The number of leading `$` characters selects how many quote levels up a splice
+reads:
+
+- `$var` — splice from the enclosing quote's producer (stage `N - 1` inside a
+  stage-`N` generator, or stage 1 inside a stage-0 quote).
+- `$$var` — splice from one quote level further out (stage 2 into a stage-0
+  quote nested inside a stage-1 quote).
+- `$$$var` — splice from two levels further out (stage 3 into stage 0).
+
+The same rule applies to expression splices (`${expr}`, `$${expr}`) and
+repetitions (`$[for ...]`, `$$[for ...]`).
 
 ```verum
+mount core.meta.token.TokenStream;
+
 meta(2) fn replicate(body: TokenStream) -> TokenStream {
-    quote(2) {
+    quote(1) {
         meta fn inner() -> TokenStream {
-            quote {
-                $$body          // these tokens come from stage 2,
-                                //   verbatim, into stage 0
+            quote(0) {
+                $$body   // spliced verbatim from stage 2 into stage 0
             }
         }
     }
 }
 ```
 
-A common mistake is writing `$body` inside a doubly nested quote
-expecting tokens — you will get an error because `$body` is looking
-for a stage-1 binding, not a stage-2 one.
+Writing `$body` in the inner `quote(0)` would look for a stage-1 binding named
+`body` instead of the stage-2 parameter.
 
 ## Stage mismatch errors
 
-The compiler tracks the stage of every binding and every splice.
-Mismatches are raised as a `MacroError` with a diagnostic that
-identifies the bindings on both sides. The common shapes:
+The compiler tracks the stage of every function, quote, and binding, raising
+structured `M`-series errors and `W10xx` lint warnings on violations:
 
-| Error                                                | Fix                                          |
-|------------------------------------------------------|----------------------------------------------|
-| Referring to a stage-2 value as `${x}` from stage 0  | Use `${lift(x)}` or `$(stage 2){ x }`        |
-| Splicing stage-1 tokens with `$x` into stage 0       | Use `$$x` or compute at stage 1 then `lift`  |
-| Calling `TypeInfo.…` at stage 0 from inside a quote  | Move the call outside the `quote { ... }`     |
-| Using `$expr` where `expr` is not `Quotable`         | Implement `Quotable` for the type, or `lift` |
+| Code | Cause | Fix |
+|------|-------|-----|
+| `M006` | Invalid stage level in `meta(N)` or `quote(M)` | Use a valid non-negative integer stage level |
+| `M007` | Stage coherence violation | Keep cross-stage calls ordered from higher stage to lower stage |
+| `M405` | `QuoteStageError`: `quote(target)` has `target >= current` | Ensure `target < current` (e.g. `quote(1)` inside `meta(2) fn`) |
+| `M406` | `LiftTypeMismatch`: value cannot be lifted to tokens | Extract a liftable representation (primitive, `Text`, `TokenStream`, `List`) before calling `lift(...)` |
+| `W1000` / `W1001` / `W1002` | Stage lint: quote stage mismatch, unused stage, or stage downgrade | Align stage annotations with actual quote nesting |
 
 ## `lift` limits
 
-Not every value can be lifted. The compiler requires a `Quotable`
-implementation — which exists for all built-in literal types,
-`TokenStream`, `Ident`, and any `List<T: Quotable>` — but not for
-things that have no canonical token form. You cannot `lift`:
+Values with a canonical compile-time token representation can be lifted
+(primitives such as `Int`, `Float`, `Bool`, `Char`, `Text`, `TokenStream`,
+`Token`, and `List` of liftable values). Values without a source
+representation cannot be lifted and fail with **`M406`**:
 
-- A function pointer or closure (no source form).
-- A `&T` or `&checked T` (a reference has no compile-time value).
-- An opaque handle (file descriptor, mutex, etc.).
+- Function pointers or closures.
+- References (`&T`, `&checked T`, `&unsafe T`).
+- Opaque runtime handles (sockets, file descriptors, mutexes).
 
-Failed lifts surface as a `MacroError` pointing at the offending
-`lift(...)` call and naming the type that lacks a `Quotable`
-implementation. The fix is almost always to extract the relevant
-serialisable information before lifting — for example, lift the
-numeric ID of a type, not the type itself.
+Extract serialisable metadata (names, counts, primitive constants) before
+calling `lift(...)`.
 
 ## Staging and hygiene
 
-Each stage has its own hygiene context. An identifier introduced in
-a stage-1 quote is invisible from stage 0 unless explicitly
-transported by splicing it at the stage-crossing point.
+Each stage maintains its own hygiene scope set. Use
+`Hygiene.stage_unique_ident(base)` (or `StageInfo.stage_unique_ident(base)`)
+when generating identifiers that must remain distinct across nested stages:
 
 ```verum
-meta(2) fn cross_hygiene() -> TokenStream {
-    let outer_name = Hygiene.gensym("outer");
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.Hygiene;
 
-    quote(2) {
+meta(2) fn cross_hygiene() -> TokenStream using [Hygiene] {
+    let outer_name = Token.ident(Hygiene.stage_unique_ident("outer"));
+
+    quote(1) {
         meta fn inner() -> TokenStream using [Hygiene] {
-            let inner_name = Hygiene.gensym("inner");
-            quote {
-                let ${lift(outer_name)} = 1;   // outer stage-2
-                let $inner_name = 2;           // inner stage-1
-                // ${outer_name} and $inner_name
-                // are two distinct bindings, guaranteed.
+            let inner_name = Token.ident(Hygiene.stage_unique_ident("inner"));
+            quote(0) {
+                let $$outer_name = 1;  // distinct stage-2 generated binding
+                let $inner_name = 2;   // distinct stage-1 generated binding
+                $$outer_name + $inner_name
             }
         }
     }
@@ -220,93 +208,64 @@ meta(2) fn cross_hygiene() -> TokenStream {
 
 ## Debugging multi-stage code
 
-Staging bugs are notoriously opaque; the compiler gives you three
-tools:
+1. **`StageInfo` context (`core.meta.contexts.StageInfo`)** — query stage state
+   directly inside a `meta fn` and log it via `CompileDiag.emit_note(...)`:
+   - `StageInfo.current_stage() -> UInt32`
+   - `StageInfo.quote_target_stage() -> UInt32`
+   - `StageInfo.max_stage() -> UInt32`
+   - `StageInfo.quote_depth() -> UInt32`
+   - `StageInfo.is_valid_transition(from, to) -> Bool`
+   - `StageInfo.can_generate(target) -> Bool`
+   - `StageInfo.stage_unique_ident(base) -> Text`
+   - `StageInfo.generation_chain() -> List<StageRecord>`
+   - Per-stage limits: `stage_iteration_limit()`, `stage_recursion_limit()`,
+     `stage_memory_limit()`, `stage_timeout_ms()`.
 
-1. **`verum build --show-expansions`** dumps the post-expansion
-   source of every quote in the build, preserving stage information
-   so you can see exactly where a splice crosses a boundary.
-   *(Not implemented — the flag is rejected as an unexpected
-   argument.)*
+2. **Stage-mismatch diagnostics** — report the offending span together with
+   the current stage, target stage, and corrective hint in the diagnostic
+   message.
 
-2. **`StageInfo.current_stage()` / `StageInfo.quote_target_stage()`**
-   return the current stage and the stage a surrounding quote will be
-   spliced into. Call them from a meta fn body and emit the result with
-   `CompileDiag.emit_note(...)` to sanity-check where you are. Both are
-   real — `StageInfo` is a `context`, declared alongside `TypeInfo`,
-   `AstAccess`, `Hygiene` and `CompileDiag`, and it carries
-   twenty-four methods — among them `max_stage()`, `quote_depth()`,
-   `is_valid_transition(from, to)`, `stage_unique_ident(base)`,
-   `generation_chain()` and the four stage limits
-   (`stage_iteration_limit`, `stage_recursion_limit`,
-   `stage_memory_limit`, `stage_timeout_ms`). The shorter names `current()` and `target()` are not available.
+## Practical example — staged kernel specialisation
 
-3. **Stage-mismatch diagnostics** name the stage you are in, the stage
-   you tried to generate, the stage that was expected, and a hint. The
-   entry here used to promise **four spans** — the splice, the binding,
-   the stage of each, and a suggested fix. the
-   diagnostic carries **one** optional span; the three stage numbers and
-   the hint are in its message text, not in separate spans.
-
-## Practical example — a staged specialisation
-
-A neural-network library exposes a `@specialise_for(shape)` attribute
-that produces a type-specialised version of a forward-pass function
-at compile time. The macro itself takes a shape parameter, then
-produces a meta function that can be specialised further at runtime
-build:
+A stage-2 generator accepts compile-time tensor dimensions and emits a stage-1
+meta function tailored to that shape, which in turn emits a stage-0 runtime
+function with the computed tile size baked in:
 
 ```verum
-@proc_macro_attribute(specialise_for)
-pub meta(2) fn specialise_for(
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.{TypeInfo, AstAccess, Hygiene, StageInfo};
+
+public meta(2) fn make_tiled_forward(
+    kernel_name: Text,
     shape: List<Int>,
-    f: FnAst
 ) -> TokenStream
-    using [TypeInfo, AstAccess, Hygiene]
+    using [TypeInfo, AstAccess, Hygiene, StageInfo]
 {
-    quote(2) {
-        // Stage-1 meta fn specialised to this shape.
-        meta fn generated_for_shape() -> TokenStream
-            using [TypeInfo, Hygiene]
+    let fn_ident = Token.ident(kernel_name);
+
+    quote(1) {
+        meta fn emit_for_shape() -> TokenStream
+            using [Hygiene]
         {
-            let tile = pick_tile_size($(stage 2){ lift(shape) });
-            quote {
-                fn specialised_forward(input: ${lift_type(shape)})
-                    -> ${lift_type(shape)}
-                {
-                    // Shape-specific kernel with tile = $tile.
-                    ${lift(expand_kernel(shape, tile))}
+            let dims: List<Int> = $(stage 2){ lift(shape) };
+            let tile: Int = if dims.is_empty() { 16 } else { dims[0] };
+            quote(0) {
+                public fn $$fn_ident(input: &Tensor) -> Tensor {
+                    tiled_forward_kernel(input, lift(tile))
                 }
             }
         }
-
-        // Immediately invoke the generated meta fn.
-        @generated_for_shape
     }
 }
 ```
 
-Usage:
-
-```verum
-@specialise_for([32, 64, 64, 256])
-fn forward(input: Tensor) -> Tensor { ... }
-```
-
-At compile time, `specialise_for` produces a stage-1 meta fn
-`generated_for_shape` which itself is expanded immediately, yielding
-a stage-0 `specialised_forward` function baked for the chosen tile
-size. The original `forward` is left as a reference implementation
-for correctness testing; the specialised variant is what runs in
-production.
-
 ## See also
 
-- **[Compilation model](./compilation-model)** — how stages fit into
-  the multi-pass compilation pipeline.
-- **[Quote and hygiene](./quote-and-hygiene)** — single-stage
-  quoting (the common case).
-- **[Token-stream API](./token-api)** — the types you'll use to
-  carry values between stages.
-- **[Diagnostics](./error-codes)** — stage-mismatch and lift-failure
-  diagnostics.
+- **[Compilation model](./compilation-model)** — multi-pass pipeline and
+  sandbox guarantees.
+- **[Quote and hygiene](./quote-and-hygiene)** — single-stage quoting and
+  sets-of-scopes hygiene.
+- **[Token-stream API](./token-api)** — `TokenStream`, `Token`, `MetaSpan`,
+  and `StageInfo`.
+- **[Diagnostics](./error-codes)** — `M006`, `M007`, `M405`, `M406`, and
+  `W1000`–`W1002`.

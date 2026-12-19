@@ -1,30 +1,29 @@
 ---
 sidebar_position: 4
 title: Quote, Splice, and Hygiene
-description: The `quote { ... }` template language, splice forms, and the mark-based hygiene model.
+description: The `quote { ... }` template language, splice forms, `QuoteBuilder`, and sets-of-scopes hygiene.
 ---
 
 # `quote { ... }`, splicing, and hygiene
 
-The single most important thing a meta function does is produce
-code. Verum exposes two mechanisms for building code at compile time:
-the imperative `TokenStream` builder (documented on the
-[Token-stream API](./token-api) page), and the declarative `quote {
-... }` template, which is the shape almost all macro bodies will use.
+Verum exposes two ways to construct code at compile time: the declarative
+`quote { ... }` template (the primary form inside `meta fn` bodies) and the
+imperative `QuoteBuilder` / `TokenStream` API (covered in
+[Building token streams](#building-token-streams) and
+[Token-stream API](./token-api)).
 
-This page explains the quote form, the splice operators, and the
-**hygiene model** that prevents the classic "macro introduced a
-variable that shadows mine" bug.
+This page explains quoting, every splice operator in `grammar/verum.ebnf`, and
+the **sets-of-scopes hygiene model** that prevents accidental name capture.
 
-## `quote { ... }` — an AST-valued expression
+## `quote { ... }` — a token-stream expression
 
-`quote { tokens }` is an expression whose value is a `TokenStream`
-— a sequence of tokens that the compiler will splice back into the
-program at macro expansion time. The tokens inside a quote are **not
-type-checked** against the surrounding meta function; they are
-type-checked once, at the expansion site, after splicing.
+`quote { tokens }` evaluates to a `TokenStream` containing the balanced token
+tree inside the braces. Quoted tokens are checked syntactically as a balanced
+token tree at quote time and type-checked at the splice site once expanded:
 
 ```verum
+mount core.meta.token.TokenStream;
+
 meta fn simple() -> TokenStream {
     quote {
         print("hello");
@@ -34,45 +33,51 @@ meta fn simple() -> TokenStream {
 }
 ```
 
-The result of `simple()` is a `TokenStream`. When it is spliced into
-the program, the parser sees those three statements and type-checks
-them against the splice site's context.
-
 ### Multi-token quotes
 
-A quote can contain any shape the grammar permits in the target
-position:
+A quote can produce any grammatical unit valid at its target splice site:
 
 - **Expression quote**: `quote { x + 1 }`
 - **Statement quote**: `quote { let y = f(); }`
-- **Item quote**: `quote { pub fn g(x: Int) -> Int { x * 2 } }`
+- **Item quote**: `quote { public fn g(x: Int) -> Int { x * 2 } }`
 - **Block quote**: `quote { { let a = 1; a + 1 } }`
 
-The compiler checks at splice time that the splice site is
-compatible with the shape; mismatches emit **E0410 unexpected token
-in splice** with a pointer back to the `quote { ... }` that produced
-them.
+Malformed quote syntax or mismatched splice forms emit `M400`
+(`InvalidQuoteSyntax`), `M401` (`UnquoteOutsideQuote`), `M407`
+(`InvalidTokenTree`), or `M409` (`RepetitionMismatch`).
 
 ## Splice forms
 
-A quote is useful only if it can reference its surroundings. Verum
-provides five splice forms, each with distinct semantics.
+The grammar (`grammar/verum.ebnf` `quote_expr`) defines five splice constructs
+inside `quote { ... }`:
 
-### `${expr}` — value-into-AST splice
+```ebnf
+quote_expr          = 'quote' , [ '(' , stage_level , ')' ] , '{' , token_tree , '}' ;
+quote_interpolation = splice_operator , ( identifier | '{' , expression , '}' ) ;
+splice_operator     = '$' , { '$' } ;
+quote_repetition    = splice_operator , '[' , 'for' , pattern , 'in' , expression , '{' , token_tree , '}' , ']' ;
+quote_stage_escape  = '$' , '(' , 'stage' , stage_level , ')' , '{' , expression , '}' ;
+quote_lift          = 'lift' , '(' , expression , ')' ;
+```
 
-Evaluate `expr` at meta time and splice its value into the
-surrounding quote. The spliced value must be something the compiler
-can turn back into tokens: a `TokenStream`, a literal, an `Ident`,
-or any type for which a `Quotable` implementation is in scope.
+### `${expr}` — expression splice
+
+Evaluates `expr` at compile time and splices the resulting tokens into the
+enclosing quote. Accepts `TokenStream`, `Token`, literals, or values
+implementing `ToTokens`:
 
 ```verum
 meta fn answer() -> TokenStream {
     let n: Int = 42;
-    quote { let result = ${n}; }          // splices the literal `42`
+    quote { let result = ${n}; }  // splices literal 42
 }
 ```
 
-A compiler-provided expression, type, item or pattern can emit its tokens through `ToTokens`. The input keeps its original token order and source positions. A transformed node emits its current syntax. Use `core.meta.contexts.Type` for a type-syntax parameter. Bare `Type` denotes a universe.
+Compiler-provided AST handles (`MetaExpr`, `core.meta.contexts.Type`, `Item`,
+`Pattern`, `Statement`, `MetaBlock`) implement `ToTokens`. Calling
+`to_tokens()` preserves token order and source spans (note: spell the type
+syntax handle as `core.meta.contexts.Type`, since bare `Type` names a
+universe):
 
 ```verum
 mount core.meta.contexts.{AstAccess, MetaExpr, ToTokens};
@@ -83,36 +88,39 @@ public meta fn expression(node: &MetaExpr) -> TokenStream using AstAccess {
 }
 ```
 
-### `$var` — shorthand for `${var}` on identifiers
+### `$var` — identifier shorthand
 
-A convenience form. These two lines are equivalent:
+Shorthand for `${var}` when splicing a single variable binding:
 
 ```verum
-fn both_spellings(name: Text) {
+fn both_spellings(name: TokenStream) {
     let a = quote { let $name = 0; };
     let b = quote { let ${name} = 0; };
 }
 ```
 
-The `$var` form requires that `var`'s name would parse as an
-identifier in the target position. For anything else (expressions,
-paths, type expressions) use `${...}`.
+Use `${expr}` whenever splicing compound expressions, field accesses, or
+method calls.
 
-### `$[ for ... ]` — iteration
+### `$[for pattern in iter { ... }]` — repetition
 
-Produce a sequence of tokens by iterating. The body of the
-comprehension is itself a quote-like form that can contain further
-splices.
+Repeats a quoted template over any compile-time iterable:
 
 ```verum
-meta fn derive_get<T>() -> TokenStream using [TypeInfo] {
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.TypeInfo;
+
+meta fn derive_getters<T>() -> TokenStream using [TypeInfo] {
     let fields = TypeInfo.fields_of<T>();
-    let type_name = TypeInfo.name_of<T>();
+    let type_tok = Token.ident(TypeInfo.name_of<T>());
     quote {
-        implement ${type_name} {
+        implement $type_tok {
             $[for f in fields.iter() {
-                pub fn ${Ident.from(&f"get_{f.name}")}(&self) -> ${f.ty} {
-                    self.${f.name}.clone()
+                let getter = Token.ident(f"get_{f.name}");
+                let field_tok = Token.ident(f.name.clone());
+                let ty_tok = Token.ident(f.type_name.clone());
+                public fn $getter(&self) -> $ty_tok {
+                    self.$field_tok.clone()
                 }
             }]
         }
@@ -120,86 +128,102 @@ meta fn derive_get<T>() -> TokenStream using [TypeInfo] {
 }
 ```
 
-You can emit separators with `$[ for ..., sep = "," ]` when you
-need a list that is comma-separated (as in argument lists).
+When you need explicit separators between repeated streams (such as commas in
+an argument list), build a `List<TokenStream>` and combine them with
+`core.meta.quote.join_with(streams, sep)`.
 
 ### Conditional emission
 
-A quote body does not have a dedicated `$[if ...]` form. To emit
-tokens conditionally, build the quote at meta time:
+`quote` does not introduce a separate `$[if ...]` syntax. Compute conditional
+fragments with ordinary Verum `if` expressions and splice the resulting
+`TokenStream`:
 
 ```verum
-let emit_trace = debug_mode;
-let trace = if emit_trace {
-    quote { CompileDiag.emit_note(&"generated fn foo", Span.current()); }
-} else {
-    TokenStream.empty()
-};
-quote {
-    fn foo() {
-        let x = 1;
-        ${trace}
-        x
+mount core.meta.token.TokenStream;
+mount core.meta.contexts.{CompileDiag, Hygiene};
+
+meta fn build_fn(debug_mode: Bool) -> TokenStream
+    using [CompileDiag, Hygiene]
+{
+    let trace = if debug_mode {
+        quote { print("entering foo"); }
+    } else {
+        TokenStream.empty()
+    };
+    quote {
+        fn foo() -> Int {
+            let x = 1;
+            $trace
+            x
+        }
     }
 }
 ```
 
-The conditional lives in Verum, not in the splice grammar, which
-keeps the surface forms small and composable.
+### `$$var`, `$(stage N){ expr }`, and `lift(expr)` — multi-stage splices
 
-### `$$var` — raw splice (multi-stage escape)
+`quote(M) { ... }` targets an explicit lower stage `M` (always strictly less
+than the enclosing stage — for example `quote(1) { ... }` inside `meta(2) fn`,
+and `quote(2) { ... }` inside `meta(3) fn`). Inside nested quotes:
 
-In a multi-stage quote (`quote(2) { ... }`, `quote(3) { ... }`)
-references from an outer stage must be written with `$$` to cross
-one stage boundary, `$$$` to cross two, and so on. This is the only
-place double-dollar appears. See the
-[Staging](./staging) page for when this is needed.
+- `$var` splices into the immediately enclosing quote (stage `N - 1`).
+- `$$var` crosses one outer quote boundary (stage `N - 2`); `$$$var` crosses
+  two, and so on.
+- `$(stage N){ expr }` evaluates `expr` explicitly at stage `N`.
+- `lift(expr)` lifts a compile-time value at the current stage into tokens.
+
+See [Multi-stage quoting](./staging) for full examples and stage arithmetic.
 
 ## Building token streams
 
 `core.meta.quote.QuoteBuilder` constructs token streams programmatically.
 Use `ident` for names and `keyword` for a source spelling represented by
-`core.meta.token.Keyword`. Spellings are case-sensitive. For example,
-`"fn"`, `"Some"` and `"mount"` produce three distinct keyword tokens.
-`Keyword.from_name(&name)` returns `Maybe.None` for an unrecognized
-spelling. Passing it directly to `QuoteBuilder.keyword` panics.
+`core.meta.token.Keyword`. Spellings are case-sensitive: `"fn"`, `"Some"`, and
+`"mount"` produce distinct keyword tokens. `Keyword.from_name(&name)` returns
+`Maybe.None` for an unrecognized spelling; passing an unrecognized spelling
+directly to `QuoteBuilder.keyword` panics.
 
-`new_spanned(span)` and `with_span(span)` set the span for newly emitted
-leaves and group delimiters. `splice(stream)` preserves the supplied
-trees and their original spans. `operator("->")` emits two punctuation
-tokens with `Joint` spacing on the first and `Alone` on the second.
+`new_spanned(span)` and `with_span(span)` set the `MetaSpan` for newly emitted
+leaves and group delimiters. `splice(stream)` preserves the supplied trees and
+their original spans. `operator("->")` emits two punctuation tokens with
+`Spacing.Joint` on the first and `Spacing.Alone` on the second.
 
 ```verum
+mount core.meta.quote.QuoteBuilder;
+mount core.meta.token.TokenStream;
+
 fn declaration() -> TokenStream {
-    let body = QuoteBuilder.new().let_binding("copy", TokenStream.ident("input")).build();
-    QuoteBuilder.new().function("read", TokenStream.ident("input"), TokenStream.ident("Int"), body).build()
+    let body = QuoteBuilder.new()
+        .let_binding("copy", TokenStream.ident("input"))
+        .build();
+    QuoteBuilder.new()
+        .function("read", TokenStream.ident("input"), TokenStream.ident("Int"), body)
+        .build()
 }
 ```
 
 `core.meta.quote.join_with(streams, separator)` inserts a copy of the
-separator between neighboring streams and preserves their group boundaries.
-With an empty input it returns an empty stream. A singleton keeps its
-original tokens.
+separator between neighbouring streams while preserving group boundaries. With
+an empty list it returns `TokenStream.empty()`; a singleton keeps its original
+tokens.
 
-At compile time, `QuoteBuilder.interpolate` converts a `T: ToTokens`
-through `to_tokens` and splices the resulting stream. `QuoteBuilder.join`
-takes a `List<T>` with the same bound and emits the separator text as
-punctuation between items. Both methods require the `AstAccess` context.
+At compile time, `QuoteBuilder.interpolate` converts a `T: ToTokens` through
+`to_tokens()` and splices the resulting stream. `QuoteBuilder.join` takes a
+`List<T>` with the same bound and emits separator punctuation between items.
+Both methods require the `AstAccess` context.
 
 ## The hygiene model
 
-The problem macros solve — "replace this source pattern with that
-expansion" — comes with a well-known hazard: the expansion may
-introduce names that accidentally collide with names the caller
-expected. Verum's hygiene model eliminates this by tracking an
-**expansion context** (a set of *marks*) on every identifier.
+Verum implements **sets-of-scopes hygiene**
+(`crates/verum_compiler/src/hygiene/`): every identifier carries a set of
+opaque scope marks (`ScopeSet` / `SyntaxContext`). Resolution selects the
+binding whose scope set is a subset of the reference's scope set, preferring
+the most specific match.
 
-### Marks
+### Marks prevent accidental capture
 
-A mark is an opaque token generated by the compiler each time a
-quote block is entered. Every identifier introduced inside a quote
-is stamped with the current mark. Two identifiers are considered
-the same binding only if they share a compatible set of marks.
+Each quote expansion mints a fresh mark. Bindings introduced inside a quote
+carry that mark and cannot collide with bindings in caller code:
 
 ```verum
 meta fn opaque_bind() -> TokenStream {
@@ -211,168 +235,125 @@ meta fn opaque_bind() -> TokenStream {
 
 fn caller() {
     let y = 100;
-    let result = @opaque_bind();    // expansion's `y` is not caller's `y`
-    // result is 200; caller's `y` is still 100
+    // The macro's `y` and caller's `y` carry different scope sets;
+    // caller's `y` remains 100.
 }
 ```
-
-The expansion's `y` and the caller's `y` have different mark sets, so
-the compiler treats them as different bindings even though they share
-a name.
 
 ### Spliced identifiers keep caller marks
 
-When you splice an identifier into a quote via `${expr}`, the
-identifier carries the marks of *where it was created*, not of
-*where it is spliced*:
+When a caller passes an identifier into a macro and the macro splices it via
+`$name` or `${name}`, the identifier keeps the scope set from its origin so it
+continues to resolve to the caller's binding:
 
 ```verum
-meta fn assign_to(name: Ident, val: Int) -> TokenStream {
+meta fn assign_to(name: TokenStream, val: Int) -> TokenStream {
     quote {
-        let $name = ${val};   // $name carries the caller's marks
+        $name = ${lift(val)};
     }
-}
-
-fn caller() {
-    let counter = 0;
-    @assign_to(counter, 99);
-    // caller.counter is now 99 — the spliced `counter`
-    // resolves to the caller's binding, as expected.
 }
 ```
 
-This is the property that makes macros compositional: a macro
-author can receive an identifier from the caller, weave it into a
-quote, and the identifier will still refer to the caller's binding
-at the splice site.
+### Hygiene violations
 
-### Explicit capture — the escape hatches
-
-The opaque default catches the entire class of accidental-capture
-bugs. When you *want* a macro to see the caller's binding — the
-case for a truly inline-like macro — pass the identifier in as a
-parameter and splice it with `${name}` or `$name`. The splice
-retains the caller's marks, so the identifier resolves to the
-caller's binding even though the quote body never declared it.
-
-When an identifier inside a quote was neither introduced there nor
-spliced in, the compiler raises a **hygiene violation** (classified
-as a `MacroError`) with both spans:
-
-- Primary span: the offending identifier inside the quote.
-- Secondary span: the nearest binding in the caller's scope that
-  the identifier would otherwise have resolved to.
-
-The diagnostic's help line always suggests the safe fix —
-receiving the identifier as a parameter or using `Hygiene.gensym`
-for a fresh binding.
+After splice substitution, the compiler re-checks the expanded tokens for
+hygiene violations (`M402` `HygieneViolation`, `M404` `ScopeResolutionFailed`,
+`M408` `CaptureNotDeclared`). If a macro needs to reference a caller's binding,
+receive it explicitly as a parameter and splice it rather than naming it
+implicitly inside `quote`.
 
 ### `Hygiene.gensym`
 
-When you need a fresh identifier — a loop counter, a temporary
-variable for a borrow — use `Hygiene.gensym`:
+When a quote introduces temporary variables or labels that must stay distinct
+across invocations, request fresh names from the `Hygiene` context:
 
 ```verum
-meta fn with_lock(body: BlockAst) -> TokenStream using [Hygiene] {
-    let g = Hygiene.gensym("_lock_guard");
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.Hygiene;
+
+meta fn with_lock(body: TokenStream) -> TokenStream using [Hygiene] {
+    let g = Token.ident(Hygiene.gensym("lock_guard"));
+    let res = Token.ident(Hygiene.gensym("result"));
     quote {
-        let $g = self.lock.acquire();
-        let _result = ${body};
-        drop($g);
-        _result
+        {
+            let $g = self.lock.acquire();
+            let $res = $body;
+            drop($g);
+            $res
+        }
     }
 }
 ```
 
-`gensym("foo")` produces an identifier that renders as `foo_{N}`
-for a fresh `N` and carries a brand-new mark. It is guaranteed not
-to collide with anything the caller wrote, or with any other
-`gensym` in the same or any other macro.
+`Hygiene.gensym(base)` returns a unique `Text` name guaranteed not to collide
+with user code or other expansions. For multi-stage code,
+`Hygiene.stage_unique_ident(base)` incorporates stage information so names stay
+distinct across stage boundaries.
 
-### `Hygiene.call_site()` and `def_site()`
+### `Hygiene.call_site()`, `def_site()`, and `mixed_site()`
 
-Two spans are frequently needed in diagnostics:
+All three return a `MetaSpan`:
 
-- `Hygiene.call_site()` — the span where the macro was invoked.
-- `Hygiene.def_site()` — the span where the macro was defined.
+- **`Hygiene.call_site()`** — source location and hygiene context where the
+  macro was invoked. Use for caller-side diagnostics.
+- **`Hygiene.def_site()`** — location and hygiene context where the macro was
+  defined. Use for macro-internal helpers and internal errors.
+- **`Hygiene.mixed_site()`** — call-site location with definition-site
+  resolution semantics.
 
-Use `call_site()` for errors that are the caller's fault ("your type
-has no `name` field") and `def_site()` for errors that are the
-macro's fault ("internal: malformed AST passed to my_helper").
+## Quote debugging and expansion traces
 
-## Quote debugging
-
-Passing `--show-expansions` to `verum build` (or `verum check`)
-dumps the post-expansion source for every macro in the build,
-preserving spans and hygiene marks so you can see exactly which
-identifier carries which context. The LSP exposes the same
-expansion output inline when you hover over a macro invocation.
-
-When a hygiene question is subtle, emit a structured diagnostic
-from inside the macro itself via `CompileDiag.emit_note(...)` —
-the note participates in the standard diagnostic pipeline and its
-source span carries the hygiene context the compiler assigned.
+Inside a `meta fn`, emit diagnostic breadcrumbs with `CompileDiag.emit_note(...)`
+to inspect generated tokens and spans during compilation. (A CLI
+`--show-expansions` flag is not currently implemented on `verum build` or
+`verum check`.)
 
 ### Programmatic expansion trace
 
-For tooling that drives the expander directly (LSP-side macro
-inspectors, custom expansion harnesses, integration tests), the
-expander records an in-order trace of every binding event when
-opted in via `ExpansionConfig.debug_bindings = true`. Default is
-`false`, keeping production codegen's hot path zero-allocation.
+Compiler tooling and tests driving `QuoteExpander` directly can enable
+`ExpansionConfig.debug_bindings = true` (default `false`, zero allocation when
+disabled) to record an in-order trace of six hygiene choke points:
 
-Six choke points are recorded chronologically:
+| Event kind | Recorded when |
+|------------|---------------|
+| `EnterQuote` | `enter_quote` increases quote nesting depth |
+| `ExitQuote` | `exit_quote` decreases quote nesting depth |
+| `Binding(BindingKind)` | `process_binding` registers a `Variable`, `Parameter`, `Function`, `Type`, `Macro`, `Pattern`, or `Label` |
+| `Reference` | `process_reference` processes an identifier use |
+| `Splice` | A `$name` splice resolves to a binding lookup |
+| `Lift` | A `lift(expr)` expression is processed |
 
-| Event kind | When |
-|------------|------|
-| `EnterQuote` | `enter_quote` increased nesting depth. |
-| `ExitQuote` | `exit_quote` decreased nesting depth. |
-| `Binding(BindingKind)` | A binding was registered via `process_binding`. The variant carries `Variable` / `Parameter` / `Function` / `Type` / `Macro` / `Pattern` / `Label`, so consumers can distinguish a `let` from a parameter from a function/type/macro/pattern/label. |
-| `Reference` | An identifier reference was processed via `process_reference`. |
-| `Splice` | A splice (`$name`) resolved to a binding lookup. |
-| `Lift` | A `lift(expr)` was processed (whether or not an evaluator was configured). |
+Each `DebugBindingEvent` carries `kind`, `name`, `span`, and `depth`, exposed
+via `debug_bindings_log()` (borrow) and `take_debug_bindings_log()` (drain).
 
-Each event carries `kind`, `name` (empty for quote enter/exit),
-`span`, and `depth` (post-update for `EnterQuote`, pre-update for
-`ExitQuote`). Two accessors expose the trace:
-
-- `debug_bindings_log() -> &List<DebugBindingEvent>` — borrow the
-  recorded trace without consuming it.
-- `take_debug_bindings_log() -> List<DebugBindingEvent>` — drain
-  the buffer (zero-clone), suitable for streaming consumers that
-  want to flush events between passes.
-
-Concretely, a tooling consumer constructs an `ExpansionConfig`
-with `debug_bindings = true`, hands it to a fresh
-`QuoteExpander`, walks its own AST through the expander's
-`enter_quote` / `process_binding` / `process_reference` /
-`exit_quote` lifecycle, and reads back the resulting trace
-through `debug_bindings_log()`. Each recorded event carries the
-binding kind, the bound name, its source span, and the quote
-depth at which it was observed.
-
-When `debug_bindings = false` the recording short-circuits before
-any allocation — production callers pay nothing.
-
-## Worked example — a getter/setter derive with hygiene
+## Worked example — hygienic getter/setter generator
 
 ```verum
-@proc_macro_derive(Accessors)
-pub meta fn derive_accessors<T>() -> TokenStream
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.{TypeInfo, AstAccess, Hygiene};
+
+@derive_macro("Accessors")
+public meta fn derive_accessors<T>() -> TokenStream
     using [TypeInfo, AstAccess, Hygiene]
 {
-    let name = TypeInfo.name_of<T>();
+    let type_tok = Token.ident(TypeInfo.name_of<T>());
     let fields = TypeInfo.fields_of<T>();
 
     quote {
-        implement ${name} {
+        implement $type_tok {
             $[for f in fields.iter() {
-                pub fn ${Ident.from(&f"get_{f.name}")}(&self) -> &${f.ty} {
-                    &self.${f.name}
+                let getter = Token.ident(f"get_{f.name}");
+                let setter = Token.ident(f"set_{f.name}");
+                let field_tok = Token.ident(f.name.clone());
+                let ty_tok = Token.ident(f.type_name.clone());
+                let param = Token.ident(Hygiene.gensym("value"));
+
+                public fn $getter(&self) -> &$ty_tok {
+                    &self.$field_tok
                 }
 
-                pub fn ${Ident.from(&f"set_{f.name}")}(&mut self, value: ${f.ty}) {
-                    self.${f.name} = value;
+                public fn $setter(&mut self, $param: $ty_tok) {
+                    self.$field_tok = $param;
                 }
             }]
         }
@@ -380,19 +361,11 @@ pub meta fn derive_accessors<T>() -> TokenStream
 }
 ```
 
-Every generated identifier (`get_*`, `set_*`, the parameter `value`,
-the `self` reference) carries the macro's hygiene context. A caller
-who defines a field called `self` or `value` is unaffected; the
-getters and setters see *their own* bindings, not the caller's.
-
 ## See also
 
-- **[Compilation model](./compilation-model)** — when quote
-  expansion runs.
-- **[Macro kinds](./macro-kinds)** — how quotes are used in each
-  macro form.
-- **[Staging](./staging)** — multi-stage quotes, `$$` escapes.
-- **[Token-stream API](./token-api)** — the imperative side of
-  code construction.
-- **[Diagnostics](./error-codes)** — the shape of hygiene errors
-  and how to read them.
+- **[Compilation model](./compilation-model)** — when quote expansion runs.
+- **[Macro kinds](./macro-kinds)** — how quotes fit into each macro kind.
+- **[Staging](./staging)** — multi-stage quotes, `lift`, and `$$` escapes.
+- **[Token-stream API](./token-api)** — `TokenStream`, `Token`, `MetaSpan`,
+  and `CompileDiag`.
+- **[Diagnostics](./error-codes)** — `M400`–`M409` quote and hygiene codes.

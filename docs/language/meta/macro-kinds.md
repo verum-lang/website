@@ -1,313 +1,298 @@
 ---
 sidebar_position: 3
 title: The Four Macro Kinds
-description: Derive, attribute, function-like, and declarative macros — when to use each, what they look like, and how the compiler handles them.
+description: Derive, attribute, function-like, and declarative macros in Verum — syntax, inputs, grammar fragments, and current compiler support.
 ---
 
 # The four macro kinds
 
-Verum ships four surface forms for macros. They differ in where they
-appear syntactically, what inputs they receive, and what output shape
-they are expected to produce. All four are ultimately `meta fn`s —
-pure compile-time functions operating on token trees — but the
-compiler treats each form distinctly so that the surface syntax
-stays clean.
+Verum uses a unified `@`-prefix surface across four compile-time macro forms.
+There is no `!` macro suffix anywhere in the language; every compile-time
+handler is declared using `meta`.
 
-| Kind               | Syntax                            | Input                       | Typical output               |
-|--------------------|-----------------------------------|-----------------------------|------------------------------|
-| **Derive**         | `@derive(Protocol)` on a type     | The type declaration's AST  | One or more `implement` blocks |
-| **Attribute**      | `@name(args)` on any item         | Item AST + args             | Transformed item(s)          |
-| **Function-like**  | `@name(…)` in expr/stmt position  | Arbitrary token tree        | An expression or block       |
-| **Declarative**    | `macro_rules`-style patterns      | Pattern-matched tokens      | Pattern-substituted tokens   |
-
-The rest of this page treats each in turn.
+| Kind | Syntax | Registration / declaration | Typical output |
+|------|--------|----------------------------|----------------|
+| **Derive** | `@derive(Protocol)` on a type | Built-in or `@derive_macro("Name")` on `meta fn` | One or more `implement` blocks |
+| **Attribute** | `@name(args)` on an item | Declaration attribute or `meta fn` handler | Annotated / transformed item(s) |
+| **Function-like** | `@name(...)`, `@name[...]`, `@name{...}` | Compiler meta-function or `meta fn` | An expression, statement, or item |
+| **Declarative** | `@name(...)` | `meta name(params) { pattern => expr }` | Pattern-rewritten expression |
 
 ## Derive macros
 
-A built-in derive reads a type declaration and generates protocol implementations. `Clone`, `PartialEq`, `Eq` and `Hash` use the stored fields of records and sum variants. The project compiler also generates ordering and defaults for non-empty records. See [derived protocol implementations](./derives).
+Built-in derives inspect a type declaration and emit ordinary, type-checked
+`implement` blocks:
 
-A `meta fn` defines a compile-time function. User-defined derive registration is unavailable. An unsupported `@derive` request in project source produces `W0507`.
+- **Ordinary source path:** `Clone` (including `@clone(copy)` on `Copy`
+  fields), `PartialEq`, `Eq`, `Hash`, `TypedRow`, and `MysqlTypedRow`.
+- **Project builds:** additionally `Ord` (with `PartialOrd` supplied by the
+  standard-library blanket implementation) and `Default` for non-empty records.
 
-## Attribute macros
+See [Derived protocol implementations](./derives) for the full rules.
 
-An attribute macro attaches to a declaration and transforms it. The
-input is the annotated item's AST; the output replaces the item.
-This is the most flexible form and the one most at risk of abuse —
-use attribute macros when derive macros are too restrictive but
-function-like macros would hide too much of the item's structure.
-
-### Shape
+In Pass 1 (`MetaRegistryPhase`), custom derive handlers are registered with
+`@derive_macro("Name")` on a `meta fn`:
 
 ```verum
-@proc_macro_attribute(traced)
-pub meta fn traced_fn(f: FnAst) -> TokenStream
-    using [AstAccess, Hygiene, CompileDiag]
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.{TypeInfo, AstAccess, CompileDiag, Hygiene};
+
+@derive_macro("Summary")
+public meta fn derive_summary<T>() -> TokenStream
+    using [TypeInfo, AstAccess, CompileDiag, Hygiene]
 {
-    // f.name is an Ident, f.params is List<Param>, f.body is BlockAst, etc.
-    let span_var = Hygiene.gensym("_tracer_span");
+    let name = Token.ident(TypeInfo.name_of<T>());
+    let field_count = TypeInfo.fields_of<T>().len();
     quote {
-        fn ${f.name}(${f.params}) -> ${f.return_type} using ${f.contexts} {
-            let ${span_var} = Tracer.start_span(${lift(f.name.to_text())});
-            let _result = ${f.body};
-            Tracer.end_span(${span_var});
-            _result
+        implement Summary for $name {
+            fn field_count(&self) -> Int {
+                ${lift(field_count)}
+            }
         }
     }
 }
 ```
 
-### Usage
+On the ordinary source compilation path, requesting an unsupported or
+user-defined derive in `@derive(...)` currently emits warning `W0507`.
+
+## Attribute macros
+
+Attributes attach to declarations (`type`, `fn`, `implement`, `module`,
+`field`, `variant`) and stack top-to-bottom. Built-in attributes (`@verify`,
+`@repr`, `@cfg`, `@inline`, `@extern`, `@extract`, etc.) are validated by
+`attr_validation.rs` and dispatched by compiler passes.
+
+A `meta fn` operating on an item's token stream receives tokens through
+`AstAccess` and emits transformed syntax via `quote { ... }`:
 
 ```verum
-@traced
-fn compute(x: Int) -> Int using [Tracer] {
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.{AstAccess, Hygiene, CompileDiag};
+
+public meta fn wrap_with_span(fn_name: Text, body: TokenStream) -> TokenStream
+    using [AstAccess, Hygiene, CompileDiag]
+{
+    let guard = Token.ident(Hygiene.gensym("span_guard"));
+    let result = Token.ident(Hygiene.gensym("result"));
+    quote {
+        {
+            let $guard = Tracer.start_span(${lift(fn_name)});
+            let $result = $body;
+            Tracer.end_span($guard);
+            $result
+        }
+    }
+}
+```
+
+### Stacking and composition
+
+Multiple declaration attributes stack in declared order:
+
+```verum
+@cfg(feature = "telemetry")
+@verify(formal)
+@inline
+public fn compute(x: Int) -> Int {
     x * x + 1
 }
 ```
 
-### Composition
-
-Attributes compose top-to-bottom. If you write
-
-```verum
-@traced
-@verify(formal)
-@traced
-pure fn add(x: Int, y: Int) -> Int { x + y }
-```
-
-the expander runs `@derive`, then `@verify(formal)`, then `@traced`.
-The macro author can ask for the current invocation order via
-`AstAccess.attribute_chain()` and decide whether to pre-process or
-post-process.
-
-### Mutating vs wrapping
-
-Attribute macros come in two conventional flavours:
-
-- **Wrapping** (`@traced` above): take the original function, emit
-  a new function that calls it.
-- **Mutating** (`@derive`-like): examine the structure, synthesise
-  additional items, leave the original in place.
-
-Both are expressible. Convention is to prefer wrapping when the
-attribute adds behaviour and mutating when it adds protocol
-implementations.
+Target compatibility (`W0401`, and hard error for `@repr` on functions),
+conflicting pairs (`W0402`), and non-repeatable duplicates (`W0403`) are
+checked across the full attribute stack.
 
 ## Function-like macros
 
-Function-like macros appear in expression or statement position and
-consume arbitrary token trees. They are what you reach for when you
-want a DSL, an inline code generator, or a terse syntax for a
-pattern the compiler does not have built in.
+Function-like invocations use the `@` prefix with parentheses, brackets, or
+braces (`grammar/verum.ebnf` `meta_call`):
 
-### Shape
+```ebnf
+meta_call      = '@' , path , meta_call_args ;
+meta_call_args = '(' , [ argument_list ] , ')'
+               | '[' , token_tree , ']'
+               | '{' , token_tree , '}' ;
+```
+
+In expression position, the compiler validates every `@name(...)` call against
+`verum_ast::meta_fn::REGISTRY`:
+
+- Built-in expression-position meta-functions (`@const`, `@cfg`, `@stringify`,
+  `@concat`, `@abs`, `@max`, `@intrinsic`, `@vbc`, etc.) are listed in
+  [Reference → Meta Functions](/docs/reference/meta-functions).
+- An unknown `@name(...)` fails compilation with **`E0410`** (hard error, never
+  silently typed as `Unit`).
+- Calling a user-declared `meta` macro in expression position currently fails
+  with **`E0441`** (naming the macro) while expression-level macro expansion is
+  unimplemented.
 
 ```verum
-@proc_macro(sql_query)
-pub meta fn sql_query(tokens: TokenStream) -> TokenStream
-    using [AstAccess, CompileDiag]
+mount core.meta.token.{TokenStream};
+mount core.meta.contexts.{AstAccess, CompileDiag, Hygiene};
+
+public meta fn sql_query(tokens: TokenStream) -> TokenStream
+    using [AstAccess, CompileDiag, Hygiene]
 {
-    // `TokenStream` has no `as_text_literal`: its members are
-    // `TokenTree`s, and a string literal is reached by walking one —
-    // `first()` -> `as_token()` -> `Literal.String`. See
-    // [token-api](/docs/language/meta/token-api) for the walk written out.
-    let query_text = text_literal_of(&tokens)?;
-    let parsed = match sql.parse(&query_text) {
-        Result.Ok(p) => p,
-        Result.Err(e) => {
-            CompileDiag.emit_error(&f"sql: {e.message}", e.span);
+    let query_text = match text_literal_of(&tokens) {
+        Maybe.Some(t) => t,
+        Maybe.None => {
+            CompileDiag.emit_error(
+                "@sql_query expects a text literal argument",
+                Hygiene.call_site(),
+            );
             return TokenStream.empty();
         }
     };
     quote {
-        Database.execute(${lift(query_text)}, ${lift(parsed.param_names())})
+        Database.execute(${lift(query_text)})
     }
 }
 ```
 
-### Usage
+```verum
+// Invocation syntax (always @ prefix, never !):
+let rows = @sql_query("SELECT id, name FROM users");
+```
+
+Note on delimiters: in the current parser, brace-delimited `@name{ ... }` in
+expression position parses its interior as Verum expressions rather than
+arbitrary foreign syntax (unlike `quote { ... }`, which accepts balanced token
+trees). For embedded domain languages such as SQL, JSON, or shell commands,
+prefer [tagged literals](./literal-handlers) (`sql#"..."`, `json#"..."`,
+`sh#"..."`).
+
+## Declarative macros (`meta` rules)
+
+Verum's declarative macro form uses the `meta` keyword (there is no separate
+`macro` keyword). The authoritative grammar
+(`grammar/verum.ebnf` `meta_def`, implemented in
+`crates/verum_fast_parser/src/decl.rs::parse_meta`) is:
+
+```ebnf
+meta_def         = visibility , 'meta' , identifier , meta_args
+                 , '{' , meta_rules , '}' ;
+meta_args        = '(' , [ meta_params_meta ] , ')' ;
+meta_params_meta = meta_param_def , { ',' , meta_param_def } ;
+meta_param_def   = identifier , [ ':' , meta_fragment ] ;
+meta_fragment    = 'expr' | 'stmt' | 'type' | 'pattern' | 'ident'
+                 | 'path' | 'tt' | 'item' | 'block' ;
+meta_rules       = meta_rule , { '|' , meta_rule } ;
+meta_rule        = pattern , '=>' , expression ;
+```
+
+### Shape and usage
 
 ```verum
-let rows = @sql_query("SELECT * FROM users WHERE id = :id");
-```
+type Vec3 is { x: Float, y: Float, z: Float };
 
-The brace forms `@name[…]` and `@name{…}` exist for DSLs that prefer
-square brackets (array-like) or braces (block-like):
-
-```verum
-let m = @matrix[
-    [1, 0, 0],
-    [0, 1, 0],
-    [0, 0, 1]
-];
-
-```
-
-`@matrix` here stands for any such DSL rather than for a macro that ships: no name of that shape is registered, so writing it draws `warning<E0410>: unknown meta-function` and the expression types as `Unit`. The brackets are what the block is about.
-
-A brace-delimited invocation is parsed as an EXPRESSION, not as a raw
-token tree, so a DSL whose content is not Verum — HTML, say — does not
-get through today. `quote { <div> }` does, because `quote` takes a token
-tree; `@html_block{ <div> }` gives "standalone comparison operator is
-not a valid expression". The shape a DSL macro is meant to take:
-
-```text
-let dsl = @html_block{
-    <div class="card">
-      <h2>{title}</h2>
-    </div>
-};
-```
-
-All three forms have identical semantics; they differ only in which
-closing delimiter the parser expects.
-
-### Expression vs item position
-
-A function-like macro may appear:
-
-- In **expression** position: the output must parse as an expression.
-- In **statement** position: the output may parse as a statement or
-  a block.
-- In **item** position: the output may contain one or more
-  declarations.
-
-The compiler picks the expected shape from syntactic context and
-reports a diagnostic if the expansion does not match.
-
-## Declarative macros (pattern-based)
-
-A declarative macro is pure syntax-directed rewriting, no meta
-function body required. It is Verum's answer to Rust's
-`macro_rules!` or Scheme's `syntax-rules`.
-
-### Shape
-
-```text
-@declarative
-pub macro vec3 {
-    ( $x:expr , $y:expr , $z:expr ) => quote {
-        Vec3 { x: $x, y: $y, z: $z }
-    };
-
-    ( $v:expr ; $n:expr ) => quote {
-        {
-            let value = $v;
-            Vec3 { x: value, y: value, z: value }
-        }
-    };
-}
-```
-
-### Usage
-
-```verum
-let a = @vec3!(1.0, 2.0, 3.0);   // matches the first rule
-let b = @vec3!(0.0; 3);          // matches the second rule
-```
-
-### Token-tree fragments
-
-Inside a pattern, `$name:kind` captures a token tree of a given
-kind. Supported kinds:
-
-| Kind          | Matches                                      |
-|---------------|----------------------------------------------|
-| `expr`        | A full expression                            |
-| `stmt`        | A statement                                  |
-| `ty`          | A type expression                            |
-| `pat`         | A pattern                                    |
-| `ident`       | An identifier                                |
-| `literal`     | A literal token                              |
-| `path`        | A dotted or `::`-separated path              |
-| `block`       | A `{ ... }` block                            |
-| `meta`        | A meta token (used in attribute composition) |
-| `tt`          | A single token tree (any shape)              |
-
-### Repetition
-
-Fragments can be repeated with `$( … )sep` where `sep` is an
-optional separator token:
-
-```text
-@declarative
-pub macro println {
-    ( $fmt:literal $( , $arg:expr )* ) => quote {
-        IO.println(&f"${fmt}"$(, ${arg})*)
-    };
+public meta vec3(x: expr, y: expr, z: expr) {
+    (a, b, c) => quote { Vec3 { x: $a, y: $b, z: $c } }
 }
 
-@println("x = {}, y = {}", x, y);
+// Invoked with the @ prefix:
+let origin = @vec3(0.0, 0.0, 0.0);
 ```
 
-### When to reach for each form
-
-Pick the minimum power:
-
-1. If you're deriving a protocol from a type's shape → **derive macro**.
-2. If you're transforming a single item (function, type, impl) →
-   **attribute macro**.
-3. If your input is pure syntactic pattern-matching with no
-   semantic analysis → **declarative macro**.
-4. If you need arbitrary computation over token trees, interleaved
-   with type reflection or build-asset access → **function-like
-   macro**.
-
-Using a more powerful form than necessary makes macros harder to
-read, harder to maintain, and slower to compile. The declarative
-form is strictly faster to expand than the function-like form because
-it does not need to invoke the meta interpreter.
-
-## Error handling inside macros
-
-Every form can emit compile errors through `CompileDiag`:
+And a logging rule using Verum's built-in `print(...)`:
 
 ```verum
-CompileDiag.emit_error("can only derive for records", span);
-CompileDiag.emit_warning("this macro is deprecated — prefer @NewApi",
-                         Span.call_site());
-CompileDiag.emit_note("see docs at /docs/language/meta/...",
-                      Span.call_site());
-return TokenStream.empty();   // nothing to splice; the error already stands
+public meta log_value(label: expr, value: expr) {
+    (lbl, val) => quote {
+        print(f"{$lbl} = {$val}")
+    }
+}
+
+// Invoked as:
+@log_value("count", count);
 ```
 
-The emitted diagnostics participate in the normal Verum error
-pipeline: they appear in `verum build` output, the LSP shows them
-inline, and they are fully structured (severity, class, primary
-and secondary spans, notes, help) so test suites can match them
-programmatically. See [Diagnostics](./error-codes).
+:::note{title="Current expansion status for `meta` rules"}
 
-## Integration with the context system
+The parser accepts `meta name(params) { pattern => expr }` declarations and
+suppresses unknown-name warnings (`E0410`) for calls matching a `meta`
+declaration in the same module. At type-checking time, calling a user-declared
+`meta` macro currently reports **`E0441`** (stating that expression-level
+macro expansion is not yet lowered); use an ordinary `fn` until expansion is
+wired into the execution path.
 
-Every macro declares its capabilities with `using [...]`. The set
-of contexts the macro *may* request is the 14 compile-time
-meta-contexts documented under
-[stdlib → meta](/docs/stdlib/meta). The most common combinations:
+:::
 
-| For …                                   | Use                                               |
-|-----------------------------------------|---------------------------------------------------|
-| a simple derive                         | `[TypeInfo, AstAccess]`                           |
-| a derive that emits diagnostics         | `[TypeInfo, AstAccess, CompileDiag]`              |
-| a derive that needs fresh identifiers   | `[TypeInfo, AstAccess, Hygiene]`                  |
-| an attribute that reads project state   | `[AstAccess, ProjectInfo, CompileDiag]`           |
-| a literal handler                       | `[AstAccess, CompileDiag]`                        |
-| a schema-driven code generator          | `[BuildAssets, TypeInfo, Schema, CompileDiag]`    |
-| a build-time feature flag               | `[ProjectInfo, CompileDiag]`                      |
+### Supported `meta_fragment` specifiers
 
-A macro that requests a context it never uses emits a linter
-warning. A macro that uses a context it did not declare is a
-`MacroError` — the compiler refuses to expand it.
+The parser recognises exactly these nine fragment specifiers on `meta`
+parameters:
+
+| Specifier | Matches |
+|-----------|---------|
+| `expr` | An expression |
+| `stmt` | A statement |
+| `type` | A type expression |
+| `pattern` | A match or binding pattern |
+| `ident` | An identifier |
+| `path` | A dotted module or type path (e.g. `core.io.print`) |
+| `tt` | Any balanced token tree |
+| `item` | A top-level item declaration |
+| `block` | A `{ ... }` block |
+
+Rust fragment names (`ty`, `pat`, `literal`, `meta`) are **not** valid Verum
+fragment specifiers.
+
+## Choosing the right form
+
+Pick the narrowest mechanism that fits:
+
+1. **Ordinary `fn` or generic function** — whenever runtime abstraction or
+   inlining is sufficient (zero compile-time complexity).
+2. **`@derive(...)`** — whenever a protocol implementation follows mechanically
+   from a type's fields (`Clone`, `PartialEq`, `Eq`, `Hash`, `Ord`, `Default`).
+3. **Tagged literal (`sql#"..."`, `rx#"..."`, `json#"..."`, `sh#"..."`)** —
+   whenever you need compile-time validation of embedded domain syntax.
+4. **Declarative `meta` rule** — pure syntactic rewriting over the nine
+   `meta_fragment` categories.
+5. **`meta fn` with `quote { ... }`** — general compile-time code generation
+   combining reflection (`TypeInfo`), diagnostics (`CompileDiag`), and
+   project assets (`BuildAssets`).
+
+## Error handling inside meta functions
+
+Emit diagnostics through `CompileDiag` using `MetaSpan` spans (from
+`Hygiene.call_site()`, `Hygiene.def_site()`, or `MetaSpan.call_site()`):
+
+```verum
+CompileDiag.emit_error("can only derive for record types", Hygiene.call_site());
+CompileDiag.emit_warning("deprecated macro form", Hygiene.call_site());
+CompileDiag.emit_note("consider using an explicit implement block", Hygiene.call_site());
+return TokenStream.empty();
+```
+
+`CompileDiag` has no `abort`: emit the error and return `TokenStream.empty()`
+so the compiler can report multiple diagnostics in one build.
+
+## Integration with the meta context system
+
+Every `meta fn` declares its required compile-time capabilities with
+`using [...]` from the fourteen contexts in `core.meta.contexts`:
+
+| Task | Recommended contexts |
+|------|----------------------|
+| Simple derive | `[TypeInfo, AstAccess]` or `MetaCore` |
+| Derive with diagnostics and fresh names | `[TypeInfo, AstAccess, CompileDiag, Hygiene]` (`MetaCore`) |
+| Project-aware generation | `[AstAccess, ProjectInfo, CompileDiag]` |
+| Literal handler | `[AstAccess, CompileDiag]` |
+| Schema-driven code generation | `[BuildAssets, TypeInfo, Schema, CompileDiag]` |
+| Multi-stage generator | `[StageInfo, TypeInfo, AstAccess, CompileDiag, Hygiene]` (`MetaStaged`) |
+
+Using a meta builtin without declaring its required context raises **`M201`**
+(`MissingContext`). See **[stdlib → meta](/docs/stdlib/meta)** for the full
+context APIs.
 
 ## See also
 
-- **[Compilation model](./compilation-model)** — how macros are
-  scheduled in the multi-pass pipeline.
-- **[Quote and hygiene](./quote-and-hygiene)** — the `quote { ... }`
-  template language.
-- **[Token-stream API](./token-api)** — the `TokenStream`, `FnAst`,
-  and related types macro bodies manipulate.
-- **[Derives](./derives)** — the shipped derive catalogue with
-  exact generated-code semantics.
-- **[Diagnostics](./error-codes)** — diagnostic categories and
-  structure.
+- **[Compilation model](./compilation-model)** — multi-pass registration and
+  sandbox rules.
+- **[Quote and hygiene](./quote-and-hygiene)** — `quote { ... }`, `QuoteBuilder`,
+  and hygiene.
+- **[Token-stream API](./token-api)** — `TokenStream`, `Token`, `MetaSpan`,
+  and `core.meta.reflection`.
+- **[Derives](./derives)** — shipped derive catalogue.
+- **[Diagnostics](./error-codes)** — `M0xx`–`M6xx` and `E0410`/`E0441`–`E0446`.

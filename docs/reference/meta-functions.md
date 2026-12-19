@@ -1,24 +1,26 @@
 ---
 sidebar_position: 9
 title: Meta Functions
-description: The complete registry of `@`-prefix compile-time functions.
+description: The complete registry of `@`-prefix compile-time functions and expression-position compiler primitives.
 ---
 
 # Meta Functions
 
-Verum uses the `@` prefix consistently for **compile-time** constructs:
-attributes (`@derive(Debug)`), user-defined macros (`@sql_query("...")`),
-and a set of compiler-built **meta functions** documented here. No
-Rust-style `!` suffix exists anywhere in the language.
+Verum uses the `@` prefix consistently for compile-time and compiler-intrinsic
+constructs: declaration attributes (`@derive(Clone)`), user-defined macros
+(`@sql_query("...")`), and the expression-position **meta functions**
+documented here. No Rust-style `!` suffix exists anywhere in the language.
 
-Every meta function:
+The compiler validates every expression-position `@name(...)` call against a
+single authoritative registry (`crates/verum_ast/src/meta_fn.rs::REGISTRY`),
+shared by the parser (`verum_fast_parser`), type checker (`verum_types`), and
+VBC code generator (`verum_vbc`).
 
-- Runs at **compile time**, not runtime.
-- Has **zero runtime cost** — its result is folded into the output.
-- Can appear **anywhere an expression is expected** (and some also in
-  attribute positions).
+## Mental model and grammar
 
-Grammar:
+The grammar enumerates twenty-one core meta-function names directly under
+`meta_function_name`; the remaining registered expression-position forms reach
+expression position through `meta_call`:
 
 ```ebnf
 meta_function      = '@' , meta_function_name , [ '(' , [ argument_list ] , ')' ] ;
@@ -29,167 +31,183 @@ meta_function_name = 'const' | 'error' | 'warning' | 'stringify' | 'concat' | 'c
                    | 'is_struct' | 'is_enum' | 'is_tuple' | 'implements' ;
 ```
 
-:::info{title="What a name outside that production does"}
-
-The production above is the grammar's enumeration. The compiler recognises
-a larger set — the numeric family (`@abs`, `@sqrt`, `@min`, `@max`,
-`@clamp`, `@pow`, …), the backend hatches (`@intrinsic`, `@vbc`, `@asm`),
-and a handful of runtime helpers — and **every name outside what it
-recognises is refused, by name, at the call.**
+A minimal example combining compile-time configuration, token stringification,
+and polymorphic numeric operations:
 
 ```verum
-let v = @zzznotathing(1);
-// error<E0410>: unknown meta-function `@zzznotathing`: no compiler builtin
-//               and no `meta` declaration of that name is in scope
+fn main() {
+    let label = @stringify(x + 2 * y);          // "x + 2 * y"
+    let greeting = @concat("Hello, ", "Verum"); // "Hello, Verum"
+    let best = @max(12, 42);                    // 42 (Int)
+    let is_64 = @cfg(target_pointer_width = "64");
+
+    print(f"{greeting} ({label}, max={best}, 64-bit={is_64})");
+}
 ```
 
-Arity and argument kinds are checked too:
+### Registry enforcement and diagnostics
+
+Every `@name(...)` in expression position is checked against
+`verum_ast::meta_fn::REGISTRY` (plus the open `@builtin_*` namespace) before
+type inference assigns a result type. Nothing silently falls through to `Unit`
+or `nil`.
+
+| Code | Condition | Example |
+|------|-----------|---------|
+| `E0410` | Unknown meta-function (hard compile error): `@name` is neither in `verum_ast::meta_fn::REGISTRY`, nor in `@builtin_*`, nor a `meta` declaration in scope. Includes a "did you mean" suggestion when within edit distance 3. | `@zzznotathing(1)` |
+| `E0441` | `@name` matches a `meta` macro declared in the module, but expression-level macro expansion is not yet lowered. | `@my_macro(1)` |
+| `E0442` | `@name` is registered with `Status::Unimplemented` (reserved by the language, no lowering exists). Refused by name rather than returning `nil`. | `@type_name(Int)` |
+| `E0443` | Argument count violates the registered `Arity` contract (`Exact`, `Range`, or `AtLeast`). | `@abs(1, 2, 3)` or `@abs()` |
+| `E0444` | Argument kind violates the registered `ArgKind` contract (`TextLiteral`, `Ident`, `Numeric`, `Float`, `Interval`), or a cubical type marker is used in value position. | `@sqrt("text")` or `@intrinsic(foo)` |
+| `E0445` | Compile-time diagnostic raised by the program's own `@error("...")` call. | `@error("unsupported target")` |
+| `E0446` | Non-zero-arity meta-function named bare without parentheses (cannot be passed as a first-class value; wrap in a lambda). | `integrate(@sin, 0.0, 3.14, 1000)` |
+
+:::info{title="Bare `@name` vs `@name()`"}
+
+Zero-arity meta-functions (`@file`, `@line`, `@column`, `@module`, `@function`,
+`@builtin_i0`, `@builtin_i1`) may be written with or without parentheses:
+`@file` and `@file()` are identical.
+
+Meta-functions with non-zero exact arity cannot be passed bare as function
+values. Wrap them in a lambda:
 
 ```verum
-@abs(1, 2, 3)   // error<E0443>: `@abs` takes exactly 1 argument, but 3 were given
-@abs()          // error<E0443>: `@abs` takes exactly 1 argument, but 0 were given
-@sqrt("text")   // error<E0444>: `@sqrt` argument 1 must be a number, but it is `Text`
-```
+// Refused with E0446:
+// integrate(@sin, 0.0, 3.14159265, 100000)
 
-A name the language reserves and the compiler cannot yet lower is refused
-as well, and says which of the two it is:
-
-```verum
-@type_name(Int)
-// error<E0442>: `@type_name` is not implemented: the grammar's
-//               `meta_function_name` production lists it, but no lowering
-//               exists, so the call has no value to produce
+// Valid:
+integrate(|x| @sin(x), 0.0, 3.14159265, 100000)
 ```
 
 :::
 
-:::note{title="How it used to behave, and why the change matters"}
+## Compile-time evaluation and cubical intervals
 
-Until this was fixed, none of the four calls above stopped the build. The
-parser emitted `warning<E0410>: unknown meta-function`, the expression took
-the type `Unit`, and the call lowered to `nil`.
+### `@const(expr, ...)`
 
-`nil` is indistinguishable from a legitimate answer, so the failure was
-loud only where `Unit` happened not to fit:
+- **Arity:** `AtLeast(1)` (`[Any]`) · **Grammar list:** yes · **Status:** Implemented
 
-```verum
-const REV: Text = @project_git_revision();
-// warning: unknown meta-function `@project_git_revision`
-// error<E400>: Type mismatch: expected 'Text', found 'Unit'
-```
-
-That is the loud half. The quiet half had no second line at all — in
-*statement* position `Unit` is exactly what the position wants, so nothing
-was mismatched and nothing was reported:
+Forces compile-time evaluation of an expression in contexts where constant
+evaluation is required (for example array sizes or constant declarations).
+`@const` requires compile-time value lowering; an expression that cannot be
+materialised before VBC code generation is rejected.
 
 ```verum
-// Open-coded Linux syscalls for yielding the current thread:
-@cfg(target_arch = "x86_64")  { @syscall(24); }
-@cfg(target_arch = "aarch64") { @syscall(124); }
-// warning: unknown meta-function `@syscall`
-// …and nothing else. Both branches compiled to nothing, so a spin loop
-// calling yield_now never gave way to the scheduler — no crash, no
-// wrong value, no diagnostic anyone reads.
+const MAX_WINDOW: Int = @const(128 * 16);
+type Buffer is [Byte; @const(64 * 4)];
 ```
 
-The same silence cost `File.size()` its answer: `core/io/file.vr` built the
-`fstat(2)` buffer with `@zeroed()`, which is not a meta-function, so the
-buffer was a zero-byte object handed to an FFI.
+### Cubical interval primitives
 
-:::
+Six registered interval operations execute in the cubical type kernel with
+checked `Interval` operands:
 
-Sections marked **Not yet callable** below are in this state: the builtin
-is implemented in the compiler, but no spelling reaches it yet. Calling one
-is now an error naming the name, not a silent `nil`.
+| Function | Arity | Arguments | Returns | Status |
+|----------|-------|-----------|---------|--------|
+| `@builtin_i0()` | `Exact(0)` | — | `Interval` | Implemented |
+| `@builtin_i1()` | `Exact(0)` | — | `Interval` | Implemented |
+| `@builtin_interval_rev(i)` | `Exact(1)` | `[Interval]` | `Interval` | Implemented |
+| `@builtin_interval_meet(i, j)` | `Exact(2)` | `[Interval, Interval]` | `Interval` | Implemented |
+| `@builtin_interval_join(i, j)` | `Exact(2)` | `[Interval, Interval]` | `Interval` | Implemented |
+| `@builtin_interval_eq(i, j)` | `Exact(2)` | `[Interval, Interval]` | `Bool` | Implemented |
 
-:::
+- `@builtin_i0` and `@builtin_i1` produce the interval endpoints `0` and `1`.
+- `@builtin_interval_rev(i)` computes endpoint reversal (`1 - i`).
+- `@builtin_interval_meet(i, j)` and `@builtin_interval_join(i, j)` compute the
+  De Morgan lattice meet (`i ∧ j`) and join (`i ∨ j`).
+- `@builtin_interval_eq(i, j)` compares two interval terms for equality.
 
-## Evaluation and diagnostics
+### The open `@builtin_*` namespace
 
-### `@const(expr)`
+Any expression-position call whose name begins with `builtin_` (outside the
+six explicit interval rows above) belongs to the open `@builtin_*` namespace
+(`verum_ast::meta_fn::is_builtin_namespace`). Its semantics and result type
+come from its standard-library declaration site rather than a fixed arity row
+in `REGISTRY`.
 
-Forces compile-time evaluation of an expression. Useful when the
-compiler has not automatically constant-folded a call in a context
-where constness is required (e.g. array sizes, refinements).
+Several cubical primitives in this namespace carry dedicated type-checker
+rules:
 
-```verum
-const MAX_WINDOW: Int = @const(compute_max_window(128, 16));
+- `@builtin_unglue(g)` — eliminates a cubical `Glue` value to its carrier type
+  (1 argument; non-`Glue` arguments fail with `E0444`).
+- `@builtin_hcomp(phi, walls, base)` — homogeneous composition over an interval
+  extent `phi: Interval`, wall family `Interval -> A`, and base witness `base: A`
+  (3 arguments).
+- `@builtin_path_app(p, i)` — applies a cubical `Path` `p` at `i: Interval`
+  (2 arguments).
+- `@builtin_transport(p, x)` — transports `x` along a path of types `p`
+  (2 arguments).
 
-type Buffer is [Byte; @const(max_size())];
-```
+Using a cubical **type** marker (such as a type-level `@builtin_*` alias
+target) in value position is rejected with `E0444`.
 
-`@const` can only be applied to expressions that are *semantically*
-pure and evaluable with only compile-time inputs. A call that reads
-state (`&mut`, IO, tick counters) is a compile error.
+## Compile-time diagnostics
 
 ### `@error("msg")`
 
-Emits a compile-time error with the given message and aborts
-compilation.
+- **Arity:** `Exact(1)` (`[TextLiteral]`) · **Grammar list:** yes · **Status:** Implemented
+
+Emits a compile-time error (`E0445`) carrying the literal message and aborts
+compilation. The argument must be a text literal (`E0444` otherwise).
 
 ```verum
 @cfg(target_endian = "big")
-@error("verum_foo requires little-endian");
+@error("this cog requires a little-endian target");
 ```
-
-Often used conditionally under `@cfg(...)` to prevent unsupported
-builds.
 
 ### `@warning("msg")`
 
-Emits a compile-time warning but continues the compilation. The
-message appears in `verum build` output with a `[W]` marker.
+- **Arity:** `Exact(1)` (`[TextLiteral]`) · **Grammar list:** yes · **Status:** Implemented
+
+Emits a compile-time warning carrying the literal message and continues
+compilation, evaluating to `()`. The argument must be a text literal.
 
 ```verum
-@warning("Deprecated: use the new API");
+@warning("deprecated configuration flag enabled");
 ```
 
 ## Token manipulation
 
-### `@stringify(tokens)`
+### `@stringify(expr)`
 
-Takes arbitrary tokens and returns their source form as a `Text`
-literal, verbatim (with whitespace normalised).
+- **Arity:** `Exact(1)` (`[Any]`) · **Grammar list:** yes · **Status:** Implemented
+
+Returns the formatted source text of `expr` as a compile-time `Text` constant
+without evaluating `expr`.
 
 ```verum
-let lhs = @stringify(x + 2 * y);       // "x + 2 * y"
+let lhs: Text = @stringify(x + 2 * y);  // "x + 2 * y"
 ```
-
-Primarily used inside macros to produce human-readable error
-messages.
 
 ### `@concat(a, b, ...)`
 
-Concatenates its arguments — all literals — into a single `Text`,
-`Ident`, or integer at compile time.
+- **Arity:** `AtLeast(0)` (`[Any]`) · **Grammar list:** yes · **Status:** Implemented
+
+Folds zero or more literal arguments into a single `Text` constant at compile
+time. `@concat()` with zero arguments is valid and evaluates to the empty
+string `""`. Non-literal arguments are refused at lowering time.
 
 ```verum
+const EMPTY: Text = @concat();
 const GREETING: Text = @concat("Hello, ", "world!");
-```
-
-Used inside macros to synthesise new identifiers:
-
-```verum
-meta fn getter(name: ident) -> TokenStream {
-    let g = @concat("get_", name);
-    quote { fn $g(&self) -> Self.$name { self.$name } }
-}
 ```
 
 ## Build configuration
 
-### `@cfg(condition)`
+### `@cfg(predicate)`
 
-Evaluates a **compile-time** configuration predicate. Returns a `Bool`.
+- **Arity:** `Exact(1)` (`[CfgPredicate]`) · **Grammar list:** yes · **Status:** Implemented
 
-Conditions can check:
+Evaluates a compile-time configuration predicate via `CfgEvaluator` and
+produces a `Bool` constant. Supported predicate forms:
 
-- A build flag:    `@cfg(feature = "async")`
-- A target:        `@cfg(target_os = "linux")`
-- A profile:       `@cfg(profile = "release")`
-- A combination:   `@cfg(all(unix, feature = "foo"))`
-- A negation:      `@cfg(not(windows))`
-- Any of:          `@cfg(any(debug, test))`
+- Feature flag: `@cfg(feature = "async")`
+- Target OS / arch / pointer width / endian: `@cfg(target_os = "linux")`,
+  `@cfg(target_arch = "aarch64")`, `@cfg(target_pointer_width = "64")`
+- Platform family / mode: `@cfg(unix)`, `@cfg(windows)`, `@cfg(debug)`,
+  `@cfg(test)`
+- Combinators: `@cfg(all(unix, feature = "tls"))`, `@cfg(any(debug, test))`,
+  `@cfg(not(windows))`
 
 ```verum
 fn handle(duration: Int) {
@@ -198,547 +216,374 @@ fn handle(duration: Int) {
     }
 }
 
-// Compile-time branch — dead code eliminated:
 @cfg(target_os = "linux")
 type Backend is EpollBackend;
 @cfg(target_os = "macos")
 type Backend is KqueueBackend;
 ```
 
-As an attribute, `@cfg` selects the declaration it annotates. Put it on the
-file’s `module` header to select the whole file; a condition on a `mount`
-selects only that import. Selection uses the compilation target, including
-when collecting signatures and compiling incremental bodies. An inactive
-parent cannot enable a child, and malformed module conditions are errors
-even after a condition that evaluates to false.
-
-See `@cfg` conditions in the full form at
-[reference/attribute-registry](/docs/reference/attribute-registry).
+As a declaration or block attribute, `@cfg` excludes inactive items, methods,
+variant cases, payload fields, and statement blocks before type checking. See
+[Attributes](/docs/language/attributes#conditional-compilation-cfg) and
+[Attribute Registry](/docs/reference/attribute-registry#conditional-compilation).
 
 ## Source location
 
-These meta functions take **no arguments** and return the position
-of the call site.
+All five source-location meta-functions take zero arguments (`Exact(0)`), are
+listed in `meta_function_name`, and may be written bare (`@file`) or called
+(`@file()`).
 
-:::caution{title="`@line()` and `@column()` answer 0, and `@file()` answers a module"}
+:::caution{title="Current codegen output for `@file`, `@line`, and `@column`"}
 
-Measured against the shipped compiler: `@line()` and `@column()` return
-**0** everywhere, and `@file()` returns the enclosing function's module
-prefix rather than a path. Code generation carries no source position for
-the call, and the accessors behind these three say `Placeholder` in their
-own bodies.
-
-The signatures below are the contract; the values are not yet the ones the
-contract promises. They are documented here rather than in a changelog
-because a reader who logs `@line()` and sees `0` needs to know it is the
-compiler, not their program.
-
-`@module()` and `@function()` do answer correctly.
+`@module()` and `@function()` produce the enclosing module path and function
+name. `@line()` and `@column()` currently evaluate to `0`, and `@file()`
+returns the enclosing module prefix while per-call source positions are not
+yet threaded into VBC code generation.
 
 :::
 
 ### `@file()`
 
-Returns the source file path as a `Text`.
+Returns the current source location file identifier as `Text`.
 
 ```verum
-print(f"logged from {@file()}");       // logged from src/foo.vr
+print(f"logged from {@file()}");
 ```
 
 ### `@line()`
 
-Returns the source line number as an `Int`.
+Returns the source line number as `Int`.
 
 ```verum
-print(f"at line {@line()}");           // at line 42
+print(f"at line {@line()}");
 ```
 
 ### `@column()`
 
-Returns the column (1-based) as an `Int`.
+Returns the 1-based source column number as `Int`.
 
 ### `@module()`
 
-Returns the current module's dotted path as a `Text`.
+Returns the current module's dotted path as `Text` (for example
+`"cog.net.server"`).
 
 ```verum
-@module()   // "crate.net.server"
+let here: Text = @module();  // "cog.net.server"
 ```
 
 ### `@function()`
 
-Returns the current function's name as a `Text`.
+Returns the enclosing function's simple name as `Text`.
 
 ```verum
 fn handle(req: Request) -> Response {
-    log(@function(), req);   // "handle"
-    ...
+    log(@function(), req);  // "handle"
+    process(req)
 }
 ```
 
 ## Numeric
 
-Thirteen numeric meta-functions fold to a single VBC instruction each.
-They are not in the grammar's `meta_function_name` production — they reach
-expression position through `meta_call`, which admits any path — but the
-compiler implements every one.
+Fourteen numeric meta-functions lower directly to single VBC instructions. They
+enter expression position through `meta_call`, and every one is implemented
+with fixed arity and numeric argument checks.
 
-`@abs`, `@min`, `@max`, `@clamp` and `@pow` are polymorphic over `Ord`, so
-integer arguments give an integer answer. The rest are float-in, float-out.
+Five are **polymorphic over `Numeric`** (`Int` or `Float`): if all arguments
+are `Int`, the result is `Int`; if any argument is `Float`, the result widens
+to `Float`:
+
+| Function | Arity | Arguments | Returns | Status |
+|----------|-------|-----------|---------|--------|
+| `@abs(x)` | `Exact(1)` | `[Numeric]` | `Int` or `Float` | Implemented |
+| `@min(a, b)` | `Exact(2)` | `[Numeric, Numeric]` | `Int` or `Float` | Implemented |
+| `@max(a, b)` | `Exact(2)` | `[Numeric, Numeric]` | `Int` or `Float` | Implemented |
+| `@clamp(v, lo, hi)` | `Exact(3)` | `[Numeric, Numeric, Numeric]` | `Int` or `Float` | Implemented |
+| `@pow(base, exp)` | `Exact(2)` | `[Numeric, Numeric]` | `Int` or `Float` | Implemented |
+
+Nine are **float-in, `Float`-out** (integer arguments coerce):
+
+| Function | Arity | Arguments | Returns | Status |
+|----------|-------|-----------|---------|--------|
+| `@sqrt(x)` | `Exact(1)` | `[Float]` | `Float` | Implemented |
+| `@sin(x)` | `Exact(1)` | `[Float]` | `Float` | Implemented |
+| `@cos(x)` | `Exact(1)` | `[Float]` | `Float` | Implemented |
+| `@tan(x)` | `Exact(1)` | `[Float]` | `Float` | Implemented |
+| `@log(x)` | `Exact(1)` | `[Float]` | `Float` | Implemented |
+| `@exp(x)` | `Exact(1)` | `[Float]` | `Float` | Implemented |
+| `@floor(x)` | `Exact(1)` | `[Float]` | `Float` | Implemented |
+| `@ceil(x)` | `Exact(1)` | `[Float]` | `Float` | Implemented |
+| `@round(x)` | `Exact(1)` | `[Float]` | `Float` | Implemented |
 
 ```verum
-@abs(0 - 5)          // 5
-@min(3, 7)           // 3
-@max(3, 7)           // 7
-@clamp(9, 1, 5)      // 5
-@pow(2, 3)           // 8
+let a = @abs(0 - 5);         // 5 (Int)
+let b = @min(3, 7);          // 3 (Int)
+let c = @max(3, 7);          // 7 (Int)
+let d = @clamp(9, 1, 5);     // 5 (Int)
+let e = @pow(2, 3);          // 8 (Int)
 
-@sqrt(4.0)           // 2.0
-@floor(1.7)          // 1.0
-@ceil(1.2)           // 2.0
-@round(1.5)          // 2.0
-@sin(x) @cos(x) @tan(x) @log(x) @exp(x)
-```
+let r = @sqrt(4.0);          // 2.0 (Float)
+let f = @floor(1.7);         // 1.0 (Float)
+let g = @ceil(1.2);          // 2.0 (Float)
+let h = @round(1.5);         // 2.0 (Float)
 
-The polymorphic result type is what makes the common shape work — a
-dynamic-programming recurrence over `Int` stays `Int`:
-
-```verum
+// Polymorphic Int recurrence:
 dp[i][j] = @max(dp[i - 1][j], dp[i][j - 1]);
 ```
 
-Each name's arity is fixed and checked: `@pow(2)` and `@clamp(9, 1)` are
-errors, not silently-defaulted calls.
+## Backend escape hatches
 
-A meta-function cannot be passed as a value — `integrate(@sin, a, b, n)`
-is refused. Wrap it in a lambda, which the diagnostic spells out for you:
+These low-level forms target VBC, inline assembly, LLVM, or MLIR directly.
+Application code should prefer normal standard-library functions; these names
+exist primarily for `core/` and low-level systems code.
 
-```verum
-integrate(|x| @sin(x), 0.0, 3.14159265, 100000)
-```
+| Function | Arity | Arguments | Returns | Status | Notes |
+|----------|-------|-----------|---------|--------|-------|
+| `@intrinsic(name, ...)` | `AtLeast(1)` | `[TextLiteral, Any]` | inferred from intrinsic | Implemented | Dispatches a named VBC intrinsic. First argument must be a text literal (`E0444` on bare identifiers). |
+| `@vbc(OPCODE, ...)` | `AtLeast(1)` | `[Ident, Any]` | context-inferred | Implemented | Emits a VBC intrinsic by bare opcode identifier (used in `core/math/`). First argument must be an identifier. |
+| `@asm(template, ...)` | `AtLeast(1)` | `[TextLiteral, Any]` | `()` | Implemented | Inline assembly / barrier statement (e.g. `@asm("lfence")`). Evaluates to `()` as a no-op in the sequential Tier 0 interpreter; native emission targets Tier 1. |
+| `@llvm(ir, ...)` | `AtLeast(1)` | `[TextLiteral, Any]` | context-inferred / `()` | Implemented | LLVM-backend escape hatch in expression position; evaluates to `()` in Tier 0. |
+| `@llvm_only(reason, ...)` | `AtLeast(1)` | `[TextLiteral, Any]` | context-inferred / `()` | Implemented | Usually written as a declaration attribute (`@llvm_only(reason = "...")`); also accepted in expression position with the same lowering as `@llvm`. |
+| `@vbc_raw(OPCODE, ...)` | `AtLeast(1)` | `[Ident, Any]` | — | **Unimplemented** (`E0442`) | Reserved; refused at call time. |
+| `@mlir(op, ...)` | `AtLeast(1)` | `[TextLiteral, Any]` | — | **Unimplemented** (`E0442`) | Reserved; refused at call time. |
+| `@mlir_typed(op, ...)` | `AtLeast(1)` | `[TextLiteral, Any]` | — | **Unimplemented** (`E0442`) | Reserved; refused at call time. |
+| `@with_params(...)` | `AtLeast(1)` | `[Any]` | — | **Unimplemented** (`E0442`) | Reserved; refused at call time. |
 
-The zero-argument names are the exception, because for them the bare form
-*is* the call: `@file` and `@file()` mean the same thing.
+## Runtime introspection
+
+| Function | Arity | Arguments | Returns | Status | Notes |
+|----------|-------|-----------|---------|--------|-------|
+| `@get_tag(variant)` | `Exact(1)` | `[Any]` | `Int` | Implemented | Extracts the discriminant tag index of a sum-type value via VBC `GetTag`. |
+| `@has_gpu()` | `Exact(0)` | — | — | **Unimplemented** (`E0442`) | Reserved; refused at call time. |
+
+## Error handling and async
+
+| Function | Arity | Arguments | Returns | Status | Notes |
+|----------|-------|-----------|---------|--------|-------|
+| `@catch(expr)` | `Exact(1)` | `[Any]` | `Result<T, E>` | Implemented | Evaluates `expr` (invoking a zero-argument closure if given) inside a VBC `TryBegin`/`TryEnd` boundary, returning `Result.Ok(v)` or `Result.Err(exc)`. |
+| `@catch_cbgr_violation(expr)` | `Exact(1)` | `[Any]` | `Result<T, E>` | Implemented | Captures CBGR memory-safety violations from `expr` or a zero-argument closure as `Result.Err(...)`. |
+| `@block_on(expr)` | `Exact(1)` | `[Any]` | `T` | Implemented | Runs an async expression synchronously in Tier 0 and produces its result. |
+| `@timeout(expr [, dur])` | `Range(1, 2)` | `[Any, Any]` | `T` | Implemented | Accepts 1 or 2 arguments (used both as a 1-argument nursery modifier such as `nursery @timeout(100.ms) { ... }` and in 2-argument call form); yields the evaluated first argument. |
+
+## Memory and CBGR
+
+| Function | Arity | Arguments | Returns | Status | Notes |
+|----------|-------|-----------|---------|--------|-------|
+| `@forget(val)` | `Exact(1)` | `[Any]` | `()` | Implemented | Transfers ownership of `val` and suppresses its destructor. |
+| `@ref_eq(a, b)` | `Exact(2)` | `[Any, Any]` | `Bool` | Implemented | Tests reference/pointer identity (`CmpI::Eq`). |
+| `@get_generation(r)` | `Exact(1)` | `[Any]` | `Int` | Implemented | Reads the CBGR generation carried by a reference. |
+| `@get_stored_generation(r)` | `Exact(1)` | `[Any]` | `Int` | Implemented | Reads the CBGR generation stored in the allocation header. |
+
+## Collections and unwrapping
+
+| Function | Arity | Arguments | Returns | Status | Notes |
+|----------|-------|-----------|---------|--------|-------|
+| `@unwrap(expr)` | `Exact(1)` | `[Any]` | `T` | Implemented | Extracts payload field 0 of a `Maybe<T>` or data-carrying variant; panics if absent. |
+| `@list_with_capacity([n])` | `Range(0, 1)` | `[Numeric]` | `List<T>` | Implemented | Allocates an empty `List<T>` with an optional capacity hint. |
+| `@byte_list_with_capacity([n])` | `Range(0, 1)` | `[Numeric]` | `List<Byte>` | Implemented | Allocates an empty packed-byte `List<Byte>` (1 byte per element; defaults to capacity 16 when omitted). |
 
 ## Type introspection
 
-:::caution{title="Not yet callable"}
+:::caution{title="Reserved and refused (`E0442`)"}
 
-Every name in this section is **reserved and refused**. The compiler
-recognises each one — they are in the grammar's own `meta_function_name`
-production — and has no lowering for any of them, because lowering needs
-the type checker's view of the argument threaded into code generation and
-that path does not exist yet.
+All thirteen expression-position type-introspection meta-functions below are
+registered in `verum_ast::meta_fn::REGISTRY` with `Status::Unimplemented`.
+Calling any of them in expression position is refused with `E0442` naming the
+meta-function rather than returning `nil`:
 
 ```verum
-@type_name(Int)
+let name = @type_name(Int);
 // error<E0442>: `@type_name` is not implemented: the grammar's
 //               `meta_function_name` production lists it, but no lowering
 //               exists, so the call has no value to produce
 ```
 
-The signatures below describe the intended behaviour and are the contract
-an implementation has to meet. Until then, a refusal naming the name is the
-honest answer — these used to evaluate to `nil` in silence.
+For size, alignment, stride, type name, and type ID, use
+[Type Properties](/docs/language/type-properties) (`T.size`, `T.alignment`,
+`T.stride`, `T.name`, `T.id`). Inside `meta fn` declarations, use the
+`TypeInfo` meta-context (`core.meta.contexts.TypeInfo`).
 
 :::
 
-Compile-time type introspection lets macros inspect type structure.
-All these return compile-time values used inside `meta fn` bodies.
+All type-taking forms pass the type as a **positional argument** in
+parentheses (`@type_name(T)`, `@fields_of(T)`, `@size_of(T)`), not as a
+generic type argument.
 
-### `@type_name<T>()`
+| Function | Arity | Arguments | Grammar list | Intended return | Status |
+|----------|-------|-----------|--------------|-----------------|--------|
+| `@type_name(T)` | `Exact(1)` | `[TypeName]` | yes | `Text` (prefer `T.name`) | **Unimplemented** (`E0442`) |
+| `@type_fields(T)` | `Exact(1)` | `[TypeName]` | yes | `List<(Text, Type)>` | **Unimplemented** (`E0442`) |
+| `@type_of(expr)` | `Exact(1)` | `[Any]` | yes | `Type` | **Unimplemented** (`E0442`) |
+| `@fields_of(T)` | `Exact(1)` | `[TypeName]` | yes | `List<(Text, Type)>` | **Unimplemented** (`E0442`) |
+| `@variants_of(T)` | `Exact(1)` | `[TypeName]` | yes | `List<(Text, Type)>` | **Unimplemented** (`E0442`) |
+| `@field_access(val, "name")` | `Exact(2)` | `[Any, TextLiteral]` | yes | field expression | **Unimplemented** (`E0442`) |
+| `@is_struct(T)` | `Exact(1)` | `[TypeName]` | yes | `Bool` | **Unimplemented** (`E0442`) |
+| `@is_enum(T)` | `Exact(1)` | `[TypeName]` | yes | `Bool` | **Unimplemented** (`E0442`) |
+| `@is_tuple(T)` | `Exact(1)` | `[TypeName]` | yes | `Bool` | **Unimplemented** (`E0442`) |
+| `@implements(T, Protocol)` | `Exact(2)` | `[TypeName, TypeName]` | yes | `Bool` | **Unimplemented** (`E0442`) |
+| `@size_of(T)` | `Exact(1)` | `[TypeName]` | no | `Int` (use `T.size`) | **Unimplemented** (`E0442`) |
+| `@align_of(T)` | `Exact(1)` | `[TypeName]` | no | `Int` (use `T.alignment`) | **Unimplemented** (`E0442`) |
+| `@type_id(T)` | `Exact(1)` | `[TypeName]` | no | `Int` (use `T.id`) | **Unimplemented** (`E0442`) |
 
-Canonical name of `T` as a `Text`. Equivalent to `T.name` (see
-[Type Properties](/docs/language/type-properties)).
+### Intended surface signatures
+
+- **`@type_name(T)`** — canonical name of `T` as `Text` (for example
+  `"cog.models.User"`). Equivalent to `T.name`.
+- **`@type_of(expr)`** — compile-time type value of `expr`.
+- **`@type_fields(T)` / `@fields_of(T)`** — field descriptors of a record type
+  in declaration order.
+- **`@variants_of(T)`** — variant descriptors of a sum type.
+- **`@field_access(instance, "field")`** — compile-time field access by literal
+  field name.
+- **`@is_struct(T)` / `@is_enum(T)` / `@is_tuple(T)`** — `Bool` classification
+  predicates.
+- **`@implements(T, P)`** — `Bool` protocol conformance test.
+- **`@size_of(T)` / `@align_of(T)` / `@type_id(T)`** — superseded by type
+  properties `T.size`, `T.alignment`, and `T.id`.
 
 ```verum
-@type_name<User>()            // "crate.models.User"
-@type_name<List<Int>>()       // "core.collections.List<core.base.Int>"
-```
-
-### `@type_of(expr)`
-
-The type of `expr`, as a compile-time type value.
-
-```verum
-let t = @type_of(user.email);       // Text
-if @is_struct(@type_of(x)) { ... }
-```
-
-### `@type_fields<T>()`
-
-Returns a compile-time `List<FieldDescriptor>` describing `T`'s fields
-— name, type, offset, attributes.
-
-```verum
-meta fn describe<T>() {
-    for field in @type_fields<T>() {
-        @println(f"  {field.name}: {field.type_name}");
+// Intended reflection shape inside a meta fn (use TypeInfo methods today):
+meta fn describe<T>() using [TypeInfo] {
+    for field in TypeInfo.fields_of<T>() {
+        print(f"  {field.name}: {field.type_name}");
     }
 }
 ```
 
-### `@field_access<T>(instance, field_name)`
+## Build-asset and project-info meta builtins
 
-Produces an expression that accesses the named field on a value of
-type `T`. Equivalent to `instance.field_name`, but computable at
-compile time inside macros.
+:::caution{title="Not in the `@`-expression registry (`E0410` if called with `@`)"}
 
-### `@fields_of<T>()`
+The asset-loading and version-stamping helpers below are registered as
+meta-interpreter builtins under `BuildAssets` and `ProjectInfo`
+(`crates/verum_compiler/src/meta/builtins/build_assets.rs` and
+`project_info.rs`), **not** in `verum_ast::meta_fn::REGISTRY`. Writing
+`@embed(...)`, `@embed_glob(...)`, `@codegen(...)`, `@version_stamp()`,
+`@project_git_revision()`, or `@project_build_time_ms()` in ordinary
+expression position fails with hard compile error `E0410`.
 
-Returns a compile-time `List<Text>` of `T`'s field names (in
-declaration order). For records and tuple-like types.
-
-### `@variants_of<T>()`
-
-Returns the variant names of a variant (sum) type as a compile-time
-`List<Text>`.
-
-```verum
-type Event is Click | Keypress | Tick;
-
-const NAMES: List<Text> = @variants_of<Event>();   // ["Click", "Keypress", "Tick"]
-```
-
-### `@is_struct<T>()`
-
-Is `T` a record type? Returns `Bool` at compile time.
-
-### `@is_enum<T>()`
-
-Is `T` a variant (sum) type?
-
-### `@is_tuple<T>()`
-
-Is `T` a tuple type?
-
-### `@implements(T, P)`
-
-Does `T` implement protocol `P`?
-
-```verum
-meta fn debug_if_possible<T>(x: T) {
-    if @implements(T, Debug) {
-        @println("{x:?}");
-    } else {
-        @println("<{@type_name<T>()}>");
-    }
-}
-```
-
-## Build-asset embedding
-
-:::caution{title="Not yet callable"}
-
-`@embed`, `@embed_glob` and `@codegen` are implemented in the compiler's
-builtin registry, but no `@`-spelling reaches them: written as shown they
-warn `E0410` and evaluate to `Unit`. The behaviour described in this
-section is the design; treat the code blocks as the intended surface, not
-as working examples.
-
-Both halves of that are one command each, so this box can be checked
-rather than believed:
-
-```
-grep -c '"embed"'  crates/verum_compiler/src/meta/builtins/build_assets.rs
-grep -rc '"@embed"' crates/ --include='*.rs'     # 0 — the sigil form
-```
-
-The first finds the registration; the second finds nothing.
-:::
-
-Compile-time file loading is sandboxed behind the `BuildAssets`
-context. All paths are restricted to the project root and
-configured asset directories — absolute paths and `..`
-traversal are rejected with a meta error.
-
-### `@embed(path)` — file bytes literal
-
-Loads the file at `path` (relative to the project root) and
-substitutes its bytes as a `Bytes` constant in the AST. Equivalent
-to calling `include_bytes(path)` from inside a `meta fn` but
-spelled as an attribute-style macro call so it composes
-naturally with constant declarations.
-
-```verum
-const ICON: Bytes = @embed("assets/icon.png");
-const FONT: Bytes = @embed("fonts/Inter-Regular.ttf");
-```
-
-The macro call evaluates at compile time; the resulting bytes
-are baked into the binary. Path traversal (`..`) and absolute
-paths produce a compile error rather than reaching the
-filesystem.
-
-### `@embed_glob(pattern)` — match-many bytes literal
-
-Walk the project tree and return every file matching the
-pattern as a `List<(Text, Bytes)>` keyed on the relative path.
-
-```verum
-// Direct children of assets/icons/
-const ICONS: List<(Text, Bytes)> = @embed_glob("assets/icons/*.png");
-
-// Every PNG anywhere under assets/, at any depth
-const ALL_IMAGES: List<(Text, Bytes)> = @embed_glob("assets/**/*.png");
-
-// Every file in the project, at any depth
-const ALL_FILES: List<(Text, Bytes)> = @embed_glob("**");
-```
-
-Pattern grammar:
-
-| Token | Meaning |
-|-------|---------|
-| `*`     | zero or more chars within one path component (does not cross `/`) |
-| `?`     | exactly one char within one path component |
-| `**`    | zero or more path components — recursive descent. Must be a standalone component (`a**b` is rejected) |
-| literal | verbatim match |
-
-Output is sorted lexicographically by relative path so
-generated bytecode is reproducible across platforms regardless
-of `readdir` ordering. Walk depth is capped at 64 levels to
-prevent symlink-induced cycles from exhausting the stack.
-
-Sandbox: absolute paths and `..` traversal are rejected before
-the filesystem walk starts; symlinks crossing the project root
-are rejected by the per-file `resolve_path` precheck.
-
-### `include_bytes(path)` — meta-fn form
-
-```verum
-meta fn embed_icon(name: Text) -> Bytes using [BuildAssets] {
-    let path = text_concat("icons/", name, ".png");
-    include_bytes(path)
-}
-```
-
-Same dispatcher as `@embed`; pick whichever form composes
-better with the surrounding code. The meta-fn form is the right
-choice when the path is computed (loops, cog-info-driven
-prefixes, etc.); `@embed` is the right choice for a literal
-constant declaration.
-
-### `load_text(path)` / `include_str(path)` — UTF-8 text
-
-Read a file as `Text` instead of `Bytes`. Both names register
-the same dispatcher; pick whichever reads better at the call
-site.
-
-```verum
-meta fn load_template(name: Text) -> Text using [BuildAssets] {
-    let path = text_concat("templates/", name, ".html");
-    include_str(path)
-}
-```
-
-### `@codegen(path)` / `load_toml(path)` — declarative spec parsing
-
-Parse a TOML document at compile time and lift it into a
-`Map<Text, Any>` for downstream meta-fn consumption. The MVP
-foundation for `@codegen` user-meta-fn invocation: once a meta
-fn can take the parsed spec as a `Map`, it can build whatever
-declarations it needs from the data — record types from a
-schema table, intrinsic stubs from a syscall list, lookup
-tables from a config file.
-
-```verum
-const SPEC: Map<Text, Any> = @codegen("schemas/users.toml");
-// SPEC["table"]   == Text("users")
-// SPEC["columns"] == Array([Map{name=..., kind=...}, ...])
-```
-
-| TOML shape          | `MetaValue` shape                |
-|---------------------|----------------------------------|
-| string              | `Text`                           |
-| integer             | `Int`                            |
-| float               | `Float`                          |
-| boolean             | `Bool`                           |
-| datetime (RFC 3339) | `Text` (Display form)            |
-| array               | `Array<MetaValue>`               |
-| table               | `Map<Text, MetaValue>`           |
-
-The root document **must** be a top-level table. Bare values
-(`name = "x"` is a table with one key, but `[42, 43]` as the
-whole document) are rejected with a clear diagnostic.
-
-Both `load_toml` (function-call form) and `codegen` (macro-call
-attribute form) resolve to the same dispatcher; pick whichever
-reads better at the call site. Both inherit the standard
-`BuildAssets` sandbox: absolute paths, `..` traversal, and
-symlinks crossing the project root all fail before the
-filesystem is touched.
-
-### Asset queries
-
-| Function                | Signature                                            | Description                       |
-|-------------------------|------------------------------------------------------|-----------------------------------|
-| `asset_exists(path)`    | `(Text) -> Bool`                                     | True if the file exists           | not yet callable |
-| `asset_list_dir(path)`  | `(Text) -> List<Text>`                               | List directory entries            | not yet callable |
-| `asset_metadata(path)`  | `(Text) -> (UInt, UInt, Bool, Bool, Bool)`           | size, mtime ns, is_dir/file/symlink | not yet callable |
-
-All four require `using [BuildAssets]` in a `meta fn`; the
-attribute forms (`@embed`, `@include_str`) inherit the same
-sandbox automatically.
-
-### Sandbox guarantees
-
-- **Absolute paths rejected.** `/etc/passwd` and similar fail
-  the precheck before any filesystem syscall fires.
-- **No `..` traversal.** A path containing `..` returns
-  `MetaError.Other("Path traversal …")`.
-- **No symlinks across the root boundary.** A symlink under the
-  project root that resolves outside the root fails the same
-  precheck.
-- **No environment variable expansion.** Paths are taken as
-  literal source-relative paths.
-
-## Version stamping
-
-:::caution{title="Not yet callable"}
-
-`@version_stamp`, `@project_git_revision` and `@project_build_time_ms`
-are implemented in the compiler's builtin registry, but no `@`-spelling
-reaches them: written as shown they warn `E0410` and evaluate to `Unit`.
-The measured output is in the note at the top of this page; the two
-halves of WHY are one grep each:
-
-```
-grep -rn '"version_stamp"\|"project_git_revision"\|"project_build_time_ms"' crates/ --include='*.rs'
-# three hits, all in verum_compiler/src/meta/builtins/project_info.rs
-#   — the implementations exist
-
-grep -c 'version_stamp\|project_git_revision\|project_build_time_ms' crates/verum_fast_parser/src/expr.rs
-# 0 — and KNOWN_META_FUNCTIONS in that file is the list the PARSER
-#     consults, so no `@`-spelling can reach the three implementations
-```
-
-Two registries, and a name in one but not the other is exactly this
-failure. Treat the code blocks below as the intended surface.
+Inside a `meta fn`, access build assets and project metadata through the
+`BuildAssets` and `ProjectInfo` contexts (`core.meta.contexts`).
 
 :::
 
-Compile-time injection of (cog version, git revision, build time)
-without forcing the build to drag in network or environment-
-variable access. The pipeline driver populates the underlying
-data substrate (`ProjectInfoData.git_revision`,
-`build_time_unix_ms`); the builtins read it.
+### Build-asset sandbox builtins (`BuildAssets`)
 
-### `@version_stamp()` — canonical triple
+All paths are resolved relative to the project root and configured asset
+directories:
 
-```verum
-const STAMP: (Text, Text, UInt) = @version_stamp();
-// (cog version, git SHA-1, build time ms since unix epoch)
-```
+- Absolute paths (such as `/etc/passwd`) are rejected before any filesystem
+  call.
+- Path traversal (`..`) fails with a sandbox error.
+- Symlinks escaping the project root fail the path-resolution check.
+- Paths are literal project-relative paths with no environment-variable
+  expansion.
 
-The triple is the canonical shape. Each component has a
-deterministic fallback so the generated bytecode is identical
-regardless of whether `git` is on PATH or whether the build is
-running in `--no-version-stamp` reproducible mode:
+| Builtin | Signature | Description | `@`-expr status |
+|---------|-----------|-------------|-----------------|
+| `include_bytes(path)` / `embed(path)` | `(Text) -> Bytes` | Load file bytes relative to project root | `E0410` as `@embed` (meta builtin only) |
+| `embed_glob(pattern)` | `(Text) -> List<(Text, Bytes)>` | Recursively match project files in lexicographic order (max walk depth 64; supports `*`, `?`, and standalone `**`) | `E0410` as `@embed_glob` (meta builtin only) |
+| `load_text(path)` / `include_str(path)` | `(Text) -> Text` | Read UTF-8 text relative to project root | meta builtin only |
+| `load_toml(path)` / `codegen(path, fn)` | `(Text) -> Map<Text, Any>` | Parse a root-table TOML file into a compile-time `Map` | `E0410` as `@codegen` (meta builtin only) |
+| `asset_exists(path)` | `(Text) -> Bool` | Check whether an asset path exists | meta builtin only |
+| `asset_list_dir(path)` | `(Text) -> List<Text>` | List directory entries under project root | meta builtin only |
+| `asset_metadata(path)` | `(Text) -> (UInt, UInt, Bool, Bool, Bool)` | Return `(size, mtime_ns, is_dir, is_file, is_symlink)` | meta builtin only |
 
-| Component | Source | Fallback |
-|-----------|--------|----------|
-| version | `version` field of `Verum.toml` | the field itself (cogs MUST declare a version) |
-| git revision | `git rev-parse HEAD` at pipeline start | empty string `""` |
-| build time ms | `SystemTime.now()` at pipeline start | `0` |
+### Version-stamping builtins (`ProjectInfo`)
 
-### `@project_git_revision()` — bare SHA
+The pipeline populates project metadata (`Verum.toml` version, git revision,
+and build timestamp) with deterministic fallbacks for reproducible builds
+(`--no-version-stamp` yields `""` for git revision and `0` for build time):
 
-```verum
-const REV: Text = @project_git_revision();
-```
+| Builtin | Signature | Fallback | `@`-expr status |
+|---------|-----------|----------|-----------------|
+| `version_stamp()` | `() -> (Text, Text, UInt)` | `(cog version, "", 0)` | `E0410` as `@version_stamp` (meta builtin only) |
+| `project_git_revision()` | `() -> Text` | `""` | `E0410` as `@project_git_revision` (meta builtin only) |
+| `project_build_time_ms()` | `() -> UInt` | `0` | `E0410` as `@project_build_time_ms` (meta builtin only) |
 
-Returns just the SHA-1 (or empty string when unavailable).
-Useful for log banners, HTTP `User-Agent`, panic-handler
-breadcrumbs — anywhere only the revision is needed and pulling
-in version + timestamp would be noise.
+## Complete registry summary (all 66 rows + `@builtin_*`)
 
-### `@project_build_time_ms()` — bare timestamp
+Every entry below matches `crates/verum_ast/src/meta_fn.rs::REGISTRY` verbatim.
+Rows marked **Unimplemented** are refused with `E0442` at call time.
 
-```verum
-const BUILT_AT: UInt = @project_build_time_ms();
-```
-
-Returns just the millisecond stamp (or `0` when suppressed).
-
-## Usage in macros
-
-Meta functions are at their most useful inside `meta fn` bodies,
-where they cooperate with `quote { ... }`:
-
-```verum
-meta fn derive_display<T>() -> TokenStream {
-    let name = @type_name<T>();
-    let fields = @type_fields<T>();
-
-    quote {
-        implement Display for $T {
-            fn fmt(&self, f: &mut Formatter) -> FmtResult {
-                f.write(f"{$name} {{");
-                $[for field in fields {
-                    f.write(f"  {${field.name}}: {self.${field.name}}");
-                }]
-                f.write("}")
-            }
-        }
-    }
-}
-```
-
-## Summary
-
-The **Status** column is the compiler's own answer, not a plan: a name
-marked *refused* is rejected at the call with a diagnostic naming it.
-
-| Function            | Returns                  | Stage   | Status |
-|---------------------|--------------------------|---------|--------|
-| `@const(e)`         | value of `e`             | compile | works |
-| `@error(msg)`       | `!` (aborts)             | compile | works |
-| `@warning(msg)`     | `()`                     | compile | works |
-| `@stringify(t)`     | `Text`                   | compile | works |
-| `@concat(a, b, …)`  | literal                  | compile | works |
-| `@cfg(cond)`        | `Bool`                   | compile | works |
-| `@file()`           | `Text`                   | compile | answers a module name |
-| `@line()`           | `Int`                    | compile | answers 0 |
-| `@column()`         | `Int`                    | compile | answers 0 |
-| `@module()`         | `Text`                   | compile | works |
-| `@function()`       | `Text`                   | compile | works |
-| `@abs(x)`           | `Int` or `Float`         | compile | works |
-| `@min(a, b)`        | `Int` or `Float`         | compile | works |
-| `@max(a, b)`        | `Int` or `Float`         | compile | works |
-| `@clamp(v, lo, hi)` | `Int` or `Float`         | compile | works |
-| `@pow(a, b)`        | `Int` or `Float`         | compile | works |
-| `@sqrt(x)` `@sin` `@cos` `@tan` `@log` `@exp` `@floor` `@ceil` `@round` | `Float` | compile | works |
-| `@size_of(T)` / `@align_of(T)` | `Int` | compile | refused; use type properties |
-| `@type_name<T>()`   | `Text`                   | compile | refused |
-| `@type_of(e)`       | type                     | compile | refused |
-| `@type_fields<T>()` | `List<FieldDescriptor>`  | compile | refused |
-| `@fields_of<T>()`   | `List<Text>`             | compile | refused |
-| `@variants_of<T>()` | `List<Text>`             | compile | refused |
-| `@is_struct<T>()`   | `Bool`                   | compile | refused |
-| `@is_enum<T>()`     | `Bool`                   | compile | refused |
-| `@is_tuple<T>()`    | `Bool`                   | compile | refused |
-| `@implements(T,P)`| `Bool`                   | compile | refused |
-| `@field_access<T>(e, f)` | expression          | compile | refused |
-| `@embed(path)`      | `Bytes`                  | compile (BuildAssets) | not yet callable |
-| `@embed_glob(pat)`  | `List<(Text, Bytes)>`    | compile (BuildAssets) | not yet callable |
-| `@codegen(p)` / `load_toml(p)` | `Map<Text, Any>` | compile (BuildAssets) | not yet callable |
-| `include_bytes(p)`  | `Bytes`                  | compile (BuildAssets, meta-fn form) | not yet callable |
-| `load_text(p)` / `include_str(p)` | `Text`     | compile (BuildAssets) | not yet callable |
-| `asset_exists(p)`   | `Bool`                   | compile (BuildAssets) | not yet callable |
-| `asset_list_dir(p)` | `List<Text>`             | compile (BuildAssets) | not yet callable |
-| `asset_metadata(p)` | `(UInt, UInt, Bool, Bool, Bool)` | compile (BuildAssets) | not yet callable |
-| `@version_stamp()`  | `(Text, Text, UInt)`     | compile (ProjectInfo) | not yet callable |
-| `@project_git_revision()` | `Text`             | compile (ProjectInfo) | not yet callable |
-| `@project_build_time_ms()` | `UInt`            | compile (ProjectInfo) | not yet callable |
+| Meta function | Arity | Arg kinds | Grammar list | Returns | Status |
+|---------------|-------|-----------|--------------|---------|--------|
+| `@const` | `AtLeast(1)` | `[Any]` | yes | value of expr | Implemented |
+| `@builtin_i0` | `Exact(0)` | `[]` | no | `Interval` | Implemented |
+| `@builtin_i1` | `Exact(0)` | `[]` | no | `Interval` | Implemented |
+| `@builtin_interval_rev` | `Exact(1)` | `[Interval]` | no | `Interval` | Implemented |
+| `@builtin_interval_meet` | `Exact(2)` | `[Interval, Interval]` | no | `Interval` | Implemented |
+| `@builtin_interval_join` | `Exact(2)` | `[Interval, Interval]` | no | `Interval` | Implemented |
+| `@builtin_interval_eq` | `Exact(2)` | `[Interval, Interval]` | no | `Bool` | Implemented |
+| `@builtin_*` (open namespace) | declaration-defined | declaration-defined | no | declaration-defined | Implemented |
+| `@error` | `Exact(1)` | `[TextLiteral]` | yes | `!` (`E0445`) | Implemented |
+| `@warning` | `Exact(1)` | `[TextLiteral]` | yes | `()` | Implemented |
+| `@stringify` | `Exact(1)` | `[Any]` | yes | `Text` | Implemented |
+| `@concat` | `AtLeast(0)` | `[Any]` | yes | `Text` | Implemented |
+| `@cfg` | `Exact(1)` | `[CfgPredicate]` | yes | `Bool` | Implemented |
+| `@file` | `Exact(0)` | `[]` | yes | `Text` | Implemented (module prefix) |
+| `@line` | `Exact(0)` | `[]` | yes | `Int` | Implemented (returns `0`) |
+| `@column` | `Exact(0)` | `[]` | yes | `Int` | Implemented (returns `0`) |
+| `@module` | `Exact(0)` | `[]` | yes | `Text` | Implemented |
+| `@function` | `Exact(0)` | `[]` | yes | `Text` | Implemented |
+| `@type_name` | `Exact(1)` | `[TypeName]` | yes | — | Unimplemented (`E0442`) |
+| `@type_fields` | `Exact(1)` | `[TypeName]` | yes | — | Unimplemented (`E0442`) |
+| `@type_of` | `Exact(1)` | `[Any]` | yes | — | Unimplemented (`E0442`) |
+| `@fields_of` | `Exact(1)` | `[TypeName]` | yes | — | Unimplemented (`E0442`) |
+| `@variants_of` | `Exact(1)` | `[TypeName]` | yes | — | Unimplemented (`E0442`) |
+| `@field_access` | `Exact(2)` | `[Any, TextLiteral]` | yes | — | Unimplemented (`E0442`) |
+| `@is_struct` | `Exact(1)` | `[TypeName]` | yes | — | Unimplemented (`E0442`) |
+| `@is_enum` | `Exact(1)` | `[TypeName]` | yes | — | Unimplemented (`E0442`) |
+| `@is_tuple` | `Exact(1)` | `[TypeName]` | yes | — | Unimplemented (`E0442`) |
+| `@implements` | `Exact(2)` | `[TypeName, TypeName]` | yes | — | Unimplemented (`E0442`) |
+| `@size_of` | `Exact(1)` | `[TypeName]` | no | — (use `T.size`) | Unimplemented (`E0442`) |
+| `@align_of` | `Exact(1)` | `[TypeName]` | no | — (use `T.alignment`) | Unimplemented (`E0442`) |
+| `@type_id` | `Exact(1)` | `[TypeName]` | no | — (use `T.id`) | Unimplemented (`E0442`) |
+| `@intrinsic` | `AtLeast(1)` | `[TextLiteral, Any]` | no | intrinsic-defined | Implemented |
+| `@vbc` | `AtLeast(1)` | `[Ident, Any]` | no | context-inferred | Implemented |
+| `@vbc_raw` | `AtLeast(1)` | `[Ident, Any]` | no | — | Unimplemented (`E0442`) |
+| `@mlir` | `AtLeast(1)` | `[TextLiteral, Any]` | no | — | Unimplemented (`E0442`) |
+| `@mlir_typed` | `AtLeast(1)` | `[TextLiteral, Any]` | no | — | Unimplemented (`E0442`) |
+| `@asm` | `AtLeast(1)` | `[TextLiteral, Any]` | no | `()` | Implemented |
+| `@llvm` | `AtLeast(1)` | `[TextLiteral, Any]` | no | context-inferred | Implemented |
+| `@llvm_only` | `AtLeast(1)` | `[TextLiteral, Any]` | no | context-inferred | Implemented |
+| `@with_params` | `AtLeast(1)` | `[Any]` | no | — | Unimplemented (`E0442`) |
+| `@get_tag` | `Exact(1)` | `[Any]` | no | `Int` | Implemented |
+| `@has_gpu` | `Exact(0)` | `[]` | no | — | Unimplemented (`E0442`) |
+| `@abs` | `Exact(1)` | `[Numeric]` | no | `Int` or `Float` | Implemented |
+| `@sqrt` | `Exact(1)` | `[Float]` | no | `Float` | Implemented |
+| `@sin` | `Exact(1)` | `[Float]` | no | `Float` | Implemented |
+| `@cos` | `Exact(1)` | `[Float]` | no | `Float` | Implemented |
+| `@tan` | `Exact(1)` | `[Float]` | no | `Float` | Implemented |
+| `@log` | `Exact(1)` | `[Float]` | no | `Float` | Implemented |
+| `@exp` | `Exact(1)` | `[Float]` | no | `Float` | Implemented |
+| `@floor` | `Exact(1)` | `[Float]` | no | `Float` | Implemented |
+| `@ceil` | `Exact(1)` | `[Float]` | no | `Float` | Implemented |
+| `@round` | `Exact(1)` | `[Float]` | no | `Float` | Implemented |
+| `@min` | `Exact(2)` | `[Numeric, Numeric]` | no | `Int` or `Float` | Implemented |
+| `@max` | `Exact(2)` | `[Numeric, Numeric]` | no | `Int` or `Float` | Implemented |
+| `@clamp` | `Exact(3)` | `[Numeric, Numeric, Numeric]` | no | `Int` or `Float` | Implemented |
+| `@pow` | `Exact(2)` | `[Numeric, Numeric]` | no | `Int` or `Float` | Implemented |
+| `@catch` | `Exact(1)` | `[Any]` | no | `Result<T, E>` | Implemented |
+| `@catch_cbgr_violation` | `Exact(1)` | `[Any]` | no | `Result<T, E>` | Implemented |
+| `@block_on` | `Exact(1)` | `[Any]` | no | `T` | Implemented |
+| `@timeout` | `Range(1, 2)` | `[Any, Any]` | no | `T` | Implemented |
+| `@forget` | `Exact(1)` | `[Any]` | no | `()` | Implemented |
+| `@ref_eq` | `Exact(2)` | `[Any, Any]` | no | `Bool` | Implemented |
+| `@get_generation` | `Exact(1)` | `[Any]` | no | `Int` | Implemented |
+| `@get_stored_generation` | `Exact(1)` | `[Any]` | no | `Int` | Implemented |
+| `@unwrap` | `Exact(1)` | `[Any]` | no | `T` | Implemented |
+| `@list_with_capacity` | `Range(0, 1)` | `[Numeric]` | no | `List<T>` | Implemented |
+| `@byte_list_with_capacity` | `Range(0, 1)` | `[Numeric]` | no | `List<Byte>` | Implemented |
 
 ## See also
 
 - **[Attributes](/docs/language/attributes)** — `@derive`, `@verify`,
-  `@repr`, etc.
+  `@repr`, `@cfg`, and declaration attribute rules.
+- **[Attribute Registry](/docs/reference/attribute-registry)** — every
+  registered declaration attribute with targets and semantics.
 - **[Metaprogramming](/docs/language/meta/overview)** — `meta fn`,
-  `quote`, staged macros.
+  `quote`, and staged macros.
 - **[Built-in Functions](/docs/reference/builtins)** — runtime
   counterparts (`print`, `assert`, `panic`).
 - **[Type Properties](/docs/language/type-properties)** — `T.name`,
-  `T.size`, runtime-reflected metadata.
+  `T.size`, `T.alignment`, `T.stride`, and `T.id`.

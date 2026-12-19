@@ -22,7 +22,7 @@ my-project/
 │   └── main.vr           # entry point
 ├── tests/
 │   └── main_test.vr      # integration tests
-├── benches/              # criterion-style benchmarks
+├── benches/              # built-in benchmarks (verum bench)
 └── examples/             # executable examples
 ```
 
@@ -46,22 +46,20 @@ Optional project-level subtrees picked up by the build system:
 | Directory     | Purpose                                             |
 |---------------|-----------------------------------------------------|
 | `tests/`      | Integration tests — one file per binary             |
-| `benches/`    | Criterion-style benchmarks                          |
-| `examples/`   | Executable examples runnable with `verum run --example <name>` |
+| `benches/`    | Built-in statistical benchmarks runnable with `verum bench` |
+| `examples/`   | Executable examples runnable with `verum run examples/<name>.vr` |
 | `proofs/`     | Exported `.verum-cert` bundles (produced by `@verify(certified)`) |
 | `target/`     | Build artefacts (gitignored). `debug/`, `release/`, plus `target/smt-cache/` — content-addressed SMT result cache. |
-| `verum.lock`  | Dependency lock file                                |
+| `verum.lock`  | Dependency lock file (capitalised `Verum.lock` is also recognised) |
 
 Only three things are required: `verum.toml`, `src/`, and either
 `main.vr` or `lib.vr` inside `src/`.
 
 ## `verum.toml` — the manifest
 
-The manifest describes the cog's identity and dependencies. The
-canonical filename is `verum.toml` (lowercase — what `verum new`
-generates); the compiler also accepts the historical `Verum.toml`
-spelling for back-compat, but new projects should stick with
-lowercase.
+The manifest describes the cog's identity and dependencies. The CLI
+probes `Verum.toml` first and falls back to `verum.toml` (which
+`verum new` currently scaffolds). Keep one manifest per project.
 
 ```toml
 [cog]
@@ -94,7 +92,7 @@ tls          = []
 metrics      = ["dep:optional-dep"]
 
 [verify]
-default_strategy       = "formal"   # runtime | static | formal | proof | fast | thorough | reliable | certified | synthesize
+default_strategy       = "formal"   # runtime | static | fast | complexity_typed | formal | proof | thorough | reliable | certified | coherent_static | coherent_runtime | coherent | synthesize
 solver_timeout_ms      = 10000
 enable_telemetry       = true
 persist_stats          = true
@@ -141,9 +139,12 @@ additional sections for `[codegen]`, `[meta]`, `[protocols]`,
 `[context]`, `[safety]`, `[test]`, `[debug]`, `[lsp]`, `[registry]`,
 and `[verify.modules]`.
 
-All nine `verify_strategy` names — `runtime`, `static`, `formal`,
-`proof`, `fast`, `thorough`, `reliable`, `certified`, `synthesize` —
-are accepted in `default_strategy`. See
+All thirteen verification strategies — `runtime`, `static`, `fast`,
+`complexity_typed`, `formal`, `proof`, `thorough`, `reliable`,
+`certified`, `coherent_static`, `coherent_runtime`, `coherent`, and
+`synthesize` — plus the audit-tracked `assume` escape hatch and the
+manifest-only `none` sentinel are accepted in `default_strategy` and
+profile `verification` fields. See
 [gradual verification](/docs/verification/gradual-verification) for
 what each one does.
 
@@ -152,17 +153,17 @@ schema and every configurable field.
 
 ### Profiles
 
-`[cog].profile` picks the default verification and build settings for
-the project:
+`[language].profile` picks the default language capabilities and
+verification settings for the project:
 
-| Profile        | Default strategy | Build optimisation | Typical use                  |
-|----------------|------------------|--------------------|------------------------------|
-| `application`  | `static`         | `balanced`         | Services, CLIs.              |
-| `systems`      | `formal`         | `aggressive`       | Systems code (OS, network).  |
-| `research`     | `thorough`       | `balanced`         | Proof-heavy exploration.     |
+| Profile | `unsafe` blocks | Default verification (`dev` / `release`) | Typical use |
+|---------|-----------------|------------------------------------------|-------------|
+| `application` (default) | Disallowed | `runtime` / `runtime` | Services, CLIs, web APIs (safe by default). |
+| `systems` | Allowed | `runtime` / `runtime` | Allocators, drivers, FFI, OS and low-level code. |
+| `research` | Allowed | `formal` / `certified` | Dependent types, formal proofs, SMT-heavy work. |
 
-Override any individual setting in the `[verify]` / `[build]`
-sections.
+Override any individual setting in `[verify]`, `[safety]`, `[build]`,
+or `[profile.*]`.
 
 ## The module system
 
@@ -240,21 +241,22 @@ specifies. Write `cog`.
 
 ### Visibility
 
-Visibility belongs to each declaration. `public` and `pub` are equivalent;
-an unmarked declaration is private.
+Visibility belongs to each declaration. `public` is the canonical
+keyword (`pub` is accepted as a synonym); an unmarked declaration is
+private.
 
 The module access checker uses these rules when an item reaches it:
 
 | Modifier | Accessible from |
 |----------|-----------------|
-| `pub` | Any module. |
-| `pub(cog)` or `pub(crate)` | Modules in the same cog. |
-| `pub(super)` | The immediate parent module only. |
-| `pub(in net)` | The named module and its subtree. |
+| `public` | Any module. |
+| `public(cog)` | Modules in the same cog. |
+| `public(super)` | The immediate parent module only. |
+| `public(in net)` | The named module and its subtree. |
 | `private` or no modifier | The defining module only. |
 | `internal` or `protected` | The defining module only in the current checker. |
 
-`internal` is distinct from `pub(cog)`. `protected` does not grant access to
+`internal` is distinct from `public(cog)`. `protected` does not grant access to
 implementing types or submodules through this check. Source export extraction
 can reject restricted declarations before checking their scope; project loading
 and qualified access also have limitations. See
@@ -269,12 +271,14 @@ provide declarations for the program without taking over as its
 entry point. For a regular module with no `main`, the command reports
 an error. Executable scripts can still use top-level statements.
 
-- **Applications** (`profile = "application"`): compile `src/main.vr`
-  to an executable. Entry point is `fn main()`, which may be `async`.
-- **Libraries** (`profile = "systems"` or `"research"`): compile
-  `src/lib.vr` to a distributable cog.
-- **Both**: a project can have both files — `verum build` produces
-  both artefacts.
+- **Binaries** (`verum new my-app`, default `--template binary`):
+  compile `src/main.vr` to an executable. Entry point is `fn main()`,
+  which may be `async`.
+- **Libraries** (`verum new my-lib --lib` or `--template library`):
+  compile `src/lib.vr` to a reusable cog.
+- **Both**: a cog can contain both `src/main.vr` and `src/lib.vr`.
+- **Language profile** (`[language].profile`: `application`, `systems`,
+  or `research`) is orthogonal to binary vs library layout.
 
 A minimal `main.vr`:
 
@@ -287,9 +291,9 @@ fn main() {
 A minimal `lib.vr`:
 
 ```verum
-pub type UserId is (Int) { self > 0 };
+public type UserId is (Int) { self > 0 };
 
-pub fn create_user(name: Text) -> User { ... }
+public fn create_user(name: Text) -> User { ... }
 ```
 
 ## Tests
@@ -334,14 +338,16 @@ Run tests:
 
 ```bash
 verum test
-verum test --filter "addition"             # by name
-verum test --tier integration              # only integration/
-verum test --tier aot                      # run the suite at tier 1
+verum test --filter "addition"             # substring match by name
+verum test --interp                        # Tier 0 interpreter (--tier interpret)
+verum test --aot                           # Tier 1 native AOT (--tier aot, default)
 ```
 
 ## Benchmarks
 
-Benchmarks live in `benches/`:
+Verum includes a built-in statistical benchmarking harness (`verum bench`)
+with warm-up budgets, adaptive sampling, outlier reporting, and saved
+baselines. Benchmarks live in `benches/`:
 
 ```verum
 @bench
@@ -358,7 +364,9 @@ Run:
 ```bash
 verum bench
 verum bench --filter "sort"
-verum bench --baseline baseline
+verum bench --save-baseline main
+verum bench --baseline main
+verum bench --interp                       # Tier 0 in-process (--tier interpret)
 ```
 
 ## Examples
@@ -367,8 +375,8 @@ Runnable examples live in `examples/`:
 
 ```
 examples/
-├── quickstart.vr       # verum run --example quickstart
-└── http_server.vr      # verum run --example http_server
+├── quickstart.vr       # verum run examples/quickstart.vr
+└── http_server.vr      # verum run examples/http_server.vr
 ```
 
 Each example is a full Verum program (has its own `fn main`).
@@ -380,7 +388,7 @@ Multi-cog workspaces share a lock file and a build target:
 ```
 my-workspace/
 ├── verum.toml                 # workspace root
-├── Verum.lock                 # shared lock
+├── verum.lock                 # shared lock (Verum.lock also recognised)
 ├── target/                    # shared build target
 ├── core/
 │   ├── verum.toml
@@ -400,14 +408,10 @@ Workspace manifest:
 [workspace]
 members = ["core", "api", "cli", "tools/*"]
 exclude = ["experiments/*"]
-
-[workspace.dependencies]
-# Shared dependency versions
-serde = "1.4"
-http  = "0.8"
 ```
 
-Individual member manifests can inherit:
+Individual member manifests reference local sibling cogs via `path` and
+declare external versions explicitly:
 
 ```toml
 # api/verum.toml
@@ -415,10 +419,13 @@ Individual member manifests can inherit:
 name    = "api"
 version = "0.1.0"
 
+[language]
+profile = "application"
+
 [dependencies]
 core  = { path = "../core" }
-serde = { workspace = true }       # inherit from workspace
-http  = { workspace = true }
+serde = "1.4"
+http  = "0.8"
 ```
 
 See [tooling/build-system](/docs/tooling/build-system) for workspace
@@ -497,21 +504,26 @@ A minimum `.gitignore`:
 
 ```
 target/
-Verum.lock              # applications: commit  |  libraries: don't commit
+verum.lock              # applications: commit  |  libraries: don't commit
 ```
 
-Commit `Verum.lock` for applications (reproducible builds); leave it
-out for libraries (callers pick their own dependency versions).
+Commit `verum.lock` (or `Verum.lock`) for applications to keep builds
+reproducible; leave it out for libraries so consumers resolve their own
+dependency versions. The CLI probes `Verum.lock` first and falls back to
+`verum.lock`.
 
 ## verum.toml minimum
 
-The absolute minimum is four lines:
+The minimum project manifest declares the cog's identity and language
+profile:
 
 ```toml
 [cog]
 name = "hello"
 version = "0.1.0"
-edition = "2026"
+
+[language]
+profile = "application"
 ```
 
 No `src/main.vr`? `verum new hello` generates both.

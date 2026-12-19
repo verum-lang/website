@@ -1,161 +1,179 @@
 ---
 sidebar_position: 18
 title: Attributes
-description: "Verum documentation: Attributes."
+description: "Compile-time `@name` annotations in Verum: derives, memory layout, verification, FFI, optimisation, tests, and conditional compilation."
 ---
 
 # Attributes
 
-Attributes (written `@name` or `@name(args)`) are annotations processed
-at compile time. They cover derives, FFI, verification, optimisation
-hints, tests, conditional compilation, and custom macros.
+Attributes (written `@name` or `@name(args)`) are compile-time annotations
+attached to the declaration, block, field, variant, match arm, or loop that
+immediately follows them. They control protocol derivation, memory layout,
+verification strategy, FFI linkage, optimisation hints, testing, and
+conditional compilation.
 
-This page is an overview. The comprehensive list is the
+This page is the usage guide. For the complete per-attribute table and
+validation codes, see the
 **[Attribute registry](/docs/reference/attribute-registry)**.
 
 ## Syntax
 
 ```verum
-@derive(Clone)                             // on a type
-@verify(thorough)                         // on a function
-@cfg(feature = "gpu")                      // on any item
-@test                                      // marks a test
-pub fn api_entry() { ... }
+@derive(Clone, PartialEq)                  // on a type
+@verify(thorough)                          // on a function
+@cfg(feature = "gpu")                      // on any item or block
+@test                                      // marks a unit test
+public fn api_entry() { ... }
 ```
 
 Forms:
-- `@name` — bare.
-- `@name(args)` — with arguments.
-- `@name[tokens]` — token-tree form.
-- `@name{block}` — brace-delimited form.
 
-Attributes attach to the **following** item. Inner attributes
-(attaching to the enclosing item) use `#!` — rare in Verum.
+- `@name` — bare attribute.
+- `@name(arg1, arg2)` — positional arguments.
+- `@name(key = value)` or `@name(key: value)` — named arguments (`=` is
+  preferred in new code; both `=` and `:` are accepted by the grammar).
+
+Attributes always attach to the **following** item. Module-level attributes
+(such as `@profile(systems)`, `@no_implicit_prelude`, or `@cfg(...)`) are
+placed directly above the `module` header. Verum uses the `@` prefix
+uniformly and has no bracketed attribute syntax.
 
 ## Common attribute families
 
 ### Derives — `@derive(...)`
 
 ```verum
-@derive(Clone, Debug, Eq, Hash, Serialize, Deserialize)
-type Config is { ... }
+@derive(Clone, PartialEq, Eq, Hash, Ord, Default)
+type Config is {
+    retries: Int,
+    timeout_ms: Int,
+};
 ```
 
-Each derive is a procedural macro under `core.derives`.
+On the ordinary source compilation path, the compiler expands:
 
-### Layout — `@repr`
+- `Clone` (with optional `@clone(copy)` on `Copy` fields), `PartialEq`, `Eq`,
+  and `Hash` for nominal records and sum types.
+- `Ord` and `Default` for non-empty project records (`PartialOrd` is supplied
+  automatically by the standard library blanket implementation for `Ord`).
+
+Requesting an unsupported protocol in `@derive(...)` emits warning `W0507`;
+implement that protocol explicitly with `implement Proto for T { ... }`. See
+**[Derived protocol implementations](/docs/language/meta/derives)**.
+
+### Layout — `@repr`, `@align`, `@packed`, `@bitfield`
 
 ```verum
-@repr(C)           type CStruct   is { ... };   // C-compatible layout
-@repr(transparent) type Wrapper   is (Inner);   // single-field transparent
-@repr(align(16))   type Aligned   is { ... };   // force alignment
-@repr(packed)      type Packed    is { ... };   // no padding
+@repr(C)           type CStruct is { x: Int32, y: Int32 };  // C-compatible layout
+@repr(transparent) type Wrapper is (Int);                   // identical layout to inner
+@repr(align(16))   type Aligned is { data: [Byte; 16] };    // force 16-byte alignment
+@repr(packed)      type Packed  is { tag: Byte, val: Int }; // remove inter-field padding
+
+@bitfield
+@endian(big)
+type Flags is {
+    @bits(1) @offset(0) enabled: Bool,
+    @bits(3) @offset(4) mode: UInt,
+};
 ```
+
+`@repr` is valid **only on types** (never on functions). `@bitfield` cannot be
+combined with `@repr` or `@packed`.
 
 ### Verification — `@verify`
 
 ```verum
-@verify(runtime)      // assertions only
-@verify(static)       // dataflow + CBGR (default)
-@verify(formal)       // formal verification (recommended)
+@verify(runtime)      // runtime assertions only
+@verify(static)       // static type-level and CBGR checks
+@verify(formal)       // full SMT verification (recommended production default)
 @verify(fast)         // short timeout; may give up on hard goals
-@verify(thorough)     // race multiple strategies in parallel
-@verify(certified)    // cross-validated + exportable proof certificate
-@verify(synthesize)   // synthesise a term from the spec
+@verify(proof)        // user-supplied tactic proof, kernel-rechecked
+@verify(thorough)     // portfolio race with extended timeout + termination checks
+@verify(reliable)     // thorough + dual-solver unanimous agreement
+@verify(certified)    // reliable + kernel-rechecked exportable proof certificate
+@verify(synthesize)   // synthesise a term from the specification
 ```
 
-The strategy controls **what kind of guarantee** you want; the
-solver subsystem picks **which backend** discharges the
-obligation (single adapter or portfolio) via the capability router.
+The strategy controls **what kind of guarantee** you want; the solver
+subsystem picks **which backend** discharges the obligation via the capability
+router.
 
 **Strategy semantics:**
 
 | Strategy | SMT? | Timeout multiplier | Cross-validation | Cert. export | Use when |
 |---|:---:|:---:|:---:|:---:|---|
-| `runtime` | — | n/a | — | — | dev / debug, accept runtime cost. |
-| `static` | — | n/a | — | — | structural / CBGR-only checks. |
-| `formal` | ✓ | 1× | — | — | default for refinement obligations. |
-| `fast` | ✓ | 0.3× | — | — | IDE / on-type, accept partial coverage. |
-| `thorough` | ✓ | 2× | portfolio | — | release builds, no time pressure. |
-| `certified` | ✓ | 3× | portfolio + kernel-replay | ✓ | shipping proofs as artefacts. |
-| `synthesize` | ✓ | 5× | — | — | derive function bodies from specs. |
+| `runtime` | — | n/a | — | — | dev / debug, accept runtime cost |
+| `static` | — | n/a | — | — | structural / CBGR-only checks |
+| `formal` | ✓ | 1× | — | — | default for refinement obligations |
+| `fast` | ✓ | 0.3× | — | — | IDE / on-type, accept partial coverage |
+| `thorough` | ✓ | 2× | portfolio | — | release builds, extended completeness |
+| `certified` | ✓ | 3× | portfolio + kernel-replay | ✓ | shipping proof certificates |
+| `synthesize` | ✓ | 5× | — | — | derive function bodies from specs |
 
-Solver-side knobs (timeouts, memory caps, quantifier strategy,
-caching, etc.) live in the manifest under `[verify.solver]` and
-in the operator's manual at
-**[verification → solver tuning](/docs/verification/solver-tuning)**.
-
-The capability router (theory-class → backend) is documented in
+Solver-side knobs (timeouts, memory caps, quantifier strategy, caching) live
+in `verum.toml` under `[verify.solver]` — see
+**[verification → solver tuning](/docs/verification/solver-tuning)** and
 **[verification → SMT routing](/docs/verification/smt-routing)**.
 
-**Precedence** (highest → lowest, when multiple sources set a
-verification policy):
+**Precedence** (highest → lowest):
 
 1. CLI flag (`verum verify --strategy thorough`).
 2. `[verify.profiles.<name>]` if `--verify-profile <name>` is set.
 3. `[verify.modules."<path>"]` for functions in that module subtree.
-4. `@verify(<strategy>)` attribute on the function.
+4. `@verify(<strategy>)` attribute on the item.
 5. Top-level `[verify].default_strategy`.
 6. Built-in default (`formal`).
 
-**Per-function override:**
+`@verify` is non-repeatable (`W0403` if stacked twice on one item). Chain
+fallback strategies in a single attribute (`@verify([proof, static, runtime])`):
 
 ```verum
 @verify(certified)
-@verify(timeout = 60_000)         // override per-strategy timeout multiplier
 fn signature_verify(msg: &Bytes, sig: &Bytes, pk: &PublicKey) -> Bool {
     // ... formal proof body ...
 }
 ```
 
-The phase-level `VerificationConfig.mode` (set in `[verify]`)
-acts as the fallback for **un**annotated functions:
+The phase-level `VerificationConfig.mode` (in `[verify]`) acts as the fallback
+for unannotated functions:
 
 | `[verify].mode` | Effect on `fn` without `@verify` |
 |---|---|
 | `runtime` | skip SMT entirely (mirror of `@verify(runtime)`) |
 | `auto` | proceed with SMT (default `formal`-equivalent) |
-| `proof` | (reserved — future kernel-replay routing) |
+| `proof` | route to tactic proof / kernel replay |
 
 ### Determinism — `@deterministic_fp`
 
 ```verum
-@deterministic_fp                 // warn-on-non-determ-callee (default)
+@deterministic_fp                 // warn-on-non-deterministic-callee (default)
 fn cptp_step(rho: &Matrix7x7, h_eff: &Matrix7x7, dt: Float) -> Matrix7x7 { ... }
 
-@deterministic_fp(strict)         // error-on-non-determ-callee
+@deterministic_fp(strict)         // error-on-non-deterministic-callee
 fn consensus_state_root(state: &State) -> [Byte; 32] { ... }
 ```
 
-`@deterministic_fp` is a **load-bearing FP-determinism contract**.
-It locks the function to bit-for-bit reproducible floating-point
-semantics across every conformant implementation:
+`@deterministic_fp` is a **load-bearing FP-determinism contract** that locks
+the function to bit-for-bit reproducible floating-point semantics:
 
-1. **Round mode** — round-to-nearest-even. The body cannot open a
+1. **Round mode** — round-to-nearest-even; the body cannot open a
    `with_rounding(...)` scope.
-2. **No FMA contraction** — codegen emits separate `mul + add` even
-   on hardware with native FMA. Two roundings, not one.
-3. **libm restriction** — calls into the runtime libm are limited to
-   the canonical [`core.math.ieee754_deterministic`](/docs/stdlib/math)
-   subset (CORE-MATH-derived correctly-rounded transcendentals).
-   System-libm (where glibc and macOS-libm differ in the last bit on
-   `sin/cos/exp/log`) is diagnostics-flagged.
+2. **No FMA contraction** — codegen emits separate `mul` + `add` instructions
+   even on hardware with native FMA.
+3. **Math library restriction** — transcendental calls are limited to the
+   canonical [`core.math.ieee754_deterministic`](/docs/stdlib/math) subset.
+   Calls to platform `libm` functions are flagged.
 
-The property *propagates*: a `@deterministic_fp` body that calls a
-non-deterministic-fp function emits a diagnostic at the call site —
-**warning** under default strictness (eases incremental adoption),
-**hard error** under `(strict)` (the consensus / kernel path).
+The property propagates: calling a non-deterministic-fp callee emits a warning
+under `@deterministic_fp` and a hard error under `@deterministic_fp(strict)`.
 
-#### Why this exists, not `@pure`
+#### Why this is separate from `pure fn`
 
-`@pure` (and the first-class `pure fn` keyword form) asserts no
-side effects — the orthogonal Pure property in the
-`verum_types::computational_properties` set. FP-determinism is a
-*different* property: a function can be Pure-but-non-deterministic
-(uses FMA, glibc `sin`) or non-Pure-but-deterministic (logs, but
-only via the deterministic-libm subset). Two attributes, two axes.
-
-#### When to use it
+`pure fn` (and its `@pure` alias) declares the compile-time `Pure`
+computational property (no side effects, zero runtime cost). FP-determinism is
+an independent axis: a function can be pure yet hardware-dependent (using FMA
+or platform `libm`), or impure yet FP-deterministic (logging while restricting
+floating-point operations to the deterministic subset).
 
 | Path | Recommendation |
 |---|---|
@@ -163,7 +181,7 @@ only via the deterministic-libm subset). Two attributes, two axes.
 | CPTP / Lindbladian step on holon density matrices | `@deterministic_fp(strict)` |
 | STARK / Halo2 trace polynomial generation | `@deterministic_fp(strict)` |
 | Reproducible-build numerical kernel | `@deterministic_fp(strict)` |
-| Performance-bound UI rendering, simulation hot loops | leave un-annotated (system libm + FMA welcome) |
+| Performance-bound UI rendering, simulation hot loops | leave unannotated (FMA + native math allowed) |
 
 ### FFI — `@extern`
 
@@ -172,7 +190,7 @@ only via the deterministic-libm subset). Two attributes, two axes.
 fn c_function(x: Int) -> Int;
 
 @extern("C", calling_convention = "stdcall")
-fn windows_call(...) -> ...;
+fn windows_call(handle: Int) -> Int;
 ```
 
 ### Optimisation — `@inline`, `@cold`, `@hot`, `@vectorize`, `@unroll`
@@ -180,29 +198,62 @@ fn windows_call(...) -> ...;
 ```verum
 @hot
 @inline
-fn tight_inner_loop(x: Int) -> Int { ... }
+fn tight_inner_loop(x: Int) -> Int { x * 2 + 1 }
 
 @cold
-fn error_path() { ... }
+fn error_path() { panic("unexpected state"); }
 
-@vectorize(lanes = 8)
-fn sum(xs: &[Float]) -> Float { ... }
+@vectorize(width: 8)
+fn sum(xs: &[Float]) -> Float {
+    let mut total = 0.0;
+    for x in xs {
+        total = total + *x;
+    }
+    total
+}
 
-@unroll(factor = 4)
-fn process(xs: &[Int]) { for x in xs { ... } }
+fn process(xs: &[Int]) -> Int {
+    let mut acc = 0;
+    @unroll(4)
+    for x in xs {
+        acc = acc + *x;
+    }
+    acc
+}
 ```
 
-### Testing — `@test`, `@bench`
+- `@vectorize` accepts `@vectorize`, `@vectorize(force)`, or
+  `@vectorize(width: N)` on loops or functions.
+- `@unroll(N)` and `@unroll(full)` apply to **loops** (`@no_unroll` disables
+  unrolling).
+- Conflicting pairs (`@cold` + `@hot`, `@cold` + `@inline`, `@likely` +
+  `@unlikely`, `@vectorize` + `@no_vectorize`, `@unroll` + `@no_unroll`) emit
+  `W0402`.
+
+### Testing — `@test`, `@property`, `@bench`
 
 ```verum
 @test
-fn foo_works() { ... }
+fn foo_works() {
+    assert_eq(1 + 1, 2);
+}
 
-@test(property)
-fn sort_is_idempotent(xs: List<Int>) { ... }
+@property
+fn sort_is_idempotent(xs: List<Int>) {
+    let once = sorted(&xs);
+    let twice = sorted(&once);
+    assert_eq(once, twice);
+}
+
+@property(runs = 500, seed = 0x1234)
+fn reverse_involution(xs: List<Int>) {
+    assert_eq(reversed(&reversed(&xs)), xs);
+}
 
 @bench
-fn throughput_bench(c: &mut Criterion) { ... }
+fn throughput_bench() {
+    let _ = work(1024);
+}
 ```
 
 ### Conditional compilation — `@cfg`
@@ -238,68 +289,36 @@ fn tune() {
 }
 ```
 
-A gated block is a **statement**, and that is the one place the two roles
-are easy to confuse. A statement produces no value, so a chain of `@cfg`
-blocks cannot be a function's result — the function falls off the end and
-yields `Unit`:
+A gated block is a **statement** and produces no value, so a chain of `@cfg`
+blocks cannot be a function's tail expression:
 
 ```verum
-// WRONG — the body is two statements, so `pick` returns Unit and the
-// declared type is never satisfied.  The diagnostic lands on the
-// signature, not on either block.
+// WRONG — the body consists of two statements, so `pick` yields Unit:
 fn pick() -> Text {
     @cfg(target_os = "windows")      { ";" }
     @cfg(not(target_os = "windows")) { ":" }
 }
 ```
 
-Say it with `return`, which leaves the per-platform structure intact:
-
-```verum
-fn pick() -> Text {
-    @cfg(target_os = "windows")      { return ";"; }
-    @cfg(not(target_os = "windows")) { return ":"; }
-}
-```
-
-or, when the platforms differ only in a value, lift the predicate into an
-expression and keep one exit:
+Use explicit `return` statements (with a fallback tail expression for unlisted
+platforms), or lift the predicate into an `if` expression when arms are values:
 
 ```verum
 fn pick() -> Text {
     if @cfg(target_os = "windows") { ";" } else { ":" }
 }
-```
 
-Prefer the second form when the arms are values and the first when they
-are procedures — a body of `@asm` or syscall statements is a statement
-block already, and gating it needs nothing else.
-
-The `return` form also carries the answer to the question it raises: what
-happens on a target no arm names. Nothing forces the arms to be exhaustive,
-so give the function a plain tail expression as its general case and let the
-gated arms be the exceptions:
-
-```verum
 fn page_size() -> Int {
     @cfg(target_os = "linux") { return 4096; }
     @cfg(target_os = "macos") { return getpagesize(); }
-
-    // Every other target — this is the function's value when no arm ran.
     4096
 }
 ```
 
-A function written this way is total by construction: adding a fourth
-platform cannot silently turn it into a `Unit`-returning stub, because the
-tail is always there. Reach for it whenever a sensible default exists — and
-where none does, the absence should be loud, not a body that quietly ends
-after the last arm.
+Inside `implement` blocks, gate per-platform method definitions directly:
 
 ```verum
 implement UnixStream {
-    // One body per platform under a single name — this is the idiom,
-    // not a workaround. Exactly one survives for a given target.
     @cfg(target_os = "linux")
     public fn peer_cred(&self) -> Result<PeerCred, UnixError> { ... }
 
@@ -311,20 +330,18 @@ implement UnixStream {
 }
 ```
 
-An excluded body is **dropped**, not merely skipped at run time: it is
-never type-checked, so it may use imports and intrinsics that exist only
-on its own target — which is what makes the per-platform method idiom
-usable at all. Conversely, a name a block needs must be gated the same
-way the block is; an import gated for one platform and used unguarded is
-an error on every other.
+An excluded body is dropped before type checking, so it may use imports and
+intrinsics specific to its target. Any import needed only by a gated block
+should carry the matching `@cfg(...)`.
 
 ### Serialisation helpers
 
 ```verum
-@derive(Serialize, Deserialize)
 type Message is {
-    @serialize(rename = "user_id", skip_if_null)
+    @serialize(rename = "user_id")
     id: Maybe<Int>,
+    @skip_serialize
+    internal_token: Text,
     payload: Bytes,
 };
 ```
@@ -333,17 +350,17 @@ type Message is {
 
 ```verum
 type User is {
-    @validate(min = 1, max = 120)
+    @range(min = 1, max = 120)
     age: Int,
-    @validate(matches = rx#"^[a-z0-9]+$")
+    @pattern("^[a-z0-9]+$")
     username: Text,
 };
 ```
 
 ### Documentation
 
-`///` comments are sugar for `@doc("...")`. Attach doc strings
-explicitly via `@doc("...")` when generating docs programmatically.
+`///` comments desugar to `@doc("...")`. Attach `@doc("...")` explicitly when
+generating documentation programmatically.
 
 ### Program extraction
 
@@ -363,57 +380,70 @@ public fn x25519(scalar: [Byte; 32], u: [Byte; 32]) -> [Byte; 32] { ... }
 ```
 
 See **[Verification → Program extraction](/docs/verification/program-extraction)**
-for the full guide and **[Reference → Attribute registry](/docs/reference/attribute-registry#program-extraction)**
-for the per-attribute table.
+and **[Reference → Attribute registry](/docs/reference/attribute-registry#program-extraction)**.
 
 ## Attribute targets
 
-Each attribute declares which syntactic positions it may appear on —
-that's the design intent, and it does not currently hold as tested.
-`@repr(C)` applied directly to a function (`@repr(C) fn f() {}`) was
-checked with both `verum check` and `verum verify`: neither rejected
-it, both reported the function proved/clean. **The transcript that
-was here has been removed rather than corrected** — attribute-target
-validation for `@repr(C)` on a function does not currently reject it,
-so a "compile error" transcript would misrepresent what actually
-happens. Whether this is enforced for other misapplied attributes is
-untested.
+Every registered attribute specifies which AST targets it may annotate
+(functions, types, fields, variants, `implement` blocks, protocols, modules,
+loops, statements, expressions, parameters, or statics).
 
-See **[Attribute registry](/docs/reference/attribute-registry)** for
-the complete target / semantics list.
+The compiler enforces target rules directly:
+
+- Applying `@repr(...)` to a function is **unconditionally rejected** across
+  `verum check`, `verum verify`, and `verum run`:
+
+```verum
+@repr(C)
+fn invalid_target() {}
+// error: `@repr` controls the memory layout of a TYPE and cannot be applied to a function
+//   help: move it to the type declaration, or drop it
+```
+
+- Other target mismatches emit `W0401` (`@name is not valid on <target>`),
+  unknown attribute names emit `W0400` (or `W0402` in strict validation mode),
+  conflicts emit `W0402`, and duplicate non-repeatable attributes emit `W0403`.
+
+See **[Attribute registry](/docs/reference/attribute-registry)** for each
+attribute's permitted targets.
 
 ## Custom attributes
 
-User-defined attributes are procedural macros (see
-**[Metaprogramming](/docs/language/meta/overview)**):
+Compile-time handlers are written as `meta fn` declarations using the standard
+meta contexts (`AstAccess`, `TypeInfo`, `CompileDiag`, `Hygiene`), and
+registered with `@derive_macro("Name")`, `@tagged_literal("tag")`, or
+`@interpolation_handler("name")`. Advisory attributes can also be inspected
+directly through `core.meta.attribute.Attribute`.
 
 ```verum
-@meta_macro
-meta fn benchmark(f: quote) -> quote {
-    quote {
-        ${f}
-        @test
-        fn ${f.name}_bench() {
-            let start = Time.now();
-            ${f.name}();
-            print(f"${f.name} took {start.elapsed()}");
-        }
-    }
-}
+mount core.meta.token.TokenStream;
+mount core.meta.contexts.{AstAccess, CompileDiag};
 
-@benchmark
-fn hot_path() { ... }
+@tagged_literal("hex")
+public meta fn parse_hex(content: Text) -> TokenStream
+    using [AstAccess, CompileDiag]
+{
+    // Validate `content` at compile time and emit tokens via `quote { ... }`.
+    quote { Bytes.from_hex($content) }
+}
 ```
+
+See **[Metaprogramming](/docs/language/meta/overview)** and
+**[The four macro kinds](/docs/language/meta/macro-kinds)** for the complete
+registration and expansion model.
 
 ## Stacking
 
-Multiple attributes stack top-to-bottom:
+Multiple attributes stack top-to-bottom on a declaration:
 
 ```verum
 @cfg(feature = "gpu")
-@derive(Debug, Clone)
 @verify(thorough)
-pub fn gpu_entry() { ... }
+@inline
+public fn gpu_entry(n: Int) -> Int {
+    n * 2
+}
 ```
 
-The compiler applies them in declared order.
+The compiler validates every attribute in the stack against the target item
+and checks for conflicts and non-repeatable duplicates.
