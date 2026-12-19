@@ -1013,6 +1013,11 @@ A seed of −0.5 gives −4. At −1 the primal is 4 and the derivative is −1.
 A seed of 3 then gives −3. The interpreter retains the recorded scalar tape
 after the result goes out of scope, so repeated recordings can grow memory.
 
+In the interpreter, each scalar recording can hold up to 65,536 tensor nodes. The input, intermediate
+results and any separately recorded operands count toward this limit. If the
+tape cannot store another operation, the interpreter rejects that derivative.
+A new recording starts with its own capacity.
+
 During scalar `Float` gradient recording, a selected numeric source method
 contributes the arithmetic executed by its body. The receiver and explicit
 arguments retain their gradient connections across the call, as does the
