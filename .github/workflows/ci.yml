@@ -6,6 +6,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      archive:
+        description: 'Optional verified Pages package (source commit, release asset ID and tar SHA-256, space separated)'
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -56,12 +61,13 @@ jobs:
   build:
     needs: public-content
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    name: Build & verify (Lumen + Prism)
+    name: Prepare verified site (Lumen + Prism)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: ${{ inputs.archive && '0' || '1' }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v7.2.0
@@ -69,15 +75,18 @@ jobs:
           node-version-file: '.nvmrc'
 
       - name: Install locked dependencies from registry.omnitron.dev
+        if: inputs.archive == ''
         env:
-          OMNITRON_REGISTRY_READ_USER: ${{ vars.OMNITRON_REGISTRY_READ_USER || 'website_ci' }}
+          OMNITRON_REGISTRY_READ_USER: ${{ vars.OMNITRON_REGISTRY_READ_USER || 'verum_website_ci' }}
           OMNITRON_REGISTRY_READ_PASSWORD: ${{ secrets.OMNITRON_REGISTRY_READ_PASSWORD }}
         run: node .github/registry.ts
 
       - name: TypeScript check
+        if: inputs.archive == ''
         run: pnpm typecheck
 
       - name: Build static site and verify routes, anchors, Pages layout, and conformance panels
+        if: inputs.archive == ''
         run: pnpm build
         env:
           CI: 'true'
@@ -86,12 +95,53 @@ jobs:
           SITE_BASE_URL: ${{ vars.SITE_BASE_URL || vars.GH_PAGES_BASE_URL || '/' }}
 
       - name: Install Chromium for browser verification
+        if: inputs.archive == ''
         run: pnpm exec playwright install --with-deps chromium --no-shell
 
       - name: Verify production routes, i18n, Studio gallery, and search in browser
+        if: inputs.archive == ''
         run: pnpm test:browser
         env:
           CI: 'true'
+
+      # A maintainer can promote the exact static output of a completed local
+      # build and browser run. Never infer that choice from a registry failure.
+      - name: Check the source revision and retrieve the requested release asset
+        if: github.event_name == 'workflow_dispatch' && inputs.archive != ''
+        env:
+          PACKAGE: ${{ inputs.archive }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$PACKAGE" =~ ^[a-f0-9]{40}\ [1-9][0-9]*\ [a-f0-9]{64}$ ]]
+          read -r source asset digest <<< "$PACKAGE"
+          git merge-base --is-ancestor "$source" HEAD
+          git diff --exit-code "$source" HEAD -- . ':(exclude).github/workflows/ci.yml'
+          gh api "repos/$GITHUB_REPOSITORY/releases/assets/$asset" \
+            -H 'Accept: application/octet-stream' > "$RUNNER_TEMP/pages.tar.gz"
+          gzip -dc "$RUNNER_TEMP/pages.tar.gz" > "$RUNNER_TEMP/pages.tar"
+          echo "$digest  $RUNNER_TEMP/pages.tar" | sha256sum --check
+
+      - name: Validate the prebuilt package, routes, language indexes and public domain
+        if: github.event_name == 'workflow_dispatch' && inputs.archive != ''
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, tarfile
+          archive = pathlib.Path(os.environ['RUNNER_TEMP']) / 'pages.tar'
+          if archive.stat().st_size > 1_000_000_000:
+              raise ValueError('Pages archive exceeds the uncompressed size budget')
+          with tarfile.open(archive, 'r:') as tar:
+              for member in tar:
+                  if not (member.isdir() or member.isfile()):
+                      raise ValueError('Unexpected entry in Pages package')
+                  tar.extract(member, path='build', filter='data')
+          PY
+          python3 scripts/check-pages-artifact.py build --archive "$RUNNER_TEMP/pages.tar"
+          cmp static/CNAME build/CNAME
+          # upload-pages-artifact omits dotfiles. Restore the zero-byte
+          # marker expected by the build checker before re-packaging.
+          cp static/.nojekyll build/
+          node scripts/check-routes.js
 
       - name: Upload accepted Pages artifact
         uses: actions/upload-pages-artifact@v5.0.1
