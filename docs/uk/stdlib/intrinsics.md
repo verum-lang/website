@@ -5,7 +5,7 @@ description: "700+ компіляторних інтринсиків — ари�
 status: partial
 locale: "uk"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "55d3e3e6d8e60ea3"
+canonicalSha256: "8e42afac8db60021"
 slug: "/uk/docs/stdlib/intrinsics"
 ---
 
@@ -190,7 +190,7 @@ wrapping_next_power_of_two<T: Integer>(a) -> T
 | `add` / `sub` / `mul` | переповнення зверху / знизу | IEEE 754 — насичується до `±inf` |
 | `div` | `b == 0`; **також** `T.MIN / -1` (математичний результат непредставний) | `x / 0.0 = ±inf`; `0.0 / 0.0 = NaN` |
 | `rem` | `b == 0`; `T.MIN % -1` | IEEE 754 |
-| `neg` / `abs` | `T.MIN` (математичний результат `|T.MIN|` непредставний) | змінює знак / `abs(NaN) = NaN`, `abs(±inf) = +inf` |
+| `neg` / `abs` | `T.MIN` (математичний результат `\|T.MIN\|` непредставний) | змінює знак / `abs(NaN) = NaN`, `abs(±inf) = +inf` |
 | `wrapping_div` / `wrapping_rem` | `b == 0` (пара `T.MIN / -1` циклічно переноситься замість паніки) | н/д |
 
 `signum` є тотальною: повертає `-1` / `0` / `1` для цілих чисел; для `NaN`

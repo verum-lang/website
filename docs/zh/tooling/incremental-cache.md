@@ -4,7 +4,7 @@ title: 增量验证缓存
 description: "Verum 文档：增量验证缓存。"
 locale: "zh"
 canonicalId: "tooling/incremental-cache"
-canonicalSha256: "c3b1637dcbd9b835"
+canonicalSha256: "cf7c9756406682a0"
 slug: "/zh/docs/tooling/incremental-cache"
 ---
 
@@ -173,7 +173,7 @@ Decision : skip   (cache hit)
 | `--format` 不是 `plain`/`json` | `--format must be 'plain' or 'json'` |
 | `decide --signature` 为空 | `--signature must be non-empty` |
 | `decide --body` 为空 | `--body must be non-empty` |
-| `get <theorem>` 缺失 | `no cache entry for theorem 'X' (run \`verum cache-closure list\` to see what's cached)` |
+| `get <theorem>` 缺失 | ``no cache entry for theorem 'X' (run `verum cache-closure list` to see what's cached)`` |
 
 `stat` / `list` / `clear` 不会失败（即使缓存根目录为空也会返回退出码 0 —— 它们会自动创建该目录）。
 

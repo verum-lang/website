@@ -4,7 +4,7 @@ title: "エラーモデル — IntoResponse、WeftError、ExtractRejection"
 description: "常にレスポンスへレンダリングされる型付きエラー。5軸分類（Transient / Permanent / Security / Client / Upstream）がリトライ、サーキットブレーカ、負荷制限ポリシーを自動的に駆動します。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "c4fa57b2eb21f0b6"
+canonicalSha256: "75fcad402a6a71d2"
 slug: "/ja/docs/stdlib/net/weft/error"
 ---
 

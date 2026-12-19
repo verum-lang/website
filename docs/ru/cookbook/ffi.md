@@ -3,7 +3,7 @@ title: Вызов библиотеки на C
 description: 'Блоки extern "C", граничные контракты, маршалинг типов.'
 locale: "ru"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "2a811d18951bb678"
+canonicalSha256: "02cba563e6f88011"
 slug: "/ru/docs/cookbook/ffi"
 ---
 
@@ -112,7 +112,7 @@ pub fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
 | `T *` (выходной параметр) | `*mut T` |
 | `void *` | `*const Byte` или непрозрачный тип |
 | `struct Foo { ... }` | `@repr(C) type Foo is { ... };` |
-| `enum Foo { A = 0, B = 1 }` | `@repr(C) @repr(i32) type Foo is | A = 0 | B = 1;` |
+| `enum Foo { A = 0, B = 1 }` | `@repr(C) @repr(i32) type Foo is \| A = 0 \| B = 1;` |
 
 ### Строки {#strings}
 

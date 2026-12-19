@@ -4,7 +4,7 @@ title: "CLI-Workflow"
 description: "Verum-Dokumentation: CLI-Workflow."
 locale: "de"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "5563cf698f8b6da8"
+canonicalSha256: "4c0b3f46e7e1dcba"
 slug: "/de/docs/verification/cli-workflow"
 ---
 
@@ -540,8 +540,6 @@ nicht; nur `--mode` existiert.
 
 ## 11. Kurztabelle zur Fehlerbehebung {#11-troubleshooting-quick-table}
 
-| Symptom                                      | Erster Versuch                                        |
-|----------------------------------------------|-------------------------------------------------------|
 Die Flags in dieser Tabelle werden von der CLI akzeptiert.
 
 | Symptom                                      | Erster Versuch                                        |

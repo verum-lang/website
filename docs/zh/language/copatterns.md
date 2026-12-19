@@ -4,7 +4,7 @@ title: 余模式与余归纳
 description: 通过观测定义无限数据结构——`cofix`、余模式函数体与生产性。
 locale: "zh"
 canonicalId: "language/copatterns"
-canonicalSha256: "37aca30f585c1552"
+canonicalSha256: "09110830c008e6bd"
 slug: "/zh/docs/language/copatterns"
 ---
 
@@ -122,7 +122,9 @@ type Conway is protocol {
 这里展示的是该特性在设计上的预期写法，而非当前实际行为。目前缺少两部分，均已核实：
 
 * 余模式函数体仍然无法通过类型推断，诊断信息与上方的警告相同——因此 `hamming()` 无法通过类型检查；
-* `merge3` 和 `map_stream` 在 `core/` 中均无声明，且 `.take(10)` 在此处也不可用：本页中的 `Stream<T>` 协议仅声明了 `.head` 和 `.tail`，没有其他方法。 ```
+* `merge3` 和 `map_stream` 在 `core/` 中均无声明，且 `.take(10)` 在此处也不可用：本页中的 `Stream<T>` 协议仅声明了 `.head` 和 `.tail`，没有其他方法。
+
+  ```bash
   grep -rlE '\b(merge3|map_stream)\b' core/ --include='*.vr' | wc -l   # 0
   grep -n 'fn take' core/async/stream.vr                              # :211, :216
   ```

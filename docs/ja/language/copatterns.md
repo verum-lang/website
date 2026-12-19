@@ -4,7 +4,7 @@ title: 余パターンと余帰納
 description: "観測による無限データ構造 — `cofix`、余パターン本体、および生産性。"
 locale: "ja"
 canonicalId: "language/copatterns"
-canonicalSha256: "37aca30f585c1552"
+canonicalSha256: "09110830c008e6bd"
 slug: "/ja/docs/language/copatterns"
 ---
 
@@ -122,7 +122,9 @@ type Conway is protocol {
 これは現在の動作ではなく、この機能が意図する記述の形で書かれています。2 つの点が欠けており、いずれも確認済みです。
 
 * 余パターン本体はまだ型推論に失敗します（上記の警告と同じ診断メッセージ）。したがって `hamming()` は型チェックを通りません。
-* `merge3` と `map_stream` は `core/` のどこにも宣言されておらず、ここでは `.take(10)` も利用できません。このページの `Stream<T>` プロトコルが宣言しているのは `.head` と `.tail` のみで、それ以外は何も宣言していません。 ```
+* `merge3` と `map_stream` は `core/` のどこにも宣言されておらず、ここでは `.take(10)` も利用できません。このページの `Stream<T>` プロトコルが宣言しているのは `.head` と `.tail` のみで、それ以外は何も宣言していません。
+
+  ```bash
   grep -rlE '\b(merge3|map_stream)\b' core/ --include='*.vr' | wc -l   # 0
   grep -n 'fn take' core/async/stream.vr                              # :211, :216
   ```

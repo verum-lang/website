@@ -5,7 +5,7 @@ description: "700+ Compiler-Intrinsics — Arithmetik, Bitoperationen, Gleitkomm
 status: partial
 locale: "de"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "55d3e3e6d8e60ea3"
+canonicalSha256: "8e42afac8db60021"
 slug: "/de/docs/stdlib/intrinsics"
 ---
 
@@ -190,7 +190,7 @@ ohne Panic fortzufahren.
 | `add` / `sub` / `mul` | Überlauf / Unterlauf | IEEE 754 — sättigt auf `±inf` |
 | `div` | `b == 0`; **außerdem** `T.MIN / -1` (mathematisches Ergebnis nicht darstellbar) | `x / 0.0 = ±inf`; `0.0 / 0.0 = NaN` |
 | `rem` | `b == 0`; `T.MIN % -1` | IEEE 754 |
-| `neg` / `abs` | `T.MIN` (mathematisches Ergebnis `|T.MIN|` nicht darstellbar) | kehrt Vorzeichen um / `abs(NaN) = NaN`, `abs(±inf) = +inf` |
+| `neg` / `abs` | `T.MIN` (mathematisches Ergebnis `\|T.MIN\|` nicht darstellbar) | kehrt Vorzeichen um / `abs(NaN) = NaN`, `abs(±inf) = +inf` |
 | `wrapping_div` / `wrapping_rem` | `b == 0` (das Paar `T.MIN / -1` läuft um, statt eine Panic auszulösen) | n/a |
 
 `signum` ist total: liefert `-1` / `0` / `1` für Ganzzahlen; für Gleitkomma-NaN

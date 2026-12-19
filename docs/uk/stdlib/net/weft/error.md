@@ -4,7 +4,7 @@ title: "Модель помилок — IntoResponse, WeftError, ExtractRejectio
 description: "Типізовані помилки, що завжди формують відповідь. П'ятивісна класифікація (Transient / Permanent / Security / Client / Upstream) автоматично керує політиками повторних спроб, запобіжників і скидання навантаження."
 locale: "uk"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "c4fa57b2eb21f0b6"
+canonicalSha256: "75fcad402a6a71d2"
 slug: "/uk/docs/stdlib/net/weft/error"
 ---
 
@@ -159,7 +159,7 @@ public type ExtractRejection is
 - усе інше -> 400
 
 `public_message()` форматує структуровану деталь у людиночитне
-повідомлення: `parameter \`id\` = \`abc\` is not a valid integer`.
+повідомлення: `` parameter `id` = `abc` is not a valid integer ``.
 
 ## Патерн прикладних помилок {#application-error-pattern}
 

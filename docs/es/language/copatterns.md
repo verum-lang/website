@@ -4,7 +4,7 @@ title: Copatrones y coinducción
 description: Estructuras de datos infinitas mediante observaciones — `cofix`, cuerpos de copatrones y productividad.
 locale: "es"
 canonicalId: "language/copatterns"
-canonicalSha256: "37aca30f585c1552"
+canonicalSha256: "09110830c008e6bd"
 slug: "/es/docs/language/copatterns"
 ---
 
@@ -151,7 +151,9 @@ actualmente. Faltan dos cosas, ambas verificadas:
   la comprobación de tipos;
 * `merge3` y `map_stream` no están declarados en ningún lugar de `core/`, y
   `.take(10)` no está disponible aquí: el protocolo `Stream<T>` de esta página
-  declara `.head` y `.tail` y nada más. ```
+  declara `.head` y `.tail` y nada más.
+
+  ```bash
   grep -rlE '\b(merge3|map_stream)\b' core/ --include='*.vr' | wc -l   # 0
   grep -n 'fn take' core/async/stream.vr                              # :211, :216
   ```

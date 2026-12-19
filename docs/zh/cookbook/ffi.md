@@ -3,7 +3,7 @@ title: 调用 C 语言库
 description: 'extern "C" 块、边界契约与类型封送（marshalling）。'
 locale: "zh"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "2a811d18951bb678"
+canonicalSha256: "02cba563e6f88011"
 slug: "/zh/docs/cookbook/ffi"
 ---
 

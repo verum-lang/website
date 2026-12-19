@@ -4,7 +4,7 @@ title: Le motif Elm
 description: "Modèle / mise à jour / vue / abonnements en Verum, avec intégration asynchrone complète."
 locale: "fr"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "143091d51e81f5e6"
+canonicalSha256: "41d1e488afecdc55"
 slug: "/fr/docs/stdlib/term/concepts/elm-pattern"
 ---
 
@@ -102,11 +102,11 @@ public type Command<Msg> is
 | Fabrique | Exemple |
 |---|---|
 | `none()` | `none()` |
-| `perform(thunk)` | `perform(|| Msg.Loaded(read_file()))` |
+| `perform(thunk)` | `perform(\|\| Msg.Loaded(read_file()))` |
 | `task(fut)` | `task(async { fetch(url).await })` |
 | `batch([a, b])` | lance les deux en parallèle |
 | `sequence([a, b])` | `a` se termine avant que `b` ne démarre |
-| `tick(Duration.from_millis(500), || Msg.Timeout)` | exécution unique |
+| `tick(Duration.from_millis(500), \|\| Msg.Timeout)` | exécution unique |
 | `quit()` | arrêt gracieux |
 
 ### Combinateurs {#combinators}

@@ -4,7 +4,7 @@ title: Создание верифицированного HTTP/3-сервиса
 description: Полное пошаговое руководство — настройка сертификата TLS 1.3, привязка QUIC-сервера, обработка запросов и наблюдаемость — на чистом Verum-стеке warp.
 locale: "ru"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "c203a70b1fe1b403"
+canonicalSha256: "814bdd1a562f61e3"
 slug: "/ru/docs/tutorials/h3-service"
 ---
 
@@ -134,7 +134,7 @@ H3Response.with_header(name: Text, value: Text) -> H3Response   // цепоче�
 H3Response.to_field_list(&self) -> List<QpackHeaderField>
 ```
 
-Таким образом, `H3Response.ok()` без аргументов не скомпилируется, а строители `.text(…)` / `.bytes(…)` / `.html(…)`, которые в этих примерах прицеплены к нему по цепочке, не определены — `no method named \`text\` found for type \`H3Response\``. Вариант записи, который компилируется сегодня:
+Таким образом, `H3Response.ok()` без аргументов не скомпилируется, а строители `.text(…)` / `.bytes(…)` / `.html(…)`, которые в этих примерах прицеплены к нему по цепочке, не определены — `` no method named `text` found for type `H3Response` ``. Вариант записи, который компилируется сегодня:
 
 ```verum
 let body: List<Byte> = "ok".as_bytes().to_list();

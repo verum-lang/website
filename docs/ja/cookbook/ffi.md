@@ -3,7 +3,7 @@ title: C ライブラリの呼び出し
 description: "extern \"C\" ブロック、境界契約、型マーシャリング。"
 locale: "ja"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "2a811d18951bb678"
+canonicalSha256: "02cba563e6f88011"
 slug: "/ja/docs/cookbook/ffi"
 ---
 

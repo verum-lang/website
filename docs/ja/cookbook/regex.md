@@ -3,13 +3,13 @@ title: "正規表現マッチング"
 description: "コンパイル時チェック付き正規表現 — マッチ、キャプチャ、置換、反復、フラグ、Unicode。"
 locale: "ja"
 canonicalId: "cookbook/regex"
-canonicalSha256: "9f81bd1d4b447b77"
+canonicalSha256: "b86931339ec79336"
 slug: "/ja/docs/cookbook/regex"
 ---
 
 # 正規表現 {#regex}
 
-:::danger{title="`rx#\"...\"` は現在動作しません — `Regex.new` を使用してください"}
+:::danger{title="rx#&quot;...&quot; は現在動作しません — Regex.new を使用してください"}
 
 同一プログラム内で同じパターンの 2 つの書き方を検証した結果です：
 
@@ -275,7 +275,7 @@ Regex.new("\\p{L}+")                    // コンパイル時に拒否
 
 ## 非キャプチャグループ {#non-capturing-groups}
 
-:::danger{title="`(?:...)` はパーサーによって拒否されます"}
+:::danger{title="(?:...) はパーサーによって拒否されます"}
 
 `(?:abc)+` はコンパイル時に拒否される一方、`(abc)+` は受理されます。キャプチャが不要な箇所では通常のグループを使って無視してください — 選択や量指定子は同じように動作します。
 

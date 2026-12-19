@@ -3,13 +3,13 @@ title: Correspondance par expressions régulières
 description: "Expressions régulières vérifiées à la compilation — correspondance, captures, remplacement, itération, drapeaux, Unicode."
 locale: "fr"
 canonicalId: "cookbook/regex"
-canonicalSha256: "9f81bd1d4b447b77"
+canonicalSha256: "b86931339ec79336"
 slug: "/fr/docs/cookbook/regex"
 ---
 
 # Regex {#regex}
 
-:::danger{title="`rx#\"...\"` ne fonctionne pas aujourd’hui — utilisez `Regex.new`"}
+:::danger{title="rx#&quot;...&quot; ne fonctionne pas aujourd’hui — utilisez Regex.new"}
 
 Vérifié avec les deux écritures du même motif dans un seul programme :
 
@@ -323,7 +323,7 @@ n’atteigne l’expression régulière.
 
 ## Groupes non capturants {#non-capturing-groups}
 
-:::danger{title="`(?:...)` est rejeté par l’analyseur syntaxique"}
+:::danger{title="(?:...) est rejeté par l’analyseur syntaxique"}
 
 `(?:abc)+` est refusé à la compilation alors que `(abc)+` est accepté. Lorsque
 vous n’avez pas besoin de la capture, utilisez un groupe ordinaire et ignorez-le

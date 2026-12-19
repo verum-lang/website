@@ -3,13 +3,13 @@ title: Coincidencia con expresiones regulares
 description: Expresiones regulares comprobadas en tiempo de compilación — coincidencia, capturas, reemplazo, iteración, modificadores y Unicode.
 locale: "es"
 canonicalId: "cookbook/regex"
-canonicalSha256: "9f81bd1d4b447b77"
+canonicalSha256: "b86931339ec79336"
 slug: "/es/docs/cookbook/regex"
 ---
 
 # Regex {#regex}
 
-:::danger{title="`rx#\"...\"` no funciona actualmente — usa `Regex.new`"}
+:::danger{title="rx#&quot;...&quot; no funciona actualmente — usa Regex.new"}
 
 Comprobado con ambas grafías del mismo patrón en un único programa:
 
@@ -331,7 +331,7 @@ llegue a la expresión regular.
 
 ## Grupos sin captura {#non-capturing-groups}
 
-:::danger{title="`(?:...)` es rechazado por el analizador sintáctico"}
+:::danger{title="(?:...) es rechazado por el analizador sintáctico"}
 
 `(?:abc)+` se rechaza en tiempo de compilación, mientras que `(abc)+` sí
 se acepta. Cuando no necesites la captura, usa un grupo ordinario e

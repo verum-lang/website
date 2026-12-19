@@ -3,7 +3,7 @@ title: Eine C-Bibliothek aufrufen
 description: '`extern "C"`-Blöcke, Grenzverträge, Typ-Marshalling.'
 locale: "de"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "2a811d18951bb678"
+canonicalSha256: "02cba563e6f88011"
 slug: "/de/docs/cookbook/ffi"
 ---
 

@@ -5,7 +5,7 @@ description: "700以上のコンパイラ組み込み関数 — 算術、ビッ�
 status: partial
 locale: "ja"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "55d3e3e6d8e60ea3"
+canonicalSha256: "8e42afac8db60021"
 slug: "/ja/docs/stdlib/intrinsics"
 ---
 
@@ -155,7 +155,7 @@ wrapping_next_power_of_two<T: Integer>(a) -> T
 | `add` / `sub` / `mul` | オーバーフロー / アンダーフロー | IEEE 754 — `±inf` に飽和 |
 | `div` | `b == 0`、**および** `T.MIN / -1`（数学的結果が表現不能） | `x / 0.0 = ±inf`、`0.0 / 0.0 = NaN` |
 | `rem` | `b == 0`、`T.MIN % -1` | IEEE 754 |
-| `neg` / `abs` | `T.MIN`（数学的結果 `|T.MIN|` が表現不能） | 符号反転 / `abs(NaN) = NaN`, `abs(±inf) = +inf` |
+| `neg` / `abs` | `T.MIN`（数学的結果 `\|T.MIN\|` が表現不能） | 符号反転 / `abs(NaN) = NaN`, `abs(±inf) = +inf` |
 | `wrapping_div` / `wrapping_rem` | `b == 0`（`T.MIN / -1` の組はパニックせずラップする） | 該当なし |
 
 `signum` は全域関数であり、整数に対して `-1` / `0` / `1` を返します。浮動小数点の NaN に対しては NaN を返します。符号なし T に対する `add` / `sub` / `mul` は各ビット幅における通常のモジュラ算術であり、オーバーフローでパニックすることはありません。

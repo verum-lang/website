@@ -4,7 +4,7 @@ title: "QPACK-Header-Komprimierung (RFC 9204)"
 description: "Statische + dynamische Tabelle, Präfix-Ganzzahlkodierung, Huffman-Codec, Encoder-/Decoder-Stream-Anweisungen und Feldabschnitte."
 locale: "de"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "d70107f56f999045"
+canonicalSha256: "c073ecae076223b2"
 slug: "/de/docs/stdlib/net/http3/qpack"
 ---
 
@@ -64,14 +64,14 @@ Siehe [`qpack_integer_kat`](#references).
 
 | Index | Name | Wert |
 |------:|------|------|
-| 0 | `:authority` | `` |
+| 0 | `:authority` | `""` |
 | 1 | `:path` | `/` |
 | 17 | `:method` | `GET` |
 | 19 | `:method` | `OPTIONS` |
 | 23 | `:scheme` | `https` |
 | 25 | `:status` | `200` |
 | 71 | `:status` | `500` |
-| 95 | `user-agent` | `` |
+| 95 | `user-agent` | `""` |
 
 Verwenden Sie `core.net.h3.qpack.static_table.get(index)`, um einen Eintrag zu
 lesen. Der Feld-Decoder liefert den indizierten Namen und Wert in der

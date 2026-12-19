@@ -4,7 +4,7 @@ title: Règles de lint
 description: "Documentation Verum : Règles de lint."
 locale: "fr"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "8744821d146f809f"
+canonicalSha256: "9b117e892fe67c82"
 slug: "/fr/docs/reference/lint-rules"
 ---
 
@@ -42,7 +42,7 @@ Pour l'utilisation en CLI, voir **[Référence → Commandes CLI → `verum lint
 :::tip{title="Modèle de documentation d'une règle"}
 Chaque entrée de règle ci-dessous suit la même structure :
 
-- Titre `### \`<rule-name>\` — *<level>* [— <category>]`.
+- Titre `` ### `<rule-name>` — *<level>* [— <category>] ``.
 - Résumé en une ligne décrivant la forme de bogue détectée par la règle.
 - Un exemple **déclencheur** — le plus petit extrait qui active la règle.
 - Un exemple **silencieux** montrant la forme corrigée.

@@ -108,7 +108,7 @@ pub fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
 | `T *` (out-param) | `*mut T` |
 | `void *` | `*const Byte` or opaque type |
 | `struct Foo { ... }` | `@repr(C) type Foo is { ... };` |
-| `enum Foo { A = 0, B = 1 }` | `@repr(C) @repr(i32) type Foo is | A = 0 | B = 1;` |
+| `enum Foo { A = 0, B = 1 }` | `@repr(C) @repr(i32) type Foo is \| A = 0 \| B = 1;` |
 
 ### Strings
 

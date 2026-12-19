@@ -4,7 +4,7 @@ title: Construire un service HTTP/3 vérifié
 description: "Parcours de bout en bout — configuration du certificat TLS 1.3, liaison du serveur QUIC, traitement des requêtes, observabilité — sur la pile warp en Verum pur."
 locale: "fr"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "c203a70b1fe1b403"
+canonicalSha256: "814bdd1a562f61e3"
 slug: "/fr/docs/tutorials/h3-service"
 ---
 
@@ -164,7 +164,7 @@ H3Response.to_field_list(&self) -> List<QpackHeaderField>
 
 Ainsi, `H3Response.ok()` sans argument ne compile pas, et les constructeurs
 `.text(…)` / `.bytes(…)` / `.html(…)` chaînés dessus dans ces exemples ne sont
-pas définis — `no method named \`text\` found for type \`H3Response\``. La
+pas définis — `` no method named `text` found for type `H3Response` ``. La
 formulation qui compile aujourd’hui :
 
 ```verum

@@ -4,7 +4,7 @@ title: Lint 规则
 description: "Verum 文档：Lint 规则。"
 locale: "zh"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "8744821d146f809f"
+canonicalSha256: "9b117e892fe67c82"
 slug: "/zh/docs/reference/lint-rules"
 ---
 
@@ -31,7 +31,7 @@ verum lint --explain unused-import     # 查看单条规则的完整文档与示
 :::tip{title="规则文档模板"}
 下文每条规则的条目均遵循统一结构：
 
-- `### \`<rule-name>\` — *<level>* [— <category>]` 标题。
+- `` ### `<rule-name>` — *<level>* [— <category>] `` 标题。
 - 一句话摘要，说明该规则捕获的缺陷模式。
 - **触发示例（fires-on）**——能够触发该规则的最简代码片段。
 - **静默示例（silent-on）**——展示修正后的写法。

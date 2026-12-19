@@ -3,7 +3,7 @@ title: "Appeler une bibliothèque C"
 description: "Blocs extern \"C\", contrats de frontière, conversion de types."
 locale: "fr"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "2a811d18951bb678"
+canonicalSha256: "02cba563e6f88011"
 slug: "/fr/docs/cookbook/ffi"
 ---
 
@@ -112,7 +112,7 @@ pub fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
 | `T *` (paramètre de sortie) | `*mut T` |
 | `void *` | `*const Byte` ou type opaque |
 | `struct Foo { ... }` | `@repr(C) type Foo is { ... };` |
-| `enum Foo { A = 0, B = 1 }` | `@repr(C) @repr(i32) type Foo is | A = 0 | B = 1;` |
+| `enum Foo { A = 0, B = 1 }` | `@repr(C) @repr(i32) type Foo is \| A = 0 \| B = 1;` |
 
 ### Chaînes de caractères {#strings}
 

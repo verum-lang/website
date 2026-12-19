@@ -5,7 +5,7 @@ description: "700+ 个编译器内建函数——涵盖算术、位运算、浮�
 status: partial
 locale: "zh"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "55d3e3e6d8e60ea3"
+canonicalSha256: "8e42afac8db60021"
 slug: "/zh/docs/stdlib/intrinsics"
 ---
 
@@ -155,7 +155,7 @@ wrapping_next_power_of_two<T: Integer>(a) -> T
 | `add` / `sub` / `mul` | 上溢 / 下溢 | IEEE 754 —— 饱和至 `±inf` |
 | `div` | `b == 0`；**以及** `T.MIN / -1`（数学结果不可表示） | `x / 0.0 = ±inf`；`0.0 / 0.0 = NaN` |
 | `rem` | `b == 0`；`T.MIN % -1` | IEEE 754 |
-| `neg` / `abs` | `T.MIN`（数学结果 `|T.MIN|` 不可表示） | 翻转符号 / `abs(NaN) = NaN`，`abs(±inf) = +inf` |
+| `neg` / `abs` | `T.MIN`（数学结果 `\|T.MIN\|` 不可表示） | 翻转符号 / `abs(NaN) = NaN`，`abs(±inf) = +inf` |
 | `wrapping_div` / `wrapping_rem` | `b == 0`（`T.MIN / -1` 组合会回绕而不是 panic） | n/a |
 
 `signum` 是全函数：对整数返回 `-1` / `0` / `1`；对浮点 NaN 返回 NaN。无符号类型 `T` 上的 `add` / `sub` / `mul` 为对应位宽上的常规模算术，绝不会因溢出而 panic。

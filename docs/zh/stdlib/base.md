@@ -5,7 +5,7 @@ description: "Verum 预导入模块（prelude）—— Maybe、Result、Iterator
 status: partial
 locale: "zh"
 canonicalId: "stdlib/base"
-canonicalSha256: "c6bdfcb18e1bb275"
+canonicalSha256: "7468c4a34f7873ba"
 slug: "/zh/docs/stdlib/base"
 ---
 
@@ -26,8 +26,8 @@ slug: "/zh/docs/stdlib/base"
 | `cell.vr` | `Cell`、`RefCell`、`OnceCell`、`LazyCell`、`Ref`、`RefMut` |
 | `memory.vr` | `Heap<T>`、`Shared<T>`、`Weak<T>`、`Cow<T>`、`Pin<P>`、`ManuallyDrop<T>`、`MaybeUninit<T>` |
 | `panic.vr` | `panic`、`assert`、`unreachable`、`todo`、`catch_unwind`、`PanicInfo` |
-| *（uuid、ulid、nanoid、snowflake）* | **已迁移** | 标识符生成器现已移至 [`core.id`](/zh/docs/stdlib/id)。由于它们需要读取挂钟时间并抽取熵源，并不属于语言原语——此前 `core.base.snowflake` 却把 Snowflake ID 放在了 `Maybe` 和 `Result` 旁边。 |
-| `env.vr`             | **部分完成（partial）** | 进程参数、环境变量、退出状态及标准位置。[环境一致性测试](https://github.com/verum-lang/verum/tree/main/core-tests/base/env)。 |
+| *（uuid、ulid、nanoid、snowflake）* | **已迁移** 标识符生成器现已移至 [`core.id`](/zh/docs/stdlib/id)。由于它们需要读取挂钟时间并抽取熵源，并不属于语言原语——此前 `core.base.snowflake` 却把 Snowflake ID 放在了 `Maybe` 和 `Result` 旁边。 |
+| `env.vr`             | **部分完成（partial）** 进程参数、环境变量、退出状态及标准位置。[环境一致性测试](https://github.com/verum-lang/verum/tree/main/core-tests/base/env)。 |
 | `data.vr` | `Data`（类似 JSON 的动态类型值）、`parse_json` |
 | `serde.vr` | `Serialize`、`Deserialize`、`Serializer`、`Deserializer` |
 | `error.vr` | `StackFrame`、`Backtrace`、`ErrorProtocol`、`ErrorChain` |

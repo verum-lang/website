@@ -4,7 +4,7 @@ title: Flujo de trabajo en la CLI
 description: "Documentación de Verum: Flujo de trabajo en la CLI."
 locale: "es"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "5563cf698f8b6da8"
+canonicalSha256: "4c0b3f46e7e1dcba"
 slug: "/es/docs/verification/cli-workflow"
 ---
 
@@ -539,8 +539,6 @@ Tres de esos cuatro indicadores no existen en el `verum verify` distribuido; sol
 
 ## 11. Tabla rápida de resolución de problemas {#11-troubleshooting-quick-table}
 
-| Síntoma                                      | Qué probar primero                                    |
-|----------------------------------------------|--------------------------------------------------------|
 Los indicadores de esta tabla son aceptados por la CLI.
 
 | Síntoma                                      | Qué probar primero                                    |

@@ -4,7 +4,7 @@ title: タクティックカタログ
 description: "Verum ドキュメント: タクティックカタログ。"
 locale: "ja"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "806dfb16e739c9b2"
+canonicalSha256: "87263d2c8927afd1"
 slug: "/ja/docs/tooling/tactic-catalogue"
 ---
 

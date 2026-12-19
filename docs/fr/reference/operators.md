@@ -4,7 +4,7 @@ title: Opérateurs
 description: Tableau complet des opérateurs — précédence, associativité et protocole de surcharge.
 locale: "fr"
 canonicalId: "reference/operators"
-canonicalSha256: "f6a40aa1d7e51f02"
+canonicalSha256: "153f5d9181b9b0f4"
 slug: "/fr/docs/reference/operators"
 ---
 
@@ -78,7 +78,7 @@ Implémentez le protocole indiqué pour qu’un opérateur fonctionne sur votre 
 | `a >> b`       | `Shr`                    | `fn shr(self, rhs: Rhs) -> Self.Output`               |
 | `a += b`       | `AddAssign`              | `fn add_assign(&mut self, rhs: Rhs)`                  |
 | `a -= b`       | `SubAssign`              | `fn sub_assign(&mut self, rhs: Rhs)`                  |
-| (de même pour `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=`)                                   |
+| (de même pour `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=`) |  |  |
 | `a == b`       | `Eq`, `PartialEq`        | `fn eq(&self, other: &Self) -> Bool`                  |
 | `a < b`        | `Ord`, `PartialOrd`      | via `cmp(&Self) -> Ordering`                          |
 | `a[i]`         | `Index<Idx>`             | `fn index(&self, i: Idx) -> &Self.Output`             |

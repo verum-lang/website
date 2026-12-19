@@ -156,8 +156,7 @@ H3Response.to_field_list(&self) -> List<QpackHeaderField>
 
 So `H3Response.ok()` with no argument does not compile, and the
 `.text(…)` / `.bytes(…)` / `.html(…)` builders these examples chain
-onto it are not defined — `no method named \`text\` found for type
-\`H3Response\``. The spelling that does compile today:
+onto it are not defined — `` no method named `text` found for type `H3Response` ``. The spelling that does compile today:
 
 ```verum
 let body: List<Byte> = "ok".as_bytes().to_list();

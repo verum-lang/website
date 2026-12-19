@@ -4,7 +4,7 @@ title: "Рабочий процесс CLI"
 description: "Документация Verum: рабочий процесс CLI."
 locale: "ru"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "5563cf698f8b6da8"
+canonicalSha256: "4c0b3f46e7e1dcba"
 slug: "/ru/docs/verification/cli-workflow"
 ---
 
@@ -526,8 +526,6 @@ paths = [ "tests/fixtures/**" ]
 
 ## 11. Краткая таблица устранения неполадок {#11-troubleshooting-quick-table}
 
-| Симптом                                      | Что попробовать в первую очередь                      |
-|----------------------------------------------|-------------------------------------------------------|
 Флаги из этой таблицы принимаются CLI.
 
 | Симптом                                      | Что попробовать в первую очередь                      |

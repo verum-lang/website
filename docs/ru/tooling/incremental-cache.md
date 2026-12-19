@@ -4,7 +4,7 @@ title: Инкрементальный кэш верификации
 description: "Документация Verum: Инкрементальный кэш верификации."
 locale: "ru"
 canonicalId: "tooling/incremental-cache"
-canonicalSha256: "c3b1637dcbd9b835"
+canonicalSha256: "cf7c9756406682a0"
 slug: "/ru/docs/tooling/incremental-cache"
 ---
 
@@ -200,7 +200,7 @@ Decision : skip   (cache hit)
 | `--format` не `plain`/`json` | `--format must be 'plain' or 'json'` |
 | `decide --signature` пуст | `--signature must be non-empty` |
 | `decide --body` пуст | `--body must be non-empty` |
-| `get <theorem>` отсутствует | `no cache entry for theorem 'X' (run \`verum cache-closure list\` to see what's cached)` |
+| `get <theorem>` отсутствует | ``no cache entry for theorem 'X' (run `verum cache-closure list` to see what's cached)`` |
 
 `stat` / `list` / `clear` безотказны (возвращают код выхода 0 даже на
 пустом корне кэша — они автоматически его создают).

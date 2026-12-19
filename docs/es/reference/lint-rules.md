@@ -4,7 +4,7 @@ title: Reglas de lint
 description: "Documentación de Verum: Reglas de lint."
 locale: "es"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "8744821d146f809f"
+canonicalSha256: "9b117e892fe67c82"
 slug: "/es/docs/reference/lint-rules"
 ---
 
@@ -42,7 +42,7 @@ Para el uso de la CLI, véase **[Referencia → Comandos de CLI → `verum lint`
 :::tip{title="Plantilla de documentación de reglas"}
 Cada entrada de regla siguiente sigue la misma estructura:
 
-- Encabezado `### \`<rule-name>\` — *<nivel>* [— <categoría>]`.
+- Encabezado `` ### `<rule-name>` — *<nivel>* [— <categoría>] ``.
 - Resumen de una línea que describe el patrón de error que detecta la regla.
 - Un ejemplo **donde se dispara** — el fragmento mínimo que activa la regla.
 - Un ejemplo **donde permanece en silencio** que muestra la forma corregida.

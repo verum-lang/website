@@ -4,7 +4,7 @@ title: Higiene de articulación
 description: "Documentación de Verum: Higiene de articulación."
 locale: "es"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "7b0bbf63b0abc5bd"
+canonicalSha256: "6f04547fd5cadb31"
 slug: "/es/docs/verification/articulation-hygiene"
 ---
 
@@ -303,7 +303,7 @@ tabla de higiene antes de poder ser válidas en sintaxis de superficie.
 | Suite de regresión de formas de superficie | `vcs/specs/L1-core/hygiene/articulation_hygiene_classes.vr` |
 | Pasada del núcleo — `verum check --hygiene` | el módulo `kernel`, `verum_types::hygiene_check` |
 | Diagnóstico `E_HYGIENE_UNFACTORED_SELF` | emitido por la pasada del núcleo cuando ninguna factorización de §13.2 coincide |
-| API de extensión de la tabla de higiene | Abierta | para construcciones autorreferenciales definidas por el usuario |
+| API de extensión de la tabla de higiene | Abierta — para construcciones autorreferenciales definidas por el usuario |
 
 ---
 

@@ -4,7 +4,7 @@ title: 错误模型 — IntoResponse、WeftError、ExtractRejection
 description: 始终可渲染的类型化错误。五轴分类（Transient / Permanent / Security / Client / Upstream）自动驱动重试、熔断器与负载削减策略。
 locale: "zh"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "c4fa57b2eb21f0b6"
+canonicalSha256: "75fcad402a6a71d2"
 slug: "/zh/docs/stdlib/net/weft/error"
 ---
 
@@ -139,7 +139,7 @@ public type ExtractRejection is
 - `PayloadTooLarge` -> 413
 - 其他所有情况 -> 400
 
-`public_message()` 会将结构化详情格式化为人类可读的消息：`parameter \`id\` = \`abc\` is not a valid integer`。
+`public_message()` 会将结构化详情格式化为人类可读的消息：`` parameter `id` = `abc` is not a valid integer ``。
 
 ## 应用错误模式 {#application-error-pattern}
 

@@ -24,8 +24,8 @@ This page enumerates **every** public item.
 | `cell.vr` | `Cell`, `RefCell`, `OnceCell`, `LazyCell`, `Ref`, `RefMut` |
 | `memory.vr` | `Heap<T>`, `Shared<T>`, `Weak<T>`, `Cow<T>`, `Pin<P>`, `ManuallyDrop<T>`, `MaybeUninit<T>` |
 | `panic.vr` | `panic`, `assert`, `unreachable`, `todo`, `catch_unwind`, `PanicInfo` |
-| *(uuid, ulid, nanoid, snowflake)* | **moved** | Identifier generators now live in [`core.id`](/docs/stdlib/id). They read a wall clock and draw entropy, so they are not primitives of the language — `core.base.snowflake` claimed a Snowflake ID belongs next to `Maybe` and `Result`. |
-| `env.vr`             | **partial** | Process arguments, environment variables, exit status and standard locations. [Environment conformance tests](https://github.com/verum-lang/verum/tree/main/core-tests/base/env). |
+| *(uuid, ulid, nanoid, snowflake)* | **moved** Identifier generators now live in [`core.id`](/docs/stdlib/id). They read a wall clock and draw entropy, so they are not primitives of the language — `core.base.snowflake` claimed a Snowflake ID belongs next to `Maybe` and `Result`. |
+| `env.vr`             | **partial** Process arguments, environment variables, exit status and standard locations. [Environment conformance tests](https://github.com/verum-lang/verum/tree/main/core-tests/base/env). |
 | `data.vr` | `Data` (dynamic JSON-like value), `parse_json` |
 | `serde.vr` | `Serialize`, `Deserialize`, `Serializer`, `Deserializer` |
 | `error.vr` | `StackFrame`, `Backtrace`, `ErrorProtocol`, `ErrorChain` |

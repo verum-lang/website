@@ -4,7 +4,7 @@ title: "Diagnostics de plantage"
 description: "Comment la chaîne d’outils Verum capture les paniques et les signaux fatals, et comment inspecter les rapports de plantage structurés qu’elle produit."
 locale: "fr"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "b3109fe8ea27b625"
+canonicalSha256: "de78e3e3b8a52177"
 slug: "/fr/docs/tooling/diagnostics"
 ---
 
@@ -327,7 +327,7 @@ Tout ce qui précède est contrôlé par
 
 | Champ | Défaut | Ce qu’il contrôle |
 |---|---|---|
-| `app_name` | `"verum"` | Chaîne de marque reprise verbatim à cinq endroits : l’en-tête de journal `=== {Titlecased} crash report ===` (première lettre mise en majuscule automatiquement), la ligne `Build: {app_name} {ver} (...)` du rapport lisible, le champ `app_name` du bloc `environment` de l’enveloppe JSON, le préfixe stderr `{app_name}: internal compiler error...`, et l’indication `run \`{app_name} diagnose bundle\`` affichée après un plantage. Les intégrateurs surchargent ce champ pour personnaliser toutes les surfaces en un seul endroit. |
+| `app_name` | `"verum"` | Chaîne de marque reprise verbatim à cinq endroits : l’en-tête de journal `=== {Titlecased} crash report ===` (première lettre mise en majuscule automatiquement), la ligne `Build: {app_name} {ver} (...)` du rapport lisible, le champ `app_name` du bloc `environment` de l’enveloppe JSON, le préfixe stderr `{app_name}: internal compiler error...`, et l’indication `` run `{app_name} diagnose bundle` `` affichée après un plantage. Les intégrateurs surchargent ce champ pour personnaliser toutes les surfaces en un seul endroit. |
 | `app_version` | `env!("CARGO_PKG_VERSION")` | Répliquée dans `EnvSnapshot.verum_version` (conservé sous ce nom pour la stabilité du schéma) et affichée sur la ligne Build du rapport humain. |
 | `build` | `BuildIdentity::default()` | Profil, cible, hôte de compilation, version du compilateur, révision Git, état *dirty* et horodatage de l’exécutable hôte. Les champs non fournis indiquent `not supplied` ; la CLI transmet sa propre identité embarquée. |
 | `report_dir` | `None` | Non défini signifie `default_report_dir()` : `~/.verum/crashes/` lorsque `HOME` (ou `USERPROFILE`) est résolu, et `$TMPDIR/verum-crashes` sinon — un conteneur CI sans tête utilise le second. Créé à l’installation pour que le gestionnaire de signaux n’ait pas à le faire. |

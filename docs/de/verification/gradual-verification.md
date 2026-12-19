@@ -4,7 +4,7 @@ title: Graduelle Verifikation
 description: "Verum-Dokumentation: Graduelle Verifikation."
 locale: "de"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "3402cb550ed4a3d6"
+canonicalSha256: "6c7e49a969d9565e"
 slug: "/de/docs/verification/gradual-verification"
 ---
 
@@ -71,7 +71,7 @@ Revision ergänzte drei *Kohärenz*-Strategien und eine weitere eine
 | `thorough`          | ω · 2          | Proof    | Portfolio-Rennen mit 2× Timeout — erster Erfolg gewinnt; verpflichtendes `decreases` / `invariant` / `frame` | schwierige Verpflichtungen |
 | `reliable`          | ω · 2 + 1      | Proof    | `thorough` + zwei Solver-Adapter müssen beide UNSAT liefern; jede Abweichung → UNKNOWN | kritischer Code, Sicherheitsaudits |
 | `certified`         | ω · 2 + 2      | Proof    | `reliable` + Zertifikatsmaterialisierung, erneute Kernel-Prüfung, Export in mehrere Formate | sicherheitskritisch, externes Audit, `.verum-cert`-Export |
-| `coherent_static`   | ω · 2 + 3      | Proof    | α-Zertifikat + symbolische ε-Behauptung; polynomiell in `|P|·|φ|`; CI ≤ 60 s | schwache Kohärenz; Produktions-Fallback |
+| `coherent_static`   | ω · 2 + 3      | Proof    | α-Zertifikat + symbolische ε-Behauptung; polynomiell in `\|P\|·\|φ\|`; CI ≤ 60 s | schwache Kohärenz; Produktions-Fallback |
 | `coherent_runtime`  | ω · 2 + 4      | Hybrid   | α-Zertifikat + Laufzeit-ε-Monitor; spurbeschränkt; CI ≤ 5 min | hybride Kohärenz; Laufzeitüberwachung |
 | `coherent`          | ω · 2 + 5      | Proof    | bidirektionale α/ε-Prüfung über 108.T-Brücke; einfach-exponentiell; CI ≤ 30 min | sicherheitskritischer Code mit voller operationaler Kohärenz |
 | `synthesize`        | ≤ ω · 3 + 1    | Proof    | behandelt das Ziel als Syntheseproblem; Capability-Router leitet an einen synthesefähigen Adapter (derzeit SyGuS-basiert) weiter | Programmsynthese, Lückenfüllung, Invariantengenerierung |

@@ -526,8 +526,6 @@ Three of those four flags do not exist on the shipped `verum verify`; only `--mo
 
 ## 11. Troubleshooting quick table
 
-| Symptom                                      | First thing to try                                    |
-|----------------------------------------------|--------------------------------------------------------|
 The flags in this table are accepted by the CLI.
 
 | Symptom                                      | First thing to try                                    |

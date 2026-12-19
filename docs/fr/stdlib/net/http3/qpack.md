@@ -4,7 +4,7 @@ title: Compression d’en-têtes QPACK (RFC 9204)
 description: "Tables statique et dynamique, encodage d’entiers préfixés, codec Huffman, instructions des flux encodeur/décodeur et sections de champs."
 locale: "fr"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "d70107f56f999045"
+canonicalSha256: "c073ecae076223b2"
 slug: "/fr/docs/stdlib/net/http3/qpack"
 ---
 
@@ -64,14 +64,14 @@ Voir [`qpack_integer_kat`](#references).
 
 | Index | Nom | Valeur |
 |------:|-----|--------|
-| 0 | `:authority` | `` |
+| 0 | `:authority` | `""` |
 | 1 | `:path` | `/` |
 | 17 | `:method` | `GET` |
 | 19 | `:method` | `OPTIONS` |
 | 23 | `:scheme` | `https` |
 | 25 | `:status` | `200` |
 | 71 | `:status` | `500` |
-| 95 | `user-agent` | `` |
+| 95 | `user-agent` | `""` |
 
 Utilisez `core.net.h3.qpack.static_table.get(index)` pour lire une entrée. Le
 décodeur de champs renvoie le nom et la valeur indexés dans l’ordre. Un champ

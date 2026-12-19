@@ -4,7 +4,7 @@ title: 策略目录
 description: "Verum 文档：策略目录。"
 locale: "zh"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "806dfb16e739c9b2"
+canonicalSha256: "87263d2c8927afd1"
 slug: "/zh/docs/tooling/tactic-catalogue"
 ---
 

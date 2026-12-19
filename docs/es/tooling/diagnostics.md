@@ -4,7 +4,7 @@ title: Diagnóstico de fallos
 description: "Cómo la cadena de herramientas de Verum captura los pánicos y las señales fatales, y cómo inspeccionar los informes de fallo estructurados que genera."
 locale: "es"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "b3109fe8ea27b625"
+canonicalSha256: "de78e3e3b8a52177"
 slug: "/es/docs/tooling/diagnostics"
 ---
 
@@ -309,7 +309,7 @@ Todo lo anterior está controlado por
 
 | Campo | Valor por defecto | Qué controla |
 |-------|-------------------|--------------|
-| `app_name` | `"verum"` | Cadena de marca literal que aparece en cinco lugares: la cabecera del registro `=== {Titlecased} crash report ===` (la primera letra se convierte automáticamente a mayúscula inicial), la línea `Build: {app_name} {ver} (...)` del informe legible, el campo `app_name` del bloque `environment` del sobre JSON, el prefijo en stderr `{app_name}: internal compiler error...`, y la sugerencia `run \`{app_name} diagnose bundle\`` mostrada tras un fallo. Quienes integren el compilador sobrescriben esto para cambiar la marca en todas las superficies desde un único lugar. |
+| `app_name` | `"verum"` | Cadena de marca literal que aparece en cinco lugares: la cabecera del registro `=== {Titlecased} crash report ===` (la primera letra se convierte automáticamente a mayúscula inicial), la línea `Build: {app_name} {ver} (...)` del informe legible, el campo `app_name` del bloque `environment` del sobre JSON, el prefijo en stderr `{app_name}: internal compiler error...`, y la sugerencia `` run `{app_name} diagnose bundle` `` mostrada tras un fallo. Quienes integren el compilador sobrescriben esto para cambiar la marca en todas las superficies desde un único lugar. |
 | `app_version` | `env!("CARGO_PKG_VERSION")` | Reflejado en `EnvSnapshot.verum_version` (se mantiene bajo ese nombre por estabilidad del esquema) y mostrado en la línea `Build` del informe legible. |
 | `build` | `BuildIdentity::default()` | Perfil, destino, host de compilación, versión del compilador, revisión de Git, estado modificado y marca de tiempo del ejecutable integrador. Los campos no especificados indican `not supplied`; la CLI pasa su propia identidad integrada. |
 | `report_dir` | `None` | Sin definir significa `default_report_dir()`: `~/.verum/crashes/` cuando `HOME` (o `USERPROFILE`) se resuelve, y `$TMPDIR/verum-crashes` cuando no lo hace — un contenedor de CI sin interfaz (*headless*) utiliza la segunda opción. Se crea en el momento de la instalación para que el manejador de señales no tenga que hacerlo. |

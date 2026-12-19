@@ -4,7 +4,7 @@ title: Verificación gradual
 description: "Documentación de Verum: Verificación gradual."
 locale: "es"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "3402cb550ed4a3d6"
+canonicalSha256: "6c7e49a969d9565e"
 slug: "/es/docs/verification/gradual-verification"
 ---
 
@@ -71,7 +71,7 @@ complejidad*:
 | `thorough`          | ω · 2          | Proof     | carrera de portafolio con tiempo límite 2× — gana el primer éxito; `decreases` / `invariant` / `frame` obligatorios | obligaciones difíciles |
 | `reliable`          | ω · 2 + 1      | Proof     | `thorough` + dos adaptadores de solucionador deben devolver ambos UNSAT; cualquier desacuerdo → UNKNOWN | código crítico, auditorías de seguridad |
 | `certified`         | ω · 2 + 2      | Proof     | `reliable` + materialización de certificado, reverificación del núcleo, exportación multiformato | crítico para la seguridad, auditoría externa, exportación `.verum-cert` |
-| `coherent_static`   | ω · 2 + 3      | Proof     | certificado α + afirmación ε simbólica; polinómica en `|P|·|φ|`; CI ≤ 60 s | coherencia débil; alternativa de producción |
+| `coherent_static`   | ω · 2 + 3      | Proof     | certificado α + afirmación ε simbólica; polinómica en `\|P\|·\|φ\|`; CI ≤ 60 s | coherencia débil; alternativa de producción |
 | `coherent_runtime`  | ω · 2 + 4      | Hybrid    | certificado α + monitor ε en tiempo de ejecución; acotado por traza; CI ≤ 5 min | coherencia híbrida; monitorización en tiempo de ejecución |
 | `coherent`          | ω · 2 + 5      | Proof     | comprobación bidireccional α/ε vía puente 108.T; exponencial simple; CI ≤ 30 min | código de seguridad crítica que requiere coherencia operacional completa |
 | `synthesize`        | ≤ ω · 3 + 1    | Proof     | trata el objetivo como problema de síntesis; el enrutador de capacidades despacha a un adaptador capaz de síntesis (hoy basado en SyGuS) | síntesis de programas, relleno de huecos, generación de invariantes |

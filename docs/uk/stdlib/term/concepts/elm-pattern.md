@@ -4,7 +4,7 @@ title: "Шаблон Elm"
 description: "Model / update / view / subscriptions у Verum з повною асинхронною інтеграцією."
 locale: "uk"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "143091d51e81f5e6"
+canonicalSha256: "41d1e488afecdc55"
 slug: "/uk/docs/stdlib/term/concepts/elm-pattern"
 ---
 

@@ -4,7 +4,7 @@ title: 构建一个经验证的 HTTP/3 服务
 description: 端到端实战指南——在纯 Verum 的 warp 协议栈上完成 TLS 1.3 证书配置、QUIC 服务器绑定、请求处理与可观测性。
 locale: "zh"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "c203a70b1fe1b403"
+canonicalSha256: "814bdd1a562f61e3"
 slug: "/zh/docs/tutorials/h3-service"
 ---
 
@@ -133,7 +133,7 @@ H3Response.with_header(name: Text, value: Text) -> H3Response   // 可链式调�
 H3Response.to_field_list(&self) -> List<QpackHeaderField>
 ```
 
-因此无参数的 `H3Response.ok()` 无法通过编译，且这些示例链式调用的 `.text(…)` / `.bytes(…)` / `.html(…)` 构建器也未定义——会报错 `no method named \`text\` found for type \`H3Response\``。当前可编译的写法为：
+因此无参数的 `H3Response.ok()` 无法通过编译，且这些示例链式调用的 `.text(…)` / `.bytes(…)` / `.html(…)` 构建器也未定义——会报错 `` no method named `text` found for type `H3Response` ``。当前可编译的写法为：
 
 ```verum
 let body: List<Byte> = "ok".as_bytes().to_list();

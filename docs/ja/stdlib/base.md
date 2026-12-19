@@ -5,7 +5,7 @@ description: "Verum プレリュード — Maybe、Result、Iterator、演算子
 status: partial
 locale: "ja"
 canonicalId: "stdlib/base"
-canonicalSha256: "c6bdfcb18e1bb275"
+canonicalSha256: "7468c4a34f7873ba"
 slug: "/ja/docs/stdlib/base"
 ---
 
@@ -26,8 +26,8 @@ slug: "/ja/docs/stdlib/base"
 | `cell.vr` | `Cell`, `RefCell`, `OnceCell`, `LazyCell`, `Ref`, `RefMut` |
 | `memory.vr` | `Heap<T>`, `Shared<T>`, `Weak<T>`, `Cow<T>`, `Pin<P>`, `ManuallyDrop<T>`, `MaybeUninit<T>` |
 | `panic.vr` | `panic`, `assert`, `unreachable`, `todo`, `catch_unwind`, `PanicInfo` |
-| *(uuid, ulid, nanoid, snowflake)* | **移動済み** | 識別子ジェネレータは現在 [`core.id`](/ja/docs/stdlib/id) に配置されています。これらは壁時計を読み取りエントロピーを取得するため言語のプリミティブではありません。かつて `core.base.snowflake` では Snowflake ID が `Maybe` や `Result` と並ぶものとして扱われていました。 |
-| `env.vr`             | **部分的 (partial)** | プロセス引数、環境変数、終了ステータス、および標準ロケーション。[環境適合性テスト](https://github.com/verum-lang/verum/tree/main/core-tests/base/env)。 |
+| *(uuid, ulid, nanoid, snowflake)* | **移動済み** 識別子ジェネレータは現在 [`core.id`](/ja/docs/stdlib/id) に配置されています。これらは壁時計を読み取りエントロピーを取得するため言語のプリミティブではありません。かつて `core.base.snowflake` では Snowflake ID が `Maybe` や `Result` と並ぶものとして扱われていました。 |
+| `env.vr`             | **部分的 (partial)** プロセス引数、環境変数、終了ステータス、および標準ロケーション。[環境適合性テスト](https://github.com/verum-lang/verum/tree/main/core-tests/base/env)。 |
 | `data.vr` | `Data`（動的な JSON 風の値）、`parse_json` |
 | `serde.vr` | `Serialize`, `Deserialize`, `Serializer`, `Deserializer` |
 | `error.vr` | `StackFrame`, `Backtrace`, `ErrorProtocol`, `ErrorChain` |

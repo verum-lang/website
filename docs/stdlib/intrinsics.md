@@ -188,7 +188,7 @@ without panicking.
 | `add` / `sub` / `mul` | overflow / underflow | IEEE 754 — saturates to `±inf` |
 | `div` | `b == 0`; **also** `T.MIN / -1` (mathematical result is unrepresentable) | `x / 0.0 = ±inf`; `0.0 / 0.0 = NaN` |
 | `rem` | `b == 0`; `T.MIN % -1` | IEEE 754 |
-| `neg` / `abs` | `T.MIN` (mathematical result `|T.MIN|` is not representable) | flips sign / `abs(NaN) = NaN`, `abs(±inf) = +inf` |
+| `neg` / `abs` | `T.MIN` (mathematical result `\|T.MIN\|` is not representable) | flips sign / `abs(NaN) = NaN`, `abs(±inf) = +inf` |
 | `wrapping_div` / `wrapping_rem` | `b == 0` (the `T.MIN / -1` pair wraps instead of panicking) | n/a |
 
 `signum` is total: returns `-1` / `0` / `1` for ints; for float

@@ -4,7 +4,7 @@ title: インクリメンタル検証キャッシュ
 description: "Verum ドキュメント：インクリメンタル検証キャッシュ。"
 locale: "ja"
 canonicalId: "tooling/incremental-cache"
-canonicalSha256: "c3b1637dcbd9b835"
+canonicalSha256: "cf7c9756406682a0"
 slug: "/ja/docs/tooling/incremental-cache"
 ---
 
@@ -174,7 +174,7 @@ Decision : skip   (cache hit)
 | `--format` が `plain`/`json` でない | `--format must be 'plain' or 'json'` |
 | `decide --signature` が空 | `--signature must be non-empty` |
 | `decide --body` が空 | `--body must be non-empty` |
-| `get <theorem>` が存在しない | `no cache entry for theorem 'X' (run \`verum cache-closure list\` to see what's cached)` |
+| `get <theorem>` が存在しない | ``no cache entry for theorem 'X' (run `verum cache-closure list` to see what's cached)`` |
 
 `stat` / `list` / `clear` は失敗しません（空のキャッシュルートでも自動作成して終了コード 0 を返します）。
 

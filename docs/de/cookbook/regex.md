@@ -3,13 +3,13 @@ title: "Abgleich mit regulären Ausdrücken"
 description: "Zur Kompilierzeit geprüfte Regex – Abgleich, Captures, Ersetzung, Iteration, Flags, Unicode."
 locale: "de"
 canonicalId: "cookbook/regex"
-canonicalSha256: "9f81bd1d4b447b77"
+canonicalSha256: "b86931339ec79336"
 slug: "/de/docs/cookbook/regex"
 ---
 
 # Regex {#regex}
 
-:::danger{title="`rx#\"...\"` funktioniert heute nicht — verwenden Sie `Regex.new`"}
+:::danger{title="rx#&quot;...&quot; funktioniert heute nicht — verwenden Sie Regex.new"}
 
 Geprüft mit beiden Schreibweisen desselben Musters in einem Programm:
 
@@ -332,7 +332,7 @@ Erreichen des regulären Ausdrucks eingrenzen.
 
 ## Nicht-einfangende Gruppen {#non-capturing-groups}
 
-:::danger{title="`(?:...)` wird vom Parser abgelehnt"}
+:::danger{title="(?:...) wird vom Parser abgelehnt"}
 
 `(?:abc)+` wird zur Kompilierzeit abgelehnt, während `(abc)+` akzeptiert
 wird. Wo Sie das Capture nicht benötigen, verwenden Sie eine gewöhnliche

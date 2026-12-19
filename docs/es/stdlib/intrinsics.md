@@ -5,7 +5,7 @@ description: "Más de 700 intrínsecos del compilador: aritmética, operaciones 
 status: partial
 locale: "es"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "55d3e3e6d8e60ea3"
+canonicalSha256: "8e42afac8db60021"
 slug: "/es/docs/stdlib/intrinsics"
 ---
 
@@ -192,7 +192,7 @@ sin entrar en pánico.
 | `add` / `sub` / `mul` | desbordamiento / subdesbordamiento | IEEE 754 — satura a `±inf` |
 | `div` | `b == 0`; **también** `T.MIN / -1` (el resultado matemático no es representable) | `x / 0.0 = ±inf`; `0.0 / 0.0 = NaN` |
 | `rem` | `b == 0`; `T.MIN % -1` | IEEE 754 |
-| `neg` / `abs` | `T.MIN` (el resultado matemático `|T.MIN|` no es representable) | invierte el signo / `abs(NaN) = NaN`, `abs(±inf) = +inf` |
+| `neg` / `abs` | `T.MIN` (el resultado matemático `\|T.MIN\|` no es representable) | invierte el signo / `abs(NaN) = NaN`, `abs(±inf) = +inf` |
 | `wrapping_div` / `wrapping_rem` | `b == 0` (el par `T.MIN / -1` envuelve en lugar de entrar en pánico) | n/a |
 
 `signum` es total: devuelve `-1` / `0` / `1` para enteros; para un NaN flotante

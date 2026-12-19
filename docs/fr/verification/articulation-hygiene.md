@@ -4,7 +4,7 @@ title: "Hygiène d'articulation"
 description: "Documentation Verum : Hygiène d'articulation."
 locale: "fr"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "7b0bbf63b0abc5bd"
+canonicalSha256: "6f04547fd5cadb31"
 slug: "/fr/docs/verification/articulation-hygiene"
 ---
 
@@ -305,7 +305,7 @@ de la table d'hygiène avant d'être légales en syntaxe de surface.
 | Suite de régression des formes de surface | `vcs/specs/L1-core/hygiene/articulation_hygiene_classes.vr` |
 | Passe noyau — `verum check --hygiene` | le module `kernel`, `verum_types::hygiene_check` |
 | Diagnostic `E_HYGIENE_UNFACTORED_SELF` | émis par la passe noyau lorsqu'aucune factorisation §13.2 ne correspond |
-| API d'extension de la table d'hygiène | Ouverte | pour les constructions autoréférentielles définies par l'utilisateur |
+| API d'extension de la table d'hygiène | Ouverte — pour les constructions autoréférentielles définies par l'utilisateur |
 
 ---
 

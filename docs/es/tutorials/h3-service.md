@@ -4,7 +4,7 @@ title: Construir un servicio HTTP/3 verificado
 description: "Recorrido completo — configuración de certificados TLS 1.3, enlace del servidor QUIC, manejo de peticiones y observabilidad — sobre la pila warp en Verum puro."
 locale: "es"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "c203a70b1fe1b403"
+canonicalSha256: "814bdd1a562f61e3"
 slug: "/es/docs/tutorials/h3-service"
 ---
 
@@ -160,8 +160,7 @@ H3Response.to_field_list(&self) -> List<QpackHeaderField>
 
 Por tanto, `H3Response.ok()` sin argumento no compila, y los constructores
 `.text(…)` / `.bytes(…)` / `.html(…)` que estos ejemplos encadenan
-sobre él no están definidos — `no method named \`text\` found for type
-\`H3Response\``. La escritura que sí compila hoy:
+sobre él no están definidos — `` no method named `text` found for type `H3Response` ``. La escritura que sí compila hoy:
 
 ```verum
 let body: List<Byte> = "ok".as_bytes().to_list();

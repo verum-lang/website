@@ -196,7 +196,7 @@ Decision : skip   (cache hit)
 | `--format` not `plain`/`json` | `--format must be 'plain' or 'json'` |
 | `decide --signature` empty | `--signature must be non-empty` |
 | `decide --body` empty | `--body must be non-empty` |
-| `get <theorem>` missing | `no cache entry for theorem 'X' (run \`verum cache-closure list\` to see what's cached)` |
+| `get <theorem>` missing | ``no cache entry for theorem 'X' (run `verum cache-closure list` to see what's cached)`` |
 
 `stat` / `list` / `clear` are infallible (return exit 0 even on an
 empty cache root — they auto-create it).

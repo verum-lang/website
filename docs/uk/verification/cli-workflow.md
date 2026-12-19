@@ -4,7 +4,7 @@ title: "Робочий процес CLI"
 description: "Документація Verum: робочий процес CLI."
 locale: "uk"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "5563cf698f8b6da8"
+canonicalSha256: "4c0b3f46e7e1dcba"
 slug: "/uk/docs/verification/cli-workflow"
 ---
 
@@ -527,8 +527,6 @@ paths = [ "tests/fixtures/**" ]
 
 ## 11. Швидка таблиця усунення несправностей {#11-troubleshooting-quick-table}
 
-| Симптом                                      | Що спробувати насамперед                               |
-|----------------------------------------------|--------------------------------------------------------|
 Прапорці в цій таблиці приймаються CLI.
 
 | Симптом                                      | Що спробувати насамперед                               |

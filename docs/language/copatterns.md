@@ -148,7 +148,9 @@ currently behaves. Two things are missing, both checked:
   warning above — so `hamming()` does not typecheck;
 * `merge3` and `map_stream` are declared nowhere in `core/`, and
   `.take(10)` is not available here: the `Stream<T>` protocol on this
-  page declares `.head` and `.tail` and nothing else. ```
+  page declares `.head` and `.tail` and nothing else.
+
+  ```bash
   grep -rlE '\b(merge3|map_stream)\b' core/ --include='*.vr' | wc -l   # 0
   grep -n 'fn take' core/async/stream.vr                              # :211, :216
   ```

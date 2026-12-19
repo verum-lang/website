@@ -4,7 +4,7 @@ title: Правила лінтера
 description: "Документація Verum: правила лінтера."
 locale: "uk"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "8744821d146f809f"
+canonicalSha256: "9b117e892fe67c82"
 slug: "/uk/docs/reference/lint-rules"
 ---
 
@@ -41,7 +41,7 @@ verum lint --explain unused-import     # повна документація т�
 :::tip{title="Шаблон опису правила"}
 Кожен запис правила нижче дотримується однакової структури:
 
-- Заголовок `### \`<rule-name>\` — *<level>* [— <category>]`.
+- Заголовок `` ### `<rule-name>` — *<level>* [— <category>] ``.
 - Однорядковий підсумок із описом шаблону помилки, яку виявляє правило.
 - Приклад **спрацювання** (`fires`) — найменший фрагмент коду, що викликає правило.
 - Приклад **мовчання** (`silent`) — виправлена форма коду.

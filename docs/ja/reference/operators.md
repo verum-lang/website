@@ -4,7 +4,7 @@ title: 演算子
 description: 完全な演算子一覧 — 優先順位、結合性、オーバーロードプロトコル。
 locale: "ja"
 canonicalId: "reference/operators"
-canonicalSha256: "f6a40aa1d7e51f02"
+canonicalSha256: "153f5d9181b9b0f4"
 slug: "/ja/docs/reference/operators"
 ---
 
@@ -67,7 +67,7 @@ Verum のすべての演算子をカテゴリ別に整理し、優先順位、�
 | `a >> b`       | `Shr`                    | `fn shr(self, rhs: Rhs) -> Self.Output`               |
 | `a += b`       | `AddAssign`              | `fn add_assign(&mut self, rhs: Rhs)`                  |
 | `a -= b`       | `SubAssign`              | `fn sub_assign(&mut self, rhs: Rhs)`                  |
-| （`*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` についても同様）                                   |
+| （`*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` についても同様） |  |  |
 | `a == b`       | `Eq`, `PartialEq`        | `fn eq(&self, other: &Self) -> Bool`                  |
 | `a < b`        | `Ord`, `PartialOrd`      | `cmp(&Self) -> Ordering` を経由                       |
 | `a[i]`         | `Index<Idx>`             | `fn index(&self, i: Idx) -> &Self.Output`             |

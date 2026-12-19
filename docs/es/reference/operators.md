@@ -4,7 +4,7 @@ title: Operadores
 description: "Tabla completa de operadores — precedencia, asociatividad y protocolo de sobrecarga."
 locale: "es"
 canonicalId: "reference/operators"
-canonicalSha256: "f6a40aa1d7e51f02"
+canonicalSha256: "153f5d9181b9b0f4"
 slug: "/es/docs/reference/operators"
 ---
 
@@ -79,7 +79,7 @@ Implemente el protocolo indicado para que un operador funcione en su tipo.
 | `a >> b`       | `Shr`                    | `fn shr(self, rhs: Rhs) -> Self.Output`               |
 | `a += b`       | `AddAssign`              | `fn add_assign(&mut self, rhs: Rhs)`                  |
 | `a -= b`       | `SubAssign`              | `fn sub_assign(&mut self, rhs: Rhs)`                  |
-| (de forma similar para `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=`)                         |
+| (de forma similar para `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=`) |  |  |
 | `a == b`       | `Eq`, `PartialEq`        | `fn eq(&self, other: &Self) -> Bool`                  |
 | `a < b`        | `Ord`, `PartialOrd`      | mediante `cmp(&Self) -> Ordering`                     |
 | `a[i]`         | `Index<Idx>`             | `fn index(&self, i: Idx) -> &Self.Output`             |

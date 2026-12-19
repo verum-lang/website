@@ -4,7 +4,7 @@ title: 検証済み HTTP/3 サービスを作る
 description: 純粋 Verum 製 warp スタック上での TLS 1.3 証明書設定、QUIC サーバーバインド、リクエスト処理、可観測性までのエンドツーエンド解説。
 locale: "ja"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "c203a70b1fe1b403"
+canonicalSha256: "814bdd1a562f61e3"
 slug: "/ja/docs/tutorials/h3-service"
 ---
 
@@ -134,7 +134,7 @@ H3Response.with_header(name: Text, value: Text) -> H3Response   // チェーン�
 H3Response.to_field_list(&self) -> List<QpackHeaderField>
 ```
 
-したがって、引数なしの `H3Response.ok()` はコンパイルできず、これらの例でチェーンされている `.text(…)` / `.bytes(…)` / `.html(…)` ビルダーも定義されていません（`no method named \`text\` found for type \`H3Response\`` となります）。現時点でコンパイルが通る書き方は次のとおりです。
+したがって、引数なしの `H3Response.ok()` はコンパイルできず、これらの例でチェーンされている `.text(…)` / `.bytes(…)` / `.html(…)` ビルダーも定義されていません（`` no method named `text` found for type `H3Response` `` となります）。現時点でコンパイルが通る書き方は次のとおりです。
 
 ```verum
 let body: List<Byte> = "ok".as_bytes().to_list();

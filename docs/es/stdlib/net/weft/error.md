@@ -4,7 +4,7 @@ title: "Modelo de errores — IntoResponse, WeftError, ExtractRejection"
 description: "Errores tipados que siempre se renderizan. La clasificación en cinco ejes (Transient / Permanent / Security / Client / Upstream) controla automáticamente las políticas de reintentos, disyuntores (circuit breakers) y reducción de carga."
 locale: "es"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "c4fa57b2eb21f0b6"
+canonicalSha256: "75fcad402a6a71d2"
 slug: "/es/docs/stdlib/net/weft/error"
 ---
 
@@ -160,7 +160,7 @@ u otro tipo que implemente `IntoResponse`. Correspondencias predeterminadas:
 - todo lo demás -> 400
 
 `public_message()` da formato al detalle estructurado en un
-mensaje legible por humanos: `parameter \`id\` = \`abc\` is not a valid integer`.
+mensaje legible por humanos: `` parameter `id` = `abc` is not a valid integer ``.
 
 ## Patrón de errores de aplicación {#application-error-pattern}
 

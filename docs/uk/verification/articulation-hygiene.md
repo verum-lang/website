@@ -4,7 +4,7 @@ title: "Гігієна артикуляції"
 description: "Документація Verum: гігієна артикуляції."
 locale: "uk"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "7b0bbf63b0abc5bd"
+canonicalSha256: "6f04547fd5cadb31"
 slug: "/uk/docs/verification/articulation-hygiene"
 ---
 
@@ -287,7 +287,7 @@ public fn naturals() -> Stream<Int> { ... }
 | Регресійний набір поверхневих форм | `vcs/specs/L1-core/hygiene/articulation_hygiene_classes.vr` |
 | Прохід ядра — `verum check --hygiene` | модуль `kernel`, `verum_types::hygiene_check` |
 | Діагностика `E_HYGIENE_UNFACTORED_SELF` | видається проходом ядра, коли жодна факторизація §13.2 не підходить |
-| API розширення таблиці гігієни | Open | для визначених користувачем самореферентних конструкцій |
+| API розширення таблиці гігієни | Open — для визначених користувачем самореферентних конструкцій |
 
 ---
 

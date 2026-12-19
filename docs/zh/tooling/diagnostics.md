@@ -4,7 +4,7 @@ title: 崩溃诊断
 description: Verum 工具链如何捕获 panic 与致命信号，以及如何检查它生成的结构化崩溃报告。
 locale: "zh"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "b3109fe8ea27b625"
+canonicalSha256: "de78e3e3b8a52177"
 slug: "/zh/docs/tooling/diagnostics"
 ---
 
@@ -239,7 +239,7 @@ Verum CLI 本身默认**不会**安装来自 `verum_error.panic_handler` 的标�
 
 | 字段 | 默认值 | 控制内容 |
 |-------|---------|------------------|
-| `app_name` | `"verum"` | 原样用于五个位置的品牌字符串：`=== {Titlecased} crash report ===` 日志头部（首字母自动大写）、人类可读报告中的 `Build: {app_name} {ver} (...)` 行、JSON 信封 `environment` 块中的 `app_name` 字段、`{app_name}: internal compiler error...` 标准错误输出前缀，以及崩溃后显示的 `run \`{app_name} diagnose bundle\`` 提示。嵌入方可覆盖此字段以在一个位置统一更改所有展示面的品牌标识。 |
+| `app_name` | `"verum"` | 原样用于五个位置的品牌字符串：`=== {Titlecased} crash report ===` 日志头部（首字母自动大写）、人类可读报告中的 `Build: {app_name} {ver} (...)` 行、JSON 信封 `environment` 块中的 `app_name` 字段、`{app_name}: internal compiler error...` 标准错误输出前缀，以及崩溃后显示的 `` run `{app_name} diagnose bundle` `` 提示。嵌入方可覆盖此字段以在一个位置统一更改所有展示面的品牌标识。 |
 | `app_version` | `env!("CARGO_PKG_VERSION")` | 镜像到 `EnvSnapshot.verum_version`（为保持模式稳定性而沿用该名称），并渲染在人类可读报告的 Build 行中。 |
 | `build` | `BuildIdentity::default()` | 宿主可执行文件的 profile、目标、构建宿主、编译器版本、Git 修订号、脏状态与时间戳。未指定的字段显示为 `not supplied`；CLI 会传入其自身内嵌的身份信息。 |
 | `report_dir` | `None` | 未设置时使用 `default_report_dir()`：当 `HOME`（或 `USERPROFILE`）可解析时为 `~/.verum/crashes/`，否则为 `$TMPDIR/verum-crashes` —— 无头 CI 容器通常会命中后者。目录在安装时预先创建，因此信号处理器无需自行创建。 |

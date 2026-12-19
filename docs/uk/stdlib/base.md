@@ -5,7 +5,7 @@ description: "Прелюдія Verum — Maybe, Result, Iterator, протоко
 status: partial
 locale: "uk"
 canonicalId: "stdlib/base"
-canonicalSha256: "c6bdfcb18e1bb275"
+canonicalSha256: "7468c4a34f7873ba"
 slug: "/uk/docs/stdlib/base"
 ---
 
@@ -28,8 +28,8 @@ slug: "/uk/docs/stdlib/base"
 | `cell.vr` | `Cell`, `RefCell`, `OnceCell`, `LazyCell`, `Ref`, `RefMut` |
 | `memory.vr` | `Heap<T>`, `Shared<T>`, `Weak<T>`, `Cow<T>`, `Pin<P>`, `ManuallyDrop<T>`, `MaybeUninit<T>` |
 | `panic.vr` | `panic`, `assert`, `unreachable`, `todo`, `catch_unwind`, `PanicInfo` |
-| *(uuid, ulid, nanoid, snowflake)* | **перенесено** | Генератори ідентифікаторів тепер живуть у [`core.id`](/uk/docs/stdlib/id). Вони зчитують настінний годинник і черпають ентропію, тож не є примітивами мови — наявність `core.base.snowflake` стверджувала, ніби Snowflake ID належить стояти поруч із `Maybe` та `Result`. |
-| `env.vr`             | **partial** | Аргументи процесу, змінні середовища, статус виходу та стандартні розташування. [Тести відповідності середовища](https://github.com/verum-lang/verum/tree/main/core-tests/base/env). |
+| *(uuid, ulid, nanoid, snowflake)* | **перенесено** Генератори ідентифікаторів тепер живуть у [`core.id`](/uk/docs/stdlib/id). Вони зчитують настінний годинник і черпають ентропію, тож не є примітивами мови — наявність `core.base.snowflake` стверджувала, ніби Snowflake ID належить стояти поруч із `Maybe` та `Result`. |
+| `env.vr`             | **partial** Аргументи процесу, змінні середовища, статус виходу та стандартні розташування. [Тести відповідності середовища](https://github.com/verum-lang/verum/tree/main/core-tests/base/env). |
 | `data.vr` | `Data` (динамічне JSON-подібне значення), `parse_json` |
 | `serde.vr` | `Serialize`, `Deserialize`, `Serializer`, `Deserializer` |
 | `error.vr` | `StackFrame`, `Backtrace`, `ErrorProtocol`, `ErrorChain` |

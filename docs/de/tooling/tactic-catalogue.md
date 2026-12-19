@@ -4,7 +4,7 @@ title: Taktikkatalog
 description: "Verum-Dokumentation: Taktikkatalog."
 locale: "de"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "806dfb16e739c9b2"
+canonicalSha256: "87263d2c8927afd1"
 slug: "/de/docs/tooling/tactic-catalogue"
 ---
 

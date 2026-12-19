@@ -98,11 +98,11 @@ public type Command<Msg> is
 | Factory | Example |
 |---|---|
 | `none()` | `none()` |
-| `perform(thunk)` | `perform(|| Msg.Loaded(read_file()))` |
+| `perform(thunk)` | `perform(\|\| Msg.Loaded(read_file()))` |
 | `task(fut)` | `task(async { fetch(url).await })` |
 | `batch([a, b])` | kicks both in parallel |
 | `sequence([a, b])` | `a` completes before `b` starts |
-| `tick(Duration.from_millis(500), || Msg.Timeout)` | one-shot |
+| `tick(Duration.from_millis(500), \|\| Msg.Timeout)` | one-shot |
 | `quit()` | graceful shutdown |
 
 ### Combinators

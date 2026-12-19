@@ -4,7 +4,7 @@ title: "CLI ワークフロー"
 description: "Verum ドキュメント: CLI ワークフロー。"
 locale: "ja"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "5563cf698f8b6da8"
+canonicalSha256: "4c0b3f46e7e1dcba"
 slug: "/ja/docs/verification/cli-workflow"
 ---
 
@@ -460,8 +460,6 @@ paths = [ "tests/fixtures/**" ]
 
 ## 11. トラブルシューティング早見表 {#11-troubleshooting-quick-table}
 
-| 症状 | 最初に試すこと |
-|---|---|
 この表のフラグは CLI で受け付けられます。
 
 | 症状 | 最初に試すこと |

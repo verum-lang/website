@@ -5,7 +5,7 @@ description: "Plus de 700 intrinsèques du compilateur — arithmétique, opéra
 status: partial
 locale: "fr"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "55d3e3e6d8e60ea3"
+canonicalSha256: "8e42afac8db60021"
 slug: "/fr/docs/stdlib/intrinsics"
 ---
 
@@ -198,7 +198,7 @@ récupérer sans panique.
 | `add` / `sub` / `mul` | débordement positif / négatif | IEEE 754 — sature à `±inf` |
 | `div` | `b == 0` ; **également** `T.MIN / -1` (le résultat mathématique n'est pas représentable) | `x / 0.0 = ±inf` ; `0.0 / 0.0 = NaN` |
 | `rem` | `b == 0` ; `T.MIN % -1` | IEEE 754 |
-| `neg` / `abs` | `T.MIN` (le résultat mathématique `|T.MIN|` n'est pas représentable) | inverse le signe / `abs(NaN) = NaN`, `abs(±inf) = +inf` |
+| `neg` / `abs` | `T.MIN` (le résultat mathématique `\|T.MIN\|` n'est pas représentable) | inverse le signe / `abs(NaN) = NaN`, `abs(±inf) = +inf` |
 | `wrapping_div` / `wrapping_rem` | `b == 0` (la paire `T.MIN / -1` boucle modulairement au lieu de paniquer) | n/a |
 
 `signum` est totale : elle renvoie `-1` / `0` / `1` pour les entiers ; pour un

@@ -4,7 +4,7 @@ title: "CLI 工作流"
 description: "Verum 文档：CLI 工作流。"
 locale: "zh"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "5563cf698f8b6da8"
+canonicalSha256: "4c0b3f46e7e1dcba"
 slug: "/zh/docs/verification/cli-workflow"
 ---
 
@@ -462,8 +462,6 @@ paths = [ "tests/fixtures/**" ]
 
 ## 11. 故障排查速查表 {#11-troubleshooting-quick-table}
 
-| 症状                                         | 首要尝试方案                                          |
-|----------------------------------------------|--------------------------------------------------------|
 此表中的标志均被 CLI 接受。
 
 | 症状                                         | 首要尝试方案                                          |

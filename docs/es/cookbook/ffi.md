@@ -3,7 +3,7 @@ title: Cómo llamar a una biblioteca C
 description: 'Bloques extern "C", contratos de frontera y serialización de tipos.'
 locale: "es"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "2a811d18951bb678"
+canonicalSha256: "02cba563e6f88011"
 slug: "/es/docs/cookbook/ffi"
 ---
 
@@ -112,7 +112,7 @@ pub fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
 | `T *` (parámetro de salida) | `*mut T` |
 | `void *` | `*const Byte` o tipo opaco |
 | `struct Foo { ... }` | `@repr(C) type Foo is { ... };` |
-| `enum Foo { A = 0, B = 1 }` | `@repr(C) @repr(i32) type Foo is | A = 0 | B = 1;` |
+| `enum Foo { A = 0, B = 1 }` | `@repr(C) @repr(i32) type Foo is \| A = 0 \| B = 1;` |
 
 ### Cadenas {#strings}
 

@@ -4,7 +4,7 @@ title: "Artikulationshygiene"
 description: "Verum-Dokumentation: Artikulationshygiene."
 locale: "de"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "7b0bbf63b0abc5bd"
+canonicalSha256: "6f04547fd5cadb31"
 slug: "/de/docs/verification/articulation-hygiene"
 ---
 
@@ -304,7 +304,7 @@ Hygienetabelle, bevor sie in der Oberflächensyntax zulässig sind.
 | Regressionstest-Suite für Oberflächenformen | `vcs/specs/L1-core/hygiene/articulation_hygiene_classes.vr` |
 | Kernel-Pass — `verum check --hygiene` | das `kernel`-Modul, `verum_types::hygiene_check` |
 | Diagnose `E_HYGIENE_UNFACTORED_SELF` | vom Kernel-Pass ausgegeben, wenn keine §13.2-Faktorisierung passt |
-| API zur Erweiterung der Hygienetabelle | Offen | für benutzerdefinierte selbstreferenzielle Konstrukte |
+| API zur Erweiterung der Hygienetabelle | Offen — für benutzerdefinierte selbstreferenzielle Konstrukte |
 
 ---
 

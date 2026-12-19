@@ -4,7 +4,7 @@ title: "段階的検証"
 description: "Verum ドキュメント: 段階的検証"
 locale: "ja"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "3402cb550ed4a3d6"
+canonicalSha256: "6c7e49a969d9565e"
 slug: "/ja/docs/verification/gradual-verification"
 ---
 
@@ -43,7 +43,7 @@ Verum における検証の意図は、**2 つの明確に分かれた層**を�
 | `thorough`          | ω · 2          | Proof    | 2× タイムアウトでのポートフォリオ競合 — 最初に成功したものを採用。`decreases` / `invariant` / `frame` が必須 | 難しい検証義務 |
 | `reliable`          | ω · 2 + 1      | Proof    | `thorough` に加え、2 つのソルバアダプタ双方が UNSAT を返す必要あり。不一致なら UNKNOWN | 重要コード、セキュリティ監査 |
 | `certified`         | ω · 2 + 2      | Proof    | `reliable` + 証明書の具体化、カーネル再検査、マルチフォーマットエクスポート | セキュリティ最重要箇所、外部監査、`.verum-cert` エクスポート |
-| `coherent_static`   | ω · 2 + 3      | Proof    | α 証明書 + 記号的 ε 主張。`|P|·|φ|` に対して多項式時間。CI ≤ 60 s | 弱コヒーレンス。本番フォールバック |
+| `coherent_static`   | ω · 2 + 3      | Proof    | α 証明書 + 記号的 ε 主張。`\|P\|·\|φ\|` に対して多項式時間。CI ≤ 60 s | 弱コヒーレンス。本番フォールバック |
 | `coherent_runtime`  | ω · 2 + 4      | Hybrid   | α 証明書 + 実行時 ε モニタ。トレース有界。CI ≤ 5 min | ハイブリッドコヒーレンス。実行時監視 |
 | `coherent`          | ω · 2 + 5      | Proof    | 108.T ブリッジを介した α/ε 双方向チェック。単一指数時間。CI ≤ 30 min | 完全な運用的コヒーレンスを要する安全性最重要コード |
 | `synthesize`        | ≤ ω · 3 + 1    | Proof    | ゴールを合成問題として扱う。ケイパビリティルータが合成対応アダプタ（現在は SyGuS ベース）へディスパッチ | プログラム合成、ホール補完、不変条件生成 |

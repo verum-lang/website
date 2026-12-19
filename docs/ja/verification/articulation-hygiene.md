@@ -4,7 +4,7 @@ title: "アーティキュレーション衛生（Articulation Hygiene）"
 description: "Verum ドキュメント: アーティキュレーション衛生（Articulation Hygiene）。"
 locale: "ja"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "7b0bbf63b0abc5bd"
+canonicalSha256: "6f04547fd5cadb31"
 slug: "/ja/docs/verification/articulation-hygiene"
 ---
 
@@ -204,7 +204,7 @@ Verum が取るトレードオフは*網羅的な幅より一様性（uniformity
 | 表面形式リグレッションスイート | `vcs/specs/L1-core/hygiene/articulation_hygiene_classes.vr` |
 | カーネルパス — `verum check --hygiene` | `kernel` モジュール、`verum_types::hygiene_check` |
 | `E_HYGIENE_UNFACTORED_SELF` 診断 | 一致する §13.2 分解がない場合にカーネルパスが出力 |
-| 衛生表拡張 API | 未公開（Open） | ユーザー定義の自己参照構文要素向け |
+| 衛生表拡張 API | 未公開（Open） — ユーザー定義の自己参照構文要素向け |
 
 ---
 

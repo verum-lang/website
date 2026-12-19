@@ -4,7 +4,7 @@ title: Caché de verificación incremental
 description: "Documentación de Verum: Caché de verificación incremental."
 locale: "es"
 canonicalId: "tooling/incremental-cache"
-canonicalSha256: "c3b1637dcbd9b835"
+canonicalSha256: "cf7c9756406682a0"
 slug: "/es/docs/tooling/incremental-cache"
 ---
 
@@ -200,7 +200,7 @@ Decision : skip   (cache hit)
 | `--format` no es `plain`/`json` | `--format must be 'plain' or 'json'` |
 | `decide --signature` vacío | `--signature must be non-empty` |
 | `decide --body` vacío | `--body must be non-empty` |
-| `get <theorem>` ausente | `no cache entry for theorem 'X' (run \`verum cache-closure list\` to see what's cached)` |
+| `get <theorem>` ausente | ``no cache entry for theorem 'X' (run `verum cache-closure list` to see what's cached)`` |
 
 `stat` / `list` / `clear` son infalibles (devuelven código de salida 0 incluso en una
 raíz de caché vacía — la crean automáticamente).

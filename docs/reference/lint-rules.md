@@ -37,7 +37,7 @@ For CLI usage, see **[Reference → CLI commands → `verum lint`](/docs/referen
 :::tip{title="Rule-doc template"}
 Every rule entry below follows the same shape:
 
-- `### \`<rule-name>\` — *<level>* [— <category>]` heading.
+- `` ### `<rule-name>` — *<level>* [— <category>] `` heading.
 - One-line summary describing the bug shape the rule catches.
 - A **fires-on** example — the smallest snippet that triggers the rule.
 - A **silent-on** example showing the corrected form.

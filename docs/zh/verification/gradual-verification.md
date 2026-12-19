@@ -4,7 +4,7 @@ title: 渐进式验证
 description: "Verum 文档：渐进式验证。"
 locale: "zh"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "3402cb550ed4a3d6"
+canonicalSha256: "6c7e49a969d9565e"
 slug: "/zh/docs/verification/gradual-verification"
 ---
 
@@ -61,7 +61,7 @@ Verum 中的验证意图会经过**两个截然不同的层级**。
 | `thorough`          | ω · 2          | Proof    | 2× 超时的组合竞速（portfolio race）——最先成功者胜出；强制要求 `decreases` / `invariant` / `frame` | 高难度义务 |
 | `reliable`          | ω · 2 + 1      | Proof    | `thorough` + 两个求解器适配器必须均返回 UNSAT；任何分歧 → UNKNOWN | 关键代码、安全审计 |
 | `certified`         | ω · 2 + 2      | Proof    | `reliable` + 证书物化、内核重新检查、多格式导出 | 安全关键代码、外部审计、`.verum-cert` 导出 |
-| `coherent_static`   | ω · 2 + 3      | Proof    | α 证书 + 符号 ε 断言；复杂度为 `|P|·|φ|` 的多项式级；CI ≤ 60 s | 弱一致性；生产回退方案 |
+| `coherent_static`   | ω · 2 + 3      | Proof    | α 证书 + 符号 ε 断言；复杂度为 `\|P\|·\|φ\|` 的多项式级；CI ≤ 60 s | 弱一致性；生产回退方案 |
 | `coherent_runtime`  | ω · 2 + 4      | Hybrid   | α 证书 + 运行时 ε 监控器；轨迹有界；CI ≤ 5 min | 混合一致性；运行时监控 |
 | `coherent`          | ω · 2 + 5      | Proof    | 经由 108.T 桥的 α/ε 双向检查；单指数级；CI ≤ 30 min | 需要完整操作一致性的安全关键代码 |
 | `synthesize`        | ≤ ω · 3 + 1    | Proof    | 将目标视为合成问题；能力路由器调度至支持合成的适配器（当前基于 SyGuS） | 程序合成、空洞填充、不变量生成 |

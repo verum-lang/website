@@ -4,7 +4,7 @@ title: QPACK 标头压缩 (RFC 9204)
 description: 静态表与动态表、前缀整数编码、Huffman 编解码器、编码器/解码器流指令以及字段节。
 locale: "zh"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "d70107f56f999045"
+canonicalSha256: "c073ecae076223b2"
 slug: "/zh/docs/stdlib/net/http3/qpack"
 ---
 
@@ -58,14 +58,14 @@ else:
 
 | 索引 | 名称 | 值 |
 |------:|------|-------|
-| 0 | `:authority` | `` |
+| 0 | `:authority` | `""` |
 | 1 | `:path` | `/` |
 | 17 | `:method` | `GET` |
 | 19 | `:method` | `OPTIONS` |
 | 23 | `:scheme` | `https` |
 | 25 | `:status` | `200` |
 | 71 | `:status` | `500` |
-| 95 | `user-agent` | `` |
+| 95 | `user-agent` | `""` |
 
 使用 `core.net.h3.qpack.static_table.get(index)` 读取表项。字段解码器按顺序返回带索引的名称和值。索引为 99 的静态索引字段会返回 `QpackDecodeError.InvalidIndex(99)`。字段节解码器中的动态索引字段会返回 `DynamicTableNotSupported`。若要解码引用动态表项的字段节，请使用会话。
 

@@ -4,7 +4,7 @@ title: クラッシュ診断
 description: Verum ツールチェーンがパニックや致命的シグナルを捕捉する仕組みと、生成される構造化クラッシュレポートの確認方法。
 locale: "ja"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "b3109fe8ea27b625"
+canonicalSha256: "de78e3e3b8a52177"
 slug: "/ja/docs/tooling/diagnostics"
 ---
 
@@ -239,7 +239,7 @@ Verum CLI 自体は、デフォルトでは `verum_error.panic_handler` の標�
 
 | フィールド | デフォルト | 制御対象 |
 |-------|---------|------------------|
-| `app_name` | `"verum"` | 5 か所にそのまま表示されるブランド文字列：ログヘッダの `=== {Titlecased} crash report ===`（先頭文字が自動的にタイトルケース化されます）、人間向けレポートの `Build: {app_name} {ver} (...)` 行、JSON エンベロープの `environment` ブロック内の `app_name` フィールド、標準エラー出力のプレフィックス `{app_name}: internal compiler error...`、およびクラッシュ後に表示される `run \`{app_name} diagnose bundle\`` ヒント。組み込み側はこれを上書きすることで、すべての表示面を一括でリブランドできます。 |
+| `app_name` | `"verum"` | 5 か所にそのまま表示されるブランド文字列：ログヘッダの `=== {Titlecased} crash report ===`（先頭文字が自動的にタイトルケース化されます）、人間向けレポートの `Build: {app_name} {ver} (...)` 行、JSON エンベロープの `environment` ブロック内の `app_name` フィールド、標準エラー出力のプレフィックス `{app_name}: internal compiler error...`、およびクラッシュ後に表示される `` run `{app_name} diagnose bundle` `` ヒント。組み込み側はこれを上書きすることで、すべての表示面を一括でリブランドできます。 |
 | `app_version` | `env!("CARGO_PKG_VERSION")` | `EnvSnapshot.verum_version`（スキーマ安定性のためこの名前で維持）にミラーリングされ、人間向けレポートの Build 行に出力されます。 |
 | `build` | `BuildIdentity::default()` | 組み込み先実行ファイルのプロファイル、ターゲット、ビルドホスト、コンパイラバージョン、Git リビジョン、dirty 状態、タイムスタンプ。未指定のフィールドは `not supplied` となり、CLI は自身の埋め込み識別情報を渡します。 |
 | `report_dir` | `None` | 未設定の場合は `default_report_dir()` が使われます。`HOME`（または `USERPROFILE`）が解決できる場合は `~/.verum/crashes/`、解決できない場合（ヘッドレス CI コンテナなどが該当）は `$TMPDIR/verum-crashes` になります。シグナルハンドラが作成せずに済むよう、インストール時に作成されます。 |
@@ -274,6 +274,6 @@ Verum CLI 自体は、デフォルトでは `verum_error.panic_handler` の標�
 
 ## 関連項目 {#see-also}
 
-- **[リファレンス → CLI コマンド — \`verum diagnose\`](/ja/docs/reference/cli-commands#verum-diagnose)** — 完全なフラグリファレンス。
+- **[リファレンス → CLI コマンド — `verum diagnose`](/ja/docs/reference/cli-commands#verum-diagnose)** — 完全なフラグリファレンス。
 - **[ガイド → トラブルシューティング](/ja/docs/guides/troubleshooting)** — よくあるエラーの対処法。
 - **[コミュニティ → コントリビュート](/ja/docs/community/contributing)** — コンパイラのバグ報告方法。

@@ -4,7 +4,7 @@ title: "QPACK ヘッダ圧縮 (RFC 9204)"
 description: "静的・動的テーブル、プレフィックス付き整数エンコーディング、ハフマンコーデック、エンコーダ／デコーダストリーム命令、およびフィールドセクション。"
 locale: "ja"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "d70107f56f999045"
+canonicalSha256: "c073ecae076223b2"
 slug: "/ja/docs/stdlib/net/http3/qpack"
 ---
 
@@ -63,14 +63,14 @@ else:
 
 | インデックス | 名前 | 値 |
 |-------------:|------|----|
-| 0 | `:authority` | `` |
+| 0 | `:authority` | `""` |
 | 1 | `:path` | `/` |
 | 17 | `:method` | `GET` |
 | 19 | `:method` | `OPTIONS` |
 | 23 | `:scheme` | `https` |
 | 25 | `:status` | `200` |
 | 71 | `:status` | `500` |
-| 95 | `user-agent` | `` |
+| 95 | `user-agent` | `""` |
 
 エントリを読み取るには `core.net.h3.qpack.static_table.get(index)` を使用します。
 フィールドデコーダはインデックス指定された名前と値を順に返します。

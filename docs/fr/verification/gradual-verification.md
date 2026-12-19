@@ -4,7 +4,7 @@ title: Vérification graduelle
 description: "Documentation Verum : Vérification graduelle."
 locale: "fr"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "3402cb550ed4a3d6"
+canonicalSha256: "6c7e49a969d9565e"
 slug: "/fr/docs/verification/gradual-verification"
 ---
 
@@ -71,7 +71,7 @@ stratégies de *cohérence* et une révision ultérieure a ajouté une stratégi
 | `thorough`          | ω · 2          | Proof    | course de portefeuille avec délai 2× — le premier succès gagne ; `decreases` / `invariant` / `frame` obligatoires | obligations difficiles |
 | `reliable`          | ω · 2 + 1      | Proof    | `thorough` + deux adaptateurs de solveur doivent tous deux renvoyer UNSAT ; tout désaccord → UNKNOWN | code critique, audits de sécurité |
 | `certified`         | ω · 2 + 2      | Proof    | `reliable` + matérialisation de certificat, revérification par le noyau, export multi-format | code critique pour la sécurité, audit externe, export `.verum-cert` |
-| `coherent_static`   | ω · 2 + 3      | Proof    | α-cert + affirmation ε symbolique ; polynomial en `|P|·|φ|` ; CI ≤ 60 s | cohérence faible ; solution de repli en production |
+| `coherent_static`   | ω · 2 + 3      | Proof    | α-cert + affirmation ε symbolique ; polynomial en `\|P\|·\|φ\|` ; CI ≤ 60 s | cohérence faible ; solution de repli en production |
 | `coherent_runtime`  | ω · 2 + 4      | Hybrid   | α-cert + moniteur ε à l’exécution ; borné sur la trace ; CI ≤ 5 min | cohérence hybride ; surveillance à l’exécution |
 | `coherent`          | ω · 2 + 5      | Proof    | vérification bidirectionnelle α/ε via le pont 108.T ; simplement exponentiel ; CI ≤ 30 min | code de sûreté critique exigeant une cohérence opérationnelle complète |
 | `synthesize`        | ≤ ω · 3 + 1    | Proof    | traite le but comme un problème de synthèse ; le routeur de capacités achemine vers un adaptateur capable de synthèse (basé sur SyGuS aujourd’hui) | synthèse de programmes, remplissage de trous, génération d’invariants |

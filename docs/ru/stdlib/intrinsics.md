@@ -5,7 +5,7 @@ description: "Более 700 интринсиков компилятора — �
 status: partial
 locale: "ru"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "55d3e3e6d8e60ea3"
+canonicalSha256: "8e42afac8db60021"
 slug: "/ru/docs/stdlib/intrinsics"
 ---
 
@@ -196,7 +196,7 @@ wrapping_next_power_of_two<T: Integer>(a) -> T
 | `add` / `sub` / `mul` | переполнение сверху / снизу | IEEE 754 — насыщается до `±inf` |
 | `div` | `b == 0`; **также** `T.MIN / -1` (математический результат непредставим) | `x / 0.0 = ±inf`; `0.0 / 0.0 = NaN` |
 | `rem` | `b == 0`; `T.MIN % -1` | IEEE 754 |
-| `neg` / `abs` | `T.MIN` (математический результат `|T.MIN|` непредставим) | меняет знак / `abs(NaN) = NaN`, `abs(±inf) = +inf` |
+| `neg` / `abs` | `T.MIN` (математический результат `\|T.MIN\|` непредставим) | меняет знак / `abs(NaN) = NaN`, `abs(±inf) = +inf` |
 | `wrapping_div` / `wrapping_rem` | `b == 0` (пара `T.MIN / -1` переносится циклически без паники) | неприменимо |
 
 `signum` является тотальной функцией: для целых чисел возвращает `-1` / `0` / `1`;

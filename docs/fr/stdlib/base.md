@@ -5,7 +5,7 @@ description: "Le prélude Verum — Maybe, Result, Iterator, protocoles d'opéra
 status: partial
 locale: "fr"
 canonicalId: "stdlib/base"
-canonicalSha256: "c6bdfcb18e1bb275"
+canonicalSha256: "7468c4a34f7873ba"
 slug: "/fr/docs/stdlib/base"
 ---
 
@@ -26,8 +26,8 @@ Cette page énumère **chaque** élément public.
 | `cell.vr` | `Cell`, `RefCell`, `OnceCell`, `LazyCell`, `Ref`, `RefMut` |
 | `memory.vr` | `Heap<T>`, `Shared<T>`, `Weak<T>`, `Cow<T>`, `Pin<P>`, `ManuallyDrop<T>`, `MaybeUninit<T>` |
 | `panic.vr` | `panic`, `assert`, `unreachable`, `todo`, `catch_unwind`, `PanicInfo` |
-| *(uuid, ulid, nanoid, snowflake)* | **déplacé** | Les générateurs d'identifiants résident désormais dans [`core.id`](/fr/docs/stdlib/id). Ils lisent une horloge murale et puisent de l'entropie ; ce ne sont donc pas des primitives du langage — `core.base.snowflake` prétendait à tort qu'un identifiant Snowflake avait sa place à côté de `Maybe` et `Result`. |
-| `env.vr`             | **partiel** | Arguments du processus, variables d'environnement, code de sortie et emplacements standard. [Tests de conformité de l'environnement](https://github.com/verum-lang/verum/tree/main/core-tests/base/env). |
+| *(uuid, ulid, nanoid, snowflake)* | **déplacé** Les générateurs d'identifiants résident désormais dans [`core.id`](/fr/docs/stdlib/id). Ils lisent une horloge murale et puisent de l'entropie ; ce ne sont donc pas des primitives du langage — `core.base.snowflake` prétendait à tort qu'un identifiant Snowflake avait sa place à côté de `Maybe` et `Result`. |
+| `env.vr`             | **partiel** Arguments du processus, variables d'environnement, code de sortie et emplacements standard. [Tests de conformité de l'environnement](https://github.com/verum-lang/verum/tree/main/core-tests/base/env). |
 | `data.vr` | `Data` (valeur dynamique de type JSON), `parse_json` |
 | `serde.vr` | `Serialize`, `Deserialize`, `Serializer`, `Deserializer` |
 | `error.vr` | `StackFrame`, `Backtrace`, `ErrorProtocol`, `ErrorChain` |

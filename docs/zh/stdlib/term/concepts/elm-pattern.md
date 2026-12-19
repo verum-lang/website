@@ -4,7 +4,7 @@ title: "Elm 模式"
 description: "Verum 中的 Model / update / view / subscriptions，具备完整的异步集成。"
 locale: "zh"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "143091d51e81f5e6"
+canonicalSha256: "41d1e488afecdc55"
 slug: "/zh/docs/stdlib/term/concepts/elm-pattern"
 ---
 
@@ -88,11 +88,11 @@ public type Command<Msg> is
 | 工厂函数 | 示例 |
 |---|---|
 | `none()` | `none()` |
-| `perform(thunk)` | `perform(|| Msg.Loaded(read_file()))` |
+| `perform(thunk)` | `perform(\|\| Msg.Loaded(read_file()))` |
 | `task(fut)` | `task(async { fetch(url).await })` |
 | `batch([a, b])` | 并行触发两者 |
 | `sequence([a, b])` | `a` 完成后再启动 `b` |
-| `tick(Duration.from_millis(500), || Msg.Timeout)` | 一次性定时器 |
+| `tick(Duration.from_millis(500), \|\| Msg.Timeout)` | 一次性定时器 |
 | `quit()` | 优雅关闭 |
 
 ### 组合子 {#combinators}

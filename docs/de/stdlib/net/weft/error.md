@@ -4,7 +4,7 @@ title: Fehlermodell — IntoResponse, WeftError, ExtractRejection
 description: Typisierte Fehler, die immer eine Antwort liefern. Eine fünfachsige Klassifikation (Transient / Permanent / Security / Client / Upstream) steuert Wiederholungsversuche, Circuit-Breaker und Lastabwurf automatisch.
 locale: "de"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "c4fa57b2eb21f0b6"
+canonicalSha256: "75fcad402a6a71d2"
 slug: "/de/docs/stdlib/net/weft/error"
 ---
 
@@ -161,7 +161,7 @@ oder ein anderer Typ, der `IntoResponse` implementiert. Standardzuordnungen:
 - alles andere -> 400
 
 `public_message()` formatiert die strukturierten Details zu einer
-menschenlesbaren Meldung: `parameter \`id\` = \`abc\` is not a valid integer`.
+menschenlesbaren Meldung: `` parameter `id` = `abc` is not a valid integer ``.
 
 ## Muster für Anwendungsfehler {#application-error-pattern}
 

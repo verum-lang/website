@@ -5,7 +5,7 @@ description: Compile-time-checked regex — match, captures, replace, iterate, f
 
 # Regex
 
-:::danger{title="`rx#\"...\"` does not work today — use `Regex.new`"}
+:::danger{title="rx#&quot;...&quot; does not work today — use Regex.new"}
 
 Checked, with the two spellings of the same pattern in one
 program:
@@ -299,7 +299,9 @@ spell the alternatives into the class: `[Hh]ello`.
 
 :::danger{title="There is none — the engine is byte-oriented and its classes are ASCII"}
 
-This section used to say the opposite. ```verum
+This section used to say the opposite.
+
+```verum
 Regex.new("\\w+")?.is_match("привет")   // false
 Regex.new("\\w+")?.is_match("abc")      // true   — the control
 Regex.new("\\p{L}+")                    // rejected at compile
@@ -315,7 +317,7 @@ into a class, or by narrowing the input before it reaches the regex.
 
 ## Non-capturing groups
 
-:::danger `(?:...)` is rejected by the parser
+:::danger{title="(?:...) is rejected by the parser"}
 
 `(?:abc)+` is refused at compile time while
 `(abc)+` is accepted. Where you do not need the capture, use an

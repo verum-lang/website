@@ -59,14 +59,14 @@ See [`qpack_integer_kat`](#references).
 
 | Index | Name | Value |
 |------:|------|-------|
-| 0 | `:authority` | `` |
+| 0 | `:authority` | `""` |
 | 1 | `:path` | `/` |
 | 17 | `:method` | `GET` |
 | 19 | `:method` | `OPTIONS` |
 | 23 | `:scheme` | `https` |
 | 25 | `:status` | `200` |
 | 71 | `:status` | `500` |
-| 95 | `user-agent` | `` |
+| 95 | `user-agent` | `""` |
 
 Use `core.net.h3.qpack.static_table.get(index)` to read an entry. The field
 decoder returns the indexed name and value in order. A static indexed field

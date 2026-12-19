@@ -4,7 +4,7 @@ title: Lint-Regeln
 description: "Verum-Dokumentation: Lint-Regeln."
 locale: "de"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "8744821d146f809f"
+canonicalSha256: "9b117e892fe67c82"
 slug: "/de/docs/reference/lint-rules"
 ---
 
@@ -42,7 +42,7 @@ Zur CLI-Nutzung siehe **[Referenz → CLI-Befehle → `verum lint`](/de/docs/ref
 :::tip{title="Regeldokumentations-Vorlage"}
 Jeder Regeleintrag unten folgt demselben Aufbau:
 
-- Überschrift `### \`<rule-name>\` — *<level>* [— <category>]`.
+- Überschrift `` ### `<rule-name>` — *<level>* [— <category>] ``.
 - Einzeilige Zusammenfassung des Fehlermusters, das die Regel abfängt.
 - Ein **fires-on**-Beispiel — der kleinste Codeausschnitt, der die Regel auslöst.
 - Ein **silent-on**-Beispiel, das die korrigierte Form zeigt.

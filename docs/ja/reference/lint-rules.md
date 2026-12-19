@@ -4,7 +4,7 @@ title: Lint ルール
 description: "Verum ドキュメント: Lint ルール。"
 locale: "ja"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "8744821d146f809f"
+canonicalSha256: "9b117e892fe67c82"
 slug: "/ja/docs/reference/lint-rules"
 ---
 
@@ -31,7 +31,7 @@ CLI の使い方については **[リファレンス → CLI コマンド → `
 :::tip{title="ルール記述テンプレート"}
 以下の各ルールエントリは同じ形式に従っています。
 
-- `### \`<rule-name>\` — *<level>* [— <category>]` 見出し。
+- `` ### `<rule-name>` — *<level>* [— <category>] `` 見出し。
 - ルールが捕捉するバグの形状を説明する 1 行要約。
 - **発火する例（fires-on）** — ルールをトリガーする最小限のスニペット。
 - **発火しない例（silent-on）** — 修正後の形式を示すスニペット。

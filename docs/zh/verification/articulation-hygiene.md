@@ -4,7 +4,7 @@ title: "表述卫生性"
 description: "Verum 文档：表述卫生性。"
 locale: "zh"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "7b0bbf63b0abc5bd"
+canonicalSha256: "6f04547fd5cadb31"
 slug: "/zh/docs/verification/articulation-hygiene"
 ---
 
@@ -207,7 +207,7 @@ Verum 所做的权衡是*以统一性换取广度覆盖*：单条规则涵盖所
 | 表层形式回归套件 | `vcs/specs/L1-core/hygiene/articulation_hygiene_classes.vr` |
 | 内核遍——`verum check --hygiene` | `kernel` 模块、`verum_types::hygiene_check` |
 | `E_HYGIENE_UNFACTORED_SELF` 诊断 | 当没有匹配的 §13.2 分解时由内核遍发出 |
-| 卫生性表扩展 API | Open | 用于用户自定义的自指结构 |
+| 卫生性表扩展 API | Open — 用于用户自定义的自指结构 |
 
 ---
 

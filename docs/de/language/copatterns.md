@@ -4,7 +4,7 @@ title: Copatterns & Koinduktion
 description: "Unendliche Datenstrukturen durch Beobachtungen — `cofix`, Copattern-Rümpfe und Produktivität."
 locale: "de"
 canonicalId: "language/copatterns"
-canonicalSha256: "37aca30f585c1552"
+canonicalSha256: "09110830c008e6bd"
 slug: "/de/docs/language/copatterns"
 ---
 
@@ -122,7 +122,9 @@ Die Hamming-Folge (Zahlen der Form 2^i · 3^j · 5^k) ist ein klassisches Beispi
 Es zeigt, wie die Sprachfunktion gedacht ist, nicht wie sie sich aktuell verhält. Zwei Dinge fehlen, beide wurden überprüft:
 
 * Copattern-Rümpfe scheitern weiterhin in der Typinferenz mit derselben Diagnose wie in der Warnung oben — `hamming()` durchläuft die Typprüfung also nicht;
-* `merge3` und `map_stream` sind nirgendwo in `core/` deklariert, und `.take(10)` steht hier nicht zur Verfügung: Das Protokoll `Stream<T>` auf dieser Seite deklariert `.head` und `.tail` und nichts weiter. ```
+* `merge3` und `map_stream` sind nirgendwo in `core/` deklariert, und `.take(10)` steht hier nicht zur Verfügung: Das Protokoll `Stream<T>` auf dieser Seite deklariert `.head` und `.tail` und nichts weiter.
+
+  ```bash
   grep -rlE '\b(merge3|map_stream)\b' core/ --include='*.vr' | wc -l   # 0
   grep -n 'fn take' core/async/stream.vr                              # :211, :216
   ```

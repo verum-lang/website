@@ -4,7 +4,7 @@ title: Elm パターン
 description: 完全な非同期統合を備えた、Verum における Model / update / view / subscriptions。
 locale: "ja"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "143091d51e81f5e6"
+canonicalSha256: "41d1e488afecdc55"
 slug: "/ja/docs/stdlib/term/concepts/elm-pattern"
 ---
 

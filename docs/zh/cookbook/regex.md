@@ -3,13 +3,13 @@ title: 正则表达式匹配
 description: 编译期检查的正则表达式——匹配、捕获、替换、迭代、标志与 Unicode。
 locale: "zh"
 canonicalId: "cookbook/regex"
-canonicalSha256: "9f81bd1d4b447b77"
+canonicalSha256: "b86931339ec79336"
 slug: "/zh/docs/cookbook/regex"
 ---
 
 # 正则表达式 {#regex}
 
-:::danger{title="`rx#\"...\"` 目前无法正常工作——请改用 `Regex.new`"}
+:::danger{title="rx#&quot;...&quot; 目前无法正常工作——请改用 Regex.new"}
 
 已在同一个程序中用同一模式的两种写法实测验证：
 
@@ -275,7 +275,7 @@ Regex.new("\\p{L}+")                    // 编译时被拒绝
 
 ## 非捕获组 {#non-capturing-groups}
 
-:::danger{title="解析器会拒绝 `(?:...)`"}
+:::danger{title="解析器会拒绝 (?:...)"}
 
 `(?:abc)+` 在编译期会被拒绝，而 `(abc)+` 可以被接受。在不需要捕获分组内容的场合，使用普通分组并忽略其捕获结果即可——分支选择与量词的行为完全一致。
 

@@ -4,7 +4,7 @@ title: Compresión de cabeceras QPACK (RFC 9204)
 description: Tabla estática y dinámica, codificación de enteros con prefijo, códec Huffman, instrucciones de flujo de codificador y decodificador y secciones de campos.
 locale: "es"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "d70107f56f999045"
+canonicalSha256: "c073ecae076223b2"
 slug: "/es/docs/stdlib/net/http3/qpack"
 ---
 
@@ -64,14 +64,14 @@ Véase [`qpack_integer_kat`](#references).
 
 | Índice | Nombre | Valor |
 |-------:|--------|-------|
-| 0 | `:authority` | `` |
+| 0 | `:authority` | `""` |
 | 1 | `:path` | `/` |
 | 17 | `:method` | `GET` |
 | 19 | `:method` | `OPTIONS` |
 | 23 | `:scheme` | `https` |
 | 25 | `:status` | `200` |
 | 71 | `:status` | `500` |
-| 95 | `user-agent` | `` |
+| 95 | `user-agent` | `""` |
 
 Use `core.net.h3.qpack.static_table.get(index)` para leer una entrada. El
 decodificador de campos devuelve el nombre y el valor indexados en orden. Un

@@ -4,7 +4,7 @@ title: Das Elm-Muster
 description: "Model / update / view / subscriptions in Verum, mit vollständiger Async-Integration."
 locale: "de"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "143091d51e81f5e6"
+canonicalSha256: "41d1e488afecdc55"
 slug: "/de/docs/stdlib/term/concepts/elm-pattern"
 ---
 

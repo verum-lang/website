@@ -4,7 +4,7 @@ title: Каталог тактик
 description: "Документація Verum: каталог тактик."
 locale: "uk"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "806dfb16e739c9b2"
+canonicalSha256: "87263d2c8927afd1"
 slug: "/uk/docs/tooling/tactic-catalogue"
 ---
 

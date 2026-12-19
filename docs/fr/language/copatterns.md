@@ -4,7 +4,7 @@ title: "Copatterns et coinduction"
 description: "Structures de données infinies par observations — `cofix`, corps de copattern et productivité."
 locale: "fr"
 canonicalId: "language/copatterns"
-canonicalSha256: "37aca30f585c1552"
+canonicalSha256: "09110830c008e6bd"
 slug: "/fr/docs/language/copatterns"
 ---
 
@@ -122,7 +122,9 @@ La suite de Hamming (nombres de la forme 2^i · 3^j · 5^k) est un cas d'école 
 Il est écrit tel que la fonctionnalité est censée se lire, et non tel qu'elle se comporte actuellement. Deux éléments manquent, tous deux vérifiés :
 
 * les corps de copattern échouent encore à l'inférence, avec le même diagnostic que dans l'avertissement ci-dessus — `hamming()` ne passe donc pas le contrôle de types ;
-* `merge3` et `map_stream` ne sont déclarés nulle part dans `core/`, et `.take(10)` n'est pas disponible ici : le protocole `Stream<T>` sur cette page déclare `.head` et `.tail` et rien d'autre. ```
+* `merge3` et `map_stream` ne sont déclarés nulle part dans `core/`, et `.take(10)` n'est pas disponible ici : le protocole `Stream<T>` sur cette page déclare `.head` et `.tail` et rien d'autre.
+
+  ```bash
   grep -rlE '\b(merge3|map_stream)\b' core/ --include='*.vr' | wc -l   # 0
   grep -n 'fn take' core/async/stream.vr                              # :211, :216
   ```

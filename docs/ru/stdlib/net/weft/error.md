@@ -4,7 +4,7 @@ title: "Модель ошибок — IntoResponse, WeftError, ExtractRejection"
 description: "Типизированные ошибки, которые всегда преобразуются в ответ. Классификация по пяти осям (Transient / Permanent / Security / Client / Upstream) автоматически управляет политиками повторных попыток, автоматического выключателя и сброса нагрузки."
 locale: "ru"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "c4fa57b2eb21f0b6"
+canonicalSha256: "75fcad402a6a71d2"
 slug: "/ru/docs/stdlib/net/weft/error"
 ---
 

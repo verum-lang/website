@@ -4,7 +4,7 @@ title: Absturzdiagnose
 description: Wie die Verum-Toolchain Panics und fatale Signale erfasst und wie die erzeugten strukturierten Absturzberichte inspiziert werden.
 locale: "de"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "b3109fe8ea27b625"
+canonicalSha256: "de78e3e3b8a52177"
 slug: "/de/docs/tooling/diagnostics"
 ---
 
@@ -313,7 +313,7 @@ All dies wird über `verum_error.crash.CrashReporterConfig` gesteuert:
 
 | Feld | Standardwert | Gesteuertes Verhalten |
 |-------|---------|------------------|
-| `app_name` | `"verum"` | Wortgetreuer Markenstring, der an fünf Stellen erscheint: im Log-Header `=== {Titlecased} crash report ===` (erster Buchstabe automatisch großgeschrieben), in der Zeile `Build: {app_name} {ver} (...)` des menschenlesbaren Berichts, im Feld `app_name` des `environment`-Blocks im JSON-Umschlag, im `stderr`-Präfix `{app_name}: internal compiler error...` sowie im nach einem Absturz angezeigten Hinweis `run \`{app_name} diagnose bundle\``. Einbetter überschreiben diesen Wert, um jede Oberfläche an einer einzigen Stelle umzubenennen. |
+| `app_name` | `"verum"` | Wortgetreuer Markenstring, der an fünf Stellen erscheint: im Log-Header `=== {Titlecased} crash report ===` (erster Buchstabe automatisch großgeschrieben), in der Zeile `Build: {app_name} {ver} (...)` des menschenlesbaren Berichts, im Feld `app_name` des `environment`-Blocks im JSON-Umschlag, im `stderr`-Präfix `{app_name}: internal compiler error...` sowie im nach einem Absturz angezeigten Hinweis `` run `{app_name} diagnose bundle` ``. Einbetter überschreiben diesen Wert, um jede Oberfläche an einer einzigen Stelle umzubenennen. |
 | `app_version` | `env!("CARGO_PKG_VERSION")` | Gespiegelt in `EnvSnapshot.verum_version` (aus Gründen der Schemastabilität unter diesem Namen belassen) und in der Build-Zeile des menschenlesbaren Berichts ausgegeben. |
 | `build` | `BuildIdentity::default()` | Profil, Ziel, Build-Host, Compiler-Version, Git-Revision, Dirty-Status und Zeitstempel der einbettenden ausführbaren Datei. Nicht angegebene Felder melden `not supplied`; die CLI übergibt ihre eigene eingebettete Identität. |
 | `report_dir` | `None` | Nicht gesetzt bedeutet `default_report_dir()`: `~/.verum/crashes/`, wenn `HOME` (oder `USERPROFILE`) aufgelöst wird, und `$TMPDIR/verum-crashes`, wenn dies nicht der Fall ist — ein Headless-CI-Container trifft den zweiten Pfad. Wird bei der Installation angelegt, damit der Signal-Handler dies nicht tun muss. |

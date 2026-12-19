@@ -4,7 +4,7 @@ title: Operatoren
 description: Vollständige Operatortabelle — Präzedenz, Assoziativität, Überladungsprotokoll.
 locale: "de"
 canonicalId: "reference/operators"
-canonicalSha256: "f6a40aa1d7e51f02"
+canonicalSha256: "153f5d9181b9b0f4"
 slug: "/de/docs/reference/operators"
 ---
 
@@ -79,7 +79,7 @@ Implementieren Sie das aufgeführte Protokoll, damit ein Operator für Ihren Typ
 | `a >> b`       | `Shr`                    | `fn shr(self, rhs: Rhs) -> Self.Output`               |
 | `a += b`       | `AddAssign`              | `fn add_assign(&mut self, rhs: Rhs)`                  |
 | `a -= b`       | `SubAssign`              | `fn sub_assign(&mut self, rhs: Rhs)`                  |
-| (entsprechend für `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=`)                                   |
+| (entsprechend für `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=`) |  |  |
 | `a == b`       | `Eq`, `PartialEq`        | `fn eq(&self, other: &Self) -> Bool`                  |
 | `a < b`        | `Ord`, `PartialOrd`      | über `cmp(&Self) -> Ordering`                         |
 | `a[i]`         | `Index<Idx>`             | `fn index(&self, i: Idx) -> &Self.Output`             |

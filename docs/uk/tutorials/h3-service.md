@@ -4,7 +4,7 @@ title: Створіть верифікований сервіс HTTP/3
 description: Наскрізний посібник — налаштування сертифіката TLS 1.3, запуск QUIC-сервера, обробка запитів, спостережуваність — на чистому стеку Verum warp.
 locale: "uk"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "c203a70b1fe1b403"
+canonicalSha256: "814bdd1a562f61e3"
 slug: "/uk/docs/tutorials/h3-service"
 ---
 
@@ -161,7 +161,7 @@ H3Response.to_field_list(&self) -> List<QpackHeaderField>
 
 Тож `H3Response.ok()` без аргументу не компілюється, а методи-будівельники
 `.text(…)` / `.bytes(…)` / `.html(…)`, які приєднуються в подібних прикладах,
-не визначені — `no method named \`text\` found for type \`H3Response\``.
+не визначені — `` no method named `text` found for type `H3Response` ``.
 Запис, який компілюється сьогодні:
 
 ```verum

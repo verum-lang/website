@@ -4,7 +4,7 @@ title: Catálogo de tácticas
 description: "Documentación de Verum: Catálogo de tácticas."
 locale: "es"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "806dfb16e739c9b2"
+canonicalSha256: "87263d2c8927afd1"
 slug: "/es/docs/tooling/tactic-catalogue"
 ---
 

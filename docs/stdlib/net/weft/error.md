@@ -156,7 +156,7 @@ or another type that implements `IntoResponse`. Default mappings:
 - everything else -> 400
 
 `public_message()` formats the structured detail into a
-human-readable message: `parameter \`id\` = \`abc\` is not a valid integer`.
+human-readable message: `` parameter `id` = `abc` is not a valid integer ``.
 
 ## Application-error pattern
 

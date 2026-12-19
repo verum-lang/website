@@ -4,7 +4,7 @@ title: "Flux de travail CLI"
 description: "Documentation Verum : Flux de travail CLI."
 locale: "fr"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "5563cf698f8b6da8"
+canonicalSha256: "4c0b3f46e7e1dcba"
 slug: "/fr/docs/verification/cli-workflow"
 ---
 
@@ -537,8 +537,6 @@ seul `--mode` existe.
 
 ## 11. Tableau de dépannage rapide {#11-troubleshooting-quick-table}
 
-| Symptôme                                     | Première chose à essayer                               |
-|----------------------------------------------|--------------------------------------------------------|
 Les drapeaux de ce tableau sont acceptés par la CLI.
 
 | Symptôme                                     | Première chose à essayer                               |

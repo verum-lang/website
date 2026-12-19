@@ -75,7 +75,7 @@ Implement the listed protocol to make an operator work on your type.
 | `a >> b`       | `Shr`                    | `fn shr(self, rhs: Rhs) -> Self.Output`               |
 | `a += b`       | `AddAssign`              | `fn add_assign(&mut self, rhs: Rhs)`                  |
 | `a -= b`       | `SubAssign`              | `fn sub_assign(&mut self, rhs: Rhs)`                  |
-| (similarly for `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=`)                                   |
+| (similarly for `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=`) |  |  |
 | `a == b`       | `Eq`, `PartialEq`        | `fn eq(&self, other: &Self) -> Bool`                  |
 | `a < b`        | `Ord`, `PartialOrd`      | via `cmp(&Self) -> Ordering`                          |
 | `a[i]`         | `Index<Idx>`             | `fn index(&self, i: Idx) -> &Self.Output`             |
