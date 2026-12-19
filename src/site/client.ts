@@ -54,11 +54,11 @@ function SiteClient() {
   useEffect(() => {
     const open = () => setSearchOpen(true);
     const key = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (
-        (event.key === '/' && !target?.closest('input,textarea,[contenteditable]')) ||
-        ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k')
-      ) {
+      if (event.defaultPrevented || event.isComposing || event.altKey) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest('[role="dialog"], [role="menu"], dialog, input, textarea, select, [contenteditable]')) return;
+      const modifier = event.metaKey || event.ctrlKey;
+      if ((!modifier && event.key === '/') || (modifier && event.key.toLowerCase() === 'k')) {
         event.preventDefault();
         open();
       }

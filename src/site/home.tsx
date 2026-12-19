@@ -480,7 +480,7 @@ export function Home({
           <aside className="system-diagram" aria-labelledby="system-topology-title">
             <div className="diagram-header">
               <p className="diagram-meta">{copy.diagramMeta}</p>
-              <img src="/img/verum-emblem-64.png" alt="" width={28} height={28} className="diagram-emblem" />
+              <img src="/img/verum-emblem.svg" alt="" width={64} height={64} className="diagram-emblem" />
             </div>
             <h2 id="system-topology-title">{copy.diagramTitle}</h2>
 

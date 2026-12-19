@@ -53,7 +53,7 @@ src/
   data/                # EN + ru-* sidebars.json, verum.tmLanguage.json (Shiki grammar)
   site/                # Prism theme, bilingual SSR layout, i18n dictionary, locale switcher, Studio gallery, architecture matrix, conformance gate
 static/
-  fonts/               # Self-hosted Inter, Space Grotesk, JetBrains Mono
+  fonts/               # Self-hosted Manrope, Golos Text, JetBrains Mono
   img/                 # Verum emblems and Light/Dark EN + RU Verum Studio captures (img/studio/, img/studio/ru/)
 scripts/               # Content, artefact, freshness, route/i18n parity, and rendered-HTML verification gates
 tests/                 # Playwright Chromium acceptance suite (EN + RU, Light & Dark, 320/768/1440px)

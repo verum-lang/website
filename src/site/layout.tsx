@@ -253,12 +253,14 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
   return (
     <PrismProvider modeStorageKey="verum-theme" defaultMode="dark" themeOverrides={verumTheme}>
       <link rel="icon" href="/img/favicon.ico" />
+      <link rel="icon" type="image/svg+xml" href="/img/verum-micro.svg" />
+      <meta property="og:image" content={`${siteUrl}/img/social-card.png`} />
       <link rel="apple-touch-icon" sizes="180x180" href="/img/apple-touch-icon.png" />
       <link rel="alternate" hrefLang="en" href={`${siteUrl}${enHref}`} />
       <link rel="alternate" hrefLang="ru" href={`${siteUrl}${ruHref}`} />
       <link rel="alternate" hrefLang="x-default" href={`${siteUrl}${enHref}`} />
-      <link rel="preload" as="font" type="font/woff2" href="/fonts/inter-400.woff2" crossOrigin="anonymous" />
-      <link rel="preload" as="font" type="font/woff2" href="/fonts/inter-600.woff2" crossOrigin="anonymous" />
+      <link rel="preload" as="font" type="font/woff2" href="/fonts/golos-text.woff2" crossOrigin="anonymous" />
+      <link rel="preload" as="font" type="font/woff2" href="/fonts/manrope.woff2" crossOrigin="anonymous" />
       <link rel="preload" as="font" type="font/woff2" href="/fonts/JetBrainsMono-Regular.woff2" crossOrigin="anonymous" />
       <PrismThemeScript modeStorageKey="verum-theme" defaultMode="dark" />
       <div className="verum-site" data-locale={locale}>

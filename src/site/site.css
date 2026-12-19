@@ -1,23 +1,16 @@
 @font-face {
-  font-family: "Space Grotesk";
+  font-family: Manrope;
   font-style: normal;
-  font-weight: 500 700;
+  font-weight: 200 800;
   font-display: swap;
-  src: url('/fonts/space-grotesk-500.ttf') format('truetype');
+  src: url('/fonts/manrope.woff2') format('woff2');
 }
 @font-face {
-  font-family: Inter;
+  font-family: "Golos Text";
   font-style: normal;
-  font-weight: 400;
-  font-display: optional;
-  src: url('/fonts/inter-400.woff2') format('woff2');
-}
-@font-face {
-  font-family: Inter;
-  font-style: normal;
-  font-weight: 600 800;
-  font-display: optional;
-  src: url('/fonts/inter-600.woff2') format('woff2');
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('/fonts/golos-text.woff2') format('woff2');
 }
 @font-face {
   font-family: "JetBrains Mono";
@@ -28,7 +21,7 @@
 }
 
 * { box-sizing: border-box; }
-:root { scroll-padding-top: 6rem; scroll-behavior: auto; }
+:root { scroll-padding-top: 86px; scroll-behavior: auto; }
 body { margin: 0; }
 button, a, summary { -webkit-tap-highlight-color: transparent; }
 a { color: inherit; }
@@ -51,7 +44,7 @@ button, summary { cursor: pointer; }
   color: var(--verum-text);
   font: 1rem/1.68 var(--verum-font-sans);
   min-height: 100vh;
-  letter-spacing: -0.008em;
+  letter-spacing: normal;
 }
 
 /* Header */
@@ -69,9 +62,10 @@ button, summary { cursor: pointer; }
   top: 0;
   z-index: 30;
 }
-.brand { display: flex; align-items: center; text-decoration: none; flex: none; }
+.brand { min-height: 44px; display: flex; align-items: center; text-decoration: none; flex: none; }
 .brand > .lumen-portal-island { display: flex; align-items: center; }
-.verum-brand-mark { display: block; object-fit: contain; }
+.verum-brand-mark { width: 34px; height: 34px; display: block; object-fit: contain; }
+[data-prism-color-scheme="dark"] .verum-brand-mark { filter: brightness(1.38); }
 .header-navigation { margin-inline-start: auto; }
 .main-navigation { display: flex; gap: 2px; }
 .main-navigation a[aria-current] {
@@ -80,17 +74,17 @@ button, summary { cursor: pointer; }
   text-underline-offset: 0.38em;
 }
 .header-actions { display: flex; gap: 4px; align-items: center; }
-.header-github {
+.site-header .header-github {
   font: 600 0.78rem/1 var(--verum-font-mono);
   color: var(--verum-text-muted);
   text-decoration: none;
-  padding: 6px 10px;
+  padding: 9px 11px;
   border: 1px solid var(--verum-border);
   border-radius: var(--verum-radius);
   margin-inline-end: 4px;
   white-space: nowrap;
 }
-.header-github:hover { color: var(--verum-accent); border-color: var(--verum-accent); }
+.site-header .header-github:hover { color: var(--verum-accent); border-color: var(--verum-accent); }
 .mobile-nav { display: none; }
 .skip-link {
   position: fixed;
@@ -104,23 +98,16 @@ button, summary { cursor: pointer; }
 }
 .skip-link:focus { top: 12px; }
 
-/* Industrial Homepage */
+/* Homepage */
 .home { max-width: var(--site-width); margin: auto; }
-.home-hero {
-  padding: 28px var(--site-gutter) 0;
-  background-image:
-    linear-gradient(to right, color-mix(in srgb, var(--verum-border) 32%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in srgb, var(--verum-border) 32%, transparent) 1px, transparent 1px);
-  background-size: 48px 48px;
-  background-position: top center;
-}
+.home-hero { padding: 26px var(--site-gutter) 0; }
 .hero-meta, .diagram-meta {
   display: flex;
   justify-content: space-between;
   gap: 16px;
   color: var(--verum-text-muted);
   font: 600 0.68rem/1.4 var(--verum-font-mono);
-  letter-spacing: 0.12em;
+  letter-spacing: 0.075em;
 }
 .hero-meta {
   padding-bottom: 14px;
@@ -129,8 +116,8 @@ button, summary { cursor: pointer; }
 .hero-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: 56px;
-  padding: 58px 0 54px;
+  gap: 48px;
+  padding: 52px 0 54px;
   align-items: center;
 }
 .hero-badges {
@@ -147,26 +134,39 @@ button, summary { cursor: pointer; }
 }
 .home h1 {
   font-family: var(--verum-font-display);
-  font-size: clamp(44px, 5.6vw, 82px);
-  font-weight: 600;
-  letter-spacing: -0.045em;
-  line-height: 1.03;
+  font-size: clamp(2.75rem, 5.15vw, 4.875rem);
+  font-weight: 690;
+  letter-spacing: -0.044em;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
   margin: 0 0 24px;
 }
+.home:lang(ru) h1 { font-size: clamp(2.5rem, 4.45vw, 4.1rem); }
 .home h1 em {
   font-style: normal;
   color: var(--verum-accent);
 }
+@media (forced-colors: none) {
+  @supports (background-clip: text) {
+    .home h1 em {
+      background: linear-gradient(110deg, var(--verum-accent), var(--verum-accent-blue) 54%, var(--verum-accent-secondary));
+      background-clip: text;
+      color: transparent;
+    }
+  }
+}
 .hero-lead {
-  font-size: 1.18rem;
+  font-size: 1.2rem;
   line-height: 1.55;
   letter-spacing: -0.015em;
   margin: 0 0 14px;
-  max-width: 54ch;
+  max-width: 53ch;
+  text-wrap: pretty;
 }
 .hero-description {
   color: var(--verum-text-muted);
-  max-width: 56ch;
+  max-width: 60ch;
+  text-wrap: pretty;
   margin: 0 0 28px;
   line-height: 1.75;
   font-size: 0.96rem;
@@ -181,16 +181,17 @@ button, summary { cursor: pointer; }
 .hero-actions {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
   flex-wrap: wrap;
 }
+.hero-actions a { min-height: 44px; }
 
 /* System Topology Card */
 .system-diagram {
   border: 1px solid var(--verum-border-strong);
-  border-radius: var(--verum-radius);
+  border-radius: 20px;
   background: var(--verum-surface);
-  padding: 20px 22px 0;
+  padding: 20px 24px 0;
 }
 .diagram-header {
   display: flex;
@@ -198,26 +199,33 @@ button, summary { cursor: pointer; }
   justify-content: space-between;
   gap: 12px;
 }
-.diagram-emblem { display: block; flex: none; }
+.diagram-header { position: relative; min-height: 26px; padding-inline-end: 78px; }
+.diagram-meta { margin: 0; }
+.diagram-emblem { position: absolute; inset-inline-end: 0; top: 0; }
+.system-diagram h2 { padding-inline-end: 70px; }
 .system-diagram h2 {
   font-family: var(--verum-font-display);
-  font-size: 1.32rem;
+  font-size: 1.4rem;
   line-height: 1.25;
   letter-spacing: -0.025em;
   font-weight: 600;
-  margin: 10px 0 18px;
+  margin: 6px 0 22px;
 }
 .pipeline-schematic { display: grid; gap: 6px; }
 .topology-node {
+  min-width: 0;
+  overflow-wrap: anywhere;
   border-color: var(--verum-border) !important;
   background: var(--verum-bg) !important;
 }
+.topology-node:focus-within, .topology-node:hover { border-color: var(--verum-accent) !important; }
+.verum-site .topology-node > a:is(:focus-visible, .Mui-focusVisible) { outline: var(--verum-focus-ring); outline-offset: -3px; }
 .topology-node-accent {
   border-color: color-mix(in srgb, var(--verum-accent) 55%, var(--verum-border)) !important;
   background: var(--verum-accent-soft) !important;
 }
 .topology-node small, .system-tools small {
-  font: 600 0.64rem/1.4 var(--verum-font-mono);
+  font: 500 0.69rem/1.4 var(--verum-font-mono);
   color: var(--verum-accent);
   letter-spacing: 0.1em;
 }
@@ -229,7 +237,7 @@ button, summary { cursor: pointer; }
   margin: 2px 0;
 }
 .topology-description {
-  font-size: 0.74rem;
+  font-size: 0.8125rem;
   color: var(--verum-text-muted);
   line-height: 1.4;
 }
@@ -559,7 +567,7 @@ button, summary { cursor: pointer; }
   margin: 0 0 14px;
 }
 .lumen-doc-main { min-width: 0; padding: 26px 40px 64px; }
-.lumen-doc { max-width: 880px; padding: 0; margin: 0 auto; font-size: 0.98rem; line-height: 1.78; }
+.lumen-doc { max-width: 880px; padding: 0; margin: 0 auto; font-size: 1.025rem; line-height: 1.72; }
 .verum-site .lumen-doc { padding: 0; }
 .verum-site .lumen-shell {
   min-height: 0;
@@ -731,7 +739,6 @@ button, summary { cursor: pointer; }
 }
 
 /* Code, Math, Diagrams */
-.lumen-doc :is(h1, h2, h3, h4, h5, h6, [id]) { scroll-margin-top: 96px; }
 .lumen-code-block { font-size: var(--lumen-code-font-size, 0.85rem); }
 .lumen-doc .katex-display { overflow-x: auto; overflow-y: hidden; padding: 8px 0; }
 .lumen-doc .lumen-diagram { margin: 24px 0; }
@@ -742,11 +749,12 @@ button, summary { cursor: pointer; }
   :scope h1 {
     font-family: var(--verum-font-display);
     font-size: 2.25rem;
-    line-height: 1.16;
-    letter-spacing: -0.04em;
+    line-height: 1.2;
+    letter-spacing: -0.035em;
     margin: 12px 0 20px;
-    font-weight: 600;
+    font-weight: 700;
   }
+  :scope :is(h1, h2, h3) { overflow-wrap: anywhere; text-wrap: balance; }
   :scope h2 {
     font-family: var(--verum-font-display);
     font-size: 1.5rem;
@@ -763,7 +771,7 @@ button, summary { cursor: pointer; }
     font-weight: 600;
     margin-top: 28px;
   }
-  :scope p { max-inline-size: 76ch; margin: 14px 0; overflow-wrap: anywhere; }
+  :scope p { max-inline-size: 74ch; margin: 14px 0; overflow-wrap: anywhere; }
   :scope a { color: var(--verum-accent); text-decoration: underline; text-underline-offset: 3px; }
   :scope :where(ul, ol) { padding-left: 22px; }
   :scope :where(li) { margin: 5px 0; }
@@ -940,18 +948,25 @@ button, summary { cursor: pointer; }
   .footer-navigation { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1120px) {
   .header-navigation, .main-navigation, .header-github { display: none; }
   .header-actions { margin-left: auto; }
   .mobile-nav { display: block; }
-  .mobile-document-nav, .static-navigation { display: block; }
+  .static-navigation { display: block; }
   .static-navigation { padding-inline: var(--site-gutter); border-block-end: 1px solid var(--verum-border); }
   .static-navigation .main-navigation { display: flex; flex-wrap: wrap; }
+}
+
+@media (max-width: 1080px) {
   .hero-grid { grid-template-columns: minmax(0, 1fr); padding: 40px 0 36px; gap: 32px; }
   .hero-meta span:last-child { display: none; }
   .home-tasks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .home-task:nth-child(3) { border-inline-start: 0; border-top: 1px solid var(--verum-border); }
   .home-task:nth-child(4) { border-top: 1px solid var(--verum-border); }
+}
+
+@media (max-width: 960px) {
+  .mobile-document-nav { display: block; }
   .lumen-doc-layout { grid-template-columns: minmax(0, 1fr); }
   .lumen-doc-sidebar { display: none; }
   .footer-main { grid-template-columns: minmax(0, 1fr); gap: 32px; }
@@ -964,7 +979,17 @@ button, summary { cursor: pointer; }
   .verum-site { --site-gutter: 20px; }
   .site-header { height: 62px; gap: 8px; }
   .home-hero { padding-top: 20px; }
-  .home h1 { font-size: 42px; }
+  :root { scroll-padding-top: 78px; }
+  .home h1 { font-size: clamp(2rem, 10.2vw, 3rem); }
+  .home:lang(ru) h1 { font-size: clamp(1.875rem, 8.8vw, 2.875rem); }
+  .hero-lead { font-size: 1.075rem; }
+  .hero-actions { gap: 6px; }
+  .hero-actions a { padding-inline: 12px; }
+  .system-diagram { padding: 16px 16px 0; }
+  .diagram-header { padding-inline-end: 56px; }
+  .diagram-emblem { width: 48px; height: 48px; }
+  .system-diagram h2 { margin-top: 20px; padding-inline-end: 0; }
+  .verum-brand-mark { width: 28px; height: 28px; }
   .home-tasks { grid-template-columns: minmax(0, 1fr); }
   .home-task + .home-task { border-inline-start: 0; border-top: 1px solid var(--verum-border); }
   .home-tasks .home-task { padding: 14px 4px; }

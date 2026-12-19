@@ -5,7 +5,7 @@ export function VerumBrand({ size = 28 }: { size?: number }) {
   return (
     <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.15 }}>
       <img
-        src="/img/verum-emblem-64.png"
+        src="/img/verum-compact.svg"
         alt=""
         width={size}
         height={size}
@@ -16,9 +16,9 @@ export function VerumBrand({ size = 28 }: { size?: number }) {
         component="span"
         sx={{
           fontFamily: 'var(--verum-font-display)',
-          fontWeight: 600,
-          fontSize: '0.95rem',
-          letterSpacing: '0.14em',
+          fontWeight: 780,
+          fontSize: '1rem',
+          letterSpacing: '0.115em',
           color: 'var(--verum-text)',
           lineHeight: 1,
         }}
