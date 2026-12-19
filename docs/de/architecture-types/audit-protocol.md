@@ -1,0 +1,575 @@
+---
+sidebar_position: 13
+title: "Audit-Protokoll — Ausführung der Gates"
+description: "Wie die Architektur-Audit-Gates ausgeführt, interpretiert und archiviert werden. Der Bundle-Aggregator, die Semantik pro Gate und die duale Urteilsoberfläche."
+slug: "/de/docs/architecture-types/audit-protocol"
+locale: "de"
+canonicalId: "architecture-types/audit-protocol"
+canonicalSha256: "e8373e06c537195e"
+---
+
+# Audit-Protokoll — Ausführung der Gates {#audit-protocol-running-the-gates}
+
+Die Kompilierzeit-Maschinerie von ATS-V gibt Diagnosen aus; das
+**Audit-Protokoll** ist der Laufzeit-Workflow, der diese Diagnosen in
+archivierbare Berichte umwandelt, die zur Freigabe geeignet sind. Das Protokoll
+dreht sich um eine einzige CLI-Oberfläche (`verum audit ...`) mit einer kleinen
+Reihe von Gates, die sich zu einem übergeordneten **Bundle-Aggregator**
+zusammensetzen.
+
+Diese Seite dokumentiert:
+
+1. Den Katalog der Audit-Gates und was jedes einzelne verifiziert.
+2. Den Bundle-Aggregator und die Reichweite seiner Evidenz.
+3. Wie die JSON-Ausgaben zu lesen, zu archivieren und in CI zu integrieren sind.
+4. Die duale Urteilsoberfläche (entwicklerorientierte Zusammenfassung +
+   prüferorientiertes Detail).
+
+## 0. Terminierung durch deklarierten Purpose {#purpose-termination}
+
+Ein naives Audit hat kein eingebautes Terminierungskriterium: Jede Prüfung
+könnte eine weitere Verfeinerung aufdecken, und das Protokoll driftet in
+endloses Nachpolieren ab. Gemäß
+[CVE — Audit-Terminierung über deklarierten Purpose](./cve/overview.md#purpose-disclosure)
+schließt das Audit relativ zum **deklarierten Purpose** jedes Artefakts ab:
+der Rolle, für die es gebaut ist, mit expliziten Schwellenwerten auf den
+K/V/E-Achsen.
+
+Das Verum-seitige Feld `Shape.declarations.purpose: Maybe<Purpose>` trägt
+diese Deklaration:
+
+```verum
+@arch_module(
+    lifecycle: Lifecycle.Theorem("v1.0"),
+    declarations: ShapeDeclarations {
+        purpose: Some(Purpose {
+            role: "payment.checkout fan-out router",
+            k_min: CveThresholdK.FullWitness,
+            v_min: CveThresholdV.TypecheckPlusTests,
+            e_min: CveThresholdE.StructurallyReady,
+        }),
+        substrate: Some(CognitiveSubstrate.AnalyticDecompositional),
+        anchoring: Some(FormalAnchoring.CurryHowardLawvere),
+        e_sense: Some(ExecutabilitySense.StructuralReadiness),
+    },
+)
+module my_app.payment.checkout;
+```
+
+Das Audit ist **abgeschlossen**, wenn die Konfiguration jedes Artefakts seine
+deklarierten Schwellenwerte erfüllt. Ein Strict-Mode-Aufruf gegen eine Shape
+ohne deklarierten `Purpose` ist die kanonische Registerkollision
+[`AP-037 BoundlessAudit`](anti-patterns/articulation.md#ap-037): Das Audit hat
+kein Terminierungskriterium und degeneriert zu fortwährender Kritik.
+
+**Vier Funktionen jeder Audit-Runde** (gemäß
+[CVE — Audit-Terminierung über deklarierten Purpose](./cve/overview.md#purpose-disclosure)):
+
+1. **Differenzierend** — bestimmt, auf welcher Achse das Artefakt abgeschlossen
+   ist und auf welcher nicht.
+2. **Zielgerichtet** — vergleicht die beobachtete Konfiguration mit den
+   deklarierten Schwellenwerten.
+3. **Übersetzend** — überführt beobachtete Defekte in eine der drei Aktionen:
+   ergänzen (Aktion A), herabstufen (Aktion B), löschen (Aktion C).
+4. **Terminierend** — gibt das Urteil „Audit abgeschlossen“ oder „weitere Runde
+   erforderlich“ aus.
+
+Die vierte Funktion ist es, die ein Audit von fortwährender Kritik unterscheidet.
+Ohne eine explizite terminierende Funktion laufen die ersten drei leer.
+
+## 1. Der Katalog der Audit-Gates — `verum audit` {#1-the-catalog-of-audit-gates}
+
+`verum audit` stellt die Gates als Flags bereit. Jedes Flag führt genau ein
+Gate aus; Kombinationen sind explizit. In der aktuellen Revision umfasst der
+Katalog **~45 Gates**, gegliedert in acht Bänder:
+
+### 1.1 Band: Kernel-Korrektheit {#1-1-kernel-soundness-band}
+
+| Flag | Verifiziert | Ausgabe |
+|------|----------|--------|
+| `--kernel-rules` | Die Liste der Inferenzregeln der vertrauenswürdigen Basis (eine Zeile pro Regel mit Zitation) | `kernel-rules.json` |
+| `--kernel-recheck` | Prüft jedes Theorem im Projekt erneut gegen die vertrauenswürdige Basis | `kernel-recheck.json` |
+| `--kernel-soundness` | Abstraktes Regel-Inventar, Abdeckung je Backend und Lean-/Coq-Schemadateien | `kernel-soundness/` (mehrere Dateien) |
+| `--kernel-v0-roster` | Das selbst-gehostete Verum-Manifest `kernel_v0` gegenüber dem Dateisystem | `kernel-v0-roster.json` |
+| `--kernel-intrinsics` | Kernel-Intrinsic-Registry — jeder `kernel_*`-Dispatch-Eintrag | `kernel-intrinsics.json` |
+| `--kernel-discharged-axioms` | Inventar intrinsischer Evidenz; struktureller Status und null Beweisentlastungen | `kernel-discharged-axioms.json` |
+| `--differential-kernel` | Übereinstimmung zweier Kernel (vertrauenswürdige Basis vs. NbE) | `differential-kernel.json` |
+| `--differential-kernel-fuzz` | Mutationsbasierter Property-Fuzzer über die Kernel-Registry | `differential-kernel-fuzz.json` |
+| `--reflection-tower` | Deklarierte Footprints und endliche Reflexionsdiagnosen, ohne Theorem-Replay | `reflection-tower.json` |
+| `--codegen-attestation` | Kernel-Entlastungsstatus je Codegen-Pass (6 Codegen-Passes) | `codegen-attestation.json` |
+
+### 1.2 Band: ATS-V (Architekturtypen) {#1-2-ats-v-architectural-types-band}
+
+| Flag | Verifiziert | Ausgabe |
+|------|----------|--------|
+| `--arch-discharges` | Den 40-Muster-Anti-Pattern-Katalog | `arch-discharges.json` |
+| `--arch-coverage` | Annotationsdichte + Bericht über fehlende Shapes | `arch-coverage.json` |
+| `--arch-corpus` | Inventar annotierter Cogs je Lifecycle | `arch-corpus.json` |
+| `--counterfactual` | Zerstörungsfreie Szenariobatterie über Shapes | `counterfactual.json` |
+| `--adjunctions` | Erkennung architektonischer Adjunktionen (4 kanonische Paare) | `adjunctions.json` |
+| `--yoneda` | Yoneda-Äquivalenzprüfer gemäß Spec §20.7 | `yoneda.json` |
+
+### 1.3 Band: Framework-Axiome und Zitationen {#1-3-framework-axiom-citation-band}
+
+| Flag | Verifiziert | Ausgabe |
+|------|----------|--------|
+| `--framework-axioms` | Zitationsregister — jeder `@framework(name, "...")`-Marker | `framework-axioms.json` |
+| `--framework-conflicts` | Erkennt Zitationspaare, deren Beweise wechselseitig inkonsistent sind | `framework-conflicts.json` |
+| `--framework-soundness` | Korpusseitiger Klassifikator für Zitationsmetadaten; Verweise zertifizieren keine Beweise | `framework-soundness.json` |
+| `--foundation-profiles` | Foundation-Inventar je Cog (ZFC / HoTT / Cubical / Cic / MLTT / Eff / Custom) | `foundation-profiles.json` |
+| `--accessibility` | Aufzählung der `@accessibility(λ)`-Diakrisis-Axi-4-Marker | `accessibility.json` |
+| `--soundness-iou` | Ungelöste Regeln nach Kategorie, mit getrennten Zählungen für Zulassungen (Admissions), unverifizierte Referenzen, nicht unterstützte Operationen und fehlende Modellurteile | `soundness-iou.json` |
+| `--dependent-theorems <axiom>` | Apply-Graph-Walker für nachgelagerte Theorem-Auswirkungen | `dependent-theorems-<axiom>.json` |
+| `--apply-graph` | Abhängigkeitsauflösung, getrennt gemeldete unverifizierte Theorem-Verpflichtungen | `apply-graph.json` |
+| `--bridge-discharge` | Entlastung von Diakrisis-Brücken-`@effect(...)`-Markern | `bridge-discharge.json` |
+| `--bridge-admits` | Brücken-Marker-Zulassungen + ihre Zitations-IOUs | `bridge-admits.json` |
+
+### 1.4 Band: Hygiene und Kohärenz {#1-4-hygiene-coherence-band}
+
+| Flag | Verifiziert | Ausgabe |
+|------|----------|--------|
+| `--hygiene` | Artikulationshygiene-Prüfung: Jedes self-X faktorisiert als `(Φ, κ, t)` | `hygiene.json` |
+| `--hygiene-strict` | Hygiene im Strict-Modus; Warnungen zu Fehlern hochgestuft | `hygiene-strict.json` |
+| `--coord` | MSFS-Koordinaten-Aufzählung pro Cog (Foundation × Stratum) | `coord.json` |
+| `--coord-consistency` | Cog-übergreifende MSFS-Koordinaten-Konsistenz (M4.B; Gate des Supremums zitierter Koordinaten) | `coord-consistency.json` |
+| `--no-coord` | Cogs ohne MSFS-Koordinaten-Deklarationen | `no-coord.json` |
+| `--coherent` | Operationale Kohärenz (M4.E): bidirektionale α/ε-Zertifikatsurteile | `coherent.json` |
+| `--epsilon` | ε-seitiges Umsetzungs-Audit (Diakrisis-108.T-Dualität) | `epsilon.json` |
+| `--proof-honesty` | Syntaktische Beweisrumpf-Klassifikation; kein Beweis-Replay | `proof-honesty.json` |
+
+### 1.5 Band: Formatübergreifend und Export {#1-5-cross-format-export-band}
+
+| Flag | Verifiziert | Ausgabe |
+|------|----------|--------|
+| `--round-trip` | Lean / Coq / Dedukti / Metamath / Isabelle Beweisexport-Round-Trip | `round-trip.json` |
+| `--cross-format` | Formatübergreifende Abdeckungsmatrix (welche Beweise in welchen Beweiser exportiert werden) | `cross-format.json` |
+| `--owl2-classify` | OWL-2-FS-Ontologie-Klassifikationsgraph für den Korpus | `owl2-classify.json` |
+
+### 1.6 Band: Roadmap und Abdeckung {#1-6-roadmap-coverage-band}
+
+| Flag | Verifiziert | Ausgabe |
+|------|----------|--------|
+| `--htt-roadmap` | Mechanisierungs-Roadmap-Status von Lurie HTT | `htt-roadmap.json` |
+| `--ar-roadmap` | Mechanisierungs-Roadmap-Status der Arnold-Stabilität | `ar-roadmap.json` |
+| `--manifest-coverage` | Abdeckung Manifest gegenüber Dateisystem je Kernel-Komponenten-Manifest | `manifest-coverage.json` |
+| `--mls-coverage` | MSFS-Korpus-Abdeckungsklassifikation | `mls-coverage.json` |
+| `--verify-ladder` | Aufzählung der Verifikationsstrategie-Leiter je Cog | `verify-ladder.json` |
+| `--ladder-monotonicity` | Die ν-Ordinal-Monotonieprüfung auf der Verifikationsleiter | `ladder-monotonicity.json` |
+
+### 1.7 Band: Tooling-Seite {#1-7-tooling-side-band}
+
+| Flag | Verifiziert | Ausgabe |
+|------|----------|--------|
+| `--proof-term-library` | Inventar kanonischer Beweisterm-Beispiele | `proof-term-library.json` |
+| `--signatures` | Audit der Signaturen des formatübergreifenden Round-Trips | `signatures.json` |
+| `--docker` | Reproduzierbarkeitsprüfung des Container-Images | `docker.json` |
+
+### 1.8 Aggregator {#1-8-aggregator}
+
+| Flag | Verifiziert | Ausgabe |
+|------|----------|--------|
+| `--bundle` | Aktuelle Gate-Ausführungsdiagnosen mit Lauf- und Executable-Identität; keine aggregierte Beweisbehauptung | `bundle.json` |
+
+Laufgebundene Belege (Receipts) besitzen unterschiedliche Aufrufidentitäten,
+selbst wenn die Eingaben unverändert sind. Deterministische semantische
+Ergebnisse machen zwei Ausführungen nicht zu demselben Lauf.
+
+## 2. Der Bundle-Aggregator {#2-the-bundle-aggregator}
+
+`verum audit --bundle` orchestriert konfigurierte Audit-Gates und zeichnet ihre
+Ausführungsergebnisse unter einer frischen Lauf-ID und einem Executable-Hash auf.
+Es importiert keine Legacy-Berichtsdateien, deren Eingaben und Aufruf ungebunden
+sind. `checks_passed` meldet die Ausführung konfigurierter Gates;
+`l4_load_bearing` ist `false`. Das Bundle ist keine Beweisevidenz und kein
+implizites Replay jedes Theorems in einem Repository. Siehe
+[Natives Replay](../tooling/native-proof-replay.md) für exakte Lauf-Beweisbelege.
+
+Die Bedeutung von Erfolg ist für jedes Gate spezifisch. Abhängigkeitsauflösung,
+Metadatenkonsistenz, endliche Diagnose-Stichproben und Zertifikat-Replay
+beantworten unterschiedliche Fragen. Ein positives Ergebnis in einem Gate
+entlastet keine unverifizierte Verpflichtung in einem anderen.
+`VerificationVerdict::StructuralOnly` hält diese Unterscheidung während der
+Urteilsaggregation aufrecht.
+
+Für einen Beweis-Zulassungs-Workflow archivieren Sie die exakte Quellaussage,
+ihre expliziten Annahmen, den Elaborationsbeleg und das native
+Zertifikatsergebnis. Ein grünes Architektur-Audit oder eine erfolgreiche externe
+Kompilierung eines generierten Gerüsts kann diese Artefakte nicht ersetzen.
+
+## 3. Semantik der einzelnen Gates {#3-gate-by-gate-semantics}
+
+### 3.1 `--arch-discharges` — das Katalog-Gate {#3-1-arch-discharges-the-catalog-gate}
+
+Führt jeden Eintrag im [40-Muster-Katalog](./anti-patterns/overview.md) gegen
+jedes annotierte Cog aus. Urteil pro Muster:
+
+- `ok` — keine Vorkommen im Projekt.
+- `violations` — mindestens ein Vorkommen; das JSON listet jedes auf.
+- `suppressed` — das Muster wurde über `@suppress(...)` mit einer dokumentierten
+  Begründung unterdrückt.
+
+Der Schweregrad berücksichtigt projektbezogene Überschreibungen in `verum.toml`.
+Eine Verletzung mit Schweregrad `error` lässt das Gate fehlschlagen; `warning`
+und `hint` nicht (werden aber gemeldet).
+
+### 3.2 `--counterfactual` — zerstörungsfreie Szenariobatterie {#3-2-counterfactual-non-destructive-scenario-battery}
+
+Das kontrafaktische Gate führt eine synthetische Batterie aus, die jedes
+kanonische [`ArchProposition`](./mtac.md) im Kreuzprodukt mit dem
+[11-Metriken-Baseline-Set `ArchMetric`](./counterfactual.md) abdeckt. Jeder
+Eintrag der Batterie fragt:
+
+> *Gegeben diese Shape: Wenn wir eine Primitive ändern, gilt die Invariante
+> dann immer noch?*
+
+Das Gate-Urteil lautet `stable`, wenn jeder Batterie-Eintrag `HoldsBoth`
+zurückgibt (die Invariante gilt sowohl im Basis- als auch im kontrafaktischen
+Szenario). Ein `HoldsBaseOnly`-Eintrag zeigt eine *fragile* Invariante an — sie
+gilt heute, würde aber unter der kontrafaktischen Änderung brechen. Ein
+`HoldsNeither`-Eintrag zeigt an, dass die Invariante *grundlegend instabil* ist
+— das Gate schlägt fehl.
+
+Das Ausgabe-JSON enthält den `InvariantStatus` jedes Batterie-Eintrags (vier
+Arme: `HoldsBoth` / `HoldsBaseOnly` / `HoldsVarOnly` / `HoldsNeither`), sodass
+Prüfer fragile Invarianten erkennen können, ohne das Gate erneut auszuführen.
+
+### 3.3 `--differential-kernel` — Übereinstimmung zweier Kernel {#3-3-differential-kernel-two-kernel-agreement}
+
+Führt die kanonische Zertifikatsbatterie durch verschiedene
+Prüfimplementierungen. Die Substitutions- und Normalisierungspfade sind:
+
+1. Der Kernel der **vertrauenswürdigen Basis** (`verum_kernel::proof_checker`),
+   die LCF-artige Implementierung, die Verum als maßgeblich betrachtet.
+2. Der **NbE-Kernel** (`verum_kernel::proof_checker_nbe`), eine unabhängige
+   Normalisation-by-Evaluation-Implementierung, die nach einer anderen
+   algorithmischen Spezifikation geschrieben wurde.
+
+Pro Regel meldet das Gate:
+
+- `BothAccept` — beide Kernel lassen das Zertifikat zu. ✓
+- `BothReject` — beide Kernel weisen es zurück. ✓ (beabsichtigter Negativfall)
+- `Disagreement` — Kernel widersprechen einander. ✗ — lässt das Gate
+  fehlschlagen; weist auf einen Bug in einer Kernel-Implementierung hin.
+- `NotYetSelfHosting` — nur Beobachtbarkeit; ein Kernel hat kein zu prüfendes
+  Zertifikat (Übergangszustand).
+
+Die Übereinstimmung bezieht sich auf die bereitgestellten Zertifikate. Sie
+bedeutet nicht, dass jedes Quelltheorem elaboriert und geprüft wurde, und
+stellt keinen Beweis für die Korrektheit der Prüfer selbst dar. Ein Widerspruch
+lässt das Audit fehlschlagen.
+
+### 3.4 `--differential-kernel-fuzz` — Mutationsbasiertes Property-Fuzzing {#3-4-differential-kernel-fuzz-mutation-property-fuzzing}
+
+Aufgesetzt auf `--differential-kernel`. Nimmt das kanonische Zertifikatsregister,
+wendet eine 11-Varianten-Mutationsgrammatik an (Universums-Anhebungen,
+Teilterm-Vertauschungen, Binder-Umschreibungen, Applikations-Injektionen, ...)
+und führt jeden Mutanten durch jeden Kernel. Die Property-Invariante: Jeder
+Mutant erzeugt einstimmige Übereinstimmung zwischen den Kerneln. Jeder
+Widerspruch ist ein Kernel-Bug.
+
+Die Kampagne ist begrenzt (Standard: 500 Iterationen, deterministischer
+`xorshift64*`-Seed), sodass Widersprüche über Läufe hinweg reproduzierbar sind.
+
+### 3.5 `--reflection-tower` — strukturelle Diagnostik {#3-5-reflection-tower-structural-diagnostics}
+
+Inspiziert die vier benannten Stufen des Modells: `Base`,
+`StableUnderUniverseAscent`, `BoundedByOneInaccessible` und
+`AbsoluteBoundaryEmpty`. Ihre Daten bestehen aus deklarierten Regel-Footprints,
+endlichen Zeugen-Stichproben und Zitationen.
+
+Der Bericht trägt `proof_status: "structural_only"` und `load_bearing: false`.
+Positive Stufen- und Stichprobenzählungen bleiben als Diagnosen verfügbar; beide
+Beweisentlastungs-Zählungen sind null. Der Befehl gibt einen Wert ungleich null
+zurück, da kein Beweis der genannten mathematischen Verpflichtungen per Replay
+nachgeprüft wurde.
+
+Das Vergleichen deklarierter Kardinalindizes begründet keine
+Konsistenzschranke. Das Prüfen endlich vieler Universumsindizes begründet
+keine universelle Stabilisierung. Siehe
+[Reflexionsturm](../verification/reflection-tower.md) für den vollständigen
+Feldvertrag.
+
+### 3.6 `--codegen-attestation` — Entlastungsstatus je Codegen-Pass {#3-6-codegen-attestation-per-pass-discharge-status}
+
+Verums Codegen-Pipeline ist eine Kette von Passes (VBC-Lowering,
+SSA-Konstruktion, Registerallokation, Linear-Scan-Registerallokation,
+LLVM-Emission, Maschinencode-Emission). Jeder Pass besitzt eine veröffentlichte
+Korrektheitsinvariante (z. B. „Registerallokation erhält die Programmsemantik“).
+Das Codegen-Attestierungs-Gate meldet je Pass:
+
+- `Discharged` — die Invariante besitzt einen veröffentlichten Verum-internen
+  Beweis.
+- `AdmittedWithIou` — die Invariante ist unter Verweis auf einen
+  veröffentlichten externen Beweis zugelassen (CompCert, Vellvm, CompCertELF,
+  ...).
+- `NotYetAttested` — die Invariante gilt als „nur durch Code-Review vertraut“ —
+  noch kein veröffentlichter oder zugelassener Beweis.
+
+Verums V0-Baseline ist `AdmittedWithIou` für jeden Pass; die Entlastungsarbeit
+ist ein mehrjähriges Vorhaben, das die Einträge einzeln umstellt.
+
+### 3.7 `--framework-axioms` — Zitationsregister {#3-7-framework-axioms-citation-roster}
+
+Durchläuft jeden `@framework(name, "citation")`-Marker an Axiomen, Theoremen
+und Lemmata; gruppiert nach Framework; gibt das strukturierte Inventar aus.
+Dies *ist* die externe Vertrauensgrenze des Projekts.
+
+Prüfer, die das Inventar lesen, sollten in der Lage sein, nach Zitation exakt
+aufzuzählen, von welchen externen Korpora die Beweiskorrektheit des Projekts
+abhängt. Es gibt kein implizites Framework-Axiom — ein Beweis, der ein
+unzitiertes klassisches Axiom (z. B. AC, LEM) verwendet, löst
+`AP-014 UndisclosedDependency` aus.
+
+### 3.8 `--kernel-soundness` — externe Regelmodelle {#3-8-kernel-soundness-external-rule-models}
+
+Gibt Regelmodelldateien unter `target/audit-reports/kernel-soundness/` aus.
+Diese Modelle und ihre Annahmen müssen gesondert geprüft werden. Dass ein
+externer Beweisassistent eine generierte Definition oder Axiomatisierung
+akzeptiert, beweist nicht, dass sie Verums Implementierung oder ein
+Quelltheorem getreu abbildet. Dieses Audit unterscheidet sich vom öffentlichen
+Befehl `verum export`, der nicht unterstützte fremde Theoremexporte ablehnt.
+Siehe [Beweisexport](../verification/proof-export.md).
+
+## 4. JSON-Schema {#4-json-schema}
+
+Schemaversionen gehören zu einzelnen Berichtstypen. Konsumenten müssen anhand
+der Berichtsart und ihrer unterstützten Version dispatchen und dürfen nicht
+annehmen, dass alle Audit-Befehle ein gemeinsames Schema teilen.
+
+| Bericht | Version | Felder für Beweisautorität |
+|---|---|---|
+| `--proof-honesty` | `1` | Nur syntaktische Klassifikation; kein Beweis-Replay-Ergebnis. |
+| `--kernel-discharged-axioms` | `3` | `proof_status`, `citation_count`, `discharge_count`, `evidence_breakdown`. |
+| `--kernel-soundness` | `2` | `backend_models` zählt abstrakte Typschema-Herleitungen. `external_replay` ist `not_run`. |
+| `--external-prover-replay` | `2` | `execution_passes`, `schema_elaboration_complete`, `axiom_dependencies` und `implementation_correspondence`. |
+| `--trust-extension-report` | `2` | Regelklassifikationen, ungelöste Zitationen und Gründe. |
+| `--soundness-iou` | `3` | Getrennte Summen und Zeilen für jede Art ungelöster Regel. |
+| `--reflection-tower` | `4` | `proof_status`, `load_bearing`, `structurally_consistent`, positive Diagnosezählungen und getrennte Null-Entlastungszählungen. |
+
+Der Apply-Graph-Bericht legt `dependencies_resolved` für jedes Theorem getrennt
+von `proof_status` und der Gesamtzahl `unverified_theorems` offen. Unbekannte
+Schemata erfordern einen expliziten Adapter; interpretieren Sie einen fehlenden
+Beweisstatus niemals stillschweigend als erfolgreiche Zertifizierung.
+
+Bei Intrinsic-Berichten beschreiben `computed`, `cited` und
+`needs_structural_args` die Herkunft der Evidenz. Bei Reflexionsberichten
+beschreibt `diagnostic_holds` eine Beobachtung und `discharges: false` benennt
+ihre Beweisgrenze. Bewahren Sie diese Unterscheidungen in Dashboards und
+Archiven.
+
+## 5. CI-Integration {#5-ci-integration}
+
+Eine typische CI-Pipeline führt `verum audit --bundle` bei jedem PR und auf
+der Spitze des Main-Branches aus:
+
+```yaml
+# .github/workflows/ats-v-audit.yml
+name: ATS-V audit
+
+on: [push, pull_request]
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo install verum-cli
+      - run: verum audit --bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audit-reports
+          path: target/audit-reports/
+```
+
+Zwei Muster, die sich zu etablieren lohnen:
+
+1. **Jede `bundle.json` auf `main` archivieren.** Die `bundle.json`-Dateien
+   bilden die *Audit-Chronik* des Projekts — eine chronologisch geordnete
+   Aufzeichnung des Urteils jeder Revision. Prüfer begutachten die Chronik,
+   nicht nur den neuesten Schnappschuss.
+2. **Gate-Urteile über PRs hinweg vergleichen (Diff).** Ein PR, der
+   `arch-discharges` von `ok` auf `violations` kippt, ist aufschlussreicher
+   als die absolute Anzahl der Verletzungen. Die CI sollte Deltas sichtbar
+   machen.
+
+## 6. Die duale Urteilsoberfläche {#6-the-dual-verdict-surface}
+
+Die Klartextausgabe liefert eine prägnante Entwickler-Zusammenfassung; JSON
+bewahrt detaillierte Beobachtungen für Review und Archivierung. Beide müssen den
+Geltungsbereich des Ergebnisses beibehalten. Eine Benutzeroberfläche darf
+`structural_only` nicht bloß deshalb in ein Verifikationsabzeichen verwandeln,
+weil alle Diagnose-Flags positiv sind.
+
+## 7. Was „load-bearing“ (tragend) bedeutet {#7-what-load-bearing-means}
+
+Interpretieren Sie `load_bearing` unter dem Vertrag des Berichts, der es
+erzeugt hat. Eine architektonische Konsistenzprüfung ist kein Beweis für jedes
+Theorem im Projekt. Ein erfolgreiches natives Replay etabliert ein bestimmtes
+formales Urteil unter seinen deklarierten Annahmen; die Quellkorrespondenz ist
+ein separater Bestandteil der Zertifizierung auf Quellebene.
+
+Die Intrinsic-, Reflexions- und Apply-Graph-Audits tragen nicht die
+Beweisterme, die für ihre genannten mathematischen Verpflichtungen erforderlich
+sind. Ihre strukturellen Beobachtungen bleiben nützlich, können aber weder
+durch eine Bundle-Zusammenfassung, eine Zitation noch durch eine erfolgreiche
+Prüfung einer anderen Aussage Beweisautorität erlangen.
+
+## 8. Liveness-Pins — das Audit des Audits {#8-liveness-pins-the-audit-s-audit}
+
+Eine naheliegende Frage: *„Woher weiß ich, dass die Audit-Gates nicht
+stillschweigend bestehen?“* Verums Antwort sind **Liveness-Pins** —
+synthetische Eingaben, die gezielt darauf ausgelegt sind, das Gate zum
+*Fehlschlagen* zu bringen. Jedes Gate wird mit mindestens einem Liveness-Pin
+ausgeliefert:
+
+- Das Differential-Kernel-Gate hat einen *synthetischen Always-Accept*-Kernel
+  neben den echten Kerneln registriert. Die Invariante des Gates besagt, dass
+  der synthetische Kernel den echten bei zurückgewiesenen Zertifikaten
+  *widerspricht*; sollte das Gate jemals „keine Widersprüche“ mit dem
+  synthetischen Kernel in der Registry melden, hat das Gate selbst einen Bug.
+
+Diese Negativkontrollen erkennen stille Akzeptanz und defekte Diagnosen in den
+getesteten Fällen. Sie stärken die Testevidenz, stellen aber keinen Beweis für
+die Korrektheit des Prüfers dar und zertifizieren keine ungetesteten
+Korpusdeklarationen.
+
+## 9. Adversariale Diagnose-Intrinsics {#9-adversarial-diagnostic-intrinsics}
+
+Die Intrinsic-Registry enthält Prüfungen, die Angriffsmuster auf die
+deklarative ATS-V-Oberfläche adressieren. Ihre Ergebnisse sind strukturelle
+Diagnosen, keine Beweise der annotierten Axiomdeklarationen. Siehe
+[Adversariale Bedrohungsmodellierung](./red-team.md) für den Angriffskatalog:
+
+| Intrinsic | Muster | Diagnosezweck |
+|---|---|---|
+| `kernel_arch_capability_ontology_check`            | AT-1   | Jedes `Capability.CustomCapability(tag)` muss sein `tag` registriert haben, bevor es die ATS-V-Phase passiert. Blockiert das Einschleusen gefälschter hochprivilegierter Fähigkeiten. |
+| `kernel_arch_theorem_cve_required`                 | AT-2   | `Lifecycle.Theorem(...)` erfordert vollständigen CVE-Abschluss unabhängig vom `strict`-Flag — Theorem-Status impliziert semantisch CVE+. |
+| `kernel_arch_yoneda_canonical_roster_complete`     | AT-3   | Ein Yoneda-Äquivalenzurteil ist nur bindend, wenn die `agreements`-Liste das vollständige kanonische 5er-Register abdeckt. Verhindert die Fabrikation durch einzelne Beobachter. |
+| `kernel_arch_consumes_format_check`                | AT-5   | Einträge im `consumes`-Feld müssen dem Muster `<resource>/<positive_int> <unit>` entsprechen. Formatverletzungen erscheinen als AP-025 DeclarationDrift. |
+
+AT-4 (Kompositions-Pfadtraversierung bei der `composes_with`-Auflösung) wird
+an den Modul-Loader delegiert; der Vollständigkeit halber dokumentiert in
+[Adversariale Bedrohungsmodellierung](./red-team.md).
+
+Diese Namen besitzen Verum-Deklarationen und entsprechende
+`dispatch_intrinsic`-Zweige. Seitenübergreifende Abgleichsprüfungen,
+einschließlich `crates/verum_kernel/tests/k_arch_v_alignment.rs`, können Drift
+zwischen diesen Registries erkennen. Ein Abgleich liefert keinen Beweis für
+ein annotiertes Theorem: Seine Aussage, Prämissen und sein Beweisterm erfordern
+weiterhin tatsächliche Verifikation.
+
+## 10. Die transitive Peer-Auflösungsschicht {#10-the-transitive-peer-resolution-layer}
+
+Die meisten ATS-V-Prüfungen sind *lokal* — sie inspizieren die deklarierte Shape
+eines einzelnen Cogs gegen seinen eigenen Rumpf. Zwei Prüfungen arbeiten auf
+*cog-übergreifender* Ebene: AP-019 `FoundationDowngrade` und AP-024
+`TransitiveLifecycleRegression`. Beide laufen den `composes_with`-Graphen ab,
+aber die Durchläufe verhalten sich in zweierlei Hinsicht anders als lokale
+Prüfungen:
+
+1. **Der Graph wird inkrementell aufgebaut.** Jede geparste
+   `@arch_module(...)`-Shape eines Cogs wird während der Kompilierung
+   registriert und bildet eine sitzungsweite Peer-Registry. Ein Peer, der beim
+   Lauf des Resolvers noch nicht registriert ist, wird still übersprungen (kein
+   Falsch-Positiv). Die Single-Pass-Architektur bleibt erhalten.
+2. **Der Durchlauf ist tiefenbewusst.** Direkte Ein-Hop-Drift wird bereits von
+   der regulären Peer-Auflösungsprüfung abgefangen. Die transitive Schicht läuft
+   *tiefer* — ausschließlich Tiefe `≥ 2` — und erzeugt so eine strikt andere
+   Diagnoseklasse.
+
+### 10.1 Der transitive Walker {#10-1-the-transitive-walker}
+
+Ein Tiefensuch-Walker iteriert den Peer-Graphen ausgehend von einem Start-Cog
+und besucht jedes erreichbare Cog mit Zyklusverhinderung und einer
+Tiefensicherung von **32** Hops (ausreichend für jeden beobachteten
+realen Graphen). Jeder Besuch trägt den durchlaufenen `path`, die `shape` des
+besuchten Cogs und die aktuelle `depth`; Aufrufer filtern nach `depth ≥ 2`, um
+die transitive Klasse zu isolieren.
+
+Zwei Policy-Adapter verwenden den Walker:
+
+- `resolve_transitive_lifecycle_regressions` — meldet jeden erreichbaren Peer,
+  dessen `Lifecycle.rank()` den des Start-Cogs übersteigt, und gibt das Tupel
+  `(intermediate, terminal, regressed_lifecycle)` zurück.
+- `resolve_transitive_foundation_downgrades` — meldet jeden erreichbaren Peer,
+  dessen `foundation` nicht von der Foundation des Start-Cogs subsumiert wird,
+  und gibt das Tupel `(peer, peer_foundation, self_foundation)` zurück.
+
+Beide Adapter sind *reine Funktionen* über dem Schnappschuss der Peer-Registry —
+wiederholbar, deterministisch, idempotent.
+
+### 10.2 Einbindung in die Audit-Pipeline {#10-2-wiring-into-the-audit-pipeline}
+
+Die ATS-V-Phase jedes Cogs ruft die beiden Adapter gegen die Peer-Registry der
+Sitzung auf und befüllt zwei neue Diagnosekontext-Felder. Die regulären Emitter
+für AP-019 und AP-024 konsumieren diese dann zusammen mit den Befunden direkter
+Kanten, sodass der Audit-Bericht eines einzelnen Cogs sowohl unmittelbare als
+auch transitive Verletzungen enthält.
+
+Der attributbezogene Fast-Path (verwendet, wenn keine Peer-Registry verfügbar
+ist) belässt diese Felder leer: Cog-übergreifende Behauptungen werden nur in
+dem Registry-bewussten Einstiegspunkt unterstützt, der den Peer-Graphen vor der
+Auflösung als Schnappschuss erfasst.
+
+### 10.3 Verifikation der Schicht {#10-3-verifying-the-layer}
+
+Das seitenübergreifende Pin-Band enthält vier Einträge, die dieser Schicht
+gewidmet sind (wodurch die Abgleichszahl von **39 → 43** steigt); siehe
+[Seitenübergreifende Pin-Tests §7](./cross-side-pin#7-transitive-peer-walker-pins)
+für den vollständigen Vertrag.
+
+Das Bundle-Gate `--arch-discharges` durchläuft jede gemeldete Verletzung.
+Transitive Einträge erscheinen im JSON mit einer expliziten `via`-Kette, sodass
+Prüfer den Pfad nachlesen können:
+
+```json
+{
+  "ap": "AP-024",
+  "kind": "TransitiveLifecycleRegression",
+  "module": "core.prove.zfc.choice",
+  "via":    ["core.prove.zfc.lemma_a", "core.prove.zfc.hypothesis_b"],
+  "regressed_to": "Hypothesis { confidence: Low }",
+  "depth": 2
+}
+```
+
+Das macht das mehrstufige Reasoning *maschinenlesbar*: Ein CI-Diff kann einen
+PR markieren, der eine neue transitive Regressionskette einführt, selbst wenn
+keine einzelne Kante für sich genommen regrediert.
+
+### 10.4 Wiederverwendung des Walkers {#10-4-reusing-the-walker}
+
+Zukünftige cog-übergreifende Anti-Patterns, die eine tiefenbewusste
+Traversierung benötigen, teilen sich denselben Walker, sodass Zyklusverhinderung
+und Tiefenschranken im gesamten Audit-Katalog konsistent bleiben:
+
+- AP-018 `CompositionPathDeception` — erscheint derzeit nur an direkten Kanten;
+  die transitive Variante („ein Cog wäscht eine Fähigkeit durch zwei
+  Zwischen-Cogs rein, von denen keines einzeln die Übergabe ankündigt“) wird
+  die transitive Infrastruktur mitnutzen.
+- AP-022 `CapabilityLaundering` — bereits eine mehrstufige Prüfung auf der
+  Privilegienkette; eine zukünftige Konsolidierung auf den gemeinsamen Walker
+  beseitigt doppelte Zyklusverhinderungslogik.
+
+Adapter, die nur die *erste* Verletzung benötigen, können die Traversierung
+kurzschließen — eine nützliche Optimierung für Peer-Graphen mit hohem Fanout.
+
+## 11. Querverweise {#11-cross-references}
+
+- [Anti-Pattern-Überblick](./anti-patterns/overview.md) — der 40-Muster-Katalog,
+  den das `--arch-discharges`-Gate konsumiert.
+- [Adversariale Bedrohungsmodellierung](./red-team.md) — detaillierte
+  Darstellung der Angriffsvektoren AT-1..AT-10 und ihrer Abschlüsse.
+- [Seitenübergreifende Pin-Tests](./cross-side-pin.md) — Kernel-↔-Verum-Abgleichsdisziplin,
+  die Drift im Entlastungskatalog verhindert.
+- [Operationalisierungsoberfläche](./operationalisation.md) — die reinen
+  Datenhilfsfunktionen, die die Audit-Berichte zitieren.
+- [Kontrafaktisches Reasoning](./counterfactual.md) — die zugrunde liegende
+  Engine für das `--counterfactual`-Gate.
+- [Adjunktionen](./adjunctions.md) — der Erkenner für das `--adjunctions`-Gate.
+- [Verifikation → Korrektheits-Gates](../verification/soundness-gates.md) — die
+  Formalisierung jedes Gates auf Prädikatsebene.
+- [Verifikation → Vertrauenswürdiger Kernel](../verification/trusted-kernel.md) —
+  die vertrauenswürdige Basis, gegen die die Kernel-Recheck- und
+  Differential-Kernel-Gates verifizieren.
+- [Tooling → CLI](../tooling/cli.md) — die vollständige `verum audit`-CLI-Oberfläche.

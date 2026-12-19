@@ -1,0 +1,242 @@
+---
+sidebar_position: 35
+title: "テストレシピ集"
+description: "Verum ドキュメント: テストレシピ集。"
+locale: "ja"
+canonicalId: "cookbook/testing-recipes"
+canonicalSha256: "f15a627fcde017a3"
+slug: "/ja/docs/cookbook/testing-recipes"
+---
+
+# テストレシピ集 {#testing-recipes}
+
+最もよく登場するテストパターン向けの、コピー＆ペーストしてすぐ使える短いスニペット集です。より詳しい解説については **[ガイド → テストのベストプラクティス](/ja/docs/guides/testing-best-practices)** を参照してください。
+
+## ラウンドトリップ特性（エンコード → デコード = 恒等） {#round-trip-property-encode-decode-identity}
+
+```verum
+mount tx.{encode, decode};
+
+@property
+fn encode_decode_round_trip(v: Int) {
+    let bytes = encode(v);
+    let back = decode(&bytes).unwrap();
+    assert_eq(back, v);
+}
+```
+
+JSON、BSON、Protobuf、独自のバイナリ形式など、あらゆるシリアライザに対して使用してください。テストハーネスが負数、MAX、MIN、各種エッジケースを自動的に投入してくれます。
+
+## 代数法則 {#algebraic-laws}
+
+```verum
+@property fn add_commutative(a: Int, b: Int)              { assert_eq(a + b, b + a); }
+@property fn add_associative(a: Int, b: Int, c: Int)      { assert_eq((a + b) + c, a + (b + c)); }
+@property fn add_identity(a: Int)                         { assert_eq(a + 0, a); }
+@property fn mul_distributes(a: Int, b: Int, c: Int)      { assert_eq(a * (b + c), a * b + a * c); }
+```
+
+代数的恒等式は世界で最も低コストなプロパティテストであり、リファクタリングによるリグレッションを即座に検出します。
+
+## 参照モデルとの差分テスト {#reference-model-differential}
+
+```verum
+mount my_sort.{quicksort};
+mount stdlib.collections.{List};
+
+@property
+fn matches_stdlib_sort(xs: List<Int>) {
+    let mine = quicksort(xs.clone());
+    let ref_ = xs.clone().sort();      // 標準ライブラリ — 信頼できる参照実装
+    assert_eq(mine, ref_);
+}
+```
+
+低速だが明快な参照実装に対してコードをテストします。差異があればそれがバグであり、このプロパティは入力空間全体をカバーします。
+
+## 有界な篩駆動入力 {#bounded-refinement-driven-inputs}
+
+```verum
+fn buffer_for(len: Int{ 0 <= it && it <= 8192 }) -> Bytes {
+    List.with_capacity(len)        // `Bytes` は `List<Byte>` のエイリアス
+}
+
+@property
+fn buffer_size_matches_request(len: Int{ 0 <= it && it <= 8192 }) {
+    let buf = buffer_for(len);
+    assert_eq(buf.len(), len);
+}
+```
+
+ジェネレータは篩を読み取り、`[0, 8192]` の範囲内に収まる値を生成します。シュリンカ（shrinker）も同様にその境界を尊重します。`gen_len_in_range(...)` のようなヘルパーは不要です。
+
+## 冪等性 {#idempotence}
+
+```verum
+@property
+fn normalize_is_idempotent(s: Text) {
+    let n1 = normalize(&s);
+    let n2 = normalize(&n1);
+    assert_eq(n1, n2);
+}
+```
+
+ケースフォールディング、URL 正規化、JSON 正規化、AST 簡約など、正規形に収束すべきあらゆる処理に有効です。
+
+## 逆関数のペア {#inverse-pairs}
+
+```verum
+@property fn parse_unparse(t: Text) {
+    if let Ok(ast) = parse(&t) {
+        // parse(unparse(parse(t))) == parse(t) — AST 経由のラウンドトリップ
+        let again = parse(&unparse(&ast)).unwrap();
+        assert_eq(ast, again);
+    }
+}
+```
+
+`f` と `f_inv` があるときはいつでも、`f_inv(f(x)) == x`（または `f(f_inv(y)) == y`）という性質で手軽にカバレッジを得られます。
+
+## タイムアウト付き非同期テスト {#async-test-with-timeout}
+
+```verum
+mount stdlib.time.{timeout};
+
+@test
+async fn fetch_completes_quickly() {
+    let result = timeout(100.millis(), fetch_user(42)).await;
+    let user = assert_ok(result);
+    assert_eq(user.name, "Alice");
+}
+```
+
+テストランナーは `async fn` を自動的に処理します。マニフェスト設定の `[test].timeout_secs` が外側のガードレールとして機能します。
+
+## モック化されたコンテキスト（DI） {#mocked-context-di}
+
+```verum
+fn process_order(id: OrderId) -> Result<Order, Error> using [Database, Logger] {
+    Logger.info(f"processing {id}");
+    let row = Database.query(f"select … where id = {id}")?;
+    Order.from_row(&row)
+}
+
+@test
+fn process_logs_and_returns_order() {
+    let mock_db  = FakeDatabase.with_rows([("0042", "alice")]);
+    let mock_log = RecordingLogger.new();
+    provide [Database = mock_db, Logger = &mock_log] {
+        let o = process_order(OrderId(42)).unwrap();
+        assert_eq(o.id, OrderId(42));
+        assert_contains(&mock_log.entries(), &"processing");
+    }
+}
+```
+
+`provide [...]` ブロックがモックのスコープを区切り、ブロックを抜けると本番用の配線が復元されます。本番コードで `using [X]` と宣言されているものはすべてテストで注入可能です。
+
+## パニック経路のテスト {#testing-a-panic-path}
+
+```verum
+mount core.base.panic.{catch_unwind, PanicInfo};
+
+fn withdraw(balance: Int, amount: Int) -> Int {
+    if amount > balance { panic("insufficient funds"); }
+    balance - amount
+}
+
+@test
+fn withdrawing_more_than_the_balance_panics() {
+    let r: Result<Int, PanicInfo> = catch_unwind(|| withdraw(50, 100));
+    assert(r.is_err());
+
+    // 同じテスト内で逆の極性も検証する: 合法的な引き出しは捕捉されてはならない。
+    // 片側だけのチェックでは、常に `Err` を返す `catch_unwind` に対しても通ってしまう。
+    let ok: Result<Int, PanicInfo> = catch_unwind(|| withdraw(100, 40));
+    assert(ok.is_ok());
+}
+```
+
+`catch_unwind` がこの用途に使うべきプリミティブであり、返り値は `Result<T, PanicInfo>` です（`Result<T, Text>` ではありません）。
+
+:::caution{title="動作するように見えて実際には動かない 2 つのこと"}
+**`assert_panics` は絶対に成功しません。** `core.base.panic.assert_panics` はいかにも適切な選択肢に見えますが、捕捉すべきパニックが外へ漏れてしまいます。本体がパニックすればテストが失敗し、パニックしなければアサーションが失敗します。この関数が成功する本体は存在しません。代わりに `catch_unwind` を使用してください。
+
+**ランタイムトラップはパニックではありません。** `catch_unwind(|| { let _ = 10 / 0; })` は `Err` を返しません — ゼロ除算は巻き戻し（unwind）が始まる前に `Division by zero` でアボートします。捕捉可能なのは明示的な `panic(…)`（およびそれを基盤に作られたアサーションヘルパー）だけです。
+
+**文で終わるクロージャ本体。** `|| { something_bad(); }` はジェネリクスの戻り値型を束縛せず、`expected '_', found 'Unit'` で呼び出しが拒否されます。ブロックの末尾に明示的に `()` を置くか、`|| something_bad()` のように式として本体を書いてください。
+:::
+
+## パラメータ化リグレッションテスト {#parametrised-regression}
+
+```verum
+@test
+@test_case("",        true)
+@test_case("a",       true)
+@test_case("ab",      false)
+@test_case("aba",     true)
+@test_case("racecar", true)
+@test_case("hello",   false)
+@test_case("É̀É̀É̀",  true)        // 過去の Unicode バグ
+fn is_palindrome_table(input: Text, expected: Bool) {
+    assert_eq(is_palindrome(&input), expected);
+}
+```
+
+バグが見つかるたびに行を追加してください。`[6]` が過去の記録になります。
+
+## 標準出力によるスナップショット {#snapshot-via-stdout}
+
+レンダリングされた出力をキャプチャし、リポジトリにチェックインされたゴールデンファイルと差分比較します。エラーフォーマッタ、コード生成、プリティプリンタ、CLI ヘルプ画面など、「*この正確なテキストを生成する*」ことが契約であるコードに有用です。
+
+```verum
+mount stdlib.fs;
+
+@test
+fn renders_greeting_matches_golden() {
+    let out = render_greeting(&"Alice");
+    let golden = fs.read_to_string("tests/fixtures/greeting.golden").unwrap();
+    assert_eq(out, golden);
+}
+```
+
+出力を意図的に変更したときはゴールデンファイルを更新します：
+`fs.write("tests/fixtures/greeting.golden", &actual)`。
+
+## 不安定なテストの隔離 {#locking-down-a-flake}
+
+```verum
+@test
+@ignore(reason = "depends on network — manual run only")
+fn fetches_real_data() { … }
+```
+
+```bash
+verum test                          # スキップする
+verum test --include-ignored        # 手動で実行する
+verum test --ignored                # 不安定／スキップ対象のテストのみを実行する
+```
+
+不安定なテスト（flaky test）を削除してはいけません — 何かがおかしいことを知らせる唯一のシグナルだからです。マークを付けておき、あとで修正してください。
+
+## CI でのベンチマーク回帰チェック {#bench-regression-check-in-ci}
+
+```bash
+# 変更前: 現在の数値を記録する
+verum bench --aot --save-baseline main
+
+# 変更後: 差分を比較する
+verum bench --aot --baseline main --noise-threshold 5.0 --format json > diff.json
+
+# CI ゲート: 実際に性能回帰したベンチマークがある場合にのみ失敗させる
+jq -e '[.results[] | select(.regressed == true)] | length == 0' diff.json
+```
+
+性能回帰（Regression）＝ 中央値がしきい値を超えて悪化し、かつ 95% 信頼区間（CI）が重ならない場合。両方の条件が同時に成り立つ必要があります。
+
+## 関連項目 {#see-also}
+
+- **[ガイド → テストのベストプラクティス](/ja/docs/guides/testing-best-practices)** — 設計ルールとアンチパターン。
+- **[チュートリアル → テストウォークスルー](/ja/docs/tutorials/testing-walkthrough)** — 開発者向けの一連のワークフロー。
+- **[ツール → プロパティテスト](/ja/docs/tooling/property-testing)** — ジェネレータとシュリンカのリファレンス。
+- **[クックブック → 論理関数](/ja/docs/cookbook/logic-functions)** — PBT と不変条件に対する証明の使い分け。

@@ -1,0 +1,492 @@
+---
+sidebar_position: 8
+title: "pq — 耐量子暗号 (ML-KEM, ML-DSA, SPHINCS+)"
+description: "NIST FIPS 203 (ML-KEM / Kyber)、FIPS 204 (ML-DSA / Dilithium)、FIPS 205 (SLH-DSA / SPHINCS+) — 耐量子 KEM および電子署名。"
+locale: "ja"
+canonicalId: "stdlib/security/pq"
+canonicalSha256: "d8ed8c2cf17871d5"
+slug: "/ja/docs/stdlib/security/pq"
+---
+
+# `core.security.pq` — 耐量子暗号 {#core-security-pq-post-quantum-cryptography}
+
+:::caution{title="PQ バックエンドはこのビルドに含まれていません"}
+
+このページのすべての ML-KEM および ML-DSA 操作は、このビルドでは実装されていないランタイム組み込み関数（intrinsic）に到達します。このページ自身の記述を実行して測定した結果は次のとおりです。
+
+```
+ml_kem_keygen(MlKemVariant.MlKem768)
+  -> Panic: @intrinsic("verum.pq.ml_kem_keygen") is not implemented in
+     this build (called from ml_kem_keygen); it has no registry entry,
+     so there is no value to return
+```
+
+`ml_kem_encapsulate` / `ml_kem_decapsulate` および `ml_dsa_*` ファミリー全体も同様に動作します。インタープリターは古典的な X25519 レッグを実行します。ML-KEM 操作が欠落しているため、ハイブリッド鍵交換を完了することはできません。[X25519](/ja/docs/stdlib/security/ecc)
+
+**現在動作するもの：** バリアント列挙型、鍵および暗号文の型、ならびにそれらのサイズ定数は通常の Verum コードであり、ドキュメントどおり FIPS 203 / 204 に一致しています。そのため、パラメータ選択やワイヤフォーマットの作業を今すぐ記述してレビューできます。アルゴリズムはバックエンドを待っている宣言済みサーフェスです。
+
+この注記は、`verum.pq.*` 組み込み関数が実装された時点で事実ではなくなります。その時点でサンプルは実行可能になり、このブロックは削除されるべきものです。
+
+:::
+
+
+## なぜ今、耐量子暗号なのか？ {#why-post-quantum-now}
+
+古典的な公開鍵暗号（RSA、ECDH、ECDSA）は、素因数分解および離散対数問題の計算困難性によって保護されています。十分に大規模な量子コンピューター上で動作する **Shor のアルゴリズム**は、これら両方を多項式時間で解きます。そのような量子コンピューターは現在存在しませんが、次の事情があります。
+
+- 「今記録して、後で復号する（Record now, decrypt later）」— 今日の TLS ハンドシェイクを記録している攻撃者は、量子コンピューターが登場した時点でそれらを復号できます。長い機密保持期間を持つデータ（医療記録、国家機密）は、*今日すでに*リスクに晒されています。
+- NIST は 2024 年 8 月に 3 つの PQ 標準を最終化しました。ブラウザーや主要 CDN はすでに本番環境にデプロイしています。
+  - Chrome 131+（デフォルトで X25519MLKEM768 — 2024-11-12）。
+  - Cloudflare — 2026 年初頭時点で HTTPS トラフィックの約 36%。
+  - Apple iMessage — 2024 年に PQ3 ロールアウト。
+
+Verum は 2024 年 8 月に最終化された 3 つの NIST PQ 標準すべてを搭載しています。
+
+| 標準 | 目的 | 役割 |
+|---|---|---|
+| **FIPS 203 — ML-KEM**（Module-Lattice KEM、旧 Kyber） | 鍵カプセル化メカニズム | 古典的 ECDH の置換 / ハイブリッド |
+| **FIPS 204 — ML-DSA**（Module-Lattice DSA、旧 Dilithium） | 電子署名 | 古典的 RSA / ECDSA の置換 |
+| **FIPS 205 — SLH-DSA**（ステートレスハッシュベース DSA、旧 SPHINCS+） | 電子署名 | ML-DSA の代数的構造に対する破綻へのヘッジ — 安全性はハッシュの衝突耐性のみに依拠 |
+
+## PQ 暗号が必要になるのはいつか？ {#when-do-i-need-pq-crypto}
+
+現在、本番環境の TLS 1.3 および QUIC 向けには、鍵交換に**ハイブリッド**の `X25519MLKEM768` を使用してください。これは `core.net.tls` がデフォルトでネゴシエートする方式です（net-framework 仕様 §6.11）。
+
+ハイブリッドとは、X25519 と ML-KEM-768 を同時に実行し、2 つの共有秘密を HKDF で結合することを意味します。どちらか一方のスキームが安全である限り安全であり、次の両方に対する二重の備えとなります。
+
+- ML-KEM に対する古典的解読（PQ スキームは新しく、研究年数が少ない）。
+- X25519 に対する量子解読（長期的脅威）。
+
+証明書やソフトウェア更新の署名については、エコシステムはまだ移行期にあります。ML-DSA は FIPS 承認済みですが、現在それを使用している X.509 チェーンはごくわずかです（証明書の圧縮やサイズがデプロイの障壁となっています）。両端を自身で制御できる内部サービス間認証には ML-DSA を使用し、パブリック PKI については CA エコシステムが追いつくまで見送ってください。
+
+## アーキテクチャ：組み込み関数バックエンド {#architecture-intrinsic-backed}
+
+ML-KEM と ML-DSA はどちらも、ランタイムの `@intrinsic` にルーティングされる*宣言*として提供されます。実際の格子演算は Verum ランタイム内にあり、現在は定数時間規律でラップされた **NIST リファレンス実装**にバインドされています。
+
+- `verum.pq.ml_kem_{keygen,encapsulate,decapsulate}`
+- `verum.pq.ml_dsa_{keygen,sign,verify}`
+- `verum.pq.slh_dsa_{keygen,sign,verify}`
+
+組み込み関数による間接参照により、`.vr` API を一切変更せずに、ランタイム側でアクセラレーションされた実装（AVX-512 IFMA や ARMv9 SVE）へ差し替えることが可能です。
+
+監査、ブートストラップ、および教育目的の純粋 Verum 移植も計画されています（P3）が、本番向けではありません。格子コードには微妙な正当性の落とし穴があり、コミュニティはスキームごとに 1 つのリファレンス実装に集約する傾向があります。
+
+---
+
+## ML-KEM — `core.security.pq.ml_kem` {#ml-kem-core-security-pq-mlkem}
+
+### ML-KEM とは？ {#what-is-ml-kem}
+
+**鍵カプセル化メカニズム**（KEM）は、公開鍵暗号の 2 メッセージ版バリアントです。
+
+```
+        Alice                          Bob
+   ┌──────────────┐               ┌────────────────┐
+   │ (pk_A, sk_A) │ ─── pk_A ───▶ │ encapsulate    │
+   └──────────────┘               │   pk_A を使用、 │
+                                  │   (ct, ss) を  │
+                                  │     生成       │
+                                  └────────┬───────┘
+         ◀───────── ct ────────────────────┘
+   ┌──────────────┐
+   │ decapsulate  │
+   │  sk_A を使用、│
+   │  ss を復元    │
+   └──────────────┘
+```
+
+`ss` は共有秘密（ML-KEM では 32 バイト）です。公開鍵（PK）を 1 回、暗号文（CT）を 1 回やり取りすると、双方が `ss` を持ちます。ECDH とは異なり、これは非対称であり、`sk_A` の保持者のみがカプセル化解除（decapsulate）できます。
+
+### パラメータセット {#parameter-sets}
+
+FIPS 203 §8 は 3 つのパラメータセットを定義しています。
+
+| バリアント | NIST カテゴリ | 安全性 | PK | SK | CT | 用途 |
+|---|---|---|---|---|---|---|
+| ML-KEM-512 | カテゴリ 1 | ~128-bit | 800 B | 1632 B | 768 B | サイズ制約あり |
+| ML-KEM-768 | カテゴリ 3 | ~192-bit | 1184 B | 2400 B | 1088 B | **推奨デフォルト**（TLS） |
+| ML-KEM-1024 | カテゴリ 5 | ~256-bit | 1568 B | 3168 B | 1568 B | 高い安全余裕 |
+
+TLS 1.3 / QUIC ハイブリッドの `X25519MLKEM768` は、安全余裕とハンドシェイク帯域幅のバランスを取るため、中央のバリアントを使用します。
+
+### API {#api}
+
+```verum
+mount core.security.pq.ml_kem.{
+    MlKemVariant,       // MlKem512 | MlKem768 | MlKem1024
+    PqError,
+    MlKemKeyPair,
+    MlKemEncapsulation,
+    // 長さ定数
+    ML_KEM_SHARED_SECRET_LEN,        // 32
+    ML_KEM_512_PK_LEN,   ML_KEM_512_SK_LEN,   ML_KEM_512_CT_LEN,
+    ML_KEM_768_PK_LEN,   ML_KEM_768_SK_LEN,   ML_KEM_768_CT_LEN,
+    ML_KEM_1024_PK_LEN,  ML_KEM_1024_SK_LEN,  ML_KEM_1024_CT_LEN,
+    // 操作
+    ml_kem_keygen,
+    ml_kem_encapsulate,
+    ml_kem_decapsulate,
+};
+
+public type MlKemKeyPair is {
+    variant: MlKemVariant,
+    public_key: List<Byte>,    // 長さ = variant.public_key_len()
+    secret_key: List<Byte>,    // 長さ = variant.secret_key_len()
+};
+
+public type MlKemEncapsulation is {
+    variant: MlKemVariant,
+    ciphertext: List<Byte>,    // 長さ = variant.ciphertext_len()
+    shared_secret: List<Byte>, // 長さ = 常に 32
+};
+
+public fn ml_kem_keygen(variant: MlKemVariant) -> Result<MlKemKeyPair, PqError>;
+public fn ml_kem_encapsulate(variant: MlKemVariant, public_key: &[Byte]) -> Result<MlKemEncapsulation, PqError>;
+public fn ml_kem_decapsulate(variant: MlKemVariant, secret_key: &[Byte], ciphertext: &[Byte]) -> Result<List<Byte>, PqError>;
+```
+
+バリアントのヘルパーメソッドは次のとおりです。
+
+```verum
+implement MlKemVariant {
+    pub fn public_key_len(&self) -> Int;
+    pub fn secret_key_len(&self) -> Int;
+    pub fn ciphertext_len(&self) -> Int;
+    pub fn shared_secret_len(&self) -> Int;   // 常に 32
+}
+```
+
+### エラー {#errors}
+
+```verum
+public type PqError is
+    | InvalidKeyLength { expected: Int, actual: Int }
+    | InvalidCiphertextLength { expected: Int, actual: Int }
+    | RngFailed
+    | BackendUnavailable
+    | DecapsulationFailure;     // まれ — 不正な形式の入力の場合のみ
+```
+
+注記：正しいデプロイ環境では、**純粋に不正な暗号文に対してカプセル化解除が失敗することはありません**。ML-KEM は藤崎・岡本（Fujisaki-Okamoto）変換によって IND-CCA2 安全であり、攻撃者の暗号文は決定論的な「暗黙的拒否（implicit-rejection）」共有秘密を生成します。ピアはその秘密を使用するため、観測可能なエラーではなく下流での認証不一致につながります。これにより選択暗号文オラクル攻撃から保護されます。
+
+### クイックスタート — 完全な PQ-KEM ラウンドトリップ {#quick-start-full-pq-kem-round-trip}
+
+```verum
+mount core.security.pq.ml_kem.{
+    MlKemVariant, ml_kem_keygen, ml_kem_encapsulate, ml_kem_decapsulate,
+};
+
+fn example() -> Result<(), Heap<Error>> {
+    let v = MlKemVariant.MlKem768;
+
+    // 1. Alice が鍵ペアを生成します。
+    let alice = ml_kem_keygen(v)?;
+
+    // 2. Alice が alice.public_key を公開し、Bob が取得します。
+    // … ワイヤ転送 …
+
+    // 3. Bob が Alice の PK に対してカプセル化します。
+    //    送信する暗号文と、保持する共有秘密を得ます。
+    let bob_enc = ml_kem_encapsulate(v, &alice.public_key)?;
+    let bob_shared = &bob_enc.shared_secret;
+    // … bob_enc.ciphertext を Alice に送信 …
+
+    // 4. Alice が秘密鍵でカプセル化解除します。
+    let alice_shared = ml_kem_decapsulate(v, &alice.secret_key, &bob_enc.ciphertext)?;
+
+    // alice_shared == bob_shared
+    assert_eq(alice_shared.as_slice(), bob_shared.as_slice());
+    Ok(())
+}
+```
+
+### X25519 を用いた PQ ハイブリッド KEX {#pq-hybrid-kex-with-x25519}
+
+標準的な TLS 1.3 / QUIC パターンは次のとおりです。
+
+```verum
+mount core.security.ecc.x25519.{X25519};
+mount core.security.pq.ml_kem.{MlKemVariant, ml_kem_keygen, ml_kem_encapsulate};
+mount core.security.kdf.hkdf.{hkdf_sha256};
+
+// クライアントは古典共有と PQ 共有の両方を提示します。
+let ecdh_sk = X25519.generate_secret_key();
+let ecdh_pk = X25519.public_key(&ecdh_sk);
+let pq_kp   = ml_kem_keygen(MlKemVariant.MlKem768)?;
+
+// ワイヤ上で送信されるクライアントの `key_share` = ecdh_pk || pq_kp.public_key
+
+// サーバーが受信してカプセル化し、両方の共有を返送します。
+let ecdh_ss = X25519.diffie_hellman(&server_ecdh_sk, &ecdh_pk)?;
+let pq_enc  = ml_kem_encapsulate(MlKemVariant.MlKem768, &pq_kp.public_key)?;
+
+// 結合：「ハイブリッド」共有秘密は ecdh_ss || pq_ss で、その後 HKDF を適用します。
+let mut combined: List<Byte> = List.with_capacity(64);
+for b in ecdh_ss.as_slice() { combined.push(*b); }
+for b in pq_enc.shared_secret.as_slice() { combined.push(*b); }
+
+let mut session_key: List<Byte> = List.with_capacity(32);
+hkdf_sha256(b"x25519mlkem768", combined.as_slice(), b"session", 32, &mut session_key)?;
+```
+
+`core.net.tls` は、`X25519MLKEM768` がネゴシエートされたときにこのパターンを自動的に実行します。
+
+---
+
+## ML-DSA — `core.security.pq.ml_dsa` {#ml-dsa-core-security-pq-mldsa}
+
+### ML-DSA とは？ {#what-is-ml-dsa}
+
+電子署名スキームです。Alice が自分の秘密鍵でメッセージに署名し、彼女の公開鍵を保持する誰でもその署名を検証できます。ECDH/ML-KEM（二者間の共有秘密）とは異なり、署名は*公的検証可能性（public verifiability）*を持ちます。
+
+### パラメータセット {#parameter-sets-1}
+
+FIPS 204 §3.6：
+
+| バリアント | NIST カテゴリ | 安全性 | PK | SK | Sig | 用途 |
+|---|---|---|---|---|---|---|
+| ML-DSA-44 | カテゴリ 2 | ~128-bit | 1312 B | 2560 B | 2420 B | サイズ制約あり |
+| ML-DSA-65 | カテゴリ 3 | ~192-bit | 1952 B | 4032 B | 3309 B | **推奨デフォルト** |
+| ML-DSA-87 | カテゴリ 5 | ~256-bit | 2592 B | 4896 B | 4627 B | 高い安全余裕 |
+
+署名は古典的手法（ECDSA P-256 署名 = 64 バイト）よりもはるかに大きくなります。証明書チェーンは顕著な帯域幅コストとなり、これが現在パブリック PKI における主な導入の障壁となっています。
+
+### API {#api-1}
+
+```verum
+mount core.security.pq.ml_dsa.{
+    MlDsaVariant,       // MlDsa44 | MlDsa65 | MlDsa87
+    MlDsaKeyPair,
+    MlDsaSignature,
+    // 定数
+    ML_DSA_44_PK_LEN,   ML_DSA_44_SK_LEN,   ML_DSA_44_SIG_LEN,
+    ML_DSA_65_PK_LEN,   ML_DSA_65_SK_LEN,   ML_DSA_65_SIG_LEN,
+    ML_DSA_87_PK_LEN,   ML_DSA_87_SK_LEN,   ML_DSA_87_SIG_LEN,
+    // 操作
+    ml_dsa_keygen,
+    ml_dsa_sign,
+    ml_dsa_verify,
+};
+
+public type MlDsaKeyPair is {
+    variant: MlDsaVariant,
+    public_key: List<Byte>,
+    secret_key: List<Byte>,
+};
+
+public type MlDsaSignature is {
+    variant: MlDsaVariant,
+    bytes: List<Byte>,
+};
+
+pub fn ml_dsa_keygen(variant: MlDsaVariant) -> Result<MlDsaKeyPair, PqError>;
+pub fn ml_dsa_sign(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte])
+    -> Result<MlDsaSignature, PqError>;
+pub fn ml_dsa_verify(variant: MlDsaVariant, public_key: &[Byte],
+                     message: &[Byte], signature: &[Byte]) -> Result<Bool, PqError>;
+```
+
+`ml_dsa_verify` は `Result<Bool, PqError>` を返す点に注意してください。
+
+- `Ok(true)` — 署名は有効です。
+- `Ok(false)` — 署名は明確に無効です。
+- `Err(…)` — 不正な形式の入力（鍵長・署名長の誤り、バックエンドエラー）。
+
+### クイック例 {#quick-example}
+
+```verum
+mount core.security.pq.ml_dsa.{MlDsaVariant, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
+
+fn example() -> Result<(), Heap<Error>> {
+    let v = MlDsaVariant.MlDsa65;
+
+    // 署名者
+    let kp = ml_dsa_keygen(v)?;
+    let message = b"release binary sha256: ...";
+    let sig = ml_dsa_sign(v, &kp.secret_key, message)?;
+
+    // 検証者（別パーティ、すでに kp.public_key を保持している）
+    let ok = ml_dsa_verify(v, &kp.public_key, message, &sig.bytes)?;
+    assert_eq(ok, true);
+    Ok(())
+}
+```
+
+### ヘッジ付き署名 {#hedged-signing}
+
+FIPS 204 §6 は**決定論的（deterministic）**署名と**ヘッジ付き（hedged）**署名の両方を定義しています。Verum の `ml_dsa_sign` はヘッジ付き署名を使用します。各署名はランタイム CSPRNG から新しい乱数をサンプリングし、メッセージハッシュと結合します。これにより、両モードのセキュリティ特性を維持したまま、決定論的署名に対するフォールトインジェクション攻撃を防御します。
+
+---
+
+## SPHINCS+ — `core.security.pq.sphincs_plus` {#sphincs-core-security-pq-sphincsplus}
+
+### SPHINCS+ とは {#what-is-sphincs}
+
+*ステートレスなハッシュベース*の電子署名スキームです。安全性は基盤となるハッシュ関数の**衝突耐性 + 第 2 原像計算困難性**のみに依拠しており、それ以外のものには一切依存しません。代数的構造も、格子の仮定も、数論的難問も使用しません。
+
+これにより、SPHINCS+ は利用可能な中で最も保守的な PQ オプションとなっています。既知の量子アルゴリズム（Grover および Brassard のバリアント）でも攻撃計算量は汎用的な $O(2^{n/2})$ に抑えられ、これはすべてのハッシュベースプリミティブが直面する同じ下限です。格子暗号解読が予想以上に急速に進歩し ML-DSA が破られた場合でも、SPHINCS+ は同じ失敗モードを共有しないフォールバックとなります。
+
+### ML-DSA とのトレードオフ {#trade-offs-vs-ml-dsa}
+
+| 特性 | SPHINCS+ | ML-DSA |
+|---|---|---|
+| 公開鍵 | 32–64 B | 1.3–2.6 KB |
+| 秘密鍵 | 64–128 B | 2.5–4.9 KB |
+| 署名 | 7.8–49.9 KB | 2.4–4.6 KB |
+| 署名スループット | 低速（~3–100 ms） | 高速（~0.5–2 ms） |
+| 検証スループット | 高速（~30–200 µs） | 高速（~50–200 µs） |
+| 安全性仮定 | ハッシュの衝突耐性のみ | 格子（M-LWE / M-SIS） |
+
+ほとんどの本番デプロイでは、主要な署名として ML-DSA を使用し、ヘッジとして SPHINCS+ を使用します（たとえば、両方のスキームで相互署名する X.509 ハイブリッド証明書など）。アプリケーションはその結合を信頼でき、攻撃者は両方を破らなければなりません。
+
+### 12 個のパラメータセット {#twelve-parameter-sets}
+
+12 個の標準化されたパラメータセット（FIPS 205 §10.1 表 2）：
+
+* **ハッシュファミリー** — SHA-2 または SHAKE。
+* **セキュリティレベル** — 128 / 192 / 256 ビット PQ。
+* **バリアント** — `s`（小さい署名、署名は低速）または `f`（高速署名、大きい署名）。
+
+```verum
+public type SphincsPlusVariant is
+    | SlhDsaSha2_128s | SlhDsaSha2_128f
+    | SlhDsaSha2_192s | SlhDsaSha2_192f
+    | SlhDsaSha2_256s | SlhDsaSha2_256f
+    | SlhDsaShake_128s | SlhDsaShake_128f
+    | SlhDsaShake_192s | SlhDsaShake_192f
+    | SlhDsaShake_256s | SlhDsaShake_256f;
+```
+
+バリアントごとのサイズアクセサは ML-DSA と対称です。
+
+```verum
+implement SphincsPlusVariant {
+    public fn public_key_len(&self) -> Int;
+    public fn secret_key_len(&self) -> Int;
+    public fn signature_len(&self) -> Int;
+    public fn nist_category(&self) -> Int;     // 1, 3, または 5
+    public fn is_fast(&self) -> Bool;          // `f` バリアントなら true
+}
+```
+
+### API {#api-2}
+
+```verum
+mount core.security.pq.sphincs_plus.{
+    SphincsPlusVariant, SphincsPlusKeyPair, SphincsPlusSignature,
+    slh_dsa_keygen, slh_dsa_sign, slh_dsa_verify,
+};
+
+let kp = slh_dsa_keygen(SphincsPlusVariant.SlhDsaSha2_128s)?;
+let sig = slh_dsa_sign(kp.variant, &kp.secret_key, b"message")?;
+let ok = slh_dsa_verify(sig.variant, &kp.public_key, b"message", &sig.bytes)?;
+assert(ok);
+```
+
+### ヘッジ付き署名（デフォルト） {#hedged-signing-default}
+
+`slh_dsa_sign` はヘッジ付きです。署名ごとの乱数がランタイム CSPRNG から取得され、秘密鍵 + メッセージから導出された決定論的ナンスと XOR されます（FIPS 205 §10.2 厳密準拠）。ランタイム CSPRNG が失敗した場合、関数は決定論的署名にフォールバックします。署名は引き続き有効であり、失われるのはフォールトインジェクション耐性のみです。
+
+### どのバリアントをいつ選ぶべきか {#when-to-choose-which-variant}
+
+| シナリオ | 推奨 |
+|---|---|
+| オンチェーンの公開鍵予算が極めて小さい；1 回限りの署名 | `SlhDsaSha2_128s` |
+| 高スループットのログストリーミング向け高速署名 | `SlhDsaSha2_128f` |
+| 最上位の 256 ビット PQ 下限；1 回署名・多数検証 | `SlhDsaSha2_256s` |
+| オール SHAKE 暗号スタック | 対応する `SlhDsaShake_*` |
+
+---
+
+## セキュリティ上の考慮事項 {#security-considerations}
+
+### ML-KEM における暗黙的拒否 {#implicit-rejection-in-ml-kem}
+
+ML-KEM の `decapsulate` は、正しい長さの適切な形式の入力に対して、明確な「無効な暗号文」エラーを**決して**返しません。ゴミのような暗号文を送信した攻撃者は、決定論的な共有秘密（具体的には `Hash(sk, ct)`）を受け取りますが、sk なしではそれを予測できません。
+
+これが藤崎・岡本変換の重要な特性です。「誤った」共有秘密を下流で使用することで、カプセル化解除から遠く離れた場所で認証失敗が発生し、攻撃者に一切の情報を与えません。
+
+プロトコルは返された共有秘密をそのまま使用し続け、通常の AEAD 認証を失敗させなければなりません。「おかしいように見える」暗号文を早期に拒否する特別処理を**行わないでください**。それは情報を漏洩させます。
+
+### 鍵の保管 {#key-storage}
+
+- ML-KEM 秘密鍵は 1.6–3.2 KiB あり、32 バイトの ECDH スカラーのような単一の密な値ではありません。慎重に保管し、他の鍵と一部を入れ替えたりしないでください。
+- ML-DSA 秘密鍵は 2.5–4.9 KiB です。
+- 破棄（drop）時にメモリを消去してください。長期鍵にはハードウェアキーストアを優先してください。
+
+### サイドチャネル {#side-channels}
+
+- 両スキームはランタイム内で定数時間規律に従って実装されています。格子演算は秘密ビットで分岐しません。
+- 多項式乗算（ホットパス）には、本質的に定数時間実行である数論変換（NTT）を使用しています。
+- 秘密ビットでインデックス付けされるテーブルはゼロです。
+
+### 古典暗号とのハイブリッド — 推奨 {#hybrid-with-classical-recommended}
+
+どちらの PQ スキームも、RSA や ECC のような数十年にわたる暗号解読の精査を受けていません。コミュニティの合意（NIST、IETF、Chrome、Cloudflare など）は、当面の間は**ハイブリッド**をデプロイすることです。たとえ ML-KEM の破綻が発見されたとしても、古典的な X25519 レッグがハンドシェイクの安全性を保ちます。
+
+`core.net.tls` はデフォルトでハイブリッドをネゴシエートします。不要であることが明確にわかっている場合を除き、無効にしないでください。
+
+### 署名のリプレイ {#signature-replay}
+
+ML-DSA は誰がメッセージに署名したかの*否認防止*を提供しますが、リプレイ防止は提供**しません**。リプレイが懸念される場合は、署名対象メッセージに常に一意な識別子（ナンス、タイムスタンプ、シーケンス番号）を含めてください。
+
+---
+
+## パフォーマンス {#performance}
+
+### ML-KEM-768 {#ml-kem-768}
+
+| 操作 | リファレンスランタイム | アクセラレーション版 |
+|---|---|---|
+| keygen | ~50 µs | ~15 µs |
+| encapsulate | ~60 µs | ~18 µs |
+| decapsulate | ~70 µs | ~22 µs |
+
+実測時間で X25519 ECDH より約 5–20 倍低速ですが、それでもサブミリ秒です。
+
+### ML-DSA-65 {#ml-dsa-65}
+
+| 操作 | リファレンスランタイム | アクセラレーション版 |
+|---|---|---|
+| keygen | ~150 µs | ~50 µs |
+| sign（平均） | ~400 µs | ~120 µs |
+| verify | ~180 µs | ~55 µs |
+
+ヘッジ付き署名の棄却サンプリングループのため、署名のレイテンシには大きなばらつき（最大数 ms）があります。大量のメッセージ処理全体ではよく償却されます。
+
+---
+
+## テストベクター {#test-vectors}
+
+NIST ACVP テストベクターは両スキームを網羅的にカバーしています。Verum のランタイムはこれらと相互検証されます。
+
+- ML-KEM: [NIST KAT](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
+- ML-DSA: 同じ URL
+
+Verum の VCS 仕様スイート（`vcs/specs/L1-core/security/run/` 配下に計画中）は、ランタイム更新全体でのリグレッションテスト用に一連のベクターを固定しています。
+
+---
+
+## ファイル構成 {#file-layout}
+
+| ファイル | 役割 |
+|---|---|
+| `core/security/pq/ml_kem.vr`       | ML-KEM-512/768/1024 |
+| `core/security/pq/ml_dsa.vr`       | ML-DSA-44/65/87 |
+| `core/security/pq/sphincs_plus.vr` | SLH-DSA-{SHA2,SHAKE}-{128,192,256}{s,f} — 12 パラメータセット |
+| `core/security/pq/mod.vr`          | パブリック再エクスポート |
+
+## 関連モジュール {#related-modules}
+
+- [`core.security.ecc.x25519`](/ja/docs/stdlib/security/ecc) — PQ ハイブリッド KEX のために ML-KEM とペアで使用します。
+- [`core.security.kdf.hkdf`](/ja/docs/stdlib/security/kdf) — HKDF 経由でハイブリッド共有秘密を結合します。
+- [`core.net.tls`](/ja/docs/stdlib/net/tls/) — デフォルトで `X25519MLKEM768` をネゴシエートします。
+
+## 参考文献 {#references}
+
+- [NIST FIPS 203 — ML-KEM](https://doi.org/10.6028/NIST.FIPS.203)
+- [NIST FIPS 204 — ML-DSA](https://doi.org/10.6028/NIST.FIPS.204)
+- [NIST FIPS 205 — SLH-DSA](https://doi.org/10.6028/NIST.FIPS.205)
+- [IETF draft-ietf-tls-hybrid-design](https://datatracker.ietf.org/doc/draft-ietf-tls-hybrid-design/) — TLS ハイブリッド設計
+- [Cloudflare: The state of PQ in TLS](https://blog.cloudflare.com/pq-2024)
+- Bernstein, Lange, "Post-quantum cryptography" (2017), *Nature*

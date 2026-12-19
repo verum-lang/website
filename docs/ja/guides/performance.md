@@ -1,0 +1,281 @@
+---
+sidebar_position: 5
+title: パフォーマンス
+description: Verum のパフォーマンスを計測し、理解し、改善するためのガイド。
+locale: "ja"
+canonicalId: "guides/performance"
+canonicalSha256: "3c50b2d122ae2839"
+slug: "/ja/docs/guides/performance"
+---
+
+# パフォーマンス {#performance}
+
+Verum のコードは最初から高速（LLVM AOT、CBGR エスケープ解析）であり、的を絞った工夫によってさらなる高速化が可能です。このガイドでは、計測の方法と労力を注ぐべきポイントを解説します。
+
+## Verum の速度 {#the-speed-of-verum}
+
+初期状態で期待できる水準は次のとおりです。
+
+| ワークロード | 対 C 基準 |
+|---|---|
+| タイトな数値計算ループ | 1× — 同等 |
+| ポインタ多用構造 | 1× — 同等（ティア解析により CBGR チェックを除去） |
+| 非同期 / I/O バウンドなサーバー | Rust tokio と同等 |
+| 数学 / テンソル演算 | SIMD により 1× 以上 |
+| アロケータ負荷の高いワークロード | Mimalloc 級 |
+
+C との同等性はあらゆるワークロード種別における合格基準であり、1× を下回るベンチマークは公開目標として受け入れるのではなく、解消すべき不具合として扱います。プログラム全体最適化（フュージョン、仮想呼び出しの脱仮想化、境界チェック除去）によって C コンパイラ以上に多くの情報を見通せる領域では、C を上回る結果を目指しています。
+
+この範囲内でのばらつきは、お使いのコードで CBGR（ケイパビリティ付き世代参照）のエスケープ解析がどの程度参照を昇格できるかに連動します。
+
+## まず計測する {#measure-first}
+
+```bash
+verum bench                              # すべての @bench 関数を実行
+verum profile --cpu [file.vr]            # コンパイラの経過時間
+verum profile --memory [file.vr]         # コンパイラの参照ティアと静的コストモデル
+verum profile --compilation [file.vr]    # フェーズ別のコンパイル時間
+verum analyze --escape                   # 参照ティア昇格レポート
+verum analyze --refinement               # 篩型のカバレッジ
+verum build --timings                    # フェーズごとのビルド時間
+```
+
+ベンチマークは `Bencher` ヘルパーを使って記述します。
+
+```verum
+@bench
+fn bench_sort_10k(b: &mut Bencher) {
+    let data = generate_test_vec(10_000);
+    b.iter(|| data.clone().sorted());
+}
+```
+
+プロファイリングする前にマイクロ最適化を行わないでください。特に次の点を押さえておきましょう。
+
+- **CBGR のオーバーヘッドは多くの場合ゼロです**（`&checked T` へ昇格されます）。
+- **`optimize = "aggressive"` では LLVM が積極的にインライン展開します。**
+- **`Iterator.fold` は概して手書きのループと同等の速度になります。**
+
+## 効果の大きいトップ 5 の改善策 {#the-top-5-wins}
+
+### 1. リリースモードを有効にする {#1-turn-on-release-mode}
+
+```bash
+verum build --release
+```
+
+デフォルトのデバッグビルドは 2〜20 倍遅くなります。これが単一で最大の改善効果をもたらすため、計測は必ずリリースビルドで行ってください。
+
+### 2. リリースプロファイルで LTO を有効にする {#2-enable-lto-on-the-release-profile}
+
+```toml
+[profile.release]
+lto = "thin"           # あるいは、コンパイルコスト増を許容してさらに数％削るなら "full"
+codegen-units = 1      # 翻訳単位を減らし、より良好なインライン展開を得る
+```
+
+`thin` LTO は LTO なしの約 2 倍のコンパイル時間でメリットの大半を得られます。`full` LTO はコンパイル時間が 5〜10 倍になる代わりに数パーセントの追加改善をもたらします。
+
+### 3. ターゲット固有の CPU を指定する {#3-target-specific-cpu}
+
+```toml
+[build]
+target-cpu = "native"       # デプロイ先のマシン向けにビルドする場合
+# または特定の ISA ベースラインを指定する場合:
+target-cpu = "x86_64-v3"
+```
+
+`native` を指定すると、ターゲットが備える AVX2 / AVX-512 / BMI / FMA などの命令セットが解放されます。異種混在のハードウェアへ配布するリリースバイナリでは、ホットな関数に `@multiversion` を使ってください（後述）。
+
+### 4. CBGR ティア昇格 {#4-cbgr-tier-promotion}
+
+`verum analyze --escape` でホットな関数の昇格率が低い場合は、コンパイラがローカルスコープを証明できるように書き換えてください。エスケープの主な原因は次のとおりです。
+
+- スコープより長生きするレコードに参照を格納している（所有するには `Heap<T>`、共有するには `Shared<T>` を使用してください）。
+- 不透明な関数へ参照を渡している（コンパイラがその先で参照に何が起きるか見通せません）。
+- 引数がすべて所有値である関数から参照を返している（借用元となる対象が存在しません）。
+
+書き換え後に明示的に `&checked T` を要求すると、昇格が可能であったことをコンパイラが確認してくれます。
+
+### 5. 適切なデータ構造を選ぶ {#5-choose-the-right-data-structure}
+
+- **要素数 $n$ が小さい場合の線形探索**: ハッシュ計算のコストを償却できる規模になるまでは `List<T>` が `Set<T>` に勝ちます。経験則として 16 要素未満なら `List` を優先してください。
+- **順序付きイテレーション + ルックアップ**: `Map` より `BTreeMap` を使います。Rust と同じく $O(\log n)$ 対 $O(1)$ のトレードオフになります。
+- **プロデューサー / コンシューマー**: `Mutex<List<T>>` + `Condvar` より `channel`（MPSC）を優先してください。
+
+## 狙いを絞った最適化 {#targeted-optimisations}
+
+### `core.simd` による明示的な SIMD {#explicit-simd-via-core-simd}
+
+明示的な SIMD には既知のデプロイターゲットが必要です。プラットフォームの CPU 機能クエリには現在実行可能な実装がないため、`@cfg(target_has_feature("avx2"))` はターゲットが AVX2 をサポートしていることを確立できません。デプロイ先のターゲットが保証する命令のみを選択してください。
+
+詳細は [`simd`](/ja/docs/stdlib/simd) を参照してください。
+
+### `@multiversion` による実行時 CPU ディスパッチ {#runtime-cpu-dispatch-with-multiversion}
+
+```verum
+@multiversion
+fn hot_kernel(data: &[Float]) -> Float { ... }
+```
+
+:::caution{title="まだディスパッチされていません"}
+
+この属性は受理され、バリアントも記録されますが、コンパイラはまだそれらを出力しません。関数は単一の本体から 1 度だけコンパイルされ、CPUID ディスパッチは生成されません。現時点で実行されるのはその単一バージョンのみであるため、フォールバック実装単体で正しく動作するように記述してください。
+
+:::
+
+### `@inline(always)` と `@hot` / `@cold` {#inline-always-and-hot-cold}
+
+```verum
+@inline(always)
+fn bounds_check(xs: &[T], i: Int) { assert(i < xs.len()); }
+
+@hot
+fn ray_intersect(...) { ... }
+
+@cold
+fn handle_unlikely_error(e: Error) { ... }
+```
+
+控えめに使用してください — LLVM 自身のヒューリスティクスは非常に優秀です。これらはプロファイリングによって効果が確認された箇所に限定してください。
+
+### ループ展開とベクトル化のヒント {#loop-unrolling-and-vectorisation-hints}
+
+```verum
+@unroll(factor = 4)
+fn reduce_chunks(xs: &[Int]) -> Int {
+    let mut s = 0;
+    for x in xs { s += x; }
+    s
+}
+
+@vectorize(lanes = 8)
+fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
+    for i in 0..x.len() { y[i] += alpha * x[i]; }
+}
+```
+
+### プロファイルガイド最適化（PGO） {#profile-guided-optimisation}
+
+```bash
+verum build --release --pgo instrument   # 未実装 — 下の注記を参照
+./target/release/myprog typical_workload
+verum build --release --pgo optimize     # 未実装 — 下の注記を参照
+```
+
+:::warning{title="`--pgo` は存在しません"}
+`verum build --help` に `--pgo` は記載されていません。このコマンドが実際に持つ最適化オプションは `--release`、`--profile`、`--lto`、および `--emit-*` 系であり、プロファイルガイド最適化は上記の 2 パスフローのどちらのステップにも存在しません。かつてこの注記に並記されていた `--opt-level` も受け付けられず、`verum build --opt-level 3` は `error: unexpected argument '--opt-level' found` で終了します。
+:::
+
+2 パスビルドです。分岐の多いコードでは通常 10〜20% の向上が見込めます。
+
+## メモリ / 割り当て {#memory-allocation}
+
+### `Shared<T>` / `Heap<T>` を意図的に使う {#use-shared-heap-deliberately}
+
+`Heap.new` や `Shared.new` の呼び出しはすべてメモリ割り当てを伴います。短命なヒープ値を大量に生成するホットパスでは、次の選択肢を検討してください。
+
+1. **ローカルバッファ** を反復間で再利用する。
+2. **アリーナ**（`GenerationalArena<T>`）— 最初に 1 回だけ割り当て、$O(1)$ で一括解放する。
+
+### 引数では `List<T>` より `&[T]` を優先する {#prefer-t-over-list-in-parameters}
+
+`&List<T>` を受け取ると、呼び出し側が具体的な `List` を持っている必要が生じます。`&[T]` を受け取る方が汎用的であり、呼び出し側はスライス、配列、または `List` の部分範囲を渡せるようになります。
+
+### サイズが既知なら事前割り当てを行う {#pre-allocate-when-size-is-known}
+
+```verum
+let mut out = List.with_capacity(expected);
+for x in iter { out.push(transform(x)); }
+```
+
+対して、次の書き方もあります。
+
+```verum
+let out: List<_> = iter.map(transform).collect();   // size_hint() によって同様に適切なサイズを確保
+```
+
+イテレータが正確なサイズヒントを提供できる場合、後者の形式も同等になり得ます。両方をプロファイリングしてください。
+
+## 非同期パフォーマンス {#async-performance}
+
+### `Mutex` ガード内で `await` しない {#don-t-await-inside-a-mutex-guard}
+
+ロックを通じてすべての処理が直列化されてしまいます。代わりに、必要な作業データを集めてガードを解放してから `await` してください。
+
+```verum
+// 非推奨
+let mut guard = mu.lock().await;
+let data = guard.fetch_or_load().await;     // 他の呼び出し元をブロックする
+guard.commit(data);
+
+// 推奨
+let info;
+{
+    let mut g = mu.lock().await;
+    info = g.take_request_info();
+}
+let data = remote_fetch(info).await;
+{
+    let mut g = mu.lock().await;
+    g.commit(data);
+}
+```
+
+### CPU バウンドな処理には `spawn_blocking` を使う {#use-spawnblocking-for-cpu-bound-work}
+
+```verum
+let result = spawn_blocking(|| heavy_compute(data)).await;
+```
+
+スレッドプールのスレッドを予約するため、非同期エグゼキュータは他のタスクの処理を継続できます。
+
+### 適切なエグゼキュータを選ぶ {#pick-the-right-executor}
+
+デフォルトは `full` です。レイテンシに敏感なシングルスレッドのワークロード（ゲーム、GUI、組み込み）では `single_thread` を試してください。タスク起床ごとの同期オーバーヘッドが取り除かれます。
+
+## 検証パフォーマンス {#verification-performance}
+
+### SMT 証明をキャッシュする {#cache-smt-proofs}
+
+デフォルトで有効になっており、結果は証明義務の SMT-LIB フィンガープリントをキーとしてキャッシュされます。ビルドを跨いだキャッシュヒット率は通常約 85% です。確認コマンドは次のとおりです。
+
+```bash
+verum smt-stats
+```
+
+### 非有界な量化子を避ける {#avoid-unbounded-quantifiers}
+
+`forall x: Int. P(x)` はソルバにトリガー合成を強います。可能な限り `forall x in 0..n. P(x)` のように量化子を有界にしてください。
+
+### 共通の述語をリフレクト（reflect）する {#reflect-common-predicates}
+
+10 行の述語を 50 箇所の異なる篩型へインライン展開する代わりに、リフレクトされた関数へ抽出してください。ソルバが証明義務を跨いでその公理を再利用できるようになります。
+
+## コンパイル時間のパフォーマンス {#compile-time-performance}
+
+クリーンビルドで `verum build` が遅い場合は次のように設定します。
+
+```toml
+[profile.dev]
+codegen-units = 256      # 並列度を上げる
+lto = "off"
+incremental = true
+
+[profile.release]
+codegen-units = 16
+lto = "thin"
+```
+
+`verum build --timings` で時間の内訳を確認できます。典型的なホットスポットは次のとおりです。
+
+- ジェネリクスを多用するコードにおける Phase 4（意味解析 + CBGR）。
+- 多数の `@verify(formal)` 関数が大きな証明義務を持つ場合の Phase 3a / Phase 4 検証。
+- LTO が `full` の場合の Phase 7（AOT: VBC → LLVM）。
+
+## 関連項目 {#see-also}
+
+- **[intrinsics](/ja/docs/stdlib/intrinsics)** — 低レベルなパフォーマンスプリミティブ。
+- **[simd](/ja/docs/stdlib/simd)** — ポータブルなベクトル化。
+- **[トラブルシューティング](/ja/docs/guides/troubleshooting)** — パフォーマンスが極端に悪いときの対処法。
+- **[アーキテクチャ → ランタイムティア](/ja/docs/architecture/runtime-tiers)** — インタプリタ / AOT 実行モデル、CBGR 安全ティア、および 5 つのランタイムプロファイル。

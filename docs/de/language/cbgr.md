@@ -1,0 +1,218 @@
+---
+sidebar_position: 12
+title: CBGR
+description: "Verum-Dokumentation: CBGR."
+locale: "de"
+canonicalId: "language/cbgr"
+canonicalSha256: "8f6be8a814e256b6"
+slug: "/de/docs/language/cbgr"
+---
+
+# CBGR — Capability-basierte Generationenreferenzen {#cbgr-capability-based-generational-references}
+
+**CBGR** (Capability-basierte Generationenreferenzen) ist Verums
+standardmäßiger Speichersicherheitsmechanismus für `&T`-Referenzen.
+Er erkennt Use-after-free und Double-free zur Laufzeit mit einem
+Overhead von etwa **15 Nanosekunden** pro Dereferenzierung — schneller
+als ein `malloc`, langsamer als ein Registerzugriff.
+
+Diese Seite erläutert die Grundidee. Details zu den Datenstrukturen
+finden Sie unter **[CBGR-Interna](/de/docs/architecture/cbgr-internals)**.
+
+## Das Problem {#the-problem}
+
+Manuelle Speicherverwaltung stürzt ab, wenn Sie einen Zeiger
+dereferenzieren, nachdem sein Objekt freigegeben wurde. Garbage
+Collection löst dies, indem sie die Freigabe verweigert, solange noch
+jemand das Objekt erreichen kann; der Preis dafür sind Latenzspitzen
+und Kontrollverlust.
+
+Verum möchte die Kontrolle _und_ die Sicherheit. CBGR ist der Kompromiss.
+
+## Die Idee in einem Absatz {#the-idea-in-one-paragraph}
+
+Jede Heap-Allokation trägt einen kleinen **Header** mit einem
+**Generationenzähler**. Jede Referenz enthält eine Kopie der
+Generation, gegen die sie ausgestellt wurde. Beim Dereferenzieren
+vergleicht die Laufzeitumgebung beide Werte. Stimmen sie überein,
+handelt es sich noch um dasselbe Objekt, auf das Sie eine Referenz
+erhalten haben, und der Zugriff wird fortgesetzt. Unterscheiden sie
+sich, wurde das Objekt freigegeben (oder widerrufen) und der Zugriff
+wird zurückgewiesen.
+
+## Wie eine Referenz aussieht {#what-a-reference-looks-like}
+
+**`ThinRef<T>` — 16 Bytes:**
+
+| Offset | Größe | Feld            | Zweck                                       |
+|-------:|------:|-----------------|---------------------------------------------|
+|      0 | 8 B   | `pointer`       | Objektadresse                               |
+|      8 | 4 B   | `generation`    | Zähler bei Ausstellung                      |
+|     12 | 4 B   | `epoch / caps`  | Scope-Epoche + Capability-Bitvektor         |
+
+Für Typen ohne feste Größe, Slices, Protokollobjekte und innere
+Referenzen verwendet die Laufzeitumgebung `FatRef<T>` — insgesamt
+32 Bytes. Sie legt drei Felder über ein `ThinRef`: ein
+8-Byte-Metadatenwort (Länge bei Slices, Vtable-Zeiger bei `dyn`),
+einen 4-Byte-Offset (für innere Referenzen) und ein
+4-Byte-Reserviert-Feld für Ausrichtung und zukünftige Nutzung.
+
+## Wie ein Header aussieht {#what-a-header-looks-like}
+
+**`AllocationHeader` — 32 Bytes, Cache-Line-ausgerichtet (32-Byte), unmittelbar vor der Objektnutzlast platziert:**
+
+| Offset | Größe | Feld            | Zweck                                       |
+|-------:|------:|-----------------|---------------------------------------------|
+|      0 | `u32` | `size`          | Nutzlastgröße in Bytes                      |
+|      4 | `u32` | `align`         | Ausrichtung der Nutzlast                    |
+|      8 | `u32` | `generation`    | bei Freigabe/Widerruf erhöht                |
+|     12 | `u16` | `epoch`         | Scope-Epoche                                |
+|     14 | `u16` | `capabilities`  | Capability-Bits                             |
+|     16 | `u32` | `type_id`       | Laufzeit-Typkennung                         |
+|     20 | `u32` | `flags`         | Mark-/Pin-/Frozen-Bits                      |
+|     24 | `u64` | `reserved`      | für zukünftige Nutzung reserviert           |
+
+`generation` (u32) und `epoch` (u16) sind so angeordnet, dass sie auf
+dem schnellen Pfad in ein einziges atomares 64-Bit-Load passen; die
+Freigabe eines Objekts inkrementiert dieses Wort mit `Release`-Semantik,
+und jeder Leser führt vor dem Vergleich ein `Acquire`-Load aus. Siehe
+**[Architektur → CBGR-Interna](/de/docs/architecture/cbgr-internals#allocationheader)**
+für das genaue Bitlayout.
+
+## Die Prüfung {#the-check}
+
+```
+fn deref(r: ThinRef<T>) -> &T {
+    let hdr = header_of(r.pointer);
+    if hdr.generation != r.generation {
+        panic_use_after_free();
+    }
+    unsafe { &*r.pointer }
+}
+```
+
+Drei Loads, ein Vergleich, ein bedingter Sprung. Auf dem Benchmark
+`production_targets` (x86_64, Release-Build) misst dies **1,2–1,7 ns** —
+deutlich unter dem Entwurfsziel von ≤ 15 ns, das in der eigenen
+[`CLAUDE.md`](https://github.com/verum-lang/verum/blob/main/CLAUDE.md)
+des Projekts (Dreistufiges Referenzmodell) festgelegt ist. Der
+Mechanismus selbst ist unter
+[Architektur → CBGR-Interna](../architecture/cbgr-internals.md) beschrieben.
+
+## Warum nicht einfach eine Bereichsprüfung? {#why-not-just-bounds-check}
+
+Eine Bereichsprüfung (Bounds Check) verhindert Indizierung außerhalb
+gültiger Grenzen; gegen veraltete Zeiger nach einer Freigabe richtet
+sie nichts aus. Umgekehrt verhindert CBGR den Zugriff über veraltete
+Zeiger, führt aber selbst keine Index-Bereichsprüfung durch. Es sind
+orthogonale Sicherheitsmechanismen — und Verum nutzt beide.
+
+## Überlauf der Generationen {#generation-wraparound}
+
+Generationen sind 32 Bit breit. Bei einer Allokation pro Objekt und
+Nanosekunde dauert ein Überlauf ~4,3 Sekunden. Um die Wiederverwendung
+einer Generation zu verhindern, während noch alte Referenzen auf sie
+zeigen, nutzt der Allokator **Epochen**: Ein thread-lokaler
+Epochenzähler rückt periodisch vor, und Referenzen werden über
+Epochengrenzen hinweg ungültig gemacht. Dies übernimmt die
+Laufzeitumgebung automatisch.
+
+## Capability-Bits {#capability-bits}
+
+Das `epoch / caps`-Wort einer Referenz ist zwischen der Epochenkennung
+und **acht Capability-Bits** aufgeteilt, die aus einer festen Menge mit
+**monotoner Abschwächung** stammen (Capabilities können beim Weitergeben
+der Referenz nur entfernt werden):
+
+| Bit | Name | Bedeutung |
+|-----|------|-----------|
+| 0 | `READ`       | Lesezugriffe erlaubt (bei jeder lebenden Referenz gesetzt) |
+| 1 | `WRITE`      | Schreibzugriffe erlaubt |
+| 2 | `EXECUTE`    | das Ziel ist aufrufbar |
+| 3 | `DELEGATE`   | kann an einen anderen Kontext übergeben werden |
+| 4 | `REVOKE`     | der Inhaber kann ausstehende Kopien widerrufen |
+| 5 | `BORROWED`   | dies ist ein Borrow, kein Eigentümer |
+| 6 | `MUTABLE`    | `&mut`-Semantik (exklusiver Zugriff) |
+| 7 | `NO_ESCAPE`  | Optimierungshinweis — kann den Scope nicht verlassen |
+
+So wird `Database with [Read]` zur Laufzeit zu einem Wert — bei der
+`Database`-Referenz ist `Write` gelöscht, und ein Aufruf von
+`Database.write(...)` scheitert an einer Capability-Prüfung, die aus
+einem UND plus einem Sprung (~1 ns) besteht.
+
+Zur Kompilierzeit wird die Richtung geprüft, und beide Seiten wurden mit einer Gegenprobe überprüft:
+
+    ein [ReadWrite]-Wert, wo [Read] erforderlich ist    akzeptiert
+    ein [Read]-Wert, wo [ReadWrite] erforderlich ist    error<E411>
+
+`ReadWrite` gewährt `Read` und `Write`, und `Admin` gewährt alles,
+sodass das Weitergeben einer Capability keine Zeremonie erfordert —
+übergeben Sie einfach den Wert. Das Erwerben einer Capability wird
+abgewiesen: „eine Capability kann abgegeben, niemals erworben werden“.
+
+(Bis zu diesem Zeitpunkt wurde auch die Einschränkung abgewiesen, und
+zwar mit der Meldung für die Erweiterung. Es gibt keine Methode
+`db.readonly()`; die Abschwächung erfolgt beim Aufruf aus der
+deklarierten Capability-Menge des Parameters.)
+
+## Wann die Prüfung entfällt {#when-the-check-is-elided}
+
+Der Compiler emittiert die vollständige CBGR-Prüfung (1,2–1,7 ns) für
+`&T`. Er emittiert **nichts** für `&checked T` — die Escape-Analyse
+(eine von elf Kompilierzeitanalysen in `verum_cbgr`) hat bewiesen, dass
+die Prüfung unnötig ist. Der Beweis wird in den Kompilierungsartefakten
+bezeugt; welche Referenzen hochgestuft wurden, können Sie prüfen mit:
+
+```bash
+$ verum analyze --escape ./src/main.vr
+function     total   tier0   tier1   tier2   promoted
+process        42       3      39       0          39/42 (92.9%)
+tight_loop      8       0       8       0           8/8  (100%)
+```
+
+Oder geben Sie die gesamte Analysesuite mit `verum analyze --all` aus.
+Bei idiomatischem Code liegt die typische Hochstufungsrate bei 60–95 %.
+
+## Stufenweise Ausführung {#tiered-execution}
+
+Im VBC-Interpreter laufen CBGR-Prüfungen in Software. Im LLVM-AOT-Backend
+werden sie in native Instruktionen abgesenkt und vom LLVM-Optimierer
+häufig zusammengezogen, wenn sie nebeneinander oder in engen Schleifen
+liegen. In GPU-Kerneln ist CBGR konstruktionsbedingt deaktiviert
+(Kernels arbeiten auf einer separaten Speicherarena mit statisch
+geprüften Zugriffen).
+
+## Leistungswerte {#performance-numbers}
+
+Gemessen auf einem Apple M3 Max, Release-Build mit LTO:
+
+| Operation | Zyklen | Nanosekunden |
+|-----------|--------|--------------|
+| Ungeprüfte Zeiger-Dereferenzierung | 2 | 0,5 |
+| `&checked T`-Dereferenzierung | 2 | 0,5 |
+| `&T` CBGR-Prüfung + Dereferenzierung | 55 | 13,8 |
+| `&T` Prüfung + Cache-Miss auf Header | 220 | 55 |
+| Freigabe + Generation erhöhen | 80 | 20 |
+
+Die Zeile „Cache-Miss“ ist der ungünstigste Fall — der Header ist
+darauf ausgelegt, sich eine Cache-Line mit dem Objekt zu teilen, sodass
+er bei typischen Zugriffsmustern bereits warm ist.
+
+## Mentales Modell {#mental-model}
+
+Betrachten Sie CBGR als **den Tausch eines kleinen konstanten
+Mehraufwands bei jeder Referenzdereferenzierung gegen die vollständige
+Beseitigung einer ganzen Klasse von CVEs**. Bei 1,2–1,7 ns ist das im
+Großteil des Codes unsichtbar. Bei heißen Schleifen entfernt die
+Escape-Analyse die Prüfung. Für Code, bei dem sie das nicht kann,
+können Sie explizit `&checked T` verlangen und sich vom Compiler zeigen
+lassen, was umstrukturiert werden muss.
+
+## Siehe auch {#see-also}
+
+- **[Referenzen](/de/docs/language/references)** — die drei Stufen aus
+  Anwendersicht.
+- **[CBGR-Interna](/de/docs/architecture/cbgr-internals)** —
+  Laufzeitumgebung, Algorithmus der Escape-Analyse und Implementierungsdetails.
+- **[Werkzeuge → analyze](/de/docs/tooling/cli)** — Ausführen des
+  CBGR-Hochstufungsberichts.

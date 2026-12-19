@@ -1,0 +1,306 @@
+---
+sidebar_position: 11
+title: Протоколи
+description: Створіть невеликий фреймворк Serialize/Deserialize й опануйте систему інтерфейсів Verum на практиці.
+locale: "uk"
+canonicalId: "tutorials/protocols"
+canonicalSha256: "2fff92f176e5a3b9"
+slug: "/uk/docs/tutorials/protocols"
+---
+
+# Посібник: Протоколи {#tutorial-protocols}
+
+Протоколи — це інтерфейси у Verum, еквівалент трейтів у Rust або класів типів у Haskell. У цьому посібнику ми з нуля створимо **невеликий фреймворк серіалізації**: визначимо протокол, реалізуємо його для базових типів, виведемо для користувацьких типів і побачимо, як поєднуються узагальнення та обмеження протоколів.
+
+**Час: 45 хвилин.**
+
+**Передумови:** узагальнення (з [огляду мови](/uk/docs/getting-started/tour)), базове зіставлення зі зразком.
+
+## Крок 1 — Визначте протокол {#step-1-define-the-protocol}
+
+```verum
+// src/serialize.vr
+pub type Serialize is protocol {
+    fn write(&self, out: &mut SerializeBuf);
+}
+
+pub type SerializeBuf is { bytes: List<Byte> };
+
+implement SerializeBuf {
+    pub fn new() -> Self {
+        Self { bytes: List.new() }
+    }
+
+    pub fn push_byte(&mut self, b: Byte) {
+        self.bytes.push(b);
+    }
+
+    pub fn push_bytes(&mut self, b: &[Byte]) {
+        self.bytes.extend(b);
+    }
+
+    pub fn into_bytes(self) -> List<Byte> {
+        self.bytes
+    }
+}
+```
+
+Єдине завдання реалізації `Serialize` — записати свої байти в буфер. API буфера є конкретним (без узагальнення щодо виводу) для простоти; справжній фреймворк використовував би протокол `Write`. Ми до цього дійдемо.
+
+## Крок 2 — Реалізуйте для примітивів {#step-2-implement-for-primitives}
+
+```verum
+// src/impls.vr
+mount .self.serialize.*;
+
+implement Serialize for Int {
+    fn write(&self, out: &mut SerializeBuf) {
+        let bytes = self.to_le_bytes();       // little-endian, 8 байтів
+        out.push_bytes(&bytes);
+    }
+}
+
+implement Serialize for Bool {
+    fn write(&self, out: &mut SerializeBuf) {
+        out.push_byte(if *self { 1 } else { 0 });
+    }
+}
+
+implement Serialize for Text {
+    fn write(&self, out: &mut SerializeBuf) {
+        let bytes = self.as_bytes();
+        let len = bytes.len();
+        (len as Int).write(out);              // префікс довжини
+        out.push_bytes(bytes);
+    }
+}
+```
+
+Кожна реалізація — це рецепт. Зверніть увагу на рекурсію в `Text`: `(len as Int).write(out)` викликає реалізацію для `Int`.
+
+## Крок 3 — Реалізуйте для кортежу {#step-3-implement-for-a-tuple}
+
+Протоколи компонуються з узагальненнями:
+
+```verum
+implement<A: Serialize, B: Serialize> Serialize for (A, B) {
+    fn write(&self, out: &mut SerializeBuf) {
+        self.0.write(out);
+        self.1.write(out);
+    }
+}
+```
+
+Тепер `(42, "hello")`, `(true, false)` і будь-яка пара, компоненти якої самі реалізують `Serialize`, працюють автоматично.
+
+## Крок 4 — Використайте протокол {#step-4-use-the-protocol}
+
+```verum
+// src/main.vr
+mount .self.serialize.*;
+mount .self.impls.*;
+
+fn main() {
+    let mut out = SerializeBuf.new();
+    42.write(&mut out);
+    "hello".write(&mut out);
+    (true, 100).write(&mut out);
+
+    let bytes = out.into_bytes();
+    print(f"wrote {bytes.len()} bytes: {bytes:?}");
+}
+```
+
+```bash
+$ verum run
+wrote 26 bytes: [42, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 104, 101, 108, 108, 111, 1, 100, 0, 0, 0, 0, 0, 0, 0]
+```
+
+## Крок 5 — Реалізуйте для `List<T>` {#step-5-implement-for-list}
+
+```verum
+implement<T: Serialize> Serialize for List<T> {
+    fn write(&self, out: &mut SerializeBuf) {
+        (self.len() as Int).write(out);        // префікс довжини
+        for item in self.iter() {
+            item.write(out);
+        }
+    }
+}
+```
+
+Після цього `List<Int>`, `List<Text>` і `List<(Bool, Int)>` усі серіалізуються — компілятор будує потрібний ланцюжок реалізацій.
+
+## Крок 6 — Виведіть для користувацьких типів {#step-6-derive-for-user-types}
+
+Писати `Serialize` для кожного запису було б утомливо. Використовуйте `@derive(Serialize)`, щоб компілятор згенерував реалізацію:
+
+```verum
+@derive(Serialize)
+type User is {
+    id:    Int,
+    name:  Text,
+    admin: Bool,
+};
+
+fn main() {
+    let u = User { id: 42, name: "Alice", admin: true };
+    let mut out = SerializeBuf.new();
+    u.write(&mut out);
+    print(f"{out.into_bytes().len()} bytes");
+}
+```
+
+`@derive(Serialize)` синтезує очевидну реалізацію: записати кожне поле в порядку оголошення. Для варіантів виведення також записує байт-тег дискримінанта.
+
+Дивіться [cookbook/write-a-derive](/uk/docs/cookbook/write-a-derive), щоб дізнатися, як написати власний макрос виведення — це той самий механізм.
+
+## Крок 7 — Додайте другий протокол (`Deserialize`) {#step-7-add-a-second-protocol-deserialize}
+
+```verum
+pub type Deserialize is protocol {
+    fn read(input: &mut DeserializeBuf) -> Result<Self, DeserializeError>;
+}
+
+pub type DeserializeBuf is {
+    bytes: List<Byte>,
+    pos:   Int,
+};
+
+implement DeserializeBuf {
+    pub fn new(bytes: List<Byte>) -> Self {
+        Self { bytes, pos: 0 }
+    }
+
+    pub fn read_byte(&mut self) -> Result<Byte, DeserializeError> {
+        if self.pos >= self.bytes.len() {
+            return Result.Err(DeserializeError.Eof);
+        }
+        let b = self.bytes[self.pos];
+        self.pos += 1;
+        Result.Ok(b)
+    }
+
+    pub fn read_bytes(&mut self, n: Int) -> Result<&[Byte], DeserializeError> {
+        if self.pos + n > self.bytes.len() {
+            return Result.Err(DeserializeError.Eof);
+        }
+        let slice = &self.bytes[self.pos..self.pos + n];
+        self.pos += n;
+        Result.Ok(slice)
+    }
+}
+
+type DeserializeError is Eof | InvalidData(Text);
+```
+
+І зворотне перетворення (round-trip):
+
+```verum
+implement Deserialize for Int {
+    fn read(input: &mut DeserializeBuf) -> Result<Self, DeserializeError> {
+        let bytes = input.read_bytes(8)?;
+        Result.Ok(Int.from_le_bytes(bytes.try_into().unwrap()))
+    }
+}
+```
+
+## Крок 8 — Розширення протоколів (`extends`) {#step-8-protocol-extension-extends}
+
+Об'єднуйте протоколи за допомогою `extends`:
+
+```verum
+pub type Serde is protocol extends Serialize + Deserialize {
+    // Будь-який тип, що реалізує і Serialize, і Deserialize,
+    // автоматично реалізує Serde.
+}
+
+fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
+    let mut out = SerializeBuf.new();
+    value.write(&mut out);
+    let mut input = DeserializeBuf.new(out.into_bytes());
+    T.read(&mut input)
+}
+```
+
+`Serde` — це **маркерний протокол**: він не додає жодних методів, але будь-який тип, що реалізує як `Serialize`, так і `Deserialize`, отримує його безкоштовно. Зручно, коли на межі інтерфейсу потрібно вимагати повне оборотне перетворення.
+
+## Крок 9 — Асоційовані типи {#step-9-associated-types}
+
+Для протоколу, що породжує певний тип:
+
+```verum
+pub type Parser is protocol {
+    type Output;
+    fn parse(&self, input: &Text) -> Result<Self.Output, ParseError>;
+}
+
+type IntParser is ();
+
+implement Parser for IntParser {
+    type Output = Int;
+    fn parse(&self, input: &Text) -> Result<Int, ParseError> {
+        input.trim().parse_int().ok_or(ParseError.InvalidInt)
+    }
+}
+```
+
+`Self.Output` у сигнатурі посилається на тип, обраний реалізатором. Виклик `IntParser.parse("42")` дає вам `Result<Int, ParseError>` — система типів поширює цей вибір.
+
+## Крок 10 — Узагальнені асоційовані типи (GAT) {#step-10-generic-associated-types-gats}
+
+Асоційований тип сам може приймати параметри, тож реалізатор надає *конструктор* типу, а не один конкретний тип:
+
+```verum
+public type Wrapper is protocol {
+    type Wrapped<T>;
+    fn wrap<T>(&self, x: T) -> Self.Wrapped<T>;
+};
+```
+
+Реалізація повинна зв'язати його з тією самою кількістю параметрів: `type Wrapped<T> = List<T>;`, а не `type Wrapped = List<Int>;`.
+
+GAT — це інструмент для абстракцій вищих родів. Зауважте, що час життя тут **не є** параметром: `type Iter<'a>` розбирається синтаксично, але анотації часу життя відкидаються перевіряльником, тож такий запис оголошує асоційований тип взагалі без параметрів. Дивіться [language/protocols](/uk/docs/language/protocols#generic-associated-types-gats).
+
+## Крок 11 — Спеціалізація {#step-11-specialisation}
+
+Для типів, де вужча реалізація працює швидше, використовуйте `@specialize`:
+
+```verum
+@specialize
+implement Serialize for List<Byte> {
+    fn write(&self, out: &mut SerializeBuf) {
+        (self.len() as Int).write(out);
+        out.push_bytes(self.as_slice());    // один memcpy, без виклику на кожен елемент
+    }
+}
+```
+
+Узагальнена реалізація `implement<T: Serialize> for List<T>` і далі працює для `List<Int>` чи `List<Text>`; компілятор використовує спеціалізовану версію лише для `List<Byte>`.
+
+## Що ви побудували {#what-you-built}
+
+Мінімальний, але справжній фреймворк серіалізації:
+
+- Протоколи `Serialize` / `Deserialize`.
+- Реалізації для примітивів, кортежів, `List<T>`.
+- `@derive(Serialize)` для користувацьких типів.
+- `Serde` як маркерний протокол, що розширює обидва.
+- Асоційовані типи (`Parser.Output`).
+- Спеціалізація для `List<Byte>`.
+
+І попутно ви побачили:
+
+- Визначення та реалізації протоколів.
+- Узагальнені параметри, обмежені протоколами.
+- Розширення протоколів через `extends`.
+- Рекурсивні виклики протоколів (`Text` викликає реалізацію `Int`).
+- Механізм виведення через `@derive(...)`.
+
+## Що почитати далі {#what-to-read-next}
+
+- **[language/protocols](/uk/docs/language/protocols)** — GAT, негативні обмеження, спеціалізація, узгодженість.
+- **[language/generics](/uk/docs/language/generics)** — параметри типів, обмеження, HKT.
+- **[cookbook/write-a-derive](/uk/docs/cookbook/write-a-derive)** — як написати власний макрос `@derive(...)`.
+- **[language/metaprogramming](/uk/docs/language/meta/overview)** — основа виведення на `meta fn` / `quote`.
+- **[`stdlib/base`](/uk/docs/stdlib/base)** — протоколи, які постачаються стандартною бібліотекою (`Eq`, `Ord`, `Hash`, `Clone`, `Display`, `Debug`, `Default` тощо).

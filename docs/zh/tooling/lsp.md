@@ -1,0 +1,301 @@
+---
+sidebar_position: 4
+title: LSP
+description: Language Server Protocol 3.17 — 诊断、补全、悬停、精化反例、CBGR 提示。
+locale: "zh"
+canonicalId: "tooling/lsp"
+canonicalSha256: "83117b40840960ca"
+slug: "/zh/docs/tooling/lsp"
+---
+
+# 语言服务器 {#language-server}
+
+`verum lsp` 通过 stdin/stdout 运行 **Language Server Protocol 3.17** 服务器。所有主流编辑器均可连接。该服务器与 [Studio](/zh/docs/tooling/studio) 及 REPL 共用同一套索引基础设施。
+
+## 功能特性 {#features}
+
+### 诊断 {#diagnostics}
+
+打开的文档会基于捕获的项目源码代际（generation）进行解析和类型检查。该服务与编译器共用模块候选解析、导出可见性、导入解析以及声明准备机制。因此，项目类型、函数、别名和重导出（re-export）均从同一份源码注册表向诊断、导入名称补全、悬停信息以及定义跳转提供数据。
+
+以 `#!` 开头的源文件（包括带有 UTF-8 BOM 的文件）会作为脚本进行分析。其顶层语句使用编译器的脚本作用域，且诊断保留原始源码位置。不带脚本头的文件默认使用模块语法。客户端可以显式地以 `languageId: "verum-script"` 打开条目以允许顶层语句，或使用 `"verum"` 以保留源声明。该模式归属于对应文档，参与项目修订版计算，并在增量编辑中保持不变。它不会授权在被导入文件中使用脚本语法。如需切换模式，请关闭文档并用对应的语言 ID 重新打开。Studio 在其执行选项中公开了这一共享策略。
+
+`Verum.toml` 或 `verum.toml` 清单提供 cog 名称和本地路径依赖，并在存在 `src/` 目录时选择其作为源码根目录。若无清单文件，则将工作区目录作为源码根目录。打开的缓冲区会覆盖捕获的磁盘内容。有效依赖内容发生变化时，会重新检查已打开的使用方（consumer），包括文档版本号尚未改变的使用方。打开或关闭未修改的已保存源文件会复用其他文档的分析结果。关闭源码布局中经过编辑的依赖会恢复其磁盘内容，并在内容不同时使使用方失效。关闭从未保存的文件会从当前代际中移除其声明。复用机制基于检查器实际读取的模块数据，包括失败的查找与别名。无关编辑可以保留已完成的检查结果，同时推进其项目代际回执。重导出、被观测声明的变更以及新近可解析的导入会使该复用失效；目录扫描会保守地依赖于完整目录。文件监视器通知与分析请求同样会检测发生变更的磁盘源码和清单。
+
+位于项目内但不在其配置源码根目录中的已打开条目同样参与分析。它们相对于项目的模块归属与精确缓冲区字节会进入同一源码代际；服务无需先保存它们或搜索额外目录。这些条目在打开期间持续参与分析。导入、类型与导航使用与常规项目源码相同的注册表。若两个源文件声称属于同一模块，则会因歧义而被拒绝；任一文件都不会覆盖另一个。显式脚本模式不会绕过此规则，也不允许某条目替换已安装的库模块。配置项目命名空间时，模块归属权同样会得到保留。具有相同后缀的本地模块与依赖模块保持各自独立的身份；存在歧义的相对请求必须进行限定，而不能按注册顺序随意选取其一。
+
+每次发布的诊断集合都包含其文档版本号；快照请求还会返回一个项目代际哈希，该哈希由有效源码、项目配置与库身份共同派生。文档版本号与重新打开的实例化标识（reopen incarnation）作为独立的发布守卫保持分离。过时的诊断代际无法替换当前结果。`verum/getProfile` 会在 `compilationMetrics.projectChecks` 中报告已完成的项目检查次数，从而使未变更文档的复用变得可观测。位置使用 LSP UTF-16 列坐标，包括非 BMP 字符与 CRLF 行尾。若无工作区根目录，分析将保持在模块本地范围内。
+
+发行版 CLI 会向该服务提供其内置的标准库类型元数据。库导入使用编译器的模块导出投影与类型检查器，涵盖声明归属、公共可见性、常量与静态值。快照包含 `library_metadata.sha256`；该产物身份也参与项目代际哈希的计算。没有源码文本的库符号会提供类型信息，而不会凭空构造导航位置。
+
+独立宿主可以提供匹配的发行版 `.core_metadata` 产物。若未提供，则 `analysis_scope` 会报告仅含内置符号的分析范围。通过注册表安装的二进制 cog 不会被编辑器服务加载。仅基于源码的覆盖协议（blanket protocol）注入仍属于编译器的职责。空的诊断列表仅覆盖已打开的模块体和可用的依赖声明，而不覆盖所有依赖体或整个项目的契约。请使用 CLI 项目检查器进行构建验收。可选的磁盘 lint 仅在已保存源码与缓冲区一致时运行；光标处精化验证则是一个独立请求。
+
+诊断范围归属于产生它们的文件和源码修订版。在导入依赖时发现的错误会发布到该依赖上，包括已关闭的文件；诊断拉取响应会将其作为相关文档报告一并返回。文档快照会在 `dependency_diagnostics` 中单独暴露这些错误（附带源 URI 和 SHA-256），与当前缓冲区的诊断区分开。Unicode 列采用 LSP UTF-16 坐标。
+
+`verum/documentSnapshot` 与 `verum/projectSnapshot` 请求会向 Studio、VS Code 的架构视图以及经过审查的代理工具公开这些相同的声明、已解析绑定、源码哈希、项目修订版和捕获问题。源码捕获受限于最多 4,096 个文件、单文件 512 KiB 以及总计 64 MiB；超出任意限制时会报告分析不可用，而不会保留旧代际的结果。可通过启动时的 `initializationOptions.libraryRoots` 映射（从 cog 名称映射到绝对源码根目录）显式提供源码库目录。自定义构建特性选择、文件相对挂载以及二进制归档加载仍属于编译器构建职责。
+
+### 代码导航 {#code-navigation}
+
+- **跳转到定义 / 声明 / 类型定义 / 实现。**
+- **查找引用** —— 包括协议方法派发。对于通过 `mount` 引入的函数，服务器会跨已打开文件追踪该声明，包括通过导入别名进行的调用。同名的局部绑定属于不同的声明。
+- **文档符号** —— 顶层项的可折叠树状结构。
+- **工作区符号** —— 跨 cog 的模糊搜索。
+- **调用层次结构** —— 谁调用了该函数，以及它调用了谁。
+- **类型层次结构** —— 谁实现了该协议，谁扩展了该协议。
+
+### 编辑辅助 {#editing}
+
+- **自动补全** —— 上下文感知、`.` 后的协议方法、`match` 中的模式补全、`mount` 后的模块项补全。具有有限允许值集合的属性参数会发出 LSP 选择片段：输入 `@inline(` 会内联提供 `always | never | hint | release`；`@repr(` 提供 `C | packed | transparent | cache_optimal`；`@optimize(` 提供 `none | size | speed | balanced`；`@device(` 提供 `cpu | gpu`。
+- **签名帮助** —— 输入函数调用时实时提供参数提示。
+- **悬停提示** —— 完整类型、精化、契约、属性、文档注释以及计算出的**有效**属性（例如“已提升为 `&checked`”）。
+- **内嵌提示（Inlay hints）**：
+  - `let` 绑定的推导类型。
+  - CBGR（基于能力与代际的引用）层级（提升后显示 `&T` → `&checked T`）。
+  - 能力位（`Database with [Read]`）。
+  - `using [...]` 上下文子句（当隐式存在时）。
+  - 精化谓词（当被推导得出时）。
+- **重命名** —— 具备符号感知能力，遵循可见性规则。对于通过 `mount` 引入的函数，请在重命名声明前先打开导入它的文件。如果项目图谱识别出存在已关闭的导入方，服务器会拒绝该重命名以避免产生不完整的编辑。它同样会拒绝存在歧义的编辑以及会覆盖局部导入别名的修改。
+- **代码操作（Code actions）**：
+  - 自动导入。
+  - 派生缺失的协议方法。
+  - 添加 `@verify(...)` 注解。
+  - 拆分 / 合并 `match` 分支。
+  - 在证明成功处提升为 `&checked`。
+  - 将 `if let` 转换为 `match`。
+  - 内联展开宏。
+  - “提取函数”，并自动传播 `using [...]`。
+
+### 格式化 {#formatting}
+
+- 通过 `verum fmt` 实现**整文件与选区格式化**。
+- 可通过 `.verumfmt.toml` 配置：
+
+```toml
+# .verumfmt.toml
+[formatter]
+indent            = 4                # 2 | 4 | "tab"
+max_line_length   = 100
+trailing_comma    = "always"         # never | smart | always
+align_refinements = true             # 对齐 { self... } 谓词
+align_where       = true
+space_around_arrow = true
+```
+
+### 重构 {#refactoring}
+
+- **提取函数 / 变量。**
+- **内联函数 / 变量。**
+- **转换精化形式** —— 内联 ↔ 类型级 ↔ 裸 `requires` 子句。
+- **提升 / 下沉** —— 在代码块结构中向上或向下移动绑定。
+- **去糖** —— `if let Some(x) = … else { return }` ↔ `let Some(x) = … else { return };` ↔ `let x = …?;`。
+
+### 语义高亮 {#semantic-tokens}
+
+基于静态分析的细粒度语法高亮：
+
+- 区分**未使用** / 被修改 / 已移动的变量。
+- 为**携带能力的引用**着以不同颜色。
+- 指示**已验证**与未验证的代码路径。
+- 为**纯**函数与**带有副作用**的函数使用不同色调。
+
+## 配置 {#configuration}
+
+服务器会响应客户端通过 `initializationOptions`（启动时）**以及** `workspace/didChangeConfiguration`（实时生效，无需重启）发送的每一个配置项。VS Code 扩展将这些键直接连接到 `verum.lsp.*` / `verum.cbgr.*` / `verum.verification.*` 设置 —— 编辑 `settings.json` 后服务器会即时应用更改。
+
+### `initializationOptions` 键 {#initializationoptions-keys}
+
+| 键 | 类型 | 默认值 | 用途 |
+|-----|------|---------|---------|
+| `enableRefinementValidation` | bool | `true` | 精化诊断总开关。 |
+| `validationMode` | `"quick"` \| `"thorough"` \| `"complete"` | `"quick"` | 单次调用超时上限：100 ms、1 s 或配置的 `smtTimeout`。 |
+| `showCounterexamples` | bool | `true` | 在诊断中包含具体反例。 |
+| `maxCounterexampleTraces` | int | `5` | 反例中执行轨迹步数的上限。 |
+| `smtSolver` | `"auto"` \| `"z3"` \| `"cvc5"` | `"auto"` | 光标验证在 `auto`/`z3` 下使用 Z3；CVC5 在该工作线程中会返回不确定结果。 |
+| `smtTimeout` | int (ms) | `50` | 单次查询 SMT 超时时间。 |
+| `cacheValidationResults` | bool | `true` | 缓存 SMT 查询结果，使未变更的精化无需重新运行。 |
+| `cacheTtlSeconds` | int | `300` | 缓存条目生存时间（TTL）。 |
+| `cacheMaxEntries` | int | `1000` | 缓存容量。缩容时会淘汰最旧的条目。 |
+| `cbgrEnableProfiling` | bool | `false` | 开启 CBGR 运行时性能分析插桩。 |
+| `cbgrShowOptimizationHints` | bool | `false` | 可选开启的 CBGR 内嵌提示（`0ns` / `~1.5ns` 徽章）。 |
+| `verificationShowCostWarnings` | bool | `true` | 当函数验证耗时过长时发布诊断警告。 |
+| `verificationSlowThresholdMs` | int | `5000` | 函数被判定为“慢”的耗时阈值。 |
+
+服务器会在 `initialize` 时应用一次这些键，并在每次收到 `workspace/didChangeConfiguration` 时重新应用。缓存会就地执行 `resize` —— 新容量允许范围内的热缓存条目将被保留。
+
+### 编辑器侧覆盖配置（VS Code） {#editor-side-overrides-vs-code}
+
+```json
+{
+  "verum.lsp.serverPath": "verum",
+  "verum.lsp.enableRefinementValidation": true,
+  "verum.lsp.validationMode": "quick",
+  "verum.lsp.showCounterexamples": true,
+  "verum.lsp.maxCounterexampleTraces": 5,
+  "verum.lsp.smtSolver": "auto",
+  "verum.lsp.smtTimeout": 50,
+  "verum.lsp.cacheValidationResults": true,
+  "verum.lsp.cacheTtlSeconds": 300,
+  "verum.lsp.cacheMaxEntries": 1000,
+  "verum.cbgr.enableProfiling": false,
+  "verum.cbgr.showOptimizationHints": false,
+  "verum.verification.showCostWarnings": true,
+  "verum.verification.slowThresholdMs": 5000
+}
+```
+
+### 自定义 `verum/*` JSON-RPC 方法 — 架构 {#custom-verum-json-rpc-methods-architecture}
+
+受支持的 `verum/*` 方法列于 [自定义 LSP 扩展](#custom-lsp-extensions)。其调用路径如下：
+
+1. 客户端通过 stdio / TCP / 管道传输发送 `verum/validateRefinement`（或类似请求）。
+2. LSP 路由器将其派发给匹配的 `handle_*` 异步方法，该方法通过标准自定义方法链注册。
+3. 精化处理器捕获已打开的文档并分析该精确源码。验证工作会将 SMT 任务发送至专用的 `verum-smt-worker` 线程。如果在分析期间文档被修改、关闭或重新打开，响应将被拒绝。
+4. 该工作线程独占持有求解器适配器上下文；它通过 `tokio.sync.oneshot` 返回 `SmtCheckResult`。只有满足 `Send` 的类型会跨越 await 边界。
+5. `getEscapeAnalysis` 与 `getProfile` 不触及 SMT 层 —— 它们直接在处理器的异步上下文中运行。
+
+互补的客户端侧入口：
+
+- `verum.showEscapeAnalysis`（VS Code 命令）会重新定位光标并调用 `editor.action.showHover` —— 悬停气泡中已包含服务器返回的完整 CBGR Markdown 内容。
+- 快速修复 / 提升为 checked 同样可通过标准 `textDocument/codeAction` 获取，LSP 已为其提供路由支持。
+- `verum profile` / `verum verify --profile` CLI 命令仍是非交互式入口。
+
+## 编辑器集成 {#editor-integration}
+
+### VS Code {#vs-code}
+
+```
+ext install verum-lang.verum
+```
+
+VS Code 扩展独有的功能：
+
+- 内联反例浏览器。
+- “在光标处运行测试”代码透镜（Code Lens）。
+- 带有明确不确定（inconclusive）结果状态的显式光标精化验证。
+
+### Neovim (nvim-lspconfig) {#neovim-nvim-lspconfig}
+
+```lua
+require('lspconfig').verum.setup{
+  cmd = {'verum', 'lsp'},
+  filetypes = {'verum'},
+  root_dir = require('lspconfig.util').root_pattern('verum.toml'),
+  settings = {
+    verum = {
+      verify = { strategy = "static" },
+      inlayHints = {
+        refinements = true,
+        cbgr = true,
+        contexts = true,
+      },
+    },
+  },
+}
+
+vim.filetype.add({ extension = { vr = 'verum' } })
+```
+
+### Emacs (lsp-mode) {#emacs-lsp-mode}
+
+```elisp
+(use-package lsp-mode
+  :config
+  (add-to-list 'lsp-language-id-configuration '(verum-mode . "verum"))
+  (lsp-register-client
+   (make-lsp-client
+    :new-connection (lsp-stdio-connection '("verum" "lsp"))
+    :major-modes '(verum-mode)
+    :server-id 'verum)))
+```
+
+### JetBrains IDE {#jetbrains-ides}
+
+从插件市场安装 **Verum** 插件。它会注册一个原生 LSP 客户端，并在 IntelliJ 意图菜单中暴露 Verum 专属的快速修复。
+
+### Helix {#helix}
+
+```toml
+# ~/.config/helix/languages.toml
+[[language]]
+name = "verum"
+file-types = ["vr"]
+language-servers = ["verum-lsp"]
+
+[language-server.verum-lsp]
+command = "verum"
+args = ["lsp"]
+```
+
+### Kate / Sublime / 任意支持 LSP 的编辑器 {#kate-sublime-any-lsp-capable-editor}
+
+通用 LSP 配置：命令 `verum lsp`，根目录标记 `verum.toml`，文件扩展名 `.vr`。
+
+## 自定义 LSP 扩展 {#custom-lsp-extensions}
+
+在标准 LSP 3.17 之外，Verum 服务器还路由以下 JSON-RPC 方法：
+
+| 方法                         | 状态 | 用途                                                                                                        |
+|------------------------------|--------|-------------------------------------------------------------------------------------------------------------|
+| `verum/validateRefinement`   | live   | 验证光标位置处的精化；返回 `{ status, valid, diagnostics, performance_ms }`，附带反例和快速修复编辑。 |
+| `verum/promoteToChecked`     | live   | 附带证明注释将 `&T` 升级为 `&checked T`；返回要应用的 `TextEdit` 列表。                                     |
+| `verum/inferRefinement`      | live   | 从使用点推导某个符号的最紧精化类型；返回 `{ inferred_type, confidence, usages, edits }`。                   |
+| `verum/getEscapeAnalysis`    | live   | 光标下引用符号的 CBGR 逃逸分析报告；返回 `{ markdown, range, sigil, tier, derefCostNs, promotable }`。     |
+| `verum/getProfile`           | live   | 返回仪表板 webview 使用的按文档缓存的编译 / CBGR 性能分析摘要。                                             |
+
+这些方法通过 LSP 服务的自定义方法链注册。驱动精化方法的 SMT 适配器会话运行在隔离于异步运行时的专用 OS 线程（`verum-smt-worker`）上，因此跨越 `Send` 边界的 future 绝不会捕获非 `Send` 的适配器绑定类型。
+
+## 分析修订版与验证结果 {#analysis-revisions-and-verification-outcomes}
+
+`verum/documentSnapshot` 接收 `{ textDocument: { uri }, version }` 并返回 `verum-document-analysis/1`：包含精确的源码哈希、版本号、编译器诊断、声明范围、上下文需求以及挂载项。版本号不匹配时将以 `ContentModified` 拒绝请求。`verum/projectSnapshot` 返回已分析的文档快照，且带有 `coverage: "analyzed-documents-only"`；它并非全项目证明。[Studio](./studio.md) 与 [VS Code 扩展](./vscode-extension.md) 消费这些共享投影。
+
+精化方法使用 snake_case 字段：`text_document`、`include_proof`、`inferred_type` 和 `performance_ms`。目标文档必须在当前 LSP 会话中处于打开状态。`verum/validateRefinement` 会报告以下状态之一：
+
+| 状态 | 含义 |
+|--------|---------|
+| `valid` | 所选的精化义务已被卸除。 |
+| `invalid` | 针对该义务找到了反例。 |
+| `unknown` | 验证已禁用、不被所选工作线程支持、超时或结果不确定。 |
+| `not_applicable` | 在光标处未找到受支持的精化义务。 |
+
+兼容性字段 `valid` 仅在状态为 `valid` 时为 true。缺失义务、无结果或超时绝不能被呈现为证明通过。验证缓存与源码内容、光标位置、模式及配置绑定。不确定的结果不会被缓存。当前的光标验证工作线程使用 Z3；选择 CVC5 会返回 `unknown`，而不会将 Z3 结果重新贴标签冒充。此光标操作不能确立整个函数或整个项目的正确性；若需履行这些义务，请使用验证命令。
+
+## 性能 {#performance}
+
+文档更新会重新解析并对模块进行类型检查。当前分析尚未实现仅重检已变更函数的增量依赖图。精化查询设有单次调用超时上限；其内存缓存可避免在相同源码与设置下重复工作。实际延迟取决于文档大小与查询复杂度，因此编辑器不会将超时视为验证成功。
+
+## 日志与诊断 {#logging-and-diagnostics}
+
+启用详细日志：
+
+```bash
+VERUM_LSP_LOG=debug verum lsp   # 将详细的服务器日志输出至 stderr
+```
+
+或者将编辑器的 `trace` 级别设为 `"verbose"`。日志中包含请求耗时、缓存命中率以及求解器派发决策。
+
+## 针对恶意输入的健壮性 {#robustness-against-adversarial-input}
+
+LSP 运行在编辑器进程内或作为长生命周期服务器子进程运行；任何请求处理器中的 panic 都会导致语言服务器连接中断并迫使手动重启。Verum 的 LSP 恪守严格的**对任意输入均不 panic（no-panic-on-any-input）** 契约：每一个接收任意文档文本与光标位置的入口都必须在不崩溃的前提下终止，即便面对以下输入：
+
+- **多字节 UTF-8 光标** —— 组合重音符（`U+0301`）、emoji（`🦀`，4 字节）、CJK 标识符（`测试`、`函数`）、位于标识符或注释位置中的希腊 / 西里尔 / 希伯来 / 阿拉伯字母。由 LSP 传输的光标位置可能落在多字节序列内部（UTF-16 ↔ UTF-8 列舍入）；服务器会将其向下对齐到最近的前导字符边界，而不是在切片时 panic。
+- **不配对的分隔符**（例如 `((((((`、`}}}}}}`、交错的 `({[<({[<({[<`）。
+- **截断的词元** —— 在单词中间被截断的任意关键字与结构形式。
+- **病态结构输入** —— 256 层嵌套泛型、1000 个分支的 `match`、1000 步方法链、256 层堆叠的 `@inline` 属性、64 KB 单行文本、10 万行空行文档。
+- **格式错误的转义序列** —— 字符串与字符字面量中的畸形转义，包括未闭合形式。
+- 源码中间出现的 **NUL 字节**。
+
+服务器具备 UTF-8 安全性的文本原语位于 `verum_common.text_utf8` 中，并在 LSP、REPL、诊断系统及字节码反汇编器之间共享：
+
+- `clamp_to_char_boundary(text, byte_offset)` —— 将字节偏移量向下（DOWN）舍入至最近的前导字符边界。
+- `safe_prefix(text, byte_offset)` —— UTF-8 安全的 `&text[..n]` 替代方案。
+- `truncate_chars(text, max_chars)` —— 按字符计数截断（用于诊断预览片段）。
+- `find_word_bounds(text, byte_offset, is_word_char)` —— 返回对齐在字符边界处的单词起止字节边界；供 `prepare_rename`、`word_at_position`、`complete_at_position` 使用。
+
+这些原语在热路径上零分配，仅依赖标准库（`is_char_boundary` / `char_indices`），并且以 `O(prefix-length)` 时间复杂度运行 —— 与它们所替代的有缺陷临时代码处于同一量级。
+
+## 另请参阅 {#see-also}
+
+- **[CLI](/zh/docs/tooling/cli)** — `verum lsp` 子命令。
+- **[Studio](/zh/docs/tooling/studio)** — 使用同一套语言服务的图形化工作区。
+- **[REPL](/zh/docs/tooling/repl)** — 面向行的交互模式。
+- **[安装](/zh/docs/getting-started/installation)** — 编辑器配置。

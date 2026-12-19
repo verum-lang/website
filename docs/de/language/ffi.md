@@ -1,0 +1,363 @@
+---
+sidebar_position: 19
+title: FFI
+description: "Verum-Dokumentation: FFI."
+locale: "de"
+canonicalId: "language/ffi"
+canonicalSha256: "4ad10f7b533baf12"
+slug: "/de/docs/language/ffi"
+---
+
+# Foreign Function Interface {#foreign-function-interface}
+
+Verum spricht C. Jede FFI-Grenze verwendet die C-ABI – kein C++, kein
+`extern "Rust"` wie in Rust und keine höherrangige Anbindung, die das
+Marshalling verbirgt. Das ist **semantische Ehrlichkeit**, angewendet auf
+Interoperabilität: Die Grenze ist ein Vertrag auf Systemebene, und Verum
+weigert sich, etwas anderes vorzutäuschen.
+
+## `extern "C"`-Blöcke {#extern-c-blocks}
+
+```verum
+extern "C" {
+    fn malloc(size: Int) -> *mut Byte;
+    fn free(ptr: *mut Byte);
+    fn printf(fmt: *const Byte, ...) -> Int;
+}
+```
+
+Deklariert C-Funktionen, die in Verum verfügbar sind. Diese Deklarationen
+erzeugen keinen Code – sie beschreiben die Signatur des fremden Symbols.
+
+:::caution{title="Ein `Text` ist kein C-String"}
+
+Ein variadischer Aufruf funktioniert – `snprintf(buf, 32, fmt, 42)` gibt
+2 zurück und schreibt auf beiden Stufen `42` –, aber das Formatargument
+oben ist ein C-`const char *`, und `Text.as_ptr()` liefert keinen solchen
+Zeiger. `Text` ist längenpräfigiert und besitzt keinen Null-Terminator,
+sodass der Aufgerufene über das Ende hinausliest, bis er irgendwo auf
+dem Heap ein Nullbyte findet.
+
+Es schlägt nach Zufall fehl, weshalb es leicht übersehen wird. In einer
+Sitzung funktionierten drei Formate und eines nicht, und der einzige
+Unterschied war das Byte, das zufällig dahinter lag:
+
+```
+"%ld"      worked        "%d"       worked
+"%ld-x"    worked        "abcde"    worked
+"%ld-%ld"  garbage
+```
+
+Zwei davon sind fünf Zeichen lang, die Länge ist also nicht die Ursache.
+Erstellen Sie den C-String selbst mit einem expliziten `0`-Byte oder
+übergeben Sie einen Byte-Slice zusammen mit seiner Länge, sofern der
+Aufgerufene dies akzeptiert.
+
+:::
+
+:::note{title="Bitbreiten im variadischen Endteil"}
+
+Die Argumente des Endteils haben keine deklarierten Typen, daher
+werden sie in Verums eigenen Bitbreiten übergeben: `Int` als 64-Bit,
+`Float` als 64-Bit. Das entspricht dem, was `%ld`, `%lld`, `%f` und `%p`
+lesen. Es entspricht **nicht** `%d`, das 32 Bit liest – und die
+Abschneidung erfolgt stillschweigend:
+
+```
+%d   with 4294967338   prints 42
+%ld  with 4294967338   prints 4294967338
+```
+
+Verwenden Sie den 64-Bit-Formatspezifizierer oder verengen Sie den Wert
+vor dem Aufruf selbst.
+
+:::
+
+## Aufrufkonvention {#calling-convention}
+
+```verum
+@extern("C", calling_convention = "stdcall")
+fn win_api_call(x: Int) -> Int;
+```
+
+Aufrufkonventionen: `C`, `stdcall`, `fastcall`, `aapcs`, `swiftcall`
+und `naked` (für Assembly-Interoperabilität).
+
+## Verum für C bereitstellen {#exposing-verum-to-c}
+
+```verum
+@extern("C")
+pub fn verum_add(a: Int, b: Int) -> Int {
+    a + b
+}
+```
+
+Ein `@extern("C") pub fn` wird mit C-Linkage ausgegeben. Sein Name muss
+ein gültiger C-Bezeichner sein.
+
+## Schnittstellenverträge {#boundary-contracts}
+
+Jede FFI-Grenze muss einen Schnittstellenvertrag deklarieren – nicht nur
+Typen, sondern Garantien:
+
+```verum
+ffi MyLib {
+    @extern("C")
+    fn my_lib_process(
+        input: *const Byte,
+        len:   Int,
+        out:   *mut Byte,
+    ) -> Int;
+
+    requires      len >= 0 && len <= 1024;
+    requires      out != null;
+    ensures       result >= 0 => bytes_written_up_to(out, result);
+    memory_effects = Reads(input);
+    memory_effects = Writes(out);
+    thread_safe   = true;
+    errors_via    = ReturnCode(result < 0);
+    @ownership(transfer_to = "caller", borrow = [input])
+}
+```
+
+Die Vertragsbestandteile:
+
+- **`requires`** – Vorbedingungen, die der Aufrufer garantieren muss.
+- **`ensures`** – Nachbedingungen, die die Bibliothek zusichert.
+- **`memory_effects`** – was der Aufruf liest, schreibt, allokiert oder
+  freigibt. Optionen:
+  - `Pure` – keine Effekte.
+  - `Reads(path)` – liest aus dem angegebenen Speicherbereich.
+  - `Writes(path)` – schreibt in den angegebenen Speicherbereich.
+  - `Allocates` – allokiert neuen Heap-Speicher (der Aufrufer übernimmt
+    die Eigentümerschaft).
+  - `Deallocates(path)` – gibt den Speicher bei `path` frei.
+  - Mit `+` kombinierbar: `Reads(input) + Writes(out) + Allocates`.
+- **`thread_safe`** – Boolescher Wert. Ob der Aufruf ohne externe
+  Synchronisation nebenläufig ausgeführt werden darf.
+- **`errors_via`** – wie Fehler gemeldet werden:
+  - `None` – unfehlbar.
+  - `Errno` – thread-lokales `errno`.
+  - `ReturnCode(pattern)` – Sentinel-Rückgabewert. Das Muster benennt,
+    was als Fehler gilt: `ReturnCode(result < 0)` bedeutet „negative
+    Rückgabewerte sind Fehler“.
+  - `ReturnValue(expr)` – der Aufruf gibt einen ausgezeichneten Wert
+    zurück; stimmt er mit `expr` überein, wurde ein Fehler signalisiert.
+    Das optionale Suffix `with Errno` besagt, dass `errno` den Fehlercode
+    trägt: `ReturnValue(null) with Errno`.
+  - `Exception` – C++-Ausnahme (für `extern "C++"`).
+- **`@ownership(...)`** – wem Allokationen gehören, was ausgeliehen wird
+  und was übertragen wird. Modi:
+  - `transfer_to = "caller"` – der Aufruf gibt eine eigene Ressource
+    zurück; der Aufrufer muss sie freigeben.
+  - `transfer_from = "caller"` – der Aufruf übernimmt die Eigentümerschaft
+    eines Arguments; der Aufrufer darf es nicht mehr verwenden.
+  - `borrow` – kein Eigentümerwechsel; der Aufrufer behält die
+    Eigentümerschaft.
+  - `shared` – beide Seiten behalten eine referenzgezählte Sicht.
+
+Diese Verträge werden an jeder Aufrufstelle zu SMT-Verpflichtungen.
+
+## Rohe Zeiger {#raw-pointers}
+
+```verum
+*const T            // unveränderlicher roher Zeiger
+*mut T              // veränderlicher roher Zeiger
+*volatile T         // volatiles Lesen
+*volatile mut T     // volatiles Schreiben
+```
+
+- Das Dereferenzieren ist `unsafe`.
+- `null` ist ein zulässiger Wert; `ptr.is_null()` prüft darauf.
+- Kein CBGR-Schutz – dies sind reine Adressen.
+
+## Speicherlayout {#layout}
+
+Typen, die die FFI-Grenze überschreiten, müssen ein stabiles
+Speicherlayout haben. Verwenden Sie `@repr(C)`:
+
+```verum
+@repr(C)
+type CStruct is {
+    id:      Int32,
+    name:    *const Byte,   // nullterminiertes UTF-8
+    padding: [UInt8; 4],
+};
+```
+
+Der Interpreter legt Array-Felder fester Größe inline ab, einschließlich
+Arrays von Records und verschachtelter Arrays. Er konvertiert in beide
+Richtungen zwischen dem deklarierten nativen Layout und der
+tatsächlichen Verum-Speicherung; ein festes Array wird nicht durch einen
+Zeiger ersetzt. Array-Ausdehnungen müssen zu positiven Konstanten
+aufgelöst werden. Inkompatible Speicherung, übermäßige Verschachtelung
+und übergroße Felder werden vor einem Fremdaufruf abgelehnt.
+
+Auf 64-Bit-ARM- und x86-Zielen kann ein AOT-Aufrufer einen lokal
+konstruierten, flachen `@repr(C)`-Record aus booleschen und
+Ganzzahlfeldern an eine Fremdfunktion mit fester Signatur ausleihen. Der
+Compiler legt jedes Feld an seinem deklarierten C-Offset ab. Bei einem
+veränderlichen Parameter kopiert er die Felder nach dem Aufruf zurück.
+Beispielsweise meldet Darwins `kevent` vier verfügbare Bytes für eine
+Pipe mit vier Bytes. Sein vorzeichenbehafteter Filter und der
+vollständige Benutzerwert in Zeigergröße erreichen den Aufrufer.
+
+Der Compiler muss die Allokation des Records identifizieren und seine
+deklarierten Feldnamen und -typen abgleichen können. Die native
+Anpassung lehnt einen Record ab, dessen Speicherung unbekannt ist, der
+ein Inline-Array enthält oder einen verschachtelten Record mit
+erforderlicher Konvertierung aufweist.
+
+`@repr(transparent)` für Newtype-Wrapper:
+
+```verum
+@repr(transparent)
+type Handle is (*mut Byte);
+```
+
+## String-Interoperabilität {#string-interop}
+
+C-Strings sind `*const Byte` (nullterminiert). Verum hat kein
+`from_c_str`: Ein Zeiger ist kein Slice, daher geben Sie die Länge an
+und dekodieren explizit.
+
+```verum
+mount core.intrinsics.memory.{slice_from_raw_parts};
+
+let c: *const Byte = ...;
+let bytes          = unsafe { slice_from_raw_parts(c, len) };
+let text: Text     = Text.from_utf8(bytes)?;
+```
+
+`Text.from_utf8` gibt `Result<Text, Utf8Error>` zurück – Validierung ist
+ein Wert, den Sie behandeln, und nichts, das während einer Konvertierung
+unsichtbar geschieht. `Text.from_utf8_lossy` setzt stattdessen
+Ersatzzeichen ein. Rohe, nicht nullterminierte Bytefolgen verwenden
+`&unsafe [Byte]`.
+
+## Callbacks {#callbacks}
+
+Übergeben Sie eine benannte Verum-Funktion an einen funktionstypisierten
+Parameter einer `extern "C"`-Deklaration. Der native Compiler verwendet
+die Parameter- und Ergebnistypen, um den C-Einstiegspunkt zu erzeugen.
+Der folgende Komparator erhält zwei Zeiger auf gültige Bytes und gibt ein
+negatives, nullwertiges oder positives `Int32` zurück.
+
+```verum
+extern "C" {
+    fn bsearch(key: *const Byte, base: *const Byte, count: USize, width: USize,
+               compare: fn(*const Byte, *const Byte) -> Int32) -> *mut Byte;
+}
+
+fn compare_bytes(left: *const Byte, right: *const Byte) -> Int32 {
+    let a = @intrinsic("load_byte", left as Int);
+    let b = @intrinsic("load_byte", right as Int);
+    if a < b { -1 } else if a == b { 0 } else { 1 }
+}
+```
+
+Ein Callback kann rohe Zeiger und unterstützte Skalarwerte entgegennehmen.
+Seine Argumente und sein Rückgabewert müssen mit der deklarierten
+C-Signatur übereinstimmen. Der native Einstiegspunkt hat Programmlaufzeit.
+Der Aufrufer muss alle über einen Zeiger erreichten Daten für jeden
+Aufruf am Leben halten. Erfasster Zustand, Laufzeitkontexte, asynchrone
+Funktionen, werfende Signaturen und per Wert übergebene Aggregate
+erfordern eine andere Schnittstelle.
+
+## Integration in das Build-System {#build-system-integration}
+
+`verum.toml`:
+
+```toml
+[dependencies]
+openssl = { ffi = "system", libraries = ["ssl", "crypto"] }
+
+[build]
+link-search = ["/usr/local/lib"]
+c-flags = ["-DOPENSSL_VERSION=3"]
+```
+
+Oder verwenden Sie ein Build-Skript für komplexe Setups. Siehe
+**[Build-System](/de/docs/tooling/build-system)**.
+
+## Was Verum nicht tut {#what-verum-does-not-do}
+
+- **Kein bindgen**: Verum generiert FFI-Anbindungen nicht automatisch
+  aus C-Headern. Das Anbinden einer C-Bibliothek ist ein bewusster Akt
+  des Verfassens von Verträgen.
+- **Kein `extern "C++"`**: C++ mit seinem ABI-Zoo liegt außerhalb des
+  Anwendungsbereichs. Wrappen Sie C++ in einen C-Shim.
+- **Kein Auto-Marshalling**: `Text` wird nicht stillschweigend zu
+  `char*`. Sie schreiben die Konvertierung.
+
+## Durchgearbeitetes Beispiel – eine minimale `libsodium`-Anbindung {#worked-example-a-minimal-libsodium-binding}
+
+```verum
+ffi Sodium {
+    @extern("C")
+    fn sodium_init() -> Int;
+
+    @extern("C")
+    fn randombytes_buf(buf: *mut Byte, size: Int);
+
+    @extern("C")
+    fn crypto_secretbox_easy(
+        ciphertext: *mut Byte,
+        message:    *const Byte,
+        message_len: Int,
+        nonce:      *const Byte,
+        key:        *const Byte,
+    ) -> Int;
+
+    requires      message_len >= 0;
+    memory_effects = Reads(message, nonce, key);
+    memory_effects = Writes(ciphertext);
+    thread_safe   = true;
+    errors_via    = ReturnCode(result != 0);
+    @ownership(borrow = [message, nonce, key, ciphertext])
+}
+
+const KEY_BYTES:    Int = 32;
+const NONCE_BYTES:  Int = 24;
+const MAC_BYTES:    Int = 16;
+
+pub fn seal(message: &[Byte], key: &[Byte; 32]) -> List<Byte> {
+    assert(Sodium.sodium_init() >= 0);
+
+    let mut nonce = [0u8; NONCE_BYTES];
+    unsafe {
+        Sodium.randombytes_buf(nonce.as_mut_ptr(), NONCE_BYTES);
+    }
+
+    let mut out = List.with_capacity(message.len() + MAC_BYTES);
+    out.resize(message.len() + MAC_BYTES, 0);
+    let rc = unsafe {
+        Sodium.crypto_secretbox_easy(
+            out.as_mut_ptr(), message.as_ptr(), message.len(),
+            nonce.as_ptr(), key.as_ptr(),
+        )
+    };
+    assert(rc == 0);
+
+    let mut framed = List.from(nonce);
+    framed.extend(out);
+    framed
+}
+```
+
+Jeder `unsafe`-Block ist eng begrenzt, der Schnittstellenvertrag legt
+fest, was die Bibliothek liest und schreibt, und SMT entlädt die
+`requires`-Klausel an jeder Aufrufstelle. Eine vollständige Anleitung
+einschließlich Fehlerübersetzung finden Sie unter
+**[Kochbuch → FFI](/de/docs/cookbook/ffi)**.
+
+## Siehe auch {#see-also}
+
+- **[Kochbuch → FFI](/de/docs/cookbook/ffi)** – vollständige Anleitung
+  mit Fehlerübersetzung über die Schnittstellengrenze.
+- **[Sprache → Attribute](/de/docs/language/attributes)** – `@extern`,
+  `@repr`.
+- **[Stdlib → sys](/de/docs/stdlib/sys)** – die V-LLSI-Kernel-Bootstrap-Schicht,
+  die dieselbe FFI-Maschinerie verwendet.
+- **[Architektur → Codegen](/de/docs/architecture/codegen)** – wie das
+  LLVM-Backend FFI-Trampoline erzeugt.

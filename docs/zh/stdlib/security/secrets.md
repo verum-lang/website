@@ -1,0 +1,492 @@
+---
+sidebar_position: 11
+title: "secrets — Vault / 云密钥存储"
+description: "统一的 SecretStore 协议，支持 AWS Secrets Manager、GCP Secret Manager 和 HashiCorp Vault 后端。"
+locale: "zh"
+canonicalId: "stdlib/security/secrets"
+canonicalSha256: "be5f995ab19e3763"
+slug: "/zh/docs/stdlib/security/secrets"
+---
+
+# `core.security.secrets` — 密钥存储 {#core-security-secrets-secret-stores}
+
+:::caution{title="当前构建中密钥存储客户端没有后端实现"}
+
+`VaultClient`、AWS Secrets Manager 客户端与 GCP Secret Manager 客户端均为已声明接口：三者中的**每一个**方法体都是一个当前构建尚未实现的运行时内部原语（intrinsic）。其中 `core/security/secrets/vault.vr` 最为直观 —— `connect`、`kv_read`、`kv_write`、`kv_delete`、`kv_list`、`transit_encrypt`、`transit_decrypt`、`renew_token` 和 `close` 这九个方法对应九个 `@intrinsic("verum.vault.…")` 调用，而全部九个键都处于冻结的未实现集合中。
+
+因此，调用会在发生任何网络 I/O 之前停止，并伴随一个指明该键名的 panic —— 形态与在同级模块系列上测得的一致：
+
+```
+-> Panic: @intrinsic("verum.pq.ml_kem_keygen") is not implemented in
+   this build (called from ml_kem_keygen); it has no registry entry,
+   so there is no value to return
+```
+
+为了精确说明其中的差异（因为这一点很重要）：上方的 panic 文本是由运行同级模块产生的。Vault、AWS 和 GCP 调用经过了**代码审阅**而非实际运行 —— 它们是 `async` 的，需要运行时才能执行到。已核实的事实是：它们的每一个方法体都是一个未实现的内部原语。
+
+**当前可用的部分：** 配置与引用类型 —— `VaultConfig`、`VaultAuth`、`SecretReference` 以及轮换/缓存策略结构 —— 均为普通 Verum 代码。现在就可以编写和审查集成接线与策略代码。
+
+一旦实现 `verum.vault.*`、`verum.aws.secretsmanager_*` 或 `verum.gcp.secretmanager_*` 内部原语，此说明即不再适用。
+
+:::
+
+
+## 为什么需要密钥模块？ {#why-a-secrets-module}
+
+每一个真实世界的应用程序都有密钥：数据库密码、API 令牌、TLS 私钥、OAuth 客户端密钥、加密密钥。它们伴随一系列不可妥协的要求：
+
+1. **不能出现在源码中。** 不能进入 Git。不能打入 Docker 镜像。不能写在随二进制文件一起分发的 `config.toml` 中。
+2. **不能放在环境变量中** —— 它们会暴露给子进程，可能出现在 `/proc/<pid>/environ` 中，也会被崩溃报告器记录。
+3. **可轮换。** 泄漏的密钥会被替换。您的代码必须能够在不重启的情况下获取轮换后的新密钥。
+4. **可审计。** 谁在何时从哪台机器访问了哪个密钥。
+5. **受访问控制。** 服务只能获取其所需的密钥，而不能获取其他密钥。
+
+业界已收敛至使用**外部密钥存储**：Vault、AWS Secrets Manager、GCP Secret Manager、Kubernetes Secrets（配合 CSI 驱动）、1Password Connect 等。应用程序在启动时（或按需）获取密钥，绝不将其落盘存储，也绝不将其写入日志。
+
+## 本模块提供的内容 {#what-this-module-provides}
+
+- 一个**统一的 `SecretStore` 协议** —— `get`、`put`、`delete`、`list` —— 抽象三大主流云后端。
+- **类型化错误** —— 统一的 `SecretError` 分类体系；特定于后端的错误（`VaultError` 等）会映射到共享类型。
+- **后端：** HashiCorp Vault、AWS Secrets Manager、GCP Secret Manager。
+
+这种抽象意味着：您可以针对 `SecretStore` 编写应用程序，并在配置中切换具体后端。跨云部署成为配置细节，而非代码变更。
+
+## 核心类型 — `core.security.secrets.core_protocol` {#core-types-core-security-secrets-coreprotocol}
+
+### `SecretError` {#secreterror}
+
+```verum
+public type SecretError is
+    | NotFound { name: Text }
+    | PermissionDenied(Text)                   // 403 / IAM 拒绝
+    | Unavailable(Text)                         // 5xx / 网络错误
+    | AuthenticationFailed(Text)                // 本地认证缺失或已过期
+    | Malformed(Text)                           // 载荷结构错误
+    | RateLimited { retry_after: Duration }     // 后端要求退避重试
+    | VersionNotFound { name: Text, version: SecretVersion }
+    | CryptoError(Text)                         // KMS 解封 / 解密失败
+    | Backend(Text);                            // 后端特定的兜底错误
+```
+
+### `SecretVersion` {#secretversion}
+
+```verum
+public type SecretVersion is
+    | Latest
+    | Number(UInt64)           // Vault KV v2 数字版本
+    | Stage(Text);             // AWS SecretsManager VersionStage
+```
+
+`Latest` 几乎总是您所需要的。`Number` / `Stage` 用于固定到历史版本（可复现构建、回滚）。
+
+### `SecretReference` {#secretreference}
+
+```verum
+public type SecretReference is {
+    name: Text,                // 特定于后端的路径
+    version: SecretVersion,
+};
+
+implement SecretReference {
+    pub fn latest(name: Text) -> SecretReference;
+    pub fn at(name: Text, version: SecretVersion) -> SecretReference;
+}
+```
+
+### `Secret` — 返回值 {#secret-what-you-get-back}
+
+```verum
+public type Secret is {
+    reference: SecretReference,
+    data: List<Byte>,             // 密钥载荷
+    metadata: Text,                // 不透明的后端特定 JSON
+    created_at: Instant,
+    expires_at: Instant,           // 若永不过期则为 Instant.from_nanos(Int.MAX)
+};
+
+implement Secret {
+    pub fn reference(&self) -> &SecretReference;
+    pub fn data(&self) -> &List<Byte>;
+    pub fn metadata(&self) -> &Text;
+    pub fn created_at(&self) -> Instant;
+    pub fn expires_at(&self) -> Instant;
+    pub fn as_text(&self) -> Result<Text, SecretError>;
+}
+```
+
+### `SecretStore` — 协议 {#secretstore-the-protocol}
+
+```verum
+public type SecretStore is protocol {
+    async fn get(&self, reference: &SecretReference) -> Result<Secret, SecretError>;
+    async fn put(&self, name: &Text, value: &[Byte]) -> Result<SecretVersion, SecretError>;
+    async fn delete(&self, name: &Text) -> Result<(), SecretError>;
+    async fn list(&self, prefix: &Text) -> Result<List<Text>, SecretError>;
+    fn description(&self) -> Text;
+};
+```
+
+全部三个具体客户端（`VaultClient`、`AwsSecretsClient`、`GcpSecretsClient`）均实现了 `SecretStore`。
+
+---
+
+## 后端 — HashiCorp Vault {#backend-hashicorp-vault}
+
+`core.security.secrets.vault`。支持 KV v2 存储（最常见的 Vault 用例），提供 AppRole、Token 与 Kubernetes 认证方式。
+
+### 配置 {#configuration}
+
+```verum
+mount core.security.secrets.vault.{VaultConfig, VaultAuth, VaultClient};
+
+public type VaultAuth is
+    /// 静态令牌（来自 VAULT_TOKEN 环境变量或显式传入）。
+    | Token(Text)
+    /// AppRole 登录 —— 用 (role_id, secret_id) 交换客户端令牌。
+    /// `mount_path` 为认证挂载路径（默认 "approle"）。
+    | AppRole { role_id: Text, secret_id: Text, mount_path: Text }
+    /// Kubernetes SA 登录 —— 用 Pod JWT 交换客户端令牌。
+    /// `jwt_path` 通常为
+    /// `/var/run/secrets/kubernetes.io/serviceaccount/token`。
+    /// `mount_path` 为认证挂载路径（默认 "kubernetes"）。
+    | Kubernetes { role: Text, jwt_path: Text, mount_path: Text };
+
+public type VaultConfig is {
+    address: Text,               // "https://vault.internal:8200"
+    namespace: Maybe<Text>,      // Vault Enterprise 命名空间请求头
+    auth: VaultAuth,
+    kv_mount: Text,              // 默认 "secret"
+    tls_skip_verify: Bool,       // 生产环境中绝不可为 true
+    request_timeout: Duration,   // 默认 30s
+};
+
+implement VaultConfig {
+    pub fn new(address: Text, auth: VaultAuth) -> VaultConfig;
+    pub fn with_namespace(mut self, ns: Text) -> VaultConfig;
+    pub fn with_kv_mount(mut self, mount_path: Text) -> VaultConfig;
+    pub fn with_tls_skip_verify(mut self, skip: Bool) -> VaultConfig;
+}
+```
+
+### 客户端 {#client}
+
+```verum
+public type VaultClient is { handle: UInt64, config: VaultConfig };
+
+implement VaultClient {
+    pub async fn connect(config: VaultConfig) -> Result<VaultClient, VaultError>;
+    pub async fn kv_read(&self, path: &Text, version: SecretVersion) -> Result<Secret, VaultError>;
+    pub async fn kv_write(&self, path: &Text, value: &[Byte]) -> Result<UInt64, VaultError>;
+    pub async fn kv_delete(&self, path: &Text) -> Result<(), VaultError>;
+    pub async fn kv_list(&self, prefix: &Text) -> Result<List<Text>, VaultError>;
+}
+```
+
+该客户端持有一个后台自动续期的令牌租约；`connect` 启动续期器，`close`（在 Drop 时调用）会干净地吊销租约。
+
+### 快速示例 —— 获取数据库密码 {#quick-example-fetch-a-db-password}
+
+```verum
+mount core.security.secrets.vault.{VaultConfig, VaultAuth, VaultClient};
+mount core.security.secrets.core_protocol.{SecretReference};
+
+async fn load_db_password() -> Result<Text, Error> {
+    let config = VaultConfig.new(
+        "https://vault.prod.internal:8200".into(),
+        VaultAuth.Kubernetes {
+            role: "billing-api".into(),
+            jwt_path: "/var/run/secrets/kubernetes.io/serviceaccount/token".into(),
+            mount_path: "kubernetes".into(),
+        },
+    );
+    let client = VaultClient.connect(config).await?;
+
+    let secret = client.kv_read(&"db/prod/password".into(), SecretVersion.Latest).await?;
+    secret.as_text().map_err(|e| e.into())
+}
+```
+
+### 错误 {#errors}
+
+```verum
+public type VaultError is
+    | ConfigError(Text)
+    | AuthFailure { code: Int, message: Text }
+    | PathNotFound(Text)
+    | PermissionDenied(Text)
+    | Sealed
+    | Forwarded { to_active_node: Text }
+    | TooManyRedirects
+    | BackendMismatch { expected: Text, actual: Text };
+```
+
+当您的代码对存储后端保持泛型时，可使用 `vault.to_secret_error(e: VaultError) -> SecretError` 将其统一到共享分类体系中。
+
+---
+
+## 后端 — AWS Secrets Manager {#backend-aws-secrets-manager}
+
+`core.security.secrets.aws`。通过 `core.net.http` 使用 AWS SigV4；凭据来自环境变量、IMDSv2（EC2/ECS/Fargate）、IRSA（EKS）、显式的 `AwsCredentials` 值，或按顺序尝试多种方式的凭据链。
+
+### 配置 {#configuration-1}
+
+```verum
+mount core.security.secrets.aws.{
+    AwsRegion, AwsCredentials, AwsCredentialProvider, AwsSecretsClient,
+};
+
+public type AwsRegion is { code: Text };   // 例如 "us-east-1"
+
+implement AwsRegion {
+    pub fn new(code: Text) -> AwsRegion;
+    pub fn code(&self) -> &Text;
+    pub fn us_east_1() -> AwsRegion;     // 便捷方法
+    pub fn eu_west_1() -> AwsRegion;
+}
+
+public type AwsCredentials is {
+    access_key_id: Text,
+    secret_access_key: Text,   // 敏感信息 —— 销毁时清零
+    session_token: Maybe<Text>,
+};
+
+implement AwsCredentials {
+    pub fn new(access_key_id: Text, secret_access_key: Text) -> AwsCredentials;
+    pub fn with_session_token(mut self, t: Text) -> AwsCredentials;
+}
+
+public type AwsCredentialProvider is
+    /// 静态凭据（测试、显式配置）。
+    | Explicit(AwsCredentials)
+    /// AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY / AWS_SESSION_TOKEN。
+    | Environment
+    /// EC2 上的 IMDSv2 —— ECS / Fargate 上的实例角色 / 任务角色。
+    | InstanceMetadata
+    /// IRSA —— EKS Kubernetes Service Account 的 IAM 角色。
+    | IRSA
+    /// 按顺序尝试；第一个成功的胜出。
+    | Chain(List<AwsCredentialProvider>);
+```
+
+### 客户端 {#client-1}
+
+```verum
+public type AwsSecretsClient is { handle: UInt64, region: AwsRegion };
+
+implement AwsSecretsClient {
+    pub async fn connect(
+        region: AwsRegion,
+        provider: AwsCredentialProvider,
+    ) -> Result<AwsSecretsClient, SecretError>;
+
+    /// 接受完整的 `SecretReference`，使版本号成为调用的一部分 ——
+    /// 直接匹配 SecretStore 协议形态。
+    pub async fn get_secret_value(&self, reference: &SecretReference)
+        -> Result<Secret, SecretError>;
+
+    pub async fn put_secret_value(&self, name: &Text, value: &[Byte])
+        -> Result<SecretVersion, SecretError>;
+
+    pub async fn delete_secret(&self, name: &Text, recovery_window: Duration)
+        -> Result<(), SecretError>;
+
+    pub async fn list_secrets(&self, prefix: &Text) -> Result<List<Text>, SecretError>;
+
+    pub async fn close(&self) -> Result<(), SecretError>;
+}
+
+// AwsSecretsClient 实现 SecretStore：
+implement SecretStore for AwsSecretsClient { /* 委托给上述方法 */ }
+```
+
+### 快速示例 {#quick-example}
+
+```verum
+mount core.security.secrets.aws.{AwsRegion, AwsCredentialProvider, AwsSecretsClient};
+mount core.security.secrets.core_protocol.{SecretReference, SecretVersion};
+
+async fn load_prod_credentials() -> Result<Secret, SecretError> {
+    let client = AwsSecretsClient.connect(
+        AwsRegion.us_east_1(),
+        AwsCredentialProvider.InstanceMetadata,
+    ).await?;
+
+    client.get_secret_value(
+        &SecretReference.latest("prod/api/oauth".into()),
+    ).await
+}
+```
+
+### 说明 {#notes}
+
+- EC2 强制使用 **IMDSv2** —— v1 已弃用且没有会话令牌。`InstanceMetadata` 提供程序使用 v2。
+- **IRSA** 是 EKS Pod 通过投射的 SA 令牌扮演 IAM 角色的推荐方式。
+- `Chain([Environment, InstanceMetadata])` 是一种常见模式 —— 本地使用环境变量，生产环境使用实例角色，代码完全一致。
+- 通过 `assume_role` 进行跨账号访问属于未来增强功能；目前请使用已在目标账号中的凭据配置客户端。
+
+---
+
+## 后端 — GCP Secret Manager {#backend-gcp-secret-manager}
+
+`core.security.secrets.gcp`。通过应用默认凭据（ADC）、服务账号 JSON 文件或显式 Bearer 令牌进行 OAuth2 Bearer 令牌认证。
+
+### 配置 {#configuration-2}
+
+```verum
+mount core.security.secrets.gcp.{GcpAuth, GcpSecretsClient};
+
+public type GcpAuth is
+    /// 服务账号 JSON 密钥文件的路径。
+    | ServiceAccountJson(Text)
+    /// 使用 ADC —— 按顺序解析：
+    ///   GOOGLE_APPLICATION_CREDENTIALS 环境变量 → 元数据服务器 → gcloud。
+    | ApplicationDefault
+    /// 原始 OAuth2 访问令牌（测试 / 本地模拟）。
+    | Bearer(Text);
+```
+
+### 客户端 {#client-2}
+
+```verum
+public type GcpSecretsClient is { handle: UInt64, project: Text };
+
+implement GcpSecretsClient {
+    pub async fn connect(project: Text, auth: GcpAuth)
+        -> Result<GcpSecretsClient, SecretError>;
+
+    pub async fn access_secret_version(&self, reference: &SecretReference)
+        -> Result<Secret, SecretError>;
+
+    pub async fn add_secret_version(&self, name: &Text, value: &[Byte])
+        -> Result<SecretVersion, SecretError>;
+
+    pub async fn delete_secret(&self, name: &Text) -> Result<(), SecretError>;
+    pub async fn list_secrets(&self, prefix: &Text) -> Result<List<Text>, SecretError>;
+    pub async fn close(&self) -> Result<(), SecretError>;
+}
+
+// GcpSecretsClient 实现 SecretStore。
+implement SecretStore for GcpSecretsClient { /* 委托实现 */ }
+```
+
+### 快速示例 {#quick-example-1}
+
+```verum
+mount core.security.secrets.gcp.{GcpAuth, GcpSecretsClient};
+mount core.security.secrets.core_protocol.{SecretReference};
+
+async fn load_stripe_key() -> Result<Text, SecretError> {
+    let client = GcpSecretsClient.connect(
+        "my-project-123".into(),
+        GcpAuth.ApplicationDefault,
+    ).await?;
+
+    let secret = client.access_secret_version(
+        &SecretReference.latest(
+            "projects/my-project-123/secrets/stripe-key".into(),
+        ),
+    ).await?;
+    secret.as_text()
+}
+```
+
+---
+
+## 泛型使用 `SecretStore` 协议 {#using-the-secretstore-protocol-generically}
+
+针对协议编写应用程序；在装配代码中选择具体后端：
+
+```verum
+async fn load_database_password<S: SecretStore>(
+    store: &S,
+) -> Result<Text, Error> {
+    let secret = store.get(&SecretReference.latest("db/password".into())).await?;
+    secret.as_text().map_err(|e| e.into())
+}
+
+// 在 main / 装配代码中：
+let store = if cfg.prod {
+    VaultClient.connect(prod_vault_cfg).await?
+} else {
+    AwsSecretsClient.connect(region, AwsCredentialProvider.Environment).await?
+};
+let db_password = load_database_password(&store).await?;
+```
+
+---
+
+## 最佳实践 {#best-practices}
+
+### 获取一次，过期轮换 {#fetch-once-rotate-on-expiry}
+
+切勿在每次请求时都获取密钥。将密钥与其 `expires_at` 一并缓存；当缓存距离过期不足 `10 分钟`时重新获取。
+
+```verum
+type CachedSecret is {
+    value: Secret,
+    refresh_at: Instant,         // 距离 expires_at 前 10 分钟
+};
+
+implement CachedSecret {
+    async fn get_or_refresh<S: SecretStore>(&mut self, store: &S) -> &Secret {
+        if Instant.now() >= self.refresh_at {
+            self.value = store.get(&self.value.reference).await.unwrap();
+            self.refresh_at = self.value.expires_at.checked_sub(Duration.mins(10)).unwrap_or(Instant.from_nanos(Int.MAX));
+        }
+        &self.value
+    }
+}
+```
+
+### 销毁时清零 {#zeroise-on-drop}
+
+当不再需要 `Secret.data` 及派生数据时，应将其从内存中擦除：
+
+```verum
+implement Drop for Secret {
+    fn drop(&mut self) {
+        // 尽力而为 —— 需要 util.zeroise（计划中 P1）
+        core.subtle.zeroize.secure_zero(&mut self.data);
+    }
+}
+```
+
+### 绝不将密钥写入日志 {#never-log-secrets}
+
+`Secret` 类型未实现 `Debug`。如果您需要一个适合日志输出的标识符，请记录**引用**（`secret.reference.name`）—— 这是安全的元数据。
+
+### 轮换密钥，轮换权限 {#rotate-secrets-rotate-access}
+
+存储在 Vault 中的密钥的安全性仅取决于能够读取它的进程。请实施最小权限 ACL：“账单 API 只能读取 `kv/prod/db/billing-password`，不能读取其他任何内容”。当团队成员离开时，立即撤销其访问权限。
+
+### 将密钥与配置分离 {#separate-secrets-from-configuration}
+
+密钥属于密钥存储。**非敏感**配置（超时时间、特性开关、端点 URL）属于配置文件、`verum.toml` 或配置服务。将两者混在一起会让审计变得更加困难。
+
+### 开发 / 测试后端 {#dev-test-backends}
+
+用于测试的本地 `InMemorySecretStore` 模拟实现属于未来增强功能。目前，测试要么针对本地 Vault 开发服务器（`vault server -dev`）运行，要么注入一个实现了 `SecretStore` 的模拟对象。
+
+---
+
+## 文件布局 {#file-layout}
+
+| 文件 | 职责 |
+|---|---|
+| `core/security/secrets/core_protocol.vr` | `SecretStore` 协议、`Secret`、`SecretError` |
+| `core/security/secrets/aws.vr` | AWS Secrets Manager 客户端 |
+| `core/security/secrets/gcp.vr` | GCP Secret Manager 客户端 |
+| `core/security/secrets/vault.vr` | HashiCorp Vault (KV v2) 客户端 |
+| `core/security/secrets/mod.vr` | 公共重导出 |
+
+## 相关模块 {#related-modules}
+
+- [`core.security.spiffe`](/zh/docs/stdlib/security/spiffe) —— 工作负载身份；通常是 Vault 的认证方式（通过投射的 SA 令牌进行 Kubernetes 认证）。
+- [`core.security.aead`](/zh/docs/stdlib/security/aead) —— 当您在密钥存储之外缓存短期密钥时，用于对其进行静态加密。
+
+## 参考文献 {#references}
+
+- [HashiCorp Vault — KV v2 API](https://developer.hashicorp.com/vault/api-docs/secret/kv/kv-v2)
+- [AWS Secrets Manager API](https://docs.aws.amazon.com/secretsmanager/latest/apireference/)
+- [GCP Secret Manager API](https://cloud.google.com/secret-manager/docs/apis)
+- [OWASP — 密钥管理速查表](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html)

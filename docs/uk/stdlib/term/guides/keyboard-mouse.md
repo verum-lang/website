@@ -1,0 +1,122 @@
+---
+sidebar_position: 4
+title: "Клавіатура та миша"
+description: "Обробка вводу на кожному рівні — від зіставлення зі зразком для KeyCode до SGR-миші."
+locale: "uk"
+canonicalId: "stdlib/term/guides/keyboard-mouse"
+canonicalSha256: "da964720070725e7"
+slug: "/uk/docs/stdlib/term/guides/keyboard-mouse"
+---
+
+# Клавіатура та миша {#keyboard-mouse}
+
+## Події клавіатури {#key-events}
+
+Ввід із клавіатури надходить як `Event.Key(ke)`. Зчитуйте код клавіші через `ke.code()` та перевіряйте прапорці модифікаторів через `ke.modifiers()`. ANSI-парсер `InputParser` генерує `KeyEventKind.Press` для розпізнаних послідовностей клавіш.
+
+### Зіставлення {#matching}
+
+```verum
+match event {
+    Event.Key(ke) => match ke.code() {
+        KeyCode.Char('q') if ke.modifiers().is_empty() => quit(),
+        KeyCode.Char('s') if ke.modifiers().contains(Modifiers.CTRL) => save(),
+        KeyCode.Fn(5) => refresh(),        // варіант називається `Fn`, а не `F`
+        KeyCode.Escape | KeyCode.Char('q') => quit(),
+        _ => {}
+    },
+    _ => {}
+}
+```
+
+### Типові шаблони {#common-patterns}
+
+* **Навігація в стилі Vim** — `KeyCode.Char('j') | KeyCode.Down` в одній гілці.
+* **Глобальні гарячі клавіші** — перехоплюйте до диспетчеризації за режимами в `handle_event`:
+  ```verum
+  if let Event.Key(ke) = &event {
+      if ke.is_ctrl_c() { return Some(Msg.Quit); }
+  }
+  ```
+* **Перемикачі режимів** — зберігайте `Mode` у моделі й спочатку зіставляйте саме його.
+
+## Події миші {#mouse-events}
+
+У режимі SGR звіт про дії миші надходить як `Event.Mouse(me)`. Парсер перетворює 1-індексовані стовпець і рядок термінала на 0-індексовану позицію. Використовуйте `me.kind()`, щоб розрізняти дії кнопок, рух і коліщатко прокрутки. Shift, Alt та Ctrl залишаються доступними через `me.modifiers()`.
+
+Варіанти `MouseEventKind`:
+
+* `Down(button)` / `Up(button)` / `Drag(button)` із `button: Left | Right | Middle`
+* `Moved` — переміщення вказівника над терміналом без натиснутої кнопки
+* `ScrollUp` / `ScrollDown` / `ScrollLeft` / `ScrollRight`
+
+### Перевірка влучання (hit testing) {#hit-testing}
+
+```verum
+let r = some_widget_area;
+let (column, row) = me.position();
+if r.contains(column, row) {
+    // клацнули всередині віджета
+}
+```
+
+### Обробка перетягування {#drag-handling}
+
+Зберігайте прапорець `dragging: Bool` у стані й обробляйте `Drag(button)`, доки його встановлено. Метод `handle_mouse` віджета `Split` демонструє цей шаблон.
+
+## Події вставки {#paste-events}
+
+Якщо ввімкнено дужкову вставку (bracketed paste, увімкнено за замовчуванням у фреймворку застосунку), увесь вставлений вміст надходить як одна подія `Event.Paste(Text)` — ніколи не переплітається з натисканнями клавіш. Це важливо для запитів пароля та будь-якого вводу, який може бути вразливим до підміни під час вставки (paste-spoofing).
+
+## Події фокусу {#focus-events}
+
+`Event.FocusGained` / `Event.FocusLost` на терміналах, що підтримують режим 1004. Корисно для:
+
+* призупинення анімацій і таймерів, коли вікно перебуває у фоні
+* виведення маркера «зараз редагується» для командних рядків оболонки
+* оновлення даних, які могли змінитися, поки вікно було неактивним
+
+## Стандартні диспетчери {#default-dispatchers}
+
+Віджети із вбудованою обробкою клавіш надають `handle_key(ke)`, який повертає `Bool`:
+
+| Віджет | Прив'язки клавіш |
+|---|---|
+| `TextInput` | у стилі Emacs (див. [довідник](../reference/api-widgets.md#textinput)) |
+| `TextArea` | спрощений Emacs + Enter вставляє новий рядок |
+| `Dropdown` | Up/Down/PgUp/PgDn/Home/End/Enter/Esc/Backspace для пошуку |
+| `Split` через `SplitState.handle_resize_key` | зміна розміру через Ctrl+Стрілки |
+
+Ваш `handle_event` має:
+
+1. Спочатку обробляти глобальні гарячі клавіші.
+2. Передавати керування методу `handle_key` сфокусованого віджета.
+3. Переходити до дій рівня застосунку як запасного варіанта.
+
+```verum
+fn handle_event(&self, event: Event) -> Maybe<Msg> {
+    let Event.Key(ke) = event else { return None; };
+
+    // Глобальні
+    if ke.is_ctrl_c() { return Some(Msg.Quit); }
+
+    // Для сфокусованого віджета
+    match self.focus {
+        FocusSearch => Some(Msg.SearchKey(ke)),
+        FocusList   => match ke.code() {
+            KeyCode.Up   => Some(Msg.ListUp),
+            KeyCode.Down => Some(Msg.ListDown),
+            _ => None,
+        },
+    }
+}
+```
+
+Далі в `update`:
+
+```verum
+Msg.SearchKey(ke) => {
+    let _ = self.search.handle_key(ke);
+    none()
+}
+```

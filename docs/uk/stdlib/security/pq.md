@@ -1,0 +1,592 @@
+---
+sidebar_position: 8
+title: "pq — постквантова криптографія (ML-KEM, ML-DSA, SPHINCS+)"
+description: "NIST FIPS 203 (ML-KEM / Kyber), FIPS 204 (ML-DSA / Dilithium), FIPS 205 (SLH-DSA / SPHINCS+) — постквантові KEM і підписи."
+locale: "uk"
+canonicalId: "stdlib/security/pq"
+canonicalSha256: "d8ed8c2cf17871d5"
+slug: "/uk/docs/stdlib/security/pq"
+---
+
+# `core.security.pq` — постквантова криптографія {#core-security-pq-post-quantum-cryptography}
+
+:::caution{title="PQ-бекенди відсутні в цій збірці"}
+
+Кожна операція ML-KEM і ML-DSA на цій сторінці звертається до інтринсика
+часу виконання, який ця збірка не реалізує. Перевірено запуском власного
+виклику зі сторінки:
+
+```
+ml_kem_keygen(MlKemVariant.MlKem768)
+  -> Panic: @intrinsic("verum.pq.ml_kem_keygen") is not implemented in
+     this build (called from ml_kem_keygen); it has no registry entry,
+     so there is no value to return
+```
+
+`ml_kem_encapsulate` / `ml_kem_decapsulate` і все сімейство `ml_dsa_*`
+поводяться так само. Інтерпретатор виконує класичну гілку X25519.
+Відсутня операція ML-KEM не дає змоги завершити гібридний обмін.
+[X25519](/uk/docs/stdlib/security/ecc)
+
+**Що працює сьогодні:** переліки варіантів, типи ключів і шифротекстів, а також
+їхні константи розмірів є звичайним кодом Verum і відповідають задокументованим
+стандартам FIPS 203 / 204. Тож вибір параметрів і роботу з форматом передачі
+можна писати й рецензувати вже зараз; алгоритми являють собою оголошений
+інтерфейс, що очікує на бекенд.
+
+Ця примітка втратить актуальність у момент, коли буде реалізовано інтринсик
+`verum.pq.*` — тоді приклади почнуть виконуватися, і цей блок слід буде прибрати.
+
+:::
+
+
+## Чому постквантова криптографія вже зараз? {#why-post-quantum-now}
+
+Класична криптографія з відкритим ключем (RSA, ECDH, ECDSA) тримається на
+складності факторизації цілих чисел і задачі дискретного логарифму.
+**Алгоритм Шора**, запущений на достатньо великому квантовому комп’ютері,
+розв’язує обидві задачі за поліноміальний час. Такого квантового комп’ютера
+сьогодні ще не існує, але:
+
+- «Записуй зараз, розшифруй потім» — зловмисник, який записує сьогоднішні
+  рукостискання TLS, зможе розшифрувати їх, щойно з’явиться квантовий
+  комп’ютер. Дані з тривалим терміном конфіденційності (медичні картки,
+  державні таємниці) перебувають під загрозою вже *сьогодні*.
+- NIST фіналізував три PQ-стандарти в серпні 2024 року. Браузери та великі
+  CDN уже розгорнули їх у продакшні:
+  - Chrome 131+ (типово X25519MLKEM768 — 2024-11-12).
+  - Cloudflare — ~36% HTTPS-трафіку станом на початок 2026 року.
+  - Apple iMessage — впровадження PQ3 у 2024 році.
+
+Verum постачає всі три PQ-стандарти NIST, фіналізовані в серпні 2024 року:
+
+| Стандарт | Призначення | Роль |
+|---|---|---|
+| **FIPS 203 — ML-KEM** (Module-Lattice KEM, раніше Kyber) | Механізм інкапсуляції ключів | Заміна класичного ECDH / гібрид |
+| **FIPS 204 — ML-DSA** (Module-Lattice DSA, раніше Dilithium) | Цифровий підпис | Заміна класичного RSA / ECDSA |
+| **FIPS 205 — SLH-DSA** (Stateless Hash-based DSA, раніше SPHINCS+) | Цифровий підпис | Підстрахування від зламу алгебраїчної структури ML-DSA — безпека спирається лише на стійкість геш-функції до колізій |
+
+## Коли потрібна PQ-криптографія? {#when-do-i-need-pq-crypto}
+
+Прямо зараз, для продакшн-TLS 1.3 і QUIC: використовуйте **гібридний**
+`X25519MLKEM768` для обміну ключами. Саме його `core.net.tls` узгоджує
+за замовчуванням (§6.11 специфікації мережевого фреймворку).
+
+Гібрид означає: виконувати X25519 І ML-KEM-768 одночасно, об’єднати два
+спільні секрети через HKDF. Захист зберігається, доки тримається ХОЧА Б ОДНА
+схема — подвійне страхування від обох загроз:
+
+- класичного зламу ML-KEM (PQ-схема новіша й менш досліджена);
+- квантового зламу X25519 (довгострокова загроза).
+
+Щодо підписів на сертифікатах і оновленнях ПЗ: екосистема все ще перебуває
+у процесі переходу. ML-DSA схвалений FIPS, але сьогодні його використовують
+дуже небагато ланцюжків X.509 (стиснення / розмір сертифікатів є перешкодою
+для розгортання). Використовуйте його для внутрішньої автентифікації між
+сервісами, де ви контролюєте обидві сторони; для публічного PKI зачекайте,
+поки екосистема ЦСК наздожене стандарт.
+
+## Архітектура: на основі інтринсиків {#architecture-intrinsic-backed}
+
+І ML-KEM, і ML-DSA постачаються як *оголошення*, що спрямовуються до
+`@intrinsic` часу виконання. Сама арифметика на ґратках міститься в
+середовищі виконання Verum, яке наразі прив’язане до **еталонних реалізацій
+NIST**, обгорнутих у дисципліну константного часу:
+
+- `verum.pq.ml_kem_{keygen,encapsulate,decapsulate}`
+- `verum.pq.ml_dsa_{keygen,sign,verify}`
+- `verum.pq.slh_dsa_{keygen,sign,verify}`
+
+Непрямий виклик через інтринсики дає змогу середовищу виконання підміняти
+реалізації на прискорені (AVX-512 IFMA або ARMv9 SVE) без жодних змін
+у `.vr` API.
+
+Порт на чистому Verum заплановано (P3) для аудиту, початкового завантаження
+(bootstrap) та навчальних цілей, але не для продакшну — код для ґраток має
+тонкі пастки коректності, і спільнота консолідується навколо однієї еталонної
+реалізації для кожної схеми.
+
+---
+
+## ML-KEM — `core.security.pq.ml_kem` {#ml-kem-core-security-pq-mlkem}
+
+### Що таке ML-KEM? {#what-is-ml-kem}
+
+**Механізм інкапсуляції ключів** (KEM) — це двоповідомний варіант шифрування
+з відкритим ключем:
+
+```
+        Аліса                          Боб
+   ┌──────────────┐               ┌────────────────┐
+   │ (pk_A, sk_A) │ ─── pk_A ───▶ │ encapsulate    │
+   └──────────────┘               │   бере pk_A,   │
+                                  │   породжує     │
+                                  │     (ct, ss)   │
+                                  └────────┬───────┘
+         ◀───────── ct ────────────────────┘
+   ┌──────────────┐
+   │ decapsulate  │
+   │  бере sk_A,  │
+   │ відновлює ss │
+   └──────────────┘
+```
+
+`ss` — це спільний секрет (32 байти для ML-KEM). Після одного раунду передачі
+PK і одного раунду передачі CT обидві сторони мають `ss`. На відміну від ECDH,
+цей процес асиметричний — декапсуляцію може виконати лише власник `sk_A`.
+
+### Набори параметрів {#parameter-sets}
+
+FIPS 203 §8 визначає три набори параметрів:
+
+| Варіант | Категорія NIST | Безпека | PK | SK | CT | Застосування |
+|---|---|---|---|---|---|---|
+| ML-KEM-512 | Категорія 1 | ~128-біт | 800 B | 1632 B | 768 B | Обмежений розмір |
+| ML-KEM-768 | Категорія 3 | ~192-біт | 1184 B | 2400 B | 1088 B | **Рекомендований за замовчуванням** (TLS) |
+| ML-KEM-1024 | Категорія 5 | ~256-біт | 1568 B | 3168 B | 1568 B | Високий запас безпеки |
+
+Гібрид TLS 1.3 / QUIC `X25519MLKEM768` використовує середній варіант, оскільки
+він урівноважує запас безпеки та пропускну здатність рукостискання.
+
+### API {#api}
+
+```verum
+mount core.security.pq.ml_kem.{
+    MlKemVariant,       // MlKem512 | MlKem768 | MlKem1024
+    PqError,
+    MlKemKeyPair,
+    MlKemEncapsulation,
+    // Константи довжин
+    ML_KEM_SHARED_SECRET_LEN,        // 32
+    ML_KEM_512_PK_LEN,   ML_KEM_512_SK_LEN,   ML_KEM_512_CT_LEN,
+    ML_KEM_768_PK_LEN,   ML_KEM_768_SK_LEN,   ML_KEM_768_CT_LEN,
+    ML_KEM_1024_PK_LEN,  ML_KEM_1024_SK_LEN,  ML_KEM_1024_CT_LEN,
+    // Операції
+    ml_kem_keygen,
+    ml_kem_encapsulate,
+    ml_kem_decapsulate,
+};
+
+public type MlKemKeyPair is {
+    variant: MlKemVariant,
+    public_key: List<Byte>,    // довжина = variant.public_key_len()
+    secret_key: List<Byte>,    // довжина = variant.secret_key_len()
+};
+
+public type MlKemEncapsulation is {
+    variant: MlKemVariant,
+    ciphertext: List<Byte>,    // довжина = variant.ciphertext_len()
+    shared_secret: List<Byte>, // довжина = завжди 32
+};
+
+public fn ml_kem_keygen(variant: MlKemVariant) -> Result<MlKemKeyPair, PqError>;
+public fn ml_kem_encapsulate(variant: MlKemVariant, public_key: &[Byte]) -> Result<MlKemEncapsulation, PqError>;
+public fn ml_kem_decapsulate(variant: MlKemVariant, secret_key: &[Byte], ciphertext: &[Byte]) -> Result<List<Byte>, PqError>;
+```
+
+Допоміжні методи для варіанта:
+
+```verum
+implement MlKemVariant {
+    pub fn public_key_len(&self) -> Int;
+    pub fn secret_key_len(&self) -> Int;
+    pub fn ciphertext_len(&self) -> Int;
+    pub fn shared_secret_len(&self) -> Int;   // завжди 32
+}
+```
+
+### Помилки {#errors}
+
+```verum
+public type PqError is
+    | InvalidKeyLength { expected: Int, actual: Int }
+    | InvalidCiphertextLength { expected: Int, actual: Int }
+    | RngFailed
+    | BackendUnavailable
+    | DecapsulationFailure;     // рідкісна — лише для некоректно сформованих вхідних даних
+```
+
+Зверніть увагу: у коректних розгортаннях **декапсуляція ніколи не завершується
+помилкою для справді недійсного шифротексту**. ML-KEM має стійкість IND-CCA2
+завдяки перетворенню Фудзісакі–Окамото; шифротекст зловмисника породжує
+детермінований спільний секрет «неявного відхилення», який використає вузол, що
+призведе до незбігу автентифікації далі по потоку, а не до спостережуваної
+помилки. Це захищає від оракулів вибраного шифротексту.
+
+### Швидкий старт — повний цикл PQ-KEM {#quick-start-full-pq-kem-round-trip}
+
+```verum
+mount core.security.pq.ml_kem.{
+    MlKemVariant, ml_kem_keygen, ml_kem_encapsulate, ml_kem_decapsulate,
+};
+
+fn example() -> Result<(), Heap<Error>> {
+    let v = MlKemVariant.MlKem768;
+
+    // 1. Аліса генерує пару ключів.
+    let alice = ml_kem_keygen(v)?;
+
+    // 2. Аліса публікує alice.public_key; Боб отримує його.
+    // … мережа …
+
+    // 3. Боб інкапсулює на PK Аліси.
+    //    Він отримує: шифротекст для надсилання і спільний секрет для збереження.
+    let bob_enc = ml_kem_encapsulate(v, &alice.public_key)?;
+    let bob_shared = &bob_enc.shared_secret;
+    // … надіслати bob_enc.ciphertext Алісі …
+
+    // 4. Аліса декапсулює своїм секретним ключем.
+    let alice_shared = ml_kem_decapsulate(v, &alice.secret_key, &bob_enc.ciphertext)?;
+
+    // alice_shared == bob_shared
+    assert_eq(alice_shared.as_slice(), bob_shared.as_slice());
+    Ok(())
+}
+```
+
+### Гібридний PQ KEX із X25519 {#pq-hybrid-kex-with-x25519}
+
+Канонічний патерн TLS 1.3 / QUIC:
+
+```verum
+mount core.security.ecc.x25519.{X25519};
+mount core.security.pq.ml_kem.{MlKemVariant, ml_kem_keygen, ml_kem_encapsulate};
+mount core.security.kdf.hkdf.{hkdf_sha256};
+
+// Клієнт оголошує ОБИДВІ частки: класичну та PQ.
+let ecdh_sk = X25519.generate_secret_key();
+let ecdh_pk = X25519.public_key(&ecdh_sk);
+let pq_kp   = ml_kem_keygen(MlKemVariant.MlKem768)?;
+
+// `key_share` клієнта, що надсилається мережею = ecdh_pk || pq_kp.public_key
+
+// Сервер отримує, інкапсулює, надсилає назад обидві частки:
+let ecdh_ss = X25519.diffie_hellman(&server_ecdh_sk, &ecdh_pk)?;
+let pq_enc  = ml_kem_encapsulate(MlKemVariant.MlKem768, &pq_kp.public_key)?;
+
+// Об’єднання: «гібридний» спільний секрет — це ecdh_ss || pq_ss, далі пропускається через HKDF.
+let mut combined: List<Byte> = List.with_capacity(64);
+for b in ecdh_ss.as_slice() { combined.push(*b); }
+for b in pq_enc.shared_secret.as_slice() { combined.push(*b); }
+
+let mut session_key: List<Byte> = List.with_capacity(32);
+hkdf_sha256(b"x25519mlkem768", combined.as_slice(), b"session", 32, &mut session_key)?;
+```
+
+`core.net.tls` виконує саме цей патерн автоматично, коли узгоджено
+`X25519MLKEM768`.
+
+---
+
+## ML-DSA — `core.security.pq.ml_dsa` {#ml-dsa-core-security-pq-mldsa}
+
+### Що таке ML-DSA? {#what-is-ml-dsa}
+
+Схема цифрового підпису. Аліса підписує повідомлення своїм секретним ключем;
+будь-хто, хто має її відкритий ключ, може перевірити підпис. На відміну від
+ECDH/ML-KEM (спільний секрет між двома сторонами), підписи забезпечують
+*публічну верифікованість*.
+
+### Набори параметрів {#parameter-sets-1}
+
+FIPS 204 §3.6:
+
+| Варіант | Категорія NIST | Безпека | PK | SK | Sig | Застосування |
+|---|---|---|---|---|---|---|
+| ML-DSA-44 | Категорія 2 | ~128-біт | 1312 B | 2560 B | 2420 B | Обмежений розмір |
+| ML-DSA-65 | Категорія 3 | ~192-біт | 1952 B | 4032 B | 3309 B | **Рекомендований за замовчуванням** |
+| ML-DSA-87 | Категорія 5 | ~256-біт | 2592 B | 4896 B | 4627 B | Високий запас безпеки |
+
+Підписи значно більші за класичні (підпис ECDSA P-256 = 64 байти). Ланцюжки
+сертифікатів створюють помітне навантаження на пропускну здатність — це
+головна перешкода для впровадження в публічному PKI сьогодні.
+
+### API {#api-1}
+
+```verum
+mount core.security.pq.ml_dsa.{
+    MlDsaVariant,       // MlDsa44 | MlDsa65 | MlDsa87
+    MlDsaKeyPair,
+    MlDsaSignature,
+    // Константи
+    ML_DSA_44_PK_LEN,   ML_DSA_44_SK_LEN,   ML_DSA_44_SIG_LEN,
+    ML_DSA_65_PK_LEN,   ML_DSA_65_SK_LEN,   ML_DSA_65_SIG_LEN,
+    ML_DSA_87_PK_LEN,   ML_DSA_87_SK_LEN,   ML_DSA_87_SIG_LEN,
+    // Операції
+    ml_dsa_keygen,
+    ml_dsa_sign,
+    ml_dsa_verify,
+};
+
+public type MlDsaKeyPair is {
+    variant: MlDsaVariant,
+    public_key: List<Byte>,
+    secret_key: List<Byte>,
+};
+
+public type MlDsaSignature is {
+    variant: MlDsaVariant,
+    bytes: List<Byte>,
+};
+
+pub fn ml_dsa_keygen(variant: MlDsaVariant) -> Result<MlDsaKeyPair, PqError>;
+pub fn ml_dsa_sign(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte])
+    -> Result<MlDsaSignature, PqError>;
+pub fn ml_dsa_verify(variant: MlDsaVariant, public_key: &[Byte],
+                     message: &[Byte], signature: &[Byte]) -> Result<Bool, PqError>;
+```
+
+Зверніть увагу, що `ml_dsa_verify` повертає `Result<Bool, PqError>`:
+
+- `Ok(true)` — підпис дійсний.
+- `Ok(false)` — підпис коректно визнано недійсним.
+- `Err(…)` — некоректно сформовані вхідні дані (неправильна довжина ключа/підпису, помилка бекенду).
+
+### Швидкий приклад {#quick-example}
+
+```verum
+mount core.security.pq.ml_dsa.{MlDsaVariant, ml_dsa_keygen, ml_dsa_sign, ml_dsa_verify};
+
+fn example() -> Result<(), Heap<Error>> {
+    let v = MlDsaVariant.MlDsa65;
+
+    // Підписувач
+    let kp = ml_dsa_keygen(v)?;
+    let message = b"release binary sha256: ...";
+    let sig = ml_dsa_sign(v, &kp.secret_key, message)?;
+
+    // Верифікатор (окрема сторона, що вже має kp.public_key)
+    let ok = ml_dsa_verify(v, &kp.public_key, message, &sig.bytes)?;
+    assert_eq(ok, true);
+    Ok(())
+}
+```
+
+### Підпис із підмішуванням випадковості (hedged signing) {#hedged-signing}
+
+FIPS 204 §6 визначає як **детерміновані**, так і **hedged** (із підмішуванням
+випадковості) підписи. Реалізація `ml_dsa_sign` у Verum використовує hedged-підпис:
+для кожного підпису відбирається свіжа випадковість із CSPRNG часу виконання,
+яка поєднується з гешем повідомлення. Це захищає від атак із впровадженням
+помилок (fault-injection) на детерміновані підписи, зберігаючи властивості
+безпеки обох режимів.
+
+---
+
+## SPHINCS+ — `core.security.pq.sphincs_plus` {#sphincs-core-security-pq-sphincsplus}
+
+### Що таке SPHINCS+ {#what-is-sphincs}
+
+*Безстановий* (stateless) цифровий підпис *на основі геш-функцій*. Безпека
+спирається виключно на **стійкість до колізій + стійкість до пошуку другого
+прообразу** базової геш-функції — і ні на що більше. Жодної алгебраїчної
+структури, жодних припущень про ґратки, жодних теоретико-числових задач.
+
+Це робить SPHINCS+ найконсервативнішим доступним PQ-варіантом: відомі
+квантові алгоритми (алгоритм Ґровера та варіант Брассара) обмежують атаку
+загальною складністю O(2^(n/2)), що є тією самою нижньою межею, з якою
+стикається кожен примітив на основі гешів. Якщо криптоаналіз ґраток просунеться
+швидше, ніж очікувалося, і ML-DSA впаде, SPHINCS+ стане резервним варіантом,
+який не поділяє цього режиму відмови.
+
+### Компроміси порівняно з ML-DSA {#trade-offs-vs-ml-dsa}
+
+| Властивість | SPHINCS+ | ML-DSA |
+|---|---|---|
+| Відкритий ключ | 32–64 B | 1.3–2.6 KB |
+| Секретний ключ | 64–128 B | 2.5–4.9 KB |
+| Підпис | 7.8–49.9 KB | 2.4–4.6 KB |
+| Пропускна здатність підписання | повільно (~3–100 мс) | швидко (~0.5–2 мс) |
+| Пропускна здатність перевірки | швидко (~30–200 мкс) | швидко (~50–200 мкс) |
+| Припущення безпеки | лише стійкість гешу до колізій | ґратки (M-LWE / M-SIS) |
+
+Більшість продакшн-розгортань використовують ML-DSA як основний підпис, а
+SPHINCS+ як підстрахування — наприклад, гібридні сертифікати X.509, що
+перехресно підписані обома схемами. Застосунку дозволено довіряти їх
+об’єднанню; зловмисник змушений зламати обидві.
+
+### Дванадцять наборів параметрів {#twelve-parameter-sets}
+
+Дванадцять стандартизованих наборів параметрів (FIPS 205 §10.1 таблиця 2):
+
+* **Сімейство гешів** — SHA-2 або SHAKE.
+* **Рівень безпеки** — 128 / 192 / 256 бітів PQ.
+* **Варіант** — `s` (малий підпис, повільніше підписання) або `f` (швидке підписання, більший підпис).
+
+```verum
+public type SphincsPlusVariant is
+    | SlhDsaSha2_128s | SlhDsaSha2_128f
+    | SlhDsaSha2_192s | SlhDsaSha2_192f
+    | SlhDsaSha2_256s | SlhDsaSha2_256f
+    | SlhDsaShake_128s | SlhDsaShake_128f
+    | SlhDsaShake_192s | SlhDsaShake_192f
+    | SlhDsaShake_256s | SlhDsaShake_256f;
+```
+
+Методи доступу до розмірів для кожного варіанта повторюють ML-DSA:
+
+```verum
+implement SphincsPlusVariant {
+    pub fn public_key_len(&self) -> Int;
+    pub fn secret_key_len(&self) -> Int;
+    pub fn signature_len(&self) -> Int;
+    pub fn nist_category(&self) -> Int;     // 1, 3 або 5
+    pub fn is_fast(&self) -> Bool;          // true для варіантів `f`
+}
+```
+
+### API {#api-2}
+
+```verum
+mount core.security.pq.sphincs_plus.{
+    SphincsPlusVariant, SphincsPlusKeyPair, SphincsPlusSignature,
+    slh_dsa_keygen, slh_dsa_sign, slh_dsa_verify,
+};
+
+let kp = slh_dsa_keygen(SphincsPlusVariant.SlhDsaSha2_128s)?;
+let sig = slh_dsa_sign(kp.variant, &kp.secret_key, b"message")?;
+let ok = slh_dsa_verify(sig.variant, &kp.public_key, b"message", &sig.bytes)?;
+assert(ok);
+```
+
+### Підпис із підмішуванням випадковості (за замовчуванням) {#hedged-signing-default}
+
+`slh_dsa_sign` використовує підмішування випадковості (hedged): випадковість
+для кожного підпису береться з CSPRNG часу виконання та XOR’иться з
+детермінованим nonce, виведеним із секретного ключа та повідомлення
+(суворо за FIPS 205 §10.2). Якщо CSPRNG часу виконання дає збій, функція
+переходить на детерміноване підписання — підпис залишається дійсним;
+втрачається лише стійкість до атак із впровадженням помилок.
+
+### Коли який варіант обирати {#when-to-choose-which-variant}
+
+| Сценарій | Рекомендовано |
+|---|---|
+| Мінімальний бюджет під відкритий ключ on-chain; одноразове підписання | `SlhDsaSha2_128s` |
+| Швидке підписання для високопродуктивних потоків журналів | `SlhDsaSha2_128f` |
+| Максимальний 256-бітний PQ-мінімум; підпис раз — перевірка багато разів | `SlhDsaSha2_256s` |
+| Криптографічний стек повністю на базі SHAKE | відповідний `SlhDsaShake_*` |
+
+---
+
+## Міркування безпеки {#security-considerations}
+
+### Неявне відхилення в ML-KEM {#implicit-rejection-in-ml-kem}
+
+`decapsulate` у ML-KEM **ніколи** не повертає чіткої помилки «недійсний
+шифротекст» для коректно сформованих вхідних даних потрібної довжини.
+Зловмисник, який подає сміттєвий шифротекст, отримує у відповідь
+детермінований спільний секрет — конкретно `Hash(sk, ct)` — який він не може
+передбачити без `sk`.
+
+Це ключова властивість перетворення Фудзісакі–Окамото: подальше використання
+«неправильного» спільного секрету призводить до відмов автентифікації далеко
+від етапу декапсуляції, не даючи зловмиснику жодної інформації.
+
+Ваш протокол має продовжувати використовувати повернений спільний секрет і
+дозволяти звичайній автентифікації AEAD завершитися невдачею. **Не** обробляйте
+окремо шифротекст, що «виглядає неправильно», через раннє відхилення — це
+створює витік інформації.
+
+### Зберігання ключів {#key-storage}
+
+- Секретні ключі ML-KEM мають розмір 1.6–3.2 КіБ — це не одне щільне
+  значення на кшталт 32-байтного скаляра ECDH. Зберігайте їх обережно; не
+  змішуйте фрагменти з іншими ключами.
+- Секретні ключі ML-DSA мають розмір 2.5–4.9 КіБ.
+- Очищуйте пам’ять під час звільнення (drop); для довгострокових ключів
+  віддавайте перевагу апаратним сховищам ключів.
+
+### Сторонні канали {#side-channels}
+
+- Обидві схеми реалізовано в середовищі виконання з дотриманням дисципліни
+  константного часу. Операції на ґратках не розгалужуються за секретними бітами.
+- Множення поліномів (гарячий шлях) використовує теоретико-числові
+  перетворення (NTT), які за своєю природою працюють за константний час.
+- Нуль таблиць, індексованих секретними бітами.
+
+### Гібрид із класичною схемою — рекомендовано {#hybrid-with-classical-recommended}
+
+Жодна з PQ-схем не пройшла десятиліть криптоаналітичної перевірки, яку мають
+RSA / ECC. Консенсус спільноти (NIST, IETF, Chrome, Cloudflare, …) полягає в
+тому, щоб розгортати **гібриди** у найближчому майбутньому. Навіть якщо буде
+знайдено злам ML-KEM, класична гілка X25519 збереже безпеку рукостискання.
+
+`core.net.tls` узгоджує гібрид за замовчуванням. Не вимикайте його, якщо не
+знаєте напевно, що він вам не потрібен.
+
+### Повторне відтворення підпису {#signature-replay}
+
+ML-DSA забезпечує *неспростовність* того, хто підписав повідомлення, але НЕ
+захищає від повторного відтворення (replay). Завжди включайте унікальний
+ідентифікатор (nonce, часову мітку, порядковий номер) у підписане
+повідомлення, якщо повторне відтворення є загрозою.
+
+---
+
+## Продуктивність {#performance}
+
+### ML-KEM-768 {#ml-kem-768}
+
+| Операція | Еталонне середовище виконання | Прискорена версія |
+|---|---|---|
+| keygen | ~50 мкс | ~15 мкс |
+| encapsulate | ~60 мкс | ~18 мкс |
+| decapsulate | ~70 мкс | ~22 мкс |
+
+~5–20× повільніше за X25519 ECDH за реальним часом, але все одно менше мілісекунди.
+
+### ML-DSA-65 {#ml-dsa-65}
+
+| Операція | Еталонне середовище виконання | Прискорена версія |
+|---|---|---|
+| keygen | ~150 мкс | ~50 мкс |
+| sign (у середньому) | ~400 мкс | ~120 мкс |
+| verify | ~180 мкс | ~55 мкс |
+
+Затримка `sign` має високу дисперсію (аж до кількох мс) через цикл вибірки
+з відхиленням у hedged-підписі. Добре амортизується на великих обсягах
+повідомлень.
+
+---
+
+## Тестові вектори {#test-vectors}
+
+Тестові вектори NIST ACVP усебічно покривають обидві схеми. Середовище
+виконання Verum проходить перехресну валідацію за ними:
+
+- ML-KEM: [NIST KAT](https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/post-quantum-cryptography)
+- ML-DSA: та сама URL-адреса
+
+Специфікаційний набір VCS у Verum (запланований у `vcs/specs/L1-core/security/run/`)
+закріплює набір векторів для регресійного тестування під час оновлень
+середовища виконання.
+
+---
+
+## Структура файлів {#file-layout}
+
+| Файл | Роль |
+|---|---|
+| `core/security/pq/ml_kem.vr`       | ML-KEM-512/768/1024 |
+| `core/security/pq/ml_dsa.vr`       | ML-DSA-44/65/87 |
+| `core/security/pq/sphincs_plus.vr` | SLH-DSA-{SHA2,SHAKE}-{128,192,256}{s,f} — 12 наборів параметрів |
+| `core/security/pq/mod.vr`          | Публічні реекспорти |
+
+## Пов’язані модулі {#related-modules}
+
+- [`core.security.ecc.x25519`](/uk/docs/stdlib/security/ecc) — поєднуйте
+  з ML-KEM для гібридного PQ KEX.
+- [`core.security.kdf.hkdf`](/uk/docs/stdlib/security/kdf) — об’єднуйте
+  гібридні спільні секрети через HKDF.
+- [`core.net.tls`](/uk/docs/stdlib/net/tls/) — узгоджує
+  `X25519MLKEM768` за замовчуванням.
+
+## Джерела {#references}
+
+- [NIST FIPS 203 — ML-KEM](https://doi.org/10.6028/NIST.FIPS.203)
+- [NIST FIPS 204 — ML-DSA](https://doi.org/10.6028/NIST.FIPS.204)
+- [NIST FIPS 205 — SLH-DSA](https://doi.org/10.6028/NIST.FIPS.205)
+- [IETF draft-ietf-tls-hybrid-design](https://datatracker.ietf.org/doc/draft-ietf-tls-hybrid-design/) — гібридний дизайн TLS
+- [Cloudflare: The state of PQ in TLS](https://blog.cloudflare.com/pq-2024)
+- Bernstein, Lange, «Post-quantum cryptography» (2017), *Nature*

@@ -1,0 +1,203 @@
+---
+sidebar_position: 12
+title: "Assistance à la rédaction de preuves"
+description: "Documentation Verum : Assistance à la rédaction de preuves."
+locale: "fr"
+canonicalId: "tooling/proof-drafting"
+canonicalSha256: "4e06cae364032315"
+slug: "/fr/docs/tooling/proof-drafting"
+---
+
+# `verum proof-draft` — Assistance sans friction à la rédaction de preuves {#verum-proof-draft-zero-friction-proof-drafting}
+
+`verum proof-draft` est l’interface IDE / REPL / CI du **moteur de
+suggestion classée de tactiques** de Verum. À partir d’un nom de
+théorème, d’une description du but ciblé et d’une liste de lemmes
+disponibles, il émet des suggestions classées pour l’étape suivante, avec
+justifications, scores et catégories — les données exactes que votre IDE
+affiche lorsque vous survolez un but de preuve ouvert.
+
+## Modèle mental {#mental-model}
+
+Un état de preuve ciblé comporte :
+
+- Un **but** — la proposition que vous essayez de prouver à cet instant.
+- Un **nom de théorème** — le propriétaire du corps de preuve, utilisé
+  pour l’attribution des diagnostics.
+- Un ensemble de **lemmes disponibles** dans la portée, chacun doté
+  d’un nom, d’une signature et d’une lignée (`core` / `corpus` /
+  local au projet).
+
+Le moteur de suggestion projette cet état en une liste classée de
+**suggestions**. Chaque suggestion contient :
+
+- `snippet` — une invocation de tactique prête à insérer (par ex. `apply succ_pos`).
+- `rationale` — justification en une ligne.
+- `score` — vraisemblance dans `[0, 1]`.
+- `category` — `lemma` / `tactic` / `navigation` / `rewriting` / `llm`.
+
+La CLI sert de couche de transport : votre éditeur, script de build ou
+shell l’invoque et lit la sortie structurée. Les mêmes suggestions
+apparaissent dans les panneaux de survol de l’IDE, les listes d’actions
+de code et les éléments de complétion.
+
+## Sous-commande {#subcommand}
+
+```bash
+verum proof-draft --theorem <T> --goal <G> \
+                  [--lemma name:::signature[:::lineage]]… \
+                  [--max <N>] [--format plain|json]
+```
+
+Le drapeau `--lemma` est répétable et utilise `:::` comme séparateur
+multi-composants (choisi pour éviter toute collision avec les
+identifiants, les types et tout métacaractère shell courant) :
+
+```text
+--lemma name:::signature[:::lineage]
+
+  name      — identifiant stable (le nom à citer via `apply name`)
+  signature — représentation formatée du type / de la proposition
+  lineage   — étiquette de provenance, vaut "corpus" par défaut si absente
+```
+
+Exemple :
+
+```bash
+$ verum proof-draft \
+    --theorem thm \
+    --goal "forall x. x > 0 -> succ(x) > 0" \
+    --lemma "succ_pos:::forall x. x > 0 -> succ(x) > 0:::core" \
+    --max 5
+Goal: forall x. x > 0 -> succ(x) > 0
+Theorem: thm
+Suggestions (3):
+
+  1. [1.00 | lemma]      apply succ_pos;
+     ↪ direct match — lemma's conclusion unifies with the goal
+  2. [0.60 | navigation] intro h;
+     ↪ Π-shaped goal — introducing the antecedent simplifies further dispatch
+  3. [0.20 | tactic]     apply auto;
+     ↪ fallback portfolio dispatch
+```
+
+`--max` tronque la liste classée (5 par défaut). `--format json` émet
+une charge utile structurée adaptée à l’intégration dans un IDE :
+
+```json
+{
+  "schema_version": 1,
+  "theorem": "thm",
+  "goal": "forall x. x > 0 -> succ(x) > 0",
+  "suggestion_count": 3,
+  "suggestions": [
+    { "snippet": "apply succ_pos;", "rationale": "...",
+      "score": 1.0, "category": "lemma" },
+    { "snippet": "intro h;",         "rationale": "...",
+      "score": 0.6, "category": "navigation" },
+    { "snippet": "apply auto;",      "rationale": "...",
+      "score": 0.2, "category": "tactic" }
+  ]
+}
+```
+
+## Contrat de classement {#ranking-contract}
+
+Le moteur par défaut suit trois règles :
+
+1. **L’unification directe l’emporte.** Un lemme dont la conclusion
+   correspond structurellement au but obtient le score 1.0 et est
+   classé premier.
+2. **Les buts en forme Π proposent `intro`.** Lorsque le but est un
+   quantificateur ou une implication, le moteur fait remonter l’étape de
+   navigation correspondante (`intro h`, `witness e`, etc.) avec un
+   score ≥ 0.6.
+3. **Solution de repli systématique.** Même lorsqu’aucune correspondance
+   directe n’existe, le moteur émet au moins `apply auto;` au score 0.2
+   afin que l’utilisateur ne se retrouve jamais face à une liste vide.
+
+Les suggestions de score nul sont filtrées : les lemmes dont la
+signature ne partage aucun élément structurel avec le but sont écartés
+(pas d’encombrement avec `apply unrelated_lemma;`).
+
+## Contrat de validation — `verum proof-draft` {#validation-contract}
+
+Le gestionnaire valide les entrées en amont et remonte des erreurs
+exploitables :
+
+| Règle | Message d’erreur |
+|---|---|
+| `--theorem` vide | `--theorem must be non-empty` |
+| `--goal` vide | `--goal must be non-empty` |
+| `--max 0` | `--max must be > 0` |
+| `--format` différent de `plain` / `json` | `--format must be 'plain' or 'json'` |
+| `--lemma` malformé (sans `:::`) | `--lemma must be name:::signature[:::lineage]` |
+| `--lemma` avec `name` vide | `--lemma name component must be non-empty` |
+| `--lemma` avec `signature` vide | `--lemma signature component must be non-empty` |
+
+Chaque règle produit un code de sortie non nul afin que les pipelines CI
+puissent s’appuyer sur le contrat.
+
+## Intégration IDE typique {#typical-ide-integration}
+
+Une simple boucle shell appelée depuis le point d’extension « afficher
+les suggestions » de n’importe quel éditeur :
+
+```bash
+verum proof-draft \
+  --theorem "$THEOREM" \
+  --goal "$FOCUSED_GOAL" \
+  --lemma "$LEMMA1:::$SIG1:::$LINEAGE1" \
+  --lemma "$LEMMA2:::$SIG2:::$LINEAGE2" \
+  --format json \
+| jq -r '.suggestions[] | "\(.score)\t\(.snippet)"'
+```
+
+La mise en cache par IDE relève du consommateur ; la CLI elle-même est
+sans état.
+
+## Utiliser les suggestions dans vos preuves {#using-suggestions-in-your-proofs}
+
+Lorsque l’IDE renvoie une liste classée, le flux de travail naturel
+consiste à appliquer la première suggestion au corps de preuve ouvert et
+à recommencer :
+
+```verum
+@verify(formal)
+theorem succ_strictly_positive(x: Int)
+    requires x > 0
+    ensures succ(x) > 0
+    proof by {
+        // suggestion n° 1 : apply succ_pos;
+        apply succ_pos
+    };
+```
+
+Si la suggestion n° 1 ne ferme pas le but, le moteur a travaillé sur
+l’état **initial** — réinvoquez `verum proof-draft` sur le nouveau but
+produit par la preuve partielle. La plupart des intégrations IDE se
+rafraîchissent automatiquement à chaque frappe.
+
+## Composer des moteurs de suggestion personnalisés {#composing-custom-suggestion-engines}
+
+Des moteurs locaux au projet peuvent tourner en parallèle du moteur par
+défaut : un adaptateur `llm-tactic` qui demande des complétions à un
+modèle de langage, un adaptateur de recherche dans le registre qui fait
+une correspondance approximative des noms de lemmes, etc. La CLI
+consomme les moteurs configurés par le projet ; les suggestions
+fusionnées sont reclassées par score, les ex æquo étant départagés selon
+l’ordre des sources.
+
+## Références croisées {#cross-references}
+
+- **[Catalogue des tactiques](/fr/docs/tooling/tactic-catalogue)** — la
+  surface de combinateurs sous-jacente à partir de laquelle chaque
+  suggestion est construite.
+- **[Réparation de preuves](/fr/docs/tooling/proof-repair)** — lorsqu’un
+  but a *échoué*, demandez au moteur de réparation des correctifs
+  structurés et classés.
+- **[Vérification → DSL de tactiques](/fr/docs/verification/tactic-dsl)** —
+  la syntaxe de script de preuve dans laquelle les suggestions se
+  compilent.
+- **[Vérification → preuves](/fr/docs/verification/proofs)** — grammaire
+  complète du corps de preuve et modèle d’exécution.

@@ -1,0 +1,286 @@
+---
+title: 真正实用的精化模式
+description: 使用精化类型进行领域建模——常见习惯用法及其权衡。
+locale: "zh"
+canonicalId: "cookbook/refinements"
+canonicalSha256: "c9435fa13d965e72"
+slug: "/zh/docs/cookbook/refinements"
+---
+
+# 精化模式 {#refinement-patterns}
+
+精化类型（refinement type）为类型附加一个谓词：该精化类型的每一个值都必须满足这个谓词。SMT 求解器会在编译期进行检查；除非精化跨越了动态边界（如反序列化、FFI），否则不会产生任何运行时开销。
+
+有关语法和形式化细节，请参阅 [language/refinement-types](/zh/docs/language/refinement-types)。本页提供常用配方的清单。
+
+## 数值边界 {#numeric-bounds}
+
+```verum
+type Positive<T: Numeric>  is T { self > T.zero() };
+type NonZero<T: Numeric>   is T { self != T.zero() };
+type NonNeg<T: Numeric>    is T { self >= T.zero() };
+type Negative<T: Numeric>  is T { self < T.zero() };
+
+type Percentage            is Float { 0.0 <= self && self <= 100.0 };
+type UnitInterval          is Float { 0.0 <= self && self <= 1.0 };
+type Probability           is UnitInterval;
+type Octet                 is Int   { 0 <= self && self <= 255 };
+type Port                  is Int   { 1 <= self && self <= 65535 };
+type HttpStatus            is Int   { 100 <= self && self <= 599 };
+type UnixTimestamp         is Int   { 0 <= self && self <= 253_402_300_799 };
+```
+
+只要 SMT 求解器能够证明，算术运算就会保留精化约束：
+
+```verum
+fn double(p: Positive<Int>) -> Positive<Int> {
+    p * 2                                // 依然为正数；编译器会进行验证
+}
+```
+
+对于不能明显保留约束的操作，编译器会要求提供证明——通常只需要一个 `@verify(formal)` 或一条显式的 `ensures`。
+
+## 长度索引集合 {#length-indexed-collections}
+
+```verum
+type NonEmpty<T>           is List<T> { self.len() > 0 };
+type AtLeast<T, const N: Int>   is List<T> { self.len() >= N };
+type AtMost<T, const N: Int>    is List<T> { self.len() <= N };
+type ExactLen<T, const N: Int>  is List<T> { self.len() == N };
+
+fn first<T: Copy>(xs: &NonEmpty<T>) -> T {
+    xs[0]                                // 索引安全 —— 精化类型证明了这一点
+}
+
+fn average(xs: &NonEmpty<Float>) -> Float {
+    let sum: Float = xs.iter().sum();
+    sum / (xs.len() as Float)            // 除法安全 —— len > 0
+}
+```
+
+### 长度索引向量 {#length-indexed-vectors}
+
+对于静态大小的向量，请使用数组类型，而不是经过精化的列表：
+
+```verum
+type Vec3 is [Float; 3];
+
+fn dot(a: &Vec3, b: &Vec3) -> Float {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]   // 无需长度检查
+}
+```
+
+`[Float; 3]` 是与 `List<Float>` 截然不同的类型；长度直接体现在类型本身中，而非谓词里。
+
+## 结构不变量 {#structural-invariants}
+
+```verum
+type Sorted<T: Ord>        is List<T> { self.is_sorted() };
+type Unique<T: Eq + Hash>  is List<T> { self.is_unique() };
+type Palindrome            is Text   { self == self.reversed() };
+type UpperCase             is Text   { self == self.to_upper() };
+type NoWhitespace          is Text   { !self.contains_whitespace() };
+type AsciiOnly             is Text   { self.chars().all(|c| c.is_ascii()) };
+```
+
+其中一些谓词（`is_sorted`、`is_unique`）并非 SMT 原生支持——它们需要精化反射；请参阅
+[verification/refinement-reflection](/zh/docs/verification/refinement-reflection)。
+
+## 模式校验文本 {#pattern-validated-text}
+
+```verum
+type Email    is Text { self.matches(rx#"^[^@\s]+@[^@\s]+\.[^@\s]+$") };
+type IPv4Text is Text { self.matches(rx#"^(\d{1,3}\.){3}\d{1,3}$") };
+type UUIDText is Text { self.len() == 36 && self.matches(rx#"^[0-9a-f-]{36}$") };
+type ISBN     is Text { self.matches(rx#"^\d{9}[\dX]$") || self.matches(rx#"^\d{13}$") };
+type Slug     is Text { self.matches(rx#"^[a-z0-9][a-z0-9-]*$") };
+type Hex64    is Text { self.len() == 16 && self.matches(rx#"^[0-9a-f]+$") };
+```
+
+`rx#` 标签字面量会在编译期进行校验（请参阅 [language/tagged-literals](/zh/docs/language/tagged-literals)）；正则表达式本身已知是良构的，并且 SMT 求解器会使用正则理论对成员关系进行推理。
+
+## 跨参数精化 {#cross-parameter-refinements}
+
+当一个参数约束另一个参数时：
+
+```verum
+fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int { self >= lo && self <= hi } {
+    if x < lo { lo }
+    else if x > hi { hi }
+    else { x }
+}
+```
+
+`hi: Int { self >= lo }` 表示“`hi` 不得小于 `lo`”。返回值的精化约束则是被截断（clamp）后的结果范围。
+
+对于复杂的跨参数约束，请使用 `requires`：
+
+```verum
+fn substring(s: &Text, start: Int, len: Int) -> &Text
+    requires 0 <= start
+    requires start + len <= s.len()
+{
+    &s[start..start + len]
+}
+```
+
+每个调用点上的 SMT 证明义务为 `0 ≤ start ∧ start + len ≤ s.len()`；只要无法满足其中任何一项，编译就会失败。
+
+## 记录级不变量 {#record-level-invariants}
+
+记录类型上的精化约束用于限制整个值，将多个字段关联在一起：
+
+```verum
+type BankAccount is {
+    balance:       Float { self >= 0.0 },
+    account_number: Text  { self.len() == 10 },
+    owner:         NonEmpty<Char>,
+}
+where self.balance == 0.0 || self.last_activity.is_some();
+```
+
+末尾的 `where` 是整条记录的谓词：“如果余额为零，则必须记录有 last_activity”——这种跨多个字段的不变量只能通过这种方式表达。
+
+### 元组精化 {#tuple-refinements}
+
+```verum
+type TimeRange is (Instant, Instant) { self.0 <= self.1 };
+
+fn duration(r: TimeRange) -> Duration {
+    r.1 - r.0                            // 由精化保证非负
+}
+```
+
+## 跨越操作保持的不变量 {#invariants-that-survive-operations}
+
+在可变方法上使用 `where ensures` 来保持精化约束：
+
+```verum
+fn insert_sorted<T: Ord>(xs: &mut Sorted<T>, x: T)
+    where ensures self.is_sorted(),
+          ensures self.len() == old(self.len()) + 1
+{
+    let pos = xs.partition_point(|y| *y < x);
+    xs.insert(pos, x);
+}
+```
+
+SMT 求解器会消解该证明：在 `partition_point` 处插入元素会保持有序性，且长度增加 1。
+
+### 只读观察 {#read-only-observation}
+
+仅对精化值进行*观察*的方法是零代价的：
+
+```verum
+implement Sorted<T: Ord> {
+    fn max(&self) -> Maybe<&T> where self.len() > 0 {
+        self.last()                      // 最后一个元素即为最大值（有序）
+    }
+}
+```
+
+## 函数结果上的精化 {#refinement-on-function-results}
+
+为返回类型标注精化约束：
+
+```verum
+fn abs(x: Int) -> Int { self >= 0 } {
+    if x < 0 { -x } else { x }
+}
+
+fn is_valid(u: &User) -> Bool {
+    u.email.is_some() && u.age >= 0
+}
+
+fn validate(u: &User) -> Bool { self => u.email.is_some() } {
+    is_valid(u)
+}
+```
+
+`Bool` 返回值上的 `{ self => u.email.is_some() }` 精化表示：“如果结果为 true，则 `u.email.is_some()` 成立。”这非常适合用于*精化谓词*——同时返回一个布尔标志和一条不变量。
+
+## 使用求解器已经理解的精化 {#using-refinements-the-solver-already-understands}
+
+有时谓词本身就是 SMT 原生支持的——算术、索引、有界量词——完全不需要反射：
+
+```verum
+type NonNegative is Float { self >= 0.0 };              // SMT 原生
+type Bounded     is Int   { 0 <= self && self <= 100 }; // SMT 原生
+type Power2      is Int   { self & (self - 1) == 0 };   // 位运算，SMT 原生
+```
+
+`is_sorted()`、`is_palindrome()`、`is_cyclic()` 则确实需要反射——请按符合资格的写法编写辅助函数（纯函数、单个表达式）：
+
+```verum
+public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {
+    forall i in 0..xs.len() - 1. xs[i] <= xs[i + 1]
+}
+
+type Sorted<T: Ord> is List<T> { is_sorted(self) };
+```
+
+请参阅 [verification/refinement-reflection](/zh/docs/verification/refinement-reflection)。
+
+## 转换与强制转型 {#conversion-and-coercion}
+
+精化类型是其基类型的**子类型**。你可以在模式匹配中利用这一关系，也可以自动放宽为基类型：
+
+```verum
+fn demote(p: Positive<Int>) -> Int {
+    p                                   // 自动放宽（widening）
+}
+```
+
+要从基类型转换到精化类型（Int → Positive），你必须证明该谓词：
+
+```verum
+fn try_positive(x: Int) -> Maybe<Positive<Int>> {
+    if x > 0 { Maybe.Some(x) }          // 由求解器验证
+    else     { Maybe.None }
+}
+```
+
+`if x > 0` 分支为 SMT 求解器提供了证明 `x` 满足 `self > 0` 谓词所需的事实。
+
+## 常见陷阱 {#pitfalls}
+
+### 过度约束代价高昂 {#overconstraining-is-expensive}
+
+一个接受 `NonEmpty<T>` 的函数会要求每个调用者在编译期证明该列表非空。请只为真正关键的核心不变量保留精化类型。
+
+在以下情况优先使用精化类型：
+- 该不变量是安全性的前置条件（如索引、除法）。
+- 该不变量对正确性至关重要（如余额 ≥ 0）。
+- 类型边界正是该不变量发挥作用的位置。
+
+在以下情况避免使用精化类型：
+- 该不变量只是机会性的（如性能优化提示）。
+- 该不变量在局部容易证明，但在全局难以证明。
+- 运行时检查成本几乎可以忽略（`if` + 提前返回）。
+
+### 非单调精化 {#non-monotone-refinements}
+
+只有在新增元素 `>=` 最后一个元素时，`.push` 才能保持 `Sorted<T>`。如果你需要频繁插入任意元素，请使用 `List<T>`，并在需要有序性时再通过 `.sort()` 转换。
+
+### 可变共享状态上的精化 {#refinements-on-mutable-shared-state}
+
+`&mut T` 上的精化会在跨观察点之间追踪不变量，但持有精化类型 `T` 的 `Shared<Mutex<T>>` 只会在锁释放时才验证精化——在 `lock().await` 与 `drop(guard)` 之间，值可以暂时偏离规格。请将精化设计为在**释放点**成立，而非在修改中途成立。
+
+### 编译期开销 {#cost-at-compile-time}
+
+复杂的精化会拖慢 SMT 引擎。如果编译时间膨胀，请为热点位置标注 `@verify(fast)`，或在非关键路径上使用 `@verify(runtime)`。
+
+## 另请参阅 {#see-also}
+
+- **[language/refinement-types](/zh/docs/language/refinement-types)** ——
+  语法参考。
+- **[verification/refinement-reflection](/zh/docs/verification/refinement-reflection)** ——
+  哪些函数会被反射，以及它们会转换为什么。
+- **[language/dependent-types](/zh/docs/language/dependent-types)** ——
+  何时需要在类型中携带值。
+- **[verification/smt-routing](/zh/docs/verification/smt-routing)** ——
+  复杂精化如何进行求解分派。
+- **[tutorials/refinement-types](/zh/docs/tutorials/refinement-types)** ——
+  一个完整演练示例。
+- **[tutorials/verified-data-structure](/zh/docs/tutorials/verified-data-structure)** ——
+  在变更操作下依然保持的精化约束。

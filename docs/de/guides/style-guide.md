@@ -1,0 +1,293 @@
+---
+sidebar_position: 2
+title: Styleguide
+description: Benennung, Formatierung, Importe, Idiome – die Konventionen, denen die Standardbibliothek folgt.
+locale: "de"
+canonicalId: "guides/style-guide"
+canonicalSha256: "5e9602da16567d21"
+slug: "/de/docs/guides/style-guide"
+---
+
+# Styleguide {#style-guide}
+
+Konventionen, die von `core/` und dem Compiler selbst verwendet werden. Angewendet durch
+`verum fmt`; durchgesetzt (mit Überschreibungen) durch `verum lint`.
+
+## Benennung {#naming}
+
+### Typen {#types}
+
+`UpperCamelCase`. Typkonstruktoren (Varianten) in derselben Schreibweise.
+
+```verum
+type User is { id: UserId, name: Text };
+type Shape is Circle | Square | Triangle;
+type HttpError is Timeout | ConnectionReset | InvalidStatus(Int);
+```
+
+### Protokolle {#protocols}
+
+`UpperCamelCase`, üblicherweise ein Verb oder Adjektiv.
+
+```verum
+type Serializable is protocol { ... };
+type Ord          is protocol { ... };
+type IntoIterator is protocol { ... };
+```
+
+### Funktionen, Methoden, Variablen {#functions-methods-variables}
+
+`snake_case`.
+
+```verum
+fn build_query(filter: &Filter) -> Query { ... }
+let request_count = 0;
+```
+
+### Konstanten und Statics {#constants-statics}
+
+`UPPER_SNAKE_CASE`.
+
+```verum
+const MAX_RETRIES: Int = 3;
+const DEFAULT_BUF_CAPACITY: Int = 8192;
+static mut COUNTER: AtomicU64 = AtomicU64.new(0);
+```
+
+### Module {#modules}
+
+`lower_snake_case`, Singular für Konzepte, Plural, wenn das Modul
+Instanzen sammelt.
+
+```
+core.net.tcp           // Konzept
+core.collections       // Sammlung von Typen
+core.math.linalg       // Teilgebiet
+```
+
+### Generische Parameter {#generic-parameters}
+
+Ein Buchstabe, großgeschrieben, möglichst aussagekräftig. Verwenden Sie `T` für einzelne
+Typparameter, `K`/`V` für Schlüssel/Werte, `E` für Fehler, `F` für
+Funktionen, `S` für Zustand, `I` für Iteratoren.
+
+```verum
+fn fold<T, B, F>(iter: I, init: B, f: F) -> B
+    where I: Iterator<Item = T>, F: fn(B, T) -> B
+```
+
+### Lebensdauern {#lifetimes}
+
+Ein einzelner Kleinbuchstabe. Erscheinen in Verum selten; wenn doch, verwenden Sie
+`'a`, `'b` oder beschreibende Namen für langlebige Gültigkeitsbereiche (`'arena`,
+`'world`).
+
+## Formatierung {#formatting}
+
+`verum fmt` ist die maßgebliche Instanz. Wichtige durchgesetzte Regeln:
+
+- **4 Leerzeichen Einrückung.** Keine Tabs.
+- **Zeilenbreite 100 Zeichen.** Ausnahmen für URLs und lange
+  Literale.
+- **Nachgestellte Kommas** in mehrzeiligen Listen / Tupeln / Records.
+- **Eine Anweisung pro Zeile.** Ausnahme: einzeiliger Kontrollfluss
+  (`if x { foo() } else { bar() }`) bis zu 80 Zeichen.
+- **Typannotationen stehen bei der Bindung**: `let x: Int = 42;`, nicht
+  `let x = 42 : Int;`.
+
+### Geschweifte Klammern {#braces}
+
+Öffnende geschweifte Klammer in derselben Zeile wie die Deklaration:
+
+```verum
+fn foo(x: Int) -> Int {
+    x + 1
+}
+```
+
+Niemals:
+
+```verum
+fn foo(x: Int) -> Int
+{
+    x + 1
+}
+```
+
+### Feldinitialisierer {#field-initialisers}
+
+```verum
+let u = User {
+    id: UserId(42),
+    name: "Alice".to_string(),
+    email: "alice@example.com".to_string(),
+};
+```
+
+`..other` für Record-Updates steht zuletzt, ohne nachgestelltes Komma:
+
+```verum
+let v2 = User { name: "Bob".to_string(), ..user };
+```
+
+## Importe {#imports}
+
+### Reihenfolge {#ordering}
+
+1. Standardbibliothek (`mount core.*`).
+2. Externe Cogs.
+3. Aktuelles Cog (`mount .self.*`, `mount .super.*`, `mount .crate.*`).
+
+Eine Leerzeile zwischen den Gruppen. Innerhalb einer Gruppe alphabetisch.
+
+```verum
+mount core.io.*;
+mount core.collections.{List, Map};
+mount core.time.Duration;
+
+mount http.{Request, Response};
+mount serde.Deserialize;
+
+mount .self.config.Config;
+mount .self.util.*;
+```
+
+### Glob-Importe {#glob-imports}
+
+Erlaubt für Prelude-artige Module (`mount core.*`). Anderswo vermeiden;
+machen Sie explizit, was Sie hereinholen.
+
+## Sichtbarkeit {#visibility}
+
+- Standardmäßig privat. Verwenden Sie `pub` für die exportierte API.
+- Verwenden Sie die Schreibweise `pub(cog)`, um Cog-weiten Zugriff auszudrücken. `internal` ist ein
+  eigenständiger Modifikator und bleibt in der aktuellen Zugriffsprüfung auf das
+  definierende Modul beschränkt.
+- Prüfen Sie die [Einschränkungen der Import-Sichtbarkeit](/de/docs/language/modules#visibility),
+  bevor Sie sich auf eingeschränkten Zugriff verlassen: Quell-Importe können diese Elemente ablehnen,
+  und einige Projektladepfade bewahren ihre Einschränkungen nicht.
+- Dokumentierte öffentliche Elemente erhalten `///`-Dokumentationskommentare.
+
+## Dokumentation {#documentation}
+
+- `///`-Dokumentationskommentare gehören zum folgenden Element.
+- `//!`-innere Dokumentationskommentare gehören zum umschließenden Modul.
+- Bevorzugen Sie beispielreiche Dokumentationskommentare; die Standardbibliothek nutzt dies intensiv.
+
+```verum
+/// Verdoppelt den Wert und sättigt bei `Int.MAX`.
+///
+/// # Beispiele
+///
+/// ```verum
+/// assert_eq(double_sat(5), 10);
+/// assert_eq(double_sat(Int.MAX), Int.MAX);
+/// ```
+fn double_sat(x: Int) -> Int { x.saturating_add(x) }
+```
+
+## Fehler {#errors}
+
+- Bevorzugen Sie ein typisiertes Fehler-Enum gegenüber String-Fehlern für nicht-triviale Funktionen:
+
+  ```verum
+  type ParseError is
+      | UnexpectedEof
+      | InvalidToken(Text, Int)
+      | UnclosedDelimiter(Char);
+  ```
+
+- Reservieren Sie `core.base.Error` (den String-basierten Sammeltyp) für schnelle
+  Skripte und den innersten Wrapper.
+- Hängen Sie in asynchronem Code eine Quelle über `@derive(Error)` an, damit Fehlerketten
+  sauber dargestellt werden.
+
+## Verfeinerungskonventionen {#refinement-conventions}
+
+- Halten Sie Verfeinerungen kurz und entscheidbar. Lange gehören in Reflektions-Hilfsfunktionen
+  mit einem benannten Prädikat.
+
+  ```verum
+  // Gut
+  type Positive is Int { self > 0 };
+
+  // Refaktorieren
+  public pure fn is_valid_checksum(xs: &List<Byte>) -> Bool { ... }
+  type Validated is List<Byte> { is_valid_checksum(self) };
+  ```
+
+- Verfeinern Sie nicht nur zur Dekoration. Wenn weder Aufrufer noch Aufgerufener davon profitieren,
+  lassen Sie die Verfeinerung weg.
+
+## Referenzen {#references}
+
+- Standardmäßig `&T`. Lassen Sie die Escape-Analyse hochstufen.
+- Verwenden Sie `&checked T`, wenn Sie eine Compile-Time-Garantie möchten, dass die
+  Prüfung eliminiert wurde (kritische heiße Pfade).
+- Verwenden Sie `&unsafe T` nur mit einem `// SAFETY: ...`-Kommentar, der
+  die Verpflichtung erklärt.
+
+## Kontextklauseln {#context-clauses}
+
+- In logischer Reihenfolge auflisten: Ressourcen zuerst, Seiteneffekte als Zweites,
+  Messung als Drittes.
+
+  ```verum
+  fn handle(req: Request) using [Database, Logger, Metrics] { ... }
+  ```
+
+- Deklarieren Sie genau das, was Sie verwenden — nehmen Sie keinen Kontext „nur für alle Fälle“ auf. Der
+  statische Analysator meldet ungenutzte Kontexte.
+
+## Async {#async}
+
+- Benennen Sie asynchrone Futures nach der Aufgabe, nicht nach dem Zustand: `fetch_user`, nicht
+  `user_future`.
+- Kurze `.await`-Ketten statt tief verschachtelter `match`-Ausdrücke auf `Poll`.
+- Bevorzugen Sie `nursery { }` gegenüber freistehendem `spawn` für nebenläufige Arbeit,
+  die vor der Rückkehr des Aufrufers abgeschlossen sein muss.
+
+## Tests {#tests}
+
+- Tests nahe am Code: `@test`-Annotationen in derselben Datei für Unit-Tests.
+- `tests/`-Verzeichnis für Integrationstests.
+- Benennen Sie Tests `fn test_<was>_<umstand>()` oder `fn <was>_should_<ergebnis>()`.
+
+```verum
+@test
+fn test_divide_rejects_zero_denominator() {
+    assert(divide(10, 0).is_err());
+}
+```
+
+## Commit-Nachrichten (Cog-weite Konvention) {#commit-messages-cog-wide-convention}
+
+```
+feat(area): ...       - neues Feature
+fix(area): ...        - Fehlerbehebung
+perf(area): ...       - Performance-Verbesserung
+refactor(area): ...   - keine funktionale Änderung
+docs(area): ...       - nur Dokumentation
+test(area): ...       - nur Tests
+build(area): ...      - Build-System
+```
+
+## Formatierungsdirektiven {#formatting-directives}
+
+Überschreiben Sie `verum fmt` sparsam mit Kommentarmarkern:
+
+```verum
+// fmt: off
+let M = [
+    [1.0, 0.0, 0.0],
+    [0.0, 1.0, 0.0],
+    [0.0, 0.0, 1.0],
+];
+// fmt: on
+```
+
+## Siehe auch {#see-also}
+
+- **[Bewährte Praktiken](/de/docs/guides/best-practices)** — übergeordnete
+  Muster.
+- **[FAQ](/de/docs/guides/faq)** — schnelle Antworten auf häufige Fragen.

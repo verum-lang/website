@@ -1,0 +1,825 @@
+---
+title: "Loom — SQLite 引擎深度解析"
+description: "core.database.sqlite.native 的分层架构——从 VFS 到公共 API，涵盖模块级拆解、数据流、不变量以及规范章节链接。"
+status: undocumented
+sidebar_position: 2
+locale: "zh"
+canonicalId: "stdlib/database-sqlite-architecture"
+canonicalSha256: "6266e8c9ffc14a3b"
+slug: "/zh/docs/stdlib/database-sqlite-architecture"
+---
+
+# Loom — SQLite 引擎深度解析 {#loom-sqlite-engine-deep-dive}
+
+本页是对 [`core.database`](./database) 中高层概述的补充，逐层剖析了 `core/database/sqlite/native/l*` 下的每一个模块。
+当你希望深入了解引擎本身（而非目录接口层）时，可将本页作为阅读顺序指南。
+
+整个设计划分为八个层级（L0 至 L7），并遵循两条铁律：每一层仅依赖于其下方的层级，且每一层都恰好拥有一个稳定的向上边界。
+目录（Catalogue）位于引擎**旁侧**——它们是由负责对应特性的层级所消费的类型化规范，而非调用链的组成部分。
+
+层级划分如下（在此重述，使你无需查阅外部参考）：
+
+| 层级 | 职责 | 向上层提供的契约 |
+|-------|----------------|--------------------------------|
+| L0 | VFS — 文件打开 / pread / pwrite / fsync / 锁 | 虚拟文件上的字节级页 I/O |
+| L1 | 页管理器（Pager）— 页缓存、日志模式（回滚日志或 WAL）、CRC | 带校验和保证的类型化 `Page` 句柄 |
+| L2 | 记录编解码器 — varint、列式布局、类型亲和性 | `Row` ↔ 原始记录字节 |
+| L3 | B 树 — 索引页、平衡、范围扫描 | 带游标 + 插入/删除能力的键化 `Btree<K, V>` |
+| L4 | VDBE — 字节码解释器、寄存器文件 | 操作码流 → 行流 |
+| L5 | 编译器 — SQL → VDBE 程序 | 由 SQL `Text` 生成的 `Statement` |
+| L6 | 会话 — 多语句状态、保存点、钩子 | 会话作用域的 `Connection` 视图 |
+| L7 | 公共 API — `Database`、`PreparedStatement` | 所有用户绑定的对外接口层 |
+
+## 全局概览 {#bird-s-eye}
+
+```text
+                ┌──────────────────────┐
+                │  L7  公共 API        │  Database, PreparedStatement
+                │     （门面层）       │  open_*, query_*, transaction
+                └──────────┬───────────┘
+                           ▼
+                ┌──────────────────────┐
+                │  L6  会话            │  Connection, SchemaCache,
+                │     （每连接状态）   │  与 L4 游标的双向桥接
+                └──────────┬───────────┘
+                           ▼
+                ┌──────────────────────┐
+                │  L5  SQL 前端        │  lexer→parser→AST→resolver
+                │     （文本 → 字节码）│  →planner→codegen
+                └──────────┬───────────┘
+                           ▼
+                ┌──────────────────────┐
+                │  L4  VDBE            │  Program（89 条操作码）、
+                │     （字节码虚拟机） │  Register、Cursor 表
+                └──────────┬───────────┘
+                           ▼
+                ┌──────────────────────┐
+                │  L3  B 树            │  Cursor、Page、Balance、
+                │     （键化页）       │  溢出链
+                └──────────┬───────────┘
+                           ▼
+                ┌──────────────────────┐
+                │  L2  记录            │  Varint、类型亲和性、
+                │     （行编解码器）   │  排序规则、严格模式
+                └──────────┬───────────┘
+                           ▼
+                ┌──────────────────────┐
+                │  L1  页管理器        │  Actor、页缓存、
+                │     （持久化页）     │  WAL + 回滚日志
+                └──────────┬───────────┘
+                           ▼
+                ┌──────────────────────┐
+                │  L0  VFS             │  VfsProtocol、MemDb、
+                │     （原始字节）     │  Posix、Mock、锁、shm
+                └──────────────────────┘
+```
+
+自顶向下阅读可了解“公共接口是什么”，自底向上阅读可了解“一条 INSERT 实际上做了什么”。
+本文档其余部分采用自底向上的顺序讲解各层，因为这正是各类保证逐层组合的顺序。
+
+## L0 — 虚拟文件系统 {#l0-virtual-filesystem}
+
+**职责。** 将操作系统隐藏在一个极简的持久化字节存储协议之后。
+L0 之上的所有模块仅与 `VfsProtocol` 交互。
+这一层**不**了解页、事务或 SQL——它只处理文件和字节。
+
+**文件。** `core/database/sqlite/native/l0_vfs/`（9 个文件）。
+
+| 文件 | 用途 |
+|------|---------|
+| `vfs_protocol.vr` | `VfsProtocol` 协议定义（open/delete/access/full_pathname/randomness/sleep/current_time），以及 `OpenFlags` 位域、`AccessKind` 枚举、`VfsError` |
+| `posix_vfs.vr` | 生产环境后端。`pread`/`pwrite`/`fsync`/`fdatasync`、POSIX 劝告锁；受 `core.sys.locking` + `core.sys.durability` 约束 |
+| `memdb_vfs.vr` | 用于 `:memory:` 数据库和 DST 运行的纯内存实现。按页对齐的分块存储；具有确定性 |
+| `mock_vfs.vr` | 故障注入后端。`pwrite_returns_short`、`fsync_fails`、调度延迟——用于确定性模拟测试 |
+| `locking.vr` | SQLite 的五态文件级锁状态机（UNLOCKED → SHARED → RESERVED → PENDING → EXCLUSIVE），以及熟知的字节偏移量 `PENDING_BYTE = 0x40000000`、`RESERVED_BYTE = 0x40000001`、`SHARED_FIRST = 0x40000002`、`SHARED_SIZE = 510` |
+| `shm.vr` | 进程本地的 WAL 索引段，支持区域映射与劝告锁 |
+| `clock.vr` | xCurrentTime / xCurrentTimeInt64 接口；参见目录 `vfs_xcurrenttime_api` |
+| `registry.vr` | 具名 VFS 注册表（`sqlite3_vfs_register`）；在打开时解析 VFS 链 |
+| `mod.vr` | 公共重导出 |
+
+`ShmSegment.map(index, size, extend)` 返回一个 32 KiB 区域的可变切片。
+新区域会以零填充。
+一旦该切片离开作用域，再次映射同一索引即可看到此前通过该切片写入的字节。
+若索引不存在且 `extend=false`，则返回 `NotFound`。
+两种段实现都将各自的区域保存在进程内存中。
+`MappedFileShm` 还会记录 VFS 路径。
+
+**向上边界。** `SqliteFile`（已打开文件的句柄）以及 `VfsProtocol` 实例。
+L1 在打开连接时获取这两者，并在连接的整个生命周期内持有它们。
+
+**不变量。**
+- 文件句柄的生命周期绝不会超过其所属的 VFS 实例。
+- 锁的状态转换遵循 `locking.vr` 中的线性序列；非法跃迁（例如直接从 `SHARED → EXCLUSIVE`）在 debug 模式下会 panic，在 release 模式下返回 `VfsError`。
+- 在生产环境中，`xRandomness` 必须产出非确定性字节；目录 `vfs_xrandomness_api` 按质量对随机源进行分类，从而使生产环境的 `PosixVfs` 拒绝模拟熵源或低质量熵源。
+
+**已验证的运行测试。**
+- `vcs/specs/L2-standard/database/sqlite/l0_vfs/memdb_open_write_read.vr`
+  ——打开内存文件，在偏移量 0 和偏移量 4096 处各写入 128 字节，将两者读回，验证字节完全一致，然后关闭。
+
+## L1 — 页管理器（Actor） {#l1-pager-actor}
+
+**职责。** 将原始字节存储转化为持久化、支持事务的**页**。
+拥有页缓存、WAL 或回滚日志以及检查点（checkpoint）循环。
+L1 之上的所有模块看到的都是页——而非字节。
+
+**文件。** `core/database/sqlite/native/l1_pager/`（12 个文件）。
+
+| 文件 | 用途 |
+|------|---------|
+| `pager.vr` | 公共接口——`Pager.read_page(pgno)`、`Pager.write_page(pgno, bytes)`、`Pager.begin_tx`、`Pager.commit`、`Pager.rollback` |
+| `actor.vr` | 页管理器作为受监督的 actor 运行。并发读操作共享同一个快照；写操作通过邮箱（mailbox）串行化 |
+| `page_cache.vr` | 持有所有权的页缓冲区 LRU 缓存。代际标记（generation stamp）用于使陈旧条目失效。被固定（pinned）的页和当前脏页在可释放之前始终驻留缓存中。 |
+| `db_header.vr` | 100 字节的 SQLite 数据库文件头（`magic`、`page_size`、`file_change_counter`、`database_size`、`freelist_trunk`、位于偏移量 68 的 `application_id`、位于偏移量 60 的 `user_version` 等）。偏移量绑定至目录 `application_id_pragma` 和 `user_version_pragma` |
+| `recovery.vr` | 打开连接时的热日志（hot-journal）检测与回滚。参见 `hot_journal_detector` 目录 |
+| `checkpointer.vr` | WAL 模式检查点循环。作为同级 actor 运行，通过邮箱深度施加背压 |
+| `savepoint.vr` | 页管理器内部对 SAVEPOINT / RELEASE / ROLLBACK TO 的状态记录 |
+| `snapshot.vr` | sqlite3_snapshot_get / _open 实现；对接至 `snapshot_get_open_api` |
+| `journal/wal.vr` | WAL 校验和与线格式。一个 32 字节的文件头之后紧跟多个帧，每个帧包含一个 24 字节的帧头和一页数据。 |
+| `journal/rollback.vr` | 回滚日志布局——按 `journal_header_api` 编码 |
+| `mod.vr` | 公共重导出 |
+
+`native.encryption.cipher` 中的页加密器使用 32 字节密钥。
+AES-256-GCM 与 ChaCha20-Poly1305 会编码一个 12 字节 nonce、加密后的页字节以及一个 16 字节认证标签。
+对于错误密钥或被篡改的标签，解密会返回 `CeAuthFailure`；对于长度不足以容纳 nonce 和标签的帧，返回 `CeMalformedPage`。
+加密过程从页号派生 nonce。
+使用同一密钥重写同一页会复用该 nonce，因此这些构造器要求此类重写必须使用新密钥。
+
+**页访问。** `pager_read` 返回一个拥有所有权的 `PageFrame`。
+使用 `page_number()`、`bytes()` 和 `is_dirty()` 来检查帧。
+要替换某个页，请将 `PageFrame.new(number, data)` 传给 `pager_write`。
+写入内容会在 `pager_flush` 或 `pager_commit` 期间落盘至数据库文件。
+
+**不变量。**
+- 读操作返回的帧拥有其页镜像的所有权。
+  后续的缓存替换与检查点操作会保留该帧中的字节。
+- WAL 魔数（magic）决定两个滚动 32 位累加和所使用的输入字是小端序还是大端序。
+  恢复流程会先校验文件头的前 24 个字节，再校验每个帧头的前 8 个字节及其页内容。
+  重新打开的写入器会从最后一个经过验证的提交点继续。
+  [SQLite WAL 文件格式](https://www.sqlite.org/fileformat2.html#walformat)
+- 每次打开连接时，热日志检测都会在首次读取之前运行。
+
+**绑定行为的目录。** `pager_state_machine`、`mmap_region_api`、`checkpoint_frame_range`、`journal_mode_pragma_api`、`wal_index`、`walblock`、`subjournal_api`。
+
+## L2 — 记录编解码器 {#l2-record-codec}
+
+**职责。** 对 SQLite 的行记录格式进行编解码。
+读取字节序列并生成带类型的寄存器值列表；以及将其写回。
+
+**文件。** `core/database/sqlite/native/l2_record/`（7 个文件）。
+
+| 文件 | 用途 |
+|------|---------|
+| `record.vr` | 记录头解析器/构建器；带 varint 前缀的类型码，后接原始负载字节 |
+| `varint.vr` | SQLite varint 编解码器（1..9 字节；高位延续）。已对照 `varint_roundtrip.vr` 中的 C-SQLite 测试向量完成往返测试 |
+| `affinity.vr` | 类型亲和性分类器（TEXT / NUMERIC / INTEGER / REAL / BLOB）；镜像自目录 `affinity_matrix_api` |
+| `type_coercion.vr` | 亲和性驱动的隐式转换（算术运算中的 TEXT→NUMERIC；拼接中的 INTEGER→TEXT）；7 路分类器 |
+| `collation.vr` | `Collation` 协议；内置提供 BINARY、NOCASE、RTRIM |
+| `strict.vr` | STRICT 表的列类型强制检查；拒绝与声明类型不匹配的值 |
+| `mod.vr` | 公共重导出 |
+
+**向上边界。** `Record`——不可变的行，以及用于组装的 `RecordBuilder`。
+L3 将记录存储在 B 树单元（cell）中。
+
+**不变量。**
+- 往返一致性：对于每一个良构记录，均有 `decode(encode(r)) ≡ r`。
+  已在 `vcs/specs/L2-standard/database/sqlite/l2_record/` 中通过属性测试验证。
+- Varint 绝不会产出超过 9 个字节的编码；也绝不会短于规范最短编码。
+- 严格模式拒绝某个值，当且仅当亲和性强制转换会改变该值。
+
+**绑定行为的目录。** `varint_encode_api`、`serial_type_api`、`affinity_matrix_api`、`numeric_affinity_coerce_api`、`collation_policy_api`、`text_to_int_strict_api`。
+
+## L3 — B 树 {#l3-b-tree}
+
+**职责。** 将页组织为有序的键化结构。
+拥有支持向前扫描 / 向后扫描 / 按键定位的游标，以及在插入/删除时对页进行分裂与合并的平衡算法。
+
+`core/database/sqlite/native/l3_btree/` 中的精选模块：
+
+| 文件 | 用途 |
+|------|---------|
+| `comparator.vr` | 比较有符号 64 位 rowid，并在单个页上定位键或其插入位置 |
+| `btree.vr` | 公共 `Btree` 接口——`open_table(rootpgno)`、`cursor_open`、`cursor_close` |
+| `cursor.vr` | `Cursor.seek_ge(key)`、`Cursor.next`、`Cursor.prev`、`Cursor.row()`、`Cursor.insert(key, payload)`、`Cursor.delete()`、`Cursor.close` |
+| `page_layout.vr` | 4 种单元类型的页格式：表叶页（0x0D）、表内部页（0x05）、索引叶页（0x0A）、索引内部页（0x02） |
+| `balance.vr` | 遵循 `btree_balance_strategy` 的三策略平衡器（Quick / Deeper / Nonroot） |
+| `overflow.vr` | 单元负载溢出链。最小/最大本地阈值与规范公式一致 |
+| `integrity.vr` | 对 B 树页的结构校验以及独立的空闲列表（freelist）链校验 |
+| `mod.vr` | 公共重导出 |
+
+`check_page(page_no, page_bytes, page_start)` 会在头部或指针数组被截断、头部偏移无效、或者单元指针落在声明的内容区域之外时报告页号。
+未知的页类型会保留其原始字节。
+指针数组按键序排列，因此其物理偏移量可能递增也可能递减。
+`check_tree` 检查传入的根页。
+`check_freelist` 沿空闲列表主干链遍历，并将其计数与声明的长度进行比较。
+
+**向上边界。** `Cursor`——B 树内部的有状态位置；除游标方法外，对 VDBE 不透明。
+
+`binary_search_cells` 接收已排序页的单元数量、目标键以及读取指定索引处单元键的回调。
+命中时返回该索引与 `Equal`。
+未命中时返回第一个更大单元的索引与 `Greater`；若游标应位于末尾之后，则返回单元数量与 `Less`。
+空页返回索引 0 与 `Less`。
+
+`materialize_page(bytes, db_header_offset, budget)` 读取单个 B 树页上的单元。
+使用数据库头的值通过 `compute_local_payload_budget(page_size, reserved)` 构造 `budget`。
+第一页使用偏移量 100，其余页使用 0。
+该编解码器会检查传入的几何布局，并在每个物理页末尾保留预留字节。
+
+`op_column` 通过游标的页存储读取选定的表记录或索引记录。
+它会跟踪溢出页、遵守尾部预留字节约定，并使用数据库头指定的 UTF-8、UTF-16LE 或 UTF-16BE 编码解码文本。
+存储的 SQL `NULL` 在每一列中仍保持为 null。
+使用 `op_rowid` 读取表单元的有符号行标识符。
+缺失页、畸形记录与无效游标位置均会返回游标错误。
+
+`serialize_page` 以原始页大小重新打包物化后的页。
+对于带有溢出负载的单元，物化后的单元包含存储在该页上的字节以及指向首个溢出页的四字节指针。
+读取记录的其余部分需要跟踪溢出链。
+本地负载长度的选择同时取决于 B 树页类型与可用页大小。
+[SQLite B 树页格式](https://www.sqlite.org/fileformat2.html#b_tree_pages)
+
+当树高发生变化时，根页保持在其原有页号上。
+在树高增长时，`apply_balance_decision` 将 B 树内容移入新分配的子页。
+当数据库使用预留空间时，需提供目标页缓冲区。
+在树高收缩时，该操作会跟随根页的唯一子页。
+如果其内容能装入根页，结果将包含替换后的根页和待回收的子页号；如果装不下，结果则不包含任何页变更。
+返回的写入操作与页回收必须在同一个页管理器事务中原子性地一并应用。
+第一页上的数据库头和现有页尾会保留在各自原有的物理位置。
+任何维护校验和或认证页尾的 VFS 扩展都应负责处理这些页尾所需的变更。
+
+VDBE 游标操作 `op_insert` 和 `op_delete` 会写入物化叶页的编码单元。
+插入操作要求提供符合 SQLite 页上格式的完整单元。
+在替换页之前，写入器会校验页的几何结构、游标位置以及结果所需空间。
+第一页保留其数据库头，每个页保留其预留尾部。
+任何需要分裂、兄弟页、父分隔符更新或溢出链变更的操作都会返回错误，并保持已存储的页原封不动。
+
+B 树设计满足以下不变量：
+- B 树深度绝不超过 `log_minfanout(table_size)`。
+- 在 `balance()` 之后，所有叶页均达到 ≥ 最小本地填充率，或者其本身就是根页。
+- 溢出链无环（在 `core.collections.btree` 中编码保证）。
+- 单元序是全序的：依据页的排序规则，`key(cell[i]) < key(cell[i+1])`。
+
+**绑定行为的目录。** `btree_balance_invariant`、`btree_balance_strategy`、`btree_cell_parse_api`、`btree_seek_op_codes`、`overflow_page_api`、`master_btree_meta`、`integrity_walker_api`、`bloom_filter_api`。
+
+## L4 — VDBE {#l4-vdbe}
+
+**职责。** 运行 L5 生成的字节码程序。
+这是一台寄存器 SSA 虚拟机；`core/database/sqlite/native/l4_vdbe/opcode.vr` 定义了其指令集。
+
+**文件。** `core/database/sqlite/native/l4_vdbe/`（7 个文件）。
+
+| 文件 | 用途 |
+|------|---------|
+| `program.vr` | 已编译字节码容器——操作码数组、常量池、参数映射、游标描述符 |
+| `opcode.vr` | `Op` 枚举。每个变体都内联编码了其操作数寄存器/跳转目标 |
+| `register.vr` | `Register` 值类型——`Null` / `Int(Int64)` / `Real(Float)` / `Text(Text)` / `Blob(Bytes)`，以及来自 `vdbe_register_model` 的 `Mem` 标志 |
+| `cursor_table.vr` | 每语句游标表——由 `cur_idx` 索引的 N 个槽位；通过 `cursor_table.vr` 桥接至 L3 游标 |
+| `interpreter.vr` | 基于步进的取指-译码-执行循环。`step(&mut VdbeState) → StepResult` 返回 `Done` / `Row` / `Yield` / `Error` |
+| `optimizer.vr` | 字节码级窥孔优化；目前处于未激活状态 |
+| `mod.vr` | 公共重导出 |
+
+`ABS` 会保留整数和实数参数的存储类别。
+对于文本和 BLOB，它会读取十进制前缀并返回实数。
+没有数字前缀的参数返回 `0.0`。
+SQL NULL 产出 NULL。
+`-9223372036854775808` 的绝对值超出了有符号整数范围，因此语句会报告 `integer overflow`。
+
+标量形式的 `min` 和 `max` 在任一参数为 NULL 时返回 NULL。
+它们按 SQLite 存储类别顺序比较数字、文本和 BLOB。
+整数与实数比较会保留全部 64 位整数位。
+当各值比较相等时，`min` 取最后一个参数，而 `max` 取第一个参数。
+例如，`min(7, 7.0)` 返回实数，而 `max(7, 7.0)` 返回整数。
+
+`builtins.string_fns` 中的标量函数会保留完整的有符号 64 位范围。
+对于包含 `-9223372036854775808` 的整数寄存器，`sql_quote` 返回其十进制文本，而 `length` 返回 20（包含负号）。
+在 `builtins.datetime_fns` 中，`date_fn` 将公元零年前一年渲染为 `-0001`。
+`strftime` 中的 `%Y` 格式会在其四字符宽度内计入负号，并将该年渲染为 `-001`。
+对于 `1969-12-31 23:59:59.750`，`%s` 和 `unixepoch` 均给出 `-1`。
+
+独立的 `ssa.builder` 模块由带类型指令构建控制流图。
+值 ID 0 被保留，第一个新分配的值具有 ID 1。
+值通过 `id()` 和 `kind()` 暴露其 ID 和声明类型。
+`SsaProgram.value_count()` 给出下一个可用值 ID。
+基本块在入口处接受 phi 指令，在主体中接受普通指令，并包含一条终结指令，因此一个空基本块会为 `total_instr_count()` 贡献一条指令。
+
+对于不在图中的基本块，`Cfg.try_get_mut(id)` 返回 `None`。
+`get(&id)` 和 `get_mut(&id)` 要求基本块已存在。
+完成构建器（finalize）时会检查每个后继并计算前驱列表。
+可通过 `prog.graph().get(&id).predecessor_count()` 和 `predecessor_at(index)` 读取它们。
+
+`ssa.dominator.build_dom_tree(prog.graph())` 读取当前终结指令并从入口沿后继边遍历。
+可达基本块支配其自身。
+对于入口块、不可达块或未知 ID，`immediate_dominator(&id)` 返回 `None`。
+当 `id` 支配某基本块的某个可达前驱且不严格支配该基本块本身时，该基本块会出现在 `frontier_of(&id)` 中。
+回边可以使循环头位于其自身的支配边界中。
+不可达块和未知 ID 拥有空的支配边界且不支配任何块。
+
+独立的 SSA 优化器 `ssa.optimizer.optimize_ssa(&mut prog)` 会反复执行死代码消除与跳转线程化（jump threading），直到两趟优化均报告零次编辑。
+被结果行、回调、分支条件和返回地址使用的值会保持其传递定义存活，包括循环携带的 phi 输入。
+
+跳转线程化会将条件为 0 的整数分支折叠至假分支，将任意其他非零值的整数条件折叠至真分支。
+Null 条件走假分支。
+移除一条边时，也会从目标块每个 phi 节点中移除该边对应的输入。
+当真假两条分支指向同一基本块时，共享输入会保留。
+对空跳转链进行线程化时，会保留为每个 phi 值提供输入的前驱块。
+
+`ssa.to_register_vm.lower_ssa_to_vdbe(&prog)` 为 SSA 定义分配寄存器，并为分支的两个臂生成显式目标。
+当入边执行时，phi 输入会被一并复制，包括交换两个值的回边。
+未定义的操作数或缺失的 phi 输入会中止降级（lowering）。
+该转换器还会拒绝其无法执行的指令，包括游标侧出口、聚合操作和子程序返回。
+
+**向上边界。** `VdbeState`（程序计数器 + 寄存器文件 + 游标表）以及 `step()` 驱动器。
+L6 调用 `step()` 并针对每个结果行获取 `Row(reg_start, n_cols)`。
+
+**StepResult 形态**（镜像于目录 `stmt_busy_api`）：
+
+```verum
+public type StepResult is
+    | Done                       // 已到达 OP_Halt(0)
+    | Row(reg_start: Int, n_cols: Int)
+    | Yield                      // 协程边界；调用方稍后重入
+    | ExecError(code: Int, msg: Text);
+```
+
+**不变量。**
+- 解释器在面对畸形程序时绝不会 panic——无效的寄存器引用或越界跳转均返回 `ExecError`。
+- 伴随错误的停机（halt-with-error）总是会回滚当前活跃事务（该不变量位于 L1 的 actor 协议中）。
+
+**绑定行为的目录。** `vdbe_register_model`、`vdbe_subprogram_api`、`explain_opcode_dump`、`bytecode_vtab_row_shape`、`progress_handler_api`。
+
+## L5 — SQL 前端 {#l5-sql-frontend}
+
+**职责。** 将 SQL 文本转化为 VDBE 程序。
+经典的六趟流水线：**词法分析（lexer）→ 语法分析（parser）→ AST → 名称解析（resolver）→ 查询规划（planner）→ 代码生成（codegen）**。
+
+**文件。** `core/database/sqlite/native/l5_sql/`（15 个文件）。
+
+| 文件 | 用途 |
+|------|---------|
+| `lexer.vr` | 手写 DFA 词法分析器；产出带源码跨度（span）的 `Token`；识别关键字、标识符、数字字面量、单引号字符串、双引号标识符、方括号、参数（`?`、`?N`、`:name`、`@name`、`$name`） |
+| `ast.vr` | 完整 AST：16 变体的 `Stmt`（SELECT / INSERT / UPDATE / DELETE / DDL / TX / PRAGMA 等）、30 变体的 `Expr`、`JoinClause`、`WindowFrame`、`WithClause` |
+| `parser/stmt.vr` | 顶层语句分发 |
+| `parser/ddl.vr` | CREATE / DROP / ALTER（表、索引、视图、触发器） |
+| `parser/dml.vr` | INSERT / UPDATE / DELETE / RETURNING |
+| `parser/select.vr` | SELECT（FROM、WHERE、GROUP BY、HAVING、ORDER BY、LIMIT、复合查询） |
+| `parser/expr.vr` | 表达式的 Pratt 解析器；优先级表镜像自 `expr_precedence_api` |
+| `parser/misc.vr` | PRAGMA、BEGIN / COMMIT / ROLLBACK、EXPLAIN |
+| `parser/token_stream.vr` | 带前瞻（lookahead）的词元游标 |
+| `resolver.vr` | 名称解析：列引用、表别名、模式查找；产出带亲和性与列类型的完全解析 AST |
+| `planner.vr` | 基于代价的规划器。选择索引还是扫描、连接顺序、物化策略。镜像自目录 `where_loop_cost_model`、`subquery_materialization_api`、`automatic_index_pragma` |
+| `codegen.vr` | 代码发射器。遍历已解析的 AST，并发出带可重定位跳转目标的操作码 |
+| `compile.vr` | 顶层流水线驱动器——`compile(sql) → Result<Program, CompileError>` |
+| `mod.vr` | 公共重导出 |
+
+`run_plan_passes(plan, standard_pipeline(), max_iter)` 在拥有所有权的 `PlanNode` 上运行四趟内置重写。
+它返回最终生成的计划与一份 `PlanPassReport`。
+报告统计已完成的扫描轮次（`iterations`）、单趟调用次数（`passes_run`）以及报告的编辑次数（`total_edits`）。
+若某一轮扫描的编辑数为零，则结束运行。
+当 `max_iter` 为零或负数时，默认上限为八轮扫描。
+例如，两个具有相同行宽的相邻 `DISTINCT` 节点会合并为一个。
+位于 `DISTINCT` 之上的 `LIMIT` 会保留在其上方，从而确保在应用限制之前决定哪些行符合条件。
+
+`standard_pipeline()` 返回一个 `List<PlanPass>`。
+`PlanPass` 的各个变体命名了每一趟内置重写，而 `PlanPass.Custom` 接受一个同步的 `PlanPassFn`。
+`PlanPassSequence` 的两个标准实现分别接受 `List<PlanPass>` 或 `List<PlanPassFn>`。
+每一趟都会消费当前 `PlanNode` 并返回下一个计划及其编辑次数。
+
+对于函数列表，需在构造列表前为回调赋予其 `PlanPassFn` 类型。
+该趟每次调用报告七次编辑，因此两轮扫描上限会给出十四次报告的编辑。
+
+```verum
+mount core.collections.list.List;
+mount core.database.sqlite.native.l5_sql.{PlanNode, PlanPassFn, run_plan_passes};
+
+fn count_edit(plan: PlanNode) -> (PlanNode, Int) { (plan, 7) }
+
+fn main() {
+    let callback: PlanPassFn = count_edit;
+    let passes: List<PlanPassFn> = List.from([callback]);
+    let (plan, report) = run_plan_passes(PlanNode.PnNoop, passes, 2);
+    assert(plan is PlanNode.PnNoop);
+    assert(report.total_edits + 0 == 14);
+}
+```
+
+当通过共享引用匹配 `Expr.ELit(SqlLiteral.LInt(value))` 时，`value` 是指向该整数负载的引用。
+请使用 `*value` 来读取它。
+例如，在消除冗余 `DISTINCT` 后，包含行 `3` 和 `8` 的计划会在第二行中保留 `8`。
+在原生 macOS 平台上，将引用直接用于诸如 `value + 0` 的算术运算可能会产生不正确的结果。
+
+`planner_cost` API 接受针对单个列的观测统计。
+先通过 `table_stats_default(table_name, row_count)` 创建 `TableStats`，然后调用 `record_column_distribution(column_name, distinct, null_rows)`。
+两个计数都必须为非负值。
+NULL 行数最高可达表的总行数，而不同值计数最高可达非 NULL 行数。
+无效计数返回 `false` 并保留先前的测量值。
+等值估计使用正不同值计数的倒数。
+缺失或为零的不同值计数采用默认估计值 0.1。
+SQL 编译器目前在每次编译时都会创建一个空的统计信息目录。
+
+对于已排序的 STAT4 样本，`Stat4Histogram.estimate_lt(key)` 返回记录中严格小于某个精确样本键的行数。
+在两个样本之间，它使用小于或等于较早样本的行数。
+`estimate_range(lo, hi)` 包含下界并排除上界。
+
+在 rowid 表上，对未遮蔽的 `rowid`、`_rowid_` 或 `oid` 的等值条件可以使用 rowid 查找。
+单个 `INTEGER PRIMARY KEY` 列同样作为 rowid 的别名。
+SQLite 在匹配这些标识符时不区分 ASCII 大小写。
+当索引提供 `WHERE` 条件的一部分时，访问规划器会按源码顺序保留其余 SQL 表达式，包括其运算符、限定列名和子查询。
+
+**向上边界。** `Program`（完整的 VDBE 程序）以及 `CompileError`（结构化诊断信息）。
+
+**绑定行为的目录。** `numeric_literal_parser_api`、`keyword_check_api`、`identifier_quote_api`、`expr_precedence_api`、`expr_affinity_resolver`、`expr_const_folding`、`expr_decorrelation`、`expr_in_subquery_api`、`union_all_flatten_api`、`subquery_materialization_api`、`pushdown_filter_api`、`prefix_like_opt`、`compound_select_api`、`window_frame_api`、`window_partition_api`、`cte_api`、`recursive_cte_queue`、`upsert_api`、`returning_clause_api`、`generated_col_api`、`virtual_column_api`、`partial_index_api`、`expr_index_api`、`alter_table_api`、`view_variants_api`、`trigger_action_api`、`conflict_clause_api`、`limit_clause_validator`、`order_by_term_api`、`like_escape_clause_api`、`null_safe_compare_op_api`、`between_op_api`、`null_op_api`、`glob_pattern_api`、`regexp_fn_api`、`iif_three_arg_fn`、`format_fn`。
+
+### 约束描述符 {#constraint-descriptors}
+
+`core.database.sqlite.native.constraints.spec` 定义了用于 CHECK、NOT NULL、UNIQUE、PRIMARY KEY、FOREIGN KEY 和生成列的模式记录。
+它们的字段均为公开字段。
+使用 `constraint_set_new()` 可初始化空的约束列表和缺失的主键。
+由构造器创建的 CHECK、NOT NULL、UNIQUE 或 PRIMARY KEY 描述符默认以 `OcAbort` 开始。
+设置其 `on_conflict` 字段即可选择其他冲突策略。
+
+`constraints.conflict` 模块在不区分 ASCII 大小写的情况下解析五种冲突策略名称。
+未知名称产生 `Maybe.None`。
+`decision_for` 将 ABORT 和 FAIL 映射为语句错误，将 IGNORE 映射为跳过该行，将 REPLACE 映射为替换，将 ROLLBACK 映射为事务回滚。
+
+### ALTER TABLE 操作 {#alter-table-operations}
+
+`core.database.sqlite.native.alter` 将模式验证与执行分离。
+使用 `validator.snapshot_new()`、`column_shape` 和 `table_shape` 构建验证快照。
+对于非空表，调用 `mark_non_empty()` 进行标记，以便验证阶段拒绝新增无默认值的 `NOT NULL` 列。
+
+将来自 `op` 的操作传入 `engine.engine_new`。
+在每一步 `step` 中提供快照与 SQL 执行器。
+引擎会对表名和列名加引号，并将其中嵌入的引号双写转义。
+其执行器在成功时返回 `Maybe.None`，在失败时返回 `Maybe.Some(message)`。
+成功执行后会产生一个模式增量（schema delta）。
+验证失败会跳过执行，而处于终止状态的引擎会忽略后续步骤。
+由执行器决定数据库接受哪些 SQL 语句。
+
+若需影响报告，请将增量与 `delta.dependent_object` 值列表传入 `delta.report_for`。
+该报告会暴露受影响对象的数量，并通过 `add_hint` 和 `rewrite_hint_count` 记录重写建议。
+
+### R 树范围查询 {#r-tree-range-queries}
+
+`core.database.sqlite.native.vtabs.rtree` 提供了一个独立的内存空间索引。
+使用 `tree.rtree_new(dimensions)` 创建一维至五维的树。
+插入行 ID 时需附带相同维度的包围盒。
+维度不匹配或包围盒为空的插入会在树被修改前失败。
+
+`search(&box)` 返回包围盒与探测盒重叠（包括边界相接）的行 ID。
+当节点分裂或行被删除时，该索引会维护每个子节点的包围盒。
+由坐标谓词构建的查询可提供候选集。
+例如，要求起始值 ≤ 1 且结束值 ≥ 10 的行必然包含 1。
+在 1 处的探测会找出候选行，调用方再检查两个端点后决定是否接纳该行。
+同一端点上的不兼容边界会产生空结果。
+
+## L6 — 会话 {#l6-session}
+
+**职责。** 每连接状态——已打开的 VFS 文件、页管理器句柄、模式缓存、事务状态、预处理语句缓存。
+
+**`core/database/sqlite/native/l6_session/` 中的精选文件**
+
+| 文件 | 用途 |
+|------|---------|
+| `connection.vr` | `Connection` 聚合体：`SqliteFile` + `Pager` + `SchemaCache` + `TxState` + 每连接 PRAGMA 集合 |
+| `statement.vr` | `PreparedStatement` 拥有已编译的程序、执行状态与参数绑定 |
+| `statement_lifecycle.vr` | 绑定值、步进遍历行、检查其列、重置或终结（finalize）语句 |
+| `schema_cache.vr` | 表 / 索引 / 触发器 / 视图的内存目录；在 DDL 时重建；每事务快照 |
+| `bridge.vr` | `seed_cursors_from_connection` / `writeback_cursors_to_connection` —— 在多语句事务期间同步游标位置 |
+| `mod.vr` | 公共重导出 |
+
+每个连接拥有各自的事务与行回调。
+提交钩子可以返回 `CdAbort(reason)`。
+此时连接会执行回滚，调用一次其回滚钩子，并向调用方返回 `IoFailure(reason)`。
+若连接的提交钩子槽位为空，则继续执行提交。
+
+`UpdateHook.on_update(op, db, table, rowid)` 取得数据库名与表名的所有权。
+当已完成的语句发布其行时，L6 桥接层会派发已记录的变更。
+`hooks_api.engine.HooksEngine` 中的不透明注册项存储了一个数值型用户数据句柄。
+`install` 返回该事件种类先前的句柄。
+调度器接收包含可执行回调对象的 `HookCallbacks` 注册表。
+
+每个连接都有一个区分大小写的扩展数据注册表。
+使用 `connection.registry_mut().client_data_mut()` 配合 `sqlite3_set_clientdata(name, handle, destructor)` 注册具名的 `Int64` 句柄。
+析构函数是可选的 `fn(Int64)`。
+替换句柄、清除其名称或销毁连接时，会以被释放的句柄为参数调用一次该析构函数。
+传入零会清除该名称。
+对于缺失的名称，`sqlite3_get_clientdata` 返回零。
+新的注册操作会向调用方报告分配错误。
+
+`load_schema_from_rows` 从五列形式的 `sqlite_schema` 行中加载表与视图条目。
+它会解析存储的 CREATE 语句，检查对象名称和种类，并要求表具有正的根页号而视图的根页号为零。
+表会在指定的模式名称下保留其解析出的列、主键和 DDL。
+畸形语句或不一致的目录条目会递增报告的解析错误计数。
+
+位置参数绑定从 1 开始。
+当有可用行时，`step_one` 返回 `SoRowReady`。
+请在下一步之前读取从 0 开始索引的各列。
+在该窗口之外或索引无效时，`column_value` 返回 null 寄存器。
+列名与声明类型在步进之前即可读取。
+无效的元数据索引返回空文本。
+
+`reset(&mut stmt, false)` 会倒回执行位置并保留已绑定的值。
+`reset(&mut stmt, true)` 会将它们清除为 SQL NULL。
+`finalize` 会释放执行状态与绑定。
+此后的绑定、重置和终结操作返回 `LeAlreadyFinalized`，`step_one` 则返回 `SoErrored`。
+
+`next_stmt.StmtList` 按注册顺序追踪存活的语句句柄。
+零是保留值。
+`sqlite3_next_stmt(&list, 0)` 返回第一个句柄，传入最后一个句柄或未知句柄则返回零。
+终结其中一个句柄会保持其余句柄的顺序不变。
+`walk_all` 会遍历每个存活句柄一次。
+
+`iter.collect_all` 将语句句柄传给行回调，并通过 `rows_yielded()`、`steps_taken()` 和 `busy_count()` 返回计数器。
+遇到 busy 结果会结束本次收集尝试。
+对已终止的 `StmtCursor` 进行步进会直接返回 `RawMisuse`，而不再调用宿主。
+
+`ViewStore.lookup` 返回一个拥有所有权的视图定义。
+编辑其别名不会影响存储的定义。
+遇到重复定义时，`if_not_exists` 保留首个定义，`names()` 按插入顺序列出视图。
+`BuildManifest.has_feature` 检查清单中记录的精确特性名称。
+独立的 `feature_lookup` 目录则接受 ASCII 大小写变体。
+
+`limits` 模块为报告资源用量的调用方提供配额追踪器。
+将维度、上限与策略传给 `policy_config`，再通过 `LimitTracker.configure` 注册该配置。
+等于上限的值是允许的。
+超过上限时，宽容策略会记录并放行每次超限，严格策略会拒绝超限，而软警告策略会在该维度首次超限时发出警告一次，随后拒绝进一步的超限。
+重新配置会保留当前值与超限次数。
+`reset_running_values` 清除当前用量总计。
+`rearm_soft_warn` 清除软警告维度的超限次数。
+这两种操作均会保留超限日志。
+
+`attach_detach_api` 目录在内存中追踪辅助模式。
+将拥有所有权的指令传给 `AttachEngine.attach`。
+使用 `get` 进行查找与使用 `detach` 进行移除时，均采用相同的 ASCII 大小写不敏感比较。
+查找成功会借用原始别名、文件名与 URI 标志。
+名称 `main` 和 `temp` 为保留名称。
+被拒绝的操作会保持目录及其计数器不变。
+
+`hash_api.table` 模块将标识符名称映射为 `Int64` 句柄。
+它在每次映射操作前对 ASCII 字母 A–Z 进行大小写折叠，并保留所有其他字符。
+`find_value` 和 `remove` 返回 `Maybe<Int64>`，因此存储的零值可以与缺失的键区分开来。
+替换句柄不会改变插入计数。
+成功移除一次会使移除计数加一。
+
+**事务状态。** `TxState ∈ { Autocommit, Deferred, Immediate, Exclusive }`。
+状态转移遵循 SQLite 的经典语义：
+
+```text
+Autocommit  ──BEGIN──────────▶ Deferred
+Autocommit  ──BEGIN IMMEDIATE▶ Immediate（预留写锁）
+Autocommit  ──BEGIN EXCLUSIVE▶ Exclusive（获取排他锁）
+Deferred    ──首次写入───────▶ Immediate
+Immediate   ──模式变更───────▶ Exclusive
+*           ──COMMIT─────────▶ Autocommit
+*           ──ROLLBACK───────▶ Autocommit
+```
+
+**绑定行为的目录。** `txn_state_api`、`db_filename_api`、`db_readonly_api`、`db_release_memory_per_conn_api`、`db_cacheflush_api`。
+
+## L7 — 公共 API {#l7-public-api}
+
+**职责。** 应用程序所见的薄门面层。
+将 L6 错误映射为面向用户的 `DbError`，持有能力门控（`CmRead` / `CmWrite` / `CmAdmin`），并在 prepare-step-finalize 循环之上提供符合人体工程学的 `execute` / `query_first_row` / `query_all` 快捷方法。
+
+**文件。** `core/database/sqlite/native/l7_api/`。
+
+| 文件 | 用途 |
+|------|---------|
+| `database.vr` | `Database` 聚合体；`open_memory_db`、`open_readonly`、`open_readwrite`、`open_admin`、`open_path*`；高层接口 |
+| `transaction.vr` | 仿射（affine）句柄 `SqliteTransaction` 与 `TxKind`。作用域化的 `Database.with_transaction` 操作及其会话位于 `database.vr` 中。 |
+| `backup.vr` | 在线备份——仿射句柄 `BackupSession`，`backup_init_to_path` / `_step` / `_finish` / `_to_path_in_one_go` |
+| `hooks.vr` | `set_commit_hook` / `set_rollback_hook` / `set_update_hook` / `set_pre_update_hook` / `set_authorizer` / `set_busy_handler` / `set_progress_handler` / `set_trace_hook` 以及 `clear_*` / `has_*` |
+| `pragma_api.vr` | 基于 `PragmaValue { PvNull \| PvInt \| PvText \| PvBool }` 的类型化 `pragma_get` / `pragma_set`；具形包装器 `pragma_get_int` / `_text` / `_bool` |
+| `blob.vr` | 增量 BLOB I/O —— `blob_open` / `_bytes` / `_read` / `_write` / `_reopen` / `_close` |
+| `typed_connection.vr` | `TypedConnection<C>`、内存与文件后端构造器，以及能力收窄 |
+| `hook_registry.vr` | 独立回调注册表，支持每个事件绑定多个订阅者 |
+| `capability.vr` | `ReadCap`、`WriteCap` 和 `AdminCap` |
+| `mod.vr` | 公共重导出 |
+
+`hook_handle_registry_new()` 创建一个独立的注册表。
+每次注册都会返回一个作用域限定于该注册表的句柄。
+即使两个注册表针对同一事件颁发了相同的槽位编号，`is_live` 和 `unregister` 也会拒绝来自其他注册表的句柄。
+移除一个订阅者后，其他句柄依然有效。
+提交回调按注册顺序运行，任何一次否决都会中止整体决策。
+
+`open_memory_readonly()`、`open_memory_readwrite()` 和 `open_memory_admin()` 分别返回具备只读、读写和管理访问权限的类型化连接。
+`l7_api` 中对应的文件后端版本为 `open_typed_readonly(path)`、`open_typed_readwrite(path)` 和 `open_typed_admin(path)`。
+管理员可以调用 `demote_to_write()` 或 `demote_to_read()`。
+写入器可以调用 `demote_to_read()`。
+每次调用都会消费当前连接，并以更窄的权限模式保留其会话。
+共享的 `as_untyped()` 借用会将同一模式暴露给 `ensure_writable()` 和 `ensure_admin()`。
+只读连接在这些守卫检查中分别返回 `NotWritable` 和 `NotAdmin`。
+读写连接可通过写守卫，并在管理守卫处返回 `NotAdmin`。
+
+**向上边界。** `Database`、`PreparedStatement`、`Transaction`、`BackupSession`、`PragmaValue`、`DbError`，以及八个钩子协议（`CommitHook` / `RollbackHook` / `UpdateHook` / `PreUpdateHook` / `AuthorizerHook` / `BusyHandler` / `ProgressHandler` / `TraceHook`）。
+
+`open_v2.target.parse_target(filename, uri_enabled)` 目录将空名称分类为临时数据库，将精确名称 `:memory:` 分类为内存数据库。
+在启用 URI 处理时，小写的 `file:` 前缀会选择 URI。
+返回的目标会保留其原始 UTF-8 文本，包括转义字符与查询参数。
+`filename_api.filename.new_handle(path)` 构建常规的附属（sidecar）文件名。
+`filename_api.engine` 中的 `sqlite3_filename_*` 访问器返回拥有所有权的文本，即使句柄离开作用域后仍可继续使用。
+[SQLite URI 文件名](https://www.sqlite.org/uri.html) · [打开目标](https://github.com/verum-lang/verum/blob/main/core/database/sqlite/native/open_v2/target.vr)
+
+`open_v2_flags_api.flags.access_for(bits)` 识别三种 SQLite 访问模式：`SQLITE_OPEN_READONLY`、`SQLITE_OPEN_READWRITE` 和 `SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE`。
+这三位标志的其他组合均返回 `AmInvalid`。
+`open_v2.flags.is_valid` 还会拒绝互斥的互斥锁或缓存选项。
+`OpenResult.OrOpened` 暴露 `handle` 和 `target` 字段。
+`OpenResult.OrFailed` 暴露扩展错误码 `code` 和原因 `reason`。
+`result_extended_code` 在成功时返回零，在失败时返回数值型的扩展错误码。
+[SQLite 打开标志](https://www.sqlite.org/c3ref/open.html)
+
+`filename_api.engine.sqlite3_uri_boolean` 和 `sqlite3_uri_int64` 访问器在键缺失时返回调用方的默认值。
+整数访问器接受覆盖整个 `Int64` 范围的有符号十进制值以及十六进制字（如 `0xffffffffffffffff`，即 −1）。
+无效值或溢出值返回默认值。
+布尔访问器在不区分 ASCII 大小写的情况下识别 `yes`、`true`、`on`、`no`、`false` 和 `off`。
+当文本以数字开头时，该目录遵循其 SQLite 3.45.0 兼容目标，检测可容纳于 `Int32` 中的非负整数前缀的低字节。
+溢出的数字前缀返回 false。
+例如，`22tail` 为 true，而 `256` 为 false。
+独立的 `uri_param_decode_api.decoder` 采用相同的转换规则。
+[SQLite URI 参数值](https://www.sqlite.org/c3ref/uri_boolean.html)
+
+`database_file_object.registry.FileObjectRegistry` 将模式名称映射到由调用方提供的不透明文件地址。
+重复注册会保留原始地址。
+查找返回一个拥有所有权的句柄；对于未知模式或已注册的零地址，其 `file_ptr()` 为零。
+移除注册项后，先前返回的句柄值仍保持原样。
+底层文件对象的生命周期由 VFS 控制。
+[文件对象注册表](https://github.com/verum-lang/verum/blob/main/core/database/sqlite/native/database_file_object/registry.vr)
+
+`schema_version_api.engine.VersionEngine` 目录将 schema cookie、user version 和 application ID 建模为有符号 32 位头部字。
+`bump_schema_version()` 会在 `ddl_commits()` 中计入一次可写模式变更。
+该 cookie 会从 2147483647 回绕至 −2147483648。
+只读引擎保留所有三个字，并使两个 setter 返回 `SoReadOnly`。
+在可写模式下，向 `set_user_version` 或 `set_application_id` 传入越界整数时会存储零，与 SQLite 的十进制 PRAGMA 赋值行为一致。
+[SQLite 数据库头](https://www.sqlite.org/fileformat2.html#the_database_header)
+
+独立的 `bind_blob_v2.engine` 和 `bind_text_v2.engine` 追踪在每个从 1 开始的参数槽位上注册的规范。
+在两个引擎中，`bound_size(index)` 对已绑定的零长度值返回 `Some(0)`，对空槽位或越界槽位返回 `None`。
+对于文本，注册长度 `-1` 表示请求以 NUL 结尾。
+重新绑定会替换该槽位，`clear(index)` 仅清除该槽位。
+被拒绝的绑定会递增 `rejection_count()` 并保留先前的绑定。
+
+独立的 `bind_zeroblob.engine` 按从 1 开始的参数索引存储每个零填充 BLOB 的大小。
+`bound_size(index)` 对空 BLOB 返回 `Some(0)`，清除该参数后返回 `None`。
+负的有符号 32 位大小会绑定为空 BLOB。
+对于 64 位大小，`bind_with_budget` 会在替换绑定前检查连接的当前长度上限。
+超限请求返回 `SQLITE_TOOBIG` 并保留先前的值。
+
+`core.database.sqlite.native.unlock_notify` 中的独立队列追踪哪些连接正在等待各个阻塞方。
+使用 `UnlockNotifyEngine.sqlite3_unlock_notify` 注册请求。
+成功时返回 0；若该请求会导致等待环路，则返回 6（`SQLITE_LOCKED`）。
+传入 `cancel_request(blocked)` 会移除该连接的注册。
+`blocker_released` 移除该阻塞方的所有注册并返回其数量。
+其他阻塞方的注册仍保留在队列中。
+
+在 macOS 上，对整数值设置子类型和绑定标志后，原生代码可能会返回不正确的 `sqlite3_value_int64`。
+在独立的 `DbHandle` 上连续执行模式名称、文件名和只读状态查询也可能导致原生程序终止。
+解释器则能返回正确的整数负载并完成这些模式查询。
+
+`core.database.sqlite.native.changes.counter` 中的独立连接计数器通过 `record_statement(direct_rows)` 记录已完成的写入。
+使用 `record_statement_with_auxiliary(direct_rows, auxiliary_rows)` 可将触发器和外键引起的写入计入总数。
+读操作不会改变最近一次已完成语句的计数。
+随后若执行了影响零行的更新，则会将其置零。
+对于超出有符号 32 位范围的计数，请使用同级 `engine` 模块中的 `sqlite3_changes64` 和 `sqlite3_total_changes64`。
+`snapshot_of` 一并捕获语句计数、总数与最后插入的 rowid。
+[SQLite 语句计数](https://www.sqlite.org/c3ref/changes.html) 与 [连接总计](https://www.sqlite.org/c3ref/total_changes.html)。
+
+`core.database.sqlite.native.status` 中的独立收集器接收来自调用方的事件与测量值。
+`ProcessStatus.note_allocation` 接收请求大小以及分配器实际计费的大小。
+释放该分配会同时减少正在使用的字节数和未释放计数。
+读取并重置进程计数器会返回其旧峰值，并将下一个区间的起始值设为当前值。
+分配请求峰值与解析器深度峰值则会从零开始下一个区间。
+[SQLite 进程计数器](https://www.sqlite.org/c3ref/c_status_malloc_count.html)。
+
+`core.database.sqlite.native.free_api` 中的分配模型返回不透明句柄。
+`FreeEngine.sqlite3_msize` 读取句柄的请求大小。
+`FreeEngine.snapshot()` 按顺序返回未释放字节数、成功分配次数、释放次数与调整大小次数。
+超出已配置硬限制的调整大小操作会保留原始句柄及其记账状态。
+
+`core.database.sqlite.native.db_release_memory_api` 中的每连接模型同时统计已占用的 lookaside 槽位和可释放的页缓存字节数。
+`DbReleaseEngine.sqlite3_db_release_memory()` 会将两者一并排空。
+通过 `released_bytes()` 读取累计释放的字节数。
+在有更多内存变为可释放之前，第二次排空操作不会改变该计数。
+
+`cksm_file` 验证模型记录页校验的结果。
+`CksmEngine.verification_status()` 借用最新状态。
+将其传给 `status.is_ok` 或 `status.corrupt_count` 以检查结果。
+包含损坏页的报告返回 `SQLITE_CORRUPT`（11）并记录这些页。
+
+独立的 `deserialize` 引擎会拒绝空镜像或非正的页大小。
+对于具有正页大小的非空镜像，只读标志优先于可调整大小标志。
+
+`core.database.sqlite.native.soft_heap` 中的堆策略仅追踪一次未释放字节数。
+软阈值会触发回收回调。
+即便该回调未释放任何内存，分配仍可能成功。
+硬阈值则会拒绝在回收后仍会超出限制的分配请求。
+拒绝时，当前未释放用量会减去实际回收的字节数。
+
+在 `memory_stats.engine` 中，`sqlite3_memory_highwater(&mut counter, true)` 返回先前峰值并将其重置为当前用量。
+向任一堆限制 setter 传入负参数会读取当前限制。
+[SQLite 堆限制](https://www.sqlite.org/c3ref/hard_heap_limit64.html) 与 [分配器统计信息](https://www.sqlite.org/c3ref/memory_highwater.html)。
+
+`core.database.sqlite.native.release_memory_global` 追踪调用方提供的字节预算。
+使用 `engine.new_engine()` 创建 `ReleaseEngine`，并通过 `set_reclaimable` 设置其可用字节数。
+负预算会被视为零。
+`request.from_int` 创建请求并将非正值视为零。
+`sqlite3_release_memory(&request)` 返回请求字节数与可用字节数中的较小值，并从预算中扣除该数量。
+`released_bytes()` 报告累计释放的字节数。
+`call_count()` 包含释放零字节的请求。
+
+当有 50 字节可用时，零字节请求释放 0 字节。
+随后的 20 字节请求释放 20 字节，剩余 30 字节可用。
+
+`DbStatus.read` 返回一对值。
+Lookaside 分配命中次数及两种未命中原因出现在其第二分量中。
+页管理器缓存命中、未命中与写入次数出现在其第一分量中。
+`read_and_reset` 清除选定事件的计数并返回其先前的值。
+内存读数仍会持续报告实时字节数。
+对于 `StmtStatus` 中的八个事件选择器，这两个方法均返回单个计数。
+重置排序计数不会影响运行计数。
+[SQLite 连接计数器](https://www.sqlite.org/c3ref/c_dbstatus_options.html) 与 [预处理语句计数器](https://www.sqlite.org/c3ref/stmt_status.html)。
+
+`core.database.sqlite.native.session.recorder` 中的内存记录器通过 `take_changeset()` 返回一个 `ChangeSet` 并开启一个新的变更集。
+`entries()` 按顺序借用已记录的事件。
+每个 `Change` 暴露其操作类型、表名、主键以及旧列值与新列值。
+`iter()` 返回一个独立拥有所有权的事件列表。
+
+向 `session.apply.apply` 传入可变冲突解决器以处理变更集。
+存储回调与解决器按记录顺序借用每个事件。
+有状态的解决器可以保留表名或拥有所有权的快照，并在变更集离开作用域后检查它。
+报告会统计已应用、已跳过和已替换的事件数。
+每个决策都会记录该事件的处理方式（包括略过）。
+中止操作会在下一事件之前停止。
+
+复制生产者为每个已注册的副本维护独立的发件箱（outbox）。
+确认已排队的位置会从该发件箱中移除其前缀。
+未来位置会被拒绝。
+排空一个副本不影响其他副本供其各自消费者使用。
+消费者在所提供的页应用器成功执行后记录位置与纪元（epoch），因此失败的写入可以重试。
+
+会话的 `patch.from_changeset` 将已更新的列投影到补丁单元中。
+包含 `None` 的单元保留已存储的值。
+包含 `Some(Register.RNull)` 的单元写入 SQL NULL。
+对变更集求逆会反转事件顺序并交换旧行值与新行值。
+
+应用程序还可以使用 `core.database.sqlite.native.observability.registry` 中的 `MetricRegistry` 记录测量值。
+同级 `exporter` 模块中的 `json_lines()` 导出器为每个指标渲染一行 JSON 对象。
+以 JSON 字符串形式读取其 `name` 可还原原始文本，包括引号、反斜杠、控制字符和 Unicode。
+
+## INSERT 的执行流程（自底向上） {#how-an-insert-flows-bottom-up}
+
+为了明确“引擎实际上做了什么”：
+
+1. **L7** 接收到 `db.execute("INSERT INTO t VALUES (1)")`。
+   能力门控检查连接是否具备 `CmWrite` 或 `CmAdmin`。
+2. **L6** 获取预处理语句缓存；若该 SQL 未命中缓存，则调用 **L5** 的 `compile(sql)`。
+3. **L5.lexer** 将文本切分为词元 `INSERT`、`INTO`、`t`、`VALUES`、`(`、`1`、`)`。
+4. **L5.parser** 将 `Stmt.Insert(InsertStmt { … })` 组装到 AST 中。
+5. **L5.resolver** 将 `t` 绑定到模式缓存中的表 ID，解析列类型，并对字面量 `1` 应用类型亲和性。
+6. **L5.planner** 选择“rowid 路径”（单条字面量值插入无需索引）并生成小型计划。
+7. **L5.codegen** 发射包含约 10 条操作码的 VDBE `Program`：
+   `Init` / `Transaction(write)` / `Integer(1, r0)` / `MakeRecord(r0..r0, "i")` /
+   `Insert(cursor, key, payload)` / `Halt(0)`。
+8. **L6.bridge** 从连接中初始化游标；**L4.interpreter** 运行 `step()` 直至返回 `Done` 或 `ExecError`。
+9. **L4.opcodes** 中涉及存储的操作码（`Insert`）调用 **L3.cursor** 的 `cursor.insert(key, payload)`。
+10. **L3.cursor** 通过 B 树找到正确的页；如果页将溢出则调用 **L3.balance**，并在 **L1.page_cache** 中将该页标记为脏页。
+11. **L1.pager** 将脏页记录到 **L1.journal**（WAL 帧或回滚页），并通过 actor 邮箱将写入排队。
+12. **L0.posix_vfs** 在事务提交时接收 `pwrite` + `fsync` 调用。
+13. **L4** 向 **L6** 返回 `Done`，后者将游标位置写回连接。
+14. **L7** 将 `Done` 映射为 `Result.Ok(())`。
+
+如果 L1..L4 任一层发生故障，错误会作为 `ExecError(code, msg)` 向上冒泡，由 L6 包装为 `StmtError`，再由 L7 作为 `DbError.DbStmtError(_)` 暴露给用户（如果错误码匹配已知类别，则映射为更具体的变体——`DbConstraint`、`DbBusy`、`DbReadonly`）。
+
+## 分层测试策略 {#testing-strategy-per-layer}
+
+| 层级 | 冒烟测试（类型检查通过） | 运行测试 | 属性测试 | 与 C-SQLite 的差分测试 |
+|-------|-----------------------|-----------|----------------|--------------------------|
+| L0 | ✓（每个 VFS 方法对应的目录） | ✓ `memdb_open_write_read.vr` | 已搭好脚手架，尚无测试框架驱动 | — |
+| L1 | ✓ | ✓ `page_roundtrip.vr`（单页）；多页已降级为类型检查通过（受限于解释器性能） | 日志回放测试向量 | — |
+| L2 | ✓（varint、亲和性、排序规则等） | ✓ `varint_roundtrip.vr`、`crc32_vectors.vr` | varint 往返 | 对照 C 的字节向量 |
+| L3 | ✓ | — | 已搭好脚手架 | — |
+| L4 | ✓（按操作码） | — | — | — |
+| L5 | ✓（按 SQL 特性） | — | — | `vcs/differential/sqlite/cross-impl/sql/`（目前包含 4 个 SQL 文件） |
+| L6 | ✓ | — | — | — |
+| L7 | ✓ | — | — | — |
+
+### 对比观测结果 {#comparing-observed-results}
+
+差分比较器接收两个 `RunResult` 值与一个比较模式。
+精确行模式会保留行顺序。
+行集等价模式允许重排，但要求每一行具有相同的重数（multiplicity）。
+错误类比较模式要求两次执行报告相同的预期错误类别。
+
+对于副作用比较，使用 `side_effect(changes, last_insert_rowid, pragmas_after)` 构建观测对象。
+每个 `pragma_state(name, value)` 记录一项观测到的设置。
+比较器同时检查两个计数器以及观测到的名称与值，包括重复观测。
+即使观测数量保持不变，修改其中一项设置也会产生不匹配。
+
+### 构建标准库 {#building-the-library}
+
+标准库预编译器会检查选定的源码模块，并在严格的 VBC（Verum 字节码）策略下对方法体进行降级（lowering）。
+库方法中未解析的引用必须在声明该调用的模块中修复。
+语义检查失败将阻止标准库归档文件的发布。
+
+## 另请参阅 {#see-also}
+
+- [`core.database`](./database) —— 高层概述、能力级别、公共 API。
+- [`core.database`](./database) —— 本引擎所暴露能力接口的高层概述。
+- 目录命名护栏（catalogue-naming guardrail）—— 每次运行时遍历 `core/database/sqlite/native/` 的 CI 测试，防止在目录内部遮蔽标准库名称（`Result`、`Maybe`、`List`、`Map`、`Set`、`Bytes` 等）。

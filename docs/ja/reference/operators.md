@@ -1,0 +1,274 @@
+---
+sidebar_position: 3
+title: 演算子
+description: 完全な演算子一覧 — 優先順位、結合性、オーバーロードプロトコル。
+locale: "ja"
+canonicalId: "reference/operators"
+canonicalSha256: "f6a40aa1d7e51f02"
+slug: "/ja/docs/reference/operators"
+---
+
+# 演算子 {#operators}
+
+Verum のすべての演算子をカテゴリ別に整理し、優先順位、結合性、および動作を変更するためにオーバーロードするプロトコルを示します。
+
+## 優先順位表 {#precedence-table}
+
+**最も結合が強い**（最初に評価される）ものから**最も結合が弱い**ものの順に並んでいます。
+
+| 優先順位 | 演算子                                                           | 結合性        | オーバーロードプロトコル       |
+|---------:|------------------------------------------------------------------|---------------|--------------------------------|
+| 1        | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | 左            | —                              |
+| 2        | `-x`, `!x`, `~x`, `&x`, `&mut x`, `&checked x`, `&unsafe x`, `*x`| 前置          | `Neg`, `Not`, `BitNot` / `Deref` |
+| 3        | `as`（キャスト）                                                 | 左            | `From`, `Into`                 |
+| 4        | `**`（べき乗）                                                   | 右            | `Pow`                          |
+| 5        | `*`, `/`, `%`                                                    | 左            | `Mul`, `Div`, `Rem`            |
+| 6        | `+`, `-`                                                         | 左            | `Add`, `Sub`                   |
+| 7        | `<<`, `>>`                                                       | 左            | `Shl`, `Shr`                   |
+| 8        | `&`（ビット論理積）                                              | 左            | `BitAnd`                       |
+| 9        | `^`（ビット排他的論理和）                                        | 左            | `BitXor`                       |
+| 10       | `\|`（ビット論理和）                                             | 左            | `BitOr`                        |
+| 11       | `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `is`                     | 左            | `Eq`, `Ord` / `PartialOrd`     |
+| 12       | `&&`（論理積）                                                   | 左            | 短絡評価                       |
+| 13       | `\|\|`（論理和）                                                 | 左            | 短絡評価                       |
+| 14       | `??`, `..`, `..=`, `->` / `implies`, `=>`, `<->` / `iff`         | 右            | —                              |
+| 15       | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | 右          | `AddAssign`, `SubAssign`, …    |
+| 16       | `\|>`（パイプ）                                                  | 左            | —                              |
+
+**数値が小さいほど結合が強くなります。** `*`（5）は `+`（6）より結合が強いため、`a + b * c` は `a + (b * c)` としてパースされます。
+
+**3 つのビット演算子は 1 つではなく 3 つのレベルに分かれています** — C 言語と同様に `&` が `^` より強く、`^` が `|` より強くなります。したがって、`a | b & c` は `a | (b & c)` となり、`diff | a ^ b` は `diff | a` との XOR ではなく `a ^ b` の結果を `diff` に累積します。
+
+**比較は単一の左結合レベル**であるため、`a == b < c` は `(a == b) < c` とグループ化されます。連鎖した比較はパースされた後に型チェッカーによって拒否されます（`Bool` と数値の比較になるため）。代わりに `a < b && b < c` と書いてください。`is` と `in` もこのレベルに位置します。
+
+**代入は右辺全体を取り込みます。** `x = a ?? b` は `x = (a ?? b)` です。パイプライン `|>` だけは代入より結合が弱いため、`x = a |> f` は `(x = a) |> f` とグループ化されます。値をパイプで渡したい場合は `x = (a |> f)` のように括弧を付けてください。
+
+**前置演算子は `as` より強く結合します。** `-a as Int` は `(-a) as Int` であり、`-2 ** 2` は `(-2) ** 2` です。
+
+## オーバーロード可能な演算子 {#overloadable-operators}
+
+独自の型で演算子を動作させるには、対応するプロトコルを実装します。
+
+| 演算子         | プロトコル               | メソッドシグネチャ                                    |
+|----------------|--------------------------|-------------------------------------------------------|
+| `a + b`        | `Add<Rhs = Self>`        | `fn add(self, rhs: Rhs) -> Self.Output`               |
+| `a - b`        | `Sub`                    | `fn sub(self, rhs: Rhs) -> Self.Output`               |
+| `a * b`        | `Mul`                    | `fn mul(self, rhs: Rhs) -> Self.Output`               |
+| `a / b`        | `Div`                    | `fn div(self, rhs: Rhs) -> Self.Output`               |
+| `a % b`        | `Rem`                    | `fn rem(self, rhs: Rhs) -> Self.Output`               |
+| `a ** b`       | `Pow`                    | `fn pow(self, rhs: Rhs) -> Self.Output`               |
+| `-a`           | `Neg`                    | `fn neg(self) -> Self.Output`                         |
+| `!a`           | `Not`                    | `fn not(self) -> Self.Output`                         |
+| `~a`           | `BitNot`                 | `fn not(self) -> Self.Output`                         |
+| `a & b`        | `BitAnd`                 | `fn bitand(self, rhs: Rhs) -> Self.Output`            |
+| `a \| b`       | `BitOr`                  | `fn bitor(self, rhs: Rhs) -> Self.Output`             |
+| `a ^ b`        | `BitXor`                 | `fn bitxor(self, rhs: Rhs) -> Self.Output`            |
+| `a << b`       | `Shl`                    | `fn shl(self, rhs: Rhs) -> Self.Output`               |
+| `a >> b`       | `Shr`                    | `fn shr(self, rhs: Rhs) -> Self.Output`               |
+| `a += b`       | `AddAssign`              | `fn add_assign(&mut self, rhs: Rhs)`                  |
+| `a -= b`       | `SubAssign`              | `fn sub_assign(&mut self, rhs: Rhs)`                  |
+| （`*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` についても同様）                                   |
+| `a == b`       | `Eq`, `PartialEq`        | `fn eq(&self, other: &Self) -> Bool`                  |
+| `a < b`        | `Ord`, `PartialOrd`      | `cmp(&Self) -> Ordering` を経由                       |
+| `a[i]`         | `Index<Idx>`             | `fn index(&self, i: Idx) -> &Self.Output`             |
+| `a[i] = v`     | `IndexMut<Idx>`          | `fn index_mut(&mut self, i: Idx) -> &mut Self.Output` |
+| `*a`           | `Deref<Target = T>`      | `fn deref(&self) -> &Self.Target`                     |
+| `a()`          | `FnOnce` / `FnMut` / `Fn`| （クロージャプロトコル — 下記参照）                   |
+
+`T: Neg<Output = Int>` の場合、`value` が型 `T` のレコードであっても `-value` は `Int` を返します。継承された `Neg` 境界も同じ結果型を提供します。`T` 上の別のプロトコルでは独自の `Output` を宣言できます。
+
+## クロージャプロトコル {#closure-protocols}
+
+関数型には 3 つの種類があります。
+
+- **`FnOnce`** — キャプチャした値を消費します。1 回だけ呼び出せます。
+- **`FnMut`** — キャプチャした値を可変参照で変更する可能性があります。複数回呼び出せます。
+- **`Fn`** — 不変のキャプチャのみを行います。複数回、かつ再入可能に呼び出せます。
+
+`FnMut: FnOnce` および `Fn: FnMut: FnOnce` が成り立ち、より高機能なクロージャ型はより制限の強いクロージャ型を包摂します。
+
+## オーバーロード不可能な演算子 {#non-overloadable-operators}
+
+これらの演算子は固定のセマンティクスを持ちます。
+
+| 演算子    | 意味                                                    |
+|-----------|---------------------------------------------------------|
+| `&&`      | 論理 AND、短絡評価（左辺が偽なら右辺をスキップ）。      |
+| `\|\|`    | 論理 OR、短絡評価。                                     |
+| `=`       | 代入。                                                  |
+| `..`      | 半開範囲（上限を含まない）。                            |
+| `..=`     | 閉範囲（上限を含む）。                                  |
+| `?`       | `Result.Err` / `Maybe.None` の伝播。                    |
+| `.await`  | Future の中断。                                         |
+| `is`      | パターンテスト（`value is Pattern`, `x is Type`）。     |
+| `as`      | 型キャスト（`x as Int`, `&x as *mut T`）。              |
+| `\|>`     | パイプ — `a \|> f(args)` は `f(a, args)` に脱糖される。 |
+| `??`      | Null 合体 — `a ?? b` = `a.unwrap_or(b)`。               |
+| `.`       | フィールド / メソッドアクセス。                         |
+| `?.`      | オプショナルチェーン — `a?.b` = `a.and_then(\|x\| x.b)`。|
+| `..`      | 残余（Rest）/ レコード更新（パターンおよびレコード式）。|
+| `@`       | パターン別名束縛。`x @ Pattern` は `x` を束縛し*かつ*テストする。 |
+| `->`      | 関数型 / 戻り値型の矢印。                               |
+| `=>`      | match アームの矢印 / クロージャ / ラムダ。              |
+
+## 範囲演算子 {#range-operators}
+
+両方の境界付き演算子は `core.base.iterator.Range<T>` を構築します。この値は反復処理に上限を含むかどうかを記録しています。`Range<Int>` を受け取る関数はどちらの表記も受け取ることができます。
+
+| 式         | 生成される値   |
+|------------|----------------|
+| `1..4`     | 1, 2, 3        |
+| `1..=4`    | 1, 2, 3, 4     |
+| `2..2`     | 空             |
+
+スライスの添字では、どちらの境界も省略できます。たとえば、`&bytes[1..]` はオフセット 1 から始まる末尾を借用し、`&bytes[0..=1]` は最初の 2 バイトを借用します。範囲を反復処理するには、その要素型に対するイテレータ実装が必要です。
+
+## 単項参照演算子 {#unary-reference-operators}
+
+```verum
+&x              // Tier 0 マネージド参照（CBGR 1.2–1.7 ns）
+&checked x      // Tier 1 コンパイラ証明済み参照（0 ns）
+&unsafe x       // Tier 2 プログラマ証明済み参照（0 ns）、`unsafe` ブロックが必要
+&mut x          // 可変参照
+&checked mut x
+&unsafe mut x
+*x              // 参照外し — &T/&checked T では安全。&unsafe T および生ポインタでは unsafe
+```
+
+[language/references](/ja/docs/language/references) を参照してください。
+
+## 複合代入 {#compound-assignment}
+
+`a += b` は `a = a + b` の糖衣構文ですが、`AddAssign` プロトコルが実装されている場合、コンパイラはそちらを呼び出して一時コピーを回避します。
+
+```verum
+let mut xs = [1, 2, 3];
+xs += 4;                        // xs.add_assign(4) に脱糖される
+```
+
+すべての二項算術演算子およびビット演算子には対応する `*Assign` プロトコルがあります。
+
+## `is` 演算子 {#the-is-operator}
+
+```verum
+if value is Maybe.Some(x)    { ... }                 // パターンテスト、x を束縛
+while result is Pending()    { poll(); }             // ループ条件
+if x is not None             { use(x); }             // 否定
+```
+
+`is` は `==`/`<`/`>` と同じ優先順位（レベル 11）を持ちます。これはパターン**テスト**であり、パターンによって導入された束縛はアクセス可能な範囲でテスト式の外側にもスコープを持ちます。
+
+:::note{title="`is` はガードを取らず、型テストはパターンとして扱われる"}
+
+**パターンの後ろのガードはパースエラーになります。** `is P if cond` という構文はありません。`matches!(x, P if cond)` はガード付きアームを持つ `match` に書き換えてください。
+
+    if v is Some2(n) if n > 0 { ... }
+    error<E018>: Parse error: unexpected keyword `if`, expected `{`
+
+**型テストは式ではなくパターンです。** 文法上 `x is Type` がパターンに分類されているため、`let flag = value is Int;` は "Pattern 'Int' is not a defined constant" として拒否されます。パターン位置では次のように動作します。
+
+    let v: Int = 7;
+    match v { x is Int => "Int", _ => "other" }     // "Int"
+
+型テストは値の実行時型と宣言された型を比較します。型名文字列のインデックスとバリアントタグを比較するわけではありません。
+
+[language/patterns](/ja/docs/language/patterns) および [language/active-patterns](/ja/docs/language/active-patterns) を参照してください。
+
+## `as` 演算子 {#the-as-operator}
+
+`as` は生のメモリ再解釈ではなく**値変換**を行います。
+
+```verum
+let n: Int = 3.7 as Int;        // 3 に切り捨て（Float.to_int 経由）
+let s: Int = "42" as Int;       // パース — 不可能な場合はコンパイル時エラー
+let p: *mut Byte = slice.as_ptr();
+let b: Byte = (n as u8);
+```
+
+`as` は実装されている場合は `From`/`Into` プロトコルへ、プリミティブの場合はコンパイラ組み込みの変換へディスパッチします。
+
+## パイプ `|>` とメソッドパイプ `|> .method()` {#pipe-and-method-pipe-method}
+
+```verum
+let sum =
+    list
+    |> .filter(|x| x > 0)
+    |> .map(|x| x * 2)
+    |> .sum();
+
+// 以下と等価:
+let sum = list.filter(|x| x > 0).map(|x| x * 2).sum();
+```
+
+通常の関数の場合:
+
+```verum
+value |> transform(extra_arg)
+// 以下に脱糖される:
+transform(value, extra_arg)
+```
+
+メソッドパイプ形式（`|> .method(args)`）は連鎖可能なパイプラインのための文法レベルの糖衣構文です。[language/syntax](/ja/docs/language/syntax) を参照してください。
+
+## オプショナルチェーン `?.` {#optional-chaining}
+
+*以下と等価です:*
+
+| | |
+|---|---|
+| `user?.address?.city?.name` | いずれかのステップが None の場合に `Maybe.None` を返す |
+| `user.and_then(\|u\| u.address)` |  |
+| `.and_then(\|a\| a.city)` |  |
+| `.and_then(\|c\| c.name)` |  |
+
+各 `?.method()` は `Maybe.None` で短絡評価され、結果の型は `Maybe<Final>` になります。
+
+## Null 合体 `??` {#null-coalesce}
+
+```verum
+let name = preferred ?? default ?? "anonymous";
+// preferred と default は Maybe<Text>、"anonymous" が最終的なフォールバック
+```
+
+`a ?? b` は `a.is_some()` であれば `a.unwrap()` を返し、そうでなければ `b` を返します。左結合で連鎖します。
+
+## エラー伝播 `?` {#error-propagation}
+
+```verum
+fn load() -> Result<Config, Error> {
+    let text = read_file(path)?;                     // IoError → Error を伝播
+    let cfg  = parse(&text)?;                        // ParseError → Error を伝播
+    Result.Ok(cfg)
+}
+```
+
+`?` は後置演算子です。`Result.Ok(v)` に対しては `v` に評価され、`Result.Err(e)` に対しては `Result.Err(From.from(e))` で早期リターンします。これにより内部のエラー型が `From` 経由で変換されます。
+
+`Maybe` に対しても同様に動作します。
+
+```verum
+fn first(xs: &List<Int>) -> Maybe<Int> {
+    let head = xs.first()?;                          // None が伝播する
+    Maybe.Some(*head * 2)
+}
+```
+
+## 優先順位の例 {#precedence-examples}
+
+```verum
+a + b * c == b * c + a          // パース結果: ((a + (b * c)) == ((b * c) + a))
+let v = x ?? y |> .foo();       // パース結果: let v = (x ?? y) |> .foo();
+a && b || c                     // パース結果: ((a && b) || c)
+match x is Some(v) && v > 0 { ... }   // パース結果: match (x is Some(v) && v > 0)
+-x.y                             // パース結果: -(x.y)
+```
+
+曖昧に見えるコードには括弧を付けてください。
+
+## 関連項目 {#see-also}
+
+- **[構文](/ja/docs/language/syntax)** — 演算子が文法にどのように組み込まれているか。
+- **[プロトコル](/ja/docs/language/protocols)** — `Add`、`Ord`、`Display` など。
+- **[パターン](/ja/docs/language/patterns)** — `is` パターンテスト。
+- **[エラーハンドリング](/ja/docs/language/error-handling)** — 文脈における `?`。
+- **[参照](/ja/docs/language/references)** — `&T` / `&checked T` / `&unsafe T`。

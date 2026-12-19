@@ -1,0 +1,268 @@
+---
+sidebar_position: 35
+title: Recettes de test
+description: "Documentation Verum : Recettes de test."
+locale: "fr"
+canonicalId: "cookbook/testing-recipes"
+canonicalSha256: "f15a627fcde017a3"
+slug: "/fr/docs/cookbook/testing-recipes"
+---
+
+# Recettes de test {#testing-recipes}
+
+Extraits courts et prêts à copier-coller pour les modèles de test qui reviennent
+le plus souvent. Pour l'exposé détaillé, voir **[Guides → Bonnes pratiques de
+test](/fr/docs/guides/testing-best-practices)**.
+
+## Propriété d'aller-retour (encoder → décoder = identité) {#round-trip-property-encode-decode-identity}
+
+```verum
+mount tx.{encode, decode};
+
+@property
+fn encode_decode_round_trip(v: Int) {
+    let bytes = encode(v);
+    let back = decode(&bytes).unwrap();
+    assert_eq(back, v);
+}
+```
+
+Utilisez ceci pour tout sérialiseur : JSON, BSON, Protobuf, vos propres formats
+binaires. Le harnais de test vous enverra gratuitement des négatifs, MAX, MIN et cas limites.
+
+## Lois algébriques {#algebraic-laws}
+
+```verum
+@property fn add_commutative(a: Int, b: Int)              { assert_eq(a + b, b + a); }
+@property fn add_associative(a: Int, b: Int, c: Int)      { assert_eq((a + b) + c, a + (b + c)); }
+@property fn add_identity(a: Int)                         { assert_eq(a + 0, a); }
+@property fn mul_distributes(a: Int, b: Int, c: Int)      { assert_eq(a * (b + c), a * b + a * c); }
+```
+
+Les identités algébriques sont les tests par propriétés les moins coûteux au monde —
+et elles détectent instantanément les régressions lors des refactorisations.
+
+## Différentiel sur modèle de référence {#reference-model-differential}
+
+```verum
+mount my_sort.{quicksort};
+mount stdlib.collections.{List};
+
+@property
+fn matches_stdlib_sort(xs: List<Int>) {
+    let mine = quicksort(xs.clone());
+    let ref_ = xs.clone().sort();      // stdlib — de confiance
+    assert_eq(mine, ref_);
+}
+```
+
+Testez votre code par rapport à une référence lente mais évidente. Toute divergence est
+le bogue ; la propriété couvre tout l'espace des entrées.
+
+## Entrées bornées guidées par raffinement {#bounded-refinement-driven-inputs}
+
+```verum
+fn buffer_for(len: Int{ 0 <= it && it <= 8192 }) -> Bytes {
+    List.with_capacity(len)        // `Bytes` est un alias pour `List<Byte>`
+}
+
+@property
+fn buffer_size_matches_request(len: Int{ 0 <= it && it <= 8192 }) {
+    let buf = buffer_for(len);
+    assert_eq(buf.len(), len);
+}
+```
+
+Le générateur lit le raffinement et reste dans `[0, 8192]` ; le réducteur
+respecte également la borne. Aucune fonction auxiliaire `gen_len_in_range(...)` nécessaire.
+
+## Idempotence {#idempotence}
+
+```verum
+@property
+fn normalize_is_idempotent(s: Text) {
+    let n1 = normalize(&s);
+    let n2 = normalize(&n1);
+    assert_eq(n1, n2);
+}
+```
+
+Tout ce qui doit converger vers une forme canonique : normalisation de casse,
+normalisation d'URL, canonisation JSON, simplification d'AST.
+
+## Paires inverses {#inverse-pairs}
+
+```verum
+@property fn parse_unparse(t: Text) {
+    if let Ok(ast) = parse(&t) {
+        // parse(unparse(parse(t))) == parse(t) — aller-retour via l'AST
+        let again = parse(&unparse(&ast)).unwrap();
+        assert_eq(ast, again);
+    }
+}
+```
+
+Dès que vous avez `f` et `f_inv`, la propriété `f_inv(f(x)) == x`
+(ou `f(f_inv(y)) == y`) offre une couverture gratuite.
+
+## Test asynchrone avec délai d'expiration {#async-test-with-timeout}
+
+```verum
+mount stdlib.time.{timeout};
+
+@test
+async fn fetch_completes_quickly() {
+    let result = timeout(100.millis(), fetch_user(42)).await;
+    let user = assert_ok(result);
+    assert_eq(user.name, "Alice");
+}
+```
+
+L'exécuteur de tests gère `async fn` automatiquement ; le réglage `[test].timeout_secs`
+du manifeste sert de garde-fou externe.
+
+## Contexte simulé (injection de dépendances) {#mocked-context-di}
+
+```verum
+fn process_order(id: OrderId) -> Result<Order, Error> using [Database, Logger] {
+    Logger.info(f"processing {id}");
+    let row = Database.query(f"select … where id = {id}")?;
+    Order.from_row(&row)
+}
+
+@test
+fn process_logs_and_returns_order() {
+    let mock_db  = FakeDatabase.with_rows([("0042", "alice")]);
+    let mock_log = RecordingLogger.new();
+    provide [Database = mock_db, Logger = &mock_log] {
+        let o = process_order(OrderId(42)).unwrap();
+        assert_eq(o.id, OrderId(42));
+        assert_contains(&mock_log.entries(), &"processing");
+    }
+}
+```
+
+Les blocs `provide [...]` délimitent la portée des mocks ; le câblage de production est restauré
+à la sortie. Tout ce qui utilise `using [X]` en production devient injectable dans les
+tests.
+
+## Tester un chemin de panique {#testing-a-panic-path}
+
+```verum
+mount core.base.panic.{catch_unwind, PanicInfo};
+
+fn withdraw(balance: Int, amount: Int) -> Int {
+    if amount > balance { panic("insufficient funds"); }
+    balance - amount
+}
+
+@test
+fn withdrawing_more_than_the_balance_panics() {
+    let r: Result<Int, PanicInfo> = catch_unwind(|| withdraw(50, 100));
+    assert(r.is_err());
+
+    // L'autre polarité, dans le même test : un retrait légal NE doit PAS
+    // être intercepté. Une vérification unilatérale réussirait tout aussi bien
+    // face à un `catch_unwind` qui répondrait toujours `Err`.
+    let ok: Result<Int, PanicInfo> = catch_unwind(|| withdraw(100, 40));
+    assert(ok.is_ok());
+}
+```
+
+`catch_unwind` est la primitive à employer, et elle répond
+`Result<T, PanicInfo>` — jamais `Result<T, Text>`.
+
+:::caution{title="Deux choses qui semblent fonctionner et ne fonctionnent pas"}
+**`assert_panics` ne réussit jamais.** `core.base.panic.assert_panics` se lit
+comme le choix évident, mais la panique qu'il est censé intercepter lui échappe : un corps qui panique fait échouer le test, et un
+corps qui ne panique pas fait échouer l'assertion. Il n'existe aucun corps pour lequel il
+réussisse. Utilisez `catch_unwind`.
+
+**Un piège d'exécution n'est pas une panique.** `catch_unwind(|| { let _ = 10 / 0; })`
+NE renvoie PAS `Err` — la division par zéro interrompt l'exécution avec
+`Division by zero` avant qu'aucun déroulement de pile ne commence. Seul un `panic(…)` explicite
+(et les aides d'assertion construites dessus) est interceptable.
+
+**Un corps de fermeture se terminant par une instruction.** `|| { something_bad(); }`
+ne lie pas le type de retour du générique et l'appel est refusé avec
+`expected '_', found 'Unit'`. Terminez le bloc par un `()` explicite, ou
+écrivez le corps sous forme d'expression — `|| something_bad()`.
+:::
+
+## Régression paramétrée {#parametrised-regression}
+
+```verum
+@test
+@test_case("",        true)
+@test_case("a",       true)
+@test_case("ab",      false)
+@test_case("aba",     true)
+@test_case("racecar", true)
+@test_case("hello",   false)
+@test_case("É̀É̀É̀",  true)        // bogue Unicode historique
+fn is_palindrome_table(input: Text, expected: Bool) {
+    assert_eq(is_palindrome(&input), expected);
+}
+```
+
+Ajoutez une ligne chaque fois qu'un bogue apparaît ; `[6]` devient l'archive historique.
+
+## Instantané via la sortie standard {#snapshot-via-stdout}
+
+Capturez la sortie rendue et comparez-la à un fichier de référence validé dans
+le dépôt. Utile pour tout code dont le contrat est *« produire exactement ce
+texte »* — formateurs d'erreurs, génération de code, afficheurs formatés, écrans d'aide CLI :
+
+```verum
+mount stdlib.fs;
+
+@test
+fn renders_greeting_matches_golden() {
+    let out = render_greeting(&"Alice");
+    let golden = fs.read_to_string("tests/fixtures/greeting.golden").unwrap();
+    assert_eq(out, golden);
+}
+```
+
+Mettez à jour le fichier de référence lorsque la sortie change intentionnellement :
+`fs.write("tests/fixtures/greeting.golden", &actual)`.
+
+## Verrouiller un test instable {#locking-down-a-flake}
+
+```verum
+@test
+@ignore(reason = "depends on network — manual run only")
+fn fetches_real_data() { … }
+```
+
+```bash
+verum test                          # l'ignore
+verum test --include-ignored        # l'exécute manuellement
+verum test --ignored                # uniquement le lot instable/ignoré
+```
+
+Ne supprimez pas les tests instables — ils sont le seul signal indiquant que quelque chose
+ne va pas. Marquez-les, corrigez-les plus tard.
+
+## Vérification de régression des benchmarks en CI {#bench-regression-check-in-ci}
+
+```bash
+# avant modification : fixer les chiffres actuels
+verum bench --aot --save-baseline main
+
+# après modification : comparer
+verum bench --aot --baseline main --noise-threshold 5.0 --format json > diff.json
+
+# porte CI : échouer ssi un benchmark a réellement régressé
+jq -e '[.results[] | select(.regressed == true)] | length == 0' diff.json
+```
+
+Régression = la médiane s'est déplacée au-delà du seuil ET les IC à 95 %
+ne se chevauchent pas. Les deux conditions doivent être réunies.
+
+## Voir aussi {#see-also}
+
+- **[Guides → Bonnes pratiques de test](/fr/docs/guides/testing-best-practices)** — règles de conception et anti-modèles.
+- **[Tutoriels → Parcours de test](/fr/docs/tutorials/testing-walkthrough)** — parcours complet du développeur.
+- **[Outillage → Tests par propriétés](/fr/docs/tooling/property-testing)** — référence du générateur et du réducteur.
+- **[Recettes → Fonctions logiques](/fr/docs/cookbook/logic-functions)** — preuves sur invariants vs PBT.

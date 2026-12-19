@@ -1,0 +1,635 @@
+---
+sidebar_position: 3
+title: runtime
+description: "core.runtime — Verum 运行时（ExecutionEnv、执行器、监督树、线程池、恢复机制、定时器、TLS），依据 core/runtime 中的实现编写。"
+status: partial
+status_detail: "解释器下的监督器访问可以正常工作；原生代码中通过惰性初始化访问器使用借用结果可能会失败。互斥锁守卫生命周期以及通用的原生资源清理仍未完成。请查阅下方的 API 与子模块限制说明。"
+status_defects:
+  - area: "解释器中的原生线程"
+    summary: "pthread 的创建、join 与 detach 会显式拒绝执行。解释器不提供原生线程回调的隔离并发执行。"
+  - area: "线程池"
+    summary: "在解释器下支持提交任务和 join 等待任务完成。通过任务句柄获取返回值的功能仍在完善中——在此期间请使用通道（channel）传递结果。"
+  - area: "上下文桥接"
+    summary: "在单个任务中读取与写入上下文槽位可正常工作。两个任务并行写入同一槽位尚未保证一致性；请将上下文限制在提供它的任务内部使用。"
+  - area: "栈分配"
+    summary: "各分配器本身自包含且可用，但以 const 泛型参数化的 `implement` 块上的方法无法解析，而这构成了大部分易用性接口。请直接调用自由函数。"
+  - area: "文本"
+    summary: "有一对 Unicode 大小写分类映射存在误判。运行时文本接口的其余部分均正确。"
+  - area: "异步操作"
+    summary: "在解释器下跨休眠（sleep）测量经过的时间并不可靠。请改为直接在两端读取时钟。"
+locale: "zh"
+canonicalId: "stdlib/runtime"
+canonicalSha256: "8e0572d7a6aa8645"
+slug: "/zh/docs/stdlib/runtime"
+---
+
+# `core.runtime` {#core-runtime}
+
+> **状态说明。** 请参阅[标准库状态徽章体系](/zh/docs/stdlib/overview#stdlib-status-badge-system)。
+
+运行时模块是语言与操作系统交互的唯一接口层。凡是底层涉及 `sys.*` 调用的功能——调度、Future、线程、定时器、内存区域、TLS、重试循环——都集中于此。同一模块以五种配置文件（`full`、`single_thread`、`no_async`、`no_heap`、`embedded`）交付；每种配置文件都会替换进以下接口的兼容实现。关于如何选择配置文件，请参阅[运行时层级 → 运行时配置文件](/zh/docs/architecture/runtime-tiers#axis-3-runtime-profiles)。
+
+本文档记录的全部内容均与 `core/runtime/` 中的 `.vr` 源码一致。标有*（协议）*的条目表示由多个配置文件共同实现的类型化接口；标有*（记录类型）*的条目表示具体类型。
+
+## 子模块状态概览 {#submodule-status-overview}
+
+下表对应 `core-tests/runtime/<sub>/audit.md` 中各子模块的审计结论。点击每行的审计链接即可查看完整的未决缺陷列表及延后处理事项排序。
+
+| 模块 | 状态 | 备注 |
+|---|---|---|
+| `runtime.env` | partial | — |
+| `runtime.cbgr` | complete (interp) | 内存安全界面的规范重导出 |
+| `runtime.sync` | regression-only | 重导出[同步原语 API](./sync.md)；互斥锁守卫生命周期仍未完善 |
+| `runtime.syscall` | complete (interp) | 轻量级规范重导出 |
+| `runtime.time` | complete (interp) | 规范重导出；限定名可正确绑定 |
+| `runtime.tls` | complete (interp) | 支持实时线程局部存储往返读写 |
+| `runtime.text` | partial | 有一对 Unicode 大小写分类映射存在误判 |
+| `runtime.async_ops` | partial | 跨 sleep 测量经过的时间不可靠 |
+| `runtime.ctx_bridge` | partial | 多个任务并行写入同一上下文槽位尚未保证一致性 |
+| `runtime.pool` | partial | 提交与 join 可运行；通过句柄获取返回值的功能仍在完善中 |
+| `runtime.thread` | partial | macOS 原生线程支持 spawn、join 与 detach。解释器可捕获其调用栈，并拒绝创建原生线程。 |
+| `runtime.config` | partial | 仍有两条展示路径待完善 |
+| `runtime.stack_alloc` | partial | 栈、区域和对象池分配可在源码编译与已保存的 VBC 中运行；通过归档文件查找 const 泛型方法存在单独的限制。 |
+| `runtime.recovery` | partial | 作用域守卫上的外部 `Drop` 实现不会被执行 |
+| `runtime.spawn` | partial | 带配置的分离（detached）任务需要调度器对其选项的支持 |
+| `runtime.task_queue` | partial | 泛型队列为每个环形缓冲区使用一个互斥锁。原生并发仍需单独验证。 |
+| `runtime.supervisor` | complete (interp) | 原生代码中借用访问根监督器可能会失败；见下文 |
+| `runtime.mod` | partial | 同步作用域会在解释器中恢复线程局部状态；原生回调入口存在未解决的所有权限制 |
+
+后端覆盖度必须单独验证。解释器测试通过并不代表原生代码的返回引用或资源生命周期行为正确。
+
+**已知限制：**在解释器下，重复访问根监督器可以正常工作。在原生执行中，惰性初始化能够成功生成一次预期值，但通过 `root_supervisor()` 所使用的访问器链使用该借用结果时可能会失败。仅初始化成功并不足以保证对所返回引用的安全访问。
+
+互斥锁守卫的生命周期也仍未完善：解释器检查可能会在守卫仍处于作用域内时报告互斥锁已解锁。通用的原生自有资源销毁与锁守卫清理尚不可靠。请参阅[互斥锁限制](./sync.md#mutex)与[资源生命周期](/zh/docs/language/references#resource-lifetime)。
+
+## 模块地图 {#module-map}
+
+| 子模块 | 内容 |
+|---|---|
+| `runtime.env` | **`ExecutionEnv` (θ+)** — 内存 / 能力 / 恢复 / 并发上下文。 |
+| `runtime.config` | `RuntimeConfig` 协议与各配置文件的具体实现。 |
+| `runtime.supervisor` | 监督树 — `Supervisor`、`SupervisorHandle`、`ChildSpec`、重启策略。 |
+| `runtime.recovery` | 重试策略、熔断器、退避与抖动（jitter）。 |
+| `runtime.pool` | 阻塞任务、有界工作队列与结果句柄（`ThreadPool`、`PoolTaskHandle`）。 |
+| `runtime.thread` | 操作系统线程（`Thread`、`ThreadBuilder`、`JoinHandle<T>`、栈追踪）。 |
+| `runtime.time` | 单调/挂钟时钟、`sleep`、`Instant`、`Duration`。 |
+| `runtime.tls` | 线程局部存储（TLS）原语。 |
+| `runtime.stack_alloc` | 面向 `no_heap` 的纯栈分配器。 |
+| `runtime.syscall` | 平台 `sys.*` 内建函数导入。 |
+| `runtime.sync` | 同步原语接入（重导出自 `core.sync`）。 |
+| `runtime.cbgr` | CBGR（基于能力与代际的引用）运行时胶水层：代际 / 纪元追踪器。 |
+| `runtime.ctx_bridge` | 在基于槽位的上下文访问与语言的 `using [...]` 子句之间架设桥梁。 |
+| `runtime.async_ops` | 操作码级别的 `await` / `select` 实现。 |
+| `runtime.spawn` | 带作用域的环境选项，以及向活动异步执行器提交类型化任务。 |
+
+## 执行环境 — `runtime.env` {#execution-environment-runtime-env}
+
+`ExecutionEnv.new()` 创建一个根环境。`root.fork()` 创建一个具有独立标识与绑定表的子环境。若要将环境作用域限定于某个同步操作，请使用接收 `&mut ExecutionEnv` 的函数调用 `core.runtime.run`，或实现 `RuntimeOperation` 并将其值传入 `run_operation`。嵌套调用拥有相互独立的环境。在解释器中，正常返回或发生 panic 时都会恢复外层上下文槽位。原生回调入口在执行自有值复制时仍可能失败。
+
+能力持有者会借用其原始值。对于使用它们的每一个环境，都必须保证原始值与持有者处于存活状态。以下示例在子环境中覆盖配额并分别读取父子配额。该带检查的查找可在解释器中运行；原生编译目前会在动态类型测试处中止。
+
+```verum
+mount core.runtime.env.{CapabilityContext, CapabilityLoan};
+type Quota is { limit: Int };
+type Audit is { limit: Int };
+fn main() {
+    let original = Quota { limit: 41 };
+    let override_value = Quota { limit: 73 };
+    let root_loan = CapabilityLoan.new(&original);
+    let child_loan = CapabilityLoan.new(&override_value);
+    let root = CapabilityContext.new().provide(&root_loan);
+    let child = root.fork().provide(&child_loan);
+    let parent_quota = root.get<Quota>().expect("parent quota");
+    let child_quota = child.get<Quota>().expect("child quota");
+    assert_eq(parent_quota.limit, 41);
+    assert_eq(child_quota.limit, 73);
+    assert(child.get<Audit>().is_none());
+}
+```
+
+`SupervisorSpawnConfig.with_context(&holder)` 为 `apply_to_env(parent.fork())` 提供同类绑定。分离式 `spawn_with` 接受输出类型为 `Send` 的 `Send` Future 并返回 `Result`。其成功值为活动执行器的类型化 join 句柄。每种错误变体均拥有输入 Future 的所有权。`NoActiveExecutor` 报告缺少执行器，`ScopedEnvironment` 报告存在显式激活的借用环境，`UnsupportedConfiguration` 报告执行器无法跨 poll 保留的覆盖配置。请参阅[环境字段与 fork 语义](/zh/docs/architecture/execution-environment)。
+
+## 运行时配置 {#runtime-configuration}
+
+`with_runtime<R>(callback)` 会初始化所选配置文件，并将其服务借用给同步回调。在解释器中，配置文件的 `shutdown` 会在回调正常返回或 panic 后运行一次。回调的第一个参数借用配置文件，第二个参数借用执行环境。`run` 与 `run_operation` 则用于创建不带自定义配置文件的作用域。
+
+`core.runtime.config.RuntimeConfig` 将每个配置文件与一个分配器、一个执行器和一个 I/O 驱动关联起来。每个执行器都有生命周期。针对 `RuntimeExecutor` 编写的泛型代码可以检查其任务计数并关闭它。例如，同步配置文件中没有任何被调度的异步任务。
+
+配置文件通过 `allocator_ref()`、`executor_handle()` 和 `io_driver_ref()` 借出自身服务。挂载 `RuntimeConfig` 即可调用它们。即使应用程序未启用任何包特性（feature），这些方法也属于每个配置文件协议的一部分。自定义配置文件需实现全部三个访问器。同步配置文件可返回 `NoopExecutor`，嵌入式配置文件可返回 `NoopDriver`。实际可用的操作取决于具体的服务实现。
+
+要准备 I/O 请求，请从 `core.runtime.config` 挂载 `IoOp`。每个变体都暴露构造它所需的字段。`Read` 和 `Write` 接收描述符、借用缓冲区与偏移量。`Connect` 接收描述符与借用套接字地址。`Accept` 和 `Close` 接收描述符。构造请求本身不会执行 I/O。
+
+`full` 配置文件的驱动会在 `submit` 期间执行操作，并可能阻塞调用方。成功提交会返回一个不透明的 `IoHandle`。将其传入同一驱动的 `wait` 即可一次性消费结果。即使提交成功，操作本身仍有可能失败。
+
+```verum
+mount core.runtime.executor.{NoopExecutor, RuntimeExecutor};
+
+fn active_after_shutdown<E: RuntimeExecutor>(executor: &E) -> Int {
+    executor.shutdown();
+    executor.active_tasks()
+}
+
+fn main() {
+    let executor = NoopExecutor;
+    assert_eq(active_after_shutdown(&executor), 0);
+}
+```
+
+### 选择运行时配置文件 {#choosing-a-runtime-profile}
+
+在 x86-64 或 ARM64 架构的 macOS 与 Linux，以及 x86-64 架构的 Windows 上，默认配置启用 `runtime = "full"`。显式指定的运行时设置会覆盖该默认值。构建库时所用的配置文件决定了其归档中包含哪些声明。精简版归档无法为请求完整运行时的应用程序提供 `FullRuntime`。
+
+`full` 与 `single_thread` 配置文件暴露 `core.runtime.task_queue`。`WorkDeque` 的所有者弹出最新任务，窃取者（stealer）则获取最旧任务。繁忙的环形缓冲区会向 `steal()` 返回 `StealResult.Retry`。会等待环形缓冲区互斥锁的操作包括 `push`、`pop`、`try_pop` 与 `steal_retry`。执行器另行使用一个独立队列存放定时调度的任务。
+
+`full`、`single_thread` 与 `no_async` 中的平台 I/O 驱动都在 `submit` 期间执行操作。提交可能阻塞。驱动在返回前会将结果入队并释放调用方的借用缓冲区。读写可能部分完成，每次提交最多处理 4096 字节。请使用 `wait(handle)` 或 `poll` 一次性消费每个结果。驱动处于打开状态时，缺失的句柄会返回 `WouldBlock`。
+
+`FullRuntime` 与 `SingleThreadRuntime` 使用 `ProfileExecutor`。其 `AsyncExecutor` 契约增加了两项操作：`block_on(future)` 返回具体 Future 的关联 `Output`；`spawn(future)` 返回 `JoinHandle<F.Output>`，并要求 Future 与其输出均满足 `Send`。需要这两种操作的代码可以声明 `AsyncExecutor` 约束。
+
+## 配置异步工作线程 {#configuring-asynchronous-workers}
+
+`AsyncRuntimeConfig.worker_threads(count)` 会覆盖配置文件的工作线程数。设为零表示保持在调用线程上轮询；正数表示请求对应数量的工作线程；负数则会返回错误。
+
+```verum
+mount core.async.executor.AsyncRuntimeConfig;
+
+fn main() {
+    let local = AsyncRuntimeConfig.default().worker_threads(0).unwrap();
+    assert_eq(local.configured_worker_threads(), 0);
+    let parallel = local.worker_threads(3).unwrap();
+    assert_eq(parallel.configured_worker_threads(), 3);
+    assert(parallel.worker_threads(-1).is_err());
+}
+```
+
+将校验后的配置传入 `AsyncRuntime.with_config`。`full` 配置文件会请求宿主的逻辑 CPU 核心数；`single_thread` 配置文件会将数量设为零并禁用工作窃取（work stealing）。
+
+## 监督机制 — `runtime.supervisor` {#supervision-runtime-supervisor}
+
+面向异步任务的 Erlang/OTP 风格监督机制。监督器管理一组子任务；每个子任务都有一个 `ChildSpec`，用于声明子任务失败时监督器的响应策略。
+
+### 核心类型 {#key-types}
+
+```verum
+public type SupervisorId is (UInt64);
+public type ChildId      is (UInt64);
+
+public type SupervisionStrategy is
+    | OneForOne          // 仅重启失败的子任务
+    | OneForAll          // 任意子任务失败时重启所有子任务
+    | RestForOne;        // 重启失败的子任务及其后续子任务
+
+// 注意不是 `RestartStrategy` —— 该名称属于 `runtime.env` 中的另一类型。
+// 监督器版本带有前缀。
+public type SupervisorRestartStrategy is
+    | Permanent          // 总是重启
+    | Transient          // 仅在异常退出时重启
+    | Temporary;         // 从不重启
+
+public type FailureReason is
+    | NormalExit
+    | ErrorExit(Text)
+    | Panic(Text)
+    | Timeout
+    | Cancelled
+    | Manual             // 操作员手动触发的重启
+    | SupervisorShutdown;
+
+public type ChildStatus is
+    | Running | Starting | Restarting | Terminated | Failed | Stopped;
+
+// 这是一个追踪器，而非一对配置项：计数器为原子类型且内嵌于该类型中，
+// 因此监督器无需加锁即可读取时间窗口。
+public type RestartIntensity is {
+    max_restarts:    UInt16,
+    window_ms:       UInt64,
+    restart_count:   AtomicU16,
+    window_start_ms: AtomicU64,
+    last_restart_ms: AtomicU64,
+};
+
+// 没有 `start` 工厂、没有 `modules` 列表、没有 `ty`、没有 `significant` ——
+// 子任务仅需命名并被调度，工作任务通过 `SupervisorHandle.supervise` 传入，
+// 而非存放在规格中。
+public type ChildSpec is {
+    name:                Text,
+    restart:             SupervisorRestartStrategy,
+    shutdown_timeout_ms: UInt32,
+    max_restarts:        UInt16,
+    restart_window_secs: UInt32,
+    priority:            UInt8,        // 优先级越高越早启动、越晚停止
+};
+
+public type ShutdownStrategy is
+    | Graceful { timeout_ms: UInt32 }   // 取消、等待，超时后强制停止
+    | Brutal   { timeout_ms: UInt32 }   // 极短超时后强制停止
+    | Infinite;                         // 无限等待
+```
+
+`ChildSpec.new(name)` 默认给出 Transient / 5000 ms / 每 60 s 最多 10 次重启 / 优先级 100；`ChildSpec.permanent(name)` 仅在重启策略上有所不同。`ShutdownStrategy.graceful()` 为 5000 ms，`ShutdownStrategy.brutal()` 为 100 ms。
+
+`ChildSpec` 和 `SupervisorRestartStrategy` 实现了 `Clone`。克隆子任务规格会保留其名称、重启策略、限制、超时与优先级。配置对象也可以持有并克隆一个可选的子任务规格。
+
+### 创建监督器 {#creating-a-supervisor}
+
+```verum
+// 时间窗口在此以两个普通数字存储；`RestartIntensity` 是监督器基于它们构建的
+// 运行时追踪器。这里没有 `AutoShutdownStrategy`，且名称为 `Text` 而非 `Maybe<Text>`。
+public type SupervisorConfig is {
+    strategy:                  SupervisionStrategy,
+    max_restarts:              UInt16,
+    restart_window_secs:       UInt32,
+    escalation:                EscalationPolicy,
+    shutdown:                  ShutdownStrategy,
+    enable_circuit_breaker:    Bool,
+    circuit_breaker_threshold: UInt16,
+    name:                      Text,
+};
+
+implement SupervisorConfig {
+    public fn one_for_one(name: Text) -> Self;      // 以及另外两种策略
+}
+
+implement SupervisorHandle {
+    public fn new(config: SupervisorConfig) -> Self;
+    public fn root(config: SupervisorConfig) -> Self;
+    public fn id(&self) -> SupervisorId;
+    public fn name(&self) -> Text;
+    public fn status(&self) -> SupervisorStatus;
+    public fn set_parent(&self, parent: &SupervisorHandle) -> Result<(), SupervisorError>;
+
+    public async fn supervise<F, T>(...) -> Result<ChildId, SupervisorError>;
+    public async fn restart(&self, child_id: ChildId)
+        -> Result<(), SupervisorError>;
+    public async fn terminate(&self, child_id: ChildId)
+        -> Result<(), SupervisorError>;
+    public async fn shutdown(&self) -> Result<(), SupervisorError>;
+}
+
+public type SupervisorStatus is {
+    id: SupervisorId, name: Text, strategy: SupervisionStrategy,
+    child_count: Int, running_count: Int,
+    total_restarts: UInt64, last_restart_ns: UInt64, is_running: Bool,
+};
+
+public type SupervisorError is
+    | TooManyRestarts { count: Int, window_secs: UInt32 }
+    | ChildNotFound(ChildId)
+    | ShuttingDown
+    | SpawnFailed(Text)
+    | ChannelClosed
+    | InvalidSpec(Text)
+    | NoParentSupervisor
+    | Other(Text);
+```
+
+请向 `supervise` 传入一个工厂函数，以便每次重启时都能创建全新的 Future。使用 `status()` 检查已注册和正在运行的子任务数量。在 `shutdown()` 期间，监督器会关闭新任务注册并按优先级顺序停止各子任务。
+
+`set_parent(&parent)` 会保留弱引用连接。只要希望父监督器继续接收故障上报，就必须保持其句柄存活。尝试将监督器链接到自身或其后代之一会返回 `SupervisorError.InvalidSpec`，并保留原有的父监督器。
+
+### 内置快捷函数 {#built-in-shortcuts}
+
+```verum
+public fn root_supervisor() -> &SupervisorHandle;
+
+public async fn spawn_supervised<F, T>(future_factory: fn() -> F)
+    -> Result<ChildId, SupervisorError>
+    where type F: Future<Output = T> + Send, T: Send;
+
+public async fn spawn_permanent<F, T>(name: Text, future_factory: fn() -> F)
+    -> Result<ChildId, SupervisorError>
+    where type F: Future<Output = T> + Send, T: Send;
+
+public async fn spawn_temporary<F, T>(name: Text, future_factory: fn() -> F)
+    -> Result<ChildId, SupervisorError>
+    where type F: Future<Output = T> + Send, T: Send;
+```
+
+### 故障上报（Escalation） {#escalation}
+
+当监督器超出 `RestartIntensity` 时，它会根据 `EscalationPolicy` 向其父监督器上报：
+
+```verum
+public type EscalationPolicy is
+    | RestartSubtree         // 重启该监督器下的全部子任务
+    | EscalateToParent       // @default 分支
+    | Terminate              // 停止整棵监督树
+    | LogAndIgnore;          // 适用于非关键子任务
+
+public type EscalationReason is
+    | RestartLimitExceeded {
+          child_id: ChildId, child_name: Text,
+          max_restarts: UInt16, window_secs: UInt32,
+          last_failure: FailureReason,
+      }
+    | SubSupervisorEscalation {
+          supervisor_id: SupervisorId, reason: Heap<EscalationReason>,
+      }
+    | InternalFault { error: Text }
+    | AllStrategiesExhausted;
+```
+
+`EscalateToParent` 会沿着存活的父节点链接向上传递，直到抵达采用其他策略的监督器。如果链条末端的监督器同样配置为 `EscalateToParent`，则会记录失败日志并关闭其全部子任务。上报消息中会包含初始失败原因以及转发该上报的各级监督器 ID。
+
+## 恢复机制 — `runtime.recovery` {#recovery-runtime-recovery}
+
+重试循环、熔断器、退避与抖动策略。在所有配置文件中均可用（包括 `no_async` —— 同步形式使用完全相同的类型）。
+
+### 重试 {#retry}
+
+此模块中的每个名称都带有 `Recovery` 前缀——不存在无前缀的 `BackoffStrategy` 与 `RetryPolicy`。延迟单位为毫秒而非 `Duration`，且没有 Fibonacci 分支。
+
+```verum
+public type RecoveryBackoffStrategy is
+    | Fixed       { delay_ms: UInt64 }
+    | Linear      { base_ms: UInt64, increment_ms: UInt64, max_ms: UInt64 }
+    | Exponential { base_ms: UInt64, max_ms: UInt64, multiplier: Int }
+    | None;                                       // 立即重试
+
+implement RecoveryBackoffStrategy {
+    fn calculate_delay_ms(&self, attempt: Int) -> UInt64;
+    fn exponential(base_ms: UInt64, max_ms: UInt64) -> Self;   // 倍率为 2
+}
+
+// 和类型，而非函数类型。
+public type RetryPredicate is
+    | AllErrors
+    | TransientOnly                    // 超时、连接重置
+    | Custom(fn(&Text) -> Bool);
+
+public type JitterConfig is
+    | None
+    | Proportional(UInt8)              // 延迟的百分比 0-100
+    | Fixed(UInt64)                    // 上下浮动该毫秒数
+    | Full;                            // 0 .. delay
+
+implement JitterConfig {
+    fn apply(&self, delay_ms: UInt64) -> UInt64;
+}
+
+// 配置与策略是两个独立类型：策略对象持有运行时状态。
+public type RuntimeRetryConfig is {
+    max_attempts: Int,
+    backoff:      RecoveryBackoffStrategy,
+    jitter:       JitterConfig,
+    retry_on:     RetryPredicate,
+};
+
+public type RecoveryRetryPolicy is {
+    config:          RuntimeRetryConfig,
+    current_attempt: Int,               // 已记录的重试次数；从零开始
+    total_retries:   Int,
+    last_error:      Maybe<Text>,
+};
+```
+
+重试策略会接管传入 `record_retry(message)` 的消息所有权。最新消息可通过 `last_error` 访问。调用 `reset()` 会清空该消息并重置 `current_attempt`，而累计生命周期计数 `total_retries` 会保留。
+
+### 熔断器 {#circuit-breaker}
+
+```verum
+// 三个无载荷变体 —— 超时截止时间与试探计数作为状态保存在熔断器上，
+// 而非附带在状态变体中。
+public type RecoveryCircuitState is
+    | Closed                 // 正常
+    | Open                   // 拒绝请求
+    | HalfOpen;              // 试探恢复中
+
+public type RecoveryCircuitBreakerConfig is {
+    failure_threshold:  UInt16,
+    required_successes: UInt16,
+    timeout_ms:         UInt32,        // 经过此时间后从 Open -> HalfOpen
+    error_predicate:    ErrorPredicate,
+};
+
+public type RecoveryCircuitBreaker is { /* 原子状态 */ };
+public type CircuitBreakerStats is { /* 计数器 */ };
+public type CircuitBreakerError<E> is
+    | Open                     // 熔断器拒绝了调用；无内部错误
+    | Failed(E);               // 调用已执行并失败，携带 E
+```
+
+`execute_with_retry` 接收一个可变策略与一个零参数函数。每次尝试都会调用该函数以创建一个输出为 `Result<T, E>` 的新 Future。`execute_with_circuit_breaker` 接收一个共享熔断器与同类函数。处于开启状态的熔断器会在调用该函数前直接返回 `CircuitBreakerError.Open`。即使配置的谓词将该错误排除在失败计数之外，调用失败仍会返回 `CircuitBreakerError.Failed(error)`。
+
+两个辅助函数都可以返回工厂函数已持有的引用。被引用对象必须在返回结果之后依然存活。Future 可以先挂起再返回该引用。若尝试返回指向临时 Future 自身所拥有字段的引用，将会给调用方留下悬垂引用，因此编译器会拒绝此类实现。
+
+### 内联变体 {#the-inline-variants}
+
+`InlineCircuitBreaker` 和 `InlineRetryPolicy` 按值存储，以避免热路径上的堆分配；上文的 `RecoveryCircuitBreaker` 和 `RecoveryRetryPolicy` 则面向跨任务共享的长生命周期状态。`RuntimeRecoveryStrategy` 用于在两者之间进行选择。
+
+## 线程 — `runtime.thread` {#threads-runtime-thread}
+
+操作系统级线程。仅在具备线程支持的配置文件中可用（`full`、`no_async`）；在 `single_thread`、`no_heap` 与 `embedded` 中不可用。
+
+在 macOS 上，`ThreadId.current()` 与 `Thread.current_id()` 返回调用线程的 Darwin 内核标识符。让出调度（yield）会保留该身份。`Thread.available_parallelism()` 报告当前进程可用的处理器数量。`Thread.sleep_ms(n)` 与 `Thread.sleep(duration)` 会挂起调用线程。零或负的时长会立即返回。由于调度延迟，正时长的休眠可能比请求的时间更久。
+
+在原生 macOS 上，`Thread.builder().name("sum").spawn(calculate)` 会启动一个可 join 的线程。若 `calculate` 返回 `19 * 4 - 3`，对句柄执行 join 会返回 `Result.Ok(73)`。回调必须是同步函数且不捕获任何值。带有捕获局部变量的闭包或被拒绝的栈大小会在回调运行前返回 `ThreadError.SpawnFailed`。请使用 `ThreadBuilder.spawn` 处理启动失败；便捷函数 `Thread.spawn` 在失败时会直接 panic。高层构建器在原生 Linux 与 Windows 上返回 `SpawnFailed`。
+
+句柄只能 join 一次。其标识符在工作线程启动后即可获取。执行 join 会等待工作线程结束，并将其结果移动给调用方。回调中的 panic 会产生 `ThreadError.Panicked`。原生 join 失败会产生 `ThreadError.JoinFailed`。丢弃未 join 的句柄会分离（detach）工作线程，其结果将在工作线程结束后释放。
+
+解释器会对 `pthread_create`、`pthread_join` 和 `pthread_detach`（包括带有显式外部链接名称的声明）报告不支持该操作。它同样拒绝原始的 Linux `clone` 和 `clone3` 系统调用。
+
+```verum
+public type ThreadId is { /* 不透明类型 */ };
+public type Thread   is ();
+
+public type affine ThreadJoinHandle<T> is { /* 不透明类型 */ };
+implement<T> ThreadJoinHandle<T> {
+    public fn id(&self) -> ThreadId;
+    public fn name(&self) -> Maybe<&Text>;
+    public fn is_finished(&self) -> Bool;
+    public fn join(mut self) -> Result<T, ThreadError>;
+}
+
+public type ThreadBuilder is { /* 链式构建器 */ };
+
+implement ThreadBuilder {
+    public fn new() -> ThreadBuilder;
+    public fn name(self, name: Text) -> ThreadBuilder;
+    public fn stack_size(self, size: Int) -> ThreadBuilder;
+    public fn spawn<T: Send>(self, f: fn() -> T)
+        -> Result<ThreadJoinHandle<T>, ThreadError>;
+}
+
+implement Thread {
+    public fn spawn<T: Send>(f: fn() -> T) -> ThreadJoinHandle<T>;
+    public fn builder() -> ThreadBuilder;
+    public fn current_id() -> ThreadId;
+    public fn yield_now();
+    public fn sleep(duration: Duration);
+    public fn sleep_ms(ms: Int);
+    public fn available_parallelism() -> Int;
+    public fn park();
+    public fn unpark(thread_id: ThreadId);
+}
+
+public type ThreadError is
+    | SpawnFailed | JoinFailed | Panicked | InvalidName;
+
+public type ThreadStackFrame is {
+    public ip: UInt64,
+    public symbol: Maybe<Text>,
+    public file: Maybe<Text>,
+    public line: Maybe<Int>,
+    public column: Maybe<Int>,
+};
+```
+
+`StackTrace.capture()` 会记录调用线程上最多 64 个活动栈帧，从最内层调用开始。解释器会提供函数名及可用的源码位置，其栈帧中的指令指针为零。原生 macOS 栈帧包含返回地址，其符号和源码字段为空。其他原生目标平台可能返回空追踪。
+
+在索引 `trace.frames()` 之前，请先检查 `trace.len()` 或 `trace.is_empty()`。例如，`trace.frames()[0].ip` 在原生 macOS 上读取最内层的返回地址。`StackTrace.empty()` 在所有层级上都会构造一个空栈追踪。
+
+## 阻塞工作线程池 {#blocking-worker-pools}
+
+对于接收整数参数的阻塞式工作任务，请使用 `ThreadPool`。请传入自由函数或不捕获任何值的闭包。即使可调用对象是通过另一个函数间接传入的，提交时也会进行检查；捕获了值或引用的回调会在进入队列前被拒绝。
+
+局部线程池会复用其工作线程。进程级全局线程池会在首次提交时启动。`submit` 与 `global_submit` 接受类型为 `fn(Int) -> Int` 的回调，各自返回一个 `PoolTaskHandle`，因此任务可以按任意顺序回收。
+
+```verum
+mount core.runtime.pool.ThreadPool;
+
+fn triple(x: Int) -> Int { x * 3 }
+
+fn main() {
+    let pool = ThreadPool.new(2);
+    let mut first = pool.submit(triple, 15);
+    let mut second = ThreadPool.global_submit(triple, 9);
+    assert_eq(second.join(), 27);
+    assert_eq(first.join(), 45);
+}
+```
+
+解释器会在调用线程上执行通过 `submit` 与 `global_submit` 提交的任务。在 Darwin 平台上，原生工作线程会在操作系统线程上执行该回调；其他原生目标平台尚未提供此线程池。正数工作线程计数决定局部线程池大小；传入零或负数则会选择四个工作线程。
+
+对于自行发布完成结果的任务，请使用 `pool.dispatch(callback, arg)` 或 `ThreadPool.global_dispatch(callback, arg)`。两者均接收 `fn(Int)` 并返回 `Unit`。公开线程池的回调必须在无挂起的情况下完成。在 Darwin 平台上，当队列接纳任务后 dispatch 即返回；队列已满时会等待容量空出。解释器会在提交期间直接运行局部回调，并将嵌套的全局回调排入下一轮调度器轮次。关闭局部线程池会排空其已接纳的任务。
+
+异步数据库工作线程与文件系统监视器通过独立的调度器操作进入。解释器会在运行其第一条指令前将工作线程入队，并在挂起让出（yield）期间保留其局部值。
+
+丢弃局部线程池会 join 其所有工作线程。完成句柄的生命周期可以超过该线程池。首次调用 `join()` 会返回回调结果，后续调用则返回零。丢弃未收集的句柄会等待任务完成并丢弃其结果。
+
+## 时间 — `runtime.time` {#time-runtime-time}
+
+`runtime.time` 是 `core.intrinsics.runtime.time` 中规范、已接线声明的**轻量级重导出**——对两个层级维持单一事实来源（`RUNTIME-DUPLICATE-TREE-1` 准则）。`Instant` / `Duration` 以及日历相关接口位于 [`core.time`](/zh/docs/stdlib/time)，不在此处。
+
+```verum
+public mount core.intrinsics.runtime.time.{
+    monotonic_nanos,   // fn() -> Int — 单调时钟，双层级可用
+    realtime_secs,     // fn() -> Int — Unix 秒
+    realtime_nanos,    // fn() -> Int — Unix 纳秒
+    num_cpus,          // fn() -> Int — 逻辑 CPU 数量
+    sleep_ms,          // fn(Int)
+    sleep_ns,          // fn(Int)
+};
+```
+
+调用方挂载时会保留每次重导出的限定目标。`core-tests/runtime/time/` 通过该垫片检查 `monotonic_nanos` 与 `num_cpus`，确保它们抵达预期的运行时实现。
+
+## 线程局部存储 — `runtime.tls` {#thread-local-storage-runtime-tls}
+
+`runtime.tls` 是 `core.intrinsics.runtime.tls` 的轻量级重导出——它是位于专用 `user_tls_slots` 存储之上的原始槽位 API（操作码 `0x59-0x5D`；上下文系统填充独立的高位槽位，不会发生冲突）。
+
+```verum
+public mount core.intrinsics.runtime.tls.{
+    tls_get_base,      // fn() -> *mut Byte
+    tls_slot_get,      // fn(UInt8) -> *const Byte
+    tls_slot_set,      // fn(UInt8, *const Byte)
+    tls_slot_clear,    // fn(UInt8)
+    tls_slot_has,      // fn(UInt8) -> Bool
+    tls_frame_push,    // fn() -> *const Byte   — 成对平衡调用：
+    tls_frame_pop,     // fn()                  — 弹出栈顶帧
+    tls_read_ptr, tls_write_ptr,      // <T> 原始偏移访问
+    tls_read_i32, tls_write_i32,
+    tls_read_usize, tls_write_usize,
+};
+```
+
+请注意帧纪律：`tls_frame_pop()` 不接受任何参数——它是平衡栈弹出，而非基于令牌的恢复操作。
+
+## 栈 / 区域 / 对象池分配器 — `runtime.stack_alloc` {#stack-arena-pool-allocators-runtime-stackalloc}
+
+基于固定 `[Byte; SIZE]` 缓冲区的确定性延迟分配器。主要用途为 `no_heap` / `embedded` 配置文件（`EmbeddedRuntime` 的分配器）。该模块不受 cfg 门控限制；其自包含实现同样可在完整运行时上使用（如请求级区域、连接池）。实际 API 界面如下：
+
+```verum
+public type StackAllocator<const SIZE: Int> is { /* 缓冲区 + 碰撞指针栈顶 + 水位线 */ };
+public type StackSavepoint is { top: Int, alloc_count: Int };
+public type ArenaAllocator<const CHUNK_SIZE: Int, const MAX_CHUNKS: Int> is { /* 分块结构 */ };
+public type PoolAllocator<const BLOCK_SIZE: Int, const BLOCK_COUNT: Int> is { /* 空闲链表 */ };
+// 预设尺寸：TinyStackAllocator (1 KiB) / Small (4) / Medium (16) / Large (64)
+
+implement<const SIZE: Int> StackAllocator<SIZE> {
+    public fn new() -> Self;
+    public fn alloc(&mut self, layout: Layout) -> Result<*mut Byte, AllocError>;
+    public fn dealloc(&mut self, ptr: *mut Byte, layout: Layout);   // 仅支持 LIFO
+    public fn save(&self) -> StackSavepoint;
+    public fn restore(&mut self, savepoint: StackSavepoint);
+    public fn capacity(&self) -> Int;
+    public fn used(&self) -> Int;
+    public fn remaining(&self) -> Int;
+    public fn watermark(&self) -> Int;
+    public fn alloc_count(&self) -> Int;
+    public fn reset(&mut self);       // 保留生命周期最高水位线
+    public fn reset_all(&mut self);   // 同时清零水位线
+}
+```
+
+这三种分配器均实现了 `core.mem.allocator.Alloc`。栈分配器会在后备缓冲区内对齐返回的地址。当请求的大小与对齐无法容纳于当前块时，区域分配器会切换至后续块。对象池会独立于块内容追踪空闲块，包括小于机器字长的块。超大或耗尽的请求会保留现有存活的分配。重分配会保留能容纳进新大小的已初始化前缀。
+
+以下对象池仅能容纳一个块。第二次分配会报告容量耗尽，而第一个块中的字节在被释放之前始终保持可读。
+
+```verum
+mount core.runtime.stack_alloc.PoolAllocator;
+mount core.mem.allocator.{Alloc, AllocError, Layout};
+
+fn reserve_byte<A: Alloc>(store: &mut A) -> Result<*mut Byte, AllocError> {
+    store.alloc(Layout.from_size_align(1, 1))
+}
+
+fn pooled_byte() -> Bool {
+    let mut pool = PoolAllocator<4, 1>.new();
+    let byte = match reserve_byte(&mut pool) {
+        Result.Ok(ptr) => ptr,
+        Result.Err(_) => return false,
+    };
+    unsafe { *byte = 37; }
+    let full = pool.alloc_block() is Result.Err;
+    let retained = unsafe { *byte } == 37;
+    pool.free_block(byte);
+    full && retained && pool.available() == 1
+}
+```
+
+具体类型以及通过 `Alloc` 进行的调用在源码编译与已保存的 VBC（Verum 字节码）中均可正常工作。通过标准库归档加载 const 泛型方法仍存在单独的方法查找限制。
+
+```verum
+public type Arena is { /* 基于栈缓冲区 */ };
+
+implement Arena {
+    public fn new(buffer: &mut [Byte]) -> Self;
+    public fn allocate(&mut self, layout: Layout) -> Result<&mut [Byte], AllocError>;
+    public fn reset(&mut self);
+    public fn bytes_used(&self) -> Int;
+}
+```
+
+在 `no_heap` 配置文件下，尝试调用 `Heap.new(v)` 的程序将触发**编译错误**，而非运行时失败。
+
+## 进程与会话 — `core.concurrency` {#process-session-core-concurrency}
+
+与 `runtime` 本身紧密相关但位于外部的两个小型模块：
+
+- `core.concurrency.process` — 子进程派生（`Command`、`Child`、`ExitStatus`、stdin/stdout/stderr 管道）。
+- `core.concurrency.session` — 终端会话工具（PTY 分配、信号传播、作业控制）。
+
+这些模块记录在 **[stdlib → 并发](/zh/docs/stdlib/concurrency)** 下。
+
+## 另请参阅 {#see-also}
+
+- **[架构 → 执行环境](/zh/docs/architecture/execution-environment)**
+  — 完整的 θ+ 布局与生命周期。
+- **[架构 → 运行时层级](/zh/docs/architecture/runtime-tiers)**
+  — 执行模式、CBGR 安全层级以及五种运行时配置文件。
+- **[标准库 → 异步](/zh/docs/stdlib/async)** — `Future`、`Task`、`nursery`、`spawn_with`、通道与流。
+- **[标准库 → 同步](/zh/docs/stdlib/sync)** — 互斥锁、读写锁、原子操作、屏障。
+- **[语言特性 → 异步与并发](/zh/docs/language/async-concurrency)**
+  — 面向用户的语言级构造。
+- **[语言特性 → 错误处理](/zh/docs/language/error-handling)** —
+  `throws`、`try`、`recover`、`defer`、`errdefer`。

@@ -1,0 +1,371 @@
+---
+sidebar_position: 13
+title: "审计协议 — 运行门控"
+description: "如何运行、解读与归档架构审计门控。捆绑聚合器、逐门控语义以及双重判定表面。"
+slug: "/zh/docs/architecture-types/audit-protocol"
+locale: "zh"
+canonicalId: "architecture-types/audit-protocol"
+canonicalSha256: "e8373e06c537195e"
+---
+
+# 审计协议 — 运行门控 {#audit-protocol-running-the-gates}
+
+ATS-V 的编译期机制会产出诊断信息；而**审计协议（audit protocol）**则是将这些诊断转化为可供签署归档报告的运行期工作流。该协议围绕单一 CLI 表面（`verum audit ...`）展开，提供一组可组合为顶层**捆绑聚合器（bundle aggregator）**的门控。
+
+本页记录：
+
+1. 审计门控目录以及每个门控的验证内容。
+2. 捆绑聚合器及其证据范围。
+3. 如何阅读 JSON 输出、将其归档并集成至 CI。
+4. 双重判定表面（面向开发者的摘要 + 面向审计员的详情）。
+
+## 0. 通过已声明目的（Purpose）实现终止 {#purpose-termination}
+
+朴素审计没有内置的终止准则：每次检查都可能揭示出进一步精化的空间，协议由此滑向无止境的打磨。依据 [CVE —— 通过已声明目的实现审计终止](./cve/overview.md#purpose-disclosure)，审计相对于每项工件的**已声明目的（declared purpose）**闭合——即为其构建的角色定位，并在 K/V/E 三轴上附带明确阈值。
+
+Verum 侧的 `Shape.declarations.purpose: Maybe<Purpose>` 承载这一声明：
+
+```verum
+@arch_module(
+    lifecycle: Lifecycle.Theorem("v1.0"),
+    declarations: ShapeDeclarations {
+        purpose: Some(Purpose {
+            role: "payment.checkout fan-out router",
+            k_min: CveThresholdK.FullWitness,
+            v_min: CveThresholdV.TypecheckPlusTests,
+            e_min: CveThresholdE.StructurallyReady,
+        }),
+        substrate: Some(CognitiveSubstrate.AnalyticDecompositional),
+        anchoring: Some(FormalAnchoring.CurryHowardLawvere),
+        e_sense: Some(ExecutabilitySense.StructuralReadiness),
+    },
+)
+module my_app.payment.checkout;
+```
+
+当每项工件的配置均满足其已声明阈值时，审计即告**完成**。针对未声明 `Purpose` 的 Shape 执行严格模式调用，属于标准的 [`AP-037 BoundlessAudit`](anti-patterns/articulation.md#ap-037) 语域冲突：审计缺乏终止准则，从而退化为无休止的挑剔。
+
+**每轮审计的四个职能**（依据 [CVE —— 通过已声明目的实现审计终止](./cve/overview.md#purpose-disclosure)）：
+
+1. **区分（Differentiating）** —— 确定工件在哪些轴上已闭合，在哪些轴上尚未闭合。
+2. **目标导向（Goal-directing）** —— 将观测到的配置与已声明阈值进行比对。
+3. **转译（Translating）** —— 将观测到的缺陷转化为三种操作之一：补全（Action A）、降级（Action B）、删除（Action C）。
+4. **终止（Terminating）** —— 签发“审计完成”或“需要下一轮”的判定。
+
+第四项职能正是区分审计与无休止挑剔的关键。没有显式的终止职能，前三项职能就会空转。
+
+## 1. 审计门控目录 —— `verum audit` {#1-the-catalog-of-audit-gates}
+
+`verum audit` 以标志（flag）的形式暴露各门控。每个标志精确运行一个门控；组合运行则是显式指定的。截至当前版本，目录包含划分为八个分区的 **约 45 个门控**：
+
+### 1.1 内核可靠性分区 {#1-1-kernel-soundness-band}
+
+| 标志 | 验证内容 | 输出 |
+|------|----------|--------|
+| `--kernel-rules` | 可信基推理规则列表（每条规则一行，附引用） | `kernel-rules.json` |
+| `--kernel-recheck` | 针对可信基重新检查项目中的每条定理 | `kernel-recheck.json` |
+| `--kernel-soundness` | 抽象规则清单、各后端覆盖率及 Lean / Coq 模式文件 | `kernel-soundness/`（多文件） |
+| `--kernel-v0-roster` | kernel_v0 Verum 自举清单与文件系统的一致性 | `kernel-v0-roster.json` |
+| `--kernel-intrinsics` | 内核内建（intrinsic）注册表 —— 每个 `kernel_*` 分发条目 | `kernel-intrinsics.json` |
+| `--kernel-discharged-axioms` | 内建证据清单；结构状态与零证明消除计数 | `kernel-discharged-axioms.json` |
+| `--differential-kernel` | 双内核一致性（可信基 vs NbE） | `differential-kernel.json` |
+| `--differential-kernel-fuzz` | 针对内核注册表的变异属性模糊测试器 | `differential-kernel-fuzz.json` |
+| `--reflection-tower` | 已声明足迹与有限反射诊断，不含定理回放 | `reflection-tower.json` |
+| `--codegen-attestation` | 逐遍代码生成内核消除状态（6 个代码生成遍） | `codegen-attestation.json` |
+
+### 1.2 ATS-V（架构类型）分区 {#1-2-ats-v-architectural-types-band}
+
+| 标志 | 验证内容 | 输出 |
+|------|----------|--------|
+| `--arch-discharges` | 40 模式反模式目录 | `arch-discharges.json` |
+| `--arch-coverage` | 注解密度 + 缺失 Shape 报告 | `arch-coverage.json` |
+| `--arch-corpus` | 带注解 cog 的逐生命周期清单 | `arch-corpus.json` |
+| `--counterfactual` | 针对 Shape 的非破坏性场景测试集 | `counterfactual.json` |
+| `--adjunctions` | 架构伴随检测（4 个标准伴随对） | `adjunctions.json` |
+| `--yoneda` | 依据规范 §20.7 的米田（Yoneda）等价检查器 | `yoneda.json` |
+
+### 1.3 框架公理与引用分区 {#1-3-framework-axiom-citation-band}
+
+| 标志 | 验证内容 | 输出 |
+|------|----------|--------|
+| `--framework-axioms` | 引用清单 —— 每个 `@framework(name, "...")` 标记 | `framework-axioms.json` |
+| `--framework-conflicts` | 检测其证明相互矛盾的引用对 | `framework-conflicts.json` |
+| `--framework-soundness` | 语料库侧引用元数据分类器；引用本身不认证证明 | `framework-soundness.json` |
+| `--foundation-profiles` | 逐 cog 基础画像（ZFC / HoTT / Cubical / Cic / MLTT / Eff / Custom） | `foundation-profiles.json` |
+| `--accessibility` | `@accessibility(λ)` Diakrisis Axi-4 标记枚举 | `accessibility.json` |
+| `--soundness-iou` | 按类别划分的未解决规则，分别统计承认项、未验证引用、不支持操作与缺失模型判定 | `soundness-iou.json` |
+| `--dependent-theorems <axiom>` | 面向下游定理影响的应用图（apply-graph）遍历器 | `dependent-theorems-<axiom>.json` |
+| `--apply-graph` | 依赖解析，单独报告未验证的定理义务 | `apply-graph.json` |
+| `--bridge-discharge` | Diakrisis 桥接 `@effect(...)` 标记消除 | `bridge-discharge.json` |
+| `--bridge-admits` | 桥接标记承认项及其引用 IOU | `bridge-admits.json` |
+
+### 1.4 卫生与一致性分区 {#1-4-hygiene-coherence-band}
+
+| 标志 | 验证内容 | 输出 |
+|------|----------|--------|
+| `--hygiene` | 表达卫生检查：每个 self-X 均可分解为 `(Φ, κ, t)` | `hygiene.json` |
+| `--hygiene-strict` | 严格模式卫生检查；警告提升为错误 | `hygiene-strict.json` |
+| `--coord` | 逐 cog 的 MSFS 坐标枚举（Foundation × Stratum） | `coord.json` |
+| `--coord-consistency` | 跨 cog MSFS 坐标一致性（M4.B；被引用坐标上确界门控） | `coord-consistency.json` |
+| `--no-coord` | 缺失 MSFS 坐标声明的 cog | `no-coord.json` |
+| `--coherent` | 操作一致性（M4.E）：α/ε 双向证书判定 | `coherent.json` |
+| `--epsilon` | ε 侧施行审计（Diakrisis 108.T 对偶性） | `epsilon.json` |
+| `--proof-honesty` | 语法级证明体分类；不进行证明回放 | `proof-honesty.json` |
+
+### 1.5 跨格式与导出分区 {#1-5-cross-format-export-band}
+
+| 标志 | 验证内容 | 输出 |
+|------|----------|--------|
+| `--round-trip` | Lean / Coq / Dedukti / Metamath / Isabelle 证明导出往返验证 | `round-trip.json` |
+| `--cross-format` | 跨格式覆盖矩阵（哪些证明可导出到哪些证明器） | `cross-format.json` |
+| `--owl2-classify` | 语料库的 OWL 2 FS 本体分类图 | `owl2-classify.json` |
+
+### 1.6 路线图 / 覆盖率分区 {#1-6-roadmap-coverage-band}
+
+| 标志 | 验证内容 | 输出 |
+|------|----------|--------|
+| `--htt-roadmap` | Lurie HTT 机械化路线图状态 | `htt-roadmap.json` |
+| `--ar-roadmap` | Arnold 稳定性机械化路线图状态 | `ar-roadmap.json` |
+| `--manifest-coverage` | 逐内核组件清单的清单与文件系统覆盖率 | `manifest-coverage.json` |
+| `--mls-coverage` | MSFS 语料库覆盖率分类 | `mls-coverage.json` |
+| `--verify-ladder` | 逐 cog 验证策略阶梯枚举 | `verify-ladder.json` |
+| `--ladder-monotonicity` | 验证阶梯上的 ν-序数单调性检查 | `ladder-monotonicity.json` |
+
+### 1.7 工具侧分区 {#1-7-tooling-side-band}
+
+| 标志 | 验证内容 | 输出 |
+|------|----------|--------|
+| `--proof-term-library` | 标准证明项示例清单 | `proof-term-library.json` |
+| `--signatures` | 跨格式往返签名审计 | `signatures.json` |
+| `--docker` | 容器镜像可复现性检查 | `docker.json` |
+
+### 1.8 聚合器 {#1-8-aggregator}
+
+| 标志 | 验证内容 | 输出 |
+|------|----------|--------|
+| `--bundle` | 附带运行与可执行文件身份的当前门控执行诊断；不作聚合证明声明 | `bundle.json` |
+
+即使输入未发生任何变化，绑定运行（run-bound）的回执也具有各自独立的调用身份。语义结果的确定性并不使两次执行成为同一次运行。
+
+## 2. 捆绑聚合器 {#2-the-bundle-aggregator}
+
+`verum audit --bundle` 编排已配置的审计门控，并在全新的运行 ID 与可执行文件哈希下记录其执行结果。它不会导入输入和调用均未绑定的旧版报告文件。`checks_passed` 报告已配置门控的执行情况；`l4_load_bearing` 为 `false`。捆绑包既不是证明证据，也不是对仓库中每条定理的隐式回放。关于精确运行的证明回执，请参阅[原生证明回放](../tooling/native-proof-replay.md)。
+
+“成功”的含义因门控而异。依赖解析、元数据一致性、有限诊断采样以及证书回放分别回答不同的问题。一项门控的阳性结果并不能消除另一项门控中的未验证义务。`VerificationVerdict::StructuralOnly` 在判定聚合期间保留了这一区分。
+
+对于证明准入工作流，必须归档精确的源码陈述、其显式假设、繁饰（elaboration）回执以及原生证书结果。绿色通过的架构审计，或者生成的脚手架成功完成外部编译，均无法替代上述工件。
+
+## 3. 逐门控语义 {#3-gate-by-gate-semantics}
+
+### 3.1 `--arch-discharges` —— 目录门控 {#3-1-arch-discharges-the-catalog-gate}
+
+针对每个带注解的 cog 运行[40 模式目录](./anti-patterns/overview.md)中的每一项。每个模式的判定为：
+
+- `ok` —— 项目中未出现。
+- `violations` —— 至少出现一次；JSON 中会列出每一处。
+- `suppressed` —— 该模式已通过 `@suppress(...)` 抑制，并附有记录在案的理由。
+
+严重级别遵循 `verum.toml` 中的项目级覆盖设置。`error` 严重级别的违规会导致门控失败；`warning` 与 `hint` 不会导致失败（但仍会报告）。
+
+### 3.2 `--counterfactual` —— 非破坏性场景测试集 {#3-2-counterfactual-non-destructive-scenario-battery}
+
+反事实门控运行一个合成测试集，覆盖每一项标准 [`ArchProposition`](./mtac.md) 与 [11 项基线 `ArchMetric` 集合](./counterfactual.md)的笛卡尔积。测试集中的每一项都在问：
+
+> *给定该 Shape，如果我们改变其中一项原语，该不变量是否依然成立？*
+
+当测试集中的每一项均返回 `HoldsBoth`（不变量在基准和反事实下均成立）时，门控判定为 `stable`。`HoldsBaseOnly` 条目表示一条*脆弱的*不变量——它在今天成立，但在反事实变更下会破坏。`HoldsNeither` 条目表示该不变量*根本上不稳定*——门控失败。
+
+输出 JSON 携带每一项的 `InvariantStatus`（四个分支：`HoldsBoth` / `HoldsBaseOnly` / `HoldsVarOnly` / `HoldsNeither`），以便审计员无需重新运行门控即可发现脆弱的不变量。
+
+### 3.3 `--differential-kernel` —— 双内核一致性 {#3-3-differential-kernel-two-kernel-agreement}
+
+通过不同的检查实现运行标准证书测试集。其中的替换（substitution）与规范化（normalization）路径分别为：
+
+1. **可信基（trusted-base）**内核（`verum_kernel::proof_checker`），即 Verum 视为权威的 LCF 风格实现。
+2. **NbE 内核**（`verum_kernel::proof_checker_nbe`），按照不同算法规范编写的独立按求值规范化（normalisation-by-evaluation）实现。
+
+针对每条规则，门控报告：
+
+- `BothAccept` —— 两个内核均接受该证书。✓
+- `BothReject` —— 两个内核均拒绝。✓（预期阴性用例）
+- `Disagreement` —— 内核之间存在分歧。✗ —— 门控失败；表明存在内核实现缺陷。
+- `NotYetSelfHosting` —— 仅用于可观测性；其中一个内核尚无证书可供检查（过渡状态）。
+
+一致性仅针对所提供的证书。它并不意味着每条源码定理均已繁饰并受检，也不构成检查器自身可靠性的证明。任何分歧均会导致审计失败。
+
+### 3.4 `--differential-kernel-fuzz` —— 变异属性模糊测试 {#3-4-differential-kernel-fuzz-mutation-property-fuzzing}
+
+构建在 `--differential-kernel` 之上。从标准证书清单出发，应用一套包含 11 种变体的变异文法（宇宙提升、子项交换、绑定器重写、应用注入等），并将每个变异体送入所有内核运行。属性不变量要求：每个变异体在各内核间均须达成一致。任何分歧均视为内核缺陷。
+
+该轮测试是有界的（默认 500 次迭代，使用确定性 xorshift64* 种子），因此分歧可在多次运行间稳定复现。
+
+### 3.5 `--reflection-tower` —— 结构诊断 {#3-5-reflection-tower-structural-diagnostics}
+
+检查模型的四个具名阶段：`Base`、`StableUnderUniverseAscent`、`BoundedByOneInaccessible` 与 `AbsoluteBoundaryEmpty`。其数据由已声明的规则足迹、有限见证样本及引用构成。
+
+报告携带 `proof_status: "structural_only"` 与 `load_bearing: false`。正数的阶段数和样本数仍作为诊断信息提供；而两个证明消除计数均为零。该命令返回非零退出码，因为尚未对具名的数学义务执行任何证明回放。
+
+比较已声明的基数指标并不能确立一致性界限；检查有限个宇宙指标也不能确立全称稳定性。完整字段契约请参阅[反射塔（Reflection tower）](../verification/reflection-tower.md)。
+
+### 3.6 `--codegen-attestation` —— 逐遍消除状态 {#3-6-codegen-attestation-per-pass-discharge-status}
+
+Verum 的代码生成流水线是一条遍（pass）链（VBC 降级、SSA 构建、寄存器分配、线性扫描寄存器分配、LLVM 发射、机器码发射）。每个遍都有一项公开发布的可靠性不变量（例如，“寄存器分配保持程序语义”）。codegen-attestation 门控按遍报告：
+
+- `Discharged` —— 该不变量在 Verum 内部拥有公开发布的证明。
+- `AdmittedWithIou` —— 该不变量凭借对已发表外部证明（CompCert、Vellvm、CompCertELF 等）的引用而获得承认。
+- `NotYetAttested` —— 该不变量“仅通过代码审查信任”——尚未有已发布或已承认的证明。
+
+Verum 的 V0 基线对每个遍均为 `AdmittedWithIou`；完成各项消除是一项跨越多年的工程，各条目将逐一翻转状态。
+
+### 3.7 `--framework-axioms` —— 引用清单 {#3-7-framework-axioms-citation-roster}
+
+遍历公理、定理与引理上的每个 `@framework(name, "citation")` 标记；按框架分组；并输出结构化清单。这*就是*项目的外部信任边界。
+
+阅读清单的审计员应当能够按引用准确枚举出项目证明可靠性所依赖的全部外部语料库。系统中不存在隐式框架公理——使用未引用经典公理（例如 AC、LEM）的证明会触发 `AP-014 UndisclosedDependency`。
+
+### 3.8 `--kernel-soundness` —— 外部规则模型 {#3-8-kernel-soundness-external-rule-models}
+
+在 `target/audit-reports/kernel-soundness/` 下输出规则模型文件。这些模型及其假设必须单独审查。外部证明助手接受某条生成的定义或公理化，并不证明它忠实地表示了 Verum 的实现或源码定理。该审计不同于公开的 `verum export` 命令，后者会拒绝不支持的外部定理导出。请参阅[证明导出](../verification/proof-export.md)。
+
+## 4. JSON 模式 {#4-json-schema}
+
+模式版本归属于各个独立的报告类型。消费者必须根据报告种类及其受支持的版本进行分发处理，而不能假定所有审计命令共享同一套模式。
+
+| 报告 | 版本 | 证明权威字段 |
+|---|---|---|
+| `--proof-honesty` | `1` | 仅语法分类；不包含证明回放结果。 |
+| `--kernel-discharged-axioms` | `3` | `proof_status`、`citation_count`、`discharge_count`、`evidence_breakdown`。 |
+| `--kernel-soundness` | `2` | `backend_models` 统计抽象类型模式推导数量。`external_replay` 为 `not_run`。 |
+| `--external-prover-replay` | `2` | `execution_passes`、`schema_elaboration_complete`、`axiom_dependencies` 与 `implementation_correspondence`。 |
+| `--trust-extension-report` | `2` | 规则分类、未解决引用及原因。 |
+| `--soundness-iou` | `3` | 每类未解决规则的独立总计与明细行。 |
+| `--reflection-tower` | `4` | `proof_status`、`load_bearing`、`structurally_consistent`、正数诊断计数与独立的零消除计数。 |
+
+`apply-graph` 报告为每条定理单独暴露 `dependencies_resolved`，与 `proof_status` 及 `unverified_theorems` 总数区分开来。未知模式需要显式适配器；切勿将缺失的证明状态静默解读为认证成功。
+
+对于内建报告，`computed`、`cited` 与 `needs_structural_args` 描述证据来源。对于反射报告，`diagnostic_holds` 描述一项观测，而 `discharges: false` 则阐明其证明边界。请在仪表盘与归档中保留这些区分。
+
+## 5. CI 集成 {#5-ci-integration}
+
+典型的 CI 流水线会在每个 PR 及主分支顶端运行 `verum audit --bundle`：
+
+```yaml
+# .github/workflows/ats-v-audit.yml
+name: ATS-V audit
+
+on: [push, pull_request]
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo install verum-cli
+      - run: verum audit --bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audit-reports
+          path: target/audit-reports/
+```
+
+值得确立的两项实践：
+
+1. **在主分支上归档每一份 `bundle.json`。** 这些 `bundle.json` 文件构成了项目的*审计编年史*——一份按时间顺序排列的、记录每个修订版判定的档案。审计员审查的是编年史，而不仅仅是最新快照。
+2. **在 PR 之间对比逐门控判定差异。** 一个将 `arch-discharges` 从 `ok` 翻转为 `violations` 的 PR，比违规的绝对数量更有信息量。CI 应当凸显增量变化。
+
+## 6. 双重判定表面 {#6-the-dual-verdict-surface}
+
+纯文本输出提供简明的开发者摘要；JSON 输出则保留面向审查与归档的详尽观测数据。两者都必须保留结果的适用范围。用户界面绝不能仅仅因为所有诊断标志均为阳性，就把 `structural_only` 渲染为“已验证”徽章。
+
+## 7. “承重（load-bearing）”的含义 {#7-what-load-bearing-means}
+
+请结合产出该结果的报告契约来解读 `load_bearing`。架构一致性检查并非对项目中每条定理的证明。一次成功的原生回放仅在其声明的假设下确立了特定的形式判定；源码一致性（source correspondence）则是源码级认证的另一个独立环节。
+
+内建审计、反射审计与 apply-graph 审计均不携带其具名数学义务所需的证明项。它们的结构性观测依然有价值，但不能通过捆绑摘要、引用或对另一条不同陈述的成功检查来获得证明权威。
+
+## 8. 活性锚定测试 —— 对审计自身的审计 {#8-liveness-pins-the-audit-s-audit}
+
+一个自然的问题是：*“我如何知道审计门控不是在静默空过？”* Verum 的答案是**活性锚定测试（liveness pins）**——专为*触发门控失败*而设计的合成输入。每个门控至少附带一个活性锚定测试：
+
+- 差分内核门控在真实内核旁注册了一个*合成的“一律接受（always-accept）”内核*。该门控的不变量是：在被拒绝的证书上，该合成内核必然与真实内核*产生分歧*；如果注册表中存在该合成内核时，门控居然报告“无分歧”，则说明门控自身存在缺陷。
+
+这些阴性对照能够在已演练的用例中检出静默接受与失效的诊断。它们增强了测试证据，但并不构成检查器可靠性的证明，也不认证未经测试的语料库声明。
+
+## 9. 对抗性诊断内建函数 {#9-adversarial-diagnostic-intrinsics}
+
+内建注册表包含针对 ATS-V 声明式表面攻击模式的检查。其结果属于结构性诊断，而非对带注解公理声明的证明。攻击目录请参阅[对抗性威胁建模](./red-team.md)：
+
+| 内建函数 | 模式 | 诊断目的 |
+|---|---|---|
+| `kernel_arch_capability_ontology_check`            | AT-1   | 每个 `Capability.CustomCapability(tag)` 必须先注册其 `tag`，才能通过 ATS-V 阶段。阻止伪造高权限能力的注入。 |
+| `kernel_arch_theorem_cve_required`                 | AT-2   | 无论 `strict` 标志取值如何，`Lifecycle.Theorem(...)` 一律要求完整的 CVE 闭包——定理状态在语义上蕴含 CVE+。 |
+| `kernel_arch_yoneda_canonical_roster_complete`     | AT-3   | 米田等价判定仅在 `agreements` 列表覆盖完整的标准 5 项清单时才具有约束力。阻止单观察者伪造。 |
+| `kernel_arch_consumes_format_check`                | AT-5   | `consumes` 字段条目必须匹配 `<resource>/<positive_int> <unit>`。格式违规将表现为 AP-025 DeclarationDrift。 |
+
+AT-4（`composes_with` 解析中的组合路径遍历）委托给模块加载器处理；为求完整，已在[对抗性威胁建模](./red-team.md)中记录。
+
+这些名称均拥有 Verum 声明及对应的 `dispatch_intrinsic` 分支。包括 `crates/verum_kernel/tests/k_arch_v_alignment.rs` 在内的跨侧对齐检查可以检测这两个注册表之间的漂移。对齐本身并不为带注解的定理提供证明：其陈述、前提与证明项仍需经过实际验证。
+
+## 10. 传递性对等解析层 {#10-the-transitive-peer-resolution-layer}
+
+大多数 ATS-V 检查是*局部的*——它们对照单个 cog 自身的声明 Shape 与实现体。有两项检查在*跨 cog* 层面运行：AP-019 `FoundationDowngrade` 与 AP-024 `TransitiveLifecycleRegression`。两者都会遍历 `composes_with` 图，但该遍历在两个方面与局部检查不同：
+
+1. **图是增量构建的。** 每个 cog 解析后的 `@arch_module(...)` Shape 都会在编译时注册，从而构建会话作用域的对等注册表（peer registry）。解析器运行时尚未注册的对等方会被静默跳过（无假阳性），从而保持了单遍（single-pass）架构。
+2. **遍历是深度感知的。** 直接的单跳漂移已由标准对等解析检查捕获。传递层会走得*更深*——仅针对深度 `≥ 2`——从而产生严格不同的诊断类别。
+
+### 10.1 传递性遍历器 {#10-1-the-transitive-walker}
+
+深度优先遍历器从起始 cog 出发迭代对等图，访问每个可达 cog，具备环路预防机制及 **32** 跳的深度熔断上限（足以覆盖所有观测到的真实图）。每次访问都会携带所经过的 `path`、被访问 cog 的 `shape` 以及当前 `depth`；调用方通过 `depth ≥ 2` 过滤出传递性类别。
+
+两个策略适配器使用该遍历器：
+
+- `resolve_transitive_lifecycle_regressions` —— 报告任何 `Lifecycle.rank()` 高于起始 cog 的可达对等方，输出 `(intermediate, terminal, regressed_lifecycle)` 三元组。
+- `resolve_transitive_foundation_downgrades` —— 报告任何其 `foundation` 不被起始 cog 的基础所包含的可达对等方，输出 `(peer, peer_foundation, self_foundation)` 三元组。
+
+两个适配器均为对等注册表快照上的*纯函数*——可重入、确定性且幂等。
+
+### 10.2 接入审计流水线 {#10-2-wiring-into-the-audit-pipeline}
+
+每个 cog 的 ATS-V 阶段会针对会话对等注册表调用上述两个适配器，并填充诊断上下文中的两个新字段。随后，常规的 AP-019 与 AP-024 发射器会将这些结果与直接边发现一同消费，因此单个 cog 的审计报告中同时包含直接违规与传递性违规。
+
+逐属性快速路径（在没有对等注册表可用时使用）会将这两个字段留空：跨 cog 断言仅在解析前先对对等图拍摄快照的注册表感知入口点中受支持。
+
+### 10.3 验证该层 {#10-3-verifying-the-layer}
+
+跨侧锚定分区中有四项专门用于该层（使对齐计数从 **39 → 43**）；完整契约请参阅[跨侧锚定测试 §7](./cross-side-pin#7-transitive-peer-walker-pins)。
+
+捆绑门控 `--arch-discharges` 会遍历每条报告的违规。传递性条目在 JSON 中以显式的 `via` 链呈现，以便审计员阅读完整路径：
+
+```json
+{
+  "ap": "AP-024",
+  "kind": "TransitiveLifecycleRegression",
+  "module": "core.prove.zfc.choice",
+  "via":    ["core.prove.zfc.lemma_a", "core.prove.zfc.hypothesis_b"],
+  "regressed_to": "Hypothesis { confidence: Low }",
+  "depth": 2
+}
+```
+
+这使得多跳推理成为*机器可读*的：即使没有任何单条直接边发生回退，CI 差异检查也能标出引入新传递性回退链的 PR。
+
+### 10.4 复用遍历器 {#10-4-reusing-the-walker}
+
+未来需要深度感知遍历的跨 cog 反模式将共享同一遍历器，以使环路预防与深度界限在整个审计目录中保持一致：
+
+- AP-018 `CompositionPathDeception` —— 目前仅在直接边上触发；其传递性变体（“某个 cog 通过两个各自均未声明交接的中间 cog 洗白了一项能力”）将共享这套传递性基础设施。
+- AP-022 `CapabilityLaundering` —— 已是权限链上的多跳检查；未来整合到共享遍历器上将消除重复的环路预防逻辑。
+
+只需获取*首个*违规的适配器可以提前短路遍历——这对于高扇出（high-fanout）对等图是一项很有用的优化。
+
+## 11. 交叉引用 {#11-cross-references}
+
+- [反模式概览](./anti-patterns/overview.md) —— `--arch-discharges` 门控所消费的 40 模式目录。
+- [对抗性威胁建模](./red-team.md) —— AT-1..AT-10 攻击向量及其闭合措施的详尽阐述。
+- [跨侧锚定测试](./cross-side-pin.md) —— 防止消除目录发生漂移的内核 ↔ Verum 对齐纪律。
+- [操作化表面](./operationalisation.md) —— 审计报告所引用的纯数据辅助函数。
+- [反事实推理](./counterfactual.md) —— `--counterfactual` 门控背后的底层引擎。
+- [伴随（Adjunctions）](./adjunctions.md) —— `--adjunctions` 门控背后的识别器。
+- [验证 → 可靠性门控](../verification/soundness-gates.md) —— 每个门控的谓词级形式化定义。
+- [验证 → 可信内核](../verification/trusted-kernel.md) —— `kernel-recheck` 与 `differential-kernel` 门控所依据的可信基。
+- [工具链 → CLI](../tooling/cli.md) —— 完整的 `verum audit` CLI 表面。

@@ -1,0 +1,111 @@
+---
+sidebar_position: 1
+title: Livre de recettes
+description: "Recettes orientées tâches — du code réel pour les tâches Verum courantes."
+slug: "/fr/docs/cookbook"
+locale: "fr"
+canonicalId: "cookbook/overview"
+canonicalSha256: "b39c5fb2afb69063"
+---
+
+# Livre de recettes {#cookbook}
+
+Des recettes courtes et ciblées pour ce que vous faites réellement. Chaque
+recette est autonome — copiez-la dans votre projet comme point de départ.
+
+Vous cherchez des projets guidés plus longs ? Consultez **[Tutoriels](/fr/docs/tutorials)**.
+
+## Importer des données {#getting-data-in}
+
+- **[Lire un fichier ligne par ligne](/fr/docs/cookbook/file-io)** — `BufReader`,
+  variantes asynchrones, écriture sûre.
+- **[Analyser du JSON en enregistrements typés](/fr/docs/cookbook/json)** —
+  littéraux JSON validés à la compilation, `@derive(Deserialize)`,
+  `json#"""..."""` interpolés, accès dynamique `Data`.
+- **[Valider aux frontières](/fr/docs/cookbook/validation)** — types de
+  raffinement aux limites du système ; réponses d’erreur typées.
+- **[Expressions régulières](/fr/docs/cookbook/regex)** — littéraux `rx#"..."`
+  validés à la compilation, groupes de capture, ancrage.
+
+## Communiquer avec l’extérieur {#talking-to-the-world}
+
+- **[Client HTTP](/fr/docs/cookbook/http-client)** — réponses typées,
+  nouvelles tentatives, configuration TLS.
+- **[Serveur HTTP](/fr/docs/cookbook/http-server)** — serveur typé minimal
+  avec routage, injection de dépendances par contextes et bouchons de test.
+- **[Sockets TCP](/fr/docs/cookbook/tcp)** — serveur d’écho, cadrage des messages,
+  gestion de la demi-fermeture.
+- **[Résolutions DNS](/fr/docs/cookbook/dns)** — enregistrements A/AAAA, SRV, MX,
+  délais d’expiration.
+
+## Exécuter du code {#running-code}
+
+- **[Bases asynchrones](/fr/docs/cookbook/async-basics)** — `spawn`, `.await`,
+  `select`, annulation.
+- **[Canaux](/fr/docs/cookbook/channels)** — MPSC, diffusion, envoi unique
+  avec contre-pression.
+- **[Générateurs](/fr/docs/cookbook/generators)** — itérateurs synchrones `fn*`
+  et asynchrones `async fn*`.
+- **[Concurrence structurée avec `nursery`](/fr/docs/cookbook/nursery)** —
+  récupération parallèle, parallélisme borné, sémantique d’annulation.
+- **[Résilience](/fr/docs/cookbook/resilience)** — nouvelles tentatives,
+  disjoncteurs, politiques de supervision.
+- **[Ordonnanceur](/fr/docs/cookbook/scheduler)** — intervalles, déclencheurs de
+  type cron, files de priorité.
+
+## Collections et état {#collections-state}
+
+- **[Idiomes sur les collections](/fr/docs/cookbook/collections)** — regroupement,
+  comptage, tri, motifs `Map.entry`.
+- **[Mutabilité interne](/fr/docs/cookbook/interior-mutability)** — arbre de
+  décision `Cell` / `RefCell` / `OnceCell` / `LazyCell`.
+- **[Partager un état entre tâches](/fr/docs/cookbook/shared-state)** —
+  `Shared<Mutex<T>>`, éviter les interblocages, alternatives atomiques.
+- **[Propriété partagée](/fr/docs/cookbook/shared-ownership)** — sémantique de
+  `Shared<T>`, rupture des cycles avec `Weak<T>`.
+
+## Des types qui prouvent des propriétés {#types-that-prove-things}
+
+- **[Motifs de raffinement](/fr/docs/cookbook/refinements)** — positif / non nul /
+  dans un intervalle, collections indexées par la longueur, texte validé par motif,
+  raffinements inter-paramètres.
+- **[Tenseurs sûrs par la forme](/fr/docs/cookbook/shape-safe)** —
+  `Tensor<T, Shape>` avec vérifications de forme matmul / conv à la compilation.
+- **[Preuves `calc`](/fr/docs/cookbook/calc-proofs)** — raisonnement équationnel
+  à l’intérieur d’un corps de fonction.
+- **[Ajouter `@verify(formal)`](/fr/docs/cookbook/adding-verification)** —
+  promouvoir des vérifications à l’exécution en invariants prouvés par SMT.
+- **[Prédicats réfléchis](/fr/docs/cookbook/logic-functions)** — étendre
+  sainement le vocabulaire du solveur.
+- **[Déboguer les échecs SMT](/fr/docs/cookbook/smt-debug)** — diagnostics de
+  contre-exemples, délais d’expiration, escalade de stratégie.
+
+## Mémoire {#memory}
+
+- **[Les références en pratique](/fr/docs/cookbook/references)** — quand utiliser
+  `&T` vs `&checked T` vs `&unsafe T`.
+- **[Arènes](/fr/docs/cookbook/arenas)** — `GenerationalArena<T>`, libération en
+  masse, arbres syntaxiques.
+
+## Métaprogrammation {#metaprogramming}
+
+- **[Écrire un `@derive(...)`](/fr/docs/cookbook/write-a-derive)** — présentation
+  complète de `@derive(DisplayAll)`. (L’étape `verum expand-macros` qu’elle montre
+  n’est pas implémentée — la présentation reste exacte quant à ce que le derive génère.)
+
+## Systèmes {#systems}
+
+- **[Outil CLI](/fr/docs/cookbook/cli-tool)** — analyse d’arguments, sous-commandes,
+  fichiers de configuration, erreurs colorées, codes de sortie.
+- **[TUI avec la boucle Elm](/fr/docs/cookbook/tui)** — cadre terminal en 7 couches,
+  scènes, gestion des événements.
+- **[FFI](/fr/docs/cookbook/ffi)** — appeler des bibliothèques C, contrats de
+  frontière, transfert de propriété.
+
+## Voir aussi {#see-also}
+
+- **[Tutoriels](/fr/docs/tutorials)** — projets guidés complets pour un
+  raccourcisseur d’URL, un combinateur d’analyseurs, une structure de données
+  vérifiée, un pipeline ETL et un classifieur MNIST.
+- **[Guides](/fr/docs/guides/best-practices)** — FAQ, performance, sécurité,
+  dépannage.

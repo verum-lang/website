@@ -1,0 +1,252 @@
+---
+sidebar_position: 31
+title: Деструктуризація
+description: Деструктуризація кортежів, масивів, записів та вкладених структур у `let`, присвоюванні та параметрах.
+locale: "uk"
+canonicalId: "language/destructuring"
+canonicalSha256: "6c87b6a809e0c9eb"
+slug: "/uk/docs/language/destructuring"
+---
+
+# Деструктуризація {#destructuring}
+
+Verum дозволяє використовувати зразки з лівого боку зв'язувань `let`, присвоювань, складених присвоювань і параметрів функцій. Ця сторінка є повним довідником граматики та семантики; щодо самих форм зразків див. [Зразки (Patterns)](/uk/docs/language/patterns).
+
+Спільна властивість: усюди, де допустиме ім'я зв'язування, допустимий і структурний зразок.
+
+## Деструктуризувальний `let` {#destructuring-let}
+
+### Кортежі {#tuples}
+
+```verum
+let (a, b) = (1, 2);
+let (x, y, z) = get_xyz();
+
+// Ігнорування компонентів:
+let (first, _, _, fourth) = four_tuple();
+
+// Одноелементний кортеж потребує кінцевої коми:
+let (a,) = (5,);
+```
+
+### Масиви та зрізи {#arrays-and-slices}
+
+```verum
+let [head, ..tail] = list;                  // head : T, tail : &[T]
+let [first, second, ..] = list;             // відкинути решту
+let [.., last] = list;                      // взяти лише останній
+let [a, b, .., y, z] = list;                // префікс і суфікс
+
+// Точний розмір — анотація задає довжину:
+let [x, y, z]: [Int; 3] = fixed_three();
+```
+
+:::note{title="Перевірка довжини та ініціалізація"}
+**Довжина перевіряється.** Зразок, довжина якого не збігається з `[T; N]`, видає `error<E400>: this pattern binds 2 element(s), but the type is [_; 3]`.
+
+Анотація масиву фіксованого розміру зберігає ініціалізатор, включно зі значеннями, повернутими з викликів функцій.
+
+Зразок зрізу є **нижньою** межею, тому помилкою є лише перевищення довжини: `[first, ..]`, `[.., last]` та `[a, .., z]` для `[Int; 3]` є коректними, тоді як `[a, b, c, d, ..]` видає `error<E400>: this pattern binds at least 4 element(s), but the type is [_; 3]`.
+:::
+
+`..` може з'являтися в одному зразку **лише раз**. `..tail` зв'язує решту зрізу; саме по собі `..` відкидає її.
+
+### Записи {#records}
+
+```verum
+type Point is { x: Float, y: Float, z: Float };
+
+let Point { x, y, z } = origin();            // зв'язати однойменні поля
+let Point { x, y, .. } = origin();           // узяти два, відкинути z
+let Point { x: px, y: py, .. } = origin();   // перейменувати під час зв'язування
+```
+
+Деструктуризація запису вимагає вказати шлях до типу:
+
+```verum
+let Circle { center: Point { x, y, .. }, radius } = disc();
+```
+
+### Варіанти {#variants}
+
+Деструктуризація варіантів поєднує форми записів і кортежів:
+
+```verum
+type Event is
+    | Click(pos: Point)
+    | Keypress { code: Int, modifiers: Modifiers }
+    | Tick;
+
+let Event.Click(pos) = ev;                   // кортежний варіант
+let Event.Keypress { code, modifiers } = ev; // варіант-запис
+let Event.Tick = ev;                         // одиничний (unit) варіант
+```
+
+## Деструктуризувальне присвоювання {#destructuring-assignment}
+
+Наявним зв'язуванням зліва можна **переприсвоювати** значення тими самими зразками:
+
+```verum
+let mut a = 1;
+let mut b = 2;
+
+(a, b) = (b, a);                             // паралельний обмін
+
+let mut xs = [0, 0, 0, 0];
+[xs[0], xs[1]] = [42, 43];                   // присвоювання за позиціями масиву
+```
+
+Деструктуризувальне присвоювання для запису:
+
+```verum
+let mut cfg = Config.default();
+Config { timeout, .. } = load_override();    // оновити поле timeout
+```
+
+### Складене присвоювання з деструктуризацією {#compound-assignment-with-destructuring}
+
+Складені оператори застосовуються покомпонентно:
+
+```verum
+let mut position = (0, 0);
+(position.0, position.1) += (1, 2);          // → (1, 2)
+
+let mut scores = [10, 20, 30];
+[scores[0], scores[1], scores[2]] *= 2;      // → [20, 40, 60]
+```
+
+## `let else` {#let-else}
+
+Коли деструктуризація може не спрацювати — спростовний зразок (refutable pattern) — використовуйте `let else`, щоб забезпечити дивергентну альтернативу:
+
+```verum
+let Some(user) = registry.find(id) else {
+    return Response.not_found();
+};
+
+let [first, ..rest] = items else {
+    panic("items must be non-empty");
+};
+
+// Блок `else` має розходитися (return, continue, break, panic тощо)
+```
+
+Після `let else` зв'язування перебуває в області видимості й має **звужений** тип: `user: User` (а не `Maybe<User>`).
+
+## Ланцюжки `if-let` {#if-let-chains}
+
+Кілька спростовних зразків можна об'єднати в ланцюжок через `&&` в `if`/`while`:
+
+```verum
+if let Some(a) = ra
+   && let Some(b) = rb
+   && a + b > threshold
+{
+    process(a, b);
+}
+```
+
+Зв'язування накопичуються: `a` перебуває в області видимості під час обчислення зразка для `b`, а обидва доступні в тілі. Гілка `else` не бачить **жодного** з них.
+
+`while let` працює так само:
+
+```verum
+while let Some(line) = reader.next_line()
+      && !line.starts_with("# ")
+{
+    process(line);
+}
+```
+
+## Деструктуризація в `for` {#destructuring-in-for}
+
+Змінні циклу використовують повну граматику зразків:
+
+```verum
+for (key, value) in map {
+    print(f"{key}: {value}");
+}
+
+for User { id, email, .. } in users {
+    notify(id, email);
+}
+
+for (i, item) in items.enumerate() {
+    print(f"{i}: {item}");
+}
+```
+
+## Деструктуризація в параметрах функцій {#destructuring-in-function-parameters}
+
+Зразком параметра може бути будь-який зразок:
+
+```verum
+fn manhattan((x, y): (Int, Int)) -> Int {
+    x.abs() + y.abs()
+}
+
+fn handle(Event.Keypress { code, .. }: &Event) {
+    if code == 27 { exit_app(); }
+}
+```
+
+Зразки в параметрах мають бути **неспростовними** — вони повинні завжди зіставлятися. Спростовний зразок (наприклад, варіант) у позиції параметра є помилкою компіляції. Використовуйте `match` усередині тіла, коли потрібна спростовна форма.
+
+## Решта та ігнорування {#rest-and-ignore}
+
+| Конструкція | У кортежах/масивах | У записах |
+|-------------|--------------------|-----------|
+| `_`         | ігнорувати одну позицію | ігнорувати одне поле |
+| `..`        | ігнорувати середину | ігнорувати решту полів |
+| `..name`    | зв'язати решту як зріз | — (недопустимо в записах) |
+
+```verum
+let [_, _, x, ..] = items;             // ігнорувати перші два, зв'язати третій
+let [a, _, b, _, c] = five_slot();     // пропустити парні позиції
+let Point { x, .. } = pt;              // записи використовують .. для пропуску
+```
+
+## Вкладені зразки {#nested-patterns}
+
+Зразки вкладаються на довільну глибину:
+
+```verum
+let Shape {
+    kind: Kind.Rectangle {
+        width,
+        height: Height { millimetres, .. },
+    },
+    position: (x, y),
+} = shape;
+```
+
+Деструктуризація, присвоювання та `let else` підтримують вкладені форми.
+
+## Атрибути на зразках {#attributes-on-patterns}
+
+Окремі зв'язування у зразках можуть мати атрибути — для підказок оптимізації або документації:
+
+```verum
+fn process(@unused x: Int, @must_use result: &mut Out) { ... }
+
+let @cold (fallback, recovery) = disaster_path();
+```
+
+## Граматика {#grammar}
+
+```ebnf
+destructuring_target = '(' , expression_list , ')'           (* кортеж *)
+                     | '[' , expression_list , ']'           (* масив *)
+                     | path , '{' , field_expr_list , '}'    (* запис *)
+                     | '(' , destructuring_target , ')' ;
+
+destructuring_assign = destructuring_target , assign_op , assignment_expr ;
+let_stmt        = 'let' , pattern , [ ':' , type_expr ] , [ '=' , expression ] , ';' ;
+let_else_stmt   = 'let' , pattern , [ ':' , type_expr ] , '=' , expression , 'else' , block_expr ;
+```
+
+## Див. також {#see-also}
+
+- **[Зразки (Patterns)](/uk/docs/language/patterns)** — граматика зразків і гілки `match`.
+- **[Активні зразки](/uk/docs/language/active-patterns)** — визначені користувачем зіставлення зі зразком.
+- **[Синтаксис](/uk/docs/language/syntax)** — вирази та інструкції.

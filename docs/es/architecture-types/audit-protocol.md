@@ -1,0 +1,571 @@
+---
+sidebar_position: 13
+title: "Protocolo de auditoría — ejecución de las compuertas"
+description: "Cómo ejecutar, interpretar y archivar las compuertas de auditoría arquitectónica. El agregador de paquete, la semántica por compuerta y la superficie de veredicto dual."
+slug: "/es/docs/architecture-types/audit-protocol"
+locale: "es"
+canonicalId: "architecture-types/audit-protocol"
+canonicalSha256: "e8373e06c537195e"
+---
+
+# Protocolo de auditoría — ejecución de las compuertas {#audit-protocol-running-the-gates}
+
+La maquinaria en tiempo de compilación de ATS-V emite diagnósticos; el **protocolo
+de auditoría** es el flujo de trabajo en tiempo de ejecución que convierte esos diagnósticos
+en informes archivales aptos para aprobación (*sign-off*). El protocolo gira
+en torno a una única superficie CLI (`verum audit ...`) con un conjunto reducido de
+compuertas que se componen en un **agregador de paquete** (*bundle aggregator*) de nivel superior.
+
+Esta página documenta:
+
+1. El catálogo de compuertas de auditoría y qué verifica cada una.
+2. El agregador de paquete y el alcance de su evidencia.
+3. Cómo leer las salidas JSON, archivarlas e integrarlas
+   en CI.
+4. La superficie de veredicto dual (resumen orientado al desarrollador + detalle
+   orientado al auditor).
+
+## 0. Terminación mediante `Purpose` declarado {#purpose-termination}
+
+Una auditoría ingenua no tiene criterio de terminación incorporado: cada
+inspección podría revelar un refinamiento, y el protocolo deriva hacia un
+pulido infinito. Según
+[CVE — terminación de auditoría mediante Purpose declarado](./cve/overview.md#purpose-disclosure),
+la auditoría cierra en relación con el **propósito declarado** de cada
+artefacto: el rol para el cual se construye, con umbrales explícitos
+en los ejes K/V/E.
+
+El campo `Shape.declarations.purpose: Maybe<Purpose>` del lado de Verum porta
+esta declaración:
+
+```verum
+@arch_module(
+    lifecycle: Lifecycle.Theorem("v1.0"),
+    declarations: ShapeDeclarations {
+        purpose: Some(Purpose {
+            role: "payment.checkout fan-out router",
+            k_min: CveThresholdK.FullWitness,
+            v_min: CveThresholdV.TypecheckPlusTests,
+            e_min: CveThresholdE.StructurallyReady,
+        }),
+        substrate: Some(CognitiveSubstrate.AnalyticDecompositional),
+        anchoring: Some(FormalAnchoring.CurryHowardLawvere),
+        e_sense: Some(ExecutabilitySense.StructuralReadiness),
+    },
+)
+module my_app.payment.checkout;
+```
+
+La auditoría está **completa** cuando la configuración de cada artefacto cumple
+sus umbrales declarados. La invocación en modo estricto contra un Shape
+sin `Purpose` declarado es la colisión de registro canónica
+[`AP-037 BoundlessAudit`](anti-patterns/articulation.md#ap-037): la auditoría carece de criterio de terminación y
+degenera en crítica perenne.
+
+**Cuatro funciones de cada ronda de auditoría** (según
+[CVE — terminación de auditoría mediante Purpose declarado](./cve/overview.md#purpose-disclosure)):
+
+1. **Diferenciadora** — determina en qué eje está cerrado el
+   artefacto y en cuál no.
+2. **Orientada a objetivos** — compara la configuración observada frente a
+   los umbrales declarados.
+3. **Traductora** — convierte los defectos observados en una de las
+   tres acciones: reponer (Acción A), degradar (Acción B),
+   eliminar (Acción C).
+4. **Terminadora** — emite el veredicto «auditoría completa» o «se necesita
+   otra ronda».
+
+La cuarta función es lo que distingue la auditoría de la crítica
+perenne. Sin una función terminadora explícita, las tres primeras
+giran en vacío.
+
+## 1. El catálogo de compuertas de auditoría — `verum audit` {#1-the-catalog-of-audit-gates}
+
+`verum audit` expone las compuertas como banderas. Cada bandera ejecuta exactamente
+una compuerta; las combinaciones son explícitas. En la revisión actual
+el catálogo cuenta con **~45 compuertas** organizadas en ocho bandas:
+
+### 1.1 Banda de solidez del núcleo {#1-1-kernel-soundness-band}
+
+| Bandera | Verifica | Salida |
+|---------|----------|--------|
+| `--kernel-rules` | La lista de reglas de inferencia de la base confiable (una fila por regla con cita) | `kernel-rules.json` |
+| `--kernel-recheck` | Vuelve a comprobar cada teorema del proyecto contra la base confiable | `kernel-recheck.json` |
+| `--kernel-soundness` | Inventario abstracto de reglas, cobertura por backend y archivos de esquema Lean / Coq | `kernel-soundness/` (multiarchivo) |
+| `--kernel-v0-roster` | El manifiesto autohospedado en Verum `kernel_v0` frente al sistema de archivos | `kernel-v0-roster.json` |
+| `--kernel-intrinsics` | Registro de intrínsecos del núcleo — cada entrada de despacho `kernel_*` | `kernel-intrinsics.json` |
+| `--kernel-discharged-axioms` | Inventario de evidencia de intrínsecos; estado estructural y cero descargas de prueba | `kernel-discharged-axioms.json` |
+| `--differential-kernel` | Concordancia entre dos núcleos (base confiable frente a NbE) | `differential-kernel.json` |
+| `--differential-kernel-fuzz` | Fuzzer de propiedades por mutación sobre el registro del núcleo | `differential-kernel-fuzz.json` |
+| `--reflection-tower` | Huellas declaradas y diagnósticos finitos de reflexión, sin reproducción de teoremas | `reflection-tower.json` |
+| `--codegen-attestation` | Estado de descarga en el núcleo por pasada de generación de código (6 pasadas de codegen) | `codegen-attestation.json` |
+
+### 1.2 Banda ATS-V (tipos arquitectónicos) {#1-2-ats-v-architectural-types-band}
+
+| Bandera | Verifica | Salida |
+|---------|----------|--------|
+| `--arch-discharges` | El catálogo de 40 antipatrones | `arch-discharges.json` |
+| `--arch-coverage` | Densidad de anotaciones + informe de Shapes faltantes | `arch-coverage.json` |
+| `--arch-corpus` | Inventario por Lifecycle de los cogs anotados | `arch-corpus.json` |
+| `--counterfactual` | Batería de escenarios no destructivos sobre Shapes | `counterfactual.json` |
+| `--adjunctions` | Detección de adjunciones arquitectónicas (4 pares canónicos) | `adjunctions.json` |
+| `--yoneda` | Comprobador de equivalencia de Yoneda según la especificación §20.7 | `yoneda.json` |
+
+### 1.3 Banda de axiomas de marco + citas {#1-3-framework-axiom-citation-band}
+
+| Bandera | Verifica | Salida |
+|---------|----------|--------|
+| `--framework-axioms` | Registro de citas — cada marcador `@framework(name, "...")` | `framework-axioms.json` |
+| `--framework-conflicts` | Detecta pares de citas cuyas pruebas son mutuamente inconsistentes | `framework-conflicts.json` |
+| `--framework-soundness` | Clasificador de metadatos de citas del lado del corpus; las referencias no certifican pruebas | `framework-soundness.json` |
+| `--foundation-profiles` | Inventario de Foundation por cog (ZFC / HoTT / Cubical / Cic / MLTT / Eff / Custom) | `foundation-profiles.json` |
+| `--accessibility` | Enumeración de marcadores Diakrisis Axi-4 `@accessibility(λ)` | `accessibility.json` |
+| `--soundness-iou` | Reglas sin resolver por categoría, con recuentos separados para admisiones, referencias no verificadas, operaciones no soportadas y juicios de modelo faltantes | `soundness-iou.json` |
+| `--dependent-theorems <axiom>` | Recorredor del grafo de aplicación para impacto en teoremas aguas abajo | `dependent-theorems-<axiom>.json` |
+| `--apply-graph` | Resolución de dependencias, con obligaciones de teoremas no verificadas informadas por separado | `apply-graph.json` |
+| `--bridge-discharge` | Descarga de marcadores `@effect(...)` del puente Diakrisis | `bridge-discharge.json` |
+| `--bridge-admits` | Admisiones de marcadores puente + sus IOUs de cita | `bridge-admits.json` |
+
+### 1.4 Banda de higiene + coherencia {#1-4-hygiene-coherence-band}
+
+| Bandera | Verifica | Salida |
+|---------|----------|--------|
+| `--hygiene` | Comprobación de higiene de articulación: cada self-X se factoriza como `(Φ, κ, t)` | `hygiene.json` |
+| `--hygiene-strict` | Higiene en modo estricto; las advertencias se promueven a errores | `hygiene-strict.json` |
+| `--coord` | Enumeración de coordenadas MSFS por cog (Foundation × Stratum) | `coord.json` |
+| `--coord-consistency` | Consistencia de coordenadas MSFS entre cogs (M4.B; compuerta de supremo de coordenadas citadas) | `coord-consistency.json` |
+| `--no-coord` | Cogs sin declaraciones de coordenadas MSFS | `no-coord.json` |
+| `--coherent` | Coherencia operacional (M4.E): veredictos de certificados bidireccionales α/ε | `coherent.json` |
+| `--epsilon` | Auditoría de ejecución del lado ε (dualidad Diakrisis 108.T) | `epsilon.json` |
+| `--proof-honesty` | Clasificación sintáctica de cuerpos de prueba; sin reproducción de pruebas | `proof-honesty.json` |
+
+### 1.5 Banda de exportación + formatos cruzados {#1-5-cross-format-export-band}
+
+| Bandera | Verifica | Salida |
+|---------|----------|--------|
+| `--round-trip` | Ida y vuelta de exportación de pruebas Lean / Coq / Dedukti / Metamath / Isabelle | `round-trip.json` |
+| `--cross-format` | Matriz de cobertura entre formatos (qué pruebas se exportan a qué demostrador) | `cross-format.json` |
+| `--owl2-classify` | Grafo de clasificación ontológica OWL 2 FS para el corpus | `owl2-classify.json` |
+
+### 1.6 Banda de hoja de ruta / cobertura {#1-6-roadmap-coverage-band}
+
+| Bandera | Verifica | Salida |
+|---------|----------|--------|
+| `--htt-roadmap` | Estado de la hoja de ruta de mecanización de Lurie HTT | `htt-roadmap.json` |
+| `--ar-roadmap` | Estado de la hoja de ruta de mecanización de estabilidad de Arnold | `ar-roadmap.json` |
+| `--manifest-coverage` | Cobertura manifiesto-frente-a-sistema-de-archivos por manifiesto de componente del núcleo | `manifest-coverage.json` |
+| `--mls-coverage` | Clasificación de cobertura del corpus MSFS | `mls-coverage.json` |
+| `--verify-ladder` | Enumeración de la escalera de estrategias de verificación por cog | `verify-ladder.json` |
+| `--ladder-monotonicity` | Comprobación de monotonicidad ν-ordinal en la escalera de verificación | `ladder-monotonicity.json` |
+
+### 1.7 Banda del lado de herramientas {#1-7-tooling-side-band}
+
+| Bandera | Verifica | Salida |
+|---------|----------|--------|
+| `--proof-term-library` | Inventario de ejemplos canónicos de términos de prueba | `proof-term-library.json` |
+| `--signatures` | Auditoría de firmas de ida y vuelta entre formatos | `signatures.json` |
+| `--docker` | Comprobación de reproducibilidad de imagen de contenedor | `docker.json` |
+
+### 1.8 Agregador {#1-8-aggregator}
+
+| Bandera | Verifica | Salida |
+|---------|----------|--------|
+| `--bundle` | Diagnósticos actuales de ejecución de compuertas con identidad de ejecución y de ejecutable; sin afirmación agregada de prueba | `bundle.json` |
+
+Los recibos vinculados a la ejecución tienen identidades de invocación distintas incluso cuando las entradas no
+han cambiado. Los resultados semánticos deterministas no hacen que dos ejecuciones sean la misma ejecución.
+
+## 2. El agregador de paquete {#2-the-bundle-aggregator}
+
+`verum audit --bundle` orquesta las compuertas de auditoría configuradas y registra sus
+resultados de ejecución bajo un ID de ejecución nuevo y un hash de ejecutable. No importa
+archivos de informes heredados, cuyas entradas e invocación no están vinculadas. `checks_passed`
+informa la ejecución de compuertas configuradas; `l4_load_bearing` es falso. El paquete no es
+evidencia de prueba ni una reproducción implícita de cada teorema de un repositorio. Véase
+[reproducción nativa](../tooling/native-proof-replay.md) para recibos de prueba de ejecución exacta.
+
+El significado de éxito es específico de cada compuerta. La resolución de dependencias, la
+consistencia de metadatos, las muestras diagnósticas finitas y la reproducción de certificados
+responden preguntas distintas. Un resultado positivo en una no descarga una
+obligación no verificada en otra. `VerificationVerdict::StructuralOnly`
+mantiene esa distinción durante la agregación de veredictos.
+
+Para un flujo de trabajo de admisión de pruebas, archive el enunciado fuente exacto, sus
+supuestos explícitos, el recibo de elaboración y el resultado del certificado
+nativo. Una auditoría arquitectónica en verde o una compilación externa exitosa de
+un andamiaje generado no pueden sustituir esos artefactos.
+
+## 3. Semántica compuerta por compuerta {#3-gate-by-gate-semantics}
+
+### 3.1 `--arch-discharges` — la compuerta del catálogo {#3-1-arch-discharges-the-catalog-gate}
+
+Ejecuta cada entrada del [catálogo de 40 patrones](./anti-patterns/overview.md)
+contra cada cog anotado. Veredicto por patrón:
+
+- `ok` — sin ocurrencias en el proyecto.
+- `violations` — al menos una ocurrencia; el JSON lista cada una.
+- `suppressed` — el patrón fue suprimido mediante `@suppress(...)` con
+  una justificación documentada.
+
+La severidad respeta las sobrescrituras por proyecto en `verum.toml`. Una
+violación de severidad `error` hace fallar la compuerta; `warning` y `hint`
+no (pero se informan).
+
+### 3.2 `--counterfactual` — batería de escenarios no destructivos {#3-2-counterfactual-non-destructive-scenario-battery}
+
+La compuerta contrafactual ejecuta una batería sintética que cubre cada
+producto cartesiano canónico de
+[`ArchProposition`](./mtac.md)
+con el [conjunto base de 11 métricas `ArchMetric`](./counterfactual.md).
+Cada entrada de la batería pregunta:
+
+> *Dado este Shape, si cambiamos una primitiva, ¿el
+> invariante se sigue cumpliendo?*
+
+El veredicto de la compuerta es `stable` cuando cada entrada de la batería devuelve
+`HoldsBoth` (el invariante se cumple tanto en la base como en el contrafactual).
+Una entrada `HoldsBaseOnly` indica un invariante *frágil*: se
+cumple hoy pero se rompería bajo el cambio contrafactual. Una
+entrada `HoldsNeither` indica que el invariante es *fundamentalmente
+inestable*: la compuerta falla.
+
+El JSON de salida porta el `InvariantStatus` de cada entrada de la batería
+(cuatro ramas: `HoldsBoth` / `HoldsBaseOnly` / `HoldsVarOnly` /
+`HoldsNeither`) para que los auditores puedan detectar invariantes frágiles sin
+volver a ejecutar la compuerta.
+
+### 3.3 `--differential-kernel` — concordancia entre dos núcleos {#3-3-differential-kernel-two-kernel-agreement}
+
+Ejecuta la batería canónica de certificados a través de implementaciones de
+comprobación distintas. Las rutas de sustitución y normalización son:
+
+1. El **núcleo de base confiable** (`verum_kernel::proof_checker`),
+   la implementación de estilo LCF que Verum considera autoritativa.
+2. El **núcleo NbE** (`verum_kernel::proof_checker_nbe`), una
+   implementación independiente de normalización por evaluación escrita
+   según una especificación algorítmica diferente.
+
+Por regla, la compuerta informa:
+
+- `BothAccept` — ambos núcleos admiten el certificado. ✓
+- `BothReject` — ambos núcleos rechazan. ✓ (negativo intencional)
+- `Disagreement` — los núcleos discrepan. ✗ — hace fallar la compuerta;
+  indica un error en la implementación de un núcleo.
+- `NotYetSelfHosting` — solo observabilidad; un núcleo no tiene
+  certificado que comprobar (transicional).
+
+La concordancia concierne a los certificados suministrados. No significa que cada
+teorema fuente haya sido elaborado y comprobado, y no constituye una prueba
+de la propia solidez de los comprobadores. Una discrepancia hace fallar la auditoría.
+
+### 3.4 `--differential-kernel-fuzz` — fuzzing de propiedades por mutación {#3-4-differential-kernel-fuzz-mutation-property-fuzzing}
+
+Construido sobre `--differential-kernel`. Toma el registro de certificados
+canónicos, aplica una gramática de mutación de 11 variantes
+(elevaciones de universo, intercambios de subtérminos, reescrituras de ligadores, inyecciones
+de aplicación, ...) y ejecuta cada mutante a través de cada núcleo.
+El invariante de propiedad: cada mutante produce concordancia unánime
+entre núcleos. Cualquier discrepancia es un error del núcleo.
+
+La campaña está acotada (por defecto 500 iteraciones, semilla determinista
+xorshift64*) para que las discrepancias sean reproducibles entre ejecuciones.
+
+### 3.5 `--reflection-tower` — diagnósticos estructurales {#3-5-reflection-tower-structural-diagnostics}
+
+Inspecciona las cuatro etapas nombradas del modelo: `Base`,
+`StableUnderUniverseAscent`, `BoundedByOneInaccessible` y
+`AbsoluteBoundaryEmpty`. Sus datos consisten en huellas de reglas declaradas,
+muestras finitas de testigos y citas.
+
+El informe lleva `proof_status: "structural_only"` y
+`load_bearing: false`. Los recuentos positivos de etapas y muestras siguen disponibles como
+diagnósticos; ambos recuentos de descarga de prueba son cero. El comando devuelve
+un código distinto de cero porque no se reprodujo ninguna prueba de las obligaciones matemáticas nombradas.
+
+Comparar índices cardinales declarados no establece una cota de consistencia.
+Comprobar un número finito de índices de universo no establece una estabilización
+universal. Véase [Torre de reflexión](../verification/reflection-tower.md)
+para el contrato completo de campos.
+
+### 3.6 `--codegen-attestation` — estado de descarga por pasada {#3-6-codegen-attestation-per-pass-discharge-status}
+
+La tubería de generación de código de Verum es una cadena de pasadas (descenso a VBC,
+construcción de SSA, asignación de registros, asignación de registros por barrido lineal,
+emisión de LLVM, emisión de código máquina). Cada pasada tiene un invariante
+de solidez publicado (p. ej., «la asignación de registros preserva la
+semántica del programa»). La compuerta de atestación de codegen informa por
+pasada:
+
+- `Discharged` — el invariante tiene una prueba publicada interna a
+  Verum.
+- `AdmittedWithIou` — el invariante se admite con una cita
+  a una prueba externa publicada (CompCert, Vellvm, CompCertELF,
+  ...).
+- `NotYetAttested` — el invariante es «de confianza únicamente por revisión
+  de código»: todavía no existe una prueba publicada ni admitida.
+
+La línea base V0 de Verum es `AdmittedWithIou` para cada pasada; el
+trabajo de descarga es un proyecto plurianual que cambia las entradas
+individualmente.
+
+### 3.7 `--framework-axioms` — registro de citas {#3-7-framework-axioms-citation-roster}
+
+Recorre cada marcador `@framework(name, "citation")` en axiomas,
+teoremas y lemas; agrupa por marco; emite el inventario
+estructurado. Este *es* el límite de confianza externo del proyecto.
+
+Los auditores que lean el inventario deberían poder enumerar, por
+cita, exactamente de qué corpus externos depende la solidez de las
+pruebas del proyecto. No existe ningún axioma de marco implícito: una
+prueba que utiliza un axioma clásico no citado (p. ej., AC, LEM)
+dispara `AP-014 UndisclosedDependency`.
+
+### 3.8 `--kernel-soundness` — modelos de reglas externos {#3-8-kernel-soundness-external-rule-models}
+
+Emite archivos de modelos de reglas bajo `target/audit-reports/kernel-soundness/`.
+Estos modelos y sus supuestos deben revisarse por separado. Que un asistente
+externo acepte una definición o axiomatización generada no demuestra
+que represente fielmente la implementación de Verum ni un teorema fuente.
+Esta auditoría es distinta del comando público `verum export`, que rechaza
+exportaciones de teoremas extranjeros no soportadas. Véase
+[Exportación de pruebas](../verification/proof-export.md).
+
+## 4. Esquema JSON {#4-json-schema}
+
+Las versiones de esquema pertenecen a los tipos de informe individuales. Los consumidores deben despachar
+según el tipo de informe y su versión soportada, no asumir que todos los comandos de
+auditoría comparten un único esquema.
+
+| Informe | Versión | Campos de autoridad de prueba |
+|---|---|---|
+| `--proof-honesty` | `1` | Solo clasificación sintáctica; sin resultado de reproducción de pruebas. |
+| `--kernel-discharged-axioms` | `3` | `proof_status`, `citation_count`, `discharge_count`, `evidence_breakdown`. |
+| `--kernel-soundness` | `2` | `backend_models` cuenta derivaciones de esquemas de tipado abstractos. `external_replay` es `not_run`. |
+| `--external-prover-replay` | `2` | `execution_passes`, `schema_elaboration_complete`, `axiom_dependencies` e `implementation_correspondence`. |
+| `--trust-extension-report` | `2` | Clasificaciones de reglas, citas sin resolver y motivos. |
+| `--soundness-iou` | `3` | Totales y filas separados para cada clase de regla sin resolver. |
+| `--reflection-tower` | `4` | `proof_status`, `load_bearing`, `structurally_consistent`, recuentos diagnósticos positivos y recuentos de descarga separados en cero. |
+
+El informe del grafo de aplicación expone `dependencies_resolved` para cada teorema
+por separado de `proof_status` y del total `unverified_theorems`. Los esquemas
+desconocidos requieren un adaptador explícito; no interprete silenciosamente la ausencia de
+estado de prueba como una certificación exitosa.
+
+Para los informes de intrínsecos, `computed`, `cited` y `needs_structural_args`
+describen el origen de la evidencia. Para los informes de reflexión, `diagnostic_holds`
+describe una observación y `discharges: false` indica su límite de prueba.
+Conserve estas distinciones en paneles y archivos.
+
+## 5. Integración con CI {#5-ci-integration}
+
+Una tubería de CI típica ejecuta `verum audit --bundle` en cada PR
+y en la punta de la rama principal:
+
+```yaml
+# .github/workflows/ats-v-audit.yml
+name: ATS-V audit
+
+on: [push, pull_request]
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo install verum-cli
+      - run: verum audit --bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audit-reports
+          path: target/audit-reports/
+```
+
+Dos patrones que conviene establecer:
+
+1. **Archivar cada bundle.json en main.** Los archivos `bundle.json`
+   forman la *crónica de auditoría* del proyecto: un
+   registro ordenado cronológicamente del veredicto de cada revisión.
+   Los auditores revisan la crónica, no solo la última instantánea.
+2. **Comparar veredictos por compuerta entre PRs.** Una PR que cambia
+   `arch-discharges` de `ok` a `violations` es más
+   informativa que el recuento absoluto de violaciones. La CI
+   debe mostrar las diferencias (*deltas*).
+
+## 6. La superficie de veredicto dual {#6-the-dual-verdict-surface}
+
+La salida en texto plano ofrece un resumen conciso para el desarrollador; JSON conserva las
+observaciones detalladas para revisión y archivo. Ambas deben preservar el alcance del
+resultado. Una interfaz de usuario no debe convertir `structural_only` en una insignia de
+verificado simplemente porque todas las banderas diagnósticas sean positivas.
+
+## 7. Qué significa «portante» (*load-bearing*) {#7-what-load-bearing-means}
+
+Interprete `load_bearing` bajo el contrato del informe que lo produjo.
+Una comprobación de consistencia arquitectónica no es una prueba de cada teorema del
+proyecto. Una reproducción nativa exitosa establece un juicio formal concreto
+bajo sus supuestos declarados; la correspondencia con el código fuente es una parte separada de
+la certificación a nivel fuente.
+
+Las auditorías de intrínsecos, de reflexión y del grafo de aplicación no portan los términos de
+prueba necesarios para sus obligaciones matemáticas nombradas. Sus observaciones
+estructurales siguen siendo útiles, pero no pueden adquirir autoridad de prueba mediante un
+resumen de paquete, una cita o una comprobación exitosa de un enunciado diferente.
+
+## 8. Anclajes de vivacidad — la auditoría de la auditoría {#8-liveness-pins-the-audit-s-audit}
+
+Una pregunta natural: *«¿cómo sé que las compuertas de auditoría no están
+aprobando silenciosamente?»* La respuesta de Verum son los **anclajes de vivacidad** (*liveness pins*): entradas
+sintéticas diseñadas para *hacer fallar* la compuerta. Cada compuerta incluye al
+menos un anclaje de vivacidad:
+
+- La compuerta de núcleo diferencial tiene un *núcleo sintético que siempre acepta*
+  registrado junto a los reales. El invariante de la compuerta es
+  que el núcleo sintético *discrepará* de
+  los reales en certificados rechazados; si la compuerta llegara a
+  informar «sin discrepancias» con el sintético en el registro,
+  la propia compuerta tiene un error.
+
+Estos controles negativos detectan la aceptación silenciosa y los diagnósticos rotos en
+los casos ejercitados. Refuerzan la evidencia de pruebas, pero no constituyen
+una prueba de solidez del comprobador ni certifican declaraciones del corpus no probadas.
+
+## 9. Intrínsecos diagnósticos adversariales {#9-adversarial-diagnostic-intrinsics}
+
+El registro de intrínsecos incluye comprobaciones que abordan patrones de ataque sobre la
+superficie declarativa de ATS-V. Sus resultados son diagnósticos estructurales, no
+pruebas de las declaraciones de axiomas anotadas. Véase
+[modelado de amenazas adversariales](./red-team.md) para el catálogo de ataques:
+
+| Intrínseco | Patrón | Propósito diagnóstico |
+|---|---|---|
+| `kernel_arch_capability_ontology_check`            | AT-1   | Cada `Capability.CustomCapability(tag)` debe tener su `tag` registrado antes de pasar la fase ATS-V. Bloquea la inyección de capacidades falsas de alto privilegio. |
+| `kernel_arch_theorem_cve_required`                 | AT-2   | `Lifecycle.Theorem(...)` requiere cierre CVE completo independientemente de la bandera `strict`: el estado Theorem implica semánticamente CVE+. |
+| `kernel_arch_yoneda_canonical_roster_complete`     | AT-3   | Un veredicto de equivalencia de Yoneda solo es vinculante cuando la lista `agreements` abarca todo el registro canónico de 5 elementos. Bloquea la fabricación con un único observador. |
+| `kernel_arch_consumes_format_check`                | AT-5   | Las entradas del campo `consumes` deben coincidir con `<resource>/<positive_int> <unit>`. Las violaciones de formato aparecen como AP-025 DeclarationDrift. |
+
+AT-4 (recorrido de rutas de composición en la resolución de `composes_with`)
+se delega al cargador de módulos; se documenta por completitud en
+[modelado de amenazas adversariales](./red-team.md).
+
+## 10. La capa transitiva de resolución de pares {#10-the-transitive-peer-resolution-layer}
+
+La mayoría de las comprobaciones ATS-V son *locales*: inspeccionan el shape declarado
+de un único cog frente a su propio cuerpo. Dos comprobaciones operan a nivel
+*entre cogs*: AP-019 `FoundationDowngrade` y AP-024
+`TransitiveLifecycleRegression`. Ambas recorren el grafo
+`composes_with`, pero los recorridos se comportan de manera diferente a
+las comprobaciones locales en dos aspectos:
+
+1. **El grafo se construye de forma incremental.** El `@arch_module(...)`
+   shape analizado de cada cog se registra a medida que se compila,
+   construyendo un registro de pares con ámbito de sesión. Un par aún no
+   registrado cuando se ejecuta el resolvedor se omite silenciosamente (sin
+   falsos positivos). Se preserva la arquitectura de una sola pasada.
+2. **El recorrido tiene en cuenta la profundidad.** La deriva directa de un salto
+   ya la detecta la comprobación estándar de resolución de pares. La
+   capa transitiva recorre *más profundo* —únicamente profundidad `≥ 2`— de modo que
+   produce una clase diagnóstica estrictamente diferente.
+
+### 10.1 El recorredor transitivo {#10-1-the-transitive-walker}
+
+Un recorredor en profundidad itera el grafo de pares desde un cog
+inicial, visitando cada cog alcanzable con prevención de ciclos y un
+fusible de profundidad de **32** saltos (suficiente para todo grafo
+observado en el mundo real). Cada visita porta el `path` recorrido,
+el `shape` del cog visitado y la `depth` actual; los llamadores
+filtran por `depth ≥ 2` para aislar la clase transitiva.
+
+Dos adaptadores de política utilizan el recorredor:
+
+- `resolve_transitive_lifecycle_regressions` — informa cualquier
+  par alcanzable cuyo `Lifecycle.rank()` exceda al del cog
+  inicial, devolviendo la tupla `(intermediate, terminal,
+  regressed_lifecycle)`.
+- `resolve_transitive_foundation_downgrades` — informa cualquier
+  par alcanzable cuya `foundation` no esté subsumida por la
+  Foundation del cog inicial, devolviendo la tupla `(peer,
+  peer_foundation, self_foundation)`.
+
+Ambos adaptadores son *funciones puras* sobre la instantánea del registro
+de pares: reejecutables, deterministas e idempotentes.
+
+### 10.2 Integración en la tubería de auditoría {#10-2-wiring-into-the-audit-pipeline}
+
+La fase ATS-V de cada cog invoca ambos adaptadores contra el
+registro de pares de la sesión, poblando dos nuevos campos del contexto
+diagnóstico. Los emisores habituales de AP-019 y AP-024 consumen luego
+estos campos junto con los hallazgos de arista directa, de modo que el informe de
+auditoría de un único cog contiene tanto las violaciones inmediatas como las transitivas.
+
+La ruta rápida por atributo (usada cuando no hay registro de pares
+disponible) deja estos campos vacíos: las afirmaciones entre cogs solo se
+soportan en el punto de entrada consciente del registro que toma una instantánea del
+grafo de pares antes de resolver.
+
+### 10.3 Verificación de la capa {#10-3-verifying-the-layer}
+
+La banda de anclajes cruzados tiene cuatro entradas dedicadas a esta
+capa (elevando el recuento de alineación de **39 → 43**); véase
+[Pruebas de anclaje cruzado §7](./cross-side-pin#7-transitive-peer-walker-pins)
+para el contrato completo.
+
+La compuerta de paquete `--arch-discharges` recorre cada violación
+informada. Las entradas transitivas aparecen en el JSON con una
+cadena `via` explícita para que los auditores puedan leer la ruta:
+
+```json
+{
+  "ap": "AP-024",
+  "kind": "TransitiveLifecycleRegression",
+  "module": "core.prove.zfc.choice",
+  "via":    ["core.prove.zfc.lemma_a", "core.prove.zfc.hypothesis_b"],
+  "regressed_to": "Hypothesis { confidence: Low }",
+  "depth": 2
+}
+```
+
+Esto hace que el razonamiento multisalto sea *legible por máquina*: una diferencia de
+CI puede señalar una PR que introduce una nueva cadena de regresión transitiva
+incluso cuando ninguna arista individual regresa.
+
+### 10.4 Reutilización del recorredor {#10-4-reusing-the-walker}
+
+Futuros antipatrones entre cogs que necesiten recorrido consciente de la profundidad
+comparten el mismo recorredor, de modo que la prevención de ciclos y los límites de
+profundidad se mantienen consistentes en todo el catálogo de auditoría:
+
+- AP-018 `CompositionPathDeception` — actualmente solo aparece
+  en aristas directas; la variante transitiva («un cog blanquea una
+  capacidad a través de dos cogs intermedios ninguno de los cuales
+  anuncia individualmente el traspaso») compartirá la
+  infraestructura transitiva.
+- AP-022 `CapabilityLaundering` — ya es una comprobación multisalto sobre
+  la cadena de privilegios; una futura consolidación sobre el recorredor
+  compartido elimina la lógica duplicada de prevención de ciclos.
+
+Los adaptadores que solo necesitan la *primera* violación pueden cortocircuitar
+el recorrido: una optimización útil para grafos de pares con alto grado de
+ramificación.
+
+## 11. Referencias cruzadas {#11-cross-references}
+
+- [Descripción general de antipatrones](./anti-patterns/overview.md) —
+  el catálogo de 40 patrones que consume la compuerta `--arch-discharges`.
+- [Modelado de amenazas adversariales](./red-team.md) — exposición detallada
+  de los vectores de ataque AT-1..AT-10 y sus cierres.
+- [Pruebas de anclaje cruzado](./cross-side-pin.md) — disciplina de
+  alineación núcleo ↔ Verum que evita derivas en el catálogo de
+  descargas.
+- [Superficie de operacionalización](./operationalisation.md) — los
+  auxiliares de datos puros que citan los informes de auditoría.
+- [Razonamiento contrafactual](./counterfactual.md) — el
+  motor subyacente para la compuerta `--counterfactual`.
+- [Adjunciones](./adjunctions.md) — el reconocedor para la
+  compuerta `--adjunctions`.
+- [Verificación → compuertas de solidez](../verification/soundness-gates.md)
+  — la formalización a nivel de predicados de cada compuerta.
+- [Verificación → núcleo confiable](../verification/trusted-kernel.md)
+  — la base confiable contra la que verifican las compuertas kernel-recheck
+  y differential-kernel.
+- [Herramientas → CLI](../tooling/cli.md) — la superficie completa de CLI
+  de `verum audit`.

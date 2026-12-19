@@ -1,0 +1,206 @@
+---
+title: "タスク間での状態の共有"
+description: "Mutex、RwLock、アクター、チャネル — 適切な手段の選び方。"
+locale: "ja"
+canonicalId: "cookbook/shared-state"
+canonicalSha256: "58ecaf52145b1d2f"
+slug: "/ja/docs/cookbook/shared-state"
+---
+
+# タスク間での状態の共有 {#sharing-state-across-tasks}
+
+論理的に 1 つの状態があり、複数のタスクからそれを読み書きする必要があるとします。どのプリミティブが適しているでしょうか。
+
+:::caution{title="Mutex ガードのライフタイムは未完成です"}
+
+`Shared` でラップされたアトミックレシーバは、インタープリタおよびネイティブ実行の両方で格納されたアトミック値を保持します。この確認はプリミティブなレシーバの同一性を対象としたものであり、以下のすべての並行合成パターンを網羅するものではありません。
+
+Mutex ガードの所有権とクリーンアップは、インタープリタとネイティブ AOT の間で依然として挙動が異なります。ロックが早すぎるタイミングで解放されたり、スコープを抜けた後も保持されたままになったりする場合があります。完全なライフタイム挙動が検証されるまでは、Mutex ベースのコード例は API の指針として扱ってください。[同期の制限事項](/ja/docs/stdlib/sync)も参照してください。
+:::
+
+## 判断マトリクス {#the-decision-matrix}
+
+| 状態 | 競合 | 推奨手段 |
+|---|---|---|
+| 読み取り専用、開始時に凍結 | — | `Shared<T>`（ロックなし） |
+| 読み取り中心、書き込みは稀 | 低 | `Shared<RwLock<T>>` |
+| 読み書きあり、単純な CAS | — | `AtomicU64` / `AtomicBool` / `AtomicPtr<T>` |
+| 読み書きあり、短いクリティカルセクション | 低〜中 | `Shared<Mutex<T>>` |
+| 読み書きあり、長いクリティカルセクション | 任意 | `channel` 経由のアクター |
+| 追記専用ログ | 高 | `channel`（読み手が複数なら MPMC） |
+| 複数ライターによるアキュムレータ | 高 | アトミック + ファンイン（fan-in） |
+
+---
+
+## `Shared<T>` — 開始時に凍結 {#shared-frozen-at-start}
+
+```verum
+let cfg = Shared.new(load_config()?);
+for _ in 0..num_workers {
+    let c = cfg.clone();
+    spawn async move {
+        use_config(&c);          // 不変。ロック不要
+    };
+}
+```
+
+最も低コストな選択肢です。作成後にデータが一切変更されない場合は常にこれを使用してください。
+
+---
+
+## `Shared<Mutex<T>>` — 短いクリティカルセクション {#shared-short-critical-sections}
+
+```verum
+let state = Shared.new(Mutex.new(Counter { value: 0 }));
+
+let c = state.clone();
+spawn async move {
+    for _ in 0..1000 {
+        let mut g = c.lock().await;
+        g.value += 1;
+    }
+};
+```
+
+**ルール**：クリティカルセクション内に無関係な future に対する `.await` を含めてはいけません。それが必要な場合は、アクターの使用を検討してください。
+
+---
+
+## `Shared<RwLock<T>>` — 読み取り中心 {#shared-read-mostly}
+
+```verum
+let cache = Shared.new(RwLock.new(Map<Text, Value>.new()));
+
+async fn get_or_compute(cache: &Shared<RwLock<Map<Text, Value>>>, key: &Text) -> Value {
+    // 高速パス: リーダーロック
+    {
+        let r = cache.read().await;
+        if let Maybe.Some(v) = r.get(key) { return v.clone(); }
+    }
+    // 低速パス: ライターロック
+    let v = compute_slow(key).await;
+    let mut w = cache.write().await;
+    w.insert(key.clone(), v.clone());
+    v
+}
+```
+
+複数の同時リーダーと、厳密に 1 つのライターを許容します。読み取りが極めて多いワークロードではライター飢餓に注意してください。
+
+---
+
+## アトミック — ロックフリーのカウンタとフラグ {#atomics-lock-free-counters-flags}
+
+```verum
+let counter = Shared.new(AtomicU64.new(0));
+let stopped = Shared.new(AtomicBool.new(false));
+
+spawn async move {
+    while !stopped.load(MemoryOrdering.Acquire) {
+        counter.fetch_add(1, MemoryOrdering.Relaxed);
+        sleep(10.millis()).await;
+    }
+};
+```
+
+スレッド間の順序制約が不要なカウンタには `MemoryOrdering.Relaxed` を、ハンドシェイクには `Acquire`/`Release` を使用します。迷った場合は `SeqCst` を使ってください。これは常に正しく動作し、メモリ順序を弱めるのはプロファイリング後のみで構いません。
+
+---
+
+## アクター — 長いクリティカルセクション {#actor-long-critical-sections}
+
+ロックする代わりに、状態を専用タスクに所有させ、チャネル経由で通信します。
+
+```verum
+type Req is
+    | Get { key: Text, reply: OneshotSender<Maybe<Value>> }
+    | Put { key: Text, value: Value }
+    | Shutdown;
+
+async fn actor_loop(mut rx: Receiver<Req>) {
+    let mut store: Map<Text, Value> = Map.new();
+    while let Maybe.Some(req) = rx.recv().await {
+        match req {
+            Req.Get { key, reply } => {
+                let _ = reply.send(store.get(&key).cloned());
+            }
+            Req.Put { key, value } => {
+                store.insert(key, value);
+            }
+            Req.Shutdown => break,
+        }
+    }
+}
+
+// クライアント
+fn make_actor() -> (ActorHandle, JoinHandle<()>) {
+    let (tx, rx) = bounded<Req>(128);
+    let h = spawn actor_loop(rx);
+    (ActorHandle { tx }, h)
+}
+
+type ActorHandle is { tx: Sender<Req> };
+
+implement ActorHandle {
+    async fn get(&self, key: &Text) -> Maybe<Value> {
+        let (reply, wait) = oneshot<Maybe<Value>>();
+        self.tx.send(Req.Get { key: key.to_string(), reply }).await.unwrap();
+        wait.await.unwrap()
+    }
+    async fn put(&self, key: Text, value: Value) {
+        self.tx.send(Req.Put { key, value }).await.unwrap();
+    }
+}
+```
+
+利点：
+
+- ロック競合がない — リクエストはキューに並びます。
+- アクター内で任意の非同期処理（DB 呼び出しなど）を実行できます。
+- 状態の変更がアクター上で線形化されます。
+- テスト用に実装を差し替えやすくなります。
+
+トレードオフ：操作ごとに 1 回の往復レイテンシが発生します。
+
+---
+
+## 落とし穴 — Mutex 内での `await` {#pitfall-await-inside-a-mutex}
+
+```verum
+// やってはいけない例
+let mut guard = mu.lock().await;
+let response = Http.get(url).await?;     // すべての呼び出し元を直列化してしまう!
+guard.commit(response);
+```
+
+必要な値を取り出してガードをドロップしてから、`await` してください。
+
+```verum
+let req = {
+    let g = mu.lock().await;
+    g.build_request()
+};
+let response = Http.get(req.url).await?;
+{
+    let mut g = mu.lock().await;
+    g.commit(response);
+}
+```
+
+---
+
+## 落とし穴 — ロック順序によるデッドロック {#pitfall-deadlock-from-lock-ordering}
+
+2 つのロック + 2 つのタスク + 逆順の取得 = デッドロックです。次のように対策してください。
+
+- **正規のロック順序** を定義し（文書化してください）、すべてのタスクが同じ順序でロックを取得するようにします。
+- 複数のロックよりも **単一のロック**（またはアクター）を優先します。
+- 複数を取得せざるを得ない場合は、リトライ付きの `try_lock` を使用します。
+
+---
+
+## 関連項目 {#see-also}
+
+- **[sync](/ja/docs/stdlib/sync)** — アトミック、Mutex、RwLock、Condvar。
+- **[async → チャネル](/ja/docs/stdlib/async#channels)** — アクターの通信プリミティブ。
+- **[パフォーマンス](/ja/docs/guides/performance)** — ロックがボトルネックになる場合。

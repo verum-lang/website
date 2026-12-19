@@ -1,0 +1,811 @@
+---
+sidebar_position: 3
+title: runtime
+description: core.runtime — el tiempo de ejecución de Verum (ExecutionEnv, ejecutor, supervisión, grupo de hilos, recuperación, temporizadores, TLS) documentado frente a la implementación en core/runtime.
+status: partial
+status_detail: "El acceso al supervisor en el intérprete funciona; el uso nativo de resultados prestados a través de accesores de inicialización diferida puede fallar. El tiempo de vida de los guardas de mutex y la limpieza general de recursos nativos siguen incompletos. Consulte las limitaciones de la API y los submódulos a continuación."
+status_defects:
+  - area: "hilos nativos en el intérprete"
+    summary: "La creación, unión (join) y desvinculación (detach) con pthread se rechazan explícitamente. El intérprete no proporciona ejecución concurrente aislada de callbacks de hilos nativos."
+  - area: "grupo de hilos"
+    summary: "El envío y la unión de trabajo se ejecutan bajo el intérprete. La recuperación de un valor a través de un identificador de tarea aún se está completando — utilice un canal para transportar el resultado mientras tanto."
+  - area: "puente de contextos"
+    summary: "Las ranuras de contexto leen y escriben correctamente desde una sola tarea. Dos tareas escribiendo en la misma ranura en paralelo aún no es coherente; confine un contexto a la tarea que lo proporcionó."
+  - area: "asignación en pila"
+    summary: "Los asignadores son autocontenidos y están disponibles, pero un método en un bloque `implement` parametrizado por un genérico constante no se resuelve, lo cual abarca la mayor parte de la interfaz ergonómica. Llame directamente a las funciones libres."
+  - area: "texto"
+    summary: "Un par de categoría de mayúsculas/minúsculas Unicode se clasifica incorrectamente. Todo lo demás en la superficie de texto del tiempo de ejecución es correcto."
+  - area: "operaciones asíncronas"
+    summary: "Medir el tiempo transcurrido durante una suspensión (sleep) no es fiable bajo el intérprete. Lea el reloj directamente en ambos extremos en su lugar."
+locale: "es"
+canonicalId: "stdlib/runtime"
+canonicalSha256: "8e0572d7a6aa8645"
+slug: "/es/docs/stdlib/runtime"
+---
+
+# `core.runtime` {#core-runtime}
+
+> **Leyenda de estado.** Consulte [sistema de insignias de estado de stdlib](/es/docs/stdlib/overview#stdlib-status-badge-system).
+
+El módulo `runtime` es el único punto donde el lenguaje se encuentra con el
+sistema operativo. Todo lo que tiene debajo una llamada a `sys.*` —
+planificación, futuros, hilos, temporizadores, arenas de memoria, TLS, bucles de
+reintento — reside aquí. El mismo módulo se distribuye en cinco perfiles
+(`full`, `single_thread`, `no_async`, `no_heap`, `embedded`); cada
+perfil intercambia una implementación compatible de las interfaces
+siguientes. Consulte [niveles del tiempo de ejecución → perfiles](/es/docs/architecture/runtime-tiers#axis-3-runtime-profiles)
+para saber cuándo elegir cada perfil.
+
+Todo lo documentado aquí coincide con los fuentes `.vr` en
+`core/runtime/`. Los elementos marcados como *(protocolo)* son interfaces tipadas que
+múltiples perfiles implementan; los elementos marcados como *(registro)* son tipos
+concretos.
+
+## Resumen del estado de los submódulos {#submodule-status-overview}
+
+La tabla siguiente refleja los hallazgos de la auditoría por submódulo en
+`core-tests/runtime/<sub>/audit.md`. Haga clic en el enlace de auditoría de cada fila
+para consultar la lista completa de defectos abiertos y la clasificación de acciones diferidas.
+
+| Módulo | Estado | Notas |
+|---|---|---|
+| `runtime.env` | parcial | — |
+| `runtime.cbgr` | completo (interp) | reexportación canónica de la superficie de seguridad de memoria |
+| `runtime.sync` | solo regresión | reexporta las [APIs de sincronización](./sync.md); el tiempo de vida del guarda de mutex sigue incompleto |
+| `runtime.syscall` | completo (interp) | reexportación canónica ligera |
+| `runtime.time` | completo (interp) | reexportación canónica; los nombres calificados se enlazan correctamente |
+| `runtime.tls` | completo (interp) | idas y vueltas activas en almacenamiento local por hilo |
+| `runtime.text` | parcial | un par de categoría de mayúsculas/minúsculas Unicode clasificado incorrectamente |
+| `runtime.async_ops` | parcial | el tiempo transcurrido medido durante una suspensión no es fiable |
+| `runtime.ctx_bridge` | parcial | las escrituras paralelas en una misma ranura de contexto no son coherentes |
+| `runtime.pool` | parcial | envío y unión funcionan; la recuperación de un valor mediante un identificador está en desarrollo |
+| `runtime.thread` | parcial | los hilos nativos en macOS admiten creación, unión y desvinculación. El intérprete puede capturar su pila de llamadas y rechaza la creación de hilos nativos. |
+| `runtime.config` | parcial | dos rutas de visualización pendientes |
+| `runtime.stack_alloc` | parcial | Las asignaciones de pila, arena y pool se ejecutan en VBC compilado desde fuente y guardado; la búsqueda en archivo para métodos con genéricos constantes tiene una limitación aparte. |
+| `runtime.recovery` | parcial | una implementación externa de `Drop` sobre un guarda de ámbito no se ejecuta |
+| `runtime.spawn` | parcial | las tareas desvinculadas configuradas requieren soporte del planificador para sus opciones |
+| `runtime.task_queue` | parcial | Las colas genéricas usan un mutex por anillo. La concurrencia nativa requiere validación aparte. |
+| `runtime.supervisor` | completo (interp) | el acceso nativo prestado al supervisor raíz puede fallar; véase más abajo |
+| `runtime.mod` | parcial | los ámbitos síncronos restauran el estado local por hilo en el intérprete; la entrada de callbacks nativos tiene una limitación de propiedad pendiente |
+
+La cobertura de backends debe validarse por separado. Las comprobaciones exitosas en el intérprete
+no demuestran la corrección nativa de referencias devueltas ni del tiempo de vida de los recursos.
+
+**Limitaciones conocidas:** el acceso repetido al supervisor raíz
+funciona bajo el intérprete. En ejecución nativa, la inicialización
+diferida produce el valor esperado una vez, pero usar el resultado
+prestado a través de la cadena de acceso empleada por `root_supervisor()` puede fallar. Una inicialización exitosa por sí sola no garantiza
+un acceso seguro a la referencia devuelta.
+
+El tiempo de vida del guarda de mutex también sigue incompleto: una comprobación del intérprete puede
+informar que el mutex está desbloqueado mientras el guarda sigue en ámbito. La destrucción general
+nativa de recursos propios y la limpieza de guardas de bloqueo aún no son
+fiables. Consulte [limitaciones de mutex](./sync.md#mutex) y
+[tiempo de vida de recursos](/es/docs/language/references#resource-lifetime).
+
+## Mapa de módulos {#module-map}
+
+| Submódulo         | Contenido                                                          |
+|-------------------|-------------------------------------------------------------------|
+| `runtime.env`     | **`ExecutionEnv` (θ+)** — memoria / capacidades / recuperación / concurrencia. |
+| `runtime.config`  | Protocolo `RuntimeConfig` e implementaciones específicas de cada perfil. |
+| `runtime.supervisor` | Árbol de supervisión — `Supervisor`, `SupervisorHandle`, `ChildSpec`, estrategias de reinicio. |
+| `runtime.recovery` | Políticas de reintento, disyuntores (circuit breakers), retroceso (backoff) y fluctuación (jitter). |
+| `runtime.pool`    | Trabajos bloqueantes, colas de trabajadores acotadas e identificadores de resultado (`ThreadPool`, `PoolTaskHandle`). |
+| `runtime.thread`  | Hilos del SO (`Thread`, `ThreadBuilder`, `JoinHandle<T>`, trazas de pila). |
+| `runtime.time`    | Relojes monotónico / de pared, `sleep`, `Instant`, `Duration`. |
+| `runtime.tls`     | Primitiva de almacenamiento local por hilo (TLS). |
+| `runtime.stack_alloc` | Asignador exclusivo de pila para `no_heap`. |
+| `runtime.syscall` | Importaciones intrínsecas `sys.*` de la plataforma. |
+| `runtime.sync`    | Cableado de sincronización (reexportaciones de `core.sync`). |
+| `runtime.cbgr`    | Enlace entre CBGR y tiempo de ejecución: rastreadores de generación / época. |
+| `runtime.ctx_bridge` | Puente entre el acceso al contexto basado en ranuras y la cláusula `using [...]` del lenguaje. |
+| `runtime.async_ops` | Implementación de `await` / `select` a nivel de código de operación. |
+| `runtime.spawn`   | Opciones de entorno con ámbito y envío tipado al ejecutor asíncrono activo. |
+
+## Entorno de ejecución — `runtime.env` {#execution-environment-runtime-env}
+
+`ExecutionEnv.new()` crea una raíz. `root.fork()` crea un hijo con una
+identidad y tablas de vinculación independientes. Para acotar un entorno a una operación
+síncrona, llame a `core.runtime.run` con una función que reciba `&mut ExecutionEnv`,
+o implemente `RuntimeOperation` y pase el valor a `run_operation`.
+Las llamadas anidadas tienen entornos independientes. El intérprete restaura las
+ranuras de contexto envolventes al retornar normalmente o ante un pánico. La entrada de callbacks nativos
+aún puede fallar durante una copia de valor propio.
+
+Un titular de capacidad toma prestado su valor original. Mantenga vivos el valor y el titular
+para cada entorno que los utilice. Este ejemplo reemplaza una cuota en
+un hijo y lee ambas cuotas de vuelta. La búsqueda comprobada se ejecuta en el intérprete.
+La compilación nativa se detiene actualmente en la prueba dinámica de tipos.
+
+```verum
+mount core.runtime.env.{CapabilityContext, CapabilityLoan};
+type Quota is { limit: Int };
+type Audit is { limit: Int };
+fn main() {
+    let original = Quota { limit: 41 };
+    let override_value = Quota { limit: 73 };
+    let root_loan = CapabilityLoan.new(&original);
+    let child_loan = CapabilityLoan.new(&override_value);
+    let root = CapabilityContext.new().provide(&root_loan);
+    let child = root.fork().provide(&child_loan);
+    let parent_quota = root.get<Quota>().expect("parent quota");
+    let child_quota = child.get<Quota>().expect("child quota");
+    assert_eq(parent_quota.limit, 41);
+    assert_eq(child_quota.limit, 73);
+    assert(child.get<Audit>().is_none());
+}
+```
+
+`SupervisorSpawnConfig.with_context(&holder)` suministra el mismo tipo de
+vinculación a `apply_to_env(parent.fork())`. `spawn_with` desvinculado acepta un
+futuro `Send` con una salida `Send` y devuelve un `Result`. Su valor de éxito
+es el identificador de unión tipado del ejecutor activo. Cada error posee el futuro de entrada.
+`NoActiveExecutor` informa un ejecutor ausente, `ScopedEnvironment` un entorno prestado
+explícitamente activo y `UnsupportedConfiguration` una anulación que el
+ejecutor no puede conservar entre sondeos (`poll`). Consulte [campos del entorno y semántica de bifurcación](/es/docs/architecture/execution-environment).
+
+## Configuración del tiempo de ejecución {#runtime-configuration}
+
+`with_runtime<R>(callback)` inicializa el perfil seleccionado y presta sus
+servicios a un callback síncrono. El `shutdown` del perfil se ejecuta una vez después
+del callback en un retorno ordinario o pánico en el intérprete. El primer argumento
+del callback toma prestado el perfil y el segundo toma prestado el entorno.
+`run` y `run_operation` crean un ámbito sin un perfil personalizado.
+
+`core.runtime.config.RuntimeConfig` asocia cada perfil a un asignador,
+un ejecutor y un controlador de E/S. Todo ejecutor tiene un ciclo de vida. El código genérico sobre
+`RuntimeExecutor` puede inspeccionar su recuento de tareas y apagarlo. Por ejemplo, el
+perfil síncrono no tiene trabajo asíncrono planificado.
+
+Un perfil presta sus propios servicios mediante `allocator_ref()`, `executor_handle()`
+e `io_driver_ref()`. Monte `RuntimeConfig` para llamarlos. Estos métodos forman
+parte del protocolo en todos los perfiles, incluso cuando la aplicación no habilita
+ninguna característica del paquete. Los perfiles personalizados implementan los tres accesores.
+Los perfiles síncronos pueden devolver `NoopExecutor` y los perfiles embebidos pueden
+devolver `NoopDriver`. El servicio concreto determina qué operaciones funcionan.
+
+Para preparar una solicitud, monte `IoOp` desde `core.runtime.config`.
+Cada variante expone los campos necesarios para construirla. `Read` y `Write`
+toman un descriptor, un búfer prestado y un desplazamiento. `Connect` toma un
+descriptor y una dirección de socket prestada. `Accept` y `Close` toman un
+descriptor. Construir una solicitud no realiza E/S.
+
+El controlador del perfil completo realiza la operación durante `submit` y puede
+bloquear al llamador. Un envío exitoso devuelve un `IoHandle` opaco.
+Páselo a `wait` en el mismo controlador para consumir el resultado una vez. Una
+operación puede fallar incluso cuando el envío tuvo éxito.
+
+```verum
+mount core.runtime.executor.{NoopExecutor, RuntimeExecutor};
+
+fn active_after_shutdown<E: RuntimeExecutor>(executor: &E) -> Int {
+    executor.shutdown();
+    executor.active_tasks()
+}
+
+fn main() {
+    let executor = NoopExecutor;
+    assert_eq(active_after_shutdown(&executor), 0);
+}
+```
+
+### Cómo elegir un perfil de tiempo de ejecución {#choosing-a-runtime-profile}
+
+La configuración predeterminada para macOS y Linux en x86-64 o ARM64, y
+Windows en x86-64, habilita `runtime = "full"`. Un ajuste explícito de tiempo de ejecución
+reemplaza ese valor predeterminado. El perfil utilizado para preparar una biblioteca determina
+qué declaraciones contiene su archivo. Un archivo reducido no puede suministrar
+`FullRuntime` a una aplicación que lo solicite.
+
+Los perfiles `full` y `single_thread` exponen `core.runtime.task_queue`.
+El propietario de una `WorkDeque` extrae la tarea más reciente. Un ladrón de trabajo toma la más antigua.
+Un anillo ocupado devuelve `StealResult.Retry` a `steal()`. Las operaciones que esperan
+el mutex del anillo incluyen `push`, `pop`, `try_pop` y `steal_retry`.
+El ejecutor utiliza una cola aparte para las tareas planificadas.
+
+El controlador de E/S de plataforma en `full`, `single_thread` y `no_async` realiza
+la operación durante `submit`. El envío puede bloquearse. El controlador encola
+el resultado y libera el búfer prestado del llamador antes de retornar.
+Las lecturas y escrituras pueden completarse parcialmente, con un máximo de 4096 bytes por
+envío. Consuma cada resultado una vez con `wait(handle)` o `poll`.
+Un identificador ausente devuelve `WouldBlock` mientras el controlador esté abierto.
+
+`FullRuntime` y `SingleThreadRuntime` utilizan `ProfileExecutor`. Su
+contrato `AsyncExecutor` añade dos operaciones. `block_on(future)` devuelve el
+`Output` asociado del futuro concreto. `spawn(future)` devuelve un
+`JoinHandle<F.Output>` y requiere que tanto el futuro como su salida satisfagan
+`Send`. El código que necesite cualquiera de las dos operaciones puede declarar una restricción `AsyncExecutor`.
+
+## Configuración de trabajadores asíncronos {#configuring-asynchronous-workers}
+
+`AsyncRuntimeConfig.worker_threads(count)` sobrescribe el recuento de trabajadores
+del perfil. Cero mantiene el sondeo en el hilo llamador. Un valor positivo solicita
+esa cantidad de trabajadores. Un valor negativo devuelve un error.
+
+```verum
+mount core.async.executor.AsyncRuntimeConfig;
+
+fn main() {
+    let local = AsyncRuntimeConfig.default().worker_threads(0).unwrap();
+    assert_eq(local.configured_worker_threads(), 0);
+    let parallel = local.worker_threads(3).unwrap();
+    assert_eq(parallel.configured_worker_threads(), 3);
+    assert(parallel.worker_threads(-1).is_err());
+}
+```
+
+Pase la configuración validada a `AsyncRuntime.with_config`. El perfil
+`full` solicita el recuento de CPU lógicas del anfitrión. El perfil de un solo hilo
+establece el recuento en cero y desactiva el robo de trabajo.
+
+## Supervisión — `runtime.supervisor` {#supervision-runtime-supervisor}
+
+Supervisión al estilo Erlang/OTP sobre tareas asíncronas. Un supervisor posee un
+conjunto de hijos; cada hijo tiene un `ChildSpec` que declara cómo
+reacciona el supervisor cuando el hijo falla.
+
+### Tipos clave {#key-types}
+
+```verum
+public type SupervisorId is (UInt64);
+public type ChildId      is (UInt64);
+
+public type SupervisionStrategy is
+    | OneForOne          // reiniciar solo el hijo que falla
+    | OneForAll          // reiniciar todos los hijos ante cualquier fallo
+    | RestForOne;        // reiniciar el hijo que falla y sus sucesores
+
+// NO es `RestartStrategy` — ese nombre pertenece a otro tipo en
+// `runtime.env`. El del supervisor lleva prefijo.
+public type SupervisorRestartStrategy is
+    | Permanent          // reiniciar siempre
+    | Transient          // reiniciar solo en salida anómala
+    | Temporary;         // no reiniciar nunca
+
+public type FailureReason is
+    | NormalExit
+    | ErrorExit(Text)
+    | Panic(Text)
+    | Timeout
+    | Cancelled
+    | Manual             // reinicio iniciado por el operador
+    | SupervisorShutdown;
+
+public type ChildStatus is
+    | Running | Starting | Restarting | Terminated | Failed | Stopped;
+
+// Un rastreador, no un par de ajustes: los contadores son atómicos y viven
+// en el tipo, de modo que un supervisor lee la ventana sin bloqueo.
+public type RestartIntensity is {
+    max_restarts:    UInt16,
+    window_ms:       UInt64,
+    restart_count:   AtomicU16,
+    window_start_ms: AtomicU64,
+    last_restart_ms: AtomicU64,
+};
+
+// Sin factoría `start`, sin lista `modules`, sin `ty`, sin `significant` —
+// un hijo recibe un nombre y se planifica, y el trabajo se entrega a
+// `SupervisorHandle.supervise` en lugar de almacenarse en la especificación.
+public type ChildSpec is {
+    name:                Text,
+    restart:             SupervisorRestartStrategy,
+    shutdown_timeout_ms: UInt32,
+    max_restarts:        UInt16,
+    restart_window_secs: UInt32,
+    priority:            UInt8,        // mayor valor arranca antes y se detiene después
+};
+
+public type ShutdownStrategy is
+    | Graceful { timeout_ms: UInt32 }   // cancelar, esperar y luego forzar
+    | Brutal   { timeout_ms: UInt32 }   // forzar tras un tiempo de espera mínimo
+    | Infinite;                         // esperar indefinidamente
+```
+
+`ChildSpec.new(name)` produce Transient / 5000 ms / 10 reinicios cada 60 s /
+prioridad 100; `ChildSpec.permanent(name)` solo difiere en la estrategia de
+reinicio. `ShutdownStrategy.graceful()` es de 5000 ms y
+`ShutdownStrategy.brutal()` es de 100 ms.
+
+`ChildSpec` y `SupervisorRestartStrategy` implementan `Clone`. Clonar una especificación de hijo preserva su nombre, política de reinicio, límites, tiempo de espera y prioridad. Una configuración también puede almacenar y clonar una especificación de hijo opcional.
+
+### Creación de un supervisor {#creating-a-supervisor}
+
+```verum
+// La ventana reside aquí como dos números simples; `RestartIntensity` es el
+// rastreador en tiempo de ejecución que el supervisor construye a partir de ellos. No hay
+// `AutoShutdownStrategy`, y el nombre es un `Text`, no un `Maybe<Text>`.
+public type SupervisorConfig is {
+    strategy:                  SupervisionStrategy,
+    max_restarts:              UInt16,
+    restart_window_secs:       UInt32,
+    escalation:                EscalationPolicy,
+    shutdown:                  ShutdownStrategy,
+    enable_circuit_breaker:    Bool,
+    circuit_breaker_threshold: UInt16,
+    name:                      Text,
+};
+
+implement SupervisorConfig {
+    public fn one_for_one(name: Text) -> Self;      // y las otras dos
+}
+
+implement SupervisorHandle {
+    public fn new(config: SupervisorConfig) -> Self;
+    public fn root(config: SupervisorConfig) -> Self;
+    public fn id(&self) -> SupervisorId;
+    public fn name(&self) -> Text;
+    public fn status(&self) -> SupervisorStatus;
+    public fn set_parent(&self, parent: &SupervisorHandle) -> Result<(), SupervisorError>;
+
+    public async fn supervise<F, T>(...) -> Result<ChildId, SupervisorError>;
+    public async fn restart(&self, child_id: ChildId)
+        -> Result<(), SupervisorError>;
+    public async fn terminate(&self, child_id: ChildId)
+        -> Result<(), SupervisorError>;
+    public async fn shutdown(&self) -> Result<(), SupervisorError>;
+}
+
+public type SupervisorStatus is {
+    id: SupervisorId, name: Text, strategy: SupervisionStrategy,
+    child_count: Int, running_count: Int,
+    total_restarts: UInt64, last_restart_ns: UInt64, is_running: Bool,
+};
+
+public type SupervisorError is
+    | TooManyRestarts { count: Int, window_secs: UInt32 }
+    | ChildNotFound(ChildId)
+    | ShuttingDown
+    | SpawnFailed(Text)
+    | ChannelClosed
+    | InvalidSpec(Text)
+    | NoParentSupervisor
+    | Other(Text);
+```
+
+Pase una factoría a `supervise` para que cada reinicio cree un futuro nuevo. Use
+`status()` para inspeccionar los recuentos de hijos registrados y en ejecución. Durante
+`shutdown()`, el supervisor cierra el registro y detiene a sus hijos por
+orden de prioridad.
+
+`set_parent(&parent)` mantiene un enlace débil. Conserve un identificador al padre
+mientras deba recibir escalaciones. Intentar enlazar un supervisor
+consigo mismo o con uno de sus descendientes devuelve `SupervisorError.InvalidSpec`
+y conserva su padre existente.
+
+### Atajos integrados {#built-in-shortcuts}
+
+```verum
+public fn root_supervisor() -> &SupervisorHandle;
+
+public async fn spawn_supervised<F, T>(future_factory: fn() -> F)
+    -> Result<ChildId, SupervisorError>
+    where type F: Future<Output = T> + Send, T: Send;
+
+public async fn spawn_permanent<F, T>(name: Text, future_factory: fn() -> F)
+    -> Result<ChildId, SupervisorError>
+    where type F: Future<Output = T> + Send, T: Send;
+
+public async fn spawn_temporary<F, T>(name: Text, future_factory: fn() -> F)
+    -> Result<ChildId, SupervisorError>
+    where type F: Future<Output = T> + Send, T: Send;
+```
+
+### Escalación {#escalation}
+
+Cuando un supervisor supera `RestartIntensity`, escala a su
+supervisor padre según `EscalationPolicy`:
+
+```verum
+public type EscalationPolicy is
+    | RestartSubtree         // reiniciar cada hijo de este supervisor
+    | EscalateToParent       // la rama @default
+    | Terminate              // detener todo el árbol
+    | LogAndIgnore;          // para hijos no críticos
+
+public type EscalationReason is
+    | RestartLimitExceeded {
+          child_id: ChildId, child_name: Text,
+          max_restarts: UInt16, window_secs: UInt32,
+          last_failure: FailureReason,
+      }
+    | SubSupervisorEscalation {
+          supervisor_id: SupervisorId, reason: Heap<EscalationReason>,
+      }
+    | InternalFault { error: Text }
+    | AllStrategiesExhausted;
+```
+
+`EscalateToParent` sigue los enlaces padre activos hasta alcanzar un supervisor
+con otra política. Si el último supervisor de la cadena también utiliza
+`EscalateToParent`, registra el fallo y apaga a sus hijos.
+El mensaje de escalación incluye el fallo original y los ID de
+los supervisores que lo reenviaron.
+
+## Recuperación — `runtime.recovery` {#recovery-runtime-recovery}
+
+Bucles de reintento, disyuntores, retroceso y fluctuación. Disponible en
+todos los perfiles (incluido `no_async` — la forma síncrona usa los
+mismos tipos).
+
+### Reintento {#retry}
+
+Cada nombre en este módulo lleva el prefijo `Recovery` — `BackoffStrategy`
+y `RetryPolicy` sin prefijo no están declarados. Los retardos están en milisegundos,
+no en `Duration`, y no existe una variante Fibonacci.
+
+```verum
+public type RecoveryBackoffStrategy is
+    | Fixed       { delay_ms: UInt64 }
+    | Linear      { base_ms: UInt64, increment_ms: UInt64, max_ms: UInt64 }
+    | Exponential { base_ms: UInt64, max_ms: UInt64, multiplier: Int }
+    | None;                                       // reintento inmediato
+
+implement RecoveryBackoffStrategy {
+    fn calculate_delay_ms(&self, attempt: Int) -> UInt64;
+    fn exponential(base_ms: UInt64, max_ms: UInt64) -> Self;   // multiplicador 2
+}
+
+// Un tipo suma, no un tipo de función.
+public type RetryPredicate is
+    | AllErrors
+    | TransientOnly                    // tiempos de espera agotados, reinicio de conexión
+    | Custom(fn(&Text) -> Bool);
+
+public type JitterConfig is
+    | None
+    | Proportional(UInt8)              // porcentaje 0-100 del retardo
+    | Fixed(UInt64)                    // más o menos esta cantidad de ms
+    | Full;                            // 0 .. retardo
+
+implement JitterConfig {
+    fn apply(&self, delay_ms: UInt64) -> UInt64;
+}
+
+// La configuración y la política son dos tipos: la política transporta el
+// estado en ejecución.
+public type RuntimeRetryConfig is {
+    max_attempts: Int,
+    backoff:      RecoveryBackoffStrategy,
+    jitter:       JitterConfig,
+    retry_on:     RetryPredicate,
+};
+
+public type RecoveryRetryPolicy is {
+    config:          RuntimeRetryConfig,
+    current_attempt: Int,               // reintentos registrados; comienza en cero
+    total_retries:   Int,
+    last_error:      Maybe<Text>,
+};
+```
+
+La política de reintento toma posesión del mensaje pasado a `record_retry(message)`.
+El mensaje más reciente está disponible en `last_error`. Llamar a `reset()` lo borra y
+reinicia `current_attempt`. El contador acumulado `total_retries` se conserva.
+
+### Disyuntor {#circuit-breaker}
+
+```verum
+// Tres variantes simples — la fecha límite y el recuento de pruebas son estado del
+// disyuntor, no carga útil del estado.
+public type RecoveryCircuitState is
+    | Closed                 // normal
+    | Open                   // rechazando
+    | HalfOpen;              // probando recuperación
+
+public type RecoveryCircuitBreakerConfig is {
+    failure_threshold:  UInt16,
+    required_successes: UInt16,
+    timeout_ms:         UInt32,        // Open -> HalfOpen tras este tiempo
+    error_predicate:    ErrorPredicate,
+};
+
+public type RecoveryCircuitBreaker is { /* estado atómico */ };
+public type CircuitBreakerStats is { /* contadores */ };
+public type CircuitBreakerError<E> is
+    | Open                     // el disyuntor rechazó la llamada; sin error interno
+    | Failed(E);               // la llamada se ejecutó y falló, portando E
+```
+
+`execute_with_retry` toma una política mutable y una función sin argumentos. Cada
+intento llama a esa función para crear un futuro nuevo con `Output = Result<T, E>`.
+`execute_with_circuit_breaker` toma un disyuntor compartido y el mismo tipo de
+función. Un disyuntor abierto devuelve `CircuitBreakerError.Open` antes de invocar
+la función. Una llamada fallida devuelve `CircuitBreakerError.Failed(error)`, incluso
+cuando el predicado configurado excluye ese error del contador de fallos.
+
+Ambos ayudantes pueden devolver una referencia que la factoría ya posee. El
+referente debe sobrevivir al resultado devuelto. Un futuro puede suspenderse y luego
+devolver esa referencia. Devolver una referencia a un campo propiedad del
+futuro temporal dejaría al llamador con una referencia colgante, por lo que el
+compilador rechaza esa implementación.
+
+### Las variantes en línea {#the-inline-variants}
+
+`InlineCircuitBreaker` e `InlineRetryPolicy` se almacenan por valor para
+evitar una asignación en montículo en la ruta crítica; `RecoveryCircuitBreaker` y
+`RecoveryRetryPolicy` anteriores son para estado de larga duración compartido entre
+tareas. `RuntimeRecoveryStrategy` selecciona entre ellas.
+
+## Hilos — `runtime.thread` {#threads-runtime-thread}
+
+Hilos a nivel del sistema operativo. Disponibles únicamente en los perfiles que cuentan con
+hilos (`full`, `no_async`). Suspendidos en `single_thread`, `no_heap`,
+`embedded`.
+
+En macOS, `ThreadId.current()` y `Thread.current_id()` devuelven el identificador del
+kernel Darwin para el hilo llamador. Ceder la ejecución conserva esa identidad.
+`Thread.available_parallelism()` informa el número de procesadores disponibles
+para el proceso. `Thread.sleep_ms(n)` y `Thread.sleep(duration)` suspenden el
+hilo llamador. Una duración cero o negativa retorna inmediatamente. La planificación
+puede hacer que una suspensión positiva dure más de lo solicitado.
+
+En macOS nativo, `Thread.builder().name("sum").spawn(calculate)` inicia un
+hilo unible (joinable). Si `calculate` devuelve `19 * 4 - 3`, unir el identificador
+devuelve `Result.Ok(73)`. El callback debe ser síncrono y no capturar
+valores. Un cierre con una variable local capturada o un tamaño de pila rechazado produce
+`ThreadError.SpawnFailed` antes de que se ejecute el callback. Utilice `ThreadBuilder.spawn`
+para manejar fallos de arranque. La función de conveniencia `Thread.spawn` entra en pánico si falla.
+El constructor de alto nivel devuelve `SpawnFailed` en Linux y Windows nativos.
+
+Un identificador puede unirse una sola vez. Su identificador queda disponible cuando el trabajador
+arranca. Unir espera al trabajador y traslada su resultado al llamador.
+Un pánico en el callback produce `ThreadError.Panicked`. Una unión nativa fallida
+produce `ThreadError.JoinFailed`. Descartar un identificador no unido desvincula al
+trabajador. Su resultado se libera una vez que el trabajador finaliza.
+
+El intérprete informa una operación no soportada para `pthread_create`,
+`pthread_join` y `pthread_detach`, incluidas las declaraciones con un nombre
+de enlace externo explícito. También rechaza las llamadas al sistema sin procesar `clone` y `clone3` de Linux.
+
+```verum
+public type ThreadId is { /* opaco */ };
+public type Thread   is ();
+
+public type affine ThreadJoinHandle<T> is { /* opaco */ };
+implement<T> ThreadJoinHandle<T> {
+    public fn id(&self) -> ThreadId;
+    public fn name(&self) -> Maybe<&Text>;
+    public fn is_finished(&self) -> Bool;
+    public fn join(mut self) -> Result<T, ThreadError>;
+}
+
+public type ThreadBuilder is { /* fluido */ };
+
+implement ThreadBuilder {
+    public fn new() -> ThreadBuilder;
+    public fn name(self, name: Text) -> ThreadBuilder;
+    public fn stack_size(self, size: Int) -> ThreadBuilder;
+    public fn spawn<T: Send>(self, f: fn() -> T)
+        -> Result<ThreadJoinHandle<T>, ThreadError>;
+}
+
+implement Thread {
+    public fn spawn<T: Send>(f: fn() -> T) -> ThreadJoinHandle<T>;
+    public fn builder() -> ThreadBuilder;
+    public fn current_id() -> ThreadId;
+    public fn yield_now();
+    public fn sleep(duration: Duration);
+    public fn sleep_ms(ms: Int);
+    public fn available_parallelism() -> Int;
+    public fn park();
+    public fn unpark(thread_id: ThreadId);
+}
+
+public type ThreadError is
+    | SpawnFailed | JoinFailed | Panicked | InvalidName;
+
+public type ThreadStackFrame is {
+    public ip: UInt64,
+    public symbol: Maybe<Text>,
+    public file: Maybe<Text>,
+    public line: Maybe<Int>,
+    public column: Maybe<Int>,
+};
+```
+
+`StackTrace.capture()` registra hasta 64 marcos activos en el hilo llamador,
+empezando por la llamada más interna. El intérprete suministra nombres de función y
+ubicaciones de código fuente disponibles. Sus marcos tienen un puntero de instrucción cero.
+Los marcos nativos de macOS contienen direcciones de retorno. Sus campos de símbolo y origen
+están vacíos. Otros objetivos nativos pueden devolver una traza vacía.
+
+Utilice `trace.len()` o `trace.is_empty()` antes de indexar `trace.frames()`.
+Por ejemplo, `trace.frames()[0].ip` lee la dirección de retorno más interna en
+macOS nativo. `StackTrace.empty()` construye una traza vacía en todos los niveles.
+
+## Grupos de trabajadores bloqueantes {#blocking-worker-pools}
+
+Utilice `ThreadPool` para trabajo bloqueante con un argumento entero.
+Use una función libre o un cierre sin valores capturados. El envío comprueba
+el invocable incluso cuando llega a través de otra función. Un callback que
+capture un valor o una referencia se rechaza antes de que el trabajo entre en la cola.
+
+Un grupo local reutiliza sus trabajadores. El grupo global del proceso arranca en su primer
+envío. `submit` y `global_submit` aceptan un callback de tipo
+`fn(Int) -> Int`. Cada uno devuelve un `PoolTaskHandle`, de modo que los trabajos pueden recogerse
+en cualquier orden.
+
+```verum
+mount core.runtime.pool.ThreadPool;
+
+fn triple(x: Int) -> Int { x * 3 }
+
+fn main() {
+    let pool = ThreadPool.new(2);
+    let mut first = pool.submit(triple, 15);
+    let mut second = ThreadPool.global_submit(triple, 9);
+    assert_eq(second.join(), 27);
+    assert_eq(first.join(), 45);
+}
+```
+
+El intérprete ejecuta los trabajos enviados con `submit` y `global_submit` en el hilo llamador. En Darwin, los trabajadores nativos
+ejecutan el callback en hilos del sistema operativo. Otros objetivos nativos aún no
+proporcionan este grupo. Un recuento positivo de trabajadores selecciona el tamaño de un grupo
+local. Pasar cero o un recuento negativo selecciona cuatro trabajadores.
+
+Para un trabajo que publica su propia finalización, use `pool.dispatch(callback, arg)`
+o `ThreadPool.global_dispatch(callback, arg)`. Ambos toman un `fn(Int)` y
+devuelven `Unit`. Los callbacks del grupo público deben completarse sin suspenderse.
+En Darwin, `dispatch` retorna cuando la cola acepta el trabajo. Una cola llena
+espera por capacidad. El intérprete ejecuta un callback local durante el envío
+y encola los callbacks globales anidados para el siguiente turno del planificador. Cerrar un
+grupo local drena sus trabajos aceptados.
+
+Los trabajadores asíncronos de bases de datos y los observadores del sistema de archivos entran a través de una
+operación independiente del planificador. El intérprete encola al trabajador antes de
+ejecutar su primera instrucción y preserva sus valores locales a través de una cesión (`yield`).
+
+Descartar el grupo local une a sus trabajadores. Un identificador de finalización puede sobrevivir a ese
+grupo. Su primer `join()` devuelve el resultado del callback, y las llamadas posteriores
+devuelven cero. Descartar un identificador no recogido espera la finalización y descarta
+el resultado.
+
+## Tiempo — `runtime.time` {#time-runtime-time}
+
+`runtime.time` es una REEXPORTACIÓN LIGERA de las declaraciones canónicas y enlazadas
+en `core.intrinsics.runtime.time` — una única fuente de verdad
+para ambos niveles (disciplina `RUNTIME-DUPLICATE-TREE-1`). `Instant` /
+`Duration` y la interfaz de calendario residen en
+[`core.time`](/es/docs/stdlib/time), no aquí.
+
+```verum
+public mount core.intrinsics.runtime.time.{
+    monotonic_nanos,   // fn() -> Int — monotónico, ambos niveles
+    realtime_secs,     // fn() -> Int — segundos Unix
+    realtime_nanos,    // fn() -> Int — nanosegundos Unix
+    num_cpus,          // fn() -> Int — recuento de CPU lógicas
+    sleep_ms,          // fn(Int)
+    sleep_ns,          // fn(Int)
+};
+```
+
+Los `mount` de los consumidores preservan el destino calificado de cada reexportación.
+`core-tests/runtime/time/` comprueba `monotonic_nanos` y `num_cpus` a través de
+este shim para que alcancen sus implementaciones de tiempo de ejecución previstas.
+
+## Almacenamiento local por hilo — `runtime.tls` {#thread-local-storage-runtime-tls}
+
+`runtime.tls` es una reexportación ligera de `core.intrinsics.runtime.tls` —
+la API de ranuras sin procesar sobre un almacén DEDICADO `user_tls_slots` (códigos de operación
+0x59-0x5D; el sistema de contextos puebla ranuras altas independientes y
+no puede colisionar).
+
+```verum
+public mount core.intrinsics.runtime.tls.{
+    tls_get_base,      // fn() -> *mut Byte
+    tls_slot_get,      // fn(UInt8) -> *const Byte
+    tls_slot_set,      // fn(UInt8, *const Byte)
+    tls_slot_clear,    // fn(UInt8)
+    tls_slot_has,      // fn(UInt8) -> Bool
+    tls_frame_push,    // fn() -> *const Byte   — par equilibrado:
+    tls_frame_pop,     // fn()                  — extrae el marco SUPERIOR
+    tls_read_ptr, tls_write_ptr,      // <T> acceso sin procesar por desplazamiento
+    tls_read_i32, tls_write_i32,
+    tls_read_usize, tls_write_usize,
+};
+```
+
+Tenga en cuenta la disciplina de marcos: `tls_frame_pop()` NO toma ningún argumento — es
+una extracción equilibrada de pila, no una restauración dirigida por token.
+
+## Asignadores de pila / arena / pool — `runtime.stack_alloc` {#stack-arena-pool-allocators-runtime-stackalloc}
+
+Asignadores de latencia determinista sobre búferes fijos `[Byte; SIZE]`.
+Su uso PRINCIPAL son los perfiles `no_heap` / `embedded` (el asignador de
+`EmbeddedRuntime`). El módulo no está restringido por `cfg`; sus implementaciones
+autocontenidas también están disponibles en el tiempo de ejecución completo
+(arenas de solicitud, pools de conexiones). La superficie real de la API:
+
+```verum
+public type StackAllocator<const SIZE: Int> is { /* búfer + tope bump + marca máxima */ };
+public type StackSavepoint is { top: Int, alloc_count: Int };
+public type ArenaAllocator<const CHUNK_SIZE: Int, const MAX_CHUNKS: Int> is { /* por bloques */ };
+public type PoolAllocator<const BLOCK_SIZE: Int, const BLOCK_COUNT: Int> is { /* lista libre */ };
+// Preajustes: TinyStackAllocator (1 KiB) / Small (4) / Medium (16) / Large (64)
+
+implement<const SIZE: Int> StackAllocator<SIZE> {
+    public fn new() -> Self;
+    public fn alloc(&mut self, layout: Layout) -> Result<*mut Byte, AllocError>;
+    public fn dealloc(&mut self, ptr: *mut Byte, layout: Layout);   // solo LIFO
+    public fn save(&self) -> StackSavepoint;
+    public fn restore(&mut self, savepoint: StackSavepoint);
+    public fn capacity(&self) -> Int;
+    public fn used(&self) -> Int;
+    public fn remaining(&self) -> Int;
+    public fn watermark(&self) -> Int;
+    public fn alloc_count(&self) -> Int;
+    public fn reset(&mut self);       // conserva la marca máxima acumulada
+    public fn reset_all(&mut self);   // también borra la marca máxima
+}
+```
+
+Los tres asignadores implementan `core.mem.allocator.Alloc`. Las asignaciones de pila alinean la dirección devuelta dentro del búfer de respaldo. Una arena pasa a un bloque posterior cuando el tamaño y la alineación solicitados no caben en el actual. Un pool rastrea sus bloques libres por separado de su contenido, incluidos bloques más pequeños que una palabra máquina. Una solicitud sobredimensionada o agotada preserva las asignaciones activas. La reasignación preserva el prefijo inicializado que cabe en el nuevo tamaño.
+
+Este pool tiene espacio para un bloque. La segunda asignación informa agotamiento y el byte en el primer bloque permanece legible hasta que se libera.
+
+```verum
+mount core.runtime.stack_alloc.PoolAllocator;
+mount core.mem.allocator.{Alloc, AllocError, Layout};
+
+fn reserve_byte<A: Alloc>(store: &mut A) -> Result<*mut Byte, AllocError> {
+    store.alloc(Layout.from_size_align(1, 1))
+}
+
+fn pooled_byte() -> Bool {
+    let mut pool = PoolAllocator<4, 1>.new();
+    let byte = match reserve_byte(&mut pool) {
+        Result.Ok(ptr) => ptr,
+        Result.Err(_) => return false,
+    };
+    unsafe { *byte = 37; }
+    let full = pool.alloc_block() is Result.Err;
+    let retained = unsafe { *byte } == 37;
+    pool.free_block(byte);
+    full && retained && pool.available() == 1
+}
+```
+
+Los tipos concretos y las llamadas a través de `Alloc` funcionan en VBC compilado desde fuente y guardado. Cargar un método genérico constante a través del archivo de la biblioteca estándar aún presenta una limitación de búsqueda de métodos aparte.
+
+```verum
+public type Arena is { /* respaldado en pila */ };
+
+implement Arena {
+    public fn new(buffer: &mut [Byte]) -> Self;
+    public fn allocate(&mut self, layout: Layout) -> Result<&mut [Byte], AllocError>;
+    public fn reset(&mut self);
+    public fn bytes_used(&self) -> Int;
+}
+```
+
+Un programa con perfil `no_heap` que intente llamar a `Heap.new(v)` produce un
+**error de compilación**, no un fallo en tiempo de ejecución.
+
+## Procesos y sesiones — `core.concurrency` {#process-session-core-concurrency}
+
+Dos módulos pequeños fuera de `runtime` propiamente dicho pero estrechamente relacionados:
+
+- `core.concurrency.process` — creación de procesos hijos (`Command`,
+  `Child`, `ExitStatus`, tuberías stdin/stdout/stderr).
+- `core.concurrency.session` — utilidades de sesión de terminal (asignación
+  de PTY, propagación de señales, control de trabajos).
+
+Están documentados en **[stdlib → concurrency](/es/docs/stdlib/concurrency)**.
+
+## Véase también {#see-also}
+
+- **[architecture → execution environment](/es/docs/architecture/execution-environment)**
+  — la disposición completa θ+ y su ciclo de vida.
+- **[architecture → runtime tiers](/es/docs/architecture/runtime-tiers)**
+  — modo de ejecución, niveles de seguridad CBGR y los cinco perfiles.
+- **[stdlib → async](/es/docs/stdlib/async)** — `Future`, `Task`,
+  `nursery`, `spawn_with`, canales y flujos.
+- **[stdlib → sync](/es/docs/stdlib/sync)** — mutexes, rwlocks,
+  atómicos y barreras.
+- **[language → async & concurrency](/es/docs/language/async-concurrency)**
+  — las construcciones del lenguaje orientadas al usuario.
+- **[language → error handling](/es/docs/language/error-handling)** —
+  `throws`, `try`, `recover`, `defer`, `errdefer`.

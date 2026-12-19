@@ -1,0 +1,173 @@
+---
+sidebar_position: 2
+title: "Шаблон Elm"
+description: "Model / update / view / subscriptions у Verum з повною асинхронною інтеграцією."
+locale: "uk"
+canonicalId: "stdlib/term/concepts/elm-pattern"
+canonicalSha256: "143091d51e81f5e6"
+slug: "/uk/docs/stdlib/term/concepts/elm-pattern"
+---
+
+# Шаблон Elm у Verum {#the-elm-pattern-in-verum}
+
+TUI-фреймворк Verum побудовано навколо архітектури Elm (The Elm Architecture, TEA): чистої функції переходу стану, чистої функції подання та матеріалізованого опису ефектів, які має виконати середовище виконання. TEA — це не просто стилістичний вибір: саме завдяки їй фреймворк без додаткових зусиль забезпечує структуровану конкурентність, детерміноване тестування та безпечне скасування.
+
+```mermaid
+flowchart LR
+    subgraph Runtime
+      E["Event<br/>Клавіатура / Миша / Зміна розміру"] --> H["handle_event"]
+      H --> Msg
+      Msg --> U["update(self, msg)"]
+      U --> Cmd[Command]
+      U --> State[("Новий стан")]
+      Cmd --> Disp["dispatch<br/>Sync · Async · Tick · Batch · Sequence"]
+      Disp --> Msg
+      Sub["Subscription<br/>Interval · Stream · Signal"] --> Msg
+      State --> V[view]
+      V --> F[(Frame)]
+      F --> R["Рендеринг"]
+    end
+```
+
+## Протокол `Model` {#the-model-protocol}
+
+```verum
+public type Model is protocol {
+    type Msg;
+
+    fn init(&self) -> Command<Self.Msg> { none() }
+    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(&self, frame: &mut Frame);
+    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { None }
+    fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(&mut self) {}
+};
+```
+
+Обов'язковими є лише `update` та `view`. Інші методи мають розумні реалізації за замовчуванням.
+
+### `init` {#init}
+
+Повертає першу команду `Command`, яку буде диспетчеризовано під час запуску. Використовуйте її для завантаження збереженого стану, прогрівання кешів або реєстрації одноразового початкового тіку.
+
+### `update` {#update}
+
+Повинна бути **чистою**. Отримавши `Msg`, оновлює `self` і повертає `Command` з описом того, *що середовище виконання має зробити далі*. Не виконуйте тут операції вводу-виводу; матеріалізуйте їх як `Command.Async(future)` або `Command.Tick(duration, msg)`.
+
+### `view` {#view}
+
+Повинна бути **чистою** та **детермінованою** відносно `self`. Викликається щонайбільше один раз на кадр; жодних мутацій поза межами переданого `Frame`.
+
+### `handle_event` {#handleevent}
+
+Перетворює низькорівневу подію `Event` на високорівневе повідомлення `Msg`. Поверніть `None`, щоб проігнорувати подію. Цей метод також підходить для фільтрації подій, які вас не цікавлять — наприклад, повернення `None` для `Event.Mouse(_)`, якщо ваш застосунок підтримує лише клавіатуру.
+
+### `subscriptions` {#subscriptions}
+
+Декларативно описує джерела повідомлень, які середовище виконання має підтримувати активними для вас: таймери, потоки, обробники сигналів. Кожна повернена `Subscription` виноситься в окреме від'єднане завдання, що відстежує глобальний `CancellationToken`.
+
+### `on_quit` {#onquit}
+
+Викликається після завершення циклу подій і до відновлення стану термінала. Використовуйте цей метод для скидання стану на диск, запису підсумкового журналу тощо.
+
+## Команди — вихідні ефекти {#commands-out-going-effects}
+
+```verum
+public type Command<Msg> is
+    | Noop
+    | Perform(fn() -> Msg)                          // синхронне замикання (thunk)
+    | Async(Heap<dyn Future<Output = Msg>>)         // асинхронний future
+    | Batch(List<Command<Msg>>)                     // паралельне розгалуження
+    | Sequence(List<Command<Msg>>)                  // послідовний ланцюжок
+    | Tick(Duration, fn() -> Msg)                   // відкладене замикання
+    | Quit;                                         // вихід із середовища виконання
+```
+
+### Конструктори {#builders}
+
+| Фабрика | Приклад |
+|---|---|
+| `none()` | `none()` |
+| `perform(thunk)` | `perform(\|\| Msg.Loaded(read_file()))` |
+| `task(fut)` | `task(async { fetch(url).await })` |
+| `batch([a, b])` | запускає обидві команди паралельно |
+| `sequence([a, b])` | `a` завершується до початку `b` |
+| `tick(Duration.from_millis(500), \|\| Msg.Timeout)` | одноразовий таймер |
+| `quit()` | коректне завершення роботи |
+
+### Комбінатори {#combinators}
+
+`Command` надає DSL в аплікативному стилі:
+
+```verum
+let c = task(load_profile())
+    .and(task(load_friends()))          // паралельне розгалуження
+    .then(perform(|| Msg.Ready));       // послідовне виконання
+```
+
+`and` поглинає `Noop` і вирівнює вкладені `Batch`; `then` вирівнює вкладені `Sequence`. Обидва комбінатори зберігають семантику впорядкування.
+
+## Підписки — вхідні потоки {#subscriptions-incoming-streams}
+
+```verum
+public type Subscription<Msg> is
+    | None
+    | Interval(Duration, fn() -> Msg)
+    | Every(Duration, fn(Instant) -> Msg)
+    | Once(Duration, fn() -> Msg)
+    | StreamSub(Heap<dyn Stream<Item = Msg>>)
+    | Batch(List<Subscription<Msg>>);
+```
+
+Для тіку анімації кожні 60 мс передайте функцію зворотного виклику типу `fn() -> Msg` до `interval(Duration.from_millis(60), on_tick)`. Щоб поєднати годинник і спостерігач файлової системи, передайте власний потік спостерігача до підписки.
+
+```verum
+fn clock_and_watcher<Msg>(
+    watcher: Heap<dyn Stream<Item = Msg>>,
+    on_clock: fn(Instant) -> Msg,
+) -> Subscription<Msg> {
+    sub_batch([
+        every(Duration.from_secs(1), on_clock),
+        sub_from_stream(watcher),
+    ])
+}
+```
+
+## Модель виконання {#execution-model}
+
+Усередині `run(model)` викликає `block_on(run_async(model))`. Асинхронна версія створює `CancellationTokenSource`, необмежений MPSC-канал для `Msg`, запускає початкову команду в середовищі виконання та входить у цикл подій:
+
+```mermaid
+flowchart LR
+    R["Рендеринг"] --> D["Дренування<br/>try_recv ×N"]
+    D --> P["Опитування подій<br/>бюджет 16 мс"]
+    P --> R
+    P --> U["update при Event→Msg"]
+    U --> Disp["Диспетчеризація Cmd"]
+    Disp --> D
+```
+
+Дренування обмежене за один тік (за замовчуванням 64 повідомлення), щоб потік повідомлень не викликав голодування рендерингу. Бюджет кадру за замовчуванням становить 16 мс (≈ 60 FPS).
+
+При виході — через `Command.Quit`, `Ctrl+C` або виняток у `view` — середовище виконання:
+
+1. скасовує `CancellationToken` (усі підписки й асинхронні команди прокидаються та фіксують скасування під час наступної перевірки);
+2. викликає `model.on_quit()`;
+3. відновлює стан термінала (вихід з альтернативного екрана, вимкнення режиму raw, показ курсора);
+4. повертає `IoResult<()>` циклу стороні виклику.
+
+## Тестування `update` {#testing-update}
+
+Оскільки `update` є чистою функцією, модульне тестування надзвичайно просте:
+
+```verum
+@test
+fn increments_counter() {
+    let mut m = CounterModel { counter: 0 };
+    let cmd = m.update(Msg.Increment);
+    assert_eq(m.counter, 1);
+    assert(cmd.is_noop());
+}
+```
+
+Функцію `view` так само легко тестувати за допомогою фіктивних `Frame`/`Buffer`. Тестування за знімками (snapshot testing) порівнює отриманий `Buffer.to_lines()` зі збереженим еталонним виводом — див. [посібник із тестування](../guides/testing-tui.md).

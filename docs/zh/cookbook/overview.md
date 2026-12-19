@@ -1,0 +1,81 @@
+---
+sidebar_position: 1
+title: 实用指南
+description: 面向任务的实用配方——常见 Verum 任务的真实代码。
+slug: "/zh/docs/cookbook"
+locale: "zh"
+canonicalId: "cookbook/overview"
+canonicalSha256: "b39c5fb2afb69063"
+---
+
+# 实用指南 {#cookbook}
+
+简短而聚焦的配方，解决你在实际开发中真正会遇到的需求。每个配方都是自包含的——你可以直接将其复制到项目中作为起点。
+
+想要更完整的引导式构建项目？请参阅 **[教程](/zh/docs/tutorials)**。
+
+## 数据输入 {#getting-data-in}
+
+- **[逐行读取文件](/zh/docs/cookbook/file-io)** —— `BufReader`、异步变体以及安全写入。
+- **[将 JSON 解析为强类型记录](/zh/docs/cookbook/json)** ——
+  编译期校验的 JSON 字面量、`@derive(Deserialize)`、插值 `json#"""..."""`，以及动态 `Data` 访问。
+- **[在边界处进行校验](/zh/docs/cookbook/validation)** —— 系统边界处的精化类型；带类型的错误响应。
+- **[正则表达式](/zh/docs/cookbook/regex)** —— 编译期校验的 `rx#"..."` 字面量、捕获组与锚点匹配。
+
+## 与外部世界通信 {#talking-to-the-world}
+
+- **[HTTP 客户端](/zh/docs/cookbook/http-client)** —— 强类型响应、重试与 TLS 配置。
+- **[HTTP 服务器](/zh/docs/cookbook/http-server)** —— 带路由、基于上下文的依赖注入（DI）以及测试 Mock 的最小化强类型服务器。
+- **[TCP 套接字](/zh/docs/cookbook/tcp)** —— 回显服务器、帧定界与半关闭处理。
+- **[DNS 查询](/zh/docs/cookbook/dns)** —— A/AAAA 记录、SRV、MX 与超时设置。
+
+## 运行代码 {#running-code}
+
+- **[异步基础](/zh/docs/cookbook/async-basics)** —— `spawn`、`.await`、`select` 与取消。
+- **[通道](/zh/docs/cookbook/channels)** —— MPSC、广播以及带背压的一次性通道。
+- **[生成器](/zh/docs/cookbook/generators)** —— 同步 `fn*` 与异步 `async fn*` 迭代器。
+- **[使用 `nursery` 的结构化并发](/zh/docs/cookbook/nursery)** ——
+  并行抓取、有界并行与取消语义。
+- **[弹性容错](/zh/docs/cookbook/resilience)** —— 重试、熔断器与监督策略。
+- **[调度器](/zh/docs/cookbook/scheduler)** —— 定时区间、类 Cron 触发器与优先级队列。
+
+## 集合与状态 {#collections-state}
+
+- **[集合习惯用法](/zh/docs/cookbook/collections)** —— 分组、计数、排序与 `Map.entry` 模式。
+- **[内部可变性](/zh/docs/cookbook/interior-mutability)** ——
+  `Cell` / `RefCell` / `OnceCell` / `LazyCell` 决策树。
+- **[跨任务共享状态](/zh/docs/cookbook/shared-state)** ——
+  `Shared<Mutex<T>>`、避免死锁以及原子类型替代方案。
+- **[共享所有权](/zh/docs/cookbook/shared-ownership)** —— `Shared<T>` 语义与使用 `Weak<T>` 打破循环引用。
+
+## 能够证明性质的类型 {#types-that-prove-things}
+
+- **[精化模式](/zh/docs/cookbook/refinements)** —— 正数 / 非零 / 范围约束、长度索引集合、模式校验文本与跨参数精化。
+- **[形状安全的张量](/zh/docs/cookbook/shape-safe)** ——
+  带编译期矩阵乘法 / 卷积形状检查的 `Tensor<T, Shape>`。
+- **[`calc` 证明](/zh/docs/cookbook/calc-proofs)** —— 函数体内的等式推理。
+- **[添加 `@verify(formal)`](/zh/docs/cookbook/adding-verification)** ——
+  将运行时检查提升为 SMT 证明的不变量。
+- **[反射谓词](/zh/docs/cookbook/logic-functions)** —— 健全地扩展求解器的词汇表。
+- **[调试 SMT 失败](/zh/docs/cookbook/smt-debug)** —— 反例诊断、超时与策略升级。
+
+## 内存 {#memory}
+
+- **[引用实践](/zh/docs/cookbook/references)** —— 何时使用 `&T`、`&checked T` 与 `&unsafe T`。
+- **[内存池（Arena）](/zh/docs/cookbook/arenas)** —— `GenerationalArena<T>`、批量释放与解析器树。
+
+## 元编程 {#metaprogramming}
+
+- **[编写 `@derive(...)`](/zh/docs/cookbook/write-a-derive)** ——
+  `@derive(DisplayAll)` 的完整演练。（文中展示的 `verum expand-macros` 步骤尚未实现——但该演练对派生宏生成内容的说明依然准确。）
+
+## 系统编程 {#systems}
+
+- **[CLI 工具](/zh/docs/cookbook/cli-tool)** —— 参数解析、子命令、配置文件、彩色错误与退出码。
+- **[使用 Elm 循环构建 TUI](/zh/docs/cookbook/tui)** —— 7 层终端框架、场景与事件处理。
+- **[FFI](/zh/docs/cookbook/ffi)** —— 调用 C 语言库、边界契约与所有权转移。
+
+## 另请参阅 {#see-also}
+
+- **[教程](/zh/docs/tutorials)** —— 更长篇的端到端实战项目，涵盖短链接服务、解析器组合子、经验证的数据结构、ETL 流水线与 MNIST 分类器。
+- **[指南](/zh/docs/guides/best-practices)** —— 常见问题、性能、安全性与故障排查。

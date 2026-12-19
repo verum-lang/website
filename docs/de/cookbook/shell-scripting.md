@@ -1,0 +1,366 @@
+---
+title: Shell-Scripting
+description: Produktionsreife Shell-Skripte mit typsicherem Escaping, strukturierter Nebenläufigkeit, typisierten Befehls-DSLs und Verifikation.
+locale: "de"
+canonicalId: "cookbook/shell-scripting"
+canonicalSha256: "3549bc84aaf56024"
+slug: "/de/docs/cookbook/shell-scripting"
+---
+
+# Shell-Scripting {#shell-scripting}
+
+Verums Shell-Scripting-Framework (`core/shell/`) ersetzt Ad-hoc-Skripte in
+`bash` oder im Stil von `zx` durch eine vollständig typisierte,
+verifizierbare Laufzeitumgebung, die vom Einmal-Einzeiler bis zum langlebigen
+Daemon skaliert. Alles Folgende setzt einen einzigen Import voraus:
+
+```verum
+mount core.shell.*;
+```
+
+Dadurch gelangen der Executor (`run`, `sh`, `Executor`), Hilfsfunktionen für
+strukturierte Nebenläufigkeit (`background`, `parallel`, `nursery`),
+Streaming (`stream_lines`), typisierte Befehls-DSLs (`git`, `docker`,
+`kubectl`), eingebaute Funktionen (`cp`, `which`, `mkdir_p`), interaktive
+Eingabeaufforderungen (`input`, `confirm`, `password`), Fortschrittsanzeigen
+(`Progress`, `Spinner`) und die mit Verfeinerungstypen versehenen
+Konfigurationshelfer in den Gültigkeitsbereich.
+
+Die vollständige API-Referenz finden Sie unter
+[stdlib → shell](../stdlib/shell.md).
+
+## Tagged-Literal-Dispatch mit Auto-Escape {#tagged-literal-dispatch-with-auto-escape}
+
+Das grundlegende Primitiv ist das Tagged Literal `sh#"..."`. Jedes `${expr}`
+innerhalb des Literals wird automatisch durch das `ShellEscape`-Protokoll
+geleitet, sodass Benutzerdaten nicht aus ihrer gequoteten Form ausbrechen
+können:
+
+`sh#"..."` erstellt einen `ShellCommand`-Wert — automatisch escaped, aber
+noch nicht ausgeführt. Die Ausführung ist ein separater, expliziter Schritt
+(`.run()` oder `.run_check()`, beide `async`), genau wie in jedem Beispiel
+unten:
+
+```verum
+async fn greet(user_input: &Text) -> Result<(), ShellError> using [ShellContext] {
+    sh#"echo ${user_input}".run_check().await?;     // sicher — selbst wenn user_input "'; rm -rf /" ist
+    Result.Ok(())
+}
+```
+
+Wenn Sie wirklich unescapten Shell-Text einfügen wollen (selten, gefährlich),
+verwenden Sie `$unsafe{...}` innerhalb eines `unsafe`-Blocks:
+
+```verum
+async fn tail_service_errors() -> Result<(), ShellError> using [ShellContext] {
+    let raw_pipeline: Text = "grep error | head -10".into();
+    unsafe {
+        sh#"journalctl -u myservice | $unsafe{raw_pipeline}".run_check().await?;
+    }
+    Result.Ok(())
+}
+```
+
+## Schnelle Rezepte {#quick-recipes}
+
+### Befehl ausführen und Ausgabe erfassen {#run-a-command-and-capture-output}
+
+```verum
+async fn show_current_commit() -> Result<(), ShellError> using [ShellContext] {
+    let result = sh#"git rev-parse --short HEAD".run_check().await?;
+    let hash: Text = result.text();      // stdout, getrimmt
+    println(&f"current commit: {hash}");
+    Result.Ok(())
+}
+```
+
+### Durch mehrere Befehle pipen {#pipe-through-several-commands}
+
+`Text` hat keine `parse`-Methode — die Konvertierung ist ein
+`from_str`-Protokoll, das **auf dem Zieltyp** aufgerufen wird, nicht auf der
+Quellzeichenkette verkettet:
+
+```verum
+async fn feature_commit_count() -> Result<Int, ShellError> using [ShellContext] {
+    let result = sh#"git log --oneline | grep feat: | wc -l".run_check().await?;
+    let count: Int = Int.from_str(&result.text()).map_err(|e| ShellError.ParseError {
+        command: "git log --oneline | grep feat: | wc -l".to_text(),
+        format:  "int".to_text(),
+        cause:   e.message,
+    })?;
+    Result.Ok(count)
+}
+```
+
+### JSON-Ausgabe in einen typisierten Wert parsen {#parse-json-output-into-a-typed-value}
+
+Es gibt keine allgemeine Funktion „JSON-Text als Typ `T` parsen“. Das
+einzige Protokoll für typisiertes JSON-zu-Wert in der Standardbibliothek
+(`JsonDeserialize<T>`) gehört zu Wefts HTTP-Request-Body-Extractor — es ist
+an `Content-Type`-Prüfungen und HTTP-Statuscodes gekoppelt und steht nicht
+für beliebigen Text zur Verfügung. Allgemein verfügbar ist
+`core.encoding.json.parse`, das einen untypisierten `JsonValue`-Baum
+zurückgibt, den Sie von Hand durchlaufen:
+
+```verum
+mount core.encoding.json.{parse, JsonValue, JsonError};
+
+type Pod is { name: Text, ready: Bool }
+
+async fn pod_count() -> Result<Int, ShellError> using [ShellContext] {
+    let result = sh#"kubectl get pods -o json".run_check().await?;
+    let value  = parse(&result.text()).map_err(|e| ShellError.ParseError {
+        command: "kubectl get pods -o json".to_text(),
+        format:  "json".to_text(),
+        cause:   f"{e}",
+    })?;
+    let count = match &value {
+        JsonValue.JsonObject(fields) => match fields.get(&"items".to_text()) {
+            Maybe.Some(JsonValue.JsonArray(items)) => items.len(),
+            _ => 0,
+        },
+        _ => 0,
+    };
+    Result.Ok(count)
+}
+```
+
+Wenn Ihr Programm vollständige `Pod`-Records statt einer Anzahl benötigt,
+erweitern Sie den obigen `match`-Zweig Feld für Feld (`JsonValue.JsonString`
+für `name`, `JsonValue.JsonBool` für `ready`); es gibt heute außerhalb des
+Weft-Handler-Pfads kein Derive, das dies für Sie übernimmt.
+
+### Befehle parallel ausführen {#run-commands-in-parallel}
+
+```verum
+async fn ci() using [ShellContext] {
+    nursery(on_error: fail_fast) {
+        spawn sh#"cargo test".run_check();
+        spawn sh#"cargo clippy -- -D warnings".run_check();
+        spawn sh#"verum check core/".run_check();
+    };
+}
+```
+
+### Langlaufende Ausgabe streamen {#stream-long-running-output}
+
+```verum
+async fn tail_logs() using [ShellContext] {
+    for await line in stream_lines("journalctl -u myservice -f") {
+        let line = line?;
+        if line.contains("FATAL") { alert(&line).await; }
+    }
+}
+```
+
+Für sehr schnelle Produzenten verwenden Sie die begrenzte Variante mit
+expliziter Überlaufrichtlinie:
+
+```verum
+let mut stream = stream_lines_bounded(
+    &"vmstat 1".into(),
+    StreamConfig.lossy(buffer: 16),
+).await?;
+stream.for_each(|line| {
+    update_metrics(line);
+    true
+}).await;
+```
+
+### Abbruch mit Schonfrist {#cancellation-with-grace-period}
+
+```verum
+let token = CancellationToken.with_timeout(d#"30s");
+match sh_with_cancel(&"./long-task.sh".into(), &token, d#"5s").await {
+    Ok(r)  => println(&r.text()),
+    Err(ShellError.Cancelled { reason, .. }) => println(&f"stopped: {reason}"),
+    Err(e) => die(&f"{e}", 1),
+}
+```
+
+Der Executor sendet zuerst `SIGTERM`, wartet bis zu `5s` auf ein sauberes
+Beenden und eskaliert dann zu `SIGKILL` — entsprechend den gängigen
+Unix-Shutdown-Konventionen.
+
+### Retry mit exponentiellem Backoff {#retry-with-exponential-backoff}
+
+```verum
+let exec = Executor.new()
+    .with_retry(RetryPolicy.simple(5))
+    .with_timeout(d#"30s");
+let result = exec.run_idempotent(&"./flaky-deploy.sh".into(), []).await?;
+```
+
+## Typisierte Befehls-DSLs {#typed-command-dsls}
+
+Für häufig aufgerufene Werkzeuge bevorzugen Sie die algebraischen
+Befehlstypen gegenüber freiem `sh#`. Jede DSL bietet Argument-Atome mit
+Verfeinerungstypen und eine `render()`-Methode.
+
+### Git {#git}
+
+```verum
+let url = GitUrl.parse("https://github.com/user/repo.git".into())?;
+git(GitCmd.Clone {
+    url, dest: Some(PathBuf.from("/tmp/work")),
+    depth: Some(1), branch: Some(GitBranch.parse("main".into())?),
+    recurse_submodules: false,
+}).await?;
+```
+
+Ungültige URLs und Refspecs werden bereits bei der Konstruktion abgewiesen:
+
+```verum
+GitUrl.parse("'; rm -rf /".into())?;     // Err — Verfeinerung verletzt
+```
+
+### Docker {#docker}
+
+```verum
+let image = DockerImage.parse("myorg/api:1.2.3".into())?;
+docker(DockerCmd.Run {
+    image, cmd: ["serve".into()],
+    env: [("PORT".into(), "8080".into())],
+    volumes: [VolumeMount.rw(PathBuf.from("/data"), PathBuf.from("/app/data"))],
+    ports: [PortMapping.tcp(8080, 8080)],
+    rm: true, detach: true, name: Some("api".into()),
+}).await?;
+```
+
+### Kubectl {#kubectl}
+
+Die kubectl-DSL ist über die Ressourcenart parametrisiert, sodass
+semantisch inkohärente Aufrufe nicht typprüfen:
+
+```verum
+let cmd: KubectlCmd<Pod> = KubectlCmd.Logs {
+    pod: KubeName.parse("api-7d9f-xyz".into())?,
+    namespace: Some(KubeNamespace.parse("default".into())?),
+    container: None, follow: true, tail: Some(100), since: None,
+};
+kubectl(cmd).await?;
+
+// KubectlCmd<ConfigMap> unterstützt .Logs NICHT — wäre ein Typfehler.
+```
+
+## Eingebaute Funktionen (ohne Spawning) {#built-ins-no-spawning}
+
+Reine Verum-Implementierungen gängiger Dateioperationen. Schneller als pro
+Aufruf `cp`/`rm`/`which` zu spawnen und über Plattformen hinweg identisch
+portabel:
+
+```verum
+mkdir_p(&PathBuf.from("/tmp/out").as_path())?;
+write_str(&PathBuf.from("/tmp/out/data.json").as_path(), &payload)?;
+let exists = command_exists(&"git");
+let path   = which(&"git");
+```
+
+## Konfigurationen mit Verfeinerungstypen {#refinement-typed-configurations}
+
+`core/shell/verify.vr` stellt wiederverwendbare Verfeinerungsatome bereit.
+Konstruktoren liefern bei ungültiger Eingabe `Err`. `NonEmpty.from_list`
+akzeptiert eine besessene Liste und meldet `ShellError.SpawnFailed` für eine
+leere Eingabe. Bei nicht-leerer Eingabe leiht `first()` das erste Element
+aus und `into_list()` gibt die Elemente in ihrer ursprünglichen Reihenfolge
+zurück.
+
+```verum
+let services: List<Text> = ["api", "worker"];
+let targets = NonEmpty.from_list(services)?;
+let first = targets.first();
+assert_eq(*first, "api");
+let ordered = targets.into_list();
+assert_eq(ordered[1], "worker");
+```
+
+`DeployConfig.parse` prüft außerdem Dienstnamen, Version, Namespace,
+Manifest-Dateiendung und Timeout.
+
+## Interaktive Eingabeaufforderungen {#interactive-prompts}
+
+```verum
+let name = input_required(&"Project name: ".into());
+let template = select(&"Template:".into(), &[
+    ("CLI App".into(), "cli"),
+    ("Web Service".into(), "web"),
+]);
+if !confirm(&f"Create {name} ({template})?") { exit(0); }
+let token = password(&"GitHub token: ".into());
+```
+
+## Fortschrittsanzeigen {#progress-indicators}
+
+```verum
+async fn build_and_release() -> Result<(), ShellError> using [ShellContext] {
+    let mut progress = Progress.new("Building".into(), 3);
+    sh#"cargo build --release".run_check().await?;        progress.advance();
+    sh#"docker build -t app:latest .".run_check().await?; progress.advance();
+    sh#"docker push app:latest".run_check().await?;       progress.advance();
+    progress.done("✓ released".into());
+    Result.Ok(())
+}
+```
+
+Starten Sie den Spinner aus einem Task auf der aktiven Laufzeitumgebung.
+Ein Download kann das zurückgegebene Handle bis zu seinem
+Abschlussereignis behalten. Geben Sie das Stop-Future an den Scheduler
+zurück, um die endgültige Byte-Anzahl auszugeben, nachdem die Animation
+gestoppt wurde. Das Verwerfen des Handles bricht die Animation ab und
+löscht die Zeile.
+
+```verum
+mount core.shell.progress.{Spinner, SpinnerStop};
+
+fn download_started() -> Spinner {
+    Spinner.start("Downloading")
+}
+
+fn download_finished(spinner: Spinner, bytes: Int) -> SpinnerStop {
+    spinner.stop(f"Received {bytes} bytes")
+}
+```
+
+## Berechtigungen (Frontmatter) {#permissions-frontmatter}
+
+Fügen Sie am Anfang jeder `.vr`-Skriptdatei eine explizite Allow-List
+hinzu. Das Berechtigungs-Gate zur Laufzeit verweigert alles, was nicht
+deklariert ist:
+
+```verum
+#!/usr/bin/env verum
+// !@permission(run: ["git", "kubectl"])
+// !@permission(fs_read: ["/etc/kube/*"])
+// !@permission(net: ["api.github.com:443"])
+
+mount core.shell.*;
+
+async fn main() -> Result<(), ShellError> using [ShellContext] {
+    let ctx = bootstrap_from_file(&PathBuf.from("script.vr").as_path())?;
+    provide ShellContext = ctx;
+    sh#"git status".run_check().await?;     // OK — `git` ist erlaubt
+    sh#"curl ...".run_check().await?;       // PermissionDenied zur Laufzeit
+    Result.Ok(())
+}
+```
+
+## Testbarkeit — Mock-Kontext {#testability-mock-context}
+
+Testen Sie Skripte in Unit-Tests, ohne echte Prozesse zu spawnen:
+
+```verum
+@test
+async fn deploy_runs_kubectl_in_order() {
+    provide ShellContext = ShellContext.mock([
+        MockResponse.success("kubectl apply".into(), "created".into()),
+        MockResponse.success("kubectl rollout".into(), "rolled out".into()),
+    ]);
+    deploy_v2(&config).await?;
+}
+```
+
+## Siehe auch {#see-also}
+
+- [stdlib → shell](../stdlib/shell.md) — vollständige API-Referenz
+- [`core/shell/`](https://github.com/verum-lang/verum/tree/main/core/shell) — Implementierung
+- [`vcs/specs/L2-standard/shell/`](https://github.com/verum-lang/verum/tree/main/vcs/specs/L2-standard/shell) — Abdeckung der Typprüfung

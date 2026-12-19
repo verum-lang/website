@@ -1,0 +1,317 @@
+---
+title: "シェルスクリプト"
+description: "型安全なエスケープ、構造化並行性、型付きコマンド DSL、および検証を備えたプロダクション品質のシェルスクリプト。"
+locale: "ja"
+canonicalId: "cookbook/shell-scripting"
+canonicalSha256: "3549bc84aaf56024"
+slug: "/ja/docs/cookbook/shell-scripting"
+---
+
+# シェルスクリプト {#shell-scripting}
+
+Verum のシェルスクリプトフレームワーク（`core/shell/`）は、その場しのぎの `bash` や `zx` 風スクリプトを、単発のワンライナーから長時間稼働するデーモンまで対応できる完全に型付け・検証可能なランタイムへと置き換えます。以下はすべて次の単一インポートを前提としています。
+
+```verum
+mount core.shell.*;
+```
+
+これにより、エグゼキュータ（`run`、`sh`、`Executor`）、構造化並行性ヘルパー（`background`、`parallel`、`nursery`）、ストリーミング（`stream_lines`）、型付きコマンド DSL（`git`、`docker`、`kubectl`）、組み込み関数（`cp`、`which`、`mkdir_p`）、対話プロンプト（`input`、`confirm`、`password`）、進捗インジケータ（`Progress`、`Spinner`）、および篩型付き設定ヘルパーがスコープに導入されます。
+
+完全な API リファレンスについては [stdlib → shell](../stdlib/shell.md) を参照してください。
+
+## 自動エスケープ付きタグ付きリテラルによるディスパッチ {#tagged-literal-dispatch-with-auto-escape}
+
+基本プリミティブは `sh#"..."` タグ付きリテラルです。リテラル内のすべての `${expr}` は自動的に `ShellEscape` プロトコルを通過するため、ユーザーデータがクォートされた形式から抜け出すことはできません。
+
+`sh#"..."` は自動エスケープ済みの `ShellCommand` 値を構築しますが、この時点ではまだ実行されません。実行は後続のすべての例と同様に、明示的な別ステップ（`.run()` または `.run_check()`、いずれも `async`）として行います。
+
+```verum
+async fn greet(user_input: &Text) -> Result<(), ShellError> using [ShellContext] {
+    sh#"echo ${user_input}".run_check().await?;     // user_input が "'; rm -rf /" であっても安全
+    Result.Ok(())
+}
+```
+
+エスケープされていない生のシェルテキストを本当に埋め込みたい場合（稀で危険なケース）は、`unsafe` ブロック内で `$unsafe{...}` を使用します。
+
+```verum
+async fn tail_service_errors() -> Result<(), ShellError> using [ShellContext] {
+    let raw_pipeline: Text = "grep error | head -10".into();
+    unsafe {
+        sh#"journalctl -u myservice | $unsafe{raw_pipeline}".run_check().await?;
+    }
+    Result.Ok(())
+}
+```
+
+## クイックレシピ {#quick-recipes}
+
+### コマンドを実行して出力を取得する {#run-a-command-and-capture-output}
+
+```verum
+async fn show_current_commit() -> Result<(), ShellError> using [ShellContext] {
+    let result = sh#"git rev-parse --short HEAD".run_check().await?;
+    let hash: Text = result.text();      // stdout（前後の空白を除去済み）
+    println(&f"current commit: {hash}");
+    Result.Ok(())
+}
+```
+
+### 複数のコマンドをパイプでつなぐ {#pipe-through-several-commands}
+
+`Text` には `parse` メソッドがありません。変換は元の文字列からメソッドチェーンするのではなく、**変換先の型に対して** `from_str` プロトコルを呼び出して行います。
+
+```verum
+async fn feature_commit_count() -> Result<Int, ShellError> using [ShellContext] {
+    let result = sh#"git log --oneline | grep feat: | wc -l".run_check().await?;
+    let count: Int = Int.from_str(&result.text()).map_err(|e| ShellError.ParseError {
+        command: "git log --oneline | grep feat: | wc -l".to_text(),
+        format:  "int".to_text(),
+        cause:   e.message,
+    })?;
+    Result.Ok(count)
+}
+```
+
+### JSON 出力を型付きの値へパースする {#parse-json-output-into-a-typed-value}
+
+汎用の「JSON テキストを型 `T` としてパースする」機能は存在しません。標準ライブラリにある型付き JSON から値へのプロトコル（`JsonDeserialize<T>`）は Weft の HTTP リクエストボディ抽出器に属するものであり、`Content-Type` チェックや HTTP ステータスコードと結び付いているため、任意のテキストには使用できません。汎用的に利用できるのは `core.encoding.json.parse` であり、これは手作業で走査する型なし `JsonValue` ツリーを返します。
+
+```verum
+mount core.encoding.json.{parse, JsonValue, JsonError};
+
+type Pod is { name: Text, ready: Bool }
+
+async fn pod_count() -> Result<Int, ShellError> using [ShellContext] {
+    let result = sh#"kubectl get pods -o json".run_check().await?;
+    let value  = parse(&result.text()).map_err(|e| ShellError.ParseError {
+        command: "kubectl get pods -o json".to_text(),
+        format:  "json".to_text(),
+        cause:   f"{e}",
+    })?;
+    let count = match &value {
+        JsonValue.JsonObject(fields) => match fields.get(&"items".to_text()) {
+            Maybe.Some(JsonValue.JsonArray(items)) => items.len(),
+            _ => 0,
+        },
+        _ => 0,
+    };
+    Result.Ok(count)
+}
+```
+
+カウントだけでなく完全な `Pod` レコードが必要な場合は、上記の `match` アームをフィールドごとに拡張してください（`name` には `JsonValue.JsonString`、`ready` には `JsonValue.JsonBool`）。現時点では、Weft ハンドラ経路以外でこれを自動生成する derive はありません。
+
+### コマンドを並列実行する {#run-commands-in-parallel}
+
+```verum
+async fn ci() using [ShellContext] {
+    nursery(on_error: fail_fast) {
+        spawn sh#"cargo test".run_check();
+        spawn sh#"cargo clippy -- -D warnings".run_check();
+        spawn sh#"verum check core/".run_check();
+    };
+}
+```
+
+### 長時間実行される出力をストリーミングする {#stream-long-running-output}
+
+```verum
+async fn tail_logs() using [ShellContext] {
+    for await line in stream_lines("journalctl -u myservice -f") {
+        let line = line?;
+        if line.contains("FATAL") { alert(&line).await; }
+    }
+}
+```
+
+非常に高速なプロデューサに対しては、明示的なオーバーフローポリシーを指定できる有界バリアントを使用します。
+
+```verum
+let mut stream = stream_lines_bounded(
+    &"vmstat 1".into(),
+    StreamConfig.lossy(buffer: 16),
+).await?;
+stream.for_each(|line| {
+    update_metrics(line);
+    true
+}).await;
+```
+
+### 猶予期間付きキャンセル {#cancellation-with-grace-period}
+
+```verum
+let token = CancellationToken.with_timeout(d#"30s");
+match sh_with_cancel(&"./long-task.sh".into(), &token, d#"5s").await {
+    Ok(r)  => println(&r.text()),
+    Err(ShellError.Cancelled { reason, .. }) => println(&f"stopped: {reason}"),
+    Err(e) => die(&f"{e}", 1),
+}
+```
+
+エグゼキュータは最初に `SIGTERM` を送信し、優雅な終了を最大 `5s` 待機したあと、`SIGKILL` にエスカレーションします。これは標準的な Unix のシャットダウン規約に従った動作です。
+
+### 指数バックオフ付きリトライ {#retry-with-exponential-backoff}
+
+```verum
+let exec = Executor.new()
+    .with_retry(RetryPolicy.simple(5))
+    .with_timeout(d#"30s");
+let result = exec.run_idempotent(&"./flaky-deploy.sh".into(), []).await?;
+```
+
+## 型付きコマンド DSL {#typed-command-dsls}
+
+頻繁に呼び出すツールには、自由形式の `sh#` よりも代数的コマンド型を優先して使用してください。各 DSL は篩型付きの引数アトムと `render()` メソッドを提供します。
+
+### Git {#git}
+
+```verum
+let url = GitUrl.parse("https://github.com/user/repo.git".into())?;
+git(GitCmd.Clone {
+    url, dest: Some(PathBuf.from("/tmp/work")),
+    depth: Some(1), branch: Some(GitBranch.parse("main".into())?),
+    recurse_submodules: false,
+}).await?;
+```
+
+不正な URL や refspec は構築時点で拒否されます。
+
+```verum
+GitUrl.parse("'; rm -rf /".into())?;     // Err — 篩に違反
+```
+
+### Docker {#docker}
+
+```verum
+let image = DockerImage.parse("myorg/api:1.2.3".into())?;
+docker(DockerCmd.Run {
+    image, cmd: ["serve".into()],
+    env: [("PORT".into(), "8080".into())],
+    volumes: [VolumeMount.rw(PathBuf.from("/data"), PathBuf.from("/app/data"))],
+    ports: [PortMapping.tcp(8080, 8080)],
+    rm: true, detach: true, name: Some("api".into()),
+}).await?;
+```
+
+### Kubectl {#kubectl}
+
+kubectl DSL はリソース種別でパラメータ化されているため、意味的に整合しない呼び出しは型チェックを通りません。
+
+```verum
+let cmd: KubectlCmd<Pod> = KubectlCmd.Logs {
+    pod: KubeName.parse("api-7d9f-xyz".into())?,
+    namespace: Some(KubeNamespace.parse("default".into())?),
+    container: None, follow: true, tail: Some(100), since: None,
+};
+kubectl(cmd).await?;
+
+// KubectlCmd<ConfigMap> は .Logs をサポートしていないため、型エラーになります。
+```
+
+## 組み込み関数（プロセス生成なし） {#built-ins-no-spawning}
+
+一般的なファイル操作を純粋な Verum で実装したものです。呼び出しごとに `cp`/`rm`/`which` を起動するより高速であり、プラットフォーム間でも同じように移植性があります。
+
+```verum
+mkdir_p(&PathBuf.from("/tmp/out").as_path())?;
+write_str(&PathBuf.from("/tmp/out/data.json").as_path(), &payload)?;
+let exists = command_exists(&"git");
+let path   = which(&"git");
+```
+
+## 篩型付きの設定 {#refinement-typed-configurations}
+
+`core/shell/verify.vr` は再利用可能な篩アトムを提供します。不正な入力に対してコンストラクタは `Err` を返します。`NonEmpty.from_list` は所有されたリストを受け取り、空の入力に対しては `ShellError.SpawnFailed` を報告します。空でない入力に対しては、`first()` が先頭要素を借用し、`into_list()` が元の順序のまま要素リストを返します。
+
+```verum
+let services: List<Text> = ["api", "worker"];
+let targets = NonEmpty.from_list(services)?;
+let first = targets.first();
+assert_eq(*first, "api");
+let ordered = targets.into_list();
+assert_eq(ordered[1], "worker");
+```
+
+`DeployConfig.parse` はさらにサービス名、バージョン、名前空間、マニフェスト拡張子、およびタイムアウトも検証します。
+
+## 対話プロンプト {#interactive-prompts}
+
+```verum
+let name = input_required(&"Project name: ".into());
+let template = select(&"Template:".into(), &[
+    ("CLI App".into(), "cli"),
+    ("Web Service".into(), "web"),
+]);
+if !confirm(&f"Create {name} ({template})?") { exit(0); }
+let token = password(&"GitHub token: ".into());
+```
+
+## 進捗インジケータ {#progress-indicators}
+
+```verum
+async fn build_and_release() -> Result<(), ShellError> using [ShellContext] {
+    let mut progress = Progress.new("Building".into(), 3);
+    sh#"cargo build --release".run_check().await?;        progress.advance();
+    sh#"docker build -t app:latest .".run_check().await?; progress.advance();
+    sh#"docker push app:latest".run_check().await?;       progress.advance();
+    progress.done("✓ released".into());
+    Result.Ok(())
+}
+```
+
+アクティブなランタイム上のタスクからスピナーを開始します。ダウンロード処理では完了イベントまで返されたハンドルを保持できます。アニメーション停止後に最終的なバイト数を出力するには、停止用の future をスケジューラに返します。ハンドルをドロップするとアニメーションがキャンセルされ、行がクリアされます。
+
+```verum
+mount core.shell.progress.{Spinner, SpinnerStop};
+
+fn download_started() -> Spinner {
+    Spinner.start("Downloading")
+}
+
+fn download_finished(spinner: Spinner, bytes: Int) -> SpinnerStop {
+    spinner.stop(f"Received {bytes} bytes")
+}
+```
+
+## パーミッション（フロントマター） {#permissions-frontmatter}
+
+任意の `.vr` スクリプトの先頭に明示的な許可リストを追加します。ランタイムのパーミッションゲートは、宣言されていないあらゆる操作を拒否します。
+
+```verum
+#!/usr/bin/env verum
+// !@permission(run: ["git", "kubectl"])
+// !@permission(fs_read: ["/etc/kube/*"])
+// !@permission(net: ["api.github.com:443"])
+
+mount core.shell.*;
+
+async fn main() -> Result<(), ShellError> using [ShellContext] {
+    let ctx = bootstrap_from_file(&PathBuf.from("script.vr").as_path())?;
+    provide ShellContext = ctx;
+    sh#"git status".run_check().await?;     // OK — `git` は許可リストに含まれている
+    sh#"curl ...".run_check().await?;       // 実行時に PermissionDenied になる
+    Result.Ok(())
+}
+```
+
+## テスタビリティ — モックコンテキスト {#testability-mock-context}
+
+実際のプロセスを起動せずにスクリプトを単体テストできます。
+
+```verum
+@test
+async fn deploy_runs_kubectl_in_order() {
+    provide ShellContext = ShellContext.mock([
+        MockResponse.success("kubectl apply".into(), "created".into()),
+        MockResponse.success("kubectl rollout".into(), "rolled out".into()),
+    ]);
+    deploy_v2(&config).await?;
+}
+```
+
+## 関連項目 {#see-also}
+
+- [stdlib → shell](../stdlib/shell.md) — 完全な API リファレンス
+- [`core/shell/`](https://github.com/verum-lang/verum/tree/main/core/shell) — 実装
+- [`vcs/specs/L2-standard/shell/`](https://github.com/verum-lang/verum/tree/main/vcs/specs/L2-standard/shell) — 型チェックのカバレッジ

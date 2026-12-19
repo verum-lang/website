@@ -1,0 +1,301 @@
+---
+sidebar_position: 4
+title: LSP
+description: Language Server Protocol 3.17 — 診断、補完、ホバー、篩型の反例、CBGR ヒント。
+locale: "ja"
+canonicalId: "tooling/lsp"
+canonicalSha256: "83117b40840960ca"
+slug: "/ja/docs/tooling/lsp"
+---
+
+# 言語サーバー {#language-server}
+
+`verum lsp` は標準入出力上で **Language Server Protocol 3.17** サーバーを実行します。すべての主要なエディタから接続でき、サーバーはインデクシング基盤を [Studio](/ja/docs/tooling/studio) および REPL と共有しています。
+
+## 機能 {#features}
+
+### 診断 {#diagnostics}
+
+開かれているドキュメントは、キャプチャされたプロジェクトソース世代に対してパースおよび型チェックが行われます。本サービスは、モジュール候補の解決、エクスポート可視性、インポート解決、および宣言の準備をコンパイラと共有しています。そのため、プロジェクトの型、関数、エイリアス、再エクスポートは、同一のソースレジストリから診断、インポート済み名前の補完、ホバー、および定義ジャンプへ供給されます。
+
+`#!` で始まるソースファイル（UTF-8 BOM を持つファイルを含む）はスクリプトとして解析されます。それらのトップレベル文にはコンパイラのスクリプトスコープが使用され、診断情報には元のソース位置が保持されます。スクリプトヘッダを持たないファイルはデフォルトでモジュール構文を使用します。クライアントはエントリを `languageId: "verum-script"` として明示的に開くことでトップレベル文を許可したり、`"verum"` としてソース宣言を保持したりできます。このモードはそのドキュメントに属し、プロジェクトリビジョンに関与し、インクリメンタル編集後も維持されます。ただし、インポートされたファイルでのスクリプト構文は許可されません。モードを変更するには、対応する言語 ID でドキュメントを閉じて開き直してください。Studio はこの共通ポリシーを実行オプションとして公開しています。
+
+`Verum.toml` または `verum.toml` マニフェストは cog 名とローカルパス依存関係を提供し、`src/` ディレクトリが存在する場合はそこをソースルートとして選択します。マニフェストがない場合、ワークスペースディレクトリがそのままソースルートになります。開かれているバッファはキャプチャされたディスク内容より優先されます。有効な依存関係の内容が変更されると、ドキュメントバージョンが変わっていないコンシューマも含め、開かれているコンシューマが再チェックされます。変更されていない保存済みソースを開閉した場合は、他のドキュメントの解析結果が再利用されます。ソースレイアウト内で編集された依存関係を閉じるとディスク上の内容が復元され、内容が異なる場合はコンシューマが無効化されます。一度も保存されていないファイルを閉じると、その宣言が世代から削除されます。再利用は、失敗したルックアップやエイリアスを含め、チェッカーが実際に読み取ったモジュールデータに基づいています。無関係な編集では、完了したチェックを保持したままプロジェクト世代レシートを進めることができます。再エクスポート、観測された宣言の変更、および新たに解決可能になったインポートは、その再利用を無効化します。カタログスキャンは保守的にカタログ全体に依存します。ファイルウォッチャ通知および解析リクエストも、ディスク上のソースやマニフェストの変更を検出します。
+
+プロジェクト内かつ設定されたソースルート外にある開かれたエントリも解析に参加します。それらのプロジェクト相対モジュール所有権と正確なバッファバイト列が同じソース世代に入るため、サービスがそれらを先に保存したり追加ディレクトリを検索したりする必要はありません。これらのエントリは開かれている間のみ参加します。インポート、型、ナビゲーションには通常のプロジェクトソースと同じレジストリが使用されます。同じモジュールを主張する 2 つのソースファイルは曖昧（ambiguous）として拒否され、一方のファイルが他方を上書きすることはありません。明示的なスクリプトモードであっても、このルールをバイパスしたり、インストール済みライブラリモジュールをエントリで置き換えたりすることはできません。プロジェクトの名前空間が設定されている場合でも、モジュールの所有権は保持されます。同じサフィックスを持つローカルモジュールと依存モジュールは異なるアイデンティティを保ち、曖昧な相対リクエストは登録順でどちらかを選ぶのではなく修飾名で指定する必要があります。
+
+公開される各診断セットにはそのドキュメントバージョンが含まれ、スナップショットリクエストは有効なソース、プロジェクト設定、およびライブラリ識別情報から導出されたプロジェクト世代ハッシュも返します。ドキュメントバージョンと再オープンインカーネーション（reopen incarnation）は別個の公開ガードとして維持されます。古い診断世代が現在の結果を置き換えることはできません。`verum/getProfile` は完了したプロジェクトチェック数を `compilationMetrics.projectChecks` で報告するため、未変更ドキュメントの再利用を観測できます。位置情報には、非 BMP 文字や CRLF 改行を含め LSP UTF-16 列が使用されます。ワークスペースルートがない場合、解析はモジュールローカルにとどまります。
+
+リリース CLI は組み込み標準ライブラリの型メタデータをこのサービスに提供します。ライブラリのインポートでは、宣言の所有権、public 可視性、定数、static 値を含め、コンパイラのモジュールエクスポート射影と型チェッカーが使用されます。スナップショットには `library_metadata.sha256` が含まれ、このアーティファクト識別情報もプロジェクト世代ハッシュに関与します。ソーステキストを持たないライブラリシンボルは、捏造されたナビゲーション位置なしで型情報を提供します。
+
+スタンドアロンホストは、対応するリリースの `.core_metadata` アーティファクトを提供できます。これがない場合、`analysis_scope` はビルトインのみを用いた解析を報告します。レジストリからインストールされたバイナリ cog はエディタサービスではロードされません。ソースのみのブランケットプロトコル実装のシード処理は引き続きコンパイラの責務です。空の診断リストは、開かれているモジュール本体と利用可能な依存宣言を対象としており、すべての依存本体やプロジェクト全体のコントラクトを網羅するものではありません。ビルドの受け入れ判定には CLI のプロジェクトチェッカーを使用してください。オプションのディスク lint は保存済みソースがバッファと一致する場合にのみ実行され、カーソル位置の篩型検証は別のリクエストとして実行されます。
+
+診断範囲は、それを生成したファイルおよびソースリビジョンに属します。依存関係のインポート中に発見されたエラーは、閉じているファイルを含めその依存関係に対して公開され、診断プル（diagnostic pull）レスポンスには関連ドキュメントレポートとして含まれます。ドキュメントスナップショットはそれらを `dependency_diagnostics` 内で、ソース URI および SHA-256 とともに現在のバッファの診断とは分けて公開します。Unicode 列には LSP UTF-16 座標が使用されます。
+
+`verum/documentSnapshot` および `verum/projectSnapshot` リクエストは、これと同じ宣言、解決済みバインディング、ソースハッシュ、プロジェクトリビジョン、およびキャプチャ上の問題を Studio、VS Code の Architecture ビュー、およびレビュー済みエージェントツールに公開します。ソースキャプチャは 4,096 ファイル、1 ファイルあたり 512 KiB、合計 64 MiB に制限されており、制限を超えた場合は古い世代を保持するのではなく解析利用不可を報告します。明示的なソースライブラリディレクトリは、起動時の `initializationOptions.libraryRoots` に cog 名から絶対ソースルートへのマップとして渡すことで指定できます。カスタムビルド機能の選択、ファイル相対マウント、およびバイナリアーカイブのロードは引き続きコンパイラビルドの責務です。
+
+### コードナビゲーション {#code-navigation}
+
+- **定義 / 宣言 / 型定義 / 実装へ移動。**
+- **参照の検索** — プロトコルメソッドのディスパッチを含みます。mount された関数については、インポートエイリアス経由の呼び出しも含めて、開かれているファイル全体で宣言を追跡します。同名のローカルバインディングは別の宣言に属します。
+- **ドキュメントシンボル** — トップレベル項目の折りたたみ可能なツリー。
+- **ワークスペースシンボル** — cog を横断するあいまい検索。
+- **コール階層** — この関数を誰が呼び出しているか、この関数が何を呼び出しているか。
+- **型階層** — どの型がこのプロトコルを実装しているか、どのプロトコルがそれを拡張しているか。
+
+### 編集支援 {#editing}
+
+- **補完** — コンテキスト対応、`.` の後のプロトコルメソッド、`match` 内のパターン補完、`mount` の後のモジュール項目。許容値の集合が有限な属性引数は LSP の選択肢スニペットを出力します。`@inline(` と入力すると `always | never | hint | release` がインライン提示され、`@repr(` では `C | packed | transparent | cache_optimal`、`@optimize(` では `none | size | speed | balanced`、`@device(` では `cpu | gpu` が提示されます。
+- **シグネチャヘルプ** — 呼び出しの入力中にライブで引数ヒントを表示します。
+- **ホバー** — 完全な型、篩型、コントラクト、属性、ドキュメントコメント、および計算された**実効（effective）**特性（例：「`&checked` に昇格済み」）。
+- **インレイヒント**：
+  - `let` バインディングにおける推論された型。
+  - CBGR（ケイパビリティ付き世代参照）ティア（昇格後の `&T` → `&checked T`）。
+  - ケイパビリティビット（`Database with [Read]`）。
+  - `using [...]` コンテキスト句（暗黙的な場合）。
+  - 篩述語（推論された場合）。
+- **名前の変更（Rename）** — シンボルを認識し、可視性を尊重します。mount された関数については、宣言の名前を変更する前にインポート側のファイルを開いてください。プロジェクトグラフが閉じているインポータを特定した場合、サーバーは部分的な編集を避けるため名前の変更を拒否します。また、曖昧な編集やローカルのインポートエイリアスを上書きするような変更も拒否します。
+- **コードアクション**：
+  - 自動インポート。
+  - 不足しているプロトコルメソッドの導出。
+  - `@verify(...)` アノテーションの追加。
+  - `match` アームの分割 / マージ。
+  - 証明が成功した場合の `&checked` への昇格。
+  - `if let` から `match` への変換。
+  - マクロのインライン展開。
+  - `using [...]` の自動伝播を伴う「関数の抽出」。
+
+### フォーマット {#formatting}
+
+- `verum fmt` による**ファイル全体および選択範囲のフォーマット**。
+- `.verumfmt.toml` による設定が可能：
+
+```toml
+# .verumfmt.toml
+[formatter]
+indent            = 4                # 2 | 4 | "tab"
+max_line_length   = 100
+trailing_comma    = "always"         # never | smart | always
+align_refinements = true             # { self... } 述語を揃える
+align_where       = true
+space_around_arrow = true
+```
+
+### リファクタリング {#refactoring}
+
+- **関数 / 変数の抽出。**
+- **関数 / 変数のインライン化。**
+- **篩型形式の変換** — インライン ↔ 型レベル ↔ 裸の `requires` 句。
+- **リフト / シンク** — ブロック構造の上下にバインディングを移動します。
+- **脱糖（Desugar）** — `if let Some(x) = … else { return }` ↔ `let Some(x) = … else { return };` ↔ `let x = …?;`。
+
+### セマンティックトークン {#semantic-tokens}
+
+静的解析に基づくきめ細かな構文ハイライトを提供します。
+
+- **未使用** / 変更された / ムーブされた変数を区別します。
+- **ケイパビリティ付き参照**を異なる色で表示します。
+- **検証済み**のコードパスと未検証のコードパスを区別して示します。
+- **純粋**関数と副作用を持つ関数で異なる色調を用います。
+
+## 設定 {#configuration}
+
+サーバーは、クライアントが `initializationOptions`（起動時）**および** `workspace/didChangeConfiguration`（再起動不要でライブ反映）を通じて送信するすべての設定ノブを尊重します。VS Code 拡張機能はこれらのキーを `verum.lsp.*` / `verum.cbgr.*` / `verum.verification.*` 設定に直接接続しているため、`settings.json` を編集するとサーバーが即座に変更を取り込みます。
+
+### `initializationOptions` キー {#initializationoptions-keys}
+
+| キー | 型 | デフォルト | 用途 |
+|-----|------|---------|---------|
+| `enableRefinementValidation` | bool | `true` | 篩型診断のマスタースイッチ。 |
+| `validationMode` | `"quick"` \| `"thorough"` \| `"complete"` | `"quick"` | 呼び出しごとの期限：100 ms、1 s、または設定された `smtTimeout`。 |
+| `showCounterexamples` | bool | `true` | 診断情報に具体的な反例を含めます。 |
+| `maxCounterexampleTraces` | int | `5` | 反例内の実行トレースステップ数の上限。 |
+| `smtSolver` | `"auto"` \| `"z3"` \| `"cvc5"` | `"auto"` | カーソル検証では `auto`/`z3` に対して Z3 を使用します。このワーカーでは CVC5 は結論不能（inconclusive）となります。 |
+| `smtTimeout` | int (ms) | `50` | クエリごとの SMT タイムアウト。 |
+| `cacheValidationResults` | bool | `true` | 変更されていない篩型が再実行されないよう SMT クエリをキャッシュします。 |
+| `cacheTtlSeconds` | int | `300` | キャッシュエントリの TTL。 |
+| `cacheMaxEntries` | int | `1000` | キャッシュ容量。縮小時には最も古いエントリから破棄されます。 |
+| `cbgrEnableProfiling` | bool | `false` | CBGR 実行時プロファイリング計測を有効にします。 |
+| `cbgrShowOptimizationHints` | bool | `false` | オプトインの CBGR インレイヒント（`0ns` / `~1.5ns` バッジ）。 |
+| `verificationShowCostWarnings` | bool | `true` | 関数の検証に時間がかかる場合に診断を公開します。 |
+| `verificationSlowThresholdMs` | int | `5000` | 関数が「遅い」とみなされるしきい値。 |
+
+サーバーは `initialize` 時にこれらのキーを一度適用し、`workspace/didChangeConfiguration` を受け取るたびに再適用します。キャッシュはその場で `resize` されるため、新しい容量が許す限りウォームエントリは維持されます。
+
+### エディタ側のオーバーライド（VS Code） {#editor-side-overrides-vs-code}
+
+```json
+{
+  "verum.lsp.serverPath": "verum",
+  "verum.lsp.enableRefinementValidation": true,
+  "verum.lsp.validationMode": "quick",
+  "verum.lsp.showCounterexamples": true,
+  "verum.lsp.maxCounterexampleTraces": 5,
+  "verum.lsp.smtSolver": "auto",
+  "verum.lsp.smtTimeout": 50,
+  "verum.lsp.cacheValidationResults": true,
+  "verum.lsp.cacheTtlSeconds": 300,
+  "verum.lsp.cacheMaxEntries": 1000,
+  "verum.cbgr.enableProfiling": false,
+  "verum.cbgr.showOptimizationHints": false,
+  "verum.verification.showCostWarnings": true,
+  "verum.verification.slowThresholdMs": 5000
+}
+```
+
+### カスタム `verum/*` JSON-RPC メソッド — アーキテクチャ {#custom-verum-json-rpc-methods-architecture}
+
+サポートされている `verum/*` メソッドは[カスタム LSP 拡張](#custom-lsp-extensions)に一覧表示されています。呼び出し経路は次のとおりです。
+
+1. クライアントは stdio / TCP / パイプのトランスポート経由で `verum/validateRefinement`（または同様のメソッド）を送信します。
+2. LSP ルーターは、標準のカスタムメソッドチェーンを通じて登録された対応する `handle_*` 非同期メソッドにディスパッチします。
+3. 篩型ハンドラは開かれているドキュメントをキャプチャし、その正確なソースを解析します。検証処理は専用の `verum-smt-worker` スレッドに SMT 作業を送信します。解析中にドキュメントが変更された、閉じられた、または開き直された場合、レスポンスは拒否されます。
+4. ワーカースレッドはソルバーアダプタのコンテキストを排他的に所有し、`tokio.sync.oneshot` を通じて `SmtCheckResult` を返します。await 境界を越えるのは `Send` な型のみです。
+5. `getEscapeAnalysis` と `getProfile` は SMT レイヤに触れず、ハンドラの非同期コンテキスト上で直接実行されます。
+
+補完的なクライアント側のインターフェース：
+
+- `verum.showEscapeAnalysis`（VS Code コマンド）はカーソルを再配置して `editor.action.showHover` を呼び出します。ホバーバブルにはサーバーが返した完全な CBGR Markdown がすでに含まれています。
+- クイックフィックスや `&checked` への昇格は、LSP がすでにルーティングしている標準の `textDocument/codeAction` を通じても利用できます。
+- `verum profile` / `verum verify --profile` CLI コマンドは、引き続き非対話型のエントリポイントです。
+
+## エディタ統合 {#editor-integration}
+
+### VS Code {#vs-code}
+
+```
+ext install verum-lang.verum
+```
+
+VS Code 拡張機能固有の機能：
+
+- インライン反例エクスプローラー。
+- 「カーソル位置のテストを実行」コードレンズ。
+- 明確な結論不能（inconclusive）結果を区別して扱う明示的なカーソル篩型検証。
+
+### Neovim (nvim-lspconfig) {#neovim-nvim-lspconfig}
+
+```lua
+require('lspconfig').verum.setup{
+  cmd = {'verum', 'lsp'},
+  filetypes = {'verum'},
+  root_dir = require('lspconfig.util').root_pattern('verum.toml'),
+  settings = {
+    verum = {
+      verify = { strategy = "static" },
+      inlayHints = {
+        refinements = true,
+        cbgr = true,
+        contexts = true,
+      },
+    },
+  },
+}
+
+vim.filetype.add({ extension = { vr = 'verum' } })
+```
+
+### Emacs (lsp-mode) {#emacs-lsp-mode}
+
+```elisp
+(use-package lsp-mode
+  :config
+  (add-to-list 'lsp-language-id-configuration '(verum-mode . "verum"))
+  (lsp-register-client
+   (make-lsp-client
+    :new-connection (lsp-stdio-connection '("verum" "lsp"))
+    :major-modes '(verum-mode)
+    :server-id 'verum)))
+```
+
+### JetBrains IDEs {#jetbrains-ides}
+
+マーケットプレイスから **Verum** プラグインをインストールします。ネイティブの LSP クライアントを登録し、IntelliJ のインテンションメニューに Verum 固有のクイックフィックスを公開します。
+
+### Helix {#helix}
+
+```toml
+# ~/.config/helix/languages.toml
+[[language]]
+name = "verum"
+file-types = ["vr"]
+language-servers = ["verum-lsp"]
+
+[language-server.verum-lsp]
+command = "verum"
+args = ["lsp"]
+```
+
+### Kate / Sublime / 任意の LSP 対応エディタ {#kate-sublime-any-lsp-capable-editor}
+
+汎用 LSP 設定：コマンド `verum lsp`、ルートマーカー `verum.toml`、ファイルタイプ `.vr`。
+
+## カスタム LSP 拡張 {#custom-lsp-extensions}
+
+標準の LSP 3.17 に加えて、Verum サーバーは次の JSON-RPC メソッドをルーティングします。
+
+| メソッド | ステータス | 用途 |
+|------------------------------|--------|-------------------------------------------------------------------------------------------------------------|
+| `verum/validateRefinement` | 稼働中 | カーソル位置の篩型を検証します。反例とクイックフィックス編集を含む `{ status, valid, diagnostics, performance_ms }` を返します。 |
+| `verum/promoteToChecked` | 稼働中 | 証明コメント付きで `&T` → `&checked T` にアップグレードします。適用すべき `TextEdit` 一覧を返します。 |
+| `verum/inferRefinement` | 稼働中 | シンボルの使用箇所から最もタイトな篩型を推論します。`{ inferred_type, confidence, usages, edits }` を返します。 |
+| `verum/getEscapeAnalysis` | 稼働中 | カーソル下の参照シジルに対する CBGR エスケープ解析レポート。`{ markdown, range, sigil, tier, derefCostNs, promotable }` を返します。 |
+| `verum/getProfile` | 稼働中 | ダッシュボード webview で使用される、キャッシュ済みのドキュメント単位コンパイル / CBGR プロファイリングサマリーを返します。 |
+
+これらのメソッドは LSP サービスのカスタムメソッドチェーンを通じて登録されます。篩型メソッドを駆動する SMT アダプタセッションは、非同期ランタイムから隔離された専用の OS スレッド（`verum-smt-worker`）上で実行されるため、`Send` 境界を越える Future が非 `Send` なアダプタバインディング型を捕捉することはありません。
+
+## 解析リビジョンと検証結果 {#analysis-revisions-and-verification-outcomes}
+
+`verum/documentSnapshot` は `{ textDocument: { uri }, version }` を受け取り、`verum-document-analysis/1`（正確なソースハッシュ、バージョン、コンパイラ診断、宣言範囲、コンテキスト要件、および mount 情報）を返します。バージョンが一致しない場合は `ContentModified` で拒否されます。`verum/projectSnapshot` は `coverage: "analyzed-documents-only"` として解析済みドキュメントのスナップショットを返しますが、これはプロジェクト全体の証明ではありません。[Studio](./studio.md) および [VS Code 拡張機能](./vscode-extension.md) はこれらの共通射影を利用します。
+
+篩型メソッドは `text_document`、`include_proof`、`inferred_type`、`performance_ms` のような snake_case フィールドを使用します。対象ドキュメントは LSP セッション内で開かれている必要があります。`verum/validateRefinement` は次のいずれかを報告します。
+
+| ステータス | 意味 |
+|--------|---------|
+| `valid` | 選択された篩義務が解消されました。 |
+| `invalid` | その義務に対する反例が見つかりました。 |
+| `unknown` | 検証が無効化されているか、選択されたワーカーで未サポート、タイムアウト、または結論不能です。 |
+| `not_applicable` | カーソル位置にサポートされた篩義務が見つかりませんでした。 |
+
+互換用フィールド `valid` は、ステータスが `valid` の場合にのみ `true` になります。義務が存在しない場合、結果が欠落している場合、またはタイムアウトした場合は、決して証明成功として提示されてはなりません。検証キャッシュはソース内容、カーソル位置、モード、および設定に紐付けられます。結論不能な結果はキャッシュされません。現在のカーソル検証ワーカーは Z3 を使用しており、CVC5 を選択しても Z3 の結果を付け替えるのではなく `unknown` を返します。このカーソル操作は関数全体やプロジェクト全体の正当性を確立するものではありません。それらの義務には検証コマンドを使用してください。
+
+## パフォーマンス {#performance}
+
+ドキュメントを更新するとモジュールが再パースおよび型チェックされます。解析はまだ変更された関数のみを再チェックするインクリメンタル依存グラフにはなっていません。篩型クエリには呼び出しごとの期限があり、メモリ内キャッシュによって同一のソースと設定に対する重複作業を回避します。実際のレイテンシはドキュメントのサイズとクエリの複雑さに依存するため、エディタは期限切れを検証成功として扱うことはありません。
+
+## ロギングと診断 {#logging-and-diagnostics}
+
+詳細ログを有効にするには次のように実行します。
+
+```bash
+VERUM_LSP_LOG=debug verum lsp   # 詳細なサーバーログを標準エラー出力に出力
+```
+
+あるいは、エディタの `trace` レベルを `"verbose"` に設定してください。ログにはリクエストの所要時間、キャッシュヒット率、およびソルバーディスパッチの判断が含まれます。
+
+## 敵対的入力に対する堅牢性 {#robustness-against-adversarial-input}
+
+LSP はエディタのプロセス内、または長寿命のサーバーサブプロセスとして動作するため、どのリクエストハンドラであってもパニックが起きると言語サーバー接続が切断され、手動での再起動を余儀なくされます。Verum の LSP は厳格な **no-panic-on-any-input（いかなる入力でもパニックしない）** コントラクトを掲げており、任意のドキュメントテキストとカーソル位置を受け取るすべてのエントリポイントは、以下のような入力に対してもクラッシュせずに終了しなければなりません。
+
+- **マルチバイト UTF-8 カーソル** — 結合アクセント（`U+0301`）、絵文字（`🦀`、4 バイト）、CJK 識別子（`测试`、`函数`）、識別子やコメント位置におけるギリシャ文字・キリル文字・ヘブライ文字・アラビア文字。LSP 経由で送られるカーソル位置は（UTF-16 ↔ UTF-8 の列丸めにより）マルチバイトシーケンスの途中に落ちることがありますが、サーバーはスライスでパニックするのではなく、直前の文字境界に丸め込み（clamp）ます。
+- **不均衡な区切り記号**（例：`((((((`、`}}}}}}`、入れ子・交差した `({[<({[<({[<`）。
+- **途中で切れたトークン** — 単語の途中で切断されたあらゆるキーワードや構造形式。
+- **病的な構造入力** — 256 段の深いネストを持つジェネリクス、1000 アームの `match`、1000 ステップのメソッドチェーン、256 個積み重なった `@inline` 属性、64 KB の 1 行ドキュメント、10 万行の空行ドキュメント。
+- **不正なエスケープシーケンス** — 終端されていない形式を含む、文字列リテラルおよび文字リテラル内の不正なエスケープ。
+- **ソース途中の NUL バイト**。
+
+サーバーの UTF-8 セーフなテキストプリミティブは `verum_common.text_utf8` に置かれており、LSP、REPL、診断システム、およびバイトコード逆アセンブラ間で共有されています。
+
+- `clamp_to_char_boundary(text, byte_offset)` — バイトオフセットを直前の文字境界へ切り下げます。
+- `safe_prefix(text, byte_offset)` — UTF-8 セーフな `&text[..n]` の代替です。
+- `truncate_chars(text, max_chars)` — 文字数単位の切り詰めを行います（診断プレビュースニペット用）。
+- `find_word_bounds(text, byte_offset, is_word_char)` — 文字境界における単語の開始・終了バイト境界を返します。`prepare_rename`、`word_at_position`、`complete_at_position` で使用されます。
+
+これらのプリミティブはホットパス上でゼロアロケーション、標準ライブラリのみ（`is_char_boundary` / `char_indices`）を使用し、`O(prefix-length)` で動作します。これは置き換え前のバグを含んだアドホックなコードと同じ計算量境界です。
+
+## 関連項目 {#see-also}
+
+- **[CLI](/ja/docs/tooling/cli)** — `verum lsp` サブコマンド。
+- **[Studio](/ja/docs/tooling/studio)** — 同じ言語サービスを使用するグラフィカルワークスペース。
+- **[REPL](/ja/docs/tooling/repl)** — 行指向の対話モード。
+- **[インストール](/ja/docs/getting-started/installation)** — エディタのセットアップ。

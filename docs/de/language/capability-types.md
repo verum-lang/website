@@ -1,0 +1,247 @@
+---
+sidebar_position: 28
+title: Capability-Typen
+description: "Typsichere Capability-Abschwächung mit `T with [Read, Write, ...]`."
+locale: "de"
+canonicalId: "language/capability-types"
+canonicalSha256: "22e3e5850a5b55eb"
+slug: "/de/docs/language/capability-types"
+---
+
+# Capability-Typen {#capability-types}
+
+Verum bietet zwei komplementäre Mechanismen zur Abhängigkeitsinjektion:
+
+- **Kontexte** (`using [Database, Logger]`) — *welche* Ressourcen eine Funktion benötigt.
+- **Capabilities** (`Database with [Read]`) — *was* eine Funktion mit einer bereits vorhandenen Ressource tun darf.
+
+Capability-Typen schränken die effektive API eines Typs bereits auf Typebene ein, noch vor jeder Aufrufstelle. Ein `Database with [Read]` **kann** `.write(...)` nicht aufrufen — nicht wegen einer Laufzeitprüfung, sondern weil die Methodenauflösung das Symbol gar nicht erst findet.
+
+## Syntax {#syntax}
+
+```ebnf
+capability_type = path_type , 'with' , capability_list ;
+capability_list = '[' , capability_item , { ',' , capability_item } , ']' ;
+capability_item = capability_name | capability_or_expr ;
+capability_or_expr = capability_name , '|' , capability_name , { '|' , capability_name } ;
+```
+
+Beispiel:
+
+```verum
+fn stats(db: Database with [Read]) -> Stats {
+    // db.query(...) funktioniert (die Capability Read stellt .query bereit)
+    // db.write(...) wird bei der Typprüfung zurückgewiesen
+}
+```
+
+## Das eingebaute Capability-Vokabular {#the-built-in-capability-vocabulary}
+
+Aus der Grammatik:
+
+```
+Read | Write | ReadWrite | Admin | Transaction
+Network | FileSystem | Query | Execute
+Logging | Metrics | Config | Cache | Auth
+```
+
+Jeder `identifier` kann als benutzerdefinierte Capability dienen; Benutzercode ist also nicht auf die eingebaute Liste beschränkt — die eingebauten Capabilities sind lediglich die dem Compiler bekannten Konventionen, die die Standardbibliothek verwendet.
+
+## Subtyping {#subtyping}
+
+Ein Capability-Typ mit einer **Obermenge** an Capabilities ist ein Subtyp eines Typs mit weniger Capabilities:
+
+```
+T with [A, B, C]  <:  T with [A, B]  <:  T with [A]  <:  T with []
+```
+
+Das bildet die Grundlage der **automatischen Abschwächung** (Attenuation) an Aufrufstellen. Sie schreiben niemals eine explizite Konvertierung — der Compiler prüft, ob alle von der aufgerufenen Funktion geforderten Capabilities eine Teilmenge der vom Aufrufer bereitgestellten Capabilities sind.
+
+```verum
+fn audit(db: Database with [Read, Write, Admin])
+    using [AuditLog]
+{
+    log_stats(db);      // ruft fn log_stats(db: Database with [Read]) auf
+    migrate(db);        // ruft fn migrate(db: Database with [Read, Write]) auf
+    purge_deleted(db);  // ruft fn purge(db: Database with [Admin]) auf
+}
+```
+
+Alle drei inneren Aufrufe erhalten jeweils einen Subtyp dessen, was sie verlangen.
+
+## Komposition durch Vereinigung {#composition-via-union}
+
+Ein einzelner Capability-Eintrag kann eine **Vereinigung** mit `|` sein, was bedeutet, dass „eine beliebige dieser Capabilities genügt“:
+
+```verum
+fn log_access(resource: Resource with [Read | Execute]) { ... }
+```
+
+`Read | Execute` ist ein einzelner Capability-Slot, der durch eine der beiden Capabilities erfüllt wird. Eine Vereinigung in einer Capability-Liste unterscheidet sich vom Auflisten zweier getrennter Capabilities:
+
+```verum
+[Read | Execute]       // ein Slot, eine der beiden ist erforderlich
+[Read, Execute]        // zwei Slots, beide sind erforderlich
+```
+
+:::caution{title="Die Vereinigungsform kompiliert noch nicht"}
+
+Die Komma-Form ist implementiert; die Vereinigungsform noch nicht. `Resource with [Read, Execute]` wird geparst, `Resource with [Read | Execute]` meldet `unclosed delimiter ']'` — der Parser liest einen Bezeichner pro Capability-Slot und hält am `|` an. Die Alternative ist in der Grammatik (`capability_or_expr`) vorhanden, es handelt sich also um eine Lücke im Parser und nicht um eine Entscheidung gegen das Feature.
+Schreiben Sie die Anforderung als Kommaliste oder als zwei Überladungen, bis die Unterstützung vorliegt.
+
+:::
+
+## Verfeinerte Typen deklarieren {#declaring-refined-types}
+
+Verwenden Sie `type`, um einer bestimmten Abschwächung einen Namen zu geben:
+
+```verum
+type DatabaseFull     is Database with [Read, Write, Admin];
+type DatabaseReadOnly is Database with [Read];
+type DatabaseTxScope  is Database with [Read, Write, Transaction];
+```
+
+:::note{title="Die Abschwächung wird durchgesetzt, und der Name ist ein einfacher Bezeichner"}
+`with [...]` ist real und wird DURCHGESETZT — ein Aufruf einer Methode, die durch die Abschwächung wegfällt, wird abgewiesen:
+
+    fn f(x: FileRead) -> Unit { x.write_all("x") }
+      -> error<E306>: capability violation: method `write_all` on
+                     `File` requires `WriteOnly` capability
+
+Ein gruppierter, punktgetrennter Deklarationsname — `type File.Read is ...` — steht nicht zur Verfügung: `type_def` erwartet einen einfachen `identifier`, keinen Pfad (`grammar/verum.ebnf`), und der Parser bestätigt dies mit `error<E044>: expected `is` keyword in type definition`. Setzen Sie statt der Gruppierung ein Präfix — `FileRead`, `DatabaseReadOnly`, `DbAdmin` — so wie es `core/` und `core-tests/` bereits tun.
+:::
+
+Das Präfix ist nur eine Namenskonvention; es hat keine Laufzeitbedeutung. Was die Bedeutung trägt, ist die Capability-Liste.
+
+Eine Funktionsgrenze kann dann mit dem eingeschränkten Namen arbeiten:
+
+```verum
+pub fn rates(db: DatabaseReadOnly) -> List<Rate> {
+    db.query("SELECT ...").rows()
+}
+
+pub fn migrate(db: &mut DatabaseFull)
+    using [MigrationLog]
+{
+    with_transaction(db, |c| {
+        c.execute(&"ALTER TABLE ...".into())?;
+        Ok(())
+    })?;
+}
+```
+
+## Zusammenspiel mit dem Kontextsystem {#interaction-with-the-context-system}
+
+Kontexte und Capabilities lassen sich orthogonal kombinieren:
+
+```verum
+fn page(req: Request) -> Response
+    using [Database with [Read], Logger, Analytics if cfg.feature_flag]
+{
+    // Database wird über `using` injiziert (DI)
+    // Capabilities schränken sie ein (auf Typebene)
+    // Analytics hängt von einem Feature-Flag ab
+}
+```
+
+Die `using [...]`-Klausel hat bei der Injektion **immer** Vorrang — der Compiler sucht die allgemeinste Implementierung, die der Capability-Anforderung entspricht, und schwächt sie automatisch ab.
+
+## Standardbibliotheks-Protokolle mit Capability-Unterstützung {#stdlib-protocols-that-respect-capabilities}
+
+Protokolle in der Standardbibliothek sind über ihre Capability-Anforderung generisch. Das gängige Muster:
+
+```verum
+type Query is protocol {
+    fn run<D: Database with [Read]>(&self, db: D) -> Rows;
+}
+
+type Mutation is protocol {
+    fn apply<D: Database with [Write]>(&self, db: D) -> RowsAffected;
+}
+```
+
+Eine `Mutation` kann kein `DatabaseReadOnly` akzeptieren — die Protokollbeschränkung verbietet dies.
+
+## Capability-Zusicherung an Aufrufstellen {#capability-assertion-at-call-sites}
+
+Für grenzüberschreitende APIs (FFI, untypisierte Kontextgrenzen) führt das Intrinsic **`assert_capability`** eine einmalige Laufzeitprüfung durch und verfeinert den Typ:
+
+```verum
+fn from_ffi(raw: RawHandle) -> Database with [Read, Write] {
+    let db = Database.from_raw(raw);
+    assert_capability!(db, [Read, Write]);   // bricht mit Panic ab, falls fehlend
+    db
+}
+```
+
+Innerhalb von normalem Verum-Code wird dieser Notausstieg selten benötigt — die statische Subtyp-Relation reicht die Capabilities durch.
+
+## Beziehung zu `&T`, `&mut T` und Stufen {#relationship-with-t-mut-t-and-tiers}
+
+Capability-Abschwächung ist unabhängig von Referenzstufen. Sie können beide frei kombinieren:
+
+```verum
+fn read_rows(db: &(Database with [Read])) -> List<Row> { ... }
+fn cb_tx(db: &checked mut (Database with [Read, Write, Transaction])) { ... }
+```
+
+Wenn die Capability-Liste auf dem Ziel einer Referenz liegt, klammern Sie sie ein: `&(T with [R])`. Die ungeklammerte Form `&T with [R]` wird als „Referenz auf T, dann erweitert um [R]“ geparst — zwei verschiedene syntaktische Positionen mit demselben Nettoeffekt, explizite Klammern sind jedoch vorzuziehen.
+
+## Beispiele {#examples}
+
+### Schreibgeschütztes Datei-Handle {#read-only-file-handle}
+
+```verum
+type FileRead is File with [Read];
+
+fn count_lines(f: FileRead) -> Int {
+    f.lines().count()
+    // f.write(...) ist hier ein Typfehler.
+}
+```
+
+### Migration nur für Administratoren {#admin-only-migration}
+
+```verum
+type DbAdmin is Database with [Read, Write, Admin];
+
+pub fn migrate_v3(db: DbAdmin) using [Logger] {
+    db.write("CREATE TABLE ...");
+    db.write("ALTER ROLE ...");
+}
+```
+
+Ein Aufrufer ohne Admin-Rechte **kann den Parametertyp der Funktion nicht einmal benennen**, ohne `[Read, Write, Admin]` im Gültigkeitsbereich zu haben; Capability-Typen machen Berechtigungsfehler direkt an der Funktionsgrenze sichtbar.
+
+### Minimaler Logger ohne Auth-Zugriff {#minimal-auth-safe-logger}
+
+```verum
+type LoggerNoAuth is Logger with [Logging];
+// Logger wird als Typ angenommen, der potenziell [Logging, Metrics, Config, Auth] trägt
+
+fn fire_and_forget(msg: Text, log: LoggerNoAuth) {
+    log.info(msg);
+    // log.auth_token() ist ein Typfehler
+}
+```
+
+## Grammatik {#grammar}
+
+```ebnf
+capability_type     = path_type , 'with' , capability_list ;
+capability_list     = '[' , capability_item , { ',' , capability_item } , ']' ;
+capability_item     = capability_name | capability_or_expr ;
+capability_or_expr  = capability_name , '|' , capability_name
+                    , { '|' , capability_name } ;
+capability_name     = 'Read' | 'Write' | 'ReadWrite' | 'Admin' | 'Transaction'
+                    | 'Network' | 'FileSystem' | 'Query' | 'Execute'
+                    | 'Logging' | 'Metrics' | 'Config' | 'Cache' | 'Auth'
+                    | identifier ;
+```
+
+## Siehe auch {#see-also}
+
+- **[Kontextsystem](/de/docs/language/context-system)** — `using [...]`, DI.
+- **[Referenzen](/de/docs/language/references)** — dreistufige Referenzen.
+- **[Typen](/de/docs/language/types)** — wo Capability-Typen in die Typgrammatik passen.
+- **[`stdlib/security`](/de/docs/stdlib/security)** — Capability-fähige Primitive.

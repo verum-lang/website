@@ -1,0 +1,274 @@
+---
+sidebar_position: 3
+title: 运算符
+description: 完整运算符表——优先级、结合性与可重载协议。
+locale: "zh"
+canonicalId: "reference/operators"
+canonicalSha256: "f6a40aa1d7e51f02"
+slug: "/zh/docs/reference/operators"
+---
+
+# 运算符 {#operators}
+
+Verum 中的每一个运算符，按类别列出，附带优先级、结合性以及用于重载其行为的协议。
+
+## 优先级表 {#precedence-table}
+
+从**最紧**（最先求值）到**最松**。
+
+| 优先级 | 运算符                                                           | 结合性 | 可重载协议                |
+|-------:|------------------------------------------------------------------|--------|---------------------------|
+| 1      | `.field`、`.method()`、`?.`、`[idx]`、`()`、`?`、`.await`       | 左结合 | —                         |
+| 2      | `-x`、`!x`、`~x`、`&x`、`&mut x`、`&checked x`、`&unsafe x`、`*x` | 前缀   | `Neg`、`Not`、`BitNot` / `Deref` |
+| 3      | `as`（类型转换）                                                 | 左结合 | `From`、`Into`            |
+| 4      | `**`（幂运算）                                                   | 右结合 | `Pow`                     |
+| 5      | `*`、`/`、`%`                                                    | 左结合 | `Mul`、`Div`、`Rem`       |
+| 6      | `+`、`-`                                                         | 左结合 | `Add`、`Sub`              |
+| 7      | `<<`、`>>`                                                       | 左结合 | `Shl`、`Shr`              |
+| 8      | `&`（按位与）                                                    | 左结合 | `BitAnd`                  |
+| 9      | `^`（按位异或）                                                  | 左结合 | `BitXor`                  |
+| 10     | `\|`（按位或）                                                   | 左结合 | `BitOr`                   |
+| 11     | `==`、`!=`、`<`、`<=`、`>`、`>=`、`in`、`is`                     | 左结合 | `Eq`、`Ord` / `PartialOrd`|
+| 12     | `&&`（逻辑与）                                                   | 左结合 | 短路求值                  |
+| 13     | `\|\|`（逻辑或）                                                 | 左结合 | 短路求值                  |
+| 14     | `??`、`..`、`..=`、`->` / `implies`、`=>`、`<->` / `iff`         | 右结合 | —                         |
+| 15     | `=`、`+=`、`-=`、`*=`、`/=`、`%=`、`&=`、`\|=`、`^=`、`<<=`、`>>=` | 右结合 | `AddAssign`、`SubAssign`、…|
+| 16     | `\|>`（管道）                                                    | 左结合 | —                         |
+
+**数字越小 = 结合越紧。** `a + b * c` 解析为 `a + (b * c)`，因为 `*`（5）的结合紧于 `+`（6）。
+
+**三个按位运算符处于三个不同优先级，而非同一级**——`&` 紧于 `^`，`^` 紧于 `|`，与 C 语言一致。因此 `a | b & c` 表示 `a | (b & c)`，而 `diff | a ^ b` 会将 `a ^ b` 累积到 `diff` 中，而不是对 `diff | a` 执行异或。
+
+**比较运算符处于单个左结合优先级**，因此 `a == b < c` 分组为 `(a == b) < c`。链式比较会通过解析，随后被类型检查器拒绝（不能将 `Bool` 与数值进行比较）；请改写为 `a < b && b < c`。`is` 和 `in` 也位于这一优先级。
+
+**赋值运算符会吸收整个右侧表达式**：`x = a ?? b` 等价于 `x = (a ?? b)`。只有管道 `|>` 比赋值更松，因此 `x = a |> f` 会分组为 `(x = a) |> f`——如果你本意是将值传入管道，请加括号：`x = (a |> f)`。
+
+**前缀运算符的结合紧于 `as`**：`-a as Int` 是 `(-a) as Int`，而 `-2 ** 2` 是 `(-2) ** 2`。
+
+## 可重载运算符 {#overloadable-operators}
+
+实现下表列出的协议，即可让运算符作用于你的自定义类型。
+
+| 运算符         | 协议                     | 方法签名                                              |
+|----------------|--------------------------|-------------------------------------------------------|
+| `a + b`        | `Add<Rhs = Self>`        | `fn add(self, rhs: Rhs) -> Self.Output`               |
+| `a - b`        | `Sub`                    | `fn sub(self, rhs: Rhs) -> Self.Output`               |
+| `a * b`        | `Mul`                    | `fn mul(self, rhs: Rhs) -> Self.Output`               |
+| `a / b`        | `Div`                    | `fn div(self, rhs: Rhs) -> Self.Output`               |
+| `a % b`        | `Rem`                    | `fn rem(self, rhs: Rhs) -> Self.Output`               |
+| `a ** b`       | `Pow`                    | `fn pow(self, rhs: Rhs) -> Self.Output`               |
+| `-a`           | `Neg`                    | `fn neg(self) -> Self.Output`                         |
+| `!a`           | `Not`                    | `fn not(self) -> Self.Output`                         |
+| `~a`           | `BitNot`                 | `fn not(self) -> Self.Output`                         |
+| `a & b`        | `BitAnd`                 | `fn bitand(self, rhs: Rhs) -> Self.Output`            |
+| `a \| b`       | `BitOr`                  | `fn bitor(self, rhs: Rhs) -> Self.Output`             |
+| `a ^ b`        | `BitXor`                 | `fn bitxor(self, rhs: Rhs) -> Self.Output`            |
+| `a << b`       | `Shl`                    | `fn shl(self, rhs: Rhs) -> Self.Output`               |
+| `a >> b`       | `Shr`                    | `fn shr(self, rhs: Rhs) -> Self.Output`               |
+| `a += b`       | `AddAssign`              | `fn add_assign(&mut self, rhs: Rhs)`                  |
+| `a -= b`       | `SubAssign`              | `fn sub_assign(&mut self, rhs: Rhs)`                  |
+| （`*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` 依此类推）                                      |
+| `a == b`       | `Eq`, `PartialEq`        | `fn eq(&self, other: &Self) -> Bool`                  |
+| `a < b`        | `Ord`, `PartialOrd`      | 通过 `cmp(&Self) -> Ordering`                         |
+| `a[i]`         | `Index<Idx>`             | `fn index(&self, i: Idx) -> &Self.Output`             |
+| `a[i] = v`     | `IndexMut<Idx>`          | `fn index_mut(&mut self, i: Idx) -> &mut Self.Output` |
+| `*a`           | `Deref<Target = T>`      | `fn deref(&self) -> &Self.Target`                     |
+| `a()`          | `FnOnce` / `FnMut` / `Fn`| （闭包协议——见下文）                                  |
+
+对于 `T: Neg<Output = Int>`，即使 `value` 是类型为 `T` 的记录，`-value` 也会返回 `Int`。继承的 `Neg` 约束提供相同的结果类型。`T` 上的另一独立协议可以声明其自身的 `Output`。
+
+## 闭包协议 {#closure-protocols}
+
+函数类型分为三种形式：
+
+- **`FnOnce`**——消耗捕获的值；可调用一次。
+- **`FnMut`**——可以修改捕获的值；可调用多次。
+- **`Fn`**——仅不可变捕获；可多次调用且可重入。
+
+`FnMut: FnOnce` 且 `Fn: FnMut: FnOnce`——能力更强的闭包类型包含能力较弱的闭包类型。
+
+## 不可重载运算符 {#non-overloadable-operators}
+
+这些运算符具有固定语义：
+
+| 运算符    | 含义                                                    |
+|-----------|---------------------------------------------------------|
+| `&&`      | 逻辑与，短路求值（若左侧为假则跳过右侧）。              |
+| `\|\|`    | 逻辑或，短路求值。                                      |
+| `=`       | 赋值。                                                  |
+| `..`      | 半开区间（不含上界）。                                  |
+| `..=`     | 闭区间（含上界）。                                      |
+| `?`       | 传播 `Result.Err` / `Maybe.None`。                      |
+| `.await`  | 挂起 Future。                                           |
+| `is`      | 模式测试（`value is Pattern`、`x is Type`）。           |
+| `as`      | 类型转换（`x as Int`、`&x as *mut T`）。                |
+| `\|>`     | 管道——`a \|> f(args)` 脱糖为 `f(a, args)`。             |
+| `??`      | 空值合并——`a ?? b` = `a.unwrap_or(b)`。                 |
+| `.`       | 字段 / 方法访问。                                       |
+| `?.`      | 可选链——`a?.b` = `a.and_then(\|x\| x.b)`。              |
+| `..`      | 剩余部分 / 记录更新（用于模式与记录表达式中）。         |
+| `@`       | 模式别名绑定；`x @ Pattern` 同时绑定 `x` 并测试模式。   |
+| `->`      | 函数类型 / 返回类型箭头。                               |
+| `=>`      | 匹配分支箭头 / 闭包 / lambda。                          |
+
+## 区间运算符 {#range-operators}
+
+两个有界区间运算符都会构造一个 `core.base.iterator.Range<T>`。该值记录了迭代是否包含上界。接受 `Range<Int>` 的函数可以接收其中任意一种写法。
+
+| 表达式     | 生成的值       |
+|------------|----------------|
+| `1..4`     | 1, 2, 3        |
+| `1..=4`    | 1, 2, 3, 4     |
+| `2..2`     | 空             |
+
+在切片索引中可以省略任一边界。例如，`&bytes[1..]` 借用从偏移 1 开始的后缀，而 `&bytes[0..=1]` 借用前两个字节。迭代区间需要为其元素类型实现迭代器。
+
+## 一元引用运算符 {#unary-reference-operators}
+
+```verum
+&x              // Tier 0 托管引用（CBGR（基于能力与代际的引用） 1.2–1.7 ns）
+&checked x      // Tier 1 编译器证明安全（0 ns）
+&unsafe x       // Tier 2 程序员证明安全（0 ns），需要 `unsafe` 块
+&mut x          // 可变引用
+&checked mut x
+&unsafe mut x
+*x              // 解引用——对 &T/&checked T 安全；对 &unsafe T 和裸指针不安全
+```
+
+请参阅 [language/references](/zh/docs/language/references)。
+
+## 复合赋值 {#compound-assignment}
+
+`a += b` 是 `a = a + b` 的语法糖，但在实现时编译器会调用 `AddAssign` 协议，从而避免临时拷贝：
+
+```verum
+let mut xs = [1, 2, 3];
+xs += 4;                        // 脱糖为 xs.add_assign(4)
+```
+
+每个二元算术/按位运算符都有对应的 `*Assign` 协议。
+
+## `is` 运算符 {#the-is-operator}
+
+```verum
+if value is Maybe.Some(x)    { ... }                 // 模式测试，绑定 x
+while result is Pending()    { poll(); }             // 循环条件
+if x is not None             { use(x); }             // 取反
+```
+
+`is` 与 `==`/`<`/`>` 具有相同的优先级（第 11 级）。它是一个模式**测试**；该模式引入的绑定在可访问的作用域内向外延伸至测试表达式之外。
+
+:::note{title="`is` 不接受守卫条件，且类型测试属于模式"}
+
+**模式后接守卫条件会导致解析错误。** 语言不支持 `is P if cond`；`matches!(x, P if cond)` 需改写为带守卫分支的 `match`。
+
+    if v is Some2(n) if n > 0 { ... }
+    error<E018>: Parse error: unexpected keyword `if`, expected `{`
+
+**类型测试是一个模式（PATTERN），而非表达式。** `let flag = value is Int;` 会被拒绝——"Pattern 'Int' is not a defined constant"——因为文法将 `x is Type` 归入模式之下。它在模式位置可以正常工作：
+
+    let v: Int = 7;
+    match v { x is Int => "Int", _ => "other" }     // "Int"
+
+类型测试会将值的运行时类型与声明类型进行比较，而不是将类型名称字符串索引与变体标签进行比较。
+
+请参阅 [language/patterns](/zh/docs/language/patterns) 与 [language/active-patterns](/zh/docs/language/active-patterns)。
+
+## `as` 运算符 {#the-as-operator}
+
+`as` 执行**值转换**——而非原始内存重解释：
+
+```verum
+let n: Int = 3.7 as Int;        // 截断为 3（通过 Float.to_int）
+let s: Int = "42" as Int;       // 解析——若无法解析则在编译期报错
+let p: *mut Byte = slice.as_ptr();
+let b: Byte = (n as u8);
+```
+
+`as` 在实现了 `From`/`Into` 协议时分派给对应协议，对原生类型则分派给编译器内置转换。
+
+## 管道 `|>` 与方法管道 `|> .method()` {#pipe-and-method-pipe-method}
+
+```verum
+let sum =
+    list
+    |> .filter(|x| x > 0)
+    |> .map(|x| x * 2)
+    |> .sum();
+
+// 等价于：
+let sum = list.filter(|x| x > 0).map(|x| x * 2).sum();
+```
+
+对于普通函数：
+
+```verum
+value |> transform(extra_arg)
+// 脱糖为：
+transform(value, extra_arg)
+```
+
+方法管道形式（`|> .method(args)`）是用于可链式调用管道的文法级语法糖；请参阅 [language/syntax](/zh/docs/language/syntax)。
+
+## 可选链 `?.` {#optional-chaining}
+
+*等价于：*
+
+| | |
+|---|---|
+| `user?.address?.city?.name` | 若任一步骤为 None 则返回 `Maybe.None` |
+| `user.and_then(\|u\| u.address)` |  |
+| `.and_then(\|a\| a.city)` |  |
+| `.and_then(\|c\| c.name)` |  |
+
+每个 `?.method()` 都会在遇到 `Maybe.None` 时短路；结果类型为 `Maybe<Final>`。
+
+## 空值合并 `??` {#null-coalesce}
+
+```verum
+let name = preferred ?? default ?? "anonymous";
+// preferred 和 default 为 Maybe<Text>；"anonymous" 为最终兜底值
+```
+
+若 `a.is_some()` 为真，则 `a ?? b` 返回 `a.unwrap()`，否则返回 `b`。左结合链式求值。
+
+## 错误传播 `?` {#error-propagation}
+
+```verum
+fn load() -> Result<Config, Error> {
+    let text = read_file(path)?;                     // 传播 IoError → Error
+    let cfg  = parse(&text)?;                        // 传播 ParseError → Error
+    Result.Ok(cfg)
+}
+```
+
+`?` 是后缀运算符。对于 `Result.Ok(v)` 它求值为 `v`；对于 `Result.Err(e)` 它提前返回 `Result.Err(From.from(e))`，通过 `From` 转换内部错误类型。
+
+同样适用于 `Maybe`：
+
+```verum
+fn first(xs: &List<Int>) -> Maybe<Int> {
+    let head = xs.first()?;                          // 传播 None
+    Maybe.Some(*head * 2)
+}
+```
+
+## 优先级示例 {#precedence-examples}
+
+```verum
+a + b * c == b * c + a          // 解析为： ((a + (b * c)) == ((b * c) + a))
+let v = x ?? y |> .foo();       // 解析为： let v = (x ?? y) |> .foo();
+a && b || c                     // 解析为： ((a && b) || c)
+match x is Some(v) && v > 0 { ... }   // 解析为： match (x is Some(v) && v > 0)
+-x.y                             // 解析为： -(x.y)
+```
+
+对于看起来有歧义的代码，请加上括号。
+
+## 另请参阅 {#see-also}
+
+- **[语法](/zh/docs/language/syntax)** — 运算符如何融入文法。
+- **[协议](/zh/docs/language/protocols)** — `Add`、`Ord`、`Display` 等。
+- **[模式](/zh/docs/language/patterns)** — `is` 模式测试。
+- **[错误处理](/zh/docs/language/error-handling)** — 上下文中的 `?`。
+- **[引用](/zh/docs/language/references)** — `&T` / `&checked T` / `&unsafe T`。

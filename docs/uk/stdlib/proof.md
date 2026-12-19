@@ -1,0 +1,225 @@
+---
+sidebar_position: 2
+title: proof
+description: Пакети proof-carrying code та рефлексія уточнень — кожен публічний тип.
+status: regression-only
+locale: "uk"
+canonicalId: "stdlib/proof"
+canonicalSha256: "508534342a880f0b"
+slug: "/uk/docs/stdlib/proof"
+---
+
+# `core.proof` — Інфраструктура доведень {#core-proof-proof-infrastructure}
+
+Підтримка часу виконання для зберігання пакетів доведень та рефлексії. Два
+публічних файли; один застарілий. Ці контейнери зберігають артефакти;
+конструювання пакета або додавання `@verify(certified)` не є логічним
+прийняттям. Переносимий верифікатор (checker) та елаборатор обмеженого сирцевого
+коду відокремлені від цих носіїв часу виконання; див.
+[профіль верифікації](../verification/knowledge-systems.md).
+
+Старіша модель `core.verify.kernel_v0` у бібліотеці також відрізняється від
+нативного верифікатора. Її незавершені процедури підстановки/редукції не слід
+інтерпретувати як верифіковану реалізацію чи доведення коректності виробничого ядра.
+
+| Файл | Що в ньому |
+|---|---|
+| `pcc.vr` | `GoalHash`, `ProofCertificate`, `ProofBundle`, `BundleMetadata`, `BundleCert`, операції з пакетами |
+| `reflection.vr` | `ReflectedFunction`, `ReflectabilityVerdict`, рендеринг рефлексії у SMT-LIB |
+| `contracts_old.vr` | застарілий механізм контрактів (внутрішній; замінений логікою Хоара в `verum_verification`) |
+
+---
+
+## Proof-Carrying Code — `pcc.vr` {#proof-carrying-code-pcc-vr}
+
+Пакет доведень у стилі Некули: модуль VBC може містити сертифікати для
+SMT-цілей, які були доведені під час його компіляції, щоб наступні споживачі
+могли повторно перевірити доведення без запуску всього компілятора.
+
+### `GoalHash` {#goalhash}
+
+```verum
+type GoalHash is { digest: Text };         // SHA-256 цілі SMT-LIB
+
+fn goal_hash(digest: Text) -> GoalHash
+```
+
+### `ProofCertificate` {#proofcertificate}
+
+```verum
+type ProofCertificate is {
+    goal_text: Text,                     // відрендерена ціль SMT-LIB
+    solver: Text,                        // "backend-a" | "backend-b" | "portfolio" | "manual"
+    proof_object: Text,                  // терм доведення конкретного розв'язувача (base64)
+    duration_ms: Int { >= 0 },
+    timestamp: Text,                     // ISO-8601
+};
+
+fn proof_certificate(
+    goal_text: Text,
+    solver: Text,
+    proof_object: Text,
+    duration_ms: Int { >= 0 },
+    timestamp: Text,
+) -> ProofCertificate;
+```
+
+### `BundleMetadata` {#bundlemetadata}
+
+```verum
+type BundleMetadata is {
+    compiler_version: Text,
+    source_path: Text,
+    certificate_count: Int { >= 0 },
+    total_duration_ms: Int { >= 0 },
+};
+```
+
+### `ProofBundle` {#proofbundle}
+
+```verum
+type BundleCert is { hash: GoalHash, cert: ProofCertificate };
+
+type ProofBundle is {
+    certificates: Map<Text, ProofCertificate>,
+    metadata: BundleMetadata,
+};
+
+// Поверхня v0.1 (авторитетна — див. core/proof/pcc.vr)
+public fn empty_bundle(compiler_version: Text, source_path: Text) -> ProofBundle;
+public fn bundle_add(b: ProofBundle, h: GoalHash, c: ProofCertificate) -> ProofBundle;
+public fn bundle_lookup(b: ProofBundle, digest: Text) -> Maybe<ProofCertificate>;
+```
+
+Поточна статистика доступна безпосередньо в самому пакеті через
+`b.metadata.certificate_count` та `b.metadata.total_duration_ms` — конструктор
+`empty_bundle` ініціалізує їх, а `bundle_add` збільшує при кожному вставлянні,
+тож викликачам не потрібен окремий аксесор. Семантику злиття (об'єднання двох
+пакетів) відкладено до майбутнього випуску — наразі викликачі згортають
+`bundle_add` по списку `certificates` другого пакета.
+
+### Приклад {#example}
+
+```verum
+let mut bundle = empty_bundle("verum-0.32", "src/main.vr");
+
+let cert = proof_certificate(
+    "(assert (not (forall ((x Int)) (=> (> x 0) (> (+ x 1) 0)))))",
+    "smt-backend",
+    BASE64_PROOF_BLOB,
+    duration_ms = 3,
+    timestamp = "2026-04-15T20:30:00Z",
+);
+bundle = bundle_add(bundle, goal_hash("g/binary_search/postcond#1"), cert);
+
+match bundle_lookup(bundle.clone(), "g/binary_search/postcond#1") {
+    Some(c) => print(f"verified by {c.solver} in {c.duration_ms} ms"),
+    None    => print("no certificate found"),
+}
+```
+
+### Вбудовування у VBC {#embedding-into-vbc}
+
+`verum_vbc` серіалізує `ProofBundle` у секцію `proof_certificates` архіву VBC,
+коли діє `@verify(certified)`. Споживач може:
+
+- **довіряти** сертифікату та пропустити верифікацію;
+- **повторно верифікувати** офлайн, передавши `cert.goal_text` + `cert.proof_object`
+  назад до зазначеного `solver`;
+- **відхилити**, якщо пакет відсутній або невалідний.
+
+---
+
+## Рефлексія уточнень — `reflection.vr` {#refinement-reflection-reflection-vr}
+
+Дозволяє визначеним користувачем чистим предикатам з'являтися як означення в
+SMT-розв'язувачі. **Брама коректності (soundness gate)** гарантує, що рефлексії
+підлягають лише чисті, одно-виразні, замкнені функції — решту компілятор
+залишає неінтерпретованими.
+
+### `ReflectedFunction` {#reflectedfunction}
+
+```verum
+type ReflectedFunction is {
+    name: Text,
+    parameters: List<Text>,
+    body_smtlib: Text,
+    return_sort: Text,
+    parameter_sorts: List<Text>,
+};
+
+fn reflected_fn(
+    name: Text,
+    parameters: List<Text>,
+    body_smtlib: Text,
+    return_sort: Text,
+    parameter_sorts: List<Text>,
+) -> ReflectedFunction;
+```
+
+### `ReflectabilityVerdict` {#reflectabilityverdict}
+
+```verum
+type ReflectabilityVerdict is
+    | Reflectable
+    | NotReflectable { reason: Text };
+
+fn is_reflectable(
+    name: Text,
+    is_pure: Bool,
+    is_total: Bool,
+    is_closed: Bool,
+) -> ReflectabilityVerdict;
+```
+
+Функція підлягає рефлексії тоді й лише тоді, коли виконуються всі три умови.
+Типові причини відмови: виклики I/O, неструктурна рекурсія без міри спадання,
+вільні змінні, захоплені з оточення.
+
+### Рендеринг SMT-LIB {#smt-lib-rendering}
+
+```verum
+public fn to_smtlib_decl(f: ReflectedFunction) -> Text;
+public fn to_smtlib_axiom(f: ReflectedFunction) -> Text;
+```
+
+- `to_smtlib_decl` генерує `(declare-fun NAME (S₁ … Sₙ) S)` — декларацію
+  неінтерпретованої функції.
+- `to_smtlib_axiom` генерує `(assert (forall ((x₁ S₁) … (xₙ Sₙ))
+  (= (NAME x₁ … xₙ) BODY)))` — або `(assert (= (NAME) BODY))` для нульарних
+  функцій. Це універсально квантифікована рівність, а не рекурсивне означення,
+  щоб розв'язувач залишався у фрагментах логіки першого порядку без потреби в
+  підтримці `define-fun-rec`.
+
+### Приклад {#example-1}
+
+```verum
+fn is_sorted(xs: &List<Int>) -> Bool {
+    forall i in 0..xs.len() - 1. xs[i] <= xs[i + 1]
+}
+
+// Компілятор генерує еквівалентну ReflectedFunction:
+let r = reflected_fn(
+    "is_sorted",
+    ["xs"],
+    "(forall ((i Int)) (=> (and (>= i 0) (< i (- (List.len xs) 1))) (<= (List.get xs i) (List.get xs (+ i 1)))))",
+    "Bool",
+    ["(List Int)"],
+);
+
+// Форма аксіоми — це те, що бачить розв'язувач:
+let ax = to_smtlib_axiom(r);
+```
+
+Тепер `Sorted<Int> is List<Int> { is_sorted(self) }` є придатним до використання
+типом-уточненням, де `is_sorted` виступає іменованим предикатом, який
+SMT-розв'язувач може розгортати за вимогою.
+
+---
+
+## Перехресні посилання {#cross-references}
+
+- **[Верифікація → рефлексія уточнень](/uk/docs/verification/refinement-reflection)** — користувацька поверхня.
+- **[Верифікація → доведення](/uk/docs/verification/proofs)** — DSL теорем і лем, що створює ці сертифікати.
+- **[Архітектура → інтеграція SMT](/uk/docs/architecture/smt-integration)** — як розв'язувач споживає ці типи.
+- **[Архітектура → байткод VBC](/uk/docs/architecture/vbc-bytecode)** — секція `proof_certificates` в архіві VBC.

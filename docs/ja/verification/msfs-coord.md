@@ -1,0 +1,294 @@
+---
+sidebar_position: 20
+title: "MSFS 座標 (Framework, ν, τ)"
+description: "Verum ドキュメント：MSFS 座標 (Framework, ν, τ)。"
+locale: "ja"
+canonicalId: "verification/msfs-coord"
+canonicalSha256: "4b79b71dc914b354"
+slug: "/ja/docs/verification/msfs-coord"
+---
+
+# MSFS 座標 — 定理の `(Framework, ν, τ)` 束 {#msfs-coordinate-framework-ν-τ-lattice-for-theorems}
+
+> Verum のすべての定理には標準的な MSFS 座標 `(Framework, ν, τ)` が存在します。すなわち、どの Rich 基礎理論に依存するか、どの Diakrisis ν 階層に位置するか、そしてその証明が内包的（intensional, τ=1）か外延的（extensional, τ=0）かを表します。座標は監査時に計算され、定理を MSFS の分類 2-スタック `𝔐` へと射影します。
+
+
+---
+
+## 1. MSFS 分類器 {#1-the-msfs-classifier}
+
+`𝔐` は形式体系のモジュライ空間 — MSFS の分類 2-スタック（[Sereda 2026, DOI 10.5281/zenodo.19755781](https://doi.org/10.5281/zenodo.19755781)）です。その点は *Rich 基礎理論*（(R1)–(R5) を満たす形式理論）の森田同値類であり、k-射は忠実な解釈および証明可能な自然同値です。
+
+定理 T は `𝔐` において*座標* `(Fw, ν, τ)` を持ちます。
+
+- **Fw** — フレームワークフットプリント：T が依存する `@framework(name, citation)` 公理の集合。T の CoreTerm を走査し、すべての `FrameworkAxiom` ノードを抽出することで計算されます。
+- **ν** — Diakrisis 深度階層化順序数：T の推論がどれほど M 反復されているかを表します。通常の帰納的証明では有限、∞-圏論インフラストラクチャを呼び出す証明では ω、複数の ω 階層依存関係を合成する証明では ω·n+k となります。
+- **τ** — 内包フラグ：内包的等価性を尊重する証明では `true`（内包的、MLTT スライス）、作用素代数的または定義的崩壊（例：Connes 再構成、Petz 分類）に依存する証明では `false`（外延的、ETT スライス）となります。
+
+座標は以下のコマンドで計算および表示されます。
+
+```bash
+verum audit --coord src/   # プレーン出力
+verum audit --coord --format json src/   # CI 向け出力
+```
+
+---
+
+## 2. `Ordinal` 型 {#2-the-ordinal-type}
+
+ν は*可算順序数*です。`core.theory_interop.coord` は、ε₀ 未満のすべてをカバーするエンコーディングを提供しており、標準 6 種（standard six-pack）が必要とする範囲をはるかに超えています。このエンコーディングは、ε₀ 未満の標準的なカントール標準形プレフィックスです。
+
+```verum
+@derive(Clone)
+public type Ordinal is {
+    omega_coefficient: Int,   // 0 ⇒ 有限; 1 ⇒ ω; 2 ⇒ ω·2; …
+    finite_offset:     Int,   // 加法剰余
+};
+```
+
+対 `(omega_coefficient, finite_offset)` は順序数 `ω·omega_coefficient + finite_offset` を符号化するため、以下のようになります。
+
+| 順序数 | `omega_coefficient` | `finite_offset` |
+|---|---|---|
+| 0 | 0 | 0 |
+| 1, 2, 3, … | 0 | 1, 2, 3, … |
+| ω | 1 | 0 |
+| ω + 1, ω + 2 | 1 | 1, 2 |
+| ω·2 | 2 | 0 |
+| ω·2 + 1 | 2 | 1 |
+| ω·n + k | n | k |
+
+コンストラクタ：
+
+```verum
+ord_zero()                   // 0
+ord_finite(n)                // n
+ord_omega()                  // ω
+ord_omega_plus(k)            // ω + k
+ord_omega_times(n)           // ω · n
+ord_omega_times_plus(n, k)   // ω·n + k
+```
+
+比較 `ord_lt(a, b)` は対に対する辞書式順序であり、ε₀ までの順序数 `<` 関係に厳密に忠実です。
+`ω·a₁ + b₁ < ω·a₂ + b₂  ⇔  a₁ < a₂ ∨ (a₁ = a₂ ∧ b₁ < b₂)`。
+`ord_max` は辞書式最大値を返し、`ord_eq` は構造的等価性を表します。
+
+同じエンコーディングは `<implementation>
+commands/audit.rs::CliOrdinal` にも存在するため、`.vr` 標準ライブラリと CLI は ν のレンダリングにおいてバイト単位で一致します。この共有エンコーディングが単一の信頼情報源です。
+
+---
+
+## 3. 標準 6 種（six-pack）の ν テーブル {#3-the-standard-six-pack-ν-table}
+
+`core.theory_interop.coord::known_ordinal` は、VVA 標準 6 種（[検証インターフェース](framework-axioms.md)）と中立的な Actic 分節（articulation）に対するキュレーション済み `(framework, ν)` ルックアップテーブルを提供します。
+
+| フレームワーク | ν | 根拠 |
+|---|---|---|
+| `actic.raw` | 0 | 基礎理論なし。束の中立元。 |
+| `lurie_htt` | ω | ∞-圏完備化、ω 階層インフラストラクチャ。 |
+| `schreiber_dcct` | ω + 2 | 凝集 ∞-トポスは `lurie_htt` を `∫ ⊣ ♭ ⊣ ♯`（2 つの追加様相）で拡張します。 |
+| `connes_reconstruction` | ω | 作用素代数的 ∞-表現。Lurie HTT と同じ深度。 |
+| `petz_classification` | 2 | 有限次元行列計量。有界解析。 |
+| `arnold_catastrophe` | 2 | 余次元 ≤ 4 標準形分類器。有界余次元。 |
+| `baez_dolan` | ω + 1 | 安定化仮説を伴う n-圏。 |
+| `owl2_fs` | 1 | SROIQ 記述論理決定可能断片。有界様相深度を持つ一階述語論理。 |
+
+ユーザー定義フレームワークは `(0, intensional)` にフォールバックします。このテーブルは*キュレーション済み*であり、コミュニティのフレームワークは標準の `@framework` 登録パイプラインを通じてエントリを申請します。
+
+---
+
+## 4. τ フラグ {#4-the-τ-flag}
+
+τ は、*内包的*基礎理論（Per Martin-Löf — 型は命題、等価性はパス）と*外延的*基礎理論（Bishop — 型は集合、等価性は決定可能）を分離します。Verum のカーネルは τ=1（内包的、CCHM キュービカルベースライン）です。フレームワーク公理パッケージは、その本体が内包的構造（同値、パス、ホモトピー）について語る場合は τ=1 となり、外延的構造（作用素代数、ヒルベルト空間射影、有界行列計量）について語る場合は τ=0 となります。
+
+| フレームワーク | τ | 備考 |
+|---|---|---|
+| `actic.raw` | extensional | 自明に外延的 — 基礎理論なし。 |
+| `lurie_htt` | intensional | 準圏、∞-圏論的同値。 |
+| `schreiber_dcct` | intensional | 凝集 ∞-トポスプリミティブはパスです。 |
+| `connes_reconstruction` | extensional | スペクトル三つ組の定義的崩壊。 |
+| `petz_classification` | extensional | 定義的等価性のもとで決定される作用素単調関数。 |
+| `arnold_catastrophe` | intensional | 位相的カタストロフィー標準形。 |
+| `baez_dolan` | intensional | n-圏論インフラストラクチャは内包的です。 |
+| `owl2_fs` | intensional | DL 構文木は内包的パス情報を保持します。 |
+
+`coord_of(α)` 関数は、ルックアップテーブルから直接 `(α.framework, ν, τ)` を返します。
+
+---
+
+## 5. `theorem_coord` 射影 {#5-the-theoremcoord-projection}
+
+定理は通常、**複数**のフレームワーク公理に依存します。`theorem_coord` は、MSFS 座標のリストを `(Set<Framework>, Ordinal, TauFlag)` 束における上限へと射影します。
+
+```verum
+public type MsfsTheoremCoord is {
+    frameworks: List<Text>,    // ソート済み、重複除去済み
+    ordinal:    Ordinal,       // 依存関係の上限（sup）
+    tau:        Bool,          // ∧（すべての依存関係が内包的な場合のみ内包的）
+};
+
+public fn theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord;
+```
+
+束論的意味論：
+
+- **`frameworks`** — 公理ごとのフレームワーク名の和集合。このリストは*フットプリント*（証明がどの Rich 基礎理論に属するか）を表します。
+- **`ordinal`** — 公理ごとの順序数の上限（辞書式最大値）。`lurie_htt` (ω) と `petz_classification` (2) を呼び出す定理は ν = ω となり、`schreiber_dcct` (ω+2) と `lurie_htt` (ω) を呼び出す定理は ν = ω+2 となります。
+- **`tau`** — *連言的*：すべての依存関係が内包的な場合にのみ、定理は内包的になります。1 つでも外延的な依存関係があると定理全体が外延的に反転します。外延性は τ-連言の*吸収元*であり、いかなるコンテキストにおいても外延的公理がその利用者全体を強制的に外延的スライスへ移行させるというメタ理論的事実を反映しています。
+
+空の依存関係を持つ定理は、カーネルのみのベースラインに一致する束の最小元 `(∅, 0, intensional)` に着地します。
+
+### 5.1 具体例 {#5-1-worked-example}
+
+```verum
+mount core.action.articulation;
+mount core.theory_interop.coord;
+
+let mut deps: List<MsfsCoord> = List.new();
+deps.push(coord_of(articulation_new("lurie_htt", "Lurie 2009", "yoneda")));
+deps.push(coord_of(articulation_new("schreiber_dcct", "Schreiber 2013", "shape")));
+deps.push(coord_of(articulation_new("petz_classification", "Petz 1996", "monotone")));
+
+let agg: MsfsTheoremCoord = theorem_coord(deps);
+
+// { ω, ω+2, 2 } 上の上限（sup）= ω+2
+assert(ord_eq(agg.ordinal.clone(), ord_omega_plus(2)));
+
+// petz_classification が外延的 ⇒ 定理全体が外延的
+assert(!agg.tau);
+
+// 3 つのフレームワークが記録される。
+assert(agg.frameworks.len() == 3);
+```
+
+---
+
+## 6. `verum audit --coord` CLI {#6-the-verum-audit-coord-cli}
+
+`verum audit --coord` は、プロジェクト内のすべての `@framework(name, "citation")` マーカー（定理、補題、系、公理）を走査し、一意な各フレームワークを `(Framework, ν, τ)` 座標へ射影します。プレーン出力では ν / τ バナーを添えてフレームワークごとにグループ化し、JSON 出力では利用側が Unicode レンダリングを再パースすることなく辞書式にソートできるよう、構造化された `(omega_coefficient, finite_offset)` 対を出力します。
+
+```bash
+$ verum audit --coord
+         --> Computing MSFS coordinate (Framework, ν, τ) per theorem
+
+MSFS coordinate (Framework, ν, τ) per theorem
+──────────────────────────────────────────────────
+  Parsed 1 .vr file(s), skipped 0 unparseable file(s).
+
+  Found 4 theorem-level marker(s) across 4 framework(s):
+
+  ▸ connes_reconstruction  ν=ω  τ=extensional  (1 marker)
+    · axiom spectral_reconstruction  —  Connes-Chamseddine 2008  (src/lib.vr)
+
+  ▸ lurie_htt  ν=ω  τ=intensional  (1 marker)
+    · axiom yoneda_full  —  Lurie 2009 — HTT 6.2.2.7  (src/lib.vr)
+
+  ▸ petz_classification  ν=2  τ=extensional  (1 marker)
+    · axiom monotone_metrics  —  Petz 1996  (src/lib.vr)
+
+  ▸ schreiber_dcct  ν=ω+2  τ=intensional  (1 marker)
+    · axiom cohesive_modalities  —  Schreiber arXiv:1310.7930  (src/lib.vr)
+```
+
+JSON 出力（一部省略）：
+
+```json
+{
+  "schema_version": 1,
+  "frameworks": [
+    {
+      "framework": "lurie_htt",
+      "ordinal": "ω",
+      "ordinal_omega_coefficient": 1,
+      "ordinal_finite_offset": 0,
+      "tau": true,
+      "usages": [
+        {
+          "item_kind": "axiom",
+          "item_name": "yoneda_full",
+          "citation": "Lurie 2009 — HTT 6.2.2.7",
+          "file": "src/lib.vr"
+        }
+      ]
+    }
+  ]
+}
+```
+
+構造化対 `(ordinal_omega_coefficient, ordinal_finite_offset)` により、ダッシュボードは Unicode グリフをパースすることなく `{ω, ω+2, 2, 0}` を正しくソートできます。
+
+---
+
+## 7. 3 つの理論相互運用操作 {#7-the-three-theory-interop-operations}
+
+`core.theory_interop.core` は、検証インターフェースから 3 つの操作を提供します。
+
+```verum
+public fn load_theory(T: TheoryDescriptor) -> Articulation;        // §10.1
+public fn translate(source, target, partial)                       // §10.2
+    -> Result<ArticulationFunctor, ObstructionReport>;
+public fn check_coherence(translations: List<ArticulationFunctor>) // §10.3
+    -> Result<DescentWitness, CoherenceFailure>;
+```
+
+### 7.1 `load_theory` — 米田埋め込み {#7-1-loadtheory-yoneda-embedding}
+
+外部理論 `T`（公理 + シグネチャ + 任意のモデル圏）を読み込み、米田埋め込み `y: T → PSh(T)` を通じて Articulation として登録します。この埋め込みは充満忠実（fully faithful）であるため、登録された Articulation は入力理論と圏同値になります。
+
+### 7.2 `translate` — カン拡張 {#7-2-translate-kan-extension}
+
+部分関手 `F₀: source.generators → target` を計算し、続いて各点左カン拡張 `Lan F₀` を計算します。`ArticulationFunctor`（証人）またはメトリクス `Obs(F) ∈ [0, 1]` を伴う `ObstructionReport` のいずれかを返します。
+
+§10.2 判定しきい値（`core.theory_interop.coord::TranslationVerdict` に収録）：
+
+| 範囲 | 判定 | 受理するか |
+|---|---|---|
+| `Obs(F) == 0` | 森田同値証人（Morita-equivalence witness） | はい |
+| `(0, 0.05]` | 強い翻訳（Strong translation） | はい |
+| `(0.05, 0.20]` | 中程度の翻訳（Moderate translation） | はい |
+| `(0.20, 0.50]` | 弱い翻訳（Weak translation） | はい |
+| `(0.50, 1]` | 翻訳不能（拒否）（Untranslatable） | いいえ |
+
+```verum
+let verdict: TranslationVerdict = verdict_of(0.10);
+match verdict {
+    Moderate => print("translation admitted with caveats"),
+    _        => panic("expected Moderate"),
+}
+assert(verdict_admits(Moderate));
+assert(!verdict_admits(Untranslatable));
+```
+
+### 7.3 `check_coherence` — チェック降下（Čech descent） {#7-3-checkcoherence-čech-descent}
+
+翻訳リストから対ごとの交差からなる余単体的図式を構築し、3 重の重なり上のコサイクル条件を検証します。`DescentWitness`（成功）または `CoherenceFailure`（失敗した具体的なコサイクルを含む）のいずれかを返します。
+
+これは理論翻訳の*ウェブ*が大域的に整合的な描像を形成できるようにする**降下操作**です。翻訳が 3 重の重なり上で一致するため、それらは単一の大域的切断（global section）へと貼り合わされます。
+
+---
+
+## 8. コードベース内の参照箇所 {#8-where-to-look-in-the-codebase}
+
+| インターフェース | ソース |
+|---------|--------|
+| §10.1 `load_theory`（米田） | `core/theory_interop/core.vr` |
+| §10.2 `translate`（カン拡張）および `TranslationVerdict` | `core/theory_interop/core.vr`, `core/theory_interop/coord.vr` |
+| §10.3 `check_coherence`（チェック降下） | `core/theory_interop/core.vr` |
+| §10.4 `coord_of(α)` 分節ごとの射影 | `core/theory_interop/coord.vr` |
+| §10.4 `theorem_coord` 複数フレームワーク上限 | `core/theory_interop/coord.vr` |
+| `verum audit --coord` プレーン + JSON 出力 | `audit` モジュール |
+| 構造化 `Ordinal` 型（カントール標準形） | `core/theory_interop/coord.vr` |
+| ユーザー定義フレームワーク向け `register_framework_coord` API | `core/theory_interop/coord.vr` |
+
+`verum self-verify --corpus-coord` は機能的に `verum audit --coord` でカバーされており、どちらの名前も同じ成果物を出力します。
+
+---
+
+## 9. 関連資料 {#9-further-reading}
+
+- [フレームワーク公理](framework-axioms.md) — ここで消費される Articulation を生成する `@framework(name, citation)` システム。
+- [OC / DC 双対標準ライブラリ](actic-dual.md) — 双対性の依存関係中心側であり、`Articulation` と `Enactment` の源泉。
+- [分節の健全な取り扱い](articulation-hygiene.md) — フレームワーク公理レイヤーと相互作用する自己言及的構成要素の表面健全性ルール。
+- [信頼カーネル](trusted-kernel.md) — フレームワーク公理を消費するカーネル規則（`K-FwAx`, `K-Refine`）。
+- 
+- MSFS 仕様 — 本モジュールの API が従うモジュライ 2-スタック `𝔐` および `(Fw, ν, τ)` 射影を定義しています。アップストリームの文書（Sereda プレプリント、MSFS）は、4 つの階層 `L_Fnd ⊋ L_Cls ⊋ L_Cls_top ⊋ L_Abs` および `L_Abs == ∅` を示す AFN-T 証明に対する規範的リファレンスです。

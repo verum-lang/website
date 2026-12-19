@@ -1,0 +1,560 @@
+---
+sidebar_position: 11
+title: "secrets — Vault / Cloud-Secret-Stores"
+description: "Einheitliches SecretStore-Protokoll mit Backends für AWS Secrets Manager, GCP Secret Manager und HashiCorp Vault."
+locale: "de"
+canonicalId: "stdlib/security/secrets"
+canonicalSha256: "be5f995ab19e3763"
+slug: "/de/docs/stdlib/security/secrets"
+---
+
+# `core.security.secrets` — Secret-Stores {#core-security-secrets-secret-stores}
+
+:::caution{title="Die Secret-Store-Clients besitzen in diesem Build kein Backend"}
+
+`VaultClient`, der Client für AWS Secrets Manager und der Client für GCP Secret
+Manager sind deklarierte Oberflächen: **Jeder** Methodenrumpf bei allen dreien
+ist ein einzelnes Laufzeit-Intrinsic, das dieser Build nicht implementiert.
+`core/security/secrets/vault.vr` ist der deutlichste Fall — `connect`,
+`kv_read`, `kv_write`, `kv_delete`, `kv_list`, `transit_encrypt`,
+`transit_decrypt`, `renew_token` und `close` sind neun Methoden und neun
+`@intrinsic("verum.vault.…")`-Aufrufe, und alle neun Schlüssel liegen in der
+eingefrorenen Menge nicht implementierter Intrinsics.
+
+Ein Aufruf bricht daher vor jeglicher Netzwerk-I/O ab, mit einer Panic, die
+den Schlüssel nennt — dieselbe Ausprägung wie bei Geschwisterfamilien gemessen:
+
+```
+-> Panic: @intrinsic("verum.pq.ml_kem_keygen") is not implemented in
+   this build (called from ml_kem_keygen); it has no registry entry,
+   so there is no value to return
+```
+
+Präzise formuliert, weil der Unterschied zählt: Der obige Panic-Text wurde
+durch Ausführen eines Geschwistermoduls erzeugt. Die Vault-, AWS- und
+GCP-Aufrufe wurden **gelesen**, nicht ausgeführt — sie sind `async` und
+benötigen eine Laufzeit, um erreicht zu werden. Gemessen ist, dass jeder ihrer
+Rümpfe ein nicht implementiertes Intrinsic ist.
+
+**Was heute funktioniert:** Die Konfigurations- und Referenztypen —
+`VaultConfig`, `VaultAuth`, `SecretReference` und die Strukturen der Rotations-/
+Caching-Richtlinien — sind gewöhnliches Verum. Verdrahtungs- und
+Richtliniencode kann bereits jetzt geschrieben und geprüft werden.
+
+Dieser Hinweis verliert in dem Moment seine Gültigkeit, in dem ein
+`verum.vault.*`-, `verum.aws.secretsmanager_*`- oder
+`verum.gcp.secretmanager_*`-Intrinsic implementiert wird.
+
+:::
+
+
+## Warum ein Secrets-Modul? {#why-a-secrets-module}
+
+Jede reale Anwendung hat Secrets: Datenbankpasswörter, API-Tokens, private
+TLS-Schlüssel, OAuth-Client-Secrets, Verschlüsselungsschlüssel. Sie bringen
+nicht verhandelbare Anforderungen mit:
+
+1. **Nicht im Quellcode.** Nicht in Git. Nicht in Docker-Images. Nicht in einer
+   mit dem Binary ausgelieferten `config.toml`.
+2. **Nicht in Umgebungsvariablen** — sie sind für Kindprozesse sichtbar,
+   können in `/proc/<pid>/environ` erscheinen und werden von Absturzberichten
+   protokolliert.
+3. **Rotierbar.** Kompromittierte Secrets werden ersetzt. Ihr Code muss die
+   Rotation ohne Neustart übernehmen.
+4. **Auditiert.** Wer hat wann und von welcher Maschine auf welches Secret
+   zugegriffen.
+5. **Zugriffskontrolliert.** Dienste erhalten genau die Secrets, die sie
+   benötigen, und keine anderen.
+
+Die Industrie hat sich auf **externe Secret-Stores** geeinigt: Vault, AWS
+Secrets Manager, GCP Secret Manager, Kubernetes Secrets (mit CSI-Treibern),
+1Password Connect, …. Anwendungen rufen Secrets beim Start (oder bei Bedarf)
+ab, speichern sie niemals im Ruhezustand und protokollieren sie niemals.
+
+## Was dieses Modul bereitstellt {#what-this-module-provides}
+
+- Ein **einheitliches `SecretStore`-Protokoll** — `get`, `put`, `delete`,
+  `list` —, das über die drei großen Cloud-Backends abstrahiert.
+- **Typisierte Fehler** — eine einheitliche `SecretError`-Taxonomie;
+  Backend-spezifische Fehler (`VaultError`, …) werden auf den gemeinsamen Typ
+  abgebildet.
+- **Backends:** HashiCorp Vault, AWS Secrets Manager, GCP Secret Manager.
+
+Die Abstraktion bedeutet: Schreiben Sie Ihre Anwendung gegen `SecretStore` und
+tauschen Sie das konkrete Backend in der Konfiguration aus. Cloud-übergreifendes
+Deployment wird zu einem Konfigurationsdetail, nicht zu einer Codeänderung.
+
+## Kerntypen — `core.security.secrets.core_protocol` {#core-types-core-security-secrets-coreprotocol}
+
+### `SecretError` {#secreterror}
+
+```verum
+public type SecretError is
+    | NotFound { name: Text }
+    | PermissionDenied(Text)                   // 403 / IAM verweigert
+    | Unavailable(Text)                         // 5xx / Netzwerk
+    | AuthenticationFailed(Text)                // lokale Auth fehlt/abgelaufen
+    | Malformed(Text)                           // fehlerhafte Nutzlastform
+    | RateLimited { retry_after: Duration }     // Backend hat Backoff angefordert
+    | VersionNotFound { name: Text, version: SecretVersion }
+    | CryptoError(Text)                         // KMS-Unwrap / -Entschlüsselung fehlgeschlagen
+    | Backend(Text);                            // Backend-spezifischer Auffangfehler
+```
+
+### `SecretVersion` {#secretversion}
+
+```verum
+public type SecretVersion is
+    | Latest
+    | Number(UInt64)           // numerische Version in Vault KV v2
+    | Stage(Text);             // VersionStage in AWS SecretsManager
+```
+
+`Latest` ist fast immer das, was Sie wollen. `Number` / `Stage` dienen der
+Fixierung auf historische Versionen (reproduzierbare Builds, Rollback).
+
+### `SecretReference` {#secretreference}
+
+```verum
+public type SecretReference is {
+    name: Text,                // Backend-spezifischer Pfad
+    version: SecretVersion,
+};
+
+implement SecretReference {
+    pub fn latest(name: Text) -> SecretReference;
+    pub fn at(name: Text, version: SecretVersion) -> SecretReference;
+}
+```
+
+### `Secret` — was Sie zurückerhalten {#secret-what-you-get-back}
+
+```verum
+public type Secret is {
+    reference: SecretReference,
+    data: List<Byte>,             // die Nutzlast
+    metadata: Text,                // opakes Backend-spezifisches JSON
+    created_at: Instant,
+    expires_at: Instant,           // Instant.from_nanos(Int.MAX), falls nicht ablaufend
+};
+
+implement Secret {
+    pub fn reference(&self) -> &SecretReference;
+    pub fn data(&self) -> &List<Byte>;
+    pub fn metadata(&self) -> &Text;
+    pub fn created_at(&self) -> Instant;
+    pub fn expires_at(&self) -> Instant;
+    pub fn as_text(&self) -> Result<Text, SecretError>;
+}
+```
+
+### `SecretStore` — das Protokoll {#secretstore-the-protocol}
+
+```verum
+public type SecretStore is protocol {
+    async fn get(&self, reference: &SecretReference) -> Result<Secret, SecretError>;
+    async fn put(&self, name: &Text, value: &[Byte]) -> Result<SecretVersion, SecretError>;
+    async fn delete(&self, name: &Text) -> Result<(), SecretError>;
+    async fn list(&self, prefix: &Text) -> Result<List<Text>, SecretError>;
+    fn description(&self) -> Text;
+};
+```
+
+Alle drei konkreten Clients (`VaultClient`, `AwsSecretsClient`,
+`GcpSecretsClient`) implementieren `SecretStore`.
+
+---
+
+## Backend — HashiCorp Vault {#backend-hashicorp-vault}
+
+`core.security.secrets.vault`. Unterstützt den KV-v2-Store (den häufigsten
+Vault-Anwendungsfall) mit den Authentifizierungsmethoden AppRole, Token und
+Kubernetes.
+
+### Konfiguration {#configuration}
+
+```verum
+mount core.security.secrets.vault.{VaultConfig, VaultAuth, VaultClient};
+
+public type VaultAuth is
+    /// Statisches Token (aus VAULT_TOKEN env oder explizit).
+    | Token(Text)
+    /// AppRole-Anmeldung — tauscht (role_id, secret_id) gegen ein Client-Token.
+    /// `mount_path` ist der Auth-Mount (Standard "approle").
+    | AppRole { role_id: Text, secret_id: Text, mount_path: Text }
+    /// Kubernetes-SA-Anmeldung — tauscht das Pod-JWT gegen ein Client-Token.
+    /// `jwt_path` ist typischerweise
+    /// `/var/run/secrets/kubernetes.io/serviceaccount/token`.
+    /// `mount_path` ist der Auth-Mount (Standard "kubernetes").
+    | Kubernetes { role: Text, jwt_path: Text, mount_path: Text };
+
+public type VaultConfig is {
+    address: Text,               // "https://vault.internal:8200"
+    namespace: Maybe<Text>,      // Vault-Enterprise-Namespace-Header
+    auth: VaultAuth,
+    kv_mount: Text,              // Standard "secret"
+    tls_skip_verify: Bool,       // in Produktion niemals true
+    request_timeout: Duration,   // Standard 30s
+};
+
+implement VaultConfig {
+    pub fn new(address: Text, auth: VaultAuth) -> VaultConfig;
+    pub fn with_namespace(mut self, ns: Text) -> VaultConfig;
+    pub fn with_kv_mount(mut self, mount_path: Text) -> VaultConfig;
+    pub fn with_tls_skip_verify(mut self, skip: Bool) -> VaultConfig;
+}
+```
+
+### Client {#client}
+
+```verum
+public type VaultClient is { handle: UInt64, config: VaultConfig };
+
+implement VaultClient {
+    pub async fn connect(config: VaultConfig) -> Result<VaultClient, VaultError>;
+    pub async fn kv_read(&self, path: &Text, version: SecretVersion) -> Result<Secret, VaultError>;
+    pub async fn kv_write(&self, path: &Text, value: &[Byte]) -> Result<UInt64, VaultError>;
+    pub async fn kv_delete(&self, path: &Text) -> Result<(), VaultError>;
+    pub async fn kv_list(&self, prefix: &Text) -> Result<List<Text>, VaultError>;
+}
+```
+
+Der Client hält ein im Hintergrund erneuertes Token-Lease; `connect` startet
+den Renewer, `close` (beim Drop aufgerufen) widerruft das Lease sauber.
+
+### Schnellbeispiel — ein DB-Passwort abrufen {#quick-example-fetch-a-db-password}
+
+```verum
+mount core.security.secrets.vault.{VaultConfig, VaultAuth, VaultClient};
+mount core.security.secrets.core_protocol.{SecretReference};
+
+async fn load_db_password() -> Result<Text, Error> {
+    let config = VaultConfig.new(
+        "https://vault.prod.internal:8200".into(),
+        VaultAuth.Kubernetes {
+            role: "billing-api".into(),
+            jwt_path: "/var/run/secrets/kubernetes.io/serviceaccount/token".into(),
+            mount_path: "kubernetes".into(),
+        },
+    );
+    let client = VaultClient.connect(config).await?;
+
+    let secret = client.kv_read(&"db/prod/password".into(), SecretVersion.Latest).await?;
+    secret.as_text().map_err(|e| e.into())
+}
+```
+
+### Fehler {#errors}
+
+```verum
+public type VaultError is
+    | ConfigError(Text)
+    | AuthFailure { code: Int, message: Text }
+    | PathNotFound(Text)
+    | PermissionDenied(Text)
+    | Sealed
+    | Forwarded { to_active_node: Text }
+    | TooManyRedirects
+    | BackendMismatch { expected: Text, actual: Text };
+```
+
+Verwenden Sie `vault.to_secret_error(e: VaultError) -> SecretError`, um Fehler
+in die gemeinsame Taxonomie zu vereinheitlichen, wenn Ihr Code generisch über
+den Store ist.
+
+---
+
+## Backend — AWS Secrets Manager {#backend-aws-secrets-manager}
+
+`core.security.secrets.aws`. Verwendet AWS SigV4 über `core.net.http`;
+Anmeldedaten stammen aus der Umgebung, IMDSv2 (EC2/ECS/Fargate), IRSA (EKS),
+einem expliziten `AwsCredentials`-Wert oder einer Kette, die mehrere nacheinander
+probiert.
+
+### Konfiguration {#configuration-1}
+
+```verum
+mount core.security.secrets.aws.{
+    AwsRegion, AwsCredentials, AwsCredentialProvider, AwsSecretsClient,
+};
+
+public type AwsRegion is { code: Text };   // z. B. "us-east-1"
+
+implement AwsRegion {
+    pub fn new(code: Text) -> AwsRegion;
+    pub fn code(&self) -> &Text;
+    pub fn us_east_1() -> AwsRegion;     // Komfortmethode
+    pub fn eu_west_1() -> AwsRegion;
+}
+
+public type AwsCredentials is {
+    access_key_id: Text,
+    secret_access_key: Text,   // sensibel — beim Drop nullen
+    session_token: Maybe<Text>,
+};
+
+implement AwsCredentials {
+    pub fn new(access_key_id: Text, secret_access_key: Text) -> AwsCredentials;
+    pub fn with_session_token(mut self, t: Text) -> AwsCredentials;
+}
+
+public type AwsCredentialProvider is
+    /// Statische Anmeldedaten (Tests, explizite Konfiguration).
+    | Explicit(AwsCredentials)
+    /// AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY / AWS_SESSION_TOKEN.
+    | Environment
+    /// IMDSv2 auf EC2 — Instance-Role / Task-Role auf ECS / Fargate.
+    | InstanceMetadata
+    /// IRSA — EKS Kubernetes IAM Roles for Service Accounts.
+    | IRSA
+    /// Der Reihe nach versuchen; der erste Erfolg gewinnt.
+    | Chain(List<AwsCredentialProvider>);
+```
+
+### Client {#client-1}
+
+```verum
+public type AwsSecretsClient is { handle: UInt64, region: AwsRegion };
+
+implement AwsSecretsClient {
+    pub async fn connect(
+        region: AwsRegion,
+        provider: AwsCredentialProvider,
+    ) -> Result<AwsSecretsClient, SecretError>;
+
+    /// Akzeptiert eine vollständige `SecretReference`, sodass die Version Teil
+    /// des Aufrufs ist — entspricht direkt der Form des SecretStore-Protokolls.
+    pub async fn get_secret_value(&self, reference: &SecretReference)
+        -> Result<Secret, SecretError>;
+
+    pub async fn put_secret_value(&self, name: &Text, value: &[Byte])
+        -> Result<SecretVersion, SecretError>;
+
+    pub async fn delete_secret(&self, name: &Text, recovery_window: Duration)
+        -> Result<(), SecretError>;
+
+    pub async fn list_secrets(&self, prefix: &Text) -> Result<List<Text>, SecretError>;
+
+    pub async fn close(&self) -> Result<(), SecretError>;
+}
+
+// AwsSecretsClient implementiert SecretStore:
+implement SecretStore for AwsSecretsClient { /* delegiert an die obigen Methoden */ }
+```
+
+### Schnellbeispiel {#quick-example}
+
+```verum
+mount core.security.secrets.aws.{AwsRegion, AwsCredentialProvider, AwsSecretsClient};
+mount core.security.secrets.core_protocol.{SecretReference, SecretVersion};
+
+async fn load_prod_credentials() -> Result<Secret, SecretError> {
+    let client = AwsSecretsClient.connect(
+        AwsRegion.us_east_1(),
+        AwsCredentialProvider.InstanceMetadata,
+    ).await?;
+
+    client.get_secret_value(
+        &SecretReference.latest("prod/api/oauth".into()),
+    ).await
+}
+```
+
+### Hinweise {#notes}
+
+- **IMDSv2** ist für EC2 verpflichtend — v1 ist veraltet und ohne
+  Session-Token. Der `InstanceMetadata`-Provider verwendet v2.
+- **IRSA** ist der empfohlene Weg für EKS-Pods, über projizierte SA-Tokens
+  eine IAM-Rolle anzunehmen.
+- `Chain([Environment, InstanceMetadata])` ist ein gängiges Muster — lokal
+  Umgebungsvariablen nutzen, in Produktion die Instance-Role, derselbe Code.
+- Kontoübergreifender Zugriff über `assume_role` ist eine zukünftige
+  Erweiterung; konfigurieren Sie den Client heute mit Anmeldedaten, die sich
+  bereits im Zielkonto befinden.
+
+---
+
+## Backend — GCP Secret Manager {#backend-gcp-secret-manager}
+
+`core.security.secrets.gcp`. OAuth2-Bearer-Token-Authentifizierung über
+Application-Default-Credentials, eine Service-Account-JSON-Datei oder ein
+explizites Bearer-Token.
+
+### Konfiguration {#configuration-2}
+
+```verum
+mount core.security.secrets.gcp.{GcpAuth, GcpSecretsClient};
+
+public type GcpAuth is
+    /// Pfad zu einer Service-Account-JSON-Schlüsseldatei.
+    | ServiceAccountJson(Text)
+    /// ADC verwenden — Auflösung in der Reihenfolge:
+    ///   GOOGLE_APPLICATION_CREDENTIALS env → Metadatenserver → gcloud.
+    | ApplicationDefault
+    /// Rohes OAuth2-Zugriffstoken (Tests / lokale Impersonation).
+    | Bearer(Text);
+```
+
+### Client {#client-2}
+
+```verum
+public type GcpSecretsClient is { handle: UInt64, project: Text };
+
+implement GcpSecretsClient {
+    pub async fn connect(project: Text, auth: GcpAuth)
+        -> Result<GcpSecretsClient, SecretError>;
+
+    pub async fn access_secret_version(&self, reference: &SecretReference)
+        -> Result<Secret, SecretError>;
+
+    pub async fn add_secret_version(&self, name: &Text, value: &[Byte])
+        -> Result<SecretVersion, SecretError>;
+
+    pub async fn delete_secret(&self, name: &Text) -> Result<(), SecretError>;
+    pub async fn list_secrets(&self, prefix: &Text) -> Result<List<Text>, SecretError>;
+    pub async fn close(&self) -> Result<(), SecretError>;
+}
+
+// GcpSecretsClient implementiert SecretStore.
+implement SecretStore for GcpSecretsClient { /* delegiert */ }
+```
+
+### Schnellbeispiel {#quick-example-1}
+
+```verum
+mount core.security.secrets.gcp.{GcpAuth, GcpSecretsClient};
+mount core.security.secrets.core_protocol.{SecretReference};
+
+async fn load_stripe_key() -> Result<Text, SecretError> {
+    let client = GcpSecretsClient.connect(
+        "my-project-123".into(),
+        GcpAuth.ApplicationDefault,
+    ).await?;
+
+    let secret = client.access_secret_version(
+        &SecretReference.latest(
+            "projects/my-project-123/secrets/stripe-key".into(),
+        ),
+    ).await?;
+    secret.as_text()
+}
+```
+
+---
+
+## Das `SecretStore`-Protokoll generisch verwenden {#using-the-secretstore-protocol-generically}
+
+Schreiben Sie Ihre Anwendung gegen das Protokoll; wählen Sie das Backend im
+Verdrahtungscode:
+
+```verum
+async fn load_database_password<S: SecretStore>(
+    store: &S,
+) -> Result<Text, Error> {
+    let secret = store.get(&SecretReference.latest("db/password".into())).await?;
+    secret.as_text().map_err(|e| e.into())
+}
+
+// In main / Verdrahtung:
+let store = if cfg.prod {
+    VaultClient.connect(prod_vault_cfg).await?
+} else {
+    AwsSecretsClient.connect(region, AwsCredentialProvider.Environment).await?
+};
+let db_password = load_database_password(&store).await?;
+```
+
+---
+
+## Best Practices {#best-practices}
+
+### Einmal abrufen, bei Ablauf rotieren {#fetch-once-rotate-on-expiry}
+
+Rufen Sie Secrets NICHT bei jeder Anfrage ab. Cachen Sie das Secret mit seinem
+`expires_at`; rufen Sie es erneut ab, wenn der Cache `< 10 Minuten` vor dem
+Ablauf steht.
+
+```verum
+type CachedSecret is {
+    value: Secret,
+    refresh_at: Instant,         // 10 Min. vor expires_at
+};
+
+implement CachedSecret {
+    async fn get_or_refresh<S: SecretStore>(&mut self, store: &S) -> &Secret {
+        if Instant.now() >= self.refresh_at {
+            self.value = store.get(&self.value.reference).await.unwrap();
+            self.refresh_at = self.value.expires_at.checked_sub(Duration.mins(10)).unwrap_or(Instant.from_nanos(Int.MAX));
+        }
+        &self.value
+    }
+}
+```
+
+### Beim Drop nullen {#zeroise-on-drop}
+
+Secrets in `Secret.data` und Ableitungen sollten aus dem Speicher gelöscht
+werden, wenn sie nicht mehr benötigt werden:
+
+```verum
+implement Drop for Secret {
+    fn drop(&mut self) {
+        // Nach bestem Bemühen — erfordert util.zeroise (geplant P1)
+        core.subtle.zeroize.secure_zero(&mut self.data);
+    }
+}
+```
+
+### Secrets niemals protokollieren {#never-log-secrets}
+
+Der Typ `Secret` implementiert `Debug` nicht. Wenn Sie eine log-taugliche
+Kennung benötigen, protokollieren Sie die **Referenz**
+(`secret.reference.name`) — sichere Metadaten.
+
+### Secrets rotieren, Zugriff rotieren {#rotate-secrets-rotate-access}
+
+Ein in Vault gespeichertes Secret ist nur so sicher wie der Prozess, der es
+lesen kann. Betreiben Sie ACLs nach dem Prinzip der minimalen Rechte: „Die
+Billing-API darf `kv/prod/db/billing-password` lesen, sonst nichts.“ Entziehen
+Sie den Zugriff, wenn ein Teammitglied ausscheidet.
+
+### Secrets von Konfiguration trennen {#separate-secrets-from-configuration}
+
+Secrets gehören in einen Secret-Store. **Nicht-geheime** Konfiguration
+(Timeouts, Feature-Flags, Endpunkt-URLs) gehört in eine Konfigurationsdatei,
+`verum.toml` oder einen Konfigurationsdienst. Beides zu vermischen erschwert
+das Auditing.
+
+### Dev-/Test-Backends {#dev-test-backends}
+
+Ein lokaler `InMemorySecretStore`-Mock für Tests ist eine zukünftige
+Erweiterung. Heute laufen Tests entweder gegen einen lokalen
+Vault-Dev-Server (`vault server -dev`) oder injizieren einen Mock, der
+`SecretStore` implementiert.
+
+---
+
+## Dateistruktur {#file-layout}
+
+| Datei | Rolle |
+|---|---|
+| `core/security/secrets/core_protocol.vr` | `SecretStore`-Protokoll, `Secret`, `SecretError` |
+| `core/security/secrets/aws.vr` | AWS-Secrets-Manager-Client |
+| `core/security/secrets/gcp.vr` | GCP-Secret-Manager-Client |
+| `core/security/secrets/vault.vr` | HashiCorp-Vault-(KV-v2-)Client |
+| `core/security/secrets/mod.vr` | Öffentliche Re-Exporte |
+
+## Verwandte Module {#related-modules}
+
+- [`core.security.spiffe`](/de/docs/stdlib/security/spiffe) — Workload-Identität;
+  häufig die Authentifizierungsmethode für Vault (Kubernetes-Authentifizierung
+  über das projizierte SA-Token).
+- [`core.security.aead`](/de/docs/stdlib/security/aead) — zum Verschlüsseln
+  kurzlebiger Secrets im Ruhezustand, wenn Sie sie außerhalb des Stores cachen.
+
+## Referenzen {#references}
+
+- [HashiCorp Vault — KV v2 API](https://developer.hashicorp.com/vault/api-docs/secret/kv/kv-v2)
+- [AWS Secrets Manager API](https://docs.aws.amazon.com/secretsmanager/latest/apireference/)
+- [GCP Secret Manager API](https://cloud.google.com/secret-manager/docs/apis)
+- [OWASP — Secrets Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html)

@@ -1,0 +1,419 @@
+---
+sidebar_position: 3
+title: Von Go
+description: "Für Go-Entwickler — Übertragung von Idiomen nach Verum."
+locale: "de"
+canonicalId: "migrating/from-go"
+canonicalSha256: "fd266c5fd45da17b"
+slug: "/de/docs/migrating/from-go"
+---
+
+# Migration von Go {#migrating-from-go}
+
+Go und Verum teilen die Vorliebe für einen schlanken Kern und explizite
+Abhängigkeiten. Auf der Achse des Typsystems geht Verum jedoch weiter
+(Generics sind erstklassig, Summentypen sind nativ unterstützt, Fehler
+sind Werte – nur besser).
+
+## Kurzreferenz {#quick-reference}
+
+| Go | Verum |
+|---|---|
+| `type Foo struct { X int }` | `type Foo is { x: Int };` |
+| `type Foo interface { Bar() }` | `type Foo is protocol { fn bar(&self); }` |
+| `type MyInt int` (benannter Typ) | `type MyInt is (Int);` (Newtype) |
+| `[]T`, Slice | `List<T>` — dynamisch; `&[T]` entliehener Slice |
+| `[N]T`, Array | `[T; N]` |
+| `map[K]V` | `Map<K, V>` |
+| `chan T` (gepuffert) | `let (tx, rx) = bounded<T>(N)` |
+| `chan T` (ungepuffert) | am nächsten kommt `bounded<T>(1)` — die Kapazität muss positiv sein |
+| `go f()` | `spawn f()` |
+| `select { case ... }` | `select { arm.await => ... }` (Schlüsselwort-Ausdruck) |
+| `sync.Mutex`, `sync.RWMutex` | `Mutex<T>`, `RwLock<T>` |
+| `sync.WaitGroup` | `WaitGroup` |
+| `sync.Once` | `Once`, `OnceLock<T>` |
+| `ctx.Done()` | Task-Abbruch über `nursery` |
+| `defer` | `defer` (identisch); + `errdefer` für Bereinigung nur im Fehlerfall |
+| `panic` / `recover` | `panic` / `recover`-Block innerhalb von `try` |
+| `func f() (int, error)` | `fn f() -> Result<Int, Error>` |
+| `if err != nil { return err }` | `?`-Operator |
+| `errors.Is` / `errors.As` | Pattern Matching auf Fehler-Enums |
+| `fmt.Printf("x=%d", x)` | `print(&f"x={x}")` |
+| `fmt.Sprintf(...)` | `f"..."`-Formatliteral |
+| `import "foo/bar"` | `mount foo.bar` |
+| `package foo` | Modulpfad wird durch die Verzeichnisstruktur bestimmt |
+| `unsafe.Pointer` | `&unsafe T` oder `*const Byte` |
+
+---
+
+## Structs & Interfaces {#structs-interfaces}
+
+```go
+// Go
+type User struct {
+    ID    int
+    Name  string
+    Email string
+}
+
+type Stringer interface {
+    String() string
+}
+
+func (u User) String() string {
+    return fmt.Sprintf("User(%d, %s)", u.ID, u.Name)
+}
+```
+
+```verum
+// Verum
+type User is { id: Int, name: Text, email: Text };
+
+type Stringer is protocol { fn to_string(&self) -> Text; }
+
+implement Stringer for User {
+    fn to_string(&self) -> Text {
+        f"User({self.id}, {self.name})"
+    }
+}
+```
+
+**Explizites `implement`** — Verum erfüllt Interfaces nicht automatisch
+anhand der Methodensignatur (Method-Set-Shape). Das fängt Tippfehler ab,
+dokumentiert die Absicht und macht das Tooling drastisch schneller.
+
+---
+
+## Summentypen (was Go fehlt) {#sum-types-the-thing-go-lacks}
+
+In Go werden Tagged Unions über Interfaces oder `interface{}`-Payloads
+simuliert. In Verum sind sie erstklassig:
+
+```verum
+type Shape is
+    | Circle { radius: Float }
+    | Rectangle { w: Float, h: Float };
+
+fn area(s: Shape) -> Float {
+    match s {
+        Shape.Circle { radius }     => 3.14 * radius * radius,
+        Shape.Rectangle { w, h }    => w * h,
+    }
+}
+```
+
+Match ist **erschöpfend** — der Compiler weist nicht-erschöpfende
+`match`-Ausdrücke zurück.
+
+---
+
+## Goroutines → Tasks {#goroutines-tasks}
+
+```go
+go func() { work() }()
+```
+
+```verum
+spawn async { work() };
+```
+
+`spawn` gibt ein `JoinHandle<T>` zurück (vergleichbar mit einem
+gepufferten Go-Channel der Größe 1), auf das Sie mit `.await` warten
+können — wobei sowohl der Rückgabewert als auch Panic-Informationen
+erhalten bleiben.
+
+### Strukturierte Nebenläufigkeit {#structured-concurrency}
+
+Das ist das größte Upgrade. Gos `go f()` besitzt Fire-and-Forget-Semantik;
+Verums `nursery` begrenzt Task-Lebensdauern:
+
+```verum
+async fn do_all(items: &List<T>) -> List<U> {
+    nursery {
+        let handles = items.iter()
+            .map(|x| spawn process(x.clone()))
+            .collect();
+        join_all(handles).await
+    }
+    // ^ garantiert: Jeder gestartete Task ist an dieser Stelle abgeschlossen.
+}
+```
+
+Kein „Context-Plumbing“ — der Abbruch propagiert automatisch durch den
+`nursery`-Gültigkeitsbereich.
+
+---
+
+## Channels {#channels}
+
+```go
+ch := make(chan int, 10)
+go func() { ch <- 42 }()
+val := <-ch
+```
+
+```verum
+let (tx, mut rx) = bounded<Int>(10);
+spawn { tx.send(42).unwrap(); };
+let val = rx.recv().unwrap();
+```
+
+Anders als in Go sind die blockierende und die aussetzende Form
+UNTERSCHIEDLICHE METHODEN — nichts ist implizit async. `send` / `recv`
+blockieren den Thread so, wie eine Go-Channel-Operation eine Goroutine
+blockiert; `send_async(v).await` und `recv_fut().await` sind stattdessen
+die Formen, die an den Executor abgeben:
+
+```verum
+spawn async move { tx.send_async(42).await.unwrap(); };
+let val = rx.recv_fut().await.unwrap();
+```
+
+Die Konstruktoren:
+
+- MPSC — `bounded<T>(N)` begrenzt, `channel<T>()` unbegrenzt. Beide
+  liefern `(Sender<T>, Receiver<T>)` zurück; `bounded_channel` und
+  `unbounded_channel` sind Aliase.
+- Fan-out — `broadcast_channel<T>(N)` liefert
+  `(BroadcastSender<T>, BroadcastReceiver<T>)`; `tx.subscribe()` gibt
+  weitere Empfänger heraus.
+- Einmalig — `oneshot<T>()` liefert
+  `(OneshotSender<T>, OneshotReceiver<T>)`.
+
+### `select` {#select}
+
+```go
+select {
+case v := <-ch1: handle(v)
+case v := <-ch2: handle(v)
+case <-time.After(5 * time.Second): timeout()
+}
+```
+
+```verum
+select {
+    v = rx1.recv_fut().await => handle(v),
+    v = rx2.recv_fut().await => handle(v),
+    _ = sleep(5.secs()).await => timeout(),
+}
+```
+
+---
+
+## Fehler sind Werte {#errors-are-values}
+
+Kein `err != nil`. Verwenden Sie `Result<T, E>`:
+
+```go
+// Go
+file, err := os.Open(path)
+if err != nil {
+    return err
+}
+defer file.Close()
+```
+
+```verum
+// Verum
+let file = File.open(path)?;
+// file wird am Ende des Gültigkeitsbereichs automatisch gedroppt (und damit geschlossen).
+```
+
+Das `?` übernimmt die Arbeit. Für Ressourcenbereinigung, die im
+Fehlerfall nicht ausgelöst werden soll: `defer`. Bereinigung nur im
+Fehlerfall: `errdefer`.
+
+---
+
+## Fehlertypen {#error-types}
+
+```go
+// Go: String-typisiert oder Type-Switch
+if errors.Is(err, ErrNotFound) { ... }
+```
+
+```verum
+// Verum: Match auf dem Fehler-Enum
+match result {
+    Result.Err(Error.NotFound(path)) => ...,
+    Result.Err(Error.PermissionDenied)  => ...,
+    Result.Err(e)                        => ...,
+    Result.Ok(value)                     => ...,
+}
+```
+
+---
+
+## Generics {#generics}
+
+Go-Generics (ab 1.18) ähneln denen von Verum. Unterschiede:
+
+- Bound-Syntax: `T Comparable` → `T: Eq + Ord`.
+- Negative Bounds: `T: Send + !Sync` — kein Go-Äquivalent.
+- Höherstufige Typen (Higher-kinded): `<F<_>: Functor>` — kein Go-Äquivalent.
+- Assoziierte Typen: in Verum erstklassig.
+
+---
+
+## Pakete {#packages}
+
+| Go | Verum |
+|---|---|
+| `package foo` | Implizit — durch das Verzeichnis bestimmt |
+| `import "foo/bar"` | `mount foo.bar` |
+| `init()`-Funktionen | `@init`-Attribut an einer regulären Funktion |
+| `go.mod` | `verum.toml` |
+| `go.sum` | `Verum.lock` |
+| `go mod tidy` | `verum build` (automatisches Tidy) |
+| `go get example.com/pkg` | `verum deps add pkg` |
+| `go test` | `verum test` |
+| `go build` | `verum build` |
+
+Cogs (Verums Pakete) folgen der Orphan-Regel: Eine Implementierung
+sollte in dem Cog liegen, das entweder das Protokoll oder den
+implementierenden Typ definiert. Verwenden Sie Newtype-Wrapper für
+Cog-übergreifenden Glue-Code. Ein Verstoß gegen diese Regel ist derzeit
+eine `[coherence]`-Warnung, kein Compile-Fehler.
+
+---
+
+## Kein `nil` {#no-nil}
+
+`nil` existiert nicht. Verwenden Sie `Maybe<T>` für optionale Werte:
+
+```verum
+type User is { id: Int, name: Text, manager: Maybe<Heap<User>> };
+
+match user.manager {
+    Maybe.Some(m) => print(&f"manager: {m.name}"),
+    Maybe.None    => print(&"top-level"),
+}
+```
+
+Konstruktionsbedingt keine `nil`-Pointer-Dereferenzierungen.
+
+---
+
+## Performance {#performance}
+
+- **CBGR-Referenzen (Capability-basierte Generationenreferenzen; 1,2–1,7 ns pro Prüfung)**
+  kosten etwa so viel wie ein Go-Bounds-Check — weitaus günstiger als ein
+  Refcount-Bump. Die Escape-Analyse eliminiert die Prüfung vollständig
+  für Referenzen, die zu `&checked T` hochgestuft werden können.
+- **Native Binärdateien über LLVM** mit aggressiver Optimierung —
+  erwarten Sie das 0,9–1,0-Fache der Geschwindigkeit von C.
+- **Kein GC.** Speicherverwaltung über RAII + CBGR. Keine GC-Pausen.
+- **`Mutex<T>` ist async-fähig**: Bei Konflikten (Contention) wird der
+  Task suspendiert, nicht der Thread — gleiches Verhalten wie
+  `sync.Mutex` in Gos GMP-Scheduler.
+
+---
+
+## Tooling {#tooling}
+
+| Go | Verum |
+|---|---|
+| `go test ./...` | `verum test` |
+| `go build -race` | `verum build --profile race` (kompiliert mit Race-Detector) |
+| `go fmt` | `verum fmt` |
+| `go vet` | `verum lint` |
+| `golangci-lint` | `verum lint` (Linter-Suite) |
+| `godoc -http` | `verum doc --open` |
+| `pprof` | `verum profile` |
+| `go test -bench` | `verum bench` |
+| `testing/quick`, `gopter` | `@property` (integriert) |
+| `go test -coverprofile=cover.out` | `verum test --coverage` |
+| `delve` (Debugger) | `verum dap` (DAP-Server) |
+
+---
+
+## Tests {#testing}
+
+Verums Testprimitive stecken in Attributen, nicht in Namenskonventionen:
+
+```go
+// Go
+package mypkg
+
+import "testing"
+
+func TestAddCommutes(t *testing.T) {
+    if 1+2 != 2+1 { t.Errorf("not commutative") }
+}
+
+func BenchmarkParse(b *testing.B) {
+    for i := 0; i < b.N; i++ { Parse("foo") }
+}
+```
+
+```verum
+// Verum
+@test
+fn add_commutes() {
+    assert_eq(1 + 2, 2 + 1);
+}
+
+@bench
+fn parse_short() {
+    let mut n: Int = 0;
+    while n < 10_000 {
+        let _ = parse(&"foo");
+        n = n + 1;
+    }
+}
+```
+
+Property-Tests sind erstklassig — kein `testing/quick`-Boilerplate,
+kein `gopter`-Import:
+
+```verum
+@property
+fn add_commutes(a: Int, b: Int) {
+    assert_eq(a + b, b + a);
+}
+```
+
+Wichtige Unterschiede:
+
+- **Kein `t *testing.T`-Parameter** — Assertions lösen ein Panic aus, der
+  Runner fängt das Panic ab. Das Modell orientiert sich an libtest,
+  nicht an `testing.T`.
+- **`@test_case(args…)` statt tabellengetriebener Schleifen** — jede
+  Zeile wird zu einem eigenen Testeintrag (`name[0]`, `name[1]`, …),
+  sodass ein Fehlschlag direkt auf den genauen Fall zeigt.
+- **Tests liegen unter `tests/`**, nicht neben dem Produktivcode mit
+  dem Suffix `_test.go`.
+- **CI-Ausgabe**: `verum test --format junit | tap | sarif | json`
+  wird integriert ausgeliefert. Kein Adapter im Stil von `gotestsum`.
+
+Die vollständige Referenz finden Sie unter **[Tooling → Tests](/de/docs/tooling/testing)**;
+die Schritt-für-Schritt-Anleitung unter **[Tutorials → Test-Walkthrough](/de/docs/tutorials/testing-walkthrough)**
+spiegelt den testgetriebenen Entwicklungszyklus wider, den ein
+Go-Entwickler erwartet.
+
+---
+
+## Häufige erste Stolpersteine {#common-first-pain-points}
+
+1. **„Warum Protokolle statt Duck-Typing?“** — explizite `implement`-Blöcke
+   machen die Absicht klar und fangen Tippfehler ab.
+2. **„Wo ist `context.Context`?“** — nutzen Sie Verums Kontextsystem:
+   `using [Logger, Database, Clock]` in der Signatur, `provide` beim
+   Aufrufer. Kein Plumbing.
+3. **„Wo ist `error` als zweiter Rückgabewert?“** — `Result<T, E>`
+   ist ein einzelner Rückgabewert; `?` übernimmt die Fehlerweiterleitung.
+4. **„Warum ist `Sender<T>` klonbar?“** — Verum-Channels sind MPSC
+   (Multi-Producer, Single-Consumer); klonen Sie den Sender und behalten
+   Sie den Empfänger. Gos Channels sind standardmäßig MPMC (ein anderer
+   Kompromiss).
+
+---
+
+## Siehe auch {#see-also}
+
+- **[Sprach-Tour](/de/docs/getting-started/tour)**
+- **[Verfeinerungstypen](/de/docs/language/refinement-types)** — Typen, die
+  Domänenmodellierung für Sie übernehmen.
+- **[Strukturierte Nebenläufigkeit](/de/docs/language/async-concurrency#nursery-structured-concurrency)**
+  — der Teil, den Go über experimentelle Vorschläge nachrüstet; Verum
+  hat ihn bereits.

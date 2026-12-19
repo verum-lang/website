@@ -1,0 +1,705 @@
+---
+sidebar_position: 1
+title: "命令行界面 (CLI)"
+description: "Verum 文档：命令行界面 (CLI)。"
+locale: "zh"
+canonicalId: "tooling/cli"
+canonicalSha256: "cccfe58c4a76c66a"
+slug: "/zh/docs/tooling/cli"
+---
+
+# `verum` — 命令行界面 {#verum-command-line-interface}
+
+`verum` 二进制文件是自包含的：编译器、解释器、链接器、包管理器、LSP 服务器与格式化工具集于同一可执行文件中。它提供以下子命令。
+
+## 项目生命周期 {#project-lifecycle}
+
+```bash
+verum new <name>                     # 创建新项目
+verum init [path]                    # 初始化现有目录
+verum deps add <pkg> [--version X] [--dev] [--build]
+verum deps remove <pkg> [--dev] [--build]
+verum deps update [<pkg>]
+verum deps list [--tree]
+```
+
+## 构建、运行与测试 {#build-run-test}
+
+```bash
+verum build [--release] [--target TRIPLE] [--lto thin|full] [--timings]
+verum run [PATH] [--interp | --aot] [-- args...]
+verum check [PATH] [--workspace] [--parse-only]
+verum test  [--filter STR] [--exact] [--skip PAT] [--include-ignored] \
+            [--ignored] [--list] [--interp | --aot] \
+            [--format pretty|terse|json|junit|tap|sarif] \
+            [--test-threads N] [--nocapture] [--coverage]
+verum bench [--filter STR] [--interp | --aot] \
+            [--warm-up-time SECS] [--measurement-time SECS] \
+            [--min-samples N] [--max-samples N] [--sample-size N] \
+            [--save-baseline NAME | --baseline NAME] \
+            [--noise-threshold PCT] [--format table|json|csv|markdown]
+verum watch [<command>] [--clear]
+```
+
+`verum run app.vr` 默认使用解释器。使用 `verum run` 或 `verum run ./my-project` 运行项目时，会读取清单中的 `[codegen].tier`（默认值为 `"aot"`）。传递 `--interp` 或 `--aot` 可显式选择后端；`--tier interpret` 与 `--tier aot` 为等效的命名选择器。`--release` 会更改构建设置，而不会覆盖所选后端。优先级与配置详见[执行模式](/zh/docs/architecture/runtime-tiers#selecting-the-execution-mode)。
+
+显式指定的解释执行文件会选择自身的入口点，即使编译器复用了缓存的字节码也是如此。如果项目中有多个模块声明了 `main`，请指定包含目标入口的文件。详见[入口点](/zh/docs/getting-started/project-structure#entry-points)。
+
+### 脚本调用 {#script-invocation}
+
+**单文件脚本**使用 `#!` shebang 行，以便在不包裹 `fn main()` 的情况下支持顶层语句。直接调用 `verum file.vr`（不带 `run` 子命令）与 `./file.vr` 直接执行均使用同一个单文件运行器，并默认采用解释器。若要将脚本编译为原生代码，请使用 `verum run --aot file.vr`；shebang 仍然会启用脚本解析。
+
+```bash
+$ cat hello.vr
+#!/usr/bin/env verum
+print("hello");
+$ ./hello.vr        # 操作系统级 shebang 执行（需先 chmod +x）
+$ verum hello.vr    # 裸调用，不带 `run`
+```
+
+缺少 shebang 的 `.vr` 文件必须使用显式的 `verum run` 形式——裸简写会给出可操作的提示，指回 `verum run`。完整契约、退出码传播与路线图见 **[快速入门 → 脚本模式](/zh/docs/getting-started/script-mode)**。
+
+#### 权限标志 {#permission-flags}
+
+使用显式的 `verum run` 形式为脚本设置权限标志。这些标志会扩充 frontmatter 中的声明：
+
+```bash
+verum run --allow=<scope>[=<target>] script.vr  # 添加单个授权
+verum run --allow-all script.vr               # 全量授权集合
+verum run --deny-all script.vr                # 空授权集合
+```
+
+`--allow` 可重复指定：`--allow=net=api.example.com:443 --allow=fs:read=./data` 会同时启用这两项。`--allow-all` 与 `--deny-all` 互斥，且会覆盖重复指定的 `--allow` 标志。
+
+在裸调用 `verum script.vr ...` 中，文件名之后的参数会传递给脚本。设置运行器标志时请使用 `verum run`。
+
+即使没有 frontmatter，显式权限标志也会安装策略。显式空权限数组与 `--deny-all` 会选择强制空授权；同时省略声明和标志则保留传统的无限制执行。权限模式与授权内容都会计入 VBC（Verum 字节码）与 AOT 缓存标识。
+
+两个策略构建器共享作用域判定，但门控覆盖与目标标识仍不完整。文件系统读/写作用域会被合并，部分 FFI 调用缺少目标标识，且未分类的 FFI 符号会绕过边界表。这些控制措施不能对不受信任的代码建立隔离。详见[脚本权限与强制执行限制](/zh/docs/getting-started/script-mode#enforcement-limits)。
+
+`verum test` 与 `verum bench` 构成面向开发者的测试界面——包括带集成缩减（shrinking）的基于属性测试、参数化测试、确定性种子回放、CI 输出格式（JUnit / TAP / SARIF）以及 Criterion 风格的时间预算基准测试。完整指南见 **[工具链 → 测试](/zh/docs/tooling/testing)**；基于属性测试（PBT）的深入介绍见 **[工具链 → 属性测试](/zh/docs/tooling/property-testing)**。
+
+## 标准库编译 {#standard-library-compilation}
+
+要在开发期间检查单个模块，请传入其限定文件模块名。编译器会针对目标平台选定的完整源码树解析导入，并对所命名模块的函数体进行类型检查。
+
+```bash
+verum stdlib check --stdlib-path ./core core.cli.error core.cli.config
+```
+
+默认情况下，检查使用宿主机平台。使用 `--target` 可为不同平台选择由 `@cfg` 启用的声明与函数体。例如，你可以在 macOS 上检查 Linux 源码。
+
+```bash
+verum stdlib check --stdlib-path ./core --target x86_64-unknown-linux-gnu core.sys.linux
+```
+
+被目标平台排除的模块会导致检查失败。源码检查不会发布归档文件，也不会运行目标代码。
+
+要检查所有模块并生成归档文件及其元数据，请运行完整构建。
+
+```bash
+verum stdlib precompile --stdlib-path ./core --out ./build/runtime.vbca --threads 4
+```
+
+`--threads N` 限制独立源码准入工作线程的数量。使用 `1` 可进行顺序准入；省略该选项则使用编译器默认的可用并行度。零和非整数计数会被拒绝。该工作线程预算并不会并行化所有编译阶段。每个工作线程拥有各自的推断状态，而声明则通过不可变的项目快照共享。源码诊断保留其原始顺序，并指向所选源码树中的文件。当一个方法失败时，编译器会继续检查同一实现中的其他活跃方法。每条诊断都指向导致该错误的对应方法。
+
+当多个模块报告同一个相关源码范围时，失败摘要会列出其文件、行号、诊断码（若可用）以及受影响的模块数量。例如，多个字段访问错误可能共同指向同一个可见性声明。每条单独的错误仍会标明编译器所拒绝的具体使用位置。
+
+任何源码准入失败都会阻止归档发布。成功的正式调用会写入归档文件、类型元数据、符号图及其验证回执。若提供了 `--target`，它必须与归档生成器的构建目标一致。
+
+`Modules with unavailable operations` 统计编译器在其中发现不可用内建函数（intrinsic）或元函数的不同源码模块数。一个归档成员中可包含多个源码模块。即使该计数非零，构建仍可发布归档。执行流到达所报告的操作时会触发 panic。
+
+配合 `--verbose` 时，`verum stdlib precompile` 会在发布后向标准错误输出一行报告。去掉前缀 `[stdlib-unavailable] `（含尾部空格），即可将其余部分解析为 JSON。`affected_modules` 字段给出上述计数。`operations` 中的每一项标明源码 `module`、其源文件中的从零开始的字节偏移 `offset`、所在 `function`（或 `<top-level>`）以及 `operation`。空数组表示编译器在本次构建中未发现此类位点。请运行项目以检查其实际使用的代码路径。
+
+构建 Rust 工具链时，将 `VERUM_PRECOMPILE_THREADS` 设为相同的正整数工作线程数即可控制自动标准库编译。该调度设置不会使过期的归档生效，也不会禁用任何语义检查。
+
+## 架构查询与层级一致性 {#architecture-queries-tier-identity}
+
+```bash
+verum arch query --at FILE [--json]   # 这段代码允许做什么？
+verum diff-tiers FILE [--json]        # 两个执行层级对其结果是否一致？
+```
+
+**`verum arch query`** 回答了 ATS-V-2“推断优先”准则下面向机器的问题：模块的*推断*能力表面（行多态求解且具传递性——辅助函数的 `Network` 会通过调用图传达到模块表面，而挂载的被调用方会跨模块边界解析）、`@arch_module` *钉选（pin）*（若已声明），以及两者之间的双向判定——**越权升级（escalations）**（代码超出了钉选范围）与**冗余权限（dead rights）**（已钉选但从未行使）。每个函数的摘要均携带其开放行变量（具名的带能力参数），而未解析的局部调用会被*显式呈报，绝不猜测*。`--json` 输出编码智能体在 ask → patch → diff 循环中消费的只追加（append-only）机器模式；每个原子项都带有其来源（`computed`，或外部钉选与协议 `@max_shape` 声明的引用出处）。
+
+**`verum diff-tiers`** 是层级一致性判定器：它在隔离的子进程中分别于 Tier 0（解释器）与 Tier 1（AOT）下运行同一程序，比较程序输出与退出码，并拒绝将不一致的结果视为正常——判定结果为 `identical` 或 `DIVERGENT`（附首个分歧输出行），发生分歧时以退出码 3 退出，从而默认使 CI 失败。一份字节码、两种执行方式是本语言的核心承诺；该命令使这一承诺可持续校验，而非一次性定点修复。
+
+## 二进制形态清单 {#binary-shape-manifests}
+
+```bash
+verum inspect BINARY [--json]         # 该二进制文件声称能做什么？
+```
+
+每个 AOT 二进制文件都内嵌一份**形态清单（shape manifest）**：一个带有魔数标签的 JSON 块，记录架构版本、构建工具链以及由编译器判定的程序能力表面（包含钉选与推断结果）。`verum inspect` **无需编译器**即可将其读回——适用于任何地点、任何 Verum 二进制文件——从而使已部署的制品在构建多年后仍能回答“你被允许做什么？”。非 Verum 二进制文件会被诊断并拒绝（退出码 1），绝不猜测。
+
+## 验证与分析 {#verification-analysis}
+
+```bash
+verum verify [FILE] --mode <runtime|static|formal|fast|thorough|certified|synthesize> \
+                    --solver <auto|portfolio|capability> \
+                    --timeout 120 [--cache] [--function NAME] [--diff GIT_REF] \
+                    [--verify-profile NAME] [--smt-proof-preference auto] \
+                    [--profile] [--profile-obligation] [--budget DURATION] \
+                    [--export PATH] [--distributed-cache URL] \
+                    [--closure-cache] [--closure-cache-root PATH] \
+                    [--ladder] [--ladder-format plain|json] \
+                    [--dump-smt DIR] [--check-smt-formula FILE] \
+                    [--solver-protocol] [--show-cost] [--compare-modes] \
+                    [--interactive] [--interactive-tactic] [--lsp-mode]
+verum analyze [--escape] [--context] [--refinement] [--all]
+verum audit [--details] [--direct-only] [--framework-axioms] \
+             [--kernel-rules] [--epsilon] [--coord] [--no-coord] \
+             [--hygiene] [--hygiene-strict] [--owl2-classify] \
+             [--framework-conflicts] [--accessibility] \
+             [--round-trip] [--coherent] [--proof-honesty] \
+             [--framework-soundness] [--coord-consistency] \
+             [--format plain|json]
+verum lint [--fix] [--deny-warnings] [--profile NAME] [--explain RULE] \
+            [--list-rules] [--validate-config] [--since GIT_REF] \
+            [--severity error|warn|info|hint] \
+            [--format pretty|json|sarif|github-actions|tap]
+verum fmt [--check]
+```
+
+`verum lint` 运行两个协同引擎：一条快速文本扫描路径（20 条规则——Rust 习惯残留、缺失上下文声明、CBGR（基于能力与代际的引用）热点路径等）以及一条 AST 驱动路径（精化类型与其他依托结构化证据的 Verum 独有规则）。目前内置的全部规则见 **[参考 → Lint 规则](/zh/docs/reference/lint-rules)**，引擎设计见 **[架构 → Lint 引擎](/zh/docs/architecture/lint-engine)**，pre-commit / CI / 迁移方案见 **[实战指南 → Linter 配方](/zh/docs/cookbook/linter-recipes)**。
+
+各验证模式映射至 **[验证 → 渐进式验证](/zh/docs/verification/gradual-verification)** 中记录的策略。
+
+### 审计子命令 —— `verum audit` {#audit-subcommands}
+
+`verum audit` 是全项目范围的信任边界工具。截至当前版本，它提供约 **48 个门控（gate）**，按八个分段组织，并附带 `--bundle` 聚合器。每个门控同时输出人类可读文本和结构化 JSON（位于 `audit-reports/*.json` 下）；JSON 受 `schema_version` 钉选以供归档使用。谓词级形式化定义见[验证 → 可信度门控](../verification/soundness-gates.md)；工作流程见[ATS-V → 审计协议](../architecture-types/audit-protocol.md)。
+
+#### 内核可信度分段（13 个门控） {#kernel-soundness-band-13-gates}
+
+| 标志 | 验证内容 |
+|------|----------|
+| `--kernel-rules` | 可信基础推理规则列表（每条规则一行并附引文） |
+| `--kernel-recheck` | 针对可信基础重新检查项目中的每一条定理 |
+| `--kernel-soundness` | 检查抽象规则清单并导出 Lean 与 Coq 模式文件。报告会列出不支持的操作与缺失的模型判定。外部工具执行与 Rust 对应关系具有独立证据。 |
+| `--trust-extension-report` | 列出每条规则的模式状态、未验证框架引用、显式公理引入（admission）、可执行拒绝或缺失的模型判定。[框架公理](/zh/docs/verification/framework-axioms#the-iou-axiom-registry-kernel-rule-trust-extension) |
+| `--external-prover-replay` | 在各自导出结果上运行 Lean、Coq 与 Isabelle。Lean 与 Coq 检查受支持的规则模式；Isabelle 覆盖结构化片段。`SchemaElaborated` 结果表示工具接受了其生成的模式。`--backend` 选择证明器，`--strict` 要求所选的每个证明器均可用。[外部证明器验证](/zh/docs/architecture/external-prover-verification) |
+| `--differential-lean-checker` | 将规范证书测试集分别通过 Rust 与 Lean 可执行文件运行，并逐一比较其接受/拒绝决策。[差分 Lean 检查器](/zh/docs/architecture/differential-lean-checker) |
+| `--kernel-v0-roster` | `kernel_v0` Verum 自举清单与文件系统的对照 |
+| `--kernel-intrinsics` | 内核内建函数注册表——每一项 `kernel_*` 派发条目 |
+| `--kernel-discharged-axioms` | 内建函数证据清单；`structural_only`，零证明消解（discharge），存在未验证义务时返回非零 |
+| `--differential-kernel` | 针对规范 24 证书测试集的 N 路一致性门控。将每份证书通过默认内核注册表——Slot A（双向类型检查 + WHNF）、Slot B（基于闭包与层索引引用的按求值归一化 NbE）、Slot C（清单驱动的元可信度验证器）——运行，并断言一致接受/拒绝。与 `--differential-lean-checker` 互补：后者将可信基础内核与跨语言的独立 Lean 重实现对比；本门控在同一进程内以同一测试集对比三种结构截然不同的算法。见 [three-kernel-differential](/zh/docs/architecture/three-kernel-differential)。 |
+| `--differential-kernel-fuzz` | 基于规范测试集种子名录的属性突变模糊测试。每次迭代选取一个种子，从 11 种变体的语法中采样一条长度为 1–3 的突变链（宇宙层级提升、子项交换、绑定域重写、应用注入、自由变量替换），施加突变后通过默认内核注册表（Slot A / B / C）运行突变体。发现分歧时通过贪心单元素移除自动缩减至最小失败用例。审计报告包含按突变类型命中数 + 按种子命中数 + 链长分布，从而使采样偏差在门控通过时也可观测。见 [property-fuzz](/zh/docs/architecture/property-fuzz)。 |
+| `--reflection-tower` | 声明的足迹（footprints）与有限反射样本；属于结构性诊断，而非定理证明 |
+| `--codegen-attestation` | 按 Pass 划分的代码生成内核消解状态 |
+
+#### ATS-V（架构即类型）分段（6 个门控） {#ats-v-architectural-types-band-6-gates}
+
+| 标志 | 验证内容 |
+|------|----------|
+| `--arch-discharges` | 40 项反模式目录（AP-001..AP-040） |
+| `--arch-coverage` | 注解密度 + 缺失 Shape 报告 |
+| `--arch-corpus` | 按生命周期统计已注解 cog 的清单 |
+| `--counterfactual` | 针对 Shape 的非破坏性反事实场景测试集 |
+| `--adjunctions` | 架构伴随（adjunction）检测（4 组规范对） |
+| `--yoneda` | 依据 ATS-V 规范 §20.7 的米田（Yoneda）等价检查器 |
+
+#### 框架与引文分段（10 个门控） {#framework-citation-band-10-gates}
+
+| 标志 | 验证内容 |
+|------|----------|
+| `--framework-axioms` | 分组列出每一处 `@framework(name, "citation")` 标记 |
+| `--framework-conflicts` | 已知不兼容的框架配对 |
+| `--framework-soundness` | 按公理划分的 K-FwAx 分类（`sound` / `trivial-placeholder`） |
+| `--foundation-profiles` | 按 cog 划分的基础设施配置（Foundation）清单 |
+| `--accessibility` | 缺少 `@accessibility(λ)` 的 enact / EpsilonOf |
+| `--soundness-iou` | 按类别列出未解决规则，区分显式公理引入、未验证引用、不支持操作以及模型外原生检查 |
+| `--dependent-theorems <axiom>` | 用于评估下游影响的应用图遍历器 |
+| `--apply-graph` | 依赖解析与未验证定理清单；解析成功并不代表证明了应用 |
+| `--bridge-discharge` | Diakrisis 桥接 `@effect(...)` 标记消解 |
+| `--bridge-admits` | 桥接标记公理引入及其引文欠条（IOU） |
+
+#### 卫生性与相干性分段（8 个门控） {#hygiene-coherence-band-8-gates}
+
+| 标志 | 验证内容 |
+|------|----------|
+| `--hygiene` | 自指表层形式分类（因式分解报告） |
+| `--hygiene-strict` | 拒绝自由函数中的原始 `self`（CI 门控） |
+| `--coord` | 按定理划分的 `(Framework, ν, τ)` MSFS 坐标 |
+| `--coord-consistency` | 按定理划分的所引坐标上确界（supremum）门控 |
+| `--no-coord` | 缺少 MSFS 坐标声明的 cog |
+| `--coherent` | 按定理划分的 `@verify(coherent*)` α-证书 ⟺ ε-证书状态 |
+| `--epsilon` | 按 ε-原语分组列出每一处 `@enact(epsilon = …)` 标记 |
+| `--proof-honesty` | 按定理划分的证明体形态分类 |
+
+#### 跨格式与导出分段（3 个门控） {#cross-format-export-band-3-gates}
+
+| 标志 | 验证内容 |
+|------|----------|
+| `--round-trip` | 按定理划分的 108.T 往返转换状态（Decidable / SemiDecidable / Undecidable） |
+| `--cross-format` | 跨格式覆盖矩阵（Lean / Coq / Dedukti / Metamath / Isabelle） |
+| `--owl2-classify` | OWL 2 子类闭包 + 循环 / 不相交性违规 |
+
+#### 路线图与覆盖率分段（6 个门控） {#roadmap-coverage-band-6-gates}
+
+| 标志 | 验证内容 |
+|------|----------|
+| `--htt-roadmap` | Lurie HTT 机械化路线图状态 |
+| `--ar-roadmap` | Arnold-Stability 机械化路线图状态 |
+| `--manifest-coverage` | 按内核组件清单对比清单与文件系统的覆盖率 |
+| `--mls-coverage` | MSFS 语料库覆盖率分类 |
+| `--verify-ladder` | 按 cog 枚举验证策略阶梯（ladder） |
+| `--ladder-monotonicity` | 验证阶梯上的 ν-序数单调性检查 |
+
+#### 工具链分段（3 个门控） {#tooling-band-3-gates}
+
+| 标志 | 验证内容 |
+|------|----------|
+| `--proof-term-library` | 规范证明项示例清单 |
+| `--signatures` | 跨格式往返签名审计 |
+| `--docker` | 容器镜像可复现性检查 |
+
+#### 领域专用派发器分段 {#domain-specific-dispatcher-band}
+
+`verum audit` 暴露了若干专用派发器，将特定形态的谓词路由至专用求解器。每个派发器均复用现有的能力路由器基础设施（不引入新的 FFI 表面），并产生审计门控映射为判定的结构化结果。
+
+| 标志 | 派发器 | 路由 |
+|------|--------|------|
+| `--count-o-dispatch` | **不被接受**——`verum audit` 会拒绝它；下方派发器会运行，但本应用于选择它的标志不受支持。`verum_smt::count_o_dispatch` | 精化受限上下文中的 OWL 2 `count_o_unbounded` 谓词 → SMT 有限模型查找（见[验证 → OWL 2 §5](../verification/owl2.md#5-the-counto-quantifier-of-quantity)）。 |
+
+#### 聚合器（1 个门控） {#aggregator-1-gate}
+
+| 标志 | 验证内容 |
+|------|----------|
+| `--bundle` | 聚合已配置的审计；汇总结果并非语料库中每一条定理的证明证书 |
+
+`--format plain`（默认）输出人类可读文本。`--format json` 输出适合 CI 仪表盘及 `audit-reports/*.json` 归档的稳定机器可解析模式。每个子命令可单独传入（如 `verum audit --framework-axioms`）；请检查捆绑报告以确认实际包含的门控。
+
+内建函数、反射与应用图证明门控将结构性证据与证明状态分开报告。当仍存在未验证的义务时，它们返回非零值。无论正面诊断还是参考文献条目，均不构成原生证明项。见[证明诚实性审计](../verification/proof-honesty.md)。
+
+### 验证性能分析与预算 —— `verum verify` {#verification-profiling--budgets}
+
+| 标志 | 用途 |
+|------|------|
+| `--profile` | 按函数统计耗时、瓶颈类别与缓存统计；在运行结束时打印。 |
+| `--profile-obligation` | 将每个函数的耗时拆分为各个独立验证义务（前置/后置条件、精化、循环不变量）。隐含启用 `--profile`。 |
+| `--budget DURATION` | 全项目挂钟时间预算——`120s`、`2m`、`1h` 或纯整数（秒）。超时则使构建失败。 |
+| `--export PATH` | 将性能分析报告以 JSON 写入 `PATH`。隐含启用 `--profile`。 |
+| `--distributed-cache URL` | S3 / Redis 共享证明缓存（如 `s3://bucket/verify-cache`）。 |
+| `--verify-profile NAME` | 应用 `verum.toml` 中的 `[verify.profiles.<NAME>]`。CLI 标志仍优先于配置文件。 |
+| `--diff GIT_REF` | 仅验证自该 Git 引用（`HEAD~1`、`origin/main`、`abc123`）以来源码发生变更的函数。 |
+| `--dump-smt DIR` | 将每条 SMT-LIB 查询转储至 `DIR/<function>-<idx>.smt2`。 |
+| `--check-smt-formula FILE` | 将原始 `.smt2` 文件派发给已配置的求解器；输出 `sat/unsat/unknown`。忽略 `FILE` 位置参数。 |
+| `--solver-protocol` | 在 stderr 上记录每次求解器收发，前缀为 `[→]` / `[←]`。 |
+| `--lsp-mode` | 在 stdout 上输出 LSP `Diagnostic` JSON，每行一条。抑制人类可读输出。 |
+| `--interactive-tactic` | Ltac2 风格策略 REPL——打印目标，按行接收策略输入。 |
+| `--smt-proof-preference BACKEND` | 为 `Certified` 策略导出证明轨迹的后端。默认为 `smt-backend`（ALETHE，更稳定）。 |
+| `--closure-cache` | 启用按定理闭包哈希的增量验证。指纹与 Ok 判定已缓存的定理证明将直接跳过，不再调用 SMT/内核重新检查。见 **[工具链 → 增量缓存](/zh/docs/tooling/incremental-cache)**。 |
+| `--closure-cache-root PATH` | 覆盖缓存根目录（默认 `<input.parent>/target/.verum_cache/closure-hashes/`）。隐含启用 `--closure-cache`。标准 CI 用法是将其指向共享 NFS 路径。 |
+| `--ladder` | 将每个 `@verify(strategy)` 注解路由至强类型的 13 策略阶梯派发器。输出按定理划分的判定（Closed / Open / DispatchPending / Timeout）及汇总统计。出现 Open / Timeout 时返回非零退出码（真正失败）；DispatchPending 为提示性结果。见 **[验证 → CLI 工作流 → 阶梯](/zh/docs/verification/cli-workflow)**。 |
+| `--ladder-format plain\|json` | `--ladder` 的输出格式。JSON 适合 CI / IDE 消费。 |
+
+`[verify]` 中的清单等价配置：`total_budget`、`slow_threshold`、`distributed_cache`、`cache_dir`、`cache_max_size`、`cache_ttl`、`profile_slow_functions`、`profile_threshold`、`profiles.<name>.*`。CLI 标志始终覆盖清单设置。
+
+## 策略目录 {#tactic-catalogue}
+
+```bash
+verum tactic list    [--category identity|composition|control|focus|forward] [--format plain|json]
+verum tactic explain <name> [--format plain|json]
+verum tactic laws    [--format plain|json]
+```
+
+展示规范的 15 组合子目录及 12 条代数定律。供 IDE 补全、文档生成器与 CI 形态钉选使用。完整指南见 **[工具链 → 策略目录](/zh/docs/tooling/tactic-catalogue)**。
+
+## 证明起草 {#proof-drafting}
+
+```bash
+verum proof-draft --theorem <T> --goal <G> \
+                  [--lemma name:::signature[:::lineage]]… \
+                  [--max <N>] [--format plain|json]
+```
+
+为当前聚焦的证明状态提供经排序的下一步策略建议。用于驱动 LSP / REPL 悬停面板。完整指南见 **[工具链 → 证明起草](/zh/docs/tooling/proof-drafting)**。
+
+## 证明修复 {#proof-repair}
+
+```bash
+verum proof-repair --kind <K> [--field key=value]… \
+                   [--max <N>] [--format plain|json]
+```
+
+其中 `<K>` 为以下之一：`refine-depth`、`positivity`、`universe`、`fwax-not-prop`、`adjunction`、`type-mismatch`、`unbound-name`、`apply-mismatch`、`tactic-open`。
+
+面向强类型证明 / 内核失败的结构化修复建议引擎。完整指南见 **[工具链 → 证明修复](/zh/docs/tooling/proof-repair)**。
+
+## 闭包哈希增量缓存 {#closure-hash-incremental-cache}
+
+```bash
+verum cache-closure stat   [--root <P>] [--format plain|json]
+verum cache-closure list   [--root <P>] [--format plain|json]
+verum cache-closure get    <theorem> [--root <P>] [--format plain|json]
+verum cache-closure clear  [--root <P>] [--format plain|json]
+verum cache-closure decide <theorem> --signature <s> --body <s> \
+                           [--cite <c>]… [--kernel-version <v>] \
+                           [--root <P>] [--format plain|json]
+```
+
+按定理闭包哈希缓存（`target/.verum_cache/closure-hashes/`）的检查与控制界面。`verum verify --closure-cache` 标志是生产环境的读写器；本子命令用于临时检查与 CI 脚本。完整指南见 **[工具链 → 增量缓存](/zh/docs/tooling/incremental-cache)**。
+
+## 外部系统定理导入 {#foreign-system-theorem-import}
+
+```bash
+verum foreign-import --from <coq|lean4|mizar|isabelle> <FILE> \
+                     [--out <PATH>] [--format skeleton|json|summary]
+```
+
+读取 Coq / Lean4 / Mizar / Isabelle 源文件，并生成一份 Verum `.vr` 骨架文件，为每条导入的定理生成一条以 `@axiom` 为主体的声明，并通过 `@framework(<system>, "<source>:<line>")` 溯源回原文件。它是 `verum export` 的逆操作。完整指南见 **[工具链 → 外部系统导入](/zh/docs/tooling/foreign-import)**。
+
+## LLM 策略协议 {#llm-tactic-protocol}
+
+```bash
+verum llm-tactic propose --theorem <T> --goal <G> [--lemma ...]
+                         [--hyp ...] [--history ...] [--model <ID>]
+                         [--hint <TEXT>] [--persist] [--audit <PATH>]
+                         [--format plain|json]
+verum llm-tactic audit-trail [--audit <PATH>] [--format plain|json]
+verum llm-tactic models [--format plain|json]
+```
+
+LCF 风格的故障闭合（fail-closed）LLM 证明提议器。LLM 可为聚焦的目标提出策略序列，但在提交之前，内核会重新检查每一步——任何一步被拒绝都会丢弃整个提议。每次调用都会以模型 ID + 提示词哈希 + 补全哈希为键记录在只追加审计追踪中，从而可从日志中复现该证明。完整指南见 **[工具链 → LLM 策略协议](/zh/docs/tooling/llm-tactic)**。
+
+## 证明 REPL {#proof-repl}
+
+```bash
+verum proof-repl batch --theorem <T> --goal <G> [--lemma ...]
+                       [--commands <FILE>] [--cmd <LINE>]…
+                       [--format plain|json]
+verum proof-repl tree  --theorem <T> --goal <G> [--lemma ...]
+                       [--apply <STEP>]…
+```
+
+用于证明 REPL 状态机的非交互式批处理驱动器。应用策略、使用 `undo` / `redo` 导航、请求提示，并将证明树导出为 Graphviz DOT——全部通过 shell 完成，每一步均提供完整的内核级反馈。任何内核拒绝都会返回非零退出码（对 CI 友好）。完整指南见 **[工具链 → 证明 REPL](/zh/docs/tooling/proof-repl)**。
+
+## Cog 分发注册表 {#cog-distribution-registry}
+
+```bash
+verum cog-registry publish    --manifest <FILE> [--root <DIR>] [--registry-id <ID>] [--output ...]
+verum cog-registry lookup     --name <N> --version <V> [--root <DIR>] [--registry-id <ID>] [--output ...]
+verum cog-registry search     [--name SUB] [--paper-doi DOI] [--framework TAG] [--theorem NAME]
+                              [--require-attestation KIND] [--root <DIR>] [--registry-id <ID>] [--output ...]
+verum cog-registry verify     --name <N> --version <V> [--root <DIR>] [--registry-id <ID>] [--output ...]
+verum cog-registry consensus  --name <N> --version <V> --mirror <DIR> [--mirror <DIR>]… [--output ...]
+verum cog-registry seed-demo  [--output ...]
+```
+
+这些命令维护一个本地 JSON 验证清单目录。`publish` 与 `verify` 会根据信封中存储的哈希字符串重新计算链哈希。它们不会对源文件或构建输出计算哈希、认证证明声明（attestations），或确立可复现性。
+
+在已存在的名称和版本处，记录的链哈希若不同将被拒绝。相同的链哈希将被作为空操作接受，即使提交的描述、标签或证明声明有所不同，已存储的清单也保持不变。`consensus` 会跨文件系统根目录比较记录的链哈希。
+
+关于这些命令及其限制，见[本地 cog 清单注册表](/zh/docs/tooling/cog-registry)。源码归档发布使用独立的 [cog 包工作流](/zh/docs/tooling/cog-packages)。
+
+## SMT 证书回放 {#smt-certificate-replay}
+
+```bash
+verum cert-replay replay      --backend <B> [--cert FILE | --format F --theory T --conclusion C --body B]
+                              [--output plain|json|markdown]
+verum cert-replay cross-check [--backend <B>]… [--cert FILE | --format F …]
+                              [--require-consensus] [--output ...]
+verum cert-replay formats     [--output ...]
+verum cert-replay backends    [--output ...]
+```
+
+SMT 证书检查与适配器报告。仅内核适配器会检查完整性与结构；它并不确立逻辑有效性，也不会将求解器从可信计算基中移除。外部推理回放适配器尚未实现。两条回放命令都会输出报告并在缺少证明权威时失败，包括未指定 `--require-consensus` 的交叉检查。结果含义与限制见 [SMT 证书检查](/zh/docs/tooling/cert-replay)。
+
+## 持续基准测试 {#continuous-benchmarking}
+
+```bash
+verum benchmark run     --system <S> --suite-name <N> [--theorem <T>]…
+                        [--format plain|json|markdown|csv]
+verum benchmark compare [--system <S>]… --suite-name <N> [--theorem <T>]…
+                        [--format plain|json|markdown|csv]
+verum benchmark metrics [--format plain|json|markdown|csv]
+```
+
+与 Coq / Lean4 / Isabelle / Agda 在九项规范指标（内核代码行数、编译速度、内存峰值、跨格式导出覆盖率、策略库覆盖率、信任分散度、LLM 策略接受率等）上的正面对比表面。Markdown 输出会用 `⭐` 标注每项指标的领先单元格。完整指南见 **[工具链 → 持续基准测试](/zh/docs/tooling/benchmarking)**。
+
+## 论文文档自动生成 {#auto-paper-documentation}
+
+```bash
+verum doc-render render     [--format md|markdown|tex|latex|html] \
+                            [--out <PATH>] [--public]
+verum doc-render graph      [--format dot|json] [--public]
+verum doc-render check-refs [--format plain|json] [--public]
+```
+
+遍历每一处公开的 `@theorem` / `@lemma` / `@corollary` / `@axiom` 声明，直接从语料库渲染 Markdown / LaTeX / HTML。消除双重来源问题（paper.tex + verum-corpus）：语料库本身就是论文草稿。完整指南见 **[工具链 → 自动论文生成器](/zh/docs/tooling/auto-paper)**。
+
+## 性能分析 —— `verum profile` {#profiling}
+
+```bash
+verum profile --compilation
+verum profile --all --json -o profile.json src/main.vr
+verum profile --memory --functions main src/main.vr
+```
+
+第一条命令统计当前 cog 的检查耗时。第二条命令检查单个文件并将打印出的同一份报告保存下来。最后一条将静态成本模型限定到所命名的函数。项目级报告会用模块名限定函数名，从而使两个同名的函数仍可区分。
+
+使用编译器计时信息来排查缓慢的检查。使用 CBGR 模型检查引用并选择需要基准测试的目标。运行时执行与证明验证各自拥有独立的度量。
+
+## 文档与诊断 {#docs-diagnostics}
+
+```bash
+verum doc [--open] [--document-private-items] [--format html|markdown|json]
+verum explain <code> [--no-color]      # 例如 verum explain E400
+verum info [--features] [--llvm] [--all]
+verum smt-info [--json]                # 验证后端
+verum smt-stats [--json] [--reset]     # 上一会话的路由遥测数据
+```
+
+`verum explain` 接受与诊断输出完全一致的错误码——即 `error<E400>: type mismatch` 中的 `E400`。前缀 `E` 是可选的，因此 `verum explain 400` 同样有效。错误码按出错类别分段：
+
+| 号段 | 含义 | 示例 |
+|------|------|------|
+| `E0xx` | 解析 | `E001` 意外词元（unexpected token） |
+| `E1xx` | 名称解析 | `E100` 未定义变量（undefined variable），`E102` 参数数量错误（wrong arity） |
+| `E2xx` | 模块 | `E201` 循环导入（circular import） |
+| `E3xx` | 内存与生命周期 | `E305` 未初始化值（uninitialized value），`E310` 移动后使用（use after move） |
+| `E4xx` | 类型 | `E400` 类型不匹配（type mismatch），`E404` 未知成员（unknown member）、未解析类型或缺少协议实现 |
+| `E5xx` | 验证 | `E502` 精化谓词为假（refinement predicate false） |
+| `E6xx` | 上下文 | `E600` 未提供上下文（context not provided） |
+| `E8xx` | FFI | `E800` 外部调用约定（foreign call convention） |
+| `E9xx` | 内部错误 | `E900` 内部编译器错误（internal compiler error） |
+
+运行 `verum explain E404` 可查看如何修正记录字段以及如何为空列表指定元素类型。对于拼写错误的记录字段，诊断信息会指向该标签。编译器会考虑所选类型上的可见字段，并在多个名称同样接近时省略修改建议。
+
+使用 `--stdin-filepath` 从标准输入运行草稿时，诊断信息显示编译器实际检查的文本。磁盘上的文件保持不变。如果某个位置可能对应同一会话中的多个不同修订版本，编译器会输出位置而不附带源码摘录。
+
+失败的项目检查会输出一份汇总。不同行上的两条错误仍会保留各自的位置，即使它们的报错信息相同。
+
+诸如 `source dependencies changed while loading` 的消息会指明其早期类型检查曾依赖另一套模块注册表的声明。请在消息中查看发生变化的查找项、模块别名或目录。冲突声明意味着在同一限定名下提交了两个定义。编译器会拒绝复用任一不一致的结果。若在干净项目中发生此情况，请在错误报告中附上导入语句、目标平台、CLI 版本以及完整诊断信息。
+
+请保留所有前导零。`verum explain E0801` 用于解释在为原生构建特化泛型代码时发生的失败。请检查第一条消息以获取具体类型及任何所需协议。如果它报告无效的字节码范围，请使用当前编译器重新构建受影响的库。`E801` 指 ABI 不匹配，而 `E613` 标识未声明的上下文需求。
+
+如果原生编译在检查运行时类型或释放（drop）值时失败，消息可能会指明函数、VBC 指令和寄存器。指令索引在该函数内从零开始计数。例如，`IsType` 在运行时测试值的标识。缺失标识意味着编译器无法确定如何在目标平台上执行该测试。报告时请附上完整消息和目标平台。当存在源码位置时，可利用它进行导航跳转。
+
+对于强类型回调，`CallClosureTyped` 会标出调用点及持有该回调的寄存器。如果编译器为该调用选定了特定函数，消息中也可能将其命名为生产者（producer）。未解析的签名意味着编译器无法为原生代码确立该回调的完整类型。报告此错误时请附上回调声明以及调用点所使用的类型。
+
+## 崩溃报告 {#crash-reports}
+
+工具链会将 panic 与致命信号捕获为结构化报告，保存在 `~/.verum/crashes/` 下。完整工作流见 **[工具链 → 崩溃诊断](/zh/docs/tooling/diagnostics)**；相关命令如下：
+
+```bash
+verum diagnose list [--limit N]
+verum diagnose show [REPORT] [--json] [--scrub-paths]
+verum diagnose bundle [-o OUT] [--recent N] [--scrub-paths]
+verum diagnose submit [--repo owner/name] [--recent N] [--dry-run]
+verum diagnose env [--json]
+verum diagnose clean [--yes]
+```
+
+## 交互式工具 {#interactive}
+
+```bash
+verum repl [--preload FILE] [--skip-verify]
+verum studio [DIRECTORY] [--port PORT] [--codex PATH] [--proof PATH]
+```
+
+## 打包 {#packaging}
+
+```bash
+verum package publish [--dry-run] [--allow-dirty]
+verum package search <query> [--limit 10]
+verum package install <name> [--version X]
+verum tree [--duplicates] [--depth N]
+```
+
+## 工作区 {#workspace}
+
+```bash
+verum workspace list
+verum workspace add <path>
+verum workspace remove <name>
+verum workspace exec -- <command> [args...]
+```
+
+## 架构类型系统（`verum arch`） {#architectural-type-system-verum-arch}
+
+```bash
+verum arch query   --at <path> [--json]
+verum arch explain <cog> [--format plain|json]
+verum arch catalog [--format plain|json] [--mtac-only] [--season <n>]
+verum arch check   <file.vr> [--format plain|json] [--strict]
+```
+
+这些命令在提供人类友好 CLI 输出的同时，也为编码智能体提供结构化的机器可读界面（双受众设计）：
+
+| 子命令 | 展示内容 |
+|---|---|
+| `query`   | “该路径下的代码允许做什么？”——推断出的能力表面（行多态求解、可传递）、`@arch_module` 钉选以及两者之间的判定。`--json` 是只追加（append-only）的机器契约。 |
+| `explain` | 面向 cog 的结构化架构类型信息：`Shape` + 反模式违规 + 修复建议。 |
+| `catalog` | 带有稳定编码 `ATS-V-AP-NNN` 的反模式目录，共 40 项。等价于过滤至目录表的 `verum audit --arch-discharges`。 |
+| `check`   | 检查单个 `.vr` 文件上的 ATS-V 不变量：解析文件，遍历每条模块声明，读取 `@arch_module(...)`，运行目录检查并报告违规。未标注该注解的模块将空洞通过（vacuously）。 |
+
+:::note{title="本页面曾列出的三个名称并不存在"}
+`verum arch primitives`、`verum arch rules` 与 `verum arch graph` 曾在本页面中各自附带标志与说明列出；但这三者都会返回 `error: unrecognized subcommand`（已对照 `verum arch --help` 打印的子命令清单核实）。`rules` 一行曾承诺的内核规则清单确实存在，但它是审计工具的一个分段——`verum audit --kernel-rules`——而非此处的子命令。目前没有任何命令可以打印 ATS-V 原语清单或 `composes_with` 图。
+:::
+
+目录本身见 **[架构即类型 → 反模式概览](/zh/docs/architecture-types/anti-patterns)**。
+
+## Cubical / HoTT 原语（`verum cubical`） {#cubical-hott-primitives-verum-cubical}
+
+```bash
+verum cubical primitives  [--output plain|json] [--category CAT]
+verum cubical rules       [--output plain|json]
+verum cubical face <formula> [--output ...]
+```
+
+强类型 Cubical / HoTT 原语清单（Path / Refl / J / Transp / Coe / Hcomp / Comp / Glue / Equiv / Univalence 以及另外 7 项）、计算规则注册表和面公式（face-formula）验证器。这是 Verum 中基础中立（foundation-neutral）立方类型论的架构基础。见 **[工具链 → Cubical](/zh/docs/tooling/cubical)**。
+
+## 知识库导入（`verum import`） {#knowledge-base-import-verum-import}
+
+```bash
+verum import --from owl2-fs <FILE> [--output PATH]
+```
+
+`verum export` 的逆操作。读取外部知识库格式并生成带有对应强类型属性的 `.vr` 文件。目前支持 OWL 2 函数式语法（Functional-Style Syntax）；可与 `verum export --to owl2-fs` 往返转换。
+
+Coq / Lean4 / Mizar / Isabelle 定理导入见上方的 `verum foreign-import`。
+
+## 程序提取（`verum extract`） {#program-extraction-verum-extract}
+
+```bash
+verum extract [INPUT] [--output DIR]
+```
+
+遍历项目中标有 `@extract` / `@extract_witness` / `@extract_contract` 的声明，将每一项派发至该属性 `ExtractTarget` 对应的程序提取流水线，并在 `<output>/<decl>.{vr,ml,lean,v}` 输出按目标划分的文件。默认输出目录为 `extracted/`。见 **[验证 → 程序提取](/zh/docs/verification/program-extraction)**。
+
+## 证明项验证 {#proof-term-verification}
+
+```bash
+verum check-proof    <FILE.vproof>
+verum elaborate-proof <FILE> [--output-dir DIR]
+```
+
+`check-proof` 通过可信基础内核重新验证 `.vproof` JSON 证书（`{ term, claimed_type, metadata }`）。当且仅当该项具有所声称的类型时退出码为 0。内核的十三条规则（带宇宙多态的 Π/Σ/Id）构成了不可再约简的可信基础——其他所有消解路径最终都归约为本命令可重新检查的一系列规则应用。
+
+`elaborate-proof` 遍历 `<FILE>` 中的每一条定理 / 引理 / 推论，并为每条声明向 `<output-dir>`（默认：`<source-dir>/elaborated/`）输出一个 `<theorem-name>.vproof` 文件。其输出可供 `check-proof` 消费。
+
+## 脚本模式缓存（`verum cache`） {#script-mode-cache-verum-cache}
+
+```bash
+verum cache path                 # 显示缓存根目录
+verum cache list                 # 按哈希列出条目
+verum cache show <ENTRY>         # 条目详情
+verum cache gc [--max-size BYTES]  # 按 LRU 淘汰直至低于大小限制
+verum cache clear                # 清空全部缓存
+```
+
+脚本模式 VBC 缓存位于 `~/.verum/script-cache/`。其缓存键包含源码字节、可执行文件的内容摘要、标准库标识、编译器版本以及执行标志。缓存查找还会校验已记录的源码依赖。更改编译器字节会使条目失效，即使版本号、文件大小与时间戳保持不变；复制完全相同的可执行文件则会保留其标识。可执行文件在运行期间必须保持不变。若无法读取其内容标识，脚本执行会报错，而不会复用仅依赖版本的键。
+
+`gc` 按最近最少访问原则淘汰条目直至低于预算；`clear` 会移除全部条目。
+
+## 健康检查与诊断（`verum doctor`） {#health-diagnostics-verum-doctor}
+
+```bash
+verum doctor [--json] [--strict]
+```
+
+对 Verum 安装环境进行健康检查巡检。验证主目录是否可写，检查脚本缓存与内容存储，解析当前工作目录中的 `verum.lock`，并探测权限语法表面。`--json` 输出供脚本使用的 NDJSON；`--strict` 在出现警告或失败时均返回非零退出码。
+
+关于 panic / 致命信号崩溃报告，见上方的 [`verum diagnose`](#crash-reports) 系列命令。
+
+## VBC 归档检查（`verum vbc-version`） {#vbc-archive-inspection-verum-vbc-version}
+
+```bash
+verum vbc-version <FILE.vbc> [--raw]
+verum vbc-version <ARCHIVE.vbca> --dump-fn <SUBSTRING>
+verum vbc-version <ARCHIVE.vbca> --string <ID>
+verum vbc-version <ARCHIVE.vbca> --find-strings <TEXT>
+```
+
+对于单个 `.vbc` 模块，默认命令读取固定头部并报告魔数、版本、节区偏移、哈希以及与当前工具链的兼容性。使用 `--raw` 可输出单行 `key=value` 字段。头部检查不会验证函数体。
+
+对于 `.vbca` 归档，请任选一项查询。每次查询按归档顺序读取模块，并同时支持已压缩和未压缩的成员。
+
+- `--dump-fn` 打印名称包含该子串的每个函数的字节与解码指令。没有字节码的声明会标为 `EMPTY BODY`。
+- `--string` 在每个模块中查找数字字符串 ID。ID 在模块内是局部的。从反汇编输出读取方法 ID 时，请使用包含该函数的模块对应的行。
+- `--find-strings` 在每个字符串表（包括字面量和诊断消息）中搜索区分大小写的子串。JSON 报告包含 `is_stdlib`、`module_count`、`modules_scanned`、`string_count`、`match_count` 以及 `matches` 数组。每个匹配项包含 `module`、`id` 与 `text`。成功搜索但无匹配项时，`matches` 返回空数组。
+
+字符串查询会验证所有字节码。`--dump-fn` 会检查成员哈希并仅解码匹配的函数体。检查失败会使命令出错退出。使用任何已打印的行之前请先检查退出状态。JSON 报告仅在扫描完成后才写入。
+
+## Git 钩子（`verum hooks`） {#git-hooks-verum-hooks}
+
+```bash
+verum hooks install   [--force]
+verum hooks uninstall
+verum hooks status
+```
+
+管理当前项目的 Git 钩子。`install` 子命令将 `verum lint --since HEAD --severity error` + `verum fmt --check` 接入 `.git/hooks/pre-commit`。生成的每个钩子都带有头部标记，因此 `uninstall` 仅会触碰由我们写入的文件，而 `status` 会报告是否已安装钩子以及它是否由我们生成。
+
+## Shell 自动补全（`verum completions`） {#shell-completions-verum-completions}
+
+```bash
+verum completions <bash|zsh|fish|powershell> > <DEST>
+```
+
+生成指定 shell 的补全脚本。将其放入 shell 的补全路径（例如 `~/.zsh/completions/_verum`）即可为所有 `verum` 子命令与标志启用 Tab 补全。
+
+## 服务 {#services}
+
+```bash
+verum lsp --transport stdio|socket [--port N]
+verum dap --transport stdio|socket [--port N]
+```
+
+## 配置 {#configuration}
+
+```bash
+verum config show [--json] [-Z key=val] [--tier interpret|aot]
+verum config validate [-Z key=val]    # 对 verum.toml 进行拼写检查
+
+verum export --to typed-ir source.vr [-o PATH]
+verum export --to owl2-fs [-o PATH] [--with-provenance]
+verum export-proofs --to typed-ir source.vr [-o PATH]  # 别名
+
+verum clean [--all]
+verum version [--verbose]
+```
+
+`config show` 解析 `verum.toml` + CLI 覆盖项并打印有效配置——“实际参与编译的配置”的唯一事实来源。清单模式见 **[参考 → verum.toml](/zh/docs/reference/verum-toml)**。
+
+`typed-ir` 为单个源文件导出带版本的强类型 AST。`owl2-fs` 导出项目本体；其可选的 provenance 旁路文件记录的是归属出处而非定理认证。
+
+外部证明格式 `lean`、`coq`、`dedukti`、`agda` 与 `metamath` 会被识别，但在创建或替换文件前即被拒绝：它们的导出器无法保持精确的原命题与证明。`export-proofs` 具有相同限制。独立的原生认证路径见 **[验证 → 证明导出](/zh/docs/verification/proof-export)**。
+
+## 全局标志 {#global-flags}
+
+```
+--tier 0|1|2|3          # 覆盖执行层级
+-Z <flag=value>         # 不稳定 / 实验性特性标志
+-D <lint>               # 拒绝 lint（deny）
+-W <lint>               # lint 警告（warn）
+-A <lint>               # 允许 lint（allow）
+-F <lint>               # 禁止 lint（forbid）
+```
+
+在任何编译代码的命令（`build`、`run`、`test`、`check`、`fmt`、`lint`、`doc`、`lsp`、`dap`）中均接受 `-Z` 与 `-D/-W/-A/-F`。
+
+## 环境变量 {#environment-variables}
+
+```
+VERUM_HOME=~/.verum               # 工具链根目录
+VERUM_LOG=debug                   # 日志级别
+VERUM_SMT_TELEMETRY=1             # 输出 SMT 路由遥测数据
+VERUM_TARGET_DIR=target           # 构建输出目录
+VERUM_REGISTRY_TOKEN=...          # 包发布的 Bearer 令牌
+```
+
+`verum package publish` 会优先于其凭据文件读取 `VERUM_REGISTRY_TOKEN`。认证与发布要求见 [Cog 包](/zh/docs/tooling/cog-packages#publishing)。
+
+## 配置文件 {#configuration-files}
+
+- **`verum.toml`** — 项目清单（见 [verum.toml](/zh/docs/reference/verum-toml)）。
+- **`.verum/config.toml`** — 用户级配置。
+- **`target/.verum-cache/`** — 构建 / VBC / 证明缓存。
+
+## 另请参阅 {#see-also}
+
+- **[构建系统](/zh/docs/tooling/build-system)** — 调用如何驱动编译流水线。
+- **[Cog 包](/zh/docs/tooling/cog-packages)** — `verum package` 工作流。
+- **[参考 → CLI 命令](/zh/docs/reference/cli-commands)** — 包含所有标志的完整逐命令参考。

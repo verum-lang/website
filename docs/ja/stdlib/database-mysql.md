@@ -1,0 +1,216 @@
+---
+title: "core.database.mysql — 純粋 Verum 製 MySQL 8 ドライバ"
+description: "MySQL 8 バイナリプロトコルの純粋 Verum 実装 — libmysqlclient 不要、FFI シム不要。アフィントランザクション、COM_STMT_PREPARE/EXECUTE プリペアドステートメント、caching_sha2_password 認証、デフォルト分離レベル REPEATABLE READ。"
+status: undocumented
+locale: "ja"
+canonicalId: "stdlib/database-mysql"
+canonicalSha256: "b951784109fdc537"
+slug: "/ja/docs/stdlib/database-mysql"
+---
+
+# `core.database.mysql` — 純粋 Verum 製 MySQL 8 ドライバ {#core-database-mysql-pure-verum-mysql-8-driver}
+
+`core.database.mysql`（コードネーム **spindle (mysql backend)**）は、MySQL 8.0 バイナリプロトコルの純粋 Verum 実装です。エンコーダおよびデコーダは `libmysqlclient` の FFI シムを使用しません。なお、これによって基盤となる[ネットワークランタイム](./net.md)の依存関係が取り除かれるわけではありません。
+
+このアダプタは `core.database.common.protocol` に定義されたクロスベンダープトコル（`Adapter`、`Connection`、アフィン `Transaction`、`Pool`、`Row`、`Params`）を実装しているため、ハンドラコードは SQLite / Postgres / MySQL バックエンド間で移植可能です。[クロスベンダー機能比較表](./database#postgres-mysql-parity-surface)を参照してください。
+
+## アーキテクチャ層 {#architectural-layers}
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│ L7  公開 API             MysqlConnection, MysqlTransaction  │
+├─────────────────────────────────────────────────────────────┤
+│ L6  セッション           プリペアドステートメント（バイナリ）│
+├─────────────────────────────────────────────────────────────┤
+│ L5  コマンド             COM_QUERY / COM_STMT_PREPARE /     │
+│                          EXECUTE / CLOSE / RESET / PING      │
+├─────────────────────────────────────────────────────────────┤
+│ L4  認証                 caching_sha2_password（デフォルト） │
+├─────────────────────────────────────────────────────────────┤
+│ L3  ワイヤフレーム       MysqlPacket（長さプレフィックス付き）│
+├─────────────────────────────────────────────────────────────┤
+│ L2  TLS                  core.net.tls 経由                  │
+├─────────────────────────────────────────────────────────────┤
+│ L1  TCP                  core.net.tcp.TcpStream 経由        │
+└─────────────────────────────────────────────────────────────┘
+```
+
+## 接続を開く {#opening-a-connection}
+
+```verum
+mount core.database.mysql.{MysqlConfig, MysqlConnection, connect};
+
+// `new` は 5 つの接続フィールドを位置引数で受け取ります。
+let cfg = MysqlConfig.new("localhost", 3306, "alice", "secret", "prod")
+    .with_connect_timeout_ms(5000);
+
+// `with_character_set` は名前ではなく数値の照合順序 ID を受け取ります —
+// デフォルトは 255 (utf8mb4_0900_ai_ci) です。
+let cfg = cfg.with_character_set(255);
+
+// あるいは、使い捨てのローカルインスタンス向けには:
+let cfg = MysqlConfig.local_dev();
+
+let mut conn = connect(&cfg)?;
+let result = conn.simple_query(&"SELECT 1".into())?;
+```
+
+所有された `MysqlConfig` は `Send` を実装しており、接続を開くスレッドへムーブできます。
+
+`core.database.mysql.async_connection.connect(&cfg, capacity).await` は認証後にハンドルを返します。そのクローンはサーバのグリーティングから得た接続 ID を共有します。ワーカーはサーバ側の影響行数（affected-row count）を保持します。`cancel_running_query().await` は元の認証情報を使って 2 本目の接続を開き、その ID を指定して `KILL QUERY` を送信します。`close().await` はプライマリセッション上で `COM_QUIT` を送信します。
+
+`with_connect_timeout_ms` は TCP 接続のタイムアウト上限をミリ秒単位で設定します。デフォルトは 10,000 です。期限切れになった接続試行はフェーズ `TpConnect` を伴う `DbError.TimedOut` を返します。拒否された接続は原因 `CekConnectRefused` を伴う `DbError.ConnectionFailed` を返します。
+
+`AsyncMysqlPool.launch` は正の最大値と、0 からその最大値までの最小値を受け取ります。最小値 0 は空のプールを開始し、最初の接続を貸し出し（checkout）まで遅延させます。無効なサイズは接続を開く前にアダプタエラー `ASYNC_POOL` を返します。
+
+同期版 `MysqlPool` の貸し出しでは、正常返却または破棄を明示的に行う必要があります。`AsyncMysqlPoolGuard` は異なるチャネルベースの返却パスを使用します。アフィン所有権は自動クリーンアップを確立するものではありません。[接続プールと解放](./database#connection-pools-and-release)を参照してください。
+
+`async_mysql_database_from_pool(pool)` は `Database<AsyncMysqlPool, DbReadWriteTx>` を返します。`core.database.mysql` から `AsyncMysqlTransactions` をマウントすると、`begin().await` または `begin_with_opts(&opts).await` を呼び出せます。どちらも `AsyncMysqlTxScope` を返します。`tx.conn_ref()` 上でステートメントを実行し、`tx.commit().await` または `tx.rollback().await` でスコープを終了します。
+
+`query_simple` には `AsyncMysqlReadDatabase` を、`execute_simple` には `AsyncMysqlWriteDatabase` をマウントしてください。`DbRead` ハンドルは行をクエリできます。トランザクションの開始には `CanTx` が、書き込みの実行には `CanWrite` が必要です。
+
+簡易クエリを実行すると `MySimpleQueryResult` が返ります。`result.rows()` を呼び出すとサーバ順に行を借用できます。一致する行がないクエリは空のリストを返します。
+
+## アフィン `MysqlTransaction` {#affine-mysqltransaction}
+
+`MysqlTransaction` は `affine` として宣言されており、`@must_consume` 要件はありません。つまり、最大 1 回の消費的使用を許可します。呼び出し側は `commit_tx` または `rollback_tx` を通じて手動トランザクションを明示的に完了させ、返されたエラーを処理する必要があります。この修飾子は、終端呼び出しの忘れをすべて拒否するわけではなく、スコープ終了時のクリーンアップを確立するものでもありません。[トランザクションの所有権とクリーンアップの制限](./database#affine-transaction)を参照してください。
+
+`with_transaction` は、コールバックが通常の `Ok` を返した場合にコミットを試み、`Err` の場合にはベストエフォートでロールバックを行い、ロールバックも失敗したときは元の本体エラーを保持します。パニックガードやキャンセルガードは設置しません。終端呼び出しはエラー時であってもトークンを消費するため、再利用する前に接続を回復または破棄してください。MySQL 固有のオプションは次のとおりです。
+
+```verum
+mount core.database.mysql.{
+    MysqlTransaction, MyTxOpts,
+    MyTkSerializable, MyAmReadOnly,
+    begin_tx, begin_tx_with, begin_tx_serializable, begin_tx_read_only,
+    commit_tx, rollback_tx,
+    with_transaction, with_transaction_serializable,
+    savepoint, release_savepoint, rollback_to_savepoint,
+};
+
+with_transaction(&mut conn, |c| {
+    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
+    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
+    Ok(())
+})?;
+```
+
+`MyTxOpts` は 1 つのトランザクションに対して分離レベルとアクセスモードを選択します。
+
+| フィールド | 値 |
+|---|---|
+| `isolation: MyTxKind` | `MyTkRepeatableRead`（ドライバのデフォルト）、`MyTkReadCommitted`、`MyTkReadUncommitted`、`MyTkSerializable` |
+| `mode: MyAccessMode` | `MyAmReadWrite`（デフォルト）、`MyAmReadOnly` |
+
+`MyTxOpts.begin_statements()` は 2 つのコマンドを実行順に返します。たとえばシリアライズ可能な読み取り専用オプションでは、`SET TRANSACTION ISOLATION LEVEL SERIALIZABLE` に続いて `START TRANSACTION READ ONLY` が生成されます。同期ドライバは同一接続上で 2 つ目のコマンドを送信する前に最初の応答を待ちます。非同期ドライバは 1 回のアクターリクエスト内で両方のステップを実行します。どちらも、サーバが両方のコマンドを受け入れた後にのみトランザクションハンドルを返します。分離設定は次のトランザクションにのみ適用されます。[MySQL トランザクション特性](https://dev.mysql.com/doc/refman/8.4/en/set-transaction.html)
+
+## プリペアドステートメント（バイナリプロトコル） {#prepared-statements-binary-protocol}
+
+反復クエリにおいて `COM_QUERY` テキストプロトコルより 3〜5 倍高速であり、かつパラメータ化された値を安全に扱う**唯一の**公開インタフェースです（テキストプロトコルでの文字列連結は SQL インジェクションを招きます）。
+
+```verum
+mount core.database.mysql.{
+    typed_prepared_rows, StmtParam, param_null, param_int, param_text, param_blob, param_double,
+};
+
+let stmt = conn.prepare(&"SELECT id, name FROM users WHERE age > ? AND active = ?")?;
+
+let mut params: List<StmtParam> = List.new();
+params.push(param_int(18 as Int64));
+params.push(param_int(1 as Int64));        // BOOL → MY_TYPE_TINY
+
+let result = conn.execute_prepared(&stmt, &params)?;
+let rows = typed_prepared_rows(&result, &stmt)?;
+
+conn.close_prepared(&stmt)?;
+```
+
+`MysqlStmtCache.lookup(&sql)` と `invalidate(&sql)` は元の SQL テキストを比較します。引用符で囲まれた値内部の空白も区別されます。`insert(statement)` はプリペアドステートメントに記録された SQL を使用し、追い出されたサーバハンドルがあれば呼び出し側がクローズできるようにそれを返します。
+
+`AsyncMysqlPreparedSession.query_cached` は 1 本の物理接続に対してプリペアドステートメントを保持します。その接続のクローンも同じセッションを使用できます。MySQL が `ER_UNKNOWN_STMT_HANDLER` (1243) を返した場合、セッションは SQL を再度プリペアし、元のパラメータ値で 1 回実行します。2 回目の 1243 またはその他の実行エラーは呼び出し側へ返されます。
+
+`StmtParam` はバイナリプロトコルの型セットを網羅します。
+
+```verum
+public type StmtParam is
+      SpNull
+    | SpTinyInt(Int)         // i8
+    | SpShort(Int)           // i16 リトルエンディアン
+    | SpLong(Int)            // i32 リトルエンディアン
+    | SpLongLong(Int64)      // i64 リトルエンディアン
+    | SpDouble(Float64)      // IEEE 754 倍精度 リトルエンディアン
+    | SpFloat(Float)         // IEEE 754 単精度 リトルエンディアン
+    | SpString(Text)         // 長さエンコード済み UTF-8
+    | SpBlob(List<Byte>);    // 長さエンコード済み生バイト列
+```
+
+`MY_TYPE_*` 定数（`MY_TYPE_TINY=0x01`、`MY_TYPE_LONGLONG=0x08`、`MY_TYPE_VAR_STRING=0xFD`、`MY_TYPE_BLOB=0xFC` など）がフィールド型のワイヤバイトをカバーします。
+
+`typed_prepared_rows(&result, &stmt)` は、ステートメントのプリペア時に記録されたカラム型を用いてすべての行を変換します。空の結果は空のリストになります。`parse_binary_row` が返す単一の生行をデコードするには、`typed_prepared_row(&row, &column_types)` を使用してください。
+
+パケットリーダは各可変幅フィールドの長さプレフィックスを消費します。型付きデコーダは NULL の位置を保持し、符号付き整数および IEEE 浮動小数点フィールドを読み取り、BLOB の内容をバイト列として返します。文字列フィールドは有効な UTF-8 に対してはテキストを返し、それ以外の入力に対してはバイト列を返します。値の数とカラム型の数が異なる行は `PREPARED_ROW_ARITY` を返します。サイズが不正な数値セルは `PREPARED_CELL` を返します。
+
+パラメータ数の誤った `execute_prepared` 呼び出しは、コード `PARAM_COUNT_MISMATCH` を伴う `DbError.Adapter` を返します。
+
+CAP_DEPRECATE_EOF 対応: MySQL 8 以降では ColumnDefinition 間の中間 EOF パケットが省略されるため、ドライバはこのケイパビリティがネゴシエートされ**なかった**場合にのみ条件付きで EOF に対する `recv_packet` を行います。
+
+## 型付きバイナリログ行のデコード {#decoding-typed-binlog-rows}
+
+`core.database.mysql.typed_row.MysqlTypedRow` はバイナリログ（binlog）カラム値の共有スライスを読み取ります。`DecodedRow` がある場合は `row.as_slice()` を `T.from_mysql_row` に渡してください。単一のカラムをデコードするには `decode_field<T>(row.as_slice(), index)` を呼び出します。インデックスは 0 から始まります。デコーダには元の行の 1 カラム分のビューが渡されます。0 未満または最終カラムを超えるインデックスは、コード `MYSQL_TYPED_ROW_DECODE` を伴う `DbError.Adapter` を返します。
+
+## バイナリ DECIMAL フィールド {#binary-decimal-fields}
+
+`core.database.mysql.decimal_codec` は、`encode_mysql_decimal` および `encode_mysql_decimal_from_bigdecimal` を通じて符号付き `Decimal` および `BigDecimal` 値を MySQL の `DECIMAL(precision, scale)` フィールドへ書き込みます。どちらも `Bool` を返します。余剰の小数桁はゼロ方向へ切り捨てられ、整数部がカラム幅を超える場合は `false` を返します。
+
+`mysql_decimal_byte_length` はフィールドサイズをバイト単位で返し、無効な宣言に対しては 0 を返します。精度（precision）は 1 から 65、スケール（scale）は 0 から 30 かつ精度以下の範囲です。`decode_mysql_decimal_to_bigdecimal` は符号付き仮数と宣言されたスケールを保持します。切り詰められたフィールド、無効な宣言、または幅に対して大きすぎる桁グループは `DbError` を返します。バイナリログの行イベントも同じフィールドデコーダを使用します。[MySQL DECIMAL ストレージ形式](https://dev.mysql.com/doc/refman/8.4/en/precision-math-decimal-characteristics.html)
+
+## `caching_sha2_password` 認証 {#cachingsha2password-authentication}
+
+`core.database.mysql.auth.caching_sha2` — MySQL 8 のデフォルトプラグインです。
+経路は次のとおりです。
+
+1. サーバが初期ハンドシェイクでスクランブルされたチャレンジを送信します。
+2. クライアントが `SHA256(password) XOR SHA256(SHA256(SHA256(password)) ‖ scramble)` を計算します。
+3. キャッシュされたパスワード検証子を持つサーバは `AuthMoreData(0x03)` に続けて OK パケットを返すことがあります。`AuthMoreData(0x04)` は完全認証を要求します。ドライバは TLS 内部でパスワードを送信するか、平文接続上でサーバの RSA 公開鍵を要求します。
+
+初期ハンドシェイクは、サーバが通知した認証プラグインを公開します。X.509 デコーダは DER エンコードされた RSA 公開鍵から符号なしモジュラスと指数を抽出します。また、接続ドライバは認証を完了するために MySQL ストリームアダプタを必要とします。
+
+## ワイヤプロトコル公開インタフェース {#wire-protocol-surface}
+
+フレームビルダーとパーサは `core.database.mysql.wire` 配下に配置されています。
+
+| モジュール | 公開インタフェース |
+|---|---|
+| `wire.frame` | `try_parse_packet` はフレームが不完全な間は `None` を返します。完全なフレームに対しては、`outcome.into_parts()` がパケットと入力から消費すべきバイト数を返します。`MysqlPacket.sequence()` と `payload()` はシーケンスバイトとペイロードを公開します。 |
+| `wire.frontend` | `handshake_response`、`com_query`、`com_ping`、`com_quit`、`com_init_db`、`com_reset_connection`、`com_stmt_prepare`、`com_stmt_execute`、`com_stmt_close`、`com_stmt_reset`、`auth_switch_response`、バイナリ EXECUTE プロトコル用パラメータエンコーダ |
+| `wire.backend` | `parse_initial_handshake`、`parse_ok`、`parse_err`、`parse_auth_switch`、`parse_auth_more`、`parse_column_def`、`parse_stmt_prepare_ok`、`parse_binary_row`、`classify(payload, capabilities) -> ServerPacketKind` |
+| `wire.types` | ケイパビリティフラグ（`CLIENT_*`）、ステータスフラグ（`STATUS_*`）、`COM_*` オペコード、`MY_TYPE_*` フィールド型バイト |
+
+パケットデコーダはタグを読み取る前に最小ヘッダ長を検査します。切り詰められたヘッダには `MyFrameError.FeShort { wanted, available }` をマッチさせてください。タグが別のパケット種別に属する場合は、`MyFrameError.FeUnexpectedHeader { expected, actual }` が両方のワイヤバイトを保持します。
+
+ケイパビリティセット `SPINDLE_CLIENT_FLAGS` は以下をネゴシエートします。
+`CLIENT_PROTOCOL_41 | CLIENT_SECURE_CONNECTION | CLIENT_PLUGIN_AUTH
+| CLIENT_PLUGIN_AUTH_LENENC | CLIENT_CONNECT_WITH_DB |
+CLIENT_TRANSACTIONS | CLIENT_LONG_FLAG | CLIENT_DEPRECATE_EOF |
+CLIENT_MULTI_RESULTS`.
+
+## ローカルファイル読み込みのストリーミング {#streaming-a-local-infile}
+
+`load_data_local_async(&conn, &sql, chunk_capacity).await` は指定された SQL を接続アクターに送信し、ライタを返す前にその確認応答（acknowledgement）を待ちます。`writer.cancel(&reason).await` を呼び出すと、その理由がアクターへ送信され、個別のキャンセル応答を待ちます。オープン中にリクエストメールボックスまたはその応答チャネルが閉じられた場合、呼び出しはコード `ACTOR_CLOSED` を伴う `DbError.Adapter` を返します。
+
+## 非同期バイナリログイベントの消費 {#consuming-asynchronous-binlog-events}
+
+`attach_table_map_cache(stream)` は既存のストリームをラップします。その `next_change().await` はスキーマが到着すると `BcTableMap` を返します。行イベントに対しては、一致するテーブル ID がスキーマを持つまでは `BcRowsRaw` を返し、スキーマを取得した後は行とそのスキーマスナップショットを含む `BcRowsDecoded` を返します。同一 ID に対する後続のテーブルマップは、それ以降の行に適用されます。すでにデコード済みの変更は元のスナップショットを保持します。行のデコードエラーは `BcTerminated` を返し、関係のないイベントは元のペイロードを `BcOther` に保持します。
+
+## 非同期バイナリログのシャットダウン {#asynchronous-binlog-shutdown}
+
+`AsyncMysqlBinlogStream` とそのクローンは単一のイベントストリームを消費します。`close().await` を呼び出すとシャットダウンが要求され、待機中のソケット読み取りが中断され、未読のイベントが排出されます。各クローンは同じ終端結果を受け取ります。`next_event_message()` がすでに報告したサーバエラーまたはデコードエラーは、`close()` からも取得可能です。最後のハンドルをドロップするとシャットダウンが要求され、読み取りが中断されます。
+
+バイナリログイベントキューが満杯のとき、ワーカーはリーダーが空きを作るまでイールド（yield）します。イベントはワイヤ順序を保持します。インタプリタでは、アイドル状態のサーバソケットからの読み取りが依然として送信元スレッドを占有する場合があります。
+
+## このモジュールにまだ含まれていない機能 {#what-s-not-in-this-module-yet}
+
+* `MtmDisable` では、ストリームは TCP を直接読み書きします。TLS アップグレードは接続を消費します。暗号化接続では、ハンドシェイクおよびレコード操作のためにランタイムプロバイダが必要です。
+* グループレプリケーショントポロジ検出 — 読み取り優先ワークロードのためのプライマリ／セカンダリルーティング。仕様 §6.3.5。
+* オフセットからの再開レプリケーションのための GTID 追跡。
+
+関連項目: クロスベンダー公開インタフェースについては [stdlib → database](./database.md)、姉妹実装については [stdlib → database (postgres)](./database-postgres.md) を参照してください。

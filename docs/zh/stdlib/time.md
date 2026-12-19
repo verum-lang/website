@@ -1,0 +1,438 @@
+---
+sidebar_position: 2
+title: "time（时间）"
+description: "Duration、Instant、SystemTime、Interval —— 单调时间与挂钟时间。"
+status: partial
+locale: "zh"
+canonicalId: "stdlib/time"
+canonicalSha256: "68a27c2fe22d9018"
+slug: "/zh/docs/stdlib/time"
+---
+
+# `core.time` —— 时长、时间点与定时器 {#core-time-durations-instants-timers}
+
+单调时间（`Instant`）、挂钟时间（`SystemTime`）、时长（`Duration`）与定时间隔流。
+
+| 文件 | 内容说明 |
+|---|---|
+| `duration.vr` | `Duration` —— 时间跨度 |
+| `duration_parse.vr` | 人类可读时长字符串解析器（`"1h30m"`、`"500ms"`、ISO 8601 `"PT…"`） |
+| `instant.vr` | `Instant` —— 单调时间点 |
+| `system_time.vr` | `SystemTime`、`SystemTimeError` |
+| `interval.vr` | `Interval`、`AsyncInterval` —— 定时滴答流 |
+| `rfc3339.vr` | RFC 3339 时间戳解析器与格式化输出器 |
+| `cron.vr` | POSIX 5 字段 crontab 解析器与下次触发调度器 |
+| `julian.vr` | 儒略日 ↔ Unix / 格里高利历转换（Richards 1998） |
+| `mod.vr` | `Time` 命名空间与重导出 |
+
+## 模块状态 {#module-status}
+
+每个 `core.time.*` 模块都带有明确的一致性状态标识——其契约与 [`core.base`](./base.md#module-status) 及 [`core.collections`](./collections.md#module-status) 相同。状态行是该模块公开 API 在 Tier 0（解释器）与 Tier 2（AOT）下由 `core-tests/time/<module>/` 测试得到的真值表。两个层级之间的结果不一致本身即视为测试失败。
+
+| 状态 | 含义 |
+|---|---|
+| **complete** | 满足 **stable** 的全部要求，并达到一致性清单为其最高评级设定的覆盖标准：代数定律由基于属性的测试锁定、跨标准库集成已验证，且模块的审计发现均已落地或完成分流。**stable** 模块在这些条件落地后方能晋升为 **complete**——二者并非同义词。 |
+| **stable** | 每个公开方法均在解释器与 AOT 下完成一致性测试；代数定律已锁定。 |
+| **partial** | 部分子集已稳定；其余部分受上游缺陷阻塞，并在各模块中记录。 |
+| **regression-only** | 测试受限于语言级缺陷（跨模块辅助函数调用时的函数 ID 重映射、归档驱动的 `monotonic_nanos` 解析等）。 |
+| **undocumented** | 基于源码的快照；尚无运行时一致性测试覆盖。 |
+| **unverified** | 一致性测试套件尚未针对该模块运行，因此该行不代表任何实测结果。与 **undocumented** 的区别在于：该模块**已经**接入 `core-tests/`，但自活跃性检查开始要求记录结果以来尚未记录过测试结果。 |
+
+| 模块 | 状态 | 一致性测试套件 |
+|---|---|---|
+| `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) —— 基于记录类型的构造器/访问器、有符号分解、负数 `Debug` 输出以及 `Int.MIN × -1` 乘法保护均已有回归测试覆盖。记录排序与测试流水线 `d / Int` 仍为已记录的限制。更广泛的原生后端重新验证尚待完成。 |
+| `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) —— 在解释器下全绿通过；AOT 通过了套件中的绝大多数用例（仅余少量尾项；单元子套件重跑结果为 34/34——残余失败属于第 4 层编译崩溃偶发问题，而非值计算缺陷；历史上的错误路径对已通过四项叠加修复关闭，最终落定为无文本合理性契约）。 |
+| `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) —— `Instant.now` 与 `Time.monotonic` 使用 `core.intrinsics.runtime.time.monotonic_nanos`。有符号算术与记录往返已有针对性对照测试；记录排序仍被锁定。该时钟是进程相对的，因此减法对照测试必须从非零起点开始。 |
+| `system_time.vr`    | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) —— 解释器 55/56（1 个失败项为已锁定的排序问题）。带进位规范化的有符号 `checked_add`/`checked_sub`（修复前负数时长下的 `nanos ∈ [0,1e9)` 不变量只是碰巧成立）；**有符号时间线语义**——`Maybe.None` 仅用于表示 Int64 溢出，纪元前的结果均有效（与 `from_timestamp(-100)` 保持一致）；`from_timestamp_millis` 对负输入执行向下取整规范化。已锁定在 `regression_test.vr §B–§D` 中。 |
+| `interval.vr` | **stable** | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) —— 解释器覆盖范围包括阻塞式 `tick()` 集成与负周期钳制。在线异步轮询需要独立的执行器测试覆盖。 |
+| `rfc3339.vr`        | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) —— 在解释器下全绿通过。**已修复 1970 年之前的格式化**（从截断改为欧几里得天数拆分；修复前 `format_utc(-1)` 会渲染为 `"1970-01-01T00:00:01Z"`）并已锁定往返测试（`regression_test.vr §E`）。原先的偏移量单元测试本身存在缺陷（将 2026 年日期与锚定纪元的预期值混用）——现已修正。 |
+| `cron.vr`           | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) —— 完整测试套件在解释器下通过，包括 `decompose` 的向下取整语义以及纪元前时间点的分钟对齐。 |
+| `julian.vr`         | **partial** | [core-tests/time/julian](https://github.com/verum-lang/verum/tree/main/core-tests/time/julian) —— 在解释器下全绿通过，在 AOT 下除一个用例外其余全部通过——作为纯 Int/Float 数学运算且不涉及字节切片遍历，它是该系列中表现最好的模块。 |
+| `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) —— 针对性解释器对照测试覆盖了负休眠时长、实时时钟构造器/访问器往返、单调时钟/Instant 区间界定以及 `Interval.tick()` 阻塞、错过周期与零周期行为。 |
+
+解释器覆盖范围与原生后端覆盖范围是分开统计的。各模块的审计记录了待完成的原生检查，包括字节切片遍历和基于方法分派的路径。解释器达到 `stable` 并不代表已具备 AOT 对等性；晋升至 `complete` 需要满足[状态约定](./status-convention.md)中定义的覆盖要求。
+
+状态表代表运行时实测真值，而非文件中的 `lifecycle` 注解：`lifecycle: Lifecycle.Theorem("v0.1")` 是*规范*生命周期（契约所承诺的能力）；上表则是*实现*生命周期（运行时当前实际交付的能力）。当二者出现分歧时，调用方应以上表为准。
+
+---
+
+## `Duration` {#duration}
+
+纳秒级分辨率的时间跨度。
+
+### 构造 {#construction}
+
+```verum
+Duration.new(secs: Int, nanos: Int) -> Duration
+```
+
+| | |
+|---|---|
+| `Duration.from_secs(secs)` |  |
+| `Duration.from_millis(ms)` |  |
+| `Duration.from_micros(us)` |  |
+| `Duration.from_nanos(ns)` |  |
+| `Duration.from_secs_f64(f)` |  |
+| `Duration.ZERO` |  |
+| `Duration.MAX` |  |
+
+`Duration` 是**有符号的**，并且每个构造器都保留符号：`Duration.from_nanos(-1).as_nanos()` 的结果是 `-1`，而非零。减法会保留负结果而不是将其钳制为零——若希望钳制到零，请使用 `saturating_sub`。这一设计使得 `duration_parse.parse(&Text.from("-15m"))` 能够表示回退十五分钟，与 Go、Java 和 C++ 的语义一致，而不同于 Rust。
+
+每个构造器都有一个去掉 `from_` 前缀的简短别名——`Duration.nanos(n)`、`.micros(n)`、`.millis(n)`、`.secs(n)`——两种拼写指向同一个函数。
+
+### 字面量语法糖（适用于任意整数） {#literal-sugar-on-any-integer}
+
+```verum
+5.nanos()       5.micros()      5.millis()
+5.secs()        5.mins()        5.hours()
+// 该系列刻意止步于 `hours`：它精确镜像 `Duration` 自身的简短构造器，
+// 不设同义词。对于更长的跨度，请直接写出构造器名称——
+// `Duration.from_days(5)`、`Duration.from_weeks(2)`。
+```
+
+### 检查 {#inspection}
+
+```verum
+d.as_nanos() -> Int        d.as_micros() -> Int
+d.as_millis() -> Int       d.as_secs() -> Int
+d.as_minutes() -> Int      d.as_hours() -> Int
+d.as_days() -> Int         d.as_weeks() -> Int
+d.as_secs_f64() -> Float
+d.subsec_nanos() -> Int    d.subsec_micros() -> Int    d.subsec_millis() -> Int
+d.is_zero() -> Bool
+```
+
+### 算术运算 {#arithmetic}
+
+```verum
+d + d2        d - d2        d * n         d / n
+d.checked_add(d2) / checked_sub / checked_mul / checked_div -> Maybe<Duration>
+d.saturating_add(d2) / saturating_sub / saturating_mul
+// 缩放因子为 `Int`。不提供浮点倍率乘法，也不提供 `saturating_div`：
+// 除法仅在除数为零时才会失败，而 `checked_div` 已对此作出报告。
+```
+
+实现了 `Eq`、`Ord`、`Clone`、`Copy`、`Hash`、`Debug`、`Display`。
+
+---
+
+## `Instant` —— 单调时间 {#instant-monotonic-time}
+
+始终向前推进，不受挂钟调整（NTP、夏令时、手动修改系统时间）的影响。用于测量经过的时间间隔。
+
+```verum
+Instant.now() -> Instant
+
+i.elapsed() -> Duration                 // 自该时间点以来经过的时长
+i.duration_since(earlier) -> Maybe<Duration>   // 若 i < earlier 则返回 None
+i.saturating_duration_since(earlier) -> Duration  // 若 i < earlier 则返回零
+
+i.checked_add(duration) -> Maybe<Instant>
+i.checked_sub(duration) -> Maybe<Instant>
+Instant.from_nanos(nanos) -> Instant     i.as_nanos() -> Int
+i + duration        i - duration
+i < other    i == other                   // 比较
+```
+
+挂载 `core.base.protocols.Ord` 即可使用 `cmp` 比较两个时间点。对于 `early = Instant.from_nanos(17)` 与 `late = Instant.from_nanos(43)`，`early.cmp(&late)` 返回 `Ordering.Less`。交换参数顺序则返回 `Ordering.Greater`。将时间点与其自身比较返回 `Ordering.Equal`。
+
+### 典型计时用法 {#typical-measurement}
+
+```verum
+let start = Instant.now();
+do_work();
+let elapsed = start.elapsed();
+print(f"took {elapsed.as_millis()} ms");
+```
+
+---
+
+## `SystemTime` —— 挂钟时间 {#systemtime-wall-clock-time}
+
+与真实世界的时间绑定，受系统时钟调整（NTP、夏令时、闰秒）影响。
+
+```verum
+SystemTime.now() -> SystemTime
+SystemTime.UNIX_EPOCH                    // 1970-01-01T00:00:00Z
+
+t.duration_since(&earlier) -> Result<Duration, SystemTimeError>
+t.elapsed() -> Result<Duration, SystemTimeError>
+t.checked_add(duration) -> Maybe<SystemTime>
+t.checked_sub(duration) -> Maybe<SystemTime>
+t + duration        t - duration
+t < other    t == other
+
+type SystemTimeError is
+    | WentBackwards(Duration)      // `earlier` 晚于 `self`
+    | Overflow;                    // 该时间跨度无法装入 Int64 纳秒范围
+
+err.duration() -> Duration         // 回退的时长；对于 `Overflow` 返回零
+```
+
+### Unix 纪元辅助用法 {#unix-epoch-helper}
+
+```verum
+let now = SystemTime.now();
+let unix_ms = now.duration_since(&SystemTime.UNIX_EPOCH)
+    .unwrap_or(Duration.ZERO)
+    .as_millis();
+```
+
+### 何时使用哪种时间类型 {#when-to-use-which}
+
+| 需求 | 使用 |
+|---|---|
+| 测量耗时 | `Instant` |
+| 调度未来任务 | `Instant.now() + duration` |
+| 日志或用户界面显示的时间戳 | `SystemTime` |
+| 与文件系统 `mtime` 比较 | `SystemTime` |
+| 作为持久化记录存储 | `SystemTime`（转换为 UNIX 纪元时间戳） |
+
+---
+
+## 休眠 {#sleep}
+
+```verum
+Time.sleep(duration)                            // 阻塞式
+Time.sleep_ms(ms)                               Time.sleep_secs(secs)
+
+sleep(duration).await                            // 异步（来自 core.async）
+sleep_until(instant).await
+```
+
+---
+
+## `Interval` —— 周期定时器 {#interval-repeating-timer}
+
+存在两种类型，选错类型是最常见的失误：`Interval` 会**阻塞调用线程**，而 `AsyncInterval` 是一个 `Stream`。
+
+```verum
+Interval.new(period: Duration) -> Interval        // 经过一个周期后首次触发
+Interval.immediate(period: Duration) -> Interval  // 立即触发第一次
+
+iv.tick() -> Int          // 阻塞直到下一次触发；详见下文
+iv.period() -> Duration
+iv.reset()                // 从此刻起再过一个完整周期后触发下一次
+```
+
+`tick()` 返回**经过了多少个周期**，通常为 `1`。如果慢速调用方错过了若干次触发，它会收到落后周期的计数，同时调度点会越过这些错过的周期向前推进——从而确保定时器不会累积漂移，并且由你决定如何处理错过的触发：
+
+```verum
+let mut iv = Interval.new(1.secs());
+loop {
+    let missed = iv.tick() - 1;
+    if missed > 0 {
+        print(f"fell behind by {missed} tick(s)");
+    }
+    heartbeat();
+}
+```
+
+这里没有 `MissedTickBehavior` 配置项：返回值本身就是状态报告，而追赶推进是固定策略。
+
+### `AsyncInterval` —— 流形式 {#asyncinterval-the-stream-form}
+
+```verum
+interval(period: Duration) -> AsyncInterval
+interval_ms(ms: Int) -> AsyncInterval
+AsyncInterval.new(period) -> AsyncInterval
+aiv.reset()
+```
+
+它实现了 `Item = ()` 的 `Stream`，因此可以直接与流组合子配合使用，而无需手动驱动 tick：
+
+```verum
+interval(Duration.millis(100))
+    .take(5)
+    .for_each(|_| { print("tick"); })
+    .await;
+```
+
+---
+
+## `Time` 命名空间 {#time-namespace}
+
+便捷静态方法集合。挂钟时间刻意未置于此处：它是一项能力，须通过 `Clock` 上下文获取，而非任何代码都能调用的静态方法。如需单调时间点，请使用 `Instant.now()`。
+
+```verum
+Time.now() -> Duration                  // 单调时间，自纪元起
+Time.monotonic() -> Int                 // 原始纳秒数
+Time.sleep(duration)
+Time.sleep_ms(ms)                       Time.sleep_secs(secs)
+```
+
+---
+
+## 底层内建原语 {#low-level-intrinsics}
+
+```verum
+monotonic_nanos() -> UInt64              // CLOCK_MONOTONIC / 等价实现
+realtime_nanos() -> UInt64               // CLOCK_REALTIME / 等价实现
+realtime_secs() -> Int64
+sleep_ms(ms)                             sleep_ns(ns)
+```
+
+这些是支撑高层 API 的 `@requires_runtime` 内建原语。
+
+---
+
+## 日志时间戳 {#timestamps-for-logs}
+
+常见惯用法——同时记录绝对时间与单调耗时：
+
+```verum
+type LogLine is {
+    wall_time: SystemTime,
+    elapsed_ms: Int,
+    message: Text,
+};
+
+fn now_line(msg: Text, program_start: Instant) -> LogLine {
+    LogLine {
+        wall_time: SystemTime.now(),
+        elapsed_ms: program_start.elapsed().as_millis(),
+        message: msg,
+    }
+}
+```
+
+---
+
+## `rfc3339` —— ISO 8601 时间戳 {#rfc3339-iso-8601-timestamps}
+
+```verum
+mount core.time.rfc3339.{Rfc3339Time, parse, format_utc, format_with_offset};
+
+// 解析。
+let t = parse(&Text.from("2026-04-22T14:30:00.123Z")).unwrap();
+assert_eq(t.unix_seconds, 1_776_868_200);
+assert_eq(t.nanos, 123_000_000);
+assert_eq(t.offset_minutes, 0);
+
+// 格式化。
+let s = format_utc(t.unix_seconds, t.nanos);
+let tz = format_with_offset(t.unix_seconds, 0, 180);  // +03:00
+```
+
+完整的 RFC 3339 文法实现，采用 Howard Hinnant 的 civil-from-days 日期算术（不依赖外部数学内建原语）。支持不区分大小写的 `T` / `Z` 分隔符、兼容用空格替代 `T`、纳秒精度小数部分（补齐或截断至 9 位数字）；解析时保留偏移量，并将其应用以将 `unix_seconds` 换算为真正的 UTC 时间。越界字段的类型化错误为 `Rfc3339Error.OutOfRange`。解析时接受 2012 年前的 `:60` 闰秒，并在输出的 unix 秒数中折叠为 `:59`。
+
+## `cron` —— crontab 表达式求值器 {#cron-crontab-expression-evaluator}
+
+```verum
+mount core.time.cron.{CronExpr};
+
+let c = CronExpr.parse(&Text.from("*/5 8-18 * * MON-FRI"))?;
+let next_unix = c.next_after_unix(now_unix)?;
+```
+
+解析 POSIX 5 字段 crontab：
+
+```
+┌─── minute (0-59)
+│ ┌── hour (0-23)
+│ │ ┌─ day-of-month (1-31)
+│ │ │ ┌ month (1-12; JAN-DEC)
+│ │ │ │ ┌ day-of-week (0-6; SUN-SAT)
+│ │ │ │ │
+* * * * *
+```
+
+支持全部语法形式（`*`、字面量、`a-b`、`a-b/s`、`*/s`、`a,b,c`）、不区分大小写的 `JAN..DEC` / `SUN..SAT` 别名，以及当月份日期（DOM）与星期几（DOW）同时被显式约束时的 vixie-cron“或”语义（自 Paul Vixie 1987 年重写以来的默认 cron 行为）。
+
+`next_after_unix` 采用最粗粒度字段跳转调度，当距离匹配点很远时，可将最坏情况下的扫描从逐分钟降为逐月。内置 8 年搜索上限，用于防止对永不触发的病态表达式进行无止境搜索。
+
+---
+
+## `duration_parse` —— 人类可读的时长字符串 {#durationparse-human-readable-duration-strings}
+
+```verum
+mount core.time.duration_parse;
+
+let d: Duration = duration_parse.parse(&Text.from("1h30m"))?;       // 1 小时 + 30 分钟
+let t: Duration = duration_parse.parse(&Text.from("500ms"))?;       // 500 毫秒
+let f: Duration = duration_parse.parse(&Text.from("1.5s"))?;        // 1.5 秒
+let n: Duration = duration_parse.parse(&Text.from("-15m"))?;        // 负时间跨度
+let i: Duration = duration_parse.parse(&Text.from("PT1H30M"))?;     // ISO 8601
+```
+
+可识别两种文法：
+
+| 形式 | 示例 | 说明 |
+|------|------|------|
+| 紧凑 Go 风格 | `1h30m`、`500ms`、`2h 30m` | 允许空白符；支持小数 |
+| ISO 8601 时长 | `PT1H30M`、`P1D`、`PT0.5S` | 跨语言配置文件 |
+
+### 支持的单位 {#supported-units}
+
+| 单位 | 后缀 | 示例 |
+|------|------|------|
+| 纳秒 | `ns` | `100ns` |
+| 微秒 | `us` / `µs` | `250us` |
+| 毫秒 | `ms` | `500ms` |
+| 秒 | `s` | `30s` |
+| 分钟 | `m` | `5m` |
+| 小时 | `h` | `2h` |
+| 天 | `d` | `7d` |
+| 周 | `w` | `1w` |
+
+用于配置文件（`timeout = "30s"`）、CLI 标志（`--interval 5m`）和调度器 API。拼写错误会显式报告为 `DurationParseError.UnknownUnit`，而不会静默回退为默认值。
+
+## `julian` —— 儒略日 ↔ Unix / 格里高利历 {#julian-julian-day-unix-gregorian}
+
+```verum
+mount core.time.julian;
+```
+
+儒略日（JD）是自公元前 4713 年 1 月 1 日（外推儒略历）UTC 正午以来的连续天数计数。SQLite 的 `julianday(...)` / `strftime('%J', ...)` 以该形式存储时间戳；天文学和星历计算也使用它。
+
+### 纪元常量 {#epoch-constants}
+
+| 常量 | 值 | 参考基准 |
+|------|----|----------|
+| `JD_UNIX_EPOCH` | 2440587.5 | 1970-01-01 00:00 UTC |
+| `JD_J2000` | 2451545.0 | 2000-01-01 12:00 UTC |
+| `JD_MJD_EPOCH` | 2400000.5 | 简化儒略日基准（1858-11-17） |
+
+### 转换接口 {#conversion-surface}
+
+```verum
+public fn julian_from_unix_ms(ms: Int64) -> Float64;
+public fn unix_ms_from_julian(jd: Float64) -> Int64;
+public fn julian_from_unix_secs(s: Int64) -> Float64;
+public fn unix_secs_from_julian(jd: Float64) -> Int64;
+
+public fn julian_from_ymd(year: Int, month: Int, day: Int) -> Float64;
+public fn ymd_from_julian(jd: Float64) -> (Int, Int, Int);
+
+public fn time_fraction_from_hms(hour: Int, min: Int, sec: Int, ms: Int) -> Float64;
+public fn hms_from_julian(jd: Float64) -> (Int, Int, Int, Int);  // (h, m, s, ms)
+
+public fn julian_from_gregorian(y: Int, mo: Int, d: Int,
+                                h: Int, mi: Int, s: Int, ms: Int) -> Float64;
+public fn gregorian_from_julian(jd: Float64)
+    -> (Int, Int, Int, Int, Int, Int, Int);  // (y, mo, d, h, mi, s, ms)
+
+public fn mjd_from_julian(jd: Float64) -> Float64;
+public fn julian_from_mjd(mjd: Float64) -> Float64;
+```
+
+算法源自 Richards（*Mapping Time*，1998）。整数日部分采用整数算术；仅一天中的小数时间部分使用 `Float64`——`Float64` 的 53 位尾数在 1970 年前后 ±8000 万年范围内均可无损保持毫秒级分辨率。
+
+---
+
+## 已知缺陷 {#open-defects}
+
+`Duration` 是有符号的：`Duration.nanos(-1).as_nanos()` 与 `Duration.from_nanos(-1).as_nanos()` 均返回 `-1`，并且 `duration_parse.parse(&Text.from("-15m"))` 接受负时间跨度。`duration_since` 在超出 Int64 纳秒范围时会报告 `Overflow`，而不是对结果回绕。其余已知限制如下表所示。
+
+| ID | 模块 | 涉及接口 | 解决路径 |
+|---|---|---|---|
+| `cron §A` | `cron.vr` | 不支持 vixie-cron 扩展语法（`@hourly`/`W`/`L`/`#n`）。 | 已记录的功能缺口；计划采用的形式为 `extensions: bool` 构造器标志。 |
+| `rfc3339 §A/§B/§C` | `rfc3339.vr` | 缺少空小数部分 / 10 位以上截断 / 越界偏移量的锁定测试。 | 为这三种情形补充锁定测试及边界防护。 |
+| `interval §A/§B` | `interval.vr` | 阻塞式 `Interval.tick()` 与 `AsyncInterval.poll_next` 在线轮询测试受限于 `@slow` 标记与执行器测试框架。 | 待执行器测试框架落地后在 `vcs/specs/L2-standard/async/` 中锁定。 |
+
+## 另见 {#see-also}
+
+- **[async → 定时器](/zh/docs/stdlib/async#timers)** —— `sleep`、`timeout`、`Interval`。
+- **[intrinsics](/zh/docs/stdlib/intrinsics)** —— `monotonic_nanos`、`rdtsc`、`rdtscp`。
+- **[sys](/zh/docs/stdlib/sys)** —— 平台 `clock_gettime` / libSystem 等价接口。
+- **[`stdlib/database`](/zh/docs/stdlib/database)** —— 原生 SQLite 使用 `julian` 处理 `julianday(...)` / `date(...)` 时间戳。

@@ -1,0 +1,541 @@
+---
+sidebar_position: 7
+title: テストのベストプラクティス
+description: "Verum ドキュメント: テストのベストプラクティス。"
+locale: "ja"
+canonicalId: "guides/testing-best-practices"
+canonicalSha256: "30ea6c06dfa43869"
+slug: "/ja/docs/guides/testing-best-practices"
+---
+
+# テストのベストプラクティス {#testing-best-practices}
+
+保守性が高く、高速で、*信頼できる* Verum テストスイートを書くための包括的なガイドです。ここでの推奨事項はすべて出荷版のテストランナーに合わせて調整されており、すべてのコード例がコンパイルでき、コードブロック内のすべてのフラグが現在の `main` モジュールに実在します。
+
+:::tip{title="現在の `verum` バイナリで検証済み"}
+以下に示すアサーション呼び出し、属性、および CLI フラグはすべて、`test.rs,property.rs,bench.rs` モジュールと `core/base/panic.vr` の実装と照合して確認済みです。DI モックとスナップショットのレシピには Stage-2 予定であることが明記されており、現時点でそのままコピー＆ペーストしても*コンパイルされません*。
+:::
+
+ユーザー向けの機能面（コマンド、出力フォーマット、回帰 DB）については、**[ツールチェイン → テスト](/ja/docs/tooling/testing)** および **[ツールチェイン → プロパティテスト](/ja/docs/tooling/property-testing)** を参照してください。このページではそれらを*どう使いこなすか*を扱います。
+
+## 要約（TL;DR） {#tl-dr}
+
+1. 関数が型付きの入力を取る場合は、常に `@test` よりも `@property` をデフォルトにする — 篩に基づくジェネレータでカバレッジが無料で得られます。
+2. 1 つのテストパスにつき 1 つのアサーションにする — ハーネスのテスト単位レポートでどのパスが失敗したか判別できます。
+3. 遅いテストはコメントアウトするのではなく `@ignore(reason = "…")` で保留する — `--include-ignored` により実行可能な状態を保てます。
+4. テーブル駆動テストには `@test_case` を使い、1 つのテスト内で `for` ループを回すのは避ける — `[N]` サフィックスで失敗行を正確に特定できます。
+5. 浮動小数点数の比較には必ず `assert_approx_eq` を使う。例外はありません。
+6. `target/test/pbt-regressions.json` をコミットする — 不安定な失敗（flake）を永続的な回帰テストに変え、CI が再発を防いでくれます。
+7. デフォルトの実行ティアが AOT なのには理由があります。素早い開発ループには `--interp`、ユーザーに届けるビルドの検証には `--aot` を使い分けます。
+8. CI では `--format junit`、人間が読むときは pretty/terse を使う。JSON は独自のダッシュボードを作りたいときに使います。
+
+## 命名、レイアウト、スコープ {#naming-layout-scope}
+
+### ファイルの配置 {#where-files-live}
+
+```
+my_cog/
+├── src/
+│   └── lib.vr           # プロダクションコード
+├── tests/
+│   ├── arith.vr         # 凝集した領域ごとに 1 つの .vr ファイル
+│   ├── parser.vr
+│   └── fixtures/        # ゴールデンファイル、スナップショット、JSON フィクスチャ
+└── verum.toml
+```
+
+`verum test` は `tests/*.vr` を再帰的に探索します。各ファイルは独立してパース・コンパイルされます。ファイルのベース名がテスト出力のモジュールラベルになります: `tests/arith.vr` → `arith.test_name`。
+
+### テストの命名 {#naming-tests}
+
+テストランナーへの命令ではなく、*システムについての主張* として読める名前を付けます。
+
+```verum
+// 良い例 — 仕様の主張として読める
+@test fn empty_list_has_length_zero() { … }
+@test fn cache_invalidates_on_write() { … }
+
+// 避けるべき例 — 自明なことしか言っていない
+@test fn test_list() { … }
+@test fn check_thing() { … }
+```
+
+関連する主張は 1 つのファイルにまとめます。無関係なテストの海に埋もれた単一のテスト名は、後から見つけづらくなります。
+
+### 1 ファイル 1 関心事 {#one-concern-per-file}
+
+`tests/parser.vr` が 20 件前後を超え、互いに無関係な関心事（字句解析 + 構文解析 + AST 差分比較など）を含むようになったら分割してください。ランナーはファイル単位でコンパイルするため、ファイルが小さいほど編集時の反復が速くなります。
+
+## アサーション — 適切なものを選ぶ {#assertions-pick-the-right-one}
+
+| 状況 | アサーション |
+|-----------|-----------|
+| ブール述語 | `assert(cond, "msg")` |
+| `Eq` 型同士の等価性 | `assert_eq(left, right)` |
+| 非等価性 | `assert_ne(a, b)` |
+| 浮動小数点数の比較 | `assert_approx_eq(a, b, tol)` |
+| 範囲チェック | `assert_between(v, lo, hi)` |
+| リストの昇順チェック | `assert_is_sorted(&xs)` |
+| 要素の包含チェック | `assert_contains(&xs, &needle)` |
+| パニックの期待 | `assert_panics(\|\| risky())` |
+| Optional/Result の成功 | `assert_some(opt)`, `assert_ok(res)` |
+| Optional/Result の失敗 | `assert_none`, `assert_err` |
+
+`assert_eq` や `assert_ne` に第 3 引数として文字列リテラルを渡すと、そのテスト固有の失敗メッセージを出力できます。
+
+### 浮動小数点数の比較 — 絶対に書いてはいけないバグ {#float-comparison-the-one-bug-to-never-write}
+
+```verum
+// 誤り。IEEE 754 では 0.1 + 0.2 != 0.3。実際の CPU 上でこのテストは失敗します。
+@test fn add() { assert_eq(0.1 + 0.2, 0.3); }
+
+// 正解。
+@test fn add() { assert_approx_eq(0.1 + 0.2, 0.3, 1e-12); }
+```
+
+デフォルトの許容誤差は `1e-9` です。演算の期待誤差に応じてテストごとに厳しくしたり緩めたりしてください。
+
+### カスタムメッセージ — 何が失敗したかではなく何が問題かを伝える {#custom-messages-say-what-s-wrong-not-what-failed}
+
+```verum
+// ノイズ — X != Y であることはアサーションマクロがすでに教えてくれる
+assert_eq(a, b, "values not equal");
+
+// シグナル — なぜ起きたのかの手がかりがわかる
+assert_eq(a, b, f"after compaction we expected idempotent merge: {a} vs {b}");
+```
+
+## `@test` と `@property` の使い分け — デシジョンツリー {#test-vs-property-a-decision-tree}
+
+```
+その関数は PBT ジェネレータに対応した型付きパラメータ
+（Bool, Int, Float, Text, 篩付き Int）を取るか？
+├── はい
+│   ├── 性質は「ドメイン X のすべての入力に対して P が成り立つ」か？ →  @property
+│   ├── 特定の数ケースだけか？                                      →  @test_case（パラメータ化）
+│   └── 手動で選んだ 1 ケースだけか？                               →  @test
+└── いいえ（状態変更、IO 依存、非同期、PBT 未対応の型）
+    └── @test
+```
+
+**例:**
+
+```verum
+// すべての整数に対する主張 — @property
+@property
+fn add_commutes(a: Int, b: Int) {
+    assert_eq(a + b, b + a);
+}
+
+// 手動で選んだコーナーケース — @test_case（1 行 1 ケース）
+@test
+@test_case(0, 0, 0)
+@test_case(1, 2, 3)
+@test_case(i64.MAX, 1, i64.MIN)   // オーバーフロー時はラップする
+fn add(a: Int, b: Int, expected: Int) {
+    assert_eq(a + b, expected);
+}
+
+// 状態変更を伴い、引数なし — 通常の @test
+@test
+fn cache_grows_with_writes() {
+    let mut c: LruCache<Text, Int> = LruCache.new(16);
+    c.insert("a", 1);
+    c.insert("b", 2);
+    assert_eq(c.len(), 2);
+}
+```
+
+## プロパティテスト — シュリンクを意識した設計 {#property-tests-designing-for-shrinking}
+
+ハーネスはすべての反例を最小形へとシュリンク（縮小）します。有益なシュリンク結果を得るには、**より小さな失敗入力もまた有効な入力になるように**プロパティを記述してください。
+
+```verum
+// 良い例 — すべての Int が有効な入力なので、自由にシュリンクできる。
+@property fn double_is_even(x: Int) { assert((x * 2) % 2 == 0); }
+
+// 悪い例 — 非空リストに対してしか性質を検査しない。早期リターンのせいで
+// シュリンカが xs を [] へ縮小できず、最小の失敗例ではなく
+// 乱数生成器がたまたま引いた長さのリストで止まってしまう。
+@property fn first_unique(xs: List<Int>) {
+    if xs.is_empty() { return; }
+    let head = xs[0];
+    assert_eq(xs.iter().filter(|x| *x == head).count(), 1);
+}
+
+// 良い例 — 制約は本体ではなくパラメータ型にエンコードする。
+// Stage 2 では `List<Int>{ it.len() > 0 }` をネイティブにサポート予定。
+```
+
+迷ったときは `verum test --filter your_prop` を 2 回実行し、回帰 DB に記録されたシードを確認してください。何度失敗しても同じ最小値へシュリンクするなら、そのプロパティは適切に設計されています。
+
+### `runs` と `seed` の選択 {#picking-runs-and-seed}
+
+```verum
+// デフォルト。開発中の高速なフィードバック向け。
+@property fn fast(x: Int) { … }
+
+// 稀なエッジケースを疑う場合？ 回数を増やす。CI では追加コストを気にせず回せる。
+@property(runs = 10_000)
+fn nightly(x: Int) { … }
+
+// CI 回帰ロック — 毎回まったく同じ入力を生成し、既知の過去のバグに紐づける。
+// バグ番号を記したコメントと対にするのが定番。
+@property(seed = 0xDEADBEEFCAFEBABE)
+fn issue_42_repro(x: Int) { … }
+```
+
+## `@test_case` — 正しいテーブル駆動テストの書き方 {#testcase-table-driven-tests-done-right}
+
+各 `@test_case` 指定はそれぞれ `name[N]` という 1 つのテストを生成します。ランナーは各ケースを独立して報告するため、失敗は正確な行を指し示します。
+
+```verum
+@test
+@test_case("",        0)
+@test_case("a",       1)
+@test_case("ab",      2)
+@test_case("abc",     3)
+@test_case("ąść",     3)        // Unicode — バイト数ではなく文字数を数える
+@test_case("a\u{0301}", 2)      // 合成文字: a + 結合アクセント記号
+fn char_count(s: Text, expected: Int) {
+    assert_eq(s.chars().count(), expected);
+}
+```
+
+出力:
+
+```text
+test text.char_count[0] ... ok
+test text.char_count[1] ... ok
+test text.char_count[2] ... ok
+test text.char_count[3] ... ok
+test text.char_count[4] ... ok
+test text.char_count[5] ... FAILED  ← 合成文字の行
+```
+
+**アンチパターン: 1 つのテスト内での `for` ループ:**
+
+```verum
+@test
+fn char_counts() {
+    let cases = [("", 0), ("a", 1), ("ab", 2), ("ąść", 3)];
+    for (s, expected) in &cases {
+        assert_eq(s.chars().count(), *expected);
+    }
+}
+```
+
+最初の失敗でループが止まるため、最初のケースを修正するまで後続の行が通るかどうかわかりません。`@test_case` を使えばすべての行が独立して実行され、失敗の全体像を一度に把握できます。
+
+## テストのスキップ（ignore） — 経緯を残す {#ignoring-tests-leave-a-paper-trail}
+
+```verum
+@test
+@ignore(reason = "flaky on macOS — see #1234")
+fn deletes_directory_recursively() { … }
+```
+
+無視されたテストを含めてすべて実行:
+```bash
+verum test --include-ignored
+```
+
+無視されたテスト*のみ*を実行（不安定なテストの山をトリアージするときなど）:
+```bash
+verum test --ignored
+```
+
+現在 `reason` 引数は機械的に強制されておらず単なる説明文ですが、必ず書いてください。理由のない裸の `@ignore` は未来のメンテナにとって悪夢になります。
+
+## フィルタリング、完全一致、`--skip` による除外 {#filtering-exact-match-and-the-skip-escape-hatch}
+
+```bash
+# 部分一致 — 手軽だが広めにマッチする
+verum test --filter parser
+
+# 完全一致 — フィルタが広すぎるときに使う
+verum test --filter "parser::handles_empty_input" --exact
+
+# 否定フィルタ — 部分一致で過剰に拾われたものを除外する。複数回指定可能。
+verum test --filter parser --skip slow_parse --skip wip_parser
+```
+
+フィルタの適用順序:
+1. `--filter` が指定文字列を含む（または `--exact` の場合は完全一致する）テスト名を残します。
+2. `--skip <PAT>` が残った中から `PAT` を含むテスト名を除外します。
+3. `--ignored` / `--include-ignored` が実行対象セットをさらに絞り込みます。
+
+## 実行ティアの選択 — 使い分けの基準 {#tier-choice-when-to-use-which}
+
+`verum test --interp`（Tier 0）:
+
+| 適している用途 | 適していない用途 |
+|------------|------------------|
+| 開発中の高速な変更〜実行ループ | サブプロセスを起動する結合テスト |
+| 詳細な診断情報付きでの `@property` 失敗の再現 | カバレッジ計測（LLVM 計装が行われないため） |
+| FFI プリミティブを多用するテスト | マージ前の最終健全性チェック |
+
+`verum test --aot`（Tier 1、デフォルト）:
+
+| 適している用途 | 適していない用途 |
+|------------|------------------|
+| CI ゲート | 素早いローカルフィードバック（LLVM のウォームアップ時間がかかるため） |
+| カバレッジ計測の実行 | デバッグ中の単一テスト再現 |
+| 実際の性能アサーション | 該当コードパスで AOT パスが不安定な場合 |
+
+AOT とインタプリタの結果が食い違った場合、その食い違い*自体がバグです*。バグ報告を上げてください。
+
+## テストの並列実行 {#test-parallelism}
+
+`verum.toml` での設定:
+
+```toml
+[test]
+parallel     = true        # デフォルト: false（決定的な実行順序）
+timeout_secs = 30          # 0 = テストごとのタイムアウトなし
+```
+
+`parallel = true` の場合に CLI からスレッド数を上書きする方法:
+
+```bash
+verum test --test-threads 4    # 最大 4 ワーカーに制限
+verum test --test-threads 1    # [test].parallel の設定にかかわらず直列実行
+```
+
+並列実行されるテストはグローバル状態を共有してはなりません。共有せざるを得ない場合は `parallel = false` を設定し、*その理由*を `verum.toml` に明記してください。デフォルトが直列実行なのは、「並列化で壊れたのか？」という疑いをデバッグ時の仮説から排除するためです。
+
+### 非同期テスト {#async-tests}
+
+`async fn` に対する通常の `@test` はそのまま動作します — ランナーが返された Future をテストスレッド上で await します:
+
+```verum
+@test
+async fn fetches_user_profile() {
+    let profile = client.get_profile(42).await?;
+    assert_eq(profile.name, "Alice");
+}
+```
+
+フェイククロックやテスト専用コンテキストが必要ですか？ フェイククロックのテストパターンについては **[クックブック → レジリエンスパターン](/ja/docs/cookbook/resilience)** を参照してください。
+
+## CI 統合 {#ci-integration}
+
+### GitHub Actions {#github-actions}
+
+```yaml
+- name: Run tests
+  run: verum test --aot --format junit > results.xml
+- name: Publish results
+  if: always()
+  uses: dorny/test-reporter@v1
+  with:
+    name: Verum tests
+    path: results.xml
+    reporter: java-junit
+```
+
+コードスキャン / SARIF 向け:
+
+```yaml
+- run: verum test --aot --format sarif > results.sarif
+- uses: github/codeql-action/upload-sarif@v3
+  with:
+    sarif_file: results.sarif
+```
+
+### GitLab {#gitlab}
+
+```yaml
+test:
+  script:
+    - verum test --aot --format junit > results.xml
+  artifacts:
+    reports:
+      junit: results.xml
+```
+
+### 従来型 / TAP 対応 CI（Jenkins、BuildKite など） {#classic-tap-aware-ci-jenkins-buildkite-etc}
+
+```bash
+verum test --aot --format tap | tee results.tap | prove -e cat -
+```
+
+### カスタムダッシュボード（NDJSON） {#custom-dashboards-ndjson}
+
+```bash
+verum test --aot --format json \
+  | jq -c 'select(.event == "test")' \
+  > test-events.ndjson
+
+verum bench --aot --format json > bench.json
+```
+
+JSON スキーマは安定しており、回帰 DB には `verum-pbt-regressions/v1`、ベンチマーク結果にはそれに準じたスキーマを採用しています。CI で実行間の差分を取ることで、マージ前に回帰を検知できます。
+
+## カバレッジ {#coverage}
+
+```bash
+verum test --aot --coverage
+```
+
+`target/coverage/` 配下に LLVM の `.profraw` ファイルを出力します。現在はパススルー仕様であるため、次のコマンドでレポートを生成してください。
+
+```bash
+llvm-profdata merge -sparse target/coverage/*.profraw -o merged.profdata
+llvm-cov report   ./target/test/test_*  --instr-profile=merged.profdata
+llvm-cov show     ./target/test/test_*  --instr-profile=merged.profdata --format=html -o target/coverage/html
+```
+
+Stage-2 ではこれが単一の `verum coverage` コマンドに統合される予定です。
+
+### 追跡すべき指標 {#what-to-track}
+
+行カバレッジではなく **分岐（branch）カバレッジ** を追跡してください。単一の文を持つ `match` アームは 1 つの入力で「カバー済み」になり得ますが、それでも誤記されたパターンを見逃していることがあります。`llvm-cov` は両方を報告するので、branch 列を確認してください。
+
+検証を意識するプロジェクトでは、分岐カバレッジは上限ではなく*最低ライン*です。ロードマップ（Stage 3）では「篩カバレッジ（refinement coverage）」— テストスイートが篩述語空間のどれだけの割合を探索したか — を追加予定です。
+
+## ベンチマーク — いつ、何を、どう測るか {#benchmarking-when-what-how}
+
+### `@bench` を書くべきとき {#when-to-write-a-bench}
+
+- 関数がホットである — `--profile` のフレームグラフに現れるか、重視しているベンチマークの計測可能な割合を占めている場合。
+- 既知の劣った代替実装よりも優れていることを示したい場合（例: 「文字列連結は Builder より 5 倍遅い」）。
+- CI のベースラインチェックで特定のホットパスの性能回帰を防ぎたい場合。
+
+### `@bench` を書くべきでないとき {#when-not-to-write-a-bench}
+
+- 関数がホットスポットではない場合。ベンチマークの手間がノイズになるだけです。
+- ばらつきが大きく、見かけの ±CI95 が検出したい回帰幅より広い場合。まずばらつきを下げてください。
+- 関数が I/O やシステムコールを行っている場合 — それらが関数本体の計測対象をすべて覆い隠してしまいます。マイクロベンチマークは純粋な計算処理に絞ってください。
+
+### 規約 {#conventions}
+
+```verum
+const ITERS: Int = 10_000;       // 反復ごとのオーバーヘッドを償却する
+
+@bench
+fn parse_tiny_json() {
+    let mut n: Int = 0;
+    while n < ITERS {
+        let _ = json.decode<Int>(&"42").unwrap();
+        n = n + 1;
+    }
+}
+```
+
+1 回の `@bench` 呼び出しが約 1〜10 ms で終わるように `ITERS` を選んでください。短すぎるとタイマーのノイズが支配的になり、長すぎると「編集→計測」のサイクルを素早く回せなくなります。
+
+インタプリタモードのベンチマーク（`--interp`）では、ハーネスは 1 億 VBC 命令の上限を無効化します — **[ツールチェイン → プロパティテスト](/ja/docs/tooling/property-testing#gotchas)** を参照してください。
+
+### ベースライン {#baselines}
+
+```bash
+# 全員が比較対象にできるベースラインをコミットする
+verum bench --aot --save-baseline main
+
+# 変更後に比較する
+verum bench --aot --baseline main
+
+# CI: いずれかのベンチマークが 5 % 超悪化したら失敗させる
+verum bench --aot --baseline main --noise-threshold 5.0 \
+  --format json > diff.json
+jq -e '.results[] | select(.regressed == true) | empty' diff.json
+```
+
+有意性検定: 回帰が報告されるのは、(a) 中央値がノイズ閾値を超えて変化し、かつ (b) 現在値とベースラインの 95 % 信頼区間が重複しない場合のみです。両方の条件を満たす必要があります。
+
+## 回帰 DB ワークフロー {#regression-db-workflow}
+
+`target/test/pbt-regressions.json` をコミットしてください（小さく安定した JSON です）。新規クローン上の CI 実行では、新しいシードを引く**前に**過去の失敗シードがすべて再実行されます — テストスイート自体が過去のバグを*記憶*している状態になります。
+
+（バグが修正されて）回帰 DB のシードがパスすると、そのエントリは自動的に削除されます。バグ修正 = DB 行が 1 つ減る、という仕組みで手動メンテナンスは不要です。
+
+リファクタリング後に DB が肥大化して扱いづらくなった場合は、次のように削除して再生成できます。
+```bash
+rm target/test/pbt-regressions.json   # 一括削除し、次の失敗から再生成する
+```
+
+## モックとフェイク（現在のレシピ） {#mocks-and-fakes-today-s-recipe}
+
+Verum のコンテキストシステムが依存性注入（DI）を担います。現時点でのモックは手書きで行いますが、Stage-2 では第一級のモック機能として `test_provide` が提供される予定です。
+
+```verum
+// 本番コード
+fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
+    let row = Database.query(f"select … from users where id = {id}")?;
+    Profile.from_row(&row)
+}
+
+// テストコード
+@test
+fn parses_full_profile() {
+    let fake = FakeDatabase.with_rows([("alice", 30)]);
+    provide [Database = fake] {
+        let p = fetch_profile(UserId(1)).unwrap();
+        assert_eq(p.name, "alice");
+    }
+}
+```
+
+`provide [...]` ブロックがモックのスコープを区切り、ブロックを抜けると本番の `Database` に復元されます。`using [Logger]`、`using [Clock]`、`using [Random]` などを伴う決定的なテストに活用してください。
+
+## よくあるアンチパターン {#common-anti-patterns}
+
+### テスト = 本番コードに `assert` を散りばめたもの {#test-production-code-with-assert-sprinkled-in}
+
+```verum
+// 悪い例 — 密結合: 本番コードをそのまま書き直しただけのテストでは、
+// 本番コード自身が持つ同種のバグを検出できない。
+@test
+fn bigsum() {
+    let mut total: Int = 0;
+    for x in &xs { total = total + x; }
+    assert_eq(total, big_sum(&xs));
+}
+```
+
+テストは本番実装から*独立*していなければなりません。**モデル** — 遅くても自明な参照実装、手計算した期待値、または数学的不変条件 — に対してテストしてください。テストの中で本番ロジックを再実装していることに気づいたら、それはテストになっていません。
+
+### テスト内でのスリープ {#sleeping-in-tests}
+
+```verum
+@test async fn flushes_eventually() {
+    spawn_writer();
+    sleep_ms(500);
+    assert_eq(read_back(), expected);
+}
+```
+
+`sleep` は、そのときマシンが何をしているかに依存した隠れた競合状態です。同期プリミティブ、タイムアウト付きポーリングループ、フェイククロックなどを使ってシステムを既知の状態まで駆動してから状態を検査してください。
+
+### 不安定（flaky）なテストを削除して無効化する {#disabling-a-flaky-test-by-deletion}
+
+テストは炭鉱のカナリアです。殺してはなりません。`@ignore(reason = "flaky on macOS — see #1234")` を使えば、CI を壊すことなく `--list` や `--include-ignored` 実行で失敗を可視化したまま保てます。そのうえで*バグを修正してください*。
+
+### テストヘルパーにロジックを隠す {#hiding-logic-in-a-test-helper}
+
+```verum
+fn make_request(...) { /* 60 行のセットアップ */ }
+
+@test fn handles_redirect() { let r = make_request(…); assert_eq(r.status, 301); }
+@test fn handles_404()      { let r = make_request(…); assert_eq(r.status, 404); }
+```
+
+ヘルパーを使うこと自体は構いませんが、テスト本体から分岐ロジックを隠すヘルパーは問題です。`make_request` が独自の分岐ツリーを持っているなら、上のテストが検証しているのはシステムではなくヘルパーになってしまいます。
+
+## テストスイート自体の高速化のコツ {#performance-tips-for-the-test-suite-itself}
+
+- **各テストファイルは 1 回だけコンパイルされるようにする。** ランナーはこれを自動で行いますが、1 つのヘルパーを呼ぶためだけに巨大な推移的モジュールツリーを `mount` しないでください。
+- **`--release` 専用のアサーション** はテスト内ではなく `@cfg(debug_assertions)` に置きます。開発中はテストを高速に保ちましょう。
+- **大きなフィクスチャデータ** は `tests/fixtures/` に置き、`fs.read_to_string` で読み込みます。1 万行の JSON リテラルをテストファイルに直接貼り付けないでください — 再コンパイルのたびにパーサがコストを払うことになります。
+- **関連するテストをグループ化し**、1 ファイルあたりのインポート数を少なく抑えます。1 つのモジュールをマウントして 20 個のテストで共有する方が、20 個のファイルがそれぞれ個別にマウントするより高速にコンパイルできます。
+- **`@property(runs = …)` はプロジェクト全体ではなくテスト単位で指定する。** 恩恵のあるテストだけ回数を引き上げてください。デフォルトの 100 回で十分高速かつ大半のケースに有効です。
+
+## 関連項目 {#see-also}
+
+- **[ツールチェイン → テスト](/ja/docs/tooling/testing)** — フラグレベルのリファレンス。
+- **[ツールチェイン → プロパティテスト](/ja/docs/tooling/property-testing)** — PBT（プロパティベーステスト）の詳細解説。
+- **[リファレンス → CLI コマンド](/ja/docs/reference/cli-commands#verum-test)** — 全フラグ一覧。
+- **[リファレンス → 属性レジストリ](/ja/docs/reference/attribute-registry#testing)** — 全属性一覧。
+- **[リファレンス → verum.toml](/ja/docs/reference/verum-toml)** — `[test]` スキーマ。
+- **[Rust からの移行 → テスト](/ja/docs/migrating/from-rust#testing)** — `cargo test` ↔ `verum test` チートシート。

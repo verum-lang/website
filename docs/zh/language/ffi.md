@@ -1,0 +1,281 @@
+---
+sidebar_position: 19
+title: FFI（外部函数接口）
+description: "Verum 文档：外部函数接口（FFI）。"
+locale: "zh"
+canonicalId: "language/ffi"
+canonicalSha256: "4ad10f7b533baf12"
+slug: "/zh/docs/language/ffi"
+---
+
+# 外部函数接口 {#foreign-function-interface}
+
+Verum 直接使用 C 的语言契约。每个 FFI 边界都采用 C ABI——既不是 C++，也不是 Rust 的 `extern "Rust"`，更不是隐藏数据编组的高层绑定。这就是应用于互操作的**语义诚实（semantic honesty）**：边界是一个系统级契约，Verum 拒绝将其伪装成其他形式。
+
+## `extern "C"` 块 {#extern-c-blocks}
+
+```verum
+extern "C" {
+    fn malloc(size: Int) -> *mut Byte;
+    fn free(ptr: *mut Byte);
+    fn printf(fmt: *const Byte, ...) -> Int;
+}
+```
+
+用于声明可供 Verum 调用的 C 函数。这些声明不会生成代码——它们只描述外部符号的签名。
+
+:::caution{title="`Text` 并非 C 字符串"}
+
+变参调用本身可以工作——`snprintf(buf, 32, fmt, 42)` 在两个执行层上都会返回 `2` 并写入 `42`——但上述格式参数需要的是 C 的 `const char *`，而 `Text.as_ptr()` 并不会为你提供这样的指针。`Text` 采用长度前缀且没有终止符，因此被调用方会越界向后读取，直到在堆中某处碰到一个零字节为止。
+
+这种错误能否触发全凭运气，因此极易被忽略。在某次测试中，四个格式串里有三个能正常工作而一个失败，唯一的区别仅仅是紧跟在它们后面的字节碰巧是什么：
+
+```
+"%ld"      正常          "%d"       正常
+"%ld-x"    正常          "abcde"    正常
+"%ld-%ld"  输出乱码
+```
+
+其中有两个长度为五个字符，可见长度并非决定因素。请自行构造带显式 `0` 字节的 C 字符串，或在被调用方支持时将字节切片连同其长度一并传入。
+
+:::
+
+:::note{title="变参尾部的位宽"}
+
+变参尾部的参数没有声明类型，因此它们按 Verum 自身的位宽传递：`Int` 为 64 位，`Float` 为 64 位。这与 `%ld`、`%lld`、`%f` 和 `%p` 读取的位宽一致，但与读取 32 位的 `%d` **不匹配**——而且截断是静默发生的：
+
+```
+%d   传入 4294967338   输出 42
+%ld  传入 4294967338   输出 4294967338
+```
+
+请使用 64 位格式说明符，或在调用前自行收窄参数值。
+
+:::
+
+## 调用约定 {#calling-convention}
+
+```verum
+@extern("C", calling_convention = "stdcall")
+fn win_api_call(x: Int) -> Int;
+```
+
+支持的调用约定包括：`C`、`stdcall`、`fastcall`、`aapcs`、`swiftcall` 以及 `naked`（用于汇编互操作）。
+
+## 向 C 暴露 Verum 函数 {#exposing-verum-to-c}
+
+```verum
+@extern("C")
+pub fn verum_add(a: Int, b: Int) -> Int {
+    a + b
+}
+```
+
+带有 `@extern("C") pub fn` 的函数会以 C 链接方式生成。其名称必须是合法的 C 标识符。
+
+## 边界契约 {#boundary-contracts}
+
+每个 FFI 边界都必须声明边界契约——不仅是类型，还包括保证条件：
+
+```verum
+ffi MyLib {
+    @extern("C")
+    fn my_lib_process(
+        input: *const Byte,
+        len:   Int,
+        out:   *mut Byte,
+    ) -> Int;
+
+    requires      len >= 0 && len <= 1024;
+    requires      out != null;
+    ensures       result >= 0 => bytes_written_up_to(out, result);
+    memory_effects = Reads(input);
+    memory_effects = Writes(out);
+    thread_safe   = true;
+    errors_via    = ReturnCode(result < 0);
+    @ownership(transfer_to = "caller", borrow = [input])
+}
+```
+
+契约组成部分如下：
+
+- **`requires`**——调用方必须保证的前置条件。
+- **`ensures`**——库承诺的后置条件。
+- **`memory_effects`**——调用所进行的读取、写入、分配和释放操作。可选项包括：
+  - `Pure`——无副作用。
+  - `Reads(path)`——从指定内存区域读取。
+  - `Writes(path)`——向指定内存区域写入。
+  - `Allocates`——分配新的堆内存（由调用方取得所有权）。
+  - `Deallocates(path)`——释放位于 `path` 的内存。
+  - 使用 `+` 组合：`Reads(input) + Writes(out) + Allocates`。
+- **`thread_safe`**——布尔值。表示该调用在无外部同步的情况下是否可安全地并发执行。
+- **`errors_via`**——错误报告方式：
+  - `None`——不会失败。
+  - `Errno`——线程局部的 `errno`。
+  - `ReturnCode(pattern)`——哨兵返回值。该模式指明何种返回值视为错误：`ReturnCode(result < 0)` 表示“负返回值代表错误”。
+  - `ReturnValue(expr)`——调用返回一个特定区分值；若返回值等于 `expr`，则表示发生了错误。可选的 `with Errno` 后缀表示由 `errno` 携带错误码：`ReturnValue(null) with Errno`。
+  - `Exception`——C++ 异常（用于 `extern "C++"`）。
+- **`@ownership(...)`**——谁拥有分配的内存、哪些是借用的、哪些发生了转移。模式包括：
+  - `transfer_to = "caller"`——调用返回一个拥有所有权的资源；调用方必须负责释放。
+  - `transfer_from = "caller"`——调用接管某个参数的所有权；调用方不得再使用它。
+  - `borrow`——所有权不变；调用方保留所有权。
+  - `shared`——双方各自保留一个引用计数视图。
+
+这些契约会在每个调用点转化为 SMT 验证义务。
+
+## 裸指针 {#raw-pointers}
+
+```verum
+*const T            // 不可变裸指针
+*mut T              // 可变裸指针
+*volatile T         // volatile 读取
+*volatile mut T     // volatile 写入
+```
+
+- 解引用属于 `unsafe` 操作。
+- `null` 是合法值；使用 `ptr.is_null()` 进行检查。
+- 没有 CBGR（基于能力与代际的引用）保护——它们只是纯粹的内存地址。
+
+## 内存布局 {#layout}
+
+跨越 FFI 边界的类型必须具有稳定的内存布局。请使用 `@repr(C)`：
+
+```verum
+@repr(C)
+type CStruct is {
+    id:      Int32,
+    name:    *const Byte,   // 以 null 结尾的 UTF-8 字符串
+    padding: [UInt8; 4],
+};
+```
+
+解释器会以内联方式布局定长数组字段，包括记录数组和嵌套数组。它会在声明的原生布局与实际的 Verum 存储之间执行双向转换；定长数组不会被替换为指针。数组长度必须解析为正常量。不兼容的存储、过度嵌套以及超大字段会在执行外部调用前被拒绝。
+
+在 64 位 ARM 和 x86 目标平台上，AOT 调用方可以将局部构造的、仅包含布尔和整数字段的扁平 `@repr(C)` 记录借用给具有固定签名的外部函数。编译器会按声明的 C 偏移量布局每个字段。对于可变参数，它会在调用返回后将字段复制回原处。例如，Darwin 的 `kevent` 会在管道中存在四个字节时报告四个可用字节，其带符号的 filter 以及完整指针大小的 user 值都能准确传回调用方。
+
+编译器必须能够识别该记录的分配来源，并匹配其声明的字段名称与类型。原生适配会拒绝存储未知、包含内联数组或需要转换的嵌套记录的情况。
+
+用于新类型（newtype）包装器的 `@repr(transparent)`：
+
+```verum
+@repr(transparent)
+type Handle is (*mut Byte);
+```
+
+## 字符串互操作 {#string-interop}
+
+C 字符串是 `*const Byte`（以 null 结尾）。Verum 没有 `from_c_str`：指针不是切片，因此你必须提供长度并显式解码。
+
+```verum
+mount core.intrinsics.memory.{slice_from_raw_parts};
+
+let c: *const Byte = ...;
+let bytes          = unsafe { slice_from_raw_parts(c, len) };
+let text: Text     = Text.from_utf8(bytes)?;
+```
+
+`Text.from_utf8` 返回 `Result<Text, Utf8Error>`——校验结果是一个由你显式处理的值，而不会在转换过程中静默发生。`Text.from_utf8_lossy` 则会改用替换字符。不以 null 结尾的原始字节序列使用 `&unsafe [Byte]`。
+
+## 回调 {#callbacks}
+
+将具名 Verum 函数传递给 `extern "C"` 声明中的函数类型参数。原生编译器会利用参数类型和结果类型生成 C 入口点。下面的比较器接收两个指向有效字节的指针，并返回负值、零或正值的 `Int32`。
+
+```verum
+extern "C" {
+    fn bsearch(key: *const Byte, base: *const Byte, count: USize, width: USize,
+               compare: fn(*const Byte, *const Byte) -> Int32) -> *mut Byte;
+}
+
+fn compare_bytes(left: *const Byte, right: *const Byte) -> Int32 {
+    let a = @intrinsic("load_byte", left as Int);
+    let b = @intrinsic("load_byte", right as Int);
+    if a < b { -1 } else if a == b { 0 } else { 1 }
+}
+```
+
+回调可以接收裸指针以及受支持的标量值。它的参数和返回值必须与声明的 C 签名匹配。原生入口具有整个程序生命周期。调用方必须确保每次调用期间通过指针访问的任何数据都保持存活。捕获状态、运行时上下文、异步函数、抛出错误的签名以及按值传递的聚合类型需要采用不同的接口。
+
+## 构建系统集成 {#build-system-integration}
+
+`verum.toml`：
+
+```toml
+[dependencies]
+openssl = { ffi = "system", libraries = ["ssl", "crypto"] }
+
+[build]
+link-search = ["/usr/local/lib"]
+c-flags = ["-DOPENSSL_VERSION=3"]
+```
+
+对于复杂配置，也可以使用构建脚本。参见 **[构建系统](/zh/docs/tooling/build-system)**。
+
+## Verum 不做什么 {#what-verum-does-not-do}
+
+- **不提供 bindgen**：Verum 不会从 C 头文件自动生成 FFI 绑定。绑定 C 库是一项有意识的契约编写行为。
+- **不支持 `extern "C++"`**：C++ 及其繁杂的 ABI 不在支持范围内。请用 C 垫片（shim）封装 C++。
+- **不进行自动编组**：`Text` 不会静默变成 `char*`。转换逻辑由你显式编写。
+
+## 实战示例——最小 `libsodium` 绑定 {#worked-example-a-minimal-libsodium-binding}
+
+```verum
+ffi Sodium {
+    @extern("C")
+    fn sodium_init() -> Int;
+
+    @extern("C")
+    fn randombytes_buf(buf: *mut Byte, size: Int);
+
+    @extern("C")
+    fn crypto_secretbox_easy(
+        ciphertext: *mut Byte,
+        message:    *const Byte,
+        message_len: Int,
+        nonce:      *const Byte,
+        key:        *const Byte,
+    ) -> Int;
+
+    requires      message_len >= 0;
+    memory_effects = Reads(message, nonce, key);
+    memory_effects = Writes(ciphertext);
+    thread_safe   = true;
+    errors_via    = ReturnCode(result != 0);
+    @ownership(borrow = [message, nonce, key, ciphertext])
+}
+
+const KEY_BYTES:    Int = 32;
+const NONCE_BYTES:  Int = 24;
+const MAC_BYTES:    Int = 16;
+
+pub fn seal(message: &[Byte], key: &[Byte; 32]) -> List<Byte> {
+    assert(Sodium.sodium_init() >= 0);
+
+    let mut nonce = [0u8; NONCE_BYTES];
+    unsafe {
+        Sodium.randombytes_buf(nonce.as_mut_ptr(), NONCE_BYTES);
+    }
+
+    let mut out = List.with_capacity(message.len() + MAC_BYTES);
+    out.resize(message.len() + MAC_BYTES, 0);
+    let rc = unsafe {
+        Sodium.crypto_secretbox_easy(
+            out.as_mut_ptr(), message.as_ptr(), message.len(),
+            nonce.as_ptr(), key.as_ptr(),
+        )
+    };
+    assert(rc == 0);
+
+    let mut framed = List.from(nonce);
+    framed.extend(out);
+    framed
+}
+```
+
+每个 `unsafe` 块的作用域都严格受限，边界契约明确锁定了库读写的内容，而 SMT 会在每个调用点消解 `requires` 义务。参见 **[实践指南 → FFI](/zh/docs/cookbook/ffi)** 获取包含跨边界错误转换的完整演练。
+
+## 延伸阅读 {#see-also}
+
+- **[实践指南 → FFI](/zh/docs/cookbook/ffi)**——包含跨边界错误转换的端到端演练。
+- **[语言 → 属性](/zh/docs/language/attributes)**——`@extern`、`@repr`。
+- **[标准库 → sys](/zh/docs/stdlib/sys)**——V-LLSI 内核引导层，使用了同一套 FFI 机制。
+- **[架构 → 代码生成](/zh/docs/architecture/codegen)**——LLVM 后端如何生成 FFI 跳板代码（trampoline）。

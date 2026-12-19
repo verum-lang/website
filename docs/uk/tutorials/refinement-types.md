@@ -1,0 +1,313 @@
+---
+sidebar_position: 8
+title: Типи-уточнення
+description: Побудуйте верифікований обмежений кільцевий буфер і подивіться, як SMT-розв'язувач доводить кожен інваріант.
+locale: "uk"
+canonicalId: "tutorials/refinement-types"
+canonicalSha256: "3c62fefb6dfdbb7e"
+slug: "/uk/docs/tutorials/refinement-types"
+---
+
+# Посібник: Типи-уточнення {#tutorial-refinement-types}
+
+Типи-уточнення приєднують до типу **предикат**. Кожне значення цього типу має задовольняти предикат — це доводиться під час компіляції за допомогою SMT-розв'язувача з нульовими витратами під час виконання.
+
+У цьому посібнику ми побудуємо **верифікований кільцевий буфер** значень `Int` — класичну структуру даних, чиї інваріанти (обмеженість, невід'ємні індекси, збереження місткості) є саме тією областю, де типи-уточнення розкриваються найкраще. Ви:
+
+- Напишете уточнення.
+- Побачите, як SMT-розв'язувач приймає досяжні цілі й відхиляє неможливі.
+- Напишете умови `requires` та `ensures`.
+- Використаєте `invariant` / `decreases` у циклі.
+- Підвищите функцію щаблями верифікації.
+
+**Час: 45 хвилин.**
+
+**Передумови:** [Привіт, світе](/uk/docs/getting-started/hello-world),
+базове знайомство з `@verify`.
+
+## Крок 1 — Ваше перше уточнення {#step-1-your-first-refinement}
+
+```verum
+type PositiveInt is Int { self > 0 };
+
+fn divide(a: Int, b: PositiveInt) -> Int {
+    a / b                                    // ділення на нуль неможливе
+}
+```
+
+`Int { self > 0 }` означає «значення `Int`, для якого виконується предикат `self > 0`». Коли ви передаєте значення, SMT-розв'язувач повинен довести предикат; передавання `0` або `-5` спричинить помилку компіляції.
+
+```verum
+fn main() {
+    let n: PositiveInt = 42;                 // OK — 42 > 0 можна довести
+    let result = divide(100, n);             // OK
+    print(f"{result}");
+
+    // let bad: PositiveInt = -5;            // ПОМИЛКА КОМПІЛЯЦІЇ
+    // let zero: PositiveInt = 0;            // ПОМИЛКА КОМПІЛЯЦІЇ
+}
+```
+
+## Крок 2 — Проєктування кільцевого буфера {#step-2-design-the-ring-buffer}
+
+Кільцевий буфер:
+
+- Має фіксовану **місткість** (`capacity`, задається при створенні).
+- Зберігає до `capacity` елементів у `List<Int>`.
+- Має індекси `head` і `tail`, що циклічно загортаються.
+- Має `len` — поточну кількість зайнятих комірок.
+
+Ось базовий тип:
+
+```verum
+pub type RingBuffer is {
+    data:     List<Int>,           // попередньо виділений, завжди data.len() == capacity
+    capacity: Int { self > 0 },    // ненульова
+    head:     Int { 0 <= self && self < self },   // TODO — виправимо нижче
+    tail:     Int { 0 <= self && self < self },
+    len:      Int { 0 <= self && self <= self },
+};
+```
+
+Коментарі `TODO` вказують на те, що уточнення мають посилатися на **інші поля** — `head` має бути `< capacity`, `len` має бути `<= capacity`. У Verum це вирішується за допомогою **уточнення на весь запис**.
+
+## Крок 3 — Уточнення на весь запис {#step-3-whole-record-refinements}
+
+```verum
+pub type RingBuffer is {
+    data:     List<Int>,
+    capacity: Int { self > 0 },
+    head:     Int,
+    tail:     Int,
+    len:      Int,
+}
+where self.data.len() == self.capacity,
+      0 <= self.head && self.head < self.capacity,
+      0 <= self.tail && self.tail < self.capacity,
+      0 <= self.len  && self.len  <= self.capacity,
+      // облікова тотожність:
+      (self.head + self.len) % self.capacity == self.tail;
+```
+
+Кожне значення `RingBuffer` задовольняє кожен предикат. SMT-розв'язувач перевірятиме це під час конструювання та кожної мутації.
+
+## Крок 4 — Конструктор {#step-4-constructor}
+
+```verum
+implement RingBuffer {
+    pub fn new(capacity: Int { self > 0 }) -> Self {
+        Self {
+            data:     List.with_capacity(capacity).fill(0, capacity),
+            capacity,
+            head:     0,
+            tail:     0,
+            len:      0,
+        }
+    }
+}
+```
+
+SMT-розв'язувач має довести **усі п'ять** інваріантів для значення, яке ми повертаємо:
+
+1. `self.data.len() == self.capacity` → ми щойно зробили це так.
+2. `0 <= 0 && 0 < self.capacity` → оскільки `self.capacity > 0`.
+3. Те саме для `tail`.
+4. `0 <= 0 && 0 <= self.capacity` → тривіально.
+5. `(0 + 0) % self.capacity == 0` → тривіально.
+
+Усе доводиться через `omega`. Компілятор приймає код.
+
+## Крок 5 — `push` із `requires` / `ensures` {#step-5-push-with-requires-ensures}
+
+```verum
+implement RingBuffer {
+    pub fn push(&mut self, value: Int)
+        requires self.len < self.capacity
+        ensures        self.len == old(self.len) + 1
+        ensures        self.capacity == old(self.capacity)
+    {
+        self.data[self.tail] = value;
+        self.tail = (self.tail + 1) % self.capacity;
+        self.len += 1;
+    }
+}
+```
+
+- **`requires`** — сторона виклику повинна довести передумову. Виклик `push` на повному буфері є **помилкою компіляції** (якщо сторона виклику спершу не доведе, що буфер не повний).
+- **`ensures`** — викликана функція повинна довести післяумову. `old(self.len)` позначає значення **до** виклику.
+- SMT-розв'язувач перевіряє, що інваріант кожного поля продовжує виконуватися після мутації:
+  - `data.len() == capacity` — не змінилося.
+  - `head`, `tail` — `(self.tail + 1) % self.capacity` усе ще `< self.capacity`.
+  - `len` — було `< capacity`, тепер `+1`, отже все ще `<= capacity`.
+  - Облікова тотожність — зберігається за модульною арифметикою.
+
+## Крок 6 — Безпечний виклик `push` {#step-6-call-push-safely}
+
+```verum
+fn stuff(buf: &mut RingBuffer) {
+    buf.push(1);
+    // buf.push(2);       // ПОМИЛКА: неможливо довести `self.len < self.capacity`
+}
+```
+
+Щоб викликати `push`, нам потрібно довести передумову. Ми можемо зробити це за допомогою перевірки:
+
+```verum
+fn stuff(buf: &mut RingBuffer) {
+    if buf.len < buf.capacity {
+        buf.push(1);                         // OK — доведення в області видимості
+    }
+}
+```
+
+Або самостійно підтримуючи інваріант:
+
+```verum
+fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
+    if buf.len < buf.capacity {
+        buf.push(value);
+        true
+    } else {
+        false
+    }
+}
+```
+
+## Крок 7 — `pop` і потік уточнень `let else` {#step-7-pop-and-let-else-refinement-flow}
+
+```verum
+implement RingBuffer {
+    pub fn pop(&mut self) -> Maybe<Int>
+        ensures       result.is_some() => self.len == old(self.len) - 1
+        ensures       result.is_none() => self.len == old(self.len)
+    {
+        if self.len == 0 {
+            return Maybe.None;
+        }
+        let value = self.data[self.head];
+        self.head = (self.head + 1) % self.capacity;
+        self.len -= 1;
+        Maybe.Some(value)
+    }
+}
+```
+
+Умови `ensures` є *умовними*: «якщо результат — `Some`, то `len` зменшилася на 1; якщо `None`, то `len` не змінилася». SMT-розв'язувач перевіряє кожну гілку.
+
+## Крок 8 — Додавання інваріанта циклу {#step-8-add-a-loop-invariant}
+
+```verum
+implement RingBuffer {
+    pub fn sum(&self) -> Int {
+        let mut total = 0;
+        let mut i = 0;
+        while i < self.len
+            invariant 0 <= i && i <= self.len
+            invariant total == self.data
+                          .iter().skip(self.head).take(i).sum()
+            decreases self.len - i
+        {
+            total += self.data[(self.head + i) % self.capacity];
+            i += 1;
+        }
+        total
+    }
+}
+```
+
+- **`invariant`** — предикат, який розв'язувач має довести **перед циклом**, **як такий, що зберігається на кожній ітерації**, і **при виході**.
+- **`decreases`** — свідчення завершення. `self.len - i` завжди невід'ємне й строго спадає; розв'язувач використовує це для доведення завершення циклу.
+
+Інваріанти та `decreases` разом забезпечують повну коректність — доводиться, що функція **завершується** і видає зазначений результат.
+
+## Крок 9 — Підвищення до `@verify(formal)` {#step-9-promote-to-verify-formal}
+
+За замовчуванням неанотовані функції працюють у режимі `@verify(static)` — компілятор перевіряє прості зобов'язання та знижує складні цілі до перевірок з аварійним завершенням під час виконання. Примусимо всі зобов'язання проходити через SMT-розв'язувач:
+
+```verum
+@verify(formal)
+implement RingBuffer {
+    // ... усі наведені вище методи
+}
+```
+
+```bash
+$ verum check
+   compiling ring-buffer v0.1.0
+   verifying  30 obligations (formal)
+      ✓ 30 / 30 discharged  (median 42 ms per obligation)
+    finished in 1.8s
+```
+
+30 доведень — усі закриті рівнем SMT із медіаною 42 мс на ціль.
+
+## Крок 10 — Спостереження за відхиленням {#step-10-see-a-rejection}
+
+Приберіть `requires` із `push`:
+
+```verum
+pub fn push(&mut self, value: Int)
+    // видалено: requires self.len < self.capacity
+    ensures       self.len == old(self.len) + 1
+{
+    ...
+}
+```
+
+`verum check` ніколи не запускає прохід SMT-зобов'язань — це окрема точка входу, `verum verify` (`verum check` переходить до перевірки під час виконання для всього, що не вдається довести статично). Її вивід — це звіт на рівні функцій, а не діагностика з прив'язкою до рядка коду. Знято безпосередньо (не реконструйовано) з найближчого мінімального еквівалента `fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`:
+
+```bash
+$ verum verify
+```
+```
+Verification Report:
+============================================================
+  ✗ abs_maybe: Failed in 0.01s
+      Counterexample: Counterexample:
+  result = 0
+  x = 0
+
+Violates: postcondition violation
+
+Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+```
+
+Для `push` ви побачите таку саму форму звіту, але з `self.len`/`self.capacity` замість `result`/`x` — без номера рядка і без каретки; контрприклад подано як плаский список зв'язувань під `Counterexample:`, і це *найслабший* вхід-порушник, знайдений розв'язувачем, а не обов'язково саме «повний буфер». Основна суть залишається незмінною незалежно від формату виводу: інваріант усього запису стверджує `len <= capacity`, і без передумови можна викликати `push` на повному буфері й порушити його.
+
+## Крок 11 — Теговані літерали для уточненого входу {#step-11-tagged-literals-for-refined-input}
+
+Уточнення добре поєднуються з тегованими літералами:
+
+```verum
+fn parse_positive(input: &Text) -> Maybe<PositiveInt> {
+    let n = input.parse_int()?;
+    if n > 0 { Maybe.Some(n) } else { Maybe.None }
+}
+
+// Або через формат, що перевіряється під час компіляції:
+type Port is Int { 1 <= self && self <= 65535 };
+const HTTP_PORT: Port = 80;       // тривіально в межах діапазону
+```
+
+## Що ви побудували {#what-you-built}
+
+Обмежений кільцевий буфер, у якого:
+
+- **Місткість** ненульова (тип-уточнення).
+- **Індекси** залишаються в межах (уточнення на весь запис).
+- **Довжина** обмежена (уточнення на весь запис).
+- **`push`** має передумову (`requires`) і дві післяумови.
+- **`pop`** має умовні післяумови.
+- **`sum`** має інваріант циклу та свідчення завершення.
+- Кожне зобов'язання доводиться SMT-розв'язувачем під час компіляції.
+- І все це з нульовими витратами під час виконання — предикати стираються під час збирання.
+
+## Куди рухатися далі {#where-to-go-next}
+
+- **[language/refinement-types](/uk/docs/language/refinement-types)** — нормативний довідник.
+- **[language/quantifiers](/uk/docs/language/quantifiers)** — `forall` / `exists` в уточненнях.
+- **[language/dependent-types](/uk/docs/language/dependent-types)** — коли значення потрібне *всередині* типу.
+- **[verification/refinement-reflection](/uk/docs/verification/refinement-reflection)** — чисті допоміжні предикати для властивостей, не властивих SMT безпосередньо.
+- **[cookbook/refinements](/uk/docs/cookbook/refinements)** — каталог корисних уточнених типів.
+- **[tutorials/verified-data-structure](/uk/docs/tutorials/verified-data-structure)** — більша верифікована структура даних (відсортований список).
+- **[verification/smt-routing](/uk/docs/verification/smt-routing)** — як компілятор обирає адаптер або портфель розв'язувачів.

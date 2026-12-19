@@ -1,0 +1,245 @@
+---
+title: "Depuración de un fallo SMT"
+description: "Cuando el solucionador no puede demostrar tu obligación: una guía de diagnóstico."
+locale: "es"
+canonicalId: "cookbook/smt-debug"
+canonicalSha256: "286e11c6ea7377dd"
+slug: "/es/docs/cookbook/smt-debug"
+---
+
+# Depuración de fallos SMT {#debugging-smt-failures}
+
+Añadiste `@verify(formal)` a una función, el compilador dice que el
+solucionador no puede demostrar la postcondición y no sabes por qué. Esta página
+es tu guía de diagnóstico.
+
+### Los cuatro estados {#the-four-states}
+
+| El solucionador dice | Significado | Tu acción |
+|---|---|---|
+| `unsat` | la obligación es verdadera | nada — la compilación continúa |
+| `sat` + contraejemplo | **falsa** — la obligación puede violarse | corrige el código o debilita el contrato |
+| `unknown` | no puede decidir a tiempo / demasiado difícil | haz la obligación más sencilla |
+| tiempo agotado | no terminó dentro de `smt_timeout_ms` | simplifica o aumenta el presupuesto |
+
+### Leer el contraejemplo {#read-the-counter-example}
+
+`verum verify` imprime un informe por función, no un diagnóstico anclado al
+código fuente. Capturado directamente (sin reconstruir) a partir de
+`fn abs_maybe(x: Int) -> Int ensures result > 0 { x }`, una violación mínima de
+postcondición:
+
+```
+Verification Report:
+============================================================
+  ✗ abs_maybe: Failed in 0.01s
+      Counterexample: Counterexample:
+  result = 0
+  x = 0
+
+Violates: postcondition violation
+
+Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+```
+
+No hay línea fuente ni cursor: el contraejemplo es una lista plana de
+vinculaciones bajo `Counterexample:`, y es la entrada violatoria *más débil*
+que el solucionador encontró al comprobar la función simbólicamente, no
+necesariamente un valor ligado a un punto de llamada específico. Para una
+obligación estilo `push` leerías la misma forma, con los campos de `self` y
+el valor insertado en lugar de `result`/`x`.
+
+A menudo el contraejemplo revela un caso límite que no habías considerado
+(desbordamiento, colección vacía, NaN).
+
+### Indicadores de diagnóstico {#diagnostic-flags}
+
+Pide al demostrador que narre lo que hizo:
+
+```bash
+$ VERUM_TRACE_PROOFS=1 verum verify src/stack.vr
+```
+
+Cada línea nombra la táctica, el objetivo al que se enfrentó y el resultado; un
+`apply` informa además cómo se instanció el lema y, en caso de fallo, ambos
+lados de la unificación. Esto distingue los dos fallos que parecen idénticos
+desde fuera: un objetivo que es *difícil* y un objetivo que queda *sin
+restricciones* porque su predicado nunca se reflejó.
+
+Actualmente no existe ningún indicador que escriba en disco el SMT-LIB
+generado.
+
+Mide el tiempo de cada obligación:
+
+```bash
+$ verum analyze --refinement
+ obligation                          routed      ms   result
+ stack.push/postcond#1              smt-backend           8   unsat
+ stack.push/postcond#2              smt-backend         340   unsat   ← slow
+ stack.merge/postcond#3             smt-backend        72   unsat
+ stack.balance/postcond#1           portfolio  800   unknown  ← problem
+```
+
+### Guía — «el solucionador no puede demostrar una obligación verdadera» {#playbook-solver-can-t-prove-a-true-obligation}
+
+#### 1. ¿Es realmente verdadera? {#1-is-it-actually-true}
+
+Obvio pero esencial. Traza a mano; escribe una prueba de propiedades:
+
+```verum
+@property
+fn push_grows_len(s: Stack<Int>, x: Int) {
+    let before = s.len();
+    let after = s.push(x).len();
+    assert_eq(after, before + 1);
+}
+```
+
+Si la prueba de propiedades encuentra un contraejemplo, la afirmación es
+falsa.
+
+#### 2. Invariante faltante {#2-missing-invariant}
+
+En bucles: las cláusulas `invariant` deben implicar la postcondición al
+combinarse con la condición de salida. Omisiones frecuentes:
+
+- Cotas de la variable de bucle (`0 <= i && i <= n`).
+- Invariantes de acumulador (`sum == i * (i+1) / 2`).
+- Invariantes estructurales (`xs.iter().take(i).all(|x| pred(x))`).
+
+Escribe el estado posterior al bucle como una conjunción; cada término
+necesita respaldo explícito de un invariante.
+
+#### 3. Falta `decreases` {#3-missing-decreases}
+
+La terminación de bucles no se demuestra automáticamente para bucles
+complejos. Proporciona una cláusula explícita `decreases measure;`.
+
+#### 4. Problemas con cuantificadores {#4-quantifier-trouble}
+
+`forall x: Int. P(x)` — sin acotar — obliga al solucionador a sintetizar
+instanciaciones. Acótalo:
+
+```verum
+forall i in 0..n. P(i)               // tiene cotas
+forall x: Int where 0 <= x && x <= max. P(x)
+```
+
+#### 5. Aritmética no lineal {#5-nonlinear-arithmetic}
+
+Los distintos adaptadores de solucionadores varían en capacidad no lineal. El
+enrutador de capacidades ya dirige los objetivos no lineales al adaptador más
+potente disponible, pero si aun así no basta, escala:
+
+```verum
+@verify(thorough) fn nonlinear_fn(...) -> ... { ... }
+```
+
+`thorough` hace competir en paralelo los adaptadores de solucionadores
+disponibles y la búsqueda de pruebas basada en tácticas, y toma el primer
+éxito. De lo contrario, aporta lemas que linealicen el razonamiento.
+
+#### 6. El auxiliar nunca se reflejó {#6-the-helper-never-reflected}
+
+Si el predicado llama a un auxiliar, ese auxiliar debe ser apto para
+reflexión (puro, una sola expresión, parametrizado). De lo contrario, el
+solucionador ve una función no interpretada que no puede desplegar — y el
+objetivo queda sin restricciones en lugar de ser difícil. Las advertencias de
+reflexión nombran la hoja que falló.
+
+Consulta [Funciones lógicas](/es/docs/cookbook/logic-functions).
+
+#### 7. Demasiadas obligaciones en una función {#7-too-many-obligations-in-one-function}
+
+Divide la función. Cada obligación se resuelve de forma independiente; los
+objetivos más pequeños son más fáciles.
+
+### Guía — «el solucionador agota el tiempo» {#playbook-solver-times-out}
+
+1. **Aumenta el presupuesto** (temporalmente, para ver si es un problema de
+   límite estricto):
+
+   ```toml
+   [verify]
+   solver_timeout_ms = 30_000
+   ```
+
+2. **Simplifica el cuerpo**. Extrae cálculos intermedios a funciones
+   auxiliares con sus propios contratos. Divide postcondiciones conjuntivas.
+
+3. **Escala la estrategia**:
+
+   ```verum
+   @verify(thorough)    // compiten la capa SMT + búsqueda de pruebas en paralelo
+   @verify(certified)   // thorough + validación cruzada ortogonal
+   ```
+
+   El enrutador de capacidades ya dirige los objetivos no lineales / de cadenas
+   / de búsqueda de modelos finitos al adaptador más potente disponible, y los
+   objetivos LIA / vectores de bits / arreglos al más económico, así que no
+   necesitas fijar un backend: escalar la estrategia es la palanca adecuada.
+
+4. **Aporta pistas inductivas**:
+
+   ```verum
+   // Demuestra un lema por separado; úsalo dentro de la prueba principal.
+   lemma helper_monotonic(a: Int, b: Int)
+       requires a <= b
+       ensures f(a) <= f(b)
+   { by induction a { ... } }
+   ```
+
+5. **Usa `assume` con moderación** para podar la búsqueda:
+
+   ```verum
+   if !likely_to_help { return result; }
+   assume(condition_that_holds);       // pista para el solucionador
+   // ... resto de la función ...
+   ```
+
+### Guía — «el contraejemplo es extraño» {#playbook-counter-example-is-weird}
+
+«Extraño» suele significar una de estas cosas:
+
+- **Desbordamiento de enteros**: `Int` es de 64 bits; el contraejemplo puede
+  involucrar valores cercanos a `Int.MAX`. Añade cotas explícitas.
+- **NaN / infinito**: los flotantes admiten NaN, que es ≠ de todo. Usa la
+  guarda `is_finite()`.
+- **Colección vacía**: el tamaño cero rompe muchos invariantes. Añade un
+  refinamiento `self.len() > 0` o maneja el caso vacío.
+- **Campo fantasma**: un campo cuyo valor queda sin restringir. Añade un
+  invariante que lo vincule al estado observable.
+
+### Guía — «desacuerdo en el portafolio» {#playbook-portfolio-disagreement}
+
+Con `@verify(thorough)` varios adaptadores compiten por la misma obligación.
+Si dos devuelven veredictos contradictorios, es un posible error del
+solucionador más que un defecto de tu código. Qué hacer:
+
+1. **Vuelve a ejecutar cada estrategia por separado** para ver qué adaptador
+   produjo qué veredicto.
+2. **Comprueba los tiempos de espera**: a veces una herramienta reporta
+   `unknown` como `sat` y otra como `unsat` debido a límites de recursos.
+3. **Reporta el error** con el reproductor mínimo, tanto a Verum como al
+   mantenedor del solucionador correspondiente.
+
+### Consejos generales {#general-tips}
+
+- **Empieza en pequeño**: verifica completamente una función corta antes de
+  añadir `@verify(formal)` en todo el proyecto.
+- **Demostración incremental**: demuestra subafirmaciones como `lemma` con
+  nombre que el teorema principal pueda usar con `apply`.
+- **Conciencia de caché**: si editas solo el cuerpo y el solucionador se
+  queja de repente, prueba `verum smt-stats --reset`.
+- **Imprimir información de depuración**:
+  `verum verify --trace obligation_id=push_postcond#1` muestra la interacción
+  SMT paso a paso.
+
+### Véase también {#see-also}
+
+- **[Verificación → enrutamiento SMT](/es/docs/verification/smt-routing)** —
+  qué solucionador gestiona qué.
+- **[Verificación → pruebas](/es/docs/verification/proofs)** — cuando SMT no
+  basta, escribe una demostración.
+- **[Arquitectura → pipeline de verificación](/es/docs/architecture/verification-pipeline)**
+  — arquitectura interna del subsistema de verificación SMT.

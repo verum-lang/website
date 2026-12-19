@@ -1,0 +1,210 @@
+---
+sidebar_position: 1
+title: "ウィジェットカタログ"
+description: "すべての組み込みウィジェットの概要と、それぞれの最小限の使用例。"
+locale: "ja"
+canonicalId: "stdlib/term/widgets/overview"
+canonicalSha256: "69944f94c036de82"
+slug: "/ja/docs/stdlib/term/widgets/overview"
+---
+
+# ウィジェットカタログ {#widget-catalogue}
+
+`core.term.widget` には 20 種類の合成可能なウィジェットが同梱されています。各ウィジェットは `Widget`（ステートレス）または `StatefulWidget`（関連型 `State` を持つ）を実装しています。すべてのウィジェットは `Style` と任意の `Block` ラッパーを受け取ります。
+
+## コンテナとフレーミング {#containers-framing}
+
+### `Block` {#block}
+枠線 + タイトル + パディングを備えた、汎用的なフレーミングウィジェットです。
+
+```verum
+Block.new()
+    .title(" Logs ")
+    .borders(Borders.ALL)
+    .border_type(BorderType.Rounded)
+    .style(Style.new().fg(Color.Cyan))
+```
+
+カスタム枠線を使う場合は、`border_type` に `BorderType.Custom { chars }` を渡します。`chars` は各辺（`top`、`bottom`、`left`、`right`）と各角（`top_left`、`top_right`、`bottom_left`、`bottom_right`）のグリフを持つ `BorderChars` レコードとして構築します。
+
+### `Split` {#split}
+対話的な区切り線を備えた 2 ペイン分割（水平または垂直）です。
+
+```verum
+let (left, div, right) = TermSplit.horizontal().ratio(0.3).layout(area, &state);
+TermSplit.horizontal().render_divider(div, buf, &state);
+```
+
+## テキスト {#text}
+
+### `Paragraph` {#paragraph}
+`NoWrap`、`CharWrap`、または `WordWrap` を指定できるスタイル付き複数行テキストです。
+
+```verum
+Paragraph.new()
+    .text([Line.raw("First line"), Line.styled("Second", Style.new().bold())])
+    .wrap(Wrap.WordWrap)          // NoWrap | WordWrap | CharWrap
+    .alignment(Alignment.Center)
+```
+
+## リストとテーブル {#lists-tables}
+
+### `SelectableList` {#selectablelist}
+スクロール可能な単一選択リストです。
+
+```verum
+SelectableList.new(&items)
+    .block(Block.new().title("Files"))
+    .highlight_style(Style.new().reversed())
+    .highlight_symbol(&"> ")
+    .render(area, f.buffer, &mut state);
+```
+
+### `Table` {#table}
+列ごとの `LayoutConstraint` 幅を持つ構造化された行を表示します。幅は**コンストラクタ**引数であり、`.widths(…)` ビルダーは存在しません。行の型は `TableRow` です。
+
+```verum
+Table.new(rows, [LayoutConstraint.Percentage(40),
+                 LayoutConstraint.Percentage(60)])
+    .header(TableRow.new(["Name", "Value"]))
+    .highlight_spacing(HighlightSpacing.WhenSelected)
+    .render(area, f.buffer, &mut state);
+```
+
+### `Tree<T>` {#tree}
+展開・折りたたみ、接続線、およびパスベースの選択を備えたネスト項目です。
+
+```verum
+Tree.new(items)
+    .highlight_style(Style.new().bg(Color.Blue).fg(Color.White))
+    .highlight_symbol(&"> ")
+    .render(area, f.buffer, &mut state);
+```
+
+## 入力 {#input}
+
+### `TextInput` {#textinput}
+選択範囲、Undo/Redo、クリップボード、書記素単位カーソル、Emacs キーバインドを備えた 1 行エディタです。
+
+```verum
+TextInput.new()
+    .block(Block.new().title("Search"))
+    .placeholder("type here…")
+    .render(area, f.buffer, &mut state);
+```
+
+### `TextArea` {#textarea}
+行配列ストレージ、行番号、タブ展開を備えた複数行エディタです。
+
+```verum
+TextArea.new()
+    .line_numbers(true)
+    .wrap(WrapMode.NoWrap)
+    .render(area, f.buffer, &mut state);
+```
+
+### `Dropdown<T>` {#dropdown}
+インクリメンタル検索機能（任意）を備えた選択ウィジェットです。
+
+```verum
+Dropdown.new(items, |x| x.name.clone())
+    .searchable(true)
+    .max_visible(8)
+    .render(area, f.buffer, &mut state);
+```
+
+### `Menu` {#menu}
+サブメニュー、ショートカット、無効化項目、区切り線を備えた縦型メニューです。
+
+```verum
+Menu.new([
+    MenuItem.new("New").shortcut("Ctrl+N"),
+    MenuItem.new("Open").shortcut("Ctrl+O"),
+    MenuItem.separator(),
+    MenuItem.new("Export").submenu([
+        MenuItem.new("JSON"),
+        MenuItem.new("CSV"),
+    ]),
+])
+```
+
+### `Dialog` {#dialog}
+ボタン付きのモーダルウィンドウです。
+
+```verum
+Dialog.new("Save changes?")
+    .buttons([DialogButton.new("Save"), DialogButton.new("Discard"), DialogButton.new("Cancel")])
+```
+
+## 進捗とフィードバック {#progress-feedback}
+
+### `Gauge` {#gauge}
+滑らかなプログレスバー（8 段階のサブセル表現 ▏▎▍▌▋▊▉█）です。
+
+```verum
+TermGauge.new().percent(state.progress).style(Style.new().fg(Color.Green))
+```
+
+### `Spinner` {#spinner}
+フレームベースのアニメーション（`dots`、`line`、`moon`、`earth`、`arrows`、`blocks`）です。
+
+```verum
+Spinner.dots().label_text("Loading…").render(area, f.buffer, &mut state);
+```
+
+### `Notification` {#notification}
+レベル（`Info`、`Warning`、`Error`、`Success`）付きのトースト通知です。
+
+```verum
+Notification.success("Saved!").title("IO").width(40).render(area, buf);
+```
+
+### `Scrollbar` {#scrollbar}
+細いスクロールインジケータ（垂直または水平）です。
+
+```verum
+// 向きによってコンストラクタを選択します。`Scrollbar.new` は存在せず、
+// `ScrollbarOrientation` には Vertical と Horizontal の 2 バリアントがあります。
+Scrollbar.vertical()
+    .render(area, f.buffer, &mut state);
+```
+
+## チャート {#charts}
+
+### `Sparkline` {#sparkline}
+8 段階の Unicode ブロック文字を用いたコンパクトな棒グラフです。
+
+```verum
+Sparkline.new(data).bar_style(Style.new().fg(Color.Yellow))
+```
+
+### `BarChart` {#barchart}
+バーごとのラベルと値を持つグループ化棒グラフです（垂直または水平）。
+
+```verum
+BarChart.new(groups).bar_width(4).group_gap(2).direction(Direction.Vertical)
+```
+
+### `Canvas` {#canvas}
+Braille セルは 2×4 ドット、half-block セルは 1×2 ピクセル、block セルは 1 ピクセルを保持します。ワールド座標範囲の両端がいずれも可視領域に含まれます。最小の x が最左端のピクセルに、最小の y が最下端のピクセルに対応します。線分には両端の点が含まれます。
+
+```verum
+let node = Heap.new(LineShape.new(-2.0, 10.0, 2.0, 20.0, Color.Green));
+Canvas.new().mode(CanvasMode.Block).x_bounds(-2.0, 2.0).y_bounds(10.0, 20.0)
+    .paint(node as Heap<dyn Shape>)
+```
+
+VBC（Verum バイトコード）インタプリタでは、シェイプを所有するキャンバスを解放する際、シェイプのドロップ時に `typed destruction lacks a concrete owned declaration` と報告される場合があります。
+
+## ナビゲーション {#navigation}
+
+### `Tabs` {#tabs}
+区切り文字付きの 1 行タブバーです。
+
+```verum
+Tabs.new(["Overview", "Metrics", "Logs"]).select(1).divider(" | ")
+```
+
+---
+
+すべてのウィジェットは `reference/` 配下に完全な API と少なくとも 1 つのスクリーンショット風のコード例付きで詳述されています。実運用環境へ投入する前に、各個別ページに記載された注意点（全角・結合書記素の扱い、リサイズ時のエッジケースなど）を確認してください。

@@ -1,0 +1,224 @@
+---
+title: "Compartir estado entre tareas"
+description: "Mutex, RwLock, actores, canales: elige la herramienta adecuada."
+locale: "es"
+canonicalId: "cookbook/shared-state"
+canonicalSha256: "58ecaf52145b1d2f"
+slug: "/es/docs/cookbook/shared-state"
+---
+
+# Compartir estado entre tareas {#sharing-state-across-tasks}
+
+Tienes una pieza lógica de estado; varias tareas necesitan leerla o
+escribirla. ¿Qué primitiva encaja mejor?
+
+:::caution{title="El ciclo de vida de los guardas de mutex sigue incompleto"}
+
+Los receptores atómicos envueltos en `Shared` conservan el valor atómico
+almacenado tanto en el intérprete como en la ejecución nativa. Esa
+comprobación cubre la identidad primitiva del receptor, no toda composición
+concurrente de abajo.
+
+La propiedad y limpieza de los guardas de mutex siguen difiriendo entre el
+intérprete y AOT nativo: un bloqueo puede liberarse demasiado pronto o seguir
+retenido tras salir del ámbito. Trata los ejemplos basados en mutex como guía
+de API hasta que se verifique su comportamiento completo de tiempo de vida.
+Consulta [limitaciones de sincronización](/es/docs/stdlib/sync).
+:::
+
+## Matriz de decisión {#the-decision-matrix}
+
+| Estado | Contención | Usar |
+|---|---|---|
+| Solo lectura, congelado al inicio | — | `Shared<T>` (sin bloqueo) |
+| Lecturas mayoritarias, escrituras raras | Baja | `Shared<RwLock<T>>` |
+| Lectura-escritura, CAS simple | — | `AtomicU64` / `AtomicBool` / `AtomicPtr<T>` |
+| Lectura-escritura, secciones críticas cortas | Baja–media | `Shared<Mutex<T>>` |
+| Lectura-escritura, secciones críticas largas | Cualquiera | Actor mediante `channel` |
+| Registro de solo adición | Alta | `channel` (MPMC si hay muchos lectores) |
+| Acumulador multiescritor | Alta | Atómico + *fan-in* |
+
+---
+
+## `Shared<T>` — congelado al inicio {#shared-frozen-at-start}
+
+```verum
+let cfg = Shared.new(load_config()?);
+for _ in 0..num_workers {
+    let c = cfg.clone();
+    spawn async move {
+        use_config(&c);          // inmutable; sin bloqueo
+    };
+}
+```
+
+La opción más barata. Úsala siempre que los datos no cambien después de su
+creación.
+
+---
+
+## `Shared<Mutex<T>>` — secciones críticas cortas {#shared-short-critical-sections}
+
+```verum
+let state = Shared.new(Mutex.new(Counter { value: 0 }));
+
+let c = state.clone();
+spawn async move {
+    for _ in 0..1000 {
+        let mut g = c.lock().await;
+        g.value += 1;
+    }
+};
+```
+
+**Regla**: las secciones críticas no deben contener `.await` sobre futuros no
+relacionados. Si deben hacerlo, considera un actor.
+
+---
+
+## `Shared<RwLock<T>>` — lecturas mayoritarias {#shared-read-mostly}
+
+```verum
+let cache = Shared.new(RwLock.new(Map<Text, Value>.new()));
+
+async fn get_or_compute(cache: &Shared<RwLock<Map<Text, Value>>>, key: &Text) -> Value {
+    // Ruta rápida: bloqueo de lectura
+    {
+        let r = cache.read().await;
+        if let Maybe.Some(v) = r.get(key) { return v.clone(); }
+    }
+    // Ruta lenta: bloqueo de escritura
+    let v = compute_slow(key).await;
+    let mut w = cache.write().await;
+    w.insert(key.clone(), v.clone());
+    v
+}
+```
+
+Múltiples lectores concurrentes; exactamente un escritor. Vigila la inanición de
+escritores en cargas con muchísimas lecturas.
+
+---
+
+## Atómicos — contadores / indicadores sin bloqueos {#atomics-lock-free-counters-flags}
+
+```verum
+let counter = Shared.new(AtomicU64.new(0));
+let stopped = Shared.new(AtomicBool.new(false));
+
+spawn async move {
+    while !stopped.load(MemoryOrdering.Acquire) {
+        counter.fetch_add(1, MemoryOrdering.Relaxed);
+        sleep(10.millis()).await;
+    }
+};
+```
+
+`MemoryOrdering.Relaxed` para contadores sin restricciones de orden entre
+hilos; `Acquire`/`Release` para apretones de manos (*handshakes*). En caso de
+duda, usa `SeqCst`: es correcto; relájalo solo después de perfilar.
+
+---
+
+## Actor — secciones críticas largas {#actor-long-critical-sections}
+
+En lugar de bloquear, entrega el estado a una tarea dedicada y comunícate
+mediante un canal:
+
+```verum
+type Req is
+    | Get { key: Text, reply: OneshotSender<Maybe<Value>> }
+    | Put { key: Text, value: Value }
+    | Shutdown;
+
+async fn actor_loop(mut rx: Receiver<Req>) {
+    let mut store: Map<Text, Value> = Map.new();
+    while let Maybe.Some(req) = rx.recv().await {
+        match req {
+            Req.Get { key, reply } => {
+                let _ = reply.send(store.get(&key).cloned());
+            }
+            Req.Put { key, value } => {
+                store.insert(key, value);
+            }
+            Req.Shutdown => break,
+        }
+    }
+}
+
+// Cliente
+fn make_actor() -> (ActorHandle, JoinHandle<()>) {
+    let (tx, rx) = bounded<Req>(128);
+    let h = spawn actor_loop(rx);
+    (ActorHandle { tx }, h)
+}
+
+type ActorHandle is { tx: Sender<Req> };
+
+implement ActorHandle {
+    async fn get(&self, key: &Text) -> Maybe<Value> {
+        let (reply, wait) = oneshot<Maybe<Value>>();
+        self.tx.send(Req.Get { key: key.to_string(), reply }).await.unwrap();
+        wait.await.unwrap()
+    }
+    async fn put(&self, key: Text, value: Value) {
+        self.tx.send(Req.Put { key, value }).await.unwrap();
+    }
+}
+```
+
+Ventajas:
+
+- Sin contención de bloqueos: las peticiones hacen cola.
+- Asincronía arbitraria dentro del actor (llamadas a BD, etc.).
+- Las mutaciones de estado se linealizan en el actor.
+- Fácil de intercambiar implementaciones para pruebas.
+
+Contrapartida: una latencia de ida y vuelta por operación.
+
+---
+
+## Trampa — `await` dentro de un mutex {#pitfall-await-inside-a-mutex}
+
+```verum
+// NO HAGAS ESTO
+let mut guard = mu.lock().await;
+let response = Http.get(url).await?;     // ¡serializa a todos los invocadores!
+guard.commit(response);
+```
+
+Obtén lo que necesitas, libera el guarda y luego haz `await`:
+
+```verum
+let req = {
+    let g = mu.lock().await;
+    g.build_request()
+};
+let response = Http.get(req.url).await?;
+{
+    let mut g = mu.lock().await;
+    g.commit(response);
+}
+```
+
+---
+
+## Trampa — interbloqueo por orden de adquisición {#pitfall-deadlock-from-lock-ordering}
+
+Dos bloqueos + dos tareas + orden de adquisición opuesto = interbloqueo
+(*deadlock*). Mitigación:
+
+- Define un **orden canónico de bloqueos** (¡documéntalo!). Todas las tareas
+  adquieren en el mismo orden.
+- Prefiere **un único bloqueo** (o un actor) frente a varios.
+- Usa `try_lock` con reintentos si debes adquirir varios.
+
+---
+
+## Véase también {#see-also}
+
+- **[sync](/es/docs/stdlib/sync)** — atómicos, mutex, rwlock, condvar.
+- **[async → channels](/es/docs/stdlib/async#channels)** — la primitiva de
+  comunicación del actor.
+- **[Rendimiento](/es/docs/guides/performance)** — cuándo el bloqueo se
+  convierte en el cuello de botella.

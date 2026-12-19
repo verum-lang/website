@@ -1,0 +1,479 @@
+---
+sidebar_position: 7
+title: "ecc — 椭圆曲线密码学"
+description: Ed25519 签名、X25519 ECDH、NIST P-256、ECVRF（RFC 9381）以及 BLS12-381 配对友好阈值签名。
+locale: "zh"
+canonicalId: "stdlib/security/ecc"
+canonicalSha256: "92b4b17714a76c34"
+slug: "/zh/docs/stdlib/security/ecc"
+---
+
+# `core.security.ecc` — 椭圆曲线密码学 {#core-security-ecc-elliptic-curve-cryptography}
+
+:::caution{title="曲线操作支持情况"}
+
+`Ed25519.generate_seed()` 和 `Ecvrf.generate_secret_key()` 从操作系统提取 32 字节随机数。`Scalar.from_bytes_le()` 会针对子群阶校验 BLS12-381 域元素。`Scalar.random()` 采样一个域元素，`BlsSecretKey.generate()` 采样一个非零秘密标量。解释器可在源代码和序列化字节码上执行这些操作。
+
+Ed25519 公钥派生、签名、验证以及双线性配对需要额外的曲线原语。例如，`Ed25519.public_key()` 需要 `verum.ed25519.keygen`，但目前尚无已注册的实现。X25519 构造函数 `generate_secret_key()` 和 `secret_key_from_bytes()` 会应用 RFC 7748 钳位（clamping）。`P256.generate_private_key()` 采样一个非零群标量并返回其 32 字节大端序编码。在解释器中，`P256.private_key_from_bytes(&raw)` 按相同字节序读取一个 32 字节数组。对于从 1 到 `n - 1`（其中 `n` 为子群阶）的标量，它会保留全部 32 个字节（包括前导零）。零以及大于等于 `n` 的值会返回 `P256Error.InvalidPrivateKey`。此检查不作恒定时间保证。
+
+解释器可在源代码和序列化字节码上执行 X25519 公钥派生和 Diffie–Hellman 交换。在本地编译这些公共调用时，可能在定长数组降级（lowering）阶段中止。
+
+:::
+
+该模块声明了五个曲线接口。
+
+| 原语 | 曲线 | 用途 |
+|---|---|---|
+| **`ed25519`** | Edwards25519 | 默认的现代签名方案 — SSH、Signal、WireGuard、现代 TLS 1.3 证书、EdDSA JWT。体积小（32 B 公钥 / 64 B 签名）、快速、确定性。 |
+| **`x25519`** | Curve25519 (Montgomery) | 默认 ECDH 原语 — TLS 1.3 / QUIC 密钥交换、X3DH 风格的三重 DH 流程。与 `pq.ml_kem` 配对组成后量子混合方案 `X25519MLKEM768`。 |
+| **`p256`** | NIST P-256 (secp256r1) | 需要 FIPS 认证的部署、JWS ES256、TLS ECDSA 套件。 |
+| **`vrf`** | Edwards25519 (ECVRF, RFC 9381) | 可验证随机函数（VRF）— 领导者选举、抽签（sortition）、抽奖、NSEC5。复用 Ed25519 密钥对。 |
+| **`bls12_381`** | BLS12-381（配对友好） | 阈值签名 + 多重签名 + 聚合签名、零知识配对后端（Halo2 / KZG10）。被 Eth2 PoS、Drand、Filecoin、Zcash Sapling、Algorand 紧凑证书及 Chia 采用。 |
+
+下文先以历史悠久的 X25519 深入解析为主线，末尾两节文档介绍了较新的 VRF 与 BLS12-381 原语。
+
+---
+
+## 什么是 ECDH，为什么需要它？ {#what-is-ecdh-and-why-do-we-need-it}
+
+通信双方希望在不通过网络传输秘密本身的前提下协商出一个共享秘密。经典方案是 [Diffie–Hellman 密钥交换](https://en.wikipedia.org/wiki/Diffie%E2%80%93Hellman_key_exchange)。
+
+```
+Alice:                               Bob:
+    a  ← random                        b  ← random
+    A = g^a                            B = g^b
+               ── A ──▶
+               ◀── B ──
+    S = B^a                            S = A^b
+         Both end up with S = g^(ab)
+```
+
+窃听线路的攻击者只能看到 `A` 和 `B`，但若想推导出 `S`，就必须从 `g^a` 中算出 `a`（即**离散对数问题**，通常认为计算上不可行）。
+
+Diffie-Hellman 构造适用于任何离散对数困难的群。**椭圆曲线 Diffie-Hellman**（ECDH）使用椭圆曲线上的点群代替模素数整数群——在同等安全级别下密钥尺寸小得多（32 字节对比约 400 字节）。
+
+### 为什么选择 Curve25519？ {#why-curve25519}
+
+Daniel J. Bernstein 于 2005 年设计了 Curve25519，凭借几项巧妙的设计决策，它成为当今部署最广泛的椭圆曲线：
+
+1. **方程：** 定义在素数域 `2^255 - 19`（因此得名“25519”）上的 `y^2 = x^3 + 486662 x^2 + x`。
+2. **Montgomery 形式 + Montgomery 阶梯** — 其核心算法结构天然以恒定时间、无分支的方式运行，无需额外技巧即可规避时序侧信道。
+3. **所有标量均有效** — 无需检查随机 32 字节标量是否落在有效区间内，只需钳位即可使用。
+4. **不存在素数阶子群攻击** — 小子群点恰好就是映射到全零共享秘密的“低阶点”，RFC 8446 / RFC 7748 建议将其拒绝（本库会自动执行该检查）。
+5. **软件实现极快。** 在无硬件加速的情况下比 P-256 或 P-384 快约 50–100 倍，非常适合移动端和嵌入式设备。
+
+采用情况：TLS 1.3 默认（RFC 8446）、QUIC（RFC 9001）、SSH、Signal、Wireguard、WhatsApp、OpenSSH、Tor、Apple iMessage、Google Fi——几乎涵盖所有现代安全协议。
+
+### 后量子背景 {#post-quantum-context}
+
+经典 ECDH 在量子计算机上会被 Shor 算法攻破。如今 TLS 1.3 / QUIC 中的后量子混合（PQ-hybrid）方案是**组合**密钥交换 `X25519MLKEM768`（Chrome 131+、Cloudflare 约 36% 的 HTTPS 流量、Apple iMessage）：同时运行 X25519 和 ML-KEM-768，然后通过 KDF 将两者的共享秘密结合。只要其中**任意一个**保持安全，整个密钥交换就是安全的——这是针对经典密码学破解 ML-KEM 与量子计算破解 ECDH 的双重保险。
+
+混合构造需要同时具备 X25519 标量乘法和 ML-KEM 密钥封装。Verum 分别声明了这两个接口。[ML-KEM 参考文档](/zh/docs/stdlib/security/pq)
+
+---
+
+## API {#api}
+
+```verum
+mount core.security.ecc.x25519.{
+    // 类型
+    X25519SecretKey,        // [Byte; 32] — 钳位后的标量
+    X25519PublicKey,        // [Byte; 32] — u 坐标
+    X25519SharedSecret,     // [Byte; 32] — DH 结果
+    X25519Error,
+    // 尺寸常量
+    SCALAR_SIZE,            // 32
+    POINT_SIZE,             // 32
+    SHARED_SECRET_SIZE,     // 32
+    BASE_POINT,             // [Byte; 32] — RFC 7748 基点 (u=9)
+    // 操作
+    X25519,                 // 命名空间类型
+};
+
+public type X25519Error is
+    | AllZeroOutput         // 对端发送了低阶点（攻击行为！）
+    | BackendNotReady;      // 缺少内建后端（构建错误）
+
+implement X25519 {
+    pub fn generate_secret_key() -> X25519SecretKey;
+    pub fn public_key(sk: &X25519SecretKey) -> X25519PublicKey;
+    pub fn diffie_hellman(
+        sk: &X25519SecretKey,
+        peer_pk: &X25519PublicKey,
+    ) -> Result<X25519SharedSecret, X25519Error>;
+    pub fn secret_key_from_bytes(raw: &[Byte; 32]) -> X25519SecretKey;
+}
+```
+
+全部三个 32 字节类型均为独立的名义类型（nominal type）——你不可能不小心把公钥传到期望私钥的地方（编译期报错）。
+
+## 快速开始：完整的 ECDH 交换 {#quick-start-full-ecdh-exchange}
+
+### 配置通信双方 {#setting-up-both-ends}
+
+```verum
+mount core.security.ecc.x25519.{X25519, X25519Error};
+
+// Alice（本地）
+let alice_sk = X25519.generate_secret_key();
+let alice_pk = X25519.public_key(&alice_sk);
+
+// Bob（本地）
+let bob_sk = X25519.generate_secret_key();
+let bob_pk = X25519.public_key(&bob_sk);
+
+// --- 网络交换：Alice 将 alice_pk 发送给 Bob，Bob 将 bob_pk 发送给 Alice ---
+
+// Alice 计算共享秘密
+let alice_shared = X25519.diffie_hellman(&alice_sk, &bob_pk)?;
+
+// Bob 计算共享秘密
+let bob_shared = X25519.diffie_hellman(&bob_sk, &alice_pk)?;
+
+// alice_shared == bob_shared
+```
+
+### 使用共享密钥：始终通过 HKDF {#using-the-shared-secret-always-via-hkdf}
+
+原始共享秘密**不能**直接作为 AEAD 密钥安全使用。请务必通过 HKDF 将其派生为均匀分布的会话密钥：
+
+```verum
+mount core.security.kdf.hkdf.{hkdf_sha256};
+
+fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, _> {
+    let mut aead_key: List<Byte> = List.with_capacity(32);
+    hkdf_sha256(
+        b"protocol-v1-salt",
+        shared.as_slice(),
+        b"aead key",
+        32,
+        &mut aead_key,
+    )?;
+    // ... 以类似方式派生 mac_key、nonce_iv ...
+    Ok(SessionKeys { aead: aead_key, /* ... */ })
+}
+```
+
+这就是 TLS 1.3“early secret”→“handshake secret”→“master secret”派生链的基本形态。
+
+### 确定性测试向量 {#deterministic-test-vectors}
+
+为了进行可复现的测试，可以直接提供钳位后的标量：
+
+```verum
+let alice_sk: X25519SecretKey = X25519.secret_key_from_bytes(&[
+    0x77, 0x07, 0x6d, 0x0a, 0x73, 0x18, 0xa5, 0x7d,
+    0x3c, 0x16, 0xc1, 0x72, 0x51, 0xb2, 0x66, 0x45,
+    0xdf, 0x4c, 0x2f, 0x87, 0xeb, 0xc0, 0x99, 0x2a,
+    0xb1, 0x77, 0xfb, 0xa5, 0x1d, 0xb9, 0x2c, 0x2a,
+]);
+// secret_key_from_bytes 会自动应用钳位
+```
+
+这是 RFC 7748 §6.1 中的 `alice` 标量；配合同一 RFC 中的 Bob 标量即可完成确定性往返测试。
+
+---
+
+## 算法细节（面向专业读者） {#algorithm-details-for-professionals}
+
+### 标量钳位（RFC 7748 §5） {#scalar-clamping-rfc-7748-5}
+
+X25519 要求标量满足：
+
+```
+scalar[0]  &= 248     // 清除最低 3 位
+scalar[31] &= 127     // 清除最高位
+scalar[31] |=  64     // 置位次高位
+```
+
+效果如下：
+
+1. 最高位固定 → 无论秘密标量如何，Montgomery 阶梯的迭代次数恒定。这对恒定时间执行至关重要。
+2. 清除最低 3 位确保标量是余因子（8）的倍数 → 消除来自小阶扭转（twist）分量的任何贡献。
+3. 置位第 254 位确保标量 `≥ 2^254` → 封堵针对弱标量的一类攻击。
+
+我们的 `secret_key_from_bytes` 和 `generate_secret_key` 会自动应用此钳位。调用方永远不会接触到未钳位的标量。
+
+### Montgomery 阶梯（RFC 7748 §5） {#montgomery-ladder-rfc-7748-5}
+
+Montgomery 曲线上的标量乘法 `k * P` 使用 **Montgomery 阶梯**：
+
+```python
+for each bit of k from msb to lsb:
+    if bit == 0:  (X_1, X_2) = (ladder_double(X_1), ladder_add(X_1, X_2, base))
+    else:         (X_1, X_2) = (ladder_add(X_1, X_2, base), ladder_double(X_2))
+```
+
+在实践中，实现通过**条件交换**（`cswap`）将两个分支统一为单一的恒定时间代码路径。这正是 Curve25519 以“易于安全实现”而著称的原因。
+
+X25519 API 调用 `verum.x25519.scalar_mult`。公钥派生与 ECDH 需要内建原语注册表中存在该操作的实现。
+
+### 基点 {#base-point}
+
+RFC 7748 基点为 `u = 9`。计算 `public_key(sk)` 会在基点上运行 Montgomery 阶梯：
+
+```
+public = X25519_scalar_mult(sk, BASE_POINT)
+       = sk * G on Curve25519   # 采用 Montgomery 表示
+```
+
+`BASE_POINT` 以 `[Byte; 32]`（9 的小端序表示）公开导出，供需要显式计算 `sk * G` 的场景（例如批量验证多个公钥）使用。
+
+### 全零输出拒绝 {#all-zero-output-rejection}
+
+当对端发送“低阶点”（Curve25519 上 12 个小阶点之一）时，共享秘密 `sk * peer_pk` 将成为**全零点**。这可能由于以下原因发生：
+
+- **意外情况** — 有缺陷的实现生成了垃圾密钥。
+- **恶意攻击** — 在针对 TLS 握手的特定攻击场景中，`全零共享秘密`使攻击者能够强行将会话密钥固定为已知值。
+
+RFC 8446 §7.4.2 与 RFC 7748 §6.1 均强制要求拒绝全零共享秘密。Verum 的 `diffie_hellman` 会自动执行此检查并返回 `Err(X25519Error.AllZeroOutput)`。调用方应将该错误视为致命的握手失败。
+
+### 大小与转换 {#sizes-and-conversions}
+
+在线路传输上，这三种类型均为 `[Byte; 32]`：
+
+- **私钥（Secret key）**：钳位后的标量，小端序字节。切勿泄露。
+- **公钥（Public key）**：`sk * G` 的 u 坐标（Montgomery-X）。可明文发送。
+- **共享秘密（Shared secret）**：`sk * peer_pk` 的 u 坐标。使用前须经由 HKDF 处理。
+
+### 贡献性（Contributory）— 为什么 `AllZeroOutput` 很重要 {#contributory-property-why-allzerooutput-matters}
+
+RFC 7748 规定 `X25519(k, u)` **就是** `k * u` 的 u 坐标，但并未规定对于“退化”的 `u` 值是否应予拒绝。该 RFC 将这一选择称为“贡献性（contributory）”与“非贡献性（non-contributory）”：
+
+- **贡献性**（TLS 1.3 / QUIC 的做法）：拒绝全零输出。要求双方都对最终秘密做出非平凡贡献。
+- **非贡献性**（Signal 的做法）：接受全零输出并继续从中派生后续密钥。这允许单方参与者单方面决定共享秘密。
+
+我们默认采用贡献性行为，因为这正是 TLS 1.3 所需要的。如果你需要非贡献性行为（如 Signal、某些 X3DH 变体），请捕获 `AllZeroOutput` 后继续执行。
+
+---
+
+## 安全注意事项 {#security-considerations}
+
+`X25519.generate_secret_key()` 从操作系统填充定长数组。两个 X25519 私钥构造函数都会清除首字节的最低三位、清除末字节的最高位，并置位末字节的次高位。`X25519.diffie_hellman` 在标量乘法后检查全部 32 个字节，若结果为全零则返回 `X25519Error.AllZeroOutput`。
+
+### 你必须处理的事项 {#what-you-must-handle}
+
+- **私钥存储。** 钳位后的 32 字节标量与长期密钥同等敏感。请将其存放在安全密钥库中，并在释放（drop）时清零内存（`zeroise` 请参阅 [`util`](/zh/docs/stdlib/subtle)）。
+- **下游 KDF。** 切勿将原始 `X25519SharedSecret` 直接用作 AEAD 密钥。务必使用协议专用的盐值和 `info` 上下文通过 HKDF 进行派生（参阅 [`kdf`](/zh/docs/stdlib/security/kdf)）。
+- **重放防护。** 单纯的 ECDH 不能防重放，请配合 Nonce 或序列号使用。
+- **身份认证。** 临时-临时（ephemeral-ephemeral）ECDH 提供了完美前向保密，但**不提供**身份认证。如果你需要确认通信对端的身份，请结合签名（ML-DSA 或就绪后的 Ed25519）使用。
+
+### 低阶点攻击详解 {#low-order-point-attack-in-detail}
+
+如果对端发送：
+
+- 单位元点（`u = 0`），
+- 2 阶、4 阶或 8 阶挠点（torsion point）的坐标，或
+- [Curve25519](https://cr.yp.to/ecdh.html) 中列出的 9 个特定“小阶”u 坐标之一，
+
+那么无论你的私钥是什么，`sk * peer_pk` 始终等于单位元。这意味着所有参与者得到的共享秘密完全相同——攻击者确切知道它是什么。
+
+我们的 `diffie_hellman` 会计算结果、将其与全零模式比对，并返回 `AllZeroOutput` 从而安全地中止握手。
+
+### 未认证 DH — 缺失的另一半 {#unauthenticated-dh-the-missing-half}
+
+X25519 提供**机密性**（攻击者无法获知共享秘密），但**不提供身份认证**（攻击者可以通过中间人攻击冒充对端）。实际协议通常将 ECDH 与以下机制配对：
+
+- **证书签名的临时密钥**（带有 `CertificateVerify` 的 TLS 1.3）。
+- **预共享身份密钥**（Signal、Noise）。
+- **TOFU / 指纹校验**（SSH known-hosts）。
+
+单独的 `X25519` 原语只是完整认证栈中的一层。除非双方已经拥有经过认证的信道，否则切勿裸用。
+
+---
+
+## 测试向量 — RFC 7748 §6.1 {#test-vectors-rfc-7748-6-1}
+
+```
+alice_sk = 77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a
+alice_pk = 8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a
+
+bob_sk   = 5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb
+bob_pk   = de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f
+
+shared = 4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742
+```
+
+这些数值来自 RFC 7748，给出了标量乘法的预期结果。可用的钳位操作也可以单独进行测试。
+
+---
+
+## 文件布局 {#file-layout}
+
+| 文件 | 职责 |
+|---|---|
+| `core/security/ecc/ed25519.vr`   | Ed25519 签名 — 表面接口与内建原语分发 |
+| `core/security/ecc/p256.vr`      | NIST P-256 — 表面接口与内建原语分发 |
+| `core/security/ecc/x25519.vr`    | Curve25519 / X25519 — 表面接口与内建原语分发 |
+| `core/security/ecc/vrf.vr`       | 遵循 RFC 9381 的 ECVRF-EDWARDS25519-SHA512-TAI |
+| `core/security/ecc/bls12_381.vr` | BLS12-381 群运算 + 双线性配对 + IETF 签名 + 阈值签名 |
+
+## 相关模块 {#related-modules}
+
+- [`core.security.pq.ml_kem`](/zh/docs/stdlib/security/pq) — 与 X25519 配对实现后量子混合方案 `X25519MLKEM768`。
+- [`core.security.kdf.hkdf`](/zh/docs/stdlib/security/kdf) — 始终通过 HKDF 对共享秘密进行后处理。
+- [`core.subtle`](/zh/docs/stdlib/subtle) — 用于清除标量内存的 `zeroise`；如比较公钥可使用 `constant_time_eq`。
+- [`core.net.tls`](/zh/docs/stdlib/net/tls/) — 在 TLS 1.3 握手的 `key_share` 中使用 X25519。
+
+## 参考资料 {#references}
+
+- [RFC 7748 — Elliptic Curves for Security](https://datatracker.ietf.org/doc/html/rfc7748)
+- [RFC 8446 §4.2.8](https://datatracker.ietf.org/doc/html/rfc8446#section-4.2.8) — TLS 1.3 `key_share`
+- [RFC 9001](https://datatracker.ietf.org/doc/html/rfc9001) — QUIC
+- Bernstein, [Curve25519: new Diffie-Hellman speed records](https://cr.yp.to/ecdh/curve25519-20060209.pdf) (2006)
+- [The fiat-crypto project](https://github.com/mit-plv/fiat-crypto) — 关于合成经形式化验证的有限域算术的研究
+- [NIST SP 800-186](https://doi.org/10.6028/NIST.SP.800-186) — 基于离散对数的密码学建议
+
+---
+
+## ECVRF — 可验证随机函数（RFC 9381） {#ecvrf-verifiable-random-function-rfc-9381}
+
+VRF 是一种“可验证的”伪随机函数：私钥持有者为任意输入生成唯一输出以及一份正确性*证明*；任何拥有公钥的人都可以校验该证明。即使相对于公钥而言，其输出也具有不可伪造性与伪随机性。
+
+### VRF 的应用场景 {#where-vrfs-are-used}
+
+* **公平的领导者选举** — 通过对轮次种子计算 VRF 来选出出块提议者。领导权事后可验证，但无法提前预测。
+* 权益加权委员会中的**抽签（Sortition）**（Algorand、drand）。
+* **DNS 防枚举** — NSEC5 使用 VRF 隐藏区域记录的存在集合。
+* **抽奖 / VRF-NFT 分发** — 可证明公平的链上随机性。
+
+### 密码套件 {#ciphersuite}
+
+`ECVRF-EDWARDS25519-SHA512-TAI`（RFC 9381 §5.5）— Edwards25519 群 + SHA-512 哈希 + 试错递增（try-and-increment）哈希到曲线。在 v0.1 中固定为唯一支持的套件。
+
+### 线缆尺寸 {#wire-sizes}
+
+| 对象 | 大小 |
+|--------|------|
+| 私钥（= Ed25519 种子） | 32 B |
+| 公钥 | 32 B |
+| 证明 π（Γ‖c‖s = 32+16+32） | 80 B |
+| 输出 β（规范 Γ 编码的 SHA-512） | 64 B |
+
+### 与 Ed25519 复用密钥 {#key-reuse-with-ed25519}
+
+32 字节私钥**逐比特等同于** Ed25519 种子；32 字节公钥**逐比特等同于** Ed25519 公钥。域分离由每个内部哈希前附加的 ECVRF 套件标签（`0x03`）保证，因此单个账户密钥可同时服务于两种协议而不会发生跨协议伪造（RFC 9381 §3 认可此双重用途）。
+
+### API {#api-1}
+
+```verum
+mount core.security.ecc.vrf.{
+    Ecvrf, VrfSecretKey, VrfPublicKey, VrfProof, VrfOutput,
+    VrfProveResult, VrfError,
+};
+
+let sk = Ecvrf.generate_secret_key();
+let pk = Ecvrf.public_key(&sk);
+
+// 证明 — 确定性；相同的 (sk, alpha) → 相同的 (proof, β)。
+let alpha = b"synarc/proposer-election/v1/epoch=42/slot=137";
+let r = Ecvrf.prove(&sk, alpha);
+//  r.proof : VrfProof  (80 B)
+//  r.output: VrfOutput (64 B — 伪随机输出)
+
+// 验证 — 严格模式拒绝（s ≥ L、Γ 不在曲线上、低阶 pk）
+// 会以强类型 VrfError 暴露出来。
+let beta = Ecvrf.verify(&pk, alpha, &r.proof)?;
+assert_eq(beta, r.output);
+
+// 在 [0, modulus) 范围内均匀抽样数值 — 通过拒绝采样消除偏差。
+let leader_index: UInt64 = Ecvrf.output_to_int_below(&beta, validator_count);
+```
+
+### 确定性 {#determinism}
+
+与 Ed25519 签名类似，ECVRF 的 `prove` 也是**完全确定性的**。生成证明时不使用新的随机数。确定性 Nonce 通过 SHA-512 从 `sk` 和 `alpha` 派生而来（RFC 9381 §5.4.2.2）。
+
+### 参考资料 {#references-1}
+
+* [RFC 9381 — Verifiable Random Functions (VRFs)](https://www.rfc-editor.org/rfc/rfc9381.html)
+* IRTF CFRG 草案历史 — `draft-irtf-cfrg-vrf-15`（已定稿为无勘误的 RFC 9381）。
+
+---
+
+## BLS12-381 — 配对友好阈值签名 {#bls12-381-pairing-friendly-threshold-signatures}
+
+BLS12-381 是一种配对友好（pairing-friendly）的椭圆曲线，被需要短签名与阈值/聚合组合的现代协议广泛采用：Eth2 PoS、Drand、Filecoin、Zcash Sapling/Orchard、Algorand 紧凑证书以及 Chia。
+
+### 曲线摘要 {#curve-summary}
+
+* 素数域 `𝔽_p`，其中 `p ≈ 2²⁸¹`（约 128 位经典安全性）。
+* G1：`E(𝔽_p)` 的素数阶子群，阶 `r ≈ 2²⁵⁵`。压缩点：**48 B**。
+* G2：`E'(𝔽_p²)` 同阶 `r` 的素数阶子群。压缩点：**96 B**。
+* GT：`𝔽_p¹²` 中的 `r` 次单位根。配对目标群。**576 B**（`12 × 48 B`）。
+* 双线性配对 `e: G1 × G2 → GT`（optimal-Ate，约 64 位 Miller 循环）。
+
+### 两种密码套件 {#two-ciphersuites}
+
+```verum
+public type BlsCipherSuite is
+    | MinPk     // G1 公钥 (48 B)、G2 签名 (96 B) — Eth2 / Drand 默认
+    | MinSig;   // G2 公钥 (96 B)、G1 签名 (48 B) — Filecoin StorageMarket
+```
+
+IETF 草案对这两种套件均作了规范。`MinPk` 是阈值签名 + 多重签名验证者 BFT 共识的标准选择（几乎所有现代验证者集区块链均采用它）；`MinSig` 则适用于单个签名占主导地位的场景。
+
+在聚合操作中混用不同套件会在运行时引发 `BlsError.AggregateMismatch`——这一关键约束可以防止大多数生产环境中的 BLS 错误。
+
+### API 概览 {#api-surface}
+
+```verum
+mount core.security.ecc.bls12_381.{
+    BlsCipherSuite, G1Point, G2Point, GTElement, Scalar,
+    BlsSecretKey, BlsPublicKey, BlsSignature, BlsProofOfPossession,
+    BlsError,
+    pairing, multi_pairing,
+    aggregate_signatures, aggregate_public_keys,
+    aggregate_verify, fast_aggregate_verify,
+    threshold_combine, ThresholdId, ThresholdShare,
+};
+
+// 密钥生成。
+let sk = BlsSecretKey.generate();                       // CSPRNG
+let pk = sk.public_key(BlsCipherSuite.MinPk);
+
+// 签名 + 验证。
+let sig = sk.sign(BlsCipherSuite.MinPk, b"message");
+sig.verify(&pk, b"message")?;
+
+// 多重签名（所有人对同一消息 m 签名）。需先提供持有证明（PoP）。
+let pop  = sk.prove_possession(BlsCipherSuite.MinPk);
+pk.verify_possession(&pop)?;
+let agg_sig = aggregate_signatures(&[sig1, sig2, sig3])?;
+let agg_pk  = aggregate_public_keys(&[pk1, pk2, pk3])?;
+fast_aggregate_verify(&[pk1, pk2, pk3], b"message", &agg_sig)?;
+
+// 聚合验证（每个签名者拥有各自不同的消息）。
+aggregate_verify(&public_keys, &messages, &agg_sig)?;
+```
+
+### 阈值签名（t-of-n Shamir） {#threshold-t-of-n-shamir}
+
+```verum
+let share_sig = ThresholdShare.sign(
+    &my_share_scalar,
+    BlsCipherSuite.MinPk,
+    ThresholdId { value: 7 },
+    b"epoch-boundary-block-hash",
+);
+
+// 将 ≥ t 个分片组合为群公钥下的完整签名。
+// 在 𝔽_r 上对不同分片 ID 执行拉格朗日插值。
+let group_sig = threshold_combine(&shares, threshold)?;
+```
+
+### 哈希到曲线 {#hash-to-curve}
+
+`G1Point.hash_to_curve(msg, dst)` 和 `G2Point.hash_to_curve(msg, dst)` 实现了 RFC 9380 §8.8.{1,2}：SSWU + XMD:SHA-256。DST 标签依据 IETF 草案 §4.2.3 由 `BlsCipherSuite.dst()` 固定。
+
+### 后端 {#backend}
+
+BLS API 声明了群算术与双线性配对操作。公钥派生、签名和验证需要这些操作的具体实现。标量构造函数与采样器可独立执行。
+
+### 参考资料 {#references-2}
+
+* [draft-irtf-cfrg-bls-signature-05](https://datatracker.ietf.org/doc/draft-irtf-cfrg-bls-signature/) — IETF BLS 签名规范
+* [draft-irtf-cfrg-pairing-friendly-curves-11](https://datatracker.ietf.org/doc/draft-irtf-cfrg-pairing-friendly-curves/) — BLS12-381 参数规范
+* [RFC 9380](https://www.rfc-editor.org/rfc/rfc9380.html) — 椭圆曲线哈希映射
+* Bowe, "[BLS12-381: New zk-SNARK Elliptic Curve Construction](https://electriccoin.co/blog/new-snark-curve/)" (2017)
+* Boneh, Drijvers, Neven, "[Compact Multi-Signatures for Smaller Blockchains](https://eprint.iacr.org/2018/483)" (2018) — 抗流氓密钥（anti-rogue-key）技巧

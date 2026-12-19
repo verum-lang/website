@@ -1,0 +1,392 @@
+---
+sidebar_position: 1
+title: 渐进式验证
+description: "Verum 文档：渐进式验证。"
+locale: "zh"
+canonicalId: "verification/gradual-verification"
+canonicalSha256: "3402cb550ed4a3d6"
+slug: "/zh/docs/verification/gradual-verification"
+---
+
+# 渐进式验证 {#gradual-verification}
+
+> 单一程序可横跨整个验证光谱——原型阶段使用运行时检查，
+> 普通代码使用静态分析，关键不变量使用形式化证明，
+> 内核级代码使用经交叉验证的认证证明。
+
+Verum 中的验证是**面向语义而非绑定特定后端的**。你选择自己希望证明多少内容（*意图*）；
+编译器选择所使用的技术（*实现*）。这使得自研求解器可以持续演进而不必修改用户代码，
+同时也让单一项目能够按文件粒度混合使用多种策略。
+
+## 双层架构 {#two-layer-architecture}
+
+Verum 中的验证意图会经过**两个截然不同的层级**。
+理解这两层，决定着你写出的标注究竟是“碰巧能通过编译”，还是能将证明义务准确路由到你期望的目标。
+
+### 第一层——编译期梯度（`VerificationLevel`） {#layer-1-compile-time-gradient-verificationlevel}
+
+这是一个粗粒度的三路开关 `Runtime | Static | Proof`，用于驱动*流水线*决策：
+是否调用 SMT 层、是否发射运行时断言检查、是否生成证明证书。
+该类型定义在 `verum_verification::level` 中。
+
+### 第二层——运行策略（`VerifyStrategy`） {#layer-2-operational-strategy-verifystrategy}
+
+这是一个面向单个义务的七路策略
+`Runtime | Static | Formal | Fast | Thorough | Certified | Synthesize`，
+用于驱动*求解器*决策：选择哪个后端、超时多激进、是否并发竞速多个求解器组合、
+是否要求交叉验证、是否将目标视为程序合成问题。该类型定义在
+`verum_smt::verify_strategy` 中；调度逻辑位于
+`BackendSwitcher::solve_with_strategy`。
+
+你编写的每一个 `@verify(strategy)` 属性都会被投影到*这两个*层级上——
+粗粒度梯度控制流水线，细粒度策略控制求解器。
+
+## 十三种策略 {#the-thirteen-strategies}
+
+语法产生式 `verify_strategy`（参见
+[语法参考 — 函数](../reference/grammar-ebnf.md#2-5-functions)）
+目前恰好接受以下**十三种**关键字。每一种都具有**截然不同**的运行行为
+（不存在别名——依据验证接口规范，`proof` 与 `reliable` 不再被折叠为 `formal` 和 `thorough`）。
+基线版本提供了九种策略；后续修订版增加了三种*一致性（coherence）*策略，
+再后续的修订版又增加了一种*复杂度类型化（complexity-typed）*策略：
+
+| 策略 | ν-序数 | 梯度 | 执行内容 | 适用场景 |
+|---------------------|:--------------:|----------|--------------|-------------|
+| `runtime`           | 0              | Runtime  | 仅做运行时断言检查；不调用 SMT | 原型开发、开发构建 |
+| `static`            | 1              | Static   | 静态类型级验证；快速路径上不调用求解器 | 默认快速路径 |
+| `fast`              | 2              | Proof    | 能力路由器，0.3× 超时；unknown 不阻塞构建 | 迭代开发 |
+| `complexity_typed`  | < ω (n)        | Proof    | 有界算术验证（V_0 / V_1 / S^1_2 / V_NP / V_PH / IΔ_0）；多项式时间；CI 预算 ≤ 30 s | 密码学协议、实时系统、嵌入式 |
+| `formal`            | ω              | Proof    | 完整 SMT 验证，由能力路由器选择后端 | 推荐的生产默认选项 |
+| `proof`             | ω + 1          | Proof    | 用户提供的策略（tactic）块；内核重新检查。强于 SMT 且支持归纳法。 | 定理、基础引理 |
+| `thorough`          | ω · 2          | Proof    | 2× 超时的组合竞速（portfolio race）——最先成功者胜出；强制要求 `decreases` / `invariant` / `frame` | 高难度义务 |
+| `reliable`          | ω · 2 + 1      | Proof    | `thorough` + 两个求解器适配器必须均返回 UNSAT；任何分歧 → UNKNOWN | 关键代码、安全审计 |
+| `certified`         | ω · 2 + 2      | Proof    | `reliable` + 证书物化、内核重新检查、多格式导出 | 安全关键代码、外部审计、`.verum-cert` 导出 |
+| `coherent_static`   | ω · 2 + 3      | Proof    | α 证书 + 符号 ε 断言；复杂度为 `|P|·|φ|` 的多项式级；CI ≤ 60 s | 弱一致性；生产回退方案 |
+| `coherent_runtime`  | ω · 2 + 4      | Hybrid   | α 证书 + 运行时 ε 监控器；轨迹有界；CI ≤ 5 min | 混合一致性；运行时监控 |
+| `coherent`          | ω · 2 + 5      | Proof    | 经由 108.T 桥的 α/ε 双向检查；单指数级；CI ≤ 30 min | 需要完整操作一致性的安全关键代码 |
+| `synthesize`        | ≤ ω · 3 + 1    | Proof    | 将目标视为合成问题；能力路由器调度至支持合成的适配器（当前基于 SyGuS） | 程序合成、空洞填充、不变量生成 |
+
+**严格单调性。** ν-序数经过固定设计，使该阶梯保持严格单调：
+
+```text
+ν-rank:   0 < 1 < 2 < n<ω < ω < ω+1 < ω·2 < ω·2+1 < ω·2+2 < ω·2+3 < ω·2+4 < ω·2+5 < ω·3+1
+strategy: runtime < static < fast < complexity_typed < formal < proof < thorough <
+          reliable < certified < coherent_static < coherent_runtime < coherent < synthesize
+```
+
+**一致性三元组。** `coherent_*` 家族实现了定理
+18.T1（操作一致性）：对于带有性质 `φ` 的程序 `P`，
+严格的 `coherent` 策略会同时验证静态 α 证书**以及**针对对偶 `T_108(φ)` 的运行时 ε 监控器，
+当且仅当任一侧失败或两者不一致时拒绝判定结果。
+多项式级与轨迹有界变体提供了实用的回退方案。完整语义参见 VFE foundational-extensions.md §6。
+
+**`complexity_typed` 策略。** 将目标路由至有界算术层
+（依据 `core.math.frameworks.bounded_arithmetic` 中的 V_0 / V_1 / S^1_2 / V_NP / V_PH / IΔ_0）。
+依据系统所处的复杂度类，验证为*多项式时间*，且 weak-AFN-T 结论（定理 137.T）保证
+在该弱层内部无法实现任何 L_Abs——有界算术验证严格弱于全算术验证，
+但具有可控的性能预算。
+
+Diakrisis ν-不变量存在于可数序数层级；
+Verum 的 `verum_smt::verify_strategy::NuOrdinal` 枚举精确编码了这十三个层级，
+使 CI 检查能够断言每个策略具有互异的序阶。
+关于定理级坐标使用的完整康托范式（Cantor-normal-form）编码，请参阅
+[MSFS 坐标页面](msfs-coord.md#2-the-ordinal-type)。
+
+**`synthesize` 的正交性。** `synthesize` 与线性阶梯呈*模态正交*：
+它返回一个 `(GoalShape, WitnessShape)` 偶对而非 Bool 判定结果，
+因此它的 ν 是一个**上界**，而不是固定值。
+一次成功的合成会坍缩到见证策略的 ν（依据 MSFS 定理 4.4）。
+
+`formal` 是当前推荐的默认策略，也是在未传入 `--mode` 时
+`verum verify` 所选择的策略；不带参数的 `@verify` 行为相同。
+
+`formal` 是当前推荐的默认策略，也是在未传入 `--mode` 时
+`verum verify` 所选择的策略；不带参数的 `@verify` 行为相同。
+
+### 调度发生的位置 {#where-the-dispatch-lives}
+
+当编译器在函数上看到 `@verify(thorough)` 时，调用链为：
+
+1. `verum_verification::level::VerificationLevel::from_annotation("thorough") → Proof`
+2. `verum_smt::verify_strategy::VerifyStrategy::from_attribute_value("thorough") → Thorough`
+3. `verum_smt::backend_switcher::BackendSwitcher::solve_with_strategy(&obligations, &Thorough)`
+   会临时将 `self.current = BackendChoice::Portfolio`，并行运行所有具备能力的后端，
+   采用最先返回的结果，然后恢复调用方的后端设置。
+
+`certified` 还会额外经过 `solve_cross_validate`，该方法会运行两种正交的验证技术，
+若二者结果不一致则直接报出硬构建错误——任一流水线中的求解器缺陷或编码不匹配都会在该门禁处被捕获，
+而不会被静默混入已接纳的定理中。
+
+### 项目级映射 {#project-level-mapping}
+
+关于对应的项目级配置以及按模块覆盖设置，请参阅下方的 `[verify]` / `[verify.modules."..."]` 模式。
+
+## 请求特定策略 {#requesting-a-strategy}
+
+```verum
+@verify(runtime)    fn prototype()  { ... }
+@verify(proof)      fn critical()   { ... }
+@verify(cubical)    fn path_proof() { ... }
+@verify(dependent)  fn sigma_proof(){ ... }
+```
+
+对应的 CLI 调用方式：
+
+```bash
+verum verify --mode runtime      # 仅运行时断言
+verum verify --mode proof        # 完整 SMT（默认）
+verum verify --mode compare      # 运行时与证明并排对比
+verum verify --mode cubical      # 聚焦立方策略（cubical-tactic）的证明
+verum verify --mode dependent    # 聚焦依赖类型的证明
+```
+
+在项目级别，可在 `verum.toml` 的 `[verify]` 节中设置默认值和按模块覆盖：
+
+```toml
+[verify]
+default_strategy  = "formal"
+solver_timeout_ms = 10000
+enable_telemetry  = true        # 写入 .verum/state/smt-stats.json
+persist_stats     = true
+
+[verify.modules."crypto.signing"]
+strategy          = "certified"
+solver_timeout_ms = 60000
+```
+
+策略专属的超时倍率同样适用：`fast 0.3×`、`thorough 2×`、`certified 3×`、`synthesize 5×`。
+
+## 每种策略的实际行为 {#what-each-strategy-actually-does}
+
+### `runtime` {#runtime}
+
+精化约束会转换为 `assert` 调用。`ensures` 子句会转换为返回后检查。
+失败会触发当前任务 panic。适用于快速迭代。
+
+### `static` {#static}
+
+- **数据流分析**：根据控制流收窄类型。`if x > 0 { ... }` 会在分支内部加强 `x` 的约束。
+- **CBGR（基于能力与代际的引用）**：代际检查消除、逃逸分析、引用层级提升（详见
+  **[CBGR 内部机制](/zh/docs/architecture/cbgr-internals#compile-time-analysis-suite)**）。
+- **精化类型检查**：通过子类型规则检查谓词；快速路径上不调用求解器。
+
+### `formal` / `proof` {#formal-proof}
+
+当精化类型或契约无法通过语法消解时，编译器会将其翻译为 SMT-LIB，
+并通过**能力路由器**分发（参见 **[SMT 路由](/zh/docs/verification/smt-routing)**）。
+路由器会根据义务涉及的理论组合挑选合适的适配器。
+
+结果会以 SMT-LIB 指纹为键进行缓存——在函数或其依赖发生变化之前，证明始终保持有效。
+编译时间与*新增*义务的数量呈线性关系。
+
+### `fast` {#fast}
+
+与 `formal` 类似，但求解器超时时间缩减为基础值的 30%，并跳过非平凡策略（组合竞速、证明提取）。
+需要超过几百毫秒的目标会返回为 "unknown"，而不会阻塞构建。
+
+### `thorough` / `reliable` {#thorough-reliable}
+
+并行竞速所有可用策略——直接 SMT、带量词提示的 SMT、证明搜索、同余闭包——并采纳最先成功的结果。
+超时时间为基础值的 2×。
+
+### `certified` {#certified}
+
+运行 `thorough` *并且*使用正交验证技术对结果进行交叉验证。
+两条流水线之间出现任何分歧都会导致硬构建错误。
+所得证明会作为证书嵌入 VBC（Verum 字节码）归档中，并可导出为 Coq、Lean、Dedukti 或 Metamath 格式。
+对于需要接受外部审计的代码，请使用此策略。
+
+### `synthesize` {#synthesize}
+
+将目标视为*合成问题*：给定一份规约，生成满足该规约的项（函数体、见证或策略）。
+适用于填充证明义务，或依据契约生成代码桩。
+
+## 证明义务 {#proof-obligations}
+
+当编译器无法在语法层面消解某项义务时，会生成如下形式的义务：
+
+```
+obligation binary_search/postcond at src/search.vr:25:5
+  context:
+    xs: List<Int>
+    key: Int
+    result: Maybe<Int>
+  goal:
+    result is Some(i) => xs[i] == key
+```
+
+该义务随后通过能力路由器分发，并根据所选策略送往单一适配器、组合竞速执行器或策略求值器。
+
+## 遥测与统计 {#telemetry-and-stats}
+
+遥测功能默认开启，可通过 `[verify] enable_telemetry` 关闭。在一次触发过任何验证的构建之后：
+
+```bash
+$ verum smt-stats
+  Strategy                      Goals   Median (ms)   p95     Hit rate
+  formal                        14221   34           210     92.4 %
+  thorough                         68  2840         9210      —
+  certified                         4  7500        16400     100 %
+```
+
+```bash
+$ verum smt-stats --json        # 机器可读输出
+$ verum smt-stats --reset       # 打印后清空统计
+```
+
+当 `[verify] persist_stats = true`（默认值）时，统计数据会持久化保存在 `.verum/state/smt-stats.json` 中。
+
+## 框架公理——让可信边界显式可见 {#framework-axioms-making-trusted-boundaries-visible}
+
+并非每条定理都能——或者应该——从第一性原理重新证明。
+有些结论源自数学的其他领域：Lurie 的高阶意象理论、Schreiber 的微分凝聚（Differential Cohesion）、
+Connes 的重构定理、Petz 对单调量子度量的分类、Arnold–Mather 突变范式、
+Baez–Dolan 三重范畴一致性等等。Verum 允许你将这些结论*假定*为公理，
+同时保持边界绝对显式。
+
+### 声明框架公理 {#declaring-a-framework-axiom}
+
+```verum
+@framework(lurie_htt, "HTT 6.2.2.7")
+axiom sheafification_is_topos(c: Int) -> Bool
+    ensures c >= 0;
+
+@framework(connes_reconstruction, "Connes 2008 axiom (vii)")
+axiom first_order_condition(m: Int) -> Bool
+    ensures m >= 0;
+```
+
+`@framework(identifier, "citation-string")` 是一个带类型的属性。
+`identifier` 是简短的机器可读框架名称（按约定与 `core/math/frameworks/<name>.vr` 下的文件对应）；
+`citation` 是自由格式、人类可读的引用说明，指向所假定的具体结论。
+
+### 枚举可信边界 {#enumerating-the-trusted-boundary}
+
+在接收一个证明语料库之前，每位外部审阅者都希望看到它所依赖的精确可信结论集合。Verum 可按需输出该集合：
+
+```bash
+$ verum audit --framework-axioms
+
+Framework-axiom trusted boundary
+────────────────────────────────────────
+  Parsed 42 .vr file(s), skipped 0 unparseable file(s).
+  Found 12 marker(s) across 4 framework(s):
+
+  ▸ connes_reconstruction (1 marker)
+    · axiom first_order_condition  —  Connes 2008 axiom (vii)  (src/physics.vr)
+  ▸ lurie_htt (5 markers)
+    · axiom sheafification_is_topos  —  HTT 6.2.2.7      (src/category.vr)
+    · axiom presentable_localization —  HTT 5.5.4.15     (src/category.vr)
+    …
+  ▸ petz_classification (2 markers)
+    …
+  ▸ schreiber_dcct (4 markers)
+    …
+```
+
+格式错误的 `@framework(...)` 属性（参数形态不对）会使该命令以非零状态码退出，
+从而使 CI 可以针对“无隐藏公理”设卡门禁。
+
+### 分层定理标签 {#stratified-theorem-tags}
+
+对于需要区分严格、框架条件性与分层定理的语料库
+（Unitary Holonomic Monism 形式化语料库即为其典范），
+约定是在 `@framework` 所在行标明每条公理的理由，并使用
+`verum audit --framework-axioms` 的输出作为规范审计追踪——
+每条定理的可信基只需一次简单的文件 grep 即可查明。
+
+## 可信内核——`verum_kernel` {#the-trusted-kernel-verumkernel}
+
+上述所有证明基础设施（`verum_types` 中的繁饰、`verum_verification` 中的策略、
+`verum_smt` 中的 SMT 调度、立方 NbE、框架公理注册表）都会在一个**显式类型演算**中生成证明项。
+一个独立的 crate——`verum_kernel`，严格控制在单名审阅者 / 单次会话即可完成审计的规模预算之内——
+是**唯一的可信检查器**。如果内核接受某个项，该定理即被视为已证明；
+如果内核拒绝某个项，任何下游 Pass 都无法挽救它。
+
+内核暴露三个入口点：
+
+| 入口点 | 职责 |
+|---------------------|------|
+| `infer`             | 给定一个 `CoreTerm` 和公理注册表，返回该项的推导类型或一个带类型的 `KernelError`。 |
+| `verify_full`       | 给定一个 `CoreTerm` 和一个*期望*类型，确认 `infer` 的结果与期望类型一致。 |
+| `replay_smt_cert`   | 从 `SmtCertificate` 重新推导出可检查的证明项；若无法回放证书，则遵循故障关闭（fail-closed）原则报错。 |
+
+每个入口点都将类型上下文和公理注册表作为只读输入。
+
+这一边界带来两项直接推论：
+
+1. **SMT 位于 TCB（可信计算基）之外。** 每个求解器适配器都产出 `SmtCertificate`；
+   内核通过 `replay_smt_cert` 从证书重新推导出可检查的证明项。
+   若某个求解器因缺陷而输出虚假“证明”，它会在回放阶段失败——
+   不可能混入已接纳的定理中。
+
+2. **策略（tactic）位于 TCB 之外。** 每条策略——包括全部 22 个内置策略——
+   都会生成一个 `CoreTerm`，并交由内核重新检查。存在缺陷的策略可能会拒绝构造项，
+   或构造出非良类型的项，但它绝无可能欺骗内核。
+
+因此，在内核到位之后，显式可信计算基恰好仅为：
+
+- 宿主编译器及其链接依赖（不可避免），
+- `verum_kernel::{check, infer, verify_full}` 检查循环及其子例程（`substitute`、`structural_eq`、宇宙规则），以及
+- 通过 `AxiomRegistry::register` 注册的公理（每条都携带其 `FrameworkId` 归属）。
+
+所有其他子系统——繁饰器、22 个策略、SMT 后端、立方 NbE 求值器、导出器——
+都可能存在缺陷，但这些缺陷只会表现为“繁饰器拒绝了合法程序”或“SMT 证书回放失败”，
+绝不会表现为“错误定理被接受”。
+
+## 沿阶梯向上迁移 {#moving-up-the-ladder}
+
+不存在一刀切的切换日——各个函数可以独立升级：
+
+1. 先在 `@verify(runtime)` 下编写代码。
+2. 标注不变量；编译器会报告它在 `@verify(static)` 下证明了什么。
+3. 为你关心的不变量补全 `ensures` / 精化类型，并添加 `@verify(formal)`。
+4. 对于较难证明的不变量，升级至 `@verify(thorough)`。
+5. 对于最关键的 0.01% 代码，使用 `@verify(certified)` 并审阅导出的证明。
+
+## `core.verify` 标准库接口 {#the-core-verify-stdlib-surface}
+
+需要在自身内部推演验证姿态的库代码，可以使用暴露在 `core.verify` 下的
+用户侧镜像类型（对应内部策略类型）：
+
+| 模块 | 接口 |
+|-----------------------------|-------------------------------------------------------------------------------------------|
+| `core.verify.level`         | [`VerificationLevel` 策略](../stdlib/verify.md#verification-levels) + `parse_level` / `to_annotation` / `requires_smt` / `allows_runtime_fallback` |
+| `core.verify.attempt`       | `ProofAttempt { Proven \| Failed(Text) \| Unattempted }` + `VerificationOutcome { ElideCheck \| EmitRuntimeCheck \| FallbackWithWarning(Text) \| HardFail(Text) }` + `evaluate_attempt` 策略分发 |
+| `core.verify.certificate`   | `CertificateSummary`（`verum_kernel::SmtCertificate` 信封字段的只读视图）+ `validate_schema` + `get_metadata` |
+
+希望获得与编译器所强制相同的“证明或回退”语义的调用方，可调用
+`evaluate_attempt(level, attempt) -> outcome`。结果映射表如下：
+
+| 层级 | `Proven` | `Failed(r)` | `Unattempted` |
+|---------|-------------|----------------------------|------------------------------|
+| Runtime | `EmitRuntimeCheck` | `EmitRuntimeCheck`  | `EmitRuntimeCheck`           |
+| Static  | `ElideCheck`       | `FallbackWithWarning(r)` | `FallbackWithWarning(…)` |
+| 所有其他策略（包括 `Fast` 与一致性模式） | `ElideCheck` | `HardFail(r)` | `HardFail(…)` |
+
+源码 API 与编译器对每种策略都采用此策略。
+仅当层级为 `Runtime` 或 `Static` 时，`allows_runtime_fallback` 才为 true；
+仅凭序数等级本身并不决定是否允许回退。`Failed(r)` 会保留失败原因，
+而 `Unattempted` 会生成缺失尝试诊断。
+调用 `evaluate_attempt` 仅将传入的结果映射为处理结果；
+它不会运行求解器，也不会建立证明。
+
+真实证书的构造仍保留在内核侧；`CertificateSummary` 是只读检视视图，
+因此用户代码无法伪造轨迹字节。信封携带一个 `schema_version` 字段和一个自由格式的
+`metadata` 键值列表以提供诊断上下文；`validate_schema` 会拒绝任何版本高于内核当前
+`CERTIFICATE_SCHEMA_VERSION` 的证书。
+
+## 另请参阅 {#see-also}
+
+- **[精化反射](/zh/docs/verification/refinement-reflection)**
+  ——让反射谓词对求解器可用。
+- **[SMT 路由](/zh/docs/verification/smt-routing)**——能力路由器如何在可用 SMT 后端之间进行选择。
+- **[契约](/zh/docs/verification/contracts)**——`requires`、`ensures`、`invariant`。
+- **[证明](/zh/docs/verification/proofs)**——策略（tactic）DSL。
+- **[立方与 HoTT](/zh/docs/verification/cubical-hott)**——高阶等式推理。
+- **[参考 → verum.toml](/zh/docs/reference/verum-toml#verify-formal-verification)**
+  ——完整的 `[verify]` 模式。
+- **[架构 → 验证流水线](/zh/docs/architecture/verification-pipeline)**
+  ——求解器侧内部实现。
+- **[架构 → 可信内核](/zh/docs/architecture/verification-pipeline#trusted-kernel)**
+  ——具名检查路径与可移植检查路径、各自的信任边界以及当前的覆盖限制。

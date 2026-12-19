@@ -1,0 +1,820 @@
+---
+sidebar_position: 5
+title: CLI コマンド
+description: "Verum ドキュメント: CLI コマンド。"
+locale: "ja"
+canonicalId: "reference/cli-commands"
+canonicalSha256: "fd9315e14a9863d7"
+slug: "/ja/docs/reference/cli-commands"
+---
+
+# CLI コマンド {#cli-commands}
+
+`verum` コマンドの完全なリファレンスです。使い方を重視した概要については、**[ツール → CLI](/ja/docs/tooling/cli)** を参照してください。
+
+## プロジェクト {#project}
+
+### `verum new <name>` {#verum-new}
+
+新しいプロジェクトを作成します。
+
+### `verum init [path]` {#verum-init-path}
+
+既存のディレクトリを初期化します。
+
+### `verum deps add <name>` {#verum-deps-add}
+
+依存関係を追加します。フラグ:
+- `--version <version>` — バージョンを固定します。
+- `--dev` — 開発時のみの依存関係として追加します。
+- `--build` — ビルド時のみの依存関係として追加します。
+
+### `verum deps remove <name>` {#verum-deps-remove}
+
+依存関係を削除します。
+
+フラグ: `--dev`、`--build` — dev / build セクションから削除します。
+
+### `verum deps update [<package>]` {#verum-deps-update}
+
+依存関係を更新します（すべて、または指定した 1 つ）。
+
+### `verum deps list` {#verum-deps-list}
+
+フラグ:
+- `--tree` — ツリー形式で表示します。
+
+## ビルドと実行 {#build-run}
+
+### `verum build` {#verum-build}
+
+プロジェクトをコンパイルします。
+
+フラグ:
+- `--release` — リリースプロファイルでビルドします。
+- `--target <triple>` — クロスコンパイルを行います。
+- `--features <list>` — 機能フラグを有効化します。
+- `--all-features`、`--no-default-features`。
+- `-j <N>` / `--jobs <N>` — 並列ジョブ数を指定します。
+- `--timings` — フェーズごとの所要時間レポートを出力します。
+- `--verify <strategy>` — 検証戦略を上書きします
+  （`runtime | static | formal | fast | thorough | certified | synthesize`）。
+- `--smt-stats` — コンパイル後に SMT ルーティングのテレメトリを出力します。
+- `--lto <thin|full>`、`--static-link`、`--strip`、`--strip-debug`。
+- `--emit-asm`、`--emit-llvm`、`--emit-bc`、`--emit-types`、`--emit-vbc`。
+- `--keep-temps` — 中間生成物を保持します。
+- `--deny-warnings`、`--strict-intrinsics`。
+- `-D <lint>`、`-W <lint>`、`-A <lint>`、`-F <lint>`。
+
+### `verum run [FILE]` {#verum-run-file}
+
+プロジェクトまたは単一の `.vr` ファイルを実行します。
+
+フラグ:
+- `--interp` — インタープリタで実行します（デフォルト）。
+- `--aot` — LLVM AOT で実行します（`--interp` と排他的です）。
+- `--release`。
+- `--timings`。
+- `--stdin-filepath PATH` — 標準入力（`-`）から読み込んだコードを、ファイルに書き出すことなくこのプロジェクトファイルとして解決します（プロジェクト内のインポートも含みます）。
+- `--stdin-mode source|script` — その標準入力エントリに対する構文解析ポリシーを指定します。`source` はモジュール宣言とスクリプトヘッダーを保持します。`script` はトップレベルの裸の文も許可します。`--stdin-filepath` が必須です。省略した場合、CLI の標準入力スクリプト用デフォルト動作が維持されます。インポートされたファイルは、それぞれのソースで宣言されたモードを保持します。
+- `--` より後の引数はプログラムにそのまま渡されます。
+- `--runtime-report FILE` — 有界の CBGR（ケイパビリティ付き世代参照）エラーと VBC（Verum バイトコード）メソッドディスパッチ計測結果を書き出します。`--interp` とソースファイル、標準入力（`-`）、または式（`-e`）の指定が必須であり、プロジェクト実行では使用できません。出力先は新規ファイルでなければならず、既存ファイルやシンボリックリンクは拒否されます。
+- `--runtime-run-id ID` — `--runtime-report` 用の任意の実行識別子です。省略時は UUID が生成されます。1〜128 文字の ASCII 英数字、`-`、`_`、`.` を指定できます。
+
+ランタイムレポートは、提出されたソースバイト列と CLI が準備したソースを別個に識別します。`-e` の場合、提出されたソースは生成された `print` 文になります。コンパイラが拒否した場合は観測結果が得られず、プロセスを強制終了すると不完全なレポートが残ることがあります。コンシューマは利用前にスキーマ、実行識別子、ソースハッシュを確認する必要があります。キャプチャ制限およびソースナビゲーションについては、[Studio のランタイム観測](../tooling/studio.md#inspect-runtime-diagnostics)を参照してください。ランタイム観測は、未実行パスのメモリ安全性を確立するものではありません。
+
+### `verum check [PATH]` {#verum-check-path}
+
+型チェックのみを実行します。
+
+フラグ:
+- `--workspace` — すべてのワークスペースメンバーをチェックします。
+- `--parse-only` — 構文チェックの直後に明示的に終了します。
+- `--script` — 選択したエントリファイルでトップレベル文を許可します。プロジェクトや `--workspace` とは併用できません。
+
+通常のチェックでは型解析が実行されます。`@skip`、`@test: parser`、`@expect` といったテストランナー用コメントはコンパイラのチェック動作を変更しません。
+
+### `verum test` {#verum-test}
+
+`tests/` 内の `@test`、`@property`、`@test_case` 関数を検出して実行します。実行ティアは `--interp` / `--aot` で制御されます（デフォルトは AOT ですが、プロパティテストは設定にかかわらず常にインタープリタ経由で実行されます — 詳細は **[ツール → プロパティテスト](/ja/docs/tooling/property-testing)** を参照してください）。
+
+フィルタリング:
+- `--filter <STR>` — テスト名の部分文字列一致で絞り込みます。
+- `--exact` — 部分文字列ではなく完全一致を要求します。
+- `--skip <PATTERN>` — テスト名に `PATTERN` を含むテストを除外します（複数回指定可能）。
+- `--include-ignored` — `@ignore` 指定されたテストを含め、すべて実行します。
+- `--ignored` — `@ignore` 指定されたテストのみを実行します。
+- `--list` — 検出されたテストを表示し、実行せずに終了します。
+
+ティア:
+- `--interp` — Tier 0 インタープリタ（インプロセス、高速な反復向け）。
+- `--aot` — テストごとに Tier 1 ネイティブバイナリを生成（デフォルト）。
+- `--tier interpret|aot` — 同上（ロング形式）。
+
+ランタイム:
+- `--release`。
+- `--nocapture` — stdout/stderr を抑制しません。
+- `--test-threads <N>` — 並列ワーカー数（`verum.toml` で `[test] parallel = true` が必要）。専用の rayon プールで処理されます。
+- `--coverage` — カバレッジ計測を有効にします（llvm-cov へのパススルー）。
+
+出力:
+- `--format pretty|terse|json|junit|tap|sarif`（デフォルト `pretty`）。`json` は NDJSON（テストごとに 1 イベントとサマリー）です。`junit`、`tap`、`sarif` はプリアンブルを抑制し、CI 取り込み用に単一のパース可能なドキュメントを出力します。
+
+### `verum bench` {#verum-bench}
+
+`@bench` 関数を検出し、時間予算駆動型サンプリング（Criterion 規約）を用いて関数ごとの実行時間を計測します。
+
+フィルタリング:
+- `--filter <STR>`。
+
+ティア:
+- `--interp` / `--aot` / `--tier interpret|aot` — デフォルトは AOT です。インタープリタはインプロセスで動作します（`fn main()` は不要）。AOT は `@bench` 関数ごとに 1 つのドライバーバイナリを合成します。
+
+サンプリング:
+- `--warm-up-time <SECS>`（デフォルト `3.0`）。
+- `--measurement-time <SECS>`（デフォルト `5.0`）。
+- `--min-samples <N>`（デフォルト `10`）。
+- `--max-samples <N>`（デフォルト `100`）。
+- `--sample-size <N>` — 固定の反復回数（時間予算を上書きします）。
+
+出力:
+- `--format table|json|csv|markdown`（デフォルト `table`）。報告される統計値は、中央値、平均、標準偏差、MAD、ブートストラップ 95 % 信頼区間、Tukey 1.5×IQR 外れ値数です。
+
+ベースライン:
+- `--save-baseline <NAME>` → `target/bench/<NAME>.json`。
+- `--baseline <NAME>` — 現在の実行結果と保存済みベースラインの差分を比較します。
+- `--noise-threshold <PCT>`（デフォルト `2.0`） — これ未満の割合の性能劣化をノイズとして分類します。
+
+### `verum fmt` {#verum-fmt}
+
+フラグ:
+- `--check` — 未フォーマットの場合にエラー終了します（CI モード）。
+- `--verbose`。
+
+### `verum lint` {#verum-lint}
+
+Verum の静的解析スイートです。`verum.toml` の `[lint]` ブロックで設定できます。完全なスキーマ（ルールごとの重大度、プロファイル、ファイルごとの上書き、アーキテクチャ階層化、命名規約、さらに Verum 固有の篩型 / ケイパビリティ / コンテキスト / CBGR ティア / 検証ポリシーブロック）については、**[リファレンス → Lint 設定](/ja/docs/reference/lint-configuration)** を参照してください。
+
+フラグ（既存の `--fix` / `--deny-warnings` を拡張）:
+
+- `--fix` — 利用可能な自動修正を適用します。`[lint.policy].auto_fix`（デフォルトは `safe-only`）に従います。
+- `--deny-warnings` — すべての警告をエラー扱いにします（CI ゲート）。
+- `--profile <NAME>` — `[lint.profiles.<NAME>]` を適用します。環境変数 `VERUM_LINT_PROFILE` でも選択できます。
+- `--explain <RULE>` — ルールのドキュメント、違反例、推奨される修正方法を出力します。
+- `--list-rules` — 既知のすべてのルールとそのカテゴリ、デフォルトの重大度を一覧表示します。
+- `--validate-config` — 設定ローダーのバリデータのみを実行し、0 または非 0 で終了します。pre-commit フックで使用します。
+- `--since <GIT_REF>` — 指定した ref（`HEAD~1`、`origin/main`、`abc123` など）以降に変更されたファイルのみを lint します。
+- `--severity <LEVEL>` — 指定レベル以上のみを報告します（`error | warn | info | hint`）。
+- `--format <FMT>` — `pretty`（デフォルト） | `json` | `sarif` | `github-actions` | `tap`。
+- `-D <RULE>` / `-W <RULE>` / `-A <RULE>` / `-F <RULE>` — 単一ルールの上書き（deny / warn / allow / forbid）。ビルド時フラグと同じ規約です。
+- `--watch` — ファイル変更時に再 lint します。初回スキャンを実行した後、ウォッチャーが FS イベントをデバウンス（300 ms）してパイプラインを再実行します。バナー行（`Watching for changes`、`change detected`）は stderr に出力されます。
+- `--watch-clear` — `--watch` と同様ですが、各再実行の前に画面をクリアします（ANSI `2J` + カーソルホーム）。
+- `--threads <N>` — ファイル単位フェーズの rayon ワーカー数。`0` で逐次実行（デバッグ補助）。デフォルトは論理 CPU 数です。
+- `--no-cache` — 今回の実行ではファイルごとのダイジェストキャッシュをバイパスします（`VERUM_LINT_NO_CACHE=1` でも同様）。
+- `--clean-cache` — `target/lint-cache/` を消去して終了します。冪等です。
+- `--baseline <FILE>` — 事前に記録された抑制セットを読み込み、エントリに一致する現在の問題をサイレント化します（件数行を出力します）。
+- `--write-baseline` — 現在の実行で検出された問題セットを `.verum/lint-baseline.json`（または `--baseline` で渡されたパス）にスナップショット保存し、問題件数にかかわらず終了コード 0 で終了します。
+- `--no-baseline` — デフォルトパスのファイルが存在する場合でも、ベースライン読み込み経路を無効化します。
+- `--max-warnings <N>` — 警告数が `N` を超えた場合に実行を失敗させます（両方指定時は `--deny-warnings` に優先し、`N=0` は `--deny-warnings` と同等です）。
+- `--new-only-since <GIT_REF>` — `--since` と同様ですが、さらに `<GIT_REF>` 時点でも存在していた問題を除外し、現在のブランチで新たに導入された問題のみを表示します。
+- `--list-groups` — すべてのプリセット / グループ（`verum.strict`、`verum.pedantic` など）と各グループに含まれるルールを一覧表示します。
+
+#### `--format json` での出力順序 {#output-ordering-with-format-json}
+
+`--format json` が有効であり、かつ `--baseline` / `--write-baseline` / `--fix` のいずれも指定されていない場合、`verum lint` は**ストリーミングモード**で動作し、各ファイルのファイル単位フェーズが完了した直後にその診断結果を stdout へフラッシュします。出力順序は非決定的（ワーカースレッドの完了順）です。スキーマ上で安定した識別子は `(rule, file, line, column)` であるため、ソート済みリストが必要なコンシューマはこれらのキーで事後ソートしてください。その他のフォーマット（pretty / human / sarif / tap / gha）および baseline / fix 経路では、従来通りのソート順で単一ブロックにバッファリングされます。
+
+### `verum doc` {#verum-doc}
+
+フラグ:
+- `--open` — デフォルトのブラウザでドキュメントを開きます。
+- `--document-private-items`。
+- `--no-deps`。
+- `--format <html|markdown|json>`（デフォルト `html`）。
+
+### `verum doc-render` {#verum-doc-render}
+
+自動論文ドキュメントジェネレータ — 相互参照を含む `.vr` ドキュメント群（定理、引用）を単一の公開可能な成果物としてレンダリングします。サブコマンド:
+
+- `render` — コーパスを単一のドキュメントとしてレンダリングします。
+- `graph` — 引用グラフ（引用元 → 引用先）をエクスポートします。
+- `check-refs` — 壊れた相互参照を監査し、未解決の引用があれば**非 0 で終了**します（CI 向け）。
+
+共通フラグ: `--verbose` / `--quiet`、`--color <auto|always|never>`。
+
+### `verum clean` {#verum-clean}
+
+フラグ:
+- `--all` — `target/` だけでなくキャッシュもすべて消去します。
+
+### `verum watch [COMMAND]` {#verum-watch-command}
+
+ソース変更時に再ビルドします。`COMMAND` のデフォルトは `build` です。
+
+フラグ:
+- `--clear` — 実行の合間にターミナルをクリアします。
+- `--skip-verify`。
+
+## 検証 {#verification}
+
+### `verum verify [FILE]` {#verum-verify-file}
+
+指定したファイル（`FILE` を省略した場合はプロジェクト全体）に対して形式検証パイプラインを実行します。**[検証 → CLI ワークフロー](/ja/docs/verification/cli-workflow)** も参照してください。
+
+**戦略**:
+- `--mode <strategy>` / `-m <strategy>` — `runtime | static | formal | fast | thorough | certified | synthesize`（エイリアス: `none → runtime`、`proof → formal`）。**デフォルトは `proof`**（= `formal`）。
+- `--solver <auto|portfolio|capability>` — デフォルト `auto`。未知の値を指定すると、受け入れ可能な値一覧を添えてエラーになります。capability ルーティング経路および portfolio 経路は、デフォルトビルドではスタブモードで出荷されます（透過的な SMT バックエンドフォールバック）。実際のバックエンドライブラリをリンクするには `--features smt-backend-ffi` 付きでビルドしてください。
+- `--timeout <SECONDS>` — 基本ソルバータイムアウト（デフォルト `120`）。戦略ごとの倍率が適用されます: `fast 0.3×`、`thorough 2×`、`certified 3×`、`synthesize 5×`。
+- `--smt-proof-preference <BACKEND>` — `Certified` 戦略で証明証明書をエクスポートする際に使用されるバックエンドです。デフォルトは `smt-backend` です（ALETHE 証明はネイティブソルバーの証明よりもリリース間での安定性が高いため）。エクスポートにのみ影響し、どのソルバーが検証義務を閉じるかは変更しません。
+
+**スコープ**:
+- `--function <NAME>` — 単一の関数のみを検証します。
+- `--diff <GIT_REF>` — 指定した ref（`HEAD~1`、`main`、`origin/main`、`abc123` など）以降にソースが変更された関数のみを検証します。CI に最適です: `verum verify --diff origin/main`。
+- `--verify-profile <NAME>` — `verum.toml` の名前付きプロファイル `[verify.profiles.<NAME>]` を適用します。CLI フラグは依然としてプロファイルに優先し、プロファイルはトップレベルの `[verify]` ブロックに優先します。
+
+**予算とキャッシュ**:
+- `--budget <DURATION>` — プロジェクト全体のウォールクロック予算。これを超過するとビルドは失敗します。`120s`、`5m`、`1h`、または数値のみ（秒）を指定できます。
+- `--cache` — ディスク上の証明キャッシュ（デフォルトは `.verum/verify-cache`）への書き込みと読み込みを行います。
+- `--distributed-cache <URL>` — `s3://bucket/path` や `redis://host/` などの共有キャッシュを指定します。CI の実行をまたいだ証明再利用のために接続されます。
+
+**プロファイリング**:
+- `--profile` — 関数ごとの所要時間、ボトルネックカテゴリ、キャッシュ統計、順位付けされた推奨事項を表示します。実行終了時に出力されます。
+- `--profile-obligation` — 各関数の所要時間を個別の証明義務（事前条件、事後条件、篩チェック、ループ不変条件など）に分解します。`--profile` を暗黙的に有効にします。
+- `--export <PATH>` — プロファイルレポートを JSON として `PATH` に書き出します。`--profile` を暗黙的に有効にします。CI の傾向追跡向けです。
+
+**デバッグ**:
+- `--dump-smt <DIR>` — 生成されたすべての SMT-LIB クエリを、検証義務ごとに 1 ファイル（`<function>-<idx>.smt2`）としてダンプします。検証器自体は引き続き実行され、ダンプは副作用として行われます。ダンプしたクエリは `--check-smt-formula` で再生できます。
+- `--check-smt-formula <SMT_FILE>` — 検証器をバイパスし、生の SMT-LIB 2 ファイルを設定済みソルバーに直接渡して `sat | unsat | unknown` を出力します。位置引数 `FILE` とは併用できません。
+- `--solver-protocol` — ソルバーとのすべての送受信を stderr にログ出力します（`[→]` / `[←]` プレフィックス付き）。ソルバー間の挙動差の診断に有用です。
+- `--show-cost` — SMT 検証義務のコストモデルを出力します。
+- `--compare-modes` — 同じゴールに対して複数のモードを実行し、差分を表示します。
+
+**対話型 / 連携**:
+- `--interactive` — 検証義務を 1 つずつステップ実行します。
+- `--interactive-tactic` — Ltac2 スタイルのタクティク REPL。ゴールを表示し、タクティクを 1 行ずつ受け付けます。
+- `--lsp-mode` — 診断結果を改行区切りの JSON LSP `Diagnostic` として stdout に出力します（人間向けレポートは抑制されます）。JSON-RPC 経由で `verum verify` をパイプ接続する IDE 連携向けです。
+
+### `verum analyze` {#verum-analyze}
+
+静的解析スイートを実行します。
+
+フラグ:
+- `--escape` — CBGR エスケープ解析を実行します。
+- `--context` — ケイパビリティコンテキスト解析を実行します。
+- `--refinement` — 篩型解析を実行します。
+- `--all` — すべて実行します。
+
+### `verum audit` {#verum-audit}
+
+マルチモーダルな信頼境界監査ツール — 1 つのコマンドで、明示的フラグによって切り替えられる多くの直交した監査を実行します。デフォルトモード（フラグなし）では **依存関係アドバイザリ** + **定理ごとの coord 監査** を実行します。
+
+フラグ（特定の監査モード。1 つ選択）:
+- `--framework-axioms` — すべての `@framework(name, "citation")` マーカーをフレームワーク別にグループ化して列挙します。不正な形式のマーカーがある場合は非 0 で終了します。
+- `--kernel-rules` — `verum_kernel` が実装する 38 個のカーネル推論規則を出力します（監査者向けの TCB 列挙: Structural 9、Cubical 6、Refinement 4、Quotient 3、Inductive 3、SMT/Axiom 2、Diakrisis 11）。
+- `--epsilon` — すべての `@enact(epsilon = …)` マーカーを ε プリミティブ別にグループ化して出力します（`--framework-axioms` の双対）。
+- `--coord` — 定理ごとの `(Framework, ν, τ)` MSFS 座標（デフォルトで有効。`--no-coord` で引数なし `audit` のデフォルト coord パスを無効化できます）。
+- `--accessibility` — `@accessibility(λ)` 注釈を持たない `@enact` / `EpsilonOf` マーカーを検出します（Diakrisis Axi-4 閉包チェック）。
+- `--hygiene` — V1 アドバイザリ: §13.2 の衛生テーブルに従い、認識されたすべての自己参照表面形式を提示します。
+- `--hygiene-strict` — V2 強制: すべてのトップレベル自由関数本体を走査し、生の `self` を検出します。メソッド以外の関数は `self` を束縛できません。`E_HYGIENE_UNFACTORED_SELF` 違反があれば非 0 で終了します。
+- `--owl2-classify` — OWL 2 分類監査（サブクラス閉包 + 循環 / 非交性違反）。
+- `--framework-conflicts` — 既知の非互換フレームワークペア（uip ⊥ univalence など）を検出します。競合があれば非 0 で終了します。
+- `--round-trip` — 定理ごとの 108.T ラウンドトリップステータス（Decidable / SemiDecidable / Undecidable）。
+- `--coherent` — 定理ごとの `@verify(coherent*)` α-cert ⟺ ε-cert 対応ステータス。
+- `--proof-honesty` — [証明本体インベントリ](../verification/proof-honesty.md)。宣言形状、単一適用ターゲット、ファイル診断を報告します。機械可読レポートには `--format json` を使用してください。構文解析やソースチェックがファイルを拒否した場合、コマンドはエラー終了します。
+- `--framework-soundness`（M4.A） — 公理ごとの K-FwAx 分類（`sound` / `trivial-placeholder`）。監査時におけるカーネル側 `SubsingletonRegime.ClosedPropositionOnly` ゲートのミラーです。
+- `--coord-consistency`（M4.B） — 定理ごとの (Fw, ν, τ) 上限不変条件（`consistent` / `verify-lift` / `missing-framework`）。監査時における V8.1 #232 カーネル側 `check_coord_cite` のミラーです。`missing-framework` 違反があれば非 0 で終了します。
+
+共通フラグ:
+- `--details` — アドバイザリごとの完全な詳細を表示します。
+- `--direct-only` — 推移的依存をスキップします。
+- `--no-coord` — デフォルト有効の定理ごとの coord 監査を無効化します。
+- `--format <plain|json>` — デフォルト `plain`。`json` は CI での強制適用（例: PR が新しいフレームワーク公理依存を追加した場合にビルドを失敗させる）向けの安定したスキーマ出力です。
+
+各監査モードは `--format json` 付きで起動された際、次のいずれかを出力します:
+`audit-reports/{coord,accessibility,framework-footprint,coherent,round-trip,framework-soundness,coord-consistency,proof-honesty}.json`。
+
+各監査の詳細については次を参照してください:
+- [証明の誠実性監査](/ja/docs/verification/proof-honesty)
+- [Coord 一貫性 + フレームワーク健全性](/ja/docs/verification/coord-consistency-audit)
+- [MSFS 座標](/ja/docs/verification/msfs-coord)
+
+### `verum smt-info` {#verum-smt-info}
+
+検証ツールチェーンを診断します — リンク済みバックエンド、高度な機能マトリクス（補間、合成、アブダクション）、推奨される機能有効化を表示します。ユーザーコードには触れません。
+
+フラグ: `--json`。
+
+### `verum smt-stats` {#verum-smt-stats}
+
+直近の検証セッションのルーティング統計を読み取ります。
+
+フラグ:
+- `--json`。
+- `--reset` — 出力後に統計をクリアします。
+
+## 証明ツール {#proof-tooling}
+
+証明レーンのコマンドは、カーネルで検証可能な証明書（`.vproof`）、タクティクスクリプト、および検証キャッシュに対して動作します。これらすべてがグローバルフラグ `--verbose` / `--quiet` / `--color <auto|always|never>` を受け付けます（以下の各コマンド一覧では省略しています）。
+
+### `verum elaborate-proof <FILE>` {#verum-elaborate-proof}
+
+`.vr` ソースファイルから定理をエラボレートし、カーネルで検証可能な `.vproof` 証明書を生成します。
+
+フラグ:
+- `--output-dir <DIR>` — 出力される `.vproof` ファイルのディレクトリ（デフォルト: `<source-dir>/elaborated/`）。
+- `--allow-empty` — 証明書が 1 つも生成されなかった場合（すべての定理がスキップされた場合）でも終了コード 0 で終了します。このフラグがない場合、全スキップの実行はエラーになります。空の成功は未接続のゲートと区別がつかず、CI 上で通過と誤認されるためです。
+
+### `verum check-proof <FILE>` {#verum-check-proof}
+
+カーネルを通じて `.vproof` 証明証明書を再検証します。
+
+フラグ:
+- `--meta-mode` — 宇宙リフト再チェック: すべての `Universe(n)` を `Universe(n + 1)` として解釈し直し、すなわち厳密により強い宇宙で証明をリプレイしてカーネルを再実行します。閉じた証明書は、任意のより高いリフトで受理されるとき、かつそのときに限りリフト 0 で受理されなければなりません（宇宙累積性）。不一致は、シフト実装のバグか、証明構造内の非健全な宇宙識別子依存のいずれかを示します。公開前の健全性チェックとして有用です。
+- `--meta-lift <LIFT>` — 明示的なリフトレベル（`--meta-mode` は `--meta-lift 1`、デフォルト実行は `--meta-lift 0` と同等です）。
+
+### `verum proof-draft --theorem <THEOREM> --goal <GOAL>` {#verum-proof-draft-theorem-goal}
+
+フォーカスされたゴールに対する証明義務の候補を下書き生成します。
+
+フラグ:
+- `--theorem <THEOREM>` — 定理名（診断ラベリングおよび履歴帰属に使用）。
+- `--goal <GOAL>` — フォーカスされたゴールの命題表現。複数行のゴールの場合は `--goal -` で標準入力からパイプ入力します。
+- `--lemma <NAME:::SIGNATURE>` — スコープ内の補題（複数回指定可能）。改行区切りリストには `--lemmas-from <file>` を使用します。
+- `--max <MAX>` — 提案の最大数（デフォルト 5）。
+- `--format <plain|json>`。
+
+### `verum proof-repair --kind <KIND>` {#verum-proof-repair-kind}
+
+失敗した証明に対して、失敗種別に応じた修復案を提示します。
+
+フラグ:
+- `--kind <KIND>` — 失敗種別タグ。
+- `--field <KEY=VALUE>` — 種別ごとの構造化フィールド（複数回指定可能）。必須キーは種別ごとに異なり、必須キーが欠落している場合はキー名を示した `InvalidArgument` エラーになります。
+- `--max <MAX>`（デフォルト 5）、`--format <plain|json>`。
+
+### `verum proof-repl <COMMAND>` {#verum-proof-repl}
+
+ステップごとのタクティクフィードバックを備えたライブ証明 REPL です。サブコマンド:
+
+- `batch` — ファイル（`--commands`）および/または繰り返しの `--cmd` フラグから REPL コマンドを非対話的に実行します（CLI 順に連結されます）。
+- `tree` — 一連のタクティクを適用し、得られた証明木を Graphviz DOT 形式で出力します（`dot -Tsvg` に適しています）。カーネルによる拒否があれば非 0 で終了します。
+
+### `verum tactic <COMMAND>` {#verum-tactic}
+
+タクティクコンビネータカタログの操作インターフェースです。サブコマンド:
+
+- `list` — 正規カタログ内のすべてのコンビネータを 1 行の意味論サマリー付きで表示します。
+- `explain` — 単一コンビネータの完全な構造化ドキュメントを表示します。
+- `laws` — 正規の代数的法則インベントリを表示します。
+
+### `verum llm-tactic <COMMAND>` {#verum-llm-tactic}
+
+LCF スタイルのフェイルクローズド LLM タクティク提案ツール — 提案はカーネルチェックを通過した場合にのみ受理され、直接信頼されることは決してありません。サブコマンド: `propose`、`audit-trail`、`models`。
+
+### `verum cert-replay <COMMAND>` {#verum-cert-replay}
+
+SMT 証明書の検査およびアダプターレポートです。構造的検査は論理的な証明リプレイではありません。[サポートされる動作](/ja/docs/tooling/cert-replay)を参照してください。サブコマンド: `replay`、`cross-check`、`formats`、`backends`。
+
+### `verum cache-closure <COMMAND>` {#verum-cache-closure}
+
+閉包ハッシュに基づく増分検証キャッシュです。サブコマンド:
+
+- `stat` — サマリー統計: エントリ数、サイズ、ヒット率。
+- `list` — 現在キャッシュされているすべての定理名。
+- `get` — 単一レコード（フィンガープリント + 判定結果）。
+- `clear` — すべてのキャッシュエントリを削除します（冪等）。
+- `decide` — キャッシュを照会し、指定したフィンガープリントに対して Skip / Recheck を報告します。
+
+### `verum cubical <COMMAND>` {#verum-cubical}
+
+Cubical / HoTT プリミティブカタログです。サブコマンド:
+
+- `primitives` — すべてのプリミティブを 1 行の意味論サマリー付きで表示します。`--category` で `identity` / `path_ops` / `induction` / `transport` / `composition` / `glue` / `universe` のいずれかに絞り込めます。
+- `explain` — 単一プリミティブの完全な構造化ドキュメントを表示します。
+- `rules` — すべての計算 / 簡約規則を表示します。
+- `face` — 面論理式（例: `i = 0 ∧ j = 1`）を構文解析し検証します。
+
+## プロファイリング {#profiling}
+
+### `verum profile [FILE]` {#verum-profile-file}
+
+ソースファイルまたは現在の cog をチェックし、コンパイラが実行した作業を報告します。セクションフラグを指定しない場合、コマンドは利用可能なすべてのセクションを含めます。
+
+| オプション | レポート内の根拠情報 |
+| --- | --- |
+| `--cpu`、`--compilation` | チェック全体の経過ウォールクロック時間と、タイミングが記録された個別コンパイラフェーズの経過時間。 |
+| `--memory` | コンパイラが記録した参照ティアと、ソースから算出された関数ごとの CBGR コスト見積もり。JSON レポートにはモデルの前提条件が含まれます。 |
+| `--cache` | コンパイラの CBGR 解析キャッシュに保持されているエントリ数。 |
+| `--all` | 1 回のチェックから得られる 3 つのセクションすべて。 |
+| `--functions a,b` | 関数見積もりを完全一致の裸名または修飾名でフィルタリングします。コンパイラのタイミングとティア数はチェック全体を対象とします。 |
+| `--hot-threshold PCT`、`--suggest` | モデル化された CBGR オーバーヘッドがしきい値に達した関数をフラグ付けします。デフォルトは 5 パーセントです。 |
+| `--precision us`、`--precision ns` | 経過時間をマイクロ秒またはナノ秒単位で表示します。 |
+| `--json`、`-o PATH` | 単一の JSON ドキュメントを stdout に出力するか、指定ファイルへレポートを書き込みます。これらのオプションは併用できます。 |
+
+プロジェクトモードでは、通常のプロジェクトチェックの一部としてインポートおよびインストール済み依存関係もチェックされます。チェックエラーがあると異常終了します。プログラムの実行時間を計測するにはベンチマークを使用してください。
+
+## ドキュメントと診断 {#documentation-diagnostics}
+
+### `verum explain <code>` {#verum-explain}
+
+エラーコード（例: `E0312`、またはプレフィックスなしの `0312`）の詳細な説明を出力します。
+
+フラグ: `--no-color`。
+
+### `verum info` {#verum-info}
+
+コンパイラ情報を表示します。
+
+フラグ:
+- `--features` — 有効化されているビルド機能。
+- `--llvm` — LLVM バージョン / 機能。
+- `--all`。
+
+### `verum diagnose` {#verum-diagnose}
+
+`verum` クラッシュレポーターによって捕捉されたクラッシュレポート（パニックおよび致命的シグナル、`~/.verum/crashes/` 配下に永続化）を検査およびエクスポートします。完全なフォーマット、墨消し（リダクション）ポリシー、および保持ルールについては、**[ツール → クラッシュ診断](/ja/docs/tooling/diagnostics)** を参照してください。
+
+すべてのサブコマンドは、`VERUM_HOME` で上書きされていない限り `~/.verum/crashes/` から読み込みます。
+
+#### `verum diagnose list` {#verum-diagnose-list}
+
+最近のレポートを新しい順に一覧表示します。
+
+フラグ:
+- `--limit <N>`（デフォルト 20） — 表示するエントリ数の上限を指定します。
+
+#### `verum diagnose show [REPORT]` {#verum-diagnose-show-report}
+
+単一のレポートを stdout に出力します。デフォルトでは最新のレポートが出力されます。
+
+フラグ:
+- `REPORT` — `.log` または `.json` ファイルへのパス。
+- `--json` — 人間向けログの代わりに構造化形式で出力します。
+- `--scrub-paths` — 出力文字列内の `$HOME` を `~` に、現在のユーザー名を `<user>` に置換します。ディスク上のレポートは変更されません。
+
+#### `verum diagnose bundle` {#verum-diagnose-bundle}
+
+最近のレポート（対になる `.log` + `.json`）を、Issue に添付するのに適した単一の `.tar.gz` にパッケージ化します。
+
+フラグ:
+- `-o, --output <path>`（デフォルト `./verum-crash-bundle-<ts>.tar.gz`）。
+- `--recent <N>`（デフォルト 5）。
+- `--scrub-paths` — アーカイブに格納されるすべてのファイルをサニタイズします。`~/.verum/crashes/` 内の元ファイルには手を加えません。
+
+#### `verum diagnose submit` {#verum-diagnose-submit}
+
+`gh` CLI 経由で最新のレポートを含む新しい GitHub Issue を開きます。パスはアップロード前に必ずスクラブされます。ユーザーが手動で添付できるよう、バンドルパスが出力されます（`gh` CLI は Issue 作成時の添付ファイルを受け付けないため）。
+
+フラグ:
+- `--repo <owner/name>`（デフォルト `verum-lang/verum`）。
+- `--recent <N>`（デフォルト 3）。
+- `--dry-run` — `gh` コマンドを実行せずに出力だけを行います。
+
+`gh auth login` が必要です。`gh` がインストールされていない場合は明確なエラーで終了します。
+
+#### `verum diagnose env` {#verum-diagnose-env}
+
+インストール時にレポーターが捕捉したビルド/ホスト環境のスナップショット（`verum` バージョン、git SHA、ビルドプロファイル、ターゲットトリプル、`rustc --version`、OS、アーキテクチャ、CPU コア数）を出力します。
+
+フラグ: `--json`。
+
+#### `verum diagnose clean` {#verum-diagnose-clean}
+
+クラッシュディレクトリ内のすべてのレポートを削除します。
+
+フラグ:
+- `--yes` — 確認プロンプトをスキップします。
+
+## サービス {#services}
+
+### `verum lsp` {#verum-lsp}
+
+ランゲージサーバーです。
+
+フラグ:
+- `--transport <stdio|socket>`（デフォルト `stdio`）。
+- `--port <N>`（`socket` 時に必須）。
+- 言語機能の上書きフラグ。
+
+### `verum dap` {#verum-dap}
+
+デバッグアダプターです。
+
+フラグ: `lsp` と同じ形式です。
+
+## 対話型ツール {#interactive}
+
+### `verum repl` {#verum-repl}
+
+フラグ:
+- `--preload <file>`。
+- `--skip-verify`。
+
+### `verum studio [DIRECTORY]` {#verum-studio-directory}
+
+グラフィカルワークスペースを開きます。`DIRECTORY` のデフォルトは現在のディレクトリです。`--port` でローカルポートを選択し、`--codex` または `--agy` でローカルエージェントプロバイダ実行ファイルを指定し、`--proof` でソース証明ワーカーを選択します。**[Verum Studio](/ja/studio)** および **[Studio リファレンスマニュアル](../tooling/studio.md)** を参照してください。
+
+### `verum playbook [FILE]` / `verum play [FILE]` {#verum-playbook-file-verum-play-file}
+
+対話型 Verum ノートブックを起動します（`verum play` はエイリアスです）。
+
+フラグ:
+- `-t, --tier <TIER>` — 実行ティア（`0` = インタープリタ、`1` = AOT。デフォルト `0`）。
+- `--vim` — vim 風のキーバインドを有効にします。
+- `--preload <FILE>` — `.vr` ファイルから定義を事前読み込みします。
+- `--tutorial` — 対話型言語チュートリアルから開始します。
+- `--profile` — パフォーマンスプロファイリングを表示します。
+- `--export <FILE>` — 終了時に `.vr` スクリプトへエクスポートします。
+- `--no-color` — ANSI カラーを無効にします。
+- `--replay` — チェーン出力をビット単位で一致検証するヘッドレスリプレイを実行します（チェーン不一致で終了コード `2`、乖離で `3` を返します）。
+- `--freeze <REPORT>` — 観測された出力を記録した凍結 Markdown スナップショットレポートを書き出すヘッドレスリプレイを実行します。
+
+### `verum playbook-convert <COMMAND>` {#verum-playbook-convert}
+
+Playbook（`.vrbook`）形式と Verum スクリプト（`.vr`）形式を相互変換します。
+
+サブコマンド:
+- `to-script` — playbook を `.vr` スクリプトへエクスポートします。
+- `from-script` — `.vr` スクリプトを playbook 形式へインポートします。
+
+### `verum serve --agent` {#verum-serve-agent}
+
+`Content-Length` フレーミングを用いた JSON-RPC により、stdio 上で機械向け Agent プロトコルを提供します（`stdout` にはプロトコルフレームのみを出力します）。
+
+### `verum hooks <COMMAND>` {#verum-hooks}
+
+現在のリポジトリにおける Verum 管理の git フックを管理します。
+
+サブコマンド:
+- `install` — `verum lint --since HEAD --severity error` と `verum fmt --check` を実行する `.git/hooks/pre-commit` をインストールします。
+- `uninstall` — Verum 管理の pre-commit フックを削除します（Verum 管理外のフックの削除は拒否します）。
+- `status` — フックがインストールされており Verum によって管理されているかを報告します。
+
+## 診断、パリティ、およびアーキテクチャ {#diagnostics-parity-and-architecture}
+
+### `verum doctor` {#verum-doctor}
+
+ツールチェーンのインストール状態ヘルスチェックを実行します。
+
+フラグ:
+- `--json` — 人間向け出力の代わりに、チェックごとに 1 つの NDJSON オブジェクトを出力します。
+- `--strict` — 失敗時だけでなく警告時にも非 0 で終了します。
+
+### `verum diff-tiers <FILE>` {#verum-diff-tiers}
+
+Tier 0 VBC インタープリタと Tier 1 LLVM AOT バックエンドの両方で `.vr` プログラムを実行し、ティア間のパリティを判定します。観測可能な乖離がある場合は終了コード `3` で終了します。
+
+フラグ:
+- `--json` — 機械可読なパリティレポートを出力します。
+
+### `verum inspect <BINARY>` {#verum-inspect}
+
+ソースファイルを必要とせず、コンパイル済み Verum AOT バイナリに埋め込まれた ATS-V `Shape` マニフェストを読み取ります。
+
+フラグ:
+- `--json` — 生のマニフェスト JSON を出力します。
+
+### `verum arch <COMMAND>` {#verum-arch}
+
+ATS-V アーキテクチャ型システム（Architectural Type System）の操作を行います。
+
+サブコマンド:
+- `query` — 推論された推移的ケイパビリティサーフェス、`@arch_module` ピン、および双方向判定を検査します（`--json` で機械契約を出力します）。
+- `explain` — cog に対する構造化 `Shape` データ、アンチパターン検出結果、および提案を出力します。
+- `catalog` — 正規のアンチパターンコード（`ATS-V-AP-NNN`）を一覧表示します。
+- `check` — `.vr` ファイルを構文解析し、`@arch_module(...)` 属性を抽出してアンチパターンカタログを実行し、違反を報告します。
+
+### `verum benchmark <COMMAND>` {#verum-benchmark}
+
+複数の証明システムを横断して形式検証ベンチマークスイートを実行および比較します。
+
+サブコマンド:
+- `run` — 単一システムに対してスイートを実行し、生の結果を出力します。
+- `compare` — 複数システムに対して実行し（`--system` で対象を絞り込み可能）、比較マトリクスを出力します。
+- `metrics` — サポートされているメトリクスとその `higher_is_better` の向きを一覧表示します。
+
+## パッケージング {#packaging}
+
+### `verum package publish` {#verum-package-publish}
+
+レジストリに公開します。
+
+フラグ:
+- `--dry-run`。
+- `--allow-dirty` — 未コミットの変更があっても公開を許可します。
+
+### `verum package search <query>` {#verum-package-search}
+
+フラグ: `--limit <N>`（デフォルト 10）。
+
+### `verum package install <name>` {#verum-package-install}
+
+フラグ: `--version <version>`。
+
+### `verum cog precompile` {#verum-cog-precompile}
+
+ローカルの cog を `.vbca` アーカイブへ事前コンパイルします — 標準ライブラリ自体のベイク処理と同じグローバル登録パイプラインをあなたの cog に適用します。`Verum.toml` から cog 名とバージョンを読み取り、ソースツリーを走査して、正規レジストリパス `target/cog-vbca/<name>-<version>-verum-<compiler>.vbca` にアーカイブを書き出します。事前コンパイル済み cog を配布することで、そのフォーマットと宣言メタデータが利用側ツールチェーンと互換性がある場合に、利用側はソースの再コンパイルをスキップできます。
+
+コンパイラが未知のアーカイブ済みフィールド可視性、曖昧な文字列識別子、または呼び出し可能宣言権限の欠落を報告した場合は、現在のツールチェーンを用いて `verum cog precompile --cog-dir <DIR>` で宣言元の cog を再ビルドしてください。ソースディレクトリには `Verum.toml` が含まれている必要があります。再ビルドにより、現在のスキーマ向けのコンパイラメタデータキャッシュも再生成されます。バージョンヘッダーを編集しても、欠落したフィールドポリシー、ソース型等式、またはキャプチャ所有権は復元できません。[アーカイブ互換性](/ja/docs/architecture/vbc-bytecode#archive-compatibility-and-field-visibility)を参照してください。
+
+フラグ:
+- `--cog-dir <DIR>` — `Verum.toml` を含む cog ディレクトリ（デフォルト: 現在のディレクトリ）。
+- `--out <FILE>` — 出力先の `.vbca` パスを上書きします。
+- `--target <TRIPLE>` — コンパイル対象のターゲットトリプル（デフォルト: ホスト）。
+- `--verbose` / `--quiet`、`--color <auto|always|never>`。
+
+### `verum cog reproduce [<name>@<version>]` {#verum-cog-reproduce}
+
+レジストリ配布の `.vbca` が、そのソースをローカルで新たに事前コンパイルした結果と**バイト単位で同一**であることを検証します — 再現性 / 改ざんチェックです。3 つのモードがあります:
+
+- **ローカル:** `--source-dir <DIR> --reference-vbca <FILE>`。
+- **Tarball:** `--source-tar <PATH> --reference-vbca <FILE>`。
+- **リモート:** `<name>@<version> [--registry <URL>]` — レジストリからソース tarball とリファレンスアーカイブの両方を取得し、ローカルで事前コンパイルしてバイト比較します。
+
+### `verum cog-registry <COMMAND>` {#verum-cog-registry}
+
+cog 配布レジストリの操作を行います。
+
+サブコマンド: `publish`、`lookup`、`search`、`verify`、`consensus`、`seed-demo`。
+
+### `verum stdlib <COMMAND>` {#verum-stdlib}
+
+標準ライブラリ `.vbca` アーカイブおよびローカル SDK ソースの管理を行います。
+
+サブコマンド:
+- `precompile` — `core/` を `.vbca` アーカイブへ事前コンパイルします（デフォルト `target/precompiled-stdlib/runtime.vbca`、`--stdlib-path` でソースを上書き可能）。
+- `install` — ソース走査ツール（`verum audit`、LSP、デバッガ）向けに、一致する標準ライブラリ SDK ソースツリーを `~/.verum/sdk-<blake3-prefix>/core/` にインストールします。
+- `verify` — ディスク上の SDK の blake3 ダイジェストを実行中コンパイラの埋め込みアーカイブプレフィックスと再計算比較し、不一致なら非 0 で終了します。
+- `list` — `~/.verum/` 配下にインストールされている Verum SDK ツリーを一覧表示し、実行中バイナリと一致するものに印を付けます。
+
+### `verum vbc-version <ARCHIVE>` {#verum-vbc-version}
+
+`.vbc` / `.vbca` アーカイブのヘッダーまたはバイトコードペイロードを検査します。
+
+フラグ:
+- `--raw` — スクリプト向けに 1 行形式の `key=value` 出力を行います。
+- `--dump-fn <SUBSTRING>` — 関数名に `<SUBSTRING>` を含むすべての関数のバイトコードをダンプします。
+- `--string <ID>` — 文字列テーブル識別子（`CallM` メソッドセレクタなど）をその名前へ解決します。
+
+### `verum tree` {#verum-tree}
+
+依存関係ツリーを表示します。
+
+フラグ:
+- `--duplicates`。
+- `--depth <N>`。
+
+## ワークスペース {#workspace}
+
+### `verum workspace list` {#verum-workspace-list}
+
+### `verum workspace add <path>` {#verum-workspace-add}
+
+### `verum workspace remove <name>` {#verum-workspace-remove}
+
+### `verum workspace exec -- <command>` {#verum-workspace-exec}
+
+すべてのワークスペースメンバーでコマンドを実行します。
+
+## 設定 {#configuration}
+
+### `verum config show` {#verum-config-show}
+
+`verum.toml` を読み込み、CLI の `-Z …` / 言語機能の上書きを適用し、バリデータを実行して、解決された実効設定を出力します。フラグ間の相互作用をデバッグするのに便利です — 「実際に何がコンパイルされるのか」を 1 コマンドで確認できます。
+
+フラグ:
+- `--json` — 機械可読な出力（リリース間で安定したスキーマ）。
+- `-Z key=val` — 任意のマニフェスト値（結果に表示されます）。
+- `--tier interpret|aot` — ティアを上書きした場合の影響をプレビューします。
+- その他すべての言語機能上書きフラグ（`--cbgr MODE`、`--scheduler`、`--no-cubical`、`--no-refinement` など）が尊重されます。
+
+### `verum config validate` {#verum-config-validate}
+
+ビルドせずに `verum.toml` を検証します。成功時は終了コード 0、不正な値がある場合は診断情報付き（列挙値のタイプミスに対する "did you mean" 提案を含む）で非 0 終了します。
+
+フラグ:
+- `-Z key=val` および言語機能の上書き — 検証はマージ後の実効設定に対して実行されるため、CLI フラグによる非対応の組み合わせも捕捉されます。
+
+## 証明のエクスポート {#proof-export}
+
+### `verum export --to <FORMAT>` / `verum export-proofs --to <FORMAT>` {#verum-export-to-verum-export-proofs-to}
+
+プロジェクト内のすべての `.vr` ファイルを走査し、すべてのトップレベルの axiom / theorem / lemma / corollary を収集して、選択した外部証明支援系向けのステートメントのみのファイルを出力します。`@framework(name, "citation")` マーカーも引き継がれるため、エクスポートされた成果物内で信頼境界が可視化されます。
+
+`verum export-proofs` は `verum export --to <F>` の完全なエイリアスであり、docs/verification/proof-export.md および docs/verification/cli-workflow.md §12 の記述と一致しています。
+
+フラグ:
+- `--to <FORMAT>` — `dedukti | coq | lean | metamath`。
+- `-o <PATH>` / `--output <PATH>` — 出力ファイルパス（デフォルト: `certificates/<format>/export.<ext>`）。
+
+`verum_kernel` を通じた完全な証明項のエクスポートは後続対応としてバックエンドごとに実装予定であり、現在の出力は証明が admit されたステートメントのみとなります。
+
+### `verum foreign-import --from <SYSTEM> <FILE>` {#verum-foreign-import-from}
+
+`verum export` のインバウンド版 — 他の証明システム*から* Verum へ定理ステートメントを取り込みます。`coq` / `rocq`、`lean4` / `lean` / `mathlib`、`mizar`、`isabelle`、または `hol` のソースファイルを構文解析し、見つかった宣言をレンダリングします。
+
+フラグ:
+- `--from <SYSTEM>` — ソースシステム（上記一覧を参照）。
+- `--out <PATH>` — stdout の代わりにファイルへレンダリング結果を書き込みます。
+- `--format <FORMAT>` — `skeleton`（デフォルト — `.vr` ソースを出力）、`json`（ツール向けの構造化ペイロード）、または `summary`（人間が読める一覧）。
+
+### `verum import --from <FORMAT> <INPUT>` {#verum-import-from}
+
+知識ベース形式を Verum の型としてインポートします。現在サポートされているソースは **OWL 2** 関数構文（`--from owl2-fs`、`ofn` とも表記可能）です。インポータは、オントロジーのクラスと関係を Verum 宣言としてモデル化した `.vr` ファイル（デフォルト `<input>.vr`、`-o/--output` で上書き可能）を出力します。
+
+### `verum extract [FILE] [--output DIR]` {#verum-extract-file-output-dir}
+
+プロジェクト全体で `@extract` / `@extract_witness` / `@extract_contract` マーカーを走査し、ターゲットごとのプログラムファイル（Verum、OCaml、Lean、または Coq）を `<DIR>/<decl>.<ext>`（デフォルト `extracted/`）に出力します。
+
+これは（カリー＝ハワード対応に基づく計算内容としての）*プログラム*抽出であり、外部証明器向けに*証明証明書*を出力する `verum export` とは異なります。
+
+フラグ:
+- `[FILE]` — 任意の明示的 `.vr` 入力。省略すると、マニフェストディレクトリ配下のすべての `.vr` ファイルがスキャンされます。
+- `--output <DIR>` — 出力ディレクトリ（デフォルト `extracted/`）。
+
+動作:
+- 各マーカーはターゲットごとに 1 ファイルを出力します。複数の `@extract(<target>)` 属性を持つ宣言は、ターゲットごとに 1 ファイルずつ生成します。
+- 任意の `@extract*` 属性に `realize="<fn_name>"` キーワードを指定すると、本体の合成を短絡し、指定されたネイティブ関数へ委譲する薄いラッパーを出力します — 検証済みインターフェースをランタイム組み込み関数（intrinsic）にバインドするのに便利です。
+
+完全なガイドについては **[検証 → プログラム抽出](/ja/docs/verification/program-extraction)** を参照してください。
+
+### `verum completions <SHELL>` {#verum-completions}
+
+シェル補完スクリプトを生成します。
+
+```bash
+verum completions bash  > ~/.bash_completion.d/verum
+verum completions zsh   > ~/.zfunc/_verum
+verum completions fish  > ~/.config/fish/completions/verum.fish
+```
+
+対応シェル: `bash`、`zsh`、`fish`、`powershell`、`elvish`。
+
+## バージョン {#version}
+
+### `verum version` {#verum-version}
+
+フラグ: `--verbose`。
+
+詳細出力には、埋め込まれた Git リビジョンと dirty 状態、Unix 秒でのビルドタイムスタンプ、実際の Rust コンパイラバージョンおよびターゲットトリプルが含まれます。これらはクラッシュレポートで使用されるのと同じアプリケーション所有の値です。Git なしのソースビルドでは、リビジョンと dirty 状態は `unknown` と報告されます。
+
+## 言語機能の上書き {#language-feature-overrides}
+
+コードをコンパイルまたはチェックするすべてのコマンド（`build`、`run`、`check`、`test`、`bench`、`fmt`、`lint`、`doc`、`repl`、`dap`、`lsp`、`config show`、`config validate`）は、同じ言語機能上書きセットを受け付けます:
+
+:::caution{title="`verum verify` は対象外です"}
+`verum verify` はこれら 14 個をいずれも受け付けません —
+`verum verify --tier interpret file.vr` は `error: unexpected
+argument '--tier' found` で終了します。代わりに独自の軸（`--mode`、
+`--solver`、`--timeout`、`--budget`）を持ちます。[検証 → CLI ワークフロー](../verification/cli-workflow.md)を参照してください。上記の他の 12 コマンドは同じ日に `--help` で個別に再確認されており、実際に 14 個すべてを受け付けます。
+:::
+
+**高レベルフラグ:**
+
+| フラグ | verum.toml での対応設定 |
+|------|----------------------|
+| `--tier <interpret\|aot\|check>` | `[codegen] tier` |
+| `--gpu` / `--no-gpu` | `[codegen] mlir_gpu` |
+| `--gpu-backend <metal\|cuda\|…>` | `[codegen] gpu_backend` |
+| `--cbgr <managed\|checked\|mixed\|unsafe>` | `[runtime] cbgr_mode` |
+| `--scheduler <…>` | `[runtime] async_scheduler` |
+| `--no-refinement` | `[types] refinement = false` |
+| `--no-cubical` | `[types] cubical = false` |
+| `--no-dependent` | `[types] dependent = false` |
+| `--universe-poly` | `[types] universe_polymorphism = true` |
+| `--no-unsafe` | `[safety] unsafe_allowed = false` |
+| `--capabilities` | `[safety] capability_required = true` |
+| `--mls <public\|secret\|top_secret>` | `[safety] mls_level` |
+| `--no-compile-time` | `[meta] compile_time_functions = false` |
+| `--no-derive` | `[meta] derive = false` |
+| `--dap` / `--no-dap` | `[debug] dap_enabled` |
+| `--dap-port <N>` | `[debug] port` |
+
+**汎用エスケープハッチ:**
+
+```
+-Z <section>.<field>=<value>
+```
+
+マニフェスト内の任意のドット区切りパスを指定できます（例: `-Z types.cubical=false`、`-Z test.timeout_secs=120`、`-Z safety.mls_level=secret`）。
+
+**優先順位**（低 → 高）: デフォルト値 < `verum.toml` < 高レベルフラグ < `-Z` 上書き。
+
+無効な `-Z` キーを指定すると、有効なすべてのプレフィックスを一覧表示する説明的なエラーが発生します。タイプミスに対しては "did you mean" の提案が表示されます。
+
+## 環境変数 {#environment-variables}
+
+```
+VERUM_HOME              # ツールチェーンルート（デフォルト ~/.verum）
+VERUM_LOG               # ログレベル（trace|debug|info|warn|error）
+VERUM_SMT_TELEMETRY     # SMT ルーティングテレメトリを出力
+VERUM_TARGET_DIR        # デフォルト出力ディレクトリ
+VERUM_REGISTRY_TOKEN    # パッケージ公開用のベアラートークン
+```
+
+`verum package publish` は認証情報ファイルより先に `VERUM_REGISTRY_TOKEN` を読み込みます。認証および公開要件については [Cog パッケージ](/ja/docs/tooling/cog-packages#publishing)を参照してください。
+
+## 関連項目 {#see-also}
+
+- **[ツール → CLI](/ja/docs/tooling/cli)** — 使い方を重視した概要。
+- **[検証 → 段階的検証](/ja/docs/verification/gradual-verification)** — verify の `--mode` 戦略。
+- **[アーキテクチャ → SMT 統合](/ja/docs/architecture/smt-integration)** — `smt-info` / `smt-stats` の内部動作。

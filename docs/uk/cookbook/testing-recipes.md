@@ -1,0 +1,268 @@
+---
+sidebar_position: 35
+title: Рецепти тестування
+description: "Документація Verum: Рецепти тестування."
+locale: "uk"
+canonicalId: "cookbook/testing-recipes"
+canonicalSha256: "f15a627fcde017a3"
+slug: "/uk/docs/cookbook/testing-recipes"
+---
+
+# Рецепти тестування {#testing-recipes}
+
+Короткі фрагменти, готові до копіювання, для патернів тестування, які трапляються
+найчастіше. Розлогіший виклад див. у **[Посібниках → Найкращі практики
+тестування](/uk/docs/guides/testing-best-practices)**.
+
+## Властивість кругового перетворення (encode → decode = тотожність) {#round-trip-property-encode-decode-identity}
+
+```verum
+mount tx.{encode, decode};
+
+@property
+fn encode_decode_round_trip(v: Int) {
+    let bytes = encode(v);
+    let back = decode(&bytes).unwrap();
+    assert_eq(back, v);
+}
+```
+
+Використовуйте це для кожного серіалізатора: JSON, BSON, Protobuf, власних двійкових
+форматів. Тестовий каркас безкоштовно перевірить від'ємні числа, MAX, MIN та граничні випадки.
+
+## Алгебраїчні закони {#algebraic-laws}
+
+```verum
+@property fn add_commutative(a: Int, b: Int)              { assert_eq(a + b, b + a); }
+@property fn add_associative(a: Int, b: Int, c: Int)      { assert_eq((a + b) + c, a + (b + c)); }
+@property fn add_identity(a: Int)                         { assert_eq(a + 0, a); }
+@property fn mul_distributes(a: Int, b: Int, c: Int)      { assert_eq(a * (b + c), a * b + a * c); }
+```
+
+Алгебраїчні тотожності — найдешевші тести властивостей у світі,
+і вони миттєво виявляють регресії після рефакторингу.
+
+## Диференціальне тестування з еталонною моделлю {#reference-model-differential}
+
+```verum
+mount my_sort.{quicksort};
+mount stdlib.collections.{List};
+
+@property
+fn matches_stdlib_sort(xs: List<Int>) {
+    let mine = quicksort(xs.clone());
+    let ref_ = xs.clone().sort();      // stdlib — довірений еталон
+    assert_eq(mine, ref_);
+}
+```
+
+Перевіряйте свій код проти повільного, але очевидного еталона. Розбіжність —
+це помилка; властивість охоплює весь простір вхідних даних.
+
+## Обмежені входи на основі уточнень {#bounded-refinement-driven-inputs}
+
+```verum
+fn buffer_for(len: Int{ 0 <= it && it <= 8192 }) -> Bytes {
+    List.with_capacity(len)        // `Bytes` — псевдонім для `List<Byte>`
+}
+
+@property
+fn buffer_size_matches_request(len: Int{ 0 <= it && it <= 8192 }) {
+    let buf = buffer_for(len);
+    assert_eq(buf.len(), len);
+}
+```
+
+Генератор зчитує уточнення і залишається в `[0, 8192]`; засіб стискання (shrinker)
+теж дотримується межі. Допоміжна функція `gen_len_in_range(...)` не потрібна.
+
+## Ідемпотентність {#idempotence}
+
+```verum
+@property
+fn normalize_is_idempotent(s: Text) {
+    let n1 = normalize(&s);
+    let n2 = normalize(&n1);
+    assert_eq(n1, n2);
+}
+```
+
+Усе, що має збігатися до канонічної форми: зведення регістру,
+нормалізація URL, канонізація JSON, спрощення AST.
+
+## Обернені пари {#inverse-pairs}
+
+```verum
+@property fn parse_unparse(t: Text) {
+    if let Ok(ast) = parse(&t) {
+        // parse(unparse(parse(t))) == parse(t) — кругове перетворення через AST
+        let again = parse(&unparse(&ast)).unwrap();
+        assert_eq(ast, again);
+    }
+}
+```
+
+Коли ви маєте `f` і `f_inv`, властивість `f_inv(f(x)) == x`
+(або `f(f_inv(y)) == y`) дає безкоштовне покриття.
+
+## Асинхронний тест із таймаутом {#async-test-with-timeout}
+
+```verum
+mount stdlib.time.{timeout};
+
+@test
+async fn fetch_completes_quickly() {
+    let result = timeout(100.millis(), fetch_user(42)).await;
+    let user = assert_ok(result);
+    assert_eq(user.name, "Alice");
+}
+```
+
+Виконавець тестів підтримує `async fn` автоматично; налаштування маніфесту `[test].timeout_secs`
+служить зовнішнім обмежувачем.
+
+## Підставний контекст (DI) {#mocked-context-di}
+
+```verum
+fn process_order(id: OrderId) -> Result<Order, Error> using [Database, Logger] {
+    Logger.info(f"processing {id}");
+    let row = Database.query(f"select … where id = {id}")?;
+    Order.from_row(&row)
+}
+
+@test
+fn process_logs_and_returns_order() {
+    let mock_db  = FakeDatabase.with_rows([("0042", "alice")]);
+    let mock_log = RecordingLogger.new();
+    provide [Database = mock_db, Logger = &mock_log] {
+        let o = process_order(OrderId(42)).unwrap();
+        assert_eq(o.id, OrderId(42));
+        assert_contains(&mock_log.entries(), &"processing");
+    }
+}
+```
+
+Блоки `provide [...]` обмежують область дії підставних реалізацій; бойове зв'язування
+відновлюється при виході. Усе, що в продакшені використовує `using [X]`, стає ін'єктованим у
+тестах.
+
+## Тестування шляху паніки {#testing-a-panic-path}
+
+```verum
+mount core.base.panic.{catch_unwind, PanicInfo};
+
+fn withdraw(balance: Int, amount: Int) -> Int {
+    if amount > balance { panic("insufficient funds"); }
+    balance - amount
+}
+
+@test
+fn withdrawing_more_than_the_balance_panics() {
+    let r: Result<Int, PanicInfo> = catch_unwind(|| withdraw(50, 100));
+    assert(r.is_err());
+
+    // Інша полярність, у тому самому тесті: коректне зняття НЕ повинно
+    // перехоплюватися. Одностороння перевірка так само пройде проти
+    // `catch_unwind`, який завжди відповідає `Err`.
+    let ok: Result<Int, PanicInfo> = catch_unwind(|| withdraw(100, 40));
+    assert(ok.is_ok());
+}
+```
+
+`catch_unwind` — це потрібний примітив, і він повертає
+`Result<T, PanicInfo>` — ніколи не `Result<T, Text>`.
+
+:::caution{title="Дві речі, які здаються робочими, але не працюють"}
+**`assert_panics` ніколи не проходить.** `core.base.panic.assert_panics` виглядає
+як очевидний вибір, але паніка, яку він має перехоплювати, виривається з нього: тіло, що панікує, провалює тест, а
+тіло, яке не панікує, провалює твердження. Не існує тіла, для якого він
+пройде. Використовуйте `catch_unwind`.
+
+**Пастка часу виконання — це не паніка.** `catch_unwind(|| { let _ = 10 / 0; })`
+НЕ повертає `Err` — ділення на нуль аварійно завершується з
+`Division by zero` ще до початку розкручування стека. Перехопити можна лише явний `panic(…)`
+(та допоміжні засоби перевірки, побудовані на ньому).
+
+**Тіло замикання, що закінчується інструкцією.** `|| { something_bad(); }`
+не зв'язує тип повернення узагальнення, і виклик відхиляється з
+`expected '_', found 'Unit'`. Завершуйте блок явним `()` або
+пишіть тіло як вираз — `|| something_bad()`.
+:::
+
+## Параметризована регресія {#parametrised-regression}
+
+```verum
+@test
+@test_case("",        true)
+@test_case("a",       true)
+@test_case("ab",      false)
+@test_case("aba",     true)
+@test_case("racecar", true)
+@test_case("hello",   false)
+@test_case("É̀É̀É̀",  true)        // історична помилка Unicode
+fn is_palindrome_table(input: Text, expected: Bool) {
+    assert_eq(is_palindrome(&input), expected);
+}
+```
+
+Додавайте рядок щоразу, коли випливає помилка; `[6]` стає історичним записом.
+
+## Знімок через stdout {#snapshot-via-stdout}
+
+Захопіть відрендерений вивід і порівняйте з еталонним (golden) файлом, закоміченим у
+репозиторій. Корисно для будь-якого коду, контракт якого — *«видати саме цей
+текст»*: форматери помилок, кодогенерація, pretty-принтери, довідкові екрани CLI:
+
+```verum
+mount stdlib.fs;
+
+@test
+fn renders_greeting_matches_golden() {
+    let out = render_greeting(&"Alice");
+    let golden = fs.read_to_string("tests/fixtures/greeting.golden").unwrap();
+    assert_eq(out, golden);
+}
+```
+
+Оновіть еталон, коли вивід змінено навмисно:
+`fs.write("tests/fixtures/greeting.golden", &actual)`.
+
+## Ізоляція нестабільного тесту {#locking-down-a-flake}
+
+```verum
+@test
+@ignore(reason = "depends on network — manual run only")
+fn fetches_real_data() { … }
+```
+
+```bash
+verum test                          # пропускає його
+verum test --include-ignored        # запускає його вручну
+verum test --ignored                # лише купа нестабільних / пропущених
+```
+
+Не видаляйте нестабільні тести — вони єдиний сигнал, що щось іде
+не так. Позначайте їх і виправляйте пізніше.
+
+## Перевірка регресії бенчмарків у CI {#bench-regression-check-in-ci}
+
+```bash
+# до змін: зафіксувати поточні числа
+verum bench --aot --save-baseline main
+
+# після змін: порівняти
+verum bench --aot --baseline main --noise-threshold 5.0 --format json > diff.json
+
+# перевірка CI: впасти, якщо якийсь бенчмарк справді регресував
+jq -e '[.results[] | select(.regressed == true)] | length == 0' diff.json
+```
+
+Регресія = медіана змістилася більше ніж на поріг І 95 % довірчі інтервали
+не перетинаються. Мають виконуватися обидві умови.
+
+## Дивіться також {#see-also}
+
+- **[Посібники → Найкращі практики тестування](/uk/docs/guides/testing-best-practices)** — правила проєктування й антипатерни.
+- **[Навчальні посібники → Проходження тестування](/uk/docs/tutorials/testing-walkthrough)** — повний шлях розробника.
+- **[Інструменти → Тестування властивостей](/uk/docs/tooling/property-testing)** — довідник генераторів і засобів стискання.
+- **[Кулінарна книга → Логічні функції](/uk/docs/cookbook/logic-functions)** — доведення інваріантів проти PBT.

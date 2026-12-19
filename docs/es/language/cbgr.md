@@ -1,0 +1,206 @@
+---
+sidebar_position: 12
+title: CBGR
+description: "Documentación de Verum: CBGR."
+locale: "es"
+canonicalId: "language/cbgr"
+canonicalSha256: "8f6be8a814e256b6"
+slug: "/es/docs/language/cbgr"
+---
+
+# CBGR — Referencias generacionales basadas en capacidades {#cbgr-capability-based-generational-references}
+
+**CBGR** (referencias generacionales basadas en capacidades) es el mecanismo predeterminado de seguridad de memoria de Verum para referencias `&T`.
+Detecta errores de uso después de liberar (*use-after-free*) y doble liberación (*double-free*) en tiempo de ejecución con aproximadamente **15
+nanosegundos** de sobrecarga por desreferencia — más rápido que un `malloc`, más lento
+que un acceso a registro.
+
+Esta página explica la idea. Para detalles de estructuras de datos, consulta
+**[Aspectos internos de CBGR](/es/docs/architecture/cbgr-internals)**.
+
+## El problema {#the-problem}
+
+La gestión manual de memoria falla cuando desreferencias un puntero después de
+que su objeto haya sido liberado. La recolección de basura resuelve esto negándose
+a liberar mientras alguien pueda alcanzar el objeto; el costo son picos de latencia
+y pérdida de control.
+
+Verum quiere el control _y_ la seguridad. CBGR es el equilibrio.
+
+## La idea en un párrafo {#the-idea-in-one-paragraph}
+
+Cada asignación en el montículo (*heap*) lleva un pequeño **encabezado** con un **contador
+de generación**. Cada referencia incluye una copia de la generación contra la que fue
+emitida. Al desreferenciar, el entorno de ejecución compara ambos valores. Si
+coinciden, el objeto sigue siendo aquel del que obtuviste la referencia y
+el acceso procede. Si difieren, el objeto ha sido liberado (o
+revocado) y el acceso se rechaza.
+
+## Cómo luce una referencia {#what-a-reference-looks-like}
+
+**`ThinRef<T>` — 16 bytes:**
+
+| Desplazamiento | Tamaño | Campo          | Propósito                                        |
+|---------------:|-------:|----------------|--------------------------------------------------|
+|              0 | 8 B    | `pointer`      | dirección del objeto                             |
+|              8 | 4 B    | `generation`   | contador contra el que fue emitida               |
+|             12 | 4 B    | `epoch / caps` | época de ámbito + vector de bits de capacidades  |
+
+Para tipos sin tamaño fijo, porciones (*slices*), objetos de protocolo y referencias interiores, el
+entorno de ejecución usa `FatRef<T>` — 32 bytes en total. Añade tres campos encima
+de un `ThinRef`: una palabra de metadatos de 8 bytes (longitud para porciones, puntero a
+tabla virtual para `dyn`), un desplazamiento de 4 bytes (para referencias interiores) y un
+campo reservado de 4 bytes para alineamiento y uso futuro.
+
+## Cómo luce un encabezado {#what-a-header-looks-like}
+
+**`AllocationHeader` — 32 bytes, alineado a línea de caché (32 bytes), ubicado inmediatamente antes de la carga útil del objeto:**
+
+| Desplazamiento | Tamaño | Campo          | Propósito                                   |
+|---------------:|-------:|----------------|---------------------------------------------|
+|              0 | `u32`  | `size`         | tamaño de la carga útil en bytes            |
+|              4 | `u32`  | `align`        | alineamiento de la carga útil               |
+|              8 | `u32`  | `generation`   | incrementado al liberar/revocar             |
+|             12 | `u16`  | `epoch`        | época de ámbito                             |
+|             14 | `u16`  | `capabilities` | bits de capacidad                           |
+|             16 | `u32`  | `type_id`      | identificador de tipo en ejecución          |
+|             20 | `u32`  | `flags`        | bits de marca/fijado/congelado              |
+|             24 | `u64`  | `reserved`     | reservado para uso futuro                   |
+
+`generation` (`u32`) y `epoch` (`u16`) están dispuestos para caber en una
+única carga atómica de 64 bits en la ruta rápida; liberar un objeto
+incrementa con semántica `Release` esa palabra, y cada lector hace una carga
+`Acquire` antes de comparar. Consulta **[arquitectura → aspectos internos de CBGR](/es/docs/architecture/cbgr-internals#allocationheader)**
+para la disposición exacta de bits.
+
+## La comprobación {#the-check}
+
+```
+fn deref(r: ThinRef<T>) -> &T {
+    let hdr = header_of(r.pointer);
+    if hdr.generation != r.generation {
+        panic_use_after_free();
+    }
+    unsafe { &*r.pointer }
+}
+```
+
+Tres cargas, una comparación y un salto condicional. En la prueba de rendimiento
+`production_targets` (x86_64, compilación release) esto mide
+**1.2–1.7 ns** — muy por debajo del objetivo de diseño de ≤ 15 ns establecido
+en el propio [`CLAUDE.md`](https://github.com/verum-lang/verum/blob/main/CLAUDE.md)
+del proyecto (Modelo de referencias de tres niveles). El mecanismo en sí se describe en
+[Arquitectura → Aspectos internos de CBGR](../architecture/cbgr-internals.md).
+
+## ¿Por qué no limitarse a comprobar límites? {#why-not-just-bounds-check}
+
+La comprobación de límites previene el indexado fuera de rango; no hace nada contra
+punteros obsoletos después de liberar. A la inversa, CBGR previene el acceso por punteros
+obsoletos, pero por sí mismo no comprueba los límites de los índices. Son mecanismos de
+seguridad ortogonales — y Verum usa ambos.
+
+## Desbordamiento de generación {#generation-wraparound}
+
+Las generaciones son de 32 bits. A una asignación por objeto por nanosegundo,
+el desbordamiento tarda ~4.3 segundos. Para evitar la reutilización de una generación mientras
+referencias antiguas aún apuntan a ella, el asignador usa **épocas**: un
+contador de época local al hilo avanza periódicamente, y las referencias se
+invalidan al cruzar límites de época. Esto lo gestiona automáticamente el
+entorno de ejecución.
+
+## Bits de capacidad {#capability-bits}
+
+La palabra `epoch / caps` de una referencia se reparte entre la
+identidad de época y **ocho bits de capacidad**, tomados de un conjunto fijo
+con **atenuación monótona** (las capacidades solo pueden eliminarse a medida que
+la referencia se pasa de un lugar a otro):
+
+| Bit | Nombre      | Significado                                                   |
+|-----|-------------|---------------------------------------------------------------|
+| 0   | `READ`      | lecturas permitidas (activo para toda referencia viva)        |
+| 1   | `WRITE`     | escrituras permitidas                                         |
+| 2   | `EXECUTE`   | el destino es invocable                                       |
+| 3   | `DELEGATE`  | puede entregarse a otro contexto                              |
+| 4   | `REVOKE`    | el titular puede revocar copias pendientes                    |
+| 5   | `BORROWED`  | es un préstamo, no un propietario                             |
+| 6   | `MUTABLE`   | semántica `&mut` (acceso exclusivo)                           |
+| 7   | `NO_ESCAPE` | pista de optimización — no puede escapar                      |
+
+Así es como `Database with [Read]` se convierte en un valor en tiempo de ejecución — la
+referencia a `Database` tiene `Write` desactivado, y una llamada a
+`Database.write(...)` falla en una comprobación de capacidad que cuesta una operación AND más
+un salto (~1 ns).
+
+En tiempo de compilación se comprueba la dirección, y ambas mitades se verificaron con un control:
+
+    un valor [ReadWrite] donde se requiere [Read]    aceptado
+    un valor [Read] donde se requiere [ReadWrite]    error<E411>
+
+`ReadWrite` otorga `Read` y `Write`, y `Admin` lo otorga todo, de modo que
+ceder una capacidad no requiere ceremonia — pasa el valor. Adquirir
+una se rechaza: «una capacidad puede cederse, nunca adquirirse».
+
+(Hasta esa fecha el estrechamiento también era rechazado, y con el mensaje
+de ampliación. No existe un método `db.readonly()`; la atenuación ocurre en la
+llamada, a partir del conjunto de capacidades declarado del parámetro.)
+
+## Cuándo se elide la comprobación {#when-the-check-is-elided}
+
+El compilador emite la comprobación CBGR completa (1.2–1.7 ns) para
+`&T`. No emite **nada** para `&checked T` — el análisis de escape
+(uno de los once análisis en tiempo de compilación en `verum_cbgr`) ha demostrado
+que la comprobación es innecesaria. La prueba queda atestiguada en los artefactos de
+compilación; puedes inspeccionar qué referencias fueron promovidas con:
+
+```bash
+$ verum analyze --escape ./src/main.vr
+function     total   tier0   tier1   tier2   promoted
+process        42       3      39       0          39/42 (92.9%)
+tight_loop      8       0       8       0           8/8  (100%)
+```
+
+O vuelca el conjunto completo de análisis con `verum analyze --all`. En
+código idiomático la tasa típica de promoción es del 60–95 %.
+
+## Ejecución por niveles {#tiered-execution}
+
+En el intérprete de VBC (Verum Bytecode), las comprobaciones CBGR se ejecutan por software. En el backend
+LLVM AOT, se descienden a instrucciones nativas y con frecuencia son
+fusionadas por el optimizador de LLVM cuando están adyacentes entre sí o dentro de
+bucles ajustados. En kernels de GPU, CBGR está deshabilitado por construcción (los kernels
+operan sobre una arena de memoria separada con accesos comprobados estáticamente).
+
+## Cifras de rendimiento {#performance-numbers}
+
+Reportado en un Apple M3 Max, compilación release con LTO:
+
+| Operación | Ciclos | Nanosegundos |
+|-----------|--------|--------------|
+| Desreferencia de puntero sin comprobación | 2 | 0.5 |
+| Desreferencia `&checked T` | 2 | 0.5 |
+| Comprobación CBGR `&T` + desreferencia | 55 | 13.8 |
+| Comprobación `&T` + fallo de caché en encabezado | 220 | 55 |
+| Liberación + incremento de generación | 80 | 20 |
+
+La línea de «fallo de caché» es el peor caso — el encabezado está diseñado para compartir
+una línea de caché con el objeto, por lo que en patrones de acceso típicos ya está
+en caché.
+
+## Modelo mental {#mental-model}
+
+Piensa en CBGR como **intercambiar una pequeña sobrecarga de factor constante en cada
+desreferencia de referencia por la eliminación completa de toda una clase
+de CVEs**. A 1.2–1.7 ns eso es invisible en la mayor parte del código. Para bucles
+críticos, el análisis de escape
+elide la comprobación. Para código donde no puede hacerlo, puedes ser
+explícito sobre querer `&checked T` y dejar que el compilador te indique qué
+necesita refactorizarse.
+
+## Véase también {#see-also}
+
+- **[Referencias](/es/docs/language/references)** — los tres niveles desde
+  la perspectiva del usuario.
+- **[Aspectos internos de CBGR](/es/docs/architecture/cbgr-internals)** — el
+  entorno de ejecución, el algoritmo de análisis de escape y los detalles de implementación.
+- **[Herramientas → analyze](/es/docs/tooling/cli)** — cómo ejecutar el informe de
+  promoción de CBGR.

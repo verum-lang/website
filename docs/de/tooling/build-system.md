@@ -1,0 +1,281 @@
+---
+sidebar_position: 2
+title: "Build-System"
+description: "Verum-Dokumentation: Build-System."
+locale: "de"
+canonicalId: "tooling/build-system"
+canonicalSha256: "b6d4c34254087783"
+slug: "/de/docs/tooling/build-system"
+---
+
+# Build-System {#build-system}
+
+`verum build` führt die vollständige Kompilierungspipeline (siehe
+[Architektur](/de/docs/architecture/compilation-pipeline)) mit inkrementeller
+und paralleler Ausführung aus.
+
+## Profile {#profiles}
+
+Drei integrierte Profile:
+
+- **`dev`** (Standard) — schnelle Kompilierung, Debug-Informationen, CBGR aktiv, `@verify(static)`.
+- **`release`** — LLVM -O3, LTO, gestrippt, aggressive CBGR-Promotion.
+- **`bench`** — Release + profilgestützte Hinweise, Debug-Symbole bleiben erhalten.
+
+Anpassung in `verum.toml`:
+
+```toml
+[profile.release]
+optimize = "aggressive"        # none | balanced | aggressive
+lto      = "thin"              # off | thin | full
+codegen-units = 1              # weniger = bessere Optimierung, langsamere Kompilierung
+strip    = true
+panic    = "abort"             # abort | unwind
+debug    = false
+incremental = false            # sauberen Build bei jeder Änderung erzwingen
+
+[verify]
+default_strategy  = "formal"
+solver_timeout_ms = 10_000
+```
+
+## Inkrementelle Kompilierung {#incremental-compilation}
+
+Funktionsbezogene Fingerabdrücke, geschlüsselt nach Quellcode- und
+Abhängigkeits-Hashes. Eine Bearbeitung von `src/lib.vr` invalidiert nur die
+tatsächlich geänderten Funktionen und deren transitiv nachgelagerte Aufrufer.
+Gespeichert in `target/.verum-cache/`.
+
+Typischer Neu-Build nach einer einzeiligen Änderung: ~200 ms für ein 50-KLOC-Projekt.
+
+## Parallelität {#parallelism}
+
+- **Inferenz**: modulweise parallel über `rayon`.
+- **MIR-Optimierung**: funktionsweise parallel.
+- **Codegen**: pro Übersetzungseinheit parallel, konfigurierbar über
+  `codegen-units`.
+- **SMT-Verifikation**: pro Verifikationsverpflichtung parallel, gemeinsamer Cache.
+
+`verum build -j 16` legt den Parallelitätsgrad explizit fest.
+
+## Cross-Kompilierung {#cross-compilation}
+
+```bash
+verum build --target aarch64-linux-gnu
+verum build --target wasm32-wasi
+verum build --target aarch64-apple-darwin
+```
+
+`--target <triple>` wird direkt an LLVM durchgereicht — die CLI validiert
+es nicht gegen eine feste Liste, sodass jedes von LLVMs Backend erkannte
+Target-Triple angefordert werden kann. End-to-End verifiziert (Modul-Triple,
+plattformspezifische Laufzeitkörper und ein gelinktes Objekt mit null
+undefinierten libc-Symbolen) für `x86_64-unknown-linux-gnu`,
+`aarch64-unknown-linux-gnu`, `x86_64-apple-darwin`,
+`aarch64-apple-darwin` und `x86_64-pc-windows-msvc`. Andere Triples —
+`wasm32-*`, `riscv64gc-*`, die Embedded-Targets — dürften auf demselben
+Mechanismus funktionieren, wurden aber noch nicht einzeln verifiziert.
+
+**`verum` bündelt keine Sysroots, Cross-Linker oder Plattform-SDKs.**
+Das abschließende Linken erfordert die separat installierte eigene Toolchain des
+Zielsystems — siehe [Installation → Verum-Programme cross-kompilieren](/de/docs/getting-started/installation#cross-compiling-verum-programs)
+für die Anforderungen und dafür, was `[cross_compile]` in `verum.toml`
+heute leistet und was nicht.
+
+## Build-Skripte — absichtlich nicht vorhanden {#build-scripts-there-are-none-on-purpose}
+
+Verum hat kein `build.vr` und keine Build-Skript-Phase. Ein Build-Skript
+ist ein zweites Programm, das der Typprüfer nicht sehen kann und das über
+stdout-Konventionen mit dem Build kommuniziert; die beiden Anwendungsfälle,
+für die es normalerweise eingesetzt wird, sind hier stattdessen erstklassige
+Sprachkonstrukte.
+
+**Native Bibliotheken** werden dort deklariert, wo sie verwendet werden, und die
+Linker-Zeile ergibt sich direkt aus der Deklaration:
+
+```verum
+@ffi("sqlite3")
+extern {
+    fn sqlite3_libversion_number() -> Int32;
+}
+```
+
+**Einlesen von Assets zur Kompilierzeit und Codegenerierung** sind `meta`-Funktionen,
+die während der Kompilierung laufen und wie jede andere Funktion typgeprüft werden.
+`BuildAssets` ist schreibgeschützt und auf das Projektverzeichnis beschränkt;
+`CompileDiag` verwandelt eine fehlende Eingabe in eine echte Diagnosemeldung
+statt in einen fehlgeschlagenen Prozess:
+
+```verum
+mount core.meta.contexts.{BuildAssets, CompileDiag};
+mount core.meta.span.{Span};
+
+meta fn schema_text() -> Text using [BuildAssets, CompileDiag] {
+    match BuildAssets.load_text("assets/schema.sql") {
+        Result.Ok(text) => text,
+        Result.Err(_) => {
+            CompileDiag.emit_error("assets/schema.sql is missing", Span.call_site());
+            ""
+        }
+    }
+}
+```
+
+Siehe [meta/staging](/de/docs/language/meta/staging) dafür, wann eine
+`meta`-Funktion ausgeführt wird, und [meta/token-api](/de/docs/language/meta/token-api)
+für das Generieren von Code statt des Einlesens von Daten.
+
+## Features {#features}
+
+Feature-Flags im Cargo-Stil:
+
+```toml
+[features]
+default = ["std", "tls"]
+std = []
+tls = ["openssl"]
+gpu = ["opencl"]
+```
+
+```bash
+verum build --features gpu
+verum build --no-default-features
+verum build --all-features
+```
+
+## Linken {#linking}
+
+CLI-Flags decken die gängigen Fälle ab; der Manifest-Abschnitt `[linker]`
+übernimmt plattformspezifische Überschreibungen.
+
+**Schnellschalter** (1-zu-1-Entsprechung zu CLI-Flags):
+
+```bash
+verum build --lto thin            # Link-Time-Optimierung
+verum build --lto full            # maximale Gewinne, längeres Linken
+verum build --static-link         # statisches Linken anfordern; Ausgabe prüfen
+verum build --strip               # alle Symbole entfernen
+verum build --strip-debug         # nur Debug-Informationen entfernen, Namen behalten
+```
+
+**Manifest-Abschnitt**:
+
+```toml
+[linker]
+# Globale Standardwerte
+extra_flags = ["-Wl,--as-needed"]
+libraries   = ["m", "pthread"]
+
+# Plattformspezifische Überschreibungen — werden beim passenden Target
+# mit den globalen Standardwerten zusammengeführt.
+[linker.macos]
+extra_flags = ["-framework", "CoreFoundation"]
+
+[linker.linux]
+libraries   = ["dl", "rt"]
+
+[linker.windows]
+libraries   = ["kernel32", "user32"]
+```
+
+Explizit angeforderte Fremdbibliotheken bleiben Abhängigkeiten des Programms.
+Weder `--static-link` noch die statische Einbindung einer Fremdbibliothek belegen
+[Zero-libc-Konformität](/de/docs/architecture/no-libc-architecture).
+
+Profilgebundene Überschreibungen (Produktionsoptimierungen greifen nur in `release`):
+
+```toml
+[profile.release.linker]
+lto   = "full"
+strip = true
+```
+
+Prioritätsreihenfolge für einen bestimmten Build: `CLI-Flag > [profile.<active>.linker] > [linker.<os>] > [linker] > Standard`.
+
+## Zwischenartefakte ausgeben {#emitting-intermediate-artefacts}
+
+Wenn Sie die Ausgabe des Compilers Schritt für Schritt inspizieren müssen:
+
+```bash
+verum build --emit-asm      # → target/*.s     (zielspezifisches Assembly)
+verum build --emit-llvm     # → target/*.ll    (LLVM IR, menschenlesbar)
+verum build --emit-bc       # → target/*.bc    (LLVM-Bitcode, für externes LTO)
+verum build --emit-types    # → quellnahe *.vtyp (eingeschränkter Typ-Snapshot)
+verum build --emit-vbc      # → target/*.vbc.txt (VBC-Disassemblierung)
+verum build --keep-temps    # temporäre Dateien nach dem Build nicht löschen
+```
+
+`--emit-types` exportiert einen optionalen `.vtyp`-Snapshot neben der Eingabequelle.
+Sein Quellextraktor unterstützt eine eingeschränkte Menge expliziter Typannotationen.
+Er meldet einen Fehler für Verträge, die er nicht bewahren kann, einschließlich
+generischer oder kontextabhängiger Deklarationen, inferierter Rückgabetypen und
+importierter Deklarationsidentitäten. Auch das implizite Prelude ist ein Import,
+sodass gewöhnliche Module, die es verwenden, von diesem Exporter noch nicht
+unterstützt werden. Ein Exportfehler darf nicht als erfolgreicher Snapshot gewertet
+werden. VBC-Archive der Standardbibliothek und deren Metadaten für die Typprüfung
+verwenden getrennte Formate.
+
+Jede Kombination kann übergeben werden; jedes Flag ist unabhängig. Diese ersetzen
+das Ausgabebinärprogramm, wenn sie gesetzt sind (ein Build, der nur `--emit-llvm`
+ausgibt, stoppt vor der nativen Codegen-Phase).
+
+## Qualitätsverlust ist ein Build-Fehler {#degradation-is-a-build-error}
+
+Wenn der Compiler eine Aufgabe nicht sauber erledigen kann, bricht er ab, statt
+etwas zu erzeugen, das sich linken lässt und sich dann merkwürdig verhält. Zwei Beispiele:
+Eine fehlschlagende Monomorphisierung lässt generische Aufrufstellen auf den
+gelöschten Rumpf auflösen, und eine Signaturkollision hinterlässt eine Funktion, die
+ohne ihren Rumpf deklariert ist — das Binärprogramm linkt, der Aufruf findet Datenmüll.
+Beides lässt den Build fehlschlagen, und die Fehlermeldung nennt die betroffene Stelle.
+
+Falls Sie das ältere, nachgiebigere Verhalten benötigen — etwa beim Eingrenzen
+einer vorgelagerten Änderung oder beim Ausliefern eines Builds, bei dem eine
+einzelne beeinträchtigte Stelle verstanden und akzeptabel ist — fordern Sie es
+explizit an:
+
+```bash
+verum build --lenient          # beeinträchtigte Stellen warnen statt abzubrechen
+```
+
+Das Flag gilt prozessweit und ist bewusst explizit: Beheben Sie bevorzugt die
+gemeldete Stelle und behalten Sie `--lenient` dem Fall vor, in dem Sie entschieden
+haben, dass der Qualitätsverlust dieses eine Mal akzeptabel ist.
+
+## Ausgabe {#output}
+
+```
+target/
+├── debug/
+│   ├── myprog            # ausführbare Datei (oder myprog.cog für eine Bibliothek)
+│   ├── myprog.vbc        # Bytecode
+│   └── deps/             # Abhängigkeitsartefakte
+├── release/
+│   └── myprog            # mit LTO, gestrippt
+├── bench/drivers/        # durch `verum bench --aot` synthetisierte Treiber
+├── test/                 # Test-Binaries je Test + Coverage-profraw
+│   ├── pbt-regressions.json  # PBT-Regressionsdatenbank
+│   └── coverage/
+└── .verum-cache/         # inkrementelle Fingerabdrücke
+```
+
+## `cargo`-ähnlicher Workspace {#cargo-like-workspace}
+
+```toml
+# verum.toml im Workspace-Wurzelverzeichnis
+[workspace]
+members = ["core", "api", "cli", "tools/*"]
+default-members = ["api", "cli"]
+
+[workspace.dependencies]
+serde = "1.4"
+```
+
+Workspace-Mitglieder teilen sich eine Lockfile; gemeinsame Abhängigkeiten teilen
+sich die Versionen.
+
+## Siehe auch {#see-also}
+
+- **[Cog-Pakete](/de/docs/tooling/cog-packages)** — Distribution.
+- **[verum.toml-Referenz](/de/docs/reference/verum-toml)** — Manifest-Schema.
+- **[Architektur → Kompilierungspipeline](/de/docs/architecture/compilation-pipeline)**
+  — was `verum build` tatsächlich tut.

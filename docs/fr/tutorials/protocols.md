@@ -1,0 +1,339 @@
+---
+sidebar_position: 11
+title: Protocoles
+description: "Construire un petit framework Serialize/Deserialize et découvrir par la pratique le système d'interfaces de Verum."
+locale: "fr"
+canonicalId: "tutorials/protocols"
+canonicalSha256: "2fff92f176e5a3b9"
+slug: "/fr/docs/tutorials/protocols"
+---
+
+# Tutoriel : Protocoles {#tutorial-protocols}
+
+Les protocoles sont les interfaces de Verum — l'équivalent des traits de Rust ou
+des classes de types de Haskell. Ce tutoriel construit un **petit framework de
+sérialisation** de zéro : définir le protocole, l'implémenter pour les types
+fondamentaux, le dériver pour les types utilisateur, et voir comment les génériques
+et les bornes de protocole se composent.
+
+**Durée : 45 minutes.**
+
+**Prérequis :** les génériques (issus du
+[tour du langage](/fr/docs/getting-started/tour)), le filtrage par motifs de base.
+
+## Étape 1 — Définir le protocole {#step-1-define-the-protocol}
+
+```verum
+// src/serialize.vr
+pub type Serialize is protocol {
+    fn write(&self, out: &mut SerializeBuf);
+}
+
+pub type SerializeBuf is { bytes: List<Byte> };
+
+implement SerializeBuf {
+    pub fn new() -> Self {
+        Self { bytes: List.new() }
+    }
+
+    pub fn push_byte(&mut self, b: Byte) {
+        self.bytes.push(b);
+    }
+
+    pub fn push_bytes(&mut self, b: &[Byte]) {
+        self.bytes.extend(b);
+    }
+
+    pub fn into_bytes(self) -> List<Byte> {
+        self.bytes
+    }
+}
+```
+
+Le seul travail d'une implémentation de `Serialize` est d'écrire ses octets dans
+le tampon. L'API du tampon est concrète (pas de généricité sur la sortie) par
+simplicité ; un vrai framework utiliserait un protocole `Write`. Nous y
+viendrons.
+
+## Étape 2 — Implémenter pour les types primitifs {#step-2-implement-for-primitives}
+
+```verum
+// src/impls.vr
+mount .self.serialize.*;
+
+implement Serialize for Int {
+    fn write(&self, out: &mut SerializeBuf) {
+        let bytes = self.to_le_bytes();       // little-endian, 8 octets
+        out.push_bytes(&bytes);
+    }
+}
+
+implement Serialize for Bool {
+    fn write(&self, out: &mut SerializeBuf) {
+        out.push_byte(if *self { 1 } else { 0 });
+    }
+}
+
+implement Serialize for Text {
+    fn write(&self, out: &mut SerializeBuf) {
+        let bytes = self.as_bytes();
+        let len = bytes.len();
+        (len as Int).write(out);              // préfixe de longueur
+        out.push_bytes(bytes);
+    }
+}
+```
+
+Chaque implémentation est une recette. Notez la récursion dans `Text` —
+`(len as Int).write(out)` appelle l'implémentation pour `Int`.
+
+## Étape 3 — Implémenter pour un tuple {#step-3-implement-for-a-tuple}
+
+Les protocoles se composent avec les génériques :
+
+```verum
+implement<A: Serialize, B: Serialize> Serialize for (A, B) {
+    fn write(&self, out: &mut SerializeBuf) {
+        self.0.write(out);
+        self.1.write(out);
+    }
+}
+```
+
+Désormais `(42, "hello")`, `(true, false)` et toute paire dont les composantes
+sont elles-mêmes `Serialize` fonctionnent automatiquement.
+
+## Étape 4 — Utiliser le protocole {#step-4-use-the-protocol}
+
+```verum
+// src/main.vr
+mount .self.serialize.*;
+mount .self.impls.*;
+
+fn main() {
+    let mut out = SerializeBuf.new();
+    42.write(&mut out);
+    "hello".write(&mut out);
+    (true, 100).write(&mut out);
+
+    let bytes = out.into_bytes();
+    print(f"wrote {bytes.len()} bytes: {bytes:?}");
+}
+```
+
+```bash
+$ verum run
+wrote 26 bytes: [42, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 104, 101, 108, 108, 111, 1, 100, 0, 0, 0, 0, 0, 0, 0]
+```
+
+## Étape 5 — Implémenter pour `List<T>` {#step-5-implement-for-list}
+
+```verum
+implement<T: Serialize> Serialize for List<T> {
+    fn write(&self, out: &mut SerializeBuf) {
+        (self.len() as Int).write(out);        // préfixe de longueur
+        for item in self.iter() {
+            item.write(out);
+        }
+    }
+}
+```
+
+Avec ceci, `List<Int>`, `List<Text>` et `List<(Bool, Int)>` se sérialisent
+tous — le compilateur construit la bonne chaîne d'implémentations.
+
+## Étape 6 — Dériver pour les types utilisateur {#step-6-derive-for-user-types}
+
+Écrire `Serialize` pour chaque enregistrement serait fastidieux. Utilisez
+`@derive(Serialize)` pour que le compilateur le génère :
+
+```verum
+@derive(Serialize)
+type User is {
+    id:    Int,
+    name:  Text,
+    admin: Bool,
+};
+
+fn main() {
+    let u = User { id: 42, name: "Alice", admin: true };
+    let mut out = SerializeBuf.new();
+    u.write(&mut out);
+    print(f"{out.into_bytes().len()} bytes");
+}
+```
+
+`@derive(Serialize)` synthétise l'implémentation évidente : écrire chaque champ
+dans l'ordre de déclaration. Pour les variantes, la dérivation écrit également un
+octet d'étiquette pour le discriminant.
+
+Voir [cookbook/write-a-derive](/fr/docs/cookbook/write-a-derive) pour apprendre
+à écrire votre propre macro derive — c'est la même mécanique.
+
+## Étape 7 — Ajouter un second protocole (`Deserialize`) {#step-7-add-a-second-protocol-deserialize}
+
+```verum
+pub type Deserialize is protocol {
+    fn read(input: &mut DeserializeBuf) -> Result<Self, DeserializeError>;
+}
+
+pub type DeserializeBuf is {
+    bytes: List<Byte>,
+    pos:   Int,
+};
+
+implement DeserializeBuf {
+    pub fn new(bytes: List<Byte>) -> Self {
+        Self { bytes, pos: 0 }
+    }
+
+    pub fn read_byte(&mut self) -> Result<Byte, DeserializeError> {
+        if self.pos >= self.bytes.len() {
+            return Result.Err(DeserializeError.Eof);
+        }
+        let b = self.bytes[self.pos];
+        self.pos += 1;
+        Result.Ok(b)
+    }
+
+    pub fn read_bytes(&mut self, n: Int) -> Result<&[Byte], DeserializeError> {
+        if self.pos + n > self.bytes.len() {
+            return Result.Err(DeserializeError.Eof);
+        }
+        let slice = &self.bytes[self.pos..self.pos + n];
+        self.pos += n;
+        Result.Ok(slice)
+    }
+}
+
+type DeserializeError is Eof | InvalidData(Text);
+```
+
+Et l'aller-retour :
+
+```verum
+implement Deserialize for Int {
+    fn read(input: &mut DeserializeBuf) -> Result<Self, DeserializeError> {
+        let bytes = input.read_bytes(8)?;
+        Result.Ok(Int.from_le_bytes(bytes.try_into().unwrap()))
+    }
+}
+```
+
+## Étape 8 — Extension de protocole (`extends`) {#step-8-protocol-extension-extends}
+
+Combinez des protocoles avec `extends` :
+
+```verum
+pub type Serde is protocol extends Serialize + Deserialize {
+    // Tout type qui implémente à la fois Serialize et Deserialize
+    // implémente automatiquement Serde.
+}
+
+fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
+    let mut out = SerializeBuf.new();
+    value.write(&mut out);
+    let mut input = DeserializeBuf.new(out.into_bytes());
+    T.read(&mut input)
+}
+```
+
+`Serde` est un **protocole marqueur** — il n'ajoute aucune méthode, mais tout type
+qui implémente à la fois `Serialize` et `Deserialize` l'obtient gratuitement.
+Utile pour exiger l'aller-retour complet à une frontière.
+
+## Étape 9 — Types associés {#step-9-associated-types}
+
+Pour un protocole qui produit un type spécifique :
+
+```verum
+pub type Parser is protocol {
+    type Output;
+    fn parse(&self, input: &Text) -> Result<Self.Output, ParseError>;
+}
+
+type IntParser is ();
+
+implement Parser for IntParser {
+    type Output = Int;
+    fn parse(&self, input: &Text) -> Result<Int, ParseError> {
+        input.trim().parse_int().ok_or(ParseError.InvalidInt)
+    }
+}
+```
+
+`Self.Output` dans la signature fait référence au type choisi par l'implémenteur.
+L'appel à `IntParser.parse("42")` vous donne `Result<Int, ParseError>`
+— le système de types propage ce choix.
+
+## Étape 10 — Types associés génériques (GAT) {#step-10-generic-associated-types-gats}
+
+Un type associé peut lui-même prendre des paramètres, de sorte que l'implémenteur
+fournit un *constructeur* de type plutôt qu'un type unique :
+
+```verum
+public type Wrapper is protocol {
+    type Wrapped<T>;
+    fn wrap<T>(&self, x: T) -> Self.Wrapped<T>;
+};
+```
+
+L'implémentation doit le lier avec le même nombre de paramètres —
+`type Wrapped<T> = List<T>;`, et non `type Wrapped = List<Int>;`.
+
+Les GAT sont l'outil des abstractions d'ordre supérieur. Notez qu'une durée de vie
+n'est **pas** un paramètre ici : `type Iter<'a>` est accepté par le parseur, mais les
+annotations de durée de vie sont écartées par le vérificateur, si bien que cette écriture déclare un
+type associé sans aucun paramètre. Voir
+[language/protocols](/fr/docs/language/protocols#generic-associated-types-gats).
+
+## Étape 11 — Spécialisation {#step-11-specialisation}
+
+Pour les types où une implémentation plus spécifique est plus rapide, utilisez
+`@specialize` :
+
+```verum
+@specialize
+implement Serialize for List<Byte> {
+    fn write(&self, out: &mut SerializeBuf) {
+        (self.len() as Int).write(out);
+        out.push_bytes(self.as_slice());    // un seul memcpy, aucun appel par élément
+    }
+}
+```
+
+L'implémentation générique `implement<T: Serialize> for List<T>` continue de fonctionner pour
+`List<Int>` ou `List<Text>` ; le compilateur n'utilise la version
+spécialisée que pour `List<Byte>`.
+
+## Ce que vous avez construit {#what-you-built}
+
+Un framework de sérialisation minimal mais réel :
+
+- Les protocoles `Serialize` / `Deserialize`.
+- Des implémentations pour les primitives, les tuples, `List<T>`.
+- `@derive(Serialize)` sur des types utilisateur.
+- `Serde` comme protocole marqueur étendant les deux.
+- Les types associés (`Parser.Output`).
+- La spécialisation pour `List<Byte>`.
+
+Et en chemin, vous avez vu :
+
+- Les définitions et implémentations de protocoles.
+- Les paramètres génériques bornés par des protocoles.
+- L'extension de protocole avec `extends`.
+- Les appels récursifs de protocoles (`Text` appelle l'implémentation de `Int`).
+- La mécanique de dérivation via `@derive(...)`.
+
+## À lire ensuite {#what-to-read-next}
+
+- **[language/protocols](/fr/docs/language/protocols)** — GAT, bornes
+  négatives, spécialisation, cohérence.
+- **[language/generics](/fr/docs/language/generics)** — paramètres de type,
+  bornes, HKT.
+- **[cookbook/write-a-derive](/fr/docs/cookbook/write-a-derive)** — comment
+  écrire votre propre macro `@derive(...)`.
+- **[language/metaprogramming](/fr/docs/language/meta/overview)** —
+  les fondations `meta fn` / `quote` de derive.
+- **[`stdlib/base`](/fr/docs/stdlib/base)** — les protocoles fournis par la
+  bibliothèque standard (Eq, Ord, Hash, Clone, Display, Debug, Default, etc.).

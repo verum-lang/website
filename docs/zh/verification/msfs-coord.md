@@ -1,0 +1,291 @@
+---
+sidebar_position: 20
+title: "MSFS 坐标 (Framework, ν, τ)"
+description: "Verum 文档：MSFS 坐标 (Framework, ν, τ)。"
+locale: "zh"
+canonicalId: "verification/msfs-coord"
+canonicalSha256: "4b79b71dc914b354"
+slug: "/zh/docs/verification/msfs-coord"
+---
+
+# MSFS 坐标 — 定理的 `(Framework, ν, τ)` 格 {#msfs-coordinate-framework-ν-τ-lattice-for-theorems}
+
+> Verum 中的每条定理都具有规范的 MSFS 坐标 `(Framework, ν, τ)`：它依赖哪些 Rich 基础、处于何种 Diakrisis ν-层级，以及其证明是内涵的（τ=1）还是外延的（τ=0）。该坐标在审计时计算，并将定理投影到 MSFS 的分类 2-stack `𝔐` 中。
+
+
+---
+
+## 1. MSFS 分类器 {#1-the-msfs-classifier}
+
+`𝔐` 是形式系统的模空间——MSFS 的分类 2-stack（[Sereda 2026, DOI 10.5281/zenodo.19755781](https://doi.org/10.5281/zenodo.19755781)）：它的点是 *Rich 基础*（满足 (R1)–(R5) 的形式理论）的 Morita 等价类，其 k-态射是忠实解释与可证明的自然等价。
+
+定理 T 在 `𝔐` 中具有一个*坐标* `(Fw, ν, τ)`：
+
+- **Fw** — 框架足迹：T 所依赖的 `@framework(name, citation)` 公理集合。通过遍历 T 的 CoreTerm 并提取每个 `FrameworkAxiom` 节点计算得出。
+- **ν** — Diakrisis 深度分层序数：T 的推理具有多少重 M-迭代。对于普通归纳证明为有限值；对于调用 ∞-范畴基础设施的证明为 ω；对于组合多个 ω-层级依赖的证明为 ω·n+k。
+- **τ** — 内涵标志：`true`（内涵的，MLTT 切片）表示遵循内涵相等性的证明；`false`（外延的，ETT 切片）表示依赖算子代数坍缩或定义坍缩（例如 Connes 重构、Petz 分类）的证明。
+
+该坐标通过以下命令计算并输出：
+
+```bash
+verum audit --coord src/   # 纯文本输出
+verum audit --coord --format json src/   # 适合 CI
+```
+
+---
+
+## 2. `Ordinal` 类型 {#2-the-ordinal-type}
+
+ν 是一个*可数序数*；`core.theory_interop.coord` 提供了覆盖 ε₀ 以下一切序数的编码——远超标准六元组（six-pack）所需。该编码是 ε₀ 以下的规范康托尔范式前缀：
+
+```verum
+@derive(Clone)
+public type Ordinal is {
+    omega_coefficient: Int,   // 0 ⇒ 有限；1 ⇒ ω；2 ⇒ ω·2；…
+    finite_offset:     Int,   // 加法余项
+};
+```
+
+序对 `(omega_coefficient, finite_offset)` 编码序数 `ω·omega_coefficient + finite_offset`，因此：
+
+| 序数 | `omega_coefficient` | `finite_offset` |
+|---|---|---|
+| 0 | 0 | 0 |
+| 1, 2, 3, … | 0 | 1, 2, 3, … |
+| ω | 1 | 0 |
+| ω + 1, ω + 2 | 1 | 1, 2 |
+| ω·2 | 2 | 0 |
+| ω·2 + 1 | 2 | 1 |
+| ω·n + k | n | k |
+
+构造子：
+
+```verum
+ord_zero()                   // 0
+ord_finite(n)                // n
+ord_omega()                  // ω
+ord_omega_plus(k)            // ω + k
+ord_omega_times(n)           // ω · n
+ord_omega_times_plus(n, k)   // ω·n + k
+```
+
+比较 `ord_lt(a, b)` 对该序对采用字典序——在 ε₀ 以下严格忠实于序数 `<` 关系：`ω·a₁ + b₁ < ω·a₂ + b₂  ⇔  a₁ < a₂ ∨ (a₁ = a₂ ∧ b₁ < b₂)`。`ord_max` 返回字典序最大值；`ord_eq` 为结构相等。
+
+相同的编码也位于 `<implementation> commands/audit.rs::CliOrdinal` 中，从而使 `.vr` 标准库与 CLI 在 ν 的呈现上逐字节一致。该共享编码是单一事实来源。
+
+---
+
+## 3. 标准六元组 ν-表 {#3-the-standard-six-pack-ν-table}
+
+`core.theory_interop.coord::known_ordinal` 提供了针对 VVA 标准六元组（[验证接口](framework-axioms.md)）以及中性 Actic 表达的精选 `(framework, ν)` 查找表：
+
+| 框架 | ν | 理据 |
+|---|---|---|
+| `actic.raw` | 0 | 无基础；格的中性元。 |
+| `lurie_htt` | ω | ∞-范畴完备化，ω-层级基础设施。 |
+| `schreiber_dcct` | ω + 2 | 凝聚 ∞-拓扑斯以 `∫ ⊣ ♭ ⊣ ♯`（两个额外模态）扩展 `lurie_htt`。 |
+| `connes_reconstruction` | ω | 算子代数 ∞-呈现；与 Lurie HTT 同深度。 |
+| `petz_classification` | 2 | 有限维矩阵度量；有界分析。 |
+| `arnold_catastrophe` | 2 | 余维 ≤ 4 的范式分类器；有界余维。 |
+| `baez_dolan` | ω + 1 | 带稳定化假设的 n-范畴。 |
+| `owl2_fs` | 1 | SROIQ 可判定描述逻辑片段；有界模态深度的一阶逻辑。 |
+
+用户自定义框架会回退到 `(0, intensional)`。该表为*精选表*——社区框架可通过标准的 `@framework` 注册流程申请条目。
+
+---
+
+## 4. τ-标志 {#4-the-τ-flag}
+
+τ 用于区分*内涵*基础（Per Martin-Löf — 类型即命题，相等即路径）与*外延*基础（Bishop — 类型即集合，相等性可判定）。Verum 的内核是 τ=1（内涵的，CCHM 立方体基线）；如果一个框架公理包的主体讨论内涵结构（等价、路径、同伦），则其 τ=1；如果讨论外延结构（算子代数、希尔伯特空间投影、有界矩阵度量），则其 τ=0。
+
+| 框架 | τ | 备注 |
+|---|---|---|
+| `actic.raw` | extensional | 平凡外延——无基础。 |
+| `lurie_htt` | intensional | 拟范畴、∞-范畴等价。 |
+| `schreiber_dcct` | intensional | 凝聚 ∞-拓扑斯原语即路径。 |
+| `connes_reconstruction` | extensional | 谱三元组定义坍缩。 |
+| `petz_classification` | extensional | 在定义相等意义下判定的算子单调函数。 |
+| `arnold_catastrophe` | intensional | 拓扑突变范式。 |
+| `baez_dolan` | intensional | n-范畴基础设施是内涵的。 |
+| `owl2_fs` | intensional | 描述逻辑语法树携带内涵路径信息。 |
+
+`coord_of(α)` 函数直接从查找表返回 `(α.framework, ν, τ)`。
+
+---
+
+## 5. `theorem_coord` 投影 {#5-the-theoremcoord-projection}
+
+一条定理通常依赖**多个**框架公理。`theorem_coord` 将一组 MSFS 坐标投影到 `(Set<Framework>, Ordinal, TauFlag)` 格中的上界：
+
+```verum
+public type MsfsTheoremCoord is {
+    frameworks: List<Text>,    // 已排序、去重
+    ordinal:    Ordinal,       // 依赖项的上确界
+    tau:        Bool,          // ∧（当且仅当所有依赖均为内涵时为内涵）
+};
+
+public fn theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord;
+```
+
+格论语义：
+
+- **`frameworks`** — 各公理框架名称的集合并集。该列表即*足迹*：证明栖居于哪些 Rich 基础之中。
+- **`ordinal`** — 各公理序数的上确界（字典序最大值）。调用 `lurie_htt` (ω) 和 `petz_classification` (2) 的定理具有 ν = ω；调用 `schreiber_dcct` (ω+2) 和 `lurie_htt` (ω) 的定理具有 ν = ω+2。
+- **`tau`** — *合取性的*：仅当每个依赖项都是内涵的，定理才是内涵的。单个外延依赖就会将整条定理翻转为外延——外延性是 τ-合取的*吸收元*，这映射了如下元理论事实：任意上下文中的外延公理都会迫使其使用方进入外延切片。
+
+无依赖的定理落在 `(∅, 0, intensional)`——即该格的底元，与仅内核基线相匹配。
+
+### 5.1 演练示例 {#5-1-worked-example}
+
+```verum
+mount core.action.articulation;
+mount core.theory_interop.coord;
+
+let mut deps: List<MsfsCoord> = List.new();
+deps.push(coord_of(articulation_new("lurie_htt", "Lurie 2009", "yoneda")));
+deps.push(coord_of(articulation_new("schreiber_dcct", "Schreiber 2013", "shape")));
+deps.push(coord_of(articulation_new("petz_classification", "Petz 1996", "monotone")));
+
+let agg: MsfsTheoremCoord = theorem_coord(deps);
+
+// { ω, ω+2, 2 } 上的上确界 = ω+2
+assert(ord_eq(agg.ordinal.clone(), ord_omega_plus(2)));
+
+// petz_classification 是外延的 ⇒ 整条定理是外延的
+assert(!agg.tau);
+
+// 记录了三个框架。
+assert(agg.frameworks.len() == 3);
+```
+
+---
+
+## 6. `verum audit --coord` CLI {#6-the-verum-audit-coord-cli}
+
+`verum audit --coord` 遍历项目中的每个 `@framework(name, "citation")` 标记（定理、引理、推论、公理），并将每个唯一框架投影到其 `(Framework, ν, τ)` 坐标。纯文本输出按框架分组并附带 ν / τ 横幅；JSON 输出则发射结构化的 `(omega_coefficient, finite_offset)` 序对，使消费方无需重新解析 Unicode 渲染即可按字典序排序。
+
+```bash
+$ verum audit --coord
+         --> Computing MSFS coordinate (Framework, ν, τ) per theorem
+
+MSFS coordinate (Framework, ν, τ) per theorem
+──────────────────────────────────────────────────
+  Parsed 1 .vr file(s), skipped 0 unparseable file(s).
+
+  Found 4 theorem-level marker(s) across 4 framework(s):
+
+  ▸ connes_reconstruction  ν=ω  τ=extensional  (1 marker)
+    · axiom spectral_reconstruction  —  Connes-Chamseddine 2008  (src/lib.vr)
+
+  ▸ lurie_htt  ν=ω  τ=intensional  (1 marker)
+    · axiom yoneda_full  —  Lurie 2009 — HTT 6.2.2.7  (src/lib.vr)
+
+  ▸ petz_classification  ν=2  τ=extensional  (1 marker)
+    · axiom monotone_metrics  —  Petz 1996  (src/lib.vr)
+
+  ▸ schreiber_dcct  ν=ω+2  τ=intensional  (1 marker)
+    · axiom cohesive_modalities  —  Schreiber arXiv:1310.7930  (src/lib.vr)
+```
+
+JSON 输出（节选）：
+
+```json
+{
+  "schema_version": 1,
+  "frameworks": [
+    {
+      "framework": "lurie_htt",
+      "ordinal": "ω",
+      "ordinal_omega_coefficient": 1,
+      "ordinal_finite_offset": 0,
+      "tau": true,
+      "usages": [
+        {
+          "item_kind": "axiom",
+          "item_name": "yoneda_full",
+          "citation": "Lurie 2009 — HTT 6.2.2.7",
+          "file": "src/lib.vr"
+        }
+      ]
+    }
+  ]
+}
+```
+
+结构化序对 `(ordinal_omega_coefficient, ordinal_finite_offset)` 使仪表盘无需解析 Unicode 字形即可正确排序 `{ω, ω+2, 2, 0}`。
+
+---
+
+## 7. 三个理论互操作操作 {#7-the-three-theory-interop-operations}
+
+`core.theory_interop.core` 提供了验证接口中的三个操作：
+
+```verum
+public fn load_theory(T: TheoryDescriptor) -> Articulation;        // §10.1
+public fn translate(source, target, partial)                       // §10.2
+    -> Result<ArticulationFunctor, ObstructionReport>;
+public fn check_coherence(translations: List<ArticulationFunctor>) // §10.3
+    -> Result<DescentWitness, CoherenceFailure>;
+```
+
+### 7.1 `load_theory` — 米田嵌入 {#7-1-loadtheory-yoneda-embedding}
+
+加载外部理论 `T`（公理 + 签名 + 可选模型范畴），并通过米田嵌入 `y: T → PSh(T)` 将其注册为一个 Articulation。该嵌入是全忠实的，因此已注册的 Articulation 在范畴意义上等价于输入理论。
+
+### 7.2 `translate` — Kan 扩张 {#7-2-translate-kan-extension}
+
+计算部分函子 `F₀: source.generators → target`，然后计算逐点左 Kan 扩张 `Lan F₀`。返回 `ArticulationFunctor`（见证）或带有度量 `Obs(F) ∈ [0, 1]` 的 `ObstructionReport`。
+
+§10.2 裁定阈值划分（由 `core.theory_interop.coord::TranslationVerdict` 提供）：
+
+| 范围 | 裁定 | 是否准入？ |
+|---|---|---|
+| `Obs(F) == 0` | Morita 等价见证 | 是 |
+| `(0, 0.05]` | 强翻译 | 是 |
+| `(0.05, 0.20]` | 中等翻译 | 是 |
+| `(0.20, 0.50]` | 弱翻译 | 是 |
+| `(0.50, 1]` | 不可翻译（拒绝） | 否 |
+
+```verum
+let verdict: TranslationVerdict = verdict_of(0.10);
+match verdict {
+    Moderate => print("translation admitted with caveats"),
+    _        => panic("expected Moderate"),
+}
+assert(verdict_admits(Moderate));
+assert(!verdict_admits(Untranslatable));
+```
+
+### 7.3 `check_coherence` — Čech 下降 {#7-3-checkcoherence-čech-descent}
+
+从一组翻译构建成对交集的余单纯形图，并在三重重叠上验证上循环条件。返回 `DescentWitness`（成功）或 `CoherenceFailure`（附带失败的具体上循环）。
+
+这是使理论翻译*网络*形成全局一致图景的**下降操作**：翻译在三重重叠上达成一致，因此它们粘合成单一的全局截面。
+
+---
+
+## 8. 代码库索引 {#8-where-to-look-in-the-codebase}
+
+| 接口 | 源码 |
+|------|------|
+| §10.1 `load_theory`（米田） | `core/theory_interop/core.vr` |
+| §10.2 `translate`（Kan 扩张）与 `TranslationVerdict` | `core/theory_interop/core.vr`、`core/theory_interop/coord.vr` |
+| §10.3 `check_coherence`（Čech 下降） | `core/theory_interop/core.vr` |
+| §10.4 `coord_of(α)` 单条表达投影 | `core/theory_interop/coord.vr` |
+| §10.4 `theorem_coord` 多框架上界 | `core/theory_interop/coord.vr` |
+| `verum audit --coord` 纯文本 + JSON 输出 | `audit` 模块 |
+| 结构化 `Ordinal` 类型（康托尔范式） | `core/theory_interop/coord.vr` |
+| 面向用户自定义框架的 `register_framework_coord` API | `core/theory_interop/coord.vr` |
+
+`verum self-verify --corpus-coord` 在功能上由 `verum audit --coord` 覆盖；两者发射相同的产物。
+
+---
+
+## 9. 延伸阅读 {#9-further-reading}
+
+- [框架公理](framework-axioms.md) — 生成此处所消费 Articulation 的 `@framework(name, citation)` 系统。
+- [OC / DC 对偶标准库](actic-dual.md) — 对偶中以依赖为中心的一侧；`Articulation` 与 `Enactment` 的来源。
+- [表达卫生性](articulation-hygiene.md) — 与框架公理层交互的自指构造的表面卫生性。
+- [可信内核](trusted-kernel.md) — 消费框架公理的内核规则（`K-FwAx`、`K-Refine`）。
+- 
+- MSFS 规范 — 定义了本模块 API 所遵循的模 2-stack `𝔐` 以及 `(Fw, ν, τ)` 投影。上游文档（Sereda 预印本，MSFS）是四个层级 `L_Fnd ⊋ L_Cls ⊋ L_Cls_top ⊋ L_Abs` 以及 `L_Abs == ∅` 的 AFN-T 证明的规范性参考。

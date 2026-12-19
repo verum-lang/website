@@ -1,0 +1,543 @@
+---
+sidebar_position: 1
+title: context
+description: "Portées, fournisseurs, couches, 10 contextes standard, propagation asynchrone — le versant d'exécution de `using` / `provide`."
+status: partial
+locale: "fr"
+canonicalId: "stdlib/context"
+canonicalSha256: "eeaebb11b444f9c2"
+slug: "/fr/docs/stdlib/context"
+---
+
+# `core.context` — Primitives d'injection de dépendances {#core-context-dependency-injection-primitives}
+
+Le versant d'exécution du système de contextes au niveau du langage. Les
+utilisateurs interagissent via `using [...]` et `provide ... = ... in { ... }` ;
+les types présentés ici sont ceux vers lesquels le compilateur abaisse ces
+constructions, accompagnés d'une API typée pour construire des fournisseurs,
+des couches et des portées.
+
+Le module chapeau réexporte les portées, les fournisseurs, les erreurs de
+contexte et les types de contextes standard. La composition des couches est
+gérée par le compilateur.
+
+Voir **[Langage → système de contextes](/fr/docs/language/context-system)**
+pour le guide orienté utilisateur. Pour les méta-contextes à la compilation,
+voir **[stdlib → meta](/fr/docs/stdlib/meta)**.
+
+## Statut du module {#module-status}
+
+La prise en charge des contextes est partielle. Une fonction de rappel avec
+portée s'exécute de manière synchrone. Le compilateur peut rejeter une fonction
+de rappel s'il ne peut pas établir que chaque appel et chaque nettoyage dans son
+corps se termine sans suspendre. Cela inclut certains chemins de signalement
+d'erreurs.
+
+Un fournisseur peut également être rejeté si le compilateur ne peut pas établir
+la durée de vie des références stockées après une écriture. Conservez les
+lectures via `get_ref()` à l'intérieur de la durée de vie de la valeur en cache
+courante.
+
+## Deux niveaux d'injection de dépendances {#two-levels-of-di}
+
+| Niveau | Résolution | Surcoût | Cas d'usage |
+|---|---|---|---|
+| **Statique** (`@injectable` / `inject`) | à la compilation | 0 ns | singletons, backends bien connus |
+| **Dynamique** (`context Name` / `provide` / `using`) | emplacements locaux à la tâche | ~2–30 ns | à portée de requête, liaison tardive, simulable en test |
+
+### Statique — `@injectable` / `inject` {#static-injectable-inject}
+
+```verum
+@injectable(Scope.Singleton)
+type ConnectionPool is { ... };
+
+fn process(req: Request) {
+    let pool: &ConnectionPool = inject ConnectionPool;  // 0 ns — résolu à la compilation
+}
+```
+
+### Dynamique — `provide` / `using` {#dynamic-provide-using}
+
+```verum
+context Logger { fn info(&self, msg: Text); ... }
+
+fn handle(req: Request) using [Logger, Database] {
+    Logger.info(f"handling {req.path}");
+    Database.query("SELECT ...")?
+}
+
+fn main() {
+    provide Logger = ConsoleLogger.new(),
+            Database = connect_db() {
+        handle(request);
+    };
+}
+```
+
+---
+
+## Portées (`scope.vr`) {#scopes-scope-vr}
+
+```verum
+type Scope is
+    | Singleton     // une instance par programme
+    | Request       // une instance par arbre de tâches
+    | Transient;    // nouvelle instance par site d'injection
+```
+
+### Règles de hiérarchie des portées {#scope-hierarchy-rules}
+
+```mermaid
+flowchart TD
+    S["<b>Singleton</b><br/><i>durée de vie la plus longue · un par programme</i>"]
+    R["<b>Request</b><br/><i>un par arbre de tâches</i>"]
+    T["<b>Transient</b><br/><i>nouveau par site d'injection</i>"]
+    S --> R --> T
+```
+
+Une portée ne peut dépendre que de portées de durée de vie égale ou supérieure :
+
+| Portée dépendante | Peut dépendre de |
+|-----------------|---------------|
+| `Singleton` | `Singleton` uniquement |
+| `Request` | `Singleton`, `Request` |
+| `Transient` | toutes |
+
+Enfreindre cette règle est une erreur à la compilation. `ScopeViolation`
+ci-dessous est une variante de `ContextError` à l'exécution, distincte des codes
+de diagnostic du compilateur.
+
+```verum
+implement Scope {
+    fn can_depend_on(&self, dependency: Scope) -> Bool;
+    fn name(&self) -> Text;       // "Singleton" / "Request" / "Transient"
+    fn rank(&self) -> Int;        // Singleton=0, Request=1, Transient=2
+}
+
+// Enregistrement de suivi de profondeur à l'exécution pour l'imbrication lexicale
+// `provide ... in { ... }`. `root()` est à la profondeur 0 ; `enter()` renvoie une
+// NOUVELLE portée à depth+1 (sans muter le récepteur).
+type ContextScope is { depth: Int, parent_depth: Int };
+implement ContextScope {
+    fn root() -> Self;            // depth 0, parent 0
+    fn enter(&self) -> Self;      // depth+1, parent = self.depth
+    fn current_depth(&self) -> Int;
+    fn parent(&self) -> Int;      // profondeur parente (pour le nettoyage LIFO)
+}
+```
+
+---
+
+## Type d'erreur (`error.vr`) {#error-type-error-vr}
+
+Les cinq variantes ont des champs publics. Appelez `message()` pour obtenir
+une description d'une erreur.
+
+```verum
+public type ContextError is
+    NotFound { public context_name: Text }
+    | NotProvided { public context_name: Text, public function_name: Text }
+    | TypeMismatch { public context_name: Text, public expected: Text, public found: Text }
+    | CircularDependency { public chain: List<Text> }
+    | ScopeViolation { public dependent: Text, public dependency: Text, public dependent_scope: Text, public dependency_scope: Text };
+```
+
+`ContextError` est le type d'erreur **à l'exécution** (renvoyé/propagé lorsqu'un
+contexte ne peut pas être résolu ou fourni) :
+
+| Variante | Cas d'occurrence |
+|---|---|
+| `NotFound` | contexte absent de l'environnement courant |
+| `NotProvided` | `using [X]` déclaré mais aucun `provide X` n'a atteint cet appel |
+| `TypeMismatch` | le type de la valeur fournie ne correspond pas au type de contexte déclaré |
+| `CircularDependency` | le graphe de dépendances entre fournisseurs contient un cycle |
+| `ScopeViolation` | une portée plus longue dépend d'une portée plus courte |
+
+Celles-ci sont distinctes des codes de diagnostic **à la compilation** que le
+vérificateur de types émet pour l'analyse statique `@injectable` / `using` (dans
+`crates/verum_types`) : **E611** (directe) et **E609** (transitive) pour les
+violations de *contexte négatif* `!Ctx`, **E608** (un contexte exclu est
+utilisé) et **E808** (double `provide` pour le même contexte dans une seule
+portée). Ces codes sont ceux de `crates/verum_error/src/registry.rs`, qui fait
+autorité. Il n'existe pas de correspondance 1:1 entre les variantes de
+`ContextError` à l'exécution et ces codes à la compilation — ils vivent à des
+couches différentes.
+
+---
+
+## Fournisseurs (`provider.vr`) {#providers-provider-vr}
+
+### `Provider<T>` — fabrique paresseuse avec mise en cache {#provider-lazy-factory-with-caching}
+
+```verum
+implement<T: Clone> Provider<T> {
+    fn new(factory: fn() -> T) -> Self;   // créer à partir d'une fabrique
+    fn of(value: T) -> Self;              // créer à partir d'une valeur précalculée
+    fn get(&mut self) -> T;               // résoudre (paresseux ; met le résultat en cache)
+    fn get_ref(&mut self) -> &T;          // résoudre + emprunter sans cloner
+    fn is_resolved(&self) -> Bool;
+    fn reset(&mut self);
+
+    // Composition fonctorielle / monadique (stricte : résout self, puis applique f).
+    fn map<U: Clone, F: fn(T) -> U>(&mut self, f: F) -> Provider<U>;
+    fn flat_map<U: Clone, F: fn(T) -> Provider<U>>(&mut self, f: F) -> Provider<U>;
+}
+```
+
+`reset()` marque le fournisseur comme non résolu. Pour `Provider.new(factory)`,
+il libère la valeur mise en cache et la lecture suivante appelle de nouveau la
+fabrique. Pour `Provider.of(value)`, il conserve la valeur fournie et la
+lecture suivante la marque à nouveau comme résolue. `get()` renvoie un clone
+détenu en propre. Une valeur empruntée via `get_ref()` doit avoir fini d'être
+utilisée avant que le fournisseur puisse être réinitialisé.
+
+`map` / `flat_map` sont **stricts** (*eager*) : ils résolvent `self` (en
+exécutant sa fabrique) et appliquent `f` immédiatement, renvoyant un
+`Provider<U>` déjà résolu. Une variante paresseuse qui diffère `f` jusqu'au
+premier accès au fournisseur dérivé nécessite des fermetures capturant
+l'environnement et n'est pas disponible.
+
+### `ScopedProvider<T>` — fournit et nettoie dans une portée {#scopedprovider-provides-and-cleans-up-in-a-scope}
+
+```verum
+type ScopedProvider<T> is { slot_id: Int, value: T };
+
+implement ScopedProvider<T> {
+    fn new(slot_id: Int, value: T) -> Self;
+    fn run<R>(&self, body: fn() -> R) -> R;  // installe la valeur pour la durée de body
+    // Corps faillible : l'emplacement est dépilé AVANT que le Result soit renvoyé,
+    // de sorte que le nettoyage a lieu sur Ok comme sur Err (sûr pour propager avec `?`).
+    fn try_run<R, E>(&self, body: fn() -> Result<R, E>) -> Result<R, E>;
+}
+```
+
+Utilisez `ScopedProvider.new` pour construire une liaison. Les exécutions
+imbriquées masquent temporairement la valeur englobante dans le même
+emplacement. Le parent redevient visible lorsque la fonction de rappel
+retourne, produit une erreur ou déroule la pile. Le pont d'emplacements
+transporte un mot machine. Utilisez des charges utiles entières et récupérez
+chaque valeur avec le type utilisé pour la fournir. Le transfert général de
+propriété d'objets via cette interface n'est pas pris en charge.
+
+### Accesseurs d'exécution {#runtime-accessors}
+
+Voici ce que le compilateur émet pour des appels tels que `Logger.info(...)`
+dans `using [Logger]` :
+
+```verum
+get_context<T>(slot_id: Int) -> Maybe<T>       // lecture d'emplacement en O(1), ~2 ns
+has_context(slot_id: Int) -> Bool
+```
+
+Le pont de contextes du langage utilise des emplacements d'exécution. Les
+applications qui construisent explicitement un
+`core.runtime.env.CapabilityContext` disposent de leur propre table de liaisons.
+
+---
+
+## `Layer` — câblage déclaratif (`layer.vr`) {#layer-declarative-wiring-layer-vr}
+
+Les couches regroupent plusieurs liaisons `provide` pour un assemblage modulaire
+de l'application. Le compilateur résout les dépendances inter-couches et génère
+un ordre d'initialisation optimal.
+
+```verum
+layer DatabaseLayer {
+    provide ConnectionPool = ConnectionPool.new(
+        Config.get_or("database.url", "postgres://localhost/app"));
+    provide QueryExecutor = QueryExecutor.new(ConnectionPool);
+    provide Migrations = Migrations.new(ConnectionPool);
+}
+
+layer LoggingLayer {
+    provide Logger = ConsoleLogger.new(Config.get_or("log.level", "info"));
+    provide Metrics = PrometheusMetrics.new();
+}
+```
+
+:::note{title="Les noms de couches appartiennent à l'application, les contextes à la bibliothèque"}
+`core/context/standard.vr` déclare neuf contextes — `Logger`, `Database`,
+`Auth`, `Config`, `Cache`, `Metrics`, `Tracer`, `Clock`, `FileSystem` — et
+`layer` est une vraie syntaxe (`grammar/verum.ebnf`, `layer_def`). Ce que
+l'exemple y lie vous appartient : `QueryExecutor`, `Migrations`,
+`PrometheusMetrics` et `ConsoleLogger` ne sont pas dans `core/`, et une couche
+est précisément l'endroit où nommer les vôtres.
+
+```verum
+// Déclarés par l'application, pas par core.
+type QueryExecutor is {};
+type Migrations is {};
+type PrometheusMetrics is {};
+```
+:::
+
+Composez avec `+` (de gauche à droite ; le compilateur résout l'ordre des
+dépendances et détecte les cycles à la compilation) :
+
+```verum
+layer AppLayer = DatabaseLayer + LoggingLayer;
+
+fn main() {
+    provide AppLayer;   // déploie chaque `provide` dans l'ordre des dépendances
+    run_server();
+}
+```
+
+:::note{title="Module purement documentaire"}
+`core/context/layer.vr` ne livre **aucun type Verum** — `layer { … }` et
+`layer A = B + C;` sont des constructions du *compilateur* (grammaire
+`layer_def` / `layer_expr`), abaissées dans `crates/verum_compiler`. Il n'y a
+pas de type constructeur `Layer.new().with_singleton(...).run(...)` à
+l'exécution dans la bibliothèque standard. Un constructeur `Layer` au niveau des
+valeurs est suivi comme amélioration différée
+([core-tests/context/layer/audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/context/layer/audit.md) §4.1).
+:::
+
+---
+
+## Les 10 contextes standard {#the-10-standard-contexts}
+
+Tous sont des `context protocol` — vous fournissez une implémentation concrète
+au sommet de votre programme. Chacun suit le même schéma : déclarez avec
+`using [Name]`, fournissez avec `provide Name = impl`.
+
+Neuf sont déclarés dans `core/context/standard.vr` ; `Random` réside dans
+`core/context/random.vr`.
+
+### `Logger` — journalisation structurée (9 méthodes) {#logger-structured-logging-9-methods}
+
+```verum
+context Logger {
+    fn log(level: ContextLogLevel, message: Text);
+    fn log_record(record: ContextLogRecord);
+    fn is_enabled(level: ContextLogLevel) -> Bool;
+    fn trace(message: Text);
+    fn debug(message: Text);
+    fn info(message: Text);
+    fn warn(message: Text);
+    fn error(message: Text);
+    fn fatal(message: Text);
+}
+```
+
+`ContextLogLevel` est la sévérité de journalisation du système de contextes
+(`Trace | Debug | Info | Warn | Error | Fatal`) — distincte de
+`core.base.log.LogLevel` (qui n'a pas `Fatal`). La duplication est
+intentionnelle : publics différents, ensembles de variantes différents.
+
+```verum
+implement ContextLogLevel {
+    fn severity(&self) -> Int;                          // 0=Trace .. 5=Fatal
+    fn name(&self) -> Text;                             // "TRACE" .. "FATAL"
+    fn is_enabled(&self, min: ContextLogLevel) -> Bool; // severity >= min
+    fn from_severity(n: Int) -> Maybe<ContextLogLevel>; // inverse de severity()
+}
+```
+
+`from_severity` effectue un aller-retour exact avec `severity()` sur `0..=5`
+(`from_severity(l.severity()) == Some(l)`), et renvoie `Maybe.None` pour tout
+ordinal hors plage — pratique pour sérialiser un niveau sous forme d'ordinal
+(par exemple une étiquette Prometheus).
+
+`ContextLogRecord` expose `level`, `message`, `target`, `timestamp` et
+`fields`. Le dernier champ contient une liste de paires clé–valeur de type
+`(Text, Text)`.
+
+### `Database` — accès relationnel (6 méthodes) {#database-relational-access-6-methods}
+
+```verum
+context Database {
+    fn query(sql: Text, params: List<Text>) -> Result<QueryResult, Text>;
+    fn execute(sql: Text, params: List<Text>) -> Result<Int, Text>;
+    fn begin() -> Result<(), Text>;
+    fn commit() -> Result<(), Text>;
+    fn rollback() -> Result<(), Text>;
+    fn is_connected() -> Bool;
+}
+```
+
+`QueryResult` expose `rows` et `rows_affected`. Chaque `QueryRow` possède
+`columns` et `values`. Le premier nom de colonne correspondant détermine
+l'indice pour `get`. Tant `get` que `get_index` renvoient une valeur empruntée
+lorsqu'elle est disponible. Une colonne manquante, une valeur manquante à cet
+indice ou une valeur nulle en base de données produit `Maybe.None`.
+
+### `Auth` — authentification et autorisation (4 méthodes) {#auth-authentication-authorisation-4-methods}
+
+```verum
+context Auth {
+    fn current_user() -> Maybe<AuthUser>;
+    fn is_authenticated() -> Bool;
+    fn has_permission(permission: Text) -> Bool;
+    fn has_role(role: Text) -> Bool;
+}
+```
+
+`AuthUser` expose `id`, `name` et `roles`. Appelez `has_role` pour tester
+l'appartenance à la liste des rôles.
+
+### `Config` — configuration applicative (5 méthodes) {#config-application-configuration-5-methods}
+
+```verum
+context Config {
+    fn get(key: Text) -> Maybe<Text>;
+    fn get_int(key: Text) -> Maybe<Int>;
+    fn get_bool(key: Text) -> Maybe<Bool>;
+    fn get_or(key: Text, default: Text) -> Text;
+    fn has(key: Text) -> Bool;
+}
+```
+
+### `Cache` — mise en cache clé-valeur (5 méthodes) {#cache-key-value-caching-5-methods}
+
+```verum
+context Cache {
+    fn get(key: Text) -> Maybe<Text>;
+    fn set(key: Text, value: Text, ttl: Maybe<Duration>);
+    fn delete(key: Text) -> Bool;
+    fn exists(key: Text) -> Bool;
+    fn clear();
+}
+```
+
+### `Metrics` — compteurs, jauges, histogrammes (5 méthodes) {#metrics-counters-gauges-histograms-5-methods}
+
+```verum
+context Metrics {
+    fn increment(name: Text);
+    fn increment_by(name: Text, amount: Float);
+    fn gauge(name: Text, value: Float);
+    fn histogram(name: Text, value: Float);
+    fn timing(name: Text, duration_ms: Int);
+}
+```
+
+### `Tracer` — traçage distribué (5 méthodes) {#tracer-distributed-tracing-5-methods}
+
+```verum
+context Tracer {
+    fn start_span(name: Text) -> Span;
+    fn end_span(span: Span);
+    fn add_attribute(key: Text, value: Text);
+    fn add_event(name: Text);
+    fn current_trace_id() -> Maybe<Text>;
+}
+```
+
+### `Clock` — temps testable (3 méthodes) {#clock-testable-time-3-methods}
+
+```verum
+context Clock {
+    fn now() -> Instant;
+    fn system_time() -> SystemTime;
+    fn sleep(duration: Duration);
+}
+```
+
+Simulable : dans les tests, `provide Clock = FakeClock.at(epoch())`.
+
+### `Random` — aléatoire testable (5 méthodes) {#random-testable-randomness-5-methods}
+
+```verum
+context Random {
+    fn int(max: Int) -> Int;
+    fn int_range(min: Int, max: Int) -> Int;
+    fn float() -> Float;
+    fn bytes(count: Int) -> List<Byte>;
+    fn bool() -> Bool;
+}
+```
+
+### `FileSystem` — opérations sur fichiers testables (8 méthodes) {#filesystem-testable-file-operations-8-methods}
+
+```verum
+context FileSystem {
+    fn read_text(path: Text) -> Result<Text, Text>;
+    fn read_bytes(path: Text) -> Result<List<Byte>, Text>;
+    fn write_text(path: Text, content: Text) -> Result<(), Text>;
+    fn write_bytes(path: Text, content: List<Byte>) -> Result<(), Text>;
+    fn exists(path: Text) -> Bool;
+    fn remove(path: Text) -> Result<(), Text>;
+    fn list_dir(path: Text) -> Result<List<Text>, Text>;
+    fn create_dir(path: Text) -> Result<(), Text>;
+}
+```
+
+---
+
+## Règles de propagation asynchrone {#async-propagation-rules}
+
+Lorsqu'une tâche est engendrée ou suspendue, qu'advient-il de sa pile de
+contextes ?
+
+| Événement | Comportement |
+|---|---|
+| `spawn task` | l'enfant clone la pile de contextes du parent |
+| `.await` | pile de contextes préservée au travers de la suspension |
+| `yield` / reprise de générateur | pile instantanée capturée au yield, restaurée à la reprise |
+| `send` / `recv` sur canal | **aucune** propagation — les canaux sont des tuyaux de données |
+| `nursery { spawn ... }` | chaque enfant hérite de la pile de la pépinière (*nursery*) |
+| `provide X = v in { ... }` | `v` installé pour le bloc, délié à la sortie |
+
+Implémenté dans `runtime.ctx_bridge` via `env_ctx_get`, `env_ctx_set`,
+`env_ctx_end`.
+
+---
+
+## Contextes négatifs et transformés {#negative-and-transformed-contexts}
+
+Formes avancées de `using [...]` :
+
+```verum
+// Négatif — interdire explicitement les E/S dans cette portée
+fn pure_compute() using [!IO] { ... }
+
+// Transformé — atténuer les capacités
+fn audit(db: &Database) using [Database.readonly()] { ... }
+
+// Conditionnel — demandé uniquement si un drapeau cfg est activé
+fn optionally_log() using [Logger if cfg.debug] { ... }
+
+// Aliasé — plusieurs contextes du même type
+fn forward(msg: Msg) using [Database as primary, Database as replica] { ... }
+```
+
+Les contextes négatifs sont appliqués à la compilation : une fonction qui
+déclare `using [!IO]` ne peut appeler transitivement aucune fonction dont la
+clause `using` inclut `IO`. Les violations produisent **E611** (directe) ou
+**E609** (transitive).
+
+---
+
+## Fonctionnement interne de `CapabilityContext` {#capabilitycontext-internals}
+
+`core.runtime.env.CapabilityContext` détient une table pour les emplacements
+numérotés et une seconde table indexée par `TypeId`. Chaque entrée emprunte un
+`CapabilityLoan` typé. Le détenteur et sa valeur d'origine doivent rester
+vivants tout au long de toutes les lectures.
+
+```verum
+type CapabilityContext is {
+    slots: Map<Int, CapabilityBinding>,
+    dynamic_ctx: Map<TypeId, CapabilityBinding>,
+};
+```
+
+### Sémantique de bifurcation (*fork*) {#fork-semantics}
+
+`parent.fork()` copie les deux tables. L'appel à `provide(&loan)` sur l'enfant
+renvoie un enfant muni de la nouvelle liaison. `get<T>()` lit une entrée
+dynamique typée, et `get_slot<T>(slot)` lit une entrée installée avec
+`set_slot`. Un type demandé incompatible produit `Maybe.None`. Le parent
+conserve ses propres liaisons. Un [exemple concret](/fr/docs/stdlib/runtime#execution-environment-runtime-env)
+lit deux quotas différents à travers le parent et l'enfant.
+
+---
+
+## Références croisées {#cross-references}
+
+- **[Langage → système de contextes](/fr/docs/language/context-system)** — surface au niveau utilisateur.
+- **[Langage → système de contextes → méta-contextes](/fr/docs/language/context-system#meta-contexts-the-compile-time-mirror)** — miroir à la compilation.
+- **[Stdlib → meta](/fr/docs/stdlib/meta)** — les 14 méta-contextes de capacité.
+- **[Stdlib → runtime](/fr/docs/stdlib/runtime)** — `ExecutionEnv`, `ctx_bridge`.
+- **[Architecture → environnement d'exécution](/fr/docs/architecture/execution-environment)** — comment les quatre piliers se composent.

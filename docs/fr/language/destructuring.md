@@ -1,0 +1,252 @@
+---
+sidebar_position: 31
+title: "Déstructuration"
+description: "Déstructuration de tuples, tableaux, enregistrements et motifs imbriqués dans `let`, l'affectation et les paramètres."
+locale: "fr"
+canonicalId: "language/destructuring"
+canonicalSha256: "6c87b6a809e0c9eb"
+slug: "/fr/docs/language/destructuring"
+---
+
+# Déstructuration {#destructuring}
+
+Verum autorise les motifs à gauche des liaisons `let`, des affectations, des affectations composées et des paramètres de fonction. Cette page constitue la référence complète de la grammaire et de la sémantique ; pour les formes de motifs elles-mêmes, voir [Motifs](/fr/docs/language/patterns).
+
+La propriété commune : partout où un nom de liaison est valide, un motif structurel l'est également.
+
+## Déstructuration avec `let` {#destructuring-let}
+
+### Tuples {#tuples}
+
+```verum
+let (a, b) = (1, 2);
+let (x, y, z) = get_xyz();
+
+// Ignorer des composantes :
+let (first, _, _, fourth) = four_tuple();
+
+// Un tuple à un seul élément exige une virgule finale :
+let (a,) = (5,);
+```
+
+### Tableaux et tranches {#arrays-and-slices}
+
+```verum
+let [head, ..tail] = list;                  // head : T, tail : &[T]
+let [first, second, ..] = list;             // ignorer le reste
+let [.., last] = list;                      // ne prendre que le dernier
+let [a, b, .., y, z] = list;                // préfixe et suffixe
+
+// Taille exacte — l'annotation précise la longueur :
+let [x, y, z]: [Int; 3] = fixed_three();
+```
+
+:::note{title="Vérification de longueur et initialisation"}
+**La longueur est vérifiée.** Un motif dont la longueur diffère de `[T; N]` produit `error<E400>: this pattern binds 2 element(s), but the type is [_; 3]`.
+
+Une annotation de tableau de taille fixe préserve l'initialiseur, y compris les valeurs renvoyées par des appels de fonction.
+
+Un motif de tranche constitue une borne **inférieure**, de sorte que seul un dépassement de longueur est une erreur : `[first, ..]`, `[.., last]` et `[a, .., z]` face à `[Int; 3]` sont tous valides, tandis que `[a, b, c, d, ..]` produit `error<E400>: this pattern binds at least 4 element(s), but the type is [_; 3]`.
+:::
+
+`..` peut apparaître **une seule fois** par motif. `..tail` lie la tranche restante ; un `..` nu l'écarte.
+
+### Enregistrements {#records}
+
+```verum
+type Point is { x: Float, y: Float, z: Float };
+
+let Point { x, y, z } = origin();            // lier les champs de même nom
+let Point { x, y, .. } = origin();           // extraire deux champs, écarter z
+let Point { x: px, y: py, .. } = origin();   // renommer lors de la liaison
+```
+
+La déstructuration d'un enregistrement exige le chemin vers le type :
+
+```verum
+let Circle { center: Point { x, y, .. }, radius } = disc();
+```
+
+### Variantes {#variants}
+
+La déstructuration de variantes combine les formes d'enregistrement et de tuple :
+
+```verum
+type Event is
+    | Click(pos: Point)
+    | Keypress { code: Int, modifiers: Modifiers }
+    | Tick;
+
+let Event.Click(pos) = ev;                   // variante tuple
+let Event.Keypress { code, modifiers } = ev; // variante enregistrement
+let Event.Tick = ev;                         // variante unité
+```
+
+## Affectation par déstructuration {#destructuring-assignment}
+
+Des liaisons existantes à gauche peuvent être **réaffectées** avec les mêmes motifs :
+
+```verum
+let mut a = 1;
+let mut b = 2;
+
+(a, b) = (b, a);                             // échange parallèle
+
+let mut xs = [0, 0, 0, 0];
+[xs[0], xs[1]] = [42, 43];                   // affectation par position de tableau
+```
+
+Affectation par déstructuration d'enregistrement :
+
+```verum
+let mut cfg = Config.default();
+Config { timeout, .. } = load_override();    // mettre à jour le champ timeout
+```
+
+### Affectation composée avec déstructuration {#compound-assignment-with-destructuring}
+
+Les opérateurs composés s'appliquent composante par composante :
+
+```verum
+let mut position = (0, 0);
+(position.0, position.1) += (1, 2);          // → (1, 2)
+
+let mut scores = [10, 20, 30];
+[scores[0], scores[1], scores[2]] *= 2;      // → [20, 40, 60]
+```
+
+## `let else` {#let-else}
+
+Lorsqu'une déstructuration peut échouer — un motif réfutable — utilisez `let else` pour imposer une branche de repli divergente :
+
+```verum
+let Some(user) = registry.find(id) else {
+    return Response.not_found();
+};
+
+let [first, ..rest] = items else {
+    panic("items must be non-empty");
+};
+
+// Le bloc `else` doit diverger (return, continue, break, panic, etc.)
+```
+
+Après `let else`, la liaison est dans la portée avec le type **affiné** : `user: User` (et non `Maybe<User>`).
+
+## Chaînes `if let` {#if-let-chains}
+
+Plusieurs motifs réfutables peuvent s'enchaîner avec `&&` dans `if`/`while` :
+
+```verum
+if let Some(a) = ra
+   && let Some(b) = rb
+   && a + b > threshold
+{
+    process(a, b);
+}
+```
+
+Les liaisons s'accumulent : `a` est dans la portée lors de l'évaluation du motif de `b`, et les deux sont dans la portée dans le corps. Une branche `else` n'en voit **aucune**.
+
+`while let` fonctionne de la même façon :
+
+```verum
+while let Some(line) = reader.next_line()
+      && !line.starts_with("# ")
+{
+    process(line);
+}
+```
+
+## Déstructuration dans `for` {#destructuring-in-for}
+
+Les variables de boucle utilisent la grammaire complète des motifs :
+
+```verum
+for (key, value) in map {
+    print(f"{key}: {value}");
+}
+
+for User { id, email, .. } in users {
+    notify(id, email);
+}
+
+for (i, item) in items.enumerate() {
+    print(f"{i}: {item}");
+}
+```
+
+## Déstructuration dans les paramètres de fonction {#destructuring-in-function-parameters}
+
+Le motif d'un paramètre est un motif quelconque :
+
+```verum
+fn manhattan((x, y): (Int, Int)) -> Int {
+    x.abs() + y.abs()
+}
+
+fn handle(Event.Keypress { code, .. }: &Event) {
+    if code == 27 { exit_app(); }
+}
+```
+
+Les motifs sur les paramètres doivent être **irréfutables** — ils doivent toujours correspondre. Un motif réfutable (par exemple une variante) en position de paramètre est une erreur de compilation. Utilisez `match` dans le corps lorsqu'une forme réfutable est nécessaire.
+
+## Reste et ignorance {#rest-and-ignore}
+
+| Construction | Dans les tuples/tableaux | Dans les enregistrements |
+|--------------|--------------------------|--------------------------|
+| `_`          | ignorer un emplacement   | ignorer un champ         |
+| `..`         | ignorer le milieu        | ignorer le reste         |
+| `..name`     | lier le reste en tranche | — (invalide dans les enregistrements) |
+
+```verum
+let [_, _, x, ..] = items;             // ignorer les deux premiers, lier le troisième
+let [a, _, b, _, c] = five_slot();     // sauter les emplacements pairs
+let Point { x, .. } = pt;              // les enregistrements utilisent .. pour sauter
+```
+
+## Motifs imbriqués {#nested-patterns}
+
+Les motifs s'imbriquent à une profondeur arbitraire :
+
+```verum
+let Shape {
+    kind: Kind.Rectangle {
+        width,
+        height: Height { millimetres, .. },
+    },
+    position: (x, y),
+} = shape;
+```
+
+La déstructuration, l'affectation et `let else` prennent tous en charge les formes imbriquées.
+
+## Attributs sur les motifs {#attributes-on-patterns}
+
+Les liaisons individuelles de motifs peuvent porter des attributs, pour des indications d'optimisation ou de la documentation :
+
+```verum
+fn process(@unused x: Int, @must_use result: &mut Out) { ... }
+
+let @cold (fallback, recovery) = disaster_path();
+```
+
+## Grammaire {#grammar}
+
+```ebnf
+destructuring_target = '(' , expression_list , ')'           (* tuple *)
+                     | '[' , expression_list , ']'           (* tableau *)
+                     | path , '{' , field_expr_list , '}'    (* enregistrement *)
+                     | '(' , destructuring_target , ')' ;
+
+destructuring_assign = destructuring_target , assign_op , assignment_expr ;
+let_stmt        = 'let' , pattern , [ ':' , type_expr ] , [ '=' , expression ] , ';' ;
+let_else_stmt   = 'let' , pattern , [ ':' , type_expr ] , '=' , expression , 'else' , block_expr ;
+```
+
+## Voir aussi {#see-also}
+
+- **[Motifs](/fr/docs/language/patterns)** — grammaire des motifs et branches `match`.
+- **[Motifs actifs](/fr/docs/language/active-patterns)** — extracteurs de motifs définis par l'utilisateur.
+- **[Syntaxe](/fr/docs/language/syntax)** — expressions et instructions.

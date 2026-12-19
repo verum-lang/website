@@ -1,0 +1,191 @@
+---
+sidebar_position: 2
+title: "Стилізація та теми"
+description: "Кольори, модифікатори, теми та перцептивне зменшення палітри для 16-колірних терміналів."
+locale: "uk"
+canonicalId: "stdlib/term/guides/styling-theming"
+canonicalSha256: "9e756226d5f36205"
+slug: "/uk/docs/stdlib/term/guides/styling-theming"
+---
+
+# Стилізація та теми {#styling-themes}
+
+Кожен видимий піксель у Verum TUI несе із собою `Style`:
+
+```verum
+public type Style is {
+    fg: Maybe<Color>,
+    bg: Maybe<Color>,
+    underline_color: Maybe<Color>,
+    add_modifier: Modifier,
+    sub_modifier: Modifier,
+};
+```
+
+`None` означає «використати стиль навколишньої клітинки». Це дає віджетам змогу коректно успадковувати оформлення, а рамкам `Block` — використовувати один стиль, тоді як внутрішня область використовує інший.
+
+## Кольори {#colors}
+
+```verum
+public type Color is
+    | Reset
+    | Black   | DarkGrey
+    | Red     | DarkRed
+    | Green   | DarkGreen
+    | Yellow  | DarkYellow
+    | Blue    | DarkBlue
+    | Magenta | DarkMagenta
+    | Cyan    | DarkCyan
+    | White   | Grey
+    | Ansi256(Int)              // 0..255
+    | TrueColor(Rgb)
+    | FromHsl(Hsl);             // перетворюється на Rgb під час рендерингу
+```
+
+Шістнадцять кольорів ANSI є **варіантами**, а не індексом `Base16(Int)` — `Color.DarkRed` є конструктором, а не константою, що позначає індекс. Варіанта `Lab` також немає: `Lab` — це окремий тип, який отримується через `Rgb.to_lab()` для перцептивних обчислень, а не колір, який терміналу пропонується відрендерити.
+
+### Розбір шістнадцяткових кольорів {#parsing-hex}
+
+```verum
+// from_hex повертає Maybe<Rgb>, тож викликайте unwrap або match — це не Result.
+Color.TrueColor(Rgb.from_hex(&"#1e90ff").unwrap())     // явно
+style.fg(hex("1e90ff"))                            // скорочення з прелюду
+```
+
+### Градієнти {#gradients}
+
+```verum
+mount core.term.style.color_utils.hex_gradient;
+
+let stops = hex_gradient("#0066ff", "#ff00aa", 8);   // List<Rgb>, 8 рівномірних кроків
+```
+
+## Модифікатори {#modifiers}
+
+Бітовий набір атрибутів термінала:
+
+```
+BOLD            DIM            ITALIC
+UNDERLINED      DOUBLE_UNDERLINED    CURLY_UNDERLINED
+SLOW_BLINK      RAPID_BLINK
+REVERSED        HIDDEN
+CROSSED_OUT     OVERLINED
+```
+
+| два способи запису | |
+|---|---|
+| `Style.new().bold().italic().fg(Color.Yellow)` | скорочений запис |
+| `Style.new().bold().underlined()` | іншої форми немає: `add_modifier` є ПОЛЕМ `Style`, а не методом |
+
+`add_modifier` задає те, що потрібно увімкнути, а `sub_modifier` — те, що потрібно явно вимкнути під час злиття з фоновим стилем; це зручно, коли потрібно тимчасово зняти жирність усередині вже жирного блоку.
+
+## Перцептивне зменшення палітри {#perceptual-downsampling}
+
+`TermCapabilities.color_profile` визначається один раз під час запуску. Будь-який запитаний колір — навіть 24-бітний RGB — знижується до цього профілю функцією `adapt_color`:
+
+```mermaid
+flowchart LR
+    RGB["Rgb(31,144,255)"] --> LAB["CIELAB L*a*b*"]
+    LAB --> N["Найближчий збіг у палітрі"]
+    N --> Out["Base16 / Ansi256 / без перетворення"]
+```
+
+Етап CIELAB важливий тим, що евклідова відстань в RGB дає разюче хибні результати на дуже темних або дуже насичених кольорах (два візуально ідентичні кольори можуть бути далеко один від одного в RGB; два різні кольори можуть виявитися поруч). Простір CIELAB спроєктовано так, щоб бути наближено перцептивно рівномірним.
+
+:::caution{title="Профіль неможливо задати примусово"}
+
+Методу `set_color_profile` не існує. `Terminal` фіксує `color_profile: ColorProfile.TrueColor` під час конструювання (`core/term/render/frame.vr:81`) і надає лише ГЕТТЕР — `t.color_profile() -> ColorProfile` у рядку :154. Отже, програма може дізнатися, під яким профілем вона рендериться, але не може обрати його.
+
+Для розробки й тестування виконуйте деградацію палітри на місці використання: зчитуйте `t.color_profile()` та добирайте власну палітру відповідно до нього або рендерьте через `Style`, зібраний під цільову глибину кольору. Примусово перевести термінал у режим Base16 наразі неможливо.
+
+:::
+
+## Теми {#themes}
+
+`Theme` призначає кольори семантичним ролям:
+
+```verum
+// Кожна роль — це повний `Style`, а не `Color`: роль містить
+// колір тексту, фон, колір підкреслення та модифікатори разом, тож
+// тема може описати «приглушений текст — тьмяно-сірий курсив» в одному полі.
+public type Theme is {
+    // Поверхні
+    surface: Style, surface_dim: Style, on_surface: Style,
+    // Інтерактивні елементи
+    primary: Style, on_primary: Style, secondary: Style, on_secondary: Style,
+    // Семантичні ролі
+    error: Style, warning: Style, success: Style, info: Style,
+    // Рамки та розділювачі
+    border: Style, border_focused: Style, divider: Style,
+    // Акценти тексту
+    text: Style, text_dim: Style, text_muted: Style, text_highlight: Style,
+    // Виділення
+    selection: Style, cursor: Style,
+};
+```
+
+Полів `surface_alt`, `muted` чи `accent` немає. Найближчі назви — `surface_dim`, `text_muted` та `primary`, а ролі `on_*` визначають, що малювати НА кольоровому фоні — поєднання, яке палітра з трьох назв не могла б виразити.
+
+Дві вбудовані теми: `Theme.dark()` і `Theme.light()`. Типовий застосунок перемикається між ними:
+
+```verum
+type Msg is ToggleTheme;
+
+fn update(&mut self, msg: Msg) -> Command<Msg> {
+    match msg {
+        ToggleTheme => {
+            self.theme = if self.theme == Theme.dark() { Theme.light() } else { Theme.dark() };
+            none()
+        }
+    }
+}
+
+fn view(&self, f: &mut Frame) {
+    let t = &self.theme;
+    Block.new()
+        .title("Dashboard")
+        .borders(Borders.ALL)
+        .style(Style.new().fg(t.border).bg(t.surface))
+        .render(f.size(), f.buffer);
+}
+```
+
+Для власної теми:
+
+```verum
+let corporate = Theme {
+    surface: Color.TrueColor(Rgb.new(18, 18, 24)),
+    primary: Color.TrueColor(Rgb.new(230, 230, 240)),
+    accent:  hex("00b4d8"),
+    ..Theme.dark()
+};
+```
+
+## DSL конструктора тексту {#the-text-builder-dsl}
+
+Для рядкових стилізованих фрагментів пропустіть шаблонний код `Line.styled(...)`:
+
+Конструктор називається `Line.from(spans)` — методу `Line.new` немає — а тип фрагмента називається `TextSpan`, а не `Span`.
+
+```verum
+mount core.term.style.text_builder.*;
+mount core.term.widget.paragraph.{Line, TextSpan};
+
+let line = Line.from([
+    bold("Status: "),
+    green("online"),
+    TextSpan.raw(" ("),
+    italic("3 peers"),
+    TextSpan.raw(")"),
+]);
+```
+
+Допоміжні функції `bold` / `green` / `italic` повертають значення `TextSpan` на Рівні 0. [DSL конструктора тексту](/uk/docs/stdlib/term/reference/api-style) фіксує обмеження для результуючих модифікаторів і кольорів переднього плану.
+
+## Гіперпосилання {#hyperlinks}
+
+```verum
+style.hyperlink("https://verum-lang.org")
+```
+
+Під капотом використовує OSC 8. Термінали, які не підтримують OSC 8, ігнорують цю послідовність і рендерять текст без змін.

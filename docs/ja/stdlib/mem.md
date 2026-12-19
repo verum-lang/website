@@ -1,0 +1,996 @@
+---
+sidebar_position: 4
+title: mem
+description: "CBGR（ケイパビリティ付き世代参照） — Heap、Shared、アロケータ、生メモリ操作。"
+status: partial
+locale: "ja"
+canonicalId: "stdlib/mem"
+canonicalSha256: "fcb10e26924935aa"
+slug: "/ja/docs/stdlib/mem"
+---
+
+# `core.mem` — メモリ管理 {#core-mem-memory-management}
+
+CBGR（ケイパビリティ付き世代参照）、3 ティア参照モデル、およびアロケータスタックの実装です。ユーザーコードは通常 [`base`](/ja/docs/stdlib/base) を通じて `Heap`、`Shared`、および参照を扱います。このページでは、システムプログラマ向けに `mem` API の全容を解説します。
+
+## モジュールステータス {#module-status}
+
+各標準ライブラリモジュールは、ソースの先頭にある `@arch_module(..., lifecycle: Lifecycle.X("vN.M"))` ディレクティブによって成熟度を宣言します。ライフサイクルには次の 4 つの状態があります。
+
+| ステータス | 意味 | API 安定性 |
+|---|---|---|
+| **🟢 Theorem(v0.1+)** | 実装が完了し、機械化証明が付属しており、ティア整合テストスイートが `--interp` と `--aot` の両方で成功しています。 | 安定 — メジャーバージョン内では追加のみ行われ、破壊的変更はありません。 |
+| **🟡 Conjecture(v0.1)** | 実装は完了しています。証明は進行中で、少なくとも 1 つのティアでテストが成功しています。 | 方針として安定 — 欠陥の露出によりリネームが必要になった場合、バグ修正に伴う破壊的変更が入ることがあります。 |
+| **🟠 Draft(vX)** | 実装が未完了であるか、一部が機能フラグの背後にあります。API はまだ変更される可能性があります。 | 不安定 — 特定の Verum バージョンに固定してください。 |
+| **⚫ Deprecated** | 別のモジュールに置き換えられました。次のメジャーバージョンまでソースレベルの互換性のために維持されます。 | 削除予定 — 非推奨注記に従って移行してください。 |
+
+直交するカバレッジ軸:
+
+| 軸 | 記号 | 意味 |
+|---|---|---|
+| **ティア** | `--interp` ✓ / `--aot` ✓ | 両方のティアでモジュールの公開サーフェスが検証されています。`--interp` は必須であり、`--aot` は「ティア整合」ゲートです。 |
+| **テストカバレッジ** | 🟢 full / 🟡 partial / 🔴 none | 「full」には `core-tests/<x>/<y>/{unit,property,integration,regression}_test.vr` と `audit.md` の両方が必要です。 |
+
+### `core.mem` モジュール別ステータス {#core-mem-per-module-status}
+
+この表は、各ソースファイルで宣言された `@arch_module(... lifecycle: ...)` **および** `core-tests/mem/` のテストカバレッジ状態を反映しています。
+
+| ファイル | ライフサイクル | ティア | テスト | 注記 |
+|---|---|---|---|---|
+| `capability.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/capability/` — 4 ファイル + 監査 |
+| `header.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/header/` — 4 ファイル + 監査 |
+| `size_class.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/size_class/` — 4 ファイル + 監査。`clz_u64 → ctlz` および PAGE_HEADER_SIZE の乖離欠陥を発見（いずれも修正済み） |
+| `thin_ref.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/thin_ref/` — コンストラクタフィールドの往復変換、`.message()`、および `.eq()` がインタプリタでカバーされています。フィールド検索は文字列インターン名前空間をまたいでフィールド名を使用します。監査 §8 を参照してください。 |
+| `fat_ref.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/fat_ref/` — 4 ファイル + 監査（静的形状のみ） |
+| `hazard.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/hazard/` — **インタプリタ上で成功**（以前はモジュール全体が SIGSEGV していました）: TYPE-NAME-INFERENCE-1 + PROTOCOL-ITER-1 + CALLSYNC-R0-CLOBBER-1 の修正後、ライブな `hazard_stats()` / `force_reclaim_all()` / `cleanup_thread_hazards()` がすべて通過します（監査 §8） |
+| `epoch.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/epoch/` — `core-tests/mem/epoch/` — 読み取りおよび書き込みサーフェスがカバーされています。エポックの進行は `current_epoch` やリセットヘルパーが使用するのと同じスカラーセルとアトミック操作を経由するため、テスト駆動の進行と実際の進行が乖離することはありません。 |
+| `allocator.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/allocator/` — 静的形状 + 公開 `Heap<T>` / `Shared<T>` を介したライブな cbgr_alloc の往復（監査 §A クローズ済み）; §B realloc-cross-boundary + §C ctx-allocator + §D protocol-impls + §E AllocStats + §F AOT スイープはオープン |
+| `arena.vr` | **🟢 Theorem (v0.1)** | partial | 🟢 full | `core-tests/mem/arena/` — `core-tests/mem/arena/` — 定数、`ArenaConfig` コンストラクタ（`default`、`fixed`、`custom`）、4 つの `ArenaError` バリアントにわたる排他性スイープおよび各メッセージペイロードが、ライブ割り当てライフサイクルとともにすべてカバーされています。 |
+| `segment.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/segment/` — Mimalloc 風の 32 MiB チャンク |
+| `heap.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/heap/` — スレッドローカル高速パス。公開 `Heap.new` 経由でライブな heap_alloc を検証（監査 §B クローズ済み）; HeapError の 7 バリアント + HeapStats の 8 フィールドサーフェスを網羅 + From&lt;SegmentError&gt; 変換をカバー（監査 §D クローズ済み） |
+| `diagnostics.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/diagnostics/` — 読み取り専用の観測サーフェス |
+| `cap_audit.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/cap_audit/` — ケイパビリティ遷移イベント |
+| `cap_audit_ring.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/cap_audit_ring/` — ロックフリー SPMC リング |
+| `mem_raw.vr`（`core.intrinsics.runtime` 内） | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` ✓ | 🟢 full | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` — `core-tests/intrinsics/` を参照してください |
+| `mod.vr`（モジュールルート） | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/mod/` — モジュールルート型（`UseAfterFreeError`、`RevocationError`、`CbgrTier`）、実行ティアアクセサ、および `mount core.mem.{Name}` によるアンブレラ再エクスポートがインタプリタでカバーされています。監査にはフィールドレイアウトおよびケイパビリティ束縛のチェックが記録されています。 |
+
+専用スイートが保留中のモジュールは `core-tests/INVENTORY.md` で追跡されています。新しいモジュールは、4 つのテストファイルすべてが揃い、**かつ**監査の保留事項が両方のティアですべてクローズされた時点で `--interp` ✓ · `--aot` ✓ に昇格します。
+
+### カバレッジの境界 {#coverage-boundaries}
+
+焦点が絞られたイテレータ制御は、インタプリタとネイティブで一致する結果を得られます:
+
+```verum
+let mut s: Int = 0;
+for x in xs.iter() { s = s + *x; }
+```
+
+これはすべてのイテレータアダプタやコンストラクタ経路を証明するものではありません。参照ティア、`Heap<T>`、アリーナ、およびエポックの各サーフェスにはインタプリタの適合性スイートがあります。ネイティブのカバレッジは、使用する特定の API ごとに確立する必要があります。各テストの範囲については、リンクされているモジュールごとの監査を参照してください。
+
+## ファイル別 API サーフェス {#file-by-file-api-surface}
+
+| ファイル | 内容 |
+|---|---|
+| `allocator.vr` | `Allocator` プロトコル、`cbgr_alloc`/`cbgr_dealloc`/`cbgr_realloc`、`Layout`、`AllocError` |
+| `header.vr` | `AllocationHeader`（32 バイト CBGR メタデータ）、`MemValidationError` / `ValidationError` エイリアス、`FLAG_*` ビット |
+| `thin_ref.vr` | `ThinRef<T>`（16 バイト） |
+| `fat_ref.vr` | `FatRef<T>`（32 バイト） |
+| `hazard.vr` | `HazardGuard` — 明示的にリタイアされた割り当てに対する保護 |
+| `epoch.vr` | `EpochManager` — エポック追跡および無効化コールバック |
+| `capability.vr` | `Capability` ビット — read/write/execute/delegate/revoke/borrowed/mutable/no-escape; `pack_epoch_caps` / `unpack_*` |
+| `arena.vr` | `GenerationalArena<T>` — O(1) 一括無効化 |
+| `segment.vr` | `Segment` — mimalloc 風の 32 MiB 仮想リージョン |
+| `size_class.vr` | 73 ビンのサイズクラステーブル（Mimalloc 風）; `size_to_bin` / `bin_to_size` / `aligned_size` |
+| `heap.vr` | `LocalHeap` — スレッドローカル割り当て |
+| `diagnostics.vr` | 読み取り専用 `MemHeaderView` 観測サーフェス; `live_allocations` |
+| `cap_audit.vr` | `CapEvent` ケイパビリティ遷移イベント型 |
+| `cap_audit_ring.vr` | `CapEvent` 用ロックフリー SPMC リングバッファ; `record_revoke` / `record_attenuate` / `record_ref_*` / `record_gen_bump` |
+| `mem_raw.vr`（`core.mem` ではなく `core.intrinsics.runtime` 内） | `memcpy_addr`、`memmove_addr`、`memset_addr`、`memcmp_addr`、`strlen`、`strcmp` — すべてアドレスを引数に取る |
+
+---
+
+## 参照 — 3 ティアモデル {#references-three-tiers}
+
+### `ThinRef<T>` — 16 バイト {#thinref-16-bytes}
+
+```verum
+@repr(C, size(16), align(8))
+public type ThinRef<T> is {
+    ptr: &unsafe T,
+    generation: UInt32,
+    epoch_and_caps: UInt32,   // ビット 0-15: ケイパビリティフラグ; ビット 16-31: エポック
+};
+```
+
+`T: Sized` の場合の `&T` に使用されます。`generation` と `epoch_and_caps` は参照の作成時に固定されます。CBGR チェックは検証時にこれらを割り当ての `AllocationHeader` と比較します。ネイティブ検証器は、非ゼロの世代、エポック、およびスナップショットのケイパビリティと現在のケイパビリティの積集合をチェックします。そのヘッダはチェック全体を通じてアドレス指定可能でなければなりません。ネイティブアロケータがそれを含む OS ページを解放した後の検証はまだ安全ではありません。世代チェックだけではメタデータは生存し続けません。
+
+参照は**下位にケイパビリティ、上位にエポック**をパックします: `pack_epoch_caps`（`capability.vr`）は `((epoch as UInt32) << 16) | (caps as UInt32)` です。手動でビットシフトするのではなく、`unpack_epoch` / `unpack_caps`、または参照上の `.epoch()` / `.capabilities()` アクセサを使用して読み取ってください。
+
+### `FatRef<T>` — 32 バイト {#fatref-32-bytes}
+
+```verum
+@repr(C, size(32), align(8))
+public type FatRef<T> is {
+    ptr: &unsafe Byte,        // Byte に型消去; 要素型は `T` に残る
+    generation: UInt32,
+    epoch_and_caps: UInt32,   // ビット 0-15: ケイパビリティ; ビット 16-31: エポック
+    metadata: Int,            // スライス長、dyn-protocol vtable ポインタなど
+    offset_from_base: UInt32, // 内部参照の場合は非ゼロ
+    reserved: UInt32,         // スライス格納形式
+};
+```
+
+スライススナップショットは、要素数と元の割り当てからのバイトオフセットを保持します。その格納形式は、メモリ内で要素がどれだけ離れて配置されているかを記録します。0 は 8 バイト値スロット、1、2、4、8 はパックされた整数、`0x84` と `0x88` はパックされた浮動小数点数を表します。プロトコルオブジェクトのメタデータには vtable ポインタが保持されます。スライス操作は `FatRef<[T]>` を受け取ります。
+
+生存している CBGR 割り当てに対して、unsafe な `fat_ref_from_heap` コンストラクタは割り当てヘッダから世代、エポック、および現在の権限を読み取ります。初期化済みの要素数、要求する権限、および実際の格納形式を指定してください。`slice_view` と `split_at` はその同一性を保持し、ネストされたスライスを含めてバイト単位でオフセットを計算します。
+
+要素にアクセスする際は、元の型付きバッキングを渡してください。`read_element` は型が `Copy` を実装している値をコピーします。2 つのビジタは単一要素のスライスを受け取ります。`with_element` は共有スライス、`with_element_mut` は排他的スライスを受け取ります。次の例では、書き込みは元のバッキングのインデックス 3 に到達します。
+
+```verum
+mount core.mem.UseAfterFreeError;
+mount core.mem.fat_ref.{FatRef, read_element, slice_view, with_element_mut};
+
+fn set_in_subslice(
+    snapshot: &FatRef<[Byte]>, backing: &mut [Byte],
+) -> Result<Byte, UseAfterFreeError> {
+    let part = slice_view(snapshot, 2, 3)?;
+    with_element_mut(&part, backing, 1, |cell: &mut [Byte]| { cell[0] = 42_u8; })?;
+    read_element(&part, backing, 1)
+}
+```
+
+取り消し（revocation）も元のバッキングを借用します。revoke 権限があれば、`snapshot.revoke(backing)` はその世代のすべてのコピーとサブスライスを無効化します。重複した取り消しはエラーを返します。
+
+物理キャリアは上に示したレイアウトを持ちます。`FatRef<[Int]>.size` のようなバイトコードクエリには、この C 表現に対するターゲットレイアウトの根拠が必要です。その根拠を持たないイメージは `unresolved declared type layout` を報告します。
+
+### `AllocationHeader` — 32 バイト、キャッシュ整列 {#allocationheader-32-bytes-cache-aligned}
+
+```verum
+@repr(C, align(32))
+public type AllocationHeader is {
+    size:           UInt32,   // オフセット  0 — ペイロードバイト数、ヘッダを除く
+    alignment:      UInt16,   // オフセット  4 — 要求されたアライメント（<= 4096 を検証済み）
+    base_offset:    UInt16,   // オフセット  6 — ヘッダアドレス - malloc ベース
+    generation:     UInt32,   // オフセット  8 — アトミック; 解放時にインクリメント (HOT)
+    epoch_and_caps: UInt32,   // オフセット 12 — アトミック; 下位がエポック、上位がケイパビリティ
+    type_id:        UInt32,   // オフセット 16
+    flags:          UInt32,   // オフセット 20
+    ref_count:      UInt32,   // オフセット 24 — アトミック; 割り当ては 1 から開始
+    total:          UInt32,   // オフセット 28 — 前方スラック + ヘッダ + ペイロード
+};
+```
+
+厳密に 32 バイト、32 バイト整列であり、フィールドの並びがそのままバイト順です — リトルエンディアンターゲットでは、`ALLOCATION_HEADER_EPOCH_OFFSET`（12）および `_CAPABILITIES_OFFSET`（14）がヘッダの `epoch_and_caps` 内に直接インデックスします。この割り当てヘッダ表現は参照スナップショットとは異なります。ヘッダフィールドは `load_epoch()` と `load_capabilities()` を通じて読み取ってください。参照の pack/unpack ヘルパーは ThinRef と FatRef のスナップショットにのみ適用されます。
+
+CBGR で追跡されるすべての割り当ての先頭に付加されます。ヘッダはオブジェクトと同じキャッシュライン（または隣接領域）に配置されるため、CBGR チェックは通常ホットな L1 ヒットになります。
+
+### 参照の検証 {#reference-validation}
+
+安全なアクセスには、検証および後続のメモリアクセスの間ずっと割り当てメタデータが生存している必要があります。生存中の割り当てに対して、チェックは参照の非ゼロの世代とエポックを割り当てヘッダと比較し、次に参照のケイパビリティと所有者の現在のケイパビリティの積集合を取ります。読み取りには Read が必要であり、変更にはさらに Write が必要です。取り消されたケイパビリティは、古いスナップショットからフィールド参照を作成しても回復できません。
+
+ネイティブ検証器はスナップショットチェックを実装していますが、アロケータが OS ページを解放した後にメタデータを生存させ続ける機能はまだ備えていません。そのような参照に対して呼び出すと、未マップのメモリにアクセスする可能性があります。インタプリタはブリッジ割り当てヘッダを読み取る前に割り当てレジストリをチェックしますが、これはネイティブのライフタイム安全性を確立するものではありません。
+
+ランタイム設計は CBGR チェックを 15 ns 未満にすることを目標としています。これはパフォーマンス目標（バジェット）であり、すべてのバックエンドに対する保証やメモリ安全性の証明ではありません。
+
+---
+
+## `Heap<T>` — 一意所有の割り当て {#heap-unique-owned-allocation}
+
+`Heap<T>` と `Shared<T>` は `core.mem` ではなく `core.base.memory` で宣言されています — `core.base` からマウントしてください（`mount core.base.{Heap, Shared};`）。これらをここで解説しているのは、レイアウトが CBGR トリプル（`ptr`、`generation`、`epoch`）であり、それらに対するすべての操作が `core.mem` のアロケータを経由するためです。
+
+```verum
+Heap.new(value) -> Heap<T>                      // OOM 時にパニック
+Heap.new_default() -> Heap<T>                   // T: Default
+Heap.new_zeroed() -> Heap<T>
+Heap.try_new(value) -> Result<Heap<T>, AllocError>
+Heap.from_raw(ptr: &unsafe mut T) -> Heap<T>    // unsafe
+```
+
+### 所有権 {#ownership}
+
+`Heap<T>` はアフィンな所有者を持ちます。値渡しの引数はその所有権を移動します。`&Heap<T>` または `&mut Heap<T>` による借用では、所有権は呼び出し側に留まります。`let item = Heap.new(value)` のような型推論された束縛も、明示的に型指定された束縛と同じ所有権契約を持ちます。
+
+`into_raw` は割り当てを呼び出し側へ移譲します。これを回収するには、その同じポインタを元の要素型でちょうど 1 回だけ `Heap.from_raw` に渡してください。
+
+ヒープは関数やクロージャを所有できます。格納されたシグネチャには、パラメータ型、戻り値型、必要なコンテキスト、および関数が中断（suspend）可能かどうかが含まれます。異なるシグネチャを期待する操作は、格納されたコールバックが解放される前に失敗します。クロージャは、最後の所有者が解放するまでキャプチャした値を生存させ続けます。
+
+`List<Heap<T>>` は自身に挿入された各割り当てを所有します。名前付きヒープ値を `push` に渡すと、リストが読み取られる前に呼び出し元関数がリターンする場合を含め、その割り当てを解放する責任がリストに移ります。
+
+### イントロスペクション {#introspection}
+
+```verum
+h.as_ref() -> &T                   h.as_mut() -> &mut T
+h.into_inner() -> T                h.into_raw() -> &unsafe mut T
+h.leak() -> &mut T                 // リークさせ、静的ライフタイムの可変参照を返す
+h.generation() -> UInt32
+h.epoch() -> UInt16
+h.capabilities() -> UInt16
+h.is_valid() -> Bool
+h.is_allocated() / h.is_freed() -> Bool
+h.header_generation() / h.header_epoch() / h.header_size()
+h.current_epoch() -> UInt16        // 参照のものではなくヘッダのエポック
+```
+
+### 実装プロトコル {#implements}
+
+`Deref`、`DerefMut`、`Drop`、`Clone`（`T: Clone` の場合）、`Debug`、`Display`（いずれも `T` が実装している場合）、`Eq`、`Ord`、`Hash`、`Default`（`T: Default` の場合）。
+
+宣言された `Heap<T>.clone()` 実装は、`T.clone()` の結果を格納する新しい `Heap` を割り当てます。新しい割り当ては、その結果を再帰的に独立させるわけではありません。ネストされた参照や `Shared` ハンドルは、それぞれのクローン契約で定められた共有を保持します。[コピーの深さ](/ja/docs/language/memory-model#copy-depth)を参照してください。`T: Clone` だけでは、深く分離されたスナップショットや、すべてのバックエンドでのサポートを約束するものではありません。
+
+インタプリタは現在、ネイティブ CBGR 割り当てに対する明示的な `Heap.clone()` をキャリアレイアウト診断エラーで拒否します。この操作には、宣言されたクローン契約に対するさらなるインタプリタサポートが必要です。
+[インタプリタのキャリアチェック](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/method_dispatch.rs)。
+
+---
+
+## `Shared<T>` — アトミック参照カウント {#shared-atomically-ref-counted}
+
+`Shared.new(value)` の呼び出しが成功するたびに、個別の割り当てが作成されます。ハンドルをクローンすると、同じ割り当てに対する強参照所有者が 1 つ増えます。`s` が単独の所有者として開始した場合、`let copy = s.clone();` に対して `s.ptr_eq(&copy)` は `true` を返します。強参照カウントは 1 から 2 に増え、`copy` がスコープを抜けると 1 に戻ります。
+
+独自の `Shared<T>` を宣言するモジュールは、`mount core.base.memory.Shared as SharedAllocation;` を使って標準型をインポートできます。そのモジュール内では、`SharedAllocation.new(37)` が標準コンストラクタを呼び出し、`Shared.new(36)` がローカルに宣言されたコンストラクタを呼び出します。
+
+```verum
+Shared.new(value) -> Shared<T>
+Shared.try_new(value) -> Result<Shared<T>, AllocError>
+Shared.new_default() -> Shared<T>               // T: Default
+
+s.clone() -> Shared<T>              // 参照カウントを増加
+s.downgrade() -> Weak<T>            // 強参照カウントは増加させない
+s.strong_count() -> Int
+s.weak_count() -> Int
+s.is_unique() -> Bool               // strong == 1; weak については何も語らない
+s.get_mut() -> Maybe<&mut T>        // strong == 1 かつ weak == 0 のとき Some
+s.make_unique() -> &mut T           // コピーオンライト; T: Clone
+s.try_unwrap() -> Result<T, Shared<T>>          // 一意のとき Ok
+s.ptr_eq(&other) -> Bool            // 同じ値ではなく同じ割り当て
+s.borrow() -> &T                    s.borrow_mut() -> &mut T
+s.generation() -> UInt32            s.epoch() -> UInt16
+```
+
+この 2 つの条件は同じものではありません。1 回の `downgrade()` の後、`is_unique()` は引き続き `true` ですが、`get_mut()` は `None` を返します。検証済み — 同じ行で `weak=0->1` かつ `unique=true` になります。
+
+`Weak<T>` は同じトリプルを保持し、値を生存させ続けません:
+
+```verum
+Weak.from(&shared) -> Weak<T>
+w.upgrade() -> Maybe<Shared<T>>     // ターゲットが生存している間は Some
+w.is_alive() -> Bool
+w.strong_count() -> Int             w.weak_count() -> Int
+```
+
+弱参照ハンドルをコピーすると `weak_count()` が 1 増加します。そのコピーをドロップすると、オブザーバが 1 つ解放されます。最後の強参照所有者がドロップされた後も割り当ては他のオブザーバから利用可能なままであり、その場合 `upgrade()` は `Maybe.None` を返します。
+
+---
+
+## Allocator プロトコル {#allocator-protocol}
+
+```verum
+type Allocator is protocol {
+    fn alloc(&self, size: Int, align: Int)
+        -> Result<(&unsafe mut Byte, UInt32, UInt16), AllocError>;
+    fn alloc_zeroed(&self, size: Int, align: Int)
+        -> Result<(&unsafe mut Byte, UInt32, UInt16), AllocError>;
+    unsafe fn dealloc(&self, ptr: &unsafe Byte) -> Result<(), AllocError>;
+    unsafe fn realloc(&self, ptr: &unsafe Byte, old_size: Int, new_size: Int,
+               align: Int)
+        -> Result<(&unsafe mut Byte, UInt32, UInt16), AllocError>;
+};
+```
+
+このシグネチャについて重要な点が 2 つあります:
+
+* このプロトコルは `Layout` ではなく、**`size` と `align` を別々に**受け取ります — `Layout` はコンテナコードが使用するヘルパー型であり、このプロトコルの一部ではありません。
+* `alloc` は生のポインタではなく**トリプル** `(ptr, generation, capabilities)` を返します。これらはまさに `ThinRef` が必要とする 3 つのフィールドであるため、呼び出し側はヘッダを読み戻す代わりに、アロケータ自身の応答から参照を構築します。
+
+`GlobalAllocator` がデフォルトの実装であり、下記の `cbgr_alloc` および関連関数へ転送します。
+
+### `Layout` {#layout}
+
+```verum
+type Layout is {
+    size_:  Int,   // バイト数
+    align_: Int,   // バイト数（2 のべき乗）
+};
+
+implement Layout {
+    fn new<T>() -> Layout                                   // T.size, T.alignment
+    fn from_size_align(size: Int, align: Int) -> Layout     // 不正な入力でパニック
+    fn try_from_size_align(size: Int, align: Int)
+        -> Result<Layout, AllocError>                        // 失敗可能
+    fn from_size(size: Int) -> Layout                       // 自然アライメント
+    fn size(&self) -> Int
+    fn align(&self) -> Int
+    fn repeat(&self, n: Int) -> Layout                      // [T; N] のレイアウト
+    fn try_repeat(&self, n: Int) -> Result<Layout, AllocError>
+    fn extend(&self, other: Layout) -> Layout               // 連続レイアウト
+    fn try_extend(&self, other: Layout) -> Result<Layout, AllocError>
+}
+```
+
+`from_size_align` は不正なアライメント（非正または 2 のべき乗でない値）や負のサイズでパニックします — 信頼境界（FFI、デシリアライズされた入力）では `try_from_size_align` を使用してください。
+
+### `AllocError` {#allocerror}
+
+```verum
+type AllocError is
+    | OutOfMemory      { requested: Int }
+    | InvalidSize      { size: Int }
+    | InvalidAlignment { alignment: Int }
+    | MmapFailed       { code: Int }
+    | MunmapFailed     { code: Int }
+    | PageExhausted
+    | ThreadIdUnavailable
+    | InvalidPointer
+    | CapacityOverflow { requested: Int }
+    | UnsupportedOs    { op: Text }
+    ;
+
+e.message() -> Text          // 人間が読める形式
+```
+
+`Display`（`.message()` 経由で出力）、`Debug`、および `Eq`（バリアントごと; ペイロードを持つバリアントはペイロードを比較）を実装します。
+
+### デフォルトアロケータ — `cbgr_alloc` {#default-allocator-cbgralloc}
+
+```verum
+fn cbgr_alloc(size: Int, align: Int)
+    -> Result<(&unsafe mut Byte, UInt32, UInt16), AllocError>
+fn cbgr_alloc_zeroed(size: Int, align: Int)
+    -> Result<(&unsafe mut Byte, UInt32, UInt16), AllocError>
+unsafe fn cbgr_dealloc(ptr: &unsafe Byte) -> Result<(), AllocError>
+unsafe fn cbgr_realloc(ptr: &unsafe Byte, old_size: Int, new_size: Int, align: Int)
+    -> Result<(&unsafe mut Byte, UInt32, UInt16), AllocError>
+```
+
+生の解放およびリサイズには unsafe スコープが必要です。呼び出し側は生存中のブロックを排他的に所有し、リサイズ時には元のサイズを指定し、成功時には古いアドレスのすべての使用を終了します。リサイズに失敗した場合は元の割り当てが利用可能なまま残ります。`cbgr_dealloc` は割り当てヘッダからサイズを読み取ります。
+
+### コンテキストスコープのアロケータ {#context-scoped-allocator}
+
+関数は `using [AllocationContext]` を宣言して呼び出し側のアロケータを使用します。インスタンスは `provide AllocationContext = AllocationProvider.new(&allocator as &dyn Allocator);` で束縛します。ネストされたスコープは独自のインスタンスを提供できます。そのスコープを抜けると、囲むプロバイダが復元されます。
+
+`alloc`、`alloc_zeroed`、および `realloc` は、書き込み可能な生ポインタ、割り当て世代、およびエポックを返します。ポインタは同じアロケータに返却してください。`MemStackAllocator` の場合、`reset()` は予約済みバイトを再利用可能にし、`shutdown()` はバッキングブロックを解放します。未処理のポインタの使用をすべて先に終了してください。アリーナの所有者は 1 つです。ドロップするとバッキングブロックが解放されます。
+
+```verum
+mount core.base.result.Result;
+mount core.intrinsics.runtime.mem_raw.{load_byte, store_byte};
+mount core.mem.allocator.{AllocationContext, AllocationProvider, Allocator, AllocError, GlobalAllocator};
+
+fn write_byte() -> Result<Int, AllocError> using [AllocationContext] {
+    let (ptr, _, _) = AllocationContext.alloc_zeroed(8, 8)?;
+    store_byte(ptr as Int, 73);
+    let value = load_byte(ptr as Int);
+    unsafe { AllocationContext.dealloc(ptr) }?;
+    Result.Ok(value)
+}
+
+fn with_global_allocator() -> Result<Int, AllocError> {
+    let global: GlobalAllocator = GlobalAllocator;
+    provide AllocationContext = AllocationProvider.new(&global as &dyn Allocator);
+    write_byte()
+}
+```
+
+### スラブヒープ統計 {#slab-heap-statistics}
+
+`AllocatorLocalHeap.new(thread_id)` は明示的なヒープを作成します。その `stats()` スナップショットは、成功した割り当て数、解放数、直接の大規模マッピング数、累積要求バイト数、および現在マップされているスラブページ数をカウントします。プロセス全体の `mapped_slab_pages()` は、これらのヒープ全体にわたるスラブマッピングをカウントします。空のページは再利用のためにマップされたまま残ることがあります。返却されたスロットを回収して空のページをアンマップするには、所有者に対して `release_empty_pages()` を呼び出してください。成功時の結果は解放されたページ数を返します。
+
+`cbgr_alloc` または `cbgr_realloc` から直接取得した生存ブロックについては、unsafe な `get_header_from_ptr` がそのインライン CBGR ヘッダを読み取ります。
+
+---
+
+## アライメント {#alignment}
+
+```verum
+fn align_up(value: Int, align: Int) -> Int      // core.mem.allocator
+fn align_down(value: Int, align: Int) -> Int    // core.mem.allocator
+fn aligned_size(size: Int, align: Int) -> Int   // core.mem.size_class
+```
+
+`is_aligned(value, align)` は存在しません — `align_down(value, align) == value` として判定してください。ポインタレベルの述語は `core.intrinsics.memory` にあります（`ptr_is_aligned`、`ptr_is_aligned_to`）。
+
+---
+
+## ハザードポインタ {#hazard-pointers}
+
+リーダーは `acquire_hazard(ptr)` を呼び出し、ポインタを供給した共有ソースを再確認し、アクセス全体を通じて返された `HazardGuard` を生存させておきます。各スレッドは最大 8 個のガードを保持できます。ガードをドロップすると、そのスロットは順序に関係なく即座に再利用可能になります。消費メソッド `guard.release()` は保護を明示的に終了します。
+
+所有スレッドは `unsafe { retire_hazard(ptr, size); }` をちょうど 1 回呼び出す前に、共有公開状態からその割り当てを取り除きます。`cbgr_alloc` または `cbgr_allocate` から取得したブロックとその元の正のサイズを渡してください。スキャンは、そのアドレスを保護している最後のガードがドロップされた後に、基礎となる CBGR ストレージを解放します。`force_reclaim_all()` は全スレッドから保留中のリタイアをスキャンします。`cleanup_thread_hazards()` は呼び出し元スレッドの登録を解除します。生存しているガードは、引き続きそれぞれの割り当てを保護します。
+
+`ThinRef.try_deref()` 内部の一時ガードは、メソッドがリターンするまで存続します。並行リタイアをまたいでその返された借用を使用する呼び出し側には、独立したガードまたは割り当てを生存させ続ける所有者が必要です。
+
+### 可観測性 — `HazardStats` {#observability-hazardstats}
+
+```verum
+type HazardStats is {
+    protected_count: Int,    // 全スレッドで保護されている重複なしの非 null アドレス数
+    retired_count:   Int,    // 全スレッドで保留中のリタイア数
+    thread_count:    Int,    // 登録済みスレッド数
+};
+
+fn hazard_stats() -> HazardStats;
+
+implement HazardStats {
+    fn needs_reclaim(&self) -> Bool {
+        self.retired_count >= RETIRED_THRESHOLD
+    }
+    fn estimated_retired_bytes(&self, avg_size: Int) -> Int {
+        self.retired_count * avg_size
+    }
+}
+```
+
+### 定数 {#constants}
+
+```verum
+const HAZARD_POINTERS_PER_THREAD: Int = 8;      // スレッドあたりのスロット数
+const RETIRED_THRESHOLD:          Int = 64;     // スキャンコストを償却
+const MAX_THREADS:                Int = 256;    // グローバル上限
+```
+
+---
+
+## エポックマネージャ {#epoch-manager}
+
+`global()` コンストラクタではなく、`GLOBAL_EPOCH` 静的変数を通じてアクセスされる単一のグローバルマネージャです:
+
+```verum
+static mut GLOBAL_EPOCH: EpochManager;
+
+implement EpochManager {
+    fn current_epoch(&self) -> UInt64;
+    fn increment_epoch(&mut self) -> UInt64;
+    fn wraparound_count(&self) -> Int;
+    fn register_callback(&mut self, callback: EpochCallback) -> Int;
+    fn unregister_callback(&mut self, id: Int) -> Bool;
+    fn register_revocation_callback(&mut self, cb: RevocationCallback) -> Int;
+    fn unregister_revocation_callback(&mut self, id: Int) -> Bool;
+}
+
+// 同じ静的変数に対するモジュールレベルのラッパー — こちらを推奨します。
+fn current_epoch() -> UInt64
+fn wraparound_count() -> Int
+fn register_epoch_callback(callback: EpochCallback) -> Int
+fn unregister_epoch_callback(id: Int) -> Bool
+fn register_revocation_callback(callback: RevocationCallback) -> Int
+fn unregister_revocation_callback(id: Int) -> Bool
+
+type EpochCallback is fn(UInt64);
+type RevocationCallback is fn(&unsafe Byte, UInt32, UInt32, UInt16);
+```
+
+グローバルエポックとラップアラウンドカウンタは、世代変更を記録するのと同じマネージャから読み取られます。進行時には、登録済みコールバックを呼び出す前にカウンタが更新されます。マネージャはロック下でコールバックリストのスナップショットを取得し、コールバックを呼び出す前にロックを解放します。コールバックを削除すると、それ以降のスナップショットに含まれなくなります。
+
+`MemHeaderView.from_header(&header)` はスナップショットの作成時に割り当てフラグをキャプチャします。後でヘッダが変更された後でも、そのスナップショット上で `flags()` を呼び出すとキャプチャされた値が返されます。
+
+エポックの照合はスナップショット検証の独立した一部です。インタプリタブリッジアロケータおよびネイティブ CBGR アロケータは有界な世代発行器を使用します。割り当てはラップアラウンドする代わりに枯渇を拒否し、割り当てをリタイアすると世代が 0 に設定されます。明示的な世代リクエストも同じ発行器を使用し、枯渇時にはランタイム失敗を発生させます。これは既存の割り当てを取り消すものではありません。これらのルールは、解放済みメタデータへのアクセスを安全にするものではありません。
+
+標準ライブラリのエポックマネージャについて:
+
+* カウンタは **`UInt64`** ですが、参照に到達するのは下位 16 ビットのみです — これが `epoch_and_caps` の `EPOCH_MAX: UInt16 = 0xFFFF` の半分にあたります。
+* タイマーではなく、`increment_epoch()` が呼び出されたときに進みます。`DEFAULT_SYNC_INTERVAL = 1000` はスレッドごとの `EpochCache` における再読み込み間の**チェック回数**であり、ミリ秒ではありません。
+
+```verum
+type EpochCache is { cached_epoch: UInt64, checks_since_sync: Int,
+                     sync_interval: Int };
+
+fn get_thread_epoch_cache() -> &mut EpochCache;
+fn cached_epoch() -> UInt64;
+fn invalidate_epoch_cache();
+```
+
+---
+
+## ケイパビリティ {#capabilities}
+
+```verum
+// 生のビットフラグ（ケイパビリティごとに 1 つ）
+const CAP_READ:      UInt16 = 1 << 0;
+const CAP_WRITE:     UInt16 = 1 << 1;
+const CAP_EXECUTE:   UInt16 = 1 << 2;
+const CAP_DELEGATE:  UInt16 = 1 << 3;
+const CAP_REVOKE:    UInt16 = 1 << 4;
+const CAP_BORROWED:  UInt16 = 1 << 5;
+const CAP_MUTABLE:   UInt16 = 1 << 6;
+const CAP_NO_ESCAPE: UInt16 = 1 << 7;
+const CAP_ALL:       UInt16 = 0x00FF;   // ビット 8..15 は未割り当て
+
+// 上記のビットで定義された名前付き組み合わせ
+const CAP_READ_ONLY:     UInt16 = CAP_READ;
+const CAP_READ_WRITE:    UInt16 = CAP_READ | CAP_WRITE;
+const CAP_OWNED:         UInt16 = CAP_READ | CAP_WRITE | CAP_DELEGATE
+                                | CAP_REVOKE | CAP_MUTABLE;
+const CAP_BORROW_SHARED: UInt16 = CAP_READ | CAP_BORROWED;
+const CAP_BORROW_MUT:    UInt16 = CAP_READ | CAP_WRITE | CAP_BORROWED
+                                | CAP_MUTABLE;
+const CAP_EXECUTABLE:    UInt16 = CAP_READ | CAP_EXECUTE;
+
+// 同じ 8 ビットに対する型安全ラッパー
+type Capability is
+    | Read | Write | Execute | Delegate
+    | Revoke | Borrowed | Mutable | NoEscape
+    ;
+
+implement Capability {
+    fn to_bit(&self) -> UInt16;
+}
+```
+
+参照の `epoch_and_caps` フィールドの**下位** 16 ビットに埋め込まれます — `unpack_caps` は `(epoch_and_caps & 0xFFFF) as UInt16` です。`Database with [Read]` は `CAP_READ` のみが設定された参照にコンパイルされ、書き込みメソッドを呼び出そうとすると、そのメソッドの要求ケイパビリティ集合に対するコンパイル時チェックに引っかかります。
+
+---
+
+## `GenerationalArena` {#generationalarena}
+
+スロットマップではなく**バイト列上のバンプアリーナ**です。ジェネリックではなく、型付きハンドルの代わりにオフセットを返し、`ArenaHandle`、`insert`、`get`、`remove` はありません。個別に解放されるものはなく、`reset()` が 1 つの共有世代をインクリメントして、アリーナへのすべての未処理参照を一度に無効化します。
+
+```verum
+type GenerationalArena is {
+    buffer: Int, capacity: Int, used: Int,
+    generation: Int, alloc_count: Int, reset_count: Int,
+    config: ArenaConfig,
+};
+
+GenerationalArena.new(capacity: Int) -> GenerationalArena
+GenerationalArena.with_config(config: ArenaConfig) -> GenerationalArena
+
+a.alloc(size: Int) -> Int                        // アドレス; 失敗時は 0
+a.alloc_aligned(size: Int, alignment: Int) -> Int
+a.reset()                     // 世代インクリメントによる O(1) 一括無効化
+a.destroy()
+
+a.generation() -> Int         a.used() -> Int        a.capacity() -> Int
+a.remaining() -> Int          a.alloc_count() -> Int a.reset_count() -> Int
+a.is_destroyed() -> Bool      a.contains_ptr(ptr: Int) -> Bool
+
+// 1 つの世代内でバンプ位置を保存・ロールバックする
+type ArenaSnapshot is { used: Int, alloc_count: Int, generation: Int };
+a.snapshot() -> ArenaSnapshot
+a.restore(snap: ArenaSnapshot) -> Bool     // 間に reset() が入った場合は false
+```
+
+`restore` は世代をインクリメント**せずに**バンプポインタをロールバックするため、ロールバックされた領域への参照はアドレスとしては無効になりますが世代としては有効なまま残ります — CBGR チェックを通過し、アリーナがその後再配布したバイトを読み取ることになります。古い参照を検出可能にするのは `reset()` です。また `GenerationalArena` には `Drop` 実装がありません。バッファが返却されるのはスコープを抜けたときではなく、明示的な `destroy()` を呼んだときだけです。
+
+`GenerationalArena` は `Allocator` を**実装していません** — スコープのアンビエントアロケータとして使うには、`MemStackAllocator` を使用してください（[コンテキストスコープのアロケータ](#context-scoped-allocator)を参照）。
+
+アリーナは以下の用途における慣用的な選択肢です:
+- AST ツリー（パーサのライフタイム）
+- ゲームエンジンオブジェクト（フレームスコープ）
+- リクエストスコープのデータ（Web サーバータスク）
+
+### 設定 — `ArenaConfig` {#configuration-arenaconfig}
+
+```verum
+type ArenaConfig is {
+    initial_capacity: Int,    // バイト数
+    max_capacity:     Int,    // バイト数; 0 = 無制限
+    growth_factor:    Int,    // パーセンテージ; 200 = 拡張時に 2 倍
+};
+```
+
+| コンストラクタ | initial / max / growth |
+|---|---|
+| `ArenaConfig.default()` | 64 KiB / 256 MiB / 2× |
+| `ArenaConfig.fixed(capacity: Int)` | capacity / capacity / 拡張なし (100%) |
+| `ArenaConfig.custom(initial, max, growth)` | |
+
+### エラー — `ArenaError` {#errors-arenaerror}
+
+```verum
+type ArenaError is
+    | OutOfMemory       { requested: Int, available: Int }
+    | ExceedsMaxCapacity { requested: Int, max: Int }
+    | InvalidAlignment   { alignment: Int }
+    | AlreadyDestroyed
+    ;
+
+e.message() -> Text                  // 人間が読める形式のフォーマッタ
+```
+
+`Display`（`.message()` 経由で出力）および `Debug`（バリアントとペイロード波括弧を描画）を実装します。
+
+### 定数 {#constants-1}
+
+```verum
+const DEFAULT_ARENA_CAPACITY: Int = 65_536;       // 64 KiB
+const MAX_ARENA_CAPACITY:     Int = 268_435_456;  // 256 MiB
+const DEFAULT_GROWTH_FACTOR:  Int = 200;          // 200% = 2 倍
+const ARENA_ALIGNMENT:        Int = 8;            // 64 ビットワード
+const ARENA_GEN_INITIAL:      Int = 1;            // CBGR GEN_INITIAL に一致
+```
+
+---
+
+## セグメントアロケータ（内部） {#segment-allocator-internal}
+
+```verum
+// パーティション定数
+const SEGMENT_SIZE:           Int = 32 * 1024 * 1024;   // 32 MiB
+const SLICE_SIZE:             Int = 64 * 1024;          // 64 KiB
+const SLICES_PER_SEGMENT:     Int = 512;                // 32 MiB ÷ 64 KiB
+const SEGMENT_ALIGN:          Int = SEGMENT_SIZE;
+const SMALL_PAGE_SIZE:        Int = SLICE_SIZE;
+const MEDIUM_PAGE_SIZE:       Int = 8 * SLICE_SIZE;     // 512 KiB
+const LARGE_PAGE_THRESHOLD:   Int = MEDIUM_PAGE_SIZE;
+
+// スライス状態バイト
+const SLICE_FREE:             UInt8 = 0;
+const SLICE_USED:             UInt8 = 1;
+const SLICE_SPAN_START:       UInt8 = 2;
+const SLICE_SPAN_CONTINUE:    UInt8 = 3;
+
+// セグメント種別
+const SEGMENT_NORMAL:         UInt8 = 0;
+const SEGMENT_HUGE:           UInt8 = 1;
+
+type Segment is MemSegment;             // エイリアス
+type SegmentError is
+    | MmapFailed   { code: Int }
+    | MunmapFailed { code: Int }
+    | OutOfMemory
+    | UnsupportedOs { op: Text }
+    ;
+
+fn segment_alloc(thread_id: UInt64) -> Result<&mut MemSegment, SegmentError>;
+fn segment_free(seg: &mut MemSegment);
+fn segment_abandon(seg: &mut MemSegment);
+fn ptr_to_segment(ptr: &unsafe Byte) -> &MemSegment;
+```
+
+割り当ては約 12.5% 間隔で区切られた 73 個のサイズクラスにグループ化されます（`size_class.vr` を参照）。小さなオブジェクトは `segment_alloc` を通じてスレッドローカルセグメントから取得され、中規模・大規模の割り当ては別途管理されます。
+
+---
+
+## `LocalHeap` {#localheap}
+
+```verum
+type LocalHeap is { ... };
+
+// ライフサイクル
+init_thread_heap() -> Result<(), HeapError>
+shutdown_thread_heap()
+unsafe fn get_heap() -> Result<&mut LocalHeap, HeapError>;
+
+// 割り当て（Tier 0: 直接ではなく CBGR `cbgr_alloc` を経由）
+heap_alloc(size: Int) -> Result<(&unsafe Byte, UInt32, UInt16), HeapError>
+heap_alloc_zeroed(size: Int) -> Result<(&unsafe Byte, UInt32, UInt16), HeapError>
+heap_free(ptr: &unsafe Byte) -> Result<(), HeapError>
+heap_free_validated(ptr: &unsafe Byte, gen: UInt32, epoch: UInt16)
+    -> Result<(), HeapError>
+
+// 可観測性
+get_heap_stats() -> HeapStats
+```
+
+`heap_alloc` は `(ptr, generation, epoch)` を返します。スラブ割り当ての場合、世代はページのベース世代にスロットカウンタを加えた値です。専用の巨大割り当て（huge allocation）では、両方の値をセグメントヘッダから取得します。保存した世代とエポックを `heap_free_validated` に渡してください。各ヒープ操作は呼び出しの間、現在のスレッドのヒープを借用します。`get_heap` で可変参照を取得した呼び出し側は、次のヒープ操作やシャットダウンの前にそれを解放しなければなりません。最初の割り当て時に OS から現在のスレッド ID を取得します。ID が利用できない場合は `ThreadIdUnavailable` を生成します。統計の読み取りでは、未初期化のヒープには触れません。
+
+### `HeapStats` {#heapstats}
+
+```verum
+type HeapStats is {
+    alloc_count:     UInt64,
+    dealloc_count:   UInt64,
+    bytes_allocated: UInt64,
+    bytes_freed:     UInt64,
+    live_count:      UInt64,
+    live_bytes:      UInt64,
+    pages_in_use:    UInt32,
+    segments_owned:  UInt32,
+};
+
+HeapStats.new() -> HeapStats   // すべてのフィールドが 0 — ブートストラップ初期化子
+```
+
+### エラー — `HeapError` {#errors-heaperror}
+
+```verum
+type HeapError is
+    | OutOfMemory
+    | PageExhausted
+    | ThreadIdUnavailable
+    | InvalidPointer
+    | InvalidSize        { size: Int }
+    | InvalidAlignment   { alignment: Int }
+    | SegmentError       { inner: SegmentError }    // From<SegmentError>
+    | UseAfterFree
+    ;
+```
+
+| | |
+|---|---|
+| `e.message() -> Text` | 人間が読める形式 |
+| `HeapError.from(seg_err: SegmentError) -> HeapError` | `From` 実装 |
+
+`Display`（`.message()` 経由で出力）、`Debug`、および `Eq`（バリアントごと; ペイロードを持つバリアントはペイロードを比較）を実装します。
+
+### 定数 {#constants-2}
+
+```verum
+const DIRECT_LOOKUP_SIZE:        Int    = 129;   // wsize 0..128（ロックフリー高速パス）
+const PAGE_HEADER_SIZE:          Int    = 128;   // size_class.vr で宣言されており、
+                                                 // blocks_per_page がこれを使用する
+
+const PAGE_FLAG_IN_FULL_QUEUE:   UInt16 = 0x0001;
+const PAGE_FLAG_HAS_ALIGNED:     UInt16 = 0x0002;
+const PAGE_FLAG_ZERO_INIT:       UInt16 = 0x0004;
+```
+
+各スレッドは自身のヒープを所有します。スレッドをまたいだ解放では、返却されたブロックが所有ページのアトミックリストに追加されます。
+
+各スラブページはヘッダ用に 128 バイトを予約します。その連続したブロックストレージの後には、ブロックごとに 1 バイトの世代領域が続きます。`blocks_per_page(bin)` は両方の領域を考慮します。64 KiB のページには 7,267 個の 8 バイトブロックが収まります。
+
+`PageQueue.peek()` は先頭ページのマップ済みアドレスを返します。unsafe メソッド `push_front`、`push_back`、および `remove` には排他的に所有されたキューが必要です。リンクされたページは、削除されるまで同じアドレスにマップされ続けなければなりません。別のキューに属するページを削除しようとすると `false` を返し、両方のキューをそのまま保持します。
+
+---
+
+## CBGR エラー型 {#cbgr-error-types}
+
+参照検証サーフェスは 2 つのエラー直和型を返します:
+
+### `UseAfterFreeError` {#useafterfreeerror}
+
+`expected_snapshot()` は参照に格納された世代とエポックを返します。`actual_snapshot()` はチェックが両方の値を観測したときに `Maybe.Some((generation, epoch))` を返します。null 参照、ケイパビリティ拒否、所有者の不一致、またはブール値のみを返した割り当てチェックは `Maybe.None` を保持します。`type_name()` は値型を識別します。`message()` は拒否理由を説明します。
+
+```verum
+mount core.base.memory.Heap;
+mount core.mem.capability.CAP_READ;
+mount core.mem.thin_ref.thin_ref_from_heap;
+
+fn set_value(slot: &mut Int) { *slot = 53; }
+
+fn main() {
+    let (mut owner, snapshot) = unsafe { thin_ref_from_heap(Heap.new(41), CAP_READ) };
+    let err = snapshot.try_with_mut(&mut owner, set_value).unwrap_err();
+    assert(err.actual_snapshot().is_none());
+    assert(err.message().contains("write"));
+    assert(*owner.as_ref() == 41);
+}
+```
+
+観測された両方の値が利用可能な場合は `UseAfterFreeError.new(expected_gen, actual_gen, expected_epoch, actual_epoch, type_name)` を使用してください。`null_pointer(type_name)` および `capability_violation(capability, type_name)` は対応する診断を構築します。`Display` と `Debug` にはメッセージが含まれます。
+
+### `RevocationError` — 4 バリアント直和型 {#revocationerror-4-variant-sum}
+
+```verum
+type RevocationError is
+    | NullPointer          { type_name: Text }
+    | CapabilityViolation  { type_name: Text }
+    | AlreadyRevoked       { type_name: Text }
+    | Internal             { type_name: Text, reason: Text }
+    ;
+
+implement RevocationError {
+    fn null_pointer(type_name: Text) -> RevocationError;
+    fn capability_violation(type_name: Text) -> RevocationError;
+    fn already_revoked(type_name: Text) -> RevocationError;
+    fn internal_error(type_name: Text, reason: Text) -> RevocationError;
+}
+```
+
+---
+
+## ケイパビリティ監査リング {#capability-audit-ring}
+
+CBGR システムはすべてのケイパビリティ状態遷移を `CapEvent` として記録し、ロックフリーの単一生産者 / 複数消費者（SPMC）リング（`cap_audit_ring.vr`）へコミットします。オブザーバ（パニック事後ハンドラ、ランタイムモニタ、将来のデバッガ UI）は `recent(n)` を通じて最近のイベントを読み取ります。
+
+### `CapEventKind` — 6 バリアントタグ {#capeventkind-6-variant-tag}
+
+```verum
+type CapEventKind is
+    | Revoke         // ケイパビリティ取り消し（例: write→read）
+    | Attenuate      // ケイパビリティ縮小（部分集合を保持）
+    | RefIncr        // 参照カウントのインクリメント
+    | RefDecr        // 参照カウントのデクリメント
+    | GenBump        // 世代フィールドのインクリメント（解放パス）
+    | EpochAdvance   // ラップアラウンド安全エポックのインクリメント
+    ;
+```
+
+### `CapEvent` — 8 フィールドレコード {#capevent-8-field-record}
+
+```verum
+type CapEvent is {
+    kind:                CapEventKind,
+    seq:                 UInt64,    // コミット時にリングが割り当てる; 0 = 未コミット
+    ptr_id:              UInt64,    // 安定 ID としての CBGR ユーザーポインタアドレス
+    generation_before:   UInt32,
+    generation_after:    UInt32,    // イベントが世代を増やさない場合は同じ値
+    capabilities_before: UInt16,
+    capabilities_after:  UInt16,    // イベントがケイパビリティに触れない場合は同じ値
+    timestamp_ns:        UInt64,    // 単調増加クロック; 非対応時は 0
+};
+```
+
+最後のフィールドはエポックではなく**タイムスタンプ**です — リングはいつ遷移が発生したかを記録しており、エポックはイベントの一部ではありません。
+
+| | |
+|---|---|
+| `CapEvent.new(kind, ptr_id, gen_before, gen_after, caps_before, caps_after, timestamp_ns) -> CapEvent` | `seq=0` を返す |
+| `event.bumped_generation() -> Bool` | `Revoke` + `GenBump` で true |
+
+
+`bumped_generation()` は差分駆動ではなく**種別駆動**です: 前後の世代値がたまたま異なるかどうかにかかわらず、種別が `Revoke` または `GenBump` である場合に限り `true` を返します。この意図ベースの意味論はドキュメントコメントの契約と一致しており、監査スイートで固定されています。
+
+### リング API {#ring-api}
+
+```verum
+const CAP_AUDIT_RING_CAPACITY: Int = 256;       // 効率的な剰余計算のための 2 のべき乗
+
+is_enabled() -> Bool
+enable()                                         // べき等
+disable()
+count() -> UInt64                                // リセット以降に予約された最後のシーケンス
+recent(n: Int) -> List<CapEvent>                 // min(n, リング充填数) で上限
+
+// 各ライターは自身の種別が変更し得るフィールドのみを受け取り、
+// コミットシーケンスを返す（リングが無効なときは 0）。
+record_revoke(ptr_id: UInt64, gen_before: UInt32, gen_after: UInt32,
+              caps: UInt16, timestamp_ns: UInt64) -> UInt64
+record_attenuate(ptr_id: UInt64, generation: UInt32,
+                 caps_before: UInt16, caps_after: UInt16,
+                 timestamp_ns: UInt64) -> UInt64
+record_ref_incr(ptr_id: UInt64, generation: UInt32, caps: UInt16,
+                timestamp_ns: UInt64) -> UInt64
+record_ref_decr(ptr_id: UInt64, generation: UInt32, caps: UInt16,
+                timestamp_ns: UInt64) -> UInt64
+record_gen_bump(ptr_id: UInt64, gen_before: UInt32, gen_after: UInt32,
+                caps: UInt16, timestamp_ns: UInt64) -> UInt64
+record_epoch_advance(epoch_before: UInt16, epoch_after: UInt16,
+                     timestamp_ns: UInt64) -> UInt64   // グローバル; ptr_id = 0
+
+commit(event: CapEvent) -> UInt64                // ライター共通の末尾処理
+```
+
+`count()` は最後に予約されたシーケンスを返します。カウンタが読み取られた時点で、ライターがそのイベントをまだ公開中である可能性があります。記録を無効化しても、カウンタおよび既存のエントリは保持されます。
+
+`recent(n)` は最大 256 スロットを検査し、シーケンス昇順でイベントを返します。非正の要求では空のリストを返します。リーダーはペイロードをコピーしながらスロットを取得し、占有中または上書きされたスロットをスキップします。返された各イベントは独立したスナップショットであるため、その後のコミットやテストリセットによっても既に返された内容は保持されます。
+
+---
+
+## 読み取り専用診断 {#read-only-diagnostics}
+
+`core.mem.diagnostics` はイントロスペクション用のサーフェスであり、状態を変更する操作はありません。パニック事後ハンドラ、ランタイムモニタ、および将来のデバッガ統合によって使用されます。
+
+### `MemHeaderView` — 割り当てヘッダのスナップショット {#memheaderview-snapshot-of-an-allocation-header}
+
+```verum
+type MemHeaderView is {
+    generation:   UInt32,
+    epoch:        UInt16,   // ヘッダの epoch_and_caps の下位 16 ビット
+    capabilities: UInt16,   // 同じワードの上位 16 ビット
+    size:         UInt32,
+    alignment:    UInt32,
+    type_id:      UInt32,
+    flags:        UInt32,
+    ref_count:    UInt32,
+};
+
+MemHeaderView.from_header(header: &AllocationHeader) -> MemHeaderView
+```
+
+### `CallFrame` — スタックトレースエントリ {#callframe-stack-trace-entry}
+
+```verum
+type CallFrame is {
+    function:            Text,   // シンボル解決に失敗した場合は空
+    file:                Text,   // ソースマップにない場合は空
+    line:                Int,    // 1 始まり; 0 = 不明
+    column:              Int,    // 1 始まり; 0 = 不明
+    instruction_pointer: UInt64, // 0 は「フレームなし」のセンチネル
+};
+
+implement CallFrame {
+    fn from_ip(ip: UInt64) -> CallFrame;   // シンボル未解決のフレーム
+}
+```
+
+### 関数 {#functions}
+
+```verum
+live_allocations() -> List<MemHeaderView>
+live_allocation_count() -> Int
+current_call_stack(skip: Int) -> List<CallFrame>
+```
+
+生産者側の配線（各 `cbgr_alloc` ごとにアロケータから `MemHeaderView` スナップショットを書き込むこと、VBC（Verum バイトコード）デバッグ情報からコールスタックを埋めること）は CBGR アロケータおよびインタプリタデバッガが担当します — これらは別途テストされています。
+
+---
+
+## 生メモリ操作 {#raw-memory-operations}
+
+2 つのファミリーがあり、互いに互換性はありません。
+
+`core.intrinsics.memory` — 参照を受け取り、同名の LLVM 組み込み関数へローワリングされます:
+
+```verum
+fn memcpy(dst: &mut Byte, src: &Byte, count: USize)
+fn memmove(dst: &mut Byte, src: &Byte, count: USize)   // 重複安全
+fn memset(dst: &mut Byte, val: Byte, count: USize)
+fn memcmp(a: &Byte, b: &Byte, count: USize) -> Int
+```
+
+`core.intrinsics.runtime.mem_raw` — **アドレス**を受け取り、参照ではなく生アドレスを保持するコード向けに Verum で書かれたインタプリタフォールバックを備えています:
+
+```verum
+fn memcpy_addr(dst: Int, src: Int, n: Int) -> Int
+fn memmove_addr(dst: Int, src: Int, n: Int) -> Int      // 重複安全
+fn memset_addr(dst: Int, value: Int, n: Int) -> Int
+fn memcmp_addr(a: Int, b: Int, n: Int) -> Int
+fn strlen(s: Int) -> Int                                // NUL 終端
+fn strcmp(a: Int, b: Int) -> Int
+```
+
+どちらも CBGR をバイパスします。アロケータの実装、FFI 境界、または他の手段で安全性を証明できる場合にのみ使用してください。
+
+`core.base.memory.zero(&mut first, count)` には unsafe スコープが必要です。呼び出し側は `count` 個の連続する値を覆う排他的に書き込み可能な割り当てを提供し、ゼロバイト列が各値の有効な表現になることを保証する必要があります。`count` は非負でなければならず、合計バイト数は `Int` に収まらなければなりません。この操作はデストラクタを実行せずに以前の値を上書きします。
+
+---
+
+## 定数 {#constants-3}
+
+```verum
+const GEN_INITIAL:     UInt32 = 1;
+const GEN_MAX:         UInt32 = 0xFFFF_FFFE;
+const GEN_UNALLOCATED: UInt32 = 0;
+
+const EPOCH_MAX:       UInt16 = 0xFFFF;       // core.mem.epoch
+const DEFAULT_SYNC_INTERVAL: Int = 1000;      // エポックキャッシュ再同期周期
+
+const SSO_CAPACITY:    Int = 23;              // core.text — インライン容量
+const PAGE_SIZE:       Int = 65536;           // core.mem.allocator — 64 KiB、
+                                              // すなわち 4 KiB の OS ページ 16 枚分
+```
+
+ここでの `PAGE_SIZE` は**アロケータの**ページであり、OS のページではありません。4096 バイトのものは `core.sys.common.PAGE_SIZE`（`USize`）です。
+
+---
+
+## エラー {#errors}
+
+3 つのエラー型は上でそれぞれ 1 回ずつ宣言されています: `UseAfterFreeError` と `RevocationError` は [CBGR エラー型](#cbgr-error-types)、`AllocError` は [Allocator プロトコル](#allocerror) を参照してください。
+
+CBGR 違反が発生すると、ランタイムは次を実行します:
+1. 完全な診断コンテキストを持つ `UseAfterFreeError` を構築します。
+2. インストールされているパニックハンドラを呼び出します（デフォルト: スタックトレース付きでアボート）。
+
+---
+
+## CBGR 実行ティア {#cbgr-execution-tiers}
+
+`core.mem` 自身のセレクタは `CbgrTier` です — 2 つではなく 4 つのバリアントがあり、`ExecutionMode` や `current_mode()` は存在しません:
+
+```verum
+type CbgrTier is
+    | Interpreter    // 完全検証
+    | BaselineJit
+    | OptimizingJit
+    | Aot            // 最小限の検証
+    ;
+
+fn get_execution_tier() -> CbgrTier;
+fn set_execution_tier(tier: CbgrTier);
+```
+
+ランタイムプローブは `core.intrinsics.runtime.tier` にあります:
+
+```verum
+fn is_interpreted() -> Bool    // VBC インタプリタ上でのみ true
+fn get_tier() -> UInt8         // 0 = VBC、1 = JIT ベースライン、
+                               // 2 = JIT 最適化、3 = AOT
+```
+
+AOT では、どちらもコンパイル時定数です。ティアが影響を与えるのは CBGR チェックの生成方法であり、実行するかどうかではありません:
+
+- **インタプリタ**: VBC の `Deref` / `DerefMut` オペコードを介し、すべての参照外しでソフトウェアチェックを実行します — インタプリタは参照の静的な CBGR ティアにかかわらずすべての参照を検証するため、デフォルトで安全なパスとなります。
+- **AOT**: 各 CBGR ティアは LLVM IR 内の異なるコードシーケンスにローワリングされます。Tier 0 参照はロード・比較・分岐パターンを出力し、エスケープ解析によって安全が証明された Tier 1 参照は直接ロード（0 ns）へと省略され、Tier 2 の `&unsafe T` 参照はチェックなしの直接ロードにコンパイルされます。
+
+その中間に JIT ティアは存在しません。Verum プログラムはインタプリタで実行されるか、AOT コンパイルされたネイティブコードとして実行されるかのいずれかです。`CbgrTier.BaselineJit`、`CbgrTier.OptimizingJit`、および `get_tier` の `1` / `2` は現在何も選択・返却しない予約名です — 非ゼロのティアは「JIT コンパイル済み」ではなく「コンパイル済み」として扱ってください。
+
+---
+
+## 相互参照 {#cross-references}
+
+- **[Language → メモリモデル](/ja/docs/language/memory-model)** — ユーザーレベルの説明。
+- **[Language → 参照](/ja/docs/language/references)** — `&T` / `&checked T` / `&unsafe T`。
+- **[Language → CBGR](/ja/docs/language/cbgr)** — 概念モデル。
+- **[Architecture → CBGR 内部構造](/ja/docs/architecture/cbgr-internals)** — データ構造とアルゴリズム。
+- **[intrinsics](/ja/docs/stdlib/intrinsics)** — `ptr_read`、`ptr_write`、`volatile_load/store`。
+- **[sys](/ja/docs/stdlib/sys)** — セグメントアロケータ配下の OS レベルの `os_alloc` / `os_free`。

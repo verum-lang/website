@@ -1,0 +1,260 @@
+---
+sidebar_position: 2
+title: ビルドシステム
+description: "Verum ドキュメント：ビルドシステム。"
+locale: "ja"
+canonicalId: "tooling/build-system"
+canonicalSha256: "b6d4c34254087783"
+slug: "/ja/docs/tooling/build-system"
+---
+
+# ビルドシステム {#build-system}
+
+`verum build` は完全なコンパイルパイプライン（[アーキテクチャ](/ja/docs/architecture/compilation-pipeline) を参照）を、
+インクリメンタルかつ並列に実行します。
+
+## プロファイル {#profiles}
+
+3 つの組み込みプロファイルがあります：
+
+- **`dev`**（デフォルト） — 高速なコンパイル、デバッグ情報あり、CBGR（ケイパビリティ付き世代参照）有効、`@verify(static)`。
+- **`release`** — LLVM -O3、LTO、シンボル除去（strip）、積極的な CBGR 昇格（プロモーション）。
+- **`bench`** — release 相当＋プロファイルガイド付きヒント、デバッグシンボル保持。
+
+`verum.toml` でカスタマイズできます：
+
+```toml
+[profile.release]
+optimize = "aggressive"        # none | balanced | aggressive
+lto      = "thin"              # off | thin | full
+codegen-units = 1              # 少ないほど最適化が効くがコンパイルは遅くなる
+strip    = true
+panic    = "abort"             # abort | unwind
+debug    = false
+incremental = false            # 変更ごとにクリーンビルドを強制
+
+[verify]
+default_strategy  = "formal"
+solver_timeout_ms = 10_000
+```
+
+## インクリメンタルコンパイル {#incremental-compilation}
+
+ソースと依存関係のハッシュをキーとする関数単位のフィンガープリントを使用します。`src/lib.vr` への
+編集は、実際に変更された関数とその推移的な下流のみを無効化します。キャッシュは `target/.verum-cache/` に保存されます。
+
+1 行編集後の典型的な再ビルド時間：50 K-LOC 規模のプロジェクトで約 200 ms。
+
+## 並列実行 {#parallelism}
+
+- **型推論**：`rayon` によるモジュール単位の並列実行。
+- **MIR 最適化**：関数単位の並列実行。
+- **コード生成**：翻訳単位ごとの並列実行（`codegen-units` で設定可能）。
+- **SMT 検証**：検証義務ごとの並列実行、共有キャッシュ使用。
+
+`verum build -j 16` で並列度を明示的に指定できます。
+
+## クロスコンパイル {#cross-compilation}
+
+```bash
+verum build --target aarch64-linux-gnu
+verum build --target wasm32-wasi
+verum build --target aarch64-apple-darwin
+```
+
+`--target <triple>` はそのまま LLVM へ渡されます。CLI は固定リストに対する検証を行わないため、
+LLVM のバックエンドが認識できる任意のトリプルを指定可能です。エンドツーエンド（モジュールトリプル、
+プラットフォームごとのランタイム本体、および未定義の libc シンボルをゼロ個含むリンク済みオブジェクト）での
+検証は、`x86_64-unknown-linux-gnu`、`aarch64-unknown-linux-gnu`、`x86_64-apple-darwin`、
+`aarch64-apple-darwin`、`x86_64-pc-windows-msvc` で完了しています。その他のトリプル
+（`wasm32-*`、`riscv64gc-*`、組み込みターゲットなど）も同じ仕組みで動作することが期待されますが、
+個別には検証されていません。
+
+**`verum` は sysroot、クロスリンカ、プラットフォーム SDK を同梱していません。**
+最終リンクにはターゲット固有のツールチェーンを別途インストールする必要があります。必要な環境や、
+`verum.toml` の `[cross_compile]` が現在できること・できないことについては、
+[インストール → Verum プログラムのクロスコンパイル](/ja/docs/getting-started/installation#cross-compiling-verum-programs)
+を参照してください。
+
+## ビルドスクリプト — 意図的に用意されていない仕組み {#build-scripts-there-are-none-on-purpose}
+
+Verum には `build.vr` もビルドスクリプトのフェーズもありません。ビルドスクリプトとは
+型チェッカから見えない別のプログラムであり、標準出力の規約を通じてビルドとやり取りするものです。
+通常ビルドスクリプトが使われる 2 つの用途は、Verum では第一級の言語構文として提供されています。
+
+**ネイティブライブラリ**は使用する箇所で宣言し、リンク行はその宣言から自動的に導出されます：
+
+```verum
+@ffi("sqlite3")
+extern {
+    fn sqlite3_libversion_number() -> Int32;
+}
+```
+
+**コンパイル時のアセット読み込みとコード生成**は `meta` 関数で行います。`meta` 関数はコンパイル中に
+実行され、他の関数と同様に型検査されます。`BuildAssets` は読み取り専用でプロジェクトディレクトリ内に
+制限されており、`CompileDiag` は入力の欠落をプロセス失敗ではなく正式な診断エラーへと変換します：
+
+```verum
+mount core.meta.contexts.{BuildAssets, CompileDiag};
+mount core.meta.span.{Span};
+
+meta fn schema_text() -> Text using [BuildAssets, CompileDiag] {
+    match BuildAssets.load_text("assets/schema.sql") {
+        Result.Ok(text) => text,
+        Result.Err(_) => {
+            CompileDiag.emit_error("assets/schema.sql is missing", Span.call_site());
+            ""
+        }
+    }
+}
+```
+
+`meta` 関数がいつ実行されるかについては [meta/staging](/ja/docs/language/meta/staging) を、
+データ読み込みではなくコード生成を行う場合については [meta/token-api](/ja/docs/language/meta/token-api) を参照してください。
+
+## フィーチャー {#features}
+
+Cargo スタイルのフィーチャーフラグです：
+
+```toml
+[features]
+default = ["std", "tls"]
+std = []
+tls = ["openssl"]
+gpu = ["opencl"]
+```
+
+```bash
+verum build --features gpu
+verum build --no-default-features
+verum build --all-features
+```
+
+## リンク {#linking}
+
+一般的なケースは CLI フラグで指定でき、プラットフォームごとの上書きはマニフェストの `[linker]` セクションで扱います。
+
+**簡易トグル**（CLI フラグと 1 対 1 で対応）：
+
+```bash
+verum build --lto thin            # リンク時最適化（thin LTO）
+verum build --lto full            # 最大の最適化効果、リンク時間は増加
+verum build --static-link         # 静的リンクを要求（出力を確認すること）
+verum build --strip               # すべてのシンボルを除去
+verum build --strip-debug         # デバッグ情報のみを除去し名前は保持
+```
+
+**マニフェストセクション**：
+
+```toml
+[linker]
+# グローバルのデフォルト
+extra_flags = ["-Wl,--as-needed"]
+libraries   = ["m", "pthread"]
+
+# プラットフォームごとの上書き — 一致するターゲットでグローバル設定とマージされます。
+[linker.macos]
+extra_flags = ["-framework", "CoreFoundation"]
+
+[linker.linux]
+libraries   = ["dl", "rt"]
+
+[linker.windows]
+libraries   = ["kernel32", "user32"]
+```
+
+明示的に要求された外部ライブラリは、引き続きプログラムの依存関係として残ります。
+`--static-link` も外部ライブラリの静的リンクも、それ自体で
+[libc 非依存の適合性](/ja/docs/architecture/no-libc-architecture) を証明するものではありません。
+
+プロファイルスコープの上書き（本番向けの最適化設定を `release` のみに適用する例）：
+
+```toml
+[profile.release.linker]
+lto   = "full"
+strip = true
+```
+
+特定ビルドにおける優先順位：`CLI フラグ > [profile.<active>.linker] > [linker.<os>] > [linker] > デフォルト`。
+
+## 中間成果物の出力 {#emitting-intermediate-artefacts}
+
+コンパイラの出力を段階ごとに検査したい場合に使用します：
+
+```bash
+verum build --emit-asm      # → target/*.s     （ターゲット固有のアセンブリ）
+verum build --emit-llvm     # → target/*.ll    （人間可読な LLVM IR）
+verum build --emit-bc       # → target/*.bc    （外部 LTO 用の LLVM ビットコード）
+verum build --emit-types    # → ソースと同階層の *.vtyp（制限付き型スナップショット）
+verum build --emit-vbc      # → target/*.vbc.txt（VBC 逆アセンブリ）
+verum build --keep-temps    # ビルド後に一時ファイルを削除しない
+```
+
+`--emit-types` は入力ソースの横にオプションの `.vtyp` スナップショットを出力します。
+そのソース抽出器がサポートするのは、明示的な型注釈の制限されたサブセットのみです。
+ジェネリック宣言やコンテキスト依存の宣言、推論された戻り値型、インポートされた宣言の同一性など、
+保持できないコントラクトに対してはエラーを報告します。暗黙のプレリュードもインポートの一種であるため、
+それを使用する通常のモジュールはまだこのエクスポーターではサポートされていません。エクスポートエラーを
+成功したスナップショットとして扱ってはなりません。標準ライブラリの VBC（Verum バイトコード）アーカイブと
+その型検査メタデータは別のフォーマットを使用します。
+
+任意の組み合わせを指定でき、各フラグは独立しています。これらのフラグを設定すると通常の出力バイナリの
+生成は置き換えられます（たとえば `--emit-llvm` のみを指定したビルドはネイティブコード生成ステージの
+手前で停止します）。
+
+## 縮退はビルドエラーとなる {#degradation-is-a-build-error}
+
+コンパイラが処理を適切に完遂できない場合、リンクは通るものの実行時に奇妙な挙動を示すような生成物を
+作ることはせず、ビルドを停止します。2 つの例を挙げます：単相化に失敗するとジェネリック呼び出し箇所が
+消去された本体（erased body）を参照する状態になり、シグネチャの衝突が起きると本体を持たない関数宣言が
+残ります。どちらもバイナリ自体はリンクできてしまい、呼び出し時に不正な状態を踏みます。したがって、
+いずれもビルドを失敗させ、エラーメッセージで該当箇所を明示します。
+
+上流の変更を二分探索（bisect）している場合や、特定の縮退箇所を把握・許容したうえでビルドを出荷したい場合など、
+以前の寛容な挙動が必要なときは、明示的に次のように指定してください：
+
+```bash
+verum build --lenient          # 縮退箇所を失敗ではなく警告にする
+```
+
+このフラグはプロセス全体に適用される意図的な指定です。基本は報告された箇所を修正することを優先し、
+`--lenient` は今回限りの例外として縮退が許容可能と判断したケースに留めてください。
+
+## 出力 {#output}
+
+```
+target/
+├── debug/
+│   ├── myprog            # 実行ファイル（ライブラリの場合は myprog.cog）
+│   ├── myprog.vbc        # バイトコード
+│   └── deps/             # 依存関係の成果物
+├── release/
+│   └── myprog            # LTO 適用・シンボル除去済み
+├── bench/drivers/        # `verum bench --aot` で合成されたドライバ
+├── test/                 # テストごとのバイナリ＋カバレッジ profraw
+│   ├── pbt-regressions.json  # PBT リグレッションデータベース
+│   └── coverage/
+└── .verum-cache/         # インクリメンタルフィンガープリント
+```
+
+## `cargo` 風ワークスペース {#cargo-like-workspace}
+
+```toml
+# ワークスペースルートの verum.toml
+[workspace]
+members = ["core", "api", "cli", "tools/*"]
+default-members = ["api", "cli"]
+
+[workspace.dependencies]
+serde = "1.4"
+```
+
+ワークスペースメンバーはロックファイルを共有し、共通の依存関係は同じバージョンを共有します。
+
+## 関連項目 {#see-also}
+
+- **[Cog パッケージ](/ja/docs/tooling/cog-packages)** — パッケージ配布。
+- **[verum.toml リファレンス](/ja/docs/reference/verum-toml)** — マニフェストスキーマ。
+- **[アーキテクチャ → コンパイルパイプライン](/ja/docs/architecture/compilation-pipeline)**
+  — `verum build` が実際に実行する処理の詳細。

@@ -1,0 +1,1073 @@
+---
+sidebar_position: 5
+title: Comandos de la CLI
+description: "Documentación de Verum: Comandos de la CLI."
+locale: "es"
+canonicalId: "reference/cli-commands"
+canonicalSha256: "fd9315e14a9863d7"
+slug: "/es/docs/reference/cli-commands"
+---
+
+# Comandos de la CLI {#cli-commands}
+
+Referencia completa del comando `verum`. Para una introducción orientada al uso, consulte
+**[Herramientas → CLI](/es/docs/tooling/cli)**.
+
+## Proyecto {#project}
+
+### `verum new <name>` {#verum-new}
+
+Crea un nuevo proyecto.
+
+### `verum init [path]` {#verum-init-path}
+
+Inicializa un directorio existente.
+
+### `verum deps add <name>` {#verum-deps-add}
+
+Agrega una dependencia. Opciones:
+- `--version <version>` — fija la versión.
+- `--dev` — dependencia exclusiva de desarrollo.
+- `--build` — dependencia exclusiva de compilación.
+
+### `verum deps remove <name>` {#verum-deps-remove}
+
+Elimina una dependencia.
+
+Opciones: `--dev`, `--build` — elimina de la sección de desarrollo o compilación.
+
+### `verum deps update [<package>]` {#verum-deps-update}
+
+Actualiza dependencias (todas o una específica).
+
+### `verum deps list` {#verum-deps-list}
+
+Opciones:
+- `--tree` — muestra en formato de árbol.
+
+## Compilación y ejecución {#build-run}
+
+### `verum build` {#verum-build}
+
+Compila el proyecto.
+
+Opciones:
+- `--release` — perfil de lanzamiento (*release*).
+- `--target <triple>` — compilación cruzada (*cross-compile*).
+- `--features <list>` — habilita características (*features*).
+- `--all-features`, `--no-default-features`.
+- `-j <N>` / `--jobs <N>` — trabajos en paralelo.
+- `--timings` — informe de tiempos por fase.
+- `--verify <strategy>` — anula la estrategia de verificación
+  (`runtime | static | formal | fast | thorough | certified | synthesize`).
+- `--smt-stats` — imprime la telemetría de enrutamiento SMT tras la compilación.
+- `--lto <thin|full>`, `--static-link`, `--strip`, `--strip-debug`.
+- `--emit-asm`, `--emit-llvm`, `--emit-bc`, `--emit-types`, `--emit-vbc`.
+- `--keep-temps` — conserva los artefactos intermedios.
+- `--deny-warnings`, `--strict-intrinsics`.
+- `-D <lint>`, `-W <lint>`, `-A <lint>`, `-F <lint>`.
+
+### `verum run [FILE]` {#verum-run-file}
+
+Ejecuta un proyecto o un archivo `.vr` individual.
+
+Opciones:
+- `--interp` — intérprete (valor predeterminado).
+- `--aot` — LLVM AOT, mutuamente excluyente con `--interp`.
+- `--release`.
+- `--timings`.
+- `--stdin-filepath PATH` — resuelve la entrada estándar (`-`) interpretada como este archivo de proyecto
+  sin escribirlo en disco, incluidas sus importaciones del proyecto.
+- `--stdin-mode source|script` — política de análisis sintáctico para esa entrada por stdin. `source`
+  conserva las declaraciones de módulo y encabezados de script; `script` también permite sentencias sueltas
+  de nivel superior. Requiere `--stdin-filepath`; omitir el modo conserva el comportamiento predeterminado
+  de scripting por stdin de la CLI. Los archivos importados conservan su modo declarado en el código fuente.
+- Los argumentos posteriores a `--` se reenvían al programa.
+- `--runtime-report FILE` — escribe errores de CBGR acotados y mediciones de despacho de métodos VBC; requiere
+  `--interp` y un archivo fuente, stdin (`-`) o expresión (`-e`), no una ejecución de proyecto.
+  La salida debe ser un archivo nuevo; se rechazan los archivos existentes y enlaces simbólicos.
+- `--runtime-run-id ID` — identidad de invocación opcional para `--runtime-report`;
+  en caso contrario se genera un UUID. Acepta de 1 a 128 letras ASCII, dígitos, `-`, `_` o `.`.
+
+El informe de ejecución identifica por separado los bytes de código fuente enviados y el código
+fuente preparado por la CLI. Para `-e`, el código fuente enviado es la sentencia `print` generada.
+Un rechazo del compilador deja las observaciones no disponibles; terminar el proceso puede
+dejar un informe incompleto. Los consumidores deben comprobar el esquema, la identidad de ejecución y el hash
+del código fuente antes de utilizarlo. Consulte [observaciones en tiempo de ejecución de Studio](../tooling/studio.md#inspect-runtime-diagnostics)
+para conocer los límites de captura y la navegación por el código fuente. Las observaciones en tiempo de ejecución no demuestran
+la seguridad de memoria para rutas no ejecutadas.
+
+### `verum check [PATH]` {#verum-check-path}
+
+Solo comprobación de tipos.
+
+Opciones:
+- `--workspace` — comprueba cada miembro del espacio de trabajo (*workspace*).
+- `--parse-only` — se detiene explícitamente tras la comprobación sintáctica.
+- `--script` — permite sentencias de nivel superior en el archivo de entrada seleccionado; no puede
+  usarse para un proyecto ni con `--workspace`.
+
+La comprobación ordinaria realiza el análisis de tipos. Los comentarios del ejecutor de pruebas como `@skip`,
+`@test: parser` o `@expect` no alteran la comprobación del compilador.
+
+### `verum test` {#verum-test}
+
+Descubre funciones `@test`, `@property` y `@test_case` en `tests/`
+y las ejecuta. El nivel se controla mediante `--interp` / `--aot` (predeterminado:
+AOT; las pruebas basadas en propiedades siempre pasan por el intérprete independientemente del parámetro
+— consulte **[Herramientas → Pruebas de propiedades](/es/docs/tooling/property-testing)**).
+
+Filtrado:
+- `--filter <STR>` — coincidencia por subcadena en el nombre de la prueba.
+- `--exact` — exige coincidencia exacta en lugar de subcadena.
+- `--skip <PATTERN>` — excluye las pruebas cuyo nombre contiene `PATTERN`; repetible.
+- `--include-ignored` — ejecuta todas las pruebas, incluidas las marcadas con `@ignore`.
+- `--ignored` — ejecuta ÚNICAMENTE las pruebas marcadas con `@ignore`.
+- `--list` — imprime las pruebas descubiertas y sale sin ejecutarlas.
+
+Nivel:
+- `--interp` — intérprete de Nivel 0 (en proceso, iteración rápida).
+- `--aot` — binario nativo de Nivel 1 por prueba (predeterminado).
+- `--tier interpret|aot` — lo mismo, en formato largo.
+
+Tiempo de ejecución:
+- `--release`.
+- `--nocapture` — no suprime stdout/stderr.
+- `--test-threads <N>` — número de trabajadores en paralelo (requiere `[test] parallel = true` en `verum.toml`). Gestionado por un grupo dedicado de `rayon`.
+- `--coverage` — habilita la instrumentación de cobertura (se reenvía a `llvm-cov`).
+
+Salida:
+- `--format pretty|terse|json|junit|tap|sarif` (predeterminado `pretty`).
+  `json` es NDJSON (un evento por prueba más un resumen). `junit`, `tap`
+  y `sarif` suprimen el preámbulo y emiten un único documento analizable
+  para su ingesta en CI.
+
+### `verum bench` {#verum-bench}
+
+Descubre funciones `@bench` y mide el tiempo por función utilizando
+muestreo dirigido por presupuesto de tiempo (convención Criterion).
+
+Filtrado:
+- `--filter <STR>`.
+
+Nivel:
+- `--interp` / `--aot` / `--tier interpret|aot` — predeterminado AOT.
+  El intérprete se ejecuta en el propio proceso (no requiere `fn main()`); AOT sintetiza
+  un binario controlador por cada función `@bench`.
+
+Muestreo:
+- `--warm-up-time <SECS>` (predeterminado `3.0`).
+- `--measurement-time <SECS>` (predeterminado `5.0`).
+- `--min-samples <N>` (predeterminado `10`).
+- `--max-samples <N>` (predeterminado `100`).
+- `--sample-size <N>` — número fijo de iteraciones (anula el presupuesto de tiempo).
+
+Salida:
+- `--format table|json|csv|markdown` (predeterminado `table`).
+  Estadísticas reportadas: mediana, media, desviación estándar (`stddev`), MAD, intervalo de confianza bootstrap al 95 %,
+  recuento de valores atípicos de Tukey 1,5×IQR.
+
+Líneas base (*baselines*):
+- `--save-baseline <NAME>` → `target/bench/<NAME>.json`.
+- `--baseline <NAME>` — compara la ejecución actual frente a la línea base guardada.
+- `--noise-threshold <PCT>` (predeterminado `2.0`) — porcentaje por debajo del cual
+  una regresión se clasifica como ruido.
+
+### `verum fmt` {#verum-fmt}
+
+Opciones:
+- `--check` — devuelve error si no está formateado (modo CI).
+- `--verbose`.
+
+### `verum lint` {#verum-lint}
+
+El conjunto de análisis estático de Verum. Configurable mediante el bloque `[lint]`
+en `verum.toml`; consulte **[Referencia → Configuración de lint](/es/docs/reference/lint-configuration)**
+para ver el esquema completo (severidad por regla, perfiles, anulaciones por archivo,
+estratificación arquitectónica, convenciones de nomenclatura, además de bloques de políticas de refinamiento /
+capacidades / contextos / nivel de CBGR / verificación exclusivos de Verum).
+
+Opciones (que amplían `--fix` / `--deny-warnings`):
+
+- `--fix` — aplica correcciones automáticas cuando están disponibles; respeta `[lint.policy].auto_fix`
+  (`safe-only` por defecto).
+- `--deny-warnings` — cada advertencia se convierte en error (compuerta de CI).
+- `--profile <NAME>` — aplica `[lint.profiles.<NAME>]`. Seleccionable
+  también mediante la variable de entorno `VERUM_LINT_PROFILE`.
+- `--explain <RULE>` — imprime la documentación de la regla, ejemplos de
+  infracciones y la corrección recomendada.
+- `--list-rules` — lista cada regla conocida junto con su categoría y severidad
+  predeterminada.
+- `--validate-config` — ejecuta solo el validador del cargador de configuración;
+  sale con 0 / distinto de cero. Útil en hooks de `pre-commit`.
+- `--since <GIT_REF>` — analiza solo los archivos modificados desde la referencia
+  (`HEAD~1`, `origin/main`, `abc123`, …).
+- `--severity <LEVEL>` — informa en este nivel o superior
+  (`error | warn | info | hint`).
+- `--format <FMT>` — `pretty` (predeterminado) | `json` | `sarif` |
+  `github-actions` | `tap`.
+- `-D <RULE>` / `-W <RULE>` / `-A <RULE>` / `-F <RULE>` — anulación de regla individual
+  (denegar / advertir / permitir / prohibir). Misma convención que las opciones
+  de compilación.
+- `--watch` — vuelve a ejecutar el linter ante cambios en archivos. Se ejecuta un escaneo inicial y luego
+  el observador agrupa los eventos del sistema de archivos (300 ms) y vuelve a ejecutar la
+  canalización. Las líneas de estado (`Watching for changes`, `change detected`)
+  se envían a stderr.
+- `--watch-clear` — como `--watch`, pero limpia la pantalla antes de
+  cada reejecución (ANSI `2J` + inicio de cursor).
+- `--threads <N>` — número de trabajadores `rayon` para la fase por archivo.
+  `0` = secuencial (ayuda de depuración). Por defecto equivale al número de CPU lógicas.
+- `--no-cache` — omite la caché de resúmenes por archivo en esta ejecución
+  (también `VERUM_LINT_NO_CACHE=1`).
+- `--clean-cache` — vacía `target/lint-cache/` y sale. Idempotente.
+- `--baseline <FILE>` — lee un conjunto de supresiones previamente registrado; los problemas en vivo
+  que coincidan con una entrada se silencian (con una línea de recuento).
+- `--write-baseline` — guarda una instantánea del conjunto de problemas de la ejecución actual en
+  `.verum/lint-baseline.json` (o en la ruta pasada mediante `--baseline`)
+  y sale con 0 sin importar la cantidad de problemas.
+- `--no-baseline` — deshabilita la lectura de línea base incluso cuando existe
+  un archivo en la ruta predeterminada.
+- `--max-warnings <N>` — falla la ejecución si las advertencias superan `N`
+  (sustituye a `--deny-warnings` cuando ambos están presentes; `N=0` es
+  idéntico a `--deny-warnings`).
+- `--new-only-since <GIT_REF>` — como `--since`, pero además
+  filtra los problemas que ya estaban presentes en `<GIT_REF>` —
+  muestra solo los problemas introducidos por la rama actual.
+- `--list-groups` — lista cada preajuste / grupo (`verum.strict`,
+  `verum.pedantic`, etc.) y las reglas que contiene cada uno.
+
+#### Orden de salida con `--format json` {#output-ordering-with-format-json}
+
+Cuando `--format json` está activo Y ninguno de `--baseline` /
+`--write-baseline` / `--fix` está establecido, `verum lint` se ejecuta en
+**modo de flujo continuo (*streaming*)**: los diagnósticos de cada archivo se envían a stdout tan
+pronto como termina la fase por archivo correspondiente. El orden es
+no determinista (según finalización de los hilos trabajadores). La identidad estable en el esquema
+es `(rule, file, line, column)`; los consumidores que requieran una lista ordenada
+ordenan posteriormente por esas claves. Otros formatos (`pretty` /
+`human` / `sarif` / `tap` / `gha`) y las rutas con línea base / `--fix` almacenan en búfer
+en un único bloque con el orden establecido.
+
+### `verum doc` {#verum-doc}
+
+Opciones:
+- `--open` — abre la documentación en el navegador predeterminado.
+- `--document-private-items`.
+- `--no-deps`.
+- `--format <html|markdown|json>` (predeterminado `html`).
+
+### `verum doc-render` {#verum-doc-render}
+
+El generador automático de artículos de documentación — renderiza un corpus de
+documentos `.vr` con referencias cruzadas (teoremas, citas) en un único
+artefacto publicable. Subcomandos:
+
+- `render` — renderiza el corpus como un único documento.
+- `graph` — exporta el grafo de citas (citante → citado).
+- `check-refs` — audita las referencias cruzadas rotas y **sale con código distinto de cero** ante
+  cualquier cita suelta (apto para CI).
+
+Opciones comunes: `--verbose` / `--quiet`, `--color <auto|always|never>`.
+
+### `verum clean` {#verum-clean}
+
+Opciones:
+- `--all` — limpia también las cachés, no solo `target/`.
+
+### `verum watch [COMMAND]` {#verum-watch-command}
+
+Recompila ante cambios en el código fuente. `COMMAND` toma por defecto `build`.
+
+Opciones:
+- `--clear` — limpia la terminal entre ejecuciones.
+- `--skip-verify`.
+
+## Verificación {#verification}
+
+### `verum verify [FILE]` {#verum-verify-file}
+
+Ejecuta la canalización de verificación formal sobre el archivo indicado (o todo el
+proyecto, cuando se omite `FILE`). Consulte también
+**[Verificación → Flujo de trabajo CLI](/es/docs/verification/cli-workflow)**.
+
+**Estrategia**:
+- `--mode <strategy>` / `-m <strategy>` — `runtime | static | formal |
+  fast | thorough | certified | synthesize` (alias: `none → runtime`,
+  `proof → formal`). **Predeterminado `proof`** (= `formal`).
+- `--solver <auto|portfolio|capability>` — predeterminado `auto`.
+  Los valores desconocidos devuelven un error con la lista de valores aceptados. Las rutas
+  enrutadas por capacidad (*capability-routed*) y *portfolio* se distribuyen en modo stub en
+  la compilación predeterminada (respaldo transparente al backend SMT); compile
+  con `--features smt-backend-ffi` para enlazar la biblioteca del backend real.
+- `--timeout <SECONDS>` — tiempo límite base del solucionador (predeterminado `120`).
+  Se aplican multiplicadores según la estrategia: `fast 0.3×`, `thorough 2×`,
+  `certified 3×`, `synthesize 5×`.
+- `--smt-proof-preference <BACKEND>` — backend empleado cuando la estrategia `Certified`
+  exporta un certificado de prueba. Predeterminado `smt-backend` (las pruebas ALETHE
+  son más estables entre versiones que las pruebas nativas de solucionadores). Solo afecta a la
+  exportación; no cambia qué solucionador cierra una obligación.
+
+**Alcance**:
+- `--function <NAME>` — verifica una única función.
+- `--diff <GIT_REF>` — verifica solo las funciones cuyo código fuente haya cambiado
+  desde la referencia indicada (`HEAD~1`, `main`, `origin/main`, `abc123`, …).
+  Ideal para CI: `verum verify --diff origin/main`.
+- `--verify-profile <NAME>` — aplica un perfil con nombre `[verify.profiles.<NAME>]`
+  desde `verum.toml`. Las opciones de CLI siguen prevaleciendo sobre el perfil; el
+  perfil prevalece sobre el bloque superior `[verify]`.
+
+**Presupuesto y caché**:
+- `--budget <DURATION>` — presupuesto de tiempo de reloj para todo el proyecto; la compilación falla
+  si se supera. Acepta `120s`, `5m`, `1h` o un número sin unidad (segundos).
+- `--cache` — llena y lee la caché de pruebas en disco (por defecto en
+  `.verum/verify-cache`).
+- `--distributed-cache <URL>` — anuncia una caché compartida, p. ej.
+  `s3://bucket/path` o `redis://host/`. Conectada para reutilizar pruebas en CI
+  entre ejecuciones.
+
+**Perfilado**:
+- `--profile` — tiempos por función, categorías de cuellos de botella, estadísticas de
+  caché y recomendaciones ordenadas. Se imprime al final de la ejecución.
+- `--profile-obligation` — desglosa el tiempo de cada función en obligaciones de prueba
+  individuales (precondiciones, poscondiciones, comprobaciones de refinamiento,
+  invariantes de bucle, …). Implica `--profile`.
+- `--export <PATH>` — escribe el informe de perfilado como JSON en `PATH`.
+  Implica `--profile`. Pensado para seguimiento de tendencias en CI.
+
+**Depuración**:
+- `--dump-smt <DIR>` — vuelca cada consulta SMT-LIB generada, un archivo por
+  obligación (`<function>-<idx>.smt2`). El verificador sigue ejecutándose; el volcado es un
+  efecto secundario. Reproduzca una consulta volcada con `--check-smt-formula`.
+- `--check-smt-formula <SMT_FILE>` — omite el verificador, envía un archivo
+  SMT-LIB 2 sin procesar al solucionador configurado e imprime
+  `sat | unsat | unknown`. Incompatible con el argumento posicional `FILE`.
+- `--solver-protocol` — registra cada envío/recepción del solucionador en stderr (con prefijo
+  `[→]` / `[←]`). Útil para diagnosticar peculiaridades entre solucionadores.
+- `--show-cost` — imprime el modelo de costo de obligaciones SMT.
+- `--compare-modes` — ejecuta varios modos sobre los mismos objetivos y muestra diferencias.
+
+**Interactivo / integración**:
+- `--interactive` — avanza paso a paso por las obligaciones de una en una.
+- `--interactive-tactic` — REPL de tácticas estilo Ltac2; imprime el objetivo y
+  acepta tácticas una línea a la vez.
+- `--lsp-mode` — emite diagnósticos como `Diagnostic`s JSON LSP delimitados por salto de línea
+  en stdout (suprime el informe legible para humanos). Para integraciones IDE
+  que canalizan `verum verify` mediante JSON-RPC.
+
+### `verum analyze` {#verum-analyze}
+
+Ejecuta un conjunto de análisis estáticos.
+
+Opciones:
+- `--escape` — análisis de escape de CBGR.
+- `--context` — análisis de contexto de capacidades.
+- `--refinement` — análisis de tipos de refinamiento.
+- `--all` — los ejecuta todos.
+
+### `verum audit` {#verum-audit}
+
+Auditor multimodal de fronteras de confianza — un comando, múltiples auditorías
+ortogonales habilitadas mediante opciones explícitas. El modo predeterminado (sin opciones) ejecuta
+**avisos de dependencias** + **auditoría de coordenadas por teorema**.
+
+Opciones (modos de auditoría específicos; elija uno):
+- `--framework-axioms` — enumera cada marcador `@framework(name, "citation")`
+  agrupado por marco (*framework*). Sale con código distinto de cero ante marcadores mal formados.
+- `--kernel-rules` — imprime las 38 reglas de inferencia del núcleo implementadas
+  por `verum_kernel` (enumeración de TCB orientada a auditores: 9 Estructurales,
+  6 Cúbicas, 4 de Refinamiento, 3 de Cociente, 3 Inductivas, 2 SMT/Axioma,
+  11 Diakrisis).
+- `--epsilon` — cada marcador `@enact(epsilon = …)` agrupado por
+  primitiva ε (dual de `--framework-axioms`).
+- `--coord` — coordenada MSFS `(Framework, ν, τ)` por teorema
+  (activada por defecto; `--no-coord` desactiva la pasada de coordenadas predeterminada de `audit` sin argumentos).
+- `--accessibility` — marcadores `@enact` / `EpsilonOf` sin
+  anotación `@accessibility(λ)` (comprobación de clausura Diakrisis Axi-4).
+- `--hygiene` — aviso V1: muestra cada forma superficial autorreferencial
+  reconocida (según la tabla de higiene §13.2).
+- `--hygiene-strict` — cumplimiento V2: recorre cada cuerpo de función libre de nivel superior
+  buscando `self` sin calificar; las funciones que no son métodos no pueden
+  vincular `self` legalmente. Salida distinta de cero ante infracciones `E_HYGIENE_UNFACTORED_SELF`.
+- `--owl2-classify` — auditoría de clasificación OWL 2 (clausura de subclases +
+  infracciones de ciclos o disjunción).
+- `--framework-conflicts` — pares de marcos conocidos por ser incompatibles
+  (`uip ⊥ univalence`, etc.) — salida distinta de cero ante cualquier conflicto.
+- `--round-trip` — estado de ida y vuelta 108.T por teorema
+  (`Decidable` / `SemiDecidable` / `Undecidable`).
+- `--coherent` — estado de correspondencia α-cert ⟺ ε-cert por teorema
+  `@verify(coherent*)`.
+- `--proof-honesty` — [inventario de cuerpos de prueba](../verification/proof-honesty.md).
+  Informa formas de declaración, objetivos de aplicación única y diagnósticos de archivo.
+  Use `--format json` para el informe legible por máquina. El comando sale
+  con error si el análisis sintáctico o las comprobaciones de código fuente rechazan un archivo.
+- `--framework-soundness` (M4.A) — clasificación K-FwAx por axioma
+  (`sound` / `trivial-placeholder`). Reflejo en tiempo de auditoría de la compuerta
+  del núcleo `SubsingletonRegime.ClosedPropositionOnly`.
+- `--coord-consistency` (M4.B) — invariante de supremo (Fw, ν, τ) por teorema
+  (`consistent` / `verify-lift` / `missing-framework`).
+  Reflejo en tiempo de auditoría de `check_coord_cite` del núcleo V8.1 #232.
+  Salida distinta de cero ante cualquier infracción `missing-framework`.
+
+Opciones comunes:
+- `--details` — detalles completos por aviso.
+- `--direct-only` — omite dependencias transitivas.
+- `--no-coord` — desactiva la auditoría de coordenadas por teorema activada por defecto.
+- `--format <plain|json>` — predeterminado `plain`. `json` ofrece una salida con esquema estable
+  para cumplimiento en CI (p. ej., hacer fallar la compilación si un PR agrega una nueva
+  dependencia de axioma de marco).
+
+Cada modo de auditoría emite uno de:
+`audit-reports/{coord,accessibility,framework-footprint,coherent,round-trip,framework-soundness,coord-consistency,proof-honesty}.json`
+cuando se invoca con `--format json`.
+
+Para detalles sobre auditorías individuales:
+- [Auditoría de honestidad de pruebas](/es/docs/verification/proof-honesty)
+- [Consistencia de coordenadas + solidez de marcos](/es/docs/verification/coord-consistency-audit)
+- [Coordenada MSFS](/es/docs/verification/msfs-coord)
+
+### `verum smt-info` {#verum-smt-info}
+
+Diagnostica la cadena de herramientas de verificación — backends enlazados, matriz de capacidades
+avanzadas (interpolación, síntesis, abducción) y activaciones de características
+sugeridas. No modifica código del usuario.
+
+Opciones: `--json`.
+
+### `verum smt-stats` {#verum-smt-stats}
+
+Lee las estadísticas de enrutamiento de la sesión de verificación más reciente.
+
+Opciones:
+- `--json`.
+- `--reset` — borra las estadísticas después de imprimirlas.
+
+## Herramientas de prueba {#proof-tooling}
+
+Los comandos del carril de pruebas operan sobre certificados verificables por el núcleo
+(`.vproof`), scripts de tácticas y la caché de verificación. Todos ellos
+aceptan las opciones globales `--verbose` / `--quiet` / `--color <auto|always|never>`,
+omitidas en las listas por comando a continuación.
+
+### `verum elaborate-proof <FILE>` {#verum-elaborate-proof}
+
+Elabora teoremas de un archivo fuente `.vr` en certificados `.vproof`
+verificables por el núcleo.
+
+Opciones:
+- `--output-dir <DIR>` — directorio de salida para los archivos `.vproof` emitidos
+  (predeterminado: `<source-dir>/elaborated/`).
+- `--allow-empty` — sale con 0 incluso cuando se produjeron cero certificados
+  (todos los teoremas omitidos). Sin esta opción una ejecución donde todo se omite es un
+  error: un éxito vacío es indistinguible de una compuerta sin conectar
+  y aparece como aprobado en CI.
+
+### `verum check-proof <FILE>` {#verum-check-proof}
+
+Vuelve a verificar un certificado de prueba `.vproof` a través del núcleo.
+
+Opciones:
+- `--meta-mode` — recomprobación por elevación de universo: vuelve a ejecutar el núcleo con cada
+  `Universe(n)` interpretado como `Universe(n + 1)`, es decir, la prueba se
+  reproduce en un universo estrictamente más fuerte. Un certificado cerrado debe
+  aceptarse en elevación 0 si y solo si se acepta en cualquier elevación superior
+  (acumulatividad de universos); una discrepancia indica o bien un
+  error en la implementación de desplazamiento o una dependencia insólita de identidad de universo
+  en la estructura de la prueba. Útil como verificación de sanidad antes de publicar.
+- `--meta-lift <LIFT>` — nivel de elevación explícito (`--meta-mode` equivale a
+  `--meta-lift 1`; `--meta-lift 0` es idéntico a la ejecución predeterminada).
+
+### `verum proof-draft --theorem <THEOREM> --goal <GOAL>` {#verum-proof-draft-theorem-goal}
+
+Redacta sugerencias de obligaciones de prueba para un objetivo enfocado.
+
+Opciones:
+- `--theorem <THEOREM>` — nombre del teorema (usado para etiquetado de diagnósticos
+  y atribución histórica).
+- `--goal <GOAL>` — representación de la proposición del objetivo enfocado; canalice por
+  stdin con `--goal -` para objetivos multilínea.
+- `--lemma <NAME:::SIGNATURE>` — un lema en el ámbito (repetible), o
+  `--lemmas-from <file>` para una lista separada por saltos de línea.
+- `--max <MAX>` — número máximo de sugerencias (predeterminado 5).
+- `--format <plain|json>`.
+
+### `verum proof-repair --kind <KIND>` {#verum-proof-repair-kind}
+
+Sugiere reparaciones para una prueba fallida, clasificadas por tipo de fallo.
+
+Opciones:
+- `--kind <KIND>` — etiqueta del tipo de fallo.
+- `--field <KEY=VALUE>` — campos estructurados por tipo (repetible);
+  las claves requeridas difieren según el tipo, y una clave requerida faltante aparece
+  como error `InvalidArgument` indicando el nombre de la clave.
+- `--max <MAX>` (predeterminado 5), `--format <plain|json>`.
+
+### `verum proof-repl <COMMAND>` {#verum-proof-repl}
+
+REPL de pruebas en vivo con retroalimentación paso a paso de tácticas. Subcomandos:
+
+- `batch` — ejecuta comandos de REPL de forma no interactiva, desde un archivo
+  (`--commands`) y/o opciones `--cmd` repetidas, concatenados en orden de
+  CLI.
+- `tree` — aplica una secuencia de tácticas y emite el árbol de prueba resultante
+  como Graphviz DOT (apto para `dot -Tsvg`); salida distinta de cero ante
+  cualquier rechazo del núcleo.
+
+### `verum tactic <COMMAND>` {#verum-tactic}
+
+Superficie del catálogo de combinadores de tácticas. Subcomandos:
+
+- `list` — cada combinador del catálogo canónico con un resumen semántico de una línea.
+- `explain` — la documentación estructurada completa de un único combinador.
+- `laws` — el inventario canónico de leyes algebraicas.
+
+### `verum llm-tactic <COMMAND>` {#verum-llm-tactic}
+
+Proponente de tácticas basado en LLM estilo LCF con cierre seguro (*fail-closed*) — las propuestas solo se
+admiten tras la comprobación del núcleo, nunca se confía en ellas directamente. Subcomandos:
+`propose`, `audit-trail`, `models`.
+
+### `verum cert-replay <COMMAND>` {#verum-cert-replay}
+
+Inspección de certificados SMT e informes de adaptadores. La inspección estructural no es
+reproducción de pruebas lógicas; consulte [comportamiento soportado](/es/docs/tooling/cert-replay).
+Subcomandos: `replay`, `cross-check`, `formats`, `backends`.
+
+### `verum cache-closure <COMMAND>` {#verum-cache-closure}
+
+Caché de verificación incremental por hash de clausura. Subcomandos:
+
+- `stat` — estadísticas resumidas: entradas, tamaño, tasa de aciertos.
+- `list` — cada nombre de teorema actualmente en caché.
+- `get` — un único registro (huella + veredicto).
+- `clear` — elimina todas las entradas de la caché (idempotente).
+- `decide` — sondea la caché: informa `Skip` / `Recheck` para la huella
+  indicada.
+
+### `verum cubical <COMMAND>` {#verum-cubical}
+
+Catálogo de primitivas cúbicas / HoTT. Subcomandos:
+
+- `primitives` — cada primitiva con un resumen semántico de una línea;
+  `--category` filtra a una de `identity` / `path_ops` / `induction`
+  / `transport` / `composition` / `glue` / `universe`.
+- `explain` — documentación estructurada completa para una única primitiva.
+- `rules` — cada regla de cómputo / reducción.
+- `face` — analiza sintácticamente + valida una fórmula de cara (p. ej. `i = 0 ∧ j = 1`).
+
+
+## Perfilado {#profiling}
+
+### `verum profile [FILE]` {#verum-profile-file}
+
+Comprueba un archivo fuente o el `cog` actual e informa el trabajo realizado por el compilador.
+Sin opciones de sección, el comando incluye todas las secciones disponibles.
+
+| Opción | Evidencia en el informe |
+| --- | --- |
+| `--cpu`, `--compilation` | Tiempo de reloj transcurrido para la comprobación y las fases individuales del compilador que registraron tiempos. |
+| `--memory` | Niveles de referencia registrados por el compilador y estimaciones de costo de CBGR por función a partir del código fuente. El informe JSON incluye los supuestos del modelo. |
+| `--cache` | Cantidad de entradas retenidas en la caché de análisis CBGR del compilador. |
+| `--all` | Las tres secciones a partir de una única comprobación. |
+| `--functions a,b` | Filtra las estimaciones por función según el nombre exacto simple o calificado. Los tiempos del compilador y los recuentos por nivel cubren la comprobación completa. |
+| `--hot-threshold PCT`, `--suggest` | Marca las funciones cuya sobrecarga modelada de CBGR alcanza el umbral. El valor predeterminado es cinco por ciento. |
+| `--precision us`, `--precision ns` | Muestra el tiempo transcurrido en microsegundos o nanosegundos. |
+| `--json`, `-o PATH` | Emite un documento JSON por stdout o escribe el informe en el archivo especificado. Las opciones se pueden combinar. |
+
+El modo de proyecto comprueba las importaciones y las dependencias instaladas como parte de la comprobación ordinaria del proyecto. Un error de comprobación termina con código de fallo. Utilice un benchmark para medir la ejecución del programa.
+
+## Documentación y diagnósticos {#documentation-diagnostics}
+
+### `verum explain <code>` {#verum-explain}
+
+Imprime la explicación extendida de un código de error (p. ej. `E0312`, o
+`0312` sin el prefijo).
+
+Opciones: `--no-color`.
+
+### `verum info` {#verum-info}
+
+Información del compilador.
+
+Opciones:
+- `--features` — características de compilación habilitadas.
+- `--llvm` — versión y características de LLVM.
+- `--all`.
+
+### `verum diagnose` {#verum-diagnose}
+
+Inspecciona y exporta los informes de fallos capturados por el informador de fallos de `verum`
+(pánicos y señales fatales, almacenados en
+`~/.verum/crashes/`). Consulte
+**[Herramientas → Diagnósticos de fallos](/es/docs/tooling/diagnostics)** para ver el
+formato completo, la política de censura y las reglas de retención.
+
+Todos los subcomandos leen desde `~/.verum/crashes/` a menos que
+`VERUM_HOME` lo anule.
+
+#### `verum diagnose list` {#verum-diagnose-list}
+
+Lista los informes recientes, los más nuevos primero.
+
+Opciones:
+- `--limit <N>` (predeterminado 20) — limita la cantidad de entradas mostradas.
+
+#### `verum diagnose show [REPORT]` {#verum-diagnose-show-report}
+
+Imprime un único informe en stdout. Por defecto muestra el más reciente.
+
+Opciones:
+- `REPORT` — ruta a un archivo `.log` o `.json`.
+- `--json` — imprime la forma estructurada en lugar del registro legible para humanos.
+- `--scrub-paths` — reemplaza `$HOME` por `~` y el nombre de usuario actual
+  por `<user>` en la salida impresa. El informe en disco
+  no se modifica.
+
+#### `verum diagnose bundle` {#verum-diagnose-bundle}
+
+Empaqueta informes recientes (pares `.log` + `.json`) en un único archivo
+`.tar.gz` apto para adjuntar a una incidencia.
+
+Opciones:
+- `-o, --output <path>` (predeterminado `./verum-crash-bundle-<ts>.tar.gz`).
+- `--recent <N>` (predeterminado 5).
+- `--scrub-paths` — sanea cada archivo incluido en el archivo comprimido.
+  Los originales en `~/.verum/crashes/` permanecen intactos.
+
+#### `verum diagnose submit` {#verum-diagnose-submit}
+
+Abre una nueva incidencia en GitHub con los informes más recientes mediante la CLI
+`gh`. Las rutas siempre se sanean antes de subirlas; se imprime la ruta del paquete
+para que el usuario pueda adjuntarlo manualmente (la CLI `gh` no
+acepta archivos adjuntos al crear la incidencia).
+
+Opciones:
+- `--repo <owner/name>` (predeterminado `verum-lang/verum`).
+- `--recent <N>` (predeterminado 3).
+- `--dry-run` — imprime el comando `gh` sin ejecutarlo.
+
+Requiere `gh auth login`. Sale con un error claro si `gh` no está
+instalado.
+
+#### `verum diagnose env` {#verum-diagnose-env}
+
+Imprime la instantánea del entorno de compilación/anfitrión que el informador capturó en
+el momento de la instalación — versión de `verum`, SHA de git, perfil de compilación,
+triple objetivo, `rustc --version`, SO, arquitectura, número de núcleos de CPU.
+
+Opciones: `--json`.
+
+#### `verum diagnose clean` {#verum-diagnose-clean}
+
+Elimina todos los informes del directorio de fallos.
+
+Opciones:
+- `--yes` — omite la confirmación.
+
+## Servicios {#services}
+
+### `verum lsp` {#verum-lsp}
+
+Servidor de lenguaje.
+
+Opciones:
+- `--transport <stdio|socket>` (predeterminado `stdio`).
+- `--port <N>` (obligatorio para `socket`).
+- Anulaciones de características del lenguaje.
+
+### `verum dap` {#verum-dap}
+
+Adaptador de depuración.
+
+Opciones: misma forma que `lsp`.
+
+## Interactivo {#interactive}
+
+### `verum repl` {#verum-repl}
+
+Opciones:
+- `--preload <file>`.
+- `--skip-verify`.
+
+### `verum studio [DIRECTORY]` {#verum-studio-directory}
+
+Abre el espacio de trabajo gráfico. `DIRECTORY` toma por defecto el directorio actual.
+Use `--port` para elegir un puerto local, `--codex` o `--agy` para seleccionar un ejecutable
+de proveedor de agente local y `--proof` para seleccionar el trabajador de pruebas de código fuente. Consulte
+**[Verum Studio](/es/studio)** y **[Manual de referencia de Studio](../tooling/studio.md)**.
+
+### `verum playbook [FILE]` / `verum play [FILE]` {#verum-playbook-file-verum-play-file}
+
+Inicia el cuaderno interactivo de Verum (`verum play` es un alias).
+
+Opciones:
+- `-t, --tier <TIER>` — nivel de ejecución (`0` = intérprete, `1` = AOT; predeterminado `0`).
+- `--vim` — habilita atajos de teclado estilo vim.
+- `--preload <FILE>` — precarga definiciones desde un archivo `.vr`.
+- `--tutorial` — comienza con el tutorial interactivo del lenguaje.
+- `--profile` — muestra perfilado de rendimiento.
+- `--export <FILE>` — exporta a un script `.vr` al salir.
+- `--no-color` — desactiva los colores ANSI.
+- `--replay` — reproducción sin interfaz gráfica que verifica bit a bit las salidas encadenadas (sale con `2` si la cadena no coincide y `3` si hay divergencia).
+- `--freeze <REPORT>` — reproducción sin interfaz gráfica que escribe un informe Markdown congelado con las salidas observadas.
+
+### `verum playbook-convert <COMMAND>` {#verum-playbook-convert}
+
+Convierte entre los formatos Playbook (`.vrbook`) y script de Verum (`.vr`).
+
+Subcomandos:
+- `to-script` — exporta un playbook a un script `.vr`.
+- `from-script` — importa un script `.vr` al formato playbook.
+
+### `verum serve --agent` {#verum-serve-agent}
+
+Sirve el protocolo de agentes orientado a máquinas sobre stdio mediante JSON-RPC con
+encuadre `Content-Length` (`stdout` emite únicamente tramas del protocolo).
+
+### `verum hooks <COMMAND>` {#verum-hooks}
+
+Gestiona los hooks de git propiedad de Verum para el repositorio actual.
+
+Subcomandos:
+- `install` — instala `.git/hooks/pre-commit` ejecutando `verum lint --since HEAD --severity error` y `verum fmt --check`.
+- `uninstall` — elimina el hook pre-commit gestionado por Verum (rehúsa eliminar hooks no gestionados).
+- `status` — informa si hay un hook instalado y si está gestionado por Verum.
+
+## Diagnósticos, paridad y arquitectura {#diagnostics-parity-and-architecture}
+
+### `verum doctor` {#verum-doctor}
+
+Ejecuta una comprobación de estado de la instalación de la cadena de herramientas.
+
+Opciones:
+- `--json` — emite un objeto NDJSON por comprobación en lugar de salida legible para humanos.
+- `--strict` — sale con código distinto de cero tanto ante advertencias como ante fallos.
+
+### `verum diff-tiers <FILE>` {#verum-diff-tiers}
+
+Evalúa la paridad entre niveles ejecutando un programa `.vr` tanto en el intérprete VBC
+de Nivel 0 como en el backend LLVM AOT de Nivel 1. Sale con estado `3` ante cualquier
+divergencia observable.
+
+Opciones:
+- `--json` — emite un informe de paridad legible por máquina.
+
+### `verum inspect <BINARY>` {#verum-inspect}
+
+Lee el manifiesto `Shape` de ATS-V incrustado en un binario AOT de Verum compilado sin
+necesitar los archivos fuente.
+
+Opciones:
+- `--json` — imprime el JSON sin procesar del manifiesto.
+
+### `verum arch <COMMAND>` {#verum-arch}
+
+Operaciones del Sistema de Tipos Arquitectónicos ATS-V.
+
+Subcomandos:
+- `query` — inspecciona la superficie de capacidades transitiva inferida, la fijación `@arch_module` y el juicio bidireccional (`--json` emite el contrato legible por máquina).
+- `explain` — muestra datos `Shape` estructurados, hallazgos de antipatrones y sugerencias para un `cog`.
+- `catalog` — lista los códigos canónicos de antipatrones (`ATS-V-AP-NNN`).
+- `check` — analiza sintácticamente un archivo `.vr`, extrae los atributos `@arch_module(...)`, ejecuta el catálogo de antipatrones e informa infracciones.
+
+### `verum benchmark <COMMAND>` {#verum-benchmark}
+
+Ejecuta y compara conjuntos de pruebas comparativas de verificación formal entre sistemas de prueba.
+
+Subcomandos:
+- `run` — ejecuta el conjunto contra un único sistema y emite resultados sin procesar.
+- `compare` — ejecuta en múltiples sistemas (`--system` filtra los objetivos) y emite una matriz de comparación.
+- `metrics` — lista las métricas soportadas y sus direcciones `higher_is_better`.
+
+## Empaquetado {#packaging}
+
+### `verum package publish` {#verum-package-publish}
+
+Publica en el registro.
+
+Opciones:
+- `--dry-run`.
+- `--allow-dirty` — publica con cambios sin confirmar.
+
+### `verum package search <query>` {#verum-package-search}
+
+Opciones: `--limit <N>` (predeterminado 10).
+
+### `verum package install <name>` {#verum-package-install}
+
+Opciones: `--version <version>`.
+
+### `verum cog precompile` {#verum-cog-precompile}
+
+Precompila un `cog` local en un archivo `.vbca` — la misma
+canalización de registro global con la que se compila la propia biblioteca estándar, aplicada
+a su `cog`. Lee `Verum.toml` para obtener el nombre y la versión del `cog`, recorre el
+árbol de código fuente y escribe el archivo en la ruta canónica del registro
+`target/cog-vbca/<name>-<version>-verum-<compiler>.vbca`. Distribuir un
+`cog` precompilado permite a los consumidores omitir la recompilación de su código fuente cuando su formato
+y metadatos de declaración son compatibles con la cadena de herramientas consumidora.
+
+Si el compilador informa visibilidad de campo archivada desconocida, identidad de cadena
+ambigua o falta de autoridad de declaración invocable, recompile el `cog` declarante
+con `verum cog precompile --cog-dir <DIR>` usando la cadena de herramientas actual. El
+directorio fuente debe contener `Verum.toml`. Recompilar también regenera
+las cachés de metadatos del compilador para el esquema actual. Editar las cabeceras de versión
+no puede recuperar políticas de campos faltantes, ecuaciones de tipo fuente ni propiedad de
+captura. Consulte [compatibilidad de archivos](/es/docs/architecture/vbc-bytecode#archive-compatibility-and-field-visibility).
+
+Opciones:
+- `--cog-dir <DIR>` — directorio del `cog` que contiene `Verum.toml` (predeterminado:
+  directorio actual).
+- `--out <FILE>` — anula la ruta de salida `.vbca`.
+- `--target <TRIPLE>` — triple objetivo para el cual compilar (predeterminado: anfitrión).
+- `--verbose` / `--quiet`, `--color <auto|always|never>`.
+
+### `verum cog reproduce [<name>@<version>]` {#verum-cog-reproduce}
+
+Verifica que un `.vbca` distribuido por el registro sea **idéntico byte a byte** a una
+precompilación local limpia de su código fuente — una comprobación de reproducibilidad y manipulación. Tres
+modos:
+
+- **Local:** `--source-dir <DIR> --reference-vbca <FILE>`.
+- **Tarball:** `--source-tar <PATH> --reference-vbca <FILE>`.
+- **Remoto:** `<name>@<version> [--registry <URL>]` — descarga tanto el
+  tarball del código fuente como el archivo de referencia desde el registro, precompila
+  localmente y compara byte a byte.
+
+### `verum cog-registry <COMMAND>` {#verum-cog-registry}
+
+Operaciones del registro de distribución de `cog`s.
+
+Subcomandos: `publish`, `lookup`, `search`, `verify`, `consensus`, `seed-demo`.
+
+### `verum stdlib <COMMAND>` {#verum-stdlib}
+
+Gestión del archivo `.vbca` de la biblioteca estándar y del código fuente del SDK local.
+
+Subcomandos:
+- `precompile` — precompila `core/` en un archivo `.vbca` (predeterminado `target/precompiled-stdlib/runtime.vbca`; anule el origen con `--stdlib-path`).
+- `install` — instala el árbol fuente del SDK de la biblioteca estándar correspondiente en `~/.verum/sdk-<blake3-prefix>/core/` para herramientas que recorren el código fuente (`verum audit`, LSP, depurador).
+- `verify` — recalcula el resumen blake3 del SDK en disco frente al prefijo de archivo incrustado del compilador en ejecución y sale con código distinto de cero si no coinciden.
+- `list` — lista los árboles SDK de Verum instalados en `~/.verum/`, marcando el que coincide con el binario en ejecución.
+
+### `verum vbc-version <ARCHIVE>` {#verum-vbc-version}
+
+Inspecciona la cabecera de un archivo `.vbc` / `.vbca` o su carga útil de código de bytes.
+
+Opciones:
+- `--raw` — emite una salida de una sola línea `key=value` para scripts.
+- `--dump-fn <SUBSTRING>` — vuelca el código de bytes de cada función cuyo nombre contenga `<SUBSTRING>`.
+- `--string <ID>` — resuelve un identificador de tabla de cadenas (como un selector de método `CallM`) a su nombre.
+
+### `verum tree` {#verum-tree}
+
+Árbol de dependencias.
+
+Opciones:
+- `--duplicates`.
+- `--depth <N>`.
+
+## Espacio de trabajo {#workspace}
+
+### `verum workspace list` {#verum-workspace-list}
+
+### `verum workspace add <path>` {#verum-workspace-add}
+
+### `verum workspace remove <name>` {#verum-workspace-remove}
+
+### `verum workspace exec -- <command>` {#verum-workspace-exec}
+
+Ejecuta un comando en cada miembro del espacio de trabajo.
+
+## Configuración {#configuration}
+
+### `verum config show` {#verum-config-show}
+
+Carga `verum.toml`, aplica las anulaciones de CLI `-Z …` / características del lenguaje,
+ejecuta el validador e imprime la configuración efectiva resuelta.
+Útil para depurar interacciones entre opciones — saber «qué se está compilando
+realmente» está a un comando de distancia.
+
+Opciones:
+- `--json` — salida legible por máquina (esquema estable entre versiones).
+- `-Z key=val` — cualquier valor del manifiesto (mostrado en el resultado).
+- `--tier interpret|aot` — previsualiza el efecto de anular el nivel.
+- Se respetan todas las demás anulaciones de características del lenguaje (`--cbgr MODE`, `--scheduler`,
+  `--no-cubical`, `--no-refinement`, …).
+
+### `verum config validate` {#verum-config-validate}
+
+Valida `verum.toml` sin compilar. Sale con 0 si es válido y distinto de cero
+con diagnósticos ante valores inválidos (incluidas sugerencias «¿quiso decir...?»
+para errores tipográficos en enumeraciones).
+
+Opciones:
+- `-Z key=val` y anulaciones de características del lenguaje — la validación se ejecuta
+  sobre la configuración efectiva combinada, de modo que también se detectan combinaciones
+  no soportadas provenientes de opciones de CLI.
+
+## Exportación de pruebas {#proof-export}
+
+### `verum export --to <FORMAT>` / `verum export-proofs --to <FORMAT>` {#verum-export-to-verum-export-proofs-to}
+
+Recorre cada archivo `.vr` del proyecto, recopila cada axioma / teorema / lema /
+corolario de nivel superior y emite un archivo únicamente con enunciados
+para el asistente de pruebas externo elegido. Los marcadores `@framework(name, "citation")`
+se mantienen para que la frontera de confianza sea visible en el
+artefacto exportado.
+
+`verum export-proofs` es un alias exacto de `verum export --to <F>` —
+coincide con la redacción de docs/verification/proof-export.md y
+docs/verification/cli-workflow.md §12.
+
+Opciones:
+- `--to <FORMAT>` — `dedukti | coq | lean | metamath`.
+- `-o <PATH>` / `--output <PATH>` — ruta del archivo de salida (predeterminado:
+  `certificates/<format>/export.<ext>`).
+
+La exportación completa de términos de prueba mediante `verum_kernel` es un trabajo posterior y llega
+por backend; la salida actual contiene solo enunciados con las pruebas admitidas.
+
+### `verum foreign-import --from <SYSTEM> <FILE>` {#verum-foreign-import-from}
+
+La contraparte de entrada de `verum export` — extrae enunciados de teoremas
+*desde* otro sistema de pruebas hacia Verum. Analiza sintácticamente un archivo fuente de
+`coq` / `rocq`, `lean4` / `lean` / `mathlib`, `mizar`, `isabelle` o
+`hol`, y renderiza las declaraciones que encuentra.
+
+Opciones:
+- `--from <SYSTEM>` — el sistema de origen (véase la lista anterior).
+- `--out <PATH>` — escribe la salida renderizada en un archivo en lugar de stdout.
+- `--format <FORMAT>` — `skeleton` (predeterminado — emite código fuente `.vr`),
+  `json` (carga útil estructurada para herramientas) o `summary` (lista legible
+  para humanos).
+
+### `verum import --from <FORMAT> <INPUT>` {#verum-import-from}
+
+Importa un formato de base de conocimiento a tipos de Verum. Actualmente el origen
+soportado es la sintaxis funcional **OWL 2** (`--from owl2-fs`, también escrita
+`ofn`); el importador emite un archivo `.vr` (predeterminado `<input>.vr`, anulable
+con `-o/--output`) que modela las clases y relaciones de la ontología como
+declaraciones de Verum.
+
+### `verum extract [FILE] [--output DIR]` {#verum-extract-file-output-dir}
+
+Recorre los marcadores `@extract` / `@extract_witness` / `@extract_contract`
+en todo el proyecto y emite archivos de programa por objetivo (Verum, OCaml,
+Lean o Coq) en `<DIR>/<decl>.<ext>` (predeterminado `extracted/`).
+
+Esto es extracción de *programas* (el contenido computacional de Curry-Howard),
+distinta de `verum export`, que emite *certificados de prueba*
+para demostradores externos.
+
+Opciones:
+- `[FILE]` — entrada `.vr` explícita opcional. Sin ella, se escanean todos los archivos
+  `.vr` bajo el directorio del manifiesto.
+- `--output <DIR>` — directorio de salida (predeterminado `extracted/`).
+
+Comportamiento:
+- Cada marcador emite un archivo por objetivo. Una declaración que lleve
+  múltiples atributos `@extract(<target>)` produce un archivo por
+  objetivo.
+- La palabra clave `realize="<fn_name>"` en cualquier atributo `@extract*`
+  omite la síntesis del cuerpo y emite un envoltorio ligero que
+  delega en la función nativa nombrada — útil para vincular una
+  superficie verificada a un intrínseco en tiempo de ejecución.
+
+Consulte **[Verificación → Extracción de programas](/es/docs/verification/program-extraction)**
+para ver la guía completa.
+
+### `verum completions <SHELL>` {#verum-completions}
+
+Genera scripts de autocompletado de shell.
+
+```bash
+verum completions bash  > ~/.bash_completion.d/verum
+verum completions zsh   > ~/.zfunc/_verum
+verum completions fish  > ~/.config/fish/completions/verum.fish
+```
+
+Shells: `bash`, `zsh`, `fish`, `powershell`, `elvish`.
+
+## Versión {#version}
+
+### `verum version` {#verum-version}
+
+Opciones: `--verbose`.
+
+La salida detallada incluye la revisión de Git incrustada y el estado de suciedad (*dirty*), la marca de tiempo
+de compilación en segundos Unix, la versión real del compilador Rust y el triple objetivo.
+Estos son los mismos valores propiedad de la aplicación que se usan en los informes de fallos. Las compilaciones
+desde código fuente sin Git informan `unknown` para la revisión y el estado de suciedad.
+
+## Anulaciones de características del lenguaje {#language-feature-overrides}
+
+Todos los comandos que compilan o comprueban código (`build`, `run`, `check`,
+`test`, `bench`, `fmt`, `lint`, `doc`, `repl`, `dap`, `lsp`,
+`config show`, `config validate`) aceptan el mismo conjunto de
+anulaciones de características del lenguaje:
+
+:::caution{title="`verum verify` no es uno de ellos"}
+`verum verify` no acepta ninguna de las catorce —
+`verum verify --tier interpret file.vr` sale con `error: unexpected
+argument '--tier' found`. En su lugar posee su propio eje (`--mode`,
+`--solver`, `--timeout`, `--budget`); consulte
+[Verificación → Flujo de trabajo CLI](../verification/cli-workflow.md). Los
+otros doce comandos enumerados arriba fueron comprobados uno por uno frente a
+`--help` en el mismo día y sí aceptan las catorce.
+:::
+
+**Opciones de alto nivel:**
+
+| Opción | Equivalente en `verum.toml` |
+|------|----------------------|
+| `--tier <interpret\|aot\|check>` | `[codegen] tier` |
+| `--gpu` / `--no-gpu` | `[codegen] mlir_gpu` |
+| `--gpu-backend <metal\|cuda\|…>` | `[codegen] gpu_backend` |
+| `--cbgr <managed\|checked\|mixed\|unsafe>` | `[runtime] cbgr_mode` |
+| `--scheduler <…>` | `[runtime] async_scheduler` |
+| `--no-refinement` | `[types] refinement = false` |
+| `--no-cubical` | `[types] cubical = false` |
+| `--no-dependent` | `[types] dependent = false` |
+| `--universe-poly` | `[types] universe_polymorphism = true` |
+| `--no-unsafe` | `[safety] unsafe_allowed = false` |
+| `--capabilities` | `[safety] capability_required = true` |
+| `--mls <public\|secret\|top_secret>` | `[safety] mls_level` |
+| `--no-compile-time` | `[meta] compile_time_functions = false` |
+| `--no-derive` | `[meta] derive = false` |
+| `--dap` / `--no-dap` | `[debug] dap_enabled` |
+| `--dap-port <N>` | `[debug] port` |
+
+**Vía de escape genérica:**
+
+```
+-Z <section>.<field>=<value>
+```
+
+Cualquier ruta punteada dentro del manifiesto (p. ej., `-Z types.cubical=false`,
+`-Z test.timeout_secs=120`, `-Z safety.mls_level=secret`).
+
+**Precedencia** (baja → alta): valores predeterminados < `verum.toml` < opciones de alto
+nivel < anulaciones `-Z`.
+
+Las claves `-Z` inválidas producen un error descriptivo que enumera todos los
+prefijos válidos. Los errores tipográficos activan sugerencias «¿quiso decir...?».
+
+## Variables de entorno {#environment-variables}
+
+```
+VERUM_HOME              # raíz de la cadena de herramientas (predeterminado ~/.verum)
+VERUM_LOG               # nivel de registro (trace|debug|info|warn|error)
+VERUM_SMT_TELEMETRY     # emite telemetría de enrutamiento SMT
+VERUM_TARGET_DIR        # directorio de salida predeterminado
+VERUM_REGISTRY_TOKEN    # token portador para publicar paquetes
+```
+
+`verum package publish` lee `VERUM_REGISTRY_TOKEN` antes que su archivo de
+credenciales. Consulte [Paquetes Cog](/es/docs/tooling/cog-packages#publishing) para conocer la autenticación
+y los requisitos de publicación.
+
+## Véase también {#see-also}
+
+- **[Herramientas → CLI](/es/docs/tooling/cli)** — resumen orientado al uso.
+- **[Verificación → verificación gradual](/es/docs/verification/gradual-verification)** — estrategias de `--mode` en verify.
+- **[Arquitectura → Integración SMT](/es/docs/architecture/smt-integration)** — detalles internos de `smt-info` / `smt-stats`.

@@ -1,0 +1,141 @@
+---
+sidebar_position: 4
+title: Tastatur &amp; Maus
+description: "Eingaben auf jeder Ebene verarbeiten — vom KeyCode-Pattern-Match bis zur SGR-Maus."
+locale: "de"
+canonicalId: "stdlib/term/guides/keyboard-mouse"
+canonicalSha256: "da964720070725e7"
+slug: "/de/docs/stdlib/term/guides/keyboard-mouse"
+---
+
+# Tastatur & Maus {#keyboard-mouse}
+
+## Tastenereignisse {#key-events}
+
+Eine Tastatureingabe trifft als `Event.Key(ke)` ein. Lesen Sie den Tastencode
+mit `ke.code()` aus und prüfen Sie die Modifikatortasten-Flags mit
+`ke.modifiers()`. Der ANSI-`InputParser` gibt für erkannte Tastensequenzen
+`KeyEventKind.Press` aus.
+
+### Matching {#matching}
+
+```verum
+match event {
+    Event.Key(ke) => match ke.code() {
+        KeyCode.Char('q') if ke.modifiers().is_empty() => quit(),
+        KeyCode.Char('s') if ke.modifiers().contains(Modifiers.CTRL) => save(),
+        KeyCode.Fn(5) => refresh(),        // die Variante heißt `Fn`, nicht `F`
+        KeyCode.Escape | KeyCode.Char('q') => quit(),
+        _ => {}
+    },
+    _ => {}
+}
+```
+
+### Häufige Muster {#common-patterns}
+
+* **Vim-artige Navigation** — `KeyCode.Char('j') | KeyCode.Down` in einem
+  einzigen Zweig.
+* **Globale Tastenkürzel** — vor dem modusabhängigen Dispatch in
+  `handle_event` abfangen:
+  ```verum
+  if let Event.Key(ke) = &event {
+      if ke.is_ctrl_c() { return Some(Msg.Quit); }
+  }
+  ```
+* **Moduswechsel** — speichern Sie ein `Mode` in Ihrem Model und matchen Sie
+  zuerst darauf.
+
+## Mausereignisse {#mouse-events}
+
+Im SGR-Modus trifft ein Mausbericht als `Event.Mouse(me)` ein. Der Parser
+rechnet die einsbasierte Spalte und Zeile des Terminals in eine nullbasierte
+Position um. Nutzen Sie `me.kind()`, um Tastenaktionen, Bewegungen und
+Mausrad-Eingaben zu unterscheiden. Shift, Alt und Ctrl stehen weiterhin über
+`me.modifiers()` zur Verfügung.
+
+Varianten von `MouseEventKind`:
+
+* `Down(button)` / `Up(button)` / `Drag(button)` mit `button: Left | Right | Middle`
+* `Moved` — Mauszeiger über dem Terminal ohne gedrückte Taste
+* `ScrollUp` / `ScrollDown` / `ScrollLeft` / `ScrollRight`
+
+### Treffertests (Hit-Testing) {#hit-testing}
+
+```verum
+let r = some_widget_area;
+let (column, row) = me.position();
+if r.contains(column, row) {
+    // innerhalb des Widgets geklickt
+}
+```
+
+### Drag-Verarbeitung {#drag-handling}
+
+Halten Sie ein Flag `dragging: Bool` im Zustand und verwenden Sie
+`Drag(button)`, solange es gesetzt ist. `handle_mouse` des `Split`-Widgets
+zeigt dieses Muster.
+
+## Einfügeereignisse (Paste) {#paste-events}
+
+Wenn Bracketed Paste aktiviert ist (Standard im App-Framework), trifft der
+gesamte eingefügte Inhalt als einzelnes `Event.Paste(Text)` ein — niemals
+mit einzelnen Tastenanschlägen verschränkt. Dies ist wichtig für
+Passwortabfragen und jede Eingabe, die durch Paste-Spoofing ausgenutzt werden
+könnte.
+
+## Fokusereignisse {#focus-events}
+
+`Event.FocusGained` / `Event.FocusLost` auf Terminals, die Modus 1004
+unterstützen. Nützlich für:
+
+* Pausieren von Animationen / Timern, wenn das Fenster im Hintergrund ist
+* Schreiben einer „wird gerade bearbeitet“-Markierung für Shell-Prompts
+* Aktualisieren von Daten, die sich geändert haben könnten, während das
+  Fenster nicht fokussiert war
+
+## Standard-Dispatcher {#default-dispatchers}
+
+Widgets mit eingebauter Tastenverarbeitung stellen `handle_key(ke)` mit dem
+Rückgabetyp `Bool` bereit:
+
+| Widget | Tastenbelegungen |
+|---|---|
+| `TextInput` | Im Emacs-Stil (siehe [Referenz](../reference/api-widgets.md#textinput)) |
+| `TextArea` | Emacs-lite + Enter fügt Zeilenumbruch ein |
+| `Dropdown` | Up/Down/PgUp/PgDn/Home/End/Enter/Esc/Backspace für die Suche |
+| `Split` über `SplitState.handle_resize_key` | Größenänderung mit Ctrl+Pfeiltasten |
+
+Ihr `handle_event` sollte:
+
+1. Zuerst globale Tastenkürzel verarbeiten.
+2. An `handle_key` des fokussierten Widgets weiterleiten.
+3. Auf Aktionen auf App-Ebene zurückfallen.
+
+```verum
+fn handle_event(&self, event: Event) -> Maybe<Msg> {
+    let Event.Key(ke) = event else { return None; };
+
+    // Global
+    if ke.is_ctrl_c() { return Some(Msg.Quit); }
+
+    // Pro fokussiertem Widget
+    match self.focus {
+        FocusSearch => Some(Msg.SearchKey(ke)),
+        FocusList   => match ke.code() {
+            KeyCode.Up   => Some(Msg.ListUp),
+            KeyCode.Down => Some(Msg.ListDown),
+            _ => None,
+        },
+    }
+}
+```
+
+Anschließend in `update`:
+
+```verum
+Msg.SearchKey(ke) => {
+    let _ = self.search.handle_key(ke);
+    none()
+}
+```

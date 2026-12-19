@@ -1,0 +1,458 @@
+---
+sidebar_position: 4
+title: LSP
+description: "Language Server Protocol 3.17 — diagnósticos, autocompletado, información al pasar el cursor, contraejemplos de refinamiento y sugerencias de CBGR."
+locale: "es"
+canonicalId: "tooling/lsp"
+canonicalSha256: "83117b40840960ca"
+slug: "/es/docs/tooling/lsp"
+---
+
+# Servidor de lenguaje {#language-server}
+
+`verum lsp` ejecuta un servidor de **Language Server Protocol 3.17** sobre
+stdin/stdout. Todos los editores principales pueden conectarse. El servidor comparte su
+infraestructura de indexación con
+[Studio](/es/docs/tooling/studio) y el REPL.
+
+## Características {#features}
+
+### Diagnósticos {#diagnostics}
+
+Los documentos abiertos se analizan sintácticamente y se comprueban sus tipos frente a una generación de código fuente
+del proyecto capturada. El servicio comparte la resolución de módulos candidatos, visibilidad de exportación,
+resolución de importaciones y preparación de declaraciones con el compilador. Por lo tanto, los tipos del proyecto,
+funciones, alias y reexportaciones alimentan los diagnósticos, el autocompletado de nombres importados,
+la información al pasar el cursor y la navegación de definiciones desde el mismo registro de fuentes.
+
+Los archivos fuente que comienzan con `#!` se analizan como scripts, incluidos los archivos con
+BOM UTF-8. Sus sentencias de nivel superior utilizan el ámbito de script del compilador, y los
+diagnósticos conservan las posiciones originales del código fuente. Los archivos sin cabecera de script
+utilizan la sintaxis de módulos por defecto. Los clientes pueden abrir explícitamente una entrada con
+`languageId: "verum-script"` para permitir sentencias de nivel superior, o `"verum"` para
+preservar las declaraciones de código fuente. El modo pertenece a ese documento, participa
+en la revisión del proyecto y sobrevive a las ediciones incrementales. No autoriza
+la sintaxis de script en archivos importados. Para cambiar el modo, cierre y vuelva a abrir el
+documento con el identificador de lenguaje correspondiente. Studio expone esta política compartida
+en sus opciones de ejecución.
+
+Un manifiesto `Verum.toml` o `verum.toml` proporciona el nombre del cog y las dependencias de ruta
+locales, y selecciona `src/` como raíz de fuentes cuando ese directorio existe.
+Sin un manifiesto, el directorio del espacio de trabajo permanece como raíz de fuentes. Los búferes abiertos
+anulan el contenido capturado en disco. Los cambios en el contenido efectivo de las dependencias recomprueban los consumidores abiertos,
+incluidos los consumidores cuya versión de documento no haya cambiado. Abrir o cerrar
+una fuente guardada sin cambios reutiliza el análisis de los demás documentos. Cerrar una
+dependencia editada en la disposición de fuentes restaura su contenido en disco e invalida a los
+consumidores cuando ese contenido difiere. Cerrar un archivo nunca guardado elimina sus
+declaraciones de la generación. La reutilización se basa en los datos reales del módulo leídos por el
+comprobador, incluidas búsquedas fallidas y alias. Las ediciones no relacionadas pueden conservar una
+comprobación completada mientras avanzan su recibo de generación de proyecto. Las reexportaciones,
+los cambios de declaración observados y las importaciones recién resolubles invalidan esa reutilización;
+un escaneo del catálogo depende de forma conservadora del catálogo completo. Las notificaciones de observador de archivos y las solicitudes de análisis también
+detectan fuentes y manifiestos modificados en disco.
+
+Las entradas abiertas dentro del proyecto pero fuera de su raíz de fuentes configurada también
+participan en el análisis. Su pertenencia de módulo relativa al proyecto y los
+bytes exactos de su búfer entran en la misma generación de fuentes; el servicio no necesita
+guardarlas primero ni buscar directorios adicionales. Estas entradas participan
+mientras están abiertas. Las importaciones, los tipos y la navegación usan el mismo registro que las fuentes
+regulares del proyecto. Dos archivos fuente que reclamen el mismo módulo se rechazan como
+ambiguos; ninguno de los dos archivos anula al otro. El modo de script explícito no
+elude esta regla ni permite que una entrada reemplace un módulo de biblioteca instalado.
+La pertenencia del módulo se preserva cuando el espacio de nombres del proyecto está configurado. Los módulos
+locales y de dependencias con el mismo sufijo mantienen identidades distintas; una
+solicitud relativa ambigua debe cualificarse en lugar de seleccionar uno por
+orden de registro.
+
+Cada conjunto de diagnósticos publicado incluye su versión de documento; las solicitudes de instantánea
+también devuelven un hash de generación de proyecto derivado de las fuentes efectivas, la configuración
+del proyecto y la identidad de las bibliotecas. Las versiones de documento y las encarnaciones de reapertura
+siguen siendo guardias de publicación separados. Las generaciones de diagnóstico obsoletas no pueden reemplazar
+los resultados actuales. `verum/getProfile` informa las comprobaciones de proyecto completadas en
+`compilationMetrics.projectChecks`, de modo que la reutilización de documentos sin cambios es observable. Las posiciones usan columnas UTF-16 de LSP, incluidos caracteres fuera del
+BMP y finales de línea CRLF. Sin una raíz de espacio de trabajo, el análisis permanece
+local al módulo.
+
+La CLI de lanzamiento suministra sus metadatos de tipos integrados de la biblioteca estándar a este
+servicio. Las importaciones de biblioteca usan la proyección de exportación de módulos y el comprobador de tipos del
+compilador, incluida la propiedad de declaración, visibilidad pública, constantes y valores
+estáticos. Las instantáneas incluyen `library_metadata.sha256`; la identidad del artefacto también
+participa en el hash de generación del proyecto. Los símbolos de biblioteca sin texto fuente
+proporcionan información de tipos sin una ubicación de navegación inventada.
+
+Los hosts independientes pueden suministrar el artefacto `.core_metadata` coincidente de la versión.
+Sin él, `analysis_scope` informa análisis con *builtins*. Los cogs binarios instalados desde el
+registro no son cargados por el servicio del editor. La inicialización de protocolos generales (*blanket*) únicamente
+desde código fuente sigue siendo responsabilidad del compilador. Una lista vacía de diagnósticos cubre los
+cuerpos de módulos abiertos y las declaraciones de dependencias
+disponibles, no cada cuerpo de dependencia ni los contratos de todo el proyecto. Utilice el comprobador de
+proyectos de la CLI para la aceptación de compilación. El análisis estático opcional (*lint*) en disco se ejecuta solo cuando el origen
+guardado coincide con el búfer; la validación de refinamientos en el cursor es una solicitud separada.
+
+Los rangos de diagnóstico pertenecen al archivo y revisión de código fuente que los produjeron.
+Los errores descubiertos al importar una dependencia se publican para esa dependencia,
+incluidos los archivos cerrados; las respuestas de extracción de diagnósticos (*diagnostic pull*) los incluyen como informes de documento
+relacionados. Las instantáneas de documento los exponen en `dependency_diagnostics`, con la
+URI de origen y SHA-256, por separado de los diagnósticos para el búfer actual.
+Las columnas Unicode usan coordenadas UTF-16 de LSP.
+
+Las solicitudes `verum/documentSnapshot` y `verum/projectSnapshot` exponen estas
+mismas declaraciones, enlaces resueltos, hashes de fuente, revisión de proyecto e incidencias de
+captura a Studio, la vista Architecture de VS Code y herramientas de agentes revisadas. La captura
+de fuentes está acotada a 4,096 archivos, 512 KiB por archivo y 64 MiB en total; exceder un
+límite informa análisis no disponible en lugar de conservar una generación anterior.
+Pueden suministrarse directorios explícitos de bibliotecas fuente mediante el mapa de inicio
+`initializationOptions.libraryRoots` de nombre de cog a raíz de fuentes absoluta.
+La selección personalizada de características de compilación, los `mount` relativos a archivo y la carga de archivos binarios
+siguen siendo responsabilidades de compilación del compilador.
+
+### Navegación de código {#code-navigation}
+
+- **Ir a definición / declaración / definición de tipo / implementación.**
+- **Buscar referencias** — incluidas las expediciones de métodos de protocolo.
+  Para una función montada (`mount`), el servidor sigue la declaración a través de archivos
+  abiertos, incluidas llamadas mediante un alias de importación. Un enlace local con el
+  mismo nombre pertenece a una declaración diferente.
+- **Símbolos del documento** — árbol plegable de elementos de nivel superior.
+- **Símbolos del espacio de trabajo** — búsqueda difusa a través de cogs.
+- **Jerarquía de llamadas** — quién llama a esta función y a quién llama ella.
+- **Jerarquía de tipos** — quién implementa este protocolo y quién extiende aquel otro.
+
+### Edición {#editing}
+
+- **Autocompletado** — sensible al contexto, métodos de protocolo tras `.`,
+  completado de patrones en `match`, elementos de módulo tras `mount`.
+  Los argumentos de atributos con un conjunto finito de valores permitidos emiten fragmentos de selección LSP:
+  escribir `@inline(` ofrece `always | never | hint | release` en línea; `@repr(` ofrece `C | packed | transparent | cache_optimal`; `@optimize(` ofrece `none | size | speed | balanced`; `@device(` ofrece `cpu | gpu`.
+- **Ayuda de signatura** — sugerencias de argumentos en vivo mientras escribe una llamada.
+- **Información al pasar el cursor (*hover*)** — tipo completo, refinamientos, contratos, atributos, comentarios
+  de documentación y propiedades **efectivas** calculadas (p. ej., «promovido a
+  `&checked`»).
+- **Sugerencias integradas (*inlay hints*)**:
+  - Tipos inferidos en enlaces `let`.
+  - Nivel de CBGR (`&T` → `&checked T` tras promoción).
+  - Bits de capacidad (`Database with [Read]`).
+  - Cláusulas de contexto `using [...]` (cuando son implícitas).
+  - Predicados de refinamiento (cuando se infieren).
+- **Renombrar** — consciente de símbolos, respeta la visibilidad.
+  Para funciones montadas, abra los archivos importadores antes de renombrar la
+  declaración. Si el grafo del proyecto identifica un importador cerrado, el
+  servidor rechaza el renombrado para evitar una edición parcial. También rechaza
+  ediciones ambiguas y cambios que sobrescribirían un alias de importación local.
+- **Acciones de código**:
+  - Autoimportación.
+  - Derivar métodos de protocolo faltantes.
+  - Añadir anotación `@verify(...)`.
+  - Dividir / fusionar ramas de `match`.
+  - Promover a `&checked` donde la demostración tenga éxito.
+  - Convertir `if let` a `match`.
+  - Expandir macros en línea.
+  - «Extraer función» con propagación automática de `using [...]`.
+
+### Formateo {#formatting}
+
+- **Formateo de archivo completo y de rango** mediante `verum fmt`.
+- Configurable mediante `.verumfmt.toml`:
+
+```toml
+# .verumfmt.toml
+[formatter]
+indent            = 4                # 2 | 4 | "tab"
+max_line_length   = 100
+trailing_comma    = "always"         # never | smart | always
+align_refinements = true             # alinear predicados { self... }
+align_where       = true
+space_around_arrow = true
+```
+
+### Refactorización {#refactoring}
+
+- **Extraer función / variable.**
+- **Integrar en línea (*inline*) función / variable.**
+- **Convertir forma de refinamiento** — en línea ↔ nivel de tipo ↔
+  cláusula `requires` simple.
+- **Elevar / hundir (*lift / sink*)** — mover un enlace hacia arriba o abajo en la estructura de bloques.
+- **Desazucarar** — `if let Some(x) = … else { return }` ↔
+  `let Some(x) = … else { return };` ↔ `let x = …?;`.
+
+### Tokens semánticos {#semantic-tokens}
+
+Resaltado de sintaxis de grano fino basado en análisis estático:
+
+- Distingue variables **sin usar** / mutadas / movidas.
+- Colorea de forma distinta las **referencias portadoras de capacidades**.
+- Indica rutas de código **verificadas** frente a no verificadas.
+- Tono diferente para funciones **puras** frente a funciones con efectos.
+
+## Configuración {#configuration}
+
+El servidor respeta cada parámetro de configuración que el cliente envía mediante
+`initializationOptions` (al iniciar) **y** mediante
+`workspace/didChangeConfiguration` (en vivo, sin reiniciar). La extensión de VS Code
+conecta estas claves directamente a los ajustes `verum.lsp.*` / `verum.cbgr.*` /
+`verum.verification.*`: edite `settings.json` y el servidor
+recoge los cambios sobre la marcha.
+
+### Claves de `initializationOptions` {#initializationoptions-keys}
+
+| Clave | Tipo | Valor por defecto | Propósito |
+|-------|------|-------------------|-----------|
+| `enableRefinementValidation` | bool | `true` | Interruptor maestro para diagnósticos de refinamiento. |
+| `validationMode` | `"quick"` \| `"thorough"` \| `"complete"` | `"quick"` | Plazo por llamada: 100 ms, 1 s o el `smtTimeout` configurado. |
+| `showCounterexamples` | bool | `true` | Incluir contraejemplos concretos en los diagnósticos. |
+| `maxCounterexampleTraces` | int | `5` | Límite de pasos de traza de ejecución en un contraejemplo. |
+| `smtSolver` | `"auto"` \| `"z3"` \| `"cvc5"` | `"auto"` | La validación en el cursor usa Z3 para `auto`/`z3`; CVC5 es inconcluyente en este trabajador. |
+| `smtTimeout` | int (ms) | `50` | Tiempo límite SMT por consulta. |
+| `cacheValidationResults` | bool | `true` | Almacenar en caché las consultas SMT para que los refinamientos sin cambios no se reejecuten. |
+| `cacheTtlSeconds` | int | `300` | Tiempo de vida (TTL) de entrada en caché. |
+| `cacheMaxEntries` | int | `1000` | Capacidad de la caché. Al reducirse, se expulsan las entradas más antiguas. |
+| `cbgrEnableProfiling` | bool | `false` | Activar la instrumentación de perfilado en tiempo de ejecución de CBGR. |
+| `cbgrShowOptimizationHints` | bool | `false` | Sugerencias integradas opcionales de CBGR (insignias `0ns` / `~1.5ns`). |
+| `verificationShowCostWarnings` | bool | `true` | Publicar diagnósticos cuando una función tarda en verificarse. |
+| `verificationSlowThresholdMs` | int | `5000` | Umbral por encima del cual una función cuenta como «lenta». |
+
+El servidor aplica estas claves una vez en el momento de `initialize` y las reaplica
+cada vez que recibe `workspace/didChangeConfiguration`. La caché
+se redimensiona en el sitio (`resize`): las entradas activas sobreviven cuando la nueva capacidad
+lo permite.
+
+### Anulaciones en el lado del editor (VS Code) {#editor-side-overrides-vs-code}
+
+```json
+{
+  "verum.lsp.serverPath": "verum",
+  "verum.lsp.enableRefinementValidation": true,
+  "verum.lsp.validationMode": "quick",
+  "verum.lsp.showCounterexamples": true,
+  "verum.lsp.maxCounterexampleTraces": 5,
+  "verum.lsp.smtSolver": "auto",
+  "verum.lsp.smtTimeout": 50,
+  "verum.lsp.cacheValidationResults": true,
+  "verum.lsp.cacheTtlSeconds": 300,
+  "verum.lsp.cacheMaxEntries": 1000,
+  "verum.cbgr.enableProfiling": false,
+  "verum.cbgr.showOptimizationHints": false,
+  "verum.verification.showCostWarnings": true,
+  "verum.verification.slowThresholdMs": 5000
+}
+```
+
+### Métodos JSON-RPC personalizados `verum/*` — arquitectura {#custom-verum-json-rpc-methods-architecture}
+
+Los métodos `verum/*` soportados se listan en [Extensiones LSP personalizadas](#custom-lsp-extensions). Su ruta de llamada es:
+
+1. El cliente envía `verum/validateRefinement` (o similar) sobre el
+   transporte stdio / TCP / pipe.
+2. El enrutador LSP despacha al método asíncrono `handle_*` correspondiente,
+   registrado mediante la cadena estándar de métodos personalizados.
+3. Los manejadores de refinamiento capturan el documento abierto y analizan ese código fuente exacto.
+   La validación envía trabajo SMT a un hilo dedicado `verum-smt-worker`. Una respuesta
+   se rechaza si el documento fue modificado, cerrado o reabierto durante el análisis.
+4. El hilo trabajador posee exclusivamente el contexto del adaptador del solucionador; devuelve
+   `SmtCheckResult` mediante un `tokio.sync.oneshot`. Solo tipos `Send`
+   cruzan la frontera de `await`.
+5. `getEscapeAnalysis` y `getProfile` no tocan la capa SMT: se ejecutan directamente en
+   el contexto asíncrono del manejador.
+
+Superficies complementarias en el lado del cliente:
+
+- `verum.showEscapeAnalysis` (comando de VS Code) reposiciona el cursor
+  e invoca `editor.action.showHover`: la ventana emergente ya
+  contiene el markdown completo de CBGR que devolvió el servidor.
+- Las correcciones rápidas / promoción a `&checked` también están disponibles mediante el
+  estándar `textDocument/codeAction`, que el LSP ya enruta.
+- Los comandos CLI `verum profile` / `verum verify --profile` siguen siendo
+  los puntos de entrada no interactivos.
+
+## Integración con editores {#editor-integration}
+
+### VS Code {#vs-code}
+
+```
+ext install verum-lang.verum
+```
+
+Características exclusivas de la extensión de VS Code:
+
+- Explorador de contraejemplos en línea.
+- Lente de código (*code lens*) «Ejecutar prueba en el cursor».
+- Validación explícita de refinamiento en el cursor con resultados inconcluyentes diferenciados.
+
+### Neovim (nvim-lspconfig) {#neovim-nvim-lspconfig}
+
+```lua
+require('lspconfig').verum.setup{
+  cmd = {'verum', 'lsp'},
+  filetypes = {'verum'},
+  root_dir = require('lspconfig.util').root_pattern('verum.toml'),
+  settings = {
+    verum = {
+      verify = { strategy = "static" },
+      inlayHints = {
+        refinements = true,
+        cbgr = true,
+        contexts = true,
+      },
+    },
+  },
+}
+
+vim.filetype.add({ extension = { vr = 'verum' } })
+```
+
+### Emacs (lsp-mode) {#emacs-lsp-mode}
+
+```elisp
+(use-package lsp-mode
+  :config
+  (add-to-list 'lsp-language-id-configuration '(verum-mode . "verum"))
+  (lsp-register-client
+   (make-lsp-client
+    :new-connection (lsp-stdio-connection '("verum" "lsp"))
+    :major-modes '(verum-mode)
+    :server-id 'verum)))
+```
+
+### IDEs de JetBrains {#jetbrains-ides}
+
+Instale el complemento **Verum** desde el mercado de extensiones. Registra un
+cliente LSP nativo y expone las correcciones rápidas específicas de Verum en el
+menú de intenciones de IntelliJ.
+
+### Helix {#helix}
+
+```toml
+# ~/.config/helix/languages.toml
+[[language]]
+name = "verum"
+file-types = ["vr"]
+language-servers = ["verum-lsp"]
+
+[language-server.verum-lsp]
+command = "verum"
+args = ["lsp"]
+```
+
+### Kate / Sublime / cualquier editor compatible con LSP {#kate-sublime-any-lsp-capable-editor}
+
+Configuración LSP genérica: comando `verum lsp`, marcador de raíz `verum.toml`,
+tipo de archivo `.vr`.
+
+## Extensiones LSP personalizadas {#custom-lsp-extensions}
+
+Más allá del estándar LSP 3.17, el servidor de Verum enruta estos métodos JSON-RPC:
+
+| Método                       | Estado | Propósito                                                                                                   |
+|------------------------------|--------|-------------------------------------------------------------------------------------------------------------|
+| `verum/validateRefinement`   | activo | Valida el refinamiento en una posición del cursor; devuelve `{ status, valid, diagnostics, performance_ms }` con contraejemplos y ediciones de corrección rápida. |
+| `verum/promoteToChecked`     | activo | Actualiza `&T` → `&checked T` con comentario de prueba; devuelve los `TextEdit` a aplicar.                  |
+| `verum/inferRefinement`      | activo | Infiere el tipo de refinamiento más estricto para un símbolo a partir de sus usos; devuelve `{ inferred_type, confidence, usages, edits }`. |
+| `verum/getEscapeAnalysis`    | activo | Informe de análisis de escape de CBGR para el sigilo de referencia bajo el cursor; devuelve `{ markdown, range, sigil, tier, derefCostNs, promotable }`. |
+| `verum/getProfile`           | activo | Devuelve el resumen en caché de compilación / perfilado de CBGR por documento utilizado por la vista web del panel. |
+
+Estos métodos se registran mediante la cadena de métodos personalizados del
+servicio LSP. La sesión del adaptador SMT que impulsa los métodos de refinamiento
+se ejecuta en un hilo del sistema operativo dedicado (`verum-smt-worker`),
+aislado del entorno de ejecución asíncrono, de modo que los futuros que cruzan el
+límite `Send` nunca capturan tipos de enlace del adaptador que no sean `Send`.
+
+## Revisiones de análisis y resultados de verificación {#analysis-revisions-and-verification-outcomes}
+
+`verum/documentSnapshot` acepta `{ textDocument: { uri }, version }` y devuelve
+`verum-document-analysis/1`: el hash de fuente exacto, versión, diagnósticos del compilador,
+rangos de declaración, requisitos de contexto y `mount`s. Una versión discordante se
+rechaza con `ContentModified`. `verum/projectSnapshot` devuelve instantáneas de documentos
+analizados con `coverage: "analyzed-documents-only"`; no es una prueba de todo el
+proyecto. [Studio](./studio.md) y la [extensión de VS Code](./vscode-extension.md)
+consumen estas proyecciones compartidas.
+
+Los métodos de refinamiento utilizan campos en `snake_case`: `text_document`, `include_proof`,
+`inferred_type` y `performance_ms`. El documento debe estar abierto en la sesión LSP.
+`verum/validateRefinement` informa uno de:
+
+| Estado | Significado |
+|--------|-------------|
+| `valid` | La obligación de refinamiento seleccionada fue descargada. |
+| `invalid` | Se encontró un contraejemplo para esa obligación. |
+| `unknown` | La validación estaba desactivada, no era soportada por el trabajador seleccionado, agotó el tiempo límite o resultó inconcluyente. |
+| `not_applicable` | No se encontró ninguna obligación de refinamiento soportada en el cursor. |
+
+El campo de compatibilidad `valid` es verdadero únicamente para el estado `valid`. Una obligación
+ausente, un resultado faltante o un agotamiento de tiempo nunca debe presentarse como una demostración.
+Las cachés de validación están ligadas al contenido del código fuente, la posición del cursor, el modo y la
+configuración. Los resultados inconcluyentes no se almacenan en caché. El trabajador actual de validación
+en el cursor utiliza Z3; seleccionar CVC5 produce `unknown` en lugar de reetiquetar un resultado de Z3.
+Esta operación en el cursor no establece la corrección de toda la función ni de todo el proyecto;
+utilice los comandos de verificación para esas obligaciones.
+
+## Rendimiento {#performance}
+
+Las actualizaciones de documento vuelven a analizar sintácticamente y comprobar los tipos del módulo. El análisis aún no es un
+grafo de dependencias incremental que recompruebe únicamente las funciones modificadas. Las consultas de
+refinamiento tienen plazos por llamada; su caché en memoria evita trabajo repetido sobre
+código fuente y configuración idénticos. La latencia real depende del tamaño del documento y la complejidad de la
+consulta, por lo que el editor no trata un plazo vencido como una verificación exitosa.
+
+## Registro y diagnósticos {#logging-and-diagnostics}
+
+Active el registro detallado:
+
+```bash
+VERUM_LSP_LOG=debug verum lsp   # registros detallados del servidor en stderr
+```
+
+O establezca el nivel `trace` del editor en `"verbose"`. Los registros incluyen
+tiempos de solicitud, tasas de acierto de caché y decisiones de despacho del solucionador.
+
+## Robustez frente a entradas adversas {#robustness-against-adversarial-input}
+
+El LSP se ejecuta en el proceso del editor o como un subproceso de servidor de larga
+duración; un pánico en cualquier manejador de solicitudes mata la conexión del servidor de lenguaje
+y fuerza un reinicio manual. El LSP de Verum mantiene un contrato estricto de
+**cero pánicos ante cualquier entrada**: cada punto de entrada que ingiere
+texto de documento arbitrario y una posición del cursor debe terminar
+sin fallar, incluso con:
+
+- **Cursores UTF-8 multibyte** — acentos combinados (`U+0301`),
+  emojis (`🦀`, 4 bytes), identificadores CJK (`测试`, `函数`), letras griegas
+  / cirílicas / hebreas / árabes en posición de identificador o comentario.
+  La posición del cursor transportada por LSP puede caer
+  dentro de una secuencia multibyte (redondeo de columnas UTF-16 ↔ UTF-8);
+  el servidor ajusta al límite de carácter anterior más cercano
+  en lugar de entrar en pánico al rebanar (*slice*).
+- **Delimitadores desbalanceados** (p. ej. `((((((`, `}}}}}}`,
+  intercalados `({[<({[<({[<`).
+- **Tokens truncados** — cada palabra clave y forma estructural cortada
+  a mitad de palabra.
+- **Entradas estructurales patológicas** — genéricos anidados a 256 niveles de profundidad,
+  `match` de 1000 ramas, cadena de métodos de 1000 pasos, 256 atributos `@inline`
+  apilados, documentos de una sola línea de 64 KB o de 100 000 líneas en blanco.
+- **Secuencias de escape mal formadas** en literales de cadena y carácter,
+  incluidas formas sin terminar.
+- **Bytes NUL** en mitad del código fuente.
+
+Las primitivas de texto seguras para UTF-8 del servidor residen en
+`verum_common.text_utf8` y se comparten entre LSP, REPL,
+diagnósticos y el desensamblador de bytecode:
+
+- `clamp_to_char_boundary(text, byte_offset)` — redondea un desplazamiento en bytes
+  HACIA ABAJO hasta el límite de carácter anterior más cercano.
+- `safe_prefix(text, byte_offset)` — reemplazo seguro para UTF-8 de `&text[..n]`.
+- `truncate_chars(text, max_chars)` — truncamiento por conteo de caracteres
+  (para fragmentos de vista previa en diagnósticos).
+- `find_word_bounds(text, byte_offset, is_word_char)` — devuelve
+  los límites de bytes de inicio/fin de palabra en límites de carácter; usado por
+  `prepare_rename`, `word_at_position`, `complete_at_position`.
+
+Las primitivas no realizan asignaciones en la ruta crítica, solo usan la biblioteca estándar
+(`is_char_boundary` / `char_indices`), y se ejecutan en
+`O(longitud-del-prefijo)` — la misma cota que el código ad hoc defectuoso
+que reemplazan.
+
+## Véase también {#see-also}
+
+- **[CLI](/es/docs/tooling/cli)** — subcomando `verum lsp`.
+- **[Studio](/es/docs/tooling/studio)** — espacio de trabajo gráfico que utiliza el mismo servicio de lenguaje.
+- **[REPL](/es/docs/tooling/repl)** — modo interactivo orientado a líneas.
+- **[Instalación](/es/docs/getting-started/installation)** — configuración del
+  editor.

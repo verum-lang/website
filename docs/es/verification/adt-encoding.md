@@ -1,0 +1,218 @@
+---
+sidebar_position: 8
+title: Tipos de datos algebraicos
+description: "Documentación de Verum: Tipos de datos algebraicos."
+locale: "es"
+canonicalId: "verification/adt-encoding"
+canonicalSha256: "0adae56c18d01da3"
+slug: "/es/docs/verification/adt-encoding"
+---
+
+# Tipos de datos algebraicos {#algebraic-data-types}
+
+La capa de verificación de Verum codifica los tipos de variante
+declarados (`type T is A | B | C;`) mediante dos familias complementarias
+de axiomas SMT: **disyunción por pares** y **exhaustividad**. En
+conjunto, proporcionan a la capa SMT información completa sobre los
+habitantes de la especie de variante sin introducir un tipo de datos
+ADT dedicado en el contexto del solucionador — la codificación se apoya
+íntegramente en constantes enteras no interpretadas, manteniendo cada
+consulta SMT en una combinación de teorías que los motores manejan bien.
+
+Esta página describe la codificación, las afirmaciones que soporta y
+los axiomas que el verificador emite en su nombre.
+
+## El contrato de codificación {#the-encoding-contract}
+
+Para cada declaración de variante de alcance de módulo
+
+```verum
+public type Color is Red | Green | Blue;
+```
+
+el verificador emite —antes de comprobar cualquier teorema del módulo—
+dos familias de hechos:
+
+### 1. Disyunción por pares {#1-pairwise-disjointness}
+
+Un axioma por cada par distinto de constructores:
+
+```
+Color.Red   != Color.Green
+Color.Red   != Color.Blue
+Color.Green != Color.Blue
+```
+
+*N* constructores producen *N·(N−1)/2* axiomas. Estos se afirman en el
+solucionador dentro de `ProofSearchEngine::try_smt_discharge` junto con
+las cláusulas `requires` de usuario y los invariantes de la biblioteca
+estándar.
+
+### 2. Exhaustividad {#2-exhaustiveness}
+
+Para cada parámetro de teorema `p: Color`, la hipótesis
+
+```
+p == Color.Red || p == Color.Green || p == Color.Blue
+```
+
+se añade al conjunto de hipótesis de la obligación antes de enviar el
+objetivo al solucionador. Combinado con la disyunción por pares, esto
+significa que el solucionador sabe que:
+
+* `p` toma exactamente uno de los valores de constructor declarados, y
+* esos valores son mutuamente distintos.
+
+La exhaustividad se emite por parámetro — los parámetros tipados con
+tipos que no son variantes no reciben nada adicional.
+
+## Qué puede demostrar {#what-you-can-prove}
+
+La codificación soporta toda afirmación expresable sobre variantes
+nularias (enumeraciones):
+
+### Reflexividad e identidad {#reflexivity-and-identity}
+
+```verum
+theorem ctor_reflex(): Color.Red == Color.Red { proof by auto }
+```
+
+### Distinción {#distinctness}
+
+```verum
+theorem red_ne_green(): Color.Red != Color.Green { proof by auto }
+```
+
+Utiliza un axioma de disyunción.
+
+### Exhaustividad {#exhaustiveness}
+
+```verum
+theorem color_enum(c: Color):
+    c == Color.Red || c == Color.Green || c == Color.Blue
+{ proof by auto }
+```
+
+Utiliza la hipótesis de exhaustividad para `c`.
+
+### Eliminación de casos basada en negación {#negation-based-case-elimination}
+
+```verum
+theorem non_red_implies(c: Color) requires c != Color.Red:
+    c == Color.Green || c == Color.Blue
+{ proof by auto }
+```
+
+Se deriva de la exhaustividad más el `requires`.
+
+### Concordancia de patrones sobre variantes {#pattern-matching-over-variants}
+
+```verum
+fn color_to_int(c: Color) -> Int
+    ensures result == 1 || result == 2 || result == 3
+{
+    match c {
+        Color.Red => 1,
+        Color.Green => 2,
+        Color.Blue => 3,
+    }
+}
+```
+
+El traductor de `match` reduce la expresión a una cadena `ite` usando
+los axiomas de disyunción para propagar la identidad del constructor a
+través de cada rama.
+
+## Alcance y límites {#scope-and-limits}
+
+**Dentro del alcance** (automatización completa):
+
+* Variantes nularias — `type T is A | B | C;` sin carga útil.
+* Afirmaciones de igualdad / distinción por pares.
+* Afirmaciones de exhaustividad sobre los constructores declarados.
+* Expresiones `match` con discriminadores literales o de referencia a
+  constructor.
+* Combinaciones de lo anterior — cadenas `requires`/`ensures`,
+  conjunciones, disyunciones, implicaciones.
+
+**Fuera del alcance** (planificado en la continuación de tipos de datos ADT):
+
+* Variantes con argumentos de carga útil — `Some(T)`, `Cons(T, List<T>)`.
+  La codificación actual puede afirmar `None != Some` porque las
+  referencias a constructores son símbolos SMT distintos, pero no puede
+  descomponer un término `Some(v)` ni razonar sobre `v`.
+* Igualdad estructural módulo argumentos de constructor — dos términos
+  `Cons(1, [2,3])` que son iguales porque sus componentes lo son.
+* Principios de recursión inductiva — `∀c: T. P(c)` reducido a
+  razonamiento caso por caso.
+
+Para esas afirmaciones utilice la estrategia `@verify(certified)` o un
+cuerpo `proof by induction` con cuerpos de caso explícitos; la capa del
+solucionador subyacente tiene soporte nativo de tipos de datos ADT
+(activado mediante la ruta SyGuS en `@verify(synthesize)`). Verum
+también emite tipos de datos SMT reales para `Type::Variant` mediante el
+traductor de tipos — cada variante se convierte en un constructor con
+campos tipados según su carga útil, y los tipos de variante
+estructuralmente idénticos se almacenan en caché bajo la misma especie.
+
+## Cómo se puebla el registro {#how-the-registry-is-populated}
+
+Al inicio de cada pasada de verificación, `verify_cmd::verify_module`
+recorre cada `ItemKind::Type` con un cuerpo `TypeDeclBody::Variant` y
+recopila dos cosas:
+
+1. Una lista de **axiomas de disyunción** (N·(N−1)/2 por tipo de
+   variante). Se pasa al motor de pruebas mediante `register_axiom`; se
+   afirma en cada contexto de solucionador `try_smt_discharge`.
+2. Un registro **(nombre-de-tipo, nombres-de-ctores)**. Se registra en el
+   motor mediante `register_variant_type`; es consultado por la pasada de
+   elaboración de hipótesis (`variant_exhaustiveness_hypotheses`) cuando
+   un parámetro de teorema está tipado como variante.
+
+Sin codificación rígida de la biblioteca estándar — la misma maquinaria
+se aplica indistintamente a tipos definidos por el usuario, tipos de la
+biblioteca estándar (`Maybe`, `Result`) y tipos de corpus externos.
+
+## Solidez {#soundness}
+
+La codificación es conservadora por construcción:
+
+* Los axiomas de disyunción establecen `T.A != T.B` — esto es sólido
+  para cualquier interpretación que utilice valores distintos para
+  constructores sintácticos distintos, que es la semántica declarada del
+  lenguaje.
+* Los axiomas de exhaustividad establecen una disyunción sobre los
+  constructores declarados — sólido para cualquier tipo de variante
+  cerrado. Verum no dispone de variantes abiertas/extensibles en esta
+  capa.
+* Las afirmaciones falsas fallan: `theorem c: Color => c == Red || c == Green`
+  (omitiendo `Blue`) informa correctamente un contraejemplo `c = Blue`.
+
+Cada confirmación que modificó esta codificación fue acompañada de una
+prueba de regresión de solidez con teoremas falsos para confirmar el
+comportamiento de rechazo.
+
+## Punteros de implementación {#implementation-pointers}
+
+* Módulo `proof_verification`:
+  * `variant_disjointness_axioms(module)` — emisión de axiomas.
+  * `variant_exhaustiveness_hypotheses(theorem, map)` — elaboración de
+    hipótesis por teorema.
+* Módulo `proof_search`:
+  * `ProofSearchEngine::register_axiom` — canal de axiomas a nivel de
+    módulo.
+  * `ProofSearchEngine::register_variant_type` — registro de variantes.
+  * `try_smt_discharge` — sitio de aserción.
+* Módulo `translate`:
+  * La rama de acceso a campo desambigua `Type.Variant` (receptor en
+    mayúscula) del acceso a campo de registro, de modo que ambos lados
+    de `c == Color.Red` denotan el mismo símbolo SMT.
+
+## Lecturas adicionales {#further-reading}
+
+* [Enrutamiento SMT](smt-routing.md) — cómo se despachan los
+  adaptadores de solucionadores.
+* [Reflexión de refinamiento](refinement-reflection.md) — despliegue de
+  funciones de usuario a nivel del solucionador.
+* [Demostraciones](proofs.md) — superficie de tácticas y formas de
+  cuerpo de prueba.

@@ -1,0 +1,352 @@
+---
+sidebar_position: 26
+title: Compréhensions
+description: Compréhensions de listes, flux, tables associatives, ensembles et générateurs avec une syntaxe de clauses unifiée.
+locale: "fr"
+canonicalId: "language/comprehensions"
+canonicalSha256: "d547a4f6fbc5f582"
+slug: "/fr/docs/language/comprehensions"
+---
+
+# Compréhensions {#comprehensions}
+
+Verum propose cinq formes de compréhension, partageant toutes la même grammaire
+de clauses. La seule chose qui diffère est le **conteneur** — ce que
+l’expression produit.
+
+| Forme                             | Syntaxe                                | Type de résultat    |
+|-----------------------------------|----------------------------------------|---------------------|
+| Compréhension de liste            | `[expr for p in iter …]`               | `List<T>`           |
+| Compréhension de flux             | `stream[expr for p in iter …]`         | `Stream<T>`         |
+| Compréhension de table associative| `{key: val for p in iter …}`           | `Map<K, V>`         |
+| Compréhension d’ensemble          | `set{expr for p in iter …}`            | `Set<T>`            |
+| Expression génératrice            | `gen{expr for p in iter …}`            | `Iterator<T>` existentiel (`some I: Iterator<Item = T>`) |
+
+La grammaire des clauses est partagée :
+
+```verum
+for pattern in iterable         // extraire des éléments
+let pattern [: Type] = expr     // lier une valeur intermédiaire
+if condition                    // filtrer
+```
+
+N’importe quel nombre de clauses peut s’enchaîner, dans n’importe quel ordre, après le premier `for`.
+
+Une liste immédiate, un tableau fixe, une table associative ou un ensemble peut stocker des références. Chaque référence conserve la durée de vie du stockage qu’elle désigne, y compris lorsqu’une clause `let` lui donne un nouveau nom. Une fonction peut renvoyer des références vers une tranche d’entrée tant que l’appelant maintient cette tranche en vie. Une référence vers une variable locale ou vers une valeur propre à une itération expire lorsque son propriétaire quitte la portée.
+
+```verum
+fn borrow_rows(source: &[Int]) -> List<&Int> {
+    [entry for entry in source]
+}
+```
+
+## Listes — `[expr for ... ]` {#lists-expr-for}
+
+Une compréhension de liste s’évalue de manière immédiate (*eager*). Son résultat par défaut est une `List<T>`. Lorsque le type attendu est un tableau fixe, un seul intervalle semi-ouvert non filtré peut établir sa longueur exacte. Par exemple, `let sequence: [Int; 3] = [i for i in 1..4];` stocke 1, 2 et 3. Un intervalle `0..N` correspond également à `[T; N]` lorsque `N` est le même paramètre constant. Une borne calculée à l’exécution ou un filtre ne peut pas établir la longueur du tableau.
+
+```verum
+let squares: List<Int> = [x * x for x in 0..10];
+
+let evens = [n for n in 0..20 if n % 2 == 0];
+
+let cartesian = [(a, b)
+                for a in 1..=3
+                for b in 1..=3
+                if a != b];
+```
+
+Le compilateur unifie le type de l’expression pour déterminer le type des éléments ;
+annotez la liaison cible pour lever toute ambiguïté si l’inférence échoue.
+
+## Flux — `stream[expr for ...]` {#streams-stream-expr-for}
+
+Paresseux, piloté par la demande (*pull-based*). Renvoie un `Stream<T>` qui produit les éléments à
+la demande. Utilisez-le lorsque l’entrée est infinie ou volumineuse.
+
+```verum
+// Une source BORNÉE, et `collect()` — voilà ce qui fonctionne aujourd'hui.
+let primes = stream[n for n in 2..100 if is_prime(n)];
+let found: List<Int> = primes.collect();       // -> List<Int>
+```
+
+:::caution{title="Trois limites de `stream[...]`"}
+**Aucun combinateur.** `primes.take(10)` est refusé avec `no method named
+'take' found for type 'Stream<Int>'`, si bien qu’une source NON BORNÉE —
+`stream[n for n in 2..]` — ne peut pas être ramenée à un préfixe fini et n’a
+aucun consommateur du tout. Bornez l’intervalle à la place, comme ci-dessus.
+
+**La garde doit être EN LIGNE.** `stream[n for n in 2..100 if even(n)]`,
+qui appelle une fonction libre, échoue à l’exécution avec `Type mismatch in
+call_closure: expected closure, got non-pointer`. Écrite en ligne —
+`if n % 2 == 0` — elle répond correctement, et la compréhension de *liste*
+`[n for n in 2..100 if even(n)]` accepte la fonction sans problème. Cela concerne
+spécifiquement l’abaissement des flux.
+
+**`collect()` exige une annotation de liaison.** `let got = s.collect();` est
+refusé car insuffisamment déterminé. Écrivez `let got: List<Int> =`.
+:::
+
+Les compréhensions de flux se composent avec les méthodes produisant des flux :
+
+```verum
+// `|> .method(args)` est une vraie syntaxe (grammaire : `pipe_method_call`), mais
+// `byte_stream` et `utf8_chunks` ne le sont pas — un lecteur obtient des lignes soit
+// depuis le texte, soit depuis un lecteur tamponné dont `lines()` provient du
+// protocole `BufRead`.
+let text  = read_to_string(&path)?;
+let errors = stream[l for l in text.lines() if l.starts_with("ERROR")];
+```
+
+Voir [`stdlib/async`](/fr/docs/stdlib/async) pour les combinateurs de `Stream`
+(`take`, `filter`, `map`, `chunk`, `throttle`, …).
+
+## Tables associatives — `{key: val for ... }` {#maps-key-val-for}
+
+Produit une `Map<K, V>`. Distinguée d’un littéral de table associative par le mot-clé `for`
+après l’expression de valeur.
+
+```verum
+let by_id = {user.id: user for user in users};
+
+let word_lengths = {w: w.len() for w in words if !w.is_empty()};
+
+// Inverser clés/valeurs :
+let inverse = {v: k for (k, v) in original};
+```
+
+L’expression de clé est évaluée en premier, puis la valeur ; les clés en double
+suivent le comportement documenté de la table (voir [`stdlib/collections`](/fr/docs/stdlib/collections)).
+
+## Ensembles — `set{expr for ... }` {#sets-set-expr-for}
+
+Le préfixe `set` lève l’ambiguïté avec un bloc et un littéral de table associative. Produit un
+`Set<T>`.
+
+```verum
+// `split_once` renvoie `Maybe<(Text, Text)>` — les deux moitiés de part et d'autre
+// du séparateur. Il n'existe pas de `Text.after_at`.
+//
+// Une clause est `if <expression>`, `let <pattern> = <expression>`, ou un autre
+// `for` (grammaire : `comprehension_clause`). Il n'y a pas de `if let` : la garde
+// et la liaison sont deux clauses, dans cet ordre.
+let unique_domains = set{
+    pair.1
+    for email in addresses
+    if email.split_once(&"@") is Maybe.Some(_)
+    let pair = email.split_once(&"@").unwrap()
+};
+```
+
+:::caution{title="Une clause `let` ne filtre pas"}
+
+`let Maybe.Some((_, domain)) = email.split_once(&"@")` s’analyse — une clause `let`
+prend un motif — mais une ligne dont le motif NE correspond PAS est tout de même
+produite au lieu d’être écartée. Filtrez avec une clause `if` ; liez avec une
+clause `let`.
+
+```verum
+fn main() {
+    let addresses = ["a@x.test", "b@y.test", "no-at-sign"];
+
+    // `let` uniquement — la ligne sans `@` est conservée.
+    let unfiltered = set{
+        domain
+        for email in addresses
+        let Maybe.Some((_, domain)) = email.split_once(&"@")
+    };
+
+    // `if` d'abord, puis liaison — la ligne sans `@` est écartée.
+    let filtered = set{
+        pair.1
+        for email in addresses
+        if email.split_once(&"@") is Maybe.Some(_)
+        let pair = email.split_once(&"@").unwrap()
+    };
+
+    print(unfiltered.len());   // 3
+    print(filtered.len());     // 2
+}
+```
+
+Vérifié avec `verum run` : `3` puis `2`.
+:::
+
+## Générateurs — `gen{expr for ... }` {#generators-gen-expr-for}
+
+La plus paresseuse des formes de conteneur — aucune matérialisation, aucune mécanique de
+flux, juste le protocole itérateur. Une expression `gen{…}` s’évalue
+en un `Generator<T>` ; une fonction peut le renvoyer sous ce nom
+concret ou le masquer derrière un type existentiel `some I: Iterator<Item = T>` —
+Verum n’a pas de sucre syntaxique `impl Trait` en position de retour, `some` est le
+vrai mot-clé (voir
+[Génériques → Types existentiels](/fr/docs/language/generics#existential-types)).
+
+```verum
+fn window_pairs<T: Clone>(xs: &List<T>) -> some I: Iterator<Item = (T, T)> {
+    gen{(xs[i].clone(), xs[i + 1].clone())
+        for i in 0..xs.len() - 1}
+}
+```
+
+Consommez un générateur comme n’importe quel itérateur — pilotez-le avec `for`, ou
+matérialisez-le avec `.collect()` :
+
+```verum
+let g = gen{ i * i for i in 0..5 };
+let squares: List<Int> = g.collect();   // [0, 1, 4, 9, 16]
+```
+
+Note sur l’analyseur syntaxique : directement en position d’itérable (`for v in gen{…}`),
+l’accolade `{` est lue comme le corps de la boucle — liez d’abord le générateur à un `let`,
+ou mettez-le entre parenthèses `(gen{…})`. C’est la même règle de levée d’ambiguïté que
+pour les littéraux d’enregistrement dans les conditions `if`.
+
+Une expression génératrice est le moyen le plus simple de renvoyer un itérateur
+sans définir un type d’itérateur nommé. Pour les itérateurs à état — ceux
+avec des points `yield` — définissez plutôt une fonction génératrice (`fn*`). Voir
+**[Générateurs dans les fonctions](/fr/docs/language/functions#generator-functions)**.
+
+## Clauses en détail {#clauses-in-detail}
+
+### Clause `for` {#for-clause}
+
+Une compréhension de liste utilise le même itérateur et le même type d’élément qu’une boucle `for`. Itérer sur une liste empruntée prête chaque élément, si bien qu’une expression peut inspecter ses champs tandis que l’appelant conserve la liste.
+
+```verum
+mount core.collections.list.List;
+
+type Reading is { value: Int };
+
+fn doubled(readings: &List<Reading>) -> List<Int> {
+    [row.value * 2 for row in readings if row.value > 0]
+}
+```
+
+Plusieurs clauses `for` s’imbriquent (la plus à gauche est la plus externe) :
+
+```verum
+[(a, b)
+    for a in xs
+    for b in ys]       // Produit cartésien de xs × ys
+```
+
+### Clause `let` {#let-clause}
+
+Lie une valeur intermédiaire — évite de recalculer une valeur dans le corps et
+les clauses suivantes :
+
+```verum
+[point
+    for raw in readings
+    let point: Point = parse_point(&raw)
+    if point.is_finite()]
+```
+
+### Clause `if` {#if-clause}
+
+Filtre. S’exécute une fois que toutes les clauses `for`/`let` précédentes sont dans la portée :
+
+```verum
+[(x, y)
+    for x in 0..n
+    for y in 0..n
+    if x * x + y * y <= r * r]     // disque de rayon r
+```
+
+## Littéraux de flux {#stream-literals}
+
+Au-delà des compréhensions, les flux disposent d’une syntaxe **littérale** pour les formes
+courantes :
+
+```verum
+let fives  = stream[5, 5, 5, ...];       // cycle infini de 5
+let nats   = stream[0, 1, 2, ...];       // motif détecté : 0, 1, 2, 3, ...
+let counts = stream[0..];                // intervalle infini croissant
+let lazy_r = stream[0..100];             // [0, 100) paresseux
+let inc    = stream[0..=100];            // [0, 100] paresseux
+```
+
+Les littéraux de flux sont désucrés en constructeurs dans [`stdlib/async`](/fr/docs/stdlib/async) ;
+ils constituent purement une commodité au-dessus de `Stream.from_iter`, `Stream.range`
+et consorts.
+
+## Motifs de flux {#stream-patterns}
+
+Le pendant des littéraux et compréhensions de flux est le **filtrage par
+motif** sur des préfixes de flux :
+
+```verum
+match incoming_events {
+    stream[]                     => no_events(),
+    stream[ev]                   => single(ev),
+    stream[a, b, ...rest]        => pair_plus(a, b, rest),
+    stream[...all]               => consume_all(all),
+}
+```
+
+`...rest` est un identifiant qui capture le reste du flux (toujours
+paresseux). `stream[...all]` lie le flux entier sans le consommer.
+
+Les motifs de flux consomment les éléments **paresseusement** : `stream[a, b, ...rest]`
+extrait exactement deux valeurs et laisse `rest` disponible pour la suite de
+l’itération.
+
+## Désucrage (pour les curieux) {#desugaring-for-the-curious}
+
+Une compréhension équivaut à des appels imbriqués sur le protocole itérateur
+sous-jacent. Par exemple :
+
+```verum
+[f(x) for x in xs if p(x)]
+```
+
+se désucre en :
+
+```verum
+xs.iter()
+  .filter(|&x| p(x))
+  .map(|x| f(x))
+  .collect<List<_>>()
+```
+
+Le compilateur émet directement la forme imbriquée pour les conteneurs autres que les
+listes : `Stream`, `Map`, `Set` et l’existentiel
+`some I: Iterator`. Aucune `List` intermédiaire n’est allouée.
+
+## Quand choisir quelle forme {#when-to-choose-which}
+
+| Si vous avez besoin                                      | Utilisez                         |
+|----------------------------------------------------------|----------------------------------|
+| D’une collection en mémoire dès maintenant               | **compréhension de liste**       |
+| D’entrées infinies ou coûteuses                          | **compréhension de flux**        |
+| D’une structure de recherche indexée par clés calculées  | **compréhension de table associative** |
+| De déduplication                                         | **compréhension d’ensemble**     |
+| D’un itérateur à transmettre à un autre combinateur      | **expression génératrice**       |
+
+## Grammaire {#grammar}
+
+Extrait de la [référence de la grammaire](/fr/docs/reference/grammar-ebnf) :
+
+```ebnf
+comprehension_expr = '[' , expression , 'for' , pattern , 'in' , expression
+                   , { comprehension_clause } , ']' ;
+map_comprehension  = '{' , expression , ':' , expression
+                   , 'for' , pattern , 'in' , expression
+                   , { comprehension_clause } , '}' ;
+set_comprehension  = 'set' , '{' , expression , 'for' , pattern , 'in' , expression
+                   , { comprehension_clause } , '}' ;
+generator_expr     = 'gen' , '{' , expression , 'for' , pattern , 'in' , expression
+                   , { comprehension_clause } , '}' ;
+stream_comprehension_expr = 'stream' , '[' , stream_body , ']' ;
+
+comprehension_clause = 'for' , pattern , 'in' , expression
+                     | 'let' , pattern , [ ':' , type_expr ] , '=' , expression
+                     | 'if' , expression ;
+```
+
+## Voir aussi {#see-also}
+
+- **[Motifs](/fr/docs/language/patterns)** — déstructuration dans les clauses `for`/`let`.
+- **[Fonctions → générateurs](/fr/docs/language/functions#generator-functions)** — la forme `fn*`.
+- **[`stdlib/async`](/fr/docs/stdlib/async)** — API de `Stream`.
+- **[`stdlib/collections`](/fr/docs/stdlib/collections)** — `List`, `Map`, `Set`.
