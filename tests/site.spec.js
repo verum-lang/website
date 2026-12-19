@@ -104,6 +104,21 @@ test('locale switcher toggles across EN, UK, JA, ZH, RU preserving exact route a
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 });
 
+async function expectComparisonImages(gallery) {
+  const images = gallery.locator('img');
+  await expect(images).toHaveCount(2);
+  for (const image of await images.all()) {
+    // A visible image can still be downloading when served by GitHub Pages.
+    await image.scrollIntoViewIfNeeded();
+    const size = await image.evaluate(async (el) => {
+      await el.decode();
+      return { width: el.naturalWidth, height: el.naturalHeight };
+    });
+    expect(size.width).toBeGreaterThan(600);
+    expect(size.height).toBeGreaterThan(400);
+  }
+}
+
 test('Verum Studio gallery switches views, compares Light and Dark themes, and opens Lightbox (EN)', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/studio');
@@ -117,10 +132,7 @@ test('Verum Studio gallery switches views, compares Light and Dark themes, and o
   await expect(gallery.locator('img[src="/img/studio/proof-dark.png"]')).toBeVisible();
   await expect(gallery.locator('img[src="/img/studio/proof-light.png"]')).toBeVisible();
 
-  for (const img of await gallery.locator('img').all()) {
-    const loaded = await img.evaluate((el) => el.complete && el.naturalWidth > 600 && el.naturalHeight > 400);
-    expect(loaded).toBe(true);
-  }
+  await expectComparisonImages(gallery);
 
   await gallery.locator('.studio-shot-trigger').first().click();
   await expect(page.getByRole('dialog')).toBeVisible();
@@ -140,10 +152,7 @@ test('Russian Verum Studio gallery renders Russian UI captures in Light/Dark com
   await expect(gallery.locator('img[src="/img/studio/ru/proof-dark.png"]')).toBeVisible();
   await expect(gallery.locator('img[src="/img/studio/ru/proof-light.png"]')).toBeVisible();
 
-  for (const img of await gallery.locator('img').all()) {
-    const loaded = await img.evaluate((el) => el.complete && el.naturalWidth > 600 && el.naturalHeight > 400);
-    expect(loaded).toBe(true);
-  }
+  await expectComparisonImages(gallery);
 
   await gallery.locator('.studio-shot-trigger').first().click();
   await expect(page.getByRole('dialog')).toBeVisible();
@@ -154,7 +163,6 @@ test('homepage architecture matrix switches tabs cleanly in EN and RU', async ({
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   const matrix = page.getByRole('region', { name: 'Verum platform specification matrix' });
-  await matrix.scrollIntoViewIfNeeded();
   await matrix.getByRole('tab', { name: 'No-libc AOT platform targets' }).click();
   await expect(matrix).toContainText('libSystem.B.dylib');
   await matrix.getByRole('tab', { name: 'Contexts vs properties' }).click();
@@ -162,7 +170,6 @@ test('homepage architecture matrix switches tabs cleanly in EN and RU', async ({
 
   await page.goto('/ru');
   const ruMatrix = page.getByRole('region', { name: 'Архитектурная матрица платформы Verum' });
-  await ruMatrix.scrollIntoViewIfNeeded();
   await ruMatrix.getByRole('tab', { name: 'Целевые платформы AOT без libc' }).click();
   await expect(ruMatrix).toContainText('libSystem.B.dylib');
 });
