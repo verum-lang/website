@@ -1,86 +1,78 @@
 ---
 sidebar_position: 5
-title: "Quotation multi-étapes"
-description: "Exécuter des méta-fonctions qui produisent des méta-fonctions — références inter-étapes, `lift` et l’échappement `$$`."
+title: Quoting multi-niveaux
+description: "Métaprogrammation par niveaux à N étapes en Verum — `meta(N)`, `quote(M)`, `lift` inter-niveaux, `$(stage N){ ... }` et échappements `$$`."
 locale: "fr"
 canonicalId: "language/meta/staging"
-canonicalSha256: "5b83b5d2ca73bf6e"
+canonicalSha256: "6e48ddee46b60c87"
 slug: "/fr/docs/language/meta/staging"
 ---
 
-# Quotation multi-étapes {#multi-stage-quoting}
+# Quoting multi-niveaux {#multi-stage-quoting}
 
-En métaprogrammation ordinaire, une `meta fn` à l’**étape 1** produit du
-code qui s’exécute à l’**étape 0** (le programme proprement dit). Cela
-suffit pour les dérivations, les DSL simples et la majeure partie de la
-génération de code à la compilation. Parfois, cela ne suffit pas.
+En métaprogrammation à un seul niveau, une `meta fn` s’exécute au **niveau 1**
+et produit du code pour le **niveau 0** (exécution). Verum généralise cela au
+**quoting à N niveaux** : une fonction de niveau 2 génère des méta-fonctions de
+niveau 1, une fonction de niveau 3 génère des fonctions de niveau 2, et ainsi de
+suite.
 
-Verum prend en charge la **quotation en N étapes** — une méta-fonction
-peut elle-même produire une méta-fonction, qui en produit une autre, et
-ainsi de suite. Chaque étape supplémentaire ouvre de nouvelles manières de
-factoriser le travail à la compilation, mais ajoute aussi de la
-complexité conceptuelle. Cette page explique quand plus d’une étape est
-nécessaire, comment gérer la comptabilité supplémentaire et comment le
-compilateur suit les références qui traversent les frontières d’étapes.
+## Niveaux et arithmétique des niveaux {#stages-and-stage-arithmetic}
 
-## Les étapes en un coup d’œil {#stages-at-a-glance}
+| Niveau | Syntaxe | Génère |
+|:------:|---------|--------|
+| 0 | `fn` (exécution) | S’exécute à l’exécution |
+| 1 | `meta fn` / `meta(1) fn` | `quote { ... }` ou `quote(0) { ... }` → code de niveau 0 |
+| 2 | `meta(2) fn` | `quote { ... }` ou `quote(1) { ... }` → code de `meta fn` de niveau 1 |
+| 3 | `meta(3) fn` | `quote { ... }` ou `quote(2) { ... }` → code de `meta(2) fn` de niveau 2 |
 
-| Étape | Ce qui s’exécute où                                                      |
-|:-----:|--------------------------------------------------------------------------|
-| 0     | Exécution — le programme exécuté par l’utilisateur                       |
-| 1     | Compilation — méta-fonctions, expansions de derives, macros d’attribut   |
-| 2     | Méta-méta — une méta-fonction qui génère une méta-fonction               |
-| 3     | Méta-méta-méta — rarement nécessaire ; réservé à l’écriture d’extensions |
+L’invariant fondamental de cohérence des niveaux (`grammar/verum.ebnf`
+`meta_modifier` et `quote_expr`, appliqué par le code d’erreur **`M405`**) :
 
-Une `meta fn` ordinaire est à l’étape 1. Son corps peut contenir des
-blocs `quote { ... }` qui ciblent l’étape 0. Lorsque la méta-fonction se
-termine, le `TokenStream` renvoyé est épissé dans le code d’étape 0.
+> À l’intérieur d’une fonction au niveau `N`, un `quote { ... }` nu cible le
+> niveau `N - 1`. Un `quote(M) { ... }` explicite **doit satisfaire `M < N`**.
 
-Une `meta(2) fn` est à l’étape 2. Son corps peut contenir des blocs
-`quote(2) { ... }` qui ciblent l’étape 1. À l’intérieur d’un quote
-d’étape 2, vous pouvez imbriquer un quote d’étape 1 — c’est ainsi que
-vous construisez une méta-fonction qui construit une méta-fonction.
+Écrire `quote(2) { ... }` directement à l’intérieur d’une `meta(2) fn` est une
+erreur de niveau (`M405: Quote stage 2 >= current stage 2`) ; une fonction de
+niveau 2 cite du code de **niveau 1** avec `quote(1) { ... }` (ou un `quote { ... }`
+nu) et, à l’intérieur de cette `meta fn` de niveau 1 générée, `quote(0) { ... }`
+(ou un `quote { ... }` nu) cite du code de **niveau 0**.
 
-## Quand le multi-étapes en vaut la peine {#when-multi-stage-is-worth-it}
+## Quand le multi-niveaux en vaut la peine {#when-multi-stage-is-worth-it}
 
-La plupart des tâches de métaprogrammation nécessitent exactement une
-étape. Ne recourez à `meta(2)` que lorsque vous avez un véritable besoin
-de génération de code à deux niveaux :
+La plupart du code à la compilation n’a besoin que du niveau 1. Recourez à
+`meta(2)` lorsque vous avez un véritable problème de génération à deux étages :
 
-- **Bibliothèques génératrices de macros** — une bibliothèque qui exporte
-  une méta-fonction `@declare_codec<Proto>()`, où l’utilisateur souhaite
-  définir sa propre macro de style `@derive(Codec)` spécialisée pour ce
-  protocole.
-- **Évaluation par étapes pour la performance** — produire à la
-  compilation une méta-fonction spécialisée qui s’élabore elle-même
-  davantage à une phase ultérieure de construction (courant dans les
-  cadriciels de ML : spécialiser les noyaux par forme maintenant,
-  fusionner les passes plus tard).
-- **Scripts de preuve produisant des tactiques** — une `meta(2) fn`
-  génère un combinateur de tactiques que le moteur de preuve exécutera à
-  l’étape 1 sur un but spécifique.
+- **Bibliothèques génératrices de macros** — une bibliothèque génère des derives
+  ou codecs spécialisés de niveau 1 adaptés à un schéma ou protocole fourni par
+  l’utilisateur.
+- **Spécialisation par niveaux** — le niveau 2 émet un générateur de niveau 1
+  spécialisé pour des dimensions ou agencements fixes, que le niveau 1 déploie
+  ensuite en noyaux d’exécution.
+- **Générateurs de tactiques** — le niveau 2 produit des tactiques de preuve de
+  niveau 1 réutilisables.
 
-Si vous ne pouvez pas désigner l’un de ces besoins, vous voulez
-probablement une `meta fn` à une seule étape. La quotation multi-étapes a
-un réel coût cognitif.
-
-## Déclarer une fonction multi-étapes {#declaring-a-multi-stage-function}
+## Déclarer une fonction de niveau 2 {#declaring-a-stage-2-function}
 
 ```verum
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.{TypeInfo, AstAccess, Hygiene};
+
 meta(2) fn generator_for<T>() -> TokenStream
     using [TypeInfo, AstAccess]
 {
     let name = TypeInfo.name_of<T>();
+    let fn_ident = Token.ident(f"make_{TypeInfo.simple_name_of<T>().to_lower()}");
+    let ty_ident = Token.ident(name);
 
-    quote(2) {
-        // Ceci est à l’étape 2 et produit l’étape 1.
+    // Le niveau 2 génère du code de niveau 1 avec quote(1) (ou quote nu) :
+    quote(1) {
         meta fn inner() -> TokenStream
             using [TypeInfo, Hygiene]
         {
-            // Ceci est à l’étape 1 et produit l’étape 0.
-            quote {
-                fn make_${lift(name)}() -> ${lift(name)} {
-                    ${lift(name)} { ... }
+            // Le niveau 1 génère du code d’exécution de niveau 0 avec quote(0) (ou quote nu) :
+            quote(0) {
+                fn $$fn_ident() -> $$ty_ident {
+                    $$ty_ident.default()
                 }
             }
         }
@@ -90,237 +82,204 @@ meta(2) fn generator_for<T>() -> TokenStream
 
 En lisant de l’extérieur vers l’intérieur :
 
-1. `meta(2) fn generator_for<T>` s’exécute à la compilation.
-2. Elle renvoie un `quote(2)` — des tokens qui, une fois épissés,
-   deviennent une `meta fn` (étape 1).
-3. Cette `meta fn`, lorsqu’elle est appelée à la compilation, renvoie un
-   quote qui, une fois épissé, devient une fonction d’étape 0.
+1. `meta(2) fn generator_for<T>` s’exécute au niveau 2.
+2. `quote(1) { ... }` abaisse le niveau de 2 à 1, produisant les jetons d’une
+   `meta fn inner()` de niveau 1.
+3. À l’intérieur de `inner()`, `quote(0) { ... }` abaisse le niveau de 1 à 0,
+   produisant une fonction à l’exécution.
 
-## Références inter-étapes {#cross-stage-references}
+## Références inter-niveaux {#cross-stage-references}
 
-La comptabilité intéressante concerne la manière dont une valeur liée à
-l’étape N devient disponible à l’intérieur d’un quote d’étape (N − 1). La
-règle :
+Une liaison créée au niveau `N` n’est **pas implicitement visible** à
+l’intérieur d’un bloc cité ciblant le niveau `N - 1` ou un niveau inférieur ;
+vous devez franchir explicitement la frontière de niveau. Trois mécanismes
+gèrent cela :
 
-> Une liaison d’étape N est **invisible** à l’intérieur d’un quote
-> d’étape (N − 1), à moins que vous ne la transportiez explicitement à
-> travers la frontière d’étape.
+### `lift(expr)` — élever une valeur en jetons {#lift-expr-lift-a-value-into-tokens}
 
-Deux opérations transportent des valeurs à travers les étapes :
-
-### `lift(value)` — de valeur à tokens {#lift-value-value-into-tokens}
-
-`lift` convertit une valeur de compilation en un token littéral. La
-valeur doit implémenter `Quotable`.
+`lift(expr)` évalue `expr` au niveau courant et intègre sa valeur comme littéral
+de jeton dans la sortie citée (sucre syntaxique pour `$(stage current){ expr }`) :
 
 ```verum
 meta fn staged() -> TokenStream {
-    let x = compute_at_compile_time();   // liaison d’étape 1
-    quote {
-        let y = ${lift(x)};              // la valeur de x est figée
-                                         //   comme un littéral d’étape 0
+    let x: Int = 6 * 7;          // liaison de niveau 1
+    quote(0) {
+        let y: Int = lift(x);    // figé comme littéral 42 dans le code de niveau 0
     }
 }
 ```
 
-`${lift(x)}` et `${x}` sont équivalents pour la plupart des types ; `lift`
-rend la traversée explicite. Préférez `lift` dans le code multi-étapes
-afin de rendre la frontière lisible.
+### `$(stage N){ expr }` — échappement explicite de niveau {#stage-n-expr-explicit-stage-escape}
 
-### `$(stage N){ expr }` — épissure d’évaluation inter-étapes {#stage-n-expr-cross-stage-evaluation-splice}
-
-La forme générale. `$(stage N){ expr }` évalue `expr` à l’étape N et
-épisse le résultat dans le quote englobant. Raccourci : `${expr}` lorsque
-l’étape est sans ambiguïté (en général l’étape immédiatement supérieure).
+Évalue `expr` au niveau `N` et épisse le résultat dans le quote englobant :
 
 ```verum
-meta(2) fn outer() -> TokenStream {
-    let fields = compute_fields();   // liaison d’étape 2
+mount core.meta.token.{Token, TokenStream};
 
-    quote(2) {
+meta(2) fn outer(names: List<Text>) -> TokenStream {
+    quote(1) {
         meta fn generated() -> TokenStream {
-            let f_list = $(stage 2){ lift(fields) };
-                                     // s’évalue à l’étape 2,
-                                     // épisse le littéral f_list
-                                     // dans le corps méta d’étape 1
-            quote {
-                $[for f in f_list { ${f.to_tokens()} }]
+            let items: List<Text> = $(stage 2){ lift(names) };
+            quote(0) {
+                $[for item in items {
+                    print(${lift(item)});
+                }]
             }
         }
     }
 }
 ```
 
-### `$$var` — tokens bruts à travers une frontière d’étape {#var-raw-tokens-across-one-stage-boundary}
+### Profondeur d’épissure multi-niveaux (`$`, `$$`, `$$$`) {#multi-stage-splice-depth}
 
-Lorsque vous souhaitez épisser un **arbre de tokens** (et non une
-valeur) depuis une étape englobante dans un quote interne, `$$var`
-effectue un déséchappement d’une étape. Chaque `$` supplémentaire retire
-une étape.
+Le nombre de caractères `$` en tête sélectionne de combien de niveaux de quote
+vers le haut une épissure lit :
+
+- `$var` — épisse depuis le producteur du quote englobant (niveau `N - 1` à
+  l’intérieur d’un générateur de niveau `N`, ou niveau 1 dans un quote de
+  niveau 0).
+- `$$var` — épisse depuis un niveau de quote plus haut (niveau 2 dans un quote
+  de niveau 0 imbriqué dans un quote de niveau 1).
+- `$$$var` — épisse depuis deux niveaux plus haut (niveau 3 vers niveau 0).
+
+La même règle s’applique aux épissures d’expressions (`${expr}`, `$${expr}`) et
+aux répétitions (`$[for ...]`, `$$[for ...]`).
 
 ```verum
+mount core.meta.token.TokenStream;
+
 meta(2) fn replicate(body: TokenStream) -> TokenStream {
-    quote(2) {
+    quote(1) {
         meta fn inner() -> TokenStream {
-            quote {
-                $$body          // ces tokens viennent de l’étape 2,
-                                //   mot pour mot, dans l’étape 0
+            quote(0) {
+                $$body   // épissé textuellement du niveau 2 vers le niveau 0
             }
         }
     }
 }
 ```
 
-Une erreur courante consiste à écrire `$body` à l’intérieur d’un quote
-doublement imbriqué en attendant des tokens — vous obtiendrez une erreur
-car `$body` recherche une liaison d’étape 1, et non d’étape 2.
+Écrire `$body` dans le `quote(0)` interne rechercherait une liaison de niveau 1
+nommée `body` au lieu du paramètre de niveau 2.
 
-## Erreurs de discordance d’étapes {#stage-mismatch-errors}
+## Erreurs de discordance de niveau {#stage-mismatch-errors}
 
-Le compilateur suit l’étape de chaque liaison et de chaque épissure. Les
-discordances sont signalées comme une `MacroError` accompagnée d’un
-diagnostic qui identifie les liaisons des deux côtés. Les cas courants :
+Le compilateur suit le niveau de chaque fonction, quote et liaison, levant des
+erreurs structurées de la série `M` et des avertissements lint `W10xx` en cas
+de violation :
 
-| Erreur                                                            | Correctif                                           |
-|-------------------------------------------------------------------|-----------------------------------------------------|
-| Référencer une valeur d’étape 2 avec `${x}` depuis l’étape 0      | Utiliser `${lift(x)}` ou `$(stage 2){ x }`          |
-| Épisser des tokens d’étape 1 avec `$x` dans l’étape 0             | Utiliser `$$x` ou calculer à l’étape 1 puis `lift`  |
-| Appeler `TypeInfo.…` à l’étape 0 depuis l’intérieur d’un quote    | Déplacer l’appel hors du `quote { ... }`            |
-| Utiliser `$expr` alors que `expr` n’est pas `Quotable`            | Implémenter `Quotable` pour le type, ou `lift`      |
+| Code | Cause | Correction |
+|------|-------|------------|
+| `M006` | Niveau invalide dans `meta(N)` ou `quote(M)` | Utilisez un niveau entier valide non négatif |
+| `M007` | Violation de cohérence des niveaux | Ordonnez les appels inter-niveaux d’un niveau supérieur vers un niveau inférieur |
+| `M405` | `QuoteStageError` : `quote(target)` a `target >= current` | Assurez-vous que `target < current` (p. ex. `quote(1)` dans `meta(2) fn`) |
+| `M406` | `LiftTypeMismatch` : la valeur ne peut pas être élevée en jetons | Extrayez une représentation relevable (primitive, `Text`, `TokenStream`, `List`) avant d’appeler `lift(...)` |
+| `W1000` / `W1001` / `W1002` | Lint de niveau : discordance de niveau de quote, niveau inutilisé ou rétrogradation de niveau | Alignez les annotations de niveau sur l’imbrication réelle des quotes |
 
 ## Limites de `lift` {#lift-limits}
 
-Toutes les valeurs ne peuvent pas être relevées avec `lift`. Le
-compilateur exige une implémentation de `Quotable` — qui existe pour
-tous les types littéraux intégrés, `TokenStream`, `Ident` et tout
-`List<T: Quotable>` — mais pas pour les éléments qui n’ont aucune forme
-canonique en tokens. Vous ne pouvez pas appliquer `lift` à :
+Les valeurs dotées d’une représentation canonique sous forme de jeton à la
+compilation peuvent être élevées (primitives telles que `Int`, `Float`, `Bool`,
+`Char`, `Text`, `TokenStream`, `Token`, et `List` de valeurs relevables). Les
+valeurs sans représentation source ne peuvent pas être élevées et échouent avec
+**`M406`** :
 
-- Un pointeur de fonction ou une fermeture (aucune forme source).
-- Un `&T` ou `&checked T` (une référence n’a pas de valeur à la compilation).
-- Un descripteur opaque (descripteur de fichier, mutex, etc.).
+- Pointeurs de fonction ou fermetures.
+- Références (`&T`, `&checked T`, `&unsafe T`).
+- Poignées opaques d’exécution (sockets, descripteurs de fichiers, mutex).
 
-Les échecs de `lift` apparaissent comme une `MacroError` pointant vers
-l’appel `lift(...)` fautif et nommant le type dépourvu d’implémentation
-de `Quotable`. Le correctif consiste presque toujours à extraire
-l’information sérialisable pertinente avant de relever — par exemple,
-relever l’identifiant numérique d’un type, et non le type lui-même.
+Extrayez les métadonnées sérialisables (noms, compteurs, constantes primitives)
+avant d’appeler `lift(...)`.
 
-## Étapes et hygiène {#staging-and-hygiene}
+## Staging et hygiène {#staging-and-hygiene}
 
-Chaque étape possède son propre contexte d’hygiène. Un identifiant
-introduit dans un quote d’étape 1 est invisible depuis l’étape 0, à moins
-d’être explicitement transporté en l’épissant au point de passage d’étape.
+Chaque niveau maintient son propre ensemble de portées d’hygiène. Utilisez
+`Hygiene.stage_unique_ident(base)` (ou `StageInfo.stage_unique_ident(base)`)
+lors de la génération d’identifiants qui doivent rester distincts entre niveaux
+imbriqués :
 
 ```verum
-meta(2) fn cross_hygiene() -> TokenStream {
-    let outer_name = Hygiene.gensym("outer");
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.Hygiene;
 
-    quote(2) {
+meta(2) fn cross_hygiene() -> TokenStream using [Hygiene] {
+    let outer_name = Token.ident(Hygiene.stage_unique_ident("outer"));
+
+    quote(1) {
         meta fn inner() -> TokenStream using [Hygiene] {
-            let inner_name = Hygiene.gensym("inner");
-            quote {
-                let ${lift(outer_name)} = 1;   // étape 2 externe
-                let $inner_name = 2;           // étape 1 interne
-                // ${outer_name} et $inner_name
-                // sont deux liaisons distinctes, garanti.
+            let inner_name = Token.ident(Hygiene.stage_unique_ident("inner"));
+            quote(0) {
+                let $$outer_name = 1;  // liaison distincte générée au niveau 2
+                let $inner_name = 2;   // liaison distincte générée au niveau 1
+                $$outer_name + $inner_name
             }
         }
     }
 }
 ```
 
-## Déboguer le code multi-étapes {#debugging-multi-stage-code}
+## Déboguer du code multi-niveaux {#debugging-multi-stage-code}
 
-Les bogues d’étapes sont notoirement opaques ; le compilateur vous donne
-trois outils :
+1. **Contexte `StageInfo` (`core.meta.contexts.StageInfo`)** — interrogez l’état
+   du niveau directement dans une `meta fn` et consignez-le via
+   `CompileDiag.emit_note(...)` :
+   - `StageInfo.current_stage() -> UInt32`
+   - `StageInfo.quote_target_stage() -> UInt32`
+   - `StageInfo.max_stage() -> UInt32`
+   - `StageInfo.quote_depth() -> UInt32`
+   - `StageInfo.is_valid_transition(from, to) -> Bool`
+   - `StageInfo.can_generate(target) -> Bool`
+   - `StageInfo.stage_unique_ident(base) -> Text`
+   - `StageInfo.generation_chain() -> List<StageRecord>`
+   - Limites par niveau : `stage_iteration_limit()`,
+     `stage_recursion_limit()`, `stage_memory_limit()`, `stage_timeout_ms()`.
 
-1. **`verum build --show-expansions`** affiche le source après expansion
-   de chaque quote de la compilation, en préservant l’information d’étape
-   afin que vous puissiez voir exactement où une épissure traverse une
-   frontière. *(Non implémenté — le drapeau est rejeté comme argument
-   inattendu.)*
+2. **Diagnostics de discordance de niveau** — signalent l’empan fautif ainsi
+   que le niveau courant, le niveau cible et l’indication corrective dans le
+   message de diagnostic.
 
-2. **`StageInfo.current_stage()` / `StageInfo.quote_target_stage()`**
-   renvoient l’étape courante et l’étape dans laquelle un quote englobant
-   sera épissé. Appelez-les depuis le corps d’une méta-fonction et
-   émettez le résultat avec `CompileDiag.emit_note(...)` pour vérifier où
-   vous vous trouvez. Les deux existent réellement — `StageInfo` est un
-   `context`, déclaré aux côtés de `TypeInfo`, `AstAccess`, `Hygiene` et
-   `CompileDiag`, et il porte vingt-quatre méthodes — parmi lesquelles
-   `max_stage()`, `quote_depth()`, `is_valid_transition(from, to)`,
-   `stage_unique_ident(base)`, `generation_chain()` et les quatre limites
-   d’étapes (`stage_iteration_limit`, `stage_recursion_limit`,
-   `stage_memory_limit`, `stage_timeout_ms`). Les noms plus courts
-   `current()` et `target()` ne sont pas disponibles.
+## Exemple pratique — spécialisation de noyau par niveaux {#practical-example-staged-kernel-specialisation}
 
-3. **Les diagnostics de discordance d’étapes** nomment l’étape dans
-   laquelle vous êtes, l’étape que vous avez essayé de générer, l’étape
-   attendue et une piste. L’entrée ici promettait autrefois **quatre
-   portées** — l’épissure, la liaison, l’étape de chacune et un correctif
-   suggéré. Le diagnostic porte **une** portée optionnelle ; les trois
-   numéros d’étapes et la piste figurent dans le texte de son message, et
-   non dans des portées séparées.
-
-## Exemple pratique — une spécialisation étagée {#practical-example-a-staged-specialisation}
-
-Une bibliothèque de réseaux de neurones expose un attribut
-`@specialise_for(shape)` qui produit à la compilation une version
-spécialisée par type d’une fonction de passe avant. La macro elle-même
-prend un paramètre de forme, puis produit une méta-fonction qui peut
-être spécialisée davantage lors de la compilation de l’application :
+Un générateur de niveau 2 accepte des dimensions de tenseur à la compilation et
+émet une méta-fonction de niveau 1 adaptée à cette forme, qui à son tour émet
+une fonction d’exécution de niveau 0 avec la taille de tuile calculée figée en
+dur :
 
 ```verum
-@proc_macro_attribute(specialise_for)
-pub meta(2) fn specialise_for(
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.{TypeInfo, AstAccess, Hygiene, StageInfo};
+
+public meta(2) fn make_tiled_forward(
+    kernel_name: Text,
     shape: List<Int>,
-    f: FnAst
 ) -> TokenStream
-    using [TypeInfo, AstAccess, Hygiene]
+    using [TypeInfo, AstAccess, Hygiene, StageInfo]
 {
-    quote(2) {
-        // méta-fonction d’étape 1 spécialisée pour cette forme.
-        meta fn generated_for_shape() -> TokenStream
-            using [TypeInfo, Hygiene]
+    let fn_ident = Token.ident(kernel_name);
+
+    quote(1) {
+        meta fn emit_for_shape() -> TokenStream
+            using [Hygiene]
         {
-            let tile = pick_tile_size($(stage 2){ lift(shape) });
-            quote {
-                fn specialised_forward(input: ${lift_type(shape)})
-                    -> ${lift_type(shape)}
-                {
-                    // Noyau spécifique à la forme avec tile = $tile.
-                    ${lift(expand_kernel(shape, tile))}
+            let dims: List<Int> = $(stage 2){ lift(shape) };
+            let tile: Int = if dims.is_empty() { 16 } else { dims[0] };
+            quote(0) {
+                public fn $$fn_ident(input: &Tensor) -> Tensor {
+                    tiled_forward_kernel(input, lift(tile))
                 }
             }
         }
-
-        // Invoquer immédiatement la méta-fonction générée.
-        @generated_for_shape
     }
 }
 ```
 
-Utilisation :
-
-```verum
-@specialise_for([32, 64, 64, 256])
-fn forward(input: Tensor) -> Tensor { ... }
-```
-
-À la compilation, `specialise_for` produit une méta-fonction d’étape 1
-`generated_for_shape` qui est elle-même expansée immédiatement,
-donnant une fonction d’étape 0 `specialised_forward` compilée pour la
-taille de tuile choisie. La fonction `forward` d’origine est conservée
-comme implémentation de référence pour les tests d’exactitude ; la
-variante spécialisée est celle qui s’exécute en production.
-
 ## Voir aussi {#see-also}
 
-- **[Modèle de compilation](./compilation-model)** — comment les étapes
-  s’intègrent dans le pipeline de compilation multi-passes.
-- **[Quote et hygiène](./quote-and-hygiene)** — quotation en une seule
-  étape (le cas courant).
-- **[API de flux de tokens](./token-api)** — les types que vous
-  utiliserez pour transporter des valeurs entre étapes.
-- **[Diagnostics](./error-codes)** — diagnostics de discordance d’étapes
-  et d’échec de `lift`.
+- **[Modèle de compilation](./compilation-model)** — pipeline multi-passes et
+  garanties du bac à sable.
+- **[Quote et hygiène](./quote-and-hygiene)** — quoting à un niveau et hygiène
+  par ensembles de portées.
+- **[API de flux de jetons](./token-api)** — `TokenStream`, `Token`, `MetaSpan`
+  et `StageInfo`.
+- **[Diagnostics](./error-codes)** — `M006`, `M007`, `M405`, `M406` et
+  `W1000`–`W1002`.

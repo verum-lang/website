@@ -1,331 +1,252 @@
 ---
 sidebar_position: 2
 title: Kompilierungsmodell
-description: Wie Verums Compiler Metaprogrammierung plant — Mehrpass-Architektur, Meta-Sandbox, Determinismusgarantien.
+description: Wie Verums Compiler Metaprogrammierung plant — Mehrpass-Architektur, Meta-Sandbox, Determinismus-Garantien und Ressourcenlimits.
 locale: "de"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "286138f115111709"
+canonicalSha256: "d97802a170fc0c2c"
 slug: "/de/docs/language/meta/compilation-model"
 ---
 
 # Das Kompilierungsmodell der Metaprogrammierung {#the-metaprogramming-compilation-model}
 
-Metaprogrammierung ist in Verum kein nachträglicher Zusatz; der Compiler ist
-darum herum entworfen. Diese Seite liefert die grundlegende Erklärung dafür,
-**wie** Code zur Kompilierzeit ausgeführt wird, **wann** er ausgeführt wird,
-**was** er tun darf und **warum** diese Einschränkungen existieren. Wenn Sie ein
-Makro, ein Derive oder einen Literal-Handler schreiben möchten, sollten Sie
-diese Seite vor allem anderen im Abschnitt zur Metaprogrammierung lesen.
+Metaprogrammierung ist fest in Verums Kompilierungspipeline eingebaut, statt als
+Text-Präprozessor angeflanscht zu werden. Diese Seite erklärt, **wann**
+Compile-Time-Code ausgeführt wird, **was** die Sandbox erlaubt und verbietet und
+**welche** Ressourcenlimits jede Auswertung absichern.
 
 ## Das Henne-Ei-Problem {#the-chicken-and-egg-problem}
 
-Eine naive Kompilierungspipeline sieht wie folgt aus:
+In einer naiven Single-Pass-Pipeline möchte die Namensauflösung, dass jedes
+generierte Element vor ihrer Ausführung existiert, während die Makroexpansion möchte,
+dass deklarierte Typen und dateiübergreifende Elemente vor dem Expandieren sichtbar
+sind.
 
-1. Die gesamte Quelldatei parsen.
-2. Jeden Bezeichner gegen eine vollständig befüllte Symboltabelle auflösen.
-3. Jeden Ausdruck typprüfen.
-4. Makros expandieren… Moment.
-
-Wenn die Makroexpansion zuletzt kommt, wie soll Schritt 2 einen Aufruf eines
-Makros auflösen, das noch nicht expandiert wurde? Wenn die Makroexpansion
-zuerst kommt, wie soll das Makro die Typen untersuchen, aus denen es Code
-generieren muss?
-
-Verum löst dies durch ein **Mehrpass-Kompilierungsmodell**, das die übliche
-Reihenfolge umkehrt und eine dateiübergreifende Registrierung vor jeder
-funktionsbezogenen Typprüfung durchführt. Die Reihenfolge lautet:
+Verum vermeidet diesen Konflikt durch ein **Mehrpass-Kompilierungsmodell**, das
+Deklarationen über alle Module hinweg registriert, bevor Expansion oder semantische
+Prüfung beginnen.
 
 ### Durchlauf 1 — Parsen + Registrieren {#pass-1-parse-register}
 
-Jede Datei im Cog (und seine transitiven Abhängigkeiten) wird parallel
-geparst. Jeder Worker in Durchlauf 1:
+Quelldateien im Cog werden in ASTs geparst, und die Meta-Registry-Phase
+(`crates/verum_compiler/src/phases/meta_registry_phase.rs`) durchsucht
+Top-Level-Deklarationen, bevor irgendeine Makroexpansion läuft:
 
-- Baut den AST für seine Datei auf.
-- Durchläuft die Top-Level-Deklarationen und registriert jedes `type`, `fn`,
-  `meta fn`, `context`, `protocol` und `@meta_macro` in einer
-  **Meta-Registry**, die über den vollqualifizierten Pfad indiziert ist.
-- Erfasst die Attributliste, generischen Parameter und die Signatur jedes
-  Elements — jedoch *nicht* seinen Rumpf.
-- Erfasst, welche `@-Attribut`-Aufrufe in der Datei vorkommen und welche
-  Argumente sie erhalten.
+- Registriert `meta fn`-Deklarationen, `@derive_macro("Name")`-Handler,
+  `@tagged_literal("tag")`-Handler, `@interpolation_handler("name")`-Handler und
+  `@differentiable`-Deklarationen in `MetaRegistry` und `LiteralRegistry`.
+- Erfasst `extern`-FFI-Deklarationen, damit die Meta-Sandbox Aufrufe in fremde
+  Funktionen zur Kompilierungszeit blockieren kann.
+- Prüft auf zirkuläre Abhängigkeiten zwischen Meta-Funktionen (`M005`).
 
-Am Ende von Durchlauf 1 kennt der Compiler jeden Namen, den das Programm
-definiert, jedes Makro, das er aufrufen muss, und jede Stelle, an der ein
-Aufruf erscheint — aber noch nicht, was ein Funktionsrumpf tut.
+Am Ende von Durchlauf 1 besitzt der Compiler eine dateiübergreifende Sicht auf alle
+registrierten Handler — unabhängig von Datei- oder Deklarationsreihenfolge.
 
 ### Durchlauf 2 — Makros expandieren {#pass-2-expand-macros}
 
-Die Meta-Registry aus Durchlauf 1 dient nun als Orakel für die Auflösung
-während der Expansion. Für jeden `@-Attribut`-Aufruf im Programm gilt:
+Anhand der Registries aus Durchlauf 1 expandiert die Makroexpansionsphase
+Compile-Time-Konstrukte:
 
-1. Die `meta fn` des Makros in der Registry nachschlagen.
-2. Die Argumente des Aufrufs als Token-Bäume parsen.
-3. Die Meta-Funktion in der **Meta-Sandbox** (siehe unten) mit diesen Tokens
-   als Eingabe ausführen.
-4. Einen `TokenStream` als Ausgabe empfangen.
-5. Die Ausgabe anstelle des ursprünglichen Aufrufs wieder in den AST einfügen
-   (Splicing).
-
-Die Expansion erfolgt bei Verschachtelung von unten nach oben (*bottom-up*)
-und wird bis zum Fixpunkt iteriert, wenn die Ausgabe eines Makros weitere
-Makroaufrufe enthält. Der Compiler erzwingt eine maximale Expansionstiefe, um
-unkontrollierte Rekursion zu verhindern; siehe **Kompilierungszeit-Budget**
-unten.
+1. Eingebaute Quell-Derives (`Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow`,
+   `MysqlTypedRow` sowie projektweites `Ord` und `Default`) erzeugen reguläre
+   `implement`-Blöcke.
+2. Tagged Literals werden über `LiteralRegistry` geparst und validiert.
+3. `MetaLinter` analysiert Meta-Funktionen auf unsichere Muster (`@safe`/`@unsafe`).
+4. Quote-Splices werden unter dem Hygienesystem expandiert, gefolgt von einer
+   Post-Splice-Hygieneprüfung zum Abfangen versehentlicher Namenserfassungen.
 
 ### Durchlauf 3 — Semantische Analyse {#pass-3-semantic-analysis}
 
-Erst nachdem jedes Makro expandiert ist, führt der Compiler Typinferenz,
-Verfeinerungsprüfung, CBGR-Analyse, Kontextprüfung und den Rest der
-semantischen Pipeline auf dem **vollständig expandierten AST** aus. Alles, was
-Programmierende in Fehlermeldungen sehen, und alles, was der LSP in
-Hover-Tooltips anzeigt, arbeitet auf dieser expandierten Form.
-
-### Warum diese Reihenfolge wichtig ist {#why-this-order-matters}
-
-- **Dateiübergreifende Namensauflösung funktioniert** ohne separates
-  Build-System: Ein Makro in Datei *A* kann einen Typ referenzieren, der in
-  Datei *B* definiert ist, weil Durchlauf 1 die Typen aus *B* registriert hat,
-  bevor Durchlauf 2 die Makroaufrufe in *A* expandiert hat.
-- **Die für Makros verfügbaren Typinformationen** sind präzise: `TypeInfo.fields_of<T>()`
-  innerhalb eines Derive sieht die Felder, die tatsächlich deklariert wurden,
-  nicht irgendeinen halbfertigen Platzhalter.
-- **Fehler zeigen auf die richtige Stelle**: Ein Typfehler innerhalb eines
-  generierten Funktionsrumpfs verweist auf die `quote { ... }`-Zeile, die ihn
-  erzeugt hat, nicht auf die Aufrufstelle. Die Span-Mapping-Maschinerie
-  verfolgt die Herkunft durch jeden Splice hindurch.
+Nach der Expansion laufen Typinferenz, Verfeinerungsprüfung, CBGR-Analyse,
+Kontextprüfung und Verifikation auf dem expandierten AST. Fehlermeldungen und
+LSP-Diagnosen arbeiten auf dem expandierten Code mit Quellspannen, die auf die
+Ursprungsorte zurückverweisen.
 
 ### Dateiübergreifende Auflösung in der Praxis {#cross-file-resolution-in-practice}
 
 ```verum
 // Datei: domain/user.vr
-pub type User is { id: Int, name: Text, email: Text };
+public type User is { id: Int, name: Text, email: Text };
 
 // Datei: api/endpoints.vr
-mount domain.user;
+mount domain.user.User;
 
-@derive(Serialize, Deserialize)       // Durchlauf 1 registriert @derive,
-pub type UserDto is User;             // Durchlauf 1 registriert UserDto,
-                                      // Durchlauf 2 expandiert @derive unter
-                                      // Verwendung der Felder von User (aus
-                                      // domain/user.vr) und der Deklaration
-                                      // von UserDto
+@derive(Clone, PartialEq, Hash)
+public type UserRecord is {
+    user: User,
+    active: Bool,
+};
 ```
 
-Ein Ein-Durchlauf-Compiler würde erfordern, dass die Dateien manuell geordnet
-oder Typen manuell vorwärtsdeklariert werden. Verum verlangt keines von
-beidem.
+Da Durchlauf 1 Deklarationen über alle Module hinweg registriert, bevor Durchlauf 2
+Attribute expandiert, sehen die Derives von `UserRecord` den Typ `User` ohne manuelle
+Dateireihenfolge oder Vorwärtsdeklarationen.
 
 ## Die Meta-Sandbox {#the-meta-sandbox}
 
-Eine `meta fn` läuft innerhalb des Compilers. Könnte eine Meta-Funktion
-Netzwerk-I/O ausführen, die Uhr lesen oder beliebige Subprozesse starten, wäre
-die Ausgabe des Compilers keine reine Funktion seiner Eingaben mehr — zwei
-Builds desselben Quellcodes auf zwei Maschinen könnten unterschiedliche
-Binärdateien erzeugen. Für eine Sprache, deren Cog-Distributionsmodell auf
-deterministischer Kompilierung und beweisführenden Artefakten beruht, wäre das
-inakzeptabel.
-
-Verum erzwingt für jede Meta-Funktion eine **Sandbox**. Die Sandbox wird auf
-**drei Ebenen** durchgesetzt: Parser, Interpreter und Type-Checker. Eine
-einzelne Ebene zu umgehen reicht nicht aus, um sie zu verletzen.
+Da eine `meta fn` innerhalb des Compilers läuft, würden uneingeschränkte I/O, Uhren,
+Zufallszahlen oder Subprozesse reproduzierbare Builds und inkrementelles Caching
+brechen. Verum erzwingt bei der Compile-Time-Ausführung eine **Sandbox** über
+Parsing, statisches Linting und Auswertung hinweg.
 
 ### Was die Sandbox erlaubt {#what-the-sandbox-allows}
 
-| Kategorie             | Erlaubte Operationen                                                 |
-|-----------------------|----------------------------------------------------------------------|
-| Arithmetik            | Alle Operatoren, alle numerischen Typen                              |
-| Collections           | `List`, `Map`, `Set`, `Text` — vollständige APIs                     |
-| Quoting               | `quote { ... }`, `unquote`, Manipulation von Token-Bäumen            |
-| Reflexion             | `TypeInfo`, `AstAccess`, `SourceMap`, `DepGraph`, `ProjectInfo`      |
-| Diagnosen             | `CompileDiag.emit_error`, `emit_warning`, `emit_note`, `abort`       |
-| Hygiene               | `Hygiene.gensym`, `call_site`, `def_site`                            |
-| Build-Assets          | `BuildAssets.load_text`, `load_bytes` — *auf das Projektverzeichnis beschränkt* |
-| Cache                 | `MacroState.cache_get` / `cache_put` — indiziert über Eingabe-Fingerabdruck |
-| Parallele Berechnung  | `meta async fn` für CPU-gebundene parallele Arbeit zur Kompilierzeit |
+| Kategorie | Erlaubte Operationen |
+|----------|----------------------|
+| Reine Berechnung | Gesamte Arithmetik, Logik, Kontrollfluss, Pattern-Matching |
+| Sammlungen | `List`, `Map`, `Set`, `Text` |
+| Quoting | `quote { ... }`, `QuoteBuilder`, Manipulation von `TokenStream` |
+| Reflektion | `TypeInfo`, `AstAccess`, `SourceMap`, `DepGraph`, `ProjectInfo`, `CodeSearch`, `Schema` |
+| Diagnosen | `CompileDiag.emit_error`, `emit_warning`, `emit_note`, `emit_help`, `diagnostic()` |
+| Hygiene | `Hygiene.gensym`, `call_site`, `def_site`, `mixed_site`, `invocation_id`, `stage_unique_ident` |
+| Build-Assets | `BuildAssets.load`, `load_text`, `exists`, `list_dir`, `metadata` (projektbezogen, schreibgeschützt) |
+| Caching | `MacroState.cache_get`, `cache_set`, `memo`, `depend_on_file`, `depend_on_type` |
+| Parallele Meta-Arbeit | `meta async fn` für CPU-gebundene Compile-Time-Arbeit |
 
 ### Was die Sandbox verbietet {#what-the-sandbox-forbids}
 
-| Kategorie             | Verbotene Operationen                                                |
-|-----------------------|----------------------------------------------------------------------|
-| Netzwerk-I/O          | `tcp_connect`, `http.get`, `udp_bind`, alles, was einen Socket überquert |
-| Datei-I/O (außerhalb) | Jeder Pfad außerhalb des Projektverzeichnisses oder seiner deklarierten Asset-Wurzeln |
-| Uhrzeit / Zufall      | `Clock.now`, `Random.next`, `Time.monotonic` — nicht-deterministisch |
-| Prozessstart          | `Process.spawn`, `Command.run`, FFI auf `execve`                     |
-| Veränderliche Globals | Existieren von vornherein nicht; jeder Versuch, eines zu synthetisieren, wird abgefangen |
-| Thread-Erzeugung      | Bloßes `spawn` wird abgelehnt; nur `meta async fn` ist erlaubt, und nur für CPU-gebundene parallele Arbeit |
+| Kategorie | Verbotene Operationen | Fehlercode |
+|----------|-----------------------|------------|
+| Netzwerk-I/O | Sockets, HTTP-Clients, jeglicher Netzwerkaufruf | `M306` |
+| Uneingeschränkte Datei-I/O | Jeder Dateisystem-Schreibzugriff oder jeder Lesezugriff außerhalb von `BuildAssets` / Projektwurzel (`..` oder absolute Pfade) | `M306`, `M308` |
+| Uhr und Zufälligkeit | Systemuhren, monotone Timer, RNGs | `M301` |
+| Prozessstart & FFI | Ausführung von Subprozessen und `extern`-FFI-Aufrufe | `M301` |
+| `unsafe`-Blöcke | Rohe Zeiger / `unsafe`-Konstrukte innerhalb von Meta-Code | `M307` |
+| Veränderbare globale Zustände | Geteilter veränderbarer globaler Zustand über Aufrufe hinweg | `M301` |
 
-Die Sandbox ist **keine Berechtigungsprüfung zur Laufzeit**. Verbotene
-Operationen werden *statisch abgelehnt* — sobald ein Meta-Funktionsrumpf eine
-solche referenziert, löst der Parser oder Interpreter einen `SandboxError`
-aus, der den verbotenen Aufruf benennt und auf die zulässige Alternative
-verweist.
+Verbotene Operationen werden statisch oder beim Eintritt in die Auswertung mit einer
+Sandbox-Diagnose (`M301`–`M308`) zurückgewiesen.
 
-### Determinismusgarantien {#determinism-guarantees}
+### Determinismus-Garantien {#determinism-guarantees}
 
-Aufgrund der Sandbox gelten die folgenden Garantien:
+1. **Durch Eingaben bestimmte Ausgabe.** Bei identischen Quell-Token und
+   `BuildAssets`-Eingaben erzeugt eine Meta-Funktion bei jedem Build dieselbe Ausgabe.
+2. **Cache-fähig.** `MacroState.cache_get` / `cache_set` und der inkrementelle Cache
+   des Compilers schlüsseln Ergebnisse anhand von Eingabe-Fingerabdrücken.
+3. **Reproduzierbare Builds.** Das Kompilieren desselben Cogs auf verschiedenen
+   Maschinen erzeugt identische VBC-Ausgabe und identische Beweis-Metadaten.
+4. **Sichere Cog-Verteilung.** Konsumenten können beweis-tragende Cogs verifizieren,
+   ohne dem Build-Host des Autors vertrauen zu müssen.
 
-1. **Durch die Eingabe bestimmte Ausgabe.** Eine Meta-Funktion, die mit
-   denselben Token-Baum-Eingaben und denselben `BuildAssets`-Inhalten
-   aufgerufen wird, liefert bei jedem Build und auf jeder Maschine Bit für Bit
-   dieselbe Ausgabe.
-2. **Cache-fähig.** Der inkrementelle Kompilierungscache kann die Eingaben
-   einer Meta-Funktion mit einem Fingerabdruck versehen und ihre frühere
-   Ausgabe unverändert wiederverwenden. `MacroState.cache_put` ist ein
-   *expliziter* Cache, den die `meta fn` steuert; der Compiler führt außerdem
-   einen *impliziten* Cache über den vollständigen Eingabe-Fingerabdruck.
-3. **Reproduzierbare Builds.** Zwei Builds desselben Cogs auf zwei
-   verschiedenen Maschinen (oder im Abstand von zwei Tagen auf derselben
-   Maschine) erzeugen identische VBC-Ausgaben. Beweiszertifikate, Byte-Offsets
-   und eingebettete Metadaten stimmen vollständig überein.
-4. **Sicher zu verteilen.** Da die VBC-Payload eines Cogs eine reine Funktion
-   seines Quellcodes ist, kann ein Cog-Konsument das Beweiszertifikat gegen
-   den Quellcode validieren, ohne der Build-Maschine des Autors vertrauen zu
-   müssen.
+### `BuildAssets` — projektbezogene schreibgeschützte Dateien {#buildassets-project-scoped-read-only-files}
 
-### `BuildAssets` — die eng begrenzte Datei-I/O-Ausnahme {#buildassets-the-narrow-file-i-o-exception}
-
-Lesezugriffe auf Dateien sind ein Sonderfall. Ein Build-Skript, das `VERSION`
-lädt oder ein Schema einbettet, ist ein legitimes, gängiges Muster. Der
-`BuildAssets`-Kontext stellt eine bereichsbezogene Datei-I/O-API bereit:
+Das Laden von Versionsdateien, Schemata oder statischen Vorlagen nutzt den Kontext
+`BuildAssets`:
 
 ```verum
+mount core.meta.token.TokenStream;
+mount core.meta.contexts.{BuildAssets, CompileDiag, Hygiene};
+
 meta fn embed_version() -> TokenStream
-    using [BuildAssets, CompileDiag]
+    using [BuildAssets, CompileDiag, Hygiene]
 {
     match BuildAssets.load_text("VERSION") {
         Result.Ok(v) => quote { const VERSION: Text = ${lift(v.trim())}; },
         Result.Err(e) => {
-            CompileDiag.emit_error(&f"failed to read VERSION: {e}", Span.current());
+            CompileDiag.emit_error(
+                f"failed to read VERSION: {e.message()}",
+                Hygiene.call_site(),
+            );
             TokenStream.empty()
         }
     }
 }
 ```
 
-Semantik:
+Von `BuildAssets` erzwungene Regeln:
 
-- Pfade werden immer relativ zur Manifest-Wurzel des Cogs oder zu einem im
-  Abschnitt `[assets]` von `verum.toml` explizit aufgeführten Verzeichnis
-  aufgelöst. Absolute Pfade und Pfade mit `..`-Segmenten werden abgelehnt.
-- Lesezugriffe werden im Abhängigkeitsgraphen des Builds protokolliert. Das
-  Bearbeiten eines Assets invalidiert jedes Makro, das `BuildAssets` nutzt und
-  es gelesen hat.
-- Es existiert keine Schreib-API. Meta-Funktionen können das Dateisystem nicht
+- Pfade werden relativ zur Projektwurzel oder zu konfigurierten Asset-Verzeichnissen
+  aufgelöst; absolute Pfade und `..`-Traversierung werden blockiert (`M308`).
+- Symlinks, die außerhalb der Projektwurzel auflösen, werden vor dem Lesen
+  abgewiesen.
+- Es existiert keine Schreib-API; Meta-Funktionen können das Dateisystem nicht
   verändern.
+- Asset-Lesevorgänge integrieren sich in die Abhängigkeitsverfolgung
+  (`MacroState.depend_on_file`).
 
 ## Asynchrone Meta-Funktionen {#meta-async-functions}
 
-Eine `meta async fn` ist die einzige Möglichkeit, Arbeit zur Kompilierzeit
-parallel auszuführen. Sie ist für **CPU-gebundene** Meta-Berechnungen gedacht,
-die sich zerlegen lassen — etwa fünfzig unabhängige Derives für fünfzig Typen
-oder das Parsen von fünfzig GraphQL-Schemas.
+`meta async fn` unterstützt CPU-gebundene parallele Compile-Time-Arbeit (zum Beispiel
+das gleichzeitige Verarbeiten unabhängiger Typen oder Schemata):
 
 ```verum
-meta async fn generate_all<T: TypeList>() -> TokenStream
+mount core.meta.token.TokenStream;
+mount core.meta.contexts.{TypeInfo, AstAccess};
+
+meta async fn generate_all(names: List<Text>) -> TokenStream
     using [TypeInfo, AstAccess]
 {
-    let types = T.enumerate();
-    let streams = types.iter()
-        .par_map(|t| generate_one(t).await)   // führt Meta-Arbeit parallel aus
-        .collect();
-    TokenStream.concat(streams)
+    let mut out = TokenStream.empty();
+    for name in names {
+        let part = generate_one(name).await;
+        out = out.append(part);
+    }
+    out
 }
 ```
 
-Die Sandbox-Regeln werden innerhalb von `meta async` nicht gelockert.
-Insbesondere **kann** `meta async fn` nicht verwendet werden, um I/O
-nebenläufig auszuführen — weil sie überhaupt kein I/O ausführen kann. Der
-Compiler erzwingt dies auf Typebene: Innerhalb einer Meta-Funktion liegen
-`Http`, `FileSystem`, `Database` und andere Laufzeitkontexte nicht im Scope.
+Sandbox-Regeln bleiben innerhalb von `meta async fn` strikt durchgesetzt:
+Laufzeit-I/O-Kontexte (`Http`, `FileSystem`, `Database`) sind zur Kompilierungszeit
+niemals im Gültigkeitsbereich.
 
 ## Der Meta-Linter {#the-meta-linter}
 
-Über die harte Sandbox hinaus warnt ein statischer Analysedurchlauf vor
-Mustern, die *erlaubt, aber verdächtig* sind. Beispiele:
+Über harte Sandbox-Prüfungen hinaus analysiert `MetaLinter`
+(`crates/verum_compiler/src/meta/linter/`) die Rümpfe von `meta fn` statisch auf
+Sicherheits- und Gefährdungsmuster:
 
-- Ein Derive-Makro, das ein privates Feld des Typs liest, für den es ableitet.
-  Meist ein Fehler im Derive.
-- Eine Meta-Funktion, die sich selbst rekursiv ohne Basisfall expandiert. Der
-  Compiler erzwingt ohnehin ein Tiefenlimit, der Lint fängt es jedoch früher ab.
-- Ein Attribut-Makro, dessen Ausgabe einen `@-Aufruf` enthält, der auf der
-  aktuellen Stufe nicht aufgelöst werden kann.
-- Eine `meta fn`, die trotz der Sandbox beobachtbar nicht-deterministisch ist
-  — etwa weil sie sich auf die Iterationsreihenfolge einer `Map` mit
-  untypisiertem Schlüssel verlässt.
+- **Sicherheitsmuster (Fehler):** SQL-Injection, Befehls-Injection, Pfad-Traversierung,
+  dynamische Codeausführung, unsicherer Speicherzugriff, versteckte I/O, globale
+  Mutation und Offenlegung sensibler Daten.
+- **Sicherheits- und Leistungswarnungen:** nicht maskierte String-Verkettung oder
+  Formatierung mit externen Eingaben, ungeprüfte Casts, mögliche Compile-Time-Panics
+  (`panic` / `unwrap`), unbegrenzte Rekursion oder Schleifen, Zugriff auf
+  Laufzeit-APIs, nicht-deterministische Operationen und hohe zyklomatische Komplexität.
+- **Sicherheitsannotationen:** Eine mit `@safe` annotierte `meta fn` scheitert beim
+  Linting, sobald ein unsicheres Muster erkannt wird; eine nicht annotierte Funktion mit
+  erkannten unsicheren Mustern erhält eine Warnung und wird automatisch als `@unsafe`
+  markiert.
 
-Linter-Befunde erscheinen in der Ausgabe von `verum build` sowie im LSP. Der
-aktive Satz wird unter `[meta.linter]` in `verum.toml` konfiguriert; einzelne
-Prüfungen können mit `@allow(...)`-Attributen an der Deklarationsstelle der
-Meta-Funktion stummgeschaltet werden. Die maßgebliche Liste der
-Diagnosekategorien finden Sie auf der Seite [Diagnosen](./error-codes).
+Siehe [Diagnosen](./error-codes) für den vollständigen Diagnosekatalog.
 
-## Beobachtbarkeit — `--show-expansions` {#observability-show-expansions}
+## Ressourcenlimits zur Kompilierungszeit {#compilation-time-resource-limits}
 
-:::note{title="Nicht implementiert"}
+Jeder Meta-Aufruf läuft unter expliziten Ressourcenlimits, die von `ResourceLimiter`
+(`crates/verum_compiler/src/meta/sandbox/resource_limits.rs`) durchgesetzt werden:
 
-`--show-expansions` ist kein Flag, das `verum build` oder `verum check` heute
-akzeptiert — beide antworten mit `error: unexpected argument '--show-expansions' found`.
-Der folgende Abschnitt beschreibt das vorgesehene Werkzeug.
+| Ressource | Sandbox-Standard | Restriktives Profil | Permissives Profil | Fehlercode |
+|-----------|------------------|---------------------|--------------------|------------|
+| Schleifeniterationen | `1_000_000` | `10_000` | `100_000_000` | `M304` |
+| Rekursionstiefe | `1_000` (`DEFAULT_RECURSION_LIMIT = 256` in `core.meta`) | `100` | `10_000` | `M303` |
+| Speicherallokation | `100 MB` (`DEFAULT_MEMORY_LIMIT = 64 MB` in `core.meta`) | `10 MB` | `1 GB` | `M302` |
+| Ausführungs-Timeout | `30_000 ms` (30 s) | `5_000 ms` (5 s) | `300_000 ms` (5 min) | `M305` |
 
-:::
+Eine `meta fn` kann ihre aktiven Limits zur Kompilierungszeit über `MetaRuntime`
+(`MetaRuntime.recursion_limit()`, `iteration_limit()`, `memory_limit()`,
+`timeout_ms()`) oder pro Stage über `StageInfo` (`stage_recursion_limit()`,
+`stage_iteration_limit()`, `stage_memory_limit()`, `stage_timeout_ms()`) abfragen.
 
-Code zur Kompilierzeit ist vor Laufzeit-Debuggern naturgemäß verborgen. Das
-Übergeben von `--show-expansions` an `verum build` (oder `verum check`) gibt
-den Quellcode nach der Expansion für jeden Makroaufruf im Build aus, wobei
-generierte Tokens mit einem Kommentar wie
-`/* generated by @derive(Clone) at src/user.vr:3 */` markiert sind, der auf
-den Aufruf zurückverweist.
+Wenn sich ein Makro einem Ressourcenbudget nähert, cachen Sie wiederholte
+Teilberechnungen mit `MacroState.memo` / `MacroState.cache_set`, statt auf höhere
+Limits zu setzen.
 
-Dieselbe Information steht interaktiv über den LSP bereit — fahren Sie mit
-dem Mauszeiger über einen Makroaufruf, um seine Expansion direkt im Editor zu
-sehen.
+## Beobachtbarkeit {#observability}
 
-## Kompilierungszeit-Budget {#compilation-time-budget}
-
-Metaprogrammierung hat Kosten, und diese Kosten sind sichtbar. Es gelten vier
-Grenzen:
-
-- **Zeitlimit** — ein einzelner Aufruf einer Meta-Funktion erhält
-  standardmäßig ein Budget von 10 Sekunden.
-- **Speicherlimit** — der Heap einer einzelnen Meta-Funktion ist standardmäßig
-  auf 256 MB begrenzt.
-- **Tiefenlimit** — die Rekursion von Meta-Funktionen ist standardmäßig auf
-  eine Tiefe von 256 Aufrufen begrenzt.
-- **Determinismusprüfung** — falls der Cache für inkrementelle Kompilierung
-  jemals meldet, dass zwei Aufrufe mit identischen Fingerabdrücken
-  unterschiedliche Ausgaben erzeugt haben, bricht der Build ab, statt das
-  Ergebnis zu cachen. Dies ist ein Sicherheitsnetz; ein Treffer deutet auf
-  einen Compiler-Fehler hin.
-
-Jedes Limit lässt sich pro Funktion über ein Meta-Attribut anpassen, das auf
-die Meta-Funktion selbst angewendet wird:
-
-```verum
-@meta[recursion_limit = 1000]
-meta fn deep_walker(node: AstNode) -> TokenStream { ... }
-
-@meta[timeout = 60_000]        // 60 Sekunden
-@meta[memory   = 1024]         // 1 GB
-meta fn heavy_codegen(schema: Text) -> TokenStream { ... }
-```
-
-Diese Grenzen in der Produktion anzuheben ist selten die richtige Antwort;
-meist bedeutet es, dass das Makro Zwischenergebnisse über
-`MacroState.cache_*` zwischenspeichern oder in mehrere kleinere Aufrufe
-aufgeteilt werden sollte. Wird ein Limit erreicht, benennt die Diagnose die
-betroffene Meta-Funktion, ihr konfiguriertes Budget und die Stelle, an der das
-Budget erschöpft war.
+Über `CompileDiag` ausgegebene Compile-Time-Diagnosen erscheinen direkt in
+`verum build`, `verum check` und dem LSP, und `MetaBench` stellt Compile-Time-Timer
+und Speicherzähler innerhalb von Meta-Code bereit. Ein eigenes CLI-Flag zum Ausgeben
+des expandierten Quellcodes (wie `--show-expansions`) ist in `verum build` oder
+`verum check` derzeit nicht implementiert.
 
 ## Siehe auch {#see-also}
 
-- **[Makroarten](./macro-kinds)** — Derive, Attribut, funktionsartig,
-  deklarativ — die vier Oberflächenformen und wann welche zu verwenden ist.
-- **[Quote und Hygiene](./quote-and-hygiene)** — wie `quote { ... }`
-  Token-Bäume konstruiert und wie das Hygienemodell unbeabsichtigte Erfassung
-  verhindert.
-- **[Staging](./staging)** — N-stufige Quotes, `lift`, stufenübergreifende
+- **[Makroarten](./macro-kinds)** — Derive-, Attribut-, funktionsähnliche und
+  deklarative Formen.
+- **[Quote und Hygiene](./quote-and-hygiene)** — `quote { ... }`, `QuoteBuilder` und
+  Sets-of-Scopes-Hygiene.
+- **[Staging](./staging)** — N-stufiges Quoting, `lift` und stufenübergreifende
   Referenzen.
-- **[Token-Stream-API](./token-api)** — die Typen `TokenStream`, `Ident`,
-  `Literal` und `Span`, die Meta-Funktionen manipulieren.
-- **[Fehlercodes](./error-codes)** — jeder M4xx-, M5xx- und ML6xx-Code, den
-  das Meta-Subsystem ausgibt.
+- **[Token-Stream-API](./token-api)** — `TokenStream`, `Token`, `Literal` und
+  `MetaSpan`.
+- **[Diagnosen](./error-codes)** — jeder vom Meta-Subsystem ausgegebene Code
+  (`M0xx`–`M6xx`, `E0410`, `E0441`–`E0446` und `W04xx`).

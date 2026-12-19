@@ -1,40 +1,40 @@
 ---
 sidebar_position: 4
-title: プロジェクト構造
-description: Verum プロジェクトの構造 — ファイル、モジュール、可視性、およびワークスペースについて解説します。
+title: "プロジェクト構造"
+description: "Verum プロジェクトの構造 — ファイル、モジュール、可視性、ワークスペース。"
 locale: "ja"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "1d8e98cf1df28025"
+canonicalSha256: "a90802f4ae694339"
 slug: "/ja/docs/getting-started/project-structure"
 ---
 
 # プロジェクト構造 {#project-structure}
 
-Verum のプロジェクトは **cog** と呼ばれます。このページでは、ディレクトリレイアウト、マニフェスト、モジュールシステム、およびそれらの連携方法について説明します。
+Verum のプロジェクトは **cog** と呼ばれます。このページでは、ディレクトリ構成、マニフェスト、モジュールシステム、そしてそれらがどのように連携して動作するかを解説します。
 
 ## cog の構造 {#anatomy-of-a-cog}
 
-`verum new my-project --profile application` を実行した後の構成は次のようになります。
+`verum new my-project --profile application` を実行すると、次の構成が生成されます。
 
 ```
 my-project/
-├── verum.toml            # パッケージマニフェスト（Verum.toml も受け付けます）
-├── README.md             # スキャフォールドで生成
-├── .gitignore            # スキャフォールドで生成
+├── verum.toml            # パッケージマニフェスト（Verum.toml も可）
+├── README.md             # 自動生成された README
+├── .gitignore            # 自動生成された .gitignore
 ├── src/
-│   └── main.vr           # エントリーポイント
+│   └── main.vr           # エントリポイント
 ├── tests/
 │   └── main_test.vr      # 結合テスト
-├── benches/              # criterion スタイルのベンチマーク
+├── benches/              # 組み込みベンチマーク（verum bench）
 └── examples/             # 実行可能なサンプル
 ```
 
-プロジェクトが大きくなるにつれて、`src/` を `.vr` ファイルと `mod.vr` ディレクトリによるモジュールへと整理していきます。
+プロジェクトの規模が大きくなるにつれて、`src/` をモジュール（`.vr` ファイルおよび `mod.vr` ディレクトリ）へと整理します。
 
 ```
 my-project/src/
 ├── main.vr
-├── lib.vr                # 任意のライブラリルート
+├── lib.vr                # 省略可能なライブラリルート
 ├── config.vr             # モジュール: my_project.config
 ├── handlers/             # ディレクトリモジュール: my_project.handlers
 │   ├── mod.vr            #   モジュールのルート
@@ -43,22 +43,22 @@ my-project/src/
 └── protocols.vr          # モジュール: my_project.protocols
 ```
 
-ビルドシステムによって自動的に認識されるプロジェクトレベルの任意サブツリーは次のとおりです。
+ビルドシステムによって認識される、省略可能なプロジェクト直下のサブツリーは次のとおりです。
 
 | ディレクトリ | 目的 |
-|---|---|
+|--------------|------|
 | `tests/` | 結合テスト — 1 ファイルにつき 1 バイナリ |
-| `benches/` | Criterion スタイルのベンチマーク |
-| `examples/` | `verum run --example <name>` で実行可能なサンプル |
-| `proofs/` | エクスポートされた `.verum-cert` バンドル（`@verify(certified)` によって生成） |
-| `target/` | ビルド成果物（gitignore 対象）。`debug/`、`release/`、およびコンテンツアドレス化された SMT 結果キャッシュである `target/smt-cache/` を含みます。 |
-| `verum.lock` | 依存関係ロックファイル |
+| `benches/` | `verum bench` で実行できる組み込み統計ベンチマーク |
+| `examples/` | `verum run examples/<name>.vr` で実行できるサンプルプログラム |
+| `proofs/` | エクスポートされた `.verum-cert` バンドル（`@verify(certified)` で生成） |
+| `target/` | ビルド成果物（gitignore 対象）。`debug/`、`release/` に加え、`target/smt-cache/`（内容アドレス指定の SMT 結果キャッシュ）を含む。 |
+| `verum.lock` | 依存関係ロックファイル（先頭大文字の `Verum.lock` も認識されます） |
 
-必須となるのは `verum.toml`、`src/`、および `src/` 内の `main.vr` または `lib.vr` のいずれか、の 3 つだけです。
+必須となるのは、`verum.toml`、`src/`、および `src/` 内の `main.vr` または `lib.vr` のいずれか 1 つだけです。
 
 ## `verum.toml` — マニフェスト {#verum-toml-the-manifest}
 
-マニフェストは cog の識別情報と依存関係を記述します。正規のファイル名は `verum.toml`（小文字 — `verum new` が生成するもの）です。コンパイラは後方互換性のために従来の `Verum.toml` 表記も受け付けますが、新規プロジェクトでは小文字を使用してください。
+マニフェストには cog の識別情報と依存関係を記述します。CLI は最初に `Verum.toml` を探索し、見つからない場合は `verum.toml`（現在の `verum new` が生成するファイル名）にフォールバックします。1 つのプロジェクトにつきマニフェストは 1 つだけ配置してください。
 
 ```toml
 [cog]
@@ -91,7 +91,7 @@ tls          = []
 metrics      = ["dep:optional-dep"]
 
 [verify]
-default_strategy       = "formal"   # runtime | static | formal | proof | fast | thorough | reliable | certified | synthesize
+default_strategy       = "formal"   # runtime | static | fast | complexity_typed | formal | proof | thorough | reliable | certified | coherent_static | coherent_runtime | coherent | synthesize
 solver_timeout_ms      = 10000
 enable_telemetry       = true
 persist_stats          = true
@@ -99,7 +99,7 @@ fail_on_divergence     = true
 profile_slow_functions = true
 
 [build]
-target       = ""              # "" = ホスト
+target       = ""              # "" = ホスト環境
 opt_level    = 0               # 0..3
 incremental  = false
 lto          = false
@@ -132,35 +132,35 @@ instance_search        = true
 coherence_check_depth  = 16
 ```
 
-これは `verum new --profile application` 後の代表的な `verum.toml` を、読みやすさのために抜粋したものです。完全なスキーマには、`[codegen]`、`[meta]`、`[protocols]`、`[context]`、`[safety]`、`[test]`、`[debug]`、`[lsp]`、`[registry]`、および `[verify.modules]` といった追加セクションも含まれます。
+これは `verum new --profile application` で生成される代表的な `verum.toml` を、読みやすさのために抜粋したものです。完全なスキーマには、`[codegen]`、`[meta]`、`[protocols]`、`[context]`、`[safety]`、`[test]`、`[debug]`、`[lsp]`、`[registry]`、および `[verify.modules]` の各セクションも含まれます。
 
-`default_strategy` には 9 つの `verify_strategy` 名すべて（`runtime`、`static`、`formal`、`proof`、`fast`、`thorough`、`reliable`、`certified`、`synthesize`）を指定できます。それぞれの動作については[段階的検証](/ja/docs/verification/gradual-verification)を参照してください。
+`default_strategy` とプロファイルの `verification` フィールドでは、13 種類すべての検証戦略（`runtime`、`static`、`fast`、`complexity_typed`、`formal`、`proof`、`thorough`、`reliable`、`certified`、`coherent_static`、`coherent_runtime`、`coherent`、`synthesize`）に加えて、監査で追跡されるエスケープハッチ `assume` と、マニフェスト専用のセンチネル値 `none` を指定できます。各戦略の動作については、[段階的検証](/ja/docs/verification/gradual-verification)を参照してください。
 
-完全なスキーマおよび設定可能なすべてのフィールドについては、[reference/verum-toml](/ja/docs/reference/verum-toml) を参照してください。
+完全なスキーマと設定可能なすべてのフィールドについては、[reference/verum-toml](/ja/docs/reference/verum-toml) を参照してください。
 
 ### プロファイル {#profiles}
 
-`[cog].profile` はプロジェクトのデフォルトの検証設定およびビルド設定を選択します。
+`[language].profile` は、プロジェクトのデフォルトの言語機能と検証設定を選択します。
 
-| プロファイル | デフォルト戦略 | ビルド最適化 | 主な用途 |
-|---|---|---|---|
-| `application` | `static` | `balanced` | サービス、CLI。 |
-| `systems` | `formal` | `aggressive` | システムコード（OS、ネットワーク）。 |
-| `research` | `thorough` | `balanced` | 証明中心の研究開発。 |
+| プロファイル | `unsafe` ブロック | デフォルト検証（`dev` / `release`） | 主な用途 |
+|--------------|-------------------|-------------------------------------|----------|
+| `application`（デフォルト） | 禁止 | `runtime` / `runtime` | サービス、CLI、Web API（デフォルトで安全）。 |
+| `systems` | 許可 | `runtime` / `runtime` | アロケータ、ドライバ、FFI、OS および低レイヤーコード。 |
+| `research` | 許可 | `formal` / `certified` | 依存型、形式証明、SMT を多用する処理。 |
 
-個別の設定は `[verify]` / `[build]` セクションで上書きできます。
+個別の設定は、`[verify]`、`[safety]`、`[build]`、または `[profile.*]` で上書きできます。
 
 ## モジュールシステム {#the-module-system}
 
 ### モジュールファイル {#module-files}
 
-マニフェスト内の cog 名が、各モジュールパスの先頭部分を決定します。`my-project` という名前の cog では、コンパイラは `src/main.vr` を `my_project.main`、`src/model.vr` を `my_project.model` として登録します。チェックアウトディレクトリの名前を変更しても両方のパスは変わりません。ネストされたファイルは、ディレクトリごとにセグメントが 1 つ追加されます。たとえば、`src/handlers/mod.vr` は `my_project.handlers` を所有します。
+マニフェスト内の cog 名が、各モジュールパスの先頭部分を決定します。`my-project` という名前の cog の場合、コンパイラは `src/main.vr` を `my_project.main`、`src/model.vr` を `my_project.model` として登録します。チェックアウトディレクトリ名を変更しても、両方のパスは変わりません。ネストされたファイルにはディレクトリごとにセグメントが追加されます。たとえば、`src/handlers/mod.vr` は `my_project.handlers` に対応します。
 
-ネストされた cog には独自のソースツリーがあります。プロジェクトをビルドまたは実行するとき、コンパイラは解決されたエントリーファイルから開始し、独自の `verum.toml` または `Verum.toml` を持つディレクトリに到達すると兄弟モジュールの収集を停止します。そのため、親 cog に関数や `main` を混入させることなく、2 つ目のプロジェクトを内部に配置できます。
+ネストされた cog は独自のソースツリーを持ちます。プロジェクトをビルドまたは実行するとき、コンパイラは解決されたエントリファイルから開始し、独自の `verum.toml` または `Verum.toml` を持つディレクトリに到達すると兄弟モジュールの収集を停止します。そのため、親 cog に関数や `main` を混入させることなく、別プロジェクトを内部に配置できます。
 
 ### モジュールのマウント {#mounting-modules}
 
-空のディレクトリに次のマニフェストを用意して始めます。
+空のディレクトリに次のマニフェストを用意するところから始めましょう。
 
 ```toml
 [cog]
@@ -168,7 +168,7 @@ name = "my-project"
 version = "0.1.0"
 ```
 
-`src/model.vr` で、この cog 内の他のモジュールに対して計測値の値へのアクセスを許可します。
+`src/model.vr` で、この cog 内の他モジュールに対して読み取り値へのアクセスを許可します。
 
 ```verum
 module my_project.model;
@@ -182,7 +182,7 @@ public fn read() -> Result<Reading, Text> {
 }
 ```
 
-`src/main.vr` で、その関数をマウントします。`reading` の型は戻り値シグネチャから導かれるため、呼び出し側は `Reading` を個別にマウントしなくてもフィールドを使用できます。
+`src/main.vr` で関数をマウントします。`reading` の型は戻り値シグネチャから定まるため、呼び出し側は `Reading` を別途マウントしなくてもフィールドを利用できます。
 
 ```verum
 module my_project.main;
@@ -194,44 +194,45 @@ fn main() {
 }
 ```
 
-マニフェストを含むディレクトリから `verum check` を実行し、次に `verum run --tier interpret` を実行します。プログラムは `42` を出力します。フィールド宣言から `public(cog)` を削除して再度チェックしてください。`value` が `my_project.model` に対してプライベートになったため、コンパイラはフィールドアクセスの箇所で `E202` を報告します。
+マニフェストのあるディレクトリで `verum check` を実行し、続いて `verum run --tier interpret` を実行します。プログラムは `42` を出力します。フィールド宣言から `public(cog)` を削除して再度チェックすると、`value` が `my_project.model` に対してプライベートになったため、コンパイラはフィールドアクセス箇所で `E202` を報告します。
 
 ### パス {#paths}
 
 | ルート | 意味 |
-|------|---------|
+|--------|------|
 | `cog` | 現在の cog のルートモジュール |
 | `self` | 現在のモジュール |
 | `super` | 親モジュール |
 
-:::note{title="現在 `crate` も構文解析されます"}
-`crate` は字句解析上 `cog` と同じトークンになるため、`crate.types.User` や `public(crate)` も受け付けられます。ただし、正規の名称は `cog` です。ユニットの正式名称であり、診断メッセージに出力され、文法でも規定されているため、`cog` と記述してください。
+:::note{title="`crate` も現在はパースされます"}
+`crate` は `cog` と同じトークンとして字句解析されるため、`crate.types.User` や `public(crate)` も受理されます。ただし、`cog` が正規の名前です。コンパイル単位の名称であり、診断メッセージに出力され、文法でも規定されています。コードでは `cog` を記述してください。
 :::
 
 ### 可視性 {#visibility}
 
-可視性は各宣言に属します。`public` と `pub` は等価であり、修飾子のない宣言はプライベートになります。
+可視性は各宣言に付与します。`public` が正規のキーワードです（同義語として `pub` も受理されます）。修飾子のない宣言はプライベートになります。
 
-モジュールアクセスチェッカーは、要素が到達した際に次のルールを適用します。
+モジュールアクセスチェッカーは、要素がチェッカーに到達した際、次のルールを適用します。
 
 | 修飾子 | アクセス可能な範囲 |
-|----------|-----------------|
-| `pub` | 任意のモジュール。 |
-| `pub(cog)` または `pub(crate)` | 同じ cog 内のモジュール。 |
-| `pub(super)` | 直接の親モジュールのみ。 |
-| `pub(in net)` | 指定されたモジュールとそのサブツリー。 |
-| `private` または修飾子なし | 定義しているモジュールのみ。 |
-| `internal` または `protected` | 現在のチェッカーでは定義しているモジュールのみ。 |
+|--------|--------------------|
+| `public` | すべてのモジュール。 |
+| `public(cog)` | 同じ cog 内のモジュール。 |
+| `public(super)` | 直接の親モジュールのみ。 |
+| `public(in net)` | 指定されたモジュールとそのサブツリー。 |
+| `private` または修飾子なし | 定義元モジュールのみ。 |
+| `internal` または `protected` | 現在のチェッカーでは定義元モジュールのみ。 |
 
-`internal` は `pub(cog)` とは異なります。また、このチェックにおいて `protected` は実装型やサブモジュールへのアクセスを許可しません。ソースのエクスポート抽出ではスコープをチェックする前に制限付き宣言を拒否する場合があり、プロジェクトの読み込みや修飾アクセスにも制限があります。インポート境界を確立する目的で修飾子に依存する前に、[モジュール → 可視性](/ja/docs/language/modules#visibility)を参照してください。
+`internal` は `public(cog)` とは異なります。`protected` は、このチェックを通じて実装型やサブモジュールへのアクセスを許可するものではありません。ソースエクスポート抽出では、スコープを確認する前に制限された宣言を拒否する場合があり、プロジェクトの読み込みや修飾付きアクセスにも制約があります。修飾子を使ってインポート境界を設ける前に、[モジュール → 可視性](/ja/docs/language/modules#visibility) を確認してください。
 
-## エントリーポイント {#entry-points}
+## エントリポイント {#entry-points}
 
-ソースファイルを `verum run --tier interpret` に渡すと、インタプリタはそのファイルのモジュール内で `main` を探します。兄弟モジュールはエントリーポイントを引き継ぐことなく、プログラムに宣言を提供できます。`main` を持たない通常のモジュールに対してはこのコマンドはエラーを報告します。実行可能スクリプトでは引き続きトップレベル文を使用できます。
+`verum run --tier interpret` にソースファイルを渡すと、インタプリタはそのファイルのモジュール内にある `main` を探します。兄弟モジュールはエントリポイントとして割り込むことなく、プログラムに対して宣言を提供できます。`main` を持たない通常のモジュールに対して実行すると、コマンドはエラーを報告します。実行可能なスクリプトでは引き続きトップレベル文を使用できます。
 
-- **アプリケーション**（`profile = "application"`）: `src/main.vr` を実行ファイルへコンパイルします。エントリーポイントは `fn main()` であり、`async` にすることもできます。
-- **ライブラリ**（`profile = "systems"` または `"research"`）: `src/lib.vr` を配布可能な cog へコンパイルします。
-- **両方**: 1 つのプロジェクトに両方のファイルを含めることができます — `verum build` は両方の成果物を生成します。
+- **バイナリ**（`verum new my-app`、デフォルトは `--template binary`）: `src/main.vr` を実行可能ファイルへコンパイルします。エントリポイントは `fn main()` で、`async` にすることもできます。
+- **ライブラリ**（`verum new my-lib --lib` または `--template library`）: `src/lib.vr` を再利用可能な cog としてコンパイルします。
+- **両方**: 1 つの cog に `src/main.vr` と `src/lib.vr` の両方を含めることができます。
+- **言語プロファイル**（`[language].profile`: `application`、`systems`、または `research`）は、バイナリ／ライブラリのレイアウトとは直交しています。
 
 最小限の `main.vr`:
 
@@ -244,14 +245,14 @@ fn main() {
 最小限の `lib.vr`:
 
 ```verum
-pub type UserId is (Int) { self > 0 };
+public type UserId is (Int) { self > 0 };
 
-pub fn create_user(name: Text) -> User { ... }
+public fn create_user(name: Text) -> User { ... }
 ```
 
 ## テスト {#tests}
 
-テストは `tests/` に配置します。以下の 3 つのスタイルがあり、すべて自動的に検出されます。
+テストは `tests/` に配置します。次の 3 つのスタイルがあり、すべて自動的に検出されます。
 
 ```verum
 // tests/arith.vr
@@ -262,7 +263,7 @@ fn addition_commutes() {
     assert(1 + 2 == 2 + 1);
 }
 
-// プロパティベーステスト — ハーネスが 100 個のランダムな (Int, Int) ペアを選び、
+// プロパティベーステスト — ハーネスがランダムな (Int, Int) の組を 100 件選び、
 // 失敗時は最小の反例へシュリンクします。
 @property
 fn sort_is_idempotent(xs: List<Int>) {
@@ -279,39 +280,41 @@ fn add(a: Int, b: Int, expected: Int) {
 }
 ```
 
-各ファイルは独立したトップレベルプログラムとしてコンパイルされ、プロジェクトの依存関係を共有しつつ個別に実行されます。`fn main()` を持ち属性のないファイルは、1 つのファイル全体テストとして扱われます（終了コード 0 が成功を意味します）。
+各ファイルは独立したトップレベルプログラムとしてコンパイルされ、プロジェクトの依存関係を共有しつつ個別に実行されます。属性を持たず `fn main()` を含むファイルは、ファイル全体で 1 つのテストとして扱われます（終了コード 0 で成功）。
 
-完全なガイドについては **[ツール → テスト](/ja/docs/tooling/testing)** を、また `@property` ハーネスの詳細については **[ツール → プロパティテスト](/ja/docs/tooling/property-testing)** を参照してください。
+詳細なガイドについては **[ツール → テスト](/ja/docs/tooling/testing)**、また `@property` ハーネスの詳しい解説については **[ツール → プロパティテスト](/ja/docs/tooling/property-testing)** を参照してください。
 
-テストの実行方法:
+テストを実行するには次のようにします。
 
 ```bash
 verum test
-verum test --filter "addition"             # 名前で絞り込み
-verum test --tier integration              # integration/ のみ実行
-verum test --tier aot                      # スイートを Tier 1 で実行
+verum test --filter "addition"             # 名前による部分一致フィルタ
+verum test --interp                        # Tier 0 インタプリタ（--tier interpret）
+verum test --aot                           # Tier 1 ネイティブ AOT（--tier aot、デフォルト）
 ```
 
 ## ベンチマーク {#benchmarks}
 
-ベンチマークは `benches/` に配置します。
+Verum には、ウォームアップ予算、適応的サンプリング、外れ値レポート、ベースライン保存機能を備えた組み込みの統計ベンチマークハーネス（`verum bench`）が用意されています。ベンチマークは `benches/` に配置します。
 
 ```verum
 @bench
 fn sort_1000_random() using [Benchmark] {
-    // コンテキストは `Benchmark`、そこから渡されるのが `Bencher` です。
+    // コンテキストは `Benchmark` であり、そこから取得するのが `Bencher` です。
     let xs = random_ints(1000);
     let mut b = Benchmark.new("sort_1000_random");
     b.iter(|| xs.clone().sort());
 }
 ```
 
-実行方法:
+実行コマンドは次のとおりです。
 
 ```bash
 verum bench
 verum bench --filter "sort"
-verum bench --baseline baseline
+verum bench --save-baseline main
+verum bench --baseline main
+verum bench --interp                       # Tier 0 インプロセス実行（--tier interpret）
 ```
 
 ## サンプル {#examples}
@@ -320,8 +323,8 @@ verum bench --baseline baseline
 
 ```
 examples/
-├── quickstart.vr       # verum run --example quickstart
-└── http_server.vr      # verum run --example http_server
+├── quickstart.vr       # verum run examples/quickstart.vr
+└── http_server.vr      # verum run examples/http_server.vr
 ```
 
 各サンプルは完全な Verum プログラム（独自の `fn main` を持つ）です。
@@ -333,7 +336,7 @@ examples/
 ```
 my-workspace/
 ├── verum.toml                 # ワークスペースルート
-├── Verum.lock                 # 共有ロックファイル
+├── verum.lock                 # 共有ロックファイル（Verum.lock も認識）
 ├── target/                    # 共有ビルドターゲット
 ├── core/
 │   ├── verum.toml
@@ -353,14 +356,9 @@ my-workspace/
 [workspace]
 members = ["core", "api", "cli", "tools/*"]
 exclude = ["experiments/*"]
-
-[workspace.dependencies]
-# 共有する依存関係バージョン
-serde = "1.4"
-http  = "0.8"
 ```
 
-個別のメンバーマニフェストはこれらを継承できます。
+各メンバーのマニフェストは、ローカルの兄弟 cog を `path` で参照し、外部バージョンを明示的に宣言します。
 
 ```toml
 # api/verum.toml
@@ -368,19 +366,22 @@ http  = "0.8"
 name    = "api"
 version = "0.1.0"
 
+[language]
+profile = "application"
+
 [dependencies]
 core  = { path = "../core" }
-serde = { workspace = true }       # ワークスペースから継承
-http  = { workspace = true }
+serde = "1.4"
+http  = "0.8"
 ```
 
-ワークスペースのビルドセマンティクスについては [tooling/build-system](/ja/docs/tooling/build-system) を、公開については [tooling/cog-packages](/ja/docs/tooling/cog-packages) を参照してください。
+ワークスペースのビルドセマンティクスについては [tooling/build-system](/ja/docs/tooling/build-system)、公開方法については [tooling/cog-packages](/ja/docs/tooling/cog-packages) を参照してください。
 
-## コンパイル時処理 — ビルドスクリプトはありません {#compile-time-work-there-is-no-build-script}
+## コンパイル時の処理 — ビルドスクリプトは存在しません {#compile-time-work-there-is-no-build-script}
 
-Verum には **`build.vr` が存在せず**、通常ビルドスクリプトが行う 2 つの作業は代わりに通常のソースコード内で処理されます。これは Cargo との意図的な違いです。ビルドスクリプトは第 2 の規約言語で書かれた第 2 のプログラムであり、その出力を型チェッカーが把握できないためです。以下の 2 つの代替手段はいずれも、cog の残りの部分をチェックするのと同じコンパイラによって検証されます。
+Verum には **`build.vr` が存在せず**、従来ビルドスクリプトが担ってきた 2 つの役割は、通常のソースコード内で処理されます。これは Cargo との意図的な違いです。ビルドスクリプトは、型チェッカーから見えない出力を生成する、独自の規約体系を持った別プログラムになってしまうためです。以下の 2 つの代替手段は、どちらも cog の残りの部分と同じコンパイラによって検査されます。
 
-**ネイティブライブラリのリンク**は宣言的に行います。`@ffi` でライブラリを指定し、`extern` でシンボルを宣言すると、モジュールが実際に使用する内容からリンカ行が導出されます。
+**ネイティブライブラリのリンク**は宣言的です — `@ffi` がライブラリ名を指定し、`extern` がそのシンボルを宣言し、リンカへの引数はそのモジュールが実際に使用するものから導出されます。
 
 ```verum
 @ffi("sqlite3")
@@ -389,7 +390,7 @@ extern {
 }
 ```
 
-**コンパイル時のアセット読み込み**は `meta` 関数です。これは読み取り専用の `BuildAssets` コンテキスト（`load`、`load_text`、`exists`、`list_dir`、`metadata`、`project_root`、`asset_dirs`）を使用してコンパイル中に実行され、`CompileDiag` を通じて報告されるため、アセットが見つからない場合は標準エラー出力への単なるメッセージではなく、ソース位置（span）付きのコンパイルエラーになります。
+**コンパイル時のアセット読み込み**は `meta` 関数で行います。これはコンパイル中に `BuildAssets` コンテキストを使用して実行されます。`BuildAssets` は読み取り専用であり、`load`、`load_text`、`exists`、`list_dir`、`metadata`、`project_root`、`asset_dirs` を提供し、`CompileDiag` を通じて報告を行います。そのため、アセットが見つからない場合は stderr へのメッセージではなく、ソース上の位置（span）付きのコンパイルエラーになります。
 
 ```verum
 mount core.meta.contexts.{BuildAssets, CompileDiag};
@@ -406,11 +407,11 @@ meta fn schema_text() -> Text using [BuildAssets, CompileDiag] {
 }
 ```
 
-`BuildAssets` は書き込みができず、プロジェクト境界の外側を読み取ることもできません（`..` を含むパスは拒否されます）。コードを生成する必要がある `meta` 関数は `TokenStream` を返します。[meta/overview](/ja/docs/language/meta/overview) を参照してください。
+`BuildAssets` は書き込みができず、プロジェクト境界の外を読み取ることもできません。`..` を含むパスは拒否されます。コードを生成する必要がある `meta` 関数は `TokenStream` を返します — [meta/overview](/ja/docs/language/meta/overview) を参照してください。
 
 ## `target/` ディレクトリ {#the-target-directory}
 
-`target/` にはすべてのビルド成果物が格納されます。レイアウトは次のとおりです。
+`target/` にはすべてのビルド成果物が格納されます。構成は次のとおりです。
 
 ```
 target/
@@ -423,37 +424,39 @@ target/
 └── expand/             # `verum expand` の出力（マクロ展開結果）
 ```
 
-`target/` は安全に削除でき、ゼロから再生成されます。`proof-cache/` には後続の検証を高速化するキャッシュ済み SMT 結果が保持されているため、残しておく価値があります。
+`target/` は削除しても安全であり、最初から再生成されます。`proof-cache/` には後続の検証を高速化するキャッシュ済み SMT 結果が保持されるため、残しておく価値があります。
 
-## 除外パターン {#ignore-patterns}
+## 無視パターン {#ignore-patterns}
 
 最小限の `.gitignore`:
 
 ```
 target/
-Verum.lock              # アプリケーション: コミットする | ライブラリ: コミットしない
+verum.lock              # アプリケーション: コミットする  |  ライブラリ: コミットしない
 ```
 
-アプリケーションでは `Verum.lock` をコミットし（再現可能なビルドのため）、ライブラリでは除外してください（呼び出し側が独自の依存関係バージョンを選択するため）。
+ビルドの再現性を保つため、アプリケーションでは `verum.lock`（または `Verum.lock`）をコミットしてください。ライブラリでは利用側が独自の依存関係バージョンを解決できるよう、コミットから除外してください。CLI は最初に `Verum.lock` を探索し、見つからない場合は `verum.lock` にフォールバックします。
 
-## 最小構成の verum.toml {#verum-toml-minimum}
+## 最小限の verum.toml {#verum-toml-minimum}
 
-絶対的な最小構成は次の 4 行です。
+最小構成のプロジェクトマニフェストでは、cog の識別情報と言語プロファイルを宣言します。
 
 ```toml
 [cog]
 name = "hello"
 version = "0.1.0"
-edition = "2026"
+
+[language]
+profile = "application"
 ```
 
-`src/main.vr` がまだない場合は、`verum new hello` で両方を生成できます。
+`src/main.vr` がまだない場合は、`verum new hello` を実行すると両方が生成されます。
 
 ## 次のステップ {#next}
 
-- **[Hello, World](/ja/docs/getting-started/hello-world)** — 動作するプログラムを構築します。
-- **[言語ツアー](/ja/docs/getting-started/tour)** — 10 分で言語機能の全体像をつかみます。
-- **[tooling/build-system](/ja/docs/tooling/build-system)** — `verum build` の仕組み、プロファイル、ターゲット。
-- **[tooling/cog-packages](/ja/docs/tooling/cog-packages)** — cog の公開と利用。
-- **[reference/verum-toml](/ja/docs/reference/verum-toml)** — すべてのマニフェストフィールド。
-- **[language/modules](/ja/docs/language/modules)** — モジュールと可視性の詳細。
+- **[Hello, World](/ja/docs/getting-started/hello-world)** — 動作するプログラムをビルドします。
+- **[言語ツアー](/ja/docs/getting-started/tour)** — 10 分で言語機能の全体像を把握します。
+- **[tooling/build-system](/ja/docs/tooling/build-system)** — `verum build` の仕組み、プロファイル、ターゲットについて解説します。
+- **[tooling/cog-packages](/ja/docs/tooling/cog-packages)** — cog の公開と利用方法について解説します。
+- **[reference/verum-toml](/ja/docs/reference/verum-toml)** — マニフェストの全フィールドを解説します。
+- **[language/modules](/ja/docs/language/modules)** — モジュールと可視性の全体像を解説します。

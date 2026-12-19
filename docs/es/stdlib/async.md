@@ -1,12 +1,12 @@
 ---
 sidebar_position: 1
 title: async
-description: Futuros, tareas, canales, flujos, temporizadores, nursery, select y ejecución paralela.
+description: Futuros, tareas, canales, flujos, temporizadores, nursery, select y utilidades paralelas.
 status: partial
-status_detail: "La cobertura de conformidad varía según la API y el backend. Algunos programas asíncronos se compilan y ejecutan de forma nativa, pero esto no establece paridad para cada ejecutor, plazo límite, cancelación o ruta de limpieza. La secuencia de LocalExecutor que prescribe esta página entra en pánico en cuanto tiene una tarea que impulsar, y block_on también falla; usar spawn y esperar el handle funciona — véase la sección de LocalExecutor."
+status_detail: "La cobertura de conformidad varía según la API y el backend. Algunos programas asíncronos compilan y se ejecutan de forma nativa, pero esto no establece paridad para cada ejecutor, plazo límite, cancelación o ruta de limpieza. La secuencia de LocalExecutor que prescribe esta página entra en pánico en cuanto tiene una tarea que impulsar, y block_on también falla; usar spawn y esperar el manejador con .await funciona — véase la sección LocalExecutor."
 locale: "es"
 canonicalId: "stdlib/async"
-canonicalSha256: "46951bc403ce7c5f"
+canonicalSha256: "6f54f18e4518f78f"
 slug: "/es/docs/stdlib/async"
 ---
 
@@ -14,63 +14,63 @@ slug: "/es/docs/stdlib/async"
 
 **Comprobaciones de backend:** las comprobaciones HTTP del intérprete cubren
 respuestas binarias, plazos límite de cabeceras, cancelación antes de leer y un
-plazo límite global a lo largo de cabeceras que llegan lentamente. La misma ruta HTTP
-completa aún no se ha validado de forma nativa. Las comprobaciones nativas cubren el éxito
-de manejadores ansiosos (eager), errores tipados y pánicos capturados; no establecen
-la corrección general de la cancelación ni de la limpieza de recursos. Véanse
+plazo límite global para cabeceras que llegan lentamente. La misma ruta HTTP
+completa aún no se ha validado de forma nativa. Las comprobaciones nativas cubren el
+éxito de manejadores ansiosos, errores tipados y pánicos capturados; no establecen
+la corrección general de la cancelación ni de la liberación de recursos. Véanse
 [evaluación asíncrona ansiosa](/es/docs/language/async-concurrency#async-functions)
 y [tiempo de vida de guardas](/es/docs/language/async-concurrency#mutex-rwlock).
 
-Kit completo de herramientas asíncronas: protocolo `Future`, ejecutores, canales,
+Conjunto completo de herramientas asíncronas: protocolo `Future`, ejecutores, canales,
 flujos asíncronos, temporizadores, concurrencia estructurada (`nursery`), carreras (`select`),
-disyuntores (circuit breakers), políticas de reintento y utilidades paralelas.
+disyuntores, políticas de reintento y funciones auxiliares paralelas.
 
 ## Estado de los módulos {#module-status}
 
-Cada módulo `core.async.*` lleva un estado de conformidad explícito para que
-sepa en qué puede confiar hoy frente a lo que aún está en curso.
-El estado es la tabla de verdad sobre la superficie de API del módulo tal como
+Cada módulo `core.async.*` lleva un estado explícito de conformidad para que
+sepas en qué puedes confiar hoy frente a lo que aún está en curso.
+El estado es la tabla de verdad sobre la superficie de la API del módulo tal como
 la ejercita `core-tests/async/<module>/` tanto bajo `verum test
---interp` (intérprete VBC (Verum Bytecode) de Nivel 0) como bajo `verum test --aot` (LLVM
-AOT de Nivel 1, `--test-threads 1`).
+--interp` (intérprete VBC de Nivel 0) como bajo `verum test --aot` (LLVM AOT
+de Nivel 1, `--test-threads 1`).
 
 | Estado | Significado |
 |---|---|
-| **complete** | Todo lo que requiere **stable**, más el umbral de cobertura que el inventario de conformidad establece para su marca máxima: leyes algebraicas fijadas por pruebas de propiedades, integración cruzada con la biblioteca estándar verificada y los hallazgos de auditoría del módulo aterrizados o encauzados. La completitud también exige comprobaciones de extremo a extremo tanto en el intérprete como en el backend AOT nativo; **stable** por sí solo no implica esto. |
-| **stable** | La suite cubierta pasa bajo el intérprete. La cobertura nativa debe declararse por separado; este estado no establece paridad entre backends. Véase la [convención compartida de estados](./status-convention.md#status-keywords). |
-| **partial** | Solo un subconjunto de la API tiene cobertura medida. Consulte las limitaciones específicas del backend antes de usarlo; una prueba que pasa o que no está ignorada por sí sola no garantiza seguridad en producción. |
-| **regression-only** | El módulo está bloqueado por defectos previos en la biblioteca estándar o en el lenguaje. Las pruebas de la API pública aún no pasan — solo existen regresiones marcadas con `@ignore` para fijar las formas de los errores. Evítese en producción hasta que sea promovido. |
-| **undocumented** | La documentación de esta referencia es autoritativa, pero el módulo aún no se ha pasado por la suite de conformidad `core-tests/`. La página actual es una instantánea del código fuente lo más fiel posible; puede divergir del comportamiento en tiempo de ejecución. |
-| **unverified** | La suite de conformidad no se ha ejecutado contra este módulo, por lo que nada en esta fila es una medición. Distinto de **undocumented**: el módulo SÍ está conectado a `core-tests/`, pero no se ha registrado ningún resultado desde la comprobación de actividad que comenzó a exigirlo. |
+| **complete** | Todo lo que requiere **stable**, más el listón de cobertura que el inventario de conformidad fija para su máxima calificación: leyes algebraicas fijadas por pruebas de propiedades, integración cruzada con la biblioteca estándar verificada, y hallazgos de auditoría del módulo resueltos o encauzados. La completitud también exige comprobaciones de extremo a extremo tanto en el intérprete como en el backend AOT nativo; **stable** por sí solo no implica esto. |
+| **stable** | La suite cubierta pasa bajo el intérprete. La cobertura nativa debe indicarse por separado; este estado no establece paridad entre backends. Véase la [convención de estado compartida](./status-convention.md#status-keywords). |
+| **partial** | Solo un subconjunto de la API tiene cobertura medida. Consulta las limitaciones específicas del backend antes de usarlo; una prueba que pasa o que no está ignorada por sí sola no es garantía de seguridad en producción. |
+| **regression-only** | El módulo está bloqueado por defectos previos de la biblioteca estándar o del nivel de lenguaje. Las pruebas de la API pública aún no pasan — solo existen regresiones marcadas con `@ignore` para fijar las formas de los errores. Evitar en producción hasta su promoción. |
+| **undocumented** | La documentación de esta referencia es autoritativa, pero el módulo aún no se ha pasado por la suite de conformidad `core-tests/`. La página actual es una instantánea orientativa del código fuente; puede divergir del comportamiento en tiempo de ejecución. |
+| **unverified** | La suite de conformidad no se ha ejecutado contra este módulo, por lo que nada en esta fila constituye una medición. A diferencia de **undocumented**: el módulo SÍ está enrutado hacia `core-tests/`, pero no se ha registrado ningún resultado desde la comprobación de actividad que empezó a exigirlo. |
 
 | Módulo | Estado | Suite de conformidad |
 |---|---|---|
-| `poll.vr`          | **partial** | [core-tests/async/poll](https://github.com/verum-lang/verum/tree/main/core-tests/async/poll) — 42 pruebas unitarias + 21 de propiedades + 14 de integración + 7 regresiones de respaldo (79 funcionando, 0 fijadas) |
-| `waker.vr` | **partial** | `Waker.will_wake` compara la dirección de datos y las dos retrollamadas de despertar. Un clon se compara igual a su origen. Dos valores `noop_waker()` construidos de forma independiente pueden compararse como distintos en el intérprete. [Pruebas de identidad de Waker](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/async/cancellation/address_backed_waker.vr) |
-| `future.vr`        | **partial**  | [core-tests/async/future](https://github.com/verum-lang/verum/tree/main/core-tests/async/future) — construcción, variantes de `SelectResult` e interoperabilidad con `Maybe`. Los futuros autoimpulsados pueden devolver un valor propio o una referencia mantenida para el llamador. `join` y `select` genéricos tienen restricciones adicionales de propiedad. |
-| `backoff.vr`       | **partial**  | [core-tests/async/backoff](https://github.com/verum-lang/verum/tree/main/core-tests/async/backoff) — 14 funcionando (variante `BackoffStrategy` + cobertura de `match`) + 7 regresiones fijadas (`Backoff.<ctor>` bloqueado por una brecha previa de intrínseco CSPRNG compartida con `reservoir`) |
-| `task.vr`          | **partial**  | [core-tests/async/task](https://github.com/verum-lang/verum/tree/main/core-tests/async/task) — las identidades de tarea y el álgebra de errores de unión tienen cobertura focalizada; la ejecución completa en el planificador sigue limitada por la integración del entorno de ejecución. |
-| `diagnostics.vr`   | **partial**  | [core-tests/async/diagnostics](https://github.com/verum-lang/verum/tree/main/core-tests/async/diagnostics) — 15 funcionando (ciclo de vida de 6 variantes `TaskLifecycleState` + partición + clasificación de estado terminal + histograma de `List`). Módulo de tipos de datos puros — sin dependencia del entorno de ejecución. |
-| `cancellation.vr` | **partial** | Un observador pendiente puede reemplazar su `waker` o darse de baja al ser descartado. Cancelar despierta a los observadores registrados y publica el motivo antes de invocar las retrollamadas. [Pruebas de observadores de cancelación](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/async/cancellation/observer_lifecycle.vr) |
-| `channel.vr`       | **partial**  | [core-tests/async/channel](https://github.com/verum-lang/verum/tree/main/core-tests/async/channel) — 12 funcionando (álgebra de variantes `TrySendError` + `TryRecvError` + recuperación de carga útil + clasificación de señal de reintento). |
-| `broadcast.vr`     | **partial**  | [core-tests/async/broadcast](https://github.com/verum-lang/verum/tree/main/core-tests/async/broadcast) — 18 funcionando (`BroadcastRecvError` + `TryRecvResult<T>` de 4 variantes + `LagPolicy` de 3 variantes + interoperabilidad con `Maybe`). |
-| `select.vr`        | **partial**  | [core-tests/async/select](https://github.com/verum-lang/verum/tree/main/core-tests/async/select) — 12 funcionando (`Either<A,B>` + `SelectError` + contabilidad del resultado de carrera). |
-| `nursery.vr`       | **partial**  | [core-tests/async/nursery](https://github.com/verum-lang/verum/tree/main/core-tests/async/nursery) — 8 funcionando (`NurseryErrorBehavior` de 3 políticas + ordenamiento de prioridad/severidad). |
-| `spawn_config.vr`  | **partial**  | [core-tests/async/spawn_config](https://github.com/verum-lang/verum/tree/main/core-tests/async/spawn_config) — 21 funcionando (`RestartPolicy` + `IsolationLevel` + ordenamiento de 4 rangos `Priority` + clasificación de reinicio). |
-| `spawn_with.vr`    | **partial**  | [core-tests/async/spawn_with](https://github.com/verum-lang/verum/tree/main/core-tests/async/spawn_with) — 10 funcionando (ciclo de vida del disyuntor de 3 variantes `CircuitState` Closed → Open → HalfOpen → Closed + clasificación de intento permitido). |
-| `executor.vr`      | **partial** (superficie de configuración) | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — toda la superficie de configuración está ejercitada y en verde bajo el intérprete: construcción de `RuntimeBuilder`, sus setters y cadenas completas de constructor, los preajustes de `AsyncRuntimeConfig` (`default` / `cpu_bound` / `io_bound`) y su superficie de setters, contenedores masivos de constructores y las leyes algebraicas que obedecen los preajustes. Un viaje de ida y vuelta en vivo de `block_on(future)` espera por la compilación anticipada (AOT). |
-| `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — suites unitarias, de propiedades, de integración y de regresión todas en verde bajo el intérprete. El comportamiento fijado incluye las leyes de `size_hint` en los límites empty / once / repeat, persistencia de agotamiento en el bucle de sondeo, terminación dirigida por generador mediante `stream_from_fn`, vaciado de una `List` mediante un controlador de sondeo manual y clonación de un tipo de elemento genérico. La cobertura de adaptadores encadenados (`map` / `filter` / `take` uno sobre otro) está diferida tras el despacho mediante bloques `implement` con restricciones. |
-| `generator.vr`     | unverified   | — ligado al entorno de ejecución; diferido a la espera del banco de pruebas del ejecutor |
-| `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — la superficie de construcción para `Sleep`, `SleepUntil` y `Delay`, la partición inmediato-frente-a-primer-tick de `TimerInterval`, viajes de ida y vuelta de las máquinas de estado de `debounce` y `throttle`, rechazo de un instante no monótono, reinicio-y-adquisición en intervalos representativos e igualdad de `TimeoutError`. Las regresiones fijadas cubren el desvío de ruta de `Duration.from_millis` descrito bajo Limitaciones conocidas. |
-| `parallel.vr` | **partial** (intérprete) | Los asistentes de colecciones procesan los elementos en orden. El intérprete admite capturas por propiedad y rechaza capturas mutables de pila en un visitante. [Pruebas de colecciones](https://github.com/verum-lang/verum/tree/main/core-tests/async/parallel) |
-| `panic_fence.vr` | **partial** (intérprete) | Envuelve un futuro explícito con `panic_safe(future)`. Un sondeo pendiente puede reintentarse. Un sondeo listo devuelve `Result.Ok(value)` y un pánico durante el sondeo interno devuelve `Result.Err(info)` con su mensaje y ubicación opcional. Ambos resultados completan la barrera. Volver a sondearla entra en pánico. La barrera mantiene su futuro interno hasta que la barrera es descartada, de modo que un valor listo puede tomarlo prestado. [Prueba del ciclo de vida de la barrera de pánico](https://github.com/verum-lang/verum/blob/main/vcs/specs/core/async/panic_fence_lifecycle.vr) |
-| `semaphore.vr` | **permit lifecycle** (intérprete) | La adquisición en cola, cancelación, devolución de permiso y cierre se ejercitan contra la biblioteca estándar. [Prueba del ciclo de vida del semáforo](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/tests/semaphore_waiters.rs) |
-| `async_iterator.vr`| **complete** (superficie de protocolo) | [core-tests/async/async_iterator](https://github.com/verum-lang/verum/tree/main/core-tests/async/async_iterator) — 4 unitarias + 3 de propiedades + 2 de integración + 1 regresión en VERDE bajo el intérprete. Fija: ambos protocolos (`AsyncIterator`, `IntoAsyncIterator`) se montan limpiamente sin pánico al cargar el archivo; las funciones genéricas acotadas por protocolo compilan (`A: AsyncIterator`, `B: IntoAsyncIterator + Clone`); la implementación general de autoconversión `IntoAsyncIterator` compila mediante cuerpo `@inline-identity`; la proyección de tipo asociado `B.IntoAsyncIter` se resuelve en la frontera de la función; la firma de ida y vuelta `List<A: AsyncIterator>` compila. La implementación general Stream→AsyncIterator se difiere tras trabajo previo de reducción de proyecciones en el resolvedor de protocolos (cada tipo con forma de `Stream` lleva su propia implementación directa de `AsyncIterator` en su módulo propietario hasta que aterrice el resolvedor). |
-| `intrinsics.vr`    | **partial**  | Las [pruebas de sondeo](https://github.com/verum-lang/verum/tree/main/core-tests/async/intrinsics) cubren cargas útiles listas, un futuro pendiente y notificación de despertar proporcionada por el llamador. Las operaciones de `spawn` y `sleep` requieren un ejecutor configurado. |
+| `poll.vr`          | **partial** | [core-tests/async/poll](https://github.com/verum-lang/verum/tree/main/core-tests/async/poll) — suites unitarias, de propiedades, de integración y de regresión como barrera cubren el álgebra de dos estados. |
+| `waker.vr` | **partial** | [core-tests/async/waker](https://github.com/verum-lang/verum/tree/main/core-tests/async/waker) — `Waker.will_wake` compara la dirección de datos y los dos callbacks de despertar. Un clon resulta igual a su origen. Dos valores `noop_waker()` construidos independientemente pueden compararse como distintos en el intérprete. [Pruebas de identidad de Waker](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/async/cancellation/address_backed_waker.vr) |
+| `future.vr`        | **partial**  | [core-tests/async/future](https://github.com/verum-lang/verum/tree/main/core-tests/async/future) — construcción, variantes de `SelectResult` e interoperabilidad con `Maybe`. Los futuros autoimpulsados pueden devolver un valor en propiedad o una referencia retenida para el llamador. `join` y `select` genéricos tienen restricciones de propiedad adicionales. |
+| `backoff.vr`       | **partial**  | [core-tests/async/backoff](https://github.com/verum-lang/verum/tree/main/core-tests/async/backoff) — las variantes de `BackoffStrategy` y la cobertura de `match` pasan; los constructores de `Backoff` siguen bloqueados por una carencia previa del intrínseco CSPRNG compartida con `reservoir`. |
+| `task.vr`          | **partial**  | [core-tests/async/task](https://github.com/verum-lang/verum/tree/main/core-tests/async/task) — las identidades de tarea y el álgebra de errores de `join` tienen cobertura focalizada; la ejecución completa del planificador sigue limitada por la integración del entorno de ejecución. |
+| `diagnostics.vr`   | **partial**  | [core-tests/async/diagnostics](https://github.com/verum-lang/verum/tree/main/core-tests/async/diagnostics) — variantes del ciclo de vida de `TaskLifecycleState`, partición, clasificación de estados terminales e histogramas `List`. Módulo puramente de tipos de datos — sin dependencia del entorno de ejecución. |
+| `cancellation.vr` | **partial** | [core-tests/async/cancellation](https://github.com/verum-lang/verum/tree/main/core-tests/async/cancellation) — un observador pendiente puede reemplazar su waker o darse de baja al ser descartado. Cancelar despierta a los observadores registrados y publica el motivo antes de invocar los callbacks. [Pruebas de observadores de cancelación](https://github.com/verum-lang/verum/blob/main/vcs/specs/L2-standard/async/cancellation/observer_lifecycle.vr) |
+| `channel.vr`       | **partial** | [core-tests/async/channel](https://github.com/verum-lang/verum/tree/main/core-tests/async/channel) — álgebra de variantes de `TrySendError` y `TryRecvError`, recuperación de la carga útil y clasificación de señales de reintento. |
+| `broadcast.vr`     | **partial** | [core-tests/async/broadcast](https://github.com/verum-lang/verum/tree/main/core-tests/async/broadcast) — `BroadcastRecvError`, `TryRecvResult<T>`, `LagPolicy` e interoperabilidad con `Maybe`. |
+| `select.vr`        | **partial** | [core-tests/async/select](https://github.com/verum-lang/verum/tree/main/core-tests/async/select) — `Either<A,B>`, `SelectError` y contabilidad de resultados de carrera. |
+| `nursery.vr`       | **partial** | [core-tests/async/nursery](https://github.com/verum-lang/verum/tree/main/core-tests/async/nursery) — políticas de `NurseryErrorBehavior` y ordenación por prioridad/severidad. |
+| `spawn_config.vr`  | **partial** | [core-tests/async/spawn_config](https://github.com/verum-lang/verum/tree/main/core-tests/async/spawn_config) — `RestartPolicy`, `IsolationLevel`, ordenación de `Priority` y clasificación de reinicios. |
+| `spawn_with.vr`    | **partial** | [core-tests/async/spawn_with](https://github.com/verum-lang/verum/tree/main/core-tests/async/spawn_with) — ciclo de vida del disyuntor `CircuitState` (`Closed` → `Open` → `HalfOpen` → `Closed`) y clasificación de intentos. |
+| `executor.vr`      | **partial** (superficie de configuración) | [core-tests/async/executor](https://github.com/verum-lang/verum/tree/main/core-tests/async/executor) — toda la superficie de configuración se ejercita y pasa en el intérprete: construcción de `RuntimeBuilder`, sus setters y cadenas completas del constructor, los preajustes de `AsyncRuntimeConfig` (`default` / `cpu_bound` / `io_bound`) y su superficie de setters, contenedores masivos de constructores y las leyes algebraicas que obedecen los preajustes. Un recorrido completo en vivo de `block_on(future)` espera por la compilación anticipada (AOT). |
+| `stream.vr`        | **partial**  | [core-tests/async/stream](https://github.com/verum-lang/verum/tree/main/core-tests/async/stream) — suites unitarias, de propiedades, de integración y de regresión todas en verde bajo el intérprete. El comportamiento fijado incluye las leyes de `size_hint` en los límites empty / once / repeat, la persistencia del agotamiento en el bucle de sondeo (`poll`), la terminación dirigida por generador mediante `stream_from_fn`, el vaciado de una `List` mediante un controlador de sondeo manual y la clonación de un tipo de elemento genérico. La cobertura de adaptadores encadenados (`map` / `filter` / `take` unos sobre otros) queda aplazada tras el despacho a través de bloques `implement` con restricciones. |
+| `generator.vr`     | unverified   | — ligado al entorno de ejecución; aplazado a la espera del banco de pruebas del ejecutor |
+| `timer.vr`         | **partial**  | [core-tests/async/timer](https://github.com/verum-lang/verum/tree/main/core-tests/async/timer) — la superficie de construcción de `Sleep`, `SleepUntil` y `Delay`, la partición entre inmediato y primer pulso de `TimerInterval`, recorridos completos de las máquinas de estados de `debounce` y `throttle`, rechazo de un instante no monótono, reinicio y posterior adquisición en intervalos representativos e igualdad de `TimeoutError`. Los anclajes de regresión cubren el desvío erróneo de `Duration.from_millis` descrito en las limitaciones conocidas. |
+| `parallel.vr` | **partial** (intérprete) | Los auxiliares de colecciones procesan los elementos en orden. El intérprete admite capturas en propiedad y rechaza capturas mutables en pila dentro de un visitante. [Pruebas de colecciones](https://github.com/verum-lang/verum/tree/main/core-tests/async/parallel) |
+| `panic_fence.vr` | **partial** (intérprete) | [core-tests/async/panic_fence](https://github.com/verum-lang/verum/tree/main/core-tests/async/panic_fence) — envuelve un futuro explícito con `panic_safe(future)`. Un sondeo pendiente puede reintentarse. Un sondeo listo devuelve `Result.Ok(value)` y un pánico durante el sondeo interno devuelve `Result.Err(info)` con su mensaje y ubicación opcional. Ambos resultados completan la barrera. Volver a sondearla provoca un pánico. La barrera conserva su futuro interno hasta que se descarta la barrera, de modo que un valor listo puede tomarlo prestado. [Prueba de ciclo de vida de la barrera de pánico](https://github.com/verum-lang/verum/blob/main/vcs/specs/core/async/panic_fence_lifecycle.vr) |
+| `semaphore.vr` | **permit lifecycle** (intérprete) | La adquisición en cola, cancelación, devolución de permisos y cierre se ejercitan contra la biblioteca estándar. [Prueba de ciclo de vida de semáforos](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/tests/semaphore_waiters.rs) |
+| `async_iterator.vr`| **complete** (superficie de protocolo) | [core-tests/async/async_iterator](https://github.com/verum-lang/verum/tree/main/core-tests/async/async_iterator) — suites unitarias, de propiedades, de integración y de regresión pasan bajo el intérprete. Cubre la importación de `AsyncIterator` e `IntoAsyncIterator`, genéricos acotados por protocolo (`A: AsyncIterator`, `B: IntoAsyncIterator + Clone`), la implementación general de autoconversión de `IntoAsyncIterator`, la proyección de tipo asociado `B.IntoAsyncIter` en fronteras de función y firmas de ida y vuelta con `List<A: AsyncIterator>`. Una implementación general de `Stream`→`AsyncIterator` sigue aplazada; cada tipo con forma de `Stream` lleva su propia implementación directa de `AsyncIterator` en su módulo propietario. |
+| `intrinsics.vr`    | **partial**  | [Las pruebas de sondeo](https://github.com/verum-lang/verum/tree/main/core-tests/async/intrinsics) cubren cargas útiles listas, un futuro pendiente y notificaciones de despertar suministradas por el llamador. Las operaciones de lanzamiento y suspensión requieren un ejecutor configurado. |
 
 ### Cobertura de backends {#backend-coverage}
 
-Un programa asíncrono ansioso básico se compila a un ejecutable nativo:
+Un programa asíncrono ansioso básico compila a un ejecutable nativo:
 
 ```verum
 async fn work() -> Int { 21 }
@@ -82,51 +82,51 @@ async fn main() {
 ```
 
 `verum build` produce un binario nativo cuya salida registrada es `async=42`.
-Este control establece la ejecución asíncrona ansiosa básica, no la corrección completa
-del ejecutor ni de la limpieza de recursos.
+Este control establece la ejecución asíncrona ansiosa básica, no la corrección
+completa del ejecutor ni de la liberación de recursos.
 
-Un permiso de semáforo adquirido consume una ranura. Tanto la liberación explícita como la salida
-del ámbito devuelven esa ranura una sola vez. Los en espera adquieren por orden de cola. Si un
-esperador notificado se descarta antes de tomar el permiso, se despierta al siguiente esperador vivo.
-Cerrar el semáforo despierta a los adquirentes pendientes con `SemaphoreError.Closed`.
+Un permiso de semáforo adquirido consume una ranura. Tanto la liberación explícita
+como la salida del alcance devuelven esa ranura una vez. Quienes esperan adquieren en
+orden de cola. Si un participante en espera notificado se descarta antes de tomar el
+permiso, se despierta al siguiente en espera activo. Cerrar el semáforo despierta a los
+adquirentes pendientes con `SemaphoreError.Closed`.
 
 ## `Poll<T>` — el álgebra de dos estados {#poll-the-two-state-algebra}
 
-> **Estado: complete.**
-> Conformidad completa de la API pública bajo Nivel 0 (intérprete) y Nivel 2
-> (LLVM AOT, `--test-threads 1`). 42 pruebas unitarias + 21 de propiedades + 14
-> de integración + 7 regresiones de respaldo; cada ley algebraica
-> con forma de `Functor` (identidad, composición, `Pending` como elemento
-> absorbente), el viaje de ida y vuelta del isomorfismo con `Maybe` y los protocolos
-> `Eq` / `Clone` / `Default` están fijados exhaustivamente sobre un dominio representativo
-> de carga útil `Int`. Suite de conformidad:
+> **Estado: partial.**
+> Cubierto por suites unitarias, de propiedades, de integración y de regresión como
+> barrera bajo el intérprete (`--interp`) y AOT (`--aot --test-threads 1`).
+> Cubre las leyes de forma `Functor` (identidad, composición, `Pending` como
+> elemento absorbente), el recorrido completo del isomorfismo con `Maybe` y los
+> protocolos `Eq` / `Clone` / `Default` sobre un dominio representativo de carga útil `Int`.
+> Suite de conformidad:
 > [core-tests/async/poll](https://github.com/verum-lang/verum/tree/main/core-tests/async/poll).
 
-El álgebra fundacional de estado de sondeo. Toda superficie asíncrona en la biblioteca estándar
+El álgebra fundamental de estado de sondeo. Toda superficie asíncrona en la biblioteca estándar
 (`Future.poll`, `Stream.poll_next`, `AsyncIterator.poll_next`, comprobaciones de
 cancelación, …) devuelve `Poll<T>` como su señal de finalización en la ruta crítica.
 
 ```verum
 public type Poll<T> is
-    | Ready(T)      // cálculo completado con valor
+    | Ready(T)      // cálculo completado con un valor
     | Pending;      // aún no completado — el llamador debe volver a sondear
 ```
 
 ### Predicados {#predicates}
 
 ```verum
-p.is_ready() -> Bool         // O(1), en línea (inlined)
+p.is_ready() -> Bool         // O(1), en línea
 p.is_pending() -> Bool       // O(1), en línea; is_ready ⊕ is_pending = true ∀ p
 ```
 
-### Aplicación funtorial (`map`) {#functorial-map}
+### Mapeo funtorial {#functorial-map}
 
 ```verum
 p.map<U, F: fn(T) -> U>(self, f: F) -> Poll<U>
 ```
 
 `Pending` es el elemento absorbente: `Pending.map(f) == Pending` para cualquier
-`f`; la clausura nunca se invoca. `Ready(t).map(f)` materializa
+`f`; el cierre nunca se invoca. `Ready(t).map(f)` materializa
 `Ready(f(t))`.
 
 ```verum
@@ -145,7 +145,7 @@ p.ready(self)             -> Maybe<T>           // Pending → None
 
 `p.ready()` es el puente canónico hacia `Maybe<T>`: `Ready(t) ↔ Some(t)`
 y `Pending ↔ None`. La dirección inversa es la implementación `From<Maybe<T>>`
-de abajo; ambas juntas forman un isomorfismo estructural entre
+que aparece a continuación; ambas juntas forman un isomorfismo estructural entre
 `Poll<T>` y `Maybe<T>` en la superficie observable.
 
 ### Conversiones {#conversions}
@@ -154,18 +154,18 @@ de abajo; ambas juntas forman un isomorfismo estructural entre
 From<Maybe<T>> for Poll<T>           // Some(t) -> Ready(t), None -> Pending
 ```
 
-> **Implementación general eliminada.** Una implementación general anterior `From<T> for Poll<T>`
-> fue eliminada: bajo cualquier sustitución `T = Maybe<U>` se
-> superponía con `From<Maybe<T>>` y el selector de coherencia de implementaciones
-> enrutaba silenciosamente `Poll.from(non_maybe_value)` por la rama `Maybe` —
-> colapsando el resultado a `Poll.Pending` independientemente de la entrada. Escriba
+> **Implementación general eliminada.** Una implementación general anterior
+> `From<T> for Poll<T>` fue eliminada: bajo cualquier sustitución `T = Maybe<U>`
+> se solapaba con `From<Maybe<T>>` y el selector de coherencia de implementaciones
+> enrutaba silenciosamente `Poll.from(non_maybe_value)` a través de la rama Maybe —
+> colapsando el resultado a `Poll.Pending` independientemente de la entrada. Escribe
 > `Poll.Ready(value)` directamente; es la forma explícita e inequívoca
 > y produce código idéntico byte a byte.
 
-### `Poll<Result<T, E>>` — composición de resultado asíncrono {#poll-async-result-composition}
+### `Poll<Result<T, E>>` — composición de resultados asíncronos {#poll-async-result-composition}
 
-`map_ok` / `map_err` viven sobre la forma `Poll<Result<T, E>>` para que las funciones
-asíncronas cuyo `Output` es `Result<T, E>` se compongan sin
+`map_ok` / `map_err` residen en la forma `Poll<Result<T, E>>` para que las funciones
+asíncronas cuyo `Output` sea `Result<T, E>` se compongan sin
 desestructuración intermedia.
 
 ```verum
@@ -178,7 +178,7 @@ p.map_err<U, F>(self, f: F) -> Poll<Result<T, U>>     // F: fn(E) -> U
 
 `Pending` sigue siendo el elemento absorbente en ambas ramas:
 `Pending.map_ok(f) == Pending` y `Pending.map_err(f) == Pending`.
-`Ready(Err(e)).map_ok(f) == Ready(Err(e))` (sin reenvolver); simétrico
+`Ready(Err(e)).map_ok(f) == Ready(Err(e))` (sin reempaquetar); simétrico
 para `map_err`.
 
 ```verum
@@ -202,17 +202,17 @@ Todas fijadas por `core-tests/async/poll/property_test.vr`:
 
 | Ley | Enunciado |
 |---|---|
-| **Identidad de funtor** | `p.map(\|x\| x) == p` |
-| **Composición de funtor** | `p.map(g).map(f) == p.map(\|x\| f(g(x)))` |
+| **Identidad del funtor** | `p.map(\|x\| x) == p` |
+| **Composición del funtor** | `p.map(g).map(f) == p.map(\|x\| f(g(x)))` |
 | **Pending absorbe map** | `Pending.map(f) == Pending` |
 | **Ida y vuelta con Maybe** | `Poll.from(p.ready()) == p` |
 | **Preservación de rama Result** | `Ready(Err(e)).map_ok(f) == Ready(Err(e))`; simétrico para `map_err` |
 | **Eq reflexiva / simétrica / transitiva** | leyes estándar de igualdad sobre el portador de dos variantes |
 | **Invarianza de Default** | `Poll.default() = Pending` para todo tipo de carga útil |
 
-### Concordancia de patrones {#pattern-matching}
+### Coincidencia de patrones {#pattern-matching}
 
-`Poll<T>` es exhaustivo en dos ramas; anídelo con `Maybe` o `Result` para
+`Poll<T>` es exhaustivo en dos ramas; anídalo con `Maybe` o `Result` para
 los patrones compuestos habituales:
 
 ```verum
@@ -248,54 +248,54 @@ type FutureExt is protocol extends Future {
 };
 ```
 
-`FutureExt.map` llama a su retrollamada una vez, cuando el futuro de entrada produce `Ready`.
-Por ejemplo, suponga que `reading` produce `Pending` dos veces y luego `Ready(41)`.
+`FutureExt.map` llama a su callback una vez, cuando el futuro de entrada produce `Ready`.
+Por ejemplo, supón que `reading` produce `Pending` dos veces y luego `Ready(41)`.
 Si `adjust` suma `32` a un entero, `reading.map(adjust).await` devuelve `73`.
 
-`FutureExt.block()` consume el futuro y lo sondea con un despertador sin operación (`noop_waker`). Tras
-`Pending` cede el hilo actual y vuelve a sondear. Úselo para futuros que
-progresan en sondeos sucesivos. Use el entorno de ejecución asíncrono para futuros que necesitan
-un evento de E/S, un temporizador o un canal para despertarlos.
+`FutureExt.block()` consume el futuro y lo sondea con un waker sin efecto (no-op). Tras
+`Pending` cede el hilo actual y vuelve a sondear. Úsalo para futuros que
+avanzan en sondeos sucesivos. Usa el entorno de ejecución asíncrono para futuros que necesiten
+un evento de E/S, un temporizador o un canal que los despierte.
 
-Un futuro puede devolver una referencia proporcionada por su llamador. Por ejemplo, un futuro
+Un futuro puede devolver una referencia suministrada por su llamador. Por ejemplo, un futuro
 que guarda `source: &Int` puede devolver `Pending` mientras actualiza un campo `Bool`,
 y luego devolver `Poll.Ready(self.source)`. El llamador debe mantener vivo el entero
 original mientras usa el resultado. Una referencia a un campo propio del futuro consumido
 o al contexto temporal de sondeo no puede escapar de `block()`.
 
-Cuando un futuro concreto devuelve una referencia proporcionada por su llamador, `.await`
+Cuando un futuro concreto devuelve una referencia suministrada por su llamador, `.await`
 preserva el tiempo de vida de esa referencia a través de `Pending` y `Ready`. Si
-`poll` devuelve `&self.value`, mantenga el futuro en una vinculación local. Use la
+`poll` devuelve `&self.value`, conserva el futuro en un enlace local. Usa la
 referencia antes de volver a sondear o modificar el futuro.
 
-En el intérprete, esperar un futuro temporal lo descarta una vez cuando el sondeo
+En el intérprete, esperar con `.await` un futuro temporal lo descarta una vez cuando el sondeo
 devuelve `Ready` o lanza una excepción. El llamador recibe el valor lanzado original.
-Esperar un futuro con nombre lo mantiene vivo hasta que su propietario lo descarta.
+Esperar con `.await` un futuro con nombre lo mantiene vivo hasta que su propietario lo descarta.
 
-Esperar un parámetro de tipo `F: Future` llama a su método `poll` seleccionado.
+Esperar con `.await` un parámetro de tipo `F: Future` llama a su método `poll` seleccionado.
 Una función asíncrona genérica puede reenviar el futuro y devolver `F.Output`.
-Para un resultado que toma prestado un valor del llamador, mantenga ese valor vivo hasta el
+Para un resultado que toma prestado un valor del llamador, mantén vivo ese valor hasta el
 último uso del resultado. En código nativo, desreferenciar una referencia capturada por
 una rama de `select` puede devolver actualmente su dirección.
 
 Una función genérica puede publicar qué futuro espera. Por ejemplo,
 `async fn finish<F: Future>(job: F) -> F.Output { job.await }` puede
-importarse y llamarse con un futuro que devuelve una referencia proporcionada por el
+importarse y llamarse con un futuro que devuelve una referencia suministrada por el
 llamador. El llamador necesita evidencia de que el `poll` seleccionado devuelve esa
-referencia. Un resultado que apunta dentro del futuro consumido o de su contexto temporal
+referencia. Un resultado que apunte al futuro consumido o a su contexto temporal
 de sondeo recibe `E312`. Una función que solo devuelve un valor de respaldo separado
 puede aceptar el mismo futuro sin sondearlo.
 
-Una implementación importada cuyo archivo suministra solo la declaración de
+Una implementación importada cuyo archivo proporcione únicamente la declaración de
 `poll` puede producir `E312` para un resultado de referencia, incluido uno devuelto por
-`Poll.Ready(self.source)`. El comprobador necesita el origen de esa referencia.
+`Poll.Ready(self.source)`. El comprobador necesita conocer el origen de esa referencia.
 
 ### Factorías {#factories}
 
 ```verum
-ready(value) -> ReadyFuture<T>             // completa inmediatamente
-pending<T>() -> PendingFuture<T>         // nunca completa
-lazy(|| compute()) -> Lazy<F, T>           // clausura diferida
+ready(value) -> ReadyFuture<T>             // se completa de inmediato
+pending<T>() -> PendingFuture<T>         // nunca se completa
+lazy(|| compute()) -> Lazy<F, T>           // cierre diferido
 ```
 
 ### Combinadores (también disponibles en `FutureExt`) {#combinators-also-available-on-futureext}
@@ -306,41 +306,41 @@ join3(fut1, fut2, fut3)        -> Join3                   // (O1, O2, O3)
 join_all(futures).await        -> List<Output>
 try_join_all(futures).await    -> Result<List<T>, E>      // para hijos que devuelven Result<T, E>
 try_join(fut1, fut2)           -> Result<(O1, O2), E>     // fallo rápido ante Err
-select(fut1, fut2)             -> Select2                 // gana el primero en completar
+select(fut1, fut2)             -> Select2                 // gana el primero en completarse
 select_either(fut1, fut2)      -> Either<A, B>
-race(fut1, fut2)               -> T                       // ganador; perdedor cancelado
+race(fut1, fut2)               -> T                       // ganador; el perdedor se cancela
 select_all(futures).await      -> Result<SelectAllResult<T, F>, SelectError>
 try_first(futures).await       -> Result<T, TryFirstError<E>>
 timeout(fut, duration)         -> Result<T, TimeoutError>
 ```
 
 `core.async.select.select_all` sondea los futuros en orden de entrada hasta que uno está
-listo. Su `value` y su `index` de base cero identifican al ganador. La lista
-`remaining` transfiere los otros futuros al llamador en su orden original.
-Una entrada vacía devuelve `SelectError.EmptyInput`.
+listo. Su `value` y su `index` basado en cero identifican al ganador. La lista
+`remaining` transfiere los demás futuros al llamador en su orden
+original. Una entrada vacía devuelve `SelectError.EmptyInput`.
 
-`core.async.select.try_first` espera cada futuro en orden de entrada hasta que uno
-tiene éxito. Devuelve ese valor y libera los futuros no sondeados. Si cada
+`core.async.select.try_first` espera con `.await` cada futuro en orden de entrada hasta que uno
+tiene éxito. Devuelve ese valor y libera los futuros no sondeados. Si todo
 futuro falla, devuelve `TryFirstError.LastError` con el último error. Una entrada
 vacía devuelve `TryFirstError.EmptyInput`.
 
 `try_join_all(futures).await` sondea los hijos en orden de entrada. Cuando un hijo
-devuelve un error, la llamada devuelve ese error inmediatamente y libera los otros
+devuelve un error, la llamada devuelve ese error de inmediato y libera los demás
 hijos. En caso de éxito, los valores aparecen en orden de entrada incluso cuando hijos posteriores
 terminan primero. Una entrada vacía tiene éxito con una lista vacía.
 
 `join(left, right).await` preserva el orden de las dos entradas. Si cada hijo
-devuelve una referencia proporcionada por el llamador, el par conserva esas dos referencias.
+devuelve una referencia suministrada por el llamador, el par retiene esas dos referencias.
 Ambas referencias siguen apuntando a los enteros originales. Por ejemplo, desreferenciar
-los resultados de entradas que refieren a `41` y `32` da una suma de `73`.
+los resultados de entradas que se refieren a `41` y `32` da una suma de `73`.
 
-Un sondeo pendiente mantiene vivos a ambos hijos. Cuando ambos completan en el siguiente sondeo,
+Un sondeo pendiente mantiene vivos a ambos hijos. Cuando ambos se completan en el siguiente sondeo,
 `join` devuelve sus salidas y libera cada hijo una vez. Con `select`, si el
 hijo izquierdo está pendiente y el hijo derecho devuelve `73`, el resultado es
-`SelectResult.Right(73)`. Ambos hijos han sido liberados cuando este sondeo regresa.
+`SelectResult.Right(73)`. Ambos hijos se han liberado cuando retorna este sondeo.
 
-`core.async.future.select(left, right).await` sondea primero al hijo izquierdo.
-Si ambos están listos, devuelve `SelectResult.Left` y descarta al hijo derecho.
+`core.async.future.select(left, right).await` sondea primero el hijo izquierdo.
+Si ambos están listos, devuelve `SelectResult.Left` y descarta el hijo derecho.
 El hijo ganador puede devolver una referencia a un valor propiedad del llamador. Cada hijo
 debe mantener las referencias a sus propios campos y al contexto de sondeo dentro de su
 `poll`. Si el comprobador no puede establecer ese tiempo de vida, la llamada recibe `E312`.
@@ -349,42 +349,42 @@ debe mantener las referencias a sus propios campos y al contexto de sondeo dentr
 
 ## Tareas {#tasks}
 
-Las API de tareas se declaran en
+Las API de tareas están declaradas en
 [`core.async.task`](https://github.com/verum-lang/verum/blob/main/core/async/task.vr).
-`TaskId` es opaco: obténgalo de `Task.id()` o `JoinHandle.id()`, compare
-identificadores con `PartialEq` / `Eq` y use `as_int()` para leer su identidad
-numérica. Su campo y constructor son privados. `JoinError` también admite
-`PartialEq` y `Eq`; sus variantes son `Cancelled` y `Panicked`.
+`TaskId` es opaco: obtenlo desde `Task.id()` o `JoinHandle.id()`, compara
+identificadores con `PartialEq` / `Eq`, y usa `as_int()` para leer su identidad
+numérica. Su campo y su constructor son privados. `JoinError` también admite
+`PartialEq` y `Eq`; sus casos son `Cancelled` y `Panicked`.
 
 | Operación | Resultado / comportamiento |
 | --- | --- |
-| `spawn(future)` | `JoinHandle<F.Output>` para el futuro proporcionado |
+| `spawn(future)` | `JoinHandle<F.Output>` para el futuro suministrado |
 | `spawn_blocking(f)` | `JoinHandle<T>` para una función bloqueante que devuelve `T` |
-| `spawn_detached(future)` | Inicia una tarea sin un manejador de unión (`JoinHandle`) |
+| `spawn_detached(future)` | Inicia una tarea sin manejador de unión (`join handle`) |
 | `yield_now()` | `YieldNow`, un futuro de planificación cooperativa |
 | `h.cancel()` | Solicita la cancelación de un `JoinHandle` |
 | `h.is_finished()` | `Bool` |
 | `h.id()` | `TaskId` |
-| `h.await` | `Result<T, JoinError>` a través de la implementación `Future` del manejador |
+| `h.await` | `Result<T, JoinError>` a través de la implementación de `Future` del manejador |
 
-Una retrollamada bloqueante puede transferir un valor propio a su trabajador. Pase una función
-síncrona con nombre, o pase una clausura `move` directamente a `spawn_blocking`.
+Un callback bloqueante puede transferir un valor en propiedad a su trabajador. Pasa una función
+síncrona con nombre o pasa un cierre `move` directamente a `spawn_blocking`.
 Los valores capturados y el resultado deben implementar `Send`. Por ejemplo, si
 `input` posee un registro `Send` con `n` igual a `74`, entonces
-`spawn_blocking(move || { input.n + 3 })` produce un manejador que completa
+`spawn_blocking(move || { input.n + 3 })` produce un manejador que se completa
 con `Result.Ok(77)`. Capturar una referencia a una variable local del llamador
 falla la comprobación de transferencia.
 
 Su implementación de `Future` añade el resultado de unión: para una tarea cuyo `T` es
 `Result<Value, WorkError>`, su `Output` es
 `Result<Result<Value, WorkError>, JoinError>`. Un error de aplicación y un
-error de unión ocupan capas diferentes; `Cancelled` y `Panicked` no tienen
+error de unión ocupan capas distintas; `Cancelled` y `Panicked` no llevan
 carga útil.
 
-**Limitación conocida:** la palabra clave `spawn` también tiene una ruta de manejador de tarea
-del compilador que produce directamente el resultado del cuerpo de la tarea. Los métodos del
-registro de la biblioteca y `Future.Output` no deben asumirse para todo manejador de palabra clave,
-ni obtenerse añadiendo una anotación. Véanse los
+**Limitación conocida:** la palabra clave `spawn` también tiene una ruta de manejador
+de tareas del compilador que produce directamente el resultado del cuerpo de la tarea. No deben
+asumirse los métodos del tipo registro de la biblioteca ni `Future.Output` para todo manejador de palabra clave,
+ni obtenerse añadiendo una anotación. Véase
 [contratos de finalización de tareas](/es/docs/cookbook/async-basics#task-results-and-join-errors)
 antes de almacenar manejadores en una colección o un envoltorio genérico.
 
@@ -396,8 +396,8 @@ set.spawn(task_a());
 set.spawn(task_b());
 
 // `JoinSet<T>` ES el futuro — `implement<T> Future for JoinSet<T>`
-// con `Output = Result<T, JoinError>`. Esperarlo produce la PRIMERA
-// tarea que termina y la elimina del conjunto, de modo que la condición
+// con `Output = Result<T, JoinError>`. Esperarlo con `.await` devuelve la PRIMERA
+// tarea en terminar y la elimina del conjunto, de modo que la condición
 // del bucle es si está vacío. No existe `join_next`.
 while !set.is_empty() {
     let res = set.await;
@@ -416,9 +416,9 @@ while !set.is_empty() {
 ### MPSC — `Sender<T>` / `Receiver<T>` {#mpsc-sender-receiver}
 
 Cada extremo es afín. Mover un emisor a un registro transfiere ese emisor al
-registro. Llame a `tx.clone()` cuando dos propietarios necesiten enviar. Descartar un emisor
-deja a sus pares conectados. Después de descartar el último emisor, el receptor
-puede vaciar los mensajes en cola y luego `try_recv()` informa `TryRecvError.Disconnected`.
+registro. Llama a `tx.clone()` cuando dos propietarios necesiten enviar. Descartar un emisor
+deja conectados a sus pares. Después de descartar el último emisor, el receptor
+puede vaciar los mensajes encolados y luego `try_recv()` informa `TryRecvError.Disconnected`.
 Descartar el receptor hace que `try_send(value)` devuelva el valor no enviado en
 `TrySendError.Disconnected(value)`.
 
@@ -429,14 +429,14 @@ unbounded_channel<T>()                                  // alias de channel()
 bounded_channel<T>(cap)                                 // alias de bounded()
 
 // API síncrona
-tx.send(value)  -> Result<(), SendError<T>>               // bloquea (futex) si acotado lleno
+tx.send(value)  -> Result<(), SendError<T>>               // bloquea (futex) si está acotado y lleno
 tx.try_send(value) -> Result<(), TrySendError<T>>         // Full | Disconnected
 tx.send_timeout(value, d) -> Result<(), SendError<T>>     // con plazo límite
 
 // API asíncrona — esperable con contrapresión basada en waker
 tx.send_async(value) -> SendFut<T>                        // Future<Result<(), SendError<T>>>
 tx.send_cancellable(value, &token)                        // Future; Err(Cancelled) al dispararse el token
-tx.closed() -> ChannelClosed<T>                           // Future<()>; completa al cerrarse
+tx.closed() -> ChannelClosed<T>                           // Future<()>; se completa al cerrarse
 
 // Inspección
 tx.is_closed() -> Bool                                    // == is_disconnected
@@ -445,10 +445,10 @@ tx.capacity() -> Maybe<Int>
 tx.len() -> Int
 
 // Receptor
-rx.recv() -> Maybe<T>                                     // síncrono bloqueante
+rx.recv() -> Maybe<T>                                     // bloqueo síncrono
 rx.recv_fut() -> RecvFut<T>                               // Future asíncrono explícito
 rx.recv_cancellable(&token)                               // Future; Err(Cancelled) al dispararse el token
-rx.recv_many(&mut buf, max) -> Int                        // vaciado por lotes bajo un bloqueo
+rx.recv_many(&mut buf, max) -> Int                        // vaciado por lotes bajo un único bloqueo
 rx.try_recv() -> Result<T, TryRecvError>                  // Empty | Disconnected
 
 // Receiver implementa Stream<Item = T> — funciona con `for await msg in rx { ... }`
@@ -457,45 +457,45 @@ rx.try_recv() -> Result<T, TryRecvError>                  // Empty | Disconnecte
 
 ### Contrapresión asíncrona {#async-backpressure}
 
-El extremo emisor puede clonarse. El extremo receptor tiene un solo propietario
-y puede moverse. Un canal acotado acepta `send_async(value)` inmediatamente
-cuando tiene espacio. Un envío listo completa sin clonar su despertador (`waker`). Cuando la
-cola está llena, el sondeo registra el despertador del emisor. Si se libera espacio o el
+El extremo emisor puede clonarse. El extremo receptor tiene un único propietario
+y puede moverse. Un canal acotado acepta `send_async(value)` de inmediato
+cuando tiene espacio. Un envío listo se completa sin clonar su waker. Cuando la
+cola está llena, el sondeo registra el waker del emisor. Si se libera espacio o el
 receptor se cierra durante el registro, el emisor programa otro sondeo.
-Extraer un mensaje despierta a los emisores en espera para que reintenten. Descartar un envío pendiente
+Extraer un mensaje despierta a los emisores en espera para que lo reintenten. Descartar un envío pendiente
 elimina su registro.
 
 Cada llamada a `rx.recv_fut()` crea un futuro con su propio registro de despertar.
 Varios futuros de recepción pueden esperar en el mismo extremo. Descartar uno cancela
 su espera y deja registrados a los demás lectores. Volver a sondear una recepción pendiente
-reemplaza su despertador. Un mensaje almacenado en búfer se entrega una vez, y un canal cerrado y
-vaciado devuelve `Maybe.None`. Ambas rutas listas omiten clonar el despertador.
+reemplaza su waker. Un mensaje en búfer se entrega una sola vez y un canal cerrado
+y vaciado devuelve `Maybe.None`. Ambas rutas listas omiten clonar el waker.
 
-Cerrar el receptor despierta a los emisores pendientes. El siguiente sondeo devuelve
+Cerrar el receptor despierta a los envíos pendientes. El siguiente sondeo devuelve
 `Result.Err(SendError(value))` con el valor original no enviado. Una referencia
 almacenada en el mensaje conserva el tiempo de vida de su referente. Los mensajes ya
-presentes en la cola siguen disponibles para el receptor. Un `send(value)` síncrono
-espera en la misma condición de capacidad usando una palabra de espera del sistema operativo.
+encolados siguen disponibles para el receptor. Un `send(value)` síncrono
+espera sobre la misma condición de capacidad usando una palabra de espera del sistema operativo.
 
 ### Integración de cancelación {#cancellation-integration}
 
 Ambas variantes asíncronas aceptan un parámetro `&CancellationToken` mediante
-`*_cancellable` — al dispararse el token, el futuro se resuelve inmediatamente
+`*_cancellable` — al dispararse el token, el futuro se resuelve de inmediato
 con `Err(CancellationError)` o `Err(CancellableSendError.Cancelled(..))`,
-da de baja su despertador y devuelve el control. Patrón:
+da de baja su waker y devuelve el control. Patrón:
 
 ```verum
 select {
     msg = rx.recv_cancellable(&shutdown).await => match msg {
         Ok(Some(v)) => handle(v),
         Ok(None)    => return,   // canal cerrado
-        Err(_)      => return,   // se disparó el apagado
+        Err(_)      => return,   // se disparó shutdown
     },
     _ = idle_timeout.await => return,
 }
 ```
 
-### Un solo disparo — `oneshot<T>()` {#one-shot-oneshot}
+### Canal de un solo uso — `oneshot<T>()` {#one-shot-oneshot}
 
 ```verum
 mount core.async.channel.{oneshot, RecvError};
@@ -507,7 +507,7 @@ async fn one_reply() -> Result<Int, RecvError> {
 }
 ```
 
-Cada extremo tiene un solo propietario. Descartar el emisor antes de enviar despierta a un
+Cada extremo tiene un único propietario. Descartar el emisor antes de que envíe despierta a un
 receptor en espera, que devuelve `Err(RecvError)`. Si el receptor ya ha sido
 descartado, `send(value)` devuelve el valor no enviado en `Err(value)`.
 
@@ -518,16 +518,16 @@ broadcast_channel<T>(capacity) -> (BroadcastSender<T>, BroadcastReceiver<T>)
 broadcast_channel_with<T>(capacity, policy) -> (BroadcastSender<T>, BroadcastReceiver<T>)
 
 // Emisor
-tx.send(value) -> Result<Int, BroadcastSendError<T>>      // devuelve número de oyentes
+tx.send(value) -> Result<Int, BroadcastSendError<T>>      // devuelve el número de oyentes
 tx.clone() -> BroadcastSender<T>                           // multiproductor
-tx.subscribe() -> BroadcastReceiver<T>                     // nuevo receptor que empieza ahora
+tx.subscribe() -> BroadcastReceiver<T>                     // nuevo receptor desde este instante
 tx.receiver_count() -> Int
 tx.sender_count() -> Int
 tx.is_closed() -> Bool
 tx.close()
 
 // Receptor — implementa Future Y Stream
-rx.recv() -> BroadcastRecv<T>                              // futuro esperable
+rx.recv() -> BroadcastRecv<T>                              // futuro esperable con .await
 rx.recv_cancellable(&token) -> Result<Result<T, BroadcastRecvError>, CancellationError>
 rx.try_recv() -> TryRecvResult<T>                          // Value/Empty/Closed/Lagged
 rx.len() -> Int
@@ -536,28 +536,29 @@ rx.is_empty() -> Bool
 
 ### Políticas de rezago — `LagPolicy` {#lag-policies-lagpolicy}
 
-Un receptor aplica su política de rezago cuando vuelve a sondear o llama a `try_recv()` después de que el anillo haya sobrescrito un mensaje no leído.
+Un receptor aplica su política de rezago la siguiente vez que sondea o llama a `try_recv()` después de que el anillo haya sobrescrito un mensaje no leído.
 
 | Variante | Semántica |
 |---|---|
-| `LagTolerant` (predeterminada) | Devuelve `BroadcastRecvError.Lagged(n)`; avanza al mensaje disponible más antiguo. |
-| `DropOldest` | Avanza en silencio; nunca devuelve `Lagged`. Los emisores nunca se bloquean. |
-| `DropSlowReceiver` | Cierra esa suscripción y decrementa una vez el recuento de receptores activos. Las recepciones posteriores devuelven `Closed`. |
+| `LagTolerant` (predeterminada) | Devuelve `BroadcastRecvError.Lagged(n)`; avanza hasta el mensaje disponible más antiguo. |
+| `DropOldest` | Avanza en silencio; nunca devuelve `Lagged`. Los emisores nunca bloquean. |
+| `DropSlowReceiver` | Cierra esa suscripción y decrementa una vez el contador de receptores activos. Las recepciones posteriores devuelven `Closed`. |
 
-Cada extremo es afín. Asignarlo a una nueva vinculación transfiere el manejador.
-Llame a `tx.clone()` para un segundo productor y a `tx.subscribe()` para un receptor
-con su propio cursor. Un nuevo receptor comienza en la posición actual de publicación.
+Cada extremo es afín. Asignarlo a un nuevo enlace transfiere el manejador.
+Llama a `tx.clone()` para un segundo productor y a `tx.subscribe()` para un receptor
+con su propio cursor. Un nuevo receptor comienza en la posición de publicación actual.
 
 Cada recepción toma una copia tipada del valor publicado. Los lectores de `Text` poseen
-su texto, y las copias de `Shared<T>` retienen la misma asignación. Para distribuir
-el acceso a un objeto afín, publique un manejador `Shared<T>` hacia él. Leer un
+su texto, y las copias de `Shared<T>` conservan la misma asignación. Para distribuir
+el acceso a un objeto afín, publica un manejador `Shared<T>` hacia él. Leer un
 valor afín sin envolver desde un canal de difusión falla la comprobación de propiedad.
 
 `BroadcastReceiver<T>` implementa tanto `Future<Output = Result<T, BroadcastRecvError>>`
-(`.await` directo) como `Stream<Item = Result<T, BroadcastRecvError>>` (bucles `for-await`
+(`.await` directo) como `Stream<Item = Result<T, BroadcastRecvError>>` (bucles for-await
 y combinadores). Descartar el último emisor cierra el canal y despierta a los receptores
 pendientes. Cada receptor puede vaciar sus valores restantes antes de observar
-`Closed`. Los despertadores se ejecutan después de que el canal libera sus bloqueos de publicación y registro.
+`Closed`. Los wakers se ejecutan después de que el canal libere sus bloqueos de publicación y de
+registro.
 
 ---
 
@@ -589,9 +590,9 @@ stream_unfold(initial, step) -> StreamUnfold
 interval(duration) -> Interval
 ```
 
-`once_future(fut)` sigue sondeando el mismo futuro después de `Pending`. Produce un elemento al completarse. Los sondeos posteriores devuelven el fin del flujo. El futuro proporcionado permanece vivo hasta que el flujo es descartado.
+`once_future(fut)` sigue sondeando el mismo futuro tras `Pending`. Produce un elemento al completarse. Los sondeos posteriores devuelven el final del flujo. El futuro suministrado permanece vivo hasta que se descarta el flujo.
 
-`stream_repeat_n(item, n)` llama a `clone()` para los primeros `n - 1` elementos y mueve el valor almacenado hacia fuera en el sondeo final. Un recuento no positivo produce un flujo vacío con una sugerencia de tamaño (`size_hint`) exacta de cero.
+`stream_repeat_n(item, n)` llama a `clone()` para los primeros `n - 1` elementos y mueve hacia fuera el valor almacenado en el sondeo final. Una cuenta no positiva produce un flujo vacío con una indicación de tamaño exacta de cero.
 
 `stream_unfold(initial, step)` llama a `step` con el estado actual y sondea el
 futuro que devuelve. `Maybe.Some((item, next_state))` produce el elemento y guarda
@@ -606,29 +607,29 @@ primer flujo devuelve `Pending`, el segundo flujo permanece inactivo. Descartar 
 en ese punto libera ambos cursores. Una vez que el primer flujo informa agotamiento,
 el adaptador lo descarta y sondea el segundo en la misma llamada.
 
-Un flujo `peekable` mantiene un elemento listo hasta que `poll_next` lo transfiere al llamador.
+Un flujo `peekable` conserva un elemento listo hasta que `poll_next` lo transfiere al llamador.
 Las llamadas repetidas a `peek` toman prestado el mismo elemento. Descartar el cursor libera un
-elemento almacenado en búfer. El cursor también almacena en caché el fin de flujo. Tras `Pending`, el siguiente
-`peek` vuelve a sondear la fuente.
+elemento almacenado en búfer. El cursor también guarda en caché el fin de flujo. Tras `Pending`, el siguiente
+`peek` vuelve a sondear el origen.
 
 `then(make)` sondea un futuro mapeado a la vez. Si ese futuro devuelve `Pending`,
-el siguiente sondeo lo reanuda antes de solicitar otro elemento fuente. Descartar el adaptador libera su futuro pendiente.
+el siguiente sondeo lo reanuda antes de solicitar otro elemento del origen. Descartar el adaptador libera su futuro pendiente.
 
-Una fuente pendiente deja sin cambios la cuenta de saltos. Sobre la entrada `3`, `5`, `7`, `9`,
-`skip(2)` produce `7` y `9`. Un predicado `skip_while` que comprueba si un elemento
+Un origen pendiente deja sin cambios la cuenta de saltos. En la entrada `3`, `5`, `7`, `9`,
+`skip(2)` produce `7` y `9`. Un predicado de `skip_while` que comprueba si un elemento
 es menor que `6` examina `3`, `5` y `7`. Produce `7` y `9` y termina tras
 tres llamadas al predicado.
 
 `intersperse(separator)` produce un clon del separador entre elementos
-adyacentes. Para una fuente que produce `2`, hace una pausa y luego produce `3` y `5`, usar
-`0` como separador produce `2, 0, 3, 0, 5`. Tras producir un separador,
-el adaptador retiene el siguiente elemento hasta que el llamador vuelve a sondear o descarta el cursor.
+adyacentes. Para un origen que produce `2`, hace una pausa y luego produce `3` y `5`, usar
+`0` como separador produce `2, 0, 3, 0, 5`. Después de producir un separador,
+el adaptador retiene el siguiente elemento hasta que el llamador vuelva a sondear o descarte el cursor.
 
-`fuse()` descarta su fuente en el primer fin de flujo. Los sondeos posteriores devuelven
-`Poll.Ready(Maybe.None)` inmediatamente. Descartar el cursor mientras su fuente
-está pendiente también libera la fuente.
+`fuse()` descarta su origen en el primer fin de flujo. Los sondeos posteriores devuelven
+`Poll.Ready(Maybe.None)` de inmediato. Descartar el cursor mientras su origen
+está pendiente también libera el origen.
 
-`filter`, `take_while`, `find`, `any` y `all` pasan cada elemento disponible al predicado por referencia compartida. Una fuente pendiente deja el predicado intacto. Sobre un flujo de `41`, `6` y `8`, un predicado de número par hace que `filter` produzca `6` y `8` en orden. Con la misma entrada, `find` devuelve `6` tras examinar dos elementos. `take_while` se detiene en `41` y los sondeos posteriores dejan el predicado intacto.
+`filter`, `take_while`, `find`, `any` y `all` pasan cada elemento disponible al predicado por referencia compartida. Un origen pendiente deja el predicado intacto. En un flujo de `41`, `6` y `8`, un predicado de número par hace que `filter` produzca `6` y `8` en orden. Con la misma entrada, `find` devuelve `6` tras examinar dos elementos. `take_while` se detiene en `41` y los sondeos posteriores dejan el predicado intacto.
 
 ```verum
 s.map(|x| f(x))            s.filter(|x| pred(x))     s.filter_map(|x| ...)
@@ -639,17 +640,17 @@ s.peekable()               s.flatten()               s.fuse()
 s.throttle(rate)           s.debounce(duration)      s.chunks(n)
 ```
 
-`flatten()` llama a `into_stream()` una vez por cada elemento externo. Mantiene el cursor interno a través de `Pending` y lo sondea hasta completarse antes de avanzar el flujo externo. Descartar el adaptador también descarta su cursor interno activo. `flat_map(f)` aplica `f` a cada elemento externo, convierte su resultado en un flujo y mantiene ese cursor a través de `Pending`.
+`flatten()` llama a `into_stream()` una vez por cada elemento externo. Conserva el cursor interno a través de `Pending` y lo sondea hasta completarse antes de avanzar el flujo externo. Descartar el adaptador también descarta su cursor interno activo. `flat_map(f)` aplica `f` a cada elemento externo, convierte su resultado en un flujo y conserva ese cursor a través de `Pending`.
 
-`inspect` observa cada elemento listo y luego lo produce sin cambios. Con entradas `2`, `3` y `5`, una retrollamada `scan` que empieza en `10`, suma cada elemento y devuelve `Maybe.Some(total)` produce `12`, `15` y `20`. Un sondeo pendiente de la fuente deja ambas retrollamadas inactivas.
+`inspect` observa cada elemento listo y luego lo produce sin cambios. Con las entradas `2`, `3` y `5`, un callback de `scan` que comienza en `10`, suma cada elemento y devuelve `Maybe.Some(total)` produce `12`, `15` y `20`. Un sondeo pendiente del origen deja inactivos ambos callbacks.
 
 `buffered(capacity)` lee por adelantado hasta `capacity` elementos y los produce en
-orden de origen. La capacidad debe ser positiva. Si la fuente devuelve `Pending`,
+orden de origen. La capacidad debe ser positiva. Si el origen devuelve `Pending`,
 el adaptador aún puede producir un elemento almacenado en búfer. Vacía el búfer antes de
-informar el fin del flujo.
+informar el final del flujo.
 
-`StreamExt` no tiene método `buffer_unordered` ni `timeout_each`. Para un plazo límite
-por elemento, envuelva cada futuro en un `timeout`.
+`StreamExt` no tiene método `buffer_unordered` ni `timeout_each`. Para un plazo límite por
+elemento, envuelve cada futuro en un `timeout`.
 
 ### Consumidores (terminales) {#consumers-terminal}
 
@@ -667,14 +668,14 @@ s.position(|x| pred) -> Maybe<Int>
 ```
 
 `for_each_concurrent(limit, f)` devuelve un futuro que llama a `f` para cada elemento
-y sondea los futuros resultantes. Cada uno debe devolver `()`. Use `Maybe.Some(n)`
+y sondea los futuros resultantes. Cada uno debe devolver `()`. Usa `Maybe.Some(n)`
 con un `n` positivo para acotar el número de futuros sin terminar. `Maybe.None`
-deja ese número sin acotar.
+deja ese número sin cota.
 
-Si la fuente devuelve `Pending`, el consumidor permanece pendiente incluso cuando no
-hay futuros hijos en ejecución. Se completa una vez que la fuente ha terminado y todos
-los hijos han finalizado. Con algunas retrollamadas, el compilador puede rechazar llamadas
-repetidas a `StreamForEachConcurrent.poll` con `E312`. La lógica de sondeo está en
+Si el origen devuelve `Pending`, el consumidor permanece pendiente incluso cuando no hay
+futuros hijos en ejecución. Se completa una vez que el origen ha terminado y todos los
+hijos han finalizado. Con algunos callbacks, el compilador puede rechazar llamadas repetidas
+a `StreamForEachConcurrent.poll` con `E312`. La lógica de sondeo está en
 `core/async/stream.vr`.
 
 ### Ejemplo {#example}
@@ -695,22 +696,23 @@ async fn monitor(sensor: &Sensor) using [Logger] {
 
 ---
 
+
 ## Generadores {#generators}
 
-Los constructores en `core.async.generator` producen elementos bajo demanda. Una retrollamada
-síncrona pasada a `Generator.from_fn` o `generator_from_fn` produce cada
-`Maybe.Some(item)`. El primer `Maybe.None` libera la retrollamada y sus capturas.
-`AsyncGenerator.from_fn` acepta una retrollamada de sondeo con la firma
+Los constructores de `core.async.generator` producen elementos bajo demanda. Un
+callback síncrono pasado a `Generator.from_fn` o `generator_from_fn` produce cada
+`Maybe.Some(item)`. El primer `Maybe.None` libera el callback y sus capturas.
+`AsyncGenerator.from_fn` acepta un callback de sondeo con la firma
 `fn(&mut Context) -> Poll<Maybe<T>>`. Recibe el contexto del llamador en cada
-sondeo. `Pending` mantiene viva la retrollamada y `Ready(None)` termina el flujo.
-`close()` libera anticipadamente una retrollamada activa. Los sondeos posteriores informan agotamiento.
+sondeo. `Pending` mantiene vivo el callback y `Ready(None)` finaliza el flujo.
+`close()` libera anticipadamente un callback activo. Los sondeos posteriores informan agotamiento.
 
 | Constructor | Secuencia |
 | --- | --- |
 | `generator_range(start, end)` | Enteros desde `start` hasta `end` exclusivo. Un rango vacío o descendente no produce elementos. |
-| `generator_repeat(value)` | Clones de la semilla hasta que `close()` la libera. |
-| `generator_successors(first, step)` | La semilla, luego los resultados sucesivos de `step`. El elemento implementa `Copy` y la retrollamada lo toma por valor. |
-| `generator_unfold(initial, step)` | Cada llamada toma propiedad del estado y devuelve `(item, next_state)`. Esto acepta estado afín. |
+| `generator_repeat(value)` | Clones de la semilla hasta que `close()` la libere. |
+| `generator_successors(first, step)` | La semilla, seguida de los resultados sucesivos de `step`. El elemento implementa `Copy` y el callback lo toma por valor. |
+| `generator_unfold(initial, step)` | Cada llamada toma la propiedad del estado y devuelve `(item, next_state)`. Esto admite estado afín. |
 
 ```verum
 mount core.async.generator.generator_successors;
@@ -727,13 +729,13 @@ fn first_four_powers() -> Int {
 }
 ```
 
-`first_four_powers()` devuelve 15. Un bucle `for` puede impulsar un iterador que porta una retrollamada
-a través de múltiples elementos. Dos expresiones `next()` separadas sobre la misma
-variable local que porta una retrollamada aún pueden ser rechazadas durante la comprobación de tiempo de vida, incluso para
+`first_four_powers()` devuelve 15. Un bucle `for` puede impulsar un iterador portador
+de callback a través de múltiples elementos. Dos expresiones `next()` separadas sobre una misma
+variable local portadora de callback aún pueden ser rechazadas durante la comprobación de tiempos de vida, incluso para
 una función con nombre sin capturas.
 
 Con un generador de rango, encadenar `filter` y `map` puede fallar durante la búsqueda
-de métodos. Recoger un adaptador `take` en una lista puede fallar en el intérprete
+de métodos. Recolectar un adaptador `take` en una lista puede fallar en el intérprete
 cuando resuelve `FromIterator`.
 
 ### Sintaxis de funciones generadoras {#generator-function-syntax}
@@ -741,8 +743,8 @@ cuando resuelve `FromIterator`.
 Las funciones generadoras declaradas con `fn*` usan un marco de lenguaje suspendido. El
 intérprete de bytecode puede rechazar la primera reanudación de una función como
 `fn* numbers(seed: Int) -> Int { yield seed; }` con
-`incompatible owned parameter calling conventions`. Los constructores por retrollamada
-anteriores se ejecutan a través de métodos ordinarios de iteradores y flujos. [Sintaxis y
+`incompatible owned parameter calling conventions`. Los constructores por callback
+anteriores se ejecutan mediante métodos ordinarios de iterador y de flujo. [Sintaxis y
 ejemplos de generadores](/es/docs/cookbook/generators).
 
 ```verum
@@ -766,16 +768,16 @@ Dentro de un generador:
 
 ```verum
 yield value;                // emitir
-// `return` (sin valor) termina el generador
+// `return` (sin valor) finaliza el generador
 ```
 
 Los generadores asíncronos admiten `.await`:
 
 ```verum
 // `Http.get_streaming` y `body.next_chunk()` no existen —
-// `Response` guarda su cuerpo como un campo `List<Byte>` y una respuesta se
-// recibe por completo cuando usted la posee. El `.await` que un generador puede
-// usar es la propia petición.
+// `Response` almacena su cuerpo como un campo `List<Byte>` y una respuesta se
+// recibe por completo cuando ya la tienes en mano. El `.await` que puede usar
+// un generador es la propia petición.
 async fn* stream_events(url: &Text) -> Event using [Http] {
     let resp = Http.get(url).await?;
     for e in parse_events(resp.body_bytes()) {
@@ -790,7 +792,7 @@ for await event in stream_events("wss://…") using [Http] {
 
 ---
 
-## Nursery — concurrencia estructurada {#nursery-structured-concurrency}
+## `Nursery` — concurrencia estructurada {#nursery-structured-concurrency}
 
 ```verum
 public type NurseryOptions is {
@@ -802,7 +804,7 @@ public type NurseryOptions is {
 public type NurseryErrorBehavior is CancelAll | WaitAll | FailFast;
 
 public type NurseryError is
-    | Single(Heap<Error>)                    // fallo de una sola tarea
+    | Single(Heap<Error>)                    // fallo de una única tarea
     | Multiple(List<Heap<Error>>)            // WaitAll recopiló múltiples fallos
     | Timeout { pending_count: Int, completed_count: Int }
     | Closed
@@ -820,7 +822,7 @@ implement NurseryOptions {
     public fn with_error_behavior(self, behavior: NurseryErrorBehavior) -> Self;
 }
 
-// Funciones con ámbito de la biblioteca estándar:
+// Funciones con alcance léxico de la biblioteca estándar:
 public async fn with_nursery<T, F: fn(Shared<Nursery>) -> T>(
     options: NurseryOptions,
     f: F,
@@ -832,11 +834,11 @@ public async fn with_nursery_timeout<T, F: fn(Shared<Nursery>) -> T>(
 ) -> Result<T, NurseryError>;
 ```
 
-`with_nursery` pasa a la retrollamada un `Shared<Nursery>`. Llame a
+`with_nursery` pasa al callback un `Shared<Nursery>`. Llama a
 `scope.get().try_spawn(future)` para enviar un hijo al entorno de ejecución activo.
 El futuro y su salida deben satisfacer `Send`. Una llamada exitosa devuelve un
-`TaskHandle<T>` para esperar el resultado o solicitar la cancelación con
-`abort()`. Descartar ese manejador deja al `nursery` responsable del hijo.
+`TaskHandle<T>` para esperar el resultado con `.await` o solicitar la cancelación con
+`abort()`. Descartar ese manejador deja a la `nursery` a cargo del hijo.
 
 ```verum
 mount core.async.nursery.{Nursery, NurseryOptions, NurseryError, with_nursery};
@@ -847,14 +849,14 @@ async fn closed_scope() -> Result<Shared<Nursery>, NurseryError> {
 ```
 
 Todas las copias del manejador observan el mismo estado de admisión. Tras la finalización
-normal del ámbito, `try_spawn` devuelve `NurseryError.Closed`. La cancelación
+normal del alcance, `try_spawn` devuelve `NurseryError.Closed`. La cancelación
 devuelve `NurseryError.Cancelled`. Alcanzar un límite de concurrencia configurado
-devuelve `NurseryError.TaskLimitExceeded { limit, attempted }`. El método de conveniencia
-`spawn` entra en pánico ante estos fallos.
+devuelve `NurseryError.TaskLimitExceeded { limit, attempted }`. El método auxiliar `spawn`
+entra en pánico ante estos fallos.
 
-### Un plazo límite en un `nursery` léxico {#a-deadline-on-a-lexical-nursery}
+### Un plazo límite en una `nursery` léxica {#a-deadline-on-a-lexical-nursery}
 
-En el intérprete, esta función devuelve 504. La tarea en espera se interrumpe en su siguiente punto de suspensión y el `nursery` espera por ella antes de regresar. El presupuesto utiliza milisegundos enteros. Una operación bloqueante puede prolongar la espera.
+En el intérprete, esta función devuelve 504. La tarea dormida se interrumpe en su siguiente punto de suspensión, y la `nursery` espera por ella antes de retornar. El presupuesto usa milisegundos enteros. Una operación bloqueante puede extender la espera.
 
 ```verum
 mount core.async.nursery.NurseryError;
@@ -877,39 +879,39 @@ public async fn probe_batch_status() -> Int {
 
 ### Garantías {#guarantees}
 
-- Las funciones con ámbito esperan hasta que todo productor admitido termine, falle o
-  acuse recibo de la cancelación. Descartar un `Nursery` poseído directamente solicita
-  la cancelación para sus hijos restantes.
+- Las funciones con alcance léxico esperan hasta que cada productor admitido finalice, falle o
+  acuse recibo de la cancelación. Descartar una `Nursery` en propiedad directa solicita la
+  cancelación de sus hijos restantes.
 - `spawned_count()` cuenta las admisiones. `pending_count()` y
-  `completed_count()` reflejan el retiro de productores con independencia del consumo
+  `completed_count()` reflejan el retiro de los productores con independencia del consumo
   de resultados.
-- `CancelAll` solicita la cancelación de hermanos ante el primer fallo observado.
+- `CancelAll` solicita la cancelación de los hermanos ante el primer fallo observado.
   `WaitAll` recopila todos los fallos. `FailFast` preserva el primer fallo
-  observado, luego cancela y drena los hijos restantes antes de regresar.
-- Un tiempo de espera agotado registra los recuentos pendientes y completados e inicia la cancelación.
-  Las funciones con ámbito esperan entonces a que se retiren los productores restantes.
+  observado, y luego cancela y drena los hijos restantes antes de retornar.
+- Un vencimiento de plazo registra las cuentas pendientes y completadas e inicia la cancelación.
+  A continuación, las funciones con alcance esperan a que los productores restantes se retiren.
 - Las tareas lanzadas heredan la pila de contextos.
 
 ---
 
 ## Cancelación {#cancellation}
 
-La cancelación cooperativa se implementa en `core.async.cancellation`.
-Una tarea cancelada sigue ejecutándose hasta alcanzar un *punto de cancelación*: un
-`.await` sobre un futuro consciente de la cancelación, una comprobación explícita de `throw_if_cancelled`
-o la salida de un `CancelScope`.
+La cancelación cooperativa está implementada en `core.async.cancellation`.
+Una tarea cancelada sigue ejecutándose hasta alcanzar un *punto de cancelación* — un
+`.await` sobre un futuro consciente de cancelación, una comprobación explícita de
+`throw_if_cancelled` o la salida de un `CancelScope`.
 
-### Tipos centrales {#core-types}
+### Tipos principales {#core-types}
 
 ```verum
 // Origen de una bandera de cancelación.
 CancellationTokenSource.new()
-  .token()     -> CancellationToken                  // manejador observador (económico de clonar)
+  .token()     -> CancellationToken                  // manejador observador (clonado económico)
   .cancel()                                          // con CancelReason.Cancelled por defecto
   .cancel_with(reason)
   .is_cancelled() -> Bool
   .reason() -> Maybe<CancelReason>
-  .linked_to(&parent)                                 // origen hijo, propaga desde el padre
+  .linked_to(&parent)                                 // origen hijo, se propaga desde el padre
 
 // Manejador para observar o cancelar la bandera compartida.
 token: CancellationToken
@@ -917,7 +919,7 @@ token: CancellationToken
   .reason() -> Maybe<CancelReason>
   .throw_if_cancelled() -> Result<(), CancellationError>
   .cancelled() -> CancelledFuture                    // Future<Output = CancelReason>
-  .register(fn()) -> Registration                    // retrollamada síncrona; baja RAII
+  .register(fn()) -> Registration                    // callback síncrono; baja por RAII
   .child_source() -> CancellationTokenSource          // árbol de propagación
   .combine(&[t1, t2, ...]) -> CancellationToken       // agregación cualquiera-de (fn estática)
   .with_timeout(Duration) -> CancellationToken        // autocancelación (fn estática)
@@ -925,9 +927,9 @@ token: CancellationToken
   .never() -> CancellationToken                       // centinela; nunca se dispara
 ```
 
-`CancellationTokenSource.token()` devuelve un observador propio. Puede devolverlo junto con su origen o conservarlo después de que el origen salga del ámbito. El token devuelto por `GracefulShutdown.token()` también comparte la bandera sin tomar prestado el controlador.
+`CancellationTokenSource.token()` devuelve un observador en propiedad. Puedes devolverlo junto con su origen o conservarlo después de que el origen salga de alcance. El token devuelto por `GracefulShutdown.token()` también comparte la bandera sin tomar prestado el controlador.
 
-`CancellationToken` implementa `Clone`. El original y sus copias comparten una misma bandera de cancelación, incluso cuando un token se copia dentro de `Maybe<CancellationToken>`. Llamar a `cancel()` sobre cualquiera de estos manejadores hace que `is_cancelled()` sea verdadero para todos ellos. Un `CancellationToken.new()` independiente tiene su propia bandera.
+`CancellationToken` implementa `Clone`. El original y sus copias comparten una misma bandera de cancelación, incluso cuando un token se copia dentro de `Maybe<CancellationToken>`. Llamar a `cancel()` en cualquiera de estos manejadores hace que `is_cancelled()` sea verdadero para todos ellos. Un `CancellationToken.new()` independiente tiene su propia bandera.
 
 ### Motivos estructurados {#structured-reasons}
 
@@ -939,13 +941,13 @@ type CancelReason is
     | Aborted(Text);
 ```
 
-Los hijos de un padre cancelado ven `ParentCancelled` — no el propio motivo
-del padre. Esto hace explícita la trazabilidad estructurada.
+Los hijos de un padre cancelado observan `ParentCancelled` — no el motivo propio del
+padre. Esto hace explícita la trazabilidad estructurada.
 
-### Integración esperable {#awaitable-integration}
+### Integración esperable con `.await` {#awaitable-integration}
 
-`token.cancelled()` devuelve un `CancelledFuture` que completa con el
-`CancelReason` del token. Compóngalo con `select`:
+`token.cancelled()` devuelve un `CancelledFuture` que se completa con el
+`CancelReason` del token. Compónlo con `select`:
 
 ```verum
 select {
@@ -954,33 +956,33 @@ select {
 }
 ```
 
-Los sondeos pendientes repetidos con un despertador equivalente mantienen un único registro. Cuando cambia la dirección de datos o una retrollamada de despertar, el siguiente sondeo reemplaza el despertador anterior. Cancelar el token despierta una vez al despertador actual. Descartar el futuro pendiente elimina su registro.
+Sondeos pendientes repetidos con un waker equivalente mantienen un único registro. Cuando cambia la dirección de datos o un callback de despertar, el siguiente sondeo reemplaza el waker anterior. Cancelar el token despierta una vez al waker actual. Descartar el futuro pendiente elimina su registro.
 
-### Puente de retrollamada síncrona — `Registration` {#sync-callback-bridge-registration}
+### Puente de callbacks síncronos — `Registration` {#sync-callback-bridge-registration}
 
 ```verum
 let reg = token.register(|| close_file_handle(fd));
-// ... hacer trabajo ...
+// ... realizar trabajo ...
 // Descartar `reg` da de baja ANTES de que se dispare la cancelación. Si la cancelación ya
-// ocurrió, la retrollamada se disparó de forma síncrona dentro de `register()`.
+// ocurrió, el callback se ejecutó síncronamente dentro de `register()`.
 ```
 
-### Cancelación con ámbito — `CancelScope` {#scoped-cancellation-cancelscope}
+### Cancelación con alcance léxico — `CancelScope` {#scoped-cancellation-cancelscope}
 
 ```verum
 let scope = CancelScope.new();
 let token = scope.token();
 spawn worker(token.clone());
 // ... trabajo ...
-// Descartar `scope` cancela `token` (salvo que se haya llamado a `scope.dismiss()`).
+// Descartar `scope` cancela `token` (salvo que se llamara a `scope.dismiss()`).
 ```
 
-Variantes de ámbito:
+Variantes de alcance:
 
 ```verum
 CancelScope.new()                              // autocancelación al descartar
 CancelScope.linked_to(&parent_token)           // patrón de origen hijo
-CancelScope.with_timeout(Duration)             // autocancelación + tiempo de espera
+CancelScope.with_timeout(Duration)             // autocancelación + plazo límite
 scope.dismiss()                                // desactivar la cancelación al descartar
 scope.cancel()                                 // explícita
 ```
@@ -992,15 +994,15 @@ scope.cancel()                                 // explícita
    `CancelReason.ParentCancelled`.
 2. **Combinación**: los tokens de `CancellationToken.combine(&inputs)` se disparan cuando
    se dispara cualquiera de las entradas.
-3. **Idempotencia**: las llamadas posteriores a `cancel_with()` tras una cancelación no tienen
-   efecto; prevalece el motivo de la primera llamada.
-4. **Las retrollamadas y despertadores registrados** se vacían bajo bloqueo y luego se
+3. **Idempotente**: las llamadas posteriores a `cancel_with()` tras una cancelación no
+   tienen efecto; prevalece el motivo de la primera llamada.
+4. **Los callbacks y wakers registrados** se extraen bajo bloqueo y luego se
    invocan sin mantener el bloqueo (sin reentrada).
-5. **Los registros / futuros descartados** se dan de baja automáticamente.
+5. **Los registros y futuros descartados** se dan de baja automáticamente.
 
 ## Suscripción asíncrona a señales — `core.signal` {#async-signal-subscription-core-signal}
 
-En Linux y macOS, `ctrl_c()`, `terminate()` y `hup()` esperan por SIGINT, SIGTERM y SIGHUP, respectivamente. Las tres devuelven `Result<(), SignalStreamError>`. Los servicios que manejan varias señales de apagado pueden usar la señal devuelta para decidir si recargan o salen.
+En Linux y macOS, `ctrl_c()`, `terminate()` y `hup()` esperan a SIGINT, SIGTERM y SIGHUP, respectivamente. Las tres devuelven `Result<(), SignalStreamError>`. Los servicios que manejan varias señales de apagado pueden usar la señal devuelta para decidir si recargan o salen.
 
 ```verum
 mount core.signal.{shutdown_signals, SignalStreamError};
@@ -1011,21 +1013,21 @@ async fn next_shutdown_signal() -> Result<Signal, SignalStreamError> {
 }
 ```
 
-Para notificaciones repetidas, `signal_stream(&signals)?` crea un `AsyncIterator` de `Result<Signal, SignalStreamError>`. Cada suscriptor puede observar una entrega de forma independiente y las llegadas de la misma señal pueden fusionarse. Véase la [referencia de suscripción a señales](./signal.md).
+Para notificaciones repetidas, `signal_stream(&signals)?` crea un `AsyncIterator` de `Result<Signal, SignalStreamError>`. Cada suscriptor puede observar una entrega de forma independiente, y las llegadas de una misma señal pueden coalescer. Véase la [referencia de suscripción a señales](./signal.md).
 
 ## Temporizadores {#timers}
 
 ```verum
-sleep(duration) -> Sleep                   // esperar para suspender
+sleep(duration) -> Sleep                   // esperar con .await para suspender
 sleep_ms(ms)                               sleep_secs(secs)
 sleep_until(deadline: Instant) -> SleepUntil
 
-delay(future) -> Delay<F>                  // retrasar futuro por una duración
+delay(future) -> Delay<F>                  // retrasar el futuro una duración
 timeout(future, duration) -> Timeout<F>    // -> Result<T, TimeoutError>
 debounce(future) -> Debounce<F>            // suprimir llamadas rápidas
 throttle(future) -> Throttle<F>            // limitar tasa
 
-interval(duration) -> Interval              // flujo que dispara según programación
+interval(duration) -> Interval              // flujo que dispara según calendario
 ```
 
 ```verum
@@ -1057,12 +1059,12 @@ rt.spawn(future) -> JoinHandle<T>
 rt.shutdown()                              // no existe variante con plazo límite
 ```
 
-Dentro de un `AsyncRuntime` en ejecución, `.await` sobre un `Future` le proporciona un despertador. Mientras ese futuro está pendiente, el entorno de ejecución atiende las tareas en cola y los temporizadores vencidos. Una tarea puede esperar el `JoinHandle` de un hermano inmediatamente después de lanzarlo. Fuera de un entorno de ejecución registrado, esperar un futuro autónomo continúa sondeándolo tras cesiones cooperativas.
+Dentro de un `AsyncRuntime` en ejecución, `.await` sobre un `Future` le entrega un waker. Mientras ese futuro está pendiente, el entorno de ejecución atiende las tareas encoladas y los temporizadores vencidos. Una tarea puede esperar con `.await` el `JoinHandle` de un hermano inmediatamente después de lanzarlo. Fuera de un entorno de ejecución registrado, esperar un futuro independiente sigue sondeándolo tras cesiones cooperativas.
 
-### Asistentes globales {#global-helpers}
+### Funciones auxiliares globales {#global-helpers}
 
 ```verum
-block_on(future) -> Output                 // usa el entorno de ejecución predeterminado
+block_on(future) -> Output                 // usa el entorno de ejecución por defecto
 spawn(future) -> JoinHandle<T>
 current_runtime() -> Maybe<&AsyncRuntime>
 ```
@@ -1075,8 +1077,8 @@ Ejecutor monohilo para futuros `!Send`:
 let exec = LocalExecutor.new();
 exec.spawn_local(future);
 exec.spawn_local(main_future);
-// `run_until_complete(&mut self) -> Int` NO toma ningún futuro y devuelve el
-// número de tareas que impulsó. Lance todo primero y luego impulse.
+// `run_until_complete(&mut self) -> Int` NO recibe ningún futuro y devuelve el
+// número de tareas que impulsó. Lanza todo primero y luego impulsa.
 // No existe `run_until`.
 let completed = exec.run_until_complete();
 ```
@@ -1091,12 +1093,12 @@ Panic: GetFieldNamed: receiver is not a heap object (kind=nil)
 ```
 
 Cada llamada funciona por separado — `new()`, un `spawn_local` aislado y
-`run_until_complete` sobre un ejecutor vacío regresan sin fallo. El pánico requiere una
-tarea lanzada que realmente llegue a impulsarse, por lo que una sonda que se detuviera antes de
-eso informaría que la API está sana. `block_on` también falla, de forma distinta:
+`run_until_complete` sobre un ejecutor vacío retornan sin error. El pánico requiere una
+tarea lanzada que realmente llegue a impulsarse, por lo que una comprobación que se detuviera antes de
+eso informaría la API como saludable. `block_on` también falla, de otra manera:
 `method 'poll' not found on receiver of runtime kind Int`.
 
-**Qué impulsa un futuro hoy**, probado antes de recomendarlo aquí:
+**Qué impulsa un futuro hoy**, ejecutado antes de recomendarlo aquí:
 
 ```verum
 mount core.async.{spawn};
@@ -1118,9 +1120,9 @@ spawned=6
 joined
 ```
 
-`spawn` devuelve un manejador y esperar ese manejador impulsa la tarea hasta su
-finalización — esperar funciona desde un `fn main` síncrono. Esa es la
-forma que utiliza el ejemplo asíncrono distribuido y es la que debe usarse
+`spawn` devuelve un manejador y esperar el manejador con `.await` impulsa la tarea hasta
+completarse — el `.await` funciona desde una `fn main` síncrona. Esa es la
+forma que utiliza el ejemplo asíncrono incluido, y es la que conviene usar
 hasta que desaparezca esta nota.
 
 :::
@@ -1129,7 +1131,7 @@ hasta que desaparezca esta nota.
 
 ## Configuración de lanzamiento (`spawn`) {#spawn-configuration}
 
-`core.async.spawn_config.spawn_with_config` envía un futuro al entorno de ejecución activo y devuelve un `JoinHandle` para su salida. Tanto el futuro como su salida deben implementar `Send`. La planificación utiliza los valores predeterminados del entorno de ejecución activo. Los ajustes de prioridad, aislamiento, recuperación, reinicio, tiempo de espera y nombre actualmente no tienen efecto de planificación a través de esta función.
+`core.async.spawn_config.spawn_with_config` envía un futuro al entorno de ejecución activo y devuelve un `JoinHandle` para su salida. Tanto el futuro como su salida deben implementar `Send`. La planificación usa los valores por defecto del entorno de ejecución activo. Los ajustes de prioridad, aislamiento, recuperación, reinicio, plazo límite y nombre actualmente no tienen efecto de planificación a través de esta función.
 
 ```verum
 fn submit<F: Future + Send>(future: F) -> JoinHandle<F.Output>
@@ -1145,7 +1147,7 @@ where F.Output: Send
 
 `execute_with_retry(f, max_attempts, backoff_ms)` llama a una operación síncrona que devuelve `Result<T, Text>`. Tras cada fallo espera el retardo base multiplicado por el número de intentos fallidos. Devuelve el primer resultado exitoso o el último error. Un presupuesto de intentos vacío devuelve un error de inmediato.
 
-`execute_with_retry_config(f, config)` aplica retroceso exponencial. `RetryConfig.new` recibe el número total de intentos, el retardo inicial en milisegundos, el retardo máximo en milisegundos y el factor de crecimiento entero. El máximo se aplica a cada retardo, incluido el primero. El valor predeterminado permite tres intentos, con un retardo inicial de 100 ms, un factor de dos y un tope de 5 s.
+`execute_with_retry_config(f, config)` aplica retroceso exponencial. `RetryConfig.new` recibe el número total de intentos, el retardo inicial en milisegundos, el retardo máximo en milisegundos y el factor de crecimiento entero. El máximo se aplica a todo retardo, incluido el primero. El valor por defecto permite tres intentos, con un retardo inicial de 100 ms, un factor de dos y un tope de 5 s.
 
 ```verum
 let retry = RetryConfig.new(4, 25, 200, 2);
@@ -1153,7 +1155,7 @@ let retry = RetryConfig.new(4, 25, 200, 2);
 
 ### Disyuntor {#circuit-breaker}
 
-`CircuitBreakerConfig.new` acepta el número de fallos consecutivos que abre el circuito, el enfriamiento en milisegundos y el número máximo de llamadas de prueba durante la recuperación. Los tres valores deben ser no negativos. Un umbral de fallos de cero abre el circuito en su primer fallo. Un límite de pruebas de cero impide que un circuito abierto admita llamadas de recuperación.
+`CircuitBreakerConfig.new` acepta el número de fallos consecutivos que abre el circuito, el enfriamiento en milisegundos y el número máximo de llamadas de prueba durante la recuperación. Los tres valores deben ser no negativos. Un umbral de fallos cero abre el circuito en su primer fallo. Un límite de pruebas cero impide que un circuito abierto admita llamadas de recuperación.
 
 ```verum
 let mut breaker = CircuitBreaker.new(CircuitBreakerConfig.new(2, 30_000, 1));
@@ -1164,22 +1166,22 @@ breaker.record_failure();
 assert(!breaker.is_call_allowed());
 ```
 
-Tras el enfriamiento, cada comprobación `is_call_allowed()` exitosa reserva una prueba. Las comprobaciones posteriores devuelven `false` una vez alcanzado el límite de pruebas. Una prueba exitosa cierra el circuito. Una prueba fallida inicia otro enfriamiento. Un éxito informado mientras el circuito ya está abierto lo deja abierto.
+Tras el enfriamiento, cada comprobación exitosa de `is_call_allowed()` reserva una prueba. Comprobaciones posteriores devuelven `false` una vez alcanzado el límite de pruebas. Una prueba exitosa cierra el circuito. Una prueba fallida inicia otro enfriamiento. Un éxito notificado mientras el circuito ya está abierto lo deja abierto.
 
 ---
 
-## Asistentes paralelos {#parallel-helpers}
+## Funciones auxiliares paralelas {#parallel-helpers}
 
-Los asistentes consumen una lista en orden de entrada. `parallel_map` devuelve un valor
+Las funciones auxiliares consumen una lista en orden de entrada. `parallel_map` devuelve un valor
 por entrada, `parallel_filter_map` conserva cada carga útil `Some` y
 `parallel_for_each` llama a su visitante una vez por elemento. Un mapeador puede devolver
-un valor propio o una referencia a un argumento externo que viva lo suficiente.
-El intérprete admite un visitante que captura un `Shared<AtomicInt>` por
-valor. Rechaza un visitante que muta una variable de pila capturada.
+un valor en propiedad o una referencia a un argumento externo que viva lo suficiente.
+El intérprete admite un visitante que capture un `Shared<AtomicInt>` por
+valor. Rechaza un visitante que mute una variable capturada en pila.
 
 `parallel_reduce` realiza un plegado por la izquierda y devuelve `Maybe.None` para una
-lista vacía. Estos cuatro asistentes procesan su entrada secuencialmente para cualquier
-número de trabajadores, incluido cero.
+lista vacía. Estas cuatro funciones auxiliares procesan su entrada secuencialmente para cualquier
+cantidad de trabajadores, incluido cero.
 
 `parallel_scan_exclusive` toma una operación asociativa y un valor
 inicial. Su primera salida es el valor inicial y cada salida posterior
@@ -1211,7 +1213,7 @@ future_poll_sync(&mut future, &mut cx) -> Maybe<Output>
 async_sleep_ms(ms) / async_sleep_ns(ns)
 ```
 
-`future_poll_sync` sondea un `Future` una vez. Devuelve `Maybe.Some(output)` al completarse y `Maybe.None` mientras está pendiente. El futuro recibe el despertador del `Context` del llamador. Para un bucle de sondeo manual, mantenga vivo el despertador y cree un contexto a partir de él para cada sondeo. Una salida prestada sigue el tiempo de vida de su origen.
+`future_poll_sync` sondea un `Future` una vez. Devuelve `Maybe.Some(output)` al completarse y `Maybe.None` mientras está pendiente. El futuro recibe el waker del `Context` del llamador. Para un bucle de sondeo manual, mantén vivo el waker y crea un contexto a partir de él en cada sondeo. Una salida prestada sigue el tiempo de vida de su origen.
 
 ---
 
@@ -1231,19 +1233,19 @@ waker.wake_by_ref()  // encola sin consumir
 waker.clone()
 ```
 
-Un clon posee su manejador de notificación y puede sobrevivir al despertador original o
-al contexto de sondeo. Los adaptadores que implementan retrollamadas en crudo construyen un despertador
+Un clon posee su manejador de notificación y puede sobrevivir al waker original o
+al contexto de sondeo. Los adaptadores que implementan callbacks sin procesar construyen un waker
 con `unsafe { Waker.from_raw(raw) }`. El llamador transfiere un manejador vivo
-y garantiza que cada clon conserve datos y retrollamadas válidos.
+y garantiza que cada clon conserva datos y callbacks válidos.
 `wake_by_ref` preserva el manejador. Tanto `wake` como `drop` lo consumen.
 
 ---
 
-## Herencia de contexto a través de `.await` y `spawn` {#context-inheritance-across-await-and-spawn}
+## Herencia de contextos a través de `.await` y `spawn` {#context-inheritance-across-await-and-spawn}
 
-- `.await` preserva literalmente la pila de contextos actual.
-- `spawn` toma una instantánea de la pila de contextos del padre en el momento del lanzamiento.
-- `nursery { spawn ... }` — las tareas heredan los contextos del `nursery`.
+- `.await` preserva la pila de contextos actual literalmente.
+- `spawn` toma una instantánea de la pila de contextos del padre en el momento de `spawn`.
+- `nursery { spawn ... }` — las tareas heredan los contextos de la `nursery`.
 - Los canales **no** propagan contextos (son tuberías puras de datos).
 
 Véase **[Lenguaje → sistema de contextos](/es/docs/language/context-system)** para las reglas.
@@ -1267,19 +1269,19 @@ async fn main() {
 }
 ```
 
-Use `try_acquire()` para intentar la adquisición sin esperar. Transfiera el
-permiso a la operación que posee la ranura, o llame a `permit.release()` para
+Usa `try_acquire()` para intentar la adquisición sin esperar. Transfiere el
+permiso a la operación que posee la ranura, o llama a `permit.release()` para
 devolverlo anticipadamente. `add_permits(n)` aumenta la capacidad disponible.
-Cerrar el semáforo rechaza nuevas adquisiciones y despierta a los en espera pendientes.
+Cerrar el semáforo rechaza nuevas adquisiciones y despierta a quienes esperan pendientes.
 
 Despliegues típicos:
 
-  - distribución de salida acotada (N peticiones HTTP concurrentes)
-  - obtención de conexiones de un pool de BD
-  - limitación de tasa de tareas asíncronas ligadas a CPU (N inferencias paralelas)
-  - contrapresión productor/consumidor sin un canal
+  - abanico saliente acotado (N peticiones HTTP concurrentes)
+  - reserva del pool de conexiones de BD
+  - limitación de tasa para tareas asíncronas limitadas por CPU (N inferencias paralelas)
+  - contrapresión productor/consumidor sin canal
 
-## `backoff` — políticas de retardo de reintento {#backoff-retry-delay-policies}
+## `backoff` — políticas de espera entre reintentos {#backoff-retry-delay-policies}
 
 ```verum
 mount core.async.backoff.{Backoff, BackoffStrategy};
@@ -1300,17 +1302,17 @@ loop {
 }
 ```
 
-Cuatro estrategias estándar en la industria:
+Cuatro estrategias estándar de la industria:
 
 | Estrategia | Fórmula | Notas |
 | -------- | ------- | ----- |
 | `ExponentialNoJitter` | `base × 2^n` | determinista |
-| `ExponentialFullJitter` | `rand(0, base × 2^n)` | predeterminada de AWS |
+| `ExponentialFullJitter` | `rand(0, base × 2^n)` | valor por defecto de AWS |
 | `ExponentialDecorrelated` | `rand(base, prev × 3)` | libro blanco de AWS; óptima para flotas grandes |
 | `FibonacciFullJitter` | `base × F(n+1)` con jitter | rampa más suave |
 
 Aritmética entera protegida contra desbordamiento sobre microsegundos. Una vez que
-`base × 2^attempt` desbordaría UInt64, el valor en bruto
+`base × 2^attempt` desbordaría `UInt64`, el valor bruto se
 satura en `cap_us` — valores patológicos de `max_attempts`
 se estabilizan en el techo configurado en lugar de desbordarse cíclicamente.
 
@@ -1318,8 +1320,8 @@ se estabilizan en el techo configurado en lugar de desbordarse cíclicamente.
 
 ## Véase también {#see-also}
 
-- **[sync](/es/docs/stdlib/sync)** — atómicos, mutex y variables de condición usados por el código asíncrono.
+- **[sync](/es/docs/stdlib/sync)** — atómicos, mutexes y variables de condición usados por código asíncrono.
 - **[runtime](/es/docs/stdlib/runtime)** — `ExecutionEnv`, supervisión.
 - **[time](/es/docs/stdlib/time)** — `Duration`, `Instant`, intrínsecos de tiempo.
-- **[Lenguaje → asíncrono y concurrencia](/es/docs/language/async-concurrency)** — sintaxis superficial (`async fn`, `.await`, `spawn`, `nursery`, `select`).
-- **[Arquitectura → niveles de ejecución](/es/docs/architecture/runtime-tiers)** — detalles internos del ejecutor.
+- **[Lenguaje → asincronía y concurrencia](/es/docs/language/async-concurrency)** — sintaxis superficial (`async fn`, `.await`, `spawn`, `nursery`, `select`).
+- **[Arquitectura → niveles del entorno de ejecución](/es/docs/architecture/runtime-tiers)** — detalles internos del ejecutor.

@@ -1,18 +1,18 @@
 ---
 id: "page:/ja/docs/category/stdlib-io"
 slug: "/ja/docs/category/stdlib-io"
-title: "I/O とシステム"
-description: "I/O とシステム配下の Verum ドキュメントページ一覧。"
+title: "システム・I/O・シグナル"
+description: "「システム・I/O・シグナル」配下の Verum ドキュメントページ一覧。"
 locale: "ja"
 canonicalId: "page:/docs/category/stdlib-io"
-canonicalSha256: "c94bef7adbfec3d5"
+canonicalSha256: "481c3bf8256fe647"
 ---
 
-# I/O とシステム {#i-o-system}
+# システム・I/O・シグナル {#system-i-o-signals}
 
-**I/O とシステム** のすべてのガイドおよびリファレンスページをご覧いただけます:
+**システム・I/O・シグナル**内のすべてのガイドとリファレンスページを閲覧できます：
 
-- [io](/ja/docs/stdlib/io) — ファイル、パス、stdio、プロセス、Read/Write プロトコル、バッファ付き I/O。
-- [time](/ja/docs/stdlib/time) — Duration、Instant、SystemTime、Interval — 単調時間および壁時計時刻。
 - [sys](/ja/docs/stdlib/sys) — V-LLSI カーネルブートストラップ — 直接システムコール、I/O エンジン、プラットフォーム抽象化。
-- [TUI フレームワーク (term)](/ja/docs/stdlib/term/overview)
+- [io](/ja/docs/stdlib/io) — ファイル、パス、標準入出力、プロセス、Read/Write プロトコル、バッファ付き I/O。
+- [time](/ja/docs/stdlib/time) — Duration、Instant、SystemTime、Interval — 単調増加時間および壁時計時間。
+- [signal](/ja/docs/stdlib/signal) — Linux および macOS でのプロセスシグナルの購読

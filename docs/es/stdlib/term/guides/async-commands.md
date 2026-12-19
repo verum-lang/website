@@ -4,7 +4,7 @@ title: Comandos asíncronos y suscripciones
 description: Operación asíncrona al estilo Verum — reificada, cancelable, asíncrona.
 locale: "es"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "d58e68ea6e35c969"
+canonicalSha256: "e716fdcfc31123f9"
 slug: "/es/docs/stdlib/term/guides/async-commands"
 ---
 

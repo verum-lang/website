@@ -1,41 +1,41 @@
 ---
 sidebar_position: 8
 title: "subtle — 常量时间操作与内存清零"
-description: "由机器绝不能做的事所定义的操作——绝不泄露时序信息，也绝不省略擦除操作。"
+description: "由机器绝不能做的事所定义的操作 — 绝不泄露时序信息，绝不省略内存擦除。"
+status: partial
 locale: "zh"
 canonicalId: "stdlib/subtle"
-canonicalSha256: "1dd77c3bb41a1630"
+canonicalSha256: "4b1e552f5ebb6f60"
 slug: "/zh/docs/stdlib/subtle"
 ---
 
 # `core.subtle` — 由“绝不能发生之事”定义的操作 {#core-subtle-operations-defined-by-what-must-not-happen}
 
-普通代码由其计算出的值来规范。而这里的操作则由计算过程中**绝不能**发生的事情来规范——正因如此，一个看似显而易见的改写往往会悄无声息地破坏它们。
+普通代码由它计算出的值来规范。这里的操作则由它在计算过程中**绝不能**发生的事情来规范 — 这也正是为什么看似合理的改写会悄无声息地破坏它们。
 
-* `constant_time` — 执行时间不依赖于机密数据的比较与选择操作。对两个字节串使用 `==` 会在首个差异处提前退出，因此其运行时间会泄露正确前缀的长度：这足以让攻击者逐字节伪造 MAC 标签。
-* `zeroize` — 在编译器优化后依然保留的内存擦除操作。编译器可能会删除对后续不再读取的内存的写入操作，而这恰恰就是在释放密钥前擦除密钥时的代码形态。
+* `constant_time` — 运行时间不依赖于秘密数据的比较与选择。对两个字节串使用 `==` 会在第一个差异处退出，因此其运行时间会泄露正确前缀的长度：这足以让人逐字节伪造 MAC 标签。
+* `zeroize` — 能够经受编译器优化的擦除操作。编译器可能会删除对“此后不再被读取的内存”的写入，而这恰好正是释放密钥前擦除密钥的模式。
 
-随机数相关功能已迁移至 [`core.random`](/zh/docs/stdlib/random)，在那里可以显式地选择密码学安全伪随机数生成器（CSPRNG）或可复现生成器。
+随机数位于 [`core.random`](/zh/docs/stdlib/random)，在那里必须于 `mount` 行显式选择 CSPRNG（`core.random.secure`）还是可重现生成器（`core.random.deterministic`）。
 
-每个密码学程序都需要这三个原语，如今它们都汇集于此。每个原语虽小却至关重要——一旦误用了错误的替代品（常规 `==`、对调试友好的清零或用户态 RNG），现实世界中的密码学部署就会因此沦陷。
+每个密码学程序都需要的这两个小原语位于此处 — 使用朴素替代品（常规 `==` 或会被死存储消除优化掉的普通清零）可以通过常规测试，却会在生产环境中泄露秘密。
 
-## 为什么是这两项？ {#why-these-two}
+## 为什么是这两个？ {#why-these-two}
 
-| 需求 | 会失效的朴素替代方案 | 应当使用的原语 |
+| 需求 | 会失败的朴素替代方案 | 应使用的原语 |
 |---|---|---|
-| 将机密字节切片与用户提供的切片进行比较 | `==` | [`constant_time_eq`](#constant-time-equality) |
-| 在释放前从内存中清除机密字节 | `= 0` / `memset` | `verum.mem.zeroise` 内建函数 —— 参见 [Zeroise](#zeroise-clearing-secrets-from-memory) |
-| 生成密码学安全的随机字节 | `rand.random`、`Math.random()` | `verum.rng.fill_secure` 内建函数 |
+| 将秘密字节切片与用户提供的切片进行比较 | `==` | [`constant_time_eq`](#constant-time-equality) |
+| 在释放前清除内存中的秘密字节或 `Text` | `= 0` / 普通 `memset` | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
 
-其中的共同点在于：每一种替代方案看起来都正确，也能通过测试，但在生产环境中面对实际攻击时会泄露机密信息。
+核心主旨：每种替代方案看起来都正确，在测试中也能正常运行，但在生产环境中面对实际攻击时会泄露秘密。
 
 ---
 
-## 常量时间相等性比较 {#constant-time-equality}
+## 常量时间相等性 {#constant-time-equality}
 
 ### 问题所在 {#the-problem}
 
-假设你正在验证请求中附带的 HMAC 标签。朴素的检查写法如下：
+假设你正在验证请求所附带的 HMAC 标签。朴素检查如下：
 
 ```verum
 if received_tag == expected_tag {
@@ -45,23 +45,23 @@ if received_tag == expected_tag {
 }
 ```
 
-在现代 CPU 上，字节切片的 `==` 会在遇到第一个不匹配的字节时短路退出。该函数耗时与匹配前缀的长度成正比：
+在现代 CPU 上，字节切片的 `==` 会在第一个不匹配处短路退出。该函数耗时与匹配前缀长度成正比：
 
 - 0 个匹配字节 → ~1 ns。
 - 1 个匹配字节 → ~2 ns。
 - 2 个匹配字节 → ~3 ns。
 - ...
 
-攻击者通过多次探测并测量响应时间，就能从第一个字节开始逐字节地推算出完整标签。一个 32 字节的 MAC（256 位安全性）大约只需向远程服务器发送 32 × 256 = 8192 次探测即可被攻破——这在实际中完全可行。
+攻击者通过多次探测测量响应时间，就能从第一个字节开始逐字节获知标签内容。一个 32 字节的 MAC（256 位安全性）只需向远程服务器发起约 32 × 256 = 8192 次探测即可攻破 — 这在实践中完全可行。
 
-这种攻击并非纸上谈兵。[Xbox 360 签名密钥恢复攻击](https://www.youtube.com/watch?v=9Jrht_UwA7o)、[Lucky-13 TLS 攻击](https://en.wikipedia.org/wiki/Lucky_Thirteen_attack) 以及 [针对 OpenSSL ECDSA 的时序攻击](https://eprint.iacr.org/2018/367)——全都利用了同一类时序侧信道。
+这种攻击并非停留在理论上。[Xbox 360 签名密钥恢复](https://www.youtube.com/watch?v=9Jrht_UwA7o)、[Lucky-13 TLS 攻击](https://en.wikipedia.org/wiki/Lucky_Thirteen_attack)以及 [OpenSSL ECDSA 时序攻击](https://eprint.iacr.org/2018/367) — 全都利用了同一类时序侧信道。
 
 ### 解决方案 {#the-fix}
 
-无论首个不匹配字节位于何处，`constant_time_eq(a, b)` 的运行时间都保持恒定。其实现如下：
+无论第一个不匹配位于何处，`constant_time_eq(a, b)` 的运行时间都相同。其实现如下：
 
 ```verum
-pub fn constant_time_eq(a: &[Byte], b: &[Byte]) -> Bool {
+public fn constant_time_eq(a: &[Byte], b: &[Byte]) -> Bool {
     if a.len() != b.len() { return false; }
     let mut diff: UInt32 = 0;
     let mut i = 0;
@@ -75,9 +75,9 @@ pub fn constant_time_eq(a: &[Byte], b: &[Byte]) -> Bool {
 
 关键特性：
 
-1. **无短路退出。** 无论输入如何，循环固定迭代 `a.len()` 次。
-2. **向 `diff` 异或累积。** 当且仅当每个字节都匹配时，`diff` 才为 `0`。末尾读取 `diff == 0` 是结果离开常量时间域的唯一位置。
-3. **长度检查不是机密。** 攻击者已经知道自己提交的探测输入长度，因此在长度不匹配时提前返回不会泄露任何他们尚未知晓的信息。
+1. **无短路退出。** 无论内容如何，循环都会迭代 `a.len()` 次。
+2. **向 `diff` 异或累积。** 当且仅当每个字节都匹配时，`diff` 才为 `0`。在最后读取 `diff == 0` 是结果离开常量时间域的唯一一点。
+3. **长度检查不是秘密。** 攻击者已经知道自己探测输入的长度（这是他们提交的），因此在长度不匹配时提前返回不会泄露任何他们尚不知道的信息。
 
 ### API {#api}
 
@@ -92,31 +92,31 @@ mount core.subtle.constant_time.{
 @verify(constant_time)
 public fn constant_time_eq(a: &[Byte], b: &[Byte]) -> Bool;
 
-/// 三路比较（类似 strcmp，返回 -1 / 0 / +1）—— 常量时间。
-/// 供大整数密码学原语中的 MPI 比较使用。
+/// 三路比较（类似 strcmp 的 -1 / 0 / +1）— 常量时间。
+/// 由大整数密码学原语中的 MPI 比较使用。
 @verify(constant_time)
 public fn constant_time_compare(a: &[Byte], b: &[Byte]) -> Int;
 ```
 
-`@verify(constant_time)` 属性用于指示代码生成后端**拒绝**任何会重新引入数据相关分支或数据相关内存访问的优化。带有此注解的生产构建会在编译期强制执行该约束。
+`@verify(constant_time)` 属性向代码生成后端发出请求，要求**拒绝**任何会重新引入数据相关分支或内存访问的优化。带有此注解的生产构建会在编译期强制执行该约束。
 
-### 何时使用——每次比较机密数据时 {#when-to-use-every-time-you-compare-secrets}
+### 何时使用 — 每次比较秘密时都应使用 {#when-to-use-every-time-you-compare-secrets}
 
-在以下场景中，务必使用 `constant_time_eq`（绝不要使用 `==`）：
+在以下场景中务必使用 `constant_time_eq`（切勿使用 `==`）：
 
 - 验证 HMAC / Poly1305 / HKDF 输出标签。
-- 将 AEAD 标签与计算出的值进行比较（AEAD 自身的 `decrypt` 已在内部执行此操作；但如果你自行编写组合密码逻辑，也必须这样做）。
-- 将 ECDSA / Ed25519 / ML-DSA 签名的“整数分量”与预期模式进行比对。
-- 验证密码（不过对于密码，使用 Argon2 等*密码哈希*比 HMAC 更为合适）。
+- 将 AEAD 标签与计算值进行比较（AEAD 自身的 `decrypt` 已在内部执行此操作；若你自行编写了组合密码逻辑，也必须如此）。
+- 将 ECDSA / Ed25519 / ML-DSA 签名的“整数分量”与期望模式进行比较。
+- 验证密码（不过对于密码，像 Argon2 这样的*密码哈希*比 HMAC 更合适）。
 - 检查证书指纹。
-- 比较任何密码学机密（会话密钥、承载令牌等）。
+- 比较任何密码学秘密（会话密钥、承载令牌等）。
 
 ### 何时不使用 {#when-not-to-use}
 
-- 用于**非机密数据**——例如文件路径、URL、头部名称、协议标识符。此时使用 `==` 完全没问题且更快。
-- 用于长度本身也是机密的**长度前缀验证**不透明数据块——在这种情况下，应先将输入填充至统一大小，然后再进行比较。
+- 用于**非秘密数据** — 文件路径、URL、请求头名称、协议标识符。此时用 `==` 即可且更快。
+- 用于**长度前缀校验的**不透明二进制块，且长度本身也是秘密时 — 在这种情况下，应先将输入填充到统一大小，再进行比较。
 
-### 快速示例——为 Cookie 签名 {#quick-example-signing-a-cookie}
+### 快速示例 — 为 Cookie 签名 {#quick-example-signing-a-cookie}
 
 ```verum
 mount core.mac.hmac.{hmac_sha256};
@@ -124,77 +124,104 @@ mount core.subtle.constant_time.{constant_time_eq};
 
 fn verify_cookie(key: &[Byte], payload: &[Byte], tag: &[Byte; 32]) -> Bool {
     let expected = hmac_sha256(key, payload);
-    constant_time_eq(&expected, tag)    // ⚠ 切勿写成 `expected == *tag`
+    constant_time_eq(&expected, tag)    // ⚠ 切勿使用 `expected == *tag`
 }
 ```
 
-### 示例——验证 AEAD 标签（已内置处理） {#example-verifying-an-aead-tag-done-for-you}
+### 示例 — 验证 AEAD 标签（已为你内置） {#example-verifying-an-aead-tag-done-for-you}
 
-高层 AEAD API（`Aes128Gcm.decrypt`、`ChaCha20Poly1305.decrypt`）已在内部使用 `constant_time_eq`。只有当你在 AEAD 层之下直接工作时，才需要手动调用它。
+高层 AEAD API（`Aes128Gcm.decrypt`、`ChaCha20Poly1305.decrypt`）已经在内部使用了 `constant_time_eq`。只有当你在 AEAD 层以下工作时才需要手动调用它。
 
-### 算法——为什么 `diff == 0` 是安全的 {#algorithm-why-diff-0-is-safe}
+### 算法 — 为何 `diff == 0` 是安全的 {#algorithm-why-diff-0-is-safe}
 
-末尾的 `diff == 0` 检查会从一个 32 位整数生成布尔值。在大多数 CPU 架构上，`CMP` + `SETE` 会将其编译为单条无分支指令。在编译器可能插入条件跳转的架构上，`@verify(constant_time)` 属性会促使代码生成器将其降级为位运算（`diff |= (diff >> 16); diff |= (diff >> 8); …`），以保持无分支执行。
+末尾的 `diff == 0` 检查从一个 32 位整数生成 Bool。在大多数 CPU 架构上，`CMP` + `SETE` 会将其编译为单条无分支指令。在编译器可能插入条件跳转的架构上，`@verify(constant_time)` 属性会使代码生成降级为位运算（`diff |= (diff >> 16); diff |= (diff >> 8); …`）以保持无分支。
 
 ---
 
-## Zeroise — 从内存中清除机密数据 {#zeroise-clearing-secrets-from-memory}
+## 清零 — 从内存中清除秘密 {#zeroise-clearing-secrets-from-memory}
 
 ### 问题所在 {#the-problem-1}
 
-当承载机密数据的值（私钥、会话密钥、密码）离开作用域时，这些字节仍会残留在内存中，直到被其他数据覆盖为止。分页内存可能通过 swap 写入磁盘；核心转储（core dump）可能将其捕获；事后攻击者（对被扣押设备进行取证分析）也有可能将其恢复。
+当携带秘密的值（私钥、会话密钥、密码）离开作用域时，这些字节仍会留在内存中，直到其他数据覆盖它们。分页内存可能会通过交换分区（swap）落盘；核心转储（core dump）可能会捕获它；事后攻击者（对被扣押设备进行取证分析）也能恢复它们。
 
-朴素的 `buf = [0; 32]` 无济于事——聪明的优化编译器会发现 `buf` 之后再也不会被读取，从而将整个清零操作作为“死存储消除（dead store elimination, DSE）”彻底删除。这一陷阱几乎坑过每一种语言中的密码学代码——OpenSSL 不得不引入 `OPENSSL_cleanse`，libsodium 提供了 `sodium_memzero`，Rust 生态则有 `zeroize` crate。
+朴素的 `buf = [0; 32]` 无济于事 — 聪明的优化编译器会发现 `buf` 此后再也不会被读取，于是将整段清零作为“死存储消除（dead store elimination）”彻底删除。这一问题曾坑过所有语言中的密码学代码 — OpenSSL 不得不引入 `OPENSSL_cleanse`，libsodium 有 `sodium_memzero`，Rust 有 `zeroize` crate。
 
 ### 解决方案 {#the-fix-1}
 
-一个合格的 `zeroise` 函数应当：
+一个 `zeroise` 函数应当：
 
-1. 向内存写入零值。
-2. 具有编译器可见的副作用，以阻止死存储消除（DSE）。
-3. 理想情况下，在平台支持时调用特定于平台的系统调用（`explicit_bzero`、`memset_s`、`SecureZeroMemory`）。
+1. 向内存写入零。
+2. 具有编译器可见的副作用，以防止死存储消除 (DSE)。
+3. 理想情况下在可用时使用平台特定系统调用（`explicit_bzero`、`memset_s`、`SecureZeroMemory`）。
 
-### 当前模式——使用内建函数（Intrinsic） {#today-s-pattern-the-intrinsic}
+### API — `core.subtle.zeroize` {#api-core-subtle-zeroize}
 
-编译器内建函数 `verum.mem.zeroise` 带有*不可省略（don't elide）*提示，能够躲过 DSE 优化，并在提供对应机制的平台上降级为 `explicit_bzero` / `memset_s` / `SecureZeroMemory`：
+`core.subtle.zeroize` 通过 `secure_zero` 编译器内建原语（intrinsic）路由，它会降级为易失性（volatile）LLVM `memset`（`llvm.memset.p0.i64(..., i1 true)`）。由于该写入是易失性的，包括死存储消除和 `MemCpyOpt` 在内的优化遍（pass）在 `-O0` 到 `-O3` 以及 LTO 下都会保留它。
 
 ```verum
-fn wipe(buf: &mut [Byte; 32]) {
-    @intrinsic("verum.mem.zeroise", buf);
+mount core.subtle.zeroize.{secure_zero, secure_zero_text, secure_zero_bytes};
+
+/// 通过易失性 memset 将字节切片清零。空切片为空操作。
+public fn secure_zero(slice: &mut [Byte]);
+
+/// 在保留字节长度的同时，将 `text` 中的每个字节替换为 NUL。
+/// 拥有的存储会使用易失性写入擦除；字面量支持或共享的存储会被替换为全新的全零缓冲区。
+public fn secure_zero_text(text: &mut Text);
+
+/// 通过易失性 memset 将 `ptr` 处的 `n` 个字节清零。
+/// 安全性：`ptr` 必须非空，且指向至少 `n` 个字节的可写、独占访问区域。
+public unsafe fn secure_zero_bytes(ptr: &mut Byte, n: USize);
+```
+
+### 快速示例 — 擦除临时密钥缓冲区 {#quick-example-wiping-a-temporary-key-buffer}
+
+```verum
+mount core.subtle.zeroize.{secure_zero, secure_zero_text};
+
+fn use_ephemeral_secret() {
+    let mut key: [Byte; 32] = derive_session_key();
+    authenticate(&key);
+    secure_zero(&mut key);
+
+    let mut token = fetch_bearer_token();
+    send_header(&token);
+    secure_zero_text(&mut token);
 }
 ```
 
-一个稳定的包装模块（`core.subtle.zeroize`）已列入本模块的近期新增计划——待其落地后，调用方式将简化为 `zeroise(buf)`。在此之前，该内建函数是清除机密数据的权威方式。
+关键不变量与常见陷阱：
 
-### 最佳实践——纵深防御 {#best-practices-defence-in-depth}
+- **不会释放存储。** `secure_zero` 原地覆写字节，不会释放容器。请在擦除后释放或销毁该值。
+- **仅覆盖传入的缓冲区。** 在调用 `secure_zero` 或 `secure_zero_text` 之前创建的副本仍保留其原始字节。
+- **常量时间覆写。** 切片的每个字节都会在没有数据相关分支的情况下被写入。
 
-- **缩短机密生命周期。** 让密钥在作用域内停留的时间尽可能短。仅在使用前立即从密钥库加载，用后即刻清零。
-- **禁止调试打印。** 拒绝为机密类型实现 `Debug` 格式化。未来的 `@opaque_debug` 属性将在静态层面强制执行此规则。
-- **使用硬件密钥库。** 对于长期密钥，最理想的状态是根本不让其进入进程内存——改用硬件安全模块（HSM）、平台 KMS，或仅在使用时解密的 TPM 封装数据块。
-- **规避 panic-on-drop 陷阱。** 在 drop 过程中发生 panic 可能会阻止清零逻辑执行。应优先采用无论如何退出作用域都会执行清零的 [`ScopeGuard`](https://docs.verum-lang.org/docs/stdlib/runtime) 模式。
+### 最佳实践 — 纵深防御 {#best-practices-defence-in-depth}
+
+- **短生命周期秘密。** 尽可能缩短密钥在作用域内的存活时间。仅在使用前立即从密钥库加载，使用后立即清零。
+- **禁止调试打印。** 拒绝为秘密类型实现 `Debug` 格式化。未来的 `@opaque_debug` 属性将对此进行静态强制约束。
+- **硬件密钥库。** 对于长期密钥，最理想的位置是根本不进入进程内存 — 硬件安全模块 (HSM)、平台 KMS，或仅在使用时解密的 TPM 封装二进制块。
+- **避免 Drop-on-panic 隐患。** panic 时的析构异常可能会阻止清零执行。优先使用无论如何退出作用域都会执行清零的 [`ScopeGuard`](/zh/docs/stdlib/runtime) 模式。
 
 ---
 
 ## 与其他模块的关系 {#relationship-to-other-modules}
 
-- [`mac/hmac`](/zh/docs/stdlib/mac) — HMAC-SHA-2 家族。务必使用 `constant_time_eq` 验证标签。
+- [`mac/hmac`](/zh/docs/stdlib/mac) — HMAC-SHA-2 系列。务必使用 `constant_time_eq` 验证标签。
 - [`aead`](/zh/docs/stdlib/security/aead) — AEAD 解密内部已使用 `constant_time_eq`。
-- [`ecc/x25519`](/zh/docs/stdlib/security/ecc) — 依赖 `verum.rng.fill_secure` 生成标量。
-- [`pq/ml_kem`](/zh/docs/stdlib/security/pq) — 密钥生成同样依赖上述机制。
+- [`random`](/zh/docs/stdlib/random) — 密码学安全随机数生成器与确定性随机数生成器（`core.random.secure` / `core.random.deterministic`）。
 
 ---
 
 ## 文件布局 {#file-layout}
 
-| 文件 | 职责 |
+| 文件 | 作用 |
 |---|---|
-| `core/subtle/constant_time.vr` | 时序安全比较 + 三路比较 |
-| `core/random/secure.vr` | 基于 `verum.rng.fill_secure` 内建函数构建的随机辅助工具 |
+| `core/subtle/mod.vr` | 总览模块，重新导出 `constant_time` 与 `zeroize` |
+| `core/subtle/constant_time.vr` | 时序安全的相等性比较（`constant_time_eq`）与三路比较（`constant_time_compare`） |
+| `core/subtle/zeroize.vr` | 易失性内存擦除（`secure_zero`、`secure_zero_text`、`secure_zero_bytes`） |
 
 ## 参考资料 {#references}
 
-- [NIST SP 800-90A](https://csrc.nist.gov/publications/detail/sp/800-90a/rev-1/final) — 随机数生成器（Random Bit Generator）建议规范
-- [RFC 4086](https://datatracker.ietf.org/doc/html/rfc4086) — 安全性所需的随机性要求
-- [Bernstein 的时序攻击论文](http://cr.yp.to/antiforgery/cachetiming-20050414.pdf) — 针对 AES 的经典缓存时序攻击
+- [Bernstein 时序攻击论文](http://cr.yp.to/antiforgery/cachetiming-20050414.pdf) — 针对 AES 的经典缓存时序攻击
 - [`libsodium` 设计原则](https://libsodium.gitbook.io/doc/)
-- [Rust `subtle` crate](https://docs.rs/subtle/) — Rust 生态中的同类常量时间原语
+- [Rust `subtle` crate](https://docs.rs/subtle/) — Rust 生态中类似的常量时间原语

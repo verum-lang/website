@@ -1,245 +1,304 @@
 ---
 sidebar_position: 5
-title: CBGR-Interna
+title: "CBGR-Interna"
 description: "Verum-Dokumentation: CBGR-Interna."
 locale: "de"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "5e62cc1a4033cb89"
+canonicalSha256: "79058b2a617719c9"
 slug: "/de/docs/architecture/cbgr-internals"
 ---
 
 # CBGR-Interna {#cbgr-internals}
 
-Diese Seite richtet sich an Compiler-Entwickler und alle, die sich für die
-internen Mechanismen von CBGR (Capability-basierte Generationenreferenzen) interessieren. Die benutzerseitige Sicht finden Sie unter
+Diese Seite behandelt das Laufzeit-Layout, die Validierungssequenz und die
+Compile-Zeit-Hochstufungsanalysen hinter CBGR (Capability-basierte
+Generationenreferenzen). Das benutzerseitige Modell finden Sie unter
 [Sprache → CBGR](/de/docs/language/cbgr).
 
 ## Datenstrukturen {#data-structures}
 
 ### AllocationHeader {#allocationheader}
 
-32 Bytes, jeder CBGR-verfolgten Allokation vorangestellt, auf 32 Bytes ausgerichtet
-(eine vollständige Cache-Line auf x86_64 / aarch64).
+32 Bytes, unmittelbar vor jeder CBGR-verfolgten Heap-Nutzlast
+vorangestellt, 32-Byte-ausgerichtet (**eine halbe 64-Byte-Cache-Line** auf
+x86_64 und aarch64). Sowohl der Stufe-0-Interpreter als auch die
+Stufe-1-AOT-Laufzeit teilen dieses eine kanonische Layout, das in
+`core/mem/header.vr` deklariert und durch die `ALLOCATION_HEADER_*`-Offset-Konstanten
+in `crates/verum_common/src/layout.rs` festgelegt ist.
 
-```c
-// stdlib/mem/header.vr, @repr(C, align(32))
-type AllocationHeader is {
-    uint32_t size;          //  4 B — Nutzdatengröße
-    uint32_t alignment;     //  4 B — Ausrichtung der Nutzdaten
-    uint32_t generation;    //  4 B — CBGR-Zähler, bei Freigabe erhöht
-    uint16_t epoch;         //  2 B — Zähler für Überlaufsicherheit
-    uint16_t capabilities;  //  2 B — 8 Capability-Flags
-    uint32_t type_id;       //  4 B — Laufzeit-Typinformation
-    uint32_t flags;         //  4 B — Drop-Implementierung, gepinnt usw.
-    uint32_t reserved[2];   //  8 B — für zukünftige Verwendung reserviert
+```verum
+// core/mem/header.vr
+@repr(C, align(32))
+public type AllocationHeader is {
+    size: UInt32,            // Offset  0 (4 B) — Nutzlastgröße in Bytes (ohne Header)
+    alignment: UInt16,       // Offset  4 (2 B) — angeforderte Benutzer-Ausrichtung (validiert ≤ 4096)
+    base_offset: UInt16,     // Offset  6 (2 B) — Header-Adresse − malloc-Basis (vorderer Versatz)
+    generation: UInt32,      // Offset  8 (4 B) — CBGR-Generationenzähler (atomar)
+    epoch_and_caps: UInt32,  // Offset 12 (4 B) — gepackt: Epoche (untere 16 Bits) + Capabilities (obere 16 Bits)
+    type_id: UInt32,         // Offset 16 (4 B) — Laufzeit-Typbezeichner
+    flags: UInt32,           // Offset 20 (4 B) — Allokations-Zustandsflags
+    ref_count: UInt32,       // Offset 24 (4 B) — atomarer Referenzzähler (startet bei 1)
+    total: UInt32,           // Offset 28 (4 B) — voller malloc-Bereich (vorderer Versatz + 32 + Benutzergröße)
 };
 ```
 
-`generation` + `epoch` sind so angeordnet, dass sie mit einem einzigen
-64-Bit-Atomzugriff geladen werden können — `load_generation_epoch_combined()` erledigt genau das
-auf dem Fast-Path mit `Acquire`-Ordering. `free` verwendet `Release` auf demselben
-Wort, sodass die Sichtbarkeit für Leser ohne vollständige Speicherbarriere garantiert ist.
+`generation` (Offset 8) und `epoch_and_caps` (Offset 12) liegen
+benachbart auf einer 8-Byte-Grenze, sodass
+`load_generation_epoch_combined()` beide auf dem Hot-Path in einem
+einzigen atomaren 64-Bit-`Acquire`-Ladevorgang lesen kann. Freigabe und
+Widerruf aktualisieren den Header mit `Release`/`AcqRel`-Speicherordnung,
+sodass die Sichtbarkeit für Leser ohne eine zusätzliche vollständige
+Speicherbarriere garantiert ist.
 
 ### ThinRef\<T\> {#thinref}
 
-16 Bytes. Wird für `T` mit bekannter Größe (`sized`) verwendet.
+16 Bytes (passt in zwei 64-Bit-Register). Wird für `T` mit bekannter
+Größe auf Stufe 0 (`&T`) und Stufe 1 (`&checked T`) verwendet; Stufe 2
+(`&unsafe T`) wird auf einen 8-Byte-Rohzeiger abgesenkt.
 
-```c
-type ThinRef is<T> {
-    T*        ptr;
-    uint32_t  generation;
-    uint32_t  epoch_caps;  // 16 Bits Epoche + 16 Bits Capabilities
+```verum
+// core/mem/thin_ref.vr
+@repr(C, size(16), align(8))
+public type ThinRef<T> is {
+    ptr: &unsafe T,          // Offset  0 (8 B) — Zeiger auf die Benutzer-Nutzlast (Header bei ptr - 32)
+    generation: UInt32,      // Offset  8 (4 B) — erwarteter Generationenzähler
+    epoch_and_caps: UInt32,  // Offset 12 (4 B) — Capabilities (Bits 0–15) + Epoche (Bits 16–31)
 };
 ```
 
 ### FatRef\<T\> {#fatref}
 
-32 Bytes. Wird verwendet, wenn `T` unsized ist (Slices, `dyn`), oder für innere
-Referenzen, die einen Offset in eine größere Allokation benötigen.
+32 Bytes (eine halbe 64-Byte-Cache-Line). Wird verwendet, wenn `T` ohne
+feste Größe ist (Slices, `dyn`-Protokollobjekte) oder für Subslice-Sichten,
+die einen Byte-Offset von der Basisallokation mitführen.
 
-```c
-type FatRef is<T> {
-    T*        ptr;                  // 8 B
-    uint32_t  generation;           // 4 B
-    uint32_t  epoch_caps;           // 4 B — Epoche:16 | Caps:16
-    uint64_t  metadata;             // 8 B — Slice-Länge, dyn-Vtable, …
-    uint32_t  offset;               // 4 B — ungleich null bei inneren Referenzen
-    uint32_t  reserved;             // 4 B — Ausrichtung + Reserve für Erweiterungen
+```verum
+// core/mem/fat_ref.vr
+@repr(C, size(32), align(8))
+public type FatRef<T> is {
+    ptr: &unsafe Byte,         // Offset  0 (8 B) — Zeiger auf die Benutzer-Nutzlast
+    generation: UInt32,        // Offset  8 (4 B) — erwarteter Generationenzähler
+    epoch_and_caps: UInt32,    // Offset 12 (4 B) — Capabilities (Bits 0–15) + Epoche (Bits 16–31)
+    metadata: Int,             // Offset 16 (8 B) — Slice-Länge oder dyn-Vtable-Zeiger
+    offset_from_base: UInt32,  // Offset 24 (4 B) — Byte-Offset von der Basisallokation (für Subslices)
+    reserved: UInt32,          // Offset 28 (4 B) — Slice-Speicherformat (0 = Wert-Slots, 1/2/4/8 = gepackte Ints, 0x84/0x88 = gepackte Floats)
 };
 ```
 
 ## Prüfsequenz {#check-sequence}
 
-```c
-T* deref(ThinRef<T> r) {
-    Header* h = (Header*)((uint8_t*)r.ptr - sizeof(Header));
-    if (__builtin_expect(h->generation != r.generation, 0)) {
-        handle_use_after_free(&r, h);
+Da die Benutzer-Nutzlast 32 Bytes hinter `AllocationHeader` beginnt
+(`HEADER_SIZE = 32`) und `generation` an Offset `+8` innerhalb des
+Headers liegt, befindet sich `header.generation` bei **`user_ptr - 24`**
+(`-32 + 8`).
+
+```verum
+// Konzeptionelle Fast-Path-Prüfung passend zu core/mem/header.vr
+unsafe fn validate_thin_ref<T>(r: ThinRef<T>) -> &unsafe T {
+    let header = AllocationHeader.from_user_ptr(r.ptr as &unsafe Byte);
+    if header.load_generation() != r.generation {
+        panic("use-after-free detected: CBGR generation mismatch");
     }
-    return r.ptr;
+    r.ptr
 }
 ```
 
-Auf x86_64 kompiliert dies zu:
+Auf x86_64 wird der Fast-Path der Generationenprüfung wie folgt abgesenkt:
 
-```
-    mov    rax, [rdi]                 ; Zeiger laden
-    mov    ecx, [rax - 16]            ; header.generation laden
-    cmp    ecx, [rdi + 8]             ; mit ref.generation vergleichen
+```asm
+    mov    rax, [rdi]                 ; r.ptr laden (Benutzer-Nutzlast, 32 Bytes hinter AllocationHeader)
+    mov    ecx, [rax - 24]            ; header.generation laden (Offset +8 im 32-Byte-Header)
+    cmp    ecx, [rdi + 8]             ; mit r.generation vergleichen
     jne    .uaf_handler
     ret
 ```
 
-Gemessen: 55 Takte, ~13,8 ns auf einem M3 Max.
+Der CBGR-Validierungs-Fast-Path zielt auf ein **`< 15 ns`-Entwurfsbudget**
+pro Stufe-0-Dereferenzierung ab (und `0 ns` Prüf-Overhead für Stufe 1
+`&checked T` und Stufe 2 `&unsafe T` unter AOT).
 
 ## Allokator {#allocator}
 
-Basierend auf der Segment-Architektur von Mimalloc:
+Die Speicherschicht der Standardbibliothek (`core/mem/segment.vr`,
+`core/mem/size_class.vr`, `core/mem/allocator.vr`) folgt einem
+segmentierten Heap-Design im Mimalloc-Stil:
 
-- **Segment**: 32 MiB virtueller Bereich, verzögert (lazy) committet.
-- **Page**: Unterteilung eines Segments; jede Page enthält eine Größenklasse.
-- **Größenklasse**: 73 Klassen in 12,5-%-Abständen, von 8 Bytes
-  bis 4 MiB.
-- **LocalHeap**: thread-lokaler Cache; sperrfreier (lock-free) Fast-Path.
-- **Free-List**: pro Page, bei voller Page umgekehrt, um LIFO für
-  Cache-Lokalität beizubehalten.
+- **Segment** (`MemSegment`): 32 MiB virtueller Speicherbereich, unterteilt
+  in 64-KiB-Slices, bedarfsorientiert (lazy) committet.
+- **Seite** (`Page`): 64-KiB-Slab-Seite innerhalb eines Segments; jede Seite
+  bedient eine Größenklasse.
+- **Größenklassen** (`core/mem/size_class.vr`): 73 Bins (`BIN_COUNT = 73`)
+  in Abständen von ~12,5 % von 8 Bytes bis 5 MiB, wobei Bin 73 sehr große
+  Direktallokationen übernimmt.
+- **Thread-lokaler Heap** (`AllocatorLocalHeap`): thread-lokaler Cache für
+  lockfreie Fast-Path-Allokation und das Abarbeiten entfernter Freigaben.
 
 Freigeben eines Objekts:
-1. Erhöht `header.generation` atomar.
-2. Schiebt den Slot auf die Free-List der Page.
+1. Erhöht atomar `header.generation` (Überlaufbehandlung über
+   Epochen-Fortschaltung).
+2. Gibt den Slot an die Freiliste der Seite zurück.
 
-Ein Leser kann eine CBGR-Allokation explizit über `acquire_hazard` veröffentlichen, ihre Quelle erneut prüfen und den Guard bis zum letzten Zugriff behalten. Ein Eigentümer, der die Allokation aus der Veröffentlichung entfernt, übergibt sie an `retire_hazard`. Der prozessweite Scan behält eine zurückgezogene Allokation, solange irgendein Guard ihre Adresse schützt. Geschützte Leser und der zurückziehende Eigentümer müssen an diesem Protokoll teilnehmen.
+Ein Leser kann eine CBGR-Allokation explizit über `acquire_hazard`
+veröffentlichen, ihre Quelle erneut prüfen und den Guard bis zum letzten
+Zugriff behalten. Ein Eigentümer, der die Allokation aus der
+Veröffentlichung entfernt, übergibt sie an `retire_hazard`. Der
+prozessweite Scan hält eine zurückgezogene Allokation am Leben, solange ein
+Guard ihre Adresse schützt. Geschützte Leser und der zurückziehende
+Eigentümer müssen an diesem Protokoll teilnehmen.
 
-Der auf `ThinRef.try_deref` lokale Guard endet, wenn die Methode zurückkehrt. Ein Eigentümer oder ein separat gehaltener Guard muss nachfolgende nebenläufige Verwendungen des zurückgegebenen Borrow abdecken.
+Der zu `ThinRef.try_deref` lokale Guard endet, wenn die Methode zurückkehrt.
+Ein Eigentümer oder ein separat gehaltener Guard muss nachfolgende
+nebenläufige Verwendungen der zurückgegebenen Ausleihe abdecken.
 
-## Generationsüberlauf {#generation-wraparound}
+## Generationen-Überlauf {#generation-wraparound}
 
-Generationen sind 32-Bit → Überlauf bei 4,29 Milliarden Allokationen pro
-Objekt. Bei 1 ns pro Allokation sind das ~4,3 Sekunden pro Objekt — ein reales
-Problem für enge Schleifen, die schnell allokieren und freigeben.
+Generationen sind 32-Bit-Werte (`GEN_INITIAL = 1` bis
+`GEN_MAX = 0xFFFF_FFFE`, wobei `0` für `GEN_UNALLOCATED` reserviert ist),
+die nach ~4,29 Milliarden Allokationen auf demselben Slot überlaufen können.
 
-**Lösung**: Epochen. Jeder Thread erhöht periodisch einen 32-Bit-Epochenzähler
-(alle 1 ms oder bei Signal). Referenzen tragen die Epoche bei ihrer
-Erstellung. Wenn der Allokator eine Generation überlaufen lässt, erhöht er auch die
-Epoche der Page; jede Referenz mit einer älteren Epoche schlägt bei der Prüfung fehl.
+**Lösung**: 16-Bit-Epochen (`UInt16`), gespeichert in den unteren 16 Bits
+von `AllocationHeader.epoch_and_caps` (Offset 12) und gespiegelt in den
+oberen 16 Bits von `ThinRef.epoch_and_caps` / `FatRef.epoch_and_caps`.
+Wenn `AllocationHeader.increment_generation` `GEN_MAX` erreicht, führt es
+folgende Schritte aus:
 
-Bei 32-Bit-Epochen, die pro Thread mit 1 kHz weitergeschaltet werden, ist ein Überlauf für jede praktische Arbeitslast effektiv unmöglich.
+1. Erhöht atomar die 16-Bit-Epoche über eine CAS-Schleife auf
+   `epoch_and_caps` (wobei die obere 16-Bit-Capability-Maske erhalten
+   bleibt und bei einem `UInt16`-Überlauf bei `0xFFFF` ein Panic ausgelöst
+   wird, statt stillschweigend überzulaufen und ABA-Aliasing zu erzeugen).
+2. Setzt `generation` per CAS auf `GEN_INITIAL` zurück.
+3. Benachrichtigt den globalen Epochen-Manager
+   (`core/mem/epoch.vr::notify_generation_wraparound`).
+
+Jede veraltete Referenz, die noch die vorherige Epoche trägt, scheitert bei
+ihrer nächsten Dereferenzierung an der Validierung, selbst wenn der
+32-Bit-Generationenzähler wieder denselben Wert erreicht.
 
 ## Capability-Bits {#capability-bits}
 
-Die unteren 8 Bits des Felds `capabilities` (und die gespiegelten 8 Bits in
-`ThinRef.epoch_caps`) kodieren eine monoton abschwächbare Capability-Menge:
+Die unteren 8 Bits des 16-Bit-Felds `capabilities` (obere 16 Bits von
+`AllocationHeader.epoch_and_caps`, untere 16 Bits von
+`ThinRef.epoch_and_caps` / `FatRef.epoch_and_caps`) kodieren eine
+monoton abgeschwächte Speicher-Capability-Menge (`MemCapability` in
+`core/mem/capability.vr`):
 
 | Bit | Name | Bedeutung |
 |-----|------|-----------|
-| 0 | `CAP_READ` | Lesen erlaubt (für eine lebende Referenz immer gesetzt) |
-| 1 | `CAP_WRITE` | Schreiben erlaubt |
-| 2 | `CAP_EXECUTE` | das Ziel ist aufrufbar (Funktionszeiger) |
-| 3 | `CAP_DELEGATE` | die Referenz kann an einen anderen Kontext weitergegeben werden |
-| 4 | `CAP_REVOKE` | der Inhaber kann ausstehende Kopien widerrufen |
-| 5 | `CAP_BORROWED` | dies ist ein Borrow, kein Eigentümer |
+| 0 | `CAP_READ` | Lesezugriffe erlaubt (bei einer lebenden Referenz immer gesetzt) |
+| 1 | `CAP_WRITE` | Schreibzugriffe erlaubt |
+| 2 | `CAP_EXECUTE` | Das Ziel ist aufrufbar (Funktionszeiger) |
+| 3 | `CAP_DELEGATE` | Die Referenz kann Unterreferenzen erzeugen |
+| 4 | `CAP_REVOKE` | Der Inhaber kann ausstehende Kopien widerrufen |
+| 5 | `CAP_BORROWED` | Dies ist eine Ausleihe, kein Eigentümer |
 | 6 | `CAP_MUTABLE` | `&mut`-Semantik (exklusiver Zugriff) |
 | 7 | `CAP_NO_ESCAPE` | Optimierungshinweis: kann die Funktion nicht verlassen |
 
-**Monotone Abschwächung**: Capabilities können nur *entfernt* werden, wenn eine
-Referenz weitergereicht wird — eine Transformation `Database.readonly()`
-löscht `CAP_WRITE` einmalig, und das Ergebnis kann sie niemals zurückerlangen. Der
-Compiler erzwingt dies an jedem Konvertierungspunkt.
+**Monotone Abschwächung**: Capabilities können beim Weiterreichen einer
+Referenz nur *entfernt* werden — eine `Database.readonly()`-Transformation
+löscht `CAP_WRITE` einmalig und das Ergebnis kann es niemals
+zurückerlangen. Der Compiler erzwingt dies an jedem Konvertierungspunkt,
+und die Laufzeit-Header-Abschwächung (`AllocationHeader.attenuate_capabilities`)
+wendet eine atomare `fetch_and`-Maske an, sodass nebenläufige Threads
+entfernte Bits nicht wiederherstellen können.
 
-Ein Methodenaufruf für `Database.write(...)` emittiert eine Capability-Prüfung:
+Ein schreibgeschützter Dispatch prüft das erforderliche Bit:
 
-```c
-assert((r.capabilities & CAP_WRITE) != 0);
+```verum
+assert(has_capability(caps, CAP_WRITE));
 ```
 
-Die Prüfung besteht aus einem AND und einem Sprung — ~1 ns, dominiert durch den Branch-Predictor.
+Die Prüfung wird auf ein einzelnes bitweises AND und einen bedingten Sprung
+abgesenkt.
 
-## Statische Analysesuite zur Kompilierzeit {#compile-time-analysis-suite}
+## Suite der Compile-Zeit-Analysen {#compile-time-analysis-suite}
 
-Die Stufenentscheidungen, die es dem Compiler erlauben, `&checked T` oder
-`&unsafe T` anstelle von `&T` (Stufe 0) zu emittieren, stammen aus einer Reihe von
+Die Stufenentscheidungen, die es dem Compiler ermöglichen, `&checked T`
+anstelle des Standard-Stufe-0-`&T` auszugeben, stammen aus einer Reihe von
 Analysen in `verum_cbgr`:
 
-| Modul | Aufgabe |
-|-------|---------|
-| `tier_analysis.rs`          | einheitliche API — fasst die folgenden Ergebnisse zu Stufenentscheidungen pro Referenz zusammen |
+| Modul | Rolle |
+|-------|-------|
+| `tier_analysis.rs`          | einheitliche API — führt die folgenden Ergebnisse zu Stufenentscheidungen pro Referenz zusammen |
 | `escape_analysis.rs`        | Vorwärts-Datenfluss; vier Zustände: `NoEscape`, `MayEscape`, `Escapes`, `Unknown` |
 | `escape_categories.rs`      | verfeinert `Escapes` mit Herkunftsdaten für SBGL-Entscheidungen |
 | `ownership_analysis.rs`     | verfolgt Move/Borrow/Consume pro Referenz |
 | `concurrency_analysis.rs`   | Data-Race-Erkennung gesteuert durch `Send`/`Sync` |
 | `lifetime_analysis.rs`      | klassisches Borrow-Checking |
-| `nll_analysis.rs`           | nicht-lexikalische Lebensdauern (feingranulare Regionsinferenz) |
-| `polonius_analysis.rs`      | Origin-Tracking im Polonius-Stil für schwierige Fälle |
-| `dominance_analysis.rs`     | dominatorbasierte Promotion |
-| `points_to_analysis.rs`     | Points-to-Graph im Andersen-Stil |
-| `smt_alias_verification.rs` | SMT-gestützte Alias-Beweise, wenn die übrigen Analysen nicht eindeutig sind |
+| `nll_analysis.rs`           | nicht-lexikalische Lebensdauern (feingranulare Regionen-Inferenz) |
+| `polonius_analysis.rs`      | Polonius-artige Ursprungsverfolgung für schwierige Fälle |
+| `dominance_analysis.rs`     | dominatorbasierte Hochstufung |
+| `points_to_analysis.rs`     | Andersen-artiger Points-to-Graph |
+| `smt_alias_verification.rs` | SMT-gestützte Alias-Beweise, wenn die übrigen Analysen unentschieden sind |
 
 Die Pipeline führt Referenzen durch jede Analyse und erzeugt ein
 `TierAnalysisResult`, das Entscheidungen pro `RefId` zusammen mit
 Statistiken für den Stufenverteilungsbericht des Optimierers aufzeichnet.
 
-### Promotionsregel {#promotion-rule}
+### Hochstufungsregel {#promotion-rule}
 
-Nur als `NoEscape` klassifizierte Referenzen kommen für eine SBGL-Promotion
-(Stack-backed Generation-less) infrage. `MayEscape` und `Escapes`
-bleiben auf Stufe 0. Wenn die rein syntaktischen Analysen nicht eindeutig sind,
-fragt `smt_alias_verification.rs` den SMT-Solver, ob zwei Referenzen aliasen können
-— Beweise jenseits von „nein“ fallen ebenfalls auf Stufe 0 zurück.
+Nur Referenzen, die als `NoEscape` klassifiziert sind, kommen für eine
+SBGL-Hochstufung (stack-backed generation-less, stackgestützt ohne
+Generationenprüfung) infrage. `MayEscape` und `Escapes` verbleiben auf
+Stufe 0. Wenn rein syntaktische Analysen nicht eindeutig sind, fragt
+`smt_alias_verification.rs` den SMT-Solver, ob zwei Referenzen aliasen
+können — alles unterhalb eines Nicht-Aliasing-Beweises fällt auf Stufe 0
+zurück.
 
-Typische Promotionsrate bei idiomatischem Code: 60–95 % der `&T`-Vorkommen
-landen auf Stufe 1.
+## Latenzbudgets {#latency-budgets}
 
-## Leistungswerte (M3 Max) {#performance-numbers-m3-max}
+CBGR ist auf strikte benutzerseitige Latenz- und Speicherbudgets
+ausgelegt:
 
-| Operation | Takte | Nanosekunden |
-|-----------|-------|--------------|
-| Ungeprüfte Dereferenzierung | 2 | 0,5 |
-| `&checked T`-Dereferenzierung | 2 | 0,5 |
-| `&T`-Dereferenzierung (heißer Header) | 55 | 13,8 |
-| `&T`-Dereferenzierung (kalter Header) | 220 | 55 |
-| Allokation (gecachte Größenklasse) | 40 | 10 |
-| Freigabe + gen++ | 80 | 20 |
-| Realloc (in place) | 60 | 15 |
-| Realloc (verschiebend) | hängt ab | – |
+| Operation | Entwurfsbudget | Hinweise |
+|-----------|----------------|----------|
+| Stufe-0-`&T`-Deref-Prüfung | `< 15 ns` | Einmaliges Laden-Vergleichen-Verzweigen gegen `header.generation` bei `[ptr - 24]` (oder kombinierter 64-Bit-Ladevorgang von `generation` + `epoch_and_caps`). |
+| Stufe-1-`&checked T`-Deref | `0 ns` Prüf-Overhead | Direktes Laden nach Compile-Zeit-Escape-/Dominanz-Hochstufung. |
+| Stufe-2-`&unsafe T`-Deref | `0 ns` Prüf-Overhead | Rohes 8-Byte-Zeiger-Laden innerhalb von `unsafe`. |
+| Speicher-Overhead | `< 5%` Zielwert | 32-Byte-`AllocationHeader` (halbe Cache-Line) + 16-Byte-`ThinRef<T>`. |
+| Allokations-/Freigabe-Fast-Path | Lockfrei pro Thread | Bedient aus `AllocatorLocalHeap`-64-KiB-Seiten mit atomarem `generation`-Inkrement bei Freigabe. |
 
 ## VBC-Stufen-Opcodes {#vbc-tier-opcodes}
 
 Jede Stufe ist eine eigene VBC-Instruktion, sodass die Stufenentscheidung
-bis hinunter zum Bytecode sichtbar ist — der Interpreter und die
-AOT-Lowering-Pipeline lesen denselben Opcode.
+bis hinunter zum Bytecode sichtbar bleibt — sowohl der Stufe-0-Interpreter
+als auch die Stufe-1-AOT-Lowering-Pipeline lesen dieselben Opcodes:
 
-| Opcode | Mnemonic | Bedeutung |
+| Opcode | Mnemonik | Bedeutung |
 |--------|----------|-----------|
-| 0x70 | `Ref`         | Unveränderlicher Borrow auf Stufe 0 |
-| 0x71 | `RefMut`      | Veränderlicher Borrow auf Stufe 0 |
-| 0x72 | `Deref`       | Dereferenzierung mit CBGR-Validierung |
-| 0x73 | `DerefMut`    | Veränderliche Dereferenzierung mit Validierung |
-| 0x74 | `ChkRef`      | Explizite Validierungsprüfung (Guard) |
-| 0x75 | `RefChecked`  | Stufe 1 — vom Compiler als sicher bewiesen, 0 ns Dereferenzierung |
-| 0x76 | `RefUnsafe`   | Stufe 2 — unsicher, 0 ns Dereferenzierung |
-| 0x77 | `DropRef`     | Referenz fallen lassen (nur Buchführung) |
+| 0x70 | `Ref`           | Stufe-0-unveränderliche Ausleihe |
+| 0x71 | `RefMut`        | Stufe-0-veränderliche Ausleihe |
+| 0x72 | `Deref`         | Dereferenzierung mit CBGR-Validierung |
+| 0x73 | `DerefMut`      | veränderliche Dereferenzierung mit Validierung |
+| 0x74 | `ChkRef`        | explizite Validierungsprüfung (Guard) |
+| 0x75 | `RefChecked`    | Stufe 1 — vom Compiler als sicher bewiesen, 0 ns Prüf-Overhead in AOT |
+| 0x76 | `RefUnsafe`     | Stufe 2 — unsicher, 0 ns Prüf-Overhead in AOT |
+| 0x77 | `DropRef`       | Referenz verwerfen (nur Buchführung) |
+| 0x7A | `RefLocal`      | typisierte stack-lokale Skalarreferenz (Alloca-Adresse in AOT) |
+| 0x7B | `RefObj`        | typisierte Heap-Objektreferenz (Zeiger-Durchreichung in AOT) |
+| 0x7C | `RefCheckedMut` | Stufe-1-veränderliche Referenz |
+| 0x7D | `RefUnsafeMut`  | Stufe-2-veränderliche Referenz |
 
 ### Stufenverhalten über Ausführungsmodi hinweg {#tier-behaviour-across-execution-modes}
 
-| Modus               | Stufe-0-Deref | Stufe-1-Deref | Stufe-2-Deref |
-|---------------------|---------------|---------------|---------------|
-| Interpreter         | vollständige Prüfung | vollständige Prüfung (Sicherheit zuerst) | vollständige Prüfung (Sicherheit zuerst) |
-| AOT (LLVM, Debug)   | vollständige Prüfung | direktes Laden | direktes Laden |
-| AOT (LLVM, Release) | vollständige Prüfung, eliminiert, wo die Escape-Analyse Sicherheit beweist | direktes Laden | direktes Laden |
+| Modus                | Stufe-0-Deref | Stufe-1-Deref | Stufe-2-Deref |
+|----------------------|---------------|---------------|---------------|
+| Stufe-0-Interpreter  | vollständige Prüfung | vollständige Prüfung (Sicherheit zuerst) | vollständige Prüfung (Sicherheit zuerst) |
+| Stufe-1-AOT (LLVM, Debug)   | vollständige Prüfung | direktes Laden | direktes Laden |
+| Stufe-1-AOT (LLVM, Release) | vollständige Prüfung, elidiert wo die Escape-Analyse Sicherheit beweist | direktes Laden | direktes Laden |
 
-Der Interpreter validiert absichtlich *jede* Dereferenzierung unabhängig von der
-Stufe — er ist die standardmäßig sichere Ausführungsinstanz. Stufe 1 und Stufe 2 bieten
-ihren 0-ns-Vorteil unter AOT, wo die Prüfung statisch weg-bewiesen wird.
-Verum liefert keine JIT-Stufe aus: die AOT-Pipeline senkt
-VBC über LLVM (für CPU) und MLIR (für GPU) ab, und der Interpreter
-übernimmt jeden Nicht-AOT-Ausführungspfad. Eine spekulative Baseline-/JIT-Stufe
-wurde evaluiert und entfernt, da sie angesichts dessen, wie
-schnell der Interpreter bereits ist und wie effektiv die AOT-Pipeline
-gestufte Prüfungen eliminiert, keinen ausreichenden Mehrwert bot.
+Der Interpreter validiert *jede* Dereferenzierung unabhängig von der
+Stufe absichtlich — er ist der standardmäßig sichere Ausführer. Stufe 1
+und Stufe 2 entfalten ihren Vorteil von `0 ns` Prüf-Elision unter
+Stufe-1-LLVM-AOT, wo die Prüfung statisch wegbeweist wird. Die
+Produktionsausführung nutzt diese beiden Stufen (Stufe-0-VBC-Interpreter
+und Stufe-1-LLVM-AOT, mit MLIR-AOT für GPU-Kernel); experimentelle
+JIT-Einstiegspunkte existieren in `verum_compiler` und
+`verum_codegen::mlir::jit` für die interaktive Entwicklung, nicht jedoch
+als Produktionsstufe.
 
 ### MLIR-Lowering {#mlir-lowering}
 
-Der Dialekt `verum.cbgr` spiegelt die VBC-Opcodes wider:
+Der `verum.cbgr`-Dialekt spiegelt die VBC-Opcodes wider:
 
 ```
 verum.cbgr.borrow        / verum.cbgr.borrow_mut
@@ -250,68 +309,85 @@ verum.cbgr.drop
 
 Die Lowering-Strategie ist eine der folgenden:
 
-- `CbgrValidated` — Stufe 0, emittiert einen Aufruf in die Validierungsfunktion von `stdlib/mem`.
-- `DirectLoad` — Stufe 1, senkt direkt zu `llvm.load` ab.
-- `UncheckedLoad` — Stufe 2, senkt zu `llvm.load` ohne Metadaten-Dekorationen ab.
+- `CbgrValidated` — Stufe 0, emittiert eine Validierung gegen den
+  `core/mem`-Header-Vertrag.
+- `DirectLoad` — Stufe 1, senkt direkt auf `llvm.load` ab.
+- `UncheckedLoad` — Stufe 2, senkt auf `llvm.load` ohne
+  Metadaten-Dekorationen ab.
 
 ## Threads und Nebenläufigkeit {#threads-and-concurrency}
 
-CBGR ist auf dem Fast-Path sperrfrei ausgelegt:
+CBGR ist auf dem Fast-Path lockfrei ausgelegt:
 
-- Thread-lokale Heaps vermeiden Konkurrenz.
-- Generationen sind atomare Lesezugriffe (keine Fences auf x86_64-TSO nötig).
-- Hazard-Pointer ersetzen epochenbasierte Rückgewinnung für feingranularere Sicherheit.
+- Ein thread-lokaler Heap vermeidet Kontention.
+- Generationen sind atomare Ladevorgänge (auf x86_64-TSO sind keine
+  Speicherbarrieren nötig).
+- Hazard Pointer (`core/mem/hazard.vr`) schützen nebenläufige Leser vor
+  vorzeitiger Speicherfreigabe.
 
-Auf schwach geordneten Architekturen (aarch64) sorgen ein Acquire-Fence bei Dereferenzierung
-und ein Release-Fence bei Freigabe für das notwendige Memory-Ordering.
+Auf schwach geordneten Architekturen (aarch64) sorgen `Acquire`-Ordnung
+beim Dereferenzieren sowie `Release`/`AcqRel`-Ordnung bei Freigabe und
+Widerruf für die erforderliche Thread-übergreifende Sichtbarkeit.
 
-## Konfigurationsparameter der Analyse {#analysis-configuration-knobs}
+## Konfigurationsschalter der Analysen {#analysis-configuration-knobs}
 
-CBGR stellt über jeden statischen Analyse-Pass hinweg eine einheitliche Konfigurationsoberfläche bereit. **Jeder unten aufgeführte Schalter wird vom verarbeitenden Code respektiert** und durch einen Unit-Test im entsprechenden Analysemodul abgesichert — der benutzerseitige Vertrag lautet: „Feld setzen, Unterschied beobachten“.
+CBGR liefert eine einheitliche Konfigurationsoberfläche über jeden
+statischen Analysepass hinweg. **Jedes unten aufgeführte Gate wird vom
+Konsumentencode beachtet** und durch einen Unit-Test im entsprechenden
+Analysemodul abgesichert — der benutzerseitige Vertrag lautet: „Feld
+setzen, Unterschied beobachten“.
 
 Die Konfigurationen teilen eine einheitliche Struktur:
 
 * Jede `*Config` trägt produktionstaugliche Standardwerte.
-* Wo dieselbe Konfiguration mehrere Haltungen besitzt (aggressiv vs. konservativ vs. deaktiviert), stellen Factory-Konstruktoren sie bereit.
-* Wo ein Ergebnis-Struct existiert, spiegelt es die Konfigurations-Booleschen-Werte über `*()`-Zugriffsmethoden wider, sodass Diagnose-Builder niemals den internen Zustand des Analysators erneut auslesen müssen.
-* Schwellenwertfelder im Stil von `min_confidence` filtern jede Warnungsklasse identisch (ein Filter-Pass pro Detektor, zentral angewendet).
-* Begrenzungsfelder `max_*` mit Standardwert `0` bedeuten „unbegrenzt“; jeder positive Wert begrenzt den Analyseaufwand auf Kosten möglicherweise übersehener Einträge im abgeschnittenen Rest (inline im Quellcode des Analysators dokumentiert).
+* Wo dieselbe Konfiguration mehrere Ausprägungen besitzt (aggressiv vs.
+  konservativ vs. deaktiviert), stellen Factory-Konstruktoren sie bereit.
+* Wo ein Ergebnis-Struct existiert, spiegelt es die Konfigurations-Booleans
+  über `*()`-Zugriffsmethoden wider, sodass Diagnose-Builder niemals den
+  internen Zustand des Analysators erneut lesen müssen.
+* Schwellenwertfelder im Stil von `min_confidence` filtern jede
+  Warnungsklasse identisch (ein zentral angewendeter Filterpass pro
+  Detektor).
+* Begrenzungsfelder `max_*` mit dem Standardwert `0` bedeuten
+  „unbegrenzt“; jeder positive Wert begrenzt die Analysekosten auf Kosten
+  potenziell übersehener Einträge im abgeschnittenen Rest (inline in der
+  Analysator-Quelle dokumentiert).
 
 ### `LifetimeAnalysisConfig` {#lifetimeanalysisconfig}
 
 | Feld                   | Standard | Was es steuert                                         |
 |------------------------|----------|--------------------------------------------------------|
-| `infer_lifetimes`      | `true`   | Phase 1 (Erzeugung von Lebensdauern pro Referenz). Bei `false` überspringt der Analysator Phase 1 vollständig; nachgelagerte Phasen sehen eine leere `ref_lifetimes`-Map. Wird von Einbettern verwendet, die Lebensdauer-IDs aus einer vorgelagerten IR importieren. |
+| `infer_lifetimes`      | `true`   | Phase 1 (Lebensdauer-Erzeugung pro Referenz). Bei `false` überspringt der Analysator Phase 1 vollständig; nachgelagerte Phasen sehen eine leere `ref_lifetimes`-Map. Wird von Einbettern verwendet, die Lebensdauer-IDs aus einer vorgelagerten IR importieren. |
 | `check_outlives`       | `true`   | Phase 4 (Constraint-Lösung). Bei `false` wird der Constraint-Vektor weiterhin bereitgestellt (Aufrufer mit eigenem Solver verarbeiten ihn), aber `violations` bleibt leer und `stats.constraints_solved == 0`. |
-| `detailed_diagnostics` | `true`   | Bereitgestellt über `LifetimeAnalysisResult.detailed_diagnostics()`. Diagnose-Builder fragen dies ab, um zwischen ausführlicher (Span- / Regions- / Kettendetails) und kompakter (einzeilige Zusammenfassung) Darstellung zu wählen. |
-| `max_iterations`       | `1000`   | Obergrenze für die Liveness-Fixpunktschleife. Verhindert, dass pathologische CFGs unbegrenzte Analysezeit beanspruchen. |
+| `detailed_diagnostics` | `true`   | Bereitgestellt über `LifetimeAnalysisResult.detailed_diagnostics()`. Diagnose-Builder werten dies aus, um zwischen ausführlicher (Span-/Region-/Kettendetails) und kompakter (einzeilige Zusammenfassung) Darstellung zu wählen. |
+| `max_iterations`       | `1000`   | Obergrenze für die Lebendigkeits-Fixpunktschleife. Verhindert unbegrenzte Analysezeiten bei pathologischen CFGs. |
 
 ### `NllConfig` {#nllconfig}
 
 | Feld                   | Standard | Was es steuert                                         |
 |------------------------|----------|--------------------------------------------------------|
-| `two_phase_borrows`    | `true`   | Bereitgestellt über `NllAnalysisResult.two_phase_borrows_enabled()`. Diagnose-Builder prüfen dies bei der Erklärung einer Ablehnung eines einphasigen Borrow — bei `false` kann die Meldung vorschlagen, Two-Phase-Borrows als Korrektur zu aktivieren; bei `true` ist die Ablehnung strukturell. |
-| `polonius_mode`        | `false`  | Bereitgestellt über `NllAnalysisResult.polonius_mode()`. Markiert das Ergebnis für die nachgelagerte Polonius-Origin-Tracking-Verarbeitung. |
-| `max_iterations`       | `1000`   | Obergrenze sowohl für die Liveness- als auch für die Constraint-Solver-Fixpunktschleife. |
+| `two_phase_borrows`    | `true`   | Bereitgestellt über `NllAnalysisResult.two_phase_borrows_enabled()`. Diagnose-Builder nutzen dies zur Erklärung einer einphasigen Ausleihe-Ablehnung — bei `false` kann die Meldung vorschlagen, Zweiphasen-Ausleihen zu aktivieren; bei `true` ist die Ablehnung strukturell. |
+| `polonius_mode`        | `false`  | Bereitgestellt über `NllAnalysisResult.polonius_mode()`. Markiert das Ergebnis für die nachgelagerte Polonius-Ursprungsverfolgung. |
+| `max_iterations`       | `1000`   | Obergrenze sowohl für die Lebendigkeits- als auch für die Constraint-Solver-Fixpunktschleife. |
 | `detailed_diagnostics` | `true`   | Bereitgestellt über `NllAnalysisResult.detailed_diagnostics()` für ausführliche vs. kompakte Darstellung. |
 
 ### `OwnershipAnalysisConfig` {#ownershipanalysisconfig}
 
-| Feld                 | Standard         | Was es steuert                                      |
-|----------------------|------------------|-----------------------------------------------------|
-| `track_stack`        | `false`          | Bei `false` werden `AllocationKind::Stack`-Allokationen aus der Analyse ausgeschlossen (Stack-Lebensdauer ist strukturell, nicht Heap-artig). |
-| `track_temporaries`  | `false`          | Gleiche Funktion wie `track_stack` für `AllocationKind::Temporary` (Allokationen für Ausdrucksergebnisse). Einbetter, die sie verfolgen müssen, aktivieren dies explizit. |
-| `detect_leaks`       | `true`           | Pass zur Speicherleck-Erkennung. Bei `false` ist die Liste der Leak-Warnungen unabhängig vom Analysezustand leer. |
-| `min_confidence`     | `0.5`            | Filtert jede Warnungsklasse (Double-Free, Use-after-Free, Leak), deren `confidence` unter dem Schwellenwert liegt. |
-| `max_blocks`         | `0` (unbegrenzt) | Begrenzt den CFG-Block-Durchlauf in `extract_allocation_sites`. Kompromiss: begrenzter Analyseaufwand auf Kosten möglicherweise übersehener Allokationen im abgeschnittenen Rest. |
+| Feld                 | Standard        | Was es steuert                                      |
+|----------------------|-----------------|-----------------------------------------------------|
+| `track_stack`        | `false`         | Bei `false` werden `AllocationKind::Stack`-Allokationen aus der Analyse herausgefiltert (Stack-Lebensdauer ist strukturell, nicht Heap-artig). |
+| `track_temporaries`  | `false`         | Gleiche Form wie `track_stack` für `AllocationKind::Temporary` (Ausdrucks-Ergebnisallokationen). Einbetter, die sie verfolgen müssen, schalten dies gezielt ein. |
+| `detect_leaks`       | `true`          | Leak-Erkennungspass. Bei `false` ist die Leak-Warnungsliste unabhängig vom Analysezustand leer. |
+| `min_confidence`     | `0.5`           | Filtert jede Warnungsklasse (Double-Free, Use-after-Free, Leak), deren `confidence` unter dem Schwellenwert liegt. |
+| `max_blocks`         | `0` (unbegrenzt)| Begrenzt den CFG-Blockdurchlauf in `extract_allocation_sites`. Kompromiss: begrenzte Analysekosten auf Kosten potenziell übersehener Allokationen im abgeschnittenen Rest. |
 
 ### `PoloniusConfig` {#poloniusconfig}
 
 | Feld                   | Standard | Was es steuert                                         |
 |------------------------|----------|--------------------------------------------------------|
 | `max_iterations`       | `1000`   | Obergrenze für die Datalog-artige Fixpunktschleife in `compute_output_facts`. |
-| `location_sensitive`   | `true`   | Bereitgestellt über `PoloniusAnalysisResult.is_location_sensitive()`. Diagnose-Builder prüfen dies bei der Erklärung einer Loan-Ablehnung — bei `false` kann die Meldung vorschlagen, die ortsabhängige Analyse als Korrektur zu aktivieren; bei `true` ist die Ablehnung strukturell. |
-| `check_moves`          | `true`   | Bereitgestellt über `PoloniusAnalysisResult.check_moves_enabled()`. Nachgelagerte Konsumenten, die den Analysator mit `MoveTracker`-Integration umhüllen, prüfen dieses Flag, bevor sie den Tracker abfragen — `false` unterdrückt die Move-Fehlerklasse von der Diagnoseoberfläche. |
+| `location_sensitive`   | `true`   | Bereitgestellt über `PoloniusAnalysisResult.is_location_sensitive()`. Diagnose-Builder werten dies bei der Erklärung einer Loan-Ablehnung aus — bei `false` kann die Meldung vorschlagen, die ortssensitive Analyse zu aktivieren; bei `true` ist die Ablehnung strukturell. |
+| `check_moves`          | `true`   | Bereitgestellt über `PoloniusAnalysisResult.check_moves_enabled()`. Nachgelagerte Konsumenten, die den Analysator mit `MoveTracker`-Integration umschließen, prüfen dieses Flag vor der Abfrage des Trackers — `false` unterdrückt die Move-Fehlerklasse in der Diagnoseausgabe. |
 
 ### `EscapeAnalysisConfig` {#escapeanalysisconfig}
 
@@ -320,116 +396,116 @@ Die Konfigurationen teilen eine einheitliche Struktur:
 | `enable_interprocedural` | `true`   | Funktionsübergreifende Escape-Analyse. Deaktivierung fällt auf konservative Ergebnisse pro Funktion zurück. |
 | `max_iterations`         | `100`    | Obergrenze für die interprozedurale Fixpunktschleife. |
 
-### `AbstractionConfig` (pfadsensitive Prädikatabstraktion) {#abstractionconfig-path-sensitive-predicate-abstraction}
+### `AbstractionConfig` (pfadsensitive Prädikatenabstraktion) {#abstractionconfig-path-sensitive-predicate-abstraction}
 
 | Feld                   | Standard | Was es steuert                                         |
 |------------------------|----------|--------------------------------------------------------|
-| `max_abstraction_level`| `4`      | Begrenzt das von `abstract_predicate` angeforderte Abstraktionsniveau. Höher → aggressiver (weniger präzise). |
-| `path_threshold`       | `50`     | `merge_similar_paths` überspringt die Arbeit, wenn die Pfadanzahl darunter liegt. |
+| `max_abstraction_level`| `4`      | Begrenzt die von `abstract_predicate` angeforderte Abstraktionsebene. Höher → aggressiver (weniger präzise). |
+| `path_threshold`       | `50`     | `merge_similar_paths` überspringt Arbeit, wenn die Pfadanzahl unter diesem Wert liegt. |
 | `use_smt_equivalence`  | `true`   | Steuert `check_equivalence_smt`. Bei `false` liefert die Methode die konservative Antwort „nicht beweisbar äquivalent“, ohne die SMT-Schicht aufzurufen (Statistikzähler wird weiterhin erhöht). Bereitgestellt über `smt_equivalence_enabled()`. |
 | `use_subsumption`      | `true`   | Steuert `check_subsumption_smt` symmetrisch. Bereitgestellt über `subsumption_enabled()`. |
-| `use_widening`         | `true`   | Hauptschalter über `abstract_level3`. Bei `false` fällt Stufe 3 auf Stufe 2 zurück (kein Widening) — bewahrt Präzision auf Kosten langsamerer Konvergenz bei tief verschachtelten Schleifen. Bereitgestellt über `widening_enabled()`. |
-| `widening_threshold`   | `3`      | Bei aktiviertem Widening: führt Widening nach so vielen Iterationen auf demselben Prädikat-Hash durch. |
-| `max_cache_size`       | `10000`  | Begrenzt die Abstraktions- / Äquivalenz- / Subsumptions-Caches, um das Speicherwachstum bei langen Läufen zu beschränken. |
-| `incremental_merging`  | `true`   | Bereitgestellt über `incremental_merging_enabled()`. Externe Enumeratoren, die Pfadlisten erzeugen, fragen dies ab, um zu entscheiden, ob Pfade während ihrer Erzeugung in den Merger gefaltet werden (inkrementell) oder die vollständige Liste gesammelt und am Ende einmalig zusammengeführt wird. |
+| `use_widening`         | `true`   | Hauptschalter über `abstract_level3`. Bei `false` fällt Ebene 3 auf Ebene 2 (kein Widening) zurück — bewahrt Präzision auf Kosten langsamerer Konvergenz bei tief verschachtelten Schleifen. Bereitgestellt über `widening_enabled()`. |
+| `widening_threshold`   | `3`      | Wenn Widening aktiviert ist: nach so vielen Iterationen auf demselben Prädikat-Hash ausweiten. |
+| `max_cache_size`       | `10000`  | Begrenzt die Abstraktions-, Äquivalenz- und Subsumptions-Caches, um das Speicherwachstum bei langen Läufen zu beschränken. |
+| `incremental_merging`  | `true`   | Bereitgestellt über `incremental_merging_enabled()`. Externe Enumeratoren, die Pfadlisten erzeugen, werten dies aus, um zu entscheiden, ob Pfade während der Erzeugung in den Merger gefaltet werden (inkrementell) oder die vollständige Liste gesammelt und am Ende einmalig zusammengeführt wird. |
 
 ### `PromotionConfig` {#promotionconfig}
 
 | Feld                   | Standard | Was es steuert                                         |
 |------------------------|----------|--------------------------------------------------------|
 | `enable_promotion`     | `true`   | Hauptschalter. Bei `false` fällt jede Referenz unabhängig von der Analyse auf `KeepManagedConservative` zurück. |
-| `extra_conservative`   | `false`  | Fügt dem Promotionsurteil Sicherheitsprüfungen für Async/Await-Übergänge und Ausnahmepfade hinzu. `aggressive()` löscht es; `conservative()` setzt es. |
-| `allow_heap_promotion` | `false`  | Bei `false` (Standard) fällt eine Referenz mit `is_stack_allocated == false` auf `KeepManagedConservative` zurück, selbst wenn Dominanz- und Escape-Analyse zustimmen. Der sichere Standard — Heap-verwurzelte Promotionen erfordern eine zusätzliche Liveness-Analyse, die der Analysator für diese Referenz nicht erzeugt hat. `PromotionConfig::aggressive()` setzt dies auf `true`. |
+| `extra_conservative`   | `false`  | Fügt dem Hochstufungsurteil die Sicherheitsprüfungen für Async/Await-Übergänge und Ausnahmepfade hinzu. `aggressive()` löscht es; `conservative()` setzt es. |
+| `allow_heap_promotion` | `false`  | Bei `false` (Standard) fällt eine Referenz mit `is_stack_allocated == false` auf `KeepManagedConservative` zurück, selbst wenn Dominanz- und Escape-Analyse zustimmen. Der sichere Standard — Heap-verwurzelte Hochstufungen benötigen eine zusätzliche Lebendigkeitsanalyse, die der Analysator für diese Referenz nicht erzeugt hat. `PromotionConfig::aggressive()` schaltet dies auf `true`. |
 | `confidence_threshold` | `0.95`   | Reserviert für den zukünftigen konfidenzmarkierten Entscheidungspfad. Derzeit informativ. |
 
-Komfortkonstruktoren:
+Komfort-Konstruktoren:
 
 | Konstruktor      | Wirkung |
 |------------------|---------|
-| `default()`      | Aktiviert mit dem sicheren Heap-Standard (keine Heap-Promotion). |
-| `aggressive()`   | Aktiviert, erlaubt Heap-Promotion, niedrigerer Konfidenz-Schwellenwert (0.80). |
-| `conservative()` | Aktiviert mit gesetztem `extra_conservative` und einem strengen Konfidenz-Schwellenwert (0.99). |
+| `default()`      | Aktiviert mit dem sicheren Heap-Standard (keine Heap-Hochstufung). |
+| `aggressive()`   | Aktiviert, erlaubt Heap-Hochstufung, niedrigerer Konfidenz-Schwellenwert (`0.80`). |
+| `conservative()` | Aktiviert mit gesetztem `extra_conservative` und einem strengen Konfidenz-Schwellenwert (`0.99`). |
 | `disabled()`     | Hauptschalter aus — jede Referenz bleibt verwaltet. |
 
 ### `ConcurrencyAnalysisConfig` {#concurrencyanalysisconfig}
 
-| Feld                 | Standard         | Was es steuert                                        |
-|----------------------|------------------|-------------------------------------------------------|
-| `detect_data_races`  | `true`           | Pass zur Data-Race-Erkennung. `false` liefert eine leere Liste von Data-Race-Warnungen. |
-| `detect_deadlocks`   | `true`           | Erkennung von Lock-Zyklen. `false` liefert eine leere Liste von Deadlock-Warnungen. |
-| `check_thread_safety`| `true`           | Scan der Send/Sync-Oberfläche. |
-| `min_confidence`     | `0.5`            | Filtert jede Warnung, deren `confidence` unter dem Schwellenwert liegt. |
-| `max_accesses`       | `0` (unbegrenzt) | Begrenzt die Speicherzugriffsliste des Analysators. Sobald das Limit erreicht ist, kehrt `extract_accesses` vorzeitig zurück. |
+| Feld                 | Standard        | Was es steuert                                        |
+|----------------------|-----------------|-------------------------------------------------------|
+| `detect_data_races`  | `true`          | Race-Erkennungspass. `false` liefert eine leere Data-Race-Warnungsliste. |
+| `detect_deadlocks`   | `true`          | Lock-Zyklen-Erkennung. `false` liefert eine leere Deadlock-Warnungsliste. |
+| `check_thread_safety`| `true`          | Send/Sync-Oberflächenscan. |
+| `min_confidence`     | `0.5`           | Filtert jede Warnung, deren `confidence` unter dem Schwellenwert liegt. |
+| `max_accesses`       | `0` (unbegrenzt)| Begrenzt die Speicherzugriffsliste des Analysators. Sobald das Limit erreicht ist, kehrt `extract_accesses` vorzeitig zurück. |
 
 ### `EnhancedContextConfig` (kontextsensitive Analyse) {#enhancedcontextconfig-context-sensitive-analysis}
 
 | Feld              | Standard | Was es steuert                                      |
 |-------------------|----------|-----------------------------------------------------|
-| `flow_sensitive`  | `false`  | Bereitgestellt über `ContextSensitiveAnalyzer.flow_sensitive_enabled()`. Nachgelagerte Analysen, die einen Zustand pro Fluss pflegen, fragen dies ab, um zu entscheiden, ob die Flow-State-Map installiert oder übersprungen wird. |
+| `flow_sensitive`  | `false`  | Bereitgestellt über `ContextSensitiveAnalyzer.flow_sensitive_enabled()`. Nachgelagerte Analysen, die pro Fluss einen Zustand pflegen, prüfen dies, um zu entscheiden, ob die Flusszustands-Map installiert oder übersprungen wird. |
 | `adaptive_depth`  | `false`  | Bei `true` installiert `with_config` eine `AdaptiveDepthPolicy::new(default_depth, max_depth)`, sodass der abhängige Slot aktiv wird. Bereitgestellt über `adaptive_depth_enabled()`. |
-| `compression`     | `false`  | Bei `true` installiert `with_config` einen frischen `ContextCompressor`, falls keiner gesetzt ist; bereits vorhandene benutzerdefinierte Kompressoren bleiben erhalten. Bereitgestellt über `compression_enabled()`. |
-| `default_depth`   | `3`      | Standard-Analysetiefe, die bei `adaptive_depth == false` verwendet wird. Bereitgestellt über `default_depth()`. |
+| `compression`     | `false`  | Bei `true` installiert `with_config` einen frischen `ContextCompressor`, sofern keiner gesetzt ist; bereits vorhandene benutzerdefinierte Kompressoren bleiben erhalten. Bereitgestellt über `compression_enabled()`. |
+| `default_depth`   | `3`      | Standard-Analysetiefe bei `adaptive_depth == false`. Bereitgestellt über `default_depth()`. |
 | `max_depth`       | `10`     | Harte Obergrenze für die Kontexttiefe (Sicherheitsprüfung). Bereitgestellt über `max_depth()`. |
 
-Der Komfortkonstruktor `EnhancedContextConfig::all_enabled()`
-setzt die drei Booleschen Werte auf `true` und behält die Tiefen-Standards
-(`3` / `10`) bei. Der Aufruf von `with_config(EnhancedContextConfig::all_enabled())`
-auf einem frischen `ContextSensitiveAnalyzer::new()` erzeugt nun dieselbe
-effektive Struktur wie der spezielle Konstruktor `with_all_enhancements()`
-— `depth_policy` + `compressor` werden automatisch installiert.
+Der Komfort-Konstruktor `EnhancedContextConfig::all_enabled()` setzt die
+drei Booleans auf `true` und behält die Tiefen-Standardwerte (`3` / `10`)
+bei. Der Aufruf von `with_config(EnhancedContextConfig::all_enabled())`
+auf einem frischen `ContextSensitiveAnalyzer::new()` erzeugt dieselbe
+effektive Form wie der Konstruktor `with_all_enhancements()` — `depth_policy`
+und Kompressor werden automatisch installiert.
 
 ### `ParallelConfig` (kontextsensitive parallele Analyse) {#parallelconfig-context-sensitive-parallel-analysis}
 
-| Feld             | Standard | Was es steuert                                         |
-|------------------|----------|--------------------------------------------------------|
-| `threshold`      | `10`     | `should_parallelize` gibt `true` nur zurück, wenn die Eingabegröße diesen Wert erreicht. Unterhalb des Schwellenwerts läuft `analyze_parallel` sequenziell. |
-| `max_threads`    | `0` (Rayon-Standard) | Bei `> 0` installiert `analyze_parallel` für die Dauer des Aufrufs einen eigenen `rayon::ThreadPool`, der auf diese Anzahl Worker begrenzt ist. Fehler beim Erstellen des Pools fallen auf den globalen Pool zurück. |
-| `work_stealing`  | `true`   | Dokumentierte Haltung. Der zugrundeliegende Scheduler von Rayon arbeitet immer mit Work-Stealing; die Zugriffsmethode `work_stealing_enabled()` existiert für Diagnosen, die die deklarierte Haltung ausgeben. |
+| Feld             | Standard          | Was es steuert                                         |
+|------------------|-------------------|--------------------------------------------------------|
+| `threshold`      | `10`              | `should_parallelize` liefert nur dann `true`, wenn die Eingabegröße diesen Wert erreicht. Unterhalb des Schwellenwerts läuft `analyze_parallel` sequentiell. |
+| `max_threads`    | `0` (Rayon-Standard) | Bei `> 0` installiert `analyze_parallel` einen eigenen `rayon::ThreadPool`, der für die Dauer des Aufrufs auf diese Anzahl von Workern begrenzt ist. Fehler beim Pool-Aufbau fallen auf den globalen Pool zurück. |
+| `work_stealing`  | `true`            | Dokumentierte Ausprägung. Der zugrunde liegende Scheduler von Rayon arbeitet immer mit Work-Stealing; die Zugriffsmethode `work_stealing_enabled()` existiert für Diagnosen, die die deklarierte Ausprägung anzeigen. |
 
-### `ValueTrackingConfig` (Tracking konkreter Werte zur Escape-Verfeinerung) {#valuetrackingconfig-concrete-value-tracking-for-escape-refinement}
+### `ValueTrackingConfig` (Konkretwert-Verfolgung für Escape-Verfeinerung) {#valuetrackingconfig-concrete-value-tracking-for-escape-refinement}
 
 | Feld                           | Standard | Was es steuert                                     |
 |--------------------------------|----------|----------------------------------------------------|
-| `enable_constant_propagation`  | `true`   | Konkrete Wert-Schreibvorgänge in `propagate_constant`, der Konstanten-Fast-Path in `propagate_binop` und der Merge-into-Concrete-Pfad in `propagate_phi`. Bei `false` wird kein konkreter Zustand aufgezeichnet; das nachgelagerte Constant-Folding sieht nichts. |
-| `enable_range_analysis`        | `true`   | Zweig zur Bereichsverfeinerung in `propagate_binop`. Bei `false` wird die Bereichsberechnung vollständig übersprungen. |
+| `enable_constant_propagation`  | `true`   | Konkretwert-Schreibvorgänge in `propagate_constant`, der Konstanten-Fast-Path in `propagate_binop` und der Merge-into-Concrete-Pfad in `propagate_phi`. Bei `false` wird kein konkreter Zustand aufgezeichnet; nachgelagertes Constant Folding sieht nichts. |
+| `enable_range_analysis`        | `true`   | Bereichsverfeinerungs-Zweig innerhalb von `propagate_binop`. Bei `false` wird die Bereichsberechnung vollständig übersprungen. |
 | `enable_symbolic_execution`    | `true`   | Symbolische Spiegel-Schreibvorgänge in `propagate_constant`, `propagate_binop` und `propagate_phi`. Bei `false` wird kein `SymbolicValue` konstruiert. |
-| `max_iterations`               | `100`    | Iterationslimit der Worklist in `track_concrete_values_with_config`. Begrenzt den Analyseaufwand bei pathologischen CFGs; nach Überschreitung stoppt die Propagation mit den bis dahin aufgezeichneten Blockzuständen (Best-Effort-Teilergebnis). |
+| `max_iterations`               | `100`    | Iterationslimit der Worklist in `track_concrete_values_with_config`. Begrenzt die Analysekosten bei pathologischen CFGs; nach Überschreitung stoppt die Propagation mit den bis dahin aufgezeichneten Blockzuständen (Best-Effort-Teilergebnis). |
 
-Die drei Domänen-Schalter sind unabhängig — ein Verzicht auf Konstanten-Tracking
-lässt symbolisches Tracking und Bereichs-Tracking aktiv (und umgekehrt),
-sodass Aufrufer ein präzises Kosten-/Präzisionsprofil pro Analyse erstellen
-können. Die Konfiguration wird bei der Konstruktion eines
-`ValuePropagator` oder beim Ausführen des erweiterten Escape-Analysators übergeben; beide
-respektieren dieselbe `ValueTrackingConfig`-Struktur und propagieren die
-Schalter einheitlich durch ihre Worklist.
+Die drei Domänen-Gates sind unabhängig — wer die Konstantenverfolgung
+abwählt, hält die symbolische Verfolgung und die Bereichsverfolgung aktiv
+(und umgekehrt), sodass Aufrufer ein präzises Kosten-/Präzisionsprofil
+pro Analyse zusammenstellen können. Die Konfiguration wird beim Konstruieren
+eines `ValuePropagator` oder beim Steuern des erweiterten Escape-Analysators
+übergeben; beide beachten dieselbe `ValueTrackingConfig`-Form und
+propagieren die Gates einheitlich durch ihre Worklist.
 
 ### `DiagnosticsConfig` {#diagnosticsconfig}
 
 | Feld                   | Standard    | Was es steuert                                      |
 |------------------------|-------------|-----------------------------------------------------|
 | `file_name`            | `<source>`  | Span-Quelldateiname, der in gerenderten Diagnosen verwendet wird. |
-| `include_tier_reasons` | `true`      | Hängt den Grund für Stufe 0 (Escape-Art, Dominanzstatus usw.) als Hinweis an. |
+| `include_tier_reasons` | `true`      | Hängt den Stufe-0-Grund (Escape-Art, Dominanzstatus usw.) als Hinweis an. |
 | `confidence_threshold` | `0.7`       | Unterdrückt Warnungen, deren Konfidenz unter dem Schwellenwert liegt. |
-| `include_help`         | `true`      | Hängt den kanonischen Korrekturvorschlag (Fix-it) an. |
+| `include_help`         | `true`      | Hängt den kanonischen Korrekturvorschlag an. |
 | `include_doc_urls`     | `true`      | Hängt die URL `verum-lang.org/errors/<code>` an. |
 
 ### Verdrahtungstests (Wirkungsnachweis) {#wire-up-tests-proof-of-effect}
 
-Jeder oben aufgeführte Schalter besitzt einen entsprechenden Unit-Test in
+Jedes oben aufgeführte Gate besitzt einen entsprechenden Unit-Test in
 seinem Analysemodul, der die dokumentierte Wirkung des Felds zusichert:
 
 | Modul                  | Verdrahtungstests                                                |
 |------------------------|------------------------------------------------------------------|
 | `lifetime_analysis`    | `infer_lifetimes_false_skips_phase_1`, `check_outlives_false_returns_empty_violation_list`, `detailed_diagnostics_flows_to_result` |
-| `nll_analysis`         | `nll_config_flows_to_result` (8-Zellen-Wahrheitstabelle über die drei Booleschen Werte) |
+| `nll_analysis`         | `nll_config_flows_to_result` (8-zellige Wahrheitstabelle über die drei Booleans) |
 | `ownership_analysis`   | `min_confidence_filters_low_confidence_warnings`, `max_blocks_caps_extraction_walk` |
 | `concurrency_analysis` | `min_confidence_filters_low_confidence_warnings`, `max_accesses_caps_extraction` |
-| `polonius_analysis`    | `polonius_config_flows_to_result` (4-Zellen-Wahrheitstabelle über die zwei Booleschen Werte) |
-| `predicate_abstraction`| `config_accessors_mirror_construction_values` (16-Zellen-Wahrheitstabelle über die vier Booleschen Werte, in `tests/predicate_abstraction_integration_tests.rs`) |
+| `polonius_analysis`    | `polonius_config_flows_to_result` (4-zellige Wahrheitstabelle über die zwei Booleans) |
+| `predicate_abstraction`| `config_accessors_mirror_construction_values` (16-zellige Wahrheitstabelle über die vier Booleans, in `tests/predicate_abstraction_integration_tests.rs`) |
 | `context_enhancements` | `enhanced_context_config_drives_dependencies`, `parallel_config_max_threads_round_trips_through_accessor` |
 | `promotion_decision`   | `allow_heap_promotion_default_vs_aggressive`                     |
 
-Führen Sie das Inventar lokal aus mit:
+Führen Sie die Bestandsaufnahme lokal aus mit:
 
 ```bash
 cargo test -p verum_cbgr --lib analysis

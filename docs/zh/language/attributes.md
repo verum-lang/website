@@ -1,145 +1,163 @@
 ---
 sidebar_position: 18
 title: 属性
-description: "Verum 文档：属性。"
+description: "Verum 中的编译期 `@name` 注解：派生、内存布局、验证、FFI、优化、测试和条件编译。"
 locale: "zh"
 canonicalId: "language/attributes"
-canonicalSha256: "021c9356efed2a3c"
+canonicalSha256: "183935ec7d50e9d2"
 slug: "/zh/docs/language/attributes"
 ---
 
 # 属性 {#attributes}
 
-属性（写作 `@name` 或 `@name(args)`）是在编译期处理的注解。它们涵盖了派生（derive）、FFI、验证、优化提示、测试、条件编译以及自定义宏。
+属性（写作 `@name` 或 `@name(args)`）是附加在紧随其后的声明、代码块、字段、变体、匹配分支或循环上的编译期注解。它们用于控制协议派生、内存布局、验证策略、FFI 链接、优化提示、测试和条件编译。
 
-本页是一份概览。完整列表请参阅**[属性注册表](/zh/docs/reference/attribute-registry)**。
+本页为使用指南。有关完整的逐属性对照表和校验诊断码，请参阅
+**[属性注册表](/zh/docs/reference/attribute-registry)**。
 
 ## 语法 {#syntax}
 
 ```verum
-@derive(Clone)                             // 作用于类型
-@verify(thorough)                         // 作用于函数
-@cfg(feature = "gpu")                      // 作用于任意项
-@test                                      // 标记为测试
-pub fn api_entry() { ... }
+@derive(Clone, PartialEq)                  // 作用于类型
+@verify(thorough)                          // 作用于函数
+@cfg(feature = "gpu")                      // 作用于任意项或代码块
+@test                                      // 标记单元测试
+public fn api_entry() { ... }
 ```
 
 形式：
-- `@name` —— 裸形式。
-- `@name(args)` —— 带参数形式。
-- `@name[tokens]` —— token 树形式。
-- `@name{block}` —— 花括号分隔形式。
 
-属性附着在**紧随其后**的项上。内部属性（附着于外层包含项）使用 `#!`，在 Verum 中较为罕见。
+- `@name` —— 无参属性。
+- `@name(arg1, arg2)` —— 位置参数。
+- `@name(key = value)` 或 `@name(key: value)` —— 具名参数（新代码中推荐使用 `=`；文法同时接受 `=` 和 `:`）。
 
-## 常见属性族 {#common-attribute-families}
+属性始终附加于**紧随其后**的项。模块级属性（例如 `@profile(systems)`、`@no_implicit_prelude` 或 `@cfg(...)`）直接置于 `module` 头部上方。Verum 统一使用 `@` 前缀，不存在方括号形式的属性语法。
+
+## 常见属性家族 {#common-attribute-families}
 
 ### 派生 —— `@derive(...)` {#derives-derive}
 
 ```verum
-@derive(Clone, Debug, Eq, Hash, Serialize, Deserialize)
-type Config is { ... }
+@derive(Clone, PartialEq, Eq, Hash, Ord, Default)
+type Config is {
+    retries: Int,
+    timeout_ms: Int,
+};
 ```
 
-每个派生都是 `core.derives` 下的一个过程宏。
+在常规源码编译路径上，编译器会展开以下派生：
 
-### 内存布局 —— `@repr` {#layout-repr}
+- 为具名记录类型和和类型生成 `Clone`（可在 `Copy` 字段上可选使用 `@clone(copy)`）、`PartialEq`、`Eq` 和 `Hash`。
+- 为非空项目记录生成 `Ord` 和 `Default`（`PartialOrd` 由标准库针对 `Ord` 的泛化实现自动提供）。
+
+在 `@derive(...)` 中请求不受支持的协议会发出警告 `W0507`；请使用 `implement Proto for T { ... }` 显式实现该协议。请参阅
+**[派生协议实现](/zh/docs/language/meta/derives)**。
+
+### 布局 —— `@repr`、`@align`、`@packed`、`@bitfield` {#layout-repr-align-packed-bitfield}
 
 ```verum
-@repr(C)           type CStruct   is { ... };   // C 兼容内存布局
-@repr(transparent) type Wrapper   is (Inner);   // 单字段透明布局
-@repr(align(16))   type Aligned   is { ... };   // 强制对齐
-@repr(packed)      type Packed    is { ... };   // 无填充字节
+@repr(C)           type CStruct is { x: Int32, y: Int32 };  // C 兼容布局
+@repr(transparent) type Wrapper is (Int);                   // 与内部类型布局相同
+@repr(align(16))   type Aligned is { data: [Byte; 16] };    // 强制 16 字节对齐
+@repr(packed)      type Packed  is { tag: Byte, val: Int }; // 移除字段间填充
+
+@bitfield
+@endian(big)
+type Flags is {
+    @bits(1) @offset(0) enabled: Bool,
+    @bits(3) @offset(4) mode: UInt,
+};
 ```
+
+`@repr` **仅对类型有效**（绝不能用于函数）。`@bitfield` 不能与 `@repr` 或 `@packed` 组合使用。
 
 ### 验证 —— `@verify` {#verification-verify}
 
 ```verum
 @verify(runtime)      // 仅运行时断言
-@verify(static)       // 数据流 + CBGR（默认）
-@verify(formal)       // 形式化验证（推荐）
-@verify(fast)         // 较短超时；遇到困难目标可能放弃
-@verify(thorough)     // 并行竞速多种策略
-@verify(certified)    // 交叉验证 + 可导出的证明证书
-@verify(synthesize)   // 从规范综合出实现项
+@verify(static)       // 静态类型级检查与 CBGR 检查
+@verify(formal)       // 完整 SMT 验证（推荐的生产环境默认策略）
+@verify(fast)         // 短超时；在困难目标上可能放弃
+@verify(proof)        // 用户提供的策略证明，经可信内核重检
+@verify(thorough)     // 延长超时的组合求解器竞速 + 终止性检查
+@verify(reliable)     // thorough + 双求解器一致同意
+@verify(certified)    // reliable + 经可信内核重检的可导出证明证书
+@verify(synthesize)   // 根据规约合成项
 ```
 
-策略控制你期望获得**何种保证**；求解器子系统则通过能力路由器（capability router）选择由**哪个后端**（单一适配器或策略组合）来消解证明义务。
+策略控制你期望**何种保证**；求解器子系统则通过能力路由器选择由**哪个后端**来解除验证义务。
 
 **策略语义：**
 
-| 策略 | SMT? | 超时倍率 | 交叉验证 | 证书导出 | 适用场景 |
+| 策略 | SMT？ | 超时倍率 | 交叉验证 | 证书导出 | 适用场景 |
 |---|:---:|:---:|:---:|:---:|---|
-| `runtime` | — | n/a | — | — | 开发 / 调试，可接受运行时开销。 |
-| `static` | — | n/a | — | — | 仅结构性检查 / CBGR 检查。 |
-| `formal` | ✓ | 1× | — | — | 精化类型义务的默认策略。 |
-| `fast` | ✓ | 0.3× | — | — | IDE / 键入时检查，可接受部分覆盖。 |
-| `thorough` | ✓ | 2× | portfolio | — | 发布构建，无时间压力。 |
-| `certified` | ✓ | 3× | portfolio + kernel-replay | ✓ | 作为构建产物交付证明。 |
-| `synthesize` | ✓ | 5× | — | — | 根据规范推导函数体。 |
+| `runtime` | — | n/a | — | — | 开发/调试，接受运行时开销 |
+| `static` | — | n/a | — | — | 仅结构性检查 / CBGR 检查 |
+| `formal` | ✓ | 1× | — | — | 精化义务的默认策略 |
+| `fast` | ✓ | 0.3× | — | — | IDE / 键入时检查，接受部分覆盖 |
+| `thorough` | ✓ | 2× | 组合竞速 | — | 发布构建，追求更高完备性 |
+| `certified` | ✓ | 3× | 组合竞速 + 内核证明回放 | ✓ | 交付证明证书 |
+| `synthesize` | ✓ | 5× | — | — | 从规约推导函数体 |
 
-求解器侧旋钮（超时、内存上限、量词策略、缓存等）位于清单文件中的 `[verify.solver]` 下，并在操作手册**[验证 → 求解器调优](/zh/docs/verification/solver-tuning)**中有详细说明。
+求解器侧旋钮（超时、内存上限、量词策略、缓存）位于 `verum.toml` 的 `[verify.solver]` 下 —— 请参阅
+**[验证 → 求解器调优](/zh/docs/verification/solver-tuning)** 与
+**[验证 → SMT 路由](/zh/docs/verification/smt-routing)**。
 
-能力路由器（理论类别 → 后端）记录在**[验证 → SMT 路由](/zh/docs/verification/smt-routing)**中。
-
-**优先级**（由高到低，当多个来源同时设置验证策略时）：
+**优先级**（由高到低）：
 
 1. CLI 标志（`verum verify --strategy thorough`）。
-2. 如果设置了 `--verify-profile <name>`，则使用 `[verify.profiles.<name>]`。
-3. 针对该模块子树下函数的 `[verify.modules."<path>"]`。
-4. 函数上的 `@verify(<strategy>)` 属性。
-5. 顶层的 `[verify].default_strategy`。
+2. `[verify.profiles.<name>]`（若设置了 `--verify-profile <name>`）。
+3. `[verify.modules."<path>"]`（针对该模块子树中的函数）。
+4. 项上的 `@verify(<strategy>)` 属性。
+5. 顶层 `[verify].default_strategy`。
 6. 内置默认值（`formal`）。
 
-**单函数覆写：**
+`@verify` 不可重复（同一项上叠加两次将触发 `W0403`）。可在单个属性中串联回退策略（`@verify([proof, static, runtime])`）：
 
 ```verum
 @verify(certified)
-@verify(timeout = 60_000)         // 覆写单策略的超时倍率
 fn signature_verify(msg: &Bytes, sig: &Bytes, pk: &PublicKey) -> Bool {
     // ... 形式化证明函数体 ...
 }
 ```
 
-阶段级别的 `VerificationConfig.mode`（在 `[verify]` 中设置）用作**未**加注解函数的回退选项：
+阶段级的 `VerificationConfig.mode`（位于 `[verify]`）作为未标注函数的回退配置：
 
-| `[verify].mode` | 对未加 `@verify` 的 `fn` 的影响 |
+| `[verify].mode` | 对无 `@verify` 函数的效果 |
 |---|---|
-| `runtime` | 完全跳过 SMT（等同于 `@verify(runtime)`） |
-| `auto` | 启用 SMT 继续（默认等价于 `formal`） |
-| `proof` | （保留 —— 未来的内核回放路由） |
+| `runtime` | 完全跳过 SMT（等效于 `@verify(runtime)`） |
+| `auto` | 执行 SMT（默认等效于 `formal`） |
+| `proof` | 路由至策略证明 / 内核证明回放 |
 
 ### 确定性 —— `@deterministic_fp` {#determinism-deterministicfp}
 
 ```verum
-@deterministic_fp                 // 调用非确定性函数时发出警告（默认）
+@deterministic_fp                 // 对非确定性被调用方发出警告（默认）
 fn cptp_step(rho: &Matrix7x7, h_eff: &Matrix7x7, dt: Float) -> Matrix7x7 { ... }
 
-@deterministic_fp(strict)         // 调用非确定性函数时直接报错
+@deterministic_fp(strict)         // 对非确定性被调用方报错
 fn consensus_state_root(state: &State) -> [Byte; 32] { ... }
 ```
 
-`@deterministic_fp` 是一项**关键的浮点确定性契约**。它将该函数锁定为在每个符合规范的实现上都具有逐位可复现的浮点语义：
+`@deterministic_fp` 是一项**关键的浮点确定性契约**，将函数锁定为逐位可复现的浮点语义：
 
-1. **舍入模式** —— 向最接近的偶数舍入（round-to-nearest-even）。函数体内不能开启 `with_rounding(...)` 作用域。
-2. **禁止 FMA 收缩** —— 即使在具备原生 FMA 的硬件上，代码生成也会分别发射 `mul + add`。执行两次舍入，而非一次。
-3. **libm 限制** —— 对运行时 libm 的调用仅限于规范的 [`core.math.ieee754_deterministic`](/zh/docs/stdlib/math) 子集（衍生自 CORE-MATH 的正确舍入超越函数）。系统 libm（其中 glibc 与 macOS-libm 在 `sin/cos/exp/log` 的最后一位上存在差异）会被诊断信息标记。
+1. **舍入模式** —— 向最接近偶数舍入；函数体内部不能开启 `with_rounding(...)` 作用域。
+2. **禁止 FMA 收缩** —— 即使在具备原生 FMA 的硬件上，代码生成也会发射独立的 `mul` + `add` 指令。
+3. **数学库限制** —— 超越函数调用仅限于规范的 [`core.math.ieee754_deterministic`](/zh/docs/stdlib/math) 子集。调用平台 `libm` 函数将被标记告警。
 
-该属性具有*传播性*：一个标有 `@deterministic_fp` 的函数体如果调用了非确定性浮点函数，会在调用点触发诊断——在默认严格度下为**警告**（便于渐进式采用），在 `(strict)` 下为**硬错误**（用于共识 / 内核路径）。
+该属性会沿调用链传播：在 `@deterministic_fp` 下调用非确定性浮点被调用方会发出警告，在 `@deterministic_fp(strict)` 下则会直接报错。
 
-#### 为什么需要它，而不是 `@pure` {#why-this-exists-not-pure}
+#### 为何与 `pure fn` 分离 {#why-this-is-separate-from-pure-fn}
 
-`@pure`（以及一等关键字形式 `pure fn`）断言无副作用——即 `verum_types::computational_properties` 集合中正交的 `Pure` 计算属性。浮点确定性则是*另一个*属性：一个函数可以是纯函数但不具备浮点确定性（使用了 FMA 或 glibc `sin`），也可以是非纯函数但具备浮点确定性（写日志，但仅通过确定性 libm 子集）。两个属性，两个维度。
-
-#### 何时使用 {#when-to-use-it}
+`pure fn`（及其别名 `@pure`）声明的是编译期 `Pure` 计算属性（无副作用，零运行时开销）。浮点确定性则是独立的正交维度：函数可以是纯函数但依赖硬件（使用 FMA 或平台 `libm`），也可以是非纯函数但保持浮点确定性（在将浮点运算限制于确定性子集的同时记录日志）。
 
 | 路径 | 建议 |
 |---|---|
 | 共识区块哈希 / 状态根计算 | `@deterministic_fp(strict)` |
-| 整子（holon）密度矩阵上的 CPTP / Lindbladian 步进 | `@deterministic_fp(strict)` |
+| 全体密度矩阵上的 CPTP / Lindblad 步进 | `@deterministic_fp(strict)` |
 | STARK / Halo2 迹多项式生成 | `@deterministic_fp(strict)` |
-| 可复现构建的数值内核 | `@deterministic_fp(strict)` |
-| 性能受限的 UI 渲染、仿真热点循环 | 保持不加注解（欢迎使用系统 libm + FMA） |
+| 可复现构建数值内核 | `@deterministic_fp(strict)` |
+| 性能敏感的 UI 渲染、仿真热循环 | 保持未标注（允许 FMA 与原生数学库） |
 
 ### FFI —— `@extern` {#ffi-extern}
 
@@ -148,7 +166,7 @@ fn consensus_state_root(state: &State) -> [Byte; 32] { ... }
 fn c_function(x: Int) -> Int;
 
 @extern("C", calling_convention = "stdcall")
-fn windows_call(...) -> ...;
+fn windows_call(handle: Int) -> Int;
 ```
 
 ### 优化 —— `@inline`、`@cold`、`@hot`、`@vectorize`、`@unroll` {#optimisation-inline-cold-hot-vectorize-unroll}
@@ -156,34 +174,63 @@ fn windows_call(...) -> ...;
 ```verum
 @hot
 @inline
-fn tight_inner_loop(x: Int) -> Int { ... }
+fn tight_inner_loop(x: Int) -> Int { x * 2 + 1 }
 
 @cold
-fn error_path() { ... }
+fn error_path() { panic("unexpected state"); }
 
-@vectorize(lanes = 8)
-fn sum(xs: &[Float]) -> Float { ... }
+@vectorize(width: 8)
+fn sum(xs: &[Float]) -> Float {
+    let mut total = 0.0;
+    for x in xs {
+        total = total + *x;
+    }
+    total
+}
 
-@unroll(factor = 4)
-fn process(xs: &[Int]) { for x in xs { ... } }
+fn process(xs: &[Int]) -> Int {
+    let mut acc = 0;
+    @unroll(4)
+    for x in xs {
+        acc = acc + *x;
+    }
+    acc
+}
 ```
 
-### 测试 —— `@test`、`@bench` {#testing-test-bench}
+- `@vectorize` 可在循环或函数上接受 `@vectorize`、`@vectorize(force)` 或 `@vectorize(width: N)`。
+- `@unroll(N)` 与 `@unroll(full)` 仅适用于**循环**（`@no_unroll` 禁用展开）。
+- 相互冲突的属性对（`@cold` + `@hot`、`@cold` + `@inline`、`@likely` + `@unlikely`、`@vectorize` + `@no_vectorize`、`@unroll` + `@no_unroll`）会发出 `W0402`。
+
+### 测试 —— `@test`、`@property`、`@bench` {#testing-test-property-bench}
 
 ```verum
 @test
-fn foo_works() { ... }
+fn foo_works() {
+    assert_eq(1 + 1, 2);
+}
 
-@test(property)
-fn sort_is_idempotent(xs: List<Int>) { ... }
+@property
+fn sort_is_idempotent(xs: List<Int>) {
+    let once = sorted(&xs);
+    let twice = sorted(&once);
+    assert_eq(once, twice);
+}
+
+@property(runs = 500, seed = 0x1234)
+fn reverse_involution(xs: List<Int>) {
+    assert_eq(reversed(&reversed(&xs)), xs);
+}
 
 @bench
-fn throughput_bench(c: &mut Criterion) { ... }
+fn throughput_bench() {
+    let _ = work(1024);
+}
 ```
 
 ### 条件编译 —— `@cfg` {#conditional-compilation-cfg}
 
-叠加在同一个声明上的多个条件必须同时成立。位于和类型变体（sum case）上的条件控制该变体是否存在。位于具名负载字段上的条件控制构造器与模式中可用的字段。
+叠加在声明上的多个条件必须同时满足。和类型分支上的条件控制该分支是否存在。具名载荷字段上的条件控制构造器与模式匹配中可用的字段。
 
 ```verum
 public type Packet is
@@ -192,71 +239,51 @@ public type Packet is
     | @cfg(target_os = "macos") Darwin;
 ```
 
-在 macOS 上，`Data` 只有一个字段，且 `Darwin` 可用。在 Windows 上，`Data` 还拥有 `extra` 字段，并且在 AArch64 架构上 `ArmWindows` 可用。
+在 macOS 上，`Data` 只有一个字段且 `Darwin` 可用。在 Windows 上，`Data` 还包含 `extra`，且在 AArch64 上 `ArmWindows` 可用。
 
-`@cfg` 并不局限于声明。它还可以控制**语句块**、**`implement` 块中的方法**，并且可以作为 **`Bool` 值**来读取：
+`@cfg` 不仅限于声明。它还可以门控**语句块**、**`implement` 块内的方法**，并可作为 **`Bool` 值**读取：
 
 ```verum
 fn tune() {
-    // 语句块：被排除的代码块既不会被编译，也不会被类型检查，
-    // 因此它们可以引用仅存在于特定平台的名称。
+    // 语句块：被排除的代码块既不编译也不做类型检查，
+    // 因此可以引用仅特定平台存在的名称。
     @cfg(target_arch = "x86_64") {
         let _ = arch_prctl(ARCH_SET_FS, tcb);
     }
 
-    // 值位置：谓词本身的真假值。
+    // 值位置：谓词自身的真值。
     let wide: Bool = @cfg(target_pointer_width = "64");
 }
 ```
 
-受条件控制的块是一条**语句**，这也是这两种角色唯一容易混淆的地方。语句不产生值，因此一连串 `@cfg` 块不能作为函数的返回值——函数会运行到末尾并产出 `Unit`：
+被门控的代码块属于**语句**且不产生值，因此一连串 `@cfg` 语句块不能作为函数的尾部表达式：
 
 ```verum
-// 错误 —— 函数体是两条语句，因此 `pick` 返回 Unit，永远无法满足声明的返回类型。
-// 诊断错误会报在函数签名上，而不是任一代码块上。
+// 错误 —— 函数体由两条语句组成，因此 `pick` 返回 Unit：
 fn pick() -> Text {
     @cfg(target_os = "windows")      { ";" }
     @cfg(not(target_os = "windows")) { ":" }
 }
 ```
 
-可以改用 `return` 来表达，这样能完整保留按平台区分的结构：
-
-```verum
-fn pick() -> Text {
-    @cfg(target_os = "windows")      { return ";"; }
-    @cfg(not(target_os = "windows")) { return ":"; }
-}
-```
-
-或者，当不同平台之间仅在一个值上有差异时，可以将谓词提升到表达式中并保留单一出口：
+请改用显式 `return` 语句（并在末尾为未列出的平台提供回退尾部表达式），或者在分支为值时将谓词提升至 `if` 表达式：
 
 ```verum
 fn pick() -> Text {
     if @cfg(target_os = "windows") { ";" } else { ":" }
 }
-```
 
-当分支产出的只是值时，优先使用第二种形式；当分支是过程性代码时，优先使用第一种形式——包含 `@asm` 或系统调用语句的函数体本身就是语句块，对其施加条件控制不需要任何额外包装。
-
-`return` 形式同时也引出了它所带来的问题：在没有任何分支命中的目标平台上会发生什么？没有任何机制强制分支必须穷尽，因此请为函数提供一个普通的尾表达式作为通用情况，让受条件控制的分支仅作为例外处理：
-
-```verum
 fn page_size() -> Int {
     @cfg(target_os = "linux") { return 4096; }
     @cfg(target_os = "macos") { return getpagesize(); }
-
-    // 所有其他目标平台 —— 当没有分支执行时，这就是函数的返回值。
     4096
 }
 ```
 
-按这种方式编写的函数在构造上是完备的：新增第四个平台不会静默地把它变成一个返回 `Unit` 的空桩函数，因为尾表达式始终存在。只要存在合理的默认值，就应采用这种写法；若不存在合理默认值，缺失应当显式暴露出来，而不是让函数体在最后一个分支之后悄然结束。
+在 `implement` 块内部，可直接按平台门控方法定义：
 
 ```verum
 implement UnixStream {
-    // 同名下按平台各自提供一个实现体 —— 这是惯用法，而非权宜之计。
-    // 对于给定的目标平台，最终只会保留其中恰好一个。
     @cfg(target_os = "linux")
     public fn peer_cred(&self) -> Result<PeerCred, UnixError> { ... }
 
@@ -268,89 +295,105 @@ implement UnixStream {
 }
 ```
 
-被排除的函数体会被**直接丢弃**，而不仅仅是在运行时跳过：它根本不会被类型检查，因此它可以使用仅在其目标平台上存在的导入和内建函数（intrinsic）——这也正是按平台定义方法这一惯用法得以成立的原因。反过来说，代码块所依赖的名称必须与代码块以相同条件受控；为一个平台门控的导入若在未受保护的位置被使用，在所有其他平台上都会报错。
+被排除的函数体会在类型检查之前被丢弃，因此可以使用仅目标平台专属的导入与内建操作。仅被门控代码块所需的导入也应附带对应的 `@cfg(...)`。
 
-### 序列化辅助 —— `@serialize` {#serialisation-helpers}
+### 序列化辅助 {#serialisation-helpers}
 
 ```verum
-@derive(Serialize, Deserialize)
 type Message is {
-    @serialize(rename = "user_id", skip_if_null)
+    @serialize(rename = "user_id")
     id: Maybe<Int>,
+    @skip_serialize
+    internal_token: Text,
     payload: Bytes,
 };
 ```
 
-### 校验 —— `@validate` {#validation}
+### 校验 {#validation}
 
 ```verum
 type User is {
-    @validate(min = 1, max = 120)
+    @range(min = 1, max = 120)
     age: Int,
-    @validate(matches = rx#"^[a-z0-9]+$")
+    @pattern("^[a-z0-9]+$")
     username: Text,
 };
 ```
 
-### 文档 —— `@doc` {#documentation}
+### 文档 {#documentation}
 
-`///` 注释是 `@doc("...")` 的语法糖。当以编程方式生成文档时，可通过 `@doc("...")` 显式附加文档字符串。
+`///` 注释会脱糖为 `@doc("...")`。以编程方式生成文档时，可显式附加 `@doc("...")`。
 
-### 程序提取 —— `@extract` {#program-extraction}
+### 程序提取 {#program-extraction}
 
 ```verum
-// 将构造性证明提取为可运行代码（默认为 Verum 目标）。
+// 将构造性证明提取为可运行代码（默认 Verum 目标）。
 @extract
 public fn double(n: Int) -> Int { n + n }
 
-// 提取到 Lean 4。
+// 提取为 Lean 4 代码。
 @extract(lean)
 public theorem add_comm(a: Int, b: Int) -> Int { a + b }
 
-// 将已验证规范绑定到运行时内建函数，同时不丢失经过证明检查的表面签名。
+// 将已验证规约绑定至运行时内建实现，同时保留
+// 经过证明检查的表层签名。
 @extract(realize = "verum_runtime_x25519_scalar_mult")
 public fn x25519(scalar: [Byte; 32], u: [Byte; 32]) -> [Byte; 32] { ... }
 ```
 
-完整指南见**[验证 → 程序提取](/zh/docs/verification/program-extraction)**，逐属性对照表见**[参考 → 属性注册表](/zh/docs/reference/attribute-registry#program-extraction)**。
+请参阅 **[验证 → 程序提取](/zh/docs/verification/program-extraction)** 与
+**[参考 → 属性注册表](/zh/docs/reference/attribute-registry#program-extraction)**。
 
 ## 属性目标 {#attribute-targets}
 
-每个属性都会声明它可以出现在哪些语法位置——这是设计意图，但按目前测试情况而言尚未全面生效。我们已使用 `verum check` 与 `verum verify` 验证过将 `@repr(C)` 直接应用于函数（`@repr(C) fn f() {}`）：两者均未拒绝该写法，均报告函数已证明/无误。**原位于此处的编译输出记录已被移除而非修正**——针对函数上误用 `@repr(C)` 的属性目标校验目前并不会拒绝它，因此展示一条“编译错误”的记录会歪曲实际情况。其他误用属性是否会受到强制检查尚未测试。
+每个已注册的属性都会指定其允许标注的 AST 目标（函数、类型、字段、变体、`implement` 块、协议、模块、循环、语句、表达式、参数或静态变量）。
 
-完整的目标 / 语义列表请参阅**[属性注册表](/zh/docs/reference/attribute-registry)**。
+编译器直接强制执行目标规则：
+
+- 将 `@repr(...)` 应用于函数会在 `verum check`、`verum verify` 和 `verum run` 中**无条件拒绝**：
+
+```verum
+@repr(C)
+fn invalid_target() {}
+// error: `@repr` controls the memory layout of a TYPE and cannot be applied to a function
+//   help: move it to the type declaration, or drop it
+```
+
+- 其他目标不匹配会发出 `W0401`（`@name is not valid on <target>`），未知属性名称会发出 `W0400`（在严格校验模式下发出 `W0402`），冲突会发出 `W0402`，重复使用不可重复属性会发出 `W0403`。
+
+请参阅 **[属性注册表](/zh/docs/reference/attribute-registry)** 以获取每个属性的允许目标。
 
 ## 自定义属性 {#custom-attributes}
 
-用户自定义属性本质上是过程宏（见**[元编程](/zh/docs/language/meta/overview)**）：
+编译期处理函数使用标准元上下文（`AstAccess`、`TypeInfo`、`CompileDiag`、`Hygiene`）编写为 `meta fn` 声明，并通过 `@derive_macro("Name")`、`@tagged_literal("tag")` 或 `@interpolation_handler("name")` 注册。提示性属性也可以通过 `core.meta.attribute.Attribute` 直接检查。
 
 ```verum
-@meta_macro
-meta fn benchmark(f: quote) -> quote {
-    quote {
-        ${f}
-        @test
-        fn ${f.name}_bench() {
-            let start = Time.now();
-            ${f.name}();
-            print(f"${f.name} took {start.elapsed()}");
-        }
-    }
-}
+mount core.meta.token.TokenStream;
+mount core.meta.contexts.{AstAccess, CompileDiag};
 
-@benchmark
-fn hot_path() { ... }
+@tagged_literal("hex")
+public meta fn parse_hex(content: Text) -> TokenStream
+    using [AstAccess, CompileDiag]
+{
+    // 在编译期校验 `content`，并通过 `quote { ... }` 发射词法记号。
+    quote { Bytes.from_hex($content) }
+}
 ```
+
+请参阅 **[元编程](/zh/docs/language/meta/overview)** 与
+**[四种宏形式](/zh/docs/language/meta/macro-kinds)**，了解完整的注册与展开模型。
 
 ## 叠加 {#stacking}
 
-多个属性按自上而下的顺序叠加：
+多个属性可以自上而下叠加在同一声明上：
 
 ```verum
 @cfg(feature = "gpu")
-@derive(Debug, Clone)
 @verify(thorough)
-pub fn gpu_entry() { ... }
+@inline
+public fn gpu_entry(n: Int) -> Int {
+    n * 2
+}
 ```
 
-编译器会按照声明顺序依次应用它们。
+编译器会针对目标项逐一校验栈中的每个属性，并检查冲突与不可重复的重复项。

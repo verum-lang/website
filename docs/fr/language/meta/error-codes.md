@@ -1,158 +1,160 @@
 ---
 sidebar_position: 9
 title: Diagnostics méta
-description: Catégories de diagnostics émises par le sous-système de métaprogrammation — erreurs structurées, avis du linter et forme de chaque message.
+description: Référence complète des codes d’erreur du méta-système (`M0xx`–`M6xx`), des erreurs de méta-fonctions en position d’expression (`E0410`, `E0441`–`E0446`), des avertissements d’attributs (`W0400`–`W0403`), des avertissements de phases (`W1000`–`W1002`) et des avis du méta-linter.
 locale: "fr"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "1e4f447d05b12fbc"
+canonicalSha256: "534e82bf1741bd90"
 slug: "/fr/docs/language/meta/error-codes"
 ---
 
 # Diagnostics du sous-système méta {#meta-subsystem-diagnostics}
 
-Le sous-système de métaprogrammation émet des diagnostics dans le même format
-que le reste du compilateur : gravité, message, un intervalle (*span*) principal
-accompagné d’un extrait source annoté, zéro ou plusieurs intervalles secondaires, et une
-forme JSON analysable par machine lorsque `--format json` est passé.
+Le sous-système de métaprogrammation émet des diagnostics structurés via le
+pipeline de diagnostics standard du compilateur (`verum build`, `verum check`,
+LSP et `--format json`).
 
-Cette page recense les **catégories de diagnostics** — les formes d’erreur
-et d’avertissement que le sous-système méta peut produire. Les codes d’erreur
-spécifiques et les libellés sont stables entre versions mineures mais pas entre
-versions majeures ; lorsqu’un code change, les notes de version le signalent.
+Cette page documente chaque code émis par :
 
-## Catégories de diagnostics {#diagnostic-categories}
+1. **La validation des méta-fonctions et des attributs** (`crates/verum_error/src/registry.rs`,
+   `verum_fast_parser::attr_validation`, `verum_types::infer`) — `E0410`,
+   `E0441`–`E0446`, `W0400`–`W0403`, `W0507`, `W1000`–`W1002`.
+2. **Le méta-évaluateur, le bac à sable, la citation et l’hygiène**
+   (`crates/verum_compiler/src/meta/error.rs::MetaError`) — `M001`–`M607`.
+3. **Le méta-linter** (`crates/verum_compiler/src/meta/linter/`) — vérifications
+   de sécurité et de sûreté sur les corps des `meta fn`.
 
-Les diagnostics méta se regroupent en cinq classes structurées, chacune
-représentée en interne par un type d’erreur distinct :
+## Erreurs de méta-fonctions en position d’expression (`E0410`, `E0441`–`E0446`) {#expression-position-meta-function-errors-e0410-e0441-e0446}
 
-| Classe                  | Produite par                                                           |
-|-------------------------|------------------------------------------------------------------------|
-| `ParseError`            | Quote malformé, greffe déséquilibrée, `$` isolé hors d’un quote        |
-| `MacroError`            | Échec à l’expansion — formes incompatibles, mauvais arguments          |
-| `SandboxError`          | Tentative d’opération interdite dans une méta-fonction                 |
-| `TypeError` (meta)      | Une expression greffée échoue au contrôle de type au site de greffe    |
-| `InterpreterError`      | Violation de limite de ressource ou de déterminisme pendant l’expansion|
+Validées auprès de l’autorité unique `verum_ast::meta_fn::REGISTRY` avant
+l’inférence de types :
 
-Toutes cinq s’intègrent au pipeline standard de diagnostics : elles
-apparaissent dans `verum build`, le LSP les affiche en ligne et la CI peut
-les filtrer par nom de classe.
+| Code | Condition |
+|------|-----------|
+| `E0410` | Méta-fonction inconnue : `@name(...)` ne désigne ni une méta-fonction enregistrée du compilateur, ni `@builtin_*`, ni une déclaration `meta` dans la portée. |
+| `E0441` | `@name(...)` désigne une macro `meta` déclarée dans la portée, mais l’expansion de macro au niveau des expressions n’est pas encore abaissée. |
+| `E0442` | `@name(...)` est enregistrée avec `Status::Unimplemented` (réservée par le langage, aucun abaissement n’existe). |
+| `E0443` | Méta-fonction appelée avec un nombre d’arguments incorrect (violation d’`Arity`). |
+| `E0444` | Un argument de méta-fonction enfreint son `ArgKind` (`TextLiteral`, `Ident`, `Numeric`, `Float`, `Interval`), ou un marqueur de type cubique est utilisé en position de valeur. |
+| `E0445` | Erreur à la compilation déclenchée par l’appel `@error("...")` du programme lui-même. |
+| `E0446` | Méta-fonction d’arité non nulle nommée seule sans parenthèses (ne peut pas être passée comme valeur ; enveloppez-la dans une lambda). |
+| `E0000` / `W0000` | Diagnostic émis directement par du code exécuté à la compilation (`@compile_error` / `@compile_warning`). |
 
-## `ParseError` — syntaxe quote / greffe {#parseerror-quote-splice-syntax}
+## Avertissements d’attributs de déclaration, de dérivation et de phases {#declaration-attribute-derive-and-stage-warnings}
 
-Levée lorsque l’analyseur syntaxique du sous-système méta rejette un corps de quote ou une
-forme de greffe. Déclencheurs typiques :
+| Code | Catégorie | Signification |
+|------|-----------|---------------|
+| `W0400` | Attribut | Attribut inconnu (accepté comme avertissement sans effet dans le mode de validation par défaut). |
+| `W0401` | Attribut | Attribut valide placé sur une cible non prise en charge (remarque : `@repr` sur une fonction est une erreur de compilation inconditionnelle). |
+| `W0402` | Attribut | Attributs conflictuels sur un même élément (par exemple `@cold` + `@hot`), ou attribut inconnu rejeté en mode strict (`allow_unknown = false`). |
+| `W0403` | Attribut | Attribut non répétable dupliqué sur un même élément (par exemple deux attributs `@verify` ou deux `@inline`). |
+| `W0507` | Dérivation | `@derive(...)` a été accepté syntaxiquement mais ne génère aucune implémentation pour le protocole demandé sur ce type. |
+| `W1000` | Phases | Incohérence de phase dans une expression `quote`. |
+| `W1001` | Phases | Phase méta inutilisée. |
+| `W1002` | Phases | Avertissement de rétrogradation de phase. |
 
-- Accolades déséquilibrées dans `quote { ... }`.
-- Un `$ident` ou `${expr}` en dehors de tout `quote` englobant.
-- Itération malformée : `$[for x in xs { ... ]` auquel il manque le `]`
-  fermant, ou discordance entre séparateur et répétition.
-- Un spécificateur d’étape invalide : `quote(abc)` ou `$(stage bad){ expr }`.
-- Un arbre de jetons contenant des caractères inconnus après lexicalisation.
+## Codes d’erreur du méta-évaluateur (`M0xx`–`M6xx`) {#meta-evaluator-error-codes-m0xx-m6xx}
 
-Le diagnostic étiquette toujours le caractère fautif et, lorsque le
-contexte le permet, suggère la forme correcte :
+`MetaError` (`crates/verum_compiler/src/meta/error.rs`) regroupe les erreurs
+d’évaluation à la compilation en sept familles numérotées. Certains codes portent
+également un suffixe de code `E` standard équivalent (indiqué entre parenthèses)
+pour la compatibilité avec les outils.
 
-```
-error: unbalanced quote body
-  --> src/macros.vr:24:12
-   |
-24 |     quote { let x = 1 ;
-   |            ^ opening `{` is never closed
-   |
-   = help: add `}` at the end of the quote body, or use `$[for …]` for
-           iteration that produces multiple statements.
-```
+### `M0xx` — Erreurs méta fondamentales {#m0xx-core-meta-errors}
 
-## `MacroError` — échec à l’expansion {#macroerror-expansion-time-failure}
+| Code | Variante | Signification |
+|------|----------|---------------|
+| `M001` | `MetaFunctionNotFound` (`E100`) | Méta-fonction introuvable dans la portée |
+| `M002` | `MetaArityMismatch` | Nombre d’arguments incorrect pour une méta-fonction |
+| `M003` | `TypeMismatch` (`E101`) | Incompatibilité de types dans une méta-expression |
+| `M004` | `MetaEvaluationFailed` | Échec général d’évaluation à la compilation |
+| `M005` | `CircularDependency` | Dépendance d’appel circulaire entre méta-fonctions |
+| `M006` | `InvalidMetaStage` | Niveau de phase invalide dans `meta(N)` ou `quote(M)` |
+| `M007` | `MetaStageMismatch` | Violation de cohérence de phase (`current` vs `target`) |
+| `M008` | `MetaFunctionNotPure` | La méta-fonction comporte des effets de bord interdits à la compilation |
 
-Levée lorsqu’une macro s’expanse mais que sa sortie n’a pas la forme attendue
-par le site de greffe. Déclencheurs typiques :
+### `M1xx` — Erreurs des primitives méta {#m1xx-meta-builtin-errors}
 
-- Le site de greffe est en position d’expression et la macro a produit
-  un élément (*item*), ou inversement.
-- La clause `using [...]` d’une macro omet un contexte méta requis.
-- Une macro analyse un argument censé être un littéral de chaîne et
-  reçoit un arbre de jetons non littéral.
-- Une macro derive s’exécute sur un type qu’elle ne sait pas traiter (un type protocole,
-  un type sans champs, un type dont les génériques ne peuvent pas être bornés).
-- Une branche pilotée par `TypeInfo` d’une macro émet un diagnostic via
-  `CompileDiag.emit_error(...)` puis retourne un flux inutilisable par le
-  site de greffe.
+| Code | Variante | Signification |
+|------|----------|---------------|
+| `M101` | `UnknownBuiltin` | Nom de primitive méta inconnu |
+| `M102` | `ArityMismatch` | Nombre d’arguments incorrect pour une primitive méta |
+| `M103` | `TypeMismatchBuiltin` (`E101`) | Le type de l’argument ne correspond pas à la signature de la primitive |
+| `M104` | `BuiltinEvalError` | Échec de l’exécution de la primitive méta |
+| `M105` | `BuiltinNotAvailable` | La primitive n’est pas disponible à la phase courante |
+| `M106` | `AssertionFailed` | Échec d’une assertion lors de l’exécution à la compilation |
 
-Le diagnostic porte généralement deux intervalles : l’invocation de la macro
-et la construction fautive dans la sortie générée.
+### `M2xx` — Erreurs de contexte méta {#m2xx-meta-context-errors}
 
-## `SandboxError` — opération interdite à la compilation {#sandboxerror-forbidden-compile-time-operation}
+| Code | Variante | Signification |
+|------|----------|---------------|
+| `M201` | `MissingContext` (`E100/E101`) | La primitive requiert un contexte non déclaré dans `using [...]` |
+| `M202` | `UnknownContext` (`E100`) | Nom de contexte inconnu dans une clause `using` |
+| `M203` | `ContextCapabilityDenied` | Opération refusée par les capacités du contexte actif |
+| `M204` | `ContextScopeViolation` | Contexte méta utilisé hors de sa portée valide |
+| `M205` | `DuplicateContext` | Même contexte listé plusieurs fois dans `using [...]` |
 
-Levée lorsqu’un corps de méta-fonction référence une opération que le
-bac à sable refuse d’autoriser. Les opérations interdites et leurs
-alternatives autorisées sont énumérées dans
-[Modèle de compilation → bac à sable méta](./compilation-model#the-meta-sandbox) ;
-en bref :
+### `M3xx` — Erreurs de bac à sable et de limites de ressources {#m3xx-sandbox-and-resource-limit-errors}
 
-- Horloge système (`Clock.*`, `Time.*`) — interdite. Utilisez
-  `ProjectInfo.build_id()` si vous avez besoin d’un marqueur déterministe.
-- Aléatoire (`Random.*`) — interdit. Si vous avez besoin d’un identifiant
-  déterministe par invocation, utilisez `Hygiene.gensym(...)`.
-- E/S réseau (`Http`, `tcp_*`, `udp_*`) — interdites à toute étape.
-  Les données externes doivent passer par le système de build.
-- Système de fichiers (général) — interdit en dehors de `BuildAssets` et uniquement
-  à l’intérieur des racines d’actifs déclarées du projet.
-- Lancement de processus — entièrement interdit.
+| Code | Variante | Signification |
+|------|----------|---------------|
+| `M301` | `ForbiddenOperation` (`E103`) | Opération interdite dans le bac à sable méta (horloge, RNG, lancement de processus, FFI, variable globale mutable) |
+| `M302` | `MemoryLimitExceeded` | Budget mémoire dépassé (valeur par défaut du bac à sable : `100 MB`) |
+| `M303` | `RecursionLimitExceeded` | Profondeur de récursion dépassée (valeur par défaut du bac à sable : `1_000`) |
+| `M304` | `IterationLimitExceeded` | Budget d’itérations de boucle dépassé (valeur par défaut du bac à sable : `1_000_000`) |
+| `M305` | `TimeoutExceeded` | Budget de temps d’exécution dépassé (valeur par défaut du bac à sable : `30_000 ms`) |
+| `M306` | `IONotAllowed` (`E103`) | Tentative d’E/S fichier ou réseau dans un contexte méta |
+| `M307` | `UnsafeNotAllowed` (`E103`) | Tentative d’utilisation d’une construction `unsafe` dans un contexte méta |
+| `M308` | `PathTraversalBlocked` | Chemin absolu, traversée `..` ou lien symbolique sortant bloqué dans `BuildAssets` |
 
-Chaque message `SandboxError` se termine par une ligne **help** pointant vers
-l’alternative autorisée, lorsqu’il en existe une.
+Lorsque vous rencontrez `M301` ou `M306`, passez aux alternatives autorisées à la
+compilation : `BuildAssets.load_text` / `BuildAssets.load` pour les fichiers en
+lecture seule limités au projet, `ProjectInfo.package_version()` /
+`ProjectInfo.target_triple()` pour les métadonnées de compilation déterministes,
+et `Hygiene.gensym(...)` pour les identifiants uniques.
 
-## `TypeError` (au site de greffe) {#typeerror-at-splice-site}
+### `M4xx` — Erreurs de citation et d’hygiène {#m4xx-quote-and-hygiene-errors}
 
-Levée lorsque le code généré par une macro atteint le vérificateur de types de la Passe 3
-et que celui-ci le rejette. Ce sont les bogues les plus courants dans
-les nouveaux derives et macros d’attribut. Formes typiques :
+| Code | Variante | Signification |
+|------|----------|---------------|
+| `M400` | `InvalidQuoteSyntax` | Syntaxe malformée à l’intérieur d’un bloc `quote { ... }` |
+| `M401` | `UnquoteOutsideQuote` | Épissure `$` utilisée hors de tout bloc `quote` englobant |
+| `M402` | `HygieneViolation` | Capture accidentelle de nom détectée par la vérification d’hygiène |
+| `M403` | `GensymCollision` | Collision interne de symbole généré |
+| `M404` | `ScopeResolutionFailed` | Liaison impossible à résoudre dans le code généré |
+| `M405` | `QuoteStageError` | Phase cible invalide (`quote(target)` avec `target >= current`) |
+| `M406` | `LiftTypeMismatch` | `lift(...)` appelé sur un type sans représentation en jetons à la compilation |
+| `M407` | `InvalidTokenTree` | Arbre de jetons malformé à l’intérieur d’une citation |
+| `M408` | `CaptureNotDeclared` | Identifiant capturé sans liaison explicite ni épissure de paramètre |
+| `M409` | `RepetitionMismatch` | Longueurs de séquences incompatibles dans une expansion `$[for ...]` |
 
-- Un appel généré passe le mauvais nombre d’arguments (souvent un
-  bogue dans un `$[for ...]` qui omet ou duplique une entrée).
-- Une expression générée a le mauvais type (souvent dû à l’élévation par `lift`
-  d’une valeur dont l’implémentation `Quotable` émet un type inattendu
-  au site de greffe).
-- Une fonction générée référence un identifiant qui n’est pas dans
-  la portée au site de greffe — soit parce que le modèle d’hygiène a
-  rejeté la capture, soit parce que l’identifiant a été greffé avec
-  le mauvais contexte.
+### `M5xx` — Erreurs de calcul au niveau des types {#m5xx-type-level-computation-errors}
 
-L’intervalle principal du diagnostic est **le site de greffe**, et non le
-quote qui a produit le mauvais code. Un intervalle secondaire pointe en retour vers
-le quote. C’est important : le bogue se trouve généralement dans la macro, mais l’erreur
-se manifeste dans le fichier de l’utilisateur. Les deux intervalles dans la sortie rendent
-cette relation évidente.
+| Code | Variante | Signification |
+|------|----------|---------------|
+| `M501` | `TypeReductionFailed` | Échec de réduction d’un calcul au niveau des types |
+| `M502` | `NormalizationDiverged` | La normalisation des types a dépassé la borne d’itérations |
+| `M503` | `SMTVerificationFailed` | Le solveur SMT n’a pas pu vérifier une contrainte de type |
+| `M504` | `ProofConstructionFailed` | Échec de construction du terme de preuve pour l’objectif |
+| `M505` | `RefinementViolation` | Prédicat de raffinement violé à la compilation |
+| `M506` | `MetaWhereUnsatisfied` | Contrainte `where meta` non satisfaite |
 
-## `InterpreterError` — limites de ressources {#interpretererror-resource-limits}
+### `M6xx` — Erreurs d’évaluation constante {#m6xx-const-evaluation-errors}
 
-Levée lorsqu’une macro dépasse l’un de ses budgets :
+| Code | Variante | Signification |
+|------|----------|---------------|
+| `M601` | `NonConstExpression` | L’expression ne peut pas être évaluée à la compilation |
+| `M602` | `ConstOverflow` | Dépassement d’entier lors de l’évaluation constante |
+| `M603` | `DivisionByZero` | Division par zéro lors de l’évaluation constante |
+| `M604` | `ConstTypeMismatch` | Incompatibilité de types dans une expression constante |
+| `M605` | `IndexOutOfBounds` | Indice de tableau ou de tranche hors limites lors de l’évaluation constante |
+| `M606` | `PatternNotExhaustive` | Motifs non exhaustifs dans un `match` constant |
+| `M607` | `NoMatchingArm` | Aucune branche correspondante dans un `match` constant |
 
-- **Limite de récursion** — 256 appels imbriqués par défaut.
-- **Limite de temps** — 10 secondes par invocation par défaut.
-- **Limite de mémoire** — 256 Mo par invocation par défaut.
-- **Déclenchement de non-déterminisme** — le cache incrémental a observé
-  une sortie divergente pour des entrées identiques. Devrait être impossible ; cela
-  indique un bogue du compilateur.
+## Émission de diagnostics depuis les méta-fonctions (`CompileDiag`) {#emitting-diagnostics-from-meta-functions-compilediag}
 
-Toutes quatre peuvent être assouplies (pour une méta-fonction donnée) avec les
-attributs `@meta[recursion_limit = N]`, `@meta[timeout = N]`,
-`@meta[memory = N]` appliqués à la déclaration de la fonction.
-
-## Gravité {#severity}
-
-Chaque diagnostic méta possède l’une des quatre gravités, héritées du
-système de diagnostics général :
-
-| Gravité   | Comportement                                                           |
-|-----------|------------------------------------------------------------------------|
-| `error`   | Fait échouer le build. L’expansion avorte et aucune sortie n’est produite. |
-| `warning` | Affiché mais ne fait pas échouer le build. Configurable via `[lint]`    |
-| `note`    | Émis aux côtés d’un message principal ; apporte uniquement du contexte. |
-| `help`    | Indique la correction autorisée. Toujours facultatif.                  |
-
-Les auteurs de macros les émettent via le contexte `CompileDiag` :
+Les auteurs de code méta signalent des diagnostics à l’appelant via
+`core.meta.contexts.CompileDiag` :
 
 ```verum
 CompileDiag.emit_error(message, span);
@@ -163,122 +165,70 @@ CompileDiag.emit_error_with_code(code, message, span);
 CompileDiag.emit_warning_with_code(code, message, span);
 ```
 
-Il n’y a pas de `abort`. Une macro qui ne peut pas continuer émet son
-diagnostic et retourne `TokenStream.empty()` ; le build échoue
-parce qu’une erreur a été émise. `CompileDiag.has_errors()`,
-`.error_count()` et `.warning_count()` permettent à une macro de savoir ce qu’elle a
-déjà signalé.
+Il n’existe pas de méthode `abort` : émettez les diagnostics et retournez
+`TokenStream.empty()` afin que la compilation signale toutes les anomalies en
+une seule passe. `CompileDiag.has_errors()`, `.error_count()` et
+`.warning_count()` inspectent les compteurs accumulés.
 
-Ou, pour un diagnostic entièrement structuré avec plusieurs intervalles, prenez un
-constructeur depuis le contexte — chaque méthode le retourne, et `emit`
-le consomme :
+Pour des diagnostics multi-intervalles avec suggestions de correction, utilisez
+`DiagnosticBuilder` :
 
 ```verum
 CompileDiag.diagnostic()
     .error("unsupported variant")
     .primary_span(v.span, "this variant uses a tuple shape")
-    .secondary_span(t.span, "but the derive only handles records")
-    .help("convert the variant to a record, or add `@derive(ClonePartial)`")
+    .secondary_span(t.span, "this generator only handles records")
+    .help("convert the variant to a record or write an explicit implement block")
     .emit();
 ```
 
-## Avis du linter (avertissements par défaut) {#linter-advisories-warnings-by-default}
+## Avis du méta-linter (`MetaLinter`) {#meta-linter-advisories-metalinter}
 
-Au-delà des erreurs bloquantes, une passe d’analyse statique émet des avis pour les
-motifs autorisés mais suspects. Catégories
-représentatives :
+`MetaLinter` (`crates/verum_compiler/src/meta/linter/patterns.rs`) vérifie les
+corps des `meta fn` selon dix-huit motifs de sécurité et de sûreté :
 
-- **Macros récursives sans cas de base visible.**
-- **Sortie de macro qui référence un contexte exclusivement d’exécution depuis l’intérieur
-  d’un quote** — le site de greffe n’aura pas accès à ce contexte.
-- **Contexte méta déclaré inutilisé** — la macro a demandé une
-  capacité qu’elle n’a jamais utilisée.
-- **Bloc `implement` vide** émis par un derive.
-- **Gestionnaire d’interpolation dépourvu d’attribut de sûreté** — le
-  gestionnaire émet du texte contrôlé par l’utilisateur sans déclarer son comportement
-  d’échappement ; le projet peut élever cela en erreur via
-  `[lint.require_interpolation_safety = "error"]`.
-- **Dépendances cycliques de derives** — `@derive(A)` requiert B qui
-  requiert A.
-- **Incohérence d’ordre des attributs** — p. ex. `@verify` appliqué
-  après `@derive` alors que la convention usuelle place `@verify` en premier.
-
-Chaque avis peut être individuellement tu, rétrogradé en note ou
-élevé en erreur sous `[lint]` dans `verum.toml` :
-
-```toml
-[lint]
-meta = "warn"                              # par défaut
-"meta.recursive_macro" = "error"
-"meta.unused_context" = "allow"
-"meta.interpolation_safety_missing" = "error"
-```
+- **Erreurs de sécurité (toujours `error`) :** injection SQL, injection de
+  commandes, traversée de chemin, exécution dynamique de code, accès mémoire non
+  sûr, E/S cachées, mutation globale et exposition de données sensibles.
+- **Avertissements de sûreté et de performance (`warning` par défaut) :**
+  concaténation de chaînes avec des entrées externes, interpolation de format
+  non sûre, confusion de types, transtypages non vérifiés, paniques possibles à
+  la compilation (`panic` / `unwrap`), récursion non bornée, boucles non
+  bornées, accès à l’API d’exécution, opérations non déterministes, utilisation
+  excessive de ressources et complexité cyclomatique au-dessus du seuil.
+- **Application des annotations :** une fonction marquée `@safe` qui déclenche
+  un motif non sûr échoue avec une erreur de lint ; une fonction non annotée
+  contenant des motifs non sûrs reçoit un avertissement et est automatiquement
+  marquée `@unsafe`.
 
 ## Lire un diagnostic {#reading-a-diagnostic}
 
-Chaque diagnostic méta suit une forme cohérente :
+Chaque diagnostic indique la sévérité, le code, le message, l’intervalle
+principal, ainsi que des intervalles secondaires, des notes et des lignes d’aide
+facultatifs :
 
-```
-error: hygiene violation — accidental capture
-  --> src/macros.vr:24:21
+```text
+error[M402]: Hygiene violation for 'x': accidental capture of caller binding
+  --> src/macros.vr:24:17
    |
 24 |         let y = x + 1;
-   |                 ^ this identifier resolves to the caller's `x`
+   |                 ^ resolves to caller's `x` without being spliced
    |
-   = help: receive `x` as a parameter to the macro and splice it with `${x}`,
-           or apply `@capture(x)` to the meta function to inherit the
-           caller's binding explicitly.
-   = note: see https://verum-lang.org/docs/language/meta/quote-and-hygiene
+   = help: pass `x` as a parameter to the meta function and splice it with `$x`
 ```
 
-Les quatre composants obligatoires :
-
-1. **Gravité** (`error`) et **message** (le résumé lisible par
-   l’humain).
-2. **Intervalle principal** (`--> file:line:col`) — où placer le curseur.
-3. **Ligne source étiquetée** — la construction fautive mise en évidence.
-4. **Ligne d’aide** — la correction autorisée, ou un lien vers l’explication
-   approfondie.
-
-Lorsque cela est pertinent, les diagnostics incluent des **intervalles secondaires** (emplacements
-liés : la déclaration de type qui a forcé le derive, le paramètre
-discordant, etc.) et des **notes** qui renvoient vers cette
-documentation.
-
-## Sortie JSON {#json-output}
-
-`verum build --format json` émet un objet JSON par diagnostic :
-
-```json
-{
-  "level": "error",
-  "class": "MacroError",
-  "message": "hygiene violation — accidental capture",
-  "primary_span": {
-    "file": "src/macros.vr",
-    "start_line": 24, "start_col": 21,
-    "end_line": 24,   "end_col": 22
-  },
-  "secondary_spans": [],
-  "help": [
-    "receive `x` as a parameter to the macro and splice it with `${x}`"
-  ],
-  "notes": [
-    "see https://verum-lang.org/docs/language/meta/quote-and-hygiene"
-  ]
-}
-```
-
-Adapté pour alimenter des plugins d’éditeur, des tableaux de bord CI ou des harnais
-de test personnalisés.
+Passer `--format json` à `verum build` ou `verum check` émet des objets de
+diagnostic JSON lisibles par machine, adaptés aux outils d’édition et aux
+pipelines d’intégration continue.
 
 ## Voir aussi {#see-also}
 
-- **[Modèle de compilation](./compilation-model)** — d’où proviennent ces
-  diagnostics dans le pipeline.
-- **[Quote et hygiène](./quote-and-hygiene)** — la source de la
-  plupart des diagnostics liés à `MacroError` / à l’hygiène.
-- **[Sortes de macros](./macro-kinds)** — les quatre formes de macros et les
-  diagnostics que chacune tend à produire.
-- **[stdlib → meta → `CompileDiag`](/fr/docs/stdlib/meta)** — l’API
-  utilisée par les auteurs de macros pour émettre des diagnostics.
+- **[Modèle de compilation](./compilation-model)** — règles du bac à sable et
+  budgets de ressources.
+- **[Citation et hygiène](./quote-and-hygiene)** — hygiène par ensembles de
+  portées et codes `M400`–`M409`.
+- **[Étagement et phases](./staging)** — arithmétique des phases et codes
+  `M006` / `M007` / `M405` / `M406`.
+- **[Référence → méta-fonctions](/fr/docs/reference/meta-functions)** — `E0410`
+  et `E0441`–`E0446`.
+- **[stdlib → meta](/fr/docs/stdlib/meta)** — référence de l’API `CompileDiag`.

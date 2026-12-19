@@ -4,7 +4,7 @@ title: Clavier et souris
 description: "Gérer les entrées à chaque niveau — du filtrage de motifs sur KeyCode à la souris SGR."
 locale: "fr"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "da964720070725e7"
+canonicalSha256: "458f6e5f83d9212a"
 slug: "/fr/docs/stdlib/term/guides/keyboard-mouse"
 ---
 

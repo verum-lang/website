@@ -1,152 +1,226 @@
 ---
 sidebar_position: 1
 title: Обзор стандартной библиотеки
-description: "Документация Verum: обзор стандартной библиотеки."
+description: Единая согласованная стандартная библиотека Verum — 53 модуля ядра, организованных в 9-кольцевую иерархию зависимостей, быстрый указатель по задачам, семантические типы и доступность в средах выполнения.
 locale: "ru"
 canonicalId: "stdlib/overview"
-canonicalSha256: "7d6498031071e8fe"
+canonicalSha256: "752cb2c63d1ea19e"
 slug: "/ru/docs/stdlib/overview"
 ---
 
 # Обзор стандартной библиотеки {#standard-library-overview}
 
-Стандартная библиотека Verum — `core` — написана на Verum. Она предоставляет
-семантически честные типы, примитивы конкурентности, ввод-вывод, сетевой стек, математику
-и математическую библиотеку на чистом Verum (заменяющую `libm` из libc).
+Verum поставляет **одну** стандартную библиотеку — **`core`**, — написанную на Verum и скомпилированную во встроенный предварительно скомпилированный VBC (байткод Verum) архив (`runtime.vbca`). Разделения на `core` и `std` **нет**: базовый лексикон (`Maybe`, `Result`, `List`, `Text`), прямые системные интерфейсы ОС, структурированная конкурентность, сети, базы данных, криптография, математика на чистом Verum (заменяющая `libm` из libc) и примитивы верификации находятся в каталоге `core/`.
+
+Вместо разделения библиотек по границе аллокатора Verum организует возможности по профилям `@cfg(runtime = "...")` (`full`, `single_thread`, `no_async`, `no_heap`, `embedded` и `no_runtime`) и лениво загружает модули из `runtime.vbca` по достижимости из вашего графа `mount`.
+
+```verum
+mount core.time.Duration;
+
+fn main() {
+    // Лексикон языка (Maybe, Result, List, Map, Set, Text, Heap, print, assert)
+    // доступен автоматически через core.prelude.
+    let mut tags: List<Text> = List.new();
+    tags.push("systems".clone());
+    tags.push("verified".clone());
+
+    let budget = Duration.from_millis(25);
+    print(f"Loaded {tags.len()} tags (budget: {budget.as_millis()} ms)");
+}
+```
+
+## Я хочу… — Быстрый указатель по задачам {#i-want-to-quick-task-index}
+
+| Задача | С чего начать |
+| --- | --- |
+| Использовать `Maybe`, `Result`, `Iterator`, `Heap`, `Shared`, `Cow`, `Cell`, повторы, semver или glob-шаблоны | [`core.base`](/ru/docs/stdlib/base) |
+| Работать с `List`, `Map`, `Set`, `Deque`, `BTreeMap`, `BinaryHeap`, LRU-кешами или графами | [`core.collections`](/ru/docs/stdlib/collections) |
+| Обрабатывать UTF-8 `Text`, форматирование, регулярные выражения или точные числа `Decimal` / `BigInt` | [`core.text`](/ru/docs/stdlib/text), [`core.text.numeric.decimal`](/ru/docs/stdlib/decimal) |
+| Читать/записывать файлы, работать с путями, stdio или запускать дочерние процессы | [`core.io`](/ru/docs/stdlib/io) |
+| Измерять `Duration`, монотонное время `Instant` или системное время `SystemTime` | [`core.time`](/ru/docs/stdlib/time) |
+| Писать структурированную конкурентность (`Future`, задачи, nursery, каналы, `select`, таймеры, генераторы) | [`core.async`](/ru/docs/stdlib/async) |
+| Синхронизировать потоки (`Atomic*`, `Mutex`, `RwLock`, `Once`, `Barrier`, `WaitGroup`) | [`core.sync`](/ru/docs/stdlib/sync) |
+| Настраивать исполнители, пулы потоков, стековые/аренные аллокаторы или деревья супервизии OTP | [`core.runtime`](/ru/docs/stdlib/runtime) |
+| Внедрять сервисы времени выполнения (`context`, `provide`, `using [...]`, области видимости, провайдеры) | [`core.context`](/ru/docs/stdlib/context) |
+| Построить HTTP/1.1, HTTP/2, HTTP/3, TLS, WebSocket или REST-сервер (Weft) | [`core.net`](/ru/docs/stdlib/net), [`core.net.weft`](/ru/docs/stdlib/net/weft/overview), [`core.net.http2`](/ru/docs/stdlib/http2), [`QUIC & HTTP/3`](/ru/docs/stdlib/quic-http3) |
+| Разбирать JSON, CBOR, MessagePack, Base64, Hex, DER, PEM, Protobuf или конфигурации TOML/YAML/INI | [`core.encoding`](/ru/docs/stdlib/encoding), [`core.configuration`](/ru/docs/stdlib/configuration), [`core.protobuf`](/ru/docs/stdlib/protobuf) |
+| Делать запросы к SQLite (движок на чистом Verum), PostgreSQL или MySQL с аффинными транзакциями | [`core.database`](/ru/docs/stdlib/database), [`postgres`](/ru/docs/stdlib/database-postgres), [`mysql`](/ru/docs/stdlib/database-mysql) |
+| Подключаться к Redis, S3-совместимому объектному хранилищу, кешам или MeiliSearch | [`core.redis`](/ru/docs/stdlib/redis), [`core.storage`](/ru/docs/stdlib/storage), [`core.cache`](/ru/docs/stdlib/cache), [`core.search`](/ru/docs/stdlib/search) |
+| Сжимать данные (`gzip`, `zstd`, `brotli`, `lz4`) или читать/создавать архивы `tar` / `zip` | [`core.compress`](/ru/docs/stdlib/compress), [`core.archive`](/ru/docs/stdlib/archive) |
+| Вычислять хеши, MAC, криптостойкие/детерминированные случайные значения или сравнения за постоянное время | [`core.hash`](/ru/docs/stdlib/hash), [`core.mac`](/ru/docs/stdlib/mac), [`core.random`](/ru/docs/stdlib/random), [`core.subtle`](/ru/docs/stdlib/subtle) |
+| Шифровать, подписывать (Ed25519/RSA), проверять X.509/JWT/OIDC/TUF/Sigstore или получать секреты | [`core.security`](/ru/docs/stdlib/security), [`обзор безопасности`](/ru/docs/stdlib/security/overview) |
+| Создавать CLI-утилиты, конвейеры оболочки (`sh#"..."`) или интерактивные терминальные интерфейсы | [`core.cli`](/ru/docs/stdlib/cli), [`core.shell`](/ru/docs/stdlib/shell), [`core.term`](/ru/docs/stdlib/term) |
+| Отправлять трассировки OpenTelemetry, метрики Prometheus, обрабатывать сигналы Unix или анализировать дампы паник | [`core.tracing`](/ru/docs/stdlib/tracing), [`core.metrics`](/ru/docs/stdlib/metrics), [`core.signal`](/ru/docs/stdlib/signal), [`core.diagnostics`](/ru/docs/stdlib/diagnostics) |
+| Вычислять линейную алгебру, автодифференцирование, тензоры, переносимый SIMD или точную валютную математику ISO 4217 | [`core.math`](/ru/docs/stdlib/math), [`core.simd`](/ru/docs/stdlib/simd), [`core.money`](/ru/docs/stdlib/money) |
+| Генерировать идентификаторы UUID/ULID/NanoID/Snowflake, встраивать скрипты Verum или инспектировать `.vbca`-пакеты (cogs) | [`core.id`](/ru/docs/stdlib/id), [`core.script`](/ru/docs/stdlib/script), [`core.cog`](/ru/docs/stdlib/cog) |
+| Писать метапрограммы времени компиляции, формальные доказательства, API верификации или проверки ATS-V | [`core.meta`](/ru/docs/stdlib/meta), [`core.proof`](/ru/docs/stdlib/proof), [`core.verify`](/ru/docs/stdlib/verify), [`core.architecture`](/ru/docs/stdlib/architecture) |
+
+## Модули верхнего уровня {#top-level-modules}
+
+`core/` публикует **53 модуля верхнего уровня** (51 каталог модулей плюс `core/diagnostics.vr` и `core/signal.vr`), сгруппированных ниже в 12 доменов.
+
+### 1. Базовый лексикон и память {#1-core-vocabulary-memory}
+
+| Модуль | Назначение |
+| --- | --- |
+| [`core.base`](/ru/docs/stdlib/base) | `Maybe`, `Result`, `Ordering`, `Iterator`, протоколы операторов и возможностей, `Heap`, `Shared`, `Cow`, `Cell`/`RefCell`, `panic`/`assert`, `env`, `serde`, `semver`, `glob`, `retry` |
+| [`core.collections`](/ru/docs/stdlib/collections) | `List`, `Map`, `Set`, `Deque`, `BTreeMap`, `BTreeSet`, `BinaryHeap`, `LruCache`, `BloomFilter`, `Graph` |
+| [`core.text`](/ru/docs/stdlib/text) | UTF-8 `Text`, `Char`, `TextBuilder`, форматирование, `Regex` на чистом Verum, тегированные литералы, приведение регистра, точная арифметика ([`Decimal`](/ru/docs/stdlib/decimal), `BigInt`, `BigDecimal`, `Rational`) |
+| [`core.mem`](/ru/docs/stdlib/mem) | Аллокатор CBGR (ссылки с поколениями и полномочиями), 32-байтный `AllocationHeader`, `ThinRef`/`FatRef`, полномочия, эпохи, указатели опасности (hazard pointers), арены |
+| [`core.intrinsics`](/ru/docs/stdlib/intrinsics) | Встроенные операции компилятора (интринсики): арифметика, битовые операции, числа с плавающей точкой, память, атомики, SIMD, среда выполнения и архитектурно-зависимые низкоуровневые операции `@llvm_only` |
+
+### 2. Система, ввод-вывод и время {#2-system-i-o-time}
+
+| Модуль | Назначение |
+| --- | --- |
+| [`core.sys`](/ru/docs/stdlib/sys) | Загрузка ядра V-LLSI: прямые системные вызовы ОС (Linux), `libSystem` (macOS), `kernel32`/`ntdll` (Windows), `IOEngine`, MMIO, прерывания, `embedded`/`no_runtime` |
+| [`core.io`](/ru/docs/stdlib/io) | Протоколы `Read`/`Write`/`BufRead`, `File`, `Path`, операции с файловой системой, stdio, дочерние процессы |
+| [`core.time`](/ru/docs/stdlib/time) | `Duration`, монотонное время `Instant`, системное время `SystemTime` |
+| [`core.signal`](/ru/docs/stdlib/signal) | Асинхронные подписки на сигналы Unix (`linux` / `macos`) (`ctrl_c`, `terminate`, `signal_stream`, `SignalStream`) |
+
+### 3. Конкурентность, среда выполнения и контексты {#3-concurrency-runtime-contexts}
+
+| Модуль | Назначение |
+| --- | --- |
+| [`core.sync`](/ru/docs/stdlib/sync) | `Atomic*`, `Mutex`, `RwLock`, `Once`, `OnceLock`, `Condvar`, `Semaphore`, `Barrier`, `WaitGroup` |
+| [`core.async`](/ru/docs/stdlib/async) | `Future`, `Task`, структурированные nursery, каналы, `select`, `join`, асинхронные интервалы/таймеры, генераторы, отмена |
+| [`core.runtime`](/ru/docs/stdlib/runtime) | Модульные профили среды выполнения, исполнитель с захватом работы (work-stealing), потоки ОС и пул потоков, `ExecutionEnv`, стратегии восстановления, деревья супервизии OTP, стековые/аренные аллокаторы |
+| [`core.context`](/ru/docs/stdlib/context) | Внедрение зависимостей во время выполнения, лежащее в основе `context`, `provide` и `using [...]`: области видимости, провайдеры, ошибки контекстов, стандартные контракты сервисов |
+
+### 4. Сети и сервисная сетка {#4-networking-service-mesh}
+
+| Модуль | Назначение |
+| --- | --- |
+| [`core.net`](/ru/docs/stdlib/net) | IP/CIDR-адреса, DNS, сокеты TCP/UDP/Unix, TLS 1.3, HTTP/1.1, [HTTP/2](/ru/docs/stdlib/http2), [QUIC & HTTP/3](/ru/docs/stdlib/quic-http3), WebSocket, [proxy](/ru/docs/stdlib/proxy), серверный фреймворк [Weft](/ru/docs/stdlib/net/weft/overview) |
+| [`core.mesh`](/ru/docs/stdlib/mesh) | Интеграция с сервисной сеткой без прокси (proxyless): клиент Envoy xDS v3 (ADS) и клиент/CRD Kubernetes Gateway API v1 |
+
+### 5. Форматы данных, сжатие и конфигурация {#5-data-formats-compression-configuration}
+
+| Модуль | Назначение |
+| --- | --- |
+| [`core.encoding`](/ru/docs/stdlib/encoding) | JSON (RFC 8259), JSON Pointer, JCS, CBOR, MessagePack, Base64, Base32, Hex, PEM, DER, varint |
+| [`core.protobuf`](/ru/docs/stdlib/protobuf) | Кодек бинарного формата Protocol Buffers и потоковый читатель |
+| [`core.compress`](/ru/docs/stdlib/compress) | Единый `Codec` для gzip, deflate, zlib, brotli, zstd и lz4 |
+| [`core.archive`](/ru/docs/stdlib/archive) | Контейнерные форматы (`tar`/USTAR/PAX, `zip`, `ar`, `cpio`), компонуемые поверх `core.compress` |
+| [`core.configuration`](/ru/docs/stdlib/configuration) | Универсальное дерево `ConfigValue` для TOML, YAML, JSON, INI и переменных окружения с кросс-форматным преобразованием и `LossPolicy` |
+
+### 6. Базы данных, кеширование и хранилище {#6-databases-caching-storage}
+
+| Модуль | Назначение |
+| --- | --- |
+| [`core.database`](/ru/docs/stdlib/database) | Клиентский фреймворк БД Spindle: движок SQLite на чистом Verum, адаптеры [PostgreSQL](/ru/docs/stdlib/database-postgres) и [MySQL](/ru/docs/stdlib/database-mysql) с аффинными `Transaction`, онлайн-резервным копированием, хуками, BLOB I/O, `LISTEN/NOTIFY` и `COPY` |
+| [`core.redis`](/ru/docs/stdlib/redis) | Клиент RESP3, типизированные команды, pub/sub, потоки (streams), транзакции и скрипты Lua |
+| [`core.cache`](/ru/docs/stdlib/cache) | Абстрактный протокол `CacheBackend` с адаптерами для памяти, Redis и многоуровневого кеширования |
+| [`core.storage`](/ru/docs/stdlib/storage) | Абстрактный протокол `ObjectStore` с S3-совместимым адаптером (SigV4) |
+| [`core.search`](/ru/docs/stdlib/search) | Абстрактный протокол `SearchIndex` с фасетной алгеброй запросов и адаптером MeiliSearch |
+| [`core.money`](/ru/docs/stdlib/money) | Дескрипторы валют ISO 4217 `Currency`, точная в минорных единицах арифметика `Money` и справедливое деление |
+
+### 7. Криптография, безопасность и идентичность {#7-cryptography-security-identity}
+
+| Модуль | Назначение |
+| --- | --- |
+| [`core.hash`](/ru/docs/stdlib/hash) | Дайджесты, сгруппированные по гарантиям: `checksum` (CRC-32/32C), `fast` (XXH64/MurmurHash3), `crypto` (SHA-2, BLAKE3), `legacy` (SHA-1) |
+| [`core.mac`](/ru/docs/stdlib/mac) | Аутентификация сообщений с ключом: HMAC-SHA-256/512 и Poly1305 |
+| [`core.random`](/ru/docs/stdlib/random) | `secure` (платформенный CSPRNG) против `deterministic` (воспроизводимый PRNG и распределения) |
+| [`core.subtle`](/ru/docs/stdlib/subtle) | Сравнение за постоянное время и зануление, устойчивое к оптимизациям компилятора |
+| [`core.id`](/ru/docs/stdlib/id) | Уникальные идентификаторы: UUID, ULID, NanoID, Snowflake |
+| [`core.security`](/ru/docs/stdlib/security) | Консолидированный пакет безопасности ([обзор](/ru/docs/stdlib/security/overview)): KDF (HKDF, PBKDF2), симметричные шифры (AES, ChaCha20), AEAD (AES-GCM, ChaCha20-Poly1305), ECC (Ed25519, X25519, P-256, ECVRF, BLS12-381), RSA, HPKE, постквантовая криптография (ML-KEM, ML-DSA, SLH-DSA/SPHINCS+), ZK (Halo2, STARK), X.509/PKI, JWT/COSE/OTP/WebAuthn/OIDC, TUF/Sigstore/SLSA/журналы прозрачности, идентичность нагрузок SPIFFE, менеджеры секретов (Vault, AWS, GCP), метки информационных потоков, регионы памяти и полномочия времени выполнения |
+
+### 8. Наблюдаемость и диагностика {#8-observability-diagnostics}
+
+| Модуль | Назначение |
+| --- | --- |
+| [`core.tracing`](/ru/docs/stdlib/tracing) | Совместимые с OpenTelemetry `TraceId`/`SpanId`, `Span`, сэмплеры, процессоры, экспортёры и распространение контекста W3C Trace Context |
+| [`core.metrics`](/ru/docs/stdlib/metrics) | Неблокирующие `Counter`, `UpDownCounter`, `Gauge`, `Histogram`, `Registry` с ограниченной кардинальностью, счётчики EWMA и текстовый формат Prometheus |
+| [`core.diagnostics`](/ru/docs/stdlib/diagnostics) | Зонтичный модуль интроспекции среды выполнения (только для чтения): `PanicReport`, `MemHeaderView`, `CallFrame`, кольцо аудита полномочий CBGR (`CapEvent`) и асинхронный `TaskInfo` |
+
+### 9. CLI, оболочка и терминальный интерфейс {#9-cli-shell-terminal-ui}
+
+| Модуль | Назначение |
+| --- | --- |
+| [`core.cli`](/ru/docs/stdlib/cli) | Декларативный разбор argv, аргументы с типами-уточнениями, `AppBuilder`, адаптивная справка, автодополнение оболочки / man-страницы, коды `sysexits` |
+| [`core.shell`](/ru/docs/stdlib/shell) | Тегированные литералы `sh#"..."`, безопасное экранирование, типизированные потоковые конвейеры, DSL для команд Git и Docker, защищённая обработка сигналов |
+| [`core.term`](/ru/docs/stdlib/term) | 7-уровневый TUI-фреймворк: сырой ввод-вывод (`termios`/`wincon`), события, стилизация, поклеточный рендеринг, движок вёрстки, виджеты, приложения в архитектуре Elm |
+
+### 10. Математика и векторные вычисления {#10-math-vector-compute}
+
+| Модуль | Назначение |
+| --- | --- |
+| [`core.math`](/ru/docs/stdlib/math) | Математика на чистом Verum (замена `libm`), элементарные/специальные функции, линейная алгебра, автодифференцирование, ОДУ, оптимизация, тензоры, нейронные сети, HoTT / кубическая теория типов и формальные фреймворки |
+| [`core.simd`](/ru/docs/stdlib/simd) | Переносимые типы и операции SIMD: `Vec<T, N>`, `Mask<N>`, gather/scatter, редукции, перестановки (shuffles) |
+
+### 11. Метапрограммирование, инструментарий и верификация {#11-metaprogramming-tooling-verification}
+
+| Модуль | Назначение |
+| --- | --- |
+| [`core.meta`](/ru/docs/stdlib/meta) | Программирование времени компиляции: `TokenStream`, рефлексия AST, `TypeInfo`, `BuildAssets`, `quote { ... }`, `@derive` |
+| [`core.cog`](/ru/docs/stdlib/cog) | Инструментарий пакетов: типизированный `CogManifest`, читатель архивов `.vbca`, конверты подписей Ed25519, разрешитель зависимостей |
+| [`core.script`](/ru/docs/stdlib/script) | Встраиваемые скрипты: компиляция и выполнение скриптов Verum внутри процесса на интерпретаторе VBC (байткод Verum) |
+| [`core.proof`](/ru/docs/stdlib/proof) | Код с доказательствами (proof-carrying code), мост к ядру доказательств, протокол рефлексии и строительные блоки тактик |
+| [`core.verify`](/ru/docs/stdlib/verify) | API верификации первого класса: уровни верификации, попытки доказательства, сертификаты, проверки согласованности |
+| [`core.architecture`](/ru/docs/stdlib/architecture) | Архитектурная система типов (ATS-V): словарь `@arch_module` (`Foundation`, `MsfsStratum`, `Lifecycle`), канонические типы, каталог антипаттернов, MTAC |
+
+### 12. Формальная семантика и основания теории типов {#12-formal-semantics-type-theory-foundations}
+
+| Модуль | Назначение |
+| --- | --- |
+| [`core.types`](/ru/docs/stdlib/types) | Полиморфные кайнды (kinds), количественная теория типов (QTT) и двухуровневая теория типов (2LTT) |
+| [`core.logic`](/ru/docs/stdlib/logic) | Ядра модальной (Крипке) и линейной логики |
+| [`core.concurrency`](/ru/docs/stdlib/concurrency) | Типизированные модели конкурентности: процессы π-исчисления и сеансовые типы |
+| [`core.control`](/ru/docs/stdlib/control) | Ограниченные продолжения (`shift` / `reset`) |
+| [`core.eval`](/ru/docs/stdlib/eval) | Алгебра термов вызова по значению-выталкиванию (Call-by-push-value, CBPV) |
+| [`core.action`](/ru/docs/stdlib/action) | Дуальность Actic/Ontic: артикуляции, энактменты, ε-примитивы, вычислительные монады, дизайны лудики (ludics), калибровочная согласованность |
+| [`core.theory_interop`](/ru/docs/stdlib/theory-interop) | Реестр теорий, трансляция расширением Кана, аудит согласованности спуска и протокол обмена JSON-RPC |
+
+:::info{title="О core.prelude и core/target"}
+- **`core.prelude`** определён встроенно внутри `core/mod.vr` и автоматически импортируется в каждый модуль Verum (если не подавлен с помощью `@no_implicit_prelude`). Он следует строгому **закону включения в язык**: реэкспортирует только то, что требуется грамматике, проверке типов и `@derive(...)` (`Maybe`, `Result`, `Ordering`, базовые протоколы/операторы/ошибки, модель `Iterator` и конструкторы диапазонов, вспомогательные функции `panic`/`assert`, `Heap`/`Shared`/`Cow`/`Cell`/`RefCell`, методы примитивных типов, приведения, `Text`, `format_debug`/`format_debug_text`, а также `List`/`Map`/`Set` напрямую из их определяющих модулей Кольца 0). Такие библиотеки, как `io`, `sync`, `time`, `math` и стандартные сервисы системы контекстов (`context`), всегда подключаются явно.
+- **`core/target/`** хранит локальные артефакты сборки и аудита и не является модулем стандартной библиотеки.
+:::
 
 ## Слоистая архитектура {#layered-architecture}
 
-Разделение на слои — это не просто описание, а **данные, соблюдение которых проверяется принудительно**.
-`core/rings.toml` объявляет, к какому кольцу принадлежит каждый модуль, а
-`scripts/ci/check_core_rings.py` сверяет фактический граф `mount`
-с этим описанием на каждом PR.
-
-Используйте проверку колец для валидации рабочей копии:
+Иерархия зависимостей стандартной библиотеки представляет собой **декларативные данные, принудительно проверяемые на каждом pull request**. `core/rings.toml` назначает каждому модулю (и уточнённому подмодулю) одно из **9 колец** (`0`, `0.5`, `1`, `1.5`, `2`, `3`, `4`, `5`, `5.5`), а `scripts/ci/check_core_rings.py` сверяет с ним фактический граф `mount`:
 
 ```sh
 python3 scripts/ci/check_core_rings.py
 ```
 
-Корневой `mount` учитывается как зависимость от полного набора реэкспортов в
-`core/mod.vr`. Используйте выборочный `mount` модулей в нижних кольцах, когда корневой
-`mount` привнёс бы восходящую зависимость. Объявления колец ниже
-определяют допустимое направление зависимостей.
+Корневое подключение (`mount core.*;`) считается зависящим от всей поверхности реэкспорта в `core/mod.vr`. Нижние кольца используют выборочные подключения к определяющим модулям, чтобы никогда не создавать восходящих рёбер.
 
-```
-Ring 5.5  integration-client  клиентские половины: sigstore, tuf, oidc,
-                              spiffe.workload_api, клиенты отзыва x509
-Ring 5    domain              net, security, database, storage, term, cli,
-                              shell, mesh, redis, search, compress, money,
-                              protobuf, architecture, theory_interop
-Ring 4    language-services   meta, cog, proof, verify, archive, script,
-                              diagnostics
-Ring 3    runtime             async, runtime, concurrency, context, control,
-                              tracing, metrics, signal, cache, action, eval
-Ring 2    data                collections, text, encoding, math, simd, logic,
-                              io, time, sync, configuration, id
-Ring 1.5  byte-primitive      hash, mac, random, subtle,
-                              security.{ecc, cipher, aead, kdf}
-Ring 1    platform            sys, mem, target  (связное)
-Ring 0    primitive           base, types, intrinsics,
-                              collections.{list, map, set}, text.text  (связное)
-```
+| Кольцо | Имя слоя | Участники (`core/rings.toml`) |
+| --- | --- | --- |
+| **0** | `primitive` *(связное)* | `base`, `types`, `intrinsics`, `collections.{list, map, set}`, `text.text` |
+| **0.5** | `contract` | `context.random`, `base.serde` |
+| **1** | `platform` *(связное)* | `sys`, `mem`, `sync.atomic`, `intrinsics.lowlevel`, `net.addr`, `base.env` |
+| **1.5** | `byte-primitive` | `hash`, `mac`, `random`, `subtle`, `security.ecc`, `security.kdf.{hkdf, pbkdf2}`, `security.cipher`, `security.aead` |
+| **2** | `data` | `collections`, `text`, `encoding`, `math`, `simd`, `logic`, `io`, `time`, `sync`, `configuration`, `id`, `math.frameworks.msfs.key_symbols`, `base.{semver, semver_constraint, glob, string_distance, data, log, retry, coinductive}` |
+| **3** | `runtime` | `async`, `concurrency`, `runtime` (включая `runtime.thread`, `runtime.pool`), `context`, `control`, `tracing`, `metrics`, `signal`, `cache`, `action`, `eval`, `math.{distributed, random_vec, stack_model}`, `theory_interop.coord` |
+| **4** | `language-services` | `meta`, `cog`, `proof`, `verify`, `archive`, `script`, `diagnostics` |
+| **5** | `domain` | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop`, `math.{frameworks, foundations}`, `cache.adapters` |
+| **5.5** | `integration-client` | `security.spiffe.workload_api`, `security.x509.{crl_client, ocsp_client, verifier}`, `security.{sigstore, tuf, oidc, transparency_log, secrets}`, `mesh.xds.client`, `mesh.k8s` |
 
-**Закон:** модуль в кольце N зависит только от колец ниже N. Кольцо,
-помеченное как *связное* (cohesive), представляет собой один слой, участники которого взаимно зависимы по
-замыслу: `Maybe.ok_or → Result` и `Result.ok → Maybe` являются парными
-преобразованиями; блокирующий атомик — это системный вызов, а слой системных вызовов
-не может инициализироваться без атомика. Разрыв любого из этих рёбер привёл бы к дублированию
-одной из сторон без какой-либо пользы, поэтому связность объявляется явно, и проверка
-циклов пропускает только эти кольца.
+**Закон колец:** модуль в кольце *N* может зависеть только от колец строго ниже *N*. Два кольца помечены как *связные* (`cohesive`), поскольку взаимные зависимости внутри них являются внутренне присущими, а не случайными: в Кольце 0 `Maybe` ↔ `Result` и `base` ↔ `intrinsics` / `collections.list` образуют единый неразделимый лексикон языка; в Кольце 1 `sync.atomic` на базе futex вызывает `sys`, в то время как инициализация `sys` использует атомики, а `intrinsics.lowlevel` читает таблицы возможностей ЦП из `sys`, в то время как `sys` строится поверх интринсиков.
 
-**Размещение определяется измерениями, а не тематикой.** Два следствия, которые заметит читатель:
+**Размещение определяется измеренными зависимостями, а не тематикой:**
 
-* `List`, `Map`, `Set` и `Text` находятся в кольце 0, а не вместе с `collections`
-  и `text`. Это словарь самого ЯЗЫКА: `base` использует их в
-  384 местах, а `collections/list.vr` зависит от `base` — подлинная
-  взаимная зависимость. Остальная часть `collections` (btree, deque, lru,
-  bloom) и `text` (regex, formatter) находится в кольце 2.
-* Дайджесты, MAC, энтропия, операции постоянного времени, а также шифры,
-  AEAD, кривые и KDF расположены в кольце 1.5, ниже `security`. Это
-  вычисления над байтами: фильтру Блума нужен хэш, а не зависимость
-  от криптографического стека, а TLS не может зашифровать пакет без AEAD.
+- **Лексикон языка в Кольце 0:** `collections.{list, map, set}` и `text.text` находятся в Кольце 0, потому что `base` и прелюдия зависят от них напрямую, тогда как остальная часть `collections` (B-деревья, деки, LRU-кеши, фильтры Блума) и `text` (регулярные выражения, форматеры) остаются в Кольце 2.
+- **Контракты без зависимостей в Кольце 0.5:** `context.random` и `base.serde` объявляют протоколы и сигнатуры `context` исключительно над типами Кольца 0, позволяя модулям математики и кодирования из Кольца 2 ссылаться на них без восходящей зависимости от сервисов Кольца 3.
+- **Байтовые примитивы в Кольце 1.5:** дайджесты, MAC, энтропия, операции за постоянное время, эллиптические кривые, KDF (`hkdf`, `pbkdf2`), шифры и AEAD расположены ниже Кольца 2 и Кольца 5, чтобы `collections`, `encoding`, `cog` и TLS/QUIC никогда не зависели вверх от полного стека `security`.
+- **Сервисы времени выполнения в Кольце 3:** `runtime.thread` и `runtime.pool` находятся в Кольце 3 рядом с `async` и `runtime`, тогда как сетевые клиентские половины (`sigstore`, `tuf`, `oidc`, `secrets`, клиенты отзыва `x509`, `spiffe.workload_api`, `mesh.xds.client`, `mesh.k8s`) расположены в Кольце 5.5 над `net`.
 
-Подмодули могут иметь собственное кольцо, если кольцо родителя им не
-подходит: `runtime.{thread, pool}` относятся к кольцу 2, поскольку async ПОСТРОЕН НА
-них, тогда как `runtime.{spawn, supervisor}` относятся к кольцу 3, поскольку они
-построены поверх async.
-
-## Модули верхнего уровня {#top-level-modules}
-
-| Модуль | Назначение |
-|--------|------------|
-| [`base`](/ru/docs/stdlib/base) | `Maybe`, `Result`, `Iterator`, протоколы операторов, паника, окружение |
-| [`collections`](/ru/docs/stdlib/collections) | `List`, `Map`, `Set`, `Deque`, `BinaryHeap`, `BTreeMap`, `BTreeSet` |
-| [`text`](/ru/docs/stdlib/text) | `Text`, `Char`, форматирование, регулярные выражения, тегированные литералы |
-| [`mem`](/ru/docs/stdlib/mem) | Аллокатор CBGR (ссылок с поколениями и возможностями), `Heap`, `Shared`, примитивы ссылок |
-| [`intrinsics`](/ru/docs/stdlib/intrinsics) | Встроенные интринсики компилятора (SIMD, атомики, память, CPU) |
-| [`hash`](/ru/docs/stdlib/hash) | Дайджесты, сгруппированные по ГАРАНТИЯМ: `checksum` / `fast` / `crypto` / `legacy` |
-| [`mac`](/ru/docs/stdlib/mac) | Ключевая аутентификация — HMAC, Poly1305 |
-| [`random`](/ru/docs/stdlib/random) | `secure` (платформенный CSPRNG) и `deterministic` (воспроизводимый) |
-| [`subtle`](/ru/docs/stdlib/subtle) | Сравнение за постоянное время, обнуление памяти, не удаляемое оптимизатором |
-| [`id`](/ru/docs/stdlib/id) | Уникальные идентификаторы — UUID, ULID, NanoID, Snowflake |
-| [`io`](/ru/docs/stdlib/io) | Файлы, пути, stdio, процессы, протоколы `Read`/`Write` |
-| [`time`](/ru/docs/stdlib/time) | `Duration`, `Instant`, `SystemTime`, таймеры |
-| [`sys`](/ru/docs/stdlib/sys) | Начальная загрузка ядра V-LLSI (прямые системные вызовы) |
-| [`term`](/ru/docs/stdlib/term) | 7-уровневый TUI-фреймворк |
-| [`async`](/ru/docs/stdlib/async) | `Future`, `Task`, `Channel`, исполнители, генераторы |
-| [`sync`](/ru/docs/stdlib/sync) | Атомики, мьютекс, rwlock, условные переменные, барьеры |
-| [`runtime`](/ru/docs/stdlib/runtime) | Конфигурации среды выполнения, деревья супервизоров |
-| [`net`](/ru/docs/stdlib/net) | TCP, UDP, HTTP, TLS, DNS |
-| [`math`](/ru/docs/stdlib/math) | Математика на чистом Verum (замена libm), линейная алгебра, автодифференцирование, тензоры, нейронные сети |
-| [`simd`](/ru/docs/stdlib/simd) | Портативные SIMD-типы и операции |
-| [`meta`](/ru/docs/stdlib/meta) | Метапрограммирование времени компиляции (токены, AST, quote, рефлексия) |
-| [`proof`](/ru/docs/stdlib/proof) | Proof-carrying code, протокол рефлексии |
-| [`theory_interop`](/ru/docs/stdlib/theory-interop) | Реестр теорий, трансляция, аудит когерентности, протокол обмена JSON-RPC |
-| [`context`](/ru/docs/stdlib/context) | Области видимости, провайдеры, слои контекстов |
-| [`security`](/ru/docs/stdlib/security) | Метки безопасности, регионы |
-| [`database`](/ru/docs/stdlib/database) | SQLite («loom» — чистая реимплементация на Verum), адаптеры Postgres и MySQL; аффинная `Transaction`, онлайн-резервное копирование, хуки, типизированные прагмы, BLOB I/O, `LISTEN/NOTIFY`, COPY |
-| [`action`](/ru/docs/stdlib/action) | Двойственность AC/OC — артикуляции, акты исполнения, ε-примитивы, монады, людика |
-| [`architecture`](/ru/docs/stdlib/architecture) | Архитектурная система типов ATS-V — канонические типы, антипаттерны, MTAC |
-| [`archive`](/ru/docs/stdlib/archive) | tar / zip / ar / cpio под единым функтором упаковки; компонуется с `compress` |
-| [`cache`](/ru/docs/stdlib/cache) | Протокол `CacheBackend` + адаптеры (на сегодня Redis) |
-| [`cli`](/ru/docs/stdlib/cli) | Типизированные протоколы аргументов, `AppBuilder`, комбинаторный парсер, коды sysexits |
-| [`cog`](/ru/docs/stdlib/cog) | Разбор манифестов, чтение `.vbca`, подписи Ed25519, разрешение зависимостей |
-| [`compress`](/ru/docs/stdlib/compress) | Единый `Codec` для gzip / deflate / zlib / brotli / zstd / lz4 |
-| [`concurrency`](/ru/docs/stdlib/concurrency) | Процессы π-исчисления и сессионные типы |
-| [`configuration`](/ru/docs/stdlib/configuration) | Разбор / валидация / преобразование / слияние для TOML, YAML, JSON, INI, env |
-| [`control`](/ru/docs/stdlib/control) | Ограниченные продолжения — `shift` / `reset` |
-| [`encoding`](/ru/docs/stdlib/encoding) | JSON, CBOR, MessagePack, Base64, hex, PEM, JCS, varint, DER |
-| [`eval`](/ru/docs/stdlib/eval) | Алгебра термов call-by-push-value |
-| [`logic`](/ru/docs/stdlib/logic) | Модальная (Крипке) и линейная логика — метатеория за сессионными типами |
-| [`mesh`](/ru/docs/stdlib/mesh) | Сервисная сетка — Envoy xDS, Kubernetes Gateway API |
-| [`metrics`](/ru/docs/stdlib/metrics) | Неблокирующие счётчики / шкалы / гистограммы, текстовый формат Prometheus |
-| [`money`](/ru/docs/stdlib/money) | Минорные единицы ISO 4217, валютно-корректная арифметика, справедливое распределение |
-| [`protobuf`](/ru/docs/stdlib/protobuf) | Канонический бинарный формат Protocol Buffers, потоковый читатель |
-| [`redis`](/ru/docs/stdlib/redis) | Клиент RESP3, команды, pub/sub, потоки, транзакции, скрипты |
-| [`script`](/ru/docs/stdlib/script) | Хост-программа компилирует и выполняет скрипты Verum в том же процессе |
-| [`search`](/ru/docs/stdlib/search) | Протокол `SearchIndex` + адаптеры (на сегодня MeiliSearch) |
-| [`shell`](/ru/docs/stdlib/shell) | Литералы `sh#"…"`, типизированные конвейеры, DSL команд Git / Docker |
-| [`storage`](/ru/docs/stdlib/storage) | Протокол `ObjectStore` + адаптеры (на сегодня S3-совместимый) |
-| [`tracing`](/ru/docs/stdlib/tracing) | Спаны, сэмплеры, обработчики, экспортёры, W3C Trace Context |
-| [`types`](/ru/docs/stdlib/types) | Полиморфные роды (kinds), QTT, 2LTT — словарь, на котором строится верификатор |
-| [`verify`](/ru/docs/stdlib/verify) | Верификация как первоклассный API для пользовательского кода |
-
-
-Таблица связывает модули библиотеки со справочниками по их API. `core/target`
-содержит артефакты сборки, а не библиотечный модуль.
+Полный закон колец, задекларированные исключения и правила проверки в CI описаны в разделе [архитектура колец стандартной библиотеки](/ru/docs/architecture/stdlib-ring-architecture).
 
 ## Семантически честные типы — шпаргалка {#semantic-honest-types-the-cheat-sheet}
 
-| Используйте это | Вместо этого (в других языках) |
-|-----------------|--------------------------------|
+| Используйте это | Не это (в других языках) |
+| --- | --- |
 | `List<T>` | `Vec<T>`, `vector<T>`, `ArrayList<T>` |
 | `Text` | `String`, `str` |
-| `Map<K,V>` | `HashMap<K,V>`, `dict`, `std.map` |
+| `Map<K, V>` | `HashMap<K, V>`, `dict`, `std::map` |
 | `Set<T>` | `HashSet<T>`, `set<T>` |
-| `BTreeMap<K,V>` | `TreeMap<K,V>`, `std.map` |
+| `BTreeMap<K, V>` | `TreeMap<K, V>`, `std::map` |
 | `Heap<T>` | `Box<T>`, `unique_ptr<T>` |
-| `Shared<T>` | `Arc<T>`, `Rc<T>`, `shared_ptr<T>` (атомарный подсчёт ссылок; отслеживается CBGR) |
+| `Shared<T>` | `Arc<T>`, `Rc<T>`, `shared_ptr<T>` (с атомарным подсчётом ссылок; отслеживается CBGR) |
 | `Cow<T>` | `Cow<T>` (заимствование с копированием при записи, владение при мутации) |
 | `Maybe<T>` | `Option<T>` |
 | `Result<T, E>` | `Result<T, E>`, `expected<T, E>` |
@@ -155,123 +229,85 @@ Ring 0    primitive           base, types, intrinsics,
 
 ## Соглашения об именовании {#naming-conventions}
 
-- Типы: `UpperCamelCase` (`List`, `MutexGuard`).
-- Протоколы: `UpperCamelCase`, отглагольные или характеризующие (`Clone`, `Display`, `Iterator`).
-- Функции: `snake_case`.
-- Константы: `UPPER_SNAKE_CASE`.
-- Модули: `lower_snake_case`.
+- **Типы:** `UpperCamelCase` (`List`, `MutexGuard`, `PanicReport`).
+- **Протоколы:** `UpperCamelCase`, в форме глагола или способности (`Clone`, `Display`, `Iterator`, `Read`).
+- **Функции и методы:** `snake_case`.
+- **Константы:** `UPPER_SNAKE_CASE`.
+- **Модули:** `lower_snake_case`.
 
 ## Среда выполнения и внешние зависимости {#zero-ffi}
 
-Исходный код стандартной библиотеки написан на Verum, но её интринсикам всё ещё требуются
-реализации в интерпретаторе или нативном бэкенде. Сгенерированные AOT-программы должны использовать
-прямые системные вызовы в Linux/FreeBSD, libSystem в macOS и kernel32/ntdll в
-Windows. Некоторые генерируемые пути среды выполнения всё ещё нарушают эту границу без libc.
-Хостовый CLI и интерпретатор могут использовать libc и другие базовые системные
-библиотеки, но должны запускаться на чистой поддерживаемой ОС без отдельно
-устанавливаемых сторонних зависимостей. Написание API на Verum само по себе не
-определяет зависимости ни одного из этих артефактов.
+Стандартная библиотека написана на Verum, а её интринсики VBC (байткод Verum) понижаются в обработчики интерпретатора (Уровень 0) или в нативный целевой код (Уровень 1). Генерируемые AOT-программы обращаются к прямым интерфейсам ОС без зависимости от libc вне задокументированного ABI `libSystem` для macOS: прямые системные вызовы в Linux и FreeBSD, `libSystem.B.dylib` в macOS и `kernel32.dll` + `ntdll.dll` в Windows. В некоторых генерируемых путях среды выполнения всё ещё сохраняются зафиксированные нарушения этой границы. Хостовый CLI и интерпретатор могут линковать базовые библиотеки ОС, оставаясь самодостаточными на чистой поддерживаемой ОС без установки дополнительных сторонних библиотек.
 
-См. [статус AOT без libc и требование совместимости с хостом](/ru/docs/architecture/no-libc-architecture)
-и [требования к кросс-компиляции](/ru/docs/tooling/build-system#cross-compilation).
-Инструменты сборки компилятора, зависимости развёртывания на хосте, входные файлы компоновки AOT и
-явно запрошенные внешние библиотеки должны учитываться отдельно.
+Полный контракт границы описан в документах [архитектура AOT без libc](/ru/docs/architecture/no-libc-architecture) и [требования к кросс-компиляции](/ru/docs/tooling/build-system#cross-compilation).
 
-## `core` и `std` — граница аллокатора {#core-vs-std-the-allocator-boundary}
+## Доступность в средах выполнения и платформенные оговорки {#tier-specific-availability}
 
-Стандартная библиотека делится на две части по **границе аллокатора**:
+Все **53 модуля верхнего уровня** чисто компилируются во встроенный архив `runtime.vbca`. Доступность отдельных подмодулей во время выполнения зависит от условной компиляции для целевой ОС/архитектуры, профилей среды выполнения и текущего покрытия привязками среды выполнения.
 
-- **`core`** (это *корневой* `cog`) работает **без аллокатора**. В нём нет
-  `Heap<T>`, `Shared<T>`, динамического `List<T>` и `Text` в куче.
-  Всё размещается на стеке или в статической памяти. `core` —
-  это библиотека, которую можно слинковать под bare-metal цель с бюджетом
-  образа в 16 КиБ.
-- **`std`** (также записываемый как `core.*` в импортах) — это всё остальное:
-  аллокатор CBGR, `List`, `Map`, `Set`, `Text`, асинхронная среда выполнения, ввод-вывод,
-  сеть, TUI, тензоры. `std` зависит от `core`; `core` не зависит ни от
-  чего, кроме интринсиков компилятора.
+### Профили среды выполнения (`@cfg(runtime = "...")`) {#runtime-profiles-cfg-runtime}
 
-| Возможность | В `core` | В `std` |
-|-------------|----------|---------|
-| Примитивы (`Int`, `Float`, …) | ✓ | — |
-| `Maybe<T>`, `Result<T, E>`, `Ordering` | ✓ | — |
-| `Eq`, `Ord`, `Hash`, `Clone`, `Copy`, `Default`, `Debug`, `Display`, `Drop`, `Send`, `Sync`, `Sized` | ✓ | — |
-| Протоколы операторов (`Add`, `Sub`, …, `Try`) | ✓ | — |
-| `MaybeUninit<T>`, `@intrinsic("...")` | ✓ | — |
-| Обработка паники (через аварийное завершение) | ✓ | — |
-| `Heap<T>`, `Shared<T>`, `Weak<T>` | — | ✓ |
-| `List<T>`, `Text`, `Map<K,V>`, `Set<T>` | — | ✓ |
-| Асинхронная среда выполнения, каналы, таймеры | — | ✓ |
-| Ввод-вывод, сеть, TLS, DNS | — | ✓ |
-| `math`, `simd`, `tensor`, `gpu` | — | ✓ |
+Стандартная библиотека организована вокруг шести профилей среды выполнения:
 
-Встраиваемые цели и цели `no_heap` автоматически компилируются только с `core`;
-попытка выполнить `mount` модуля, доступного только в `std`, вызывает
-ошибку времени компиляции с указанием несоответствия профиля вместо
-загадочной ошибки компоновщика.
+| Профиль | Асинхронный исполнитель | Куча | Потоки | Типичная цель |
+| --- | --- | --- | --- | --- |
+| `full` | С захватом работы (work-stealing) | Системный аллокатор | Потоки ОС | Серверы, CLI, десктопные приложения |
+| `single_thread` | Кооперативный | Системный аллокатор | Один поток | WASM, одноядерные хосты |
+| `no_async` | Отсутствует (блокирующий ввод-вывод) | Системный аллокатор | Потоки ОС | Синхронные пакетные утилиты |
+| `no_heap` | Кооперативный | Стек / фиксированные арены | Один поток | Системы реального времени, критические к безопасности |
+| `embedded` | Отсутствует | Стек / фиксированные арены | Один поток | Микроконтроллеры, bare metal |
+| `no_runtime` (`"none"`) | Заглушки | Отсутствует | Один поток | Автономная среда / без среды выполнения ОС |
 
-## Доступность по уровням {#tier-specific-availability}
-
-Некоторые возможности stdlib требуют среды выполнения, которая их поддерживает:
-
-| Тип среды выполнения | Async | Куча | Потоки |
-|----------------------|-------|------|--------|
-| `full` | ✓ | ✓ | ✓ |
-| `single_thread` | ✓ | ✓ | 1 |
-| `no_async` | компилируется в синхронный код | ✓ | опционально |
-| `embedded` | нет | только стек | 1 |
-| `no_runtime` | заглушки | нет | 1 |
-
-Настраивается через `verum.toml`:
-
-```toml
-[runtime]
-kind = "full"
-```
-
-## Просмотр стандартной библиотеки {#browsing-the-stdlib}
-
-```bash
-$ verum doc --open core                # сгенерировать и открыть документацию
-$ verum doc --format json              # машиночитаемый вывод
-$ verum doc --search "Iterator"        # НЕ РЕАЛИЗОВАНО — см. примечание ниже
-$ verum api --signature "fn map"       # НЕ РЕАЛИЗОВАНО — см. примечание ниже
-```
-
-:::warning{title="`verum api` не существует"}
-Проверено: `verum api --help` отвечает `error: unrecognized
-subcommand`, а `verum doc --search` отвечает `error: unexpected
-argument '--search' found`. Поиска любого рода
-нет. `verum doc` генерирует документацию — `--open`,
-`--format`, `--no-deps`, `--document-private-items` — и это ближайшее
-из того, что реально поставляется.
+:::note{title="Текущее поведение выбора профиля"}
+Сборка архива `runtime.vbca` по умолчанию исключает модули `embedded` и `none` (`no_runtime`) (`core/sys/embedded.vr` и `core/sys/no_runtime.vr`), компилируя остальные профили вместе. Выбор пользовательских профилей `@cfg(runtime = "...")` через `verum.toml` или флаги CLI ещё не подключён к `verum build`; подробнее см. в разделе [профили среды выполнения](/ru/docs/architecture/runtime-tiers#axis-3-runtime-profiles).
 :::
 
-Исходный код находится в `core/`.
+### Платформенно-ограниченные (`@cfg`) поддеревья {#platform-gated-cfg-subtrees}
 
-## Система значков статуса stdlib {#stdlib-status-badge-system}
+| Поддерево | Ограничение | Примечания |
+| --- | --- | --- |
+| `core.signal` | `@cfg(any(target_os = "linux", target_os = "macos"))` | Только потоки сигналов Unix. |
+| `core.sys.{linux, darwin, windows}` | `@cfg(target_os = "...")` | Платформенно-зависимые привязки системных вызовов / ABI. |
+| `core.sys.{embedded, no_runtime}` | `@cfg(runtime = "embedded")` / `@cfg(runtime = "none")` | Автономный стековый аллокатор и заглушки без среды выполнения. |
+| `core.intrinsics.lowlevel.{x86_64, aarch64}` | `@cfg(target_arch = "...")` | Архитектурно-зависимые интринсики; элементы `@llvm_only` требуют Уровня 1 AOT. |
+| `core.term.raw.{termios, wincon}` | `@cfg(any(target_os = "linux", target_os = "macos"))` / `@cfg(target_os = "windows")` | Платформенные бэкенды сырого терминала. |
 
-Панель статуса модуля кратко отражает покрытие проверками соответствия. Читайте
-статус вместе со сведениями об API, бэкендах и известными ограничениями.
-Результат в интерпретаторе не доказывает паритета с нативным бэкендом, а успешный
-конструктор не доказывает корректность очистки ресурсов или жизненного цикла.
+### Модули с частично заглушенными в среде выполнения поддеревьями {#modules-with-partial-runtime-stubbed-subtrees}
+
+Четыре модуля предоставляют полные типизированные поверхности на Verum, у которых базовый транспорт, криптографический ускоритель или понижение встроенных операций во время выполнения остаются частично реализованными через заглушки:
+
+| Модуль | Частично заглушенные поддеревья | Текущий статус |
+| --- | --- | --- |
+| [`core.security`](/ru/docs/stdlib/security) | Ускоренные/верифицирующие пути BLS12-381, транспорт SPIFFE Workload API, клиенты HashiCorp Vault / AWS Secrets Manager / GCP Secret Manager, бэкенды ZK-доказывающих систем Halo2 / STARK и интринсики времени выполнения ML-DSA / ML-KEM / SPHINCS+ (`SLH-DSA`) | Модели данных, кодеки и эталонные алгоритмы на чистом Verum компилируются в `runtime.vbca`; транспорты внешних сервисов и аппаратные/проверные бэкенды интринсиков остаются частичными. |
+| [`core.net`](/ru/docs/stdlib/net) | Транспортные драйверы соединений/потоков QUIC (`core.net.quic`) и клиента/сервера HTTP/3 (`core.net.h3`, `core.net.http3`) | Кодеки фреймов, пакетов, заголовков и QPACK на чистом Verum присутствуют; сквозные транспортные привязки QUIC/HTTP/3 остаются частичными. |
+| [`core.mesh`](/ru/docs/stdlib/mesh) | Клиент Kubernetes API (`core.mesh.k8s`) и клиент Envoy xDS v3 ADS (`core.mesh.xds.client`) | Типизированные модели ресурсов CRD и xDS компилируются; живые транспортные привязки плоскости управления остаются частичными. |
+| [`core.math`](/ru/docs/stdlib/math) | `core.math.cubical` (`@builtin_unglue`) | Поверхность кубической теории типов компилируется; понижение извлечения `@builtin_unglue` во время выполнения остаётся частичным. |
+
+Перед тем как полагаться на конкретный путь бэкенда, сверяйтесь с [соглашением о статусах](/ru/docs/stdlib/status-convention) и панелью статуса каждого модуля.
+
+## Просмотр документации стандартной библиотеки {#browsing-the-stdlib}
+
+```bash
+verum doc --open core              # сгенерировать и открыть HTML-документацию
+verum doc --format json            # машиночитаемый вывод
+```
+
+:::warning{title="Поддерживаемые флаги verum doc"}
+`verum doc` генерирует документацию из doc-комментариев и поддерживает `--open`, `--format`, `--no-deps` и `--document-private-items`. Подкоманды `verum api` и флага `--search` у `verum doc` не существует. Исходный код стандартной библиотеки находится в `core/`.
+:::
+
+## Система значков статуса стандартной библиотеки {#stdlib-status-badge-system}
+
+Панель статуса модуля резюмирует его покрытие тестами соответствия. Читайте статус совместно с деталями API и бэкенда, а также известными ограничениями. Результат в интерпретаторе не доказывает паритета с нативным кодом, а успешная работа конструктора не доказывает корректности очистки ресурсов или жизненного цикла.
 
 ### Ключевые слова статуса {#status-keywords}
 
-[Соглашение о статусах](/ru/docs/stdlib/status-convention#status-keywords)
-определяет каждую метку. `unaudited` означает, что оценка соответствия для этой
-поверхности не опубликована; в реестре соответствия это называется `undocumented`.
-`unverified` означает, что не утверждается ни успешный, ни неуспешный результат.
+[Соглашение о статусах](/ru/docs/stdlib/status-convention#status-keywords) определяет каждую метку. `unaudited` означает, что оценка соответствия для этой поверхности не опубликована; в инвентаре соответствия это называется `undocumented`. `unverified` означает, что ни прохождение, ни падение не утверждаются.
 
-### Сведения о покрытии {#coverage-details}
+### Подробности покрытия {#coverage-details}
 
-Панель может описывать покрытые API и перечислять конкретные ограничения по
-областям. Основной текст модуля и связанный с ним аудит соответствия задают
-область воспроизведения и выполнения. Таблицы модулей различают объявления жизненного
-цикла, покрытие бэкендами и наличие набора тестов; это отдельные факты.
+Панель может описывать покрытые API и перечислять конкретные ограничения по областям. Текст страницы модуля и связанный аудит соответствия задают условия воспроизведения и область выполнения. Таблицы модулей различают объявления жизненного цикла, покрытие бэкендов и наличие набора тестов; это отдельные факты.
 
 ### Обновление статуса {#updating-status}
 
-Для изменения статуса покрытия требуются подтверждающие данные в аудите соответствия модуля, за которыми
-следуют обновления реестра и настоящего справочника. Одна лишь метка не устанавливает нового
-поведения. См. [процедуру обновления](/ru/docs/stdlib/status-convention#update-procedure).
+Изменение покрытия требует подтверждений в аудите соответствия модуля, затем в инвентаре и в этом справочнике. Сама по себе метка не устанавливает нового поведения. См. [процедуру обновления](/ru/docs/stdlib/status-convention#update-procedure).

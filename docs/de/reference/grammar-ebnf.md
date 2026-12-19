@@ -4,33 +4,31 @@ title: Grammatik (EBNF)
 description: Verums vollständige lexikalische und syntaktische Grammatik — die maßgebliche Spezifikation.
 locale: "de"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "8125e9bd4f23415d"
+canonicalSha256: "869dac0f4f6e4ea4"
 slug: "/de/docs/reference/grammar-ebnf"
 ---
 
 # Grammatik — EBNF {#grammar-ebnf}
 
-Diese Seite ist die maßgebliche Spezifikation der konkreten Syntax von Verum.
-Die vollständige EBNF umfasst knapp zweitausendfünfhundert Zeilen (Version **3.0**);
-jeder Parser, jede IDE-Integration und jedes Beweiswerkzeug im Projekt muss ihr
-entsprechen.
+Die formale Grammatik (`grammar/verum.ebnf`) definiert die vollständige Oberflächensyntax
+von Verum; jeder Parser, jede IDE-Integration und jedes Beweiswerkzeug im Projekt ist
+dazu konform.
 
-:::info{title="Status"}
-Version 3.0 — Produktionsreif · Formale Spezifikation.
-Alle Parser, IDE-Werkzeuge und Beweiswerkzeuge **müssen** dieser Grammatik
-entsprechen.
+:::info{title="Maßgebliche Spezifikation"}
+Version 3.0 — Formale Grammatikspezifikation.
+Alle Parser, IDE-Werkzeuge und Beweiswerkzeuge sind konform zu `grammar/verum.ebnf`.
 :::
 
 ## Lesekonventionen {#reading-conventions}
 
-Die Grammatik verwendet **EBNF im ISO-Stil** mit den folgenden Metasymbolen:
+Die Grammatik verwendet **EBNF im ISO-Stil** mit folgenden Metasymbolen:
 
 | Notation | Bedeutung |
 |---|---|
 | `=` | Regeldefinition |
-| `,` | Verkettung |
+| `,` | Konkatenation |
 | `\|` | Alternative |
-| `[...]` | optional (null oder einmal) |
+| `[...]` | optional (null- oder einmal) |
 | `{...}` | Wiederholung (null- oder mehrmals) |
 | `(...)` | Gruppierung |
 | `'literal'` oder `"literal"` | Terminalsymbol |
@@ -38,38 +36,42 @@ Die Grammatik verwendet **EBNF im ISO-Stil** mit den folgenden Metasymbolen:
 | `(* ... *)` | Kommentar im Quelltext |
 | `epsilon` | leere Produktion |
 
-Regelnamen stehen in **`snake_case`**. Terminale sind in Anführungszeichen gesetzt.
+Regelnamen stehen in **`snake_case`**. Terminale stehen in Anführungszeichen.
 
 ## In der Grammatik verankerte Designprinzipien {#design-principles-encoded-in-the-grammar}
 
-Jede Produktion spiegelt eine bewusste Sprachentscheidung wider. Sechs Prinzipien durchziehen alles:
+Jede Produktion spiegelt eine bewusste Sprachentscheidung wider. Sechs Prinzipien ziehen sich durch die gesamte Grammatik:
 
-1. **Es gibt genau drei reservierte Schlüsselwörter** — `let`, `fn`, `is`. Alles
-   andere ist kontextabhängig.
-2. **Vereinheitlichte Typdefinitionen** — `type T is …` deckt Records, Varianten,
-   Protokolle, Sigmatypen, Aliase und Existenztypen ab.
-3. **Explizites Kontextsystem** — `using [...]` ist für die Kontexte, von denen eine
-   Funktion abhängt, verpflichtend.
+1. **Minimales reserviertes Kernvokabular** — `let`, `fn` und `is` sind die 3 im Kern
+   reservierten Schlüsselwörter, zuzüglich 51 weiterer Token, die in
+   Variablenbindungspositionen abgelehnt werden (insgesamt 54 nicht bindbare Bezeichner);
+   alle anderen Schlüsselwörter sind kontextabhängig. Siehe [Schlüsselwörter](/de/docs/reference/keywords).
+2. **Einheitliche Typdefinitionen** — `type T is …` deckt Records, Varianten,
+   Protokolle, Sigma-Typen, induktive/koinduktive Typen, Aliase und
+   Existenztypen ab.
+3. **Explizites Kontextsystem** — `using [...]` deklariert die Laufzeitkontexte,
+   von denen eine Funktion abhängt.
 4. **Dreistufige Referenzen** — `&T`, `&checked T`, `&unsafe T`.
-5. **Keine Makros mit `!`-Suffix** — jedes Konstrukt zur Kompilierzeit verwendet `@`.
-6. **Der `is`-Operator ersetzt `matches!()`** — Muster sind in Ausdrücken erstklassige
-   Konstrukte.
+5. **Keine Makros mit `!`-Suffix** — jedes Compilezeit-Konstrukt verwendet `@`.
+6. **Der `is`-Operator ersetzt Musterprüfungs-Makros** — Muster sind erstklassige
+   Elemente in Ausdrücken (`value is Some(x)`).
 
 ---
 
-## Schicht 1 — Lexikalische Grammatik {#layer-1-lexical-grammar}
+## Ebene 1 — Lexikalische Grammatik {#layer-1-lexical-grammar}
 
-### 1.1 Leerraum und Kommentare {#1-1-whitespace-and-comments}
+### 1.1 Leerzeichen und Kommentare {#1-1-whitespace-and-comments}
 
 ```ebnf
 whitespace      = ' ' | '\t' | '\r' | '\n' ;
 line_comment    = '//' , { char_except_newline } , '\n' ;
-block_comment   = '/*' , { char_except_star_slash } , '*/' ;
+block_comment   = '/*' , { block_comment | char_except_star_slash } , '*/' ;
 comment         = line_comment | block_comment ;
 ```
 
-Blockkommentare lassen sich **nicht** schachteln (absichtlich — hält den Lexer trivial).
-Dokumentationskommentare sind syntaktischer Zucker an der Oberfläche (`///` → `@doc("…")`).
+Blockkommentare lassen sich beliebig tief **verschachteln** (`/* außen /* innen */ noch außen */`),
+was vom Lexer nachverfolgt wird (`crates/verum_lexer/src/token.rs::skip_block_comment`).
+Dokumentationskommentare sind syntaktischer Zucker auf Oberflächenebene (`///` → `@doc("…")`).
 
 ### 1.2 Bezeichner {#1-2-identifiers}
 
@@ -80,43 +82,77 @@ identifier      = ident_start , { ident_continue } ;
 type_param_name = uppercase_letter , { ident_continue } ;
 ```
 
-`letter` und `digit` lassen zusätzlich zu ASCII auch Unicode (`unicode_letter`, `unicode_digit`)
-zu — Verum-Quelltext ist vollständig Unicode-tauglich. Typparameternamen werden
+`letter` und `digit` lassen neben ASCII auch Unicode zu (`unicode_letter`, `unicode_digit`)
+— Verum-Quelltext ist vollständig Unicode-fähig. Namen von Typparametern werden
 konventionell in UpperCamelCase geschrieben.
 
 ### 1.3 Schlüsselwörter {#1-3-keywords}
 
-#### Reserviert (3) {#reserved-3}
+#### Im Kern reserviert (3) {#core-reserved-3}
 
 ```ebnf
 reserved_keyword = 'let' | 'fn' | 'is' ;
 ```
 
-Diese sind unter keinen Umständen *jemals* Bezeichner.
+Diese drei Kerntoken sind überall reserviert und können niemals als Bezeichner
+verwendet werden.
 
-#### Kontextabhängig (~60) {#contextual-60}
+#### Schlüsselwortgruppen der Grammatik und `lexer_only_reserved` {#grammar-keyword-groups-and-lexeronlyreserved}
 
-Gruppiert wie im EBNF-Quelltext:
+```ebnf
+primary_keyword     = 'type' | 'where' | 'using' ;
+control_flow        = 'if' | 'else' | 'match' | 'return'
+                    | 'for' | 'while' | 'loop' | 'break' | 'continue' ;
+async_keywords      = 'async' | 'await' | 'spawn' | 'defer' | 'errdefer'
+                    | 'try' | 'yield' | 'throws' | 'select' | 'nursery' ;
+modifiers           = 'pub' | 'mut' | 'const' | 'unsafe' | 'pure' ;
+ffi_keywords        = 'ffi' ;
+module_keywords     = 'module' | 'mount' | 'implement' | 'context' | 'protocol' | 'extends' ;
+additional_keywords = 'self' | 'super' | 'cog' | crate_alias | 'static' | 'meta'
+                    | 'provide' | 'finally' | 'recover' | 'invariant'
+                    | 'decreases' | 'stream' | 'tensor' | 'affine' | 'linear'
+                    | 'public' | 'internal' | 'protected'
+                    | 'ensures' | 'requires' | 'result' | 'some' ;
+proof_keywords      = 'theorem' | 'lemma' | 'axiom' | 'corollary' | 'proof' | 'calc'
+                    | 'have' | 'show' | 'suffices' | 'obtain' | 'by' | 'qed'
+                    | 'induction' | 'cases' | 'contradiction' | 'forall' | 'exists' ;
 
-| Gruppe | Schlüsselwörter |
-|---|---|
-| **Primär** | `type`, `where`, `using` |
-| **Kontrollfluss** | `if`, `else`, `match`, `return`, `for`, `while`, `loop`, `break`, `continue` |
-| **Async / Nebenläufigkeit** | `async`, `await`, `spawn`, `defer`, `errdefer`, `try`, `yield`, `throws`, `select`, `nursery` |
-| **Modifikatoren** | `pub`, `mut`, `const`, `unsafe`, `pure` |
-| **FFI** | `ffi` |
-| **Modulsystem** | `module`, `mount`, `implement`, `context`, `protocol`, `extends` |
-| **Sonstiges** | `self`, `super`, `crate`, `static`, `meta`, `provide`, `finally`, `recover`, `invariant`, `decreases`, `stream`, `tensor`, `affine`, `linear`, `public`, `internal`, `protected`, `ensures`, `requires`, `result`, `some` |
-| **Beweis-DSL** | `theorem`, `lemma`, `axiom`, `corollary`, `proof`, `calc`, `have`, `show`, `suffices`, `obtain`, `by`, `qed`, `induction`, `cases`, `contradiction`, `forall`, `exists` |
-| **AST-Ausrichtung** | `ref`, `move`, `as`, `in`, `Self`, `private`, `checked`, `view`, `extern`, `cofix`, `dyn`, `biased` |
+(* Lexer-Token, die in Bindungsposition reserviert sind und zu keiner der obigen Gruppen gehören *)
+lexer_only_reserved = 'as' | 'checked' | 'cofix' | 'coinductive' | 'extern'
+                    | 'false' | 'in' | 'inductive' | 'inject' | 'lift'
+                    | 'move' | 'private' | 'quote' | 'ref' | 'throw'
+                    | 'true' | 'typeof' | 'unknown' | 'view' | 'with' ;
 
-`default` steht nicht in der Schlüsselwortliste der Grammatik — es wird in
-`impl_item` als kontextabhängiger Bezeichner behandelt, sodass `fn default()` und
-`T.default()` weiterhin geparst werden.
+keyword             = reserved_keyword | primary_keyword | control_flow
+                    | async_keywords | modifiers | ffi_keywords
+                    | module_keywords | additional_keywords | proof_keywords
+                    | lexer_only_reserved ;
+```
+
+In Variablenbindungspositionen (`let <name> = ...`, Funktionsparameter und
+Musterbindungen) sind **54 Bezeichner nicht bindbar**:
+
+- Die **3 im Kern reservierten Schlüsselwörter**: `let`, `fn`, `is`.
+- **45 weitere Schlüsselwörter, die in `crates/verum_fast_parser/src/pattern.rs` mit `error<E071>`
+  abgelehnt werden** (insgesamt 48 `E071`-Schlüsselwörter, darunter Kontrollflusswörter,
+  `view`, `checked`, `async`, `move`, `in`, `as`, `type`, `where`, `with`, `const`, `static`,
+  `unsafe`, `public`, `pub`, `private`, `mount`, `try`, `throw`, `throws`, `defer`,
+  `errdefer`, `finally`, `ffi`, `extern`, `affine`, `linear`, `tensor`, `inductive`,
+  `coinductive`, `cofix`, `decreases`, `inject`, `quote`, `lift`, `typeof`, `unknown`).
+- **6 spezielle Muster-, Literal- oder Receiver-Token**: `mut`, `ref`, `true`,
+  `false`, `self`, `Self`.
+
+Siehe [Schlüsselwörter](/de/docs/reference/keywords) für die vollständige 3-stufige
+Klassifizierung aller reservierten, nicht bindbaren und kontextabhängigen Schlüsselwörter.
+
+`default` ist kein Lexer-Schlüsselwort — es wird als gewöhnlicher Bezeichner geparst und
+innerhalb von `impl_item` kontextabhängig geprüft, sodass `fn default()` und `T.default()`
+sauber geparst werden. `cog` ist das kanonische Wurzelmodul-Schlüsselwort; `crate_alias = 'crate'`
+wird aus Kompatibilitätsgründen auf dasselbe Token abgebildet.
 
 ### 1.4 Literale {#1-4-literals}
 
-#### 1.4.1 Numerisch {#1-4-1-numeric}
+#### 1.4.1 Numerische Literale {#1-4-1-numeric}
 
 ```ebnf
 decimal_lit     = dec_digit , { dec_digit | '_' } ;
@@ -134,71 +170,84 @@ float_lit       = decimal_lit , '.' , decimal_lit , [ exponent ] , [ float_suffi
 exponent        = ( 'e' | 'E' ) , [ '+' | '-' ] , decimal_lit ;
 ```
 
-Unterstriche sind überall innerhalb der Ziffern zulässig (`1_000_000`); vor einem
-Suffix ist kein Unterstrich erforderlich (`42i32`).
+Unterstriche sind an beliebiger Stelle zwischen Ziffern zulässig (`1_000_000`); vor einem
+Dezimal-, Oktal- oder Binärsuffix ist kein Unterstrich erforderlich (`42i32`).
+Hexadezimale Literale verwenden vor einem Suffix einen Unterstrich (`0xFF_u8`), um
+Mehrdeutigkeiten mit Hex-Ziffern zu vermeiden. Der Lexer unterstützt außerdem wissenschaftliche
+Gleitkommazahlen ohne Dezimalpunkt (`1e10`) sowie IEEE-754-Hexadezimalgleitkommazahlen (`0x1.8p10`).
 
-#### 1.4.2 Text {#1-4-2-text}
+#### 1.4.2 Text, Bytes und Zeichen {#1-4-2-text-bytes-and-characters}
 
-Verum kennt **zwei Textliteralformen** (bewusst minimal):
+Verum kennt **zwei Textliteralformen** (bewusst minimal gehalten):
 
 ```ebnf
 plain_string    = '"' , { string_char | escape_seq } , '"' ;
 raw_multiline   = '"""' , raw_multiline_content , '"""' ;
 string_lit      = plain_string | raw_multiline ;
+
 byte_string_lit = 'b' , '"' , { byte_string_char | byte_escape_seq } , '"' ;
+byte_lit        = 'b' , "'" , ( byte_string_char | byte_escape_seq ) , "'" ;
 char_lit        = "'" , ( char | escape_seq ) , "'" ;
 ```
 
-Dreifache Anführungszeichen = **immer roh (raw), mehrzeilenfähig**. Um `"""`
-buchstäblich einzubetten, verwenden Sie vier Anführungszeichen (`"""" ... """"`).
-Das Rust-ähnliche `r#"…"#` wurde **bewusst entfernt**.
+Dreifache Anführungszeichen (`"""..."""`) sind **immer roh (raw) und mehrzeilenfähig**. Um
+`"""` wörtlich einzubetten, verdoppelt man die Anführungszeichen (`"""" ... """"`).
+Rohstrings im Rust-Stil (`r#"…"#`) gehören nicht zur kanonischen Syntax. Einzelbyte-Literale
+(`b'x'`, `b'\n'`, `b'\x41'`) erzeugen ein `Byte` (`UInt8`) und sind sowohl in Ausdrücken als
+auch in Mustern gültig.
 
 ```ebnf
-escape_seq = '\' , ( 'n' | 'r' | 't' | '0' | 'a' | 'b' | 'f' | 'v'
-                  | '\' | '"' | "'"
-                  | 'x' , hex_digit , hex_digit
-                  | 'u' , '{' , hex_sequence , '}' ) ;
+escape_seq      = '\' , ( 'n' | 'r' | 't' | '0' | 'a' | 'b' | 'f' | 'v'
+                        | '\' | '"' | "'"
+                        | 'x' , hex_digit , hex_digit
+                        | 'u' , '{' , hex_sequence , '}' ) ;
+byte_escape_seq = '\' , ( 'n' | 'r' | 't' | '0' | '\' | "'" | '"'
+                        | 'x' , hex_digit , hex_digit ) ;
 ```
 
-#### 1.4.3 Format-Zeichenketten (Interpolation) {#1-4-3-format-strings-interpolation}
+#### 1.4.3 Format-Strings (Interpolation) {#1-4-3-format-strings-interpolation}
 
 ```ebnf
 interpolated_string = interpolated_prefix , '"' , { string_char | interpolation } , '"' ;
+interpolated_prefix = 'f' | 'fmt' ;
 interpolation       = '{' , expression , [ ':' , format_spec ] , '}' ;
+format_spec         = { format_spec_char } ;
+format_spec_char    = letter | digit | '.' | '<' | '>' | '^' | '+' | '-' | ' ' | '#' | '0' ;
 ```
 
-Einbetten beliebiger Ausdrücke: `f"x = {x}, y = {y + 1:.3}"`.
+Beliebige Ausdrücke können interpoliert werden: `f"x = {x}, y = {y + 1:.3}"`.
+Dreifach angeführtes `f"""..."""` kombiniert mehrzeiligen Rohtext mit `{...}`-Interpolation.
 
-#### 1.4.4 Markierte Literale (Tagged Literals) {#1-4-4-tagged-literals}
+#### 1.4.4 Getaggte Literale {#1-4-4-tagged-literals}
 
 ```ebnf
-tagged_literal      = format_tag , '#' , tagged_content ;
-tagged_content      = plain_string | raw_multiline ;
+tagged_literal       = format_tag , '#' , tagged_content ;
+tagged_content       = plain_string | raw_multiline ;
 
-tagged_interpolated = format_tag , '#' , tagged_interpolated_content ;
+tagged_interpolated  = format_tag , '#' , tagged_interpolated_content ;
 tagged_interpolation = '${' , expression , '}' ;
 ```
 
-Das Format-Tag ermöglicht eine **Inhaltsvalidierung zur Kompilierzeit** nach Kategorie:
+Das Format-Tag ermöglicht eine **Inhaltsvalidierung zur Compilezeit** nach Kategorie:
 
 | Kategorie | Tags |
 |---|---|
 | Datenaustausch | `json`, `json5`, `yaml`, `toml`, `xml`, `html`, `csv` |
 | Abfragesprachen | `sql`, `gql`, `graphql`, `cypher`, `sparql` |
-| Musterabgleich | `rx`, `re`, `regex`, `glob`, `xpath`, `jpath` |
+| Mustervergleich | `rx`, `re`, `regex`, `glob`, `xpath`, `jpath` |
 | Bezeichner | `url`, `uri`, `email`, `path`, `mime`, `uuid`, `urn` |
-| Zeitlich | `d`, `dur`, `tz`, `date`, `time`, `datetime` |
+| Zeitangaben | `d`, `dur`, `tz`, `date`, `time`, `datetime` |
 | Netzwerk | `ip`, `cidr`, `mac`, `host` |
 | Versionierung / Kodierung | `ver`, `semver`, `b64`, `hex`, `pct` |
 | Strukturiert | `mat`, `vec`, `interval`, `ratio`, `tensor` |
-| Code / DSL | `sh`, `css`, `lua`, `asm`, `contract` |
+| Code / DSL | `sh`, `cli`, `css`, `lua`, `asm`, `contract` |
 | Wissenschaftlich | `chem`, `music`, `geo` |
-| Benutzerdefiniert | jeder `identifier` |
+| Benutzerdefiniert | beliebiger `identifier` |
 
-`json#"…"`, `sql#"""…"""`, `rx#"…"`, `url#"…"` — der Parser leitet an den
-Validator des Tags weiter und konstruiert den entsprechenden semantischen Typ
-(`JsonValue`, `SqlQuery`, `Regex`, `Url`, …) zur Kompilierzeit. Ungültiger
-Inhalt ist ein **Kompilierfehler**, keine Laufzeitausnahme.
+`json#"…"`, `sql#"""…"""`, `rx#"…"`, `url#"…"` — der Parser delegiert an den Validator
+des jeweiligen Tags und konstruiert den entsprechenden semantischen Typ
+(`JsonValue`, `SqlQuery`, `Regex`, `Url`, …) zur Compilezeit. Ungültiger Inhalt führt
+zu einem **Compilezeitfehler**, nicht zu einer Laufzeitausnahme.
 
 #### 1.4.5 Zusammengesetzte und kontextadaptive Literale {#1-4-5-composite-context-adaptive-literals}
 
@@ -208,13 +257,13 @@ composite_body    = composite_string | composite_paren | composite_bracket | com
                     (* identifier#"…" | #( … ) | #[ … ] | #{ … } *)
 
 context_adaptive_lit = bare_token ;
-bare_token       = identifier | hex_color_literal | at_literal | dollar_literal ;
+bare_token        = identifier | hex_color_literal | at_literal | dollar_literal ;
 hex_color_literal = '#' , hex_digit , hex_digit , hex_digit
                   , hex_digit , hex_digit , hex_digit
                   , [ hex_digit , hex_digit ] ;
 ```
 
-#### 1.4.6 Boolesch {#1-4-6-boolean}
+#### 1.4.6 Boolesche Literale {#1-4-6-boolean}
 
 ```ebnf
 bool_lit = 'true' | 'false' ;
@@ -232,25 +281,24 @@ assign_op      = '=' | '+=' | '-=' | '*=' | '/=' | '%='
                | '&=' | '|=' | '^=' | '<<=' | '>>=' ;
 range_op       = '..' | '..=' ;
 pipe_op        = '|>' ;
+compose_op     = '>>' | '<<' ;
 arrow_op       = '->' | '=>' ;
 optional_chain = '?.' ;
 null_coalesce  = '??' ;
 ```
 
-`implies` und `<->` sind SPEZIFIKATIONS-Junktoren. Sie werden in
-`requires` und `ensures` akzeptiert; in einem gewöhnlichen Ausdruck wird `a implies b`
-abgelehnt — der Typprüfer meldet, dass der Operator eine
-Protokollimplementierung erfordert, und kein Typ in `core/` stellt eine bereit.
-Schreiben Sie `!a || b` für eine Laufzeitimplikation.
+`implies` und `<->` sind Spezifikationsjunktoren, die in `requires`, `ensures`
+und Beweisaussagen akzeptiert werden. In einem gewöhnlichen Laufzeitausdruck
+schreibt man `!a || b` für die Implikation.
 
 ```verum
-fn f(x: Int) -> Int
+fn preserve_positive(x: Int) -> Int
     requires x > 0 <-> x >= 1
     ensures  result > 0 implies x > 0
 { x }
 ```
 
-Die vollständige Präzedenz finden Sie unter [Operatoren](/de/docs/reference/operators).
+Für die vollständige Operatorrangfolge siehe [Operatoren](/de/docs/reference/operators).
 
 ### 1.6 Interpunktion {#1-6-punctuation}
 
@@ -262,7 +310,7 @@ punctuation = '(' | ')' | '[' | ']' | '{' | '}'
 
 ---
 
-## Schicht 2 — Syntaktische Grammatik {#layer-2-syntactic-grammar}
+## Ebene 2 — Syntaktische Grammatik {#layer-2-syntactic-grammar}
 
 ### 2.1 Programme und Elemente {#2-1-programs-and-items}
 
@@ -293,23 +341,24 @@ layer_def       = visibility , 'layer' , identifier ,
                   | '=' , identifier , { '+' , identifier } , ';' ) ;
 ```
 
-Ein **Layer** ist eine benannte Gruppe von `provide`-Bindungen, und Layer
-lassen sich mit `+` zusammensetzen:
+Ein **Layer** ist eine benannte Gruppe von `provide`-Bindungen, und Layer lassen
+sich mit `+` komponieren:
 
 ```verum
-layer DbLayer  { provide Pool = P { n: 1 }; }
+layer DbLayer  { provide Pool = Pool.new(1); }
 layer AppLayer = DbLayer + LogLayer;
 ```
 
 Die Kompositionsform übernimmt Layer von links nach rechts; die Initialisierungsreihenfolge
-wird aus den Abhängigkeiten zwischen den bereitgestellten Kontexten abgeleitet, sodass
-die geschriebene Reihenfolge nicht der Ausführungsreihenfolge entspricht.
+ergibt sich aus den Abhängigkeiten zwischen den bereitgestellten Kontexten, sodass die
+geschriebene Reihenfolge nicht der Ausführungsreihenfolge entspricht.
 
 ### 2.2 Sichtbarkeit und Attribute {#2-2-visibility-and-attributes}
 
 ```ebnf
-visibility      = ( 'public' | 'pub' ) , [ visibility_restriction ]
-                | 'internal' | 'protected' | 'private' | epsilon ;
+visibility             = ( 'public' | 'pub' ) , [ visibility_restriction ]
+                       | 'internal' | 'protected' | 'private' | epsilon ;
+visibility_restriction = '(' , ( 'cog' | crate_alias | 'super' | 'in' , path ) , ')' ;
 
 attribute_item = '@' , attribute , item ;
 attribute      = std_attribute
@@ -321,14 +370,14 @@ attribute_args = expression_list | named_arg_list ;
 named_arg_list = named_arg , { ',' , named_arg } , [ ',' ] ;
 named_arg      = identifier , ( '=' | ':' ) , expression ;
 
-std_attribute   = 'std' , [ '(' , context_group_identifier , ')' ] ;
+std_attribute        = 'std' , [ '(' , context_group_identifier , ')' ] ;
 specialize_attribute = 'specialize' ;
 derive_attribute     = 'derive' , '(' , identifier , { ',' , identifier } , ')' ;
 
-verify_attribute = 'verify' , '(' , verify_strategy_list , ')' ;
+verify_attribute     = 'verify' , '(' , verify_strategy_list , ')' ;
 verify_strategy_list = verify_strategy , { ',' , verify_strategy }
                      | '[' , verify_strategy , { ',' , verify_strategy } , ']' ;
-verify_strategy =
+verify_strategy      =
       'runtime' | 'static' | 'formal' | 'proof'
     | 'fast' | 'thorough' | 'reliable'
     | 'certified' | 'synthesize'
@@ -336,73 +385,69 @@ verify_strategy =
     | 'complexity_typed' ;
 ```
 
-`@verify` wählt eher eine **semantische Strategie** als einen bestimmten
-Solver aus — der Compiler wählt gemäß dem Router einen Adapter oder ein Portfolio.
+`@verify` wählt eine **semantische Strategie** statt eines bestimmten Solvers —
+der Compiler wählt über den Router einen Adapter oder ein Portfolio.
 Siehe [SMT-Routing](/de/docs/verification/smt-routing).
 
-Die vierzehn akzeptierten Strategien sind auf einer streng monotonen
-ν-Ordinal-Leiter angeordnet (siehe
-[Graduelle Verifikation](/de/docs/verification/gradual-verification) für
-die vollständige Leiter). Die Listenform verkettet eine Fallback-Sequenz:
-`@verify([proof, static, runtime])` führt zuerst `proof` aus; bei Fehlschlag
-fällt es auf `static`, dann auf `runtime` zurück. Ketten werden von links nach
-rechts zum vertrauenswürdigsten Niveau hin notiert (bzw. mit der höchsten Vertrauensstufe zuerst);
-der Kernel weist monotonieverletzende Ketten wie `@verify([runtime, proof])` zurück.
-`assume` ist der Ausweg außerhalb der Leiter — seine Verwendung in einer Kette
-deaktiviert die Verifikation für den Rest der Kette und wird über
-`verum audit --assumptions` im Audit protokolliert.
+Die dreizehn kanonischen Strategien in `verify_strategy` sind auf einer streng
+monotonen ν-Ordinal-Leiter angeordnet (siehe
+[Graduelle Verifikation](/de/docs/verification/gradual-verification) für die
+vollständige Leiter). Die Listenform verkettet eine Fallback-Sequenz:
+`@verify([proof, static, runtime])` führt zuerst `proof` aus; bei Fehlschlag fällt es
+auf `static` und dann auf `runtime` zurück. Ketten werden von der vertrauenswürdigsten
+zur am wenigsten vertrauenswürdigen Strategie geschrieben; der Kernel weist
+monotonieverletzende Ketten wie `@verify([runtime, proof])` zurück. `assume` ist der
+Ausweg außerhalb der Leiter — seine Verwendung in einer Kette deaktiviert die Verifikation
+für den Rest der Kette und wird über `verum audit --assumptions` revisionssicher erfasst.
 
-#### Attributklassifizierung (die Architekturüberarbeitung) {#attribute-classification-the-architecture-rework}
+#### Klassifizierung von Attributen {#attribute-classification}
 
-Verums Attribute teilen sich in zwei architektonische Klassen:
+Verums Attribute teilen sich in zwei Architekturklassen auf:
 
-**1. Compilerinterne typisierte Attribute** — im Parser anhand des Namens erkannt;
-ihre semantische Gestalt liegt in
-`verum_ast::attr::typed::*`, weil Rust-Pässe (TCB / Pipeline /
-Audit-Walker / CLI-Treiber) zur Kompilierzeit darauf verzweigen:
+**1. Compiler-interne typisierte Attribute** — werden im Parser namentlich erkannt;
+ihre semantische Gestalt liegt in `verum_ast::attr::typed::*`, weil Compiler-Pässe
+(TCB, Pipeline, Audit-Walker und CLI-Treiber) zur Compilezeit auf sie dispatchen:
 
-| Attribut | Spezifikation | Dispatch-Stelle |
+| Attribut | Rolle | Dispatch-Stelle |
 |---|---|---|
-| `@verify(strategy)` | §12 | `verum_smt::verify_strategy::extract_from_attributes` |
-| `@framework(name, "cite")` | §6 | `verum_kernel::axiom::load_framework_axioms` (TCB) |
-| `@framework_translate(s, t, "cite")` | Task C7b | `verum_cli::commands::audit::collect_framework_markers_from` |
-| `@extract[(target)]` / `@extract_witness[(target)]` / `@extract_contract[(target)]` | §8.6 | `verum_cli::commands::extract::collect_extract_requests` |
-| `@enact(epsilon = "...")` | §11 | `verum_cli::commands::audit::audit_epsilon` |
-| `@accessibility(λ)` | Diakrisis Axi-4 | Audit-Walker |
-| `@quantity(0 \| 1 \| omega)` | §7.6 | Typprüfer |
-| `@derive(Trait, ...)` | §8.7 | Derive-Makros |
-| `@cfg(...)` | §3.2 | Bedingte Kompilierung |
-| `@inline` / `@cold` / `@repr(C)` / usw. | Sonstiges | Codegenerierungshinweise |
-| `@arch_module(...)` | [ATS-V](../architecture-types/index.md) | `verum_kernel::arch` + ATS-V Phase 6.5 |
+| `@verify(strategy)` | Auswahl auf der Verifikationsleiter | `verum_smt::verify_strategy::extract_from_attributes` |
+| `@framework(name, "cite")` | Framework-Axiom an der Vertrauensgrenze | `verum_kernel::axiom::load_framework_axioms` |
+| `@framework_translate(s, t, "cite")` | Framework-übergreifende Übersetzungsbrücke | `verum_cli::commands::audit::collect_framework_markers_from` |
+| `@extract[(target)]` / `@extract_witness[(target)]` / `@extract_contract[(target)]` | Extraktion von Programmen, Zeugen und Verträgen | `verum_cli::commands::extract::collect_extract_requests` |
+| `@enact(epsilon = "...")` | Aktische Inkraftsetzungs-Annotation | `verum_cli::commands::audit::audit_epsilon` |
+| `@accessibility(λ)` | Diakrisis-Erreichbarkeitsmarkierung | Audit-Walker |
+| `@quantity(0 \| 1 \| omega)` | Quantitative Typ-Multiplizität | Typprüfer |
+| `@derive(Protocol, ...)` | Protokoll-Ableitung | Derive-Makros |
+| `@cfg(...)` | Bedingte Kompilierung (umfasst ein Element oder `@cfg(...) { ... }`) | Pass für bedingte Kompilierung |
+| `@inline` / `@cold` / `@repr(C)` / usw. | Codegenerierungs- und Layout-Hinweise | Codegenerierung |
+| `@arch_module(...)` | [ATS-V](../architecture-types/index.md)-Architekturmodul-Gestalt | `verum_kernel::arch` und die ATS-V-Compilerphase |
 
-**2. Hinweis-Attribute des Meta-Systems** — über die generische Form
-`identifier(args)` geparst; die semantische Validierung erfolgt in
-`core/meta/diakrisis_attrs.vr` (und anderen Meta-Modulen). Keine
-Parsererweiterung erforderlich; Benutzer können analoge Klassifikatoren
-in ihren eigenen Meta-Modulen definieren:
+**2. Beratende Attribute des Meta-Systems** — werden über die generische Form
+`identifier(args)` geparst; die semantische Validierung liegt in
+`core/meta/diakrisis_attrs.vr` (und anderen Meta-Modulen). Es ist keine
+Parser-Erweiterung nötig, und Benutzer können analoge Klassifikatoren in ihren
+eigenen Meta-Modulen definieren:
 
-| Attribut | Spezifikation | Meta-Fn |
+| Attribut | Rolle | Meta-Fn |
 |---|---|---|
-| `@effect(kind)` | Teil B §9 | `parse_effect_attr` |
-| `@infinity_category(level)` | Teil B §4 | `parse_infinity_category` |
-| `@autopoietic(epsilon, depth)` | Teil B §5 | `parse_autopoietic` |
-| `@ludic_design` | Teil B §10 | `parse_ludic_design` |
-| `@cut_elimination[(bound)]` | Teil B §10 | `parse_cut_elimination` |
+| `@effect(kind)` | Markierung der aktischen Berechnungskategorie | `parse_effect_attr` |
+| `@infinity_category(level)` | Markierung der höheren kategorialen Ebene | `parse_infinity_category` |
+| `@autopoietic(epsilon, depth)` | Annotation selbst­erhaltender Systeme | `parse_autopoietic` |
+| `@ludic_design` | Ludik-Design-Klassifizierung | `parse_ludic_design` |
+| `@cut_elimination[(bound)]` | Normalisierungsschranke der Schnittelimination | `parse_cut_elimination` |
 
-**Architekturprinzip (V8.1 META1)**: *Typisierte Attribute sind
-der compilerinternen Zuweisung vorbehalten, wo Leistung oder TCB-Beschränkungen
-eine Rolle spielen*. Jeder Hinweis-Marker, der NICHT an der Zuweisung zur
-Kompilierzeit teilnimmt, lässt sich BESSER über das Meta-System ausdrücken —
-null Grammatik-Ballast, benutzererweiterbar, einzige Quelle der Wahrheit
-(Definition + Validierung + Docstring + Spezifikationsverweis alles in einer `.vr`-Datei).
+**Architekturprinzip:** *Typisierte Attribute sind dem compiler-internen Dispatch
+vorbehalten, bei dem Leistung oder TCB-Beschränkungen eine Rolle spielen.*
+Beratende Markierungen, die nicht am compiler-internen Dispatch teilnehmen, gehören
+ins Meta-System — kein Grammatik-Bloat, benutzererweiterbar und eine einzige
+Wahrheitsquelle im `.vr`-Quelltext.
 
-#### ATS-V `@arch_module(...)` — ATS-V-Architekturtypsystem {#ats-v-archmodule-ats-v-architectural-type-system}
+#### ATS-V `@arch_module(...)` — Architektur-Typsystem {#ats-v-archmodule-architectural-type-system}
 
-Das typisierte Attribut `@arch_module(...)` (gemäß ATS-V-Spezifikation §8) nimmt
-**benannte Argumente** entgegen, die über die generische Form `attribute_args =
-named_arg_list` geparst werden (keine neue Grammatikproduktion). Jedes Feld
-verwendet kanonische Verum-Syntax wieder: Variantenkonstruktoren für Felder mit
-Summentypen, Listenliterale für Sammlungen, Bezeichnerpfade für Referenzen.
+Das typisierte Attribut `@arch_module(...)` nimmt **benannte Argumente** entgegen,
+die über die generische Form `attribute_args = named_arg_list` geparst werden (keine neue
+Grammatikproduktion). Jedes Feld nutzt kanonische Verum-Syntax wieder: Variantenkonstruktoren
+für Enum-typisierte Felder, Listenliterale für Sammlungen und Bezeichnerpfade für Referenzen.
 
 ```verum
 @arch_module(
@@ -422,23 +467,21 @@ Summentypen, Listenliterale für Sammlungen, Bezeichnerpfade für Referenzen.
 public module authentication { ... }
 ```
 
-Die ATS-V-Phase (die Phase der Architekturtypprüfung in der Compiler-Pipeline)
-parst die benannten Argumente von `@arch_module(...)` in einen kanonischen
-`Shape`-Record (Spiegel des kernel-seitigen `Shape`-Typs), führt
-Anti-Pattern-Prüfungen über den 40-Muster-Katalog (AP-001..AP-040) aus und gibt
-strukturierte Diagnosen mit stabilen RFC-Fehlercodes unter einem
-Dual-Audience-Design aus (maschinenlesbar + menschenlesbar auf derselben Oberfläche).
+Die ATS-V-Phase parst benannte `@arch_module(...)`-Argumente in einen kanonischen
+`Shape`-Record, führt Architektur-Anti-Pattern-Prüfungen über den gesamten Katalog
+durch und gibt strukturierte Diagnosen aus, die sowohl für Maschinen als auch für
+Menschen konzipiert sind.
 
-Siehe [Architektur als Typen](../architecture-types/index.md) für die
-vollständige Oberfläche des Architekturtypsystems und den
-[Anti-Pattern-Katalog](../architecture-types/anti-patterns/overview.md)
-für die Referenz der 40 Muster.
+Siehe [Architektur-als-Typen](../architecture-types/index.md) für die vollständige
+Oberfläche des Architektur-Typsystems und den
+[Anti-Pattern-Katalog](../architecture-types/anti-patterns/overview.md) für die
+Musterreferenz.
 
 ### 2.3 Module und Importe {#2-3-modules-and-imports}
 
 ```ebnf
-mount_stmt       = visibility , ( 'mount' | 'link' ) , mount_tree
-                 , [ 'as' , identifier ] , ';' ;
+mount_stmt   = visibility , ( 'mount' | 'link' ) , mount_tree
+             , [ 'as' , identifier ] , ';' ;
 mount_tree   = mount_item , [ 'as' , identifier ]
              | path , '.' , '{' , mount_list , '}'
              | path , '.' , '*' ;
@@ -449,10 +492,16 @@ module_path  = identifier , { '.' , identifier } ;
 module_body  = '{' , { program_item } , '}' | ';' ;
 
 path         = [ '.' ] , path_segment , { '.' , path_segment } ;
-path_segment    = identifier | 'self' | 'super' | 'cog' | crate_alias ;
+path_segment = identifier | 'self' | 'super' | 'cog' | crate_alias ;
+crate_alias  = 'crate' ;
 ```
 
-### 2.4 Typdefinitionen — vereinheitlichte `is`-Syntax {#2-4-type-definitions-unified-is-syntax}
+`cog` ist die kanonische Schreibweise für das Wurzelmodul (`cog.math.Vector`, `public(cog)`);
+`crate` wird aus Kompatibilitätsgründen auf dasselbe Token abgebildet. Ein `mount` mit
+Sichtbarkeit `public` re-exportiert die eingebundenen Elemente als Teil der öffentlichen
+Schnittstelle des umschließenden Moduls.
+
+### 2.4 Typdefinitionen — einheitliche `is`-Syntax {#2-4-type-definitions-unified-is-syntax}
 
 ```ebnf
 linearity_qualifier = 'linear' | 'affine' ;
@@ -476,73 +525,75 @@ coinductive_def = ( 'coinductive' | 'codata' ) ,
                   ( '{' , protocol_items , '}' | '{' , field_list , '}' ) ;
 ```
 
-Ein **induktiver** Typ ist durch seine Konstruktoren gegeben und
-wohlfundiert — jeder Wert ist endlich, sodass Rekursion darüber
-terminiert:
+Ein **induktiver** Typ wird durch seine Konstruktoren gegeben und ist fundiert — jeder
+Wert ist endlich, sodass strukturelle Rekursion darüber terminiert:
 
 ```verum
 type Nat is inductive { | Zero | Succ(Nat) };
 ```
 
-Ein **koinduktiver** Typ ist durch seine DESTRUKTOREN gegeben — die
-Beobachtungen, die an ihm gemacht werden können — und seine Werte können
-unendlich sein. Er ist das, was `cofix`-Funktionen erzeugen, und wird nach
-Produktivität statt nach Terminierung beurteilt:
+Ein **koinduktiver** Typ wird durch seine Destruktoren gegeben — die Beobachtungen, die
+an ihm vorgenommen werden können — und seine Werte können unendlich sein. Er ist das,
+was `cofix`-Funktionen erzeugen, beurteilt nach Produktivität statt nach Terminierung:
 
 ```verum
 type Str<A> is coinductive { fn head(&self) -> A; fn tail(&self) -> Str<A>; };
 ```
 
-`codata` ist eine akzeptierte Schreibweise derselben Idee in Record-Form,
-bei der jedes Feld eine Beobachtung ist. Für den Lexer ist es ein gewöhnlicher
-Bezeichner, kein Schlüsselwort:
+`codata` ist eine akzeptierte Schreibweise derselben Idee in Record-Form, bei der
+jedes Feld eine Beobachtung ist. Für den Lexer ist es ein gewöhnlicher Bezeichner,
+kein Schlüsselwort:
 
 ```verum
 type Str<A> is codata { head: A, tail: Str<A> };
 ```
 
-#### Records {#records}
+#### Records, Varianten und höhere induktive Typen {#records-variants-and-higher-inductive-types}
 
 ```ebnf
-field_list = [ field , { ',' , field } , [ ',' ] ] ;
-field      = { attribute } , [ visibility ] , identifier , ':' , type_expr , [ field_default ] ;
+field_list    = [ field , { ',' , field } , [ ',' ] ] ;
+field         = { attribute } , [ visibility ] , identifier , ':' , type_expr , [ field_default ] ;
 field_default = '=' , expression ;
 
-(* Record-Typen (als Typausdrücke) akzeptieren eine optionale nachgestellte
-   Row-Erweiterung für Row-Polymorphie (T1-E). Ein geschlossener Record lässt
-   die Erweiterung weg; ein erweiterbarer Record erfasst zusätzliche Felder in
-   der Row-Variablen. Siehe language/row-polymorphism.md für Semantik,
-   das `lacks`-Prädikat und die Splat-Syntax. *)
-record_type     = '{' , [ field_list ] , [ '|' , identifier ] , '}' ;
-variant         = { attribute } , identifier , [ variant_data ] , [ path_endpoints ] ;
-variant_data    = '{' , field_list , '}' | '(' , tuple_payload , ')' ;
-tuple_payload   = [ tuple_slot , { ',' , tuple_slot } ] ;
-tuple_slot      = [ identifier , ':' ] , type_expr ;
-path_endpoints  = '=' , expression , '..' , expression ;          (* Bereichsform *)
-type Interval is Zero | One   | Seg()  = Zero..One;
+(* Record-Typen in Typposition akzeptieren eine optionale nachgestellte Zeilenerweiterung
+   für Zeilenpolymorphie. Ein geschlossener Record lässt `| r` weg; ein erweiterbarer Record
+   erfasst zusätzliche Felder in der Zeilenvariable. *)
+record_type    = '{' , [ field_list ] , [ '|' , identifier ] , '}' ;
 
-// Typannotationsform — spiegelt die in `core/math/hott.vr` durchgängig
-// verwendete `Path<C>(a, b)`-Oberflächensyntax wider.
+variant_list   = [ '|' ] , variant , { '|' , variant } ;
+variant        = { attribute } , identifier , [ variant_data ] , [ path_endpoints ] ;
+variant_data   = '{' , field_list , '}' | '(' , tuple_payload , ')' ;
+tuple_payload  = [ tuple_slot , { ',' , tuple_slot } ] ;
+tuple_slot     = [ identifier , ':' ] , type_expr ;
+path_endpoints = '=' , expression , '..' , expression ;
+```
+
+Höhere induktive Typen (HITs) deklarieren Pfadkonstruktoren entweder mit Bereichsendpunkten
+(`= a..b`, wobei für höhere Zellen geklammerte Bereiche verschachtelt werden) oder mit
+Pfadtyp-Annotationen wie in `core/math/hott.vr`:
+
+```verum
+type Interval is Zero | One | Seg() = Zero..One;
+
 type S1 is
     | base
-    | loop: Path<S1>(base, base);
+    | loop_path() = base..base;
 
 type Susp<A> is
     | north
     | south
-    | merid(a: A): Path<Susp<A>>(north, south);
+    | merid(a: A) = north..south;
 
 type Pushout<A, B, C>(f: fn(C) -> A, g: fn(C) -> B) is
     | inl(a: A)
     | inr(b: B)
-    | push(c: C): Path<Pushout<A, B, C>(f, g)>(inl(f(c)), inr(g(c)));
+    | push(c: C): HottPath<Pushout<A, B, C>(f, g)>(inl(f(c)), inr(g(c)));
 ```
 
-Variantennamen leben in ihrem eigenen Namensraum (`Type.Variant`), sodass
-reservierte Schlüsselwörter wie `loop`, `merid`, `trunc_path` oder `push`
-gültige Konstruktorbezeichner sind.
+Variantennamen liegen in ihrem eigenen Namensraum (`Type.Variant`), sodass kontextabhängige
+Wörter und Konstruktornamen nicht mit lokalen Variablen kollidieren.
 
-#### Sigma-Typen (abhängige Paare) {#sigma-dependent-pair-types}
+#### Sigma-Typen (abhängige Paartypen) {#sigma-dependent-pair-types}
 
 ```ebnf
 sigma_bindings = sigma_binding , { ',' , sigma_binding } ;
@@ -565,10 +616,10 @@ protocol_extension = 'extends' , trait_path , { '+' , trait_path } ;
 #### Verfeinerungen {#refinements}
 
 ```ebnf
-type_refinement = inline_refinement | value_where_clause ;
-inline_refinement = '{' , refinement_predicates , '}' ;
+type_refinement       = inline_refinement | value_where_clause ;
+inline_refinement     = '{' , refinement_predicates , '}' ;
 refinement_predicates = refinement_predicate , { ',' , refinement_predicate } ;
-value_where_clause = 'where' , [ 'value' ] , refinement_expr ;
+value_where_clause    = 'where' , [ 'value' ] , refinement_expr ;
 ```
 
 ```verum
@@ -597,12 +648,8 @@ stage_level         = integer_lit ;
 throws_clause       = 'throws' , '(' , error_type_list , ')' ;
 error_type_list     = type_expr , { '|' , type_expr } ;
 
-(* Laufzeitfunktions-Verträge: eine SEQUENZ von Klauseln nach der
-   Signatur, unabhängig vom Rückgabetyp — die Stdlib verwendet einfaches
-   `requires`/`ensures` durchgängig bei gewöhnlichen `public fn`. Die zuvor
-   hier dokumentierte Form `ensures_clause = 'where' , …` ist die
-   ZUCKER-Variante, in der kanonischen Grammatik in `where_ensures_clause`
-   umbenannt; `@ghost` kann jeder Klausel vorangestellt werden (nur für Beweise, gelöscht). *)
+(* Verträge für Laufzeitfunktionen: eine Folge von Klauseln nach der Signatur,
+   unabhängig vom Rückgabetyp. `@ghost` markiert nur für Beweise bestimmte, ausradierte Klauseln. *)
 function_contract_clause =
       [ '@ghost' ] , requires_clause
     | [ '@ghost' ] , ensures_clause
@@ -620,29 +667,29 @@ copattern_arm       = '.' , identifier , '=>' , expression ;
 
 Die **Modifikator-Reihenfolge** ist fest und wird durch die Grammatik erzwungen: `pure → meta(N) → async → cofix → unsafe`.
 
-| Modifikator | Wirkung |
+| Modifikator | Semantik |
 |---|---|
-| `pure` | vom Compiler verifizierte Nebenwirkungsfreiheit |
-| `meta`, `meta(N)` | Ausführung zur Kompilierzeit; gestuft auf Ebene N |
-| `async` | gibt `Future<T>` zurück |
-| `cofix` | koinduktiver Fixpunkt; Rumpf muss `copattern_body` sein |
-| `unsafe` | umgeht Sicherheitsgarantien |
+| `pure` | Vom Compiler verifizierte reine Berechnungseigenschaft (keine E/A oder externe Mutation) |
+| `meta`, `meta(N)` | Ausführung zur Compilezeit; gestuft auf Ebene `N` |
+| `async` | Gibt `Future<T>` zurück |
+| `cofix` | Koinduktiver Fixpunkt; Rumpf muss ein `copattern_body` sein |
+| `unsafe` | Erlaubt unsichere Operationen, die manuelle Sicherheitsbeweise erfordern |
 
 #### Parameter {#parameters}
 
 ```ebnf
-param_list      = [ param , { ',' , param } , [ ',' ] ] ;
-param           = param_pattern | self_param ;
-param_pattern   = { attribute } , pattern , ':' , type_expr ;
-self_param      = { attribute } , [ ref_modifier ] , 'self' ;
-ref_modifier    = '&' , [ lifetime ] , [ ref_kind ] , [ 'mut' ] ;
-ref_kind        = 'checked' | 'unsafe' | epsilon ;
+param_list    = [ param , { ',' , param } , [ ',' ] ] ;
+param         = param_pattern | self_param ;
+param_pattern = { attribute } , pattern , ':' , type_expr ;
+self_param    = { attribute } , [ ref_modifier ] , 'self' ;
+ref_modifier  = '&' , [ lifetime ] , [ ref_kind ] , [ 'mut' ] ;
+ref_kind      = 'checked' | 'unsafe' | epsilon ;
 ```
 
-Eine sichere synchrone Funktion kann `@noescape` auf eine benannte verwaltete
-Referenz oder einen verwalteten Empfänger anwenden. Die Ausleihe endet an der
-Aufrufgrenze. Eine Protokollüberschreibung erbt die Anforderung für den
-entsprechenden Empfänger oder das entsprechende Argument.
+Eine sichere synchrone Funktion kann `@noescape` auf eine benannte verwaltete Referenz
+oder einen verwalteten Receiver anwenden. Die Ausleihe endet an der Aufrufgrenze.
+Eine Protokollüberschreibung erbt die Anforderung für den entsprechenden Receiver
+oder das entsprechende Argument.
 
 ### 2.6 Generics {#2-6-generics}
 
@@ -662,20 +709,21 @@ extended_generic_param =
 
 extended_type_param = identifier , [ hk_params ] , [ ':' , bounds ] , [ '=' , type ] ;
 hk_params           = '<' , hk_placeholder_list , '>' ;
-kind_expr            = 'Type' , [ '->' , kind_expr ]
-                     | '(' , kind_expr , ')' ;
+kind_expr           = 'Type' , [ '->' , kind_expr ]
+                    | '(' , kind_expr , ')' ;
 
-context_param        = 'using' , identifier ;                  (* Kontextpolymorphie *)
-universe_param       = 'universe' , identifier ;
-level_param          = identifier , ':' , 'Level' ;
-meta_param           = identifier , ':' , 'meta' , type_expr , [ refinement ] ;
+context_param       = 'using' , identifier ;                  (* Kontextpolymorphie *)
+universe_param      = 'universe' , identifier ;
+level_param         = identifier , ':' , 'Level' ;
+meta_param          = identifier , ':' , 'meta' , type_expr , [ refinement ] ;
 
-bounds         = bound , { '+' , bound } ;
-bound          = protocol_bound | associated_type_bound | negative_bound ;
-negative_bound = '!' , protocol_path ;
+bounds              = bound , { '+' , bound } ;
+bound               = protocol_bound | function_type | rank2_function_type
+                    | associated_type_bound | negative_bound ;
+negative_bound      = '!' , protocol_path ;
 ```
 
-#### Funktionen auf Typebene {#type-level-features}
+#### Sprachmittel auf Typebene {#type-level-features}
 
 ```ebnf
 type_function_def      = 'type' , identifier , '<' , type_function_params , '>' , '=' , type_expr , ';' ;
@@ -685,7 +733,6 @@ constrained_type_alias = 'type' , identifier , '<' , constrained_params , '>'
 existential_type       = 'some' , identifier , ':' , existential_bounds ;
 existential_bounds     = existential_bound , { '+' , existential_bound } ;
 
-(* 2.4.7: Literale auf Typebene und Meta-Arithmetik in Typ-Position *)
 type_level_literal     = integer_lit | bool_lit | char_lit ;
 extended_type_arg      = type_expr | expression | type_level_literal | meta_type_expr ;
 ```
@@ -693,13 +740,14 @@ extended_type_arg      = type_expr | expression | type_level_literal | meta_type
 ### 2.7 Typen {#2-7-types}
 
 ```ebnf
-type_expr  = simple_type , [ type_refinement ] ;
+type_expr       = simple_type , [ type_refinement ] ;
 
 simple_type     = primitive_type
                 | never_type
                 | unknown_type
                 | path_type_expr
                 | path_type
+                | grouped_type
                 | tuple_type
                 | record_type
                 | array_type
@@ -718,31 +766,68 @@ simple_type     = primitive_type
                 | dynamic_type
                 | static_protocol_type
                 | capability_type ;
-never_type     = '!' ;
-unknown_type   = 'unknown' ;
+
+primitive_type  = 'Int' | 'Float' | 'Bool' | 'Char' | 'Text' | '()' | 'Interval' | 'Prop' ;
+never_type      = '!' ;
+unknown_type    = 'unknown' ;
+grouped_type    = '(' , type_expr , ')' ;
+array_type      = '[' , type_expr , ';' , ( '_' | expression ) , ']' ;
+slice_type      = '[' , type_expr , ']' ;
 ```
 
-#### Referenzen (drei Stufen) {#references-three-tiers}
+#### Referenzen (drei Stufen), Rohzeiger und Lebensdauern {#references-three-tiers-raw-pointers-and-lifetimes}
 
 ```ebnf
 managed_reference_type = '&' , [ lifetime ] , [ 'mut' ] , type_expr ;
+checked_reference_type = '&' , 'checked' , [ 'mut' ] , type_expr ;
+unsafe_reference_type  = '&' , 'unsafe' , [ 'mut' ] , type_expr ;
+pointer_type           = '*' , ( 'const' | 'mut' | 'volatile' , [ 'mut' ] ) , type_expr ;
+lifetime               = "'" , ( letter | '_' ) , { letter | dec_digit | '_' } ;
 ```
+
+- `&T` / `&mut T` — Verwaltete CBGR-Referenz der Stufe 0 (`ThinRef` 16 Bytes oder `FatRef` 32 Bytes).
+- `&checked T` / `&checked mut T` — Durch Escape-Analyse verifizierte Referenz der Stufe 1 (0 ns Laufzeitprüfung).
+- `&unsafe T` / `&unsafe mut T` — Ungeprüfte Referenz der Stufe 2 (0 ns, manueller Sicherheitsbeweis).
+- `*const T`, `*mut T`, `*volatile T`, `*volatile mut T` — Roh- und MMIO-Zeiger für FFI und Bare-Metal-Systemcode.
+- `lifetime` (`'a`, `'static`) — aus Kompatibilitäts- und Diagnosegründen lexikalisch erfasst und geparst, anschließend **von CBGR verworfen**; Lebensdauer-Annotationen erlegen der Typprüfung keine Einschränkung auf, da Speichersicherheit durch CBGR-Generationen durchgesetzt wird.
 
 #### Funktionstypen {#function-types}
 
 ```ebnf
-function_type       = [ 'async' ] , 'fn' , '(' , type_list , ')' ,
+function_type       = [ 'async' | 'pure' ] , 'fn' , '(' , callable_input_list , ')' ,
                       [ '->' , type_expr ] , [ context_clause ] ;
 
-(* Rang-2: Funktionstyp quantifiziert seine eigenen Typparameter *)
-rank2_function_type = [ 'async' ] , 'fn' , generics , '(' , type_list , ')' ,
+(* Rang 2: Der Funktionstyp quantifiziert seine eigenen Typparameter *)
+rank2_function_type = [ 'async' | 'pure' ] , 'fn' , generics , '(' , callable_input_list , ')' ,
                       [ '->' , type_expr ] , [ context_clause ] , [ generic_where_clause ] ;
+
+callable_input_list = [ callable_input , { ',' , callable_input } ] ;
+callable_input      = identifier , ':' , type_expr , [ 'where' , expression ]
+                    | type_expr ;
 ```
+
+Ein benannter Parameter in `callable_input` gilt im Sichtbarkeitsbereich nachfolgender
+Parametertypen und des Rückgabetyps und unterstützt damit abhängige Funktionssignaturen.
+
+#### Statische und dynamische Protokolltypen {#static-and-dynamic-protocol-types}
+
+```ebnf
+dynamic_type             = 'dyn' , protocol_bounds , [ associated_type_bindings ] ;
+static_protocol_type     = ( 'implement' | 'impl' ) , protocol_bounds ,
+                           [ associated_type_bindings ] ;
+protocol_bounds          = protocol_bound , { '+' , protocol_bound } ;
+associated_type_bindings = '<' , type_binding , { ',' , type_binding } , [ ',' ] , '>' ;
+type_binding             = identifier , '=' , type_expr ;
+```
+
+`implement P` ist der kanonische statische Protokolltyp (zur Compilezeit monomorphisiert,
+passend zu `implement P for T` auf Elementebene); `impl P` wird in derselben Position als
+kontextabhängiger Bezeichner akzeptiert. `dyn P` wählt dynamisches Dispatch.
 
 #### Abhängige Funktionstypen (Π) {#dependent-function-types-π}
 
-Es gibt keine `Pi`-Produktion, weil es keine `Pi`-Oberflächensyntax gibt.
-`Π` ist der Name des Kernels für den abhängigen Funktionstyp; ein Programm
+Es gibt keine `Pi`-Produktion, da es keine `Pi`-Oberflächensyntax gibt.
+`Π` ist der Kernel-Name für den abhängigen Funktionstyp; ein Programm
 schreibt die abhängige Funktion selbst und lässt sie elaborieren:
 
 ```verum
@@ -754,22 +839,20 @@ fn push<T>(v: List<T, n>, x: T) -> List<T, n + 1>
 { ... }
 ```
 
-Beide Formen elaborieren zum selben `Ty::Pi`-Knoten. `type X is Pi (n: Int) . T;`
-ist ein Parse-Fehler — der Parser hält am `.` an. Siehe
+Beide Formen elaborieren zu demselben `Ty::Pi`-Knoten. `type X is Pi (n: Int) . T;`
+ist ein Parse-Fehler — der Parser stoppt beim `.`. Siehe
 [Abhängige Typen](../language/dependent-types.md#the-two-surface-forms-of-π).
 
 #### Universenhierarchie {#universe-hierarchy}
 
 ```ebnf
-universe_type   = 'Type' , [ '(' , universe_level_expr , ')' ] ;
-
+universe_type       = 'Type' , [ '(' , universe_level_expr , ')' ] ;
 universe_level_expr = integer_lit | identifier
                     | 'max' , '(' , universe_level_expr , ',' , universe_level_expr , ')' ;
-
 ```
 
-- `Type(0) : Type(1) : Type(2) : ...` ist die prädikative Hierarchie.
-- `Prop : Type(1)` klassifiziert Aussagen; Universenprüfung allein begründet noch keine Beweis-Löschung (Proof Erasure).
+- `Type(0) : Type(1) : Type(2) : ...` bildet die prädikative Hierarchie.
+- `Prop : Type(1)` klassifiziert Aussagen; die Universenprüfung allein begründet keine Beweis-Ausradierung (Proof Erasure).
 - `max(u, v)` behält beide Ebenen-Operanden bei. `imax` wird nicht unterstützt.
 - Ebenenpolymorphie verwendet `universe u` oder `u: Level` in Generics.
 
@@ -777,22 +860,19 @@ Siehe [language/universes.md](../language/universes.md).
 
 #### Tensortypen (Form-typisierte Arrays) {#tensor-types-shape-typed-arrays}
 
-```ebnf
-(* shape_params: kommagetrennte Dimensionen zur Kompilierzeit; jede ist ein
-   Ganzzahlliteral, ein gebundener Bezeichner vom Kind Nat oder ein Meta-Arithmetik-
-   Ausdruck. Äquivalente generische Form: Tensor<T, [d1, d2, ...]>. *)
-```
-
-Zwei äquivalente Formen:
+In Typposition verwenden Tensoren die kanonische generische Typsyntax
+`Tensor<Element, [Shape]>`, wobei jede Formdimension ein Ganzzahlliteral,
+ein gebundener Dimensionsbezeichner oder ein Meta-Arithmetik-Ausdruck ist. Tensor-*Werte*
+können mit dem Literalausdruck `tensor<shape> Element { ... }` konstruiert werden
+(`tensor_literal_expr`, §2.11):
 
 ```verum
-let a: Tensor<Float32, [3, 224, 224]> = ...;
-let b: tensor<3, 224, 224> Float32     = ...;
+let weights: Tensor<Float, [N, M]> = ...;
+let image: Tensor<Float32, [3, 224, 224]> = ...;
+let vec3: Tensor<Float, [3]> = tensor<3> Float { 1.0, 2.0, 3.0 };
 ```
 
-Die zugrundeliegende Repräsentation ist ein einzelnes `Type::Tensor { element, shape,
-strides }`. Die Formvalidierung für Reshape / Matmul / Broadcast wird
-von `tensor_shape_checker` durchgeführt. Siehe [language/tensor-types.md](../language/tensor-types.md).
+Siehe [language/tensor-types.md](../language/tensor-types.md).
 
 #### Linearität bei Typdefinitionen {#linearity-on-type-definitions}
 
@@ -800,17 +880,17 @@ von `tensor_shape_checker` durchgeführt. Siehe [language/tensor-types.md](../la
 linearity_qualifier = 'linear' | 'affine' ;
 ```
 
-Hängt an `type_def` (siehe §2.4). `linear T` muss genau einmal konsumiert
-werden; `affine T` höchstens einmal. Unqualifizierte Typen sind
-uneingeschränkt. Die Ansteckungsregel propagiert Linearität nach oben durch
-Felder/Varianten; siehe [language/linearity.md](../language/linearity.md).
+Wird an `type_def` angehängt (siehe §2.4). `linear T` muss genau einmal
+konsumiert werden; `affine T` höchstens einmal. Unqualifizierte Typen sind
+uneingeschränkt. Die Ansteckungsregel propagiert Linearität über Felder
+und Varianten nach oben; siehe [language/linearity.md](../language/linearity.md).
 
 #### Kubisch / abhängig {#cubical-dependent}
 
 ```ebnf
-path_type_expr  = 'Path' , type_args , '(' , expression , ',' , expression , ')' ;
+path_type_expr     = 'Path' , type_args , '(' , expression , ',' , expression , ')' ;
 dependent_app_type = path , [ type_args ] , '(' , expression_list , ')' ;
-                     (* verallgemeinert Path<A>(a,b) auf beliebige abhängige
+                     (* verallgemeinert Path<A>(a, b) auf beliebige abhängige
                         Typkonstruktoren, die durch Laufzeitwerte indiziert sind:
                         Glue<A>(phi, T, e), IsContrMap<A, B>(f),
                         Fiber<A, B>(f, b), C.cells(0) *)
@@ -822,13 +902,14 @@ higher_kinded_type = path , '<' , '_' , '>' ;
 #### Capability-eingeschränkte Typen {#capability-restricted-types}
 
 ```ebnf
-capability_type = path_type , 'with' , capability_list ;
-capability_list = '[' , capability_item , { ',' , capability_item } , ']' ;
-capability_item = capability_name | capability_or_expr ;
-capability_name = 'Read' | 'Write' | 'ReadWrite' | 'Admin' | 'Transaction'
-                | 'Network' | 'FileSystem' | 'Query' | 'Execute'
-                | 'Logging' | 'Metrics' | 'Config' | 'Cache' | 'Auth'
-                | identifier ;
+capability_type    = path_type , 'with' , capability_list ;
+capability_list    = '[' , capability_item , { ',' , capability_item } , ']' ;
+capability_item    = capability_name | capability_or_expr ;
+capability_name    = 'Read' | 'Write' | 'ReadWrite' | 'Admin' | 'Transaction'
+                   | 'Network' | 'FileSystem' | 'Query' | 'Execute'
+                   | 'Logging' | 'Metrics' | 'Config' | 'Cache' | 'Auth'
+                   | identifier ;
+capability_or_expr = capability_name , '|' , capability_name , { '|' , capability_name } ;
 ```
 
 ```verum
@@ -837,46 +918,45 @@ fn analyse(db: Database with [Read]) -> Stats { ... }
 ```
 
 Subtyping-Regel: `T with [A, B, C] <: T with [A, B]`, wenn die Capabilities
-eine Obermenge bilden.
+eine Obermenge sind.
 
 ### 2.8 Protokolle und Implementierungen {#2-8-protocols-and-implementations}
 
 ```ebnf
-protocol_item   = protocol_function
-                | protocol_type
-                | protocol_const
-                | axiom_decl ;
+protocol_item     = protocol_function
+                  | protocol_type
+                  | protocol_const
+                  | axiom_decl ;
 
 protocol_function = visibility , function_modifiers , 'fn' , identifier , [ generics ]
                   , '(' , param_list , ')' , [ '->' , return_type_with_refinement ]
                   , [ context_clause ] , [ where_clause ] , [ default_impl ] ;
 
-protocol_type     = 'type' , identifier , [ type_params ] , [ ':' , type_bounds ]
-                  , [ where_clause ] , [ default_type ] , ';' ;
+protocol_type      = 'type' , identifier , [ type_params ] , [ ':' , type_bounds ]
+                   , [ protocol_type_tail ] , ';' ;
+protocol_type_tail = where_clause , [ default_type ]
+                   | default_type , [ where_clause ] ;
 
 protocol_const    = 'const' , identifier , ':' , type_expr , ';' ;
 
-(* Implementierungsblock — unterstützt Spezialisierung & Standardelemente *)
+(* Implementierungsblock — unterstützt Spezialisierung, Standardelemente und Axiom-Beweise *)
 impl_block        = [ attribute ] , [ 'unsafe' ] , 'implement' , [ generics ] , impl_type
                   , [ where_clause ] , '{' , { impl_item } , '}' ;
 
 impl_type         = type_expr , 'for' , type_expr     (* implement P for T *)
-                  | type_expr ;                       (* implement T (inhärente Implementierung) *)
+                  | type_expr ;                       (* implement T (inhärente Impl) *)
 
-impl_item       = visibility , [ 'default' ] , ( function_def
-                                               | type_alias
-                                               | const_def
-                                               | proof_clause ) ;
+impl_item         = visibility , [ 'default' ] , ( function_def
+                                                 | type_alias
+                                                 | const_def
+                                                 | proof_clause ) ;
 
-(* Assoziierte Typbindung innerhalb von `implement`- / `protocol`-Blöcken.  *)
-(* Unterscheidet sich von Top-Level-`type_def` (§2.4) — nur die assoziierte  *)
-(* Typbindung verwendet `=`. Top-Level-Typdefinitionen verwenden IMMER `is`. *)
-(*                                                                            *)
-(* Beispiel:                                                                  *)
-(*   implement Iterator for Range {                                           *)
-(*       type Item = Int;            (* diese Produktion *)                   *)
-(*       fn next(&mut self) -> ... { ... }                                    *)
-(*   }                                                                        *)
+(* Löst ein benanntes Axiom ein, das im implementierten Protokoll deklariert wurde *)
+proof_clause      = 'proof' , identifier , 'by' , tactic_expr , ';' ;
+
+(* Bindung assoziierter Typen innerhalb von `implement`- / `protocol`-Blöcken.
+   Top-Level-Typdefinitionen verwenden immer `is`; nur Bindungen assoziierter
+   Typen verwenden `=`. *)
 type_alias        = 'type' , identifier , [ type_params ] , [ ':' , type_bounds ]
                   , '=' , type_expr , ';' ;
 ```
@@ -895,7 +975,7 @@ context_function = visibility , [ 'async' ] , [ 'unsafe' ] , 'fn' , identifier ,
                  , [ context_clause ] , ';' ;
 ```
 
-#### Duale Kontextprotokolle {#dual-kind-context-protocols}
+#### Dual-Kind-Kontextprotokolle {#dual-kind-context-protocols}
 
 ```ebnf
 (* Primäre Form *)
@@ -908,9 +988,8 @@ context_type_protocol_def = visibility , 'context' , 'type' , identifier
                           , 'is' , 'protocol' , protocol_body , ';' ;
 ```
 
-Ein Kontextprotokoll kann **sowohl** als Typbeschränkung (`T: Logger`,
-0 ns) **als auch** als injizierbarer Kontext (`using [Logger]`, 5–30 ns)
-verwendet werden.
+Ein Kontextprotokoll kann **sowohl** als Typschranke (`T: Logger`, 0 ns) als auch als
+injizierbarer Kontext (`using [Logger]`, 5–30 ns) verwendet werden.
 
 #### Kontextklauseln (das `using [...]`-System — 5 Formen) {#context-clauses-the-using-system-5-forms}
 
@@ -955,17 +1034,28 @@ fn handler(req: Request) -> Response
 { ... }
 ```
 
-#### Kontextgruppen & provide {#context-groups-provide}
+#### Kontextgruppen & `provide` {#context-groups-provide}
 
 ```ebnf
 context_group_def = 'using' , identifier , '=' , context_list_def , ';' ;
 
-provide_stmt    = 'provide' , ( provide_layer | provide_single | provide_multi ) ;
+provide_stmt      = 'provide' , ( provide_layer | provide_single | provide_multi ) ;
+provide_layer     = provide_context , ';' ;
+provide_single    = provide_binding , ( ';' | [ 'in' ] , block_expr ) ;
+provide_multi     = provide_binding , ',' , provide_binding ,
+                    { ',' , provide_binding } , block_expr ;
+provide_binding   = provide_context , [ ':' , type_expr ] ,
+                    [ 'as' , identifier ] , '=' , expression ;
+provide_context   = identifier , { '.' , identifier } , [ type_args ] ;
 ```
 
 ```verum
 using Pure = [!IO, !State<_>, !Random];
-provide Database = db in { fetch_user(id) };
+
+provide AppLayer;                                   // Layer-Expansion
+provide Database = db;                              // anweisungsbezogene Bindung
+provide Database = db in { fetch_user(id) };        // expliziter Blockbereich
+provide Db = prod_db, Logger = stderr_log { run() } // Multi-Provide-Block
 ```
 
 ### 2.10 FFI {#2-10-ffi}
@@ -986,14 +1076,14 @@ ffi_function_decl = '@extern' , '(' , string_lit , [ ',' , calling_convention_at
                     'fn' , identifier , [ generics ] , '(' , ffi_param_list , ')' ,
                     [ '->' , type_expr ] , ';' ;
 
-(* Eine FREMDE Deklaration darf auf `...` enden, was den C-Prototyp
-   widerspiegelt, den sie beschreibt — `int open(const char *path, int oflag, ...)`.
-   Nur eine fremde Deklaration: ein Verum-Funktionsrumpf hat keine Möglichkeit,
-   das Ende zu lesen, und ein Aufruf, der eines übergibt, wird abgelehnt. *)
+(* Eine Fremddeklaration kann auf `...` enden, entsprechend variadischen C-Prototypen
+   wie `int open(const char *path, int oflag, ...)`. *)
 ffi_param_list    = [ param , { ',' , param } , [ ',' , '...' ] , [ ',' ] ]
                   | '...' ;
 
 extern_block      = 'extern' , [ string_lit ] , '{' , { extern_fn_decl } , '}' ;
+extern_fn_decl    = [ visibility ] , 'fn' , identifier , [ generics ] ,
+                    '(' , ffi_param_list , ')' , [ '->' , type_expr ] , ';' ;
 
 (* Grenzverträge *)
 ffi_memory_effects = 'memory_effects' , '=' , memory_effect_spec , ';' ;
@@ -1019,17 +1109,18 @@ ownership_mode     = 'transfer_to' , '=' , string_lit
 ```
 
 Jede FFI-Grenze trägt einen **typisierten Vertrag** — Vorbedingungen,
-Nachbedingungen, Speichereffekt-Annotationen, Thread-Sicherheit, Fehlerprotokoll,
-Eigentumsübertragung. Siehe [FFI](/de/docs/language/ffi).
+Nachbedingungen, Speichereffekt-Annotationen, Thread-Sicherheit, Fehlerprotokoll
+und Eigentumsübertragung. Siehe [FFI](/de/docs/language/ffi).
 
 ### 2.11 Ausdrücke {#2-11-expressions}
 
-Die Präzedenzleiter, von oben nach unten (lockerste → engste Bindung):
+Die Präzedenzleiter, von oben nach unten (lockerste → stärkste Bindung):
 
 ```ebnf
 expression          = pipeline_expr ;
 
 pipeline_expr       = assignment_expr , { '|>' , ( pipe_method_call | assignment_expr ) } ;
+pipe_method_call    = '.' , identifier , [ type_args ] , '(' , [ arg_list ] , ')' ;
 assignment_expr     = destructuring_assign | simple_assign ;
 
 simple_assign       = implication_expr , [ assign_op , assignment_expr ] ;
@@ -1062,20 +1153,22 @@ unary_op            = '!' | '-' | '~'
 postfix_expr        = primary_expr , { postfix_op } ;
 postfix_op          = '.' , identifier , [ type_args ] , [ call_args ]
                     | '?.' , identifier , [ type_args ] , [ call_args ]
-                    | '.' , integer_lit          (* Tupelindex *)
+                    | '.' , integer_lit          (* Tupel-Index *)
                     | '.' , 'await'
                     | '[' , expression , ']'
                     | [ type_args ] , call_args
                     | '?' ;                      (* Fehlerweitergabe *)
 
-(* `as` ist NICHT postfix: ein Präfixoperator bindet enger als es, sodass *)
-(* `-a as Int` gleich `(-a) as Int` ist. Siehe cast_expr in §2.10.         *)
+(* `as` ist NICHT postfix: ein Präfixoperator bindet stärker als `as`, sodass
+   `-a as Int` als `(-a) as Int` geparst wird. *)
 ```
 
+`x |> .method(args)` (`pipe_method_call`) wird zu `x.method(args)` entsuckert.
+
 :::warning{title="Keine verketteten Vergleiche"}
-`a < b < c` wird als `(a < b) < c` (linksassoziativ) geparst — ein Typfehler.
-Verwenden Sie `a < b && b < c`. Die Grammatik lehnt Python-artige Ketten
-zugunsten der Vorhersagbarkeit bewusst ab.
+`a < b < c` wird als `(a < b) < c` geparst (linksassoziativ) — ein Typfehler.
+Verwenden Sie `a < b && b < c`. Die Grammatik lehnt Verkettungen im Python-Stil
+aus Gründen der Vorhersagbarkeit bewusst ab.
 :::
 
 #### Destrukturierende Zuweisung {#destructuring-assignment}
@@ -1088,7 +1181,7 @@ destructuring_target = '(' , expression_list , ')'                   (* (a, b) =
                      | '(' , destructuring_target , ')' ;
 ```
 
-#### Primärausdrücke {#primary-expressions}
+#### Primäre Ausdrücke {#primary-expressions}
 
 ```ebnf
 primary_expr    = literal_expr
@@ -1131,11 +1224,12 @@ primary_expr    = literal_expr
                 | inject_expr
                 | typeof_expr ;
 
-inject_expr     = 'inject' , path ;
+inject_expr         = 'inject' , path ;
+tensor_literal_expr = 'tensor' , '<' , shape_params , '>' , type_expr , '{' , tensor_elements , '}' ;
 ```
 
-`using [Log]` macht `Log.note(..)` dem Namen nach aufrufbar; `inject Log`
-benennt die INSTANZ, zum Weitergeben oder Speichern.
+`using [Log]` macht `Log.note(...)` über den Namen aufrufbar; `inject Log`
+benennt die bereitgestellte Kontextinstanz als Wert, zum Weitergeben oder Speichern.
 
 #### Kontrollfluss {#control-flow}
 
@@ -1143,7 +1237,7 @@ benennt die INSTANZ, zum Weitergeben oder Speichern.
 if_expr        = 'if' , if_condition , block_expr
                , [ 'else' , ( if_expr | block_expr ) ] ;
 
-(* if-let-Ketten (RFC-2497-Semantik) *)
+(* if-let-Ketten *)
 if_condition   = let_condition , { '&&' , let_condition } ;
 let_condition  = 'let' , pattern , '=' , expression | expression ;
 
@@ -1163,11 +1257,11 @@ loop_annotation = 'invariant' , expression | 'decreases' , expression ;
 #### Closures {#closures}
 
 ```ebnf
-closure_expr   = [ 'async' ] , closure_params , [ '->' , type_expr ] , expression ;
+closure_expr   = [ 'async' ] , [ 'move' ] , closure_params , [ '->' , type_expr ] , expression ;
 closure_params = '|' , [ param_list_lambda ] , '|' ;
 ```
 
-#### Async / Strukturierte Nebenläufigkeit {#async-structured-concurrency}
+#### Asynchronität / strukturierte Nebenläufigkeit {#async-structured-concurrency}
 
 ```ebnf
 async_expr      = 'async' , block_expr ;
@@ -1208,7 +1302,7 @@ map_comprehension  = '{' , expression , ':' , expression , 'for' , pattern , 'in
                    , { comprehension_clause } , '}' ;
 set_comprehension  = 'set' , '{' , expression , 'for' , pattern , 'in' , expression
                    , { comprehension_clause } , '}' ;
-generator_expr     = 'gen'  , '{' , expression , 'for' , pattern , 'in' , expression
+generator_expr     = 'gen' , '{' , expression , 'for' , pattern , 'in' , expression
                    , { comprehension_clause } , '}' ;
 
 comprehension_clause = 'for' , pattern , 'in' , expression
@@ -1219,39 +1313,42 @@ stream_literal_expr  = 'stream' , '[' , stream_literal_body , ']' ;
 stream_literal_body  = stream_range_body | stream_elements_body ;
 ```
 
-#### Quote / Gestufte Metaprogrammierung {#quote-staged-metaprogramming}
+#### Quote / gestufte Metaprogrammierung {#quote-staged-metaprogramming}
 
 ```ebnf
-quote_expr      = 'quote' , [ quote_stage ] , '{' , token_tree , '}' ;
+quote_expr          = 'quote' , [ quote_stage ] , '{' , token_tree , '}' ;
 quote_interpolation = splice_operator , ( identifier | '{' , expression , '}' ) ;
-splice_operator     = '$' , { '$' } ;       (* ein $ pro verlassener Stufe *)
+splice_operator     = '$' , { '$' } ;       (* ein $ pro übersprungener Stufenebene *)
 quote_repetition    = splice_operator , '[' , 'for' , pattern , 'in' , expression , '{' , token_tree , '}' , ']' ;
 quote_stage_escape  = '$' , '(' , 'stage' , stage_level , ')' , '{' , expression , '}' ;
 quote_lift          = 'lift' , '(' , expression , ')' ;
 ```
 
-`$var` fügt in das unmittelbar umschließende `quote` ein (Stufe N−1);
-`$$var` in das übergeordnete (N−2); `$$$var` in N−3; und so weiter.
+`$var` spleißt in das unmittelbar umschließende Quote ein (Stufe `N - 1`);
+`$$var` in das übergeordnete (`N - 2`); `$$$var` in `N - 3`; und so weiter.
 
 #### Quantoren (Spezifikationen & Beweise) {#quantifiers-specifications-proofs}
 
 ```ebnf
-forall_expr = 'forall' , quantifier_binding , { ',' , quantifier_binding } , '.' , expression ;
-exists_expr = 'exists' , quantifier_binding , { ',' , quantifier_binding } , '.' , expression ;
+forall_expr         = 'forall' , quantifier_bindings , '.' , expression ;
+exists_expr         = 'exists' , quantifier_bindings , '.' , expression ;
+quantifier_bindings = quantifier_binding , { ',' , quantifier_binding }
+                    | '(' , quantifier_binding , { ',' , quantifier_binding } , ')' ;
 
-quantifier_binding =
+quantifier_binding  =
     pattern , [ ':' , type_expr ] , [ 'in' , expression ] , [ 'where' , expression ] ;
 ```
 
-Drei Formen werden unterstützt: typbasiert, sammlungsbasiert, kombiniert.
+Drei Formen werden unterstützt: typbasiert (`x: Int`), sammlungsbasiert (`x in items`)
+und kombiniert (`x: Int in 0..100 where x > 0`).
 
 #### `typeof` und Mustertest {#typeof-and-pattern-test}
 
 ```ebnf
 typeof_expr     = 'typeof' , '(' , expression , ')' ;        (* Laufzeit-Typinformation *)
 
-(* `is` ist eine Alternative von comparison_expr (§2.10): es bindet wie *)
-(* `==` und `<`, und nimmt ein MUSTER auf seiner rechten Seite.           *)
+(* `is` ist eine Alternative von comparison_expr (§2.11): Es bindet mit
+   Vergleichspräzedenz und nimmt rechts ein Muster entgegen. *)
 comparison_expr = bitor_expr ,
                   { ( comparison_op , bitor_expr )
                   | ( 'is' , [ 'not' ] , pattern ) } ;
@@ -1280,6 +1377,8 @@ simple_pattern  = literal_pattern
                 | reference_pattern
                 | range_pattern ;
 
+literal_pattern    = [ '-' ] , ( integer_lit | float_lit )
+                   | string_lit | char_lit | byte_lit | bool_lit ;
 type_test_pattern  = identifier , 'is' , type_expr ;
 identifier_pattern = [ 'ref' ] , [ 'mut' ] , identifier , [ '@' , pattern ] ;
 wildcard_pattern   = '_' ;
@@ -1292,15 +1391,16 @@ record_pattern     = path , '{' , field_patterns , '}' ;
 variant_pattern    = path , [ variant_pattern_data ] ;
 variant_pattern_data = '(' , pattern_list , ')' | '{' , field_patterns , '}' ;
 reference_pattern  = '&' , [ 'mut' ] , pattern ;
-range_pattern   = range_bound , range_op , [ range_bound ]
-                | range_op , range_bound ;
+range_pattern      = range_bound , range_op , [ range_bound ]
+                   | range_op , range_bound ;
+range_bound        = [ '-' ] , integer_lit | char_lit | byte_lit ;
 ```
 
 #### Aktive Muster (F#-Stil) {#active-patterns-f-style}
 
 ```ebnf
 active_pattern        = identifier , active_pattern_tail ;
-active_pattern_tail   = '(' , ')'                                   (* total, ohne Parameter *)
+active_pattern_tail   = '(' , ')'                                      (* total, ohne Parameter *)
                       | '(' , ')' , '(' , pattern_list_nonempty , ')'  (* partiell, ohne Parameter *)
                       | '(' , expression_list , ')' , '(' , [ pattern_list ] , ')' ; (* mit Parametern *)
 
@@ -1328,7 +1428,7 @@ defer_body      = expression , ';' | block_expr ;
 expression_stmt = expression , ';' ;
 ```
 
-### 2.14 Konstanten und statische Elemente {#2-14-constants-and-statics}
+### 2.14 Konstanten und statische Variablen {#2-14-constants-and-statics}
 
 ```ebnf
 const_def       = visibility , ( 'const' | 'let' ) , identifier , [ generics ]
@@ -1349,13 +1449,13 @@ meta_fragment   = 'expr' | 'stmt' | 'type' | 'pattern' | 'ident'
 meta_rules      = meta_rule , { '|' , meta_rule } ;
 meta_rule       = pattern , '=>' , expression ;
 
-(* Makroaufruf — nur @-Präfix *)
+(* Makroaufruf — nur mit @-Präfix *)
 meta_call       = '@' , path , meta_call_args ;
 meta_call_args  = '(' , [ argument_list ] , ')'
                 | '[' , token_tree , ']'
                 | '{' , token_tree , '}' ;
 
-(* Eingebaute Kompilierzeit-Funktionen *)
+(* Eingebaute Compilezeit-Funktionen *)
 meta_function      = '@' , meta_function_name , [ '(' , [ argument_list ] , ')' ] ;
 meta_function_name = 'const' | 'error' | 'warning' | 'stringify' | 'concat' | 'cfg'
                    | 'file' | 'line' | 'column' | 'module' | 'function'
@@ -1364,13 +1464,16 @@ meta_function_name = 'const' | 'error' | 'warning' | 'stringify' | 'concat' | 'c
                    | 'is_struct' | 'is_enum' | 'is_tuple' | 'implements' ;
 ```
 
-Parsing-Priorität für das `@`-Präfix (vom Parser aufgelöst):
-1. `@name item …` → **attribute_item**
-2. `@name(args)` / `@name[…]` / `@name{…}` → **meta_call**
-3. `@builtin` (wobei `builtin ∈ {const, cfg, file, …}`) → **meta_function**
-4. bloßes `@name` → **at_literal**
+Parsing-Priorität für `@`-Präfixe (vom Parser aufgelöst):
+1. `@name item …` → `attribute_item`
+2. `@builtin` (wobei `builtin ∈ meta_function_name`) → `meta_function`
+3. `@name(args)` / `@name[…]` / `@name{…}` → `meta_call`
+4. bloßes `@name` → `at_literal`
 
-### 2.16 Typeigenschaften (Introspektion zur Kompilierzeit) {#2-16-type-properties-compile-time-introspection}
+Siehe [Meta-Funktionen](/de/docs/reference/meta-functions) für das vollständige
+Register der Compilezeit-Funktionen `@name(...)`.
+
+### 2.16 Typeigenschaften (Compilezeit-Introspektion) {#2-16-type-properties-compile-time-introspection}
 
 ```ebnf
 type_property_expr = type_expr , '.' , type_property_name ;
@@ -1397,15 +1500,13 @@ builtin_async        = 'join' | 'try_join' | 'join_all' | 'select_any' | 'ready'
 builtin_name         = builtin_io | builtin_assertion | builtin_control_flow | builtin_async ;
 ```
 
-Dies sind **Funktionen**, keine Makros. `print(f"x = {x}")` — niemals `print!()`.
+Dies sind **Funktionen**, keine Makros. Schreiben Sie `print(f"x = {x}")` in gewöhnlicher
+Funktionsaufruf-Syntax ohne Makros mit `!`-Suffix.
+Siehe [Eingebaute Funktionen](/de/docs/reference/builtins).
 
-### 2.18 Formale Beweise und Verifikation (Abschnitt 2.19 in der EBNF) {#2-18-formal-proofs-and-verification-section-2-19-in-the-ebnf}
+### 2.18 Formale Beweise und Verifikation {#2-18-formal-proofs-and-verification}
 
 ```ebnf
-(* theorem / lemma teilen sich eine Oberfläche: die alte Produktion mit
-   fester Reihenfolge deckte nur einen Bruchteil dessen ab, was Parser
-   und Stdlib verwenden. Beachte [ generics ] — Form mit spitzen Klammern;
-   der alte Verweis auf [ generic_params ] ohne Klammern war ein Spezifikationsdefekt. *)
 theorem_decl = { attribute } , visibility , 'theorem' , theorem_tail ;
 lemma_decl   = { attribute } , visibility , 'lemma' , theorem_tail ;
 
@@ -1426,10 +1527,8 @@ theorem_contract_clause =
     | 'from' , identifier
     | attribute ;
 
-(* Der Beweis eines Theorems kommt in zwei Formen vor, und beide sind in
-   Verwendung — im Baum gezählt: 381 geschweift-geklammerte Rümpfe gegenüber
-   38 ohne. Beide geschweiften Klammern sind erforderlich; eine fehlende
-   schließende Klammer ist E029. *)
+(* Beweisenden können durch geschweifte Klammern begrenzt sein, bloßes `proof ...` oder ohne Rumpf `;`.
+   Bei einem geklammerten Beweisrumpf sind beide Klammern erforderlich (fehlendes `}` ergibt E029). *)
 theorem_proof_tail =
       braced_proof_body , [ ';' ]
     | proof_body , [ ';' ]
@@ -1438,27 +1537,26 @@ theorem_proof_tail =
 braced_proof_body =
     '{' , ( proof_body | { proof_step } | tactic_expr ) , '}' ;
 
-axiom_decl     = 'axiom'     , identifier , [ generics ] , '(' , [ param_list ] , ')'
+(* Axiome können auf Modulebene oder in Protokollrümpfen stehen, wo sie zu
+   Beweispflichten werden, die an jeder `implement`-Stelle über `proof_clause`
+   eingelöst werden (§2.8). *)
+axiom_decl     = 'axiom' , identifier , [ generics ] , '(' , [ param_list ] , ')'
                , [ '->' , type_expr ]
                , [ requires_clause ]
                , [ ensures_clause ]
                , [ where_clause ]
                , ';' ;
 
-(* Axiome dürfen auch in Protokollrümpfen erscheinen (T1-R) — sie werden
-   an jeder `implement`-Stelle zu Beweisverpflichtungen und realisieren so
-   die modelltheoretische Semantik von Protokollen: eine Implementierung IST
-   genau dann ein Modell der Theorie, wenn jedes Axiom für ihre konkreten
-   Operationen gilt. *)
 corollary_decl = 'corollary' , identifier , [ generics ] , '(' , [ param_list ] , ')'
                , [ '->' , type_expr ] , [ requires_clause ] , 'from' , identifier , proof_body ;
-tactic_decl    = 'tactic'    , identifier , [ generics ]
+
+tactic_decl    = 'tactic' , identifier , [ generics ]
                , '(' , [ tactic_param_list ] , ')'
                , [ where_clause ] , tactic_body ;
 
 tactic_param_list = tactic_param , { ',' , tactic_param } ;
 tactic_param      = identifier , ':' , tactic_param_type
-                    , [ '=' , expression ] ;
+                  , [ '=' , expression ] ;
 tactic_param_type = 'Expr' | 'Type' | 'Tactic' | 'Hypothesis' | 'Int'
                   | 'Prop' | type_expr ;
 
@@ -1485,19 +1583,32 @@ have_step           = 'have'   , identifier , ':' , expression , proof_justifica
 show_step           = 'show'   , expression , proof_justification ;
 obtain_step         = 'obtain' , pattern , 'from' , expression ;
 tactic_application  = tactic_expr , ';' ;
-proof_justification = 'by' , ( tactic_expr | identifier ) ;
 
-(* Taktik-Kombinatoren — siehe Verifikation → Taktik-DSL *)
-tactic_expr = tactic_name , [ type_args ] , [ '(' , [ argument_list ] , ')' ]
-            | tactic_expr , ';' , tactic_expr
-            | '(' , tactic_expr , ')'
-            | 'try' , '{' , tactic_expr , '}' , [ 'else' , '{' , tactic_expr , '}' ]
-            | 'repeat' , [ '(' , integer_lit , ')' ] , '{' , tactic_expr , '}'
-            (* `first` unterstützt SOWOHL die Blockform als auch die Lean-artige Listenform *)
-            | 'first' , '{' , tactic_expr , { ';' , tactic_expr } , '}'
-            | 'first' , '[' , tactic_expr , { ',' , tactic_expr } , ']'
-            | 'all_goals' , '{' , tactic_expr , '}'
-            | 'focus' , '(' , integer_lit , ')' , '{' , tactic_expr , '}' ;
+(* In einem strukturierten Schritt beendet ein ungruppiertes Semikolon die Rechtfertigung;
+   verwenden Sie Kommas oder eine geklammerte Taktiksequenz für Zwischenschritte. *)
+proof_justification = 'by' , tactic_expr , { ',' , tactic_expr } ;
+
+(* Taktikausdrücke und Kombinatoren — siehe Verifikation → Taktik-DSL *)
+tactic_expr =
+      rewrite_tactic
+    | intro_tactic
+    | ( 'cases' | 'induction' ) , identifier
+    | 'exact' , expression
+    | tactic_name , [ type_args ] , [ '(' , [ argument_list ] , ')' ]
+    | tactic_expr , ';' , tactic_expr
+    | '(' , tactic_expr , ')'
+    | '{' , { tactic_expr , [ ';' ] } , '}'
+    | 'try' , '{' , tactic_expr , '}' , [ 'else' , '{' , tactic_expr , '}' ]
+    | 'repeat' , [ '(' , integer_lit , ')' ] , '{' , tactic_expr , '}'
+    | 'first' , '{' , tactic_expr , { ';' , tactic_expr } , '}'
+    | 'first' , '[' , tactic_expr , { ',' , tactic_expr } , ']'
+    | 'all_goals' , '{' , tactic_expr , '}'
+    | 'focus' , '(' , integer_lit , ')' , '{' , tactic_expr , '}' ;
+
+rewrite_tactic = ( 'rewrite' | 'rw' ) , [ '<' ] , expression ,
+                 [ 'at' , identifier ] ;
+intro_tactic   = 'intro' , [ identifier | '(' , [ identifier ,
+                 { ',' , identifier } ] , ')' ] ;
 
 tactic_name = 'auto' | 'simp' | 'ring' | 'field' | 'omega' | 'blast' | 'smt'
             | 'trivial' | 'assumption' | 'contradiction' | 'induction' | 'cases'
@@ -1505,39 +1616,39 @@ tactic_name = 'auto' | 'simp' | 'ring' | 'field' | 'omega' | 'blast' | 'smt'
             | 'cubical' | 'category_simp' | 'category_law' | 'descent_check'
             | identifier ;
 
-(* Gleichungsketten / Berechnungsketten *)
-calc_chain =
-    'calc' , '{' , expression , calc_step , { calc_step } , '}' ;
-calc_step =
-    calc_relation , '{' , proof_justification , '}' , expression ;
+(* Berechnungsorientierte Beweisketten *)
+calc_chain    = 'calc' , '{' , expression , calc_step , { calc_step } , '}' ;
+calc_step     = calc_relation , '{' , proof_justification , '}' , expression ;
 calc_relation = '==' | '<' | '<=' | '>' | '>=' | '!=' ;
 ```
 
-| | |
-|---|---|
-| `theorem sum_first_n(n: Int { self >= 0 })` |  |
-| `-> sum(0..=n) == n * (n+1) / 2` |  |
-| `{` |  |
-| `proof by induction n {` |  |
-| `case 0 => qed` |  |
-| `case k + 1 => calc {` |  |
-| `sum(0..=k+1)` |  |
-| `== { by unfold sum }` |  |
-| `sum(0..=k) + (k+1)` |  |
-| `== { by ih }` |  |
-| `k*(k+1)/2 + (k+1)` |  |
-| `== { by ring }` |  |
-| `(k+1)*(k+2)/2` |  |
-| `}` |  |
-| `}` |  |
-| `}` |  |
+Beispiel-Theorem mit einer berechnungsorientierten Beweiskette:
+
+```verum
+theorem sum_first_n(n: Int { self >= 0 })
+    ensures sum(0..=n) == n * (n + 1) / 2
+{
+    proof by induction n {
+        case 0 => qed
+        case k + 1 => calc {
+            sum(0..=k + 1)
+            == { by unfold(sum) }
+            sum(0..=k) + (k + 1)
+            == { by ih }
+            k * (k + 1) / 2 + (k + 1)
+            == { by ring }
+            (k + 1) * (k + 2) / 2
+        }
+    }
+}
+```
 
 ---
 
-## Schicht 3 — Fehlerwiederherstellung {#layer-3-error-recovery}
+## Ebene 3 — Fehlerbehebung (Error Recovery) {#layer-3-error-recovery}
 
-Die Wiederherstellungsstrategien des Parsers sind in der Grammatik kodiert,
-sodass sich Werkzeuge über Implementierungen hinweg konsistent verhalten.
+Die Strategien des Parsers zur Fehlerbehebung sind in der Grammatik kodiert, sodass
+sich Werkzeuge über Implementierungen hinweg konsistent verhalten.
 
 ```ebnf
 error_recovery  = synchronize_on_semicolon
@@ -1557,9 +1668,9 @@ unclosed_delimiter_error = '(' , { token - ')' } , end_of_file
                          | '{' , { token - '}' } , end_of_file ;
 ```
 
-Wiederherstellungspunkte: `;`, `}`, `{`, `fn`, `type`, `implement`, `module`,
-`mount`. Der Parser überspringt Tokens, bis er einen solchen Punkt erreicht,
-und fährt fort, wobei pro Wiederherstellung eine Diagnose ausgegeben wird (keine Kaskaden).
+Wiederaufnahmepunkte: `;`, `}`, `{`, `fn`, `type`, `implement`, `module`,
+`mount`. Der Parser überspringt Token, bis er einen dieser Punkte erreicht, und setzt
+dort fort, wobei er pro Fehlerbehebung genau eine Diagnose ohne Fehlerkaskaden ausgibt.
 
 ---
 
@@ -1567,48 +1678,29 @@ und fährt fort, wobei pro Wiederherstellung eine Diagnose ausgegeben wird (kein
 
 | Wenn Sie mehr lesen möchten über… | Siehe |
 |---|---|
-| Zugänglicher Überblick über diese Produktionen | [Sprache → Syntax](/de/docs/language/syntax) |
+| Verständliche Einführung in diese Produktionen | [Sprache → Syntax](/de/docs/language/syntax) |
 | Oberfläche des Typsystems | [Sprache → Typen](/de/docs/language/types), [Verfeinerungstypen](/de/docs/language/refinement-types), [Abhängige Typen](/de/docs/language/dependent-types) |
 | Muster im Detail | [Sprache → Muster](/de/docs/language/patterns) |
 | Funktionen, Verträge | [Sprache → Funktionen](/de/docs/language/functions) |
 | Referenzen, CBGR | [Sprache → Referenzen](/de/docs/language/references), [CBGR](/de/docs/language/cbgr) |
 | Semantik des Kontextsystems | [Sprache → Kontextsystem](/de/docs/language/context-system) |
-| Async / Nursery / Select | [Sprache → Async](/de/docs/language/async-concurrency) |
+| Async / Nursery / Select | [Sprache → Asynchronität](/de/docs/language/async-concurrency) |
 | Makro- / Quote-System | [Sprache → Metaprogrammierung](/de/docs/language/meta/overview) |
 | FFI-Grenzverträge | [Sprache → FFI](/de/docs/language/ffi) |
 | Semantik der Beweis-DSL | [Verifikation → Beweise](/de/docs/verification/proofs) |
-| Operator-Präzedenztabelle | [Referenz → Operatoren](/de/docs/reference/operators) |
+| Operatorpräzedenz-Tabelle | [Referenz → Operatoren](/de/docs/reference/operators) |
 | Vollständiger Schlüsselwort-Index | [Referenz → Schlüsselwörter](/de/docs/reference/keywords) |
-| Attributsemantik | [Referenz → Attributregister](/de/docs/reference/attribute-registry) |
+| Attribut-Semantik | [Referenz → Attributregister](/de/docs/reference/attribute-registry) |
 
 ## Werkzeuge {#tooling}
 
+Prüfen Sie jede `.vr`-Quelldatei gegen den Live-Parser und Typprüfer mit
+`verum check`:
+
 ```bash
-verum grammar dump            # existiert nicht — siehe Hinweis unten
-verum grammar search <rule>   # existiert nicht — siehe Hinweis unten
-verum grammar validate FILE   # existiert nicht — siehe Hinweis unten
-verum disasm --show-tokens    # existiert nicht — siehe Hinweis unten
+verum check path/to/file.vr
 ```
 
-:::warning{title="Keiner dieser vier Befehle existiert"}
-Überprüfen Sie die Befehle mit:
-
-```
-$ verum grammar          # existiert nicht
-error: unrecognized subcommand 'grammar'
-$ verum disasm           # existiert nicht
-error: unrecognized subcommand 'disasm'
-verum --help    ->  keiner der beiden Namen erscheint
-```
-
-Um eine Datei heute gegen die Grammatik zu prüfen, verwenden Sie `verum check FILE` — sie
-wird geparst und typgeprüft, und ein Syntaxfehler wird mit der erwarteten Produktion
-gemeldet. Um die Grammatik zu lesen, lesen Sie `grammar/verum.ebnf`; sie ist die
-deklarierte Quelle der Wahrheit des Projekts und wird durch Messung mit dem Parser
-synchron gehalten.
-:::
-
-## Version {#version}
-
-Diese Seite gibt Grammatikversion **3.0** wieder — 2.423 Zeilen EBNF.
-Zukünftige Revisionen werden im Blog angekündigt und hier querverlinkt.
+Syntaxfehler melden die genaue Token-Spanne und das erwartete Grammatikkonstrukt.
+Um die vollständige maschinenlesbare Grammatikquelle direkt einzusehen, öffnen Sie
+`grammar/verum.ebnf` im Compiler-Repository.

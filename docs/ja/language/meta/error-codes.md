@@ -1,113 +1,145 @@
 ---
 sidebar_position: 9
-title: メタ診断
-description: "メタプログラミングサブシステムが発行する診断カテゴリ — 構造化エラー、リンター助言、および各メッセージの形式。"
+title: メタ診断コード
+description: "メタシステムのエラーコード（`M0xx`–`M6xx`）、式位置のメタ関数エラー（`E0410`、`E0441`–`E0446`）、属性警告（`W0400`–`W0403`）、ステージ警告（`W1000`–`W1002`）、およびメタリンタの助言の完全リファレンス。"
 locale: "ja"
 canonicalId: "language/meta/error-codes"
-canonicalSha256: "1e4f447d05b12fbc"
+canonicalSha256: "534e82bf1741bd90"
 slug: "/ja/docs/language/meta/error-codes"
 ---
 
-# メタサブシステム診断 {#meta-subsystem-diagnostics}
+# メタサブシステム診断コード {#meta-subsystem-diagnostics}
 
-メタプログラミングサブシステムは、コンパイラの他の部分と同じ形式で診断を発行します。すなわち、重大度、メッセージ、ラベル付きソース抜粋を含む 1 つのプライマリスパン、0 個以上のセカンダリスパン、そして `--format json` が渡された場合の機械可読な JSON 形式です。
+メタプログラミングサブシステムは、標準のコンパイラ診断パイプライン（`verum build`、`verum check`、LSP、および `--format json`）を通じて構造化された診断を出力します。
 
-このページでは**診断カテゴリ**（メタサブシステムが生成しうるエラーおよび警告の形式）を一覧にしています。具体的なエラーコードと文言はマイナーリリース間では安定していますが、メジャーリリース間では安定していません。コードが変更される場合は、リリースノートに記載されます。
+このページでは、以下によって出力されるすべてのコードを解説します：
 
-## 診断カテゴリ {#diagnostic-categories}
+1. **メタ関数と属性の検証**（`crates/verum_error/src/registry.rs`、`verum_fast_parser::attr_validation`、`verum_types::infer`）— `E0410`、`E0441`–`E0446`、`W0400`–`W0403`、`W0507`、`W1000`–`W1002`。
+2. **メタ評価器、サンドボックス、クォート、および健全性**（`crates/verum_compiler/src/meta/error.rs::MetaError`）— `M001`–`M607`。
+3. **メタリンタ**（`crates/verum_compiler/src/meta/linter/`）— `meta fn` 本体に対するセキュリティおよび安全性のチェック。
 
-メタ診断は 5 つの構造化クラスに分類され、それぞれ内部的に異なるエラー型によって表現されます。
+## 式位置のメタ関数エラー（`E0410`、`E0441`–`E0446`） {#expression-position-meta-function-errors-e0410-e0441-e0446}
 
-| クラス | 生成元 |
-|---|---|
-| `ParseError` | 不正なクォート、括弧の対応が取れていないスプライス、クォート外の孤立した `$` |
-| `MacroError` | 展開時の失敗 — 形状の不一致、不正な引数 |
-| `SandboxError` | メタ関数内で禁止された操作の試行 |
-| `TypeError` (meta) | スプライスされた式がスプライス箇所での型検査に失敗 |
-| `InterpreterError` | 展開中のリソース制限または非決定性違反 |
+型推論の前に、単一の権威である `verum_ast::meta_fn::REGISTRY` に対して検証されます：
 
-5 つすべてが標準の診断パイプラインに統合されており、`verum build` に表示され、LSP がインラインで提示し、CI がクラス名でフィルタリングできます。
+| コード | 条件 |
+|------|-----------|
+| `E0410` | 未知のメタ関数：`@name(...)` は登録済みのコンパイラメタ関数、`@builtin_*`、およびスコープ内の `meta` 宣言のいずれにも該当しません。 |
+| `E0441` | `@name(...)` はスコープ内の宣言済み `meta` マクロを指していますが、式レベルのマクロ展開はまだローワリングされていません。 |
+| `E0442` | `@name(...)` は `Status::Unimplemented` として登録されています（言語により予約されていますが、ローワリングは存在しません）。 |
+| `E0443` | メタ関数が誤った数の引数で呼び出されました（`Arity` 違反）。 |
+| `E0444` | メタ関数の引数がその `ArgKind`（`TextLiteral`、`Ident`、`Numeric`、`Float`、`Interval`）に違反しているか、値の位置でキュービカル型マーカーが使用されています。 |
+| `E0445` | プログラム自身の `@error("...")` 呼び出しによって発生したコンパイル時エラー。 |
+| `E0446` | アリティがゼロでないメタ関数が括弧なしで単独で指定されました（値として渡すことはできません。ラムダでラップしてください）。 |
+| `E0000` / `W0000` | コンパイル時コード（`@compile_error` / `@compile_warning`）によって直接発生した診断。 |
 
-## `ParseError` — クォート / スプライス構文 {#parseerror-quote-splice-syntax}
+## 宣言属性・導出・ステージ警告 {#declaration-attribute-derive-and-stage-warnings}
 
-メタサブシステムのパーサーがクォート本体またはスプライス形式を拒否したときに発生します。代表的なトリガーは以下のとおりです。
+| コード | カテゴリ | 意味 |
+|------|----------|---------|
+| `W0400` | 属性 | 未知の属性（デフォルトのバリデーションモードでは何もしない警告として受理されます）。 |
+| `W0401` | 属性 | 有効な属性がサポートされていない対象に配置されています（注：関数上の `@repr` は無条件のコンパイルエラーです）。 |
+| `W0402` | 属性 | 1 つの要素上で競合する属性（例：`@cold` + `@hot`）、または厳格モード（`allow_unknown = false`）で拒否された未知の属性。 |
+| `W0403` | 属性 | 1 つの要素上で重複不可の属性が重複しています（例：2 つの `@verify` または 2 つの `@inline` 属性）。 |
+| `W0507` | 導出 | `@derive(...)` は構文上受理されましたが、この型に対して要求されたプロトコルの実装を生成しません。 |
+| `W1000` | ステージング | `quote` 式におけるステージの不一致。 |
+| `W1001` | ステージング | 未使用のメタステージ。 |
+| `W1002` | ステージング | ステージダウングレード警告。 |
 
-- `quote { ... }` 内の波括弧の対応が取れていない。
-- 囲む `quote` の外側に `$ident` または `${expr}` がある。
-- 不正な反復構文: `$[for x in xs { ... ]` で閉じ括弧 `]` が欠落している、または区切り文字と繰り返しの不一致。
-- 無効なステージ指定子: `quote(abc)` または `$(stage bad){ expr }`。
-- トークン化後に未知の文字を含むトークンツリー。
+## メタ評価器のエラーコード（`M0xx`–`M6xx`） {#meta-evaluator-error-codes-m0xx-m6xx}
 
-診断は常に問題の文字にラベルを付け、コンテキストから可能な場合は正しい形式を提案します。
+`MetaError`（`crates/verum_compiler/src/meta/error.rs`）は、コンパイル時評価エラーを 7 つの番号付きファミリーに分類します。一部のコードには、ツール互換性のために同等の標準 `E` コード接尾辞（括弧内に記載）が付与されています。
 
-```
-error: unbalanced quote body
-  --> src/macros.vr:24:12
-   |
-24 |     quote { let x = 1 ;
-   |            ^ opening `{` is never closed
-   |
-   = help: add `}` at the end of the quote body, or use `$[for …]` for
-           iteration that produces multiple statements.
-```
+### `M0xx` — コアメタエラー {#m0xx-core-meta-errors}
 
-## `MacroError` — 展開時の失敗 {#macroerror-expansion-time-failure}
+| コード | バリアント | 意味 |
+|------|---------|---------|
+| `M001` | `MetaFunctionNotFound` (`E100`) | スコープ内にメタ関数が見つかりません |
+| `M002` | `MetaArityMismatch` | メタ関数への引数の数が誤っています |
+| `M003` | `TypeMismatch` (`E101`) | メタ式における型の不一致 |
+| `M004` | `MetaEvaluationFailed` | 一般的なコンパイル時評価の失敗 |
+| `M005` | `CircularDependency` | メタ関数間の循環呼び出し依存 |
+| `M006` | `InvalidMetaStage` | `meta(N)` または `quote(M)` における無効なステージレベル |
+| `M007` | `MetaStageMismatch` | ステージ一貫性違反（`current` 対 `target`） |
+| `M008` | `MetaFunctionNotPure` | メタ関数にコンパイル時に許可されない副作用があります |
 
-マクロは展開されたものの、出力がスプライス箇所の期待する形状と一致しないときに発生します。代表的なトリガーは以下のとおりです。
+### `M1xx` — メタ組込み関数エラー {#m1xx-meta-builtin-errors}
 
-- スプライス箇所が式位置であるのにマクロがアイテムを生成した、またはその逆。
-- マクロの `using [...]` 句に必要なメタコンテキストが欠落している。
-- マクロが文字列リテラルであるべき引数をパースした際、非リテラルのトークンツリーを受け取った。
-- derive マクロが処理できない型（プロトコル型、フィールドを持たない型、ジェネリクスに境界を付けられない型）に対して実行された。
-- マクロの `TypeInfo` 駆動の分岐が `CompileDiag.emit_error(...)` で診断を発行した後、スプライス箇所で使用できないストリームを返した。
+| コード | バリアント | 意味 |
+|------|---------|---------|
+| `M101` | `UnknownBuiltin` | 未知のメタ組込み関数名 |
+| `M102` | `ArityMismatch` | メタ組込み関数への引数の数が誤っています |
+| `M103` | `TypeMismatchBuiltin` (`E101`) | 引数の型が組込み関数のシグネチャと一致しません |
+| `M104` | `BuiltinEvalError` | メタ組込み関数の実行に失敗しました |
+| `M105` | `BuiltinNotAvailable` | 組込み関数は現在のステージでは利用できません |
+| `M106` | `AssertionFailed` | コンパイル時実行中にアサーションが失敗しました |
 
-診断は通常、マクロ呼び出し箇所と生成された出力内の問題のある構文要素という 2 つのスパンを持ちます。
+### `M2xx` — メタコンテキストエラー {#m2xx-meta-context-errors}
 
-## `SandboxError` — 禁止されたコンパイル時操作 {#sandboxerror-forbidden-compile-time-operation}
+| コード | バリアント | 意味 |
+|------|---------|---------|
+| `M201` | `MissingContext` (`E100/E101`) | 組込み関数が `using [...]` で宣言されていないコンテキストを要求しています |
+| `M202` | `UnknownContext` (`E100`) | `using` 句内の未知のコンテキスト名 |
+| `M203` | `ContextCapabilityDenied` | アクティブなコンテキストのケイパビリティによって操作が拒否されました |
+| `M204` | `ContextScopeViolation` | 有効なスコープ外でメタコンテキストが使用されました |
+| `M205` | `DuplicateContext` | `using [...]` 内に同じコンテキストが複数回記載されています |
 
-メタ関数本体が、サンドボックスで許可されていない操作を参照したときに発生します。禁止された操作と認可された代替手段は[コンパイルモデル → メタサンドボックス](./compilation-model#the-meta-sandbox)に列挙されています。概要は以下のとおりです。
+### `M3xx` — サンドボックスおよびリソース制限エラー {#m3xx-sandbox-and-resource-limit-errors}
 
-- システムクロック（`Clock.*`、`Time.*`） — 禁止されています。決定的なマーカーが必要な場合は `ProjectInfo.build_id()` を使用してください。
-- 乱数（`Random.*`） — 禁止されています。呼び出しごとに決定的な識別子が必要な場合は `Hygiene.gensym(...)` を使用してください。
-- ネットワーク I/O（`Http`、`tcp_*`、`udp_*`） — どのステージでも禁止されています。外部データはビルドシステム経由で渡す必要があります。
-- ファイルシステム（一般） — `BuildAssets` 以外では禁止されており、プロジェクトの宣言済みアセットルート内でのみ許可されます。
-- プロセス起動 — 全面的に禁止されています。
+| コード | バリアント | 意味 |
+|------|---------|---------|
+| `M301` | `ForbiddenOperation` (`E103`) | メタサンドボックスで禁止された操作（クロック、RNG、プロセス生成、FFI、可変グローバル変数） |
+| `M302` | `MemoryLimitExceeded` | メモリ予算を超過しました（サンドボックスデフォルト：`100 MB`） |
+| `M303` | `RecursionLimitExceeded` | 再帰深度を超過しました（サンドボックスデフォルト：`1_000`） |
+| `M304` | `IterationLimitExceeded` | ループ反復予算を超過しました（サンドボックスデフォルト：`1_000_000`） |
+| `M305` | `TimeoutExceeded` | 実行時間予算を超過しました（サンドボックスデフォルト：`30_000 ms`） |
+| `M306` | `IONotAllowed` (`E103`) | メタコンテキストでファイルまたはネットワーク I/O が試行されました |
+| `M307` | `UnsafeNotAllowed` (`E103`) | メタコンテキストで `unsafe` 構文が試行されました |
+| `M308` | `PathTraversalBlocked` | `BuildAssets` で絶対パス、`..` トラバーサル、またはエスケープするシンボリックリンクがブロックされました |
 
-すべての `SandboxError` メッセージは、認可された代替手段が存在する場合、それを指し示す **help** 行で終わります。
+`M301` または `M306` が発生した場合は、認可されたコンパイル時の代替手段に切り替えてください。プロジェクトスコープの読み取り専用ファイルには `BuildAssets.load_text` / `BuildAssets.load`、決定的なビルドメタデータには `ProjectInfo.package_version()` / `ProjectInfo.target_triple()`、一意の識別子には `Hygiene.gensym(...)` を使用してください。
 
-## `TypeError` (スプライス箇所) {#typeerror-at-splice-site}
+### `M4xx` — クォートおよび健全性エラー {#m4xx-quote-and-hygiene-errors}
 
-マクロが生成したコードが Pass 3 の型チェッカーに到達し、チェッカーによって拒否されたときに発生します。これらは新しい derive や属性マクロで最もよく見られるバグです。代表的な形状は以下のとおりです。
+| コード | バリアント | 意味 |
+|------|---------|---------|
+| `M400` | `InvalidQuoteSyntax` | `quote { ... }` ブロック内の不正な構文 |
+| `M401` | `UnquoteOutsideQuote` | 囲む `quote` ブロックの外で `$` スプライスが使用されました |
+| `M402` | `HygieneViolation` | 健全性チェックによって意図しない名前の捕捉が検出されました |
+| `M403` | `GensymCollision` | 内部で生成されたシンボルの衝突 |
+| `M404` | `ScopeResolutionFailed` | 生成されたコード内で束縛を解決できません |
+| `M405` | `QuoteStageError` | 無効なターゲットステージ（`target >= current` となる `quote(target)`） |
+| `M406` | `LiftTypeMismatch` | コンパイル時トークン表現を持たない型に対して `lift(...)` が呼び出されました |
+| `M407` | `InvalidTokenTree` | クォート内の不正なトークンツリー |
+| `M408` | `CaptureNotDeclared` | 明示的な束縛またはパラメータスプライスなしに識別子が捕捉されました |
+| `M409` | `RepetitionMismatch` | `$[for ...]` 展開におけるシーケンス長の不一致 |
 
-- 生成された呼び出しが誤った数の引数を渡している（多くの場合、要素を省略または重複させる `$[for ...]` のバグ）。
-- 生成された式の型が誤っている（多くの場合、スプライス箇所が期待しない型を出力する `Quotable` 実装を持つ値を `lift` したことによる）。
-- 生成された関数が、スプライス箇所のスコープにない識別子を参照している — 衛生性モデルがキャプチャを拒否したか、誤ったコンテキストで識別子がスプライスされたためです。
+### `M5xx` — 型レベル計算エラー {#m5xx-type-level-computation-errors}
 
-診断のプライマリスパンは、不正なコードを生成したクォートではなく**スプライス箇所**です。セカンダリスパンがクォート側を指し示します。これは重要です。バグは通常マクロ側にありますが、エラーはユーザーのファイルに現れるためです。出力に両方のスパンを含めることで、その関係が明確になります。
+| コード | バリアント | 意味 |
+|------|---------|---------|
+| `M501` | `TypeReductionFailed` | 型レベル計算の簡約に失敗しました |
+| `M502` | `NormalizationDiverged` | 型の正規化が反復上限を超過しました |
+| `M503` | `SMTVerificationFailed` | SMT ソルバが型制約を検証できませんでした |
+| `M504` | `ProofConstructionFailed` | ゴールの証明項の構築に失敗しました |
+| `M505` | `RefinementViolation` | コンパイル時に篩述語に違反しました |
+| `M506` | `MetaWhereUnsatisfied` | `where meta` 制約が満たされていません |
 
-## `InterpreterError` — リソース制限 {#interpretererror-resource-limits}
+### `M6xx` — 定数評価エラー {#m6xx-const-evaluation-errors}
 
-マクロが次のいずれかのバジェットを超過したときに発生します。
+| コード | バリアント | 意味 |
+|------|---------|---------|
+| `M601` | `NonConstExpression` | 式をコンパイル時に評価できません |
+| `M602` | `ConstOverflow` | 定数評価中に整数オーバーフローが発生しました |
+| `M603` | `DivisionByZero` | 定数評価中にゼロ除算が発生しました |
+| `M604` | `ConstTypeMismatch` | 定数式における型の不一致 |
+| `M605` | `IndexOutOfBounds` | 定数評価中に配列またはスライスのインデックスが範囲外になりました |
+| `M606` | `PatternNotExhaustive` | 定数 `match` における網羅的でないパターン |
+| `M607` | `NoMatchingArm` | 定数 `match` において一致するアームがありません |
 
-- **再帰制限** — デフォルトで 256 回のネスト呼び出し。
-- **時間制限** — デフォルトで 1 回の呼び出しあたり 10 秒。
-- **メモリ制限** — デフォルトで 1 回の呼び出しあたり 256 MB。
-- **非決定性検知** — インクリメンタルキャッシュが同一入力に対して異なる出力を観測した場合。本来あり得ない事象であり、コンパイラのバグを示します。
+## メタ関数からの診断出力（`CompileDiag`） {#emitting-diagnostics-from-meta-functions-compilediag}
 
-4 つすべて（訳注: 調整可能な制限項目）は、関数の宣言に `@meta[recursion_limit = N]`、`@meta[timeout = N]`、`@meta[memory = N]` 属性を適用することで（特定のメタ関数に対して）緩和できます。
-
-## 重大度 {#severity}
-
-すべてのメタ診断は、診断システム全体から継承された 4 つの重大度のいずれかを持ちます。
-
-| 重大度 | 振る舞い |
-|---|---|
-| `error` | ビルドを失敗させます。展開は中止され、出力は生成されません。 |
-| `warning` | 出力されますがビルドは失敗しません。`[lint]` で設定可能です。 |
-| `note` | プライマリメッセージと共に出力され、補足情報のみを伝えます。 |
-| `help` | 認可された修正方法を示します。常に任意です。 |
-
-マクロ作成者は `CompileDiag` コンテキストを通じてこれらを発行します。
+メタ作成者は、`core.meta.contexts.CompileDiag` を通じて呼び出し側向けの診断を報告します：
 
 ```verum
 CompileDiag.emit_error(message, span);
@@ -118,96 +150,47 @@ CompileDiag.emit_error_with_code(code, message, span);
 CompileDiag.emit_warning_with_code(code, message, span);
 ```
 
-`abort` は存在しません。続行できないマクロは診断を発行して `TokenStream.empty()` を返します。エラーが発行されたためビルドは失敗します。`CompileDiag.has_errors()`、`.error_count()`、および `.warning_count()` を使用すると、マクロはすでに報告した内容を確認できます。
+`abort` メソッドは存在しません。コンパイルが単一パスですべての検出結果を報告できるよう、診断を出力して `TokenStream.empty()` を返してください。`CompileDiag.has_errors()`、`.error_count()`、および `.warning_count()` により累積件数を参照できます。
 
-あるいは、複数のスパンを持つ完全に構造化された診断を行うには、コンテキストからビルダーを取得します — 各メソッドがビルダーを返し、`emit` がそれを消費します。
+修正候補付きのマルチスパン診断には、`DiagnosticBuilder` を使用します：
 
 ```verum
 CompileDiag.diagnostic()
     .error("unsupported variant")
     .primary_span(v.span, "this variant uses a tuple shape")
-    .secondary_span(t.span, "but the derive only handles records")
-    .help("convert the variant to a record, or add `@derive(ClonePartial)`")
+    .secondary_span(t.span, "this generator only handles records")
+    .help("convert the variant to a record or write an explicit implement block")
     .emit();
 ```
 
-## リンター助言（デフォルトで警告） {#linter-advisories-warnings-by-default}
+## メタリンタの助言（`MetaLinter`） {#meta-linter-advisories-metalinter}
 
-ハードエラーに加えて、静的解析パスは、許可されてはいるものの疑わしいパターンに対して助言を発行します。代表的なカテゴリは以下のとおりです。
+`MetaLinter`（`crates/verum_compiler/src/meta/linter/patterns.rs`）は、`meta fn` 本体を 18 のセキュリティおよび安全性パターンに対してチェックします：
 
-- **明確な基底ケースのない再帰マクロ。**
-- **クォート内部からランタイム専用コンテキストを参照するマクロ出力** — スプライス箇所ではそのコンテキストにアクセスできません。
-- **宣言された未使用のメタコンテキスト** — マクロが使用しなかったケイパビリティを要求しています。
-- **derive によって出力された空の `implement` ブロック。**
-- **安全性属性が欠落している補間ハンドラ** — ハンドラがエスケープ動作を宣言せずにユーザー制御のテキストを出力しています。プロジェクトでは `[lint.require_interpolation_safety = "error"]` によりこれをエラーへ格上げできます。
-- **循環 derive 依存関係** — `@derive(A)` が B を要求し、B が A を要求している。
-- **属性の順序の不整合** — たとえば、慣例では `@verify` を先に記述するところで `@derive` の後に `@verify` が適用されている場合。
+- **セキュリティエラー（常に `error`）：** SQL インジェクション、コマンドインジェクション、パストラバーサル、動的コード実行、安全でないメモリアクセス、隠蔽された I/O、グローバル状態の変異、および機密データの露出。
+- **安全性とパフォーマンスの警告（デフォルト `warning`）：** 外部入力を用いた文字列連結、安全でないフォーマット補間、型混乱、無検査キャスト、コンパイル時パニックの可能性（`panic` / `unwrap`）、非有界の再帰、非有界のループ、実行時 API へのアクセス、非決定的操作、過剰なリソース使用、および閾値を超える循環的複雑度。
+- **アノテーションの強制：** `@safe` とマークされた関数がいずれかの安全でないパターンをトリガするとリントエラーで失敗します。注釈のない関数で安全でないパターンが検出された場合は警告が出力され、自動的に `@unsafe` としてマークされます。
 
-各助言は、`verum.toml` の `[lint]` の下で個別に無効化、note への降格、または error への格上げができます。
+## 診断メッセージの読み方 {#reading-a-diagnostic}
 
-```toml
-[lint]
-meta = "warn"                              # デフォルト
-"meta.recursive_macro" = "error"
-"meta.unused_context" = "allow"
-"meta.interpolation_safety_missing" = "error"
-```
+すべての診断は、深刻度、コード、メッセージ、プライマリスパン、およびオプションのセカンダリスパン、注釈（note）、ヘルプ行を報告します：
 
-## 診断の読み方 {#reading-a-diagnostic}
-
-すべてのメタ診断は一貫した形式を持ちます。
-
-```
-error: hygiene violation — accidental capture
-  --> src/macros.vr:24:21
+```text
+error[M402]: Hygiene violation for 'x': accidental capture of caller binding
+  --> src/macros.vr:24:17
    |
 24 |         let y = x + 1;
-   |                 ^ this identifier resolves to the caller's `x`
+   |                 ^ resolves to caller's `x` without being spliced
    |
-   = help: receive `x` as a parameter to the macro and splice it with `${x}`,
-           or apply `@capture(x)` to the meta function to inherit the
-           caller's binding explicitly.
-   = note: see https://verum-lang.org/docs/language/meta/quote-and-hygiene
+   = help: pass `x` as a parameter to the meta function and splice it with `$x`
 ```
 
-必須となる 4 つの構成要素:
-
-1. **重大度**（`error`）および**メッセージ**（人間が読める要約）。
-2. **プライマリスパン**（`--> file:line:col`） — カーソルを合わせる位置。
-3. **ラベル付きソース行** — 問題のある構文要素をハイライト表示。
-4. **Help 行** — 認可された修正方法、またはより詳しい説明へのリンク。
-
-該当する場合、診断には**セカンダリスパン**（関連箇所: derive を強制した型宣言、一致しないパラメータなど）およびこのドキュメントへリンクする **notes** が含まれます。
-
-## JSON 出力 {#json-output}
-
-`verum build --format json` は診断ごとに 1 つの JSON オブジェクトを出力します。
-
-```json
-{
-  "level": "error",
-  "class": "MacroError",
-  "message": "hygiene violation — accidental capture",
-  "primary_span": {
-    "file": "src/macros.vr",
-    "start_line": 24, "start_col": 21,
-    "end_line": 24,   "end_col": 22
-  },
-  "secondary_spans": [],
-  "help": [
-    "receive `x` as a parameter to the macro and splice it with `${x}`"
-  ],
-  "notes": [
-    "see https://verum-lang.org/docs/language/meta/quote-and-hygiene"
-  ]
-}
-```
-
-エディタプラグイン、CI ダッシュボード、またはカスタムテストハーネスへの入力に適しています。
+`verum build` または `verum check` に `--format json` を渡すと、エディタツールや CI パイプラインに適した機械可読な JSON 診断オブジェクトが出力されます。
 
 ## 関連項目 {#see-also}
 
-- **[コンパイルモデル](./compilation-model)** — パイプライン内でこれらの診断がどこから発生するか。
-- **[クォートと衛生性](./quote-and-hygiene)** — ほとんどの `MacroError` / 衛生性関連診断の発生源。
-- **[マクロの種類](./macro-kinds)** — 4 つのマクロ形式とそれぞれが発生させやすい診断。
-- **[stdlib → meta → `CompileDiag`](/ja/docs/stdlib/meta)** — マクロ作成者が診断を発行するために使用する API。
+- **[コンパイルモデル](./compilation-model)** — サンドボックスルールとリソース予算。
+- **[クォートと健全性](./quote-and-hygiene)** — sets-of-scopes 健全性と `M400`–`M409`。
+- **[ステージング](./staging)** — ステージ演算と `M006` / `M007` / `M405` / `M406`。
+- **[リファレンス → メタ関数](/ja/docs/reference/meta-functions)** — `E0410` および `E0441`–`E0446`。
+- **[stdlib → meta](/ja/docs/stdlib/meta)** — `CompileDiag` API リファレンス。

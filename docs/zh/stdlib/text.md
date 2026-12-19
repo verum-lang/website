@@ -1,56 +1,65 @@
 ---
 sidebar_position: 3
 title: "文本（text）"
-description: "Text、Char、格式化字符串、正则表达式、带标签字面量、大小写折叠、TextBuilder 与数值文本表示。"
+description: "Text、Char、格式化字符串、正则表达式、标记字面量、大小写折叠、TextBuilder 与数值文本表示。"
 status: partial
-status_detail: "文本与字符 API 在解释器与原生后端中均具有部分覆盖。已覆盖的模块控制项包括核心文本、字符、大小写折叠、构建器、格式化、正则表达式、带标签字面量、字节、写时复制（copy-on-write）及存储。数值格式化与进程共享的回归测试用例仍存在限制。越界切片调用会静默截断，而非强制执行声明的边界契约；请参阅“切片”一节。"
+status_detail: "文本与字符 API 在解释器与原生后端上具有部分覆盖率。已覆盖的模块控制项包括核心文本、字符、大小写折叠、构建器、格式化、正则表达式、标记字面量、字节、写时复制与存储。数值格式化与进程共享回归用例仍存在限制。越界切片调用会静默截断（clamp），而非强制执行已声明的边界契约；请参阅“切片”一节。"
 status_defects:
   - area: "文本（text）"
-    summary: "仍保留两个锁定缺陷，且两者仅在多个测试共享同一进程时出现：通过返回 Less 的比较器进行排序，以及构建格式化字符串的折叠（fold）操作。两者在独立程序中均不会复现。"
+    summary: "仍保留两个缺陷定位用例（pin），且两者仅在多个测试共享同一进程时出现：通过返回 Less 的比较进行排序，以及构建格式化字符串的折叠操作。两者均无法在独立运行的程序中复现。"
   - area: "字符（char）"
-    summary: "保留了两个探测项，分别针对不区分大小写的 ASCII 比较与一项通用类别（general-category）分类。"
+    summary: "保留两个探测用例，分别用于不区分大小写的 ASCII 比较与一项通用类别（general-category）分类。"
   - area: "数值（numeric）"
-    summary: "`decimal` 是模块树中最薄弱的模块——整数接收者上的取反操作无法正常派发，其下游失败均由此引发。`bigint` 已完整实现。"
+    summary: "`decimal` 是代码树中最薄弱的模块——整数接收器上的取反（negation）未能分派，其下游的失败均由此引发。`bigint` 已完整实现。"
 locale: "zh"
 canonicalId: "stdlib/text"
-canonicalSha256: "1403ba6c408636d6"
+canonicalSha256: "d2290a6f07619bb0"
 slug: "/zh/docs/stdlib/text"
 ---
 
-# `core.text` — UTF-8 文本、Char、格式化与正则表达式 {#core-text-utf-8-text-char-formatting-regex}
+# `core.text` — UTF-8 文本、Char、格式化与正则 {#core-text-utf-8-text-char-formatting-regex}
 
-> **状态说明。** 请参阅[标准库状态徽章系统](/zh/docs/stdlib/overview#stdlib-status-badge-system)。
+> **状态说明。** 请参阅[标准库状态徽章体系](/zh/docs/stdlib/overview#stdlib-status-badge-system)。
 >
-> `Text` 接收者是标准库中仅次于 `Int` 最常用的类型，因此 `Text` 中的任何缺陷都会广泛传播。位于 `core-tests/text/` 的一致性测试套件使用 `@test` 锁定了每一项公开 API 行为，使用 `@property`/穷举扫描锁定了每一条代数定律，使用 `@test` 锁定了每一项跨标准库集成，并使用带 `@ignore` 的回归测试锁定了每一个活跃缺陷。当某个缺陷修复后，移除 `@ignore` 即可立即使测试通过。
+> `Text` 接收器是标准库中仅次于 `Int` 的最常用类型，
+> 因此 `Text` 中的任何缺陷都会广泛传播。位于 `core-tests/text/` 的一致性套件
+> 使用 `@test` 锁定每个公开 API 行为，使用 `@property`/穷举扫描锁定每条
+> 代数定律，使用 `@test` 验证每项跨标准库集成，并使用带 `@ignore` 的
+> 回归测试锁定每个活跃缺陷。当缺陷修复时，移除 `@ignore` 即应
+> 立即使测试变为通过。
 
-`Text` 是 Verum 的字符串类型：采用 UTF-8 编码，可通过 `&mut` 就地修改，并对短值提供小字符串存储（small-string storage）。其源码字段为 `{ptr: &unsafe Byte, len: Int, cap: Int}`。运行时还会追踪存储所有权；仅凭容量本身并不足以标识分配器或允许释放缓冲区。这些字段并不构成可移植的外部 ABI。
+`Text` 是 Verum 的字符串类型：采用 UTF-8 编码，可通过 `&mut` 原地修改，
+并对短字符串提供小字符串存储（small-string storage）。其源码字段为
+`{ptr: &unsafe Byte, len: Int, cap: Int}`。运行时同时追踪存储
+所有权；仅凭容量本身并不能标识分配器或允许释放缓冲区。
+这些字段并不构成可移植的外部 ABI。
 
 | 文件 | 包含内容 | 状态 |
 |---|---|---|
-| [`text.vr`](#text) | `Text` + 100 余个方法的 API 表面 | **partial** — [core-tests/text/text](https://github.com/verum-lang/verum/tree/main/core-tests/text/text) |
+| [`text.vr`](#text) | `Text` + 100+ 方法 API 表面 | **partial** — [core-tests/text/text](https://github.com/verum-lang/verum/tree/main/core-tests/text/text) |
 | [`char.vr`](#char) | `Char` + 分类、转换、`CharPattern`、`GeneralCategory` | **partial** — [core-tests/text/char](https://github.com/verum-lang/verum/tree/main/core-tests/text/char) |
 | [`format.vr`](#formatting-write) | `Formatter`、`FormatSpec`、`Alignment`、`Sign`、`DebugStruct`/`Tuple`/`List`/`Map`、`Write`、`print`/`println`/`eprint`/`eprintln`、`dbg`、`format_display`、`format_debug` | **stable** — [core-tests/text/format](https://github.com/verum-lang/verum/tree/main/core-tests/text/format) |
 | [`regex.vr`](#regex) | `Regex`、`RegexError` — 基于纯 Verum 引擎（`regex_engine.vr`）的 7 项操作，与执行层级无关 | **stable** — [core-tests/text/regex](https://github.com/verum-lang/verum/tree/main/core-tests/text/regex) |
 | [`tagged_literals.vr`](#tagged-literals) | `validate_json` / `validate_sql` / `validate_uri` 运行时校验器 | **stable** — [core-tests/text/tagged_literals](https://github.com/verum-lang/verum/tree/main/core-tests/text/tagged_literals) |
 | [`case_fold.vr`](#case-folded-comparison) | `fold_char_ascii` / `fold_byte_ascii` / `fold_text_ascii` / `compare_ascii_nocase` / `equal_ascii_nocase`（SQLite NOCASE） | **stable** — [core-tests/text/case_fold](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold) |
-| [`builder.vr`](#textbuilder) | `TextBuilder` — 增量字符串构建 | **stable** — [core-tests/text/builder](https://github.com/verum-lang/verum/tree/main/core-tests/text/builder) |
+| [`builder.vr`](#textbuilder) | `TextBuilder` — 增量字符串构造 | **stable** — [core-tests/text/builder](https://github.com/verum-lang/verum/tree/main/core-tests/text/builder) |
 | [`numeric/`](#numeric-text-representations) | `Decimal`、`BigInt`、`BigDecimal`、`Rational`、`Modular` | **unverified** — [core-tests/text/numeric](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric) |
 
-状态词汇表——与 `core-tests/` 所使用的一致。请注意，上表各行并未链接到一致性测试目录，因此与其他标准库页面不同，此处内容无法对照测试套件自身的记录进行核验：
+状态词汇表与 `core-tests/` 所使用的一致。请注意上表各行并未链接到一致性目录，因此与其他标准库页面不同，此处的条目无法对照套件自身的记录进行核验：
 
 | 状态 | 含义 |
 |---|---|
-| **complete** | 满足 **stable** 的全部要求，并达到一致性清单对其最高评级设定的覆盖标准：通过属性测试锁定代数定律、验证跨标准库集成，且该模块的审计发现已落地或已规划处理路径。**stable** 模块在这些条件落地后才会晋升为 **complete**——二者并非同义词。 |
-| **stable** | 每个公开方法均经过一致性测试。代数定律通过穷举或大域属性测试锁定。跨标准库集成已验证。解释器与 AOT 在每个测试上结果一致。可在生产环境中安全依赖。 |
-| **partial** | 公开 API 的一部分子集经过一致性测试且稳定。其余部分在 `regression_test.vr` 中通过带 `@ignore` 的测试锁定阻碍覆盖的具体缺陷。未被忽略的 API 表面是安全的；其余部分按模块记录在“开放缺陷”中。 |
-| **regression-only** | 模块受上游标准库或语言级缺陷阻塞。公开 API 测试尚未通过——目前仅存在带 `@ignore` 的回归测试用于锁定缺陷形态。在升级前请避免在生产环境中使用。 |
-| **undocumented** | 本文档具有权威性，但该模块尚未接入 `core-tests/` 一致性测试套件。当前页面是对源码的尽力快照，可能与运行时行为存在偏差。 |
-| **unverified** | 一致性测试套件尚未针对该模块运行，因此其行内没有任何实测依据。与 **undocumented** 不同：该模块**已**接入 `core-tests/`，但自要求记录实测结果的活跃性检查以来尚未记录到任何结果。 |
+| **complete** | 满足 **stable** 的全部要求，并达到一致性清单为其最高评级设定的覆盖标准：代数定律由基于属性的测试锁定、跨标准库集成已验证，且模块的审计发现已落地或完成分流。**stable** 模块在这些条件落地后方能晋升为 **complete**——二者并非同义词。 |
+| **stable** | 每个公开方法均已通过一致性测试。代数定律由穷举或大域属性测试锁定。跨标准库集成已验证。解释器与 AOT 在每个测试上行为一致。可在生产环境中安全依赖。 |
+| **partial** | 公开 API 的部分子集已通过一致性测试且稳定。其余部分在 `regression_test.vr` 中通过 `@ignore` 测试锁定阻碍覆盖的具体缺陷。未被忽略的 API 表面可安全使用；其余问题均在各模块的“已知缺陷”下记录。 |
+| **regression-only** | 模块受限于上游标准库或语言级缺陷。公开 API 测试尚不能通过——仅存在 `@ignore` 回归测试以锁定缺陷形态。在升级状态前应避免在生产中使用。 |
+| **undocumented** | 本参考文档具有权威性，但该模块尚未接入 `core-tests/` 一致性测试套件。当前页面为基于源码的尽力快照，可能与运行时行为存在偏差。 |
+| **unverified** | 一致性测试套件尚未针对该模块运行，因此该行不代表任何实测结果。与 **undocumented** 不同之处在于：该模块**已经**接入 `core-tests/`，但自活跃性检查开始要求记录结果以来尚未产生过测试记录。 |
 
 `Text` 实现了：`Clone`、`Drop`、`Eq`、`Ord`、`Hash`、`Default`、
 `Length`、`Debug`、`Display`、`AsRef<[Byte]>`、`Add`、`Add<&Text>`、
 `AddAssign<Text>`、`AddAssign<&Text>`、`From<&str>`、`From<Char>`、
-`FromStr`（以及通过 `Text` 为每种基本类型实现的 `FromStr`）、`FromIterator<Char>`、
+`FromStr`（以及通过 Text 为每个基础类型实现的 FromStr）、`FromIterator<Char>`、
 `Extend<Char>`、`Extend<Text>`。
 
 ---
@@ -60,13 +69,13 @@ slug: "/zh/docs/stdlib/text"
 ### 构造 {#construction}
 
 ```verum
-let s: Text = "hello";                 // 静态字面量 (cap = 0)
+let s: Text = "hello";                 // 静态字面量（cap = 0）
 let s2 = Text.new();                   // 空文本
 let s3 = Text.with_capacity(64);       // 预分配；len() == 0
-let s4 = Text.try_with_capacity(1024); // 可失败的对应版本
+let s4 = Text.try_with_capacity(1024); // 可失败的对应方法
 let s5 = Text.from_utf8(bytes)?;       // Result<Text, Utf8Error>
 let s5a = Text.from_bytes(bytes)?;     // from_utf8 的别名（兼容别名）
-let s6 = Text.from_utf8_lossy(bytes);  // 将非法 UTF-8 替换为 U+FFFD
+let s6 = Text.from_utf8_lossy(bytes);  // 将无效 UTF-8 替换为 U+FFFD
 let s7 = Text.from_utf16(units)?;      // Result<Text, Utf16Error>
 let s8 = Text.from_utf16_lossy(units); // 未配对代理项替换为 U+FFFD
 let s9 = Text.from_char('A');          // 单字符 Text
@@ -86,32 +95,44 @@ fn byte_extents(text: &Text) -> (Int, Int) {
 }
 ```
 
-`len()` 统计已初始化的 UTF-8 字节数，包括内嵌的 NUL 字节。
-`char_count()` 统计 Unicode 标量值个数。`as_bytes()` 借用已初始化的字节。剩余容量和末尾的 NUL 终止符不在此视图之内。
+`len()` 统计已初始化的 UTF-8 字节数，包括嵌入的 NUL 字节。
+`char_count()` 统计 Unicode 标量值个数。`as_bytes()` 借用已初始化的字节切片。
+空闲容量和末尾 NUL 终止符均不在该视图范围内。
 
 #### 容量追踪 {#capacity-tracking}
 
-`capacity()` 是当前存储能够容纳的字节数。固定文本值会报告其字节长度。当 `n` 为正数时，`Text.with_capacity(n)` 会生成至少可容纳 `n` 个字节的空文本。非正数请求会生成容量为零的空文本。
+`capacity()` 是当前存储可容纳的字节数。定长文本值报告其字节长度。
+当 `n` 为正数时，`Text.with_capacity(n)` 生成至少可容纳 `n` 字节的空文本；
+非正数请求生成容量为零的空文本。
 
-追加超过预留容量的内容时，会扩容同一个文本值。例如，向 `Text.with_capacity(1)` 中压入 `a` 和 `b` 的字节后，该值等于 `"ab"`，字节长度为 2。
+追加超过预留容量的数据时会扩展同一文本值。例如，向 `Text.with_capacity(1)`
+中先后推入 `a` 与 `b` 的字节后，其值等于 `"ab"`，字节长度为 2。
 
-`Text.try_with_capacity(n)` 通过 `AllocError` 报告分配失败。若加上终止符会发生溢出，它会在分配前返回 `AllocError.CapacityOverflow { requested: n }`。`Text.with_capacity(n)` 在分配失败时会直接 panic。
+`Text.try_with_capacity(n)` 通过 `AllocError` 报告分配失败。
+当加上终止符会导致溢出时，它会在分配前返回
+`AllocError.CapacityOverflow { requested: n }`。
+`Text.with_capacity(n)` 在分配失败时会引发 panic。
 
-拥有所有权的副本会保留已初始化的字节。剩余容量属于特定缓冲区。当副本需要容纳更多字节时，请对其调用 `reserve`。
+拥有所有权的副本会保留已初始化的字节；空闲容量归属于特定缓冲区。
+当副本需要容纳更多字节时，请对其调用 `reserve`。
 
-原生复制假定存在一个存活且有效的 `Text` 记录及其底层缓冲区；它不会校验任意的 `unsafe` 指针。拥有所有权的局部变量和参数使用带类型的清理机制，其存储所有权由执行分配的操作提供。对拥有所有权的局部变量和记录字段赋值时会释放其先前的存储；字面量池中的字节仍保持共享。跨所有容器及异常退出路径的完整回收机制目前尚未验证。请参阅[复制拥有所有权的值](../language/references.md#copying-owned-values)。
+原生拷贝假定 `Text` 记录及其底层缓冲区均有效且存活；它不会校验任意不安全指针。
+拥有所有权的局部变量与参数使用带类型的清理逻辑，其存储所有权由执行分配的操作提供。
+向拥有所有权的局部变量及记录字段赋值会释放其先前的存储；池化的字面量字节保持共享。
+所有容器与异常退出路径上的完整回收目前仍未完全验证。请参阅
+[复制所有权值](../language/references.md#copying-owned-values)。
 
-### 索引（基于字节与字符） {#indexing-byte-and-char-based}
+### 索引（基于字节与基于字符） {#indexing-byte-and-char-based}
 
 ```verum
 s.byte_at(i)         -> Maybe<Byte>            // 原始字节
-s.char_at(byte_idx)  -> Maybe<Char>            // 从 byte_idx 开始的字符
+s.char_at(byte_idx)  -> Maybe<Char>            // 始于 byte_idx 的字符
 s.nth_char(n)        -> Maybe<Char>            // 第 n 个 Unicode 标量值
-s.byte_index_of_char(n) -> Maybe<Int>          // 第 n 个字符的字节偏移量
+s.byte_index_of_char(n) -> Maybe<Int>          // 第 n 个字符的字节偏移
 s.is_char_boundary(idx) -> Bool                // 安全的字节切分点
 ```
 
-`Text` **不支持**字符索引——在 UTF-8 上 `s[i]` 会产生歧义，因此刻意不予提供。
+`Text` **不支持**字符索引——在 UTF-8 上 `s[i]` 语义模糊，因此刻意不予提供。
 
 ### 迭代 {#iteration}
 
@@ -119,44 +140,50 @@ s.is_char_boundary(idx) -> Bool                // 安全的字节切分点
 s.chars()         -> Chars         // Iterator<Char>
 s.bytes()         -> ByteIter      // Iterator<Byte>
 s.char_indices()  -> CharIndices   // Iterator<(Int, Char)>
-s.lines()         -> Lines         // Iterator<Text>（按 '\n' 分割）
+s.lines()         -> Lines         // Iterator<Text>（按 '\n' 切分）
 s.matches(pat)    -> TextMatches       // Iterator<Text>       — 见下文
 s.match_indices(pat) -> TextMatchIndices  // Iterator<(Int, Text)> — 见下文
-s.to_chars()     -> List<Char>     // 收集为列表的快捷方式，已物化
+s.to_chars()     -> List<Char>     // 收集到列表的快捷方法，会物化为新列表
 ```
 
-该列表按源顺序包含每个 Unicode 标量值对应的一个元素。例如，`"Aλ🙂".to_chars()` 生成 `['A', 'λ', '🙂']`。空文本生成空列表。
+该列表按源顺序包含每个 Unicode 标量值对应的元素。例如，`"Aλ🙂".to_chars()` 产生 `['A', 'λ', '🙂']`。空文本产生空列表。
 
 :::danger{title="`matches` 与 `match_indices` 在 Tier 0 下返回空结果"}
-已核实，该问题是返回错误结果而非崩溃：
+已核实，此问题表现为返回错误结果而非崩溃：
 
 ```verum
 let hay = "abcabcabc";
 hay.find(&"bc")                    // Some(1)
 hay.contains(&"bc")                // true
-for _ in hay.matches(&"bc") { … }  // 执行零次
+for _ in hay.matches(&"bc") { … }  // 循环体执行零次
 ```
 
-手动驱动该迭代器时，第一次 `next()` 就已经返回 `Maybe.None`，而其方法体执行的两步操作——先 `slice` 再 `find`——在同一程序中直接写在调用点时均能成功。因此统计匹配次数的调用方会得到零并继续执行。
+手动驱动该迭代器时，第一次调用 `next()` 即返回 `Maybe.None`，
+而其方法体所执行的两个步骤——先 `slice` 再 `find`——在同一程序的调用点直接编写时均能成功。
+因此，统计匹配次数的调用方会得到零并继续执行。
 
-在问题修复前，请改用循环调用 `find` 并在每次命中后向前推进。
+在修复前，请在循环中使用 `find` 并手动推进至每次命中之后。
 :::
 
-`lines`、`matches` 和 `match_indices` 产出的都是**拥有所有权**的 `Text`，而非 `&Text`——`Lines.next` 返回 `Maybe<Text>`。每一行都是一次全新的分配，因此将大文件按行分割会重新分配相当于整个文件大小的内存。接收者为 `&self` 并在迭代器的生命周期内保持借用；拥有所有权的是**产出元素**。
+`lines`、`matches` 与 `match_indices` 产出**拥有所有权**的 `Text`，而非 `&Text`——
+`Lines.next` 返回 `Maybe<Text>`。每一行都是一次全新的分配，因此按行切分大文件会带来等同于整文件体积的额外开销。
+接收器 `&self` 在迭代器的生命周期内保持借用状态；拥有所有权的是产出的**元素**。
 
-这四种迭代器类型均实现了 `Iterator`、`IntoIterator` 和 `FusedIterator`。
+上述全部四个迭代器类型均实现了 `Iterator`、`IntoIterator` 与 `FusedIterator`。
 
 ### 切片 {#slicing}
 
 ```verum
 s.slice(start_byte, end_byte) -> Text          // 字节范围
 s.substring(start_char, end_char) -> Text      // 字符范围
-s.split_at(mid: Int) -> (Text, Text)           // 按字节分割
+s.split_at(mid: Int) -> (Text, Text)           // 字节切分
 ```
 
 :::warning
 
-**已知限制：** 在解释执行时，`slice` 并未强制执行其自身的边界契约。其声明的方法体中包含断言——`assert(end >= start && end <= len, "slice end out of bounds")`——但解释器会静默地进行边界截断（clamp）：
+**已知限制：** 在解释执行时，`slice` 并未强制执行其自身的边界契约。
+声明的函数体断言——`assert(end >= start && end <= len, "slice end out of bounds")`——
+但解释器却改为静默截断（clamp）：
 
 ```verum
 fn main() {
@@ -175,7 +202,8 @@ fn main() {
 3..1  ->
 ```
 
-后三项均已越界，但没有任何一项报错。请自行对照 `s.len()` 检查索引，而不要依赖断言来捕获错误——预期出现的失败模式是切片静默返回少于请求的内容，而不是触发 panic。
+后三项均已越界，却均未报错。请自行对照 `s.len()` 检查索引，
+切勿依赖该断言捕获错误——越界切片会静默返回少于预期的内容，而非触发 panic。
 
 :::
 
@@ -200,22 +228,22 @@ s.is_lowercase() -> Bool
 ### 查找 {#searching}
 
 ```verum
-s.find(needle: &Text) -> Maybe<Int>            // 首个字节索引 (KMP)
-s.rfind(needle: &Text) -> Maybe<Int>           // 最后一个字节索引
-s.find_char(ch: Char) -> Maybe<Int>            // 字符的首个字节索引
+s.find(needle: &Text) -> Maybe<Int>            // 首个匹配字节索引（KMP）
+s.rfind(needle: &Text) -> Maybe<Int>           // 末个匹配字节索引
+s.find_char(ch: Char) -> Maybe<Int>            // 字符的首个字节位置
 s.index_of(needle: &Text) -> Maybe<Int>        // find 的别名
 s.index_of_any(chars: &List<Char>) -> Maybe<Int>
-s.count(needle: &Text) -> Int                  // 非重叠匹配计数
+s.count(needle: &Text) -> Int                  // 非重叠出现次数
 s.count_matches(pattern: &Text) -> Int         // count 的别名
 ```
 
-### 分割 {#splitting}
+### 切分 {#splitting}
 
 ```verum
 s.split(sep: &Text) -> List<Text>
 s.splitn(n: Int, sep: &Text) -> List<Text>
-s.rsplit(sep: &Text) -> List<Text>        // 片段按从右到左顺序排列
-s.rsplitn(n: Int, sep: &Text) -> List<Text> // 从右到左；未分割的
+s.rsplit(sep: &Text) -> List<Text>        // 各段按“从右到左”排列
+s.rsplitn(n: Int, sep: &Text) -> List<Text> // 从右到左；未切分的
                                             //   剩余部分为最后一个元素
 s.split_whitespace() -> List<Text>
 s.split_ascii_whitespace() -> List<Text>
@@ -228,7 +256,8 @@ s.lines() -> Lines
 
 > **`rsplit` 顺序契约。**
 > `"a,b,c".rsplit(",")` → `["c", "b", "a"]`，且
-> `"a,b,c,d".rsplitn(2, ",")` → `["d", "a,b,c"]`——遵循业界标准的从右到左顺序。由 `core-tests/text/text/regression_test.vr::regression_z_rsplit*` 锁定。
+> `"a,b,c,d".rsplitn(2, ",")` → `["d", "a,b,c"]`——遵循业界标准的
+> 从右到左顺序。由 `core-tests/text/text/regression_test.vr::regression_z_rsplit*` 锁定。
 
 ### 修剪与剥离 {#trimming-stripping}
 
@@ -259,30 +288,34 @@ s.to_title_case() -> Text                      // 每个单词首字母大写
 s.swapcase() -> Text                           // 大写↔小写互换
 s.eq_ignore_case(other: &Text) -> Bool
 
-s.make_ascii_uppercase()                       // 就地修改，&mut self
+s.make_ascii_uppercase()                       // 原地修改，&mut self
 s.make_ascii_lowercase()
 ```
 
-> **就地大小写转换。** `make_ascii_*` 通过重建并赋值（`*self = self.to_ascii_*()`）实现，这对所有 `Text` 存储形态（SSO 内联值、静态字面量、堆记录）均正确。测试覆盖通过 `regression_z_make_ascii_*` 区分每种表示形态（每种表示类别对应一个守卫测试）。
+> **原地大小写转换。** `make_ascii_*` 以“重建并赋值”（`*self = self.to_ascii_*()`）实现，
+> 这对每种 `Text` 表示形式（SSO 内联值、静态字面量、堆记录）均正确有效。
+> 测试覆盖通过 `regression_z_make_ascii_*` 区分每种表示类别（每类表示设一个守卫用例）。
 
 ### 替换 {#replacement}
 
-`Text.replace` 从左向右搜索并跳过每次匹配的部分。例如，`"ababa".replace(&"aba", &"X")` 返回 `"Xba"`。空模式会原样保留输入。如果分配器拒绝替换后文本的大小，该调用将引发分配 panic。
+`Text.replace` 从左向右搜索，并在每次匹配后跳过该匹配区间。
+例如，`"ababa".replace(&"aba", &"X")` 返回 `"Xba"`。空模式会保留原输入。
+若分配器拒绝替换后文本的大小，调用将引发分配 panic。
 
 ```verum
-s.replace(pattern: &Text, replacement: &Text) -> Text       // 所有匹配项
+s.replace(pattern: &Text, replacement: &Text) -> Text       // 全部匹配
 s.replacen(pattern: &Text, replacement: &Text, count: Int) -> Text
 s.replace_range(start: Int, end: Int, replacement: &Text)   // &mut self
 s.remove_matches(pattern: &Text)                            // &mut self
 ```
 
-### 变更操作（`&mut self`） {#mutation-mut-self}
+### 原地修改（`&mut self`） {#mutation-mut-self}
 
 | | |
 |---|---|
 | `s.push(ch: Char)` |  |
 | `s.push_int(n: Int)` | 将带符号十进制数字追加到当前缓冲区。 |
-| `s.push_byte(b: Byte)` | 假定处于有效的 UTF-8 上下文中 |
+| `s.push_byte(b: Byte)` | 假定处于有效 UTF-8 上下文中 |
 | `s.push_str(other: &Text)` |  |
 | `s.insert(idx: Int, ch: Char)` |  |
 | `s.insert_str(idx: Int, other: &Text)` |  |
@@ -297,7 +330,8 @@ s.remove_matches(pattern: &Text)                            // &mut self
 
 ### 填充与居中 {#padding-centering}
 
-`pad_left`、`pad_right` 和 `pad_center` 按 Unicode 标量值计算宽度。每个填充位置占用一个完整的 `Char`。用 `界` 将 `é7` 向左填充至宽度 4 会生成 `界界é7`。
+`pad_left`、`pad_right` 与 `pad_center` 按 Unicode 标量值计量宽度。
+每个填充位容纳一个完整的 `Char`。用 `界` 将 `é7` 左侧填充至宽度 4 会生成 `界界é7`。
 
 ```verum
 s.pad_left(width: Int, fill: Char) -> Text     // 右对齐，左侧填充
@@ -309,7 +343,7 @@ s.zfill(width: Int) -> Text                    // 数值零填充
 s.expand_tabs(tab_size: Int) -> Text           // '\t' → tab_size 个空格
 ```
 
-### 拼接 / 连接 / 重复 / 反转 {#concat-join-repeat-reverse}
+### 连接 / 拼接 / 重复 / 反转 {#concat-join-repeat-reverse}
 
 ```verum
 s.concat(other: &Text) -> Text
@@ -328,23 +362,27 @@ s.parse_bool() -> Result<Bool, ParseError>
 
 s.try_to_int() -> Maybe<Int>
 s.try_to_float() -> Maybe<Float>
-s.to_int() -> Int                              // 无效时触发 panic
+s.to_int() -> Int                              // 无效时 panic
 s.to_float() -> Float
 
 s.into_bytes() -> List<Byte>                   // 消耗所有权
 s.encode_utf16() -> List<Int>
 ```
 
-`parse_float()` 接受完整的带符号十进制数，可带有可选的小数点和指数。它会舍入到最接近的 binary64 值，在精确中点处选择偶数尾数。例如，`"0.75"` 可精确表示，而 `"5e-324"` 会舍入到最小的正次正规数（subnormal）。超过溢出阈值的值会舍入到带符号无穷大。
+`parse_float()` 接受带有可选小数点与指数的完整带符号十进制数。
+它向最接近的 binary64 值舍入，在精确中点处选择偶数尾数（round-to-even）。
+例如，`"0.75"` 可精确表示，而 `"5e-324"` 会舍入为最小的正次正规数（subnormal）。
+超出溢出阈值的值会舍入为带符号无穷大。
 
-`to_float()` 在跳过前导空白后读取一个十进制前缀。例如，`"  +.75tail".to_float()` 返回 `0.75`。相同的输入在 `parse_float()` 中会返回 `ParseError`。
+`to_float()` 在跳过前导空白后读取一个十进制前缀。例如，
+`"  +.75tail".to_float()` 返回 `0.75`。相同的输入在 `parse_float()` 中会返回 `ParseError`。
 
-所有基本类型均实现了 `FromStr`：`Int`、`Int8`、`Int16`、
+所有基础类型均实现了 `FromStr`：`Int`、`Int8`、`Int16`、
 `Int32`、`Int64`、`Int128`、`UInt8`、`UInt16`、`UInt32`、`UInt64`、
-`UInt128`、`ISize`、`USize`、`Float`、`Float32`、`Float64`、`Bool`、
+`UInt128`、`ISize`、`USize`、`Float`、`Float32`、`Float64`、`Bool`
 以及 `Text` 本身。
 
-### 构建（增量式） {#building-incremental}
+### 增量构建 {#building-incremental}
 
 ```verum
 let mut s = Text.with_capacity(128);
@@ -353,28 +391,31 @@ s.push('w');
 s.push_str(&"orld");
 s += "!";                                      // 通过 AddAssign
 
-// 大量拼接场景：建议优先使用 TextBuilder（见下文）
+// 大量拼接时：请优先使用 TextBuilder（见下文）
 ```
 
 ### 常见陷阱 {#pitfalls}
 
-- **字节索引 ≠ 字符索引** — `s.find("…") -> Maybe<Int>` 返回字节偏移量。按字符偏移量切片需要使用 `byte_index_of_char` 或 `char_indices()`。
-- **字面量存储是共享的** — `truncate` 在缩短由字面量支持的文本值之前会创建拥有所有权的存储。它会保留 UTF-8 字符边界并拒绝负长度。`clear` 使用相同的截断操作。
-- **在可变 `Text` 上插入/弹出时会触发 `&mut Char` 解引用** — 有关该活跃缺陷类别，请参阅 `core-tests/text/char/audit.md §A`。
+- **字节索引 ≠ 字符索引** —— `s.find("…") -> Maybe<Int>` 返回字节偏移量。
+  按字符偏移量切片需要使用 `byte_index_of_char` 或 `char_indices()`。
+- **字面量存储是共享的** —— `truncate` 在缩短由字面量支持的文本值之前会创建拥有所有权的存储。
+  它会保持 UTF-8 字符边界并拒绝负长度。`clear` 使用相同的截断操作。
+- **在可变 Text 上插入 / 弹出元素会触发 `&mut Char` 解引用** ——
+  有关该活跃缺陷类别，请参阅 `core-tests/text/char/audit.md §A`。
 
 ### 错误类型 {#error-types}
 
 ```verum
-public type Utf8Error  is { valid_up_to: Int };       // 实现了 Display, Debug, Eq
-public type Utf16Error is { index: Int };             // 实现了 Display, Debug, Eq
-public type ParseError is { message: Text };          // 实现了 Display, Debug, Eq
+public type Utf8Error  is { valid_up_to: Int };       // 实现 Display、Debug、Eq
+public type Utf16Error is { index: Int };             // 实现 Display、Debug、Eq
+public type ParseError is { message: Text };          // 实现 Display、Debug、Eq
 ```
 
 ---
 
 ## `Char` {#char}
 
-`Char` 是一个 Unicode 标量值（最高至 `U+10FFFF`，不包含代理项）。
+`Char` 是一个 Unicode 标量值（最高至 `U+10FFFF`，不含代理项）。
 
 ### ASCII 分类 {#ascii-classification}
 
@@ -400,7 +441,7 @@ c.is_valid_unicode()
 ```verum
 c.to_ascii_uppercase()       c.to_ascii_lowercase()
 c.to_uppercase()             c.to_lowercase()                   // 完整 Unicode
-c.make_ascii_uppercase()                                        // &mut self，就地修改
+c.make_ascii_uppercase()                                        // &mut self，原地修改
 c.make_ascii_lowercase()
 c.eq_ignore_ascii_case(other: &Char) -> Bool
 
@@ -411,10 +452,10 @@ Char.from_digit(digit: Int, radix: Int) -> Maybe<Char>
 ### UTF-8 / UTF-16 编码 {#utf-8-utf-16-encoding}
 
 ```verum
-c.len_utf8() -> Int                  // 1, 2, 3, 或 4
+c.len_utf8() -> Int                  // 1、2、3 或 4
 c.len_utf16() -> Int                 // 1 或 2
 c.encode_utf8(buf: &mut [Byte]) -> Int      // 返回写入的字节数
-c.encode_utf16(buf: &mut [Int])  -> Int     // 返回写入的码元数
+c.encode_utf16(buf: &mut [Int])  -> Int     // 返回写入的代码单元数
 ```
 
 ### Unicode 类别 {#unicode-categories}
@@ -428,27 +469,32 @@ c.escape_default() -> Text
 
 ### `GeneralCategory` {#generalcategory}
 
-`Char.general_category()` 返回 Unicode 17.0 定义的 30 个类别之一。例如，`'ǅ'` 是首字母大写字母（`GeneralCategory.Lt`），而 `'Ⅻ'` 是字母数字（`GeneralCategory.Nl`）。`Cs` 类别描述代理码点，该范围位于有效 `Char` 值之外。
+`Char.general_category()` 返回 Unicode 17.0 定义的 30 个类别之一。
+例如，`'ǅ'` 是首字母大写字母（`GeneralCategory.Lt`），而 `'Ⅻ'` 是
+字母数字（`GeneralCategory.Nl`）。`Cs` 类别描述代理码位，
+它们不在有效 `Char` 值的范围内。
 [Unicode General_Category 数据](https://www.unicode.org/Public/17.0.0/ucd/extracted/DerivedGeneralCategory.txt)
 
 ```verum
 type GeneralCategory is
-    | Lu | Ll | Lt | Lm | Lo                      // 字母 (Letter)
-    | Mn | Mc | Me                                // 标记 (Mark)
-    | Nd | Nl | No                                // 数字 (Number)
-    | Pc | Pd | Ps | Pe | Pi | Pf | Po            // 标点 (Punctuation)
-    | Sm | Sc | Sk | So                           // 符号 (Symbol)
-    | Zs | Zl | Zp                                // 分隔符 (Separator)
-    | Cc | Cf | Cs | Co | Cn;                     // 其他 (Other)
+    | Lu | Ll | Lt | Lm | Lo                      // 字母（Letter）
+    | Mn | Mc | Me                                // 标记（Mark）
+    | Nd | Nl | No                                // 数字（Number）
+    | Pc | Pd | Ps | Pe | Pi | Pf | Po            // 标点（Punctuation）
+    | Sm | Sc | Sk | So                           // 符号（Symbol）
+    | Zs | Zl | Zp                                // 分隔符（Separator）
+    | Cc | Cf | Cs | Co | Cn;                     // 其他（Other）
 ```
 
 分组谓词：`is_letter()`、`is_mark()`、`is_number()`、
 `is_punctuation()`、`is_symbol()`、`is_separator()`、`is_other()`。
 实现了 `Debug`。
 
-### `CharPattern` — 谓词特征 {#charpattern-predicate-trait}
+### `CharPattern` — 谓词协议 {#charpattern-predicate-trait}
 
-`CharPattern` 由 `Char`（匹配自身）、`fn(Char) -> Bool`（任意谓词）、`AnyChar`（由 `char_any_of(&[c1, c2, ...])` 构建）以及 `CharRange`（由 `char_range(start, end)` 构建）实现。
+`CharPattern` 由 `Char`（匹配自身）、`fn(Char) -> Bool`（任意谓词）、
+`AnyChar`（由 `char_any_of(&[c1, c2, ...])` 构建）以及
+`CharRange`（由 `char_range(start, end)` 构建）实现。
 
 ```verum
 type AnyChar is { chars: &[Char] };
@@ -460,7 +506,7 @@ public fn char_range(start: Char, end: Char) -> CharRange;
 
 pattern.matches(c: Char) -> Bool
 
-// 供 Text.trim_matches、Text.split 等使用
+// 用于 Text.trim_matches、Text.split 等
 s.trim_matches(char_any_of(&[' ', '\t', '\n']))
 ```
 
@@ -486,12 +532,12 @@ let lz  = f"{n:05}";                     // 零填充，宽度 5
 | 字段 | 取值 |
 |---|---|
 | `fill` | 任意字符（默认：空格） |
-| `align` | `<` 左对齐、`>` 右对齐、`^` 居中 |
-| `sign` | `+` 始终显示符号、`-` 仅负数显示（默认）、空格表示正数前导空格 |
-| `#` | 替代形式（十六进制为 `0x`，二进制为 `0b` 等） |
+| `align` | `<` 左对齐，`>` 右对齐，`^` 居中 |
+| `sign` | `+` 总是显示符号，`-` 仅负数显示（默认），空格表示正数前留空格 |
+| `#` | 替代形式（十六进制用 `0x`，二进制用 `0b`，等等） |
 | `0` | 数值零填充 |
 | `width` | 整数；或 `*` 表示从下一个参数读取 |
-| `precision` | 整数；控制浮点数小数位数或字符串截断长度 |
+| `precision` | 整数；控制浮点小数位数 / 字符串截断长度 |
 | `type` | `?` Debug、`x`/`X` 十六进制、`o` 八进制、`b` 二进制、`e`/`E` 科学计数法、`%` 百分比 |
 
 ### 示例 {#examples}
@@ -505,7 +551,7 @@ f"{255:08b}"       // "11111111"
 f"{3.14159:.3}"    // "3.142"
 f"{0.85:.1%}"      // "85.0%"
 f"{42:>10}"        // "        42"
-f"{name:.5}"       // 截断至 5 个字符
+f"{name:.5}"       // 截断为 5 个字符
 ```
 
 ---
@@ -514,7 +560,7 @@ f"{name:.5}"       // 截断至 5 个字符
 
 ### `Write` 协议 {#write-protocol}
 
-格式化输出的目标写入接口。
+格式化输出的写入目标。
 
 ```verum
 public type Write is protocol {
@@ -535,7 +581,8 @@ WriteError.io()           -> WriteError
 WriteError.buffer_full()  -> WriteError
 ```
 
-`WriteErrorKind` 实现了 `Eq`、`Display`、`Debug`。`WriteError` 实现了 `Eq`、`Display`、`Debug`。
+`WriteErrorKind` 实现了 `Eq`、`Display`、`Debug`。`WriteError`
+实现了 `Eq`、`Display`、`Debug`。
 
 ### `TextAlignment` / `Sign` {#textalignment-sign}
 
@@ -560,20 +607,22 @@ public type FormatSpec is {
 
 | 操作 | 结果 |
 |---|---|
-| `FormatSpec.new()`、`FormatSpec.default()` | 左对齐、空格填充、负数显示负号以及十进制整数输出。 |
+| `FormatSpec.new()`、`FormatSpec.default()` | 左对齐、空格填充、仅负数显示负号，以及十进制整数输出。 |
 | `spec.with_width(w)` | 设置最小字段宽度。 |
 | `spec.with_precision(p)` | 设置精度。 |
 | `spec.with_align(a)` | 选择左对齐、右对齐或居中对齐。 |
 | `spec.with_fill(c)` | 选择填充字符。 |
 | `spec.zero_padded()` | 选择右对齐并使用零填充。 |
-| `spec.with_type(t)` | 通过 `'b'`、`'o'`、`'x'` 或 `'X'` 选择整数进制。 |
-| `spec.alternate_form()` | 包含进制前缀，即使数值为零也保留。 |
+| `spec.with_type(t)` | 使用 `'b'`、`'o'`、`'x'` 或 `'X'` 选择整数进制。 |
+| `spec.alternate_form()` | 包含进制前缀，即使数值为零。 |
 
-每个构建器方法都会返回更新后的格式规范。例如，使用 `FormatSpec.new().with_type('x').alternate_form()` 的格式化器会将零输出为 `0x0`，并将 `Int.MIN` 输出为 `-0x8000000000000000`。
+每个构建器方法均返回更新后的格式规范。例如，使用
+`FormatSpec.new().with_type('x').alternate_form()` 的格式化器会为 0 输出 `0x0`，
+并为 `Int.MIN` 输出 `-0x8000000000000000`。
 
 ### `Formatter` / `TextFormatter` {#formatter-textformatter}
 
-每个 `Display` / `Debug` 实现中的接收者类型。实现了 `Write`。
+每个 `Display` / `Debug` 实现中的接收器，实现了 `Write`。
 
 ```verum
 implement Display for Point {
@@ -584,18 +633,20 @@ implement Display for Point {
 
 ```
 
-### 调试辅助构建器 {#debug-helpers}
+### 调试辅助器 {#debug-helpers}
 
-构建器在格式化完成前会借用其输出目标。使用 `field` 添加结构体或元组字段，使用 `entry` 添加列表或映射条目，并调用 `finish()` 写入最终表示。成员顺序即为添加值的顺序。
+构建器会一直借用其目标直到格式化完成。使用 `field` 添加结构体或元组的字段，
+使用 `entry` 添加列表或映射的条目，最后调用 `finish()` 写入表示形式。
+成员顺序即为添加各值的顺序。
 
-| 构建器 | 成员 | 示例输出 |
+| 构建器 | 成员 | 输出示例 |
 |---|---|---|
 | `DebugStruct` | 带标签字段 | `Rect { x: 12, y: 7 }` |
 | `DebugTuple` | 位置字段 | `Pair(12, 7)` |
-| `DebugList` | 值列表 | `[start, a, bc]` |
+| `DebugList` | 值 | `[start, a, bc]` |
 | `DebugMap` | 键值对 | `{left: 1, right: 2}` |
 
-例如，一个函数可以接收可变元组构建器，并通过各自的 `Debug` 实现格式化两个坐标。
+例如，一个函数可以接收可变元组构建器，并通过两个坐标的 `Debug` 实现对其格式化。
 
 ```verum
 mount core.base.protocols.{Formatter, FormatError};
@@ -606,9 +657,14 @@ fn pair_fields(fields: &mut DebugTuple, first: &Int, second: &Int) -> Result<(),
 }
 ```
 
-通过 `let mut fields = out.debug_tuple("Pair")` 创建构建器，然后将 `&mut fields` 和两个坐标传给 `pair_fields`。
+通过 `let mut fields = out.debug_tuple("Pair")` 创建构建器，然后将
+`&mut fields` 与两个坐标传入 `pair_fields`。
 
-`DebugList.entries` 接受元素实现了 `Debug` 的 `Iterator`。映射构建器会先格式化每个键再格式化其值。当某个成员返回 `FormatError` 时，构建器会保留该错误、跳过后续成员，并在 `finish()` 中返回该错误。输出目标会保留其先前的文本内容。若成功，目标格式化器会将其当前生效的格式规范应用于写入的每个组件。
+`DebugList.entries` 接受元素实现了 `Debug` 的 `Iterator`。
+映射构建器会在每个值之前先格式化其键。当某个成员返回
+`FormatError` 时，构建器会保留该错误、跳过后续成员并在 `finish()` 中返回该错误，
+目标仍保留其先前的文本内容。成功时，目标格式化器会将其当前生效的格式规范
+应用于写入的每个组件。
 
 ### 打印函数（需要 `[IO]`） {#print-functions-require-io}
 
@@ -621,50 +677,50 @@ eprintln(s: &Text)
 
 format_debug<T: Debug>(value: &T) -> Text             // 纯函数
 format_display<T: Display>(value: &T) -> Text         // 纯函数
-dbg<T: Debug>(value: T) -> T                          // 打印到 stderr 并原样透传
+dbg<T: Debug>(value: T) -> T                          // 输出到 stderr 并原样返回
 ```
 
-`FormatResult` 即 `Result<(), FormatError>`——它是 `Display.fmt` 和 `Debug.fmt_debug` 的规范返回类型。
+`FormatResult` 是 `Result<(), FormatError>`——`Display.fmt` 与 `Debug.fmt_debug` 的规范返回类型。
 
 ---
 
 ## 正则表达式 {#regex}
 
-`Regex.new(pattern)` 会一次性编译模式。它返回 `Result<Regex, RegexError>`。解析错误会报告解析停止处的字节偏移量。保留 `Regex` 值可用于搜索多个文本或对同一文本执行多项操作。
+`Regex.new(pattern)` 将模式编译一次，返回 `Result<Regex, RegexError>`。解析错误会报告解析停止处的字节偏移量。保存该 `Regex` 值即可搜索多个文本，或对同一文本应用多种操作。
 
 | 方法 | 结果 | 含义 |
 |--------|--------|---------|
 | `is_match(text)` | `Bool` | 是否存在匹配 |
-| `find(text)` | `Maybe<Text>` | 首个匹配项 |
-| `find_all(text)` | `List<Text>` | 所有不重叠的匹配项 |
-| `replace(text, replacement)` | `Text` | 替换首个匹配项 |
-| `replace_all(text, replacement)` | `Text` | 替换每一个匹配项 |
+| `find(text)` | `Maybe<Text>` | 首个匹配 |
+| `find_all(text)` | `List<Text>` | 全部非重叠匹配 |
+| `replace(text, replacement)` | `Text` | 替换首个匹配 |
+| `replace_all(text, replacement)` | `Text` | 替换全部匹配 |
 | `split(text)` | `List<Text>` | 匹配项之间的文本片段 |
-| `captures(text)` | `Maybe<List<Text>>` | 完整匹配项后接编号捕获组 |
+| `captures(text)` | `Maybe<List<Text>>` | 完整匹配及随后的编号捕获组 |
 | `as_str()` | `Text` | 原始模式字符串 |
 
 ### 引擎 {#engine}
 
-全部七种匹配操作共享同一份编译后的程序。[匹配器由 Verum 编写](https://github.com/verum-lang/verum/blob/main/core/text/regex_engine.vr)。
+全部七项匹配操作均借用同一个已编译程序。[匹配器以纯 Verum 编写](https://github.com/verum-lang/verum/blob/main/core/text/regex_engine.vr)。
 
-该匹配器支持以下语法构造：
+匹配器支持以下语法构造：
 
 | 特性 | 说明 |
 |---------|-------|
 | 字面量、`\.` `\$` `\\` `\n` `\t` `\r` | 转义字面量 |
-| `[a-z]`、`[^…]` | 字符范围与字符类内转义 |
+| `[a-z]`、`[^…]` | 字符范围 + 字符类内转义 |
 | `\d \w \s` / `\D \W \S` | ASCII 语义（v1） |
 | `.` | 除 `\n` 外的任意字节 |
 | `*` `+` `?` `{m}` `{m,}` `{m,n}` | 贪婪匹配，可作用于任意原子（含分组） |
-| `(…)` | 位置捕获；分组量词使用最后一次重复的捕获 |
-| `a\|b`（顶层与分组内） | 最左优先分支选择 |
+| `(…)` | 位置捕获组；带量词的分组取最后一次重复的捕获 |
+| `a\|b`（顶层与分组内） | 最左优先分支（leftmost-first alternation） |
 | `^` `$` | 锚点 |
 
-该匹配器使用回溯算法。存在歧义的重复量词可能会消耗与输入长度呈指数级关系的时间。
+匹配器采用回溯算法。存在歧义的重复模式可能会消耗与输入长度呈指数级关系的时间。
 
 ### 替换语法 {#replacement-syntax}
 
-两个替换方法都将 `$0` 解析为完整匹配，将 `$1`、`$2` 及后续数字解析为捕获组，将 `$$` 解析为单个字面量美元符号。它们会读取组号中的所有连续十进制数字。缺失或未参与匹配的捕获组会贡献空字符串。美元符号后接普通文本（如 `$x`）时保持字面量不变。
+两个替换方法均将 `$0` 视为完整匹配，将 `$1`、`$2` 及后续数字视为捕获组，并将 `$$` 视为单个字面量美元符号。它们会消耗组号中连续的所有十进制数字。缺失或未参与匹配的捕获组会贡献空字符串。后跟普通文本的美元符号（如 `$x`）保持原样。
 
 ### 捕获组 {#capture-groups}
 
@@ -684,9 +740,10 @@ fn main() {
 
 ---
 
-## 带标签字面量 {#tagged-literals}
+## 标记字面量 {#tagged-literals}
 
-面向带标签字符串字面量的编译期与运行时校验器。可识别的标签（每个都会编译为 `validate_<tag>(literal_text)` 运行时检查；返回 `false` 时触发 panic）：
+面向标记字符串字面量的编译期与运行期校验器。
+已识别的标记（每个都会编译为一次 `validate_<tag>(literal_text)` 运行时检查；返回 `false` 时 panic）：
 
 ```verum
 json#"{ \"x\": 1 }"                            // → JsonValue
@@ -700,20 +757,24 @@ rx#"..."     re#"..."     // Regex
 ### 运行时校验器 {#runtime-validators}
 
 ```verum
-public fn validate_json(s: Text) -> Bool   // 必须以 { } / [ ] / " " 开头
-public fn validate_sql(s: Text)  -> Bool   // 必须以 SELECT/INSERT/UPDATE/DELETE/CREATE/DROP/ALTER/WITH 开头（不区分大小写）；
-public fn validate_uri(s: Text)  -> Bool   // 必须包含 ://；
+public fn validate_json(s: Text) -> Bool   // 必须以 { } / [ ] / " " 起止
+public fn validate_sql(s: Text)  -> Bool   // 必须以 SELECT/INSERT/UPDATE/DELETE/CREATE/DROP/ALTER/WITH 开头（不区分大小写）
+public fn validate_uri(s: Text)  -> Bool   // 必须包含 ://
 ```
 
-这些校验器属于**结构形态**检查，而非完整解析器——它们会拒绝明显格式错误的输入，但并不保证语法完全有效。如需完整校验，请将值传入专用解析器（`json.parse(&t)`、`sql.parse(&t)` 等）。
+这些校验器仅执行**结构形态**检查，并非完整解析器——
+它们会拒绝明显格式错误的输入，但并不保证语法完全合法。
+若需完整校验，请将值交由专用解析器处理（`json.parse(&t)`、`sql.parse(&t)` 等）。
 
-未知标签可通过 `@meta_macro` 自定义——请参阅[元编程](/zh/docs/language/meta/overview)。
+未知标记可通过 `@meta_macro` 由用户自定义——请参阅
+[元编程](/zh/docs/language/meta/overview)。
 
 ---
 
 ## `TextBuilder` {#textbuilder}
 
-无需反复分配的增量文本构建器。底层由单个可增长的 `Text` 缓冲区支持；每字节均摊复杂度为 O(1)。
+无需重复分配的增量文本构建器。底层由单个可增长的 `Text` 缓冲区支持；
+每字节均摊时间复杂度为 O(1)。
 
 ```verum
 let mut b = TextBuilder.new();
@@ -750,7 +811,10 @@ b.clone()     -> TextBuilder
 
 ## 大小写折叠比较 {#case-folded-comparison}
 
-ASCII 子集的大小写折叠——与 SQLite 文档化的 `NOCASE` 排序规则语义一致。非 ASCII 字节将原样透传；如需完整 Unicode 大小写折叠（`CaseFolding.txt`，状态 = C+S+T），请引入 `cog.verum.collation-icu` 包。
+ASCII 子集大小写折叠——与 SQLite 文档化的 `NOCASE`
+排序规则语义匹配。非 ASCII 字节将原样透传；若需完整的
+Unicode 大小写折叠（`CaseFolding.txt`，status = C+S+T），请引入
+`cog.verum.collation-icu` 软件包。
 
 ```verum
 mount core.text.case_fold.{
@@ -758,12 +822,12 @@ mount core.text.case_fold.{
     compare_ascii_nocase, equal_ascii_nocase,
 };
 
-// 折叠转换
+// 折叠
 let lower: Char = fold_char_ascii('A'.into());          // 'a'
 let lb: Byte    = fold_byte_ascii(0x41 as Byte);        // 0x61
 let ls: Text    = fold_text_ascii(&"Hello".into());     // "hello"
 
-// 比较 — 不分配内存；按字节不区分大小写
+// 比较 —— 零分配；按字节不区分大小写
 let cmp: Ordering = compare_ascii_nocase(&a, &b);
 let eq:  Bool     = equal_ascii_nocase(&a, &b);
 ```
@@ -771,12 +835,13 @@ let eq:  Bool     = equal_ascii_nocase(&a, &b);
 | 函数 | 行为 |
 |----------|-----------|
 | `fold_char_ascii(c)` | `A..Z` → `a..z`；其余保持不变 |
-| `fold_byte_ascii(b)` | 字节版本 — 调用方需预先确保为 ASCII（`b < 0x80`） |
-| `fold_text_ascii(s)` | 整串 ASCII 转小写；非 ASCII 保持原样 |
-| `compare_ascii_nocase(a, b)` | `Ordering` — 基于折叠后字节的字典序比较 |
-| `equal_ascii_nocase(a, b)` | 布尔相等性判断，支持短路退出 |
+| `fold_byte_ascii(b)` | 字节版本——调用方预先保证为 ASCII（`b < 0x80`） |
+| `fold_text_ascii(s)` | 整串 ASCII 小写转换；非 ASCII 保持不变 |
+| `compare_ascii_nocase(a, b)` | `Ordering` —— 对折叠后的字节按字典序比较 |
+| `equal_ascii_nocase(a, b)` | 布尔相等性比较，支持提前退出 |
 
-被 `core.database.sqlite.native.l2_record.collation.NOCASE` 使用，这是原生 SQLite 移植版开箱即用的排序规则。
+该函数族由 `core.database.sqlite.native.l2_record.collation.NOCASE` 使用，
+即原生 SQLite 移植版开箱即用的默认排序规则。
 
 ---
 
@@ -786,11 +851,11 @@ let eq:  Bool     = equal_ascii_nocase(&a, &b);
 
 | 模块 | 类型 | 用途 |
 |---|---|---|
-| `decimal` | `Decimal { coefficient: Int, scale: Int }` | 定点数（标度 0..=18，i64 系数）。PG `NUMERIC` 编解码器。金融负载。 |
-| `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | 任意精度带符号整数（以 `10^9` 为基数的分块，小端序）。 |
-| `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | 以 BigInt 为系数的 Decimal 姊妹类型。标度最高支持 1024。 |
-| `rational` | `Rational { num: BigInt, den: BigInt }` | 规范最简形式（欧几里得 GCD）的精确有理数算术。 |
-| `modular` | （自由函数） | gcd、lcm、ext_gcd、mod_pow、mod_inverse、mod_sqrt、is_probable_prime、crt、crt2 |
+| `decimal` | `Decimal { coefficient: Int, scale: Int }` | 定点数（标度 0..=18，i64 尾数）。PG `NUMERIC` 编解码器。适用于金融计算。 |
+| `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | 任意精度有符号整数（以 `10^9` 为基数的分块，小端序）。 |
+| `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | 采用 `BigInt` 尾数的 `Decimal` 姊妹类型。标度最高支持 1024。 |
+| `rational` | `Rational { num: BigInt, den: BigInt }` | 以规范约分形式表示的精确有理数算术（欧几里得 GCD）。 |
+| `modular` | （自由函数） | `gcd`、`lcm`、`ext_gcd`、`mod_pow`、`mod_inverse`、`mod_sqrt`、`is_probable_prime`、`crt`、`crt2` |
 
 ### `Decimal` {#decimal}
 
@@ -818,7 +883,7 @@ parse_decimal(text: &Text) -> Result<Decimal, DecimalError>
 
 `MAX_SCALE = 18`。`RoundingMode` 为 `HalfEven | HalfUp | HalfDown | Truncate`。
 
-`DecimalError` 为以下之一：
+`DecimalError` 为以下变体之一：
 `ParseEmpty | ParseInvalidChar { byte_offset, byte } | ParseInvalidShape { reason } | ScaleOutOfRange { scale } | Overflow { op } | DivByZero`。
 
 ### `BigInt` {#bigint}
@@ -843,15 +908,16 @@ parse_bigint(text: &Text) -> Result<BigInt, BigIntError>
 ```
 
 常量：`BIGINT_BASE = 10^9`，`BIGINT_DIGITS_PER_CHUNK = 9`。
-乘法采用小学竖式算法，复杂度为 O(N×M)；除法采用 Knuth Algorithm D。
+乘法采用教科书式 O(N×M) 算法；除法采用 Knuth Algorithm D。
 
 ### `BigDecimal` {#bigdecimal}
 
-接口表面与 `Decimal` 相同，但采用 `BigInt` 系数。`MAX_SCALE_BIG = 1024`。
+接口表面与 `Decimal` 相同，但采用 `BigInt` 作为尾数。`MAX_SCALE_BIG = 1024`。
 
 ### `Rational` {#rational}
 
-精确有理数算术。始终保持规范形式（经最大公约数约分）。API 包括 `add` / `sub` / `mul` / `div` / `inv` 以及 `parse_rational`。
+精确有理数算术。始终保持规范形式（经 GCD 约分）。API 包含
+`add` / `sub` / `mul` / `div` / `inv` 以及 `parse_rational`。
 
 ### `modular` {#modular}
 
@@ -860,7 +926,7 @@ parse_bigint(text: &Text) -> Result<BigInt, BigIntError>
 ```verum
 gcd(a: &BigInt, b: &BigInt) -> BigInt
 lcm(a: &BigInt, b: &BigInt) -> BigInt
-ext_gcd(a: &BigInt, b: &BigInt) -> (BigInt, BigInt, BigInt)   // (g, x, y) 满足 a*x + b*y = g
+ext_gcd(a: &BigInt, b: &BigInt) -> (BigInt, BigInt, BigInt)   // (g, x, y)，满足 a*x + b*y = g
 mod_pow(base: &BigInt, exp: &BigInt, modulus: &BigInt) -> Result<BigInt, ModularError>
 mod_inverse(a: &BigInt, m: &BigInt) -> Result<BigInt, ModularError>
 mod_sqrt(a: &BigInt, p: &BigInt) -> Result<BigInt, ModularError>
@@ -873,12 +939,19 @@ crt2(r1: &BigInt, m1: &BigInt, r2: &BigInt, m2: &BigInt) -> Result<BigInt, Modul
 
 ## 实现说明 {#implementation-notes}
 
-- **存储**：解释器可以直接在值中内联编码最多六个 UTF-8 字节。更大的值使用描述符和字节存储。原生存储具有单独的表示形式；两种布局都不是可移植的源码级 ABI。
-- **UTF-8 解码。** 失败时，`from_utf8` 返回一个 `Utf8Error`，其 `valid_up_to()` 给出有效前缀的字节长度。`from_utf8_lossy` 会为每个非法序列的最大子部分发出一个 U+FFFD。例如，`E2 82 41` 解码为 `�A`，而 `FF FF` 解码为 `��`。公开的 `push_byte` 方法要求调用方保持有效的 UTF-8。对于任意输入，请使用字节集合。[Unicode Standard, §3.9](https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-3/)
-- **`&Text` 与 `Text`**：`&Text` 是借用形式（传递开销低）；`Text` 是拥有所有权的形式。`AsRef<Text>` 等协议使大多数 API 可以同时接受两者。
-- **拼接开销**：`s + &t` 会分配一个新的 `Text`。对于大量拼接场景，请使用 `TextBuilder`。
+- **存储**：解释器可将最多 6 个 UTF-8 字节直接编码在值内部；更大的值使用
+  描述符及字节存储。原生存储采用独立表示；两种布局均不构成可移植的源码级 ABI。
+- **UTF-8 解码。** 失败时，`from_utf8` 返回一个 `Utf8Error`，其
+  `valid_up_to()` 给出有效前缀的字节长度。
+  `from_utf8_lossy` 为无效序列的每个最大子部（maximal subpart）输出一个 `U+FFFD`。
+  例如，`E2 82 41` 解码为 `�A`，而 `FF FF` 解码为 `��`。
+  公开方法 `push_byte` 期望调用方维护有效的 UTF-8 编码；处理任意字节输入请使用字节集合。
+  [Unicode 标准，§3.9](https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-3/)
+- **`&Text` 与 `Text`**：`&Text` 是借用形式（传递开销极低）；
+  `Text` 为拥有所有权的形式。诸如 `AsRef<Text>` 的协议使大多数 API 可以同时接受二者。
+- **拼接成本**：`s + &t` 会分配一个新的 `Text`。对于大量拼接场景，请使用 `TextBuilder`。
 
-## 示例 — 词频计数器 {#example-word-frequency-counter}
+## 示例——词频统计器 {#example-word-frequency-counter}
 
 ```verum
 fn word_freq(text: &Text) -> Map<Text, Int> {
@@ -893,54 +966,70 @@ fn word_freq(text: &Text) -> Map<Text, Int> {
 
 ## 一致性与缺陷 {#conformance-defects}
 
-`core-tests/text/` 测试套件锁定了行为契约；每个子模块都有各自的 `audit.md`，记录了开放缺陷与偏差表面。
+`core-tests/text/` 套件锁定了上述契约；每个子模块均有各自的
+`audit.md`，用于记录已知缺陷与漂移表面。
 
-| 子模块 | 状态 | 阻塞原因 | 审计文档 |
+| 子模块 | 状态 | 阻塞原因 | 审计记录 |
 |---|---|---|---|
 | `text/text` | **partial** | §Y 在 Tier 1 下仍未关闭。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/text/audit.md) |
-| `text/char` | **partial** | 两个次要 `@ignore` 锁定项——§B 遗留项与 §D 探测项。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/char/audit.md) |
+| `text/char` | **partial** | 两个次要 `@ignore` 定位用例——§B 遗留项与 §D 探测项。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/char/audit.md) |
 | `text/case_fold` | **stable** | 除上游 `Text.eq` 级联问题外全部通过。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold/audit.md) |
 | `text/builder` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/builder/audit.md) |
-| `text/format` | **stable** | 审计文档说明了 §H 权宜方案；对应的代码生成回归测试仍处于 `@ignore` 状态。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/format/audit.md) |
+| `text/format` | **stable** | 审计文档描述了 §H 变通方案；对应的代码生成回归测试仍标记为 `@ignore`。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/format/audit.md) |
 | `text/regex` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/regex/audit.md) |
 | `text/tagged_literals` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/tagged_literals/audit.md) |
-| `text/numeric/decimal` | **partial** | §A `Int.neg` 派发问题，以及随后的 §B / §C 级联问题。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/decimal/audit.md) |
+| `text/numeric/decimal` | **partial** | §A `Int.neg` 分派问题，及其后的 §B / §C 级联问题。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/decimal/audit.md) |
 | `text/numeric/bigint` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigint/audit.md) |
-| `text/numeric/bigdecimal` | **stable** | 构造函数与符号守卫均成立；add / mul 从 bigint 关闭项级联通过。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigdecimal/audit.md) |
-| `text/numeric/rational` | **stable** | 从 bigint 关闭项级联通过。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/rational/audit.md) |
-| `text/numeric/modular` | **stable** | 不受 §A 传递性阻塞影响。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/modular/audit.md) |
+| `text/numeric/bigdecimal` | **partial** | 构造器与符号守卫通过；`add` / `mul` 受 bigint 关闭级联影响。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigdecimal/audit.md) |
+| `text/numeric/rational` | **stable** | 随 bigint 关闭而级联通过。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/rational/audit.md) |
+| `text/numeric/modular` | **stable** | 处于 §A 传递阻塞范围之外。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/modular/audit.md) |
 
-### 最高杠杆率的开放缺陷 {#highest-leverage-open-defects}
+### 最高杠杆率的已知缺陷 {#highest-leverage-open-defects}
 
-关闭 AOT `mount` 作用域缺陷将级联打通 AOT 路径上剩余的测试缺口：
+关闭 AOT 挂载作用域（mount-scope）缺陷将级联打通 AOT 路径上剩余的测试缺口：
 
-| ID | 表面 | 预估工作量 | 可解除阻塞的测试 |
+| ID | 表面 | 预估工作量 | 解锁测试数 |
 |---|---|---|---:|
-| §Y | AOT 类型检查器遵循 `mount` 作用域名称，使用户代码中 `core.text.ParseError` 优先于 `core.cli.error.ParseError` | 中等（`crates/verum_types/src/infer/modules.rs`） | 1 + 其他未知测试（AOT 路径） |
-| §H | `compile_method_call` 中基础性的 `(&Primitive).value_self_method()` 自动解引用（权宜方案已在标准库落地；代码生成修复作为 `regression_h_ref_int_to_hex_auto_deref_pinned` 处于 `@ignore` 状态） | 多会话 VBC（Verum 字节码）代码生成 | 1（并消除整个标准库中局部 `let` 绑定解引用的强制约定） |
+| §Y | AOT 类型检查器遵循挂载作用域名称，使 `core.text.ParseError` 在用户代码中优先于 `core.cli.error.ParseError` | 中等（`crates/verum_types/src/infer/modules.rs`） | 1 + 未知数量的其他用例（AOT 路径） |
+| §H | `compile_method_call` 中基础性的 `(&Primitive).value_self_method()` 自动解引用（标准库中已落地变通方案；代码生成修复仍以 `regression_h_ref_int_to_hex_auto_deref_pinned` 标记为 `@ignore`） | 跨会话 VBC（Verum 字节码）代码生成 | 1（并可移除整个标准库中通过 let 绑定显式解引用的强制约定） |
 
-解释器控制项与剩余后端限制记录于 [`core-tests/text/text/audit.md`](https://github.com/verum-lang/verum/tree/main/core-tests/text/text/audit.md)。关于 AOT `mount` 作用域假设请参阅 §Y，关于引用自动解引用缺陷请参阅 [`core-tests/text/format/audit.md`](https://github.com/verum-lang/verum/tree/main/core-tests/text/format/audit.md) §H。标准库对后者采用了局部 `let` 绑定权宜方案；但这并未关闭编译器本身的问题。
+解释器控制项与剩余后端限制记录于
+[`core-tests/text/text/audit.md`](https://github.com/verum-lang/verum/tree/main/core-tests/text/text/audit.md)。
+AOT 挂载作用域假设请参阅 §Y，引用自动解引用缺陷请参阅
+[`core-tests/text/format/audit.md`](https://github.com/verum-lang/verum/tree/main/core-tests/text/format/audit.md)
+§H。标准库对后者采用了局部 `let` 绑定的变通方案；但这并未关闭编译器本身的问题。
 
 #### 格式化契约 {#formatting-contract}
 
-标准库中每一个形如 `public fn f(value: &Primitive)` 且在 `value` 上调用值自身方法（value-self method）的自由函数，**必须**通过局部绑定物化该解引用：
+每个形如 `public fn f(value: &Primitive)` 且在 `value` 上调用值接收器方法（value-self method）的标准库自由函数，
+**必须**通过局部变量绑定物化该解引用：
 
 ```verum
 public fn format_hex(value: &Int) -> Text {
-    let v: Int = *value;   // 物化到新的 Int 寄存器中
+    let v: Int = *value;   // 物化为一个新的 Int 寄存器
     v.to_hex()
 }
 ```
 
-裸写的 `value.to_hex()` 形式会静默地将 CBGR（基于能力与代际的引用）指针位作为 `self: Int` 参数传递（派发器将引用寄存器当作值寄存器处理），从而产生乱码——`format_hex(&255)` 返回的是 `"-6c00000002"` 而非 `"ff"`。`(*value).to_hex()` 简写会被当前 Tier 0 代码生成折叠回裸接收者派发形式，因此**无法**生效。`format_lower_exp` / `format_upper_exp` 已建立了同类模式（它们使用了 `float_to_exp(*value, 6, false)`）。
+裸写 `value.to_hex()` 会静默将 CBGR（基于能力与代际的引用）指针位作为 `self: Int` 参数传递
+（分派器会将引用寄存器当成值寄存器处理）并产生乱码——`format_hex(&255)` 曾返回 `"-6c00000002"` 而非 `"ff"`。
+`(*value).to_hex()` 简写会被当前的 Tier 0 代码生成折叠回裸接收器分派，因此**无法保留**解引用语义。
+`format_lower_exp` / `format_upper_exp`（使用 `float_to_exp(*value, 6, false)`）已经确立了同类模式。
 
-#### 由 §B 关闭项锁定的架构规则 {#architectural-rule-pinned-by-the-b-close}
+#### 由 §B 修复锁定的架构规则 {#architectural-rule-pinned-by-the-b-close}
 
-每一个 NaN 装箱（NaN-box）为异种 `Value` 类型的原语（`Char → Int`、`Byte → Int`、`Float32 → Float` 等），对于其内联特性码降级无法从普通用户侧方法调用点触发的每一个 `&mut` 参数方法，**必须**注册一条 `CallM` 路径拦截。`CharSubOpcode` / `ByteSubOpcode` / … 内联特性路径覆盖了内联降级调用形态（`@intrinsic("…")` 声明），但普通用户侧的 `ch.encode_utf8(...)` 会降级为 `CallM`，而 `CallM` 按接收者的运行时类型键控——且 `Char` 的运行时类型为 `Int`。若没有拦截，每次此类调用都会触发 panic 并报错 `"method '…' not found on receiver of runtime kind 'Int'"`。锁定方式：在 `crates/verum_vbc/src/interpreter/dispatch_table/handlers/` 中检索每一个 `<Foreign>SubOpcode::<Method>` 分支，并确保其同级分支位于 `method_dispatch::handle_call_method` 拦截链中。
+凡是会 NaN 装箱为外来种类 `Value` 的基础类型（`Char → Int`、`Byte → Int`、`Float32 → Float` 等），
+对于所有其内建操作码（intrinsic-opcode）降级不会从常规用户侧方法调用点触发的 `&mut` 参数方法，
+**必须**注册一条 `CallM` 路径拦截。`CharSubOpcode` / `ByteSubOpcode` / … 内建路径覆盖了内联降级调用形态
+（`@intrinsic("…")` 声明），但普通的用户侧 `ch.encode_utf8(...)` 会降级为 `CallM`，
+该指令按接收器的运行时种类（runtime kind）进行键控——而 `Char` 的运行时种类是 `Int`。
+若没有该拦截，每次此类调用都会因 `"method '…' not found on receiver of runtime kind 'Int'"` 而 panic。
+校验方式：在 `crates/verum_vbc/src/interpreter/dispatch_table/handlers/` 中搜索每一个
+`<Foreign>SubOpcode::<Method>` 分支，并确保其姊妹分支位于 `method_dispatch::handle_call_method` 拦截链中。
 
 ## 另请参阅 {#see-also}
 
-- [`base`](/zh/docs/stdlib/base) — `Display`、`Debug`、`FromStr`、`ToString` 协议。
-- [`io`](/zh/docs/stdlib/io) — 用于流式文本 I/O 的 `Read` / `Write`。
-- [`collections`](/zh/docs/stdlib/collections) — `Map<Text, V>`、`Set<Text>`。
-- [语言 → 精化类型](/zh/docs/language/refinement-types) — 例如 `Email is Text { self.matches(rx#"^[^@]+@[^@]+$") }`。
+- [`base`](/zh/docs/stdlib/base) —— `Display`、`Debug`、`FromStr`、`ToString` 协议。
+- [`io`](/zh/docs/stdlib/io) —— 用于流式文本 I/O 的 `Read` / `Write`。
+- [`collections`](/zh/docs/stdlib/collections) —— `Map<Text, V>`、`Set<Text>`。
+- [语言 → 精化类型](/zh/docs/language/refinement-types) —— 例如 `Email is Text { self.matches(rx#"^[^@]+@[^@]+$") }`。

@@ -1,64 +1,59 @@
 ---
 sidebar_position: 10
 title: "spiffe — 工作负载身份（SPIFFE / SPIRE）"
-description: "SPIFFE 工作负载身份 — X.509-SVID、JWT-SVID、信任包以及 SPIRE 工作负载 API 客户端。"
+description: "SPIFFE 工作负载身份 — X.509-SVID、JWT-SVID、信任束以及 SPIRE Workload API 客户端。"
 locale: "zh"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "370a0107f26d36be"
+canonicalSha256: "8f819f2ec96b2628"
 slug: "/zh/docs/stdlib/security/spiffe"
 ---
 
 # `core.security.spiffe` — 工作负载身份 {#core-security-spiffe-workload-identity}
 
-:::caution{title="当前构建中的 Workload API 客户端尚未实现后端"}
+:::note{title="传输实现与测试覆盖范围"}
 
-`core.security.spiffe.workload_api` 通过运行时内建函数访问 SPIFFE Workload API，而当前构建并未实现这些内建函数——`connect`、`fetch_jwt_svid`、`fetch_x509_svid` 及其同类方法各自仅包含一次 `@intrinsic("verum.spiffe.…")` 调用，而这些键位于冻结的未实现集合中。调用会在打开任何套接字之前停留在该处，并触发包含该键名的 panic。
+`core.security.spiffe.workload_api` 直接以纯 Verum 实现 SPIFFE Workload API，采用基于 Unix 域套接字的 HTTP/2 上的 gRPC（`core.net.unix`、`core.net.http2`、`core.protobuf.wire` 以及 `core.security.x509`）。
 
-建议阅读代码而非运行：该客户端为 `async` 且需要运行时支持，因此这里记录的是各方法体的结构形态，而非实测执行记录。panic 的形式与同类模块家族一致——参见 [`pq`](/zh/docs/stdlib/security/pq)。
-
-**当前可用的部分：** SPIFFE ID 与信任域（trust-domain）类型、其解析与校验规则以及 SVID 结构体均为普通 Verum 代码，其行为与文档描述一致。
-
-一旦实现了任一 `verum.spiffe.*` 内建函数，本提示即不再适用。
+SPIFFE ID 解析与验证类型已在 `core-tests/security/spiffe/id` 中经过测试。端到端 Workload API 调用需要运行中的 SPIRE Agent 套接字和异步运行时执行，目前尚未通过标准库一致性测试套件（conformance harness）完成验证。
 
 :::
 
 
 ## 什么是 SPIFFE，为什么它很重要？ {#what-is-spiffe-and-why-does-it-matter}
 
-**Secure Production Identity Framework For Everyone**（SPIFFE）是业界针对一个看似简单却至关重要的问题的标准答案：
-“当前这个工作负载的身份是什么？”
+**全民安全生产身份框架**（Secure Production Identity Framework For Everyone，SPIFFE）是针对一个看似简单问题的行业标准答案：“这个工作负载是什么身份？”
 
-在云原生部署中，旧有的模式——基于 IP 地址的防火墙、长生命周期的服务账号、基于人工证书的双向 TLS——在大规模场景下会失效：
+在云原生部署中，旧模式 — 基于 IP 地址的防火墙、长期有效的服务账号、带静态证书的双向 TLS — 在大规模环境下会崩溃：
 
-- Pod 是短暂易变的；其 IP 地址频繁更替。
-- Kubernetes 服务账号仅能授予集群本地作用域。
-- 手动管理证书轮换极易出错；证书过期引发的生产事故屡见不鲜（如 Microsoft Azure、Slack、GitHub 等）。
-- 多集群、多云机群需要一个统一的身份命名空间。
+- Pod 是临时的；它们的 IP 会频繁更替。
+- Kubernetes 服务账号只能被授予集群局部作用域。
+- 手动管理的证书轮换容易出错；证书过期导致的故障屡见不鲜（Microsoft Azure、Slack、GitHub 等）。
+- 多集群、多云舰队需要统一的身份命名空间。
 
 SPIFFE 通过以下组件解决这一问题：
 
-1. **SPIFFE ID** —— 在跨基础设施环境中统一命名工作负载的 URI：`spiffe://<trust-domain>/<path>`。
-2. **SVID** —— 证明该身份的密码学凭据。包含两种形式：X.509-SVID（证书）和 JWT-SVID（持有者令牌）。
-3. **Workload API** —— 一个本地 Unix 域套接字代理（通常为 [SPIRE](https://spiffe.io/docs/latest/spire-about/)），负责签发短生命周期 SVID 并自动轮换。
-4. **信任包（Trust bundles）** —— 用于验证来自对端工作负载的 SVID 的公钥集合。
+1. **SPIFFE ID** — 在基础设施中统一命名工作负载的 URI：`spiffe://<trust-domain>/<path>`。
+2. **SVID** — 证明该 ID 的密码学凭据。有两种形式：X.509-SVID（证书）和 JWT-SVID（承载令牌）。
+3. **Workload API** — 一个本地 Unix 域套接字代理（通常是 [SPIRE](https://spiffe.io/docs/latest/spire-about/)），负责分发短期 SVID 并自动轮换它们。
+4. **信任束（Trust bundles）** — 用于验证来自对等工作负载的 SVID 的公钥集合。
 
 ### 三重承诺 {#the-three-part-promise}
 
-1. **短生命周期凭据** —— SVID 通常有效期为 1 小时，在第 30 分钟时进行轮换。丢失的密钥会迅速失效。
-2. **零环境隐式权限（Zero ambient authority）** —— 希望获取身份的进程必须连接本地 Workload API 套接字，并证明其由内核鉴证的身份（UID、可执行文件路径、K8s Pod 元数据），随后代理才会签发 SVID。
-3. **跨平台** —— 身份可在 K8s 集群、虚拟机、裸金属与无服务器环境之间联邦互通。同一套协议；无论工作负载运行在 AWS EKS、GKE、虚拟机还是裸金属机架上，`spiffe://prod/service` 都具有稳定一致的语义。
+1. **短期凭据** — SVID 通常有效期为 1 小时，并在第 30 分钟时轮换。丢失的密钥会很快失效。
+2. **零环境权限（Zero ambient authority）** — 想要获取身份的进程必须连接到本地 Workload API 套接字，证明其由内核认证的身份（UID、可执行文件路径、K8s Pod 元数据）。随后代理才会签发 SVID。
+3. **跨平台** — 身份可在 K8s 集群、虚拟机、裸金属与无服务器环境之间联邦互通。同一套协议；无论工作负载运行在 AWS EKS、GKE、虚拟机还是裸金属机架上，`spiffe://prod/service` 都具有稳定一致的含义。
 
-## Verum 的集成方式 {#verum-s-integration}
+## Verum 的集成 {#verum-s-integration}
 
-`core/security/spiffe/` 下包含三个文件：
+`core/security/spiffe/` 下的三个文件：
 
-| 文件 | 职责 |
+| 文件 | 作用 |
 |---|---|
-| `id.vr` | `SpiffeId` 类型 —— 解析、校验并渲染 `spiffe://...` URI |
-| `svid.vr` | `X509Svid`、`JwtSvid` 与信任包 —— 带类型的凭据及验证器状态 |
-| `workload_api.vr` | SPIRE Workload API 客户端 —— 获取 SVID 并流式接收轮换更新 |
+| `id.vr` | `SpiffeId` 类型 — 解析、验证、渲染 `spiffe://...` URI |
+| `svid.vr` | `X509Svid`、`JwtSvid`、信任束 — 带类型的凭据 + 验证器状态 |
+| `workload_api.vr` | SPIRE Workload API 客户端 — 获取 SVID、流式接收轮换更新 |
 
-此外还有一个更高层的 Weft 中间件（[`net/weft/spiffe.vr`](/zh/docs/stdlib/net/weft/overview)——不在此子树中），将这些能力封装为 HTTP 认证层。
+此外还有一个更高层的 Weft 中间件（[`net/weft/spiffe.vr`](/zh/docs/stdlib/net/weft/overview) — 不在此子树中），将它们封装为 HTTP 认证层。
 
 ---
 
@@ -70,17 +65,17 @@ SPIFFE 通过以下组件解决这一问题：
 mount core.security.spiffe.id.{SpiffeId, SpiffeIdError};
 
 public type SpiffeId is {
-    trust_domain: Text,        // 类 DNS 格式，例如 "prod.example.com"
-    path: Text,                 // 路径部分，例如 "/ns/team/sa/billing"
+    trust_domain: Text,        // 类 DNS 名称，例如 "prod.example.com"
+    path: Text,                 // 路径组件，例如 "/ns/team/sa/billing"
 };
 ```
 
-一个 SPIFFE ID URI 的格式如下所示：
+一个 SPIFFE ID URI 形如：
 
 ```
 spiffe://prod.example.com/ns/billing/sa/api-gateway
        \__________________/\____________________/
-          trust domain              path
+           信任域（trust domain）     路径（path）
 ```
 
 ### API {#api}
@@ -88,39 +83,39 @@ spiffe://prod.example.com/ns/billing/sa/api-gateway
 ```verum
 implement SpiffeId {
     // 构造
-    pub fn new(trust_domain: Text, path: Text) -> Result<SpiffeId, SpiffeIdError>;
-    pub fn from_trust_domain(trust_domain: Text) -> Result<SpiffeId, SpiffeIdError>;
-    pub fn parse(input: &Text) -> Result<SpiffeId, SpiffeIdError>;
+    public fn new(trust_domain: Text, path: Text) -> Result<SpiffeId, SpiffeIdError>;
+    public fn from_trust_domain(trust_domain: Text) -> Result<SpiffeId, SpiffeIdError>;
+    public fn parse(input: &Text) -> Result<SpiffeId, SpiffeIdError>;
 
     // 访问器
-    pub fn trust_domain(&self) -> &Text;
-    pub fn path(&self) -> &Text;
-    pub fn is_trust_domain_id(&self) -> Bool;   // 仅当无路径部分时为 true
+    public fn trust_domain(&self) -> &Text;
+    public fn path(&self) -> &Text;
+    public fn is_trust_domain_id(&self) -> Bool;   // 当且仅当无路径组件时为 true
 
     // 渲染
-    pub fn to_uri(&self) -> Text;               // "spiffe://td/path"
+    public fn to_uri(&self) -> Text;               // "spiffe://td/path"
 
     // 查询
-    pub fn is_member_of(&self, trust_domain: &Text) -> Bool;
+    public fn is_member_of(&self, trust_domain: &Text) -> Bool;
 }
 ```
 
-### 校验规则（遵循 SPIFFE 规范） {#validation-rules-from-the-spiffe-spec}
+### 验证规则（源自 SPIFFE 规范） {#validation-rules-from-the-spiffe-spec}
 
 信任域（Trust domain）：
 
-- 长度 1–255 字节。
+- 1–255 字节。
 - 仅允许 `a-z`、`0-9`、`-`、`.`、`_`。
-- 不区分大小写，但规范化为全小写。
-- 不能以点号开头或结尾；不能出现连续两个点号。
+- 不区分大小写，但规范形式为小写。
+- 不能有前导/尾随点号；不能有两个连续点号。
 
 路径（Path）：
 
-- 必须以 `/` 开头（对于仅含信任域的 ID 则为空）。
-- 每个分段须符合 URL 安全字符：`a-z`、`A-Z`、`0-9`、`-`、`.`、`_`、`~`、子分隔符（sub-delims）、`:`、`@`、`%`。
+- 以 `/` 开头（对于仅含信任域的 ID 则为空）。
+- 每个分段均为 URL 安全字符：`a-z`、`A-Z`、`0-9`、`-`、`.`、`_`、`~`、sub-delims、`:`、`@`、`%`。
 - 总长度 ≤ 2048 字节。
 
-无效输入将返回带类型的错误：
+无效输入会返回带类型的错误：
 
 ```verum
 public type SpiffeIdError is
@@ -146,60 +141,59 @@ assert(id.is_member_of(&"prod.example.com"));
 
 ---
 
-## SVID —— 凭据 {#svids-credentials}
+## SVID — 凭据 {#svids-credentials}
 
-包含两种形式，每种均配有对应的*信任包（trust bundle）*类型。
+有两种形式，每种都配有对应的*信任束*（trust bundle）类型。
 
 ### `X509Svid` — 基于证书 {#x509svid-certificate-based}
 
 ```verum
-// svid.vr 复用 TLS 协议栈的证书和私钥类型，而不另行定义 DER 二进制变体——
-// 单一解析器，单一审计面。
-mount core.net.tls.{Certificate, PrivateKey};
+// svid.vr 复用 X.509 栈的证书和密钥类型，而不是定义自己的 DER 二进制块变体 —
+// 统一解析器，统一审计。
+mount core.security.x509.credential.{Certificate, PrivateKey};
 
 public type X509Svid is {
-    /// 绑定在叶子证书 URI SAN 中的 SPIFFE ID。
+    /// 绑定在叶证书 URI SAN 中的 SPIFFE ID。
     id: SpiffeId,
-    /// 叶子证书在前，随后是中间证书链。
+    /// 叶证书在前，后接中间证书链。
     cert_chain: List<Certificate>,
-    /// 叶子证书对应的私钥（通常为 ECDSA-P256 或 Ed25519）。
-    /// 敏感数据 —— 析构时应擦除。
+    /// 叶证书的私钥（通常为 ECDSA-P256 或 Ed25519）。
+    /// 敏感数据 — 释放前请擦除。
     private_key: PrivateKey,
-    /// 叶子证书的 NotAfter 过期时间。
+    /// 叶证书的 NotAfter 过期时间。
     expires_at: Instant,
 };
 
 implement X509Svid {
-    pub fn new(id: SpiffeId, cert_chain: List<Certificate>,
-               private_key: PrivateKey, expires_at: Instant) -> X509Svid;
-    pub fn id(&self) -> &SpiffeId;
-    pub fn cert_chain(&self) -> &List<Certificate>;
-    pub fn private_key(&self) -> &PrivateKey;
-    pub fn expires_at(&self) -> Instant;
-    pub fn is_expired(&self, now: Instant) -> Bool;
+    public fn new(id: SpiffeId, cert_chain: List<Certificate>,
+                  private_key: PrivateKey, expires_at: Instant) -> X509Svid;
+    public fn id(&self) -> &SpiffeId;
+    public fn cert_chain(&self) -> &List<Certificate>;
+    public fn private_key(&self) -> &PrivateKey;
+    public fn expires_at(&self) -> Instant;
+    public fn is_expired(&self, now: Instant) -> Bool;
 }
 
 public type X509Bundle is {
     trust_domain: Text,
-    /// 有权为该信任域签发对端 SVID 的 CA 证书列表。
+    /// 被授权为该信任域签发对等 SVID 的 CA 证书。
     cas: List<Certificate>,
 };
 
 implement X509Bundle {
-    pub fn new(trust_domain: Text, cas: List<Certificate>) -> X509Bundle;
-    pub fn trust_domain(&self) -> &Text;
-    pub fn cas(&self) -> &List<Certificate>;
+    public fn new(trust_domain: Text, cas: List<Certificate>) -> X509Bundle;
+    public fn trust_domain(&self) -> &Text;
+    public fn cas(&self) -> &List<Certificate>;
 }
 
 public type X509BundleSet is {
-    /// 每个信任域对应一项——联邦部署中会包含多项；
-    /// 单域部署中恰好包含一项。
+    /// 每个信任域对应一项 — 联邦部署持有多个；
+    /// 单域部署仅持有一个。
     bundles: List<X509Bundle>,
 };
 ```
 
-使用场景 —— **将 SPIFFE 身份置于证书 SAN 中的双向 TLS（mTLS）**。
-TLS 握手时的客户端证书即为一个 `X509Svid`；服务端使用其 `X509BundleSet` 对其进行验证。对端身份即为已验证证书中的 SPIFFE URI SAN。
+使用场景 — **在证书 SAN 中携带 SPIFFE 身份的双向 TLS**。TLS 握手的客户端证书是一个 `X509Svid`；服务端根据其 `X509BundleSet` 验证它。对等方身份 = 已验证证书中的 SPIFFE URI SAN。
 
 ### `JwtSvid` — 基于令牌 {#jwtsvid-token-based}
 
@@ -207,51 +201,51 @@ TLS 握手时的客户端证书即为一个 `X509Svid`；服务端使用其 `X50
 public type JwtSvid is {
     /// 主体 SPIFFE ID（JWT "sub" 声明的副本）。
     id: SpiffeId,
-    /// 受众列表 —— JWT "aud" 声明。
+    /// 受众列表 — JWT "aud" 声明。
     audiences: List<Text>,
     /// 紧凑序列化的 JWT（"header.payload.signature"）。
     token: Text,
     /// 解析后的 "exp" 声明。
     expires_at: Instant,
-    /// 若存在，则为解析后的 "iat" 声明。
+    /// 解析后的 "iat" 声明（若存在）。
     issued_at: Maybe<Instant>,
-    /// 其余声明，以不透明 JSON 透传保留。
+    /// 其余声明作为不透明 JSON 透传。
     extra_claims: Text,
 };
 
 implement JwtSvid {
-    pub fn id(&self) -> &SpiffeId;
-    pub fn token(&self) -> &Text;
-    pub fn audiences(&self) -> &List<Text>;
-    pub fn expires_at(&self) -> Instant;
-    pub fn issued_at(&self) -> &Maybe<Instant>;
-    pub fn is_expired(&self, now: Instant) -> Bool;
+    public fn id(&self) -> &SpiffeId;
+    public fn token(&self) -> &Text;
+    public fn audiences(&self) -> &List<Text>;
+    public fn expires_at(&self) -> Instant;
+    public fn issued_at(&self) -> &Maybe<Instant>;
+    public fn is_expired(&self, now: Instant) -> Bool;
 }
 
 public type JwtBundle is {
     trust_domain: Text,
-    /// JWKS 格式的受信任签名公钥 JSON（RFC 7517）。
+    /// 受信任签名密钥的 JWKS 格式 JSON（RFC 7517）。
     jwks: Text,
 };
 
 implement JwtBundle {
-    pub fn new(trust_domain: Text, jwks: Text) -> JwtBundle;
-    pub fn trust_domain(&self) -> &Text;
-    pub fn jwks(&self) -> &Text;
+    public fn new(trust_domain: Text, jwks: Text) -> JwtBundle;
+    public fn trust_domain(&self) -> &Text;
+    public fn jwks(&self) -> &Text;
 }
 ```
 
-使用场景 —— **在不便使用 mTLS 时（例如代理会剥离客户端证书、或浏览器客户端等场景），通过 HTTP `Authorization: Bearer ...` 实现服务间认证**。JWT 在其 `sub` 声明中携带 SPIFFE ID。
+使用场景 — **用于服务间认证的 HTTP `Authorization: Bearer ...`**，适用于 mTLS 不便使用的场景（例如代理剥离了客户端证书、浏览器客户端等）。JWT 在其 `sub` 声明中携带 SPIFFE ID。
 
-### 信任包集合 {#bundle-sets}
+### 信任束集合 {#bundle-sets}
 
-`X509BundleSet` 与 `JwtBundleSet` 为每个信任域保存一个信任包——工作负载通常需要验证来自自身信任域以及任何与之互通的联邦信任域的对端身份。
+`X509BundleSet` 和 `JwtBundleSet` 为每个信任域保存一个信任束 — 工作负载通常既需要验证来自自身信任域的对等方，也需要验证与其互操作的任何联邦信任域的对等方。
 
 ---
 
 ## Workload API 客户端 — `core.security.spiffe.workload_api` {#workload-api-client-core-security-spiffe-workloadapi}
 
-SPIRE Workload API 作为本地代理运行，监听 Unix 域套接字（默认为 `unix:/tmp/spire-agent/public/api.sock` 或 `unix:/run/spire/sockets/agent.sock`）。进程连接后即可获取 SVID 与信任包，并自动接收轮换更新。
+SPIRE Workload API 作为本地代理运行，监听 Unix 域套接字（默认路径为 `unix:/tmp/spire-agent/public/api.sock` 或 `unix:/run/spire/sockets/agent.sock`）。进程连接后即可接收 SVID 与信任束，并自动获得轮换更新。
 
 ### 套接字发现 {#socket-discovery}
 
@@ -264,7 +258,7 @@ mount core.security.spiffe.workload_api.{
 public fn endpoint_socket() -> Result<Text, WorkloadApiError>;
 ```
 
-按 SPIFFE 规范解析套接字路径：
+按照 SPIFFE 规范解析套接字路径：
 
 1. `SPIFFE_ENDPOINT_SOCKET` 环境变量（最高优先级）。
 2. 默认操作系统路径（`/tmp/spire-agent/public/api.sock`）。
@@ -277,52 +271,52 @@ mount core.async.cancellation.{CancellationToken};
 
 public type WorkloadApiClient is {
     socket_path: Text,
-    handle: UInt64,
+    // 外加不透明的内部 HTTP/2-over-UDS 会话状态
 };
 
 implement WorkloadApiClient {
-    /// 使用环境变量或默认套接字路径进行连接。
-    pub async fn connect() -> Result<WorkloadApiClient, WorkloadApiError>;
+    /// 使用环境变量或默认套接字路径建立连接。
+    public async fn connect() -> Result<WorkloadApiClient, WorkloadApiError>;
 
     /// 连接到显式指定的 UDS 路径（用于测试或非标准部署）。
-    pub async fn connect_to(socket_path: &Text)
+    public async fn connect_to(socket_path: &Text)
         -> Result<WorkloadApiClient, WorkloadApiError>;
 
-    pub fn socket_path(&self) -> &Text;
+    public fn socket_path(&self) -> &Text;
 
-    /// 一次性获取 X.509-SVID。对于需要感知轮换的应用，请使用
-    /// 每次轮换时产出更新的 `x509_svid_stream`。
-    pub async fn fetch_x509_svid(&self)
+    /// 单次获取 X.509-SVID。对于需要感知轮换的应用，请使用
+    /// 会在每次轮换时产生更新的 `x509_svid_stream`。
+    public async fn fetch_x509_svid(&self)
         -> Result<X509SvidResponse, WorkloadApiError>;
 
-    /// 流式接收 X.509-SVID 更新。每次轮换或信任包变更时均会产出项。
-    /// 遵循 `token` 进行取消控制。
-    pub fn x509_svid_stream(&self, token: &CancellationToken) -> X509SvidStream;
+    /// 流式接收 X.509-SVID 更新。在每次轮换和信任束变更时产生条目。
+    /// 通过 `token` 响应取消请求。
+    public fn x509_svid_stream(&self, token: &CancellationToken) -> X509SvidStream;
 
-    /// 为指定受众获取带签名的 JWT-SVID。`subject` 为可选项——
-    /// 省略时，代理将选择此工作负载的默认身份。
-    pub async fn fetch_jwt_svid(
+    /// 为指定受众获取签名后的 JWT-SVID。`subject` 为可选项 —
+    /// 省略时，代理将为此工作负载选择默认身份。
+    public async fn fetch_jwt_svid(
         &self,
         audiences: &[Text],
         subject: Maybe<&SpiffeId>,
     ) -> Result<JwtSvidResponse, WorkloadApiError>;
 
-    /// 流式接收 JWT 信任包更新。
-    pub fn jwt_bundles_stream(&self, token: &CancellationToken) -> JwtBundlesStream;
+    /// 流式接收 JWT 信任束更新。
+    public fn jwt_bundles_stream(&self, token: &CancellationToken) -> JwtBundlesStream;
 
-    /// 使用代理自身的信任包针对给定受众校验 JWT-SVID——
-    /// 当你不想自行管理信任包时非常便捷。
-    pub async fn validate_jwt_svid(
+    /// 使用代理自身的信任束针对给定受众验证 JWT-SVID —
+    /// 当你不想自行管理信任束时非常方便。
+    public async fn validate_jwt_svid(
         &self,
         audience: &Text,
         token: &Text,
     ) -> Result<JwtSvid, WorkloadApiError>;
 
-    pub async fn close(&self) -> Result<(), WorkloadApiError>;
+    public async fn close(&self) -> Result<(), WorkloadApiError>;
 }
 ```
 
-`X509SvidStream` 与 `JwtBundlesStream` 均实现了 [`Stream`](/zh/docs/stdlib/async#stream) 和 [`AsyncIterator`](/zh/docs/stdlib/async#stream)——既可以调用 `.poll_next(cx)`，也可以使用 `for await item in stream { ... }`。
+`X509SvidStream` 和 `JwtBundlesStream` 均实现了 [`Stream`](/zh/docs/stdlib/async#stream) 和 [`AsyncIterator`](/zh/docs/stdlib/async#stream) — 你既可以调用 `.poll_next(cx)`，也可以使用 `for await item in stream { ... }`。
 
 ### 错误类型 {#errors}
 
@@ -330,33 +324,34 @@ implement WorkloadApiClient {
 public type WorkloadApiError is
     | NoEndpointConfigured              // SPIFFE_ENDPOINT_SOCKET 未设置/为空且无默认路径
     | ConnectFailed(UnixError)          // 套接字连接失败
-    | HandshakeFailed(Text)             // gRPC 握手或 TLS 错误
+    | HandshakeFailed(Text)             // gRPC 握手 / TLS 错误
     | RpcError { code: Int, message: Text }
     | ResponseMalformed(Text)
-    | SvidParseError(SpiffeIdError)     // 返回的 SVID 中包含无效的 SPIFFE ID
-    | NoIdentityAvailable               // 代理没有该工作负载对应的 SVID
+    | SvidParseError(SpiffeIdError)     // 返回的 SVID 中包含无效 SPIFFE ID
+    | NoIdentityAvailable               // 代理没有为此工作负载分配 SVID
     | Cancelled                          // 取消令牌已触发
     | Closed;                            // 客户端已关闭
 ```
 
-### 快速示例 —— 单次获取 SVID {#quick-example-fetch-an-svid-once}
+### 快速示例 — 单次获取 SVID {#quick-example-fetch-an-svid-once}
 
 ```verum
 mount core.security.spiffe.workload_api.{WorkloadApiClient};
 
 async fn get_my_identity() -> Result<(), Error> {
-    // connect() 会自动解析 SPIFFE_ENDPOINT_SOCKET 环境变量或回退到默认路径。
+    // connect() 会自动解析 SPIFFE_ENDPOINT_SOCKET
+    // 环境变量，或回退到默认路径。
     let client = WorkloadApiClient.connect().await?;
     let resp = client.fetch_x509_svid().await?;
 
     let me = &resp.svids[0];
     print(f"I am: {me.id().to_uri()}");
     print(f"My cert expires at: {me.expires_at()}");
-    Ok(())
+    Result.Ok(())
 }
 ```
 
-### 快速示例 —— 自动轮换 {#quick-example-rotate-automatically}
+### 快速示例 — 自动轮换 {#quick-example-rotate-automatically}
 
 ```verum
 mount core.async.task;
@@ -366,126 +361,126 @@ async fn run_with_rotation(mut app_tls_config: TlsConfig) {
     let token = CancellationToken.new();
     let client = WorkloadApiClient.connect().await.unwrap();
 
-    // 每次 SPIRE 轮换时，该流都会产出新的 SVID。
+    // 每当 SPIRE 轮换 SVID 时，流都会产生新的 SVID。
     let mut stream = client.x509_svid_stream(&token);
 
-    // 后台任务在每次收到新 SVID 时重新加载 TLS 配置。
+    // 后台任务：每当收到新的 SVID 时重新加载 TLS 配置。
     // 取消 `token` 即可干净地关闭该流。
-    task.spawn(async move {
+    task.spawn(async {
         for await update in stream {
             match update {
-                Ok(resp) => reload_tls(&mut app_tls_config, &resp.svids[0]),
-                Err(e)   => log_error(&f"SVID stream error: {e}"),
+                Result.Ok(resp) => reload_tls(&mut app_tls_config, &resp.svids[0]),
+                Result.Err(e)   => log_error(&f"SVID stream error: {e}"),
             }
         }
     });
 
-    // 应用程序继续运行...
+    // 你的应用程序继续运行...
 }
 ```
 
-这正是 [`net/weft/spiffe.vr`](/zh/docs/stdlib/net/weft/overview) 中 `SpiffeAuthLayer` 与 `SpiffeClientTransport` 背后的模式——它们在后台管理 SVID 流，并将刷新后的凭据交给 TLS 协议栈。
+这正是 [`net/weft/spiffe.vr`](/zh/docs/stdlib/net/weft/overview) 中 `SpiffeAuthLayer` 和 `SpiffeClientTransport` 背后的模式 — 它们在后台管理 SVID 流，并将新鲜的凭据交给 TLS 栈。
 
 ---
 
 ## 部署模式 {#deployment-patterns}
 
-### 基于 SPIFFE 的 mTLS（服务间通信） {#mtls-with-spiffe-service-to-service}
+### 使用 SPIFFE 的 mTLS（服务间通信） {#mtls-with-spiffe-service-to-service}
 
 ```
      ┌───────────┐   ┌────────────┐   ┌───────────┐
      │ Service A │   │   SPIRE    │   │ Service B │
-     │  (服务 A) │   │   agent    │   │  (服务 B) │
+     │           │   │   agent    │   │           │
      └─────┬─────┘   └─────┬──────┘   └─────┬─────┘
            │ attach()       │                │ attach()
            ▼                ▼                ▼
-       X509Svid         (每 30 分钟          X509Svid
-       (bundle)          轮换一次)           (bundle)
-
+       X509Svid        (每 30 分钟           X509Svid
+       (bundle)         轮换一次)            (bundle)
+                                          
        A 通过 TLS 与 B 通信：
-         握手阶段：A 出示其 X509Svid（客户端证书）
-                   B 使用其信任包进行验证
-                   A 使用其信任包验证 B 的证书
-         授权阶段：A 检查 B 证书 SAN 中的 SPIFFE ID 是否在允许列表中；
-                   B 执行对等检查
+         握手： A 出示其 X509Svid（客户端证书）
+                B 使用其信任束进行验证
+                A 使用其信任束验证 B 的证书
+         授权： A 对照允许列表检查 B 证书 SAN 中的 SPIFFE ID；
+                B 执行对等检查
 ```
 
-### JWT-SVID 持有者令牌 {#jwt-svid-bearer-token}
+### JWT-SVID 承载令牌 {#jwt-svid-bearer-token}
 
 ```
      ┌───────────┐      ┌────────────┐    ┌──────────┐
      │ Service A │      │   SPIRE    │    │  API GW  │
      └─────┬─────┘      └─────┬──────┘    └────┬─────┘
-           │ fetch_jwt_svid    │                │
-           │  (audience=gw)    ▼                │
-           │◀──── jwt ────┐                     │
-           │              ▼                     │
-           │       jwt:{sub:"spiffe://prod/A",  │
-           │            aud:["gw"],             │
-           │            exp:Instant+1h}         │
-           │                                    │
+           │ fetch_jwt_svid    │                 │
+           │  (audience=gw)    ▼                 │
+           │◀──── jwt ────┐                      │
+           │              ▼                      │
+           │       jwt:{sub:"spiffe://prod/A",   │
+           │            aud:["gw"],              │
+           │            exp:Instant+1h}          │
+           │                                     │
            │ GET /api  Authorization: Bearer <jwt>
-           │───────────────────────────────────▶│
-           │                                    │ 使用信任包验证签名
-           │                                    │ 检查 sub 是否匹配 ACL
-           │                                    │ 检查 aud 是否包含 "gw"
-           │                                    │ 放行请求
+           │─────────────────────────────────────▶
+           │                                     │ 使用信任束验证签名
+           │                                     │ 检查 sub 是否匹配 ACL
+           │                                     │ 检查 aud 是否包含 "gw"
+           │                                     │ 继续处理
 ```
 
 ---
 
-## 安全性考量 {#security-considerations}
+## 安全考量 {#security-considerations}
 
 ### 信任域纪律 {#trust-domain-discipline}
 
-同一个信任域内的工作负载隐式信任彼此由 SPIRE 签发的 SVID。跨信任域联邦需要交换*信任包（bundles）*——由信任域管理员发布其信任包，对端导入后即可信任其 SVID。
+同一个信任域内的工作负载会隐式信任彼此由 SPIRE 签发的 SVID。跨信任域联邦需要交换*信任束* — 信任域管理员发布自己的信任束；对等方导入后即可信任其 SVID。
 
-切勿随意混用信任域。若让 `spiffe://staging/` 与 `spiffe://prod/` 共享同一个信任包，等同于将生产环境的身份权限授予预发布工作负载。
+切勿随意混用信任域。让 `spiffe://staging/` 与 `spiffe://prod/` 共享信任束，等同于授予预发布工作负载生产环境身份。
 
 ### SVID 轮换 {#svid-rotation}
 
-未订阅信任包轮换的工作负载将在 SVID 过期时发生服务中断。请始终订阅流——切勿只调用一次 `fetch_*` 然后永久缓存。
+不感知信任束轮换的工作负载会在其 SVID 过期时发生故障。务必订阅更新流 — 切勿仅调用一次 `fetch_*` 然后永久缓存。
 
 ### 私钥保护 {#private-key-protection}
 
 `X509Svid.private_key` 属于敏感数据。切勿：
 
-- 将其写入日志。
-- 将其传输到工作负载外部。
-- 未经加密即写入磁盘。
+- 将其记录到日志中。
+- 将其传输到工作负载之外。
+- 在未加密的情况下写入磁盘。
 
-SPIRE 通过本地 Unix 域套接字投递凭据，旨在将私钥保留在进程内存中，绝不落盘。
+SPIRE 通过本地 Unix 域套接字进行传输的设计，正是为了让密钥始终保留在进程内存中，绝不落盘。
 
-析构时可使用 [`zeroise`](/zh/docs/stdlib/subtle) 擦除内存（计划中的 P1 任务）。
+释放秘密密钥字节前，请使用 [`core.subtle.zeroize.secure_zero`](/zh/docs/stdlib/subtle#zeroise-clearing-secrets-from-memory) 进行擦除。
 
 ### 时钟偏移 {#clock-skew}
 
-SVID 过期时间采用绝对时间。时钟严重偏移的工作负载要么会继续使用已过期的证书（攻击者获利），要么会拒绝合法的 SVID（导致自身拒绝服务）。请运行 NTP 校时，并在时钟偏差超过 5 分钟时拒绝启动。
+SVID 过期时间是绝对时间。时钟严重偏移的工作负载要么会继续使用已过期的证书（攻击者获利），要么会拒绝有效的 SVID（造成自身拒绝服务）。请运行 NTP。如果时钟偏差超过 5 分钟，应拒绝启动。
 
-### 本模块不涵盖的职责 {#what-this-module-doesn-t-do}
+### 本模块不负责的内容 {#what-this-module-doesn-t-do}
 
-- 它不负责运行 SPIRE。你需要自行部署 SPIRE——包括服务器（签发 SVID）、代理（本模块交互的本地套接字）以及鉴证器（attestors，代理借以验证连接进程的机制）。
-- 它不管理信任包的分发。信任包来自 SPIRE 代理（同一个 Workload API），信任包联邦则在服务器层面处理。
-- 它不能替代高层代码中的标准 TLS 证书校验——请将其作为 `TlsConfig` 的凭据材料来源，而非独立验证器。
+- 它不负责运行 SPIRE。你需要自行部署 SPIRE — 包括 Server（签发 SVID）、Agent（本模块通信的本地套接字）以及 Attestor（Agent 用来验证连接进程身份的机制）。
+- 它不负责管理信任束分发。信任束来自 SPIRE Agent（同一个 Workload API），而信任束联邦由服务端层面处理。
+- 它不能替代高层代码中的标准 TLS 证书验证 — 应将其用作 `TlsConfig` 的凭据来源，而非独立的验证器。
 
 ---
 
 ## 文件布局 {#file-layout}
 
-| 文件 | 职责 |
+| 文件 | 作用 |
 |---|---|
-| `core/security/spiffe/id.vr` | `SpiffeId` 类型 —— 解析 + 校验 |
-| `core/security/spiffe/svid.vr` | `X509Svid`、`JwtSvid`、信任包、响应类型 |
+| `core/security/spiffe/id.vr` | `SpiffeId` 类型 — 解析与验证 |
+| `core/security/spiffe/svid.vr` | `X509Svid`、`JwtSvid`、信任束、响应类型 |
 | `core/security/spiffe/workload_api.vr` | SPIRE Workload API 客户端 |
-| `core/security/spiffe/mod.vr` | 公共重导出 |
+| `core/security/spiffe/mod.vr` | 公开重新导出 |
 
 ## 相关模块 {#related-modules}
 
-- [`net.weft.spiffe`](/zh/docs/stdlib/net/weft/spiffe) —— 封装这些类型以实现逐请求 SPIFFE 认证的 HTTP 中间件。
-- [`core.net.tls`](/zh/docs/stdlib/net/tls/) —— 将 `X509Svid` 用作身份证书，将 `X509BundleSet` 用作信任根。
-- [`core.security.secrets`](/zh/docs/stdlib/security/secrets) —— 如果除身份外还需要机密信息（例如数据库密码），请从密钥存储中获取。
+- [`net.weft.spiffe`](/zh/docs/stdlib/net/weft/spiffe) — 封装这些类型以实现按请求 SPIFFE 认证的 HTTP 中间件。
+- [`core.net.tls`](/zh/docs/stdlib/net/tls/) — 将 `X509Svid` 用作身份证书，将 `X509BundleSet` 用作信任根。
+- [`core.security.secrets`](/zh/docs/stdlib/security/secrets) — 如果你除了身份之外还需要密钥（例如数据库密码），请从密钥存储中获取。
 
-## 参考文献 {#references}
+## 参考资料 {#references}
 
 - [SPIFFE 规范](https://github.com/spiffe/spiffe/blob/main/standards/SPIFFE.md)
 - [SPIFFE-ID 规范](https://github.com/spiffe/spiffe/blob/main/standards/SPIFFE-ID.md)

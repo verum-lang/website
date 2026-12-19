@@ -1,87 +1,77 @@
 ---
 sidebar_position: 5
-title: Mehrstufiges Quoting
-description: "Meta-Funktionen ausführen, die Meta-Funktionen erzeugen – stufenübergreifende Referenzen, `lift` und der `$$`-Escape."
+title: "Mehrstufiges Quoting"
+description: 'N-stufige Metaprogrammierung in Verum — `meta(N)`, `quote(M)`, stufenübergreifendes `lift`, `$(stage N){ ... }` und `$$`-Escapes.'
 locale: "de"
 canonicalId: "language/meta/staging"
-canonicalSha256: "5b83b5d2ca73bf6e"
+canonicalSha256: "6e48ddee46b60c87"
 slug: "/de/docs/language/meta/staging"
 ---
 
 # Mehrstufiges Quoting {#multi-stage-quoting}
 
-In der gewöhnlichen Metaprogrammierung erzeugt eine `meta fn` auf
-**Stufe 1** Code, der auf **Stufe 0** (dem eigentlichen Programm) läuft.
-Das genügt für Derives, einfache DSLs und den Großteil der
-Kompilierzeit-Codegenerierung. Manchmal genügt es jedoch nicht.
+Bei der einstufigen Metaprogrammierung läuft eine `meta fn` auf **Stufe 1** und
+erzeugt Code für **Stufe 0** (Laufzeit). Verum verallgemeinert dies zum
+**N-stufigen Quoting**: Eine Stufe-2-Funktion generiert Stufe-1-Meta-Funktionen,
+eine Stufe-3-Funktion generiert Stufe-2-Funktionen und so weiter.
 
-Verum unterstützt **N-stufiges Quoting** – eine Meta-Funktion kann
-selbst eine Meta-Funktion erzeugen, die wiederum eine weitere erzeugt
-usw. Jede zusätzliche Stufe eröffnet neue Möglichkeiten,
-Kompilierzeit-Arbeit zu strukturieren, erhöht aber auch die konzeptionelle
-Komplexität. Diese Seite behandelt, wann Sie mehr als eine Stufe
-benötigen, wie Sie die zusätzliche Buchführung handhaben und wie der
-Compiler Referenzen verfolgt, die Stufengrenzen überschreiten.
+## Stufen und Stufenarithmetik {#stages-and-stage-arithmetic}
 
-## Stufen auf einen Blick {#stages-at-a-glance}
+| Stufe | Syntax | Generiert |
+|:-----:|--------|-----------|
+| 0 | `fn` (Laufzeit) | Wird zur Laufzeit ausgeführt |
+| 1 | `meta fn` / `meta(1) fn` | `quote { ... }` oder `quote(0) { ... }` → Stufe-0-Code |
+| 2 | `meta(2) fn` | `quote { ... }` oder `quote(1) { ... }` → Stufe-1-`meta fn`-Code |
+| 3 | `meta(3) fn` | `quote { ... }` oder `quote(2) { ... }` → Stufe-2-`meta(2) fn`-Code |
 
-| Stufe | Was wo läuft                                                          |
-|:-----:|-----------------------------------------------------------------------|
-| 0     | Laufzeit – das Programm, das der Benutzer ausführt                    |
-| 1     | Kompilierzeit – Meta-Funktionen, Derive-Expansionen, Attribut-Makros  |
-| 2     | Meta-Meta – eine Meta-Funktion, die eine Meta-Funktion generiert      |
-| 3     | Meta-Meta-Meta – selten benötigt; vorbehalten für Erweiterungsautoren |
+Die grundlegende Stufenkohärenz-Invariante (`grammar/verum.ebnf`
+`meta_modifier` und `quote_expr`, durchgesetzt durch Fehlercode **`M405`**):
 
-Eine gewöhnliche `meta fn` befindet sich auf Stufe 1. Ihr Rumpf kann
-`quote { ... }`-Blöcke enthalten, die auf Stufe 0 abzielen. Wenn die
-Meta-Funktion zurückkehrt, wird der zurückgegebene `TokenStream` in
-Stufe-0-Code eingefügt.
+> Innerhalb einer Funktion auf Stufe `N` zielt bloßes `quote { ... }` auf Stufe
+> `N - 1`. Ein explizites `quote(M) { ... }` **muss `M < N` erfüllen**.
 
-Eine `meta(2) fn` befindet sich auf Stufe 2. Ihr Rumpf kann
-`quote(2) { ... }`-Blöcke enthalten, die auf Stufe 1 abzielen.
-Innerhalb eines Stufe-2-Quotes können Sie ein Stufe-1-Quote
-verschachteln – genau so bauen Sie eine Meta-Funktion, die eine
-Meta-Funktion erzeugt.
+`quote(2) { ... }` direkt innerhalb einer `meta(2) fn` zu schreiben, ist ein
+Stufenfehler (`M405: Quote stage 2 >= current stage 2`); eine Stufe-2-Funktion
+quotiert **Stufe-1**-Code mit `quote(1) { ... }` (oder bloßem `quote { ... }`),
+und innerhalb dieser generierten Stufe-1-`meta fn` quotiert `quote(0) { ... }`
+(oder bloßes `quote { ... }`) **Stufe-0**-Code.
 
-## Wann sich Mehrstufigkeit lohnt {#when-multi-stage-is-worth-it}
+## Wann sich mehrstufiges Quoting lohnt {#when-multi-stage-is-worth-it}
 
-Die meisten Metaprogrammierungsaufgaben benötigen genau eine Stufe.
-Greifen Sie nur dann zu `meta(2)`, wenn ein echter zweistufiger
-Codegenerierungsbedarf vorliegt:
+Der meiste Kompilierzeit-Code benötigt nur Stufe 1. Greifen Sie zu `meta(2)`,
+wenn ein echtes zweistufiges Generierungsproblem vorliegt:
 
-- **Makro-generierende Bibliotheken** – eine Bibliothek, die eine
-  `@declare_codec<Proto>()`-Meta-Funktion exportiert, mit der Benutzer
-  ihr eigenes, auf dieses Protokoll spezialisiertes
-  `@derive(Codec)`-ähnliches Makro definieren können.
-- **Abgestufte Auswertung für Performance** – zur Kompilierzeit eine
-  spezialisierte `meta fn` erzeugen, die selbst in einer späteren
-  Build-Phase weiter ausgearbeitet wird (üblich in ML-Frameworks:
-  Kernel jetzt auf die Form spezialisieren, Pässe später fusionieren).
-- **Beweisskripte, die Taktiken erzeugen** – eine `meta(2) fn` generiert
-  einen Taktik-Kombinator, den die Beweis-Engine auf Stufe 1 gegen ein
-  konkretes Ziel ausführt.
+- **Makro-generierende Bibliotheken** — eine Bibliothek erzeugt
+  spezialisierte Stufe-1-Derives oder -Codecs, die auf ein vom Benutzer
+  bereitgestelltes Schema oder Protokoll zugeschnitten sind.
+- **Gestufte Spezialisierung** — Stufe 2 gibt einen auf feste Dimensionen oder
+  Layouts spezialisierten Stufe-1-Generator aus, den Stufe 1 dann zu
+  Laufzeit-Kernels expandiert.
+- **Taktik-Generatoren** — Stufe 2 erzeugt wiederverwendbare
+  Stufe-1-Beweistaktiken.
 
-Wenn Sie keinen dieser Anwendungsfälle benennen können, wollen Sie
-wahrscheinlich eine einstufige `meta fn`. Mehrstufiges Quoting hat
-einen realen kognitiven Preis.
-
-## Eine mehrstufige Funktion deklarieren {#declaring-a-multi-stage-function}
+## Deklaration einer Stufe-2-Funktion {#declaring-a-stage-2-function}
 
 ```verum
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.{TypeInfo, AstAccess, Hygiene};
+
 meta(2) fn generator_for<T>() -> TokenStream
     using [TypeInfo, AstAccess]
 {
     let name = TypeInfo.name_of<T>();
+    let fn_ident = Token.ident(f"make_{TypeInfo.simple_name_of<T>().to_lower()}");
+    let ty_ident = Token.ident(name);
 
-    quote(2) {
-        // Dies ist Stufe 2 und erzeugt Stufe 1.
+    // Stufe 2 generiert Stufe-1-Code mit quote(1) (oder bloßem quote):
+    quote(1) {
         meta fn inner() -> TokenStream
             using [TypeInfo, Hygiene]
         {
-            // Dies ist Stufe 1 und erzeugt Stufe 0.
-            quote {
-                fn make_${lift(name)}() -> ${lift(name)} {
-                    ${lift(name)} { ... }
+            // Stufe 1 generiert Stufe-0-Laufzeitcode mit quote(0) (oder bloßem quote):
+            quote(0) {
+                fn $$fn_ident() -> $$ty_ident {
+                    $$ty_ident.default()
                 }
             }
         }
@@ -91,239 +81,204 @@ meta(2) fn generator_for<T>() -> TokenStream
 
 Von außen nach innen gelesen:
 
-1. `meta(2) fn generator_for<T>` läuft zur Kompilierzeit.
-2. Sie gibt ein `quote(2)` zurück – Tokens, die nach dem Einfügen zu
-   einer `meta fn` (Stufe 1) werden.
-3. Diese `meta fn` gibt beim Aufruf zur Kompilierzeit ein Quote zurück,
-   das nach dem Einfügen zu einer Stufe-0-Funktion wird.
+1. `meta(2) fn generator_for<T>` läuft auf Stufe 2.
+2. `quote(1) { ... }` senkt die Stufe von 2 auf 1 und erzeugt die Tokens einer
+   Stufe-1-`meta fn inner()`.
+3. Innerhalb von `inner()` senkt `quote(0) { ... }` die Stufe von 1 auf 0 und
+   erzeugt eine Laufzeitfunktion.
 
 ## Stufenübergreifende Referenzen {#cross-stage-references}
 
-Die interessante Buchführung betrifft die Frage, wie ein auf Stufe N
-gebundener Wert innerhalb eines Stufe-(N − 1)-Quotes verfügbar wird. Die
-Regel:
+Eine auf Stufe `N` erstellte Bindung ist innerhalb eines quotierten Blocks für
+Stufe `N - 1` oder niedriger **nicht implizit sichtbar**; die Stufengrenze
+muss explizit überschritten werden. Drei Mechanismen übernehmen das:
 
-> Eine Stufe-N-Bindung ist innerhalb eines Stufe-(N − 1)-Quotes
-> **unsichtbar**, sofern Sie sie nicht explizit über die Stufengrenze
-> transportieren.
+### `lift(expr)` — einen Wert in Tokens heben {#lift-expr-lift-a-value-into-tokens}
 
-Zwei Operationen transportieren Werte über Stufen hinweg:
-
-### `lift(value)` – Wert-in-Tokens {#lift-value-value-into-tokens}
-
-`lift` wandelt einen Kompilierzeit-Wert in ein Literal-Token um. Der Wert
-muss `Quotable` implementieren.
+`lift(expr)` wertet `expr` auf der aktuellen Stufe aus und bettet seinen Wert
+als Token-Literal in die quotierte Ausgabe ein (syntaktischer Zucker für
+`$(stage current){ expr }`):
 
 ```verum
 meta fn staged() -> TokenStream {
-    let x = compute_at_compile_time();   // Bindung auf Stufe 1
-    quote {
-        let y = ${lift(x)};              // der Wert von x wird als
-                                         //   Stufe-0-Literal eingebrannt
+    let x: Int = 6 * 7;          // Stufe-1-Bindung
+    quote(0) {
+        let y: Int = lift(x);    // als Literal 42 in Stufe-0-Code eingebrannt
     }
 }
 ```
 
-`${lift(x)}` und `${x}` sind für die meisten Typen äquivalent; `lift`
-macht den Grenzübergang explizit. Bevorzugen Sie `lift` in
-mehrstufigem Code, um die Grenze lesbar zu halten.
+### `$(stage N){ expr }` — explizites Stufen-Escape {#stage-n-expr-explicit-stage-escape}
 
-### `$(stage N){ expr }` – stufenübergreifender Auswertungs-Splice {#stage-n-expr-cross-stage-evaluation-splice}
-
-Die allgemeine Form. `$(stage N){ expr }` wertet `expr` auf Stufe N aus
-und fügt das Ergebnis in das umschließende Quote ein. Kurzform: `${expr}`,
-wenn die Stufe eindeutig ist (üblicherweise die nächsthöhere Stufe).
+Wertet `expr` auf Stufe `N` aus und splicet das Ergebnis in das umgebende
+Quote:
 
 ```verum
-meta(2) fn outer() -> TokenStream {
-    let fields = compute_fields();   // Bindung auf Stufe 2
+mount core.meta.token.{Token, TokenStream};
 
-    quote(2) {
+meta(2) fn outer(names: List<Text>) -> TokenStream {
+    quote(1) {
         meta fn generated() -> TokenStream {
-            let f_list = $(stage 2){ lift(fields) };
-                                     // wertet auf Stufe 2 aus und fügt
-                                     // das Literal f_list in den Rumpf
-                                     // der Stufe-1-Meta-Funktion ein
-            quote {
-                $[for f in f_list { ${f.to_tokens()} }]
+            let items: List<Text> = $(stage 2){ lift(names) };
+            quote(0) {
+                $[for item in items {
+                    print(${lift(item)});
+                }]
             }
         }
     }
 }
 ```
 
-### `$$var` – rohe Tokens über eine Stufengrenze hinweg {#var-raw-tokens-across-one-stage-boundary}
+### Mehrstufige Splice-Tiefe (`$`, `$$`, `$$$`) {#multi-stage-splice-depth}
 
-Wenn Sie einen **Token-Baum** (keinen Wert) aus einer äußeren Stufe in
-ein inneres Quote einfügen wollen, führt `$$var` ein einmaliges
-Ent-Escapen der Stufe durch. Jedes zusätzliche `$` streift eine Stufe ab.
+Die Anzahl führender `$`-Zeichen wählt aus, wie viele Quote-Ebenen weiter oben
+ein Splice liest:
+
+- `$var` — Splice aus dem Erzeuger des umgebenden Quotes (Stufe `N - 1`
+  innerhalb eines Stufe-`N`-Generators bzw. Stufe 1 innerhalb eines
+  Stufe-0-Quotes).
+- `$$var` — Splice aus einer Quote-Ebene weiter außen (Stufe 2 in ein
+  Stufe-0-Quote, das in einem Stufe-1-Quote verschachtelt ist).
+- `$$$var` — Splice aus zwei Ebenen weiter außen (Stufe 3 in Stufe 0).
+
+Dieselbe Regel gilt für Ausdrucks-Splices (`${expr}`, `$${expr}`) und
+Wiederholungen (`$[for ...]`, `$$[for ...]`).
 
 ```verum
+mount core.meta.token.TokenStream;
+
 meta(2) fn replicate(body: TokenStream) -> TokenStream {
-    quote(2) {
+    quote(1) {
         meta fn inner() -> TokenStream {
-            quote {
-                $$body          // diese Tokens kommen von Stufe 2
-                                //   wörtlich nach Stufe 0
+            quote(0) {
+                $$body   // wörtlich von Stufe 2 in Stufe 0 gesplicet
             }
         }
     }
 }
 ```
 
-Ein häufiger Fehler ist es, `$body` innerhalb eines doppelt
-verschachtelten Quotes zu schreiben und Tokens zu erwarten – Sie
-erhalten einen Fehler, weil `$body` nach einer Stufe-1-Bindung sucht,
-nicht nach einer auf Stufe 2.
+`$body` im inneren `quote(0)` zu schreiben würde nach einer Stufe-1-Bindung
+namens `body` statt nach dem Stufe-2-Parameter suchen.
 
-## Stufenkonflikt-Fehler {#stage-mismatch-errors}
+## Fehler bei Stufenkonflikten {#stage-mismatch-errors}
 
-Der Compiler verfolgt die Stufe jeder Bindung und jedes Splice.
-Konflikte werden als `MacroError` mit einer Diagnose gemeldet, die die
-Bindungen auf beiden Seiten benennt. Die häufigsten Formen:
+Der Compiler verfolgt die Stufe jeder Funktion, jedes Quotes und jeder Bindung
+und löst bei Verstößen strukturierte Fehler der `M`-Serie sowie
+`W10xx`-Lint-Warnungen aus:
 
-| Fehler                                                     | Lösung                                              |
-|------------------------------------------------------------|-----------------------------------------------------|
-| Referenz auf einen Stufe-2-Wert als `${x}` aus Stufe 0     | `${lift(x)}` oder `$(stage 2){ x }` verwenden       |
-| Einfügen von Stufe-1-Tokens mit `$x` in Stufe 0            | `$$x` verwenden oder auf Stufe 1 berechnen und `lift` nutzen |
-| Aufruf von `TypeInfo.…` auf Stufe 0 aus einem Quote heraus | Den Aufruf vor das `quote { ... }` verschieben      |
-| Verwendung von `$expr`, wenn `expr` nicht `Quotable` ist   | `Quotable` für den Typ implementieren oder `lift` verwenden |
+| Code | Ursache | Behebung |
+|------|---------|----------|
+| `M006` | Ungültige Stufenebene in `meta(N)` oder `quote(M)` | Gültige nicht-negative ganzzahlige Stufenebene verwenden |
+| `M007` | Verletzung der Stufenkohärenz | Stufenübergreifende Aufrufe von höherer zu niedrigerer Stufe anordnen |
+| `M405` | `QuoteStageError`: `quote(target)` hat `target >= current` | Sicherstellen, dass `target < current` (z. B. `quote(1)` in `meta(2) fn`) |
+| `M406` | `LiftTypeMismatch`: Wert kann nicht in Tokens gehoben werden | Vor dem Aufruf von `lift(...)` eine hebbare Repräsentation (Primitivtyp, `Text`, `TokenStream`, `List`) extrahieren |
+| `W1000` / `W1001` / `W1002` | Stufen-Lint: Quote-Stufenkonflikt, ungenutzte Stufe oder Stufenherabstufung | Stufenannotationen an die tatsächliche Quote-Verschachtelung anpassen |
 
 ## Grenzen von `lift` {#lift-limits}
 
-Nicht jeder Wert kann geliftet werden. Der Compiler verlangt eine
-`Quotable`-Implementierung – die für alle eingebauten Literal-Typen,
-`TokenStream`, `Ident` sowie jedes `List<T: Quotable>` existiert –,
-nicht jedoch für Dinge ohne kanonische Token-Form. Sie können nicht
-liften:
+Werte mit einer kanonischen Kompilierzeit-Token-Repräsentation können gehoben
+werden (Primitivtypen wie `Int`, `Float`, `Bool`, `Char`, `Text`, `TokenStream`,
+`Token` und `List` hebbarer Werte). Werte ohne Quellrepräsentation können nicht
+gehoben werden und schlagen mit **`M406`** fehl:
 
-- Einen Funktionszeiger oder eine Closure (keine Quelltextform).
-- Ein `&T` oder `&checked T` (eine Referenz hat keinen Kompilierzeit-Wert).
-- Ein opakes Handle (Dateideskriptor, Mutex usw.).
+- Funktionszeiger oder Closures.
+- Referenzen (`&T`, `&checked T`, `&unsafe T`).
+- Opake Laufzeit-Handles (Sockets, Dateideskriptoren, Mutexe).
 
-Fehlgeschlagene Lifts äußern sich als `MacroError`, der auf den
-fehlerhaften `lift(...)`-Aufruf zeigt und den Typ benennt, dem eine
-`Quotable`-Implementierung fehlt. Die Lösung besteht fast immer darin,
-vor dem Liften die relevante serialisierbare Information zu extrahieren –
-beispielsweise die numerische ID eines Typs statt des Typs selbst.
+Extrahieren Sie serialisierbare Metadaten (Namen, Anzahlen, primitive
+Konstanten), bevor Sie `lift(...)` aufrufen.
 
 ## Staging und Hygiene {#staging-and-hygiene}
 
-Jede Stufe besitzt ihren eigenen Hygienekontext. Ein in einem
-Stufe-1-Quote eingeführter Bezeichner ist von Stufe 0 aus unsichtbar,
-sofern er nicht explizit durch Splicing am Stufenübergang transportiert
-wird.
+Jede Stufe verwaltet ihre eigene Hygiene-Scope-Menge. Verwenden Sie
+`Hygiene.stage_unique_ident(base)` (oder `StageInfo.stage_unique_ident(base)`),
+wenn Sie Bezeichner generieren, die über verschachtelte Stufen hinweg eindeutig
+bleiben müssen:
 
 ```verum
-meta(2) fn cross_hygiene() -> TokenStream {
-    let outer_name = Hygiene.gensym("outer");
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.Hygiene;
 
-    quote(2) {
+meta(2) fn cross_hygiene() -> TokenStream using [Hygiene] {
+    let outer_name = Token.ident(Hygiene.stage_unique_ident("outer"));
+
+    quote(1) {
         meta fn inner() -> TokenStream using [Hygiene] {
-            let inner_name = Hygiene.gensym("inner");
-            quote {
-                let ${lift(outer_name)} = 1;   // äußere Stufe 2
-                let $inner_name = 2;           // innere Stufe 1
-                // ${outer_name} und $inner_name
-                // sind garantiert zwei verschiedene Bindungen.
+            let inner_name = Token.ident(Hygiene.stage_unique_ident("inner"));
+            quote(0) {
+                let $$outer_name = 1;  // eindeutige auf Stufe 2 generierte Bindung
+                let $inner_name = 2;   // eindeutige auf Stufe 1 generierte Bindung
+                $$outer_name + $inner_name
             }
         }
     }
 }
 ```
 
-## Debuggen von mehrstufigem Code {#debugging-multi-stage-code}
+## Debuggen mehrstufigen Codes {#debugging-multi-stage-code}
 
-Staging-Fehler sind berüchtigt schwer zu durchschauen; der Compiler
-gibt Ihnen drei Werkzeuge an die Hand:
+1. **`StageInfo`-Kontext (`core.meta.contexts.StageInfo`)** — fragen Sie den
+   Stufenzustand direkt innerhalb einer `meta fn` ab und protokollieren Sie
+   ihn über `CompileDiag.emit_note(...)`:
+   - `StageInfo.current_stage() -> UInt32`
+   - `StageInfo.quote_target_stage() -> UInt32`
+   - `StageInfo.max_stage() -> UInt32`
+   - `StageInfo.quote_depth() -> UInt32`
+   - `StageInfo.is_valid_transition(from, to) -> Bool`
+   - `StageInfo.can_generate(target) -> Bool`
+   - `StageInfo.stage_unique_ident(base) -> Text`
+   - `StageInfo.generation_chain() -> List<StageRecord>`
+   - Stufenbezogene Limits: `stage_iteration_limit()`, `stage_recursion_limit()`,
+     `stage_memory_limit()`, `stage_timeout_ms()`.
 
-1. **`verum build --show-expansions`** gibt den Quelltext nach der
-   Expansion jedes Quotes im Build aus und bewahrt dabei die
-   Stufeninformation, sodass Sie genau sehen, wo ein Splice eine Grenze
-   überschreitet. *(Nicht implementiert – das Flag wird als unerwartetes
-   Argument abgelehnt.)*
+2. **Diagnosen bei Stufenkonflikten** — melden die fehlerhafte Spanne zusammen
+   mit der aktuellen Stufe, der Zielstufe und einem Korrekturhinweis in der
+   Diagnosemeldung.
 
-2. **`StageInfo.current_stage()` / `StageInfo.quote_target_stage()`**
-   liefern die aktuelle Stufe und die Stufe, in die ein umschließendes
-   Quote eingefügt wird. Rufen Sie sie aus dem Rumpf einer Meta-Funktion
-   auf und geben Sie das Ergebnis mit `CompileDiag.emit_note(...)` aus,
-   um Ihren aktuellen Standort zu prüfen. Beide existieren tatsächlich –
-   `StageInfo` ist ein `context`, der neben `TypeInfo`, `AstAccess`,
-   `Hygiene` und `CompileDiag` deklariert ist und vierundzwanzig Methoden
-   trägt – darunter `max_stage()`, `quote_depth()`,
-   `is_valid_transition(from, to)`, `stage_unique_ident(base)`,
-   `generation_chain()` sowie die vier Stufenlimits
-   (`stage_iteration_limit`, `stage_recursion_limit`,
-   `stage_memory_limit`, `stage_timeout_ms`). Die kürzeren Namen
-   `current()` und `target()` stehen nicht zur Verfügung.
+## Praktisches Beispiel — gestufte Kernel-Spezialisierung {#practical-example-staged-kernel-specialisation}
 
-3. **Stufenkonflikt-Diagnosen** nennen die Stufe, in der Sie sich
-   befinden, die Stufe, die Sie zu generieren versucht haben, die
-   erwartete Stufe und einen Hinweis. Der Eintrag hier versprach früher
-   **vier Spans** – den Splice, die Bindung, die jeweilige Stufe und
-   einen Lösungsvorschlag. Die Diagnose trägt **einen** optionalen Span;
-   die drei Stufenzahlen und der Hinweis stehen in ihrem Meldungstext,
-   nicht in separaten Spans.
-
-## Praxisbeispiel – eine stufenweise Spezialisierung {#practical-example-a-staged-specialisation}
-
-Eine Bibliothek für neuronale Netze stellt ein
-`@specialise_for(shape)`-Attribut bereit, das zur Kompilierzeit eine
-typspezialisierte Version einer Forward-Pass-Funktion erzeugt. Das Makro
-selbst nimmt einen Form-Parameter entgegen und erzeugt dann eine
-Meta-Funktion, die beim Laufzeit-Build weiter spezialisiert werden kann:
+Ein Stufe-2-Generator nimmt Tensor-Dimensionen zur Kompilierzeit entgegen und
+gibt eine auf diese Form zugeschnittene Stufe-1-Meta-Funktion aus, die
+wiederum eine Stufe-0-Laufzeitfunktion mit der eingebrannten berechneten
+Tile-Größe ausgibt:
 
 ```verum
-@proc_macro_attribute(specialise_for)
-pub meta(2) fn specialise_for(
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.{TypeInfo, AstAccess, Hygiene, StageInfo};
+
+public meta(2) fn make_tiled_forward(
+    kernel_name: Text,
     shape: List<Int>,
-    f: FnAst
 ) -> TokenStream
-    using [TypeInfo, AstAccess, Hygiene]
+    using [TypeInfo, AstAccess, Hygiene, StageInfo]
 {
-    quote(2) {
-        // Auf diese Form spezialisierte Stufe-1-Meta-Funktion.
-        meta fn generated_for_shape() -> TokenStream
-            using [TypeInfo, Hygiene]
+    let fn_ident = Token.ident(kernel_name);
+
+    quote(1) {
+        meta fn emit_for_shape() -> TokenStream
+            using [Hygiene]
         {
-            let tile = pick_tile_size($(stage 2){ lift(shape) });
-            quote {
-                fn specialised_forward(input: ${lift_type(shape)})
-                    -> ${lift_type(shape)}
-                {
-                    // Formspezifischer Kernel mit tile = $tile.
-                    ${lift(expand_kernel(shape, tile))}
+            let dims: List<Int> = $(stage 2){ lift(shape) };
+            let tile: Int = if dims.is_empty() { 16 } else { dims[0] };
+            quote(0) {
+                public fn $$fn_ident(input: &Tensor) -> Tensor {
+                    tiled_forward_kernel(input, lift(tile))
                 }
             }
         }
-
-        // Die generierte Meta-Funktion sofort aufrufen.
-        @generated_for_shape
     }
 }
 ```
 
-Verwendung:
-
-```verum
-@specialise_for([32, 64, 64, 256])
-fn forward(input: Tensor) -> Tensor { ... }
-```
-
-Zur Kompilierzeit erzeugt `specialise_for` eine Stufe-1-Meta-Funktion
-`generated_for_shape`, die ihrerseits sofort expandiert wird und eine
-für die gewählte Kachelgröße (Tile Size) eingebrannte Stufe-0-Funktion
-`specialised_forward` liefert. Das ursprüngliche `forward` bleibt als
-Referenzimplementierung für Korrektheitstests erhalten; die
-spezialisierte Variante ist jene, die in Produktion läuft.
-
 ## Siehe auch {#see-also}
 
-- **[Kompilierungsmodell](./compilation-model)** – wie sich Stufen in
-  die Mehrpass-Kompilierungspipeline einfügen.
-- **[Quote und Hygiene](./quote-and-hygiene)** – einstufiges Quoting
-  (der Regelfall).
-- **[Token-Stream-API](./token-api)** – die Typen, mit denen Sie Werte
-  zwischen Stufen transportieren.
-- **[Diagnosen](./error-codes)** – Diagnosen bei Stufenkonflikten und
-  fehlgeschlagenen Lifts.
+- **[Kompilierungsmodell](./compilation-model)** — mehrstufige Pipeline und
+  Sandbox-Garantien.
+- **[Quote und Hygiene](./quote-and-hygiene)** — einstufiges Quoting und
+  Sets-of-Scopes-Hygiene.
+- **[Token-Stream-API](./token-api)** — `TokenStream`, `Token`, `MetaSpan`
+  und `StageInfo`.
+- **[Diagnosen](./error-codes)** — `M006`, `M007`, `M405`, `M406` und
+  `W1000`–`W1002`.

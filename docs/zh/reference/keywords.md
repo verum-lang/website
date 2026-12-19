@@ -1,275 +1,202 @@
 ---
 sidebar_position: 2
 title: 关键字
-description: Verum 中按用途分组的所有保留关键字与上下文关键字。
+description: Verum 保留关键字、不可绑定关键字及上下文关键字的完整三层参考。
 locale: "zh"
 canonicalId: "reference/keywords"
-canonicalSha256: "c6b5eaebb8c02abf"
+canonicalSha256: "0d71e405a1ddb553"
 slug: "/zh/docs/reference/keywords"
 ---
 
 # 关键字 {#keywords}
 
-Verum 区分**保留（reserved）**关键字——它们永远不能用作标识符——与**上下文（contextual）**关键字，后者仅在语法预期的位置作为关键字，在其他位置则作为普通标识符。
+Verum 保持核心语法紧凑精炼，同时为日常标识符留出充足的命名空间。判断哪些词可以用作变量名，可归结为**三个层级**：
 
-## 保留关键字 — 仅 3 个 {#reserved-only-3}
-
-以下词法单元**绝不可**作为标识符出现：
-
-| 关键字  | 用途                                                          |
-|---------|---------------------------------------------------------------|
-| `let`   | 变量绑定（`let x = ...`）。                                   |
-| `fn`    | 函数定义（`fn foo() { ... }`）。                              |
-| `is`    | 类型定义分隔符（`type T is …`）；模式测试。                   |
-
-解析器会无条件识别这三个词法单元。
+1. **核心保留关键字（3 个）** — `let`、`fn`、`is`。在任何位置均受保留。
+2. **绑定位置禁用关键字（另 51 个；共 54 个不可绑定）** — 不能在 `let <name> = ...`、函数参数或模式绑定中作为普通变量绑定的词法单元（另外 `45` 个 `E071` 关键字，加上 `mut`、`ref`、`true`、`false`、`self`、`Self`）。
+3. **上下文关键字** — 仅在特定语法槽位中具有特殊含义，在其他位置仍为合法标识符的词语。
 
 ```verum
-let let = 42;               // 语法错误 — `let` 是保留关键字
-let fn = foo;               // 语法错误 — `fn` 是保留关键字
-let is = true;              // 语法错误 — `is` 是保留关键字
+// Tier 1 与 Tier 2 — 在绑定位置被拒绝
+// let fn = 1;           // error<E071>: 'fn' is a reserved keyword
+// let view = 5;         // error<E071>: 'view' is a reserved keyword
+// let async = 42;       // error<E071>: 'async' is a reserved keyword
+// let checked = true;   // error<E071>: 'checked' is a reserved keyword
+// let match = 0;        // error<E071>: 'match' is a reserved keyword
 
-let fn_pointer = foo;       // 合法 — 仅以关键字开头的名称
-let is_valid = true;        // 合法，原因相同
+// Tier 3 — 可用作普通变量的上下文关键字
+let protocol = 6;        // 合法
+let result = protocol + 1;
+let meta = "header";
+let default = 42;
+print(f"{protocol}, {result}, {meta}, {default}");
 ```
 
-关键字是指完整的词法单元。`fn_pointer` 和 `is_valid` 属于普通标识符，编译器会接受它们。
+:::tip{title="整词匹配"}
+关键字按完整词法单元（whole token）进行匹配。任何以关键字开头的更长标识符——例如 `fn_pointer`、`is_valid`、`view_id` 或 `match_count`——在任何位置都是普通标识符。
+:::
 
-## 上下文关键字 — 109 个 {#contextual-109}
+---
 
-上下文关键字仅在语法预期的位置承担关键字角色。在任何其他位置，它们都是普通标识符。
+## Tier 1 — 核心保留关键字（3 个） {#tier-1-core-reserved-keywords-3}
 
-例如，`async` 仅在紧邻 `fn` 之前或块表达式的开头才是关键字：
+这三个词法单元构成 Verum 语法的结构主干，**绝不能**在任何位置作为标识符出现：
+
+| 关键字 | 作用 |
+|---|---|
+| `let` | 变量与模式绑定（`let x = ...;`）。 |
+| `fn` | 函数与生成器定义（`fn foo() { ... }`、`fn* gen() { ... }`）。 |
+| `is` | 统一类型定义分隔符（`type T is ...;`）与模式测试运算符（`x is Some(v)`）。 |
 
 ```verum
-async fn fetch() { ... }        // 关键字
-let async = 42;                 // 标识符 — 合法
-print(async);                   // 标识符 — 合法
+let fn_pointer = compute;   // 合法 — 仅整词匹配
+let is_ready = true;        // 合法
 ```
 
-下文按用途分组列出了完整的上下文关键字列表。权威来源是词法分析器的词法单元表，其中包含 112 个 `#[token("…")]` 关键字，其中 3 个为保留关键字，因此其余 109 个为上下文关键字。本页列出了其中每一个。
+---
 
-### 可见性 {#visibility}
+## Tier 2 — 绑定位置禁用关键字（另 51 个；共 54 个不可绑定） {#tier-2-refused-in-binding-position-51-additional-54-total-unbindable}
 
-```
-pub    public    internal    protected    private
-```
+除 `let`、`fn` 与 `is` 之外，当前解析器（`crates/verum_fast_parser/src/pattern.rs`）还在变量绑定位置（`let <name> = ...`、函数参数与解构模式绑定）拒绝**另外 51 个词法单元**，使**不可绑定标识符总数达到 54 个**。
 
-用于条目声明的开头。`private` 为显式写法（与不加任何可见性修饰符等价）。
+### 另 45 个 `E071` 关键字 {#45-additional-e071-keywords}
 
-### 声明 {#declarations}
+尝试绑定以下 45 个词中的任意一个（或上述 3 个 Tier 1 关键字——**共 48 个 `E071` 词**）都会报错失败：`error<E071>: '<name>' is a reserved keyword and cannot be used as an identifier here`：
 
-```
-type    module    mount    link        implement   context   protocol
-extends const     static   meta        ffi         extern    pattern
-using   layer
-```
+| 类别 | 关键字 |
+|---|---|
+| **控制流（9 个）** | `if`、`else`、`match`、`return`、`for`、`while`、`loop`、`break`、`continue` |
+| **绑定、类型转换与模式（6 个）** | `as`、`in`、`move`、`checked`、`view`、`with` |
+| **声明与可见性（8 个）** | `type`、`where`、`mount`、`const`、`static`、`pub`、`public`、`private` |
+| **异步、错误与清理（7 个）** | `async`、`try`、`throw`、`throws`、`defer`、`errdefer`、`finally` |
+| **安全性、FFI 与注入（4 个）** | `unsafe`、`ffi`、`extern`、`inject` |
+| **类型、线性性与递归（8 个）** | `affine`、`linear`、`tensor`、`inductive`、`coinductive`、`cofix`、`unknown`、`typeof` |
+| **验证与多阶段元编程（3 个）** | `decreases`、`quote`、`lift` |
 
-每个关键字都用于引入顶层或内部条目；请参阅语法中对应的条目产生式。`link` 是 `mount` 的第二种拼写——语法中的 `mount_stmt` 两者皆可接受。`using [...]` 用于声明函数所需的上下文，是整个上下文系统的核心关键字；`layer` 将多个 `provide` 语句组合为一个具名层（`layer AppLayer { provide Ctx = expr; }`）。
+:::warning{title="会触发 E071 的常见英文单词"}
+命名变量或循环绑定时，请留意上表中的短英文名词和形容词：`view`、`checked`、`match`、`in`、`as`、`async`、`move`、`type`、`where`、`with`、`try`、`mount`、`lift`、`quote`、`linear`、`unknown` 以及所有控制流关键字（`if`、`else`、`for`、`while`、`loop`、`break`、`continue`、`return`）在绑定位置都会触发 `E071` 错误。请使用更具描述性的名词或后缀重命名（例如 `view_slice`、`is_checked`、`entry`、`kind`）。
+:::
 
-`volatile` 是指针类型修饰符，而非条目关键字——例如用于 MMIO 的 `*volatile UInt32`——归属下文的类型系统类别。
+### 6 个特殊绑定、字面量与接收者词法单元 {#6-special-binding-literal-and-receiver-tokens}
 
-### 控制流 {#control-flow}
+另有六个词法单元因具有专门的模式、字面量或接收者含义，不能绑定为普通变量：
 
-```
-if    else    match    return    for    while    loop    break    continue    in
-```
-
-`in` 出现在 `for p in iter`、`provide X = v in { ... }` 以及量词绑定（`forall x in S. P`）中。
-
-### 异步与结构化并发 {#async-and-structured-concurrency}
-
-```
-async    await    spawn       defer    errdefer    try
-yield    throws   select      nursery  recover     finally
-biased   on_cancel
-```
-
-- `biased` — `select` 上的标记，用于指定按优先级排列的分支顺序。
-- `on_cancel` — 附加到 `nursery` 块的取消处理程序。
-
-### 函数修饰符 {#function-modifiers}
-
-```
-pure    mut    const    unsafe    move    ref    default    cofix
-```
-
-- `cofix` — 余归纳不动点（coinductive fixpoint）；请参阅[语言 → 余模式（Copatterns）](/zh/docs/language/copatterns)。
-- `default` 是上下文关键字：在 `implement` 内部标记为 `default` 的方法可被特化覆盖。在其他地方——包括作为变量名——它都是普通标识符。
-
-### 元编程 {#metaprogramming}
-
-```
-meta    quote    lift    stage
-```
-
-- `quote { ... }` — 准引用（quasi-quotation）。
-- `lift(expr)` — 跨阶段提升（cross-stage lift）。
-- `stage` — 仅出现在 `$(stage N){ expr }` 与 `quote(N){ ... }` 中。
-
-### 路径与 self {#paths-and-self}
-
-```
-self    super    crate    Self
-```
-
-- `self` — 当前实例（小写），或在路径中表示当前模块。
-- `Self` — 实现类型（大写），用于协议（protocol）与 impl 块内部。
-- `super` — 父模块。
-- `crate` — cog 的根模块。
-
-### 契约与验证 {#contracts-and-verification}
-
-```
-where    requires    ensures    invariant    decreases    result
-```
-
-- `requires` — 前置条件。
-- `ensures` — 后置条件；`result` 指代返回值。
-- `invariant` / `decreases` — 循环契约。
-
-### 证明 DSL {#proof-dsl}
-
-```
-theorem    lemma       axiom        corollary    proof
-calc       have        show         suffices     obtain
-by         qed         induction    cases        contradiction
-forall     exists      tactic       from         implies
-assumption
-```
-
-策略（tactic）名称同样是关键字，而非标识符：
-
-```
-auto    blast    simp    smt    ring    field    omega    trivial
-```
-
-请参阅[语言 → 证明 DSL](/zh/docs/language/proof-dsl) 与[参考 → 策略（Tactics）](/zh/docs/reference/tactics)。
-
-### 类型系统 {#type-system}
-
-```
-some                  (* 存在类型：some T: Protocol                               *)
-dyn                   (* 动态分发：dyn Protocol                                   *)
-unknown               (* 顶类型 — `!` 的对偶                                      *)
-universe              (* 宇宙多态：universe u                                     *)
-Type                  (* 种类 / 类型的类型：Type、Type(0)、Type(u)                 *)
-Prop                  (* 证明无关命题的宇宙                                       *)
-Level                 (* 宇宙层级种类：u: Level                                   *)
-max                   (* 层级算术：max(u, v)                                      *)
-imax                  (* 指向 Prop 的 Π 类型的非直谓最大值                        *)
-view                  (* 模式级视图运算符                                         *)
-affine                (* 仿射类型修饰符：type affine Foo is …                     *)
-linear                (* 线性类型修饰符：type linear Foo is …                     *)
-stream                (* 流字面量 / 模式前缀                                      *)
-tensor                (* 张量字面量与类型前缀：tensor<3, 4> Float32               *)
-checked               (* &checked 引用，能力引用修饰符                            *)
-with                  (* 能力类型：T with [Read, Write]                           *)
-gen                   (* 生成器表达式前缀                                         *)
-set                   (* 集合推导式前缀                                           *)
-typeof                (* 表达式的运行时类型                                       *)
-```
-
-有关语义请参阅以下语言文档页面：
-
-- [`affine` / `linear`](/zh/docs/language/linearity) — 资源种类类型。
-- [`Prop` / `Type(n)` / `universe` / `Level` / `max`](/zh/docs/language/universes) — 宇宙层级体系。
-- [依值函数（Dependent functions）](/zh/docs/language/dependent-types) — `Π` 是内核对该类型的命名，而非关键字：`Pi (x: A) . B` 会导致解析错误。依值函数使用普通的 `fn` 编写。
-- [`tensor`](/zh/docs/language/tensor-types) — 带形状类型的张量类型与字面量。
-- [行多态（Row polymorphism）](/zh/docs/language/row-polymorphism) — 使用 `| r` 的可扩展记录。
-
-### 值 {#values}
-
-```
-true    false    null
-```
-
-- `null` — 原始指针类型的 `Maybe.None`；在安全代码中请使用 `Maybe.None`。
-
-### 底类型 {#the-bottom-type}
-
-```
-!       (* never 类型 — 用于类型位置：`fn diverge() -> !` *)
-```
-
-`!` 既是表达式位置（逻辑非 / 按位取反）的词法单元，也是类型位置（never）的词法单元。解析器会根据上下文进行区分。
-
-## 伪关键字 {#pseudo-keywords}
-
-### `default` {#default}
-
-`implement` 块内部的上下文关键字：
+| 词法单元 | 不能绑定为普通变量的原因 |
+|---|---|
+| `mut` | 可变绑定修饰符（`let mut x = 1;`）；其后必须跟一个标识符。 |
+| `ref` | 按引用绑定修饰符（`let ref x = v;`）；其后必须跟一个标识符。 |
+| `true` | 布尔字面量；解析为字面量模式而非变量绑定。 |
+| `false` | 布尔字面量；解析为字面量模式而非变量绑定。 |
+| `self` | 方法接收者值及当前模块路径段；不是 `let` 绑定模式。 |
+| `Self` | `protocol` 与 `implement` 块内的实现类型；不是 `let` 绑定模式。 |
 
 ```verum
-implement Display for T {
-    default fn fmt(&self) -> Text { ... }       // `default` 在此处为关键字
+// 这 6 个在普通 `let` 绑定位置均会失败：
+// let mut = 1;     // `mut` 后期望绑定名称
+// let ref = 1;     // `ref` 后期望绑定名称
+// let true = 1;    // 可反驳字面量模式（E429）
+// let self = 1;    // 模式中出现意外的 `self`
+// let Self = 1;    // 模式中出现意外的 `Self`
+```
+
+---
+
+## Tier 3 — 上下文关键字 {#tier-3-contextual-keywords}
+
+上下文关键字仅在期望它们的语法槽位中才取其关键字含义。它们分为两组：模式解析器允许作为绑定名称的专用词法单元，以及在词法分析器中属于普通 `Ident` 词法单元、仅由解析器按上下文识别的标识符。
+
+### 上下文词法关键字（58 个词法单元） {#contextual-lexer-keywords-58-tokens}
+
+这 58 个词法单元声明于 `crates/verum_lexer/src/token.rs`，并由 `crates/verum_fast_parser/src/pattern.rs` 允许在绑定位置使用：
+
+| 分组 | 关键字 |
+|---|---|
+| **可见性（2 个）** | `internal`、`protected` |
+| **模块与声明（12 个）** | `module`、`link`、`implement`、`protocol`、`extends`、`context`、`using`、`provide`、`layer`、`pattern`、`cog`、`super` |
+| **修饰符与多阶段（4 个）** | `pure`、`volatile`、`meta`、`stage` |
+| **异步、流与推导式（9 个）** | `await`、`spawn`、`select`、`nursery`、`recover`、`yield`、`stream`、`set`、`gen` |
+| **契约与验证（4 个）** | `requires`、`ensures`、`invariant`、`result` |
+| **证明 DSL 与量词（18 个）** | `theorem`、`lemma`、`axiom`、`corollary`、`proof`、`calc`、`have`、`show`、`suffices`、`obtain`、`by`、`qed`、`induction`、`cases`、`contradiction`、`forall`、`exists`、`implies` |
+| **内置证明策略（9 个）** | `auto`、`blast`、`simp`、`smt`、`ring`、`field`、`omega`、`trivial`、`assumption` |
+
+:::note{title="语句与子句引导词在表达式位置的注意事项"}
+虽然上述全部 58 个词法单元都能通过 `pattern.rs` 的模式解析，但其中一部分声明与子句引导词——`await`、`axiom`、`corollary`、`implement`、`lemma`、`module`、`provide`、`pure`、`theorem` 和 `using`——**不会**被解析为裸主表达式（bare primary expression），而 `spawn`、`yield`、`forall` 和 `exists` 在表达式开头出现时会引导各自对应的表达式形式。请避免将这 14 个词用作局部变量名；诸如 `protocol`、`context`、`meta`、`result`、`layer`、`pattern`、`field`、`stage`、`link`、`set`、`gen`、`stream`、`select`、`nursery`、`recover`、`internal`、`protected`、`volatile`、`cases`、`proof`、`ring`、`auto` 和 `requires` 等常见上下文名称则可顺畅地同时用作绑定与表达式。
+:::
+
+重点上下文词法单元说明：
+
+- **`cog`**：规范的根模块关键字（`cog.math.Vector`、`public(cog)`）。词法分析器也接受 `crate` 作为兼容别名，并生成相同的 `TokenKind::Cog` 词法单元，但 `cog` 是 Verum 的规范拼写。
+- **`link`**：`mount_stmt` 中可接受的 `mount` 同义词；新代码中建议优先使用 `mount`。
+- **`layer`**：将 `provide` 语句组合为可组合的上下文层（`layer AppLayer { provide Db = db; }`、`layer Full = DbLayer + LogLayer;`）。
+- **`volatile`**：用于内存映射 I/O 的指针类型修饰符（`*volatile UInt32`、`*volatile mut UInt32`）。
+- **`set`、`gen`、`stream`**：推导式与流前缀（`set{x for x in xs}`、`gen{x for x in xs}`、`stream[0..100]`）；只要其后不跟 `{` 或 `[`，即可用作普通标识符。
+- **`select`、`nursery`、`calc`**：后接 `{`（或选项加 `{`）时构成表达式形式，否则作为普通标识符使用（例如 `select(fd)`）。
+- **`result`**：在 `ensures` 后置条件内指代返回值，在其他位置仍是合法的局部变量名。
+
+### 仅解析器识别的上下文标识符 {#parser-only-contextual-identifiers}
+
+这些词在词法分析器看来是**普通标识符**（`TokenKind::Ident`）。解析器仅在特定语法位置按拼写检查它们，因此在其他任何位置它们都可以完全不受限制地用作变量名、参数名和函数名：
+
+| 词 | 作为关键字生效的语法槽位 |
+|---|---|
+| `default` | `implement` 块内的可重写项修饰符（`default fn fmt(&self) -> Text`）。 |
+| `codata` | 记录风格的余归纳类型定义（`type Str<A> is codata { head: A, tail: Str<A> };`）。 |
+| `impl` | 静态协议类型中 `implement` 的上下文别名（`fn f(x: impl Display)`）。 |
+| `biased` | 按优先级排序的 `select` 表达式（`select biased { ... }`）。 |
+| `on_cancel` | 附加到 `nursery` 块的取消处理器（`nursery { ... } on_cancel { ... }`）。 |
+| `tactic` | 自定义证明策略声明（`tactic my_tactic(...) { ... }`）。 |
+| `from` | `obtain`、`corollary` 与定理契约中的前提或见证来源。 |
+| `given` | `theorem` 与 `lemma` 声明中的假设子句。 |
+| `ghost` | `theorem` 与 `lemma` 声明中的仅证明擦除契约子句前缀。 |
+| `some` | 存在类型前缀（`some I: Iterator<Item = Int>`）。 |
+| `dyn` | 动态协议对象类型前缀（`dyn Display`）。 |
+| `universe` | 泛型中的宇宙层级参数（`fn id<universe u, A: Type(u)>(x: A) -> A`）。 |
+| `Type` | 类型宇宙（`Type`、`Type(0)`、`Type(u)`）与种类注解（`F: Type -> Type`）。 |
+| `Prop` | 证明无关命题宇宙（`Prop : Type(1)`）。 |
+| `Level` | 宇宙层级种类注解（`u: Level`）。 |
+| `max` | 宇宙层级最大值（`Type(max(u, v))`）。 |
+
+```verum
+implement Display for Item {
+    default fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
+        f.write_str(&self.name)
+    }
 }
 
-let default = 42;                               // `default` 在此处为标识符
+let default = 42;       // 在 `implement` 外部为普通标识符
+let tactic = "greedy";  // 在策略声明外部为普通标识符
+let from = 0;           // 在证明子句外部为普通标识符
 ```
 
-### `self` / `Self` {#self-self}
+---
 
-小写 `self` 是值参数；`Self` 是实现类型。
+## 内置 prelude 变体词法单元（4 个） {#built-in-prelude-variant-tokens-4}
 
-```verum
-implement Foo for Bar {
-    fn method(&self) -> Self { ... }           // Self = Bar
-}
+四个大写的 prelude 变体名称也在 `crates/verum_lexer/src/token.rs` 中被词法分析为专用词法单元，以便 `Maybe<T>` 与 `Result<T, E>` 的模式和表达式能够无歧义地直接解析：
+
+```
+Some    None    Ok    Err
 ```
 
-### `in`、`as` {#in-as}
+词法分析器的 `TokenKind` 枚举总计定义了 **116** 个关键字与变体词法单元：**3** 个核心保留关键字 + **51** 个额外不可绑定关键字 + **58** 个上下文词法关键字 + **4** 个 prelude 变体词法单元。
 
-两者均为上下文关键字。`in` 出现在模式 / 量词 / `provide` 中；`as` 出现在类型转换、别名与 mount 重命名中。
+---
 
-两者在所有位置均被视作关键字，而不仅限于语法预期之处：
+## 非关键字的词法单元 {#tokens-that-are-not-keywords}
 
-```verum
-let as = 5;                    // error<E071>: `as` is a reserved keyword
-let in = 5;                    // error<E071>: `in` is a reserved keyword
+其他语言中常见的一些符号和词语在 Verum 中**并非**关键字：
 
-for x in 0..10 { ... }         // `in` 作为关键字
-let y = 3.0 as Int;            // `as` 作为类型转换运算符
-```
+- **`!`**：在表达式中为运算符词法单元（逻辑非），在类型位置中为 never/底类型（`fn diverge() -> !`）。Verum 没有带 `!` 后缀的宏。
+- **`null`**：不是关键字。在安全代码中使用 `Maybe.None`，对于裸指针则使用 `core.intrinsics.memory.null_ptr<T>()` / `null_ptr_mut<T>()`。
+- **`Pi`**：不是关键字。依赖函数写为普通的 `fn` 声明（`fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n]`）。
+- **`imax`**：宇宙层级表达式中不支持（请使用 `max(u, v)`）。
+- **`struct`、`enum`、`trait`**：不是 Verum 关键字——Verum 使用统一的 `type Name is ...;` 定义（`type Point is { ... };`、`type Option<T> is None | Some(T);`、`type Display is protocol { ... };`）。
 
-将它们列在此处是因为上述产生式未显式命名它们——请参阅下方的[词法分析器保留词](#reserved-by-the-lexer)。
-
-## 词法分析器保留词 {#reserved-by-the-lexer}
-
-还有二十个词由词法分析器占用并拒绝作为标识符，尽管上文中的产生式并未将它们列为保留关键字。语法将其归为 `lexer_only_reserved`：
-
-`as` · `checked` · `cofix` · `coinductive` · `extern` · `false` · `in` ·
-`inductive` · `inject` · `lift` · `move` · `private` · `quote` · `ref` ·
-`throw` · `true` · `typeof` · `unknown` · `view` · `with`
-
-```verum
-let move = 5;               // error<E071>: `move` is a reserved keyword
-let view = 5;               // error<E071>: `view` is a reserved keyword
-let other = 5;              // 合法
-```
-
-因此，“三个保留关键字”指的是语法中的 `reserved_keyword` 产生式，而非作者可绑定的标识符范围。在绑定位置共有二十三个词会被拒绝。
-
-## 为何保留关键字如此之少？ {#why-so-few-reserved}
-
-只有最核心的三个词法单元（`let`、`fn`、`is`）被完全保留。其余所有词在语法不预期其出现的上下文中都可以作为标识符使用。这是一项有意为之的设计选择：**关键字会随语言的词汇表增长而增加，但作者的命名自由度不应因此受限。**
-
-你可以将变量命名为 `async`、`impl`、`move` 或 `pattern`，无需任何引号或转义语法——编译器会根据位置消除歧义。
-
-## 形似关键字的运算符 {#operators-that-look-like-keywords}
-
-这些词法单元**并非**关键字——它们是拼写形似关键字的运算符：
-
-| 词法单元         | 类别                                       |
-|------------------|--------------------------------------------|
-| `is`             | 保留关键字；模式测试运算符。               |
-| `as`             | 上下文关键字；类型转换运算符。             |
-| `.await`         | 后缀运算符（点号 + 关键字）。              |
-| `in`             | 上下文关键字；非运算符。                   |
+---
 
 ## 语法参考 {#grammar-reference}
 
-权威的关键字列表位于[语法参考](/zh/docs/reference/grammar-ebnf)中的 `keyword` 产生式：
+权威的关键字产生式位于[语法 (EBNF)](/zh/docs/reference/grammar-ebnf) 规范中：
 
 ```ebnf
 keyword = reserved_keyword | primary_keyword | control_flow
@@ -278,10 +205,9 @@ keyword = reserved_keyword | primary_keyword | control_flow
         | lexer_only_reserved ;
 ```
 
-此外还包括用于类关键字字面量（`true`、`false`、`null`）的 `token` 产生式，以及用于类型系统关键字（`Self`、`Type`、`Level`、`unknown`）的 `type` 产生式。
-
 ## 另请参阅 {#see-also}
 
-- **[语法](/zh/docs/language/syntax)** — 关键字如何在上下文中出现。
-- **[运算符](/zh/docs/reference/operators)** — 类运算符词法单元。
-- **[完整语法](/zh/docs/reference/grammar-ebnf)** — 完整语法规范。
+- **[语法 (EBNF)](/zh/docs/reference/grammar-ebnf)** — 完整的词法与句法产生式。
+- **[语法概览](/zh/docs/language/syntax)** — Verum 语法导览。
+- **[运算符](/zh/docs/reference/operators)** — 运算符优先级与结合性。
+- **[内置函数](/zh/docs/reference/builtins)** — 编译器提供的无 `!` 函数。

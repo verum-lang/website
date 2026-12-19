@@ -1,154 +1,227 @@
 ---
 sidebar_position: 1
-title: Aperçu de la bibliothèque standard
-description: "Documentation Verum : Aperçu de la bibliothèque standard."
+title: "Présentation de la bibliothèque standard"
+description: "Une bibliothèque standard Verum cohérente — 53 modules de base organisés en une hiérarchie de dépendances à 9 anneaux, index rapide des tâches, types sémantiques et disponibilité selon les profils d’exécution."
 locale: "fr"
 canonicalId: "stdlib/overview"
-canonicalSha256: "7d6498031071e8fe"
+canonicalSha256: "752cb2c63d1ea19e"
 slug: "/fr/docs/stdlib/overview"
 ---
 
-# Aperçu de la bibliothèque standard {#standard-library-overview}
+# Présentation de la bibliothèque standard {#standard-library-overview}
 
-La bibliothèque standard de Verum — `core` — est écrite en Verum. Elle fournit
-des types sémantiquement honnêtes, des primitives de concurrence, des E/S, du réseau,
-des mathématiques et une bibliothèque mathématique en pur Verum (remplaçant la `libm` de la libc).
+Verum fournit **une seule** bibliothèque standard — **`core`** — écrite en Verum et compilée dans une archive VBC (Verum Bytecode) précompilée embarquée (`runtime.vbca`). Il n’existe **aucune séparation `core` vs `std`** : le vocabulaire fondamental (`Maybe`, `Result`, `List`, `Text`), les interfaces système directes avec l’OS, la concurrence structurée, le réseau, les bases de données, la cryptographie, les mathématiques en Verum pur (remplaçant la `libm` de la libc) et les primitives de vérification résident tous sous `core/`.
+
+Plutôt que de scinder les bibliothèques selon une frontière d’allocateur, Verum organise les capacités via des profils `@cfg(runtime = "...")` (`full`, `single_thread`, `no_async`, `no_heap`, `embedded` et `no_runtime`) et charge paresseusement les modules depuis `runtime.vbca` par atteignabilité à partir de votre graphe `mount`.
+
+```verum
+mount core.time.Duration;
+
+fn main() {
+    // Le vocabulaire du langage (Maybe, Result, List, Map, Set, Text, Heap, print, assert)
+    // est disponible automatiquement via core.prelude.
+    let mut tags: List<Text> = List.new();
+    tags.push("systems".clone());
+    tags.push("verified".clone());
+
+    let budget = Duration.from_millis(25);
+    print(f"Loaded {tags.len()} tags (budget: {budget.as_millis()} ms)");
+}
+```
+
+## Je veux… — Index rapide des tâches {#i-want-to-quick-task-index}
+
+| Tâche | Commencer ici |
+| --- | --- |
+| Utiliser `Maybe`, `Result`, `Iterator`, `Heap`, `Shared`, `Cow`, `Cell`, tentatives de reprise, semver ou globs | [`core.base`](/fr/docs/stdlib/base) |
+| Manipuler `List`, `Map`, `Set`, `Deque`, `BTreeMap`, `BinaryHeap`, caches LRU ou graphes | [`core.collections`](/fr/docs/stdlib/collections) |
+| Traiter du `Text` UTF-8, du formatage, des regex ou des nombres exacts `Decimal` / `BigInt` | [`core.text`](/fr/docs/stdlib/text), [`core.text.numeric.decimal`](/fr/docs/stdlib/decimal) |
+| Lire/écrire des fichiers, manipuler des chemins, utiliser stdio ou lancer des processus enfants | [`core.io`](/fr/docs/stdlib/io) |
+| Mesurer `Duration`, `Instant` monotone ou l’horloge système `SystemTime` | [`core.time`](/fr/docs/stdlib/time) |
+| Écrire de la concurrence structurée (`Future`, tâches, pépinières, canaux, `select`, minuteurs, générateurs) | [`core.async`](/fr/docs/stdlib/async) |
+| Synchroniser des fils d’exécution (`Atomic*`, `Mutex`, `RwLock`, `Once`, `Barrier`, `WaitGroup`) | [`core.sync`](/fr/docs/stdlib/sync) |
+| Configurer des exécuteurs, pools de threads, allocateurs sur pile/arène ou arbres de supervision OTP | [`core.runtime`](/fr/docs/stdlib/runtime) |
+| Injecter des services d’exécution (`context`, `provide`, `using [...]`, portées, fournisseurs) | [`core.context`](/fr/docs/stdlib/context) |
+| Construire un serveur HTTP/1.1, HTTP/2, HTTP/3, TLS, WebSocket ou REST (Weft) | [`core.net`](/fr/docs/stdlib/net), [`core.net.weft`](/fr/docs/stdlib/net/weft/overview), [`core.net.http2`](/fr/docs/stdlib/http2), [`QUIC & HTTP/3`](/fr/docs/stdlib/quic-http3) |
+| Analyser JSON, CBOR, MessagePack, Base64, Hex, DER, PEM, Protobuf ou une configuration TOML/YAML/INI | [`core.encoding`](/fr/docs/stdlib/encoding), [`core.configuration`](/fr/docs/stdlib/configuration), [`core.protobuf`](/fr/docs/stdlib/protobuf) |
+| Interroger SQLite (moteur purement Verum), PostgreSQL ou MySQL avec des transactions affines | [`core.database`](/fr/docs/stdlib/database), [`postgres`](/fr/docs/stdlib/database-postgres), [`mysql`](/fr/docs/stdlib/database-mysql) |
+| Se connecter à Redis, à un stockage objet compatible S3, à des caches ou à MeiliSearch | [`core.redis`](/fr/docs/stdlib/redis), [`core.storage`](/fr/docs/stdlib/storage), [`core.cache`](/fr/docs/stdlib/cache), [`core.search`](/fr/docs/stdlib/search) |
+| Compresser des données (`gzip`, `zstd`, `brotli`, `lz4`) ou lire/écrire des archives `tar` / `zip` | [`core.compress`](/fr/docs/stdlib/compress), [`core.archive`](/fr/docs/stdlib/archive) |
+| Calculer des hachages, MAC, valeurs aléatoires sécurisées/déterministes ou comparaisons en temps constant | [`core.hash`](/fr/docs/stdlib/hash), [`core.mac`](/fr/docs/stdlib/mac), [`core.random`](/fr/docs/stdlib/random), [`core.subtle`](/fr/docs/stdlib/subtle) |
+| Chiffrer, signer (Ed25519/RSA), vérifier X.509/JWT/OIDC/TUF/Sigstore ou récupérer des secrets | [`core.security`](/fr/docs/stdlib/security), [`présentation sécurité`](/fr/docs/stdlib/security/overview) |
+| Construire des outils CLI, pipelines shell (`sh#"..."`) ou interfaces terminal interactives | [`core.cli`](/fr/docs/stdlib/cli), [`core.shell`](/fr/docs/stdlib/shell), [`core.term`](/fr/docs/stdlib/term) |
+| Émettre des traces OpenTelemetry, des métriques Prometheus, gérer les signaux Unix ou inspecter les vidages de panique | [`core.tracing`](/fr/docs/stdlib/tracing), [`core.metrics`](/fr/docs/stdlib/metrics), [`core.signal`](/fr/docs/stdlib/signal), [`core.diagnostics`](/fr/docs/stdlib/diagnostics) |
+| Calculer de l’algèbre linéaire, différentiation automatique, tenseurs, SIMD portable ou arithmétique monétaire ISO 4217 exacte | [`core.math`](/fr/docs/stdlib/math), [`core.simd`](/fr/docs/stdlib/simd), [`core.money`](/fr/docs/stdlib/money) |
+| Générer des identifiants UUID/ULID/NanoID/Snowflake, embarquer des scripts Verum ou inspecter des cogs `.vbca` | [`core.id`](/fr/docs/stdlib/id), [`core.script`](/fr/docs/stdlib/script), [`core.cog`](/fr/docs/stdlib/cog) |
+| Écrire des métaprogrammes à la compilation, preuves formelles, API de vérification ou contrôles ATS-V | [`core.meta`](/fr/docs/stdlib/meta), [`core.proof`](/fr/docs/stdlib/proof), [`core.verify`](/fr/docs/stdlib/verify), [`core.architecture`](/fr/docs/stdlib/architecture) |
+
+## Modules de premier niveau {#top-level-modules}
+
+`core/` publie **53 modules de premier niveau** (51 répertoires de modules plus `core/diagnostics.vr` et `core/signal.vr`), regroupés ci-dessous en 12 domaines.
+
+### 1. Vocabulaire fondamental et mémoire {#1-core-vocabulary-memory}
+
+| Module | Rôle |
+| --- | --- |
+| [`core.base`](/fr/docs/stdlib/base) | `Maybe`, `Result`, `Ordering`, `Iterator`, protocoles d’opérateurs et de capacités, `Heap`, `Shared`, `Cow`, `Cell`/`RefCell`, `panic`/`assert`, `env`, `serde`, `semver`, `glob`, `retry` |
+| [`core.collections`](/fr/docs/stdlib/collections) | `List`, `Map`, `Set`, `Deque`, `BTreeMap`, `BTreeSet`, `BinaryHeap`, `LruCache`, `BloomFilter`, `Graph` |
+| [`core.text`](/fr/docs/stdlib/text) | `Text` UTF-8, `Char`, `TextBuilder`, formatage, `Regex` purement Verum, littéraux étiquetés, pliage de casse, numériques exacts ([`Decimal`](/fr/docs/stdlib/decimal), `BigInt`, `BigDecimal`, `Rational`) |
+| [`core.mem`](/fr/docs/stdlib/mem) | Allocateur CBGR (références générationnelles à capacités), `AllocationHeader` de 32 octets, `ThinRef`/`FatRef`, capacités, époques, pointeurs de danger (*hazard pointers*), arènes |
+| [`core.intrinsics`](/fr/docs/stdlib/intrinsics) | Intrinsèques du compilateur : arithmétique, opérations bit à bit, flottants, mémoire, atomiques, SIMD, exécution et opérations bas niveau spécifiques à l’architecture `@llvm_only` |
+
+### 2. Système, E/S et temps {#2-system-i-o-time}
+
+| Module | Rôle |
+| --- | --- |
+| [`core.sys`](/fr/docs/stdlib/sys) | Amorçage noyau V-LLSI : appels système directs de l’OS (Linux), `libSystem` (macOS), `kernel32`/`ntdll` (Windows), `IOEngine`, MMIO, interruptions, `embedded`/`no_runtime` |
+| [`core.io`](/fr/docs/stdlib/io) | Protocoles `Read`/`Write`/`BufRead`, `File`, `Path`, opérations sur le système de fichiers, stdio, processus enfants |
+| [`core.time`](/fr/docs/stdlib/time) | `Duration`, `Instant` monotone, horloge système `SystemTime` |
+| [`core.signal`](/fr/docs/stdlib/signal) | Abonnements asynchrones aux signaux Unix (`linux` / `macos`) (`ctrl_c`, `terminate`, `signal_stream`, `SignalStream`) |
+
+### 3. Concurrence, environnement d’exécution et contextes {#3-concurrency-runtime-contexts}
+
+| Module | Rôle |
+| --- | --- |
+| [`core.sync`](/fr/docs/stdlib/sync) | `Atomic*`, `Mutex`, `RwLock`, `Once`, `OnceLock`, `Condvar`, `Semaphore`, `Barrier`, `WaitGroup` |
+| [`core.async`](/fr/docs/stdlib/async) | `Future`, `Task`, pépinières structurées, canaux, `select`, `join`, intervalles/minuteurs asynchrones, générateurs, annulation |
+| [`core.runtime`](/fr/docs/stdlib/runtime) | Profils d’exécution modulaires, exécuteur à vol de travail, threads OS et pool de threads, `ExecutionEnv`, stratégies de reprise, arbres de supervision OTP, allocateurs sur pile/arène |
+| [`core.context`](/fr/docs/stdlib/context) | Injection de dépendances à l’exécution soutenant `context`, `provide` et `using [...]` : portées, fournisseurs, erreurs de contexte, contrats de services standard |
+
+### 4. Réseau et maillage de services {#4-networking-service-mesh}
+
+| Module | Rôle |
+| --- | --- |
+| [`core.net`](/fr/docs/stdlib/net) | Adresses IP/CIDR, DNS, sockets TCP/UDP/Unix, TLS 1.3, HTTP/1.1, [HTTP/2](/fr/docs/stdlib/http2), [QUIC & HTTP/3](/fr/docs/stdlib/quic-http3), WebSocket, [proxy](/fr/docs/stdlib/proxy), framework serveur [Weft](/fr/docs/stdlib/net/weft/overview) |
+| [`core.mesh`](/fr/docs/stdlib/mesh) | Intégration de maillage de services sans proxy : client Envoy xDS v3 (ADS) et client/CRD Kubernetes Gateway API v1 |
+
+### 5. Formats de données, compression et configuration {#5-data-formats-compression-configuration}
+
+| Module | Rôle |
+| --- | --- |
+| [`core.encoding`](/fr/docs/stdlib/encoding) | JSON (RFC 8259), JSON Pointer, JCS, CBOR, MessagePack, Base64, Base32, Hex, PEM, DER, varint |
+| [`core.protobuf`](/fr/docs/stdlib/protobuf) | Codec de format filaire Protocol Buffers et lecteur en flux continu |
+| [`core.compress`](/fr/docs/stdlib/compress) | `Codec` unifié sur gzip, deflate, zlib, brotli, zstd et lz4 |
+| [`core.archive`](/fr/docs/stdlib/archive) | Formats de conteneurs (`tar`/USTAR/PAX, `zip`, `ar`, `cpio`) composables au-dessus de `core.compress` |
+| [`core.configuration`](/fr/docs/stdlib/configuration) | Arbre `ConfigValue` universel à travers TOML, YAML, JSON, INI et sources d’environnement avec conversion inter-formats et `LossPolicy` |
+
+### 6. Bases de données, mise en cache et stockage {#6-databases-caching-storage}
+
+| Module | Rôle |
+| --- | --- |
+| [`core.database`](/fr/docs/stdlib/database) | Framework client Spindle DB : moteur SQLite purement Verum, adaptateurs [PostgreSQL](/fr/docs/stdlib/database-postgres) et [MySQL](/fr/docs/stdlib/database-mysql) avec `Transaction` affine, sauvegarde en ligne, hooks, E/S BLOB, `LISTEN/NOTIFY` et `COPY` |
+| [`core.redis`](/fr/docs/stdlib/redis) | Client RESP3, commandes typées, pub/sub, flux, transactions et scripts Lua |
+| [`core.cache`](/fr/docs/stdlib/cache) | Protocole abstrait `CacheBackend` avec adaptateurs mémoire, Redis et multi-niveaux |
+| [`core.storage`](/fr/docs/stdlib/storage) | Protocole abstrait `ObjectStore` avec adaptateur compatible S3 (SigV4) |
+| [`core.search`](/fr/docs/stdlib/search) | Protocole abstrait `SearchIndex` avec algèbre de requêtes à facettes et adaptateur MeiliSearch |
+| [`core.money`](/fr/docs/stdlib/money) | Descripteurs `Currency` ISO 4217, arithmétique `Money` exacte en unités mineures et répartition équitable |
+
+### 7. Cryptographie, sécurité et identité {#7-cryptography-security-identity}
+
+| Module | Rôle |
+| --- | --- |
+| [`core.hash`](/fr/docs/stdlib/hash) | Empreintes regroupées par garantie : `checksum` (CRC-32/32C), `fast` (XXH64/MurmurHash3), `crypto` (SHA-2, BLAKE3), `legacy` (SHA-1) |
+| [`core.mac`](/fr/docs/stdlib/mac) | Authentification de messages à clé : HMAC-SHA-256/512 et Poly1305 |
+| [`core.random`](/fr/docs/stdlib/random) | `secure` (CSPRNG de la plateforme) vs `deterministic` (PRNG et distributions reproductibles) |
+| [`core.subtle`](/fr/docs/stdlib/subtle) | Comparaison en temps constant et mise à zéro résistante aux optimisations |
+| [`core.id`](/fr/docs/stdlib/id) | Identifiants uniques : UUID, ULID, NanoID, Snowflake |
+| [`core.security`](/fr/docs/stdlib/security) | Suite de sécurité consolidée ([présentation](/fr/docs/stdlib/security/overview)) : KDF (HKDF, PBKDF2), chiffrements symétriques (AES, ChaCha20), AEAD (AES-GCM, ChaCha20-Poly1305), ECC (Ed25519, X25519, P-256, ECVRF, BLS12-381), RSA, HPKE, post-quantique (ML-KEM, ML-DSA, SLH-DSA/SPHINCS+), ZK (Halo2, STARK), X.509/PKI, JWT/COSE/OTP/WebAuthn/OIDC, TUF/Sigstore/SLSA/journaux de transparence, identité de charge de travail SPIFFE, gestionnaires de secrets (Vault, AWS, GCP), étiquettes de flux d’information, régions mémoire et capacités d’exécution |
+
+### 8. Observabilité et diagnostics {#8-observability-diagnostics}
+
+| Module | Rôle |
+| --- | --- |
+| [`core.tracing`](/fr/docs/stdlib/tracing) | `TraceId`/`SpanId` compatibles OpenTelemetry, `Span`, échantillonneurs, processeurs, exportateurs et propagation W3C Trace Context |
+| [`core.metrics`](/fr/docs/stdlib/metrics) | `Counter`, `UpDownCounter`, `Gauge`, `Histogram` sans verrou, `Registry` à cardinalité bornée, compteurs EWMA et format texte Prometheus |
+| [`core.diagnostics`](/fr/docs/stdlib/diagnostics) | Façade d’introspection en lecture seule à l’exécution : `PanicReport`, `MemHeaderView`, `CallFrame`, anneau d’audit des capacités CBGR (`CapEvent`) et `TaskInfo` asynchrone |
+
+### 9. CLI, shell et interface terminal {#9-cli-shell-terminal-ui}
+
+| Module | Rôle |
+| --- | --- |
+| [`core.cli`](/fr/docs/stdlib/cli) | Analyse déclarative d’argv, arguments à types de raffinement, `AppBuilder`, aide adaptative, complétions shell/pages de manuel, codes `sysexits` |
+| [`core.shell`](/fr/docs/stdlib/shell) | Littéraux étiquetés `sh#"..."`, échappement sûr, pipelines en flux continu typés, DSL de commandes Git et Docker, gestion gardée des signaux |
+| [`core.term`](/fr/docs/stdlib/term) | Framework TUI à 7 couches : E/S brutes (`termios`/`wincon`), événements, styles, rendu par cellules, moteur de mise en page, widgets, applications en architecture Elm |
+
+### 10. Mathématiques et calcul vectoriel {#10-math-vector-compute}
+
+| Module | Rôle |
+| --- | --- |
+| [`core.math`](/fr/docs/stdlib/math) | Mathématiques purement Verum (remplacement de `libm`), fonctions élémentaires/spéciales, algèbre linéaire, différentiation automatique, EDO, optimisation, tenseurs, réseaux de neurones, HoTT/théorie des types cubique et cadres formels |
+| [`core.simd`](/fr/docs/stdlib/simd) | Types et opérations SIMD portables : `Vec<T, N>`, `Mask<N>`, gather/scatter, réductions, permutations |
+
+### 11. Métaprogrammation, outillage et vérification {#11-metaprogramming-tooling-verification}
+
+| Module | Rôle |
+| --- | --- |
+| [`core.meta`](/fr/docs/stdlib/meta) | Programmation à la compilation : `TokenStream`, réflexion AST, `TypeInfo`, `BuildAssets`, `quote { ... }`, `@derive` |
+| [`core.cog`](/fr/docs/stdlib/cog) | Outillage de paquets : `CogManifest` typé, lecteur d’archives `.vbca`, enveloppes de signature Ed25519, résolveur de dépendances |
+| [`core.script`](/fr/docs/stdlib/script) | Scripts embarqués : compiler et exécuter des scripts Verum en processus sur l’interpréteur VBC |
+| [`core.proof`](/fr/docs/stdlib/proof) | Code porteur de preuve, pont vers le noyau, protocole de réflexion et briques de tactiques |
+| [`core.verify`](/fr/docs/stdlib/verify) | API de vérification de première classe : niveaux de vérification, tentatives de preuve, certificats, contrôles de cohérence |
+| [`core.architecture`](/fr/docs/stdlib/architecture) | Système de types architecturaux (ATS-V) : vocabulaire `@arch_module` (`Foundation`, `MsfsStratum`, `Lifecycle`), types canoniques, catalogue d’anti-modèles, MTAC |
+
+### 12. Sémantique formelle et fondations en théorie des types {#12-formal-semantics-type-theory-foundations}
+
+| Module | Rôle |
+| --- | --- |
+| [`core.types`](/fr/docs/stdlib/types) | Sortes polymorphes, théorie des types quantitative (QTT) et théorie des types à deux niveaux (2LTT) |
+| [`core.logic`](/fr/docs/stdlib/logic) | Noyaux de logique modale (Kripke) et de logique linéaire |
+| [`core.concurrency`](/fr/docs/stdlib/concurrency) | Modèles de concurrence typés : processus π-calcul et types de session |
+| [`core.control`](/fr/docs/stdlib/control) | Continuations délimitées (`shift` / `reset`) |
+| [`core.eval`](/fr/docs/stdlib/eval) | Algèbre de termes Call-by-Push-Value (CBPV) |
+| [`core.action`](/fr/docs/stdlib/action) | Dualité actique/ontique : articulations, énonciations (*enactments*), ε-primitives, monades computationnelles, desseins ludiques, cohérence de jauge |
+| [`core.theory_interop`](/fr/docs/stdlib/theory-interop) | Registre de théories, traduction par extension de Kan, audit de cohérence de descente et protocole d’échange JSON-RPC |
+
+:::info{title="À propos de core.prelude et core/target"}
+- **`core.prelude`** est défini en ligne dans `core/mod.vr` et importé automatiquement dans chaque module Verum (sauf suppression avec `@no_implicit_prelude`). Il obéit à une **loi stricte d’inclusion du langage** : il ne réexporte que ce dont la grammaire, le vérificateur de types et `@derive(...)` ont besoin (`Maybe`, `Result`, `Ordering`, protocoles/opérateurs/erreurs fondamentaux, le modèle `Iterator` et les constructeurs d’intervalles, les assistants `panic`/`assert`, `Heap`/`Shared`/`Cow`/`Cell`/`RefCell`, méthodes primitives, coercitions, `Text`, `format_debug`/`format_debug_text`, ainsi que `List`/`Map`/`Set` directement depuis leurs modules de définition de l’Anneau 0). Les bibliothèques telles que `io`, `sync`, `time`, `math` et les services `context` standard sont toujours montées explicitement.
+- **`core/target/`** contient les artefacts locaux de compilation et d’audit, et non un module de la bibliothèque standard.
+:::
 
 ## Architecture en couches {#layered-architecture}
 
-La stratification n’est pas qu’une description : c’est **une donnée, et elle est appliquée**.
-`core/rings.toml` déclare à quel anneau appartient chaque module, et
-`scripts/ci/check_core_rings.py` vérifie le graphe réel des directives `mount`
-à chaque PR.
-
-Utilisez la vérification d’anneaux pour valider une copie locale :
+La hiérarchie de dépendances de la bibliothèque standard est constituée de **données déclaratives, appliquées à chaque pull request**. `core/rings.toml` assigne chaque module (et sous-module raffiné) à l’un des **9 anneaux** (`0`, `0.5`, `1`, `1.5`, `2`, `3`, `4`, `5`, `5.5`), et `scripts/ci/check_core_rings.py` vérifie le graphe `mount` réel par rapport à ce fichier :
 
 ```sh
 python3 scripts/ci/check_core_rings.py
 ```
 
-Un `mount` racine est compté comme une dépendance envers l’ensemble complet réexporté dans
-`core/mod.vr`. Utilisez des `mount` de modules sélectifs dans les anneaux inférieurs lorsqu’un `mount`
-racine introduirait une dépendance vers le haut. Les déclarations d’anneaux ci-dessous
-définissent la direction autorisée des dépendances.
+Un montage racine (`mount core.*;`) compte comme dépendant de toute la surface réexportée dans `core/mod.vr`. Les anneaux inférieurs utilisent des montages sélectifs vers les modules de définition afin de ne jamais créer d’arêtes ascendantes.
 
-```
-Ring 5.5  integration-client  les parties CLIENT : sigstore, tuf, oidc,
-                              spiffe.workload_api, clients de révocation x509
-Ring 5    domain              net, security, database, storage, term, cli,
-                              shell, mesh, redis, search, compress, money,
-                              protobuf, architecture, theory_interop
-Ring 4    language-services   meta, cog, proof, verify, archive, script,
-                              diagnostics
-Ring 3    runtime             async, runtime, concurrency, context, control,
-                              tracing, metrics, signal, cache, action, eval
-Ring 2    data                collections, text, encoding, math, simd, logic,
-                              io, time, sync, configuration, id
-Ring 1.5  byte-primitive      hash, mac, random, subtle,
-                              security.{ecc, cipher, aead, kdf}
-Ring 1    platform            sys, mem, target  (cohésif)
-Ring 0    primitive           base, types, intrinsics,
-                              collections.{list, map, set}, text.text  (cohésif)
-```
+| Anneau | Nom de couche | Membres (`core/rings.toml`) |
+| --- | --- | --- |
+| **0** | `primitive` *(cohésif)* | `base`, `types`, `intrinsics`, `collections.{list, map, set}`, `text.text` |
+| **0.5** | `contract` | `context.random`, `base.serde` |
+| **1** | `platform` *(cohésif)* | `sys`, `mem`, `sync.atomic`, `intrinsics.lowlevel`, `net.addr`, `base.env` |
+| **1.5** | `byte-primitive` | `hash`, `mac`, `random`, `subtle`, `security.ecc`, `security.kdf.{hkdf, pbkdf2}`, `security.cipher`, `security.aead` |
+| **2** | `data` | `collections`, `text`, `encoding`, `math`, `simd`, `logic`, `io`, `time`, `sync`, `configuration`, `id`, `math.frameworks.msfs.key_symbols`, `base.{semver, semver_constraint, glob, string_distance, data, log, retry, coinductive}` |
+| **3** | `runtime` | `async`, `concurrency`, `runtime` (y compris `runtime.thread`, `runtime.pool`), `context`, `control`, `tracing`, `metrics`, `signal`, `cache`, `action`, `eval`, `math.{distributed, random_vec, stack_model}`, `theory_interop.coord` |
+| **4** | `language-services` | `meta`, `cog`, `proof`, `verify`, `archive`, `script`, `diagnostics` |
+| **5** | `domain` | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop`, `math.{frameworks, foundations}`, `cache.adapters` |
+| **5.5** | `integration-client` | `security.spiffe.workload_api`, `security.x509.{crl_client, ocsp_client, verifier}`, `security.{sigstore, tuf, oidc, transparency_log, secrets}`, `mesh.xds.client`, `mesh.k8s` |
 
-**La règle :** un module de l’anneau N ne dépend que des anneaux inférieurs à N. Un anneau
-marqué *cohésif* forme une couche unique dont les membres dépendent mutuellement les uns des autres par
-conception — `Maybe.ok_or → Result` et `Result.ok → Maybe` sont des conversions
-appariées ; une opération atomique qui bloque EST un appel système, et la couche d’appels système
-ne peut pas s’initialiser sans opération atomique. Couper l’une ou l’autre arête obligerait à dupliquer
-un côté sans rien améliorer ; la cohésion est donc déclarée et la vérification de cycles
-ignore uniquement ces anneaux.
+**La loi des anneaux :** un module de l’anneau *N* ne peut dépendre que d’anneaux strictement inférieurs à *N*. Deux anneaux sont marqués *cohésifs* car les dépendances mutuelles en leur sein sont intrinsèques et non accidentelles : dans l’Anneau 0, `Maybe` ↔ `Result` et `base` ↔ `intrinsics` / `collections.list` forment un unique vocabulaire de langage indissociable ; dans l’Anneau 1, `sync.atomic` basé sur futex appelle `sys` tandis que l’initialisation de `sys` utilise des atomiques, et `intrinsics.lowlevel` lit les tables de capacités CPU de `sys` tandis que `sys` s’appuie sur les intrinsèques.
 
-**Le placement suit la mesure, pas le thème.** Deux conséquences qu’un lecteur
-remarquera :
+**Le placement suit les dépendances mesurées, et non le thème :**
 
-* `List`, `Map`, `Set` et `Text` résident dans l’anneau 0, et non avec `collections`
-  et `text`. Ils constituent le vocabulaire du LANGAGE — `base` les utilise à
-  384 endroits et `collections/list.vr` dépend de `base`, une véritable
-  dépendance mutuelle. Le reste de `collections` (btree, deque, lru,
-  bloom) et de `text` (regex, formatter) se trouve dans l’anneau 2.
-* Les condensats, MAC, sources d’entropie, opérations à temps constant ainsi que les algorithmes de chiffrement,
-  AEAD, courbes et KDF résident dans l’anneau 1.5, sous `security`. Ce sont
-  des calculs sur des octets : un filtre de Bloom a besoin d’un hachage, pas d’une dépendance
-  envers la pile cryptographique, et TLS ne peut pas chiffrer un paquet sans AEAD.
+- **Vocabulaire du langage dans l’Anneau 0 :** `collections.{list, map, set}` et `text.text` siègent dans l’Anneau 0 parce que `base` et le prélude dépendent directement d’eux, tandis que le reste de `collections` (arbres B, deques, caches LRU, filtres de Bloom) et `text` (regex, formateurs) restent dans l’Anneau 2.
+- **Contrats sans dépendances dans l’Anneau 0.5 :** `context.random` et `base.serde` déclarent des protocoles et des signatures `context` sur des types de l’Anneau 0 uniquement, permettant aux modules de mathématiques et d’encodage de l’Anneau 2 de les référencer sans dépendre vers le haut des services de l’Anneau 3.
+- **Primitives d’octets dans l’Anneau 1.5 :** empreintes, MAC, entropie, opérations en temps constant, courbes, KDF (`hkdf`, `pbkdf2`), chiffrements et AEAD siègent sous l’Anneau 2 et l’Anneau 5 afin que `collections`, `encoding`, `cog` et TLS/QUIC ne dépendent jamais vers le haut de toute la pile `security`.
+- **Services d’exécution dans l’Anneau 3 :** `runtime.thread` et `runtime.pool` siègent dans l’Anneau 3 aux côtés de `async` et `runtime`, tandis que les moitiés clientes réseau (`sigstore`, `tuf`, `oidc`, `secrets`, clients de révocation `x509`, `spiffe.workload_api`, `mesh.xds.client`, `mesh.k8s`) siègent dans l’Anneau 5.5 au-dessus de `net`.
 
-Les sous-modules peuvent porter leur propre anneau lorsque celui du parent ne leur convient
-pas — `runtime.{thread, pool}` appartiennent à l’anneau 2 parce qu’`async` est CONSTRUIT SUR
-eux, tandis que `runtime.{spawn, supervisor}` appartiennent à l’anneau 3 parce qu’ils sont
-construits sur `async`.
+Pour la loi complète des anneaux, les exceptions déclarées et les règles d’application en CI, consultez l’[architecture en anneaux de la bibliothèque standard](/fr/docs/architecture/stdlib-ring-architecture).
 
-## Modules de premier niveau {#top-level-modules}
+## Types sémantiquement honnêtes — l’aide-mémoire {#semantic-honest-types-the-cheat-sheet}
 
-| Module | Rôle |
-|--------|------|
-| [`base`](/fr/docs/stdlib/base) | `Maybe`, `Result`, `Iterator`, protocoles d’opérateurs, panic, environnement |
-| [`collections`](/fr/docs/stdlib/collections) | `List`, `Map`, `Set`, `Deque`, `BinaryHeap`, `BTreeMap`, `BTreeSet` |
-| [`text`](/fr/docs/stdlib/text) | `Text`, `Char`, formatage, expressions régulières, littéraux étiquetés |
-| [`mem`](/fr/docs/stdlib/mem) | allocateur CBGR (références générationnelles à capacités), `Heap`, `Shared`, primitives de référence |
-| [`intrinsics`](/fr/docs/stdlib/intrinsics) | intrinsèques du compilateur (SIMD, atomique, mémoire, CPU) |
-| [`hash`](/fr/docs/stdlib/hash) | condensats groupés par GARANTIE : `checksum` / `fast` / `crypto` / `legacy` |
-| [`mac`](/fr/docs/stdlib/mac) | authentification par clé — HMAC, Poly1305 |
-| [`random`](/fr/docs/stdlib/random) | `secure` (CSPRNG de la plateforme) vs `deterministic` (reproductible) |
-| [`subtle`](/fr/docs/stdlib/subtle) | comparaison en temps constant, mise à zéro qui survit aux optimisations |
-| [`id`](/fr/docs/stdlib/id) | identifiants uniques — UUID, ULID, NanoID, Snowflake |
-| [`io`](/fr/docs/stdlib/io) | fichiers, chemins, stdio, processus, protocoles `Read`/`Write` |
-| [`time`](/fr/docs/stdlib/time) | `Duration`, `Instant`, `SystemTime`, temporisateurs |
-| [`sys`](/fr/docs/stdlib/sys) | amorçage du noyau V-LLSI (appels système directs) |
-| [`term`](/fr/docs/stdlib/term) | cadre TUI en 7 couches |
-| [`async`](/fr/docs/stdlib/async) | `Future`, `Task`, `Channel`, exécuteurs, générateurs |
-| [`sync`](/fr/docs/stdlib/sync) | atomiques, mutex, rwlock, condvar, barrières |
-| [`runtime`](/fr/docs/stdlib/runtime) | configurations d’exécution, arbres de supervision |
-| [`net`](/fr/docs/stdlib/net) | TCP, UDP, HTTP, TLS, DNS |
-| [`math`](/fr/docs/stdlib/math) | mathématiques en pur Verum (remplacement de libm), algèbre linéaire, différentiation automatique, tenseurs, réseaux de neurones |
-| [`simd`](/fr/docs/stdlib/simd) | types et opérations SIMD portables |
-| [`meta`](/fr/docs/stdlib/meta) | programmation à la compilation (jetons, AST, quote, réflexion) |
-| [`proof`](/fr/docs/stdlib/proof) | code porteur de preuve, protocole de réflexion |
-| [`theory_interop`](/fr/docs/stdlib/theory-interop) | registre de théories, traduction, audit de cohérence, protocole d’échange JSON-RPC |
-| [`context`](/fr/docs/stdlib/context) | portée, fournisseurs, couches de contexte |
-| [`security`](/fr/docs/stdlib/security) | étiquettes de sécurité, régions |
-| [`database`](/fr/docs/stdlib/database) | adaptateurs SQLite (« loom » — réimplémentation en pur Verum), Postgres, MySQL ; `Transaction` affine, sauvegarde en ligne, hooks, pragmas typés, E/S BLOB, `LISTEN/NOTIFY`, COPY |
-| [`action`](/fr/docs/stdlib/action) | dualité AC/OC — articulations, réalisations, primitives ε, monades, ludique |
-| [`architecture`](/fr/docs/stdlib/architecture) | système de types architecturaux ATS-V — types canoniques, anti-patrons, MTAC |
-| [`archive`](/fr/docs/stdlib/archive) | tar / zip / ar / cpio sous un même foncteur d’empaquetage ; se compose avec `compress` |
-| [`cache`](/fr/docs/stdlib/cache) | protocole `CacheBackend` + adaptateurs (Redis aujourd’hui) |
-| [`cli`](/fr/docs/stdlib/cli) | protocoles d’arguments typés, `AppBuilder`, analyseur par combinateurs, codes sysexits |
-| [`cog`](/fr/docs/stdlib/cog) | analyse de manifestes, lecture de `.vbca`, signature Ed25519, résolution de dépendances |
-| [`compress`](/fr/docs/stdlib/compress) | un unique `Codec` pour gzip / deflate / zlib / brotli / zstd / lz4 |
-| [`concurrency`](/fr/docs/stdlib/concurrency) | processus du π-calcul et types de session |
-| [`configuration`](/fr/docs/stdlib/configuration) | analyser / valider / convertir / fusionner entre TOML, YAML, JSON, INI, env |
-| [`control`](/fr/docs/stdlib/control) | continuations délimitées — `shift` / `reset` |
-| [`encoding`](/fr/docs/stdlib/encoding) | JSON, CBOR, MessagePack, Base64, hex, PEM, JCS, varint, DER |
-| [`eval`](/fr/docs/stdlib/eval) | algèbre de termes call-by-push-value |
-| [`logic`](/fr/docs/stdlib/logic) | logique modale (Kripke) et linéaire — la métathéorie derrière les types de session |
-| [`mesh`](/fr/docs/stdlib/mesh) | maillage de services — Envoy xDS, API Gateway Kubernetes |
-| [`metrics`](/fr/docs/stdlib/metrics) | compteurs / jauges / histogrammes sans verrou, format texte Prometheus |
-| [`money`](/fr/docs/stdlib/money) | sous-unités ISO 4217, arithmétique conforme aux devises, partage équitable |
-| [`protobuf`](/fr/docs/stdlib/protobuf) | format filaire canonique Protocol Buffers, lecteur en flux |
-| [`redis`](/fr/docs/stdlib/redis) | client RESP3, commandes, pub/sub, flux, transactions, scripts |
-| [`script`](/fr/docs/stdlib/script) | un programme hôte compile et exécute des scripts Verum dans le même processus |
-| [`search`](/fr/docs/stdlib/search) | protocole `SearchIndex` + adaptateurs (MeiliSearch aujourd’hui) |
-| [`shell`](/fr/docs/stdlib/shell) | littéraux `sh#"…"`, pipelines typés, DSL de commandes Git / Docker |
-| [`storage`](/fr/docs/stdlib/storage) | protocole `ObjectStore` + adaptateurs (compatible S3 aujourd’hui) |
-| [`tracing`](/fr/docs/stdlib/tracing) | spans, échantillonneurs, processeurs, exportateurs, W3C Trace Context |
-| [`types`](/fr/docs/stdlib/types) | sortes polymorphes, QTT, 2LTT — le vocabulaire sur lequel s’appuie le vérificateur |
-| [`verify`](/fr/docs/stdlib/verify) | la vérification comme API de première classe pour le code utilisateur |
-
-
-Le tableau relie les modules de la bibliothèque à leurs références d’API. `core/target`
-contient des artefacts de compilation plutôt qu’un module de bibliothèque.
-
-## Types sémantiquement honnêtes — aide-mémoire {#semantic-honest-types-the-cheat-sheet}
-
-| Utiliser ceci | Pas ceci (dans d’autres langages) |
-|---------------|-----------------------------------|
+| Utilisez ceci | Pas cela (dans d’autres langages) |
+| --- | --- |
 | `List<T>` | `Vec<T>`, `vector<T>`, `ArrayList<T>` |
 | `Text` | `String`, `str` |
-| `Map<K,V>` | `HashMap<K,V>`, `dict`, `std.map` |
+| `Map<K, V>` | `HashMap<K, V>`, `dict`, `std::map` |
 | `Set<T>` | `HashSet<T>`, `set<T>` |
-| `BTreeMap<K,V>` | `TreeMap<K,V>`, `std.map` |
+| `BTreeMap<K, V>` | `TreeMap<K, V>`, `std::map` |
 | `Heap<T>` | `Box<T>`, `unique_ptr<T>` |
 | `Shared<T>` | `Arc<T>`, `Rc<T>`, `shared_ptr<T>` (comptage de références atomique ; suivi par CBGR) |
-| `Cow<T>` | `Cow<T>` (emprunt copie-sur-écriture, possession à la mutation) |
+| `Cow<T>` | `Cow<T>` (emprunt copy-on-write, possédé à la mutation) |
 | `Maybe<T>` | `Option<T>` |
 | `Result<T, E>` | `Result<T, E>`, `expected<T, E>` |
 | `Deque<T>` | `VecDeque<T>`, `deque<T>` |
@@ -156,123 +229,85 @@ contient des artefacts de compilation plutôt qu’un module de bibliothèque.
 
 ## Conventions de nommage {#naming-conventions}
 
-- Types : `UpperCamelCase` (`List`, `MutexGuard`).
-- Protocoles : `UpperCamelCase`, de forme verbale (`Clone`, `Display`, `Iterator`).
-- Fonctions : `snake_case`.
-- Constantes : `UPPER_SNAKE_CASE`.
-- Modules : `lower_snake_case`.
+- **Types :** `UpperCamelCase` (`List`, `MutexGuard`, `PanicReport`).
+- **Protocoles :** `UpperCamelCase`, à forme de verbe ou de capacité (`Clone`, `Display`, `Iterator`, `Read`).
+- **Fonctions et méthodes :** `snake_case`.
+- **Constantes :** `UPPER_SNAKE_CASE`.
+- **Modules :** `lower_snake_case`.
 
-## Dépendances d’exécution et étrangères {#zero-ffi}
+## Environnement d’exécution et dépendances étrangères {#zero-ffi}
 
-Le source de la bibliothèque standard est écrit en Verum, mais ses intrinsèques nécessitent toujours
-des implémentations dans l’interpréteur ou en natif. Les programmes AOT générés doivent utiliser
-des appels système directs sous Linux/FreeBSD, libSystem sous macOS et kernel32/ntdll sous
-Windows. Certains chemins d’exécution émis enfreignent encore cette frontière sans libc.
-La CLI hôte et l’interpréteur peuvent utiliser la libc et d’autres bibliothèques système de
-base, mais doivent s’exécuter sur un système d’exploitation pris en charge propre sans dépendances
-tierces installées séparément. Écrire une API en Verum n’établit pas à lui seul
-les dépendances de l’un ou l’autre artefact.
+La bibliothèque standard est écrite en Verum, et ses intrinsèques VBC (Verum Bytecode) s’abaissent vers des gestionnaires de l’interpréteur (Niveau 0) ou vers du code natif cible (Niveau 1). Les programmes AOT générés ciblent directement les interfaces de l’OS sans dépendance à la libc en dehors de l’ABI documentée `libSystem` de macOS : appels système directs sous Linux et FreeBSD, `libSystem.B.dylib` sous macOS, et `kernel32.dll` + `ntdll.dll` sous Windows. Certains chemins d’exécution émis présentent encore des violations enregistrées de cette frontière. La CLI et l’interpréteur hôtes peuvent lier les bibliothèques de base de l’OS tout en restant autonomes sur un OS pris en charge propre sans installations tierces supplémentaires.
 
-Voir le [statut sans libc AOT et l’exigence de compatibilité hôte](/fr/docs/architecture/no-libc-architecture)
-et les [exigences de compilation croisée](/fr/docs/tooling/build-system#cross-compilation).
-Les outils de compilation du compilateur, les dépendances de déploiement hôte, les entrées d’édition de liens AOT et
-les bibliothèques étrangères explicitement demandées doivent être comptabilisés séparément.
+Consultez l’[architecture sans libc en AOT](/fr/docs/architecture/no-libc-architecture) et les [exigences de compilation croisée](/fr/docs/tooling/build-system#cross-compilation) pour le contrat complet de frontière.
 
-## `core` vs `std` — la frontière de l’allocateur {#core-vs-std-the-allocator-boundary}
+## Disponibilité à l’exécution et réserves par plateforme {#tier-specific-availability}
 
-La bibliothèque standard se scinde en deux à la **ligne de l’allocateur** :
+L’ensemble des **53 modules de premier niveau** se compile proprement dans l’archive `runtime.vbca` embarquée. La disponibilité de chaque sous-module à l’exécution dépend des portes OS/architecture cibles, des profils d’exécution et de la couverture actuelle des liaisons d’exécution.
 
-- **`core`** (c’est le `cog` *racine*) est **sans allocateur**. Il ne contient ni
-  `Heap<T>`, ni `Shared<T>`, ni `List<T>` dynamique, ni `Text` alloué sur le tas.
-  Tout vit sur la pile ou en stockage statique. `core`
-  est la bibliothèque que vous pouvez lier dans une cible bare-metal avec un budget
-  d’image de 16 Kio.
-- **`std`** (également écrit `core.*` dans les imports) correspond à tout le reste —
-  l’allocateur CBGR, `List`, `Map`, `Set`, `Text`, l’exécuteur asynchrone, les E/S,
-  le réseau, la TUI, les tenseurs. `std` dépend de `core` ; `core` ne dépend de
-  rien d’autre que des intrinsèques du compilateur.
+### Profils d’exécution (`@cfg(runtime = "...")`) {#runtime-profiles-cfg-runtime}
 
-| Fonctionnalité | Dans `core` | Dans `std` |
-|----------------|-------------|------------|
-| Primitives (`Int`, `Float`, …) | ✓ | — |
-| `Maybe<T>`, `Result<T, E>`, `Ordering` | ✓ | — |
-| `Eq`, `Ord`, `Hash`, `Clone`, `Copy`, `Default`, `Debug`, `Display`, `Drop`, `Send`, `Sync`, `Sized` | ✓ | — |
-| Protocoles d’opérateurs (`Add`, `Sub`, …, `Try`) | ✓ | — |
-| `MaybeUninit<T>`, `@intrinsic("...")` | ✓ | — |
-| Gestion de panique (par arrêt brutal) | ✓ | — |
-| `Heap<T>`, `Shared<T>`, `Weak<T>` | — | ✓ |
-| `List<T>`, `Text`, `Map<K,V>`, `Set<T>` | — | ✓ |
-| Exécuteur asynchrone, canaux, temporisateurs | — | ✓ |
-| E/S, réseau, TLS, DNS | — | ✓ |
-| `math`, `simd`, `tensor`, `gpu` | — | ✓ |
+La bibliothèque standard est organisée autour de six profils d’exécution :
 
-Les cibles embarquées et `no_heap` compilent automatiquement avec `core`
-uniquement ; tenter d’effectuer un `mount` d’un module réservé à `std` déclenche une
-erreur de compilation qui nomme l’incompatibilité de profil plutôt que de
-produire une erreur d’édition de liens cryptique.
+| Profil | Exécuteur asynchrone | Tas | Threads | Cible typique |
+| --- | --- | --- | --- | --- |
+| `full` | Vol de travail | Allocateur système | Threads OS | Serveurs, CLI, applications de bureau |
+| `single_thread` | Coopératif | Allocateur système | Fil unique | WASM, hôtes monocœurs |
+| `no_async` | Aucun (E/S bloquantes) | Allocateur système | Threads OS | Outils batch synchrones |
+| `no_heap` | Coopératif | Pile / arènes fixes | Fil unique | Temps réel, critique pour la sûreté |
+| `embedded` | Aucun | Pile / arènes fixes | Fil unique | Microcontrôleurs, *bare metal* |
+| `no_runtime` (`"none"`) | Bouchons (*stubs*) | Aucun | Fil unique | Autonome / sans exécution OS |
 
-## Disponibilité selon le niveau d’exécution {#tier-specific-availability}
+:::note{title="Comportement actuel de sélection de profil"}
+La préparation par défaut de l’archive `runtime.vbca` exclut les modules `embedded` et `none` (`no_runtime`) (`core/sys/embedded.vr` et `core/sys/no_runtime.vr`) tout en compilant ensemble les autres profils. La sélection de profils personnalisés `@cfg(runtime = "...")` depuis `verum.toml` ou des options CLI n’est pas encore câblée dans `verum build` ; consultez les [profils d’exécution](/fr/docs/architecture/runtime-tiers#axis-3-runtime-profiles) pour plus de détails.
+:::
 
-Certaines fonctionnalités de la stdlib exigent un environnement d’exécution qui les prenne en charge :
+### Sous-arborescences conditionnées par la plateforme (`@cfg`) {#platform-gated-cfg-subtrees}
 
-| Type d’exécution | Async | Tas | Threads |
-|------------------|-------|-----|---------|
-| `full` | ✓ | ✓ | ✓ |
-| `single_thread` | ✓ | ✓ | 1 |
-| `no_async` | compilé en synchrone | ✓ | optionnel |
-| `embedded` | non | pile uniquement | 1 |
-| `no_runtime` | bouchons | non | 1 |
+| Sous-arborescence | Porte | Notes |
+| --- | --- | --- |
+| `core.signal` | `@cfg(any(target_os = "linux", target_os = "macos"))` | Flux de signaux Unix uniquement. |
+| `core.sys.{linux, darwin, windows}` | `@cfg(target_os = "...")` | Liaisons d’appels système / ABI spécifiques à l’OS. |
+| `core.sys.{embedded, no_runtime}` | `@cfg(runtime = "embedded")` / `@cfg(runtime = "none")` | Allocateur sur pile autonome et bouchons *no-runtime*. |
+| `core.intrinsics.lowlevel.{x86_64, aarch64}` | `@cfg(target_arch = "...")` | Intrinsèques spécifiques à l’architecture ; les éléments `@llvm_only` requièrent l’AOT de Niveau 1. |
+| `core.term.raw.{termios, wincon}` | `@cfg(any(target_os = "linux", target_os = "macos"))` / `@cfg(target_os = "windows")` | Backends de terminal brut par plateforme. |
 
-À configurer via `verum.toml` :
+### Modules comportant des sous-arborescences partiellement simulées à l’exécution {#modules-with-partial-runtime-stubbed-subtrees}
 
-```toml
-[runtime]
-kind = "full"
-```
+Quatre modules exposent des surfaces Verum typées complètes dont le transport sous-jacent, l’accélérateur cryptographique ou l’abaissement de fonction intégrée reste partiellement simulé à l’exécution :
+
+| Module | Sous-arborescences partiellement simulées | Statut actuel |
+| --- | --- | --- |
+| [`core.security`](/fr/docs/stdlib/security) | Chemins accélérés/vérificateurs BLS12-381, transport SPIFFE Workload API, clients HashiCorp Vault / AWS Secrets Manager / GCP Secret Manager, backends de prouveurs ZK Halo2 / STARK, et intrinsèques d’exécution ML-DSA / ML-KEM / SPHINCS+ (`SLH-DSA`) | Les modèles de données, codecs et algorithmes de référence en Verum pur compilent dans `runtime.vbca` ; les transports vers des services externes et les backends d’intrinsèques matériels/prouveurs restent partiels. |
+| [`core.net`](/fr/docs/stdlib/net) | Pilotes de transport connexion/flux QUIC (`core.net.quic`) et client/serveur HTTP/3 (`core.net.h3`, `core.net.http3`) | Les codecs filaires de trames, paquets, en-têtes et QPACK en Verum pur sont présents ; les liaisons de transport QUIC/HTTP/3 de bout en bout restent partielles. |
+| [`core.mesh`](/fr/docs/stdlib/mesh) | Client d’API Kubernetes (`core.mesh.k8s`) et client Envoy xDS v3 ADS (`core.mesh.xds.client`) | Les modèles typés de ressources CRD et xDS compilent ; les liaisons de transport vers un plan de contrôle actif restent partielles. |
+| [`core.math`](/fr/docs/stdlib/math) | `core.math.cubical` (`@builtin_unglue`) | La surface de théorie des types cubique compile ; l’abaissement à l’exécution pour l’extraction `@builtin_unglue` reste partiel. |
+
+Consultez la [convention de statut](/fr/docs/stdlib/status-convention) et le panneau de statut de chaque module avant de dépendre d’un chemin de backend particulier.
 
 ## Parcourir la bibliothèque standard {#browsing-the-stdlib}
 
 ```bash
-$ verum doc --open core                # générer + ouvrir la doc
-$ verum doc --format json              # sortie lisible par machine
-$ verum doc --search "Iterator"        # NON IMPLÉMENTÉ — voir la note ci-dessous
-$ verum api --signature "fn map"       # NON IMPLÉMENTÉ — voir la note ci-dessous
+verum doc --open core              # générer et ouvrir la documentation HTML
+verum doc --format json            # sortie exploitable par machine
 ```
 
-:::warning{title="`verum api` n’existe pas"}
-Vérifié : `verum api --help` répond `error: unrecognized
-subcommand`, et `verum doc --search` répond `error: unexpected
-argument '--search' found`. Il n’existe aucune recherche
-d’aucune sorte. `verum doc` génère la documentation — `--open`,
-`--format`, `--no-deps`, `--document-private-items` — et c’est ce qui s’en rapproche le plus
-parmi ce qui est livré.
+:::warning{title="Options prises en charge par verum doc"}
+`verum doc` génère la documentation à partir des commentaires de documentation et prend en charge `--open`, `--format`, `--no-deps` et `--document-private-items`. Il n’existe pas de sous-commande `verum api` ni d’option `--search` sur `verum doc`. Les sources de la bibliothèque standard résident dans `core/`.
 :::
 
-Les sources se trouvent dans `core/`.
+## Système de badges de statut de la bibliothèque standard {#stdlib-status-badge-system}
 
-## Système de badges de statut de la stdlib {#stdlib-status-badge-system}
-
-Le panneau de statut d’un module résume sa couverture de conformité. Lisez le
-statut conjointement avec les détails de l’API et des backends ainsi qu’avec les limitations connues.
-Un résultat sous interpréteur n’établit pas la parité en mode natif, et un constructeur réussi
-n’établit pas la correction du nettoyage ni du cycle de vie.
+Le panneau de statut d’un module résume sa couverture de conformité. Lisez le statut conjointement avec les détails d’API et de backend ainsi qu’avec les limitations connues. Un résultat d’interpréteur n’établit pas la parité native, et un constructeur qui réussit n’établit pas l’exactitude du nettoyage ni du cycle de vie.
 
 ### Mots-clés de statut {#status-keywords}
 
-La [convention de statut](/fr/docs/stdlib/status-convention#status-keywords)
-définit chaque étiquette. `unaudited` signifie qu’aucune évaluation de conformité n’est publiée
-pour la surface ; l’inventaire de conformité l’appelle `undocumented`.
-`unverified` signifie qu’aucun résultat de réussite ou d’échec n’est affirmé.
+La [convention de statut](/fr/docs/stdlib/status-convention#status-keywords) définit chaque libellé. `unaudited` signifie qu’aucune évaluation de conformité n’est publiée pour la surface ; l’inventaire de conformité désigne cela par `undocumented`. `unverified` signifie qu’aucun résultat de succès ou d’échec n’est affirmé.
 
 ### Détails de couverture {#coverage-details}
 
-Un panneau peut décrire les API couvertes et lister des limitations spécifiques par
-domaine. Le corps du module et l’audit de conformité lié fournissent le périmètre de reproduction
-et d’exécution. Les tableaux de modules distinguent les déclarations de cycle de vie,
-la couverture des backends et la présence d’une suite de tests ; ce sont des faits distincts.
+Un panneau peut décrire les API couvertes et énumérer des limitations spécifiques par domaine. Le corps du module et l’audit de conformité lié fournissent la portée de reproduction et d’exécution. Les tableaux des modules distinguent les déclarations de cycle de vie, la couverture des backends et la présence d’une suite de tests ; il s’agit de faits distincts.
 
-### Mise à jour du statut {#updating-status}
+### Mettre à jour le statut {#updating-status}
 
-Un changement de couverture nécessite des preuves dans l’audit de conformité du module, suivi
-par l’inventaire et cette référence. Une étiquette seule n’établit pas un nouveau
-comportement. Voir la [procédure de mise à jour](/fr/docs/stdlib/status-convention#update-procedure).
+Un changement de couverture nécessite des preuves dans l’audit de conformité du module, suivies de la mise à jour de l’inventaire et de la présente référence. Un libellé seul n’établit pas un nouveau comportement. Consultez la [procédure de mise à jour](/fr/docs/stdlib/status-convention#update-procedure).

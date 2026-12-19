@@ -1,17 +1,18 @@
 ---
 id: "page:/fr/docs/category/stdlib-concurrency"
 slug: "/fr/docs/category/stdlib-concurrency"
-title: "Concurrence"
-description: "Index des pages de documentation Verum sous Concurrence."
+title: "Concurrence, runtime et contextes"
+description: "Index des pages de documentation Verum dans Concurrence, runtime et contextes."
 locale: "fr"
 canonicalId: "page:/docs/category/stdlib-concurrency"
-canonicalSha256: "e0d0a6d635b3d539"
+canonicalSha256: "b8b4529c0bb0c167"
 ---
 
-# Concurrence {#concurrency}
+# Concurrence, runtime et contextes {#concurrency-runtime-context}
 
-Parcourez tous les guides et pages de référence dans **Concurrence** :
+Parcourez tous les guides et pages de référence de la section **Concurrence, runtime et contextes** :
 
-- [async](/fr/docs/stdlib/async) — Futures, tâches, canaux, flux, minuteurs, nursery, select, parallèle.
-- [sync](/fr/docs/stdlib/sync) — Atomiques, Mutex, RwLock, Once, Semaphore, Condvar, Barrier, WaitGroup — primitives de synchronisation des threads.
-- [runtime](/fr/docs/stdlib/runtime) — core.runtime — le runtime Verum (ExecutionEnv, exécuteur, supervision, pool de threads, récupération, minuteurs, TLS) documenté d'après l'implémentation dans core/runtime.
+- [sync](/fr/docs/stdlib/sync) — Opérations atomiques, Mutex, RwLock, Once, Semaphore, Condvar, Barrier, WaitGroup — primitives de synchronisation de threads.
+- [async](/fr/docs/stdlib/async) — Futures, tâches, canaux, flux, temporisateurs, nursery, select et exécution parallèle.
+- [runtime](/fr/docs/stdlib/runtime) — core.runtime — le runtime Verum (ExecutionEnv, exécuteur, supervision, pool de threads, reprise sur erreur, temporisateurs, TLS) documenté d'après l'implémentation dans core/runtime.
+- [context](/fr/docs/stdlib/context) — Portées, fournisseurs, couches, 10 contextes standard, propagation asynchrone — le versant exécution de `using` / `provide`.

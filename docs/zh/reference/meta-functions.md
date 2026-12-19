@@ -1,24 +1,22 @@
 ---
 sidebar_position: 9
 title: 元函数
-description: "`@` 前缀编译期函数的完整注册表。"
+description: "`@` 前缀编译期函数与表达式位置编译器原语的完整注册表。"
 locale: "zh"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "f07059fd05e73d0b"
+canonicalSha256: "f6c9b767e53ba4cd"
 slug: "/zh/docs/reference/meta-functions"
 ---
 
 # 元函数 {#meta-functions}
 
-Verum 一致地使用 `@` 前缀表示**编译期**构造：属性（`@derive(Debug)`）、用户定义宏（`@sql_query("...")`），以及本文档介绍的一组编译器内置**元函数（meta functions）**。语言中任何地方都不存在 Rust 风格的 `!` 后缀。
+Verum 一致地使用 `@` 前缀表示编译期与编译器内建构造：声明属性（`@derive(Clone)`）、用户定义宏（`@sql_query("...")`）以及本文档介绍的表达式位置**元函数**。语言中任何位置都不存在 Rust 风格的 `!` 后缀。
 
-每个元函数：
+编译器会对照由解析器（`verum_fast_parser`）、类型检查器（`verum_types`）和 VBC（Verum 字节码）代码生成器（`verum_vbc`）共同使用的唯一权威注册表（`crates/verum_ast/src/meta_fn.rs::REGISTRY`），校验每一个处于表达式位置的 `@name(...)` 调用。
 
-- 在**编译期**而非运行时执行。
-- 具有**零运行时开销**——其结果会直接折叠进输出中。
-- 可以出现在**任何预期表达式的位置**（其中一部分也可出现在属性位置）。
+## 心智模型与语法 {#mental-model-and-grammar}
 
-文法：
+语法直接在 `meta_function_name` 下枚举了二十一个核心元函数名称；其余已注册的表达式位置形式则通过 `meta_call` 进入表达式位置：
 
 ```ebnf
 meta_function      = '@' , meta_function_name , [ '(' , [ argument_list ] , ')' ] ;
@@ -29,142 +27,151 @@ meta_function_name = 'const' | 'error' | 'warning' | 'stringify' | 'concat' | 'c
                    | 'is_struct' | 'is_enum' | 'is_tuple' | 'implements' ;
 ```
 
-:::info{title="超出该产生式的名称会怎样"}
-
-上述产生式是文法中的枚举列表。编译器识别的范围更广——包括数值家族（`@abs`、`@sqrt`、`@min`、`@max`、`@clamp`、`@pow` 等）、后端底层通道（`@intrinsic`、`@vbc`、`@asm`）以及少量运行时辅助项——并且**所有不被识别的名称都会在调用处按名称被拒绝。**
+下面这个最小示例结合了编译期配置、词法单元字符串化以及多态数值运算：
 
 ```verum
-let v = @zzznotathing(1);
-// error<E0410>: unknown meta-function `@zzznotathing`: no compiler builtin
-//               and no `meta` declaration of that name is in scope
+fn main() {
+    let label = @stringify(x + 2 * y);          // "x + 2 * y"
+    let greeting = @concat("Hello, ", "Verum"); // "Hello, Verum"
+    let best = @max(12, 42);                    // 42 (Int)
+    let is_64 = @cfg(target_pointer_width = "64");
+
+    print(f"{greeting} ({label}, max={best}, 64-bit={is_64})");
+}
 ```
 
-参数个数与参数类型同样会接受检查：
+### 注册表校验与诊断 {#registry-enforcement-and-diagnostics}
+
+在类型推导赋予结果类型之前，表达式位置的每一个 `@name(...)` 都会对照 `verum_ast::meta_fn::REGISTRY`（以及开放的 `@builtin_*` 命名空间）进行检查。任何调用都不会静默回退为 `Unit` 或 `nil`。
+
+| 错误码 | 条件 | 示例 |
+|------|-----------|---------|
+| `E0410` | 未知元函数（硬性编译错误）：`@name` 既不在 `verum_ast::meta_fn::REGISTRY` 中，也不属于 `@builtin_*`，亦非作用域内的 `meta` 声明。当编辑距离在 3 以内时会包含“did you mean”建议。 | `@zzznotathing(1)` |
+| `E0441` | `@name` 匹配模块中声明的 `meta` 宏，但表达式级宏展开尚未实现降级（lowering）。 | `@my_macro(1)` |
+| `E0442` | `@name` 以 `Status::Unimplemented` 注册（语言保留，尚无降级实现）。按名称直接拒绝，而非返回 `nil`。 | `@type_name(Int)` |
+| `E0443` | 参数个数违反已注册的 `Arity` 契约（`Exact`、`Range` 或 `AtLeast`）。 | `@abs(1, 2, 3)` 或 `@abs()` |
+| `E0444` | 参数种类违反已注册的 `ArgKind` 契约（`TextLiteral`、`Ident`、`Numeric`、`Float`、`Interval`），或在值位置使用了立方类型标记（cubical type marker）。 | `@sqrt("text")` 或 `@intrinsic(foo)` |
+| `E0445` | 由程序自身的 `@error("...")` 调用触发的编译期诊断。 | `@error("unsupported target")` |
+| `E0446` | 非零元数元函数不带括号裸写（不能作为一等值传递；请包装在 lambda 中）。 | `integrate(@sin, 0.0, 3.14, 1000)` |
+
+:::info{title="裸写 `@name` 与 `@name()`"}
+
+零元数元函数（`@file`、`@line`、`@column`、`@module`、`@function`、`@builtin_i0`、`@builtin_i1`）既可带括号书写，也可省略括号：`@file` 与 `@file()` 完全等价。
+
+具有非零精确元数的元函数不能直接作为函数值裸传。请将其包装在 lambda 中：
 
 ```verum
-@abs(1, 2, 3)   // error<E0443>: `@abs` takes exactly 1 argument, but 3 were given
-@abs()          // error<E0443>: `@abs` takes exactly 1 argument, but 0 were given
-@sqrt("text")   // error<E0444>: `@sqrt` argument 1 must be a number, but it is `Text`
-```
+// 被拒绝，报错 E0446：
+// integrate(@sin, 0.0, 3.14159265, 100000)
 
-语言保留但编译器尚未实现降级（lowering）的名称同样会被拒绝，并说明属于这两种情况中的哪一种：
-
-```verum
-@type_name(Int)
-// error<E0442>: `@type_name` is not implemented: the grammar's
-//               `meta_function_name` production lists it, but no lowering
-//               exists, so the call has no value to produce
+// 合法：
+integrate(|x| @sin(x), 0.0, 3.14159265, 100000)
 ```
 
 :::
 
-:::note{title="它过去的行为，以及为何这一改动至关重要"}
+## 编译期求值与立方区间 {#compile-time-evaluation-and-cubical-intervals}
 
-在此问题修复之前，上述四个调用都不会中止构建。解析器只发出 `warning<E0410>: unknown meta-function`，该表达式取类型为 `Unit`，而调用会被降级为 `nil`。
+### `@const(expr, ...)` {#const-expr}
 
-`nil` 与合法结果无法区分，因此只有在 `Unit` 恰好不匹配时失败才会显式暴露：
+- **元数：** `AtLeast(1)`（`[Any]`） · **语法列表：** 是 · **状态：** 已实现
 
-```verum
-const REV: Text = @project_git_revision();
-// warning: unknown meta-function `@project_git_revision`
-// error<E400>: Type mismatch: expected 'Text', found 'Unit'
-```
-
-这还只是会报错的一半。沉默的那一半甚至连第二行报错都没有——在*语句*位置，`Unit` 恰好就是该位置所需类型，因此不会产生任何不匹配，也不会报告任何错误：
+在需要常量求值的上下文（例如数组大小或常量声明）中强制执行表达式的编译期求值。`@const` 要求具备编译期值降级能力；无法在 VBC 代码生成前具象化的表达式会被拒绝。
 
 ```verum
-// Open-coded Linux syscalls for yielding the current thread:
-@cfg(target_arch = "x86_64")  { @syscall(24); }
-@cfg(target_arch = "aarch64") { @syscall(124); }
-// warning: unknown meta-function `@syscall`
-// ……此外没有任何其他信息。两个分支都编译为空，于是调用 yield_now 的
-// 自旋循环永远不会让出调度器——没有崩溃、没有错误返回值，也没有任何人会读的诊断。
+const MAX_WINDOW: Int = @const(128 * 16);
+type Buffer is [Byte; @const(64 * 4)];
 ```
 
-同样的沉默还让 `File.size()` 失去了结果：`core/io/file.vr` 使用 `@zeroed()` 构造 `fstat(2)` 缓冲区，而 `@zeroed()` 并不是一个元函数，于是传给 FFI 的缓冲区成了一个零字节对象。
+### 立方区间原语 {#cubical-interval-primitives}
 
-:::
+六个已注册的区间操作在立方类型内核中执行，并对其 `Interval` 操作数进行检查：
 
-下文标有**尚未可调用**的小节正处于这种状态：编译器中已实现该内置函数，但尚无语法拼写能够触达它。如今调用这类名称会报错并指出该名称，而不再静默得到 `nil`。
+| 函数 | 元数 | 参数 | 返回值 | 状态 |
+|----------|-------|-----------|---------|--------|
+| `@builtin_i0()` | `Exact(0)` | — | `Interval` | 已实现 |
+| `@builtin_i1()` | `Exact(0)` | — | `Interval` | 已实现 |
+| `@builtin_interval_rev(i)` | `Exact(1)` | `[Interval]` | `Interval` | 已实现 |
+| `@builtin_interval_meet(i, j)` | `Exact(2)` | `[Interval, Interval]` | `Interval` | 已实现 |
+| `@builtin_interval_join(i, j)` | `Exact(2)` | `[Interval, Interval]` | `Interval` | 已实现 |
+| `@builtin_interval_eq(i, j)` | `Exact(2)` | `[Interval, Interval]` | `Bool` | 已实现 |
 
-:::
+- `@builtin_i0` 与 `@builtin_i1` 生成区间端点 `0` 和 `1`。
+- `@builtin_interval_rev(i)` 计算端点反转（`1 - i`）。
+- `@builtin_interval_meet(i, j)` 与 `@builtin_interval_join(i, j)` 计算德摩根格交（`i ∧ j`）与并（`i ∨ j`）。
+- `@builtin_interval_eq(i, j)` 比较两个区间项是否相等。
 
-## 求值与诊断 {#evaluation-and-diagnostics}
+### 开放的 `@builtin_*` 命名空间 {#the-open-builtin-namespace}
 
-### `@const(expr)` {#const-expr}
+任何名称以 `builtin_` 开头的表达式位置调用（除上述六个显式区间条目外）均属于开放的 `@builtin_*` 命名空间（`verum_ast::meta_fn::is_builtin_namespace`）。其语义与结果类型来自其在标准库中的声明位置，而非 `REGISTRY` 中的固定元数条目。
 
-强制在编译期对表达式求值。当编译器在要求常量的上下文（例如数组大小、精化类型）中未能自动常量折叠某个调用时非常有用。
+该命名空间中的若干立方原语带有专门的类型检查规则：
 
-```verum
-const MAX_WINDOW: Int = @const(compute_max_window(128, 16));
+- `@builtin_unglue(g)` — 将立方 `Glue` 值消去为其载体类型（1 个参数；非 `Glue` 参数会触发 `E0444` 错误）。
+- `@builtin_hcomp(phi, walls, base)` — 在区间范围 `phi: Interval`、壁面族 `Interval -> A` 与底面见证 `base: A` 上执行齐次复合（3 个参数）。
+- `@builtin_path_app(p, i)` — 在 `i: Interval` 处应用立方 `Path` `p`（2 个参数）。
+- `@builtin_transport(p, x)` — 沿类型路径 `p` 传输 `x`（2 个参数）。
 
-type Buffer is [Byte; @const(max_size())];
-```
+在值位置使用立方**类型**标记（例如类型级 `@builtin_*` 别名目标）会被拒绝并报错 `E0444`。
 
-`@const` 只能应用于*语义上*纯洁（pure）且仅凭编译期输入即可求值的表达式。读取状态（`&mut`、IO、时钟计数器）的调用会导致编译错误。
+## 编译期诊断 {#compile-time-diagnostics}
 
 ### `@error("msg")` {#error-msg}
 
-发出带有给定消息的编译期错误并中止编译。
+- **元数：** `Exact(1)`（`[TextLiteral]`） · **语法列表：** 是 · **状态：** 已实现
+
+发出携带字面量消息的编译期错误（`E0445`）并中止编译。参数必须是文本字面量（否则报错 `E0444`）。
 
 ```verum
 @cfg(target_endian = "big")
-@error("verum_foo requires little-endian");
+@error("this cog requires a little-endian target");
 ```
-
-常在 `@cfg(...)` 条件下使用，以阻止不受支持的构建。
 
 ### `@warning("msg")` {#warning-msg}
 
-发出编译期警告，但继续编译。该消息会以 `[W]` 标记出现在 `verum build` 输出中。
+- **元数：** `Exact(1)`（`[TextLiteral]`） · **语法列表：** 是 · **状态：** 已实现
+
+发出携带字面量消息的编译期警告并继续编译，求值结果为 `()`。参数必须是文本字面量。
 
 ```verum
-@warning("Deprecated: use the new API");
+@warning("deprecated configuration flag enabled");
 ```
 
-## Token 操作 {#token-manipulation}
+## 词法单元操作 {#token-manipulation}
 
-### `@stringify(tokens)` {#stringify-tokens}
+### `@stringify(expr)` {#stringify-expr}
 
-接收任意词法记号（token），并将其源码形式作为 `Text` 字面量原样返回（空白符会被规范化）。
+- **元数：** `Exact(1)`（`[Any]`） · **语法列表：** 是 · **状态：** 已实现
+
+以编译期 `Text` 常量的形式返回 `expr` 的格式化源码文本，而不对 `expr` 求值。
 
 ```verum
-let lhs = @stringify(x + 2 * y);       // "x + 2 * y"
+let lhs: Text = @stringify(x + 2 * y);  // "x + 2 * y"
 ```
-
-主要用于在宏内部生成可读的错误消息。
 
 ### `@concat(a, b, ...)` {#concat-a-b}
 
-在编译期将其参数（均为字面量）拼接为单个 `Text`、`Ident` 或整数。
+- **元数：** `AtLeast(0)`（`[Any]`） · **语法列表：** 是 · **状态：** 已实现
+
+在编译期将零个或多个字面量参数折叠为单个 `Text` 常量。零参数的 `@concat()` 合法且求值为空字符串 `""`。非字面量参数会在降级阶段被拒绝。
 
 ```verum
+const EMPTY: Text = @concat();
 const GREETING: Text = @concat("Hello, ", "world!");
-```
-
-用于在宏内部合成新的标识符：
-
-```verum
-meta fn getter(name: ident) -> TokenStream {
-    let g = @concat("get_", name);
-    quote { fn $g(&self) -> Self.$name { self.$name } }
-}
 ```
 
 ## 构建配置 {#build-configuration}
 
-### `@cfg(condition)` {#cfg-condition}
+### `@cfg(predicate)` {#cfg-predicate}
 
-求值一个**编译期**配置谓词。返回 `Bool`。
+- **元数：** `Exact(1)`（`[CfgPredicate]`） · **语法列表：** 是 · **状态：** 已实现
 
-条件可以检查：
+通过 `CfgEvaluator` 对编译期配置谓词求值并生成 `Bool` 常量。支持的谓词形式包括：
 
-- 构建特性标志： `@cfg(feature = "async")`
-- 目标平台：     `@cfg(target_os = "linux")`
-- 构建配置：     `@cfg(profile = "release")`
-- 组合条件：     `@cfg(all(unix, feature = "foo"))`
-- 取反条件：     `@cfg(not(windows))`
-- 任一条件：     `@cfg(any(debug, test))`
+- 特性标志：`@cfg(feature = "async")`
+- 目标操作系统 / 架构 / 指针宽度 / 字节序：`@cfg(target_os = "linux")`、`@cfg(target_arch = "aarch64")`、`@cfg(target_pointer_width = "64")`
+- 平台家族 / 模式：`@cfg(unix)`、`@cfg(windows)`、`@cfg(debug)`、`@cfg(test)`
+- 组合子：`@cfg(all(unix, feature = "tls"))`、`@cfg(any(debug, test))`、`@cfg(not(windows))`
 
 ```verum
 fn handle(duration: Int) {
@@ -173,37 +180,30 @@ fn handle(duration: Int) {
     }
 }
 
-// 编译期分支——死代码会被消除：
 @cfg(target_os = "linux")
 type Backend is EpollBackend;
 @cfg(target_os = "macos")
 type Backend is KqueueBackend;
 ```
 
-作为属性使用时，`@cfg` 会筛选其所标注的声明。将其置于文件的 `module` 头部即可筛选整个文件；置于 `mount` 上的条件仅筛选该导入。筛选使用编译目标信息，包括收集签名以及编译增量函数体时。未激活的父节点无法启用子节点，且格式错误的模块条件即使出现在求值为假的条件下之后也仍会报错。
-
-完整形式的 `@cfg` 条件请参阅 [reference/attribute-registry](/zh/docs/reference/attribute-registry)。
+作为声明属性或块属性使用时，`@cfg` 会在类型检查之前排除未激活的项、方法、变体分支、载荷字段以及语句块。请参阅[属性](/zh/docs/language/attributes#conditional-compilation-cfg)与[属性注册表](/zh/docs/reference/attribute-registry#conditional-compilation)。
 
 ## 源码位置 {#source-location}
 
-这些元函数**不带参数**，返回调用点的位置信息。
+所有五个源码位置元函数均接受零个参数（`Exact(0)`），已列入 `meta_function_name`，且既可裸写（`@file`）也可带括号调用（`@file()`）。
 
-:::caution{title="`@line()` 与 `@column()` 返回 0，而 `@file()` 返回模块"}
+:::caution{title="当前针对 `@file`、`@line` 与 `@column` 的代码生成输出"}
 
-基于已发布编译器的实测结果：`@line()` 与 `@column()` 在任何位置都返回 **0**，而 `@file()` 返回外围函数的模块前缀而非文件路径。代码生成并未为该调用携带源码位置，这三个函数背后的访问器在自身函数体中标注为 `Placeholder`。
-
-下方的签名属于契约；返回值尚未达到契约所承诺的水平。将其记录在此处而非变更日志中，是因为记录 `@line()` 日志并看到 `0` 的读者需要知道这是编译器所致，而非自己的程序问题。
-
-`@module()` 与 `@function()` 可以正确返回。
+`@module()` 与 `@function()` 会生成外围模块路径与函数名称。目前 `@line()` 与 `@column()` 的求值结果均为 `0`，而由于逐调用点的源码位置尚未传入 VBC 代码生成阶段，`@file()` 返回外围模块前缀。
 
 :::
 
 ### `@file()` {#file}
 
-以 `Text` 形式返回源文件路径。
+以 `Text` 形式返回当前源码位置的文件标识符。
 
 ```verum
-print(f"logged from {@file()}");       // logged from src/foo.vr
+print(f"logged from {@file()}");
 ```
 
 ### `@line()` {#line}
@@ -211,406 +211,297 @@ print(f"logged from {@file()}");       // logged from src/foo.vr
 以 `Int` 形式返回源码行号。
 
 ```verum
-print(f"at line {@line()}");           // at line 42
+print(f"at line {@line()}");
 ```
 
 ### `@column()` {#column}
 
-以 `Int` 形式返回列号（从 1 开始）。
+以 `Int` 形式返回从 1 开始计数的源码列号。
 
 ### `@module()` {#module}
 
-以 `Text` 形式返回当前模块的点分路径。
+以 `Text` 形式返回当前模块的点分路径（例如 `"cog.net.server"`）。
 
 ```verum
-@module()   // "crate.net.server"
+let here: Text = @module();  // "cog.net.server"
 ```
 
 ### `@function()` {#function}
 
-以 `Text` 形式返回当前函数的名称。
+以 `Text` 形式返回外围函数的简单名称。
 
 ```verum
 fn handle(req: Request) -> Response {
-    log(@function(), req);   // "handle"
-    ...
+    log(@function(), req);  // "handle"
+    process(req)
 }
 ```
 
-## 数值运算 {#numeric}
+## 数值 {#numeric}
 
-十三个数值元函数各自折叠为单条 VBC（Verum 字节码）指令。它们不在文法的 `meta_function_name` 产生式中——它们通过允许任意路径的 `meta_call` 进入表达式位置——但编译器实现了其中每一个。
+十四个数值元函数会直接降级为单条 VBC（Verum 字节码）指令。它们通过 `meta_call` 进入表达式位置，且每一个都已实现固定元数和数值参数检查。
 
-`@abs`、`@min`、`@max`、`@clamp` 和 `@pow` 在 `Ord` 上是多态的，因此整数参数返回整数结果。其余均为浮点输入、浮点输出。
+其中五个在 **`Numeric` 上多态**（`Int` 或 `Float`）：若所有参数均为 `Int`，则结果为 `Int`；若任意参数为 `Float`，则结果拓宽为 `Float`：
+
+| 函数 | 元数 | 参数 | 返回值 | 状态 |
+|----------|-------|-----------|---------|--------|
+| `@abs(x)` | `Exact(1)` | `[Numeric]` | `Int` 或 `Float` | 已实现 |
+| `@min(a, b)` | `Exact(2)` | `[Numeric, Numeric]` | `Int` 或 `Float` | 已实现 |
+| `@max(a, b)` | `Exact(2)` | `[Numeric, Numeric]` | `Int` 或 `Float` | 已实现 |
+| `@clamp(v, lo, hi)` | `Exact(3)` | `[Numeric, Numeric, Numeric]` | `Int` 或 `Float` | 已实现 |
+| `@pow(base, exp)` | `Exact(2)` | `[Numeric, Numeric]` | `Int` 或 `Float` | 已实现 |
+
+其余九个为**浮点输入、`Float` 输出**（整数参数会自动强转）：
+
+| 函数 | 元数 | 参数 | 返回值 | 状态 |
+|----------|-------|-----------|---------|--------|
+| `@sqrt(x)` | `Exact(1)` | `[Float]` | `Float` | 已实现 |
+| `@sin(x)` | `Exact(1)` | `[Float]` | `Float` | 已实现 |
+| `@cos(x)` | `Exact(1)` | `[Float]` | `Float` | 已实现 |
+| `@tan(x)` | `Exact(1)` | `[Float]` | `Float` | 已实现 |
+| `@log(x)` | `Exact(1)` | `[Float]` | `Float` | 已实现 |
+| `@exp(x)` | `Exact(1)` | `[Float]` | `Float` | 已实现 |
+| `@floor(x)` | `Exact(1)` | `[Float]` | `Float` | 已实现 |
+| `@ceil(x)` | `Exact(1)` | `[Float]` | `Float` | 已实现 |
+| `@round(x)` | `Exact(1)` | `[Float]` | `Float` | 已实现 |
 
 ```verum
-@abs(0 - 5)          // 5
-@min(3, 7)           // 3
-@max(3, 7)           // 7
-@clamp(9, 1, 5)      // 5
-@pow(2, 3)           // 8
+let a = @abs(0 - 5);         // 5 (Int)
+let b = @min(3, 7);          // 3 (Int)
+let c = @max(3, 7);          // 7 (Int)
+let d = @clamp(9, 1, 5);     // 5 (Int)
+let e = @pow(2, 3);          // 8 (Int)
 
-@sqrt(4.0)           // 2.0
-@floor(1.7)          // 1.0
-@ceil(1.2)           // 2.0
-@round(1.5)          // 2.0
-@sin(x) @cos(x) @tan(x) @log(x) @exp(x)
-```
+let r = @sqrt(4.0);          // 2.0 (Float)
+let f = @floor(1.7);         // 1.0 (Float)
+let g = @ceil(1.2);          // 2.0 (Float)
+let h = @round(1.5);         // 2.0 (Float)
 
-多态返回类型使得常见写法自然成立——在 `Int` 上的动态规划递推仍保持为 `Int`：
-
-```verum
+// 多态 Int 递推：
 dp[i][j] = @max(dp[i - 1][j], dp[i][j - 1]);
 ```
 
-每个名称的参数个数是固定的且会接受检查：`@pow(2)` 和 `@clamp(9, 1)` 会报错，而不是静默使用默认参数。
+## 后端逃逸通道 {#backend-escape-hatches}
 
-元函数不能作为值传递——`integrate(@sin, a, b, n)` 会被拒绝。请将其包装在 lambda 中，诊断信息也会提示你这一点：
+这些底层形式直接面向 VBC、内联汇编、LLVM 或 MLIR。应用代码应优先使用常规标准库函数；这些名称主要供 `core/` 与底层系统代码使用。
+
+| 函数 | 元数 | 参数 | 返回值 | 状态 | 说明 |
+|----------|-------|-----------|---------|--------|-------|
+| `@intrinsic(name, ...)` | `AtLeast(1)` | `[TextLiteral, Any]` | 由内建原语推导 | 已实现 | 派发命名 VBC 内建原语。第一个参数必须是文本字面量（裸标识符报 `E0444`）。 |
+| `@vbc(OPCODE, ...)` | `AtLeast(1)` | `[Ident, Any]` | 按上下文推导 | 已实现 | 通过裸操作码标识符发射 VBC 内建原语（用于 `core/math/`）。第一个参数必须是标识符。 |
+| `@asm(template, ...)` | `AtLeast(1)` | `[TextLiteral, Any]` | `()` | 已实现 | 内联汇编 / 屏障语句（例如 `@asm("lfence")`）。在顺序 Tier 0 解释器中求值为空操作 `()`；原生发射面向 Tier 1。 |
+| `@llvm(ir, ...)` | `AtLeast(1)` | `[TextLiteral, Any]` | 按上下文推导 / `()` | 已实现 | 表达式位置的 LLVM 后端逃逸通道；在 Tier 0 中求值为 `()`。 |
+| `@llvm_only(reason, ...)` | `AtLeast(1)` | `[TextLiteral, Any]` | 按上下文推导 / `()` | 已实现 | 通常用作声明属性（`@llvm_only(reason = "...")`）；在表达式位置也受支持，采用与 `@llvm` 相同的降级方式。 |
+| `@vbc_raw(OPCODE, ...)` | `AtLeast(1)` | `[Ident, Any]` | — | **未实现**（`E0442`） | 已保留；在调用时被拒绝。 |
+| `@mlir(op, ...)` | `AtLeast(1)` | `[TextLiteral, Any]` | — | **未实现**（`E0442`） | 已保留；在调用时被拒绝。 |
+| `@mlir_typed(op, ...)` | `AtLeast(1)` | `[TextLiteral, Any]` | — | **未实现**（`E0442`） | 已保留；在调用时被拒绝。 |
+| `@with_params(...)` | `AtLeast(1)` | `[Any]` | — | **未实现**（`E0442`） | 已保留；在调用时被拒绝。 |
+
+## 运行时内省 {#runtime-introspection}
+
+| 函数 | 元数 | 参数 | 返回值 | 状态 | 说明 |
+|----------|-------|-----------|---------|--------|-------|
+| `@get_tag(variant)` | `Exact(1)` | `[Any]` | `Int` | 已实现 | 通过 VBC `GetTag` 提取和类型值的判别标签索引。 |
+| `@has_gpu()` | `Exact(0)` | — | — | **未实现**（`E0442`） | 已保留；在调用时被拒绝。 |
+
+## 错误处理与异步 {#error-handling-and-async}
+
+| 函数 | 元数 | 参数 | 返回值 | 状态 | 说明 |
+|----------|-------|-----------|---------|--------|-------|
+| `@catch(expr)` | `Exact(1)` | `[Any]` | `Result<T, E>` | 已实现 | 在 VBC `TryBegin`/`TryEnd` 边界内对 `expr` 求值（若传入零参数闭包则调用之），返回 `Result.Ok(v)` 或 `Result.Err(exc)`。 |
+| `@catch_cbgr_violation(expr)` | `Exact(1)` | `[Any]` | `Result<T, E>` | 已实现 | 捕获来自 `expr` 或零参数闭包的 CBGR（基于能力与代际的引用）内存安全违规，并以 `Result.Err(...)` 返回。 |
+| `@block_on(expr)` | `Exact(1)` | `[Any]` | `T` | 已实现 | 在 Tier 0 中同步运行异步表达式并生成其结果。 |
+| `@timeout(expr [, dur])` | `Range(1, 2)` | `[Any, Any]` | `T` | 已实现 | 接受 1 个或 2 个参数（既可用作如 `nursery @timeout(100.ms) { ... }` 的单参数 nursery 修饰符，也可用作双参数调用形式）；产生第一个参数的求值结果。 |
+
+## 内存与 CBGR（基于能力与代际的引用） {#memory-and-cbgr}
+
+| 函数 | 元数 | 参数 | 返回值 | 状态 | 说明 |
+|----------|-------|-----------|---------|--------|-------|
+| `@forget(val)` | `Exact(1)` | `[Any]` | `()` | 已实现 | 转移 `val` 的所有权并抑制其析构函数。 |
+| `@ref_eq(a, b)` | `Exact(2)` | `[Any, Any]` | `Bool` | 已实现 | 测试引用/指针同一性（`CmpI::Eq`）。 |
+| `@get_generation(r)` | `Exact(1)` | `[Any]` | `Int` | 已实现 | 读取引用携带的 CBGR 代际（generation）。 |
+| `@get_stored_generation(r)` | `Exact(1)` | `[Any]` | `Int` | 已实现 | 读取分配头部中存储的 CBGR 代际。 |
+
+## 集合与解包 {#collections-and-unwrapping}
+
+| 函数 | 元数 | 参数 | 返回值 | 状态 | 说明 |
+|----------|-------|-----------|---------|--------|-------|
+| `@unwrap(expr)` | `Exact(1)` | `[Any]` | `T` | 已实现 | 提取 `Maybe<T>` 或携带数据的变体的第 0 号载荷字段；若缺失则触发 panic。 |
+| `@list_with_capacity([n])` | `Range(0, 1)` | `[Numeric]` | `List<T>` | 已实现 | 分配一个空的 `List<T>`，并可附带可选的容量提示。 |
+| `@byte_list_with_capacity([n])` | `Range(0, 1)` | `[Numeric]` | `List<Byte>` | 已实现 | 分配一个空的紧凑字节 `List<Byte>`（每元素 1 字节；省略容量时默认容量为 16）。 |
+
+## 类型内省 {#type-introspection}
+
+:::caution{title="已保留且被拒绝（`E0442`）"}
+
+以下所有十三个表达式位置的类型内省元函数均在 `verum_ast::meta_fn::REGISTRY` 中以 `Status::Unimplemented` 注册。在表达式位置调用其中任何一个都会被拒绝并报错 `E0442`，明确指出该元函数名称，而不是返回 `nil`：
 
 ```verum
-integrate(|x| @sin(x), 0.0, 3.14159265, 100000)
-```
-
-零参数名称是例外，因为对它们而言裸写形式*就是*调用：`@file` 与 `@file()` 含义相同。
-
-## 类型自省 {#type-introspection}
-
-:::caution{title="尚未可调用"}
-
-本节中的每一个名称均**已被保留并被拒绝**。编译器认识它们——它们位于文法自身的 `meta_function_name` 产生式中——但尚未对其中任何一个实现降级（lowering），因为降级需要把类型检查器对参数的视图一路传入代码生成阶段，而该路径目前尚未建立。
-
-```verum
-@type_name(Int)
+let name = @type_name(Int);
 // error<E0442>: `@type_name` is not implemented: the grammar's
 //               `meta_function_name` production lists it, but no lowering
 //               exists, so the call has no value to produce
 ```
 
-下文签名描述了预期行为，是实现必须满足的契约。在此之前，指名拒绝是诚实的回应——它们过去曾静默求值为 `nil`。
+如需获取大小、对齐、步长、类型名称与类型 ID，请使用[类型属性](/zh/docs/language/type-properties)（`T.size`、`T.alignment`、`T.stride`、`T.name`、`T.id`）。在 `meta fn` 声明内部，请使用 `TypeInfo` 元上下文（`core.meta.contexts.TypeInfo`）。
 
 :::
 
-编译期类型自省让宏可以检查类型结构。所有这些函数都返回用于 `meta fn` 函数体内部的编译期值。
+所有接受类型的形式都将类型作为括号内的**位置参数**传递（`@type_name(T)`、`@fields_of(T)`、`@size_of(T)`），而非作为泛型类型参数。
 
-### `@type_name<T>()` {#typename}
+| 函数 | 元数 | 参数 | 语法列表 | 预期返回值 | 状态 |
+|----------|-------|-----------|--------------|-----------------|--------|
+| `@type_name(T)` | `Exact(1)` | `[TypeName]` | 是 | `Text`（建议优先使用 `T.name`） | **未实现**（`E0442`） |
+| `@type_fields(T)` | `Exact(1)` | `[TypeName]` | 是 | `List<(Text, Type)>` | **未实现**（`E0442`） |
+| `@type_of(expr)` | `Exact(1)` | `[Any]` | 是 | `Type` | **未实现**（`E0442`） |
+| `@fields_of(T)` | `Exact(1)` | `[TypeName]` | 是 | `List<(Text, Type)>` | **未实现**（`E0442`） |
+| `@variants_of(T)` | `Exact(1)` | `[TypeName]` | 是 | `List<(Text, Type)>` | **未实现**（`E0442`） |
+| `@field_access(val, "name")` | `Exact(2)` | `[Any, TextLiteral]` | 是 | 字段表达式 | **未实现**（`E0442`） |
+| `@is_struct(T)` | `Exact(1)` | `[TypeName]` | 是 | `Bool` | **未实现**（`E0442`） |
+| `@is_enum(T)` | `Exact(1)` | `[TypeName]` | 是 | `Bool` | **未实现**（`E0442`） |
+| `@is_tuple(T)` | `Exact(1)` | `[TypeName]` | 是 | `Bool` | **未实现**（`E0442`） |
+| `@implements(T, Protocol)` | `Exact(2)` | `[TypeName, TypeName]` | 是 | `Bool` | **未实现**（`E0442`） |
+| `@size_of(T)` | `Exact(1)` | `[TypeName]` | 否 | `Int`（请使用 `T.size`） | **未实现**（`E0442`） |
+| `@align_of(T)` | `Exact(1)` | `[TypeName]` | 否 | `Int`（请使用 `T.alignment`） | **未实现**（`E0442`） |
+| `@type_id(T)` | `Exact(1)` | `[TypeName]` | 否 | `Int`（请使用 `T.id`） | **未实现**（`E0442`） |
 
-以 `Text` 形式返回 `T` 的规范名称。等价于 `T.name`（参阅 [类型属性](/zh/docs/language/type-properties)）。
+### 预期表层签名 {#intended-surface-signatures}
+
+- **`@type_name(T)`** — `T` 的规范名称，类型为 `Text`（例如 `"cog.models.User"`）。等价于 `T.name`。
+- **`@type_of(expr)`** — `expr` 的编译期类型值。
+- **`@type_fields(T)` / `@fields_of(T)`** — 按声明顺序排列的记录类型字段描述符。
+- **`@variants_of(T)`** — 和类型的变体描述符。
+- **`@field_access(instance, "field")`** — 按字面量字段名进行的编译期字段访问。
+- **`@is_struct(T)` / `@is_enum(T)` / `@is_tuple(T)`** — `Bool` 类型分类谓词。
+- **`@implements(T, P)`** — `Bool` 协议一致性测试。
+- **`@size_of(T)` / `@align_of(T)` / `@type_id(T)`** — 已由类型属性 `T.size`、`T.alignment` 和 `T.id` 取代。
 
 ```verum
-@type_name<User>()            // "crate.models.User"
-@type_name<List<Int>>()       // "core.collections.List<core.base.Int>"
-```
-
-### `@type_of(expr)` {#typeof-expr}
-
-以编译期类型值形式返回 `expr` 的类型。
-
-```verum
-let t = @type_of(user.email);       // Text
-if @is_struct(@type_of(x)) { ... }
-```
-
-### `@type_fields<T>()` {#typefields}
-
-返回描述 `T` 各字段（名称、类型、偏移量、属性）的编译期 `List<FieldDescriptor>`。
-
-```verum
-meta fn describe<T>() {
-    for field in @type_fields<T>() {
-        @println(f"  {field.name}: {field.type_name}");
+// meta fn 中预期的反射形态（当前请使用 TypeInfo 方法）：
+meta fn describe<T>() using [TypeInfo] {
+    for field in TypeInfo.fields_of<T>() {
+        print(f"  {field.name}: {field.type_name}");
     }
 }
 ```
 
-### `@field_access<T>(instance, field_name)` {#fieldaccess-instance-fieldname}
+## 构建资产与项目信息元内置函数 {#build-asset-and-project-info-meta-builtins}
 
-生成一个在类型为 `T` 的值上访问指定字段的表达式。等价于 `instance.field_name`，但可在宏内部于编译期计算。
+:::caution{title="不在 `@` 表达式注册表中（使用 `@` 调用将触发 `E0410`）"}
 
-### `@fields_of<T>()` {#fieldsof}
+以下资产加载与版本戳记辅助函数注册为 `BuildAssets` 与 `ProjectInfo` 下的元解释器内置函数（`crates/verum_compiler/src/meta/builtins/build_assets.rs` 与 `project_info.rs`），而**不在** `verum_ast::meta_fn::REGISTRY` 中。在普通表达式位置书写 `@embed(...)`、`@embed_glob(...)`、`@codegen(...)`、`@version_stamp()`、`@project_git_revision()` 或 `@project_build_time_ms()` 会触发硬性编译错误 `E0410`。
 
-按声明顺序以编译期 `List<Text>` 形式返回 `T` 的字段名称。适用于记录类型与类元组类型。
-
-### `@variants_of<T>()` {#variantsof}
-
-以编译期 `List<Text>` 形式返回变体（和类型）类型的各个变体名称。
-
-```verum
-type Event is Click | Keypress | Tick;
-
-const NAMES: List<Text> = @variants_of<Event>();   // ["Click", "Keypress", "Tick"]
-```
-
-### `@is_struct<T>()` {#isstruct}
-
-`T` 是否为记录类型？在编译期返回 `Bool`。
-
-### `@is_enum<T>()` {#isenum}
-
-`T` 是否为变体（和类型）类型？
-
-### `@is_tuple<T>()` {#istuple}
-
-`T` 是否为元组类型？
-
-### `@implements(T, P)` {#implements-t-p}
-
-`T` 是否实现了协议 `P`？
-
-```verum
-meta fn debug_if_possible<T>(x: T) {
-    if @implements(T, Debug) {
-        @println("{x:?}");
-    } else {
-        @println("<{@type_name<T>()}>");
-    }
-}
-```
-
-## 构建资产嵌入 {#build-asset-embedding}
-
-:::caution{title="尚未可调用"}
-
-`@embed`、`@embed_glob` 与 `@codegen` 已在编译器的内置函数注册表中实现，但尚无 `@` 拼写能够触达它们：按如下写法调用会发出 `E0410` 警告并求值为 `Unit`。本节描述的行为属于设计规范；请将代码块视为预期接口，而非可运行的示例。
-
-这两点只需各运行一条命令即可验证，无需轻信文字：
-
-```
-grep -c '"embed"'  crates/verum_compiler/src/meta/builtins/build_assets.rs
-grep -rc '"@embed"' crates/ --include='*.rs'     # 0 —— 带印记符的形式
-```
-
-第一条能找到注册项；第二条找不到任何结果。
-:::
-
-编译期文件加载被沙箱隔离在 `BuildAssets` 上下文之后。所有路径均受限于项目根目录及已配置的资产目录——绝对路径与 `..` 遍历会被元错误（meta error）拒绝。
-
-### `@embed(path)` — 文件字节字面量 {#embed-path-file-bytes-literal}
-
-加载位于 `path`（相对于项目根目录）的文件，并将其字节作为 `Bytes` 常量替换到 AST 中。等价于在 `meta fn` 内部调用 `include_bytes(path)`，但拼写为属性风格的宏调用，以便自然地与常量声明组合。
-
-```verum
-const ICON: Bytes = @embed("assets/icon.png");
-const FONT: Bytes = @embed("fonts/Inter-Regular.ttf");
-```
-
-该宏调用在编译期求值；得到的字节会直接烘焙进二进制文件中。路径遍历（`..`）与绝对路径会产生编译错误，而不会触及文件系统。
-
-### `@embed_glob(pattern)` — 多文件匹配字节字面量 {#embedglob-pattern-match-many-bytes-literal}
-
-遍历项目目录树，并以相对路径为键，以 `List<(Text, Bytes)>` 形式返回所有匹配该模式的文件。
-
-```verum
-// assets/icons/ 的直接子文件
-const ICONS: List<(Text, Bytes)> = @embed_glob("assets/icons/*.png");
-
-// assets/ 下任意深度的所有 PNG 文件
-const ALL_IMAGES: List<(Text, Bytes)> = @embed_glob("assets/**/*.png");
-
-// 项目中任意深度的所有文件
-const ALL_FILES: List<(Text, Bytes)> = @embed_glob("**");
-```
-
-模式语法：
-
-| 记号    | 含义 |
-|---------|------|
-| `*`     | 单个路径分量内的零个或多个字符（不跨越 `/`） |
-| `?`     | 单个路径分量内的恰好一个字符 |
-| `**`    | 零个或多个路径分量——递归下降匹配。必须是独立分量（`a**b` 会被拒绝） |
-| literal | 字面量精确匹配 |
-
-输出按相对路径的字典序排序，因此无论底层 `readdir` 顺序如何，生成的字节码在各平台上都可复现。遍历深度上限为 64 层，以防止符号链接环耗尽栈空间。
-
-沙箱机制：绝对路径与 `..` 遍历在文件系统遍历开始前即被拒绝；跨越项目根目录的符号链接会被逐文件 `resolve_path` 预检查拒绝。
-
-### `include_bytes(path)` — meta-fn 形式 {#includebytes-path-meta-fn-form}
-
-```verum
-meta fn embed_icon(name: Text) -> Bytes using [BuildAssets] {
-    let path = text_concat("icons/", name, ".png");
-    include_bytes(path)
-}
-```
-
-与 `@embed` 共用同一个分派器；选择更适合上下文代码的形式即可。当路径需要动态计算（循环、基于 cog 信息的前缀等）时，`meta fn` 形式是合适之选；对于字面量常量声明，则适合使用 `@embed`。
-
-### `load_text(path)` / `include_str(path)` — UTF-8 文本 {#loadtext-path-includestr-path-utf-8-text}
-
-以 `Text` 而非 `Bytes` 形式读取文件。两个名称注册到同一分派器；选择在调用点更易读的写法即可。
-
-```verum
-meta fn load_template(name: Text) -> Text using [BuildAssets] {
-    let path = text_concat("templates/", name, ".html");
-    include_str(path)
-}
-```
-
-### `@codegen(path)` / `load_toml(path)` — 声明式规范解析 {#codegen-path-loadtoml-path-declarative-spec-parsing}
-
-在编译期解析 TOML 文档，并将其提升为 `Map<Text, Any>` 供下游 `meta fn` 消费。这是用户 `meta fn` 调用 `@codegen` 的 MVP 基础：一旦 `meta fn` 能够以 `Map` 形式接收解析后的规范，就能根据数据构建所需的任何声明——由 schema 表生成记录类型、由系统调用列表生成内联原语存根（intrinsic stub）、由配置文件生成查找表。
-
-```verum
-const SPEC: Map<Text, Any> = @codegen("schemas/users.toml");
-// SPEC["table"]   == Text("users")
-// SPEC["columns"] == Array([Map{name=..., kind=...}, ...])
-```
-
-| TOML 形态           | `MetaValue` 形态                 |
-|---------------------|----------------------------------|
-| string              | `Text`                           |
-| integer             | `Int`                            |
-| float               | `Float`                          |
-| boolean             | `Bool`                           |
-| datetime (RFC 3339) | `Text`（Display 形式）           |
-| array               | `Array<MetaValue>`               |
-| table               | `Map<Text, MetaValue>`           |
-
-根文档**必须**是顶层表（table）。裸值（`name = "x"` 是含有一个键的表，但将 `[42, 43]` 作为整个文档则不是）会被拒绝并给出清晰诊断。
-
-`load_toml`（函数调用形式）与 `codegen`（宏调用属性形式）解析到同一个分派器；选择在调用点更易读的形式即可。两者均继承标准的 `BuildAssets` 沙箱：绝对路径、`..` 遍历以及跨越项目根目录的符号链接都会在触及文件系统前失败。
-
-### 资产查询 {#asset-queries}
-
-| 函数                    | 签名                                                 | 说明                              |
-|-------------------------|------------------------------------------------------|-----------------------------------|
-| `asset_exists(path)`    | `(Text) -> Bool`                                     | 若文件存在则为真                  | 尚未可调用 |
-| `asset_list_dir(path)`  | `(Text) -> List<Text>`                               | 列出目录条目                      | 尚未可调用 |
-| `asset_metadata(path)`  | `(Text) -> (UInt, UInt, Bool, Bool, Bool)`           | 大小、mtime 纳秒、是否目录/文件/符号链接 | 尚未可调用 |
-
-这四个接口在 `meta fn` 中均需要 `using [BuildAssets]`；属性形式（`@embed`、`@include_str`）会自动继承同一沙箱。
-
-### 沙箱保证 {#sandbox-guarantees}
-
-- **拒绝绝对路径。** `/etc/passwd` 及类似路径在任何文件系统系统调用触发前就会在预检查阶段失败。
-- **禁止 `..` 遍历。** 包含 `..` 的路径会返回 `MetaError.Other("Path traversal …")`。
-- **禁止跨根目录边界的符号链接。** 位于项目根目录之下但解析到根目录之外的符号链接会在同一预检查阶段失败。
-- **不展开环境变量。** 路径被视为字面量的源码相对路径。
-
-## 版本标记 {#version-stamping}
-
-:::caution{title="尚未可调用"}
-
-`@version_stamp`、`@project_git_revision` 与 `@project_build_time_ms` 已在编译器的内置函数注册表中实现，但尚无 `@` 拼写能够触达它们：按如下写法调用会发出 `E0410` 警告并求值为 `Unit`。实测输出见本页顶部的说明框；造成这一现象的两半原因各自只需一条 grep 即可查明：
-
-```
-grep -rn '"version_stamp"\|"project_git_revision"\|"project_build_time_ms"' crates/ --include='*.rs'
-# 共有三处命中，全部位于 verum_compiler/src/meta/builtins/project_info.rs
-#   —— 实现确实存在
-
-grep -c 'version_stamp\|project_git_revision\|project_build_time_ms' crates/verum_fast_parser/src/expr.rs
-# 0 —— 而该文件中的 KNOWN_META_FUNCTIONS 正是解析器查阅的列表，
-#     因此没有任何 `@` 拼写能够触达这三个实现
-```
-
-两个注册表，而一个名称只出现在其中一个表而未出现在另一个表中，正是这一故障的根源。请将下方的代码块视为预期接口。
+在 `meta fn` 内部，请通过 `BuildAssets` 与 `ProjectInfo` 上下文（`core.meta.contexts`）访问构建资产与项目元数据。
 
 :::
 
-在编译期注入（cog 版本、git 修订版本、构建时间），而无需迫使构建引入网络或环境变量访问。管线驱动器会填充底层数据基底（`ProjectInfoData.git_revision`、`build_time_unix_ms`）；内置函数则负责读取它们。
+### 构建资产沙盒内置函数（`BuildAssets`） {#build-asset-sandbox-builtins-buildassets}
 
-### `@version_stamp()` — 规范三元组 {#versionstamp-canonical-triple}
+所有路径均相对于项目根目录与已配置的资产目录进行解析：
 
-```verum
-const STAMP: (Text, Text, UInt) = @version_stamp();
-// (cog 版本, git SHA-1, 自 unix 纪元起的构建时间毫秒数)
-```
+- 绝对路径（例如 `/etc/passwd`）会在任何文件系统调用之前被拒绝。
+- 路径穿越（`..`）会触发沙盒错误并失败。
+- 逃逸出项目根目录的符号链接无法通过路径解析检查。
+- 路径为字面量的项目相对路径，不进行环境变量展开。
 
-该三元组是规范形态。每个分量都有确定性的回退值，因此无论 `PATH` 中是否存在 `git`，也无论构建是否运行在 `--no-version-stamp` 可复现模式下，生成的字节码都完全一致：
+| 内置函数 | 签名 | 描述 | `@` 表达式状态 |
+|---------|-----------|-------------|-----------------|
+| `include_bytes(path)` / `embed(path)` | `(Text) -> Bytes` | 相对于项目根目录加载文件字节 | `@embed` 报 `E0410`（仅限元内置函数） |
+| `embed_glob(pattern)` | `(Text) -> List<(Text, Bytes)>` | 按字典序递归匹配项目文件（最大遍历深度 64；支持 `*`、`?` 与独立的 `**`） | `@embed_glob` 报 `E0410`（仅限元内置函数） |
+| `load_text(path)` / `include_str(path)` | `(Text) -> Text` | 相对于项目根目录读取 UTF-8 文本 | 仅限元内置函数 |
+| `load_toml(path)` / `codegen(path, fn)` | `(Text) -> Map<Text, Any>` | 将根表 TOML 文件解析为编译期 `Map` | `@codegen` 报 `E0410`（仅限元内置函数） |
+| `asset_exists(path)` | `(Text) -> Bool` | 检查资产路径是否存在 | 仅限元内置函数 |
+| `asset_list_dir(path)` | `(Text) -> List<Text>` | 列出项目根目录下的目录条目 | 仅限元内置函数 |
+| `asset_metadata(path)` | `(Text) -> (UInt, UInt, Bool, Bool, Bool)` | 返回 `(size, mtime_ns, is_dir, is_file, is_symlink)` | 仅限元内置函数 |
 
-| 分量 | 来源 | 回退值 |
-|------|------|--------|
-| version | `Verum.toml` 中的 `version` 字段 | 该字段本身（cog 必须声明版本） |
-| git revision | 管线启动时的 `git rev-parse HEAD` | 空字符串 `""` |
-| build time ms | 管线启动时的 `SystemTime.now()` | `0` |
+### 版本戳记内置函数（`ProjectInfo`） {#version-stamping-builtins-projectinfo}
 
-### `@project_git_revision()` — 裸 SHA {#projectgitrevision-bare-sha}
+编译流水线会填充项目元数据（`Verum.toml` 版本、git 修订版本以及构建时间戳），并为可重现构建提供确定性回退值（`--no-version-stamp` 会使 git 修订版本返回 `""`，构建时间返回 `0`）：
 
-```verum
-const REV: Text = @project_git_revision();
-```
+| 内置函数 | 签名 | 回退值 | `@` 表达式状态 |
+|---------|-----------|----------|-----------------|
+| `version_stamp()` | `() -> (Text, Text, UInt)` | `(cog version, "", 0)` | `@version_stamp` 报 `E0410`（仅限元内置函数） |
+| `project_git_revision()` | `() -> Text` | `""` | `@project_git_revision` 报 `E0410`（仅限元内置函数） |
+| `project_build_time_ms()` | `() -> UInt` | `0` | `@project_build_time_ms` 报 `E0410`（仅限元内置函数） |
 
-仅返回 SHA-1（不可用时返回空字符串）。适用于日志横幅、HTTP `User-Agent`、panic 处理程序面包屑——任何只需要修订版本而引入版本号与时间戳会显得冗余的场景。
+## 完整注册表汇总（全部 66 行 + `@builtin_*`） {#complete-registry-summary-all-66-rows-builtin}
 
-### `@project_build_time_ms()` — 裸时间戳 {#projectbuildtimems-bare-timestamp}
+下表中的每一项均与 `crates/verum_ast/src/meta_fn.rs::REGISTRY` 完全一致。标记为**未实现**的行在调用时会报错 `E0442` 并被拒绝。
 
-```verum
-const BUILT_AT: UInt = @project_build_time_ms();
-```
-
-仅返回毫秒级时间戳（被抑制时返回 `0`）。
-
-## 在宏中的用法 {#usage-in-macros}
-
-元函数在 `meta fn` 函数体内部与 `quote { ... }` 协同工作时最能发挥威力：
-
-```verum
-meta fn derive_display<T>() -> TokenStream {
-    let name = @type_name<T>();
-    let fields = @type_fields<T>();
-
-    quote {
-        implement Display for $T {
-            fn fmt(&self, f: &mut Formatter) -> FmtResult {
-                f.write(f"{$name} {{");
-                $[for field in fields {
-                    f.write(f"  {${field.name}}: {self.${field.name}}");
-                }]
-                f.write("}")
-            }
-        }
-    }
-}
-```
-
-## 汇总 {#summary}
-
-**状态**一列反映编译器的真实行为，而非规划：标为*已拒绝*的名称会在调用处被拒绝并给出指名诊断。
-
-| 函数                | 返回类型                 | 阶段    | 状态 |
-|---------------------|--------------------------|---------|------|
-| `@const(e)`         | `e` 的值                 | 编译期  | 可用 |
-| `@error(msg)`       | `!`（中止编译）          | 编译期  | 可用 |
-| `@warning(msg)`     | `()`                     | 编译期  | 可用 |
-| `@stringify(t)`     | `Text`                   | 编译期  | 可用 |
-| `@concat(a, b, …)`  | 字面量                   | 编译期  | 可用 |
-| `@cfg(cond)`        | `Bool`                   | 编译期  | 可用 |
-| `@file()`           | `Text`                   | 编译期  | 返回模块名 |
-| `@line()`           | `Int`                    | 编译期  | 返回 0 |
-| `@column()`         | `Int`                    | 编译期  | 返回 0 |
-| `@module()`         | `Text`                   | 编译期  | 可用 |
-| `@function()`       | `Text`                   | 编译期  | 可用 |
-| `@abs(x)`           | `Int` 或 `Float`         | 编译期  | 可用 |
-| `@min(a, b)`        | `Int` 或 `Float`         | 编译期  | 可用 |
-| `@max(a, b)`        | `Int` 或 `Float`         | 编译期  | 可用 |
-| `@clamp(v, lo, hi)` | `Int` 或 `Float`         | 编译期  | 可用 |
-| `@pow(a, b)`        | `Int` 或 `Float`         | 编译期  | 可用 |
-| `@sqrt(x)` `@sin` `@cos` `@tan` `@log` `@exp` `@floor` `@ceil` `@round` | `Float` | 编译期 | 可用 |
-| `@size_of(T)` / `@align_of(T)` | `Int` | 编译期 | 已拒绝；请改用类型属性 |
-| `@type_name<T>()`   | `Text`                   | 编译期  | 已拒绝 |
-| `@type_of(e)`       | 类型                     | 编译期  | 已拒绝 |
-| `@type_fields<T>()` | `List<FieldDescriptor>`  | 编译期  | 已拒绝 |
-| `@fields_of<T>()`   | `List<Text>`             | 编译期  | 已拒绝 |
-| `@variants_of<T>()` | `List<Text>`             | 编译期  | 已拒绝 |
-| `@is_struct<T>()`   | `Bool`                   | 编译期  | 已拒绝 |
-| `@is_enum<T>()`     | `Bool`                   | 编译期  | 已拒绝 |
-| `@is_tuple<T>()`    | `Bool`                   | 编译期  | 已拒绝 |
-| `@implements(T,P)`  | `Bool`                   | 编译期  | 已拒绝 |
-| `@field_access<T>(e, f)` | 表达式              | 编译期  | 已拒绝 |
-| `@embed(path)`      | `Bytes`                  | 编译期（BuildAssets） | 尚未可调用 |
-| `@embed_glob(pat)`  | `List<(Text, Bytes)>`    | 编译期（BuildAssets） | 尚未可调用 |
-| `@codegen(p)` / `load_toml(p)` | `Map<Text, Any>` | 编译期（BuildAssets） | 尚未可调用 |
-| `include_bytes(p)`  | `Bytes`                  | 编译期（BuildAssets，meta-fn 形式） | 尚未可调用 |
-| `load_text(p)` / `include_str(p)` | `Text`     | 编译期（BuildAssets） | 尚未可调用 |
-| `asset_exists(p)`   | `Bool`                   | 编译期（BuildAssets） | 尚未可调用 |
-| `asset_list_dir(p)` | `List<Text>`             | 编译期（BuildAssets） | 尚未可调用 |
-| `asset_metadata(p)` | `(UInt, UInt, Bool, Bool, Bool)` | 编译期（BuildAssets） | 尚未可调用 |
-| `@version_stamp()`  | `(Text, Text, UInt)`     | 编译期（ProjectInfo） | 尚未可调用 |
-| `@project_git_revision()` | `Text`             | 编译期（ProjectInfo） | 尚未可调用 |
-| `@project_build_time_ms()` | `UInt`            | 编译期（ProjectInfo） | 尚未可调用 |
+| 元函数 | 元数 | 参数种类 | 语法列表 | 返回值 | 状态 |
+|---------------|-------|-----------|--------------|---------|--------|
+| `@const` | `AtLeast(1)` | `[Any]` | 是 | 表达式的值 | 已实现 |
+| `@builtin_i0` | `Exact(0)` | `[]` | 否 | `Interval` | 已实现 |
+| `@builtin_i1` | `Exact(0)` | `[]` | 否 | `Interval` | 已实现 |
+| `@builtin_interval_rev` | `Exact(1)` | `[Interval]` | 否 | `Interval` | 已实现 |
+| `@builtin_interval_meet` | `Exact(2)` | `[Interval, Interval]` | 否 | `Interval` | 已实现 |
+| `@builtin_interval_join` | `Exact(2)` | `[Interval, Interval]` | 否 | `Interval` | 已实现 |
+| `@builtin_interval_eq` | `Exact(2)` | `[Interval, Interval]` | 否 | `Bool` | 已实现 |
+| `@builtin_*`（开放命名空间） | 由声明定义 | 由声明定义 | 否 | 由声明定义 | 已实现 |
+| `@error` | `Exact(1)` | `[TextLiteral]` | 是 | `!`（`E0445`） | 已实现 |
+| `@warning` | `Exact(1)` | `[TextLiteral]` | 是 | `()` | 已实现 |
+| `@stringify` | `Exact(1)` | `[Any]` | 是 | `Text` | 已实现 |
+| `@concat` | `AtLeast(0)` | `[Any]` | 是 | `Text` | 已实现 |
+| `@cfg` | `Exact(1)` | `[CfgPredicate]` | 是 | `Bool` | 已实现 |
+| `@file` | `Exact(0)` | `[]` | 是 | `Text` | 已实现（模块前缀） |
+| `@line` | `Exact(0)` | `[]` | 是 | `Int` | 已实现（返回 `0`） |
+| `@column` | `Exact(0)` | `[]` | 是 | `Int` | 已实现（返回 `0`） |
+| `@module` | `Exact(0)` | `[]` | 是 | `Text` | 已实现 |
+| `@function` | `Exact(0)` | `[]` | 是 | `Text` | 已实现 |
+| `@type_name` | `Exact(1)` | `[TypeName]` | 是 | — | 未实现（`E0442`） |
+| `@type_fields` | `Exact(1)` | `[TypeName]` | 是 | — | 未实现（`E0442`） |
+| `@type_of` | `Exact(1)` | `[Any]` | 是 | — | 未实现（`E0442`） |
+| `@fields_of` | `Exact(1)` | `[TypeName]` | 是 | — | 未实现（`E0442`） |
+| `@variants_of` | `Exact(1)` | `[TypeName]` | 是 | — | 未实现（`E0442`） |
+| `@field_access` | `Exact(2)` | `[Any, TextLiteral]` | 是 | — | 未实现（`E0442`） |
+| `@is_struct` | `Exact(1)` | `[TypeName]` | 是 | — | 未实现（`E0442`） |
+| `@is_enum` | `Exact(1)` | `[TypeName]` | 是 | — | 未实现（`E0442`） |
+| `@is_tuple` | `Exact(1)` | `[TypeName]` | 是 | — | 未实现（`E0442`） |
+| `@implements` | `Exact(2)` | `[TypeName, TypeName]` | 是 | — | 未实现（`E0442`） |
+| `@size_of` | `Exact(1)` | `[TypeName]` | 否 | —（请使用 `T.size`） | 未实现（`E0442`） |
+| `@align_of` | `Exact(1)` | `[TypeName]` | 否 | —（请使用 `T.alignment`） | 未实现（`E0442`） |
+| `@type_id` | `Exact(1)` | `[TypeName]` | 否 | —（请使用 `T.id`） | 未实现（`E0442`） |
+| `@intrinsic` | `AtLeast(1)` | `[TextLiteral, Any]` | 否 | 由内建原语定义 | 已实现 |
+| `@vbc` | `AtLeast(1)` | `[Ident, Any]` | 否 | 按上下文推导 | 已实现 |
+| `@vbc_raw` | `AtLeast(1)` | `[Ident, Any]` | 否 | — | 未实现（`E0442`） |
+| `@mlir` | `AtLeast(1)` | `[TextLiteral, Any]` | 否 | — | 未实现（`E0442`） |
+| `@mlir_typed` | `AtLeast(1)` | `[TextLiteral, Any]` | 否 | — | 未实现（`E0442`） |
+| `@asm` | `AtLeast(1)` | `[TextLiteral, Any]` | 否 | `()` | 已实现 |
+| `@llvm` | `AtLeast(1)` | `[TextLiteral, Any]` | 否 | 按上下文推导 | 已实现 |
+| `@llvm_only` | `AtLeast(1)` | `[TextLiteral, Any]` | 否 | 按上下文推导 | 已实现 |
+| `@with_params` | `AtLeast(1)` | `[Any]` | 否 | — | 未实现（`E0442`） |
+| `@get_tag` | `Exact(1)` | `[Any]` | 否 | `Int` | 已实现 |
+| `@has_gpu` | `Exact(0)` | `[]` | 否 | — | 未实现（`E0442`） |
+| `@abs` | `Exact(1)` | `[Numeric]` | 否 | `Int` 或 `Float` | 已实现 |
+| `@sqrt` | `Exact(1)` | `[Float]` | 否 | `Float` | 已实现 |
+| `@sin` | `Exact(1)` | `[Float]` | 否 | `Float` | 已实现 |
+| `@cos` | `Exact(1)` | `[Float]` | 否 | `Float` | 已实现 |
+| `@tan` | `Exact(1)` | `[Float]` | 否 | `Float` | 已实现 |
+| `@log` | `Exact(1)` | `[Float]` | 否 | `Float` | 已实现 |
+| `@exp` | `Exact(1)` | `[Float]` | 否 | `Float` | 已实现 |
+| `@floor` | `Exact(1)` | `[Float]` | 否 | `Float` | 已实现 |
+| `@ceil` | `Exact(1)` | `[Float]` | 否 | `Float` | 已实现 |
+| `@round` | `Exact(1)` | `[Float]` | 否 | `Float` | 已实现 |
+| `@min` | `Exact(2)` | `[Numeric, Numeric]` | 否 | `Int` 或 `Float` | 已实现 |
+| `@max` | `Exact(2)` | `[Numeric, Numeric]` | 否 | `Int` 或 `Float` | 已实现 |
+| `@clamp` | `Exact(3)` | `[Numeric, Numeric, Numeric]` | 否 | `Int` 或 `Float` | 已实现 |
+| `@pow` | `Exact(2)` | `[Numeric, Numeric]` | 否 | `Int` 或 `Float` | 已实现 |
+| `@catch` | `Exact(1)` | `[Any]` | 否 | `Result<T, E>` | 已实现 |
+| `@catch_cbgr_violation` | `Exact(1)` | `[Any]` | 否 | `Result<T, E>` | 已实现 |
+| `@block_on` | `Exact(1)` | `[Any]` | 否 | `T` | 已实现 |
+| `@timeout` | `Range(1, 2)` | `[Any, Any]` | 否 | `T` | 已实现 |
+| `@forget` | `Exact(1)` | `[Any]` | 否 | `()` | 已实现 |
+| `@ref_eq` | `Exact(2)` | `[Any, Any]` | 否 | `Bool` | 已实现 |
+| `@get_generation` | `Exact(1)` | `[Any]` | 否 | `Int` | 已实现 |
+| `@get_stored_generation` | `Exact(1)` | `[Any]` | 否 | `Int` | 已实现 |
+| `@unwrap` | `Exact(1)` | `[Any]` | 否 | `T` | 已实现 |
+| `@list_with_capacity` | `Range(0, 1)` | `[Numeric]` | 否 | `List<T>` | 已实现 |
+| `@byte_list_with_capacity` | `Range(0, 1)` | `[Numeric]` | 否 | `List<Byte>` | 已实现 |
 
 ## 另请参阅 {#see-also}
 
-- **[属性](/zh/docs/language/attributes)** — `@derive`、`@verify`、`@repr` 等。
-- **[元编程](/zh/docs/language/meta/overview)** — `meta fn`、`quote`、阶段宏。
+- **[属性](/zh/docs/language/attributes)** — `@derive`、`@verify`、`@repr`、`@cfg` 与声明属性规则。
+- **[属性注册表](/zh/docs/reference/attribute-registry)** — 每个已注册声明属性的目标与语义。
+- **[元编程](/zh/docs/language/meta/overview)** — `meta fn`、`quote` 与多阶段宏。
 - **[内置函数](/zh/docs/reference/builtins)** — 运行时对应项（`print`、`assert`、`panic`）。
-- **[类型属性](/zh/docs/language/type-properties)** — `T.name`、`T.size`、运行时反射元数据。
+- **[类型属性](/zh/docs/language/type-properties)** — `T.name`、`T.size`、`T.alignment`、`T.stride` 与 `T.id`。

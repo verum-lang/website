@@ -1,154 +1,198 @@
 ---
 sidebar_position: 8
-title: Встроенные функции
-description: Полный реестр функций, предоставляемых компилятором — `print`, `assert`, `panic`, `join` и другие.
+title: "Встроенные функции"
+description: "Нормативный реестр встроенных функций компилятора Verum, примитивных типов и безмакросных конструкций языка."
 locale: "ru"
 canonicalId: "reference/builtins"
-canonicalSha256: "847a9c509f72cf90"
+canonicalSha256: "f68a723b8fc1cd64"
 slug: "/ru/docs/reference/builtins"
 ---
 
 # Встроенные функции {#built-in-functions}
 
-Небольшой набор функций **предоставляется компилятором**, а не
-стандартной библиотекой. Они записываются как обычные вызовы функций —
-в Verum нет макросов с суффиксом `!`, как в Rust, — но их реализация
-вшита в компилятор.
+В Verum **нет макросов с суффиксом `!`**. Повседневные операции, такие как `print`,
+`assert`, `panic` и `join`, вызываются с обычным синтаксисом вызова функций;
+интерполяция строк использует литералы `f"..."`, проверка по образцу — оператор
+`is`, а метапрограммирование времени компиляции — префикс `@` (`@cfg`, `@const`,
+`@derive`, `@type_name`).
 
-Эта страница представляет собой авторитетный реестр, сгруппированный по категориям.
+```verum
+fn main() {
+    let name = "Verum";
+    let version = 1;
+    print(f"Hello, {name} v{version}");
+    assert(version > 0, "version must be positive");
+    assert_eq(version + 1, 2);
+}
+```
 
-Справка по грамматике:
+Ссылка на грамматику (`grammar/verum.ebnf`, §2.20):
 
 ```ebnf
-builtin_call = builtin_name , '(' , [ argument_list ] , ')' ;
+builtin_call         = builtin_name , '(' , [ argument_list ] , ')' ;
 
-builtin_io            = 'print' | 'eprint' ;
-builtin_assertion     = 'assert' | 'assert_eq' | 'assert_ne' | 'debug_assert' ;
-builtin_control_flow  = 'panic' | 'unreachable' | 'unimplemented' | 'todo' ;
-builtin_async         = 'join' | 'try_join' | 'join_all' | 'select_any' | 'ready' | 'pin' ;
+builtin_io           = 'print' | 'eprint' ;
+builtin_assertion    = 'assert' | 'assert_eq' | 'assert_ne' | 'debug_assert' ;
+builtin_control_flow = 'panic' | 'unreachable' | 'unimplemented' | 'todo' ;
+builtin_async        = 'join' | 'try_join' | 'join_all' | 'select_any' | 'ready' | 'pin' ;
+builtin_name         = builtin_io | builtin_assertion | builtin_control_flow | builtin_async ;
 ```
+
+---
 
 ## Ввод-вывод {#i-o}
 
 ### `print` {#print}
 
 ```verum
-fn print(args: ...Display);
+fn print<T: Display>(value: T);
 ```
 
-Записывает свои аргументы в стандартный поток вывода, разделяя их пробелами и завершая
-переводом строки. Принимает любое количество значений, реализующих `Display`.
+Форматирует `value` и записывает его в стандартный вывод с последующим
+переводом строки. Используйте форматный литерал `f"..."` при выводе нескольких
+значений или отформатированных полей:
 
 ```verum
 print("hello");                     // hello
-print("x =", x, "y =", y);          // x = 3 y = 4
-print(f"value: {x}");               // value: 3   (форматная строка)
+print(42);                          // 42
+print(f"x = {x}, y = {y}");         // x = 3, y = 4
 ```
 
-`print` — это **встроенная функция**: вызывающим её функциям **не** требуется
-предложение `using [...]`. Стандартный вывод относится к небольшому набору
-встроенных эффектов (`print`, `eprint`, `println`, `assert`, `panic`,
-`unreachable`, `todo`, `unimplemented`), которые обходят механизм
-пользовательских контекстов. Пользовательские контексты (`Logger`, `Database`, `Clock`, ...)
-по-прежнему требуют явного объявления `using [...]`.
+`print` — встроенная функция компилятора с **вычислительным свойством** `IO`
+времени компиляции (поэтому её вызов внутри `pure fn` отклоняется на этапе
+компиляции). Она **не** требует конструкции `using [...]` для контекста
+времени выполнения — пользовательские контексты времени выполнения (`Logger`,
+`Database`, `Clock`, …) по-прежнему передаются явно через `using [...]` и
+`provide`.
 
 ### `eprint` {#eprint}
 
 ```verum
-fn eprint(args: ...Display);
+fn eprint<T: Display>(value: T);
 ```
 
-Идентична `print`, но выводит в стандартный поток ошибок.
+Записывает `value` в стандартный поток ошибок. Как и `print`, обладает
+вычислительным свойством `IO` и не требует конструкции контекста `using [...]`.
 
 ```verum
 eprint(f"Error: could not open {path}");
 ```
 
+Для более низкоуровневых дескрипторов потоков (`stdout()`, `stderr()`,
+`stdin()`, `read_line()`) подключите `core.io.stdio`.
+
+---
+
 ## Утверждения {#assertions}
 
-Утверждения — это проверки времени выполнения, которые при сбое вызывают `panic`. При
-`@verify(static)` или `@verify(formal)` движок SMT также проверяет
-их во время компиляции — невыполняющееся утверждение с доказуемым
-контрпримером приводит к ошибке компиляции.
+Утверждения проверяют инварианты во время выполнения и вызывают `panic` при
+нарушении. При `@verify(static)` или `@verify(formal)` верификатор также
+проверяет их статически, так что доказуемый контрпример обнаруживается на этапе
+компиляции.
 
 ### `assert` {#assert}
 
 ```verum
 fn assert(condition: Bool);
-fn assert(condition: Bool, message: Text);
+fn assert(condition: Bool, msg: Text = "assertion failed");
 ```
 
 Вызывает панику, если `condition` не равно `true`.
 
 ```verum
 assert(x > 0);
-assert(list.len() > 0, "list must be non-empty");
+assert(items.len() > 0, "items must be non-empty");
 ```
 
 ### `assert_eq` / `assert_ne` {#asserteq-assertne}
 
 ```verum
-fn assert_eq<T: Eq + Debug>(left: T, right: T);
-fn assert_ne<T: Eq + Debug>(left: T, right: T);
+fn assert_eq<T: Eq + Debug>(left: T, right: T, msg: Text = "assertion failed: left != right");
+fn assert_ne<T: Eq + Debug>(left: T, right: T, msg: Text = "assertion failed: left == right");
 ```
 
-Оба утверждения вычисляют левый операнд, затем правый операнд — по одному разу каждый.
-Они используют ту же операцию равенства, что и `left == right`. `assert_eq` завершается сбоем,
-когда операнды различаются. `assert_ne` завершается сбоем, когда они оказываются равны.
-Передайте строковый литерал третьим аргументом, чтобы указать нарушенное ожидание.
-При двух аргументах сообщение об ошибке имеет вид `assertion failed: left != right`
-или `assertion failed: left == right` соответственно.
+Оба утверждения вычисляют `left`, а затем `right` ровно по одному разу,
+используя то же сравнение на равенство, что и `left == right`. `assert_eq`
+вызывает панику, когда значения различаются; `assert_ne` вызывает панику, когда
+они равны. Передайте третий аргумент типа `Text`, чтобы переопределить
+сообщение об ошибке по умолчанию.
 
 ```verum
-assert_eq(result, expected);
-assert_ne(connection_id, 0);
+assert_eq(total, expected);
+assert_ne(connection_id, 0, "connection ID must be non-zero");
 ```
 
 ### `debug_assert` {#debugassert}
 
 ```verum
 fn debug_assert(condition: Bool);
-fn debug_assert(condition: Bool, message: Text);
+fn debug_assert(condition: Bool, msg: Text = "debug assertion failed");
 ```
 
-То же, что и `assert`, но **исключается в релизных сборках** (`verum build
---release`). Используйте для дорогостоящих инвариантов на горячих путях.
+Идентично `assert` в отладочных сборках и **полностью удаляется в релизных
+сборках** (`verum build --release`) — само условие не вычисляется, когда
+отладочные утверждения отключены. Используйте для дорогостоящих проверок
+инвариантов на горячих путях выполнения.
 
 ```verum
 debug_assert(balance >= 0, "invariant broken after ledger update");
 ```
 
-## Управление потоком {#control-flow}
+Модуль `core.base.panic` (реэкспортируемый в `core.prelude`) также
+предоставляет `debug_assert_eq`, `debug_assert_ne`, `assert_some`,
+`assert_none`, `assert_ok`, `assert_err`, `assert_approx_eq` и `assert_panics`.
 
-Эти функции возвращают **тип never** (`!`). Компилятор трактует
-вызывающий их код как расходящийся (diverging) — последующий код в этой области видимости недостижим.
+### `static_assert` {#staticassert}
+
+```verum
+fn static_assert(condition: Bool);
+fn static_assert(condition: Bool, msg: Text);
+```
+
+Вычисляет `condition` на этапе компиляции (сворачивая литералы, арифметику,
+сравнения, `offset_of(T, field)` и свойства типов, такие как `T.size`,
+`T.alignment` и `T.stride`). При успехе не порождает кода времени выполнения, а
+если условие равно `false` или не может быть свёрнуто на этапе компиляции,
+прерывает компиляцию с ошибкой.
+
+```verum
+static_assert(Int.size == 8, "Int must be 64-bit");
+```
+
+---
+
+## Управление потоком выполнения {#control-flow}
+
+Встроенные функции управления потоком возвращают **тип-ничто (never type)** (`!`)
+и обладают вычислительным свойством `Divergent`. Компилятор считает любой код,
+следующий за их вызовом, недостижимым.
 
 ### `panic` {#panic}
 
 ```verum
-fn panic(message: Text) -> !;
-fn panic(args: ...Display) -> !;
+fn panic(msg: Text) -> !;
 ```
 
-Завершает текущую задачу или процесс с сообщением об ошибке. В потоке
-выполняет раскрутку стека (если раскрутка включена) и передаёт ошибку в
-ясли (`nursery`); в режиме `#[no_std]` немедленно прерывает исполнение (`abort`).
+Завершает текущую задачу или процесс с сообщением об ошибке (при необходимости
+отформатированным через `f"..."`). В хостовой среде выполнения со включённой
+раскруткой стека паника распространяется до охватывающего блока `nursery` или
+границы `catch_unwind`; в bare-metal конфигурациях
+(`@cfg(runtime = "embedded")` или `@cfg(runtime = "no_runtime")`) `panic`
+вызывает встроенный обработчик паники или прерывает выполнение (`abort`).
 
 ```verum
-panic(f"unexpected state {state}");
-panic("not implemented for tagged variant");
+panic(f"unexpected state: {state}");
+panic("invariant violated");
 ```
 
 ### `unreachable` {#unreachable}
 
 ```verum
-fn unreachable() -> !;
-fn unreachable(message: Text) -> !;
+fn unreachable(msg: Text = "entered unreachable code") -> !;
 ```
 
-Вызывает панику с сообщением `"unreachable code reached"`. Используйте в ветвях `match`,
-которые исчерпывают входные данные, но компилятор не может доказать их исчерпаемость,
-или в точках, выполнение которых гарантированно невозможно согласно инвариантам.
+Помечает ветвь, которая по инвариантам программы не может выполняться, вызывая
+панику, если выполнение всё же доходит до неё во время работы программы.
 
 ```verum
 match tag {
@@ -161,23 +205,22 @@ match tag {
 ### `unimplemented` {#unimplemented}
 
 ```verum
-fn unimplemented() -> !;
-fn unimplemented(reason: Text) -> !;
+fn unimplemented(msg: Text = "not implemented") -> !;
 ```
 
-Вызывает панику с сообщением `"not yet implemented"`. Семантически эквивалентна
-`todo()`; используйте `unimplemented`, когда планируете оставить тело
-нереализованным (например, заглушку интерфейса, которую должен заполнить пользователь).
+Вызывает панику с сообщением `"not implemented"` (или с переданным сообщением).
+Используется для заглушек протоколов или интерфейсов, которые намеренно
+оставлены нереализованными.
 
 ### `todo` {#todo}
 
 ```verum
-fn todo() -> !;
-fn todo(note: Text) -> !;
+fn todo(msg: Text = "not yet implemented") -> !;
 ```
 
-Вызывает панику с сообщением `"todo"`. Используйте во время разработки, чтобы оставлять заглушки.
-Инструмент `verum lint` сообщает о вызовах `todo()` как о предупреждениях.
+Вызывает панику с сообщением `"not yet implemented"` (или с переданным
+сообщением). Используется как временная заглушка в ходе разработки; `verum lint`
+предупреждает об оставшихся вызовах `todo()`.
 
 ```verum
 fn render(shape: Shape) -> Pixels {
@@ -188,26 +231,36 @@ fn render(shape: Shape) -> Pixels {
 }
 ```
 
+---
+
 ## Асинхронные примитивы {#async-primitives}
 
-Все встроенные асинхронные функции требуют контекста асинхронной среды выполнения; см.
+Асинхронные комбинаторы требуют асинхронного контекста выполнения; см.
 [Асинхронность и конкурентность](/ru/docs/language/async-concurrency).
+Грамматика определяет шесть встроенных асинхронных имён (`join`, `try_join`,
+`join_all`, `select_any`, `ready`, `pin`), обеспечиваемых компилятором и
+модулями `core.async` / `core.base.memory`.
 
 ### `join` {#join}
 
 ```verum
-async fn join<A, B>(a: Future<A>, b: Future<B>) -> (A, B);
-async fn join<A, B, C>(a: Future<A>, b: Future<B>, c: Future<C>) -> (A, B, C);
-// …до 8 аргументов
+async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
+    fut_a: FA,
+    fut_b: FB,
+) -> (A, B);
+// Встроенная в компилятор форма поддерживает 2+ футур; core.async также экспортирует join3, join4, join5.
 ```
 
-Запускает все футуры конкурентно. Возвращает их результаты в виде кортежа после того,
-как все они завершатся. Если любая из футур паникует, остальные отменяются, а
-паника пробрасывается дальше.
+Опрашивает все футуры конкурентно и возвращает кортеж их результатов после
+завершения каждой футуры.
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {
-    let (hdr, body, footer) = join(fetch_header(), fetch_body(), fetch_footer()).await;
+    let (hdr, body, footer) = join(
+        fetch_header(),
+        fetch_body(),
+        fetch_footer(),
+    ).await;
     Page { header: hdr, body, footer }
 }
 ```
@@ -215,15 +268,16 @@ async fn load_page() -> Page using [Http, Database] {
 ### `try_join` {#tryjoin}
 
 ```verum
-async fn try_join<A, B, E>(
-    a: Future<Result<A, E>>,
-    b: Future<Result<B, E>>,
+async fn try_join<A, B, E,
+    FA: Future<Output = Result<A, E>>,
+    FB: Future<Output = Result<B, E>>>(
+    fut_a: FA,
+    fut_b: FB,
 ) -> Result<(A, B), E>;
-// …до 8 аргументов
 ```
 
-Подобна `join`, но завершается досрочно при первом `Err`. Все элементы кортежа
-должны иметь один и тот же тип ошибки.
+Аналогично `join`, но завершается досрочно при первом `Result.Err`. Модуль
+`core.async.select` также предоставляет `try_join3` и `try_join_all`.
 
 ```verum
 let (rows, meta) = try_join(db.rows(), db.meta()).await?;
@@ -232,67 +286,143 @@ let (rows, meta) = try_join(db.rows(), db.meta()).await?;
 ### `join_all` {#joinall}
 
 ```verum
-async fn join_all<T>(futures: List<Future<T>>) -> List<T>;
+async fn join_all<T, F: Future<Output = T>>(futures: List<F>) -> List<T>;
 ```
 
-Выполняет переменное количество футур с одинаковым типом результата. Возвращает все
-результаты в виде `List<T>`. Любая паника распространяется дальше.
+Выполняет динамический список однородных футур конкурентно и возвращает их
+результаты в порядке входных элементов в виде `List<T>`.
 
-### `select_any` {#selectany}
+### `select_any` / `select_all` {#selectany-selectall}
+
+В грамматике `select_any` резервирует имя вызова для динамической гонки; в
+`core.async` динамическая гонка по списку футур предоставляется функцией
+`select_all` (наряду с `select_either` и `race` для двух футур, а также
+встроенным выражением `select { ... }` для разнородных ветвей):
 
 ```verum
-async fn select_any<T>(futures: List<Future<T>>) -> (T, Int, List<Future<T>>);
+mount core.async.{select_all, SelectAllResult, SelectError};
+
+async fn first_response<T, F: Future<Output = T>>(
+    futures: List<F>,
+) -> Result<SelectAllResult<T, F>, SelectError> {
+    select_all(futures).await
+}
 ```
 
-Завершается, когда завершается **первая** футура. Возвращает её результат,
-индекс победившей футуры и оставшиеся (незавершённые) футуры.
-
-```verum
-let (winner, idx, rest) = select_any([fast, medium, slow]).await;
-print(f"task {idx} won with {winner}");
-// `rest` всё ещё живы — отбросьте их или дождитесь повторно.
-```
+`SelectAllResult<T, F>` возвращает `{ value, index, remaining }`, где
+`remaining` содержит незавершённые футуры. Пустой список даёт
+`Result.Err(SelectError.EmptyInput)`.
 
 ### `ready` {#ready}
 
 ```verum
-fn ready<T>(value: T) -> Future<T>;
+fn ready<T>(value: T) -> ReadyFuture<T>;
 ```
 
-Оборачивает синхронное значение в `Future<T>`, которая готова немедленно.
-Полезна для заглушек и потоков управления, ожидающих футуру.
+Оборачивает синхронное значение в `Future<Output = T>`, которая разрешается
+немедленно при первом опросе (экспортируется из `core.async`).
 
 ```verum
-let fut: Future<Int> = ready(42);
-let x = fut.await;      // 42
+mount core.async.ready;
+
+let x = ready(42).await;      // 42
 ```
 
-### `pin` {#pin}
+### `pin` / `Pin<T>` {#pin-pin}
 
 ```verum
-fn pin<T>(value: T) -> Pin<T>;
+// Тип из прелюдии в core.base.memory:
+public type affine Pin<T> is { storage: Heap<T> };
+// Pin.new(value: T) -> Pin<T>
 ```
 
-Фиксирует значение в текущем адресе памяти, чтобы самоссылающиеся
-футуры можно было безопасно опрашивать. Большинство пользователей сталкиваются с `pin` только через
-раскрытие `async` — ручное использование требуется редко.
+Фиксирует значение по стабильному адресу, чтобы самореферентные футуры и
+генераторы можно было безопасно опрашивать. `Pin<T>` находится в
+`core.base.memory` (включён в `core.prelude`); закрепить значение можно через
+`Pin.new(value)`.
 
-## Системные и временные интринсики {#time-system-intrinsics}
+---
 
-Из `core.intrinsics.runtime.time` — автоматически монтируются в каждый пакет (`cog`).
-Это прямые обёртки над часами ОС; стоимость составляет один системный вызов или один
-вызов `mach_absolute_time` / `QueryPerformanceCounter` на
-соответствующей платформе.
+## Примитивные типы и прелюдия {#primitive-types-and-prelude}
+
+### Примитивные типы грамматики {#grammar-primitive-types}
+
+Грамматика (`grammar/verum.ebnf`) и парсер напрямую определяют следующие
+встроенные типы:
+
+| Тип | Значение |
+|---|---|
+| `Int` | 64-битное знаковое целое по умолчанию (`Int64`). |
+| `Float` | 64-битное число с плавающей точкой IEEE 754 по умолчанию (`Float64`). |
+| `Bool` | Логический тип (`true` / `false`). |
+| `Char` | Скалярное значение Unicode (`'a'`, `'λ'`). |
+| `Text` | Семантический тип владения текстом в UTF-8. |
+| `()` | Единичный тип (единственное значение `()`). |
+| `!` | Тип-ничто / нижний тип (расходящиеся выражения; подтип всех типов). |
+| `unknown` | Верхний тип (надтип всех типов; требует сужения через `is` или `match`). |
+| `Interval` | Кубический интервальный тип с концами `i0` и `i1`. |
+| `Prop` | Универсум неразличимых по доказательствам утверждений (`Prop : Type(1)`). |
+
+### Числовые типы фиксированной ширины (`core.base.primitives`) {#fixed-width-numeric-types-core-base-primitives}
+
+Помимо `Int` и `Float`, модуль `core.base.primitives` (включённый в
+`core.prelude`) предоставляет целочисленные типы и типы с плавающей точкой
+явной ширины:
+
+- **Знаковые целые**: `Int8`, `Int16`, `Int32`, `Int64`, `Int128`, `ISize`
+- **Беззнаковые целые**: `UInt8` (с псевдонимом `Byte`), `UInt16`, `UInt32`,
+  `UInt64`, `UInt128`, `USize`
+- **Числа с плавающей точкой IEEE 754**: `Float32`, `Float64`
+
+### Курируемая прелюдия (`core.prelude` в `core/mod.vr`) {#curated-prelude-core-prelude-in-core-mod-vr}
+
+Каждый модуль Verum автоматически подключает `core.prelude`, содержащий только
+те имена, на которые опирается сам язык:
+
+- **Базовые носители**: `Maybe<T>` (`Some`, `None`), `Result<T, E>` (`Ok`, `Err`),
+  `Ordering` (`Less`, `Equal`, `Greater`), `Error`
+- **Семантические коллекции и текст**: `Text`, `List<T>`, `Map<K, V>`, `Set<T>`
+- **Память и ячейки**: `Heap<T>`, `Shared<T>`, `Pin<T>`, `Cell<T>`, `RefCell<T>`,
+  `drop`
+- **Базовые протоколы и итерация**: `Eq`, `PartialEq`, `Ord`, `PartialOrd`,
+  `Clone`, `Copy`, `Default`, `Debug`, `Display`, `Hash`, `Send`, `Sync`,
+  `Unpin`, `Iterator`, `IntoIterator`, `Range`, `RangeInclusive`, `range`,
+  `range_inclusive`
+- **Вспомогательные средства паники и утверждений**: `panic`, `abort`, `exit`,
+  `assert`, `assert_eq`, `assert_ne`, `debug_assert`, `debug_assert_eq`,
+  `debug_assert_ne`, `unreachable`, `unimplemented`, `todo`, `dbg`
+
+Всё остальное — файловый ввод-вывод, примитивы синхронизации, математика,
+сеть, время и стандартные контексты — подключается явно с помощью `mount`.
+
+---
+
+## Интринсики времени и системы {#time-system-intrinsics}
+
+Объявлены в `core.intrinsics.runtime.time` (и реэкспортируются через
+`core.intrinsics`). Подключайте их явно там, где они необходимы:
+
+```verum
+mount core.intrinsics.runtime.time.{
+    monotonic_nanos, realtime_nanos, realtime_secs,
+    num_cpus, sleep_ms, sleep_ns,
+};
+```
+
+Они понижаются напрямую в примитивы часов ОС без зависимостей от libc на
+Linux (VDSO `clock_gettime`), macOS (`libSystem` `mach_absolute_time` /
+`gettimeofday`) и Windows (`kernel32` `QueryPerformanceCounter` /
+`GetSystemTimeAsFileTime`).
 
 ### `monotonic_nanos` {#monotonicnanos}
 
 ```verum
-fn monotonic_nanos() -> UInt64
+public fn monotonic_nanos() -> UInt64;
 ```
 
-Наносекунды от непрозрачной монотонно возрастающей точки отсчёта
-(загрузка ядра в Linux; `mach_absolute_time` в macOS). Возвращаемое
-значение не привязано к эпохе Unix — используйте его только для вычисления *разностей*.
+Наносекунды непрозрачных монотонно возрастающих часов. Используйте только для
+вычисления разницы прошедшего времени — не подвержены корректировкам системных
+часов (скачкам NTP, переходу на летнее время):
 
 ```verum
 let t0 = monotonic_nanos();
@@ -300,59 +430,56 @@ do_work();
 let elapsed_ns = monotonic_nanos() - t0;
 ```
 
-Не зависит от корректировок системного времени (скачков NTP, перехода на летнее время, ручной установки). Единственно
-правильный выбор для бенчмарков, таймаутов и ограничения частоты запросов.
-
 ### `realtime_nanos` {#realtimenanos}
 
 ```verum
-fn realtime_nanos() -> UInt64
+public fn realtime_nanos() -> UInt64;
 ```
 
-Наносекунды с эпохи Unix (1970-01-01T00:00:00Z UTC). Используйте для
-меток времени и журналов; **не** для измерения интервалов — часы могут
-идти назад.
+Наносекунды с начала эпохи Unix (`1970-01-01T00:00:00Z` UTC). Используйте для
+меток времени и журналов; не используйте для измерения интервалов, так как
+системное время может переводиться назад.
 
 ### `realtime_secs` {#realtimesecs}
 
 ```verum
-fn realtime_secs() -> Int64
+public fn realtime_secs() -> Int64;
 ```
 
-Целые секунды с эпохи Unix. Действуют те же оговорки, что и для
+Целое число секунд с начала эпохи Unix. Те же ограничения, что и для
 `realtime_nanos`.
 
 ### `num_cpus` {#numcpus}
 
 ```verum
-fn num_cpus() -> Int
+public fn num_cpus() -> Int;
 ```
 
-Количество логических CPU с точки зрения ядра ОС. Используйте при расчёте размера пулов потоков
-или степени распараллеливания очередей задач. Совпадает со значением, которое асинхронный планировщик выбирает
-автоматически при `async_worker_threads = 0`.
+Количество логических процессоров, сообщаемое ОС. Полезно при подборе
+размера пулов рабочих потоков.
 
 ### `sleep_ms` / `sleep_ns` {#sleepms-sleepns}
 
 ```verum
-fn sleep_ms(ms: Int);
-fn sleep_ns(ns: Int);
+public fn sleep_ms(ms: UInt64);
+public fn sleep_ns(ns: UInt64);
 ```
 
-Блокирует текущий поток (или задачу, если вызвана из `async`-функции)
-по крайней мере на указанную длительность. Точность зависит от ОС — в Linux
-`sleep_ns` сводится к `nanosleep`; в macOS — к `mach_wait_until`.
+Блокирует текущий поток ОС минимум на запрошенную длительность. Внутри
+функций `async` предпочитайте отменяемые таймеры из `core.async.timer`
+(`sleep_ms(...).await` / `sleep(...).await`), чтобы не блокировать поток
+исполнителя.
 
-В асинхронном коде используйте с осторожностью — предпочитайте отменяемые паузы, предоставляемые
-асинхронной средой выполнения (`time.sleep(...).await`).
+---
 
 ## Форматные строки (`f"..."`) {#format-strings-f}
 
-Не функция, но тесно связана с `print`. `f"..."` — это литерал,
-вставки `{expr}` которого проверяются системой типов. Грамматику см. в
+Verum предоставляет первоклассные форматные литералы `f"..."` (и сырые
+многострочные `f"""..."""`), интерполяции `{expr}` внутри которых разбираются и
+проверяются по типам напрямую. Полный синтаксис литералов см. в разделе
 [Тегированные литералы](/ru/docs/language/tagged-literals).
 
-Спецификации формата используют двоеточие в качестве разделителя:
+Спецификации форматирования указываются после двоеточия внутри `{...}`:
 
 ```verum
 f"{value:04}"                 // дополнить нулями до ширины 4
@@ -363,7 +490,7 @@ f"{bytes:#x}"                 // шестнадцатеричный формат
 f"{value:?}"                  // отладочное представление
 ```
 
-Мини-язык спецификаций формата:
+Мини-язык спецификации форматирования:
 
 ```
 [fill][align][sign][#][0][width][.precision][type]
@@ -372,23 +499,32 @@ sign  = + | -
 type  = x | X | o | b | e | E | f | F | ?
 ```
 
-## Что *не* является встроенной функцией {#what-is-not-a-built-in}
+---
 
-Некоторые конструкции выглядят как встроенные функции, но относятся к стандартной библиотеке или грамматике:
+## Безмакросные конструкции языка {#macro-less-language-constructs}
 
-- `select { … }` — выражение, а не вызов. См.
-  [Асинхронность и конкурентность](/ru/docs/language/async-concurrency).
-- `nursery { … }` — выражение с параметрами и обработчиками.
-- `format` — такой функции нет; используйте `f"..."`.
-- `matches!` — в Verum используется оператор `is`: `value is Some(x)`.
-- `vec!` / `list!` / `hashmap!` — используйте синтаксис литералов
-  (`[1, 2]`, `{k: v, ...}`) или конструкторы (`Set.from(...)`,
-  `Map.from(...)`).
+Несколько конструкций, которые в других языках реализованы как макросы, в
+Verum являются нативными формами грамматики или функциями времени компиляции
+с префиксом `@`:
+
+| Задача | Синтаксис Verum | Вид |
+|---|---|---|
+| Форматированная строка | `f"x = {x}, y = {y}"` | Форматный строковый литерал |
+| Предикат по образцу | `value is Some(x)` | Выражение сравнения `is` |
+| Асинхронное мультиплексирование | `select { a = f1.await => ..., b = f2.await => ... }` | Выражение `select` |
+| Структурированная конкурентность | `nursery { spawn task_a(); spawn task_b(); }` | Выражение `nursery` |
+| Литералы массивов и коллекций | `[1, 2, 3]`, `[0; 100]`, `{k: v}`, `Set.from(...)`, `Map.from(...)` | Литералы и конструкторы |
+| Мета-функции времени компиляции | `@const(...)`, `@cfg(...)`, `@stringify(...)`, `@type_name(T)`, `@file`, `@line` | Мета-функции с префиксом `@` |
+| Свойства размещения времени компиляции | `T.size`, `T.alignment`, `T.stride`, `T.bits`, `T.min`, `T.max` | Свойства типов |
+
+---
 
 ## См. также {#see-also}
 
-- **[Метафункции](/ru/docs/reference/meta-functions)** — аналоги времени компиляции
-  с префиксом `@` (`@const`, `@cfg`, `@stringify`).
-- **[Асинхронность и конкурентность](/ru/docs/language/async-concurrency)** — `select`,
-  `nursery`, `spawn`.
-- **[Тегированные литералы](/ru/docs/language/tagged-literals)** — `f"..."`.
+- **[Мета-функции](/ru/docs/reference/meta-functions)** — аналоги времени
+  компиляции с префиксом `@` (`@const`, `@cfg`, `@stringify`, `@type_name`).
+- **[Асинхронность и конкурентность](/ru/docs/language/async-concurrency)** —
+  `select`, `nursery`, `spawn` и `core.async`.
+- **[Тегированные литералы](/ru/docs/language/tagged-literals)** — `f"..."` и
+  проверяемые на этапе компиляции литералы (`json#"..."`, `sql#"..."`, `rx#"..."`).
+- **[Грамматика (EBNF)](/ru/docs/reference/grammar-ebnf)** — полная спецификация синтаксиса.

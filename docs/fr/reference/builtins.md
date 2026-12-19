@@ -1,154 +1,198 @@
 ---
 sidebar_position: 8
 title: Fonctions intégrées
-description: Le registre complet des fonctions fournies par le compilateur — `print`, `assert`, `panic`, `join` et leurs équivalents.
+description: Registre de référence des fonctions intégrées fournies par le compilateur, des types primitifs et des constructions sans macros de Verum.
 locale: "fr"
 canonicalId: "reference/builtins"
-canonicalSha256: "847a9c509f72cf90"
+canonicalSha256: "f68a723b8fc1cd64"
 slug: "/fr/docs/reference/builtins"
 ---
 
 # Fonctions intégrées {#built-in-functions}
 
-Un petit ensemble de fonctions est **fourni par le compilateur** plutôt que par
-la bibliothèque standard. Elles s’écrivent comme des appels de fonction ordinaires —
-Verum ne possède pas de macros à suffixe `!` comme Rust — mais leur implémentation est
-câblée en dur dans le compilateur.
+Verum n’a **aucune macro à suffixe `!`**. Les opérations courantes telles que
+`print`, `assert`, `panic` et `join` s’appellent avec la syntaxe ordinaire
+d’appel de fonction, l’interpolation de chaînes utilise les littéraux `f"..."`,
+les tests de motif utilisent l’opérateur `is`, et la métaprogrammation à la
+compilation utilise le préfixe `@` (`@cfg`, `@const`, `@derive`, `@type_name`).
 
-Cette page constitue le registre de référence, organisé par catégorie.
-
-Référence grammaticale :
-
-```ebnf
-builtin_call = builtin_name , '(' , [ argument_list ] , ')' ;
-
-builtin_io            = 'print' | 'eprint' ;
-builtin_assertion     = 'assert' | 'assert_eq' | 'assert_ne' | 'debug_assert' ;
-builtin_control_flow  = 'panic' | 'unreachable' | 'unimplemented' | 'todo' ;
-builtin_async         = 'join' | 'try_join' | 'join_all' | 'select_any' | 'ready' | 'pin' ;
+```verum
+fn main() {
+    let name = "Verum";
+    let version = 1;
+    print(f"Hello, {name} v{version}");
+    assert(version > 0, "version must be positive");
+    assert_eq(version + 1, 2);
+}
 ```
 
-## Entrées / Sorties {#i-o}
+Référence grammaticale (`grammar/verum.ebnf`, §2.20) :
+
+```ebnf
+builtin_call         = builtin_name , '(' , [ argument_list ] , ')' ;
+
+builtin_io           = 'print' | 'eprint' ;
+builtin_assertion    = 'assert' | 'assert_eq' | 'assert_ne' | 'debug_assert' ;
+builtin_control_flow = 'panic' | 'unreachable' | 'unimplemented' | 'todo' ;
+builtin_async        = 'join' | 'try_join' | 'join_all' | 'select_any' | 'ready' | 'pin' ;
+builtin_name         = builtin_io | builtin_assertion | builtin_control_flow | builtin_async ;
+```
+
+---
+
+## Entrées/sorties {#i-o}
 
 ### `print` {#print}
 
 ```verum
-fn print(args: ...Display);
+fn print<T: Display>(value: T);
 ```
 
-Écrit ses arguments sur la sortie standard, séparés par des espaces, suivis
-d’un retour à la ligne. Accepte un nombre quelconque de valeurs implémentant `Display`.
+Formate `value` et l’écrit sur la sortie standard suivie d’un saut de ligne.
+Utilisez un littéral de format `f"..."` pour afficher plusieurs valeurs ou des
+champs formatés :
 
 ```verum
 print("hello");                     // hello
-print("x =", x, "y =", y);          // x = 3 y = 4
-print(f"value: {x}");               // value: 3   (chaîne formatée)
+print(42);                          // 42
+print(f"x = {x}, y = {y}");         // x = 3, y = 4
 ```
 
-`print` est une **fonction intégrée** — les fonctions qui l’appellent n’ont **pas** besoin d’une
-clause `using [...]`. La sortie standard fait partie d’un petit ensemble d’effets
-intégrés (`print`, `eprint`, `println`, `assert`, `panic`,
-`unreachable`, `todo`, `unimplemented`) qui contournent le mécanisme des contextes
-utilisateur. Les contextes déclarés par l’utilisateur (Logger, Database, Clock, ...)
-nécessitent toujours leur déclaration explicite `using [...]`.
+`print` est une fonction intégrée du compilateur dotée de la **propriété
+computationnelle** `IO` à la compilation (un appel à l’intérieur d’une `pure fn`
+est donc rejeté à la compilation). Elle ne nécessite **pas** de clause de
+contexte d’exécution `using [...]` — les contextes d’exécution déclarés par
+l’utilisateur (`Logger`, `Database`, `Clock`, …) restent explicites via
+`using [...]` et `provide`.
 
 ### `eprint` {#eprint}
 
 ```verum
-fn eprint(args: ...Display);
+fn eprint<T: Display>(value: T);
 ```
 
-Identique à `print`, mais écrit sur la sortie d’erreur standard.
+Écrit `value` sur la sortie d’erreur standard. Comme `print`, elle porte la
+propriété computationnelle `IO` et ne requiert aucune clause de contexte
+`using [...]`.
 
 ```verum
 eprint(f"Error: could not open {path}");
 ```
 
+Pour les flux de plus bas niveau (`stdout()`, `stderr()`, `stdin()`,
+`read_line()`), montez `core.io.stdio`.
+
+---
+
 ## Assertions {#assertions}
 
-Les assertions sont des vérifications à l’exécution qui appellent `panic` en cas d’échec. Sous
-`@verify(static)` ou `@verify(formal)`, le moteur SMT les vérifie également
-au moment de la compilation — une assertion qui échoue avec un contre-exemple
-prouvable constitue une erreur de compilation.
+Les assertions vérifient des invariants à l’exécution et appellent `panic` en
+cas d’échec. Sous `@verify(static)` ou `@verify(formal)`, le vérificateur les
+contrôle également de manière statique afin qu’un contre-exemple prouvable soit
+détecté à la compilation.
 
 ### `assert` {#assert}
 
 ```verum
 fn assert(condition: Bool);
-fn assert(condition: Bool, message: Text);
+fn assert(condition: Bool, msg: Text = "assertion failed");
 ```
 
-Déclenche un `panic` si `condition` n’est pas `true`.
+Déclenche une panique sauf si `condition` vaut `true`.
 
 ```verum
 assert(x > 0);
-assert(list.len() > 0, "list must be non-empty");
+assert(items.len() > 0, "items must be non-empty");
 ```
 
 ### `assert_eq` / `assert_ne` {#asserteq-assertne}
 
 ```verum
-fn assert_eq<T: Eq + Debug>(left: T, right: T);
-fn assert_ne<T: Eq + Debug>(left: T, right: T);
+fn assert_eq<T: Eq + Debug>(left: T, right: T, msg: Text = "assertion failed: left != right");
+fn assert_ne<T: Eq + Debug>(left: T, right: T, msg: Text = "assertion failed: left == right");
 ```
 
-Les deux assertions évaluent l’opérande gauche, puis l’opérande droit, chacun une seule fois.
-Elles utilisent la même opération d’égalité que `left == right`. `assert_eq` échoue
-lorsque les opérandes diffèrent. `assert_ne` échoue lorsqu’ils sont égaux.
-Passez un littéral de chaîne en troisième argument pour identifier l’attente non satisfaite.
-Avec deux arguments, le message d’échec est respectivement `assertion failed: left != right`
-ou `assertion failed: left == right`.
+Les deux assertions évaluent `left`, puis `right`, une fois chacun, avec la même
+comparaison d’égalité que `left == right`. `assert_eq` panique lorsqu’ils
+diffèrent ; `assert_ne` panique lorsqu’ils sont égaux. Passez un troisième
+argument `Text` pour remplacer le message d’échec par défaut.
 
 ```verum
-assert_eq(result, expected);
-assert_ne(connection_id, 0);
+assert_eq(total, expected);
+assert_ne(connection_id, 0, "connection ID must be non-zero");
 ```
 
 ### `debug_assert` {#debugassert}
 
 ```verum
 fn debug_assert(condition: Bool);
-fn debug_assert(condition: Bool, message: Text);
+fn debug_assert(condition: Bool, msg: Text = "debug assertion failed");
 ```
 
-Identique à `assert`, mais **supprimée dans les compilations release** (`verum build
---release`). À utiliser pour les invariants coûteux sur les chemins critiques.
+Identique à `assert` en compilation debug, et **complètement éliminée en
+compilation release** (`verum build --release`) — la condition elle-même n’est
+pas évaluée lorsque les assertions de débogage sont désactivées. À utiliser pour
+des vérifications d’invariants coûteuses dans les chemins critiques.
 
 ```verum
 debug_assert(balance >= 0, "invariant broken after ledger update");
 ```
 
-## Contrôle de flux {#control-flow}
+Le module `core.base.panic` (réexporté dans `core.prelude`) fournit également
+`debug_assert_eq`, `debug_assert_ne`, `assert_some`, `assert_none`,
+`assert_ok`, `assert_err`, `assert_approx_eq` et `assert_panics`.
 
-Ces fonctions retournent le **type never** (`!`). Le compilateur traite
-leurs appelants comme divergents — plus aucun code n’est atteignable ensuite dans la portée.
+### `static_assert` {#staticassert}
+
+```verum
+fn static_assert(condition: Bool);
+fn static_assert(condition: Bool, msg: Text);
+```
+
+Évalue `condition` à la compilation (repliement des littéraux, arithmétique,
+comparaisons, `offset_of(T, field)` et propriétés de type telles que `T.size`,
+`T.alignment` et `T.stride`). N’émet aucun code d’exécution en cas de succès et
+fait échouer la compilation si la condition vaut `false` ou ne peut pas être
+repliée à la compilation.
+
+```verum
+static_assert(Int.size == 8, "Int must be 64-bit");
+```
+
+---
+
+## Flux de contrôle {#control-flow}
+
+Les fonctions intégrées de flux de contrôle renvoient le **type never** (`!`) et
+portent la propriété computationnelle `Divergent`. Le compilateur considère tout
+code suivant un appel comme inatteignable.
 
 ### `panic` {#panic}
 
 ```verum
-fn panic(message: Text) -> !;
-fn panic(args: ...Display) -> !;
+fn panic(msg: Text) -> !;
 ```
 
-Termine la tâche ou le processus courant avec un message d’erreur. Dans un
-fil d’exécution (*thread*), déroule la pile (si le déroulement est activé) et propage vers la
-nurserie ; en mode `#[no_std]`, interrompt immédiatement (*abort*).
+Termine la tâche ou le processus courant avec un message d’erreur (formaté via
+`f"..."` si besoin). Dans un environnement d’exécution hébergé avec déroulement
+activé, les paniques se propagent jusqu’à la frontière `nursery` ou
+`catch_unwind` englobante ; en configurations bare-metal
+(`@cfg(runtime = "embedded")` ou `@cfg(runtime = "no_runtime")`), `panic`
+invoque le gestionnaire de panique embarqué ou interrompt l’exécution.
 
 ```verum
-panic(f"unexpected state {state}");
-panic("not implemented for tagged variant");
+panic(f"unexpected state: {state}");
+panic("invariant violated");
 ```
 
 ### `unreachable` {#unreachable}
 
 ```verum
-fn unreachable() -> !;
-fn unreachable(message: Text) -> !;
+fn unreachable(msg: Text = "entered unreachable code") -> !;
 ```
 
-Déclenche un `panic` avec un message « unreachable code reached ». À utiliser dans les branches de `match`
-qui épuisent l’entrée sans que le compilateur puisse en prouver l’exhaustivité,
-ou aux points où les invariants garantissent l’inaccessibilité.
+Marque une branche que les invariants du programme garantissent impossible à
+exécuter, et panique si elle est atteinte à l’exécution.
 
 ```verum
 match tag {
@@ -161,23 +205,21 @@ match tag {
 ### `unimplemented` {#unimplemented}
 
 ```verum
-fn unimplemented() -> !;
-fn unimplemented(reason: Text) -> !;
+fn unimplemented(msg: Text = "not implemented") -> !;
 ```
 
-Déclenche un `panic` avec « not yet implemented ». Sémantiquement équivalent à
-`todo()` ; utilisez `unimplemented` lorsque vous prévoyez de laisser le corps
-non implémenté (par ex. un stub d’interface que l’utilisateur doit remplir).
+Panique avec `"not implemented"` (ou le message fourni). À utiliser pour les
+ébauches de protocole ou d’interface laissées volontairement non implémentées.
 
 ### `todo` {#todo}
 
 ```verum
-fn todo() -> !;
-fn todo(note: Text) -> !;
+fn todo(msg: Text = "not yet implemented") -> !;
 ```
 
-Déclenche un `panic` avec « todo ». À utiliser pendant le développement pour laisser des emplacements réservés.
-L’outil `verum lint` signale les appels à `todo()` comme des avertissements.
+Panique avec `"not yet implemented"` (ou le message fourni). À utiliser comme
+marqueur temporaire en cours de développement ; `verum lint` signale les appels
+`todo()` restants.
 
 ```verum
 fn render(shape: Shape) -> Pixels {
@@ -188,26 +230,36 @@ fn render(shape: Shape) -> Pixels {
 }
 ```
 
+---
+
 ## Primitives asynchrones {#async-primitives}
 
-Toutes les fonctions asynchrones intégrées nécessitent un contexte d’exécution asynchrone ; voir
-[Concurrence asynchrone](/fr/docs/language/async-concurrency).
+Les combinateurs asynchrones nécessitent un contexte d’exécution asynchrone ;
+voir [Asynchrone et concurrence](/fr/docs/language/async-concurrency). La
+grammaire définit six noms asynchrones intégrés (`join`, `try_join`, `join_all`,
+`select_any`, `ready`, `pin`), pris en charge par le compilateur et
+`core.async` / `core.base.memory`.
 
 ### `join` {#join}
 
 ```verum
-async fn join<A, B>(a: Future<A>, b: Future<B>) -> (A, B);
-async fn join<A, B, C>(a: Future<A>, b: Future<B>, c: Future<C>) -> (A, B, C);
-// …jusqu’à 8 arguments
+async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
+    fut_a: FA,
+    fut_b: FB,
+) -> (A, B);
+// La fonction intégrée du compilateur prend en charge 2+ futures ; core.async exporte aussi join3, join4, join5.
 ```
 
-Exécute toutes les futures de manière concurrente. Retourne leurs résultats sous forme de tuple une fois
-toutes terminées. Si l’une des futures déclenche un `panic`, les autres sont annulées et
-le `panic` est relancé.
+Interroge tous les futures de façon concurrente et produit un tuple de leurs
+sorties une fois que chaque future est terminé.
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {
-    let (hdr, body, footer) = join(fetch_header(), fetch_body(), fetch_footer()).await;
+    let (hdr, body, footer) = join(
+        fetch_header(),
+        fetch_body(),
+        fetch_footer(),
+    ).await;
     Page { header: hdr, body, footer }
 }
 ```
@@ -215,84 +267,163 @@ async fn load_page() -> Page using [Http, Database] {
 ### `try_join` {#tryjoin}
 
 ```verum
-async fn try_join<A, B, E>(
-    a: Future<Result<A, E>>,
-    b: Future<Result<B, E>>,
+async fn try_join<A, B, E,
+    FA: Future<Output = Result<A, E>>,
+    FB: Future<Output = Result<B, E>>>(
+    fut_a: FA,
+    fut_b: FB,
 ) -> Result<(A, B), E>;
-// …jusqu’à 8 arguments
 ```
 
-Comme `join`, mais court-circuite dès la première valeur `Err`. Tous les éléments du tuple
-doivent avoir le même type d’erreur.
+Comme `join`, mais court-circuite dès le premier `Result.Err`.
+`core.async.select` fournit également `try_join3` et `try_join_all`.
 
 ```verum
 let (rows, meta) = try_join(db.rows(), db.meta()).await?;
 ```
 
+
 ### `join_all` {#joinall}
 
 ```verum
-async fn join_all<T>(futures: List<Future<T>>) -> List<T>;
+async fn join_all<T, F: Future<Output = T>>(futures: List<F>) -> List<T>;
 ```
 
-Exécute un nombre variable de futures ayant le même type de résultat. Retourne tous les
-résultats sous forme de `List<T>`. Tout `panic` est propagé.
+Exécute de façon concurrente une liste dynamique de futures homogènes et
+renvoie leurs sorties dans l’ordre d’entrée sous forme de `List<T>`.
 
-### `select_any` {#selectany}
+### `select_any` / `select_all` {#selectany-selectall}
+
+Dans la grammaire, `select_any` réserve le nom d’appel de course dynamique ;
+dans `core.async`, la course dynamique sur une liste de futures est fournie par
+`select_all` (aux côtés de `select_either` et `race` pour deux futures, ainsi
+que de l’expression intégrée `select { ... }` pour les branches hétérogènes) :
 
 ```verum
-async fn select_any<T>(futures: List<Future<T>>) -> (T, Int, List<Future<T>>);
+mount core.async.{select_all, SelectAllResult, SelectError};
+
+async fn first_response<T, F: Future<Output = T>>(
+    futures: List<F>,
+) -> Result<SelectAllResult<T, F>, SelectError> {
+    select_all(futures).await
+}
 ```
 
-Se termine dès que la **première** future s’achève. Retourne le résultat, l’indice
-de la future gagnante et les futures restantes (non interrogées).
-
-```verum
-let (winner, idx, rest) = select_any([fast, medium, slow]).await;
-print(f"task {idx} won with {winner}");
-// `rest` est toujours vivant — abandonnez-le ou attendez-le à nouveau.
-```
+`SelectAllResult<T, F>` renvoie `{ value, index, remaining }`, où `remaining`
+contient les futures non terminés. Une liste vide produit
+`Result.Err(SelectError.EmptyInput)`.
 
 ### `ready` {#ready}
 
 ```verum
-fn ready<T>(value: T) -> Future<T>;
+fn ready<T>(value: T) -> ReadyFuture<T>;
 ```
 
-Enveloppe une valeur synchrone dans une `Future<T>` immédiatement prête.
-Utile pour les stubs et les structures de contrôle attendant une future.
+Enveloppe une valeur synchrone dans un `Future<Output = T>` qui se résout
+immédiatement lors de sa première interrogation (exporté depuis `core.async`).
 
 ```verum
-let fut: Future<Int> = ready(42);
-let x = fut.await;      // 42
+mount core.async.ready;
+
+let x = ready(42).await;      // 42
 ```
 
-### `pin` {#pin}
+### `pin` / `Pin<T>` {#pin-pin}
 
 ```verum
-fn pin<T>(value: T) -> Pin<T>;
+// Type du prélude dans core.base.memory :
+public type affine Pin<T> is { storage: Heap<T> };
+// Pin.new(value: T) -> Pin<T>
 ```
 
-Épingle une valeur à son emplacement mémoire courant afin que les futures autoréférentielles
-puissent être interrogées en toute sécurité. La plupart des utilisateurs ne rencontrent `pin` qu’à travers
-l’expansion `async` — son utilisation manuelle est rarement nécessaire.
+Épingle une valeur à une adresse stable afin que les futures auto-référentiels
+et les générateurs puissent être interrogés en toute sûreté. `Pin<T>` réside
+dans `core.base.memory` (inclus dans `core.prelude`) ; construisez une valeur
+épinglée avec `Pin.new(value)`.
 
-## Intrinsèques temps et système {#time-system-intrinsics}
+---
 
-Issus de `core.intrinsics.runtime.time` — montés automatiquement dans chaque cog.
-Ce sont des enveloppes directes au-dessus des horloges du système d’exploitation ; leur coût correspond à un appel système ou à un
-seul appel `mach_absolute_time` / `QueryPerformanceCounter` sur la
-plateforme concernée.
+## Types primitifs et prélude {#primitive-types-and-prelude}
+
+### Types primitifs de la grammaire {#grammar-primitive-types}
+
+La grammaire (`grammar/verum.ebnf`) et l’analyseur syntaxique définissent
+directement les types intégrés suivants :
+
+| Type | Signification |
+|---|---|
+| `Int` | Entier signé 64 bits par défaut (`Int64`). |
+| `Float` | Nombre à virgule flottante IEEE 754 64 bits par défaut (`Float64`). |
+| `Bool` | Booléen (`true` / `false`). |
+| `Char` | Valeur scalaire Unicode (`'a'`, `'λ'`). |
+| `Text` | Type de texte sémantique UTF-8 possédé. |
+| `()` | Type unité (valeur unique `()`). |
+| `!` | Type never / bottom (expressions divergentes ; sous-type de tous les types). |
+| `unknown` | Type sommet (sur-type de tous les types ; requiert un affinement via `is` ou `match`). |
+| `Interval` | Type d’intervalle cubique avec extrémités `i0` et `i1`. |
+| `Prop` | Univers des propositions à preuve non pertinente (`Prop : Type(1)`). |
+
+### Types numériques à largeur fixe (`core.base.primitives`) {#fixed-width-numeric-types-core-base-primitives}
+
+En plus de `Int` et `Float`, `core.base.primitives` (inclus dans
+`core.prelude`) fournit des types entiers et flottants à largeur explicite :
+
+- **Entiers signés** : `Int8`, `Int16`, `Int32`, `Int64`, `Int128`, `ISize`
+- **Entiers non signés** : `UInt8` (aliasé par `Byte`), `UInt16`, `UInt32`,
+  `UInt64`, `UInt128`, `USize`
+- **Flottants IEEE 754** : `Float32`, `Float64`
+
+### Prélude sélectif (`core.prelude` dans `core/mod.vr`) {#curated-prelude-core-prelude-in-core-mod-vr}
+
+Chaque module Verum monte automatiquement `core.prelude`, qui contient
+uniquement les noms sur lesquels le langage lui-même s’appuie :
+
+- **Porteurs fondamentaux** : `Maybe<T>` (`Some`, `None`), `Result<T, E>`
+  (`Ok`, `Err`), `Ordering` (`Less`, `Equal`, `Greater`), `Error`
+- **Collections sémantiques et texte** : `Text`, `List<T>`, `Map<K, V>`,
+  `Set<T>`
+- **Mémoire et cellules** : `Heap<T>`, `Shared<T>`, `Pin<T>`, `Cell<T>`,
+  `RefCell<T>`, `drop`
+- **Protocoles fondamentaux et itération** : `Eq`, `PartialEq`, `Ord`,
+  `PartialOrd`, `Clone`, `Copy`, `Default`, `Debug`, `Display`, `Hash`, `Send`,
+  `Sync`, `Unpin`, `Iterator`, `IntoIterator`, `Range`, `RangeInclusive`,
+  `range`, `range_inclusive`
+- **Auxiliaires de panique et d’assertion** : `panic`, `abort`, `exit`,
+  `assert`, `assert_eq`, `assert_ne`, `debug_assert`, `debug_assert_eq`,
+  `debug_assert_ne`, `unreachable`, `unimplemented`, `todo`, `dbg`
+
+Tout le reste — entrées/sorties sur le système de fichiers, primitives de
+synchronisation, mathématiques, réseau, temps et contextes standard — est monté
+explicitement via `mount`.
+
+---
+
+## Intrinsèques de temps et système {#time-system-intrinsics}
+
+Déclarés dans `core.intrinsics.runtime.time` (et réexportés par
+`core.intrinsics`). Montez-les explicitement lorsque vous en avez besoin :
+
+```verum
+mount core.intrinsics.runtime.time.{
+    monotonic_nanos, realtime_nanos, realtime_secs,
+    num_cpus, sleep_ms, sleep_ns,
+};
+```
+
+Ils s’abaissent directement vers les primitives d’horloge du système
+d’exploitation, sans dépendance à la libc sous Linux (VDSO `clock_gettime`),
+macOS (`libSystem` `mach_absolute_time` / `gettimeofday`) et Windows
+(`kernel32` `QueryPerformanceCounter` / `GetSystemTimeAsFileTime`).
 
 ### `monotonic_nanos` {#monotonicnanos}
 
 ```verum
-fn monotonic_nanos() -> UInt64
+public fn monotonic_nanos() -> UInt64;
 ```
 
-Nanosecondes écoulées depuis un point de référence opaque et strictement monotone
-(démarrage du noyau sous Linux ; `mach_absolute_time` sous macOS). La valeur retournée
-n’a pas de signification relative à l’époque Unix — utilisez-la uniquement pour des *différences*.
+Nanosecondes issues d’une horloge opaque strictement monotone. À utiliser
+uniquement pour des différences de temps écoulé — insensible aux ajustements de
+l’horloge murale (sauts NTP, changement d’heure) :
 
 ```verum
 let t0 = monotonic_nanos();
@@ -300,67 +431,65 @@ do_work();
 let elapsed_ns = monotonic_nanos() - t0;
 ```
 
-Insensible aux ajustements de l’horloge murale (sauts NTP, changement d’heure, réglage manuel). Le seul
-choix correct pour les benchmarks, les délais d’expiration (*timeouts*) et la limitation de débit.
-
 ### `realtime_nanos` {#realtimenanos}
 
 ```verum
-fn realtime_nanos() -> UInt64
+public fn realtime_nanos() -> UInt64;
 ```
 
-Nanosecondes depuis l’époque Unix (1970-01-01T00:00:00Z UTC). À utiliser pour les
-horodatages et les journaux ; **pas** pour mesurer des intervalles — l’horloge peut
-reculer.
+Nanosecondes écoulées depuis l’époque Unix (`1970-01-01T00:00:00Z` UTC). À
+utiliser pour l’horodatage et les journaux ; ne l’utilisez pas pour mesurer des
+intervalles car l’horloge murale peut reculer.
 
 ### `realtime_secs` {#realtimesecs}
 
 ```verum
-fn realtime_secs() -> Int64
+public fn realtime_secs() -> Int64;
 ```
 
-Secondes entières depuis l’époque Unix. Mêmes réserves que pour
+Secondes entières depuis l’époque Unix. Mêmes précautions que
 `realtime_nanos`.
 
 ### `num_cpus` {#numcpus}
 
 ```verum
-fn num_cpus() -> Int
+public fn num_cpus() -> Int;
 ```
 
-Nombre de processeurs logiques tel que le noyau le voit. À utiliser pour dimensionner les pools de threads
-ou la distribution de files de travail. Correspond à ce que l’ordonnanceur asynchrone choisit
-automatiquement lorsque `async_worker_threads = 0`.
+Nombre de processeurs logiques signalés par le système d’exploitation. Utile
+pour dimensionner des pools de travailleurs.
 
 ### `sleep_ms` / `sleep_ns` {#sleepms-sleepns}
 
 ```verum
-fn sleep_ms(ms: Int);
-fn sleep_ns(ns: Int);
+public fn sleep_ms(ms: UInt64);
+public fn sleep_ns(ns: UInt64);
 ```
 
-Bloque le fil d’exécution courant (ou la tâche, lorsqu’elle est appelée depuis une fonction `async`)
-pendant au moins la durée indiquée. La précision dépend du système d’exploitation — sous Linux
-`sleep_ns` se résout en `nanosleep` ; sous macOS en `mach_wait_until`.
+Bloque le fil d’exécution OS courant pendant au moins la durée demandée. À
+l’intérieur des fonctions `async`, préférez les temporisateurs annulables de
+`core.async.timer` (`sleep_ms(...).await` / `sleep(...).await`) afin de ne pas
+bloquer le fil de l’exécuteur.
 
-À utiliser avec parcimonie dans le code asynchrone — préférez les pauses annulables exposées par
-le moteur d’exécution asynchrone (`time.sleep(...).await`).
+---
 
 ## Chaînes formatées (`f"..."`) {#format-strings-f}
 
-Ce n’est pas une fonction, mais un mécanisme étroitement couplé à `print`. `f"..."` est un littéral
-dont les expressions interpolées `{expr}` sont vérifiées par le système de types. Voir
-[Littéraux étiquetés](/fr/docs/language/tagged-literals) pour la grammaire.
+Verum fournit des littéraux de format de première classe `f"..."` (et bruts
+multilignes `f"""..."""`) dont les interpolations `{expr}` sont directement
+analysées et vérifiées par le typeur. Voir
+[Littéraux étiquetés](/fr/docs/language/tagged-literals) pour la syntaxe
+complète des littéraux.
 
-Les spécifications de format utilisent le séparateur deux-points :
+Les spécifications de format suivent un deux-points à l’intérieur de `{...}` :
 
 ```verum
-f"{value:04}"                 // rembourrage par des zéros sur une largeur de 4
+f"{value:04}"                 // complétion par des zéros sur une largeur de 4
 f"{price:.2}"                 // 2 décimales
 f"{p:>10}"                    // alignement à droite, largeur 10
-f"{msg:^.20}"                 // centrage, troncature à 20 caractères
+f"{msg:^.20}"                 // centré, tronqué à 20
 f"{bytes:#x}"                 // hexadécimal avec préfixe 0x
-f"{value:?}"                  // format de débogage
+f"{value:?}"                  // forme debug
 ```
 
 Mini-langage des spécifications de format :
@@ -372,23 +501,33 @@ sign  = + | -
 type  = x | X | o | b | e | E | f | F | ?
 ```
 
-## Ce qui n’est *pas* une fonction intégrée {#what-is-not-a-built-in}
+---
 
-Quelques éléments ressemblent à des fonctions intégrées mais sont en réalité des constructions de la bibliothèque standard ou de la grammaire :
+## Constructions du langage sans macros {#macro-less-language-constructs}
 
-- `select { … }` — une expression, et non un appel. Voir
-  [Concurrence asynchrone](/fr/docs/language/async-concurrency).
-- `nursery { … }` — une expression dotée d’options et de gestionnaires.
-- `format` — aucune fonction de ce nom ; utilisez `f"..."`.
-- `matches!` — Verum utilise l’opérateur `is` : `value is Some(x)`.
-- `vec!` / `list!` / `hashmap!` — utilisez la syntaxe littérale
-  (`[1, 2]`, `{k: v, ...}`) ou des constructeurs (`Set.from(...)`,
-  `Map.from(...)`).
+Plusieurs constructions qui sont des macros dans d’autres langages sont des
+formes grammaticales natives ou des méta-fonctions de compilation préfixées par
+`@` en Verum :
+
+| Besoin | Syntaxe Verum | Nature |
+|---|---|---|
+| Chaîne formatée | `f"x = {x}, y = {y}"` | Littéral de chaîne formatée |
+| Prédicat de motif | `value is Some(x)` | Expression de comparaison `is` |
+| Multiplexage asynchrone | `select { a = f1.await => ..., b = f2.await => ... }` | Expression `select` |
+| Concurrence structurée | `nursery { spawn task_a(); spawn task_b(); }` | Expression `nursery` |
+| Littéraux de tableau / collection | `[1, 2, 3]`, `[0; 100]`, `{k: v}`, `Set.from(...)`, `Map.from(...)` | Littéraux et constructeurs |
+| Méta-fonctions de compilation | `@const(...)`, `@cfg(...)`, `@stringify(...)`, `@type_name(T)`, `@file`, `@line` | Méta-fonctions à préfixe `@` |
+| Propriétés de disposition à la compilation | `T.size`, `T.alignment`, `T.stride`, `T.bits`, `T.min`, `T.max` | Propriétés de type |
+
+---
 
 ## Voir aussi {#see-also}
 
-- **[Méta-fonctions](/fr/docs/reference/meta-functions)** — les équivalents au moment de la compilation
-  à préfixe `@` (`@const`, `@cfg`, `@stringify`).
-- **[Concurrence asynchrone](/fr/docs/language/async-concurrency)** — `select`,
-  `nursery`, `spawn`.
-- **[Littéraux étiquetés](/fr/docs/language/tagged-literals)** — `f"..."`.
+- **[Méta-fonctions](/fr/docs/reference/meta-functions)** — les équivalents à
+  la compilation préfixés par `@` (`@const`, `@cfg`, `@stringify`, `@type_name`).
+- **[Asynchrone et concurrence](/fr/docs/language/async-concurrency)** —
+  `select`, `nursery`, `spawn` et `core.async`.
+- **[Littéraux étiquetés](/fr/docs/language/tagged-literals)** — `f"..."` et
+  littéraux validés à la compilation (`json#"..."`, `sql#"..."`, `rx#"..."`).
+- **[Grammaire (EBNF)](/fr/docs/reference/grammar-ebnf)** — spécification
+  syntaxique complète.

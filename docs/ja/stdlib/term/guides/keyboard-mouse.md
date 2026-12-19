@@ -4,7 +4,7 @@ title: キーボードとマウス
 description: あらゆるレベルでの入力処理 — KeyCode のパターンマッチから SGR マウスまで。
 locale: "ja"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "da964720070725e7"
+canonicalSha256: "458f6e5f83d9212a"
 slug: "/ja/docs/stdlib/term/guides/keyboard-mouse"
 ---
 

@@ -4,7 +4,7 @@ title: "Асинхронні команди та підписки"
 description: "Побічні ефекти в стилі Verum — матеріалізовані, скасовні, асинхронні."
 locale: "uk"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "d58e68ea6e35c969"
+canonicalSha256: "e716fdcfc31123f9"
 slug: "/uk/docs/stdlib/term/guides/async-commands"
 ---
 

@@ -4,7 +4,7 @@ title: "键盘与鼠标"
 description: "在各个层级处理输入——从 KeyCode 模式匹配到 SGR 鼠标事件。"
 locale: "zh"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "da964720070725e7"
+canonicalSha256: "458f6e5f83d9212a"
 slug: "/zh/docs/stdlib/term/guides/keyboard-mouse"
 ---
 

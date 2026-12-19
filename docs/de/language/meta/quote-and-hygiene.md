@@ -1,35 +1,35 @@
 ---
 sidebar_position: 4
-title: Quote, Splice und Hygiene
-description: "Die Templatesprache `quote { ... }`, Splice-Formen und das mark-basierte Hygienemodell."
+title: "Quote, Splice und Hygiene"
+description: 'Die Vorlagensprache `quote { ... }`, Splice-Formen, `QuoteBuilder` und die Sets-of-Scopes-Hygiene.'
 locale: "de"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "d7a5786e9ba9bb75"
+canonicalSha256: "b8406e0d1c4a7b0b"
 slug: "/de/docs/language/meta/quote-and-hygiene"
 ---
 
 # `quote { ... }`, Splicing und Hygiene {#quote-splicing-and-hygiene}
 
-Die wichtigste Aufgabe einer Meta-Funktion ist das Erzeugen von Code.
-Verum bietet zwei Mechanismen zum Erstellen von Code zur Kompilierzeit:
-den imperativen `TokenStream`-Builder (dokumentiert auf der Seite
-[Token-Stream-API](./token-api)) und das deklarative Template
-`quote { ... }`, das die Form ist, die fast alle Makrorümpfe verwenden
-werden.
+Verum stellt zwei Möglichkeiten zur Codekonstruktion zur Kompilierzeit bereit:
+die deklarative `quote { ... }`-Vorlage (die primäre Form innerhalb von
+`meta fn`-Rümpfen) und die imperative `QuoteBuilder`- / `TokenStream`-API
+(behandelt in [Aufbau von Token-Streams](#building-token-streams) und
+[Token-Stream-API](./token-api)).
 
-Diese Seite erläutert die Quote-Form, die Splice-Operatoren und das
-**Hygienemodell**, das den klassischen Fehler „das Makro hat eine
-Variable eingeführt, die meine verschattet“ verhindert.
+Diese Seite erklärt das Quoting, jeden Splice-Operator in `grammar/verum.ebnf`
+und das **Sets-of-Scopes-Hygienemodell**, das versehentliches Name-Capturing
+verhindert.
 
-## `quote { ... }` – ein AST-wertiger Ausdruck {#quote-an-ast-valued-expression}
+## `quote { ... }` — ein Token-Stream-Ausdruck {#quote-a-token-stream-expression}
 
-`quote { tokens }` ist ein Ausdruck, dessen Wert ein `TokenStream` ist –
-eine Sequenz von Tokens, die der Compiler zur Makro-Expansionszeit
-wieder in das Programm einfügt. Die Tokens innerhalb eines Quotes werden
-**nicht gegen die umgebende Meta-Funktion typgeprüft**; sie werden genau
-einmal an der Expansionsstelle nach dem Einfügen typgeprüft.
+`quote { tokens }` wertet zu einem `TokenStream` aus, der den balancierten
+Token-Tree innerhalb der geschweiften Klammern enthält. Quotierte Tokens werden
+zur Quote-Zeit syntaktisch als balancierter Token-Tree geprüft und nach der
+Expansion an der Splice-Stelle typgeprüft:
 
 ```verum
+mount core.meta.token.TokenStream;
+
 meta fn simple() -> TokenStream {
     quote {
         print("hello");
@@ -39,51 +39,52 @@ meta fn simple() -> TokenStream {
 }
 ```
 
-Das Ergebnis von `simple()` ist ein `TokenStream`. Wenn es in das
-Programm eingefügt wird, sieht der Parser diese drei Anweisungen und
-typprüft sie gegen den Kontext der Einfügestelle.
-
 ### Multi-Token-Quotes {#multi-token-quotes}
 
-Ein Quote kann jede Form enthalten, die die Grammatik an der
-Zielposition erlaubt:
+Ein Quote kann jede grammatische Einheit erzeugen, die an seiner
+Ziel-Splice-Stelle gültig ist:
 
 - **Ausdrucks-Quote**: `quote { x + 1 }`
 - **Anweisungs-Quote**: `quote { let y = f(); }`
-- **Item-Quote**: `quote { pub fn g(x: Int) -> Int { x * 2 } }`
+- **Element-Quote**: `quote { public fn g(x: Int) -> Int { x * 2 } }`
 - **Block-Quote**: `quote { { let a = 1; a + 1 } }`
 
-Der Compiler prüft zur Splice-Zeit, ob die Einfügestelle mit der Form
-kompatibel ist; Abweichungen erzeugen **E0410 unexpected token in
-splice** mit einem Verweis zurück auf das `quote { ... }`, das sie
-erzeugt hat.
+Fehlerhafte Quote-Syntax oder nicht zusammenpassende Splice-Formen lösen
+`M400` (`InvalidQuoteSyntax`), `M401` (`UnquoteOutsideQuote`), `M407`
+(`InvalidTokenTree`) oder `M409` (`RepetitionMismatch`) aus.
 
 ## Splice-Formen {#splice-forms}
 
-Ein Quote ist nur nützlich, wenn es auf seine Umgebung verweisen kann.
-Verum bietet fünf Splice-Formen, jede mit eigener Semantik.
+Die Grammatik (`grammar/verum.ebnf` `quote_expr`) definiert fünf
+Splice-Konstrukte innerhalb von `quote { ... }`:
 
-### `${expr}` – Wert-in-AST-Splice {#expr-value-into-ast-splice}
+```ebnf
+quote_expr          = 'quote' , [ '(' , stage_level , ')' ] , '{' , token_tree , '}' ;
+quote_interpolation = splice_operator , ( identifier | '{' , expression , '}' ) ;
+splice_operator     = '$' , { '$' } ;
+quote_repetition    = splice_operator , '[' , 'for' , pattern , 'in' , expression , '{' , token_tree , '}' , ']' ;
+quote_stage_escape  = '$' , '(' , 'stage' , stage_level , ')' , '{' , expression , '}' ;
+quote_lift          = 'lift' , '(' , expression , ')' ;
+```
 
-Wertet `expr` zur Meta-Zeit aus und fügt seinen Wert in das umgebende
-Quote ein. Der eingefügte Wert muss etwas sein, das der Compiler wieder
-in Tokens umwandeln kann: ein `TokenStream`, ein Literal, ein `Ident`
-oder jeder Typ, für den eine `Quotable`-Implementierung im
-Geltungsbereich liegt.
+### `${expr}` — Ausdrucks-Splice {#expr-expression-splice}
+
+Wertet `expr` zur Kompilierzeit aus und splicet die resultierenden Tokens in das
+umgebende Quote. Akzeptiert `TokenStream`, `Token`, Literale oder Werte, die
+`ToTokens` implementieren:
 
 ```verum
 meta fn answer() -> TokenStream {
     let n: Int = 42;
-    quote { let result = ${n}; }          // fügt das Literal `42` ein
+    quote { let result = ${n}; }  // splicet das Literal 42
 }
 ```
 
-Ein vom Compiler bereitgestellter Ausdruck, Typ, ein Item oder Muster
-kann seine Tokens über `ToTokens` ausgeben. Die Eingabe behält ihre
-ursprüngliche Token-Reihenfolge und Quellpositionen. Ein transformierter
-Knoten gibt seine aktuelle Syntax aus. Verwenden Sie
-`core.meta.contexts.Type` für einen Typsyntax-Parameter. Das bloße
-`Type` bezeichnet ein Universum.
+Vom Compiler bereitgestellte AST-Handles (`MetaExpr`, `core.meta.contexts.Type`,
+`Item`, `Pattern`, `Statement`, `MetaBlock`) implementieren `ToTokens`. Der
+Aufruf von `to_tokens()` bewahrt Token-Reihenfolge und Quelltextspannen
+(Hinweis: Schreiben Sie das Typ-Syntax-Handle als `core.meta.contexts.Type`, da
+bloßes `Type` ein Universum bezeichnet):
 
 ```verum
 mount core.meta.contexts.{AstAccess, MetaExpr, ToTokens};
@@ -94,36 +95,40 @@ public meta fn expression(node: &MetaExpr) -> TokenStream using AstAccess {
 }
 ```
 
-### `$var` – Kurzform für `${var}` bei Bezeichnern {#var-shorthand-for-var-on-identifiers}
+### `$var` — Bezeichner-Kurzform {#var-identifier-shorthand}
 
-Eine bequeme Schreibweise. Diese beiden Zeilen sind äquivalent:
+Kurzform für `${var}`, wenn eine einzelne Variablenbindung gesplicet wird:
 
 ```verum
-fn both_spellings(name: Text) {
+fn both_spellings(name: TokenStream) {
     let a = quote { let $name = 0; };
     let b = quote { let ${name} = 0; };
 }
 ```
 
-Die Form `$var` setzt voraus, dass sich der Name von `var` an der
-Zielposition als Bezeichner parsen lässt. Für alles andere (Ausdrücke,
-Pfade, Typausdrücke) verwenden Sie `${...}`.
+Verwenden Sie `${expr}` immer dann, wenn Sie zusammengesetzte Ausdrücke,
+Feldzugriffe oder Methodenaufrufe splicen.
 
-### `$[ for ... ]` – Iteration {#for-iteration}
+### `$[for pattern in iter { ... }]` — Wiederholung {#for-pattern-in-iter-repetition}
 
-Erzeugt eine Sequenz von Tokens durch Iteration. Der Rumpf der
-Comprehension ist selbst eine Quote-ähnliche Form, die weitere Splices
-enthalten kann.
+Wiederholt eine quotierte Vorlage über ein beliebiges
+Kompilierzeit-Iterable:
 
 ```verum
-meta fn derive_get<T>() -> TokenStream using [TypeInfo] {
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.TypeInfo;
+
+meta fn derive_getters<T>() -> TokenStream using [TypeInfo] {
     let fields = TypeInfo.fields_of<T>();
-    let type_name = TypeInfo.name_of<T>();
+    let type_tok = Token.ident(TypeInfo.name_of<T>());
     quote {
-        implement ${type_name} {
+        implement $type_tok {
             $[for f in fields.iter() {
-                pub fn ${Ident.from(&f"get_{f.name}")}(&self) -> ${f.ty} {
-                    self.${f.name}.clone()
+                let getter = Token.ident(f"get_{f.name}");
+                let field_tok = Token.ident(f.name.clone());
+                let ty_tok = Token.ident(f.type_name.clone());
+                public fn $getter(&self) -> $ty_tok {
+                    self.$field_tok.clone()
                 }
             }]
         }
@@ -131,92 +136,108 @@ meta fn derive_get<T>() -> TokenStream using [TypeInfo] {
 }
 ```
 
-Sie können Trennzeichen mit `$[ for ..., sep = "," ]` ausgeben, wenn
-Sie eine kommagetrennte Liste benötigen (etwa bei Argumentlisten).
+Wenn Sie explizite Trennzeichen zwischen wiederholten Streams benötigen (etwa
+Kommas in einer Argumentliste), erstellen Sie eine `List<TokenStream>` und
+kombinieren Sie sie mit `core.meta.quote.join_with(streams, sep)`.
 
 ### Bedingte Ausgabe {#conditional-emission}
 
-Ein Quote-Rumpf hat keine eigene `$[if ...]`-Form. Um Tokens bedingt
-auszugeben, konstruieren Sie das Quote zur Meta-Zeit:
+`quote` führt keine separate `$[if ...]`-Syntax ein. Berechnen Sie bedingte
+Fragmente mit gewöhnlichen Verum-`if`-Ausdrücken und splicen Sie den
+resultierenden `TokenStream`:
 
 ```verum
-let emit_trace = debug_mode;
-let trace = if emit_trace {
-    quote { CompileDiag.emit_note(&"generated fn foo", Span.current()); }
-} else {
-    TokenStream.empty()
-};
-quote {
-    fn foo() {
-        let x = 1;
-        ${trace}
-        x
+mount core.meta.token.TokenStream;
+mount core.meta.contexts.{CompileDiag, Hygiene};
+
+meta fn build_fn(debug_mode: Bool) -> TokenStream
+    using [CompileDiag, Hygiene]
+{
+    let trace = if debug_mode {
+        quote { print("entering foo"); }
+    } else {
+        TokenStream.empty()
+    };
+    quote {
+        fn foo() -> Int {
+            let x = 1;
+            $trace
+            x
+        }
     }
 }
 ```
 
-Die Bedingung lebt in Verum, nicht in der Splice-Grammatik, wodurch die
-Oberflächenformen klein und komponierbar bleiben.
+### `$$var`, `$(stage N){ expr }` und `lift(expr)` — mehrstufige Splices {#var-stage-n-expr-and-lift-expr-multi-stage-splices}
 
-### `$$var` – rohes Splice (mehrstufiger Escape) {#var-raw-splice-multi-stage-escape}
+`quote(M) { ... }` zielt auf eine explizite niedrigere Stufe `M` (stets strikt
+kleiner als die umgebende Stufe — zum Beispiel `quote(1) { ... }` innerhalb von
+`meta(2) fn` und `quote(2) { ... }` innerhalb von `meta(3) fn`). Innerhalb
+verschachtelter Quotes gilt:
 
-In einem mehrstufigen Quote (`quote(2) { ... }`, `quote(3) { ... }`)
-müssen Referenzen aus einer äußeren Stufe mit `$$` geschrieben werden, um
-eine Stufengrenze zu überschreiten, mit `$$$` für zwei usw. Dies ist der
-einzige Ort, an dem das doppelte Dollarzeichen erscheint. Siehe die
-Seite [Staging](./staging) dazu, wann dies erforderlich ist.
+- `$var` splicet in das unmittelbar umgebende Quote (Stufe `N - 1`).
+- `$$var` überschreitet eine äußere Quote-Grenze (Stufe `N - 2`); `$$$var`
+  überschreitet zwei und so weiter.
+- `$(stage N){ expr }` wertet `expr` explizit auf Stufe `N` aus.
+- `lift(expr)` hebt einen Kompilierzeitwert auf der aktuellen Stufe in Tokens.
 
-## Token-Streams konstruieren {#building-token-streams}
+Siehe [Mehrstufiges Quoting](./staging) für vollständige Beispiele und
+Stufenarithmetik.
+
+## Aufbau von Token-Streams {#building-token-streams}
 
 `core.meta.quote.QuoteBuilder` konstruiert Token-Streams programmatisch.
-Verwenden Sie `ident` für Namen und `keyword` für eine
-Quelltext-Schreibweise, die durch `core.meta.token.Keyword`
-repräsentiert wird. Schreibweisen unterscheiden Groß- und
-Kleinschreibung. Beispielsweise erzeugen `"fn"`, `"Some"` und `"mount"`
-drei verschiedene Keyword-Tokens. `Keyword.from_name(&name)` gibt für
-eine nicht erkannte Schreibweise `Maybe.None` zurück. Die direkte
-Übergabe an `QuoteBuilder.keyword` löst ein Panic aus.
+Verwenden Sie `ident` für Namen und `keyword` für eine Quellschreibweise, die
+durch `core.meta.token.Keyword` repräsentiert wird. Schreibweisen sind
+groß-/kleinschreibungssensitiv: `"fn"`, `"Some"` und `"mount"` erzeugen
+unterschiedliche Schlüsselwort-Tokens. `Keyword.from_name(&name)` gibt für eine
+unbekannte Schreibweise `Maybe.None` zurück; die direkte Übergabe einer
+unbekannten Schreibweise an `QuoteBuilder.keyword` löst eine Panic aus.
 
-`new_spanned(span)` und `with_span(span)` setzen den Span für neu
+`new_spanned(span)` und `with_span(span)` setzen den `MetaSpan` für neu
 ausgegebene Blätter und Gruppenbegrenzer. `splice(stream)` bewahrt die
-übergebenen Bäume und ihre ursprünglichen Spans. `operator("->")` gibt
-zwei Interpunktions-Tokens mit `Joint`-Abstand beim ersten und `Alone`
-beim zweiten aus.
+übergebenen Trees und ihre ursprünglichen Spannen. `operator("->")` gibt zwei
+Satzzeichen-Tokens mit `Spacing.Joint` beim ersten und `Spacing.Alone` beim
+zweiten aus.
 
 ```verum
+mount core.meta.quote.QuoteBuilder;
+mount core.meta.token.TokenStream;
+
 fn declaration() -> TokenStream {
-    let body = QuoteBuilder.new().let_binding("copy", TokenStream.ident("input")).build();
-    QuoteBuilder.new().function("read", TokenStream.ident("input"), TokenStream.ident("Int"), body).build()
+    let body = QuoteBuilder.new()
+        .let_binding("copy", TokenStream.ident("input"))
+        .build();
+    QuoteBuilder.new()
+        .function("read", TokenStream.ident("input"), TokenStream.ident("Int"), body)
+        .build()
 }
 ```
 
 `core.meta.quote.join_with(streams, separator)` fügt eine Kopie des
-Trennzeichens zwischen benachbarte Streams ein und bewahrt deren
-Gruppengrenzen. Bei leerer Eingabe gibt es einen leeren Stream zurück.
-Ein Singleton behält seine ursprünglichen Tokens.
+Trennzeichens zwischen benachbarte Streams ein und bewahrt dabei
+Gruppengrenzen. Bei einer leeren Liste wird `TokenStream.empty()` zurückgegeben;
+ein Singleton behält seine ursprünglichen Tokens.
 
-Zur Kompilierzeit konvertiert `QuoteBuilder.interpolate` ein
-`T: ToTokens` über `to_tokens` und fügt den resultierenden Stream ein.
-`QuoteBuilder.join` nimmt eine `List<T>` mit demselben Bound entgegen
-und gibt den Trennzeichen-Text als Interpunktion zwischen den Elementen
-aus. Beide Methoden erfordern den Kontext `AstAccess`.
+Zur Kompilierzeit konvertiert `QuoteBuilder.interpolate` ein `T: ToTokens` über
+`to_tokens()` und splicet den resultierenden Stream. `QuoteBuilder.join` nimmt
+eine `List<T>` mit derselben Einschränkung entgegen und gibt Trennzeichen-Satzzeichen
+zwischen Elementen aus. Beide Methoden erfordern den Kontext `AstAccess`.
 
 ## Das Hygienemodell {#the-hygiene-model}
 
-Das Problem, das Makros lösen – „ersetze dieses Quelltextmuster durch
-jene Expansion“ –, bringt ein wohlbekanntes Risiko mit sich: Die
-Expansion kann Namen einführen, die versehentlich mit Namen kollidieren,
-die der Aufrufer erwartet hat. Verums Hygienemodell schließt dies aus,
-indem es für jeden Bezeichner einen **Expansionskontext** (eine Menge
-von *Marks*) mitführt.
+Verum implementiert **Sets-of-Scopes-Hygiene**
+(`crates/verum_compiler/src/hygiene/`): Jeder Bezeichner trägt eine Menge
+opaker Gültigkeitsbereichs-Markierungen (`ScopeSet` / `SyntaxContext`). Die
+Auflösung wählt jene Bindung aus, deren Scope-Menge eine Teilmenge der
+Scope-Menge der Referenz ist, und bevorzugt dabei die spezifischste
+Übereinstimmung.
 
-### Marks {#marks}
+### Markierungen verhindern versehentliches Capturing {#marks-prevent-accidental-capture}
 
-Ein Mark ist ein opakes Token, das der Compiler jedes Mal erzeugt, wenn
-ein Quote-Block betreten wird. Jeder innerhalb eines Quotes eingeführte
-Bezeichner wird mit dem aktuellen Mark gestempelt. Zwei Bezeichner gelten
-nur dann als dieselbe Bindung, wenn sie über eine kompatible Menge von
-Marks verfügen.
+Jede Quote-Expansion prägt eine frische Markierung. Bindungen, die innerhalb
+eines Quote eingeführt werden, tragen diese Markierung und können nicht mit
+Bindungen im Aufrufercode kollidieren:
 
 ```verum
 meta fn opaque_bind() -> TokenStream {
@@ -228,177 +249,128 @@ meta fn opaque_bind() -> TokenStream {
 
 fn caller() {
     let y = 100;
-    let result = @opaque_bind();    // das `y` der Expansion ist nicht das `y` des Aufrufers
-    // result ist 200; das `y` des Aufrufers ist weiterhin 100
+    // Das `y` des Makros und das `y` des Aufrufers tragen unterschiedliche Scope-Mengen;
+    // das `y` des Aufrufers bleibt 100.
 }
 ```
 
-Das `y` der Expansion und das `y` des Aufrufers haben unterschiedliche
-Mark-Mengen, sodass der Compiler sie als verschiedene Bindungen
-behandelt, obwohl sie denselben Namen tragen.
+### Gesplicete Bezeichner behalten Aufrufer-Markierungen {#spliced-identifiers-keep-caller-marks}
 
-### Eingefügte Bezeichner behalten Aufrufer-Marks {#spliced-identifiers-keep-caller-marks}
-
-Wenn Sie einen Bezeichner über `${expr}` in ein Quote einfügen, trägt
-der Bezeichner die Marks des Ortes, *an dem er erzeugt wurde*, und nicht
-des Ortes, *an dem er eingefügt wird*:
+Wenn ein Aufrufer einen Bezeichner an ein Makro übergibt und das Makro ihn über
+`$name` oder `${name}` splicet, behält der Bezeichner die Scope-Menge seines
+Ursprungs, sodass er weiterhin zur Bindung des Aufrufers aufgelöst wird:
 
 ```verum
-meta fn assign_to(name: Ident, val: Int) -> TokenStream {
+meta fn assign_to(name: TokenStream, val: Int) -> TokenStream {
     quote {
-        let $name = ${val};   // $name trägt die Marks des Aufrufers
+        $name = ${lift(val)};
     }
-}
-
-fn caller() {
-    let counter = 0;
-    @assign_to(counter, 99);
-    // caller.counter ist nun 99 – das eingefügte `counter`
-    // löst wie erwartet zur Bindung des Aufrufers auf.
 }
 ```
 
-Genau diese Eigenschaft macht Makros kompositionell: Ein Makroautor
-kann einen Bezeichner vom Aufrufer entgegennehmen, ihn in ein Quote
-einweben, und der Bezeichner verweist an der Einfügestelle weiterhin auf
-die Bindung des Aufrufers.
+### Hygieneverletzungen {#hygiene-violations}
 
-### Explizite Erfassung – die Ausweichmöglichkeiten {#explicit-capture-the-escape-hatches}
-
-Der opake Standard fängt die gesamte Klasse von Fehlern durch
-versehentliches Erfassen (Accidental Capture) ab. Wenn Sie *wollen*, dass
-ein Makro eine Bindung des Aufrufers sieht – der Fall für ein wirklich
-inline-artiges Makro –, übergeben Sie den Bezeichner als Parameter und
-fügen ihn mit `${name}` oder `$name` ein. Der Splice behält die Marks
-des Aufrufers bei, sodass der Bezeichner zur Bindung des Aufrufers
-auflöst, obwohl der Quote-Rumpf ihn nie deklariert hat.
-
-Wenn ein Bezeichner innerhalb eines Quotes dort weder eingeführt noch
-hinein-gespliced wurde, meldet der Compiler eine **Hygiene-Verletzung**
-(klassifiziert als `MacroError`) mit beiden Spans:
-
-- Primärer Span: der beanstandete Bezeichner innerhalb des Quotes.
-- Sekundärer Span: die nächstgelegene Bindung im Geltungsbereich des
-  Aufrufers, zu der der Bezeichner andernfalls aufgelöst hätte.
-
-Die Hilfezeile der Diagnose schlägt stets die sichere Lösung vor – den
-Bezeichner als Parameter entgegenzunehmen oder `Hygiene.gensym` für eine
-frische Bindung zu verwenden.
+Nach der Splice-Ersetzung prüft der Compiler die expandierten Tokens erneut auf
+Hygieneverletzungen (`M402` `HygieneViolation`, `M404` `ScopeResolutionFailed`,
+`M408` `CaptureNotDeclared`). Wenn ein Makro auf eine Bindung eines Aufrufers
+verweisen muss, nehmen Sie diese explizit als Parameter entgegen und splicen
+Sie sie, statt sie implizit innerhalb von `quote` zu benennen.
 
 ### `Hygiene.gensym` {#hygiene-gensym}
 
-Wenn Sie einen frischen Bezeichner benötigen – einen Schleifenzähler,
-eine temporäre Variable für einen Borrow –, verwenden Sie
-`Hygiene.gensym`:
+Wenn ein Quote temporäre Variablen oder Labels einführt, die über Aufrufe hinweg
+eindeutig bleiben müssen, fordern Sie frische Namen vom `Hygiene`-Kontext an:
 
 ```verum
-meta fn with_lock(body: BlockAst) -> TokenStream using [Hygiene] {
-    let g = Hygiene.gensym("_lock_guard");
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.Hygiene;
+
+meta fn with_lock(body: TokenStream) -> TokenStream using [Hygiene] {
+    let g = Token.ident(Hygiene.gensym("lock_guard"));
+    let res = Token.ident(Hygiene.gensym("result"));
     quote {
-        let $g = self.lock.acquire();
-        let _result = ${body};
-        drop($g);
-        _result
+        {
+            let $g = self.lock.acquire();
+            let $res = $body;
+            drop($g);
+            $res
+        }
     }
 }
 ```
 
-`gensym("foo")` erzeugt einen Bezeichner, der als `foo_{N}` für ein
-frisches `N` dargestellt wird und einen brandneuen Mark trägt. Es ist
-garantiert, dass er weder mit etwas kollidiert, das der Aufrufer
-geschrieben hat, noch mit einem anderen `gensym` in demselben oder einem
-anderen Makro.
+`Hygiene.gensym(base)` gibt einen eindeutigen `Text`-Namen zurück, der
+garantiert weder mit Benutzercode noch mit anderen Expansionen kollidiert. Für
+mehrstufigen Code bindet `Hygiene.stage_unique_ident(base)` Stufeninformationen
+ein, sodass Namen über Stufengrenzen hinweg eindeutig bleiben.
 
-### `Hygiene.call_site()` und `def_site()` {#hygiene-callsite-and-defsite}
+### `Hygiene.call_site()`, `def_site()` und `mixed_site()` {#hygiene-callsite-defsite-and-mixedsite}
 
-Zwei Spans werden in Diagnosen häufig benötigt:
+Alle drei geben einen `MetaSpan` zurück:
 
-- `Hygiene.call_site()` – der Span, an dem das Makro aufgerufen wurde.
-- `Hygiene.def_site()` – der Span, an dem das Makro definiert wurde.
+- **`Hygiene.call_site()`** — Quelltextposition und Hygienekontext, an dem das
+  Makro aufgerufen wurde. Für aufruferseitige Diagnosen verwenden.
+- **`Hygiene.def_site()`** — Position und Hygienekontext, an dem das Makro
+  definiert wurde. Für makrointerne Hilfsfunktionen und interne Fehler
+  verwenden.
+- **`Hygiene.mixed_site()`** — Aufrufstellen-Position mit
+  Auflösungssemantik der Definitionsstelle.
 
-Verwenden Sie `call_site()` für Fehler, die in der Verantwortung des
-Aufrufers liegen („Ihr Typ hat kein Feld `name`“), und `def_site()` für
-Fehler, die in der Verantwortung des Makros liegen („intern: fehlerhafter
-AST an my_helper übergeben“).
+## Quote-Debugging und Expansionstraces {#quote-debugging-and-expansion-traces}
 
-## Quote-Debugging {#quote-debugging}
+Geben Sie innerhalb einer `meta fn` Diagnose-Breadcrumbs mit
+`CompileDiag.emit_note(...)` aus, um generierte Tokens und Spannen während der
+Kompilierung zu inspizieren. (Ein CLI-Flag `--show-expansions` ist in
+`verum build` oder `verum check` derzeit nicht implementiert.)
 
-Die Übergabe von `--show-expansions` an `verum build` (oder
-`verum check`) gibt den Quelltext nach der Expansion jedes Makros im
-Build aus und bewahrt dabei Spans sowie Hygiene-Marks, sodass Sie genau
-sehen, welcher Bezeichner welchen Kontext trägt. Der LSP zeigt dieselbe
-Expansionsausgabe inline an, wenn Sie mit dem Mauszeiger über einen
-Makro-Aufruf fahren.
+### Programmatischer Expansionstrace {#programmatic-expansion-trace}
 
-Wenn eine Hygiene-Frage subtil ist, geben Sie über
-`CompileDiag.emit_note(...)` aus dem Makro selbst heraus eine
-strukturierte Diagnose aus – der Hinweis nimmt an der
-Standard-Diagnosepipeline teil und sein Quell-Span trägt den vom
-Compiler zugewiesenen Hygienekontext.
+Compiler-Werkzeuge und Tests, die `QuoteExpander` direkt ansteuern, können
+`ExpansionConfig.debug_bindings = true` aktivieren (Standardwert `false`, null
+Allokation wenn deaktiviert), um einen geordneten Trace von sechs
+Hygiene-Kontrollpunkten aufzuzeichnen:
 
-### Programmatischer Expansions-Trace {#programmatic-expansion-trace}
+| Ereignisart | Aufgezeichnet, wenn |
+|-------------|---------------------|
+| `EnterQuote` | `enter_quote` die Quote-Verschachtelungstiefe erhöht |
+| `ExitQuote` | `exit_quote` die Quote-Verschachtelungstiefe verringert |
+| `Binding(BindingKind)` | `process_binding` eine `Variable`, `Parameter`, `Function`, `Type`, `Macro`, `Pattern` oder ein `Label` registriert |
+| `Reference` | `process_reference` eine Bezeichnerverwendung verarbeitet |
+| `Splice` | Ein `$name`-Splice zu einem Bindungs-Lookup aufgelöst wird |
+| `Lift` | Ein `lift(expr)`-Ausdruck verarbeitet wird |
 
-Für Tooling, das den Expander direkt steuert (LSP-seitige
-Makro-Inspektoren, benutzerdefinierte Expansions-Harnesses,
-Integrationstests), zeichnet der Expander einen geordneten Trace jedes
-Bindungsereignisses auf, wenn dies über
-`ExpansionConfig.debug_bindings = true` aktiviert wird. Der Standardwert
-ist `false`, sodass der Hot Path der Produktions-Codegenerierung ohne
-Allokationen bleibt.
+Jedes `DebugBindingEvent` trägt `kind`, `name`, `span` und `depth`, zugänglich
+über `debug_bindings_log()` (Ausleihe) und `take_debug_bindings_log()`
+(Entnahme).
 
-Sechs Kontrollpunkte werden chronologisch aufgezeichnet:
-
-| Ereignisart | Wann |
-|-------------|------|
-| `EnterQuote` | `enter_quote` hat die Verschachtelungstiefe erhöht. |
-| `ExitQuote` | `exit_quote` hat die Verschachtelungstiefe verringert. |
-| `Binding(BindingKind)` | Eine Bindung wurde über `process_binding` registriert. Die Variante trägt `Variable` / `Parameter` / `Function` / `Type` / `Macro` / `Pattern` / `Label`, sodass Konsumenten ein `let` von einem Parameter oder einer Funktion/einem Typ/Makro/Muster/Label unterscheiden können. |
-| `Reference` | Eine Bezeichner-Referenz wurde über `process_reference` verarbeitet. |
-| `Splice` | Ein Splice (`$name`) wurde zu einer Bindungssuche aufgelöst. |
-| `Lift` | Ein `lift(expr)` wurde verarbeitet (unabhängig davon, ob ein Evaluator konfiguriert war). |
-
-Jedes Ereignis trägt `kind`, `name` (leer beim Betreten/Verlassen eines
-Quotes), `span` und `depth` (nach der Aktualisierung für `EnterQuote`,
-vor der Aktualisierung für `ExitQuote`). Zwei Zugriffs-Methoden legen
-den Trace offen:
-
-- `debug_bindings_log() -> &List<DebugBindingEvent>` – leiht den
-  aufgezeichneten Trace aus, ohne ihn zu verbrauchen.
-- `take_debug_bindings_log() -> List<DebugBindingEvent>` – leert den
-  Puffer (Zero-Clone), geeignet für Streaming-Konsumenten, die
-  Ereignisse zwischen Pässen auslesen möchten.
-
-Konkret erstellt ein Tooling-Konsument eine `ExpansionConfig` mit
-`debug_bindings = true`, übergibt sie an einen frischen `QuoteExpander`,
-durchläuft seinen eigenen AST über den Lebenszyklus
-`enter_quote` / `process_binding` / `process_reference` / `exit_quote`
-des Expanders und liest den resultierenden Trace über
-`debug_bindings_log()` zurück. Jedes aufgezeichnete Ereignis trägt die
-Bindungsart, den gebundenen Namen, seinen Quell-Span und die
-Quote-Tiefe, in der es beobachtet wurde.
-
-Wenn `debug_bindings = false` ist, bricht die Aufzeichnung vor jeder
-Allokation ab – Produktionsaufrufer zahlen keinen Overhead.
-
-## Durchgearbeitetes Beispiel – ein Getter/Setter-Derive mit Hygiene {#worked-example-a-getter-setter-derive-with-hygiene}
+## Ausgearbeitetes Beispiel — hygienischer Getter/Setter-Generator {#worked-example-hygienic-getter-setter-generator}
 
 ```verum
-@proc_macro_derive(Accessors)
-pub meta fn derive_accessors<T>() -> TokenStream
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.{TypeInfo, AstAccess, Hygiene};
+
+@derive_macro("Accessors")
+public meta fn derive_accessors<T>() -> TokenStream
     using [TypeInfo, AstAccess, Hygiene]
 {
-    let name = TypeInfo.name_of<T>();
+    let type_tok = Token.ident(TypeInfo.name_of<T>());
     let fields = TypeInfo.fields_of<T>();
 
     quote {
-        implement ${name} {
+        implement $type_tok {
             $[for f in fields.iter() {
-                pub fn ${Ident.from(&f"get_{f.name}")}(&self) -> &${f.ty} {
-                    &self.${f.name}
+                let getter = Token.ident(f"get_{f.name}");
+                let setter = Token.ident(f"set_{f.name}");
+                let field_tok = Token.ident(f.name.clone());
+                let ty_tok = Token.ident(f.type_name.clone());
+                let param = Token.ident(Hygiene.gensym("value"));
+
+                public fn $getter(&self) -> &$ty_tok {
+                    &self.$field_tok
                 }
 
-                pub fn ${Ident.from(&f"set_{f.name}")}(&mut self, value: ${f.ty}) {
-                    self.${f.name} = value;
+                public fn $setter(&mut self, $param: $ty_tok) {
+                    self.$field_tok = $param;
                 }
             }]
         }
@@ -406,20 +378,12 @@ pub meta fn derive_accessors<T>() -> TokenStream
 }
 ```
 
-Jeder generierte Bezeichner (`get_*`, `set_*`, der Parameter `value`, die
-`self`-Referenz) trägt den Hygienekontext des Makros. Ein Aufrufer, der
-ein Feld namens `self` oder `value` definiert, bleibt unbeeinflusst; die
-Getter und Setter sehen *ihre eigenen* Bindungen, nicht die des
-Aufrufers.
-
 ## Siehe auch {#see-also}
 
-- **[Kompilierungsmodell](./compilation-model)** – wann die
-  Quote-Expansion läuft.
-- **[Makroarten](./macro-kinds)** – wie Quotes in jeder Makroform
-  verwendet werden.
-- **[Staging](./staging)** – mehrstufige Quotes, `$$`-Escapes.
-- **[Token-Stream-API](./token-api)** – die imperative Seite der
-  Codekonstruktion.
-- **[Diagnosen](./error-codes)** – die Struktur von Hygiene-Fehlern und
-  wie man sie liest.
+- **[Kompilierungsmodell](./compilation-model)** — wann die Quote-Expansion
+  läuft.
+- **[Makroarten](./macro-kinds)** — wie Quotes zu jeder Makroart passen.
+- **[Staging](./staging)** — mehrstufige Quotes, `lift` und `$$`-Escapes.
+- **[Token-Stream-API](./token-api)** — `TokenStream`, `Token`, `MetaSpan`
+  und `CompileDiag`.
+- **[Diagnosen](./error-codes)** — Quote- und Hygienecodes `M400`–`M409`.

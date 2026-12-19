@@ -4,7 +4,7 @@ title: Стилизация и темы
 description: Цвета, модификаторы, темы и перцептивное понижение палитры для 16-цветных терминалов.
 locale: "ru"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "9e756226d5f36205"
+canonicalSha256: "511d3e7c024fa669"
 slug: "/ru/docs/stdlib/term/guides/styling-theming"
 ---
 

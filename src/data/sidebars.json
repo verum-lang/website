@@ -14,11 +14,15 @@
         },
         {
           "type": "doc",
-          "id": "getting-started/hello-world"
+          "id": "getting-started/first-hour"
         },
         {
           "type": "doc",
-          "id": "getting-started/first-hour"
+          "id": "getting-started/mental-model"
+        },
+        {
+          "type": "doc",
+          "id": "getting-started/hello-world"
         },
         {
           "type": "doc",
@@ -980,217 +984,114 @@
     },
     {
       "type": "category",
-      "label": "Core",
+      "label": "Core & Primitives",
+      "href": "/docs/category/stdlib-core",
       "items": [
         {
           "type": "doc",
-          "id": "stdlib/base"
+          "id": "stdlib/base",
+          "label": "base"
         },
         {
           "type": "doc",
-          "id": "stdlib/collections"
+          "id": "stdlib/collections",
+          "label": "collections"
         },
         {
           "type": "doc",
-          "id": "stdlib/text"
+          "id": "stdlib/text",
+          "label": "text"
         },
         {
           "type": "doc",
           "id": "stdlib/decimal",
-          "label": "core.text.numeric.decimal"
+          "label": "text.numeric.decimal"
         },
         {
           "type": "doc",
-          "id": "stdlib/mem"
+          "id": "stdlib/mem",
+          "label": "mem"
         },
         {
           "type": "doc",
-          "id": "stdlib/intrinsics"
+          "id": "stdlib/intrinsics",
+          "label": "intrinsics"
         }
-      ],
-      "href": "/docs/category/stdlib-core"
+      ]
     },
     {
       "type": "category",
-      "label": "I/O & System",
+      "label": "System, I/O & Signals",
+      "href": "/docs/category/stdlib-io",
       "items": [
         {
           "type": "doc",
-          "id": "stdlib/io"
+          "id": "stdlib/sys",
+          "label": "sys"
         },
         {
           "type": "doc",
-          "id": "stdlib/time"
+          "id": "stdlib/io",
+          "label": "io"
         },
         {
           "type": "doc",
-          "id": "stdlib/sys"
+          "id": "stdlib/time",
+          "label": "time"
         },
         {
-          "type": "category",
-          "label": "TUI framework (term)",
-          "items": [
-            {
-              "type": "category",
-              "label": "Concepts",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "stdlib/term/concepts/architecture"
-                },
-                {
-                  "type": "doc",
-                  "id": "stdlib/term/concepts/elm-pattern"
-                },
-                {
-                  "type": "doc",
-                  "id": "stdlib/term/concepts/event-loop"
-                },
-                {
-                  "type": "doc",
-                  "id": "stdlib/term/concepts/rendering"
-                },
-                {
-                  "type": "doc",
-                  "id": "stdlib/term/concepts/layout-system"
-                }
-              ],
-              "href": "/docs/category/term-concepts"
-            },
-            {
-              "type": "doc",
-              "id": "stdlib/term/widgets/overview"
-            },
-            {
-              "type": "category",
-              "label": "Guides",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "stdlib/term/guides/async-commands"
-                },
-                {
-                  "type": "doc",
-                  "id": "stdlib/term/guides/styling-theming"
-                },
-                {
-                  "type": "doc",
-                  "id": "stdlib/term/guides/layout-guide"
-                },
-                {
-                  "type": "doc",
-                  "id": "stdlib/term/guides/keyboard-mouse"
-                },
-                {
-                  "type": "doc",
-                  "id": "stdlib/term/guides/testing-tui"
-                }
-              ],
-              "href": "/docs/category/term-guides"
-            },
-            {
-              "type": "category",
-              "label": "Examples",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "stdlib/term/examples/counter"
-                },
-                {
-                  "type": "doc",
-                  "id": "stdlib/term/examples/todo-app"
-                },
-                {
-                  "type": "doc",
-                  "id": "stdlib/term/examples/dashboard"
-                }
-              ],
-              "href": "/docs/category/term-examples"
-            },
-            {
-              "type": "category",
-              "label": "API reference",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "stdlib/term/reference/api-widgets"
-                },
-                {
-                  "type": "doc",
-                  "id": "stdlib/term/reference/api-app"
-                },
-                {
-                  "type": "doc",
-                  "id": "stdlib/term/reference/api-layout"
-                },
-                {
-                  "type": "doc",
-                  "id": "stdlib/term/reference/api-style"
-                },
-                {
-                  "type": "doc",
-                  "id": "stdlib/term/reference/api-event"
-                },
-                {
-                  "type": "doc",
-                  "id": "stdlib/term/reference/api-raw"
-                }
-              ],
-              "href": "/docs/category/term-reference"
-            },
-            {
-              "type": "doc",
-              "id": "stdlib/term/comparisons"
-            },
-            {
-              "type": "doc",
-              "id": "stdlib/term"
-            }
-          ],
-          "href": "/docs/stdlib/term/overview"
+          "type": "doc",
+          "id": "stdlib/signal",
+          "label": "signal"
         }
-      ],
-      "href": "/docs/category/stdlib-io"
+      ]
     },
     {
       "type": "category",
-      "label": "Concurrency",
+      "label": "Concurrency, Runtime & Context",
+      "href": "/docs/category/stdlib-concurrency",
       "items": [
         {
           "type": "doc",
-          "id": "stdlib/async"
+          "id": "stdlib/sync",
+          "label": "sync"
         },
         {
           "type": "doc",
-          "id": "stdlib/sync"
+          "id": "stdlib/async",
+          "label": "async"
         },
         {
           "type": "doc",
-          "id": "stdlib/runtime"
+          "id": "stdlib/runtime",
+          "label": "runtime"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/context",
+          "label": "context"
         }
-      ],
-      "href": "/docs/category/stdlib-concurrency"
+      ]
     },
     {
       "type": "category",
-      "label": "Network",
+      "label": "Network & Service Mesh",
+      "href": "/docs/category/stdlib-network",
       "items": [
         {
           "type": "doc",
-          "id": "stdlib/net"
+          "id": "stdlib/net",
+          "label": "net"
         },
         {
           "type": "doc",
           "id": "stdlib/http2",
-          "label": "core.net.http2"
-        },
-        {
-          "type": "doc",
-          "id": "stdlib/quic-http3"
+          "label": "net.http2"
         },
         {
           "type": "category",
           "label": "TLS 1.3",
+          "href": "/docs/stdlib/net/tls",
           "items": [
             {
               "type": "doc",
@@ -1208,12 +1109,12 @@
               "type": "doc",
               "id": "stdlib/net/tls/record-layer"
             }
-          ],
-          "href": "/docs/stdlib/net/tls"
+          ]
         },
         {
           "type": "category",
           "label": "QUIC",
+          "href": "/docs/stdlib/net/quic",
           "items": [
             {
               "type": "doc",
@@ -1235,12 +1136,12 @@
               "type": "doc",
               "id": "stdlib/net/quic/recovery"
             }
-          ],
-          "href": "/docs/stdlib/net/quic"
+          ]
         },
         {
           "type": "category",
           "label": "HTTP/3",
+          "href": "/docs/stdlib/net/http3",
           "items": [
             {
               "type": "doc",
@@ -1258,12 +1159,12 @@
               "type": "doc",
               "id": "stdlib/net/http3/server-push"
             }
-          ],
-          "href": "/docs/stdlib/net/http3"
+          ]
         },
         {
           "type": "category",
           "label": "Weft (server framework)",
+          "href": "/docs/stdlib/net/weft/overview",
           "items": [
             {
               "type": "doc",
@@ -1309,109 +1210,143 @@
               "type": "doc",
               "id": "stdlib/net/weft/dst"
             }
-          ],
-          "href": "/docs/stdlib/net/weft/overview"
+          ]
         },
         {
           "type": "doc",
           "id": "stdlib/proxy",
-          "label": "core.net.proxy"
+          "label": "net.proxy"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/mesh",
+          "label": "mesh"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Formats, Compression & Config",
+      "href": "/docs/category/stdlib-formats",
+      "items": [
+        {
+          "type": "doc",
+          "id": "stdlib/encoding",
+          "label": "encoding"
         },
         {
           "type": "doc",
           "id": "stdlib/protobuf",
-          "label": "core.protobuf"
+          "label": "protobuf"
         },
         {
           "type": "doc",
-          "id": "stdlib/compress"
+          "id": "stdlib/compress",
+          "label": "compress"
         },
         {
           "type": "doc",
-          "id": "stdlib/encoding"
+          "id": "stdlib/archive",
+          "label": "archive"
         },
         {
           "type": "doc",
-          "id": "stdlib/signal"
-        },
-        {
-          "type": "doc",
-          "id": "stdlib/mesh"
+          "id": "stdlib/configuration",
+          "label": "configuration"
         }
-      ],
-      "href": "/docs/category/stdlib-network"
+      ]
     },
     {
       "type": "category",
-      "label": "Compute",
+      "label": "Databases, Caching & Storage",
+      "href": "/docs/category/stdlib-data",
       "items": [
         {
           "type": "doc",
-          "id": "stdlib/math"
+          "id": "stdlib/database",
+          "label": "database (Spindle)"
         },
+        {
+          "type": "doc",
+          "id": "stdlib/database-sqlite-architecture",
+          "label": "database.sqlite (loom)"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/database-postgres",
+          "label": "database.postgres"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/database-mysql",
+          "label": "database.mysql"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/redis",
+          "label": "redis"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/cache",
+          "label": "cache"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/storage",
+          "label": "storage"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/search",
+          "label": "search"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/money",
+          "label": "money"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Security, Crypto & Identity",
+      "href": "/docs/category/stdlib-security",
+      "items": [
         {
           "type": "doc",
           "id": "stdlib/hash",
-          "label": "core.security.hash"
+          "label": "hash"
         },
         {
           "type": "doc",
-          "id": "stdlib/mac"
+          "id": "stdlib/mac",
+          "label": "mac"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/random",
+          "label": "random"
         },
         {
           "type": "doc",
           "id": "stdlib/subtle",
-          "label": "core.security.subtle"
+          "label": "subtle"
         },
         {
           "type": "doc",
-          "id": "stdlib/random"
+          "id": "stdlib/id",
+          "label": "id"
         },
         {
           "type": "doc",
-          "id": "stdlib/id"
-        },
-        {
-          "type": "doc",
-          "id": "stdlib/simd"
-        }
-      ],
-      "href": "/docs/category/stdlib-compute"
-    },
-    {
-      "type": "category",
-      "label": "Meta & Proof",
-      "items": [
-        {
-          "type": "doc",
-          "id": "stdlib/meta"
-        },
-        {
-          "type": "doc",
-          "id": "stdlib/proof"
-        },
-        {
-          "type": "doc",
-          "id": "stdlib/theory-interop"
-        }
-      ],
-      "href": "/docs/category/stdlib-meta"
-    },
-    {
-      "type": "category",
-      "label": "Context & Security",
-      "items": [
-        {
-          "type": "doc",
-          "id": "stdlib/context"
-        },
-        {
-          "type": "doc",
-          "id": "stdlib/security"
+          "id": "stdlib/security",
+          "label": "security"
         },
         {
           "type": "category",
           "label": "security — full docs",
+          "href": "/docs/stdlib/security/overview",
           "items": [
             {
               "type": "doc",
@@ -1420,6 +1355,7 @@
             {
               "type": "category",
               "label": "Cryptographic primitives",
+              "href": "/docs/category/stdlib-security-crypto",
               "items": [
                 {
                   "type": "doc",
@@ -1449,12 +1385,12 @@
                   "type": "doc",
                   "id": "stdlib/security/auth-primitives"
                 }
-              ],
-              "href": "/docs/category/stdlib-security-crypto"
+              ]
             },
             {
               "type": "category",
               "label": "Identity, secrets, policy",
+              "href": "/docs/category/stdlib-security-policy",
               "items": [
                 {
                   "type": "doc",
@@ -1476,152 +1412,270 @@
                   "type": "doc",
                   "id": "stdlib/security/capabilities"
                 }
-              ],
-              "href": "/docs/category/stdlib-security-policy"
+              ]
             }
-          ],
-          "href": "/docs/stdlib/security/overview"
+          ]
         }
-      ],
-      "href": "/docs/category/stdlib-security"
+      ]
     },
     {
       "type": "category",
-      "label": "Observability",
+      "label": "Observability & Diagnostics",
+      "href": "/docs/category/stdlib-observability",
       "items": [
         {
           "type": "doc",
           "id": "stdlib/tracing",
-          "label": "core.tracing"
+          "label": "tracing"
         },
         {
           "type": "doc",
           "id": "stdlib/metrics",
-          "label": "core.metrics"
+          "label": "metrics"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/diagnostics",
+          "label": "diagnostics"
         }
-      ],
-      "href": "/docs/category/stdlib-observability"
+      ]
     },
     {
       "type": "category",
-      "label": "Data",
+      "label": "CLI, Shell & Terminal UI",
+      "href": "/docs/category/stdlib-shell",
       "items": [
         {
           "type": "doc",
-          "id": "stdlib/database",
-          "label": "core.database (SQLite)"
+          "id": "stdlib/cli",
+          "label": "cli"
         },
         {
           "type": "doc",
-          "id": "stdlib/database-sqlite-architecture"
+          "id": "stdlib/shell",
+          "label": "shell"
         },
         {
-          "type": "doc",
-          "id": "stdlib/database-postgres",
-          "label": "core.database.postgres"
-        },
-        {
-          "type": "doc",
-          "id": "stdlib/database-mysql",
-          "label": "core.database.mysql"
-        },
-        {
-          "type": "doc",
-          "id": "stdlib/money",
-          "label": "Money"
-        },
-        {
-          "type": "doc",
-          "id": "stdlib/storage"
-        },
-        {
-          "type": "doc",
-          "id": "stdlib/cache"
-        },
-        {
-          "type": "doc",
-          "id": "stdlib/search"
-        },
-        {
-          "type": "doc",
-          "id": "stdlib/redis"
-        },
-        {
-          "type": "doc",
-          "id": "stdlib/archive"
-        },
-        {
-          "type": "doc",
-          "id": "stdlib/configuration"
+          "type": "category",
+          "label": "TUI framework (term)",
+          "href": "/docs/stdlib/term/overview",
+          "items": [
+            {
+              "type": "category",
+              "label": "Concepts",
+              "href": "/docs/category/term-concepts",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/concepts/architecture"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/concepts/elm-pattern"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/concepts/event-loop"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/concepts/rendering"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/concepts/layout-system"
+                }
+              ]
+            },
+            {
+              "type": "doc",
+              "id": "stdlib/term/widgets/overview"
+            },
+            {
+              "type": "category",
+              "label": "Guides",
+              "href": "/docs/category/term-guides",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/guides/async-commands"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/guides/styling-theming"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/guides/layout-guide"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/guides/keyboard-mouse"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/guides/testing-tui"
+                }
+              ]
+            },
+            {
+              "type": "category",
+              "label": "Examples",
+              "href": "/docs/category/term-examples",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/examples/counter"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/examples/todo-app"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/examples/dashboard"
+                }
+              ]
+            },
+            {
+              "type": "category",
+              "label": "API reference",
+              "href": "/docs/category/term-reference",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/reference/api-widgets"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/reference/api-app"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/reference/api-layout"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/reference/api-style"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/reference/api-event"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/reference/api-raw"
+                }
+              ]
+            },
+            {
+              "type": "doc",
+              "id": "stdlib/term/comparisons"
+            },
+            {
+              "type": "doc",
+              "id": "stdlib/term",
+              "label": "term"
+            }
+          ]
         }
-      ],
-      "href": "/docs/category/stdlib-data"
+      ]
     },
     {
       "type": "category",
-      "label": "Foundations",
+      "label": "Math & Vector Compute",
+      "href": "/docs/category/stdlib-compute",
       "items": [
         {
           "type": "doc",
-          "id": "stdlib/eval"
+          "id": "stdlib/math",
+          "label": "math"
         },
         {
           "type": "doc",
-          "id": "stdlib/control"
+          "id": "stdlib/simd",
+          "label": "simd"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Meta, Tooling & Verification",
+      "href": "/docs/category/stdlib-meta",
+      "items": [
+        {
+          "type": "doc",
+          "id": "stdlib/meta",
+          "label": "meta"
         },
         {
           "type": "doc",
-          "id": "stdlib/concurrency"
+          "id": "stdlib/cog",
+          "label": "cog"
         },
         {
           "type": "doc",
-          "id": "stdlib/logic"
+          "id": "stdlib/script",
+          "label": "script"
         },
+        {
+          "type": "doc",
+          "id": "stdlib/proof",
+          "label": "proof"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/verify",
+          "label": "verify"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/architecture",
+          "label": "architecture"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Formal Semantics & Foundations",
+      "href": "/docs/category/stdlib-foundations",
+      "items": [
         {
           "type": "doc",
           "id": "stdlib/types",
-          "label": "core.types"
+          "label": "types"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/logic",
+          "label": "logic"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/concurrency",
+          "label": "concurrency"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/control",
+          "label": "control"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/eval",
+          "label": "eval"
         },
         {
           "type": "doc",
           "id": "stdlib/action",
-          "label": "core.action"
+          "label": "action"
         },
         {
           "type": "doc",
-          "id": "stdlib/architecture"
-        },
-        {
-          "type": "doc",
-          "id": "stdlib/verify"
+          "id": "stdlib/theory-interop",
+          "label": "theory_interop"
         }
-      ],
-      "href": "/docs/category/stdlib-foundations"
-    },
-    {
-      "type": "category",
-      "label": "Shell scripting",
-      "items": [
-        {
-          "type": "doc",
-          "id": "stdlib/shell",
-          "label": "core.shell"
-        },
-        {
-          "type": "doc",
-          "id": "stdlib/cli",
-          "label": "core.cli"
-        },
-        {
-          "type": "doc",
-          "id": "stdlib/cog"
-        },
-        {
-          "type": "doc",
-          "id": "stdlib/script"
-        }
-      ],
-      "href": "/docs/category/stdlib-shell"
+      ]
     }
   ],
   "architecture": [
@@ -1652,6 +1706,10 @@
     {
       "type": "doc",
       "id": "architecture/no-libc-architecture"
+    },
+    {
+      "type": "doc",
+      "id": "architecture/intrinsic-and-abi-contracts"
     },
     {
       "type": "doc",
@@ -1692,6 +1750,10 @@
     {
       "type": "doc",
       "id": "architecture/module-system"
+    },
+    {
+      "type": "doc",
+      "id": "architecture/stdlib-ring-architecture"
     },
     {
       "type": "doc",
@@ -1819,11 +1881,15 @@
         },
         {
           "type": "doc",
-          "id": "ru/getting-started/hello-world"
+          "id": "ru/getting-started/first-hour"
         },
         {
           "type": "doc",
-          "id": "ru/getting-started/first-hour"
+          "id": "ru/getting-started/mental-model"
+        },
+        {
+          "type": "doc",
+          "id": "ru/getting-started/hello-world"
         },
         {
           "type": "doc",
@@ -2785,7 +2851,8 @@
     },
     {
       "type": "category",
-      "label": "Ядро библиотеки",
+      "label": "Ядро и примитивы",
+      "href": "/ru/docs/category/stdlib-core",
       "items": [
         {
           "type": "doc",
@@ -2805,7 +2872,7 @@
         {
           "type": "doc",
           "id": "ru/stdlib/decimal",
-          "label": "core.text.numeric.decimal"
+          "label": "text.numeric.decimal"
         },
         {
           "type": "doc",
@@ -2817,13 +2884,18 @@
           "id": "ru/stdlib/intrinsics",
           "label": "intrinsics"
         }
-      ],
-      "href": "/ru/docs/category/stdlib-core"
+      ]
     },
     {
       "type": "category",
-      "label": "Ввод-вывод и система",
+      "label": "Система, ввод-вывод и сигналы",
+      "href": "/ru/docs/category/stdlib-io",
       "items": [
+        {
+          "type": "doc",
+          "id": "ru/stdlib/sys",
+          "label": "sys"
+        },
         {
           "type": "doc",
           "id": "ru/stdlib/io",
@@ -2836,144 +2908,16 @@
         },
         {
           "type": "doc",
-          "id": "ru/stdlib/sys",
-          "label": "sys"
-        },
-        {
-          "type": "category",
-          "label": "TUI-фреймворк (term)",
-          "items": [
-            {
-              "type": "category",
-              "label": "Концепции",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "ru/stdlib/term/concepts/architecture"
-                },
-                {
-                  "type": "doc",
-                  "id": "ru/stdlib/term/concepts/elm-pattern"
-                },
-                {
-                  "type": "doc",
-                  "id": "ru/stdlib/term/concepts/event-loop"
-                },
-                {
-                  "type": "doc",
-                  "id": "ru/stdlib/term/concepts/rendering"
-                },
-                {
-                  "type": "doc",
-                  "id": "ru/stdlib/term/concepts/layout-system"
-                }
-              ],
-              "href": "/ru/docs/category/term-concepts"
-            },
-            {
-              "type": "doc",
-              "id": "ru/stdlib/term/widgets/overview"
-            },
-            {
-              "type": "category",
-              "label": "Практические руководства",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "ru/stdlib/term/guides/async-commands"
-                },
-                {
-                  "type": "doc",
-                  "id": "ru/stdlib/term/guides/styling-theming"
-                },
-                {
-                  "type": "doc",
-                  "id": "ru/stdlib/term/guides/layout-guide"
-                },
-                {
-                  "type": "doc",
-                  "id": "ru/stdlib/term/guides/keyboard-mouse"
-                },
-                {
-                  "type": "doc",
-                  "id": "ru/stdlib/term/guides/testing-tui"
-                }
-              ],
-              "href": "/ru/docs/category/term-guides"
-            },
-            {
-              "type": "category",
-              "label": "Примеры",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "ru/stdlib/term/examples/counter"
-                },
-                {
-                  "type": "doc",
-                  "id": "ru/stdlib/term/examples/todo-app"
-                },
-                {
-                  "type": "doc",
-                  "id": "ru/stdlib/term/examples/dashboard"
-                }
-              ],
-              "href": "/ru/docs/category/term-examples"
-            },
-            {
-              "type": "category",
-              "label": "Справочник API",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "ru/stdlib/term/reference/api-widgets"
-                },
-                {
-                  "type": "doc",
-                  "id": "ru/stdlib/term/reference/api-app"
-                },
-                {
-                  "type": "doc",
-                  "id": "ru/stdlib/term/reference/api-layout"
-                },
-                {
-                  "type": "doc",
-                  "id": "ru/stdlib/term/reference/api-style"
-                },
-                {
-                  "type": "doc",
-                  "id": "ru/stdlib/term/reference/api-event"
-                },
-                {
-                  "type": "doc",
-                  "id": "ru/stdlib/term/reference/api-raw"
-                }
-              ],
-              "href": "/ru/docs/category/term-reference"
-            },
-            {
-              "type": "doc",
-              "id": "ru/stdlib/term/comparisons"
-            },
-            {
-              "type": "doc",
-              "id": "ru/stdlib/term"
-            }
-          ],
-          "href": "/ru/docs/stdlib/term/overview"
+          "id": "ru/stdlib/signal",
+          "label": "signal"
         }
-      ],
-      "href": "/ru/docs/category/stdlib-io"
+      ]
     },
     {
       "type": "category",
-      "label": "Конкурентность",
+      "label": "Конкурентность, рантайм и контексты",
+      "href": "/ru/docs/category/stdlib-concurrency",
       "items": [
-        {
-          "type": "doc",
-          "id": "ru/stdlib/async",
-          "label": "async"
-        },
         {
           "type": "doc",
           "id": "ru/stdlib/sync",
@@ -2981,15 +2925,25 @@
         },
         {
           "type": "doc",
+          "id": "ru/stdlib/async",
+          "label": "async"
+        },
+        {
+          "type": "doc",
           "id": "ru/stdlib/runtime",
           "label": "runtime"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/context",
+          "label": "context"
         }
-      ],
-      "href": "/ru/docs/category/stdlib-concurrency"
+      ]
     },
     {
       "type": "category",
-      "label": "Сеть",
+      "label": "Сеть и сервис-меш",
+      "href": "/ru/docs/category/stdlib-network",
       "items": [
         {
           "type": "doc",
@@ -2999,15 +2953,12 @@
         {
           "type": "doc",
           "id": "ru/stdlib/http2",
-          "label": "core.net.http2"
-        },
-        {
-          "type": "doc",
-          "id": "ru/stdlib/quic-http3"
+          "label": "net.http2"
         },
         {
           "type": "category",
           "label": "TLS 1.3",
+          "href": "/ru/docs/stdlib/net/tls",
           "items": [
             {
               "type": "doc",
@@ -3025,12 +2976,12 @@
               "type": "doc",
               "id": "ru/stdlib/net/tls/record-layer"
             }
-          ],
-          "href": "/ru/docs/stdlib/net/tls"
+          ]
         },
         {
           "type": "category",
           "label": "QUIC",
+          "href": "/ru/docs/stdlib/net/quic",
           "items": [
             {
               "type": "doc",
@@ -3052,12 +3003,12 @@
               "type": "doc",
               "id": "ru/stdlib/net/quic/recovery"
             }
-          ],
-          "href": "/ru/docs/stdlib/net/quic"
+          ]
         },
         {
           "type": "category",
           "label": "HTTP/3",
+          "href": "/ru/docs/stdlib/net/http3",
           "items": [
             {
               "type": "doc",
@@ -3075,12 +3026,12 @@
               "type": "doc",
               "id": "ru/stdlib/net/http3/server-push"
             }
-          ],
-          "href": "/ru/docs/stdlib/net/http3"
+          ]
         },
         {
           "type": "category",
           "label": "Weft (серверный фреймворк)",
+          "href": "/ru/docs/stdlib/net/weft/overview",
           "items": [
             {
               "type": "doc",
@@ -3126,23 +3077,25 @@
               "type": "doc",
               "id": "ru/stdlib/net/weft/dst"
             }
-          ],
-          "href": "/ru/docs/stdlib/net/weft/overview"
+          ]
         },
         {
           "type": "doc",
           "id": "ru/stdlib/proxy",
-          "label": "core.net.proxy"
+          "label": "net.proxy"
         },
         {
           "type": "doc",
-          "id": "ru/stdlib/protobuf",
-          "label": "core.protobuf"
-        },
-        {
-          "type": "doc",
-          "id": "ru/stdlib/compress"
-        },
+          "id": "ru/stdlib/mesh",
+          "label": "mesh"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Форматы, сжатие и конфигурация",
+      "href": "/ru/docs/category/stdlib-formats",
+      "items": [
         {
           "type": "doc",
           "id": "ru/stdlib/encoding",
@@ -3150,91 +3103,117 @@
         },
         {
           "type": "doc",
-          "id": "ru/stdlib/signal"
+          "id": "ru/stdlib/protobuf",
+          "label": "protobuf"
         },
         {
           "type": "doc",
-          "id": "ru/stdlib/mesh"
+          "id": "ru/stdlib/compress",
+          "label": "compress"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/archive",
+          "label": "archive"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/configuration",
+          "label": "configuration"
         }
-      ],
-      "href": "/ru/docs/category/stdlib-network"
+      ]
     },
     {
       "type": "category",
-      "label": "Вычисления",
+      "label": "Базы данных, кэш и хранилища",
+      "href": "/ru/docs/category/stdlib-data",
       "items": [
         {
           "type": "doc",
-          "id": "ru/stdlib/math",
-          "label": "math"
+          "id": "ru/stdlib/database",
+          "label": "database (Spindle)"
         },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/database-sqlite-architecture",
+          "label": "database.sqlite (loom)"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/database-postgres",
+          "label": "database.postgres"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/database-mysql",
+          "label": "database.mysql"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/redis",
+          "label": "redis"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/cache",
+          "label": "cache"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/storage",
+          "label": "storage"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/search",
+          "label": "search"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/money",
+          "label": "money"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Безопасность, криптография и идентичность",
+      "href": "/ru/docs/category/stdlib-security",
+      "items": [
         {
           "type": "doc",
           "id": "ru/stdlib/hash",
-          "label": "core.security.hash"
+          "label": "hash"
         },
         {
           "type": "doc",
-          "id": "ru/stdlib/mac"
+          "id": "ru/stdlib/mac",
+          "label": "mac"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/random",
+          "label": "random"
         },
         {
           "type": "doc",
           "id": "ru/stdlib/subtle",
-          "label": "core.security.subtle"
+          "label": "subtle"
         },
         {
           "type": "doc",
-          "id": "ru/stdlib/random"
+          "id": "ru/stdlib/id",
+          "label": "id"
         },
         {
           "type": "doc",
-          "id": "ru/stdlib/id"
-        },
-        {
-          "type": "doc",
-          "id": "ru/stdlib/simd",
-          "label": "simd"
-        }
-      ],
-      "href": "/ru/docs/category/stdlib-compute"
-    },
-    {
-      "type": "category",
-      "label": "Мета и доказательства",
-      "items": [
-        {
-          "type": "doc",
-          "id": "ru/stdlib/meta",
-          "label": "meta"
-        },
-        {
-          "type": "doc",
-          "id": "ru/stdlib/proof",
-          "label": "proof"
-        },
-        {
-          "type": "doc",
-          "id": "ru/stdlib/theory-interop"
-        }
-      ],
-      "href": "/ru/docs/category/stdlib-meta"
-    },
-    {
-      "type": "category",
-      "label": "Контексты и безопасность",
-      "items": [
-        {
-          "type": "doc",
-          "id": "ru/stdlib/context",
-          "label": "context"
-        },
-        {
-          "type": "doc",
-          "id": "ru/stdlib/security"
+          "id": "ru/stdlib/security",
+          "label": "security"
         },
         {
           "type": "category",
           "label": "security — полная документация",
+          "href": "/ru/docs/stdlib/security/overview",
           "items": [
             {
               "type": "doc",
@@ -3243,6 +3222,7 @@
             {
               "type": "category",
               "label": "Криптографические примитивы",
+              "href": "/ru/docs/category/stdlib-security-crypto",
               "items": [
                 {
                   "type": "doc",
@@ -3272,12 +3252,12 @@
                   "type": "doc",
                   "id": "ru/stdlib/security/auth-primitives"
                 }
-              ],
-              "href": "/ru/docs/category/stdlib-security-crypto"
+              ]
             },
             {
               "type": "category",
-              "label": "Идентификация, секреты, политики",
+              "label": "Идентичность, секреты, политики",
+              "href": "/ru/docs/category/stdlib-security-policy",
               "items": [
                 {
                   "type": "doc",
@@ -3299,152 +3279,270 @@
                   "type": "doc",
                   "id": "ru/stdlib/security/capabilities"
                 }
-              ],
-              "href": "/ru/docs/category/stdlib-security-policy"
+              ]
             }
-          ],
-          "href": "/ru/docs/stdlib/security/overview"
+          ]
         }
-      ],
-      "href": "/ru/docs/category/stdlib-security"
+      ]
     },
     {
       "type": "category",
-      "label": "Наблюдаемость",
+      "label": "Наблюдаемость и диагностика",
+      "href": "/ru/docs/category/stdlib-observability",
       "items": [
         {
           "type": "doc",
           "id": "ru/stdlib/tracing",
-          "label": "core.tracing"
+          "label": "tracing"
         },
         {
           "type": "doc",
           "id": "ru/stdlib/metrics",
-          "label": "core.metrics"
+          "label": "metrics"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/diagnostics",
+          "label": "diagnostics"
         }
-      ],
-      "href": "/ru/docs/category/stdlib-observability"
+      ]
     },
     {
       "type": "category",
-      "label": "Данные",
+      "label": "CLI, оболочка и терминальный UI",
+      "href": "/ru/docs/category/stdlib-shell",
       "items": [
         {
           "type": "doc",
-          "id": "ru/stdlib/database",
-          "label": "core.database (SQLite)"
+          "id": "ru/stdlib/cli",
+          "label": "cli"
         },
         {
           "type": "doc",
-          "id": "ru/stdlib/database-sqlite-architecture"
+          "id": "ru/stdlib/shell",
+          "label": "shell"
         },
         {
-          "type": "doc",
-          "id": "ru/stdlib/database-postgres",
-          "label": "core.database.postgres"
-        },
-        {
-          "type": "doc",
-          "id": "ru/stdlib/database-mysql",
-          "label": "core.database.mysql"
-        },
-        {
-          "type": "doc",
-          "id": "ru/stdlib/money",
-          "label": "Money"
-        },
-        {
-          "type": "doc",
-          "id": "ru/stdlib/storage"
-        },
-        {
-          "type": "doc",
-          "id": "ru/stdlib/cache"
-        },
-        {
-          "type": "doc",
-          "id": "ru/stdlib/search"
-        },
-        {
-          "type": "doc",
-          "id": "ru/stdlib/redis"
-        },
-        {
-          "type": "doc",
-          "id": "ru/stdlib/archive"
-        },
-        {
-          "type": "doc",
-          "id": "ru/stdlib/configuration"
+          "type": "category",
+          "label": "TUI-фреймворк (term)",
+          "href": "/ru/docs/stdlib/term/overview",
+          "items": [
+            {
+              "type": "category",
+              "label": "Концепции",
+              "href": "/ru/docs/category/term-concepts",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/concepts/architecture"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/concepts/elm-pattern"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/concepts/event-loop"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/concepts/rendering"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/concepts/layout-system"
+                }
+              ]
+            },
+            {
+              "type": "doc",
+              "id": "ru/stdlib/term/widgets/overview"
+            },
+            {
+              "type": "category",
+              "label": "Руководства",
+              "href": "/ru/docs/category/term-guides",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/guides/async-commands"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/guides/styling-theming"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/guides/layout-guide"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/guides/keyboard-mouse"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/guides/testing-tui"
+                }
+              ]
+            },
+            {
+              "type": "category",
+              "label": "Примеры",
+              "href": "/ru/docs/category/term-examples",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/examples/counter"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/examples/todo-app"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/examples/dashboard"
+                }
+              ]
+            },
+            {
+              "type": "category",
+              "label": "Справочник API",
+              "href": "/ru/docs/category/term-reference",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/reference/api-widgets"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/reference/api-app"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/reference/api-layout"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/reference/api-style"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/reference/api-event"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/reference/api-raw"
+                }
+              ]
+            },
+            {
+              "type": "doc",
+              "id": "ru/stdlib/term/comparisons"
+            },
+            {
+              "type": "doc",
+              "id": "ru/stdlib/term",
+              "label": "term"
+            }
+          ]
         }
-      ],
-      "href": "/ru/docs/category/stdlib-data"
+      ]
     },
     {
       "type": "category",
-      "label": "Основы и принципы",
+      "label": "Математика и векторные вычисления",
+      "href": "/ru/docs/category/stdlib-compute",
       "items": [
         {
           "type": "doc",
-          "id": "ru/stdlib/eval"
+          "id": "ru/stdlib/math",
+          "label": "math"
         },
         {
           "type": "doc",
-          "id": "ru/stdlib/control"
+          "id": "ru/stdlib/simd",
+          "label": "simd"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Метапрограммирование, пакеты и верификация",
+      "href": "/ru/docs/category/stdlib-meta",
+      "items": [
+        {
+          "type": "doc",
+          "id": "ru/stdlib/meta",
+          "label": "meta"
         },
         {
           "type": "doc",
-          "id": "ru/stdlib/concurrency"
+          "id": "ru/stdlib/cog",
+          "label": "cog"
         },
         {
           "type": "doc",
-          "id": "ru/stdlib/logic"
+          "id": "ru/stdlib/script",
+          "label": "script"
         },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/proof",
+          "label": "proof"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/verify",
+          "label": "verify"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/architecture",
+          "label": "architecture"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Формальная семантика и основы",
+      "href": "/ru/docs/category/stdlib-foundations",
+      "items": [
         {
           "type": "doc",
           "id": "ru/stdlib/types",
-          "label": "core.types"
+          "label": "types"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/logic",
+          "label": "logic"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/concurrency",
+          "label": "concurrency"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/control",
+          "label": "control"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/eval",
+          "label": "eval"
         },
         {
           "type": "doc",
           "id": "ru/stdlib/action",
-          "label": "core.action"
+          "label": "action"
         },
         {
           "type": "doc",
-          "id": "ru/stdlib/architecture"
-        },
-        {
-          "type": "doc",
-          "id": "ru/stdlib/verify"
+          "id": "ru/stdlib/theory-interop",
+          "label": "theory_interop"
         }
-      ],
-      "href": "/ru/docs/category/stdlib-foundations"
-    },
-    {
-      "type": "category",
-      "label": "Скриптинг оболочки",
-      "items": [
-        {
-          "type": "doc",
-          "id": "ru/stdlib/shell",
-          "label": "core.shell"
-        },
-        {
-          "type": "doc",
-          "id": "ru/stdlib/cli",
-          "label": "core.cli"
-        },
-        {
-          "type": "doc",
-          "id": "ru/stdlib/cog"
-        },
-        {
-          "type": "doc",
-          "id": "ru/stdlib/script"
-        }
-      ],
-      "href": "/ru/docs/category/stdlib-shell"
+      ]
     }
   ],
   "ru-architecture": [
@@ -3475,6 +3573,10 @@
     {
       "type": "doc",
       "id": "ru/architecture/no-libc-architecture"
+    },
+    {
+      "type": "doc",
+      "id": "ru/architecture/intrinsic-and-abi-contracts"
     },
     {
       "type": "doc",
@@ -3515,6 +3617,10 @@
     {
       "type": "doc",
       "id": "ru/architecture/module-system"
+    },
+    {
+      "type": "doc",
+      "id": "ru/architecture/stdlib-ring-architecture"
     },
     {
       "type": "doc",
@@ -3642,11 +3748,15 @@
         },
         {
           "type": "doc",
-          "id": "uk/getting-started/hello-world"
+          "id": "uk/getting-started/first-hour"
         },
         {
           "type": "doc",
-          "id": "uk/getting-started/first-hour"
+          "id": "uk/getting-started/mental-model"
+        },
+        {
+          "type": "doc",
+          "id": "uk/getting-started/hello-world"
         },
         {
           "type": "doc",
@@ -4608,7 +4718,8 @@
     },
     {
       "type": "category",
-      "label": "Ядро бібліотеки",
+      "label": "Ядро та примітиви",
+      "href": "/uk/docs/category/stdlib-core",
       "items": [
         {
           "type": "doc",
@@ -4628,7 +4739,7 @@
         {
           "type": "doc",
           "id": "uk/stdlib/decimal",
-          "label": "core.text.numeric.decimal"
+          "label": "text.numeric.decimal"
         },
         {
           "type": "doc",
@@ -4640,13 +4751,18 @@
           "id": "uk/stdlib/intrinsics",
           "label": "intrinsics"
         }
-      ],
-      "href": "/uk/docs/category/stdlib-core"
+      ]
     },
     {
       "type": "category",
-      "label": "Введення-виведення і система",
+      "label": "Система, ввід-вивід і сигнали",
+      "href": "/uk/docs/category/stdlib-io",
       "items": [
+        {
+          "type": "doc",
+          "id": "uk/stdlib/sys",
+          "label": "sys"
+        },
         {
           "type": "doc",
           "id": "uk/stdlib/io",
@@ -4659,144 +4775,16 @@
         },
         {
           "type": "doc",
-          "id": "uk/stdlib/sys",
-          "label": "sys"
-        },
-        {
-          "type": "category",
-          "label": "TUI-фреймворк (term)",
-          "items": [
-            {
-              "type": "category",
-              "label": "Концепції",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "uk/stdlib/term/concepts/architecture"
-                },
-                {
-                  "type": "doc",
-                  "id": "uk/stdlib/term/concepts/elm-pattern"
-                },
-                {
-                  "type": "doc",
-                  "id": "uk/stdlib/term/concepts/event-loop"
-                },
-                {
-                  "type": "doc",
-                  "id": "uk/stdlib/term/concepts/rendering"
-                },
-                {
-                  "type": "doc",
-                  "id": "uk/stdlib/term/concepts/layout-system"
-                }
-              ],
-              "href": "/uk/docs/category/term-concepts"
-            },
-            {
-              "type": "doc",
-              "id": "uk/stdlib/term/widgets/overview"
-            },
-            {
-              "type": "category",
-              "label": "Практичні посібники",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "uk/stdlib/term/guides/async-commands"
-                },
-                {
-                  "type": "doc",
-                  "id": "uk/stdlib/term/guides/styling-theming"
-                },
-                {
-                  "type": "doc",
-                  "id": "uk/stdlib/term/guides/layout-guide"
-                },
-                {
-                  "type": "doc",
-                  "id": "uk/stdlib/term/guides/keyboard-mouse"
-                },
-                {
-                  "type": "doc",
-                  "id": "uk/stdlib/term/guides/testing-tui"
-                }
-              ],
-              "href": "/uk/docs/category/term-guides"
-            },
-            {
-              "type": "category",
-              "label": "Приклади",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "uk/stdlib/term/examples/counter"
-                },
-                {
-                  "type": "doc",
-                  "id": "uk/stdlib/term/examples/todo-app"
-                },
-                {
-                  "type": "doc",
-                  "id": "uk/stdlib/term/examples/dashboard"
-                }
-              ],
-              "href": "/uk/docs/category/term-examples"
-            },
-            {
-              "type": "category",
-              "label": "Довідник API",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "uk/stdlib/term/reference/api-widgets"
-                },
-                {
-                  "type": "doc",
-                  "id": "uk/stdlib/term/reference/api-app"
-                },
-                {
-                  "type": "doc",
-                  "id": "uk/stdlib/term/reference/api-layout"
-                },
-                {
-                  "type": "doc",
-                  "id": "uk/stdlib/term/reference/api-style"
-                },
-                {
-                  "type": "doc",
-                  "id": "uk/stdlib/term/reference/api-event"
-                },
-                {
-                  "type": "doc",
-                  "id": "uk/stdlib/term/reference/api-raw"
-                }
-              ],
-              "href": "/uk/docs/category/term-reference"
-            },
-            {
-              "type": "doc",
-              "id": "uk/stdlib/term/comparisons"
-            },
-            {
-              "type": "doc",
-              "id": "uk/stdlib/term"
-            }
-          ],
-          "href": "/uk/docs/stdlib/term/overview"
+          "id": "uk/stdlib/signal",
+          "label": "signal"
         }
-      ],
-      "href": "/uk/docs/category/stdlib-io"
+      ]
     },
     {
       "type": "category",
-      "label": "Конкурентність",
+      "label": "Конкурентність, рантайм і контексти",
+      "href": "/uk/docs/category/stdlib-concurrency",
       "items": [
-        {
-          "type": "doc",
-          "id": "uk/stdlib/async",
-          "label": "async"
-        },
         {
           "type": "doc",
           "id": "uk/stdlib/sync",
@@ -4804,15 +4792,25 @@
         },
         {
           "type": "doc",
+          "id": "uk/stdlib/async",
+          "label": "async"
+        },
+        {
+          "type": "doc",
           "id": "uk/stdlib/runtime",
           "label": "runtime"
+        },
+        {
+          "type": "doc",
+          "id": "uk/stdlib/context",
+          "label": "context"
         }
-      ],
-      "href": "/uk/docs/category/stdlib-concurrency"
+      ]
     },
     {
       "type": "category",
-      "label": "Мережа",
+      "label": "Мережа та сервіс-меш",
+      "href": "/uk/docs/category/stdlib-network",
       "items": [
         {
           "type": "doc",
@@ -4822,15 +4820,12 @@
         {
           "type": "doc",
           "id": "uk/stdlib/http2",
-          "label": "core.net.http2"
-        },
-        {
-          "type": "doc",
-          "id": "uk/stdlib/quic-http3"
+          "label": "net.http2"
         },
         {
           "type": "category",
           "label": "TLS 1.3",
+          "href": "/uk/docs/stdlib/net/tls",
           "items": [
             {
               "type": "doc",
@@ -4848,12 +4843,12 @@
               "type": "doc",
               "id": "uk/stdlib/net/tls/record-layer"
             }
-          ],
-          "href": "/uk/docs/stdlib/net/tls"
+          ]
         },
         {
           "type": "category",
           "label": "QUIC",
+          "href": "/uk/docs/stdlib/net/quic",
           "items": [
             {
               "type": "doc",
@@ -4875,12 +4870,12 @@
               "type": "doc",
               "id": "uk/stdlib/net/quic/recovery"
             }
-          ],
-          "href": "/uk/docs/stdlib/net/quic"
+          ]
         },
         {
           "type": "category",
           "label": "HTTP/3",
+          "href": "/uk/docs/stdlib/net/http3",
           "items": [
             {
               "type": "doc",
@@ -4898,12 +4893,12 @@
               "type": "doc",
               "id": "uk/stdlib/net/http3/server-push"
             }
-          ],
-          "href": "/uk/docs/stdlib/net/http3"
+          ]
         },
         {
           "type": "category",
           "label": "Weft (серверний фреймворк)",
+          "href": "/uk/docs/stdlib/net/weft/overview",
           "items": [
             {
               "type": "doc",
@@ -4949,23 +4944,25 @@
               "type": "doc",
               "id": "uk/stdlib/net/weft/dst"
             }
-          ],
-          "href": "/uk/docs/stdlib/net/weft/overview"
+          ]
         },
         {
           "type": "doc",
           "id": "uk/stdlib/proxy",
-          "label": "core.net.proxy"
+          "label": "net.proxy"
         },
         {
           "type": "doc",
-          "id": "uk/stdlib/protobuf",
-          "label": "core.protobuf"
-        },
-        {
-          "type": "doc",
-          "id": "uk/stdlib/compress"
-        },
+          "id": "uk/stdlib/mesh",
+          "label": "mesh"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Формати, стиснення та конфігурація",
+      "href": "/uk/docs/category/stdlib-formats",
+      "items": [
         {
           "type": "doc",
           "id": "uk/stdlib/encoding",
@@ -4973,91 +4970,117 @@
         },
         {
           "type": "doc",
-          "id": "uk/stdlib/signal"
+          "id": "uk/stdlib/protobuf",
+          "label": "protobuf"
         },
         {
           "type": "doc",
-          "id": "uk/stdlib/mesh"
+          "id": "uk/stdlib/compress",
+          "label": "compress"
+        },
+        {
+          "type": "doc",
+          "id": "uk/stdlib/archive",
+          "label": "archive"
+        },
+        {
+          "type": "doc",
+          "id": "uk/stdlib/configuration",
+          "label": "configuration"
         }
-      ],
-      "href": "/uk/docs/category/stdlib-network"
+      ]
     },
     {
       "type": "category",
-      "label": "Обчислення",
+      "label": "Бази даних, кеш і сховища",
+      "href": "/uk/docs/category/stdlib-data",
       "items": [
         {
           "type": "doc",
-          "id": "uk/stdlib/math",
-          "label": "math"
+          "id": "uk/stdlib/database",
+          "label": "database (Spindle)"
         },
+        {
+          "type": "doc",
+          "id": "uk/stdlib/database-sqlite-architecture",
+          "label": "database.sqlite (loom)"
+        },
+        {
+          "type": "doc",
+          "id": "uk/stdlib/database-postgres",
+          "label": "database.postgres"
+        },
+        {
+          "type": "doc",
+          "id": "uk/stdlib/database-mysql",
+          "label": "database.mysql"
+        },
+        {
+          "type": "doc",
+          "id": "uk/stdlib/redis",
+          "label": "redis"
+        },
+        {
+          "type": "doc",
+          "id": "uk/stdlib/cache",
+          "label": "cache"
+        },
+        {
+          "type": "doc",
+          "id": "uk/stdlib/storage",
+          "label": "storage"
+        },
+        {
+          "type": "doc",
+          "id": "uk/stdlib/search",
+          "label": "search"
+        },
+        {
+          "type": "doc",
+          "id": "uk/stdlib/money",
+          "label": "money"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Безпека, криптографія та ідентичність",
+      "href": "/uk/docs/category/stdlib-security",
+      "items": [
         {
           "type": "doc",
           "id": "uk/stdlib/hash",
-          "label": "core.security.hash"
+          "label": "hash"
         },
         {
           "type": "doc",
-          "id": "uk/stdlib/mac"
+          "id": "uk/stdlib/mac",
+          "label": "mac"
+        },
+        {
+          "type": "doc",
+          "id": "uk/stdlib/random",
+          "label": "random"
         },
         {
           "type": "doc",
           "id": "uk/stdlib/subtle",
-          "label": "core.security.subtle"
+          "label": "subtle"
         },
         {
           "type": "doc",
-          "id": "uk/stdlib/random"
+          "id": "uk/stdlib/id",
+          "label": "id"
         },
         {
           "type": "doc",
-          "id": "uk/stdlib/id"
-        },
-        {
-          "type": "doc",
-          "id": "uk/stdlib/simd",
-          "label": "simd"
-        }
-      ],
-      "href": "/uk/docs/category/stdlib-compute"
-    },
-    {
-      "type": "category",
-      "label": "Мета та доведення",
-      "items": [
-        {
-          "type": "doc",
-          "id": "uk/stdlib/meta",
-          "label": "meta"
-        },
-        {
-          "type": "doc",
-          "id": "uk/stdlib/proof",
-          "label": "proof"
-        },
-        {
-          "type": "doc",
-          "id": "uk/stdlib/theory-interop"
-        }
-      ],
-      "href": "/uk/docs/category/stdlib-meta"
-    },
-    {
-      "type": "category",
-      "label": "Контексти і безпека",
-      "items": [
-        {
-          "type": "doc",
-          "id": "uk/stdlib/context",
-          "label": "context"
-        },
-        {
-          "type": "doc",
-          "id": "uk/stdlib/security"
+          "id": "uk/stdlib/security",
+          "label": "security"
         },
         {
           "type": "category",
           "label": "security — повна документація",
+          "href": "/uk/docs/stdlib/security/overview",
           "items": [
             {
               "type": "doc",
@@ -5066,6 +5089,7 @@
             {
               "type": "category",
               "label": "Криптографічні примітиви",
+              "href": "/uk/docs/category/stdlib-security-crypto",
               "items": [
                 {
                   "type": "doc",
@@ -5095,12 +5119,12 @@
                   "type": "doc",
                   "id": "uk/stdlib/security/auth-primitives"
                 }
-              ],
-              "href": "/uk/docs/category/stdlib-security-crypto"
+              ]
             },
             {
               "type": "category",
-              "label": "Ідентифікація, секрети, політики",
+              "label": "Ідентичність, секрети, політики",
+              "href": "/uk/docs/category/stdlib-security-policy",
               "items": [
                 {
                   "type": "doc",
@@ -5122,152 +5146,270 @@
                   "type": "doc",
                   "id": "uk/stdlib/security/capabilities"
                 }
-              ],
-              "href": "/uk/docs/category/stdlib-security-policy"
+              ]
             }
-          ],
-          "href": "/uk/docs/stdlib/security/overview"
+          ]
         }
-      ],
-      "href": "/uk/docs/category/stdlib-security"
+      ]
     },
     {
       "type": "category",
-      "label": "Спостережуваність",
+      "label": "Спостережуваність і діагностика",
+      "href": "/uk/docs/category/stdlib-observability",
       "items": [
         {
           "type": "doc",
           "id": "uk/stdlib/tracing",
-          "label": "core.tracing"
+          "label": "tracing"
         },
         {
           "type": "doc",
           "id": "uk/stdlib/metrics",
-          "label": "core.metrics"
+          "label": "metrics"
+        },
+        {
+          "type": "doc",
+          "id": "uk/stdlib/diagnostics",
+          "label": "diagnostics"
         }
-      ],
-      "href": "/uk/docs/category/stdlib-observability"
+      ]
     },
     {
       "type": "category",
-      "label": "Дані",
+      "label": "CLI, оболонка та термінальний UI",
+      "href": "/uk/docs/category/stdlib-shell",
       "items": [
         {
           "type": "doc",
-          "id": "uk/stdlib/database",
-          "label": "core.database (SQLite)"
+          "id": "uk/stdlib/cli",
+          "label": "cli"
         },
         {
           "type": "doc",
-          "id": "uk/stdlib/database-sqlite-architecture"
+          "id": "uk/stdlib/shell",
+          "label": "shell"
         },
         {
-          "type": "doc",
-          "id": "uk/stdlib/database-postgres",
-          "label": "core.database.postgres"
-        },
-        {
-          "type": "doc",
-          "id": "uk/stdlib/database-mysql",
-          "label": "core.database.mysql"
-        },
-        {
-          "type": "doc",
-          "id": "uk/stdlib/money",
-          "label": "Money"
-        },
-        {
-          "type": "doc",
-          "id": "uk/stdlib/storage"
-        },
-        {
-          "type": "doc",
-          "id": "uk/stdlib/cache"
-        },
-        {
-          "type": "doc",
-          "id": "uk/stdlib/search"
-        },
-        {
-          "type": "doc",
-          "id": "uk/stdlib/redis"
-        },
-        {
-          "type": "doc",
-          "id": "uk/stdlib/archive"
-        },
-        {
-          "type": "doc",
-          "id": "uk/stdlib/configuration"
+          "type": "category",
+          "label": "TUI-фреймворк (term)",
+          "href": "/uk/docs/stdlib/term/overview",
+          "items": [
+            {
+              "type": "category",
+              "label": "Концепції",
+              "href": "/uk/docs/category/term-concepts",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "uk/stdlib/term/concepts/architecture"
+                },
+                {
+                  "type": "doc",
+                  "id": "uk/stdlib/term/concepts/elm-pattern"
+                },
+                {
+                  "type": "doc",
+                  "id": "uk/stdlib/term/concepts/event-loop"
+                },
+                {
+                  "type": "doc",
+                  "id": "uk/stdlib/term/concepts/rendering"
+                },
+                {
+                  "type": "doc",
+                  "id": "uk/stdlib/term/concepts/layout-system"
+                }
+              ]
+            },
+            {
+              "type": "doc",
+              "id": "uk/stdlib/term/widgets/overview"
+            },
+            {
+              "type": "category",
+              "label": "Посібники",
+              "href": "/uk/docs/category/term-guides",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "uk/stdlib/term/guides/async-commands"
+                },
+                {
+                  "type": "doc",
+                  "id": "uk/stdlib/term/guides/styling-theming"
+                },
+                {
+                  "type": "doc",
+                  "id": "uk/stdlib/term/guides/layout-guide"
+                },
+                {
+                  "type": "doc",
+                  "id": "uk/stdlib/term/guides/keyboard-mouse"
+                },
+                {
+                  "type": "doc",
+                  "id": "uk/stdlib/term/guides/testing-tui"
+                }
+              ]
+            },
+            {
+              "type": "category",
+              "label": "Приклади",
+              "href": "/uk/docs/category/term-examples",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "uk/stdlib/term/examples/counter"
+                },
+                {
+                  "type": "doc",
+                  "id": "uk/stdlib/term/examples/todo-app"
+                },
+                {
+                  "type": "doc",
+                  "id": "uk/stdlib/term/examples/dashboard"
+                }
+              ]
+            },
+            {
+              "type": "category",
+              "label": "Довідник API",
+              "href": "/uk/docs/category/term-reference",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "uk/stdlib/term/reference/api-widgets"
+                },
+                {
+                  "type": "doc",
+                  "id": "uk/stdlib/term/reference/api-app"
+                },
+                {
+                  "type": "doc",
+                  "id": "uk/stdlib/term/reference/api-layout"
+                },
+                {
+                  "type": "doc",
+                  "id": "uk/stdlib/term/reference/api-style"
+                },
+                {
+                  "type": "doc",
+                  "id": "uk/stdlib/term/reference/api-event"
+                },
+                {
+                  "type": "doc",
+                  "id": "uk/stdlib/term/reference/api-raw"
+                }
+              ]
+            },
+            {
+              "type": "doc",
+              "id": "uk/stdlib/term/comparisons"
+            },
+            {
+              "type": "doc",
+              "id": "uk/stdlib/term",
+              "label": "term"
+            }
+          ]
         }
-      ],
-      "href": "/uk/docs/category/stdlib-data"
+      ]
     },
     {
       "type": "category",
-      "label": "Основи та принципи",
+      "label": "Математика та векторні обчислення",
+      "href": "/uk/docs/category/stdlib-compute",
       "items": [
         {
           "type": "doc",
-          "id": "uk/stdlib/eval"
+          "id": "uk/stdlib/math",
+          "label": "math"
         },
         {
           "type": "doc",
-          "id": "uk/stdlib/control"
+          "id": "uk/stdlib/simd",
+          "label": "simd"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Метапрограмування, пакунки та верифікація",
+      "href": "/uk/docs/category/stdlib-meta",
+      "items": [
+        {
+          "type": "doc",
+          "id": "uk/stdlib/meta",
+          "label": "meta"
         },
         {
           "type": "doc",
-          "id": "uk/stdlib/concurrency"
+          "id": "uk/stdlib/cog",
+          "label": "cog"
         },
         {
           "type": "doc",
-          "id": "uk/stdlib/logic"
+          "id": "uk/stdlib/script",
+          "label": "script"
         },
+        {
+          "type": "doc",
+          "id": "uk/stdlib/proof",
+          "label": "proof"
+        },
+        {
+          "type": "doc",
+          "id": "uk/stdlib/verify",
+          "label": "verify"
+        },
+        {
+          "type": "doc",
+          "id": "uk/stdlib/architecture",
+          "label": "architecture"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Формальна семантика й основи",
+      "href": "/uk/docs/category/stdlib-foundations",
+      "items": [
         {
           "type": "doc",
           "id": "uk/stdlib/types",
-          "label": "core.types"
+          "label": "types"
+        },
+        {
+          "type": "doc",
+          "id": "uk/stdlib/logic",
+          "label": "logic"
+        },
+        {
+          "type": "doc",
+          "id": "uk/stdlib/concurrency",
+          "label": "concurrency"
+        },
+        {
+          "type": "doc",
+          "id": "uk/stdlib/control",
+          "label": "control"
+        },
+        {
+          "type": "doc",
+          "id": "uk/stdlib/eval",
+          "label": "eval"
         },
         {
           "type": "doc",
           "id": "uk/stdlib/action",
-          "label": "core.action"
+          "label": "action"
         },
         {
           "type": "doc",
-          "id": "uk/stdlib/architecture"
-        },
-        {
-          "type": "doc",
-          "id": "uk/stdlib/verify"
+          "id": "uk/stdlib/theory-interop",
+          "label": "theory_interop"
         }
-      ],
-      "href": "/uk/docs/category/stdlib-foundations"
-    },
-    {
-      "type": "category",
-      "label": "Скриптинг оболонки",
-      "items": [
-        {
-          "type": "doc",
-          "id": "uk/stdlib/shell",
-          "label": "core.shell"
-        },
-        {
-          "type": "doc",
-          "id": "uk/stdlib/cli",
-          "label": "core.cli"
-        },
-        {
-          "type": "doc",
-          "id": "uk/stdlib/cog"
-        },
-        {
-          "type": "doc",
-          "id": "uk/stdlib/script"
-        }
-      ],
-      "href": "/uk/docs/category/stdlib-shell"
+      ]
     }
   ],
   "uk-architecture": [
@@ -5298,6 +5440,10 @@
     {
       "type": "doc",
       "id": "uk/architecture/no-libc-architecture"
+    },
+    {
+      "type": "doc",
+      "id": "uk/architecture/intrinsic-and-abi-contracts"
     },
     {
       "type": "doc",
@@ -5338,6 +5484,10 @@
     {
       "type": "doc",
       "id": "uk/architecture/module-system"
+    },
+    {
+      "type": "doc",
+      "id": "uk/architecture/stdlib-ring-architecture"
     },
     {
       "type": "doc",
@@ -5465,11 +5615,15 @@
         },
         {
           "type": "doc",
-          "id": "es/getting-started/hello-world"
+          "id": "es/getting-started/first-hour"
         },
         {
           "type": "doc",
-          "id": "es/getting-started/first-hour"
+          "id": "es/getting-started/mental-model"
+        },
+        {
+          "type": "doc",
+          "id": "es/getting-started/hello-world"
         },
         {
           "type": "doc",
@@ -6431,7 +6585,8 @@
     },
     {
       "type": "category",
-      "label": "Núcleo",
+      "label": "Núcleo y primitivos",
+      "href": "/es/docs/category/stdlib-core",
       "items": [
         {
           "type": "doc",
@@ -6451,7 +6606,7 @@
         {
           "type": "doc",
           "id": "es/stdlib/decimal",
-          "label": "core.text.numeric.decimal"
+          "label": "text.numeric.decimal"
         },
         {
           "type": "doc",
@@ -6463,13 +6618,18 @@
           "id": "es/stdlib/intrinsics",
           "label": "intrinsics"
         }
-      ],
-      "href": "/es/docs/category/stdlib-core"
+      ]
     },
     {
       "type": "category",
-      "label": "E/S y sistema",
+      "label": "Sistema, E/S y señales",
+      "href": "/es/docs/category/stdlib-io",
       "items": [
+        {
+          "type": "doc",
+          "id": "es/stdlib/sys",
+          "label": "sys"
+        },
         {
           "type": "doc",
           "id": "es/stdlib/io",
@@ -6482,144 +6642,16 @@
         },
         {
           "type": "doc",
-          "id": "es/stdlib/sys",
-          "label": "sys"
-        },
-        {
-          "type": "category",
-          "label": "Framework TUI (term)",
-          "items": [
-            {
-              "type": "category",
-              "label": "Conceptos",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "es/stdlib/term/concepts/architecture"
-                },
-                {
-                  "type": "doc",
-                  "id": "es/stdlib/term/concepts/elm-pattern"
-                },
-                {
-                  "type": "doc",
-                  "id": "es/stdlib/term/concepts/event-loop"
-                },
-                {
-                  "type": "doc",
-                  "id": "es/stdlib/term/concepts/rendering"
-                },
-                {
-                  "type": "doc",
-                  "id": "es/stdlib/term/concepts/layout-system"
-                }
-              ],
-              "href": "/es/docs/category/term-concepts"
-            },
-            {
-              "type": "doc",
-              "id": "es/stdlib/term/widgets/overview"
-            },
-            {
-              "type": "category",
-              "label": "Guías",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "es/stdlib/term/guides/async-commands"
-                },
-                {
-                  "type": "doc",
-                  "id": "es/stdlib/term/guides/styling-theming"
-                },
-                {
-                  "type": "doc",
-                  "id": "es/stdlib/term/guides/layout-guide"
-                },
-                {
-                  "type": "doc",
-                  "id": "es/stdlib/term/guides/keyboard-mouse"
-                },
-                {
-                  "type": "doc",
-                  "id": "es/stdlib/term/guides/testing-tui"
-                }
-              ],
-              "href": "/es/docs/category/term-guides"
-            },
-            {
-              "type": "category",
-              "label": "Ejemplos",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "es/stdlib/term/examples/counter"
-                },
-                {
-                  "type": "doc",
-                  "id": "es/stdlib/term/examples/todo-app"
-                },
-                {
-                  "type": "doc",
-                  "id": "es/stdlib/term/examples/dashboard"
-                }
-              ],
-              "href": "/es/docs/category/term-examples"
-            },
-            {
-              "type": "category",
-              "label": "Referencia de API",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "es/stdlib/term/reference/api-widgets"
-                },
-                {
-                  "type": "doc",
-                  "id": "es/stdlib/term/reference/api-app"
-                },
-                {
-                  "type": "doc",
-                  "id": "es/stdlib/term/reference/api-layout"
-                },
-                {
-                  "type": "doc",
-                  "id": "es/stdlib/term/reference/api-style"
-                },
-                {
-                  "type": "doc",
-                  "id": "es/stdlib/term/reference/api-event"
-                },
-                {
-                  "type": "doc",
-                  "id": "es/stdlib/term/reference/api-raw"
-                }
-              ],
-              "href": "/es/docs/category/term-reference"
-            },
-            {
-              "type": "doc",
-              "id": "es/stdlib/term/comparisons"
-            },
-            {
-              "type": "doc",
-              "id": "es/stdlib/term"
-            }
-          ],
-          "href": "/es/docs/stdlib/term/overview"
+          "id": "es/stdlib/signal",
+          "label": "signal"
         }
-      ],
-      "href": "/es/docs/category/stdlib-io"
+      ]
     },
     {
       "type": "category",
-      "label": "Concurrencia",
+      "label": "Concurrencia, runtime y contextos",
+      "href": "/es/docs/category/stdlib-concurrency",
       "items": [
-        {
-          "type": "doc",
-          "id": "es/stdlib/async",
-          "label": "async"
-        },
         {
           "type": "doc",
           "id": "es/stdlib/sync",
@@ -6627,15 +6659,25 @@
         },
         {
           "type": "doc",
+          "id": "es/stdlib/async",
+          "label": "async"
+        },
+        {
+          "type": "doc",
           "id": "es/stdlib/runtime",
           "label": "runtime"
+        },
+        {
+          "type": "doc",
+          "id": "es/stdlib/context",
+          "label": "context"
         }
-      ],
-      "href": "/es/docs/category/stdlib-concurrency"
+      ]
     },
     {
       "type": "category",
-      "label": "Red",
+      "label": "Red y malla de servicios",
+      "href": "/es/docs/category/stdlib-network",
       "items": [
         {
           "type": "doc",
@@ -6645,15 +6687,12 @@
         {
           "type": "doc",
           "id": "es/stdlib/http2",
-          "label": "core.net.http2"
-        },
-        {
-          "type": "doc",
-          "id": "es/stdlib/quic-http3"
+          "label": "net.http2"
         },
         {
           "type": "category",
           "label": "TLS 1.3",
+          "href": "/es/docs/stdlib/net/tls",
           "items": [
             {
               "type": "doc",
@@ -6671,12 +6710,12 @@
               "type": "doc",
               "id": "es/stdlib/net/tls/record-layer"
             }
-          ],
-          "href": "/es/docs/stdlib/net/tls"
+          ]
         },
         {
           "type": "category",
           "label": "QUIC",
+          "href": "/es/docs/stdlib/net/quic",
           "items": [
             {
               "type": "doc",
@@ -6698,12 +6737,12 @@
               "type": "doc",
               "id": "es/stdlib/net/quic/recovery"
             }
-          ],
-          "href": "/es/docs/stdlib/net/quic"
+          ]
         },
         {
           "type": "category",
           "label": "HTTP/3",
+          "href": "/es/docs/stdlib/net/http3",
           "items": [
             {
               "type": "doc",
@@ -6721,12 +6760,12 @@
               "type": "doc",
               "id": "es/stdlib/net/http3/server-push"
             }
-          ],
-          "href": "/es/docs/stdlib/net/http3"
+          ]
         },
         {
           "type": "category",
           "label": "Weft (framework de servidor)",
+          "href": "/es/docs/stdlib/net/weft/overview",
           "items": [
             {
               "type": "doc",
@@ -6772,23 +6811,25 @@
               "type": "doc",
               "id": "es/stdlib/net/weft/dst"
             }
-          ],
-          "href": "/es/docs/stdlib/net/weft/overview"
+          ]
         },
         {
           "type": "doc",
           "id": "es/stdlib/proxy",
-          "label": "core.net.proxy"
+          "label": "net.proxy"
         },
         {
           "type": "doc",
-          "id": "es/stdlib/protobuf",
-          "label": "core.protobuf"
-        },
-        {
-          "type": "doc",
-          "id": "es/stdlib/compress"
-        },
+          "id": "es/stdlib/mesh",
+          "label": "mesh"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Formatos, compresión y configuración",
+      "href": "/es/docs/category/stdlib-formats",
+      "items": [
         {
           "type": "doc",
           "id": "es/stdlib/encoding",
@@ -6796,91 +6837,117 @@
         },
         {
           "type": "doc",
-          "id": "es/stdlib/signal"
+          "id": "es/stdlib/protobuf",
+          "label": "protobuf"
         },
         {
           "type": "doc",
-          "id": "es/stdlib/mesh"
+          "id": "es/stdlib/compress",
+          "label": "compress"
+        },
+        {
+          "type": "doc",
+          "id": "es/stdlib/archive",
+          "label": "archive"
+        },
+        {
+          "type": "doc",
+          "id": "es/stdlib/configuration",
+          "label": "configuration"
         }
-      ],
-      "href": "/es/docs/category/stdlib-network"
+      ]
     },
     {
       "type": "category",
-      "label": "Cómputo",
+      "label": "Bases de datos, caché y almacenamiento",
+      "href": "/es/docs/category/stdlib-data",
       "items": [
         {
           "type": "doc",
-          "id": "es/stdlib/math",
-          "label": "math"
+          "id": "es/stdlib/database",
+          "label": "database (Spindle)"
         },
+        {
+          "type": "doc",
+          "id": "es/stdlib/database-sqlite-architecture",
+          "label": "database.sqlite (loom)"
+        },
+        {
+          "type": "doc",
+          "id": "es/stdlib/database-postgres",
+          "label": "database.postgres"
+        },
+        {
+          "type": "doc",
+          "id": "es/stdlib/database-mysql",
+          "label": "database.mysql"
+        },
+        {
+          "type": "doc",
+          "id": "es/stdlib/redis",
+          "label": "redis"
+        },
+        {
+          "type": "doc",
+          "id": "es/stdlib/cache",
+          "label": "cache"
+        },
+        {
+          "type": "doc",
+          "id": "es/stdlib/storage",
+          "label": "storage"
+        },
+        {
+          "type": "doc",
+          "id": "es/stdlib/search",
+          "label": "search"
+        },
+        {
+          "type": "doc",
+          "id": "es/stdlib/money",
+          "label": "money"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Seguridad, criptografía e identidad",
+      "href": "/es/docs/category/stdlib-security",
+      "items": [
         {
           "type": "doc",
           "id": "es/stdlib/hash",
-          "label": "core.security.hash"
+          "label": "hash"
         },
         {
           "type": "doc",
-          "id": "es/stdlib/mac"
+          "id": "es/stdlib/mac",
+          "label": "mac"
+        },
+        {
+          "type": "doc",
+          "id": "es/stdlib/random",
+          "label": "random"
         },
         {
           "type": "doc",
           "id": "es/stdlib/subtle",
-          "label": "core.security.subtle"
+          "label": "subtle"
         },
         {
           "type": "doc",
-          "id": "es/stdlib/random"
+          "id": "es/stdlib/id",
+          "label": "id"
         },
         {
           "type": "doc",
-          "id": "es/stdlib/id"
-        },
-        {
-          "type": "doc",
-          "id": "es/stdlib/simd",
-          "label": "simd"
-        }
-      ],
-      "href": "/es/docs/category/stdlib-compute"
-    },
-    {
-      "type": "category",
-      "label": "Meta y pruebas",
-      "items": [
-        {
-          "type": "doc",
-          "id": "es/stdlib/meta",
-          "label": "meta"
-        },
-        {
-          "type": "doc",
-          "id": "es/stdlib/proof",
-          "label": "proof"
-        },
-        {
-          "type": "doc",
-          "id": "es/stdlib/theory-interop"
-        }
-      ],
-      "href": "/es/docs/category/stdlib-meta"
-    },
-    {
-      "type": "category",
-      "label": "Contextos y seguridad",
-      "items": [
-        {
-          "type": "doc",
-          "id": "es/stdlib/context",
-          "label": "context"
-        },
-        {
-          "type": "doc",
-          "id": "es/stdlib/security"
+          "id": "es/stdlib/security",
+          "label": "security"
         },
         {
           "type": "category",
           "label": "security — documentación completa",
+          "href": "/es/docs/stdlib/security/overview",
           "items": [
             {
               "type": "doc",
@@ -6888,7 +6955,8 @@
             },
             {
               "type": "category",
-              "label": "Primitivas criptográficas",
+              "label": "Primitivos criptográficos",
+              "href": "/es/docs/category/stdlib-security-crypto",
               "items": [
                 {
                   "type": "doc",
@@ -6918,12 +6986,12 @@
                   "type": "doc",
                   "id": "es/stdlib/security/auth-primitives"
                 }
-              ],
-              "href": "/es/docs/category/stdlib-security-crypto"
+              ]
             },
             {
               "type": "category",
-              "label": "Identidad, secretos y políticas",
+              "label": "Identidad, secretos, políticas",
+              "href": "/es/docs/category/stdlib-security-policy",
               "items": [
                 {
                   "type": "doc",
@@ -6945,152 +7013,270 @@
                   "type": "doc",
                   "id": "es/stdlib/security/capabilities"
                 }
-              ],
-              "href": "/es/docs/category/stdlib-security-policy"
+              ]
             }
-          ],
-          "href": "/es/docs/stdlib/security/overview"
+          ]
         }
-      ],
-      "href": "/es/docs/category/stdlib-security"
+      ]
     },
     {
       "type": "category",
-      "label": "Observabilidad",
+      "label": "Observabilidad y diagnóstico",
+      "href": "/es/docs/category/stdlib-observability",
       "items": [
         {
           "type": "doc",
           "id": "es/stdlib/tracing",
-          "label": "core.tracing"
+          "label": "tracing"
         },
         {
           "type": "doc",
           "id": "es/stdlib/metrics",
-          "label": "core.metrics"
+          "label": "metrics"
+        },
+        {
+          "type": "doc",
+          "id": "es/stdlib/diagnostics",
+          "label": "diagnostics"
         }
-      ],
-      "href": "/es/docs/category/stdlib-observability"
+      ]
     },
     {
       "type": "category",
-      "label": "Datos",
+      "label": "CLI, shell e interfaz de terminal",
+      "href": "/es/docs/category/stdlib-shell",
       "items": [
         {
           "type": "doc",
-          "id": "es/stdlib/database",
-          "label": "core.database (SQLite)"
+          "id": "es/stdlib/cli",
+          "label": "cli"
         },
         {
           "type": "doc",
-          "id": "es/stdlib/database-sqlite-architecture"
+          "id": "es/stdlib/shell",
+          "label": "shell"
         },
         {
-          "type": "doc",
-          "id": "es/stdlib/database-postgres",
-          "label": "core.database.postgres"
-        },
-        {
-          "type": "doc",
-          "id": "es/stdlib/database-mysql",
-          "label": "core.database.mysql"
-        },
-        {
-          "type": "doc",
-          "id": "es/stdlib/money",
-          "label": "Money"
-        },
-        {
-          "type": "doc",
-          "id": "es/stdlib/storage"
-        },
-        {
-          "type": "doc",
-          "id": "es/stdlib/cache"
-        },
-        {
-          "type": "doc",
-          "id": "es/stdlib/search"
-        },
-        {
-          "type": "doc",
-          "id": "es/stdlib/redis"
-        },
-        {
-          "type": "doc",
-          "id": "es/stdlib/archive"
-        },
-        {
-          "type": "doc",
-          "id": "es/stdlib/configuration"
+          "type": "category",
+          "label": "Framework TUI (term)",
+          "href": "/es/docs/stdlib/term/overview",
+          "items": [
+            {
+              "type": "category",
+              "label": "Conceptos",
+              "href": "/es/docs/category/term-concepts",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "es/stdlib/term/concepts/architecture"
+                },
+                {
+                  "type": "doc",
+                  "id": "es/stdlib/term/concepts/elm-pattern"
+                },
+                {
+                  "type": "doc",
+                  "id": "es/stdlib/term/concepts/event-loop"
+                },
+                {
+                  "type": "doc",
+                  "id": "es/stdlib/term/concepts/rendering"
+                },
+                {
+                  "type": "doc",
+                  "id": "es/stdlib/term/concepts/layout-system"
+                }
+              ]
+            },
+            {
+              "type": "doc",
+              "id": "es/stdlib/term/widgets/overview"
+            },
+            {
+              "type": "category",
+              "label": "Guías",
+              "href": "/es/docs/category/term-guides",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "es/stdlib/term/guides/async-commands"
+                },
+                {
+                  "type": "doc",
+                  "id": "es/stdlib/term/guides/styling-theming"
+                },
+                {
+                  "type": "doc",
+                  "id": "es/stdlib/term/guides/layout-guide"
+                },
+                {
+                  "type": "doc",
+                  "id": "es/stdlib/term/guides/keyboard-mouse"
+                },
+                {
+                  "type": "doc",
+                  "id": "es/stdlib/term/guides/testing-tui"
+                }
+              ]
+            },
+            {
+              "type": "category",
+              "label": "Ejemplos",
+              "href": "/es/docs/category/term-examples",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "es/stdlib/term/examples/counter"
+                },
+                {
+                  "type": "doc",
+                  "id": "es/stdlib/term/examples/todo-app"
+                },
+                {
+                  "type": "doc",
+                  "id": "es/stdlib/term/examples/dashboard"
+                }
+              ]
+            },
+            {
+              "type": "category",
+              "label": "Referencia de API",
+              "href": "/es/docs/category/term-reference",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "es/stdlib/term/reference/api-widgets"
+                },
+                {
+                  "type": "doc",
+                  "id": "es/stdlib/term/reference/api-app"
+                },
+                {
+                  "type": "doc",
+                  "id": "es/stdlib/term/reference/api-layout"
+                },
+                {
+                  "type": "doc",
+                  "id": "es/stdlib/term/reference/api-style"
+                },
+                {
+                  "type": "doc",
+                  "id": "es/stdlib/term/reference/api-event"
+                },
+                {
+                  "type": "doc",
+                  "id": "es/stdlib/term/reference/api-raw"
+                }
+              ]
+            },
+            {
+              "type": "doc",
+              "id": "es/stdlib/term/comparisons"
+            },
+            {
+              "type": "doc",
+              "id": "es/stdlib/term",
+              "label": "term"
+            }
+          ]
         }
-      ],
-      "href": "/es/docs/category/stdlib-data"
+      ]
     },
     {
       "type": "category",
-      "label": "Fundamentos",
+      "label": "Matemáticas y cómputo vectorial",
+      "href": "/es/docs/category/stdlib-compute",
       "items": [
         {
           "type": "doc",
-          "id": "es/stdlib/eval"
+          "id": "es/stdlib/math",
+          "label": "math"
         },
         {
           "type": "doc",
-          "id": "es/stdlib/control"
+          "id": "es/stdlib/simd",
+          "label": "simd"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Metaprogramación, herramientas y verificación",
+      "href": "/es/docs/category/stdlib-meta",
+      "items": [
+        {
+          "type": "doc",
+          "id": "es/stdlib/meta",
+          "label": "meta"
         },
         {
           "type": "doc",
-          "id": "es/stdlib/concurrency"
+          "id": "es/stdlib/cog",
+          "label": "cog"
         },
         {
           "type": "doc",
-          "id": "es/stdlib/logic"
+          "id": "es/stdlib/script",
+          "label": "script"
         },
+        {
+          "type": "doc",
+          "id": "es/stdlib/proof",
+          "label": "proof"
+        },
+        {
+          "type": "doc",
+          "id": "es/stdlib/verify",
+          "label": "verify"
+        },
+        {
+          "type": "doc",
+          "id": "es/stdlib/architecture",
+          "label": "architecture"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Semántica formal y fundamentos",
+      "href": "/es/docs/category/stdlib-foundations",
+      "items": [
         {
           "type": "doc",
           "id": "es/stdlib/types",
-          "label": "core.types"
+          "label": "types"
+        },
+        {
+          "type": "doc",
+          "id": "es/stdlib/logic",
+          "label": "logic"
+        },
+        {
+          "type": "doc",
+          "id": "es/stdlib/concurrency",
+          "label": "concurrency"
+        },
+        {
+          "type": "doc",
+          "id": "es/stdlib/control",
+          "label": "control"
+        },
+        {
+          "type": "doc",
+          "id": "es/stdlib/eval",
+          "label": "eval"
         },
         {
           "type": "doc",
           "id": "es/stdlib/action",
-          "label": "core.action"
+          "label": "action"
         },
         {
           "type": "doc",
-          "id": "es/stdlib/architecture"
-        },
-        {
-          "type": "doc",
-          "id": "es/stdlib/verify"
+          "id": "es/stdlib/theory-interop",
+          "label": "theory_interop"
         }
-      ],
-      "href": "/es/docs/category/stdlib-foundations"
-    },
-    {
-      "type": "category",
-      "label": "Scripting de shell",
-      "items": [
-        {
-          "type": "doc",
-          "id": "es/stdlib/shell",
-          "label": "core.shell"
-        },
-        {
-          "type": "doc",
-          "id": "es/stdlib/cli",
-          "label": "core.cli"
-        },
-        {
-          "type": "doc",
-          "id": "es/stdlib/cog"
-        },
-        {
-          "type": "doc",
-          "id": "es/stdlib/script"
-        }
-      ],
-      "href": "/es/docs/category/stdlib-shell"
+      ]
     }
   ],
   "es-architecture": [
@@ -7121,6 +7307,10 @@
     {
       "type": "doc",
       "id": "es/architecture/no-libc-architecture"
+    },
+    {
+      "type": "doc",
+      "id": "es/architecture/intrinsic-and-abi-contracts"
     },
     {
       "type": "doc",
@@ -7161,6 +7351,10 @@
     {
       "type": "doc",
       "id": "es/architecture/module-system"
+    },
+    {
+      "type": "doc",
+      "id": "es/architecture/stdlib-ring-architecture"
     },
     {
       "type": "doc",
@@ -7288,11 +7482,15 @@
         },
         {
           "type": "doc",
-          "id": "fr/getting-started/hello-world"
+          "id": "fr/getting-started/first-hour"
         },
         {
           "type": "doc",
-          "id": "fr/getting-started/first-hour"
+          "id": "fr/getting-started/mental-model"
+        },
+        {
+          "type": "doc",
+          "id": "fr/getting-started/hello-world"
         },
         {
           "type": "doc",
@@ -8254,7 +8452,8 @@
     },
     {
       "type": "category",
-      "label": "Cœur",
+      "label": "Noyau et primitives",
+      "href": "/fr/docs/category/stdlib-core",
       "items": [
         {
           "type": "doc",
@@ -8274,7 +8473,7 @@
         {
           "type": "doc",
           "id": "fr/stdlib/decimal",
-          "label": "core.text.numeric.decimal"
+          "label": "text.numeric.decimal"
         },
         {
           "type": "doc",
@@ -8286,13 +8485,18 @@
           "id": "fr/stdlib/intrinsics",
           "label": "intrinsics"
         }
-      ],
-      "href": "/fr/docs/category/stdlib-core"
+      ]
     },
     {
       "type": "category",
-      "label": "E/S et système",
+      "label": "Système, E/S et signaux",
+      "href": "/fr/docs/category/stdlib-io",
       "items": [
+        {
+          "type": "doc",
+          "id": "fr/stdlib/sys",
+          "label": "sys"
+        },
         {
           "type": "doc",
           "id": "fr/stdlib/io",
@@ -8305,144 +8509,16 @@
         },
         {
           "type": "doc",
-          "id": "fr/stdlib/sys",
-          "label": "sys"
-        },
-        {
-          "type": "category",
-          "label": "Framework TUI (term)",
-          "items": [
-            {
-              "type": "category",
-              "label": "Concepts",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "fr/stdlib/term/concepts/architecture"
-                },
-                {
-                  "type": "doc",
-                  "id": "fr/stdlib/term/concepts/elm-pattern"
-                },
-                {
-                  "type": "doc",
-                  "id": "fr/stdlib/term/concepts/event-loop"
-                },
-                {
-                  "type": "doc",
-                  "id": "fr/stdlib/term/concepts/rendering"
-                },
-                {
-                  "type": "doc",
-                  "id": "fr/stdlib/term/concepts/layout-system"
-                }
-              ],
-              "href": "/fr/docs/category/term-concepts"
-            },
-            {
-              "type": "doc",
-              "id": "fr/stdlib/term/widgets/overview"
-            },
-            {
-              "type": "category",
-              "label": "Guides",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "fr/stdlib/term/guides/async-commands"
-                },
-                {
-                  "type": "doc",
-                  "id": "fr/stdlib/term/guides/styling-theming"
-                },
-                {
-                  "type": "doc",
-                  "id": "fr/stdlib/term/guides/layout-guide"
-                },
-                {
-                  "type": "doc",
-                  "id": "fr/stdlib/term/guides/keyboard-mouse"
-                },
-                {
-                  "type": "doc",
-                  "id": "fr/stdlib/term/guides/testing-tui"
-                }
-              ],
-              "href": "/fr/docs/category/term-guides"
-            },
-            {
-              "type": "category",
-              "label": "Exemples",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "fr/stdlib/term/examples/counter"
-                },
-                {
-                  "type": "doc",
-                  "id": "fr/stdlib/term/examples/todo-app"
-                },
-                {
-                  "type": "doc",
-                  "id": "fr/stdlib/term/examples/dashboard"
-                }
-              ],
-              "href": "/fr/docs/category/term-examples"
-            },
-            {
-              "type": "category",
-              "label": "Référence API",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "fr/stdlib/term/reference/api-widgets"
-                },
-                {
-                  "type": "doc",
-                  "id": "fr/stdlib/term/reference/api-app"
-                },
-                {
-                  "type": "doc",
-                  "id": "fr/stdlib/term/reference/api-layout"
-                },
-                {
-                  "type": "doc",
-                  "id": "fr/stdlib/term/reference/api-style"
-                },
-                {
-                  "type": "doc",
-                  "id": "fr/stdlib/term/reference/api-event"
-                },
-                {
-                  "type": "doc",
-                  "id": "fr/stdlib/term/reference/api-raw"
-                }
-              ],
-              "href": "/fr/docs/category/term-reference"
-            },
-            {
-              "type": "doc",
-              "id": "fr/stdlib/term/comparisons"
-            },
-            {
-              "type": "doc",
-              "id": "fr/stdlib/term"
-            }
-          ],
-          "href": "/fr/docs/stdlib/term/overview"
+          "id": "fr/stdlib/signal",
+          "label": "signal"
         }
-      ],
-      "href": "/fr/docs/category/stdlib-io"
+      ]
     },
     {
       "type": "category",
-      "label": "Concurrence",
+      "label": "Concurrence, runtime et contextes",
+      "href": "/fr/docs/category/stdlib-concurrency",
       "items": [
-        {
-          "type": "doc",
-          "id": "fr/stdlib/async",
-          "label": "async"
-        },
         {
           "type": "doc",
           "id": "fr/stdlib/sync",
@@ -8450,15 +8526,25 @@
         },
         {
           "type": "doc",
+          "id": "fr/stdlib/async",
+          "label": "async"
+        },
+        {
+          "type": "doc",
           "id": "fr/stdlib/runtime",
           "label": "runtime"
+        },
+        {
+          "type": "doc",
+          "id": "fr/stdlib/context",
+          "label": "context"
         }
-      ],
-      "href": "/fr/docs/category/stdlib-concurrency"
+      ]
     },
     {
       "type": "category",
-      "label": "Réseau",
+      "label": "Réseau et maillage de services",
+      "href": "/fr/docs/category/stdlib-network",
       "items": [
         {
           "type": "doc",
@@ -8468,15 +8554,12 @@
         {
           "type": "doc",
           "id": "fr/stdlib/http2",
-          "label": "core.net.http2"
-        },
-        {
-          "type": "doc",
-          "id": "fr/stdlib/quic-http3"
+          "label": "net.http2"
         },
         {
           "type": "category",
           "label": "TLS 1.3",
+          "href": "/fr/docs/stdlib/net/tls",
           "items": [
             {
               "type": "doc",
@@ -8494,12 +8577,12 @@
               "type": "doc",
               "id": "fr/stdlib/net/tls/record-layer"
             }
-          ],
-          "href": "/fr/docs/stdlib/net/tls"
+          ]
         },
         {
           "type": "category",
           "label": "QUIC",
+          "href": "/fr/docs/stdlib/net/quic",
           "items": [
             {
               "type": "doc",
@@ -8521,12 +8604,12 @@
               "type": "doc",
               "id": "fr/stdlib/net/quic/recovery"
             }
-          ],
-          "href": "/fr/docs/stdlib/net/quic"
+          ]
         },
         {
           "type": "category",
           "label": "HTTP/3",
+          "href": "/fr/docs/stdlib/net/http3",
           "items": [
             {
               "type": "doc",
@@ -8544,12 +8627,12 @@
               "type": "doc",
               "id": "fr/stdlib/net/http3/server-push"
             }
-          ],
-          "href": "/fr/docs/stdlib/net/http3"
+          ]
         },
         {
           "type": "category",
           "label": "Weft (framework serveur)",
+          "href": "/fr/docs/stdlib/net/weft/overview",
           "items": [
             {
               "type": "doc",
@@ -8595,23 +8678,25 @@
               "type": "doc",
               "id": "fr/stdlib/net/weft/dst"
             }
-          ],
-          "href": "/fr/docs/stdlib/net/weft/overview"
+          ]
         },
         {
           "type": "doc",
           "id": "fr/stdlib/proxy",
-          "label": "core.net.proxy"
+          "label": "net.proxy"
         },
         {
           "type": "doc",
-          "id": "fr/stdlib/protobuf",
-          "label": "core.protobuf"
-        },
-        {
-          "type": "doc",
-          "id": "fr/stdlib/compress"
-        },
+          "id": "fr/stdlib/mesh",
+          "label": "mesh"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Formats, compression et configuration",
+      "href": "/fr/docs/category/stdlib-formats",
+      "items": [
         {
           "type": "doc",
           "id": "fr/stdlib/encoding",
@@ -8619,91 +8704,117 @@
         },
         {
           "type": "doc",
-          "id": "fr/stdlib/signal"
+          "id": "fr/stdlib/protobuf",
+          "label": "protobuf"
         },
         {
           "type": "doc",
-          "id": "fr/stdlib/mesh"
+          "id": "fr/stdlib/compress",
+          "label": "compress"
+        },
+        {
+          "type": "doc",
+          "id": "fr/stdlib/archive",
+          "label": "archive"
+        },
+        {
+          "type": "doc",
+          "id": "fr/stdlib/configuration",
+          "label": "configuration"
         }
-      ],
-      "href": "/fr/docs/category/stdlib-network"
+      ]
     },
     {
       "type": "category",
-      "label": "Calcul",
+      "label": "Bases de données, cache et stockage",
+      "href": "/fr/docs/category/stdlib-data",
       "items": [
         {
           "type": "doc",
-          "id": "fr/stdlib/math",
-          "label": "math"
+          "id": "fr/stdlib/database",
+          "label": "database (Spindle)"
         },
+        {
+          "type": "doc",
+          "id": "fr/stdlib/database-sqlite-architecture",
+          "label": "database.sqlite (loom)"
+        },
+        {
+          "type": "doc",
+          "id": "fr/stdlib/database-postgres",
+          "label": "database.postgres"
+        },
+        {
+          "type": "doc",
+          "id": "fr/stdlib/database-mysql",
+          "label": "database.mysql"
+        },
+        {
+          "type": "doc",
+          "id": "fr/stdlib/redis",
+          "label": "redis"
+        },
+        {
+          "type": "doc",
+          "id": "fr/stdlib/cache",
+          "label": "cache"
+        },
+        {
+          "type": "doc",
+          "id": "fr/stdlib/storage",
+          "label": "storage"
+        },
+        {
+          "type": "doc",
+          "id": "fr/stdlib/search",
+          "label": "search"
+        },
+        {
+          "type": "doc",
+          "id": "fr/stdlib/money",
+          "label": "money"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Sécurité, cryptographie et identité",
+      "href": "/fr/docs/category/stdlib-security",
+      "items": [
         {
           "type": "doc",
           "id": "fr/stdlib/hash",
-          "label": "core.security.hash"
+          "label": "hash"
         },
         {
           "type": "doc",
-          "id": "fr/stdlib/mac"
+          "id": "fr/stdlib/mac",
+          "label": "mac"
+        },
+        {
+          "type": "doc",
+          "id": "fr/stdlib/random",
+          "label": "random"
         },
         {
           "type": "doc",
           "id": "fr/stdlib/subtle",
-          "label": "core.security.subtle"
+          "label": "subtle"
         },
         {
           "type": "doc",
-          "id": "fr/stdlib/random"
+          "id": "fr/stdlib/id",
+          "label": "id"
         },
         {
           "type": "doc",
-          "id": "fr/stdlib/id"
-        },
-        {
-          "type": "doc",
-          "id": "fr/stdlib/simd",
-          "label": "simd"
-        }
-      ],
-      "href": "/fr/docs/category/stdlib-compute"
-    },
-    {
-      "type": "category",
-      "label": "Méta et preuves",
-      "items": [
-        {
-          "type": "doc",
-          "id": "fr/stdlib/meta",
-          "label": "meta"
-        },
-        {
-          "type": "doc",
-          "id": "fr/stdlib/proof",
-          "label": "proof"
-        },
-        {
-          "type": "doc",
-          "id": "fr/stdlib/theory-interop"
-        }
-      ],
-      "href": "/fr/docs/category/stdlib-meta"
-    },
-    {
-      "type": "category",
-      "label": "Contextes et sécurité",
-      "items": [
-        {
-          "type": "doc",
-          "id": "fr/stdlib/context",
-          "label": "context"
-        },
-        {
-          "type": "doc",
-          "id": "fr/stdlib/security"
+          "id": "fr/stdlib/security",
+          "label": "security"
         },
         {
           "type": "category",
           "label": "security — documentation complète",
+          "href": "/fr/docs/stdlib/security/overview",
           "items": [
             {
               "type": "doc",
@@ -8712,6 +8823,7 @@
             {
               "type": "category",
               "label": "Primitives cryptographiques",
+              "href": "/fr/docs/category/stdlib-security-crypto",
               "items": [
                 {
                   "type": "doc",
@@ -8741,12 +8853,12 @@
                   "type": "doc",
                   "id": "fr/stdlib/security/auth-primitives"
                 }
-              ],
-              "href": "/fr/docs/category/stdlib-security-crypto"
+              ]
             },
             {
               "type": "category",
-              "label": "Identité, secrets et politiques",
+              "label": "Identité, secrets, politiques",
+              "href": "/fr/docs/category/stdlib-security-policy",
               "items": [
                 {
                   "type": "doc",
@@ -8768,152 +8880,270 @@
                   "type": "doc",
                   "id": "fr/stdlib/security/capabilities"
                 }
-              ],
-              "href": "/fr/docs/category/stdlib-security-policy"
+              ]
             }
-          ],
-          "href": "/fr/docs/stdlib/security/overview"
+          ]
         }
-      ],
-      "href": "/fr/docs/category/stdlib-security"
+      ]
     },
     {
       "type": "category",
-      "label": "Observabilité",
+      "label": "Observabilité et diagnostics",
+      "href": "/fr/docs/category/stdlib-observability",
       "items": [
         {
           "type": "doc",
           "id": "fr/stdlib/tracing",
-          "label": "core.tracing"
+          "label": "tracing"
         },
         {
           "type": "doc",
           "id": "fr/stdlib/metrics",
-          "label": "core.metrics"
+          "label": "metrics"
+        },
+        {
+          "type": "doc",
+          "id": "fr/stdlib/diagnostics",
+          "label": "diagnostics"
         }
-      ],
-      "href": "/fr/docs/category/stdlib-observability"
+      ]
     },
     {
       "type": "category",
-      "label": "Données",
+      "label": "CLI, shell et interface terminal",
+      "href": "/fr/docs/category/stdlib-shell",
       "items": [
         {
           "type": "doc",
-          "id": "fr/stdlib/database",
-          "label": "core.database (SQLite)"
+          "id": "fr/stdlib/cli",
+          "label": "cli"
         },
         {
           "type": "doc",
-          "id": "fr/stdlib/database-sqlite-architecture"
+          "id": "fr/stdlib/shell",
+          "label": "shell"
         },
         {
-          "type": "doc",
-          "id": "fr/stdlib/database-postgres",
-          "label": "core.database.postgres"
-        },
-        {
-          "type": "doc",
-          "id": "fr/stdlib/database-mysql",
-          "label": "core.database.mysql"
-        },
-        {
-          "type": "doc",
-          "id": "fr/stdlib/money",
-          "label": "Money"
-        },
-        {
-          "type": "doc",
-          "id": "fr/stdlib/storage"
-        },
-        {
-          "type": "doc",
-          "id": "fr/stdlib/cache"
-        },
-        {
-          "type": "doc",
-          "id": "fr/stdlib/search"
-        },
-        {
-          "type": "doc",
-          "id": "fr/stdlib/redis"
-        },
-        {
-          "type": "doc",
-          "id": "fr/stdlib/archive"
-        },
-        {
-          "type": "doc",
-          "id": "fr/stdlib/configuration"
+          "type": "category",
+          "label": "Framework TUI (term)",
+          "href": "/fr/docs/stdlib/term/overview",
+          "items": [
+            {
+              "type": "category",
+              "label": "Concepts",
+              "href": "/fr/docs/category/term-concepts",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "fr/stdlib/term/concepts/architecture"
+                },
+                {
+                  "type": "doc",
+                  "id": "fr/stdlib/term/concepts/elm-pattern"
+                },
+                {
+                  "type": "doc",
+                  "id": "fr/stdlib/term/concepts/event-loop"
+                },
+                {
+                  "type": "doc",
+                  "id": "fr/stdlib/term/concepts/rendering"
+                },
+                {
+                  "type": "doc",
+                  "id": "fr/stdlib/term/concepts/layout-system"
+                }
+              ]
+            },
+            {
+              "type": "doc",
+              "id": "fr/stdlib/term/widgets/overview"
+            },
+            {
+              "type": "category",
+              "label": "Guides",
+              "href": "/fr/docs/category/term-guides",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "fr/stdlib/term/guides/async-commands"
+                },
+                {
+                  "type": "doc",
+                  "id": "fr/stdlib/term/guides/styling-theming"
+                },
+                {
+                  "type": "doc",
+                  "id": "fr/stdlib/term/guides/layout-guide"
+                },
+                {
+                  "type": "doc",
+                  "id": "fr/stdlib/term/guides/keyboard-mouse"
+                },
+                {
+                  "type": "doc",
+                  "id": "fr/stdlib/term/guides/testing-tui"
+                }
+              ]
+            },
+            {
+              "type": "category",
+              "label": "Exemples",
+              "href": "/fr/docs/category/term-examples",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "fr/stdlib/term/examples/counter"
+                },
+                {
+                  "type": "doc",
+                  "id": "fr/stdlib/term/examples/todo-app"
+                },
+                {
+                  "type": "doc",
+                  "id": "fr/stdlib/term/examples/dashboard"
+                }
+              ]
+            },
+            {
+              "type": "category",
+              "label": "Référence API",
+              "href": "/fr/docs/category/term-reference",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "fr/stdlib/term/reference/api-widgets"
+                },
+                {
+                  "type": "doc",
+                  "id": "fr/stdlib/term/reference/api-app"
+                },
+                {
+                  "type": "doc",
+                  "id": "fr/stdlib/term/reference/api-layout"
+                },
+                {
+                  "type": "doc",
+                  "id": "fr/stdlib/term/reference/api-style"
+                },
+                {
+                  "type": "doc",
+                  "id": "fr/stdlib/term/reference/api-event"
+                },
+                {
+                  "type": "doc",
+                  "id": "fr/stdlib/term/reference/api-raw"
+                }
+              ]
+            },
+            {
+              "type": "doc",
+              "id": "fr/stdlib/term/comparisons"
+            },
+            {
+              "type": "doc",
+              "id": "fr/stdlib/term",
+              "label": "term"
+            }
+          ]
         }
-      ],
-      "href": "/fr/docs/category/stdlib-data"
+      ]
     },
     {
       "type": "category",
-      "label": "Fondements",
+      "label": "Mathématiques et calcul vectoriel",
+      "href": "/fr/docs/category/stdlib-compute",
       "items": [
         {
           "type": "doc",
-          "id": "fr/stdlib/eval"
+          "id": "fr/stdlib/math",
+          "label": "math"
         },
         {
           "type": "doc",
-          "id": "fr/stdlib/control"
+          "id": "fr/stdlib/simd",
+          "label": "simd"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Métaprogrammation, outils et vérification",
+      "href": "/fr/docs/category/stdlib-meta",
+      "items": [
+        {
+          "type": "doc",
+          "id": "fr/stdlib/meta",
+          "label": "meta"
         },
         {
           "type": "doc",
-          "id": "fr/stdlib/concurrency"
+          "id": "fr/stdlib/cog",
+          "label": "cog"
         },
         {
           "type": "doc",
-          "id": "fr/stdlib/logic"
+          "id": "fr/stdlib/script",
+          "label": "script"
         },
+        {
+          "type": "doc",
+          "id": "fr/stdlib/proof",
+          "label": "proof"
+        },
+        {
+          "type": "doc",
+          "id": "fr/stdlib/verify",
+          "label": "verify"
+        },
+        {
+          "type": "doc",
+          "id": "fr/stdlib/architecture",
+          "label": "architecture"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Sémantique formelle et fondements",
+      "href": "/fr/docs/category/stdlib-foundations",
+      "items": [
         {
           "type": "doc",
           "id": "fr/stdlib/types",
-          "label": "core.types"
+          "label": "types"
+        },
+        {
+          "type": "doc",
+          "id": "fr/stdlib/logic",
+          "label": "logic"
+        },
+        {
+          "type": "doc",
+          "id": "fr/stdlib/concurrency",
+          "label": "concurrency"
+        },
+        {
+          "type": "doc",
+          "id": "fr/stdlib/control",
+          "label": "control"
+        },
+        {
+          "type": "doc",
+          "id": "fr/stdlib/eval",
+          "label": "eval"
         },
         {
           "type": "doc",
           "id": "fr/stdlib/action",
-          "label": "core.action"
+          "label": "action"
         },
         {
           "type": "doc",
-          "id": "fr/stdlib/architecture"
-        },
-        {
-          "type": "doc",
-          "id": "fr/stdlib/verify"
+          "id": "fr/stdlib/theory-interop",
+          "label": "theory_interop"
         }
-      ],
-      "href": "/fr/docs/category/stdlib-foundations"
-    },
-    {
-      "type": "category",
-      "label": "Scripting shell",
-      "items": [
-        {
-          "type": "doc",
-          "id": "fr/stdlib/shell",
-          "label": "core.shell"
-        },
-        {
-          "type": "doc",
-          "id": "fr/stdlib/cli",
-          "label": "core.cli"
-        },
-        {
-          "type": "doc",
-          "id": "fr/stdlib/cog"
-        },
-        {
-          "type": "doc",
-          "id": "fr/stdlib/script"
-        }
-      ],
-      "href": "/fr/docs/category/stdlib-shell"
+      ]
     }
   ],
   "fr-architecture": [
@@ -8944,6 +9174,10 @@
     {
       "type": "doc",
       "id": "fr/architecture/no-libc-architecture"
+    },
+    {
+      "type": "doc",
+      "id": "fr/architecture/intrinsic-and-abi-contracts"
     },
     {
       "type": "doc",
@@ -8984,6 +9218,10 @@
     {
       "type": "doc",
       "id": "fr/architecture/module-system"
+    },
+    {
+      "type": "doc",
+      "id": "fr/architecture/stdlib-ring-architecture"
     },
     {
       "type": "doc",
@@ -9111,11 +9349,15 @@
         },
         {
           "type": "doc",
-          "id": "de/getting-started/hello-world"
+          "id": "de/getting-started/first-hour"
         },
         {
           "type": "doc",
-          "id": "de/getting-started/first-hour"
+          "id": "de/getting-started/mental-model"
+        },
+        {
+          "type": "doc",
+          "id": "de/getting-started/hello-world"
         },
         {
           "type": "doc",
@@ -10077,7 +10319,8 @@
     },
     {
       "type": "category",
-      "label": "Kernmodule",
+      "label": "Kern & Primitive",
+      "href": "/de/docs/category/stdlib-core",
       "items": [
         {
           "type": "doc",
@@ -10097,7 +10340,7 @@
         {
           "type": "doc",
           "id": "de/stdlib/decimal",
-          "label": "core.text.numeric.decimal"
+          "label": "text.numeric.decimal"
         },
         {
           "type": "doc",
@@ -10109,13 +10352,18 @@
           "id": "de/stdlib/intrinsics",
           "label": "intrinsics"
         }
-      ],
-      "href": "/de/docs/category/stdlib-core"
+      ]
     },
     {
       "type": "category",
-      "label": "E/A & System",
+      "label": "System, E/A & Signale",
+      "href": "/de/docs/category/stdlib-io",
       "items": [
+        {
+          "type": "doc",
+          "id": "de/stdlib/sys",
+          "label": "sys"
+        },
         {
           "type": "doc",
           "id": "de/stdlib/io",
@@ -10128,144 +10376,16 @@
         },
         {
           "type": "doc",
-          "id": "de/stdlib/sys",
-          "label": "sys"
-        },
-        {
-          "type": "category",
-          "label": "TUI-Framework (term)",
-          "items": [
-            {
-              "type": "category",
-              "label": "Konzepte",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "de/stdlib/term/concepts/architecture"
-                },
-                {
-                  "type": "doc",
-                  "id": "de/stdlib/term/concepts/elm-pattern"
-                },
-                {
-                  "type": "doc",
-                  "id": "de/stdlib/term/concepts/event-loop"
-                },
-                {
-                  "type": "doc",
-                  "id": "de/stdlib/term/concepts/rendering"
-                },
-                {
-                  "type": "doc",
-                  "id": "de/stdlib/term/concepts/layout-system"
-                }
-              ],
-              "href": "/de/docs/category/term-concepts"
-            },
-            {
-              "type": "doc",
-              "id": "de/stdlib/term/widgets/overview"
-            },
-            {
-              "type": "category",
-              "label": "Leitfäden",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "de/stdlib/term/guides/async-commands"
-                },
-                {
-                  "type": "doc",
-                  "id": "de/stdlib/term/guides/styling-theming"
-                },
-                {
-                  "type": "doc",
-                  "id": "de/stdlib/term/guides/layout-guide"
-                },
-                {
-                  "type": "doc",
-                  "id": "de/stdlib/term/guides/keyboard-mouse"
-                },
-                {
-                  "type": "doc",
-                  "id": "de/stdlib/term/guides/testing-tui"
-                }
-              ],
-              "href": "/de/docs/category/term-guides"
-            },
-            {
-              "type": "category",
-              "label": "Beispiele",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "de/stdlib/term/examples/counter"
-                },
-                {
-                  "type": "doc",
-                  "id": "de/stdlib/term/examples/todo-app"
-                },
-                {
-                  "type": "doc",
-                  "id": "de/stdlib/term/examples/dashboard"
-                }
-              ],
-              "href": "/de/docs/category/term-examples"
-            },
-            {
-              "type": "category",
-              "label": "API-Referenz",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "de/stdlib/term/reference/api-widgets"
-                },
-                {
-                  "type": "doc",
-                  "id": "de/stdlib/term/reference/api-app"
-                },
-                {
-                  "type": "doc",
-                  "id": "de/stdlib/term/reference/api-layout"
-                },
-                {
-                  "type": "doc",
-                  "id": "de/stdlib/term/reference/api-style"
-                },
-                {
-                  "type": "doc",
-                  "id": "de/stdlib/term/reference/api-event"
-                },
-                {
-                  "type": "doc",
-                  "id": "de/stdlib/term/reference/api-raw"
-                }
-              ],
-              "href": "/de/docs/category/term-reference"
-            },
-            {
-              "type": "doc",
-              "id": "de/stdlib/term/comparisons"
-            },
-            {
-              "type": "doc",
-              "id": "de/stdlib/term"
-            }
-          ],
-          "href": "/de/docs/stdlib/term/overview"
+          "id": "de/stdlib/signal",
+          "label": "signal"
         }
-      ],
-      "href": "/de/docs/category/stdlib-io"
+      ]
     },
     {
       "type": "category",
-      "label": "Nebenläufigkeit",
+      "label": "Nebenläufigkeit, Runtime & Kontexte",
+      "href": "/de/docs/category/stdlib-concurrency",
       "items": [
-        {
-          "type": "doc",
-          "id": "de/stdlib/async",
-          "label": "async"
-        },
         {
           "type": "doc",
           "id": "de/stdlib/sync",
@@ -10273,15 +10393,25 @@
         },
         {
           "type": "doc",
+          "id": "de/stdlib/async",
+          "label": "async"
+        },
+        {
+          "type": "doc",
           "id": "de/stdlib/runtime",
           "label": "runtime"
+        },
+        {
+          "type": "doc",
+          "id": "de/stdlib/context",
+          "label": "context"
         }
-      ],
-      "href": "/de/docs/category/stdlib-concurrency"
+      ]
     },
     {
       "type": "category",
-      "label": "Netzwerk",
+      "label": "Netzwerk & Service Mesh",
+      "href": "/de/docs/category/stdlib-network",
       "items": [
         {
           "type": "doc",
@@ -10291,15 +10421,12 @@
         {
           "type": "doc",
           "id": "de/stdlib/http2",
-          "label": "core.net.http2"
-        },
-        {
-          "type": "doc",
-          "id": "de/stdlib/quic-http3"
+          "label": "net.http2"
         },
         {
           "type": "category",
           "label": "TLS 1.3",
+          "href": "/de/docs/stdlib/net/tls",
           "items": [
             {
               "type": "doc",
@@ -10317,12 +10444,12 @@
               "type": "doc",
               "id": "de/stdlib/net/tls/record-layer"
             }
-          ],
-          "href": "/de/docs/stdlib/net/tls"
+          ]
         },
         {
           "type": "category",
           "label": "QUIC",
+          "href": "/de/docs/stdlib/net/quic",
           "items": [
             {
               "type": "doc",
@@ -10344,12 +10471,12 @@
               "type": "doc",
               "id": "de/stdlib/net/quic/recovery"
             }
-          ],
-          "href": "/de/docs/stdlib/net/quic"
+          ]
         },
         {
           "type": "category",
           "label": "HTTP/3",
+          "href": "/de/docs/stdlib/net/http3",
           "items": [
             {
               "type": "doc",
@@ -10367,12 +10494,12 @@
               "type": "doc",
               "id": "de/stdlib/net/http3/server-push"
             }
-          ],
-          "href": "/de/docs/stdlib/net/http3"
+          ]
         },
         {
           "type": "category",
           "label": "Weft (Server-Framework)",
+          "href": "/de/docs/stdlib/net/weft/overview",
           "items": [
             {
               "type": "doc",
@@ -10418,23 +10545,25 @@
               "type": "doc",
               "id": "de/stdlib/net/weft/dst"
             }
-          ],
-          "href": "/de/docs/stdlib/net/weft/overview"
+          ]
         },
         {
           "type": "doc",
           "id": "de/stdlib/proxy",
-          "label": "core.net.proxy"
+          "label": "net.proxy"
         },
         {
           "type": "doc",
-          "id": "de/stdlib/protobuf",
-          "label": "core.protobuf"
-        },
-        {
-          "type": "doc",
-          "id": "de/stdlib/compress"
-        },
+          "id": "de/stdlib/mesh",
+          "label": "mesh"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Formate, Kompression & Konfiguration",
+      "href": "/de/docs/category/stdlib-formats",
+      "items": [
         {
           "type": "doc",
           "id": "de/stdlib/encoding",
@@ -10442,91 +10571,117 @@
         },
         {
           "type": "doc",
-          "id": "de/stdlib/signal"
+          "id": "de/stdlib/protobuf",
+          "label": "protobuf"
         },
         {
           "type": "doc",
-          "id": "de/stdlib/mesh"
+          "id": "de/stdlib/compress",
+          "label": "compress"
+        },
+        {
+          "type": "doc",
+          "id": "de/stdlib/archive",
+          "label": "archive"
+        },
+        {
+          "type": "doc",
+          "id": "de/stdlib/configuration",
+          "label": "configuration"
         }
-      ],
-      "href": "/de/docs/category/stdlib-network"
+      ]
     },
     {
       "type": "category",
-      "label": "Berechnung",
+      "label": "Datenbanken, Cache & Speicher",
+      "href": "/de/docs/category/stdlib-data",
       "items": [
         {
           "type": "doc",
-          "id": "de/stdlib/math",
-          "label": "math"
+          "id": "de/stdlib/database",
+          "label": "database (Spindle)"
         },
+        {
+          "type": "doc",
+          "id": "de/stdlib/database-sqlite-architecture",
+          "label": "database.sqlite (loom)"
+        },
+        {
+          "type": "doc",
+          "id": "de/stdlib/database-postgres",
+          "label": "database.postgres"
+        },
+        {
+          "type": "doc",
+          "id": "de/stdlib/database-mysql",
+          "label": "database.mysql"
+        },
+        {
+          "type": "doc",
+          "id": "de/stdlib/redis",
+          "label": "redis"
+        },
+        {
+          "type": "doc",
+          "id": "de/stdlib/cache",
+          "label": "cache"
+        },
+        {
+          "type": "doc",
+          "id": "de/stdlib/storage",
+          "label": "storage"
+        },
+        {
+          "type": "doc",
+          "id": "de/stdlib/search",
+          "label": "search"
+        },
+        {
+          "type": "doc",
+          "id": "de/stdlib/money",
+          "label": "money"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Sicherheit, Kryptographie & Identität",
+      "href": "/de/docs/category/stdlib-security",
+      "items": [
         {
           "type": "doc",
           "id": "de/stdlib/hash",
-          "label": "core.security.hash"
+          "label": "hash"
         },
         {
           "type": "doc",
-          "id": "de/stdlib/mac"
+          "id": "de/stdlib/mac",
+          "label": "mac"
+        },
+        {
+          "type": "doc",
+          "id": "de/stdlib/random",
+          "label": "random"
         },
         {
           "type": "doc",
           "id": "de/stdlib/subtle",
-          "label": "core.security.subtle"
+          "label": "subtle"
         },
         {
           "type": "doc",
-          "id": "de/stdlib/random"
+          "id": "de/stdlib/id",
+          "label": "id"
         },
         {
           "type": "doc",
-          "id": "de/stdlib/id"
-        },
-        {
-          "type": "doc",
-          "id": "de/stdlib/simd",
-          "label": "simd"
-        }
-      ],
-      "href": "/de/docs/category/stdlib-compute"
-    },
-    {
-      "type": "category",
-      "label": "Meta & Beweise",
-      "items": [
-        {
-          "type": "doc",
-          "id": "de/stdlib/meta",
-          "label": "meta"
-        },
-        {
-          "type": "doc",
-          "id": "de/stdlib/proof",
-          "label": "proof"
-        },
-        {
-          "type": "doc",
-          "id": "de/stdlib/theory-interop"
-        }
-      ],
-      "href": "/de/docs/category/stdlib-meta"
-    },
-    {
-      "type": "category",
-      "label": "Kontexte & Sicherheit",
-      "items": [
-        {
-          "type": "doc",
-          "id": "de/stdlib/context",
-          "label": "context"
-        },
-        {
-          "type": "doc",
-          "id": "de/stdlib/security"
+          "id": "de/stdlib/security",
+          "label": "security"
         },
         {
           "type": "category",
           "label": "security — vollständige Doku",
+          "href": "/de/docs/stdlib/security/overview",
           "items": [
             {
               "type": "doc",
@@ -10534,7 +10689,8 @@
             },
             {
               "type": "category",
-              "label": "Kryptografische Primitive",
+              "label": "Kryptographische Primitive",
+              "href": "/de/docs/category/stdlib-security-crypto",
               "items": [
                 {
                   "type": "doc",
@@ -10564,12 +10720,12 @@
                   "type": "doc",
                   "id": "de/stdlib/security/auth-primitives"
                 }
-              ],
-              "href": "/de/docs/category/stdlib-security-crypto"
+              ]
             },
             {
               "type": "category",
-              "label": "Identität, Geheimnisse & Richtlinien",
+              "label": "Identität, Geheimnisse, Richtlinien",
+              "href": "/de/docs/category/stdlib-security-policy",
               "items": [
                 {
                   "type": "doc",
@@ -10591,152 +10747,270 @@
                   "type": "doc",
                   "id": "de/stdlib/security/capabilities"
                 }
-              ],
-              "href": "/de/docs/category/stdlib-security-policy"
+              ]
             }
-          ],
-          "href": "/de/docs/stdlib/security/overview"
+          ]
         }
-      ],
-      "href": "/de/docs/category/stdlib-security"
+      ]
     },
     {
       "type": "category",
-      "label": "Beobachtbarkeit",
+      "label": "Observability & Diagnose",
+      "href": "/de/docs/category/stdlib-observability",
       "items": [
         {
           "type": "doc",
           "id": "de/stdlib/tracing",
-          "label": "core.tracing"
+          "label": "tracing"
         },
         {
           "type": "doc",
           "id": "de/stdlib/metrics",
-          "label": "core.metrics"
+          "label": "metrics"
+        },
+        {
+          "type": "doc",
+          "id": "de/stdlib/diagnostics",
+          "label": "diagnostics"
         }
-      ],
-      "href": "/de/docs/category/stdlib-observability"
+      ]
     },
     {
       "type": "category",
-      "label": "Daten",
+      "label": "CLI, Shell & Terminal-UI",
+      "href": "/de/docs/category/stdlib-shell",
       "items": [
         {
           "type": "doc",
-          "id": "de/stdlib/database",
-          "label": "core.database (SQLite)"
+          "id": "de/stdlib/cli",
+          "label": "cli"
         },
         {
           "type": "doc",
-          "id": "de/stdlib/database-sqlite-architecture"
+          "id": "de/stdlib/shell",
+          "label": "shell"
         },
         {
-          "type": "doc",
-          "id": "de/stdlib/database-postgres",
-          "label": "core.database.postgres"
-        },
-        {
-          "type": "doc",
-          "id": "de/stdlib/database-mysql",
-          "label": "core.database.mysql"
-        },
-        {
-          "type": "doc",
-          "id": "de/stdlib/money",
-          "label": "Money"
-        },
-        {
-          "type": "doc",
-          "id": "de/stdlib/storage"
-        },
-        {
-          "type": "doc",
-          "id": "de/stdlib/cache"
-        },
-        {
-          "type": "doc",
-          "id": "de/stdlib/search"
-        },
-        {
-          "type": "doc",
-          "id": "de/stdlib/redis"
-        },
-        {
-          "type": "doc",
-          "id": "de/stdlib/archive"
-        },
-        {
-          "type": "doc",
-          "id": "de/stdlib/configuration"
+          "type": "category",
+          "label": "TUI-Framework (term)",
+          "href": "/de/docs/stdlib/term/overview",
+          "items": [
+            {
+              "type": "category",
+              "label": "Konzepte",
+              "href": "/de/docs/category/term-concepts",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "de/stdlib/term/concepts/architecture"
+                },
+                {
+                  "type": "doc",
+                  "id": "de/stdlib/term/concepts/elm-pattern"
+                },
+                {
+                  "type": "doc",
+                  "id": "de/stdlib/term/concepts/event-loop"
+                },
+                {
+                  "type": "doc",
+                  "id": "de/stdlib/term/concepts/rendering"
+                },
+                {
+                  "type": "doc",
+                  "id": "de/stdlib/term/concepts/layout-system"
+                }
+              ]
+            },
+            {
+              "type": "doc",
+              "id": "de/stdlib/term/widgets/overview"
+            },
+            {
+              "type": "category",
+              "label": "Leitfäden",
+              "href": "/de/docs/category/term-guides",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "de/stdlib/term/guides/async-commands"
+                },
+                {
+                  "type": "doc",
+                  "id": "de/stdlib/term/guides/styling-theming"
+                },
+                {
+                  "type": "doc",
+                  "id": "de/stdlib/term/guides/layout-guide"
+                },
+                {
+                  "type": "doc",
+                  "id": "de/stdlib/term/guides/keyboard-mouse"
+                },
+                {
+                  "type": "doc",
+                  "id": "de/stdlib/term/guides/testing-tui"
+                }
+              ]
+            },
+            {
+              "type": "category",
+              "label": "Beispiele",
+              "href": "/de/docs/category/term-examples",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "de/stdlib/term/examples/counter"
+                },
+                {
+                  "type": "doc",
+                  "id": "de/stdlib/term/examples/todo-app"
+                },
+                {
+                  "type": "doc",
+                  "id": "de/stdlib/term/examples/dashboard"
+                }
+              ]
+            },
+            {
+              "type": "category",
+              "label": "API-Referenz",
+              "href": "/de/docs/category/term-reference",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "de/stdlib/term/reference/api-widgets"
+                },
+                {
+                  "type": "doc",
+                  "id": "de/stdlib/term/reference/api-app"
+                },
+                {
+                  "type": "doc",
+                  "id": "de/stdlib/term/reference/api-layout"
+                },
+                {
+                  "type": "doc",
+                  "id": "de/stdlib/term/reference/api-style"
+                },
+                {
+                  "type": "doc",
+                  "id": "de/stdlib/term/reference/api-event"
+                },
+                {
+                  "type": "doc",
+                  "id": "de/stdlib/term/reference/api-raw"
+                }
+              ]
+            },
+            {
+              "type": "doc",
+              "id": "de/stdlib/term/comparisons"
+            },
+            {
+              "type": "doc",
+              "id": "de/stdlib/term",
+              "label": "term"
+            }
+          ]
         }
-      ],
-      "href": "/de/docs/category/stdlib-data"
+      ]
     },
     {
       "type": "category",
-      "label": "Grundlagen",
+      "label": "Mathematik & Vektorrechnung",
+      "href": "/de/docs/category/stdlib-compute",
       "items": [
         {
           "type": "doc",
-          "id": "de/stdlib/eval"
+          "id": "de/stdlib/math",
+          "label": "math"
         },
         {
           "type": "doc",
-          "id": "de/stdlib/control"
+          "id": "de/stdlib/simd",
+          "label": "simd"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Metaprogrammierung, Werkzeuge & Verifikation",
+      "href": "/de/docs/category/stdlib-meta",
+      "items": [
+        {
+          "type": "doc",
+          "id": "de/stdlib/meta",
+          "label": "meta"
         },
         {
           "type": "doc",
-          "id": "de/stdlib/concurrency"
+          "id": "de/stdlib/cog",
+          "label": "cog"
         },
         {
           "type": "doc",
-          "id": "de/stdlib/logic"
+          "id": "de/stdlib/script",
+          "label": "script"
         },
+        {
+          "type": "doc",
+          "id": "de/stdlib/proof",
+          "label": "proof"
+        },
+        {
+          "type": "doc",
+          "id": "de/stdlib/verify",
+          "label": "verify"
+        },
+        {
+          "type": "doc",
+          "id": "de/stdlib/architecture",
+          "label": "architecture"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "Formale Semantik & Grundlagen",
+      "href": "/de/docs/category/stdlib-foundations",
+      "items": [
         {
           "type": "doc",
           "id": "de/stdlib/types",
-          "label": "core.types"
+          "label": "types"
+        },
+        {
+          "type": "doc",
+          "id": "de/stdlib/logic",
+          "label": "logic"
+        },
+        {
+          "type": "doc",
+          "id": "de/stdlib/concurrency",
+          "label": "concurrency"
+        },
+        {
+          "type": "doc",
+          "id": "de/stdlib/control",
+          "label": "control"
+        },
+        {
+          "type": "doc",
+          "id": "de/stdlib/eval",
+          "label": "eval"
         },
         {
           "type": "doc",
           "id": "de/stdlib/action",
-          "label": "core.action"
+          "label": "action"
         },
         {
           "type": "doc",
-          "id": "de/stdlib/architecture"
-        },
-        {
-          "type": "doc",
-          "id": "de/stdlib/verify"
+          "id": "de/stdlib/theory-interop",
+          "label": "theory_interop"
         }
-      ],
-      "href": "/de/docs/category/stdlib-foundations"
-    },
-    {
-      "type": "category",
-      "label": "Shell-Skripting",
-      "items": [
-        {
-          "type": "doc",
-          "id": "de/stdlib/shell",
-          "label": "core.shell"
-        },
-        {
-          "type": "doc",
-          "id": "de/stdlib/cli",
-          "label": "core.cli"
-        },
-        {
-          "type": "doc",
-          "id": "de/stdlib/cog"
-        },
-        {
-          "type": "doc",
-          "id": "de/stdlib/script"
-        }
-      ],
-      "href": "/de/docs/category/stdlib-shell"
+      ]
     }
   ],
   "de-architecture": [
@@ -10767,6 +11041,10 @@
     {
       "type": "doc",
       "id": "de/architecture/no-libc-architecture"
+    },
+    {
+      "type": "doc",
+      "id": "de/architecture/intrinsic-and-abi-contracts"
     },
     {
       "type": "doc",
@@ -10807,6 +11085,10 @@
     {
       "type": "doc",
       "id": "de/architecture/module-system"
+    },
+    {
+      "type": "doc",
+      "id": "de/architecture/stdlib-ring-architecture"
     },
     {
       "type": "doc",
@@ -10934,11 +11216,15 @@
         },
         {
           "type": "doc",
-          "id": "ja/getting-started/hello-world"
+          "id": "ja/getting-started/first-hour"
         },
         {
           "type": "doc",
-          "id": "ja/getting-started/first-hour"
+          "id": "ja/getting-started/mental-model"
+        },
+        {
+          "type": "doc",
+          "id": "ja/getting-started/hello-world"
         },
         {
           "type": "doc",
@@ -11900,7 +12186,8 @@
     },
     {
       "type": "category",
-      "label": "コア",
+      "label": "コアとプリミティブ",
+      "href": "/ja/docs/category/stdlib-core",
       "items": [
         {
           "type": "doc",
@@ -11920,7 +12207,7 @@
         {
           "type": "doc",
           "id": "ja/stdlib/decimal",
-          "label": "core.text.numeric.decimal"
+          "label": "text.numeric.decimal"
         },
         {
           "type": "doc",
@@ -11932,13 +12219,18 @@
           "id": "ja/stdlib/intrinsics",
           "label": "intrinsics"
         }
-      ],
-      "href": "/ja/docs/category/stdlib-core"
+      ]
     },
     {
       "type": "category",
-      "label": "I/O とシステム",
+      "label": "システム・I/O・シグナル",
+      "href": "/ja/docs/category/stdlib-io",
       "items": [
+        {
+          "type": "doc",
+          "id": "ja/stdlib/sys",
+          "label": "sys"
+        },
         {
           "type": "doc",
           "id": "ja/stdlib/io",
@@ -11951,144 +12243,16 @@
         },
         {
           "type": "doc",
-          "id": "ja/stdlib/sys",
-          "label": "sys"
-        },
-        {
-          "type": "category",
-          "label": "TUI フレームワーク (term)",
-          "items": [
-            {
-              "type": "category",
-              "label": "基本概念",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "ja/stdlib/term/concepts/architecture"
-                },
-                {
-                  "type": "doc",
-                  "id": "ja/stdlib/term/concepts/elm-pattern"
-                },
-                {
-                  "type": "doc",
-                  "id": "ja/stdlib/term/concepts/event-loop"
-                },
-                {
-                  "type": "doc",
-                  "id": "ja/stdlib/term/concepts/rendering"
-                },
-                {
-                  "type": "doc",
-                  "id": "ja/stdlib/term/concepts/layout-system"
-                }
-              ],
-              "href": "/ja/docs/category/term-concepts"
-            },
-            {
-              "type": "doc",
-              "id": "ja/stdlib/term/widgets/overview"
-            },
-            {
-              "type": "category",
-              "label": "実践ガイド",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "ja/stdlib/term/guides/async-commands"
-                },
-                {
-                  "type": "doc",
-                  "id": "ja/stdlib/term/guides/styling-theming"
-                },
-                {
-                  "type": "doc",
-                  "id": "ja/stdlib/term/guides/layout-guide"
-                },
-                {
-                  "type": "doc",
-                  "id": "ja/stdlib/term/guides/keyboard-mouse"
-                },
-                {
-                  "type": "doc",
-                  "id": "ja/stdlib/term/guides/testing-tui"
-                }
-              ],
-              "href": "/ja/docs/category/term-guides"
-            },
-            {
-              "type": "category",
-              "label": "サンプル",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "ja/stdlib/term/examples/counter"
-                },
-                {
-                  "type": "doc",
-                  "id": "ja/stdlib/term/examples/todo-app"
-                },
-                {
-                  "type": "doc",
-                  "id": "ja/stdlib/term/examples/dashboard"
-                }
-              ],
-              "href": "/ja/docs/category/term-examples"
-            },
-            {
-              "type": "category",
-              "label": "API リファレンス",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "ja/stdlib/term/reference/api-widgets"
-                },
-                {
-                  "type": "doc",
-                  "id": "ja/stdlib/term/reference/api-app"
-                },
-                {
-                  "type": "doc",
-                  "id": "ja/stdlib/term/reference/api-layout"
-                },
-                {
-                  "type": "doc",
-                  "id": "ja/stdlib/term/reference/api-style"
-                },
-                {
-                  "type": "doc",
-                  "id": "ja/stdlib/term/reference/api-event"
-                },
-                {
-                  "type": "doc",
-                  "id": "ja/stdlib/term/reference/api-raw"
-                }
-              ],
-              "href": "/ja/docs/category/term-reference"
-            },
-            {
-              "type": "doc",
-              "id": "ja/stdlib/term/comparisons"
-            },
-            {
-              "type": "doc",
-              "id": "ja/stdlib/term"
-            }
-          ],
-          "href": "/ja/docs/stdlib/term/overview"
+          "id": "ja/stdlib/signal",
+          "label": "signal"
         }
-      ],
-      "href": "/ja/docs/category/stdlib-io"
+      ]
     },
     {
       "type": "category",
-      "label": "並行処理",
+      "label": "並行処理・ランタイム・コンテキスト",
+      "href": "/ja/docs/category/stdlib-concurrency",
       "items": [
-        {
-          "type": "doc",
-          "id": "ja/stdlib/async",
-          "label": "async"
-        },
         {
           "type": "doc",
           "id": "ja/stdlib/sync",
@@ -12096,15 +12260,25 @@
         },
         {
           "type": "doc",
+          "id": "ja/stdlib/async",
+          "label": "async"
+        },
+        {
+          "type": "doc",
           "id": "ja/stdlib/runtime",
           "label": "runtime"
+        },
+        {
+          "type": "doc",
+          "id": "ja/stdlib/context",
+          "label": "context"
         }
-      ],
-      "href": "/ja/docs/category/stdlib-concurrency"
+      ]
     },
     {
       "type": "category",
-      "label": "ネットワーク",
+      "label": "ネットワークとサービスメッシュ",
+      "href": "/ja/docs/category/stdlib-network",
       "items": [
         {
           "type": "doc",
@@ -12114,15 +12288,12 @@
         {
           "type": "doc",
           "id": "ja/stdlib/http2",
-          "label": "core.net.http2"
-        },
-        {
-          "type": "doc",
-          "id": "ja/stdlib/quic-http3"
+          "label": "net.http2"
         },
         {
           "type": "category",
           "label": "TLS 1.3",
+          "href": "/ja/docs/stdlib/net/tls",
           "items": [
             {
               "type": "doc",
@@ -12140,12 +12311,12 @@
               "type": "doc",
               "id": "ja/stdlib/net/tls/record-layer"
             }
-          ],
-          "href": "/ja/docs/stdlib/net/tls"
+          ]
         },
         {
           "type": "category",
           "label": "QUIC",
+          "href": "/ja/docs/stdlib/net/quic",
           "items": [
             {
               "type": "doc",
@@ -12167,12 +12338,12 @@
               "type": "doc",
               "id": "ja/stdlib/net/quic/recovery"
             }
-          ],
-          "href": "/ja/docs/stdlib/net/quic"
+          ]
         },
         {
           "type": "category",
           "label": "HTTP/3",
+          "href": "/ja/docs/stdlib/net/http3",
           "items": [
             {
               "type": "doc",
@@ -12190,12 +12361,12 @@
               "type": "doc",
               "id": "ja/stdlib/net/http3/server-push"
             }
-          ],
-          "href": "/ja/docs/stdlib/net/http3"
+          ]
         },
         {
           "type": "category",
-          "label": "Weft (サーバーフレームワーク)",
+          "label": "Weft（サーバーフレームワーク）",
+          "href": "/ja/docs/stdlib/net/weft/overview",
           "items": [
             {
               "type": "doc",
@@ -12241,23 +12412,25 @@
               "type": "doc",
               "id": "ja/stdlib/net/weft/dst"
             }
-          ],
-          "href": "/ja/docs/stdlib/net/weft/overview"
+          ]
         },
         {
           "type": "doc",
           "id": "ja/stdlib/proxy",
-          "label": "core.net.proxy"
+          "label": "net.proxy"
         },
         {
           "type": "doc",
-          "id": "ja/stdlib/protobuf",
-          "label": "core.protobuf"
-        },
-        {
-          "type": "doc",
-          "id": "ja/stdlib/compress"
-        },
+          "id": "ja/stdlib/mesh",
+          "label": "mesh"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "データ形式・圧縮・設定",
+      "href": "/ja/docs/category/stdlib-formats",
+      "items": [
         {
           "type": "doc",
           "id": "ja/stdlib/encoding",
@@ -12265,91 +12438,117 @@
         },
         {
           "type": "doc",
-          "id": "ja/stdlib/signal"
+          "id": "ja/stdlib/protobuf",
+          "label": "protobuf"
         },
         {
           "type": "doc",
-          "id": "ja/stdlib/mesh"
+          "id": "ja/stdlib/compress",
+          "label": "compress"
+        },
+        {
+          "type": "doc",
+          "id": "ja/stdlib/archive",
+          "label": "archive"
+        },
+        {
+          "type": "doc",
+          "id": "ja/stdlib/configuration",
+          "label": "configuration"
         }
-      ],
-      "href": "/ja/docs/category/stdlib-network"
+      ]
     },
     {
       "type": "category",
-      "label": "数値計算",
+      "label": "データベース・キャッシュ・ストレージ",
+      "href": "/ja/docs/category/stdlib-data",
       "items": [
         {
           "type": "doc",
-          "id": "ja/stdlib/math",
-          "label": "math"
+          "id": "ja/stdlib/database",
+          "label": "database (Spindle)"
         },
+        {
+          "type": "doc",
+          "id": "ja/stdlib/database-sqlite-architecture",
+          "label": "database.sqlite (loom)"
+        },
+        {
+          "type": "doc",
+          "id": "ja/stdlib/database-postgres",
+          "label": "database.postgres"
+        },
+        {
+          "type": "doc",
+          "id": "ja/stdlib/database-mysql",
+          "label": "database.mysql"
+        },
+        {
+          "type": "doc",
+          "id": "ja/stdlib/redis",
+          "label": "redis"
+        },
+        {
+          "type": "doc",
+          "id": "ja/stdlib/cache",
+          "label": "cache"
+        },
+        {
+          "type": "doc",
+          "id": "ja/stdlib/storage",
+          "label": "storage"
+        },
+        {
+          "type": "doc",
+          "id": "ja/stdlib/search",
+          "label": "search"
+        },
+        {
+          "type": "doc",
+          "id": "ja/stdlib/money",
+          "label": "money"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "セキュリティ・暗号・アイデンティティ",
+      "href": "/ja/docs/category/stdlib-security",
+      "items": [
         {
           "type": "doc",
           "id": "ja/stdlib/hash",
-          "label": "core.security.hash"
+          "label": "hash"
         },
         {
           "type": "doc",
-          "id": "ja/stdlib/mac"
+          "id": "ja/stdlib/mac",
+          "label": "mac"
+        },
+        {
+          "type": "doc",
+          "id": "ja/stdlib/random",
+          "label": "random"
         },
         {
           "type": "doc",
           "id": "ja/stdlib/subtle",
-          "label": "core.security.subtle"
+          "label": "subtle"
         },
         {
           "type": "doc",
-          "id": "ja/stdlib/random"
+          "id": "ja/stdlib/id",
+          "label": "id"
         },
         {
           "type": "doc",
-          "id": "ja/stdlib/id"
-        },
-        {
-          "type": "doc",
-          "id": "ja/stdlib/simd",
-          "label": "simd"
-        }
-      ],
-      "href": "/ja/docs/category/stdlib-compute"
-    },
-    {
-      "type": "category",
-      "label": "メタと証明",
-      "items": [
-        {
-          "type": "doc",
-          "id": "ja/stdlib/meta",
-          "label": "meta"
-        },
-        {
-          "type": "doc",
-          "id": "ja/stdlib/proof",
-          "label": "proof"
-        },
-        {
-          "type": "doc",
-          "id": "ja/stdlib/theory-interop"
-        }
-      ],
-      "href": "/ja/docs/category/stdlib-meta"
-    },
-    {
-      "type": "category",
-      "label": "コンテキストとセキュリティ",
-      "items": [
-        {
-          "type": "doc",
-          "id": "ja/stdlib/context",
-          "label": "context"
-        },
-        {
-          "type": "doc",
-          "id": "ja/stdlib/security"
+          "id": "ja/stdlib/security",
+          "label": "security"
         },
         {
           "type": "category",
           "label": "security — 詳細ドキュメント",
+          "href": "/ja/docs/stdlib/security/overview",
           "items": [
             {
               "type": "doc",
@@ -12358,6 +12557,7 @@
             {
               "type": "category",
               "label": "暗号プリミティブ",
+              "href": "/ja/docs/category/stdlib-security-crypto",
               "items": [
                 {
                   "type": "doc",
@@ -12387,12 +12587,12 @@
                   "type": "doc",
                   "id": "ja/stdlib/security/auth-primitives"
                 }
-              ],
-              "href": "/ja/docs/category/stdlib-security-crypto"
+              ]
             },
             {
               "type": "category",
-              "label": "ID・シークレット・ポリシー",
+              "label": "アイデンティティ・シークレット・ポリシー",
+              "href": "/ja/docs/category/stdlib-security-policy",
               "items": [
                 {
                   "type": "doc",
@@ -12414,152 +12614,270 @@
                   "type": "doc",
                   "id": "ja/stdlib/security/capabilities"
                 }
-              ],
-              "href": "/ja/docs/category/stdlib-security-policy"
+              ]
             }
-          ],
-          "href": "/ja/docs/stdlib/security/overview"
+          ]
         }
-      ],
-      "href": "/ja/docs/category/stdlib-security"
+      ]
     },
     {
       "type": "category",
-      "label": "オブザーバビリティ",
+      "label": "可観測性と診断",
+      "href": "/ja/docs/category/stdlib-observability",
       "items": [
         {
           "type": "doc",
           "id": "ja/stdlib/tracing",
-          "label": "core.tracing"
+          "label": "tracing"
         },
         {
           "type": "doc",
           "id": "ja/stdlib/metrics",
-          "label": "core.metrics"
+          "label": "metrics"
+        },
+        {
+          "type": "doc",
+          "id": "ja/stdlib/diagnostics",
+          "label": "diagnostics"
         }
-      ],
-      "href": "/ja/docs/category/stdlib-observability"
+      ]
     },
     {
       "type": "category",
-      "label": "データ",
+      "label": "CLI・シェル・TUI",
+      "href": "/ja/docs/category/stdlib-shell",
       "items": [
         {
           "type": "doc",
-          "id": "ja/stdlib/database",
-          "label": "core.database (SQLite)"
+          "id": "ja/stdlib/cli",
+          "label": "cli"
         },
         {
           "type": "doc",
-          "id": "ja/stdlib/database-sqlite-architecture"
+          "id": "ja/stdlib/shell",
+          "label": "shell"
         },
         {
-          "type": "doc",
-          "id": "ja/stdlib/database-postgres",
-          "label": "core.database.postgres"
-        },
-        {
-          "type": "doc",
-          "id": "ja/stdlib/database-mysql",
-          "label": "core.database.mysql"
-        },
-        {
-          "type": "doc",
-          "id": "ja/stdlib/money",
-          "label": "Money"
-        },
-        {
-          "type": "doc",
-          "id": "ja/stdlib/storage"
-        },
-        {
-          "type": "doc",
-          "id": "ja/stdlib/cache"
-        },
-        {
-          "type": "doc",
-          "id": "ja/stdlib/search"
-        },
-        {
-          "type": "doc",
-          "id": "ja/stdlib/redis"
-        },
-        {
-          "type": "doc",
-          "id": "ja/stdlib/archive"
-        },
-        {
-          "type": "doc",
-          "id": "ja/stdlib/configuration"
+          "type": "category",
+          "label": "TUI フレームワーク (term)",
+          "href": "/ja/docs/stdlib/term/overview",
+          "items": [
+            {
+              "type": "category",
+              "label": "コンセプト",
+              "href": "/ja/docs/category/term-concepts",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "ja/stdlib/term/concepts/architecture"
+                },
+                {
+                  "type": "doc",
+                  "id": "ja/stdlib/term/concepts/elm-pattern"
+                },
+                {
+                  "type": "doc",
+                  "id": "ja/stdlib/term/concepts/event-loop"
+                },
+                {
+                  "type": "doc",
+                  "id": "ja/stdlib/term/concepts/rendering"
+                },
+                {
+                  "type": "doc",
+                  "id": "ja/stdlib/term/concepts/layout-system"
+                }
+              ]
+            },
+            {
+              "type": "doc",
+              "id": "ja/stdlib/term/widgets/overview"
+            },
+            {
+              "type": "category",
+              "label": "ガイド",
+              "href": "/ja/docs/category/term-guides",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "ja/stdlib/term/guides/async-commands"
+                },
+                {
+                  "type": "doc",
+                  "id": "ja/stdlib/term/guides/styling-theming"
+                },
+                {
+                  "type": "doc",
+                  "id": "ja/stdlib/term/guides/layout-guide"
+                },
+                {
+                  "type": "doc",
+                  "id": "ja/stdlib/term/guides/keyboard-mouse"
+                },
+                {
+                  "type": "doc",
+                  "id": "ja/stdlib/term/guides/testing-tui"
+                }
+              ]
+            },
+            {
+              "type": "category",
+              "label": "サンプル",
+              "href": "/ja/docs/category/term-examples",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "ja/stdlib/term/examples/counter"
+                },
+                {
+                  "type": "doc",
+                  "id": "ja/stdlib/term/examples/todo-app"
+                },
+                {
+                  "type": "doc",
+                  "id": "ja/stdlib/term/examples/dashboard"
+                }
+              ]
+            },
+            {
+              "type": "category",
+              "label": "API リファレンス",
+              "href": "/ja/docs/category/term-reference",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "ja/stdlib/term/reference/api-widgets"
+                },
+                {
+                  "type": "doc",
+                  "id": "ja/stdlib/term/reference/api-app"
+                },
+                {
+                  "type": "doc",
+                  "id": "ja/stdlib/term/reference/api-layout"
+                },
+                {
+                  "type": "doc",
+                  "id": "ja/stdlib/term/reference/api-style"
+                },
+                {
+                  "type": "doc",
+                  "id": "ja/stdlib/term/reference/api-event"
+                },
+                {
+                  "type": "doc",
+                  "id": "ja/stdlib/term/reference/api-raw"
+                }
+              ]
+            },
+            {
+              "type": "doc",
+              "id": "ja/stdlib/term/comparisons"
+            },
+            {
+              "type": "doc",
+              "id": "ja/stdlib/term",
+              "label": "term"
+            }
+          ]
         }
-      ],
-      "href": "/ja/docs/category/stdlib-data"
+      ]
     },
     {
       "type": "category",
-      "label": "基本理念",
+      "label": "数学とベクトル計算",
+      "href": "/ja/docs/category/stdlib-compute",
       "items": [
         {
           "type": "doc",
-          "id": "ja/stdlib/eval"
+          "id": "ja/stdlib/math",
+          "label": "math"
         },
         {
           "type": "doc",
-          "id": "ja/stdlib/control"
+          "id": "ja/stdlib/simd",
+          "label": "simd"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "メタプログラミング・ツール・検証",
+      "href": "/ja/docs/category/stdlib-meta",
+      "items": [
+        {
+          "type": "doc",
+          "id": "ja/stdlib/meta",
+          "label": "meta"
         },
         {
           "type": "doc",
-          "id": "ja/stdlib/concurrency"
+          "id": "ja/stdlib/cog",
+          "label": "cog"
         },
         {
           "type": "doc",
-          "id": "ja/stdlib/logic"
+          "id": "ja/stdlib/script",
+          "label": "script"
         },
+        {
+          "type": "doc",
+          "id": "ja/stdlib/proof",
+          "label": "proof"
+        },
+        {
+          "type": "doc",
+          "id": "ja/stdlib/verify",
+          "label": "verify"
+        },
+        {
+          "type": "doc",
+          "id": "ja/stdlib/architecture",
+          "label": "architecture"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "形式意味論と型理論の基礎",
+      "href": "/ja/docs/category/stdlib-foundations",
+      "items": [
         {
           "type": "doc",
           "id": "ja/stdlib/types",
-          "label": "core.types"
+          "label": "types"
+        },
+        {
+          "type": "doc",
+          "id": "ja/stdlib/logic",
+          "label": "logic"
+        },
+        {
+          "type": "doc",
+          "id": "ja/stdlib/concurrency",
+          "label": "concurrency"
+        },
+        {
+          "type": "doc",
+          "id": "ja/stdlib/control",
+          "label": "control"
+        },
+        {
+          "type": "doc",
+          "id": "ja/stdlib/eval",
+          "label": "eval"
         },
         {
           "type": "doc",
           "id": "ja/stdlib/action",
-          "label": "core.action"
+          "label": "action"
         },
         {
           "type": "doc",
-          "id": "ja/stdlib/architecture"
-        },
-        {
-          "type": "doc",
-          "id": "ja/stdlib/verify"
+          "id": "ja/stdlib/theory-interop",
+          "label": "theory_interop"
         }
-      ],
-      "href": "/ja/docs/category/stdlib-foundations"
-    },
-    {
-      "type": "category",
-      "label": "シェルスクリプト",
-      "items": [
-        {
-          "type": "doc",
-          "id": "ja/stdlib/shell",
-          "label": "core.shell"
-        },
-        {
-          "type": "doc",
-          "id": "ja/stdlib/cli",
-          "label": "core.cli"
-        },
-        {
-          "type": "doc",
-          "id": "ja/stdlib/cog"
-        },
-        {
-          "type": "doc",
-          "id": "ja/stdlib/script"
-        }
-      ],
-      "href": "/ja/docs/category/stdlib-shell"
+      ]
     }
   ],
   "ja-architecture": [
@@ -12590,6 +12908,10 @@
     {
       "type": "doc",
       "id": "ja/architecture/no-libc-architecture"
+    },
+    {
+      "type": "doc",
+      "id": "ja/architecture/intrinsic-and-abi-contracts"
     },
     {
       "type": "doc",
@@ -12630,6 +12952,10 @@
     {
       "type": "doc",
       "id": "ja/architecture/module-system"
+    },
+    {
+      "type": "doc",
+      "id": "ja/architecture/stdlib-ring-architecture"
     },
     {
       "type": "doc",
@@ -12757,11 +13083,15 @@
         },
         {
           "type": "doc",
-          "id": "zh/getting-started/hello-world"
+          "id": "zh/getting-started/first-hour"
         },
         {
           "type": "doc",
-          "id": "zh/getting-started/first-hour"
+          "id": "zh/getting-started/mental-model"
+        },
+        {
+          "type": "doc",
+          "id": "zh/getting-started/hello-world"
         },
         {
           "type": "doc",
@@ -13723,7 +14053,8 @@
     },
     {
       "type": "category",
-      "label": "核心模块",
+      "label": "核心与原语",
+      "href": "/zh/docs/category/stdlib-core",
       "items": [
         {
           "type": "doc",
@@ -13743,7 +14074,7 @@
         {
           "type": "doc",
           "id": "zh/stdlib/decimal",
-          "label": "core.text.numeric.decimal"
+          "label": "text.numeric.decimal"
         },
         {
           "type": "doc",
@@ -13755,13 +14086,18 @@
           "id": "zh/stdlib/intrinsics",
           "label": "intrinsics"
         }
-      ],
-      "href": "/zh/docs/category/stdlib-core"
+      ]
     },
     {
       "type": "category",
-      "label": "I/O 与系统",
+      "label": "系统、I/O 与信号",
+      "href": "/zh/docs/category/stdlib-io",
       "items": [
+        {
+          "type": "doc",
+          "id": "zh/stdlib/sys",
+          "label": "sys"
+        },
         {
           "type": "doc",
           "id": "zh/stdlib/io",
@@ -13774,144 +14110,16 @@
         },
         {
           "type": "doc",
-          "id": "zh/stdlib/sys",
-          "label": "sys"
-        },
-        {
-          "type": "category",
-          "label": "TUI 框架 (term)",
-          "items": [
-            {
-              "type": "category",
-              "label": "核心概念",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "zh/stdlib/term/concepts/architecture"
-                },
-                {
-                  "type": "doc",
-                  "id": "zh/stdlib/term/concepts/elm-pattern"
-                },
-                {
-                  "type": "doc",
-                  "id": "zh/stdlib/term/concepts/event-loop"
-                },
-                {
-                  "type": "doc",
-                  "id": "zh/stdlib/term/concepts/rendering"
-                },
-                {
-                  "type": "doc",
-                  "id": "zh/stdlib/term/concepts/layout-system"
-                }
-              ],
-              "href": "/zh/docs/category/term-concepts"
-            },
-            {
-              "type": "doc",
-              "id": "zh/stdlib/term/widgets/overview"
-            },
-            {
-              "type": "category",
-              "label": "实践指南",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "zh/stdlib/term/guides/async-commands"
-                },
-                {
-                  "type": "doc",
-                  "id": "zh/stdlib/term/guides/styling-theming"
-                },
-                {
-                  "type": "doc",
-                  "id": "zh/stdlib/term/guides/layout-guide"
-                },
-                {
-                  "type": "doc",
-                  "id": "zh/stdlib/term/guides/keyboard-mouse"
-                },
-                {
-                  "type": "doc",
-                  "id": "zh/stdlib/term/guides/testing-tui"
-                }
-              ],
-              "href": "/zh/docs/category/term-guides"
-            },
-            {
-              "type": "category",
-              "label": "示例",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "zh/stdlib/term/examples/counter"
-                },
-                {
-                  "type": "doc",
-                  "id": "zh/stdlib/term/examples/todo-app"
-                },
-                {
-                  "type": "doc",
-                  "id": "zh/stdlib/term/examples/dashboard"
-                }
-              ],
-              "href": "/zh/docs/category/term-examples"
-            },
-            {
-              "type": "category",
-              "label": "API 参考",
-              "items": [
-                {
-                  "type": "doc",
-                  "id": "zh/stdlib/term/reference/api-widgets"
-                },
-                {
-                  "type": "doc",
-                  "id": "zh/stdlib/term/reference/api-app"
-                },
-                {
-                  "type": "doc",
-                  "id": "zh/stdlib/term/reference/api-layout"
-                },
-                {
-                  "type": "doc",
-                  "id": "zh/stdlib/term/reference/api-style"
-                },
-                {
-                  "type": "doc",
-                  "id": "zh/stdlib/term/reference/api-event"
-                },
-                {
-                  "type": "doc",
-                  "id": "zh/stdlib/term/reference/api-raw"
-                }
-              ],
-              "href": "/zh/docs/category/term-reference"
-            },
-            {
-              "type": "doc",
-              "id": "zh/stdlib/term/comparisons"
-            },
-            {
-              "type": "doc",
-              "id": "zh/stdlib/term"
-            }
-          ],
-          "href": "/zh/docs/stdlib/term/overview"
+          "id": "zh/stdlib/signal",
+          "label": "signal"
         }
-      ],
-      "href": "/zh/docs/category/stdlib-io"
+      ]
     },
     {
       "type": "category",
-      "label": "并发编程",
+      "label": "并发、运行时与上下文",
+      "href": "/zh/docs/category/stdlib-concurrency",
       "items": [
-        {
-          "type": "doc",
-          "id": "zh/stdlib/async",
-          "label": "async"
-        },
         {
           "type": "doc",
           "id": "zh/stdlib/sync",
@@ -13919,15 +14127,25 @@
         },
         {
           "type": "doc",
+          "id": "zh/stdlib/async",
+          "label": "async"
+        },
+        {
+          "type": "doc",
           "id": "zh/stdlib/runtime",
           "label": "runtime"
+        },
+        {
+          "type": "doc",
+          "id": "zh/stdlib/context",
+          "label": "context"
         }
-      ],
-      "href": "/zh/docs/category/stdlib-concurrency"
+      ]
     },
     {
       "type": "category",
-      "label": "网络",
+      "label": "网络与服务网格",
+      "href": "/zh/docs/category/stdlib-network",
       "items": [
         {
           "type": "doc",
@@ -13937,15 +14155,12 @@
         {
           "type": "doc",
           "id": "zh/stdlib/http2",
-          "label": "core.net.http2"
-        },
-        {
-          "type": "doc",
-          "id": "zh/stdlib/quic-http3"
+          "label": "net.http2"
         },
         {
           "type": "category",
           "label": "TLS 1.3",
+          "href": "/zh/docs/stdlib/net/tls",
           "items": [
             {
               "type": "doc",
@@ -13963,12 +14178,12 @@
               "type": "doc",
               "id": "zh/stdlib/net/tls/record-layer"
             }
-          ],
-          "href": "/zh/docs/stdlib/net/tls"
+          ]
         },
         {
           "type": "category",
           "label": "QUIC",
+          "href": "/zh/docs/stdlib/net/quic",
           "items": [
             {
               "type": "doc",
@@ -13990,12 +14205,12 @@
               "type": "doc",
               "id": "zh/stdlib/net/quic/recovery"
             }
-          ],
-          "href": "/zh/docs/stdlib/net/quic"
+          ]
         },
         {
           "type": "category",
           "label": "HTTP/3",
+          "href": "/zh/docs/stdlib/net/http3",
           "items": [
             {
               "type": "doc",
@@ -14013,12 +14228,12 @@
               "type": "doc",
               "id": "zh/stdlib/net/http3/server-push"
             }
-          ],
-          "href": "/zh/docs/stdlib/net/http3"
+          ]
         },
         {
           "type": "category",
           "label": "Weft（服务端框架）",
+          "href": "/zh/docs/stdlib/net/weft/overview",
           "items": [
             {
               "type": "doc",
@@ -14064,23 +14279,25 @@
               "type": "doc",
               "id": "zh/stdlib/net/weft/dst"
             }
-          ],
-          "href": "/zh/docs/stdlib/net/weft/overview"
+          ]
         },
         {
           "type": "doc",
           "id": "zh/stdlib/proxy",
-          "label": "core.net.proxy"
+          "label": "net.proxy"
         },
         {
           "type": "doc",
-          "id": "zh/stdlib/protobuf",
-          "label": "core.protobuf"
-        },
-        {
-          "type": "doc",
-          "id": "zh/stdlib/compress"
-        },
+          "id": "zh/stdlib/mesh",
+          "label": "mesh"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "数据格式、压缩与配置",
+      "href": "/zh/docs/category/stdlib-formats",
+      "items": [
         {
           "type": "doc",
           "id": "zh/stdlib/encoding",
@@ -14088,91 +14305,117 @@
         },
         {
           "type": "doc",
-          "id": "zh/stdlib/signal"
+          "id": "zh/stdlib/protobuf",
+          "label": "protobuf"
         },
         {
           "type": "doc",
-          "id": "zh/stdlib/mesh"
+          "id": "zh/stdlib/compress",
+          "label": "compress"
+        },
+        {
+          "type": "doc",
+          "id": "zh/stdlib/archive",
+          "label": "archive"
+        },
+        {
+          "type": "doc",
+          "id": "zh/stdlib/configuration",
+          "label": "configuration"
         }
-      ],
-      "href": "/zh/docs/category/stdlib-network"
+      ]
     },
     {
       "type": "category",
-      "label": "科学计算",
+      "label": "数据库、缓存与存储",
+      "href": "/zh/docs/category/stdlib-data",
       "items": [
         {
           "type": "doc",
-          "id": "zh/stdlib/math",
-          "label": "math"
+          "id": "zh/stdlib/database",
+          "label": "database (Spindle)"
         },
+        {
+          "type": "doc",
+          "id": "zh/stdlib/database-sqlite-architecture",
+          "label": "database.sqlite (loom)"
+        },
+        {
+          "type": "doc",
+          "id": "zh/stdlib/database-postgres",
+          "label": "database.postgres"
+        },
+        {
+          "type": "doc",
+          "id": "zh/stdlib/database-mysql",
+          "label": "database.mysql"
+        },
+        {
+          "type": "doc",
+          "id": "zh/stdlib/redis",
+          "label": "redis"
+        },
+        {
+          "type": "doc",
+          "id": "zh/stdlib/cache",
+          "label": "cache"
+        },
+        {
+          "type": "doc",
+          "id": "zh/stdlib/storage",
+          "label": "storage"
+        },
+        {
+          "type": "doc",
+          "id": "zh/stdlib/search",
+          "label": "search"
+        },
+        {
+          "type": "doc",
+          "id": "zh/stdlib/money",
+          "label": "money"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "安全、密码学与身份",
+      "href": "/zh/docs/category/stdlib-security",
+      "items": [
         {
           "type": "doc",
           "id": "zh/stdlib/hash",
-          "label": "core.security.hash"
+          "label": "hash"
         },
         {
           "type": "doc",
-          "id": "zh/stdlib/mac"
+          "id": "zh/stdlib/mac",
+          "label": "mac"
+        },
+        {
+          "type": "doc",
+          "id": "zh/stdlib/random",
+          "label": "random"
         },
         {
           "type": "doc",
           "id": "zh/stdlib/subtle",
-          "label": "core.security.subtle"
+          "label": "subtle"
         },
         {
           "type": "doc",
-          "id": "zh/stdlib/random"
+          "id": "zh/stdlib/id",
+          "label": "id"
         },
         {
           "type": "doc",
-          "id": "zh/stdlib/id"
-        },
-        {
-          "type": "doc",
-          "id": "zh/stdlib/simd",
-          "label": "simd"
-        }
-      ],
-      "href": "/zh/docs/category/stdlib-compute"
-    },
-    {
-      "type": "category",
-      "label": "元编程与证明",
-      "items": [
-        {
-          "type": "doc",
-          "id": "zh/stdlib/meta",
-          "label": "meta"
-        },
-        {
-          "type": "doc",
-          "id": "zh/stdlib/proof",
-          "label": "proof"
-        },
-        {
-          "type": "doc",
-          "id": "zh/stdlib/theory-interop"
-        }
-      ],
-      "href": "/zh/docs/category/stdlib-meta"
-    },
-    {
-      "type": "category",
-      "label": "上下文与安全",
-      "items": [
-        {
-          "type": "doc",
-          "id": "zh/stdlib/context",
-          "label": "context"
-        },
-        {
-          "type": "doc",
-          "id": "zh/stdlib/security"
+          "id": "zh/stdlib/security",
+          "label": "security"
         },
         {
           "type": "category",
           "label": "security — 完整文档",
+          "href": "/zh/docs/stdlib/security/overview",
           "items": [
             {
               "type": "doc",
@@ -14181,6 +14424,7 @@
             {
               "type": "category",
               "label": "密码学原语",
+              "href": "/zh/docs/category/stdlib-security-crypto",
               "items": [
                 {
                   "type": "doc",
@@ -14210,12 +14454,12 @@
                   "type": "doc",
                   "id": "zh/stdlib/security/auth-primitives"
                 }
-              ],
-              "href": "/zh/docs/category/stdlib-security-crypto"
+              ]
             },
             {
               "type": "category",
               "label": "身份、密钥与策略",
+              "href": "/zh/docs/category/stdlib-security-policy",
               "items": [
                 {
                   "type": "doc",
@@ -14237,152 +14481,270 @@
                   "type": "doc",
                   "id": "zh/stdlib/security/capabilities"
                 }
-              ],
-              "href": "/zh/docs/category/stdlib-security-policy"
+              ]
             }
-          ],
-          "href": "/zh/docs/stdlib/security/overview"
+          ]
         }
-      ],
-      "href": "/zh/docs/category/stdlib-security"
+      ]
     },
     {
       "type": "category",
-      "label": "可观测性",
+      "label": "可观测性与诊断",
+      "href": "/zh/docs/category/stdlib-observability",
       "items": [
         {
           "type": "doc",
           "id": "zh/stdlib/tracing",
-          "label": "core.tracing"
+          "label": "tracing"
         },
         {
           "type": "doc",
           "id": "zh/stdlib/metrics",
-          "label": "core.metrics"
+          "label": "metrics"
+        },
+        {
+          "type": "doc",
+          "id": "zh/stdlib/diagnostics",
+          "label": "diagnostics"
         }
-      ],
-      "href": "/zh/docs/category/stdlib-observability"
+      ]
     },
     {
       "type": "category",
-      "label": "数据处理",
+      "label": "CLI、Shell 与终端 UI",
+      "href": "/zh/docs/category/stdlib-shell",
       "items": [
         {
           "type": "doc",
-          "id": "zh/stdlib/database",
-          "label": "core.database (SQLite)"
+          "id": "zh/stdlib/cli",
+          "label": "cli"
         },
         {
           "type": "doc",
-          "id": "zh/stdlib/database-sqlite-architecture"
+          "id": "zh/stdlib/shell",
+          "label": "shell"
         },
         {
-          "type": "doc",
-          "id": "zh/stdlib/database-postgres",
-          "label": "core.database.postgres"
-        },
-        {
-          "type": "doc",
-          "id": "zh/stdlib/database-mysql",
-          "label": "core.database.mysql"
-        },
-        {
-          "type": "doc",
-          "id": "zh/stdlib/money",
-          "label": "Money"
-        },
-        {
-          "type": "doc",
-          "id": "zh/stdlib/storage"
-        },
-        {
-          "type": "doc",
-          "id": "zh/stdlib/cache"
-        },
-        {
-          "type": "doc",
-          "id": "zh/stdlib/search"
-        },
-        {
-          "type": "doc",
-          "id": "zh/stdlib/redis"
-        },
-        {
-          "type": "doc",
-          "id": "zh/stdlib/archive"
-        },
-        {
-          "type": "doc",
-          "id": "zh/stdlib/configuration"
+          "type": "category",
+          "label": "TUI 框架 (term)",
+          "href": "/zh/docs/stdlib/term/overview",
+          "items": [
+            {
+              "type": "category",
+              "label": "概念",
+              "href": "/zh/docs/category/term-concepts",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "zh/stdlib/term/concepts/architecture"
+                },
+                {
+                  "type": "doc",
+                  "id": "zh/stdlib/term/concepts/elm-pattern"
+                },
+                {
+                  "type": "doc",
+                  "id": "zh/stdlib/term/concepts/event-loop"
+                },
+                {
+                  "type": "doc",
+                  "id": "zh/stdlib/term/concepts/rendering"
+                },
+                {
+                  "type": "doc",
+                  "id": "zh/stdlib/term/concepts/layout-system"
+                }
+              ]
+            },
+            {
+              "type": "doc",
+              "id": "zh/stdlib/term/widgets/overview"
+            },
+            {
+              "type": "category",
+              "label": "指南",
+              "href": "/zh/docs/category/term-guides",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "zh/stdlib/term/guides/async-commands"
+                },
+                {
+                  "type": "doc",
+                  "id": "zh/stdlib/term/guides/styling-theming"
+                },
+                {
+                  "type": "doc",
+                  "id": "zh/stdlib/term/guides/layout-guide"
+                },
+                {
+                  "type": "doc",
+                  "id": "zh/stdlib/term/guides/keyboard-mouse"
+                },
+                {
+                  "type": "doc",
+                  "id": "zh/stdlib/term/guides/testing-tui"
+                }
+              ]
+            },
+            {
+              "type": "category",
+              "label": "示例",
+              "href": "/zh/docs/category/term-examples",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "zh/stdlib/term/examples/counter"
+                },
+                {
+                  "type": "doc",
+                  "id": "zh/stdlib/term/examples/todo-app"
+                },
+                {
+                  "type": "doc",
+                  "id": "zh/stdlib/term/examples/dashboard"
+                }
+              ]
+            },
+            {
+              "type": "category",
+              "label": "API 参考",
+              "href": "/zh/docs/category/term-reference",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "zh/stdlib/term/reference/api-widgets"
+                },
+                {
+                  "type": "doc",
+                  "id": "zh/stdlib/term/reference/api-app"
+                },
+                {
+                  "type": "doc",
+                  "id": "zh/stdlib/term/reference/api-layout"
+                },
+                {
+                  "type": "doc",
+                  "id": "zh/stdlib/term/reference/api-style"
+                },
+                {
+                  "type": "doc",
+                  "id": "zh/stdlib/term/reference/api-event"
+                },
+                {
+                  "type": "doc",
+                  "id": "zh/stdlib/term/reference/api-raw"
+                }
+              ]
+            },
+            {
+              "type": "doc",
+              "id": "zh/stdlib/term/comparisons"
+            },
+            {
+              "type": "doc",
+              "id": "zh/stdlib/term",
+              "label": "term"
+            }
+          ]
         }
-      ],
-      "href": "/zh/docs/category/stdlib-data"
+      ]
     },
     {
       "type": "category",
-      "label": "核心理念",
+      "label": "数学与向量计算",
+      "href": "/zh/docs/category/stdlib-compute",
       "items": [
         {
           "type": "doc",
-          "id": "zh/stdlib/eval"
+          "id": "zh/stdlib/math",
+          "label": "math"
         },
         {
           "type": "doc",
-          "id": "zh/stdlib/control"
+          "id": "zh/stdlib/simd",
+          "label": "simd"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "元编程、工具链与验证",
+      "href": "/zh/docs/category/stdlib-meta",
+      "items": [
+        {
+          "type": "doc",
+          "id": "zh/stdlib/meta",
+          "label": "meta"
         },
         {
           "type": "doc",
-          "id": "zh/stdlib/concurrency"
+          "id": "zh/stdlib/cog",
+          "label": "cog"
         },
         {
           "type": "doc",
-          "id": "zh/stdlib/logic"
+          "id": "zh/stdlib/script",
+          "label": "script"
         },
+        {
+          "type": "doc",
+          "id": "zh/stdlib/proof",
+          "label": "proof"
+        },
+        {
+          "type": "doc",
+          "id": "zh/stdlib/verify",
+          "label": "verify"
+        },
+        {
+          "type": "doc",
+          "id": "zh/stdlib/architecture",
+          "label": "architecture"
+        }
+      ]
+    },
+    {
+      "type": "category",
+      "label": "形式语义与类型论基础",
+      "href": "/zh/docs/category/stdlib-foundations",
+      "items": [
         {
           "type": "doc",
           "id": "zh/stdlib/types",
-          "label": "core.types"
+          "label": "types"
+        },
+        {
+          "type": "doc",
+          "id": "zh/stdlib/logic",
+          "label": "logic"
+        },
+        {
+          "type": "doc",
+          "id": "zh/stdlib/concurrency",
+          "label": "concurrency"
+        },
+        {
+          "type": "doc",
+          "id": "zh/stdlib/control",
+          "label": "control"
+        },
+        {
+          "type": "doc",
+          "id": "zh/stdlib/eval",
+          "label": "eval"
         },
         {
           "type": "doc",
           "id": "zh/stdlib/action",
-          "label": "core.action"
+          "label": "action"
         },
         {
           "type": "doc",
-          "id": "zh/stdlib/architecture"
-        },
-        {
-          "type": "doc",
-          "id": "zh/stdlib/verify"
+          "id": "zh/stdlib/theory-interop",
+          "label": "theory_interop"
         }
-      ],
-      "href": "/zh/docs/category/stdlib-foundations"
-    },
-    {
-      "type": "category",
-      "label": "Shell 脚本",
-      "items": [
-        {
-          "type": "doc",
-          "id": "zh/stdlib/shell",
-          "label": "core.shell"
-        },
-        {
-          "type": "doc",
-          "id": "zh/stdlib/cli",
-          "label": "core.cli"
-        },
-        {
-          "type": "doc",
-          "id": "zh/stdlib/cog"
-        },
-        {
-          "type": "doc",
-          "id": "zh/stdlib/script"
-        }
-      ],
-      "href": "/zh/docs/category/stdlib-shell"
+      ]
     }
   ],
   "zh-architecture": [
@@ -14413,6 +14775,10 @@
     {
       "type": "doc",
       "id": "zh/architecture/no-libc-architecture"
+    },
+    {
+      "type": "doc",
+      "id": "zh/architecture/intrinsic-and-abi-contracts"
     },
     {
       "type": "doc",
@@ -14453,6 +14819,10 @@
     {
       "type": "doc",
       "id": "zh/architecture/module-system"
+    },
+    {
+      "type": "doc",
+      "id": "zh/architecture/stdlib-ring-architecture"
     },
     {
       "type": "doc",

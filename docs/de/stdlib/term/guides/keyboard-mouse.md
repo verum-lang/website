@@ -1,10 +1,10 @@
 ---
 sidebar_position: 4
-title: Tastatur &amp; Maus
+title: Tastatur & Maus
 description: "Eingaben auf jeder Ebene verarbeiten — vom KeyCode-Pattern-Match bis zur SGR-Maus."
 locale: "de"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "da964720070725e7"
+canonicalSha256: "458f6e5f83d9212a"
 slug: "/de/docs/stdlib/term/guides/keyboard-mouse"
 ---
 

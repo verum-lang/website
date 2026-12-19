@@ -1,171 +1,229 @@
 ---
 sidebar_position: 2
-title: "security（セキュリティ）"
-description: "セキュリティ標準ライブラリ — 暗号プリミティブ、実行時分類タグ、ワークロードアイデンティティ、シークレット、およびリージョン。"
+title: security
+description: セキュリティ標準ライブラリ — 暗号プリミティブ、実行時分類タグ、ワークロードアイデンティティ、シークレット、リージョン分離。
 status: regression-only
 locale: "ja"
 canonicalId: "stdlib/security"
-canonicalSha256: "984b720c8316b7be"
+canonicalSha256: "5cab22ed2962c312"
 slug: "/ja/docs/stdlib/security"
 ---
 
 # `core.security` {#core-security}
 
-Verum のセキュリティ標準ライブラリは、以下の領域を網羅する統合サブツリーです。
+`core.security` は暗号構成要素、クレデンシャル、PKI、サプライチェーン検証、
+ワークロードアイデンティティ、シークレットストア、実行時分類タグ、
+およびリージョンベース分離をカバーしています：
 
-- **暗号プリミティブ** — ハッシュ（SHA-2 ファミリ + BLAKE3 +
-  非暗号用 CRC-32/32C/XXH64/MurmurHash3）、MAC、KDF（HKDF +
-  PBKDF2）、共通鍵暗号、AEAD、楕円曲線暗号（Ed25519、X25519、
-  P-256、ECVRF、BLS12-381 ペアリング）、耐量子暗号（ML-KEM、
-  ML-DSA、SPHINCS+）、HPKE（RFC 9180）、ゼロ知識証明システム（Halo2 +
-  KZG10、STARK + FRI）。
-- **高レベル認証プリミティブ** — JWT（RFC 7519/7515）、COSE
-  （RFC 9052）、TOTP/HOTP（RFC 4226/6238）、PHC モジュラー形式による
-  パスワードハッシュ、CSPRNG ベースのセッション/CSRF/OTP トークン。
-- **完全性・来歴（Provenance）** — Merkle ツリー（RFC 6962 CT スタイル）、
-  X.509 + RFC 6125 サーバーアイデンティティ検証器。
-- **実行時分類タグ**および明示的なフロー比較。
-- **ワークロードアイデンティティ**（SPIFFE / SPIRE）。
-- **シークレットストア**（HashiCorp Vault、AWS Secrets Manager、GCP
-  Secret Manager）。
-- **リージョンベースの分離** — ゼロオーバーヘッドの `&'r T` 参照。
+- **暗号構成要素** — KDF（`kdf`: HKDF、PBKDF2）、共通鍵暗号（`cipher`: AES、
+  ChaCha20）、AEAD（`aead`: AES-GCM、ChaCha20-Poly1305）、楕円曲線暗号
+  （`ecc`: Ed25519、X25519、P-256、ECVRF、BLS12-381 ペアリング）、RSA 署名
+  および暗号化（`sig`、`encrypt`）、耐量子暗号（`pq`: ML-KEM、ML-DSA、
+  SPHINCS+）、HPKE（`hpke`: RFC 9180）、およびゼロ知識証明システム
+  （`zk`: Halo2 + KZG10、STARK + FRI）。
+- **高水準な認証・クレデンシャルプリミティブ** — JWT（RFC 7519/7515）、
+  COSE（RFC 9052）、TOTP/HOTP（RFC 4226/6238）、PHC モジュラー形式による
+  パスワードハッシュ化、セッション/CSRF/OTP トークン、WebAuthn、OIDC、
+  および AWS クレデンシャル。
+- **完全性・PKI・来歴証明（プロベナンス）** — マークルツリー（RFC 6962）、
+  透明性ログ、SLSA/DSSE/in-toto プロベナンス、TUF、Sigstore、および
+  X.509 + RFC 6125 サーバーアイデンティティ検証。
+- **実行時分類タグ**（`labels`）および明示的なフロー比較。
+- **ワークロードアイデンティティ**（`spiffe` — SPIFFE / SPIRE）。
+- **シークレットストア**（`secrets` — HashiCorp Vault、AWS Secrets Manager、
+  GCP Secret Manager）。
+- **リージョンベース分離**（`regions`）および実行時ケイパビリティ制御
+  （`permission`）。
 
-全体のマップとアーキテクチャ上の文脈については、まず
-**[セキュリティ概要](/ja/docs/stdlib/security/overview)**からご覧ください。
+:::info{title="ハッシュ、MAC、乱数、定数時間プリミティブは Ring 1.5 に配置されています"}
+バイト単位のダイジェスト、MAC、エントロピー、定数時間・ゼロ化プリミティブは
+`core.security` 配下には**ありません**。下位レイヤー（`core.collections`、
+`core.encoding`、`core.storage`）がセキュリティスタックに依存せずに利用
+できるよう、その下の Ring 1.5 に配置されています：
+
+- [`core.hash`](/ja/docs/stdlib/hash) — チェックサム、高速非暗号ハッシュ、SHA-2 / SHA-3 / BLAKE3、レガシー SHA-1
+- [`core.mac`](/ja/docs/stdlib/mac) — HMAC-SHA-2 および Poly1305
+- [`core.random`](/ja/docs/stdlib/random) — 安全な CSPRNG（`core.random.secure`）および決定的 PRNG（`core.random.deterministic`）
+- [`core.subtle`](/ja/docs/stdlib/subtle) — 定数時間比較および volatile メモリゼロ化
+
+`core.security` は利便性のために使用頻度の高い一部の型（`Sha256`、`Blake3`、
+`HmacSha256`、`constant_time_eq`）を再エクスポートしていますが、正規の配置先は
+上記の Ring 1.5 モジュールです。
+:::
+
+全体マップとアーキテクチャ上の文脈については、
+**[セキュリティ概要](/ja/docs/stdlib/security/overview)** からご覧ください。
 
 ## 証明書のアイデンティティ、パス、および失効 {#certificate-identity-paths-and-revocation}
 
-`parse_certificate` は証明書のバイト列、署名対象の TBSCertificate、および署名を保持します。
-`X509Certificate` をクローンすると、その不変のパース結果が共有されます。
-`verify_server_identity` は DNS 名を DNS サブジェクト代替名（SAN）と照合し、IP リテラルを IP エントリと照合します。
+`parse_certificate` は証明書、署名対象の TBSCertificate、および署名の
+バイト列を保持します。`X509Certificate` をクローンすると、その不変な
+パース結果が共有されます。`verify_server_identity` は DNS 名を DNS
+サブジェクト代替名（SAN）と照合し、IP リテラルを IP エントリと照合します。
 IP アドレスを含む DNS エントリは IP 参照を満たすことができません。
 
-`build_paths` は、渡されたトラストストアのアンカーで終端する候補チェーンを返します。
-呼び出し元は選択したチェーンを検証する必要があります。
-`build_ocsp_request` はリーフ証明書のシリアル番号と、発行者のエンコード済みサブジェクト名および公開鍵ビット列のハッシュをエンコードします。
-OCSP および CRL レスポンスパーサーは現在エラーを返します。
-そのため、ハードフェイル（hard-fail）型の失効チェックは、取得したレスポンスから有効ステータスを確立できません。
-汚染された CRL キャッシュロックは `CrlOperationError.CachePoisoned` を返します。
+`build_paths` は指定されたトラストストア内のアンカーで終端する候補チェーンを
+返します。呼び出し側は選択したチェーンを検証する必要があります。
+`build_ocsp_request` はリーフ証明書のシリアル番号と、発行者のエンコード済み
+サブジェクト名および公開鍵ビット列のハッシュをエンコードします。現在、OCSP
+および CRL レスポンスパーサーはエラーを返します。そのため、ハードフェイル型の
+失効チェックでは取得したレスポンスから良好なステータスを確立することは
+できません。汚染された CRL キャッシュロックは
+`CrlOperationError.CachePoisoned` を返します。
 
-WebAuthn packed アテステーションおよび FIDO U2F アテステーションは、形式の規定に従ってクレデンシャルまたはリーフのアテステーション証明書を使用して署名を検証します。
-呼び出し元は、設定済みのトラストルートに対してアテステーション証明書チェーンを検査します。
-Apple アテステーションは、証明書ノンスとクレデンシャル鍵バインディングがサポートされていないため `WebAuthnError.InvalidAttestation` を返します。
+WebAuthn packed アテステーションおよび FIDO U2F アテステーションは、形式の
+仕様に従い、クレデンシャルまたはリーフアテステーション証明書を使用して署名を
+検証します。呼び出し側はアテステーション証明書チェーンを設定済みの
+トラストルートに対して検証します。Apple アテステーションは証明書ナンスおよび
+クレデンシャル鍵バインディングが未対応であるため、
+`WebAuthnError.InvalidAttestation` を返します。
 
-`core.security.x509.SpkiRsaPublicKey` は SubjectPublicKeyInfo からデコードされた RSA コンポーネントを表します。
-署名検証器は別の型である `core.security.sig.rsa.RsaPublicKey` を受け取ります。
+`core.security.x509.SpkiRsaPublicKey` は SubjectPublicKeyInfo から
+デコードされた RSA コンポーネントを表します。署名検証器は別の型である
+`core.security.sig.rsa.RsaPublicKey` を受け取ります。
 
 ## X.509 オブジェクト識別子 {#x-509-object-identifiers}
 
-`core.security.x509.oid.Oid` は `UInt32` アーク値の順序付きシーケンスを格納します。
-`Oid.from` は渡されたスライスをコピーします。
-その `PartialEq` および `Eq` 実装はシーケンス全体を比較します。
-`Hash` 実装はシーケンス長と各アークを含む規範的な `List` ハッシュを使用します。
-別個に割り当てられた識別子であってもアークが等しければ等価と比較され、ハッシャーに同じ値を供給します。
-ジェネリック関数はこれらのプロトコルを要求できます。
+`core.security.x509.oid.Oid` は順序付けられた `UInt32` アーク値のシーケンスを
+格納します。`Oid.from` は渡されたスライスをコピーします。その `PartialEq` および
+`Eq` 実装はシーケンス全体を比較します。その `Hash` 実装はシーケンス長と
+各アークを含む標準の `List` ハッシュを使用します。別々にアロケートされた
+識別子であっても、アークが等しければ等価と判定され、ハッシャーに同じ値を
+渡します。ジェネリック関数はこれらのプロトコルを要求できます。
 
-## 来歴（Provenance）の値の等価性 {#provenance-value-equality}
+## プロベナンス値の等価性 {#provenance-value-equality}
 
-`ResourceDescriptor`、`BuildDefinition`、`Builder`、`RunDetails`、および `SlsaProvenance` は `PartialEq` を実装します。
-アノテーションとビルドパラメータには JSON 値の等価性を使用します。
+`ResourceDescriptor`、`BuildDefinition`、`Builder`、`RunDetails`、および
+`SlsaProvenance` は `PartialEq` を実装しています。これらはアノテーションおよび
+ビルドパラメータに対して JSON 値の等価性を使用します。
 
 ## TUF ロール署名 {#tuf-role-signatures}
 
-`core.security.tuf.role_verify.verify_role_signatures` は、エンベロープの `signed` メンバーの正規化バイト列を `RoleDef` および信頼された鍵マップと照合します。
-認可された各鍵識別子は、検証成功後に 1 回だけカウントされます。
-重複した署名やロール外の鍵はカウントを増やしません。
-`RoleDef.new(keyids, threshold)` は、しきい値が 1 未満の場合に `Maybe.None` を返します。
-ロールがしきい値に達しない場合、`InsufficientSignatures` は検証済みカウントと必要なしきい値を報告します。
+`core.security.tuf.role_verify.verify_role_signatures` はエンベロープの
+`signed` メンバーの正規バイト列を、`RoleDef` および信頼された鍵マップに対して
+検証します。認可された各鍵識別子は、検証に成功した後に 1 回だけカウント
+されます。重複した署名やロール外の鍵によってカウントが増えることはありません。
+`RoleDef.new(keyids, threshold)` はしきい値が 1 未満の場合に `Maybe.None` を
+返します。ロールの要件を満たさない場合、`InsufficientSignatures` が検証済み
+カウントと必要なしきい値を報告します。
 
-Verum の TUF プロファイルは RFC 8785 JSON Canonicalization Scheme（JCS）を使用します。
-RSA の場合、鍵の `public` 値は PEM `PUBLIC KEY`（SubjectPublicKeyInfo）を含み、モジュラスは少なくとも 2048 ビットであり、署名は 16 進数形式です。
-サポートされるスキームは `rsassa-pkcs1v15-sha256` と `rsassa-pss-sha256` です。
-PSS は MGF1 に SHA-256 を使用し、32 バイトのソルトを用います。
-`verify_one_signature` は Ed25519 および P-256 に対して `UnavailableVerifier` を返します。
+Verum TUF プロファイルは RFC 8785 JSON Canonicalization Scheme（JCS）を
+使用します。RSA の場合、鍵の `public` 値には PEM `PUBLIC KEY`
+（SubjectPublicKeyInfo）が含まれ、モジュラスは少なくとも 2048 ビットであり、
+署名は 16 進数形式です。サポートされるスキームは `rsassa-pkcs1v15-sha256` と
+`rsassa-pss-sha256` です。PSS は MGF1 に SHA-256 を使用し、ソルト長は 32 バイト
+です。`verify_one_signature` は Ed25519 および P-256 に対して
+`UnavailableVerifier` を返します。
 
-より低レベルの `core.security.sig.rsa` 関数は、SHA-256、SHA-384、または SHA-512 を用いた PKCS#1 v1.5 および PSS を検証します。
-`verify_pkcs1_v15` と `verify_pss` はメッセージバイト列を受け取ります。
-対応する `_prehashed` 関数は、選択したハッシュの正確な長さのダイジェストを受け取ります。
-両方の PSS 関数は明示的なソルト長を受け取ります。
-[ロール検証](https://github.com/verum-lang/verum/blob/main/core/security/tuf/role_verify.vr)および [RSA 検証](https://github.com/verum-lang/verum/blob/main/core/security/sig/rsa.vr)を参照してください。
+より低レベルの `core.security.sig.rsa` 関数群は、SHA-256、SHA-384、または
+SHA-512 を用いた PKCS#1 v1.5 および PSS を検証します。`verify_pkcs1_v15` と
+`verify_pss` はメッセージバイト列を受け取ります。それらの `_prehashed` 版は、
+選択されたハッシュの正確な長さのダイジェストを受け取ります。いずれの PSS 関数も
+明示的なソルト長を受け取ります。
+[ロール検証](https://github.com/verum-lang/verum/blob/main/core/security/tuf/role_verify.vr)
+および [RSA 検証](https://github.com/verum-lang/verum/blob/main/core/security/sig/rsa.vr) を参照してください。
 
 ## ローカル TUF リポジトリ {#local-tuf-repositories}
 
-`TufKey` は `PartialEq` を通じて鍵の種類、スキーム、および JSON 鍵マテリアルを比較します。
+`TufKey` は `PartialEq` を通じて鍵タイプ、スキーム、および JSON 鍵マテリアルを
+比較します。
 
-`core.security.tuf.repository.LocalRepository` は `core.io.file.read_async` を通じてメタデータとターゲットを読み取ります。
-ルートバージョン 2 のリクエストは、どちらのスナップショットモードでも `metadata/2.root.json` を読み取ります。
-タイムスタンプは常に `metadata/timestamp.json` を使用します。
-整合性スナップショット（consistent-snapshot）モードでは、要求されたバージョンが snapshot、targets、および委任メタデータの名前にもプレフィックスとして付与されます。
-`compose_metadata_url` は HTTP リポジトリに対しても同じ命名規則に従います。
-どちらのトランスポートも、要求されたロールまたはターゲットに対するサイズ制限を適用します。
+`core.security.tuf.repository.LocalRepository` は `core.io.file.read_async` を
+通じてメタデータとターゲットを読み込みます。ルートバージョン 2 への
+リクエストは、いずれのスナップショットモードでも `metadata/2.root.json` を
+読み込みます。タイムスタンプは常に `metadata/timestamp.json` を使用します。
+一貫性スナップショットモード（consistent-snapshot mode）では、要求された
+バージョンがスナップショット、ターゲット、および委任メタデータの名前にも
+プレフィックスとして付与されます。`compose_metadata_url` は HTTP リポジトリに
+対して同じ命名規則に従います。どちらのトランスポートも要求されたロールまたは
+ターゲットのサイズ制限を適用します。
 
-OS の `NotFound` エラーは、メタデータの場合は `RepoError.NotFound`、ターゲットの場合は `RepoError.TargetNotFound` になります。
-その他のファイルエラーは `RepoError.IoFailure` のままとなり、権限エラーやパス解決の失敗がコンテンツ欠如として報告されることはありません。
-これらのメソッドはファイルシステムコンテキストを必要としません。
+オペレーティングシステムの `NotFound` エラーは、メタデータの場合は
+`RepoError.NotFound` に、ターゲットの場合は `RepoError.TargetNotFound` に
+なります。その他のファイルエラーは `RepoError.IoFailure` のままとなり、
+パーミッションエラーやパス解決失敗がコンテンツ欠如として報告されることは
+ありません。これらのメソッドはファイルシステムコンテキストを必要としません。
 
-コンテンツピン留めされた `root.json` エンベロープを `parse_root_public` に渡し、得られたルートを `trusted_state_new` に渡します。
-`rotate_root(&mut state, bytes)` は、前のルートのロールおよび提案された新しいルートのロールの下で署名済みペイロードを検証した上で、厳密に次のルートバージョンのみを受け入れます。
-失敗時、`state.root_version()` は引き続き前のバージョンを返します。
+コンテンツピン留めされた `root.json` エンベロープを `parse_root_public` に渡し、
+得られたルートを `trusted_state_new` に渡します。`rotate_root(&mut state, bytes)`
+は、前のルートのロールおよび提案されたルートのロールの下で署名済みペイロードを
+検証した上で、厳密に次のルートバージョンのみを受け入れます。失敗した場合、
+`state.root_version()` は引き続き前のバージョンを返します。
 
-`update(&mut state, &repository).await` はタイムスタンプ、スナップショット、およびトップレベルの targets メタデータを認証します。
-`download_target(&state, &repository, &path)` は必要に応じて一致する委任を取得します。
-各親は、その子に対して認可された鍵、署名しきい値、およびパス制限を供給します。
-パスは署名付きグロブまたは UTF-8 バイト列の SHA-256 プレフィックスに一致させることができます。
-クライアントは、ダウンロードしたターゲットの長さと宣言されたハッシュを検査してからそのバイト列を返します。
+`update(&mut state, &repository).await` はタイムスタンプ、スナップショット、および
+トップレベルターゲットのメタデータを認証します。`download_target(&state, &repository, &path)`
+は必要に応じて一致する委任を取得します。各親はその子に対して認可された鍵、
+署名しきい値、およびパス制限を提供します。パスは署名されたグロブまたはその
+UTF-8 バイト列の SHA-256 プレフィックスに一致させることができます。クライアントは
+ダウンロードしたターゲットのバイト列を返す前に、長さと宣言されたハッシュを
+確認します。
 
-オフライン検索では、`cache_delegated_targets` が信頼されたスナップショットおよびその名前付き親に対して署名済み委任エンベロープを検証します。
+オフライン検索のために、`cache_delegated_targets` は信頼されたスナップショット
+およびその名前付き親に対して、署名された委任エンベロープを検証します。
 `lookup_target` はすでに状態内に存在する検証済みメタデータを使用します。
-リポジトリ実装は、欠落したメタデータリビジョンに対して `RepoError.NotFound { role, version }` を返すことができます。
+リポジトリ実装は欠落しているメタデータリビジョンに対して
+`RepoError.NotFound { role, version }` を返すことができます。
 
-整合性スナップショットの場合、`LocalRepository.fetch_target` と `compose_target_url` はどちらも、渡されたハッシュをターゲットのベース名の先頭に付加します。
-たとえば、論理パス `bin/café` は `bin/<hash>.café` になります。
-整合性スナップショットが無効であるかハッシュが渡されない場合、パスは `bin/café` のままです。
+一貫性スナップショットの場合、`LocalRepository.fetch_target` と
+`compose_target_url` はどちらも指定されたハッシュをターゲットのベース名の先頭に
+付加します。たとえば、論理パス `bin/café` は `bin/<hash>.café` になります。
+一貫性スナップショットが無効な場合やハッシュが指定されていない場合、パスは
+`bin/café` のままです。
 
 `repo_cache_insert` はバイト列のリストとその挿入時刻を格納します。
-`repo_cache_lookup` は、エントリが TTL 内（有効期限の秒を含む）である間、独立したコピーを返します。
-有効期限後の読み取り、挿入タイムスタンプより前の読み取り、または汚染されたロックからの読み取りは `Maybe.None` を返します。
-汚染されたキャッシュを回復させた最初のライターは、その内容を新しいエントリで置き換えます。
+`repo_cache_lookup` はエントリが有効期限（TTL）内（有効期限の秒を含む）で
+ある間、独立したコピーを返します。有効期限切れ後、挿入タイムスタンプより前、
+または汚染されたロックからの読み取りは `Maybe.None` を返します。汚染された
+キャッシュを回復する最初の書き込み処理は、その内容を新しいエントリで
+置き換えます。
 
 ソース: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr)。
 
 ## クイックリンク {#quick-links}
 
-### 暗号プリミティブ {#cryptographic-primitives}
+### 基盤プリミティブ（Ring 1.5 — `core.security` 外） {#foundational-primitives-ring-1-5-outside-core-security}
 
-- [`hash`](/ja/docs/stdlib/hash) — SHA-256/384/512、BLAKE3、
-  CRC-32/32C、XXH64、MurmurHash3（32 + 128 ビット）
-- [`mac`](/ja/docs/stdlib/mac) — HMAC-SHA ファミリ + Poly1305
+- [`core.hash`](/ja/docs/stdlib/hash) — SHA-256/384/512、SHA-3/SHAKE、BLAKE3、
+  CRC-32/32C、FNV、XXH64、MurmurHash3（32 + 128 ビット）、レガシー SHA-1
+- [`core.mac`](/ja/docs/stdlib/mac) — HMAC-SHA-2 ファミリー + Poly1305
+- [`core.random`](/ja/docs/stdlib/random) — OS CSPRNG（`core.random.secure`）+
+  決定的 PRNG（`core.random.deterministic`）
+- [`core.subtle`](/ja/docs/stdlib/subtle) — 定数時間比較
+  （`constant_time`）+ volatile メモリゼロ化（`zeroize`）
+
+### `core.security` 内の暗号構成要素 {#cryptographic-constructions-in-core-security}
+
 - [`kdf`](/ja/docs/stdlib/security/kdf) — HKDF + PBKDF2（HMAC-SHA256/384/512）
 - [`cipher`](/ja/docs/stdlib/security/cipher) — AES + ChaCha20
 - [`aead`](/ja/docs/stdlib/security/aead) — AES-GCM + ChaCha20-Poly1305
 - [`ecc`](/ja/docs/stdlib/security/ecc) — Ed25519、X25519 ECDH、P-256、ECVRF（RFC 9381）、BLS12-381 ペアリング + しきい値署名
 - [`pq`](/ja/docs/stdlib/security/pq) — ML-KEM + ML-DSA + SPHINCS+ 耐量子暗号
-- [`zk`](/ja/docs/stdlib/security/zk) — Halo2 + KZG10（BLS12-381） + STARK + FRI（PQ セキュア）
-- `hpke` — RFC 9180 Hybrid Public Key Encryption（Mode Base:
-  DHKEM-X25519 + HKDF-SHA256 + ChaCha20-Poly1305） — ECH、MLS、
-  Privacy Pass を支えるプリミティブ
-- [`util`](/ja/docs/stdlib/subtle) — 定数時間演算、ゼロ化（zeroise）、RNG
+- [`zk`](/ja/docs/stdlib/security/zk) — Halo2 + KZG10（BLS12-381）+ STARK + FRI（耐量子安全）
+- `hpke` — RFC 9180 ハイブリッド公開鍵暗号（Mode Base:
+  DHKEM-X25519 + HKDF-SHA256 + ChaCha20-Poly1305）— ECH、MLS、
+  Privacy Pass の基盤プリミティブ
+- `sig` / `encrypt` — レガシー相互運用性のための RSA PKCS#1 v1.5 / PSS 署名検証
+  および RSA-OAEP 暗号化
 
-### トークン / 認証情報プリミティブ {#token-credential-primitives}
+### トークン / クレデンシャルプリミティブ {#token-credential-primitives}
 
-- `jwt` — JSON Web Tokens（RFC 7519 + 7515）。HS256/384/512 および
-  EdDSA 対応。`alg:none` を拒否し、型付き `JwtKey` により
-  アルゴリズム混同を防止、定数時間の署名比較を実施
+- `jwt` — HS256/384/512 および EdDSA を備えた JSON Web Tokens（RFC 7519 + 7515）。
+  `alg:none` 拒否、型付き `JwtKey` によるアルゴリズム混同防止、定数時間署名比較
 - `cose` — CBOR Object Signing and Encryption（RFC 9052）。
-  Sign1（EdDSA） + Mac0（HS256/384/512） — WebAuthn パスキー、
-  CWT、mDoc の基盤形式
-- `otp` — HOTP（RFC 4226） + TOTP（RFC 6238）。棄却サンプリングによる
-  一様性、±ウィンドウのドリフト耐性検証、otpauth:// プロビジョニング URI 対応
+  Sign1（EdDSA）+ Mac0（HS256/384/512）— WebAuthn パスキー、CWT、mDoc の
+  背後にある形式
+- `otp` — HOTP（RFC 4226）+ TOTP（RFC 6238）。棄却サンプリングによる一様性、
+  ±ウィンドウのドリフト対策検証、`otpauth://` プロビジョニング URI
 - `password_hash` — PBKDF2-HMAC-SHA256 バックエンドを用いた PHC モジュラー形式。
-  100k 反復下限、定数時間検証
-- `token` — CSPRNG ベースのセッション/CSRF/OTP トークン（URL セーフ
-  Base64、16 進数、数値）。128 ビットエントロピー下限
-- `merkle` — RFC 6962 CT スタイル Merkle ツリー。奇数リーフ昇格を伴う
-  包含証明（CVE-2012-2459 対策済み）
+  10 万回反復の下限、定数時間検証
+- `token` — 128 ビットエントロピー下限を備えた CSPRNG ベースのセッション/CSRF/OTP
+  トークン（URL セーフ base64、16 進数、数値）
+- `merkle` — RFC 6962 CT スタイルのマークルツリー。奇数リーフ昇格
+  （CVE-2012-2459 対策済み）を備えた包含証明
 
-:::caution{title="新しい乱数を必要とする機能はすべて Tier 0 で停止します"}
-検証済み。
-上記のモジュールのうち 3 つはインタプリタ下で値を生成できず、ランダムバイトを要求する箇所で失敗します。
+:::caution{title="新しい乱数を必要とする処理はすべて Tier 0 で停止します"}
+確認済みです。上記モジュールのうち 3 つはインタプリタ下で値を生成できず、
+ランダムバイト列を要求する箇所で失敗します。
 
 ```text
 Pbkdf2Sha256Hasher.with_defaults().hash(pw)  →  [xmod-unresolved]
@@ -176,13 +234,17 @@ Panic: [xmod-unresolved] cross-module call to '...fill_secure...'
 never resolved: the callee's body is absent from the assembled module
 ```
 
-`random.secure.fill_secure` 自体は正常に動作します — 自身のプログラムから直接呼び出すとバッファを正しく埋め、4 バイト中 4 バイトが非ゼロになります。
-解決に失敗するのは、ある標準ライブラリモジュールから別の標準ライブラリモジュールへの呼び出しであり、そのためソルト、OTP シークレット、およびセッショントークンは、低品質に生成されるのではなく、生成自体が失敗します。
-同じパニックにより QUIC アドレストークンとステートレスリセット鍵も停止します。
+`random.secure.fill_secure` 自体は正常に動作します — ご自身のプログラムから
+直接呼び出せばバッファを正しく埋め、4 バイト中 4 バイトが非ゼロになります。
+解決されないのは標準ライブラリのあるモジュールから別のモジュールへの呼び出し
+であり、そのためソルト、OTP シークレット、セッショントークンはいずれも不十分に
+生成されるのではなく、生成自体に失敗します。同じパニックにより QUIC アドレス
+トークンやステートレスリセット鍵も停止します。
 
-**これは「弱く動作する」のではなく「実行できない」と解釈してください。**
-低エントロピーの値が生成されることはなく、呼び出しがアボートします。
-新しい乱数を必要としない `rsa_oaep.mgf1_sha1` は動作するため、この失敗は乱数への依存関係と厳密に対応しています。
+**これは「脆弱な状態で実行される」のではなく「実行できない」と解釈して
+ください。** ここで低エントロピーの値が生成されることはなく、呼び出しが
+中断されます。新しい乱数を必要としない `rsa_oaep.mgf1_sha1` は動作するため、
+この失敗は乱数依存関係と厳密に一致しています。
 :::
 
 ### アイデンティティ、シークレット、ポリシー {#identity-secrets-policy}
@@ -190,29 +252,33 @@ never resolved: the callee's body is absent from the assembled module
 - [`spiffe`](/ja/docs/stdlib/security/spiffe) — ワークロードアイデンティティ
 - [`secrets`](/ja/docs/stdlib/security/secrets) — Vault / AWS / GCP
 - [`labels`](/ja/docs/stdlib/security/labels) — 実行時タグおよびフロー比較
-- [`regions`](/ja/docs/stdlib/security/regions) — リージョンベースの分離
-- [`capabilities`](/ja/docs/stdlib/security/capabilities) — ケイパビリティ制限およびアノテーションの制約
+- [`regions`](/ja/docs/stdlib/security/regions) — リージョンベース分離
+- [`capabilities`](/ja/docs/stdlib/security/capabilities) — ケイパビリティ制限とアノテーションの制約
 
-## はじめに {#where-to-start}
+## どこから始めるか {#where-to-start}
 
 - **暗号に不慣れな場合:** まず
-  [概要](/ja/docs/stdlib/security/overview)を読んでアーキテクチャの文脈と脅威モデルを確認し、
-  その後必要なプリミティブのクイックスタートに進んでください。
+  [概要](/ja/docs/stdlib/security/overview) でアーキテクチャ上の文脈と
+  脅威モデルを確認してから、必要なプリミティブのクイックスタートに
+  進んでください。
 - **TLS / QUIC を構築する場合:**
   [`aead`](/ja/docs/stdlib/security/aead)、
   [`kdf`](/ja/docs/stdlib/security/kdf)、
   [`ecc`](/ja/docs/stdlib/security/ecc)、および
-  [`pq`](/ja/docs/stdlib/security/pq) を使用します。
-  ほとんどの TLS 処理は [`core.net.tls`](/ja/docs/stdlib/net) の内部で行われ、
-  同モジュールがこれらを基盤プリミティブとして消費します。
+  [`pq`](/ja/docs/stdlib/security/pq) を使用します。ほとんどの TLS 処理は
+  [`core.net.tls`](/ja/docs/stdlib/net) の内部で行われ、これらを下位
+  プリミティブとして消費します。
 - **PII / 規制対象データを扱う場合:**
-  [`labels`](/ja/docs/stdlib/security/labels) で実行時タグとその制約を確認してください。
-  アプリケーションはログ、レスポンス、およびその他の出力境界で独自のポリシーを強制する必要があります。
+  [`labels`](/ja/docs/stdlib/security/labels) が実行時タグとその限界に
+  ついて説明しています。アプリケーション側でログ、レスポンス、その他の
+  出力境界における独自のポリシーを強制する必要があります。
 - **Kubernetes 上で実行する場合:**
-  [`spiffe`](/ja/docs/stdlib/security/spiffe) で SPIRE 経由のワークロードアイデンティティを取得し、
-  [`secrets`](/ja/docs/stdlib/security/secrets) で Vault / クラウドのシークレットを取得できます。
+  [`spiffe`](/ja/docs/stdlib/security/spiffe) が SPIRE 経由の
+  ワークロードアイデンティティを提供し、
+  [`secrets`](/ja/docs/stdlib/security/secrets) が Vault やクラウドの
+  シークレットを提供します。
 
 ## 関連ガイド {#related-guides}
 
-- [セキュリティ実践者ガイド](/ja/docs/guides/security) — Verum が構造上防ぐものと、
-  プログラマの規律を要するものを解説します。
+- [セキュリティ実践者ガイド](/ja/docs/guides/security) — Verum が構造上
+  防止するものと、プログラマの規律を必要とするもの。

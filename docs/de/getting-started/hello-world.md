@@ -1,10 +1,10 @@
 ---
 sidebar_position: 2
 title: "Hallo, Welt"
-description: "Ihr erstes Verum-Programm — das klassische print, ein Verfeinerungstyp und SMT im Einsatz."
+description: "Ihr erstes Verum-Programm — das klassische print, ein Verfeinerungstyp und SMT in Aktion."
 locale: "de"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "c3433ac50fb8608c"
+canonicalSha256: "3ac82b1c5109c95a"
 slug: "/de/docs/getting-started/hello-world"
 ---
 
@@ -14,7 +14,7 @@ Dies ist eine fünfminütige Übung. Am Ende haben Sie:
 
 - Ein Projekt erstellt.
 - Ein Verum-Programm ausgeführt.
-- Verfeinerungstypen und den SMT-Solver im Einsatz gesehen.
+- Verfeinerungstypen und den SMT-Solver in Aktion gesehen.
 - Den Aufbau einer typischen Verum-Datei verstanden.
 
 **Voraussetzung:** [Installation](/de/docs/getting-started/installation) —
@@ -22,10 +22,10 @@ Dies ist eine fünfminütige Übung. Am Ende haben Sie:
 
 ## Projekt erstellen {#create-a-project}
 
-`verum new` fragt nach dem gewünschten Sprachprofil — Verum besitzt drei Profile
-(`application`, `systems`, `research`), die unterschiedliche Standardwerte für
-Verifikation und Sicherheit wählen. Übergeben Sie `--profile`, um diese Auswahl
-direkt anzugeben:
+`verum new` fragt ab, welches Sprachprofil verwendet werden soll — Verum
+bietet drei Profile (`application`, `systems`, `research`), die jeweils
+unterschiedliche Standardeinstellungen für Verifikation und Sicherheit
+wählen. Übergeben Sie `--profile`, um dies direkt anzugeben:
 
 ```bash
 $ verum new hello --profile application
@@ -49,34 +49,34 @@ $ ls
 benches  examples  README.md  src  tests  verum.toml
 ```
 
-Das Gerüst liefert Ihnen:
+Das Grundgerüst stellt Ihnen bereit:
 
-- **`verum.toml`** — das Paketmanifest (auch als `Verum.toml` akzeptiert).
-  Cog-Name, Version, Abhängigkeiten, Verifikations-Standards, Build-Profile,
-  Laufzeiteinstellungen.
+- **`verum.toml`** — das Paket-Manifest (auch als `Verum.toml`
+  akzeptiert). Cog-Name, Version, Abhängigkeiten, Verifikationsvorgaben,
+  Build-Profile und Laufzeiteinstellungen.
 - **`src/main.vr`** — der Einstiegspunkt (für Binärprogramme) oder
   `src/lib.vr` (für Bibliotheken).
 - **`tests/`**, **`benches/`**, **`examples/`** — Standard-Unterverzeichnisse,
   die das Build-System automatisch erkennt.
 
-Wählen Sie das Profil, das zu Ihrem Projekt passt:
+Wählen Sie das Profil, das zum Projekt passt:
 
-| Profil         | Standardwerte                                         |
-|----------------|-------------------------------------------------------|
-| `application`  | kein `@unsafe`, Verfeinerungen + Laufzeitprüfungen, standardmäßig sicher (empfohlen) |
-| `systems`      | `@unsafe` erlaubt, manuelle Speicherkontrolle, FFI aktiviert |
-| `research`     | abhängige Typen + formale Beweise + SMT-Verifikation  |
+| Profil         | Standardwerte                                                                  |
+|----------------|--------------------------------------------------------------------------------|
+| `application`  | keine `unsafe`-Blöcke, Verfeinerungen + Laufzeitprüfungen, standardmäßig sicher (empfohlen) |
+| `systems`      | `unsafe`-Blöcke und `&unsafe T` erlaubt, manuelle Speicherkontrolle, FFI aktiviert |
+| `research`     | abhängige Typen + formale Beweise + SMT-Verifikation                           |
 
-Unter [Projektstruktur](/de/docs/getting-started/project-structure) finden Sie
-das vollständige Manifest-Schema.
+Das vollständige Manifest-Schema finden Sie unter
+[Projektstruktur](/de/docs/getting-started/project-structure).
 
 ## Das Standardprogramm {#the-default-program}
 
-`src/main.vr` (erzeugt durch das Profil `application`):
+`src/main.vr` (wie vom Profil `application` erzeugt):
 
 ```verum
 // hello — Verum-Anwendung
-// Profil: application (standardmäßig sicher, kein @unsafe)
+// Profil: application (standardmäßig sicher, keine `unsafe`-Blöcke)
 
 mount core.base.{List, Text, Maybe};
 
@@ -91,20 +91,21 @@ fn main() {
 }
 ```
 
-Zwei Dinge sind bemerkenswert:
+Zwei Dinge sind dabei bemerkenswert:
 
 1. **`print` ist eine Funktion**, kein Makro. Kein `!`, kein `println!`.
-   Die Standardausgabe gehört zu einer kleinen Menge eingebauter Operationen, die
-   keinen expliziten Kontext benötigen — siehe
-   [reference/builtins](/de/docs/reference/builtins) für die vollständige Liste.
-2. **Kontextabhängigkeiten sind explizit.** Wenn Ihre Funktion eine Datenbank, einen
-   Logger, eine Uhr oder etwas anderes über die Built-ins hinaus benötigt,
-   deklarieren Sie dies: `fn handle(...) using [Database, Logger, Clock]`.
-   Keine globalen Zustände, kein `@Autowired`. Das Kapitel zum
-   [Kontextsystem](/de/docs/language/context-system) behandelt alle
-   Propagationsregeln im Detail.
+   Die Standardausgabe gehört zu einer kleinen Menge eingebauter
+   Operationen, die keinen expliziten Kontext benötigen — die vollständige
+   Liste finden Sie unter [reference/builtins](/de/docs/reference/builtins).
+2. **Kontextabhängigkeiten sind explizit.** Wenn Ihre Funktion eine
+   Datenbank, einen Logger, eine Uhr oder etwas anderes über die
+   Built-ins hinaus benötigt, deklarieren Sie dies explizit:
+   `fn handle(...) using [Database, Logger, Clock]`. Keine globalen
+   Variablen, kein `@Autowired`. Das Kapitel zum
+   [Kontextsystem](/de/docs/language/context-system) behandelt die
+   vollständigen Weitergaberegeln.
 
-## Bauen und ausführen {#build-and-run}
+## Kompilieren und ausführen {#build-and-run}
 
 ```bash
 $ verum run --interp
@@ -113,13 +114,14 @@ Hello from hello!
 Sum: 15
 ```
 
-`--interp` kompiliert in VBC-Bytecode (Verum Bytecode) und führt ihn aus, ohne ein
-natives Executable zu linken. Die CLI gibt außerdem Laufzeiten aus, die von Ihrer
-Maschine und Ihrem Programm abhängen.
+`--interp` kompiliert in VBC (Verum Bytecode) und führt diesen ohne
+Linken einer nativen ausführbaren Datei aus. Die CLI gibt zudem die
+Laufzeit aus, die von Ihrem Rechner und Programm abhängt.
 
-Ohne expliziten Modus folgt die Projektausführung `[codegen].tier` im Manifest;
-der Standardwert ist `"aot"`. Nutzen Sie `verum run --aot`, um ein natives Binärprogramm
-zu kompilieren und auszuführen, oder bauen Sie es für eine spätere Ausführung:
+Ohne expliziten Modus richtet sich die Projektausführung nach
+`[codegen].tier` im Manifest; der Standardwert ist `"aot"`. Verwenden
+Sie `verum run --aot`, um ein natives Binärprogramm zu kompilieren und
+auszuführen, oder erstellen Sie eines für die spätere Ausführung:
 
 ```bash
 $ verum build --release
@@ -128,18 +130,19 @@ Hello from hello!
 Sum: 15
 ```
 
-Das Release-Profil aktiviert Optimierungen und deaktiviert Debug-Zusicherungen
-standardmäßig. Um Symbole aus dem Executable zu entfernen, fordern Sie das Stripping
-explizit an:
+Das Release-Profil aktiviert Optimierungen und deaktiviert standardmäßig
+Debug-Assertions. Um Symbole aus der ausführbaren Datei zu entfernen,
+fordern Sie das Stripping explizit an:
 
 ```bash
 verum build --release --strip
 ```
 
-Binärgröße und Ausführungszeit hängen von Ihrem Programm, der Zielplattform und der
-Build-Konfiguration ab. Messen Sie die Workloads, die Sie ausliefern möchten.
+Binärgröße und Ausführungszeit hängen von Ihrem Programm, der
+Zielplattform und der Build-Konfiguration ab. Messen Sie die Workloads,
+die Sie ausliefern möchten.
 
-## Mit Format-Strings experimentieren {#play-with-a-format-string}
+## Mit einem Format-String experimentieren {#play-with-a-format-string}
 
 Format-Strings verwenden `f"..."`:
 
@@ -157,23 +160,24 @@ Ausgabe:
 Hello, Verum v1!
 ```
 
-Die Interpolation innerhalb von `f"..."` führt für jeden Ausdruck eine Typprüfung
-durch; `{name}` und `{version}` werden beide inferiert und über ihre
-`Display`-Implementierungen konvertiert. Siehe
-[language/tagged-literals](/de/docs/language/tagged-literals) für die vollständige
-Grammatik der Format-Literale einschließlich Formatangaben wie `{value:04}`.
+Die Interpolation innerhalb von `f"..."` führt für jeden Ausdruck eine
+Typprüfung durch; `{name}` und `{version}` werden beide inferiert und
+über ihre `Display`-Implementierungen konvertiert. Siehe
+[language/tagged-literals](/de/docs/language/tagged-literals) für die
+vollständige Grammatik von Format-Literalen, einschließlich
+Formatspezifikationen im Stil von `{value:04}`.
 
 ## Einen Verfeinerungstyp hinzufügen {#adding-a-refinement-type}
 
-Verfeinerungstypen hängen ein Prädikat an einen Typ. Jeder Wert muss es erfüllen —
-geprüft zur Kompilierzeit.
+Verfeinerungstypen hängen ein Prädikat an einen Typ an. Jeder Wert muss
+es erfüllen — geprüft zur Kompilierzeit.
 
 Aktualisieren Sie `src/main.vr`:
 
 ```verum
 type Greeting is Text { !self.is_empty() && self.len() < 100 };
 
-fn greet(name: Text) -> Greeting {
+fn greet(name: Text { self.len() <= 50 }) -> Greeting {
     let msg = f"Hello, {name}!";
     print(msg);
     msg
@@ -185,19 +189,25 @@ fn main() {
 }
 ```
 
-`Greeting` ist ein `Text`, der durch ein Verfeinerungsprädikat eingeschränkt ist.
-`greet` muss einen Wert vom Typ `Greeting` zurückgeben — der Compiler muss
-beweisen, dass jeder Rückgabepfad
-`!self.is_empty() && self.len() < 100` erfüllt.
+`Greeting` ist ein durch ein Verfeinerungsprädikat eingeschränkter
+`Text`, und `name` ist auf `self.len() <= 50` begrenzt. Die Begrenzung
+des Eingabeparameters macht den Rückgabevertrag überhaupt erst beweisbar:
+Bei einem beliebig unbegrenzten `Text` könnte `"Hello, " + name + "!"`
+100 Bytes überschreiten und kein Solver könnte `Greeting` beweisen. Mit
+`name.len() <= 50` hat jeder Rückgabewert eine Länge zwischen 8 und 58,
+sodass `!self.is_empty() && self.len() < 100` stets gilt.
 
-Für diesen Fall — ein Literal `"Hello, "` verkettet mit einem kurzen Namen —
-löst der SMT-Solver die Verpflichtung trivial, und
-**es wird keine Laufzeitprüfung emittiert**.
+Liegt eine Verfeinerung innerhalb des entscheidbaren Fragments des
+Solvers, entlädt das SMT-Backend die Verifikationsverpflichtung statisch
+und es wird **keine Laufzeitprüfung emittiert**. Im Profil `application`
+fällt jede Prüfung, die der Solver nicht statisch entladen kann, auf eine
+Laufzeit-Assertion zurück.
 
-## Sehen, wie der Compiler eine unmögliche Verfeinerung ablehnt {#seeing-the-compiler-reject-an-impossible-refinement}
+## Beobachten, wie der Compiler eine unmögliche Verfeinerung ablehnt {#seeing-the-compiler-reject-an-impossible-refinement}
 
-Nutzen Sie `verum verify`, um Verfeinerungsverpflichtungen über das SMT-Backend zu
-prüfen. Probieren Sie eine Verfeinerung aus, die der Compiler eindeutig widerlegen kann:
+Verwenden Sie `verum verify`, um Verfeinerungsverpflichtungen über das
+SMT-Backend zu entladen. Probieren Sie eine Verfeinerung aus, die der
+Compiler eindeutig widerlegen kann:
 
 ```verum
 type Positive is Int { self > 0 };
@@ -228,28 +238,30 @@ error<E500>: refinement constraint failed: {… > 0}
 error: compilation failed with 1 error
 ```
 
-`verum build` im Profil `application` fällt für Verfeinerungen, die die statische
-Prüfung nicht auflösen kann, auf Laufzeitprüfungen zurück. Der separate Einstiegspunkt
-`verum verify` führt die dedizierte SMT-Pipeline aus — geroutet über
-`verum_smt.BackendSwitcher`, der je nach Theoriemix des Prädikats einen Adapter oder ein
-Portfolio auswählt. Verfeinerungen, die der Solver beweist, entfallen zur Laufzeit;
-Verfeinerungen, die er nicht auflösen kann, fallen unter `application` auf
-Laufzeit-Assertions zurück.
+`verum build` im Profil `application` greift für Verfeinerungen, die die
+statische Prüfung nicht erledigen kann, auf Laufzeitprüfungen zurück.
+Der separate Einstiegspunkt `verum verify` führt die dedizierte
+SMT-Pipeline aus — geroutet über `verum_smt.BackendSwitcher`, der je
+nach Theorienmix des Prädikats einen Adapter oder ein Portfolio wählt.
+Verfeinerungen, die der Solver beweist, werden zur Laufzeit entfernt;
+Verfeinerungen, die er nicht entladen kann, fallen unter `application`
+auf Laufzeit-Assertions zurück.
 
-Bei Verfeinerungen über unbegrenzte Eingaben (z. B. eine obere Schranke für die Länge
-eines f-Strings aus einem beliebigen `Text`-Parameter) hängt die SMT-Fähigkeit davon ab,
-ob das Prädikat in das entscheidbare Fragment des gewählten Solvers passt. Siehe
-[verification/gradual-verification](/de/docs/verification/gradual-verification) für
-die vollständige Entscheidungsmatrix.
+Bei Verfeinerungen über unbegrenzte Eingaben (z. B. einer oberen
+Längenbegrenzung eines f-Strings, der aus einem beliebigen `Text`-Parameter
+gebildet wird) hängt die Leistungsfähigkeit von SMT davon ab, ob das
+Prädikat in das entscheidbare Fragment des gewählten Solvers passt. Die
+vollständige Entscheidungsmatrix finden Sie unter
+[verification/gradual-verification](/de/docs/verification/gradual-verification).
 
 ## Einen Test hinzufügen {#adding-a-test}
 
 `verum new` hat bereits `tests/main_test.vr` mit zwei Starter-Tests
-(`test_example`, `test_semantic_types`) angelegt — diese laufen zusammen mit den
-Tests, die Sie jetzt hinzufügen, wundern Sie sich also nicht über vier statt zwei
-Tests. Erstellen Sie `tests/greet_test.vr`. Eine Testdatei benötigt kein `mount` für
-das Cog, zu dem sie gehört; `greet` ist im Geltungsbereich, da der Test Teil
-desselben Cogs ist:
+(`test_example`, `test_semantic_types`) angelegt — diese laufen zusammen
+mit den Tests, die Sie jetzt hinzufügen; wundern Sie sich also nicht,
+vier statt zwei Tests zu sehen. Erstellen Sie `tests/greet_test.vr`.
+Eine Testdatei benötigt kein `mount` für das Cog, zu dem sie gehört;
+`greet` ist im Gültigkeitsbereich, da der Test Teil desselben Cogs ist:
 
 ```verum
 @test
@@ -281,50 +293,65 @@ test main_test::test_semantic_types ... ok (…)
 test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
 ```
 
-`verum test` baut und führt jeden Test als natives Binärprogramm aus — erkennbar am
-`tier=aot` in der Kopfzeile —, sodass der erste Lauf pro Test eine AOT-Kompilierung
-kostet. Die Laufzeiten sind hier ausgelassen, weil sie von dieser Kompilierung und Ihrer
-Maschine dominiert werden.
+`verum test` baut und führt jeden Test als natives Binärprogramm aus —
+das `tier=aot` in der Kopfzeile —, sodass der erste Lauf eine
+AOT-Kompilierung pro Test kostet. Die Laufzeiten sind hier ausgelassen,
+da sie von dieser Kompilierung und Ihrem Rechner dominiert werden.
 
-:::note{title="Warum `let result: Text` im zweiten Test steht"}
+:::note{title="Warum `let result: Text` im zweiten Test"}
 
-`greet` gibt `Greeting` zurück, eine Verfeinerung von `Text`. Der Aufruf von `.contains`
-auf diesem Wert geht über AOT-Methoden-Dispatch, der derzeit den Basistyp verliert und
-abbricht — `verum test` läuft standardmäßig auf `tier=aot`, sodass der Test dort
-fehlschlagen würde, während er im Interpreter besteht. Eine Bindung über den Basistyp
-umgeht dies. `.len()` und `.is_empty()` auf demselben Wert sind nicht betroffen, weshalb
-der erste Test keine Typannotation benötigt.
+`greet` gibt `Greeting` zurück, eine Verfeinerung von `Text`. Der Aufruf
+von `.contains` auf diesem Wert läuft über AOT-Methoden-Dispatch, der
+derzeit den Basistyp verliert und abbricht — `verum test` läuft
+standardmäßig auf `tier=aot`, sodass der Test dort fehlschlagen würde,
+während er im Interpreter besteht. Eine Bindung über den Basistyp
+umgeht dies. `.len()` und `.is_empty()` auf demselben Wert sind davon
+nicht betroffen, weshalb der erste Test keine Annotation benötigt.
 
 :::
 
-`@test` markiert eine Funktion als Test. Tests laufen standardmäßig parallel; unter
-[tooling/cli](/de/docs/tooling/cli) finden Sie Informationen zu Testfiltern und Optionen.
+`@test` markiert eine Funktion als Test. Tests laufen standardmäßig
+parallel; Optionen und Testfilterung finden Sie unter
+[tooling/cli](/de/docs/tooling/cli).
 
 ## Was Sie gerade getan haben {#what-you-just-did}
 
 Sie haben:
 
 - Ein Projekt mit `verum new` erstellt.
-- Eine Funktion mit explizitem `IO`-Kontext aufgerufen.
-- Eine mit einem Verfeinerungstyp geprüfte Funktion geschrieben.
-- Gesehen, wie der SMT-Solver ein Gegenbeispiel findet.
+- Das Compiler-Built-in `print` aufgerufen (das keine `using [...]`-Klausel
+  benötigt) und gesehen, wie Laufzeitabhängigkeiten wie `FileSystem`,
+  `Logger` oder ein eigener `IO`-Kontext explizit mit `using [...]`
+  deklariert werden, wenn eine Funktion sie benötigt.
+- Eine mit einem Verfeinerungstyp geprüfte Funktion mit begrenzter
+  Eingabe geschrieben, sodass ihre Rückgabeinvariante beweisbar ist.
+- Gesehen, wie `verum verify` eine unerfüllbare Verfeinerung mit einem
+  Kompilierfehler ablehnt.
 - Tests geschrieben und ausgeführt.
 
-Das ist das Grundmuster der täglichen Arbeit mit Verum. Jedes Programm:
+Das ist die Grundform des täglichen Arbeitens mit Verum. Jedes Programm:
 
-1. Deklariert die benötigten Kontexte in den Funktionssignaturen.
+1. Hält Built-ins wie `print` prägnant und deklariert externe
+   Laufzeitabhängigkeiten explizit mit `using [...]`-Kontexten (getrennt
+   von zur Kompilierzeit inferierten Berechnungseigenschaften wie `IO`
+   oder `Pure`).
 2. Hängt Invarianten an Typen (Verfeinerungen) und an Funktionen
    (`requires` / `ensures`).
-3. Lässt den Compiler verifizieren, was der statische Prüfer beweisen kann;
-   SMT erledigt den Rest.
-4. Greift nur dort auf Laufzeit-Assertions zurück, wo noch keine Beweise vorliegen.
+3. Lässt den Compiler verifizieren, was die statische Prüfung beweisen
+   kann; SMT entlädt den Rest.
+4. Greift nur dort auf Laufzeit-Assertions zurück, wo noch keine Beweise
+   geschrieben wurden.
 
-## Weiter {#next}
+## Nächste Schritte {#next}
 
-- **[Sprachtour](/de/docs/getting-started/tour)** — der Rest der Sprache in zehn Minuten.
-- **[Projektstruktur](/de/docs/getting-started/project-structure)** — `verum.toml`,
-  Module, Cog-Pakete, Workspace-Aufbau.
-- **[Tutorial: Typisiertes CLI-Tool](/de/docs/tutorials/cli-tool)** — ein kleines, reales
-  Programm von Grund auf entwickeln (30 Min.).
-- **[Philosophie](/de/docs/foundations/principles)** — die sechs Designprinzipien, die
-  jede Entscheidung in Verum prägen.
+- **[Mentales Modell & Rosetta Stone](/de/docs/getting-started/mental-model)** —
+  Syntax-Vergleichstabelle für Rust, TypeScript, Go und C++ sowie die
+  fünf zentralen Paradigmenwechsel.
+- **[Sprachtour](/de/docs/getting-started/tour)** — der Rest der Sprache
+  in zehn Minuten.
+- **[Projektstruktur](/de/docs/getting-started/project-structure)** —
+  `verum.toml`, Module, Cog-Pakete, Workspace-Aufbau.
+- **[Tutorial: Typisiertes CLI-Werkzeug](/de/docs/tutorials/cli-tool)** —
+  ein kleines, reales Programm von Grund auf erstellen (30 Min.).
+- **[Philosophie](/de/docs/foundations/principles)** — die sechs
+  Designprinzipien, die jede Entscheidung in Verum prägen.

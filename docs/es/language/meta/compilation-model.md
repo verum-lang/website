@@ -1,326 +1,267 @@
 ---
 sidebar_position: 2
 title: Modelo de compilación
-description: "Cómo planifica la metaprogramación el compilador de Verum: arquitectura multipasada, entorno aislado meta y garantías de determinismo."
+description: "Cómo planifica el compilador de Verum la metaprogramación: arquitectura multipasada, entorno aislado meta, garantías de determinismo y límites de recursos."
 locale: "es"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "286138f115111709"
+canonicalSha256: "d97802a170fc0c2c"
 slug: "/es/docs/language/meta/compilation-model"
 ---
 
 # El modelo de compilación de la metaprogramación {#the-metaprogramming-compilation-model}
 
-La metaprogramación no es un añadido posterior en Verum; el compilador está
-diseñado alrededor de ella. Esta página es la explicación fundamental de
-**cómo** se ejecuta el código en tiempo de compilación, **cuándo** se ejecuta, **qué** tiene
-permitido hacer y **por qué** existen estas restricciones. Si quieres
-escribir una macro, una derivación o un manejador de literales, deberías leer esta
-página antes que cualquier otra en la sección de metaprogramación.
+La metaprogramación está integrada en la canalización de compilación de Verum en
+lugar de añadirse como un preprocesador de texto. Esta página explica **cuándo**
+se ejecuta el código en tiempo de compilación, **qué** permite y prohíbe el
+entorno aislado y **qué** límites de recursos resguardan cada evaluación.
 
 ## El problema del huevo y la gallina {#the-chicken-and-egg-problem}
 
-Una canalización de compilación ingenua se ve así:
+En una canalización ingenua de una sola pasada, la resolución de nombres necesita
+que cada elemento generado exista antes de ejecutarse, mientras que la expansión
+de macros necesita que los tipos declarados y los elementos entre archivos sean
+visibles antes de expandirse.
 
-1. Analizar sintácticamente todo el archivo fuente.
-2. Resolver cada identificador contra una tabla de símbolos completamente poblada.
-3. Verificar los tipos de cada expresión.
-4. Expandir macros… espera.
-
-Si la expansión de macros es lo último, ¿cómo puede el paso 2 resolver una llamada a una macro
-que aún no se ha expandido? Si la expansión de macros es lo primero, ¿cómo puede
-la macro inspeccionar los tipos a partir de los cuales necesita generar código?
-
-Verum resuelve esto con un **modelo de compilación multipasada** que
-invierte el orden habitual y ejecuta el registro entre archivos antes de cualquier
-verificación de tipos por función. El orden es:
+Verum evita este conflicto con un **modelo de compilación multipasada** que
+registra declaraciones en todos los módulos antes de ejecutar la expansión o la
+verificación semántica.
 
 ### Pasada 1 — Análisis sintáctico + Registro {#pass-1-parse-register}
 
-Cada archivo del `cog` (y sus dependencias transitivas) se analiza sintácticamente en
-paralelo. Cada trabajador de la pasada 1:
+Los archivos fuente del cog se analizan sintácticamente en AST y la fase de
+meta-registro (`crates/verum_compiler/src/phases/meta_registry_phase.rs`)
+explora las declaraciones de nivel superior antes de que se ejecute cualquier
+expansión de macros:
 
-- Construye el AST para su archivo.
-- Recorre las declaraciones de nivel superior y registra cada `type`,
-  `fn`, `meta fn`, `context`, `protocol` y `@meta_macro` en un
-  **registro meta** indexado por ruta completamente cualificada.
-- Registra la lista de atributos, los parámetros genéricos y la firma de cada elemento — pero *no* su cuerpo.
-- Registra qué invocaciones de `@-attribute` aparecen en el archivo y
-  cuáles son sus argumentos.
+- Registra declaraciones `meta fn`, manejadores `@derive_macro("Name")`,
+  manejadores `@tagged_literal("tag")`, manejadores
+  `@interpolation_handler("name")` y declaraciones `@differentiable` en
+  `MetaRegistry` y `LiteralRegistry`.
+- Registra declaraciones FFI `extern` para que el entorno aislado meta pueda
+  bloquear llamadas en tiempo de compilación a funciones externas.
+- Comprueba dependencias circulares entre funciones meta (`M005`).
 
-Al final de la pasada 1, el compilador conoce cada nombre que el programa
-define, cada macro que necesitará invocar y dónde aparece cada
-invocación — pero aún no lo que hace ningún cuerpo de función.
+Al finalizar la Pasada 1, el compilador dispone de una vista entre archivos de
+todos los manejadores registrados, independientemente del orden de archivos o
+declaraciones.
 
 ### Pasada 2 — Expansión de macros {#pass-2-expand-macros}
 
-El registro meta de la pasada 1 es ahora el oráculo de resolución durante la
-expansión. Para cada invocación de `@-attribute` en el programa:
+Usando los registros de la Pasada 1, la fase de expansión de macros expande las
+construcciones en tiempo de compilación:
 
-1. Busca la `meta fn` de la macro en el registro.
-2. Analiza los argumentos de la invocación como árboles de tokens.
-3. Ejecuta la función meta en el **entorno aislado meta** (*meta sandbox*, véase abajo) con
-   esos tokens como entrada.
-4. Recibe un `TokenStream` como salida.
-5. Inserta la salida de vuelta en el AST en el lugar de la invocación
-   original.
-
-La expansión ocurre de abajo hacia arriba cuando está anidada y se itera hasta alcanzar un punto fijo
-cuando la salida de una macro contiene más invocaciones de macros. El
-compilador aplica una profundidad máxima de expansión para evitar recursión
-descontrolada; consulta **Presupuesto en tiempo de compilación** más abajo.
+1. Las derivaciones de código fuente integradas (`Clone`, `PartialEq`, `Eq`,
+   `Hash`, `TypedRow`, `MysqlTypedRow`, además de `Ord` y `Default` de proyecto)
+   generan bloques `implement` ordinarios.
+2. Los literales etiquetados se analizan y validan mediante `LiteralRegistry`.
+3. `MetaLinter` analiza las funciones meta en busca de patrones inseguros
+   (`@safe`/`@unsafe`).
+4. Los empalmes de citado se expanden bajo el sistema de higiene, seguidos de
+   una comprobación de higiene posterior al empalme para detectar capturas
+   accidentales.
 
 ### Pasada 3 — Análisis semántico {#pass-3-semantic-analysis}
 
-Solo después de que cada macro se ha expandido, el compilador ejecuta la inferencia de
-tipos, la verificación de refinamientos, el análisis CBGR, la verificación de contextos y
-el resto de la canalización semántica sobre el **AST completamente expandido**.
-Todo lo que el programador ve en mensajes de error, todo lo que el LSP
-muestra en descripciones flotantes, opera sobre esta forma expandida.
-
-### Por qué importa este orden {#why-this-order-matters}
-
-- **La resolución de nombres entre archivos funciona** sin un sistema de compilación
-  separado: una macro en el archivo *A* puede referenciar un tipo definido en el archivo
-  *B* porque la pasada 1 registró los tipos de *B* antes de que la pasada 2 expandiera
-  las invocaciones de macros de *A*.
-- **La información de tipos disponible para las macros** es precisa: `TypeInfo.
-  fields_of<T>()` dentro de una derivación ve los campos que el programador
-  declaró, no algún marcador de posición a medio formar.
-- **Los errores culpan a la ubicación correcta**: un error de tipo dentro de un
-  cuerpo de función generado apunta a la línea de `quote { ... }` que
-  lo produjo, no al sitio de llamada. La maquinaria de mapeo de tramos (*span-mapping*)
-  rastrea la procedencia a través de cada inserción.
+Después de la expansión, la inferencia de tipos, la verificación de
+refinamientos, el análisis CBGR, la comprobación de contextos y la verificación
+se ejecutan sobre el AST expandido. Los mensajes de error y los diagnósticos del
+LSP operan sobre el código expandido con tramos de origen que apuntan de vuelta a
+las ubicaciones originales.
 
 ### Resolución entre archivos en la práctica {#cross-file-resolution-in-practice}
 
 ```verum
 // archivo: domain/user.vr
-pub type User is { id: Int, name: Text, email: Text };
+public type User is { id: Int, name: Text, email: Text };
 
 // archivo: api/endpoints.vr
-mount domain.user;
+mount domain.user.User;
 
-@derive(Serialize, Deserialize)       // la pasada 1 registra @derive,
-pub type UserDto is User;             // la pasada 1 registra UserDto,
-                                      // la pasada 2 expande @derive usando
-                                      // tanto los campos de User (del
-                                      // archivo domain/user.vr) como la
-                                      // declaración de UserDto
+@derive(Clone, PartialEq, Hash)
+public type UserRecord is {
+    user: User,
+    active: Bool,
+};
 ```
 
-Un compilador de una sola pasada necesitaría que el programador ordenara manualmente
-los archivos o declarara tipos por adelantado manualmente. Verum no hace ni lo uno ni lo otro.
+Dado que la Pasada 1 registra las declaraciones en todos los módulos antes de
+que la Pasada 2 expanda los atributos, las derivaciones de `UserRecord` ven a
+`User` sin ordenación manual de archivos ni declaraciones adelantadas.
 
 ## El entorno aislado meta {#the-meta-sandbox}
 
-Una `meta fn` se ejecuta dentro del compilador. Si una función meta pudiera realizar
-E/S de red, leer el reloj o lanzar subprocesos arbitrarios, la
-salida del compilador dejaría de ser una función pura de sus entradas — dos
-compilaciones del mismo código fuente en dos máquinas podrían producir binarios
-diferentes. Eso es inaceptable para un lenguaje cuyo modelo de distribución de `cog`
-depende de compilación determinista y artefactos portadores de pruebas.
+Dado que una `meta fn` se ejecuta dentro del compilador, la E/S sin restricciones,
+los relojes, la aleatoriedad o los subprocesos romperían las compilaciones
+reproducibles y el almacenamiento en caché incremental. Verum impone un
+**entorno aislado** sobre la ejecución en tiempo de compilación a lo largo del
+análisis sintáctico, el análisis estático de lint y la evaluación.
 
-Verum aplica un **entorno aislado** (*sandbox*) en cada función meta. El entorno aislado se
-aplica en **tres capas**: analizador sintáctico, intérprete y verificador de tipos.
-Escapar de una capa no basta para violarlo.
+### Lo que permite el entorno aislado {#what-the-sandbox-allows}
 
-### Qué permite el entorno aislado {#what-the-sandbox-allows}
+| Categoría | Operaciones permitidas |
+|----------|--------------------|
+| Cómputo puro | Toda la aritmética, lógica, flujo de control y coincidencia de patrones |
+| Colecciones | `List`, `Map`, `Set`, `Text` |
+| Citado | `quote { ... }`, `QuoteBuilder`, manipulación de `TokenStream` |
+| Reflexión | `TypeInfo`, `AstAccess`, `SourceMap`, `DepGraph`, `ProjectInfo`, `CodeSearch`, `Schema` |
+| Diagnósticos | `CompileDiag.emit_error`, `emit_warning`, `emit_note`, `emit_help`, `diagnostic()` |
+| Higiene | `Hygiene.gensym`, `call_site`, `def_site`, `mixed_site`, `invocation_id`, `stage_unique_ident` |
+| Recursos de compilación | `BuildAssets.load`, `load_text`, `exists`, `list_dir`, `metadata` (solo lectura acotada al proyecto) |
+| Caché | `MacroState.cache_get`, `cache_set`, `memo`, `depend_on_file`, `depend_on_type` |
+| Trabajo meta paralelo | `meta async fn` para trabajo en tiempo de compilación limitado por CPU |
 
-| Categoría             | Operaciones permitidas                                               |
-|-----------------------|----------------------------------------------------------------------|
-| Aritmética            | Todos los operadores, todos los tipos numéricos                      |
-| Colecciones           | `List`, `Map`, `Set`, `Text` — APIs completas                        |
-| Cita (*Quoting*)      | `quote { ... }`, `unquote`, manipulación de árboles de tokens        |
-| Reflexión             | `TypeInfo`, `AstAccess`, `SourceMap`, `DepGraph`, `ProjectInfo`      |
-| Diagnósticos          | `CompileDiag.emit_error`, `emit_warning`, `emit_note`, `abort`       |
-| Higiene               | `Hygiene.gensym`, `call_site`, `def_site`                            |
-| Activos de compilación | `BuildAssets.load_text`, `load_bytes` — *acotado al directorio del proyecto* |
-| Caché                 | `MacroState.cache_get` / `cache_put` — indexado por huella de entrada |
-| Cómputo paralelo      | `meta async fn` para trabajo paralelo en tiempo de compilación limitado por CPU |
+### Lo que prohíbe el entorno aislado {#what-the-sandbox-forbids}
 
-### Qué prohíbe el entorno aislado {#what-the-sandbox-forbids}
+| Categoría | Operaciones prohibidas | Código de error |
+|----------|----------------------|------------|
+| E/S de red | Sockets, clientes HTTP, cualquier llamada de red | `M306` |
+| E/S de archivos sin ámbito | Cualquier escritura en el sistema de archivos o cualquier lectura fuera de `BuildAssets` / raíz del proyecto (`..` o rutas absolutas) | `M306`, `M308` |
+| Reloj y aleatoriedad | Relojes del sistema, temporizadores monotónicos, generadores RNG | `M301` |
+| Lanzamiento de procesos y FFI | Ejecución de subprocesos y llamadas FFI `extern` | `M301` |
+| Bloques `unsafe` | Punteros sin procesar / construcciones `unsafe` dentro de código meta | `M307` |
+| Globales mutables | Estado global mutable compartido entre invocaciones | `M301` |
 
-| Categoría             | Operaciones prohibidas                                               |
-|-----------------------|----------------------------------------------------------------------|
-| E/S de red            | `tcp_connect`, `http.get`, `udp_bind`, cualquier cosa que cruce un socket |
-| E/S de archivos (fuera) | Cualquier ruta fuera del directorio del proyecto o sus raíces de activos declaradas |
-| Reloj / aleatoriedad  | `Clock.now`, `Random.next`, `Time.monotonic` — no determinista       |
-| Lanzamiento de procesos | `Process.spawn`, `Command.run`, FFI hacia `execve`                   |
-| Globales mutables     | No existen para empezar; cualquier intento de sintetizar uno es atrapado |
-| Creación de hilos     | `spawn` simple se rechaza; solo `meta async fn` está permitido, y solo para trabajo paralelo limitado por CPU |
-
-El entorno aislado **no es una comprobación de permisos en tiempo de ejecución**. Las operaciones
-prohibidas se *rechazan estáticamente* — la primera vez que el cuerpo de una función meta
-referencia una, el analizador sintáctico o el intérprete lanza un
-`SandboxError` que señala la llamada prohibida y apunta a la
-alternativa autorizada.
+Las operaciones prohibidas se rechazan estáticamente o al entrar en la
+evaluación con un diagnóstico del entorno aislado (`M301`–`M308`).
 
 ### Garantías de determinismo {#determinism-guarantees}
 
-Dado el entorno aislado, se cumplen las siguientes garantías:
+1. **Salida determinada por las entradas.** Dados los mismos tokens de origen y
+   las mismas entradas de `BuildAssets`, una función meta produce una salida
+   idéntica en cada compilación.
+2. **Almacenable en caché.** `MacroState.cache_get` / `cache_set` y la caché
+   incremental del compilador indexan los resultados por huellas digitales de
+   las entradas.
+3. **Compilaciones reproducibles.** Compilar el mismo cog en máquinas distintas
+   produce una salida VBC y metadatos de prueba idénticos.
+4. **Distribución segura de cogs.** Los consumidores pueden verificar cogs
+   portadores de pruebas sin confiar en el host de compilación del autor.
 
-1. **Salida determinada por la entrada.** Una función meta llamada con las mismas
-   entradas de árbol de tokens y el mismo contenido de `BuildAssets` produce la
-   misma salida, bit a bit, en cada compilación y cada máquina.
-2. **Almacenable en caché.** La caché de compilación incremental puede calcular la huella de las
-   entradas de una función meta y reutilizar su salida previa al pie de la letra.
-   `MacroState.cache_put` es una caché *explícita* que la `meta fn`
-   controla; el compilador también mantiene una caché *implícita* indexada por la
-   huella completa de entrada.
-3. **Compilaciones reproducibles.** Dos compilaciones del mismo `cog` en dos
-   máquinas distintas (o con dos días de diferencia en la misma máquina) producen
-   salida de VBC (Verum Bytecode) idéntica. Los certificados de prueba, desplazamientos de bytes y
-   metadatos incrustados coinciden todos.
-4. **Seguro para distribuir.** Debido a que la carga útil VBC de un `cog` es una función
-   pura de su código fuente, un consumidor del `cog` puede validar el certificado
-   de prueba frente al código fuente sin confiar en la máquina de compilación del
-   autor.
+### `BuildAssets` — archivos de solo lectura acotados al proyecto {#buildassets-project-scoped-read-only-files}
 
-### `BuildAssets` — la excepción estrecha de E/S de archivos {#buildassets-the-narrow-file-i-o-exception}
-
-Las lecturas de archivos son un caso especial. Un script de compilación que carga `VERSION` o
-incrusta un esquema es un patrón legítimo y común. El contexto `BuildAssets`
-expone una API acotada de E/S de archivos:
+La carga de archivos de versión, esquemas o plantillas estáticas utiliza el
+contexto `BuildAssets`:
 
 ```verum
+mount core.meta.token.TokenStream;
+mount core.meta.contexts.{BuildAssets, CompileDiag, Hygiene};
+
 meta fn embed_version() -> TokenStream
-    using [BuildAssets, CompileDiag]
+    using [BuildAssets, CompileDiag, Hygiene]
 {
     match BuildAssets.load_text("VERSION") {
         Result.Ok(v) => quote { const VERSION: Text = ${lift(v.trim())}; },
         Result.Err(e) => {
-            CompileDiag.emit_error(&f"failed to read VERSION: {e}", Span.current());
+            CompileDiag.emit_error(
+                f"failed to read VERSION: {e.message()}",
+                Hygiene.call_site(),
+            );
             TokenStream.empty()
         }
     }
 }
 ```
 
-Semántica:
+Reglas aplicadas por `BuildAssets`:
 
-- Las rutas siempre se resuelven respecto a la raíz del manifiesto del `cog` o
-  respecto a un directorio listado explícitamente en la sección `[assets]` de
-  `verum.toml`. Las rutas absolutas y las rutas con segmentos `..` se
-  rechazan.
-- Las lecturas se registran en el grafo de dependencias de la compilación. Editar un
-  activo invalida cada macro que usa `BuildAssets` y lo leyó.
-- No existe API de escritura. Las funciones meta no pueden modificar el sistema de archivos.
+- Las rutas se resuelven de forma relativa a la raíz del proyecto o a los
+  directorios de recursos configurados; las rutas absolutas y el recorrido con
+  `..` se bloquean (`M308`).
+- Los enlaces simbólicos que resuelven fuera de la raíz del proyecto se rechazan
+  antes de leer.
+- No existe API de escritura; las funciones meta no pueden mutar el sistema de
+  archivos.
+- Las lecturas de recursos se integran con el seguimiento de dependencias
+  (`MacroState.depend_on_file`).
 
 ## Funciones meta asíncronas {#meta-async-functions}
 
-Una `meta async fn` es la única forma de ejecutar trabajo en paralelo en tiempo de
-compilación. Está pensada para cómputos meta **limitados por CPU** que pueden
-descomponerse — ejecutar cincuenta derivaciones independientes para cincuenta tipos, por
-ejemplo, o analizar cincuenta esquemas GraphQL.
+`meta async fn` admite trabajo paralelo en tiempo de compilación limitado por
+CPU (por ejemplo, procesar tipos o esquemas independientes de forma concurrente):
 
 ```verum
-meta async fn generate_all<T: TypeList>() -> TokenStream
+mount core.meta.token.TokenStream;
+mount core.meta.contexts.{TypeInfo, AstAccess};
+
+meta async fn generate_all(names: List<Text>) -> TokenStream
     using [TypeInfo, AstAccess]
 {
-    let types = T.enumerate();
-    let streams = types.iter()
-        .par_map(|t| generate_one(t).await)   // ejecuta trabajo meta en paralelo
-        .collect();
-    TokenStream.concat(streams)
+    let mut out = TokenStream.empty();
+    for name in names {
+        let part = generate_one(name).await;
+        out = out.append(part);
+    }
+    out
 }
 ```
 
-Las reglas del entorno aislado no se relajan dentro de `meta async`. En particular,
-`meta async fn` **no puede** usarse para hacer E/S concurrentemente — porque
-no puede hacer E/S en absoluto. El compilador lo hace cumplir a nivel de tipos:
-dentro de una función meta, `Http`, `FileSystem`, `Database` y otros
-contextos de tiempo de ejecución no están en ámbito.
+Las reglas del entorno aislado siguen aplicándose estrictamente dentro de
+`meta async fn`: los contextos de E/S en tiempo de ejecución (`Http`,
+`FileSystem`, `Database`) nunca están en ámbito en tiempo de compilación.
 
 ## El linter meta {#the-meta-linter}
 
-Más allá del entorno aislado estricto, una pasada de análisis estático advierte sobre patrones
-que están *permitidos pero son sospechosos*. Ejemplos:
+Más allá de las comprobaciones estrictas del entorno aislado, `MetaLinter`
+(`crates/verum_compiler/src/meta/linter/`) analiza estáticamente los cuerpos de
+`meta fn` en busca de riesgos de seguridad y protección:
 
-- Una macro de derivación que lee un campo privado del tipo para el que deriva.
-  Normalmente es un error en la derivación.
-- Una función meta que se expande recursivamente a sí misma sin un caso base.
-  El compilador aplica un límite de profundidad de todos modos, pero el lint
-  lo detecta antes.
-- Una macro de atributo cuya salida contiene una `@-invocation` que
-  no puede resolverse en la etapa actual.
-- Una `meta fn` que es observablemente no determinista a pesar del
-  entorno aislado — p. ej., depender del orden de iteración de un `Map` con una
-  clave sin tipo.
+- **Patrones de seguridad (errores):** inyección SQL, inyección de comandos,
+  recorrido de rutas, ejecución dinámica de código, acceso inseguro a memoria,
+  E/S oculta, mutación global y exposición de datos sensibles.
+- **Advertencias de seguridad y rendimiento:** concatenación o formateo de
+  cadenas sin escapar con entradas externas, conversiones sin comprobar,
+  posibles pánicos en tiempo de compilación (`panic` / `unwrap`), recursión o
+  bucles no acotados, acceso a APIs de tiempo de ejecución, operaciones no
+  deterministas y alta complejidad ciclomática.
+- **Anotaciones de seguridad:** una `meta fn` anotada con `@safe` falla el lint
+  si se detecta cualquier patrón inseguro; una función sin anotar con patrones
+  inseguros detectados recibe una advertencia y se marca automáticamente como
+  `@unsafe`.
 
-Los hallazgos del linter son visibles en la salida de `verum build` y en el LSP.
-El conjunto activo se configura bajo `[meta.linter]` en
-`verum.toml`; las comprobaciones individuales pueden silenciarse con
-atributos `@allow(...)` en el sitio de declaración de la función meta.
-Consulta la página de [Diagnósticos](./error-codes) para la lista
-autoritativa de categorías de diagnóstico.
+Consulta [Diagnósticos](./error-codes) para el catálogo completo de
+diagnósticos.
 
-## Observabilidad — `--show-expansions` {#observability-show-expansions}
+## Límites de recursos en tiempo de compilación {#compilation-time-resource-limits}
 
-:::note{title="No implementado"}
+Cada invocación meta se ejecuta bajo límites de recursos explícitos aplicados
+por `ResourceLimiter`
+(`crates/verum_compiler/src/meta/sandbox/resource_limits.rs`):
 
-`--show-expansions` no es una bandera que `verum build` o `verum check`
-acepten hoy — ambos responden `error: unexpected argument
-'--show-expansions' found`. La sección siguiente describe la herramienta
-prevista.
+| Recurso | Predeterminado del entorno aislado | Perfil restrictivo | Perfil permisivo | Código de error |
+|----------|-----------------|---------------------|--------------------|------------|
+| Iteraciones de bucle | `1_000_000` | `10_000` | `100_000_000` | `M304` |
+| Profundidad de recursión | `1_000` (`DEFAULT_RECURSION_LIMIT = 256` en `core.meta`) | `100` | `10_000` | `M303` |
+| Asignación de memoria | `100 MB` (`DEFAULT_MEMORY_LIMIT = 64 MB` en `core.meta`) | `10 MB` | `1 GB` | `M302` |
+| Tiempo límite de ejecución | `30_000 ms` (30 s) | `5_000 ms` (5 s) | `300_000 ms` (5 min) | `M305` |
 
-:::
+Una `meta fn` puede inspeccionar sus límites activos en tiempo de compilación
+mediante `MetaRuntime` (`MetaRuntime.recursion_limit()`, `iteration_limit()`,
+`memory_limit()`, `timeout_ms()`) o por etapa mediante `StageInfo`
+(`stage_recursion_limit()`, `stage_iteration_limit()`, `stage_memory_limit()`,
+`stage_timeout_ms()`).
 
-El código en tiempo de compilación está oculto por naturaleza para los depuradores de tiempo de ejecución.
-Pasar `--show-expansions` a `verum build` (o `verum check`)
-vuelca el código fuente posterior a la expansión para cada invocación de macro en la
-compilación, con tokens generados marcados por un comentario
-`/* generated by @derive(Clone) at src/user.vr:3 */` que
-rastrea de vuelta a la invocación.
+Cuando una macro se acerca a un presupuesto de recursos, almacena en caché los
+subcómputos repetidos con `MacroState.memo` / `MacroState.cache_set` en lugar
+de depender de límites más altos.
 
-La misma información está disponible interactivamente a través del LSP —
-pasa el cursor sobre una invocación de macro para ver su expansión en línea en el
-editor.
+## Observabilidad {#observability}
 
-## Presupuesto en tiempo de compilación {#compilation-time-budget}
-
-La metaprogramación tiene un costo, y el costo es visible. Se aplican cuatro
-límites:
-
-- **Límite de tiempo** — una sola invocación de función meta recibe un
-  presupuesto predeterminado de 10 segundos.
-- **Límite de memoria** — el heap de una sola función meta tiene un tope de
-  256 MB por defecto.
-- **Límite de profundidad** — la recursión de funciones meta tiene un tope predeterminado
-  de 256 llamadas de profundidad.
-- **Comprobación de determinismo** — si la caché de compilación incremental
-  alguna vez informa que dos invocaciones con huellas idénticas
-  produjeron salidas diferentes, la compilación aborta en lugar de almacenar
-  el resultado en caché. Esta es una red de seguridad; alcanzarla indica un
-  error del compilador.
-
-Cada límite es ajustable por función con un atributo meta
-aplicado a la propia función meta:
-
-```verum
-@meta[recursion_limit = 1000]
-meta fn deep_walker(node: AstNode) -> TokenStream { ... }
-
-@meta[timeout = 60_000]        // 60 segundos
-@meta[memory   = 1024]         // 1 GB
-meta fn heavy_codegen(schema: Text) -> TokenStream { ... }
-```
-
-Elevar estos límites en producción rara vez es la respuesta correcta;
-normalmente significa que la macro debería almacenar resultados intermedios en caché mediante
-`MacroState.cache_*` o dividirse en varias invocaciones más pequeñas.
-Cuando se alcanza un límite, el diagnóstico identifica la función meta
-infractora, su presupuesto configurado y el punto en el que el presupuesto
-se agotó.
+Los diagnósticos en tiempo de compilación emitidos a través de `CompileDiag`
+aparecen directamente en `verum build`, `verum check` y el LSP, y `MetaBench`
+expone temporizadores en tiempo de compilación y contadores de memoria dentro
+del código meta. Actualmente no está implementado un indicador de CLI dedicado
+para volcar el código fuente expandido (como `--show-expansions`) en
+`verum build` o `verum check`.
 
 ## Véase también {#see-also}
 
-- **[Tipos de macros](./macro-kinds)** — de derivación, de atributo, tipo función,
-  declarativas — las cuatro formas superficiales y cuándo usar cada una.
-- **[Quote e higiene](./quote-and-hygiene)** — cómo `quote { ... }`
-  construye árboles de tokens y cómo el modelo de higiene evita la captura.
-- **[Escalonamiento](./staging)** — citas en N etapas, `lift`, referencias entre
+- **[Tipos de macros](./macro-kinds)** — formas de derivación, atributo, tipo
+  función y declarativas.
+- **[Citado e higiene](./quote-and-hygiene)** — `quote { ... }`, `QuoteBuilder`
+  e higiene basada en conjuntos de ámbitos.
+- **[Etapas](./staging)** — citado en N etapas, `lift` y referencias entre
   etapas.
-- **[API de flujos de tokens](./token-api)** — los tipos `TokenStream`, `Ident`,
-  `Literal` y `Span` que manipulan las funciones meta.
-- **[Códigos de error](./error-codes)** — cada código M4xx, M5xx, ML6xx
-  emitido por el subsistema meta.
+- **[API de flujo de tokens](./token-api)** — `TokenStream`, `Token`,
+  `Literal` y `MetaSpan`.
+- **[Diagnósticos](./error-codes)** — todos los códigos `M0xx`–`M6xx`, `E0410`,
+  `E0441`–`E0446` y `W04xx` emitidos por el subsistema meta.

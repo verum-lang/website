@@ -1,280 +1,313 @@
 ---
 sidebar_position: 1
 title: Огляд стандартної бібліотеки
-description: "Документація Verum: огляд стандартної бібліотеки."
+description: "Єдина узгоджена стандартна бібліотека Verum — 53 основні модулі, організовані в 9-кільцеву ієрархію залежностей, швидкий покажчик завдань, семантичні типи та доступність середовища виконання."
 locale: "uk"
 canonicalId: "stdlib/overview"
-canonicalSha256: "7d6498031071e8fe"
+canonicalSha256: "752cb2c63d1ea19e"
 slug: "/uk/docs/stdlib/overview"
 ---
 
 # Огляд стандартної бібліотеки {#standard-library-overview}
 
-Стандартна бібліотека Verum — `core` — написана на Verum. Вона надає
-семантично чесні типи, примітиви конкурентності, ввід/вивід (I/O), мережу,
-математику та чисту математичну бібліотеку на Verum (що замінює `libm` із libc).
+Verum постачає **одну** стандартну бібліотеку — **`core`**, написану мовою Verum і скомпільовану у вбудований попередньо скомпільований архів VBC (`runtime.vbca`). Тут **немає поділу на `core` і `std`**: базовий словник (`Maybe`, `Result`, `List`, `Text`), прямі системні інтерфейси ОС, структурована конкурентність, мережева взаємодія, бази даних, криптографія, математика чистою мовою Verum (заміна `libm` із libc) та примітиви верифікації містяться в `core/`.
+
+Замість поділу бібліотек за межею алокатора Verum організовує можливості за профілями `@cfg(runtime = "...")` (`full`, `single_thread`, `no_async`, `no_heap`, `embedded` і `no_runtime`) та завантажує модулі ліниво з `runtime.vbca` за досяжністю з вашого графа `mount`.
+
+```verum
+mount core.time.Duration;
+
+fn main() {
+    // Словник мови (Maybe, Result, List, Map, Set, Text, Heap, print, assert)
+    // доступний автоматично через core.prelude.
+    let mut tags: List<Text> = List.new();
+    tags.push("systems".clone());
+    tags.push("verified".clone());
+
+    let budget = Duration.from_millis(25);
+    print(f"Loaded {tags.len()} tags (budget: {budget.as_millis()} ms)");
+}
+```
+
+## Я хочу… — швидкий покажчик завдань {#i-want-to-quick-task-index}
+
+| Завдання | Почніть тут |
+| --- | --- |
+| Використовувати `Maybe`, `Result`, `Iterator`, `Heap`, `Shared`, `Cow`, `Cell`, повтори спроб, semver або glob-шаблони | [`core.base`](/uk/docs/stdlib/base) |
+| Працювати з `List`, `Map`, `Set`, `Deque`, `BTreeMap`, `BinaryHeap`, LRU-кешами або графами | [`core.collections`](/uk/docs/stdlib/collections) |
+| Обробляти UTF-8 `Text`, форматування, регулярні вирази або точні числа `Decimal` / `BigInt` | [`core.text`](/uk/docs/stdlib/text), [`core.text.numeric.decimal`](/uk/docs/stdlib/decimal) |
+| Читати й записувати файли, працювати зі шляхами, використовувати stdio або запускати дочірні процеси | [`core.io`](/uk/docs/stdlib/io) |
+| Вимірювати `Duration`, монотонний `Instant` або настінний час `SystemTime` | [`core.time`](/uk/docs/stdlib/time) |
+| Писати структуровану конкурентність (`Future`, задачі, розсадники, канали, `select`, таймери, генератори) | [`core.async`](/uk/docs/stdlib/async) |
+| Синхронізувати потоки (`Atomic*`, `Mutex`, `RwLock`, `Once`, `Barrier`, `WaitGroup`) | [`core.sync`](/uk/docs/stdlib/sync) |
+| Налаштовувати виконавці, пули потоків, стекові/аренні алокатори або дерева супервізії OTP | [`core.runtime`](/uk/docs/stdlib/runtime) |
+| Впроваджувати сервіси часу виконання (`context`, `provide`, `using [...]`, області видимості, провайдери) | [`core.context`](/uk/docs/stdlib/context) |
+| Побудувати сервер HTTP/1.1, HTTP/2, HTTP/3, TLS, WebSocket або REST (Weft) | [`core.net`](/uk/docs/stdlib/net), [`core.net.weft`](/uk/docs/stdlib/net/weft/overview), [`core.net.http2`](/uk/docs/stdlib/http2), [`QUIC і HTTP/3`](/uk/docs/stdlib/quic-http3) |
+| Розбирати JSON, CBOR, MessagePack, Base64, Hex, DER, PEM, Protobuf або конфігурації TOML/YAML/INI | [`core.encoding`](/uk/docs/stdlib/encoding), [`core.configuration`](/uk/docs/stdlib/configuration), [`core.protobuf`](/uk/docs/stdlib/protobuf) |
+| Робити запити до SQLite (рушій чистою мовою Verum), PostgreSQL або MySQL з афінними транзакціями | [`core.database`](/uk/docs/stdlib/database), [`postgres`](/uk/docs/stdlib/database-postgres), [`mysql`](/uk/docs/stdlib/database-mysql) |
+| Підключатися до Redis, S3-сумісного об'єктного сховища, кешів або MeiliSearch | [`core.redis`](/uk/docs/stdlib/redis), [`core.storage`](/uk/docs/stdlib/storage), [`core.cache`](/uk/docs/stdlib/cache), [`core.search`](/uk/docs/stdlib/search) |
+| Стискати дані (`gzip`, `zstd`, `brotli`, `lz4`) або читати/записувати архіви `tar` / `zip` | [`core.compress`](/uk/docs/stdlib/compress), [`core.archive`](/uk/docs/stdlib/archive) |
+| Обчислювати геші, MAC, криптографічні/детерміновані випадкові значення або порівняння за сталий час | [`core.hash`](/uk/docs/stdlib/hash), [`core.mac`](/uk/docs/stdlib/mac), [`core.random`](/uk/docs/stdlib/random), [`core.subtle`](/uk/docs/stdlib/subtle) |
+| Шифрувати, підписувати (Ed25519/RSA), перевіряти X.509/JWT/OIDC/TUF/Sigstore або отримувати секрети | [`core.security`](/uk/docs/stdlib/security), [`огляд безпеки`](/uk/docs/stdlib/security/overview) |
+| Створювати CLI-інструменти, конвеєри оболонки (`sh#"..."`) або інтерактивні термінальні інтерфейси | [`core.cli`](/uk/docs/stdlib/cli), [`core.shell`](/uk/docs/stdlib/shell), [`core.term`](/uk/docs/stdlib/term) |
+| Видавати трасування OpenTelemetry, метрики Prometheus, обробляти сигнали Unix або інспектувати дампи паніки | [`core.tracing`](/uk/docs/stdlib/tracing), [`core.metrics`](/uk/docs/stdlib/metrics), [`core.signal`](/uk/docs/stdlib/signal), [`core.diagnostics`](/uk/docs/stdlib/diagnostics) |
+| Обчислювати лінійну алгебру, автодиференціювання, тензори, портативний SIMD або точну арифметику валют ISO 4217 | [`core.math`](/uk/docs/stdlib/math), [`core.simd`](/uk/docs/stdlib/simd), [`core.money`](/uk/docs/stdlib/money) |
+| Генерувати ідентифікатори UUID/ULID/NanoID/Snowflake, вбудовувати скрипти Verum або інспектувати пакунки `.vbca` | [`core.id`](/uk/docs/stdlib/id), [`core.script`](/uk/docs/stdlib/script), [`core.cog`](/uk/docs/stdlib/cog) |
+| Писати метапрограми часу компіляції, формальні доведення, API верифікації або перевірки ATS-V | [`core.meta`](/uk/docs/stdlib/meta), [`core.proof`](/uk/docs/stdlib/proof), [`core.verify`](/uk/docs/stdlib/verify), [`core.architecture`](/uk/docs/stdlib/architecture) |
+
+## Модулі верхнього рівня {#top-level-modules}
+
+`core/` публікує **53 модулі верхнього рівня** (51 каталог модулів плюс `core/diagnostics.vr` і `core/signal.vr`), згруповані нижче в 12 доменів.
+
+### 1. Базовий словник і пам'ять {#1-core-vocabulary-memory}
+
+| Модуль | Призначення |
+| --- | --- |
+| [`core.base`](/uk/docs/stdlib/base) | `Maybe`, `Result`, `Ordering`, `Iterator`, протоколи операторів і повноважень, `Heap`, `Shared`, `Cow`, `Cell`/`RefCell`, `panic`/`assert`, `env`, `serde`, `semver`, `glob`, `retry` |
+| [`core.collections`](/uk/docs/stdlib/collections) | `List`, `Map`, `Set`, `Deque`, `BTreeMap`, `BTreeSet`, `BinaryHeap`, `LruCache`, `BloomFilter`, `Graph` |
+| [`core.text`](/uk/docs/stdlib/text) | UTF-8 `Text`, `Char`, `TextBuilder`, форматування, `Regex` чистою мовою Verum, теговані літерали, згортання регістру, точні числа ([`Decimal`](/uk/docs/stdlib/decimal), `BigInt`, `BigDecimal`, `Rational`) |
+| [`core.mem`](/uk/docs/stdlib/mem) | Алокатор CBGR (посилання з поколіннями та повноваженнями), 32-байтовий `AllocationHeader`, `ThinRef`/`FatRef`, повноваження, епохи, вказівники небезпеки, арени |
+| [`core.intrinsics`](/uk/docs/stdlib/intrinsics) | Інтринсики компілятора: арифметика, побітові операції, числа з рухомою комою, пам'ять, атоміки, SIMD, середовище виконання та архітектурно-специфічні низькорівневі операції `@llvm_only` |
+
+### 2. Система, ввід-вивід і час {#2-system-i-o-time}
+
+| Модуль | Призначення |
+| --- | --- |
+| [`core.sys`](/uk/docs/stdlib/sys) | Початкове завантаження ядра V-LLSI: прямі системні виклики ОС (Linux), `libSystem` (macOS), `kernel32`/`ntdll` (Windows), `IOEngine`, MMIO, переривання, `embedded`/`no_runtime` |
+| [`core.io`](/uk/docs/stdlib/io) | Протоколи `Read`/`Write`/`BufRead`, `File`, `Path`, операції з файловою системою, stdio, дочірні процеси |
+| [`core.time`](/uk/docs/stdlib/time) | `Duration`, монотонний `Instant`, настінний час `SystemTime` |
+| [`core.signal`](/uk/docs/stdlib/signal) | Асинхронні підписки на сигнали Unix (`linux` / `macos`) (`ctrl_c`, `terminate`, `signal_stream`, `SignalStream`) |
+
+### 3. Конкурентність, середовище виконання та контексти {#3-concurrency-runtime-contexts}
+
+| Модуль | Призначення |
+| --- | --- |
+| [`core.sync`](/uk/docs/stdlib/sync) | `Atomic*`, `Mutex`, `RwLock`, `Once`, `OnceLock`, `Condvar`, `Semaphore`, `Barrier`, `WaitGroup` |
+| [`core.async`](/uk/docs/stdlib/async) | `Future`, `Task`, структуровані розсадники, канали, `select`, `join`, асинхронні інтервали/таймери, генератори, скасування |
+| [`core.runtime`](/uk/docs/stdlib/runtime) | Модульні профілі середовища виконання, виконавець із перехопленням роботи (work-stealing), потоки ОС і пул потоків, `ExecutionEnv`, стратегії відновлення, дерева супервізії OTP, стекові/аренні алокатори |
+| [`core.context`](/uk/docs/stdlib/context) | Впровадження залежностей часу виконання (система контекстів), що забезпечує `context`, `provide` та `using [...]`: області видимості, провайдери, помилки контексту, стандартні сервісні контракти |
+
+### 4. Мережа та сервісна сітка {#4-networking-service-mesh}
+
+| Модуль | Призначення |
+| --- | --- |
+| [`core.net`](/uk/docs/stdlib/net) | Адреси IP/CIDR, DNS, сокети TCP/UDP/Unix, TLS 1.3, HTTP/1.1, [HTTP/2](/uk/docs/stdlib/http2), [QUIC і HTTP/3](/uk/docs/stdlib/quic-http3), WebSocket, [проксі](/uk/docs/stdlib/proxy), серверний фреймворк [Weft](/uk/docs/stdlib/net/weft/overview) |
+| [`core.mesh`](/uk/docs/stdlib/mesh) | Безпроксійна інтеграція із сервісною сіткою: клієнт Envoy xDS v3 (ADS) та клієнт/CRD Kubernetes Gateway API v1 |
+
+### 5. Формати даних, стиснення та конфігурація {#5-data-formats-compression-configuration}
+
+| Модуль | Призначення |
+| --- | --- |
+| [`core.encoding`](/uk/docs/stdlib/encoding) | JSON (RFC 8259), JSON Pointer, JCS, CBOR, MessagePack, Base64, Base32, Hex, PEM, DER, varint |
+| [`core.protobuf`](/uk/docs/stdlib/protobuf) | Кодек дротового формату Protocol Buffers та потоковий зчитувач |
+| [`core.compress`](/uk/docs/stdlib/compress) | Уніфікований `Codec` для gzip, deflate, zlib, brotli, zstd та lz4 |
+| [`core.archive`](/uk/docs/stdlib/archive) | Контейнерні формати (`tar`/USTAR/PAX, `zip`, `ar`, `cpio`), що компонуються поверх `core.compress` |
+| [`core.configuration`](/uk/docs/stdlib/configuration) | Універсальне дерево `ConfigValue` для TOML, YAML, JSON, INI та джерел середовища з крос-форматним перетворенням і `LossPolicy` |
+
+### 6. Бази даних, кешування та сховища {#6-databases-caching-storage}
+
+| Модуль | Призначення |
+| --- | --- |
+| [`core.database`](/uk/docs/stdlib/database) | Клієнтський фреймворк Spindle DB: рушій SQLite чистою мовою Verum, адаптери [PostgreSQL](/uk/docs/stdlib/database-postgres) і [MySQL](/uk/docs/stdlib/database-mysql) з афінною `Transaction`, онлайн-резервним копіюванням, хуками, BLOB I/O, `LISTEN/NOTIFY` та `COPY` |
+| [`core.redis`](/uk/docs/stdlib/redis) | Клієнт RESP3, типізовані команди, pub/sub, потоки, транзакції та Lua-скриптинг |
+| [`core.cache`](/uk/docs/stdlib/cache) | Абстрактний протокол `CacheBackend` з адаптерами в пам'яті, Redis та багаторівневими адаптерами |
+| [`core.storage`](/uk/docs/stdlib/storage) | Абстрактний протокол `ObjectStore` з S3-сумісним адаптером (SigV4) |
+| [`core.search`](/uk/docs/stdlib/search) | Абстрактний протокол `SearchIndex` із фасетною алгеброю запитів і адаптером MeiliSearch |
+| [`core.money`](/uk/docs/stdlib/money) | Дескриптори валют ISO 4217 `Currency`, точна до мінімальних одиниць арифметика `Money` і справедливий розподіл |
+
+### 7. Криптографія, безпека та ідентичність {#7-cryptography-security-identity}
+
+| Модуль | Призначення |
+| --- | --- |
+| [`core.hash`](/uk/docs/stdlib/hash) | Дайджести, згруповані за гарантіями: `checksum` (CRC-32/32C), `fast` (XXH64/MurmurHash3), `crypto` (SHA-2, BLAKE3), `legacy` (SHA-1) |
+| [`core.mac`](/uk/docs/stdlib/mac) | Автентифікація повідомлень із ключем: HMAC-SHA-256/512 та Poly1305 |
+| [`core.random`](/uk/docs/stdlib/random) | `secure` (платформний CSPRNG) проти `deterministic` (відтворюваний PRNG і розподіли) |
+| [`core.subtle`](/uk/docs/stdlib/subtle) | Порівняння за сталий час та занулення, стійке до оптимізацій компілятора |
+| [`core.id`](/uk/docs/stdlib/id) | Унікальні ідентифікатори: UUID, ULID, NanoID, Snowflake |
+| [`core.security`](/uk/docs/stdlib/security) | Консолідований набір засобів безпеки ([огляд](/uk/docs/stdlib/security/overview)): KDF (HKDF, PBKDF2), симетричні шифри (AES, ChaCha20), AEAD (AES-GCM, ChaCha20-Poly1305), ECC (Ed25519, X25519, P-256, ECVRF, BLS12-381), RSA, HPKE, постквантова криптографія (ML-KEM, ML-DSA, SLH-DSA/SPHINCS+), ZK (Halo2, STARK), X.509/PKI, JWT/COSE/OTP/WebAuthn/OIDC, TUF/Sigstore/SLSA/журнали прозорості, ідентичність робочих навантажень SPIFFE, менеджери секретів (Vault, AWS, GCP), мітки інформаційних потоків, області пам'яті та повноваження часу виконання |
+
+### 8. Спостережуваність і діагностика {#8-observability-diagnostics}
+
+| Модуль | Призначення |
+| --- | --- |
+| [`core.tracing`](/uk/docs/stdlib/tracing) | Сумісні з OpenTelemetry `TraceId`/`SpanId`, `Span`, семплери, процесори, експортери та поширення W3C Trace Context |
+| [`core.metrics`](/uk/docs/stdlib/metrics) | Безблокувальні `Counter`, `UpDownCounter`, `Gauge`, `Histogram`, `Registry` з обмеженою кардинальністю, лічильники EWMA та текстовий формат Prometheus |
+| [`core.diagnostics`](/uk/docs/stdlib/diagnostics) | Зонт інтроспекції часу виконання лише для читання: `PanicReport`, `MemHeaderView`, `CallFrame`, кільце аудиту повноважень CBGR (`CapEvent`) та асинхронний `TaskInfo` |
+
+### 9. CLI, оболонка та термінальний інтерфейс {#9-cli-shell-terminal-ui}
+
+| Модуль | Призначення |
+| --- | --- |
+| [`core.cli`](/uk/docs/stdlib/cli) | Декларативний розбір argv, аргументи з типами-уточненнями, `AppBuilder`, адаптивна довідка, автодоповнення оболонки / man-сторінки, коди `sysexits` |
+| [`core.shell`](/uk/docs/stdlib/shell) | Теговані літерали `sh#"..."`, безпечне екранування, типізовані потокові конвеєри, DSL команд Git і Docker, захищена обробка сигналів |
+| [`core.term`](/uk/docs/stdlib/term) | 7-рівневий TUI-фреймворк: сирий ввід-вивід (`termios`/`wincon`), події, стилізація, рендеринг комірок, рушій компонування, віджети, застосунки в архітектурі Elm |
+
+### 10. Математика та векторні обчислення {#10-math-vector-compute}
+
+| Модуль | Призначення |
+| --- | --- |
+| [`core.math`](/uk/docs/stdlib/math) | Математика чистою мовою Verum (заміна `libm`), елементарні/спеціальні функції, лінійна алгебра, автодиференціювання, ЗДР, оптимізація, тензори, нейронні мережі, HoTT/кубічна теорія типів і формальні фреймворки |
+| [`core.simd`](/uk/docs/stdlib/simd) | Портативні типи та операції SIMD: `Vec<T, N>`, `Mask<N>`, gather/scatter, редукції, перестановки |
+
+### 11. Метапрограмування, інструментарій і верифікація {#11-metaprogramming-tooling-verification}
+
+| Модуль | Призначення |
+| --- | --- |
+| [`core.meta`](/uk/docs/stdlib/meta) | Програмування часу компіляції: `TokenStream`, рефлексія AST, `TypeInfo`, `BuildAssets`, `quote { ... }`, `@derive` |
+| [`core.cog`](/uk/docs/stdlib/cog) | Інструменти пакунків: типізований `CogManifest`, зчитувач архівів `.vbca`, конверти підписів Ed25519, розв'язувач залежностей |
+| [`core.script`](/uk/docs/stdlib/script) | Вбудований скриптинг: компіляція та виконання скриптів Verum у процесі на інтерпретаторі VBC (байткоду Verum) |
+| [`core.proof`](/uk/docs/stdlib/proof) | Код із доказами, міст до ядра доведень, протокол рефлексії та будівельні блоки тактик |
+| [`core.verify`](/uk/docs/stdlib/verify) | Повноцінний API верифікації: рівні верифікації, спроби доведення, сертифікати, перевірки узгодженості |
+| [`core.architecture`](/uk/docs/stdlib/architecture) | Архітектурна система типів (ATS-V): словник `@arch_module` (`Foundation`, `MsfsStratum`, `Lifecycle`), канонічні типи, каталог антипатернів, MTAC |
+
+### 12. Формальна семантика та основи теорії типів {#12-formal-semantics-type-theory-foundations}
+
+| Модуль | Призначення |
+| --- | --- |
+| [`core.types`](/uk/docs/stdlib/types) | Поліморфні роди (kinds), кількісна теорія типів (QTT) та дворівнева теорія типів (2LTT) |
+| [`core.logic`](/uk/docs/stdlib/logic) | Ядра модальної (Кріпке) та лінійної логіки |
+| [`core.concurrency`](/uk/docs/stdlib/concurrency) | Типізовані моделі конкурентності: процеси π-числення та сесійні типи |
+| [`core.control`](/uk/docs/stdlib/control) | Обмежені продовження (`shift` / `reset`) |
+| [`core.eval`](/uk/docs/stdlib/eval) | Алгебра термів call-by-push-value (CBPV) |
+| [`core.action`](/uk/docs/stdlib/action) | Активно-онтична дуальність: артикуляції, втілення, ε-примітиви, обчислювальні монади, конструкції людіки, калібрувальна когерентність |
+| [`core.theory_interop`](/uk/docs/stdlib/theory-interop) | Реєстр теорій, переклад розширенням Кана, аудит когерентності спуску та протокол обміну JSON-RPC |
+
+:::info{title="Про core.prelude та core/target"}
+- **`core.prelude`** визначено вбудовано всередині `core/mod.vr` і автоматично імпортується в кожен модуль Verum (якщо це не вимкнено через `@no_implicit_prelude`). Він дотримується суворого **закону включення мови**: реекспортує лише те, що потрібно граматиці, перевірнику типів і `@derive(...)` (`Maybe`, `Result`, `Ordering`, базові протоколи/оператори/помилки, модель `Iterator` і конструктори діапазонів, допоміжні функції `panic`/`assert`, `Heap`/`Shared`/`Cow`/`Cell`/`RefCell`, методи примітивів, приведення типів, `Text`, `format_debug`/`format_debug_text`, а також `List`/`Map`/`Set` безпосередньо з їхніх визначальних модулів Кільця 0). Такі бібліотеки, як `io`, `sync`, `time`, `math`, і стандартні сервіси `context` завжди підключаються явно.
+- **`core/target/`** містить локальні артефакти збірки та аудиту і не є модулем стандартної бібліотеки.
+:::
 
 ## Шарувата архітектура {#layered-architecture}
 
-Шарування — це не просто опис, це **дані, які примусово перевіряються**.
-Файл `core/rings.toml` декларує, до якого кільця належить кожен модуль, а
-`scripts/ci/check_core_rings.py` вимірює фактичний граф `mount` відносно нього
-на кожному PR.
-
-Використовуйте перевірку кілець для валідації робочої копії:
+Ієрархія залежностей стандартної бібліотеки — це **декларативні дані, що примусово перевіряються на кожному pull request**. `core/rings.toml` призначає кожен модуль (і уточнений підмодуль) до одного з **9 кілець** (`0`, `0.5`, `1`, `1.5`, `2`, `3`, `4`, `5`, `5.5`), а `scripts/ci/check_core_rings.py` перевіряє фактичний граф `mount` на відповідність цій схемі:
 
 ```sh
 python3 scripts/ci/check_core_rings.py
 ```
 
-Кореневий `mount` враховується як залежність від усього набору реекспортів у
-`core/mod.vr`. Використовуйте вибіркові `mount` модулів у нижчих кільцях,
-коли кореневий `mount` спричинив би висхідну залежність. Наведені нижче
-декларації кілець визначають дозволений напрямок залежностей.
+Кореневе підключення (`mount core.*;`) вважається залежністю від повної поверхні реекспорту в `core/mod.vr`. Нижчі кільця використовують вибіркові `mount` до визначальних модулів, щоб ніколи не створювати висхідних ребер.
 
-```
-Ring 5.5  integration-client  КЛІЄНТСЬКІ частини: sigstore, tuf, oidc,
-                              spiffe.workload_api, клієнти відкликання x509
-Ring 5    domain              net, security, database, storage, term, cli,
-                              shell, mesh, redis, search, compress, money,
-                              protobuf, architecture, theory_interop
-Ring 4    language-services   meta, cog, proof, verify, archive, script,
-                              diagnostics
-Ring 3    runtime             async, runtime, concurrency, context, control,
-                              tracing, metrics, signal, cache, action, eval
-Ring 2    data                collections, text, encoding, math, simd, logic,
-                              io, time, sync, configuration, id
-Ring 1.5  byte-primitive      hash, mac, random, subtle,
-                              security.{ecc, cipher, aead, kdf}
-Ring 1    platform            sys, mem, target  (зв'язне)
-Ring 0    primitive           base, types, intrinsics,
-                              collections.{list, map, set}, text.text  (зв'язне)
-```
+| Кільце | Назва шару | Учасники (`core/rings.toml`) |
+| --- | --- | --- |
+| **0** | `primitive` *(когезійне)* | `base`, `types`, `intrinsics`, `collections.{list, map, set}`, `text.text` |
+| **0.5** | `contract` | `context.random`, `base.serde` |
+| **1** | `platform` *(когезійне)* | `sys`, `mem`, `sync.atomic`, `intrinsics.lowlevel`, `net.addr`, `base.env` |
+| **1.5** | `byte-primitive` | `hash`, `mac`, `random`, `subtle`, `security.ecc`, `security.kdf.{hkdf, pbkdf2}`, `security.cipher`, `security.aead` |
+| **2** | `data` | `collections`, `text`, `encoding`, `math`, `simd`, `logic`, `io`, `time`, `sync`, `configuration`, `id`, `math.frameworks.msfs.key_symbols`, `base.{semver, semver_constraint, glob, string_distance, data, log, retry, coinductive}` |
+| **3** | `runtime` | `async`, `concurrency`, `runtime` (зокрема `runtime.thread`, `runtime.pool`), `context`, `control`, `tracing`, `metrics`, `signal`, `cache`, `action`, `eval`, `math.{distributed, random_vec, stack_model}`, `theory_interop.coord` |
+| **4** | `language-services` | `meta`, `cog`, `proof`, `verify`, `archive`, `script`, `diagnostics` |
+| **5** | `domain` | `database`, `net`, `security`, `term`, `shell`, `cli`, `mesh`, `storage`, `redis`, `protobuf`, `search`, `compress`, `money`, `architecture`, `theory_interop`, `math.{frameworks, foundations}`, `cache.adapters` |
+| **5.5** | `integration-client` | `security.spiffe.workload_api`, `security.x509.{crl_client, ocsp_client, verifier}`, `security.{sigstore, tuf, oidc, transparency_log, secrets}`, `mesh.xds.client`, `mesh.k8s` |
 
-**Закон:** модуль у кільці N залежить лише від кілець нижче N. Кільце,
-позначене як *зв'язне* (*cohesive*), — це один шар, елементи якого є взаємно
-залежними за задумом: `Maybe.ok_or → Result` та `Result.ok → Maybe` є парними
-перетвореннями; атомарна операція, що блокує, — це системний виклик, а шар
-системних викликів не може ініціалізуватися без атомарної операції. Розрив
-будь-якого з цих ребер призвів би до дублювання однієї зі сторін і нічого б не
-покращив, тому зв'язність задекларовано явно, і перевірка циклів пропускає
-лише ці кільця.
+**Закон кілець:** модуль у кільці *N* може залежати лише від кілець, що лежать строго нижче *N*. Два кільця позначені як *когезійні*, бо взаємні залежності всередині них є невід'ємними, а не випадковими: у Кільці 0 `Maybe` ↔ `Result` і `base` ↔ `intrinsics` / `collections.list` утворюють єдиний нерозривний словник мови; у Кільці 1 `sync.atomic` на основі futex викликає `sys`, тоді як ініціалізація `sys` використовує атоміки, а `intrinsics.lowlevel` читає таблиці можливостей CPU з `sys`, тоді як `sys` будується на інтринсиках.
 
-**Розміщення визначається вимірюванням, а не тематикою.** Читач помітить два
-наслідки:
+**Розміщення визначається виміряними залежностями, а не тематикою:**
 
-* `List`, `Map`, `Set` та `Text` розташовані в кільці 0, а не разом із
-  `collections` і `text`. Вони складають словник МОВИ — `base` використовує їх
-  у 384 місцях, а `collections/list.vr` залежить від `base`, що створює справжню
-  взаємну залежність. Решта `collections` (`btree`, `deque`, `lru`, `bloom`) та
-  `text` (`regex`, `formatter`) належить до кільця 2.
-* Дайджести, MAC-и, ентропія, операції зі сталим часом, а також шифри, AEAD,
-  криві та KDF розташовані в кільці 1.5, нижче за `security`. Це обчислення над
-  байтами: фільтру Блума потрібен хеш, а не залежність від криптографічного
-  стеку, а TLS не може зашифрувати пакет без AEAD.
+- **Мовний словник у Кільці 0:** `collections.{list, map, set}` і `text.text` розташовані в Кільці 0, оскільки `base` і прелюдія залежать від них безпосередньо, тоді як решта `collections` (B-дерева, деки, LRU-кеші, фільтри Блума) та `text` (регулярні вирази, форматувальники) залишаються в Кільці 2.
+- **Контракти без залежностей у Кільці 0.5:** `context.random` і `base.serde` оголошують протоколи та сигнатури `context` виключно над типами Кільця 0, дозволяючи модулям математики та кодування з Кільця 2 посилатися на них без висхідної залежності від сервісів Кільця 3.
+- **Байтові примітиви в Кільці 1.5:** дайджести, MAC, ентропія, операції за сталий час, криві, KDF (`hkdf`, `pbkdf2`), шифри та AEAD розташовані нижче Кільця 2 і Кільця 5, щоб `collections`, `encoding`, `cog` і TLS/QUIC ніколи не залежали вгору від усього стека `security`.
+- **Сервіси середовища виконання в Кільці 3:** `runtime.thread` і `runtime.pool` розташовані в Кільці 3 поруч із `async` і `runtime`, тоді як мережеві клієнтські частини (`sigstore`, `tuf`, `oidc`, `secrets`, клієнти відкликання `x509`, `spiffe.workload_api`, `mesh.xds.client`, `mesh.k8s`) перебувають у Кільці 5.5 над `net`.
 
-Підмодулі можуть мати власне кільце, якщо кільце батьківського модуля їм не
-підходить: `runtime.{thread, pool}` належать до кільця 2, оскільки `async`
-ПОБУДОВАНО НА них, тоді як `runtime.{spawn, supervisor}` належать до кільця 3,
-оскільки побудовані на `async`.
-
-## Модулі верхнього рівня {#top-level-modules}
-
-| Модуль | Призначення |
-|--------|-------------|
-| [`base`](/uk/docs/stdlib/base) | `Maybe`, `Result`, `Iterator`, протоколи операторів, panic, середовище |
-| [`collections`](/uk/docs/stdlib/collections) | `List`, `Map`, `Set`, `Deque`, `BinaryHeap`, `BTreeMap`, `BTreeSet` |
-| [`text`](/uk/docs/stdlib/text) | `Text`, `Char`, форматування, регулярні вирази, теговані літерали |
-| [`mem`](/uk/docs/stdlib/mem) | алокатор CBGR (посилання з поколіннями та повноваженнями), `Heap`, `Shared`, примітиви посилань |
-| [`intrinsics`](/uk/docs/stdlib/intrinsics) | інтринсики компілятора (SIMD, атомарні операції, пам'ять, CPU) |
-| [`hash`](/uk/docs/stdlib/hash) | дайджести, згруповані за ГАРАНТІЯМИ: `checksum` / `fast` / `crypto` / `legacy` |
-| [`mac`](/uk/docs/stdlib/mac) | автентифікація з ключем — HMAC, Poly1305 |
-| [`random`](/uk/docs/stdlib/random) | `secure` (платформний CSPRNG) та `deterministic` (відтворюваний) |
-| [`subtle`](/uk/docs/stdlib/subtle) | порівняння за сталий час, занулення пам'яті, що зберігається після оптимізації |
-| [`id`](/uk/docs/stdlib/id) | унікальні ідентифікатори — UUID, ULID, NanoID, Snowflake |
-| [`io`](/uk/docs/stdlib/io) | файли, шляхи, stdio, процеси, протоколи `Read`/`Write` |
-| [`time`](/uk/docs/stdlib/time) | `Duration`, `Instant`, `SystemTime`, таймери |
-| [`sys`](/uk/docs/stdlib/sys) | початкове завантаження ядра V-LLSI (прямі системні виклики) |
-| [`term`](/uk/docs/stdlib/term) | 7-рівневий фреймворк TUI |
-| [`async`](/uk/docs/stdlib/async) | `Future`, `Task`, `Channel`, виконавці, генератори |
-| [`sync`](/uk/docs/stdlib/sync) | атомарні операції, м'ютекс, rwlock, condvar, бар'єри |
-| [`runtime`](/uk/docs/stdlib/runtime) | конфігурації середовища виконання, дерева нагляду |
-| [`net`](/uk/docs/stdlib/net) | TCP, UDP, HTTP, TLS, DNS |
-| [`math`](/uk/docs/stdlib/math) | чиста математика на Verum (заміна libm), лінійна алгебра, автодиференціювання, тензори, нейронні мережі |
-| [`simd`](/uk/docs/stdlib/simd) | переносимі типи та операції SIMD |
-| [`meta`](/uk/docs/stdlib/meta) | програмування часу компіляції (токени, AST, quote, рефлексія) |
-| [`proof`](/uk/docs/stdlib/proof) | код із доведенням (proof-carrying code), протокол рефлексії |
-| [`theory_interop`](/uk/docs/stdlib/theory-interop) | реєстр теорій, трансляція, аудит когерентності, протокол обміну JSON-RPC |
-| [`context`](/uk/docs/stdlib/context) | область видимості, провайдери, шари контекстів |
-| [`security`](/uk/docs/stdlib/security) | мітки безпеки, регіони |
-| [`database`](/uk/docs/stdlib/database) | SQLite («loom» — чиста реалізація на Verum), адаптери Postgres, MySQL; афінний `Transaction`, онлайн-резервування, хуки, типізовані прагми, BLOB I/O, `LISTEN/NOTIFY`, COPY |
-| [`action`](/uk/docs/stdlib/action) | двоїстість AC/OC — артикуляції, втілення, ε-примітиви, монади, людика |
-| [`architecture`](/uk/docs/stdlib/architecture) | архітектурна система типів ATS-V — канонічні типи, антипатерни, MTAC |
-| [`archive`](/uk/docs/stdlib/archive) | tar / zip / ar / cpio під одним функтором пакування; компонується з `compress` |
-| [`cache`](/uk/docs/stdlib/cache) | протокол `CacheBackend` + адаптери (наразі Redis) |
-| [`cli`](/uk/docs/stdlib/cli) | типізовані протоколи аргументів, `AppBuilder`, комбінаторний парсер, коди sysexits |
-| [`cog`](/uk/docs/stdlib/cog) | парсинг маніфестів, читання `.vbca`, підпис Ed25519, розв'язання залежностей |
-| [`compress`](/uk/docs/stdlib/compress) | єдиний `Codec` для gzip / deflate / zlib / brotli / zstd / lz4 |
-| [`concurrency`](/uk/docs/stdlib/concurrency) | процеси π-числення та сесійні типи |
-| [`configuration`](/uk/docs/stdlib/configuration) | парсинг / валідація / конвертація / злиття для TOML, YAML, JSON, INI, env |
-| [`control`](/uk/docs/stdlib/control) | обмежені продовження — `shift` / `reset` |
-| [`encoding`](/uk/docs/stdlib/encoding) | JSON, CBOR, MessagePack, Base64, hex, PEM, JCS, varint, DER |
-| [`eval`](/uk/docs/stdlib/eval) | алгебра термів call-by-push-value |
-| [`logic`](/uk/docs/stdlib/logic) | модальна (Кріпке) та лінійна логіка — метатеорія, що лежить в основі сесійних типів |
-| [`mesh`](/uk/docs/stdlib/mesh) | сервісна мережа (service mesh) — Envoy xDS, Kubernetes Gateway API |
-| [`metrics`](/uk/docs/stdlib/metrics) | неблокувальні лічильники / вимірювачі / гістограми, текстовий формат Prometheus |
-| [`money`](/uk/docs/stdlib/money) | мінімальні грошові одиниці ISO 4217, коректна валютна арифметика, справедливий поділ |
-| [`protobuf`](/uk/docs/stdlib/protobuf) | канонічний дротовий формат Protocol Buffers, потоковий читач |
-| [`redis`](/uk/docs/stdlib/redis) | клієнт RESP3, команди, pub/sub, потоки, транзакції, скриптинг |
-| [`script`](/uk/docs/stdlib/script) | хост-програма компілює та виконує скрипти Verum у межах процесу |
-| [`search`](/uk/docs/stdlib/search) | протокол `SearchIndex` + адаптери (наразі MeiliSearch) |
-| [`shell`](/uk/docs/stdlib/shell) | літерали `sh#"…"`, типізовані конвеєри, DSL команд Git / Docker |
-| [`storage`](/uk/docs/stdlib/storage) | протокол `ObjectStore` + адаптери (наразі S3-сумісні) |
-| [`tracing`](/uk/docs/stdlib/tracing) | спани, семплери, процесори, експортери, W3C Trace Context |
-| [`types`](/uk/docs/stdlib/types) | поліморфні роди, QTT, 2LTT — словник, на якому будується верифікатор |
-| [`verify`](/uk/docs/stdlib/verify) | верифікація як API першого класу для коду користувача |
-
-
-Таблиця пов'язує модулі бібліотеки з їхніми довідниками API. `core/target`
-містить артефакти збірки, а не модуль бібліотеки.
+Повний закон кілець, задекларовані винятки та правила CI-перевірки наведено в документі [Архітектура кілець стандартної бібліотеки](/uk/docs/architecture/stdlib-ring-architecture).
 
 ## Семантично чесні типи — шпаргалка {#semantic-honest-types-the-cheat-sheet}
 
-| Використовуйте це | Замість цього (в інших мовах) |
-|-------------------|-------------------------------|
+| Використовуйте це | А не це (з інших мов) |
+| --- | --- |
 | `List<T>` | `Vec<T>`, `vector<T>`, `ArrayList<T>` |
 | `Text` | `String`, `str` |
-| `Map<K,V>` | `HashMap<K,V>`, `dict`, `std.map` |
+| `Map<K, V>` | `HashMap<K, V>`, `dict`, `std::map` |
 | `Set<T>` | `HashSet<T>`, `set<T>` |
-| `BTreeMap<K,V>` | `TreeMap<K,V>`, `std.map` |
+| `BTreeMap<K, V>` | `TreeMap<K, V>`, `std::map` |
 | `Heap<T>` | `Box<T>`, `unique_ptr<T>` |
 | `Shared<T>` | `Arc<T>`, `Rc<T>`, `shared_ptr<T>` (атомарний підрахунок посилань; відстежується CBGR) |
-| `Cow<T>` | `Cow<T>` (позичання з копіюванням при записі, володіння при мутації) |
+| `Cow<T>` | `Cow<T>` (запозичення copy-on-write, перехід у володіння при мутації) |
 | `Maybe<T>` | `Option<T>` |
 | `Result<T, E>` | `Result<T, E>`, `expected<T, E>` |
 | `Deque<T>` | `VecDeque<T>`, `deque<T>` |
 | `BinaryHeap<T>` | `BinaryHeap<T>`, `priority_queue<T>` |
 
-## Угоди про іменування {#naming-conventions}
+## Угоди про найменування {#naming-conventions}
 
-- Типи: `UpperCamelCase` (`List`, `MutexGuard`).
-- Протоколи: `UpperCamelCase`, дієслівного типу (`Clone`, `Display`, `Iterator`).
-- Функції: `snake_case`.
-- Константи: `UPPER_SNAKE_CASE`.
-- Модулі: `lower_snake_case`.
+- **Типи:** `UpperCamelCase` (`List`, `MutexGuard`, `PanicReport`).
+- **Протоколи:** `UpperCamelCase`, у формі дієслова або здатності (`Clone`, `Display`, `Iterator`, `Read`).
+- **Функції та методи:** `snake_case`.
+- **Константи:** `UPPER_SNAKE_CASE`.
+- **Модулі:** `lower_snake_case`.
 
 ## Середовище виконання та зовнішні залежності {#zero-ffi}
 
-Сирцевий код стандартної бібліотеки написано на Verum, але її інтринсикам
-усе одно потрібні реалізації в інтерпретаторі або нативному бекенді.
-Згенеровані AOT-програми повинні використовувати прямі системні виклики на
-Linux/FreeBSD, libSystem на macOS та kernel32/ntdll на Windows. Деякі шляхи
-емітованого середовища виконання все ще порушують цю межу без libc (zero-libc).
-Хостовий CLI та інтерпретатор можуть використовувати libc й інші базові
-системні бібліотеки, але повинні працювати на чистій підтримуваній ОС без
-окремо встановлених сторонніх залежностей. Написання API на Verum саме по собі
-не гарантує дотримання вимог до залежностей жодного з цих артефактів.
+Стандартна бібліотека написана мовою Verum, а її VBC-інтринсики знижуються до обробників інтерпретатора (Рівень 0) або нативного цільового коду (Рівень 1). Згенеровані AOT-програми звертаються до прямих інтерфейсів ОС без залежності від libc поза задокументованим ABI `libSystem` на macOS: прямі системні виклики в Linux та FreeBSD, `libSystem.B.dylib` у macOS і `kernel32.dll` + `ntdll.dll` у Windows. Деякі згенеровані шляхи середовища виконання досі мають зафіксовані порушення цієї межі. Хостовий CLI та інтерпретатор можуть лінкувати базові бібліотеки ОС, залишаючись самодостатніми на чистій підтримуваній ОС без додаткових сторонніх інсталяцій.
 
-Див. [статус AOT без libc та вимоги до сумісності з хостом](/uk/docs/architecture/no-libc-architecture)
-і [вимоги до кроскомпіляції](/uk/docs/tooling/build-system#cross-compilation).
-Інструменти збірки компілятора, залежності розгортання на хості, вхідні дані
-лінкування AOT та явно запитані зовнішні бібліотеки необхідно обліковувати окремо.
+Повний контракт меж наведено в документах [Архітектура AOT без libc](/uk/docs/architecture/no-libc-architecture) та [Вимоги до крос-компіляції](/uk/docs/tooling/build-system#cross-compilation).
 
-## `core` та `std` — межа алокатора {#core-vs-std-the-allocator-boundary}
+## Доступність у середовищі виконання та платформні застереження {#tier-specific-availability}
 
-Стандартна бібліотека ділиться надвоє по **лінії алокатора**:
+Усі **53 модулі верхнього рівня** чисто компілюються у вбудований архів `runtime.vbca`. Доступність окремих підмодулів під час виконання залежить від обмежувачів цільової ОС/архітектури, профілів середовища виконання та поточного покриття прив'язками середовища виконання.
 
-- **`core`** (це *кореневий* cog) — **без алокатора**. У ньому немає
-  `Heap<T>`, немає `Shared<T>`, немає динамічного `List<T>`, немає `Text` у купі.
-  Усе розміщується на стеку або в статичній пам'яті. `core` — це бібліотека,
-  яку можна скомпонувати для bare-metal таргету з бюджетом образу 16 KiB.
-- **`std`** (також позначається як `core.*` в імпортах) — це все інше:
-  алокатор CBGR, `List`, `Map`, `Set`, `Text`, асинхронний рантайм, I/O,
-  мережа, TUI, тензори. `std` залежить від `core`; `core` не залежить ні від
-  чого, окрім інтринсиків компілятора.
+### Профілі середовища виконання (`@cfg(runtime = "...")`) {#runtime-profiles-cfg-runtime}
 
-| Можливість | У `core` | У `std` |
-|------------|----------|---------|
-| Примітиви (`Int`, `Float`, …) | ✓ | — |
-| `Maybe<T>`, `Result<T, E>`, `Ordering` | ✓ | — |
-| `Eq`, `Ord`, `Hash`, `Clone`, `Copy`, `Default`, `Debug`, `Display`, `Drop`, `Send`, `Sync`, `Sized` | ✓ | — |
-| Протоколи операторів (`Add`, `Sub`, …, `Try`) | ✓ | — |
-| `MaybeUninit<T>`, `@intrinsic("...")` | ✓ | — |
-| Обробка panic (на основі аварійного завершення) | ✓ | — |
-| `Heap<T>`, `Shared<T>`, `Weak<T>` | — | ✓ |
-| `List<T>`, `Text`, `Map<K,V>`, `Set<T>` | — | ✓ |
-| Асинхронне середовище виконання, канали, таймери | — | ✓ |
-| I/O, мережа, TLS, DNS | — | ✓ |
-| `math`, `simd`, `tensor`, `gpu` | — | ✓ |
+Стандартна бібліотека організована навколо шести профілів середовища виконання:
 
-Вбудовані таргет-платформи та `no_heap` автоматично компілюються лише з `core`;
-спроба виконати `mount` модуля, доступного тільки в `std`, спричиняє помилку
-часу компіляції, яка прямо вказує на невідповідність профілю замість
-незрозумілої помилки лінкування.
+| Профіль | Асинхронний виконавець | Купа | Потоки | Типова ціль |
+| --- | --- | --- | --- | --- |
+| `full` | Перехоплення роботи (work-stealing) | Системний алокатор | Потоки ОС | Сервери, CLI, десктопні застосунки |
+| `single_thread` | Кооперативний | Системний алокатор | Один потік | WASM, одноядерні хости |
+| `no_async` | Немає (блокувальний I/O) | Системний алокатор | Потоки ОС | Синхронні пакетні інструменти |
+| `no_heap` | Кооперативний | Стек / фіксовані арени | Один потік | Системи реального часу, критичні до безпеки |
+| `embedded` | Немає | Стек / фіксовані арени | Один потік | Мікроконтролери, bare metal |
+| `no_runtime` (`"none"`) | Заглушки | Немає | Один потік | Автономне середовище / без ОС |
 
-## Доступність залежно від рівня виконання {#tier-specific-availability}
+:::note{title="Поточна поведінка вибору профілю"}
+Стандартне запікання архіву `runtime.vbca` виключає модулі `embedded` та `none` (`no_runtime`) (`core/sys/embedded.vr` та `core/sys/no_runtime.vr`), компілюючи решту профілів разом. Вибір користувацьких профілів `@cfg(runtime = "...")` із `verum.toml` або прапорців CLI ще не підключено до `verum build`; докладніше див. у розділі [профілі середовища виконання](/uk/docs/architecture/runtime-tiers#axis-3-runtime-profiles).
+:::
 
-Деякі можливості стандартної бібліотеки потребують відповідної підтримки від
-середовища виконання:
+### Платформно-обмежені (`@cfg`) піддерева {#platform-gated-cfg-subtrees}
 
-| Тип середовища виконання | Async | Купа (Heap) | Потоки |
-|--------------------------|-------|-------------|--------|
-| `full` | ✓ | ✓ | ✓ |
-| `single_thread` | ✓ | ✓ | 1 |
-| `no_async` | компілюється в синхронний | ✓ | опційно |
-| `embedded` | ні | лише стек | 1 |
-| `no_runtime` | заглушки | ні | 1 |
+| Піддерево | Обмежувач | Примітки |
+| --- | --- | --- |
+| `core.signal` | `@cfg(any(target_os = "linux", target_os = "macos"))` | Лише потоки сигналів Unix. |
+| `core.sys.{linux, darwin, windows}` | `@cfg(target_os = "...")` | Системні виклики / прив'язки ABI конкретної ОС. |
+| `core.sys.{embedded, no_runtime}` | `@cfg(runtime = "embedded")` / `@cfg(runtime = "none")` | Автономний стековий алокатор і заглушки без середовища виконання. |
+| `core.intrinsics.lowlevel.{x86_64, aarch64}` | `@cfg(target_arch = "...")` | Архітектурно-специфічні інтринсики; елементи `@llvm_only` потребують Рівня 1 AOT. |
+| `core.term.raw.{termios, wincon}` | `@cfg(any(target_os = "linux", target_os = "macos"))` / `@cfg(target_os = "windows")` | Платформні бекенди сирого термінала. |
 
-Налаштування через `verum.toml`:
+### Модулі з частково заміненими заглушками піддеревами {#modules-with-partial-runtime-stubbed-subtrees}
 
-```toml
-[runtime]
-kind = "full"
-```
+Чотири модулі надають повні типізовані поверхні Verum, чиї базові транспорти, криптографічні прискорювачі або зниження вбудованих конструкцій залишаються частково реалізованими заглушками під час виконання:
+
+| Модуль | Піддерева із частковими заглушками | Поточний стан |
+| --- | --- | --- |
+| [`core.security`](/uk/docs/stdlib/security) | Прискорені шляхи й верифікатори BLS12-381, транспорт SPIFFE Workload API, клієнти HashiCorp Vault / AWS Secrets Manager / GCP Secret Manager, бекенди доведень Halo2 / STARK ZK, а також інтринсики часу виконання ML-DSA / ML-KEM / SPHINCS+ (`SLH-DSA`) | Моделі даних, кодеки та еталонні алгоритми чистою мовою Verum компілюються у `runtime.vbca`; транспорти зовнішніх сервісів та апаратні/доведення бекенди інтринсиків залишаються частковими. |
+| [`core.net`](/uk/docs/stdlib/net) | Драйвери транспорту з'єднань/потоків QUIC (`core.net.quic`) та клієнта/сервера HTTP/3 (`core.net.h3`, `core.net.http3`) | Дротові кодеки кадрів, пакетів, заголовків і QPACK чистою мовою Verum наявні; наскрізні транспортні прив'язки QUIC/HTTP/3 залишаються частковими. |
+| [`core.mesh`](/uk/docs/stdlib/mesh) | Клієнт Kubernetes API (`core.mesh.k8s`) та клієнт Envoy xDS v3 ADS (`core.mesh.xds.client`) | Типізовані моделі ресурсів CRD і xDS компілюються; живі транспортні прив'язки площини керування залишаються частковими. |
+| [`core.math`](/uk/docs/stdlib/math) | `core.math.cubical` (`@builtin_unglue`) | Поверхня кубічної теорії типів компілюється; зниження часу виконання для вилучення `@builtin_unglue` залишається частковим. |
+
+Перш ніж покладатися на конкретний бекенд-шлях, ознайомтеся з [конвенцією статусів](/uk/docs/stdlib/status-convention) і панеллю статусу кожного модуля.
 
 ## Перегляд стандартної бібліотеки {#browsing-the-stdlib}
 
 ```bash
-$ verum doc --open core                # згенерувати + відкрити документацію
-$ verum doc --format json              # машиночитний вивід
-$ verum doc --search "Iterator"        # НЕ РЕАЛІЗОВАНО — див. примітку нижче
-$ verum api --signature "fn map"       # НЕ РЕАЛІЗОВАНО — див. примітку нижче
+verum doc --open core              # згенерувати й відкрити HTML-документацію
+verum doc --format json            # машиночитний вивід
 ```
 
-:::warning{title="`verum api` не існує"}
-Перевірено: `verum api --help` відповідає `error: unrecognized
-subcommand`, а `verum doc --search` відповідає `error: unexpected
-argument '--search' found`. Пошуку жодного виду немає.
-`verum doc` генерує документацію — `--open`,
-`--format`, `--no-deps`, `--document-private-items` — і це найближчий
-доступний інструмент.
+:::warning{title="Підтримувані прапорці verum doc"}
+`verum doc` генерує документацію з doc-коментарів і підтримує `--open`, `--format`, `--no-deps` та `--document-private-items`. Підкоманди `verum api` і прапорця `--search` у `verum doc` немає. Вихідний код стандартної бібліотеки міститься в `core/`.
 :::
-
-Сирцевий код розміщено в `core/`.
 
 ## Система значків статусу стандартної бібліотеки {#stdlib-status-badge-system}
 
-Панель статусу модуля підсумовує покриття його тестами відповідності. Читайте
-статус разом із деталями API, бекендів та відомими обмеженнями. Результат
-інтерпретатора не доводить паритету з нативним бекендом, а успішний
-конструктор не доводить коректності очищення чи життєвого циклу.
+Панель статусу модуля підсумовує його покриття перевіркою відповідності. Читайте статус разом із деталями API та бекендів і відомими обмеженнями. Результат інтерпретатора не доводить паритету з нативним виконанням, а успішний конструктор не доводить коректності очищення чи життєвого циклу.
 
 ### Ключові слова статусу {#status-keywords}
 
-[Угода про статуси](/uk/docs/stdlib/status-convention#status-keywords)
-визначає кожну мітку. `unaudited` означає, що для цієї поверхні не опубліковано
-оцінки відповідності; у реєстрі відповідності це називається `undocumented`.
-`unverified` означає, що не стверджується ані успішний, ані неуспішний результат.
+[Конвенція статусів](/uk/docs/stdlib/status-convention#status-keywords) визначає кожну мітку. `unaudited` означає, що для поверхні не опубліковано оцінки відповідності; інвентаризація відповідності називає це `undocumented`. `unverified` означає, що не стверджується ні успішний, ні невдалий результат.
 
 ### Деталі покриття {#coverage-details}
 
-Панель може описувати охоплені API та перелічувати конкретні обмеження за
-областями. Основний текст модуля та пов'язаний аудит відповідності містять
-умови відтворення та межі виконання. Таблиці модулів розрізняють декларації
-життєвого циклу, покриття бекендів і наявність набору тестів — це окремі факти.
+Панель може описувати покриті API та перелічувати конкретні обмеження за сферами. Тіло модуля та пов'язаний аудит відповідності містять межі відтворення й виконання. Таблиці модулів розрізняють оголошення життєвого циклу, покриття бекендів і наявність набору тестів; це окремі факти.
 
 ### Оновлення статусу {#updating-status}
 
-Зміна покриття потребує доказів в аудиті відповідності модуля, після чого
-оновлюється реєстр і цей довідник. Сама лише мітка не встановлює нової
-поведінки. Див. [процедуру оновлення](/uk/docs/stdlib/status-convention#update-procedure).
+Зміна покриття потребує підтвердження в аудиті відповідності модуля, а потім в інвентаризації та цьому довіднику. Сама по собі мітка не встановлює нової поведінки. Див. [процедуру оновлення](/uk/docs/stdlib/status-convention#update-procedure).

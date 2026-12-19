@@ -4,7 +4,7 @@ title: Commandes asynchrones et abonnements
 description: "Les effets de bord à la manière de Verum — réifiés, annulables, asynchrones."
 locale: "fr"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "d58e68ea6e35c969"
+canonicalSha256: "e716fdcfc31123f9"
 slug: "/fr/docs/stdlib/term/guides/async-commands"
 ---
 

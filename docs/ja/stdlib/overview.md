@@ -1,128 +1,227 @@
 ---
 sidebar_position: 1
 title: 標準ライブラリ概要
-description: "Verum ドキュメント：標準ライブラリ概要。"
+description: 1 つの一貫した Verum 標準ライブラリ — 9 リングの依存階層に整理された 53 のコアモジュール、タスク別クイックインデックス、セマンティック型、およびランタイム可用性。
 locale: "ja"
 canonicalId: "stdlib/overview"
-canonicalSha256: "7d6498031071e8fe"
+canonicalSha256: "752cb2c63d1ea19e"
 slug: "/ja/docs/stdlib/overview"
 ---
 
 # 標準ライブラリ概要 {#standard-library-overview}
 
-Verum の標準ライブラリである `core` は Verum 自身で記述されています。意味論的に誠実な型、並行処理プリミティブ、I/O、ネットワーク、数学機能、および pure-Verum 製の数学ライブラリ（libc の `libm` を置き換えるもの）を提供します。
+Verum は**1 つの**標準ライブラリ — **`core`** — を提供します。これは Verum で記述され、埋め込みのプリコンパイル済み VBC（Verum バイトコード）アーカイブ（`runtime.vbca`）へとコンパイルされます。**`core` と `std` の分割はありません**。基本語彙（`Maybe`、`Result`、`List`、`Text`）、OS 直接システムインターフェース、構造化並行性、ネットワーキング、データベース、暗号、純粋 Verum 製数学ライブラリ（libc の `libm` を置き換え）、および検証プリミティブはすべて `core/` の下に配置されています。
 
-## 階層型アーキテクチャ {#layered-architecture}
+アロケータの境界でライブラリを分割するのではなく、Verum は `@cfg(runtime = "...")` プロファイル（`full`、`single_thread`、`no_async`、`no_heap`、`embedded`、および `no_runtime`）によって機能を整理し、`mount` グラフからの到達可能性に基づいて `runtime.vbca` からモジュールを遅延ロードします。
 
-この階層構造は単なる説明ではなく、**データとして定義され、強制されています**。`core/rings.toml` が各モジュールに属するリングを宣言し、`scripts/ci/check_core_rings.py` がすべての PR で実際の `mount` グラフをそれに対して計測します。
+```verum
+mount core.time.Duration;
 
-チェックアウトを検証するには、リングチェックを実行してください。
+fn main() {
+    // 言語の基本語彙（Maybe, Result, List, Map, Set, Text, Heap, print, assert）は
+    // core.prelude を通じて自動的に利用可能です。
+    let mut tags: List<Text> = List.new();
+    tags.push("systems".clone());
+    tags.push("verified".clone());
+
+    let budget = Duration.from_millis(25);
+    print(f"Loaded {tags.len()} tags (budget: {budget.as_millis()} ms)");
+}
+```
+
+## やりたいこと別 — クイックタスクインデックス {#i-want-to-quick-task-index}
+
+| タスク | 参照先 |
+| --- | --- |
+| `Maybe`、`Result`、`Iterator`、`Heap`、`Shared`、`Cow`、`Cell`、リトライ、semver、または glob を使う | [`core.base`](/ja/docs/stdlib/base) |
+| `List`、`Map`、`Set`、`Deque`、`BTreeMap`、`BinaryHeap`、LRU キャッシュ、またはグラフを扱う | [`core.collections`](/ja/docs/stdlib/collections) |
+| UTF-8 `Text`、フォーマット、正規表現、または厳密な `Decimal` / `BigInt` 数値を処理する | [`core.text`](/ja/docs/stdlib/text), [`core.text.numeric.decimal`](/ja/docs/stdlib/decimal) |
+| ファイルの読み書き、パスの操作、標準入出力の使用、または子プロセスの起動を行う | [`core.io`](/ja/docs/stdlib/io) |
+| `Duration`、単調増加時刻 `Instant`、またはウォールクロック `SystemTime` を計測する | [`core.time`](/ja/docs/stdlib/time) |
+| 構造化並行性（`Future`、タスク、ナーサリ、チャネル、`select`、タイマー、ジェネレータ）を書く | [`core.async`](/ja/docs/stdlib/async) |
+| スレッドを同期する（`Atomic*`、`Mutex`、`RwLock`、`Once`、`Barrier`、`WaitGroup`） | [`core.sync`](/ja/docs/stdlib/sync) |
+| エグゼキュータ、スレッドプール、スタック/アリーナアロケータ、または OTP スーパービジョンツリーを設定する | [`core.runtime`](/ja/docs/stdlib/runtime) |
+| ランタイムサービスを注入する（`context`、`provide`、`using [...]`、スコープ、プロバイダ） | [`core.context`](/ja/docs/stdlib/context) |
+| HTTP/1.1、HTTP/2、HTTP/3、TLS、WebSocket、または REST サーバー（Weft）を構築する | [`core.net`](/ja/docs/stdlib/net), [`core.net.weft`](/ja/docs/stdlib/net/weft/overview), [`core.net.http2`](/ja/docs/stdlib/http2), [`QUIC & HTTP/3`](/ja/docs/stdlib/quic-http3) |
+| JSON、CBOR、MessagePack、Base64、Hex、DER、PEM、Protobuf、または TOML/YAML/INI 設定をパースする | [`core.encoding`](/ja/docs/stdlib/encoding), [`core.configuration`](/ja/docs/stdlib/configuration), [`core.protobuf`](/ja/docs/stdlib/protobuf) |
+| アフィントランザクションを用いて SQLite（純粋 Verum エンジン）、PostgreSQL、または MySQL にクエリを実行する | [`core.database`](/ja/docs/stdlib/database), [`postgres`](/ja/docs/stdlib/database-postgres), [`mysql`](/ja/docs/stdlib/database-mysql) |
+| Redis、S3 互換オブジェクトストレージ、キャッシュ、または MeiliSearch に接続する | [`core.redis`](/ja/docs/stdlib/redis), [`core.storage`](/ja/docs/stdlib/storage), [`core.cache`](/ja/docs/stdlib/cache), [`core.search`](/ja/docs/stdlib/search) |
+| データを圧縮する（`gzip`、`zstd`、`brotli`、`lz4`）、または `tar` / `zip` アーカイブを読み書きする | [`core.compress`](/ja/docs/stdlib/compress), [`core.archive`](/ja/docs/stdlib/archive) |
+| ハッシュ、MAC、安全な/決定論的な乱数、または定数時間比較を計算する | [`core.hash`](/ja/docs/stdlib/hash), [`core.mac`](/ja/docs/stdlib/mac), [`core.random`](/ja/docs/stdlib/random), [`core.subtle`](/ja/docs/stdlib/subtle) |
+| 暗号化、署名（Ed25519/RSA）、X.509/JWT/OIDC/TUF/Sigstore の検証、またはシークレット取得を行う | [`core.security`](/ja/docs/stdlib/security), [`security overview`](/ja/docs/stdlib/security/overview) |
+| CLI ツール、シェルパイプライン（`sh#"..."`）、または対話型ターミナル UI を構築する | [`core.cli`](/ja/docs/stdlib/cli), [`core.shell`](/ja/docs/stdlib/shell), [`core.term`](/ja/docs/stdlib/term) |
+| OpenTelemetry トレース、Prometheus メトリクス、Unix シグナル処理、またはパニックダンプの検査を行う | [`core.tracing`](/ja/docs/stdlib/tracing), [`core.metrics`](/ja/docs/stdlib/metrics), [`core.signal`](/ja/docs/stdlib/signal), [`core.diagnostics`](/ja/docs/stdlib/diagnostics) |
+| 線形代数、自動微分、テンソル、ポータブル SIMD、または厳密な ISO 4217 通貨計算を行う | [`core.math`](/ja/docs/stdlib/math), [`core.simd`](/ja/docs/stdlib/simd), [`core.money`](/ja/docs/stdlib/money) |
+| UUID/ULID/NanoID/Snowflake ID を生成する、Verum スクリプトを組み込む、または `.vbca` cog を検査する | [`core.id`](/ja/docs/stdlib/id), [`core.script`](/ja/docs/stdlib/script), [`core.cog`](/ja/docs/stdlib/cog) |
+| コンパイル時メタプログラム、形式証明、検証 API、または ATS-V チェックを記述する | [`core.meta`](/ja/docs/stdlib/meta), [`core.proof`](/ja/docs/stdlib/proof), [`core.verify`](/ja/docs/stdlib/verify), [`core.architecture`](/ja/docs/stdlib/architecture) |
+
+## トップレベルモジュール {#top-level-modules}
+
+`core/` は **53 個のトップレベルモジュール**（51 個のモジュールディレクトリに加え、`core/diagnostics.vr` と `core/signal.vr`）を公開しており、以下では 12 の領域に分類しています。
+
+### 1. コア語彙とメモリ {#1-core-vocabulary-memory}
+
+| モジュール | 目的 |
+| --- | --- |
+| [`core.base`](/ja/docs/stdlib/base) | `Maybe`、`Result`、`Ordering`、`Iterator`、演算子およびケイパビリティプロトコル、`Heap`、`Shared`、`Cow`、`Cell`/`RefCell`、`panic`/`assert`、`env`、`serde`、`semver`、`glob`、`retry` |
+| [`core.collections`](/ja/docs/stdlib/collections) | `List`、`Map`、`Set`、`Deque`、`BTreeMap`、`BTreeSet`、`BinaryHeap`、`LruCache`、`BloomFilter`、`Graph` |
+| [`core.text`](/ja/docs/stdlib/text) | UTF-8 `Text`、`Char`、`TextBuilder`、フォーマット、純粋 Verum 製 `Regex`、タグ付きリテラル、ケースフォールディング、厳密数値（[`Decimal`](/ja/docs/stdlib/decimal)、`BigInt`、`BigDecimal`、`Rational`） |
+| [`core.mem`](/ja/docs/stdlib/mem) | CBGR（ケイパビリティ付き世代参照）アロケータ、32 バイト `AllocationHeader`、`ThinRef`/`FatRef`、ケイパビリティ、エポック、ハザードポインタ、アリーナ |
+| [`core.intrinsics`](/ja/docs/stdlib/intrinsics) | コンパイラ組み込み関数：算術、ビット演算、浮動小数点、メモリ、アトミック、SIMD、ランタイム、および `@llvm_only` アーキテクチャ固有の低レベル演算 |
+
+### 2. システム、I/O、時刻 {#2-system-i-o-time}
+
+| モジュール | 目的 |
+| --- | --- |
+| [`core.sys`](/ja/docs/stdlib/sys) | V-LLSI カーネルブートストラップ：OS 直接システムコール（Linux）、`libSystem`（macOS）、`kernel32`/`ntdll`（Windows）、`IOEngine`、MMIO、割り込み、`embedded`/`no_runtime` |
+| [`core.io`](/ja/docs/stdlib/io) | `Read`/`Write`/`BufRead` プロトコル、`File`、`Path`、ファイルシステム操作、標準入出力、子プロセス |
+| [`core.time`](/ja/docs/stdlib/time) | `Duration`、単調増加時刻 `Instant`、ウォールクロック `SystemTime` |
+| [`core.signal`](/ja/docs/stdlib/signal) | 非同期 Unix（`linux` / `macos`）シグナル購読（`ctrl_c`、`terminate`、`signal_stream`、`SignalStream`） |
+
+### 3. 並行性、ランタイム、コンテキスト {#3-concurrency-runtime-contexts}
+
+| モジュール | 目的 |
+| --- | --- |
+| [`core.sync`](/ja/docs/stdlib/sync) | `Atomic*`、`Mutex`、`RwLock`、`Once`、`OnceLock`、`Condvar`、`Semaphore`、`Barrier`、`WaitGroup` |
+| [`core.async`](/ja/docs/stdlib/async) | `Future`、`Task`、構造化ナーサリ、チャネル、`select`、`join`、非同期インターバル/タイマー、ジェネレータ、キャンセル処理 |
+| [`core.runtime`](/ja/docs/stdlib/runtime) | モジュラーランタイムプロファイル、ワークスティーリングエグゼキュータ、OS スレッドとスレッドプール、`ExecutionEnv`、リカバリ戦略、OTP スーパービジョンツリー、スタック/アリーナアロケータ |
+| [`core.context`](/ja/docs/stdlib/context) | `context`、`provide`、および `using [...]` を支えるランタイム依存性注入：スコープ、プロバイダ、コンテキストエラー、標準サービス契約 |
+
+### 4. ネットワーキングとサービスメッシュ {#4-networking-service-mesh}
+
+| モジュール | 目的 |
+| --- | --- |
+| [`core.net`](/ja/docs/stdlib/net) | IP/CIDR アドレス、DNS、TCP/UDP/Unix ソケット、TLS 1.3、HTTP/1.1、[HTTP/2](/ja/docs/stdlib/http2)、[QUIC & HTTP/3](/ja/docs/stdlib/quic-http3)、WebSocket、[プロキシ](/ja/docs/stdlib/proxy)、[Weft](/ja/docs/stdlib/net/weft/overview) サーバーフレームワーク |
+| [`core.mesh`](/ja/docs/stdlib/mesh) | プロキシレスサービスメッシュ統合：Envoy xDS v3（ADS）クライアントおよび Kubernetes Gateway API v1 クライアント/CRD |
+
+### 5. データ形式、圧縮、設定 {#5-data-formats-compression-configuration}
+
+| モジュール | 目的 |
+| --- | --- |
+| [`core.encoding`](/ja/docs/stdlib/encoding) | JSON（RFC 8259）、JSON Pointer、JCS、CBOR、MessagePack、Base64、Base32、Hex、PEM、DER、varint |
+| [`core.protobuf`](/ja/docs/stdlib/protobuf) | Protocol Buffers ワイヤ形式コーデックおよびストリーミングリーダー |
+| [`core.compress`](/ja/docs/stdlib/compress) | gzip、deflate、zlib、brotli、zstd、および lz4 を統一的に扱う `Codec` |
+| [`core.archive`](/ja/docs/stdlib/archive) | `core.compress` 上に合成可能なコンテナ形式（`tar`/USTAR/PAX、`zip`、`ar`、`cpio`） |
+| [`core.configuration`](/ja/docs/stdlib/configuration) | TOML、YAML、JSON、INI、および環境変数ソースにまたがる汎用 `ConfigValue` ツリー（フォーマット間変換および `LossPolicy` 対応） |
+
+### 6. データベース、キャッシュ、ストレージ {#6-databases-caching-storage}
+
+| モジュール | 目的 |
+| --- | --- |
+| [`core.database`](/ja/docs/stdlib/database) | Spindle DB クライアントフレームワーク：純粋 Verum 製 SQLite エンジン、[PostgreSQL](/ja/docs/stdlib/database-postgres)、および [MySQL](/ja/docs/stdlib/database-mysql) アダプタ（アフィン `Transaction`、オンラインバックアップ、フック、BLOB I/O、`LISTEN/NOTIFY`、`COPY` 対応） |
+| [`core.redis`](/ja/docs/stdlib/redis) | RESP3 クライアント、型付きコマンド、Pub/Sub、ストリーム、トランザクション、Lua スクリプティング |
+| [`core.cache`](/ja/docs/stdlib/cache) | メモリ、Redis、およびマルチティアアダプタを備えた抽象 `CacheBackend` プロトコル |
+| [`core.storage`](/ja/docs/stdlib/storage) | S3 互換（SigV4）アダプタを備えた抽象 `ObjectStore` プロトコル |
+| [`core.search`](/ja/docs/stdlib/search) | ファセットクエリ代数と MeiliSearch アダプタを備えた抽象 `SearchIndex` プロトコル |
+| [`core.money`](/ja/docs/stdlib/money) | ISO 4217 `Currency` 記述子、最小通貨単位で厳密な `Money` 算術、および均等分割 |
+
+### 7. 暗号、セキュリティ、ID {#7-cryptography-security-identity}
+
+| モジュール | 目的 |
+| --- | --- |
+| [`core.hash`](/ja/docs/stdlib/hash) | 保証内容で分類されたダイジェスト：`checksum`（CRC-32/32C）、`fast`（XXH64/MurmurHash3）、`crypto`（SHA-2、BLAKE3）、`legacy`（SHA-1） |
+| [`core.mac`](/ja/docs/stdlib/mac) | 鍵付きメッセージ認証：HMAC-SHA-256/512 および Poly1305 |
+| [`core.random`](/ja/docs/stdlib/random) | `secure`（プラットフォーム CSPRNG）と `deterministic`（再現可能な PRNG および確率分布） |
+| [`core.subtle`](/ja/docs/stdlib/subtle) | 定数時間比較および最適化耐性のあるゼロ化 |
+| [`core.id`](/ja/docs/stdlib/id) | 一意識別子：UUID、ULID、NanoID、Snowflake |
+| [`core.security`](/ja/docs/stdlib/security) | 統合セキュリティスイート（[概要](/ja/docs/stdlib/security/overview)）：KDF（HKDF、PBKDF2）、対称暗号（AES、ChaCha20）、AEAD（AES-GCM、ChaCha20-Poly1305）、ECC（Ed25519、X25519、P-256、ECVRF、BLS12-381）、RSA、HPKE、ポスト量子暗号（ML-KEM、ML-DSA、SLH-DSA/SPHINCS+）、ZK（Halo2、STARK）、X.509/PKI、JWT/COSE/OTP/WebAuthn/OIDC、TUF/Sigstore/SLSA/透過性ログ、SPIFFE ワークロードアイデンティティ、シークレットマネージャ（Vault、AWS、GCP）、情報フローラベル、メモリリージョン、およびランタイムケイパビリティ |
+
+### 8. 可観測性と診断 {#8-observability-diagnostics}
+
+| モジュール | 目的 |
+| --- | --- |
+| [`core.tracing`](/ja/docs/stdlib/tracing) | OpenTelemetry 互換の `TraceId`/`SpanId`、`Span`、サンプラー、プロセッサ、エクスポーター、および W3C Trace Context 伝播 |
+| [`core.metrics`](/ja/docs/stdlib/metrics) | ロックフリーの `Counter`、`UpDownCounter`、`Gauge`、`Histogram`、有界カーディナリティ `Registry`、EWMA メーター、および Prometheus テキスト形式 |
+| [`core.diagnostics`](/ja/docs/stdlib/diagnostics) | 読み取り専用ランタイムイントロスペクションの傘モジュール：`PanicReport`、`MemHeaderView`、`CallFrame`、CBGR ケイパビリティ監査リング（`CapEvent`）、および非同期 `TaskInfo` |
+
+### 9. CLI、シェル、ターミナル UI {#9-cli-shell-terminal-ui}
+
+| モジュール | 目的 |
+| --- | --- |
+| [`core.cli`](/ja/docs/stdlib/cli) | 宣言的 argv パース、篩型付き引数、`AppBuilder`、適応型ヘルプ、シェル補完/man ページ、`sysexits` コード |
+| [`core.shell`](/ja/docs/stdlib/shell) | `sh#"..."` タグ付きリテラル、安全なエスケープ、型付きストリーミングパイプライン、Git および Docker コマンド DSL、ガード付きシグナル処理 |
+| [`core.term`](/ja/docs/stdlib/term) | 7 層 TUI フレームワーク：生 I/O（`termios`/`wincon`）、イベント、スタイリング、セルレンダリング、レイアウトエンジン、ウィジェット、Elm アーキテクチャアプリ |
+
+### 10. 数学とベクトル演算 {#10-math-vector-compute}
+
+| モジュール | 目的 |
+| --- | --- |
+| [`core.math`](/ja/docs/stdlib/math) | 純粋 Verum 製数学ライブラリ（`libm` 置き換え）、初等/特殊関数、線形代数、自動微分、ODE、最適化、テンソル、ニューラルネットワーク、HoTT/キュービカル型理論、および形式フレームワーク |
+| [`core.simd`](/ja/docs/stdlib/simd) | ポータブル SIMD 型および演算：`Vec<T, N>`、`Mask<N>`、gather/scatter、リダクション、シャッフル |
+
+### 11. メタプログラミング、ツーリング、検証 {#11-metaprogramming-tooling-verification}
+
+| モジュール | 目的 |
+| --- | --- |
+| [`core.meta`](/ja/docs/stdlib/meta) | コンパイル時プログラミング：`TokenStream`、AST リフレクション、`TypeInfo`、`BuildAssets`、`quote { ... }`、`@derive` |
+| [`core.cog`](/ja/docs/stdlib/cog) | パッケージツーリング：型付き `CogManifest`、`.vbca` アーカイブリーダー、Ed25519 署名エンベロープ、依存関係リゾルバ |
+| [`core.script`](/ja/docs/stdlib/script) | 組み込みスクリプティング：VBC（Verum バイトコード）インタープリタ上でプロセス内に Verum スクリプトをコンパイルして実行 |
+| [`core.proof`](/ja/docs/stdlib/proof) | 証明付きコード（Proof-carrying code）、カーネルブリッジ、リフレクションプロトコル、およびタクティク構成要素 |
+| [`core.verify`](/ja/docs/stdlib/verify) | ファーストクラス検証 API：検証レベル、証明試行、証明書、整合性チェック |
+| [`core.architecture`](/ja/docs/stdlib/architecture) | アーキテクチャ型システム（ATS-V）：`@arch_module` 語彙（`Foundation`、`MsfsStratum`、`Lifecycle`）、正準型、アンチパターンカタログ、MTAC |
+
+### 12. 形式意味論と型理論の基礎 {#12-formal-semantics-type-theory-foundations}
+
+| モジュール | 目的 |
+| --- | --- |
+| [`core.types`](/ja/docs/stdlib/types) | 多相カインド、量的型理論（QTT）、および 2 レベル型理論（2LTT） |
+| [`core.logic`](/ja/docs/stdlib/logic) | 様相（Kripke）論理および線形論理カーネル |
+| [`core.concurrency`](/ja/docs/stdlib/concurrency) | 型付き並行性モデル：π計算プロセスおよびセッション型 |
+| [`core.control`](/ja/docs/stdlib/control) | 限定継続（`shift` / `reset`） |
+| [`core.eval`](/ja/docs/stdlib/eval) | Call-by-push-value（CBPV）項代数 |
+| [`core.action`](/ja/docs/stdlib/action) | Actic/Ontic 双対性：分節（articulation）、実行（enactment）、ε-プリミティブ、計算モナド、ludics デザイン、ゲージ整合性 |
+| [`core.theory_interop`](/ja/docs/stdlib/theory-interop) | 理論レジストリ、Kan 拡張変換、降下整合性監査、および JSON-RPC 相互運用プロトコル |
+
+:::info{title="core.prelude と core/target について"}
+- **`core.prelude`** は `core/mod.vr` 内にインラインで定義されており、すべての Verum モジュールに自動的にインポートされます（`@no_implicit_prelude` で抑制しない限り）。厳格な**言語包含則（language inclusion law）**に従い、文法、型チェッカ、および `@derive(...)` が必要とするもの（`Maybe`、`Result`、`Ordering`、コアプロトコル/演算子/エラー、`Iterator` モデルと範囲コンストラクタ、`panic`/`assert` ヘルパー、`Heap`/`Shared`/`Cow`/`Cell`/`RefCell`、プリミティブメソッド、型強制、`Text`、`format_debug`/`format_debug_text`、および Ring 0 定義モジュールから直接提供される `List`/`Map`/`Set`）のみを再エクスポートします。`io`、`sync`、`time`、`math`、および標準の `context` サービスなどのライブラリは常に明示的にマウントします。
+- **`core/target/`** はローカルのビルドおよび監査成果物を保持するディレクトリであり、標準ライブラリのモジュールではありません。
+:::
+
+## レイヤードアーキテクチャ {#layered-architecture}
+
+標準ライブラリの依存階層は**宣言的なデータであり、すべてのプルリクエストで強制されます**。`core/rings.toml` がすべてのモジュール（および細分化されたサブモジュール）を **9 つのリング**（`0`、`0.5`、`1`、`1.5`、`2`、`3`、`4`、`5`、`5.5`）のいずれかに割り当て、`scripts/ci/check_core_rings.py` が実際の `mount` グラフをそれと照合して検査します。
 
 ```sh
 python3 scripts/ci/check_core_rings.py
 ```
 
-ルートマウントは、`core/mod.vr` 内の再エクスポート集合全体への依存としてカウントされます。ルートマウントによって上位方向への依存が生じる場合は、下位リングで選択的なモジュールマウントを使用してください。以下のリング宣言が、許可される依存の方向を定めています。
+ルートマウント（`mount core.*;`）は、`core/mod.vr` 内の完全な再エクスポートサーフェスに依存するものとしてカウントされます。下位リングは定義モジュールへの選択的マウントを使用することで、上位方向への依存エッジを決して作らないようにしています。
 
-```
-Ring 5.5  integration-client  クライアント側: sigstore, tuf, oidc,
-                              spiffe.workload_api, x509 revocation clients
-Ring 5    domain              net, security, database, storage, term, cli,
-                              shell, mesh, redis, search, compress, money,
-                              protobuf, architecture, theory_interop
-Ring 4    language-services   meta, cog, proof, verify, archive, script,
-                              diagnostics
-Ring 3    runtime             async, runtime, concurrency, context, control,
-                              tracing, metrics, signal, cache, action, eval
-Ring 2    data                collections, text, encoding, math, simd, logic,
-                              io, time, sync, configuration, id
-Ring 1.5  byte-primitive      hash, mac, random, subtle,
-                              security.{ecc, cipher, aead, kdf}
-Ring 1    platform            sys, mem, target  (cohesive)
-Ring 0    primitive           base, types, intrinsics,
-                              collections.{list, map, set}, text.text  (cohesive)
-```
+| リング | レイヤー名 | メンバー（`core/rings.toml`） |
+| --- | --- | --- |
+| **0** | `primitive` *（結合的）* | `base`、`types`、`intrinsics`、`collections.{list, map, set}`、`text.text` |
+| **0.5** | `contract` | `context.random`、`base.serde` |
+| **1** | `platform` *（結合的）* | `sys`、`mem`、`sync.atomic`、`intrinsics.lowlevel`、`net.addr`、`base.env` |
+| **1.5** | `byte-primitive` | `hash`、`mac`、`random`、`subtle`、`security.ecc`、`security.kdf.{hkdf, pbkdf2}`、`security.cipher`、`security.aead` |
+| **2** | `data` | `collections`、`text`、`encoding`、`math`、`simd`、`logic`、`io`、`time`、`sync`、`configuration`、`id`、`math.frameworks.msfs.key_symbols`、`base.{semver, semver_constraint, glob, string_distance, data, log, retry, coinductive}` |
+| **3** | `runtime` | `async`、`concurrency`、`runtime`（`runtime.thread`、`runtime.pool` を含む）、`context`、`control`、`tracing`、`metrics`、`signal`、`cache`、`action`、`eval`、`math.{distributed, random_vec, stack_model}`、`theory_interop.coord` |
+| **4** | `language-services` | `meta`、`cog`、`proof`、`verify`、`archive`、`script`、`diagnostics` |
+| **5** | `domain` | `database`、`net`、`security`、`term`、`shell`、`cli`、`mesh`、`storage`、`redis`、`protobuf`、`search`、`compress`、`money`、`architecture`、`theory_interop`、`math.{frameworks, foundations}`、`cache.adapters` |
+| **5.5** | `integration-client` | `security.spiffe.workload_api`、`security.x509.{crl_client, ocsp_client, verifier}`、`security.{sigstore, tuf, oidc, transparency_log, secrets}`、`mesh.xds.client`、`mesh.k8s` |
 
-**規則：** リング N のモジュールは、N より下位のリングにのみ依存します。*cohesive*（結合的）とマークされたリングは、設計上メンバー同士が相互に依存する 1 つの層です。たとえば `Maybe.ok_or → Result` と `Result.ok → Maybe` は対になる変換であり、ブロックするアトミック操作はシステムコールそのものであり、システムコール層はアトミック操作なしには初期化できません。どちらの辺を切っても片側を複製するだけで改善にはならないため、結合性（cohesion）を宣言し、循環チェックはそれらのリングのみをスキップします。
+**リング則（ring law）：** リング *N* 内のモジュールは、*N* より厳密に小さいリングにのみ依存できます。2 つのリングが*結合的（cohesive）*とマークされているのは、それらの内部の相互依存が偶発的ではなく本質的であるためです。Ring 0 では `Maybe` ↔ `Result` および `base` ↔ `intrinsics` / `collections.list` が 1 つの不可分な言語語彙を形成し、Ring 1 では futex ベースの `sync.atomic` が `sys` を呼び出す一方で `sys` の初期化がアトミック演算を使用し、また `intrinsics.lowlevel` が `sys` の CPU 機能テーブルを読み取る一方で `sys` が組み込み関数上に構築されています。
 
-**配置はトピックではなく計測結果に従います。** これにより読者が気づく帰結が 2 つあります。
+**配置はトピックではなく計測された依存関係に従います：**
 
-* `List`、`Map`、`Set`、および `Text` は `collections` や `text` ではなくリング 0 に配置されています。これらは言語そのものの語彙であり、`base` が 384 か所で使用し、`collections/list.vr` は `base` に依存しているため、真の相互依存関係にあります。`collections` の残り（btree、deque、lru、bloom）と `text` の残り（regex、formatter）はリング 2 です。
-* ダイジェスト、MAC、エントロピー、定数時間演算、ならびに暗号、AEAD、楕円曲線、KDF は `security` の下位であるリング 1.5 に配置されています。これらはバイト列に対する計算であり、Bloom フィルタに必要なのはハッシュであって暗号スタックへの依存ではなく、TLS は AEAD なしにパケットを暗号化できません。
+- **Ring 0 の言語語彙：** `collections.{list, map, set}` と `text.text` は、`base` とプレリュードが直接それらに依存するため Ring 0 に配置され、`collections` の残りの部分（B 木、デック、LRU キャッシュ、ブルームフィルタ）および `text`（正規表現、フォーマッタ）は Ring 2 に留まります。
+- **Ring 0.5 の依存フリー契約：** `context.random` と `base.serde` は Ring 0 の型のみを用いてプロトコルと `context` シグネチャを宣言しており、Ring 2 の数学およびエンコーディングモジュールが Ring 3 のサービスへ上向きに依存することなくそれらを参照できるようにします。
+- **Ring 1.5 のバイトプリミティブ：** ダイジェスト、MAC、エントロピー、定数時間演算、楕円曲線、KDF（`hkdf`、`pbkdf2`）、暗号、および AEAD は Ring 2 および Ring 5 より下に位置し、`collections`、`encoding`、`cog`、および TLS/QUIC が `security` スタック全体へ上向きに依存しないようにしています。
+- **Ring 3 のランタイムサービス：** `runtime.thread` と `runtime.pool` は `async` および `runtime` とともに Ring 3 に配置される一方、ネットワーク経由のクライアント側（`sigstore`、`tuf`、`oidc`、`secrets`、`x509` 失効クライアント、`spiffe.workload_api`、`mesh.xds.client`、`mesh.k8s`）は `net` より上の Ring 5.5 に配置されます。
 
-親モジュールのリングが適切でない場合、サブモジュールが独自のリングを持つことがあります。たとえば `runtime.{thread, pool}` は非同期ランタイムの**基盤**であるためリング 2 にあり、`runtime.{spawn, supervisor}` は非同期ランタイムの**上に**構築されるためリング 3 にあります。
+完全なリング則、宣言された例外、および CI 強制ルールの詳細については、[標準ライブラリリングアーキテクチャ](/ja/docs/architecture/stdlib-ring-architecture)を参照してください。
 
-## トップレベルモジュール {#top-level-modules}
+## セマンティック重視の型 — チートシート {#semantic-honest-types-the-cheat-sheet}
 
-| モジュール | 目的 |
-|--------|---------|
-| [`base`](/ja/docs/stdlib/base) | `Maybe`、`Result`、`Iterator`、演算子プロトコル、panic、環境 |
-| [`collections`](/ja/docs/stdlib/collections) | `List`、`Map`、`Set`、`Deque`、`BinaryHeap`、`BTreeMap`、`BTreeSet` |
-| [`text`](/ja/docs/stdlib/text) | `Text`、`Char`、フォーマット、正規表現、タグ付きリテラル |
-| [`mem`](/ja/docs/stdlib/mem) | CBGR（ケイパビリティ付き世代参照）アロケータ、`Heap`、`Shared`、参照プリミティブ |
-| [`intrinsics`](/ja/docs/stdlib/intrinsics) | コンパイラ組み込み関数（SIMD、アトミック、メモリ、CPU） |
-| [`hash`](/ja/docs/stdlib/hash) | 保証内容で分類されたダイジェスト：`checksum` / `fast` / `crypto` / `legacy` |
-| [`mac`](/ja/docs/stdlib/mac) | 鍵付き認証 — HMAC、Poly1305 |
-| [`random`](/ja/docs/stdlib/random) | `secure`（プラットフォーム CSPRNG）と `deterministic`（再現可能） |
-| [`subtle`](/ja/docs/stdlib/subtle) | 定数時間比較、最適化で消えないゼロ化 |
-| [`id`](/ja/docs/stdlib/id) | 一意識別子 — UUID、ULID、NanoID、Snowflake |
-| [`io`](/ja/docs/stdlib/io) | ファイル、パス、標準入出力、プロセス、`Read`/`Write` プロトコル |
-| [`time`](/ja/docs/stdlib/time) | `Duration`、`Instant`、`SystemTime`、タイマー |
-| [`sys`](/ja/docs/stdlib/sys) | V-LLSI カーネルブートストラップ（直接システムコール） |
-| [`term`](/ja/docs/stdlib/term) | 7 層 TUI フレームワーク |
-| [`async`](/ja/docs/stdlib/async) | `Future`、`Task`、`Channel`、エグゼキュータ、ジェネレータ |
-| [`sync`](/ja/docs/stdlib/sync) | アトミック、ミューテックス、rwlock、condvar、バリア |
-| [`runtime`](/ja/docs/stdlib/runtime) | ランタイム設定、スーパービジョンツリー |
-| [`net`](/ja/docs/stdlib/net) | TCP、UDP、HTTP、TLS、DNS |
-| [`math`](/ja/docs/stdlib/math) | pure-Verum 数学（libm 代替）、線形代数、自動微分、テンソル、ニューラルネットワーク |
-| [`simd`](/ja/docs/stdlib/simd) | ポータブルな SIMD 型と演算 |
-| [`meta`](/ja/docs/stdlib/meta) | コンパイル時プログラミング（トークン、AST、クォート、リフレクション） |
-| [`proof`](/ja/docs/stdlib/proof) | 証明付きコード、リフレクションプロトコル |
-| [`theory_interop`](/ja/docs/stdlib/theory-interop) | 理論レジストリ、変換、整合性監査、JSON-RPC 相互運用プロトコル |
-| [`context`](/ja/docs/stdlib/context) | スコープ、プロバイダ、コンテキスト層 |
-| [`security`](/ja/docs/stdlib/security) | セキュリティラベル、リージョン |
-| [`database`](/ja/docs/stdlib/database) | SQLite（「loom」— pure-Verum 再実装）、Postgres、MySQL アダプタ；アフィン型 `Transaction`、オンラインバックアップ、フック、型付きプラグマ、BLOB I/O、`LISTEN/NOTIFY`、COPY |
-| [`action`](/ja/docs/stdlib/action) | AC/OC 双対性 — アーティキュレーション、イナクトメント、ε-プリミティブ、モナド、ルーディクス |
-| [`architecture`](/ja/docs/stdlib/architecture) | ATS-V アーキテクチャ型システム — 正規型、アンチパターン、MTAC |
-| [`archive`](/ja/docs/stdlib/archive) | 単一のパッケージングファンクタの下での tar / zip / ar / cpio；`compress` と合成可能 |
-| [`cache`](/ja/docs/stdlib/cache) | `CacheBackend` プロトコル + アダプタ（現在は Redis） |
-| [`cli`](/ja/docs/stdlib/cli) | 型付き引数プロトコル、`AppBuilder`、コンビネータパーサ、sysexits コード |
-| [`cog`](/ja/docs/stdlib/cog) | マニフェスト解析、`.vbca` 読み込み、Ed25519 署名、依存関係解決 |
-| [`compress`](/ja/docs/stdlib/compress) | gzip / deflate / zlib / brotli / zstd / lz4 を扱う単一の `Codec` |
-| [`concurrency`](/ja/docs/stdlib/concurrency) | π 計算プロセスとセッション型 |
-| [`configuration`](/ja/docs/stdlib/configuration) | TOML、YAML、JSON、INI、環境変数間での解析・検証・変換・マージ |
-| [`control`](/ja/docs/stdlib/control) | 限定継続 — `shift` / `reset` |
-| [`encoding`](/ja/docs/stdlib/encoding) | JSON、CBOR、MessagePack、Base64、hex、PEM、JCS、varint、DER |
-| [`eval`](/ja/docs/stdlib/eval) | Call-by-push-value 項代数 |
-| [`logic`](/ja/docs/stdlib/logic) | 様相論理（Kripke）と線形論理 — セッション型のメタ理論 |
-| [`mesh`](/ja/docs/stdlib/mesh) | サービスメッシュ — Envoy xDS、Kubernetes Gateway API |
-| [`metrics`](/ja/docs/stdlib/metrics) | ロックフリーカウンタ / ゲージ / ヒストグラム、Prometheus テキスト形式 |
-| [`money`](/ja/docs/stdlib/money) | ISO 4217 補助単位、通貨対応演算、公平分割 |
-| [`protobuf`](/ja/docs/stdlib/protobuf) | 正規 Protocol Buffers ワイヤフォーマット、ストリーミングリーダー |
-| [`redis`](/ja/docs/stdlib/redis) | RESP3 クライアント、コマンド、pub/sub、ストリーム、トランザクション、スクリプティング |
-| [`script`](/ja/docs/stdlib/script) | ホストプログラムがインプロセスで Verum スクリプトをコンパイル・実行 |
-| [`search`](/ja/docs/stdlib/search) | `SearchIndex` プロトコル + アダプタ（現在は MeiliSearch） |
-| [`shell`](/ja/docs/stdlib/shell) | `sh#"…"` リテラル、型付きパイプライン、Git / Docker コマンド DSL |
-| [`storage`](/ja/docs/stdlib/storage) | `ObjectStore` プロトコル + アダプタ（現在は S3 互換） |
-| [`tracing`](/ja/docs/stdlib/tracing) | スパン、サンプラー、プロセッサ、エクスポータ、W3C Trace Context |
-| [`types`](/ja/docs/stdlib/types) | 多相カインド、QTT、2LTT — 検証器が基盤とする語彙 |
-| [`verify`](/ja/docs/stdlib/verify) | ユーザーコード向けのファーストクラス API としての検証 |
-
-
-この表は各ライブラリモジュールを API リファレンスへリンクしています。`core/target` はライブラリモジュールではなくビルド成果物を格納します。
-
-## 意味論的に誠実な型 — チートシート {#semantic-honest-types-the-cheat-sheet}
-
-| これを使う | これではない（他言語での名称） |
-|----------|------------------------------|
+| こちらを使う | こちらではない（他言語での表記） |
+| --- | --- |
 | `List<T>` | `Vec<T>`, `vector<T>`, `ArrayList<T>` |
 | `Text` | `String`, `str` |
-| `Map<K,V>` | `HashMap<K,V>`, `dict`, `std.map` |
+| `Map<K, V>` | `HashMap<K, V>`, `dict`, `std::map` |
 | `Set<T>` | `HashSet<T>`, `set<T>` |
-| `BTreeMap<K,V>` | `TreeMap<K,V>`, `std.map` |
+| `BTreeMap<K, V>` | `TreeMap<K, V>`, `std::map` |
 | `Heap<T>` | `Box<T>`, `unique_ptr<T>` |
 | `Shared<T>` | `Arc<T>`, `Rc<T>`, `shared_ptr<T>`（アトミック参照カウント；CBGR 追跡対象） |
-| `Cow<T>` | `Cow<T>`（書き込み時コピー借用、変更時所有） |
+| `Cow<T>` | `Cow<T>`（コピーオンライト借用、変更時に所有権化） |
 | `Maybe<T>` | `Option<T>` |
 | `Result<T, E>` | `Result<T, E>`, `expected<T, E>` |
 | `Deque<T>` | `VecDeque<T>`, `deque<T>` |
@@ -130,87 +229,85 @@ Ring 0    primitive           base, types, intrinsics,
 
 ## 命名規則 {#naming-conventions}
 
-- 型：`UpperCamelCase`（`List`、`MutexGuard`）。
-- プロトコル：`UpperCamelCase`、動詞的な表現（`Clone`、`Display`、`Iterator`）。
-- 関数：`snake_case`。
-- 定数：`UPPER_SNAKE_CASE`。
-- モジュール：`lower_snake_case`。
+- **型：** `UpperCamelCase`（`List`、`MutexGuard`、`PanicReport`）。
+- **プロトコル：** `UpperCamelCase`、動詞またはケイパビリティを表す形（`Clone`、`Display`、`Iterator`、`Read`）。
+- **関数とメソッド：** `snake_case`。
+- **定数：** `UPPER_SNAKE_CASE`。
+- **モジュール：** `lower_snake_case`。
 
 ## ランタイムと外部依存関係 {#zero-ffi}
 
-標準ライブラリのソースは Verum で書かれていますが、その組み込み関数（intrinsic）にはインタープリタまたはネイティブ実装が必要です。生成された AOT プログラムは、Linux/FreeBSD では直接システムコール、macOS では libSystem、Windows では kernel32/ntdll を使用しなければなりません。出力されるランタイムパスの一部では、まだこの libc 非依存境界に違反している箇所が残っています。ホスト CLI とインタープリタは libc や他の基本システムライブラリを使用できますが、別途インストールされたサードパーティ依存関係なしにクリーンなサポート対象 OS 上で動作しなければなりません。Verum で API を記述したというだけでは、どちらの成果物の依存関係も保証されません。
+標準ライブラリは Verum で記述されており、その VBC（Verum バイトコード）組み込み関数はインタープリタハンドラ（Tier 0）またはネイティブターゲットコード（Tier 1）へローワリングされます。生成された AOT プログラムは、文書化された macOS `libSystem` ABI 以外の libc 依存を持たずに OS 直接インターフェースをターゲットとします。すなわち、Linux および FreeBSD では直接システムコール、macOS では `libSystem.B.dylib`、Windows では `kernel32.dll` + `ntdll.dll` です。生成される一部のランタイムパスには、その境界に対する既知の違反がまだ残っています。ホスト CLI およびインタープリタはベースライン OS ライブラリをリンクする場合がありますが、追加のサードパーティインストールなしでクリーンなサポート対象 OS 上で自己完結して動作します。
 
-詳細は [AOT libc 非依存の現状とホスト互換性要件](/ja/docs/architecture/no-libc-architecture) および [クロスコンパイル要件](/ja/docs/tooling/build-system#cross-compilation) を参照してください。コンパイラのビルドツール、ホストデプロイ依存関係、AOT リンク入力、および明示的に要求された外部ライブラリは個別に考慮する必要があります。
+境界契約の全体像については、[AOT libc 非依存アーキテクチャ](/ja/docs/architecture/no-libc-architecture)および[クロスコンパイル要件](/ja/docs/tooling/build-system#cross-compilation)を参照してください。
 
-## `core` と `std` — アロケータ境界 {#core-vs-std-the-allocator-boundary}
+## ランタイム可用性とプラットフォーム上の注意点 {#tier-specific-availability}
 
-標準ライブラリは**アロケータの境界**で 2 つに分かれています。
+**53 個のトップレベルモジュール**すべてが埋め込みの `runtime.vbca` アーカイブへ問題なくコンパイルされます。実行時における個々のサブモジュールの可用性は、ターゲット OS/アーキテクチャのゲート、ランタイムプロファイル、および現在のランタイムバインディングのカバレッジに依存します。
 
-- **`core`**（これが*ルート* cog です）は**アロケータ非依存**です。`Heap<T>`、`Shared<T>`、動的な `List<T>`、ヒープ確保された `Text` を持ちません。すべてがスタックまたは静的記憶域に置かれます。`core` は 16 KiB のイメージ予算しかないベアメタルターゲットにもリンクできるライブラリです。
-- **`std`**（インポートでは `core.*` とも記述されます）はそれ以外のすべてです — CBGR（ケイパビリティ付き世代参照）アロケータ、`List`、`Map`、`Set`、`Text`、非同期ランタイム、IO、ネットワーク、TUI、テンソルなどが含まれます。`std` は `core` に依存し、`core` はコンパイラ組み込み関数以外の何にも依存しません。
+### ランタイムプロファイル（`@cfg(runtime = "...")`） {#runtime-profiles-cfg-runtime}
 
-| 機能 | `core` に含まれる | `std` に含まれる |
-|---------|-----------|----------|
-| プリミティブ（`Int`、`Float`、…） | ✓ | — |
-| `Maybe<T>`、`Result<T, E>`、`Ordering` | ✓ | — |
-| `Eq`、`Ord`、`Hash`、`Clone`、`Copy`、`Default`、`Debug`、`Display`、`Drop`、`Send`、`Sync`、`Sized` | ✓ | — |
-| 演算子プロトコル（`Add`、`Sub`、…、`Try`） | ✓ | — |
-| `MaybeUninit<T>`、`@intrinsic("...")` | ✓ | — |
-| panic 処理（abort ベース） | ✓ | — |
-| `Heap<T>`、`Shared<T>`、`Weak<T>` | — | ✓ |
-| `List<T>`、`Text`、`Map<K,V>`、`Set<T>` | — | ✓ |
-| 非同期ランタイム、チャネル、タイマー | — | ✓ |
-| IO、ネットワーク、TLS、DNS | — | ✓ |
-| `math`、`simd`、`tensor`、`gpu` | — | ✓ |
+標準ライブラリは 6 つのランタイムプロファイルを中心に構成されています。
 
-組み込みターゲットおよび `no_heap` ターゲットは自動的に `core` のみでコンパイルされます。`std` 専用モジュールを `mount` しようとすると、難解なリンクエラーではなく、プロファイルの不一致を明示するコンパイル時エラーが発生します。
+| プロファイル | 非同期エグゼキュータ | ヒープ | スレッド | 主なターゲット |
+| --- | --- | --- | --- | --- |
+| `full` | ワークスティーリング | システムアロケータ | OS スレッド | サーバー、CLI、デスクトップアプリ |
+| `single_thread` | 協調的 | システムアロケータ | シングルスレッド | WASM、シングルコアホスト |
+| `no_async` | なし（ブロッキング I/O） | システムアロケータ | OS スレッド | 同期バッチツール |
+| `no_heap` | 協調的 | スタック / 固定アリーナ | シングルスレッド | リアルタイム、安全性重視システム |
+| `embedded` | なし | スタック / 固定アリーナ | シングルスレッド | マイクロコントローラ、ベアメタル |
+| `no_runtime`（`"none"`） | スタブ | なし | シングルスレッド | フリースタンディング / OS ランタイムなし |
 
-## ティア別の利用可否 {#tier-specific-availability}
+:::note{title="現在のプロファイル選択動作"}
+デフォルトの `runtime.vbca` アーカイブのベイク処理では、`embedded` および `none`（`no_runtime`）モジュール（`core/sys/embedded.vr` および `core/sys/no_runtime.vr`）を除外し、残りのプロファイルをまとめてコンパイルします。`verum.toml` や CLI フラグからカスタム `@cfg(runtime = "...")` プロファイルを選択する機能は `verum build` にはまだ組み込まれていません。詳細は[ランタイムプロファイル](/ja/docs/architecture/runtime-tiers#axis-3-runtime-profiles)を参照してください。
+:::
 
-一部の標準ライブラリ機能には、それをサポートするランタイムが必要です。
+### プラットフォーム限定（`@cfg`）サブツリー {#platform-gated-cfg-subtrees}
 
-| ランタイム種別 | 非同期 | ヒープ | スレッド |
-|--------------|-------|------|---------|
-| `full` | ✓ | ✓ | ✓ |
-| `single_thread` | ✓ | ✓ | 1 |
-| `no_async` | 同期コードへコンパイル | ✓ | 任意 |
-| `embedded` | 不可 | スタックのみ | 1 |
-| `no_runtime` | スタブ | 不可 | 1 |
+| サブツリー | ゲート | 注記 |
+| --- | --- | --- |
+| `core.signal` | `@cfg(any(target_os = "linux", target_os = "macos"))` | Unix シグナルストリーム専用。 |
+| `core.sys.{linux, darwin, windows}` | `@cfg(target_os = "...")` | OS 固有のシステムコール / ABI バインディング。 |
+| `core.sys.{embedded, no_runtime}` | `@cfg(runtime = "embedded")` / `@cfg(runtime = "none")` | フリースタンディング向けスタックアロケータおよびランタイムなしスタブ。 |
+| `core.intrinsics.lowlevel.{x86_64, aarch64}` | `@cfg(target_arch = "...")` | アーキテクチャ固有の組み込み関数。`@llvm_only` 項目には Tier 1 AOT が必要です。 |
+| `core.term.raw.{termios, wincon}` | `@cfg(any(target_os = "linux", target_os = "macos"))` / `@cfg(target_os = "windows")` | プラットフォーム別の生ターミナルバックエンド。 |
 
-`verum.toml` で設定します：
+### 一部がランタイムスタブ化されたサブツリーを持つモジュール {#modules-with-partial-runtime-stubbed-subtrees}
 
-```toml
-[runtime]
-kind = "full"
-```
+以下の 4 つのモジュールは完全な型付き Verum サーフェスを公開していますが、基盤となるトランスポート、暗号アクセラレータ、または組み込みローワリングの一部が実行時にスタブ化されたままとなっています。
+
+| モジュール | 一部スタブ化されたサブツリー | 現在のステータス |
+| --- | --- | --- |
+| [`core.security`](/ja/docs/stdlib/security) | BLS12-381 アクセラレート/検証パス、SPIFFE Workload API トランスポート、HashiCorp Vault / AWS Secrets Manager / GCP Secret Manager クライアント、Halo2 / STARK ZK 証明器バックエンド、および ML-DSA / ML-KEM / SPHINCS+（`SLH-DSA`）ランタイム組み込み関数 | 純粋 Verum のデータモデル、コーデック、およびリファレンスアルゴリズムは `runtime.vbca` でコンパイルされますが、外部サービストランスポートおよびハードウェア/証明器組み込みバックエンドは一部未完のままです。 |
+| [`core.net`](/ja/docs/stdlib/net) | QUIC コネクション/ストリーム（`core.net.quic`）および HTTP/3 クライアント/サーバー（`core.net.h3`、`core.net.http3`）トランスポートドライバ | 純粋 Verum のフレーム、パケット、ヘッダ、および QPACK ワイヤコーデックは実装されていますが、エンドツーエンドの QUIC/HTTP/3 トランスポートバインディングは一部未完のままです。 |
+| [`core.mesh`](/ja/docs/stdlib/mesh) | Kubernetes API クライアント（`core.mesh.k8s`）および Envoy xDS v3 ADS クライアント（`core.mesh.xds.client`） | 型付き CRD および xDS リソースモデルはコンパイルされますが、ライブコントロールプレーンのトランスポートバインディングは一部未完のままです。 |
+| [`core.math`](/ja/docs/stdlib/math) | `core.math.cubical`（`@builtin_unglue`） | キュービカル型理論サーフェスはコンパイルされますが、`@builtin_unglue` 抽出のランタイムローワリングは一部未完のままです。 |
+
+特定のバックエンドパスに依存する前に、[ステータス規約](/ja/docs/stdlib/status-convention)および各モジュールのステータスパネルを確認してください。
 
 ## 標準ライブラリの閲覧 {#browsing-the-stdlib}
 
 ```bash
-$ verum doc --open core                # ドキュメントを生成して開く
-$ verum doc --format json              # 機械可読な出力
-$ verum doc --search "Iterator"        # 未実装 — 下の注記を参照
-$ verum api --signature "fn map"       # 未実装 — 下の注記を参照
+verum doc --open core              # HTML ドキュメントを生成して開く
+verum doc --format json            # 機械可読な出力
 ```
 
-:::warning{title="`verum api` は存在しません"}
-確認済み：`verum api --help` は `error: unrecognized subcommand` を返し、`verum doc --search` は `error: unexpected argument '--search' found` を返します。いかなる種類の検索機能も存在しません。`verum doc` はドキュメントを生成するもので（`--open`、`--format`、`--no-deps`、`--document-private-items`）、出荷されている中でこれに最も近い機能です。
+:::warning{title="サポートされている verum doc フラグ"}
+`verum doc` はドキュメントコメントからドキュメントを生成し、`--open`、`--format`、`--no-deps`、および `--document-private-items` をサポートしています。`verum api` サブコマンドや `verum doc` の `--search` フラグは存在しません。標準ライブラリのソースコードは `core/` にあります。
 :::
-
-ソースコードは `core/` にあります。
 
 ## 標準ライブラリステータスバッジシステム {#stdlib-status-badge-system}
 
-モジュールのステータスパネルは、その適合性カバレッジを要約したものです。ステータスは、API やバックエンドの詳細および既知の制限事項とあわせて読んでください。インタープリタでの結果はネイティブとの同等性を証明するものではなく、コンストラクタの成功はクリーンアップやライフサイクルの正当性を証明するものではありません。
+モジュールのステータスパネルはその適合性カバレッジを要約したものです。API とバックエンドの詳細、および既知の制限事項と併せてステータスをお読みください。インタープリタでの実行結果はネイティブでの同等性を確立するものではなく、コンストラクタの成功はクリーンアップやライフサイクルの正当性を確立するものではありません。
 
 ### ステータスキーワード {#status-keywords}
 
-[ステータス規約](/ja/docs/stdlib/status-convention#status-keywords) が各ラベルを定義しています。`unaudited` はそのサーフェスに対して適合性評価が公開されていないことを意味し、適合性インベントリではこれを `undocumented` と呼びます。`unverified` は合格または不合格の結果のいずれも主張されていないことを意味します。
+[ステータス規約](/ja/docs/stdlib/status-convention#status-keywords)が各ラベルを定義しています。`unaudited` はそのサーフェスに対して適合性評価が公開されていないことを意味し、適合性インベントリではこれを `undocumented` と呼びます。`unverified` は合格または不合格の結果が主張されていないことを意味します。
 
 ### カバレッジの詳細 {#coverage-details}
 
-パネルには、カバーされている API を記述し、領域ごとの具体的な制限事項を列挙する場合があります。モジュール本文およびリンクされた適合性監査が、再現範囲と実行スコープを示します。モジュールの表では、ライフサイクル宣言、バックエンドカバレッジ、およびテストスイートの有無を区別します。これらは別個の事実です。
+パネルにはカバーされている API の説明や、領域別の具体的な制限事項が記載される場合があります。モジュール本文およびリンクされた適合性監査が再現手順と実行スコープを提供します。モジュール表はライフサイクル宣言、バックエンドカバレッジ、およびテストスイートの有無を区別しており、これらはそれぞれ独立した事実です。
 
 ### ステータスの更新 {#updating-status}
 
-カバレッジを変更するには、そのモジュールの適合性監査における証拠が必要であり、その後にインベントリと本リファレンスを更新します。ラベルだけで新しい振る舞いが確立されるわけではありません。[更新手順](/ja/docs/stdlib/status-convention#update-procedure) を参照してください。
+カバレッジを変更するには、そのモジュールの適合性監査における証拠が必要であり、その後にインベントリとこのリファレンスを更新します。ラベル単体で新しい動作が確立されるわけではありません。[更新手順](/ja/docs/stdlib/status-convention#update-procedure)を参照してください。

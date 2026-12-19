@@ -1,56 +1,89 @@
 ---
 sidebar_position: 10
 title: Speichermodell
-description: "Verum-Dokumentation: Speichermodell."
+description: Verums Speichermodell — Kopie-nach-Wert als Standard, optionale affine und lineare Eigentümerschaft, dreistufige CBGR-Referenzen, Value-Copy-Semantik und Allokator-Architektur.
 locale: "de"
 canonicalId: "language/memory-model"
-canonicalSha256: "c79ca7129b4f8088"
+canonicalSha256: "c548c9c0c8b4aebd"
 slug: "/de/docs/language/memory-model"
 ---
 
 # Speichermodell {#memory-model}
 
-Verums Speichermodell ist um eine einzige Frage herum entworfen: **Wie erreicht
-man garantierte Speichersicherheit ohne Lebensdauer-Akrobatik?**
+Verums Speichermodell beruht auf einer Leitfrage: **Wie erhält man garantierte
+Speichersicherheit ohne Lebenszeit-Akrobatik ab dem ersten Tag?**
 
-Die Antwort besteht aus drei Teilen:
+## Das mentale Modell für den ersten Tag {#the-day-1-mental-model}
 
-1. Einem **dreistufigen Referenzmodell**, mit dem Sie den Kompromiss zwischen
-   Sicherheit und Leistung pro Referenz wählen können.
-2. **CBGR** — Capability-basierten Generationenreferenzen — einer schnellen
-   Laufzeitprüfung, die Use-after-free verhindert. Gemessen mit
-   **1,2–1,7 ns** im Benchmark `production_targets`, deutlich unter dem
-   Entwurfsziel von ≤ 15 ns.
-3. **Escape-Analyse**, die CBGR-Referenzen automatisch zu kostenfreien
-   geprüften Referenzen heraufstuft, sobald sie beweisen kann, dass die Prüfung
-   unnötig ist.
+Drei Regeln decken nahezu jedes Verum-Programm ab, das Sie schreiben:
+
+1. **Gewöhnliche Werte werden nach Wert kopiert.** Zahlen, Records (`Point`),
+   `List<T>` und `Text` sind uneingeschränkt — eine Zuweisung `let b = a` oder die
+   Übergabe von `a` an eine Funktion erhält `a` mit eigenständigem, selbst verwaltetem
+   Speicher. Sie müssen für alltäglichen Code gegen keinen Borrow-Checker kämpfen.
+2. **Heap- und Einmal-Eigentümerschaft sind explizit und opt-in.** Nutzen Sie `Heap<T>`
+   für eindeutige Heap-Allokation, `Shared<T>` für atomar referenzgezählte geteilte
+   Eigentümerschaft und `type affine` / `type linear`, wenn eine Ressource
+   (Dateideskriptor, Socket, Transaktion) nicht dupliziert oder stillschweigend
+   verworfen werden darf.
+3. **Referenzen gibt es in drei Stufen.** Greifen Sie standardmäßig zu `&T` (Stufe 0,
+   CBGR-generationsgeprüft, `< 15 ns` Zielbudget, keine Lebenszeit-Annotationen
+   erforderlich). Die Escape-Analyse befördert nicht entweichende Referenzen
+   automatisch zu `&checked T` (Stufe 1, `0 ns`). Reservieren Sie `&unsafe T`
+   (Stufe 2, `0 ns`) für manuelle Sicherheitsbeweise innerhalb von `unsafe`-Code.
+
+```verum
+type Point is { x: Float, y: Float };          // uneingeschränkt: Kopie nach Wert
+type affine FileHandle is { fd: Int };         // opt-in: nur verschiebbare Ressource
+
+fn distance_sq(p: &Point) -> Float {           // Stufe-0-Borrow (&T) — bei Nicht-Entweichen befördert
+    p.x * p.x + p.y * p.y
+}
+
+fn main() {
+    let mut a = Point { x: 3.0, y: 4.0 };
+    let b = a;                                 // Wertekopie: a und b sind unabhängig
+    a.x = 0.0;
+    assert_eq(b.x, 3.0);                       // b bleibt unberührt
+
+    let d = distance_sq(&b);                   // Ausleihen ohne Kopieren
+    assert_eq(d, 25.0);
+
+    let boxed: Heap<Point> = Heap.new(b);      // eindeutiger Heap-Eigentümer
+    let shared: Shared<Point> = Shared.new(a); // atomar referenzgezählter Eigentümer
+    let shared2 = shared.clone();              // teilt dieselbe Allokation
+    assert_eq(boxed.y, 4.0);
+    assert_eq(shared2.y, 4.0);
+}
+```
+
+Die tieferliegenden VBC/LLVM-Regeln hinter diesen drei Säulen finden Sie unter
+**[CBGR-Interna](/de/docs/architecture/cbgr-internals)** und im
+**[Value-Copy-Vertrag](/de/docs/architecture/intrinsic-and-abi-contracts#value-copy-contract)**.
 
 ## Eigentümerschaft und Werte {#ownership-and-values}
 
-Das Kopieren eines Werts, das Ausleihen und die Übertragung einer Ressource
-haben unterschiedliche Verträge. `Heap<T>` deklariert die alleinige
-Eigentümerschaft an einer Allokation; `Shared<T>` stellt mehrere
-eigentumsführende Handles auf dieselbe Allokation bereit. Eine Referenz leiht
-den Zugriff lediglich aus und wird beim Kopieren nicht zum Eigentümer.
+Das Kopieren eines Werts, das Ausleihen und die Übertragung einer Ressource folgen
+unterschiedlichen Verträgen. `Heap<T>` deklariert eindeutige Eigentümerschaft an einer
+Allokation; `Shared<T>` stellt mehrere besitzende Handles auf dieselbe Allokation
+bereit. Eine Referenz leiht Zugriff aus und wird beim Kopieren nicht zum Eigentümer.
 
 ### Kopiertiefe {#copy-depth}
 
-Der [Vertrag zum Kopieren von Werten](https://github.com/verum-lang/verum/blob/main/docs/architecture/value-copy-contract.md)
-folgt der deklarierten Eigentümerschaft. Eine unterstützte typisierte Kopie
-dupliziert eigene Komponenten und bewahrt zugleich explizites Ausleihen und
-Teilen.
+Der **[Value-Copy-Vertrag](/de/docs/architecture/intrinsic-and-abi-contracts#value-copy-contract)**
+folgt der deklarierten Eigentümerschaft. Eine unterstützte typisierte Kopie dupliziert
+besessene Komponenten und wahrt dabei explizite Ausleihen und Teilungsgrenzen:
 
 | Zu kopierender Wert | Vertrag zur Kopiertiefe |
-|---|---|
+|--------------------|-------------------------|
 | Skalar oder unveränderlicher Text | Wert beibehalten. |
-| Record, Variante oder Tupel | Eigenständiger Speicher, wobei eigene Felder gemäß ihrer Deklaration kopiert werden. |
+| Record, Variante oder Tupel | Eigenständiger Speicher, wobei besessene Felder gemäß ihren Deklarationen kopiert werden. |
 | Festes Array | Eigenständige Elemente, jeweils gemäß ihrem deklarierten Typ kopiert. |
-| Unterstützter Collection-Speicher | Eigenständiger Backing-Speicher mit Kopien initialisierter eigener Elemente. |
-| Referenz | Eine weitere Referenz auf denselben Referenten; das Kopieren verlängert nicht die Lebensdauer des Referenten. |
-| `Shared<T>` | Ein weiteres eigentumsführendes Handle auf dieselbe Allokation mit Erhöhung des starken Referenzzählers. |
+| Unterstützter Sammlungsspeicher (`List<T>`, `Map<K, V>`, `Deque<T>`) | Eigenständiger zugrunde liegender Speicher mit Kopien initialisierter besessener Elemente. |
+| Referenz (`&T`, `&mut T`, …) | Eine weitere Referenz auf denselben Referenten; das Kopieren verlängert nicht die Lebensdauer des Referenten. |
+| `Shared<T>` | Ein weiteres besitzendes Handle auf dieselbe Allokation mit Erhöhung des starken Referenzzählers. |
 
-Ein kopierter Record besitzt beispielsweise seinen verschachtelten Record
-eigenständig:
+Ein kopierter Record besitzt beispielsweise seinen verschachtelten Record unabhängig:
 
 ```verum
 type Leaf is { value: Int };
@@ -64,124 +97,133 @@ fn main() -> Int {
 }
 ```
 
-Ein eigenes Feld, das als `P.Output` deklariert ist, übernimmt seine Kopier-
-und Bereinigungsregeln aus der für `P` gewählten Implementierung. Wenn `Output`
-ein Record ist, erhalten seine Felder beim Kopieren des umschließenden Werts
-eigenständigen Speicher. Ist `Output` affin, erfordert auch der umschließende
-Wert eine Übertragung (Transfer). Fehlende oder mehrdeutige Informationen zu
-assoziierten Typen verhindern, dass die Laufzeit eine Kopie autorisiert.
+Ein als `P.Output` deklariertes besessenes Feld übernimmt seine Kopier- und
+Aufräumregeln aus der für `P` ausgewählten Implementierung. Ist `Output` ein Record,
+erhalten seine Felder beim Kopieren des umschließenden Werts eigenständigen Speicher.
+Ist `Output` affin, erfordert auch der umschließende Wert eine Übertragung. Fehlende
+oder mehrdeutige Informationen zu assoziierten Typen verhindern, dass die Laufzeit
+eine Kopie autorisiert.
 
-Ein Referenzfeld oder ein geteiltes Handle behält seine explizite
-Teilungsgrenze bei. Das Kopieren eines beliebigen Objektgraphen erzeugt daher
-keinen tief isolierten Snapshot. Die Laufzeit weist Zyklen durch eigenen
-Speicher zurück und erzwingt Arbeits- und Allokationsgrenzen. Sie traversiert
-keine beliebigen Rohzeiger und akzeptiert fehlende Eigentümerschaftsdeklarationen
-nicht stillschweigend.
+Ein Referenzfeld oder geteiltes Handle behält seine explizite Teilungsgrenze bei.
+Das Kopieren eines beliebigen Objektgraphen ist daher kein tief isolierter Snapshot.
+Die Laufzeit weist Zyklen durch besessenen Speicher zurück und erzwingt Arbeits- sowie
+Allokationslimits. Sie traversiert keine beliebigen rohen Zeiger und akzeptiert
+keine stillschweigend fehlenden Eigentumsdeklarationen.
 
-Die Ressourcenverwendung folgt der [affinen oder linearen Disziplin](/de/docs/language/linearity)
-des jeweiligen Typs. Diese Regeln autorisieren weder das Duplizieren einer
-exklusiven Ressource noch das Erzeugen einer zweiten Destruktionspflicht.
-Unterstützte Quellgrenzen und verbleibende Einschränkungen sind
-[unten](#move-vs-copy) beschrieben.
+Einmal-Ressourcen folgen der
+**[affinen oder linearen Disziplin](/de/docs/language/linearity)** des Typs. Diese
+Regeln autorisieren weder das Duplizieren einer exklusiven Ressource noch das Erzeugen
+einer zweiten Zerstörungspflicht. Unterstützte Quellgrenzen und aktuelle Einschränkungen
+sind [unten](#move-vs-copy) beschrieben.
 
 ## Referenzen: die drei Stufen {#references-the-three-tiers}
 
-### `&T` — verwaltet (Standard) {#t-managed-default}
+### `&T` — verwaltet (Stufe 0, Standard) {#t-managed-tier-0-default}
 
 ```verum
 fn process(x: &User) { ... }
 ```
 
-- **Was es ist**: eine CBGR-geprüfte Referenz.
-- **Größe**: 16 Byte (`ThinRef`) für Typen bekannter Größe, 32 Byte (`FatRef`) für Typen unbekannter Größe.
-- **Laufzeitkosten**: eine Generationsprüfung pro Dereferenzierung — **1,2–1,7 ns**
-  in `cargo bench -p verum_cbgr --bench production_targets`, gegenüber einem
-  Entwurfsziel von ≤ 15 ns.
+- **Was es ist**: eine durch CBGR (Capability-basierte Generationenreferenzen)
+  geprüfte Referenz.
+- **Größe**: 16 Byte (`ThinRef<T>`) für Typen bekannter Größe; 32 Byte (`FatRef<T>`)
+  für Typen ohne feste Größe (Slices, `dyn`) und innere Borrows.
+- **Zielkosten**: eine Generationen-/Epochen-Validierung pro Dereferenzierung mit
+  einem Zielbudget von `< 15 ns` (auf `0 ns` eliminiert, wann immer die Escape-Analyse
+  sie zu Stufe 1 befördert).
 - **Sicherheit**: Use-after-free und Double-free werden zur Laufzeit erkannt.
 
-Dies ist der Standard. Verwenden Sie ihn, sofern Sie keinen Grund dagegen haben.
+Dies ist der Standard. Greifen Sie zuerst zu `&T` und lassen Sie den Compiler nicht
+entweichende Referenzen automatisch befördern.
 
-### `&checked T` — vom Compiler verifiziert, null Kosten {#checked-t-compiler-verified-zero-cost}
+### `&checked T` — vom Compiler verifiziert, null Kosten (Stufe 1) {#checked-t-compiler-verified-zero-cost-tier-1}
 
 ```verum
 fn process(x: &checked User) { ... }
 ```
 
-- **Was es ist**: der Compiler hat bewiesen, dass diese Referenz nicht baumeln (dangling) kann.
-- **Größe**: 8 Byte (Rohzeiger).
-- **Laufzeitkosten**: null.
-- **Wie Sie sie erhalten**: Die Escape-Analyse stuft `&T` automatisch zu
-  `&checked T` hoch, wo sie Sicherheit beweisen kann. Sie können `&checked`
-  auch explizit anfordern; in diesem Fall _muss_ der Compiler den Beweis
-  führen oder den Code ablehnen.
+- **Was es ist**: eine Referenz, bei der der Compiler statisch bewiesen hat, dass
+  sie nicht baumeln (dangling) kann.
+- **Größe**: 8 Byte (Zeigerbreite).
+- **Laufzeitkosten**: `0 ns`.
+- **Wie Sie eine erhalten**: Die Escape-Analyse befördert `&T` automatisch zu
+  `&checked T`, wo immer sie Sicherheit beweisen kann. Sie können `&checked T` auch
+  explizit schreiben, wenn der Compiler diesen Beweis erzwingen oder den Code
+  andernfalls ablehnen soll.
 
-### `&unsafe T` — ungeprüft, null Kosten {#unsafe-t-unchecked-zero-cost}
+### `&unsafe T` — ungeprüft, null Kosten (Stufe 2) {#unsafe-t-unchecked-zero-cost-tier-2}
 
 ```verum
 fn process(x: &unsafe User) { ... }
 ```
 
-- **Was es ist**: eine Referenz, deren Sicherheit Sie selbst zusichern.
+- **Was es ist**: eine ungeprüfte Referenz, die durch einen manuellen
+  Sicherheitsbeweis abgesichert ist.
 - **Größe**: 8 Byte.
-- **Laufzeitkosten**: null.
-- **Sicherheit**: keine — Sie behaupten, dass die Referenz lebendig ist.
+- **Laufzeitkosten**: `0 ns`.
+- **Sicherheit**: vom Programmierer garantiert — das Dereferenzieren erfordert einen
+  `unsafe`-Block.
 
-Wird für FFI, manuelle Speicherverwaltung und leistungskritischen Code
-verwendet, bei dem der Compiler das von Ihnen Gewusste nicht beweisen kann.
-Erfordert zum Dereferenzieren einen `unsafe`-Block.
+Verwendet für FFI, Allokatoren und innere Schleifen, in denen die Invariante aus
+Gründen gilt, die außerhalb der Escape-Analyse liegen.
 
-### Auswahl {#choosing}
+### Wahl einer Stufe {#choosing-a-tier}
 
+```text
+standardsicher:       &T verwenden
+geschwindigkeitskritisch: &T verwenden, Escape-Analyse auf &checked T befördern lassen (oder &checked T festschreiben)
+FFI / manuelle Beweise:   &unsafe T innerhalb von unsafe verwenden, mit einem // SAFETY:-Kommentar
 ```
-standardmäßig sicher:    &T verwenden
-leistungskritisch:       &T verwenden, Escape-Analyse zu &checked hochstufen lassen
-FFI / Rohzeiger:         &unsafe T verwenden, mit einem Kommentar begründen
-```
+
+Siehe **[Referenzen](/de/docs/language/references)** und
+**[CBGR-Interna](/de/docs/architecture/cbgr-internals)** für vollständige
+Stufen-Konvertierungsregeln, VBC-Opcodes und Details zur Escape-Analyse.
 
 ## Veränderbarkeit {#mutability}
 
-Referenzen sind standardmäßig unveränderlich. Veränderliche Varianten:
+Referenzen sind standardmäßig unveränderlich. Veränderbare Varianten:
 
 ```verum
-&mut T            // veränderliche verwaltete Referenz
-&checked mut T    // veränderliche geprüfte Referenz
-&unsafe mut T     // veränderliche ungeprüfte Referenz
+&mut T            // veränderbare verwaltete Referenz (Stufe 0)
+&checked mut T    // veränderbare geprüfte Referenz (Stufe 1)
+&unsafe mut T     // veränderbare unsichere Referenz (Stufe 2)
 ```
 
 **Aliasing-Regeln**:
-- Mehrere `&T` dürfen koexistieren — Lesezugriffe sind frei teilbar.
-- Ein `&mut T` ist exklusiv — solange es existiert, darf keine andere Referenz
-  auf denselben Wert existieren.
 
-Dies sind Aliasing-Anforderungen. Eine Generationsprüfung belegt die Lebendigkeit
-für den Zugriff, den sie validiert; sie belegt für sich genommen noch keinen
-exklusiven Zugriff und keine korrekte Ressourcenbereinigung. Siehe
-[Referenzen](/de/docs/language/references#resource-lifetime) für die aktuellen
-Lebensdauer-Einschränkungen.
+- Mehrere `&T`-Referenzen können gleichzeitig existieren — Lesezugriffe sind frei
+  teilbar.
+- Eine `&mut T`-Referenz ist exklusiv — solange sie existiert, darf keine andere
+  Referenz auf denselben Wert existieren.
 
-## Rohzeiger {#raw-pointers}
+Dies sind Aliasing-Anforderungen. Eine Generationenprüfung stellt die Lebendigkeit für
+den validierten Zugriff fest; sie begründet für sich genommen weder exklusiven Zugriff
+noch korrekte Ressourcenbereinigung. Siehe
+**[Referenzen → Ressourcenlebensdauer](/de/docs/language/references#resource-lifetime)**
+für die aktuellen Einschränkungen bei Lebensdauern.
+
+## Rohe Zeiger {#raw-pointers}
 
 ```verum
-*const T        // unveränderlicher Rohzeiger
-*mut T          // veränderlicher Rohzeiger
-*volatile T     // flüchtiger Lesezugriff (volatile read)
-*volatile mut T // flüchtiger Schreibzugriff (volatile write)
+*const T        // unveränderlicher roher Zeiger
+*mut T          // veränderlicher roher Zeiger
+*volatile T     // flüchtiges Lesen (MMIO)
+*volatile mut T // flüchtiges Schreiben (MMIO)
 ```
 
-Rohzeiger sind reine Adressen — ohne Größe, ohne Lebensdauer, ohne Generation.
-Sie interoperieren über `extern "C"` mit C. Das Dereferenzieren erfordert
-`unsafe`.
+Rohe Zeiger sind reine Adressen — ohne Größen-Metadaten, ohne Lebensdauer, ohne
+Generationenprüfung. Sie interoperieren über `extern "C"`- und `ffi`-Blöcke mit C;
+das Dereferenzieren erfordert `unsafe`.
 
-Ein von einer Hilfsfunktion zurückgegebener Elementzeiger behält seine Position
-in einem Array von Records. Bei einem dreifeldrigen Record `Reading` erreicht
+Ein von einer Hilfsfunktion zurückgegebener Elementzeiger behält seine Position in
+einem Array von Records bei. Bei einem Record `Reading` mit mehreren Feldern erreicht
 das Lesen oder Schreiben eines Felds über `*mut Reading` genau dieses Feld des
-ausgewählten Elements. Ein Zeiger vom Typ `*const Reading` erlaubt das Lesen der
-Felder.
+ausgewählten Elements, und `*const Reading` erlaubt das Lesen der Felder.
 
-Auf nativen macOS-Builds kann der generische `ptr_write`-Aufruf einen
-mehrfeldrigen Record unvollständig initialisiert zurücklassen, wenn sein Ziel
-aus `base.offset(i)` stammt. Einzelne Feldzuweisungen auf dem allokierten
-Element initialisieren den Record in beiden Ausführungsstufen.
+In nativen macOS-Builds kann ein generisches `ptr_write` einen Record mit mehreren
+Feldern teilweise uninitialisiert lassen, wenn sein Ziel aus `base.offset(i)` stammt.
+Einzelne Feldzuweisungen auf dem allokierten Element initialisieren den Record
+zuverlässig über beide Ausführungsstufen hinweg.
 
 ## Heap-Allokation {#heap-allocation}
 
@@ -189,26 +231,18 @@ Element initialisieren den Record in beiden Ausführungsstufen.
 let leaf: Tree = Tree.Leaf(42);
 let boxed: Heap<Tree> = Heap.new(leaf);
 let shared: Shared<Config> = Shared.new(load_config());
-let cloned = shared.clone();   // erhöht den Referenzzähler
+let cloned = shared.clone();   // erhöht den atomaren Referenzzähler
 ```
 
-- `Heap<T>` — eindeutige, eigene Heap-Allokation.
-- `Shared<T>` — atomar referenzgezählt, CBGR-verfolgt.
+- **`Heap<T>`** — eindeutige, besessene Heap-Allokation.
+- **`Shared<T>`** — atomar referenzgezählte, durch CBGR verfolgte geteilte Allokation.
 
-:::note{title="Status (0.1.0)"}
-
-Die Laufzeitkonstruktion von `Shared<T>` funktioniert sowohl im
-Stufe-0-Interpreter als auch in AOT, einschließlich `Shared<Int>.new(42)`,
-`Shared<Bool>.new(true)` und `Shared<Text>.new("hello")`. Der frühere
-Interpreter-Bootstrap-Absturz ging auf zwei sich überlagernde Codegen-Fehler
-zurück (TypeExpr-Layout-Eigenschaft + statischer Methodendispatch auf
-`Foo<T>.method(...)`-Empfängern) und ist behoben.
-
-:::
+Sowohl `Heap<T>` als auch `Shared<T>` funktionieren sowohl im VBC-Interpreter als auch
+bei nativer AOT-Ausführung.
 
 ## Drops und Destruktoren {#drops-and-destructors}
 
-Das `Drop`-Protokoll definiert die Bereinigung für einen eigenen Wert:
+Das `Drop`-Protokoll definiert die Bereinigung für einen besessenen Wert:
 
 ```verum
 implement Drop for File {
@@ -218,140 +252,138 @@ implement Drop for File {
 }
 ```
 
-Eine korrekte Ressourceneigentümerschaft muss bestimmen, welcher Gültigkeitsbereich
-oder welcher verbrauchende Aufruf für die Bereinigung verantwortlich ist. Das
-Kopieren eines Werts oder die Übergabe eines Arguments als Wert (*by value*)
-begründet für sich genommen noch keinen neuen Eigentümer mit eigenständigem
-Destruktor. Der Bytecode-Compiler unterstützt explizite affine Rückgaben aus
-einer nachgewiesenen direkten lokalen Variable sowie aus unterstützten frischen
-Aggregat-Konstruktoren. Eine Eigentümerschaftsübertragung in ein Funktions- oder
-Methodenargument beweist noch nicht die Eigentümerschaft an dessen Ergebnis:
-Die Rückgabe dieses Ergebnisses, auch innerhalb eines weiteren Konstruktors,
-wird abgelehnt, solange der ressourcentragende Ergebnisproduzent nicht
-nachgewiesen ist. Ein unbeschränktes Ergebnis kann weiterhin zurückgegeben
-werden, während der Aufrufer seine verbleibenden lokalen Variablen bereinigt.
-Verzögerte oder entweichende Bereinigung schränkt diese Rückgabepfade ebenfalls
-ein. Die allgemeine native Destruktion eigener Objekte unterliegt weiterhin den
-[Einschränkungen der Ressourcenlebensdauer](/de/docs/language/references#resource-lifetime).
+Die korrekte Eigentümerschaft an Ressourcen bestimmt, welcher Gültigkeitsbereich oder
+konsumierende Aufruf für die Bereinigung verantwortlich ist. Das Kopieren eines Werts
+oder die Übergabe eines Arguments als Wert begründet für sich genommen noch keinen
+neuen Eigentümer mit einem unabhängigen Destruktor. Der Bytecode-Compiler unterstützt
+explizite affine Rückgaben aus einem nachweislich direkten Lokalwert sowie aus
+unterstützten frischen Aggregat-Konstruktoren. Eine Eigentumsübertragung in ein
+Funktions- oder Methodenargument beweist nicht die Eigentümerschaft an deren Ergebnis:
+Das Zurückgeben dieses Ergebnisses, auch innerhalb eines weiteren Konstruktors, wird
+abgelehnt, solange der ressourcentragende Ergebnisproduzent nicht nachgewiesen ist.
+Ein uneingeschränktes Ergebnis kann weiterhin zurückgegeben werden, während der
+Aufrufer seine verbleibenden lokalen Variablen bereinigt. Verzögerte oder entweichende
+Bereinigung schränkt diese Rückgabepfade ebenfalls ein. Allgemeine native Zerstörung
+besessener Objekte unterliegt weiterhin den
+**[Einschränkungen der Ressourcenlebensdauer](/de/docs/language/references#resource-lifetime)**.
 
 ## Move vs. Copy {#move-vs-copy}
 
-Bei gewöhnlichen kopierbaren Werten lässt eine unterstützte Kopie aus einer
-benannten Speicherstelle (*place*) die Quelle weiterhin verfügbar: `let b = a`
-gibt `b` seinen eigenen äußeren Wert. Ein temporärer Wert kann direkt ohne
-zusätzliche Kopie verwendet werden. Diese Unterscheidung ist getrennt vom
-`Copy`-Protokoll sowie von der affinen oder linearen Ressourcenübertragung; das
-Fehlen von `Copy` bedeutet nicht, dass jede Zuweisung oder jedes Argument
-automatisch die Eigentümerschaft verschiebt.
+Bei gewöhnlichen kopierbaren Werten lässt eine unterstützte Kopie aus einer benannten
+Speicherstelle (Place) die Quelle verfügbar: `let b = a` gibt `b` einen eigenen
+äußeren Wert. Ein frisches Temporary wird direkt ohne zusätzliche Kopie übertragen.
+Diese Unterscheidung ist getrennt vom `Copy`-Protokoll sowie von `affine`- oder
+`linear`-Ressourcenübertragungen; das Fehlen von `Copy` bedeutet nicht, dass jede
+Zuweisung oder jedes Argument automatisch Eigentümerschaft verschiebt.
 
-Die Zuweisung über eine veränderliche Referenz ersetzt den Wert im Slot des
-Aufrufers. Bei `*slot = next` wird die Ersetzung sichtbar, bevor der Destruktor
-des alten Eigentümers läuft. Der neue Eigentümer wird zerstört, wenn seine
-eigene Lebensdauer endet. Dies gilt auch, wenn eine andere Funktion die Referenz
-weiterreicht. Das Überschreiben eines lebendigen linearen Werts würde seine
-ausstehende Verpflichtung verlieren, sodass der Checker diese Zuweisung —
-einschließlich über ein Feld — ablehnt.
+Die Zuweisung über eine veränderbare Referenz ersetzt den Wert im Slot des Aufrufers.
+In `*slot = next` wird der Ersatz sichtbar, bevor der Destruktor des alten Eigentümers
+läuft, und der neue Eigentümer wird zerstört, wenn seine eigene Lebensdauer endet.
+Dies gilt auch, wenn eine andere Funktion die Referenz weiterleitet. Das Überschreiben
+eines aktiven `linear`-Werts würde seine offene Verpflichtung verlieren, sodass der
+Checker diese Zuweisung zurückweist — auch über ein Feld.
 
 Ein explizites `.clone()` folgt dem Clone-Vertrag des gewählten Typs. Bei einem
-gewöhnlichen Record ohne deklarierte Clone-Methode prüft der Checker die
-Feldtypen, bevor er der VM erlaubt, den äußeren Record zu kopieren. Eine
-exklusive Referenz, eine affine Ressource oder ein verschachtelter Record mit
-beschreibbarem Speicher verhindert dieses implizite Klonen. Um einem
-verschachtelten Wert einen eigenständigen Eigentümer zu geben, definieren Sie
-eine Clone-Methode, die den äußeren Wert konstruiert und seine eigenen Felder
-kopiert. Eine deklarierte Methode mit veränderlichem Empfänger erfordert
-exklusiven Zugriff. Das feldweise Klonen bewahrt weiterhin jedes durch diese
-Felder festgelegte Teilen: Ein `Shared<T>`-Klon behält dieselbe Zelle bei, und
-eine kopierte Referenz behält denselben Referenten bei. Siehe
-[Derives](/de/docs/language/meta/derives#clone) für den gesonderten
-Generatorstatus und die Semantik.
+gewöhnlichen Record ohne deklarierte `clone`-Methode prüft der Checker dessen
+Feldtypen, bevor er der VM das Kopieren des äußeren Records erlaubt. Eine exklusive
+Referenz, eine affine Ressource oder ein verschachtelter Record mit beschreibbarem
+Speicher verhindert dieses implizite Klonen. Um einem verschachtelten Wert einen
+eigenständigen Eigentümer zu geben, definieren Sie eine `clone`-Methode, die den
+äußeren Wert konstruiert und seine besessenen Felder kopiert. Eine deklarierte Methode
+mit veränderbarem Receiver erfordert exklusiven Zugriff. Feldweises Klonen bewahrt
+weiterhin explizite Teilungsgrenzen: Das Klonen von `Shared<T>` behält dieselbe Zelle,
+und das Kopieren einer Referenz behält denselben Referenten. Siehe
+**[Derives → Clone](/de/docs/language/meta/derives#clone)** für die separaten Regeln
+des Derive-Generators.
 
-Synchrone Quellaufrufe mit vollständigen Parameterdeklarationen begründen an
-der Argumentgrenze einen Eigentümer. Kopierbare Speicherstellen behalten den
-Eigentümer ihres Aufrufers über eine deklarierte Wertekopie bei; affine Werte
-übertragen die Eigentümerschaft, und frische temporäre Werte werden direkt
-übergeben. Sowohl unveränderliche als auch veränderliche Wertparameter werden
-bei der Rückkehr bereinigt. Ein zurückgegebener Parameter behält seine
-Verpflichtung, während ein zurückgegebenes Feld oder Element kopiert wird,
-bevor sein umschließender Parameter bereinigt wird. Referenzen und Rohadressen
+Synchrone Quellaufrufe mit vollständigen Parameterdeklarationen etablieren an der
+Argumentgrenze einen Eigentümer. Kopierbare Stellen behalten durch eine deklarierte
+Wertekopie den Eigentümer des Aufrufers bei; affine Werte übertragen Eigentümerschaft,
+und frische Temporaries werden direkt übergeben. Sowohl unveränderliche als auch
+veränderbare Wertparameter werden bei Rückkehr bereinigt. Ein zurückgegebener Parameter
+behält seine Verpflichtung, während ein zurückgegebenes Feld oder Element kopiert wird,
+bevor sein umschließender Parameter bereinigt wird. Referenzen und rohe Adressen
 übertragen keine Eigentümerschaft an ihrem Referenten.
 
-Der Interpreter kopiert Funktionen und leere Closures, einschließlich solcher,
-die in Records und Varianten gespeichert sind, erst nach Prüfung des
-tatsächlichen Produzenten, der semantischen Signatur und des Nachweises einer
-lebendigen Umgebung (*live environment receipt*). Ein Funktionstyp allein
-reicht nicht aus. Native lokale Kopien und Aufrufe erfordern ebenfalls den
-exakten Produzenten einer leeren Umgebung; Registerüberschreibungen,
-Kontrollflusszusammenführungen und dazwischenliegende Operationen, die diese
-Information ungültig machen, können sie nicht wiederverwenden. Closure-Rümpfe
-deklarieren ihre Umgebung und Benutzerparameter explizit, unabhängig von ihren
-generierten Namen.
+Der Interpreter kopiert Funktionen und leere Closures — einschließlich solcher in
+Records und Varianten — erst nach Prüfung des tatsächlichen Produzenten, der
+semantischen Signatur und des Live-Umgebungsnachweises; ein Funktionstyp allein reicht
+nicht aus. Native lokale Kopien und Aufrufe erfordern ebenfalls den exakten
+Produzenten mit leerer Umgebung; Register-Überschreibungen, Kontrollfluss-Joins und
+dazwischenliegende Operationen, die diese Information ungültig machen, können sie nicht
+wiederverwenden. Closure-Rümpfe deklarieren ihre Umgebung und Benutzerparameter
+explizit, unabhängig von ihren generierten Namen.
 
-**Implementierungsgrenzen:** Einige zur Laufzeit abgefangene
-Collection-Argumente und wiederholte Initialisierungspfade verwenden noch ältere
-Kopierproduzenten. Das Kopieren eines aufrufbaren Werts innerhalb eines nativen
-Aggregats wird weiterhin nicht unterstützt, da seine Payload den erforderlichen
-Produzentennachweis noch nicht bewahrt. Erfasste aufrufbare Umgebungen ohne
-bewiesenen Eigentümerschaftslebenszyklus werden beim Kopieren und bei der
-Bereinigung eigener Parameter abgelehnt. Die native Bereinigung aufrufbarer
-Werte erfordert weiterhin einen Eigentümerschaftsnachweis der Umgebung.
-Inkompatible Archiv-Aufrufkonventionen werden abgelehnt, bevor der gewählte
-Rumpf ausgeführt wird; eine Deklaration allein zertifiziert keine Bereinigung.
-Diese Grenzen qualifizieren nicht alle Collection-APIs, Closure-Lebenszyklen
-oder native Destruktionen.
+**Implementierungsgrenzen:** Einige zur Laufzeit abgefangene Sammlungsargumente und
+Wiederholungs-Initialisierungspfade verwenden noch ältere Kopierproduzenten. Das
+Kopieren eines Callables innerhalb eines nativen Aggregats wird weiterhin nicht
+unterstützt, da seine Nutzlast noch nicht den erforderlichen Produzentennachweis
+mitführt. Eingefangene Callable-Umgebungen ohne nachgewiesenen
+Eigentümer-Lebenszyklus werden beim Kopieren und bei der Bereinigung besessener
+Parameter abgelehnt. Native Bereinigung von Callables erfordert weiterhin einen
+Umgebungs-Eigentumsnachweis. Inkompatible Archiv-Aufrufkonventionen werden abgelehnt,
+bevor der gewählte Rumpf ausgeführt wird; eine Deklaration allein zertifiziert keine
+Bereinigung. Diese Grenzen qualifizieren nicht sämtliche Sammlungs-APIs,
+Closure-Lebenszyklen oder native Zerstörungen.
 
-Die Parameterbereinigung beweist außerdem keine Referenzlebensdauern. Der
-Checker kann eine Referenz auf einen By-Value-Parameter akzeptieren, der in
-Zustand im Besitz des Aufrufers gespeichert ist; dies verlängert die Lebensdauer
-des Parameters nicht. Eine API, die Snapshot-Isolation verspricht, muss
-angeben, wie Referenzen, geteilte Handles und veränderliche verschachtelte
-Komponenten behandelt werden; weder ein generisches `.clone()` noch eine
-erfolgreiche äußere Kopie begründen dieses Versprechen.
+Die Parameterbereinigung beweist zudem keine Referenzlebensdauern. Der Checker kann
+eine Referenz auf einen Wertparameter akzeptieren, die in vom Aufrufer besessenem
+Zustand gespeichert wird; dies verlängert die Lebensdauer des Parameters nicht. Eine
+API, die Snapshot-Isolation zusichert, muss festlegen, wie Referenzen, geteilte
+Handles und veränderbare verschachtelte Komponenten behandelt werden; weder ein
+generisches `.clone()` noch eine erfolgreiche äußere Kopie begründet eine solche
+Zusicherung.
+
+Die vollständige Absenkungsspezifikation über VBC und LLVM finden Sie im
+**[Value-Copy-Vertrag](/de/docs/architecture/intrinsic-and-abi-contracts#value-copy-contract)**
+und im
+**[Returned-Reference-Vertrag](/de/docs/architecture/intrinsic-and-abi-contracts#returned-reference-contract)**.
 
 ## Zusammenfassung {#summary}
 
-| Konzept | Syntax | Kosten |
-|---------|--------|--------|
-| Verwaltete Referenz | `&T` | 1,2–1,7 ns CBGR-Prüfung (Ziel ≤ 15 ns) |
-| Geprüfte Referenz | `&checked T` | 0 ns |
-| Ungeprüfte Referenz | `&unsafe T` | 0 ns |
-| Veränderliche Varianten | `&mut T`, `&checked mut T`, ... | wie oben |
-| Rohzeiger | `*const T`, `*mut T` | 0 ns, erfordert `unsafe` |
-| Heap | `Heap<T>` | 1 Allokation, CBGR-Header |
-| Shared | `Shared<T>` | 1 Allokation, atomarer Referenzzähler |
+| Konzept | Syntax | Eigentümerschaft / Laufzeitkosten |
+|---------|--------|-----------------------------------|
+| Gewöhnlicher Wert | `let b = a;` | Kopie nach Wert (eigenständiger besessener Speicher) |
+| Affiner / linearer Typ | `type affine T`, `type linear T` | Compile-Time nur verschiebbar / muss konsumiert werden (`0 ns`) |
+| Verwaltete Referenz (Stufe 0) | `&T`, `&mut T` | `< 15 ns` CBGR-Prüfungsziel (`0 ns` bei Beförderung) |
+| Geprüfte Referenz (Stufe 1) | `&checked T`, `&checked mut T` | `0 ns` (vom Compiler als sicher bewiesen) |
+| Unsichere Referenz (Stufe 2) | `&unsafe T`, `&unsafe mut T` | `0 ns` (manueller Beweis in `unsafe`) |
+| Roher Zeiger | `*const T`, `*mut T` | `0 ns`, erfordert `unsafe` |
+| Eindeutige Heap-Allokation | `Heap<T>` | 1 Heap-Allokation + CBGR-Header |
+| Geteiltes Heap-Handle | `Shared<T>` | 1 Heap-Allokation + atomarer Referenzzähler |
 
-## Allokationsinterna {#allocation-internals}
+## Allokations-Interna {#allocation-internals}
 
-Das native Allokationsdesign verwendet einen **von mimalloc inspirierten
-Allokator** mit drei hierarchischen Ebenen für `Heap<T>`, `Shared<T>` und
-Collection-Backing-Speicher. Generierte AOT-Allokation muss dem
-[Zero-libc-Vertrag](/de/docs/architecture/no-libc-architecture) folgen, der
-weiterhin die Prüfung der vollständigen nativen ausführbaren Datei erfordert.
-Der Host-Interpreter darf Host-Bibliotheken verwenden und dabei dieselbe
-Wert- und Lebensdauersemantik wahren. Die folgende Struktur beschreibt das
-Allokationsmodell und kein stabiles Repräsentations-ABI.
+Das native Allokationsdesign nutzt einen **von mimalloc inspirierten Allokator** mit
+drei hierarchischen Ebenen für `Heap<T>`, `Shared<T>` und Sammlungsspeicher.
+Generierte AOT-Allokation folgt der
+**[Architektur ohne libc](/de/docs/architecture/no-libc-architecture)** (direkte
+OS-Syscalls unter Linux/FreeBSD, `libSystem` unter macOS, `kernel32`/`ntdll` unter
+Windows). Der Host-Interpreter darf Host-Bibliotheken verwenden und bewahrt dabei
+dieselbe Wert- und Lebensdauersemantik. Die folgende Struktur beschreibt das
+Allokationsmodell und keine stabile Repräsentations-ABI.
 
 ### Dreistufige Hierarchie {#three-tier-hierarchy}
 
-```
+```text
 Heap (thread-lokal)  →  Segment (32 MiB)  →  Page (64 KiB / 512 KiB)
 ```
 
-- **Heap** — pro Thread, in einem TLS-Kontext-Slot gespeichert. Besitzt 73
-  Page-Warteschlangen sowie ein Direktzugriffs-Array für Allokationen ≤ 1 KiB.
-  Kein Lock auf dem Fast Path.
-- **Segment** — ein 32-MiB-Chunk, unterlegt durch ein einzelnes `mmap` (Linux) /
-  `mach_vm_allocate` (macOS) / `VirtualAlloc` (Windows). Verfolgt, welche
-  seiner 512 × 64-KiB-Slices committed und welche zum Zurückgeben (Purging)
+- **Heap** — pro Thread, gespeichert in einem TLS-Kontext-Slot. Besitzt 73
+  Page-Warteschlangen sowie ein Direktzugriffs-Array für Allokationen ≤ 1 KiB. Kein
+  Lock auf dem Fast Path.
+- **Segment** — ein 32-MiB-Chunk, hinterlegt durch ein einzelnes `mmap` (Linux) /
+  `mach_vm_allocate` (macOS) / `VirtualAlloc` (Windows). Verfolgt, welche seiner
+  512 × 64-KiB-Slices festgeschrieben (committed) sind und welche zur Bereinigung
   vorgesehen sind.
-- **Page** — eine einzelne Größenklasse pro Page. Drei Freilisten:
-  thread-lokal (`free`), verzögert lokal (`local_free`) und
-  thread-übergreifend (`xthread_free`, atomar).
+- **Page** — eine einzelne Größenklasse pro Page. Drei Freilisten: thread-lokal
+  (`free`), verzögert-lokal (`local_free`) und thread-übergreifend (`xthread_free`,
+  atomar).
 
-### 73 Größenklassen (12,5 % Abstufung) {#73-size-classes-12-5-spacing}
+### 73 Größenklassen (12,5 % Abstand) {#73-size-classes-12-5-spacing}
 
-| Bereich          | Klassen | Abstufung |
-|------------------|---------|-----------|
+| Bereich          | Klassen | Abstand |
+|------------------|---------|---------|
 | 8 – 64 B         | 8       | exakte 8-Byte-Bins |
 | 80 – 1 024 B     | 16      | logarithmisch, 12,5 % |
 | 1 280 B – 64 KiB | 32      | logarithmisch |
@@ -360,74 +392,81 @@ Heap (thread-lokal)  →  Segment (32 MiB)  →  Page (64 KiB / 512 KiB)
 
 Allokationsklassen:
 
-| Klasse | Größe       | Page-Größe |
-|--------|-------------|------------|
-| small  | ≤ 8 KiB     | 64 KiB     |
-| medium | ≤ 64 KiB    | 512 KiB    |
-| large  | ≤ 16 MiB    | dediziert  |
-| huge   | > 16 MiB    | dediziertes Segment |
+| Klasse | Größe     | Page-Größe |
+|--------|-----------|------------|
+| small  | ≤ 8 KiB   | 64 KiB |
+| medium | ≤ 64 KiB  | 512 KiB |
+| large  | ≤ 16 MiB  | dediziert |
+| huge   | > 16 MiB  | dediziertes Segment |
 
 ### Fast Path (~7 Instruktionen) {#fast-path-7-instructions}
 
-Für eine kleine Allokation lautet die Sequenz: `CURRENT_HEAP` aus TLS laden,
-das Direktzugriffs-Array nach Wortgröße indizieren, den Kopf der
-thread-lokalen Freiliste entnehmen, `used` erhöhen. Keine Atomics, keine Locks,
-keine Syscalls.
+Bei einer kleinen Allokation lautet die Sequenz: `CURRENT_HEAP` aus dem TLS laden,
+das Direktzugriffs-Array nach Wortgröße indizieren, den Kopf der thread-lokalen
+Freiliste entnehmen und `used` erhöhen. Keine Atomics, keine Locks, keine Syscalls.
 
 ### Thread-übergreifende Freigaben {#cross-thread-frees}
 
-Das Freigeben eines Blocks, dessen besitzender Thread nicht der aktuelle ist,
-schiebt den Block mit einem einzigen CAS auf `page.xthread_free`. Der
-besitzende Thread leert diese Liste verzögert beim nächsten Mal, wenn er aus
-dieser Page allokiert. Dies hält Freigabepfade symmetrisch, ohne bei jeder
-Freigabe eine Cache-Line springen zu lassen.
+Die Freigabe eines Blocks, dessen besitzender Thread nicht der aktuelle ist, schiebt
+den Block mit einem einzigen CAS auf `page.xthread_free`. Der besitzende Thread
+leert diese Liste verzögert beim nächsten Mal, wenn er aus dieser Page allokiert. Das
+hält Freigabepfade symmetrisch, ohne bei jeder Freigabe eine Cache-Zeile hin- und
+herzuschieben.
 
 ### Segment-Aufgabe {#segment-abandonment}
 
-Wenn ein Thread beendet wird, werden seine Segmente **aufgegeben**, statt
-freigegeben zu werden — ihre `thread_id` wird auf 0 gesetzt. Ein anderer
-Thread, der einen Block in ein aufgegebenes Segment freigibt, kann die
-Eigentümerschaft per CAS beanspruchen und die lebendigen Pages des Segments in
-seinen eigenen Heap übernehmen.
+Wenn ein Thread beendet wird, werden seine Segmente **aufgegeben** statt sofort
+freigegeben — ihre `thread_id` wird auf 0 gesetzt. Ein anderer Thread, der einen
+Block in ein aufgegebenes Segment freigibt, kann per CAS die Eigentümerschaft
+übernehmen und die aktiven Pages des Segments in seinen eigenen Heap zurückholen.
 
-### Verzögertes Zurückgeben (Lazy Purging) {#lazy-purging}
+### Verzögerte Bereinigung {#lazy-purging}
 
 Wenn sich eine Page leert, werden ihre Slices mit einem Zeitstempel in eine
-`purge_mask` eingetragen. Ein Purge-Durchlauf setzt `madvise(MADV_FREE)`
-(Linux), `MADV_FREE` (macOS) oder `VirtualFree(MEM_DECOMMIT)` (Windows) ab,
-sobald das 10-ms-Kulanzfenster verstrichen ist. Dadurch bleibt Working-Set-Speicher
-über kurzzeitige Allokationsspitzen hinweg im RAM.
+`purge_mask` aufgenommen. Ein Bereinigungsdurchlauf setzt `madvise(MADV_FREE)` (Linux),
+`MADV_FREE` (macOS) oder `VirtualFree(MEM_DECOMMIT)` (Windows) ab, sobald das
+10-ms-Kulanzfenster verstrichen ist, sodass der Working-Set-Speicher bei
+vorübergehenden Allokationsspitzen resident bleibt.
 
 ### CBGR-Integration {#cbgr-integration}
 
-Eine Allokation gibt ein Tripel `(ptr, generation, epoch)` zurück:
+Eine Allokation liefert ein Tripel `(ptr, generation, epoch)`:
 
-- der **ptr** identifiziert den Slot,
-- die **generation** ist die Basisgeneration der Page plus das Generationsbyte des Blocks,
-- die **epoch** ist der Wert, der bei der Initialisierung der Page gespeichert wurde. Eine dedizierte Huge-Allokation verwendet Generation und Epoche in ihrem Segment-Header.
+- **`ptr`** identifiziert den Slot,
+- **`generation`** ist die Basisgeneration der Page plus der Generationszähler des
+  Blocks,
+- **`epoch`** ist die Epoche, die bei der Initialisierung der Page gespeichert wird
+  (eine dedizierte `huge`-Allokation nutzt Generation und Epoche in ihrem
+  Segment-Header).
 
-Eine `ThinRef<T>` speichert `(ptr, generation, epoch_caps)` in 16 Byte; beim
-Dereferenzieren liest sie die drei Atomics erneut und schlägt fehl, falls sich
-einer davon weiterentwickelt hat. Das Freigeben eines Blocks erhöht die
-Slot-Generation, sodass jede ausstehende Referenz darauf bei der nächsten
-Dereferenzierung die Abweichung erkennt.
+Eine `ThinRef<T>` speichert `(ptr, generation, epoch_caps)` in 16 Byte (`FatRef<T>`
+umfasst 32 Byte für Typen ohne feste Größe und innere Referenzen). Bei der
+Dereferenzierung lädt der Validierungspfad das kombinierte `generation`- und
+`epoch`-Wort des Allokations-Headers atomar und löst einen Trap aus, falls eines von
+beiden fortgeschritten ist. Das Freigeben eines Blocks erhöht seine Slot-Generation,
+sodass jede noch ausstehende Referenz bei ihrer nächsten Dereferenzierung die
+Abweichung erkennt.
 
 ### Leistungsziele {#performance-targets}
 
-| Operation                       | Ziel |
-|---------------------------------|------|
-| small alloc, hot path           | < 20 ns |
-| small alloc, cold (neue Page)   | < 100 ns |
-| large alloc                     | < 5 µs |
-| thread-local free               | < 15 ns |
-| cross-thread free               | < 50 ns |
-| CBGR-Deref-Validierung          | < 5 ns |
-| Speicher-Overhead               | < 5 % |
+| Operation                         | Zielbudget |
+|-----------------------------------|------------|
+| Kleine Allokation, Hot Path       | `< 20 ns` |
+| Kleine Allokation, kalt (neue Page) | `< 100 ns` |
+| Große Allokation                  | `< 5 µs` |
+| Thread-lokale Freigabe            | `< 15 ns` |
+| Thread-übergreifende Freigabe     | `< 50 ns` |
+| CBGR-Deref-Validierung            | `< 15 ns` (`0 ns` bei Beförderung zu `&checked T`) |
+| Speicher-Overhead                 | `< 5 %` |
 
-Skalierbarkeit: thread-lokale Fast Paths ohne Konkurrenz bis zu ~32 Kernen;
-darüber hinaus dominiert die Rückgewinnung aufgegebener Segmente.
+Skalierbarkeit: Thread-lokale Fast Paths laufen bis ~32 Kerne ohne Contention; darüber
+hinaus dominiert die Rückgewinnung aufgegebener Segmente.
 
-Zu den Interna von CBGR siehe **[CBGR](/de/docs/language/cbgr)** und
-**[CBGR-Interna](/de/docs/architecture/cbgr-internals)**. Zur
-allokatorseitigen Kostenrechnung über Laufzeitstufen hinweg siehe
-**[Laufzeitstufen → Speicherkosten](/de/docs/architecture/runtime-tiers#memory-costs-across-tiers)**.
+## Siehe auch {#see-also}
+
+- **[Mentales Modell & Rosetta-Stein](/de/docs/getting-started/mental-model)** — Kopie-nach-Wert-Standard und dreistufige Referenzen auf einen Blick.
+- **[Referenzen](/de/docs/language/references)** und **[CBGR](/de/docs/language/cbgr)** — nutzerorientierte Leitfäden zu Referenzen und CBGR.
+- **[Linearität](/de/docs/language/linearity)** — substrukturelle Ressourcentypen `affine` und `linear`.
+- **[CBGR-Interna](/de/docs/architecture/cbgr-internals)** — Header, Capability-Bits, Escape-Analyse-Durchläufe und VBC-Opcodes.
+- **[Intrinsic-, Value-Copy- & ABI-Verträge](/de/docs/architecture/intrinsic-and-abi-contracts#value-copy-contract)** — VBC/LLVM-Verträge für Value-Copy und zurückgegebene Referenzen.
+- **[Laufzeitstufen → Speicherkosten](/de/docs/architecture/runtime-tiers#memory-costs-across-tiers)** — Kostenbilanz des Allokators über alle Laufzeitstufen hinweg.

@@ -1,229 +1,241 @@
 ---
 sidebar_position: 1
 title: メタプログラミング
-description: "Verum のメタプログラミングシステム — コンパイル時と実行時で同一の言語を用い、属性、derive、マクロ、quote、リテラルハンドラ、コンパイル時リフレクションを統合します。"
+description: "Verum メタプログラミングシステム — コンパイル時と実行時で同一の言語を使用し、属性、derive、マクロ、quote、リテラルハンドラ、およびコンパイル時リフレクションを統合します。"
 locale: "ja"
 canonicalId: "language/meta/overview"
-canonicalSha256: "55efc339007ea158"
+canonicalSha256: "e5bd01354b810fbf"
 slug: "/ja/docs/language/meta/overview"
 ---
 
 # メタプログラミング {#metaprogramming}
 
-Verum のメタプログラミングは別の方言ではありません。**コンパイル時に使用する言語は、実行時に使用する言語と同一**であり、同じ型システム、同じモジュール解決、同じコンテキスト、同じツール群を持ち、ただより早い段階で実行されるだけです。第 2 の文法も、`macro_rules!` 対手続きマクロのような分裂も、通常の式とは異なる構文解析を行う準クォート（quasi-quote）も存在しません。
+Verum におけるメタプログラミングは独立した方言ではありません。**コンパイル時に使用する言語は実行時に使用する言語と同一であり**、同じ型システム、モジュール解決、コンテキスト、およびツールチェインを、より早いステージで実行します。`macro_rules!` と手続きマクロの分裂はなく、構文のどこにも `!` 接尾辞はありません。
 
-このページはこのサブシステムの全体図です。Verum でコンパイル時に実行されるすべての表面構文 — `@attribute`、`@derive`、`@sql_query(...)`、`sql#"..."`、`120_px`、`f"..."`、`@cfg(...)`、`@const`、カスタムの `meta fn`、証明タクティクス — は、ここで説明する機構を通じて解決されます。より詳細な各ページで、それぞれのコンポーネントを詳しく解説します。
+このページはこのサブシステムの全体図です。Verum におけるすべてのコンパイル時表面構文（`@attribute`、`@derive`、`@cfg(...)`、`@const(...)`、`sql#"..."`、`f"..."`、`meta fn`、および `quote { ... }`）は、ここで説明する機構を通じて解決されます。
 
-コンパイル時評価は式の構文の一部のみをサポートしています。構文が受理されても、評価器がサポートしているとは限りません。括弧は計算を保持します。サポートされていない評価は暗黙のクォートではなく診断エラーになります。評価された値ではなく構文そのものを結果としたい場合は `quote { ... }` を使用してください。未インスタンス化のジェネリックパラメータを持つメタ宣言は、単に値パラメータを持たないという理由だけでは実行されません。
+コンパイル時評価は式形式のサブセットをサポートしており、構文が受理されることは評価器のサポートを立証するものではありません。丸括弧は計算を保持します。サポートされていない評価は暗黙のクォーテーションではなく診断を生成します：結果が評価済みの値ではなく構文であるべき場合は `quote { ... }` を使用してください。未実体化のジェネリックパラメータを持つメタ宣言は、単に値パラメータを持たないという理由だけでは実行されません。
 
-## コンパイル時 Verum でできること {#what-compile-time-verum-gives-you}
+## コンパイル時 Verum が提供する機能 {#what-compile-time-verum-gives-you}
 
-表現力の順に 4 つの能力があります。
+表現力の昇順に 4 つのケイパビリティがあります：
 
-1. **コンパイル時評価** — `@const`、定数畳み込み、コンパイル時算術。コンパイル中に値が計算され、出力に畳み込まれます。
-2. **コード生成** — 属性マクロ、derive、関数型マクロ、宣言的マクロ。宣言または入力トークンツリーを、生成されたソースへと変換します。
-3. **コンパイル時リフレクション** — 型、フィールド、バリアント、プロトコル実装、属性、プロジェクトマニフェスト、依存関係グラフを検査します。既存の構造に基づいてコード生成を駆動します。
-4. **リテラル拡張** — タグ付き（`sql#"..."`、`rx#"..."`）、サフィックス付き（`120_px`、`100_ms`）、補間（`sql"... {id}"`）、およびコンテキスト適応型リテラル。すべて同じプリミティブの上に構築されています。
+1. **コンパイル時評価** — `@const`、定数畳み込み、および純粋なコンパイル時計算。コンパイル中に計算された値が出力へ畳み込まれます。
+2. **コード生成** — derive（`@derive`）、カスタム derive マクロ（`@derive_macro`）、属性変換、関数形式 `meta fn`、および宣言的 `meta` ルール。
+3. **コンパイル時リフレクション** — 型付きメタコンテキストを通じて、型、フィールド、バリアント、プロトコル、属性、プロジェクトメタデータ、およびモジュール依存関係を検査します。
+4. **リテラル拡張** — タグ付きリテラル（`sql#"..."`、`rx#"..."`、`json#"..."`、`sh#"..."`）および安全な補間ハンドラ（`@interpolation_handler`）。
 
-これら 4 つはすべて決定論的でサンドボックス化されたコンパイル時環境で実行され、実行時の依存性注入に使うのと同じ `using [...]` 句を通じて明示的なケイパビリティ要件を宣言します。
+4つすべてが、実行時コンテキストと同じ `using [...]` 節を通じて明示的なケイパビリティ要件を宣言する、決定論的でサンドボックス化されたコンパイル時環境で実行されます。
 
-## 1 枚の図で見るメンタルモデル {#mental-model-in-one-picture}
+## 1枚の図で見るメンタルモデル {#mental-model-in-one-picture}
 
-```
-source (.vr)
+```text
+ソース (.vr)
     │
-    │  パス 1: 全ファイルを構文解析し、すべてのアイテムを登録
+    │  パス 1: 全ファイルを構文解析し、アイテムとメタハンドラを登録
     ▼
-meta registry  ────────┐
+メタレジストリ  ────────┐
     │                  │
-    │  パス 2:         │  マクロに以下を渡して呼び出す:
-    │  マクロを展開     │  • 完全な型情報
-    │                  │  • 注釈対象の AST
-    │  ◄──────────────┘  • 衛生性（ハイジーン）コンテキスト
+    │  パス 2:         │  ハンドラは次の情報をもって実行:
+    │  マクロを展開    │  • 完全な型メタデータ
+    │                  │  • トークンストリーム / AST 入力
+    │  ◄──────────────┘  • 衛生性コンテキスト
     ▼
-expanded AST
+展開済み AST
     │
-    │  パス 3: 型検査、CBGR、コンテキスト、検証
+    │  パス 3: 型検査、CBGR（ケイパビリティ付き世代参照）、コンテキスト、検証
     ▼
 VBC（Verum バイトコード） → インタプリタ / AOT
 ```
 
-マルチパスアーキテクチャは鶏と卵の問題を解決します。マクロは検査のために型を必要とし、型は先にマクロが展開されることを必要とします。Verum は**何かを展開する前にすべてを登録する**ことでこれを回避し、両方のパスが整合性のあるプログラム像を見られるようにします。詳細は[コンパイルモデル](./compilation-model)を参照してください。
+マルチパスアーキテクチャは鶏と卵の問題を解決します：マクロは検査するための宣言を必要とする一方、型検査は先にマクロが展開されていることを必要とします。展開前にすべてのモジュールにわたって宣言を登録することで、両方のパスが一貫したプログラムを参照できます。[コンパイルモデル](./compilation-model)を参照してください。
 
-## 表面構文の概要 {#the-surface-forms-at-a-glance}
+## 表面構文の一覧 {#the-surface-forms-at-a-glance}
 
-### 属性 — コンパイル時呼び出し {#attributes-compile-time-invocations}
+### 属性 — コンパイル時アノテーション {#attributes-compile-time-annotations}
 
-Verum の `@` プレフィックス付き構文はすべて属性呼び出しであり、登録されたメタ関数へディスパッチされます。
+宣言位置の `@` プレフィックス付き構文はすべて、コンパイラの属性レジストリに対して検証される属性です：
 
 ```verum
-@derive(Clone, Debug, Serialize)
+@derive(Clone, PartialEq, Eq, Hash)
 @verify(formal)
 @repr(C)
-pub type User is {
+public type User is {
     id: Int,
     name: Text,
     email: Text,
 };
 ```
 
-- `@derive(P)` — `implement P for T` を合成します。同梱の derive と独自に書く方法については [Derive](./derives) を参照してください。
-- `@verify(strategy)` — 注釈対象のアイテムに対する検証戦略を設定します。
-- `@repr(C)` / `@repr(transparent)` / `@repr(align(N))` — メモリレイアウトを制御します。
-- `@cfg(feature = "x")` — 条件付きコンパイル。
-- `@differentiable` — 自動微分の計装を行います。
-- `@specialize(shape = [...])` — 形状特殊化されたバリアントを生成します。
-- 40 以上の標準属性が同梱されており、そのすべてがあなた自身でも書ける `meta fn` です。
+- `@derive(P)` — `implement P for T` を合成します。通常のソースパスで展開される derive については [Derive](./derives) を参照してください。
+- `@verify(strategy)` — アイテムに対する検証戦略を選択します。
+- `@repr(C)` / `@repr(transparent)` / `@repr(align(N))` / `@repr(packed)` — 型のメモリレイアウトを制御します。
+- `@cfg(predicate)` — アイテム、メソッド、フィールド、バリアント、およびブロックに対する条件付きコンパイル。
+- `@differentiable(wrt = "...")` — 自動微分。
+- `@specialize` — プロトコル実装の特殊化。
 
-### `meta fn` — 中心的な仕組み {#meta-fn-the-workhorse}
+完全な一覧については[属性](/ja/docs/language/attributes)および[属性レジストリ](/ja/docs/reference/attribute-registry)を参照してください。
 
-`meta fn` はコンパイル時関数です。入力はトークンツリーまたは型付き AST ノードであり、出力はプログラムにスプライスバックされるトークンストリームです。
+### `meta fn` — コンパイル時関数 {#meta-fn-the-compile-time-function}
+
+`meta fn` は純粋なコンパイル時関数です。パラメータ、ジェネリック境界、篩型、および `using [...]` メタコンテキストに対して通常の Verum 構文を使用し、通常は `TokenStream` を返します：
 
 ```verum
-meta fn square<T: Numeric>() -> TokenStream
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.TypeInfo;
+
+meta fn make_square<T>() -> TokenStream
     using [TypeInfo]
 {
-    let name = TypeInfo.simple_name_of<T>();
+    let simple = TypeInfo.simple_name_of<T>();
+    let fn_name = Token.ident(f"square_{simple.to_lower()}");
+    let ty_tok = Token.ident(TypeInfo.name_of<T>());
     quote {
-        pub fn ${Ident.from(&f"square_{name.to_lower()}")}(x: ${lift_type(&TypeInfo.name_of<T>())})
-            -> ${lift_type(&TypeInfo.name_of<T>())}
-        {
+        public fn $fn_name(x: $ty_tok) -> $ty_tok {
             x * x
         }
     }
 }
 ```
 
-`meta fn` は通常の Verum 関数のすべてのルール（宣言されたコンテキスト、型付きパラメータ、ジェネリック境界、篩型）に従います。唯一の違いは、ステージ 1（コンパイル時）で実行されることと、その本体が[メタサンドボックス](./compilation-model#the-meta-sandbox)の対象になることです。
+`meta fn` はステージ 1（コンパイル時）で[メタサンドボックス](./compilation-model#the-meta-sandbox)内にて実行されます。
 
-### `quote { ... }` — 構造化された AST 構築 {#quote-structured-ast-construction}
+### `quote { ... }` — 構造化されたコード構築 {#quote-structured-code-construction}
 
-Verum の準クォートです。波括弧内のトークンが出力 AST になり、スプライス演算子がメタ時の値を参照します。
+`quote { ... }` は Verum 構文から直接 `TokenStream` を構築し、スプライス演算子がコンパイル時の値を取り込みます：
 
 ```verum
 quote {
-    pub fn ${name}(${params}) -> ${ret_type} {
+    public fn ${name}(${params}) -> ${ret_type} {
         ${body}
     }
 }
 ```
 
-- `${expr}` は式をメタ時に評価し、その値を quote された構文にスプライスします。名前、リテラル、既存ストリームからトークンを構築するコードについては、[トークンストリームビルダー](./quote-and-hygiene#building-token-streams)を参照してください。
-- `$var` は `var` が識別子である場合の `${var}` の省略記法です。
-- `$[for x in xs { ... }]` は反復処理を行います。
-- `$(stage N){ expr }` は指定されたステージで評価します。
-- `$$var` はステージ境界を越えます（応用：[ステージング](./staging)を参照）。
-- `lift(value)` は quote 可能な値をスプライスするための構文糖衣です。
+- `${expr}` は、クォートされた構文内へ値をスプライスします。名前、リテラル、およびストリームからのプログラム的な構築については、[トークンストリームの構築](./quote-and-hygiene#building-token-streams)を参照してください。
+- `$var` は識別子に対する `${var}` の省略記法です。
+- `$[for x in xs { ... }]` はシーケンスにわたってトークンテンプレートを反復します。
+- `$(stage N){ expr }` はステージ `N` で `expr` を評価し、その結果をスプライスします。
+- `$$var` はネストされた quote 内のステージ境界を越えます（[ステージング](./staging)を参照）。
+- `lift(value)` は現在のステージでコンパイル時の値をトークンへ持ち上げます。
 
 完全なリファレンス：[Quote と衛生性](./quote-and-hygiene)。
 
-### トークンストリームと AST ノード {#token-streams-and-ast-nodes}
+### トークンストリームとリフレクション {#token-streams-and-reflection}
 
-同じ仕組みの命令型インターフェースです。マクロが入力を構造的に検査する必要がある場合（たとえば関数を受け取り、その戻り値型を知る必要がある場合）、生の `TokenStream` ではなく型付き AST ノード（`FnAst`、`TypeAst`、`ExprAst` など）を受け取ります。完全な API は[トークンストリーム API](./token-api) ページに記載されています。
+メタ関数がトークンや型メタデータを直接検査する必要がある場合は、`core.meta.token` の `TokenStream` / `TokenTree` / `Token`、`AstAccess` を介した不透明な AST ハンドル（`MetaExpr`、`core.meta.contexts.Type`、`Item`、`Pattern`、`Statement`、`MetaBlock`）、および `core.meta.reflection` のリフレクションレコード（`FieldInfo`、`VariantInfo`、`FunctionInfo`、`ProtocolInfo`、`TypeKind`）を使用します。[トークンストリーム API](./token-api)を参照してください。
 
 ### リテラルハンドラ {#literal-handlers}
 
-タグ付き（`sql#"..."`、`rx#"..."`）、サフィックス付き（`120_px`、`2_MiB`）、および補間（`sql#"SELECT * FROM t WHERE id = {x}"`）リテラルは、すべて特定のリテラル形式に登録されたメタ関数にすぎません。新しいものを追加でき、標準のものは通常の `core.tagged.*` モジュールとして同梱されています。完全な分類については[リテラルハンドラ](./literal-handlers)を参照してください。
+タグ付きリテラル（`d#"..."`、`rx#"..."`、`json#"..."`、`sql#"..."`、`sh#"..."`）は、コンパイラの `LiteralRegistry` を通じてコンパイル時に構文解析および検証されます。ユーザー定義ハンドラは `@tagged_literal("tag")` および `@interpolation_handler("name")` で宣言されます。[リテラルハンドラ](./literal-handlers)を参照してください。
 
-### 4 種類のマクロ {#the-four-macro-kinds}
+### 4種類のマクロ {#the-four-macro-kinds}
 
-Verum はマクロのために 4 つの表面構文（derive、属性、関数型、宣言的）を提供しています。これらは構文上の出現位置、受け取る入力、および期待される出力形状が異なります。専用の[マクロの種類](./macro-kinds)ページでそれぞれ詳しく説明していますが、1 段落でまとめると次のようになります。
+Verum はコンパイル時構文生成を 4 つの表面形式に整理しています（[マクロの種類](./macro-kinds)を参照）：
 
-- **Derive** — 型に対する `@derive(P)`。型の AST を受け取り、`implement` ブロックを出力します。
-- **属性（Attribute）** — 任意のアイテムに対する `@name(args)`。アイテムの AST を受け取り、変換・ラップされたアイテムを出力します。
-- **関数型（Function-like）** — 式位置の `@name(tokens)`。任意のトークンを受け取り、式またはブロックを出力します。Verum は属性と同じ `@` プレフィックスを使用し、表面構文のどこにも Rust 風の `!` サフィックスはありません（EBNF §2.20.6 を参照）。
-- **宣言的（Declarative）** — `macro vec3 { ... }` パターンルール形式。パターンマッチされたトークンを受け取り、パターン置換されたトークンを出力します。展開が最も高速で、表現力は最も限定的です。
+- **Derive** — 型宣言上の `@derive(P)`。`implement` ブロックを生成します。
+- **属性** — アイテム上の `@name(args)`。宣言を検査または変換します。
+- **関数形式** — 式または文の位置における `@name(args)` / `@name[...]` / `@name{...}`。`@` プレフィックスを使用します（`!` は使いません）。
+- **宣言的** — `meta name(x: expr) { pattern => expr }` によるルールベースの書き換え（`grammar/verum.ebnf` `meta_def`）。
 
-## 14 種類のコンパイル時コンテキスト {#the-fourteen-compile-time-contexts}
+## 14種類のコンパイル時コンテキスト {#the-fourteen-compile-time-contexts}
 
-すべてのメタ関数のケイパビリティは、実行時コンテキストと同じ構文を用いて `using [...]` で宣言されます。この言語には 14 種類のコンパイル時メタコンテキストが同梱されています。
+すべてのメタ関数は、`using [...]` を用いてコンパイル時のケイパビリティを宣言します。`core.meta.contexts` には 14 種類のメタコンテキストが定義されています：
 
-| コンテキスト    | 主な役割                                                 |
-|-----------------|----------------------------------------------------------|
-| `TypeInfo`      | 型リフレクション — 名前、フィールド、バリアント、サイズ、アラインメント |
-| `AstAccess`     | AST の検査と出力、トークン操作                           |
-| `CompileDiag`   | エラー、警告、注記、ヘルプ、構造化診断                   |
-| `Hygiene`       | `gensym`、呼び出し元/定義元スパン、マーク管理            |
-| `BuildAssets`   | プロジェクトスコープのファイル読み取り（`load_text`、`load_bytes`） |
-| `MetaRuntime`   | ビルド設定（ターゲット OS/アーキテクチャ、機能フラグ、上限） |
-| `MacroState`    | 呼び出し間のキャッシュ、ビルドごとの状態                 |
-| `SourceMap`     | スパン操作、来歴追跡                                     |
-| `StageInfo`     | 現在のメタステージ、ターゲットステージ、ステージ越境情報 |
-| `ProjectInfo`   | マニフェストフィールド、ワークスペースメンバー、有効な機能 |
-| `CodeSearch`    | パターンによる定義 / 呼び出し元 / 使用箇所の検索         |
-| `Schema`        | 生成されたコードの構造的検証                             |
-| `DepGraph`      | アイテム間の依存関係グラフ                               |
-| `MetaBench`     | マクロ展開のマイクロベンチマーク                         |
+| コンテキスト | 主な役割 |
+|--------------|----------|
+| `TypeInfo` | 型リフレクション — 名前、フィールド、バリアント、ジェネリクス、プロトコル、レイアウト |
+| `AstAccess` | トークンストリームの AST ハンドルへの構文解析、AST ビジット、フォーマット、スパン |
+| `CompileDiag` | エラー、警告、注記、ヘルプ、および構造化された診断ビルダー |
+| `Hygiene` | `gensym`、`call_site` / `def_site` / `mixed_site`、`invocation_id`、`stage_unique_ident` |
+| `BuildAssets` | プロジェクトスコープのファイル読み取り（`load`、`load_text`、`exists`、`list_dir`、`metadata`） |
+| `MetaRuntime` | ビルド構成、コンパイラバージョン、有効なサンドボックスリソース制限 |
+| `MacroState` | 呼び出し間キャッシュ（`cache_get`、`cache_set`、`memo`）および依存関係追跡 |
+| `SourceMap` | 生成されたコードの出所追跡およびスパンマッピング |
+| `StageInfo` | 現在のステージ、quote ターゲットステージ、生成チェーン、ステージごとの制限 |
+| `ProjectInfo` | Cog マニフェストメタデータ、依存関係、有効な機能、ターゲットトリプル |
+| `CodeSearch` | 関数、型、使用箇所、およびモジュールに対するコードベースクエリ |
+| `Schema` | 生成された `TokenStream` の構造検証 |
+| `DepGraph` | モジュール依存グラフ、循環検出、トポロジカル順序 |
+| `MetaBench` | コンパイル時のタイミング、メモリ使用量、およびカウンタ |
 
-それぞれがメソッドのドキュメント化された型付きプロトコルです。必要な最小限のセットのみを使用してください。宣言したものの使用されていないコンテキストがあると、リンターは警告（`ML605 unused meta context`）を出力します。完全な API サーフェスは **[stdlib → meta](/ja/docs/stdlib/meta)** にあります。
+標準コンテキストグループ（同様に `core.meta.contexts` 内）はよく使われるサブセットをまとめたものです：
+`MetaCore = [TypeInfo, AstAccess, CompileDiag, Hygiene]`、
+`MetaTypes = [TypeInfo]`、`MetaSafe = [TypeInfo, AstAccess, CompileDiag]`、
+`MetaDerive = [TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene]`、
+`MetaStaged = [StageInfo, TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene]`、
+および `MetaFull`。完全な API の詳細は **[標準ライブラリ → meta](/ja/docs/stdlib/meta)** にあります。
 
-## 1 文でわかる衛生性（ハイジーン） {#hygiene-in-one-sentence}
+## 1文で理解する衛生性（Hygiene） {#hygiene-in-one-sentence}
 
-`quote { ... }` 内で導入された識別子が呼び出し側のスコープの束縛を意図せず参照してしまうことはなく、quote に*スプライス*された識別子は元の束縛位置を保持します。マーク、構文コンテキスト、明示的キャプチャのエスケープハッチを含む完全なルールは、[Quote と衛生性](./quote-and-hygiene)ページにあります。
+`quote { ... }` 内で導入された識別子は呼び出し側の束縛を誤って捕捉することができず、quote 内へスプライスされた識別子は元のスコープマークを保持します。[Quote と衛生性](./quote-and-hygiene)を参照してください。
 
-## 1 段落でわかるステージング {#staging-in-one-paragraph}
+## 1段落で理解するステージング {#staging-in-one-paragraph}
 
-通常の `meta fn` はステージ 1 にあり、その本体にはステージ 0（プログラム本体）を対象とする `quote { ... }` ブロックを含めることができます。別のメタ関数を生成するメタ関数が必要な場合 — ライブラリ生成ライブラリ、ステージ化特殊化、またはタクティク生成など — は、ネストされた `quote(2) { ... }` を伴う `meta(2)` を使用してください。クロスステージ参照には `lift(value)` または `$(stage N){ expr }` が必要です。詳細：[ステージング](./staging)。
+通常の `meta fn` はステージ 1 で実行され、その内部の `quote { ... }` または `quote(0) { ... }` はステージ 0 の実行時コードを生成します。別のコンパイル時関数を生成するコンパイル時関数が必要な場合は、`meta(2) fn` 内に `quote(1) { ... }` を記述します（ターゲットステージは常に現在のステージより厳密に小さくなります）。クロスステージの値には `lift(value)` または `$(stage N){ expr }` を使用します。[ステージング](./staging)を参照してください。
 
-## 1 段落でわかるメタサンドボックス {#the-meta-sandbox-in-one-paragraph}
+## 1段落で理解するメタサンドボックス {#the-meta-sandbox-in-one-paragraph}
 
-すべての `meta fn` は、I/O、時計、乱数、プロセス生成、および可変グローバル変数を拒否するサンドボックス内で実行されます。許可されている唯一の「外部」操作は、`BuildAssets` コンテキストを通じてプロジェクト内のファイルを読み取ることです。サンドボックスによりコンパイルが入力に対する純粋関数であることが保証され、その結果として証明付き cog（proof-carrying cogs）、インクリメンタルコンパイルキャッシュ、再現可能なビルドがすべて機能します。詳細：[コンパイルモデル → サンドボックス](./compilation-model#the-meta-sandbox)。
+すべての `meta fn` は決定論的サンドボックス内で実行され、ネットワーク I/O、クロック、乱数、プロセス生成、`unsafe` コード、および可変グローバル変数が禁止されています。許可されているファイルシステムアクセスは、`BuildAssets` を通じた読み取り専用・プロジェクトスコープの読み込みのみです。これによりコンパイルはその入力の純粋関数となり、再現可能なビルドとインクリメンタルキャッシュが可能になります。[コンパイルモデル → サンドボックス](./compilation-model#the-meta-sandbox)を参照してください。
 
-## 用途別の使い分け {#when-to-reach-for-what}
+## 用途別の選択ガイド {#when-to-reach-for-what}
 
-| 課題                                                 | ツール                                              |
-|------------------------------------------------------|-----------------------------------------------------|
-| 型に `Clone` / `Debug` を追加する                    | `@derive(...)`                                      |
-| ゲッター / セッターを生成する                        | カスタム derive（`@proc_macro_derive(Accessors)`） |
-| 関数へのすべての呼び出しをトレースする               | 属性マクロ（`@traced`）                             |
-| コンパイル時計算を定数にインライン化する             | `@const(expr)` または短い `meta fn`                 |
-| 型付きの SQL / 正規表現 / URI リテラルを導入する     | タグ付きリテラルハンドラ                            |
-| 単位付きの数値リテラルを導入する                     | サフィックス付きリテラルハンドラ                    |
-| 補間値を自動的にエスケープする（SQL、HTML）          | 補間ハンドラ                                        |
-| 構文をパターンマッチしてより単純な構文に変換する     | 宣言的マクロ（`macro name { rule => ... }`）        |
-| 型リフレクションを必要とする DSL を構築する          | `TypeInfo` を用いる関数型マクロ                     |
-| 外部スキーマファイルからコードを生成する             | `BuildAssets` + `Schema` を用いる属性マクロ         |
-| derive 可能なプロトコルをエクスポートするライブラリを配布する | `@meta_macro(derive = "...")` + 公開         |
-| 別のメタ関数からメタ関数を生成する                   | `meta(2) fn ... -> quote(2) { ... }`                |
+| 課題 | ツール |
+|------|--------|
+| `Clone`、`PartialEq`、`Eq`、`Hash`、`Ord`、または `Default` を追加する | `@derive(...)` |
+| カスタム derive ハンドラを定義する | `meta fn` 上の `@derive_macro("Name")` |
+| コンパイル時評価を定数へインライン化する | `@const(expr)` または `meta fn` |
+| 型付き SQL、正規表現、JSON、URI、またはシェルリテラルを検証する | 組み込みタグ付きリテラル（`sql#`、`rx#`、`json#`、`uri#`、`sh#`） |
+| ドメイン固有のタグ付きリテラルを追加する | `meta fn` 上の `@tagged_literal("tag")` |
+| 補間された値を自動的にエスケープする | `meta fn` 上の `@interpolation_handler("name")` |
+| 構文をパターンマッチしてより単純な構文へ変換する | 宣言的 `meta name(params) { pattern => expr }` |
+| プロジェクトのスキーマファイルからコードを生成する | `using [BuildAssets, Schema, CompileDiag]` を伴う `meta fn` |
+| ステージ 2 ジェネレータからステージ 1 の `meta fn` を生成する | `quote(1) { ... }` を返す `meta(2) fn` |
 
-## 完結した小さな例 {#a-complete-small-example}
+## 小規模な完全例 {#a-complete-small-example}
 
-レコード型に対して `to_url_query()` と `from_url_query()` を合成し、各フィールドを `UrlEncode` プロトコル経由でマッピングする `@derive(UrlLike)` です。
+`TypeInfo`、`Hygiene`、および `CompileDiag` を使用して、レコード型向けに `to_url_query()` と `from_url_query()` を合成するカスタム derive ハンドラです：
 
 ```verum
-@proc_macro_derive(UrlLike)
-pub meta fn derive_url_like<T>() -> TokenStream
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.{TypeInfo, AstAccess, Hygiene, CompileDiag};
+
+@derive_macro("UrlLike")
+public meta fn derive_url_like<T>() -> TokenStream
     using [TypeInfo, AstAccess, Hygiene, CompileDiag]
 {
     let name = TypeInfo.name_of<T>();
+    let type_tok = Token.ident(name.clone());
     let fields = TypeInfo.fields_of<T>();
 
     if fields.is_empty() {
         CompileDiag.emit_error(
-            &f"@derive(UrlLike) requires at least one field on {name}",
-            Span.current()
+            f"@derive(UrlLike) requires at least one field on {name}",
+            Hygiene.call_site(),
         );
         return TokenStream.empty();
     }
 
-    let tmp = Hygiene.gensym("parts");
+    let tmp = Token.ident(Hygiene.gensym("parts"));
 
     quote {
-        implement UrlLike for ${name} {
+        implement UrlLike for $type_tok {
             fn to_url_query(&self) -> Text {
                 let mut $tmp = List<Text>.new();
                 $[for f in fields.iter() {
-                    $tmp.push(&f"{${lift(f.name.to_text())}}={percent_encode(&self.${f.name}.to_text())}");
+                    let fname = Token.ident(f.name.clone());
+                    $tmp.push(f"{${lift(f.name.clone())}}={percent_encode(&self.$fname.to_text())}");
                 }]
-                $tmp.join(&"&")
+                $tmp.join("&")
             }
 
             fn from_url_query(q: &Text) -> Result<Self, UrlError> {
                 let map = parse_url_query(q)?;
                 Result.Ok(Self {
                     $[for f in fields.iter() {
-                        ${f.name}: map.get(${lift(f.name.to_text())})
-                            .ok_or(UrlError.missing(${lift(f.name.to_text())}))
+                        let fname = Token.ident(f.name.clone());
+                        $fname: map.get(${lift(f.name.clone())})
+                            .ok_or(UrlError.missing(${lift(f.name.clone())}))
                             .and_then(|v| percent_decode(v))?,
                     }]
                 })
@@ -233,49 +245,38 @@ pub meta fn derive_url_like<T>() -> TokenStream
 }
 ```
 
-`percent_encode` / `percent_decode` は `core.net.url` にある自由関数であり、`Text` のメソッドではありません — `url_encode` や `url_decode` は存在しません。`percent_decode` は `Result<Text, UrlError>` を返すため、デコード分岐はマップ検索に対する 2 つ目の `?` ではなく `and_then` を経由します。
+`percent_encode` と `percent_decode` は `core.net.url` 内の自由関数です（`percent_decode` は `Result<Text, UrlError>` を返し、`and_then` で連鎖されます）。
 
-使用例：
+:::note{title="ユーザー定義 derive の現在の展開状況"}
 
-```verum
-@derive(UrlLike)
-type SearchRequest is { q: Text, page: Int, per_page: Int };
+`@derive_macro("Name")` はパス 1 の間にコンパイラの `MetaRegistry` へハンドラを登録します。通常のソースコンパイルパスでは、組み込みの derive（`Clone`、`PartialEq`、`Eq`、`Hash`、さらにプロジェクトビルドでは `Ord` と `Default`）が直接展開される一方、適用されない derive 名は `W0507` を生成します。[導出されたプロトコル実装](./derives)を参照してください。
 
-let r = SearchRequest { q: "verum", page: 1, per_page: 20 };
-let qs = r.to_url_query();           // "q=verum&page=1&per_page=20"
-let back = SearchRequest.from_url_query(&qs)?;
-```
-
-衛生性、`TypeInfo`、`CompileDiag`、quote スプライス、フィールド反復、エスケープに配慮した診断など、このページのすべてがこの 30 行のメタ関数 1 つで機能しています。
+:::
 
 ## 可観測性 {#observability}
 
-- `verum expand-macros [--filter "@name"] [--show-hygiene] [--stages]` — **未実装**。下記の注意を参照してください。
-
-:::warning{title="`verum expand-macros` は存在しません"}
-`verum expand-macros --help` は `error: unexpected argument` を返し（サブコマンド未認識）、この名前は `verum --help` のどこにも現れません。この名前であれ `expand` であれ、現在マクロ展開をダンプするコマンドはありません。
-:::
-- `CompileDiag` の診断は標準のエラーパイプライン（`verum build`、LSP、CI）に組み込まれます。
-- 各メタ呼び出しの時間とメモリ使用量は `verum build --timings` で確認でき、要求に応じて `MetaBench` に供給されます。
+- `CompileDiag` による診断は標準のコンパイラパイプライン（`verum build`、`verum check`、LSP、および CI）を通じて流れます。
+- コンパイル時のタイミングおよびメモリメトリクスは `MetaBench` コンテキスト経由でプログラム的に取得できます。
+- 専用の CLI マクロ展開ダンプフラグ（`expand-macros`、`--show-expansions`）は、現在 `verum build` や `verum check` には実装されていません。
 
 ## 関連資料 {#further-reading}
 
-メタプログラミングセクションの残りのページ：
+メタプログラミングガイドの残りのページ：
 
-- **[コンパイルモデル](./compilation-model)** — マルチパスアーキテクチャ、サンドボックス、決定性保証、バジェット。
-- **[マクロの種類](./macro-kinds)** — 4 つの表面構文、使い分け、合成ルール。
-- **[Quote と衛生性](./quote-and-hygiene)** — `quote { ... }`、スプライス演算子、マークベースの衛生性、キャプチャ属性。
-- **[ステージング](./staging)** — マルチステージのクォート、`lift`、クロスステージ参照、`$$` エスケープ。
-- **[トークンストリーム API](./token-api)** — `TokenStream`、`Ident`、`Literal`、`FnAst`、`TypeAst`、`CompileDiag`、`Span`。
-- **[Derive カタログ](./derives)** — 同梱されている 9 つの derive と生成コードの正確なセマンティクス。
-- **[リテラルハンドラ](./literal-handlers)** — タグ付き、サフィックス付き、補間、コンテキスト適応型リテラル。
-- **[エラーコード](./error-codes)** — メタサブシステムが出力するすべての `M4xx`、`M5xx`、`ML6xx`、および `E4xxx`。
+- **[コンパイルモデル](./compilation-model)** — マルチパスパイプライン、サンドボックス、決定性保証、およびリソース制限。
+- **[マクロの種類](./macro-kinds)** — derive、属性、関数形式、および宣言的形式。
+- **[Quote と衛生性](./quote-and-hygiene)** — `quote { ... }`、スプライス演算子、`QuoteBuilder`、および sets-of-scopes 衛生性。
+- **[ステージング](./staging)** — マルチステージの `meta(N)` と `quote(M)`、`lift`、`$(stage N){ ... }`、および `$$` エスケープ。
+- **[トークンストリーム API](./token-api)** — `TokenStream`、`Token`、`Literal`、`MetaSpan`、`CompileDiag`、および `core.meta.reflection`。
+- **[Derive](./derives)** — 同梱されている derive と生成コードの正確なセマンティクス。
+- **[リテラルハンドラ](./literal-handlers)** — 組み込みタグ付きリテラル、`@tagged_literal`、および `@interpolation_handler`。
+- **[診断](./error-codes)** — `M0xx`–`M6xx`、`E0410`、`E0441`–`E0446`、`W0400`–`W0403`、`W0507`、`W1000`–`W1002`、および `MetaLinter` の助言。
 
-関連セクション：
+関連セクションのページ：
 
-- **[属性](/ja/docs/language/attributes)** — ユーザー向けの属性リファレンス。
-- **[リファレンス → メタ関数](/ja/docs/reference/meta-functions)** — `@` プレフィックス付きの組み込み関数（`@const`、`@cfg`、`@stringify` など）。
-- **[リファレンス → 属性レジストリ](/ja/docs/reference/attribute-registry)** — すべての標準 `@` 属性の対象とセマンティクス。
-- **[stdlib → meta](/ja/docs/stdlib/meta)** — すべてのメタコンテキストの API サーフェス。
+- **[属性](/ja/docs/language/attributes)** — 宣言属性の使用ガイド。
+- **[リファレンス → メタ関数](/ja/docs/reference/meta-functions)** — 式位置の `@name(...)` 関数の完全なレジストリ。
+- **[リファレンス → 属性レジストリ](/ja/docs/reference/attribute-registry)** — 登録されているすべての宣言属性と、その対象およびセマンティクス。
+- **[標準ライブラリ → meta](/ja/docs/stdlib/meta)** — すべてのメタコンテキストの API サーフェス。
 - **[クックブック → derive を書く](/ja/docs/cookbook/write-a-derive)** — タスク指向のウォークスルー。
-- **[証明 DSL](/ja/docs/language/proof-dsl)** — タクティクシステムがメタとどのように合成されるか。
+- **[Proof DSL](/ja/docs/language/proof-dsl)** — タクティクおよび証明の統合。

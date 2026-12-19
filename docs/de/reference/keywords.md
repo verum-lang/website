@@ -1,326 +1,272 @@
 ---
 sidebar_position: 2
 title: Schlüsselwörter
-description: Jedes reservierte und kontextuelle Schlüsselwort in Verum, gruppiert nach Verwendungszweck.
+description: Vollständige dreistufige Referenz der reservierten, nicht bindbaren und kontextuellen Schlüsselwörter von Verum.
 locale: "de"
 canonicalId: "reference/keywords"
-canonicalSha256: "c6b5eaebb8c02abf"
+canonicalSha256: "0d71e405a1ddb553"
 slug: "/de/docs/reference/keywords"
 ---
 
 # Schlüsselwörter {#keywords}
 
-Verum unterscheidet **reservierte** Schlüsselwörter — die niemals als
-Bezeichner verwendet werden dürfen — von **kontextuellen**
-Schlüsselwörtern, die nur dort als Schlüsselwort fungieren, wo die
-Grammatik sie erwartet, und überall sonst gewöhnliche Bezeichner sind.
+Verum hält seine Kerngrammatik kompakt und lässt alltäglichen Bezeichnern
+viel Spielraum. Welche Wörter Sie als Variablennamen verwenden können,
+gliedert sich in **drei Stufen**:
 
-## Reserviert — nur 3 {#reserved-only-3}
-
-Diese dürfen **niemals** als Bezeichner auftreten:
-
-| Schlüsselwort | Verwendung                                                        |
-|---------------|-------------------------------------------------------------------|
-| `let`         | Variablenbindung (`let x = ...`).                                 |
-| `fn`          | Funktionsdefinition (`fn foo() { ... }`).                         |
-| `is`          | Trennzeichen in Typdefinitionen (`type T is …`); Musterprüfung.   |
-
-Der Parser erkennt diese drei Token bedingungslos.
+1. **Kern-reservierte Schlüsselwörter (3)** — `let`, `fn`, `is`. Überall reserviert.
+2. **In Bindungsposition abgelehnt (51 weitere; insgesamt 54 nicht bindbar)** —
+   Tokens, die in `let <name> = ...`, Funktionsparametern oder Musterbindungen
+   nicht als einfache Variable gebunden werden können (`45` weitere
+   `E071`-Schlüsselwörter plus `mut`, `ref`, `true`, `false`, `self`, `Self`).
+3. **Kontextuelle Schlüsselwörter** — Wörter, die nur in bestimmten
+   Grammatikpositionen eine besondere Bedeutung tragen und an allen anderen
+   Stellen gültige Bezeichner bleiben.
 
 ```verum
-let let = 42;               // SYNTAXFEHLER — `let` ist reserviert
-let fn = foo;               // SYNTAXFEHLER — `fn` ist reserviert
-let is = true;              // SYNTAXFEHLER — `is` ist reserviert
+// Stufe 1 & Stufe 2 — in Bindungsposition abgelehnt
+// let fn = 1;           // error<E071>: 'fn' is a reserved keyword
+// let view = 5;         // error<E071>: 'view' is a reserved keyword
+// let async = 42;       // error<E071>: 'async' is a reserved keyword
+// let checked = true;   // error<E071>: 'checked' is a reserved keyword
+// let match = 0;        // error<E071>: 'match' is a reserved keyword
 
-let fn_pointer = foo;       // gültig — ein Name, der mit einem Schlüsselwort BEGINNT
-let is_valid = true;        // gültig, aus demselben Grund
+// Stufe 3 — kontextuelle Schlüsselwörter als gewöhnliche Variablen verwendbar
+let protocol = 6;        // zulässig
+let result = protocol + 1;
+let meta = "header";
+let default = 42;
+print(f"{protocol}, {result}, {meta}, {default}");
 ```
 
-Ein Schlüsselwort ist ein vollständiges Token. `fn_pointer` und
-`is_valid` sind gewöhnliche Bezeichner, und der Compiler akzeptiert sie.
+:::tip{title="Abgleich ganzer Tokens"}
+Schlüsselwörter werden als ganze Tokens abgeglichen. Jeder längere Bezeichner,
+der mit einem Schlüsselwort beginnt — wie `fn_pointer`, `is_valid`, `view_id`
+oder `match_count` — ist überall ein gewöhnlicher Bezeichner.
+:::
 
-## Kontextuell — 109 {#contextual-109}
+---
 
-Kontextuelle Schlüsselwörter übernehmen die Rolle eines Schlüsselworts
-nur dann, wenn die Grammatik sie erwartet. An jeder anderen Position
-sind sie gewöhnliche Bezeichner.
+## Stufe 1 — Kern-reservierte Schlüsselwörter (3) {#tier-1-core-reserved-keywords-3}
 
-Beispielsweise ist `async` nur unmittelbar vor `fn` oder am Beginn eines
-Blockausdrucks ein Schlüsselwort:
+Diese drei Tokens bilden das strukturelle Rückgrat der Verum-Syntax und dürfen
+**niemals** an irgendeiner Position als Bezeichner erscheinen:
+
+| Schlüsselwort | Rolle |
+|---|---|
+| `let` | Variablen- und Musterbindung (`let x = ...;`). |
+| `fn` | Funktions- und Generatordefinition (`fn foo() { ... }`, `fn* gen() { ... }`). |
+| `is` | Einheitlicher Typdefinitionstrenner (`type T is ...;`) und Mustertest-Operator (`x is Some(v)`). |
 
 ```verum
-async fn fetch() { ... }        // Schlüsselwort
-let async = 42;                 // Bezeichner — zulässig
-print(async);                   // Bezeichner — zulässig
+let fn_pointer = compute;   // gültig — nur Ganzwort-Token-Abgleich
+let is_ready = true;        // gültig
 ```
 
-Nachfolgend finden Sie die vollständige Liste kontextueller
-Schlüsselwörter, gruppiert nach Verwendungszweck. Maßgeblich ist die
-Token-Tabelle des Lexers, die 112 `#[token("…")]`-Schlüsselwörter
-enthält — drei davon reserviert, also 109 kontextuell. Diese Seite nennt
-jedes einzelne.
+---
 
-### Sichtbarkeit {#visibility}
+## Stufe 2 — In Bindungsposition abgelehnt (51 weitere; insgesamt 54 nicht bindbar) {#tier-2-refused-in-binding-position-51-additional-54-total-unbindable}
 
-```
-pub    public    internal    protected    private
-```
+Neben `let`, `fn` und `is` lehnt der aktive Parser
+(`crates/verum_fast_parser/src/pattern.rs`) **51 weitere Tokens** in
+Variablenbindungsposition (`let <name> = ...`, Funktionsparameter und
+destrukturierte Musterbindungen) ab — damit sind **insgesamt 54 Bezeichner
+nicht bindbar**.
 
-Wird am Anfang von Elementen verwendet. `private` ist explizit
-(entspricht dem Fehlen jeglicher Sichtbarkeitsangabe).
+### 45 weitere `E071`-Schlüsselwörter {#45-additional-e071-keywords}
 
-### Deklarationen {#declarations}
+Der Versuch, eines der folgenden 45 Wörter (oder eines der 3
+Stufe-1-Schlüsselwörter oben — **insgesamt 48 `E071`-Wörter**) zu binden,
+schlägt mit
+`error<E071>: '<name>' is a reserved keyword and cannot be used as an identifier here`
+fehl:
 
-```
-type    module    mount    link        implement   context   protocol
-extends const     static   meta        ffi         extern    pattern
-using   layer
-```
+| Kategorie | Schlüsselwörter |
+|---|---|
+| **Kontrollfluss (9)** | `if`, `else`, `match`, `return`, `for`, `while`, `loop`, `break`, `continue` |
+| **Bindungen, Casts & Muster (6)** | `as`, `in`, `move`, `checked`, `view`, `with` |
+| **Deklarationen & Sichtbarkeit (8)** | `type`, `where`, `mount`, `const`, `static`, `pub`, `public`, `private` |
+| **Asynchronität, Fehler & Bereinigung (7)** | `async`, `try`, `throw`, `throws`, `defer`, `errdefer`, `finally` |
+| **Sicherheit, FFI & Injektion (4)** | `unsafe`, `ffi`, `extern`, `inject` |
+| **Typen, Linearität & Rekursion (8)** | `affine`, `linear`, `tensor`, `inductive`, `coinductive`, `cofix`, `unknown`, `typeof` |
+| **Verifikation & Staging (3)** | `decreases`, `quote`, `lift` |
 
-Jedes leitet ein Top-Level- oder eingeschlossenes Element ein; siehe die
-entsprechende Element-Produktion in der Grammatik. `link` ist die zweite
-Schreibweise für `mount` — die Produktion `mount_stmt` der Grammatik
-akzeptiert beide. `using [...]` deklariert die Kontexte, die eine
-Funktion anfordert, und ist das Schlüsselwort, auf dem das gesamte
-Kontextsystem aufbaut; `layer` gruppiert `provide`-Anweisungen zu einem
-benannten Bündel (`layer AppLayer { provide Ctx = expr; }`).
+:::warning{title="Alltägliche englische Wörter, die E071 auslösen"}
+Achten Sie bei der Benennung von Variablen oder Schleifenbindungen auf kurze
+englische Substantive und Adjektive in der obigen Tabelle: `view`, `checked`,
+`match`, `in`, `as`, `async`, `move`, `type`, `where`, `with`, `try`, `mount`,
+`lift`, `quote`, `linear`, `unknown` sowie alle Kontrollfluss-Schlüsselwörter
+(`if`, `else`, `for`, `while`, `loop`, `break`, `continue`, `return`) schlagen
+in Bindungsposition mit `E071` fehl. Benennen Sie sie mit einem aussagekräftigen
+Substantiv oder Suffix um (zum Beispiel `view_slice`, `is_checked`, `entry`,
+`kind`).
+:::
 
-`volatile` ist eher ein Zeigertyp-Modifikator als ein
-Element-Schlüsselwort — `*volatile UInt32`, für MMIO — und gehört unten
-zum Typsystem.
+### 6 spezielle Bindungs-, Literal- und Empfänger-Tokens {#6-special-binding-literal-and-receiver-tokens}
 
-### Kontrollfluss {#control-flow}
+Sechs weitere Lexer-Tokens können nicht als einfache Variablen gebunden werden,
+da sie dedizierte Muster-, Literal- oder Empfängerbedeutungen haben:
 
-```
-if    else    match    return    for    while    loop    break    continue    in
-```
-
-`in` erscheint in `for p in iter`, `provide X = v in { ... }` und
-Quantorenbindungen (`forall x in S. P`).
-
-### Async und strukturierte Nebenläufigkeit {#async-and-structured-concurrency}
-
-```
-async    await    spawn       defer    errdefer    try
-yield    throws   select      nursery  recover     finally
-biased   on_cancel
-```
-
-- `biased` — Markierung an `select` für priorisierte Zweigreihenfolge.
-- `on_cancel` — Handler, der an einen `nursery`-Block angehängt wird.
-
-### Funktionsmodifikatoren {#function-modifiers}
-
-```
-pure    mut    const    unsafe    move    ref    default    cofix
-```
-
-- `cofix` — koinduktiver Fixpunkt; siehe
-  [language/copatterns](/de/docs/language/copatterns).
-- `default` ist kontextuell: Eine mit `default` markierte Methode
-  innerhalb von `implement` kann durch Spezialisierungen überschrieben
-  werden. Überall sonst — auch als Variablenname — ist es ein
-  gewöhnlicher Bezeichner.
-
-### Metaprogrammierung {#metaprogramming}
-
-```
-meta    quote    lift    stage
-```
-
-- `quote { ... }` — Quasi-Quotation.
-- `lift(expr)` — stufenübergreifendes Lifting (Cross-Stage-Lift).
-- `stage` — erscheint nur in `$(stage N){ expr }` und `quote(N){ ... }`.
-
-### Pfade und `self` {#paths-and-self}
-
-```
-self    super    crate    Self
-```
-
-- `self` — die aktuelle Instanz (kleingeschrieben) oder das aktuelle
-  Modul innerhalb von Pfaden.
-- `Self` — der implementierende Typ (großgeschrieben), innerhalb von
-  Protokollen und `implement`-Blöcken.
-- `super` — das übergeordnete Modul.
-- `crate` — das Wurzelmodul des Cog.
-
-### Verträge und Verifikation {#contracts-and-verification}
-
-```
-where    requires    ensures    invariant    decreases    result
-```
-
-- `requires` — Vorbedingung.
-- `ensures` — Nachbedingung; `result` verweist auf den Rückgabewert.
-- `invariant` / `decreases` — Schleifenverträge.
-
-### Beweis-DSL {#proof-dsl}
-
-```
-theorem    lemma       axiom        corollary    proof
-calc       have        show         suffices     obtain
-by         qed         induction    cases        contradiction
-forall     exists      tactic       from         implies
-assumption
-```
-
-Taktiknamen sind ebenfalls Schlüsselwörter und keine Bezeichner:
-
-```
-auto    blast    simp    smt    ring    field    omega    trivial
-```
-
-Siehe [language/proof-dsl](/de/docs/language/proof-dsl) und
-[reference/tactics](/de/docs/reference/tactics).
-
-### Typsystem {#type-system}
-
-```
-some                  (* existenziell: some T: Protocol                              *)
-dyn                   (* dynamische Dispatch: dyn Protocol                         *)
-unknown               (* Top-Typ — das Dual zu `!`                                 *)
-universe              (* Universumspolymorphie: universe u                         *)
-Type                  (* Kind / Typ-der-Typen: Type, Type(0), Type(u)              *)
-Prop                  (* Universum beweisirrelevanter Propositionen                *)
-Level                 (* Universumsebenen-Kind: u: Level                           *)
-max                   (* Ebenenarithmetik: max(u, v)                               *)
-imax                  (* imprädikatives Maximum für Π in Prop                      *)
-view                  (* View-Operator auf Muster-Ebene                            *)
-affine                (* affiner Typmodifikator: type affine Foo is …              *)
-linear                (* linearer Typmodifikator: type linear Foo is …             *)
-stream                (* Stream-Literal / Musterpräfix                             *)
-tensor                (* Tensor-Literal + Typpräfix: tensor<3, 4> Float32          *)
-checked               (* &checked-Referenz, Capability-Ref-Modifikator             *)
-with                  (* Capability-Typ: T with [Read, Write]                      *)
-gen                   (* Generatorausdruck-Präfix                                  *)
-set                   (* Mengenkomprehensions-Präfix                               *)
-typeof                (* Laufzeittyp eines Ausdrucks                               *)
-```
-
-Siehe die folgenden Sprachseiten für die Semantik:
-
-- [`affine` / `linear`](/de/docs/language/linearity) — Ressourcenarten-Typen.
-- [`Prop` / `Type(n)` / `universe` / `Level` / `max`](/de/docs/language/universes) — Universumshierarchie.
-- [Abhängige Funktionen](/de/docs/language/dependent-types) — `Π` ist der
-  Name des Kernels für diesen Typ, kein Schlüsselwort: `Pi (x: A) . B`
-  ist ein Parse-Fehler. Eine abhängige Funktion wird als gewöhnliches
-  `fn` geschrieben.
-- [`tensor`](/de/docs/language/tensor-types) — formtypisierte Tensortypen und -literale.
-- [Zeilenpolymorphie](/de/docs/language/row-polymorphism) — erweiterbare Records mit `| r`.
-
-### Werte {#values}
-
-```
-true    false    null
-```
-
-- `null` — das `Maybe.None` roher Zeigertypen; verwenden Sie in sicherem
-  Code `Maybe.None`.
-
-### Der Bottom-Typ {#the-bottom-type}
-
-```
-!       (* Never-Typ — wird in Typposition verwendet: `fn diverge() -> !` *)
-```
-
-`!` ist ein Token sowohl in Ausdrucks- (Negation / bitweises NICHT) als
-auch in Typposition (Never). Der Parser unterscheidet anhand des
-Kontexts.
-
-## Pseudo-Schlüsselwörter {#pseudo-keywords}
-
-### `default` {#default}
-
-Kontextuelles Schlüsselwort innerhalb von `implement`-Blöcken:
+| Token | Warum es keine einfache Variable binden kann |
+|---|---|
+| `mut` | Modifikator für veränderliche Bindung (`let mut x = 1;`); erfordert einen Bezeichner danach. |
+| `ref` | Modifikator für Referenzbindung (`let ref x = v;`); erfordert einen Bezeichner danach. |
+| `true` | Boolesches Literal; wird als Literalmuster statt als Variablenbindung geparst. |
+| `false` | Boolesches Literal; wird als Literalmuster statt als Variablenbindung geparst. |
+| `self` | Methodenempfängerwert und Pfadsegment für das aktuelle Modul; kein `let`-Bindungsmuster. |
+| `Self` | Implementierender Typ innerhalb von `protocol`- und `implement`-Blöcken; kein `let`-Bindungsmuster. |
 
 ```verum
-implement Display for T {
-    default fn fmt(&self) -> Text { ... }       // `default` ist hier ein Schlüsselwort
+// Alle 6 schlagen in einer einfachen `let`-Bindungsposition fehl:
+// let mut = 1;     // erwartet Bindungsnamen nach `mut`
+// let ref = 1;     // erwartet Bindungsnamen nach `ref`
+// let true = 1;    // widerlegbares Literalmuster (E429)
+// let self = 1;    // unerwartetes `self` im Muster
+// let Self = 1;    // unerwartetes `Self` im Muster
+```
+
+---
+
+## Stufe 3 — Kontextuelle Schlüsselwörter {#tier-3-contextual-keywords}
+
+Kontextuelle Schlüsselwörter erhalten ihre Schlüsselwortbedeutung nur in den
+Grammatikpositionen, die sie erwarten. Sie zerfallen in zwei Gruppen:
+dedizierte Lexer-Tokens, die der Muster-Parser als Bindungsnamen zulässt, sowie
+nur vom Parser erkannte kontextuelle Bezeichner, die für den Lexer gewöhnliche
+`Ident`-Tokens sind.
+
+### Kontextuelle Lexer-Schlüsselwörter (58 Tokens) {#contextual-lexer-keywords-58-tokens}
+
+Diese 58 Tokens sind in `crates/verum_lexer/src/token.rs` deklariert und
+werden von `crates/verum_fast_parser/src/pattern.rs` in Bindungsposition
+zugelassen:
+
+| Gruppe | Schlüsselwörter |
+|---|---|
+| **Sichtbarkeit (2)** | `internal`, `protected` |
+| **Module & Deklarationen (12)** | `module`, `link`, `implement`, `protocol`, `extends`, `context`, `using`, `provide`, `layer`, `pattern`, `cog`, `super` |
+| **Modifikatoren & Staging (4)** | `pure`, `volatile`, `meta`, `stage` |
+| **Asynchronität, Streams & Comprehensions (9)** | `await`, `spawn`, `select`, `nursery`, `recover`, `yield`, `stream`, `set`, `gen` |
+| **Verträge & Verifikation (4)** | `requires`, `ensures`, `invariant`, `result` |
+| **Beweis-DSL & Quantoren (18)** | `theorem`, `lemma`, `axiom`, `corollary`, `proof`, `calc`, `have`, `show`, `suffices`, `obtain`, `by`, `qed`, `induction`, `cases`, `contradiction`, `forall`, `exists`, `implies` |
+| **Eingebaute Beweistaktiken (9)** | `auto`, `blast`, `simp`, `smt`, `ring`, `field`, `omega`, `trivial`, `assumption` |
+
+:::note{title="Einschränkung in Ausdrucksposition für Anweisungs- und Klauselanfänge"}
+Obwohl alle 58 obigen Tokens das Muster-Parsing in `pattern.rs` passieren,
+werden einige Deklarations- und Klauselanfänge — `await`, `axiom`, `corollary`,
+`implement`, `lemma`, `module`, `provide`, `pure`, `theorem` und `using` —
+**nicht** als bloße primäre Ausdrücke geparst, und `spawn`, `yield`, `forall`
+sowie `exists` leiten ihre Ausdrucksformen ein, wenn sie am Anfang eines
+Ausdrucks stehen. Vermeiden Sie diese 14 Wörter als lokale Variablennamen;
+alltägliche kontextuelle Namen wie `protocol`, `context`, `meta`, `result`,
+`layer`, `pattern`, `field`, `stage`, `link`, `set`, `gen`, `stream`, `select`,
+`nursery`, `recover`, `internal`, `protected`, `volatile`, `cases`, `proof`,
+`ring`, `auto` und `requires` funktionieren sowohl als Bindungen als auch als
+Ausdrücke einwandfrei.
+:::
+
+Hinweise zu wichtigen kontextuellen Tokens:
+
+- **`cog`**: kanonisches Wurzelmodul-Schlüsselwort (`cog.math.Vector`,
+  `public(cog)`). Der Lexer akzeptiert auch `crate` als Kompatibilitätsalias,
+  das dasselbe `TokenKind::Cog`-Token erzeugt, wobei `cog` die kanonische
+  Verum-Schreibweise ist.
+- **`link`**: akzeptiertes Synonym für `mount` in `mount_stmt`; bevorzugen Sie
+  in neuem Code `mount`.
+- **`layer`**: gruppiert `provide`-Anweisungen zu komponierbaren Kontextschichten
+  (`layer AppLayer { provide Db = db; }`, `layer Full = DbLayer + LogLayer;`).
+- **`volatile`**: Zeigertyp-Modifikator für Memory-Mapped I/O (`*volatile UInt32`,
+  `*volatile mut UInt32`).
+- **`set`, `gen`, `stream`**: Comprehension- und Stream-Präfixe
+  (`set{x for x in xs}`, `gen{x for x in xs}`, `stream[0..100]`); als
+  gewöhnliche Bezeichner verwendbar, wann immer nicht `{` oder `[` folgt.
+- **`select`, `nursery`, `calc`**: Ausdrucksformen, wenn `{` (oder Optionen und
+  `{`) folgt, und ansonsten gewöhnliche Bezeichner (z. B. `select(fd)`).
+- **`result`**: bezieht sich innerhalb von `ensures`-Nachbedingungen auf den
+  Rückgabewert und bleibt anderswo ein gültiger lokaler Variablenname.
+
+### Nur vom Parser erkannte kontextuelle Bezeichner {#parser-only-contextual-identifiers}
+
+Diese Wörter sind für den Lexer **gewöhnliche Bezeichner** (`TokenKind::Ident`).
+Der Parser prüft ihre Schreibweise nur an einer bestimmten syntaktischen
+Position, sodass sie überall sonst völlig uneingeschränkt als Variablen-,
+Parameter- und Funktionsnamen verwendbar sind:
+
+| Wort | Grammatikposition, in der es als Schlüsselwort wirkt |
+|---|---|
+| `default` | Überschreibbarer Elementmodifikator innerhalb von `implement`-Blöcken (`default fn fmt(&self) -> Text`). |
+| `codata` | Koinduktive Typdefinition im Record-Stil (`type Str<A> is codata { head: A, tail: Str<A> };`). |
+| `impl` | Kontextueller Alias für `implement` in statischen Protokolltypen (`fn f(x: impl Display)`). |
+| `biased` | Prioritätsgeordneter `select`-Ausdruck (`select biased { ... }`). |
+| `on_cancel` | Abbruch-Handler an einem `nursery`-Block (`nursery { ... } on_cancel { ... }`). |
+| `tactic` | Deklaration einer benutzerdefinierten Beweistaktik (`tactic my_tactic(...) { ... }`). |
+| `from` | Prämissen- oder Zeugenquelle in `obtain`-, `corollary`- und Theoremverträgen. |
+| `given` | Hypothesenklausel in `theorem`- und `lemma`-Deklarationen. |
+| `ghost` | Nur für Beweise verwendetes, zur Laufzeit gelöschtes Vertragsklauselpräfix in `theorem`- und `lemma`-Deklarationen. |
+| `some` | Präfix für Existenztypen (`some I: Iterator<Item = Int>`). |
+| `dyn` | Präfix für dynamische Protokollobjekttypen (`dyn Display`). |
+| `universe` | Universumsstufen-Parameter in Generics (`fn id<universe u, A: Type(u)>(x: A) -> A`). |
+| `Type` | Typuniversum (`Type`, `Type(0)`, `Type(u)`) und Kind-Annotation (`F: Type -> Type`). |
+| `Prop` | Universum beweisirrelevanter Propositionen (`Prop : Type(1)`). |
+| `Level` | Kind-Annotation der Universumsstufe (`u: Level`). |
+| `max` | Maximum von Universumsstufen (`Type(max(u, v))`). |
+
+```verum
+implement Display for Item {
+    default fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
+        f.write_str(&self.name)
+    }
 }
 
-let default = 42;                               // `default` ist hier ein Bezeichner
+let default = 42;       // gewöhnlicher Bezeichner außerhalb von `implement`
+let tactic = "greedy";  // gewöhnlicher Bezeichner außerhalb von Taktikdeklarationen
+let from = 0;           // gewöhnlicher Bezeichner außerhalb von Beweisklauseln
 ```
 
-### `self` / `Self` {#self-self}
+---
 
-Das kleingeschriebene `self` ist ein Wertparameter; `Self` ist der
-implementierende Typ.
+## Eingebaute Prelude-Varianten-Tokens (4) {#built-in-prelude-variant-tokens-4}
 
-```verum
-implement Foo for Bar {
-    fn method(&self) -> Self { ... }           // Self = Bar
-}
+Vier großgeschriebene Varianten-Namen aus der Prelude werden in
+`crates/verum_lexer/src/token.rs` ebenfalls als dedizierte Tokens gelext, sodass
+`Maybe<T>`- und `Result<T, E>`-Muster und -Ausdrücke direkt und eindeutig
+geparst werden:
+
+```
+Some    None    Ok    Err
 ```
 
-### `in`, `as` {#in-as}
+Insgesamt definiert das `TokenKind`-Enum des Lexers **116** Schlüsselwort- und
+Varianten-Tokens: **3** kern-reservierte + **51** weitere nicht bindbare +
+**58** kontextuelle Lexer-Schlüsselwörter + **4** Prelude-Varianten-Tokens.
 
-Beide sind kontextuell. `in` erscheint in Mustern/Quantoren/`provide`;
-`as` erscheint in Casts, Aliasen und `mount`-Umbenennungen.
+---
 
-Beide sind überall Schlüsselwörter, nicht nur dort, wo die Grammatik sie
-erwartet:
+## Tokens, die keine Schlüsselwörter sind {#tokens-that-are-not-keywords}
 
-```verum
-let as = 5;                    // error<E071>: `as` is a reserved keyword
-let in = 5;                    // error<E071>: `in` is a reserved keyword
+Mehrere aus anderen Sprachen bekannte Symbole und Wörter sind in Verum **keine**
+Schlüsselwörter:
 
-for x in 0..10 { ... }         // `in` als Schlüsselwort
-let y = 3.0 as Int;            // `as` als Cast-Operator
-```
+- **`!`**: Operator-Token (logisches NICHT in Ausdrücken) sowie Never-/Bottom-Typ
+  in Typposition (`fn diverge() -> !`). Verum hat keine Makros mit `!`-Suffix.
+- **`null`**: kein Schlüsselwort. Verwenden Sie `Maybe.None` in sicherem Code
+  oder `core.intrinsics.memory.null_ptr<T>()` / `null_ptr_mut<T>()` für rohe
+  Zeiger.
+- **`Pi`**: kein Schlüsselwort. Abhängige Funktionen werden als gewöhnliche
+  `fn`-Deklarationen geschrieben
+  (`fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n]`).
+- **`imax`**: in Universumsstufen-Ausdrücken nicht unterstützt (verwenden Sie
+  `max(u, v)`).
+- **`struct`, `enum`, `trait`**: keine Verum-Schlüsselwörter — Verum verwendet
+  vereinheitlichte `type Name is ...;`-Definitionen (`type Point is { ... };`,
+  `type Option<T> is None | Some(T);`, `type Display is protocol { ... };`).
 
-Sie werden hier aufgeführt, weil keine Produktion sie benennt — siehe
-[Vom Lexer reserviert](#reserved-by-the-lexer) weiter unten.
-
-## Vom Lexer reserviert {#reserved-by-the-lexer}
-
-Zwanzig weitere Wörter werden vom Lexer beansprucht und als Bezeichner
-zurückgewiesen, obwohl die obigen Produktionen sie nicht nennen. Die
-Grammatik führt sie als `lexer_only_reserved`:
-
-`as` · `checked` · `cofix` · `coinductive` · `extern` · `false` · `in` ·
-`inductive` · `inject` · `lift` · `move` · `private` · `quote` · `ref` ·
-`throw` · `true` · `typeof` · `unknown` · `view` · `with`
-
-```verum
-let move = 5;               // error<E071>: `move` is a reserved keyword
-let view = 5;               // error<E071>: `view` is a reserved keyword
-let other = 5;              // gültig
-```
-
-„Drei reservierte Schlüsselwörter“ ist also eine Aussage über die
-Produktion `reserved_keyword` der Grammatik, nicht über die Namen, die
-ein Autor binden darf. Dreiundzwanzig Wörter werden an einer
-Bindungsposition zurückgewiesen.
-
-## Warum so wenige reserviert? {#why-so-few-reserved}
-
-Nur die drei wesentlichsten Token (`let`, `fn`, `is`) sind vollständig
-reserviert. Alles andere kann in einem Kontext, in dem die Grammatik es
-nicht erwartet, ein Bezeichner sein. Das ist eine bewusste Entscheidung:
-**Schlüsselwörter wachsen mit dem Vokabular der Sprache, aber der
-Benennungsspielraum des Autors sollte es nicht.**
-
-Sie können eine Variable `async`, `impl`, `move` oder `pattern` ohne
-Anführungszeichen und ohne Escape-Syntax benennen — der Compiler löst
-die Mehrdeutigkeit anhand der Position auf.
-
-## Operatoren, die wie Schlüsselwörter aussehen {#operators-that-look-like-keywords}
-
-Diese Token sind **keine** Schlüsselwörter — es sind Operatoren mit
-Schreibweisen, die Schlüsselwörtern ähneln:
-
-| Token    | Art                                              |
-|----------|--------------------------------------------------|
-| `is`     | Reserviertes Schlüsselwort; Musterprüfoperator.  |
-| `as`     | Kontextuelles Schlüsselwort; Typ-Cast-Operator.  |
-| `.await` | Postfix-Operator (Punkt + Schlüsselwort).        |
-| `in`     | Kontextuelles Schlüsselwort; kein Operator.      |
+---
 
 ## Grammatikreferenz {#grammar-reference}
 
-Die maßgebliche Schlüsselwortliste ist die Produktion `keyword` in der
-[Grammatikreferenz](/de/docs/reference/grammar-ebnf):
+Die autoritativen Schlüsselwort-Produktionen finden sich in der Spezifikation
+[Grammatik (EBNF)](/de/docs/reference/grammar-ebnf):
 
 ```ebnf
 keyword = reserved_keyword | primary_keyword | control_flow
@@ -329,13 +275,9 @@ keyword = reserved_keyword | primary_keyword | control_flow
         | lexer_only_reserved ;
 ```
 
-Dazu kommen die Produktion `token` für schlüsselwortähnliche Literale
-(`true`, `false`, `null`) sowie die Produktion `type` für
-Typsystem-Schlüsselwörter (`Self`, `Type`, `Level`, `unknown`).
-
 ## Siehe auch {#see-also}
 
-- **[Syntax](/de/docs/language/syntax)** — wie Schlüsselwörter im
-  Kontext auftreten.
-- **[Operatoren](/de/docs/reference/operators)** — operatorähnliche Token.
-- **[Grammatik](/de/docs/reference/grammar-ebnf)** — die vollständige Grammatik.
+- **[Grammatik (EBNF)](/de/docs/reference/grammar-ebnf)** — vollständige lexikalische und syntaktische Produktionen.
+- **[Syntax](/de/docs/language/syntax)** — geführter Überblick über die Verum-Syntax.
+- **[Operatoren](/de/docs/reference/operators)** — Operatorrangfolge und Assoziativität.
+- **[Eingebaute Funktionen](/de/docs/reference/builtins)** — vom Compiler bereitgestellte Funktionen ohne `!`.

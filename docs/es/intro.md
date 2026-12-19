@@ -5,129 +5,175 @@ description: Explora la plataforma del lenguaje Verum —lenguaje, ejecución, b
 slug: "/es/docs/intro"
 locale: "es"
 canonicalId: "intro"
-canonicalSha256: "5381eb992a1f48c5"
+canonicalSha256: "803a76aaeb51e77e"
 ---
 
 # La plataforma del lenguaje Verum {#the-verum-language-platform}
 
-**Verum reúne un lenguaje de sistemas, un motor de ejecución, una biblioteca estándar,
-herramientas de desarrollo e infraestructura de verificación en una sola plataforma.** Su
-pregunta central de diseño es cómo hacer que los tipos, la memoria, las dependencias,
-los contratos y la arquitectura cooperen a lo largo de toda la vida de un programa.
+**Verum reúne en una sola plataforma un lenguaje de sistemas, un motor de
+ejecución, una biblioteca estándar, herramientas de desarrollo e
+infraestructura de verificación.** Su pregunta central de diseño es cómo
+lograr que los tipos, la memoria, las dependencias, los contratos y la
+arquitectura cooperen a lo largo de toda la vida de un programa.
 
-Puedes empezar con funciones ordinarias, registros y concordancia de patrones.
-Los refinamientos expresan restricciones sobre los valores; los contextos nombran las dependencias;
-los contratos y las pruebas te permiten enunciar y comprobar propiedades más sólidas. La
-ambición de la plataforma es conectar estas capas lo suficientemente cerca como para que cualquier
-afirmación sobre un sistema pueda rastrearse tanto hasta su implementación como hasta su
-validación.
+Puedes comenzar con funciones ordinarias, registros y coincidencia de
+patrones. Los refinamientos expresan restricciones sobre los valores; los
+contextos nombran dependencias; los contratos y las pruebas te permiten
+enunciar y comprobar propiedades más fuertes. La ambición de la plataforma
+es conectar estas capas con la suficiente estrechez como para que cualquier
+afirmación sobre un sistema pueda rastrearse tanto hasta su implementación
+como hasta su validación.
+
+## Verum en 30 segundos {#verum-in-30-seconds}
+
+```verum
+type Positive is Int { self > 0 };
+type Order is { id: Positive, amount: Positive };
+type Status is Pending | Paid(Positive);
+
+implement Order {
+    fn settle(&self) -> Status {
+        Status.Paid(self.amount)
+    }
+}
+
+fn main() {
+    let order = Order { id: 1, amount: 42 };
+    match order.settle() {
+        Status.Paid(total) => print(f"Order {order.id} paid: {total}"),
+        Status.Pending     => print(f"Order {order.id} pending"),
+    }
+}
+```
+
+Guarda esto como `order.vr` y ejecuta `verum run --interp order.vr`
+(imprime `Order 1 paid: 42`) o `verum verify order.vr` para descargar
+estáticamente los refinamientos `Positive`. Una única forma unificada
+`type ... is` abarca tipos de refinamiento, registros y tipos suma;
+`implement` adjunta métodos; `match` verifica exhaustividad;
+`print(f"...")` formatea y escribe la salida sin sintaxis de macros.
 
 ## Elige un punto de partida {#choose-a-starting-point}
 
-| Tu objetivo | Empieza aquí | Continúa con |
-|-------------|--------------|--------------|
+| Tu objetivo | Comienza aquí | Continúa con |
+|-------------|---------------|--------------|
+| Venir de Rust, TypeScript, Go o C++ | [Modelo mental y piedra de Rosetta](/es/docs/getting-started/mental-model) | [Guías de migración](/es/docs/migrating/from-rust) |
 | Ejecutar un programa | [Instalación](/es/docs/getting-started/installation) | [Tu primera hora](/es/docs/getting-started/first-hour) |
 | Aprender la sintaxis | [Recorrido por el lenguaje](/es/docs/getting-started/tour) | [Referencia del lenguaje](/es/docs/language/overview) |
 | Construir una aplicación | [Estructura del proyecto](/es/docs/getting-started/project-structure) | [Biblioteca estándar](/es/docs/stdlib/overview) |
 | Añadir comprobaciones de corrección | [Tipos de refinamiento](/es/docs/language/refinement-types) | [Contratos](/es/docs/verification/contracts) |
-| Comprender la ejecución | [Niveles de ejecución](/es/docs/architecture/runtime-tiers) | [Canalización de compilación](/es/docs/architecture/compilation-pipeline) |
+| Entender la ejecución | [Niveles de ejecución](/es/docs/architecture/runtime-tiers) | [Pipeline de compilación](/es/docs/architecture/compilation-pipeline) |
 | Investigar un diagnóstico | [Diagnósticos](/es/docs/reference/diagnostics) | [Referencia de la CLI](/es/docs/reference/cli-commands) |
 
 ## Cómo encajan las capas {#how-the-layers-fit-together}
 
 ### Lenguaje y datos {#language-and-data}
 
-Los registros, los tipos suma y la concordancia exhaustiva modelan tu dominio. Los protocolos
-y los genéricos expresan comportamiento reutilizable. `List`, `Map`, `Set` y `Text`
-proporcionan un vocabulario común de colecciones, mientras que `Result` y `Maybe`
-representan operaciones falibles y valores opcionales.
+Los registros, los tipos suma y la coincidencia de patrones exhaustiva
+modelan tu dominio. Los protocolos y los genéricos expresan comportamiento
+reutilizable. `List`, `Map`, `Set` y `Text` proporcionan un vocabulario
+común de colecciones, mientras que `Result` y `Maybe` representan
+operaciones falibles y valores opcionales.
 
-Empieza con [tipos](/es/docs/language/types) y luego explora
+Comienza con [tipos](/es/docs/language/types) y luego explora
 [protocolos](/es/docs/language/protocols) y
-[genéricos](/es/docs/language/generics). Los nombres de tipo cualificados identifican el
-módulo al que pertenece una declaración; dos registros con campos idénticos pueden
-seguir siendo tipos diferentes.
+[genéricos](/es/docs/language/generics). Los nombres de tipo calificados
+identifican el módulo propietario de una declaración; dos registros con
+campos idénticos pueden seguir siendo tipos distintos.
 
 ### Ejecución y memoria {#execution-and-memory}
 
-El compilador rebaja el código fuente a bytecode de Verum. El intérprete ejecuta
-ese bytecode directamente, mientras que LLVM AOT lo compila a un programa nativo.
-Usa modos explícitos al comparar el comportamiento:
+El compilador reduce el código fuente a bytecode de Verum. El intérprete
+ejecuta ese bytecode directamente, mientras que LLVM AOT lo compila a un
+programa nativo. Usa modos explícitos al comparar el comportamiento:
 
 ```bash
 verum run --tier interpret events.vr
 verum run --tier aot events.vr
 ```
 
-Los modos comparten el lenguaje y la representación intermedia, pero su
-cobertura de implementación debe evaluarse para la carga de trabajo que utilices.
-La [guía del entorno de ejecución](/es/docs/architecture/runtime-tiers) explica la
-selección de modos y sus limitaciones.
+Los modos comparten el lenguaje y la representación intermedia, pero la
+cobertura de su implementación debe evaluarse para la carga de trabajo que
+utilices. La [guía de ejecución](/es/docs/architecture/runtime-tiers)
+explica la selección de modos y sus limitaciones.
 
-Los calificadores de referencia describen la política de acceso y comprobación. Son
-independientes del modo de ejecución y de la propiedad o liberación de recursos.
-Lee la [guía de referencias](/es/docs/language/references) antes de depender de un
+Los calificadores de referencia describen la política de acceso y
+comprobación. Son independientes del modo de ejecución y de la propiedad o
+liberación de recursos. Lee la
+[guía de referencias](/es/docs/language/references) antes de depender de un
 calificador de referencia para expresar una garantía de tiempo de vida.
 
 ### Dependencias, concurrencia y bibliotecas {#dependencies-concurrency-and-libraries}
 
-La cláusula `using [...]` de una función nombra los contextos que necesita. Esto hace que
-dependencias como el registro de eventos y los relojes formen parte de su interfaz. Consulta el
+La cláusula `using [...]` de una función nombra los contextos que necesita.
+Esto convierte dependencias como el registro de eventos y los relojes en
+parte de su interfaz. Consulta el
 [sistema de contextos](/es/docs/language/context-system).
 
-Las API asíncronas también tienen contratos de ejecución. En la implementación actual,
-llamar a una función asíncrona inicia su cuerpo de forma inmediata; no asumas que
-pasar un resultado ya calculado a un envoltorio de tiempo de espera o cancelación
-vuelva interrumpible la operación original. La
-[guía de asincronía](/es/docs/language/async-concurrency) explica los límites de las operaciones.
+Las API asíncronas también tienen contratos de ejecución. En la
+implementación actual, llamar a una función asíncrona inicia su cuerpo de
+forma inmediata; no asumas que pasar un resultado ya calculado a un
+envoltorio de tiempo límite o cancelación haga interrumpible la operación
+original. La [guía de asincronía](/es/docs/language/async-concurrency)
+explica los límites de las operaciones.
 
-La [biblioteca estándar](/es/docs/stdlib/overview) abarca colecciones fundamentales,
-E/S, concurrencia y módulos de aplicación. Usa la referencia y el estado documentado
-de cada módulo para evaluar su API y las rutas soportadas.
+La [biblioteca estándar](/es/docs/stdlib/overview) abarca colecciones
+fundamentales, E/S, concurrencia y módulos de aplicación. Usa la referencia
+de cada módulo y su estado documentado para evaluar su API y las rutas
+admitidas.
 
 ### Contratos, pruebas y arquitectura {#contracts-proofs-and-architecture}
 
-Los refinamientos colocan predicados sobre los tipos. Los contratos expresan requisitos y
-poscondiciones. La configuración de verificación determina si una obligación se
-comprueba durante la ejecución, se descarga estáticamente o va acompañada de un
-certificado. Las comprobaciones en tiempo de ejecución tienen un coste en tiempo de ejecución; las garantías de las pruebas dependen
-de la propiedad, las construcciones soportadas y las suposiciones declaradas.
+Los refinamientos colocan predicados sobre los tipos. Los contratos
+expresan requisitos y poscondiciones. La configuración de verificación
+determina si una obligación se comprueba durante la ejecución, se descarga
+estáticamente o se acompaña de un certificado. Las comprobaciones en tiempo
+de ejecución tienen un costo en tiempo de ejecución; las garantías de
+prueba dependen de la propiedad, las construcciones admitidas y las
+suposiciones declaradas.
 
-Lee [contratos](/es/docs/verification/contracts) para propiedades a nivel de aplicación,
-[pruebas](/es/docs/verification/proofs) para el trabajo explícito con pruebas
-y el [núcleo confiable](/es/docs/architecture/trusted-kernel) para conocer la
-frontera de comprobación. La verificación de una propiedad no certifica por sí sola
-el compilador, las bibliotecas ni el entorno de despliegue.
+Lee [contratos](/es/docs/verification/contracts) para propiedades a nivel
+de aplicación, [pruebas](/es/docs/verification/proofs) para trabajo
+explícito de demostración, y el
+[núcleo confiable](/es/docs/architecture/trusted-kernel) para conocer el
+límite de comprobación. La verificación de una propiedad no certifica por
+sí sola al compilador, las bibliotecas ni el entorno de despliegue.
 
-[Arquitectura como tipos](/es/docs/architecture-types) extiende la misma idea
-a las capacidades, dependencias e invariantes de frontera. Las afirmaciones arquitectónicas
-y su estado de ciclo de vida hacen que la estructura prevista sea inspeccionable.
+[La arquitectura como tipos](/es/docs/architecture-types) extiende la misma
+idea a capacidades, dependencias e invariantes de frontera. Las
+afirmaciones arquitectónicas y su estado de ciclo de vida hacen
+inspeccionable la estructura prevista.
 
-### Herramientas y el ciclo de desarrollo {#tools-and-the-development-loop}
+### Herramientas y ciclo de desarrollo {#tools-and-the-development-loop}
 
-La CLI reúne la compilación y la ejecución junto con comandos para
-formatear, probar y analizar. La integración con el editor utiliza el servidor
-de lenguaje. Empieza con las [herramientas de la CLI](/es/docs/tooling/cli),
-el [soporte para editores](/es/docs/tooling/lsp) o la
+La CLI unifica la compilación y la ejecución junto con comandos para
+formateo, pruebas y análisis. La integración con editores utiliza el
+servidor de lenguaje. Comienza con las
+[herramientas de CLI](/es/docs/tooling/cli), el
+[soporte para editores](/es/docs/tooling/lsp) o la
 [referencia de comandos](/es/docs/reference/cli-commands).
 
 ## Implementación actual {#current-implementation}
 
-**Limitaciones conocidas:** la cobertura del intérprete y de AOT nativo
+**Limitaciones conocidas:** la cobertura del intérprete y la de AOT nativo
 no son intercambiables. La destrucción nativa de recursos y algunas
-combinaciones de tipos genéricos e invocables importados aún presentan brechas abiertas
-de corrección. La presencia de una API, una comprobación de tipos exitosa o una ejecución aprobada
-en el intérprete no demuestran que el mismo programa esté listo para un
-despliegue nativo. Consulta la [guía de ejecución](/es/docs/architecture/runtime-tiers)
-y [referencias](/es/docs/language/references) para conocer los contratos afectados.
+combinaciones de tipos genéricos importados y tipos invocables aún presentan
+brechas abiertas de corrección. La presencia de una API, una comprobación
+de tipos exitosa o una ejecución aprobada en el intérprete no demuestran
+que el mismo programa esté listo para un despliegue nativo. Consulta la
+[guía de ejecución](/es/docs/architecture/runtime-tiers) y las
+[referencias](/es/docs/language/references) para conocer los contratos
+afectados.
 
-Para una evaluación concreta, registra la versión de la cadena de herramientas, el destino,
-el modo de ejecución y la configuración; ejercita las rutas de éxito y de fallo del programa
-en esa configuración. Comprueba la salida observable y el comportamiento de los recursos,
-además del código de salida del proceso. Conserva esas comprobaciones junto con la
-aplicación para poder evaluar los cambios en la cadena de herramientas frente a los
-mismos requisitos.
+Para una evaluación concreta, registra la versión de la cadena de
+herramientas, el destino, el modo de ejecución y la configuración; ejercita
+las rutas de éxito y de fallo del programa en esa configuración. Verifica
+tanto la salida observable y el comportamiento de los recursos como el
+código de salida del proceso. Mantén esas comprobaciones junto con la
+aplicación para poder evaluar cambios en la cadena de herramientas frente a
+los mismos requisitos.
 
-La fiabilidad industrial es el objetivo de ingeniería de la plataforma. La disponibilidad operativa es
-una propiedad de una configuración soportada y de una carga de trabajo validada, con
-límites explícitos y evidencia que respalde las garantías de las que dependes.
+La fiabilidad industrial es el objetivo de ingeniería de la plataforma. La
+preparación es una propiedad de una configuración admitida y una carga de
+trabajo validada, con límites explícitos y evidencia detrás de las
+garantías de las que dependes.

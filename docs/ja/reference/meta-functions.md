@@ -1,24 +1,29 @@
 ---
 sidebar_position: 9
 title: メタ関数
-description: "`@` 接頭辞を持つコンパイル時関数の完全なレジストリ。"
+description: "`@` 接頭辞のコンパイル時関数および式位置のコンパイラプリミティブの完全なレジストリ。"
 locale: "ja"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "f07059fd05e73d0b"
+canonicalSha256: "f6c9b767e53ba4cd"
 slug: "/ja/docs/reference/meta-functions"
 ---
 
 # メタ関数 {#meta-functions}
 
-Verum では、**コンパイル時**の構成要素に対して一貫して `@` 接頭辞を使用します。属性（`@derive(Debug)`）、ユーザー定義マクロ（`@sql_query("...")`）、そしてここで説明するコンパイラ組み込みの**メタ関数**がそれに当たります。Rust 風の `!` 接尾辞は言語内のどこにも存在しません。
+Verum は、宣言属性（`@derive(Clone)`）、ユーザー定義マクロ（`@sql_query("...")`）、
+そしてここで解説する式位置の**メタ関数**に至るまで、コンパイル時およびコンパイラ
+組み込みの構文に一貫して `@` 接頭辞を使用します。言語のどこにも Rust スタイルの
+`!` 接尾辞は存在しません。
 
-すべてのメタ関数には以下の特徴があります。
+コンパイラは、パーサ（`verum_fast_parser`）、型チェッカ（`verum_types`）、および
+VBC（Verum バイトコード）コード生成器（`verum_vbc`）で共有される単一の正規
+レジストリ（`crates/verum_ast/src/meta_fn.rs::REGISTRY`）に対して、式位置の
+すべての `@name(...)` 呼び出しを検証します。
 
-- 実行時ではなく**コンパイル時**に実行されます。
-- **実行時コストがゼロ**であり、その結果は出力に畳み込まれます。
-- **式が期待される場所ならどこにでも**記述できます（一部は属性位置にも記述できます）。
+## メンタルモデルと文法 {#mental-model-and-grammar}
 
-文法:
+文法では 21 個のコアメタ関数名を `meta_function_name` 配下に直接列挙しています。
+残りの登録済み式位置フォームは `meta_call` を通じて式位置に到達します：
 
 ```ebnf
 meta_function      = '@' , meta_function_name , [ '(' , [ argument_list ] , ')' ] ;
@@ -29,143 +34,179 @@ meta_function_name = 'const' | 'error' | 'warning' | 'stringify' | 'concat' | 'c
                    | 'is_struct' | 'is_enum' | 'is_tuple' | 'implements' ;
 ```
 
-:::info{title="この生成規則以外の名前はどう扱われるか"}
-
-上記の生成規則は文法上の列挙です。コンパイラはこれより広い集合――数値系（`@abs`、`@sqrt`、`@min`、`@max`、`@clamp`、`@pow`、…）、バックエンドのエスケープハッチ（`@intrinsic`、`@vbc`、`@asm`）、および少数のランタイムヘルパー――を認識しますが、**認識対象外のすべての名前は呼び出し箇所で名前付きで拒否されます。**
+コンパイル時構成、トークン文字列化、および多相数値演算を組み合わせた最小限の例：
 
 ```verum
-let v = @zzznotathing(1);
-// error<E0410>: unknown meta-function `@zzznotathing`: no compiler builtin
-//               and no `meta` declaration of that name is in scope
+fn main() {
+    let label = @stringify(x + 2 * y);          // "x + 2 * y"
+    let greeting = @concat("Hello, ", "Verum"); // "Hello, Verum"
+    let best = @max(12, 42);                    // 42 (Int)
+    let is_64 = @cfg(target_pointer_width = "64");
+
+    print(f"{greeting} ({label}, max={best}, 64-bit={is_64})");
+}
 ```
 
-アリティ（引数の個数）と引数の種類も同様に検査されます。
+### レジストリによる強制と診断 {#registry-enforcement-and-diagnostics}
+
+式位置に出現するすべての `@name(...)` は、型推論が結果型を割り当てる前に
+`verum_ast::meta_fn::REGISTRY`（およびオープンな `@builtin_*` 名前空間）に対して
+チェックされます。暗黙的に `Unit` や `nil` へフォールバックすることはありません。
+
+| コード | 条件 | 例 |
+|--------|------|-----|
+| `E0410` | 未知のメタ関数（コンパイルエラー）：`@name` が `verum_ast::meta_fn::REGISTRY` にも `@builtin_*` にも存在せず、スコープ内の `meta` 宣言にも一致しません。編集距離 3 以内に候補がある場合は "did you mean" の提案が含まれます。 | `@zzznotathing(1)` |
+| `E0441` | `@name` はモジュール内で宣言された `meta` マクロに一致しますが、式レベルのマクロ展開がまだローワリングされていません。 | `@my_macro(1)` |
+| `E0442` | `@name` は `Status::Unimplemented` として登録されています（言語で予約済みですが、ローワリングが存在しません）。`nil` を返すのではなく、名前を示して拒否されます。 | `@type_name(Int)` |
+| `E0443` | 引数の個数が登録済みの `Arity` 契約（`Exact`、`Range`、または `AtLeast`）に違反しています。 | `@abs(1, 2, 3)` または `@abs()` |
+| `E0444` | 引数の種類が登録済みの `ArgKind` 契約（`TextLiteral`、`Ident`、`Numeric`、`Float`、`Interval`）に違反しているか、キュービカル型マーカーが値位置で使用されています。 | `@sqrt("text")` または `@intrinsic(foo)` |
+| `E0445` | プログラム自身の `@error("...")` 呼び出しによって発生したコンパイル時診断。 | `@error("unsupported target")` |
+| `E0446` | 引数個数が 0 ではないメタ関数が括弧なしで裸のまま指定されています（ファーストクラスの値として渡すことはできません。ラムダでラップしてください）。 | `integrate(@sin, 0.0, 3.14, 1000)` |
+
+:::info{title="裸の `@name` と `@name()`"}
+
+アリティが 0 のメタ関数（`@file`、`@line`、`@column`、`@module`、`@function`、
+`@builtin_i0`、`@builtin_i1`）は、括弧あり・なしのどちらでも記述できます：
+`@file` と `@file()` は同一です。
+
+アリティが 0 ではない正確なアリティを持つメタ関数は、関数値として裸のまま渡す
+ことはできません。ラムダでラップしてください：
 
 ```verum
-@abs(1, 2, 3)   // error<E0443>: `@abs` takes exactly 1 argument, but 3 were given
-@abs()          // error<E0443>: `@abs` takes exactly 1 argument, but 0 were given
-@sqrt("text")   // error<E0444>: `@sqrt` argument 1 must be a number, but it is `Text`
-```
+// E0446 で拒否される：
+// integrate(@sin, 0.0, 3.14159265, 100000)
 
-言語が予約しているものの、コンパイラがまだローワリングできない名前も同様に拒否され、2 つのうちのどちらであるかが示されます。
-
-```verum
-@type_name(Int)
-// error<E0442>: `@type_name` is not implemented: the grammar's
-//               `meta_function_name` production lists it, but no lowering
-//               exists, so the call has no value to produce
+// 有効：
+integrate(|x| @sin(x), 0.0, 3.14159265, 100000)
 ```
 
 :::
 
-:::note{title="以前の動作と、この変更が重要である理由"}
+## コンパイル時評価とキュービカル区間 {#compile-time-evaluation-and-cubical-intervals}
 
-これが修正されるまで、上記の 4 つの呼び出しはいずれもビルドを停止させませんでした。パーサーは `warning<E0410>: unknown meta-function` を出力し、式は `Unit` 型を取り、呼び出しは `nil` にローワリングされていました。
+### `@const(expr, ...)` {#const-expr}
 
-`nil` は正当な結果と区別がつかないため、問題が表面化するのはたまたま `Unit` 型が適合しない場合だけでした。
+- **アリティ:** `AtLeast(1)` (`[Any]`) · **文法リスト:** あり · **状態:** 実装済み
 
-```verum
-const REV: Text = @project_git_revision();
-// warning: unknown meta-function `@project_git_revision`
-// error<E400>: Type mismatch: expected 'Text', found 'Unit'
-```
-
-表面化するのはその半分のケースにすぎませんでした。もう半分の静かなケースでは 2 行目のエラーすら出ません。*文（statement）*の位置では `Unit` こそがまさに求められる型であるため、型の不一致は起きず、何も報告されませんでした。
+配列サイズや定数宣言など、定数評価が要求される文脈において式のコンパイル時評価を
+強制します。`@const` にはコンパイル時の値ローワリングが必要であり、VBC コード生成
+より前に実体化できない式は拒否されます。
 
 ```verum
-// 現在のスレッドを譲るための直接記述された Linux システムコール:
-@cfg(target_arch = "x86_64")  { @syscall(24); }
-@cfg(target_arch = "aarch64") { @syscall(124); }
-// warning: unknown meta-function `@syscall`
-// …それ以外の出力はなし。両方の分岐が空にコンパイルされたため、
-// yield_now を呼ぶスピンループがスケジューラに制御を譲ることはなく、
-// クラッシュも誤った値も出ず、誰も読まない警告だけが残りました。
+const MAX_WINDOW: Int = @const(128 * 16);
+type Buffer is [Byte; @const(64 * 4)];
 ```
 
-同じ沈黙によって `File.size()` も答えを失っていました。`core/io/file.vr` はメタ関数ではない `@zeroed()` で `fstat(2)` バッファを構築していたため、バッファは 0 バイトのオブジェクトとして FFI に渡されていたのです。
+### キュービカル区間プリミティブ {#cubical-interval-primitives}
 
-:::
+登録された 6 つの区間演算は、検査済みの `Interval` オペランドを用いてキュービカル
+型カーネル内で実行されます：
 
-以下で **Not yet callable（未対応）** と記されているセクションはこの状態にあります。組み込み機能自体はコンパイラに実装されていますが、まだどの表記法からも到達できません。現在これらを呼び出すと、暗黙に `nil` になるのではなく、その名前を明示したエラーになります。
+| 関数 | アリティ | 引数 | 戻り値 | 状態 |
+|------|----------|------|--------|------|
+| `@builtin_i0()` | `Exact(0)` | — | `Interval` | 実装済み |
+| `@builtin_i1()` | `Exact(0)` | — | `Interval` | 実装済み |
+| `@builtin_interval_rev(i)` | `Exact(1)` | `[Interval]` | `Interval` | 実装済み |
+| `@builtin_interval_meet(i, j)` | `Exact(2)` | `[Interval, Interval]` | `Interval` | 実装済み |
+| `@builtin_interval_join(i, j)` | `Exact(2)` | `[Interval, Interval]` | `Interval` | 実装済み |
+| `@builtin_interval_eq(i, j)` | `Exact(2)` | `[Interval, Interval]` | `Bool` | 実装済み |
 
-:::
+- `@builtin_i0` と `@builtin_i1` は区間の端点 `0` と `1` を生成します。
+- `@builtin_interval_rev(i)` は端点反転（`1 - i`）を計算します。
+- `@builtin_interval_meet(i, j)` と `@builtin_interval_join(i, j)` はド・モルガン束の
+  交わり（meet: `i ∧ j`）および結び（join: `i ∨ j`）を計算します。
+- `@builtin_interval_eq(i, j)` は 2 つの区間項の等価性を比較します。
 
-## 評価と診断 {#evaluation-and-diagnostics}
+### オープンな `@builtin_*` 名前空間 {#the-open-builtin-namespace}
 
-### `@const(expr)` {#const-expr}
+（上記の明示的な 6 つの区間行を除く）`builtin_` で始まる名前を持つ式位置の呼び出し
+はすべて、オープンな `@builtin_*` 名前空間（`verum_ast::meta_fn::is_builtin_namespace`）
+に属します。その意味論と結果型は、`REGISTRY` 内の固定アリティ行ではなく、標準
+ライブラリの宣言箇所に由来します。
 
-式のコンパイル時評価を強制します。定数性が要求される文脈（配列サイズ、篩型など）でコンパイラが自動的に定数畳み込みを行っていない場合に有用です。
+この名前空間にあるいくつかのキュービカルプリミティブには、専用の型チェッカ規則が
+適用されます：
 
-```verum
-const MAX_WINDOW: Int = @const(compute_max_window(128, 16));
+- `@builtin_unglue(g)` — キュービカル `Glue` 値をそのキャリア型へ除去します
+  （引数 1 つ。`Glue` 以外の引数は `E0444` で失敗します）。
+- `@builtin_hcomp(phi, walls, base)` — 区間範囲 `phi: Interval`、壁族
+  `Interval -> A`、および基底証人 `base: A` に対する同質合成（homogeneous
+  composition）を行います（引数 3 つ）。
+- `@builtin_path_app(p, i)` — キュービカル `Path` `p` を `i: Interval` に適用
+  します（引数 2 つ）。
+- `@builtin_transport(p, x)` — 型のパス `p` に沿って `x` を輸送（transport）
+  します（引数 2 つ）。
 
-type Buffer is [Byte; @const(max_size())];
-```
+キュービカル**型**マーカー（型レベルの `@builtin_*` エイリアスターゲットなど）を
+値位置で使用すると、`E0444` で拒否されます。
 
-`@const` は、*意味的に*純粋であり、かつコンパイル時入力のみで評価可能な式にのみ適用できます。状態を読み取る呼び出し（`&mut`、IO、ティックカウンタなど）はコンパイルエラーになります。
+## コンパイル時診断 {#compile-time-diagnostics}
 
 ### `@error("msg")` {#error-msg}
 
-指定したメッセージでコンパイル時エラーを出力し、コンパイルを中止します。
+- **アリティ:** `Exact(1)` (`[TextLiteral]`) · **文法リスト:** あり · **状態:** 実装済み
+
+リテラルメッセージを伴うコンパイル時エラー（`E0445`）を発行し、コンパイルを
+中断します。引数はテキストリテラルでなければなりません（それ以外は `E0444`）。
 
 ```verum
 @cfg(target_endian = "big")
-@error("verum_foo requires little-endian");
+@error("this cog requires a little-endian target");
 ```
-
-サポートされていないビルドを防ぐため、`@cfg(...)` の下で条件付きで使われることが多くあります。
 
 ### `@warning("msg")` {#warning-msg}
 
-コンパイル時警告を出力しますが、コンパイルは続行します。メッセージは `verum build` の出力に `[W]` マーカー付きで表示されます。
+- **アリティ:** `Exact(1)` (`[TextLiteral]`) · **文法リスト:** あり · **状態:** 実装済み
+
+リテラルメッセージを伴うコンパイル時警告を発行してコンパイルを続行し、`()` に
+評価されます。引数はテキストリテラルでなければなりません。
 
 ```verum
-@warning("Deprecated: use the new API");
+@warning("deprecated configuration flag enabled");
 ```
 
 ## トークン操作 {#token-manipulation}
 
-### `@stringify(tokens)` {#stringify-tokens}
+### `@stringify(expr)` {#stringify-expr}
 
-任意のトークン列を受け取り、そのソース形式を（空白を正規化したうえで）そのまま `Text` リテラルとして返します。
+- **アリティ:** `Exact(1)` (`[Any]`) · **文法リスト:** あり · **状態:** 実装済み
+
+`expr` を評価することなく、整形されたソーステキストをコンパイル時 `Text` 定数と
+して返します。
 
 ```verum
-let lhs = @stringify(x + 2 * y);       // "x + 2 * y"
+let lhs: Text = @stringify(x + 2 * y);  // "x + 2 * y"
 ```
-
-主にマクロ内部で人間が読めるエラーメッセージを生成するために使われます。
 
 ### `@concat(a, b, ...)` {#concat-a-b}
 
-引数（すべてリテラル）をコンパイル時に単一の `Text`、`Ident`、または整数へ連結します。
+- **アリティ:** `AtLeast(0)` (`[Any]`) · **文法リスト:** あり · **状態:** 実装済み
+
+0 個以上のリテラル引数をコンパイル時に単一の `Text` 定数へ畳み込みます。引数
+0 個の `@concat()` も有効であり、空文字列 `""` に評価されます。リテラル以外の
+引数はローワリング時に拒否されます。
 
 ```verum
+const EMPTY: Text = @concat();
 const GREETING: Text = @concat("Hello, ", "world!");
 ```
 
-マクロ内部で新しい識別子を合成するために使われます。
+## ビルド構成 {#build-configuration}
 
-```verum
-meta fn getter(name: ident) -> TokenStream {
-    let g = @concat("get_", name);
-    quote { fn $g(&self) -> Self.$name { self.$name } }
-}
-```
+### `@cfg(predicate)` {#cfg-predicate}
 
-## ビルド設定 {#build-configuration}
+- **アリティ:** `Exact(1)` (`[CfgPredicate]`) · **文法リスト:** あり · **状態:** 実装済み
 
-### `@cfg(condition)` {#cfg-condition}
+`CfgEvaluator` を介してコンパイル時構成述語を評価し、`Bool` 定数を生成します。
+サポートされている述語形式：
 
-**コンパイル時**の設定述語を評価し、`Bool` を返します。
-
-条件では以下を検査できます。
-
-- ビルドフラグ:    `@cfg(feature = "async")`
-- ターゲット:      `@cfg(target_os = "linux")`
-- プロファイル:    `@cfg(profile = "release")`
-- 論理積:          `@cfg(all(unix, feature = "foo"))`
-- 否定:            `@cfg(not(windows))`
-- 論理和:          `@cfg(any(debug, test))`
+- フィーチャーフラグ：`@cfg(feature = "async")`
+- ターゲット OS / アーキテクチャ / ポインタ幅 / エンディアン：`@cfg(target_os = "linux")`、
+  `@cfg(target_arch = "aarch64")`、`@cfg(target_pointer_width = "64")`
+- プラットフォームファミリ / モード：`@cfg(unix)`、`@cfg(windows)`、`@cfg(debug)`、
+  `@cfg(test)`
+- コンビネータ：`@cfg(all(unix, feature = "tls"))`、`@cfg(any(debug, test))`、
+  `@cfg(not(windows))`
 
 ```verum
 fn handle(duration: Int) {
@@ -174,37 +215,38 @@ fn handle(duration: Int) {
     }
 }
 
-// コンパイル時分岐 — 到達不能コードは除去される:
 @cfg(target_os = "linux")
 type Backend is EpollBackend;
 @cfg(target_os = "macos")
 type Backend is KqueueBackend;
 ```
 
-属性としての `@cfg` は、それが注釈する宣言を選択します。ファイル全体の選択にはファイルの `module` ヘッダに記述し、`mount` に付けた条件はそのインポートのみを選択します。選択にはコンパイルターゲットが使われ、シグネチャの収集時やインクリメンタルな本体のコンパイル時も同様です。非アクティブな親は子を有効にできず、偽と評価される条件の後であっても不正な形式のモジュール条件はエラーになります。
-
-`@cfg` 条件の完全な形式については [reference/attribute-registry](/ja/docs/reference/attribute-registry) を参照してください。
+宣言属性またはブロック属性として使用した場合、`@cfg` は型検査の前に非アクティブな
+項目、メソッド、バリアントケース、ペイロードフィールド、および文ブロックを除外
+します。[属性](/ja/docs/language/attributes#conditional-compilation-cfg)および
+[属性レジストリ](/ja/docs/reference/attribute-registry#conditional-compilation)を
+参照してください。
 
 ## ソース位置 {#source-location}
 
-これらのメタ関数は**引数を取らず**、呼び出し箇所の位置を返します。
+5 つのソース位置メタ関数はすべて引数 0 個（`Exact(0)`）を取り、`meta_function_name`
+に列挙されており、裸の形（`@file`）でも呼び出し形式（`@file()`）でも記述できます。
 
-:::caution{title="`@line()` と `@column()` は 0 を返し、`@file()` はモジュール名を返す"}
+:::caution{title="`@file`、`@line`、および `@column` の現在のコード生成出力"}
 
-配布されているコンパイラでの計測結果として、`@line()` と `@column()` はどこでも **0** を返し、`@file()` はパスではなく外側の関数のモジュール接頭辞を返します。コード生成が呼び出しのソース位置を保持しておらず、これら 3 つの背後にあるアクセサ本体が `Placeholder` となっているためです。
-
-以下のシグネチャは仕様上の契約であり、実際の返り値はまだその契約を満たしていません。変更履歴ではなくここに記しているのは、`@line()` をログ出力して `0` が返ってきた読者が、自身のプログラムではなくコンパイラ側の挙動であると把握できるようにするためです。
-
-`@module()` と `@function()` は正しく動作します。
+`@module()` と `@function()` は囲むモジュールパスと関数名を生成します。
+`@line()` と `@column()` は現在 `0` に評価され、`@file()` は呼び出し箇所ごとの
+ソース位置がまだ VBC コード生成に引き回されていないため、囲むモジュールの接頭辞を
+返します。
 
 :::
 
 ### `@file()` {#file}
 
-ソースファイルのパスを `Text` として返します。
+現在のソース位置のファイル識別子を `Text` として返します。
 
 ```verum
-print(f"logged from {@file()}");       // src/foo.vr からのログ
+print(f"logged from {@file()}");
 ```
 
 ### `@line()` {#line}
@@ -212,406 +254,331 @@ print(f"logged from {@file()}");       // src/foo.vr からのログ
 ソースの行番号を `Int` として返します。
 
 ```verum
-print(f"at line {@line()}");           // 42 行目
+print(f"at line {@line()}");
 ```
 
 ### `@column()` {#column}
 
-列番号（1 始まり）を `Int` として返します。
+1 始まりのソース列番号を `Int` として返します。
 
 ### `@module()` {#module}
 
-現在のモジュールのドット区切りパスを `Text` として返します。
+現在のモジュールのドット区切りパスを `Text` として返します（例：`"cog.net.server"`）。
 
 ```verum
-@module()   // "crate.net.server"
+let here: Text = @module();  // "cog.net.server"
 ```
 
 ### `@function()` {#function}
 
-現在の関数名を `Text` として返します。
+囲む関数の単純名を `Text` として返します。
 
 ```verum
 fn handle(req: Request) -> Response {
-    log(@function(), req);   // "handle"
-    ...
+    log(@function(), req);  // "handle"
+    process(req)
 }
 ```
 
-## 数値 {#numeric}
+## 数値演算 {#numeric}
 
-13 個の数値メタ関数は、それぞれ単一の VBC（Verum バイトコード）命令に畳み込まれます。これらは文法の `meta_function_name` 生成規則には含まれず、任意のパスを受け入れる `meta_call` を経由して式位置に到達しますが、コンパイラはすべてを実装しています。
+14 個の数値メタ関数は単一の VBC 命令へ直接ローワリングされます。これらは
+`meta_call` を通じて式位置に入り、すべて固定アリティおよび数値引数チェックを
+伴って実装されています。
 
-`@abs`、`@min`、`@max`、`@clamp`、`@pow` は `Ord` に対して多相であるため、整数引数には整数値を返します。残りは浮動小数点数を受け取り浮動小数点数を返します。
+以下の 5 つは **`Numeric` 上で多相**（`Int` または `Float`）です。すべての引数が
+`Int` であれば結果は `Int` になり、いずれかの引数が `Float` であれば結果は
+`Float` へ拡張されます：
+
+| 関数 | アリティ | 引数 | 戻り値 | 状態 |
+|------|----------|------|--------|------|
+| `@abs(x)` | `Exact(1)` | `[Numeric]` | `Int` または `Float` | 実装済み |
+| `@min(a, b)` | `Exact(2)` | `[Numeric, Numeric]` | `Int` または `Float` | 実装済み |
+| `@max(a, b)` | `Exact(2)` | `[Numeric, Numeric]` | `Int` または `Float` | 実装済み |
+| `@clamp(v, lo, hi)` | `Exact(3)` | `[Numeric, Numeric, Numeric]` | `Int` または `Float` | 実装済み |
+| `@pow(base, exp)` | `Exact(2)` | `[Numeric, Numeric]` | `Int` または `Float` | 実装済み |
+
+以下の 9 つは **`Float` 入力・`Float` 出力** です（整数引数は暗黙変換されます）：
+
+| 関数 | アリティ | 引数 | 戻り値 | 状態 |
+|------|----------|------|--------|------|
+| `@sqrt(x)` | `Exact(1)` | `[Float]` | `Float` | 実装済み |
+| `@sin(x)` | `Exact(1)` | `[Float]` | `Float` | 実装済み |
+| `@cos(x)` | `Exact(1)` | `[Float]` | `Float` | 実装済み |
+| `@tan(x)` | `Exact(1)` | `[Float]` | `Float` | 実装済み |
+| `@log(x)` | `Exact(1)` | `[Float]` | `Float` | 実装済み |
+| `@exp(x)` | `Exact(1)` | `[Float]` | `Float` | 実装済み |
+| `@floor(x)` | `Exact(1)` | `[Float]` | `Float` | 実装済み |
+| `@ceil(x)` | `Exact(1)` | `[Float]` | `Float` | 実装済み |
+| `@round(x)` | `Exact(1)` | `[Float]` | `Float` | 実装済み |
 
 ```verum
-@abs(0 - 5)          // 5
-@min(3, 7)           // 3
-@max(3, 7)           // 7
-@clamp(9, 1, 5)      // 5
-@pow(2, 3)           // 8
+let a = @abs(0 - 5);         // 5 (Int)
+let b = @min(3, 7);          // 3 (Int)
+let c = @max(3, 7);          // 7 (Int)
+let d = @clamp(9, 1, 5);     // 5 (Int)
+let e = @pow(2, 3);          // 8 (Int)
 
-@sqrt(4.0)           // 2.0
-@floor(1.7)          // 1.0
-@ceil(1.2)           // 2.0
-@round(1.5)          // 2.0
-@sin(x) @cos(x) @tan(x) @log(x) @exp(x)
-```
+let r = @sqrt(4.0);          // 2.0 (Float)
+let f = @floor(1.7);         // 1.0 (Float)
+let g = @ceil(1.2);          // 2.0 (Float)
+let h = @round(1.5);         // 2.0 (Float)
 
-この多相な結果型によって、よくある記述パターンがそのまま動きます――`Int` 上の動的計画法の漸化式は `Int` のまま保たれます。
-
-```verum
+// 多相 Int 漸化式：
 dp[i][j] = @max(dp[i - 1][j], dp[i][j - 1]);
 ```
 
-各関数のアリティは固定かつ検査されます。`@pow(2)` や `@clamp(9, 1)` は暗黙のデフォルト値補完ではなくエラーになります。
+## バックエンドのエスケープハッチ {#backend-escape-hatches}
 
-メタ関数を値として渡すことはできません――`integrate(@sin, a, b, n)` は拒否されます。診断メッセージが案内するように、ラムダでラップしてください。
+これらの低水準フォームは VBC、インラインアセンブリ、LLVM、または MLIR を直接
+ターゲットにします。アプリケーションコードでは通常の標準ライブラリ関数を優先すべき
+であり、これらの名前は主に `core/` および低水準システムコード向けに存在します。
 
-```verum
-integrate(|x| @sin(x), 0.0, 3.14159265, 100000)
-```
+| 関数 | アリティ | 引数 | 戻り値 | 状態 | 備考 |
+|------|----------|------|--------|------|------|
+| `@intrinsic(name, ...)` | `AtLeast(1)` | `[TextLiteral, Any]` | 組み込み命令から推論 | 実装済み | 名前付き VBC 組み込み命令をディスパッチします。第 1 引数はテキストリテラルでなければなりません（裸の識別子には `E0444`）。 |
+| `@vbc(OPCODE, ...)` | `AtLeast(1)` | `[Ident, Any]` | 文脈から推論 | 実装済み | 裸のオペコード識別子で VBC 組み込み命令を出力します（`core/math/` で使用）。第 1 引数は識別子でなければなりません。 |
+| `@asm(template, ...)` | `AtLeast(1)` | `[TextLiteral, Any]` | `()` | 実装済み | インラインアセンブリ / バリア文（例：`@asm("lfence")`）。逐次実行の Tier 0 インタプリタでは no-op として `()` に評価され、ネイティブ出力は Tier 1 を対象とします。 |
+| `@llvm(ir, ...)` | `AtLeast(1)` | `[TextLiteral, Any]` | 文脈から推論 / `()` | 実装済み | 式位置における LLVM バックエンドのエスケープハッチ。Tier 0 では `()` に評価されます。 |
+| `@llvm_only(reason, ...)` | `AtLeast(1)` | `[TextLiteral, Any]` | 文脈から推論 / `()` | 実装済み | 通常は宣言属性（`@llvm_only(reason = "...")`）として記述しますが、`@llvm` と同じローワリングで式位置でも受け付けられます。 |
+| `@vbc_raw(OPCODE, ...)` | `AtLeast(1)` | `[Ident, Any]` | — | **未実装** (`E0442`) | 予約済み。呼び出し時に拒否されます。 |
+| `@mlir(op, ...)` | `AtLeast(1)` | `[TextLiteral, Any]` | — | **未実装** (`E0442`) | 予約済み。呼び出し時に拒否されます。 |
+| `@mlir_typed(op, ...)` | `AtLeast(1)` | `[TextLiteral, Any]` | — | **未実装** (`E0442`) | 予約済み。呼び出し時に拒否されます。 |
+| `@with_params(...)` | `AtLeast(1)` | `[Any]` | — | **未実装** (`E0442`) | 予約済み。呼び出し時に拒否されます。 |
 
-0 引数の名前は例外であり、それらについては括弧なしの形式そのものが呼び出しを意味します。`@file` と `@file()` は同じ意味です。
+## 実行時イントロスペクション {#runtime-introspection}
+
+| 関数 | アリティ | 引数 | 戻り値 | 状態 | 備考 |
+|------|----------|------|--------|------|------|
+| `@get_tag(variant)` | `Exact(1)` | `[Any]` | `Int` | 実装済み | VBC `GetTag` を介して直和型値の判別タグインデックスを抽出します。 |
+| `@has_gpu()` | `Exact(0)` | — | — | **未実装** (`E0442`) | 予約済み。呼び出し時に拒否されます。 |
+
+## エラー処理と非同期 {#error-handling-and-async}
+
+| 関数 | アリティ | 引数 | 戻り値 | 状態 | 備考 |
+|------|----------|------|--------|------|------|
+| `@catch(expr)` | `Exact(1)` | `[Any]` | `Result<T, E>` | 実装済み | VBC `TryBegin`/`TryEnd` 境界内で `expr`（0 引数クロージャが渡された場合はそれを呼び出す）を評価し、`Result.Ok(v)` または `Result.Err(exc)` を返します。 |
+| `@catch_cbgr_violation(expr)` | `Exact(1)` | `[Any]` | `Result<T, E>` | 実装済み | `expr` または 0 引数クロージャから発生した CBGR（ケイパビリティ付き世代参照）メモリ安全性違反を `Result.Err(...)` として捕捉します。 |
+| `@block_on(expr)` | `Exact(1)` | `[Any]` | `T` | 実装済み | Tier 0 で非同期式を同期的に実行し、その結果を返します。 |
+| `@timeout(expr [, dur])` | `Range(1, 2)` | `[Any, Any]` | `T` | 実装済み | 1 個または 2 個の引数を受け取ります（`nursery @timeout(100.ms) { ... }` のような 1 引数の nursery 修飾子としても、2 引数の呼び出し形式としても使用）。評価された第 1 引数を返します。 |
+
+## メモリと CBGR {#memory-and-cbgr}
+
+| 関数 | アリティ | 引数 | 戻り値 | 状態 | 備考 |
+|------|----------|------|--------|------|------|
+| `@forget(val)` | `Exact(1)` | `[Any]` | `()` | 実装済み | `val` の所有権を移動し、デストラクタの実行を抑制します。 |
+| `@ref_eq(a, b)` | `Exact(2)` | `[Any, Any]` | `Bool` | 実装済み | 参照/ポインタの同一性を検査します（`CmpI::Eq`）。 |
+| `@get_generation(r)` | `Exact(1)` | `[Any]` | `Int` | 実装済み | 参照が保持している CBGR 世代を読み取ります。 |
+| `@get_stored_generation(r)` | `Exact(1)` | `[Any]` | `Int` | 実装済み | アロケーションヘッダに格納されている CBGR 世代を読み取ります。 |
+
+## コレクションとアンラップ {#collections-and-unwrapping}
+
+| 関数 | アリティ | 引数 | 戻り値 | 状態 | 備考 |
+|------|----------|------|--------|------|------|
+| `@unwrap(expr)` | `Exact(1)` | `[Any]` | `T` | 実装済み | `Maybe<T>` またはデータを持つバリアントのペイロードフィールド 0 を抽出します。値が存在しない場合はパニックします。 |
+| `@list_with_capacity([n])` | `Range(0, 1)` | `[Numeric]` | `List<T>` | 実装済み | 省略可能な容量ヒントを指定して空の `List<T>` を割り当てます。 |
+| `@byte_list_with_capacity([n])` | `Range(0, 1)` | `[Numeric]` | `List<Byte>` | 実装済み | 空のパック済みバイト列 `List<Byte>` を割り当てます（要素あたり 1 バイト。省略時のデフォルト容量は 16）。 |
 
 ## 型イントロスペクション {#type-introspection}
 
-:::caution{title="未対応（呼び出し不可）"}
+:::caution{title="予約済みかつ拒否される機能（`E0442`）"}
 
-このセクションのすべての名前は**予約されており、呼び出しは拒否されます**。コンパイラは各名前を認識していますが（文法自身の `meta_function_name` 生成規則に含まれています）、いずれについてもローワリングを持っていません。ローワリングには型チェッカーが把握している引数の情報をコード生成へ引き継ぐ仕組みが必要であり、その経路がまだ存在しないためです。
+以下の 13 個の式位置型イントロスペクション用メタ関数はすべて、
+`verum_ast::meta_fn::REGISTRY` に `Status::Unimplemented` として登録されて
+います。これらのいずれかを式位置で呼び出すと、`nil` を返すのではなく、その
+メタ関数名を明示した `E0442` で拒否されます：
 
 ```verum
-@type_name(Int)
+let name = @type_name(Int);
 // error<E0442>: `@type_name` is not implemented: the grammar's
 //               `meta_function_name` production lists it, but no lowering
 //               exists, so the call has no value to produce
 ```
 
-以下のシグネチャは意図された動作を記述しており、実装が満たすべき契約です。実装されるまでは、名前を明示した拒否が正直な応答となります――以前はこれらが暗黙に `nil` へと評価されていました。
+サイズ、アラインメント、ストライド、型名、および型 ID については、
+[型プロパティ](/ja/docs/language/type-properties)（`T.size`、`T.alignment`、
+`T.stride`、`T.name`、`T.id`）を使用してください。`meta fn` 宣言の内部では、
+`TypeInfo` メタコンテキスト（`core.meta.contexts.TypeInfo`）を使用します。
 
 :::
 
-コンパイル時型イントロスペクションにより、マクロは型の構造を検査できます。これらはすべて `meta fn` 本体の内部で使用されるコンパイル時値を返します。
+型を受け取るフォームはすべて、ジェネリック型引数ではなく括弧内の**位置引数**
+として型を渡します（`@type_name(T)`、`@fields_of(T)`、`@size_of(T)`）。
 
-### `@type_name<T>()` {#typename}
+| 関数 | アリティ | 引数 | 文法リスト | 想定される戻り値 | 状態 |
+|------|----------|------|------------|------------------|------|
+| `@type_name(T)` | `Exact(1)` | `[TypeName]` | あり | `Text`（`T.name` を推奨） | **未実装** (`E0442`) |
+| `@type_fields(T)` | `Exact(1)` | `[TypeName]` | あり | `List<(Text, Type)>` | **未実装** (`E0442`) |
+| `@type_of(expr)` | `Exact(1)` | `[Any]` | あり | `Type` | **未実装** (`E0442`) |
+| `@fields_of(T)` | `Exact(1)` | `[TypeName]` | あり | `List<(Text, Type)>` | **未実装** (`E0442`) |
+| `@variants_of(T)` | `Exact(1)` | `[TypeName]` | あり | `List<(Text, Type)>` | **未実装** (`E0442`) |
+| `@field_access(val, "name")` | `Exact(2)` | `[Any, TextLiteral]` | あり | フィールド式 | **未実装** (`E0442`) |
+| `@is_struct(T)` | `Exact(1)` | `[TypeName]` | あり | `Bool` | **未実装** (`E0442`) |
+| `@is_enum(T)` | `Exact(1)` | `[TypeName]` | あり | `Bool` | **未実装** (`E0442`) |
+| `@is_tuple(T)` | `Exact(1)` | `[TypeName]` | あり | `Bool` | **未実装** (`E0442`) |
+| `@implements(T, Protocol)` | `Exact(2)` | `[TypeName, TypeName]` | あり | `Bool` | **未実装** (`E0442`) |
+| `@size_of(T)` | `Exact(1)` | `[TypeName]` | なし | `Int`（`T.size` を使用） | **未実装** (`E0442`) |
+| `@align_of(T)` | `Exact(1)` | `[TypeName]` | なし | `Int`（`T.alignment` を使用） | **未実装** (`E0442`) |
+| `@type_id(T)` | `Exact(1)` | `[TypeName]` | なし | `Int`（`T.id` を使用） | **未実装** (`E0442`) |
 
-`T` の正規名を `Text` として返します。`T.name` と等価です（[型プロパティ](/ja/docs/language/type-properties)を参照してください）。
+### 想定されている表面シグネチャ {#intended-surface-signatures}
+
+- **`@type_name(T)`** — `T` の正規名を `Text` として返します（例：
+  `"cog.models.User"`）。`T.name` と等価です。
+- **`@type_of(expr)`** — `expr` のコンパイル時型値。
+- **`@type_fields(T)` / `@fields_of(T)`** — レコード型の宣言順のフィールド記述子。
+- **`@variants_of(T)`** — 直和型のバリアント記述子。
+- **`@field_access(instance, "field")`** — リテラルフィールド名によるコンパイル時
+  フィールドアクセス。
+- **`@is_struct(T)` / `@is_enum(T)` / `@is_tuple(T)`** — `Bool` 型の分類述語。
+- **`@implements(T, P)`** — `Bool` 型のプロトコル適合性テスト。
+- **`@size_of(T)` / `@align_of(T)` / `@type_id(T)`** — 型プロパティ `T.size`、
+  `T.alignment`、および `T.id` によって置き換えられました。
 
 ```verum
-@type_name<User>()            // "crate.models.User"
-@type_name<List<Int>>()       // "core.collections.List<core.base.Int>"
-```
-
-### `@type_of(expr)` {#typeof-expr}
-
-`expr` の型をコンパイル時型値として返します。
-
-```verum
-let t = @type_of(user.email);       // Text
-if @is_struct(@type_of(x)) { ... }
-```
-
-### `@type_fields<T>()` {#typefields}
-
-`T` のフィールド――名前、型、オフセット、属性――を記述するコンパイル時の `List<FieldDescriptor>` を返します。
-
-```verum
-meta fn describe<T>() {
-    for field in @type_fields<T>() {
-        @println(f"  {field.name}: {field.type_name}");
+// meta fn 内における想定リフレクション形式（現在は TypeInfo メソッドを使用してください）：
+meta fn describe<T>() using [TypeInfo] {
+    for field in TypeInfo.fields_of<T>() {
+        print(f"  {field.name}: {field.type_name}");
     }
 }
 ```
 
-### `@field_access<T>(instance, field_name)` {#fieldaccess-instance-fieldname}
+## ビルドアセットとプロジェクト情報のメタ組み込み関数 {#build-asset-and-project-info-meta-builtins}
 
-型 `T` の値に対して指定した名前のフィールドへアクセスする式を生成します。`instance.field_name` と等価ですが、マクロ内部でコンパイル時に計算できます。
+:::caution{title="`@` 式レジストリには含まれない（`@` 付きで呼ぶと `E0410`）"}
 
-### `@fields_of<T>()` {#fieldsof}
+以下のアセット読み込みおよびバージョン埋め込み用ヘルパーは、`BuildAssets` および
+`ProjectInfo`（`crates/verum_compiler/src/meta/builtins/build_assets.rs` および
+`project_info.rs`）配下のメタインタプリタ組み込み関数として登録されており、
+`verum_ast::meta_fn::REGISTRY` には登録されて**いません**。通常の式位置で
+`@embed(...)`、`@embed_glob(...)`、`@codegen(...)`、`@version_stamp()`、
+`@project_git_revision()`、または `@project_build_time_ms()` を記述すると、
+コンパイルエラー `E0410` で失敗します。
 
-`T` のフィールド名を（宣言順で）格納したコンパイル時の `List<Text>` を返します。レコード型およびタプル様の型に対応します。
-
-### `@variants_of<T>()` {#variantsof}
-
-バリアント型（直和型）のバリアント名をコンパイル時の `List<Text>` として返します。
-
-```verum
-type Event is Click | Keypress | Tick;
-
-const NAMES: List<Text> = @variants_of<Event>();   // ["Click", "Keypress", "Tick"]
-```
-
-### `@is_struct<T>()` {#isstruct}
-
-`T` がレコード型かどうかをコンパイル時の `Bool` として返します。
-
-### `@is_enum<T>()` {#isenum}
-
-`T` がバリアント型（直和型）かどうかを返します。
-
-### `@is_tuple<T>()` {#istuple}
-
-`T` がタプル型かどうかを返します。
-
-### `@implements(T, P)` {#implements-t-p}
-
-`T` がプロトコル `P` を実装しているかどうかを返します。
-
-```verum
-meta fn debug_if_possible<T>(x: T) {
-    if @implements(T, Debug) {
-        @println("{x:?}");
-    } else {
-        @println("<{@type_name<T>()}>");
-    }
-}
-```
-
-## ビルドアセットの埋め込み {#build-asset-embedding}
-
-:::caution{title="未対応（呼び出し不可）"}
-
-`@embed`、`@embed_glob`、`@codegen` はコンパイラの組み込みレジストリに実装されていますが、どの `@` 表記からも到達できません。記載どおりに記述すると `E0410` の警告が出て `Unit` に評価されます。このセクションで説明する動作は設計上の仕様であり、コードブロックは動作する例ではなく意図された表面構文として扱ってください。
-
-この両面はそれぞれ 1 つのコマンドで確認できるため、この注記の内容は信じるのではなく実際に検証できます。
-
-```
-grep -c '"embed"'  crates/verum_compiler/src/meta/builtins/build_assets.rs
-grep -rc '"@embed"' crates/ --include='*.rs'     # 0 — シジル形式
-```
-
-1 つ目のコマンドで登録が見つかり、2 つ目のコマンドでは何も見つかりません。
-:::
-
-コンパイル時のファイル読み込みは、`BuildAssets` コンテキストの背後にサンドボックス化されています。すべてのパスはプロジェクトルートおよび設定されたアセットディレクトリに制限され、絶対パスや `..` によるトラバーサルはメタエラーで拒否されます。
-
-### `@embed(path)` — ファイルバイト列リテラル {#embed-path-file-bytes-literal}
-
-`path`（プロジェクトルートからの相対パス）にあるファイルを読み込み、そのバイト列を AST 内の `Bytes` 定数として置換します。`meta fn` の内部から `include_bytes(path)` を呼び出すのと等価ですが、定数宣言と自然に組み合わせられるよう属性風のマクロ呼び出しとして記述します。
-
-```verum
-const ICON: Bytes = @embed("assets/icon.png");
-const FONT: Bytes = @embed("fonts/Inter-Regular.ttf");
-```
-
-このマクロ呼び出しはコンパイル時に評価され、結果のバイト列はバイナリに焼き込まれます。パストラバーサル（`..`）および絶対パスはファイルシステムに到達する前にコンパイルエラーになります。
-
-### `@embed_glob(pattern)` — 複数一致バイト列リテラル {#embedglob-pattern-match-many-bytes-literal}
-
-プロジェクトツリーを走査し、パターンに一致するすべてのファイルを相対パスをキーとした `List<(Text, Bytes)>` として返します。
-
-```verum
-// assets/icons/ 直下の子ファイル
-const ICONS: List<(Text, Bytes)> = @embed_glob("assets/icons/*.png");
-
-// assets/ 配下の任意の深さにあるすべての PNG
-const ALL_IMAGES: List<(Text, Bytes)> = @embed_glob("assets/**/*.png");
-
-// プロジェクト内の任意の深さにあるすべてのファイル
-const ALL_FILES: List<(Text, Bytes)> = @embed_glob("**");
-```
-
-パターン文法:
-
-| トークン | 意味 |
-|---------|------|
-| `*`     | 単一パス構成要素内の 0 個以上の文字（`/` を跨がない） |
-| `?`     | 単一パス構成要素内のちょうど 1 文字 |
-| `**`    | 0 個以上のパス構成要素 — 再帰降下。独立した構成要素でなければならない（`a**b` は拒否される） |
-| リテラル | そのままの一致 |
-
-生成されるバイトコードが `readdir` の順序に依存せずプラットフォーム間で再現可能になるよう、出力は相対パスで辞書順にソートされます。シンボリックリンクによる循環でスタックが枯渇しないよう、走査の深さは 64 階層に制限されています。
-
-サンドボックス: 絶対パスおよび `..` トラバーサルはファイルシステム走査の開始前に拒否されます。プロジェクトルートを跨ぐシンボリックリンクはファイルごとの `resolve_path` 事前検査で拒否されます。
-
-### `include_bytes(path)` — meta fn 形式 {#includebytes-path-meta-fn-form}
-
-```verum
-meta fn embed_icon(name: Text) -> Bytes using [BuildAssets] {
-    let path = text_concat("icons/", name, ".png");
-    include_bytes(path)
-}
-```
-
-`@embed` と同じディスパッチャを使用します。周囲のコードとより自然に組み合わせられる形式を選んでください。パスが計算される場合（ループ、cog 情報に基づく接頭辞など）には `meta fn` 形式が適しており、リテラルの定数宣言には `@embed` が適しています。
-
-### `load_text(path)` / `include_str(path)` — UTF-8 テキスト {#loadtext-path-includestr-path-utf-8-text}
-
-ファイルを `Bytes` ではなく `Text` として読み込みます。どちらの名前も同じディスパッチャに登録されています。呼び出し箇所で読みやすい方を選んでください。
-
-```verum
-meta fn load_template(name: Text) -> Text using [BuildAssets] {
-    let path = text_concat("templates/", name, ".html");
-    include_str(path)
-}
-```
-
-### `@codegen(path)` / `load_toml(path)` — 宣言的仕様のパース {#codegen-path-loadtoml-path-declarative-spec-parsing}
-
-コンパイル時に TOML ドキュメントをパースし、後続の `meta fn` で利用できるよう `Map<Text, Any>` にリフトします。これは `@codegen` によるユーザー `meta fn` 呼び出しの MVP 基盤です。`meta fn` がパース済みの仕様を `Map` として受け取れれば、そのデータから必要な任意の宣言――スキーマテーブルからのレコード型、システムコール一覧からの組み込みスタブ、設定ファイルからのルックアップテーブルなど――を構築できます。
-
-```verum
-const SPEC: Map<Text, Any> = @codegen("schemas/users.toml");
-// SPEC["table"]   == Text("users")
-// SPEC["columns"] == Array([Map{name=..., kind=...}, ...])
-```
-
-| TOML の形式          | `MetaValue` の形式               |
-|----------------------|----------------------------------|
-| string               | `Text`                           |
-| integer              | `Int`                            |
-| float                | `Float`                          |
-| boolean              | `Bool`                           |
-| datetime (RFC 3339)  | `Text`（Display 形式）           |
-| array                | `Array<MetaValue>`               |
-| table                | `Map<Text, MetaValue>`           |
-
-ルートドキュメントは最上位テーブルで**なければなりません**。生の値（`name = "x"` は 1 つのキーを持つテーブルですが、ドキュメント全体としての `[42, 43]` など）は明確な診断メッセージとともに拒否されます。
-
-`load_toml`（関数呼び出し形式）と `codegen`（マクロ呼び出し属性形式）はどちらも同じディスパッチャに解決されます。呼び出し箇所で読みやすい方を選んでください。どちらも標準の `BuildAssets` サンドボックスを継承しており、絶対パス、`..` トラバーサル、プロジェクトルートを跨ぐシンボリックリンクはすべてファイルシステムに触れる前に失敗します。
-
-### アセットクエリ {#asset-queries}
-
-| 関数                    | シグネチャ                                           | 説明                              |
-|-------------------------|------------------------------------------------------|-----------------------------------|
-| `asset_exists(path)`    | `(Text) -> Bool`                                     | ファイルが存在する場合に真        | 未対応 |
-| `asset_list_dir(path)`  | `(Text) -> List<Text>`                               | ディレクトリエントリを列挙        | 未対応 |
-| `asset_metadata(path)`  | `(Text) -> (UInt, UInt, Bool, Bool, Bool)`           | サイズ、更新時刻 ns、ディレクトリ/ファイル/シンボリックリンク判定 | 未対応 |
-
-4 つすべてにおいて `meta fn` 内では `using [BuildAssets]` が必要です。属性形式（`@embed`、`@include_str`）は同じサンドボックスを自動的に継承します。
-
-### サンドボックスの保証 {#sandbox-guarantees}
-
-- **絶対パスは拒否されます。** `/etc/passwd` などは、ファイルシステムのシステムコールが発行される前に事前検査で失敗します。
-- **`..` トラバーサルは不可です。** `..` を含むパスは `MetaError.Other("Path traversal …")` を返します。
-- **ルート境界を越えるシンボリックリンクは不可です。** プロジェクトルート配下にありルート外へ解決されるシンボリックリンクは同じ事前検査で失敗します。
-- **環境変数の展開は行われません。** パスは文字どおりのソース相対パスとして扱われます。
-
-## バージョンスタンプ {#version-stamping}
-
-:::caution{title="未対応（呼び出し不可）"}
-
-`@version_stamp`、`@project_git_revision`、`@project_build_time_ms` はコンパイラの組み込みレジストリに実装されていますが、どの `@` 表記からも到達できません。記載どおりに記述すると `E0410` の警告が出て `Unit` に評価されます。実際の計測出力はこのページ冒頭の注記にありますが、その理由の 2 つの側面はそれぞれ 1 回の `grep` で確認できます。
-
-```
-grep -rn '"version_stamp"\|"project_git_revision"\|"project_build_time_ms"' crates/ --include='*.rs'
-# 3 件ヒット、すべて verum_compiler/src/meta/builtins/project_info.rs 内
-#   — 実装自体は存在する
-
-grep -c 'version_stamp\|project_git_revision\|project_build_time_ms' crates/verum_fast_parser/src/expr.rs
-# 0 — そしてそのファイル内の KNOWN_META_FUNCTIONS がパーサーの参照する
-#     リストであるため、どの `@` 表記もこれら 3 つの実装に到達できない
-```
-
-2 つのレジストリが存在し、片方に名前があって他方にない状態がまさにこの不具合です。以下のコードブロックは意図された表面構文として扱ってください。
+`meta fn` 内では、`BuildAssets` および `ProjectInfo` コンテキスト
+（`core.meta.contexts`）を通じてビルドアセットとプロジェクトメタデータに
+アクセスしてください。
 
 :::
 
-ビルドにネットワークアクセスや環境変数アクセスを引き込ませることなく、（cog バージョン、git リビジョン、ビルド時刻）をコンパイル時に埋め込みます。パイプラインドライバが基礎となるデータ基盤（`ProjectInfoData.git_revision`、`build_time_unix_ms`）を設定し、組み込み関数がそれを読み取ります。
+### ビルドアセット用サンドボックス組み込み関数（`BuildAssets`） {#build-asset-sandbox-builtins-buildassets}
 
-### `@version_stamp()` — 正規の 3 つ組 {#versionstamp-canonical-triple}
+すべてのパスはプロジェクトルートおよび構成されたアセットディレクトリに対する
+相対パスとして解決されます：
 
-```verum
-const STAMP: (Text, Text, UInt) = @version_stamp();
-// (cog バージョン, git SHA-1, UNIX エポックからのビルド時刻 ms)
-```
+- 絶対パス（`/etc/passwd` など）はファイルシステム呼び出しの前に拒否されます。
+- パストラバーサル（`..`）はサンドボックスエラーで失敗します。
+- プロジェクトルート外へ抜けるシンボリックリンクはパス解決チェックで失敗します。
+- パスは環境変数展開を行わないリテラルのプロジェクト相対パスです。
 
-この 3 つ組が正規の形式です。`git` が PATH 上にあるかどうかや `--no-version-stamp` 再現可能モードでビルドを実行しているかどうかにかかわらず生成されるバイトコードが同一になるよう、各要素には決定論的なフォールバックが用意されています。
+| 組み込み関数 | シグネチャ | 説明 | `@` 式の状態 |
+|--------------|-----------|------|--------------|
+| `include_bytes(path)` / `embed(path)` | `(Text) -> Bytes` | プロジェクトルートからの相対パスでファイルのバイト列を読み込みます | `@embed` は `E0410`（メタ組み込みのみ） |
+| `embed_glob(pattern)` | `(Text) -> List<(Text, Bytes)>` | 辞書順でプロジェクトファイルを再帰的に一致させます（最大探索深度 64。`*`、`?`、および単独の `**` に対応） | `@embed_glob` は `E0410`（メタ組み込みのみ） |
+| `load_text(path)` / `include_str(path)` | `(Text) -> Text` | プロジェクトルートからの相対パスで UTF-8 テキストを読み込みます | メタ組み込みのみ |
+| `load_toml(path)` / `codegen(path, fn)` | `(Text) -> Map<Text, Any>` | ルートテーブルの TOML ファイルをコンパイル時 `Map` へパースします | `@codegen` は `E0410`（メタ組み込みのみ） |
+| `asset_exists(path)` | `(Text) -> Bool` | アセットパスが存在するかどうかを確認します | メタ組み込みのみ |
+| `asset_list_dir(path)` | `(Text) -> List<Text>` | プロジェクトルート配下のディレクトリエントリを一覧表示します | メタ組み込みのみ |
+| `asset_metadata(path)` | `(Text) -> (UInt, UInt, Bool, Bool, Bool)` | `(size, mtime_ns, is_dir, is_file, is_symlink)` を返します | メタ組み込みのみ |
 
-| 要素 | 取得元 | フォールバック |
-|------|--------|----------------|
-| バージョン | `Verum.toml` の `version` フィールド | そのフィールド自身（cog はバージョンを宣言しなければならない） |
-| git リビジョン | パイプライン開始時の `git rev-parse HEAD` | 空文字列 `""` |
-| ビルド時刻 ms | パイプライン開始時の `SystemTime.now()` | `0` |
+### バージョン埋め込み用組み込み関数（`ProjectInfo`） {#version-stamping-builtins-projectinfo}
 
-### `@project_git_revision()` — SHA 単体 {#projectgitrevision-bare-sha}
+パイプラインは再現可能なビルドのための決定論的フォールバックを伴って、プロジェクト
+メタデータ（`Verum.toml` のバージョン、Git リビジョン、およびビルドタイムスタンプ）
+を設定します（`--no-version-stamp` を指定すると、Git リビジョンは `""`、ビルド
+時刻は `0` になります）：
 
-```verum
-const REV: Text = @project_git_revision();
-```
+| 組み込み関数 | シグネチャ | フォールバック | `@` 式の状態 |
+|--------------|-----------|----------------|--------------|
+| `version_stamp()` | `() -> (Text, Text, UInt)` | `(cog version, "", 0)` | `@version_stamp` は `E0410`（メタ組み込みのみ） |
+| `project_git_revision()` | `() -> Text` | `""` | `@project_git_revision` は `E0410`（メタ組み込みのみ） |
+| `project_build_time_ms()` | `() -> UInt` | `0` | `@project_build_time_ms` は `E0410`（メタ組み込みのみ） |
 
-SHA-1 のみ（利用できない場合は空文字列）を返します。ログバナー、HTTP の `User-Agent`、パニックハンドラのパンくず情報など、リビジョンのみが必要でバージョンやタイムスタンプを含めるとノイズになる場合に有用です。
+## 完全なレジストリ一覧（全 66 行 ＋ `@builtin_*`） {#complete-registry-summary-all-66-rows-builtin}
 
-### `@project_build_time_ms()` — タイムスタンプ単体 {#projectbuildtimems-bare-timestamp}
+以下の各エントリは `crates/verum_ast/src/meta_fn.rs::REGISTRY` と厳密に一致します。
+**未実装** と記された行は呼び出し時に `E0442` で拒否されます。
 
-```verum
-const BUILT_AT: UInt = @project_build_time_ms();
-```
-
-ミリ秒単位のスタンプのみ（抑制されている場合は `0`）を返します。
-
-## マクロでの使用 {#usage-in-macros}
-
-メタ関数は `meta fn` 本体の内部で最も威力を発揮し、`quote { ... }` と連携して動作します。
-
-```verum
-meta fn derive_display<T>() -> TokenStream {
-    let name = @type_name<T>();
-    let fields = @type_fields<T>();
-
-    quote {
-        implement Display for $T {
-            fn fmt(&self, f: &mut Formatter) -> FmtResult {
-                f.write(f"{$name} {{");
-                $[for field in fields {
-                    f.write(f"  {${field.name}}: {self.${field.name}}");
-                }]
-                f.write("}")
-            }
-        }
-    }
-}
-```
-
-## まとめ {#summary}
-
-**ステータス**列は計画ではなくコンパイラ自身の応答を示しています。*拒否*と記された名前は、その名前を明示した診断メッセージにより呼び出し箇所で拒否されます。
-
-| 関数                | 返り値                   | 段階    | ステータス |
-|---------------------|--------------------------|---------|------------|
-| `@const(e)`         | `e` の値                 | compile | 動作する |
-| `@error(msg)`       | `!`（中止）              | compile | 動作する |
-| `@warning(msg)`     | `()`                     | compile | 動作する |
-| `@stringify(t)`     | `Text`                   | compile | 動作する |
-| `@concat(a, b, …)`  | リテラル                 | compile | 動作する |
-| `@cfg(cond)`        | `Bool`                   | compile | 動作する |
-| `@file()`           | `Text`                   | compile | モジュール名を返す |
-| `@line()`           | `Int`                    | compile | 0 を返す |
-| `@column()`         | `Int`                    | compile | 0 を返す |
-| `@module()`         | `Text`                   | compile | 動作する |
-| `@function()`       | `Text`                   | compile | 動作する |
-| `@abs(x)`           | `Int` または `Float`     | compile | 動作する |
-| `@min(a, b)`        | `Int` または `Float`     | compile | 動作する |
-| `@max(a, b)`        | `Int` または `Float`     | compile | 動作する |
-| `@clamp(v, lo, hi)` | `Int` または `Float`     | compile | 動作する |
-| `@pow(a, b)`        | `Int` または `Float`     | compile | 動作する |
-| `@sqrt(x)` `@sin` `@cos` `@tan` `@log` `@exp` `@floor` `@ceil` `@round` | `Float` | compile | 動作する |
-| `@size_of(T)` / `@align_of(T)` | `Int` | compile | 拒否（型プロパティを使用） |
-| `@type_name<T>()`   | `Text`                   | compile | 拒否 |
-| `@type_of(e)`       | 型                       | compile | 拒否 |
-| `@type_fields<T>()` | `List<FieldDescriptor>`  | compile | 拒否 |
-| `@fields_of<T>()`   | `List<Text>`             | compile | 拒否 |
-| `@variants_of<T>()` | `List<Text>`             | compile | 拒否 |
-| `@is_struct<T>()`   | `Bool`                   | compile | 拒否 |
-| `@is_enum<T>()`     | `Bool`                   | compile | 拒否 |
-| `@is_tuple<T>()`    | `Bool`                   | compile | 拒否 |
-| `@implements(T,P)`  | `Bool`                   | compile | 拒否 |
-| `@field_access<T>(e, f)` | 式                  | compile | 拒否 |
-| `@embed(path)`      | `Bytes`                  | compile (BuildAssets) | 未対応 |
-| `@embed_glob(pat)`  | `List<(Text, Bytes)>`    | compile (BuildAssets) | 未対応 |
-| `@codegen(p)` / `load_toml(p)` | `Map<Text, Any>` | compile (BuildAssets) | 未対応 |
-| `include_bytes(p)`  | `Bytes`                  | compile (BuildAssets, meta-fn 形式) | 未対応 |
-| `load_text(p)` / `include_str(p)` | `Text`     | compile (BuildAssets) | 未対応 |
-| `asset_exists(p)`   | `Bool`                   | compile (BuildAssets) | 未対応 |
-| `asset_list_dir(p)` | `List<Text>`             | compile (BuildAssets) | 未対応 |
-| `asset_metadata(p)` | `(UInt, UInt, Bool, Bool, Bool)` | compile (BuildAssets) | 未対応 |
-| `@version_stamp()`  | `(Text, Text, UInt)`     | compile (ProjectInfo) | 未対応 |
-| `@project_git_revision()` | `Text`             | compile (ProjectInfo) | 未対応 |
-| `@project_build_time_ms()` | `UInt`            | compile (ProjectInfo) | 未対応 |
+| メタ関数 | アリティ | 引数の種類 | 文法リスト | 戻り値 | 状態 |
+|----------|----------|------------|------------|--------|------|
+| `@const` | `AtLeast(1)` | `[Any]` | あり | 式の値 | 実装済み |
+| `@builtin_i0` | `Exact(0)` | `[]` | なし | `Interval` | 実装済み |
+| `@builtin_i1` | `Exact(0)` | `[]` | なし | `Interval` | 実装済み |
+| `@builtin_interval_rev` | `Exact(1)` | `[Interval]` | なし | `Interval` | 実装済み |
+| `@builtin_interval_meet` | `Exact(2)` | `[Interval, Interval]` | なし | `Interval` | 実装済み |
+| `@builtin_interval_join` | `Exact(2)` | `[Interval, Interval]` | なし | `Interval` | 実装済み |
+| `@builtin_interval_eq` | `Exact(2)` | `[Interval, Interval]` | なし | `Bool` | 実装済み |
+| `@builtin_*`（オープン名前空間） | 宣言定義 | 宣言定義 | なし | 宣言定義 | 実装済み |
+| `@error` | `Exact(1)` | `[TextLiteral]` | あり | `!` (`E0445`) | 実装済み |
+| `@warning` | `Exact(1)` | `[TextLiteral]` | あり | `()` | 実装済み |
+| `@stringify` | `Exact(1)` | `[Any]` | あり | `Text` | 実装済み |
+| `@concat` | `AtLeast(0)` | `[Any]` | あり | `Text` | 実装済み |
+| `@cfg` | `Exact(1)` | `[CfgPredicate]` | あり | `Bool` | 実装済み |
+| `@file` | `Exact(0)` | `[]` | あり | `Text` | 実装済み（モジュール接頭辞） |
+| `@line` | `Exact(0)` | `[]` | あり | `Int` | 実装済み（`0` を返す） |
+| `@column` | `Exact(0)` | `[]` | あり | `Int` | 実装済み（`0` を返す） |
+| `@module` | `Exact(0)` | `[]` | あり | `Text` | 実装済み |
+| `@function` | `Exact(0)` | `[]` | あり | `Text` | 実装済み |
+| `@type_name` | `Exact(1)` | `[TypeName]` | あり | — | 未実装 (`E0442`) |
+| `@type_fields` | `Exact(1)` | `[TypeName]` | あり | — | 未実装 (`E0442`) |
+| `@type_of` | `Exact(1)` | `[Any]` | あり | — | 未実装 (`E0442`) |
+| `@fields_of` | `Exact(1)` | `[TypeName]` | あり | — | 未実装 (`E0442`) |
+| `@variants_of` | `Exact(1)` | `[TypeName]` | あり | — | 未実装 (`E0442`) |
+| `@field_access` | `Exact(2)` | `[Any, TextLiteral]` | あり | — | 未実装 (`E0442`) |
+| `@is_struct` | `Exact(1)` | `[TypeName]` | あり | — | 未実装 (`E0442`) |
+| `@is_enum` | `Exact(1)` | `[TypeName]` | あり | — | 未実装 (`E0442`) |
+| `@is_tuple` | `Exact(1)` | `[TypeName]` | あり | — | 未実装 (`E0442`) |
+| `@implements` | `Exact(2)` | `[TypeName, TypeName]` | あり | — | 未実装 (`E0442`) |
+| `@size_of` | `Exact(1)` | `[TypeName]` | なし | —（`T.size` を使用） | 未実装 (`E0442`) |
+| `@align_of` | `Exact(1)` | `[TypeName]` | なし | —（`T.alignment` を使用） | 未実装 (`E0442`) |
+| `@type_id` | `Exact(1)` | `[TypeName]` | なし | —（`T.id` を使用） | 未実装 (`E0442`) |
+| `@intrinsic` | `AtLeast(1)` | `[TextLiteral, Any]` | なし | 組み込み命令定義 | 実装済み |
+| `@vbc` | `AtLeast(1)` | `[Ident, Any]` | なし | 文脈から推論 | 実装済み |
+| `@vbc_raw` | `AtLeast(1)` | `[Ident, Any]` | なし | — | 未実装 (`E0442`) |
+| `@mlir` | `AtLeast(1)` | `[TextLiteral, Any]` | なし | — | 未実装 (`E0442`) |
+| `@mlir_typed` | `AtLeast(1)` | `[TextLiteral, Any]` | なし | — | 未実装 (`E0442`) |
+| `@asm` | `AtLeast(1)` | `[TextLiteral, Any]` | なし | `()` | 実装済み |
+| `@llvm` | `AtLeast(1)` | `[TextLiteral, Any]` | なし | 文脈から推論 | 実装済み |
+| `@llvm_only` | `AtLeast(1)` | `[TextLiteral, Any]` | なし | 文脈から推論 | 実装済み |
+| `@with_params` | `AtLeast(1)` | `[Any]` | なし | — | 未実装 (`E0442`) |
+| `@get_tag` | `Exact(1)` | `[Any]` | なし | `Int` | 実装済み |
+| `@has_gpu` | `Exact(0)` | `[]` | なし | — | 未実装 (`E0442`) |
+| `@abs` | `Exact(1)` | `[Numeric]` | なし | `Int` または `Float` | 実装済み |
+| `@sqrt` | `Exact(1)` | `[Float]` | なし | `Float` | 実装済み |
+| `@sin` | `Exact(1)` | `[Float]` | なし | `Float` | 実装済み |
+| `@cos` | `Exact(1)` | `[Float]` | なし | `Float` | 実装済み |
+| `@tan` | `Exact(1)` | `[Float]` | なし | `Float` | 実装済み |
+| `@log` | `Exact(1)` | `[Float]` | なし | `Float` | 実装済み |
+| `@exp` | `Exact(1)` | `[Float]` | なし | `Float` | 実装済み |
+| `@floor` | `Exact(1)` | `[Float]` | なし | `Float` | 実装済み |
+| `@ceil` | `Exact(1)` | `[Float]` | なし | `Float` | 実装済み |
+| `@round` | `Exact(1)` | `[Float]` | なし | `Float` | 実装済み |
+| `@min` | `Exact(2)` | `[Numeric, Numeric]` | なし | `Int` または `Float` | 実装済み |
+| `@max` | `Exact(2)` | `[Numeric, Numeric]` | なし | `Int` または `Float` | 実装済み |
+| `@clamp` | `Exact(3)` | `[Numeric, Numeric, Numeric]` | なし | `Int` または `Float` | 実装済み |
+| `@pow` | `Exact(2)` | `[Numeric, Numeric]` | なし | `Int` または `Float` | 実装済み |
+| `@catch` | `Exact(1)` | `[Any]` | なし | `Result<T, E>` | 実装済み |
+| `@catch_cbgr_violation` | `Exact(1)` | `[Any]` | なし | `Result<T, E>` | 実装済み |
+| `@block_on` | `Exact(1)` | `[Any]` | なし | `T` | 実装済み |
+| `@timeout` | `Range(1, 2)` | `[Any, Any]` | なし | `T` | 実装済み |
+| `@forget` | `Exact(1)` | `[Any]` | なし | `()` | 実装済み |
+| `@ref_eq` | `Exact(2)` | `[Any, Any]` | なし | `Bool` | 実装済み |
+| `@get_generation` | `Exact(1)` | `[Any]` | なし | `Int` | 実装済み |
+| `@get_stored_generation` | `Exact(1)` | `[Any]` | なし | `Int` | 実装済み |
+| `@unwrap` | `Exact(1)` | `[Any]` | なし | `T` | 実装済み |
+| `@list_with_capacity` | `Range(0, 1)` | `[Numeric]` | なし | `List<T>` | 実装済み |
+| `@byte_list_with_capacity` | `Range(0, 1)` | `[Numeric]` | なし | `List<Byte>` | 実装済み |
 
 ## 関連項目 {#see-also}
 
-- **[属性](/ja/docs/language/attributes)** — `@derive`、`@verify`、`@repr` など。
-- **[メタプログラミング](/ja/docs/language/meta/overview)** — `meta fn`、`quote`、ステージドマクロ。
-- **[組み込み関数](/ja/docs/reference/builtins)** — 実行時の対応関数（`print`、`assert`、`panic`）。
-- **[型プロパティ](/ja/docs/language/type-properties)** — `T.name`、`T.size`、実行時リフレクションメタデータ。
+- **[属性](/ja/docs/language/attributes)** — `@derive`、`@verify`、`@repr`、
+  `@cfg`、および宣言属性の規則。
+- **[属性レジストリ](/ja/docs/reference/attribute-registry)** — ターゲットおよび
+  意味論を含む、すべての登録済み宣言属性。
+- **[メタプログラミング](/ja/docs/language/meta/overview)** — `meta fn`、
+  `quote`、およびステージドマクロ。
+- **[組み込み関数](/ja/docs/reference/builtins)** — 実行時側の対応機能
+  （`print`、`assert`、`panic`）。
+- **[型プロパティ](/ja/docs/language/type-properties)** — `T.name`、`T.size`、
+  `T.alignment`、`T.stride`、および `T.id`。

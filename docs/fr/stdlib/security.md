@@ -5,78 +5,102 @@ description: "La bibliothèque standard de sécurité — primitives cryptograph
 status: regression-only
 locale: "fr"
 canonicalId: "stdlib/security"
-canonicalSha256: "984b720c8316b7be"
+canonicalSha256: "5cab22ed2962c312"
 slug: "/fr/docs/stdlib/security"
 ---
 
 # `core.security` {#core-security}
 
-La bibliothèque standard de sécurité de Verum est une arborescence consolidée couvrant :
+`core.security` couvre les constructions cryptographiques, les justificatifs
+d’identité, la PKI, la vérification de la chaîne logistique, l’identité des
+charges de travail, les gestionnaires de secrets, les étiquettes de
+classification à l’exécution et l’isolation par régions :
 
-- **Primitives cryptographiques** — hachages (famille SHA-2 + BLAKE3 +
-  CRC-32/32C/XXH64/MurmurHash3 non cryptographiques), MAC, KDF (HKDF +
-  PBKDF2), chiffrements symétriques, AEAD, cryptographie sur courbes
-  elliptiques (Ed25519, X25519, P-256, ECVRF, couplage BLS12-381),
-  post-quantique (ML-KEM, ML-DSA, SPHINCS+), HPKE (RFC 9180), systèmes de
-  preuves à divulgation nulle de connaissance (Halo2 + KZG10, STARK + FRI).
-- **Primitives d’authentification de haut niveau** — JWT (RFC 7519/7515), COSE
-  (RFC 9052), TOTP/HOTP (RFC 4226/6238), hachage de mots de passe au format
-  modulaire PHC, jetons de session/CSRF/OTP par CSPRNG.
-- **Intégrité et provenance** — arbres de Merkle (de type CT RFC 6962),
-  vérificateur d’identité serveur X.509 + RFC 6125.
-- **Étiquettes de classification à l’exécution** et comparaisons explicites de flux.
-- **Identité des charges de travail** (SPIFFE / SPIRE).
-- **Gestionnaires de secrets** (HashiCorp Vault, AWS Secrets Manager, GCP
-  Secret Manager).
-- **Isolation par régions** — références `&'r T` sans surcoût.
+- **Constructions cryptographiques** — KDF (`kdf` : HKDF, PBKDF2), chiffrements
+  symétriques (`cipher` : AES, ChaCha20), chiffrements authentifiés AEAD (`aead` :
+  AES-GCM, ChaCha20-Poly1305), cryptographie sur courbes elliptiques (`ecc` :
+  Ed25519, X25519, P-256, ECVRF, couplage BLS12-381), signatures et chiffrement
+  RSA (`sig`, `encrypt`), cryptographie post-quantique (`pq` : ML-KEM, ML-DSA,
+  SPHINCS+), HPKE (`hpke` : RFC 9180) et systèmes de preuves à divulgation nulle
+  de connaissance (`zk` : Halo2 + KZG10, STARK + FRI).
+- **Primitives d’authentification et de justificatifs de haut niveau** — JWT
+  (RFC 7519/7515), COSE (RFC 9052), TOTP/HOTP (RFC 4226/6238), hachage de mots
+  de passe au format modulaire PHC, jetons de session/CSRF/OTP, WebAuthn, OIDC
+  et identifiants AWS.
+- **Intégrité, PKI et provenance** — arbres de Merkle (RFC 6962), journaux de
+  transparence, provenance SLSA/DSSE/in-toto, TUF, Sigstore et vérification
+  d’identité serveur X.509 + RFC 6125.
+- **Étiquettes de classification à l’exécution** (`labels`) et comparaisons
+  explicites de flux.
+- **Identité des charges de travail** (`spiffe` — SPIFFE / SPIRE).
+- **Gestionnaires de secrets** (`secrets` — HashiCorp Vault, AWS Secrets
+  Manager, GCP Secret Manager).
+- **Isolation par régions** (`regions`) et contrôle des capacités à
+  l’exécution (`permission`).
+
+:::info{title="Les hachages, MAC, générateurs aléatoires et primitives en temps constant résident dans l’anneau 1.5"}
+Les primitives au niveau de l’octet pour les condensats, les MAC, l’entropie et
+le temps constant / la mise à zéro ne résident **pas** sous `core.security`.
+Elles se trouvent en dessous, dans l’anneau 1.5, afin que les couches inférieures
+(`core.collections`, `core.encoding`, `core.storage`) puissent les utiliser sans
+dépendre de la pile de sécurité :
+
+- [`core.hash`](/fr/docs/stdlib/hash) — sommes de contrôle, hachages non cryptographiques rapides, SHA-2 / SHA-3 / BLAKE3, SHA-1 historique
+- [`core.mac`](/fr/docs/stdlib/mac) — HMAC-SHA-2 et Poly1305
+- [`core.random`](/fr/docs/stdlib/random) — CSPRNG sécurisé (`core.random.secure`) et PRNG déterministe (`core.random.deterministic`)
+- [`core.subtle`](/fr/docs/stdlib/subtle) — comparaison en temps constant et mise à zéro volatile de la mémoire
+
+`core.security` réexporte par commodité certains types fréquemment utilisés
+(`Sha256`, `Blake3`, `HmacSha256`, `constant_time_eq`), mais leurs modules
+canoniques sont les modules de l’anneau 1.5 ci-dessus.
+:::
 
 Pour la carte complète et le contexte architectural, commencez par la
 **[vue d’ensemble de la sécurité](/fr/docs/stdlib/security/overview)**.
 
 ## Identité des certificats, chemins et révocation {#certificate-identity-paths-and-revocation}
 
-`parse_certificate` conserve les octets du certificat, le `TBSCertificate`
-signé et la signature. Cloner un `X509Certificate` partage son résultat
-d’analyse immuable. `verify_server_identity` fait correspondre les noms DNS
-aux noms alternatifs du sujet DNS et les littéraux IP aux entrées IP. Une
-entrée DNS contenant une adresse IP ne peut pas satisfaire une référence IP.
+`parse_certificate` conserve les octets du certificat, le `TBSCertificate` signé
+et la signature. Le clonage d’un `X509Certificate` partage son résultat
+d’analyse immuable. `verify_server_identity` fait correspondre les noms DNS aux
+noms alternatifs du sujet (SAN) de type DNS et les littéraux IP aux entrées IP.
+Une entrée DNS contenant une adresse IP ne peut pas satisfaire une référence IP.
 
-`build_paths` renvoie des chaînes candidates se terminant par une ancre issue
+`build_paths` renvoie les chaînes candidates se terminant par une ancre issue
 du magasin de confiance fourni. Les appelants doivent valider la chaîne
-sélectionnée. `build_ocsp_request` encode le numéro de série du certificat
-feuille ainsi que les empreintes du nom de sujet encodé et de la chaîne de bits
-de clé publique de l’émetteur. Les analyseurs de réponses OCSP et CRL
-renvoient actuellement des erreurs. La vérification stricte de révocation
-(`hard-fail`) ne peut donc pas établir un statut valide à partir d’une réponse
-récupérée. Un verrou de cache CRL empoisonné renvoie
-`CrlOperationError.CachePoisoned`.
+sélectionnée. `build_ocsp_request` encode le numéro de série du certificat feuille
+ainsi que les hachages du nom de sujet encodé et de la chaîne de bits de clé
+publique de l’émetteur. Les analyseurs de réponses OCSP et CRL renvoient
+actuellement des erreurs. Une vérification stricte de révocation (fail-closed) ne
+peut donc pas établir un statut valide à partir d’une réponse récupérée. Un
+verrou de cache CRL empoisonné renvoie `CrlOperationError.CachePoisoned`.
 
-Les attestations WebAuthn `packed` et FIDO U2F vérifient la signature à
-l’aide de l’identifiant ou du certificat d’attestation feuille, selon la
-spécification du format. L’appelant vérifie la chaîne de certificats
-d’attestation par rapport à ses racines de confiance configurées. L’attestation
-Apple renvoie `WebAuthnError.InvalidAttestation` car son nonce de certificat
-et sa liaison de clé d’identifiant ne sont pas pris en charge.
+Les attestations WebAuthn packed et FIDO U2F vérifient la signature à l’aide
+de l’identifiant ou du certificat d’attestation feuille, selon le format.
+L’appelant vérifie la chaîne du certificat d’attestation par rapport à ses
+racines de confiance configurées. L’attestation Apple renvoie
+`WebAuthnError.InvalidAttestation` car son nonce de certificat et sa liaison de
+clé d’identifiant ne sont pas pris en charge.
 
-`core.security.x509.SpkiRsaPublicKey` représente les composantes RSA décodées
-depuis `SubjectPublicKeyInfo`. Le vérificateur de signature prend le type
+`core.security.x509.SpkiRsaPublicKey` représente les composantes RSA décodées à
+partir de SubjectPublicKeyInfo. Le vérificateur de signature prend le type
 distinct `core.security.sig.rsa.RsaPublicKey`.
 
-## Identifiants d’objet X.509 {#x-509-object-identifiers}
+## Identifiants d’objets X.509 {#x-509-object-identifiers}
 
-`core.security.x509.oid.Oid` stocke une séquence ordonnée de valeurs d’arc
-`UInt32`. `Oid.from` copie la tranche fournie. Ses implémentations `PartialEq`
-et `Eq` comparent la séquence complète. Son implémentation `Hash` utilise le
+`core.security.x509.oid.Oid` stocke une séquence ordonnée de valeurs d’arcs
+`UInt32`. `Oid.from` copie la tranche fournie. Ses implémentations de `PartialEq`
+et `Eq` comparent la séquence complète. Son implémentation de `Hash` utilise le
 hachage canonique de `List`, incluant la longueur de la séquence et chaque arc.
-Des identifiants alloués séparément ayant des arcs égaux se comparent comme
-égaux et fournissent les mêmes valeurs à un hacheur. Les fonctions génériques
-peuvent exiger ces protocoles.
+Des identifiants alloués séparément avec des arcs égaux sont comparés égaux et
+fournissent les mêmes valeurs au hacheur. Les fonctions génériques peuvent exiger
+ces protocoles.
 
 ## Égalité par valeur de la provenance {#provenance-value-equality}
 
 `ResourceDescriptor`, `BuildDefinition`, `Builder`, `RunDetails` et
 `SlsaProvenance` implémentent `PartialEq`. Ils utilisent l’égalité de valeur
-JSON pour les annotations et les paramètres de build.
+JSON pour les annotations et les paramètres de compilation.
 
 ## Signatures de rôles TUF {#tuf-role-signatures}
 
@@ -85,122 +109,127 @@ canoniques du membre `signed` de l’enveloppe par rapport à un `RoleDef` et un
 table de clés de confiance. Chaque identifiant de clé autorisé compte une fois
 après une vérification réussie. Les signatures répétées et les clés extérieures
 au rôle n’augmentent pas le décompte. `RoleDef.new(keyids, threshold)` renvoie
-`Maybe.None` pour un seuil inférieur à un. Lorsqu’un rôle est en deçà du
-seuil, `InsufficientSignatures` signale le nombre vérifié et le seuil requis.
+`Maybe.None` pour un seuil inférieur à un. Lorsqu’un rôle n’atteint pas le seuil,
+`InsufficientSignatures` signale le nombre vérifié et le seuil requis.
 
 Le profil TUF de Verum utilise le schéma de canonisation JSON RFC 8785 (JCS).
 Pour RSA, la valeur `public` de la clé contient un `PUBLIC KEY` PEM
-(`SubjectPublicKeyInfo`), le module fait au moins 2048 bits et la signature
-est hexadécimale. Les schémas pris en charge sont `rsassa-pkcs1v15-sha256` et
+(SubjectPublicKeyInfo), le module fait au moins 2048 bits et la signature est
+en hexadécimal. Les schémas pris en charge sont `rsassa-pkcs1v15-sha256` et
 `rsassa-pss-sha256`. PSS utilise SHA-256 pour MGF1 et un sel de 32 octets.
 `verify_one_signature` renvoie `UnavailableVerifier` pour Ed25519 et P-256.
 
 Les fonctions de plus bas niveau `core.security.sig.rsa` vérifient PKCS#1 v1.5
 et PSS avec SHA-256, SHA-384 ou SHA-512. `verify_pkcs1_v15` et `verify_pss`
-prennent des octets de message. Leurs équivalents `_prehashed` prennent un
+prennent les octets du message. Leurs équivalents `_prehashed` prennent un
 condensat de la longueur exacte du hachage sélectionné. Les deux fonctions PSS
 prennent une longueur de sel explicite.
 [Vérification de rôle](https://github.com/verum-lang/verum/blob/main/core/security/tuf/role_verify.vr)
-et [Vérification RSA](https://github.com/verum-lang/verum/blob/main/core/security/sig/rsa.vr).
+et [vérification RSA](https://github.com/verum-lang/verum/blob/main/core/security/sig/rsa.vr).
 
 ## Dépôts TUF locaux {#local-tuf-repositories}
 
 `TufKey` compare son type de clé, son schéma et son matériel de clé JSON via
 `PartialEq`.
 
-`core.security.tuf.repository.LocalRepository` lit les métadonnées et les
-cibles via `core.io.file.read_async`. Une requête pour la version 2 de `root`
-lit `metadata/2.root.json` dans les deux modes de cliché (`snapshot`).
-`Timestamp` utilise toujours `metadata/timestamp.json`. En mode de cliché
-cohérent (`consistent-snapshot`), une version demandée préfixe également les
-noms des métadonnées `snapshot`, `targets` et déléguées.
-`compose_metadata_url` suit les mêmes règles de nommage pour les dépôts HTTP.
-Les deux transports appliquent la limite de taille pour le rôle ou la cible
-demandée.
+`core.security.tuf.repository.LocalRepository` lit les métadonnées et les cibles
+via `core.io.file.read_async`. Une requête pour la version 2 de `root` lit
+`metadata/2.root.json` dans les deux modes de capture (snapshot). `timestamp`
+utilise toujours `metadata/timestamp.json`. En mode de capture cohérente
+(consistent-snapshot), une version demandée préfixe également les noms des
+métadonnées `snapshot`, `targets` et déléguées. `compose_metadata_url` suit les
+mêmes règles de nommage pour les dépôts HTTP. Les deux transports appliquent la
+limite de taille correspondant au rôle ou à la cible demandée.
 
 Une erreur système `NotFound` devient `RepoError.NotFound` pour les métadonnées
 ou `RepoError.TargetNotFound` pour une cible. Les autres erreurs de fichier
-restent `RepoError.IoFailure` ; les échecs de permissions et de résolution de
-chemin ne sont pas signalés comme du contenu manquant. Les méthodes ne
-requièrent pas de contexte de système de fichiers.
+restent `RepoError.IoFailure` ; les échecs de permission et de résolution de
+chemin ne sont pas signalés comme du contenu manquant. Les méthodes ne requièrent
+pas de contexte de système de fichiers.
 
 Passez une enveloppe `root.json` épinglée par contenu à `parse_root_public`,
-puis passez la racine résultante à `trusted_state_new`.
+puis passez la racine obtenue à `trusted_state_new`.
 `rotate_root(&mut state, bytes)` accepte exactement la version racine suivante
 après vérification de la charge signée sous le rôle de la racine précédente et
-le rôle de la racine proposée. En cas d’échec, `state.root_version()` continue
-de renvoyer la version précédente.
+le rôle de la racine proposée. En cas d’échec, `state.root_version()` continue de
+renvoyer la version précédente.
 
-`update(&mut state, &repository).await` authentifie les métadonnées
-`timestamp`, `snapshot` et `targets` de premier niveau.
+`update(&mut state, &repository).await` authentifie les métadonnées `timestamp`,
+`snapshot` et `targets` de premier niveau.
 `download_target(&state, &repository, &path)` récupère les délégations
-correspondantes selon les besoins. Chaque parent fournit les clés autorisées,
-le seuil de signature et les restrictions de chemin pour son enfant. Un chemin
-peut correspondre à un motif glob signé ou à un préfixe SHA-256 de ses octets
-UTF-8. Le client vérifie la longueur de la cible téléchargée et ses condensats
-déclarés avant de renvoyer ses octets.
+correspondantes selon les besoins. Chaque parent fournit les clés autorisées, le
+seuil de signature et les restrictions de chemin pour son enfant. Un chemin peut
+correspondre à un glob signé ou à un préfixe SHA-256 de ses octets UTF-8. Le
+client vérifie la longueur de la cible téléchargée et ses hachages déclarés avant
+de renvoyer ses octets.
 
-Pour la consultation hors ligne, `cache_delegated_targets` vérifie une
-enveloppe déléguée signée par rapport au cliché de confiance et à son parent
-nommé. `lookup_target` utilise les métadonnées vérifiées déjà présentes dans
-l’état. Les implémentations de dépôt peuvent renvoyer
+Pour la consultation hors ligne, `cache_delegated_targets` vérifie une enveloppe
+déléguée signée par rapport au `snapshot` de confiance et à son parent nommé.
+`lookup_target` utilise les métadonnées vérifiées déjà présentes dans l’état.
+Les implémentations de dépôts peuvent renvoyer
 `RepoError.NotFound { role, version }` pour une révision de métadonnées
 manquante.
 
-Pour un cliché cohérent, `LocalRepository.fetch_target` et `compose_target_url`
-préfixent tous deux le nom de base de la cible avec le condensat fourni. Par
-exemple, le chemin logique `bin/café` devient `bin/<hash>.café`. Avec les
-clichés cohérents désactivés ou sans condensat fourni, le chemin reste
-`bin/café`.
+Pour une capture cohérente, `LocalRepository.fetch_target` et
+`compose_target_url` préfixent tous deux le nom de base de la cible avec le
+hachage fourni. Par exemple, le chemin logique `bin/café` devient
+`bin/<hash>.café`. Avec les captures cohérentes désactivées ou sans hachage
+fourni, le chemin reste `bin/café`.
 
 `repo_cache_insert` stocke une liste d’octets et son instant d’insertion.
-`repo_cache_lookup` renvoie une copie indépendante tant que l’entrée est dans
-son TTL, y compris à la seconde d’expiration. Une lecture après expiration,
-antérieure à l’horodatage d’insertion ou depuis un verrou empoisonné produit
-`Maybe.None`. Le premier rédacteur qui récupère un cache empoisonné remplace
-son contenu par la nouvelle entrée.
+`repo_cache_lookup` renvoie une copie indépendante tant que l’entrée est dans son
+TTL, y compris à la seconde d’expiration. Une lecture après expiration, avant
+l’horodatage d’insertion ou depuis un verrou empoisonné renvoie `Maybe.None`. Le
+premier écrivain qui récupère un cache empoisonné remplace son contenu par la
+nouvelle entrée.
 
 Source : [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr).
 
 ## Liens rapides {#quick-links}
 
-### Primitives cryptographiques {#cryptographic-primitives}
+### Primitives fondamentales (anneau 1.5 — hors `core.security`) {#foundational-primitives-ring-1-5-outside-core-security}
 
-- [`hash`](/fr/docs/stdlib/hash) — SHA-256/384/512, BLAKE3,
-  CRC-32/32C, XXH64, MurmurHash3 (32 + 128 bits)
-- [`mac`](/fr/docs/stdlib/mac) — famille HMAC-SHA + Poly1305
+- [`core.hash`](/fr/docs/stdlib/hash) — SHA-256/384/512, SHA-3/SHAKE, BLAKE3,
+  CRC-32/32C, FNV, XXH64, MurmurHash3 (32 + 128 bits), SHA-1 historique
+- [`core.mac`](/fr/docs/stdlib/mac) — famille HMAC-SHA-2 + Poly1305
+- [`core.random`](/fr/docs/stdlib/random) — CSPRNG du système d’exploitation
+  (`core.random.secure`) + PRNG déterministes (`core.random.deterministic`)
+- [`core.subtle`](/fr/docs/stdlib/subtle) — comparaison en temps constant
+  (`constant_time`) + mise à zéro volatile de la mémoire (`zeroize`)
+
+### Constructions cryptographiques dans `core.security` {#cryptographic-constructions-in-core-security}
+
 - [`kdf`](/fr/docs/stdlib/security/kdf) — HKDF + PBKDF2 (HMAC-SHA256/384/512)
 - [`cipher`](/fr/docs/stdlib/security/cipher) — AES + ChaCha20
 - [`aead`](/fr/docs/stdlib/security/aead) — AES-GCM + ChaCha20-Poly1305
 - [`ecc`](/fr/docs/stdlib/security/ecc) — Ed25519, X25519 ECDH, P-256, ECVRF (RFC 9381), couplage BLS12-381 + signatures à seuil
-- [`pq`](/fr/docs/stdlib/security/pq) — ML-KEM + ML-DSA + SPHINCS+ post-quantique
-- [`zk`](/fr/docs/stdlib/security/zk) — Halo2 + KZG10 (BLS12-381) + STARK + FRI (résistant post-quantique)
+- [`pq`](/fr/docs/stdlib/security/pq) — ML-KEM + ML-DSA + SPHINCS+ post-quantiques
+- [`zk`](/fr/docs/stdlib/security/zk) — Halo2 + KZG10 (BLS12-381) + STARK + FRI (sécurisé post-quantique)
 - `hpke` — chiffrement hybride à clé publique RFC 9180 (Mode Base :
-  DHKEM-X25519 + HKDF-SHA256 + ChaCha20-Poly1305) — la primitive
-  derrière ECH, MLS, Privacy Pass
-- [`util`](/fr/docs/stdlib/subtle) — opérations en temps constant, mise à zéro, RNG
+  DHKEM-X25519 + HKDF-SHA256 + ChaCha20-Poly1305) — la primitive derrière
+  ECH, MLS, Privacy Pass
+- `sig` / `encrypt` — vérification de signature RSA PKCS#1 v1.5 / PSS et
+  chiffrement RSA-OAEP pour l’interopérabilité historique
 
-### Primitives de jetons et d’authentification {#token-credential-primitives}
+### Primitives de jetons et de justificatifs {#token-credential-primitives}
 
-- `jwt` — JSON Web Tokens (RFC 7519 + 7515) avec HS256/384/512
-  et EdDSA ; `alg:none` rejeté, confusion d’algorithme bloquée par
-  `JwtKey` typé, comparaison de signature en temps constant
-- `cose` — CBOR Object Signing and Encryption (RFC 9052) ;
-  Sign1 (EdDSA) + Mac0 (HS256/384/512) — le format derrière les clés
-  d’accès WebAuthn, CWT, mDoc
-- `otp` — HOTP (RFC 4226) + TOTP (RFC 6238) ; uniforme par échantillonnage
-  par rejet, vérification anti-dérive ±fenêtre, URI de provisionnement `otpauth://`
+- `jwt` — JSON Web Tokens (RFC 7519 + 7515) avec HS256/384/512 et EdDSA ;
+  `alg:none` rejeté, confusion d’algorithme bloquée par `JwtKey` typé,
+  comparaison de signature en temps constant
+- `cose` — CBOR Object Signing and Encryption (RFC 9052) ; Sign1 (EdDSA) +
+  Mac0 (HS256/384/512) — le format derrière les clés d’accès WebAuthn, CWT, mDoc
+- `otp` — HOTP (RFC 4226) + TOTP (RFC 6238) ; échantillonnage uniforme par
+  rejet, vérification anti-dérive ±fenêtre, URI d’approvisionnement `otpauth://`
 - `password_hash` — format modulaire PHC avec backend PBKDF2-HMAC-SHA256 ;
-  plancher à 100k itérations, vérification en temps constant
-- `token` — jetons de session/CSRF/OTP adossés à un CSPRNG (base64 sûr
-  pour URL, hexadécimal, numérique) avec plancher d’entropie à 128 bits
-- `merkle` — arbre de Merkle de type CT RFC 6962 ; preuves d’inclusion avec
-  promotion de feuille impaire (sûr contre CVE-2012-2459)
+  plancher à 100 000 itérations, vérification en temps constant
+- `token` — jetons de session/CSRF/OTP adossés au CSPRNG (base64 sûr pour URL,
+  hexadécimal, numérique) avec plancher d’entropie de 128 bits
+- `merkle` — arbre de Merkle de style CT RFC 6962 ; preuves d’inclusion avec
+  promotion des feuilles impaires (protégé contre CVE-2012-2459)
 
 :::caution{title="Tout ce qui nécessite de l’aléa frais s’arrête au Niveau 0"}
 Vérifié. Trois des modules ci-dessus ne peuvent pas produire de valeur sous
-l’interpréteur, et ils échouent au moment où ils demandent des octets
-aléatoires :
+l’interpréteur, et échouent au moment où ils demandent des octets aléatoires :
 
 ```text
 Pbkdf2Sha256Hasher.with_defaults().hash(pw)  →  [xmod-unresolved]
@@ -211,17 +240,16 @@ Panic: [xmod-unresolved] cross-module call to '...fill_secure...'
 never resolved: the callee's body is absent from the assembled module
 ```
 
-`random.secure.fill_secure` fonctionne correctement en soi — appelé directement
-depuis votre propre programme, il remplit bien un tampon, 4 octets sur 4 non
-nuls. Ce qui ne se résout pas, c’est l’appel d’un module de la bibliothèque
-standard vers un autre, de sorte qu’un sel, un secret OTP et un jeton de
-session échouent tous à être générés plutôt que d’être mal générés. La même
-panique bloque les jetons d’adresse QUIC et les clés de réinitialisation sans
-état.
+`random.secure.fill_secure` fonctionne très bien en soi — appelé directement
+depuis votre propre programme, il remplit correctement un tampon, 4 octets sur 4
+non nuls. Ce qui ne se résout pas, c’est l’appel d’un module de la bibliothèque
+standard vers un autre ; un sel, un secret OTP et un jeton de session échouent
+donc tous à être générés plutôt que d’être mal générés. La même panique bloque
+les jetons d’adresse QUIC et les clés de réinitialisation sans état.
 
-**Lisez ceci comme « ne peut pas s’exécuter », pas « s’exécute faiblement ».**
-Rien ici ne produit de valeur à faible entropie ; l’appel avorte.
-`rsa_oaep.mgf1_sha1`, qui ne nécessite pas d’aléa frais, fonctionne — l’échec
+**Lisez ceci comme « ne peut pas s’exécuter », et non « s’exécute faiblement ».**
+Rien ici ne produit une valeur de faible entropie ; l’appel avorte.
+`rsa_oaep.mgf1_sha1`, qui n’a besoin d’aucun aléa frais, fonctionne — l’échec
 suit donc exactement la dépendance à l’aléa.
 :::
 
@@ -229,7 +257,7 @@ suit donc exactement la dépendance à l’aléa.
 
 - [`spiffe`](/fr/docs/stdlib/security/spiffe) — identité des charges de travail
 - [`secrets`](/fr/docs/stdlib/security/secrets) — Vault / AWS / GCP
-- [`labels`](/fr/docs/stdlib/security/labels) — étiquettes d’exécution et comparaisons de flux
+- [`labels`](/fr/docs/stdlib/security/labels) — étiquettes à l’exécution et comparaisons de flux
 - [`regions`](/fr/docs/stdlib/security/regions) — isolation par régions
 - [`capabilities`](/fr/docs/stdlib/security/capabilities) — restrictions de capacités et limites des annotations
 
@@ -237,26 +265,26 @@ suit donc exactement la dépendance à l’aléa.
 
 - **Nouveau en cryptographie ?** Lisez d’abord la
   [vue d’ensemble](/fr/docs/stdlib/security/overview) pour le contexte
-  architectural et le modèle de menace, puis suivez le démarrage rapide de la
+  architectural et le modèle de menaces, puis suivez le démarrage rapide de la
   primitive dont vous avez besoin.
-- **Vous construisez du TLS / QUIC ?** Vous utiliserez
+- **Vous construisez TLS / QUIC ?** Vous utiliserez
   [`aead`](/fr/docs/stdlib/security/aead),
   [`kdf`](/fr/docs/stdlib/security/kdf),
   [`ecc`](/fr/docs/stdlib/security/ecc) et
-  [`pq`](/fr/docs/stdlib/security/pq). L’essentiel du travail TLS se passe dans
-  [`core.net.tls`](/fr/docs/stdlib/net), qui consomme ces primitives
-  sous-jacentes.
-- **Vous manipulez des PII / données réglementées ?**
-  [`labels`](/fr/docs/stdlib/security/labels) décrit les étiquettes
-  d’exécution et leurs limites. Votre application doit appliquer sa propre
+  [`pq`](/fr/docs/stdlib/security/pq). La majeure partie du travail TLS se fait
+  dans [`core.net.tls`](/fr/docs/stdlib/net), qui consomme ces modules comme
+  primitives sous-jacentes.
+- **Vous manipulez des données personnelles ou réglementées ?**
+  [`labels`](/fr/docs/stdlib/security/labels) décrit les étiquettes à
+  l’exécution et leurs limites. Votre application doit appliquer sa propre
   politique aux journaux, aux réponses et aux autres frontières de sortie.
 - **Vous exécutez dans Kubernetes ?**
   [`spiffe`](/fr/docs/stdlib/security/spiffe) vous fournit l’identité des
   charges de travail via SPIRE ; [`secrets`](/fr/docs/stdlib/security/secrets)
-  vous donne les secrets Vault / cloud.
+  vous donne accès aux secrets Vault / cloud.
 
-## Guides associés {#related-guides}
+## Guides connexes {#related-guides}
 
-- [Guide du praticien de la sécurité](/fr/docs/guides/security) — ce que
-  Verum empêche par construction et ce qui exige de la discipline de la part du
+- [Guide du praticien en sécurité](/fr/docs/guides/security) — ce que Verum
+  empêche par construction et ce qui exige de la discipline de la part du
   programmeur.

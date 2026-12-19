@@ -1,113 +1,153 @@
 ---
 sidebar_position: 18
 title: Attribute
-description: "Verum-Dokumentation: Attribute."
+description: "Compile-Time-Annotationen `@name` in Verum: Derives, Speicherlayout, Verifikation, FFI, Optimierung, Tests und bedingte Kompilierung."
 locale: "de"
 canonicalId: "language/attributes"
-canonicalSha256: "021c9356efed2a3c"
+canonicalSha256: "183935ec7d50e9d2"
 slug: "/de/docs/language/attributes"
 ---
 
 # Attribute {#attributes}
 
-Attribute (geschrieben als `@name` oder `@name(args)`) sind Annotationen, die zur Kompilierzeit verarbeitet werden. Sie decken Derives, FFI, Verifikation, Optimierungshinweise, Tests, bedingte Kompilierung und benutzerdefinierte Makros ab.
+Attribute (geschrieben als `@name` oder `@name(args)`) sind Compile-Time-Annotationen,
+die an die unmittelbar folgende Deklaration, den Block, das Feld, die Variante, den
+Match-Zweig oder die Schleife angehängt werden. Sie steuern Protokoll-Ableitungen,
+Speicherlayout, Verifikationsstrategie, FFI-Bindung, Optimierungshinweise, Tests und
+bedingte Kompilierung.
 
-Diese Seite bietet einen Überblick. Die vollständige Liste finden Sie im **[Attributregister](/de/docs/reference/attribute-registry)**.
+Diese Seite ist der Nutzungsleitfaden. Die vollständige Tabelle pro Attribut sowie
+Validierungscodes finden Sie in der
+**[Attribut-Referenz](/de/docs/reference/attribute-registry)**.
 
 ## Syntax {#syntax}
 
 ```verum
-@derive(Clone)                             // auf einem Typ
-@verify(thorough)                         // auf einer Funktion
-@cfg(feature = "gpu")                      // auf jedem Element
-@test                                      // markiert einen Test
-pub fn api_entry() { ... }
+@derive(Clone, PartialEq)                  // an einem Typ
+@verify(thorough)                          // an einer Funktion
+@cfg(feature = "gpu")                      // an einem beliebigen Element oder Block
+@test                                      // markiert einen Unit-Test
+public fn api_entry() { ... }
 ```
 
 Formen:
-- `@name` — ohne Argumente.
-- `@name(args)` — mit Argumenten.
-- `@name[tokens]` — Token-Baum-Form.
-- `@name{block}` — mit geschweiften Klammern begrenztes Format.
 
-Attribute heften sich an das **nachfolgende** Element. Innere Attribute (die sich an das umschließende Element heften) verwenden `#!` — in Verum selten.
+- `@name` — einfaches Attribut ohne Argumente.
+- `@name(arg1, arg2)` — positionale Argumente.
+- `@name(key = value)` oder `@name(key: value)` — benannte Argumente (`=` wird in
+  neuem Code bevorzugt; sowohl `=` als auch `:` werden von der Grammatik akzeptiert).
+
+Attribute beziehen sich immer auf das **nachfolgende** Element. Attribute auf
+Modulebene (wie `@profile(systems)`, `@no_implicit_prelude` oder `@cfg(...)`) werden
+direkt über dem `module`-Header platziert. Verum verwendet einheitlich das Präfix `@`
+und kennt keine geklammerte Attributsyntax.
 
 ## Häufige Attributfamilien {#common-attribute-families}
 
 ### Derives — `@derive(...)` {#derives-derive}
 
 ```verum
-@derive(Clone, Debug, Eq, Hash, Serialize, Deserialize)
-type Config is { ... }
+@derive(Clone, PartialEq, Eq, Hash, Ord, Default)
+type Config is {
+    retries: Int,
+    timeout_ms: Int,
+};
 ```
 
-Jedes Derive ist ein prozedurales Makro unter `core.derives`.
+Auf dem regulären Quellcode-Kompilierungspfad expandiert der Compiler:
 
-### Layout — `@repr` {#layout-repr}
+- `Clone` (mit optionalem `@clone(copy)` auf `Copy`-Feldern), `PartialEq`, `Eq`
+  und `Hash` für nominale Records und Summentypen.
+- `Ord` und `Default` für nicht-leere Projekt-Records (`PartialOrd` wird von der
+  Standardbibliothek automatisch über ihre Blanket-Implementierung für `Ord`
+  bereitgestellt).
+
+Das Anfordern eines nicht unterstützten Protokolls in `@derive(...)` gibt die Warnung
+`W0507` aus; implementieren Sie dieses Protokoll explizit mit
+`implement Proto for T { ... }`. Siehe
+**[Abgeleitete Protokollimplementierungen](/de/docs/language/meta/derives)**.
+
+### Layout — `@repr`, `@align`, `@packed`, `@bitfield` {#layout-repr-align-packed-bitfield}
 
 ```verum
-@repr(C)           type CStruct   is { ... };   // C-kompatibles Layout
-@repr(transparent) type Wrapper   is (Inner);   // transparent bei einzelnem Feld
-@repr(align(16))   type Aligned   is { ... };   // Ausrichtung erzwingen
-@repr(packed)      type Packed    is { ... };   // kein Padding
+@repr(C)           type CStruct is { x: Int32, y: Int32 };  // C-kompatibles Layout
+@repr(transparent) type Wrapper is (Int);                   // identisches Layout zum inneren Typ
+@repr(align(16))   type Aligned is { data: [Byte; 16] };    // erzwingt 16-Byte-Ausrichtung
+@repr(packed)      type Packed  is { tag: Byte, val: Int }; // entfernt Padding zwischen Feldern
+
+@bitfield
+@endian(big)
+type Flags is {
+    @bits(1) @offset(0) enabled: Bool,
+    @bits(3) @offset(4) mode: UInt,
+};
 ```
+
+`@repr` ist **nur auf Typen** gültig (niemals auf Funktionen). `@bitfield` kann nicht
+mit `@repr` oder `@packed` kombiniert werden.
 
 ### Verifikation — `@verify` {#verification-verify}
 
 ```verum
-@verify(runtime)      // nur Zusicherungen (Assertions)
-@verify(static)       // Datenfluss + CBGR (Standard)
-@verify(formal)       // formale Verifikation (empfohlen)
-@verify(fast)         // kurzes Timeout; kann bei schweren Zielen aufgeben
-@verify(thorough)     // mehrere Strategien parallel im Wettlauf
-@verify(certified)    // kreuzvalidiert + exportierbares Beweiszertifikat
-@verify(synthesize)   // einen Term aus der Spezifikation synthetisieren
+@verify(runtime)      // nur Laufzeit-Zusicherungen
+@verify(static)       // statische Prüfungen auf Typebene und CBGR-Prüfungen
+@verify(formal)       // vollständige SMT-Verifikation (empfohlener Produktionsstandard)
+@verify(fast)         // kurzes Timeout; kann bei schwierigen Zielen aufgeben
+@verify(proof)        // benutzerdefinierter Taktik-Beweis, vom Kernel nachgeprüft
+@verify(thorough)     // Portfolio-Rennen mit erweitertem Timeout + Terminierungsprüfungen
+@verify(reliable)     // thorough + einstimmige Übereinstimmung zweier Solver
+@verify(certified)    // reliable + vom Kernel nachgeprüftes exportierbares Beweiszertifikat
+@verify(synthesize)   // synthetisiert einen Term aus der Spezifikation
 ```
 
-Die Strategie steuert, **welche Art von Garantie** Sie wünschen; das Solver-Subsystem wählt über den Capability-Router **welches Backend** die Verpflichtung erfüllt (einzelner Adapter oder Portfolio).
+Die Strategie steuert, **welche Art von Garantie** Sie wünschen; das Solver-Subsystem
+wählt über den Capability-Router, **welches Backend** die Verifikationspflicht einlöst.
 
 **Strategiesemantik:**
 
-| Strategie | SMT? | Timeout-Multiplikator | Kreuzvalidierung | Zert.-Export | Wann verwenden |
+| Strategie | SMT? | Timeout-Multiplikator | Kreuzvalidierung | Zertifikatsexport | Einsatzbereich |
 |---|:---:|:---:|:---:|:---:|---|
-| `runtime` | — | entf. | — | — | Entwicklung / Debug, Laufzeitkosten akzeptabel. |
-| `static` | — | entf. | — | — | nur strukturelle / CBGR-Prüfungen. |
-| `formal` | ✓ | 1× | — | — | Standard für Verfeinerungsverpflichtungen. |
-| `fast` | ✓ | 0,3× | — | — | IDE / während der Eingabe, partielle Abdeckung akzeptabel. |
-| `thorough` | ✓ | 2× | Portfolio | — | Release-Builds, kein Zeitdruck. |
-| `certified` | ✓ | 3× | Portfolio + Kernel-Replay | ✓ | Auslieferung von Beweisen als Artefakte. |
-| `synthesize` | ✓ | 5× | — | — | Funktionsrümpfe aus Spezifikationen ableiten. |
+| `runtime` | — | n. z. | — | — | Entwicklung / Debugging, Laufzeitkosten akzeptabel |
+| `static` | — | n. z. | — | — | rein strukturelle / CBGR-Prüfungen |
+| `formal` | ✓ | 1× | — | — | Standard für Verfeinerungspflichten |
+| `fast` | ✓ | 0,3× | — | — | IDE / während der Eingabe, partielle Abdeckung akzeptabel |
+| `thorough` | ✓ | 2× | Portfolio | — | Release-Builds, erweiterte Vollständigkeit |
+| `certified` | ✓ | 3× | Portfolio + Kernel-Replay | ✓ | Auslieferung von Beweiszertifikaten |
+| `synthesize` | ✓ | 5× | — | — | Ableitung von Funktionsrümpfen aus Spezifikationen |
 
-Solver-seitige Stellschrauben (Timeouts, Speichergrenzen, Quantorenstrategie, Caching usw.) stehen im Manifest unter `[verify.solver]` sowie im Betriebshandbuch unter **[Verifikation → Solver-Tuning](/de/docs/verification/solver-tuning)**.
+Solver-seitige Einstellungen (Timeouts, Speicherlimits, Quantorenstrategie, Caching)
+befinden sich in `verum.toml` unter `[verify.solver]` — siehe
+**[Verifikation → Solver-Abstimmung](/de/docs/verification/solver-tuning)** und
+**[Verifikation → SMT-Routing](/de/docs/verification/smt-routing)**.
 
-Der Capability-Router (Theorieklasse → Backend) ist unter **[Verifikation → SMT-Routing](/de/docs/verification/smt-routing)** dokumentiert.
-
-**Vorrangregeln** (höchste → niedrigste Priorität, wenn mehrere Quellen eine Verifikationsrichtlinie setzen):
+**Rangfolge** (höchste → niedrigste):
 
 1. CLI-Flag (`verum verify --strategy thorough`).
 2. `[verify.profiles.<name>]`, falls `--verify-profile <name>` gesetzt ist.
 3. `[verify.modules."<path>"]` für Funktionen in diesem Modul-Unterbaum.
-4. `@verify(<strategy>)`-Attribut an der Funktion.
+4. `@verify(<strategy>)`-Attribut am Element.
 5. `[verify].default_strategy` auf oberster Ebene.
 6. Eingebauter Standard (`formal`).
 
-**Funktionsspezifische Überschreibung:**
+`@verify` ist nicht wiederholbar (`W0403`, wenn es zweimal auf demselben Element
+gestapelt wird). Verketten Sie Fallback-Strategien in einem einzigen Attribut
+(`@verify([proof, static, runtime])`):
 
 ```verum
 @verify(certified)
-@verify(timeout = 60_000)         // Timeout-Multiplikator pro Strategie überschreiben
 fn signature_verify(msg: &Bytes, sig: &Bytes, pk: &PublicKey) -> Bool {
     // ... formaler Beweisrumpf ...
 }
 ```
 
-Die phasenbezogene `VerificationConfig.mode` (gesetzt in `[verify]`) dient als Fallback für **un**annotierte Funktionen:
+Das phasenbezogene `VerificationConfig.mode` (in `[verify]`) dient als Fallback für
+nicht annotierte Funktionen:
 
-| `[verify].mode` | Wirkung auf `fn` ohne `@verify` |
+| `[verify].mode` | Auswirkung auf `fn` ohne `@verify` |
 |---|---|
 | `runtime` | SMT vollständig überspringen (entspricht `@verify(runtime)`) |
-| `auto` | mit SMT fortfahren (Standard, äquivalent zu `formal`) |
-| `proof` | (reserviert — zukünftiges Kernel-Replay-Routing) |
+| `auto` | mit SMT fortfahren (standardmäßig äquivalent zu `formal`) |
+| `proof` | an Taktik-Beweis / Beweis-Replay weiterleiten |
 
 ### Determinismus — `@deterministic_fp` {#determinism-deterministicfp}
 
@@ -119,27 +159,37 @@ fn cptp_step(rho: &Matrix7x7, h_eff: &Matrix7x7, dt: Float) -> Matrix7x7 { ... }
 fn consensus_state_root(state: &State) -> [Byte; 32] { ... }
 ```
 
-`@deterministic_fp` ist ein **tragender Vertrag für Gleitkommadeterminismus**. Er legt die Funktion über jede konforme Implementierung hinweg auf bitgenau reproduzierbare Gleitkommasemantik fest:
+`@deterministic_fp` ist ein **tragender FP-Determinismus-Vertrag**, der die Funktion
+auf bitgenau reproduzierbare Gleitkommasemantik festlegt:
 
-1. **Rundungsmodus** — Round-to-nearest-even. Der Rumpf darf keinen `with_rounding(...)`-Scope öffnen.
-2. **Keine FMA-Kontraktion** — die Codegenerierung erzeugt selbst auf Hardware mit nativem FMA getrennte `mul + add`. Zwei Rundungen, nicht eine.
-3. **`libm`-Einschränkung** — Aufrufe in die Laufzeit-`libm` sind auf die kanonische Teilmenge [`core.math.ieee754_deterministic`](/de/docs/stdlib/math) beschränkt (von CORE-MATH abgeleitete korrekt gerundete transzendente Funktionen). System-`libm` (bei der sich glibc und macOS-`libm` bei `sin/cos/exp/log` im letzten Bit unterscheiden) wird per Diagnose gemeldet.
+1. **Rundungsmodus** — Round-to-nearest-even; der Rumpf darf keinen
+   `with_rounding(...)`-Gültigkeitsbereich öffnen.
+2. **Keine FMA-Kontraktion** — die Codegenerierung erzeugt auch auf Hardware mit
+   nativem FMA getrennte `mul`- und `add`-Instruktionen.
+3. **Einschränkung der Mathematikbibliothek** — transzendente Aufrufe sind auf die
+   kanonische Teilmenge [`core.math.ieee754_deterministic`](/de/docs/stdlib/math)
+   beschränkt. Aufrufe von `libm`-Funktionen der Plattform werden beanstandet.
 
-Die Eigenschaft *propagiert*: Ein `@deterministic_fp`-Rumpf, der eine nicht-deterministische Gleitkommafunktion aufruft, löst an der Aufrufstelle eine Diagnose aus — als **Warnung** bei Standardstrenge (erleichtert die schrittweise Einführung) und als **harter Fehler** unter `(strict)` (der Konsens- / Kernel-Pfad).
+Die Eigenschaft pflanzt sich fort: Der Aufruf einer nicht-FP-deterministischen
+Funktion erzeugt unter `@deterministic_fp` eine Warnung und unter
+`@deterministic_fp(strict)` einen harten Fehler.
 
-#### Warum dies existiert und nicht `@pure` {#why-this-exists-not-pure}
+#### Warum dies von `pure fn` getrennt ist {#why-this-is-separate-from-pure-fn}
 
-`@pure` (und das Schlüsselwort `pure fn`) sichert Freiheit von Seiteneffekten zu — die orthogonale Eigenschaft `Pure` in der Menge `verum_types::computational_properties`. Gleitkommadeterminismus ist eine *andere* Eigenschaft: Eine Funktion kann `Pure`, aber nicht-deterministisch sein (nutzt FMA, glibc-`sin`), oder nicht-`Pure`, aber deterministisch (loggt, verwendet aber nur die deterministische `libm`-Teilmenge). Zwei Attribute, zwei Achsen.
-
-#### Wann man es verwendet {#when-to-use-it}
+`pure fn` (und sein Alias `@pure`) deklariert die Compile-Time-Berechnungseigenschaft
+`Pure` (keine Seiteneffekte, null Laufzeitkosten). FP-Determinismus ist eine davon
+unabhängige Achse: Eine Funktion kann rein (`Pure`) und dennoch hardwareabhängig sein
+(wenn sie FMA oder Plattform-`libm` nutzt) oder unrein und dennoch FP-deterministisch
+(wenn sie loggt, aber Gleitkommaoperationen auf die deterministische Teilmenge
+beschränkt).
 
 | Pfad | Empfehlung |
 |---|---|
-| Berechnung von Konsens-Block-Hash / State-Root | `@deterministic_fp(strict)` |
+| Berechnung von Konsens-Block-Hashes / State-Roots | `@deterministic_fp(strict)` |
 | CPTP- / Lindblad-Schritt auf Holon-Dichtematrizen | `@deterministic_fp(strict)` |
-| STARK- / Halo2-Trace-Polynomgenerierung | `@deterministic_fp(strict)` |
-| Numerischer Kernel mit reproduzierbaren Builds | `@deterministic_fp(strict)` |
-| Performance-kritisches UI-Rendering, heiße Simulationsschleifen | unannotiert lassen (System-`libm` + FMA willkommen) |
+| Erzeugung von STARK- / Halo2-Trace-Polynomen | `@deterministic_fp(strict)` |
+| Numerischer Kernel für reproduzierbare Builds | `@deterministic_fp(strict)` |
+| Leistungskritisches UI-Rendering, heiße Simulationsschleifen | unannotiert lassen (FMA + native Mathematik erlaubt) |
 
 ### FFI — `@extern` {#ffi-extern}
 
@@ -148,7 +198,7 @@ Die Eigenschaft *propagiert*: Ein `@deterministic_fp`-Rumpf, der eine nicht-dete
 fn c_function(x: Int) -> Int;
 
 @extern("C", calling_convention = "stdcall")
-fn windows_call(...) -> ...;
+fn windows_call(handle: Int) -> Int;
 ```
 
 ### Optimierung — `@inline`, `@cold`, `@hot`, `@vectorize`, `@unroll` {#optimisation-inline-cold-hot-vectorize-unroll}
@@ -156,34 +206,69 @@ fn windows_call(...) -> ...;
 ```verum
 @hot
 @inline
-fn tight_inner_loop(x: Int) -> Int { ... }
+fn tight_inner_loop(x: Int) -> Int { x * 2 + 1 }
 
 @cold
-fn error_path() { ... }
+fn error_path() { panic("unexpected state"); }
 
-@vectorize(lanes = 8)
-fn sum(xs: &[Float]) -> Float { ... }
+@vectorize(width: 8)
+fn sum(xs: &[Float]) -> Float {
+    let mut total = 0.0;
+    for x in xs {
+        total = total + *x;
+    }
+    total
+}
 
-@unroll(factor = 4)
-fn process(xs: &[Int]) { for x in xs { ... } }
+fn process(xs: &[Int]) -> Int {
+    let mut acc = 0;
+    @unroll(4)
+    for x in xs {
+        acc = acc + *x;
+    }
+    acc
+}
 ```
 
-### Testen — `@test`, `@bench` {#testing-test-bench}
+- `@vectorize` akzeptiert `@vectorize`, `@vectorize(force)` oder
+  `@vectorize(width: N)` an Schleifen oder Funktionen.
+- `@unroll(N)` und `@unroll(full)` gelten für **Schleifen** (`@no_unroll` deaktiviert
+  das Ausrollen).
+- Widersprüchliche Paare (`@cold` + `@hot`, `@cold` + `@inline`, `@likely` +
+  `@unlikely`, `@vectorize` + `@no_vectorize`, `@unroll` + `@no_unroll`) geben
+  `W0402` aus.
+
+### Tests — `@test`, `@property`, `@bench` {#testing-test-property-bench}
 
 ```verum
 @test
-fn foo_works() { ... }
+fn foo_works() {
+    assert_eq(1 + 1, 2);
+}
 
-@test(property)
-fn sort_is_idempotent(xs: List<Int>) { ... }
+@property
+fn sort_is_idempotent(xs: List<Int>) {
+    let once = sorted(&xs);
+    let twice = sorted(&once);
+    assert_eq(once, twice);
+}
+
+@property(runs = 500, seed = 0x1234)
+fn reverse_involution(xs: List<Int>) {
+    assert_eq(reversed(&reversed(&xs)), xs);
+}
 
 @bench
-fn throughput_bench(c: &mut Criterion) { ... }
+fn throughput_bench() {
+    let _ = work(1024);
+}
 ```
 
 ### Bedingte Kompilierung — `@cfg` {#conditional-compilation-cfg}
 
-Gestapelte Bedingungen an einer Deklaration müssen allesamt erfüllt sein. Eine Bedingung an einer Variante eines Summentyps steuert, ob diese Variante existiert. Eine Bedingung an einem benannten Nutzlastfeld steuert, welche Felder Konstruktoren und Mustern zur Verfügung stehen.
+Gestapelte Bedingungen an einer Deklaration müssen alle erfüllt sein. Eine Bedingung
+an einem Summentyp-Zweig steuert, ob dieser Zweig existiert. Eine Bedingung an einem
+benannten Payload-Feld steuert, welche Felder für Konstruktoren und Muster verfügbar sind.
 
 ```verum
 public type Packet is
@@ -192,72 +277,58 @@ public type Packet is
     | @cfg(target_os = "macos") Darwin;
 ```
 
-Unter macOS hat `Data` ein Feld und `Darwin` ist verfügbar. Unter Windows hat `Data` zusätzlich `extra`, und unter AArch64 ist `ArmWindows` verfügbar.
+Unter macOS hat `Data` ein Feld und `Darwin` ist verfügbar. Unter Windows besitzt
+`Data` zusätzlich `extra`, und auf AArch64 steht `ArmWindows` zur Verfügung.
 
-`@cfg` ist nicht auf Deklarationen beschränkt. Es steuert auch einen **Anweisungsblock**, eine **Methode innerhalb eines `implement`-Blocks** und kann als **`Bool`-Wert** gelesen werden:
+`@cfg` ist nicht auf Deklarationen beschränkt. Es steuert auch einen **Block aus
+Anweisungen**, eine **Methode innerhalb eines `implement`-Blocks** und kann als
+**`Bool`-Wert** gelesen werden:
 
 ```verum
 fn tune() {
     // Anweisungsblock: Ausgeschlossene Blöcke werden weder kompiliert NOCH
-    // typgeprüft und dürfen daher plattformspezifische Namen referenzieren.
+    // typgeprüft, sodass sie plattformspezifische Namen referenzieren dürfen.
     @cfg(target_arch = "x86_64") {
         let _ = arch_prctl(ARCH_SET_FS, tcb);
     }
 
-    // Wertposition: der eigene Wahrheitswert des Prädikats.
+    // Wertposition: der Wahrheitswert des Prädikats selbst.
     let wide: Bool = @cfg(target_pointer_width = "64");
 }
 ```
 
-Ein mit `@cfg` versehener Block ist eine **Anweisung**, und genau dort lassen sich die beiden Rollen leicht verwechseln. Eine Anweisung liefert keinen Wert, daher kann eine Kette von `@cfg`-Blöcken nicht das Ergebnis einer Funktion sein — die Funktion läuft bis zum Ende durch und liefert `Unit`:
+Ein bedingter Block ist eine **Anweisung** und liefert keinen Wert; daher kann eine
+Kette von `@cfg`-Blöcken kein Abschlussausdruck (Tail-Expression) einer Funktion sein:
 
 ```verum
-// FALSCH — der Rumpf besteht aus zwei Anweisungen, sodass `pick` Unit zurückgibt und
-// der deklarierte Typ nie erfüllt wird. Die Diagnose erscheint an der
-// Signatur, nicht an einem der Blöcke.
+// FALSCH — der Rumpf besteht aus zwei Anweisungen, daher liefert `pick` Unit:
 fn pick() -> Text {
     @cfg(target_os = "windows")      { ";" }
     @cfg(not(target_os = "windows")) { ":" }
 }
 ```
 
-Formulieren Sie es mit `return`, wodurch die plattformspezifische Struktur erhalten bleibt:
-
-```verum
-fn pick() -> Text {
-    @cfg(target_os = "windows")      { return ";"; }
-    @cfg(not(target_os = "windows")) { return ":"; }
-}
-```
-
-oder ziehen Sie das Prädikat in einen Ausdruck vor und behalten Sie einen einzigen Ausgang, wenn sich die Plattformen nur in einem Wert unterscheiden:
+Verwenden Sie explizite `return`-Anweisungen (mit einem Fallback-Abschlussausdruck für
+nicht aufgeführte Plattformen) oder heben Sie das Prädikat in einen `if`-Ausdruck,
+wenn die Zweige Werte liefern:
 
 ```verum
 fn pick() -> Text {
     if @cfg(target_os = "windows") { ";" } else { ":" }
 }
-```
 
-Bevorzugen Sie die zweite Form, wenn die Zweige Werte sind, und die erste, wenn sie Prozeduren sind — ein Rumpf aus `@asm`- oder Syscall-Anweisungen ist bereits ein Anweisungsblock und benötigt für das Gating nichts weiter.
-
-Die `return`-Form beantwortet zudem die Frage, die sie aufwirft: was auf einem Ziel geschieht, das kein Zweig benennt. Nichts erzwingt Vollständigkeit der Zweige; geben Sie der Funktion daher einen einfachen Endausdruck als allgemeinen Fall und lassen Sie die `@cfg`-Zweige die Ausnahmen sein:
-
-```verum
 fn page_size() -> Int {
     @cfg(target_os = "linux") { return 4096; }
     @cfg(target_os = "macos") { return getpagesize(); }
-
-    // Jedes andere Ziel — dies ist der Funktionswert, wenn kein Zweig lief.
     4096
 }
 ```
 
-Eine so geschriebene Funktion ist konstruktionsbedingt total: Das Hinzufügen einer vierten Plattform kann sie nicht stillschweigend in einen `Unit`-zurückgebenden Stumpf verwandeln, weil der Endausdruck immer vorhanden ist. Greifen Sie darauf zurück, wann immer ein sinnvoller Standardwert existiert — und wo keiner existiert, sollte das Fehlen laut auffallen und nicht ein Rumpf sein, der nach dem letzten Zweig still endet.
+Innerhalb von `implement`-Blöcken können plattformspezifische Methodendefinitionen
+direkt mit `@cfg` gesteuert werden:
 
 ```verum
 implement UnixStream {
-    // Ein Rumpf pro Plattform unter demselben Namen — das ist das Idiom,
-    // kein Workaround. Für ein gegebenes Ziel überlebt genau einer.
     @cfg(target_os = "linux")
     public fn peer_cred(&self) -> Result<PeerCred, UnixError> { ... }
 
@@ -269,15 +340,18 @@ implement UnixStream {
 }
 ```
 
-Ein ausgeschlossener Rumpf wird **verworfen**, nicht bloß zur Laufzeit übersprungen: Er wird niemals typgeprüft und darf daher Importe und Intrinsics verwenden, die nur auf seinem eigenen Ziel existieren — genau das macht das Idiom plattformspezifischer Methoden überhaupt praktikabel. Umgekehrt muss ein Name, den ein Block benötigt, genauso gegatet sein wie der Block selbst; ein nur für eine Plattform gegateter Import, der ungeschützt verwendet wird, führt auf jeder anderen zu einem Fehler.
+Ein ausgeschlossener Rumpf wird vor der Typprüfung verworfen, sodass er Importe und
+Intrinsics verwenden darf, die spezifisch für sein Ziel sind. Jeder Import, der nur von
+einem bedingten Block benötigt wird, sollte das passende `@cfg(...)` tragen.
 
-### Serialisierungshelfer {#serialisation-helpers}
+### Serialisierungshilfen {#serialisation-helpers}
 
 ```verum
-@derive(Serialize, Deserialize)
 type Message is {
-    @serialize(rename = "user_id", skip_if_null)
+    @serialize(rename = "user_id")
     id: Maybe<Int>,
+    @skip_serialize
+    internal_token: Text,
     payload: Bytes,
 };
 ```
@@ -286,21 +360,22 @@ type Message is {
 
 ```verum
 type User is {
-    @validate(min = 1, max = 120)
+    @range(min = 1, max = 120)
     age: Int,
-    @validate(matches = rx#"^[a-z0-9]+$")
+    @pattern("^[a-z0-9]+$")
     username: Text,
 };
 ```
 
 ### Dokumentation {#documentation}
 
-`///`-Kommentare sind syntaktischer Zucker für `@doc("...")`. Hängen Sie Dokumentationszeichenketten explizit über `@doc("...")` an, wenn Sie Dokumentation programmatisch erzeugen.
+`///`-Kommentare werden zu `@doc("...")` entsuckert. Fügen Sie `@doc("...")` explizit
+hinzu, wenn Sie Dokumentation programmatisch erzeugen.
 
 ### Programmextraktion {#program-extraction}
 
 ```verum
-// Einen konstruktiven Beweis als ausführbaren Code extrahieren (Standardziel Verum).
+// Konstruktiven Beweis als ausführbaren Code extrahieren (Standardziel Verum).
 @extract
 public fn double(n: Int) -> Int { n + n }
 
@@ -308,51 +383,78 @@ public fn double(n: Int) -> Int { n + n }
 @extract(lean)
 public theorem add_comm(a: Int, b: Int) -> Int { a + b }
 
-// Eine verifizierte Spezifikation an ein Laufzeit-Intrinsic binden, ohne die
-// beweisgeprüfte Oberflächensignatur zu verlieren.
+// Eine verifizierte Spezifikation an ein Laufzeit-Intrinsic binden, ohne
+// die beweisgeprüfte Oberflächensignatur zu verlieren.
 @extract(realize = "verum_runtime_x25519_scalar_mult")
 public fn x25519(scalar: [Byte; 32], u: [Byte; 32]) -> [Byte; 32] { ... }
 ```
 
-Siehe **[Verifikation → Programmextraktion](/de/docs/verification/program-extraction)** für die vollständige Anleitung und **[Referenz → Attributregister](/de/docs/reference/attribute-registry#program-extraction)** für die Tabelle nach Attributen.
+Siehe **[Verifikation → Programmextraktion](/de/docs/verification/program-extraction)**
+und **[Referenz → Attribut-Referenz](/de/docs/reference/attribute-registry#program-extraction)**.
 
 ## Attributziele {#attribute-targets}
 
-Jedes Attribut deklariert, an welchen syntaktischen Positionen es auftreten darf — so lautet die Entwurfsabsicht, und aktuell gilt dies laut Test nicht durchgängig. `@repr(C)` direkt auf einer Funktion (`@repr(C) fn f() {}`) wurde sowohl mit `verum check` als auch mit `verum verify` geprüft: Keines der beiden lehnte es ab, beide meldeten die Funktion als bewiesen/sauber. **Das Transkript, das hier stand, wurde entfernt statt korrigiert** — die Prüfung von Attributzielen weist `@repr(C)` auf einer Funktion derzeit nicht ab, sodass ein Transkript mit einem „Kompilierfehler“ falsch darstellen würde, was tatsächlich geschieht. Ob dies bei anderen falsch platzierten Attributen durchgesetzt wird, ist ungetestet.
+Jedes registrierte Attribut legt fest, welche AST-Ziele es annotieren darf
+(Funktionen, Typen, Felder, Varianten, `implement`-Blöcke, Protokolle, Module,
+Schleifen, Anweisungen, Ausdrücke, Parameter oder Statiken).
 
-Siehe **[Attributregister](/de/docs/reference/attribute-registry)** für die vollständige Liste der Ziele und Semantiken.
+Der Compiler erzwingt Zielregeln direkt:
+
+- Die Anwendung von `@repr(...)` auf eine Funktion wird bei `verum check`,
+  `verum verify` und `verum run` **ausnahmslos zurückgewiesen**:
+
+```verum
+@repr(C)
+fn invalid_target() {}
+// error: `@repr` controls the memory layout of a TYPE and cannot be applied to a function
+//   help: move it to the type declaration, or drop it
+```
+
+- Andere Zielkonflikte erzeugen `W0401` (`@name is not valid on <target>`),
+  unbekannte Attributnamen erzeugen `W0400` (oder `W0402` im strengen
+  Validierungsmodus), Konflikte erzeugen `W0402` und doppelte, nicht wiederholbare
+  Attribute erzeugen `W0403`.
+
+Siehe **[Attribut-Referenz](/de/docs/reference/attribute-registry)** für die
+zulässigen Ziele jedes Attributs.
 
 ## Benutzerdefinierte Attribute {#custom-attributes}
 
-Benutzerdefinierte Attribute sind prozedurale Makros (siehe **[Metaprogrammierung](/de/docs/language/meta/overview)**):
+Compile-Time-Handler werden als `meta fn`-Deklarationen unter Verwendung der
+Standard-Meta-Kontexte (`AstAccess`, `TypeInfo`, `CompileDiag`, `Hygiene`) geschrieben
+und mit `@derive_macro("Name")`, `@tagged_literal("tag")` oder
+`@interpolation_handler("name")` registriert. Hinweis-Attribute lassen sich auch
+direkt über `core.meta.attribute.Attribute` untersuchen.
 
 ```verum
-@meta_macro
-meta fn benchmark(f: quote) -> quote {
-    quote {
-        ${f}
-        @test
-        fn ${f.name}_bench() {
-            let start = Time.now();
-            ${f.name}();
-            print(f"${f.name} took {start.elapsed()}");
-        }
-    }
-}
+mount core.meta.token.TokenStream;
+mount core.meta.contexts.{AstAccess, CompileDiag};
 
-@benchmark
-fn hot_path() { ... }
+@tagged_literal("hex")
+public meta fn parse_hex(content: Text) -> TokenStream
+    using [AstAccess, CompileDiag]
+{
+    // `content` zur Kompilierungszeit validieren und Token über `quote { ... }` ausgeben.
+    quote { Bytes.from_hex($content) }
+}
 ```
+
+Siehe **[Metaprogrammierung](/de/docs/language/meta/overview)** und
+**[Die vier Makroarten](/de/docs/language/meta/macro-kinds)** für das vollständige
+Registrierungs- und Expansionsmodell.
 
 ## Stapelung {#stacking}
 
-Mehrere Attribute stapeln sich von oben nach unten:
+Mehrere Attribute werden von oben nach unten auf einer Deklaration gestapelt:
 
 ```verum
 @cfg(feature = "gpu")
-@derive(Debug, Clone)
 @verify(thorough)
-pub fn gpu_entry() { ... }
+@inline
+public fn gpu_entry(n: Int) -> Int {
+    n * 2
+}
 ```
 
-Der Compiler wendet sie in der deklarierten Reihenfolge an.
+Der Compiler validiert jedes Attribut im Stapel gegen das Zielelement und prüft auf
+Konflikte sowie nicht wiederholbare Duplikate.

@@ -1,22 +1,21 @@
 ---
 sidebar_position: 3
 title: Sprachtour
-description: "Verum-Dokumentation: Sprachtour."
+description: Eine zehnminütige Tour durch Verum – Typen, Protokolle, Verfeinerungen, Referenzen, Kontexte, Nebenläufigkeit, Verifikation und Metaprogrammierung.
 locale: "de"
 canonicalId: "getting-started/tour"
-canonicalSha256: "ba56cf3486f03693"
+canonicalSha256: "727f1ccede4af4bc"
 slug: "/de/docs/getting-started/tour"
 ---
 
 # Sprachtour {#language-tour}
 
-Zwölf Minuten. Zwölf Sprachmerkmale. Kein Ballast. Ein schneller Überblick
-über die Syntax — jedes Snippet ist echtes Verum und kein Pseudocode, doch
-mehrere Beispiele sind bewusst verkürzt, um das jeweilige Merkmal im Fokus
-zu halten (etwa ein Async-Beispiel, das seine eigenen Hilfstypen auslässt).
-Betrachten Sie diese Seite als Orientierungskarte, nicht als Vorlage für
-Copy-and-Paste; folgen Sie für die vollständige, ausgearbeitete Fassung dem
-verlinkten Kapitel unter jedem Abschnitt.
+Zehn Minuten. Elf Kernfunktionen. Ohne Umschweife. Ein schneller Syntax-Überblick –
+jedes Codebeispiel ist echtes Verum, kein Pseudocode, doch einige sind
+bewusst gekürzt, um das jeweilige Feature im Fokus zu behalten (zum Beispiel ein Async-Beispiel,
+das seine eigenen Hilfstypen auslässt). Betrachten Sie diese
+Seite als Landkarte, nicht als Copy-Paste-Quelle; folgen Sie dem verlinkten Kapitel
+unter jedem Abschnitt für die vollständige, ausgearbeitete Version.
 
 ## 1. Typen und Funktionen {#1-types-and-functions}
 
@@ -30,7 +29,7 @@ fn dot(a: Vec2, b: Vec2) -> Float {
 
 - `type T is { ... }` deklariert einen Record.
 - Funktionsrümpfe sind Ausdrücke; der letzte Ausdruck wird zurückgegeben.
-- Kein abschließendes Semikolon nach dem Rückgabeausdruck.
+- Kein abschließendes Semikolon beim Rückgabeausdruck.
 
 ## 2. Summentypen {#2-sum-types}
 
@@ -48,8 +47,8 @@ fn depth<T>(t: &Tree<T>) -> Int {
 ```
 
 - `type T is A | B | ...` deklariert einen Summentyp.
-- `Heap<T>` ist eine besessene Heap-Allokation. `Tree<T>` ist
-  selbstreferenziell und daher indirekt.
+- `Heap<T>` ist eine besessene Heap-Allokation. `Tree<T>` ist selbstreferenziell
+  und daher indirekt.
 - `match` auf einem Summentyp mit Wildcard-Feldbindung `..`.
 
 ## 3. Generics und Protokolle {#3-generics-and-protocols}
@@ -68,9 +67,9 @@ implement<T: Eq> Eq for List<T> {
 }
 ```
 
-- `type P is protocol { ... }` definiert eine Schnittstelle (Protokoll).
+- `type P is protocol { ... }` ist eine Schnittstelle.
 - `implement<T: Bound> P for X { ... }` stellt die Implementierung bereit.
-- `&Self` ist der Empfängertyp; kein syntaktischer Ballast durch `self:`.
+- `&Self` ist der Empfängertyp; kein unnötiges `self:`.
 
 ## 4. Verfeinerungstypen {#4-refinement-types}
 
@@ -79,33 +78,29 @@ type Percentage is Float { 0.0 <= self && self <= 100.0 };
 type UserId     is (Int) { self > 0 };
 
 fn average(x: Percentage, y: Percentage) -> Percentage {
-    (x + y) / 2.0     // SMT weist die Verfeinerung für das Ergebnis nach
+    (x + y) / 2.0     // SMT entlädt die Verfeinerung auf dem Ergebnis
 }
 ```
 
-Verfeinerungsprädikate sind Bestandteil des Typs. Sie werden an den Grenzen
-geprüft, an denen Werte von einem uneingeschränkten in einen verfeinerten
-Typ fließen, und zur Laufzeit entfernt, wenn der Beweis gelingt. Der
-SMT-Fähigkeiten-Router (`verum_smt.BackendSwitcher`) wählt das Backend —
-einen einzelnen Adapter oder ein Portfolio — anhand des Theorienmixes des
-Prädikats aus.
+Verfeinerungsprädikate sind Teil des Typs. Sie werden an den
+Grenzen geprüft, an denen Werte von uneingeschränkten in verfeinerte Typen fließen, und
+zur Laufzeit entfernt, wenn der Beweis gelingt. Der SMT-Capability-Router
+(`verum_smt.BackendSwitcher`) wählt das Backend – einen einzelnen Adapter oder
+ein Portfolio – basierend auf dem Theorienmix des Prädikats.
 
 ## 5. Dreistufige Referenzen {#5-three-tier-references}
 
 ```verum
-fn managed(x: &T)         { /* 1,2–1,7 ns CBGR-Prüfung (gemessen) */ }
+fn managed(x: &T)         { /* < 15 ns CBGR-Zielprüfung */ }
 fn proven (x: &checked T) { /* 0 ns — vom Compiler verifiziert */ }
-fn escape (x: &unsafe T)  { /* 0 ns — Sie bürgen für die Korrektheit */ }
+fn escape (x: &unsafe T)  { /* 0 ns — manueller Sicherheitsbeweis erforderlich */ }
 ```
 
-Beginnen Sie mit `&T`. Messen Sie das Laufzeitprofil. Wenn die
-Escape-Analyse beweist, dass eine Referenz nicht baumeln (dangling) kann,
-stufen Sie sie auf `&checked T` hoch. Verwenden Sie `&unsafe T` nur dann,
-wenn eine Nachweispflicht besteht, die der Compiler nicht verifizieren kann,
-und Sie bereit sind, diese durch manuelle Prüfung einzulösen. Die
-CBGR-Prüfung (Capability-basierte Generationenreferenzen) befindet sich in
-`verum_cbgr` und liegt heute bei gemessenen 1,2–1,7 ns gegenüber einem
-Entwurfsziel von 15 ns.
+Beginnen Sie mit `&T`. Profilieren Sie. Wenn die Escape-Analyse beweist, dass eine Referenz
+nicht baumeln (dangling) kann, stufen Sie sie zu `&checked T` hoch. Verwenden Sie `&unsafe T` nur, wenn
+Sie eine Verpflichtung haben, die der Compiler nicht verifizieren kann, und bereit sind,
+sie durch Inspektion zu erfüllen. Die CBGR-Prüfung (Capability-basierte Generationenreferenzen) lebt in `verum_cbgr`
+mit einem Design-Budget von `< 15 ns`.
 
 ## 6. Explizite Kontexte {#6-explicit-contexts}
 
@@ -122,7 +117,7 @@ fn build_response(user: Int, req: Request) -> Response {
     Response { body: f"{user}: {req.path}" }
 }
 
-fn handle(req: Request) -> Response;
+fn handle(req: Request) -> Response
     using [Database, Logger, Clock, RateLimiter]
 {
     let now = Clock.now();
@@ -133,9 +128,8 @@ fn handle(req: Request) -> Response;
 }
 ```
 
-Keine globalen Variablen. Kein `@Autowired`. Kontexte werden in der
-Signatur deklariert, durch den Aufrufgraphen propagiert und bei statischer
-Auflösung entfernt.
+Keine globalen Variablen. Kein `@Autowired`. Kontexte werden in der Signatur deklariert,
+durch den Aufrufgraphen propagiert und entfernt, wenn sie statisch aufgelöst sind.
 
 ## 7. Async + strukturierte Nebenläufigkeit {#7-async-structured-concurrency}
 
@@ -153,10 +147,9 @@ async fn fetch_all(ids: &List<Id>) -> List<Data>
 ```
 
 - `async fn` und `.await`.
-- `nursery { ... }` ist ein Gültigkeitsbereich für strukturierte
-  Nebenläufigkeit: Alle gestarteten Tasks werden zusammengeführt (joined)
-  oder abgebrochen, bevor `nursery` zurückkehrt.
-- Kontexte fließen automatisch über `spawn` hinweg mit.
+- `nursery { ... }` ist ein Geltungsbereich für strukturierte Nebenläufigkeit: Alle gestarteten
+  Tasks werden zusammengeführt (joined) oder abgebrochen, bevor `nursery` zurückkehrt.
+- Kontexte fließen automatisch über `spawn` hinweg.
 
 ## 8. Verifikation {#8-verification}
 
@@ -182,168 +175,129 @@ fn binary_search(xs: &List<Int>, key: Int) -> Maybe<Int>
 ```
 
 - `where ensures ...` ist eine Nachbedingung.
-- `invariant` und `decreases` sorgen dafür, dass die Schleife automatisch
-  nachgewiesen wird.
-- `@verify(formal)` fordert eine Verifikation auf SMT-Ebene an.
+- `invariant` und `decreases` ermöglichen die automatische Entladung der Schleife.
+- `@verify(formal)` fordert Verifikation auf SMT-Ebene an. Verum bietet
+  **13 Verifikationsstrategien** entlang einer monotonen Leiter – `runtime`,
+  `static`, `fast`, `complexity_typed`, `formal`, `proof`, `thorough`,
+  `reliable`, `certified`, `coherent_static`, `coherent_runtime`,
+  `coherent` und `synthesize` – sowie den audit-verfolgten `assume`-Notausgang
+  (`verum audit --assumptions`). Siehe
+  [Graduelle Verifikation](/de/docs/verification/gradual-verification).
 
-## 9. Abhängige Typen und kubische HoTT {#9-dependent-types-and-cubical-hott}
+## 9. Abhängige Typen und Theoreme {#9-dependent-types-and-theorems}
+
+Abhängige Typen lassen Typen von Werten abhängen, und `theorem`-Deklarationen
+ermöglichen es, algebraische Eigenschaften direkt neben gewöhnlichem Code zu formulieren und zu prüfen:
 
 ```verum
-/// Abhängiges Paar: eine längenindizierte Liste.
-type Vec is n: Int, data: [Int; n];
+/// Abhängiges Paar (Σ-Typ): ein längenindizierter Vektor.
+type SizedVec is n: Int, data: [Int; n];
 
-/// Abhängige Funktion: Der Rückgabetyp hängt vom Wert des Arguments ab.
+/// Abhängige Funktion (Π-Typ): Rückgabetyp hängt vom Wert des Arguments ab.
 fn replicate(n: Int { self >= 0 }, x: Int) -> [Int; n] {
     [x; n]
 }
 
-/// Path-Typ aus der kubischen HoTT — propositionale Gleichheit ist ein Typ.
-mount core.math.hott.{ HottPath, refl, I };
-
-fn same_value<T>(x: T) -> HottPath<T>(x, x) {
-    refl(x)
-}
-```
-
-Σ-Typen (`n: Int, data: [Int; n]`), Π-Typen (`[Int; n]`, wobei `n` ein
-Wert ist) und Path-Typen (`HottPath<T>(x, y)` — der Typ der Pfade von `x`
-nach `y`) koexistieren mit Verfeinerungstypen und der übrigen
-Oberflächensprache. Die HoTT-Schicht des Kernels (`Transport`, `HComp`,
-`Glue`) ist in `verum_smt.cubical_tactic` mit ihren Reduktionsregeln
-verdrahtet.
-
-:::caution{title="Der Path-Typ-Teil kompiliert noch nicht"}
-
-Der obige Block mit `HottPath` / `refl` / `I` zeigt die vorgesehene
-Oberflächensyntax, kein lauffähiges Beispiel. Wörtlich in eine Datei
-kopiert und ausgeführt, bricht er beim Typprüfer ab:
-
-```
-error<E400>: Type mismatch: expected '@builtin_path', found 'Unit'
-  --> main.vr:8:5
- 7 │ fn same_value<T>(x: T) -> HottPath<T>(x, x) {
- 8 │     refl(x)
-   │     ^^^^^^^
-```
-
-**Die Ursache liegt in der ausgelieferten Standardbibliothek, nicht im
-Sprachmerkmal.** Dieselbe Struktur kompiliert und läuft, wenn sie direkt
-in Ihrer eigenen Datei ausgeschrieben wird:
-
-```verum
-public type MyPath<A>(a: A, b: A) is @builtin_path;
-public fn myrefl<A>(x: A) -> MyPath<A>(x, x) { @builtin_refl(x) }
-```
-
-Betrachten Sie dies als Möglichkeit, *die Opcodes in Aktion zu sehen*,
-nicht als funktionsfähigen Path-Typ: `let x: Int = myrefl(7);` wird
-ebenfalls akzeptiert und läuft — gibt jedoch `nil` aus, nicht `7`. (Ein
-regulärer Typ weist dieselbe Zeile zurück: `let x: Int = wrap(7);` über
-einem `Wrapped`-Record ergibt `expected 'Int', found 'Wrapped'`.) Die
-Typinferenz hat für diese Namen keinen Zweig, sodass der deklarierte
-Rückgabetyp nie gegen den Rumpf geprüft wird — genau das fehlende Stück,
-an dem auch die eingebundene Version scheitert, nur dass es hier still
-statt laut fehlschlägt.
-
-(Das kompiliert mit `warning<E0410>: unknown meta-function` für jedes
-`@builtin_*` — die Liste bekannter Metafunktionen im Parser kennt diese
-noch nicht — und läuft trotzdem.)
-
-Was fehlschlägt, ist das archivierte `core.math.hott.refl`, dessen
-gespeicherter Rückgabetyp als `Unit` zurückkommt: Fragt man es direkt mit
-`let x: Int = refl(7);` ab, lautet die Antwort `expected 'Int', found
-'Unit'`. Der Rest der Maschinerie ist vorhanden — die Codegenerierung
-bindet die `@builtin_*`-Aufrufe an `CubicalExtended`-VBC-Suboperationen,
-der Interpreter implementiert zwölf davon, und `verum_smt.cubical_tactic`
-schließt über die Typen.
-
-Σ-Typen, Π-Typen, `Vec` und `replicate` im selben Block sind davon nicht
-betroffen und laufen.
-
-Diese Einschränkung betrifft die archivierte Signatur von
-`core.math.hott.refl`; die Quelldeklaration allein stellt nicht sicher,
-dass der importierte Rückgabetyp erhalten bleibt.
-
-:::
-
-## 10. Framework-Axiome {#10-framework-axioms}
-
-```verum
-mount core.math.frameworks.lurie_htt.{ Site, sheafification_is_infinity_topos };
-//                                            ^ NIRGENDWO in core/ DEKLARIERT.
-//                                              `Site` existiert wirklich; der
-//                                              Axiomname jedoch nicht.
-
-/// Ein Theorem, das Lurie HTT 6.2.2.7 als vertrauenswürdiges Postulat heranzieht.
-/// Die Abhängigkeit erscheint automatisch in `verum audit --framework-axioms`.
-theorem sheaf_topos_on_bures<C: Site>(c: C) -> Bool
-    requires c.is_presentable()
+@verify(formal)
+fn clamp_nonneg(x: Int, limit: Int) -> Int
+    requires x >= 0 && limit >= 0
+    ensures result >= 0 && result <= limit
 {
-    proof by {
-        apply sheafification_is_infinity_topos;
-    }
+    if x > limit { limit } else { x }
+}
+
+theorem double_nonneg(n: Int)
+    requires n >= 0
+    ensures n + n >= 0
+{
+    proof by omega
 }
 ```
 
-`@framework(identifier, "citation")` kennzeichnet Axiome, deren
-Rechtfertigung aus externer Mathematik stammt (Lurie HTT, Schreiber DCCT,
-Connes-Rekonstruktion, Petz-Klassifikation, Arnold–Mather-Katastrophe,
-Baez–Dolan-Kohärenz). Sechs Pakete der Standardbibliothek liefern 36 mit
-Quellenangaben versehene Axiome aus. Führen Sie
-`verum audit --framework-axioms` aus, um die Vertrauensgrenze jedes
-Beweiskorpus aufzulisten — keine versteckten Postulate.
+- Σ-Typen (`n: Int, data: [Int; n]`) und Π-Typen (`[Int; n]`) koexistieren
+  mit Verfeinerungstypen und gewöhnlichen Generics.
+- `requires` / `ensures` hängen geprüfte Verträge direkt an Funktionen
+  und Theoreme an.
+- `proof by ...` ruft integrierte Taktiken auf – darunter `trivial`,
+  `assumption`, `contradiction`, `intro`/`intros`, `exact`, `apply`,
+  `simp`, `unfold`, `rewrite`, `omega`, `ring`, `field`, `induction`,
+  `cases`, `blast`, `auto`, `smt` sowie höhere Domänentaktiken
+  (`cubical`, `category_simp`, `category_law`, `descent_check`). Siehe den
+  [Taktik-Katalog](/de/docs/reference/tactics).
 
-## 11. Metaprogrammierung {#11-metaprogramming}
+## 10. Metaprogrammierung {#10-metaprogramming}
 
 ```verum
-@derive(Eq, Ord, Hash, Debug, Clone)
+@derive(Clone, Eq, Hash, Ord, Default)
 type Version is { major: Int, minor: Int, patch: Int };
 
-meta fn repeat(n: Int, body: TokenStream) -> TokenStream {
-    quote { for _ in 0..${n} { ${body} } }
+meta fn make_getter(field: Ident) -> TokenStream {
+    quote { fn get_${field}(&self) -> Int { self.${field} } }
 }
 
-fn warmup() {
-    @repeat(3, { print("warming"); })
+fn trace_location() {
+    print(f"reached {@file()}:{@line()}");
 }
 ```
 
-- `@derive(...)` erzeugt Instanzen mit einer sichtbaren, deterministischen
-  Expansion.
-- `meta fn` läuft zur Kompilierzeit; `quote { ... }` konstruiert ASTs
-  hygienisch.
+- `@derive(...)` generiert deterministische Protokoll-Implementierungen für
+  `Clone`, `PartialEq`, `Eq`, `Hash` sowie (für nicht-leere Records) `Ord`
+  und `Default`. Siehe [Abgeleitete Implementierungen](/de/docs/language/meta/derives).
+- `meta fn` läuft zur Kompilierzeit mit derselben Verum-Syntax und demselben
+  Typsystem; `quote { ... }` konstruiert AST-Fragmente hygienisch.
+- Integrierte Kompilierzeit-Meta-Funktionen (`@file()`, `@line()`,
+  `@stringify(...)`, `@const(...)`, `@cfg(...)`) verwenden alle das `@`-Präfix
+  – niemals `!` im Rust-Stil.
 
-## 12. Der vertrauenswürdige Kernel {#12-the-trusted-kernel}
+## 11. Der vertrauenswürdige Kernel {#11-the-trusted-kernel}
 
-All dies — Taktiken, SMT-Nachweise, kubische Reduktionen, Framework-Axiome,
-durch `@derive` erzeugter Code — produziert letztlich einen Beweisterm.
-Dieser Beweisterm wird von `verum_kernel` erneut geprüft, dem Kernel im
-LCF-Stil, der der **einzige** vertrauenswürdige Prüfer im Verum-Stack ist.
-Er ist auf das Prüfbudget eines einzelnen Gutachters bzw. einer einzelnen
-Sitzung begrenzt und bringt eine umfangreiche Bibliotheks-Testsuite mit,
-die jede Typisierungsregel festschreibt.
+Alle Beweisarbeit – Taktiken, SMT-Entladung, kubische Reduktionen und
+explizit zitierte `@framework(id, "citation")`-Axiome – erzeugt Beweisterme,
+die von `verum_kernel` geprüft werden, dem Kernel im LCF-Stil, der der
+**einzige** vertrauenswürdige Prüfer in Verums Stack ist. Er unterliegt einem
+Audit-Budget für eine einzelne Prüferperson bzw. eine einzelne Sitzung und liefert eine umfangreiche
+Lib-Testsuite aus, die jede Typregel absichert.
 
 ```bash
-$ verum audit --framework-axioms    # Vertrauensgrenze auflisten
-$ cargo test -p verum_kernel        # TCB-Testsuite erneut ausführen
+$ verum audit --framework-axioms    # alle postulierten externen Axiome auflisten
+$ cargo test -p verum_kernel        # Testsuite des vertrauenswürdigen Kernels erneut ausführen
 ```
 
-Ein Fehler irgendwo außerhalb des Kernels äußert sich als „gültiges
-Programm abgelehnt“ oder „Zertifikat-Replay fehlgeschlagen“, niemals als
-„falsches Theorem akzeptiert“. Siehe **[Architektur → Vertrauenswürdiger Kernel](/de/docs/architecture/trusted-kernel)**.
+Ein Fehler irgendwo außerhalb des Kernels äußert sich als „gültiges Programm
+abgelehnt“ oder „Zertifikat-Replay fehlgeschlagen“, niemals als „falsches Theorem
+akzeptiert“. Siehe **[Architektur → vertrauenswürdiger Kernel](/de/docs/architecture/trusted-kernel)**.
+
+## Vertiefung: Formale Beweise & kubische HoTT {#going-deeper-formal-proofs-cubical-hott}
+
+Sobald Sie mit alltäglichem Verum (Records, Protokollen,
+Verfeinerungen, Kontexten und `requires` / `ensures`-Verträgen) vertraut sind, können Sie
+jederzeit tiefere Schichten der formalen Verifikation hinzuschalten, wenn eine Domäne dies
+erfordert:
+
+- **[Formale Beweise](/de/docs/verification/proofs)** – strukturierte
+  Induktion, rechnerische (`calc`) Ketten, `have` / `show`-Schritte und
+  benutzerdefinierte Taktiken.
+- **[Kubisch & HoTT](/de/docs/verification/cubical-hott)** – Pfadtypen
+  (`HottPath<T>(a, b)`), `transport`, `hcomp` und berechenbare
+  Univalenz für höheres Gleichungsschließen.
+- **[Framework-Axiome](/de/docs/verification/framework-axioms)** –
+  mit Zitationen versehene externe mathematische Postulate, auditiert mit
+  `verum audit --framework-axioms`.
 
 ## Wie es weitergeht {#where-to-next}
 
-Jedes der oben vorgestellten Merkmale hat ein eigenes Kapitel:
+Jedes oben genannte Feature hat ein eigenes Kapitel:
 
+- **Mentales Modell & Rosetta-Stein**: [/docs/getting-started/mental-model](/de/docs/getting-started/mental-model)
 - **Typen**: [/docs/language/types](/de/docs/language/types)
 - **Verfeinerungstypen**: [/docs/language/refinement-types](/de/docs/language/refinement-types)
 - **Abhängige Typen**: [/docs/language/dependent-types](/de/docs/language/dependent-types)
 - **Referenzen & Speicher**: [/docs/language/memory-model](/de/docs/language/memory-model)
 - **Kontextsystem**: [/docs/language/context-system](/de/docs/language/context-system)
 - **Async**: [/docs/language/async-concurrency](/de/docs/language/async-concurrency)
-- **Graduelle Verifikation** (9 Strategien, zweischichtiger Dispatch): [/docs/verification/gradual-verification](/de/docs/verification/gradual-verification)
-- **Kubische Typentheorie & HoTT**: [/docs/verification/cubical-hott](/de/docs/verification/cubical-hott)
+- **Graduelle Verifikation** (13 Strategien + `assume`, 2-Schicht-Dispatch): [/docs/verification/gradual-verification](/de/docs/verification/gradual-verification)
+- **Formale Beweise**: [/docs/verification/proofs](/de/docs/verification/proofs)
+- **Kubisch & HoTT**: [/docs/verification/cubical-hott](/de/docs/verification/cubical-hott)
 - **Framework-Axiome** (Vertrauensgrenze): [/docs/verification/framework-axioms](/de/docs/verification/framework-axioms)
 - **Vertrauenswürdiger Kernel** (TCB im LCF-Stil): [/docs/architecture/trusted-kernel](/de/docs/architecture/trusted-kernel)
 - **Metaprogrammierung**: [/docs/language/meta/overview](/de/docs/language/meta/overview)

@@ -1,23 +1,23 @@
 ---
-sidebar_position: 9
-title: "执行环境 (θ+)"
-description: "内存、能力、错误恢复与并发如何在同一运行时结构中统一起来——基于具体实现的 Verum 运行时内部机制文档。"
+sidebar_position: 15
+title: 执行环境（θ+）
+description: 内存、能力、错误恢复与并发如何在单一运行时结构中统一——对照实现记录 Verum 运行时的内部机制。
 locale: "zh"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "ea6c06aade91374f"
+canonicalSha256: "91041527b083c0ad"
 slug: "/zh/docs/architecture/execution-environment"
 ---
 
-# 统一执行环境 (θ+) {#unified-execution-environment-θ}
+# 统一执行环境（θ+） {#unified-execution-environment-θ}
 
-`core.runtime.env.ExecutionEnv` 保存显式创建的执行环境的内存设置、能力绑定、恢复状态以及任务标识。`ExecutionEnv.new()` 创建一个独立的根环境。`core.runtime.run` 会将一个全新的根环境作为 `&mut ExecutionEnv` 提供给同步回调函数。请勿让该借用逃逸出回调函数之外。`fork()` 创建一个子环境，子环境拥有自己的标识并保留指向父 ID 的链接。
+`core.runtime.env.ExecutionEnv` 保存了显式创建的执行环境的内存设置、能力绑定、恢复状态以及任务标识。`ExecutionEnv.new()` 创建一个独立的根环境。`core.runtime.run` 向同步回调提供一个新的根环境，类型为 `&mut ExecutionEnv`。请将该借用保持在回调内部。`fork()` 创建一个具有自身标识且关联父级 ID 的子环境。
 
 ## 环境字段 {#environment-fields}
 
-| 区域 | 内容 |
+| 部分 | 内容 |
 | --- | --- |
-| Header | 环境 ID、创建时间、父 ID、标志位 |
-| `MemoryContext` | CBGR（基于能力与代际的引用）层级、分配器、代际跟踪器、发送边界状态 |
+| 头部 | 环境 ID、创建时间、父级 ID、标志位 |
+| `MemoryContext` | CBGR 层级、分配器、代际追踪器、跨任务发送边界状态 |
 | `CapabilityContext` | 上下文槽位与动态绑定 |
 | `RecoveryContext` | 监督器、熔断器、重试策略、延迟处理器 |
 | `ConcurrencyContext` | 调度器、I/O 驱动、隔离级别、并行度与任务标识 |
@@ -34,22 +34,22 @@ public type MemoryContext is {
 };
 ```
 
-独立的根环境没有附带的分配器。已配置的环境则向其所属的运行时配置（profile）借用分配器。
+独立的根环境没有附带的分配器。已配置的环境会向其所属的运行时配置文件借用分配器。
 
 ### 运行时安全层级（CBGR） {#runtime-safety-tiers-cbgr}
 
 `detect_optimal_tier()` 为当前构建选择环境设置。
 
-编译器按引用实际分配的层级是 `crates/verum_cbgr` 中的三变体 `CbgrTier`；关于两者为何不一一对应，请参见[运行时层级](/zh/docs/architecture/runtime-tiers)。下表中的四个变体是该字段自身的枚举：
+编译器实际为每个引用分配的层级是 `crates/verum_cbgr` 中的三变体 `CbgrTier`；关于两者为何不一一对应，请参阅[运行时层级](/zh/docs/architecture/runtime-tiers)。下表中的四个变体属于该字段自身的枚举：
 
-| 变体 | 每次解引用开销 | 安全保证 |
+| 变体 | 每次解引用的设计预算 | 保证 |
 |---|---|---|
-| `Tier0_Full` | ≤ 15 ns 目标（代际 + 纪元实测 1.2–1.7 ns） | 完整 CBGR：代际 + 纪元 + 边界检查 |
-| `Tier1_Epoch` | 1.2–1.7 ns | 仅代际 + 纪元检查 |
-| `Tier2_Gen` | < Tier1_Epoch | 仅代际检查 |
+| `Tier0_Full` | < 15 ns 目标 | 完整 CBGR（基于能力与代际的引用）：代际 + 纪元 + 边界 |
+| `Tier1_Epoch` | ~8 ns 预算 | 仅代际 + 纪元 |
+| `Tier2_Gen` | ~3 ns 预算 | 仅代际 |
 | `Tier3_Unchecked` | 0 ns | 无运行时检查（需要 `unsafe`） |
 
-编译器会为每个引用选择其能证明正确的最低层级。驱动该选择的逃逸分析详见 [CBGR 内部机制](/zh/docs/architecture/cbgr-internals)。
+编译器会为每个引用选择它能够证明正确的最低层级。有关驱动该选择的逃逸分析，请参阅 [CBGR 内部机制](/zh/docs/architecture/cbgr-internals)。
 
 ### Fork 语义（子任务） {#fork-semantics-child-tasks}
 
@@ -66,9 +66,9 @@ public fn fork(&self) -> MemoryContext {
 }
 ```
 
-子环境继承分配器，并以自己的代际跟踪器启动。`fork` 会设置其 `send_boundary` 标志。
+子环境会继承分配器，并从全新的代际追踪器开始。`fork` 会设置其 `send_boundary` 标志。
 
-每次 `Shared<T>` 分配都自带强引用计数与弱引用计数。新所有者的强引用计数初始为 1。克隆该所有者会将计数升至 2；当克隆出的所有者离开其作用域块时，计数回落为 1。
+每次 `Shared<T>` 分配都携带各自的强引用计数和弱引用计数。新所有者的初始强引用计数为 1。克隆该所有者会使其计数增至 2。当被克隆的所有者离开其作用域块时，计数恢复为 1。
 
 ## 支柱 2 —— `CapabilityContext` {#pillar-2-capabilitycontext}
 
@@ -81,19 +81,19 @@ public type CapabilityContext is {
 
 ### 提供与获取值 {#providing-and-retrieving-a-value}
 
-从现有值创建 `CapabilityLoan<T>`，并将该持有者的引用传给 `provide`。绑定会保持对该持有者的借用。在环境的最后一次使用之前，持有者及其内部值都必须保持存活。`get<T>()` 返回 `Maybe<&T>`，并将所请求的类型与持有者注册的类型进行核对。即便两个记录拥有完全相同的字段，只要类型不同就仍是不同的类型。目前该受检查找的原生编译止步于运行时类型测试；解释器则在源码编译与已保存字节码中均予以支持。
+从现有值创建一个 `CapabilityLoan<T>`，并将该持有者的引用传递给 `provide`。绑定会保持对该持有者的借用。持有者及其内部值都必须至少存活到最后一次使用该环境之后。`get<T>()` 返回 `Maybe<&T>`，并将请求的类型与持有者注册的类型进行核对。即使字段完全相同，不同的记录类型也是不同的类型。目前这种带检查的查找在原生编译路径上止步于运行时类型测试。解释器在源码编译与已保存字节码中均支持该查找。
 
 ### 编号槽位 {#numbered-slots}
 
-`set_slot` 在显式索引位置安装一个带类型的持有者。`get_slot<T>` 会检查槽位边界与所记录的类型。编号条目与动态条目使用各自独立的映射表。查找操作可以在不访问底层值的情况下返回 `Maybe.None`。
+`set_slot` 在显式索引处安装一个带类型的持有者。`get_slot<T>` 会检查槽位边界以及所记录的类型。编号条目与动态条目使用各自独立的映射表。查找可以在不访问值的情况下返回 `Maybe.None`。
 
-### Fork 绑定表 {#forking-bindings}
+### 派生绑定 {#forking-bindings}
 
-`fork()` 会复制两张绑定表。父环境与子环境可以读取同一个已提供的值。替换子环境中的绑定不会影响父表。只要任一绑定表仍引用原始持有者，该持有者就必须保持存活。
+`fork()` 会复制两张绑定表。父环境与子环境可以读取同一个已提供的值。替换子环境中的绑定不会影响父环境中的表。只要任一表仍引用原始持有者，该持有者就必须保持存活。
 
 ## 支柱 3 —— `RecoveryContext` {#pillar-3-recoverycontext}
 
-与监督树集成的容错机制。核心细节在于：常见情形均采用**内联**存储而非堆分配，因此热路径不会产生任何堆分配开销。
+与监督树集成的容错机制。其关键细节在于常见情形采用**内联**存储，而非堆分配：热路径不产生任何内存分配开销。
 
 ```verum
 public type RecoveryContext is {
@@ -112,7 +112,7 @@ public type RecoveryContext is {
 ```verum
 @repr(C) @size(64)
 public type InlineCircuitBreaker is {
-    name: [Byte; 24], name_len: UInt8,     // 最多 24 字节内联名称
+    name: [Byte; 24], name_len: UInt8,     // 最多 24 字节的内联名称
     state: UInt8,                          // 0=Closed, 1=Open, 2=HalfOpen
     failure_count:       UInt16,
     success_count:       UInt16,           // 用于半开状态试探
@@ -124,7 +124,7 @@ public type InlineCircuitBreaker is {
 };
 ```
 
-每个环境拥有八个紧凑熔断器槽位以及一张溢出表。每个紧凑槽位可容纳最长 24 个 UTF-8 字节的名称、16 位失败与试探计数，以及 32 位毫秒级冷却时间。更宽泛的策略、更长的名称以及额外条目则会进入溢出表。查找未注册的名称将返回 `Maybe.None`。
+每个环境拥有八个紧凑型熔断器槽位以及一张溢出表。一个紧凑槽位可容纳最多 24 个 UTF-8 字节的名称、16 位失败与试探计数，以及 32 位毫秒级冷却时间。更宽泛的策略、更长的名称和额外条目则使用溢出表。查找未注册的名称会返回 `Maybe.None`。
 
 ### `InlineRetryPolicy` —— 32 字节 {#inlineretrypolicy-32-bytes}
 
@@ -137,20 +137,20 @@ public type InlineRetryPolicy is {
     backoff_strategy:   UInt8,    // 0=Fixed, 1=Linear, 2=Exponential
     backoff_base_ms:    UInt16,
     backoff_max_ms:     UInt16,
-    jitter_factor:      UInt8,    // 0-255 对应 0%-100%
+    jitter_factor:      UInt8,    // 0-255 = 0%-100%
     _padding:           [Byte; 12],
 };
 ```
 
-四个槽位用于存放内联重试策略，可选的溢出映射表归属于该环境。
+四个槽位用于存放内联重试策略。可选的溢出映射归属于该环境。
 
 ### 继承规则 {#inheritance-rules}
 
-子环境继承监督器与重试设置，同时以空的熔断器表和延迟栈启动。父环境保留其自身的表。
+子环境会继承监督器和重试设置。它从空的熔断器表和空的延迟栈开始。父环境则保留其自身的表。
 
 ### 延迟处理器 {#deferred-handlers}
 
-`push_defer` 在当前环境上注册一个 `fn()`。`run_defers()` 按注册的逆序移除各个处理器并各执行一次。该显式栈可以独立于语言层面的词法 `defer` 单独使用。
+`push_defer` 在当前环境上注册一个 `fn()`。`run_defers()` 按注册的逆序移除处理器，并逐个调用一次。这个显式栈可以独立于语言层面的词法 `defer` 使用。
 
 ## 支柱 4 —— `ConcurrencyContext` {#pillar-4-concurrencycontext}
 
@@ -166,52 +166,75 @@ public type ConcurrencyContext is {
 };
 ```
 
-新创建的环境拥有自身的任务 ID。`fork` 会记录父标识、继承已配置的服务，并以独立的任务局部存储启动。独立的根环境则使执行器与 I/O 驱动保持为空。
+新创建的环境拥有自己的任务 ID。`fork` 会记录父级标识，继承已配置的服务，并从自己的任务局部存储开始。独立的根环境将执行器和 I/O 驱动留空。
 
 ## 隔离模型 {#isolation-models}
 
-`Shared`、`SendOnly` 与 `Full` 均属于环境设置。在 `SupervisorSpawnConfig` 中设置隔离级别或优先级覆盖即描述了一个受限作用域的子任务。对于调度器无法应用的设置，当前的分离提交（detached submission）API 会将 Future 原样返回给调用方。
+`Shared`、`SendOnly` 和 `Full` 是环境设置。在 `SupervisorSpawnConfig` 中设置隔离或优先级覆盖用于描述一个受作用域限制的子任务。对于其调度器无法应用的设置，分离式提交 API 目前会将 future 返回给调用方。
 
 ## 运行时配置文件 {#runtime-profiles}
 
-`core/runtime/mod.vr` 暴露了**五种运行时配置文件**，通过 `@cfg(runtime = "…")` 选择。每种配置文件会换入不同的执行器实现，但底层均建立在 θ+ 之上。
+标准库在 `core/runtime/` 和 `core/sys/` 中围绕带有 `@cfg(runtime = "...")` 标记的**六种运行时配置文件**进行组织。该分类对应**[运行时层级与配置文件](/zh/docs/architecture/runtime-tiers#axis-3-runtime-profiles)**：
 
-| 配置文件 | 适用场景 | 约束条件 |
-|---|---|---|
-| `full` | 服务器、多核应用程序 | 工作窃取执行器、线程、堆 |
-| `single_thread` | WASM、浏览器、单线程部署 | 单线程执行器、堆 |
-| `no_async` | 批处理工具、命令行程序 | 仅阻塞 I/O，无 Future |
-| `no_heap` | 实时系统、安全关键系统 | 仅栈分配，无堆 |
-| `embedded` | 微控制器、独立裸机环境 | 最小原语集，除 core 外无标准库 |
+:::caution{title="运行时配置文件选择"}
+这六种配置文件定义了标准库的预期分类，各模块也相应带有 `@cfg(runtime = "...")` 属性。不过，目前**尚无用于选择配置文件的 CLI 标志或 `[build] runtime` 清单配置项**，且对不受支持特性的构建期拒绝（例如在 `no_heap` 下拒绝链接 `Heap<T>`）也尚未实现。如今，标准库预编译器通过 `verum_compiler::module_utils` 中的 `DEFAULT_EXCLUDED_RUNTIMES = ["embedded", "none"]` 排除了 `embedded` 和 `none` 配置文件，而其余四种仍会被编译进去。
+:::
 
-若程序的需求超出所选配置文件的能力，将会触发**编译期错误**而非运行时失败。如果传递依赖中使用了 `Heap<T>`，`verum build` 会拒绝在 `runtime = "no_heap"` 下完成链接。
+| 配置文件 | 执行器 | 堆 | 线程 | I/O 驱动 | 使用场景 |
+|---|---|---|---|---|---|
+| `full` | 工作窃取 | 系统分配器 | 操作系统线程 | `io_uring` / `kqueue` / IOCP | 服务器、CLI 工具、桌面应用 |
+| `single_thread` | 协作式 | 系统分配器 | 仅当前线程 | 单线程反应器 | WASM、浏览器、单核嵌入式 |
+| `no_async` | — | 系统分配器 | 操作系统线程 | 阻塞式 POSIX / Windows | 批处理工具、无 future 的 CLI |
+| `no_heap` | 协作式 | 仅栈内存 | 仅当前线程 | 仅轮询 | 实时系统、安全关键系统 |
+| `embedded` | — | 仅栈内存 | 仅当前线程 | 仅 MMIO / 寄存器 | 微控制器、独立裸机环境 |
+| `no_runtime` (`@cfg(runtime = "none")`) | — | 仅栈内存 | 仅当前线程 | 无 | 完全无运行时 —— `core/sys/no_runtime.vr` |
 
 ## 作用域与任务生命周期 {#scope-and-task-lifecycle}
 
-`core.runtime.is_initialized()` 报告调用线程当前是否已进入显式环境作用域。`run` 与 `run_operation` 会持有栈帧令牌直至同步回调完成。嵌套作用域各自进入独立的栈帧。在正常返回或栈展开时，解释器会恢复先前的线程局部上下文槽位。原生栈展开目前仍可能在抵达回调前失败。
+`core.runtime.is_initialized()` 报告调用线程是否已进入显式的环境作用域。`run` 和 `run_operation` 会持有一个帧令牌（frame token），直到同步回调完成。嵌套作用域会进入各自的帧。在返回或栈展开时，解释器会恢复先前的线程局部上下文槽位。在原生路径下，栈展开仍有可能在到达回调前失败。
 
-`SupervisorSpawnConfig.apply_to_env(parent.fork())` 将带类型的绑定与受支持的环境设置应用到作用域子环境。返回的环境保留其提供者借用并仍处于对应的作用域内。分离提交使用活跃的 `AsyncRuntime` 与带类型的 `JoinHandle`；被拒绝的提交会通过 `ConfiguredSpawnError` 返回其原始 Future。详见[标准库运行时参考](/zh/docs/stdlib/runtime#execution-environment-runtime-env)。
+`SupervisorSpawnConfig.apply_to_env(parent.fork())` 会将带类型的绑定以及受支持的环境设置应用到受作用域限制的子环境。返回的环境会保留其提供者借用，并保持在其作用域内。分离式提交使用当前活跃的 `AsyncRuntime` 和带类型的 `JoinHandle`。被拒绝的提交会通过 `ConfiguredSpawnError` 返回其原始 future。请参阅[标准库运行时参考](/zh/docs/stdlib/runtime#execution-environment-runtime-env)。
 
-语言级别的依赖注入与异步轮询拥有各自的 API。应用程序可以独立于 `provide` 和 `using` 使用显式能力绑定。
+语言级别的依赖注入与异步轮询拥有各自独立的 API。应用程序可以独立于 `provide` 和 `using` 使用显式能力绑定。
 
 ## 字节码与操作系统边界 {#zero-ffi-execution-path}
 
-运行时通过 **VBC（Verum 字节码）原语 / 操作码**来建模操作系统操作。下表描述字节码边界本身，并不说明解释器处理器或原生降级（lowering）如何具体抵达操作系统：
+运行时通过定义在 `crates/verum_vbc/src/instruction.rs` 中的 **VBC（Verum 字节码）内联函数和系统操作码**对操作系统操作进行建模。下表描述了字节码边界；它们本身并不决定解释器处理器或原生降级实现如何触及操作系统。
 
-| 子系统 | 原语 | VBC 操作码 |
-|---|---|---:|
-| 内存 | `sys.mmap`、`sys.munmap` | `0xF1` |
-| 同步 | `sys.futex`、`sys.atomic_*` | `0xF2` |
-| I/O | `sys.io_uring_enter`、`sys.kqueue`、IOCP | `0xF4` |
-| 时间 | `sys.clock_gettime` | `0xF5` |
+### 直接系统操作码（`0xE0–0xEA`） {#direct-system-opcodes-0xe0-0xea}
 
-cog 的字节码及其声明的能力可以离线校验，但该校验并不证明解释器或生成的可执行程序的外部依赖情况。宿主机解释器处理器可以使用 libc；而生成的 AOT 代码必须满足严格的目标边界。两者必须实现相同的已声明操作语义。参见[宿主机与 AOT 产物的独立检查](/zh/docs/architecture/no-libc-architecture)。
+| 操作码 | 名称 | 作用 |
+|---:|---|---|
+| `0xE0` | `SyscallLinux` | 原始 Linux 系统调用：`dst = syscall(num, a1..a6)` |
+| `0xE1` | `Mmap` | 映射内存区域（`sys.mmap`） |
+| `0xE2` | `Munmap` | 解除内存区域映射（`sys.munmap`） |
+| `0xE3` | `AtomicLoad` | 原子加载（`sys.atomic_load`） |
+| `0xE4` | `AtomicStore` | 原子存储（`sys.atomic_store`） |
+| `0xE5` | `AtomicCas` | 原子比较并交换（`sys.atomic_cas`） |
+| `0xE6` | `AtomicFence` | 内存屏障（`sys.atomic_fence`） |
+| `0xE7` | `IoSubmit` | 向当前活跃的 I/O 引擎提交 I/O 操作（`io_uring`、`kqueue`、IOCP） |
+| `0xE8` | `IoPoll` | 轮询当前活跃 I/O 引擎的完成事件 |
+| `0xE9` | `TlsGet` | 读取线程局部存储槽位 |
+| `0xEA` | `TlsSet` | 写入线程局部存储槽位 |
+
+### 扩展系统族网关（`0xF0–0xF3`） {#extended-system-family-gateways-0xf0-0xf3}
+
+扩展系统族采用封包编码 `[opcode][sub_op:u8][len:varint][operands...]`：
+
+| 操作码 | 网关 | 子操作码枚举 | 涵盖的操作 |
+|---:|---|---|---|
+| `0xF0` | `TimeExtended` | `TimeSubOpcode` | 单调/实时/CPU 时钟（`clock_gettime`）、`nanosleep`、毫秒级休眠、x86_64 `rdtscp` |
+| `0xF1` | `SysExtended` | `SysSubOpcode` | `getpid` / `gettid`、`mmap` / `munmap` / `madvise`、`getentropy`、环境变量/argv、上下文槽位操作、I/O 就绪等待、层级内省、回溯栈 |
+| `0xF2` | `MachExtended` | `MachSubOpcode` | Apple/Mach 操作：`vm_allocate` / `vm_deallocate` / `vm_protect`、Mach 信号量、`mach_wait_until` |
+| `0xF3` | `SyncExtended` | `SyncSubOpcode` | 跨平台 `futex` / `__ulock_wait`、自旋锁、线程停放/唤醒、等待组、原子读改写（RMW）、线程/编译器屏障、TLS 槽位操作 |
+
+cog 的字节码及其声明的能力可以离线验证。但这种验证并不能证明解释器或生成的可执行文件的依赖项符合要求。宿主解释器处理器可以使用基线操作系统库；生成的 AOT 代码则必须满足严格的目标无 libc 边界，且任何层级都不得使用项目自行编写的 C/C++ 中间层来实现 Verum 操作。两个层级必须实现相同的已声明操作语义。请参阅[独立的宿主与 AOT 产物检查](/zh/docs/architecture/no-libc-architecture)。
 
 ## 另请参阅 {#see-also}
 
-- **[运行时层级](/zh/docs/architecture/runtime-tiers)** —— 解释器 / AOT 的选择及 θ+ 与两者的交互方式。
-- **[异步与并发](/zh/docs/language/async-concurrency)** —— 语言层面的调度与汇合。
-- **[CBGR 内部机制](/zh/docs/architecture/cbgr-internals)** —— `MemoryContext` 的语义。
-- **[上下文系统](/zh/docs/language/context-system)** —— `CapabilityContext` 的语义。
-- **[错误处理](/zh/docs/language/error-handling)** —— `RecoveryContext` 的语义与监督树。
+- **[运行时层级](/zh/docs/architecture/runtime-tiers)** —— 解释器与 AOT 的选择，以及 θ+ 如何与两者交互。
+- **[异步与并发](/zh/docs/language/async-concurrency)** —— 语言层面的调度与任务汇合（joining）。
+- **[CBGR 内部机制](/zh/docs/architecture/cbgr-internals)** —— `MemoryContext` 语义。
+- **[上下文系统](/zh/docs/language/context-system)** —— `CapabilityContext` 语义。
+- **[错误处理](/zh/docs/language/error-handling)** —— `RecoveryContext` 语义与监督树。
 - **[stdlib → runtime](/zh/docs/stdlib/runtime)** —— 面向用户的 API（`Runtime`、`Supervisor`、`block_on`）。

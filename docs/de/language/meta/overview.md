@@ -1,332 +1,315 @@
 ---
 sidebar_position: 1
-title: Metaprogrammierung
-description: "Das Verum-Metaprogrammierungssystem – eine einzige Sprache für Kompilier- und Laufzeit, die Attribute, Derives, Makros, Quotes, Literal-Handler und Kompilierzeit-Reflektion vereint."
+title: "Metaprogrammierung"
+description: "Das Verum-Metaprogrammierungssystem — eine einzige Sprache für Kompilier- und Laufzeit, die Attribute, Derives, Makros, Quotes, Literal-Handler und Kompilierzeit-Reflektion vereint."
 locale: "de"
 canonicalId: "language/meta/overview"
-canonicalSha256: "55efc339007ea158"
+canonicalSha256: "e5bd01354b810fbf"
 slug: "/de/docs/language/meta/overview"
 ---
 
 # Metaprogrammierung {#metaprogramming}
 
-Metaprogrammierung ist in Verum kein separater Dialekt. **Die Sprache,
-die Sie zur Kompilierzeit verwenden, ist dieselbe Sprache, die Sie zur
-Laufzeit verwenden** – mit demselben Typsystem, derselben
-Modulauflösung, denselben Kontexten und demselben Tooling, nur auf
-einer früheren Stufe ausgeführt. Es gibt keine zweite Grammatik, keine
-Aufteilung zwischen `macro_rules!` und prozeduralen Makros und kein
-Quasi-Quote, das anders geparst wird als gewöhnliche Ausdrücke.
+Metaprogrammierung in Verum ist kein separater Dialekt. **Die Sprache, die Sie
+zur Kompilierzeit verwenden, ist dieselbe Sprache wie zur Laufzeit**, mit
+demselben Typsystem, derselben Modulauflösung, denselben Kontexten und
+denselben Werkzeugen — lediglich auf einer früheren Stufe ausgeführt. Es gibt
+keine Trennung zwischen `macro_rules!` und prozeduralen Makros und nirgendwo in
+der Syntax ein `!`-Suffix.
 
-Diese Seite ist die Übersichtskarte des Subsystems. Jede Oberflächenform
-in Verum, die zur Kompilierzeit läuft – `@attribute`, `@derive`,
-`@sql_query(...)`, `sql#"..."`, `120_px`, `f"..."`, `@cfg(...)`,
-`@const`, benutzerdefinierte `meta fn`s, Beweistaktiken –, wird über die
-hier beschriebene Maschinerie aufgelöst. Die vertiefenden Seiten
-erläutern jede Komponente im Detail.
+Diese Seite ist die Übersichtskarte des Subsystems. Jede Kompilierzeit-Oberflächenform
+in Verum — `@attribute`, `@derive`, `@cfg(...)`, `@const(...)`, `sql#"..."`,
+`f"..."`, `meta fn` und `quote { ... }` — wird über die hier beschriebene
+Maschinerie aufgelöst.
 
-Die Kompilierzeit-Auswertung unterstützt eine Teilmenge von
-Ausdrucksformen; dass die Syntax akzeptiert wird, bedeutet nicht, dass
-der Evaluator sie unterstützt. Klammern bewahren die Berechnung. Eine
-nicht unterstützte Auswertung ist eine Diagnose, kein implizites
-Quoting: Verwenden Sie `quote { ... }`, wenn das Ergebnis Syntax sein
-soll und kein ausgewerteter Wert. Meta-Deklarationen mit nicht
-instanziierten generischen Parametern werden nicht allein deshalb
-ausgeführt, weil sie keine Wertparameter haben.
+Die Auswertung zur Kompilierzeit unterstützt eine Teilmenge von Ausdrucksformen;
+dass die Syntax akzeptiert wird, begründet noch keine Unterstützung durch den
+Evaluator. Klammern bewahren die Auswertung. Eine nicht unterstützte Auswertung
+erzeugt eine Diagnose statt einer impliziten Quotierung: Verwenden Sie
+`quote { ... }`, wenn das Ergebnis Syntax statt eines ausgewerteten Wertes sein
+soll. Meta-Deklarationen mit nicht instanziierten generischen Parametern werden
+nicht allein deshalb ausgeführt, weil sie keine Wertparameter haben.
 
-## Was Ihnen Kompilierzeit-Verum bietet {#what-compile-time-verum-gives-you}
+## Was Kompilierzeit-Verum Ihnen bietet {#what-compile-time-verum-gives-you}
 
-Vier Fähigkeiten, in aufsteigender Reihenfolge ihrer Ausdruckskraft:
+Vier Fähigkeiten, in aufsteigender Reihenfolge ihrer Ausdrucksstärke:
 
-1. **Kompilierzeit-Auswertung** – `@const`, Constant Folding,
-   Kompilierzeit-Arithmetik. Werte, die während der Kompilierung
-   berechnet und in die Ausgabe eingefaltet werden.
-2. **Codegenerierung** – Attribut-Makros, Derives, funktionsartige
-   Makros, deklarative Makros. Verwandeln eine Deklaration oder einen
-   Eingabe-Token-Baum in generierten Quelltext.
-3. **Kompilierzeit-Reflektion** – Typen, Felder, Varianten,
-   Protokoll-Implementierungen, Attribute, das Projektmanifest und den
-   Abhängigkeitsgraphen inspizieren. Codegenerierung anhand dessen
-   steuern, was bereits existiert.
-4. **Literal-Erweiterung** – getaggte (`sql#"..."`, `rx#"..."`),
-   suffigierte (`120_px`, `100_ms`), interpolierte (`sql"... {id}"`)
-   und kontextadaptive Literale, allesamt auf demselben Primitiv
-   aufgebaut.
+1. **Auswertung zur Kompilierzeit** — `@const`, Constant Folding und reine
+   Kompilierzeitberechnung. Werte werden während der Kompilierung berechnet und
+   in die Ausgabe gefaltet.
+2. **Codegenerierung** — Derives (`@derive`), benutzerdefinierte Derive-Makros
+   (`@derive_macro`), Attribut-Transformationen, funktionsähnliche `meta fn`s
+   und deklarative `meta`-Regeln.
+3. **Kompilierzeit-Reflektion** — Untersuchen von Typen, Feldern, Varianten,
+   Protokollen, Attributen, Projektmetadaten und Modulabhängigkeiten über
+   typisierte Meta-Kontexte.
+4. **Literalerweiterung** — getaggte Literale (`sql#"..."`, `rx#"..."`,
+   `json#"..."`, `sh#"..."`) und sichere Interpolations-Handler
+   (`@interpolation_handler`).
 
-Alle vier laufen in einer deterministischen, abgeschotteten
-Kompilierzeit-Umgebung mit expliziten Fähigkeitsanforderungen, die über
-dieselbe `using [...]`-Klausel deklariert werden, die Sie auch für die
-Laufzeit-Dependency-Injection verwenden.
+Alle vier laufen in einer deterministischen, abgeschotteten Sandbox zur
+Kompilierzeit mit expliziten Fähigkeitsanforderungen, die über dieselbe
+`using [...]`-Klausel deklariert werden, die auch für Laufzeitkontexte genutzt
+wird.
 
 ## Mentales Modell in einem Bild {#mental-model-in-one-picture}
 
-```
-Quelltext (.vr)
+```text
+source (.vr)
     │
-    │  Pass 1: Jede Datei parsen, jedes Item registrieren
+    │  pass 1: parse every file, register items and meta handlers
     ▼
-Meta-Registry  ────────┐
+meta registry  ────────┐
     │                  │
-    │  Pass 2:         │  Makros werden aufgerufen mit:
-    │  Makros          │  • vollständiger Typinformation
-    │  expandieren     │  • AST dessen, was sie annotieren
-    │  ◄──────────────┘  • Hygienekontext
+    │  pass 2:         │  handlers run with:
+    │  expand macros   │  • full type metadata
+    │                  │  • token stream / AST input
+    │  ◄──────────────┘  • hygiene context
     ▼
-Expandierter AST
+expanded AST
     │
-    │  Pass 3: Typprüfung, CBGR, Kontexte, Verifikation
+    │  pass 3: type checking, CBGR, contexts, verification
     ▼
-VBC Bytecode → Interpreter / AOT
+VBC bytecode → interpreter / AOT
 ```
 
-Die Mehrpass-Architektur löst das Henne-Ei-Problem: Makros benötigen
-Typen, die sie inspizieren können; Typen erfordern, dass Makros zuerst
-expandiert werden. Verum umgeht dies, indem **alles registriert wird,
-bevor irgendetwas expandiert wird**, sodass beide Pässe ein kohärentes
-Bild des Programms sehen. Siehe [Kompilierungsmodell](./compilation-model)
-für Einzelheiten.
+Die mehrstufige Architektur löst das Henne-Ei-Problem: Makros benötigen
+Deklarationen zur Inspektion, während die Typprüfung bereits expandierte Makros
+benötigt. Indem Deklarationen vor der Expansion über alle Module hinweg
+registriert werden, sehen beide Passes ein kohärentes Programm. Siehe
+[Kompilierungsmodell](./compilation-model).
 
 ## Die Oberflächenformen auf einen Blick {#the-surface-forms-at-a-glance}
 
-### Attribute – Kompilierzeit-Aufrufe {#attributes-compile-time-invocations}
+### Attribute — Annotationen zur Kompilierzeit {#attributes-compile-time-annotations}
 
-Jedes Konstrukt mit `@`-Präfix in Verum ist ein Attribut-Aufruf, der an
-eine registrierte Meta-Funktion weitergeleitet wird:
+Jedes Konstrukt mit `@`-Präfix in Deklarationsposition ist ein Attribut, das
+gegen die Attribut-Registry des Compilers validiert wird:
 
 ```verum
-@derive(Clone, Debug, Serialize)
+@derive(Clone, PartialEq, Eq, Hash)
 @verify(formal)
 @repr(C)
-pub type User is {
+public type User is {
     id: Int,
     name: Text,
     email: Text,
 };
 ```
 
-- `@derive(P)` – synthetisiert ein `implement P for T`. Siehe
-  [Derives](./derives) für die mitgelieferten Derives und wie Sie
-  eigene schreiben.
-- `@verify(strategy)` – legt die Verifikationsstrategie für das
-  annotierte Item fest.
-- `@repr(C)` / `@repr(transparent)` / `@repr(align(N))` – steuert das
-  Speicherlayout.
-- `@cfg(feature = "x")` – bedingte Kompilierung.
-- `@differentiable` – Instrumentierung für automatische Differentiation.
-- `@specialize(shape = [...])` – generiert auf die Form spezialisierte
-  Varianten.
-- Über vierzig Standard-Attribute werden mitgeliefert; jedes einzelne
-  davon ist eine `meta fn`, die Sie auch selbst hätten schreiben können.
+- `@derive(P)` — synthetisiert `implement P for T`. Siehe [Derives](./derives)
+  für die auf dem gewöhnlichen Quellpfad expandierten Derives.
+- `@verify(strategy)` — wählt die Verifikationsstrategie für das Element aus.
+- `@repr(C)` / `@repr(transparent)` / `@repr(align(N))` / `@repr(packed)` —
+  steuert das Speicherlayout des Typs.
+- `@cfg(predicate)` — bedingte Kompilierung für Elemente, Methoden, Felder,
+  Varianten und Blöcke.
+- `@differentiable(wrt = "...")` — automatische Differentiation.
+- `@specialize` — Spezialisierung von Protokollimplementierungen.
 
-### `meta fn` – das Arbeitstier {#meta-fn-the-workhorse}
+Siehe [Attribute](/de/docs/language/attributes) und
+[Attribut-Registry](/de/docs/reference/attribute-registry) für die vollständige
+Liste.
 
-Eine `meta fn` ist eine Kompilierzeit-Funktion. Ihre Eingaben können
-Token-Bäume oder typisierte AST-Knoten sein; ihre Ausgabe ist ein
-Token-Stream, der zurück in das Programm eingefügt wird.
+### `meta fn` — die Kompilierzeitfunktion {#meta-fn-the-compile-time-function}
+
+Eine `meta fn` ist eine reine Kompilierzeitfunktion. Sie verwendet gewöhnliche
+Verum-Syntax für Parameter, generische Einschränkungen, Verfeinerungen und
+`using [...]`-Meta-Kontexte und gibt typischerweise einen `TokenStream` zurück:
 
 ```verum
-meta fn square<T: Numeric>() -> TokenStream
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.TypeInfo;
+
+meta fn make_square<T>() -> TokenStream
     using [TypeInfo]
 {
-    let name = TypeInfo.simple_name_of<T>();
+    let simple = TypeInfo.simple_name_of<T>();
+    let fn_name = Token.ident(f"square_{simple.to_lower()}");
+    let ty_tok = Token.ident(TypeInfo.name_of<T>());
     quote {
-        pub fn ${Ident.from(&f"square_{name.to_lower()}")}(x: ${lift_type(&TypeInfo.name_of<T>())})
-            -> ${lift_type(&TypeInfo.name_of<T>())}
-        {
+        public fn $fn_name(x: $ty_tok) -> $ty_tok {
             x * x
         }
     }
 }
 ```
 
-Eine `meta fn` folgt jeder Regel einer gewöhnlichen Verum-Funktion:
-deklarierte Kontexte, typisierte Parameter, generische Bounds,
-Verfeinerungen. Die einzigen Unterschiede bestehen darin, dass sie auf
-Stufe 1 (Kompilierzeit) läuft und ihr Rumpf der
-[Meta-Sandbox](./compilation-model#the-meta-sandbox) unterliegt.
+Eine `meta fn` läuft auf Stufe 1 (Kompilierzeit) innerhalb der
+[Meta-Sandbox](./compilation-model#the-meta-sandbox).
 
-### `quote { ... }` – strukturierte AST-Konstruktion {#quote-structured-ast-construction}
+### `quote { ... }` — strukturierte Codekonstruktion {#quote-structured-code-construction}
 
-Verums Quasi-Quote. Tokens innerhalb der geschweiften Klammern bilden
-den Ausgabe-AST; Splice-Operatoren greifen auf Werte der Meta-Zeit zu:
+`quote { ... }` erstellt einen `TokenStream` direkt aus Verum-Syntax, wobei
+Splice-Operatoren Kompilierzeitwerte einbinden:
 
 ```verum
 quote {
-    pub fn ${name}(${params}) -> ${ret_type} {
+    public fn ${name}(${params}) -> ${ret_type} {
         ${body}
     }
 }
 ```
 
-- `${expr}` fügt einen Wert in die gequotete Syntax ein. Für Code, der
-  Tokens aus Namen, Literalen und vorhandenen Streams konstruiert, siehe
-  die [Token-Stream-Builder](./quote-and-hygiene#building-token-streams).
-- `$var` ist die Kurzform für `${var}`, wenn `var` ein Bezeichner ist.
-- `$[for x in xs { ... }]` iteriert.
-- `$(stage N){ expr }` wertet auf einer bestimmten Stufe aus.
-- `$$var` überschreitet eine Stufengrenze (fortgeschritten; siehe
+- `${expr}` splicet einen Wert in die quotierte Syntax. Zur programmatischen
+  Konstruktion aus Namen, Literalen und Streams siehe
+  [Aufbau von Token-Streams](./quote-and-hygiene#building-token-streams).
+- `$var` ist die Kurzform für `${var}` bei einem Bezeichner.
+- `$[for x in xs { ... }]` wiederholt eine Token-Vorlage über eine Sequenz.
+- `$(stage N){ expr }` wertet `expr` auf Stufe `N` aus und splicet das Ergebnis.
+- `$$var` überschreitet eine Stufengrenze innerhalb verschachtelter Quotes (siehe
   [Staging](./staging)).
-- `lift(value)` ist syntaktischer Zucker für das Einfügen eines
-  quotierbaren Werts.
+- `lift(value)` hebt einen Kompilierzeitwert auf der aktuellen Stufe in Tokens.
 
 Vollständige Referenz: [Quote und Hygiene](./quote-and-hygiene).
 
-### Token-Streams und AST-Knoten {#token-streams-and-ast-nodes}
+### Token-Streams und Reflektion {#token-streams-and-reflection}
 
-Das imperative Gegenstück derselben Sache. Wenn ein Makro seine Eingabe
-strukturell inspizieren muss (es hat eine Funktion erhalten und muss
-deren Rückgabetyp kennen), empfängt es einen typisierten AST-Knoten
-(`FnAst`, `TypeAst`, `ExprAst`, …) statt eines rohen `TokenStream`. Die
-vollständige API ist auf der Seite [Token-Stream-API](./token-api)
-dokumentiert.
+Wenn eine Meta-Funktion Tokens oder Typmetadaten direkt inspizieren muss,
+verwendet sie `TokenStream` / `TokenTree` / `Token` aus `core.meta.token`,
+opake AST-Handles (`MetaExpr`, `core.meta.contexts.Type`, `Item`, `Pattern`,
+`Statement`, `MetaBlock`) über `AstAccess` sowie Reflektions-Records
+(`FieldInfo`, `VariantInfo`, `FunctionInfo`, `ProtocolInfo`, `TypeKind`) aus
+`core.meta.reflection`. Siehe [Token-Stream-API](./token-api).
 
 ### Literal-Handler {#literal-handlers}
 
-Getaggte (`sql#"..."`, `rx#"..."`), suffigierte (`120_px`, `2_MiB`) und
-interpolierte (`sql#"SELECT * FROM t WHERE id = {x}"`) Literale sind
-allesamt schlicht Meta-Funktionen, die für eine Literalform registriert
-sind. Sie können neue hinzufügen; die Standard-Handler werden als
-gewöhnliche `core.tagged.*`-Module ausgeliefert. Siehe
-[Literal-Handler](./literal-handlers) für die vollständige Taxonomie.
+Getaggte Literale (`d#"..."`, `rx#"..."`, `json#"..."`, `sql#"..."`, `sh#"..."`)
+werden zur Kompilierzeit über die `LiteralRegistry` des Compilers geparst und
+validiert. Benutzerdefinierte Handler werden mit `@tagged_literal("tag")` und
+`@interpolation_handler("name")` deklariert. Siehe
+[Literal-Handler](./literal-handlers).
 
 ### Die vier Makroarten {#the-four-macro-kinds}
 
-Verum stellt vier Oberflächenformen für Makros bereit – Derive, Attribut,
-funktionsartig und deklarativ. Sie unterscheiden sich darin, wo sie
-syntaktisch auftreten, welche Eingaben sie erhalten und welche
-Ausgabeform erwartet wird. Die eigene Seite [Makroarten](./macro-kinds)
-behandelt jede im Detail; hier die Kurzfassung in einem Absatz:
+Verum gliedert die Syntaxgenerierung zur Kompilierzeit in vier Oberflächenformen
+(siehe [Makroarten](./macro-kinds)):
 
-- **Derive** – `@derive(P)` auf einem Typ; erhält den AST des Typs;
-  gibt `implement`-Blöcke aus.
-- **Attribut** – `@name(args)` auf einem beliebigen Item; erhält den AST
-  des Items; gibt transformierte / umhüllte Items aus.
-- **Funktionsartig** – `@name(tokens)` in Ausdrucksposition; erhält
-  beliebige Tokens; gibt einen Ausdruck oder Block aus. Verum verwendet
-  dasselbe `@`-Präfix wie bei Attributen – es gibt nirgendwo an der
-  Oberfläche ein `!`-Suffix im Rust-Stil (siehe EBNF §2.20.6).
-- **Deklarativ** – Musterregel-Form `macro vec3 { ... }`; erhält
-  muster-gematchte Tokens; gibt muster-substituierte Tokens aus. Am
-  schnellsten zu expandieren, am stärksten in der Ausdruckskraft
-  eingeschränkt.
+- **Derive** — `@derive(P)` an einer Typdeklaration; gibt `implement`-Blöcke aus.
+- **Attribut** — `@name(args)` an einem Element; inspiziert oder transformiert
+  Deklarationen.
+- **Funktionsähnlich** — `@name(args)` / `@name[...]` / `@name{...}` in
+  Ausdrucks- oder Anweisungsposition, mit dem `@`-Präfix (niemals `!`).
+- **Deklarativ** — regelbasierte Umschreibung über
+  `meta name(x: expr) { pattern => expr }` (`grammar/verum.ebnf` `meta_def`).
 
 ## Die vierzehn Kompilierzeit-Kontexte {#the-fourteen-compile-time-contexts}
 
-Die Fähigkeiten jeder Meta-Funktion werden mit `using [...]` in derselben
-Syntax wie bei Laufzeit-Kontexten deklariert. Vierzehn
-Kompilierzeit-Meta-Kontexte werden mit der Sprache ausgeliefert:
+Jede Meta-Funktion deklariert ihre Kompilierzeitfähigkeiten mit `using [...]`.
+Vierzehn Meta-Kontexte sind in `core.meta.contexts` definiert:
 
-| Kontext         | Primäre Aufgabe                                                  |
-|-----------------|------------------------------------------------------------------|
-| `TypeInfo`      | Typ-Reflektion – Name, Felder, Varianten, Größe, Ausrichtung     |
-| `AstAccess`     | AST-Inspektion und -Ausgabe; Token-Manipulation                  |
-| `CompileDiag`   | Fehler, Warnungen, Hinweise, Hilfe, strukturierte Diagnosen      |
-| `Hygiene`       | `gensym`, Call-Site-/Def-Site-Spans, Mark-Verwaltung             |
-| `BuildAssets`   | Projektbezogene Dateilesezugriffe (`load_text`, `load_bytes`)    |
-| `MetaRuntime`   | Build-Konfiguration (Ziel-OS/Architektur, Feature-Flags, Limits) |
-| `MacroState`    | Aufrufübergreifendes Caching, Zustand pro Build                  |
-| `SourceMap`     | Span-Manipulation, Herkunftsverfolgung                            |
-| `StageInfo`     | Aktuelle Meta-Stufe, Zielstufe, Stufenübergangs-Informationen    |
-| `ProjectInfo`   | Manifest-Felder, Workspace-Mitglieder, aktivierte Features       |
-| `CodeSearch`    | Definitionen / Aufrufer / Verwendungen nach Muster finden        |
-| `Schema`        | Strukturelle Validierung generierten Codes                       |
-| `DepGraph`      | Abhängigkeitsgraph zwischen Items                                |
-| `MetaBench`     | Mikro-Benchmarking von Makro-Expansionen                         |
+| Kontext | Hauptrolle |
+|---------|------------|
+| `TypeInfo` | Typ-Reflektion — Namen, Felder, Varianten, Generics, Protokolle, Layout |
+| `AstAccess` | Parsen von Token-Streams in AST-Handles, AST-Traversierung, Formatierung, Spannen |
+| `CompileDiag` | Fehler, Warnungen, Hinweise, Hilfen und strukturierte Diagnose-Builder |
+| `Hygiene` | `gensym`, `call_site` / `def_site` / `mixed_site`, `invocation_id`, `stage_unique_ident` |
+| `BuildAssets` | Projektbezogene Dateilesezugriffe (`load`, `load_text`, `exists`, `list_dir`, `metadata`) |
+| `MetaRuntime` | Build-Konfiguration, Compiler-Version, aktive Ressourcenlimits der Sandbox |
+| `MacroState` | Aufrufübergreifendes Caching (`cache_get`, `cache_set`, `memo`) und Abhängigkeitsverfolgung |
+| `SourceMap` | Herkunftsverfolgung und Spannen-Mapping für generierten Code |
+| `StageInfo` | Aktuelle Stufe, Quote-Zielstufe, Generierungskette, stufenbezogene Limits |
+| `ProjectInfo` | Cog-Manifest-Metadaten, Abhängigkeiten, aktivierte Features, Ziel-Triple |
+| `CodeSearch` | Codebase-Abfragen nach Funktionen, Typen, Verwendungen und Modulen |
+| `Schema` | Strukturelle Validierung generierter `TokenStream`s |
+| `DepGraph` | Modulabhängigkeitsgraph, Zykluserkennung, topologische Sortierung |
+| `MetaBench` | Zeitmessung zur Kompilierzeit, Speicherverbrauch und Zähler |
 
-Jeder Kontext ist ein typisiertes Protokoll mit dokumentierten Methoden.
-Verwenden Sie die kleinstmögliche Menge, die Sie benötigen; der Linter
-warnt (`ML605 unused meta context`) bei deklarierten, aber ungenutzten
-Kontexten. Die vollständigen API-Oberflächen finden Sie unter
+Standard-Kontextgruppen (ebenfalls in `core.meta.contexts`) bündeln gängige
+Teilmengen: `MetaCore = [TypeInfo, AstAccess, CompileDiag, Hygiene]`,
+`MetaTypes = [TypeInfo]`, `MetaSafe = [TypeInfo, AstAccess, CompileDiag]`,
+`MetaDerive = [TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene]`,
+`MetaStaged = [StageInfo, TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene]`
+und `MetaFull`. Vollständige API-Details finden Sie unter
 **[stdlib → meta](/de/docs/stdlib/meta)**.
 
 ## Hygiene in einem Satz {#hygiene-in-one-sentence}
 
-Bezeichner, die innerhalb eines `quote { ... }` eingeführt werden,
-können nicht versehentlich zu Bindungen im Geltungsbereich des Aufrufers
-aufgelöst werden, und Bezeichner, die in ein Quote *eingefügt* (spliced)
-werden, behalten ihre ursprüngliche Bindungsstelle. Die vollständige
-Regel – Marks, Syntaxkontexte, explizite Capture-Auswege – findet sich
-auf der Seite [Quote und Hygiene](./quote-and-hygiene).
+Innerhalb eines `quote { ... }` eingeführte Bezeichner können Bindungen des
+Aufrufers nicht versehentlich einfangen, und in ein Quote gesplicete Bezeichner
+behalten ihre ursprünglichen Gültigkeitsbereichs-Markierungen. Siehe
+[Quote und Hygiene](./quote-and-hygiene).
 
 ## Staging in einem Absatz {#staging-in-one-paragraph}
 
-Eine gewöhnliche `meta fn` befindet sich auf Stufe 1; ihr Rumpf kann
-`quote { ... }`-Blöcke enthalten, die auf Stufe 0 (das eigentliche
-Programm) abzielen. Wenn Sie eine Meta-Funktion benötigen, die eine
-andere Meta-Funktion erzeugt – für Bibliotheken, die Bibliotheken
-generieren, stufenweise Spezialisierung oder Taktik-Generierung –,
-greifen Sie zu `meta(2)` mit verschachteltem `quote(2) { ... }`.
-Stufenübergreifende Referenzen erfordern `lift(value)` oder
-`$(stage N){ expr }`. Einzelheiten: [Staging](./staging).
+Eine gewöhnliche `meta fn` läuft auf Stufe 1; `quote { ... }` oder
+`quote(0) { ... }` darin generiert Laufzeitcode der Stufe 0. Wenn Sie eine
+Kompilierzeitfunktion benötigen, die eine weitere Kompilierzeitfunktion
+generiert, schreiben Sie `meta(2) fn` mit `quote(1) { ... }` (die Zielstufe ist
+stets strikt kleiner als die aktuelle Stufe). Stufenübergreifende Werte
+verwenden `lift(value)` oder `$(stage N){ expr }`. Siehe
+[Staging](./staging).
 
 ## Die Meta-Sandbox in einem Absatz {#the-meta-sandbox-in-one-paragraph}
 
-Jede `meta fn` läuft in einer Sandbox, die I/O, Uhr, Zufallszahlen,
-Prozesserzeugung und veränderliche globale Variablen ablehnt. Die
-einzige erlaubte „externe“ Operation ist das Lesen von Dateien innerhalb
-des Projekts über den `BuildAssets`-Kontext. Die Sandbox garantiert,
-dass die Kompilierung eine reine Funktion ihrer Eingaben ist, was
-wiederum beweistragende Cogs (Proof-Carrying Cogs), den Cache für
-inkrementelle Kompilierung und reproduzierbare Builds ermöglicht.
-Einzelheiten: [Kompilierungsmodell → Sandbox](./compilation-model#the-meta-sandbox).
+Jede `meta fn` wird in einer deterministischen Sandbox ausgeführt, die
+Netzwerk-I/O, Uhren, Zufallszahlen, das Starten von Prozessen, `unsafe`-Code und
+veränderliche globale Variablen verbietet. Der einzige erlaubte
+Dateisystemzugriff ist das schreibgeschützte, projektbezogene Laden über
+`BuildAssets`. Dadurch bleibt die Kompilierung eine reine Funktion ihrer
+Eingaben, was reproduzierbare Builds und inkrementelles Caching ermöglicht.
+Siehe [Kompilierungsmodell → Sandbox](./compilation-model#the-meta-sandbox).
 
 ## Wann welches Werkzeug wählen {#when-to-reach-for-what}
 
-| Problem                                              | Werkzeug                                                |
-|------------------------------------------------------|---------------------------------------------------------|
-| `Clone` / `Debug` zu einem Typ hinzufügen            | `@derive(...)`                                          |
-| Getter / Setter generieren                           | benutzerdefiniertes Derive (`@proc_macro_derive(Accessors)`) |
-| Jeden Aufruf einer Funktion nachverfolgen            | Attribut-Makro (`@traced`)                              |
-| Kompilierzeit-Berechnung als Konstante einbetten     | `@const(expr)` oder eine kurze `meta fn`                |
-| Typisiertes SQL- / Regex- / URI-Literal einführen    | Getaggter Literal-Handler                               |
-| Einheitenbehaftetes numerisches Literal einführen    | Suffigierter Literal-Handler                            |
-| Interpolierte Werte automatisch maskieren (SQL, HTML)| Interpolations-Handler                                  |
-| Syntax über Muster in einfachere Syntax umschreiben  | Deklaratives Makro (`macro name { rule => ... }`)       |
-| DSL bauen, die Typ-Reflektion benötigt               | Funktionsartiges Makro mit `TypeInfo`                   |
-| Code aus einer externen Schemadatei generieren       | Attribut-Makro mit `BuildAssets` + `Schema`             |
-| Bibliothek mit ableitbaren Protokollen ausliefern    | `@meta_macro(derive = "...")` + veröffentlichen         |
-| Meta-Funktion aus anderer Meta-Funktion erzeugen     | `meta(2) fn ... -> quote(2) { ... }`                    |
+| Problem | Werkzeug |
+|---------|----------|
+| `Clone`, `PartialEq`, `Eq`, `Hash`, `Ord` oder `Default` hinzufügen | `@derive(...)` |
+| Einen benutzerdefinierten Derive-Handler definieren | `@derive_macro("Name")` an einer `meta fn` |
+| Kompilierzeitauswertung in eine Konstante inlinen | `@const(expr)` oder eine `meta fn` |
+| Ein typisiertes SQL-, Regex-, JSON-, URI- oder Shell-Literal validieren | Integriertes getaggtes Literal (`sql#`, `rx#`, `json#`, `uri#`, `sh#`) |
+| Ein domänenspezifisches getaggtes Literal hinzufügen | `@tagged_literal("tag")` an einer `meta fn` |
+| Interpolierte Werte automatisch maskieren | `@interpolation_handler("name")` an einer `meta fn` |
+| Syntax per Musterabgleich in einfachere Syntax überführen | Deklaratives `meta name(params) { pattern => expr }` |
+| Code aus einer Projekt-Schemadatei generieren | `meta fn` mit `using [BuildAssets, Schema, CompileDiag]` |
+| Eine Stufe-1-`meta fn` aus einem Stufe-2-Generator erzeugen | `meta(2) fn`, die `quote(1) { ... }` zurückgibt |
 
 ## Ein vollständiges kleines Beispiel {#a-complete-small-example}
 
-Ein `@derive(UrlLike)`, das `to_url_query()` und `from_url_query()` für
-einen Record-Typ synthetisiert und dabei jedes Feld über das
-`UrlEncode`-Protokoll abbildet:
+Ein benutzerdefinierter Derive-Handler, der `to_url_query()` und
+`from_url_query()` für einen Record-Typ mithilfe von `TypeInfo`, `Hygiene` und
+`CompileDiag` synthetisiert:
 
 ```verum
-@proc_macro_derive(UrlLike)
-pub meta fn derive_url_like<T>() -> TokenStream
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.{TypeInfo, AstAccess, Hygiene, CompileDiag};
+
+@derive_macro("UrlLike")
+public meta fn derive_url_like<T>() -> TokenStream
     using [TypeInfo, AstAccess, Hygiene, CompileDiag]
 {
     let name = TypeInfo.name_of<T>();
+    let type_tok = Token.ident(name.clone());
     let fields = TypeInfo.fields_of<T>();
 
     if fields.is_empty() {
         CompileDiag.emit_error(
-            &f"@derive(UrlLike) requires at least one field on {name}",
-            Span.current()
+            f"@derive(UrlLike) requires at least one field on {name}",
+            Hygiene.call_site(),
         );
         return TokenStream.empty();
     }
 
-    let tmp = Hygiene.gensym("parts");
+    let tmp = Token.ident(Hygiene.gensym("parts"));
 
     quote {
-        implement UrlLike for ${name} {
+        implement UrlLike for $type_tok {
             fn to_url_query(&self) -> Text {
                 let mut $tmp = List<Text>.new();
                 $[for f in fields.iter() {
-                    $tmp.push(&f"{${lift(f.name.to_text())}}={percent_encode(&self.${f.name}.to_text())}");
+                    let fname = Token.ident(f.name.clone());
+                    $tmp.push(f"{${lift(f.name.clone())}}={percent_encode(&self.$fname.to_text())}");
                 }]
-                $tmp.join(&"&")
+                $tmp.join("&")
             }
 
             fn from_url_query(q: &Text) -> Result<Self, UrlError> {
                 let map = parse_url_query(q)?;
                 Result.Ok(Self {
                     $[for f in fields.iter() {
-                        ${f.name}: map.get(${lift(f.name.to_text())})
-                            .ok_or(UrlError.missing(${lift(f.name.to_text())}))
+                        let fname = Token.ident(f.name.clone());
+                        $fname: map.get(${lift(f.name.clone())})
+                            .ok_or(UrlError.missing(${lift(f.name.clone())}))
                             .and_then(|v| percent_decode(v))?,
                     }]
                 })
@@ -336,76 +319,62 @@ pub meta fn derive_url_like<T>() -> TokenStream
 }
 ```
 
-`percent_encode` / `percent_decode` sind FREIE Funktionen in
-`core.net.url`, keine `Text`-Methoden – es gibt kein `url_encode` und
-kein `url_decode`. `percent_decode` liefert ein `Result<Text, UrlError>`,
-weshalb der Decode-Zweig über `and_then` statt über ein zweites `?` auf
-dem Map-Lookup läuft.
+`percent_encode` und `percent_decode` sind freie Funktionen in `core.net.url`
+(`percent_decode` gibt `Result<Text, UrlError>` zurück, verkettet mit
+`and_then`).
 
-Verwendung:
+:::note{title="Aktueller Expansionsstatus für benutzerdefinierte Derives"}
 
-```verum
-@derive(UrlLike)
-type SearchRequest is { q: Text, page: Int, per_page: Int };
+`@derive_macro("Name")` registriert Handler in Pass 1 in der `MetaRegistry` des
+Compilers. Auf dem gewöhnlichen Quellkompilierungspfad werden integrierte Derives
+(`Clone`, `PartialEq`, `Eq`, `Hash`, sowie `Ord` und `Default` in
+Projekt-Builds) direkt expandiert, während nicht angewendete Derive-Namen
+`W0507` erzeugen. Siehe [Abgeleitete Protokollimplementierungen](./derives).
 
-let r = SearchRequest { q: "verum", page: 1, per_page: 20 };
-let qs = r.to_url_query();           // "q=verum&page=1&per_page=20"
-let back = SearchRequest.from_url_query(&qs)?;
-```
-
-Alles auf dieser Seite – Hygiene, `TypeInfo`, `CompileDiag`,
-Quote-Splicing, Feld-Iteration, escapesensitive Diagnosen – arbeitet in
-dieser einzigen 30-zeiligen Meta-Funktion zusammen.
+:::
 
 ## Beobachtbarkeit {#observability}
 
-- `verum expand-macros [--filter "@name"] [--show-hygiene] [--stages]`
-  – **nicht implementiert**; siehe den Hinweis unten.
-
-:::warning{title="`verum expand-macros` existiert nicht"}
-`verum expand-macros --help` antwortet mit
-`error: unexpected argument`, und der Name taucht nirgendwo in
-`verum --help` auf. Heute gibt es keinen Befehl zum Ausgeben von
-Makro-Expansionen – weder unter diesem Namen noch unter `expand`.
-:::
-- `CompileDiag`-Diagnosen nehmen an der Standard-Fehlerpipeline teil
-  (`verum build`, LSP, CI).
-- Zeit- und Speicherverbrauch jedes Meta-Aufrufs sind mit
-  `verum build --timings` sichtbar und werden auf Wunsch in `MetaBench`
-  eingespeist.
+- `CompileDiag`-Diagnosen fließen durch die Standard-Compiler-Pipeline
+  (`verum build`, `verum check`, LSP und CI).
+- Zeitmessungs- und Speichermetriken zur Kompilierzeit stehen programmatisch
+  über den `MetaBench`-Kontext zur Verfügung.
+- Dedizierte CLI-Flags zum Ausgeben von Makroexpansionen (`expand-macros`,
+  `--show-expansions`) sind derzeit in `verum build` oder `verum check` nicht
+  implementiert.
 
 ## Weiterführende Literatur {#further-reading}
 
-Der Rest des Metaprogrammierungs-Abschnitts:
+Der Rest des Metaprogrammierungs-Leitfadens:
 
-- **[Kompilierungsmodell](./compilation-model)** – Mehrpass-Architektur,
-  Sandbox, Determinismus-Garantien, Budgets.
-- **[Makroarten](./macro-kinds)** – die vier Oberflächenformen, wann
-  welche wählen, Kompositionsregeln.
-- **[Quote und Hygiene](./quote-and-hygiene)** – `quote { ... }`,
-  Splice-Operatoren, mark-basierte Hygiene, Capture-Attribute.
-- **[Staging](./staging)** – mehrstufiges Quoting, `lift`,
-  stufenübergreifende Referenzen, `$$`-Escape.
-- **[Token-Stream-API](./token-api)** – `TokenStream`, `Ident`,
-  `Literal`, `FnAst`, `TypeAst`, `CompileDiag`, `Span`.
-- **[Derives-Katalog](./derives)** – die neun mitgelieferten Derives
-  mit exakter Semantik des generierten Codes.
-- **[Literal-Handler](./literal-handlers)** – getaggte, suffigierte,
-  Interpolations- und kontextadaptive Literale.
-- **[Fehlercodes](./error-codes)** – jedes `M4xx`, `M5xx`, `ML6xx` und
-  `E4xxx`, das vom Meta-Subsystem ausgegeben wird.
+- **[Kompilierungsmodell](./compilation-model)** — mehrstufige Pipeline, Sandbox,
+  Determinismusgarantien und Ressourcenlimits.
+- **[Makroarten](./macro-kinds)** — Derive-, Attribut-, funktionsähnliche und
+  deklarative Formen.
+- **[Quote und Hygiene](./quote-and-hygiene)** — `quote { ... }`,
+  Splice-Operatoren, `QuoteBuilder` und Sets-of-Scopes-Hygiene.
+- **[Staging](./staging)** — mehrstufiges `meta(N)` und `quote(M)`, `lift`,
+  `$(stage N){ ... }` und `$$`-Escapes.
+- **[Token-Stream-API](./token-api)** — `TokenStream`, `Token`, `Literal`,
+  `MetaSpan`, `CompileDiag` und `core.meta.reflection`.
+- **[Derives](./derives)** — mitgelieferte Derives und exakte Semantik des
+  generierten Codes.
+- **[Literal-Handler](./literal-handlers)** — integrierte getaggte Literale,
+  `@tagged_literal` und `@interpolation_handler`.
+- **[Diagnosen](./error-codes)** — `M0xx`–`M6xx`, `E0410`, `E0441`–`E0446`,
+  `W0400`–`W0403`, `W0507`, `W1000`–`W1002` und `MetaLinter`-Hinweise.
 
 Und in verwandten Abschnitten:
 
-- **[Attribute](/de/docs/language/attributes)** – die benutzerseitige
-  Attribut-Referenz.
-- **[Referenz → Meta-Funktionen](/de/docs/reference/meta-functions)**
-  – die `@`-Präfix-Built-ins (`@const`, `@cfg`, `@stringify`, …).
-- **[Referenz → Attribut-Registry](/de/docs/reference/attribute-registry)**
-  – jedes Standard-`@` mit Ziel und Semantik.
-- **[stdlib → meta](/de/docs/stdlib/meta)** – die API-Oberfläche jedes
+- **[Attribute](/de/docs/language/attributes)** — Anwendungsleitfaden für
+  Deklarationsattribute.
+- **[Referenz → Meta-Funktionen](/de/docs/reference/meta-functions)** — die
+  vollständige Registry der `@name(...)`-Funktionen in Ausdrucksposition.
+- **[Referenz → Attribut-Registry](/de/docs/reference/attribute-registry)** —
+  jedes registrierte Deklarationsattribut mit Zielen und Semantik.
+- **[stdlib → meta](/de/docs/stdlib/meta)** — API-Oberfläche jedes
   Meta-Kontexts.
-- **[Cookbook → Ein Derive schreiben](/de/docs/cookbook/write-a-derive)**
-  – aufgabenorientierte Schritt-für-Schritt-Anleitung.
-- **[Beweis-DSL](/de/docs/language/proof-dsl)** – wie das Taktiksystem
-  mit Meta zusammenspielt.
+- **[Cookbook → ein Derive schreiben](/de/docs/cookbook/write-a-derive)** —
+  aufgabenorientierte Schritt-für-Schritt-Anleitung.
+- **[Proof-DSL](/de/docs/language/proof-dsl)** — Taktik- und
+  Beweisintegration.

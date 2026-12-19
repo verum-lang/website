@@ -1,275 +1,257 @@
 ---
 sidebar_position: 2
 title: キーワード
-description: Verum のすべての予約語と文脈キーワードを用途別に分類して解説します。
+description: Verum の予約キーワード、束縛不可キーワード、および文脈依存キーワードの 3 階層完全リファレンス。
 locale: "ja"
 canonicalId: "reference/keywords"
-canonicalSha256: "c6b5eaebb8c02abf"
+canonicalSha256: "0d71e405a1ddb553"
 slug: "/ja/docs/reference/keywords"
 ---
 
 # キーワード {#keywords}
 
-Verum では、識別子として一切使用できない**予約語（reserved keywords）**と、文法上期待される位置でのみキーワードとして機能し、それ以外の場所では通常の識別子となる**文脈キーワード（contextual keywords）**を区別します。
+Verum はコア文法をコンパクトに保ちながら、日常的な識別子に十分な自由度を
+確保しています。どの単語を変数名として使用できるかは、次の **3 つの階層**
+によって決まります：
 
-## 予約語 — わずか 3 つ {#reserved-only-3}
+1. **コア予約キーワード（3 語）** — `let`、`fn`、`is`。あらゆる場所で予約されています。
+2. **束縛位置で拒否されるトークン（追加 51 語、計 54 語が束縛不可）** —
+   `let <name> = ...`、関数パラメータ、またはパターン束縛において通常の変数として
+   束縛できないトークン（追加の `45` 個の `E071` キーワードと `mut`、`ref`、
+   `true`、`false`、`self`、`Self`）。
+3. **文脈依存キーワード** — 特定の文法スロットにおいてのみ特別な意味を持ち、
+   それ以外の場所では有効な識別子として扱われる単語。
 
-以下の 3 つのトークンは、識別子として**決して**使用できません。
+```verum
+// Tier 1 および Tier 2 — 束縛位置で拒否される
+// let fn = 1;           // error<E071>: 'fn' is a reserved keyword
+// let view = 5;         // error<E071>: 'view' is a reserved keyword
+// let async = 42;       // error<E071>: 'async' is a reserved keyword
+// let checked = true;   // error<E071>: 'checked' is a reserved keyword
+// let match = 0;        // error<E071>: 'match' is a reserved keyword
 
-| キーワード | 用途 |
+// Tier 3 — 通常の変数として使用可能な文脈依存キーワード
+let protocol = 6;        // 問題なし
+let result = protocol + 1;
+let meta = "header";
+let default = 42;
+print(f"{protocol}, {result}, {meta}, {default}");
+```
+
+:::tip{title="トークン単位の一致"}
+キーワードはトークン全体で照合されます。`fn_pointer`、`is_valid`、`view_id`、
+`match_count` のようにキーワードで始まる長い識別子は、あらゆる場所で通常の
+識別子として扱われます。
+:::
+
+---
+
+## Tier 1 — コア予約キーワード（3 語） {#tier-1-core-reserved-keywords-3}
+
+これら 3 つのトークンは Verum 構文の構造的な骨格を成しており、いかなる位置でも
+識別子として出現させることは**一切できません**：
+
+| キーワード | 役割 |
 |---|---|
-| `let` | 変数束縛（`let x = ...`）。 |
-| `fn` | 関数定義（`fn foo() { ... }`）。 |
-| `is` | 型定義の区切り（`type T is …`）、パターンテスト。 |
-
-パーサーはこれら 3 つのトークンを無条件でキーワードとして認識します。
+| `let` | 変数およびパターンの束縛（`let x = ...;`）。 |
+| `fn` | 関数およびジェネレータの定義（`fn foo() { ... }`、`fn* gen() { ... }`）。 |
+| `is` | 統一された型定義の区切り（`type T is ...;`）およびパターン判定演算子（`x is Some(v)`）。 |
 
 ```verum
-let let = 42;               // 構文エラー — `let` は予約語
-let fn = foo;               // 構文エラー — `fn` は予約語
-let is = true;              // 構文エラー — `is` は予約語
-
-let fn_pointer = foo;       // 問題なし — キーワードで「始まる」識別子名
-let is_valid = true;        // 同じ理由で問題なし
+let fn_pointer = compute;   // 有効 — トークン全体でのみ一致
+let is_ready = true;        // 有効
 ```
 
-キーワードはトークン全体で判定されます。`fn_pointer` や `is_valid` は通常の識別子であり、コンパイラに受理されます。
+---
 
-## 文脈キーワード — 109 個 {#contextual-109}
+## Tier 2 — 束縛位置で拒否されるトークン（追加 51 語、計 54 語が束縛不可） {#tier-2-refused-in-binding-position-51-additional-54-total-unbindable}
 
-文脈キーワードは、文法が期待する位置においてのみキーワードの役割を果たします。それ以外の位置では通常の識別子として扱われます。
+`let`、`fn`、`is` に加え、実際のパーサ（`crates/verum_fast_parser/src/pattern.rs`）
+では変数束縛位置（`let <name> = ...`、関数パラメータ、分配束縛パターン）において
+**追加の 51 トークン** を拒否するため、**合計 54 個の束縛不可識別子**が存在します。
 
-たとえば、`async` は `fn` の直前またはブロック式の先頭に置かれた場合にのみキーワードになります。
+### 追加の 45 個の `E071` キーワード {#45-additional-e071-keywords}
+
+以下の 45 語（および上記の 3 つの Tier 1 キーワード — **計 48 個の `E071` 語**）の
+いずれかを束縛しようとすると、
+`error<E071>: '<name>' is a reserved keyword and cannot be used as an identifier here`
+で失敗します：
+
+| カテゴリ | キーワード |
+|---|---|
+| **制御フロー（9）** | `if`, `else`, `match`, `return`, `for`, `while`, `loop`, `break`, `continue` |
+| **束縛・キャスト・パターン（6）** | `as`, `in`, `move`, `checked`, `view`, `with` |
+| **宣言・可視性（8）** | `type`, `where`, `mount`, `const`, `static`, `pub`, `public`, `private` |
+| **非同期・エラー・クリーンアップ（7）** | `async`, `try`, `throw`, `throws`, `defer`, `errdefer`, `finally` |
+| **安全性・FFI・インジェクション（4）** | `unsafe`, `ffi`, `extern`, `inject` |
+| **型・線形性・再帰（8）** | `affine`, `linear`, `tensor`, `inductive`, `coinductive`, `cofix`, `unknown`, `typeof` |
+| **検証・ステージング（3）** | `decreases`, `quote`, `lift` |
+
+:::warning{title="E071 を引き起こす一般的な英単語"}
+変数やループ束縛を命名する際は、上表に含まれる短い英語の名詞や形容詞に注意して
+ください：`view`、`checked`、`match`、`in`、`as`、`async`、`move`、`type`、
+`where`、`with`、`try`、`mount`、`lift`、`quote`、`linear`、`unknown`、および
+すべての制御フローキーワード（`if`、`else`、`for`、`while`、`loop`、`break`、
+`continue`、`return`）は、束縛位置で `E071` エラーになります。説明的な名詞や
+接尾辞を付けて改名してください（例：`view_slice`、`is_checked`、`entry`、`kind`）。
+:::
+
+### 6 つの特殊な束縛・リテラル・レシーバートークン {#6-special-binding-literal-and-receiver-tokens}
+
+さらに 6 つのレキサートークンは、専用のパターン、リテラル、またはレシーバーの
+意味を持つため、通常の変数として束縛することはできません：
+
+| トークン | 通常の変数として束縛できない理由 |
+|---|---|
+| `mut` | 可変束縛修飾子（`let mut x = 1;`）。後ろに識別子が必要です。 |
+| `ref` | 参照束縛修飾子（`let ref x = v;`）。後ろに識別子が必要です。 |
+| `true` | 真偽値リテラル。変数束縛ではなくリテラルパターンとしてパースされます。 |
+| `false` | 真偽値リテラル。変数束縛ではなくリテラルパターンとしてパースされます。 |
+| `self` | メソッドのレシーバー値および現在モジュールのパスセグメント。`let` 束縛パターンではありません。 |
+| `Self` | `protocol` および `implement` ブロック内での実装型。`let` 束縛パターンではありません。 |
 
 ```verum
-async fn fetch() { ... }        // キーワード
-let async = 42;                 // 識別子 — 合法
-print(async);                   // 識別子 — 合法
+// 6 つすべてが通常の `let` 束縛位置で失敗します：
+// let mut = 1;     // expects binding name after `mut`
+// let ref = 1;     // expects binding name after `ref`
+// let true = 1;    // refutable literal pattern (E429)
+// let self = 1;    // unexpected `self` in pattern
+// let Self = 1;    // unexpected `Self` in pattern
 ```
 
-以下に、用途別に分類した文脈キーワードの全一覧を示します。典拠となるのは字句解析器（レキサー）のトークンテーブルであり、そこには 112 個の `#[token("…")]` キーワードが定義されています。そのうち 3 つが予約語であるため、残りの 109 個が文脈キーワードとなります。このページではそのすべてを記載しています。
+---
 
-### 可視性 {#visibility}
+## Tier 3 — 文脈依存キーワード {#tier-3-contextual-keywords}
 
-```
-pub    public    internal    protected    private
-```
+文脈依存キーワードは、それを期待する文法スロットにおいてのみキーワードとしての
+意味を持ちます。これらは 2 つのグループに分かれます：パターンパーサが束縛名として
+許容する専用のレキサートークンと、レキサーにとっては通常の `Ident` トークンである
+パーサ専用の文脈依存識別子です。
 
-アイテムの先頭で使用します。`private` は明示的な指定です（可視性指定を省略した場合と同じ意味になります）。
+### 文脈依存レキサーキーワード（58 トークン） {#contextual-lexer-keywords-58-tokens}
 
-### 宣言 {#declarations}
+これら 58 個のトークンは `crates/verum_lexer/src/token.rs` で宣言され、
+`crates/verum_fast_parser/src/pattern.rs` によって束縛位置で許容されます：
 
-```
-type    module    mount    link        implement   context   protocol
-extends const     static   meta        ffi         extern    pattern
-using   layer
-```
+| グループ | キーワード |
+|---|---|
+| **可視性（2）** | `internal`, `protected` |
+| **モジュール・宣言（12）** | `module`, `link`, `implement`, `protocol`, `extends`, `context`, `using`, `provide`, `layer`, `pattern`, `cog`, `super` |
+| **修飾子・ステージング（4）** | `pure`, `volatile`, `meta`, `stage` |
+| **非同期・ストリーム・内包表記（9）** | `await`, `spawn`, `select`, `nursery`, `recover`, `yield`, `stream`, `set`, `gen` |
+| **契約・検証（4）** | `requires`, `ensures`, `invariant`, `result` |
+| **証明 DSL・量化子（18）** | `theorem`, `lemma`, `axiom`, `corollary`, `proof`, `calc`, `have`, `show`, `suffices`, `obtain`, `by`, `qed`, `induction`, `cases`, `contradiction`, `forall`, `exists`, `implies` |
+| **組み込み証明タクティク（9）** | `auto`, `blast`, `simp`, `smt`, `ring`, `field`, `omega`, `trivial`, `assumption` |
 
-それぞれがトップレベルまたはネストされたアイテムを導入します。文法上の対応するアイテム生成規則を参照してください。`link` は `mount` の別表記であり、文法の `mount_stmt` はどちらも受け付けます。`using [...]` は関数が要求するコンテキストを宣言するもので、コンテキストシステム全体の中核となるキーワードです。`layer` は複数の `provide` 文を名前付きのバンドルにまとめます（`layer AppLayer { provide Ctx = expr; }`）。
+:::note{title="文および句の先頭トークンに対する式位置での注意点"}
+上記の 58 トークンはすべて `pattern.rs` でのパターンパースを通過しますが、宣言や句の
+先頭となる一部の語 — `await`、`axiom`、`corollary`、`implement`、`lemma`、`module`、
+`provide`、`pure`、`theorem`、`using` — は単独の一次式（primary expression）としては
+パース**されません**。また、`spawn`、`yield`、`forall`、`exists` は式の先頭に
+現れるとそれぞれの式構文を開始します。これら 14 語をローカル変数名として使うのは
+避けてください。一方で、`protocol`、`context`、`meta`、`result`、`layer`、
+`pattern`、`field`、`stage`、`link`、`set`、`gen`、`stream`、`select`、
+`nursery`、`recover`、`internal`、`protected`、`volatile`、`cases`、`proof`、
+`ring`、`auto`、`requires` といった日常的な文脈依存名は、束縛としても式としても
+問題なく機能します。
+:::
 
-`volatile` はアイテムのキーワードではなくポインタ型の修飾子（MMIO 用の `*volatile UInt32` など）であり、後述の型システムに属します。
+主な文脈依存トークンに関する補足：
 
-### 制御フロー {#control-flow}
+- **`cog`**：正規のルートモジュールキーワード（`cog.math.Vector`、`public(cog)`）。
+  レキサーは互換性のための別名として `crate` も受け付け、同一の `TokenKind::Cog`
+  トークンを生成しますが、Verum における正規の表記は `cog` です。
+- **`link`**：`mount_stmt` において `mount` の同義語として受け入れられます。新しい
+  コードでは `mount` を優先してください。
+- **`layer`**：`provide` 文を合成可能なコンテキストレイヤーへまとめます
+  （`layer AppLayer { provide Db = db; }`、`layer Full = DbLayer + LogLayer;`）。
+- **`volatile`**：メモリマップド I/O 用のポインタ型修飾子（`*volatile UInt32`、
+  `*volatile mut UInt32`）。
+- **`set`、`gen`、`stream`**：内包表記およびストリームの接頭辞
+  （`set{x for x in xs}`、`gen{x for x in xs}`、`stream[0..100]`）。後ろに `{`
+  または `[` が続かない場合は通常の識別子として使用できます。
+- **`select`、`nursery`、`calc`**：後ろに `{`（またはオプションと `{`）が続く場合は
+  式構文となり、それ以外の場合は通常の識別子となります（例：`select(fd)`）。
+- **`result`**：`ensures` 事後条件の内部では戻り値を参照し、それ以外の場所では
+  正当なローカル変数名として使えます。
 
-```
-if    else    match    return    for    while    loop    break    continue    in
-```
+### パーサ専用の文脈依存識別子 {#parser-only-contextual-identifiers}
 
-`in` は `for p in iter`、`provide X = v in { ... }`、および量化子の束縛（`forall x in S. P`）に現れます。
+これらの単語は、レキサーにとっては**通常の識別子**（`TokenKind::Ident`）です。
+パーサが特定の 1 つの構文位置においてのみ綴りを検査するため、それ以外のあらゆる
+場所では変数名、パラメータ名、関数名として一切の制限なく使用できます：
 
-### 非同期処理と構造化並行性 {#async-and-structured-concurrency}
-
-```
-async    await    spawn       defer    errdefer    try
-yield    throws   select      nursery  recover     finally
-biased   on_cancel
-```
-
-- `biased` — `select` において分岐の優先順位を付けるマーカーです。
-- `on_cancel` — `nursery` ブロックにアタッチされるハンドラーです。
-
-### 関数修飾子 {#function-modifiers}
-
-```
-pure    mut    const    unsafe    move    ref    default    cofix
-```
-
-- `cofix` — 余帰納的不動点（coinductive fixpoint）。[language/copatterns](/ja/docs/language/copatterns) を参照してください。
-- `default` は文脈依存です。`implement` ブロック内で `default` が付いたメソッドは、特殊化（specialisation）によってオーバーライド可能になります。それ以外の場所（変数名を含む）では通常の識別子です。
-
-### メタプログラミング {#metaprogramming}
-
-```
-meta    quote    lift    stage
-```
-
-- `quote { ... }` — 準クォート（quasi-quotation）。
-- `lift(expr)` — ステージ間リフト（cross-stage lift）。
-- `stage` — `$(stage N){ expr }` および `quote(N){ ... }` のみに現れます。
-
-### パスと self {#paths-and-self}
-
-```
-self    super    crate    Self
-```
-
-- `self` — 現在のインスタンス（小文字）、またはパス内の現在のモジュール。
-- `Self` — 実装対象の型（大文字）。プロトコルおよび impl ブロック内で使用します。
-- `super` — 親モジュール。
-- `crate` — cog のルートモジュール。
-
-### 契約と検証 {#contracts-and-verification}
-
-```
-where    requires    ensures    invariant    decreases    result
-```
-
-- `requires` — 事前条件。
-- `ensures` — 事後条件。`result` は戻り値を指します。
-- `invariant` / `decreases` — ループ契約。
-
-### 証明 DSL {#proof-dsl}
-
-```
-theorem    lemma       axiom        corollary    proof
-calc       have        show         suffices     obtain
-by         qed         induction    cases        contradiction
-forall     exists      tactic       from         implies
-assumption
-```
-
-タクティク名も識別子ではなくキーワードです。
-
-```
-auto    blast    simp    smt    ring    field    omega    trivial
-```
-
-[language/proof-dsl](/ja/docs/language/proof-dsl) および [reference/tactics](/ja/docs/reference/tactics) を参照してください。
-
-### 型システム {#type-system}
-
-```
-some                  (* 存在型: some T: Protocol                              *)
-dyn                   (* 動的ディスパッチ: dyn Protocol                         *)
-unknown               (* トップ型 — `!` の双対                                *)
-universe              (* 宇宙多相: universe u                                   *)
-Type                  (* カインド / 型の型: Type, Type(0), Type(u)              *)
-Prop                  (* 証明無関係な命題の宇宙                                 *)
-Level                 (* 宇宙レベルカインド: u: Level                           *)
-max                   (* レベル算術: max(u, v)                                  *)
-imax                  (* Prop への Π のための非可述的 max                       *)
-view                  (* パターンレベルのビュー演算子                           *)
-affine                (* アフィン型修飾子: type affine Foo is …                 *)
-linear                (* 線形型修飾子: type linear Foo is …                     *)
-stream                (* ストリームリテラル / パターン接頭辞                    *)
-tensor                (* テンソルリテラルと型接頭辞: tensor<3, 4> Float32       *)
-checked               (* &checked 参照、ケイパビリティ参照修飾子                *)
-with                  (* ケイパビリティ型: T with [Read, Write]                 *)
-gen                   (* ジェネレータ式接頭辞                                   *)
-set                   (* 集合内包表記接頭辞                                     *)
-typeof                (* 式の実行時型                                           *)
-```
-
-セマンティクスについては、以下の言語ドキュメントを参照してください。
-
-- [`affine` / `linear`](/ja/docs/language/linearity) — リソースカインド型。
-- [`Prop` / `Type(n)` / `universe` / `Level` / `max`](/ja/docs/language/universes) — 宇宙階層。
-- [依存関数](/ja/docs/language/dependent-types) — `Π` はカーネルにおけるこの型の名称であり、キーワードではありません。`Pi (x: A) . B` は構文エラーになります。依存関数は通常の `fn` として記述します。
-- [`tensor`](/ja/docs/language/tensor-types) — 形状付きテンソル型とリテラル。
-- [行多相](/ja/docs/language/row-polymorphism) — `| r` による拡張可能レコード。
-
-### 値 {#values}
-
-```
-true    false    null
-```
-
-- `null` — 生ポインタ型における `Maybe.None` に相当します。安全なコードでは `Maybe.None` を使用してください。
-
-### ボトム型 {#the-bottom-type}
-
-```
-!       (* never 型 — 型位置で使用: `fn diverge() -> !` *)
-```
-
-`!` は式位置（論理否定 / ビット否定）と型位置（never 型）の双方で使われるトークンです。パーサーは文脈によってこれらを区別します。
-
-## 疑似キーワード {#pseudo-keywords}
-
-### `default` {#default}
-
-`implement` ブロック内における文脈キーワードです。
+| 単語 | キーワードとして機能する文法スロット |
+|---|---|
+| `default` | `implement` ブロック内のオーバーライド可能な要素修飾子（`default fn fmt(&self) -> Text`）。 |
+| `codata` | レコード形式の余帰納型（coinductive type）定義（`type Str<A> is codata { head: A, tail: Str<A> };`）。 |
+| `impl` | 静的プロトコル型における `implement` の文脈依存別名（`fn f(x: impl Display)`）。 |
+| `biased` | 優先度順 `select` 式（`select biased { ... }`）。 |
+| `on_cancel` | `nursery` ブロックに付随するキャンセルハンドラ（`nursery { ... } on_cancel { ... }`）。 |
+| `tactic` | カスタム証明タクティク宣言（`tactic my_tactic(...) { ... }`）。 |
+| `from` | `obtain`、`corollary`、および定理契約における前提または証人の出典。 |
+| `given` | `theorem` および `lemma` 宣言における仮説句。 |
+| `ghost` | `theorem` および `lemma` 宣言における証明専用の消去される契約句の接頭辞。 |
+| `some` | 存在型の接頭辞（`some I: Iterator<Item = Int>`）。 |
+| `dyn` | 動的プロトコルオブジェクト型の接頭辞（`dyn Display`）。 |
+| `universe` | ジェネリクスにおける宇宙レベルパラメータ（`fn id<universe u, A: Type(u)>(x: A) -> A`）。 |
+| `Type` | 型宇宙（`Type`、`Type(0)`、`Type(u)`）およびカインド注釈（`F: Type -> Type`）。 |
+| `Prop` | 証明無関係な命題の宇宙（`Prop : Type(1)`）。 |
+| `Level` | 宇宙レベルのカインド注釈（`u: Level`）。 |
+| `max` | 宇宙レベルの最大値（`Type(max(u, v))`）。 |
 
 ```verum
-implement Display for T {
-    default fn fmt(&self) -> Text { ... }       // ここでは `default` はキーワード
+implement Display for Item {
+    default fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
+        f.write_str(&self.name)
+    }
 }
 
-let default = 42;                               // ここでは `default` は識別子
+let default = 42;       // `implement` の外側では通常の識別子
+let tactic = "greedy";  // tactic 宣言の外側では通常の識別子
+let from = 0;           // 証明句の外側では通常の識別子
 ```
 
-### `self` / `Self` {#self-self}
+---
 
-小文字の `self` は値パラメータ、大文字の `Self` は実装対象の型を表します。
+## 組み込みプレリュードバリアントトークン（4 語） {#built-in-prelude-variant-tokens-4}
 
-```verum
-implement Foo for Bar {
-    fn method(&self) -> Self { ... }           // Self = Bar
-}
+大文字で始まる 4 つのプレリュードバリアント名も、`Maybe<T>` と `Result<T, E>` の
+パターンおよび式を曖昧さなく直接パースできるよう、`crates/verum_lexer/src/token.rs`
+で専用トークンとして字句解析されます：
+
+```
+Some    None    Ok    Err
 ```
 
-### `in`, `as` {#in-as}
+これらを合わせると、レキサーの `TokenKind` 列挙型は **116** 個のキーワードおよび
+バリアントトークンを定義しています（コア予約 **3** ＋ 追加の束縛不可 **51** ＋
+文脈依存レキサーキーワード **58** ＋ プレリュードバリアントトークン **4**）。
 
-どちらも文脈キーワードです。`in` はパターン / 量化子 / `provide` に現れ、`as` はキャスト、エイリアス、および `mount` のリネームに現れます。
+---
 
-ただし、どちらも文法が期待する位置だけでなく、あらゆる場所でキーワードとして扱われます。
+## キーワードではないトークン {#tokens-that-are-not-keywords}
 
-```verum
-let as = 5;                    // error<E071>: `as` is a reserved keyword
-let in = 5;                    // error<E071>: `in` is a reserved keyword
+他の言語でよく見られる記号や単語のいくつかは、Verum ではキーワードでは**ありません**：
 
-for x in 0..10 { ... }         // キーワードとしての `in`
-let y = 3.0 as Int;            // キャスト演算子としての `as`
-```
+- **`!`**：式における演算子トークン（論理否定）および型位置における never / ボトム型
+  （`fn diverge() -> !`）。Verum には `!` 接尾辞マクロはありません。
+- **`null`**：キーワードではありません。安全なコードでは `Maybe.None` を使用し、
+  生ポインタには `core.intrinsics.memory.null_ptr<T>()` / `null_ptr_mut<T>()` を
+  使用してください。
+- **`Pi`**：キーワードではありません。依存関数は通常の `fn` 宣言として記述します
+  （`fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n]`）。
+- **`imax`**：宇宙レベル式ではサポートされていません（`max(u, v)` を使用してください）。
+- **`struct`、`enum`、`trait`**：Verum のキーワードではありません — Verum では
+  統一された `type Name is ...;` 定義を使用します（`type Point is { ... };`、
+  `type Option<T> is None | Some(T);`、`type Display is protocol { ... };`）。
 
-上記の生成規則で名前が挙げられていないため、ここに記載しています — 下記の[字句解析器による予約語](#reserved-by-the-lexer)を参照してください。
-
-## 字句解析器による予約語 {#reserved-by-the-lexer}
-
-上記の生成規則では言及されていないものの、さらに 20 個の単語が字句解析器（レキサー）によって確保されており、識別子として使用すると拒否されます。文法ではこれらを `lexer_only_reserved` として定義しています。
-
-`as` · `checked` · `cofix` · `coinductive` · `extern` · `false` · `in` ·
-`inductive` · `inject` · `lift` · `move` · `private` · `quote` · `ref` ·
-`throw` · `true` · `typeof` · `unknown` · `view` · `with`
-
-```verum
-let move = 5;               // error<E071>: `move` is a reserved keyword
-let view = 5;               // error<E071>: `view` is a reserved keyword
-let other = 5;              // 問題なし
-```
-
-したがって「予約語は 3 つ」という表現は文法の `reserved_keyword` 生成規則に関するものであり、作者が束縛に使える名前についての話ではありません。束縛位置では合計 23 個の単語が拒否されます。
-
-## なぜこれほど予約語が少ないのか {#why-so-few-reserved}
-
-完全に予約されているのは、最も基本的な 3 つのトークン（`let`、`fn`、`is`）だけです。それ以外のすべては、文法が期待しない文脈では識別子として使用できます。これは意図的な設計判断です。**キーワードは言語の語彙とともに増えますが、作者が命名に使える自由度はそれによって狭められるべきではない**、という考え方に基づいています。
-
-クォートやエスケープ構文を一切使わずに、変数に `async`、`impl`、`move`、`pattern` といった名前を付けることができます — コンパイラが位置によって曖昧性を解消します。
-
-## キーワードのように見える演算子 {#operators-that-look-like-keywords}
-
-以下のトークンはキーワードでは**ありません** — キーワードに似た綴りを持つ演算子です。
-
-| トークン | 種類 |
-|---|---|
-| `is` | 予約語。パターンテスト演算子。 |
-| `as` | 文脈キーワード。型キャスト演算子。 |
-| `.await` | 後置演算子（ドット + キーワード）。 |
-| `in` | 文脈キーワード。演算子ではありません。 |
+---
 
 ## 文法リファレンス {#grammar-reference}
 
-キーワードの正規リストは、[文法リファレンス](/ja/docs/reference/grammar-ebnf)の `keyword` 生成規則です。
+正規のキーワード生成規則は、[文法（EBNF）](/ja/docs/reference/grammar-ebnf)
+仕様にあります：
 
 ```ebnf
 keyword = reserved_keyword | primary_keyword | control_flow
@@ -278,10 +260,9 @@ keyword = reserved_keyword | primary_keyword | control_flow
         | lexer_only_reserved ;
 ```
 
-これに、キーワード風のリテラル（`true`、`false`、`null`）を定義する `token` 生成規則と、型システム用キーワード（`Self`、`Type`、`Level`、`unknown`）を定義する `type` 生成規則が加わります。
-
 ## 関連項目 {#see-also}
 
-- **[構文](/ja/docs/language/syntax)** — 文脈におけるキーワードの現れ方。
-- **[演算子](/ja/docs/reference/operators)** — 演算子様のトークン。
-- **[文法](/ja/docs/reference/grammar-ebnf)** — 完全な文法定義。
+- **[文法（EBNF）](/ja/docs/reference/grammar-ebnf)** — 完全な字句および構文の生成規則。
+- **[構文](/ja/docs/language/syntax)** — Verum 構文のガイド付きツアー。
+- **[演算子](/ja/docs/reference/operators)** — 演算子の優先順位と結合性。
+- **[組み込み関数](/ja/docs/reference/builtins)** — `!` を伴わないコンパイラ提供の関数。

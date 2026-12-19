@@ -4,7 +4,7 @@ title: "Клавіатура та миша"
 description: "Обробка вводу на кожному рівні — від зіставлення зі зразком для KeyCode до SGR-миші."
 locale: "uk"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "da964720070725e7"
+canonicalSha256: "458f6e5f83d9212a"
 slug: "/uk/docs/stdlib/term/guides/keyboard-mouse"
 ---
 

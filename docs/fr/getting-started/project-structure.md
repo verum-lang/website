@@ -1,35 +1,37 @@
 ---
 sidebar_position: 4
-title: "Structure d'un projet"
-description: "Anatomie d'un projet Verum — fichiers, modules, visibilité et espaces de travail."
+title: Structure du projet
+description: "Anatomie d’un projet Verum — fichiers, modules, visibilité et espaces de travail."
 locale: "fr"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "1d8e98cf1df28025"
+canonicalSha256: "a90802f4ae694339"
 slug: "/fr/docs/getting-started/project-structure"
 ---
 
-# Structure d'un projet {#project-structure}
+# Structure du projet {#project-structure}
 
-Un projet Verum s'appelle un **cog**. Cette page couvre l'organisation des fichiers, le manifeste, le système de modules et la manière dont l'ensemble s'articule.
+Un projet Verum s’appelle un **cog**. Cette page présente son agencement, son
+manifeste, le système de modules et la façon dont l’ensemble s’articule.
 
-## Anatomie d'un cog {#anatomy-of-a-cog}
+## Anatomie d’un cog {#anatomy-of-a-cog}
 
 Après `verum new my-project --profile application` :
 
 ```
 my-project/
 ├── verum.toml            # manifeste du paquet (accepte aussi Verum.toml)
-├── README.md             # généré
-├── .gitignore            # généré
+├── README.md             # généré à l’initialisation
+├── .gitignore            # généré à l’initialisation
 ├── src/
-│   └── main.vr           # point d'entrée
+│   └── main.vr           # point d’entrée
 ├── tests/
-│   └── main_test.vr      # tests d'intégration
-├── benches/              # benchmarks de style Criterion
+│   └── main_test.vr      # tests d’intégration
+├── benches/              # benchmarks intégrés (verum bench)
 └── examples/             # exemples exécutables
 ```
 
-À mesure que le projet grandit, vous organisez `src/` en modules — fichiers `.vr` et répertoires contenant `mod.vr` :
+À mesure que le projet grandit, vous organisez `src/` en modules — des fichiers `.vr`
+et des répertoires contenant un `mod.vr` :
 
 ```
 my-project/src/
@@ -43,22 +45,25 @@ my-project/src/
 └── protocols.vr          # module : my_project.protocols
 ```
 
-Sous-arborescences optionnelles au niveau du projet prises en charge par le système de compilation :
+Sous-arborescences optionnelles au niveau du projet, prises en charge par le système de build :
 
-| Répertoire | Rôle |
+| Répertoire    | Rôle                                                |
 |---------------|-----------------------------------------------------|
-| `tests/` | Tests d'intégration — un fichier par binaire |
-| `benches/` | Benchmarks de style Criterion |
-| `examples/` | Exemples exécutables avec `verum run --example <name>` |
-| `proofs/` | Lots `.verum-cert` exportés (produits par `@verify(certified)`) |
-| `target/` | Artefacts de compilation (ignorés par Git). `debug/`, `release/`, ainsi que `target/smt-cache/` — cache de résultats SMT adressé par contenu. |
-| `verum.lock` | Fichier de verrouillage des dépendances |
+| `tests/`      | Tests d’intégration — un fichier par binaire        |
+| `benches/`    | Benchmarks statistiques intégrés exécutables avec `verum bench` |
+| `examples/`   | Exemples exécutables avec `verum run examples/<name>.vr` |
+| `proofs/`     | Paquets `.verum-cert` exportés (produits par `@verify(certified)`) |
+| `target/`     | Artefacts de build (ignorés par Git). `debug/`, `release/`, ainsi que `target/smt-cache/` — cache de résultats SMT adressé par contenu. |
+| `verum.lock`  | Fichier de verrouillage des dépendances (`Verum.lock` avec majuscule est également reconnu) |
 
-Seuls trois éléments sont requis : `verum.toml`, `src/`, et soit `main.vr` soit `lib.vr` dans `src/`.
+Seuls trois éléments sont requis : `verum.toml`, `src/`, et soit
+`main.vr`, soit `lib.vr` dans `src/`.
 
 ## `verum.toml` — le manifeste {#verum-toml-the-manifest}
 
-Le manifeste décrit l'identité du cog et ses dépendances. Le nom de fichier canonique est `verum.toml` (en minuscules — ce que génère `verum new`) ; le compilateur accepte également la casse historique `Verum.toml` pour la rétrocompatibilité, mais les nouveaux projets doivent privilégier les minuscules.
+Le manifeste décrit l’identité et les dépendances du cog. La CLI
+recherche d’abord `Verum.toml` puis se rabat sur `verum.toml` (que
+`verum new` génère actuellement). Conservez un seul manifeste par projet.
 
 ```toml
 [cog]
@@ -91,7 +96,7 @@ tls          = []
 metrics      = ["dep:optional-dep"]
 
 [verify]
-default_strategy       = "formal"   # runtime | static | formal | proof | fast | thorough | reliable | certified | synthesize
+default_strategy       = "formal"   # runtime | static | fast | complexity_typed | formal | proof | thorough | reliable | certified | coherent_static | coherent_runtime | coherent | synthesize
 solver_timeout_ms      = 10000
 enable_telemetry       = true
 persist_stats          = true
@@ -116,7 +121,7 @@ lto             = true
 [runtime]
 cbgr_mode            = "mixed"   # all | mixed | optimized
 async_scheduler      = "work_stealing"
-async_worker_threads = 0         # 0 = nombre de CPU
+async_worker_threads = 0         # 0 = nombre de cœurs CPU
 futures              = true
 nurseries            = true
 
@@ -132,33 +137,55 @@ instance_search        = true
 coherence_check_depth  = 16
 ```
 
-Cet extrait reflète un `verum.toml` représentatif après `verum new --profile application`, condensé pour la lisibilité. Le schéma complet couvre des sections supplémentaires pour `[codegen]`, `[meta]`, `[protocols]`, `[context]`, `[safety]`, `[test]`, `[debug]`, `[lsp]`, `[registry]` et `[verify.modules]`.
+Cet extrait reflète un `verum.toml` représentatif après `verum new --profile
+application`, allégé pour la lisibilité. Le schéma complet couvre
+des sections supplémentaires pour `[codegen]`, `[meta]`, `[protocols]`,
+`[context]`, `[safety]`, `[test]`, `[debug]`, `[lsp]`, `[registry]`,
+et `[verify.modules]`.
 
-Les neuf noms de `verify_strategy` — `runtime`, `static`, `formal`, `proof`, `fast`, `thorough`, `reliable`, `certified`, `synthesize` — sont tous acceptés dans `default_strategy`. Consultez la [vérification graduelle](/fr/docs/verification/gradual-verification) pour le rôle de chacun.
+Les treize stratégies de vérification — `runtime`, `static`, `fast`,
+`complexity_typed`, `formal`, `proof`, `thorough`, `reliable`,
+`certified`, `coherent_static`, `coherent_runtime`, `coherent`, et
+`synthesize` — ainsi que l’échappatoire tracée pour audit `assume` et la
+sentinelle `none` réservée au manifeste sont acceptées dans `default_strategy` et
+dans les champs `verification` des profils. Consultez
+[vérification graduelle](/fr/docs/verification/gradual-verification) pour
+connaître le rôle de chacune.
 
-Consultez [reference/verum-toml](/fr/docs/reference/verum-toml) pour le schéma complet et chaque champ configurable.
+Consultez [reference/verum-toml](/fr/docs/reference/verum-toml) pour le schéma
+complet et chaque champ configurable.
 
 ### Profils {#profiles}
 
-`[cog].profile` choisit les paramètres par défaut de vérification et de compilation pour le projet :
+`[language].profile` choisit les capacités par défaut du langage et les
+paramètres de vérification pour le projet :
 
-| Profil | Stratégie par défaut | Optimisation de compilation | Usage typique |
-|----------------|------------------|--------------------|------------------------------|
-| `application` | `static` | `balanced` | Services, outils CLI. |
-| `systems` | `formal` | `aggressive` | Code système (OS, réseau). |
-| `research` | `thorough` | `balanced` | Exploration riche en preuves. |
+| Profil | Blocs `unsafe` | Vérification par défaut (`dev` / `release`) | Usage typique |
+|--------|----------------|----------------------------------------------|---------------|
+| `application` (par défaut) | Interdits | `runtime` / `runtime` | Services, CLI, API web (sûr par défaut). |
+| `systems` | Autorisés | `runtime` / `runtime` | Allocateurs, pilotes, FFI, OS et code bas niveau. |
+| `research` | Autorisés | `formal` / `certified` | Types dépendants, preuves formelles, code intensif en SMT. |
 
-Remplacez n'importe quel paramètre individuel dans les sections `[verify]` / `[build]`.
+Surchargez n’importe quel paramètre individuel dans `[verify]`, `[safety]`, `[build]`,
+ou `[profile.*]`.
 
 ## Le système de modules {#the-module-system}
 
-### Fichiers de modules {#module-files}
+### Fichiers de module {#module-files}
 
-Le nom du cog dans le manifeste détermine la première partie de chaque chemin de module. Pour un cog nommé `my-project`, le compilateur enregistre `src/main.vr` sous `my_project.main` et `src/model.vr` sous `my_project.model`. Renommer le répertoire de travail laisse les deux chemins intacts. Un fichier imbriqué ajoute un segment par répertoire. Par exemple, `src/handlers/mod.vr` possède `my_project.handlers`.
+Le nom du cog dans le manifeste détermine la première partie de chaque chemin de module.
+Pour un cog nommé `my-project`, le compilateur enregistre `src/main.vr` sous
+`my_project.main` et `src/model.vr` sous `my_project.model`. Renommer le
+répertoire de travail laisse les deux chemins intacts. Un fichier imbriqué ajoute un segment pour
+chaque répertoire. Par exemple, `src/handlers/mod.vr` porte `my_project.handlers`.
 
-Un cog imbriqué possède sa propre arborescence source. Lorsque vous compilez ou exécutez un projet, le compilateur part du fichier d'entrée résolu et cesse de collecter les modules frères dès qu'il atteint un répertoire doté de son propre `verum.toml` ou `Verum.toml`. Vous pouvez ainsi conserver un second projet à cet endroit sans ajouter ses fonctions ni son `main` au cog parent.
+Un cog imbriqué possède sa propre arborescence source. Lorsque vous compilez ou exécutez un projet,
+le compilateur part du fichier d’entrée résolu et cesse de collecter
+les modules frères dès qu’il atteint un répertoire doté de son propre `verum.toml` ou
+`Verum.toml`. Vous pouvez y conserver un second projet sans ajouter ses
+fonctions ni son `main` au cog parent.
 
-### Monter des modules {#mounting-modules}
+### Montage des modules {#mounting-modules}
 
 Commencez avec ce manifeste dans un répertoire vide.
 
@@ -168,7 +195,7 @@ name = "my-project"
 version = "0.1.0"
 ```
 
-Dans `src/model.vr`, donnez aux autres modules de ce cog l'accès à la valeur de la mesure.
+Dans `src/model.vr`, donnez aux autres modules de ce cog l’accès à la valeur de la mesure.
 
 ```verum
 module my_project.model;
@@ -182,7 +209,9 @@ public fn read() -> Result<Reading, Text> {
 }
 ```
 
-Dans `src/main.vr`, montez la fonction. Le type de `reading` provient de sa signature de retour, si bien que l'appelant peut utiliser le champ sans monter `Reading` séparément.
+Dans `src/main.vr`, montez la fonction. Le type de `reading` provient de sa
+signature de retour, si bien que l’appelant peut utiliser le champ sans monter `Reading`
+séparément.
 
 ```verum
 module my_project.main;
@@ -194,44 +223,66 @@ fn main() {
 }
 ```
 
-Depuis le répertoire contenant le manifeste, exécutez `verum check`, puis `verum run --tier interpret`. Le programme affiche `42`. Supprimez `public(cog)` de la déclaration du champ et vérifiez à nouveau. Le compilateur signale `E202` à l'accès au champ car `value` est désormais privé à `my_project.model`.
+Depuis le répertoire contenant le manifeste, exécutez `verum check`, puis
+`verum run --tier interpret`. Le programme affiche `42`. Retirez `public(cog)`
+de la déclaration du champ et vérifiez à nouveau. Le compilateur signale `E202` à
+l’accès au champ, car `value` est désormais privé pour `my_project.model`.
 
 ### Chemins {#paths}
 
 | Racine | Signification |
-|------|---------|
+|--------|---------------|
 | `cog` | Le module racine du cog courant |
 | `self` | Le module courant |
 | `super` | Le module parent |
 
-:::note{title="`crate` est également accepté par l'analyseur lexical"}
-`crate` produit le même jeton lexical que `cog`, de sorte que `crate.types.User` et `public(crate)` sont acceptés. `cog` est le nom canonique : c'est ainsi que l'unité est nommée, ce que les diagnostics affichent et ce que la grammaire spécifie. Écrivez `cog`.
+:::note{title="L’analyseur accepte aussi `crate` actuellement"}
+`crate` produit le même jeton lexical que `cog`, de sorte que `crate.types.User` et
+`public(crate)` sont acceptés. `cog` est le nom canonique : c’est ainsi que
+l’unité est nommée, ce que les diagnostics affichent et ce que la grammaire
+spécifie. Écrivez `cog`.
 :::
 
 ### Visibilité {#visibility}
 
-La visibilité appartient à chaque déclaration. `public` et `pub` sont équivalents ; une déclaration sans modificateur est privée.
+La visibilité appartient à chaque déclaration. `public` est le mot-clé
+canonique (`pub` est accepté comme synonyme) ; une déclaration sans marqueur est
+privée.
 
-Le contrôleur d'accès des modules applique ces règles lorsqu'un élément lui parvient :
+Le vérificateur d’accès des modules applique ces règles lorsqu’un élément l’atteint :
 
 | Modificateur | Accessible depuis |
-|----------|-----------------|
-| `pub` | N'importe quel module. |
-| `pub(cog)` ou `pub(crate)` | Les modules du même cog. |
-| `pub(super)` | Le module parent immédiat uniquement. |
-| `pub(in net)` | Le module nommé et sa sous-arborescence. |
+|--------------|-------------------|
+| `public` | Tout module. |
+| `public(cog)` | Les modules du même cog. |
+| `public(super)` | Le module parent immédiat uniquement. |
+| `public(in net)` | Le module nommé et sa sous-arborescence. |
 | `private` ou aucun modificateur | Le module de définition uniquement. |
-| `internal` ou `protected` | Le module de définition uniquement dans le contrôleur actuel. |
+| `internal` ou `protected` | Le module de définition uniquement dans le vérificateur actuel. |
 
-`internal` est distinct de `pub(cog)`. `protected` n'accorde pas d'accès aux types implémenteurs ni aux sous-modules via cette vérification. L'extraction des exports du source peut rejeter les déclarations restreintes avant de vérifier leur portée ; le chargement de projet et l'accès qualifié présentent également des limitations. Consultez [Modules → visibilité](/fr/docs/language/modules#visibility) avant de compter sur un modificateur pour établir une frontière d'importation.
+`internal` est distinct de `public(cog)`. `protected` n’accorde pas d’accès aux
+types d’implémentation ni aux sous-modules via cette vérification. L’extraction des exports source
+peut rejeter des déclarations restreintes avant même d’en vérifier la portée ; le chargement de projet
+et l’accès qualifié présentent également des limitations. Consultez
+[Modules → visibilité](/fr/docs/language/modules#visibility) avant de vous appuyer sur un
+modificateur pour établir une frontière d’importation.
 
-## Points d'entrée {#entry-points}
+## Points d’entrée {#entry-points}
 
-Lorsque vous passez un fichier source à `verum run --tier interpret`, l'interpréteur recherche `main` dans le module de ce fichier. Un fichier frère peut fournir des déclarations pour le programme sans devenir son point d'entrée. Pour un module ordinaire sans `main`, la commande signale une erreur. Les scripts exécutables peuvent toujours utiliser des instructions au niveau supérieur.
+Lorsque vous passez un fichier source à `verum run --tier interpret`,
+l’interpréteur recherche `main` dans le module de ce fichier. Un fichier frère peut
+fournir des déclarations pour le programme sans prendre la main en tant que
+point d’entrée. Pour un module ordinaire sans `main`, la commande signale
+une erreur. Les scripts exécutables peuvent toujours utiliser des instructions de niveau supérieur.
 
-- **Applications** (`profile = "application"`) : compilent `src/main.vr` en un exécutable. Le point d'entrée est `fn main()`, qui peut être `async`.
-- **Bibliothèques** (`profile = "systems"` ou `"research"`) : compilent `src/lib.vr` en un cog distribuable.
-- **Les deux** : un projet peut contenir les deux fichiers — `verum build` produit les deux artefacts.
+- **Binaires** (`verum new my-app`, `--template binary` par défaut) :
+  compilent `src/main.vr` vers un exécutable. Le point d’entrée est `fn main()`,
+  qui peut être `async`.
+- **Bibliothèques** (`verum new my-lib --lib` ou `--template library`) :
+  compilent `src/lib.vr` en un cog réutilisable.
+- **Les deux** : un cog peut contenir à la fois `src/main.vr` et `src/lib.vr`.
+- **Le profil de langage** (`[language].profile` : `application`, `systems`
+  ou `research`) est orthogonal à la disposition binaire ou bibliothèque.
 
 Un `main.vr` minimal :
 
@@ -244,14 +295,14 @@ fn main() {
 Un `lib.vr` minimal :
 
 ```verum
-pub type UserId is (Int) { self > 0 };
+public type UserId is (Int) { self > 0 };
 
-pub fn create_user(name: Text) -> User { ... }
+public fn create_user(name: Text) -> User { ... }
 ```
 
 ## Tests {#tests}
 
-Les tests résident dans `tests/`. Trois styles sont découverts automatiquement :
+Les tests résident dans `tests/`. Trois styles sont disponibles, tous découverts automatiquement :
 
 ```verum
 // tests/arith.vr
@@ -262,14 +313,14 @@ fn addition_commutes() {
     assert(1 + 2 == 2 + 1);
 }
 
-// Test basé sur les propriétés — le harnais choisit 100 paires (Int, Int) aléatoires et
+// Test par propriétés — le harnais choisit 100 paires aléatoires (Int, Int) et
 // réduit tout échec à un contre-exemple minimal.
 @property
 fn sort_is_idempotent(xs: List<Int>) {
     assert_eq(xs.sorted().sorted(), xs.sorted());
 }
 
-// Test paramétré en table — se déploie en add[0]..add[2].
+// Test paramétré par table — se déploie en add[0]..add[2].
 @test
 @test_case(0, 0, 0)
 @test_case(1, 2, 3)
@@ -279,27 +330,33 @@ fn add(a: Int, b: Int, expected: Int) {
 }
 ```
 
-Chaque fichier est compilé comme un programme indépendant de niveau supérieur ; ils partagent les dépendances du projet mais s'exécutent séparément. Un fichier contenant `fn main()` sans attributs est traité comme un test sur fichier complet (un code de sortie 0 signifie une réussite).
+Chaque fichier est compilé comme un programme de niveau supérieur distinct ; ils partagent les
+dépendances du projet mais s’exécutent indépendamment. Un fichier contenant `fn main()`
+et aucun attribut est traité comme un test sur fichier complet (un code de sortie 0 signifie une réussite).
 
-Consultez **[Outillage → Tests](/fr/docs/tooling/testing)** pour le guide complet, ou **[Outillage → Tests basés sur les propriétés](/fr/docs/tooling/property-testing)** pour approfondir le harnais `@property`.
+Consultez **[Outillage → Tests](/fr/docs/tooling/testing)** pour le guide complet,
+ou **[Outillage → Tests par propriétés](/fr/docs/tooling/property-testing)**
+pour approfondir le harnais `@property`.
 
 Exécuter les tests :
 
 ```bash
 verum test
-verum test --filter "addition"             # par nom
-verum test --tier integration              # uniquement integration/
-verum test --tier aot                      # exécuter la suite au Niveau 1
+verum test --filter "addition"             # correspondance de sous-chaîne sur le nom
+verum test --interp                        # interpréteur Niveau 0 (--tier interpret)
+verum test --aot                           # AOT natif Niveau 1 (--tier aot, par défaut)
 ```
 
-## Benchmarks {#benchmarks}
+## Tests de performance {#benchmarks}
 
-Les benchmarks résident dans `benches/` :
+Verum inclut un harnais de benchmarking statistique intégré (`verum bench`)
+avec budgets d’échauffement, échantillonnage adaptatif, signalement des valeurs aberrantes et
+références sauvegardées. Les benchmarks résident dans `benches/` :
 
 ```verum
 @bench
 fn sort_1000_random() using [Benchmark] {
-    // Le contexte est `Benchmark` ; `Bencher` est ce qu'il vous fournit.
+    // Le contexte est `Benchmark` ; `Bencher` est ce qu’il vous fournit.
     let xs = random_ints(1000);
     let mut b = Benchmark.new("sort_1000_random");
     b.iter(|| xs.clone().sort());
@@ -311,7 +368,9 @@ Exécuter :
 ```bash
 verum bench
 verum bench --filter "sort"
-verum bench --baseline baseline
+verum bench --save-baseline main
+verum bench --baseline main
+verum bench --interp                       # Niveau 0 en processus (--tier interpret)
 ```
 
 ## Exemples {#examples}
@@ -320,20 +379,20 @@ Les exemples exécutables résident dans `examples/` :
 
 ```
 examples/
-├── quickstart.vr       # verum run --example quickstart
-└── http_server.vr      # verum run --example http_server
+├── quickstart.vr       # verum run examples/quickstart.vr
+└── http_server.vr      # verum run examples/http_server.vr
 ```
 
-Chaque exemple est un programme Verum complet (il possède son propre `fn main`).
+Chaque exemple est un programme Verum complet (il possède sa propre fonction `fn main`).
 
 ## Espaces de travail {#workspaces}
 
-Les espaces de travail multi-cog partagent un fichier de verrouillage et un répertoire cible de compilation :
+Les espaces de travail multi-cogs partagent un fichier de verrouillage et une cible de compilation :
 
 ```
 my-workspace/
-├── verum.toml                 # racine de l'espace de travail
-├── Verum.lock                 # verrouillage partagé
+├── verum.toml                 # racine de l’espace de travail
+├── verum.lock                 # verrouillage partagé (Verum.lock aussi reconnu)
 ├── target/                    # cible de compilation partagée
 ├── core/
 │   ├── verum.toml
@@ -346,21 +405,17 @@ my-workspace/
     └── src/main.vr
 ```
 
-Manifeste de l'espace de travail :
+Manifeste de l’espace de travail :
 
 ```toml
 # my-workspace/verum.toml
 [workspace]
 members = ["core", "api", "cli", "tools/*"]
 exclude = ["experiments/*"]
-
-[workspace.dependencies]
-# Versions de dépendances partagées
-serde = "1.4"
-http  = "0.8"
 ```
 
-Les manifestes des membres individuels peuvent hériter de ces versions :
+Les manifestes des membres individuels référencent les cogs frères locaux via `path` et
+déclarent explicitement les versions externes :
 
 ```toml
 # api/verum.toml
@@ -368,19 +423,31 @@ Les manifestes des membres individuels peuvent hériter de ces versions :
 name    = "api"
 version = "0.1.0"
 
+[language]
+profile = "application"
+
 [dependencies]
 core  = { path = "../core" }
-serde = { workspace = true }       # hérité de l'espace de travail
-http  = { workspace = true }
+serde = "1.4"
+http  = "0.8"
 ```
 
-Consultez [tooling/build-system](/fr/docs/tooling/build-system) pour la sémantique de compilation des espaces de travail et [tooling/cog-packages](/fr/docs/tooling/cog-packages) pour la publication.
+Consultez [tooling/build-system](/fr/docs/tooling/build-system) pour la sémantique de
+compilation des espaces de travail et [tooling/cog-packages](/fr/docs/tooling/cog-packages)
+pour la publication.
 
-## Travaux à la compilation — pas de script de build {#compile-time-work-there-is-no-build-script}
+## Travail à la compilation — aucun script de build {#compile-time-work-there-is-no-build-script}
 
-Verum n'a **pas de `build.vr`**, et les deux tâches qu'un script de build accomplit habituellement sont prises en charge directement dans le code source ordinaire. Il s'agit d'une différence délibérée par rapport à Cargo : un script de build est un second programme, dans un second langage de conventions, dont le contrôleur de types ne voit pas la sortie. Les deux mécanismes de remplacement ci-dessous sont vérifiés par le même compilateur que le reste du cog.
+Verum n’a **pas de `build.vr`**, et les deux tâches habituellement assurées par un script de build
+sont gérées directement dans le code source ordinaire. C’est une différence délibérée
+par rapport à Cargo : un script de build est un second programme, dans un second
+langage de conventions, dont le vérificateur de types ne peut pas voir la sortie.
+Les deux mécanismes de remplacement ci-dessous sont vérifiés par le même compilateur
+que le reste du cog.
 
-**Lier une bibliothèque native** est déclaratif — `@ffi` nomme la bibliothèque, `extern` déclare ses symboles, et la ligne d'édition de liens est dérivée de ce que le module utilise réellement :
+**Lier une bibliothèque native** est déclaratif — `@ffi` nomme la
+bibliothèque, `extern` déclare ses symboles et la ligne d’édition de liens est
+déduite de ce que le module utilise réellement :
 
 ```verum
 @ffi("sqlite3")
@@ -389,7 +456,12 @@ extern {
 }
 ```
 
-**Lire une ressource à la compilation** est une fonction `meta`. Elle s'exécute pendant la compilation avec le contexte `BuildAssets`, qui est en lecture seule — `load`, `load_text`, `exists`, `list_dir`, `metadata`, `project_root`, `asset_dirs` — et signale ses erreurs via `CompileDiag`, de sorte qu'une ressource manquante provoque une erreur de compilation localisée sur un span plutôt qu'un message sur stderr :
+**Lire une ressource à la compilation** est une fonction `meta`. Elle s’exécute
+pendant la compilation avec le contexte `BuildAssets`, qui est en
+lecture seule — `load`, `load_text`, `exists`, `list_dir`, `metadata`,
+`project_root`, `asset_dirs` — et signale via `CompileDiag`,
+de sorte qu’une ressource manquante produit une erreur de compilation sur une plage de code plutôt qu’un
+message sur stderr :
 
 ```verum
 mount core.meta.contexts.{BuildAssets, CompileDiag};
@@ -406,11 +478,14 @@ meta fn schema_text() -> Text using [BuildAssets, CompileDiag] {
 }
 ```
 
-`BuildAssets` ne peut pas écrire et ne peut pas lire en dehors des limites du projet : les chemins contenant `..` sont refusés. Une fonction `meta` qui doit émettre du code retourne un `TokenStream` — consultez [meta/overview](/fr/docs/language/meta/overview).
+`BuildAssets` ne peut pas écrire et ne peut pas lire hors des limites du
+projet : les chemins contenant `..` sont refusés. Une fonction `meta` qui
+doit émettre du code renvoie un `TokenStream` — consultez
+[meta/overview](/fr/docs/language/meta/overview).
 
 ## Le répertoire `target/` {#the-target-directory}
 
-`target/` contient tous les artefacts de compilation. L'organisation est la suivante :
+`target/` contient tous les artefacts de compilation. Son agencement :
 
 ```
 target/
@@ -423,7 +498,9 @@ target/
 └── expand/             # sorties de `verum expand` (expansions de macros)
 ```
 
-`target/` peut être supprimé sans risque ; il est régénéré intégralement. `proof-cache/` mérite d'être conservé — il stocke les résultats SMT mis en cache qui accélèrent les vérifications ultérieures.
+`target/` peut être supprimé sans risque ; il se régénère de zéro.
+`proof-cache/` mérite d’être conservé — il stocke les résultats SMT mis en cache qui
+accélèrent les vérifications ultérieures.
 
 ## Motifs à ignorer {#ignore-patterns}
 
@@ -431,29 +508,41 @@ Un `.gitignore` minimal :
 
 ```
 target/
-Verum.lock              # applications : versionner  |  bibliothèques : ne pas versionner
+verum.lock              # applications : commiter  |  bibliothèques : ne pas commiter
 ```
 
-Versionnez `Verum.lock` pour les applications (compilations reproductibles) ; excluez-le pour les bibliothèques (les appelants choisissent leurs propres versions de dépendances).
+Commitez `verum.lock` (ou `Verum.lock`) pour les applications afin de garantir des builds
+reproductibles ; omettez-le pour les bibliothèques afin que les consommateurs résolvent leurs propres
+versions de dépendances. La CLI recherche d’abord `Verum.lock` puis se rabat sur
+`verum.lock`.
 
-## `verum.toml` minimal {#verum-toml-minimum}
+## Manifeste `verum.toml` minimal {#verum-toml-minimum}
 
-Le strict minimum tient en quatre lignes :
+Le manifeste minimal d’un projet déclare l’identité du cog et le profil de
+langage :
 
 ```toml
 [cog]
 name = "hello"
 version = "0.1.0"
-edition = "2026"
+
+[language]
+profile = "application"
 ```
 
 Pas de `src/main.vr` ? `verum new hello` génère les deux.
 
-## Suite {#next}
+## Pour aller plus loin {#next}
 
-- **[Bonjour, le monde](/fr/docs/getting-started/hello-world)** — compiler un programme exécutable.
-- **[Tour du langage](/fr/docs/getting-started/tour)** — parcourir les fonctionnalités du langage en 10 minutes.
-- **[tooling/build-system](/fr/docs/tooling/build-system)** — fonctionnement de `verum build`, profils et cibles.
-- **[tooling/cog-packages](/fr/docs/tooling/cog-packages)** — publier et consommer des cogs.
-- **[reference/verum-toml](/fr/docs/reference/verum-toml)** — chaque champ du manifeste.
-- **[language/modules](/fr/docs/language/modules)** — tout savoir sur les modules et la visibilité.
+- **[Hello, World](/fr/docs/getting-started/hello-world)** — construire un
+  programme fonctionnel.
+- **[Tour d’horizon du langage](/fr/docs/getting-started/tour)** — parcourir les
+  fonctionnalités du langage en 10 minutes.
+- **[tooling/build-system](/fr/docs/tooling/build-system)** — fonctionnement de
+  `verum build`, profils, cibles.
+- **[tooling/cog-packages](/fr/docs/tooling/cog-packages)** — publication
+  et consommation de cogs.
+- **[reference/verum-toml](/fr/docs/reference/verum-toml)** — chaque
+  champ du manifeste.
+- **[language/modules](/fr/docs/language/modules)** — le fonctionnement complet des
+  modules et de la visibilité.

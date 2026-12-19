@@ -1,529 +1,369 @@
 ---
 sidebar_position: 6
 title: API de flujo de tokens
-description: "Los tipos `TokenStream`, `Token`, `Literal` y `Span` que manipulan los cuerpos de las macros — y qué partes de esta página no están disponibles."
+description: "Los tipos `TokenStream`, `Token`, `Literal`, `TokenGroup`, `MetaSpan`, `CompileDiag` y `core.meta.reflection` incluidos en la biblioteca estándar de Verum."
 locale: "es"
 canonicalId: "language/meta/token-api"
-canonicalSha256: "e15ba694f39a9fd6"
+canonicalSha256: "b7b12bc8f64cce88"
 slug: "/es/docs/language/meta/token-api"
 ---
 
 # La API de flujo de tokens {#the-token-stream-api}
 
-`quote { ... }` es la herramienta adecuada para **construir** código. Cuando una
-macro necesita **inspeccionar** el código que recibió, o construir una salida con
-una forma programática que `quote` no puede expresar directamente, recurre a la
-API de flujo de tokens.
+`quote { ... }` es la forma declarativa de construir sintaxis. Cuando una
+metafunción necesita inspeccionar tokens entrantes, manipular spans, consultar
+metadatos de tipos o emitir diagnósticos estructurados, utiliza los módulos de
+la biblioteca estándar bajo `core.meta`:
 
-Esta página documenta los tipos y operaciones que tocará toda meta-función no
-trivial.
-
-:::caution{title="La mitad de esta página es un diseño, no una API"}
-Todas las declaraciones disponibles se encuentran en `core/meta/token.vr` salvo que
-se indique lo contrario: `TokenStream`, `TokenTree`, `Token`, `TokenKind`,
-`TokenGroup`, `Delimiter`, `Spacing`, `Keyword`, `Literal`, `StringKind`,
-`LexError`; `Span` y `MetaSpan` (`span.vr`); `QuoteBuilder`, `GroupBuilder`,
-`QuotePart` (`quote.vr`); `TypeKind`, `FieldInfo`, `VariantInfo`,
-`GenericParam`, `ProtocolInfo`, `FunctionInfo` (`reflection.vr`).
-
-LO QUE NO ESTÁ DISPONIBLE: `Ident`, `Punct`, `Group`, `HygieneMark`,
-`Quotable`, `Param` y todos los tipos `*Ast` — `FnAst`, `TypeAst`, `ImplAst`,
-`ExprAst`, `StmtAst`, `PatternAst`, `ProtocolAst`, `ContextAst`, `AttributeAst`,
-`BlockAst`.
-
-`TypeInfo`, `AstAccess`, `CompileDiag` y `Hygiene` están declarados como
-contextos en `core/meta/contexts.vr`. Las búsquedas limitadas a declaraciones
-`type` no los incluyen.
-
-```bash
-# el censo, consultando ahora todas las palabras clave que puede usar una declaración
-grep -rnE '^ *(public |pub )?(type|context|protocol) +(Ident|Punct|Group|HygieneMark|Hygiene|AstAccess|[A-Za-z]+Ast|TypeInfo|CompileDiag|Quotable|Param)\b' core/meta/ --include='*.vr'
-# TypeInfo, AstAccess, CompileDiag y Hygiene — el resto no imprime nada
-```
-
-Ese patrón está en una sola línea larga a propósito. Dividirlo con una barra
-invertida DENTRO de las comillas simples introduce un salto de línea literal en
-la alternancia y anula silenciosamente la rama que le sigue — comprobado: la
-forma dividida no puede encontrar `AstAccess`, mientras que todos los demás
-nombres siguen coincidiendo, por lo que el resultado permanece en 0 y parece una
-medición válida.
-
-El alcance es `core/meta/`, deliberadamente. Dos de esos nombres SÍ aparecen en
-otras partes de la biblioteca y significan algo no relacionado:
-`core/database/sqlite/native/l5_sql/lexer.vr` tiene un `Punct` para puntuación
-SQL, y `core/math/algebra.vr` un protocolo `Group` para álgebra. Ninguno es un
-tipo de metaprogramación, y buscar estos nombres en todo el árbol los encuentra y
-lleva a error. Las secciones que se basan en los nombres ausentes llevan su
-propio marcador más abajo.
-
-La mitad disponible se ha corregido frente al código fuente en esta revisión: el
-árbol de tokens es `| Leaf(Token) | Grouped(TokenGroup)`, no cuatro variantes; el
-tipo de grupo es `TokenGroup`, no `Group`; y las variantes de `Delimiter` son
-`Parenthesis` / `Brace` / `Bracket` / `Invisible`, no `Paren` / … / `None`
-(`core/meta/token.vr:409`).
-:::
+| Módulo | Declaraciones clave |
+|--------|---------------------|
+| `core.meta.token` | `TokenStream`, `TokenTree`, `Token`, `TokenKind`, `TokenGroup`, `Delimiter`, `Spacing`, `Keyword`, `Literal`, `StringKind`, `LexError` |
+| `core.meta.quote` | `QuoteBuilder`, `GroupBuilder`, `QuotePart`, `join_with`, `parens`, `braces`, `brackets` |
+| `core.meta.span` | `MetaSpan`, `SpanFlags`, `SourceLocation`, `SpanRange`, `MultiSpan` |
+| `core.meta.reflection` | `TypeKind`, `FieldInfo`, `VariantInfo`, `VariantKind`, `GenericParam`, `ProtocolInfo`, `FunctionInfo`, `ParamInfo`, `Visibility`, `FieldOffset` |
+| `core.meta.attribute` | `Attribute`, `AttributeArg`, `MetaAttributeValue`, `CfgPredicate`, `DeriveInfo`, `ReprInfo` |
+| `core.meta.contexts` | Catorce metacontextos (`TypeInfo`, `AstAccess`, `CompileDiag`, `Hygiene`, `BuildAssets`, `MetaRuntime`, `MacroState`, `StageInfo`, `CodeSearch`, `ProjectInfo`, `SourceMap`, `Schema`, `DepGraph`, `MetaBench`), manejadores opacos de AST (`MetaExpr`, `core.meta.contexts.Type`, `Item`, `Pattern`, `Statement`, `MetaBlock`) y `ToTokens` |
 
 ## El modelo de datos {#the-data-model}
 
-La metaprogramación opera en dos niveles de granularidad:
+La metaprogramación inspecciona la sintaxis en dos niveles:
 
-1. **Árboles de tokens** — la representación presemántica del código fuente
-   producida por el analizador sintáctico. Es la más cercana a la sintaxis en
-   bruto. La produce `quote { ... }`, la consumen las macros de tipo función y se
-   emite de vuelta al flujo de compilación.
+1. **Árboles de tokens (`core.meta.token`)** — secuencias balanceadas de
+   elementos `TokenTree` (`Leaf(Token)` o `Grouped(TokenGroup)`). Producidos
+   por `quote { ... }`, `QuoteBuilder` y `TokenStream.from_str(...)`.
+2. **Reflexión y manejadores opacos de AST (`core.meta.reflection` y `AstAccess`)**
+   — registros de reflexión estructurados (`FieldInfo`, `VariantInfo`,
+   `FunctionInfo`, `ProtocolInfo`, `TypeKind`) devueltos por `TypeInfo`, junto
+   con manejadores opacos del AST del compilador (`MetaExpr`,
+   `core.meta.contexts.Type`, `Item`, `Pattern`, `Statement`, `MetaBlock`)
+   analizados y visitados mediante `AstAccess`.
 
-2. **Nodos AST** — tipos estructurados semánticamente (`FnAst`, `TypeAst`,
-   `ExprAst`, …) con campos con nombre. Los produce el análisis sintáctico o la
-   reflexión, y los consumen las macros de atributo y de derivación que desean
-   tratar la entrada como «una función» o «un tipo», no como un conjunto de
-   tokens.
+:::info{title="Sin familia separada de estructuras `Ident`, `Punct` o `*Ast`"}
 
-Está previsto que ambas vistas coexistan, con una reducción en cada dirección.
-SOLO LA PRIMERA ESTÁ DISPONIBLE: los árboles de tokens son reales y la capa
-`*Ast` no lo es, de modo que hoy en día se accede al segundo nivel mediante
-`FunctionInfo`, `FieldInfo` y sus afines de `core/meta/reflection.vr` en lugar
-de mediante un `FnAst` analizado. La advertencia anterior enumera lo que existe;
-las secciones siguientes lo indican donde corresponde.
+Los identificadores y la puntuación son variantes de `TokenKind` en `Token`
+(`TokenKind.Ident(Text)` y `TokenKind.Punct(Char, Spacing)`), no tipos de
+registro independientes. De manera similar, no existen estructuras públicas
+`FnAst`, `TypeAst`, `BlockAst` o `Quotable` en `core.meta`: utilice `Token` /
+`TokenStream` para tokens, `ToTokens` para la conversión de tokens, manejadores
+de `AstAccess` (`MetaExpr`, `Item`, `MetaBlock`, …) para nodos del AST
+analizados, y `core.meta.reflection` (`FunctionInfo`, `FieldInfo`,
+`VariantInfo`) para metadatos estructurados.
+
+:::
 
 ## `TokenStream` {#tokenstream}
 
-El tipo principal. Un `TokenStream` es una secuencia ordenada de `TokenTree`.
+`TokenStream` es una secuencia ordenada de valores `TokenTree` que transporta
+un `MetaSpan` envolvente (`core.meta.token`):
 
 ```verum
-// core/meta/token.vr:436 — dos variantes, no cuatro. Un token individual
-// lleva su propio kind; solo una secuencia delimitada necesita su propio tipo.
-type TokenTree is
+public type TokenTree is
     | Leaf(Token)
     | Grouped(TokenGroup);
 
-type TokenStream is {
+public type TokenStream is {
     tokens: List<TokenTree>,
+    span: MetaSpan,
 };
 ```
 
 ### Operaciones fundamentales {#core-operations}
 
-| Método                                 | Devuelve            | Propósito                                      |
-|----------------------------------------|---------------------|------------------------------------------------|
-| `TokenStream.empty()` | `TokenStream` | un flujo vacío |
-| `TokenStream.from_token(token)` / `.from_tree(tree)` | `TokenStream` | una hoja o un árbol |
-| `TokenStream.from_trees(trees)` | `TokenStream` | toma posesión de una lista ordenada de árboles |
-| `stream.push(tree)` / `.append(other)` / `.prepend(other)` | `TokenStream` | consume el flujo y devuelve los árboles combinados |
-| `stream.first()` / `.last()` | `Maybe<&TokenTree>` | toma prestado un árbol de nivel superior del flujo |
-| `stream.trees()` | `&List<TokenTree>` | toma prestados todos los árboles de nivel superior en el orden de origen |
-| `stream.into_trees()` | `List<TokenTree>` | consume el flujo y devuelve sus árboles de nivel superior en el orden de origen |
-| `stream.clone()` | `TokenStream` | copia el flujo y sus grupos anidados con sus tramos (`Span`) |
-| `stream.to_trees()` | `List<TokenTree>` | copia cada grupo, delimitador, hoja y tramo |
-| `stream.flatten()` | `List<Token>` | copia las hojas en el orden de origen, descendiendo a los grupos |
-| `stream.split_at(index)` | `(TokenStream, TokenStream)` | mueve las partes ordenadas en un límite desde cero hasta `stream.len()` |
-| `stream.map(f)` / `.filter(predicate)` / `.filter_map(f)` | `TokenStream` | transforma árboles de nivel superior en el orden de origen mediante una retrollamada síncrona |
+| Método | Devuelve | Propósito |
+|--------|----------|-----------|
+| `TokenStream.empty()` | `TokenStream` | Crea un flujo vacío |
+| `TokenStream.from_token(token)` / `.from_tree(tree)` | `TokenStream` | Hoja o árbol de tokens único |
+| `TokenStream.from_trees(trees)` | `TokenStream` | Toma propiedad de una `List<TokenTree>` ordenada |
+| `TokenStream.ident(name)` / `.literal(lit)` / `.punct(ch, sp)` | `TokenStream` | Constructores prácticos de flujos de un solo token |
+| `TokenStream.from_str(source)` | `Result<TokenStream, LexError>` | Analiza léxicamente una cadena fuente `Text` en tokens |
+| `stream.is_empty()` / `.len()` / `.span()` | `Bool` / `Int` / `MetaSpan` | Tamaño del flujo y span envolvente |
+| `stream.push(tree)` / `.append(other)` / `.prepend(other)` | `TokenStream` | Consume y combina flujos (también admite `+` vía `Add`) |
+| `stream.first()` / `.last()` | `Maybe<&TokenTree>` | Toma prestado el primer o último árbol de nivel superior |
+| `stream.trees()` / `.trees_mut()` | `&List<TokenTree>` / `&mut List<TokenTree>` | Toma prestados los árboles de nivel superior en orden fuente |
+| `stream.into_trees()` | `List<TokenTree>` | Consume el flujo devolviendo sus árboles de nivel superior |
+| `stream.clone()` | `TokenStream` | Copia en profundidad el flujo y los grupos anidados con sus spans |
+| `stream.to_trees()` | `List<TokenTree>` | Copia cada árbol, delimitador, hoja y span |
+| `stream.flatten()` | `List<Token>` | Copia todos los tokens hoja en orden fuente a través de grupos anidados |
+| `stream.take(n)` / `.skip(n)` / `.split_at(index)` | `TokenStream` / `(TokenStream, TokenStream)` | Rebana o divide en los límites de árboles de nivel superior |
+| `stream.wrap(delimiter)` | `TokenStream` | Envuelve el flujo en un `TokenGroup` |
+| `stream.map(f)` / `.filter(p)` / `.filter_map(f)` | `TokenStream` | Transforma árboles de nivel superior en orden fuente |
+| `stream.with_span(span)` | `TokenStream` | Aplica `span` al flujo y a sus árboles |
 
-### Abreviatura de concatenación {#concatenation-shorthand}
+### Combinación de flujos de tokens {#combining-token-streams}
 
-`TokenStream` implementa `Quotable`, por lo que puedes empalmar uno dentro de
-otro `quote` mediante `${ts}`:
+`TokenStream` implementa `Add` (`a + b`) y puede empalmarse directamente dentro
+de `quote { ... }`:
 
 ```verum
-let preamble = quote { let _start = Clock.now(); };
-let body = quote { compute(x) };
-let full = quote { ${preamble} ${body} };
+let preamble = quote { let step = 1; };
+let body = quote { compute(x + step) };
+let full = quote { $preamble $body };
 ```
 
-### Analizar un literal de texto como tokens {#parsing-a-text-literal-into-tokens}
+### Análisis léxico de texto a tokens {#lexing-text-into-tokens}
 
-En ocasiones una macro recibe una cadena (de un recurso de compilación, un
-archivo de configuración o un literal etiquetado) y necesita analizarla como
-tokens de Verum:
-
-```verum
-let raw: Text = BuildAssets.load_text("codegen/fragment.vr")?;
-let ts: TokenStream = TokenStream.from_str(raw)?;
-```
-
-`from_str` es el frontal exclusivamente léxico —
-`TokenStream.from_str(source: Text) -> Result<TokenStream, LexError>`. Se
-detiene en el primer carácter que no puede tokenizar; no realiza análisis
-sintáctico, por lo que un flujo que regresa sin errores aún puede fallar en
-`AstAccess.parse_item`.
-
-## `Ident` {#ident}
-
-:::caution{title="`Ident` no está disponible"}
-No existe ningún tipo `Ident` en `core/`, ni tampoco `Hygiene` o `HygieneMark`.
-Un token individual es `Token { kind: TokenKind, … }` (`core/meta/token.vr:505`),
-y un identificador es un `TokenKind`, no un tipo propio. Todo lo que figura en
-esta sección —las factorías, los ayudantes de renombrado, `Hygiene.gensym`—
-describe la API que este diseño persigue, no una que un programa `.vr` pueda
-invocar hoy.
-:::
-
-Un identificador lleva un nombre, un tramo (`Span`) y un contexto de higiene.
+`TokenStream.from_str(source: Text) -> Result<TokenStream, LexError>` ejecuta
+únicamente el analizador léxico. Se detiene en la primera secuencia léxica no
+válida, sin comprobar la gramática de nivel superior; pase el flujo resultante
+a `AstAccess.parse_expr` o `AstAccess.parse_item` para validar la gramática:
 
 ```verum
-type Ident is {
-    name: Text,
-    span: Span,
-    hygiene_mark: HygieneMark,
-};
-```
+mount core.meta.token.TokenStream;
+mount core.meta.contexts.BuildAssets;
 
-### Construcción de identificadores {#constructing-identifiers}
-
-| Factoría                             | Semántica                                     |
-|--------------------------------------|-----------------------------------------------|
-| `Ident.from(text)`                   | analiza como identificador; higiene predeterminada del sitio de llamada |
-| `Ident.with_span(text, span)`        | como el anterior, con un tramo explícito      |
-| `Hygiene.gensym(prefix)`             | identificador nuevo, marca nueva              |
-| `Hygiene.from_caller(name)`          | reutiliza el contexto de higiene del invocador |
-
-### Operaciones comunes {#common-operations}
-
-| Método                           | Devuelve      | Propósito                          |
-|----------------------------------|---------------|------------------------------------|
-| `id.name()`                      | `&Text`       | la forma en el código fuente       |
-| `id.span()`                      | `Span`        | la posición en el código fuente    |
-| `id.is_keyword()`                | `Bool`        | verdadero para `let`, `fn`, `is`   |
-| `id.to_pascal_case()`            | `Ident`       | convención de renombrado           |
-| `id.to_snake_case()`             | `Ident`       | convención de renombrado           |
-| `id.prefix_with(&Text)`          | `Ident`       | deriva un nuevo identificador      |
-| `id.suffix_with(&Text)`          | `Ident`       | deriva un nuevo identificador      |
-
-Crear un *setter* a partir del identificador de un campo:
-
-```verum
-let setter = Ident.from(&f"set_{field.name}");
-```
-
-## `Literal` {#literal}
-
-Un token literal contiene un `Literal`. Tómalo prestado con
-`token.as_literal()`. Los constructores `Literal.int`, `Literal.float`,
-`Literal.string`, `Literal.char` y `Literal.bool` construyen valores literales
-ordinarios. `Literal.raw_string` y `Literal.format_string` conservan el tipo de
-cadena correspondiente.
-
-| Descriptor de acceso | Resultado exitoso |
-|---|---|
-| `literal.as_int()` | El entero como `Maybe<Int>` |
-| `literal.as_float()` | El valor de punto flotante como `Maybe<Float64>` |
-| `literal.as_string()` | El contenido de la cadena como `Maybe<&Text>`, tomado en préstamo del literal |
-
-Cada descriptor de acceso devuelve `Maybe.None` para otro tipo de literal. Haz
-coincidencia de patrones con `Literal.Char(character)` y
-`Literal.Bool(value)` para leer esos valores. El token envolvente conserva el
-tramo de origen.
-
-## `Punct` {#punct}
-
-:::caution{title="`Punct` no está disponible"}
-`Spacing` SÍ es real (`core/meta/token.vr:700`, variantes `Joint` y `Alone`), y
-la distinción que traza esta sección es la correcta. El tipo `Punct` que lo
-transporta no lo es: la puntuación llega al cuerpo de una macro como un `Token`
-cuyo `kind` así lo indica.
-:::
-
-Un token de puntuación — `+`, `->`, `::`, `{`, etc. Rara vez se construye a
-mano; suele surgir de `quote { ... }` o `tokenize(...)` y se consume mediante
-coincidencia de patrones.
-
-```verum
-type Punct is { char: Char, spacing: Spacing, span: Span };
-type Spacing is | Joint | Alone;
-```
-
-`Spacing` indica al analizador sintáctico si esta puntuación está unida con la
-siguiente (como `-` seguido de `>` para formar `->`). La puntuación escrita a
-mano suele requerir `Spacing.Alone`; los operadores multicarácter utilizan
-`Joint`.
-
-## `TokenGroup` {#tokengroup}
-
-Un `TokenGroup` es un subflujo entre delimitadores:
-
-```verum
-// core/meta/token.vr:409 y :420
-type Delimiter is
-    | Parenthesis   // ( ... )
-    | Brace         // { ... }
-    | Bracket       // [ ... ]
-    | Invisible;    // sin delimitador
-
-type TokenGroup is {
-    delimiter: Delimiter,
-    tokens: TokenStream,
-    span: Span,
-};
-```
-
-`Delimiter.Invisible` es la variante que conviene conocer: existe para
-agrupaciones que el expansor necesita y que el lector no debe ver — preservando
-la precedencia sin introducir paréntesis visibles. Es la variante que esta página
-denominaba anteriormente `None`, que también es el nombre de una variante de
-`Maybe`, por lo que el cambio de nombre vale más que una simple corrección
-ortográfica.
-
-## Tipos de nodo AST {#ast-node-types}
-
-:::caution{title="Los tipos `*Ast` siguientes no existen; los contextos a través de los cuales se usan sí"}
-Ninguno de los tipos `*Ast` siguientes — `FnAst`, `TypeAst`, `ImplAst`,
-`ExprAst`, `StmtAst`, `PatternAst`, `ProtocolAst`, `ContextAst`, `AttributeAst`,
-`BlockAst` — aparece en `core/`, ni tampoco `Quotable` o `Param`. Lee estas
-secciones como la forma hacia la que se está construyendo la capa de macros.
-
-**Los contextos a través de los cuales se usan sí existen.**
-`core/meta/contexts.vr` declara catorce contextos, entre ellos `TypeInfo` con 37
-métodos, `AstAccess` con 30, `StageInfo` con 24, `CompileDiag` con 10 y
-`Hygiene` con 6. Lo que falta es el vocabulario AST que entregarían, no los
-contextos en sí.
-
-LO QUE SÍ EXISTE para las dos tareas que describen estas secciones. Para
-reflexión: `core/meta/reflection.vr` declara `TypeKind`, `FieldInfo`,
-`VariantInfo`, `VariantKind`, `GenericParam`, `ProtocolInfo`,
-`AssociatedTypeInfo` y `FunctionInfo` — estructurados y accesibles —, de modo
-que la pregunta «qué campos tiene este tipo» sí tiene respuesta; simplemente no
-se escribe `TypeInfo.of<T>()`. Para construir salida: `core/meta/quote.vr`
-dispone de `QuoteBuilder`, `GroupBuilder` y la forma `quote { … }`, que es donde
-comienza la página `Building code`.
-:::
-
-Las funciones `AstAccess.parse_*` convierten un `TokenStream` en un nodo AST
-tipado. Los tipos estructurados son:
-
-| Tipo             | Qué representa                                 |
-|------------------|------------------------------------------------|
-| `FnAst`          | Una declaración de función                     |
-| `TypeAst`        | Una declaración `type ... is ...`              |
-| `ImplAst`        | Un bloque `implement ... for ...`              |
-| `ProtocolAst`    | Una declaración `type ... is protocol { ... }` |
-| `ContextAst`     | Una declaración `context ... { ... }`          |
-| `ExprAst`        | Cualquier expresión                            |
-| `StmtAst`        | Cualquier sentencia                            |
-| `BlockAst`       | Un bloque `{ ... }`                            |
-| `PatternAst`     | Un patrón de coincidencia o desestructuración  |
-| `AttributeAst`   | Un único atributo `@...(...)`                  |
-
-### `FnAst` — el más común {#fnast-the-most-common}
-
-```verum
-type FnAst is {
-    name: Ident,
-    generics: List<GenericParam>,
-    params: List<Param>,
-    return_type: Maybe<TypeAst>,
-    contexts: Maybe<List<ContextRef>>,
-    throws: Maybe<TypeAst>,
-    where_clauses: List<WhereClause>,
-    attributes: List<AttributeAst>,
-    body: BlockAst,
-    span: Span,
-};
-```
-
-Cada campo es citable (*quotable*), por lo que puedes construir un nuevo `FnAst`
-partiendo de uno existente y sustituyendo un campo:
-
-```verum
-@proc_macro_attribute(memoize)
-pub meta fn memoize(f: FnAst) -> TokenStream using [AstAccess, Hygiene] {
-    let cache = Hygiene.gensym(&f"_{f.name}_cache");
-    let new_body = quote {
-        let cache_key = ${f.params.to_cache_key()};
-        if let Maybe.Some(hit) = $cache.get(&cache_key) {
-            return hit.clone();
-        }
-        let result = ${f.body};
-        $cache.insert(cache_key, result.clone());
-        result
-    };
-    quote {
-        static $cache: Map<Text, ${f.return_type}> = Map.new();
-        fn ${f.name}(${f.params}) -> ${f.return_type}
-            using ${f.contexts} where throws(${f.throws})
-        {
-            ${new_body}
-        }
+meta fn load_tokens() -> TokenStream using [BuildAssets] {
+    match BuildAssets.load_text("codegen/fragment.vr") {
+        Result.Ok(raw) => match TokenStream.from_str(raw) {
+            Result.Ok(ts) => ts,
+            Result.Err(_) => TokenStream.empty(),
+        },
+        Result.Err(_) => TokenStream.empty(),
     }
 }
 ```
 
-### `TypeAst`, `ImplAst`, … {#typeast-implast}
+## `Token`, `TokenKind` y `Spacing` {#token-tokenkind-and-spacing}
 
-Cada tipo de nodo AST cuenta con una familia de constructores
-(`FnAst.builder()`, `TypeAst.builder()`, …), un patrón para desestructuración y
-`to_tokens()` para volver a serializar. Consulta
-[`stdlib → meta`](/es/docs/stdlib/meta) para conocer la superficie de métodos
-por tipo.
+Una hoja en un `TokenTree` es un `Token { kind: TokenKind, span: MetaSpan }`:
 
-## Reflexión — `TypeInfo` {#reflection-typeinfo}
+```verum
+public type TokenKind is
+    | Ident(Text)
+    | Kw(Keyword)
+    | Lit(Literal)
+    | Punct(Char, Spacing)
+    | DocComment(Text)
+    | Eof;
 
-El contexto `TypeInfo` realiza introspección sobre los tipos sin pasar por el
-AST. Utiliza `AstAccess` cuando tengas tokens de código fuente; utiliza
-`TypeInfo` cuando tengas un parámetro de tipo.
+public type Spacing is
+    | Joint   // seguido inmediatamente por otro signo de puntuación (p. ej., `-` en `->`)
+    | Alone;  // separado de los tokens siguientes
+```
 
-| Método                                  | Devuelve                 |
-|-----------------------------------------|--------------------------|
-| `TypeInfo.name_of<T>()`                 | ruta canónica separada por puntos |
-| `TypeInfo.simple_name_of<T>()`          | último componente        |
-| `TypeInfo.fields_of<T>()`               | `List<FieldInfo>` (registros) |
-| `TypeInfo.variants_of<T>()`             | `List<VariantInfo>` (tipos suma) |
-| `TypeInfo.kind_of<T>()`                 | enumeración `TypeKind`   |
-| `T.size`                                | bytes                    |
-| `T.alignment`                           | bytes                    |
-| `TypeInfo.implements<T, P>()`           | `Bool` — en tiempo de compilación |
-| `TypeInfo.impls_of<T>()`                | `List<ProtocolRef>`      |
-| `TypeInfo.attributes_of<T>()`           | `List<AttributeAst>`     |
-| `TypeInfo.generic_params_of<T>()`       | `List<GenericParam>`     |
+### Constructores y descriptores de acceso en `Token` {#constructors-and-accessors-on-token}
 
-`FieldInfo` y `VariantInfo` son registros proporcionados por el contexto de
-reflexión. Ambos admiten `has_attribute(name)` y `get_attribute(name)`. Este
-último devuelve `Maybe<&Attribute>` y selecciona el primer atributo coincidente
-en orden de aparición en el código fuente. La referencia devuelta toma prestado
-el registro de metadatos. Un nombre de campo vacío o un nombre decimal ASCII
-identifica a un campo de tupla.
+| Método | Devuelve | Propósito |
+|--------|----------|-----------|
+| `Token.ident(name)` / `Token.ident_spanned(name, span)` | `Token` | Crea un token de identificador |
+| `Token.keyword(kw)` | `Token` | Crea un token de palabra clave |
+| `Token.literal(lit)` | `Token` | Crea un token literal |
+| `Token.punct(ch, spacing)` | `Token` | Crea un token de puntuación |
+| `token.is_ident()` / `token.as_ident()` | `Bool` / `Maybe<Text>` | Comprueba y extrae un nombre de identificador |
+| `token.is_keyword()` / `token.as_keyword()` | `Bool` / `Maybe<Keyword>` | Comprueba y extrae una palabra clave |
+| `token.is_literal()` / `token.as_literal()` | `Bool` / `Maybe<&Literal>` | Comprueba y toma prestada la carga útil de un literal |
+| `token.is_punct()` / `token.as_punct()` | `Bool` / `Maybe<(Char, Spacing)>` | Comprueba y extrae la puntuación |
+| `token.with_span(span)` | `Token` | Reemplaza el `MetaSpan` del token |
 
-`ProtocolInfo.all_methods()` toma prestados los métodos requeridos seguidos de
-los métodos provistos, conservando el orden de cada lista.
-`FunctionInfo.self_param()` toma prestado el receptor inicial cuando está
-presente, y `non_self_params()` toma prestados los parámetros restantes.
-`VariantInfo.pattern()`, `FunctionInfo.signature()` y
-`LifetimeParam.declaration()` devuelven texto en propiedad.
+Para construir nombres de identificador higiénicos nuevos, llame a
+`Hygiene.gensym("prefix")` o `Hygiene.stage_unique_ident("prefix")` (ambos
+devuelven `Text`), y luego envuélvalo con `Token.ident(...)` o
+`TokenStream.ident(...)`.
 
-### Comprobación antes de emitir {#checking-before-emitting}
+## `Literal` {#literal}
 
-El patrón canónico dentro de una derivación:
+Tome prestada la carga útil literal de un token con `token.as_literal()`. Los
+constructores `Literal.int`, `Literal.float`, `Literal.string`, `Literal.char`
+y `Literal.bool` construyen literales estándar; `Literal.raw_string` y
+`Literal.format_string` conservan los metadatos del tipo de cadena.
+
+| Descriptor de acceso | Resultado |
+|----------------------|-----------|
+| `literal.as_int()` | `Maybe<Int>` |
+| `literal.as_float()` | `Maybe<Float64>` |
+| `literal.as_string()` | `Maybe<&Text>` (tomado prestado del literal) |
+
+Cada descriptor de acceso devuelve `Maybe.None` para otros tipos de literal.
+Haga coincidencia directa con `Literal.Char(c)` y `Literal.Bool(b)` para
+literales de carácter y booleanos. El `Token` envolvente transporta el
+`MetaSpan` de origen.
+
+## `TokenGroup` y `Delimiter` {#tokengroup-and-delimiter}
+
+Un `TokenGroup` representa un subflujo delimitado balanceado:
+
+```verum
+public type Delimiter is
+    | Parenthesis   // ( ... )
+    | Brace         // { ... }
+    | Bracket       // [ ... ]
+    | Invisible;    // agrupación sin delimitadores visibles
+
+public type TokenGroup is {
+    delimiter: Delimiter,
+    tokens: TokenStream,
+    span: MetaSpan,
+};
+```
+
+`Delimiter.Invisible` preserva la precedencia de operadores durante la
+expansión sin introducir paréntesis visibles en los diagnósticos ni en la
+salida formateada. Utilice `group.delimiter()`, `group.tokens()`,
+`group.tokens_mut()` y `group.into_tokens()` para inspeccionar o desenvolver
+grupos.
+
+## `AstAccess` y manejadores opacos de AST {#astaccess-and-opaque-ast-handles}
+
+`core.meta.contexts.AstAccess` analiza valores `TokenStream` en manejadores
+opacos del compilador (`MetaExpr`, `core.meta.contexts.Type`, `Item`, `Pattern`,
+`Statement`, `MetaBlock`), admite análisis sintáctico con recuperación de
+errores (`parse_*_recovery`), recorrido del AST (`visit_expr`, `visit_type`,
+`visit_item`, `visit_all_exprs`) e impresión estructurada (`pretty_print`,
+`pretty_print_expr`, `pretty_print_type`).
+
+Los seis tipos de manejadores implementan `ToTokens` (`meta fn to_tokens(&self) -> TokenStream using AstAccess`), preservando el orden original de los tokens y los spans.
+
+## Reflexión — `TypeInfo` y `core.meta.reflection` {#reflection-typeinfo-and-core-meta-reflection}
+
+Utilice `TypeInfo` cuando inspeccione un parámetro de tipo genérico `T` en
+tiempo de compilación:
+
+| Método | Devuelve |
+|--------|----------|
+| `TypeInfo.name_of<T>()` | Nombre de tipo canónico con puntos (`Text`) |
+| `TypeInfo.simple_name_of<T>()` | Nombre de tipo no calificado (`Text`) |
+| `TypeInfo.module_of<T>()` | Ruta del módulo definitorio (`Text`) |
+| `TypeInfo.kind_of<T>()` | `TypeKind` (`Struct`, `Enum`, `Newtype`, `Unit`, `Protocol`, `Tuple`, `Array`, …) |
+| `TypeInfo.fields_of<T>()` | `List<FieldInfo>` |
+| `TypeInfo.variants_of<T>()` | `List<VariantInfo>` |
+| `TypeInfo.generics_of<T>()` | `List<GenericParam>` |
+| `TypeInfo.protocols_of<T>()` | `List<ProtocolInfo>` |
+| `TypeInfo.implements<T, P>()` | `Bool` |
+| `TypeInfo.attributes_of<T>()` | `List<Attribute>` |
+| `TypeInfo.functions_of<T>()` | `List<FunctionInfo>` |
+| `TypeInfo.is_copy<T>()` / `.is_send<T>()` / `.is_sync<T>()` / `.is_sized<T>()` | `Bool` |
+| `TypeInfo.memory_layout_of<T>()` / `.field_offset<T>(name)` | `List<FieldOffset>` / `Maybe<FieldOffset>` |
+| `T.size` / `T.alignment` / `T.stride` | `Int` (propiedades de tipo) |
+
+`FieldInfo` y `VariantInfo` transportan `name`, `index`, `attributes`, `doc`
+y `span`, además de `has_attribute(name)` y `get_attribute(name) -> Maybe<&Attribute>`
+(que devuelve el primer atributo coincidente en orden fuente). Un nombre de
+campo vacío o un nombre decimal ASCII identifica un campo de tupla.
+
+`ProtocolInfo.all_methods()` toma prestados los métodos requeridos seguidos
+de los métodos provistos en orden. `FunctionInfo.self_param()` toma prestado
+el receptor cuando está presente y `non_self_params()` toma prestados los
+parámetros restantes. `VariantInfo.pattern()`, `FunctionInfo.signature()` y
+`LifetimeParam.declaration()` devuelven `Text` con propiedad.
+
+### Comprobación de restricciones antes de emitir {#checking-constraints-before-emitting}
 
 ```verum
 if !TypeInfo.implements<T, Copy>() {
     CompileDiag.emit_error(
-        &f"cannot derive TriviallyCopyable for {TypeInfo.name_of<T>()} — \
-           one or more fields are not Copy",
-        Span.call_site()
+        f"cannot derive TriviallyCopyable for {TypeInfo.name_of<T>()}: not Copy",
+        Hygiene.call_site(),
     );
     return TokenStream.empty();
 }
 ```
 
-## `Span` {#span}
+## `MetaSpan` {#metaspan}
 
-Los tokens y nodos AST de macro llevan un `MetaSpan` de `core.meta.span`. El
-identificador registra la identidad de origen y la higiene. Llama a `location()`
-para resolverlo a un archivo, línea y columna cuando la información de origen
-esté disponible.
+Los tokens, atributos y registros de reflexión transportan un `MetaSpan` de
+`core.meta.span` (distinto de `core.tracing.data.Span`). Llame a `location()`
+para resolver un `MetaSpan` a una `SourceLocation` (archivo, línea, columna,
+desplazamiento) cuando la información de origen esté disponible.
 
-| Método                          | Devuelve                | Propósito                                      |
-|---------------------------------|-------------------------|------------------------------------------------|
-| `MetaSpan.call_site()`          | `MetaSpan`              | el tramo del invocador — la elección habitual  |
-| `MetaSpan.def_site()`           | `MetaSpan`              | el tramo propio de la definición de la macro   |
-| `MetaSpan.mixed_site()`         | `MetaSpan`              | higiene del sitio de llamada, resolución del sitio de definición |
-| `MetaSpan.synthetic()`          | `MetaSpan`              | sin ninguna posición de origen                 |
-| `span.location()`               | `Maybe<SourceLocation>` | archivo, línea y columna — `Maybe`, véase abajo |
-| `span.start()` / `span.end()`   | `Int`                   | desplazamientos en bytes                       |
-| `span.len()` / `span.is_empty()`| `Int` / `Bool`          | longitud                                       |
-| `span.join(other)`              | `MetaSpan`              | rango contenedor más pequeño                   |
-| `span.subspan(start, end)`      | `Maybe<MetaSpan>`       | un subtramo más estrecho dentro de este        |
-| `span.source_text()`            | `Maybe<Text>`           | los bytes de origen, cuando existan            |
-| `span.overlaps` / `.contains`   | `Bool`                  | relaciones entre rangos                        |
-| `span.is_expansion()` / `.is_synthetic()` | `Bool`        | de dónde proviene este tramo                   |
-| `span.resolved_at_call_site()` / `.resolved_at_def_site()` | `MetaSpan` | re-higienizar un tramo existente |
+| Método | Devuelve | Propósito |
+|--------|----------|-----------|
+| `MetaSpan.call_site()` | `MetaSpan` | Sitio de invocación de la macro |
+| `MetaSpan.def_site()` | `MetaSpan` | Sitio de definición de la macro |
+| `MetaSpan.mixed_site()` | `MetaSpan` | Ubicación del sitio de invocación con higiene del sitio de definición |
+| `MetaSpan.synthetic()` | `MetaSpan` | Span sintético sin posición en el código fuente |
+| `span.location()` | `Maybe<SourceLocation>` | Archivo, línea, columna y desplazamiento (cuando no es sintético) |
+| `span.start()` / `span.end()` | `Int` | Desplazamientos en bytes |
+| `span.len()` / `span.is_empty()` | `Int` / `Bool` | Anchura en bytes |
+| `span.join(other)` | `MetaSpan` | Span envolvente mínimo |
+| `span.subspan(start, end)` | `Maybe<MetaSpan>` | Subspan semiabierto más estrecho |
+| `span.source_text()` | `Maybe<Text>` | Texto fuente cubierto por el span |
+| `span.overlaps(other)` / `.contains(other)` | `Bool` | Predicados de rango |
+| `span.is_expansion()` / `.is_synthetic()` | `Bool` | Indicadores de origen |
+| `span.resolved_at_call_site()` / `.resolved_at_def_site()` | `MetaSpan` | Reetiqueta la higiene del span |
 
-Cuando los invoca un programa ordinario, los cuatro constructores de sitio
-devuelven tramos sintéticos. `call_site()`, `def_site()` y `mixed_site()`
-conservan identidades de higiene distintas. `synthetic()` comparte la identidad
-de higiene del sitio de llamada. Estas identidades se preservan cuando el
-programa se guarda y se carga como VBC.
+Cuando se invocan en código ordinario en tiempo de ejecución, los cuatro
+constructores de sitio devuelven spans sintéticos con identidades de higiene
+distintas (`call_site()`, `def_site()` y `mixed_site()` son distintos;
+`synthetic()` comparte la identidad de higiene de `call_site`). Para spans
+sin ubicación en tiempo de ejecución, `a.join(b)` devuelve un span con la
+higiene de `a`, y `a.subspan(0, 0)` devuelve `Maybe.Some(...)`, mientras que
+cualquier otro intervalo devuelve `Maybe.None`.
 
-Para estos tramos sin ubicación, `a.join(b)` devuelve un tramo en propiedad con
-la higiene de `a`. El rango vacío válido `a.subspan(0, 0)` produce `Maybe.Some`
-con esa identidad. Cualquier otro desplazamiento produce `Maybe.None`.
-
-LOS DOS `Maybe` SON LA CLAVE. Tanto `location()` como `source_text()` devuelven
-`Maybe` porque un tramo sintético — uno que inventó una macro — no tiene
-archivo ni bytes de origen, y una macro que asuma lo contrario fallará sobre su
-propia salida. `SourceLocation` (`span.vr:295`) es donde residen realmente
-`file`, `line` y `column`:
+Haga siempre coincidencia de patrones con `location()` y `source_text()`
+porque los spans sintéticos no tienen archivo ni bytes de origen:
 
 ```verum
 match span.location() {
     Maybe.Some(loc) => print(loc.display()),
-    Maybe.None      => print("<synthetic>"),
+    Maybe.None => print("<synthetic>"),
 }
 ```
 
-Los tramos se gestionan en su mayoría automáticamente — cualquier identificador,
-literal o nodo AST que recibas ya tiene uno, y `to_tokens()` los preserva.
+### Iteración de spans de diagnóstico (`MultiSpan`) {#iterating-diagnostic-spans-multispan}
 
-### Iteración sobre tramos de diagnóstico {#iterating-diagnostic-spans}
-
-`MultiSpan.iter()` devuelve una instantánea en propiedad. El tramo primario,
-cuando está presente, aparece primero con una etiqueta `Maybe.None`. Los tramos
-adicionales siguen en orden de inserción con sus etiquetas. Modificar el
-`MultiSpan` original o una etiqueta devuelta deja independientes los demás
-valores. Utiliza `into_iter()` cuando transfieras la propiedad de la colección al
-iterador.
+`MultiSpan.iter()` devuelve una instantánea con propiedad que produce primero
+el span primario con etiqueta `Maybe.None`, seguido de los spans etiquetados
+en orden de inserción. Mutar el `MultiSpan` original no afecta a un iterador
+existente; utilice `into_iter()` al transferir la propiedad.
 
 ## Diagnósticos — `CompileDiag` {#diagnostics-compilediag}
 
-El contexto `CompileDiag` es el medio por el que las macros emiten
-diagnósticos:
+`core.meta.contexts.CompileDiag` es la interfaz de diagnóstico para las
+metafunciones:
 
 ```verum
-CompileDiag.emit_error(message: Text, span: Span);
-CompileDiag.emit_warning(message: Text, span: Span);
-CompileDiag.emit_note(message: Text, span: Span);
-CompileDiag.emit_help(message: Text, span: Span);
-CompileDiag.emit_error_with_code(code: Text, message: Text, span: Span);
-CompileDiag.emit_warning_with_code(code: Text, message: Text, span: Span);
+CompileDiag.emit_error(message: Text, span: MetaSpan);
+CompileDiag.emit_warning(message: Text, span: MetaSpan);
+CompileDiag.emit_note(message: Text, span: MetaSpan);
+CompileDiag.emit_help(message: Text, span: MetaSpan);
+CompileDiag.emit_error_with_code(code: Text, message: Text, span: MetaSpan);
+CompileDiag.emit_warning_with_code(code: Text, message: Text, span: MetaSpan);
 CompileDiag.has_errors() -> Bool;
 CompileDiag.error_count() -> Int;
 CompileDiag.warning_count() -> Int;
 ```
 
-Los diagnósticos emitidos participan en la canalización estándar de errores.
-Aparecen en `verum build`, en el LSP y en los ejecutores de pruebas de CI.
+No existe `abort`: emita un error y devuelva `TokenStream.empty()` para que
+puedan acumularse múltiples diagnósticos en una sola pasada de compilación.
 
-No existe `abort`. Una macro que no puede continuar emite su diagnóstico y
-devuelve `TokenStream.empty()`; la compilación falla porque se emitió un error,
-no porque la expansión se haya interrumpido bruscamente. Esto es deliberado —
-una macro que aborta ante el primer problema informa de un único error por
-compilación, mientras que el ejemplo práctico siguiente termina de comprobar cada
-parámetro de enlace antes de rendirse.
-
-### Diagnósticos estructurados {#structured-diagnostics}
-
-Para cualquier cosa más rica que un mensaje y un tramo, `CompileDiag` entrega
-un constructor (*builder*). Cada método devuelve el constructor y `emit` lo
-consume:
+### Diagnósticos estructurados (`DiagnosticBuilder`) {#structured-diagnostics-diagnosticbuilder}
 
 ```verum
 CompileDiag.diagnostic()
     .error("unsupported variant")
     .code("E9001")
     .primary_span(v.span, "this variant uses a tuple shape")
-    .secondary_span(t.span, "but the derive only handles records")
+    .secondary_span(t.span, "this generator only handles records")
     .help("convert the variant to a record")
     .emit();
 ```
 
-`suggest(message, span, replacement)` añade una corrección aplicable por
-máquina, que es lo que el LSP ofrece como acción de código; `warning` sustituye
-a `error` para un diagnóstico no fatal.
+Utilice `.warning(...)` para diagnósticos no fatales y
+`.suggest(message, span, replacement)` para acciones de código aplicables
+automáticamente.
 
-## Ejemplo práctico — un DSL de SQL con una ruta de error adecuada {#worked-example-an-sql-dsl-with-a-proper-error-path}
+## Ejemplo desarrollado — extracción y validación de un literal en un flujo de tokens {#worked-example-extracting-and-validating-a-token-stream-literal}
 
 ```verum
-@proc_macro(sql)
-pub meta fn sql(tokens: TokenStream) -> TokenStream
-    using [AstAccess, CompileDiag]
+mount core.meta.token.TokenStream;
+mount core.meta.contexts.{AstAccess, CompileDiag, Hygiene};
+
+fn text_literal_of(ts: &TokenStream) -> Maybe<Text> {
+    let tree = ts.first()?;
+    let token = tree.as_token()?;
+    let literal = token.as_literal()?;
+    let text = literal.as_string()?;
+    Maybe.Some(text.clone())
+}
+
+public meta fn check_sql(tokens: TokenStream) -> TokenStream
+    using [AstAccess, CompileDiag, Hygiene]
 {
-    // No existe `TokenStream.as_text_literal()`. Los miembros del flujo
-    // son `TokenTree`; se llega a un literal de cadena único recorriendo
-    // uno — `first()` -> `as_token()` -> la variante `Literal.String`.
     let text = match text_literal_of(&tokens) {
         Maybe.Some(t) => t,
         Maybe.None => {
             CompileDiag.emit_error(
-                "@sql expects a string literal argument",
-                Span.current()
+                "expected a single string literal argument",
+                Hygiene.call_site(),
             );
             return TokenStream.empty();
         }
@@ -535,67 +375,33 @@ pub meta fn sql(tokens: TokenStream) -> TokenStream
             CompileDiag.diagnostic()
                 .error(err.message.clone())
                 .primary_span(err.span, err.hint.clone())
-                .help("check the syntax against the project's SQL dialect")
+                .help("check the query against the configured SQL dialect")
                 .emit();
             return TokenStream.empty();
         }
     };
 
-    // Validar cada parámetro de enlace e informar de TODOS los incorrectos —
-    // una macro que regresa al primer error cuesta al invocador una
-    // compilación por cada fallo.
-    //
-    // NOTA sobre el límite: la API meta no tiene consulta de ámbito. Nada en
-    // `AstAccess` ni en `Hygiene` puede responder «está este nombre enlazado en el
-    // sitio de llamada», por lo que una macro no puede comprobar que `:user_id`
-    // coincida con un enlace de Verum — ese error aparece después, cuando la expansión
-    // se comprueba en tipos. Lo que una macro SÍ puede comprobar es la forma de lo
-    // que recibió.
+    // Valida la sintaxis de parámetros vinculados (todos los errores se recogen en una pasada).
+    // La resolución de ámbitos ocurre más adelante en la comprobación de tipos de la Pasada 3.
     for param in parsed.bind_params.iter() {
         if TokenStream.from_str(param.name.clone()) is Result.Err(_) {
             CompileDiag.emit_error(
-                &f"sql bind parameter :{param.name} does not lex as Verum",
-                param.span
+                f"SQL bind parameter :{param.name} is not a valid Verum identifier",
+                param.span,
             );
         }
     }
 
     quote {
-        Database.execute(${lift(parsed.to_canonical_sql())},
-                         ${lift_params(parsed.bind_params)})
+        Database.execute(${lift(parsed.to_canonical_sql())})
     }
 }
 ```
 
-El ayudante sigue las vistas públicas desde el primer árbol hasta el contenido
-de su cadena y devuelve una copia en propiedad de ese texto.
-
-```verum
-fn text_literal_of(ts: &TokenStream) -> Maybe<Text> {
-    let tree = ts.first()?;
-    let token = tree.as_token()?;
-    let literal = token.as_literal()?;
-    let text = literal.as_string()?;
-    Maybe.Some(text.clone())
-}
-```
-
-La macro (1) valida que la entrada sea un literal de cadena, (2) analiza el SQL
-y emite un diagnóstico enriquecido en caso de error de análisis, (3) realiza la
-validación cruzada de los parámetros de enlace frente al ámbito exterior y (4)
-emite la llamada a `Database.execute` con los parámetros debidamente
-serializados. La ruta de error es tan importante como la ruta de éxito; las macros
-en producción rara vez tienen menos diagnósticos que líneas de `quote`.
-
 ## Véase también {#see-also}
 
-- **[Modelo de compilación](./compilation-model)** — cuándo se ejecutan los
-  cuerpos de las macros.
-- **[Tipos de macros](./macro-kinds)** — qué entradas recibe cada forma de
-  macro.
-- **[Quote e higiene](./quote-and-hygiene)** — el lado declarativo de la
-  construcción de código.
-- **[`stdlib → meta`](/es/docs/stdlib/meta)** — la superficie completa de la API
-  para cada método de los contextos meta.
-- **[Diagnósticos](./error-codes)** — categorías de diagnóstico y la forma de
-  cada mensaje.
+- **[Modelo de compilación](./compilation-model)** — cuándo se ejecutan las metafunciones.
+- **[Tipos de macros](./macro-kinds)** — las cuatro formas de macros.
+- **[Cita e higiene](./quote-and-hygiene)** — `quote { ... }` y `QuoteBuilder`.
+- **[`stdlib → meta`](/es/docs/stdlib/meta)** — referencia completa de la API para los catorce metacontextos.
+- **[Diagnósticos](./error-codes)** — códigos de error meta y advertencias del analizador.

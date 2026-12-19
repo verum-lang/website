@@ -4,7 +4,7 @@ title: Teclado y ratón
 description: Gestión de la entrada a todos los niveles — desde coincidencia de patrones con KeyCode hasta ratón SGR.
 locale: "es"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "da964720070725e7"
+canonicalSha256: "458f6e5f83d9212a"
 slug: "/es/docs/stdlib/term/guides/keyboard-mouse"
 ---
 

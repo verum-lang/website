@@ -1,35 +1,55 @@
 ---
 sidebar_position: 1
 title: インストール
-description: Verum をインストールします — Linux、macOS、Windows 向けの日次ビルド済み dev ビルドを取得するか、ソースからビルドします。
+description: Verum をインストール — Linux、macOS、Windows 向けの日次ビルド済み dev バイナリの取得、またはソースからのビルド方法を解説します。
 locale: "ja"
 canonicalId: "getting-started/installation"
-canonicalSha256: "1058f77556469e78"
+canonicalSha256: "25bb3711960fa006"
 slug: "/ja/docs/getting-started/installation"
 ---
 
 # インストール {#installation}
 
-Verum は**単一バイナリ** `verum` として配布されており、その中にコンパイラ、インタプリタ、LSP サーバー、Studio、フォーマッタ、テストランナーがすべて含まれています。リリースアーカイブはその実行ファイルをパッケージ化したものです。現在のビルドではシステムまたはサードパーティの共有ライブラリが引き続き必要な場合があります。下記の[依存関係の現状](#what-the-verum-binary-itself-links-against)を参照してください。
+Verum は**単一のバイナリ** `verum` として配布されており、この中にコンパイラ、バイトコードインタープリタ、LLVM AOT バックエンド、LSP サーバ、Verum Studio、フォーマッタ、およびテストランナーがすべて含まれています。
 
-入手方法は 2 つあります。
+## クイックインストール（30 秒） {#quick-install-30-seconds}
 
-- **[dev ビルド](#dev-builds-rolling-release)** — サポート対象全 6 プラットフォーム向けのビルド済みバイナリです。**毎日**自動的にリビルドされ、ローリングの `dev` リリースに公開されます。ツールチェーンの準備もコンパイルも不要なため、Verum を試す最速の方法です。
-- **[ソースからのビルド](#build-from-source)** — ツールチェーンを自分でコンパイルします。ビルド済みマトリクスに含まれないプラットフォーム向けの場合や、コンパイラ自体を開発したい場合に必要です。
+ローリングリリース [`dev`](https://github.com/verum-lang/verum/releases/tag/dev) から日次ビルド済みバイナリをダウンロードし、`verum --version` で動作確認を行います。
 
-:::info{title="プレリリースですが、毎日ビルド済みバイナリが提供されます"}
+**macOS (Apple Silicon):**
 
-Verum はまだバージョン付きの `0.1.0` リリースをタグ付けしていません。言語自体が現在も活発な開発途上にあります。その代わり、継続的インテグレーションのジョブが**ローリング `dev` リリース**を公開しています。日次スケジュールで全プラットフォームマトリクスがリビルドされ、単一の [`dev`](https://github.com/verum-lang/verum/releases/tag/dev) タグが新しくビルドされたコミットへ強制移動されるため、アセットは常に直近の `main` コミットの 1 つを反映しています。これらは最先端の開発版ビルドであり、日々急速に変化する点にご注意ください。下記の **[dev ビルド](#dev-builds-rolling-release)** を参照してください。
+```bash
+curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-aarch64-apple-darwin.tar.gz
+tar xzf verum-dev-aarch64-apple-darwin.tar.gz
+xattr -d com.apple.quarantine verum 2>/dev/null || true
+sudo install -m755 verum /usr/local/bin/verum
+verum --version
+```
 
-最初の `v*` タグが打たれた際には、[リリースワークフロー](https://github.com/verum-lang/verum/blob/main/.github/workflows/release.yml)からバージョン付きアーカイブ（`verum-v0.1.0-<triple>.tar.gz`）が配布されます。[バージョン付きリリース](#versioned-releases-once-tagged)セクションは、そのフローに向けた将来のリファレンスとして残しています。
+**Linux (x86_64):**
+
+```bash
+curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-x86_64-unknown-linux-gnu.tar.gz
+tar xzf verum-dev-x86_64-unknown-linux-gnu.tar.gz
+sudo install -Dm755 verum /usr/local/bin/verum
+verum --version
+```
+
+**Windows PowerShell**、**Linux ARM64**、**Intel macOS**、または SHA-256 検証コマンドが必要な場合は、**[dev ビルド（ローリングリリース）](#dev-builds-rolling-release)** へ進んでください。ツールチェーンを自分でコンパイルしたい場合は、**[ソースからのビルド](#build-from-source)** へ進んでください。クリーンな OS インストール環境での共有ライブラリ要件については、**[依存関係のステータス](#what-the-verum-binary-itself-links-against)** を参照してください。
+
+:::info{title="プレリリースですが、毎日ビルド済みバイナリを公開しています"}
+
+Verum はまだバージョン付きの `0.1.0` リリースをタグ付けしておらず、現在も活発な開発段階にあります。その代わり、継続的インテグレーション（CI）ジョブが**ローリング `dev` リリース**を公開しています。プラットフォームマトリクス全体が毎日定時で再ビルドされ、単一の [`dev`](https://github.com/verum-lang/verum/releases/tag/dev) タグが新しくビルドされたコミットへ強制移動（force-move）されるため、そのアセットは常に最新の `main` コミットを反映しています。これらは最先端の開発ビルドであり、日ごとに急速な変更が入る可能性があります。詳細は下の **[dev ビルド](#dev-builds-rolling-release)** を参照してください。
+
+バージョン付きアーカイブ（`verum-v0.1.0-<triple>.tar.gz`）は、最初の `v*` タグが付けられた際に[リリースワークフロー](https://github.com/verum-lang/verum/blob/main/.github/workflows/release.yml)から配布されます。[バージョン付きリリース](#versioned-releases-once-tagged)セクションは、そのフローの将来のリファレンスとして残されています。
 :::
 
-## サポート対象プラットフォーム {#supported-platforms}
+## サポートされているプラットフォーム {#supported-platforms}
 
-ローリング `dev` リリースでは、毎日 **6 つ**のターゲットトリプルをビルドしています。そのうち 5 つは非実験的（通常サポート）であり、Windows-on-ARM はベストエフォートでビルドされるため、日によってはアセットに含まれない場合があります。
+ローリング `dev` リリースでは、毎日 **6 つ**のターゲットトリプルをビルドしています。そのうち 5 つは非実験的（non-experimental）サポートであり、Windows-on-ARM はベストエフォートでビルドされるため、日によってはアセットが存在しない場合があります。
 
 | プラットフォーム | ターゲットトリプル | dev ビルド |
-|----------|---------------|-----------|
+|---|---|---|
 | Linux x86_64 | `x86_64-unknown-linux-gnu` | ✅ 毎日 |
 | Linux aarch64 | `aarch64-unknown-linux-gnu` | ✅ 毎日 |
 | macOS Apple Silicon | `aarch64-apple-darwin` | ✅ 毎日 |
@@ -38,54 +58,54 @@ Verum はまだバージョン付きの `0.1.0` リリースをタグ付けし�
 | Windows ARM64 | `aarch64-pc-windows-msvc` | ⚠️ 実験的 |
 | Linux musl / その他 | — | ソースからビルド |
 
-このマトリクス以外の環境では、[ソースからのビルド](#build-from-source)が必要です。
+このマトリクス以外の環境では[ソースからのビルド](#build-from-source)が必要です。
 
 ### `verum` バイナリ自体がリンクする対象 {#what-the-verum-binary-itself-links-against}
 
-**ホスト側の `verum` CLI およびそのインタプリタは、libc およびベースラインのシステムライブラリを使用する場合があります**。デプロイ上の要件は、ダウンロードしたツールがドキュメント化されたサポート対象 OS のクリーンなインストール環境上で、別途サードパーティライブラリをインストールすることなく動作することです。厳格な libc 非依存（no-libc）コントラクトが適用されるのは、[生成された AOT プログラム](#what-programs-compiled-by-verum-build-link-against)に対してです。
+**ホスト上の `verum` CLI およびそのインタープリタは、libc と基本システムライブラリを使用することが許可されています。** デプロイメント上の要件は、ダウンロードしたツールが、記載されたサポート対象 OS のクリーンなインストール環境上で、別途サードパーティライブラリをインストールすることなく動作することです。厳格な libc 非依存（no-libc）契約は、[生成された AOT プログラム](#what-programs-compiled-by-verum-build-link-against)に適用されます。
 
-再利用可能な [バイナリビルドワークフロー](https://github.com/verum-lang/verum/blob/main/.github/workflows/build-verum.yml) は、通常の Rust GNU/Linux および MSVC/Windows ホストターゲットを使用しています。これにより汎用的な最小 glibc バージョンが保証されたり、クリーン環境でのポータビリティが証明されたりするわけではありません。依存関係は実際のアセットごとに確認する必要があります。
+再利用可能な[バイナリビルドワークフロー](https://github.com/verum-lang/verum/blob/main/.github/workflows/build-verum.yml)は、通常の Rust GNU/Linux および MSVC/Windows ホストターゲットを使用しています。これにより普遍的な最小 glibc バージョンが保証されたり、クリーン環境での可搬性が証明されたりするわけではありません。依存関係は実際のアセットごとに確認する必要があります。
 
 | プラットフォーム | CLI 互換性チェック |
-|----------|-------------------------|
-| Linux | ELF インタプリタ、`NEEDED` ライブラリ、シンボルバージョン（`readelf -l`、`readelf -d`、`readelf --version-info`）をサポート対象のディストリビューションベースラインと比較します。 |
-| macOS | `otool -L` のインポートとデプロイメントターゲットを確認します。システムライブラリは使用可能ですが、クリーンなインストール環境で外部の Homebrew パスが必須になってはいけません。 |
-| Windows | PE インポート（`dumpbin /imports`）をサポート対象の Windows ベースラインと照合して確認します。CLI での CRT 使用は許可されていますが、インポートされる各ランタイムコンポーネントの可用性を検証する必要があります。 |
+|---|---|
+| Linux | ELF インタープリタ、`NEEDED` ライブラリ、シンボルバージョン（`readelf -l`、`readelf -d`、`readelf --version-info`）をサポート対象のディストリビューションベースラインと比較します。 |
+| macOS | `otool -L` のインポートとデプロイメントターゲットを確認します。システムライブラリは使用可能ですが、クリーンインストール環境で外部 Homebrew パスを必要としてはなりません。 |
+| Windows | サポート対象の Windows ベースラインに対して PE インポート（`dumpbin /imports`）を確認します。CLI での CRT 使用は許可されていますが、インポートされた各ランタイムコンポーネントが利用可能であることを検証する必要があります。 |
 
-リリース固有の依存関係調査結果は[アーティファクト検査レポート](https://github.com/verum-lang/verum/blob/main/docs/architecture/no-libc-dev-artifacts-2026-10-04.json)に記録されており、検査対象のダウンロード物が特定されています。ローリングアセットは変化する可能性があるため、配布予定の正確なバイナリを確認してください。パッケージ化された実行ファイルが存在すること自体は、クリーン OS との互換性を証明しません。
+リリース固有の依存関係調査結果は[アーティファクト検査レポート](https://github.com/verum-lang/verum/blob/main/docs/architecture/no-libc-dev-artifacts-2026-10-04.json)に記載されており、検査対象のダウンロードが特定されています。ローリングアセットは変化する可能性があるため、配布予定の正確なバイナリを確認してください。パッケージ化された実行ファイルがあるだけでは、クリーンな OS との互換性は証明されません。
 
-絶対パスの Homebrew インポートがあると、クリーン macOS 要件を満たせません。Linux では、要求される glibc シンボルバージョンおよび他の共有ライブラリを対象ディストリビューションと比較してください。Windows では、サポート対象のベースライン環境における CRT の可用性を確認してください。別途再頒布可能パッケージのインストールを要求する場合は、デプロイ要件に違反します。
+Homebrew の絶対パスへのインポートがあると、クリーンな macOS 要件を満たせません。Linux では、要求される glibc シンボルバージョンおよびその他の共有ライブラリを対象ディストリビューションと比較してください。Windows では、サポート対象ベースライン上での CRT の利用可能性を確認してください。別途再頒布可能パッケージのインストールを要する場合、デプロイメント要件を満たしません。
 
-ソースビルドには[後述](#build-from-source)のホストツールが必要ですが、それらのビルドツールはエンドユーザーの実行時要件ではありません。[アーキテクチャページ](/ja/docs/architecture/no-libc-architecture)では、CLI の互換性チェックと生成された AOT プログラムの厳格なチェックを区別して解説しています。
+ソースからのビルドには[以下](#build-from-source)に挙げるホストツールが必要ですが、それらのビルドツールはエンドユーザーの実行時要件ではありません。[アーキテクチャページ](/ja/docs/architecture/no-libc-architecture)では、CLI の互換性チェックと生成された AOT プログラムの厳格なチェックを明確に区別しています。
 
-SMT バックエンドはバイナリ内に同梱されており、機能プロファイル（[SMT ルーティング](/ja/docs/verification/smt-routing)）経由でルーティングされます。デフォルトのワークフローでは別途ソルバーをインストールする必要はありません。`verum audit --external-prover-replay` を実行する場合は、選択した外部証明器をインストールしてください。デフォルトの選択は Lean 4、Coq / Rocq、および Isabelle/HOL です。[外部証明器による検証](/ja/docs/architecture/external-prover-verification)
+SMT バックエンドはバイナリ内にバンドルされており、ケイパビリティプロファイル経由でルーティングされます（[SMT ルーティング](/ja/docs/verification/smt-routing)）。デフォルトのワークフローでは別途ソルバをインストールする必要はありません。`verum audit --external-prover-replay` を実行する場合は、選択した外部証明器をインストールしてください。デフォルトの選択は Lean 4、Coq / Rocq、および Isabelle/HOL です。[外部証明器による検証](/ja/docs/architecture/external-prover-verification)も参照してください。
 
-### `verum build` でコンパイルされたプログラムがリンクする対象 {#what-programs-compiled-by-verum-build-link-against}
+### `verum build` によってコンパイルされたプログラムがリンクする対象 {#what-programs-compiled-by-verum-build-link-against}
 
 生成された AOT プログラムは、以下の厳格なランタイム境界に従う必要があります。
 
-| ターゲット | 必須ランタイム境界 | エントリーポイント |
-|--------|---------------------------|-------------|
+| ターゲット | 必須ランタイム境界 | エントリポイント |
+|---|---|---|
 | Linux | 直接カーネルシステムコール、libc 非依存 | `_start` |
-| macOS | `libSystem.B.dylib`。明示的に使用する GPU フレームワークは依存関係を追加 | `main` |
+| macOS | `libSystem.B.dylib`（明示的に使用される GPU フレームワークは依存関係を追加） | `main` |
 | Windows | `ntdll.dll` + `kernel32.dll`、MSVC CRT / UCRT 非依存 | `mainCRTStartup` |
 | FreeBSD | 直接カーネルシステムコール、libc 非依存 | `_start` |
 | 組み込み / ベアメタル | OS ランタイムなし | `Reset_Handler` |
 | WASM-WASI | WASI ホストインポート | `_start` |
 
-`NoLibcConfig` はネイティブリンカ構成を記述していますが、一部のコンパイラドライバリンクでは引き続きデフォルトライブラリが使用される場合があり、ターミナル出力パスにもターゲット固有の移行作業が残っています。通常の数値出力では現在、独自実装のフォーマッタと共通のターゲット対応ライターが使用されていますが、限定的な生成コードチェックによってすべてのランタイムパスや公開バイナリが保証されるわけではありません。したがって、AOT や `--static-link` を選択しただけでは libc 非依存の適合性は証明されません。[検証手順](/ja/docs/architecture/no-libc-architecture#5-verification-procedure)に従って実際の出力を監査してください。静的 ELF であることを主張するには、ターゲットトリプルやコンパイル成功から推測するのではなく、生成された ELF 自体を検査する必要があります。
+`NoLibcConfig` はネイティブリンカの構成を記述しますが、一部のコンパイラドライバリンクでは依然としてデフォルトライブラリが使用される場合があり、終端パスにはターゲット固有の移行作業が残っています。通常の数値出力では現在、独自実装のフォーマッタと共通のターゲット認識ライタが使用されていますが、特定の生成コードのチェックによってすべてのランタイムパスや公開バイナリが保証されるわけではありません。したがって、AOT や `--static-link` を選択しただけでは libc 非依存（no-libc）への適合性は証明されません。[検証手順](/ja/docs/architecture/no-libc-architecture#5-verification-procedure)を用いて実際の出力を監査してください。静的 ELF であるという主張には、ターゲットトリプルやコンパイル成功からの推測ではなく、生成された ELF の検査が必要です。
 
 ## dev ビルド（ローリングリリース） {#dev-builds-rolling-release}
 
-現時点で Verum を実行する最も手軽な方法は、ローリング [`dev`](https://github.com/verum-lang/verum/releases/tag/dev) リリースからビルド済みバイナリをダウンロードすることです。ダウンロードしたアセットを使用するために LLVM や Verum をコンパイルする必要はありませんが、[共有ライブラリの要件](#what-the-verum-binary-itself-links-against)は引き続き適用されます。
+現在 Verum を実行する最速の方法は、ローリングリリース [`dev`](https://github.com/verum-lang/verum/releases/tag/dev) からビルド済みバイナリをダウンロードすることです。ダウンロードしたアセットを利用するために LLVM や Verum をコンパイルする必要はありませんが、[共有ライブラリ要件](#what-the-verum-binary-itself-links-against)は引き続き適用されます。
 
-**`dev` リリースの仕組み:** GitHub Actions のジョブが全 6 トリプルのプラットフォームマトリクスを**毎日 1 回（06:00 UTC）** — および重要な修正後にオンデマンドで — リビルドし、単一の `dev` タグをそのビルド済みコミットへ強制移動してすべてのアセットを置き換えます。そのため、このリリースには常に直近の `main` コミット 1 つ分のバイナリが格納され、毎日更新されます。`0.1.0` リリース前の段階では、新しいリリースオブジェクトが際限なく蓄積することはありません。
+**`dev` リリースの仕組み:** GitHub Actions ジョブが **1 日 1 回（06:00 UTC）**、および重要な修正後のオンデマンド実行で 6 トリプルのプラットフォームマトリクス全体を再ビルドし、単一の `dev` タグをビルド済みコミットへ強制移動してすべてのアセットを置き換えます。したがって、リリースには常に日次更新された最新の `main` コミット 1 つ分のバイナリのみが保持されます。言語が `0.1.0` 未満である間は、新しいリリースオブジェクトが積み上がることはありません。
 
 :::caution{title="これらは開発スナップショットです"}
-`dev` バイナリは `main` の先端を追跡しているため、日によって動作が変わることがあります。言語を試したり進捗を追いかけたりするには最適ですが、プロジェクトで安定した基準点が必要な場合はソースビルドでコミットを固定してください。dev ビルド間での後方互換性はまだ保証されていません。
+`dev` バイナリは `main` の先端を追跡しているため、日ごとに挙動が変わる可能性があります。言語を試したり進捗を追ったりするには最適ですが、プロジェクトのために安定した基準点が必要な場合はソースビルドをピン留めしてください。dev ビルド間の後方互換性はまだ保証されていません。
 :::
 
-各実行ではトリプルごとに `verum-dev-<triple>.tar.gz`（Linux / macOS）または `verum-dev-<triple>.zip`（Windows）アーカイブと、対応する `.sha256` が公開されます。内部に含まれるバイナリが、[上述](#what-the-verum-binary-itself-links-against)の `verum` ツールチェーンです。
+各実行では、トリプルごとに `verum-dev-<triple>.tar.gz`（Linux / macOS）または `verum-dev-<triple>.zip`（Windows）アーカイブと、対応する `.sha256` が公開されます。内部のバイナリは[上記](#what-the-verum-binary-itself-links-against)で説明した `verum` ツールチェーンです。
 
 ### Linux (x86_64) {#linux-x8664}
 
@@ -98,7 +118,7 @@ sudo install -Dm755 verum /usr/local/bin/verum
 verum --version
 ```
 
-Linux ARM64 の場合は、すべての URL 内の `x86_64-unknown-linux-gnu` を `aarch64-unknown-linux-gnu` に置き換えてください。
+Linux ARM64 の場合は、すべての URL で `x86_64-unknown-linux-gnu` → `aarch64-unknown-linux-gnu` に置き換えてください。
 
 ### macOS (Apple Silicon) {#macos-apple-silicon}
 
@@ -107,56 +127,56 @@ curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-aar
 curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-aarch64-apple-darwin.tar.gz.sha256
 shasum -a 256 -c verum-dev-aarch64-apple-darwin.tar.gz.sha256
 tar xzf verum-dev-aarch64-apple-darwin.tar.gz
-# Gatekeeper がダウンロード済みバイナリを検疫するため、拡張属性を解除:
+# Gatekeeper がダウンロード済みバイナリを隔離するため、xattr を削除します:
 xattr -d com.apple.quarantine verum 2>/dev/null || true
 sudo install -m755 verum /usr/local/bin/verum
 verum --version
 ```
 
-Intel macOS の場合は、`aarch64-apple-darwin` を `x86_64-apple-darwin` に置き換えてください。
+Intel macOS の場合は、`aarch64-apple-darwin` → `x86_64-apple-darwin` に置き換えてください。
 
 ### Windows (x64) {#windows-x64}
 
-[`dev` リリース](https://github.com/verum-lang/verum/releases/tag/dev)から `verum-dev-x86_64-pc-windows-msvc.zip` とその `.sha256` をダウンロードして検証し、`verum.exe` を `PATH` に通します。
+[`dev` リリース](https://github.com/verum-lang/verum/releases/tag/dev)から `verum-dev-x86_64-pc-windows-msvc.zip` とその `.sha256` をダウンロードして検証し、`verum.exe` を `PATH` に配置します。
 
 ```powershell
 $base = "https://github.com/verum-lang/verum/releases/download/dev"
 $asset = "verum-dev-x86_64-pc-windows-msvc.zip"
 Invoke-WebRequest "$base/$asset" -OutFile $asset
 Invoke-WebRequest "$base/$asset.sha256" -OutFile "$asset.sha256"
-# 検証（2つのハッシュを比較）:
+# 検証（2 つのハッシュを比較します）:
 (Get-FileHash $asset -Algorithm SHA256).Hash.ToLower()
 Get-Content "$asset.sha256"
 Expand-Archive $asset -DestinationPath $env:USERPROFILE\verum
-# $env:USERPROFILE\verum を PATH に追加してから実行:
+# $env:USERPROFILE\verum を PATH に追加してから以下を実行します:
 verum --version
 ```
 
-Windows-on-ARM（`aarch64-pc-windows-msvc`）はベストエフォートでビルドされるため、日によっては存在しないことがあります。アセットがない場合は（WSL2 経由の）ソースビルドにフォールバックしてください。
+Windows-on-ARM（`aarch64-pc-windows-msvc`）はベストエフォートでビルドされるため、日によっては欠落している場合があります。アセットが見当たらない場合は（WSL2 経由で）ソースビルドにフォールバックしてください。
 
 ### 最新版の維持 {#staying-current}
 
-`verum upgrade` コマンドはありません。最新の dev ビルドへ更新するには、お使いのプラットフォーム向けのアーカイブを再度ダウンロードし、既存のバイナリを置き換えてください。上記の `dev` URL は常に最新の日次ビルドを指しています。すでに実行中のプロセスは、再起動するまで古い inode を開いたまま保持します。
+`verum upgrade` コマンドはありません。最新の dev ビルドへ移行するには、お使いのプラットフォーム向けのアーカイブを再ダウンロードしてバイナリを上書きしてください。上記の `dev` URL は常に最新の日次ビルドを指します。すでに実行中のプロセスは、再起動するまで古い inode を開き続けます。
 
 ## ソースからのビルド {#build-from-source}
 
-この手順ではツールチェーンを自分でコンパイルします。[ビルド済みマトリクス](#supported-platforms)に含まれないプラットフォーム向けの場合、安定した固定バージョンの参照が必要な場合、あるいはコンパイラ自体をハックする場合に使用します。Verum コンパイラはホスト言語で記述されており、**nightly** ツールチェーンを必要とする不安定（unstable）機能を使用しています。下記のホスト前提ツールをインストールした後は、`cargo build` がコンパイラのビルドと LLVM の準備を自動的に管理します。このビルド自動化は、生成された実行ファイルに共有ライブラリ依存関係がないことを意味するものではありません。
+この手順ではツールチェーンを自分でコンパイルします。[ビルド済みマトリクス](#supported-platforms)外のプラットフォームを使用する場合、安定した固定リファレンスが必要な場合、またはコンパイラ自体を開発する場合に利用してください。Verum コンパイラはホスト言語で記述されており、**nightly** ツールチェーンを必要とする不安定な機能を使用しています。以下のホスト前提条件をインストールした後、`cargo build` がコンパイラのビルドと LLVM の準備を管理します。このビルド自動化は、生成される実行ファイルに共有ライブラリ依存関係がないことを意味するものではありません。
 
-### 1. 前提ツールのインストール {#1-install-prerequisites}
+### 1. 前提条件のインストール {#1-install-prerequisites}
 
-Verum のビルドに必要なのは Rust ツールチェーンと標準的な C/C++ ビルド環境だけです。初回ビルド時に、それ以外のすべて（LLVM のソースビルドを含む）を `cargo build` が自動的に取得します。
+Verum のビルドに必要なのは Rust ツールチェーンと標準の C/C++ ビルド必須ツールのみです。初回ビルド時に `cargo build` がその他すべて（LLVM のソースビルドを含む）を自動的に取得します。
 
 | ツール | バージョン | 備考 |
-|------|---------|-------|
-| **Rust nightly** | [`rust-toolchain.toml`](https://github.com/verum-lang/verum/blob/main/rust-toolchain.toml) で固定されている正確なチャンネル | 初回ビルド時に `cargo` がツールチェーンファイルを読み込み、適切な nightly を自動的にダウンロードします。 |
+|---|---|---|
+| **Rust nightly** | [`rust-toolchain.toml`](https://github.com/verum-lang/verum/blob/main/rust-toolchain.toml) で固定された厳密なチャネル | 初回ビルド時に `cargo` がツールチェーンファイルを読み取り、正しい nightly を自動的にダウンロードします。 |
 | **C++ コンパイラ** | clang 12+、gcc 9+、または MSVC 2019+ | |
 | **CMake** | 3.20+ | |
-| **Ninja** | 推奨（Make でも動作） | ビルドが大幅に高速化されます。 |
+| **Ninja** | 推奨（Make でも動作します） | ビルドが大幅に高速化されます。 |
 | **Git** | 2.30+ | サブモジュールの取得および自動クローンされるネイティブ依存関係に使用します。 |
-| **ディスク空き容量** | 約 50 GB | 大半は一時的なビルド状態であり、最終的なツリーは約 3 GB に落ち着きます。 |
-| **RAM** | 16 GB 推奨 | リンク工程のピーク時には約 12–14 GB を使用します。 |
+| **ディスク** | 空き約 50 GB | 大半は一時的なビルド状態であり、最終的なツリーは約 3 GB 程度に収まります。 |
+| **RAM** | 16 GB 推奨 | ピーク時のリンクステップで約 12〜14 GB を使用します。 |
 
-#### プラットフォーム別のインストール {#per-platform-install}
+#### プラットフォームごとのインストール {#per-platform-install}
 
 **Ubuntu / Debian (22.04+):**
 
@@ -188,40 +208,40 @@ xcode-select --install        # Apple の C/C++ ツールチェーン
 brew install cmake ninja git zstd
 ```
 
-Apple Command Line Tools が `clang`、`make`、`ar` などを提供し、残りを Homebrew で補います。macOS には `git` と `curl` が標準で含まれています。
+Apple Command Line Tools が `clang`、`make`、`ar` などを提供し、残りを Homebrew で補います。macOS には `git` と `curl` が最初から含まれています。
 
 **Windows:**
 
-ネイティブの MSVC ビルドはリポジトリ内のネイティブビルドスクリプトではサポートされていません。上記の Linux 手順のいずれかを用いた **WSL2**（推奨）か、以下のパッケージを入れた **MSYS2 / Git-Bash** を使用してください。
+ネイティブ MSVC ビルドは、リポジトリ内のネイティブビルドスクリプトでサポートされていません。上記のいずれかの Linux レシピとともに **WSL2** を使用するか（推奨）、以下のパッケージを入れた **MSYS2 / Git-Bash** を使用してください。
 
 ```bash
 pacman -S --needed mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake \
     mingw-w64-x86_64-ninja git pkgconf zstd
 ```
 
-Windows 上でリポジトリ内 LLVM ビルドを完全に回避したい場合は、`VERUM_LLVM_DIR` 環境変数でビルド済みの LLVM ツリーを指定してください（[トラブルシューティング](#troubleshooting)を参照）。
+Windows でツリー内 LLVM ビルドを完全に回避したい場合は、`VERUM_LLVM_DIR` 環境変数でビルド済み LLVM ツリーを指定してください（[トラブルシューティング](#troubleshooting)を参照）。
 
 #### rustup + nightly のインストール {#install-rustup-nightly}
 
-まだ `rustup` をインストールしていない場合は次を実行します。
+まだ `rustup` をインストールしていない場合:
 
 ```bash
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 source $HOME/.cargo/env
 ```
 
-`rustup` をインストールすると、初回ビルド時に `cargo` がリポジトリルートの `rust-toolchain.toml` を読み込み、適切な nightly チャンネルを自動的にダウンロードします。手動で `rustup default nightly` を実行する必要はありません。ツールチェーンファイルでは適切なコンポーネント（`rustfmt`、`clippy`、`rust-src`、`rust-analyzer`）も固定されているため、追加設定なしでエディタ統合が動作します。
+`rustup` をインストールすると、初回ビルド時に `cargo` がリポジトリルートの `rust-toolchain.toml` を読み取り、正しい nightly チャネルを自動的にダウンロードするため、手動で `rustup default nightly` を実行する必要はありません。ツールチェーンファイルでは適切なコンポーネント（`rustfmt`、`clippy`、`rust-src`、`rust-analyzer`）も固定されているため、エディタ連携も追加設定なしで動作します。
 
-### 2. サブモジュール付きでクローン {#2-clone-with-submodules}
+### 2. サブモジュールを含めてクローンする {#2-clone-with-submodules}
 
-リポジトリには同梱の SMT ソルバーソースやいくつかのネイティブ依存関係が Git サブモジュールとして含まれています。それらも同時に取得するため、`--recursive` 付きでクローンしてください。
+リポジトリにはバンドルされた SMT ソルバのソースやいくつかのネイティブ依存関係が Git サブモジュールとして含まれています。これらも同時に取得されるよう `--recursive` を付けてクローンしてください。
 
 ```bash
 git clone --recursive https://github.com/verum-lang/verum
 cd verum
 ```
 
-すでに `--recursive` なしでクローン済みの場合は次を実行します。
+すでに `--recursive` なしでクローンしてしまった場合:
 
 ```bash
 git submodule update --init --recursive
@@ -229,37 +249,37 @@ git submodule update --init --recursive
 
 ### 3. Verum コンパイラのビルドとインストール {#3-build-install-the-verum-compiler}
 
-どちらの方法でも同じバイナリが生成されます。違いは、`cargo` が自動的に `$PATH` の通った場所へ配置するかどうかだけです。
+以下のどちらの方法を選んでも同じバイナリが生成されます。違いは `cargo` が `$PATH` 上に配置してくれるかどうかだけです。
 
-**方法 A — `cargo install`（推奨）:** `~/.cargo/bin`（`rustup` によってすでに `$PATH` に追加されています）にバイナリを配置します。
+**方法 A — `cargo install`（推奨）:** `~/.cargo/bin`（`rustup` によってすでに `$PATH` に追加されています）へバイナリを配置します。
 
 ```bash
 cargo install --path crates/verum_cli --force
 ```
 
-`--force` は以前インストールされたバイナリを新しくビルドしたバイナリで上書きします。初回実行時はフラグを省略しても構いません。
+`--force` は既存のインストールを新しくビルドしたバイナリで上書きします。初回実行時はこのフラグを省略してください。
 
-**方法 B — `cargo build` + 手動インストール:** バイナリを `target/release/` 配下に生成し、任意の場所へ手動でコピーします。
+**方法 B — `cargo build` + 手動インストール:** バイナリを `target/release/` 以下に保持し、任意の場所へコピーします。
 
 ```bash
 cargo build --release -p verum_cli
 sudo install -m755 ./target/release/verum /usr/local/bin/verum
 
-# sudo を使わない場合:
+# または sudo を使わない場合:
 mkdir -p ~/.local/bin
 install -m755 ./target/release/verum ~/.local/bin/verum
 echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc   # または ~/.zshrc
 ```
 
-どちらの方法でも、初回はエンドツーエンドで同じ作業が行われます。
+どちらの方法でも、初回は以下のエンドツーエンドの処理が同じように実行されます。
 
-- 同梱の SMT ソルバーがコンパイルされ、静的リンクされます。
-- ネイティブの LLVM 依存関係がリポジトリ内で自動的にビルド・インストールされます（4 コア環境で約 30–60 分かかり、cargo の `warning:` 行以外は出力されません）。
-- すべてのワークスペースクレートが完全なデフォルト機能セット（`verification`、`parallel-compilation`、`incremental`、`profiling`、`distributed-cache`、`redis-cache`、`ipfs`）付きでコンパイルされます。
+- バンドルされた SMT ソルバのコンパイルと静的リンク
+- ネイティブ LLVM 依存関係のツリー内での自動ビルドおよびインストール（4 コア環境で約 30〜60 分、cargo の `warning:` 行以外は出力なし）
+- 完全なデフォルト機能セット（`verification`、`parallel-compilation`、`incremental`、`profiling`、`distributed-cache`、`redis-cache`、`ipfs`）を有効にした全ワークスペースクレートのコンパイル
 
-ユーザーから利用可能なすべての機能はデフォルトで有効になっているため、`--features verification` のような指定を覚えておく必要はありません。機能を限定したバイナリを配布する特別な理由がある場合にのみ、個別の機能を無効化してください（例: 検証機能なしのビルドには `--no-default-features --features parallel-compilation`）。
+ユーザー向けのすべての機能はデフォルトで ON になっています — `--features verification` のようなオプトインを覚えておく必要はありません。制限されたバイナリを配布する特別な理由がある場合にのみ、個別の機能を無効化してください（例: 検証機能なしのビルドには `--no-default-features --features parallel-compilation`）。
 
-1 回限りの LLVM ビルドに加えて、Rust ワークスペース自体のビルドに **10–25 分**かかります。2 回目以降のビルドでは変更されていない依存関係が再利用されます。コンパイラまたは標準ライブラリに変更があると組み込みの標準ライブラリアーカイブがリビルドされる可能性があるため、インクリメンタルビルドでも相応の時間がかかる場合があります。
+1 回限りの LLVM ビルドに加えて、Rust ワークスペース自体のビルドに **10〜25 分**かかります。2 回目以降のビルドでは変更されていない依存関係が再利用されます。コンパイラまたは標準ライブラリを変更すると組み込み標準ライブラリアーカイブが再ビルドされる場合があるため、インクリメンタルビルドでも相応の時間がかかることがあります。
 
 ### 4. 動作確認 {#4-verify}
 
@@ -268,32 +288,32 @@ verum --version
 verum info --all
 ```
 
-`verum info --all` の出力にバージョン `0.1.0` と LLVM-linked-21.x の行が表示されるはずです。
+`verum info --all` の出力にバージョン `0.1.0` と `LLVM-linked-21.x` の行が表示されるはずです。
 
-### 機能限定ビルド（選択した機能を除外する） {#stripped-builds-omit-selected-features}
+### 機能を削ったビルド（選択した機能の省略） {#stripped-builds-omit-selected-features}
 
-デフォルトビルドにはユーザーから利用可能なすべての機能が含まれています。特定の理由（SMT ソルバーなしの CI コンテナ、組み込みツールチェーンなど）で一部を除外したい場合は、`--no-default-features` を渡し、実際に必要なサブセットだけを再度有効にしてください。
+デフォルトのビルドにはユーザー向けのすべての機能が含まれています。特定の機能を外す明確な理由がある場合（SMT ソルバなしの CI コンテナ、組み込みツールチェーンなど）は、`--no-default-features` を渡し、実際に必要なサブセットだけを再有効化してください。
 
 ```bash
-# 検証機能なしのビルド — `verum verify` と篩型チェックを除外します。
+# 検証機能なしのビルド — `verum verify` と篩検査を除外します。
 # `verum run` / `check` / `test` / REPL は引き続き動作します。
 cargo build --release -p verum_cli \
     --no-default-features \
     --features parallel-compilation,incremental,profiling
 ```
 
-LLVM は常にリンクされます（コード生成バックエンドは機能フラグの背後にはありません）。LLVM ビルド自体を完全にスキップするには、現在 `VERUM_LLVM_DIR` でビルド済み LLVM を指定するか、ビルド済みバイナリのタグ公開を待つ必要があります。
+LLVM は常にリンクされます（コード生成バックエンドは機能フラグの後ろにはありません）。現在、LLVM ビルドを完全にスキップするには、`VERUM_LLVM_DIR` でビルド済み LLVM を指定するか、ビルド済みバイナリのタグを待つ必要があります。
 
 ## バージョン付きリリース（タグ付け後） {#versioned-releases-once-tagged}
 
-最初の `v*` タグがプッシュされると、[リリースワークフロー](https://github.com/verum-lang/verum/blob/main/.github/workflows/release.yml)によって自動生成のリリースノートを含む通常（非プレリリース）の GitHub リリースが公開され、dev ビルドと同じ 6 プラットフォームマトリクスとパッケージ形式でトリプルごとに 1 つのアーカイブが提供されます。変更されるのはファイル名内のバージョン文字列だけです。
+最初の `v*` タグがプッシュされると、[リリースワークフロー](https://github.com/verum-lang/verum/blob/main/.github/workflows/release.yml)によって通常の（プレリリースではない）GitHub リリースが生成されたリリースノートとともに公開され、dev ビルドと同じ 6 プラットフォームマトリクスおよびパッケージングを用いてトリプルごとに 1 つのアーカイブが配布されます（ファイル名中のバージョン文字列のみが変わります）。
 
 ```
 verum-<tag>-<triple>.tar.gz      # Linux / macOS（例: verum-v0.1.0-x86_64-unknown-linux-gnu.tar.gz）
 verum-<tag>-<triple>.zip         # Windows
 ```
 
-各アーカイブには対応する `.sha256` が付属し、リリース全体には統合された `SHA256SUMS` ファイルも含まれます。インストール手順は上記の [dev ビルド手順](#dev-builds-rolling-release) と同じです。`dev` URL の代わりにバージョン付き URL（`.../releases/download/<tag>/verum-<tag>-<triple>...`）を使用してください。最初のタグが打たれるまでは dev ビルドまたはソースビルドを使用してください。バージョン付き URL は 404 になります。
+各アーカイブには対応する `.sha256` が付属し、さらにリリースには統合された `SHA256SUMS` ファイルも含まれます。インストール手順は上記の [dev ビルドの手順](#dev-builds-rolling-release)と同一で、`dev` の URL をバージョン付き URL（`.../releases/download/<tag>/verum-<tag>-<triple>...`）に置き換えるだけです。最初のタグが作成されるまでは dev ビルドまたはソースビルドを使用してください。バージョン付き URL は 404 を返します。
 
 ## インストールの確認 {#verify-the-install}
 
@@ -302,7 +322,7 @@ $ verum --version
 verum 0.1.0
 ```
 
-ビルド、バックエンド、機能の詳細全体を確認するには `verum info --all` を使用します。
+ビルド、バックエンド、および機能の詳細全体を確認するには `verum info --all` を使用します。
 
 ```bash
 $ verum info --all
@@ -336,7 +356,7 @@ Usage:
   For help: verum --help
 ```
 
-必要に応じて、`verum info --features` や `verum info --llvm` で出力を特定の項目だけに絞り込めます。
+必要に応じて、`verum info --features` および `verum info --llvm` で出力を特定の項目だけに絞り込めます。
 
 ### インストールの健全性チェック {#check-installation-health}
 
@@ -344,17 +364,17 @@ Usage:
 verum doctor
 ```
 
-このコマンドはコンパイラのバージョン、ユーザーディレクトリ、キャッシュ、コンテンツストア、パーミッション文法、および（存在する場合は）プロジェクトのロックファイルを検査します。機械可読なレポートを得るには `verum doctor --json` を使用してください。[CLI の健全性と診断](/ja/docs/tooling/cli#health-diagnostics-verum-doctor)を参照してください。
+これにより、コンパイラバージョン、ユーザーディレクトリ、キャッシュ、コンテンツストア、パーミッション文法、および（存在する場合は）プロジェクトロックファイルが検査されます。機械可読なレポートが必要な場合は `verum doctor --json` を使用してください。[CLI の健全性チェックと診断](/ja/docs/tooling/cli#health-diagnostics-verum-doctor)も参照してください。
 
 ### 検証スタックの診断 {#diagnose-the-verification-stack}
 
-ソルバーの診断には **`verum smt-info`** を使用します。
+ソルバの診断には **`verum smt-info`** を使用します。
 
 ```bash
 verum smt-info
 ```
 
-SMT ソルバーの可用性、フォールバックルーティング、現在のモジュールごとのタイムアウト設定が報告されます。篩型の検証や `@verify(formal)` の検証義務が期待どおりに動かない場合は、まずここから確認してください。
+これにより、SMT ソルバの可用性、フォールバックルーティング、および現在のモジュール単位のタイムアウト設定が報告されます。篩の検証や `@verify(formal)` の検証義務が期待通りに動作しない場合は、まずここから確認してください。
 
 ## シェル補完 {#shell-completions}
 
@@ -362,7 +382,7 @@ SMT ソルバーの可用性、フォールバックルーティング、現在�
 # bash
 verum completions bash | sudo tee /etc/bash_completion.d/verum > /dev/null
 
-# zsh — $fpath 上のいずれかのディレクトリに1度インストール
+# zsh — $fpath 上の任意のディレクトリに一度だけインストールします
 verum completions zsh > "${fpath[1]}/_verum"
 
 # fish
@@ -372,26 +392,26 @@ verum completions fish > ~/.config/fish/completions/verum.fish
 verum completions powershell >> $PROFILE
 ```
 
-`verum completions` は `bash`、`zsh`、`fish`、`powershell`、`elvish` のいずれかを受け付けます。インストール済みのバイナリがサポートしている選択肢を確認するには `verum completions --help` を実行してください。
+`verum completions` は `bash`、`zsh`、`fish`、`powershell`、`elvish` のいずれかを受け付けます。インストール済みバイナリでサポートされている選択肢を確認するには `verum completions --help` を実行してください。
 
 ## Verum プログラムのクロスコンパイル {#cross-compiling-verum-programs}
 
-コンパイラは `verum build` で `--target <triple>` フラグを受け付け、そのトリプルを LLVM コード生成器へそのまま渡します。
+コンパイラは `verum build` で `--target <triple>` フラグを受け付け、指定されたトリプルをそのまま LLVM コード生成器へ渡します。
 
 ```bash
 verum build --target aarch64-unknown-linux-gnu
 verum build --target x86_64-apple-darwin --release
 ```
 
-現在、**`verum target list`** / **`verum target add`** / **`verum sdk install`** コマンドはありません。実務上これは次のことを意味します。
+現在、**`verum target list`** / **`verum target add`** / **`verum sdk install`** に相当するコマンドはありません。実務上これは次のことを意味します。
 
-- トリプル文字列は CLI によって検証されないため、バックエンドが認識しないトリプルを渡すと LLVM からエラーが返されます。
-- 最終的なリンクには、プラットフォームのツール（`ld`、`lld`、またはそのプラットフォームのリンカ）とそのターゲットに必要な SDK/sysroot が必要です。これらは `verum` からは提供されないため、システムのパッケージマネージャや通常のクロスコンパイル環境を通じてインストールしてください。
-- 組み込み / WASM の場合は、`verum.toml` 内の `[cross_compile]` と `[llvm]`（下記参照）を設定してターゲット CPU と機能を固定してください。
+- トリプル文字列は CLI によって検証されないため、バックエンドが認識しないトリプルを渡すと LLVM からエラーが出力されます。
+- 最終リンクには、プラットフォームのリンカ（`ld`、`lld`、またはプラットフォーム標準のリンカ）およびそのターゲットが必要とする SDK/sysroot が必要です。これらは `verum` には含まれないため、システムのパッケージマネージャや通常のクロスコンパイル環境構築手順を通じて導入してください。
+- 組み込み / WASM 向けには、`verum.toml` の `[cross_compile]` と `[llvm]`（下記参照）を設定してターゲット CPU と機能を固定してください。
 
 ## プロジェクトマニフェスト（`verum.toml`） {#project-manifest-verum-toml}
 
-プロジェクトでは `verum.toml` マニフェストを使用します（大文字・小文字を区別するファイルシステム上では先頭大文字の `Verum.toml` も受け付けられます）。トップレベルセクションは `[verum]` ではなく `[cog]` です。
+プロジェクトでは `verum.toml` マニフェストを使用します（大文字小文字を区別するファイルシステムでは先頭が大文字の `Verum.toml` も受け付けます）。トップレベルセクションは `[verum]` ではなく `[cog]` です。
 
 ```toml
 [cog]
@@ -406,23 +426,23 @@ profile = "application"          # application | systems | research
 # 例: http = "1.0"
 
 [verify]
-default_strategy = "static"      # runtime | static | formal | proof | fast | thorough | reliable | certified | synthesize
+default_strategy = "static"      # runtime | static | fast | complexity_typed | formal | proof | thorough | reliable | certified | coherent_static | coherent_runtime | coherent | synthesize
 solver_timeout_ms = 5000
 
 [llvm]
-target_triple  = "x86_64-unknown-linux-gnu"  # 任意 — ホストを上書き
+target_triple  = "x86_64-unknown-linux-gnu"  # 任意 — ホスト設定を上書き
 target_cpu     = "native"
 target_features = []
 
 [build]
-# ビルド時の調整項目
+# ビルド時の調整パラメータ
 ```
 
-その他に実際にサポートされているセクションには、`[dev_dependencies]`、`[build_dependencies]`、`[features]`、`[profile]`、`[workspace]`、`[lsp]`、`[registry]`、`[optimization]`、`[lto]`、`[pgo]`、`[cross_compile]`、`[types]`、`[runtime]`、`[codegen]`、`[meta]`、`[protocols]`、`[context]`、`[safety]`、`[test]`、`[debug]` があります。上書きしたいフィールドのみ記述すればよく、デフォルト値は組み込まれています。
+その他の実際のセクションには `[dev_dependencies]`、`[build_dependencies]`、`[features]`、`[profile]`、`[workspace]`、`[lsp]`、`[registry]`、`[optimization]`、`[lto]`、`[pgo]`、`[cross_compile]`、`[types]`、`[runtime]`、`[codegen]`、`[meta]`、`[protocols]`、`[context]`、`[safety]`、`[test]`、`[debug]` があります。上書きしたいフィールドのみを記述すればよく、デフォルト値は組み込まれています。
 
-マニフェスト内で特定の `verum` バージョンを固定する機能はまだ実装されていません。代わりにインストール層でバイナリを固定してください。
+マニフェスト内で特定の `verum` バージョンをピン留めする機能はまだ実装されていないため、インストール層でバイナリを固定してください。
 
-## IDE 統合 {#ide-integration}
+## IDE 連携 {#ide-integration}
 
 ### VS Code {#vs-code}
 
@@ -432,7 +452,7 @@ target_features = []
 ext install verum-lang.verum
 ```
 
-拡張機能は `$PATH` 上の `verum` を自動検出し、任意の `.vr` ファイルで `verum lsp` を起動します。機能の完全な一覧、コマンド、設定、トラブルシューティングについては **[VS Code 拡張機能](/ja/docs/tooling/vscode-extension)** を参照してください。
+拡張機能は `$PATH` 上の `verum` を自動検出し、任意の `.vr` ファイルで `verum lsp` を起動します。機能一覧、コマンド、設定、およびトラブルシューティングの詳細は **[VS Code 拡張機能](/ja/docs/tooling/vscode-extension)** を参照してください。
 
 ### Neovim (nvim-lspconfig) {#neovim-nvim-lspconfig}
 
@@ -490,60 +510,60 @@ cargo uninstall verum_cli
 sudo rm /usr/local/bin/verum
 ```
 
-コンパイラを削除した後も、ユーザーディレクトリ `~/.verum/` は残ります。このディレクトリには設定、署名鍵、検証統計、キャッシュ（コンパイル済みスクリプト実行ファイルを含む）、および `verum stdlib install` でインストールした任意の標準ライブラリソース SDK が含まれる場合があります。ディレクトリを削除する前に、必要な設定や鍵を退避してください。プロジェクトのソースファイルはそれぞれのプロジェクトディレクトリに保存されています。
+コンパイラを削除しても、ユーザーディレクトリ `~/.verum/` は残ります。ここには設定、署名鍵、検証統計、キャッシュ（コンパイル済みスクリプト実行ファイルを含む）、および `verum stdlib install` でインストールしたオプションの標準ライブラリソース SDK が含まれる場合があります。このディレクトリを削除する前に、必要な設定や鍵を退避してください。プロジェクトのソースファイルはそれぞれのディレクトリに保存されています。
 
 ## トラブルシューティング {#troubleshooting}
 
-### リリースアーカイブ URL での `404: Not Found` {#404-not-found-on-the-release-archive-url}
+### リリースアーカイブ URL で `404: Not Found` が発生する {#404-not-found-on-the-release-archive-url}
 
-**バージョン付き** URL（`.../releases/download/v0.1.0/...`）が 404 になる場合は、そのようなタグがまだ存在していません（`v*` リリースはまだ作成されていません）。代わりに **[dev ビルド](#dev-builds-rolling-release)** または **[ソースからのビルド](#build-from-source)** を使用してください。
+**バージョン付き** URL（`.../releases/download/v0.1.0/...`）が 404 になる場合、そのタグはまだ存在しません（`v*` リリースはまだ作成されていません）。代わりに **[dev ビルド](#dev-builds-rolling-release)** または **[ソースからのビルド](#build-from-source)** を使用してください。
 
-**dev** URL（`.../releases/download/dev/verum-dev-<triple>...`）が 404 になる場合は、ファイル名内のトリプルがご使用のプラットフォームと完全に一致しているか確認してください（例: `linux-x86_64` ではなく `x86_64-unknown-linux-gnu`）。アセット名には完全な LLVM ターゲットトリプルが使用されます。また、実験的な `aarch64-pc-windows-msvc` アセットは、その日のビルドが失敗した場合に実際に存在しないことがあります。その場合はソースからのビルドにフォールバックしてください。
+**dev** URL（`.../releases/download/dev/verum-dev-<triple>...`）が 404 になる場合は、ファイル名内のトリプルがお使いのプラットフォームと厳密に一致しているか確認してください（`linux-x86_64` ではなく `x86_64-unknown-linux-gnu` のように、アセット名には完全な LLVM ターゲットトリプルが使用されます）。また、実験的な `aarch64-pc-windows-msvc` アセットは、その日のビルドが失敗した場合に実際に存在しないことがあります。その場合はソースビルドにフォールバックしてください。
 
-### `error: failed to download \`rustc nightly-...\`` {#error-failed-to-download-rustc-nightly}
+### `error: failed to download \`rustc nightly-...\`` が発生する {#error-failed-to-download-rustc-nightly}
 
-リポジトリの `rust-toolchain.toml` は nightly チャンネルを固定しており、`rustup` は初回ビルド時にそのダウンロードを試みます。ダウンロードに失敗した場合は次を確認してください。
+リポジトリの `rust-toolchain.toml` が nightly チャネルを固定しており、初回ビルド時に `rustup` がダウンロードを試みます。ダウンロードに失敗する場合は、以下を確認してください。
 
 * `rustup` がインストールされていること（`rustup --version`）。
-* `rustup` が `https://static.rust-lang.org` に到達できること（プロキシや企業ファイアウォールによる制限がないこと）。
+* `rustup` が `https://static.rust-lang.org` に到達できること（プロキシ / 企業ファイアウォールの制限を確認）。
 * 手動インストールを試すこと: `rustup toolchain install nightly`。
 
 ### ネイティブビルドが途中で失敗する {#native-build-fails-partway-through}
 
-初回の `cargo build` ではリポジトリ内 LLVM ビルドが自動的に実行されます。これが失敗する場合、通常は Verum のバグではなく前提ツールの不足が原因です。よくある失敗とインストールすべきものは次のとおりです。
+初回の `cargo build` はツリー内 LLVM ビルドを自動的に実行します。ここで失敗する場合、通常は Verum のバグではなく前提条件の不足を示しています。よくある失敗原因とインストールすべきものは以下のとおりです。
 
-* `cmake: command not found` — ステップ 1 のプラットフォーム別手順に従って CMake（3.20+）をインストールしてください。
-* `ninja: command not found` — Ninja をインストールしてください（あるいは `gmake` / `make` を使用してください。CMake がフォールバックします）。
-* `c++: command not found` / `error: invalid C++ compiler` — プラットフォームの C++ ツールチェーンをインストールしてください（Debian 系では `build-essential`、macOS では `xcode-select --install`、Windows では MSYS2 の `mingw-w64-x86_64-gcc`）。
-* `No space left on device` — LLVM ビルドには約 50 GB の一時ディスク容量が必要です。`target/` と `llvm/build/` を削除して空き容量を確保してください。
-* リンク中に OOM Killer でビルドが強制終了する — `cargo build` の前に `CMAKE_BUILD_PARALLEL_LEVEL=2`（またはそれ以下）を設定し、並列リンク工程のメモリ使用量を抑えてください。
+* `cmake: command not found` — ステップ 1 のプラットフォーム別レシピに従って CMake（3.20+）をインストールしてください。
+* `ninja: command not found` — Ninja をインストールしてください（または `gmake` / `make` を使用すれば CMake がフォールバックします）。
+* `c++: command not found` / `error: invalid C++ compiler` — プラットフォームの C++ ツールチェーン（Debian 系では `build-essential`、macOS では `xcode-select --install`、Windows では MSYS2 の `mingw-w64-x86_64-gcc`）をインストールしてください。
+* `No space left on device` — LLVM ビルドには約 50 GB の一時ディスク容量が必要です。`target/` と `llvm/build/` を掃除して空き容量を確保してください。
+* リンク中に OOM killer によってビルドが強制終了される — `cargo build` の前に `CMAKE_BUILD_PARALLEL_LEVEL=2`（またはそれ以下）を設定して、並列リンクステップのメモリ使用量を制限してください。
 
-LLVM のインストールは完了したにもかかわらずビルドがエラーになる場合は次を確認してください。
+LLVM のインストールが完了したにもかかわらずビルドがエラーになる場合:
 
 ```bash
 ls llvm/install/bin/llvm-config   # 存在するはずです
 ```
 
-自動ビルド後に `llvm-config` が見つからない場合、スクリプトが途中で終了したことを意味します。`llvm/build.log` で原因を確認し、修正した後に再度 `cargo build` を実行してください。ビルドは停止した箇所から再開されます。
+自動ビルド後に `llvm-config` が見つからない場合、スクリプトが途中で終了したことを意味します。`llvm/build.log` で原因を確認し、問題を解決したうえで再度 `cargo build` を実行してください。ビルドは停止した箇所から再開されます。
 
-### ビルド済み LLVM を指定してビルドする {#pointing-the-build-at-a-prebuilt-llvm}
+### ビルド済み LLVM をビルドに指定する {#pointing-the-build-at-a-prebuilt-llvm}
 
-すでに Verum 互換の LLVM 21 ツリー（`llvm/llvm.toml` のプロジェクト / ターゲット / `MinSizeRel` 構成に一致するもの）をお持ちの場合は、`VERUM_LLVM_DIR` をエクスポートして自動ビルドをスキップできます。
+Verum 互換の LLVM 21 ツリー（`llvm/llvm.toml` の project / target / `MinSizeRel` 構成に一致するもの）をすでにお持ちの場合は、`VERUM_LLVM_DIR` をエクスポートして自動ビルドをスキップできます。
 
 ```bash
 VERUM_LLVM_DIR=/path/to/your/llvm/install \
   cargo build --release -p verum_cli
 ```
 
-そのディレクトリには `bin/llvm-config` が含まれている必要があります。ビルドは起動時にメジャーバージョンを検証し、21 未満のものは拒否します。
+指定するディレクトリには `bin/llvm-config` が含まれている必要があります。ビルドは起動時にメジャーバージョンを検査し、21 未満のものはすべて拒否します。
 
 ### Linux: `GLIBC_2.xx not found` {#linux-glibc2-xx-not-found}
 
-このエラーは、ダウンロードしたホスト実行ファイルの依存関係に関する問題を示しています。該当のアセットを `readelf --version-info` と `readelf -d` で検査してください。すべてのローリングビルドに共通の汎用最小 glibc バージョンが定められているわけではありません。互換性のあるホストビルドを使用するか、お使いのシステムツールチェーンで[ソースからビルド](#build-from-source)してください。現在のリリースマトリクスには GNU/Linux トリプルのみが含まれており、別途 musl アセットはありません。ホスト CLI の libc 依存自体は許可されていますが、そのシンボルバージョンは公開されている OS ベースラインと一致している必要があります。これは[生成された AOT プログラムに対する厳格な libc 非依存要件](/ja/docs/architecture/no-libc-architecture)とは別の話です。
+このエラーは、ダウンロードしたホスト実行ファイルの依存関係に関するものです。`readelf --version-info` と `readelf -d` でそのアセット自体を検査してください。すべてのローリングビルドに対して普遍的な glibc 最小バージョンが確立されているわけではありません。互換性のあるホストビルドを使用するか、システムのツールチェーンを使って[ソースからビルド](#build-from-source)してください。現在のリリースマトリクスは GNU/Linux トリプルであり、独立した musl アセットはありません。ホスト CLI の libc 依存は許可されていますが、そのシンボルバージョンは対象 OS ベースラインと一致している必要があります。これは[生成された AOT プログラムに対する厳格な libc 非依存要件](/ja/docs/architecture/no-libc-architecture)とは別の話です。
 
-### macOS: "cannot be opened because the developer cannot be verified"（開発元を検証できないため開けません） {#macos-cannot-be-opened-because-the-developer-cannot-be-verified}
+### macOS: "cannot be opened because the developer cannot be verified" {#macos-cannot-be-opened-because-the-developer-cannot-be-verified}
 
-（ビルド済みアーカイブ配布時）Gatekeeper がダウンロードしたバイナリをブロックします。検疫用の拡張属性を解除してください。
+（ビルド済みアーカイブの配布時の問題です。）Gatekeeper がダウンロードしたバイナリをブロックしています。隔離属性を消去してください。
 
 ```bash
 xattr -d com.apple.quarantine /usr/local/bin/verum
@@ -551,7 +571,7 @@ xattr -d com.apple.quarantine /usr/local/bin/verum
 
 ### `verum: command not found` {#verum-command-not-found}
 
-バイナリが `$PATH` 上にありません。`/usr/local/bin`（Linux と macOS の両方でデフォルトの `$PATH` に含まれています）へ再インストールするか、使用したディレクトリを `$PATH` に追加してください。
+バイナリが `$PATH` 上にありません。`/usr/local/bin`（Linux・macOS の両方でデフォルトの `$PATH` に含まれます）へ再インストールするか、配置したディレクトリを PATH に追加してください。
 
 ```bash
 echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
@@ -560,7 +580,7 @@ source ~/.zshrc
 
 ### SMT 検証がタイムアウトする {#smt-verification-times-out}
 
-マニフェストで検証義務ごとのタイムアウト値を引き上げます。
+マニフェストで検証義務ごとのタイムアウトを引き上げます。
 
 ```toml
 [verify]
@@ -576,18 +596,19 @@ fn hard_to_prove() { ... }
 
 ### 企業プロキシがダウンロードをブロックする {#corporate-proxy-blocks-the-download}
 
-`curl` は `https_proxy` / `HTTPS_PROXY` を参照します。
+`curl` は `https_proxy` / `HTTPS_PROXY` を尊重します。
 
 ```bash
 https_proxy=http://proxy.corp:3128 \
   curl -LO https://github.com/verum-lang/verum/releases/download/dev/verum-dev-x86_64-unknown-linux-gnu.tar.gz
 ```
 
-同じことが `cargo` / `rustup` にも当てはまります。どちらもクレートやツールチェーンを取得する際に標準の `HTTPS_PROXY` 環境変数を参照します。
+`cargo` / `rustup` についても同様で、どちらもクレートやツールチェーンの取得時に標準の `HTTPS_PROXY` 環境変数を尊重します。
 
 ## 次のステップ {#next-steps}
 
 - **[Hello, World](/ja/docs/getting-started/hello-world)** — 最初のプログラムを書いて実行します。
-- **[言語ツアー](/ja/docs/getting-started/tour)** — 主要な機能を文脈の中で把握します。
+- **[メンタルモデルとロゼッタストーン](/ja/docs/getting-started/mental-model)** — Rust、TypeScript、Go、C++ との並置構文マップと 5 つの主要なパラダイムシフト。
+- **[言語ツアー](/ja/docs/getting-started/tour)** — 文脈の中で主要機能を概観します。
 - **[プロジェクト構造](/ja/docs/getting-started/project-structure)** — `verum.toml`、モジュール、cog パッケージ、ワークスペースレイアウト。
-- **[CLI リファレンス](/ja/docs/reference/cli-commands)** — すべての実際のサブコマンドとフラグ。
+- **[CLI リファレンス](/ja/docs/reference/cli-commands)** — 実装されているすべてのサブコマンドとフラグ。

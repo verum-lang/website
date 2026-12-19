@@ -1,70 +1,50 @@
 ---
-title: "QUIC та HTTP/3 — перенаправлення"
-description: "Чистий стек QUIC v1 на Verum (RFC: охоплена підмножина/9002) + HTTP/3 (RFC 9114) + QPACK (RFC 9204) тепер розміщено в окремих розділах."
+title: "QUIC і HTTP/3 — перенаправлення"
+description: "Посилання на спеціалізовані розділи документації стека QUIC v1 (RFC 9000/9001/9002), TLS 1.3 та HTTP/3 (RFC 9114) + QPACK (RFC 9204) чистою мовою Verum."
 status: undocumented
 locale: "uk"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "41b5f9c422ef990a"
+canonicalSha256: "8d07ba5f4315856c"
 slug: "/uk/docs/stdlib/quic-http3"
 ---
 
-# QUIC та HTTP/3 {#quic-and-http-3}
+# QUIC і HTTP/3 {#quic-and-http-3}
 
-Документацію щодо QUIC + HTTP/3 перенесено до окремих розділів стеку, які
-відображають реальну структуру реалізації:
+Документація для стека Verum чистою мовою Verum — QUIC v1 (RFC 9000, RFC 9001, RFC 9002), TLS 1.3 та HTTP/3 (RFC 9114) + QPACK (RFC 9204) — міститься в окремих довідкових розділах, що дзеркально відтворюють структуру модулів `core.net.*`:
 
-- **[`core.net.quic`](/uk/docs/stdlib/net/quic/)** — транспорт QUIC v1 (RFC
-  9000 / 9001 / 9002) із детальними сторінками для
-  [фреймів](/uk/docs/stdlib/net/quic/frames),
+- **[`core.net.quic`](/uk/docs/stdlib/net/quic)** — транспорт QUIC v1 (RFC
+  9000 / 9001 / 9002) з окремими сторінками для
+  [кадрів](/uk/docs/stdlib/net/quic/frames),
   [пакетів](/uk/docs/stdlib/net/quic/packets),
   [криптографії](/uk/docs/stdlib/net/quic/crypto),
   [параметрів транспорту](/uk/docs/stdlib/net/quic/transport-params) та
   [відновлення](/uk/docs/stdlib/net/quic/recovery).
-- **[`core.net.tls13`](/uk/docs/stdlib/net/tls/)** — рукостискання TLS 1.3, яке
-  переносять пакети QUIC Initial та Handshake всередині фреймів CRYPTO; сторінки
-  для [скінченного автомата рукостискання](/uk/docs/stdlib/net/tls/handshake),
-  [каталогу розширень](/uk/docs/stdlib/net/tls/extensions),
-  [розкладу ключів](/uk/docs/stdlib/net/tls/keyschedule) та
-  [шару записів](/uk/docs/stdlib/net/tls/record-layer).
-- **[`core.net.h3`](/uk/docs/stdlib/net/http3/)** — HTTP/3 + QPACK поверх
-  QUIC зі сторінками для [фреймів](/uk/docs/stdlib/net/http3/frames),
+- **[`core.net.h3`](/uk/docs/stdlib/net/http3)** — HTTP/3 (RFC 9114) і
+  QPACK (RFC 9204) поверх QUIC з окремими сторінками для
+  [кадрів](/uk/docs/stdlib/net/http3/frames),
   [QPACK](/uk/docs/stdlib/net/http3/qpack),
   [пріоритетів](/uk/docs/stdlib/net/http3/priority) та
   [серверного push](/uk/docs/stdlib/net/http3/server-push).
+- **[`core.net.tls13`](/uk/docs/stdlib/net/tls)** — рукопотискання TLS 1.3, що передається
+  всередині кадрів `CRYPTO` у QUIC, з окремими сторінками для
+  [кінцевого автомата рукопотискання](/uk/docs/stdlib/net/tls/handshake),
+  [каталогу розширень](/uk/docs/stdlib/net/tls/extensions),
+  [розкладу ключів](/uk/docs/stdlib/net/tls/keyschedule) та
+  [рівня записів](/uk/docs/stdlib/net/tls/record-layer).
 
-## Чому розділено {#why-the-split}
+## Огляд архітектури {#architecture-overview}
 
-Попередній односторінковий макет документував версію на інтринсиках, що
-делегувала роботу quiche / msquic / lsquic. Поточна реалізація є **повністю на
-чистому Verum** від початку до кінця: кодек фреймів, криптографія пакетів
-(AEAD + захист заголовків), виявлення втрат + керування перевантаженням
-(NewReno / CUBIC / BBR), кодер / декодер QPACK і рукостискання TLS 1.3, яке
-керує розкладом ключів. Кожен шар має власний побайтно точний набір тестів KAT,
-віддзеркалений у `vcs/specs/L2-standard/net/`.
+Транспорт, захист пакетів, виявлення втрат і керування перевантаженням (NewReno, CUBIC, BBR), рукопотискання TLS 1.3 та кодеки HTTP/3 + QPACK реалізовано чистою мовою Verum без зовнішніх C-прошарків бібліотек QUIC. Високорівневі точки входу клієнта й сервера містяться в `core.net.quic.api` (`QuicClient`, `QuicServer`) і `core.net.h3.{client, server}`.
 
-Високорівневим фасадом досі є `core.net.quic.api.{QuicClient, QuicServer}`;
-семантика не змінилася.
+## Приклади з книги рецептів {#cookbook-examples}
 
-## Де міститься високорівневий фасад {#where-the-high-level-facade-lives}
+Приклади запуску клієнта та сервера дивіться тут:
 
-Див. рецепти збірника рецептів
-[`quic-client`](/uk/docs/cookbook/quic-client),
-[`quic-server`](/uk/docs/cookbook/quic-server),
-[`h3-client`](/uk/docs/cookbook/h3-client) та
-[`h3-server`](/uk/docs/cookbook/h3-server), щоб побачити готові до запуску
-приклади клієнта й сервера, які безпосередньо використовують
-`core.net.quic.api` + `core.net.h3.client` + `core.net.h3.server`.
+- [`quic-client`](/uk/docs/cookbook/quic-client)
+- [`quic-server`](/uk/docs/cookbook/quic-server)
+- [`h3-client`](/uk/docs/cookbook/h3-client)
+- [`h3-server`](/uk/docs/cookbook/h3-server)
 
-## Статус {#status}
+## Статус відповідності {#conformance-status}
 
-| Шар | Тести L2 | Проходження | V-теореми |
-|-----|---------:|-------------|-----------|
-| `core.net.tls13` | 76 | 100 % | V1, V2, V8 |
-| `core.net.quic` | 128 | 100 % | V3, V4, V5, V6, V7, V9 |
-| `core.net.h3` | 24 | 100 % | — |
-| `core.security.x509` | 31 | 100 % | V10 |
-| RFC 8448 + 9001 KATs | 6 | 100 % | — |
-
-Усі десять зобов'язань верифікації з типами-уточненнями (V1–V10) підтверджено
-шаром SMT як теореми `verify-pass`. Повний набір тестів успішно проходить через
-`cd vcs && make test-l2`.
+Статус відповідності для кожного модуля та відомі обмеження відстежуються на окремих сторінках [`core.net.quic`](/uk/docs/stdlib/net/quic), [`core.net.h3`](/uk/docs/stdlib/net/http3) і [`core.net.tls13`](/uk/docs/stdlib/net/tls), а також у `core-tests/INVENTORY.md`.

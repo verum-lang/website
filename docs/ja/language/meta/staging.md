@@ -1,59 +1,63 @@
 ---
 sidebar_position: 5
-title: マルチステージ・クォーティング
-description: "メタ関数を生成するメタ関数の実行 — クロスステージ参照、`lift`、および `$$` エスケープ。"
+title: マルチステージクォーティング
+description: "Verum における N 段階ステージドメタプログラミング — `meta(N)`、`quote(M)`、クロスステージ `lift`、`$(stage N){ ... }`、および `$$` エスケープ。"
 locale: "ja"
 canonicalId: "language/meta/staging"
-canonicalSha256: "5b83b5d2ca73bf6e"
+canonicalSha256: "6e48ddee46b60c87"
 slug: "/ja/docs/language/meta/staging"
 ---
 
-# マルチステージ・クォーティング {#multi-stage-quoting}
+# マルチステージクォーティング {#multi-stage-quoting}
 
-通常のメタプログラミングでは、**ステージ 1** の `meta fn` が**ステージ 0**（プログラム本体）で実行されるコードを生成します。derive、単純な DSL、そしてほとんどのコンパイル時コード生成にはこれで十分です。しかし、それでは足りない場合もあります。
+単一ステージのメタプログラミングでは、`meta fn` は**ステージ 1** で実行され、**ステージ 0**（実行時）のコードを生成します。Verum はこれを **N ステージクォーティング**へと一般化しています。ステージ 2 の関数がステージ 1 のメタ関数を生成し、ステージ 3 の関数がステージ 2 の関数を生成する、といった具合です。
 
-Verum は **N ステージ・クォーティング（N-stage quoting）** をサポートしています — メタ関数自身が別のメタ関数を生成し、それがさらに別のメタ関数を生成する、といった構成が可能です。ステージを追加するたびにコンパイル時の処理を分解する新しい手段が開けますが、概念的な複雑さも増します。このページでは、複数ステージが必要になる場面、追加の管理作業を扱う方法、そしてコンパイラがステージ境界を越える参照をどのように追跡するかを説明します。
+## ステージとステージ算術 {#stages-and-stage-arithmetic}
 
-## ステージの概要 {#stages-at-a-glance}
+| ステージ | 構文 | 生成対象 |
+|:--------:|------|----------|
+| 0 | `fn`（実行時） | 実行時に動作 |
+| 1 | `meta fn` / `meta(1) fn` | `quote { ... }` または `quote(0) { ... }` → ステージ 0 コード |
+| 2 | `meta(2) fn` | `quote { ... }` または `quote(1) { ... }` → ステージ 1 の `meta fn` コード |
+| 3 | `meta(3) fn` | `quote { ... }` または `quote(2) { ... }` → ステージ 2 の `meta(2) fn` コード |
 
-| ステージ | 何がどこで実行されるか                                           |
-|:--------:|------------------------------------------------------------------|
-| 0        | 実行時 — ユーザーが実行するプログラム                            |
-| 1        | コンパイル時 — メタ関数、derive 展開、属性マクロ                 |
-| 2        | メタ・メタ — メタ関数を生成するメタ関数                          |
-| 3        | メタ・メタ・メタ — めったに不要。拡張機能作成のために予約        |
+基本的なステージ整合性不変条件（`grammar/verum.ebnf` `meta_modifier` および `quote_expr`、エラーコード **`M405`** によって強制されます）：
 
-通常の `meta fn` はステージ 1 にあります。その本体にはステージ 0 を対象とする `quote { ... }` ブロックを含めることができます。メタ関数が戻ると、返された `TokenStream` はステージ 0 のコードにスプライスされます。
+> ステージ `N` の関数内部では、裸の `quote { ... }` はステージ `N - 1` をターゲットにします。
+> 明示的な `quote(M) { ... }` は **`M < N` を満たさなければなりません**。
 
-`meta(2) fn` はステージ 2 にあります。その本体にはステージ 1 を対象とする `quote(2) { ... }` ブロックを含めることができます。ステージ 2 の quote 内部にはステージ 1 の quote をネストできます — これがメタ関数を構築するメタ関数を作る方法です。
+`meta(2) fn` の内部に直接 `quote(2) { ... }` を書くとステージエラーになります（`M405: Quote stage 2 >= current stage 2`）。ステージ 2 関数は `quote(1) { ... }`（または裸の `quote { ... }`）で**ステージ 1** のコードをクォートし、生成されたそのステージ 1 `meta fn` の内部で `quote(0) { ... }`（または裸の `quote { ... }`）が**ステージ 0** のコードをクォートします。
 
 ## マルチステージが有効な場面 {#when-multi-stage-is-worth-it}
 
-ほとんどのメタプログラミングタスクに必要なステージは厳密に 1 つです。真に 2 段階のコード生成が必要な場合にのみ `meta(2)` を検討してください。
+ほとんどのコンパイル時コードはステージ 1 のみを必要とします。真の 2 段階生成問題がある場合に `meta(2)` を活用してください：
 
-- **マクロ生成ライブラリ** — `@declare_codec<Proto>()` というメタ関数をエクスポートし、ユーザーがそのプロトコルに特化した独自の `@derive(Codec)` 風マクロを定義できるようにするライブラリ。
-- **パフォーマンスのためのステージ化評価** — コンパイル時に特殊化されたメタ関数を生成し、後のビルドステージでさらに展開されるようにする（ML フレームワークで一般的：まず形状特殊化カーネルを生成し、後でパスを融合する）。
-- **タクティクを生成する証明スクリプト** — 証明エンジンが特定のゴールに対してステージ 1 で実行するタクティクコンビネータを `meta(2) fn` が生成する。
+- **マクロ生成ライブラリ** — ライブラリが、ユーザー提供のスキーマやプロトコルに合わせて特殊化されたステージ 1 の derive やコーデックを生成する。
+- **ステージド特殊化** — ステージ 2 が固定の次元やレイアウトに特殊化されたステージ 1 ジェネレータを出力し、続いてステージ 1 がそれを実行時カーネルへ展開する。
+- **タクティクジェネレータ** — ステージ 2 が再利用可能なステージ 1 の証明タクティクを生成する。
 
-これらのいずれの必要性にも当てはまらない場合は、おそらく 1 ステージの `meta fn` で十分です。マルチステージ・クォーティングには相応の認知的コストが伴います。
-
-## マルチステージ関数の宣言 {#declaring-a-multi-stage-function}
+## ステージ 2 関数の宣言 {#declaring-a-stage-2-function}
 
 ```verum
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.{TypeInfo, AstAccess, Hygiene};
+
 meta(2) fn generator_for<T>() -> TokenStream
     using [TypeInfo, AstAccess]
 {
     let name = TypeInfo.name_of<T>();
+    let fn_ident = Token.ident(f"make_{TypeInfo.simple_name_of<T>().to_lower()}");
+    let ty_ident = Token.ident(name);
 
-    quote(2) {
-        // ここはステージ 2 で、ステージ 1 を生成しています。
+    // ステージ 2 は quote(1)（または裸の quote）でステージ 1 コードを生成する:
+    quote(1) {
         meta fn inner() -> TokenStream
             using [TypeInfo, Hygiene]
         {
-            // ここはステージ 1 で、ステージ 0 を生成しています。
-            quote {
-                fn make_${lift(name)}() -> ${lift(name)} {
-                    ${lift(name)} { ... }
+            // ステージ 1 は quote(0)（または裸の quote）でステージ 0 実行時コードを生成する:
+            quote(0) {
+                fn $$fn_ident() -> $$ty_ident {
+                    $$ty_ident.default()
                 }
             }
         }
@@ -61,114 +65,116 @@ meta(2) fn generator_for<T>() -> TokenStream
 }
 ```
 
-外側から内側へ読み解くと次のようになります。
+外側から内側へ読むと次のようになります：
 
-1. `meta(2) fn generator_for<T>` がコンパイル時に実行されます。
-2. これは `quote(2)` — すなわちスプライスされると `meta fn`（ステージ 1）になるトークン — を返します。
-3. その `meta fn` は、コンパイル時に呼び出されると、スプライスされてステージ 0 の関数になる quote を返します。
+1. `meta(2) fn generator_for<T>` はステージ 2 で実行されます。
+2. `quote(1) { ... }` はステージを 2 から 1 へ下げ、ステージ 1 の `meta fn inner()` のトークンを生成します。
+3. `inner()` の内部では、`quote(0) { ... }` がステージを 1 から 0 へ下げ、実行時関数を生成します。
 
 ## クロスステージ参照 {#cross-stage-references}
 
-管理上の興味深い点は、ステージ N で束縛された値がステージ (N − 1) の quote 内でどのように利用可能になるかです。ルールは次のとおりです。
+ステージ `N` で作成された束縛は、ステージ `N - 1` 以下をターゲットとするクォートされたブロック内では**暗黙的に可視にはなりません**。ステージ境界を明示的に越える必要があります。これには 3 つのメカニズムが用意されています：
 
-> ステージ N の束縛は、ステージ境界を越えて明示的に輸送しない限り、ステージ (N − 1) の quote 内部からは**不可視**です。
+### `lift(expr)` — 値をトークンへ持ち上げる {#lift-expr-lift-a-value-into-tokens}
 
-ステージを越えて値を輸送する操作は 2 つあります。
-
-### `lift(value)` — 値からトークンへの変換 {#lift-value-value-into-tokens}
-
-`lift` はコンパイル時の値をリテラルトークンに変換します。値は `Quotable` を実装している必要があります。
+`lift(expr)` は現在のステージで `expr` を評価し、その値をトークンリテラルとしてクォート出力に埋め込みます（`$(stage current){ expr }` の糖衣構文です）：
 
 ```verum
 meta fn staged() -> TokenStream {
-    let x = compute_at_compile_time();   // ステージ 1 の束縛
-    quote {
-        let y = ${lift(x)};              // x の値がステージ 0 のリテラルとして
-                                         //   焼き込まれます
+    let x: Int = 6 * 7;          // ステージ 1 の束縛
+    quote(0) {
+        let y: Int = lift(x);    // ステージ 0 コードにリテラル 42 として埋め込まれる
     }
 }
 ```
 
-ほとんどの型では `${lift(x)}` と `${x}` は等価ですが、`lift` は境界の越境を明示します。境界を読みやすくするため、マルチステージコードでは `lift` を優先して使用してください。
+### `$(stage N){ expr }` — 明示的なステージエスケープ {#stage-n-expr-explicit-stage-escape}
 
-### `$(stage N){ expr }` — クロスステージ評価スプライス {#stage-n-expr-cross-stage-evaluation-splice}
-
-一般的な形式です。`$(stage N){ expr }` はステージ N で `expr` を評価し、その結果を囲んでいる quote にスプライスします。ステージが曖昧でない場合（通常は 1 つ上のステージ）の省略記法は `${expr}` です。
+ステージ `N` で `expr` を評価し、その結果を囲んでいる quote 内へスプライスします：
 
 ```verum
-meta(2) fn outer() -> TokenStream {
-    let fields = compute_fields();   // ステージ 2 の束縛
+mount core.meta.token.{Token, TokenStream};
 
-    quote(2) {
+meta(2) fn outer(names: List<Text>) -> TokenStream {
+    quote(1) {
         meta fn generated() -> TokenStream {
-            let f_list = $(stage 2){ lift(fields) };
-                                     // ステージ 2 で評価し、
-                                     // リテラル f_list をステージ 1 の
-                                     // メタ本体へスプライスします
-            quote {
-                $[for f in f_list { ${f.to_tokens()} }]
+            let items: List<Text> = $(stage 2){ lift(names) };
+            quote(0) {
+                $[for item in items {
+                    print(${lift(item)});
+                }]
             }
         }
     }
 }
 ```
 
-### `$$var` — 1 ステージ境界を越える生トークン {#var-raw-tokens-across-one-stage-boundary}
+### マルチステージスプライスの深さ（`$`、`$$`、`$$$`） {#multi-stage-splice-depth}
 
-値ではなく**トークンツリー**を外側のステージから内側の quote にスプライスしたい場合、`$$var` は 1 ステージ分のアンエスケープを行います。`$` を 1 つ追加するごとに 1 ステージが剥がされます。
+先頭の `$` 文字の数によって、スプライスが何段階上の quote レベルから読み取るかが選択されます：
+
+- `$var` — 直接囲んでいる quote の生成元（ステージ `N` のジェネレータ内ではステージ `N - 1`、ステージ 0 の quote 内ではステージ 1）からスプライスします。
+- `$$var` — 1 つ外側の quote レベルからスプライスします（ステージ 1 の quote 内にネストされたステージ 0 の quote へステージ 2 からスプライス）。
+- `$$$var` — 2 つ外側のレベルからスプライスします（ステージ 3 からステージ 0 へ）。
+
+同じ規則が式スプライス（`${expr}`、`$${expr}`）および反復（`$[for ...]`、`$$[for ...]`）にも適用されます。
 
 ```verum
+mount core.meta.token.TokenStream;
+
 meta(2) fn replicate(body: TokenStream) -> TokenStream {
-    quote(2) {
+    quote(1) {
         meta fn inner() -> TokenStream {
-            quote {
-                $$body          // これらのトークンはステージ 2 から
-                                //   そのままステージ 0 へ渡されます
+            quote(0) {
+                $$body   // ステージ 2 からステージ 0 へそのままスプライスされる
             }
         }
     }
 }
 ```
 
-よくある間違いは、二重にネストされた quote の中でトークンを期待して `$body` と書いてしまうことです。この場合、`$body` はステージ 2 ではなくステージ 1 の束縛を探すため、エラーになります。
+内側の `quote(0)` に `$body` と書いた場合、ステージ 2 のパラメータではなく `body` という名前のステージ 1 の束縛が探索されます。
 
 ## ステージ不一致エラー {#stage-mismatch-errors}
 
-コンパイラはすべての束縛とすべてのスプライスのステージを追跡します。不一致は、両側の束縛を特定する診断情報付きの `MacroError` として報告されます。一般的なパターンは次のとおりです。
+コンパイラはすべての関数、quote、および束縛のステージを追跡し、違反時には構造化された `M` シリーズのエラーと `W10xx` リント警告を発生させます：
 
-| エラー                                               | 修正方法                                     |
-|------------------------------------------------------|----------------------------------------------|
-| ステージ 0 からステージ 2 の値を `${x}` として参照する | `${lift(x)}` または `$(stage 2){ x }` を使う |
-| ステージ 1 のトークンを `$x` でステージ 0 にスプライスする | `$$x` を使うか、ステージ 1 で計算してから `lift` する |
-| quote の中からステージ 0 で `TypeInfo.…` を呼び出す  | 呼び出しを `quote { ... }` の外に移動する    |
-| `expr` が `Quotable` でないのに `$expr` を使う       | その型に `Quotable` を実装するか、`lift` する |
+| コード | 原因 | 修正方法 |
+|--------|------|----------|
+| `M006` | `meta(N)` または `quote(M)` における無効なステージレベル | 有効な非負整数のステージレベルを使用する |
+| `M007` | ステージ整合性違反 | クロスステージ呼び出しを上位ステージから下位ステージの順に保つ |
+| `M405` | `QuoteStageError`: `quote(target)` が `target >= current` である | `target < current` を満たすようにする（例：`meta(2) fn` 内では `quote(1)`） |
+| `M406` | `LiftTypeMismatch`: 値をトークンへ持ち上げられない | `lift(...)` を呼び出す前に、持ち上げ可能な表現（プリミティブ、`Text`、`TokenStream`、`List`）を抽出する |
+| `W1000` / `W1001` / `W1002` | ステージリント：quote ステージの不一致、未使用ステージ、またはステージのダウングレード | ステージアノテーションを実際の quote のネストと一致させる |
 
 ## `lift` の制限 {#lift-limits}
 
-すべての値を lift できるわけではありません。コンパイラは `Quotable` 実装を要求します — これはすべての組み込みリテラル型、`TokenStream`、`Ident`、および任意の `List<T: Quotable>` には存在しますが、正規のトークン形式を持たないものには存在しません。以下は `lift` できません。
+コンパイル時の正規なトークン表現を持つ値（`Int`、`Float`、`Bool`、`Char`、`Text` などのプリミティブ、`TokenStream`、`Token`、および持ち上げ可能な値の `List`）は持ち上げることができます。ソース表現を持たない値は持ち上げることができず、**`M406`** で失敗します：
 
-- 関数ポインタやクロージャ（ソース形式を持たない）。
-- `&T` や `&checked T`（参照はコンパイル時の値を持たない）。
-- 不透明ハンドル（ファイル記述子、ミューテックスなど）。
+- 関数ポインタまたはクロージャ。
+- 参照（`&T`、`&checked T`、`&unsafe T`）。
+- 不透明な実行時ハンドル（ソケット、ファイル記述子、ミューテックス）。
 
-lift に失敗すると、問題のある `lift(...)` 呼び出しを指し示し、`Quotable` 実装が欠けている型名を明記した `MacroError` が報告されます。解決策はほとんどの場合、lift する前にシリアライズ可能な関連情報を抽出することです — たとえば、型そのものではなく型の数値 ID を lift します。
+`lift(...)` を呼び出す前に、シリアライズ可能なメタデータ（名前、件数、プリミティブ定数）を抽出してください。
 
 ## ステージングと衛生性 {#staging-and-hygiene}
 
-各ステージは独自の衛生性（ハイジーン）コンテキストを持ちます。ステージ 1 の quote で導入された識別子は、ステージ越境点でスプライスして明示的に輸送しない限り、ステージ 0 からは不可視です。
+各ステージは独自の衛生性スコープ集合を保持します。ネストされたステージ間で互いに区別された状態を保つ必要がある識別子を生成する場合は、`Hygiene.stage_unique_ident(base)`（または `StageInfo.stage_unique_ident(base)`）を使用してください：
 
 ```verum
-meta(2) fn cross_hygiene() -> TokenStream {
-    let outer_name = Hygiene.gensym("outer");
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.Hygiene;
 
-    quote(2) {
+meta(2) fn cross_hygiene() -> TokenStream using [Hygiene] {
+    let outer_name = Token.ident(Hygiene.stage_unique_ident("outer"));
+
+    quote(1) {
         meta fn inner() -> TokenStream using [Hygiene] {
-            let inner_name = Hygiene.gensym("inner");
-            quote {
-                let ${lift(outer_name)} = 1;   // 外側のステージ 2
-                let $inner_name = 2;           // 内側のステージ 1
-                // ${outer_name} と $inner_name は
-                // 2 つの異なる束縛であることが保証されます。
+            let inner_name = Token.ident(Hygiene.stage_unique_ident("inner"));
+            quote(0) {
+                let $$outer_name = 1;  // ステージ 2 で生成された独立した束縛
+                let $inner_name = 2;   // ステージ 1 で生成された独立した束縛
+                $$outer_name + $inner_name
             }
         }
     }
@@ -177,60 +183,54 @@ meta(2) fn cross_hygiene() -> TokenStream {
 
 ## マルチステージコードのデバッグ {#debugging-multi-stage-code}
 
-ステージングのバグは難解になりがちですが、コンパイラは次の 3 つのツールを提供しています。
+1. **`StageInfo` コンテキスト（`core.meta.contexts.StageInfo`）** — `meta fn` の内部から直接ステージ状態を問い合わせ、`CompileDiag.emit_note(...)` 経由でログ出力します：
+   - `StageInfo.current_stage() -> UInt32`
+   - `StageInfo.quote_target_stage() -> UInt32`
+   - `StageInfo.max_stage() -> UInt32`
+   - `StageInfo.quote_depth() -> UInt32`
+   - `StageInfo.is_valid_transition(from, to) -> Bool`
+   - `StageInfo.can_generate(target) -> Bool`
+   - `StageInfo.stage_unique_ident(base) -> Text`
+   - `StageInfo.generation_chain() -> List<StageRecord>`
+   - ステージごとの制限：`stage_iteration_limit()`、`stage_recursion_limit()`、`stage_memory_limit()`、`stage_timeout_ms()`。
 
-1. **`verum build --show-expansions`** は、ビルド内のすべての quote の展開後ソースをステージ情報を保持したままダンプするため、スプライスがどこで境界を越えているかを正確に確認できます。*（未実装 — このフラグは予期しない引数として拒否されます。）*
+2. **ステージ不一致診断** — 問題のあるスパンとともに、現在のステージ、ターゲットステージ、および修正のヒントを診断メッセージ内に報告します。
 
-2. **`StageInfo.current_stage()` / `StageInfo.quote_target_stage()`** は、現在のステージと、囲んでいる quote がスプライスされる先のステージを返します。メタ関数本体からこれらを呼び出し、`CompileDiag.emit_note(...)` で結果を出力して、自分がどのステージにいるかを確認できます。どちらも実在するメソッドです — `StageInfo` は `TypeInfo`、`AstAccess`、`Hygiene`、`CompileDiag` と並んで宣言されている `context` であり、24 個のメソッドを備えています。その中には `max_stage()`、`quote_depth()`、`is_valid_transition(from, to)`、`stage_unique_ident(base)`、`generation_chain()`、および 4 つのステージ制限（`stage_iteration_limit`、`stage_recursion_limit`、`stage_memory_limit`、`stage_timeout_ms`）が含まれます。より短い名前の `current()` と `target()` は利用できません。
+## 実践例 — ステージドカーネル特殊化 {#practical-example-staged-kernel-specialisation}
 
-3. **ステージ不一致診断**は、現在いるステージ、生成しようとしたステージ、期待されていたステージ、およびヒントを明記します。かつてここの記述では**4 つのスパン**（スプライス、束縛、それぞれのステージ、および修正案）を約束していましたが、実際の診断が保持するのは**1 つの**オプショナルなスパンであり、3 つのステージ番号とヒントは別個のスパンではなくメッセージテキストに含まれています。
-
-## 実践例 — ステージ化された特殊化 {#practical-example-a-staged-specialisation}
-
-ニューラルネットワークライブラリが、コンパイル時にフォワードパス関数の型特殊化バージョンを生成する `@specialise_for(shape)` 属性を公開する例です。マクロ自体が形状パラメータを受け取り、実行時ビルド時にさらに特殊化できるメタ関数を生成します。
+ステージ 2 ジェネレータがコンパイル時のテンソル次元を受け取り、その形状に合わせて調整されたステージ 1 メタ関数を出力し、さらにそのメタ関数が計算済みのタイルサイズを組み込んだステージ 0 の実行時関数を出力します：
 
 ```verum
-@proc_macro_attribute(specialise_for)
-pub meta(2) fn specialise_for(
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.{TypeInfo, AstAccess, Hygiene, StageInfo};
+
+public meta(2) fn make_tiled_forward(
+    kernel_name: Text,
     shape: List<Int>,
-    f: FnAst
 ) -> TokenStream
-    using [TypeInfo, AstAccess, Hygiene]
+    using [TypeInfo, AstAccess, Hygiene, StageInfo]
 {
-    quote(2) {
-        // この形状に特殊化されたステージ 1 のメタ関数。
-        meta fn generated_for_shape() -> TokenStream
-            using [TypeInfo, Hygiene]
+    let fn_ident = Token.ident(kernel_name);
+
+    quote(1) {
+        meta fn emit_for_shape() -> TokenStream
+            using [Hygiene]
         {
-            let tile = pick_tile_size($(stage 2){ lift(shape) });
-            quote {
-                fn specialised_forward(input: ${lift_type(shape)})
-                    -> ${lift_type(shape)}
-                {
-                    // tile = $tile を用いた形状固有カーネル。
-                    ${lift(expand_kernel(shape, tile))}
+            let dims: List<Int> = $(stage 2){ lift(shape) };
+            let tile: Int = if dims.is_empty() { 16 } else { dims[0] };
+            quote(0) {
+                public fn $$fn_ident(input: &Tensor) -> Tensor {
+                    tiled_forward_kernel(input, lift(tile))
                 }
             }
         }
-
-        // 生成されたメタ関数を即座に呼び出します。
-        @generated_for_shape
     }
 }
 ```
 
-使用例：
-
-```verum
-@specialise_for([32, 64, 64, 256])
-fn forward(input: Tensor) -> Tensor { ... }
-```
-
-コンパイル時に `specialise_for` はステージ 1 のメタ関数 `generated_for_shape` を生成し、それ自体が即座に展開されることで、選択されたタイルサイズ向けに焼き込まれたステージ 0 の `specialised_forward` 関数が得られます。元の `forward` は正当性テスト用の参照実装として残され、本番環境では特殊化されたバリアントが実行されます。
-
 ## 関連項目 {#see-also}
 
-- **[コンパイルモデル](./compilation-model)** — ステージがマルチパス・コンパイルパイプラインにどのように適合するか。
-- **[Quote と衛生性](./quote-and-hygiene)** — シングルステージのクォーティング（一般的なケース）。
-- **[トークンストリーム API](./token-api)** — ステージ間で値を受け渡すために使う型。
-- **[診断](./error-codes)** — ステージ不一致および lift 失敗の診断。
+- **[コンパイルモデル](./compilation-model)** — マルチパスパイプラインとサンドボックス保証。
+- **[Quote と衛生性](./quote-and-hygiene)** — 単一ステージのクォートと sets-of-scopes 衛生性。
+- **[トークンストリーム API](./token-api)** — `TokenStream`、`Token`、`MetaSpan`、および `StageInfo`。
+- **[診断](./error-codes)** — `M006`、`M007`、`M405`、`M406`、および `W1000`–`W1002`。

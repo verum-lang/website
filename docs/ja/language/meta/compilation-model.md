@@ -1,214 +1,188 @@
 ---
 sidebar_position: 2
 title: コンパイルモデル
-description: "Verum コンパイラがメタプログラミングをどのようにスケジュールするか — マルチパスアーキテクチャ、メタサンドボックス、決定性保証。"
+description: Verum のコンパイラがメタプログラミングをどのようにスケジュールするか — マルチパスアーキテクチャ、メタサンドボックス、決定性保証、およびリソース制限。
 locale: "ja"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "286138f115111709"
+canonicalSha256: "d97802a170fc0c2c"
 slug: "/ja/docs/language/meta/compilation-model"
 ---
 
 # メタプログラミングのコンパイルモデル {#the-metaprogramming-compilation-model}
 
-Verum においてメタプログラミングは後付けの機能ではありません。コンパイラそのものがそれを中心に設計されています。このページでは、コンパイル時コードが**どのように**実行され、**いつ**実行され、**何を**行うことが許可され、**なぜ**それらの制約が存在するのかを基礎から説明します。マクロ、derive、またはリテラルハンドラを書きたい場合は、メタプログラミングセクションの他のどのページよりも先にこのページを読んでください。
+メタプログラミングは、テキストプリプロセッサとして後付けされるのではなく、Verum のコンパイルパイプラインに組み込まれています。このページでは、コンパイル時コードが**いつ**実行されるのか、サンドボックスが**何を**許可し禁止するのか、そして**どの**リソース制限がすべての評価を保護するのかを説明します。
 
 ## 鶏と卵の問題 {#the-chicken-and-egg-problem}
 
-単純なコンパイルパイプラインは次のようになります。
+単純なシングルパスパイプラインでは、名前解決は実行前に生成済みのすべての要素が存在することを求め、一方でマクロ展開は展開前に宣言済みの型やファイル横断の要素が可視であることを求めます。
 
-1. ソースファイル全体をパースする。
-2. 完全に構築されたシンボルテーブルに対してすべての識別子を解決する。
-3. すべての式を型検査する。
-4. マクロを展開する… おや？
+Verum は、展開や意味解析を実行する前に、すべてのモジュールにわたって宣言を登録する**マルチパスコンパイルモデル**によってこの対立を回避します。
 
-マクロ展開が最後である場合、まだ展開されていないマクロへの呼び出しをステップ 2 でどうやって解決できるのでしょうか？マクロ展開が最初である場合、コード生成元となる型をマクロはどうやって検査できるのでしょうか？
+### パス 1 — パース＋登録 {#pass-1-parse-register}
 
-Verum は通常の順序を逆転させ、関数ごとの型検査の前にファイル横断的な登録を実行する**マルチパスコンパイルモデル**によってこれを解決します。順序は次のとおりです。
+cog 内のソースファイルが AST にパースされ、メタレジストリフェーズ（`crates/verum_compiler/src/phases/meta_registry_phase.rs`）がマクロ展開を実行する前にトップレベル宣言を走査します：
 
-### Pass 1 — パース + 登録 {#pass-1-parse-register}
+- `meta fn` 宣言、`@derive_macro("Name")` ハンドラ、`@tagged_literal("tag")` ハンドラ、`@interpolation_handler("name")` ハンドラ、および `@differentiable` 宣言を `MetaRegistry` と `LiteralRegistry` に登録します。
+- メタサンドボックスが外部関数へのコンパイル時呼び出しをブロックできるように、`extern` FFI 宣言を記録します。
+- メタ関数間の循環依存をチェックします（`M005`）。
 
-cog 内のすべてのファイル（およびその推移的依存関係）が並列にパースされます。各 Pass 1 ワーカーは次の処理を行います。
+パス 1 の終了時点で、コンパイラはファイル順や宣言順に関係なく、登録済みのすべてのハンドラのファイル横断ビューを保持しています。
 
-- そのファイルの AST を構築する。
-- トップレベル宣言を走査し、すべての `type`、`fn`、`meta fn`、`context`、`protocol`、および `@meta_macro` を完全修飾パスをキーとする**メタレジストリ**に登録する。
-- 各アイテムの属性リスト、ジェネリックパラメータ、およびシグネチャを記録する — ただし、その本体は記録*しない*。
-- ファイル内にどの `@-attribute` 呼び出しが現れ、その引数が何かを記録する。
+### パス 2 — マクロ展開 {#pass-2-expand-macros}
 
-Pass 1 の終了時点で、コンパイラはプログラムが定義するすべての名前、呼び出す必要があるすべてのマクロ、および各呼び出しがどこに現れるかを把握しています — ただし、関数本体が何をするかはまだ把握していません。
+パス 1 のレジストリを使用して、マクロ展開フェーズがコンパイル時構文を展開します：
 
-### Pass 2 — マクロ展開 {#pass-2-expand-macros}
+1. 組み込みソース導出（`Clone`、`PartialEq`、`Eq`、`Hash`、`TypedRow`、`MysqlTypedRow`、およびプロジェクトの `Ord` と `Default`）が通常の `implement` ブロックを生成します。
+2. タグ付きリテラルが `LiteralRegistry` を通じてパースおよび検証されます。
+3. `MetaLinter` がメタ関数を安全でないパターン（`@safe`/`@unsafe`）について解析します。
+4. クォートのスプライスが健全性（hygiene）システムの下で展開され、続いて意図しない捕捉を検出するためのスプライス後健全性チェックが実行されます。
 
-Pass 1 で構築されたメタレジストリは、展開中の名前解決のためのオラクルとなります。プログラム内の各 `@-attribute` 呼び出しに対して次の処理を行います。
+### パス 3 — 意味解析 {#pass-3-semantic-analysis}
 
-1. レジストリからマクロの `meta fn` を検索する。
-2. 呼び出しの引数をトークンツリーとしてパースする。
-3. それらのトークンを入力として、**メタサンドボックス**（後述）内でメタ関数を実行する。
-4. 出力として `TokenStream` を受け取る。
-5. 元の呼び出し箇所にその出力を AST へとスプライスし戻す。
+展開後、型推論、篩チェック、CBGR（ケイパビリティ付き世代参照）解析、コンテキストチェック、および検証が、展開された AST 上で実行されます。エラーメッセージおよび LSP 診断は、元の位置を指すソーススパンを伴って展開後のコード上で動作します。
 
-ネストしている場合、展開はボトムアップで行われ、マクロの出力にさらなるマクロ呼び出しが含まれる場合は不動点に達するまで反復されます。コンパイラは無限再帰を防ぐために最大展開深度を強制します。後述の**コンパイル時間バジェット**を参照してください。
-
-### Pass 3 — セマンティック解析 {#pass-3-semantic-analysis}
-
-すべてのマクロが展開された後にのみ、コンパイラは**完全に展開された AST** に対して型推論、篩型検査、CBGR（ケイパビリティ付き世代参照）解析、コンテキスト検査、および残りのセマンティックパイプラインを実行します。プログラマがエラーメッセージで目にするものも、LSP がホバーツールチップで表示するものも、すべてこの展開済み形式に対して動作します。
-
-### なぜこの順序が重要なのか {#why-this-order-matters}
-
-- **ファイル横断的な名前解決が機能する**: 独立したビルドシステムなしで機能します。ファイル *A* のマクロはファイル *B* で定義された型を参照できます。Pass 2 が *A* のマクロ呼び出しを展開する前に Pass 1 が *B* の型を登録しているためです。
-- **マクロが利用できる型情報が精密である**: derive 内の `TypeInfo.fields_of<T>()` は、未完成のプレースホルダではなく、プログラマが宣言したフィールドそのものを参照します。
-- **エラーが正しい箇所を指摘する**: 生成された関数本体内部の型エラーは、呼び出し箇所ではなく、それを生成した `quote { ... }` の行を指します。スパンマッピング機構がすべてのスプライスを通じて来歴を追跡します。
-
-### 実践におけるファイル横断解決 {#cross-file-resolution-in-practice}
+### 実践におけるファイル横断名前解決 {#cross-file-resolution-in-practice}
 
 ```verum
-// file: domain/user.vr
-pub type User is { id: Int, name: Text, email: Text };
+// ファイル: domain/user.vr
+public type User is { id: Int, name: Text, email: Text };
 
-// file: api/endpoints.vr
-mount domain.user;
+// ファイル: api/endpoints.vr
+mount domain.user.User;
 
-@derive(Serialize, Deserialize)       // pass 1 が @derive を登録し、
-pub type UserDto is User;             // pass 1 が UserDto を登録し、
-                                      // pass 2 が domain/user.vr の User のフィールドと
-                                      // UserDto の宣言の両方を使って
-                                      // @derive を展開します
+@derive(Clone, PartialEq, Hash)
+public type UserRecord is {
+    user: User,
+    active: Bool,
+};
 ```
 
-シングルパスコンパイラでは、プログラマがファイルを手動で並べ替えたり、型を手動で前方宣言したりする必要があります。Verum ではそのどちらも不要です。
+パス 1 がパス 2 の属性展開より前にすべてのモジュールにわたって宣言を登録するため、`UserRecord` の導出は手動のファイル順序付けや前方宣言なしに `User` を認識できます。
 
 ## メタサンドボックス {#the-meta-sandbox}
 
-`meta fn` はコンパイラ内部で実行されます。もしメタ関数がネットワーク I/O を実行したり、時計を読んだり、任意のサブプロセスを起動したりできれば、コンパイラの出力は入力の純粋関数ではなくなってしまいます — 同じソースを 2 台のマシンでビルドしたときに異なるバイナリが生成されるおそれがあります。これは、決定的なコンパイルと証明付きアーティファクトに依存する cog 配布モデルを持つ言語にとっては論外です。
-
-Verum はすべてのメタ関数に**サンドボックス**を強制します。サンドボックスはパーサー、インタプリタ、型チェッカーの **3 つの層**で強制されます。1 つの層を突破しただけでは違反することはできません。
+`meta fn` はコンパイラ内部で実行されるため、無制限の I/O、クロック、乱数、またはサブプロセスは再現可能ビルドやインクリメンタルキャッシュを破壊します。Verum はパース、静的リント、および評価全体にわたってコンパイル時実行に**サンドボックス**を強制します。
 
 ### サンドボックスが許可するもの {#what-the-sandbox-allows}
 
 | カテゴリ | 許可される操作 |
-|---|---|
-| 算術演算 | すべての演算子、すべての数値型 |
-| コレクション | `List`、`Map`、`Set`、`Text` — 完全な API |
-| クォート処理 | `quote { ... }`、`unquote`、トークンツリー操作 |
-| リフレクション | `TypeInfo`、`AstAccess`、`SourceMap`、`DepGraph`、`ProjectInfo` |
-| 診断 | `CompileDiag.emit_error`、`emit_warning`、`emit_note`、`abort` |
-| 衛生性 | `Hygiene.gensym`、`call_site`、`def_site` |
-| ビルドアセット | `BuildAssets.load_text`、`load_bytes` — *プロジェクトディレクトリ限定スコープ* |
-| キャッシュ | `MacroState.cache_get` / `cache_put` — 入力フィンガープリントをキーとする |
-| 並列計算 | CPU バウンドな並列コンパイル時処理のための `meta async fn` |
+|----------|--------------------|
+| 純粋計算 | すべての算術、論理、制御フロー、パターンマッチ |
+| コレクション | `List`、`Map`、`Set`、`Text` |
+| クォート | `quote { ... }`、`QuoteBuilder`、`TokenStream` 操作 |
+| リフレクション | `TypeInfo`、`AstAccess`、`SourceMap`、`DepGraph`、`ProjectInfo`、`CodeSearch`、`Schema` |
+| 診断 | `CompileDiag.emit_error`、`emit_warning`、`emit_note`、`emit_help`、`diagnostic()` |
+| 健全性 | `Hygiene.gensym`、`call_site`、`def_site`、`mixed_site`、`invocation_id`、`stage_unique_ident` |
+| ビルド資産 | `BuildAssets.load`、`load_text`、`exists`、`list_dir`、`metadata`（プロジェクトスコープの読み取り専用） |
+| キャッシュ | `MacroState.cache_get`、`cache_set`、`memo`、`depend_on_file`、`depend_on_type` |
+| 並列メタ処理 | CPU バウンドなコンパイル時処理のための `meta async fn` |
 
 ### サンドボックスが禁止するもの {#what-the-sandbox-forbids}
 
-| カテゴリ | 禁止される操作 |
-|---|---|
-| ネットワーク I/O | `tcp_connect`、`http.get`、`udp_bind`、ソケットを越えるあらゆる処理 |
-| ファイル I/O（外部） | プロジェクトディレクトリまたはその宣言済みアセットルート外の任意のパス |
-| クロック / 乱数 | `Clock.now`、`Random.next`、`Time.monotonic` — 非決定的 |
-| プロセス起動 | `Process.spawn`、`Command.run`、`execve` への FFI |
-| 可変グローバル変数 | そもそも存在しません。合成しようとするあらゆる試みは捕捉されます |
-| スレッド起動 | 生の `spawn` は拒否されます。許可されるのは `meta async fn` のみであり、CPU バウンドな並列処理に限られます |
+| カテゴリ | 禁止される操作 | エラーコード |
+|----------|----------------------|------------|
+| ネットワーク I/O | ソケット、HTTP クライアント、あらゆるネットワーク呼び出し | `M306` |
+| スコープ外のファイル I/O | あらゆるファイルシステム書き込み、または `BuildAssets` / プロジェクトルート外の読み取り（`..` や絶対パス） | `M306`、`M308` |
+| クロックと乱数 | システムクロック、単調増加タイマー、RNG | `M301` |
+| プロセス生成と FFI | サブプロセス実行および `extern` FFI 呼び出し | `M301` |
+| `unsafe` ブロック | メタコード内の生ポインタ / `unsafe` 構文 | `M307` |
+| 可変グローバル変数 | 呼び出し間で共有される可変グローバル状態 | `M301` |
 
-サンドボックスは**実行時の権限チェックではありません**。禁止された操作は*静的に拒否されます* — メタ関数本体が禁止操作を参照した最初の時点で、パーサーまたはインタプリタが禁止呼び出しを参照して認可された代替手段を指し示す `SandboxError` を発生させます。
+禁止された操作は、静的または評価開始時にサンドボックス診断（`M301`–`M308`）によって拒否されます。
 
 ### 決定性保証 {#determinism-guarantees}
 
-サンドボックスにより、以下の保証が成り立ちます。
+1. **入力によって決定される出力。** 同じソーストークンと `BuildAssets` 入力が与えられれば、メタ関数はすべてのビルドで同一の出力を生成します。
+2. **キャッシュ可能。** `MacroState.cache_get` / `cache_set` およびコンパイラのインクリメンタルキャッシュは、入力フィンガープリントをキーとして結果を保持します。
+3. **再現可能ビルド。** 異なるマシン上で同じ cog をコンパイルしても、同一の VBC（Verum バイトコード）出力と証明メタデータが生成されます。
+4. **安全な cog 配布。** 利用者は、作者のビルドホストを信頼することなく、証明付き cog を検証できます。
 
-1. **入力決定の出力。** 同じトークンツリー入力と同じ `BuildAssets` 内容で呼び出されたメタ関数は、どのビルドでもどのマシンでもビット単位で同一の出力を生成します。
-2. **キャッシュ可能。** インクリメンタルコンパイルキャッシュはメタ関数の入力のフィンガープリントを取得し、以前の出力をそのまま再利用できます。`MacroState.cache_put` はメタ関数が制御する*明示的*キャッシュであり、コンパイラも入力全体のフィンガープリントをキーとする*暗黙的*キャッシュを保持します。
-3. **再現可能なビルド。** 同じ cog を 2 台の異なるマシンで（または同じマシンで 2 日空けて）ビルドしても、同一の VBC（Verum バイトコード）出力が生成されます。証明証明書、バイトオフセット、埋め込みメタデータもすべて一致します。
-4. **安全に配布可能。** cog の VBC ペイロードはそのソースの純粋関数であるため、cog の利用者は作成者のビルドマシンを信頼することなく、ソースに対して証明証明書を検証できます。
+### `BuildAssets` — プロジェクトスコープの読み取り専用ファイル {#buildassets-project-scoped-read-only-files}
 
-### `BuildAssets` — 狭く限定されたファイル I/O の例外 {#buildassets-the-narrow-file-i-o-exception}
-
-ファイル読み込みは特殊なケースです。`VERSION` を読み込んだりスキーマを埋め込んだりするビルドスクリプトは、正当で一般的なパターンです。`BuildAssets` コンテキストは、スコープ限定のファイル I/O API を公開します。
+バージョンファイル、スキーマ、または静的テンプレートの読み込みには `BuildAssets` コンテキストを使用します：
 
 ```verum
+mount core.meta.token.TokenStream;
+mount core.meta.contexts.{BuildAssets, CompileDiag, Hygiene};
+
 meta fn embed_version() -> TokenStream
-    using [BuildAssets, CompileDiag]
+    using [BuildAssets, CompileDiag, Hygiene]
 {
     match BuildAssets.load_text("VERSION") {
         Result.Ok(v) => quote { const VERSION: Text = ${lift(v.trim())}; },
         Result.Err(e) => {
-            CompileDiag.emit_error(&f"failed to read VERSION: {e}", Span.current());
+            CompileDiag.emit_error(
+                f"failed to read VERSION: {e.message()}",
+                Hygiene.call_site(),
+            );
             TokenStream.empty()
         }
     }
 }
 ```
 
-セマンティクス:
+`BuildAssets` が強制するルール：
 
-- パスは常に cog のマニフェストルート、または `verum.toml` の `[assets]` セクションに明示的に列挙されたディレクトリに対して解決されます。絶対パスおよび `..` セグメントを含むパスは拒否されます。
-- 読み込みはビルドの依存関係グラフに記録されます。アセットを編集すると、それを読み込んだすべての `BuildAssets` 使用マクロが無効化されます。
-- 書き込み API は存在しません。メタ関数はファイルシステムを変更できません。
+- パスはプロジェクトルートまたは設定されたアセットディレクトリからの相対パスとして解決され、絶対パスおよび `..` によるトラバーサルはブロックされます（`M308`）。
+- プロジェクトルート外に解決されるシンボリックリンクは、読み取り前に拒否されます。
+- 書き込み API は存在せず、メタ関数はファイルシステムを変更できません。
+- アセットの読み取りは依存関係追跡（`MacroState.depend_on_file`）と統合されています。
 
 ## メタ非同期関数 {#meta-async-functions}
 
-`meta async fn` は、コンパイル時に並列処理を実行する唯一の方法です。これは、50 個の型に対して 50 個の独立した derive を実行したり、50 個の GraphQL スキーマをパースしたりするなど、分解可能な **CPU バウンド**なメタ計算を対象としています。
+`meta async fn` は CPU バウンドな並列コンパイル時処理（例：独立した型やスキーマの並行処理）をサポートします：
 
 ```verum
-meta async fn generate_all<T: TypeList>() -> TokenStream
+mount core.meta.token.TokenStream;
+mount core.meta.contexts.{TypeInfo, AstAccess};
+
+meta async fn generate_all(names: List<Text>) -> TokenStream
     using [TypeInfo, AstAccess]
 {
-    let types = T.enumerate();
-    let streams = types.iter()
-        .par_map(|t| generate_one(t).await)   // メタ処理を並列実行
-        .collect();
-    TokenStream.concat(streams)
+    let mut out = TokenStream.empty();
+    for name in names {
+        let part = generate_one(name).await;
+        out = out.append(part);
+    }
+    out
 }
 ```
 
-`meta async` 内部でもサンドボックス規則は緩和されません。特に、`meta async fn` を使用して I/O を並行実行することは**できません** — そもそも I/O を一切実行できないためです。コンパイラはこれを型レベルで強制します。メタ関数内部では、`Http`、`FileSystem`、`Database`、およびその他のランタイムコンテキストはスコープ外となります。
+`meta async fn` 内でもサンドボックスルールは厳格に強制されます。実行時 I/O コンテキスト（`Http`、`FileSystem`、`Database`）がコンパイル時にスコープへ入ることはありません。
 
-## メタリンター {#the-meta-linter}
+## メタリンタ {#the-meta-linter}
 
-厳格なサンドボックスを超えて、静的解析パスは*許可されてはいるが疑わしい*パターンに対して警告を出します。例:
+厳格なサンドボックスチェックに加えて、`MetaLinter`（`crates/verum_compiler/src/meta/linter/`）は `meta fn` 本体のセキュリティおよび安全上の危険を静的に解析します：
 
-- derive 先の型のプライベートフィールドを読み取る derive マクロ。通常は derive 内のバグです。
-- 基底ケースなしに再帰的に自身を展開するメタ関数。コンパイラはいずれにせよ深度制限を強制しますが、リントはそれをより早い段階で捕捉します。
-- 現在のステージで解決できない `@-invocation` を出力に含む属性マクロ。
-- サンドボックス内であるにもかかわらず観測上非決定的である `meta fn` — 例: 型付けされていないキーを持つ `Map` のイテレーション順序への依存。
+- **セキュリティパターン（エラー）：** SQL インジェクション、コマンドインジェクション、パストラバーサル、動的コード実行、安全でないメモリアクセス、隠蔽された I/O、グローバル状態の変異、および機密データの露出。
+- **安全性とパフォーマンスの警告：** 外部入力を用いたエスケープされていない文字列連結やフォーマット、無検査キャスト、コンパイル時パニックの可能性（`panic` / `unwrap`）、非有界の再帰やループ、実行時 API へのアクセス、非決定的操作、および高い循環的複雑度。
+- **安全性アノテーション：** `@safe` が付与された `meta fn` で安全でないパターンが検出されるとリントエラーで失敗し、注釈のない関数で安全でないパターンが検出されると警告が出力されて自動的に `@unsafe` としてマークされます。
 
-リンターの検出結果は `verum build` の出力および LSP に表示されます。有効なチェックのセットは `verum.toml` の `[meta.linter]` で設定でき、個々のチェックはメタ関数の宣言箇所で `@allow(...)` 属性を付けることで抑制できます。診断カテゴリの権威ある一覧については[診断](./error-codes)ページを参照してください。
+完全な診断カタログについては、[診断コード](./error-codes)を参照してください。
 
-## 可観測性 — `--show-expansions` {#observability-show-expansions}
+## コンパイル時リソース制限 {#compilation-time-resource-limits}
 
-:::note{title="未実装"}
+すべてのメタ呼び出しは、`ResourceLimiter`（`crates/verum_compiler/src/meta/sandbox/resource_limits.rs`）によって強制される明示的なリソース制限の下で実行されます：
 
-`--show-expansions` は現在の `verum build` または `verum check` が受け付けるフラグではありません — どちらも `error: unexpected argument '--show-expansions' found` を返します。以下のセクションは意図されているツールについて説明しています。
+| リソース | サンドボックスデフォルト | 制限的プロファイル | 許容的プロファイル | エラーコード |
+|----------|-----------------|---------------------|--------------------|------------|
+| ループ反復回数 | `1_000_000` | `10_000` | `100_000_000` | `M304` |
+| 再帰深度 | `1_000`（`core.meta` では `DEFAULT_RECURSION_LIMIT = 256`） | `100` | `10_000` | `M303` |
+| メモリ割り当て | `100 MB`（`core.meta` では `DEFAULT_MEMORY_LIMIT = 64 MB`） | `10 MB` | `1 GB` | `M302` |
+| 実行タイムアウト | `30_000 ms`（30 秒） | `5_000 ms`（5 秒） | `300_000 ms`（5 分） | `M305` |
 
-:::
+`meta fn` は、コンパイル時に `MetaRuntime`（`MetaRuntime.recursion_limit()`、`iteration_limit()`、`memory_limit()`、`timeout_ms()`）を通じて、またはステージ単位で `StageInfo`（`stage_recursion_limit()`、`stage_iteration_limit()`、`stage_memory_limit()`、`stage_timeout_ms()`）を通じてアクティブな制限を参照できます。
 
-コンパイル時コードはその性質上、実行時デバッガからは見えません。`verum build`（または `verum check`）に `--show-expansions` を渡すと、ビルド内のすべてのマクロ呼び出しについて展開後のソースが出力され、生成されたトークンには呼び出し元へと遡れる `/* generated by @derive(Clone) at src/user.vr:3 */` コメントが付与されます。
+マクロがリソース予算に近づいた場合は、制限を引き上げるのではなく、`MacroState.memo` / `MacroState.cache_set` を使って反復する部分計算をキャッシュしてください。
 
-同じ情報は LSP を通じてインタラクティブにも利用できます — マクロ呼び出しにホバーすると、エディタ内に展開結果がインライン表示されます。
+## 可観測性 {#observability}
 
-## コンパイル時間バジェット {#compilation-time-budget}
-
-メタプログラミングにはコストが伴い、そのコストは可視化されています。次の 4 つの制限が適用されます。
-
-- **時間制限** — 単一のメタ関数呼び出しにはデフォルトで 10 秒のバジェットが与えられます。
-- **メモリ制限** — 単一のメタ関数のヒープはデフォルトで 256 MB に上限が設定されています。
-- **深度制限** — メタ関数の再帰はデフォルトで 256 回の呼び出し深度に上限が設定されています。
-- **決定性チェック** — インクリメンタルコンパイルキャッシュが、同一のフィンガープリントを持つ 2 回の呼び出しで異なる出力が生成されたことを報告した場合、結果をキャッシュせずにビルドを中止します。これは安全網であり、これに該当した場合はコンパイラのバグを示します。
-
-すべての制限は、メタ関数自体に適用するメタ属性によって関数ごとに調整できます。
-
-```verum
-@meta[recursion_limit = 1000]
-meta fn deep_walker(node: AstNode) -> TokenStream { ... }
-
-@meta[timeout = 60_000]        // 60 秒
-@meta[memory   = 1024]         // 1 GB
-meta fn heavy_codegen(schema: Text) -> TokenStream { ... }
-```
-
-本番環境でこれらの制限を引き上げるのが正しい解決策であることはまれです。通常は、マクロが `MacroState.cache_*` を通じて中間結果をキャッシュするか、いくつかの小さな呼び出しに分割されるべきであることを意味します。制限に達すると、診断は問題のあるメタ関数、設定されたバジェット、およびバジェットが尽きた箇所を特定します。
+`CompileDiag` を通じて出力されたコンパイル時診断は `verum build`、`verum check`、および LSP に直接表示され、`MetaBench` はメタコード内でコンパイル時タイマーとメモリカウンタを公開します。展開後のソースをダンプするための専用 CLI フラグ（`--show-expansions` など）は、現在 `verum build` や `verum check` には実装されていません。
 
 ## 関連項目 {#see-also}
 
-- **[マクロの種類](./macro-kinds)** — derive、属性、関数様、宣言的 — 4 つの表層形式とそれぞれの使い分け。
-- **[クォートと衛生性](./quote-and-hygiene)** — `quote { ... }` がどのようにトークンツリーを構築し、衛生性モデルがどのようにキャプチャを防ぐか。
-- **[ステージング](./staging)** — N ステージクォート、`lift`、クロスステージ参照。
-- **[トークンストリーム API](./token-api)** — メタ関数が操作する `TokenStream`、`Ident`、`Literal`、および `Span` 型。
-- **[エラーコード](./error-codes)** — メタサブシステムが発行するすべての M4xx、M5xx、ML6xx コード。
+- **[マクロの種類](./macro-kinds)** — derive、属性、関数形式、および宣言的マクロ形式。
+- **[クォートと健全性](./quote-and-hygiene)** — `quote { ... }`、`QuoteBuilder`、および sets-of-scopes 健全性。
+- **[ステージング](./staging)** — N ステージクォート、`lift`、およびステージ横断参照。
+- **[トークンストリーム API](./token-api)** — `TokenStream`、`Token`、`Literal`、および `MetaSpan`。
+- **[診断コード](./error-codes)** — メタサブシステムが出力するすべての `M0xx`–`M6xx`、`E0410`、`E0441`–`E0446`、および `W04xx` コード。

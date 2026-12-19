@@ -1,131 +1,191 @@
 ---
 sidebar_position: 8
 title: 組み込み関数
-description: "`print`、`assert`、`panic`、`join` など、コンパイラが提供する関数の完全なレジストリ。"
+description: コンパイラが提供する Verum の組み込み関数、プリミティブ型、およびマクロを用いない言語構文の正規リファレンス。
 locale: "ja"
 canonicalId: "reference/builtins"
-canonicalSha256: "847a9c509f72cf90"
+canonicalSha256: "f68a723b8fc1cd64"
 slug: "/ja/docs/reference/builtins"
 ---
 
 # 組み込み関数 {#built-in-functions}
 
-少数の関数は標準ライブラリではなく**コンパイラによって直接提供**されます。これらは通常の関数呼び出しとして記述されます（Verum には Rust のような `!` 接尾辞付きマクロはありません）が、その実装はコンパイラに組み込まれています。
+Verum には **`!` 接尾辞マクロはありません**。`print`、`assert`、`panic`、
+`join` といった日常的な操作は通常の関数呼び出し構文で呼び出され、文字列補間には
+`f"..."` リテラル、パターン判定には `is` 演算子、コンパイル時メタプログラミングには
+`@` 接頭辞（`@cfg`、`@const`、`@derive`、`@type_name`）を使用します。
 
-このページはカテゴリ別に整理された正規のレジストリです。
-
-文法リファレンス:
-
-```ebnf
-builtin_call = builtin_name , '(' , [ argument_list ] , ')' ;
-
-builtin_io            = 'print' | 'eprint' ;
-builtin_assertion     = 'assert' | 'assert_eq' | 'assert_ne' | 'debug_assert' ;
-builtin_control_flow  = 'panic' | 'unreachable' | 'unimplemented' | 'todo' ;
-builtin_async         = 'join' | 'try_join' | 'join_all' | 'select_any' | 'ready' | 'pin' ;
+```verum
+fn main() {
+    let name = "Verum";
+    let version = 1;
+    print(f"Hello, {name} v{version}");
+    assert(version > 0, "version must be positive");
+    assert_eq(version + 1, 2);
+}
 ```
 
-## I/O {#i-o}
+文法リファレンス（`grammar/verum.ebnf`、§2.20）：
+
+```ebnf
+builtin_call         = builtin_name , '(' , [ argument_list ] , ')' ;
+
+builtin_io           = 'print' | 'eprint' ;
+builtin_assertion    = 'assert' | 'assert_eq' | 'assert_ne' | 'debug_assert' ;
+builtin_control_flow = 'panic' | 'unreachable' | 'unimplemented' | 'todo' ;
+builtin_async        = 'join' | 'try_join' | 'join_all' | 'select_any' | 'ready' | 'pin' ;
+builtin_name         = builtin_io | builtin_assertion | builtin_control_flow | builtin_async ;
+```
+
+---
+
+## 入出力 {#i-o}
 
 ### `print` {#print}
 
 ```verum
-fn print(args: ...Display);
+fn print<T: Display>(value: T);
 ```
 
-引数をスペース区切りで標準出力に書き込み、末尾に改行を出力します。`Display` を実装する任意の個数の値を受け取ります。
+`value` をフォーマットし、末尾に改行を付けて標準出力へ書き込みます。複数の値や
+フォーマット済みフィールドを出力する場合は、`f"..."` フォーマットリテラルを
+使用してください：
 
 ```verum
 print("hello");                     // hello
-print("x =", x, "y =", y);          // x = 3 y = 4
-print(f"value: {x}");               // value: 3   （フォーマット文字列）
+print(42);                          // 42
+print(f"x = {x}, y = {y}");         // x = 3, y = 4
 ```
 
-`print` は**組み込み関数**であり、これを呼び出す関数に `using [...]` 句は**不要**です。標準出力は、ユーザー定義コンテキスト機構をバイパスする少数の組み込み作用（`print`、`eprint`、`println`、`assert`、`panic`、`unreachable`、`todo`、`unimplemented`）の 1 つです。ユーザー宣言コンテキスト（`Logger`、`Database`、`Clock` など）には、引き続き明示的な `using [...]` 宣言が必要です。
+`print` はコンパイル時の `IO` **計算特性**（Computational Property）を持つ
+コンパイラ組み込み関数です（そのため `pure fn` 内で呼び出すとコンパイル時に
+拒否されます）。`using [...]` 実行時コンテキスト句は**不要**です。ユーザー定義の
+実行時コンテキスト（`Logger`、`Database`、`Clock` など）は、引き続き
+`using [...]` と `provide` によって明示的に扱います。
 
 ### `eprint` {#eprint}
 
 ```verum
-fn eprint(args: ...Display);
+fn eprint<T: Display>(value: T);
 ```
 
-`print` と同じ動作ですが、標準エラー出力に書き込みます。
+`value` を標準エラー出力へ書き込みます。`print` と同様に `IO` 計算特性を
+持ち、`using [...]` コンテキスト句は不要です。
 
 ```verum
 eprint(f"Error: could not open {path}");
 ```
 
+より低水準のストリームハンドル（`stdout()`、`stderr()`、`stdin()`、`read_line()`）
+が必要な場合は、`core.io.stdio` をマウントしてください。
+
+---
+
 ## アサーション {#assertions}
 
-アサーションは失敗時に `panic` を呼び出す実行時チェックです。`@verify(static)` または `@verify(formal)` の下では、SMT エンジンがコンパイル時にもこれらを検証します。証明可能な反例を伴う失敗アサーションはコンパイルエラーになります。
+アサーションは実行時に不変条件を検査し、失敗すると `panic` を呼び出します。
+`@verify(static)` または `@verify(formal)` の下では、検証器がこれらを静的にも
+検査するため、証明可能な反例はコンパイル時に検出されます。
 
 ### `assert` {#assert}
 
 ```verum
 fn assert(condition: Bool);
-fn assert(condition: Bool, message: Text);
+fn assert(condition: Bool, msg: Text = "assertion failed");
 ```
 
 `condition` が `true` でない場合にパニックします。
 
 ```verum
 assert(x > 0);
-assert(list.len() > 0, "list must be non-empty");
+assert(items.len() > 0, "items must be non-empty");
 ```
 
 ### `assert_eq` / `assert_ne` {#asserteq-assertne}
 
 ```verum
-fn assert_eq<T: Eq + Debug>(left: T, right: T);
-fn assert_ne<T: Eq + Debug>(left: T, right: T);
+fn assert_eq<T: Eq + Debug>(left: T, right: T, msg: Text = "assertion failed: left != right");
+fn assert_ne<T: Eq + Debug>(left: T, right: T, msg: Text = "assertion failed: left == right");
 ```
 
-どちらのアサーションも、左オペランドを評価し、次に右オペランドをそれぞれ 1 回ずつ評価します。`left == right` と同じ等価演算を使用します。`assert_eq` はオペランドが異なるときに失敗し、`assert_ne` は等しいと比較されたときに失敗します。失敗した期待値を識別するために、第 3 引数として文字列リテラルを渡すことができます。2 引数の場合、失敗メッセージはそれぞれ `assertion failed: left != right` または `assertion failed: left == right` となります。
+どちらのアサーションも `left`、次いで `right` をそれぞれ 1 回ずつ評価し、
+`left == right` と同じ等価比較を行います。`assert_eq` は両者が異なるときに
+パニックし、`assert_ne` は等しいと評価されたときにパニックします。デフォルトの
+失敗メッセージを上書きするには、第 3 引数に `Text` を渡してください。
 
 ```verum
-assert_eq(result, expected);
-assert_ne(connection_id, 0);
+assert_eq(total, expected);
+assert_ne(connection_id, 0, "connection ID must be non-zero");
 ```
 
 ### `debug_assert` {#debugassert}
 
 ```verum
 fn debug_assert(condition: Bool);
-fn debug_assert(condition: Bool, message: Text);
+fn debug_assert(condition: Bool, msg: Text = "debug assertion failed");
 ```
 
-`assert` と同じですが、**リリースビルド（`verum build --release`）では省略**されます。ホットパスにおけるコストの高い不変条件のチェックに使用します。
+デバッグビルドでは `assert` と同一ですが、**リリースビルド**
+（`verum build --release`）**では完全に削除されます** — デバッグアサーションが
+無効な場合、条件式そのものも評価されません。ホットパスにおける高コストな不変条件の
+チェックに使用してください。
 
 ```verum
 debug_assert(balance >= 0, "invariant broken after ledger update");
 ```
 
+`core.base.panic` モジュール（`core.prelude` で再エクスポート）には、
+`debug_assert_eq`、`debug_assert_ne`、`assert_some`、`assert_none`、
+`assert_ok`、`assert_err`、`assert_approx_eq`、`assert_panics` も用意されています。
+
+### `static_assert` {#staticassert}
+
+```verum
+fn static_assert(condition: Bool);
+fn static_assert(condition: Bool, msg: Text);
+```
+
+`condition` をコンパイル時に評価します（リテラル、算術演算、比較演算、
+`offset_of(T, field)`、および `T.size`、`T.alignment`、`T.stride` などの
+型プロパティを畳み込みます）。成功時は実行時コードを一切出力せず、条件が `false`
+であるかコンパイル時に畳み込めない場合はコンパイルを失敗させます。
+
+```verum
+static_assert(Int.size == 8, "Int must be 64-bit");
+```
+
+---
+
 ## 制御フロー {#control-flow}
 
-これらの関数は **never 型**（`!`）を返します。コンパイラはその呼び出し元を発散（diverge）するものとして扱い、そのスコープ内の後続のコードは到達不能とみなされます。
+制御フローの組み込み関数は **never 型**（`!`）を返し、`Divergent` 計算特性を
+持ちます。コンパイラは呼び出し以降のコードを到達不能として扱います。
 
 ### `panic` {#panic}
 
 ```verum
-fn panic(message: Text) -> !;
-fn panic(args: ...Display) -> !;
+fn panic(msg: Text) -> !;
 ```
 
-エラーメッセージとともに現在のタスクまたはプロセスを終了させます。スレッド内では（巻戻し（unwinding）が有効な場合）スタックを巻き戻してナーサリーへ伝播させ、`#[no_std]` 環境ではアボートします。
+エラーメッセージ（必要に応じて `f"..."` でフォーマット）を伴って現在のタスクまたは
+プロセスを終了します。アンワインドが有効なホスト実行環境では、パニックは外側の
+`nursery` または `catch_unwind` 境界まで伝播します。ベアメタル構成
+（`@cfg(runtime = "embedded")` または `@cfg(runtime = "no_runtime")`）では、
+`panic` は組み込みパニックハンドラを呼び出すかアボートします。
 
 ```verum
-panic(f"unexpected state {state}");
-panic("not implemented for tagged variant");
+panic(f"unexpected state: {state}");
+panic("invariant violated");
 ```
 
 ### `unreachable` {#unreachable}
 
 ```verum
-fn unreachable() -> !;
-fn unreachable(message: Text) -> !;
+fn unreachable(msg: Text = "entered unreachable code") -> !;
 ```
 
-"unreachable code reached" というメッセージでパニックします。入力を網羅しているがコンパイラには網羅性を証明できない `match` アームや、不変条件によって絶対に実行されないことが保証されている箇所で使用します。
+プログラムの不変条件により実行され得ないことが保証されている分岐を示し、実行時に
+到達した場合はパニックします。
 
 ```verum
 match tag {
@@ -138,20 +198,21 @@ match tag {
 ### `unimplemented` {#unimplemented}
 
 ```verum
-fn unimplemented() -> !;
-fn unimplemented(reason: Text) -> !;
+fn unimplemented(msg: Text = "not implemented") -> !;
 ```
 
-"not yet implemented" でパニックします。意味的には `todo()` と等価ですが、本体を未実装のまま残す予定の場合（ユーザーが埋める必要のあるインターフェーススタブなど）に `unimplemented` を使用します。
+`"not implemented"`（または指定されたメッセージ）でパニックします。意図的に
+未実装のままにしているプロトコルやインターフェースのスタブに使用してください。
 
 ### `todo` {#todo}
 
 ```verum
-fn todo() -> !;
-fn todo(note: Text) -> !;
+fn todo(msg: Text = "not yet implemented") -> !;
 ```
 
-"todo" でパニックします。開発中にプレースホルダを残すために使用します。`verum lint` ツールは `todo()` 呼び出しを警告として報告します。
+`"not yet implemented"`（または指定されたメッセージ）でパニックします。開発中の
+作業プレースホルダとして使用してください。残っている `todo()` 呼び出しは
+`verum lint` によって警告されます。
 
 ```verum
 fn render(shape: Shape) -> Pixels {
@@ -162,23 +223,36 @@ fn render(shape: Shape) -> Pixels {
 }
 ```
 
+---
+
 ## 非同期プリミティブ {#async-primitives}
 
-すべての非同期組み込み関数には非同期ランタイムコンテキストが必要です。[非同期と並行性](/ja/docs/language/async-concurrency)を参照してください。
+非同期コンビネータには非同期実行コンテキストが必要です。詳細は
+[非同期と並行処理](/ja/docs/language/async-concurrency)を参照してください。文法では
+6 つの組み込み非同期名（`join`、`try_join`、`join_all`、`select_any`、`ready`、
+`pin`）が定義されており、コンパイラおよび `core.async` / `core.base.memory` によって
+提供されます。
 
 ### `join` {#join}
 
 ```verum
-async fn join<A, B>(a: Future<A>, b: Future<B>) -> (A, B);
-async fn join<A, B, C>(a: Future<A>, b: Future<B>, c: Future<C>) -> (A, B, C);
-// …最大 8 引数まで
+async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
+    fut_a: FA,
+    fut_b: FB,
+) -> (A, B);
+// コンパイラ組み込みは 2 つ以上の future に対応。core.async は join3, join4, join5 もエクスポートします。
 ```
 
-すべてのフューチャを並行して実行します。すべてが完了した時点で結果をタプルとして返します。いずれかのフューチャがパニックした場合、残りはキャンセルされ、そのパニックが再送出されます。
+すべての future を並行してポーリングし、すべての future が完了した時点で各出力の
+タプルへ解決します。
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {
-    let (hdr, body, footer) = join(fetch_header(), fetch_body(), fetch_footer()).await;
+    let (hdr, body, footer) = join(
+        fetch_header(),
+        fetch_body(),
+        fetch_footer(),
+    ).await;
     Page { header: hdr, body, footer }
 }
 ```
@@ -186,14 +260,16 @@ async fn load_page() -> Page using [Http, Database] {
 ### `try_join` {#tryjoin}
 
 ```verum
-async fn try_join<A, B, E>(
-    a: Future<Result<A, E>>,
-    b: Future<Result<B, E>>,
+async fn try_join<A, B, E,
+    FA: Future<Output = Result<A, E>>,
+    FB: Future<Output = Result<B, E>>>(
+    fut_a: FA,
+    fut_b: FB,
 ) -> Result<(A, B), E>;
-// …最大 8 引数まで
 ```
 
-`join` と同様ですが、最初の `Err` で短絡終了（short-circuit）します。タプルのすべての要素は同じエラー型を持つ必要があります。
+`join` と同様ですが、最初の `Result.Err` が発生した時点で短絡評価します。
+`core.async.select` では `try_join3` および `try_join_all` も提供されています。
 
 ```verum
 let (rows, meta) = try_join(db.rows(), db.meta()).await?;
@@ -202,57 +278,139 @@ let (rows, meta) = try_join(db.rows(), db.meta()).await?;
 ### `join_all` {#joinall}
 
 ```verum
-async fn join_all<T>(futures: List<Future<T>>) -> List<T>;
+async fn join_all<T, F: Future<Output = T>>(futures: List<F>) -> List<T>;
 ```
 
-同じ結果型を持つ可変個のフューチャを実行し、すべての結果を `List<T>` として返します。いずれかのパニックは伝播します。
+同種の future の動的なリストを並行実行し、入力と同じ順序で結果を `List<T>` として
+返します。
 
-### `select_any` {#selectany}
+### `select_any` / `select_all` {#selectany-selectall}
+
+文法上、`select_any` は動的な競合呼び出し名として予約されています。
+`core.async` では、future のリストに対する動的な競合は `select_all` によって
+提供されます（2 つの future 向けの `select_either` および `race`、ならびに
+異種の分岐を扱う組み込み `select { ... }` 式とあわせて用意されています）：
 
 ```verum
-async fn select_any<T>(futures: List<Future<T>>) -> (T, Int, List<Future<T>>);
+mount core.async.{select_all, SelectAllResult, SelectError};
+
+async fn first_response<T, F: Future<Output = T>>(
+    futures: List<F>,
+) -> Result<SelectAllResult<T, F>, SelectError> {
+    select_all(futures).await
+}
 ```
 
-**最初**のフューチャが完了した時点で完了します。結果、勝利したフューチャのインデックス、および残りの（ポーリングされていない）フューチャのリストを返します。
-
-```verum
-let (winner, idx, rest) = select_any([fast, medium, slow]).await;
-print(f"task {idx} won with {winner}");
-// `rest` はまだ生存しているため、破棄するか再度 await できます。
-```
+`SelectAllResult<T, F>` は `{ value, index, remaining }` を返します。ここで
+`remaining` には未完了の future が格納されます。空のリストを渡すと
+`Result.Err(SelectError.EmptyInput)` を返します。
 
 ### `ready` {#ready}
 
 ```verum
-fn ready<T>(value: T) -> Future<T>;
+fn ready<T>(value: T) -> ReadyFuture<T>;
 ```
 
-同期値を即座に準備完了となる `Future<T>` でラップします。フューチャを期待するスタブや制御フローで便利です。
+同期的な値を、初回のポーリングで即座に解決する `Future<Output = T>` にラップします
+（`core.async` からエクスポートされています）。
 
 ```verum
-let fut: Future<Int> = ready(42);
-let x = fut.await;      // 42
+mount core.async.ready;
+
+let x = ready(42).await;      // 42
 ```
 
-### `pin` {#pin}
+### `pin` / `Pin<T>` {#pin-pin}
 
 ```verum
-fn pin<T>(value: T) -> Pin<T>;
+// core.base.memory 内のプレリュード型：
+public type affine Pin<T> is { storage: Heap<T> };
+// Pin.new(value: T) -> Pin<T>
 ```
 
-自己参照フューチャを安全にポーリングできるよう、値を現在のメモリ位置に固定（ピン留め）します。ほとんどのユーザーは `async` 展開を通じて間接的に `pin` を利用するため、手動で使用することはほとんどありません。
+自己参照的な future やジェネレータを安全にポーリングできるよう、値を安定した
+アドレスにピン留めします。`Pin<T>` は `core.base.memory`（`core.prelude` に
+含まれます）で定義されており、`Pin.new(value)` でピン留めされた値を構築します。
+
+---
+
+## プリミティブ型とプレリュード {#primitive-types-and-prelude}
+
+### 文法上のプリミティブ型 {#grammar-primitive-types}
+
+文法（`grammar/verum.ebnf`）およびパーサは、以下の組み込み型を直接定義しています：
+
+| 型 | 意味 |
+|---|---|
+| `Int` | デフォルトの 64 ビット符号付き整数（`Int64`）。 |
+| `Float` | デフォルトの 64 ビット IEEE 754 浮動小数点数（`Float64`）。 |
+| `Bool` | 真偽値（`true` / `false`）。 |
+| `Char` | Unicode スカラ値（`'a'`、`'λ'`）。 |
+| `Text` | 所有される UTF-8 セマンティックテキスト型。 |
+| `()` | ユニット型（単一の値 `()`）。 |
+| `!` | Never / ボトム型（発散する式。すべての型の部分型）。 |
+| `unknown` | トップ型（すべての型のスーパータイプ。`is` または `match` による絞り込みが必要）。 |
+| `Interval` | 端点 `i0` と `i1` を持つキュービカル区間型。 |
+| `Prop` | 証明無関係な命題の宇宙（`Prop : Type(1)`）。 |
+
+### 固定幅数値型（`core.base.primitives`） {#fixed-width-numeric-types-core-base-primitives}
+
+`Int` と `Float` に加えて、`core.base.primitives`（`core.prelude` に含まれます）
+ではビット幅を明示した整数型および浮動小数点数型が提供されます：
+
+- **符号付き整数**：`Int8`、`Int16`、`Int32`、`Int64`、`Int128`、`ISize`
+- **符号なし整数**：`UInt8`（別名 `Byte`）、`UInt16`、`UInt32`、
+  `UInt64`、`UInt128`、`USize`
+- **IEEE 754 浮動小数点数**：`Float32`、`Float64`
+
+### 厳選プレリュード（`core/mod.vr` の `core.prelude`） {#curated-prelude-core-prelude-in-core-mod-vr}
+
+すべての Verum モジュールは `core.prelude` を自動的にマウントします。ここには
+言語自体が依存する名前のみが含まれます：
+
+- **コアキャリア型**：`Maybe<T>`（`Some`、`None`）、`Result<T, E>`（`Ok`、`Err`）、
+  `Ordering`（`Less`、`Equal`、`Greater`）、`Error`
+- **セマンティックコレクションとテキスト**：`Text`、`List<T>`、`Map<K, V>`、`Set<T>`
+- **メモリとセル**：`Heap<T>`、`Shared<T>`、`Pin<T>`、`Cell<T>`、`RefCell<T>`、
+  `drop`
+- **コアプロトコルとイテレーション**：`Eq`、`PartialEq`、`Ord`、`PartialOrd`、
+  `Clone`、`Copy`、`Default`、`Debug`、`Display`、`Hash`、`Send`、`Sync`、
+  `Unpin`、`Iterator`、`IntoIterator`、`Range`、`RangeInclusive`、`range`、
+  `range_inclusive`
+- **パニックとアサーションのヘルパー**：`panic`、`abort`、`exit`、`assert`、
+  `assert_eq`、`assert_ne`、`debug_assert`、`debug_assert_eq`、
+  `debug_assert_ne`、`unreachable`、`unimplemented`、`todo`、`dbg`
+
+それ以外の機能 — ファイルシステム I/O、同期プリミティブ、数学関数、ネットワーク、
+時刻、標準コンテキストなど — は、`mount` を使って明示的にマウントします。
+
+---
 
 ## 時刻・システム組み込み関数 {#time-system-intrinsics}
 
-`core.intrinsics.runtime.time` から提供され、すべての cog で自動的にマウントされます。これらは OS クロックへの直接ラッパーであり、コストはそれぞれのプラットフォームにおける 1 回のシステムコール、または 1 回の `mach_absolute_time` / `QueryPerformanceCounter` 呼び出しと同等です。
+`core.intrinsics.runtime.time` で宣言され（`core.intrinsics` で再エクスポート）、
+必要に応じて明示的にマウントします：
+
+```verum
+mount core.intrinsics.runtime.time.{
+    monotonic_nanos, realtime_nanos, realtime_secs,
+    num_cpus, sleep_ms, sleep_ns,
+};
+```
+
+これらは libc に依存せず、OS のクロックプリミティブへ直接ローワリングされます。
+対象は Linux（VDSO `clock_gettime`）、macOS（`libSystem` `mach_absolute_time` /
+`gettimeofday`）、および Windows（`kernel32` `QueryPerformanceCounter` /
+`GetSystemTimeAsFileTime`）です。
 
 ### `monotonic_nanos` {#monotonicnanos}
 
 ```verum
-fn monotonic_nanos() -> UInt64
+public fn monotonic_nanos() -> UInt64;
 ```
 
-単調増加する不透明な基準点（Linux ではカーネル起動時、macOS では `mach_absolute_time`）からの経過ナノ秒数を返します。返される値に Unix エポックとしての意味はないため、*差分*の計測にのみ使用してください。
+不透明な単調増加クロックからのナノ秒を返します。経過時間の差分計測にのみ使用して
+ください — ウォールクロックの調整（NTP ステップや夏時間）の影響を受けません：
 
 ```verum
 let t0 = monotonic_nanos();
@@ -260,51 +418,58 @@ do_work();
 let elapsed_ns = monotonic_nanos() - t0;
 ```
 
-実時刻の調整（NTP ステップ、サマータイム、ユーザーによる時刻変更）の影響を受けません。ベンチマーク、タイムアウト、レート制限における唯一の正しい選択肢です。
-
 ### `realtime_nanos` {#realtimenanos}
 
 ```verum
-fn realtime_nanos() -> UInt64
+public fn realtime_nanos() -> UInt64;
 ```
 
-Unix エポック（1970-01-01T00:00:00Z UTC）からの経過ナノ秒数です。タイムスタンプやログに使用してください。クロックが逆行する可能性があるため、時間間隔の計測には使用**しない**でください。
+Unix エポック（`1970-01-01T00:00:00Z` UTC）からの経過ナノ秒を返します。タイム
+スタンプやログ記録に使用してください。ウォールクロックは逆行する可能性があるため、
+経過時間の計測には使用しないでください。
 
 ### `realtime_secs` {#realtimesecs}
 
 ```verum
-fn realtime_secs() -> Int64
+public fn realtime_secs() -> Int64;
 ```
 
-Unix エポックからの経過秒数（整数）です。`realtime_nanos` と同じ注意点があります。
+Unix エポックからの経過秒数（整数）を返します。注意点は `realtime_nanos` と
+同様です。
 
 ### `num_cpus` {#numcpus}
 
 ```verum
-fn num_cpus() -> Int
+public fn num_cpus() -> Int;
 ```
 
-カーネルが認識している論理 CPU 数です。スレッドプールやワークキューのファンアウトのサイズ決定に使用します。`async_worker_threads = 0` のときに非同期スケジューラが自動選択する数と一致します。
+OS が報告する論理 CPU 数を返します。ワーカープールのサイズを決定する際に
+有用です。
 
 ### `sleep_ms` / `sleep_ns` {#sleepms-sleepns}
 
 ```verum
-fn sleep_ms(ms: Int);
-fn sleep_ns(ns: Int);
+public fn sleep_ms(ms: UInt64);
+public fn sleep_ns(ns: UInt64);
 ```
 
-現在のスレッド（`async` 関数から呼び出された場合はタスク）を、少なくとも指定された期間だけブロックします。精度は OS に依存します（Linux では `sleep_ns` は `nanosleep` に、macOS では `mach_wait_until` に解決されます）。
+現在の OS スレッドを指定された時間以上ブロックします。`async` 関数内では、
+エグゼキュータスレッドをブロックしないよう `core.async.timer` のキャンセル可能な
+タイマー（`sleep_ms(...).await` / `sleep(...).await`）を優先してください。
 
-非同期コードでの使用は控えめにし、非同期ランタイムが公開するキャンセル可能なスリープ（`time.sleep(...).await`）を優先してください。
+---
 
 ## フォーマット文字列（`f"..."`） {#format-strings-f}
 
-関数ではありませんが、`print` と密接に結びついています。`f"..."` は `{expr}` による埋め込みが型チェックされるリテラルです。文法については[タグ付きリテラル](/ja/docs/language/tagged-literals)を参照してください。
+Verum はファーストクラスのフォーマットリテラル `f"..."`（および生複数行
+`f"""..."""`）を提供しており、`{expr}` による補間が直接パースおよび型検査
+されます。リテラル構文の詳細は [タグ付きリテラル](/ja/docs/language/tagged-literals)
+を参照してください。
 
-書式指定はコロン区切りを使用します:
+フォーマット指定は `{...}` 内のコロンの後に記述します：
 
 ```verum
-f"{value:04}"                 // 幅 4 でゼロ埋め
+f"{value:04}"                 // 幅 4 になるようゼロ埋め
 f"{price:.2}"                 // 小数点以下 2 桁
 f"{p:>10}"                    // 右寄せ、幅 10
 f"{msg:^.20}"                 // 中央寄せ、20 文字で切り詰め
@@ -312,7 +477,7 @@ f"{bytes:#x}"                 // 0x 接頭辞付きの 16 進数
 f"{value:?}"                  // デバッグ形式
 ```
 
-書式指定ミニ言語:
+フォーマット指定のミニ言語：
 
 ```
 [fill][align][sign][#][0][width][.precision][type]
@@ -321,18 +486,30 @@ sign  = + | -
 type  = x | X | o | b | e | E | f | F | ?
 ```
 
-## 組み込みでは*ない*もの {#what-is-not-a-built-in}
+---
 
-組み込み関数のように見えても、実際には標準ライブラリや文法上の構文であるものがいくつかあります:
+## マクロを用いない言語構文 {#macro-less-language-constructs}
 
-- `select { … }` — 関数呼び出しではなく式です。[非同期と並行性](/ja/docs/language/async-concurrency)を参照してください。
-- `nursery { … }` — オプションとハンドラを持つ式です。
-- `format` — そのような関数はありません。`f"..."` を使用してください。
-- `matches!` — Verum では `is` 演算子を使用します: `value is Some(x)`。
-- `vec!` / `list!` / `hashmap!` — リテラル構文（`[1, 2]`、`{k: v, ...}`）またはコンストラクタ（`Set.from(...)`、`Map.from(...)`）を使用してください。
+他の言語ではマクロとして提供される構文のいくつかは、Verum ではネイティブの
+文法形式または `@` 接頭辞付きのコンパイル時関数として組み込まれています：
+
+| 用途 | Verum 構文 | 種類 |
+|---|---|---|
+| フォーマット文字列 | `f"x = {x}, y = {y}"` | フォーマット文字列リテラル |
+| パターン述語 | `value is Some(x)` | `is` 比較式 |
+| 非同期多重化 | `select { a = f1.await => ..., b = f2.await => ... }` | `select` 式 |
+| 構造化並行性 | `nursery { spawn task_a(); spawn task_b(); }` | `nursery` 式 |
+| 配列・コレクションリテラル | `[1, 2, 3]`, `[0; 100]`, `{k: v}`, `Set.from(...)`, `Map.from(...)` | リテラルとコンストラクタ |
+| コンパイル時メタ関数 | `@const(...)`, `@cfg(...)`, `@stringify(...)`, `@type_name(T)`, `@file`, `@line` | `@` 接頭辞メタ関数 |
+| コンパイル時レイアウトプロパティ | `T.size`, `T.alignment`, `T.stride`, `T.bits`, `T.min`, `T.max` | 型プロパティ |
+
+---
 
 ## 関連項目 {#see-also}
 
-- **[メタ関数](/ja/docs/reference/meta-functions)** — `@` 接頭辞を持つコンパイル時の対応機能（`@const`、`@cfg`、`@stringify`）。
-- **[非同期と並行性](/ja/docs/language/async-concurrency)** — `select`、`nursery`、`spawn`。
-- **[タグ付きリテラル](/ja/docs/language/tagged-literals)** — `f"..."`。
+- **[メタ関数](/ja/docs/reference/meta-functions)** — `@` 接頭辞によるコンパイル時側の対応機能（`@const`、`@cfg`、`@stringify`、`@type_name`）。
+- **[非同期と並行処理](/ja/docs/language/async-concurrency)** — `select`、
+  `nursery`、`spawn`、および `core.async`。
+- **[タグ付きリテラル](/ja/docs/language/tagged-literals)** — `f"..."` および
+  コンパイル時検証付きリテラル（`json#"..."`、`sql#"..."`、`rx#"..."`）。
+- **[文法（EBNF）](/ja/docs/reference/grammar-ebnf)** — 完全な構文仕様。

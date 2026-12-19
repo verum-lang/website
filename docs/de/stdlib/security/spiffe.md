@@ -1,35 +1,27 @@
 ---
 sidebar_position: 10
-title: "spiffe — Workload-Identität (SPIFFE / SPIRE)"
-description: "SPIFFE-Workload-Identität — X.509-SVID, JWT-SVID, Trust-Bundles und der SPIRE-Workload-API-Client."
+title: spiffe — Workload-Identität (SPIFFE / SPIRE)
+description: SPIFFE-Workload-Identität – X.509-SVID, JWT-SVID, Trust-Bundles und der SPIRE-Workload-API-Client.
 locale: "de"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "370a0107f26d36be"
+canonicalSha256: "8f819f2ec96b2628"
 slug: "/de/docs/stdlib/security/spiffe"
 ---
 
 # `core.security.spiffe` — Workload-Identität {#core-security-spiffe-workload-identity}
 
-:::caution{title="Der Workload-API-Client hat in diesem Build kein Backend"}
+:::note{title="Transportimplementierung und Testabdeckung"}
 
-`core.security.spiffe.workload_api` greift über Laufzeit-Intrinsics auf die
-SPIFFE-Workload-API zu, die dieser Build nicht implementiert — `connect`,
-`fetch_jwt_svid`, `fetch_x509_svid` und ihre Geschwister sind jeweils ein
-einzelner `@intrinsic("verum.spiffe.…")`-Aufruf, und diese Schlüssel liegen in
-der eingefrorenen unimplementierten Menge. Ein Aufruf bricht dort vor dem Öffnen
-eines Sockets mit einer Panic ab, die den Schlüssel benennt.
+`core.security.spiffe.workload_api` implementiert die SPIFFE Workload API
+direkt in reinem Verum als gRPC über HTTP/2 auf einem Unix-Domain-Socket
+(`core.net.unix`, `core.net.http2`, `core.protobuf.wire` und
+`core.security.x509`).
 
-Eher lesen als ausführen: Der Client ist `async` und benötigt eine Runtime,
-sodass hier die Form jedes Methodenrumpfs gemessen wurde und kein
-Laufzeitprotokoll. Die Panic-Form entspricht der auf verwandten Familien
-gemessenen — siehe [`pq`](/de/docs/stdlib/security/pq).
-
-**Was heute funktioniert:** die Typen für SPIFFE-ID und Trust-Domain, ihre
-Parsing- und Validierungsregeln sowie die SVID-Strukturen sind gewöhnliches
-Verum und verhalten sich wie dokumentiert.
-
-Dieser Hinweis verliert seine Gültigkeit in dem Moment, in dem ein
-`verum.spiffe.*`-Intrinsic implementiert wird.
+Die Typen zum Parsen und Validieren von SPIFFE-IDs werden in
+`core-tests/security/spiffe/id` getestet. End-to-End-Aufrufe der Workload API
+erfordern einen laufenden SPIRE-Agent-Socket sowie asynchrone Laufzeitausführung
+und wurden noch nicht über die Konformitäts-Testsuite der Standardbibliothek
+verifiziert.
 
 :::
 
@@ -40,27 +32,26 @@ Das **Secure Production Identity Framework For Everyone** (SPIFFE)
 ist die branchenübliche Antwort auf eine trügerisch einfache Frage:
 „Welche Identität hat dieser Workload?“
 
-In Cloud-nativen Deployments bricht das alte Modell — IP-Adress-Firewalls,
-langlebige Service-Accounts, Mutual-TLS mit Zertifikaten — bei Skalierung
-zusammen:
+In Cloud-nativen Bereitstellungen bricht das alte Modell — IP-Adress-Firewalls,
+langlebige Service-Accounts, Mutual-TLS mit manuell verwalteten Zertifikaten —
+bei Skalierung zusammen:
 
-- Pods sind flüchtig; ihre IPs wechseln ständig.
-- Kubernetes-Service-Accounts können nur mit Cluster-lokalem Geltungsbereich
-  erteilt werden.
+- Pods sind flüchtig; ihre IP-Adressen wechseln ständig.
+- Kubernetes-Service-Accounts können nur auf Cluster-Ebene gewährt werden.
 - Manuell verwaltete Zertifikatsrotation ist fehleranfällig; Ausfälle durch
   abgelaufene Zertifikate sind berüchtigt (Microsoft Azure, Slack, GitHub, …).
 - Multi-Cluster- und Multi-Cloud-Flotten benötigen einen einheitlichen
-  Identitäts-Namensraum.
+  Identitätsnamensraum.
 
 SPIFFE löst dies mit:
 
 1. **SPIFFE-ID** — eine URI, die einen Workload infrastrukturübergreifend
    einheitlich benennt: `spiffe://<trust-domain>/<path>`.
-2. **SVID** — der kryptographische Nachweis, der die ID attestiert. Zwei
-   Varianten: X.509-SVID (Zertifikate) und JWT-SVID (Bearer-Tokens).
-3. **Workload-API** — ein lokaler Agent über Unix-Domain-Socket
+2. **SVID** — das kryptografische Credential, das die ID attestiert. Zwei
+   Ausprägungen: X.509-SVID (Zertifikate) und JWT-SVID (Bearer-Tokens).
+3. **Workload API** — ein lokaler Unix-Domain-Socket-Agent
    (typischerweise [SPIRE](https://spiffe.io/docs/latest/spire-about/)),
-   der kurzlebige SVIDs ausgibt und automatisch rotiert.
+   der kurzlebige SVIDs ausgibt und sie automatisch rotiert.
 4. **Trust-Bundles** — die öffentlichen Schlüssel, mit denen SVIDs von
    Peer-Workloads verifiziert werden.
 
@@ -69,34 +60,34 @@ SPIFFE löst dies mit:
 1. **Kurzlebige Zugangsdaten** — SVIDs sind typischerweise 1 Stunde gültig und
    werden nach 30 Minuten rotiert. Verlorene Schlüssel werden schnell wertlos.
 2. **Keine implizite Autorität (Zero Ambient Authority)** — ein Prozess, der
-   eine Identität möchte, muss sich mit dem lokalen Workload-API-Socket
+   eine Identität benötigt, muss sich mit dem lokalen Workload-API-Socket
    verbinden und seine vom Kernel attestierte Identität nachweisen (UID,
-   Pfad der ausführbaren Datei, K8s-Pod-Metadaten). Der Agent stellt dann ein
-   SVID aus.
+   Pfad der ausführbaren Datei, K8s-Pod-Metadaten). Der Agent stellt
+   daraufhin ein SVID aus.
 3. **Plattformübergreifend** — Identitäten föderieren über K8s-Cluster,
    VMs, Bare-Metal und Serverless hinweg. Ein Protokoll; `spiffe://prod/service`
-   hat eine stabile Bedeutung unabhängig davon, ob der Workload auf
-   AWS EKS, GKE, einer VM oder einem Bare-Metal-Rack läuft.
+   hat eine stabile Bedeutung, unabhängig davon, ob der Workload auf AWS EKS,
+   GKE, einer VM oder einem Bare-Metal-Rack läuft.
 
-## Integration in Verum {#verum-s-integration}
+## Verums Integration {#verum-s-integration}
 
 Drei Dateien in `core/security/spiffe/`:
 
 | Datei | Rolle |
 |---|---|
-| `id.vr` | Typ `SpiffeId` — `spiffe://...`-URIs parsen, validieren, rendern |
-| `svid.vr` | `X509Svid`, `JwtSvid`, Trust-Bundles — typisierte Credentials + Verifiziererzustand |
+| `id.vr` | `SpiffeId`-Typ — `spiffe://...`-URIs parsen, validieren, rendern |
+| `svid.vr` | `X509Svid`, `JwtSvid`, Trust-Bundles — typisierte Credentials + Verifizierungszustand |
 | `workload_api.vr` | SPIRE-Workload-API-Client — ruft SVIDs ab, streamt Rotationsaktualisierungen |
 
-Dazu kommt eine übergeordnete Weft-Middleware
+Zusätzlich eine übergeordnete Weft-Middleware
 ([`net/weft/spiffe.vr`](/de/docs/stdlib/net/weft/overview) — nicht in diesem
-Teilbaum), die diese Bausteine in eine HTTP-Authentifizierungsschicht einbettet.
+Teilbaum), die diese Typen in eine HTTP-Authentifizierungsschicht einbettet.
 
 ---
 
 ## `SpiffeId` — die Identität {#spiffeid-the-identity}
 
-### Form {#shape}
+### Aufbau {#shape}
 
 ```verum
 mount core.security.spiffe.id.{SpiffeId, SpiffeIdError};
@@ -107,12 +98,12 @@ public type SpiffeId is {
 };
 ```
 
-Eine SPIFFE-ID-URI sieht folgendermaßen aus:
+Eine SPIFFE-ID-URI sieht so aus:
 
 ```
 spiffe://prod.example.com/ns/billing/sa/api-gateway
        \__________________/\____________________/
-         Trust-Domain               Pfad
+         Trust-Domäne               Pfad
 ```
 
 ### API {#api}
@@ -120,35 +111,35 @@ spiffe://prod.example.com/ns/billing/sa/api-gateway
 ```verum
 implement SpiffeId {
     // Konstruktion
-    pub fn new(trust_domain: Text, path: Text) -> Result<SpiffeId, SpiffeIdError>;
-    pub fn from_trust_domain(trust_domain: Text) -> Result<SpiffeId, SpiffeIdError>;
-    pub fn parse(input: &Text) -> Result<SpiffeId, SpiffeIdError>;
+    public fn new(trust_domain: Text, path: Text) -> Result<SpiffeId, SpiffeIdError>;
+    public fn from_trust_domain(trust_domain: Text) -> Result<SpiffeId, SpiffeIdError>;
+    public fn parse(input: &Text) -> Result<SpiffeId, SpiffeIdError>;
 
-    // Zugriffe
-    pub fn trust_domain(&self) -> &Text;
-    pub fn path(&self) -> &Text;
-    pub fn is_trust_domain_id(&self) -> Bool;   // true gdw. keine Pfadkomponente
+    // Zugriffsmethoden
+    public fn trust_domain(&self) -> &Text;
+    public fn path(&self) -> &Text;
+    public fn is_trust_domain_id(&self) -> Bool;   // genau dann true, wenn keine Pfadkomponente vorhanden
 
     // Darstellung
-    pub fn to_uri(&self) -> Text;               // "spiffe://td/path"
+    public fn to_uri(&self) -> Text;               // "spiffe://td/path"
 
     // Abfragen
-    pub fn is_member_of(&self, trust_domain: &Text) -> Bool;
+    public fn is_member_of(&self, trust_domain: &Text) -> Bool;
 }
 ```
 
 ### Validierungsregeln (aus der SPIFFE-Spezifikation) {#validation-rules-from-the-spiffe-spec}
 
-Trust-Domain:
+Trust-Domäne:
 
 - 1–255 Bytes.
 - Nur `a-z`, `0-9`, `-`, `.`, `_`.
-- Groß-/Kleinschreibung-unabhängig, aber kanonisch kleingeschrieben.
-- Keine führenden / abschließenden Punkte; keine zwei aufeinanderfolgenden Punkte.
+- Groß-/Kleinschreibung wird ignoriert, kanonisch jedoch kleingeschrieben.
+- Keine führenden oder abschließenden Punkte; keine zwei aufeinanderfolgenden Punkte.
 
 Pfad:
 
-- Beginnt mit `/` (oder ist leer bei reinen Trust-Domain-IDs).
+- Beginnt mit `/` (oder ist leer bei reinen Trust-Domänen-IDs).
 - Jedes Segment ist URL-sicher: `a-z`, `A-Z`, `0-9`, `-`, `.`, `_`, `~`,
   Sub-Delims, `:`, `@`, `%`.
 - Gesamtlänge ≤ 2048 Bytes.
@@ -166,7 +157,7 @@ public type SpiffeIdError is
     | InvalidCharacters { at: Int, character: Byte };
 ```
 
-### Kurzes Beispiel {#quick-example}
+### Kurzbeispiel {#quick-example}
 
 ```verum
 mount core.security.spiffe.id.{SpiffeId};
@@ -181,66 +172,66 @@ assert(id.is_member_of(&"prod.example.com"));
 
 ## SVIDs — Zugangsdaten {#svids-credentials}
 
-Zwei Varianten, jeweils mit passendem *Trust-Bundle*-Typ.
+Zwei Ausprägungen, jeweils mit einem passenden *Trust-Bundle*-Typ.
 
-### `X509Svid` — zertifikatbasiert {#x509svid-certificate-based}
+### `X509Svid` — zertifikatsbasiert {#x509svid-certificate-based}
 
 ```verum
-// svid.vr nutzt die Zertifikats- und Schlüsseltypen des TLS-Stacks wieder,
+// svid.vr nutzt die Zertifikats- und Schlüsseltypen des X.509-Stacks wieder,
 // statt eigene DER-Blob-Varianten zu definieren — ein Parser, ein Audit.
-mount core.net.tls.{Certificate, PrivateKey};
+mount core.security.x509.credential.{Certificate, PrivateKey};
 
 public type X509Svid is {
-    /// Im URI-SAN des Blattzertifikats gebundene SPIFFE-ID.
+    /// SPIFFE-ID, gebunden im URI-SAN des Leaf-Zertifikats.
     id: SpiffeId,
-    /// Zuerst das Blattzertifikat, gefolgt von der Zwischenzertifikatskette.
+    /// Leaf-Zertifikat zuerst, gefolgt von der Zwischenzertifikatskette.
     cert_chain: List<Certificate>,
-    /// Privater Schlüssel für das Blattzertifikat (typischerweise ECDSA-P256 oder Ed25519).
-    /// SENSIBEL — beim Drop überschreiben.
+    /// Privater Schlüssel für das Leaf-Zertifikat (typischerweise ECDSA-P256 oder Ed25519).
+    /// SENSIBEL — vor Freigabe löschen.
     private_key: PrivateKey,
-    /// NotAfter des Blattzertifikats.
+    /// NotAfter des Leaf-Zertifikats.
     expires_at: Instant,
 };
 
 implement X509Svid {
-    pub fn new(id: SpiffeId, cert_chain: List<Certificate>,
-               private_key: PrivateKey, expires_at: Instant) -> X509Svid;
-    pub fn id(&self) -> &SpiffeId;
-    pub fn cert_chain(&self) -> &List<Certificate>;
-    pub fn private_key(&self) -> &PrivateKey;
-    pub fn expires_at(&self) -> Instant;
-    pub fn is_expired(&self, now: Instant) -> Bool;
+    public fn new(id: SpiffeId, cert_chain: List<Certificate>,
+                  private_key: PrivateKey, expires_at: Instant) -> X509Svid;
+    public fn id(&self) -> &SpiffeId;
+    public fn cert_chain(&self) -> &List<Certificate>;
+    public fn private_key(&self) -> &PrivateKey;
+    public fn expires_at(&self) -> Instant;
+    public fn is_expired(&self, now: Instant) -> Bool;
 }
 
 public type X509Bundle is {
     trust_domain: Text,
-    /// CA-Zertifikate, die Peer-SVIDs für diese Trust-Domain signieren dürfen.
+    /// CA-Zertifikate, die berechtigt sind, Peer-SVIDs für diese Trust-Domäne zu signieren.
     cas: List<Certificate>,
 };
 
 implement X509Bundle {
-    pub fn new(trust_domain: Text, cas: List<Certificate>) -> X509Bundle;
-    pub fn trust_domain(&self) -> &Text;
-    pub fn cas(&self) -> &List<Certificate>;
+    public fn new(trust_domain: Text, cas: List<Certificate>) -> X509Bundle;
+    public fn trust_domain(&self) -> &Text;
+    public fn cas(&self) -> &List<Certificate>;
 }
 
 public type X509BundleSet is {
-    /// Ein Eintrag pro Trust-Domain — föderierte Deployments halten viele;
+    /// Ein Eintrag pro Trust-Domäne — föderierte Deployments halten viele;
     /// Single-Domain-Deployments halten genau einen.
     bundles: List<X509Bundle>,
 };
 ```
 
-Anwendungsfall — **Mutual TLS mit SPIFFE-Identität im Zertifikat-SAN**.
+Anwendungsfall — **Mutual-TLS mit SPIFFE-Identität im Zertifikats-SAN**.
 Das Client-Zertifikat des TLS-Handshakes ist ein `X509Svid`; der Server
-verifiziert es gegen sein `X509BundleSet`. Die Peer-Identität entspricht der
-SPIFFE-URI-SAN im verifizierten Zertifikat.
+verifiziert es anhand seines `X509BundleSet`. Peer-Identität = SPIFFE-URI-SAN
+im verifizierten Zertifikat.
 
 ### `JwtSvid` — tokenbasiert {#jwtsvid-token-based}
 
 ```verum
 public type JwtSvid is {
-    /// Subjekt-SPIFFE-ID (Kopie des JWT-"sub"-Claims).
+    /// Subject-SPIFFE-ID (Kopie des JWT-"sub"-Claims).
     id: SpiffeId,
     /// Audience-Liste — JWT-"aud"-Claim.
     audiences: List<Text>,
@@ -250,52 +241,52 @@ public type JwtSvid is {
     expires_at: Instant,
     /// Geparster "iat"-Claim, falls vorhanden.
     issued_at: Maybe<Instant>,
-    /// Verbleibende Claims als opaker JSON-Durchreichwert.
+    /// Übrige Claims als opaker JSON-Passthrough.
     extra_claims: Text,
 };
 
 implement JwtSvid {
-    pub fn id(&self) -> &SpiffeId;
-    pub fn token(&self) -> &Text;
-    pub fn audiences(&self) -> &List<Text>;
-    pub fn expires_at(&self) -> Instant;
-    pub fn issued_at(&self) -> &Maybe<Instant>;
-    pub fn is_expired(&self, now: Instant) -> Bool;
+    public fn id(&self) -> &SpiffeId;
+    public fn token(&self) -> &Text;
+    public fn audiences(&self) -> &List<Text>;
+    public fn expires_at(&self) -> Instant;
+    public fn issued_at(&self) -> &Maybe<Instant>;
+    public fn is_expired(&self, now: Instant) -> Bool;
 }
 
 public type JwtBundle is {
     trust_domain: Text,
-    /// JSON im JWKS-Format mit vertrauenswürdigen Signierschlüsseln (RFC 7517).
+    /// JWKS-formatiges JSON vertrauenswürdiger Signaturschlüssel (RFC 7517).
     jwks: Text,
 };
 
 implement JwtBundle {
-    pub fn new(trust_domain: Text, jwks: Text) -> JwtBundle;
-    pub fn trust_domain(&self) -> &Text;
-    pub fn jwks(&self) -> &Text;
+    public fn new(trust_domain: Text, jwks: Text) -> JwtBundle;
+    public fn trust_domain(&self) -> &Text;
+    public fn jwks(&self) -> &Text;
 }
 ```
 
-Anwendungsfall — **HTTP `Authorization: Bearer ...` für Service-to-Service-Auth**,
-wo mTLS unpraktisch ist (ein Proxy entfernt Client-Zertifikate, ein
+Anwendungsfall — **HTTP `Authorization: Bearer ...` für Service-to-Service-Authentifizierung**,
+wenn mTLS unpraktisch ist (ein Proxy entfernt Client-Zertifikate, ein
 Browser-Client usw.). Das JWT trägt die SPIFFE-ID in seinem `sub`-Claim.
 
 ### Bundle-Sets {#bundle-sets}
 
-`X509BundleSet` und `JwtBundleSet` halten ein Bundle pro Trust-Domain —
-Workloads müssen typischerweise Peers aus ihrer eigenen Trust-Domain UND aus
-allen föderierten Domains verifizieren, mit denen sie zusammenarbeiten.
+`X509BundleSet` und `JwtBundleSet` halten ein Bundle pro Trust-Domäne —
+Workloads müssen typischerweise Peers aus ihrer eigenen Trust-Domäne UND aus
+allen föderierten Domänen verifizieren, mit denen sie interagieren.
 
 ---
 
 ## Workload-API-Client — `core.security.spiffe.workload_api` {#workload-api-client-core-security-spiffe-workloadapi}
 
-Die SPIRE-Workload-API läuft als lokaler Agent und lauscht auf einem
-Unix-Domain-Socket (Standard: `unix:/tmp/spire-agent/public/api.sock` oder
+Die SPIRE Workload API läuft als lokaler Agent und lauscht auf einem
+Unix-Domain-Socket (Standard `unix:/tmp/spire-agent/public/api.sock` oder
 `unix:/run/spire/sockets/agent.sock`). Prozesse verbinden sich und erhalten
-SVIDs + Bundles, die automatisch rotiert werden.
+SVIDs + Bundles, automatisch rotiert.
 
-### Socket-Ermittlung {#socket-discovery}
+### Socket-Erkennung {#socket-discovery}
 
 ```verum
 mount core.security.spiffe.workload_api.{
@@ -306,11 +297,11 @@ mount core.security.spiffe.workload_api.{
 public fn endpoint_socket() -> Result<Text, WorkloadApiError>;
 ```
 
-Löst den Socket-Pfad gemäß der SPIFFE-Spezifikation auf:
+Ermittelt den Socket-Pfad gemäß der SPIFFE-Spezifikation:
 
 1. Umgebungsvariable `SPIFFE_ENDPOINT_SOCKET` (höchste Priorität).
-2. Standard-Betriebssystempfad (`/tmp/spire-agent/public/api.sock`).
-3. Fehler, wenn keines von beiden gesetzt ist.
+2. Standard-OS-Pfad (`/tmp/spire-agent/public/api.sock`).
+3. Fehler, falls keines von beiden vorhanden ist.
 
 ### Client {#client}
 
@@ -319,50 +310,50 @@ mount core.async.cancellation.{CancellationToken};
 
 public type WorkloadApiClient is {
     socket_path: Text,
-    handle: UInt64,
+    // plus opaker interner HTTP/2-über-UDS-Sitzungszustand
 };
 
 implement WorkloadApiClient {
-    /// Verbindung über Umgebungsvariable / Standard-Socket-Pfad herstellen.
-    pub async fn connect() -> Result<WorkloadApiClient, WorkloadApiError>;
+    /// Verbindet über die Umgebungsvariable / den Standard-Socket-Pfad.
+    public async fn connect() -> Result<WorkloadApiClient, WorkloadApiError>;
 
-    /// Verbindung zu einem expliziten UDS-Pfad herstellen (Tests / nicht standardmäßige Deployments).
-    pub async fn connect_to(socket_path: &Text)
+    /// Verbindet mit einem expliziten UDS-Pfad (Tests / nicht standardmäßige Deployments).
+    public async fn connect_to(socket_path: &Text)
         -> Result<WorkloadApiClient, WorkloadApiError>;
 
-    pub fn socket_path(&self) -> &Text;
+    public fn socket_path(&self) -> &Text;
 
-    /// Einmaliger Abruf eines X.509-SVID. Für rotationsbewusste Anwendungen
-    /// `x509_svid_stream` verwenden, das bei jeder Rotation Updates liefert.
-    pub async fn fetch_x509_svid(&self)
+    /// Einmaliger Abruf eines X.509-SVID. Für rotationsbewusste Anwendungen verwenden
+    /// Sie `x509_svid_stream`, der bei jeder Rotation Aktualisierungen liefert.
+    public async fn fetch_x509_svid(&self)
         -> Result<X509SvidResponse, WorkloadApiError>;
 
-    /// Streamende X.509-SVID-Updates. Liefert bei jeder Rotation und
-    /// Trust-Bundle-Änderung. Berücksichtigt `token` für den Abbruch.
-    pub fn x509_svid_stream(&self, token: &CancellationToken) -> X509SvidStream;
+    /// Streamende X.509-SVID-Aktualisierungen. Liefert bei jeder Rotation und
+    /// Trust-Bundle-Änderung. Beachten Sie `token` für den Abbruch.
+    public fn x509_svid_stream(&self, token: &CancellationToken) -> X509SvidStream;
 
-    /// Signiertes JWT-SVID für die angegebenen Audiences abrufen. `subject`
-    /// ist optional — falls weggelassen, wählt der Agent die Standardidentität
+    /// Ruft ein signiertes JWT-SVID für die angegebenen Audiences ab. `subject`
+    /// ist optional — wenn weggelassen, wählt der Agent die Standardidentität
     /// für diesen Workload.
-    pub async fn fetch_jwt_svid(
+    public async fn fetch_jwt_svid(
         &self,
         audiences: &[Text],
         subject: Maybe<&SpiffeId>,
     ) -> Result<JwtSvidResponse, WorkloadApiError>;
 
-    /// JWT-Trust-Bundle-Updates streamen.
-    pub fn jwt_bundles_stream(&self, token: &CancellationToken) -> JwtBundlesStream;
+    /// Streamt Aktualisierungen von JWT-Trust-Bundles.
+    public fn jwt_bundles_stream(&self, token: &CancellationToken) -> JwtBundlesStream;
 
-    /// Ein JWT-SVID gegen die angegebene Audience mit dem eigenen Bundle des
-    /// Agents validieren — praktisch, wenn Bundles nicht selbst verwaltet
-    /// werden sollen.
-    pub async fn validate_jwt_svid(
+    /// Validiert ein JWT-SVID gegen die angegebene Audience mithilfe des
+    /// eigenen Bundles des Agents — praktisch, wenn Sie Bundles nicht selbst
+    /// verwalten möchten.
+    public async fn validate_jwt_svid(
         &self,
         audience: &Text,
         token: &Text,
     ) -> Result<JwtSvid, WorkloadApiError>;
 
-    pub async fn close(&self) -> Result<(), WorkloadApiError>;
+    public async fn close(&self) -> Result<(), WorkloadApiError>;
 }
 ```
 
@@ -382,11 +373,11 @@ public type WorkloadApiError is
     | ResponseMalformed(Text)
     | SvidParseError(SpiffeIdError)     // ungültige SPIFFE-ID in einem zurückgegebenen SVID
     | NoIdentityAvailable               // Agent hat kein SVID für diesen Workload
-    | Cancelled                          // CancellationToken ausgelöst
+    | Cancelled                          // Abbruch-Token ausgelöst
     | Closed;                            // Client bereits geschlossen
 ```
 
-### Kurzes Beispiel — ein SVID einmalig abrufen {#quick-example-fetch-an-svid-once}
+### Kurzbeispiel — ein SVID einmalig abrufen {#quick-example-fetch-an-svid-once}
 
 ```verum
 mount core.security.spiffe.workload_api.{WorkloadApiClient};
@@ -398,13 +389,13 @@ async fn get_my_identity() -> Result<(), Error> {
     let resp = client.fetch_x509_svid().await?;
 
     let me = &resp.svids[0];
-    print(f"Ich bin: {me.id().to_uri()}");
-    print(f"Mein Zertifikat läuft ab am: {me.expires_at()}");
-    Ok(())
+    print(f"I am: {me.id().to_uri()}");
+    print(f"My cert expires at: {me.expires_at()}");
+    Result.Ok(())
 }
 ```
 
-### Kurzes Beispiel — automatisch rotieren {#quick-example-rotate-automatically}
+### Kurzbeispiel — automatisch rotieren {#quick-example-rotate-automatically}
 
 ```verum
 mount core.async.task;
@@ -414,16 +405,16 @@ async fn run_with_rotation(mut app_tls_config: TlsConfig) {
     let token = CancellationToken.new();
     let client = WorkloadApiClient.connect().await.unwrap();
 
-    // Der Stream liefert jedes Mal frische SVIDs, wenn SPIRE sie rotiert.
+    // Der Stream liefert frische SVIDs, sobald SPIRE sie rotiert.
     let mut stream = client.x509_svid_stream(&token);
 
     // Hintergrund-Task, der die TLS-Konfiguration neu lädt, sobald ein neues
-    // SVID eintrifft. `token` abbrechen, um den Stream sauber zu beenden.
-    task.spawn(async move {
+    // SVID eintrifft. Brechen Sie `token` ab, um den Stream sauber zu beenden.
+    task.spawn(async {
         for await update in stream {
             match update {
-                Ok(resp) => reload_tls(&mut app_tls_config, &resp.svids[0]),
-                Err(e)   => log_error(&f"SVID-Stream-Fehler: {e}"),
+                Result.Ok(resp) => reload_tls(&mut app_tls_config, &resp.svids[0]),
+                Result.Err(e)   => log_error(&f"SVID stream error: {e}"),
             }
         }
     });
@@ -434,38 +425,37 @@ async fn run_with_rotation(mut app_tls_config: TlsConfig) {
 
 Dies ist das Muster hinter `SpiffeAuthLayer` und `SpiffeClientTransport` in
 [`net/weft/spiffe.vr`](/de/docs/stdlib/net/weft/overview) — sie verwalten den
-SVID-Stream im Hintergrund und reichen frische Zugangsdaten an den TLS-Stack
-weiter.
+SVID-Stream im Hintergrund und übergeben dem TLS-Stack stets frische Zugangsdaten.
 
 ---
 
-## Deployment-Muster {#deployment-patterns}
+## Bereitstellungsmuster {#deployment-patterns}
 
 ### mTLS mit SPIFFE (Service-to-Service) {#mtls-with-spiffe-service-to-service}
 
 ```
      ┌───────────┐   ┌────────────┐   ┌───────────┐
-     │ Service A │   │   SPIRE-   │   │ Service B │
+     │ Dienst A  │   │   SPIRE-   │   │ Dienst B  │
      │           │   │   Agent    │   │           │
      └─────┬─────┘   └─────┬──────┘   └─────┬─────┘
            │ attach()       │                │ attach()
            ▼                ▼                ▼
-       X509Svid        (rotiert             X509Svid
-       (Bundle)         alle 30 Min.)        (Bundle)
-                                          
+       X509Svid       (rotiert alle      X509Svid
+       (Bundle)         30 Min.)         (Bundle)
+
        A spricht TLS mit B:
          Handshake:     A legt sein X509Svid vor (Client-Zertifikat)
                         B verifiziert mit seinem Bundle
                         A verifiziert B's Zertifikat mit seinem Bundle
-         Autorisierung: A prüft die SPIFFE-ID im Zertifikat-SAN von B
-                        gegen seine Allow-List; B verfährt umgekehrt
+         Autorisierung: A prüft die SPIFFE-ID im SAN von B's Zertifikat
+                        gegen seine Allow-List; B erwidert dies
 ```
 
 ### JWT-SVID-Bearer-Token {#jwt-svid-bearer-token}
 
 ```
      ┌───────────┐      ┌────────────┐    ┌──────────┐
-     │ Service A │      │   SPIRE-   │    │  API-GW  │
+     │ Dienst A  │      │   SPIRE-   │    │  API GW  │
      │           │      │   Agent    │    │          │
      └─────┬─────┘      └─────┬──────┘    └────┬─────┘
            │ fetch_jwt_svid    │                 │
@@ -478,8 +468,8 @@ weiter.
            │                                     │
            │ GET /api  Authorization: Bearer <jwt>
            │─────────────────────────────────────▶
-           │                                     │ Signatur mit Bundle prüfen
-           │                                     │ sub gegen ACL prüfen
+           │                                     │ Signatur mit Bundle verifizieren
+           │                                     │ sub-Abgleich mit ACL prüfen
            │                                     │ prüfen, ob aud "gw" enthält
            │                                     │ fortfahren
 ```
@@ -488,22 +478,22 @@ weiter.
 
 ## Sicherheitsüberlegungen {#security-considerations}
 
-### Disziplin bei Trust-Domains {#trust-domain-discipline}
+### Disziplin bei Trust-Domänen {#trust-domain-discipline}
 
-Workloads innerhalb einer Trust-Domain vertrauen implizit den von SPIRE
-ausgestellten SVIDs des jeweils anderen. Eine Föderation über Trust-Domains
-hinweg erfordert den Austausch von *Bundles* — ein Trust-Domain-Administrator
+Workloads innerhalb einer Trust-Domäne vertrauen den von SPIRE ausgestellten
+SVIDs des jeweils anderen implizit. Föderation über Trust-Domänen hinweg
+erfordert den Austausch von *Bundles* — ein Trust-Domänen-Administrator
 veröffentlicht sein Bundle; Peers importieren es, um dessen SVIDs zu vertrauen.
 
-Mischen Sie Trust-Domains nicht leichtfertig. `spiffe://staging/` und
-`spiffe://prod/` mit einem gemeinsamen Bundle zu betreiben ist gleichbedeutend
-damit, Staging-Workloads Produktionsidentitäten zu verleihen.
+Vermischen Sie Trust-Domänen nicht leichtfertig. `spiffe://staging/` und
+`spiffe://prod/` mit einem gemeinsamen Bundle anzulegen, entspricht der Vergabe
+von Produktionsidentitäten an Staging-Workloads.
 
 ### SVID-Rotation {#svid-rotation}
 
-Ein Workload, der Bundle-Rotationen nicht übernimmt, fällt aus, sobald sein
-SVID abläuft. Abonnieren Sie immer den Stream — rufen Sie nicht nur einmal
-`fetch_*` auf und cachen Sie das Ergebnis für immer.
+Ein Workload, der Bundle-Rotationen nicht aufnimmt, fällt aus, sobald sein SVID
+abläuft. Abonnieren Sie immer den Stream — rufen Sie nicht einfach einmalig
+`fetch_*` auf und cachen das Ergebnis für immer.
 
 ### Schutz privater Schlüssel {#private-key-protection}
 
@@ -511,54 +501,53 @@ SVID abläuft. Abonnieren Sie immer den Stream — rufen Sie nicht nur einmal
 
 - Protokollieren.
 - Außerhalb des Workloads übertragen.
-- Unverschlüsselt auf die Festplatte schreiben.
+- Unverschlüsselt auf Festplatte schreiben.
 
-Die Zustellung durch SPIRE über den lokalen Unix-Domain-Socket ist so
-ausgelegt, dass der Schlüssel im Prozessspeicher bleibt; er berührt niemals
-die Festplatte.
+Die Auslieferung durch SPIRE über den lokalen Unix-Domain-Socket ist darauf
+ausgelegt, den Schlüssel im Prozessspeicher zu halten; er berührt niemals die
+Festplatte.
 
-Überschreiben Sie den Speicher beim Drop mittels
-[`zeroise`](/de/docs/stdlib/subtle) (geplant P1).
+Löschen Sie geheime Schlüsselbytes vor der Freigabe mit
+[`core.subtle.zeroize.secure_zero`](/de/docs/stdlib/subtle#zeroise-clearing-secrets-from-memory).
 
 ### Uhrzeitabweichung (Clock Skew) {#clock-skew}
 
-Der Ablauf eines SVID ist ein absoluter Zeitpunkt. Ein Workload mit stark
-abweichender Uhrzeit wird entweder ein abgelaufenes Zertifikat zu lange
-verwenden (Angreifer gewinnt) oder gültige SVIDs ablehnen (Denial of Service an
-sich selbst). Betreiben Sie NTP. Verweigern Sie den Start bei einer Uhrzeitabweichung
-von mehr als 5 Minuten.
+Der Ablauf eines SVID ist eine absolute Zeitangabe. Ein Workload mit stark
+abweichender Systemuhr verwendet entweder abgelaufene Zertifikate zu lange weiter
+(der Angreifer gewinnt) oder lehnt gültige SVIDs ab (Selbst-Denial-of-Service).
+Betreiben Sie NTP. Verweigern Sie den Start bei einer Uhrabweichung von > 5 Min.
 
 ### Was dieses Modul nicht leistet {#what-this-module-doesn-t-do}
 
 - Es betreibt kein SPIRE. Sie benötigen ein SPIRE-Deployment — Server
   (stellt SVIDs aus), Agent (der lokale Socket, mit dem dieses Modul spricht)
-  und Attestors (der Mechanismus, mit dem der Agent prüft, welcher Prozess sich
-  verbindet).
-- Es verwaltet keine Trust-Bundle-Verteilung. Bundles stammen vom SPIRE-Agent
-  (dieselbe Workload-API), wobei Bundle-Föderation auf Server-Ebene gehandhabt
-  wird.
-- Es ist kein Ersatz für die reguläre TLS-Zertifikatsvalidierung in
-  höheren Code-Schichten — verwenden Sie es als Materialquelle für `TlsConfig`,
-  nicht als separaten Verifizierer.
+  und Attestoren (der Mechanismus, mit dem der Agent prüft, welcher Prozess
+  sich verbindet).
+- Es verwaltet nicht die Verteilung von Trust-Bundles. Bundles stammen vom
+  SPIRE-Agent (dieselbe Workload API), wobei die Bundle-Föderation auf
+  Server-Ebene gehandhabt wird.
+- Es ersetzt keine Standard-TLS-Zertifikatsvalidierung in höherem Code —
+  nutzen Sie es als Materialquelle für `TlsConfig`, nicht als separaten
+  Prüfer.
 
 ---
 
-## Dateilayout {#file-layout}
+## Dateiaufbau {#file-layout}
 
 | Datei | Rolle |
 |---|---|
-| `core/security/spiffe/id.vr` | Typ `SpiffeId` — parsen + validieren |
+| `core/security/spiffe/id.vr` | `SpiffeId`-Typ — parsen + validieren |
 | `core/security/spiffe/svid.vr` | `X509Svid`, `JwtSvid`, Bundles, Antworten |
 | `core/security/spiffe/workload_api.vr` | SPIRE-Workload-API-Client |
-| `core/security/spiffe/mod.vr` | Öffentliche Re-Exporte |
+| `core/security/spiffe/mod.vr` | Öffentliche Re-Exports |
 
 ## Verwandte Module {#related-modules}
 
 - [`net.weft.spiffe`](/de/docs/stdlib/net/weft/spiffe) — HTTP-Middleware,
-  die diese Typen für pro-Anfrage-SPIFFE-Authentifizierung verpackt.
-- [`core.net.tls`](/de/docs/stdlib/net/tls/) — verwendet `X509Svid` als
-  Identitätszertifikat + `X509BundleSet` als Vertrauensanker.
-- [`core.security.secrets`](/de/docs/stdlib/security/secrets) — falls Sie
+  die diese Typen für SPIFFE-Authentifizierung pro Anfrage kapselt.
+- [`core.net.tls`](/de/docs/stdlib/net/tls/) — nutzt `X509Svid` als
+  Identitätszertifikat + `X509BundleSet` als Vertrauenswurzeln.
+- [`core.security.secrets`](/de/docs/stdlib/security/secrets) — wenn Sie
   zusätzlich zu einer Identität ein Geheimnis benötigen (z. B. ein DB-Passwort),
   rufen Sie es aus einem Secret Store ab.
 

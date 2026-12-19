@@ -1,325 +1,264 @@
 ---
 sidebar_position: 2
 title: Palabras clave
-description: Cada palabra clave reservada y contextual en Verum, agrupada por propósito.
+description: Referencia completa de 3 niveles de las palabras clave reservadas, no enlazables y contextuales de Verum.
 locale: "es"
 canonicalId: "reference/keywords"
-canonicalSha256: "c6b5eaebb8c02abf"
+canonicalSha256: "0d71e405a1ddb553"
 slug: "/es/docs/reference/keywords"
 ---
 
 # Palabras clave {#keywords}
 
-Verum distingue las palabras clave **reservadas** —que nunca pueden
-usarse como identificadores— de las palabras clave **contextuales**, que
-son palabras clave únicamente donde la gramática las espera y
-identificadores ordinarios en cualquier otro lugar.
+Verum mantiene su gramática básica compacta y, al mismo tiempo, deja margen para
+los identificadores cotidianos. Comprender qué palabras puedes usar como nombres
+de variable se reduce a **tres niveles**:
 
-## Reservadas — solo 3 {#reserved-only-3}
-
-Estas no pueden aparecer **nunca** como identificadores:
-
-| Palabra clave | Uso                                                           |
-|---------------|---------------------------------------------------------------|
-| `let`         | Enlace de variable (`let x = ...`).                           |
-| `fn`          | Definición de función (`fn foo() { ... }`).                   |
-| `is`          | Separador de definición de tipo (`type T is …`); prueba de patrón. |
-
-El analizador sintáctico reconoce estos tres tokens de forma incondicional.
+1. **Palabras clave reservadas centrales (3)** — `let`, `fn`, `is`. Reservadas en todas partes.
+2. **Rechazadas en posición de enlace (51 adicionales; 54 no enlazables en total)** —
+   tokens que no pueden enlazarse como una variable simple en `let <name> = ...`,
+   parámetros de función o enlaces de patrones (`45` palabras clave `E071` más, además de
+   `mut`, `ref`, `true`, `false`, `self`, `Self`).
+3. **Palabras clave contextuales** — palabras que solo adquieren un significado especial
+   en posiciones gramaticales concretas y siguen siendo identificadores válidos en cualquier otro lugar.
 
 ```verum
-let let = 42;               // ERROR DE SINTAXIS — `let` está reservada
-let fn = foo;               // ERROR DE SINTAXIS — `fn` está reservada
-let is = true;              // ERROR DE SINTAXIS — `is` está reservada
+// Nivel 1 y Nivel 2 — rechazadas en posición de enlace
+// let fn = 1;           // error<E071>: 'fn' is a reserved keyword
+// let view = 5;         // error<E071>: 'view' is a reserved keyword
+// let async = 42;       // error<E071>: 'async' is a reserved keyword
+// let checked = true;   // error<E071>: 'checked' is a reserved keyword
+// let match = 0;        // error<E071>: 'match' is a reserved keyword
 
-let fn_pointer = foo;       // válido — un nombre que COMIENZA por una palabra clave
-let is_valid = true;        // válido, por la misma razón
+// Nivel 3 — palabras clave contextuales utilizables como variables ordinarias
+let protocol = 6;        // correcto
+let result = protocol + 1;
+let meta = "header";
+let default = 42;
+print(f"{protocol}, {result}, {meta}, {default}");
 ```
 
-Una palabra clave es un token completo. `fn_pointer` e `is_valid` son
-identificadores ordinarios y el compilador los acepta.
+:::tip{title="Coincidencia por token completo"}
+Las palabras clave se comparan como tokens completos. Cualquier identificador más
+largo que comience por una palabra clave —como `fn_pointer`, `is_valid`,
+`view_id` o `match_count`— es un identificador ordinario en todas partes.
+:::
 
-## Contextuales — 109 {#contextual-109}
+---
 
-Las palabras clave contextuales asumen el rol de palabra clave solo
-cuando la gramática las espera. En cualquier otra posición son
-identificadores ordinarios.
+## Nivel 1 — Palabras clave reservadas centrales (3) {#tier-1-core-reserved-keywords-3}
 
-Por ejemplo, `async` es una palabra clave únicamente justo antes de
-`fn` o al inicio de una expresión de bloque:
+Estos tres tokens forman la columna vertebral estructural de la sintaxis de Verum
+y **nunca** pueden aparecer como identificadores en ninguna posición:
+
+| Palabra clave | Rol |
+|---|---|
+| `let` | Enlace de variables y patrones (`let x = ...;`). |
+| `fn` | Definición de funciones y generadores (`fn foo() { ... }`, `fn* gen() { ... }`). |
+| `is` | Separador unificado de definición de tipos (`type T is ...;`) y operador de comprobación de patrones (`x is Some(v)`). |
 
 ```verum
-async fn fetch() { ... }        // palabra clave
-let async = 42;                 // identificador — válido
-print(async);                   // identificador — válido
+let fn_pointer = compute;   // válido — coincidencia solo por token completo
+let is_ready = true;        // válido
 ```
 
-A continuación se muestra la lista completa de palabras clave
-contextuales, agrupadas por propósito. La fuente autoritativa es la
-tabla de tokens del analizador léxico, que contiene 112 palabras clave
-`#[token("…")]`, tres de ellas reservadas, por lo que 109 son
-contextuales. Esta página nombra cada una de ellas.
+---
 
-### Visibilidad {#visibility}
+## Nivel 2 — Rechazadas en posición de enlace (51 adicionales; 54 no enlazables en total) {#tier-2-refused-in-binding-position-51-additional-54-total-unbindable}
 
-```
-pub    public    internal    protected    private
-```
+Junto con `let`, `fn` e `is`, el analizador sintáctico actual
+(`crates/verum_fast_parser/src/pattern.rs`) rechaza **51 tokens adicionales** en
+posición de enlace de variables (`let <name> = ...`, parámetros de función y
+enlaces de patrones desestructurados), lo que da un total de **54 identificadores no enlazables**.
 
-Se utilizan al inicio de los elementos. `private` es explícita
-(equivale a la ausencia de modificador de visibilidad).
+### 45 palabras clave `E071` adicionales {#45-additional-e071-keywords}
 
-### Declaraciones {#declarations}
+Intentar enlazar cualquiera de las siguientes 45 palabras (o las 3 palabras clave
+de Nivel 1 anteriores — **48 palabras `E071` en total**) falla con
+`error<E071>: '<name>' is a reserved keyword and cannot be used as an identifier here`:
 
-```
-type    module    mount    link        implement   context   protocol
-extends const     static   meta        ffi         extern    pattern
-using   layer
-```
+| Categoría | Palabras clave |
+|---|---|
+| **Flujo de control (9)** | `if`, `else`, `match`, `return`, `for`, `while`, `loop`, `break`, `continue` |
+| **Enlaces, conversiones y patrones (6)** | `as`, `in`, `move`, `checked`, `view`, `with` |
+| **Declaraciones y visibilidad (8)** | `type`, `where`, `mount`, `const`, `static`, `pub`, `public`, `private` |
+| **Asincronía, errores y limpieza (7)** | `async`, `try`, `throw`, `throws`, `defer`, `errdefer`, `finally` |
+| **Seguridad, FFI e inyección (4)** | `unsafe`, `ffi`, `extern`, `inject` |
+| **Tipos, linealidad y recursión (8)** | `affine`, `linear`, `tensor`, `inductive`, `coinductive`, `cofix`, `unknown`, `typeof` |
+| **Verificación y estadificación (3)** | `decreases`, `quote`, `lift` |
 
-Cada una introduce un elemento de nivel superior o contenido; véase la
-producción correspondiente en la gramática. `link` es la segunda
-grafía de `mount` — la producción `mount_stmt` de la gramática acepta
-cualquiera de las dos. `using [...]` declara los contextos que exige una
-función y es la palabra clave sobre la que pivota todo el sistema de
-contextos; `layer` agrupa sentencias `provide` en un conjunto con
-nombre (`layer AppLayer { provide Ctx = expr; }`).
+:::warning{title="Palabras cotidianas en inglés que provocan E071"}
+Ten cuidado con los sustantivos y adjetivos cortos en inglés de la tabla anterior
+al nombrar variables o enlaces de bucle: `view`, `checked`, `match`, `in`, `as`,
+`async`, `move`, `type`, `where`, `with`, `try`, `mount`, `lift`, `quote`,
+`linear`, `unknown` y todas las palabras clave de flujo de control (`if`, `else`,
+`for`, `while`, `loop`, `break`, `continue`, `return`) fallan con `E071` en
+posición de enlace. Renómbralas con un sustantivo o sufijo descriptivo (por
+ejemplo, `view_slice`, `is_checked`, `entry`, `kind`).
+:::
 
-`volatile` es un modificador de tipo puntero más que una palabra clave de
-elemento — `*volatile UInt32`, para MMIO — y pertenece al sistema de
-tipos descrito más abajo.
+### 6 tokens especiales de enlace, literal y receptor {#6-special-binding-literal-and-receiver-tokens}
 
-### Flujo de control {#control-flow}
+Seis tokens léxicos adicionales no pueden enlazarse como variables simples porque
+tienen significados dedicados de patrón, literal o receptor:
 
-```
-if    else    match    return    for    while    loop    break    continue    in
-```
-
-`in` aparece en `for p in iter`, `provide X = v in { ... }` y enlaces de
-cuantificadores (`forall x in S. P`).
-
-### Asincronía y concurrencia estructurada {#async-and-structured-concurrency}
-
-```
-async    await    spawn       defer    errdefer    try
-yield    throws   select      nursery  recover     finally
-biased   on_cancel
-```
-
-- `biased` — marcador en `select` para indicar un orden de ramas priorizado.
-- `on_cancel` — manejador asociado a un bloque `nursery`.
-
-### Modificadores de función {#function-modifiers}
-
-```
-pure    mut    const    unsafe    move    ref    default    cofix
-```
-
-- `cofix` — punto fijo coinductivo; véase
-  [language/copatterns](/es/docs/language/copatterns).
-- `default` es contextual: un método marcado con `default` dentro de
-  `implement` puede sobrescribirse mediante especializaciones. En
-  cualquier otro lugar —incluso como nombre de variable— es un
-  identificador ordinario.
-
-### Metaprogramación {#metaprogramming}
-
-```
-meta    quote    lift    stage
-```
-
-- `quote { ... }` — cuasicita (*quasi-quotation*).
-- `lift(expr)` — elevación entre etapas (*cross-stage lift*).
-- `stage` — aparece únicamente en `$(stage N){ expr }` y `quote(N){ ... }`.
-
-### Rutas y `self` {#paths-and-self}
-
-```
-self    super    crate    Self
-```
-
-- `self` — la instancia actual (en minúscula), o el módulo actual
-  dentro de rutas.
-- `Self` — el tipo que implementa (en mayúscula), dentro de protocolos y
-  bloques `implement`.
-- `super` — el módulo padre.
-- `crate` — el módulo raíz del cog.
-
-### Contratos y verificación {#contracts-and-verification}
-
-```
-where    requires    ensures    invariant    decreases    result
-```
-
-- `requires` — precondición.
-- `ensures` — postcondición; `result` hace referencia al valor de retorno.
-- `invariant` / `decreases` — contratos de bucle.
-
-### DSL de demostración {#proof-dsl}
-
-```
-theorem    lemma       axiom        corollary    proof
-calc       have        show         suffices     obtain
-by         qed         induction    cases        contradiction
-forall     exists      tactic       from         implies
-assumption
-```
-
-Los nombres de tácticas también son palabras clave, no identificadores:
-
-```
-auto    blast    simp    smt    ring    field    omega    trivial
-```
-
-Véanse [language/proof-dsl](/es/docs/language/proof-dsl) y
-[reference/tactics](/es/docs/reference/tactics).
-
-### Sistema de tipos {#type-system}
-
-```
-some                  (* existencial: some T: Protocol                              *)
-dyn                   (* despacho dinámico: dyn Protocol                            *)
-unknown               (* tipo superior — el dual de `!`                             *)
-universe              (* polimorfismo de universos: universe u                      *)
-Type                  (* kind / tipo de tipos: Type, Type(0), Type(u)               *)
-Prop                  (* universo de proposiciones irrelevantes para la prueba      *)
-Level                 (* kind de nivel de universo: u: Level                        *)
-max                   (* aritmética de niveles: max(u, v)                           *)
-imax                  (* máximo impredicativo para Π hacia Prop                     *)
-view                  (* operador de vista a nivel de patrón                        *)
-affine                (* modificador de tipo afín: type affine Foo is …             *)
-linear                (* modificador de tipo lineal: type linear Foo is …           *)
-stream                (* prefijo de literal / patrón de flujo                       *)
-tensor                (* prefijo de literal + tipo tensor: tensor<3, 4> Float32     *)
-checked               (* referencia &checked, modificador de referencia con capacidad *)
-with                  (* tipo con capacidades: T with [Read, Write]                 *)
-gen                   (* prefijo de expresión generadora                            *)
-set                   (* prefijo de comprensión de conjuntos                        *)
-typeof                (* tipo en tiempo de ejecución de una expresión               *)
-```
-
-Consulte las siguientes páginas del lenguaje para conocer su semántica:
-
-- [`affine` / `linear`](/es/docs/language/linearity) — tipos con clase de recurso.
-- [`Prop` / `Type(n)` / `universe` / `Level` / `max`](/es/docs/language/universes) — jerarquía de universos.
-- [funciones dependientes](/es/docs/language/dependent-types) — `Π` es el
-  nombre que el núcleo da al tipo, no una palabra clave: `Pi (x: A) . B`
-  es un error de análisis sintáctico. Una función dependiente se escribe
-  como un `fn` ordinario.
-- [`tensor`](/es/docs/language/tensor-types) — tipos y literales de tensores tipados por forma.
-- [polimorfismo de filas](/es/docs/language/row-polymorphism) — registros extensibles con `| r`.
-
-### Valores {#values}
-
-```
-true    false    null
-```
-
-- `null` — el equivalente a `Maybe.None` para tipos de puntero crudo;
-  use `Maybe.None` en código seguro.
-
-### El tipo fondo {#the-bottom-type}
-
-```
-!       (* tipo never — usado en posición de tipo: `fn diverge() -> !` *)
-```
-
-`!` es un token tanto en posición de expresión (negación / NOT bit a
-bit) como en posición de tipo (*never*). El analizador sintáctico
-distingue ambos usos según el contexto.
-
-## Pseudopalabras clave {#pseudo-keywords}
-
-### `default` {#default}
-
-Palabra clave contextual dentro de bloques `implement`:
+| Token | Por qué no puede enlazar una variable simple |
+|---|---|
+| `mut` | Modificador de enlace mutable (`let mut x = 1;`); requiere un identificador después. |
+| `ref` | Modificador de enlace por referencia (`let ref x = v;`); requiere un identificador después. |
+| `true` | Literal booleano; se analiza como un patrón literal en lugar de un enlace de variable. |
+| `false` | Literal booleano; se analiza como un patrón literal en lugar de un enlace de variable. |
+| `self` | Valor receptor del método y segmento de ruta del módulo actual; no es un patrón de enlace `let`. |
+| `Self` | Tipo implementador dentro de bloques `protocol` e `implement`; no es un patrón de enlace `let`. |
 
 ```verum
-implement Display for T {
-    default fn fmt(&self) -> Text { ... }       // aquí `default` es una palabra clave
+// Los 6 fallan en posición de enlace `let` simple:
+// let mut = 1;     // espera un nombre de enlace después de `mut`
+// let ref = 1;     // espera un nombre de enlace después de `ref`
+// let true = 1;    // patrón literal refutable (E429)
+// let self = 1;    // `self` inesperado en patrón
+// let Self = 1;    // `Self` inesperado en patrón
+```
+
+---
+
+## Nivel 3 — Palabras clave contextuales {#tier-3-contextual-keywords}
+
+Las palabras clave contextuales adoptan su significado de palabra clave únicamente
+en las posiciones gramaticales que las esperan. Se dividen en dos grupos: tokens
+léxicos dedicados que el analizador de patrones admite como nombres de enlace e
+identificadores contextuales exclusivos del analizador sintáctico que son tokens
+`Ident` ordinarios para el analizador léxico.
+
+### Palabras clave léxicas contextuales (58 tokens) {#contextual-lexer-keywords-58-tokens}
+
+Estos 58 tokens están declarados en `crates/verum_lexer/src/token.rs` y son
+admitidos en posición de enlace por `crates/verum_fast_parser/src/pattern.rs`:
+
+| Grupo | Palabras clave |
+|---|---|
+| **Visibilidad (2)** | `internal`, `protected` |
+| **Módulos y declaraciones (12)** | `module`, `link`, `implement`, `protocol`, `extends`, `context`, `using`, `provide`, `layer`, `pattern`, `cog`, `super` |
+| **Modificadores y estadificación (4)** | `pure`, `volatile`, `meta`, `stage` |
+| **Asincronía, flujos y comprensiones (9)** | `await`, `spawn`, `select`, `nursery`, `recover`, `yield`, `stream`, `set`, `gen` |
+| **Contratos y verificación (4)** | `requires`, `ensures`, `invariant`, `result` |
+| **DSL de pruebas y cuantificadores (18)** | `theorem`, `lemma`, `axiom`, `corollary`, `proof`, `calc`, `have`, `show`, `suffices`, `obtain`, `by`, `qed`, `induction`, `cases`, `contradiction`, `forall`, `exists`, `implies` |
+| **Tácticas de prueba integradas (9)** | `auto`, `blast`, `simp`, `smt`, `ring`, `field`, `omega`, `trivial`, `assumption` |
+
+:::note{title="Advertencia en posición de expresión para iniciadores de sentencias y cláusulas"}
+Aunque los 58 tokens anteriores superan el análisis de patrones en `pattern.rs`,
+un subconjunto de iniciadores de declaraciones y cláusulas —`await`, `axiom`,
+`corollary`, `implement`, `lemma`, `module`, `provide`, `pure`, `theorem` y
+`using`— **no** se analizan como expresiones primarias simples, y `spawn`,
+`yield`, `forall` y `exists` inician sus formas de expresión cuando aparecen al
+comienzo de una expresión. Evita usar esas 14 palabras como nombres de variables
+locales; nombres contextuales cotidianos como `protocol`, `context`, `meta`,
+`result`, `layer`, `pattern`, `field`, `stage`, `link`, `set`, `gen`,
+`stream`, `select`, `nursery`, `recover`, `internal`, `protected`, `volatile`,
+`cases`, `proof`, `ring`, `auto` y `requires` funcionan sin problemas tanto como
+enlaces como en expresiones.
+:::
+
+Notas sobre tokens contextuales clave:
+
+- **`cog`**: palabra clave canónica del módulo raíz (`cog.math.Vector`, `public(cog)`).
+  El analizador léxico también acepta `crate` como alias de compatibilidad que
+  produce el mismo token `TokenKind::Cog`, aunque `cog` es la grafía canónica
+  en Verum.
+- **`link`**: sinónimo aceptado de `mount` en `mount_stmt`; prefiere `mount` en
+  código nuevo.
+- **`layer`**: agrupa sentencias `provide` en capas de contexto componibles
+  (`layer AppLayer { provide Db = db; }`, `layer Full = DbLayer + LogLayer;`).
+- **`volatile`**: modificador de tipo puntero para E/S mapeada en memoria
+  (`*volatile UInt32`, `*volatile mut UInt32`).
+- **`set`, `gen`, `stream`**: prefijos de comprensión y flujo
+  (`set{x for x in xs}`, `gen{x for x in xs}`, `stream[0..100]`); utilizables
+  como identificadores ordinarios siempre que no vayan seguidos de `{` o `[`.
+- **`select`, `nursery`, `calc`**: formas de expresión cuando van seguidas de `{`
+  (u opciones y `{`), e identificadores ordinarios en caso contrario (p. ej., `select(fd)`).
+- **`result`**: hace referencia al valor de retorno dentro de las poscondiciones
+  `ensures`, y sigue siendo un nombre válido de variable local en cualquier otro lugar.
+
+### Identificadores contextuales exclusivos del analizador sintáctico {#parser-only-contextual-identifiers}
+
+Estas palabras son **identificadores ordinarios** (`TokenKind::Ident`) para el
+analizador léxico. El analizador sintáctico las comprueba por su grafía
+únicamente en una posición sintáctica específica, por lo que son nombres de
+variable, parámetro y función completamente irrestrictos en cualquier otro lugar:
+
+| Palabra | Posición gramatical donde actúa como palabra clave |
+|---|---|
+| `default` | Modificador de elemento sobrescribible dentro de bloques `implement` (`default fn fmt(&self) -> Text`). |
+| `codata` | Definición de tipo coinductivo de estilo registro (`type Str<A> is codata { head: A, tail: Str<A> };`). |
+| `impl` | Alias contextual de `implement` en tipos de protocolo estáticos (`fn f(x: impl Display)`). |
+| `biased` | Expresión `select` con orden de prioridad (`select biased { ... }`). |
+| `on_cancel` | Manejador de cancelación adjunto a un bloque `nursery` (`nursery { ... } on_cancel { ... }`). |
+| `tactic` | Declaración de táctica de prueba personalizada (`tactic my_tactic(...) { ... }`). |
+| `from` | Premisa o fuente de testigo en `obtain`, `corollary` y contratos de teoremas. |
+| `given` | Cláusula de hipótesis en declaraciones `theorem` y `lemma`. |
+| `ghost` | Prefijo de cláusula de contrato borrada exclusiva de pruebas en declaraciones `theorem` y `lemma`. |
+| `some` | Prefijo de tipo existencial (`some I: Iterator<Item = Int>`). |
+| `dyn` | Prefijo de tipo de objeto de protocolo dinámico (`dyn Display`). |
+| `universe` | Parámetro de nivel de universo en genéricos (`fn id<universe u, A: Type(u)>(x: A) -> A`). |
+| `Type` | Universo de tipos (`Type`, `Type(0)`, `Type(u)`) y anotación de clase (`F: Type -> Type`). |
+| `Prop` | Universo de proposiciones irrelevantes para la prueba (`Prop : Type(1)`). |
+| `Level` | Anotación de clase de nivel de universo (`u: Level`). |
+| `max` | Máximo de nivel de universo (`Type(max(u, v))`). |
+
+```verum
+implement Display for Item {
+    default fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
+        f.write_str(&self.name)
+    }
 }
 
-let default = 42;                               // aquí `default` es un identificador
+let default = 42;       // identificador ordinario fuera de `implement`
+let tactic = "greedy";  // identificador ordinario fuera de declaraciones de tácticas
+let from = 0;           // identificador ordinario fuera de cláusulas de prueba
 ```
 
-### `self` / `Self` {#self-self}
+---
 
-`self` en minúscula es un parámetro de valor; `Self` es el tipo que
-implementa.
+## Tokens de variante integrados del preludio (4) {#built-in-prelude-variant-tokens-4}
 
-```verum
-implement Foo for Bar {
-    fn method(&self) -> Self { ... }           // Self = Bar
-}
+Cuatro nombres de variante en mayúscula del preludio también se analizan
+léxicamente como tokens dedicados en `crates/verum_lexer/src/token.rs` para que
+los patrones y expresiones de `Maybe<T>` y `Result<T, E>` se analicen
+directamente sin ambigüedad:
+
+```
+Some    None    Ok    Err
 ```
 
-### `in`, `as` {#in-as}
+En conjunto, la enumeración `TokenKind` del analizador léxico define **116**
+tokens de palabras clave y variantes: **3** reservadas centrales + **51**
+no enlazables adicionales + **58** palabras clave léxicas contextuales + **4**
+tokens de variante del preludio.
 
-Ambas son contextuales. `in` aparece en patrones/cuantificadores/`provide`;
-`as` aparece en conversiones de tipo (*casts*), alias y renombramientos de `mount`.
+---
 
-Ambas son palabras clave en cualquier parte, no solo donde la gramática las espera:
+## Tokens que no son palabras clave {#tokens-that-are-not-keywords}
 
-```verum
-let as = 5;                    // error<E071>: `as` is a reserved keyword
-let in = 5;                    // error<E071>: `in` is a reserved keyword
+Varios símbolos y palabras habituales en otros lenguajes **no** son palabras
+clave en Verum:
 
-for x in 0..10 { ... }         // `in` como palabra clave
-let y = 3.0 as Int;            // `as` como operador de conversión de tipo
-```
+- **`!`**: token de operador (NOT lógico en expresiones) y tipo nunca/fondo en
+  posición de tipo (`fn diverge() -> !`). Verum no tiene macros con sufijo `!`.
+- **`null`**: no es una palabra clave. Usa `Maybe.None` en código seguro, o
+  `core.intrinsics.memory.null_ptr<T>()` / `null_ptr_mut<T>()` para punteros crudos.
+- **`Pi`**: no es una palabra clave. Las funciones dependientes se escriben como
+  declaraciones `fn` ordinarias (`fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n]`).
+- **`imax`**: no se admite en expresiones de nivel de universo (usa `max(u, v)`).
+- **`struct`, `enum`, `trait`**: no son palabras clave de Verum — Verum usa
+  definiciones unificadas `type Name is ...;` (`type Point is { ... };`,
+  `type Option<T> is None | Some(T);`, `type Display is protocol { ... };`).
 
-Se enumeran aquí porque ninguna producción las nombra — véase
-[reservadas por el analizador léxico](#reserved-by-the-lexer) más abajo.
+---
 
-## Reservadas por el analizador léxico {#reserved-by-the-lexer}
+## Referencia gramatical {#grammar-reference}
 
-Otras veinte palabras son tomadas por el analizador léxico y rechazadas
-como identificadores, aunque las producciones anteriores no las
-nombren. La gramática las recoge como `lexer_only_reserved`:
-
-`as` · `checked` · `cofix` · `coinductive` · `extern` · `false` · `in` ·
-`inductive` · `inject` · `lift` · `move` · `private` · `quote` · `ref` ·
-`throw` · `true` · `typeof` · `unknown` · `view` · `with`
-
-```verum
-let move = 5;               // error<E071>: `move` is a reserved keyword
-let view = 5;               // error<E071>: `view` is a reserved keyword
-let other = 5;              // válido
-```
-
-Por lo tanto, «tres palabras clave reservadas» es una afirmación sobre la
-producción `reserved_keyword` de la gramática, no sobre los nombres que
-un autor puede enlazar. Veintitrés palabras son rechazadas en una
-posición de enlace.
-
-## ¿Por qué tan pocas reservadas? {#why-so-few-reserved}
-
-Solo los tres tokens más esenciales (`let`, `fn`, `is`) están
-totalmente reservados. Todo lo demás puede ser un identificador en un
-contexto donde la gramática no lo espera. Se trata de una decisión
-deliberada: **las palabras clave crecen con el vocabulario del lenguaje,
-pero la libertad del autor para nombrar no debería hacerlo.**
-
-Puede nombrar una variable `async`, `impl`, `move` o `pattern` sin
-entrecomillado ni sintaxis de escape — el compilador desambigua por
-posición.
-
-## Operadores que parecen palabras clave {#operators-that-look-like-keywords}
-
-Estos tokens **no** son palabras clave — son operadores con grafías que
-se asemejan a palabras clave:
-
-| Token            | Clase                                                    |
-|------------------|----------------------------------------------------------|
-| `is`             | Palabra clave reservada; operador de prueba de patrón.   |
-| `as`             | Palabra clave contextual; operador de conversión de tipo.|
-| `.await`         | Operador sufijo (punto + palabra clave).                 |
-| `in`             | Palabra clave contextual; no es un operador.             |
-
-## Referencia de la gramática {#grammar-reference}
-
-La lista autoritativa de palabras clave es la producción `keyword` en la
-[referencia de la gramática](/es/docs/reference/grammar-ebnf):
+Las producciones autorizadas de palabras clave se encuentran en la
+especificación [Gramática (EBNF)](/es/docs/reference/grammar-ebnf):
 
 ```ebnf
 keyword = reserved_keyword | primary_keyword | control_flow
@@ -328,12 +267,9 @@ keyword = reserved_keyword | primary_keyword | control_flow
         | lexer_only_reserved ;
 ```
 
-Más la producción `token` para literales similares a palabras clave
-(`true`, `false`, `null`) y la producción `type` para palabras clave del
-sistema de tipos (`Self`, `Type`, `Level`, `unknown`).
-
 ## Véase también {#see-also}
 
-- **[Sintaxis](/es/docs/language/syntax)** — cómo aparecen las palabras clave en contexto.
-- **[Operadores](/es/docs/reference/operators)** — tokens similares a operadores.
-- **[Gramática](/es/docs/reference/grammar-ebnf)** — la gramática completa.
+- **[Gramática (EBNF)](/es/docs/reference/grammar-ebnf)** — producciones léxicas y sintácticas completas.
+- **[Sintaxis](/es/docs/language/syntax)** — recorrido guiado por la sintaxis de Verum.
+- **[Operadores](/es/docs/reference/operators)** — precedencia y asociatividad de operadores.
+- **[Funciones integradas](/es/docs/reference/builtins)** — funciones proporcionadas por el compilador sin `!`.

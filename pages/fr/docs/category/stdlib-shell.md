@@ -1,18 +1,17 @@
 ---
 id: "page:/fr/docs/category/stdlib-shell"
 slug: "/fr/docs/category/stdlib-shell"
-title: "Scripts shell"
-description: "Index des pages de documentation Verum dans la catégorie Scripts shell."
+title: "CLI, shell et interface terminal (TUI)"
+description: "Index des pages de documentation Verum sous CLI, shell et interface terminal (TUI)."
 locale: "fr"
 canonicalId: "page:/docs/category/stdlib-shell"
-canonicalSha256: "23da701b213a84d4"
+canonicalSha256: "1e30a86ae1d5e183"
 ---
 
-# Scripts shell {#shell-scripting}
+# CLI, shell et interface terminal (TUI) {#cli-shell-terminal-ui}
 
-Parcourez tous les guides et pages de référence dans **Scripts shell** :
+Parcourez tous les guides et pages de référence dans **CLI, shell et interface terminal (TUI)** :
 
-- [core.shell — scripts shell typés](/fr/docs/stdlib/shell) — Le framework de scripts shell de Verum — littéraux étiquetés `sh#\"...\"`, `Pipeline` / `Transducer` typés, DSL `GitCmd` / `DockerCmd`, descripteurs de fichiers gérés par CBGR, contexte shell typé par permissions.
-- [core.cli — framework CLI déclaratif](/fr/docs/stdlib/cli) — Construire des outils en ligne de commande à la manière Verum : protocoles d'arguments typés (`FromArg` / `ValueEnum`), constructeur fluent `App.new`, analyseur à base de combinateurs, diagnostics « vouliez-vous dire », codes de sortie alignés sur `sysexits` et (Phase 1) dérivation déclarative `@command`.
-- [cog](/fr/docs/stdlib/cog) — API de bibliothèque Verum pour les manifestes, l'inspection d'archives compilées, les signatures et la résolution de dépendances.
-- [script](/fr/docs/stdlib/script) — Scripts embarqués — un programme hôte Verum compile et exécute des scripts Verum à l'exécution, dans le même processus, sur le même interpréteur VBC.
+- [core.cli — framework CLI déclaratif](/fr/docs/stdlib/cli) — Construisez des outils en ligne de commande à la manière de Verum : protocoles d’arguments typés (FromArg / ValueEnum), constructeur fluide App.new, analyseur basé sur des combinateurs, diagnostics « vouliez-vous dire », codes de sortie alignés sur sysexits et (Phase 1) dérivation déclarative @command.
+- [core.shell — écriture de scripts shell typée](/fr/docs/stdlib/shell) — Le framework de scripts shell de Verum — littéraux étiquetés sh#\"...\", Pipeline / Transducer typés, DSL GitCmd / DockerCmd, descripteurs de fichiers gérés par CBGR et contexte shell typé par permissions.
+- [Framework TUI (term)](/fr/docs/stdlib/term/overview)

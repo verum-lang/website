@@ -4,60 +4,56 @@ title: "spiffe — ワークロードアイデンティティ（SPIFFE / SPIRE�
 description: "SPIFFE ワークロードアイデンティティ — X.509-SVID、JWT-SVID、トラストバンドル、および SPIRE Workload API クライアント。"
 locale: "ja"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "370a0107f26d36be"
+canonicalSha256: "8f819f2ec96b2628"
 slug: "/ja/docs/stdlib/security/spiffe"
 ---
 
 # `core.security.spiffe` — ワークロードアイデンティティ {#core-security-spiffe-workload-identity}
 
-:::caution{title="このビルドでは Workload API クライアントにバックエンドがありません"}
+:::note{title="トランスポート実装とテストカバレッジ"}
 
-`core.security.spiffe.workload_api` は、このビルドでは実装されていないランタイム組込み関数を通じて SPIFFE Workload API にアクセスします — `connect`、`fetch_jwt_svid`、`fetch_x509_svid` およびその兄弟関数はそれぞれ単一の `@intrinsic("verum.spiffe.…")` 呼び出しであり、これらのキーは凍結された未実装セットに含まれています。ソケットが開かれる前に、呼び出しはそこでそのキー名を伴うパニックで停止します。
+`core.security.spiffe.workload_api` は、Unix ドメインソケット上の HTTP/2 を介した gRPC として、SPIFFE Workload API を純粋な Verum で直接実装しています（`core.net.unix`、`core.net.http2`、`core.protobuf.wire`、および `core.security.x509`）。
 
-実行ではなくコード読解としてお読みください。このクライアントは `async` でありランタイムを必要とするため、ここで検証されているのは各メソッド本体の形状であり、実行記録ではありません。パニックの形式は兄弟ファミリで計測されたものと同じです — [`pq`](/ja/docs/stdlib/security/pq) を参照してください。
-
-**現在動作する機能:** SPIFFE ID およびトラストドメイン型、それらのパースおよび検証ルール、ならびに SVID の形状は通常の Verum コードであり、文書どおりに動作します。
-
-この注記は、`verum.spiffe.*` 組込み関数が実装された時点で解消されます。
+SPIFFE ID のパースおよび検証用の型は `core-tests/security/spiffe/id` で検証されています。エンドツーエンドの Workload API 呼び出しには実行中の SPIRE エージェントソケットと非同期ランタイムの実行が必要であり、標準ライブラリ適合性ハーネスを通じた検証はまだ行われていません。
 
 :::
 
 
-## SPIFFE とは何か、なぜ重要なのか {#what-is-spiffe-and-why-does-it-matter}
+## SPIFFE とは何か、なぜ重要なのか？ {#what-is-spiffe-and-why-does-it-matter}
 
 **Secure Production Identity Framework For Everyone**（SPIFFE）は、「このワークロードのアイデンティティは何か？」という一見単純な問いに対する業界標準の答えです。
 
-クラウドネイティブなデプロイ環境では、IP アドレスベースのファイアウォール、長寿命のサービスアカウント、手動管理証明書による相互 TLS といった従来のモデルは、大規模環境で破綻します：
+クラウドネイティブなデプロイ環境では、IP アドレスベースのファイアウォール、長寿命のサービスアカウント、証明書を用いた相互 TLS といった従来のモデルはスケール時に破綻します。
 
-- Pod は一時的であり、その IP は頻繁に入れ替わります。
-- Kubernetes のサービスアカウントにはクラスタローカルのスコープしか付与できません。
-- 手動での証明書ローテーションはミスが起きやすく、証明書の有効期限切れによる障害はよく知られています（Microsoft Azure、Slack、GitHub など）。
-- マルチクラスタ、マルチクラウドのフリートには統一されたアイデンティティ名前空間が必要です。
+- Pod はエフェメラルであり、その IP は頻繁に入れ替わります。
+- Kubernetes のサービスアカウントにはクラスターローカルのスコープしか付与できません。
+- 手動での証明書ローテーションはエラーが起きやすく、証明書の期限切れによる障害はよく知られています（Microsoft Azure、Slack、GitHub など）。
+- マルチクラスター、マルチクラウドのフリートには統一されたアイデンティティ名前空間が必要です。
 
-SPIFFE はこれを次の要素で解決します：
+SPIFFE はこれを以下の要素で解決します。
 
-1. **SPIFFE ID** — インフラストラクチャ全体でワークロードを一様に命名する URI：`spiffe://<trust-domain>/<path>`。
-2. **SVID** — ID を証明する暗号学的クレデンシャル。X.509-SVID（証明書）と JWT-SVID（ベアラー・トークン）の 2 種類があります。
-3. **Workload API** — 短寿命の SVID を配布し自動的にローテーションするローカルの Unix ドメインソケットエージェント（通常は [SPIRE](https://spiffe.io/docs/latest/spire-about/)）。
-4. **トラストバンドル（Trust bundles）** — ピアワークロードからの SVID を検証するために使用する公開鍵群。
+1. **SPIFFE ID** — インフラストラクチャ全体でワークロードを一様に命名する URI: `spiffe://<trust-domain>/<path>`。
+2. **SVID** — その ID を証明する暗号クレデンシャル。X.509-SVID（証明書）と JWT-SVID（ベアラートークン）の 2 種類があります。
+3. **Workload API** — 短寿命の SVID を配布し、自動的にローテーションするローカルの Unix ドメインソケットエージェント（通常は [SPIRE](https://spiffe.io/docs/latest/spire-about/)）。
+4. **トラストバンドル** — ピアワークロードからの SVID を検証するために使用される公開鍵。
 
 ### 3 つの約束 {#the-three-part-promise}
 
-1. **短寿命クレデンシャル** — SVID の有効期間は通常 1 時間で、30 分経過時点でローテーションされます。漏洩した鍵はすぐに無効化されます。
-2. **アンビエント権限の排除（Zero ambient authority）** — アイデンティティを必要とするプロセスは、ローカルの Workload API ソケットに接続し、カーネルによって証明されたアイデンティティ（UID、実行ファイルパス、K8s Pod メタデータ）を提示しなければなりません。その上でエージェントが SVID を発行します。
-3. **クロスプラットフォーム** — アイデンティティは K8s クラスタ、VM、ベアメタル、サーバーレス間でフェデレーションできます。プロトコルは 1 つであり、`spiffe://prod/service` はワークロードが AWS EKS、GKE、VM、あるいはベアメタルラックのどこで動作しているかに関わらず安定した意味を持ちます。
+1. **短寿命のクレデンシャル** — SVID は通常 1 時間有効で、30 分の時点でローテーションされます。漏洩した鍵はすぐに無価値になります。
+2. **アンビエント権限の排除（Zero ambient authority）** — アイデンティティを必要とするプロセスはローカルの Workload API ソケットに接続し、カーネルによって証明された自身のアイデンティティ（UID、実行ファイルパス、K8s Pod メタデータ）を提示しなければなりません。その後、エージェントが SVID を発行します。
+3. **クロスプラットフォーム** — アイデンティティは K8s クラスター、VM、ベアメタル、サーバーレスを横断してフェデレーションできます。プロトコルは 1 つであり、ワークロードが AWS EKS、GKE、VM、あるいはベアメタルラックのどこで動作しているかに関わらず、`spiffe://prod/service` は安定した意味を持ちます。
 
-## Verum での統合 {#verum-s-integration}
+## Verum による統合 {#verum-s-integration}
 
-`core/security/spiffe/` 配下の 3 つのファイルで構成されます：
+`core/security/spiffe/` には 3 つのファイルがあります。
 
 | ファイル | 役割 |
 |---|---|
-| `id.vr` | `SpiffeId` 型 — `spiffe://...` URI のパース、検証、レンダリング |
-| `svid.vr` | `X509Svid`、`JwtSvid`、トラストバンドル — 型付きクレデンシャル + 検証器状態 |
-| `workload_api.vr` | SPIRE Workload API クライアント — SVID の取得、ローテーション更新のストリーム受信 |
+| `id.vr` | `SpiffeId` 型 — `spiffe://...` URI のパース、検証、描画 |
+| `svid.vr` | `X509Svid`、`JwtSvid`、トラストバンドル — 型付きクレデンシャル + 検証器の状態 |
+| `workload_api.vr` | SPIRE Workload API クライアント — SVID の取得、ローテーション更新のストリーミング |
 
-さらに上位層の Weft ミドルウェア（[`net/weft/spiffe.vr`](/ja/docs/stdlib/net/weft/overview) — このサブツリー外）があり、これらを HTTP 認証レイヤーへとラップします。
+さらに高水準の Weft ミドルウェア（[`net/weft/spiffe.vr`](/ja/docs/stdlib/net/weft/overview) — このサブツリーには含まれません）が、これらを HTTP 認証レイヤーへとラップしています。
 
 ---
 
@@ -69,17 +65,17 @@ SPIFFE はこれを次の要素で解決します：
 mount core.security.spiffe.id.{SpiffeId, SpiffeIdError};
 
 public type SpiffeId is {
-    trust_domain: Text,        // DNS 風、例: "prod.example.com"
+    trust_domain: Text,        // DNS 形式、例: "prod.example.com"
     path: Text,                 // パスコンポーネント、例: "/ns/team/sa/billing"
 };
 ```
 
-SPIFFE ID URI は次のようになります：
+SPIFFE ID URI は次のような形式です。
 
 ```
 spiffe://prod.example.com/ns/billing/sa/api-gateway
        \__________________/\____________________/
-          トラストドメイン           パス
+         trust domain              path
 ```
 
 ### API {#api}
@@ -87,39 +83,39 @@ spiffe://prod.example.com/ns/billing/sa/api-gateway
 ```verum
 implement SpiffeId {
     // 構築
-    pub fn new(trust_domain: Text, path: Text) -> Result<SpiffeId, SpiffeIdError>;
-    pub fn from_trust_domain(trust_domain: Text) -> Result<SpiffeId, SpiffeIdError>;
-    pub fn parse(input: &Text) -> Result<SpiffeId, SpiffeIdError>;
+    public fn new(trust_domain: Text, path: Text) -> Result<SpiffeId, SpiffeIdError>;
+    public fn from_trust_domain(trust_domain: Text) -> Result<SpiffeId, SpiffeIdError>;
+    public fn parse(input: &Text) -> Result<SpiffeId, SpiffeIdError>;
 
     // アクセサ
-    pub fn trust_domain(&self) -> &Text;
-    pub fn path(&self) -> &Text;
-    pub fn is_trust_domain_id(&self) -> Bool;   // パスコンポーネントがない場合のみ true
+    public fn trust_domain(&self) -> &Text;
+    public fn path(&self) -> &Text;
+    public fn is_trust_domain_id(&self) -> Bool;   // パスコンポーネントがない場合のみ true
 
-    // レンダリング
-    pub fn to_uri(&self) -> Text;               // "spiffe://td/path"
+    // 描画
+    public fn to_uri(&self) -> Text;               // "spiffe://td/path"
 
     // クエリ
-    pub fn is_member_of(&self, trust_domain: &Text) -> Bool;
+    public fn is_member_of(&self, trust_domain: &Text) -> Bool;
 }
 ```
 
 ### 検証ルール（SPIFFE 仕様より） {#validation-rules-from-the-spiffe-spec}
 
-トラストドメイン：
+トラストドメイン:
 
-- 1–255 バイト。
-- `a-z`、`0-9`、`-`、`.`、`_` のみ使用可能。
-- 大文字・小文字を区別しませんが、正規形式は小文字。
-- 先頭 / 末尾のドット不可、連続する 2 つのドット不可。
+- 1〜255 バイト。
+- `a-z`、`0-9`、`-`、`.`、`_` のみ。
+- 大文字・小文字は区別しないが、正規形式は小文字。
+- 先頭・末尾のドット、および連続する 2 つのドットは不可。
 
-パス：
+パス:
 
 - `/` で始まる（またはトラストドメインのみの ID の場合は空）。
-- 各セグメントは URL セーフ：`a-z`、`A-Z`、`0-9`、`-`、`.`、`_`、`~`、sub-delims、`:`、`@`、`%`。
+- 各セグメントは URL セーフ: `a-z`、`A-Z`、`0-9`、`-`、`.`、`_`、`~`、sub-delims、`:`、`@`、`%`。
 - 全長 ≤ 2048 バイト。
 
-不正な入力は型付きエラーを返します：
+不正な入力は型付きエラーを返します。
 
 ```verum
 public type SpiffeIdError is
@@ -147,57 +143,57 @@ assert(id.is_member_of(&"prod.example.com"));
 
 ## SVID — クレデンシャル {#svids-credentials}
 
-2 種類あり、それぞれ対応する *トラストバンドル* 型を持ちます。
+2 種類の形式があり、それぞれに対応する*トラストバンドル*型が用意されています。
 
 ### `X509Svid` — 証明書ベース {#x509svid-certificate-based}
 
 ```verum
-// svid.vr は独自の DER ブロブバリアントを定義するのではなく、TLS スタックの
-// 証明書および鍵型を再利用します — 単一のパーサー、単一の監査。
-mount core.net.tls.{Certificate, PrivateKey};
+// svid.vr は独自の DER ブロブバリアントを定義せず、X.509 スタックの
+// 証明書型と鍵型を再利用します — 単一のパーサー、単一の監査。
+mount core.security.x509.credential.{Certificate, PrivateKey};
 
 public type X509Svid is {
-    /// リーフ証明書の URI SAN に束縛された SPIFFE ID。
+    /// リーフ証明書の URI SAN にバインドされた SPIFFE ID。
     id: SpiffeId,
-    /// リーフ証明書が先頭、続いて中間証明書チェーン。
+    /// リーフ証明書が先頭で、その後に中間証明書チェーンが続く。
     cert_chain: List<Certificate>,
     /// リーフ証明書の秘密鍵（通常は ECDSA-P256 または Ed25519）。
-    /// 機密情報 — ドロップ時に消去すること。
+    /// 機密情報 — 解放前に消去すること。
     private_key: PrivateKey,
     /// リーフ証明書の NotAfter。
     expires_at: Instant,
 };
 
 implement X509Svid {
-    pub fn new(id: SpiffeId, cert_chain: List<Certificate>,
-               private_key: PrivateKey, expires_at: Instant) -> X509Svid;
-    pub fn id(&self) -> &SpiffeId;
-    pub fn cert_chain(&self) -> &List<Certificate>;
-    pub fn private_key(&self) -> &PrivateKey;
-    pub fn expires_at(&self) -> Instant;
-    pub fn is_expired(&self, now: Instant) -> Bool;
+    public fn new(id: SpiffeId, cert_chain: List<Certificate>,
+                  private_key: PrivateKey, expires_at: Instant) -> X509Svid;
+    public fn id(&self) -> &SpiffeId;
+    public fn cert_chain(&self) -> &List<Certificate>;
+    public fn private_key(&self) -> &PrivateKey;
+    public fn expires_at(&self) -> Instant;
+    public fn is_expired(&self, now: Instant) -> Bool;
 }
 
 public type X509Bundle is {
     trust_domain: Text,
-    /// このトラストドメインのピア SVID への署名を許可された CA 証明書。
+    /// このトラストドメインのピア SVID への署名が認可された CA 証明書。
     cas: List<Certificate>,
 };
 
 implement X509Bundle {
-    pub fn new(trust_domain: Text, cas: List<Certificate>) -> X509Bundle;
-    pub fn trust_domain(&self) -> &Text;
-    pub fn cas(&self) -> &List<Certificate>;
+    public fn new(trust_domain: Text, cas: List<Certificate>) -> X509Bundle;
+    public fn trust_domain(&self) -> &Text;
+    public fn cas(&self) -> &List<Certificate>;
 }
 
 public type X509BundleSet is {
-    /// トラストドメインごとに 1 エントリ — フェデレーション構成では複数、
-    /// 単一ドメイン構成ではちょうど 1 つ保持します。
+    /// トラストドメインごとに 1 エントリ — フェデレーション環境では複数を保持し、
+    /// 単一ドメイン環境では 1 つだけを保持する。
     bundles: List<X509Bundle>,
 };
 ```
 
-ユースケース — **証明書 SAN に SPIFFE ID を格納した相互 TLS**。TLS ハンドシェイクのクライアント証明書が `X509Svid` であり、サーバーは自身の `X509BundleSet` に対してそれを検証します。ピアのアイデンティティ = 検証済み証明書内の SPIFFE URI SAN です。
+ユースケース — **証明書 SAN に SPIFFE ID を含む相互 TLS**。TLS ハンドシェイクのクライアント証明書が `X509Svid` であり、サーバーは自身の `X509BundleSet` に対してそれを検証します。ピアのアイデンティティ = 検証済み証明書内の SPIFFE URI SAN です。
 
 ### `JwtSvid` — トークンベース {#jwtsvid-token-based}
 
@@ -207,23 +203,23 @@ public type JwtSvid is {
     id: SpiffeId,
     /// オーディエンスリスト — JWT の "aud" クレーム。
     audiences: List<Text>,
-    /// コンパクトシリアライズ済み JWT（"header.payload.signature"）。
+    /// コンパクトシリアライズされた JWT（"header.payload.signature"）。
     token: Text,
     /// パース済みの "exp" クレーム。
     expires_at: Instant,
-    /// 存在する場合、パース済みの "iat" クレーム。
+    /// パース済みの "iat" クレーム（存在する場合）。
     issued_at: Maybe<Instant>,
-    /// 残りのクレーム（不透明 JSON パススルー）。
+    /// 残りのクレームを不透明な JSON としてパススルー保持。
     extra_claims: Text,
 };
 
 implement JwtSvid {
-    pub fn id(&self) -> &SpiffeId;
-    pub fn token(&self) -> &Text;
-    pub fn audiences(&self) -> &List<Text>;
-    pub fn expires_at(&self) -> Instant;
-    pub fn issued_at(&self) -> &Maybe<Instant>;
-    pub fn is_expired(&self, now: Instant) -> Bool;
+    public fn id(&self) -> &SpiffeId;
+    public fn token(&self) -> &Text;
+    public fn audiences(&self) -> &List<Text>;
+    public fn expires_at(&self) -> Instant;
+    public fn issued_at(&self) -> &Maybe<Instant>;
+    public fn is_expired(&self, now: Instant) -> Bool;
 }
 
 public type JwtBundle is {
@@ -233,23 +229,23 @@ public type JwtBundle is {
 };
 
 implement JwtBundle {
-    pub fn new(trust_domain: Text, jwks: Text) -> JwtBundle;
-    pub fn trust_domain(&self) -> &Text;
-    pub fn jwks(&self) -> &Text;
+    public fn new(trust_domain: Text, jwks: Text) -> JwtBundle;
+    public fn trust_domain(&self) -> &Text;
+    public fn jwks(&self) -> &Text;
 }
 ```
 
-ユースケース — mTLS が不便な場合（プロキシがクライアント証明書を取り除く場合やブラウザクライアントなど）における **サービス間認証用の HTTP `Authorization: Bearer ...`**。JWT は `sub` クレームに SPIFFE ID を運びます。
+ユースケース — mTLS が不便な場合（プロキシがクライアント証明書を除去する、ブラウザクライアントなど）における**サービス間認証のための HTTP `Authorization: Bearer ...`**。JWT は `sub` クレームに SPIFFE ID を保持します。
 
 ### バンドルセット {#bundle-sets}
 
-`X509BundleSet` と `JwtBundleSet` はトラストドメインごとに 1 つのバンドルを保持します。通常、ワークロードは自身のトラストドメイン *および* 相互運用する任意のフェデレーション済みドメインのピアを検証する必要があります。
+`X509BundleSet` および `JwtBundleSet` はトラストドメインごとに 1 つのバンドルを保持します — ワークロードは通常、自身のトラストドメインのピアだけでなく、相互運用するすべてのフェデレーション済みドメインのピアも検証する必要があるためです。
 
 ---
 
 ## Workload API クライアント — `core.security.spiffe.workload_api` {#workload-api-client-core-security-spiffe-workloadapi}
 
-SPIRE Workload API はローカルエージェントとして動作し、Unix ドメインソケット（デフォルトでは `unix:/tmp/spire-agent/public/api.sock` または `unix:/run/spire/sockets/agent.sock`）上で待ち受けます。プロセスはこれに接続し、自動的にローテーションされる SVID とバンドルを受け取ります。
+SPIRE Workload API はローカルエージェントとして動作し、Unix ドメインソケット（デフォルトは `unix:/tmp/spire-agent/public/api.sock` または `unix:/run/spire/sockets/agent.sock`）で待ち受けます。プロセスが接続すると SVID とバンドルを受け取り、自動的にローテーションされます。
 
 ### ソケット検出 {#socket-discovery}
 
@@ -262,11 +258,11 @@ mount core.security.spiffe.workload_api.{
 public fn endpoint_socket() -> Result<Text, WorkloadApiError>;
 ```
 
-SPIFFE 仕様に従ってソケットパスを解決します：
+SPIFFE 仕様に従ってソケットパスを解決します。
 
 1. 環境変数 `SPIFFE_ENDPOINT_SOCKET`（最優先）。
 2. デフォルトの OS パス（`/tmp/spire-agent/public/api.sock`）。
-3. いずれも利用できない場合はエラー。
+3. いずれもない場合はエラー。
 
 ### クライアント {#client}
 
@@ -275,67 +271,67 @@ mount core.async.cancellation.{CancellationToken};
 
 public type WorkloadApiClient is {
     socket_path: Text,
-    handle: UInt64,
+    // および不透明な内部 HTTP/2-over-UDS セッション状態
 };
 
 implement WorkloadApiClient {
     /// 環境変数またはデフォルトのソケットパスを使用して接続します。
-    pub async fn connect() -> Result<WorkloadApiClient, WorkloadApiError>;
+    public async fn connect() -> Result<WorkloadApiClient, WorkloadApiError>;
 
-    /// 明示的な UDS パスへ接続します（テスト / 非標準デプロイ用）。
-    pub async fn connect_to(socket_path: &Text)
+    /// 明示的な UDS パスに接続します（テスト / 非標準デプロイ向け）。
+    public async fn connect_to(socket_path: &Text)
         -> Result<WorkloadApiClient, WorkloadApiError>;
 
-    pub fn socket_path(&self) -> &Text;
+    public fn socket_path(&self) -> &Text;
 
-    /// 単発の X.509-SVID 取得。ローテーション対応アプリでは、ローテーションごとに
-    /// 更新を生成する `x509_svid_stream` を使用してください。
-    pub async fn fetch_x509_svid(&self)
+    /// 単発の X.509-SVID 取得。ローテーション対応アプリでは、
+    /// ローテーションごとに更新を yield する `x509_svid_stream` を使用してください。
+    public async fn fetch_x509_svid(&self)
         -> Result<X509SvidResponse, WorkloadApiError>;
 
-    /// X.509-SVID のストリーミング更新。ローテーションおよびトラストバンドル変更のたびに
-    /// 値を生成します。キャンセルには `token` に従います。
-    pub fn x509_svid_stream(&self, token: &CancellationToken) -> X509SvidStream;
+    /// ストリーミングによる X.509-SVID 更新。ローテーションおよび
+    /// トラストバンドルの変更ごとに yield します。キャンセルには `token` を尊重します。
+    public fn x509_svid_stream(&self, token: &CancellationToken) -> X509SvidStream;
 
-    /// 指定されたオーディエンス向けに署名済み JWT-SVID を取得します。`subject` は
-    /// オプションであり、省略するとエージェントはこのワークロードのデフォルト
+    /// 指定したオーディエンス向けの署名付き JWT-SVID を取得します。`subject`
+    /// は省略可能であり、省略時はエージェントがこのワークロードのデフォルト
     /// アイデンティティを選択します。
-    pub async fn fetch_jwt_svid(
+    public async fn fetch_jwt_svid(
         &self,
         audiences: &[Text],
         subject: Maybe<&SpiffeId>,
     ) -> Result<JwtSvidResponse, WorkloadApiError>;
 
-    /// JWT トラストバンドルの更新をストリーム受信します。
-    pub fn jwt_bundles_stream(&self, token: &CancellationToken) -> JwtBundlesStream;
+    /// JWT トラストバンドルの更新をストリームで取得します。
+    public fn jwt_bundles_stream(&self, token: &CancellationToken) -> JwtBundlesStream;
 
-    /// エージェント自身のバンドルを使用して指定されたオーディエンスに対する JWT-SVID を
-    /// 検証します — 自前でバンドルを管理したくない場合に便利です。
-    pub async fn validate_jwt_svid(
+    /// エージェント自身のバンドルを使用して、指定されたオーディエンスに対して JWT-SVID を検証します —
+    /// バンドルを自前で管理したくない場合に便利です。
+    public async fn validate_jwt_svid(
         &self,
         audience: &Text,
         token: &Text,
     ) -> Result<JwtSvid, WorkloadApiError>;
 
-    pub async fn close(&self) -> Result<(), WorkloadApiError>;
+    public async fn close(&self) -> Result<(), WorkloadApiError>;
 }
 ```
 
-`X509SvidStream` と `JwtBundlesStream` はどちらも [`Stream`](/ja/docs/stdlib/async#stream) および [`AsyncIterator`](/ja/docs/stdlib/async#stream) を実装しているため、`.poll_next(cx)` または `for await item in stream { ... }` のいずれでも使用できます。
+`X509SvidStream` と `JwtBundlesStream` はいずれも [`Stream`](/ja/docs/stdlib/async#stream) および [`AsyncIterator`](/ja/docs/stdlib/async#stream) を実装しています — `.poll_next(cx)` または `for await item in stream { ... }` のいずれかを使用してください。
 
 ### エラー {#errors}
 
 ```verum
 public type WorkloadApiError is
-    | NoEndpointConfigured              // SPIFFE_ENDPOINT_SOCKET 未設定・空、かつデフォルトなし
-    | ConnectFailed(UnixError)          // ソケット接続失敗
+    | NoEndpointConfigured              // SPIFFE_ENDPOINT_SOCKET が未設定または空であり、デフォルトもない
+    | ConnectFailed(UnixError)          // ソケット接続に失敗
     | HandshakeFailed(Text)             // gRPC ハンドシェイク / TLS エラー
     | RpcError { code: Int, message: Text }
     | ResponseMalformed(Text)
-    | SvidParseError(SpiffeIdError)     // 返却された SVID 内の不正な SPIFFE ID
+    | SvidParseError(SpiffeIdError)     // 返された SVID 内の不正な SPIFFE ID
     | NoIdentityAvailable               // エージェントにこのワークロード用の SVID がない
-    | Cancelled                          // キャンセルトークンが発火
-    | Closed;                            // クライアントはすでにクローズ済み
+    | Cancelled                          // キャンセルトークンが発火した
+    | Closed;                            // クライアントはすでに閉じられている
 ```
 
 ### クイック例 — SVID を 1 回取得する {#quick-example-fetch-an-svid-once}
@@ -344,15 +340,15 @@ public type WorkloadApiError is
 mount core.security.spiffe.workload_api.{WorkloadApiClient};
 
 async fn get_my_identity() -> Result<(), Error> {
-    // connect() は SPIFFE_ENDPOINT_SOCKET 環境変数を自動解決するか、
-    // デフォルトパスへフォールバックします。
+    // connect() は環境変数 SPIFFE_ENDPOINT_SOCKET を自動解決するか、
+    // デフォルトパスにフォールバックします。
     let client = WorkloadApiClient.connect().await?;
     let resp = client.fetch_x509_svid().await?;
 
     let me = &resp.svids[0];
     print(f"I am: {me.id().to_uri()}");
     print(f"My cert expires at: {me.expires_at()}");
-    Ok(())
+    Result.Ok(())
 }
 ```
 
@@ -366,31 +362,31 @@ async fn run_with_rotation(mut app_tls_config: TlsConfig) {
     let token = CancellationToken.new();
     let client = WorkloadApiClient.connect().await.unwrap();
 
-    // ストリームは SPIRE がローテーションするたびに新しい SVID を生成します。
+    // ストリームは SPIRE が SVID をローテーションするたびに新しい SVID を yield します。
     let mut stream = client.x509_svid_stream(&token);
 
     // 新しい SVID が届くたびに TLS 設定をリロードするバックグラウンドタスク。
     // ストリームをクリーンに終了するには `token` をキャンセルします。
-    task.spawn(async move {
+    task.spawn(async {
         for await update in stream {
             match update {
-                Ok(resp) => reload_tls(&mut app_tls_config, &resp.svids[0]),
-                Err(e)   => log_error(&f"SVID stream error: {e}"),
+                Result.Ok(resp) => reload_tls(&mut app_tls_config, &resp.svids[0]),
+                Result.Err(e)   => log_error(&f"SVID stream error: {e}"),
             }
         }
     });
 
-    // アプリケーション本体を実行...
+    // アプリケーションの処理が続きます...
 }
 ```
 
-これは [`net/weft/spiffe.vr`](/ja/docs/stdlib/net/weft/overview) の `SpiffeAuthLayer` および `SpiffeClientTransport` の背後にあるパターンです。これらはバックグラウンドで SVID ストリームを管理し、新しいクレデンシャルを TLS スタックへ渡します。
+これは [`net/weft/spiffe.vr`](/ja/docs/stdlib/net/weft/overview) の `SpiffeAuthLayer` および `SpiffeClientTransport` の背後にあるパターンです — これらはバックグラウンドで SVID ストリームを管理し、新しいクレデンシャルを TLS スタックへ渡します。
 
 ---
 
 ## デプロイパターン {#deployment-patterns}
 
-### SPIFFE を用いた mTLS（サービス間通信） {#mtls-with-spiffe-service-to-service}
+### SPIFFE を用いた mTLS（サービス間） {#mtls-with-spiffe-service-to-service}
 
 ```
      ┌───────────┐   ┌────────────┐   ┌───────────┐
@@ -399,18 +395,18 @@ async fn run_with_rotation(mut app_tls_config: TlsConfig) {
      └─────┬─────┘   └─────┬──────┘   └─────┬─────┘
            │ attach()       │                │ attach()
            ▼                ▼                ▼
-       X509Svid       （30 分ごとに          X509Svid
-      （バンドル）     ローテーション）     （バンドル）
-                                          
+       X509Svid       （30分ごとに          X509Svid
+      （バンドル）       ローテーション）   （バンドル）
+
        A が B と TLS で通信:
-         ハンドシェイク: A は自身の X509Svid（クライアント証明書）を提示
-                         B は自身のバンドルで検証
-                         A は自身のバンドルで B の証明書を検証
-         認可:           A は B の証明書 SAN 内の SPIFFE ID を許可リストと照合;
-                         B も同様に相互検証
+         ハンドシェイク: A が自身の X509Svid（クライアント証明書）を提示
+                        B が自身のバンドルで検証
+                        A が B の証明書を自身のバンドルで検証
+         認可:          A が B の証明書の SAN 内にある SPIFFE ID を
+                        許可リストと照合し、B も相互に検証
 ```
 
-### JWT-SVID ベアラー・トークン {#jwt-svid-bearer-token}
+### JWT-SVID ベアラートークン {#jwt-svid-bearer-token}
 
 ```
      ┌───────────┐      ┌────────────┐    ┌──────────┐
@@ -438,39 +434,39 @@ async fn run_with_rotation(mut app_tls_config: TlsConfig) {
 
 ### トラストドメインの規律 {#trust-domain-discipline}
 
-1 つのトラストドメイン内のワークロードは、互いの SPIRE 発行済み SVID を暗黙的に信頼します。トラストドメインを跨いでフェデレーションするには *バンドル* を交換する必要があります。トラストドメイン管理者が自身のバンドルを公開し、ピアがそれをインポートすることでその SVID を信頼します。
+同一のトラストドメイン内のワークロードは、SPIRE が発行したお互いの SVID を暗黙的に信頼します。トラストドメインをまたいでフェデレーションするには*バンドル*を交換する必要があります — トラストドメインの管理者がバンドルを公開し、ピアがそれをインポートして相手の SVID を信頼します。
 
-無造作にトラストドメインを混在させないでください。`spiffe://staging/` と `spiffe://prod/` を作成してバンドルを共有することは、ステージングのワークロードに本番環境のアイデンティティを付与するのと同等です。
+トラストドメインを安易に混在させないでください。`spiffe://staging/` と `spiffe://prod/` に共有バンドルを設定することは、ステージングのワークロードに本番のアイデンティティを付与するのと同義です。
 
 ### SVID ローテーション {#svid-rotation}
 
-バンドルのローテーションを取り込まないワークロードは、SVID の有効期限切れ時に障害を起こします。1 回だけ `fetch_*` して永久にキャッシュするのではなく、必ずストリームを購読してください。
+バンドルのローテーションを受け取らないワークロードは、SVID の有効期限が切れたときに障害を起こします。1 回だけ `fetch_*` して永続的にキャッシュするのではなく、必ずストリームを購読してください。
 
 ### 秘密鍵の保護 {#private-key-protection}
 
-`X509Svid.private_key` は機密情報です。決して次のことを行わないでください：
+`X509Svid.private_key` は機密情報です。次のことは決して行わないでください。
 
-- ログに出力する。
-- ワークロードの外部へ送信する。
-- 暗号化せずにディスクへ書き込む。
+- ログに出力すること。
+- ワークロードの外部へ送信すること。
+- 暗号化せずにディスクへ書き込むこと。
 
-ローカルの Unix ドメインソケット経由での SPIRE の配送は、鍵をプロセスメモリ内に留め、ディスクに一切触れないように設計されています。
+ローカルの Unix ドメインソケット経由での SPIRE の配信は、鍵をプロセスメモリ上に留め、ディスクに一切触れさせないよう設計されています。
 
-ドロップ時のメモリ消去には [`zeroise`](/ja/docs/stdlib/subtle)（P1 計画中）を使用します。
+秘密鍵のバイト列は解放する前に [`core.subtle.zeroize.secure_zero`](/ja/docs/stdlib/subtle#zeroise-clearing-secrets-from-memory) を使用して消去してください。
 
 ### クロックスキュー {#clock-skew}
 
-SVID の有効期限は絶対時刻です。時計が大きくずれたワークロードは、期限切れ証明書を過剰に使用し続ける（攻撃者の勝利）か、正当な SVID を拒否する（自身に対するサービス拒否）ことになります。NTP を運用し、5 分を超える時計のずれがある場合は起動を拒否してください。
+SVID の有効期限は絶対時刻です。時計が大きくずれたワークロードは、期限切れの証明書を過度に受け入れてしまう（攻撃者の勝利）か、有効な SVID を拒否してしまう（自身のサービス拒否）のいずれかを引き起こします。NTP を稼働させてください。時計のずれが 5 分を超える場合は起動を拒否してください。
 
 ### このモジュールが行わないこと {#what-this-module-doesn-t-do}
 
-- SPIRE 自体は実行しません。SPIRE デプロイメント — サーバー（SVID を発行）、エージェント（このモジュールが通信するローカルソケット）、およびアテスタ（接続してきたプロセスをエージェントが検証する機構）が必要です。
-- トラストバンドルの配布は管理しません。バンドルは SPIRE エージェント（同じ Workload API）から取得され、バンドルフェデレーションはサーバーレベルで処理されます。
-- 上位層コードにおける標準 TLS 証明書検証の代替ではありません。独立した検証器としてではなく、`TlsConfig` の材料ソースとして使用してください。
+- SPIRE 自体は実行しません。SPIRE のデプロイが必要です — サーバー（SVID の発行）、エージェント（このモジュールが通信するローカルソケット）、およびアテスター（エージェントが接続元プロセスを検証するための仕組み）。
+- トラストバンドルの配布管理は行いません。バンドルは SPIRE エージェント（同じ Workload API）から取得され、バンドルフェデレーションはサーバー側で処理されます。
+- 高水準コードにおける標準的な TLS 証明書検証の代替にはなりません — 独立した検証器としてではなく、`TlsConfig` に渡すマテリアルの供給元として使用してください。
 
 ---
 
-## ファイルレイアウト {#file-layout}
+## ファイル構成 {#file-layout}
 
 | ファイル | 役割 |
 |---|---|
@@ -482,13 +478,13 @@ SVID の有効期限は絶対時刻です。時計が大きくずれたワーク
 ## 関連モジュール {#related-modules}
 
 - [`net.weft.spiffe`](/ja/docs/stdlib/net/weft/spiffe) — リクエストごとの SPIFFE 認証のためにこれらの型をラップする HTTP ミドルウェア。
-- [`core.net.tls`](/ja/docs/stdlib/net/tls/) — アイデンティティ証明書として `X509Svid`、トラストルートとして `X509BundleSet` を消費します。
-- [`core.security.secrets`](/ja/docs/stdlib/security/secrets) — アイデンティティに加えてシークレット（DB パスワードなど）が必要な場合は、シークレットストアから取得してください。
+- [`core.net.tls`](/ja/docs/stdlib/net/tls/) — アイデンティティ証明書として `X509Svid` を、トラストルートとして `X509BundleSet` を消費します。
+- [`core.security.secrets`](/ja/docs/stdlib/security/secrets) — アイデンティティに加えてシークレット（例: DB パスワード）が必要な場合は、シークレットストアから取得してください。
 
 ## 参考文献 {#references}
 
-- [SPIFFE specification](https://github.com/spiffe/spiffe/blob/main/standards/SPIFFE.md)
-- [SPIFFE-ID specification](https://github.com/spiffe/spiffe/blob/main/standards/SPIFFE-ID.md)
-- [X509-SVID specification](https://github.com/spiffe/spiffe/blob/main/standards/X509-SVID.md)
-- [JWT-SVID specification](https://github.com/spiffe/spiffe/blob/main/standards/JWT-SVID.md)
-- [SPIRE project](https://spiffe.io/docs/latest/spire-about/)
+- [SPIFFE 仕様](https://github.com/spiffe/spiffe/blob/main/standards/SPIFFE.md)
+- [SPIFFE-ID 仕様](https://github.com/spiffe/spiffe/blob/main/standards/SPIFFE-ID.md)
+- [X509-SVID 仕様](https://github.com/spiffe/spiffe/blob/main/standards/X509-SVID.md)
+- [JWT-SVID 仕様](https://github.com/spiffe/spiffe/blob/main/standards/JWT-SVID.md)
+- [SPIRE プロジェクト](https://spiffe.io/docs/latest/spire-about/)

@@ -1,264 +1,253 @@
 ---
 sidebar_position: 3
-title: 四种宏种类
-description: 派生宏、属性宏、类函数宏与声明宏——何时使用各自形式、它们的外观以及编译器如何处理它们。
+title: 四种宏的种类
+description: "Verum 中的派生宏、属性宏、类函数宏与声明式宏——语法、输入、文法片段及当前编译器支持。"
 locale: "zh"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "88e2273036511d43"
+canonicalSha256: "9ebfb66eac4322c4"
 slug: "/zh/docs/language/meta/macro-kinds"
 ---
 
-# 四种宏种类 {#the-four-macro-kinds}
+# 四种宏的种类 {#the-four-macro-kinds}
 
-Verum 提供了四种宏的表面语法形式。它们在语法出现位置、接收的输入以及预期产出的输出形态上各不相同。这四种形式本质上都是 `meta fn`——即在 Token 树上运行的纯编译期函数——但编译器会分别处理每种形式，以保持表面语法的简洁清晰。
+Verum 在四种编译期宏形式中采用统一的 `@` 前缀语法。整个语言中没有任何 `!` 宏后缀；每个编译期处理器都使用 `meta` 声明。
 
-| 种类               | 语法                              | 输入                        | 典型输出                     |
-|--------------------|-----------------------------------|-----------------------------|------------------------------|
-| **派生宏**         | 类型上的 `@derive(Protocol)`      | 类型声明的 AST              | 一个或多个 `implement` 块    |
-| **属性宏**         | 任意条目上的 `@name(args)`        | 条目 AST + 参数             | 转换后的条目                 |
-| **类函数宏**       | 表达式/语句位置的 `@name(…)`      | 任意 Token 树               | 一个表达式或代码块           |
-| **声明宏**         | `macro_rules` 风格的模式          | 模式匹配的 Token            | 模式替换后的 Token           |
-
-下文将依次介绍每一种形式。
+| 种类 | 语法 | 注册 / 声明方式 | 典型输出 |
+|------|------|-----------------|----------|
+| **派生宏（Derive）** | 类型上的 `@derive(Protocol)` | 内置或 `meta fn` 上的 `@derive_macro("Name")` | 一个或多个 `implement` 块 |
+| **属性宏（Attribute）** | 声明项上的 `@name(args)` | 声明属性或 `meta fn` 处理器 | 经注解 / 变换的声明项 |
+| **类函数宏（Function-like）** | `@name(...)`、`@name[...]`、`@name{...}` | 编译器元函数或 `meta fn` | 表达式、语句或声明项 |
+| **声明式宏（Declarative）** | `@name(...)` | `meta name(params) { pattern => expr }` | 按模式重写的表达式 |
 
 ## 派生宏 {#derive-macros}
 
-内置派生宏会读取类型声明并生成协议实现。`Clone`、`PartialEq`、`Eq` 和 `Hash` 会使用记录与和类型变体的存储字段。项目编译器还会为非空记录生成排序与默认值实现。参见[派生协议实现](./derives)。
+内置派生会检查类型声明并生成普通的、经过类型检查的 `implement` 块：
 
-`meta fn` 用于定义编译期函数。目前暂不支持用户自定义派生宏注册。在项目源码中请求不支持的 `@derive` 会产生 `W0507`。
+- **普通源码路径：** `Clone`（包括在 `Copy` 字段上的 `@clone(copy)`）、`PartialEq`、`Eq`、`Hash`、`TypedRow` 与 `MysqlTypedRow`。
+- **项目构建：** 额外支持 `Ord`（由标准库泛型覆盖实现提供 `PartialOrd`）以及用于非空记录类型的 `Default`。
 
-## 属性宏 {#attribute-macros}
+完整规则请参阅[派生的协议实现](./derives)。
 
-属性宏附加到声明上并对其进行转换。其输入是被标注条目的 AST；输出则会替换原条目。这是最灵活、但也最容易被滥用的形式——当派生宏过于受限、而类函数宏又会隐藏过多条目结构时，请使用属性宏。
-
-### 形态 {#shape}
+在 Pass 1（`MetaRegistryPhase`）中，自定义派生处理器通过在 `meta fn` 上使用 `@derive_macro("Name")` 来注册：
 
 ```verum
-@proc_macro_attribute(traced)
-pub meta fn traced_fn(f: FnAst) -> TokenStream
-    using [AstAccess, Hygiene, CompileDiag]
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.{TypeInfo, AstAccess, CompileDiag, Hygiene};
+
+@derive_macro("Summary")
+public meta fn derive_summary<T>() -> TokenStream
+    using [TypeInfo, AstAccess, CompileDiag, Hygiene]
 {
-    // f.name 是 Ident，f.params 是 List<Param>，f.body 是 BlockAst，等等。
-    let span_var = Hygiene.gensym("_tracer_span");
+    let name = Token.ident(TypeInfo.name_of<T>());
+    let field_count = TypeInfo.fields_of<T>().len();
     quote {
-        fn ${f.name}(${f.params}) -> ${f.return_type} using ${f.contexts} {
-            let ${span_var} = Tracer.start_span(${lift(f.name.to_text())});
-            let _result = ${f.body};
-            Tracer.end_span(${span_var});
-            _result
+        implement Summary for $name {
+            fn field_count(&self) -> Int {
+                ${lift(field_count)}
+            }
         }
     }
 }
 ```
 
-### 用法 {#usage}
+在普通源码编译路径上，在 `@derive(...)` 中请求不受支持或用户自定义的派生目前会发出警告 `W0507`。
+
+## 属性宏 {#attribute-macros}
+
+属性附着在声明（`type`、`fn`、`implement`、`module`、`field`、`variant`）上，并按自上而下的顺序叠加。内置属性（`@verify`、`@repr`、`@cfg`、`@inline`、`@extern`、`@extract` 等）由 `attr_validation.rs` 校验并由编译器各遍分发处理。
+
+操作声明项 token 流的 `meta fn` 通过 `AstAccess` 接收 token，并通过 `quote { ... }` 输出变换后的语法：
 
 ```verum
-@traced
-fn compute(x: Int) -> Int using [Tracer] {
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.{AstAccess, Hygiene, CompileDiag};
+
+public meta fn wrap_with_span(fn_name: Text, body: TokenStream) -> TokenStream
+    using [AstAccess, Hygiene, CompileDiag]
+{
+    let guard = Token.ident(Hygiene.gensym("span_guard"));
+    let result = Token.ident(Hygiene.gensym("result"));
+    quote {
+        {
+            let $guard = Tracer.start_span(${lift(fn_name)});
+            let $result = $body;
+            Tracer.end_span($guard);
+            $result
+        }
+    }
+}
+```
+
+### 叠加与组合 {#stacking-and-composition}
+
+多个声明属性按声明顺序叠加：
+
+```verum
+@cfg(feature = "telemetry")
+@verify(formal)
+@inline
+public fn compute(x: Int) -> Int {
     x * x + 1
 }
 ```
 
-### 组合 {#composition}
-
-属性按自上而下的顺序组合。如果你编写如下代码：
-
-```verum
-@traced
-@verify(formal)
-@traced
-pure fn add(x: Int, y: Int) -> Int { x + y }
-```
-
-展开器会依次运行 `@derive`、然后 `@verify(formal)`、再然后 `@traced`。宏作者可以通过 `AstAccess.attribute_chain()` 查询当前的调用顺序，并决定是进行前置处理还是后置处理。
-
-### 变更型与包装型 {#mutating-vs-wrapping}
-
-属性宏通常有两种常见风格：
-
-- **包装型**（如上面的 `@traced`）：接收原始函数，生成调用它的新函数。
-- **变更型**（类 `@derive`）：检查结构，合成额外条目，同时保留原条目不变。
-
-这两种风格都可以表达。按照惯例，当属性用于添加行为时优先采用包装型，而当用于添加协议实现时优先采用变更型。
+编译器会在整个属性栈上检查目标兼容性（`W0401`，在函数上使用 `@repr` 则为硬错误）、冲突属性对（`W0402`）以及不可重复的重复属性（`W0403`）。
 
 ## 类函数宏 {#function-like-macros}
 
-类函数宏出现在表达式或语句位置，并消费任意 Token 树。当你需要构建 DSL、内联代码生成器，或为编译器未内置的模式提供简洁语法时，就可以选用类函数宏。
+类函数调用使用 `@` 前缀配合圆括号、方括号或花括号（`grammar/verum.ebnf` `meta_call`）：
 
-### 形态 {#shape-1}
+```ebnf
+meta_call      = '@' , path , meta_call_args ;
+meta_call_args = '(' , [ argument_list ] , ')'
+               | '[' , token_tree , ']'
+               | '{' , token_tree , '}' ;
+```
+
+在表达式位置，编译器会根据 `verum_ast::meta_fn::REGISTRY` 校验每一个 `@name(...)` 调用：
+
+- 内置的表达式位置元函数（`@const`、`@cfg`、`@stringify`、`@concat`、`@abs`、`@max`、`@intrinsic`、`@vbc` 等）列于[参考 → 元函数](/zh/docs/reference/meta-functions)。
+- 未知的 `@name(...)` 会以 **`E0410`** 导致编译失败（硬错误，绝不会静默推断为 `Unit`）。
+- 在表达式级宏展开尚未实现的当前阶段，在表达式位置调用用户声明的 `meta` 宏会以 **`E0441`**（指出该宏名称）失败。
 
 ```verum
-@proc_macro(sql_query)
-pub meta fn sql_query(tokens: TokenStream) -> TokenStream
-    using [AstAccess, CompileDiag]
+mount core.meta.token.{TokenStream};
+mount core.meta.contexts.{AstAccess, CompileDiag, Hygiene};
+
+public meta fn sql_query(tokens: TokenStream) -> TokenStream
+    using [AstAccess, CompileDiag, Hygiene]
 {
-    // `TokenStream` 没有 `as_text_literal`：它的成员是 `TokenTree`，
-    // 要获取字符串字面量需要逐层遍历——
-    // `first()` -> `as_token()` -> `Literal.String`。完整遍历写法见
-    // [token-api](/docs/language/meta/token-api)。
-    let query_text = text_literal_of(&tokens)?;
-    let parsed = match sql.parse(&query_text) {
-        Result.Ok(p) => p,
-        Result.Err(e) => {
-            CompileDiag.emit_error(&f"sql: {e.message}", e.span);
+    let query_text = match text_literal_of(&tokens) {
+        Maybe.Some(t) => t,
+        Maybe.None => {
+            CompileDiag.emit_error(
+                "@sql_query expects a text literal argument",
+                Hygiene.call_site(),
+            );
             return TokenStream.empty();
         }
     };
     quote {
-        Database.execute(${lift(query_text)}, ${lift(parsed.param_names())})
+        Database.execute(${lift(query_text)})
     }
 }
 ```
 
-### 用法 {#usage-1}
+```verum
+// 调用语法（始终使用 @ 前缀，绝不使用 !）：
+let rows = @sql_query("SELECT id, name FROM users");
+```
+
+关于定界符的说明：在当前解析器中，表达式位置带花括号的 `@name{ ... }` 会将其内部解析为 Verum 表达式，而不是任意外部语法（不同于 `quote { ... }` 接受平衡 token 树）。对于 SQL、JSON 或 Shell 命令等嵌入式领域语言，请优先使用[带标签字面量](./literal-handlers)（`sql#"..."`、`json#"..."`、`sh#"..."`）。
+
+## 声明式宏（`meta` 规则） {#declarative-macros-meta-rules}
+
+Verum 的声明式宏使用 `meta` 关键字（没有单独的 `macro` 关键字）。权威文法（`grammar/verum.ebnf` `meta_def`，实现于 `crates/verum_fast_parser/src/decl.rs::parse_meta`）为：
+
+```ebnf
+meta_def         = visibility , 'meta' , identifier , meta_args
+                 , '{' , meta_rules , '}' ;
+meta_args        = '(' , [ meta_params_meta ] , ')' ;
+meta_params_meta = meta_param_def , { ',' , meta_param_def } ;
+meta_param_def   = identifier , [ ':' , meta_fragment ] ;
+meta_fragment    = 'expr' | 'stmt' | 'type' | 'pattern' | 'ident'
+                 | 'path' | 'tt' | 'item' | 'block' ;
+meta_rules       = meta_rule , { '|' , meta_rule } ;
+meta_rule        = pattern , '=>' , expression ;
+```
+
+### 形式与用法 {#shape-and-usage}
 
 ```verum
-let rows = @sql_query("SELECT * FROM users WHERE id = :id");
-```
+type Vec3 is { x: Float, y: Float, z: Float };
 
-对于偏好使用方括号（类数组）或花括号（类块）的 DSL，还提供了 `@name[…]` 和 `@name{…}` 形式：
-
-```verum
-let m = @matrix[
-    [1, 0, 0],
-    [0, 1, 0],
-    [0, 0, 1]
-];
-
-```
-
-这里的 `@matrix` 仅用于示意这类 DSL 的写法，并非随附内置宏：该名称未在系统中注册，直接编写会触发 `warning<E0410>: unknown meta-function`，且表达式类型为 `Unit`。本示例的重点在于方括号定界语法。
-
-花括号定界的调用会作为**表达式**进行解析，而不是原始 Token 树，因此内容不是合法 Verum 语法的 DSL（例如 HTML）目前无法直接通过解析。`quote { <div> }` 可以，因为 `quote` 接收 Token 树；而 `@html_block{ <div> }` 会报错 `"standalone comparison operator is not a valid expression"`。DSL 宏原本预期采用的形态如下：
-
-```text
-let dsl = @html_block{
-    <div class="card">
-      <h2>{title}</h2>
-    </div>
-};
-```
-
-这三种定界形式具有完全相同的语义，仅在解析器期望的闭合定界符上有所区别。
-
-### 表达式位置与条目位置 {#expression-vs-item-position}
-
-类函数宏可以出现在以下位置：
-
-- **表达式**位置：输出必须能够解析为表达式。
-- **语句**位置：输出可以解析为语句或代码块。
-- **条目**位置：输出可以包含一个或多个声明。
-
-编译器会根据语法上下文确定期望的形态，如果展开结果不匹配，则报告诊断信息。
-
-## 声明宏（基于模式） {#declarative-macros-pattern-based}
-
-声明宏是纯粹由语法驱动的重写，无需编写元函数体。它是 Verum 对 Rust `macro_rules!` 或 Scheme `syntax-rules` 的对应实现。
-
-### 形态 {#shape-2}
-
-```text
-@declarative
-pub macro vec3 {
-    ( $x:expr , $y:expr , $z:expr ) => quote {
-        Vec3 { x: $x, y: $y, z: $z }
-    };
-
-    ( $v:expr ; $n:expr ) => quote {
-        {
-            let value = $v;
-            Vec3 { x: value, y: value, z: value }
-        }
-    };
-}
-```
-
-### 用法 {#usage-2}
-
-```verum
-let a = @vec3!(1.0, 2.0, 3.0);   // 匹配第一条规则
-let b = @vec3!(0.0; 3);          // 匹配第二条规则
-```
-
-### Token 树片段 {#token-tree-fragments}
-
-在模式中，`$name:kind` 会捕获指定种类的 Token 树。支持的种类如下：
-
-| 种类          | 匹配内容                                     |
-|---------------|----------------------------------------------|
-| `expr`        | 完整表达式                                   |
-| `stmt`        | 语句                                         |
-| `ty`          | 类型表达式                                   |
-| `pat`         | 模式                                         |
-| `ident`       | 标识符                                       |
-| `literal`     | 字面量 Token                                 |
-| `path`        | 点分隔或 `::` 分隔的路径                     |
-| `block`       | `{ ... }` 代码块                             |
-| `meta`        | 元 Token（用于属性组合）                     |
-| `tt`          | 单个 Token 树（任意形态）                    |
-
-### 重复 {#repetition}
-
-片段可以使用 `$( … )sep` 进行重复，其中 `sep` 是可选的分隔符 Token：
-
-```text
-@declarative
-pub macro println {
-    ( $fmt:literal $( , $arg:expr )* ) => quote {
-        IO.println(&f"${fmt}"$(, ${arg})*)
-    };
+public meta vec3(x: expr, y: expr, z: expr) {
+    (a, b, c) => quote { Vec3 { x: $a, y: $b, z: $c } }
 }
 
-@println("x = {}, y = {}", x, y);
+// 使用 @ 前缀调用：
+let origin = @vec3(0.0, 0.0, 0.0);
 ```
 
-### 何时选用哪种形式 {#when-to-reach-for-each-form}
-
-遵循最小能力原则来选择：
-
-1. 如果要根据类型形态派生协议实现 → **派生宏**。
-2. 如果要转换单个条目（函数、类型、impl）→ **属性宏**。
-3. 如果输入仅需纯语法模式匹配，不涉及语义分析 → **声明宏**。
-4. 如果需要对 Token 树进行任意计算，并结合类型反射或构建资产访问 → **类函数宏**。
-
-使用超出实际需要的更强形式会让宏更难阅读、更难维护，并且编译更慢。声明宏的展开速度严格快于类函数宏，因为它不需要调用元解释器。
-
-## 宏内的错误处理 {#error-handling-inside-macros}
-
-每种宏形式都可以通过 `CompileDiag` 发出编译错误：
+以及一个使用 Verum 内置 `print(...)` 的日志规则：
 
 ```verum
-CompileDiag.emit_error("can only derive for records", span);
-CompileDiag.emit_warning("this macro is deprecated — prefer @NewApi",
-                         Span.call_site());
-CompileDiag.emit_note("see docs at /docs/language/meta/...",
-                      Span.call_site());
-return TokenStream.empty();   // 无需拼接任何内容；错误已经生效
+public meta log_value(label: expr, value: expr) {
+    (lbl, val) => quote {
+        print(f"{$lbl} = {$val}")
+    }
+}
+
+// 调用方式：
+@log_value("count", count);
 ```
 
-发出的诊断会进入标准的 Verum 错误流水线：它们会出现在 `verum build` 输出中，LSP 会内联显示它们，并且它们具有完整结构（严重级别、类别、主跨度与次跨度、注释、帮助信息），以便测试套件以编程方式进行匹配。参见[诊断信息](./error-codes)。
+:::note{title="`meta` 规则的当前展开状态"}
 
-## 与上下文系统的集成 {#integration-with-the-context-system}
+解析器接受 `meta name(params) { pattern => expr }` 声明，并对匹配同一模块中 `meta` 声明的调用抑制未知名称错误（`E0410`）。在类型检查阶段，调用用户声明的 `meta` 宏目前会报告 **`E0441`**（说明表达式级宏展开尚未降级）；在展开接入执行路径前，请使用普通 `fn`。
 
-每个宏都使用 `using [...]` 声明其所需能力。宏*可以*请求的上下文集合是[标准库 → meta](/zh/docs/stdlib/meta)中记录的 14 个编译期元上下文。最常见的组合如下：
+:::
 
-| 用途                                    | 使用的上下文                                      |
-|-----------------------------------------|---------------------------------------------------|
-| 简单派生宏                              | `[TypeInfo, AstAccess]`                           |
-| 需要发出诊断的派生宏                    | `[TypeInfo, AstAccess, CompileDiag]`              |
-| 需要生成全新标识符的派生宏              | `[TypeInfo, AstAccess, Hygiene]`                  |
-| 读取项目状态的属性宏                    | `[AstAccess, ProjectInfo, CompileDiag]`           |
-| 字面量处理器                            | `[AstAccess, CompileDiag]`                        |
-| 模式驱动的代码生成器                    | `[BuildAssets, TypeInfo, Schema, CompileDiag]`    |
-| 构建期特性开关                          | `[ProjectInfo, CompileDiag]`                      |
+### 支持的 `meta_fragment` 说明符 {#supported-metafragment-specifiers}
 
-宏如果请求了从未使用过的上下文，会触发静态检查警告。宏如果使用了未声明的上下文，则会产生 `MacroError`——编译器会拒绝展开它。
+解析器在 `meta` 参数上仅识别以下九种片段说明符：
 
-## 参见 {#see-also}
+| 说明符 | 匹配内容 |
+|--------|----------|
+| `expr` | 表达式 |
+| `stmt` | 语句 |
+| `type` | 类型表达式 |
+| `pattern` | 匹配或绑定模式 |
+| `ident` | 标识符 |
+| `path` | 点分模块或类型路径（例如 `core.io.print`） |
+| `tt` | 任意平衡 token 树 |
+| `item` | 顶层声明项 |
+| `block` | `{ ... }` 代码块 |
 
-- **[编译模型](./compilation-model)** — 宏如何在多遍流水线中被调度执行。
-- **[引用模板与卫生性](./quote-and-hygiene)** — `quote { ... }` 模板语言。
-- **[Token 流 API](./token-api)** — 宏体操作的 `TokenStream`、`FnAst` 及相关类型。
-- **[派生宏目录](./derives)** — 随附派生宏列表及其精确的生成代码语义。
-- **[诊断信息](./error-codes)** — 诊断类别与结构。
+Rust 风格的片段名称（`ty`、`pat`、`literal`、`meta`）**不是**有效的 Verum 片段说明符。
+
+## 选择合适的形式 {#choosing-the-right-form}
+
+选择满足需求的最窄机制：
+
+1. **普通 `fn` 或泛型函数** — 当运行期抽象或内联已足够时（零编译期复杂度）。
+2. **`@derive(...)`** — 当协议实现可以机械地由类型的字段推导时（`Clone`、`PartialEq`、`Eq`、`Hash`、`Ord`、`Default`）。
+3. **带标签字面量（`sql#"..."`、`rx#"..."`、`json#"..."`、`sh#"..."`）** — 当需要对嵌入式领域语法进行编译期校验时。
+4. **声明式 `meta` 规则** — 基于上述九种 `meta_fragment` 类别的纯语法重写。
+5. **结合 `quote { ... }` 的 `meta fn`** — 结合反射（`TypeInfo`）、诊断（`CompileDiag`）与项目资源（`BuildAssets`）的通用编译期代码生成。
+
+## 元函数内的错误处理 {#error-handling-inside-meta-functions}
+
+通过 `CompileDiag` 使用 `MetaSpan` 位置范围（来自 `Hygiene.call_site()`、`Hygiene.def_site()` 或 `MetaSpan.call_site()`）发出诊断信息：
+
+```verum
+CompileDiag.emit_error("can only derive for record types", Hygiene.call_site());
+CompileDiag.emit_warning("deprecated macro form", Hygiene.call_site());
+CompileDiag.emit_note("consider using an explicit implement block", Hygiene.call_site());
+return TokenStream.empty();
+```
+
+`CompileDiag` 没有 `abort`：发出错误后返回 `TokenStream.empty()`，以便编译器在单次构建中报告多条诊断信息。
+
+## 与元上下文系统的集成 {#integration-with-the-meta-context-system}
+
+每个 `meta fn` 都使用 `using [...]` 从 `core.meta.contexts` 中的十四个上下文声明其所需的编译期能力：
+
+| 任务 | 推荐上下文 |
+|------|------------|
+| 简单派生 | `[TypeInfo, AstAccess]` 或 `MetaCore` |
+| 带诊断与新名称生成的派生 | `[TypeInfo, AstAccess, CompileDiag, Hygiene]`（`MetaCore`） |
+| 感知项目配置的代码生成 | `[AstAccess, ProjectInfo, CompileDiag]` |
+| 字面量处理器 | `[AstAccess, CompileDiag]` |
+| 模式驱动的代码生成 | `[BuildAssets, TypeInfo, Schema, CompileDiag]` |
+| 多阶段生成器 | `[StageInfo, TypeInfo, AstAccess, CompileDiag, Hygiene]`（`MetaStaged`） |
+
+使用元内置功能而未声明其所需上下文会触发 **`M201`**（`MissingContext`）。完整上下文 API 请参阅 **[stdlib → meta](/zh/docs/stdlib/meta)**。
+
+## 另请参阅 {#see-also}
+
+- **[编译模型](./compilation-model)** — 多遍注册与沙箱规则。
+- **[引用模板与卫生性](./quote-and-hygiene)** — `quote { ... }`、`QuoteBuilder` 与卫生性。
+- **[Token 流 API](./token-api)** — `TokenStream`、`Token`、`MetaSpan` 与 `core.meta.reflection`。
+- **[派生](./derives)** — 内置派生目录。
+- **[诊断信息](./error-codes)** — `M0xx`–`M6xx` 与 `E0410`/`E0441`–`E0446`。

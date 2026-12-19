@@ -4,7 +4,7 @@ title: 非同期コマンドとサブスクリプション
 description: Verum 流の副作用 — 具象化され、キャンセル可能な非同期処理。
 locale: "ja"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "d58e68ea6e35c969"
+canonicalSha256: "e716fdcfc31123f9"
 slug: "/ja/docs/stdlib/term/guides/async-commands"
 ---
 

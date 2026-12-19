@@ -1,13 +1,13 @@
 ---
 id: "page:/docs/category/stdlib-core"
 slug: "/docs/category/stdlib-core"
-title: "Core"
-description: "Index of Verum documentation pages under Core."
+title: "Core & Primitives"
+description: "Index of Verum documentation pages under Core & Primitives."
 ---
 
-# Core
+# Core & Primitives
 
-Browse all guides and reference pages in **Core**:
+Browse all guides and reference pages in **Core & Primitives**:
 
 - [base](/docs/stdlib/base) — The Verum prelude — Maybe, Result, Iterator, operator protocols, panic, env, cells.
 - [collections](/docs/stdlib/collections) — List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — every semantic-honest collection.

@@ -4,7 +4,7 @@ title: Styles et thèmes
 description: "Couleurs, modificateurs, thèmes et sous-échantillonnage perceptuel pour les terminaux 16 couleurs."
 locale: "fr"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "9e756226d5f36205"
+canonicalSha256: "511d3e7c024fa669"
 slug: "/fr/docs/stdlib/term/guides/styling-theming"
 ---
 

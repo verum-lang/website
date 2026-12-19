@@ -1,264 +1,253 @@
 ---
 sidebar_position: 3
-title: 4 種類のマクロ
-description: "derive マクロ、属性マクロ、関数型マクロ、宣言的マクロ — それぞれの使い分け、構文、およびコンパイラによる処理方法。"
+title: 4種類のマクロ
+description: "Verum における derive、属性、関数形式、および宣言的マクロ — 構文、入力、文法フラグメント、および現在のコンパイラサポート。"
 locale: "ja"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "88e2273036511d43"
+canonicalSha256: "9ebfb66eac4322c4"
 slug: "/ja/docs/language/meta/macro-kinds"
 ---
 
-# 4 種類のマクロ {#the-four-macro-kinds}
+# 4種類のマクロ {#the-four-macro-kinds}
 
-Verum には 4 つのマクロ表面構文が用意されています。これらは構文上どこに現れるか、どのような入力を受け取るか、そしてどのような出力形状を生成することが期待されるかによって異なります。4 つとも究極的には `meta fn` — トークンツリーを操作する純粋なコンパイル時関数 — ですが、表面構文を簡潔に保つため、コンパイラは各形式を区別して扱います。
+Verum は、4つのコンパイル時マクロ形式にわたって統一された `@` プレフィックス構文を採用しています。言語内のどこにも `!` マクロ接尾辞は存在せず、すべてのコンパイル時ハンドラは `meta` を用いて宣言されます。
 
-| 種類               | 構文                              | 入力                        | 典型的な出力                 |
-|--------------------|-----------------------------------|-----------------------------|------------------------------|
-| **Derive**         | 型に対する `@derive(Protocol)`    | 型宣言の AST                | 1 つ以上の `implement` ブロック |
-| **属性（Attribute）** | 任意のアイテムに対する `@name(args)` | アイテム AST + 引数         | 変換後のアイテム             |
-| **関数型（Function-like）** | 式・文の位置の `@name(…)`  | 任意のトークンツリー        | 式またはブロック             |
-| **宣言的（Declarative）** | `macro_rules` 風のパターン  | パターンマッチされたトークン | パターン置換されたトークン   |
+| 種類 | 構文 | 登録 / 宣言 | 典型的な出力 |
+|------|------|-------------|--------------|
+| **Derive** | 型上の `@derive(Protocol)` | 組み込み、または `meta fn` 上の `@derive_macro("Name")` | 1つ以上の `implement` ブロック |
+| **属性** | アイテム上の `@name(args)` | 宣言属性または `meta fn` ハンドラ | 注釈付き / 変換されたアイテム |
+| **関数形式** | `@name(...)`、`@name[...]`、`@name{...}` | コンパイラのメタ関数または `meta fn` | 式、文、またはアイテム |
+| **宣言的** | `@name(...)` | `meta name(params) { pattern => expr }` | パターン書き換えされた式 |
 
-このページの残りの部分では、それぞれについて順に説明します。
+## Derive マクロ {#derive-macros}
 
-## derive マクロ {#derive-macros}
+組み込みの derive は型宣言を検査し、通常の型チェック済み `implement` ブロックを生成します：
 
-組み込みの derive は型宣言を読み取り、プロトコル実装を生成します。`Clone`、`PartialEq`、`Eq`、`Hash` はレコード型および直和型のバリアントに格納されたフィールドを使用します。プロジェクトコンパイラは空でないレコードに対して順序付けとデフォルト値も生成します。[派生プロトコル実装](./derives)を参照してください。
+- **通常のソースパス：** `Clone`（`Copy` フィールド上の `@clone(copy)` を含む）、`PartialEq`、`Eq`、`Hash`、`TypedRow`、および `MysqlTypedRow`。
+- **プロジェクトビルド：** さらに `Ord`（`PartialOrd` は標準ライブラリのブランケット実装によって提供されます）および空でないレコードに対する `Default`。
 
-`meta fn` はコンパイル時関数を定義します。ユーザー定義の derive 登録は利用できません。プロジェクトソース内でサポートされていない `@derive` リクエストがあると `W0507` が発生します。
+完全な規則については[導出されたプロトコル実装](./derives)を参照してください。
 
-## 属性マクロ {#attribute-macros}
-
-属性マクロは宣言に付与され、それを変換します。入力は注釈対象アイテムの AST であり、出力はそのアイテムを置き換えます。これは最も柔軟な形式であり、最も悪用されやすい形式でもあります。derive マクロでは制限が強すぎるものの、関数型マクロではアイテムの構造を隠しすぎてしまう場合に属性マクロを使用してください。
-
-### 構文と構造 {#shape}
+パス 1（`MetaRegistryPhase`）では、カスタム derive ハンドラは `meta fn` に `@derive_macro("Name")` を付与して登録します：
 
 ```verum
-@proc_macro_attribute(traced)
-pub meta fn traced_fn(f: FnAst) -> TokenStream
-    using [AstAccess, Hygiene, CompileDiag]
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.{TypeInfo, AstAccess, CompileDiag, Hygiene};
+
+@derive_macro("Summary")
+public meta fn derive_summary<T>() -> TokenStream
+    using [TypeInfo, AstAccess, CompileDiag, Hygiene]
 {
-    // f.name は Ident、f.params は List<Param>、f.body は BlockAst などです。
-    let span_var = Hygiene.gensym("_tracer_span");
+    let name = Token.ident(TypeInfo.name_of<T>());
+    let field_count = TypeInfo.fields_of<T>().len();
     quote {
-        fn ${f.name}(${f.params}) -> ${f.return_type} using ${f.contexts} {
-            let ${span_var} = Tracer.start_span(${lift(f.name.to_text())});
-            let _result = ${f.body};
-            Tracer.end_span(${span_var});
-            _result
+        implement Summary for $name {
+            fn field_count(&self) -> Int {
+                ${lift(field_count)}
+            }
         }
     }
 }
 ```
 
-### 使用例 {#usage}
+通常のソースコンパイルパスでは、現在、サポートされていない derive やユーザー定義の derive を `@derive(...)` で要求すると警告 `W0507` が出力されます。
+
+## 属性マクロ {#attribute-macros}
+
+属性は宣言（`type`、`fn`、`implement`、`module`、`field`、`variant`）に付与され、上から下の順に積み重なります。組み込み属性（`@verify`、`@repr`、`@cfg`、`@inline`、`@extern`、`@extract` など）は `attr_validation.rs` によって検証され、コンパイラパスによってディスパッチされます。
+
+アイテムのトークンストリームを操作する `meta fn` は、`AstAccess` を通じてトークンを受け取り、`quote { ... }` 経由で変換された構文を出力します：
 
 ```verum
-@traced
-fn compute(x: Int) -> Int using [Tracer] {
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.{AstAccess, Hygiene, CompileDiag};
+
+public meta fn wrap_with_span(fn_name: Text, body: TokenStream) -> TokenStream
+    using [AstAccess, Hygiene, CompileDiag]
+{
+    let guard = Token.ident(Hygiene.gensym("span_guard"));
+    let result = Token.ident(Hygiene.gensym("result"));
+    quote {
+        {
+            let $guard = Tracer.start_span(${lift(fn_name)});
+            let $result = $body;
+            Tracer.end_span($guard);
+            $result
+        }
+    }
+}
+```
+
+### 積み重ねと合成 {#stacking-and-composition}
+
+複数の宣言属性は宣言された順序で積み重なります：
+
+```verum
+@cfg(feature = "telemetry")
+@verify(formal)
+@inline
+public fn compute(x: Int) -> Int {
     x * x + 1
 }
 ```
 
-### 合成 {#composition}
+対象との互換性（`W0401`、および関数上の `@repr` に対するハードエラー）、競合するペア（`W0402`）、および重複不可の重複（`W0403`）は、属性スタック全体にわたって検査されます。
 
-属性は上から下の順に合成されます。次のように記述した場合、
+## 関数形式マクロ {#function-like-macros}
 
-```verum
-@traced
-@verify(formal)
-@traced
-pure fn add(x: Int, y: Int) -> Int { x + y }
+関数形式の呼び出しは、丸括弧、角括弧、または波括弧を伴う `@` プレフィックスを使用します（`grammar/verum.ebnf` `meta_call`）：
+
+```ebnf
+meta_call      = '@' , path , meta_call_args ;
+meta_call_args = '(' , [ argument_list ] , ')'
+               | '[' , token_tree , ']'
+               | '{' , token_tree , '}' ;
 ```
 
-展開器は `@derive`、次に `@verify(formal)`、次に `@traced` を実行します。マクロ作成者は `AstAccess.attribute_chain()` を通じて現在の呼び出し順序を問い合わせ、前処理と後処理のどちらを行うかを決定できます。
+式位置では、コンパイラはすべての `@name(...)` 呼び出しを `verum_ast::meta_fn::REGISTRY` に対して検証します：
 
-### 変更型とラップ型 {#mutating-vs-wrapping}
-
-属性マクロには慣例的に 2 つのスタイルがあります。
-
-- **ラップ型（Wrapping）**（上記の `@traced`）：元の関数を受け取り、それを呼び出す新しい関数を出力します。
-- **変更型（Mutating）**（`@derive` 風）：構造を調べ、追加のアイテムを合成し、元のアイテムはそのまま残します。
-
-どちらも表現可能です。慣例として、属性が振る舞いを追加する場合はラップ型を、プロトコル実装を追加する場合は変更型を優先します。
-
-## 関数型マクロ {#function-like-macros}
-
-関数型マクロは式または文の位置に現れ、任意のトークンツリーを消費します。DSL、インラインコードジェネレータ、またはコンパイラに組み込まれていないパターンのための簡潔な構文が必要な場合に使用します。
-
-### 構文と構造 {#shape-1}
+- 組み込みの式位置メタ関数（`@const`、`@cfg`、`@stringify`、`@concat`、`@abs`、`@max`、`@intrinsic`、`@vbc` など）は[リファレンス → メタ関数](/ja/docs/reference/meta-functions)に一覧表示されています。
+- 未知の `@name(...)` は **`E0410`** でコンパイル失敗となります（ハードエラーであり、暗黙的に `Unit` として型付けされることは決してありません）。
+- ユーザー宣言の `meta` マクロを式位置で呼び出すと、式レベルのマクロ展開が未実装である間は **`E0441`**（マクロ名を明記）で失敗します。
 
 ```verum
-@proc_macro(sql_query)
-pub meta fn sql_query(tokens: TokenStream) -> TokenStream
-    using [AstAccess, CompileDiag]
+mount core.meta.token.{TokenStream};
+mount core.meta.contexts.{AstAccess, CompileDiag, Hygiene};
+
+public meta fn sql_query(tokens: TokenStream) -> TokenStream
+    using [AstAccess, CompileDiag, Hygiene]
 {
-    // `TokenStream` には `as_text_literal` はありません。メンバーは
-    // `TokenTree` であり、文字列リテラルには要素を辿ってアクセスします —
-    // `first()` -> `as_token()` -> `Literal.String`。
-    // 具体的な辿り方は [token-api](/docs/language/meta/token-api) を参照してください。
-    let query_text = text_literal_of(&tokens)?;
-    let parsed = match sql.parse(&query_text) {
-        Result.Ok(p) => p,
-        Result.Err(e) => {
-            CompileDiag.emit_error(&f"sql: {e.message}", e.span);
+    let query_text = match text_literal_of(&tokens) {
+        Maybe.Some(t) => t,
+        Maybe.None => {
+            CompileDiag.emit_error(
+                "@sql_query expects a text literal argument",
+                Hygiene.call_site(),
+            );
             return TokenStream.empty();
         }
     };
     quote {
-        Database.execute(${lift(query_text)}, ${lift(parsed.param_names())})
+        Database.execute(${lift(query_text)})
     }
 }
 ```
 
-### 使用例 {#usage-1}
+```verum
+// 呼び出し構文（常に @ プレフィックスであり、! は使わない）:
+let rows = @sql_query("SELECT id, name FROM users");
+```
+
+区切り文字に関する注意：現在のパーサでは、式位置の波括弧区切り `@name{ ... }` は、その内部を任意の外部構文ではなく Verum 式として構文解析します（バランスの取れたトークンツリーを受け入れる `quote { ... }` とは異なります）。SQL、JSON、シェルコマンドなどの埋め込みドメイン言語には、[タグ付きリテラル](./literal-handlers)（`sql#"..."`、`json#"..."`、`sh#"..."`）の使用を推奨します。
+
+## 宣言的マクロ（`meta` ルール） {#declarative-macros-meta-rules}
+
+Verum の宣言的マクロ形式は `meta` キーワードを使用します（独立した `macro` キーワードはありません）。正規の文法（`grammar/verum.ebnf` `meta_def`、`crates/verum_fast_parser/src/decl.rs::parse_meta` に実装）は次のとおりです：
+
+```ebnf
+meta_def         = visibility , 'meta' , identifier , meta_args
+                 , '{' , meta_rules , '}' ;
+meta_args        = '(' , [ meta_params_meta ] , ')' ;
+meta_params_meta = meta_param_def , { ',' , meta_param_def } ;
+meta_param_def   = identifier , [ ':' , meta_fragment ] ;
+meta_fragment    = 'expr' | 'stmt' | 'type' | 'pattern' | 'ident'
+                 | 'path' | 'tt' | 'item' | 'block' ;
+meta_rules       = meta_rule , { '|' , meta_rule } ;
+meta_rule        = pattern , '=>' , expression ;
+```
+
+### 形式と使用法 {#shape-and-usage}
 
 ```verum
-let rows = @sql_query("SELECT * FROM users WHERE id = :id");
-```
+type Vec3 is { x: Float, y: Float, z: Float };
 
-角括弧（配列風）や波括弧（ブロック風）を好む DSL のために、`@name[…]` および `@name{…}` 形式も存在します。
-
-```verum
-let m = @matrix[
-    [1, 0, 0],
-    [0, 1, 0],
-    [0, 0, 1]
-];
-
-```
-
-ここでの `@matrix` は同梱されているマクロではなく、そのような DSL の一例を表しています。その名前のマクロは登録されていないため、実際に記述すると `warning<E0410>: unknown meta-function` が発生し、式の型は `Unit` になります。このブロックが示しているのは角括弧の構文です。
-
-波括弧で区切られた呼び出しは、生のトークンツリーではなく式（EXPRESSION）として構文解析されるため、HTML のように内容が Verum ではない DSL は現在そのまま通りません。`quote { <div> }` は `quote` がトークンツリーを取るため通りますが、`@html_block{ <div> }` は「standalone comparison operator is not a valid expression」というエラーになります。DSL マクロが取るべき意図された形状は次のとおりです。
-
-```text
-let dsl = @html_block{
-    <div class="card">
-      <h2>{title}</h2>
-    </div>
-};
-```
-
-3 つの形式のセマンティクスはすべて同一です。パーサーがどの閉じ区切り文字を期待するかだけが異なります。
-
-### 式位置とアイテム位置 {#expression-vs-item-position}
-
-関数型マクロは次の位置に現れることができます。
-
-- **式（expression）**位置：出力は式として構文解析できる必要があります。
-- **文（statement）**位置：出力は文またはブロックとして構文解析できる必要があります。
-- **アイテム（item）**位置：出力は 1 つ以上の宣言を含むことができます。
-
-コンパイラは構文上のコンテキストから期待される形状を選択し、展開結果が一致しない場合は診断を報告します。
-
-## 宣言的マクロ（パターンベース） {#declarative-macros-pattern-based}
-
-宣言的マクロは純粋な構文主導の書き換えであり、メタ関数本体は不要です。Rust の `macro_rules!` や Scheme の `syntax-rules` に対する Verum の回答です。
-
-### 構文と構造 {#shape-2}
-
-```text
-@declarative
-pub macro vec3 {
-    ( $x:expr , $y:expr , $z:expr ) => quote {
-        Vec3 { x: $x, y: $y, z: $z }
-    };
-
-    ( $v:expr ; $n:expr ) => quote {
-        {
-            let value = $v;
-            Vec3 { x: value, y: value, z: value }
-        }
-    };
-}
-```
-
-### 使用例 {#usage-2}
-
-```verum
-let a = @vec3!(1.0, 2.0, 3.0);   // 最初のルールに一致
-let b = @vec3!(0.0; 3);          // 2 番目のルールに一致
-```
-
-### トークンツリーフラグメント {#token-tree-fragments}
-
-パターン内では、`$name:kind` が指定された種類のトークンツリーをキャプチャします。サポートされている種類は次のとおりです。
-
-| 種類          | 一致対象                                         |
-|---------------|--------------------------------------------------|
-| `expr`        | 完全な式                                         |
-| `stmt`        | 文                                               |
-| `ty`          | 型式                                             |
-| `pat`         | パターン                                         |
-| `ident`       | 識別子                                           |
-| `literal`     | リテラルトークン                                 |
-| `path`        | ドット区切りまたは `::` 区切りのパス             |
-| `block`       | `{ ... }` ブロック                               |
-| `meta`        | メタトークン（属性合成で使用）                   |
-| `tt`          | 単一のトークンツリー（任意の形状）               |
-
-### 繰り返し {#repetition}
-
-フラグメントは `$( … )sep` で繰り返すことができます。ここで `sep` は任意の区切りトークンです。
-
-```text
-@declarative
-pub macro println {
-    ( $fmt:literal $( , $arg:expr )* ) => quote {
-        IO.println(&f"${fmt}"$(, ${arg})*)
-    };
+public meta vec3(x: expr, y: expr, z: expr) {
+    (a, b, c) => quote { Vec3 { x: $a, y: $b, z: $c } }
 }
 
-@println("x = {}, y = {}", x, y);
+// @ プレフィックスを付けて呼び出す:
+let origin = @vec3(0.0, 0.0, 0.0);
 ```
 
-### どの形式を選ぶべきか {#when-to-reach-for-each-form}
-
-必要最小限の表現力を持つ形式を選んでください。
-
-1. 型の形状からプロトコルを導出する場合 → **derive マクロ**。
-2. 単一のアイテム（関数、型、impl）を変換する場合 → **属性マクロ**。
-3. 入力が意味解析を伴わない純粋な構文パターンマッチングである場合 → **宣言的マクロ**。
-4. 型リフレクションやビルド資産アクセスを交えながら、トークンツリーに対する任意の計算が必要な場合 → **関数型マクロ**。
-
-必要以上に強力な形式を使うと、マクロは読みにくく、保守しづらくなり、コンパイルも遅くなります。宣言的マクロはメタインタプリタを起動する必要がないため、関数型マクロよりも厳密に高速に展開されます。
-
-## マクロ内部でのエラー処理 {#error-handling-inside-macros}
-
-どの形式も `CompileDiag` を通じてコンパイルエラーを出力できます。
+そして Verum の組み込み `print(...)` を用いたロギングルール：
 
 ```verum
-CompileDiag.emit_error("can only derive for records", span);
-CompileDiag.emit_warning("this macro is deprecated — prefer @NewApi",
-                         Span.call_site());
-CompileDiag.emit_note("see docs at /docs/language/meta/...",
-                      Span.call_site());
-return TokenStream.empty();   // スプライスするものはなく、エラーはすでに出力されています
+public meta log_value(label: expr, value: expr) {
+    (lbl, val) => quote {
+        print(f"{$lbl} = {$val}")
+    }
+}
+
+// 次のように呼び出す:
+@log_value("count", count);
 ```
 
-出力された診断は通常の Verum エラーパイプラインに組み込まれます。`verum build` の出力に現れ、LSP はそれらをインライン表示し、完全に構造化されている（重大度、クラス、プライマリおよびセカンダリのスパン、注記、ヘルプ）ため、テストスイートでプログラム的に一致判定を行えます。[診断](./error-codes)を参照してください。
+:::note{title="`meta` ルールの現在の展開状況"}
 
-## コンテキストシステムとの統合 {#integration-with-the-context-system}
+パーサは `meta name(params) { pattern => expr }` 宣言を受理し、同一モジュール内の `meta` 宣言に一致する呼び出しに対しては未知の名前警告（`E0410`）を抑制します。型検査時、ユーザー宣言の `meta` マクロを呼び出すと現在は **`E0441`**（式レベルのマクロ展開がまだローワリングされていない旨）を報告します。展開が実行パスに接続されるまでは通常の `fn` を使用してください。
 
-すべてのマクロは `using [...]` でケイパビリティを宣言します。マクロが要求*できる*コンテキストの集合は、[stdlib → meta](/ja/docs/stdlib/meta) に記載されている 14 個のコンパイル時メタコンテキストです。最も一般的な組み合わせは次のとおりです。
+:::
 
-| 用途                                    | 使用するコンテキスト                              |
-|-----------------------------------------|---------------------------------------------------|
-| 単純な derive                           | `[TypeInfo, AstAccess]`                           |
-| 診断を出力する derive                   | `[TypeInfo, AstAccess, CompileDiag]`              |
-| 新規識別子を必要とする derive           | `[TypeInfo, AstAccess, Hygiene]`                  |
-| プロジェクト状態を読み取る属性          | `[AstAccess, ProjectInfo, CompileDiag]`           |
-| リテラルハンドラ                        | `[AstAccess, CompileDiag]`                        |
-| スキーマ駆動のコードジェネレータ        | `[BuildAssets, TypeInfo, Schema, CompileDiag]`    |
-| ビルド時機能フラグ                      | `[ProjectInfo, CompileDiag]`                      |
+### サポートされている `meta_fragment` 指定子 {#supported-metafragment-specifiers}
 
-一度も使用しないコンテキストを要求したマクロはリンター警告を出力します。宣言していないコンテキストを使用したマクロは `MacroError` となり、コンパイラは展開を拒否します。
+パーサは `meta` パラメータ上で以下のちょうど 9 種類のフラグメント指定子を認識します：
+
+| 指定子 | 一致対象 |
+|--------|----------|
+| `expr` | 式 |
+| `stmt` | 文 |
+| `type` | 型式 |
+| `pattern` | match または束縛パターン |
+| `ident` | 識別子 |
+| `path` | ドット区切りのモジュールまたは型パス（例：`core.io.print`） |
+| `tt` | 任意のバランスの取れたトークンツリー |
+| `item` | トップレベルのアイテム宣言 |
+| `block` | `{ ... }` ブロック |
+
+Rust のフラグメント名（`ty`、`pat`、`literal`、`meta`）は Verum のフラグメント指定子として**有効ではありません**。
+
+## 適切な形式の選択 {#choosing-the-right-form}
+
+目的に適合する最も狭いメカニズムを選択してください：
+
+1. **通常の `fn` またはジェネリック関数** — 実行時の抽象化またはインライン化で十分な場合（コンパイル時の複雑さゼロ）。
+2. **`@derive(...)`** — 型のフィールドからプロトコル実装が機械的に導出できる場合（`Clone`、`PartialEq`、`Eq`、`Hash`、`Ord`、`Default`）。
+3. **タグ付きリテラル（`sql#"..."`、`rx#"..."`、`json#"..."`、`sh#"..."`）** — 埋め込みドメイン構文のコンパイル時検証が必要な場合。
+4. **宣言的 `meta` ルール** — 9つの `meta_fragment` カテゴリにわたる純粋な構文書き換え。
+5. **`quote { ... }` を伴う `meta fn`** — リフレクション（`TypeInfo`）、診断（`CompileDiag`）、およびプロジェクトアセット（`BuildAssets`）を組み合わせた汎用的なコンパイル時コード生成。
+
+## メタ関数内のエラー処理 {#error-handling-inside-meta-functions}
+
+`MetaSpan` スパン（`Hygiene.call_site()`、`Hygiene.def_site()`、または `MetaSpan.call_site()` から取得）を使用して、`CompileDiag` 経由で診断を出力します：
+
+```verum
+CompileDiag.emit_error("can only derive for record types", Hygiene.call_site());
+CompileDiag.emit_warning("deprecated macro form", Hygiene.call_site());
+CompileDiag.emit_note("consider using an explicit implement block", Hygiene.call_site());
+return TokenStream.empty();
+```
+
+`CompileDiag` には `abort` がありません。1回のビルドでコンパイラが複数の診断を報告できるように、エラーを出力して `TokenStream.empty()` を返してください。
+
+## メタコンテキストシステムとの統合 {#integration-with-the-meta-context-system}
+
+すべての `meta fn` は、`core.meta.contexts` 内の 14 種類のコンテキストから必要なコンパイル時ケイパビリティを `using [...]` で宣言します：
+
+| タスク | 推奨コンテキスト |
+|--------|------------------|
+| 単純な derive | `[TypeInfo, AstAccess]` または `MetaCore` |
+| 診断と新しい名前を伴う derive | `[TypeInfo, AstAccess, CompileDiag, Hygiene]` (`MetaCore`) |
+| プロジェクトを認識した生成 | `[AstAccess, ProjectInfo, CompileDiag]` |
+| リテラルハンドラ | `[AstAccess, CompileDiag]` |
+| スキーマ駆動コード生成 | `[BuildAssets, TypeInfo, Schema, CompileDiag]` |
+| マルチステージジェネレータ | `[StageInfo, TypeInfo, AstAccess, CompileDiag, Hygiene]` (`MetaStaged`) |
+
+必要なコンテキストを宣言せずにメタ組み込み機能を使用すると **`M201`**（`MissingContext`）が発生します。完全なコンテキスト API については **[標準ライブラリ → meta](/ja/docs/stdlib/meta)** を参照してください。
 
 ## 関連項目 {#see-also}
 
-- **[コンパイルモデル](./compilation-model)** — マルチパスパイプラインでマクロがどのようにスケジュールされるか。
-- **[Quote と衛生性](./quote-and-hygiene)** — `quote { ... }` テンプレート言語。
-- **[トークンストリーム API](./token-api)** — マクロ本体が操作する `TokenStream`、`FnAst`、および関連型。
-- **[Derive](./derives)** — 同梱されている derive カタログと生成コードの正確なセマンティクス。
-- **[診断](./error-codes)** — 診断のカテゴリと構造。
+- **[コンパイルモデル](./compilation-model)** — マルチパス登録とサンドボックス規則。
+- **[Quote と衛生性](./quote-and-hygiene)** — `quote { ... }`、`QuoteBuilder`、および衛生性。
+- **[トークンストリーム API](./token-api)** — `TokenStream`、`Token`、`MetaSpan`、および `core.meta.reflection`。
+- **[Derive](./derives)** — 同梱されている derive カタログ。
+- **[診断](./error-codes)** — `M0xx`–`M6xx` および `E0410`/`E0441`–`E0446`。

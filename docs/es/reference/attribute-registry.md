@@ -1,186 +1,161 @@
 ---
 sidebar_position: 4
 title: Registro de atributos
-description: "Documentación de Verum: Registro de atributos."
+description: "Referencia completa de los atributos de declaración de Verum, objetivos válidos, argumentos y reglas de validación."
 locale: "es"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "684481ebfec38ec2"
+canonicalSha256: "ed8d59754bf04bae"
 slug: "/es/docs/reference/attribute-registry"
 ---
 
 # Registro de atributos {#attribute-registry}
 
-Todos los atributos estándar, organizados por propósito. Cada fila enumera el
-atributo, sus objetivos válidos y una semántica en una línea.
+Todos los atributos de declaración estándar, organizados por propósito. Cada tabla enumera la
+escritura del atributo, sus objetivos válidos y su semántica.
 
-:::caution{title="Veinticuatro de estos aún no existen"}
-Comprobado pasando cada atributo documentado al compilador, un archivo por
-atributo, con `@zzq_control_absent` y `@inline` como controles dentro de la
-misma ejecución:
+Los atributos de declaración son validados por el validador de atributos del analizador sintáctico
+(`crates/verum_fast_parser/src/attr_validation.rs`) y el registro estándar de atributos
+(`crates/verum_types/src/attr/standard.rs`). Todo atributo de
+`standard.rs` es reconocido por `attr_validation.rs`, junto con los atributos
+de especificación consumidos por el compilador y el prefijo `@builtin_*`.
 
-    92 atributos documentados probados
-    24 informan `warning<W0400>: unknown attribute`
+:::caution{title="Códigos de validación de atributos y nombres no registrados"}
 
-También faltan en la tabla de atributos estándar del compilador, así que nada
-en ninguna parte los implementa:
+El validador del analizador sintáctico emite cuatro códigos de diagnóstico para los atributos de declaración:
 
-`@access_pattern` `@autopoietic` `@bit_offset` `@branch_probability`
-`@cap` `@cpu_dispatch` `@cut_elimination` `@device` `@effect`
-`@extract` `@extract_contract` `@extract_witness` `@frequency` `@fuzz`
-`@infinity_category` `@lto` `@ludic_design` `@meta_macro` `@no_lto`
-`@no_return` `@reduce` `@requires_runtime` `@tactic`
-`@vbc_direct_lowering`
+| Código | Significado |
+| ------ | ----------- |
+| `W0400` | Atributo desconocido (aceptado como advertencia sin efecto en el modo predeterminado). |
+| `W0401` | Atributo válido aplicado a un objetivo no compatible (por ejemplo, `@inline` en un campo o `@value` en una función). |
+| `W0402` | Par de atributos en conflicto en un mismo elemento (`@cold` + `@hot`, `@cold` + `@inline`, `@likely` + `@unlikely`, `@vectorize` + `@no_vectorize`, `@unroll` + `@no_unroll`), o atributo desconocido rechazado en modo estricto (`allow_unknown = false`). |
+| `W0403` | Atributo no repetible duplicado (`@inline`, `@cold`, `@hot`, `@repr`, `@derive`, `@verify`, `@specialize`, `@align`, `@packed`, `@optimize`, `@test`, `@bench`, `@ignore`, `@profile`, `@feature`). |
 
-Un atributo desconocido es una **advertencia**, no un error, por lo que
-escribir uno es una operación nula silenciosa: el código compila y el atributo
-no hace nada. Eso importa especialmente para `@cap`: véase la nota sobre
-[capacidades](/es/docs/stdlib/security/capabilities).
+Además, `@repr` sobre una función se rechaza incondicionalmente como un error
+de compilación durante la validación de objetivos del pipeline
+(`crates/verum_compiler/src/pipeline/phases_orchestration.rs::phase_attribute_targets`).
 
-### Cobertura de atributos {#attribute-coverage}
+**Atributos actualmente no registrados (emiten `W0400`):** los siguientes nombres están
+documentados como anotaciones de nivel de diseño o no compatibles y **no** están
+registrados en `attr_validation.rs`:
 
-La ejecución anterior probó los 92 atributos de ESTA página. Repetirla sobre
-cada bloque ```` ```verum ```` del sitio — 145 atributos, un archivo de prueba
-para cada uno, con `@zzq_control_nonsense` dentro de cada archivo para que una
-sonda muerta sea visible por nombre en lugar de como un cero silencioso — arroja
-**77 advertidos**, de los cuales 47 están escritos en posición de atributo (los
-otros 30 son llamadas a metafunciones como `@stringify(x)`, que no son
-atributos y se espera que emitan advertencia si se aplican como uno). Once de los
-47 ya están nombrados arriba; los 36 restantes aparecen en páginas que no
-ofrecen ninguna advertencia al lector:
+- `@cap` — no compatible como anotación de autorización integrada (véase
+  [capacidades](/es/docs/stdlib/security/capabilities)).
+- `@fuzz` — anotación de banco de pruebas fuzz de VCS (no está en la tabla de atributos del compilador).
+- `@requires_runtime` — marcador planificado de dependencia de funcionalidad en tiempo de ejecución.
+- `@tactic` — las tácticas de prueba se declaran mediante sintaxis de tácticas en lugar de un atributo.
+- `@vbc_direct_lowering` — marcador interno de reducción (lowering), no es un atributo de código fuente registrado.
 
-`@admissibility_certificate` `@arch_corpus` `@assign_to`
-`@bridge_encoding` `@bridge_foundation` `@bridge_tier`
-`@context_adaptive_literal` `@corecursive` `@current_location`
-`@declarative` `@deterministic` `@display` `@generated_for_shape`
-`@grad` `@interpolation_handler` `@lift` `@meta` `@mtac`
-`@mtac_decision` `@plan` `@println` `@proc_macro`
-`@proc_macro_attribute` `@proc_macro_derive` `@repeat`
-`@retracted_as_of` `@runtime` `@serde` `@specialise_for`
-`@suffixed_literal` `@suppress` `@tactic_provider` `@tag` `@theorem`
-`@traced` `@trigger`
+**Convenciones de nomenclatura de Verum:** Verum declara macros con `meta fn`,
+`meta name(...) { ... }`, `@derive_macro("Name")`, `@tagged_literal("tag")`
+y `@interpolation_handler("name")`, todos ellos registrados. Utilice las
+grafías canónicas `@noreturn`, `@offset(N)` y `@ignore`.
 
-Un grupo en esa lista no es un conjunto de atributos faltantes, sino vocabulario
-prestado. `@proc_macro`, `@proc_macro_derive`, `@proc_macro_attribute` y
-`@declarative` son las palabras de Rust para declarar una macro. Verum declara
-una con el **modificador `meta`**, y eso funciona hoy:
-
-```verum
-meta fn twice(x: Int) -> Int { x + x }      // compila sin errores
-```
-
-`grammar/verum.ebnf` lo dice con todas sus letras — «User-defined macros
-(declared with `meta`)» — y no tiene ninguna producción `proc_macro`. El único
-`proc_macro_*` en el árbol es una macro derive de **Rust** dentro del *crate*
-de enlaces de LLVM.
-
-`@repr` fue la única sonda que el control marcó como no probada: en una función
-es un error de objetivo, que aborta antes de la comprobación de atributo
-desconocido. Ejecutada de nuevo en un tipo — donde corresponde —, el control se
-dispara y `@repr(C)` no advierte sobre nada, así que es conocido. 145 probados,
-ninguno sin probar.
-
-Trece más eran desconocidos hasta el mismo día por una razón distinta: estaban
-registrados pero faltaban en la propia lista del analizador sintáctico, por lo
-que el compilador los llamaba desconocidos mientras el registro los conocía.
-Esos ya funcionan (`@trusted`, `@linkage`, `@section`, `@ownership`,
-`@visibility`, `@weak` y otros siete), y `make check-parser-attrs` evita que las
-dos listas vuelvan a divergir.
 :::
 
-## Derive {#derive}
+## Derivación {#derive}
 
 | Atributo | Objetivo | Resultado |
 | --- | --- | --- |
 | `@derive(Clone)` | Tipo de valor nominal | Reconstruye el valor usando las operaciones declaradas de sus componentes. |
-| `@clone(copy)` | Campo nombrado de un tipo que deriva `Clone` | Copia exactamente el valor almacenado. Requiere `Copy` en su portador y preserva el refinamiento declarado del campo. |
+| `@clone(copy)` | Campo con nombre de un tipo que deriva `Clone` | Copia el valor almacenado exactamente. Requiere `Copy` en su portador y preserva el refinamiento declarado del campo. |
 | `@derive(PartialEq)` | Tipo de valor nominal | Genera una comparación estructural usando las implementaciones de los campos. |
-| `@derive(Eq)` | Tipo de valor nominal | Genera comparación estructural y requiere `Eq` en sus componentes. |
-| `@derive(Hash)` | Tipo de valor nominal | Calcula el hash de los campos y del discriminador activo para tipos suma. |
-| `@derive(Ord)` | Registro de proyecto no vacío | Genera comparación lexicográfica. La biblioteca estándar proporciona `PartialOrd` mediante su implementación general (*blanket*) para `Ord`. |
+| `@derive(Eq)` | Tipo de valor nominal | Genera una comparación estructural y requiere `Eq` en sus componentes. |
+| `@derive(Hash)` | Tipo de valor nominal | Calcula el hash de los campos y del discriminador activo en los tipos suma. |
+| `@derive(Ord)` | Registro de proyecto no vacío | Genera una comparación lexicográfica. La biblioteca estándar proporciona `PartialOrd` mediante su implementación general para `Ord`. |
 | `@derive(Default)` | Registro de proyecto no vacío | Construye el registro a partir de los valores predeterminados de los tipos de sus campos. |
 
-Un `derive` no soportado en un proyecto produce `W0507`. Un tipo que requiera
-`Copy`, serialización, visualización (*display*) o un constructor (*builder*)
-necesita una implementación explícita del contrato correspondiente. Véanse los
-[ejemplos de derive](/es/docs/language/meta/derives).
+Una derivación no compatible en un proyecto produce `W0507`. Un tipo que requiera `Copy`,
+serialización, visualización o un constructor necesita una implementación explícita del
+contrato correspondiente, salvo que se construya mediante un generador de derivación registrado en herramientas.
+Véase [implementaciones de protocolos derivadas](/es/docs/language/meta/derives).
 
-## Disposición de memoria {#layout}
+## Disposición en memoria {#layout}
 
 | Atributo | Objetivos | Semántica |
-|----------|-----------|-----------|
-| `@repr(C)` | type | Disposición compatible con C, sin reordenamiento |
-| `@repr(transparent)` | type (un campo) | disposición idéntica a la del tipo interno |
-| `@repr(align(N))` | type | fuerza la alineación a N |
-| `@repr(packed)` | type | sin relleno entre campos |
-| `@repr(u8)`, `@repr(u16)`, `@repr(u32)`, `@repr(u64)` | tipo suma | Selecciona el ancho del discriminante. |
+| -------- | --------- | --------- |
+| `@repr(C)` | `type` | Disposición compatible con C, sin reordenación de campos |
+| `@repr(transparent)` | `type` (un campo) | disposición idéntica a la del campo interno |
+| `@repr(align(N))` | `type` | fuerza la alineación a `N` bytes |
+| `@repr(packed)` | `type` | sin relleno (padding) entre campos |
+| `@repr(u8)`, `@repr(u16)`, `@repr(u32)`, `@repr(u64)` | tipo suma | selecciona el ancho del discriminante |
+| `@align(N)` | `type`, campo | fuerza la alineación a `N` bytes |
+| `@packed` | `type` | elimina el relleno entre campos (en conflicto con `@bitfield`) |
+| `@bitfield` | `type` | declara un contenedor de campos de bits empaquetado (en conflicto con `@repr` y `@packed`) |
+| `@bits(N)` | campo | especifica el ancho en bits `N` para un campo en un tipo `@bitfield` |
+| `@offset(N)` | campo | especifica el desplazamiento explícito en bits `N` en una disposición `@bitfield` dispersa |
+| `@endian(big \| little \| native)` | `type`, campo | especifica el orden de bytes para campos de bits multibyte y serialización |
+| `@register_block` | `type` | marca un bloque de registros de hardware mapeado en memoria |
+| `@used` | `static`, `const` | evita la eliminación de código muerto del símbolo |
 
-La [consulta de disposición de tipos](/es/docs/language/type-properties) puede
-derivar el tamaño y la alineación de un tipo suma con datos en cada variante
-para una única representación sin signo de 8, 16 o 32 bits. El primer campo
-comienza en el siguiente límite de ocho bytes.
+La [consulta de disposición de tipos](/es/docs/language/type-properties) puede derivar el tamaño
+y la alineación de una suma con datos en cada variante para una única representación sin signo de 8,
+16 o 32 bits. El primer campo comienza en el siguiente límite de ocho bytes.
 
 ## Verificación {#verification}
 
-El atributo `@verify` toma una **estrategia semántica**: el solucionador
-subyacente (adaptador único, portafolio, …) es un detalle de implementación
-elegido por el enrutador de capacidades. Las estrategias están dispuestas en una
-escalera de ordinales ν estrictamente monótona; véase
+El atributo `@verify` recibe una **estrategia semántica** — el solucionador
+subyacente (adaptador único, portafolio, …) es un detalle de implementación elegido
+por el enrutador de capacidades. Las estrategias se disponen en una escalera
+estrictamente monótona de ordinales ν; véase
 **[verificación → verificación gradual](../verification/gradual-verification.md)**
 para la escalera completa y su semántica operacional.
 
 El conjunto completo admitido por la gramática:
 
 | Atributo | Objetivos | ordinal ν | Semántica |
-|----------|-----------|:---------:|-----------|
-| `@verify(runtime)`           | fn, type | 0          | comprobación de aserciones solo en tiempo de ejecución; sin prueba formal |
-| `@verify(static)`            | fn, type | 1          | verificación estática solo a nivel de tipos |
-| `@verify(fast)`              | fn, type | 2          | optimiza para verificación rápida (enrutador de capacidades con tiempo límite reducido); puede sacrificar completitud en objetivos difíciles |
-| `@verify(complexity_typed)`  | fn, type | < ω (n)    | verificación de aritmética acotada (V₀ / V₁ / S¹₂ / V_NP / V_PH / IΔ₀); tiempo polinómico; presupuesto de CI ≤ 30 s. Úsese para protocolos criptográficos, tiempo real y embebidos |
-| `@verify(formal)`            | fn, type | ω          | verificación SMT completa con la estrategia predeterminada (opción predeterminada recomendada para producción) |
-| `@verify(proof)`             | fn, type | ω + 1      | bloque de tácticas provisto por el usuario; el núcleo vuelve a comprobarlo. Domina a SMT y admite inducción. Úsese para teoremas y lemas fundacionales |
-| `@verify(thorough)`          | fn, type | ω · 2      | máxima completitud; carrera de portafolio con tiempo límite extendido; `decreases` / `invariant` / `frame` obligatorios |
-| `@verify(reliable)`          | fn, type | ω · 2 + 1  | `thorough` + acuerdo entre solucionadores: dos adaptadores independientes deben devolver ambos UNSAT; cualquier desacuerdo → UNKNOWN |
-| `@verify(certified)`         | fn, type | ω · 2 + 2  | `reliable` + materialización de certificado, recomprobación del núcleo, exportación multiformato — requerido para exportación `.verum-cert` (Coq / Lean / Dedukti / Metamath) |
-| `@verify(coherent_static)`   | fn, type | ω · 2 + 3  | coherencia operacional débil — α-cert + afirmación simbólica ε; polinómico en `\|P\|·\|φ\|`; CI ≤ 60 s |
-| `@verify(coherent_runtime)`  | fn, type | ω · 2 + 4  | coherencia operacional híbrida — α-cert + monitor ε en tiempo de ejecución; acotado por traza; CI ≤ 5 min |
-| `@verify(coherent)`          | fn, type | ω · 2 + 5  | coherencia operacional estricta — comprobación bidireccional α/ε; exponencial simple; CI ≤ 30 min. Úsese para código de seguridad crítica que requiera coherencia operacional completa |
-| `@verify(synthesize)`        | fn, type | ≤ ω · 3 + 1 | modo de síntesis — genera un término que satisface la especificación en lugar de comprobarla; el enrutador de capacidades delega a un adaptador capaz de sintetizar (basado en SyGuS) |
-| `@verify(assume)`            | fn, type | —          | vía de escape — confiar en el programador; **no se realiza ninguna verificación**. Fuera de la escalera; úsese solo cuando la obligación se establezca por medios externos a la tubería de verificación (revisión manual, herramientas externas, axioma fundacional). Rastreado en auditoría mediante `verum audit --assumptions` |
-| `@framework(name, "citation")` | axiom, theorem, lemma | — | Marca una afirmación como un axioma confiable tomado de un marco externo. `name` es el identificador del marco (sintaxis de identificador); la cadena es una cita legible por humanos (artículo / URL / sección). Expuesto por `verum audit --framework-axioms` para revisión de cadena de suministro. |
+| -------- | --------- | :-------: | --------- |
+| `@verify(runtime)` | `fn`, `type` | 0 | solo comprobación de aserciones en tiempo de ejecución; sin prueba formal |
+| `@verify(static)` | `fn`, `type` | 1 | solo verificación estática a nivel de tipos |
+| `@verify(fast)` | `fn`, `type` | 2 | optimiza para verificación rápida (enrutador de capacidades con tiempo límite reducido); puede sacrificar completitud en objetivos difíciles |
+| `@verify(complexity_typed)` | `fn`, `type` | < ω (n) | verificación en aritmética acotada (V₀ / V₁ / S¹₂ / V_NP / V_PH / IΔ₀); tiempo polinómico; presupuesto CI ≤ 30 s. Úsese para protocolos criptográficos, tiempo real, sistemas embebidos |
+| `@verify(formal)` | `fn`, `type` | ω | verificación SMT completa con la estrategia predeterminada (valor predeterminado recomendado para producción) |
+| `@verify(proof)` | `fn`, `type` | ω + 1 | bloque de tácticas proporcionado por el usuario; el núcleo vuelve a comprobarlo. Domina sobre SMT y admite inducción. Úsese para teoremas / lemas fundacionales |
+| `@verify(thorough)` | `fn`, `type` | ω · 2 | máxima completitud; carrera en portafolio con tiempo límite extendido; `decreases` / `invariant` / `frame` obligatorios |
+| `@verify(reliable)` | `fn`, `type` | ω · 2 + 1 | `thorough` + concordancia entre solucionadores: dos adaptadores de solucionador independientes deben devolver ambos UNSAT; cualquier desacuerdo → UNKNOWN |
+| `@verify(certified)` | `fn`, `type` | ω · 2 + 2 | `reliable` + materialización de certificados, recomprobación del núcleo, exportación multiformato — requerido para exportar `.verum-cert` (Coq / Lean / Dedukti / Metamath) |
+| `@verify(coherent_static)` | `fn`, `type` | ω · 2 + 3 | coherencia operacional débil — certificado α + afirmación ε simbólica; polinómica en `\|P\|·\|φ\|`; CI ≤ 60 s |
+| `@verify(coherent_runtime)` | `fn`, `type` | ω · 2 + 4 | coherencia operacional híbrida — certificado α + monitor ε en tiempo de ejecución; acotado por traza; CI ≤ 5 min |
+| `@verify(coherent)` | `fn`, `type` | ω · 2 + 5 | coherencia operacional estricta — comprobación bidireccional α/ε; exponencial simple; CI ≤ 30 min. Úsese para código crítico para la seguridad que requiera coherencia operacional completa |
+| `@verify(synthesize)` | `fn`, `type` | ≤ ω · 3 + 1 | modo de síntesis — genera un término que satisface la especificación en lugar de comprobarlo; el enrutador de capacidades despacha a un adaptador capaz de sintetizar (basado en SyGuS) |
+| `@verify(assume)` | `fn`, `type` | — | vía de escape — confiar en el programador; **no se realiza ninguna verificación**. Fuera de la escalera; rastreado en auditoría mediante `verum audit --assumptions` |
+| `@framework(name, "citation")` | `axiom`, `theorem`, `lemma` | — | marca una sentencia como un axioma confiable tomado de un marco externo. Expuesto por `verum audit --framework-axioms`. |
+| `@framework_translate(src, dst, "citation")` | `axiom`, `theorem`, `lemma` | — | cita de puente de traducción entre marcos. |
 
-Se pueden encadenar múltiples estrategias (`@verify([proof, static, runtime])`)
-para expresar una *cadena de respaldo* de verificación: gana la primera
-estrategia exitosa; las estrategias posteriores sirven como red de seguridad para
-obligaciones que las anteriores no pudieron descargar. Las cadenas se escriben
-de izquierda al de mayor confianza; la escalera de estrategias del lado del
-núcleo impone monotonía estricta, por lo que `@verify([runtime, proof])` se
-rechaza como una cadena mal formada (el respaldo en tiempo de ejecución nunca
-puede fortalecer una prueba).
+Se pueden encadenar múltiples estrategias (`@verify([proof, static, runtime])`) para
+expresar una *cadena de respaldo* de verificación — la primera estrategia exitosa gana;
+las estrategias posteriores sirven de red de seguridad para las obligaciones que las
+anteriores no pudieron descargar. Las cadenas se escriben de izquierda a más confiable; la
+escalera de estrategias del lado del núcleo impone monotonía estricta, por lo que `@verify([runtime, proof])`
+se rechaza como una cadena mal formada.
 
 ## Seguridad {#safety}
 
 | Atributo | Objetivos | Semántica |
-|----------|-----------|-----------|
-| `@trusted` | fn | marca la función como verificada como segura a pesar de operaciones inseguras (rastreado en auditoría) |
-| `@unsafe_fn` | fn | marca la función como que requiere un contexto inseguro |
-| `@must_use` | fn, type, param | advierte si el valor de retorno no se usa |
-| `@unreachable` | rama de `match`, expr | documenta que esta ruta de código es inalcanzable |
-| `@deterministic_fp` | fn | semántica de punto flotante reproducible bit a bit. Fija el modo de redondeo a redondeo al par más cercano; prohíbe la contracción FMA (la generación de código emite mul+add separados incluso en objetivos con FMA); restringe las llamadas a libm a `core.math.ieee754_deterministic` (trascendentes con redondeo correcto derivados de CORE-MATH). Por defecto advierte ante llamador/llamado no determinista (facilita la adopción incremental). |
-| `@deterministic_fp(strict)` | fn | modo estricto: cualquier llamada a una función sin punto flotante determinista es un error de compilación en lugar de una advertencia. Requerido para rutas de consenso, dinámica de Lindblad paso CPTP y generación de trazas STARK. |
+| -------- | --------- | --------- |
+| `@trusted` | `fn` | marca la función como verificada como segura a pesar de operaciones inseguras (rastreado en auditoría) |
+| `@unsafe_fn` | `fn` | marca la función como necesitada de un contexto inseguro |
+| `@must_use` / `@must_use("msg")` | `fn`, `type`, parámetro | advierte si el valor de retorno no se utiliza |
+| `@must_consume` | `type` | alias de `type linear` — el valor debe consumirse exactamente una vez |
+| `@must_handle` | `type` | tipo de error/resultado que los llamadores deben manejar |
+| `@noescape` | parámetro | restringe un préstamo de parámetro gestionado a la llamada síncrona |
+| `@unreachable` | rama de `match`, expresión | documenta que esta ruta de código es inalcanzable |
+| `@pure` | `fn` | alias de atributo que afirma ausencia de efectos secundarios (prefiera el modificador `pure fn`) |
+| `@deterministic_fp` | `fn` | semántica de punto flotante reproducible bit a bit. Fija el modo de redondeo a redondeo al par más cercano; prohíbe la contracción FMA; restringe las llamadas a libm a `core.math.ieee754_deterministic`. Por defecto advierte ante un llamado no determinista. |
+| `@deterministic_fp(strict)` | `fn` | modo estricto: cualquier llamada a una función llamada no `deterministic-fp` es un error en tiempo de compilación en lugar de una advertencia. |
+| `@constant_time` | `fn` | marca una ruta de código criptográfico como de tiempo constante |
 
-Nota: el estado de función pura usa la forma de palabra clave **`pure fn`** en
-la signatura de la función (comprobado por `verum_types::computational_properties`
-como una propiedad en tiempo de compilación de 0 ns), no un atributo. Véase
-**[lenguaje → atributos](/es/docs/language/attributes)** para la sintaxis
-canónica.
+Nota: el estado de función pura utiliza canónicamente el modificador de palabra clave **`pure fn`**
+en la signatura de la función (rastreado por `verum_types::computational_properties`
+en tiempo de compilación con sobrecarga cero en tiempo de ejecución), en lugar de `@pure`. Véase
+**[lenguaje → atributos](/es/docs/language/attributes)**.
 
 ## Extracción de programas {#program-extraction}
 
 Los atributos `@extract*` marcan pruebas constructivas y teoremas para la
 **extracción de programas** mediante `verum extract`: el archivo emitido contiene
-el *contenido computacional* de la función en el lenguaje objetivo elegido.
-Esto es distinto de `verum export`, que emite *certificados de prueba* para ser
-recomprobados por un demostrador externo.
+el *contenido computacional* de la función en el lenguaje de destino elegido.
+Esto es distinto de `verum export`, que emite *certificados de prueba*
+para su recomprobación por un demostrador externo.
 
 ### Gramática de argumentos {#argument-grammar}
 
@@ -192,38 +167,38 @@ extract_target       = "verum" | "ocaml" | "lean" | "coq"
 realize_kwarg        = "realize" "=" string_literal
 ```
 
-El argumento nominal `realize=` acorta la ruta de síntesis del cuerpo: el emisor
-genera un envoltorio ligero que delega en la función nativa nombrada. Esto
-preserva la signatura superficial verificada mientras vincula el andamiaje
-extraído a una primitiva de tiempo de ejecución escrita a mano (*stub*
-criptográfico, envoltorio intrínseco, llamada al sistema foránea).
+El argumento con nombre `realize=` omite la ruta de síntesis del cuerpo —
+el emisor genera un envoltorio ligero que delega en la función nativa
+nombrada. Esto preserva la signatura superficial verificada
+mientras vincula el andamiaje extraído a una primitiva en tiempo de ejecución
+escrita a mano (stub criptográfico, envoltorio de intrínseca, llamada al sistema externa).
 
 ### Tabla de atributos {#attribute-table}
 
 | Atributo | Objetivos | Semántica |
-|----------|-----------|-----------|
-| `@extract` | fn, theorem, lemma, corollary | extrae como programa ejecutable en el objetivo predeterminado (`verum`). |
-| `@extract(<target>)` | igual | extrae a `verum` \| `ocaml` \| `lean` \| `coq`. |
-| `@extract(realize="fn")` | igual | vincula la superficie verificada a la función nativa `fn` en lugar de sintetizar. Objetivo predeterminado = `verum`. |
-| `@extract(<target>, realize="fn")` | igual | combina objetivo explícito + vinculación nativa. |
-| `@extract_witness` | theorem | emite solo el testigo existencial de una prueba constructiva de existencia; la obligación de prueba se descarga en la escalera de verificación de Verum y no se vuelve a emitir. |
-| `@extract_witness(<target>)` | theorem | igual con objetivo explícito. |
-| `@extract_witness(realize="fn")` | theorem | vinculación del testigo a una función nativa. |
-| `@extract_witness(<target>, realize="fn")` | theorem | combinación completa. |
-| `@extract_contract` | fn con tipos de refinamiento | preserva el refinamiento como comprobación de contrato en tiempo de ejecución en el código extraído. |
-| `@extract_contract(<target>)` | igual | con objetivo explícito. |
-| `@extract_contract(realize="fn")` | igual | envoltorio de contrato vinculado a una primitiva nativa. |
-| `@extract_contract(<target>, realize="fn")` | igual | combinación completa. |
+| -------- | --------- | --------- |
+| `@extract` | `fn`, `theorem`, `lemma`, `corollary` | extrae como programa ejecutable en el destino predeterminado (`verum`). |
+| `@extract(<target>)` | mismos | extrae a `verum` \| `ocaml` \| `lean` \| `coq`. |
+| `@extract(realize="fn")` | mismos | vincula la superficie verificada a la función nativa `fn` en lugar de sintetizar. Destino predeterminado = `verum`. |
+| `@extract(<target>, realize="fn")` | mismos | destino explícito + vinculación nativa combinados. |
+| `@extract_witness` | `theorem` | emite solo el testigo existencial de una prueba constructiva de existencia; la obligación de prueba se descarga en la escalera de verificación de Verum y no se vuelve a emitir. |
+| `@extract_witness(<target>)` | `theorem` | igual con destino explícito. |
+| `@extract_witness(realize="fn")` | `theorem` | vinculación del testigo a una función nativa. |
+| `@extract_witness(<target>, realize="fn")` | `theorem` | combinación completa. |
+| `@extract_contract` | `fn` con tipo de refinamiento | preserva el refinamiento como una comprobación de contrato en tiempo de ejecución en el código extraído. |
+| `@extract_contract(<target>)` | mismos | con destino explícito. |
+| `@extract_contract(realize="fn")` | mismos | envoltorio de contrato vinculado a una primitiva nativa. |
+| `@extract_contract(<target>, realize="fn")` | mismos | combinación completa. |
 
-Una misma declaración puede llevar múltiples atributos `@extract*`: cada uno
-emite un archivo separado en el directorio de su objetivo.
+Una misma declaración puede llevar múltiples atributos `@extract*` —
+cada uno emite un archivo separado en el directorio de su destino.
 
 ### Rutas de salida {#output-paths}
 
-`verum extract` escribe un archivo por cada par (declaración, objetivo):
+`verum extract` escribe un archivo por cada par (declaración, destino):
 
-| Objetivo | Ruta | Recomprobable por |
-|----------|------|-------------------|
+| Destino | Ruta | Recomprobable por |
+| ------- | ---- | ----------------- |
 | `verum` | `extracted/<name>.vr` | `verum check` |
 | `ocaml` | `extracted/<name>.ml` | `dune build` / OCaml 5.x |
 | `lean`  | `extracted/<name>.lean` | `lake build` / Lean 4 |
@@ -234,7 +209,7 @@ Sobrescriba el directorio padre con `verum extract --output <dir>`.
 ### Ejemplos {#examples}
 
 ```verum
-// Extracción predeterminada a Verum — recomprobable con `verum check`.
+// Extracción predeterminada a Verum — recomprobable mediante `verum check`.
 @extract
 public theorem add_comm(a: Int, b: Int) -> Int { a + b }
 
@@ -248,19 +223,19 @@ public theorem isqrt(n: Int { n >= 0 }) -> Int
     where (Int { result * result <= n })
 { ... }
 
-// Extracción que preserva el contrato a través de una frontera FFI.
+// Extracción con preservación de contratos a través de una frontera FFI.
 @extract_contract(ocaml)
 public fn safe_divide(a: Int, b: Int { b != 0 }) -> Int { a / b }
 
-// Vincular una especificación verificada a un envoltorio intrínseco de ejecución.
+// Vincula una especificación verificada a un envoltorio de intrínseca en tiempo de ejecución.
 @extract(realize = "verum_runtime_x25519_scalar_mult")
 public fn x25519(scalar: [Byte; 32], u: [Byte; 32]) -> [Byte; 32] { ... }
 
-// Objetivo Coq + vinculación nativa combinados.
+// Destino Coq + vinculación nativa combinados.
 @extract(coq, realize = "ext_decode")
 public fn decode(input: List<Byte>) -> Result<Frame, Error> { ... }
 
-// Despliegue multiobjetivo de una única definición verificada.
+// Despliegue multidestino de una única definición verificada.
 @extract(verum)
 @extract(coq)
 @extract(lean)
@@ -270,316 +245,315 @@ public theorem div_uniqueness(
 ) -> Int { a / b }
 ```
 
-Para la guía completa — matriz de cobertura, pista de auditoría, errores
-comunes, integración en la tubería de compilación — véase
+Para la guía completa — matriz de cobertura, pista de auditoría, errores comunes e
+integración con el pipeline de compilación — véase
 **[Verificación → Extracción de programas](/es/docs/verification/program-extraction)**.
 
-Los valores predeterminados de todo el proyecto y las anulaciones por módulo
-viven en la sección `[verify]` de `verum.toml` — véase
+Los valores predeterminados de todo el proyecto y las anulaciones por módulo residen en la sección `[verify]`
+de `verum.toml` — véase
 **[referencia → verum.toml](/es/docs/reference/verum-toml#verify-formal-verification)**.
 
-## FFI {#ffi}
+## FFI y plataforma {#ffi-and-platform}
 
 | Atributo | Objetivos | Semántica |
-|----------|-----------|-----------|
-| `@extern("C")` | fn, bloque extern | Enlazado de C |
-| `@extern("C", calling_convention = "X")` | fn | anula la convención de llamada |
-| `@ownership(transfer_to = "caller" \| "callee")` | elemento ffi | transferencia de propiedad en la frontera |
-| `@ownership(borrow = [...])` | elemento ffi | los parámetros se prestan, no se transfieren |
+| -------- | --------- | --------- |
+| `@extern("C")` | `fn`, bloque `extern` | enlazado C |
+| `@extern("C", calling_convention = "X")` | `fn` | sobrescribe la convención de llamada |
+| `@export` / `@export("C")` | `fn` | exporta símbolo para FFI |
+| `@import(from = "lib", name = "sym")` | `fn` | importa símbolo externo |
+| `@link(name = "lib", kind = static \| dylib)` | módulo | enlaza una biblioteca externa |
+| `@calling_convention(C \| stdcall \| ...)` | `fn` | especifica la convención de llamada de la función |
+| `@no_mangle` | `fn`, `static` | preserva el nombre del símbolo para el enlazado |
+| `@link_name("name")` | `fn` | sobrescribe el nombre del símbolo para el enlazador |
+| `@link_section("name")` | `fn` | coloca el símbolo en una sección ELF / Mach-O / PE con nombre |
+| `@ownership(transfer_to = "caller" \| "callee")` | elemento FFI | transferencia de propiedad en la frontera |
+| `@ownership(borrow = [...])` | elemento FFI | los parámetros se toman prestados, no se transfieren |
+| `@console` | `fn main` | Windows PE `/SUBSYSTEM:CONSOLE` (predeterminado; ignorado fuera de Windows) |
+| `@gui` | `fn main` | Windows PE `/SUBSYSTEM:WINDOWS` (sin ventana de consola; ignorado fuera de Windows) |
 
-## Destino y despacho {#target-dispatch}
+## Destino, despacho y concurrencia {#target-dispatch-and-concurrency}
 
 | Atributo | Objetivos | Semántica |
-|----------|-----------|-----------|
-| `@device(cpu)` | fn | ejecuta en CPU (predeterminado, normalmente implícito) |
-| `@device(gpu)` | fn | enruta a través de la tubería MLIR GPU — activa `VbcToMlirGpuLowering` en la Fase 7 |
-| `@kernel` | fn | marca como kernel de GPU (implica `@device(gpu)`) con semántica de lanzamiento de kernel |
-| `@differentiable` | fn | sintetiza un compañero VJP en diferenciación automática de la Fase 4a |
-| `@thread_local` | static | almacenamiento local por hilo |
-| `@naked` | fn | sin prólogo / epílogo (solo trampolines en ensamblador) |
-| `@intrinsic("name")` | fn | primitiva provista por el compilador (declaración adelantada) |
+| -------- | --------- | --------- |
+| `@device(cpu)` | `fn` | ejecuta en CPU (predeterminado) |
+| `@device(gpu)` | `fn` | enruta a través de reducción para GPU |
+| `@kernel` | `fn` | marca como un kernel de GPU con semántica de lanzamiento de kernel |
+| `@differentiable(wrt = "x, y", mode = ...)` | `fn` | habilita diferenciación automática (experimental) |
+| `@thread_local` | `static`, `const` | almacenamiento por hilo |
+| `@lock_level(level = N)` | `type` | declara nivel de ordenación de bloqueos para prevención de interbloqueos |
+| `@deadlock_detection(enabled = ..., timeout = ...)` | `fn`, módulo | habilita la detección de interbloqueos en tiempo de ejecución |
+| `@naked` | `fn` | omite prólogo y epílogo de función (solo trampolines en ensamblador) |
+| `@interrupt` | `fn` | marca un manejador de interrupciones |
+| `@intrinsic("name")` | `fn` | vincula la declaración a una intrínseca VBC provista por el compilador |
 
 ## Optimización {#optimisation}
 
 ### Expansión en línea {#inlining}
 
 | Atributo | Objetivos | Semántica |
-|----------|-----------|-----------|
-| `@inline`            | fn | sugiere expansión en línea (el compilador decide — equivalente a `@inline(suggest)`) |
-| `@inline(always)`    | fn | fuerza la expansión en línea en cada sitio de llamada |
-| `@inline(never)`     | fn | prohíbe la expansión en línea (p. ej., para rutas de error frías) |
-| `@inline(release)`   | fn | expande en línea solo en compilaciones *release*; se trata como `suggest` en compilaciones de depuración |
-| `@hot`               | fn | marca como ruta caliente; sesga la optimización y disposición |
-| `@cold`              | fn | marca como ruta fría; sesga en sentido contrario |
-| `@likely`            | rama | sugerencia de predicción de saltos — probablemente tomada |
-| `@unlikely`          | rama | sugerencia de predicción de saltos — probablemente no tomada |
+| -------- | --------- | --------- |
+| `@inline` | `fn` | sugiere expansión en línea (el compilador decide — equivalente a `@inline(suggest)`) |
+| `@inline(always)` | `fn` | fuerza la expansión en línea en cada punto de llamada |
+| `@inline(never)` | `fn` | prohíbe la expansión en línea (para rutas de error frías) |
+| `@inline(release)` | `fn` | expande en línea solo en compilaciones release; se trata como `suggest` en compilaciones de depuración |
+| `@hot` | `fn`, rama de `match` | marca como ruta caliente; sesga la optimización y disposición (en conflicto con `@cold`) |
+| `@cold` | `fn`, rama de `match` | marca como ruta fría; sesga en sentido contrario (en conflicto con `@hot` y `@inline`) |
+| `@likely` | expresión, rama de `match` | sugerencia de predicción de salto — probablemente tomada (en conflicto con `@unlikely`) |
+| `@unlikely` | expresión, rama de `match` | sugerencia de predicción de salto — probablemente no tomada (en conflicto con `@likely`) |
 
 ### Bucles y vectorización {#loops-vectorisation}
 
 | Atributo | Objetivos | Semántica |
-|----------|-----------|-----------|
-| `@unroll`             | bucle | la forma simple solicita desenrollado completo — equivalente a `@unroll(full)` |
-| `@unroll(N)`          | bucle | desenrolla exactamente `N` iteraciones |
-| `@unroll(full)`       | bucle | desenrolla completamente el bucle |
-| `@no_unroll`          | bucle | impide el desenrollado del bucle |
-| `@vectorize`          | bucle | habilita la autovectorización (predeterminado — equivalente a `@vectorize(auto)`) |
-| `@vectorize(force)`   | bucle | fuerza la vectorización; emite un diagnóstico si el bucle no puede vectorizarse |
-| `@simd(prefer)`       | bucle | intenta vectorizar, recurre a escalar si resultara inseguro |
-| `@simd(never)` / `@no_vectorize` | bucle | deshabilita la vectorización por completo |
-| `@vectorize(width: N)` | bucle | sugerencia opcional de ancho (p. ej., 4, 8, 16); ortogonal al modo |
-| `@no_alias`           | bucle | afirma que los punteros en el cuerpo del bucle no tienen *aliasing* |
-| `@ivdep`              | bucle | afirma que no existen dependencias de datos entre iteraciones (sugerencia estilo Intel) |
-| `@parallel`           | bucle | marca para autoparalelización |
-| `@reduce(op)`         | bucle | declara un operador de reducción (`add` / `multiply` / `min` / `max` / `bitand` / `bitor` / `bitxor` / `and` / `or`; la forma de operador `+` / `*` / `&` / `|` / `^` / `&&` / `||` se analiza a la misma variante) |
-| `@prefetch(read \| write, locality: N)` | expr | sugerencia de precarga en caché; `locality` es 0–3 (0 = *streaming* / sin localidad temporal; 3 = alta localidad temporal) |
-| `@access_pattern(sequential \| random \| streaming)` | campo, expr | declara el patrón de acceso para optimizaciones de disposición / precarga |
+| -------- | --------- | --------- |
+| `@unroll(N)` | bucle | desenrolla el bucle `N` iteraciones (en conflicto con `@no_unroll`) |
+| `@unroll(full)` | bucle | desenrolla el bucle por completo |
+| `@no_unroll` | bucle | impide el desenrollado del bucle (en conflicto con `@unroll`) |
+| `@vectorize` | bucle, `fn` | habilita la autovectorización (predeterminado — equivalente a `@vectorize(auto)`) |
+| `@vectorize(force)` | bucle, `fn` | fuerza la vectorización; emite un diagnóstico si el bucle no puede vectorizarse |
+| `@vectorize(width: N)` | bucle, `fn` | sugerencia opcional de ancho SIMD (p. ej. 4, 8, 16); ortogonal al modo |
+| `@simd` / `@simd(prefer)` / `@simd(never)` | bucle, `fn` | alias de vectorización SIMD para `@vectorize` |
+| `@no_vectorize` | bucle, `fn` | deshabilita la vectorización por completo (en conflicto con `@vectorize`) |
+| `@no_alias` | bucle, `fn`, parámetro | afirma que los punteros no tienen aliasing |
+| `@ivdep` | bucle | afirma ausencia de dependencias de datos entre iteraciones |
+| `@parallel` | bucle | marca para ejecución paralela del bucle |
+| `@reduce(op)` | bucle | declara un operador de reducción (`add`, `multiply`, `min`, `max`, `bitand`, `bitor`, `bitxor`, `and`, `or`, o los tokens de operador correspondientes) |
+| `@prefetch(access = read \| write, locality = N)` | sentencia, expresión | sugerencia de precarga en caché; `locality` es 0–3 (0 = streaming; 3 = alta localidad temporal) |
+| `@assume(expr)` | sentencia, expresión, `fn` | proporciona un predicado de suposición para optimización |
+| `@access_pattern(sequential \| random \| streaming)` | campo, expresión | declara el patrón de acceso para optimizaciones de disposición y precarga |
 
 ### Generación de código {#code-generation}
 
 | Atributo | Objetivos | Semántica |
-|----------|-----------|-----------|
-| `@optimize(none \| size \| speed \| balanced)` | fn | anula el nivel de optimización global para esta función |
-| `@multiversion`         | fn | emite múltiples versiones para despacho por características de CPU |
-| `@cpu_dispatch(features)` | fn | tabla de despacho por característica de destino |
-| `@target_cpu("name")`   | fn, módulo | fuerza una CPU de destino específica (p. ej., `"znver3"`, `"apple-m1"`) |
-| `@target_feature("+f1,-f2")` | fn | habilita / deshabilita características específicas de CPU |
-| `@black_box`            | fn, expr | barrera de optimización — impide el plegado de constantes a través del valor |
-| `@const_eval` / `@const_fold` / `@const_prop` | fn | fuerza la evaluación en tiempo de compilación / plegado con optimización / propagación agresiva respectivamente |
-| `@deterministic_fp` / `@deterministic_fp(strict)` | fn | semántica de punto flotante reproducible bit a bit — véase [Seguridad](#safety) |
+| -------- | --------- | --------- |
+| `@optimize(none \| size \| speed \| balanced)` | `fn`, módulo | sobrescribe el nivel de optimización |
+| `@multiversion` | `fn` | emite múltiples versiones para despacho por características de CPU |
+| `@cpu_dispatch(features)` | `fn` | tabla de despacho por característica de destino |
+| `@target_cpu("name")` | `fn`, módulo | apunta a una CPU específica (p. ej. `"native"`, `"znver3"`, `"apple-m1"`) |
+| `@target_feature("+f1,-f2")` | `fn` | habilita o deshabilita características específicas de CPU |
+| `@black_box` | expresión | barrera de optimización que impide el plegado de constantes a través de un valor de benchmark |
+| `@optimize_barrier` | sentencia | impide que el compilador reordene a través de una sentencia |
+| `@const_eval` / `@const_fold` / `@const_prop` | `fn` | fuerza la evaluación / el plegado / la propagación en tiempo de compilación |
+| `@deterministic_fp` / `@deterministic_fp(strict)` | `fn` | semántica de punto flotante reproducible bit a bit — véase [Seguridad](#safety) |
 
 ### LTO y enlazado {#lto-linkage}
 
 | Atributo | Objetivos | Semántica |
-|----------|-----------|-----------|
-| `@no_lto`              | fn, módulo | excluye de la optimización en tiempo de enlazado (LTO) |
-| `@lto(always)`         | fn, módulo | fuerza LTO incluso en compilaciones de depuración |
-| `@lto(thin)`           | fn, módulo | usa Thin LTO para esta unidad |
-| `@visibility(hidden \| default \| protected)` | fn, static | visibilidad de símbolo |
-| `@linkage(external \| internal \| private \| weak \| linkonce \| linkonce_odr \| common \| available_externally)` | fn, static | enlazado granular. `weak` / `linkonce*` / `common` admiten múltiples definiciones (fusionadas por el enlazador); las demás requieren una definición única. |
-| `@weak`                | fn, static | abreviatura de `@linkage(weak)` |
-| `@naked`               | fn | no emite prólogo / epílogo (control a nivel de ensamblador) |
-| `@used`                | fn, static | conserva el símbolo aunque parezca no referenciado |
-| `@no_return`           | fn | la función nunca retorna (entra en pánico / aborta / entra en bucle infinito) |
-| `@link_section("name")` | fn, static | coloca en una sección ELF / Mach-O / PE con nombre |
-| `@no_mangle`           | fn, static | deshabilita la decoración de nombres (*name mangling*) |
-| `@link_name("name")`   | fn, static | anula el nombre de enlazador |
+| -------- | --------- | --------- |
+| `@no_lto` | `fn`, módulo | excluye de la optimización en tiempo de enlazado |
+| `@lto(always)` | `fn`, módulo | fuerza LTO incluso en compilaciones de depuración |
+| `@lto(thin)` | `fn`, módulo | usa Thin LTO para esta unidad |
+| `@visibility(hidden \| default \| protected)` | `fn` | visibilidad del símbolo |
+| `@linkage(external \| internal \| private \| weak \| linkonce \| linkonce_odr \| common \| available_externally)` | `fn` | enlazado de grano fino (`weak` / `linkonce*` / `common` fusionan duplicados) |
+| `@weak` | `fn` | abreviatura de `@linkage(weak)` |
+| `@noreturn` | `fn` | la función nunca retorna (entra en pánico, aborta o entra en bucle infinito) |
+| `@section("name")` | `fn` | coloca el símbolo en una sección de enlazador con nombre |
 
-### PGO (optimización guiada por perfil) {#pgo-profile-guided-optimisation}
+### PGO (optimización guiada por perfil) y control de módulos {#pgo-profile-guided-optimisation-and-module-control}
 
 | Atributo | Objetivos | Semántica |
-|----------|-----------|-----------|
-| `@profile`                   | fn | marca para perfilado (la pasada de instrumentación recopila conteos) |
-| `@profile("name")`           | fn | perfila bajo un grupo con nombre (separa informes calientes / fríos) |
-| `@frequency(N)`              | fn | llamadas esperadas por segundo suministradas manualmente; el optimizador las trata como un oráculo cuando no hay datos de PGO |
-| `@branch_probability(P)`     | rama | probabilidad de toma de rama suministrada manualmente (`0.0`–`1.0`) |
-
-### Disposición de memoria {#memory-layout}
-
-| Atributo | Objetivos | Semántica |
-|----------|-----------|-----------|
-| `@align(N)`            | type, field | fuerza la alineación a `N` bytes |
-| `@bit_offset(N)` / `@bits(N)` | campo de bits | ubicación / ancho a nivel de bits |
-| `@endian(little \| big)` | type, field | orden de bytes para serialización |
-| `@section(idx)`        | static | coloca en un índice de sección del enlazador distinto del predeterminado |
-| `@register_block` / `@register_offset(N)` | type | disposición de E/S mapeada en memoria |
-| `@bitfield`            | type | declara un registro empaquetado de campos de bits |
+| -------- | --------- | --------- |
+| `@profile(application \| systems \| research)` | módulo | declara el perfil de lenguaje del módulo |
+| `@feature(enable: ["..."])` | módulo | habilita funcionalidades opcionales del lenguaje para el módulo |
+| `@no_implicit_prelude` | módulo | deshabilita las importaciones implícitas del preludio |
+| `@frequency(N)` | `fn` | llamadas esperadas por segundo especificadas manualmente cuando no hay datos PGO disponibles |
+| `@branch_probability(P)` | expresión, rama de `match` | probabilidad de salto tomado especificada manualmente (`0.0`–`1.0`) |
 
 ### Disciplina de niveles {#tier-discipline}
 
 | Atributo | Objetivos | Semántica |
-|----------|-----------|-----------|
-| `@vbc_direct_lowering` | fn (intrínseco) | La función intrínseca se reduce directamente a un código de operación VBC sin un marco de llamada normal. Se usa en primitivas de tiempo / CPU / espera en `core/intrinsics/runtime/`; los usuarios no deben aplicar manualmente este atributo. |
-| `@llvm_only`           | fn | la función no puede ejecutarse en el intérprete VBC (Nivel 0). El compilador rechaza ejecuciones `--tier=interpret` que alcancen esta función. |
-| `@requires_runtime`    | fn | declara una dependencia específica de característica del entorno de ejecución (p. ej., ejecución asíncrona, despacho de GPU); no proporcionarla produce un diagnóstico tipado en tiempo de enlazado. |
+| -------- | --------- | --------- |
+| `@llvm_only` / `@llvm_only(reason = "...")` | `fn` | la función no puede ejecutarse en el intérprete VBC de Nivel 0; `--tier=interpret` rechaza las llamadas que lleguen a ella |
+| `@vbc_direct_lowering` | `fn` (intrínseca) | marcador interno no registrado (no es un atributo orientado al usuario; emite `W0400` en el código fuente) |
+| `@requires_runtime` | `fn` | marcador planificado no registrado (emite `W0400` en el código fuente) |
 
 ## Pruebas {#testing}
 
 | Atributo | Objetivos | Semántica |
-|----------|-----------|-----------|
-| `@test` | fn (sin argumentos) | registra como prueba unitaria; pasa si y solo si retorna sin entrar en pánico |
-| `@property` | fn (parámetros tipados) | prueba basada en propiedades — el arnés alimenta N entradas aleatorias por invocación (100 por defecto) y realiza reducción integrada (*shrinking*) al fallar. Véase **[Herramientas → Pruebas basadas en propiedades](/es/docs/tooling/property-testing)**. |
-| `@property(runs = N)` | fn | anula el número de iteraciones por propiedad (entero positivo). |
-| `@property(seed = 0x…)` | fn | fija una única semilla determinista — útil para CI y para reproducir un fallo específico. |
-| `@test_case(args…)` | fn (parámetros posicionales) | parametriza una prueba. Repetir el atributo expande la función en `fn_name[0]`, `fn_name[1]`, … Cada caso se ejecuta como una entrada de prueba separada. Los argumentos aceptan literales `Int`, `Bool`, `Text`, `Float` (y formas negadas). |
-| `@ignore` / `@ignored` | fn | omite en ejecuciones normales. Aparece en `--format pretty` con `… ignored`. Vuelva a habilitar con `--include-ignored` (todas) o `--ignored` (solo ignoradas). |
-| `@bench` | fn | registra como *benchmark* — véase **[Herramientas → Benchmarking](/es/docs/tooling/testing#benchmarking)** para las opciones del arnés (`--warm-up-time`, `--measurement-time`, líneas base, etc.). |
-| `@bench(group)` | fn | asocia el *benchmark* a un grupo con nombre (se muestra en el informe y se preserva en la salida JSON/CSV). |
-| `@fuzz` | fn | registra como objetivo de *fuzzing* (infraestructura de fuzzing VCS — distinta de PBT). |
+| -------- | --------- | --------- |
+| `@test` | `fn` (sin argumentos) | registra como prueba unitaria; pasa si y solo si retorna sin entrar en pánico |
+| `@property` | `fn` (parámetros tipados) | prueba basada en propiedades — el arnés introduce entradas aleatorias (100 por defecto) y las reduce al fallar. Véase **[Herramientas → Pruebas de propiedades](/es/docs/tooling/property-testing)**. |
+| `@property(runs = N)` | `fn` | sobrescribe el recuento de iteraciones por propiedad (entero positivo). |
+| `@property(seed = 0x…)` | `fn` | fija una única semilla determinista para CI o reproducción. |
+| `@test_case(args…)` | `fn` (parámetros posicionales) | parametriza una prueba. Repetir el atributo se expande en casos de prueba separados que aceptan literales `Int`, `Bool`, `Text` y `Float`. |
+| `@ignore` / `@ignore("reason")` | `fn` | omite en ejecuciones normales; se reactiva con `--include-ignored` o `--ignored`. |
+| `@should_panic` / `@should_panic(expected = "...")` | `fn` | la prueba pasa solo si entra en pánico (opcionalmente coincidiendo con la subcadena del mensaje). |
+| `@bench` / `@bench(group)` | `fn` | registra como benchmark — véase **[Herramientas → Benchmarking](/es/docs/tooling/testing#benchmarking)**. |
+| `@fuzz` | `fn` | marcador de banco de pruebas fuzz de VCS (no registrado en el validador del analizador sintáctico; emite `W0400`). |
 
 ## Compilación condicional {#conditional-compilation}
 
 | Atributo | Objetivos | Semántica |
-|----------|-----------|-----------|
-| `@cfg(feature = "X")` | cualquiera | incluye si la característica X está habilitada |
-| `@cfg(target_os = "X")` | cualquiera | guarda de sistema operativo |
-| `@cfg(target_arch = "X")` | cualquiera | guarda de arquitectura |
-| `@cfg(debug_assertions)` | cualquiera | solo en modo de depuración |
-| `@cfg(not(X))`, `@cfg(any(...))`, `@cfg(all(...))` | cualquiera | composición |
+| -------- | --------- | --------- |
+| `@cfg(feature = "X")` | cualquiera | incluye si la característica `X` está habilitada |
+| `@cfg(target_os = "X")` | cualquiera | guarda de sistema operativo de destino (`"linux"`, `"macos"`, `"windows"`, …) |
+| `@cfg(target_arch = "X")` | cualquiera | guarda de arquitectura de destino (`"x86_64"`, `"aarch64"`, …) |
+| `@cfg(debug_assertions)` / `@cfg(debug)` / `@cfg(test)` | cualquiera | guarda de compilación de depuración o de pruebas |
+| `@cfg(not(X))`, `@cfg(any(...))`, `@cfg(all(...))` | cualquiera | combinadores booleanos de predicados |
 
-## Parámetros y campos {#parameters-fields}
-
-| Atributo | Objetivos | Semántica |
-|----------|-----------|-----------|
-| `@unused` | param | silencia las advertencias de parámetro no usado |
-| `@must_use` | fn, type, field | advierte si se descarta el resultado |
-| `@validate(min = X, max = Y)` | field | deriva un refinamiento |
-| `@validate(matches = rx#"...")` | field | validación por expresión regular |
-| `@serialize(rename = "...", skip, skip_if_null)` | field | control de serialización |
-| `@deserialize(default, alias = "...")` | field | control de deserialización |
-
-## Meta {#meta}
+## Parámetros, serialización y validación {#parameters-serialization-and-validation}
 
 | Atributo | Objetivos | Semántica |
-|----------|-----------|-----------|
-| `@const expr` | expr | fuerza la evaluación en tiempo de compilación |
-| `@meta_macro` | meta fn | expone como macro invocable `@name(...)` |
-| `@tactic` | meta fn | expone como táctica de prueba |
-| `@llvm_only` | fn | no puede ejecutarse en el intérprete VBC |
-| `@requires_runtime` | fn | necesita una característica específica del entorno de ejecución |
+| -------- | --------- | --------- |
+| `@unused` | parámetro, campo, elemento | silencia advertencias de elementos sin usar |
+| `@must_use` | `fn`, `type`, parámetro | advierte si se descarta el resultado |
+| `@validate(min_length = N, max_length = N, min = X, max = Y)` | `type`, campo | restricciones de validación |
+| `@range(min = X, max = Y)` | campo | restricción de rango numérico |
+| `@length(min = N, max = N, exact = N)` | campo | restricción de longitud de texto o colección |
+| `@pattern("regex")` | campo | restricción de expresión regular |
+| `@custom(validator_path)` | `type`, campo | función validadora personalizada |
+| `@serialize(rename = "...", as = ..., with = path)` | `type`, campo, variante | personaliza la serialización |
+| `@deserialize(rename = "...", default = ..., with = path)` | `type`, campo | personaliza la deserialización |
+| `@skip_serialize` | campo | excluye el campo de la serialización |
+| `@skip_deserialize` | campo | excluye el campo de la deserialización |
+| `@rename(name = "...")` | campo, variante | nombre serializado alternativo |
+| `@flatten` | campo | inserta en línea los campos anidados durante la serialización |
+| `@default` / `@default(expr)` | campo, variante | valor predeterminado cuando falta durante la deserialización |
+| `@flag("-x")` / `@positional` | campo | marcadores de argumentos de línea de comandos para `ShellRender` |
+
+## Registro del metasistema {#meta-system-registration}
+
+| Atributo | Objetivos | Semántica |
+| -------- | --------- | --------- |
+| `@derive_macro("Name")` | `meta fn` | registra un manejador de macro de derivación personalizado |
+| `@tagged_literal("tag")` | `meta fn` | registra un manejador de literal etiquetado en tiempo de compilación (`tag#"..."`) |
+| `@interpolation_handler("name")` | `meta fn` | registra un manejador seguro de interpolación de cadenas (`name"..."`) |
+| `@const_eval` | `fn` | fuerza la evaluación en tiempo de compilación |
+| `@llvm_only` | `fn` | no puede ejecutarse en el intérprete VBC |
 
 ## Documentación {#documentation}
 
 | Atributo | Objetivos | Semántica |
-|----------|-----------|-----------|
-| `@doc("...")` | cualquiera | comentario de documentación |
-| `@doc(hidden)` | cualquiera | excluye de la documentación generada |
-| `@deprecated(since = "...", note = "...")` | cualquiera | marca como obsoleto |
+| -------- | --------- | --------- |
+| `@doc("...")` | cualquiera (repetible) | comentario de documentación (`///` se desazucara a `@doc`) |
+| `@deprecated(since = "...", use = "...", reason = "...")` | cualquiera | marca el elemento como obsoleto |
+| `@experimental` | cualquiera | marca la API como experimental / inestable |
+| `@todo` / `@todo("...")` | cualquiera (repetible) | marca una implementación incompleta |
 
-## Miscelánea {#miscellaneous}
-
-| Atributo | Objetivos | Semántica |
-|----------|-----------|-----------|
-| `@std` | cualquiera | marcador de biblioteca estándar |
-| `@internal` | cualquiera | solo interno (ignorado por `verum doc`) |
-| `@specialize` | impl | instancia de especialización |
-| `@universe_poly` | fn, type | habilita el polimorfismo de universos |
-| `@cap(name = "X", domain = "Y")` | fn | No soportado como anotación de autorización integrada; véanse las [limitaciones de capacidades](/es/docs/stdlib/security/capabilities). |
-
-## Supresión y promoción de lints {#lint-suppression-promotion}
-
-Anulaciones de severidad en el código fuente para `verum lint`. El primer
-argumento es el nombre de la regla como **literal de cadena** (en *kebab-case*,
-coincide exactamente con las claves de `[lint.severity]`); `reason = "..."` es
-opcional hoy, pero recomendable.
+## Protocolos y varios {#protocols-and-miscellaneous}
 
 | Atributo | Objetivos | Semántica |
-|----------|-----------|-----------|
-| `@allow("rule", reason = "...")` | fn, type, theorem/lemma/corollary, axiom, nivel de módulo | suprime diagnósticos de la regla nombrada para todo lo que esté dentro del rango fuente del elemento |
-| `@deny("rule")` | igual | fuerza la regla a **error** para todo dentro del rango del elemento |
-| `@warn("rule")` | igual | fuerza la regla a **advertencia** |
+| -------- | --------- | --------- |
+| `@std` / `@std(Group)` | `fn`, `type` | provisión automática de contextos estándar |
+| `@specialize` / `@specialize(negative = ..., rank = N)` | `impl` | especialización de implementación de protocolo |
+| `@marker` | `protocol` | marca el protocolo como protocolo marcador (sin métodos) |
+| `@auto` | `protocol` | implementa automáticamente el protocolo para tipos que cumplan los requisitos |
+| `@sealed` | `protocol`, `type` | impide implementaciones o extensiones externas |
+| `@prototype` | `fn`, módulo | habilita inferencia de tipos relajada para prototipado rápido |
+| `@internal` | cualquiera | solo interno (excluido de la documentación generada) |
+| `@universe_poly` | `fn`, `type` | marca la declaración como polimórfica en universos |
+| `@sync_cleanup` | `type` | semántica de limpieza síncrona |
+| `@cap(name = "X", domain = "Y")` | `fn` | no registrado / no compatible como anotación de autorización integrada; véase [limitaciones de capacidades](/es/docs/stdlib/security/capabilities). |
+
+## Supresión y promoción de lint {#lint-suppression-promotion}
+
+Anulaciones de severidad en el código fuente para `verum lint`. El primer argumento es el
+nombre de la regla (coincidente con las claves de `[lint.severity]`); `reason = "..."` es opcional
+y recomendable.
+
+| Atributo | Objetivos | Semántica |
+| -------- | --------- | --------- |
+| `@allow("rule", reason = "...")` | cualquiera (repetible) | suprime diagnósticos de la regla nombrada dentro del ámbito del elemento |
+| `@deny("rule")` | cualquiera (repetible) | fuerza la regla nombrada a **error** dentro del ámbito del elemento |
+| `@warn("rule")` | cualquiera (repetible) | fuerza la regla nombrada a **advertencia** |
 
 Ejemplos:
 
 ```verum
 @allow("redundant-refinement", reason = "kept for documentation")
-type Always is Int{ true };
+type Always is Int{ self >= 0 || self < 0 };
 
 @deny("todo-in-code")
-public fn release_critical() { … }
+public fn release_critical() { ... }
 
 @warn("deprecated-syntax")
-fn experimental() { … }
+fn experimental() { ... }
 ```
 
-En caso de solapamiento gana la supresión más específica (rango fuente más
-pequeño); los atributos en el código fuente siempre prevalecen sobre
-`[lint.severity]` y las opciones de CLI.
-Véase **[Referencia → Configuración de lints → pila de precedencia](/es/docs/reference/lint-configuration#precedence-stack)**.
+La supresión más específica (menor rango en el código fuente) prevalece en caso de solapamiento;
+los atributos en el código fuente siempre prevalecen sobre `[lint.severity]` y las opciones de CLI.
+Véase **[Referencia → Configuración de lint → pila de precedencia](/es/docs/reference/lint-configuration#precedence-stack)**.
 
-## Atributos de asesoramiento Diakrisis Parte B {#diakrisis-part-b-advisory-attributes}
+## Atributos consultivos de Diakrisis {#diakrisis-advisory-attributes}
 
-Estos atributos anotan funciones, teoremas y tipos según los ejes fundacionales
-de Diakrisis. Son *informativos*: el compilador no despacha sobre ellos; se
-validan mediante metafunciones en `core/meta/diakrisis_attrs.vr` y se exponen
-a herramientas posteriores (auditoría, IDE, futuras escaleras de verificación)
-sin inflar la gramática.
+Estos atributos anotan funciones, teoremas y tipos a lo largo de los ejes fundacionales
+de Diakrisis. Son *consultivos* — el compilador los acepta sin
+despacho codificado de forma fija, y el análisis semántico reside en `core/meta/diakrisis_attrs.vr`
+para que las herramientas posteriores (auditoría, IDE, escaleras de verificación) puedan inspeccionarlos.
+
+Tenga en cuenta que `@effect(<kind>)` aquí es un clasificador consultivo de Diakrisis — es
+independiente de las **propiedades computacionales** inferidas de Verum (`Pure`, `IO`,
+`Async`, `Fallible`, `Mutates`) y de los **contextos** en tiempo de ejecución (`using [...]`).
 
 | Atributo | Objetivos | Semántica |
-|----------|-----------|-----------|
-| `@effect(<kind>)` | fn, theorem | clasificador de efecto computacional. Clases: `pure` \| `io` \| `state` \| `async` \| `exception` (alias `exn`) \| `nondet` (alias `non_det`) \| `quantum`. |
-| `@infinity_category(<level>)` | type | nivel (∞,∞)-categórico. Nivel: entero \| `omega` \| `omega_omega`. |
-| `@autopoietic(epsilon = <str>, depth = <int>)` | fn | coordenada de punto fijo ε + presupuesto de aproximación de profundidad finita (Teorema 141.T). |
-| `@ludic_design` | type, value | marca un valor como diseño de lúdica (árbol de prueba evaluado perezosamente). |
-| `@cut_elimination[(bound = <int>)]` | fn, theorem | cota de pasos de eliminación de cortes. Predeterminado 1000. |
+| -------- | --------- | --------- |
+| `@effect(<kind>)` | `fn`, `theorem` | Clasificador consultivo de Diakrisis. Clases: `pure` \| `io` \| `state` \| `async` \| `exception` (alias `exn`) \| `nondet` (alias `non_det`) \| `quantum`. |
+| `@infinity_category(<level>)` | `type` | Nivel (∞,∞)-categórico: entero \| `omega` \| `omega_omega`. |
+| `@autopoietic(epsilon = <str>, depth = <int>)` | `fn` | Coordenada de punto fijo ε + presupuesto de aproximación de profundidad finita. |
+| `@ludic_design` | `type`, valor | marca un valor como un diseño de lúdica (árbol de prueba de evaluación perezosa). |
+| `@cut_elimination` / `@cut_elimination(bound = <int>)` | `fn`, `theorem` | límite de pasos de eliminación de cortes (predeterminado 1000). |
 
 Ejemplos:
 
 ```verum
-// Función clasificada como que realiza E/S.
 @effect(io)
 public fn read_config() -> Result<Config, Error> { ... }
 
-// Marcador de tipo de (∞, 1)-categoría (nivel Lurie HTT).
 @infinity_category(omega)
 public type Topos is { ... };
 
-// Cómputo recursivo autopoiético con corte de profundidad 32.
 @autopoietic(epsilon = "ε_construct", depth = 32)
 public fn fold_autonomy(seed: Genome) -> Organism { ... }
 
-// Diseño de prueba de lúdica con cota predeterminada de eliminación de cortes (1000).
 @ludic_design
 @cut_elimination
 public theorem cut_admissible() -> Bool { ... }
 
-// Cota inferior explícita para CI con presupuesto ajustado.
 @cut_elimination(bound = 100)
 public theorem fast_cut() -> Bool { ... }
 ```
 
-**Nota de arquitectura**: estos atributos son marcadores informativos, no
-primitivas de despacho del compilador. Viven en el metasistema según el
-principio *los atributos tipados están reservados para el despacho interno del compilador*.
-La validación reside en las metafunciones `parse_effect_attr`,
-`parse_infinity_category`, `parse_autopoietic`, `parse_ludic_design` y
-`parse_cut_elimination` (todas en `core/meta/diakrisis_attrs.vr`).
+### Lectura de atributos consultivos {#reading-advisory-attributes}
 
-### Lectura de atributos de asesoramiento {#reading-advisory-attributes}
+Lea el nombre y el rango en el código fuente mediante `Attribute.name()` y `Attribute.span()`.
+`first_arg()` y `get_arg(index)` toman prestados argumentos en el orden del código fuente. Un
+argumento ausente, un índice negativo o un índice pasado el final devuelve `Maybe.None`.
+`AttributeArg.is_named()` distingue los argumentos con nombre de los posicionales.
+`has_name(name)`, `as_ident()`, `as_string()` y `as_int()` comprueban el
+nombre y el tipo de valor del argumento.
 
-Lea el nombre y el rango fuente mediante `Attribute.name()` y `Attribute.span()`.
-`first_arg()` y `get_arg(index)` toman prestados los argumentos en el orden
-del código fuente. Un argumento faltante, un índice negativo o un índice fuera
-de rango devuelve `Maybe.None`. `AttributeArg.is_named()` distingue los
-argumentos nominales de los posicionales. `has_name(name)`, `as_ident()`,
-`as_string()` y `as_int()` comprueban el nombre real del argumento y la clase
-de su valor.
+`get_named_arg(name)` toma prestado el primer argumento coincidente. `named_args()` y
+`positional_args()` conservan el orden del código fuente, incluidos los duplicados. `as_key_values()`
+devuelve nombres en propiedad y valores prestados; `into_key_values()` consume el
+atributo para producir pares clave-valor en propiedad. Ambos preservan los nombres duplicados y omiten
+las entradas posicionales.
 
-`get_named_arg(name)` toma prestado el primer argumento coincidente.
-`named_args()` y `positional_args()` conservan cada uno el orden de las
-entradas coincidentes, incluidos los duplicados. `as_key_values()` devuelve
-nombres en propiedad y valores prestados. Para conservar pares clave-valor
-completos después de que el atributo salga de ámbito, consúmalo con
-`into_key_values()`. Ambas operaciones preservan los nombres duplicados y
-omiten las entradas posicionales.
+`as_ident_list()` copia valores de identificador de argumentos posicionales y con nombre
+en el orden del código fuente, omitiendo literales de cadena y números.
 
-`as_ident_list()` copia los valores identificadores de los argumentos
-posicionales y nominales, en orden del código fuente. Los identificadores
-repetidos conservan sus posiciones. Los literales de cadena y los números se
-omiten. Los nombres devueltos siguen disponibles después de que el atributo
-salga de ámbito.
-
-Los analizadores informativos conservan el rango fuente suministrado. Por
-ejemplo, un identificador `ExN` pasado a `parse_effect_attr` produce la clase
-canónica `DiakrisisEffectKind.Exception`. Un literal de cadena con la misma
-ortografía produce `Maybe.None`. Lea el valor validado con `kind()`, `level()`,
-`epsilon()` y `depth()`, o `bound()`, según el atributo.
+Los analizadores consultivos en `core.meta.diakrisis_attrs` (`parse_effect_attr`,
+`parse_infinity_category`, `parse_autopoietic`, `parse_ludic_design`,
+`parse_cut_elimination`) conservan el rango en el código fuente proporcionado. Por ejemplo, un
+identificador `ExN` pasado a `parse_effect_attr` produce
+`DiakrisisEffectKind.Exception`, mientras que un literal de cadena con la misma grafía
+produce `Maybe.None`. Lea los valores validados con `kind()`, `level()`,
+`epsilon()` y `depth()`, o `bound()`.
 
 ## Atributos personalizados {#custom-attributes}
 
-Definidos por el usuario mediante `@meta_macro` (véase
-**[Lenguaje → metaprogramación](/es/docs/language/meta/overview)**).
-
-Los atributos informativos Diakrisis Parte B anteriores se implementan ellos
-mismos mediante esta misma infraestructura de metamacros: los usuarios pueden
-añadir sus propios clasificadores en metamódulos hermanos sin modificar el
-compilador.
+Los manejadores definidos por el usuario en tiempo de compilación se escriben con `meta fn` y se registran
+con `@derive_macro("Name")`, `@tagged_literal("tag")` o
+`@interpolation_handler("name")` (véase
+**[Lenguaje → metaprogramación](/es/docs/language/meta/overview)**). Los clasificadores
+consultivos también pueden analizarse directamente a partir de valores `Attribute` usando
+`core.meta.attribute`, tal como lo hace `core.meta.diakrisis_attrs`.
 
 ## Véase también {#see-also}
 
-- **[Lenguaje → atributos](/es/docs/language/attributes)** — guía a nivel de
-  uso.
-- **[Lenguaje → metaprogramación](/es/docs/language/meta/overview)** — cómo
-  escribir los suyos propios.
+- **[Lenguaje → atributos](/es/docs/language/attributes)** — guía de nivel
+  de uso.
+- **[Lenguaje → metaprogramación](/es/docs/language/meta/overview)** —
+  escritura de metafunciones y manejadores.
+- **[Referencia → metafunciones](/es/docs/reference/meta-functions)** —
+  funciones `@name(...)` en posición de expresión.
 - **[Referencia → gramática](/es/docs/reference/grammar-ebnf#2-2-visibility-and-attributes)** —
-  clasificación completa de atributos (internos del compilador frente al
-  metasistema).
+  producciones gramaticales de atributos.

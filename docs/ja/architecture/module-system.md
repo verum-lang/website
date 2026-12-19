@@ -1,98 +1,88 @@
 ---
-title: "モジュールシステム"
-description: "ローダ、レジストリ、および ID アロケータがどのように協調動作するか"
+sidebar_position: 17
+title: モジュールシステム
+description: Verum のコンパイル全体でローダー、レジストリ、ID アロケータ、キーワード規則、およびメソッド解決がどのように連携するか。
 locale: "ja"
 canonicalId: "architecture/module-system"
-canonicalSha256: "882a7b2788debb5b"
+canonicalSha256: "898638192468772b"
 slug: "/ja/docs/architecture/module-system"
 ---
 
 # モジュールシステム {#module-system}
 
-モジュールサブシステムは、`core.mesh.xds.resources` のようなドット区切りパスを (a) ディスク上の具体的なファイル、および (b) インポート側から可視なエクスポート項目の安定した集合へと解決するための唯一の信頼できる情報源（Single Source of Truth）です。これが正しく機能するためには、互いに噛み合う 3つの不変条件が成り立つ必要があります。
+モジュールサブシステムは、`core.mesh.xds.resources` のようなドット区切りパスを (a) ディスク上の具体的なファイル、および (b) インポート側から可視なエクスポート項目の安定した集合へと解決するための唯一の信頼できる情報源（Single Source of Truth）です。これが正しく機能するためには、相互に関連する 3 つの不変条件が成り立つ必要があります。
 
-1. **モジュールごとに 1つの正規キー。** どのインポート形式で到達したかにかかわらず、特定のソースファイルは正規化後、ただ 1つのドット区切りパスでアドレス指定できなければなりません。
-2. **モジュールごとに 1つの `ModuleId`。** 複数のサブシステムが独立して同じモジュールの解決を要求した場合でも、すべて同じ数値の `ModuleId` に一致しなければなりません。
-3. **コンパイルごとに 1つの `ModuleRegistry`。** （`Shared<RwLock<…>>` ハンドルを通じて）レジストリへの複数の*ビュー*が存在することはあっても、その背後にある状態は単一の権威あるレコードでなければなりません。
+1. **モジュールごとに 1 つの正規キー。** あるソースファイルは、どのインポート形式から到達したかにかかわらず、正規化後は必ず 1 つのドット区切りパスによってのみアドレス指定できなければなりません。
+2. **モジュールごとに 1 つの `ModuleId`。** 複数のサブシステムが独立して同じモジュールの解決を要求した場合でも、すべてが同じ数値の `ModuleId` に合意しなければなりません。
+3. **コンパイルごとに 1 つの `ModuleRegistry`。** レジストリに対する複数の*ビュー*（`Shared<RwLock<…>>` ハンドル経由）が存在することはありますが、その背後にある状態は単一の信頼できるレコードでなければなりません。
 
-これら 3つのいずれかに違反すると、同じ種類の症状が発生します。すなわち、同じ名前と同じソースファイルが別々の ID の下で 2回出現し、`Conflicting export: 'X' already exported from ModuleId(Y)` という警告が出ます。
+これら 3 つのいずれかに違反すると、同じ名前と同じソースファイルが別々の ID で二重に出現し、`Conflicting export: 'X' already exported from ModuleId(Y)` 警告という同種の症状が発生します。
 
-## 3つのサブシステム {#the-three-subsystems}
+## 3 つのサブシステム {#the-three-subsystems}
 
 | サブシステム | クレート | 役割 |
-|--------------|----------|------|
-| `ModuleLoader` | `verum_modules` | ディスク上の `.vr` ファイルを探索し、パースし、AST をキャッシュする |
+|-----------|-------|------|
+| `ModuleLoader` | `verum_modules` | ディスク上の `.vr` ファイルを探索し、パースして AST をキャッシュする |
 | `ModuleRegistry` | `verum_modules` | ロード済みの `ModuleInfo` と ID 割り当てを所有する |
-| `Session` | `verum_compiler` | 権威あるレジストリと ID アロケータを所有する |
+| `Session` | `verum_compiler` | 信頼できるレジストリと ID アロケータを所有する |
 
-各コンパイルは単一の `Session` にアンカーされます。すべてのローダおよび下流のすべてのコンシューマ（型推論、VBC（Verum バイトコード）コード生成、検証）は、セッションのハンドル経由で読み取ります。
+各コンパイルは単一の `Session` を基点とします。すべてのローダーおよび下流のすべてのコンシューマ（型推論、VBC（Verum バイトコード）コード生成、検証）は、セッションのハンドルを通じて読み取ります。
 
 ## 正規化 — 不変条件 #1 の保証 {#canonicalisation-ensuring-invariant-1}
 
-同じファイルが 2つのドット区切りパスの下で現れることがあります。
+同じファイルが 2 つのドット区切りパスで現れることがあります。
 
 - ソース内で宣言された*絶対*形式:
   `module core.mesh.xds.resources;`
-- ファイルシステムから導出された*相対*形式（ローダのルートが `core/` であるため、ファイルシステム由来のキーは `mesh.xds.resources` になります）。
+- ファイルシステムから導出された*相対*形式（ローダーのルートが `core/` の場合、ファイルシステム由来のキーは `mesh.xds.resources` になります）。
 
-どちらも同じキーに解決されなければなりません。これを担うのが `ModuleLoader` と `ModuleRegistry` 上の `cog_name` です。これが設定されていると、最初のセグメントが cog 名に一致するパスは、そのセグメントを剥がすことで正規化されます。`Pipeline::new_core` と `Pipeline::new` はどちらもセッション全体のレジストリとセッションから派生したすべてのローダに `cog_name = "core"` を固定します。
+どちらも同じキーに解決されなければなりません。`ModuleLoader` と `ModuleRegistry` に `cog_name` を設定することでこれが強制されます。最初のセグメントが cog 名に一致するパスはすべて、そのセグメントを取り除くことで正規化されます。`Pipeline::new_core` と `Pipeline::new` はどちらもセッション全体のレジストリおよびセッションから派生したすべてのローダーに対して `cog_name = "core"` を固定するため、すべてのローダーが同じ正規化規則に従います。
 
-設定されている場合、ローダとセッション全体のレジストリの両方が、最初のセグメントが cog 名に一致するパスからそのセグメントを剥がして正規化します。`Pipeline::new_core` と `Pipeline::new` はそれぞれセッションの cog 名として `core` を固定するため、セッションから派生したすべてのローダが同じ正規化規則を参照します。
+## 統一 ID 割り当て — 不変条件 #2 と #3 の保証 {#unified-id-allocation-ensuring-invariants-2-and-3}
 
-## 統合 ID 割り当て — 不変条件 #2 と #3 の保証 {#unified-id-allocation-ensuring-invariants-2-and-3}
+独立したローダーが衝突する ID を発行しないよう、`FileId` と `ModuleId` の割り当ては `Session` が一元的に所有します。
 
-統合以前は、3つの単調増加カウンタが独立して `ModuleId` 値を払い出していました。
+- `Session` が所有するもの:
+  - `next_file_id: Shared<AtomicU32>` — 信頼できる `FileId` アロケータ。
+  - 信頼できる `ModuleRegistry` ハンドル（`ModuleId` 割り当て用の `ModuleRegistry::next_id: Shared<AtomicU32>` を所有）。
+- `ModuleLoader` は別個の `next_file_id` および `next_module_id` カウンタを保持し、`set_file_id_allocator` と `set_module_id_allocator` を通じて共有アロケータを受け取ります。
+- `Session::create_module_loader` は、自身が生成するすべてのローダーに両方の共有アロケータを接続します。
+- `Session::module_id_allocator()` と `Session::file_id_allocator()` は、別の場所で生成された補助ローダー（`Pipeline::new` の `lazy_resolver` など）に `Shared<AtomicU32>` ハンドルを配布します。
 
-- `Session::next_file_id`（一部の経路では `ModuleId` 用にも使われていた `FileId` カウンタ）
-- `ModuleRegistry::next_id`
-- `ModuleLoader::next_file_id`（`FileId` *と* `ModuleId` の両方のアロケータとして使われていた同一フィールド — これ自体が別のバグでした）
+実践上のルールは次のとおりです。**コンパイル中に生成されるすべての `ModuleLoader` は、`session.create_module_loader()` 経由で構築するか、セッターを通じて両方のアロケータを明示的にアタッチしなければなりません。** `ModuleLoader::new(path)` を単独で呼び出すとプライベートカウンタが作成され、不変条件 #2 に違反します。
 
-3つのカウンタが独立して動作していたため、一方で割り当てられた `ModuleId` が、すでに他方で使用中の `ModuleId` と容易に衝突していました。修正内容は次のとおりです。
+## クローンではなく単一のレジストリ — 不変条件 #3 {#one-registry-not-a-clone-invariant-3}
 
-- `Session` は以下を所有します:
-  - `next_file_id: Shared<AtomicU32>` — 権威ある `FileId` アロケータ。
-  - 間接的に `ModuleRegistry::next_id: Shared<AtomicU32>` アロケータ（`Session` がレジストリハンドルを所有しているため）。
-- `ModuleLoader` には `set_file_id_allocator` と `set_module_id_allocator` があります。どちらもオプショナルで、接続されるとローダはローカルカウンタの代わりに共有カウンタを使用します。
-- `Session::create_module_loader` は、作成するすべてのローダに両方のアロケータを配線します。
-- `Session::module_id_allocator()` と `Session::file_id_allocator()` は、別の場所で作成された二次ローダ（例: `Pipeline::new` の `lazy_resolver`）に `Shared<AtomicU32>` ハンドルを渡します。
-- `ModuleLoader::next_file_id` は `next_file_id`（`FileId`）と `next_module_id`（`ModuleId`）の 2つのフィールドに分割されました。両者の混同はバグでした。
+`TypeChecker::module_registry` は `Shared<parking_lot::RwLock<ModuleRegistry>>` 型を持っており、これは `Session` が所有するものと同じハンドル型です。`TypeChecker::set_module_registry` はレジストリの内容をクローンするのではなく共有ハンドルをクローン（参照カウントの増加）するため、セッションを通じて遅延ロードされ登録されたモジュールは、スナップショットのずれなく型検査から即座に可視になります。
 
-実務上のルール: **コンパイル中に作成されるすべての `ModuleLoader` は、`session.create_module_loader()` を通じて構築するか、セッタ経由で両方のアロケータを手動で接続しなければなりません**。`ModuleLoader::new(path)` だけで近道をするローダは独自のプライベートカウンタを持ち、不変条件 #2 を破ります。
+## エクスポート重複排除 — もう一方の側面 {#export-deduplication-the-other-half}
 
-## クローンではなく単一レジストリ — 不変条件 #3 {#one-registry-not-a-clone-invariant-3}
-
-以前は `TypeChecker::set_module_registry` がセッションレジストリの内容を `.read().clone()` して 2つ目の `Shared<ModuleRegistry>` を作っていました。2つのコピーは乖離しました。遅延ロードされたモジュールはセッション側のレジストリに入りますが、型チェッカ側のローカルスナップショットは古い状態を保持したままでした。
-
-現在、`TypeChecker::module_registry` フィールドは `Shared<parking_lot::RwLock<ModuleRegistry>>` であり、`Session` が所有するものと**同じ**型かつ**同じ**ハンドルです。`set_module_registry` は内容ではなくハンドルを複製する（参照カウントを増やす）だけです。`self.module_registry` と `self.session_registry` の両方が、今や単一の権威あるレジストリを指しています。
-
-## エクスポート重複排除 — もう半分の仕組み {#export-deduplication-the-other-half}
-
-不変条件 #1〜#3 が成り立っている状態で、`ExportTable::add_export` は正しく重複排除を行えます。その規則は次のとおりです。
+不変条件 #1〜#3 が成り立っていることで、`ExportTable::add_export` は重複排除を正しく実行できます。その規則は次のとおりです。
 
 - 同じ名前 + 同じ種類 + 同じ `source_module` → 何もしない（再エクスポートの重複排除）。
-- 同じ名前 + 一方が `Module`、他方が非 `Module` → 非モジュールが優先（例: `public module panic;` + `public mount .panic.panic;`）。
-- 同じ名前 + `Type` 対 `Function` + **同じ** `source_module` → 1つのモジュール内における*バリアント対型の名前空間衝突*。ターゲットを絞った診断を発行します:
+- 同じ名前 + 一方が `Module`、他方が非 `Module` → 非モジュール側が優先される（例: `public module panic;` + `public mount .panic.panic;`）。
+- 同じ名前 + `Type` 対 `Function` + **同じ** `source_module` → 同一モジュール内での*バリアント対型の名前空間衝突*。専用の診断を出力します。
 
   > variant constructor `Cluster` clashes with the `type Cluster`
   > declared in the same module — variants flatten into the
   > parent module's namespace; rename the variant or the type
 
-- それ以外 → **真の**競合。同じ名前と種類で異なる `source_module` であることは、真に異なる 2つのモジュールが同じ名前をエクスポートしていることを意味し、インポート側のスコープでは曖昧性を解消できません。次を発行します:
+- それ以外 → **真の**競合。異なる `source_module` で同じ名前と種類を持つということは、真に異なる 2 つのモジュールが両方とも同じ名前をエクスポートしていることを意味し、インポート側のスコープでは曖昧性を解消できません。次を出力します。
 
   > conflicting export: `Cluster` already exported as type from
   > `ModuleId(N)`; both sides resolve to the same name in the
   > importing scope — rename one or scope one behind a non-public
   > re-export
 
-:::caution{title="この規則がカバーしない範囲"}
+:::caution{title="この規則でカバーされないケース"}
 
-最後の節を文字どおりに読んでください: ***インポート側のスコープ**で両者が同じ名前に解決される*。競合が発生するのはインポート側が曖昧になる場合であり、2つのモジュールが単に同じ名前を宣言したときではありません。
+最後の節を文字どおりに読んでください。***インポート側のスコープ**で両側が同じ名前に解決される*、という点です。競合が発生するのはインポート側で曖昧になる場合であり、2 つのモジュールが単に同じ名前を宣言しただけでは発生しません。
 
-3モジュールの標準ライブラリで、2つのモジュールがそれぞれ `public type S` を宣言し、3つ目のモジュールがどちらもマウントせずにその裸の名前を使う場合を検証したところ、ベイク処理は競合エクスポート診断を **ゼロ件** 出力して完了します。宣言レイヤでは何も異議を唱えません。
+3 つのモジュールからなる標準ライブラリで、2 つのモジュールがそれぞれ `public type S` を宣言し、3 つ目のモジュールがどちらをマウントすることもなく単純名を使用する場合を確認すると、ベイクは競合エクスポート診断を一切出力せず（**ゼロ**件で）完了します。宣言レイヤーでは何も異議を唱えません。
 
-代わりに起きるのは 1層下の型テーブル内であり、しかも無音で発生します。そのテーブルは同一性を *(単純名, 種類)* の組でキー付けしており、自身の整合性検査では同じ名前と種類を持つ 2つのエントリが 1つの ID を共有しなければならないと定めているため、同名の 2つのレコード型はそこでは競合ではなく「1つの型が 2回登録されたもの」になります。どちらの宣言が生き残るかは、型の半分ごとに異なる規則で決まっていました。ID は後の主張が勝ち、フィールドレイアウトは最初の登録が勝っていました。その結果、あるモジュールが自身のコンストラクタを受け取りつつ、別のモジュールのフィールド数を出力する事態が起こり得ました。
+その代わりに起きていることは 1 つ下のレイヤーである型テーブルにあり、しかもそれはサイレントです。そのテーブルは *(単純名, 種類)* のペアをキーとして同一性を管理しており、独自の一貫性チェックでは同じ名前と種類を持つ 2 つのエントリは 1 つの ID を共有しなければならないと定めているため、同じ名前の 2 つのレコードはそこでは競合ではなく、1 つの型が 2 回登録されたものとして扱われます。どちらの宣言が生き残るかは、型の半分ごとに異なる規則で決められてきました。ID は最後の登録によって、フィールドレイアウトは最初の登録によって決まります。その結果、あるモジュールが自身のコンストラクタを受け取りながら、別のモジュールのフィールド数を出力する事態が起こり得ます。
 
-標準ライブラリモジュール間で重複する型名を調査するには、次を実行します:
+標準ライブラリモジュール間で重複している型名を検査するには、次を実行します。
 
 ```
 python3 -c "
@@ -104,131 +94,134 @@ print(len(d),'names,',sum(d.values()),'definitions')
 "
 ```
 
-このパターンの 3つの要素は不可欠であり、導入前はいずれも誤った数値を返していました。`type affine SqliteTxScope` はキーワードと名前の間に修飾子（MODIFIER）を置くため、次の単語をそのまま拾うパターンでは `affine` を 41回カウントしてしまいます。`is` を必須にすることで `type Item;`——定義ではなくプロトコル内の関連型——を除外でき、そうしないとこれが 326件で最上位になります。また先頭を大文字に限定することで、小文字の修飾子を完全に排除します。
+このパターンは、型名の前にある省略可能な型修飾子（`affine`、`linear`、`unique`、`shared`）をスキップし、プロトコルの関連型宣言（`type Item;`）を除外するために `is` を必須とし、大文字始まりの型識別子にマッチします。
 
-したがってこれはコーナーケースではなく一般的なケースです。2つの宣言がフィールド名を共有しない衝突は、出力箇所で大声で失敗します——`FIELD-GUESS-HARD-1` がオフセットの推測を拒否します。フィールド名を共有する衝突は、生き残ったレイアウト内にその名前が（誤ったインデックスで）存在してしまうため、無音のサブセットとなります。
+2 つの宣言間でフィールド名をまったく共有しない衝突は、コンパイラが未知のフィールドオフセットの推測を拒否するため、コード生成箇所で明確に失敗します。フィールド名を共有する衝突がサイレントなサブセットであり、生き残ったレイアウト内にその名前が誤ったインデックスで*存在してしまっている*ために見逃されます。
 
 :::
 
-## AST ウォークフォールバック時の可視性検査 {#privacy-at-ast-walk-fallback}
+## AST ウォークフォールバック時の可視性制御 {#privacy-at-ast-walk-fallback}
 
-以前は `find_type_declaration_in_module` が可視性を無視して名前一致のみでモジュール AST を走査していました。そのため、エクスポートテーブルに項目がないインポート側へと非公開型が漏れ出し、インポート側は（誤った）自身のスコープに対してその非公開型の推移的な型依存関係を解決しようとして、誤解を招く「type not found: X」エラーを生成していました。
+`find_type_declaration_in_module` は、エクスポートテーブルのフォールバックとしてモジュールの AST を走査する際、`Visibility::Public` を強制します。非公開の宣言はインポート側から不可視のままとなり、明示的なエクスポートテーブルと一致し、非公開型への推移的な参照がインポート側のスコープに漏れるのを防ぎます。
 
-この検査は現在 `Visibility::Public` を尊重するようになっており、明示的なエクスポートテーブルと一致して、非公開宣言はインポート側から不可視になっています。
+## 不変条件のまとめ {#invariant-summary}
 
-## 発生しなくなった障害モード {#failure-modes-we-no-longer-see}
-
-| 観測された症状 | 根本原因 | 修正方法 |
-|----------------|----------|----------|
-| `Conflicting export: 'X' from ModuleId(N)`（複数の異なる N） | 並列 ID アロケータ | 統合カウンタ |
-| 同一ファイルの二重登録 | パス正規化漏れ | `cog_name` の剥離 |
-| インポートされた `type X { Y }` の解決時に `type not found: Y` | 非公開型の漏洩 | 公開項目のみの AST ウォーク |
-| 遅延ロード後に型チェッカが古いモジュール集合を参照する | レジストリクローンの乖離 | 共有ハンドルでの重複排除 |
+| 防止される障害モード | 根本原因 | 強制メカニズム |
+|---|---|---|
+| 異なる ID 間にまたがる `Conflicting export: 'X' from ModuleId(N)` | 並列な ID アロケータ | 統一された `Session` カウンタ |
+| 同じファイルが二重に登録される | 正規化されていない cog プレフィックス | `cog_name` の除去 |
+| インポートされた `type X { Y }` の解決時の `type not found: Y` | 非公開型の可視性リーク | 公開項目のみの AST ウォーク |
+| 遅延ロード後の型チェッカーにおける古いモジュール集合 | クローンされたレジストリスナップショット | 共有 `RwLock<ModuleRegistry>` ハンドル |
 
 ## 公開型名の一意性 — バリアントテーブル契約 {#public-type-name-uniqueness-variant-table-contract}
 
-すべての直和型パターンマッチを支えるバリアントコンストラクタテーブルは、修飾パスではなく**単純名**でキー付けされています。同じビルド構成で同時に有効な 2つの `public type Foo is …` 宣言があると、両方のバリアントが同じ `Foo` キーの下に登録されます。2番目の登録が最初のバリアントを無音でシャドウイングし、後から再宣言箇所から遠く離れた場所で実行時パニック *「method `Foo.X` not found」* として表面化します。
+すべての直和型パターンマッチを支えるバリアントコンストラクタテーブルは、修飾パスではなく**単純名**をキーとしています。同じビルド構成で同時に有効な 2 つの `public type Foo is …` 宣言があると、両方のバリアントが同じ `Foo` キーの下に登録されます。2 つ目の登録は 1 つ目のバリアントをサイレントにシャドーイングし、後になって再宣言箇所から遠く離れた場所で実行時の *"method `Foo.X` not found"* パニックとして表面化します。
 
-標準ライブラリ全体のラチェット機構により、`core/` 全体にわたって一意性が強制されます。この検査は `@cfg` を認識しており、排他的な `@cfg(...)` 属性（`target_os`、`target_arch`、`runtime`）の背後にある型は衝突**せず**、同じ単純名を共有できます。cfg バリアント間で並列な実装が真に必要な場合は、それぞれを独自の `@cfg(...)` の背後に配置して同じ単純名を再利用してください。
+標準ライブラリ全体のラチェット機構が、`core/` 全体にわたって一意性を強制しています。このチェックは `@cfg` を認識するため、互いに排他的な `@cfg(...)` 属性（`target_os`、`target_arch`、`runtime`）の背後にある型同士は衝突**せず**、同じ単純名を共有できます。cfg バリアント間で並列な実装が真に必要な場合は、それぞれを独自の `@cfg(...)` の背後に配置し、同じ単純名を再利用してください。
 
-同じ概念名の下で異なる型が必要になった場合に `core/` で用いられる命名規律は次のとおりです。
+2 つの実装で同じ概念名の下に別個の型が必要な場合に `core/` で用いられる命名規律は次のとおりです。
 
-  * よりローカル／非正規な実装に**ドメイン接頭辞**を付け、より広い適用範囲を持つ実装が裸の名前を保持します。例: ベンダー横断の `core.database.common.error.DbError` は `DbError` を保持し、`core.database.sqlite.native.l7_api.database` にある SQLite ネイティブ版は `SqliteApiDbError` になります。
+  * **ドメインプレフィックス**: より局所的／標準的でない側の実装にドメインプレフィックスを付け、より広い範囲で使われる実装がベア名を保持します。例: クロスベンダーの `core.database.common.error.DbError` は `DbError` のままにし、`core.database.sqlite.native.l7_api.database` の SQLite ネイティブ版は `SqliteApiDbError` とします。
 
-  * ワイヤプロトコル用の**ベンダー接頭辞**: `Pg…`（Postgres）、`My…`（MySQL）。例: `PgFrame` / `MyFrameError` / `MySimpleQueryResult`。
+  * **ベンダープレフィックス**: ワイヤプロトコル用には `Pg…`（Postgres）、`My…`（MySQL）を用います。例: `PgFrame` / `MyFrameError` / `MySimpleQueryResult`。
 
-  * sqlite-native 型用の**レイヤ接頭辞**: 高レベル API サーフェスには `Sqlite…`（例: セル型 `SqliteValue`）、C-API サーフェスには `SqliteApi…`（例: `SqliteApiValue`、`SqliteApiDbError`）、`sqlite3_stmt_status` / カウンタ種別には `SqliteStat…`（例: `SqliteStatStmtKind`）。
+  * **レイヤープレフィックス**: sqlite-native 型用には、高レベル API サーフェスには `Sqlite…`（例: セル型である `SqliteValue`）、C-API サーフェスには `SqliteApi…`（例: `SqliteApiValue`、`SqliteApiDbError`）、`sqlite3_stmt_status`／カウンタ種別には `SqliteStat…`（例: `SqliteStatStmtKind`）を用います。
 
-  * マーカー型用の**機能接尾辞**: トランザクションモードマーカーには `…Mode`（`SessionMode`、`TransactionMode`、`StatementMode`）。
+  * **機能サフィックス**: マーカー型には、トランザクションモードマーカー用の `…Mode`（`SessionMode`、`TransactionMode`、`StatementMode`）を用います。
 
-  * **正規名**はより広い適用範囲の型に残します: `Frame` → `core.term.render.frame`（ターミナル Layer 3 の中心となる TUI レンダリングフレーム）。`core.database.postgres.wire.frame` は `PgFrame` になります。
+  * **正規名**: より広範に利用される型が正規名を保持します。`Frame` → `core.term.render.frame`（ターミナル Layer 3 の中心となる TUI レンダリング用 Frame）、`core.database.postgres.wire.frame` は `PgFrame` となります。
 
-## 予約語と仮引数名 {#reserved-keywords-and-parameter-names}
+## 予約キーワードとパラメータ名 {#reserved-keywords-and-parameter-names}
 
-以前: キーワードを仮引数名として使う（`fn f(mount: Text)`、`fn f(fn: Int)`）と、汎用的な `expected pattern` パースエラーが発生していました。
+`grammar/verum.ebnf` では、文法全体を通じて無条件に予約されているのはわずか **3 つのコアキーワード**（`let`、`fn`、`is`）のみです。
 
-現在、パーサレキサは中央の `is_reserved_keyword_token` 検査を備えており、識別子が要求される箇所にキーワードが現れると次を出力します:
+**束縛位置およびパラメータ位置**（`let <name> = ...`、`fn f(<name>: T)`、およびパターン束縛）では、パーサー（`verum_fast_parser::pattern`）は**合計 54 個のキーワードトークン**を拒否します。内訳は **3 つのコア予約キーワード**（`let`、`fn`、`is`）に加えて **51 個の追加キーワード**です。
 
-> 'mount' cannot be used as an identifier here — rename to
-> `mount_` or similar
+- **`is_reserved_keyword_token` により `E071` で拒否される 45 個の追加トークン**:
+  制御フローキーワード（`if`、`else`、`match`、`for`、`while`、`loop`、`return`、`break`、`continue`）、宣言および修飾子キーワード（`type`、`mount`、`where`、`async`、`const`、`static`、`public`、`private`、`pub`、`unsafe`、`extern`、`ffi`、`defer`、`errdefer`、`try`、`throw`、`throws`、`finally`、`affine`、`linear`、`tensor`、`decreases`）、およびレキサー予約語（`as`、`in`、`checked`、`cofix`、`coinductive`、`inductive`、`inject`、`lift`、`move`、`quote`、`typeof`、`unknown`、`view`、`with`）。束縛位置でこれらのいずれかを使用すると、専用の診断が出力されます。
 
-Verum が無条件に予約しているのはわずか 3語のみです: `let`、`fn`、`is`（`grammar/verum.ebnf` の「Reserved」）。それ以外——`type`、`match`、`mount`、`where`、制御フロー語、および 109語の残りのリスト——は**文脈依存（CONTEXTUAL）**です。文法上期待される位置ではキーワードとなり、それ以外の場所では通常の識別子になります。パーサの識別子位置検査は、それを受け入れると曖昧になる位置でのみ文脈依存キーワードを拒否し、上記の診断を報告します。
+  > `'mount' is a reserved keyword and cannot be used as an identifier here — rename to \`mount_\` or similar`
+
+- **パターン位置で非束縛の固定的な意味を持つ 6 個のトークン**:
+  `mut`、`ref`、`true`、`false`、`self`、`Self`。
+
+残りの文脈依存キーワード（`module`、`protocol`、`implement`、`meta`、`context`、`provide`、`using`、`spawn`、`select`、`await`、`stream`、`set`、`gen`、`requires`、`ensures`、`invariant`、および証明 DSL キーワードなど）は、曖昧さがない限り束縛識別子やパラメータ識別子として受け入れられます。キーワード分類の全容については、**[リファレンス → キーワード](/ja/docs/reference/keywords)** を参照してください。
 
 ## パターン内のバイト文字列リテラル {#byte-string-literals-in-patterns}
 
-`match buf { b"GET" => ..., b"POST" => ... }` — 以前はパターンパーサが `expected pattern` で失敗していました。レキサはすでに `TokenKind::ByteString` を生成していたため、現在パーサは `parse_literal_pattern` とリテラル／範囲ディスパッチの両方でこれを受理します。
+`match buf { b"GET" => ..., b"POST" => ... }` は直接サポートされています。レキサーが `TokenKind::ByteString` を生成し、パターンパーサーが `parse_literal_pattern` およびリテラル／範囲ディスパッチでそれを処理します。
 
-## 代入ターゲット上のスマートポインタ自動参照外し {#smart-pointer-auto-deref-on-assignment-target}
+## 代入先におけるスマートポインタの自動参照外し {#smart-pointer-auto-deref-on-assignment-target}
 
-`g: MutexGuard<Inner>` に対する `g.val = 100` は、以前は「field 'val' not found in type 'MutexGuard'」で失敗していました。読み取りモードのフィールドアクセス（`let x: Int = g.val`）はすでにスマートポインタレシーバを自動参照外ししていましたが、代入モードではそうなっていませんでした。
+スマートポインタレシーバを介したフィールド代入（`g: MutexGuard<Inner>` における `g.val = 100`）は、フィールド読み取りと同じ自動参照外し規則に従います。
 
-`check_expr_assignment_target` の Field 分岐は現在、要求されたフィールドを持つ型が現れる（またはそれ以上 Target が定義されなくなる）まで、`protocol_checker.try_find_associated_type(ty, "Target")` を通じて `Deref::Target` 連鎖を辿ります。ホップ数は最大 8回に制限されています。標準ライブラリの `Deref`/`DerefMut` プロトコル宣言が唯一の信頼できる情報源であり、スマートポインタのハードコードされたリストはありません。連鎖は自然に合成されます: `Shared<Mutex<T>>` → `Mutex<T>` → `T`。
+`check_expr_assignment_target` の Field ブランチは、要求されたフィールドを持つ型が見つかるまで（あるいはさらなる `Target` が定義されなくなるまで）、最大 8 ホップの範囲で `protocol_checker.try_find_associated_type(ty, "Target")` を通じて `Deref.Target` 関連型チェーンをたどります。標準ライブラリの `Deref`/`DerefMut` プロトコル宣言が唯一の信頼できる情報源であり、スマートポインタのハードコードされたリストは存在しません。チェーンは `Shared<Mutex<T>>` → `Mutex<T>` → `T` のように自然に合成されます。
 
-## プロトコルメソッド単位の型パラメータスコープ {#protocol-method-level-type-param-scoping}
+## プロトコルのメソッドレベル型パラメータスコープ {#protocol-method-level-type-param-scoping}
 
-次のようなプロトコル宣言には、
+次のようなプロトコル宣言では、
 
 ```verum
 type Iterator is protocol {
     fn map<B, F: fn(Self.Item) -> B>(self, f: F) -> MappedIter<Self, F>;
     ...
-}
+};
 ```
 
-impl を登録する際に 2層のジェネリクスが関わります。
+impl が登録される際に 2 つの階層のジェネリクスが関わります。
 
 - impl レベルのパラメータ（例: `implement<T, F: fn() -> T> Iterator for OnceWith<T, F>`）
 - メソッドレベルのパラメータ（`map` 上の `B`、`F`）
 
-2つの層が同じ綴りを共有する場合（`F` が典型的な例です）、それらを構造的に区別し続けるために 3つのガードが協調して動作する必要があります。
+2 つの階層が同じ綴りを共有する場合（`F` はよくある例です）、両者を構造的に区別し続けるために 3 つのガードが協調して機能する必要があります。
 
-1. **プロトコル登録時に**、各メソッドレベルジェネリックは専用スコープ内で新しい `TypeVar` に束縛されます。これがないと、`fn map<B, F>` は `Type::Var(fresh)` ではなく `Type::Named("B")` / `Type::Named("F")` としてローワリングされ、impl スコープ内の自由な同名参照と区別できなくなってしまいます。
+1. **プロトコル登録時**に、各メソッドレベルジェネリクスは専用スコープ内で新しい `TypeVar` に束縛されます。これがないと、`fn map<B, F>` は `Type::Var(fresh)` ではなく `Type::Named("B")` / `Type::Named("F")` としてローワリングされてしまい、impl スコープ内の独立した同名参照と曖昧性を解消できなくなります。
 
-2. **`ProtocolMethod.type_param_names`** はメソッドレベルジェネリック名のリストを記録します。これはプロトコル定義自体のワイヤレベルでは使われませんが、そのメソッドのシグネチャに対する後続の代入処理中に読み取られます。
+2. **`ProtocolMethod.type_param_names`** は、メソッドレベルジェネリクス名のリストを記録します。これはプロトコル定義自体のワイヤレベルでは使用されませんが、メソッドのシグネチャに対する後続の置換処理の際に読み取られます。
 
-3. **`lookup_all_protocol_methods`** は `substitute_type_params` を呼び出す前に、impl レベルの `subst_map` からメソッドレベルの名前を刈り込みます。これにより、Named キーの impl レベル束縛が、同じ綴りを持つ Named キーのメソッドレベル参照を捕獲するのを防ぎます。
+3. **`lookup_all_protocol_methods`** は、`substitute_type_params` を呼び出す前に、impl レベルの `subst_map` からメソッドレベルの名前を取り除きます。これにより、名前をキーとした impl レベルの束縛が、同じ綴りを持つ名前をキーとしたメソッドレベル参照を捕捉してしまうのを防ぎます。
 
-`generalize_ordered` も同様に強化されました。新しい `generalize_with_vars` バリアントは名前ベースのルックアップを行わずに `TypeVar` の順序付きリストを直接受け取り、呼び出し元が impl レベルとメソッドレベルの両方の `TypeVar` をすでに所有していて位置整合保証を望む場合（`register_impl_block` など）に対応します。
+`generalize_ordered` も同様に強化されました。新しい `generalize_with_vars` バリアントは、名前ベースの検索を行わずに順序付きの `TypeVar` リストを直接受け取ります。これは、`register_impl_block` のように呼び出し元がすでに impl レベルとメソッドレベルの両方の `TypeVar` を所有しており、位置合わせの保証を必要とするケース向けです。
 
-### 位置整合の再並べ替え {#positional-alignment-reordering}
+### 位置合わせのための並び替え {#positional-alignment-reordering}
 
-impl が `for_type` に現れるよりも多くの型パラメータを宣言している場合、余分なパラメータは位置整合スロットの**後ろ**に配置する必要があります。例:
+impl が `for_type` で言及されている数より多くの型パラメータを宣言している場合、余分なパラメータは位置合わせスロットの**後ろ**に配置されなければなりません。例:
 
 ```verum
 implement<I: Iterator, B, F: fn(I.Item) -> B> Iterator for MappedIter<I, F>
 ```
 
 - 宣言順: `[I, B, F]`。
-- `for_type = MappedIter<I, F>` — スロットは 2つのみ。
+- `for_type = MappedIter<I, F>` — スロットは 2 つだけ。
 - 任意の呼び出し箇所での `receiver.args.len()` = 2。
 
-もし `scheme.vars` が宣言順で格納されていると、`bind_limit = 2` は `receiver.args[0]` を `I` に、`receiver.args[1]` を `B` に束縛してしまいます——これは完全に誤りであり、`F` のスロットが飛ばされ、`B` がクロージャ型で汚染されてしまいます。すると `Maybe<B>` は `.next()` 呼び出し時に `Maybe<fn(Int) -> Int>` として現れ、ユーザーコードは誤解を招く「expected Int, found fn(Int) -> Int」で失敗します。
+`scheme.vars` を宣言順のまま格納すると、`bind_limit = 2` によって `receiver.args[0]` が `I` に、`receiver.args[1]` が `B` に束縛されてしまいます。これは完全に誤りであり、`F` のスロットがスキップされ、`B` がクロージャ型で汚染されます。その結果、`.next()` 呼び出し時に `Maybe<B>` が `Maybe<fn(Int) -> Int>` として現れ、ユーザーコードは「expected Int, found fn(Int) -> Int」という誤解を招くエラーで失敗します。
 
-修正: スキーム形成時に、impl レベルの `TypeVar` を `for_type.free_vars()` に出現するかどうかで分割します。
+修正方法: スキーム生成時に、impl レベルの TypeVar を `for_type.free_vars()` に出現するかどうかに基づいて分割します。
 
-1. **第1ブロック** — `for_type` 内に**ある** impl `TypeVar`（宣言順）。`receiver.args` はここに位置で束縛されます。
-2. **第2ブロック** — `for_type` 内に**ない** impl `TypeVar`。自由のまま残され、実際の呼び出し時の境界や単一化から推論されます。
-3. **第3ブロック** — メソッドレベルの `TypeVar`（メソッド独自の `<U>`）。
+1. **第 1 ブロック** — `for_type` に含まれる impl TypeVar（宣言順）。`receiver.args` はここへ位置ベースで束縛されます。
+2. **第 2 ブロック** — `for_type` に含まれない impl TypeVar。自由変数のまま残され、実際の呼び出し時の境界や単一化から推論されます。
+3. **第 3 ブロック** — メソッドレベルの TypeVar（メソッド自身の `<U>`）。
 
-`impl_var_count` は第1ブロックのサイズを保持するため、`bind_limit = impl_var_count` が `receiver.args.len()` と一致します。これは `register_impl_block_inner` の Inherent 分岐と Protocol 分岐の両方に適用されます。
+`impl_var_count` は第 1 ブロックのサイズを保持するため、`bind_limit = impl_var_count` が `receiver.args.len()` と一致します。これは `register_impl_block_inner` の Inherent ブランチと Protocol ブランチの両方に適用されます。
 
 リグレッションカバレッジ: `vcs/specs/L2-standard/iterator/impl_param_reorder.vr` — `once_with(|| 5).map(|x| x*10).next()` の再現テストです。
 
 ## プロトコルメソッドを呼び出すスマートポインタレシーバ {#smart-pointer-receivers-calling-protocol-methods}
 
-### メソッド解決入口での自動参照外しカスケード {#auto-deref-cascade-at-method-resolution-entry}
+### メソッド解決エントリでの自動参照外しカスケード {#auto-deref-cascade-at-method-resolution-entry}
 
-`infer_method_call_inner_impl` はメソッドルックアップを実行する前に、レシーバの `Deref::Target` 連鎖（最大 8ホップ）を辿るようになりました。カスケードは現在のレベルがメソッドを所有した時点で停止するため、`mutex.lock()` は依然として内側の `T` ではなく `Mutex` に束縛されます。アンラップによって（本質的にサイズ不定である）`Type::DynProtocol` が生成された場合、dyn プロトコルは有効なメソッドレシーバとして機能するために参照の背後に置かれる必要があるため、レシーバは `&dyn ...` でラップされます。
+`infer_method_call_inner_impl` は、メソッド検索を実行する前にレシーバの `Deref.Target` チェーン（最大 8 ホップ）をたどります。このカスケードは現在の階層がそのメソッドを所有していることが分かった時点で停止するため、`mutex.lock()` は内部の `T` ではなく依然として `Mutex` に束縛されます。アンラップによって `Type::DynProtocol`（本質的にサイズ不定）が生じた場合、動的プロトコルが有効なメソッドレシーバとして機能するには参照の背後に置かれる必要があるため、レシーバは `&dyn ...` でラップされます。
 
-ヘルパ `type_or_dyn_has_method` は、特定のスマートポインタ型を特別扱いすることなく「この型はここでメソッドを所有しているか？」を構造的に判定します。具体的には、固有メソッドテーブル、プロトコル実装集合、および（dyn プロトコルの場合は）プロトコル宣言を問い合わせます。`Heap`/`Shared`/`MutexGuard` のハードコードされたリストはなく、標準ライブラリの `Deref::Target` 関連型宣言がカスケード全体を駆動します。
+ヘルパー `type_or_dyn_has_method` は、特定のスマートポインタ型を特別扱いすることなく、「この型はここでそのメソッドを所有しているか？」という問いに構造的に答えます。固有メソッドテーブル、プロトコル実装集合、および（動的プロトコルの場合は）プロトコル宣言を参照します。Heap/Shared/MutexGuard のハードコードされたリストはなく、標準ライブラリの `Deref.Target` 関連型宣言がカスケード全体を駆動します。
 
-### Dyn プロトコルメソッドのルックアップ {#dyn-protocol-method-lookup}
+### 動的プロトコルメソッドの検索 {#dyn-protocol-method-lookup}
 
-`ProtocolChecker::lookup_all_protocol_methods` は `Type::DynProtocol { bounds }` をファーストクラスのレシーバとして扱うようになりました。（裸の dyn では常にそうであるように）具体的な実装が登録されていない場合、メソッドシグネチャは境界にある各プロトコルの `ProtocolDecl.methods` から直接提供されます。これは `(&dyn Protocol).method(...)` が従来ディスパッチしていた方法を反映したものであり、dyn プロトコル型は現在ルックアップ経路におけるファーストクラス市民となっています。
+`ProtocolChecker::lookup_all_protocol_methods` は、`Type::DynProtocol { bounds }` をファーストクラスのレシーバとして扱うようになりました。具象 impl が登録されていない場合（裸の dyn では常にそうです）、メソッドシグネチャは各境界プロトコルの `ProtocolDecl.methods` から直接提供されます。これは、これまで `(&dyn Protocol).method(...)` がディスパッチされてきた仕組みを反映したものであり、動的プロトコル型は検索パスにおいてファーストクラスの市民となりました。
 
 ### 診断フォールバック {#diagnostic-fallback}
 
-`Heap<dyn P>.method()` の直接ディスパッチは、カスケードとカスケード後解決（後述）を通じて完全に接続されています。残存する `MethodNotFound` ヒントはセーフティネットとして残されており、上流の条件によって特定の呼び出し箇所でカスケードの伝播が妨げられた場合、単なる無言の「no method named …」ではなく、明示的な参照外し回避策を指し示すようになっています。
+`Heap<dyn P>.method()` の直接ディスパッチは、カスケードとカスケード後解決（下記）を通じて完全に配線されています。残存する `MethodNotFound` ヒントはセーフティネットとして残されており、上流の条件によって特定の呼び出し箇所でカスケードの伝播が妨げられた場合、手掛かりのない「no method named …」ではなく、明示的な参照外しによる回避策をユーザーに提示します。
 
 ```
 error<E400>: no method named `start_span` found for type
@@ -238,30 +231,30 @@ error<E400>: no method named `start_span` found for type
         have reached it but did not on this call site
 ```
 
-通常の条件下では、この診断は `Heap<dyn P>` / `Shared<dyn P>` に対して発行されなくなりました。出力にこれが現れた場合はカスケードのバグを示しているため、報告する必要があります。
+通常の条件下では、この診断は `Heap<dyn P>` / `Shared<dyn P>` に対してはもはや出力されません。出力にこれが現れた場合はカスケードのバグを示しているため、報告する必要があります。
 
-### カスケード後の dyn プロトコル解決 {#post-cascade-dyn-protocol-resolution}
+### カスケード後の動的プロトコル解決 {#post-cascade-dyn-protocol-resolution}
 
-カスケードは `Heap<dyn P>` / `Shared<dyn P>` に対して `&dyn P` に着地しますが、（裸の `DynProtocol` レシーバにマッチする）**早期** `DynProtocol` 分岐はカスケードより前に実行されるため、ラップされた形式はそれを取り逃がしてしまいます。**カスケード後**の解決はこの早期分岐をミラーリングします:
+カスケードは `Heap<dyn P>` / `Shared<dyn P>` に対して `&dyn P` に到達しますが、（裸の `DynProtocol` レシーバにマッチする）**早期** DynProtocol ブランチはカスケードの前に実行されるため、ラップされた形式ではそのままではこのブランチを素通りしてしまいます。**カスケード後**の解決は、早期ブランチを鏡像のように再現します。
 
-1. `recv_ty` から参照層（`&T`、`&checked T`、`&unsafe T`、`Ownership<T>`）を 1枚剥がす。
-2. 剥がされた型が `Type::DynProtocol { bounds, .. }` であれば、`bounds` を反復し、`protocol_checker.get_method_type(protocol_name, method)` からメソッドを提供する。
-3. 引数を型検査し、プロトコルのメソッド型を返す。
+1. `recv_ty` から参照レイヤーを 1 つ（`&T`、`&checked T`、`&unsafe T`、`Ownership<T>`）剥がします。
+2. 剥がされた型が `Type::DynProtocol { bounds, .. }` である場合、`bounds` を反復処理し、`protocol_checker.get_method_type(protocol_name, method)` からメソッドを提供します。
+3. 引数を型検査し、プロトコルのメソッド型を返します。
 
-カスケードと組み合わせることで、連鎖全体が完結します:
+カスケードと組み合わせることで、次の完全なチェーンが閉じます。
 
 ```
-Heap<dyn Tracer>       (レシーバ)
-  ↓ Deref::Target      (標準ライブラリプロトコル)
-dyn Tracer             (サイズ不定 — カスケードがラップ)
-  ↓ & でラップ
-&dyn Tracer            (カスケード出口)
-  ↓ 参照を剥がす
-dyn Tracer             (カスケード後)
+Heap<dyn Tracer>       (receiver)
+  ↓ Deref.Target       (stdlib protocol)
+dyn Tracer             (unsized — cascade wraps)
+  ↓ wrap in &
+&dyn Tracer            (cascade exit)
+  ↓ peel reference
+dyn Tracer             (post-cascade)
   ↓ protocol_checker
-Tracer::start_span     ✔ 解決完了
+Tracer.start_span      ✔ resolved
 ```
 
-`type_or_dyn_has_method` も同様に参照層を 1枚剥がすため、カスケードの停止条件はカスケード後リゾルバと一致します。`&dyn P` がすでにメソッドを所有していれば、カスケードはさらにターゲットを無駄に辿ることなく停止します。
+`type_or_dyn_has_method` も同様に参照レイヤーを 1 つ剥がすため、カスケードの停止条件はカスケード後リゾルバと一致します。`&dyn P` がすでにそのメソッドを所有している場合、カスケードはそれ以上無駄にターゲットをたどることなく停止します。
 
-リグレッションカバレッジ: `vcs/specs/L1-core/types/dynamic/heap_dyn_dispatch.vr` が `Heap<dyn P>`、`Shared<dyn P>`、および直接の `&dyn P` の 3形式すべてをカバーしています。
+リグレッションカバレッジ: `vcs/specs/L1-core/types/dynamic/heap_dyn_dispatch.vr` は 3 つの形式すべて（`Heap<dyn P>`、`Shared<dyn P>`、および直接の `&dyn P`）をカバーしています。

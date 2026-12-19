@@ -1,10 +1,10 @@
 ---
 sidebar_position: 2
-title: Styling &amp; Themes
+title: Styling & Themes
 description: "Farben, Modifikatoren, Themes und wahrnehmungsgerechtes Downsampling für 16-Farben-Terminals."
 locale: "de"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "9e756226d5f36205"
+canonicalSha256: "511d3e7c024fa669"
 slug: "/de/docs/stdlib/term/guides/styling-theming"
 ---
 

@@ -1,75 +1,77 @@
 ---
 sidebar_position: 1
-title: "Граматика (EBNF)"
-description: "Повна лексична та синтаксична граматика Verum — авторитетна специфікація."
+title: Граматика (EBNF)
+description: Повна лексична та синтаксична граматика Verum — авторитетна специфікація.
 locale: "uk"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "8125e9bd4f23415d"
+canonicalSha256: "869dac0f4f6e4ea4"
 slug: "/uk/docs/reference/grammar-ebnf"
 ---
 
 # Граматика — EBNF {#grammar-ebnf}
 
-Ця сторінка є авторитетною специфікацією конкретного синтаксису Verum.
-Повна граматика EBNF налічує трохи менше двох з половиною тисяч рядків
-(версія **3.0**); кожен парсер, інтеграція з IDE та інструмент
-доведень у проєкті повинні відповідати їй.
+Формальна граматика (`grammar/verum.ebnf`) визначає повний поверхневий синтаксис
+Verum; кожен парсер, інтеграція з IDE та інструмент доведення у проєкті
+відповідають їй.
 
-:::info{title="Статус"}
-Версія 3.0 — готова до промислового використання · Формальна специфікація.
-Усі парсери, інструменти IDE та засоби доведень **повинні** відповідати
-цій граматиці.
+:::info{title="Авторитетна специфікація"}
+Версія 3.0 — Формальна специфікація граматики.
+Усі парсери, інструментарій IDE та інструменти доведення відповідають `grammar/verum.ebnf`.
 :::
 
 ## Умовні позначення {#reading-conventions}
 
-Граматика використовує **EBNF у стилі ISO** з такими метасимволами:
+У граматиці використовується **ISO-стиль EBNF** із такими метасимволами:
 
 | Позначення | Значення |
 |---|---|
 | `=` | визначення правила |
 | `,` | конкатенація |
-| `\|` | альтернатива |
+| `\|` | альтернатива (вибір) |
 | `[...]` | необов'язковий елемент (нуль або один) |
 | `{...}` | повторення (нуль або більше) |
 | `(...)` | групування |
 | `'literal'` або `"literal"` | термінальний символ |
-| `..` | діапазон символів (напр., `'a'..'z'`) |
-| `(* ... *)` | коментар у тексті граматики |
+| `..` | діапазон символів (наприклад, `'a'..'z'`) |
+| `(* ... *)` | коментар у вихідному коді |
 | `epsilon` | порожня продукція |
 
-Імена правил записуються у **`snake_case`**. Термінали беруться в лапки.
+Імена правил записуються в **`snake_case`**. Термінали беруться в лапки.
 
-## Принципи проєктування, закладені у граматику {#design-principles-encoded-in-the-grammar}
+## Принципи проєктування, закладені в граматику {#design-principles-encoded-in-the-grammar}
 
-Кожна продукція відображає усвідомлене мовне рішення. Шість із них є наскрізними:
+Кожна продукція відображає усвідомлене мовне рішення. Шість із них пронизують усю граматику:
 
-1. **Зарезервованих ключових слів рівно три** — `let`, `fn`, `is`. Усе
-   інше є контекстним.
-2. **Уніфіковані визначення типів** — `type T is …` охоплює записи,
-   варіанти, протоколи, сигма-типи, псевдоніми та екзистенційні типи.
-3. **Явна система контекстів** — `using [...]` є обов'язковим для
-   контекстів, від яких залежить функція.
+1. **Мінімальний базовий зарезервований словник** — `let`, `fn` та `is` є трьома
+   базовими зарезервованими ключовими словами, і ще 51 токен заборонено в позиції
+   зв'язування змінних (загалом 54 незв'язувані ідентифікатори); усі інші ключові
+   слова є контекстними. Див. [Ключові слова](/uk/docs/reference/keywords).
+2. **Уніфіковані визначення типів** — `type T is …` охоплює записи, варіанти,
+   протоколи, сигма-типи, індуктивні/коіндуктивні типи, псевдоніми та
+   екзистенційні типи.
+3. **Явна система контекстів** — `using [...]` оголошує контексти часу виконання,
+   від яких залежить функція.
 4. **Трирівневі посилання** — `&T`, `&checked T`, `&unsafe T`.
 5. **Жодних макросів із суфіксом `!`** — кожна конструкція часу компіляції використовує `@`.
-6. **Оператор `is` замінює `matches!()`** — зразки (патерни) є повноправними
-   конструкціями у виразах.
+6. **Оператор `is` замінює макроси перевірки шаблонів** — шаблони є повноправними
+   елементами у виразах (`value is Some(x)`).
 
 ---
 
-## Рівень 1 — Лексична граматика {#layer-1-lexical-grammar}
+## Шар 1 — Лексична граматика {#layer-1-lexical-grammar}
 
 ### 1.1 Пробільні символи та коментарі {#1-1-whitespace-and-comments}
 
 ```ebnf
 whitespace      = ' ' | '\t' | '\r' | '\n' ;
 line_comment    = '//' , { char_except_newline } , '\n' ;
-block_comment   = '/*' , { char_except_star_slash } , '*/' ;
+block_comment   = '/*' , { block_comment | char_except_star_slash } , '*/' ;
 comment         = line_comment | block_comment ;
 ```
 
-Блокові коментарі **не** вкладаються один в одного (навмисно — це робить лексер тривіальним).
-Коментарі документації є синтаксичним цукром (`///` → `@doc("…")`).
+Блокові коментарі **вкладаються** на довільну глибину (`/* outer /* inner */ still outer */`),
+що відстежується лексером (`crates/verum_lexer/src/token.rs::skip_block_comment`).
+Документаційні коментарі є поверхневим синтаксичним цукром (`///` → `@doc("…")`).
 
 ### 1.2 Ідентифікатори {#1-2-identifiers}
 
@@ -80,43 +82,79 @@ identifier      = ident_start , { ident_continue } ;
 type_param_name = uppercase_letter , { ident_continue } ;
 ```
 
-`letter` і `digit` допускають Unicode (`unicode_letter`, `unicode_digit`)
-на додачу до ASCII — вихідний код Verum повністю підтримує Unicode. Імена
-параметрів типів за домовленістю записуються у стилі UpperCamelCase.
+`letter` і `digit` допускають Unicode (`unicode_letter`, `unicode_digit`) на додачу
+до ASCII — вихідний код Verum повністю підтримує Unicode. Імена параметрів типу
+за домовленістю записуються у стилі UpperCamelCase.
 
 ### 1.3 Ключові слова {#1-3-keywords}
 
-#### Зарезервовані (3) {#reserved-3}
+#### Базові зарезервовані слова (3) {#core-reserved-3}
 
 ```ebnf
 reserved_keyword = 'let' | 'fn' | 'is' ;
 ```
 
-Вони *ніколи* не можуть бути ідентифікаторами за жодних обставин.
+Ці три базові токени зарезервовані скрізь і ніколи не можуть використовуватися як
+ідентифікатори.
 
-#### Контекстні (~60) {#contextual-60}
+#### Групи ключових слів граматики та `lexer_only_reserved` {#grammar-keyword-groups-and-lexeronlyreserved}
 
-Згруповані так само, як у вихідному файлі EBNF:
+```ebnf
+primary_keyword     = 'type' | 'where' | 'using' ;
+control_flow        = 'if' | 'else' | 'match' | 'return'
+                    | 'for' | 'while' | 'loop' | 'break' | 'continue' ;
+async_keywords      = 'async' | 'await' | 'spawn' | 'defer' | 'errdefer'
+                    | 'try' | 'yield' | 'throws' | 'select' | 'nursery' ;
+modifiers           = 'pub' | 'mut' | 'const' | 'unsafe' | 'pure' ;
+ffi_keywords        = 'ffi' ;
+module_keywords     = 'module' | 'mount' | 'implement' | 'context' | 'protocol' | 'extends' ;
+additional_keywords = 'self' | 'super' | 'cog' | crate_alias | 'static' | 'meta'
+                    | 'provide' | 'finally' | 'recover' | 'invariant'
+                    | 'decreases' | 'stream' | 'tensor' | 'affine' | 'linear'
+                    | 'public' | 'internal' | 'protected'
+                    | 'ensures' | 'requires' | 'result' | 'some' ;
+proof_keywords      = 'theorem' | 'lemma' | 'axiom' | 'corollary' | 'proof' | 'calc'
+                    | 'have' | 'show' | 'suffices' | 'obtain' | 'by' | 'qed'
+                    | 'induction' | 'cases' | 'contradiction' | 'forall' | 'exists' ;
 
-| Група | Ключові слова |
-|---|---|
-| **Основні** | `type`, `where`, `using` |
-| **Керування потоком виконання** | `if`, `else`, `match`, `return`, `for`, `while`, `loop`, `break`, `continue` |
-| **Асинхронність / конкурентність** | `async`, `await`, `spawn`, `defer`, `errdefer`, `try`, `yield`, `throws`, `select`, `nursery` |
-| **Модифікатори** | `pub`, `mut`, `const`, `unsafe`, `pure` |
-| **FFI** | `ffi` |
-| **Модульна система** | `module`, `mount`, `implement`, `context`, `protocol`, `extends` |
-| **Різне** | `self`, `super`, `crate`, `static`, `meta`, `provide`, `finally`, `recover`, `invariant`, `decreases`, `stream`, `tensor`, `affine`, `linear`, `public`, `internal`, `protected`, `ensures`, `requires`, `result`, `some` |
-| **DSL доведень** | `theorem`, `lemma`, `axiom`, `corollary`, `proof`, `calc`, `have`, `show`, `suffices`, `obtain`, `by`, `qed`, `induction`, `cases`, `contradiction`, `forall`, `exists` |
-| **Узгодження з AST** | `ref`, `move`, `as`, `in`, `Self`, `private`, `checked`, `view`, `extern`, `cofix`, `dyn`, `biased` |
+(* Токени лексера, зарезервовані в позиції зв'язування, що не належать до груп вище *)
+lexer_only_reserved = 'as' | 'checked' | 'cofix' | 'coinductive' | 'extern'
+                    | 'false' | 'in' | 'inductive' | 'inject' | 'lift'
+                    | 'move' | 'private' | 'quote' | 'ref' | 'throw'
+                    | 'true' | 'typeof' | 'unknown' | 'view' | 'with' ;
 
-`default` відсутнє у списку ключових слів граматики — воно обробляється як
-контекстний ідентифікатор у `impl_item`, щоб `fn default()` і
-`T.default()` продовжували розбиратися парсером.
+keyword             = reserved_keyword | primary_keyword | control_flow
+                    | async_keywords | modifiers | ffi_keywords
+                    | module_keywords | additional_keywords | proof_keywords
+                    | lexer_only_reserved ;
+```
+
+У позиції зв'язування змінних (`let <name> = ...`, параметри функцій та
+зв'язування в шаблонах) **54 ідентифікатори є незв'язуваними**:
+
+- **3 базові зарезервовані ключові слова**: `let`, `fn`, `is`.
+- **45 додаткових ключових слів, які відхиляються з помилкою `error<E071>`** у
+  `crates/verum_fast_parser/src/pattern.rs` (загалом 48 ключових слів `E071`,
+  включно зі словами керування потоком, `view`, `checked`, `async`, `move`, `in`,
+  `as`, `type`, `where`, `with`, `const`, `static`, `unsafe`, `public`,
+  `pub`, `private`, `mount`, `try`, `throw`, `throws`, `defer`, `errdefer`,
+  `finally`, `ffi`, `extern`, `affine`, `linear`, `tensor`, `inductive`,
+  `coinductive`, `cofix`, `decreases`, `inject`, `quote`, `lift`, `typeof`,
+  `unknown`).
+- **6 спеціальних токенів шаблонів, літералів або одержувача (`receiver`)**: `mut`, `ref`, `true`,
+  `false`, `self`, `Self`.
+
+Див. [Ключові слова](/uk/docs/reference/keywords) для повної трирівневої класифікації
+усіх зарезервованих, незв'язуваних та контекстних ключових слів.
+
+`default` не є ключовим словом лексера — воно розбирається як звичайний ідентифікатор і
+перевіряється контекстно всередині `impl_item`, щоб `fn default()` і `T.default()`
+розбиралися коректно. `cog` є канонічним ключовим словом кореневого модуля; `crate_alias = 'crate'`
+лекситься в той самий токен для сумісності.
 
 ### 1.4 Літерали {#1-4-literals}
 
-#### 1.4.1 Числові {#1-4-1-numeric}
+#### 1.4.1 Числові літерали {#1-4-1-numeric}
 
 ```ebnf
 decimal_lit     = dec_digit , { dec_digit | '_' } ;
@@ -134,52 +172,66 @@ float_lit       = decimal_lit , '.' , decimal_lit , [ exponent ] , [ float_suffi
 exponent        = ( 'e' | 'E' ) , [ '+' | '-' ] , decimal_lit ;
 ```
 
-Символи підкреслення дозволені будь-де всередині цифр (`1_000_000`); перед
-суфіксом підкреслення не потрібне (`42i32`).
+Підкреслення дозволені будь-де всередині цифр (`1_000_000`); перед десятковим,
+вісімковим або двійковим суфіксом підкреслення не обов'язкове (`42i32`).
+Шістнадцяткові літерали використовують підкреслення перед суфіксом (`0xFF_u8`), щоб уникнути
+неоднозначності із шістнадцятковими цифрами. Лексер також підтримує науковий запис
+дійсних чисел без десяткової крапки (`1e10`) та шістнадцяткові числа з рухомою комою IEEE 754 (`0x1.8p10`).
 
-#### 1.4.2 Текстові {#1-4-2-text}
+#### 1.4.2 Текст, байти та символи {#1-4-2-text-bytes-and-characters}
 
-Verum має **дві форми текстових літералів** (навмисно мінімалістично):
+Verum має **дві форми текстових літералів** (навмисно мінімалістичні):
 
 ```ebnf
 plain_string    = '"' , { string_char | escape_seq } , '"' ;
 raw_multiline   = '"""' , raw_multiline_content , '"""' ;
 string_lit      = plain_string | raw_multiline ;
+
 byte_string_lit = 'b' , '"' , { byte_string_char | byte_escape_seq } , '"' ;
+byte_lit        = 'b' , "'" , ( byte_string_char | byte_escape_seq ) , "'" ;
 char_lit        = "'" , ( char | escape_seq ) , "'" ;
 ```
 
-Потрійні лапки = **завжди сирий (raw), багаторядковий літерал**. Щоб вставити `"""`
-буквально, використовуйте чотири лапки (`"""" ... """"`). Синтаксис у стилі Rust `r#"…"#`
-**навмисно прибрано**.
+Потрійні лапки (`"""..."""`) **завжди є сирими (raw) та підтримують багаторядковість**. Щоб вставити
+`"""` буквально, подвойте лапки (`"""" ... """"`). Сирі рядки у стилі Rust (`r#"…"#`)
+не входять до канонічного синтаксису. Однобайтові літерали (`b'x'`,
+`b'\n'`, `b'\x41'`) утворюють `Byte` (`UInt8`) і є валідними як у виразах,
+так і в шаблонах.
 
 ```ebnf
-escape_seq = '\' , ( 'n' | 'r' | 't' | '0' | 'a' | 'b' | 'f' | 'v'
-                  | '\' | '"' | "'"
-                  | 'x' , hex_digit , hex_digit
-                  | 'u' , '{' , hex_sequence , '}' ) ;
+escape_seq      = '\' , ( 'n' | 'r' | 't' | '0' | 'a' | 'b' | 'f' | 'v'
+                        | '\' | '"' | "'"
+                        | 'x' , hex_digit , hex_digit
+                        | 'u' , '{' , hex_sequence , '}' ) ;
+byte_escape_seq = '\' , ( 'n' | 'r' | 't' | '0' | '\' | "'" | '"'
+                        | 'x' , hex_digit , hex_digit ) ;
 ```
 
 #### 1.4.3 Рядки форматування (інтерполяція) {#1-4-3-format-strings-interpolation}
 
 ```ebnf
 interpolated_string = interpolated_prefix , '"' , { string_char | interpolation } , '"' ;
+interpolated_prefix = 'f' | 'fmt' ;
 interpolation       = '{' , expression , [ ':' , format_spec ] , '}' ;
+format_spec         = { format_spec_char } ;
+format_spec_char    = letter | digit | '.' | '<' | '>' | '^' | '+' | '-' | ' ' | '#' | '0' ;
 ```
 
-Вбудовування довільних виразів: `f"x = {x}, y = {y + 1:.3}"`.
+Можна інтерполювати довільні вирази: `f"x = {x}, y = {y + 1:.3}"`.
+Рядок у потрійних лапках `f"""..."""` поєднує сирий багаторядковий текст з інтерполяцією
+`{...}`.
 
 #### 1.4.4 Теговані літерали {#1-4-4-tagged-literals}
 
 ```ebnf
-tagged_literal      = format_tag , '#' , tagged_content ;
-tagged_content      = plain_string | raw_multiline ;
+tagged_literal       = format_tag , '#' , tagged_content ;
+tagged_content       = plain_string | raw_multiline ;
 
-tagged_interpolated = format_tag , '#' , tagged_interpolated_content ;
+tagged_interpolated  = format_tag , '#' , tagged_interpolated_content ;
 tagged_interpolation = '${' , expression , '}' ;
 ```
 
-Тег формату вмикає **перевірку вмісту під час компіляції** за категорією:
+Тег формату вмикає **валідацію вмісту під час компіляції** за категорією:
 
 | Категорія | Теги |
 |---|---|
@@ -187,16 +239,16 @@ tagged_interpolation = '${' , expression , '}' ;
 | Мови запитів | `sql`, `gql`, `graphql`, `cypher`, `sparql` |
 | Зіставлення зі зразком | `rx`, `re`, `regex`, `glob`, `xpath`, `jpath` |
 | Ідентифікатори | `url`, `uri`, `email`, `path`, `mime`, `uuid`, `urn` |
-| Часові дані | `d`, `dur`, `tz`, `date`, `time`, `datetime` |
-| Мережа | `ip`, `cidr`, `mac`, `host` |
+| Часові | `d`, `dur`, `tz`, `date`, `time`, `datetime` |
+| Мережеві | `ip`, `cidr`, `mac`, `host` |
 | Версіонування / кодування | `ver`, `semver`, `b64`, `hex`, `pct` |
-| Структуровані дані | `mat`, `vec`, `interval`, `ratio`, `tensor` |
-| Код / DSL | `sh`, `css`, `lua`, `asm`, `contract` |
+| Структуровані | `mat`, `vec`, `interval`, `ratio`, `tensor` |
+| Код / DSL | `sh`, `cli`, `css`, `lua`, `asm`, `contract` |
 | Наукові | `chem`, `music`, `geo` |
 | Користувацькі | будь-який `identifier` |
 
 `json#"…"`, `sql#"""…"""`, `rx#"…"`, `url#"…"` — парсер передає керування
-валідатору тегу та конструює відповідний семантичний тип
+валідатору відповідного тегу та конструює відповідний семантичний тип
 (`JsonValue`, `SqlQuery`, `Regex`, `Url`, …) під час компіляції. Невалідний
 вміст є **помилкою компіляції**, а не винятком часу виконання.
 
@@ -208,13 +260,13 @@ composite_body    = composite_string | composite_paren | composite_bracket | com
                     (* identifier#"…" | #( … ) | #[ … ] | #{ … } *)
 
 context_adaptive_lit = bare_token ;
-bare_token       = identifier | hex_color_literal | at_literal | dollar_literal ;
+bare_token        = identifier | hex_color_literal | at_literal | dollar_literal ;
 hex_color_literal = '#' , hex_digit , hex_digit , hex_digit
                   , hex_digit , hex_digit , hex_digit
                   , [ hex_digit , hex_digit ] ;
 ```
 
-#### 1.4.6 Булеві {#1-4-6-boolean}
+#### 1.4.6 Логічні літерали {#1-4-6-boolean}
 
 ```ebnf
 bool_lit = 'true' | 'false' ;
@@ -232,25 +284,24 @@ assign_op      = '=' | '+=' | '-=' | '*=' | '/=' | '%='
                | '&=' | '|=' | '^=' | '<<=' | '>>=' ;
 range_op       = '..' | '..=' ;
 pipe_op        = '|>' ;
+compose_op     = '>>' | '<<' ;
 arrow_op       = '->' | '=>' ;
 optional_chain = '?.' ;
 null_coalesce  = '??' ;
 ```
 
-`implies` та `<->` є СПЕЦИФІКАЦІЙНИМИ зв'язками. Вони приймаються у
-`requires` та `ensures`; у звичайному виразі `a implies b`
-відхиляється — перевіряльник повідомляє, що оператор потребує
-реалізації протоколу, а жоден тип у `core/` її не надає. Для імплікації
-часу виконання пишіть `!a || b`.
+`implies` та `<->` є специфікаційними зв'язками, що приймаються у `requires`,
+`ensures` та твердженнях доведень. У звичайному виразі часу виконання пишіть
+`!a || b` для імплікації.
 
 ```verum
-fn f(x: Int) -> Int
+fn preserve_positive(x: Int) -> Int
     requires x > 0 <-> x >= 1
     ensures  result > 0 implies x > 0
 { x }
 ```
 
-Повну таблицю пріоритетів див. у розділі [Оператори](/uk/docs/reference/operators).
+Повний пріоритет операторів див. у розділі [Оператори](/uk/docs/reference/operators).
 
 ### 1.6 Пунктуація {#1-6-punctuation}
 
@@ -262,7 +313,7 @@ punctuation = '(' | ')' | '[' | ']' | '{' | '}'
 
 ---
 
-## Рівень 2 — Синтаксична граматика {#layer-2-syntactic-grammar}
+## Шар 2 — Синтаксична граматика {#layer-2-syntactic-grammar}
 
 ### 2.1 Програми та елементи {#2-1-programs-and-items}
 
@@ -293,23 +344,24 @@ layer_def       = visibility , 'layer' , identifier ,
                   | '=' , identifier , { '+' , identifier } , ';' ) ;
 ```
 
-**Шар (`layer`)** — це іменована група зв'язувань `provide`, і шари
+**Шар (layer)** — це іменована група зв'язувань `provide`, а шари
 компонуються за допомогою `+`:
 
 ```verum
-layer DbLayer  { provide Pool = P { n: 1 }; }
+layer DbLayer  { provide Pool = Pool.new(1); }
 layer AppLayer = DbLayer + LogLayer;
 ```
 
 Форма композиції бере шари зліва направо; порядок ініціалізації
-виводиться із залежностей між наданими контекстами, тож порядок
-запису не збігається з порядком виконання.
+виводиться із залежностей між наданими контекстами, тож
+порядок запису не є порядком виконання.
 
 ### 2.2 Видимість та атрибути {#2-2-visibility-and-attributes}
 
 ```ebnf
-visibility      = ( 'public' | 'pub' ) , [ visibility_restriction ]
-                | 'internal' | 'protected' | 'private' | epsilon ;
+visibility             = ( 'public' | 'pub' ) , [ visibility_restriction ]
+                       | 'internal' | 'protected' | 'private' | epsilon ;
+visibility_restriction = '(' , ( 'cog' | crate_alias | 'super' | 'in' , path ) , ')' ;
 
 attribute_item = '@' , attribute , item ;
 attribute      = std_attribute
@@ -321,14 +373,14 @@ attribute_args = expression_list | named_arg_list ;
 named_arg_list = named_arg , { ',' , named_arg } , [ ',' ] ;
 named_arg      = identifier , ( '=' | ':' ) , expression ;
 
-std_attribute   = 'std' , [ '(' , context_group_identifier , ')' ] ;
+std_attribute        = 'std' , [ '(' , context_group_identifier , ')' ] ;
 specialize_attribute = 'specialize' ;
 derive_attribute     = 'derive' , '(' , identifier , { ',' , identifier } , ')' ;
 
-verify_attribute = 'verify' , '(' , verify_strategy_list , ')' ;
+verify_attribute     = 'verify' , '(' , verify_strategy_list , ')' ;
 verify_strategy_list = verify_strategy , { ',' , verify_strategy }
                      | '[' , verify_strategy , { ',' , verify_strategy } , ']' ;
-verify_strategy =
+verify_strategy      =
       'runtime' | 'static' | 'formal' | 'proof'
     | 'fast' | 'thorough' | 'reliable'
     | 'certified' | 'synthesize'
@@ -337,74 +389,70 @@ verify_strategy =
 ```
 
 `@verify` обирає **семантичну стратегію**, а не конкретний
-розв'язувач — компілятор добирає адаптер або портфоліо згідно з маршрутизатором.
+розв'язувач — компілятор сам вибирає адаптер або портфоліо згідно з маршрутизатором.
 Див. [Маршрутизація SMT](/uk/docs/verification/smt-routing).
 
-Чотирнадцять допустимих стратегій упорядковані на строго монотонній
-$\nu$-ординальній драбині (повну драбину див. у
-[Поступовій верифікації](/uk/docs/verification/gradual-verification)).
-Спискова форма задає ланцюжок резервного переходу:
+Тринадцять канонічних стратегій у `verify_strategy` впорядковані за
+строго монотонною шкалою ν-ординалів (повну шкалу див. у розділі
+[Поступова верифікація](/uk/docs/verification/gradual-verification)).
+Спискова форма задає ланцюжок відкату:
 `@verify([proof, static, runtime])` спершу запускає `proof`; у разі невдачі
-переходить до `static`, а потім до `runtime`. Ланцюжки записуються
-від менш довірених праворуч до найбільш довірених ліворуч (ліворуч — найвища довіра);
-ядро доведень відхиляє ланцюжки, що порушують монотонність, як-от `@verify([runtime, proof])`.
-`assume` є аварійним виходом поза драбиною — його використання в ланцюжку вимикає
-верифікацію для решти ланцюжка та відстежується аудитом через
+переходить до `static`, а потім до `runtime`. Ланцюжки записуються від
+найбільш довіреної стратегії до найменш довіреної; ядро відхиляє ланцюжки, що порушують
+монотонність, як-от `@verify([runtime, proof])`. `assume` — це аварійний вихід
+поза шкалою: його використання в ланцюжку вимикає верифікацію для
+решти ланцюжка та відстежується аудитом через
 `verum audit --assumptions`.
 
-#### Класифікація атрибутів (перероблення архітектури) {#attribute-classification-the-architecture-rework}
+#### Класифікація атрибутів {#attribute-classification}
 
 Атрибути Verum поділяються на два архітектурні класи:
 
-**1. Внутрішні типізовані атрибути компілятора** — розпізнаються за ім'ям у
-парсері; їхня семантична форма живе у
-`verum_ast::attr::typed::*`, оскільки проходи на Rust (TCB / конвеєр /
-обхідник аудиту / драйвер CLI) диспетчеризуються за ними під час компіляції:
+**1. Внутрішні типізовані атрибути компілятора** — розпізнаються за іменем у
+парсері; їхня семантична форма міститься у
+`verum_ast::attr::typed::*`, оскільки проходи компілятора (TCB, конвеєр,
+обхідник аудиту та драйвер CLI) виконують диспетчеризацію за ними під час компіляції:
 
-| Атрибут | Спец. | Місце диспетчеризації |
+| Атрибут | Роль | Точка диспетчеризації |
 |---|---|---|
-| `@verify(strategy)` | §12 | `verum_smt::verify_strategy::extract_from_attributes` |
-| `@framework(name, "cite")` | §6 | `verum_kernel::axiom::load_framework_axioms` (TCB) |
-| `@framework_translate(s, t, "cite")` | Task C7b | `verum_cli::commands::audit::collect_framework_markers_from` |
-| `@extract[(target)]` / `@extract_witness[(target)]` / `@extract_contract[(target)]` | §8.6 | `verum_cli::commands::extract::collect_extract_requests` |
-| `@enact(epsilon = "...")` | §11 | `verum_cli::commands::audit::audit_epsilon` |
-| `@accessibility(λ)` | Diakrisis Axi-4 | обхідник аудиту |
-| `@quantity(0 \| 1 \| omega)` | §7.6 | перевіряльник типів |
-| `@derive(Trait, ...)` | §8.7 | макроси виведення (`derive`) |
-| `@cfg(...)` | §3.2 | умовна компіляція |
-| `@inline` / `@cold` / `@repr(C)` / тощо | різне | підказки для генерації коду |
-| `@arch_module(...)` | [ATS-V](../architecture-types/index.md) | `verum_kernel::arch` + фаза 6.5 ATS-V |
+| `@verify(strategy)` | Вибір рівня на шкалі верифікації | `verum_smt::verify_strategy::extract_from_attributes` |
+| `@framework(name, "cite")` | Аксіома фреймворку на довіреній межі | `verum_kernel::axiom::load_framework_axioms` |
+| `@framework_translate(s, t, "cite")` | Міжфреймворковий міст перекладу | `verum_cli::commands::audit::collect_framework_markers_from` |
+| `@extract[(target)]` / `@extract_witness[(target)]` / `@extract_contract[(target)]` | Видобування програм, свідчень і контрактів | `verum_cli::commands::extract::collect_extract_requests` |
+| `@enact(epsilon = "...")` | Анотація актичного втілення | `verum_cli::commands::audit::audit_epsilon` |
+| `@accessibility(λ)` | Маркер доступності Diakrisis | обхідник аудиту |
+| `@quantity(0 \| 1 \| omega)` | Кратність кількісного типу | засіб перевірки типів |
+| `@derive(Protocol, ...)` | Виведення протоколів | макроси виведення (`derive`) |
+| `@cfg(...)` | Умовна компіляція (охоплює один елемент або `@cfg(...) { ... }`) | прохід умовної компіляції |
+| `@inline` / `@cold` / `@repr(C)` / тощо | Підказки кодогенерації та розміщення в пам'яті | кодогенерація |
+| `@arch_module(...)` | Архітектурна форма модуля [ATS-V](../architecture-types/index.md) | `verum_kernel::arch` і фаза компілятора ATS-V |
 
-**2. Дорадчі атрибути метасистеми** — розбираються через загальну форму
-`identifier(args)`; семантична валідація відбувається в
-`core/meta/diakrisis_attrs.vr` (та інших метамодулях). Розширення
-парсера не потрібне; користувачі можуть визначати аналогічні класифікатори
+**2. Дорадчі атрибути метасистеми** — розбираються через узагальнену форму
+`identifier(args)`; семантична валідація міститься у
+`core/meta/diakrisis_attrs.vr` (та інших метамодулях). Розширення парсера
+не потрібне, і користувачі можуть визначати аналогічні класифікатори
 у власних метамодулях:
 
-| Атрибут | Спец. | Метафункція |
+| Атрибут | Роль | Метафункція |
 |---|---|---|
-| `@effect(kind)` | Part B §9 | `parse_effect_attr` |
-| `@infinity_category(level)` | Part B §4 | `parse_infinity_category` |
-| `@autopoietic(epsilon, depth)` | Part B §5 | `parse_autopoietic` |
-| `@ludic_design` | Part B §10 | `parse_ludic_design` |
-| `@cut_elimination[(bound)]` | Part B §10 | `parse_cut_elimination` |
+| `@effect(kind)` | Маркер актичної обчислювальної категорії | `parse_effect_attr` |
+| `@infinity_category(level)` | Маркер вищокатегорного рівня | `parse_infinity_category` |
+| `@autopoietic(epsilon, depth)` | Анотація автопоетичної системи | `parse_autopoietic` |
+| `@ludic_design` | Класифікація дизайну людіки | `parse_ludic_design` |
+| `@cut_elimination[(bound)]` | Межа нормалізації усунення перетину | `parse_cut_elimination` |
 
-**Архітектурний принцип (V8.1 META1)**: *типізовані атрибути
-зарезервовані для внутрішньої диспетчеризації компілятора там, де важливі
-продуктивність або обмеження TCB*. Будь-який дорадчий маркер, що НЕ
-бере участі в диспетчеризації часу компіляції, КРАЩЕ виражати через
-метасистему — жодного роздування граматики, розширюваність користувачем,
-єдине джерело істини (визначення + валідація + рядок документації + посилання
-на специфікацію — усе в одному `.vr`-файлі).
+**Архітектурний принцип:** *типізовані атрибути зарезервовані для
+внутрішньої диспетчеризації компілятора там, де важливі продуктивність або обмеження TCB*.
+Дорадчі маркери, що не беруть участі у внутрішній диспетчеризації компілятора, належать
+до метасистеми — без роздування граматики, з можливістю розширення користувачем та єдиним джерелом
+істини у вихідному коді `.vr`.
 
-#### ATS-V `@arch_module(...)` — архітектурна система типів ATS-V {#ats-v-archmodule-ats-v-architectural-type-system}
+#### ATS-V `@arch_module(...)` — Архітектурна система типів {#ats-v-archmodule-architectural-type-system}
 
-Типізований атрибут `@arch_module(...)` (згідно зі специфікацією ATS-V §8) приймає
-**іменовані аргументи**, що розбираються через загальну форму `attribute_args =
-named_arg_list` (без нової продукції граматики). Кожне поле
-повторно використовує канонічний синтаксис Verum: конструктори варіантів для
-перелічуваних полів, літерали списків для колекцій, шляхи ідентифікаторів для
-посилань.
+Типізований атрибут `@arch_module(...)` приймає **іменовані аргументи**, що розбираються через
+узагальнену форму `attribute_args = named_arg_list` (без нової продукції граматики).
+Кожне поле повторно використовує канонічний синтаксис Verum: конструктори варіантів для полів типу переліку,
+літерали списків для колекцій та шляхи ідентифікаторів для посилань.
 
 ```verum
 @arch_module(
@@ -415,31 +463,29 @@ named_arg_list` (без нової продукції граматики). Ко�
     foundation = Foundation.ZfcTwoInacc,
     stratum = MsfsStratum.LFnd,
     lifecycle = Lifecycle.Theorem("v0.1"),
-    cve_closure_C = synthesize_session_token,    // C — конструктивна
-    cve_closure_V_strategy = certified,          // V — драбина @verify
-    cve_closure_E = AuthenticationServer,        // E — виконувана точка входу
+    cve_closure_C = synthesize_session_token,    // C — Конструктивна
+    cve_closure_V_strategy = certified,          // V — шкала @verify
+    cve_closure_E = AuthenticationServer,        // E — Виконувана точка входу
     composes_with = [Database.transactional, Network.tls_v13],
     strict = true,
 )
 public module authentication { ... }
 ```
 
-Фаза ATS-V (фаза перевірки архітектурних типів у конвеєрі
-компілятора) розбирає іменовані аргументи `@arch_module(...)` у
-канонічний запис `Shape` (дзеркало типу `Shape` на боці ядра),
-запускає перевірки антипатернів за каталогом із 40 шаблонів
-(AP-001..AP-040) і видає структуровану діагностику зі стабільними
-кодами помилок RFC у двоаудиторному дизайні (машиночитний
-+ людиночитний на одній поверхні).
+Фаза ATS-V розбирає іменовані аргументи `@arch_module(...)` у канонічний
+запис `Shape`, виконує перевірки на архітектурні антипатерни за каталогом і
+видає структуровані діагностичні повідомлення, розраховані як на машинних, так і на людських споживачів.
 
-Повну поверхню архітектурної системи типів див. у [Архітектура як типи](../architecture-types/index.md),
-а довідник із 40 антипатернів — у [каталозі антипатернів](../architecture-types/anti-patterns/overview.md).
+Див. [Архітектура як типи](../architecture-types/index.md) для повного опису поверхні
+архітектурної системи типів та
+[каталог антипатернів](../architecture-types/anti-patterns/overview.md) для
+довідника патернів.
 
 ### 2.3 Модулі та імпорти {#2-3-modules-and-imports}
 
 ```ebnf
-mount_stmt       = visibility , ( 'mount' | 'link' ) , mount_tree
-                 , [ 'as' , identifier ] , ';' ;
+mount_stmt   = visibility , ( 'mount' | 'link' ) , mount_tree
+             , [ 'as' , identifier ] , ';' ;
 mount_tree   = mount_item , [ 'as' , identifier ]
              | path , '.' , '{' , mount_list , '}'
              | path , '.' , '*' ;
@@ -450,8 +496,13 @@ module_path  = identifier , { '.' , identifier } ;
 module_body  = '{' , { program_item } , '}' | ';' ;
 
 path         = [ '.' ] , path_segment , { '.' , path_segment } ;
-path_segment    = identifier | 'self' | 'super' | 'cog' | crate_alias ;
+path_segment = identifier | 'self' | 'super' | 'cog' | crate_alias ;
+crate_alias  = 'crate' ;
 ```
+
+`cog` — канонічне написання кореневого модуля (`cog.math.Vector`, `public(cog)`);
+`crate` лекситься в той самий токен для сумісності. `mount` із видимістю `public`
+реекспортує підключені елементи як частину публічного інтерфейсу охоплюючого модуля.
 
 ### 2.4 Визначення типів — уніфікований синтаксис `is` {#2-4-type-definitions-unified-is-syntax}
 
@@ -477,73 +528,74 @@ coinductive_def = ( 'coinductive' | 'codata' ) ,
                   ( '{' , protocol_items , '}' | '{' , field_list , '}' ) ;
 ```
 
-**Індуктивний** тип задається своїми конструкторами та є
-обґрунтованим (well-founded) — кожне значення скінченне, тому рекурсія за ним
-завершується:
+**Індуктивний** тип задається своїми конструкторами і є обґрунтованим — кожне
+значення скінченне, тому структурна рекурсія по ньому завершується:
 
 ```verum
 type Nat is inductive { | Zero | Succ(Nat) };
 ```
 
-**Коіндуктивний** тип задається своїми ДЕСТРУКТОРАМИ —
-спостереженнями, які можна над ним виконати — і його значення можуть бути
-нескінченними. Саме його породжують функції `cofix`, і оцінюється він за
-продуктивністю, а не за завершуваністю:
+**Коіндуктивний** тип задається своїми деструкторами — спостереженнями, які можна
+зробити над ним — і його значення можуть бути нескінченними. Саме такі типи породжують
+функції `cofix`, що оцінюються за продуктивністю, а не за завершуваністю:
 
 ```verum
 type Str<A> is coinductive { fn head(&self) -> A; fn tail(&self) -> Str<A>; };
 ```
 
-`codata` — допустимий запис тієї самої ідеї у формі запису,
-де кожне поле є спостереженням. Для лексера це звичайний ідентифікатор,
-а не ключове слово:
+`codata` — прийнятий варіант запису тієї самої ідеї у формі запису, де кожне
+поле є спостереженням. Для лексера це звичайний ідентифікатор, а не ключове слово:
 
 ```verum
 type Str<A> is codata { head: A, tail: Str<A> };
 ```
 
-#### Записи {#records}
+#### Записи, варіанти та вищі індуктивні типи {#records-variants-and-higher-inductive-types}
 
 ```ebnf
-field_list = [ field , { ',' , field } , [ ',' ] ] ;
-field      = { attribute } , [ visibility ] , identifier , ':' , type_expr , [ field_default ] ;
+field_list    = [ field , { ',' , field } , [ ',' ] ] ;
+field         = { attribute } , [ visibility ] , identifier , ':' , type_expr , [ field_default ] ;
 field_default = '=' , expression ;
 
-(* Типи-записи (як вирази типів) приймають необов'язкове кінцеве
-   розширення рядка для поліморфізму рядків (T1-E). Закритий запис опускає
-   розширення; розширюваний запис захоплює додаткові поля у
-   змінній рядка. Див. language/row-polymorphism.md щодо семантики,
-   предиката `lacks` та синтаксису splat. *)
-record_type     = '{' , [ field_list ] , [ '|' , identifier ] , '}' ;
-variant         = { attribute } , identifier , [ variant_data ] , [ path_endpoints ] ;
-variant_data    = '{' , field_list , '}' | '(' , tuple_payload , ')' ;
-tuple_payload   = [ tuple_slot , { ',' , tuple_slot } ] ;
-tuple_slot      = [ identifier , ':' ] , type_expr ;
-path_endpoints  = '=' , expression , '..' , expression ;          (* форма діапазону *)
-type Interval is Zero | One   | Seg()  = Zero..One;
+(* Типи-записи в позиції типу приймають необов'язкове розширення рядка наприкінці
+   для поліморфізму рядків (row polymorphism). Закритий запис опускає `| r`;
+   розширюваний запис захоплює додаткові поля в змінній рядка. *)
+record_type    = '{' , [ field_list ] , [ '|' , identifier ] , '}' ;
 
-// Форма з анотацією типу — віддзеркалює поверхневий синтаксис `Path<C>(a, b)`,
-// що використовується всюди в `core/math/hott.vr`.
+variant_list   = [ '|' ] , variant , { '|' , variant } ;
+variant        = { attribute } , identifier , [ variant_data ] , [ path_endpoints ] ;
+variant_data   = '{' , field_list , '}' | '(' , tuple_payload , ')' ;
+tuple_payload  = [ tuple_slot , { ',' , tuple_slot } ] ;
+tuple_slot     = [ identifier , ':' ] , type_expr ;
+path_endpoints = '=' , expression , '..' , expression ;
+```
+
+Вищі індуктивні типи (HIT) оголошують конструктори шляхів або з кінцевими
+точками діапазону (`= a..b`, вкладаючи взяті в дужки діапазони для вищих клітин), або з
+анотаціями типу шляху, як у `core/math/hott.vr`:
+
+```verum
+type Interval is Zero | One | Seg() = Zero..One;
+
 type S1 is
     | base
-    | loop: Path<S1>(base, base);
+    | loop_path() = base..base;
 
 type Susp<A> is
     | north
     | south
-    | merid(a: A): Path<Susp<A>>(north, south);
+    | merid(a: A) = north..south;
 
 type Pushout<A, B, C>(f: fn(C) -> A, g: fn(C) -> B) is
     | inl(a: A)
     | inr(b: B)
-    | push(c: C): Path<Pushout<A, B, C>(f, g)>(inl(f(c)), inr(g(c)));
+    | push(c: C): HottPath<Pushout<A, B, C>(f, g)>(inl(f(c)), inr(g(c)));
 ```
 
-Імена варіантів живуть у власному просторі імен (`Type.Variant`), тож
-зарезервовані ключові слова, такі як `loop`, `merid`, `trunc_path` або `push`,
-є валідними ідентифікаторами конструкторів.
+Імена варіантів існують у власному просторі імен (`Type.Variant`), тому контекстні
+слова та імена конструкторів не конфліктують із локальними змінними.
 
-#### Сигма-типи (залежні пари) {#sigma-dependent-pair-types}
+#### Сигма-типи (типи залежних пар) {#sigma-dependent-pair-types}
 
 ```ebnf
 sigma_bindings = sigma_binding , { ',' , sigma_binding } ;
@@ -563,13 +615,13 @@ protocol_body      = [ protocol_extension ] , [ generic_where_clause ] , '{' , p
 protocol_extension = 'extends' , trait_path , { '+' , trait_path } ;
 ```
 
-#### Типи-уточнення {#refinements}
+#### Уточнення {#refinements}
 
 ```ebnf
-type_refinement = inline_refinement | value_where_clause ;
-inline_refinement = '{' , refinement_predicates , '}' ;
+type_refinement       = inline_refinement | value_where_clause ;
+inline_refinement     = '{' , refinement_predicates , '}' ;
 refinement_predicates = refinement_predicate , { ',' , refinement_predicate } ;
-value_where_clause = 'where' , [ 'value' ] , refinement_expr ;
+value_where_clause    = 'where' , [ 'value' ] , refinement_expr ;
 ```
 
 ```verum
@@ -598,12 +650,8 @@ stage_level         = integer_lit ;
 throws_clause       = 'throws' , '(' , error_type_list , ')' ;
 error_type_list     = type_expr , { '|' , type_expr } ;
 
-(* Контракти функцій часу виконання: ПОСЛІДОВНІСТЬ клаузул після
-   сигнатури, незалежно від типу повернення — стандартна бібліотека повсюдно
-   використовує голі `requires`/`ensures` у звичайних `public fn`. Стара
-   форма `ensures_clause = 'where' , …`, документована тут раніше, є
-   ЦУКРОВИМ варіантом, перейменованим на `where_ensures_clause` у канонічній
-   граматиці; `@ghost` може передувати будь-якій клаузулі (лише для доведень, стирається). *)
+(* Контракти функцій часу виконання: послідовність речень після сигнатури,
+   незалежна від типу повернення. `@ghost` позначає стерті речення лише для доведення. *)
 function_contract_clause =
       [ '@ghost' ] , requires_clause
     | [ '@ghost' ] , ensures_clause
@@ -619,30 +667,30 @@ copattern_body      = '{' , copattern_arm , { ',' , copattern_arm } , [ ',' ] , 
 copattern_arm       = '.' , identifier , '=>' , expression ;
 ```
 
-**Порядок модифікаторів** фіксований і примусово задається граматикою: `pure → meta(N) → async → cofix → unsafe`.
+**Порядок модифікаторів** фіксований і примусово забезпечується граматикою: `pure → meta(N) → async → cofix → unsafe`.
 
-| Модифікатор | Дія |
+| Модифікатор | Семантика |
 |---|---|
-| `pure` | верифікована компілятором відсутність побічних ефектів |
-| `meta`, `meta(N)` | виконання під час компіляції; стадійоване на рівні N |
-| `async` | повертає `Future<T>` |
-| `cofix` | коіндуктивна нерухома точка; тіло має бути `copattern_body` |
-| `unsafe` | обходить гарантії безпеки |
+| `pure` | Перевірена компілятором чиста обчислювальна властивість (без вводу/виводу та зовнішніх мутацій) |
+| `meta`, `meta(N)` | Виконання під час компіляції; поетапне на рівні `N` |
+| `async` | Повертає `Future<T>` |
+| `cofix` | Коіндуктивна нерухома точка; тіло має бути `copattern_body` |
+| `unsafe` | Дозволяє небезпечні операції, що потребують ручного доведення безпеки |
 
 #### Параметри {#parameters}
 
 ```ebnf
-param_list      = [ param , { ',' , param } , [ ',' ] ] ;
-param           = param_pattern | self_param ;
-param_pattern   = { attribute } , pattern , ':' , type_expr ;
-self_param      = { attribute } , [ ref_modifier ] , 'self' ;
-ref_modifier    = '&' , [ lifetime ] , [ ref_kind ] , [ 'mut' ] ;
-ref_kind        = 'checked' | 'unsafe' | epsilon ;
+param_list    = [ param , { ',' , param } , [ ',' ] ] ;
+param         = param_pattern | self_param ;
+param_pattern = { attribute } , pattern , ':' , type_expr ;
+self_param    = { attribute } , [ ref_modifier ] , 'self' ;
+ref_modifier  = '&' , [ lifetime ] , [ ref_kind ] , [ 'mut' ] ;
+ref_kind      = 'checked' | 'unsafe' | epsilon ;
 ```
 
-Безпечна синхронна функція може застосовувати `@noescape` до іменованого керованого
-посилання або до керованого приймача (`self`). Запозичення завершується на межі виклику.
-Перевизначення протоколу успадковує цю вимогу для відповідного приймача
+Безпечна синхронна функція може застосувати `@noescape` до іменованого керованого
+посилання або керованого одержувача (`receiver`). Запозичення завершується на межі виклику.
+Перевизначення протоколу успадковує цю вимогу для відповідного одержувача
 або аргументу.
 
 ### 2.6 Узагальнення (Generics) {#2-6-generics}
@@ -663,17 +711,18 @@ extended_generic_param =
 
 extended_type_param = identifier , [ hk_params ] , [ ':' , bounds ] , [ '=' , type ] ;
 hk_params           = '<' , hk_placeholder_list , '>' ;
-kind_expr            = 'Type' , [ '->' , kind_expr ]
-                     | '(' , kind_expr , ')' ;
+kind_expr           = 'Type' , [ '->' , kind_expr ]
+                    | '(' , kind_expr , ')' ;
 
-context_param        = 'using' , identifier ;                  (* поліморфізм контекстів *)
-universe_param       = 'universe' , identifier ;
-level_param          = identifier , ':' , 'Level' ;
-meta_param           = identifier , ':' , 'meta' , type_expr , [ refinement ] ;
+context_param       = 'using' , identifier ;                  (* поліморфізм контекстів *)
+universe_param      = 'universe' , identifier ;
+level_param         = identifier , ':' , 'Level' ;
+meta_param          = identifier , ':' , 'meta' , type_expr , [ refinement ] ;
 
-bounds         = bound , { '+' , bound } ;
-bound          = protocol_bound | associated_type_bound | negative_bound ;
-negative_bound = '!' , protocol_path ;
+bounds              = bound , { '+' , bound } ;
+bound               = protocol_bound | function_type | rank2_function_type
+                    | associated_type_bound | negative_bound ;
+negative_bound      = '!' , protocol_path ;
 ```
 
 #### Можливості рівня типів {#type-level-features}
@@ -686,7 +735,6 @@ constrained_type_alias = 'type' , identifier , '<' , constrained_params , '>'
 existential_type       = 'some' , identifier , ':' , existential_bounds ;
 existential_bounds     = existential_bound , { '+' , existential_bound } ;
 
-(* 2.4.7: літерали рівня типів і метаарифметика в позиції типу *)
 type_level_literal     = integer_lit | bool_lit | char_lit ;
 extended_type_arg      = type_expr | expression | type_level_literal | meta_type_expr ;
 ```
@@ -694,13 +742,14 @@ extended_type_arg      = type_expr | expression | type_level_literal | meta_type
 ### 2.7 Типи {#2-7-types}
 
 ```ebnf
-type_expr  = simple_type , [ type_refinement ] ;
+type_expr       = simple_type , [ type_refinement ] ;
 
 simple_type     = primitive_type
                 | never_type
                 | unknown_type
                 | path_type_expr
                 | path_type
+                | grouped_type
                 | tuple_type
                 | record_type
                 | array_type
@@ -719,32 +768,69 @@ simple_type     = primitive_type
                 | dynamic_type
                 | static_protocol_type
                 | capability_type ;
-never_type     = '!' ;
-unknown_type   = 'unknown' ;
+
+primitive_type  = 'Int' | 'Float' | 'Bool' | 'Char' | 'Text' | '()' | 'Interval' | 'Prop' ;
+never_type      = '!' ;
+unknown_type    = 'unknown' ;
+grouped_type    = '(' , type_expr , ')' ;
+array_type      = '[' , type_expr , ';' , ( '_' | expression ) , ']' ;
+slice_type      = '[' , type_expr , ']' ;
 ```
 
-#### Посилання (три рівні) {#references-three-tiers}
+#### Посилання (три рівні), сирі вказівники та часи життя {#references-three-tiers-raw-pointers-and-lifetimes}
 
 ```ebnf
 managed_reference_type = '&' , [ lifetime ] , [ 'mut' ] , type_expr ;
+checked_reference_type = '&' , 'checked' , [ 'mut' ] , type_expr ;
+unsafe_reference_type  = '&' , 'unsafe' , [ 'mut' ] , type_expr ;
+pointer_type           = '*' , ( 'const' | 'mut' | 'volatile' , [ 'mut' ] ) , type_expr ;
+lifetime               = "'" , ( letter | '_' ) , { letter | dec_digit | '_' } ;
 ```
+
+- `&T` / `&mut T` — кероване посилання CBGR Рівня 0 (`ThinRef` 16 байтів або `FatRef` 32 байти).
+- `&checked T` / `&checked mut T` — верифіковане аналізом втечі (escape analysis) посилання Рівня 1 (0 нс перевірки під час виконання).
+- `&unsafe T` / `&unsafe mut T` — неперевірене посилання Рівня 2 (0 нс, ручне доведення безпеки).
+- `*const T`, `*mut T`, `*volatile T`, `*volatile mut T` — сирі та MMIO-вказівники для FFI й низькорівневого системного коду.
+- `lifetime` (`'a`, `'static`) — лекситься й розбирається для сумісності та діагностики, після чого **відкидається CBGR**; анотації часу життя не накладають жодних обмежень перевірки типів, оскільки безпека пам'яті забезпечується через покоління CBGR.
 
 #### Функціональні типи {#function-types}
 
 ```ebnf
-function_type       = [ 'async' ] , 'fn' , '(' , type_list , ')' ,
+function_type       = [ 'async' | 'pure' ] , 'fn' , '(' , callable_input_list , ')' ,
                       [ '->' , type_expr ] , [ context_clause ] ;
 
 (* Ранг-2: функціональний тип квантифікує власні параметри типу *)
-rank2_function_type = [ 'async' ] , 'fn' , generics , '(' , type_list , ')' ,
+rank2_function_type = [ 'async' | 'pure' ] , 'fn' , generics , '(' , callable_input_list , ')' ,
                       [ '->' , type_expr ] , [ context_clause ] , [ generic_where_clause ] ;
+
+callable_input_list = [ callable_input , { ',' , callable_input } ] ;
+callable_input      = identifier , ':' , type_expr , [ 'where' , expression ]
+                    | type_expr ;
 ```
 
-#### Залежні функціональні типи (Π) {#dependent-function-types-π}
+Іменований параметр у `callable_input` перебуває в області видимості для наступних типів параметрів і
+типу повернення, підтримуючи сигнатури залежних функцій.
 
-Продукції `Pi` немає, оскільки немає поверхневого синтаксису `Pi`.
-`Π` — це назва залежного функціонального типу в ядрі; програма
-записує саму залежну функцію й дозволяє їй елаборуватися:
+#### Статичні та динамічні типи протоколів {#static-and-dynamic-protocol-types}
+
+```ebnf
+dynamic_type             = 'dyn' , protocol_bounds , [ associated_type_bindings ] ;
+static_protocol_type     = ( 'implement' | 'impl' ) , protocol_bounds ,
+                           [ associated_type_bindings ] ;
+protocol_bounds          = protocol_bound , { '+' , protocol_bound } ;
+associated_type_bindings = '<' , type_binding , { ',' , type_binding } , [ ',' ] , '>' ;
+type_binding             = identifier , '=' , type_expr ;
+```
+
+`implement P` — канонічний статичний тип протоколу (мономорфізується під час компіляції,
+відповідаючи `implement P for T` на рівні елементів); `impl P` приймається як
+контекстний ідентифікатор у тій самій позиції. `dyn P` обирає динамічну диспетчеризацію.
+
+#### Типи залежних функцій (Π) {#dependent-function-types-π}
+
+Окремої продукції `Pi` немає, оскільки немає поверхневого синтаксису `Pi`.
+`Π` — це назва в ядрі для типу залежної функції; програма
+записує саму залежну функцію, і система типів розробляє її (elaboration):
 
 ```verum
 fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] { [x; n] }
@@ -755,22 +841,20 @@ fn push<T>(v: List<T, n>, x: T) -> List<T, n + 1>
 { ... }
 ```
 
-Обидві форми елаборуються в один і той самий вузол `Ty::Pi`. `type X is Pi (n: Int) . T;`
-є помилкою розбору — парсер зупиняється на `.`. Див.
+Обидві форми перетворюються на той самий вузол `Ty::Pi`. `type X is Pi (n: Int) . T;`
+є синтаксичною помилкою — парсер зупиняється на `.`. Див.
 [залежні типи](../language/dependent-types.md#the-two-surface-forms-of-π).
 
 #### Ієрархія універсумів {#universe-hierarchy}
 
 ```ebnf
-universe_type   = 'Type' , [ '(' , universe_level_expr , ')' ] ;
-
+universe_type       = 'Type' , [ '(' , universe_level_expr , ')' ] ;
 universe_level_expr = integer_lit | identifier
                     | 'max' , '(' , universe_level_expr , ',' , universe_level_expr , ')' ;
-
 ```
 
 - `Type(0) : Type(1) : Type(2) : ...` — предикативна ієрархія.
-- `Prop : Type(1)` класифікує висловлювання; сама лише перевірка універсумів не встановлює стирання доведень.
+- `Prop : Type(1)` класифікує твердження; сама лише перевірка універсумів не встановлює стирання доведень.
 - `max(u, v)` зберігає обидва операнди рівня. `imax` не підтримується.
 - Поліморфізм рівнів використовує `universe u` або `u: Level` в узагальненнях.
 
@@ -778,22 +862,19 @@ universe_level_expr = integer_lit | identifier
 
 #### Тензорні типи (масиви з типізованою формою) {#tensor-types-shape-typed-arrays}
 
-```ebnf
-(* shape_params: розділені комами розмірності часу компіляції; кожна є
-   цілим літералом, зв'язаним ідентифікатором сорту Nat або виразом метаарифметики.
-   Еквівалентна узагальнена форма: Tensor<T, [d1, d2, ...]>. *)
-```
-
-Дві еквівалентні форми:
+У позиції типу тензори використовують канонічний узагальнений синтаксис типу
+`Tensor<Element, [Shape]>`, де кожен вимір форми є цілочисельним літералом,
+зв'язаним ідентифікатором виміру або метаарифметичним виразом. *Значення* тензорів
+можна конструювати за допомогою виразу-літерала `tensor<shape> Element { ... }`
+(`tensor_literal_expr`, §2.11):
 
 ```verum
-let a: Tensor<Float32, [3, 224, 224]> = ...;
-let b: tensor<3, 224, 224> Float32     = ...;
+let weights: Tensor<Float, [N, M]> = ...;
+let image: Tensor<Float32, [3, 224, 224]> = ...;
+let vec3: Tensor<Float, [3]> = tensor<3> Float { 1.0, 2.0, 3.0 };
 ```
 
-Внутрішнє представлення — єдиний вузол `Type::Tensor { element, shape,
-strides }`. Валідацію форми для reshape / matmul / broadcast
-виконує `tensor_shape_checker`. Див. [language/tensor-types.md](../language/tensor-types.md).
+Див. [language/tensor-types.md](../language/tensor-types.md).
 
 #### Лінійність у визначеннях типів {#linearity-on-type-definitions}
 
@@ -801,18 +882,18 @@ strides }`. Валідацію форми для reshape / matmul / broadcast
 linearity_qualifier = 'linear' | 'affine' ;
 ```
 
-Прикріплюється до `type_def` (див. §2.4). `linear T` має бути спожитий
+Додається до `type_def` (див. §2.4). `linear T` має бути спожитий
 рівно один раз; `affine T` — щонайбільше один раз. Некваліфіковані типи є
-необмеженими. Правило контагіозності поширює лінійність вгору через
-поля/варіанти; див. [language/linearity.md](../language/linearity.md).
+необмеженими. Правило зараження поширює лінійність угору через
+поля та варіанти; див. [language/linearity.md](../language/linearity.md).
 
-#### Кубічні / залежні типи {#cubical-dependent}
+#### Кубічні / залежні конструкції {#cubical-dependent}
 
 ```ebnf
-path_type_expr  = 'Path' , type_args , '(' , expression , ',' , expression , ')' ;
+path_type_expr     = 'Path' , type_args , '(' , expression , ',' , expression , ')' ;
 dependent_app_type = path , [ type_args ] , '(' , expression_list , ')' ;
-                     (* узагальнює Path<A>(a,b) до довільних залежних
-                        конструкторів типів, індексованих значеннями часу виконання:
+                     (* узагальнює Path<A>(a, b) на довільні залежні конструктори типів,
+                        індексовані значеннями часу виконання:
                         Glue<A>(phi, T, e), IsContrMap<A, B>(f),
                         Fiber<A, B>(f, b), C.cells(0) *)
 interval_endpoint  = 'i0' | 'i1' ;
@@ -823,13 +904,14 @@ higher_kinded_type = path , '<' , '_' , '>' ;
 #### Типи, обмежені повноваженнями {#capability-restricted-types}
 
 ```ebnf
-capability_type = path_type , 'with' , capability_list ;
-capability_list = '[' , capability_item , { ',' , capability_item } , ']' ;
-capability_item = capability_name | capability_or_expr ;
-capability_name = 'Read' | 'Write' | 'ReadWrite' | 'Admin' | 'Transaction'
-                | 'Network' | 'FileSystem' | 'Query' | 'Execute'
-                | 'Logging' | 'Metrics' | 'Config' | 'Cache' | 'Auth'
-                | identifier ;
+capability_type    = path_type , 'with' , capability_list ;
+capability_list    = '[' , capability_item , { ',' , capability_item } , ']' ;
+capability_item    = capability_name | capability_or_expr ;
+capability_name    = 'Read' | 'Write' | 'ReadWrite' | 'Admin' | 'Transaction'
+                   | 'Network' | 'FileSystem' | 'Query' | 'Execute'
+                   | 'Logging' | 'Metrics' | 'Config' | 'Cache' | 'Auth'
+                   | identifier ;
+capability_or_expr = capability_name , '|' , capability_name , { '|' , capability_name } ;
 ```
 
 ```verum
@@ -837,48 +919,46 @@ type DatabaseReadOnly is Database with [Read];
 fn analyse(db: Database with [Read]) -> Stats { ... }
 ```
 
-Правило підтипізації: `T with [A, B, C] <: T with [A, B]`, коли множина
-повноважень є надмножиною.
+Правило підтипізації: `T with [A, B, C] <: T with [A, B]`, коли повноваження
+є надмножиною.
 
 ### 2.8 Протоколи та реалізації {#2-8-protocols-and-implementations}
 
 ```ebnf
-protocol_item   = protocol_function
-                | protocol_type
-                | protocol_const
-                | axiom_decl ;
+protocol_item     = protocol_function
+                  | protocol_type
+                  | protocol_const
+                  | axiom_decl ;
 
 protocol_function = visibility , function_modifiers , 'fn' , identifier , [ generics ]
                   , '(' , param_list , ')' , [ '->' , return_type_with_refinement ]
                   , [ context_clause ] , [ where_clause ] , [ default_impl ] ;
 
-protocol_type     = 'type' , identifier , [ type_params ] , [ ':' , type_bounds ]
-                  , [ where_clause ] , [ default_type ] , ';' ;
+protocol_type      = 'type' , identifier , [ type_params ] , [ ':' , type_bounds ]
+                   , [ protocol_type_tail ] , ';' ;
+protocol_type_tail = where_clause , [ default_type ]
+                   | default_type , [ where_clause ] ;
 
 protocol_const    = 'const' , identifier , ':' , type_expr , ';' ;
 
-(* Блок реалізації — підтримує спеціалізацію та елементи за замовчуванням *)
+(* Блок реалізації — підтримує спеціалізацію, елементи за замовчуванням і доведення аксіом *)
 impl_block        = [ attribute ] , [ 'unsafe' ] , 'implement' , [ generics ] , impl_type
                   , [ where_clause ] , '{' , { impl_item } , '}' ;
 
 impl_type         = type_expr , 'for' , type_expr     (* implement P for T *)
                   | type_expr ;                       (* implement T (власна реалізація) *)
 
-impl_item       = visibility , [ 'default' ] , ( function_def
-                                               | type_alias
-                                               | const_def
-                                               | proof_clause ) ;
+impl_item         = visibility , [ 'default' ] , ( function_def
+                                                 | type_alias
+                                                 | const_def
+                                                 | proof_clause ) ;
 
-(* Зв'язування асоційованого типу всередині блоків `implement` / `protocol`.  *)
-(* Відрізняється від `type_def` верхнього рівня (§2.4) — лише зв'язування    *)
-(* асоційованого типу використовує `=`. Визначення типів верхнього рівня      *)
-(* ЗАВЖДИ використовують `is`.                                                *)
-(*                                                                            *)
-(* Приклад:                                                                   *)
-(*   implement Iterator for Range {                                           *)
-(*       type Item = Int;            (* ця продукція *)                       *)
-(*       fn next(&mut self) -> ... { ... }                                    *)
-(*   }                                                                        *)
+(* Закриває іменовану аксіому, оголошену в реалізованому протоколі *)
+proof_clause      = 'proof' , identifier , 'by' , tactic_expr , ';' ;
+
+(* Зв'язування асоційованого типу всередині блоків `implement` / `protocol`.
+   Визначення типів верхнього рівня завжди використовують `is`; лише зв'язування
+   асоційованих типів використовують `=`. *)
 type_alias        = 'type' , identifier , [ type_params ] , [ ':' , type_bounds ]
                   , '=' , type_expr , ';' ;
 ```
@@ -897,7 +977,7 @@ context_function = visibility , [ 'async' ] , [ 'unsafe' ] , 'fn' , identifier ,
                  , [ context_clause ] , ';' ;
 ```
 
-#### Двовидові контекстні протоколи {#dual-kind-context-protocols}
+#### Двоїсті контекстні протоколи {#dual-kind-context-protocols}
 
 ```ebnf
 (* Основна форма *)
@@ -910,10 +990,10 @@ context_type_protocol_def = visibility , 'context' , 'type' , identifier
                           , 'is' , 'protocol' , protocol_body , ';' ;
 ```
 
-Контекстний протокол можна використовувати **як** обмеження типу (`T: Logger`,
-0 нс), **так і** як ін'єктований контекст (`using [Logger]`, 5–30 нс).
+Контекстний протокол можна використовувати **і** як обмеження типу (`T: Logger`,
+0 нс), **і** як ін'єктований контекст (`using [Logger]`, 5–30 нс).
 
-#### Контекстні клаузули (система `using [...]` — 5 форм) {#context-clauses-the-using-system-5-forms}
+#### Контекстні речення (система `using [...]` — 5 форм) {#context-clauses-the-using-system-5-forms}
 
 ```ebnf
 context_clause      = 'using' , context_spec ;
@@ -949,24 +1029,35 @@ compile_time_condition = config_condition       (* cfg.foo *)
 fn handler(req: Request) -> Response
     using [
         Database.transactional(),               // трансформований
-        Logger as primary,                      // з псевдонімом
+        Logger as primary,                      // із псевдонімом
         Analytics if cfg.analytics_enabled,     // умовний
         !Random,                                // негативний — заборонити Random
     ]
 { ... }
 ```
 
-#### Групи контекстів та `provide` {#context-groups-provide}
+#### Групи контекстів і `provide` {#context-groups-provide}
 
 ```ebnf
 context_group_def = 'using' , identifier , '=' , context_list_def , ';' ;
 
-provide_stmt    = 'provide' , ( provide_layer | provide_single | provide_multi ) ;
+provide_stmt      = 'provide' , ( provide_layer | provide_single | provide_multi ) ;
+provide_layer     = provide_context , ';' ;
+provide_single    = provide_binding , ( ';' | [ 'in' ] , block_expr ) ;
+provide_multi     = provide_binding , ',' , provide_binding ,
+                    { ',' , provide_binding } , block_expr ;
+provide_binding   = provide_context , [ ':' , type_expr ] ,
+                    [ 'as' , identifier ] , '=' , expression ;
+provide_context   = identifier , { '.' , identifier } , [ type_args ] ;
 ```
 
 ```verum
 using Pure = [!IO, !State<_>, !Random];
-provide Database = db in { fetch_user(id) };
+
+provide AppLayer;                                   // розгортання шару
+provide Database = db;                              // зв'язування в межах інструкції
+provide Database = db in { fetch_user(id) };        // явна область видимості блоку
+provide Db = prod_db, Logger = stderr_log { run() } // блок із кількома provide
 ```
 
 ### 2.10 FFI {#2-10-ffi}
@@ -987,16 +1078,16 @@ ffi_function_decl = '@extern' , '(' , string_lit , [ ',' , calling_convention_at
                     'fn' , identifier , [ generics ] , '(' , ffi_param_list , ')' ,
                     [ '->' , type_expr ] , ';' ;
 
-(* ЗОВНІШНЄ оголошення може закінчуватися на `...`, віддзеркалюючи прототип C,
-   який воно описує — `int open(const char *path, int oflag, ...)`. Лише
-   зовнішнє: тіло функції Verum не має способу зчитати хвіст, а виклик,
-   що передає його, відхиляється. *)
+(* Зовнішнє оголошення може закінчуватися на `...`, відображаючи варіадичні прототипи C,
+   як-от `int open(const char *path, int oflag, ...)`. *)
 ffi_param_list    = [ param , { ',' , param } , [ ',' , '...' ] , [ ',' ] ]
                   | '...' ;
 
 extern_block      = 'extern' , [ string_lit ] , '{' , { extern_fn_decl } , '}' ;
+extern_fn_decl    = [ visibility ] , 'fn' , identifier , [ generics ] ,
+                    '(' , ffi_param_list , ')' , [ '->' , type_expr ] , ';' ;
 
-(* Контракти межі *)
+(* Контракти на межі *)
 ffi_memory_effects = 'memory_effects' , '=' , memory_effect_spec , ';' ;
 memory_effect_spec = 'Pure'
                    | 'Reads' , '(' , path , ')'
@@ -1021,16 +1112,17 @@ ownership_mode     = 'transfer_to' , '=' , string_lit
 
 Кожна межа FFI несе **типізований контракт** — передумови,
 післяумови, анотації ефектів пам'яті, потокобезпечність, протокол
-помилок, передачу володіння. Див. [FFI](/uk/docs/language/ffi).
+помилок і передачу володіння. Див. [FFI](/uk/docs/language/ffi).
 
 ### 2.11 Вирази {#2-11-expressions}
 
-Драбина пріоритетів, згори донизу (від найслабшого → до найсильнішого зв'язування):
+Шкала пріоритетів, згори донизу (від найслабшого → до найсильнішого зв'язування):
 
 ```ebnf
 expression          = pipeline_expr ;
 
 pipeline_expr       = assignment_expr , { '|>' , ( pipe_method_call | assignment_expr ) } ;
+pipe_method_call    = '.' , identifier , [ type_args ] , '(' , [ arg_list ] , ')' ;
 assignment_expr     = destructuring_assign | simple_assign ;
 
 simple_assign       = implication_expr , [ assign_op , assignment_expr ] ;
@@ -1069,17 +1161,19 @@ postfix_op          = '.' , identifier , [ type_args ] , [ call_args ]
                     | [ type_args ] , call_args
                     | '?' ;                      (* поширення помилки *)
 
-(* `as` НЕ є постфіксним: префіксний оператор зв'язує сильніше за нього, тож *)
-(* `-a as Int` означає `(-a) as Int`. Див. cast_expr у §2.10.              *)
+(* `as` НЕ є постфіксним: префіксний оператор зв'язує сильніше за нього, тож
+   `-a as Int` розбирається як `(-a) as Int`. *)
 ```
 
-:::warning{title="Без ланцюгових порівнянь"}
+`x |> .method(args)` (`pipe_method_call`) розгортається в `x.method(args)`.
+
+:::warning{title="Жодних ланцюжків порівнянь"}
 `a < b < c` розбирається як `(a < b) < c` (лівоасоціативно) — помилка типів.
-Використовуйте `a < b && b < c`. Граматика навмисно відхиляє ланцюжки
-у стилі Python заради передбачуваності.
+Використовуйте `a < b && b < c`. Граматика навмисно відхиляє ланцюжки в стилі Python
+заради передбачуваності.
 :::
 
-#### Деструктурувальне присвоєння {#destructuring-assignment}
+#### Деструктуруюче присвоювання {#destructuring-assignment}
 
 ```ebnf
 destructuring_assign = destructuring_target , assign_op , assignment_expr ;
@@ -1132,11 +1226,12 @@ primary_expr    = literal_expr
                 | inject_expr
                 | typeof_expr ;
 
-inject_expr     = 'inject' , path ;
+inject_expr         = 'inject' , path ;
+tensor_literal_expr = 'tensor' , '<' , shape_params , '>' , type_expr , '{' , tensor_elements , '}' ;
 ```
 
-`using [Log]` робить `Log.note(..)` доступним для виклику за ім'ям; `inject Log`
-іменує сам ЕКЗЕМПЛЯР для передачі далі або збереження.
+`using [Log]` робить `Log.note(...)` доступним для виклику за іменем; `inject Log`
+іменує наданий екземпляр контексту як значення — для подальшої передачі або збереження.
 
 #### Керування потоком виконання {#control-flow}
 
@@ -1144,7 +1239,7 @@ inject_expr     = 'inject' , path ;
 if_expr        = 'if' , if_condition , block_expr
                , [ 'else' , ( if_expr | block_expr ) ] ;
 
-(* ланцюжки if-let (семантика RFC 2497) *)
+(* ланцюжки if-let *)
 if_condition   = let_condition , { '&&' , let_condition } ;
 let_condition  = 'let' , pattern , '=' , expression | expression ;
 
@@ -1164,7 +1259,7 @@ loop_annotation = 'invariant' , expression | 'decreases' , expression ;
 #### Замикання {#closures}
 
 ```ebnf
-closure_expr   = [ 'async' ] , closure_params , [ '->' , type_expr ] , expression ;
+closure_expr   = [ 'async' ] , [ 'move' ] , closure_params , [ '->' , type_expr ] , expression ;
 closure_params = '|' , [ param_list_lambda ] , '|' ;
 ```
 
@@ -1189,7 +1284,7 @@ nursery_cancel  = 'on_cancel' , block_expr ;
 nursery_recover = 'recover' , recover_body ;
 ```
 
-#### `try` / `recover` / `finally` {#try-recover-finally}
+#### Try / recover / finally {#try-recover-finally}
 
 ```ebnf
 try_expr        = 'try' , block_expr , [ try_handlers ] ;
@@ -1198,7 +1293,7 @@ try_recovery    = 'recover' , recover_body ;
 recover_body    = recover_match_arms | recover_closure ;
 ```
 
-#### Потокові літерали та генератори списків/колекцій {#stream-literals-comprehensions}
+#### Літерали потоків і генератори списків {#stream-literals-comprehensions}
 
 ```ebnf
 stream_expr     = stream_comprehension_expr | stream_literal_expr ;
@@ -1209,7 +1304,7 @@ map_comprehension  = '{' , expression , ':' , expression , 'for' , pattern , 'in
                    , { comprehension_clause } , '}' ;
 set_comprehension  = 'set' , '{' , expression , 'for' , pattern , 'in' , expression
                    , { comprehension_clause } , '}' ;
-generator_expr     = 'gen'  , '{' , expression , 'for' , pattern , 'in' , expression
+generator_expr     = 'gen' , '{' , expression , 'for' , pattern , 'in' , expression
                    , { comprehension_clause } , '}' ;
 
 comprehension_clause = 'for' , pattern , 'in' , expression
@@ -1220,45 +1315,48 @@ stream_literal_expr  = 'stream' , '[' , stream_literal_body , ']' ;
 stream_literal_body  = stream_range_body | stream_elements_body ;
 ```
 
-#### Цитування / стадійоване метапрограмування {#quote-staged-metaprogramming}
+#### Цитування (quote) / етапне метапрограмування {#quote-staged-metaprogramming}
 
 ```ebnf
-quote_expr      = 'quote' , [ quote_stage ] , '{' , token_tree , '}' ;
+quote_expr          = 'quote' , [ quote_stage ] , '{' , token_tree , '}' ;
 quote_interpolation = splice_operator , ( identifier | '{' , expression , '}' ) ;
-splice_operator     = '$' , { '$' } ;       (* один $ на кожен рівень виходу зі стадії *)
+splice_operator     = '$' , { '$' } ;       (* один $ на кожен рівень етапу, з якого виконується вихід *)
 quote_repetition    = splice_operator , '[' , 'for' , pattern , 'in' , expression , '{' , token_tree , '}' , ']' ;
 quote_stage_escape  = '$' , '(' , 'stage' , stage_level , ')' , '{' , expression , '}' ;
 quote_lift          = 'lift' , '(' , expression , ')' ;
 ```
 
-`$var` підставляється у безпосередньо охоплювальний `quote` (стадія $N - 1$);
-`$$var` — у батьківський ($N - 2$); `$$$var` — у $N - 3$; і так далі.
+`$var` підставляється у безпосередньо охоплюючий `quote` (етап `N - 1`);
+`$$var` — у батьківський (`N - 2`); `$$$var` — у `N - 3`; і так далі.
 
 #### Квантори (специфікації та доведення) {#quantifiers-specifications-proofs}
 
 ```ebnf
-forall_expr = 'forall' , quantifier_binding , { ',' , quantifier_binding } , '.' , expression ;
-exists_expr = 'exists' , quantifier_binding , { ',' , quantifier_binding } , '.' , expression ;
+forall_expr         = 'forall' , quantifier_bindings , '.' , expression ;
+exists_expr         = 'exists' , quantifier_bindings , '.' , expression ;
+quantifier_bindings = quantifier_binding , { ',' , quantifier_binding }
+                    | '(' , quantifier_binding , { ',' , quantifier_binding } , ')' ;
 
-quantifier_binding =
+quantifier_binding  =
     pattern , [ ':' , type_expr ] , [ 'in' , expression ] , [ 'where' , expression ] ;
 ```
 
-Підтримуються три форми: на основі типу, на основі колекції та комбінована.
+Підтримуються три форми: на основі типу (`x: Int`), на основі колекції (`x in items`)
+та комбінована (`x: Int in 0..100 where x > 0`).
 
-#### `typeof` та перевірка зразка {#typeof-and-pattern-test}
+#### `typeof` і перевірка шаблону {#typeof-and-pattern-test}
 
 ```ebnf
 typeof_expr     = 'typeof' , '(' , expression , ')' ;        (* інформація про тип часу виконання *)
 
-(* `is` є альтернативою comparison_expr (§2.10): він зв'язує так само, як *)
-(* `==` і `<`, і приймає ЗРАЗОК праворуч від себе.                         *)
+(* `is` є альтернативою в comparison_expr (§2.11): він зв'язується з пріоритетом
+   порівняння та приймає шаблон праворуч. *)
 comparison_expr = bitor_expr ,
                   { ( comparison_op , bitor_expr )
                   | ( 'is' , [ 'not' ] , pattern ) } ;
 ```
 
-### 2.12 Зразки (патерни) {#2-12-patterns}
+### 2.12 Шаблони {#2-12-patterns}
 
 ```ebnf
 pattern         = or_pattern ;
@@ -1281,6 +1379,8 @@ simple_pattern  = literal_pattern
                 | reference_pattern
                 | range_pattern ;
 
+literal_pattern    = [ '-' ] , ( integer_lit | float_lit )
+                   | string_lit | char_lit | byte_lit | bool_lit ;
 type_test_pattern  = identifier , 'is' , type_expr ;
 identifier_pattern = [ 'ref' ] , [ 'mut' ] , identifier , [ '@' , pattern ] ;
 wildcard_pattern   = '_' ;
@@ -1293,15 +1393,16 @@ record_pattern     = path , '{' , field_patterns , '}' ;
 variant_pattern    = path , [ variant_pattern_data ] ;
 variant_pattern_data = '(' , pattern_list , ')' | '{' , field_patterns , '}' ;
 reference_pattern  = '&' , [ 'mut' ] , pattern ;
-range_pattern   = range_bound , range_op , [ range_bound ]
-                | range_op , range_bound ;
+range_pattern      = range_bound , range_op , [ range_bound ]
+                   | range_op , range_bound ;
+range_bound        = [ '-' ] , integer_lit | char_lit | byte_lit ;
 ```
 
-#### Активні зразки (у стилі F#) {#active-patterns-f-style}
+#### Активні шаблони (у стилі F#) {#active-patterns-f-style}
 
 ```ebnf
 active_pattern        = identifier , active_pattern_tail ;
-active_pattern_tail   = '(' , ')'                                   (* тотальний, без параметрів *)
+active_pattern_tail   = '(' , ')'                                      (* тотальний, без параметрів *)
                       | '(' , ')' , '(' , pattern_list_nonempty , ')'  (* частковий, без параметрів *)
                       | '(' , expression_list , ')' , '(' , [ pattern_list ] , ')' ; (* із параметрами *)
 
@@ -1309,8 +1410,8 @@ pattern_def           = visibility , 'pattern' , identifier , [ pattern_type_par
                       , '(' , pattern_params , ')' , '->' , type_expr , '=' , expression , ';' ;
 ```
 
-Тотальні зразки повертають `Bool`; часткові зразки повертають `Maybe<T>` для
-видобування значень.
+Тотальні шаблони повертають `Bool`; часткові шаблони повертають `Maybe<T>` для
+видобування значення.
 
 ### 2.13 Інструкції {#2-13-statements}
 
@@ -1329,7 +1430,7 @@ defer_body      = expression , ';' | block_expr ;
 expression_stmt = expression , ';' ;
 ```
 
-### 2.14 Константи та статики {#2-14-constants-and-statics}
+### 2.14 Константи та статичні змінні {#2-14-constants-and-statics}
 
 ```ebnf
 const_def       = visibility , ( 'const' | 'let' ) , identifier , [ generics ]
@@ -1365,13 +1466,16 @@ meta_function_name = 'const' | 'error' | 'warning' | 'stringify' | 'concat' | 'c
                    | 'is_struct' | 'is_enum' | 'is_tuple' | 'implements' ;
 ```
 
-Пріоритет розбору з префіксом `@` (вирішується парсером):
-1. `@name item …` → **attribute_item**
-2. `@name(args)` / `@name[…]` / `@name{…}` → **meta_call**
-3. `@builtin` (де `builtin ∈ {const, cfg, file, …}`) → **meta_function**
-4. голий `@name` → **at_literal**
+Пріоритет розбору префікса `@` (визначається парсером):
+1. `@name item …` → `attribute_item`
+2. `@builtin` (де `builtin ∈ meta_function_name`) → `meta_function`
+3. `@name(args)` / `@name[…]` / `@name{…}` → `meta_call`
+4. голий `@name` → `at_literal`
 
-### 2.16 Властивості типів (інтроспекція часу компіляції) {#2-16-type-properties-compile-time-introspection}
+Повний реєстр функцій часу компіляції `@name(...)` див. у розділі
+[Метафункції](/uk/docs/reference/meta-functions).
+
+### 2.16 Властивості типів (інтроспекція під час компіляції) {#2-16-type-properties-compile-time-introspection}
 
 ```ebnf
 type_property_expr = type_expr , '.' , type_property_name ;
@@ -1385,7 +1489,7 @@ const PTR_SIZE: Int = (&Int).size;            // 16 (ThinRef)
 const FLOAT_ALIGN: Int = Float.alignment;     // 8
 ```
 
-Властивості типів — це канонічна поверхня для оголошеного розміщення в пам'яті та ідентичності.
+Властивості типів є канонічним інтерфейсом для оголошеного розміщення в пам'яті та ідентичності типу.
 
 ### 2.17 Вбудовані функції (без суфікса `!`) {#2-17-built-in-functions-no-suffix}
 
@@ -1398,15 +1502,13 @@ builtin_async        = 'join' | 'try_join' | 'join_all' | 'select_any' | 'ready'
 builtin_name         = builtin_io | builtin_assertion | builtin_control_flow | builtin_async ;
 ```
 
-Це **функції**, а не макроси. `print(f"x = {x}")` — ніколи `print!()`.
+Це **функції**, а не макроси. Пишіть `print(f"x = {x}")` зі звичайним
+синтаксисом виклику функцій, без жодних макросів із суфіксом `!`.
+Див. [Вбудовані функції](/uk/docs/reference/builtins).
 
-### 2.18 Формальні доведення та верифікація (розділ 2.19 у EBNF) {#2-18-formal-proofs-and-verification-section-2-19-in-the-ebnf}
+### 2.18 Формальні доведення та верифікація {#2-18-formal-proofs-and-verification}
 
 ```ebnf
-(* theorem / lemma мають спільну поверхню: стара продукція
-   з фіксованим порядком охоплювала лише частку того, що використовують
-   парсер і стандартна бібліотека. Зверніть увагу на [ generics ] — форма
-   в кутових дужках; старе посилання на [ generic_params ] без дужок було дефектом специфікації. *)
 theorem_decl = { attribute } , visibility , 'theorem' , theorem_tail ;
 lemma_decl   = { attribute } , visibility , 'lemma' , theorem_tail ;
 
@@ -1427,9 +1529,8 @@ theorem_contract_clause =
     | 'from' , identifier
     | attribute ;
 
-(* Доведення теореми існує у двох формах, і обидві використовуються — підраховано
-   в дереві коду: 381 тіло у фігурних дужках проти 38 без них. Обидві дужки
-   обов'язкові; відсутня закривна фігурна дужка дає E029. *)
+(* Завершення доведення можуть бути у фігурних дужках, голим `proof ...` або без тіла `;`.
+   Обидві фігурні дужки обов'язкові для тіла в дужках (відсутність `}` — помилка E029). *)
 theorem_proof_tail =
       braced_proof_body , [ ';' ]
     | proof_body , [ ';' ]
@@ -1438,26 +1539,26 @@ theorem_proof_tail =
 braced_proof_body =
     '{' , ( proof_body | { proof_step } | tactic_expr ) , '}' ;
 
-axiom_decl     = 'axiom'     , identifier , [ generics ] , '(' , [ param_list ] , ')'
+(* Аксіоми можуть з'являтися в області видимості модуля або всередині тіл протоколів,
+   де вони стають зобов'язаннями доведення, що закриваються через `proof_clause`
+   у кожному місці `implement` (§2.8). *)
+axiom_decl     = 'axiom' , identifier , [ generics ] , '(' , [ param_list ] , ')'
                , [ '->' , type_expr ]
                , [ requires_clause ]
                , [ ensures_clause ]
                , [ where_clause ]
                , ';' ;
 
-(* Аксіоми також можуть з'являтися всередині тіл протоколів (T1-R) — вони
-   стають зобов'язаннями доведення в кожному місці `implement`, реалізуючи
-   теоретико-модельну семантику протоколів: реалізація Є моделлю
-   теорії тоді й лише тоді, коли кожна аксіома виконується для її конкретних операцій. *)
 corollary_decl = 'corollary' , identifier , [ generics ] , '(' , [ param_list ] , ')'
                , [ '->' , type_expr ] , [ requires_clause ] , 'from' , identifier , proof_body ;
-tactic_decl    = 'tactic'    , identifier , [ generics ]
+
+tactic_decl    = 'tactic' , identifier , [ generics ]
                , '(' , [ tactic_param_list ] , ')'
                , [ where_clause ] , tactic_body ;
 
 tactic_param_list = tactic_param , { ',' , tactic_param } ;
 tactic_param      = identifier , ':' , tactic_param_type
-                    , [ '=' , expression ] ;
+                  , [ '=' , expression ] ;
 tactic_param_type = 'Expr' | 'Type' | 'Tactic' | 'Hypothesis' | 'Int'
                   | 'Prop' | type_expr ;
 
@@ -1484,19 +1585,32 @@ have_step           = 'have'   , identifier , ':' , expression , proof_justifica
 show_step           = 'show'   , expression , proof_justification ;
 obtain_step         = 'obtain' , pattern , 'from' , expression ;
 tactic_application  = tactic_expr , ';' ;
-proof_justification = 'by' , ( tactic_expr | identifier ) ;
 
-(* Комбінатори тактик — див. Верифікація → DSL тактик *)
-tactic_expr = tactic_name , [ type_args ] , [ '(' , [ argument_list ] , ')' ]
-            | tactic_expr , ';' , tactic_expr
-            | '(' , tactic_expr , ')'
-            | 'try' , '{' , tactic_expr , '}' , [ 'else' , '{' , tactic_expr , '}' ]
-            | 'repeat' , [ '(' , integer_lit , ')' ] , '{' , tactic_expr , '}'
-            (* `first` підтримує ЯК блокову форму, ТАК І спискову форму у стилі Lean *)
-            | 'first' , '{' , tactic_expr , { ';' , tactic_expr } , '}'
-            | 'first' , '[' , tactic_expr , { ',' , tactic_expr } , ']'
-            | 'all_goals' , '{' , tactic_expr , '}'
-            | 'focus' , '(' , integer_lit , ')' , '{' , tactic_expr , '}' ;
+(* У структурованому кроці незгрупована крапка з комою завершує обґрунтування;
+   використовуйте коми або послідовність тактик у круглих/фігурних дужках для проміжних кроків. *)
+proof_justification = 'by' , tactic_expr , { ',' , tactic_expr } ;
+
+(* Вирази та комбінатори тактик — див. Верифікація → DSL тактик *)
+tactic_expr =
+      rewrite_tactic
+    | intro_tactic
+    | ( 'cases' | 'induction' ) , identifier
+    | 'exact' , expression
+    | tactic_name , [ type_args ] , [ '(' , [ argument_list ] , ')' ]
+    | tactic_expr , ';' , tactic_expr
+    | '(' , tactic_expr , ')'
+    | '{' , { tactic_expr , [ ';' ] } , '}'
+    | 'try' , '{' , tactic_expr , '}' , [ 'else' , '{' , tactic_expr , '}' ]
+    | 'repeat' , [ '(' , integer_lit , ')' ] , '{' , tactic_expr , '}'
+    | 'first' , '{' , tactic_expr , { ';' , tactic_expr } , '}'
+    | 'first' , '[' , tactic_expr , { ',' , tactic_expr } , ']'
+    | 'all_goals' , '{' , tactic_expr , '}'
+    | 'focus' , '(' , integer_lit , ')' , '{' , tactic_expr , '}' ;
+
+rewrite_tactic = ( 'rewrite' | 'rw' ) , [ '<' ] , expression ,
+                 [ 'at' , identifier ] ;
+intro_tactic   = 'intro' , [ identifier | '(' , [ identifier ,
+                 { ',' , identifier } ] , ')' ] ;
 
 tactic_name = 'auto' | 'simp' | 'ring' | 'field' | 'omega' | 'blast' | 'smt'
             | 'trivial' | 'assumption' | 'contradiction' | 'induction' | 'cases'
@@ -1504,39 +1618,39 @@ tactic_name = 'auto' | 'simp' | 'ring' | 'field' | 'omega' | 'blast' | 'smt'
             | 'cubical' | 'category_simp' | 'category_law' | 'descent_check'
             | identifier ;
 
-(* Обчислювальні ланцюжки *)
-calc_chain =
-    'calc' , '{' , expression , calc_step , { calc_step } , '}' ;
-calc_step =
-    calc_relation , '{' , proof_justification , '}' , expression ;
+(* Обчислювальні ланцюжки доведення *)
+calc_chain    = 'calc' , '{' , expression , calc_step , { calc_step } , '}' ;
+calc_step     = calc_relation , '{' , proof_justification , '}' , expression ;
 calc_relation = '==' | '<' | '<=' | '>' | '>=' | '!=' ;
 ```
 
-| | |
-|---|---|
-| `theorem sum_first_n(n: Int { self >= 0 })` |  |
-| `-> sum(0..=n) == n * (n+1) / 2` |  |
-| `{` |  |
-| `proof by induction n {` |  |
-| `case 0 => qed` |  |
-| `case k + 1 => calc {` |  |
-| `sum(0..=k+1)` |  |
-| `== { by unfold sum }` |  |
-| `sum(0..=k) + (k+1)` |  |
-| `== { by ih }` |  |
-| `k*(k+1)/2 + (k+1)` |  |
-| `== { by ring }` |  |
-| `(k+1)*(k+2)/2` |  |
-| `}` |  |
-| `}` |  |
-| `}` |  |
+Приклад теореми з обчислювальним ланцюжком доведення:
+
+```verum
+theorem sum_first_n(n: Int { self >= 0 })
+    ensures sum(0..=n) == n * (n + 1) / 2
+{
+    proof by induction n {
+        case 0 => qed
+        case k + 1 => calc {
+            sum(0..=k + 1)
+            == { by unfold(sum) }
+            sum(0..=k) + (k + 1)
+            == { by ih }
+            k * (k + 1) / 2 + (k + 1)
+            == { by ring }
+            (k + 1) * (k + 2) / 2
+        }
+    }
+}
+```
 
 ---
 
-## Рівень 3 — Відновлення після помилок {#layer-3-error-recovery}
+## Шар 3 — Відновлення після помилок {#layer-3-error-recovery}
 
-Стратегії відновлення парсера закодовані у граматиці, щоб інструментарій
-поводився узгоджено в різних реалізаціях.
+Стратегії відновлення парсера закодовані в граматиці, щоб інструментарій
+поводився узгоджено в усіх реалізаціях.
 
 ```ebnf
 error_recovery  = synchronize_on_semicolon
@@ -1558,56 +1672,37 @@ unclosed_delimiter_error = '(' , { token - ')' } , end_of_file
 
 Точки відновлення: `;`, `}`, `{`, `fn`, `type`, `implement`, `module`,
 `mount`. Парсер пропускає токени, доки не досягне однієї з них, і відновлює роботу,
-видаючи по одній діагностиці на кожне відновлення (без каскадів помилок).
+видаючи одне діагностичне повідомлення на кожне відновлення без каскадування помилок.
 
 ---
 
 ## Перехресні посилання {#cross-references}
 
-| Якщо ви хочете почитати про… | Див. |
+| Про що хочете прочитати… | Див. |
 |---|---|
-| Дружній огляд цих продукцій | [Мова → Синтаксис](/uk/docs/language/syntax) |
+| Зрозумілий огляд цих продукцій | [Мова → Синтаксис](/uk/docs/language/syntax) |
 | Поверхня системи типів | [Мова → Типи](/uk/docs/language/types), [Типи-уточнення](/uk/docs/language/refinement-types), [Залежні типи](/uk/docs/language/dependent-types) |
-| Зразки (патерни) детально | [Мова → Зразки](/uk/docs/language/patterns) |
+| Детальний огляд шаблонів | [Мова → Шаблони](/uk/docs/language/patterns) |
 | Функції, контракти | [Мова → Функції](/uk/docs/language/functions) |
 | Посилання, CBGR | [Мова → Посилання](/uk/docs/language/references), [CBGR](/uk/docs/language/cbgr) |
 | Семантика системи контекстів | [Мова → Система контекстів](/uk/docs/language/context-system) |
-| Async / nursery / select | [Мова → Асинхронність](/uk/docs/language/async-concurrency) |
+| Асинхронність / nursery / select | [Мова → Асинхронність](/uk/docs/language/async-concurrency) |
 | Система макросів / цитування | [Мова → Метапрограмування](/uk/docs/language/meta/overview) |
 | Контракти межі FFI | [Мова → FFI](/uk/docs/language/ffi) |
 | Семантика DSL доведень | [Верифікація → Доведення](/uk/docs/verification/proofs) |
 | Таблиця пріоритетів операторів | [Довідник → Оператори](/uk/docs/reference/operators) |
-| Повний покажчик ключових слів | [Довідник → Ключові слова](/uk/docs/reference/keywords) |
+| Повний індекс ключових слів | [Довідник → Ключові слова](/uk/docs/reference/keywords) |
 | Семантика атрибутів | [Довідник → Реєстр атрибутів](/uk/docs/reference/attribute-registry) |
 
 ## Інструментарій {#tooling}
 
+Перевіряйте будь-який вихідний файл `.vr` за допомогою активного парсера та засобу перевірки типів командою
+`verum check`:
+
 ```bash
-verum grammar dump            # не існує — див. примітку нижче
-verum grammar search <rule>   # не існує — див. примітку нижче
-verum grammar validate FILE   # не існує — див. примітку нижче
-verum disasm --show-tokens    # не існує — див. примітку нижче
+verum check path/to/file.vr
 ```
 
-:::warning{title="Жодна з цих чотирьох команд не існує"}
-Перевірте команди за допомогою:
-
-```
-$ verum grammar          # не існує
-error: unrecognized subcommand 'grammar'
-$ verum disasm           # не існує
-error: unrecognized subcommand 'disasm'
-verum --help    ->  жодне з цих імен не з'являється
-```
-
-Щоб перевірити файл на відповідність граматиці сьогодні, використовуйте `verum check FILE` — ця команда
-розбирає та перевіряє типи, а синтаксична помилка повідомляється із зазначенням
-продукції, яка очікувалася. Щоб ознайомитися з граматикою, читайте
-`grammar/verum.ebnf`; це оголошене джерело істини проєкту, яке
-підтримується в узгодженості з парсером шляхом вимірювань.
-:::
-
-## Версія {#version}
-
-Ця сторінка відображає версію граматики **3.0** — 2 423 рядки EBNF.
-Про майбутні редакції буде оголошено в блозі та додано перехресні посилання сюди.
+Синтаксичні помилки повідомляють точний діапазон токена та очікувану конструкцію граматики.
+Щоб безпосередньо переглянути повний машиночитаний вихідний код граматики, відкрийте
+`grammar/verum.ebnf` у репозиторії компілятора.

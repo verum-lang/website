@@ -1,24 +1,26 @@
 ---
 sidebar_position: 4
 title: "Quote、スプライス、および衛生性"
-description: "`quote { ... }` テンプレート言語、スプライス構文、およびマークベースの衛生性モデル。"
+description: "`quote { ... }` テンプレート言語、スプライス形式、`QuoteBuilder`、および sets-of-scopes 衛生性。"
 locale: "ja"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "d7a5786e9ba9bb75"
+canonicalSha256: "b8406e0d1c4a7b0b"
 slug: "/ja/docs/language/meta/quote-and-hygiene"
 ---
 
 # `quote { ... }`、スプライス、および衛生性 {#quote-splicing-and-hygiene}
 
-メタ関数が行う最も重要なことはコードを生成することです。Verum はコンパイル時にコードを構築するための 2 つの機構を公開しています。1 つは命令型の `TokenStream` ビルダー（[トークンストリーム API](./token-api) ページに記載）、もう 1 つは宣言型の `quote { ... }` テンプレートであり、ほとんどすべてのマクロ本体はこちらの形式を使用します。
+Verum はコンパイル時にコードを構築するための 2 つの方法を提供します：宣言的な `quote { ... }` テンプレート（`meta fn` 本体内での主要な形式）と、命令的な `QuoteBuilder` / `TokenStream` API（[トークンストリームの構築](#building-token-streams)および[トークンストリーム API](./token-api)で説明）です。
 
-このページでは、quote 構文、スプライス演算子、そして「マクロが導入した変数が自分の変数をシャドウイングしてしまう」という古典的なバグを防ぐ**衛生性（ハイジーン）モデル**について説明します。
+このページでは、クォート、`grammar/verum.ebnf` に定義されたすべてのスプライス演算子、および意図しない名前捕捉を防ぐ **sets-of-scopes 衛生性モデル**について解説します。
 
-## `quote { ... }` — AST を値とする式 {#quote-an-ast-valued-expression}
+## `quote { ... }` — トークンストリーム式 {#quote-a-token-stream-expression}
 
-`quote { tokens }` は、値が `TokenStream` — コンパイラがマクロ展開時にプログラムへスプライスバックするトークン列 — となる式です。quote 内のトークンは周囲のメタ関数に対して**型検査されません**。スプライス後、展開位置において一度だけ型検査されます。
+`quote { tokens }` は、波括弧内のバランスの取れたトークンツリーを含む `TokenStream` へと評価されます。クォートされたトークンはクォート時にバランスの取れたトークンツリーとして構文検査され、展開された後でスプライス先の箇所にて型検査されます：
 
 ```verum
+mount core.meta.token.TokenStream;
+
 meta fn simple() -> TokenStream {
     quote {
         print("hello");
@@ -28,35 +30,42 @@ meta fn simple() -> TokenStream {
 }
 ```
 
-`simple()` の結果は `TokenStream` です。これがプログラムにスプライスされると、パーサーはこれら 3 つの文を読み取り、スプライス位置のコンテキストに対して型検査を行います。
-
 ### マルチトークン quote {#multi-token-quotes}
 
-quote には、ターゲット位置で文法が許可する任意の形状を含めることができます。
+quote は、ターゲットのスプライス箇所で有効な任意の文法単位を生成できます：
 
 - **式 quote**：`quote { x + 1 }`
 - **文 quote**：`quote { let y = f(); }`
-- **アイテム quote**：`quote { pub fn g(x: Int) -> Int { x * 2 } }`
+- **アイテム quote**：`quote { public fn g(x: Int) -> Int { x * 2 } }`
 - **ブロック quote**：`quote { { let a = 1; a + 1 } }`
 
-コンパイラはスプライス時に、スプライス位置がその形状と互換性があるかを検査します。不一致があると、それを生成した `quote { ... }` を指し示す **E0410 unexpected token in splice** が出力されます。
+不正な quote 構文やスプライス形式の不一致があると、`M400`（`InvalidQuoteSyntax`）、`M401`（`UnquoteOutsideQuote`）、`M407`（`InvalidTokenTree`）、または `M409`（`RepetitionMismatch`）が出力されます。
 
-## スプライス構文 {#splice-forms}
+## スプライス形式 {#splice-forms}
 
-quote は周囲を参照できて初めて有用になります。Verum はそれぞれ異なるセマンティクスを持つ 5 つのスプライス構文を提供します。
+文法（`grammar/verum.ebnf` `quote_expr`）は、`quote { ... }` 内に 5 つのスプライス構文を定義しています：
 
-### `${expr}` — 値から AST へのスプライス {#expr-value-into-ast-splice}
+```ebnf
+quote_expr          = 'quote' , [ '(' , stage_level , ')' ] , '{' , token_tree , '}' ;
+quote_interpolation = splice_operator , ( identifier | '{' , expression , '}' ) ;
+splice_operator     = '$' , { '$' } ;
+quote_repetition    = splice_operator , '[' , 'for' , pattern , 'in' , expression , '{' , token_tree , '}' , ']' ;
+quote_stage_escape  = '$' , '(' , 'stage' , stage_level , ')' , '{' , expression , '}' ;
+quote_lift          = 'lift' , '(' , expression , ')' ;
+```
 
-メタ時に `expr` を評価し、その値を周囲の quote にスプライスします。スプライスされる値は、コンパイラがトークンへ戻せるもの — すなわち `TokenStream`、リテラル、`Ident`、または `Quotable` 実装がスコープ内にある任意の型 — でなければなりません。
+### `${expr}` — 式スプライス {#expr-expression-splice}
+
+コンパイル時に `expr` を評価し、結果のトークンを囲んでいる quote 内へスプライスします。`TokenStream`、`Token`、リテラル、または `ToTokens` を実装する値を受け入れます：
 
 ```verum
 meta fn answer() -> TokenStream {
     let n: Int = 42;
-    quote { let result = ${n}; }          // リテラル `42` をスプライスします
+    quote { let result = ${n}; }  // リテラル 42 をスプライスする
 }
 ```
 
-コンパイラが提供する式、型、アイテム、またはパターンは、`ToTokens` を通じてそのトークンを出力できます。入力は元のトークン順序とソース位置を保持します。変換後のノードは現在の構文を出力します。型構文パラメータには `core.meta.contexts.Type` を使用してください。裸の `Type` は宇宙（universe）を表します。
+コンパイラ提供の AST ハンドル（`MetaExpr`、`core.meta.contexts.Type`、`Item`、`Pattern`、`Statement`、`MetaBlock`）は `ToTokens` を実装しています。`to_tokens()` を呼び出すとトークンの順序とソーススパンが保持されます（注意：裸の `Type` は宇宙（universe）を指すため、型構文ハンドルは `core.meta.contexts.Type` と綴ってください）：
 
 ```verum
 mount core.meta.contexts.{AstAccess, MetaExpr, ToTokens};
@@ -67,32 +76,38 @@ public meta fn expression(node: &MetaExpr) -> TokenStream using AstAccess {
 }
 ```
 
-### `$var` — 識別子に対する `${var}` の省略記法 {#var-shorthand-for-var-on-identifiers}
+### `$var` — 識別子の省略記法 {#var-identifier-shorthand}
 
-利便性のための構文です。次の 2 行は等価です。
+単一の変数束縛をスプライスする際の `${var}` の省略記法です：
 
 ```verum
-fn both_spellings(name: Text) {
+fn both_spellings(name: TokenStream) {
     let a = quote { let $name = 0; };
     let b = quote { let ${name} = 0; };
 }
 ```
 
-`$var` 形式では、`var` の名前がターゲット位置で識別子として構文解析できる必要があります。それ以外のもの（式、パス、型式）には `${...}` を使用してください。
+複合式、フィールドアクセス、またはメソッド呼び出しをスプライスする場合は常に `${expr}` を使用してください。
 
-### `$[ for ... ]` — 反復 {#for-iteration}
+### `$[for pattern in iter { ... }]` — 反復 {#for-pattern-in-iter-repetition}
 
-反復処理によってトークン列を生成します。内包表記の本体自体が quote 風の構文であり、さらにスプライスを含めることができます。
+任意のコンパイル時イテラブルにわたってクォートされたテンプレートを反復します：
 
 ```verum
-meta fn derive_get<T>() -> TokenStream using [TypeInfo] {
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.TypeInfo;
+
+meta fn derive_getters<T>() -> TokenStream using [TypeInfo] {
     let fields = TypeInfo.fields_of<T>();
-    let type_name = TypeInfo.name_of<T>();
+    let type_tok = Token.ident(TypeInfo.name_of<T>());
     quote {
-        implement ${type_name} {
+        implement $type_tok {
             $[for f in fields.iter() {
-                pub fn ${Ident.from(&f"get_{f.name}")}(&self) -> ${f.ty} {
-                    self.${f.name}.clone()
+                let getter = Token.ident(f"get_{f.name}");
+                let field_tok = Token.ident(f.name.clone());
+                let ty_tok = Token.ident(f.type_name.clone());
+                public fn $getter(&self) -> $ty_tok {
+                    self.$field_tok.clone()
                 }
             }]
         }
@@ -100,58 +115,76 @@ meta fn derive_get<T>() -> TokenStream using [TypeInfo] {
 }
 ```
 
-（引数リストのように）カンマ区切りのリストが必要な場合は、`$[ for ..., sep = "," ]` を使って区切り文字を出力できます。
+反復されるストリーム間に明示的な区切り文字（引数リスト内のカンマなど）が必要な場合は、`List<TokenStream>` を構築して `core.meta.quote.join_with(streams, sep)` で結合してください。
 
-### 条件付き出力 {#conditional-emission}
+### 条件付き生成 {#conditional-emission}
 
-quote 本体には専用の `$[if ...]` 構文はありません。条件付きでトークンを出力するには、メタ時に quote を構築します。
+`quote` は独立した `$[if ...]` 構文を導入しません。通常の Verum の `if` 式で条件付きフラグメントを計算し、結果の `TokenStream` をスプライスしてください：
 
 ```verum
-let emit_trace = debug_mode;
-let trace = if emit_trace {
-    quote { CompileDiag.emit_note(&"generated fn foo", Span.current()); }
-} else {
-    TokenStream.empty()
-};
-quote {
-    fn foo() {
-        let x = 1;
-        ${trace}
-        x
+mount core.meta.token.TokenStream;
+mount core.meta.contexts.{CompileDiag, Hygiene};
+
+meta fn build_fn(debug_mode: Bool) -> TokenStream
+    using [CompileDiag, Hygiene]
+{
+    let trace = if debug_mode {
+        quote { print("entering foo"); }
+    } else {
+        TokenStream.empty()
+    };
+    quote {
+        fn foo() -> Int {
+            let x = 1;
+            $trace
+            x
+        }
     }
 }
 ```
 
-条件分岐はスプライス文法ではなく Verum 本体側に置かれるため、表面構文を小さく合成可能なものに保てます。
+### `$$var`、`$(stage N){ expr }`、および `lift(expr)` — マルチステージスプライス {#var-stage-n-expr-and-lift-expr-multi-stage-splices}
 
-### `$$var` — 生スプライス（マルチステージエスケープ） {#var-raw-splice-multi-stage-escape}
+`quote(M) { ... }` は明示的な下位ステージ `M` を対象とします（常に囲んでいるステージより厳密に小さくなります — たとえば `meta(2) fn` 内の `quote(1) { ... }`、`meta(3) fn` 内の `quote(2) { ... }`）。ネストされた quote の内部では：
 
-マルチステージ quote（`quote(2) { ... }`、`quote(3) { ... }`）において、外側のステージからの参照は、1 つのステージ境界を越えるために `$$`、2 つ越えるために `$$$` というように記述する必要があります。二重ドル記号が現れるのはこの場所だけです。これが必要になる場面については[ステージング](./staging)ページを参照してください。
+- `$var` は直接囲んでいる quote（ステージ `N - 1`）へスプライスします。
+- `$$var` は外側の quote 境界を 1 つ越えます（ステージ `N - 2`）。`$$$var` は 2 つ越え、以下同様に続きます。
+- `$(stage N){ expr }` はステージ `N` で `expr` を明示的に評価します。
+- `lift(expr)` は現在のステージでコンパイル時の値をトークンへ持ち上げます。
+
+完全な例とステージ算術については[マルチステージクォーティング](./staging)を参照してください。
 
 ## トークンストリームの構築 {#building-token-streams}
 
-`core.meta.quote.QuoteBuilder` はプログラム的にトークンストリームを構築します。名前には `ident` を、ソース表記には `core.meta.token.Keyword` で表現される `keyword` を使用します。表記は大文字と小文字を区別します。たとえば、`"fn"`、`"Some"`、`"mount"` はそれぞれ異なる 3 つのキーワードトークンを生成します。`Keyword.from_name(&name)` は未認識の表記に対して `Maybe.None` を返します。それを直接 `QuoteBuilder.keyword` に渡すとパニックします。
+`core.meta.quote.QuoteBuilder` はトークンストリームをプログラム的に構築します。名前には `ident` を、また `core.meta.token.Keyword` で表現されるソース綴りには `keyword` を使用します。綴りは大文字・小文字を区別し、`"fn"`、`"Some"`、および `"mount"` は異なるキーワードトークンを生成します。`Keyword.from_name(&name)` は認識されない綴りに対して `Maybe.None` を返します。認識されない綴りを直接 `QuoteBuilder.keyword` に渡すとパニックします。
 
-`new_spanned(span)` と `with_span(span)` は、新しく出力されるリーフおよびグループ区切り文字のスパンを設定します。`splice(stream)` は渡されたツリーとその元のスパンを保持します。`operator("->")` は、1 番目に `Joint` スペーシング、2 番目に `Alone` スペーシングを持つ 2 つの句読点トークンを出力します。
+`new_spanned(span)` および `with_span(span)` は、新しく出力されるリーフおよびグループ区切り文字の `MetaSpan` を設定します。`splice(stream)` は渡されたツリーと元のスパンを保持します。`operator("->")` は、最初のトークンに `Spacing.Joint`、2番目のトークンに `Spacing.Alone` を設定した 2 つの句読点トークンを出力します。
 
 ```verum
+mount core.meta.quote.QuoteBuilder;
+mount core.meta.token.TokenStream;
+
 fn declaration() -> TokenStream {
-    let body = QuoteBuilder.new().let_binding("copy", TokenStream.ident("input")).build();
-    QuoteBuilder.new().function("read", TokenStream.ident("input"), TokenStream.ident("Int"), body).build()
+    let body = QuoteBuilder.new()
+        .let_binding("copy", TokenStream.ident("input"))
+        .build();
+    QuoteBuilder.new()
+        .function("read", TokenStream.ident("input"), TokenStream.ident("Int"), body)
+        .build()
 }
 ```
 
-`core.meta.quote.join_with(streams, separator)` は、隣接するストリームの間に separator のコピーを挿入し、それらのグループ境界を保持します。空の入力に対しては空のストリームを返します。単一要素の入力は元のトークンをそのまま保持します。
+`core.meta.quote.join_with(streams, separator)` は、グループ境界を保持したまま隣接するストリームの間に区切り文字のコピーを挿入します。空リストに対しては `TokenStream.empty()` を返し、要素が 1 つの場合は元のトークンをそのまま保持します。
 
-コンパイル時には、`QuoteBuilder.interpolate` が `T: ToTokens` を `to_tokens` 経由で変換し、結果のストリームをスプライスします。`QuoteBuilder.join` は同じ境界を持つ `List<T>` を受け取り、要素間に句読点としてセパレータテキストを出力します。どちらのメソッドも `AstAccess` コンテキストを必要とします。
+コンパイル時には、`QuoteBuilder.interpolate` は `T: ToTokens` を `to_tokens()` 経由で変換し、結果のストリームをスプライスします。`QuoteBuilder.join` は同じ境界を持つ `List<T>` を受け取り、要素間に区切り記号トークンを出力します。どちらのメソッドも `AstAccess` コンテキストを必要とします。
 
 ## 衛生性モデル {#the-hygiene-model}
 
-マクロが解決する「このソースパターンをあの展開結果で置き換える」という問題には、よく知られた危険が伴います。すなわち、展開結果が呼び出し側の期待する名前と偶然衝突する名前を導入してしまう可能性です。Verum の衛生性モデルは、すべての識別子に対して**展開コンテキスト**（*マーク*の集合）を追跡することでこれを排除します。
+Verum は **sets-of-scopes 衛生性**（`crates/verum_compiler/src/hygiene/`）を実装しています。すべての識別子は不透明なスコープマークの集合（`ScopeSet` / `SyntaxContext`）を持ちます。名前解決は、そのスコープ集合が参照側のスコープ集合の部分集合となる束縛のうち、最も具体的な一致を選択します。
 
-### マーク {#marks}
+### マークによる意図しない捕捉の防止 {#marks-prevent-accidental-capture}
 
-マークは、quote ブロックに入るたびにコンパイラが生成する不透明なトークンです。quote 内で導入されたすべての識別子には現在のマークが刻印されます。2 つの識別子は、互換性のあるマークの集合を共有する場合にのみ同じ束縛とみなされます。
+quote の展開ごとに新しいマークが発行されます。quote 内で導入された束縛はそのマークを保持するため、呼び出し側コードの束縛と衝突することはありません：
 
 ```verum
 meta fn opaque_bind() -> TokenStream {
@@ -163,121 +196,106 @@ meta fn opaque_bind() -> TokenStream {
 
 fn caller() {
     let y = 100;
-    let result = @opaque_bind();    // 展開結果の `y` は呼び出し側の `y` ではない
-    // result は 200、呼び出し側の `y` は依然として 100
+    // マクロの `y` と呼び出し側の `y` は異なるスコープ集合を持つため、
+    // 呼び出し側の `y` は 100 のまま保たれる。
 }
 ```
-
-展開結果の `y` と呼び出し側の `y` は異なるマーク集合を持つため、同じ名前を共有していてもコンパイラはこれらを異なる束縛として扱います。
 
 ### スプライスされた識別子は呼び出し側のマークを保持する {#spliced-identifiers-keep-caller-marks}
 
-`${expr}` を通じて識別子を quote にスプライスすると、その識別子は*スプライスされた場所*のマークではなく、*作成された場所*のマークを保持します。
+呼び出し側が識別子をマクロに渡し、マクロが `$name` または `${name}` 経由でそれをスプライスすると、その識別子は元のスコープ集合を保持するため、引き続き呼び出し側の束縛へと解決されます：
 
 ```verum
-meta fn assign_to(name: Ident, val: Int) -> TokenStream {
+meta fn assign_to(name: TokenStream, val: Int) -> TokenStream {
     quote {
-        let $name = ${val};   // $name は呼び出し側のマークを保持する
+        $name = ${lift(val)};
     }
-}
-
-fn caller() {
-    let counter = 0;
-    @assign_to(counter, 99);
-    // caller.counter は 99 になる — スプライスされた `counter` は
-    // 期待どおり呼び出し側の束縛に解決される。
 }
 ```
 
-これこそがマクロを合成可能にする性質です。マクロ作成者は呼び出し側から識別子を受け取り、それを quote に織り込むことができ、その識別子はスプライス位置でも呼び出し側の束縛を参照し続けます。
+### 衛生性違反 {#hygiene-violations}
 
-### 明示的なキャプチャ — エスケープハッチ {#explicit-capture-the-escape-hatches}
-
-不透明なデフォルト動作により、偶発的なキャプチャバグのクラス全体が捕捉されます。真にインライン的なマクロのように、マクロに呼び出し側の束縛を参照させ*たい*場合は、識別子をパラメータとして渡し、`${name}` または `$name` でスプライスしてください。スプライスは呼び出し側のマークを保持するため、quote 本体が宣言していなくてもその識別子は呼び出し側の束縛に解決されます。
-
-quote 内の識別子が、そこで導入されたわけでもスプライスされたわけでもない場合、コンパイラは次の 2 つのスパンを伴う**衛生性違反（hygiene violation）**（`MacroError` として分類）を発生させます。
-
-- プライマリスパン：quote 内の違反している識別子。
-- セカンダリスパン：呼び出し側スコープ内で、その識別子が本来解決されていたはずの最も近い束縛。
-
-診断のヘルプ行は常に安全な修正策 — 識別子をパラメータとして受け取るか、新しい束縛に `Hygiene.gensym` を使用すること — を提案します。
+スプライス置換の後、コンパイラは展開されたトークンに衛生性違反（`M402` `HygieneViolation`、`M404` `ScopeResolutionFailed`、`M408` `CaptureNotDeclared`）がないか再検査します。マクロが呼び出し側の束縛を参照する必要がある場合は、`quote` 内で暗黙的に名前を記述するのではなく、パラメータとして明示的に受け取ってスプライスしてください。
 
 ### `Hygiene.gensym` {#hygiene-gensym}
 
-ループカウンタや借用用の一時変数など、新しい識別子が必要な場合は `Hygiene.gensym` を使用します。
+quote が呼び出し間で互いに区別されなければならない一時変数やラベルを導入する場合は、`Hygiene` コンテキストから新しい名前を要求します：
 
 ```verum
-meta fn with_lock(body: BlockAst) -> TokenStream using [Hygiene] {
-    let g = Hygiene.gensym("_lock_guard");
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.Hygiene;
+
+meta fn with_lock(body: TokenStream) -> TokenStream using [Hygiene] {
+    let g = Token.ident(Hygiene.gensym("lock_guard"));
+    let res = Token.ident(Hygiene.gensym("result"));
     quote {
-        let $g = self.lock.acquire();
-        let _result = ${body};
-        drop($g);
-        _result
+        {
+            let $g = self.lock.acquire();
+            let $res = $body;
+            drop($g);
+            $res
+        }
     }
 }
 ```
 
-`gensym("foo")` は、新しい `N` に対して `foo_{N}` として表示され、真新しいマークを帯びた識別子を生成します。呼び出し側が書いたどの識別子とも、また同じマクロ内や他のマクロ内の他のどの `gensym` とも衝突しないことが保証されています。
+`Hygiene.gensym(base)` は、ユーザーコードや他の展開と衝突しないことが保証された一意の `Text` 名を返します。マルチステージコードでは、`Hygiene.stage_unique_ident(base)` がステージ情報を組み込むため、ステージ境界を越えても名前が重複しません。
 
-### `Hygiene.call_site()` と `def_site()` {#hygiene-callsite-and-defsite}
+### `Hygiene.call_site()`、`def_site()`、および `mixed_site()` {#hygiene-callsite-defsite-and-mixedsite}
 
-診断では 2 つのスパンが頻繁に必要になります。
+3つすべてが `MetaSpan` を返します：
 
-- `Hygiene.call_site()` — マクロが呼び出された位置のスパン。
-- `Hygiene.def_site()` — マクロが定義された位置のスパン。
+- **`Hygiene.call_site()`** — マクロが呼び出されたソース位置および衛生性コンテキスト。呼び出し側の診断に使用します。
+- **`Hygiene.def_site()`** — マクロが定義された位置および衛生性コンテキスト。マクロ内部のヘルパーおよび内部エラーに使用します。
+- **`Hygiene.mixed_site()`** — 定義側の解決セマンティクスを持つ呼び出し側の位置。
 
-呼び出し側の責任によるエラー（「あなたの型には `name` フィールドがありません」）には `call_site()` を、マクロ側の責任によるエラー（「内部エラー：`my_helper` に不正な AST が渡されました」）には `def_site()` を使用してください。
+## Quote のデバッグと展開トレース {#quote-debugging-and-expansion-traces}
 
-## quote のデバッグ {#quote-debugging}
-
-`verum build`（または `verum check`）に `--show-expansions` を渡すと、ビルド内のすべてのマクロについて展開後のソースがダンプされ、スパンと衛生性マークが保持されるため、どの識別子がどのコンテキストを帯びているかを正確に確認できます。LSP もマクロ呼び出しにホバーした際に同じ展開結果をインラインで表示します。
-
-衛生性に関する疑問が微妙な場合は、マクロ内部から `CompileDiag.emit_note(...)` を通じて構造化診断を出力してください。この注記は標準の診断パイプラインに組み込まれ、そのソーススパンはコンパイラが割り当てた衛生性コンテキストを保持します。
+`meta fn` の内部では、`CompileDiag.emit_note(...)` で診断のパンくずリストを出力して、コンパイル中に生成されたトークンとスパンを検査できます（CLI の `--show-expansions` フラグは現在 `verum build` や `verum check` には実装されていません）。
 
 ### プログラムによる展開トレース {#programmatic-expansion-trace}
 
-展開器を直接駆動するツール（LSP 側のマクロインスペクタ、カスタム展開ハーネス、結合テスト）向けに、`ExpansionConfig.debug_bindings = true` でオプトインすると、展開器はすべての束縛イベントの順序付きトレースを記録します。デフォルトは `false` であり、本番コード生成のホットパスはゼロアロケーションに保たれます。
+`QuoteExpander` を直接駆動するコンパイラツールやテストでは、`ExpansionConfig.debug_bindings = true`（デフォルトは `false`、無効時はゼロアロケーション）を有効にすることで、6つの衛生性チョークポイントの順序付きトレースを記録できます：
 
-6 つのチェックポイントが時系列で記録されます。
+| イベント種別 | 記録されるタイミング |
+|--------------|----------------------|
+| `EnterQuote` | `enter_quote` が quote のネスト深度を増加させたとき |
+| `ExitQuote` | `exit_quote` が quote のネスト深度を減少させたとき |
+| `Binding(BindingKind)` | `process_binding` が `Variable`、`Parameter`、`Function`、`Type`、`Macro`、`Pattern`、または `Label` を登録したとき |
+| `Reference` | `process_reference` が識別子の使用を処理したとき |
+| `Splice` | `$name` スプライスが束縛ルックアップへ解決されたとき |
+| `Lift` | `lift(expr)` 式が処理されたとき |
 
-| イベント種類 | タイミング |
-|--------------|------------|
-| `EnterQuote` | `enter_quote` がネスト深度を増やしたとき。 |
-| `ExitQuote` | `exit_quote` がネスト深度を減らしたとき。 |
-| `Binding(BindingKind)` | `process_binding` を通じて束縛が登録されたとき。バリアントは `Variable` / `Parameter` / `Function` / `Type` / `Macro` / `Pattern` / `Label` を保持するため、コンシューマは `let` とパラメータや関数/型/マクロ/パターン/ラベルを区別できます。 |
-| `Reference` | `process_reference` を通じて識別子参照が処理されたとき。 |
-| `Splice` | スプライス（`$name`）が束縛ルックアップに解決されたとき。 |
-| `Lift` | `lift(expr)` が処理されたとき（評価器が設定されているかどうかを問わない）。 |
+各 `DebugBindingEvent` は `kind`、`name`、`span`、および `depth` を保持しており、`debug_bindings_log()`（借用）および `take_debug_bindings_log()`（排出）を介して公開されます。
 
-各イベントは `kind`、`name`（quote の開始/終了では空）、`span`、および `depth`（`EnterQuote` では更新後、`ExitQuote` では更新前）を保持します。2 つのアクセサがトレースを公開します。
-
-- `debug_bindings_log() -> &List<DebugBindingEvent>` — 記録されたトレースを消費せずに借用します。
-- `take_debug_bindings_log() -> List<DebugBindingEvent>` — バッファを取り出します（ゼロクローン）。パス間でイベントをフラッシュしたいストリーミングコンシューマに適しています。
-
-具体的には、ツールのコンシューマは `debug_bindings = true` で `ExpansionConfig` を構築し、それを新しい `QuoteExpander` に渡し、独自の AST を展開器の `enter_quote` / `process_binding` / `process_reference` / `exit_quote` ライフサイクルに通し、`debug_bindings_log()` を通じて結果のトレースを読み戻します。記録された各イベントは、束縛の種類、束縛された名前、ソーススパン、および観測された quote 深度を保持します。
-
-`debug_bindings = false` の場合、記録はアロケーションの前に短絡終了するため、本番の呼び出し元には一切コストがかかりません。
-
-## 実践例 — 衛生性を備えたゲッター/セッターの derive {#worked-example-a-getter-setter-derive-with-hygiene}
+## 実践例 — 衛生的なゲッター／セッター生成器 {#worked-example-hygienic-getter-setter-generator}
 
 ```verum
-@proc_macro_derive(Accessors)
-pub meta fn derive_accessors<T>() -> TokenStream
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.{TypeInfo, AstAccess, Hygiene};
+
+@derive_macro("Accessors")
+public meta fn derive_accessors<T>() -> TokenStream
     using [TypeInfo, AstAccess, Hygiene]
 {
-    let name = TypeInfo.name_of<T>();
+    let type_tok = Token.ident(TypeInfo.name_of<T>());
     let fields = TypeInfo.fields_of<T>();
 
     quote {
-        implement ${name} {
+        implement $type_tok {
             $[for f in fields.iter() {
-                pub fn ${Ident.from(&f"get_{f.name}")}(&self) -> &${f.ty} {
-                    &self.${f.name}
+                let getter = Token.ident(f"get_{f.name}");
+                let setter = Token.ident(f"set_{f.name}");
+                let field_tok = Token.ident(f.name.clone());
+                let ty_tok = Token.ident(f.type_name.clone());
+                let param = Token.ident(Hygiene.gensym("value"));
+
+                public fn $getter(&self) -> &$ty_tok {
+                    &self.$field_tok
                 }
 
-                pub fn ${Ident.from(&f"set_{f.name}")}(&mut self, value: ${f.ty}) {
-                    self.${f.name} = value;
+                public fn $setter(&mut self, $param: $ty_tok) {
+                    self.$field_tok = $param;
                 }
             }]
         }
@@ -285,12 +303,10 @@ pub meta fn derive_accessors<T>() -> TokenStream
 }
 ```
 
-生成されたすべての識別子（`get_*`、`set_*`、パラメータ `value`、`self` 参照）はマクロの衛生性コンテキストを保持します。呼び出し側が `self` や `value` という名前のフィールドを定義していても影響を受けません。ゲッターとセッターは呼び出し側の束縛ではなく、*自分自身の*束縛を参照します。
-
 ## 関連項目 {#see-also}
 
-- **[コンパイルモデル](./compilation-model)** — quote 展開がいつ実行されるか。
-- **[マクロの種類](./macro-kinds)** — 各マクロ形式で quote がどのように使われるか。
-- **[ステージング](./staging)** — マルチステージの quote、`$$` エスケープ。
-- **[トークンストリーム API](./token-api)** — コード構築の命令型側面。
-- **[診断](./error-codes)** — 衛生性エラーの形状と読み方。
+- **[コンパイルモデル](./compilation-model)** — quote 展開が実行されるタイミング。
+- **[マクロの種類](./macro-kinds)** — 各マクロ形式に quote がどう組み込まれるか。
+- **[ステージング](./staging)** — マルチステージ quote、`lift`、および `$$` エスケープ。
+- **[トークンストリーム API](./token-api)** — `TokenStream`、`Token`、`MetaSpan`、および `CompileDiag`。
+- **[診断](./error-codes)** — `M400`–`M409` quote および衛生性コード。

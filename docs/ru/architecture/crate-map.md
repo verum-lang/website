@@ -4,147 +4,148 @@ title: Карта крейтов
 description: "Документация Verum: карта крейтов."
 locale: "ru"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "794fce59c64415ce"
+canonicalSha256: "fc3a802d9570eac0"
 slug: "/ru/docs/architecture/crate-map"
 ---
 
 # Карта крейтов {#crate-map}
 
-Каждый крейт в рабочем пространстве компилятора Verum — все 39
-участников, перечисленные ниже — с указанием назначения и основных
-точек входа. Рабочее пространство представляет собой единый Cargo
-workspace в каталоге `crates/`; разбиение `Слой 0 → Слой 4` отражает
-порядок зависимостей сборки, а не структуру каталогов.
+Каждый крейт рабочего пространства компилятора Verum — все 42 участника, объявленные в
+корневом `Cargo.toml` — с указанием его роли и ключевых точек входа.
+Рабочее пространство представляет собой единый Cargo workspace в корне репозитория; приведённое ниже
+разделение `Слой 0 → Слой 4` отражает порядок зависимостей при сборке,
+а не структуру каталогов.
 
-## Слой 0 — Фундамент {#layer-0-foundation}
-
-| Крейт | Назначение | Ключевые файлы |
-|-------|------------|----------------|
-| `verum_common` | Общие примитивы семантических типов (`List`, `Text`, `Map`, `Maybe`, …), константы разметки кучи, смещения заголовка выделений — от него зависят все остальные крейты. | `core.rs`, `layout.rs` |
-| `verum_error`  | Централизованная иерархия ошибок: единый тип `VerumError`, доступный из каждого крейта, благодаря чему ошибки между крейтами композируются без `Box<dyn Error>`. | `error.rs` |
-
-## Слой 1 — Парсинг {#layer-1-parsing}
+## Слой 0 — Основа {#layer-0-foundation}
 
 | Крейт | Назначение | Ключевые файлы |
 |-------|------------|----------------|
-| `verum_lexer`        | Токенизация через `logos`. | `token.rs`, `lexer.rs` |
-| `verum_fast_parser`  | Основной парсер рекурсивного спуска — напрямую в AST, без накладных расходов дерева без потерь. Активный парсер, используемый каждым конвейером. | `decl.rs`, `expr.rs`, `ty.rs`, `stmt.rs`, `pattern.rs`, `proof.rs`, `parser.rs`, `recovery.rs`, `attr_validation.rs`, `safe_interpolation.rs` |
-| `verum_parser`       | Парсер для IDE: без потерь (`syntax_bridge::LosslessParser`) и инкрементальный (`IncrementalDocument`). НЕ находится на основном пути компиляции (там работает `verum_fast_parser`), но и не является устаревшим: `verum_lsp` строит на нём форматирование, диагностики и семантические токены, а `verum_types` и `verum_vbc` также зависят от него. 11.7 тыс. строк. | `syntax_bridge.rs`, `incremental.rs`, `ast_sink.rs` |
-| `verum_ast`          | Определения узлов AST. | `expr.rs`, `ty.rs`, `pattern.rs`, `decl.rs` |
-| `verum_syntax`       | Инфраструктура синтаксического дерева без потерь (красно-зелёное дерево), используемая форматтером, IDE и инструментами структурного редактирования. | `lib.rs` |
+| `verum_common` | Общие примитивы семантических типов (`List`, `Text`, `Map`, `Set`, `Maybe`, `Shared`), канонические константы компоновки CBGR и смещения заголовка аллокации — от этого крейта зависит каждый другой крейт компилятора. | `semantic_types.rs`, `layout.rs`, `cbgr.rs`, `shared.rs` |
+| `verum_error`  | Централизованная иерархия ошибок: единый `VerumError`, доступный из любого крейта, что позволяет ошибкам разных крейтов компоноваться без динамического оборачивания. | `error.rs`, `unified.rs`, `context.rs` |
+
+## Слой 1 — Разбор {#layer-1-parsing}
+
+| Крейт | Назначение | Ключевые файлы |
+|-------|------------|----------------|
+| `verum_lexer`        | Токенизация через `logos`, а также лексический анализ с сохранением пробелов и комментариев (trivia) для инструментов IDE. | `token.rs`, `lexer.rs`, `lossless.rs` |
+| `verum_fast_parser`  | Основной парсер рекурсивного спуска — разбор напрямую в AST без накладных расходов на дерево без потерь. Активный парсер, используемый конвейером компиляции. | `decl.rs`, `expr.rs`, `ty.rs`, `stmt.rs`, `pattern.rs`, `proof.rs`, `parser.rs`, `recovery.rs`, `attr_validation.rs`, `safe_interpolation.rs` |
+| `verum_parser`       | Парсер для IDE: без потерь (`syntax_bridge::LosslessParser`) и инкрементальный (`IncrementalDocument`). Не участвует в тракте компиляции (им владеет `verum_fast_parser`), но используется `verum_lsp` для форматирования, диагностики и семантических токенов, а также в `vtest` и интеграционных тестах. | `syntax_bridge.rs`, `incremental.rs`, `ast_sink.rs`, `recovery_parser.rs` |
+| `verum_ast`          | Определения узлов AST, реестр метафункций (`meta_fn.rs`) и структурное кодирование определений исходного кода. | `expr.rs`, `ty.rs`, `pattern.rs`, `decl.rs`, `meta_fn.rs`, `source_definition.rs` |
+| `verum_ast_derive`   | Крейт процедурных макросов (`#[derive(DefinitionNode)]`), генерирующий поверхностные, структурно ограниченные кодировщики полей для идентификации определений в `verum_ast`. | `lib.rs` |
+| `verum_syntax`       | Инфраструктура синтаксического дерева без потерь (красно-зелёное дерево), используемая форматтером, IDE и инструментами структурного редактирования. | `lib.rs`, `green.rs`, `red.rs`, `syntax_kind.rs`, `incremental.rs` |
 
 ## Слой 1.5 — Общие типы протоколов {#layer-1-5-shared-protocol-types}
 
 | Крейт | Назначение | Ключевые файлы |
 |-------|------------|----------------|
-| `verum_protocol_types` | Базовые **только определения типов** для протоколов, GAT, предикатов CBGR и решётки специализаций, без логики верификации. Располагается между `verum_ast` и крейтами типов/SMT, чтобы `verum_types` и `verum_smt` могли зависеть от него без циклических зависимостей. | `lib.rs` |
+| `verum_protocol_types` | Базовые **только определения типов** для протоколов, GAT, предикатов CBGR и решётки специализаций, без логики верификации. Расположен между `verum_ast` и крейтами типизации/SMT, чтобы и `verum_types`, и `verum_smt` могли зависеть от него без циклических зависимостей. | `lib.rs`, `protocol_base.rs`, `gat_types.rs`, `cbgr_predicates.rs`, `specialization.rs` |
 
 ## Слой 2 — Система типов и верификация {#layer-2-type-system-verification}
 
 | Крейт | Назначение | Ключевые файлы |
 |-------|------------|----------------|
-| `verum_types`        | Вывод типов, унификация, типы-уточнения, зависимые типы, кубические типы, когерентность протоколов, проверка исчерпываемости, разрешение контекстов, вывод родов (kinds), вариантность, учёт использования QTT. | `infer/`, `unify.rs`, `refinement.rs`, `cubical.rs`, `cubical_bridge.rs`, `protocol.rs`, `exhaustiveness/`, `proof_checker.rs`, `core_metadata.rs`, `core_pipeline.rs` |
-| `verum_cbgr`         | Набор анализа трёхуровневых ссылок (CBGR — Capability/Bounds/Generation/Region, ссылки с поколениями и возможностями). Все статические анализы, решающие, можно ли продвинуть ссылку `&T` с Уровня 0 (по умолчанию, проверяемого во время выполнения) на Уровень 1 (доказано безопасной). | `tier_analysis.rs`, `escape_analysis.rs`, `ownership_analysis.rs`, `concurrency_analysis.rs`, `lifetime_analysis.rs`, `nll_analysis.rs`, `polonius_analysis.rs`, `smt_alias_verification.rs`, `points_to_analysis.rs`, `predicate_abstraction.rs`, `dominance_analysis.rs` |
-| `verum_smt`          | Слой SMT с маршрутизацией по возможностям: портфельный исполнитель поверх подключаемого трейта адаптера решателей, хранилище сертификатов, мост воспроизведения доказательств, бэкенды для типов-уточнений / зависимых типов / исчерпываемости, кубические тактики, мост к ядру разделяющей логики. Интерфейс бэкенда не привязан к конкретному решателю; конкретные адаптеры скрыты за флагами сборки. | `capability_router.rs`, `portfolio_executor.rs`, `solver_adapters.rs`, `solver_capability.rs`, `proof_search.rs`, `cubical_tactic.rs`, `cert_store.rs`, `refinement_backend.rs`, `dependent_backend.rs`, `exhaustiveness_backend.rs`, `separation_kernel_bridge.rs` |
-| `verum_verification` | Логика Хоара, генератор условий верификации (VCGen), уровни постепенной верификации, вычисление тактик, верификатор зависимых типов, воспроизведение сертификатов, точка входа для повторной проверки ядром. | `hoare_logic.rs`, `vcgen.rs`, `level.rs`, `proof_validator.rs`, `tactic_evaluation.rs`, `dependent_verification.rs`, `cert_replay.rs`, `kernel_recheck.rs`, `passes/` |
-| `verum_kernel`       | **Доверенное ядро в стиле LCF — единственный компонент доверенной вычислительной базы (TCB).** Проверщик термов доказательств (`proof_checker.rs` + варианты NbE / meta), реестр аксиом, реестр ссылок на долговые обязательства (IOU) фреймворков, батарея канонических правил, диспетчеризация интринсиков, экспортёры корректности для Lean / Coq / Isabelle / Agda, дифференциальный проверщик, разделяющая логика, кубические примитивы. Бюджет аудита: один рецензент за одну сессию. | `proof_checker.rs`, `proof_checker_nbe.rs`, `proof_checker_meta.rs`, `proof_tree.rs`, `axiom.rs`, `kernel_registry.rs`, `canonical_battery.rs`, `intrinsic_dispatch.rs`, `differential.rs`, `soundness/` (бэкенды lean / coq / isabelle / agda + экспорт корпуса) |
-| `verum_core`         | Типизированное промежуточное представление конвейера (IR) — стабильный контракт между `verum_ast` и `verum_kernel`. Вынесено, чтобы этапы верификации не выводили повторно одни и те же факты уровня IR из сырых узлов AST. | `expr.rs`, `ty.rs`, `module.rs`, `obligation.rs` |
-| `verum_diagnostics`  | Форматирование ошибок, диапазоны исходного кода, метки, фрагменты кода. | `diagnostic.rs` |
-| `verum_modules`      | Разрешение модулей, параллельный загрузчик, проверка когерентности, разрешитель пакетов `cog`, обработка монтирования файлов, распространение сведений об уточнениях, таблицы видимости и экспорта. | `loader.rs`, `resolver.rs`, `coherence.rs`, `parallel.rs`, `cog_resolver.rs`, `file_mount.rs`, `exports.rs`, `imports.rs`, `visibility.rs` |
+| `verum_types`        | Вывод типов, унификация, типы-уточнения, зависимые типы, кубические типы, когерентность протоколов, проверка исчерпываемости, разрешение контекстов, вычислительные свойства, вывод родов (kinds), вариантность, отслеживание использования QTT и шардированное индексирование метаданных `VRMETA2`. | `infer/`, `unify.rs`, `refinement.rs`, `cubical.rs`, `cubical_bridge.rs`, `protocol.rs`, `exhaustiveness/`, `proof_obligations.rs`, `computational_properties.rs`, `core_metadata.rs`, `core_metadata_index.rs`, `core_pipeline.rs` |
+| `verum_cbgr`         | Набор анализа ссылок для трёхуровневой модели (CBGR — Counter-Based Generation Reference, ссылки с поколениями и полномочиями). Все виды анализа времени компиляции, решающие, можно ли повысить ссылку `&T` с Уровня 0 (по умолчанию, с проверкой во время выполнения) до Уровня 1 (доказанно безопасной). | `tier_analysis.rs`, `escape_analysis.rs`, `ownership_analysis.rs`, `concurrency_analysis.rs`, `lifetime_analysis.rs`, `nll_analysis.rs`, `polonius_analysis.rs`, `smt_alias_verification.rs`, `points_to_analysis.rs`, `predicate_abstraction.rs`, `dominance_analysis.rs` |
+| `verum_smt`          | Слой SMT с маршрутизацией по возможностям: портфельный исполнитель поверх подключаемого трейта адаптера решателя, хранилище сертификатов, мост воспроизведения доказательств, бэкенды уточнений / зависимых типов / исчерпываемости, кубические тактики, мост к ядру разделения. Интерфейс бэкенда не зависит от конкретного решателя; конкретные адаптеры скрыты за флагами возможностей (feature flags). | `capability_router.rs`, `portfolio_executor.rs`, `solver_adapters.rs`, `solver_capability.rs`, `proof_search.rs`, `cubical_tactic.rs`, `cert_store.rs`, `refinement_backend.rs`, `dependent_backend.rs`, `exhaustiveness_backend.rs`, `separation_kernel_bridge.rs` |
+| `verum_verification` | Логика Хоара, VCGen, уровни постепенной верификации, вычисление тактик, верификатор зависимых типов, воспроизведение сертификатов, точка входа повторной проверки ядром. | `hoare_logic.rs`, `vcgen.rs`, `level.rs`, `proof_validator.rs`, `tactic_evaluation.rs`, `dependent_verification.rs`, `cert_replay.rs`, `kernel_recheck.rs`, `passes/` |
+| `verum_proof`        | Переносимый, отмеченный `#![forbid(unsafe_code)]` нативный проверяющий термов доказательств с нулевыми зависимостями от компилятора или SMT-решателя. Владеет двойными проверяющими сертификатов `verum-native/1` (и `verum-native-funext/1`) на основе подстановки (`proof_checker.rs`) + NbE (`proof_checker_nbe.rs`), допуском с ограниченным воспроизведением и изоляцией в рабочем процессе, экспортом в Lean и автономным бинарным файлом `verum-proof`. | `proof_checker.rs`, `proof_checker_nbe.rs`, `admission.rs`, `derivation.rs`, `limits.rs`, `process.rs`, `lean_export.rs`, `main.rs` |
+| `verum_kernel`       | **Доверенное ядро доказательств в стиле LCF.** Реэкспортирует двойные проверяющие на основе подстановки + NbE из `verum_proof` (`proof_checker.rs`, `proof_checker_nbe.rs`) и предоставляет мета-проверяющий подъёма вселенных, деревья доказательств, реестр аксиом, батарею канонических правил, реестр дифференциальных ядер, диспетчеризацию примитивов, архитектурную проверку типов ATS-V, логику разделения и экспортёры корректности для Lean / Coq / Isabelle / Agda. Бюджет аудита: один рецензент за одну сессию. | `proof_checker.rs`, `proof_checker_nbe.rs`, `proof_checker_meta.rs`, `proof_tree.rs`, `axiom.rs`, `kernel_registry.rs`, `canonical_battery.rs`, `intrinsic_dispatch.rs`, `differential.rs`, `arch.rs`, `arch_anti_pattern.rs`, `soundness/` |
+| `verum_source_proof` | Межпроцессная верификация доказательств из исходного кода и область-ограниченная элаборация (бинарный файл `verum-source-replay`). Элаборирует точный исходный код Verum через `verum_fast_parser` в переносимые нативные суждения `verum_proof` и запускает недоверенное воспроизведение внутри хост-рабочего процесса с ограниченными ресурсами. | `lib.rs`, `main.rs`, `profile.rs`, `scoped.rs`, `finite.rs` |
+| `verum_core`         | Типизированное промежуточное представление (IR) конвейера — стабильный контракт между `verum_ast` и `verum_kernel`, выделенный для того, чтобы этапы верификации использовали общее IR, а не выводили факты заново из сырых узлов AST. | `expr.rs`, `ty.rs`, `module.rs`, `obligation.rs` |
+| `verum_diagnostics`  | Форматирование ошибок, диапазоны исходного кода (spans), метки, фрагменты кода и расширенные рендереры диагностики. | `diagnostic.rs`, `renderer.rs`, `rich_renderer.rs` |
+| `verum_modules`      | Разрешение модулей, параллельный загрузчик, проверяющий когерентности, распознаватель `cog`, обработка монтирования файлов, распространение информации уточнений, таблицы видимости и экспорта. | `loader.rs`, `resolver.rs`, `coherence.rs`, `parallel.rs`, `cog_resolver.rs`, `file_mount.rs`, `exports.rs`, `imports.rs`, `visibility.rs` |
 
-## Слой 3 — Выполнение (с приоритетом VBC) {#layer-3-execution-vbc-first}
+## Слой 3 — Выполнение (VBC-ориентированный) {#layer-3-execution-vbc-first}
 
 | Крейт | Назначение | Ключевые файлы |
 |-------|------------|----------------|
-| `verum_vbc`     | Байткод Verum: набор инструкций, сериализатор/десериализатор, формат архива (`.vbca`), интерпретатор (Уровень 0), целевая генерация кода из типизированного IR, мономорфизатор, таблица интринсиков, переходники FFI, компоновщик в памяти, проверки CBGR во время выполнения. | `instruction.rs`, `bytecode.rs`, `module.rs`, `archive.rs`, `serialize.rs`, `deserialize.rs`, `interpreter/`, `codegen/`, `intrinsics/`, `mono/`, `linker.rs`, `cbgr.rs`, `cbgr_analysis.rs`, `value.rs`, `validate.rs` |
-| `verum_codegen` | Бэкенды LLVM (CPU, Уровень 1) и MLIR (GPU, `@device(gpu)`). Понижают VBC в любой из этих путей; сторона LLVM включает реестр системных вызовов, ветвление по целевому триплу, IR для регистров / SIMD / MMIO / прерываний, вспомогательные функции среды выполнения при кодогенерации; сторона MLIR включает AOT, JIT, обвязку диалектов, генерацию бинарных файлов GPU. | `llvm/vbc_lowering.rs`, `llvm/instruction.rs`, `llvm/target_triple.rs`, `llvm/syscall_registry.rs`, `llvm/runtime.rs`, `mlir/vbc_lowering.rs`, `mlir/aot/`, `mlir/jit/`, `mlir/dialect/`, `link.rs`, `proof_export.rs` |
+| `verum_vbc`     | Байткод Verum (VBC): набор инструкций, сериализатор/десериализатор, формат архива (`.vbca`), интерпретатор (Уровень 0), генерация кода VBC из типизированного исходного кода/IR, мономорфизатор, реестр примитивов, маршалинг/трамплины FFI, компоновщик в памяти, проверки CBGR во время выполнения. | `instruction.rs`, `bytecode.rs`, `format.rs`, `module.rs`, `archive.rs`, `serialize.rs`, `deserialize.rs`, `interpreter/`, `codegen/`, `intrinsics/`, `ffi/`, `mono/`, `linker.rs`, `cbgr.rs`, `cbgr_analysis.rs`, `value.rs`, `validate.rs` |
+| `verum_codegen` | Бэкенды LLVM (CPU, Уровень 1 AOT) и MLIR (GPU, `@device(gpu)`). Понижает VBC напрямую в LLVM IR (плюс встроенные `.ll`-модули примитивов — без прослоек на C/C++) или в диалекты MLIR GPU; сторона LLVM охватывает ветвление по target-triple, реестр системных вызовов, IR для регистров/SIMD/MMIO/прерываний и вспомогательный IR среды выполнения; сторона MLIR охватывает генерацию бинарных файлов GPU для AOT, обвязку диалектов и экспериментальный JIT. | `llvm/vbc_lowering.rs`, `llvm/instruction.rs`, `llvm/target_triple.rs`, `llvm/syscall_registry.rs`, `llvm/runtime.rs`, `llvm/platform_ir.rs`, `llvm/native_intrinsic.rs`, `mlir/vbc_lowering.rs`, `mlir/aot/`, `mlir/jit/`, `mlir/dialect/`, `link.rs`, `proof_export.rs` |
 
 ## Слой 4 — Оркестрация и инструменты {#layer-4-orchestration-tools}
 
 | Крейт | Назначение | Ключевые файлы |
 |-------|------------|----------------|
-| `verum_compiler`    | Оркестрация конвейера компиляции: фазы, механизмы `derive`, гигиена, загрузчик контекста из архива, начальная загрузка встроенной stdlib, контентно-адресуемое хранилище, инкрементальный компилятор, одномодульный путь, поэтапный конвейер, движок линтера, семантические запросы, спецификация цели, конфигурация компоновщика, система профилей. | `pipeline.rs`, `pipeline/`, `phases/`, `derives/`, `hygiene/`, `passes/`, `archive_ctx_loader.rs`, `archive_metadata.rs`, `embedded_stdlib.rs`, `precompile.rs`, `incremental_compiler.rs`, `staged_pipeline.rs`, `core_loader.rs`, `linker_config.rs`, `lint.rs`, `quote.rs` |
-| `verum_stdlib_precompiler` | Автономный бинарный инструмент, создающий `target/precompiled-stdlib/runtime.vbca` и сопутствующие `core_metadata`. Вызывается из `verum_compiler/build.rs`, когда контрольная сумма blake3 кэшированного архива устарела. Вынесен из `verum_cli`, чтобы избежать проблемы «курицы и яйца» для CLI, которому для сборки нужен встроенный архив. | `main.rs` |
-| `verum_lsp`         | Реализация Language Server Protocol (LSP 3.17): автодополнение, диагностики, всплывающие подсказки, действия с кодом, семантические токены, валидация уточнений, подсказки исчерпываемости, подсказки CBGR, встроенные значения, иерархия типов, индекс рабочего пространства, разбор в режиме скрипта. | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `script/` |
+| `verum_compiler`    | Оркестрация конвейера компиляции: фазы, derive-макросы, гигиена, загрузчик контекста архива, начальная загрузка встроенного stdlib, загрузка сопроводительных метаданных `VRMETA2`, контентно-адресуемое хранилище, инкрементальный компилятор, одномодульный тракт, поэтапный конвейер, движок линтера, семантические запросы, спецификация целевой платформы, конфигурация компоновщика, система профилей. | `pipeline.rs`, `pipeline/`, `phases/`, `derives/`, `hygiene/`, `passes/`, `archive_ctx_loader.rs`, `archive_metadata.rs`, `embedded_stdlib.rs`, `embedded_stdlib_metadata.rs`, `core_source.rs`, `core_compiler.rs`, `core_cache.rs`, `precompile.rs`, `incremental_compiler.rs`, `staged_pipeline.rs`, `linker_config.rs`, `lint.rs`, `quote.rs` |
+| `verum_stdlib_precompiler` | Автономный бинарный файл, создающий `target/precompiled-stdlib/runtime.vbca` и сопутствующие метаданные `VRMETA2`. Вызывается из `verum_compiler/build.rs`, когда контрольная сумма BLAKE3 кэшированного архива устарела. Вынесен из `verum_cli`, чтобы избежать циклической зависимости CLI, которому для сборки требуется встроенный архив. | `main.rs` |
+| `verum_lsp`         | Реализация Language Server Protocol (LSP 3.17): автодополнение, диагностика, всплывающие подсказки, действия с кодом, семантические токены, валидация уточнений, подсказки исчерпываемости, подсказки CBGR, встроенные значения, иерархия типов, индекс рабочего пространства, разбор в режиме скриптов. | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `script/` |
 | `verum_dap`         | Сервер Debug Adapter Protocol. | `adapter.rs`, `server.rs`, `session.rs`, `variables.rs` |
-| `verum_workbench` | Хост Verum Studio, анализ проектов, рецензируемые операции агентов и браузерное рабочее пространство. | `src/`, `ui/` |
-| `verum_cli`         | Фронтенд командной строки (бинарный файл `verum`). Содержит все подкоманды: `build`, `run`, `test`, `check`, `lint`, `fmt`, `lsp`, `dap`, `studio`, `repl`, `bench`, `audit`, `audit_gate`, `cache`, `cog_*`, `cubical`, `doc`, `doctor`, `explain`, `export`, `extract`, `fuzz`, `import`, `init`, `lex_mask`, `lint_*`, `llm_tactic`, `owl2`, `proof_*`, `property`, `publish`, `search`, `smt_check`, … | `main.rs`, `commands/` |
-| `verum_integration_tests` | Сквозной интеграционный набор тестов для всего рабочего пространства. | — |
-| `verum_test_support` | Общие вспомогательные модули, на которых строятся тестовые наборы, чтобы фикстуры писались один раз, а не в каждом крейте. От него зависят `verum_types`, `verum_smt` и `verum_verification`. | — |
+| `verum_workbench`   | Хост Verum Studio, анализ проектов, рецензируемые операции агента, интеграция межпроцессной верификации доказательств из исходного кода и веб-интерфейс рабочего пространства. | `src/`, `ui/` |
+| `verum_cli`         | Интерфейс командной строки (бинарный файл `verum`). Содержит все подкоманды: `build`, `run`, `test`, `check`, `lint`, `fmt`, `lsp`, `dap`, `studio`, `repl`, `bench`, `audit`, `audit_gate`, `cache`, `cog_*`, `cubical`, `doc`, `doctor`, `explain`, `export`, `extract`, `fuzz`, `import`, `init`, `lex_mask`, `lint_*`, `llm_tactic`, `owl2`, `proof_*`, `property`, `publish`, `search`, `smt_check`, … | `main.rs`, `commands/` |
+| `verum_integration_tests` | Сквозной пакет интеграционных тестов всего рабочего пространства. | `lib.rs` |
+| `verum_test_support` | Общие вспомогательные средства, на которых строятся тестовые наборы, чтобы фикстуры и стенды замера времени создавались однократно, а не в каждом крейте. | `lib.rs` |
 
 ## Исполнители тестов соответствия (`vcs/`) {#conformance-runners-vcs}
 
-Пять участников рабочего пространства расположены за пределами `crates/`.
-Они являются частью сборки, а не сторонним каталогом, поэтому
-приведены здесь.
+Пять участников рабочего пространства расположены за пределами `crates/`. Они являются частью
+сборки рабочего пространства Cargo, а не отдельным репозиторием.
 
 | Крейт | Назначение | Ключевые файлы |
 |-------|------------|----------------|
-| `vtest`  | Исполнитель набора тестов соответствия. Читает директивы `@test:` / `@level:` / `@tier:` в начале каждой спецификации `.vr` и выполняет указанную в ней фазу — разбор, проверку типов, верификацию, компиляцию, запуск или дифференциальную проверку между уровнями. | `vcs/runner/vtest` |
+| `vtest`  | Исполнитель набора тестов соответствия. Считывает директивы `@test:` / `@level:` / `@tier:` в начале каждого `.vr`-файла спецификации и выполняет указанную в нём фазу — разбор, проверку типов, верификацию, компиляцию, выполнение или дифференциальную проверку между уровнями. | `vcs/runner/vtest` |
 | `vbench` | Исполнитель бенчмарков для уровня `L4-performance`. | `vcs/runner/vbench` |
-| `vfuzz`  | Обвязка фаззинга поверх того же корпуса тестов. | `vcs/runner/vfuzz` |
-| `isabelle_graph_import` | Импортирует граф теорий Isabelle для контура перекрёстной проверки внешним доказателем. | `vcs/tools/isabelle_graph_import` |
-| `meta_engines` | Дифференциальная обвязка, запускающая несколько движков на одном и том же входе и сравнивающая результаты. | `vcs/differential/meta_engines` |
+| `verum_vfuzz` (бинарный файл `vfuzz`) | Инфраструктура фаззинга на основе свойств по корпусу тестов соответствия. | `vcs/runner/vfuzz` |
+| `isabelle_graph_import` | Импортирует граф теорий Isabelle для тракта перекрёстной проверки внешним доказывателем. | `vcs/tools/isabelle_graph_import` |
+| `meta_engines` | Дифференциальная обвязка, сравнивающая движки метавыполнения времени компиляции на одном и том же входе. | `vcs/differential/meta_engines` |
 
 ## Внешние привязки {#external-bindings}
 
-Подпространство `crates/llvm/` содержит встроенные привязки к LLVM/MLIR
-— Verum **не** использует `inkwell` или `melior`; поверхность LLVM/MLIR
-поддерживается внутри репозитория, чтобы компилятор мог зафиксировать
+Подпространство `crates/llvm/` содержит встроенные в дерево исходников привязки LLVM/MLIR
+— Verum **не** использует `inkwell` или `melior`; поверхность
+LLVM/MLIR поддерживается внутри репозитория, чтобы компилятор мог зафиксировать
 ровно тот API LLVM 21.x, на который он опирается.
 
 | Крейт | Назначение |
 |-------|------------|
-| `cvc5-sys`            | Привязки FFI к одному из внешних бэкендов SMT-решателя с опциональной статической компоновкой из вендорных исходников. Адаптеры на стороне решателя управляются флагами сборки; сам слой SMT не зависит от конкретного решателя. |
-| `verum_llvm_sys`      | Низкоуровневые привязки FFI к LLVM и LLD, собираемым из локальных исходников. |
-| `verum_llvm`          | Безопасная обёртка на Rust поверх `verum_llvm_sys` с детальным управлением оптимизациями. |
+| `cvc5-sys`            | FFI-привязки к одному из бэкендов внешних SMT-решателей с опциональной статической линковкой поставляемой версии. Адаптеры стороны решателя управляются флагами возможностей; сам слой SMT не зависит от конкретного решателя. |
+| `verum_llvm_sys`      | Низкоуровневые FFI-привязки к LLVM и LLD, собираемые из локальных исходников. |
+| `verum_llvm`          | Безопасная обёртка на Rust поверх `verum_llvm_sys` с тонким управлением оптимизациями. |
 | `verum_llvm_derive`   | Процедурные макросы для `verum_llvm`. |
-| `verum_mlir_sys`      | Низкоуровневые привязки FFI к C API MLIR. |
-| `verum_mlir`          | Безопасные привязки Rust поверх `verum_mlir_sys`. |
+| `verum_mlir_sys`      | Низкоуровневые FFI-привязки к C API MLIR. |
+| `verum_mlir`          | Безопасные привязки на Rust поверх `verum_mlir_sys`. |
 | `verum_mlir_macro`    | Процедурные макросы для `verum_mlir`. |
-| `verum_tblgen`        | Безопасные привязки Rust к TableGen. |
+| `verum_tblgen`        | Безопасные привязки на Rust к TableGen. |
 
-Текущий выпуск поставляет адаптеры решателей для двух внешних
-SMT-бэкендов в портфельной конфигурации; это деталь реализации, а не
-гарантия языка — будущий выпуск перейдёт на собственный встроенный
-решатель, и набор адаптеров может соответственно сократиться.
+Текущий релиз поставляет адаптеры решателей для двух внешних SMT-бэкендов
+в портфельной конфигурации; это деталь реализации,
+а не гарантия языка.
 
 ## Порядок сборки {#build-order}
 
-`cargo` разрешает направленный ациклический граф зависимостей
-автоматически; концептуальный порядок таков:
+`cargo` разрешает направленный ациклический граф зависимостей автоматически;
+концептуальный порядок таков:
 
 ```
-1. verum_common, verum_error
-2. verum_ast, verum_lexer, verum_syntax, verum_diagnostics
-3. verum_protocol_types
-4. verum_fast_parser, verum_parser
-5. verum_core, verum_kernel
-6. verum_types, verum_cbgr, verum_smt, verum_modules
-7. verum_verification, verum_vbc
-8. verum_codegen
-9. verum_compiler
-10. verum_stdlib_precompiler  (инструмент этапа сборки, вызываемый verum_compiler/build.rs)
-11. verum_lsp, verum_dap, verum_workbench, verum_cli
+1.  verum_common, verum_error, verum_syntax, verum_proof, verum_test_support
+2.  verum_ast_derive → verum_ast
+3.  verum_lexer, verum_diagnostics, verum_protocol_types
+4.  verum_fast_parser, verum_parser
+5.  verum_core, verum_kernel, verum_source_proof
+6.  verum_cbgr, verum_modules
+7.  verum_vbc
+8.  verum_types, verum_smt, verum_verification
+9.  verum_codegen
+10. verum_compiler
+11. verum_stdlib_precompiler  (инструмент этапа сборки, вызываемый verum_compiler/build.rs)
+12. verum_lsp, verum_dap, verum_workbench, verum_cli, verum_integration_tests
 ```
 
-Подпространство LLVM/MLIR в `crates/llvm/` собирается в собственном
+Подпространство LLVM/MLIR в `crates/llvm/` собирается в своём
 внутреннем порядке (`*_sys` → `*_derive` / `*_macro` → безопасные
-обёртки) и используется крейтом `verum_codegen`. `cvc5-sys` используется
-крейтом `verum_smt` и управляется флагом сборки, поэтому сборка без
-дерева исходников CVC5 всё равно компилируется в режиме заглушки.
+обёртки) и используется в `verum_codegen` (а `verum_mlir` — также в
+`verum_vbc`). `cvc5-sys` используется в `verum_smt` и управляется флагом возможностей,
+так что сборка без дерева исходников CVC5 всё равно компилируется в режиме заглушки.
 
 ## См. также {#see-also}
 
 - **[Обзор архитектуры](/ru/docs/architecture/overview)** — как
-  крейты складываются в пятислойный конвейер.
+  крейты складываются в пятиуровневый конвейер.
 - **[Конвейер компиляции](/ru/docs/architecture/compilation-pipeline)**
   — фазы в порядке выполнения.
-- **[Доверенное ядро](/ru/docs/architecture/trusted-kernel)** — что
-  входит и что не входит в TCB, и как `verum_kernel` остаётся
-  компактным, несмотря на поддержку повторной проверки в Lean / Coq /
-  Isabelle / Agda.
-- **[Внутреннее устройство CBGR](/ru/docs/architecture/cbgr-internals)**
-  — набор анализов внутри `verum_cbgr`.
-- **[Байткод VBC](/ru/docs/architecture/vbc-bytecode)** — формат и
-  интерпретатор в основе `verum_vbc`.
+- **[Доверенное ядро](/ru/docs/architecture/trusted-kernel)** —
+  что входит и что не входит в TCB, и как `verum_proof` и `verum_kernel`
+  сохраняют проверяющее ядро компактным, поддерживая повторную проверку в Lean / Coq / Isabelle / Agda.
+- **[Внутреннее устройство CBGR](/ru/docs/architecture/cbgr-internals)** —
+  набор анализаторов внутри `verum_cbgr`.
+- **[Байткод VBC](/ru/docs/architecture/vbc-bytecode)** —
+  формат и интерпретатор в основе `verum_vbc`.

@@ -4,7 +4,7 @@ title: Клавиатура и мышь
 description: Обработка ввода на всех уровнях — от сопоставления `KeyCode` до событий мыши SGR.
 locale: "ru"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "da964720070725e7"
+canonicalSha256: "458f6e5f83d9212a"
 slug: "/ru/docs/stdlib/term/guides/keyboard-mouse"
 ---
 

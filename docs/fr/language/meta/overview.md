@@ -1,330 +1,320 @@
 ---
 sidebar_position: 1
-title: "Métaprogrammation"
-description: "Le système de métaprogrammation de Verum — un langage unique utilisé à la compilation et à l’exécution, unifiant attributs, dérivations, macros, quotes, gestionnaires de littéraux et réflexion à la compilation."
+title: Métaprogrammation
+description: "Le système de métaprogrammation de Verum — un langage unique utilisé à la compilation et à l’exécution, unifiant attributs, derives, macros, quotes, gestionnaires de littéraux et réflexion à la compilation."
 locale: "fr"
 canonicalId: "language/meta/overview"
-canonicalSha256: "55efc339007ea158"
+canonicalSha256: "e5bd01354b810fbf"
 slug: "/fr/docs/language/meta/overview"
 ---
 
 # Métaprogrammation {#metaprogramming}
 
-La métaprogrammation en Verum n’est pas un dialecte distinct. **Le langage
-que vous utilisez à la compilation est le même langage que vous utilisez
-à l’exécution**, avec le même système de types, la même résolution de
-modules, les mêmes contextes et le même outillage — simplement exécuté à
-une étape antérieure. Il n’y a ni seconde grammaire, ni séparation entre
-`macro_rules!` et macros procédurales, ni quasi-quote dont l’analyse
-syntaxique diffère des expressions ordinaires.
+La métaprogrammation en Verum n’est pas un dialecte séparé. **Le langage que
+vous utilisez à la compilation est le même langage que vous utilisez à
+l’exécution**, avec le même système de types, la même résolution de modules, les
+mêmes contextes et les mêmes outils — exécutés à une phase antérieure. Il n’y a
+pas de séparation entre `macro_rules!` et macros procédurales, ni de suffixe `!`
+où que ce soit dans la syntaxe.
 
-Cette page dresse la carte du sous-système. Chaque forme de surface en
-Verum qui s’exécute à la compilation — `@attribute`, `@derive`,
-`@sql_query(...)`, `sql#"..."`, `120_px`, `f"..."`, `@cfg(...)`, `@const`,
-`meta fn` personnalisées, tactiques de preuve — passe par la machinerie
-décrite ici. Les pages plus approfondies détaillent chaque composant.
+Cette page constitue la carte du sous-système. Chaque forme syntaxique à la
+compilation en Verum — `@attribute`, `@derive`, `@cfg(...)`, `@const(...)`,
+`sql#"..."`, `f"..."`, `meta fn` et `quote { ... }` — passe par la machinerie
+décrite ici.
 
-L’évaluation à la compilation prend en charge un sous-ensemble des formes
-d’expressions ; accepter la syntaxe ne garantit pas la prise en charge
-par l’évaluateur. Les parenthèses préservent le calcul. Une évaluation
-non prise en charge produit un diagnostic, et non une quotation implicite :
-utilisez `quote { ... }` lorsque le résultat doit être de la syntaxe
-plutôt qu’une valeur évaluée. Les méta-déclarations ayant des paramètres
-génériques non instanciés ne sont pas exécutées du simple fait qu’elles
-n’ont pas de paramètres de valeur.
+L’évaluation à la compilation prend en charge un sous-ensemble de formes
+d’expressions ; le fait d’accepter la syntaxe n’établit pas une prise en charge
+par l’évaluateur. Les parenthèses préservent le calcul. Une évaluation non prise
+en charge produit un diagnostic plutôt qu’une citation implicite : utilisez
+`quote { ... }` lorsque le résultat doit être de la syntaxe plutôt qu’une valeur
+évaluée. Les déclarations meta comportant des paramètres génériques non
+instanciés ne sont pas exécutées simplement parce qu’elles n’ont aucun paramètre
+de valeur.
 
-## Ce que vous offre Verum à la compilation {#what-compile-time-verum-gives-you}
+## Ce qu’apporte Verum à la compilation {#what-compile-time-verum-gives-you}
 
 Quatre capacités, par ordre croissant d’expressivité :
 
-1. **Évaluation à la compilation** — `@const`, repliement de constantes,
-   arithmétique à la compilation. Des valeurs calculées pendant la
-   compilation et intégrées au résultat.
-2. **Génération de code** — macros d’attribut, dérivations, macros de type
-   fonction, macros déclaratives. Transformer une déclaration ou un arbre
-   de tokens d’entrée en code source généré.
-3. **Réflexion à la compilation** — inspecter les types, champs, variantes,
-   implémentations de protocoles, attributs, le manifeste du projet, le
-   graphe de dépendances. Piloter la génération de code à partir de ce
-   qui existe déjà.
-4. **Extension de littéraux** — littéraux étiquetés (`sql#"..."`,
-   `rx#"..."`), suffixés (`120_px`, `100_ms`), d’interpolation
-   (`sql"... {id}"`) et adaptatifs au contexte, tous fondés sur la même
-   primitive.
+1. **Évaluation à la compilation** — `@const`, repliement de constantes et
+   calcul pur à la compilation. Des valeurs calculées pendant la compilation et
+   intégrées dans la sortie.
+2. **Génération de code** — derives (`@derive`), macros derive personnalisées
+   (`@derive_macro`), transformations d’attributs, `meta fn` de type fonction et
+   règles `meta` déclaratives.
+3. **Réflexion à la compilation** — inspection des types, champs, variantes,
+   protocoles, attributs, métadonnées de projet et dépendances de modules via
+   des contextes meta typés.
+4. **Extension des littéraux** — littéraux étiquetés (`sql#"..."`, `rx#"..."`,
+   `json#"..."`, `sh#"..."`) et gestionnaires d’interpolation sûre
+   (`@interpolation_handler`).
 
-Toutes quatre s’exécutent dans un environnement de compilation
-déterministe et isolé en bac à sable, avec des exigences de capacités
-explicites déclarées via la même clause `using [...]` que vous utilisez
-pour l’injection de dépendances à l’exécution.
+Toutes quatre s’exécutent dans un environnement de compilation déterministe et
+isolé en bac à sable, avec des exigences de capacités explicites déclarées au
+moyen de la même clause `using [...]` que celle utilisée pour les contextes à
+l’exécution.
 
-## Modèle mental en une image {#mental-model-in-one-picture}
+## Modèle mental en un schéma {#mental-model-in-one-picture}
 
-```
+```text
 source (.vr)
     │
-    │  passe 1 : analyser chaque fichier, enregistrer chaque élément
+    │  passe 1 : analyse chaque fichier, enregistre les éléments et gestionnaires meta
     ▼
-méta-registre  ────────┐
+registre meta  ────────┐
     │                  │
-    │  passe 2 :       │  macros invoquées avec :
-    │  expanser macros │  • infos de types complètes
-    │                  │  • AST de ce qu’elles annotent
-    │  ◄───────────────┘  • contexte d’hygiène
+    │  passe 2 :       │  les gestionnaires s’exécutent avec :
+    │  déploie macros  │  • métadonnées de type complètes
+    │                  │  • flux de jetons / entrée AST
+    │  ◄──────────────┘  • contexte d’hygiène
     ▼
-AST expansé
+AST déployé
     │
-    │  passe 3 : vérification de types, CBGR, contextes, vérification
+    │  passe 3 : vérification des types, CBGR, contextes, vérification
     ▼
-VBC (Verum Bytecode) → interprète / AOT
+bytecode VBC → interpréteur / AOT
 ```
 
-L’architecture multi-passes résout le problème de l’œuf et de la poule :
-les macros ont besoin des types pour les inspecter ; les types ont besoin
-que les macros s’expansent d’abord. Verum contourne la difficulté en
-**enregistrant tout avant de rien expanser**, afin que les deux passes
-voient une image cohérente du programme. Voir [Modèle de
-compilation](./compilation-model) pour les détails.
+L’architecture multi-passes résout le problème de la poule et de l’œuf : les
+macros ont besoin des déclarations à inspecter, tandis que la vérification des
+types exige que les macros soient d’abord déployées. En enregistrant les
+déclarations à travers tous les modules avant l’expansion, les deux passes voient
+un programme cohérent. Voir [Modèle de compilation](./compilation-model).
 
-## Les formes de surface en un coup d’œil {#the-surface-forms-at-a-glance}
+## Les formes syntaxiques en un coup d’œil {#the-surface-forms-at-a-glance}
 
-### Attributs — invocations à la compilation {#attributes-compile-time-invocations}
+### Attributs — annotations à la compilation {#attributes-compile-time-annotations}
 
-Chaque construction préfixée par `@` en Verum est une invocation
-d’attribut, aiguillée vers une méta-fonction enregistrée :
+Chaque construction préfixée par `@` en position de déclaration est un attribut
+validé par rapport au registre d’attributs du compilateur :
 
 ```verum
-@derive(Clone, Debug, Serialize)
+@derive(Clone, PartialEq, Eq, Hash)
 @verify(formal)
 @repr(C)
-pub type User is {
+public type User is {
     id: Int,
     name: Text,
     email: Text,
 };
 ```
 
-- `@derive(P)` — synthétiser un `implement P for T`. Voir
-  [Dérivations](./derives) pour les derives fournis et comment écrire les
-  vôtres.
-- `@verify(strategy)` — définir la stratégie de vérification pour
-  l’élément annoté.
-- `@repr(C)` / `@repr(transparent)` / `@repr(align(N))` — contrôler la
-  disposition mémoire.
-- `@cfg(feature = "x")` — compilation conditionnelle.
-- `@differentiable` — instrumentation pour la différentiation automatique.
-- `@specialize(shape = [...])` — générer des variantes spécialisées par
-  forme.
-- Plus de quarante attributs standard sont fournis ; chacun d’eux est une
-  `meta fn` que vous auriez pu écrire vous-même.
+- `@derive(P)` — synthétise `implement P for T`. Voir [Derives](./derives) pour
+  les derives déployés sur le chemin source ordinaire.
+- `@verify(strategy)` — sélectionne la stratégie de vérification pour l’élément.
+- `@repr(C)` / `@repr(transparent)` / `@repr(align(N))` / `@repr(packed)` —
+  contrôle l’agencement mémoire du type.
+- `@cfg(predicate)` — compilation conditionnelle sur les éléments, méthodes,
+  champs, variantes et blocs.
+- `@differentiable(wrt = "...")` — différentiation automatique.
+- `@specialize` — spécialisation d’implémentation de protocole.
 
-### `meta fn` — l’outil de base {#meta-fn-the-workhorse}
+Voir [Attributs](/fr/docs/language/attributes) et
+[Registre d’attributs](/fr/docs/reference/attribute-registry) pour la liste
+complète.
 
-Une `meta fn` est une fonction exécutée à la compilation. Ses entrées
-peuvent être des arbres de tokens ou des nœuds d’AST typés ; sa sortie
-est un flux de tokens à épisser dans le programme.
+### `meta fn` — la fonction à la compilation {#meta-fn-the-compile-time-function}
+
+Une `meta fn` est une fonction pure à la compilation. Elle utilise la syntaxe
+Verum ordinaire pour les paramètres, bornes génériques, raffinements et
+contextes meta `using [...]`, et retourne typiquement un `TokenStream` :
 
 ```verum
-meta fn square<T: Numeric>() -> TokenStream
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.TypeInfo;
+
+meta fn make_square<T>() -> TokenStream
     using [TypeInfo]
 {
-    let name = TypeInfo.simple_name_of<T>();
+    let simple = TypeInfo.simple_name_of<T>();
+    let fn_name = Token.ident(f"square_{simple.to_lower()}");
+    let ty_tok = Token.ident(TypeInfo.name_of<T>());
     quote {
-        pub fn ${Ident.from(&f"square_{name.to_lower()}")}(x: ${lift_type(&TypeInfo.name_of<T>())})
-            -> ${lift_type(&TypeInfo.name_of<T>())}
-        {
+        public fn $fn_name(x: $ty_tok) -> $ty_tok {
             x * x
         }
     }
 }
 ```
 
-Une `meta fn` suit toutes les règles d’une fonction Verum ordinaire :
-contextes déclarés, paramètres typés, bornes génériques, raffinements.
-Les seules différences sont qu’elle s’exécute à l’étape 1 (compilation)
-et que son corps est soumis au [méta-bac à
-sable](./compilation-model#the-meta-sandbox).
+Une `meta fn` s’exécute au niveau 1 (compilation) à l’intérieur du
+[bac à sable meta](./compilation-model#the-meta-sandbox).
 
-### `quote { ... }` — construction structurée d’AST {#quote-structured-ast-construction}
+### `quote { ... }` — construction structurée de code {#quote-structured-code-construction}
 
-Le quasi-quote de Verum. Les tokens à l’intérieur des accolades forment
-l’AST de sortie ; les opérateurs d’épissure accèdent aux valeurs du
-temps méta :
+`quote { ... }` construit un `TokenStream` directement à partir de syntaxe
+Verum, avec des opérateurs d’épissure qui injectent des valeurs connues à la
+compilation :
 
 ```verum
 quote {
-    pub fn ${name}(${params}) -> ${ret_type} {
+    public fn ${name}(${params}) -> ${ret_type} {
         ${body}
     }
 }
 ```
 
-- `${expr}` épisse une valeur dans la syntaxe citée. Pour le code qui
-  construit des tokens à partir de noms, de littéraux et de flux
-  existants, voir les [constructeurs de flux de
-  tokens](./quote-and-hygiene#building-token-streams).
-- `$var` est le raccourci de `${var}` lorsque `var` est un identifiant.
-- `$[for x in xs { ... }]` itère.
-- `$(stage N){ expr }` évalue à une étape spécifique.
-- `$$var` traverse une frontière d’étape (avancé ; voir
-  [Quotation multi-étapes](./staging)).
-- `lift(value)` est un sucre syntaxique pour épisser une valeur citable.
+- `${expr}` épisse une valeur dans la syntaxe citée. Pour la construction
+  programmatique à partir de noms, littéraux et flux, voir
+  [Construction de flux de jetons](./quote-and-hygiene#building-token-streams).
+- `$var` est le raccourci de `${var}` pour un identifiant.
+- `$[for x in xs { ... }]` répète un gabarit de jetons sur une séquence.
+- `$(stage N){ expr }` évalue `expr` au niveau `N` et épisse le résultat.
+- `$$var` franchit une frontière de niveau à l’intérieur de quotes imbriqués
+  (voir [Quoting multi-niveaux](./staging)).
+- `lift(value)` élève une valeur de compilation en jetons au niveau courant.
 
 Référence complète : [Quote et hygiène](./quote-and-hygiene).
 
-### Flux de tokens et nœuds d’AST {#token-streams-and-ast-nodes}
+### Flux de jetons et réflexion {#token-streams-and-reflection}
 
-La face impérative du même mécanisme. Lorsqu’une macro doit inspecter son
-entrée structurellement (on lui a donné une fonction, et la macro doit
-connaître son type de retour), elle reçoit un nœud d’AST typé (`FnAst`,
-`TypeAst`, `ExprAst`, …) plutôt qu’un `TokenStream` brut. L’API complète
-est documentée sur la page [API de flux de tokens](./token-api).
+Lorsqu’une méta-fonction doit inspecter directement des jetons ou des
+métadonnées de type, elle utilise `TokenStream` / `TokenTree` / `Token` depuis
+`core.meta.token`, des poignées AST opaques (`MetaExpr`,
+`core.meta.contexts.Type`, `Item`, `Pattern`, `Statement`, `MetaBlock`) via
+`AstAccess`, et des enregistrements de réflexion (`FieldInfo`, `VariantInfo`,
+`FunctionInfo`, `ProtocolInfo`, `TypeKind`) depuis `core.meta.reflection`. Voir
+[API de flux de jetons](./token-api).
 
 ### Gestionnaires de littéraux {#literal-handlers}
 
-Les littéraux étiquetés (`sql#"..."`, `rx#"..."`), suffixés (`120_px`,
-`2_MiB`) et interpolés (`sql#"SELECT * FROM t WHERE id = {x}"`) ne sont
-que des méta-fonctions enregistrées pour une forme littérale. Vous pouvez
-en ajouter de nouveaux ; les formes standard sont fournies sous forme de
-modules ordinaires `core.tagged.*`. Voir [Gestionnaires de
-littéraux](./literal-handlers) pour la taxonomie complète.
+Les littéraux étiquetés (`d#"..."`, `rx#"..."`, `json#"..."`, `sql#"..."`,
+`sh#"..."`) sont analysés et validés à la compilation via le `LiteralRegistry`
+du compilateur. Les gestionnaires définis par l’utilisateur sont déclarés avec
+`@tagged_literal("tag")` et `@interpolation_handler("name")`. Voir
+[Gestionnaires de littéraux](./literal-handlers).
 
-### Les quatre types de macros {#the-four-macro-kinds}
+### Les quatre sortes de macros {#the-four-macro-kinds}
 
-Verum propose quatre formes de surface pour les macros — derive,
-attribut, de type fonction et déclarative. Elles diffèrent par leur
-position syntaxique, les entrées qu’elles reçoivent et la forme de
-sortie attendue. La page dédiée [Types de macros](./macro-kinds) couvre
-chacune en profondeur ; voici la version en un paragraphe :
+Verum organise la génération syntaxique à la compilation en quatre formes de
+surface (voir [Sortes de macros](./macro-kinds)) :
 
-- **Derive** — `@derive(P)` sur un type ; reçoit l’AST du type ; émet
-  des blocs `implement`.
-- **Attribut** — `@name(args)` sur n’importe quel élément ; reçoit l’AST
-  de l’élément ; émet des éléments transformés ou enveloppés.
-- **De type fonction** — `@name(tokens)` en position d’expression ;
-  reçoit des tokens arbitraires ; émet une expression ou un bloc. Verum
-  utilise le même préfixe `@` que les attributs — il n’y a aucun suffixe
-  `!` à la Rust nulle part en surface (voir EBNF §2.20.6).
-- **Déclarative** — forme à règles de motifs `macro vec3 { ... }` ;
-  reçoit des tokens filtrés par motif ; émet des tokens substitués par
-  motif. Plus rapide à expanser, plus restreinte en puissance.
+- **Derive** — `@derive(P)` sur une déclaration de type ; émet des blocs
+  `implement`.
+- **Attribut** — `@name(args)` sur un élément ; inspecte ou transforme des
+  déclarations.
+- **De type fonction** — `@name(args)` / `@name[...]` / `@name{...}` en position
+  d’expression ou d’instruction, avec le préfixe `@` (jamais `!`).
+- **Déclarative** — réécriture fondée sur des règles
+  `meta name(x: expr) { pattern => expr }` (`grammar/verum.ebnf` `meta_def`).
 
-## Les quatorze contextes de compilation {#the-fourteen-compile-time-contexts}
+## Les quatorze contextes à la compilation {#the-fourteen-compile-time-contexts}
 
-Les capacités de chaque méta-fonction sont déclarées avec `using [...]`
-à l’aide de la même syntaxe que les contextes d’exécution. Quatorze
-méta-contextes de compilation sont fournis avec le langage :
+Chaque méta-fonction déclare ses capacités à la compilation avec `using [...]`.
+Quatorze contextes meta sont définis dans `core.meta.contexts` :
 
-| Contexte      | Rôle principal                                                        |
-|---------------|-----------------------------------------------------------------------|
-| `TypeInfo`    | Réflexion sur les types — nom, champs, variantes, taille, alignement  |
-| `AstAccess`   | Inspection et émission d’AST ; manipulation de tokens                 |
-| `CompileDiag` | Erreurs, avertissements, notes, aide, diagnostics structurés          |
-| `Hygiene`     | `gensym`, portées call-site / def-site, gestion des marques           |
-| `BuildAssets` | Lectures de fichiers limitées au projet (`load_text`, `load_bytes`)   |
-| `MetaRuntime` | Configuration de compilation (OS/arch cible, drapeaux, limites)       |
-| `MacroState`  | Mise en cache inter-invocations, état par compilation                 |
-| `SourceMap`   | Manipulation de portées, suivi de provenance                          |
-| `StageInfo`   | Méta-étape courante, étape cible, infos de traversée d’étape          |
-| `ProjectInfo` | Champs du manifeste, membres du workspace, fonctionnalités activées   |
-| `CodeSearch`  | Recherche de définitions / appelants / utilisations par motif         |
-| `Schema`      | Validation structurelle du code généré                                |
-| `DepGraph`    | Graphe de dépendances entre éléments                                  |
-| `MetaBench`   | Micro-benchmarking des expansions de macros                           |
+| Contexte | Rôle principal |
+|----------|----------------|
+| `TypeInfo` | Réflexion sur les types — noms, champs, variantes, génériques, protocoles, agencement |
+| `AstAccess` | Analyse de flux de jetons en poignées AST, parcours d’AST, formatage, empans |
+| `CompileDiag` | Erreurs, avertissements, notes, aides et constructeurs de diagnostics structurés |
+| `Hygiene` | `gensym`, `call_site` / `def_site` / `mixed_site`, `invocation_id`, `stage_unique_ident` |
+| `BuildAssets` | Lectures de fichiers limitées au projet (`load`, `load_text`, `exists`, `list_dir`, `metadata`) |
+| `MetaRuntime` | Configuration de compilation, version du compilateur, limites de ressources du bac à sable actif |
+| `MacroState` | Mise en cache inter-invocations (`cache_get`, `cache_set`, `memo`) et suivi des dépendances |
+| `SourceMap` | Suivi de provenance et correspondance d’empans pour le code généré |
+| `StageInfo` | Niveau courant, niveau cible de quote, chaîne de génération, limites par niveau |
+| `ProjectInfo` | Métadonnées du manifeste du cog, dépendances, fonctionnalités activées, triplet cible |
+| `CodeSearch` | Requêtes dans la base de code pour fonctions, types, usages et modules |
+| `Schema` | Validation structurelle des `TokenStream` générés |
+| `DepGraph` | Graphe de dépendances des modules, détection de cycles, ordre topologique |
+| `MetaBench` | Mesures de temps, utilisation mémoire et compteurs à la compilation |
 
-Chacun est un protocole typé doté de méthodes documentées. Utilisez
-l’ensemble minimal dont vous avez besoin ; l’analyseur statique avertit
-(`ML605 unused meta context`) des contextes déclarés mais jamais utilisés.
-Surfaces complètes d’API sur **[stdlib → meta](/fr/docs/stdlib/meta)**.
+Des groupes de contextes standard (également dans `core.meta.contexts`)
+regroupent les sous-ensembles courants :
+`MetaCore = [TypeInfo, AstAccess, CompileDiag, Hygiene]`,
+`MetaTypes = [TypeInfo]`, `MetaSafe = [TypeInfo, AstAccess, CompileDiag]`,
+`MetaDerive = [TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene]`,
+`MetaStaged = [StageInfo, TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene]`
+et `MetaFull`. Tous les détails de l’API se trouvent dans
+**[stdlib → meta](/fr/docs/stdlib/meta)**.
 
-## L’hygiène, en une phrase {#hygiene-in-one-sentence}
+## L’hygiène en une phrase {#hygiene-in-one-sentence}
 
-Les identifiants introduits à l’intérieur d’un `quote { ... }` ne
-peuvent pas se résoudre accidentellement vers des liaisons de la portée de
-l’appelant, et les identifiants *épissés* dans un quote conservent leur
-site de liaison d’origine. La règle complète — marques, contextes
-syntaxiques, échappatoires de capture explicite — figure sur la page
+Les identifiants introduits à l’intérieur d’un `quote { ... }` ne peuvent pas
+capturer accidentellement les liaisons de l’appelant, et les identifiants
+épissés dans un quote conservent leurs marques de portée d’origine. Voir
 [Quote et hygiène](./quote-and-hygiene).
 
-## La mise en étapes (staging), en un paragraphe {#staging-in-one-paragraph}
+## Le staging en un paragraphe {#staging-in-one-paragraph}
 
-Une `meta fn` ordinaire est à l’étape 1 ; son corps peut contenir des
-blocs `quote { ... }` qui ciblent l’étape 0 (le programme proprement dit).
-Lorsque vous avez besoin d’une méta-fonction qui produit une autre
-méta-fonction — pour des bibliothèques génératrices de bibliothèques, une
-spécialisation par étapes ou la génération de tactiques — recourez à
-`meta(2)` avec des `quote(2) { ... }` imbriqués. Les références
-inter-étapes nécessitent `lift(value)` ou `$(stage N){ expr }`. Détails :
-[Quotation multi-étapes](./staging).
+Une `meta fn` ordinaire s’exécute au niveau 1 ; `quote { ... }` ou
+`quote(0) { ... }` à l’intérieur génère du code d’exécution de niveau 0. Lorsque
+vous avez besoin d’une fonction à la compilation qui génère une autre fonction à
+la compilation, écrivez `meta(2) fn` avec `quote(1) { ... }` (le niveau cible
+est toujours strictement inférieur au niveau courant). Les valeurs inter-niveaux
+utilisent `lift(value)` ou `$(stage N){ expr }`. Voir
+[Quoting multi-niveaux](./staging).
 
-## Le bac à sable méta, en un paragraphe {#the-meta-sandbox-in-one-paragraph}
+## Le bac à sable meta en un paragraphe {#the-meta-sandbox-in-one-paragraph}
 
-Chaque `meta fn` s’exécute dans un bac à sable qui rejette les
-entrées/sorties, l’horloge, l’aléatoire, le lancement de processus et les
-variables globales mutables. La seule opération « externe » autorisée est
-la lecture de fichiers à l’intérieur du projet via le contexte
-`BuildAssets`. Le bac à sable garantit que la compilation est une fonction
-pure de ses entrées, ce qui rend possibles les cogs porteurs de preuves,
-le cache de compilation incrémentale et les compilations reproductibles.
-Détails : [Modèle de compilation → bac à
-sable](./compilation-model#the-meta-sandbox).
+Chaque `meta fn` s’exécute dans un bac à sable déterministe qui interdit les
+E/S réseau, les horloges, l’aléa, le lancement de processus, le code `unsafe` et
+les variables globales mutables. Le seul accès autorisé au système de fichiers
+est le chargement en lecture seule limité au projet via `BuildAssets`. Cela
+maintient la compilation comme une fonction pure de ses entrées, permettant des
+compilations reproductibles et une mise en cache incrémentale. Voir
+[Modèle de compilation → bac à sable](./compilation-model#the-meta-sandbox).
 
-## Quel outil utiliser pour quel besoin {#when-to-reach-for-what}
+## Quel outil choisir selon le besoin {#when-to-reach-for-what}
 
-| Problème                                                            | Outil                                               |
-|---------------------------------------------------------------------|-----------------------------------------------------|
-| Ajouter `Clone` / `Debug` à un type                                 | `@derive(...)`                                      |
-| Générer des accesseurs (getters / setters)                          | derive personnalisé (`@proc_macro_derive(Accessors)`) |
-| Tracer chaque appel à une fonction                                  | macro d’attribut (`@traced`)                        |
-| Intégrer un calcul de compilation dans une constante                | `@const(expr)` ou une courte `meta fn`              |
-| Introduire un littéral SQL / regex / URI typé                       | gestionnaire de littéraux étiquetés                 |
-| Introduire un littéral numérique muni d’une unité                   | gestionnaire de littéraux suffixés                  |
-| Échapper automatiquement des valeurs interpolées (SQL, HTML)        | gestionnaire d’interpolation                        |
-| Filtrer une syntaxe par motif vers une syntaxe plus simple          | macro déclarative (`macro name { rule => ... }`)    |
-| Construire un DSL nécessitant la réflexion sur les types            | macro de type fonction avec `TypeInfo`              |
-| Générer du code depuis un fichier de schéma externe                 | macro d’attribut avec `BuildAssets` + `Schema`      |
-| Publier une bibliothèque exportant des protocoles dérivables        | `@meta_macro(derive = "...")` + publication         |
-| Produire une méta-fonction depuis une autre méta-fonction           | `meta(2) fn ... -> quote(2) { ... }`                |
+| Problème | Outil |
+|----------|-------|
+| Ajouter `Clone`, `PartialEq`, `Eq`, `Hash`, `Ord` ou `Default` | `@derive(...)` |
+| Définir un gestionnaire derive personnalisé | `@derive_macro("Name")` sur une `meta fn` |
+| Incorporer une évaluation à la compilation dans une constante | `@const(expr)` ou une `meta fn` |
+| Valider un littéral SQL, regex, JSON, URI ou shell typé | Littéral étiqueté intégré (`sql#`, `rx#`, `json#`, `uri#`, `sh#`) |
+| Ajouter un littéral étiqueté spécifique à un domaine | `@tagged_literal("tag")` sur une `meta fn` |
+| Échapper automatiquement les valeurs interpolées | `@interpolation_handler("name")` sur une `meta fn` |
+| Réécrire une syntaxe par filtrage vers une syntaxe plus simple | `meta name(params) { pattern => expr }` déclaratif |
+| Générer du code à partir d’un fichier de schéma du projet | `meta fn` avec `using [BuildAssets, Schema, CompileDiag]` |
+| Produire une `meta fn` de niveau 1 depuis un générateur de niveau 2 | `meta(2) fn` retournant `quote(1) { ... }` |
 
 ## Un petit exemple complet {#a-complete-small-example}
 
-Un `@derive(UrlLike)` qui synthétise `to_url_query()` et
-`from_url_query()` pour un type enregistrement, en appliquant le
-protocole `UrlEncode` à chaque champ :
+Un gestionnaire derive personnalisé qui synthétise `to_url_query()` et
+`from_url_query()` pour un type enregistrement à l’aide de `TypeInfo`,
+`Hygiene` et `CompileDiag` :
 
 ```verum
-@proc_macro_derive(UrlLike)
-pub meta fn derive_url_like<T>() -> TokenStream
+mount core.meta.token.{Token, TokenStream};
+mount core.meta.contexts.{TypeInfo, AstAccess, Hygiene, CompileDiag};
+
+@derive_macro("UrlLike")
+public meta fn derive_url_like<T>() -> TokenStream
     using [TypeInfo, AstAccess, Hygiene, CompileDiag]
 {
     let name = TypeInfo.name_of<T>();
+    let type_tok = Token.ident(name.clone());
     let fields = TypeInfo.fields_of<T>();
 
     if fields.is_empty() {
         CompileDiag.emit_error(
-            &f"@derive(UrlLike) requires at least one field on {name}",
-            Span.current()
+            f"@derive(UrlLike) requires at least one field on {name}",
+            Hygiene.call_site(),
         );
         return TokenStream.empty();
     }
 
-    let tmp = Hygiene.gensym("parts");
+    let tmp = Token.ident(Hygiene.gensym("parts"));
 
     quote {
-        implement UrlLike for ${name} {
+        implement UrlLike for $type_tok {
             fn to_url_query(&self) -> Text {
                 let mut $tmp = List<Text>.new();
                 $[for f in fields.iter() {
-                    $tmp.push(&f"{${lift(f.name.to_text())}}={percent_encode(&self.${f.name}.to_text())}");
+                    let fname = Token.ident(f.name.clone());
+                    $tmp.push(f"{${lift(f.name.clone())}}={percent_encode(&self.$fname.to_text())}");
                 }]
-                $tmp.join(&"&")
+                $tmp.join("&")
             }
 
             fn from_url_query(q: &Text) -> Result<Self, UrlError> {
                 let map = parse_url_query(q)?;
                 Result.Ok(Self {
                     $[for f in fields.iter() {
-                        ${f.name}: map.get(${lift(f.name.to_text())})
-                            .ok_or(UrlError.missing(${lift(f.name.to_text())}))
+                        let fname = Token.ident(f.name.clone());
+                        $fname: map.get(${lift(f.name.clone())})
+                            .ok_or(UrlError.missing(${lift(f.name.clone())}))
                             .and_then(|v| percent_decode(v))?,
                     }]
                 })
@@ -334,77 +324,63 @@ pub meta fn derive_url_like<T>() -> TokenStream
 }
 ```
 
-`percent_encode` / `percent_decode` sont des fonctions LIBRES dans
-`core.net.url`, et non des méthodes de `Text` — il n’existe ni
-`url_encode` ni `url_decode`. `percent_decode` renvoie un
-`Result<Text, UrlError>`, ce qui explique pourquoi la branche de décodage
-passe par `and_then` plutôt que par un second `?` sur la recherche dans
-la table.
+`percent_encode` et `percent_decode` sont des fonctions libres dans
+`core.net.url` (`percent_decode` retourne `Result<Text, UrlError>`, chaîné avec
+`and_then`).
 
-Utilisation :
+:::note{title="État actuel de l’expansion pour les derives définis par l’utilisateur"}
 
-```verum
-@derive(UrlLike)
-type SearchRequest is { q: Text, page: Int, per_page: Int };
+`@derive_macro("Name")` enregistre les gestionnaires dans le `MetaRegistry` du
+compilateur lors de la passe 1. Sur le chemin ordinaire de compilation de source,
+les derives intégrés (`Clone`, `PartialEq`, `Eq`, `Hash`, plus `Ord` et
+`Default` dans les compilations de projet) se déploient directement, tandis que
+les noms de derives non appliqués produisent `W0507`. Voir
+[Implémentations de protocoles dérivées](./derives).
 
-let r = SearchRequest { q: "verum", page: 1, per_page: 20 };
-let qs = r.to_url_query();           // "q=verum&page=1&per_page=20"
-let back = SearchRequest.from_url_query(&qs)?;
-```
-
-Tout ce qui figure sur cette page — hygiène, `TypeInfo`, `CompileDiag`,
-épissure de quote, itération sur les champs, diagnostics sensibles à
-l’échappement — fonctionne dans cette unique méta-fonction de 30 lignes.
+:::
 
 ## Observabilité {#observability}
 
-- `verum expand-macros [--filter "@name"] [--show-hygiene] [--stages]`
-  — **non implémenté** ; voir la note ci-dessous.
-
-:::warning{title="`verum expand-macros` n’existe pas"}
-`verum expand-macros --help` répond
-`error: unrecognized subcommand`, et le nom n’apparaît nulle part dans
-`verum --help`. Il n’existe aucune commande d’affichage de l’expansion des
-macros aujourd’hui — ni sous ce nom ni sous `expand`.
-:::
-- Les diagnostics `CompileDiag` participent au pipeline d’erreurs standard
-  (`verum build`, LSP, CI).
-- Le temps et la consommation mémoire de chaque méta-invocation sont
-  visibles avec `verum build --timings` et transmis à `MetaBench` sur
-  demande.
+- Les diagnostics `CompileDiag` transitent par le pipeline standard du
+  compilateur (`verum build`, `verum check`, LSP et CI).
+- Les métriques de temps et de mémoire à la compilation sont accessibles par
+  programme via le contexte `MetaBench`.
+- Les indicateurs CLI dédiés d’inspection de l’expansion des macros
+  (`expand-macros`, `--show-expansions`) ne sont pas implémentés actuellement sur
+  `verum build` ou `verum check`.
 
 ## Pour aller plus loin {#further-reading}
 
-La suite de la section métaprogrammation :
+La suite du guide de métaprogrammation :
 
-- **[Modèle de compilation](./compilation-model)** — architecture
-  multi-passes, bac à sable, garanties de déterminisme, budgets.
-- **[Types de macros](./macro-kinds)** — les quatre formes de surface,
-  quand choisir chacune, règles de composition.
-- **[Quote et hygiène](./quote-and-hygiene)** — `quote { ... }`,
-  opérateurs d’épissure, hygiène par marques, attributs de capture.
-- **[Quotation multi-étapes](./staging)** — quotation multi-étapes,
-  `lift`, références inter-étapes, échappement `$$`.
-- **[API de flux de tokens](./token-api)** — `TokenStream`, `Ident`,
-  `Literal`, `FnAst`, `TypeAst`, `CompileDiag`, `Span`.
-- **[Catalogue des derives](./derives)** — les neuf derives fournis avec
-  la sémantique exacte du code généré.
-- **[Gestionnaires de littéraux](./literal-handlers)** — littéraux
-  étiquetés, suffixés, d’interpolation et adaptatifs au contexte.
-- **[Codes d’erreur](./error-codes)** — chaque `M4xx`, `M5xx`, `ML6xx` et
-  `E4xxx` émis par le méta-sous-système.
+- **[Modèle de compilation](./compilation-model)** — pipeline multi-passes, bac à
+  sable, garanties de déterminisme et limites de ressources.
+- **[Sortes de macros](./macro-kinds)** — formes derive, d’attribut, de type
+  fonction et déclaratives.
+- **[Quote et hygiène](./quote-and-hygiene)** — `quote { ... }`, opérateurs
+  d’épissure, `QuoteBuilder` et hygiène par ensembles de portées.
+- **[Quoting multi-niveaux](./staging)** — `meta(N)` et `quote(M)` multi-niveaux,
+  `lift`, `$(stage N){ ... }` et échappements `$$`.
+- **[API de flux de jetons](./token-api)** — `TokenStream`, `Token`, `Literal`,
+  `MetaSpan`, `CompileDiag` et `core.meta.reflection`.
+- **[Derives](./derives)** — derives fournis et sémantique exacte du code
+  généré.
+- **[Gestionnaires de littéraux](./literal-handlers)** — littéraux étiquetés
+  intégrés, `@tagged_literal` et `@interpolation_handler`.
+- **[Diagnostics](./error-codes)** — `M0xx`–`M6xx`, `E0410`, `E0441`–`E0446`,
+  `W0400`–`W0403`, `W0507`, `W1000`–`W1002` et avis de `MetaLinter`.
 
 Et dans les sections associées :
 
-- **[Attributs](/fr/docs/language/attributes)** — la référence
-  utilisateur des attributs.
-- **[Référence → méta-fonctions](/fr/docs/reference/meta-functions)**
-  — les primitives à préfixe `@` (`@const`, `@cfg`, `@stringify`, …).
-- **[Référence → registre des attributs](/fr/docs/reference/attribute-registry)**
-  — chaque `@` standard avec sa cible et sa sémantique.
-- **[stdlib → meta](/fr/docs/stdlib/meta)** — la surface d’API de chaque
-  méta-contexte.
-- **[Guide pratique → écrire un derive](/fr/docs/cookbook/write-a-derive)**
-  — parcours orienté tâche.
-- **[DSL de preuve](/fr/docs/language/proof-dsl)** — comment le système
-  de tactiques se compose avec le méta-système.
+- **[Attributs](/fr/docs/language/attributes)** — guide d’utilisation des
+  attributs de déclaration.
+- **[Référence → méta-fonctions](/fr/docs/reference/meta-functions)** — le
+  registre complet des fonctions `@name(...)` en position d’expression.
+- **[Référence → registre d’attributs](/fr/docs/reference/attribute-registry)** —
+  chaque attribut de déclaration enregistré avec ses cibles et sa sémantique.
+- **[stdlib → meta](/fr/docs/stdlib/meta)** — surface d’API de chaque contexte
+  meta.
+- **[Recettes → écrire un derive](/fr/docs/cookbook/write-a-derive)** —
+  parcours guidé orienté tâche.
+- **[DSL de preuve](/fr/docs/language/proof-dsl)** — intégration des tactiques
+  et des preuves.

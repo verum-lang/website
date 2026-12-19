@@ -1,58 +1,86 @@
 ---
 sidebar_position: 3
 title: Typen
-description: "Verum-Dokumentation: Typen."
+description: Verums einheitliches Typsystem — Primitive, Records, Summentypen, Tupel, Arrays, Slices, Funktionen, Generics, Verfeinerungstypen, abhängige Typen und Capability-Typen.
 locale: "de"
 canonicalId: "language/types"
-canonicalSha256: "47f29671f9eab609"
+canonicalSha256: "d5f4cbde4d09f650"
 slug: "/de/docs/language/types"
 ---
 
 # Typen {#types}
 
-Verum hat eine einzige Form der Typdefinition: `type T is ...`. Was nach dem `is` folgt, bestimmt, welche Art von Typ entsteht.
+Verum kennt genau eine Form der Typdefinition: `type Name is ...;`. Was nach
+`is` folgt, bestimmt, welche Art von Typ Sie definieren — einen Record, einen
+Summentyp, einen Newtype, einen Typalias, einen Verfeinerungstyp, ein
+abhängiges Paar oder ein Protokoll:
+
+```verum
+type Point is { x: Float, y: Float };                     // Record
+type Shape is Circle { radius: Float } | Point;           // Summentyp
+type UserId is (Int);                                     // Newtype
+type NonEmptyText is Text { self.len() > 0 };             // Verfeinerungstyp
+type Show is protocol { fn show(&self) -> Text; };        // Protokoll
+```
+
+Alle semantischen Sammlungs- und Zeichenkettentypen verwenden
+absichtserklärende Namen — `List<T>`, `Map<K, V>`, `Set<T>`, `Text`,
+`Maybe<T>`, `Result<T, E>` und `Heap<T>` — anstelle
+implementierungsspezifischer Namen.
 
 ## Primitive {#primitives}
 
 | Typ | Beschreibung |
 |-----|--------------|
 | `Bool` | `true` oder `false` (1 Byte) |
-| `Int` | kanonische vorzeichenbehaftete 64-Bit-Ganzzahl |
-| `Int8`, `Int16`, `Int32`, `Int64`, `Int128` | vorzeichenbehaftet mit fester Größe |
-| `UInt8..UInt128` | vorzeichenlos mit fester Größe |
-| `ISize`, `USize` | in Plattform-Zeigergröße |
-| `Float` / `Float64` | kanonischer 64-Bit-IEEE-754-Gleitkommawert |
-| `Float32` | 32-Bit-IEEE-754-Gleitkommawert — **wie deklariert; siehe den Hinweis unten** |
+| `Int` | kanonische 64-Bit-Ganzzahl mit Vorzeichen |
+| `Int8`, `Int16`, `Int32`, `Int64`, `Int128` | vorzeichenbehaftete Ganzzahlen fester Breite |
+| `UInt8`, `UInt16`, `UInt32`, `UInt64`, `UInt128` | vorzeichenlose Ganzzahlen fester Breite |
+| `ISize`, `USize` | Ganzzahlen in Plattform-Zeigergröße |
+| `Float` / `Float64` | kanonische 64-Bit-Gleitkommazahl nach IEEE 754 |
+| `Float32` | 32-Bit-Gleitkommazahl nach IEEE 754 (siehe Hinweis zu Stufe 0 unten) |
 | `Char` | Unicode-Skalarwert (4 Bytes, U+0000..U+10FFFF) |
-| `Text` | UTF-8-Zeichenkette (heap-basiert, in `core.text`) |
+| `Text` | UTF-8-Zeichenkette (in `core.text`) |
 | `Byte` | Alias für `UInt8` |
 | `()` | Unit (0 Bytes) |
 | `!` / `Never` | Never (unbewohnter Bottom-Typ) |
-| `unknown` | Top-Typ |
+| `unknown` | Top-Typ (muss vor der Verwendung eingegrenzt werden) |
 
 :::warning{title="`Float32` wird auf Stufe 0 nicht verengt"}
-Auf dem Interpreter geprüft. Ein `Float32` trägt das **f64**-Bitmuster und dispatches auf die Methoden von `Float`:
+Im VBC-Interpreter der Stufe 0 trägt ein `Float32`-Wert ein `f64`-Bitmuster
+und delegiert an Methoden von `Float`:
 
 ```verum
 let a: Float32 = 1.0;
-print(f"{a.to_bits()}");        // 4607182418800017408 = 0x3FF0000000000000
-                                // die f64-Kodierung; die von f32 ist 1065353216
+print(f"{a.to_bits()}");        // 4607182418800017408 (f64-Kodierung; f32 ist 1065353216)
 
-let y: Float32 = 16777217.0;    // 2^24+1, in f32 nicht darstellbar
-print(f"{y}");                  // 16777217 — ein echtes f32 gibt 16777216 aus
+let y: Float32 = 16777217.0;    // 2^24 + 1, in f32 nicht darstellbar
+print(f"{y}");                  // 16777217 (echtes f32 rundet auf 16777216)
 
 let small: Float32 = 1e-40;     // subnormal als f32
-print(f"{small.is_normal()}");  // true — die Antwort für ein DOUBLE
+print(f"{small.is_normal()}");  // true (im f64-Wertebereich ausgewertet)
 ```
 
-Die Annotation wird geprüft und durch das Typsystem mitgeführt; was fehlt, ist die Laufzeitbreite. Jede `Float32`-Methode, deren Ergebnis sich nach Breite unterscheidet — `to_bits`, `from_bits`, `is_normal`, `is_subnormal` und jede Rundungsgrenze — antwortet für 64 Bit. Methoden, die bei beiden Breiten übereinstimmen (`is_finite`, `is_nan`), sind korrekt, weshalb dies unbemerkt blieb.
+Die Annotation `Float32` wird vom Typsystem geprüft, aber Stufe 0 behält zur
+Laufzeit eine 64-Bit-Speicherung bei. Jede `Float32`-Methode, deren Ergebnis
+von der Bitbreite abhängt (`to_bits`, `from_bits`, `is_normal`, `is_subnormal`
+sowie Rundungsgrenzen), wird im Interpreter mit 64-Bit-Genauigkeit ausgewertet,
+während breiteninvariante Prüfungen (`is_finite`, `is_nan`) bei beiden Breiten
+übereinstimmen.
 :::
 
 ## Leerer Typ {#empty-type}
 
-Der Typ `!` hat keine Werte. Ein divergierender Ausdruck kann verwendet werden, wo ein beliebiger Ergebnistyp erwartet wird; das macht `!` nicht gleich diesem Typ. Weder `()`, ein `unknown`-Wert noch ein Record-Literal kann ihn konstruieren. Aliase bewahren diese Regel, während die Schreibweise eines nicht verwandten nominalen Typs kein besonderes Verhalten verleiht.
+Der Typ `!` besitzt keine Werte. Ein divergierender Ausdruck kann überall dort
+verwendet werden, wo ein beliebiger Ergebnistyp erwartet wird; dadurch wird
+`!` jedoch nicht gleich diesem Typ. Weder `()`, noch ein `unknown`-Wert, noch
+ein Record-Literal kann ihn konstruieren. Aliase bewahren diese Regel, während
+die Schreibweise eines unabhängigen nominalen Typs kein besonderes Verhalten
+verleiht.
 
-`core.math.logic.Void` ist ein Alias von `!`. Sein `Proof<P>`-Record bewahrt einen tatsächlichen Wert von `P` als seinen Zeugen auf; eine beliebige Ganzzahl beweist keine beliebige Proposition.
+`core.math.logic.Void` ist ein Alias von `!`. Sein Record `Proof<P>` behält
+einen tatsächlichen Wert von `P` als Zeugen bei; eine beliebige Ganzzahl
+beweist keine beliebige Aussage.
 
 ## Records (Produkttypen) {#records-product-types}
 
@@ -65,41 +93,48 @@ Record-Literale:
 
 ```verum
 let p = Point { x: 1.0, y: 2.0 };
-let u = User   { id: my_id, email: em, age: 28 };
+let u = User  { id: my_id, email: em, age: 28 };
 ```
 
-Ein Literal muss **jedes** Feld benennen, das der Typ deklariert:
+Ein Record-Literal muss **jedes** Feld benennen, das der Typ deklariert:
 
 ```verum
 let bad = Point { x: 1.0 };
 // error: Missing required field 'y' of type Float in record construction
 ```
 
-Das gilt überall, wo das Literal erscheint, und unabhängig davon, wie sein Kopf geschrieben wird — `Point { … }`, `Self { … }` innerhalb eines `implement`-Blocks, ein `let` mit oder ohne Typannotation, die Rückgabeposition einer Funktion. Bis vor Kurzem galt dies nur *manchmal*: Eine annotierte Bindung und jedes `Self { … }` wurden mit fehlenden Feldern akzeptiert, und der ausgelassene Slot wurde anschließend als Wert des falschen Typs zurückgelesen — ein als `Int` deklariertes Feld gab `0.0` aus.
+Diese Regel gilt überall dort, wo ein Record-Literal erscheint, und unabhängig
+davon, wie sein Kopf geschrieben ist — `Point { … }`, `Self { … }` innerhalb
+eines `implement`-Blocks, eine annotierte `let`-Bindung oder ein
+Funktionsrückgabeausdruck.
 
-Struct-Update füllt den Rest aus einer Basis auf und ist die einzige Form, die eine Teilmenge benennen darf:
+Die Record-Aktualisierung füllt die übrigen Felder aus einem Basiswert auf und
+ist die einzige Form, die eine Teilmenge der Felder benennen darf:
 
 ```verum
-let p2 = Point { x: 3.0, ..p };    // gleiches y wie p
+let p2 = Point { x: 3.0, ..p };    // kopiert y aus p
 ```
 
-### Zeilenpolymorphismus {#row-polymorphism}
+### Row-Polymorphismus {#row-polymorphism}
 
-Record-Typen können *erweiterbar* sein — geben Sie einige Felder an und lassen Sie den Rest über eine abschließende Zeilenvariable offen. Zeilenpolymorphe Funktionen arbeiten mit jedem Record, der mindestens die aufgeführten Felder besitzt:
+Record-Typen können *erweiterbar* sein — geben Sie bekannte Felder an und lassen
+Sie den Rest über eine abschließende Row-Variable offen. Row-polymorphe
+Funktionen arbeiten mit jedem Record, der mindestens die aufgeführten Felder
+besitzt:
 
 ```verum
-// Akzeptiert jeden Record mit einem Feld `x: Int`, unabhängig davon, was er sonst noch
-// enthält. Die Zeilenvariable `r` erfasst die übrigen Felder.
+// Akzeptiert jeden Record mit einem Feld `x: Int`, unabhängig davon, was er
+// sonst enthält. Die Row-Variable `r` erfasst die übrigen Felder.
 fn get_x<r>(p: { x: Int | r }) -> Int { p.x }
 
 let p2d = Point   { x: 1, y: 2 };
 let p3d = Point3D { x: 1, y: 2, z: 3 };
 
-get_x(p2d);  // OK — r unifiziert mit {y: Int}
-get_x(p3d);  // OK — r unifiziert mit {y: Int, z: Int}
+get_x(p2d);  // OK — r unifiziert mit { y: Int }
+get_x(p3d);  // OK — r unifiziert mit { y: Int, z: Int }
 ```
 
-Mehrere bekannte Felder + eine Zeilenvariable:
+Mehrere bekannte Felder plus eine Row-Variable:
 
 ```verum
 fn greet<r>(u: { name: Text, age: Int | r }) -> Text {
@@ -107,7 +142,8 @@ fn greet<r>(u: { name: Text, age: Int | r }) -> Text {
 }
 ```
 
-Verschachtelter Zeilenpolymorphismus — jeder innere Record kann seine eigene Zeilenvariable tragen:
+Verschachtelter Row-Polymorphismus — jeder innere Record kann eine eigene
+Row-Variable tragen:
 
 ```verum
 fn get_inner_name<r, s>(n: { inner: { name: Text | s } | r }) -> Text {
@@ -115,7 +151,12 @@ fn get_inner_name<r, s>(n: { inner: { name: Text | s } | r }) -> Text {
 }
 ```
 
-Ein geschlossener Record — ohne Zeilenvariable — erfordert eine exakte Übereinstimmung der Feldmenge; zeilenpolymorpher Code soll strikt permissiver sein. Beachten Sie, dass die offene Form derzeit *geparst* wird, ohne *geprüft* zu werden: Ein Record, dem die benannten Felder fehlen, wird heute akzeptiert. Siehe [Zeilenpolymorphismus](/de/docs/language/row-polymorphism) für den gemessenen Status.
+Ein geschlossener Record — ohne Row-Variable — erfordert eine exakte
+Übereinstimmung der Feldmenge; row-polymorpher Code ist darauf ausgelegt,
+strikt permissiver zu sein. Beachten Sie, dass die offene Form derzeit
+*geparst* wird, ohne die Feldpräsenz-Bedingung durchzusetzen: Ein Record, dem
+die benannten Felder fehlen, wird noch nicht abgewiesen. Den aktuellen Stand
+finden Sie unter **[Row-Polymorphismus](/de/docs/language/row-polymorphism)**.
 
 ## Summentypen (Varianten) {#sum-types-variants}
 
@@ -128,24 +169,52 @@ type Shape is
     | Triangle (Float, Float, Float);
 ```
 
-Varianten ohne Daten, mit benannten Feldern oder mit Tupel-Nutzdaten werden alle in derselben Deklaration unterstützt.
+Varianten ohne Nutzdaten, mit benannten Feldern oder mit Tupel-Nutzdaten
+werden alle in derselben Deklaration unterstützt.
 
-Benannte Variantenfelder haben ihre eigene Sichtbarkeit. Das Exportieren eines Summentyps exportiert nicht seine privaten Felder. Außerhalb des deklarierenden Moduls erfordert die Konstruktion Zugriff auf jedes Feld in den ausgewählten Nutzdaten. Muster dürfen sichtbare Felder binden und den Rest mit `..` auslassen; das explizite Benennen eines privaten Felds wird auch mit `_` zurückgewiesen. Umbenannte Importe und Typaliase bewahren die Feldsichtbarkeit der ursprünglichen Deklaration.
+Benannte Variantenfelder haben eine eigene Sichtbarkeit. Der Export eines
+Summentyps exportiert nicht seine privaten Felder. Außerhalb des
+deklarierenden Moduls erfordert die Konstruktion Zugriff auf jedes Feld der
+gewählten Nutzdaten. Muster dürfen sichtbare Felder binden und den Rest mit
+`..` auslassen; die explizite Benennung eines privaten Feldes wird selbst mit
+`_` abgewiesen. Umbenannte Importe und Typaliase bewahren die
+Feldsichtbarkeit der ursprünglichen Deklaration.
 
-Ein Tupel-Nutzdaten-Konstruktor kopiert einen uneingeschränkten Wert, der aus einem benannten Ort oder einer expliziten Dereferenzierung gelesen wird. Eine affine oder lineare lokale Variable überträgt ihren Besitz in die Nutzdaten. Eine Referenz-Nutzlast behält ihren Referenztyp und zeigt auf den ursprünglichen Wert. Ein frisch berechneter Wert wird direkt zu den Nutzdaten.
+Ein Konstruktor mit Tupel-Nutzdaten kopiert einen unbeschränkten Wert, der aus
+einer benannten Speicherstelle oder einer expliziten Dereferenzierung gelesen
+wird. Eine affine oder lineare lokale Variable überträgt ihren Besitz in die
+Nutzdaten. Eine Referenz-Nutzlast behält ihren Referenztyp und zeigt auf den
+ursprünglichen Wert. Ein frisch berechneter Wert wird direkt zu den Nutzdaten.
 
-Die native Ausgabe hat noch eine Einschränkung bei Record-Nutzdaten, die aus einer expliziten Dereferenzierung konstruiert wurden. Bei `Choice.Value(*borrowed)` kann eine spätere Mutation des ursprünglichen Records die Nutzdaten verändern.
+Die native Ausgabe weist bei Record-Nutzdaten, die aus einer expliziten
+Dereferenzierung konstruiert werden, noch eine Einschränkung auf: Bei
+`Choice.Value(*borrowed)` kann eine spätere Mutation des ursprünglichen Records
+die Nutzdaten verändern.
 
-Konstruktoren sind unter dem Typnamen im Namensraum organisiert:
+Konstruktoren sind unter dem Typnamen im Namensraum angeordnet:
 
 ```verum
 let s = Shape.Circle { radius: 1.5 };
 let c = Color.Red;
 ```
 
-Ein Konstruktor behält seinen deklarierenden Summentyp und seine Typargumente bei. Zum Beispiel hat `Color.Red` den Typ `Color`; Protokollschranken werden gegen diesen deklarierten Typ geprüft. Das Konstruieren eines deklarierten Falls oder eines Tupel-Records kann allozieren und fehlschlagen, ruft aber keinen Benutzer-Callback auf und greift nicht auf externen Zustand zu. Es ist in einer `pure fn` erlaubt. Aufrufe, welche die Nutzdaten berechnen, behalten ihre eigenen Berechnungseigenschaften; das Einwickeln eines asynchronen oder unreinen Aufrufs in einen Konstruktor macht diesen Aufruf nicht rein. Eine Funktion, die einen Konstruktornamen überschattet, behält den eigenen Vertrag der Funktion.
+Ein Konstruktor behält seinen deklarierenden Summentyp und seine Typargumente
+bei. Beispielsweise hat `Color.Red` den Typ `Color`; Protokollbindungen werden
+gegen diesen deklarierten Typ geprüft. Das Konstruieren eines deklarierten
+Falls oder Tupel-Records kann Speicher allokieren und fehlschlagen, ruft
+jedoch keinen Benutzer-Callback auf und greift nicht auf externen Zustand zu,
+weshalb es in einer `pure fn` erlaubt ist. Aufrufe, welche die Nutzdaten
+berechnen, behalten ihre eigenen Berechnungseigenschaften; das Einbetten eines
+asynchronen oder unreinen Aufrufs in einen Konstruktor macht diesen Aufruf
+nicht rein. Eine Funktion, die einen Konstruktornamen verschattet, behält den
+eigenen Vertrag der Funktion.
 
-Unterschiedliche Summen-Deklarationen bleiben verschiedene Typen, selbst wenn ihre Fälle und Nutzdaten übereinstimmen oder eine Deklaration alle Fälle einer anderen enthält. Konvertieren Sie zwischen ihnen, indem Sie explizit die Zielfälle konstruieren. Ein transparenter [Alias](#type-aliases) behält die ursprüngliche Deklaration bei; die Inspektion seiner Fälle mittels Pattern Matching ändert diese Identität nicht.
+Unterschiedliche Summendeklarationen bleiben verschiedene Typen, selbst wenn
+ihre Fälle und Nutzdaten übereinstimmen oder wenn eine Deklaration alle Fälle
+einer anderen enthält. Konvertieren Sie zwischen ihnen, indem Sie die
+Zielfälle explizit konstruieren. Ein transparenter [Alias](#type-aliases)
+behält die ursprüngliche Deklaration bei; die Inspektion seiner Fälle mittels
+Pattern Matching ändert diese Identität nicht.
 
 ## Tupel {#tuples}
 
@@ -158,9 +227,16 @@ let only = single.0;
 let unit: () = ();
 ```
 
-Das Komma konstruiert sowohl im Wert `(42,)` als auch im Typ `(Int,)` ein einelementiges Tupel. Klammern allein gruppieren den umschlossenen Ausdruck oder Typ.
+Das abschließende Komma konstruiert sowohl beim Wert `(42,)` als auch beim Typ
+`(Int,)` ein einelementiges Tupel. Klammern allein gruppieren den umschlossenen
+Ausdruck oder Typ.
 
-Eine Tupelkomponente kann den Wert benennen, der zur Typisierung einer späteren Komponente verwendet wird. In `(key: Int, C.at(key))` wählt die reine Methode `C.at` den Typ der zweiten Komponente aus. Ein Paar `p` hat `p.1: C.at(p.0)`. Das Destrukturieren beider Komponenten zusammen bewahrt diese Beziehung. Das Mischen der ersten Komponente eines Paars mit der zweiten Komponente eines anderen erfordert Evidenz dafür, dass ihre Indizes übereinstimmen.
+Eine Tupelkomponente kann den Wert benennen, der zur Typisierung einer späteren
+Komponente verwendet wird. In `(key: Int, C.at(key))` wählt die reine Methode
+`C.at` den Typ der zweiten Komponente aus. Ein Paar `p` hat `p.1: C.at(p.0)`.
+Das gemeinsame Destrukturieren beider Komponenten bewahrt diese Beziehung. Das
+Mischen der ersten Komponente eines Paares mit der zweiten Komponente eines
+anderen erfordert den Nachweis, dass ihre Indizes übereinstimmen.
 
 ```verum
 type Catalog is protocol {
@@ -170,27 +246,51 @@ type Catalog is protocol {
 };
 ```
 
-Ein Schreibzugriff auf `p.0` oder eine veränderliche Ausleihe davon würde `p.1` invalidieren. Ersetzen Sie das gesamte Paar, wenn seine alten Nutzdaten verworfen werden können. Eine rohe Verfeinerung wie `(key: Int, Int where |value| value == key)` erhält derzeit eine Diagnosemeldung. Verwenden Sie eine geprüfte Typfamilie für eine Abhängigkeit von einem früheren Wert.
+Ein Schreibzugriff auf `p.0` oder ein veränderlicher Borrow davon würde `p.1`
+ungültig machen. Ersetzen Sie das gesamte Paar, wenn seine alten Nutzdaten
+verworfen werden können. Eine rohe Verfeinerung wie
+`(key: Int, Int where |value| value == key)` erzeugt eine Diagnosemeldung;
+verwenden Sie eine geprüfte Typfamilie für die Abhängigkeit von einem früheren
+Wert.
 
-Das Auswählen eines affinen Felds aus einem frisch zurückgegebenen Tupel überträgt dieses Feld und verwirft seine Geschwisterfelder. Zum Beispiel behält `let sender = oneshot<Int>().0;` den Sender. Der verworfene Empfänger schließt den Kanal vor der nächsten Anweisung. Der Aufruf von `sender.send(73)` gibt dann `Result.Err(73)` zurück.
+Die Auswahl eines affinen Feldes aus einem frisch zurückgegebenen Tupel
+überträgt dieses Feld und verwirft seine Geschwisterfelder. Beispielsweise
+behält `let sender = oneshot<Int>().0;` den Sender; der verworfene Empfänger
+schließt den Kanal vor der nächsten Anweisung, und ein anschließender Aufruf
+von `sender.send(73)` gibt `Result.Err(73)` zurück.
 
-Eine Deklaration wie `type Position is (Int, Int);` führt einen benannten Tupel-Record ein. Konstruieren Sie ihn mit `Position(12, 5)`. Der Ausdruck `(12, 5)` hat den anonymen Typ `(Int, Int)`. Beide Formen unterstützen positionale Muster. In einem Muster wie `(first, .., last)` wählt die letzte Bindung das letzte deklarierte Feld aus, auch wenn das Produkt in einem Summenfall verschachtelt ist.
+Eine Deklaration wie `type Position is (Int, Int);` führt einen benannten
+Tupel-Record ein. Konstruieren Sie ihn mit `Position(12, 5)`. Der Ausdruck
+`(12, 5)` hat den anonymen Typ `(Int, Int)`. Beide Formen unterstützen
+positionelle Muster. In einem Muster wie `(first, .., last)` wählt die letzte
+Bindung das letzte deklarierte Feld aus, auch dann, wenn das Produkt innerhalb
+eines Summenfalls verschachtelt ist.
 
 ## Arrays und Slices {#arrays-and-slices}
 
 ```verum
 let xs: [Int; 5]     = [1, 2, 3, 4, 5];        // Array fester Größe
 let zeros: [Int; 10] = [0; 10];                // wiederholtes Element
-let ys: &[Int]       = &xs[..];                // Slice (längentragende Referenz)
+let ys: &[Int]       = &xs[..];                // Slice (längenführende Referenz)
 ```
 
-`[T; N]` ist ein Typ **fester Größe**: `N` ist Teil davon, sodass `xs.len()` eine Kompilierzeitkonstante ist und sich unter einer Bindung nicht ändern kann.
+`[T; N]` ist ein Typ **fester Größe**: `N` ist Teil des Typs, sodass `xs.len()`
+eine Kompilierzeitkonstante ist und sich unter einer Bindung nicht ändern kann.
 
-Ein festes Array kann Methoden aufrufen, die auf Slices deklariert sind. Beispielsweise wertet `mac.finalize().to_list()` einen Digest als festes Array einmal aus und kopiert dessen Bytes in die Liste. Ein gemeinsamer Empfänger kann das ursprüngliche Array lesen. Eine veränderliche Slice-Methode erfordert ein beschreibbares Array oder einen frischen Array-Wert.
+Ein Array fester Größe kann Methoden aufrufen, die auf Slices deklariert sind.
+Beispielsweise wertet `mac.finalize().to_list()` einen Digest fester Größe
+einmal aus und kopiert seine Bytes in die Liste. Ein geteilter Empfänger kann
+das ursprüngliche Array lesen; eine veränderliche Slice-Methode erfordert ein
+beschreibbares Array oder einen frischen Array-Wert.
 
-Ein Parameter vom Typ `[T; _]` lässt die Länge unspezifiziert und behält den Elementtyp `T`. Mit `pairs: &[(Int, Bool); _]` liest eine Schleife `for pair in pairs` ein `Int` aus `pair.0` und ein `Bool` aus `pair.1`.
+Ein Parameter vom Typ `[T; _]` lässt die Länge unspezifiziert und behält dabei
+den Elementtyp `T` bei. Mit `pairs: &[(Int, Bool); _]` liest eine
+`for pair in pairs`-Schleife ein `Int` aus `pair.0` und ein `Bool` aus
+`pair.1`.
 
-Eine Referenz auf ein Array **verallgemeinert zu einem Slice (Unsizing)**. Alle vier Schreibweisen unten erzeugen dieselbe längentragende Referenz, sodass eine Funktion, die `&[T]` erwartet, ein Array direkt akzeptiert:
+Eine Referenz auf ein Array **wird zu einem Slice entgrößt (Unsizing)**. Alle
+drei unten stehenden Schreibweisen erzeugen eine längenführende Slice-Referenz,
+sodass eine Funktion, die `&[T]` erwartet, ein Array direkt akzeptiert:
 
 ```verum
 fn total(v: &[Int]) -> Int {
@@ -201,14 +301,19 @@ fn total(v: &[Int]) -> Int {
 }
 
 let xs: [Int; 5] = [1, 2, 3, 4, 5];
-total(&xs);         // bloße Referenz — verallgemeinert zu einem Slice
-total(&xs[..]);     // expliziter Subslice über den gesamten Bereich
-total(&xs[1..3]);   // ein engeres Fenster: Länge 2
+total(&xs);         // reine Referenz — Unsizing auf Länge 5
+total(&xs[..]);     // explizites Teil-Slice über den gesamten Bereich — Länge 5
+total(&xs[1..3]);   // engeres Fenster — Länge 2
 ```
 
-Ein Bereich auf einem Array, Slice oder `List<T>` leiht seine Elemente aus. Sowohl `xs[1..3]` als auch `&xs[1..3]` erzeugen ein gemeinsames `&[T]` über dieselben zwei Elemente. Wenn `xs` beschreibbar ist, erlaubt `&mut xs[1..3]` Aktualisierungen dieser Elemente. Die Ansicht leiht ihren zugrunde liegenden Speicher für ihre Lebensdauer aus.
+Ein Bereich auf einem Array, einem Slice oder einer `List<T>` leiht dessen
+Elemente aus. Sowohl `xs[1..3]` als auch `&xs[1..3]` erzeugen ein geteiltes
+`&[T]` über dieselben zwei Elemente. Wenn `xs` beschreibbar ist, erlaubt
+`&mut xs[1..3]` Aktualisierungen an diesen Elementen. Die Ansicht leiht ihren
+zugrunde liegenden Speicher für ihre Lebensdauer aus.
 
-Das Schreiben durch ein veränderliches Slice aktualisiert das Array des Aufrufers.
+Das Schreiben über ein veränderliches Slice aktualisiert das Array des
+Aufrufers:
 
 ```verum
 fn fill(v: &mut [Int]) {
@@ -218,29 +323,57 @@ fn fill(v: &mut [Int]) {
 
 let mut ys: [Int; 4] = [0; 4];
 fill(&mut ys);
-// ys is now [0, 10, 20, 30]
+// ys ist jetzt [0, 10, 20, 30]
 ```
 
 ### Rückgabe eines Arrays als Liste {#returning-an-array-as-a-list}
 
-Bei einer Funktion oder einem Closure mit einem deklarierten Ergebnis vom Typ `List<T>` kann ein direkt zurückgegebenes gepacktes numerisches Array in eine neue Liste kopiert werden. Die Rückgabe alloziert Listenspeicher und kopiert jedes Element, sodass der Aufrufer das Ergebnis mit `push` erweitern kann. Ein leeres Array erzeugt eine leere Liste, die ebenfalls wachsen kann. Das Kopieren benötigt Zeit proportional zur Anzahl der Elemente.
+Bei einer Funktion oder Closure mit einem deklarierten Rückgabetyp `List<T>`
+kann ein direkt zurückgegebenes gepacktes numerisches Array in eine neue Liste
+kopiert werden. Die Rückgabe allokiert Listenspeicher und kopiert jedes
+Element, sodass der Aufrufer das Ergebnis mit `push` erweitern kann. Ein leeres
+Array erzeugt eine leere Liste, die ebenfalls wachsen kann. Das Kopieren benötigt
+Zeit proportional zur Anzahl der Elemente.
 
-Diese Konvertierung verwendet die kanonische `List`-Deklaration und deren unterstützte Konstruktionsoperation. Ein gleichnamiger Benutzertyp, übereinstimmende generische Argumente oder ein `ArrayCoercible`-Marker allein autorisieren sie nicht.
+Diese Konvertierung verwendet die kanonische `List`-Deklaration und ihre
+unterstützte Konstruktionsoperation. Ein gleichnamiger Benutzertyp,
+übereinstimmende generische Argumente oder ein `ArrayCoercible`-Marker allein
+autorisieren sie nicht.
 
-Diese Unterstützung deckt explizites `return` und Tail-Ausdrücke für lokal konstruierte Byte-, Ganzzahl- und Gleitkomma-Arrays ab. Der Compiler muss die Array-Konstruktion und direkte Wertverschiebungen bis zur Rückgabe verfolgen können, einschließlich durch einfache verschachtelte Blöcke hindurch. Ein Closure verwendet seinen eigenen deklarierten Ergebnistyp.
+Diese Unterstützung deckt explizite `return`-Anweisungen und abschließende
+Ausdrücke für lokal konstruierte Byte-, Ganzzahl- und Gleitkomma-Arrays ab.
+Der Compiler muss die Array-Konstruktion und direkte Wertverschiebungen bis
+zur Rückgabe verfolgen können, einschließlich durch einfache verschachtelte
+Blöcke. Eine Closure verwendet ihren eigenen deklarierten Rückgabetyp.
 
-Eine automatische Konvertierung ist für beliebige Array-Parameter, Ergebnisse aus anderen Funktionsaufrufen oder über Verzweigungen und Schleifen ausgewählte Werte nicht etabliert. Eine Array-Typannotation allein begründet diese Konvertierung nicht. Die Rückgabe einer bestehenden Liste bewahrt den Listenspeicher; die Deklaration eines Listentyps an einem Argument, einem Record-Feld oder einer lokalen Variable aktiviert dieselbe Rückgabekonvertierung an dieser anderen Stelle nicht.
+Eine automatische Konvertierung ist für beliebige Array-Parameter, Ergebnisse
+anderer Funktionsaufrufe oder über Verzweigungen und Schleifen ausgewählte
+Werte nicht etabliert. Eine Array-Typannotation allein etabliert diese
+Konvertierung nicht. Die Rückgabe einer bestehenden Liste behält den
+Listenspeicher bei; die Deklaration eines Listentyps bei einem Argument,
+Record-Feld oder einer lokalen Variable aktiviert dieselbe
+Rückgabekonvertierung an jener anderen Stelle nicht.
 
 ### Byte-Puffer und FFI {#byte-buffers-and-ffi}
 
-Ein explizit typisiertes Byte-Array-Literal wie das folgende erzeugt einen gepackten Puffer, der `N` zusammenhängende Bytes enthält. Ein nicht annotiertes `[0; N]` verwendet allgemeinen Listenspeicher. Die Annotation eines von einem Aufruf zurückgegebenen Werts als `[Byte; N]` kopiert diesen Wert nicht von selbst in einen zusammenhängenden Byte-Puffer. Der direkte Byte-Zugriff muss für die tatsächliche Pufferkonstruktion und das Ziel-Backend dem [Byte-Puffer-Vertrag](https://github.com/verum-lang/verum/blob/main/docs/architecture/ffi-byte-buffer-contract.md) folgen.
+Ein explizit typisiertes Byte-Array-Literal erzeugt einen gepackten Puffer, der
+`N` zusammenhängende Bytes enthält. Ein nicht annotiertes `[0; N]` verwendet
+allgemeinen Listenspeicher. Die Annotation eines von einem Aufruf
+zurückgegebenen Wertes als `[Byte; N]` kopiert diesen Wert selbst nicht in
+einen zusammenhängenden Byte-Puffer. Der rohe Byte-Zugriff muss dem
+**[FFI-Byte-Puffer-Vertrag](/de/docs/architecture/intrinsic-and-abi-contracts#ffi-byte-buffer-contract)**
+für die tatsächliche Pufferkonstruktion und das Ziel-Backend folgen.
 
 ```verum
 let mut buf: [Byte; 128] = [0; 128];   // gepackt, ABI-zusammenhängend
 let ptr = buf.as_ptr();                 // adressiert buf[0], keinen Header
 ```
 
-Für den obigen gepackten Puffer liefern `.as_ptr()` / `.as_mut_ptr()` die Adresse des ersten Elements, unabhängig davon, ob sie auf dem Puffer oder einem Subslice aufgerufen werden. Die Indexarithmetik gilt: Der Zeiger von `&buf[1..]` liegt exakt ein Byte hinter dem Zeiger von `&buf[..]`.
+Für den obigen gepackten Puffer geben `.as_ptr()` und `.as_mut_ptr()` die
+Adresse des ersten Elements zurück, unabhängig davon, ob sie auf dem Puffer
+oder auf einem Teil-Slice aufgerufen werden. Zeigerarithmetik über Indizes
+gilt: Der Zeiger von `&buf[1..]` liegt genau ein Byte hinter dem Zeiger von
+`&buf[..]`.
 
 ## Funktionstypen {#function-types}
 
@@ -250,16 +383,23 @@ type Reducer<A,R> is fn(R, A) -> R;
 type AsyncHandler is async fn(Int) -> Int;
 ```
 
-Funktions**typen** umfassen:
+Funktions-**Typen** umfassen:
 
-- einen optionalen `async`-Marker,
-- Parametertypen,
+- einen optionalen Marker `async` oder `pure`,
+- Parametertypen (optional benannt für abhängige Signaturen),
 - Rückgabetyp,
-- die Kontextklausel `using [...]`,
-- Rang-2 / universelle Quantifizierung für höherstufige Typen:
-  `fn<R>(Reducer<B, R>) -> Reducer<A, R>` (der Aufrufer wählt `R` _nicht_ — die Funktion muss für jedes `R` funktionieren).
+- optionale `using [...]`-Kontextklausel,
+- Allquantifizierung vom Rang 2 (Rank-2) für höherstufige Typen:
+  `fn<R>(Reducer<B, R>) -> Reducer<A, R>` (der Aufrufer wählt `R` _nicht_ — die
+  Funktion muss für jedes `R` funktionieren).
 
-Das Ergebnis von `async fn(A) -> B` ist `B`: Sein Aufruf konstruiert kein implizites Future. Ein synchrones Callable kann einen asynchronen Callable-Parameter erfüllen; umgekehrt muss der synchrone Vertrag nachgewiesen sein. Keine der beiden Annotationen verspricht Reinheit. `using [...]` beschreibt Laufzeit-Kontextabhängigkeiten, getrennt von inferierten Berechnungseigenschaften. Typisierte Fehlergrenzen gehören zu Funktionsdeklarationen; `throws(E)` ist keine Callable-Typsyntax.
+Das Ergebnis von `async fn(A) -> B` ist `B`: Der Aufruf konstruiert kein
+implizites Future. Ein synchrones aufrufbares Objekt kann einen asynchronen
+aufrufbaren Parameter erfüllen; die Umkehrung erfordert, dass der synchrone
+Vertrag nachgewiesen ist. Keine der beiden Annotationen verspricht Reinheit.
+`using [...]` beschreibt Laufzeit-Kontextabhängigkeiten, getrennt von
+inferierten Berechnungseigenschaften. Typisierte Fehlergrenzen gehören zu
+Funktionsdeklarationen; `throws(E)` ist keine Syntax für aufrufbare Typen.
 
 ## Typaliase {#type-aliases}
 
@@ -268,21 +408,44 @@ type UserId  is Int { self > 0 };
 type UserMap is Map<UserId, User>;
 ```
 
-Aliase sind transparent — der Compiler behandelt `UserId` und das zugrunde liegende verfeinerte `Int` bei der Unifikation als denselben Typ.
+Aliase sind transparent — der Compiler behandelt `UserId` und das zugrunde
+liegende verfeinerte `Int` bei der Unifikation als denselben Typ.
 
-Ein statischer Aufruf über einen Typalias behält die Parametertypen und Berechnungseigenschaften der ausgewählten Methode bei. Ein synchroner Callback kann dieselbe synchrone Methode über beide Schreibweisen aufrufen. Ein über einen Alias erreichter Nutzdaten-Konstruktor prüft ebenfalls die Berechnungen in seinen Argumenten.
+Ein statischer Aufruf über einen Typalias behält die Parametertypen und
+Berechnungseigenschaften der gewählten Methode bei. Ein synchroner Callback
+kann über beide Schreibweisen dieselbe synchrone Methode aufrufen. Ein
+Nutzdaten-Konstruktor, der über einen Alias erreicht wird, prüft ebenfalls die
+Berechnungen in seinen Argumenten.
 
-Eine generische Fabrik kann einen Record zurückgeben, der einen Callback hält. Beispielsweise kann `Rule<Int>.new(even)` die benannte Funktion `even` in einem `Rule<Int>` speichern. Eine Fabrik, die ein ausgeliehenes Argument speichert, überträgt auch dessen Lebensdauer in den zurückgegebenen Record.
+Eine generische Fabrik kann einen Record zurückgeben, der einen Callback hält.
+Beispielsweise kann `Rule<Int>.new(even)` die benannte Funktion `even` in einem
+`Rule<Int>` speichern. Eine Fabrik, die ein geliehenes Argument speichert,
+überträgt auch dessen Lebensdauer in den zurückgegebenen Record.
 
-Der Sprachbereich umfasst die Low-Level-Aliase `Epoch` (`Int`), `u32` (`UInt32`) und `RawPtr` (`*mut Int`). Deklarierte Typparameter, lokale Typdeklarationen und explizit eingebundene Typen können diese Namen überschatten. Qualifizierte Archivdeklarationen behalten ihren Eigentümer bei, anstatt einen Sprachalias über einen übereinstimmenden Kurznamen zu ersetzen.
+Der Sprach-Gültigkeitsbereich umfasst die Low-Level-Aliase `Epoch` (`Int`),
+`u32` (`UInt32`) und `RawPtr` (`*mut Int`). Deklarierte Typparameter, lokale
+Typdeklarationen und explizit eingebundene Typen können diese Namen
+verschatten. Qualifizierte Archivdeklarationen behalten ihren Eigentümer, statt
+einen Sprachalias über einen übereinstimmenden Kurznamen zu ersetzen.
 
-Die VBC-ABI-Repräsentation eines rohen Zeigers ist opak. Sein Layout allein begründet weder Besitz noch einen typisierten Kopier-/Destruktionszeugen. Quellfeld-Metadaten behalten einen semantischen Typ nur dann bei, wenn jede Komponente eine deklarierte Repräsentation hat; siehe `crates/verum_vbc/src/codegen/formal_parameters.rs::field_declaration_type`.
+Die VBC-ABI-Repräsentation eines Rohzeigers ist opak. Sein Layout allein
+begründet weder Besitz noch einen typisierten Kopier-/Destruktionszeugen.
+Quell-Feldmetadaten behalten einen semantischen Typ nur dann bei, wenn jede
+Komponente eine deklarierte Repräsentation besitzt; siehe
+`crates/verum_vbc/src/codegen/formal_parameters.rs::field_declaration_type`.
 
-> **Hinweis:** Typdefinitionen auf oberster Ebene verwenden `is`, nicht `=`. Die `=`-Form ist für **Bindungen assoziierter Typen innerhalb von `implement`- / `protocol`-Blöcken** reserviert (z. B. `type Item = WatchEvent<T>;` innerhalb eines `implement Iterator for Watch { … }`). Die vollständigen Regeln finden Sie in der [Grammatikreferenz — Typdefinitionen](../reference/grammar-ebnf.md#2-4-type-definitions-unified-is-syntax).
+:::note{title="Top-Level-`is` vs. `=` für assoziierte Typen"}
+Top-Level-Typdefinitionen verwenden immer `is`, niemals `=`. Die `=`-Form ist
+**Bindungen assoziierter Typen innerhalb von `implement`- und
+`protocol`-Blöcken** vorbehalten (zum Beispiel `type Item = WatchEvent<T>;`
+innerhalb von `implement Iterator for Watch { … }`). Die vollständigen Regeln
+finden Sie in der
+[Grammatikreferenz — Typdefinitionen](/de/docs/reference/grammar-ebnf#2-4-type-definitions-unified-is-syntax).
+:::
 
 ## Newtypes {#newtypes}
 
-Ein Newtype ist ein eigenständiger nominaler Typ über einer einzelnen Nutzlast:
+Ein Newtype ist ein eigenständiger nominaler Typ über einzelnen Nutzdaten:
 
 ```verum
 type Celsius    is (Float);
@@ -292,9 +455,14 @@ fn boil() -> Celsius { Celsius(100.0) }
 // `Celsius(100.0)` ist ohne Konvertierung NICHT an `Fahrenheit` zuweisbar.
 ```
 
-Newtypes verwenden die Laufzeitrepräsentation ihrer Nutzlast. Wertkopien und strukturelle Bereinigung folgen den deklarierten Besitzregeln der Nutzlast; eine affine oder lineare Nutzlast wird nicht kopierbar. Siehe [Kopieren besessener Werte](./references.md#copying-owned-values).
+Newtypes verwenden die Laufzeitrepräsentation ihrer Nutzdaten. Wertkopien und
+strukturelle Bereinigung folgen den deklarierten Besitzregeln der Nutzdaten;
+affine oder lineare Nutzdaten werden dadurch nicht kopierbar. Siehe
+**[Kopieren besitzender Werte](/de/docs/language/references#copying-owned-values)**.
 
-Typisierte Destruktion weist derzeit eine explizite `Drop`-Implementierung auf einem transparenten Newtype zurück. Sie umgeht den deklarierten Destruktor nicht, indem sie stillschweigend nur die Nutzlast verwirft.
+Die typisierte Destruktion weist derzeit eine explizite `Drop`-Implementierung
+auf einem transparenten Newtype ab, statt den deklarierten Destruktor zu
+umgehen und stillschweigend nur die Nutzdaten freizugeben.
 
 ## Unit-Typ {#unit-type}
 
@@ -303,7 +471,9 @@ type Marker is ();
 let m: Marker = Marker;
 ```
 
-Ein gewöhnlicher benannter Unit-Typ hat Größe und Stride null sowie eine Ausrichtung von einem Byte. Ein generischer Unit-Typ hat für jedes Typargument dasselbe Layout.
+Ein gewöhnlicher benannter Unit-Typ hat Größe und Stride null sowie eine
+Ausrichtung von einem Byte. Ein generischer Unit-Typ hat für jedes Typargument
+dasselbe Layout.
 
 ## Existenzielle (opake) Typen {#existential-opaque-types}
 
@@ -311,7 +481,8 @@ Ein gewöhnlicher benannter Unit-Typ hat Größe und Stride null sowie eine Ausr
 fn make_iter() -> some I: Iterator<Item = Int> { 0..100 }
 ```
 
-Der Aufrufer sieht _irgendeinen_ Typ, der `Iterator<Item = Int>` implementiert, ohne dass der konkrete Typ in die Signatur durchsickert.
+Der Aufrufer sieht _irgendeinen_ Typ, der `Iterator<Item = Int>` implementiert,
+ohne dass der konkrete Typ in die Signatur durchsickert.
 
 ## Dynamische (Protokoll-)Objekte {#dynamic-protocol-objects}
 
@@ -319,7 +490,11 @@ Der Aufrufer sieht _irgendeinen_ Typ, der `Iterator<Item = Int>` implementiert, 
 let shapes: List<dyn Drawable> = [Circle(1.0), Square(2.0)];
 ```
 
-`dyn P` ist ein laufzeitpolymorpher Zeiger. `List<T>` wird aus einem Array-Literal mit der kanonischen `[a, b, c]`-Syntax konstruiert — kein `list!`-Makro, kein `List.from_array`; der Compiler koerziert das Array-Literal an der `let`-Bindungsgrenze. Siehe **[Protokolle](/de/docs/language/protocols)** für Hinweise, wann eine generische Schranke vorzuziehen ist.
+`dyn P` ist ein zur Laufzeit polymorphes Protokollobjekt. `List<T>` wird
+direkt aus einem Array-Literal `[a, b, c]` konstruiert — kein Sammlungs-Makro
+erforderlich. Wann eine statische generische Bindung gegenüber `dyn`
+vorzuziehen ist, finden Sie unter
+**[Protokolle](/de/docs/language/protocols)**.
 
 ## Generics {#generics}
 
@@ -328,13 +503,15 @@ type Pair<A, B> is { first: A, second: B };
 type Identity<T: Clone + Eq> is (T);
 ```
 
-Schranken werden mit `:` geschrieben und mit `+` kombiniert. Negative Schranken verwenden `!`:
+Bindungen werden mit `:` geschrieben und mit `+` kombiniert. Negative
+Bindungen verwenden `!`:
 
 ```verum
 fn send_to<T: Send + !Sync>(x: T) { ... }
 ```
 
-Siehe **[Generics](/de/docs/language/generics)** für die vollständige Typparameter-Syntax.
+Die vollständige Syntax für Typparameter finden Sie unter
+**[Generics](/de/docs/language/generics)**.
 
 ## Verfeinerungstypen (Vorschau) {#refinement-types-preview}
 
@@ -343,25 +520,25 @@ type Positive<T: Numeric> is T { self > T.zero() };
 type SortedList<T: Ord>   is List<T> { self.is_sorted() };
 ```
 
-Behandelt in **[Verfeinerungstypen](/de/docs/language/refinement-types)**.
+Behandelt unter **[Verfeinerungstypen](/de/docs/language/refinement-types)**.
 
 ## Abhängige Typen (Vorschau) {#dependent-types-preview}
 
 ```verum
 // Sigma-Typ — längenindizierter Vektor
-type Vec is n: Int, data: [Int; n];
+type SizedVec is n: Int, data: [Int; n];
 
-// Pfadtyp-Konstruktor (kubische HoTT): der Typ von Pfaden
-// von `a` nach `b` im Träger `A`.
+// Pfadtyp-Konstruktor (kubische HoTT): Pfade von `a` nach `b` in `A`
 mount core.math.hott.HottPath;
 type SelfLoop<A> is fn(x: A) -> HottPath<A>(x, x);
 ```
 
-Behandelt in **[Abhängige Typen](/de/docs/language/dependent-types)**.
+Behandelt unter **[Abhängige Typen](/de/docs/language/dependent-types)**.
 
 ## Where-Klauseln {#where-clauses}
 
-Einschränkungen, die am Ende natürlicher stehen:
+Wertverfeinerungen können auch nach einer `where`-Klausel geschrieben werden,
+wenn sich das natürlicher liest:
 
 ```verum
 type Grid<T> is { cells: List<List<T>> }
@@ -370,21 +547,46 @@ type Grid<T> is { cells: List<List<T>> }
 
 ## Affine Typen {#affine-types}
 
-```verum
-type affine Resource is { handle: Int, ... };
-// Ein `Resource`-Wert muss genau null- oder einmal verwendet werden — niemals
-// dupliziert. Der Compiler erzwingt dies.
-```
-
-## Fähigkeitsbeschränkte Typen {#capability-restricted-types}
-
-CBGR-Referenzen tragen eine monoton abschwächende Fähigkeitsmenge aus den acht Bits `READ | WRITE | EXECUTE | DELEGATE | REVOKE | BORROWED | MUTABLE | NO_ESCAPE`. Eine fähigkeitsbeschränkte Referenz deklariert, welche Teilmenge sie trägt:
+Gewöhnliche Verum-Typen sind unbeschränkt (Copy-by-Value). Stellen Sie einer
+Typdefinition `affine` (höchstens einmal: nur verschiebbar, darf verworfen
+werden) oder `linear` (genau einmal: muss explizit verbraucht werden) voran,
+wenn Sie eine exklusive Ressource modellieren:
 
 ```verum
-type DatabaseReadOnly is Database with [READ];
-type DatabaseFull     is Database with [READ, WRITE];
-
-fn analyse(db: Database with [READ]) -> Stats { ... }
+type affine Resource is { handle: Int, path: Text };
+type linear Transaction is { tx_id: Int };
 ```
 
-Eine Fähigkeitsmenge schränkt ein, welche Methoden auf dem Wert aufrufbar sind; das Verkleinern der Menge (`db.readonly()`) ist immer erlaubt, das Erweitern jedoch nicht — der Compiler erzwingt bei jeder Konvertierung eine monotone Abschwächung. Siehe **[Architektur → CBGR-Interna](/de/docs/architecture/cbgr-internals#capability-bits)** für die vollständige 8-Bit-Tabelle.
+Siehe **[Linearität](/de/docs/language/linearity)** und
+**[Speichermodell](/de/docs/language/memory-model)**.
+
+## Capability-eingeschränkte Typen {#capability-restricted-types}
+
+Ein Capability-eingeschränkter Typ (`T with [...]`) grenzt zur Kompilierzeit
+ein, welche Methoden auf einem Wert aufgerufen werden dürfen:
+
+```verum
+type DatabaseReadOnly is Database with [Read];
+type DatabaseFull     is Database with [Read, Write];
+
+fn analyse(db: Database with [Read]) -> Stats { ... }
+```
+
+Das eingebaute Capability-Vokabular umfasst `Read`, `Write`, `ReadWrite`,
+`Admin`, `Transaction`, `Network`, `FileSystem`, `Query`, `Execute`,
+`Logging`, `Metrics`, `Config`, `Cache` und `Auth`, und jeder Bezeichner kann
+eine benutzerdefinierte Capability definieren.
+
+Die Capability-Abschwächung ist **monoton verengend**:
+`Database with [Read, Write]` ist ein Subtyp von `Database with [Read]`, sodass
+die Übergabe eines umfangreicheren Handles dort, wo eine engere Menge erwartet
+wird, automatisch gelingt, während das Erweitern von Capabilities zur
+Kompilierzeit abgewiesen wird. Capability-eingeschränkte Typen lassen sich
+außerdem direkt mit `using [...]`-Klauseln kombinieren (zum Beispiel
+`using [Database with [Read], Logger]`).
+
+Die vollständigen Regeln auf Typebene finden Sie unter
+**[Capability-Typen](/de/docs/language/capability-types)**, und die
+8-Bit-Laufzeit-Capability-Maske auf CBGR-Referenzen (Capability-basierte
+Generationenreferenzen) unter
+**[CBGR-Interna → Capability-Bits](/de/docs/architecture/cbgr-internals#capability-bits)**.

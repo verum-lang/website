@@ -4,7 +4,7 @@ title: "异步命令与订阅"
 description: "以 Verum 的方式处理副作用——具象化、可取消、全异步。"
 locale: "zh"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "d58e68ea6e35c969"
+canonicalSha256: "e716fdcfc31123f9"
 slug: "/zh/docs/stdlib/term/guides/async-commands"
 ---
 

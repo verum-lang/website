@@ -1,66 +1,66 @@
 ---
 sidebar_position: 3
 title: text
-description: "Text, Char, cadenas de formato, expresiones regulares, literales etiquetados, plegado de mayúsculas/minúsculas, TextBuilder y representaciones numéricas en texto."
+description: Text, Char, cadenas de formato, expresiones regulares, literales etiquetados, plegado de mayúsculas y minúsculas, TextBuilder y representaciones numéricas de texto.
 status: partial
-status_detail: "Las API de texto y caracteres tienen cobertura parcial en el intérprete y en código nativo. Los controles de módulos cubiertos incluyen texto central, caracteres, plegado de mayúsculas/minúsculas, el constructor (builder), formateo, expresiones regulares, literales etiquetados, bytes, copia en escritura (copy-on-write) y almacenamiento. El formateo numérico y los casos de regresión con proceso compartido conservan limitaciones. Las llamadas a slice fuera de rango truncan los límites silenciosamente en lugar de hacer cumplir el contrato de límites declarado; véase la sección Segmentación (slicing)."
+status_detail: "Las API de texto y caracteres tienen cobertura parcial en el intérprete y en código nativo. Los controles de módulos cubiertos incluyen texto principal, caracteres, plegado de mayúsculas y minúsculas, el constructor, formateo, expresiones regulares, literales etiquetados, bytes, copia en escritura (copy-on-write) y almacenamiento. El formateo numérico y los casos de regresión compartidos entre procesos mantienen limitaciones. Las llamadas a slice fuera de rango recortan los índices silenciosamente en lugar de hacer cumplir el contrato de límites declarado; véase la sección Segmentación."
 status_defects:
   - area: "texto"
-    summary: "Permanecen dos pines y ambos aparecen únicamente cuando varias pruebas comparten un mismo proceso: ordenar mediante una comparación que responde Less, y un fold que construye una cadena formateada. Ninguno se reproduce en un programa independiente."
+    summary: "Quedan dos casos fijados y ambos aparecen solo cuando varias pruebas comparten un proceso: ordenar mediante una comparación que responde Less, y un fold que construye una cadena formateada. Ninguno se reproduce en un programa independiente."
   - area: "caracteres"
-    summary: "Se conservan dos sondas para una comparación ASCII sin distinción de mayúsculas/minúsculas y para una clasificación de categoría general."
+    summary: "Se conservan dos sondas para una comparación ASCII insensible a mayúsculas y minúsculas y para una clasificación de categoría general."
   - area: "numérico"
-    summary: "`decimal` es el módulo más débil del árbol: la negación sobre un receptor entero no se despacha, y los fallos derivados se deben a ello. `bigint` está completo."
+    summary: "`decimal` es el módulo más débil del árbol: la negación sobre un receptor entero no se despacha, y los fallos posteriores derivan de ello. `bigint` está completo."
 locale: "es"
 canonicalId: "stdlib/text"
-canonicalSha256: "1403ba6c408636d6"
+canonicalSha256: "d2290a6f07619bb0"
 slug: "/es/docs/stdlib/text"
 ---
 
 # `core.text` — Texto UTF-8, Char, formateo y expresiones regulares {#core-text-utf-8-text-char-formatting-regex}
 
-> **Leyenda de estado.** Véase [sistema de insignias de estado de la biblioteca estándar](/es/docs/stdlib/overview#stdlib-status-badge-system).
+> **Leyenda de estados.** Véase [sistema de insignias de estado de la biblioteca estándar](/es/docs/stdlib/overview#stdlib-status-badge-system).
 >
-> El receptor `Text` es el tipo más utilizado de la biblioteca estándar después de `Int`,
-> por lo que cualquier defecto en `Text` se propaga ampliamente. La suite de conformidad en
+> El receptor Text es el tipo más utilizado en la biblioteca estándar después de `Int`,
+> por lo que cualquier defecto en Text se propaga ampliamente. La suite de conformidad en
 > `core-tests/text/` fija cada comportamiento de la API pública con `@test`, cada
-> ley algebraica con `@property`/barridos exhaustivos, cada integración entre módulos de la
-> biblioteca estándar con `@test` y cada defecto activo con una prueba de regresión marcada
-> con `@ignore`. Cuando se cierra un defecto, quitar `@ignore` debe volver
-> inmediatamente verde la prueba.
+> ley algebraica con `@property`/barridos exhaustivos, cada integración entre módulos de
+> la biblioteca estándar con `@test` y cada defecto activo con una prueba de regresión marcada con
+> `@ignore`. Cuando se cierra un defecto, eliminar el `@ignore` debería
+> hacer que la prueba pase inmediatamente.
 
 `Text` es el tipo de cadena de Verum: UTF-8, mutable en el lugar mediante `&mut`, con
 almacenamiento de cadenas pequeñas para valores cortos. Sus campos en el código fuente son
-`{ptr: &unsafe Byte, len: Int, cap: Int}`. El entorno de ejecución también rastrea la
-propiedad del almacenamiento; la capacidad por sí sola no identifica al asignador ni permite
-liberar el búfer. Estos campos no definen una ABI externa portable.
+`{ptr: &unsafe Byte, len: Int, cap: Int}`. El entorno de ejecución también rastrea la propiedad
+del almacenamiento; la capacidad por sí sola no identifica al asignador ni permite liberar
+el búfer. Estos campos no definen una ABI externa portable.
 
 | Archivo | Contenido | Estado |
 |---|---|---|
-| [`text.vr`](#text) | `Text` + superficie de más de 100 métodos de API | **partial** — [core-tests/text/text](https://github.com/verum-lang/verum/tree/main/core-tests/text/text) |
+| [`text.vr`](#text) | `Text` + superficie de API de más de 100 métodos | **partial** — [core-tests/text/text](https://github.com/verum-lang/verum/tree/main/core-tests/text/text) |
 | [`char.vr`](#char) | `Char` + clasificación, conversión, `CharPattern`, `GeneralCategory` | **partial** — [core-tests/text/char](https://github.com/verum-lang/verum/tree/main/core-tests/text/char) |
 | [`format.vr`](#formatting-write) | `Formatter`, `FormatSpec`, `Alignment`, `Sign`, `DebugStruct`/`Tuple`/`List`/`Map`, `Write`, `print`/`println`/`eprint`/`eprintln`, `dbg`, `format_display`, `format_debug` | **stable** — [core-tests/text/format](https://github.com/verum-lang/verum/tree/main/core-tests/text/format) |
-| [`regex.vr`](#regex) | `Regex`, `RegexError` — 7 operaciones sobre el motor puro en Verum (`regex_engine.vr`), independiente del nivel | **stable** — [core-tests/text/regex](https://github.com/verum-lang/verum/tree/main/core-tests/text/regex) |
-| [`tagged_literals.vr`](#tagged-literals) | Validadores en tiempo de ejecución `validate_json` / `validate_sql` / `validate_uri` | **stable** — [core-tests/text/tagged_literals](https://github.com/verum-lang/verum/tree/main/core-tests/text/tagged_literals) |
+| [`regex.vr`](#regex) | `Regex`, `RegexError` — 7 operaciones sobre el motor en Verum puro (`regex_engine.vr`), independiente del nivel | **stable** — [core-tests/text/regex](https://github.com/verum-lang/verum/tree/main/core-tests/text/regex) |
+| [`tagged_literals.vr`](#tagged-literals) | validadores en tiempo de ejecución `validate_json` / `validate_sql` / `validate_uri` | **stable** — [core-tests/text/tagged_literals](https://github.com/verum-lang/verum/tree/main/core-tests/text/tagged_literals) |
 | [`case_fold.vr`](#case-folded-comparison) | `fold_char_ascii` / `fold_byte_ascii` / `fold_text_ascii` / `compare_ascii_nocase` / `equal_ascii_nocase` (SQLite NOCASE) | **stable** — [core-tests/text/case_fold](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold) |
 | [`builder.vr`](#textbuilder) | `TextBuilder` — construcción incremental de cadenas | **stable** — [core-tests/text/builder](https://github.com/verum-lang/verum/tree/main/core-tests/text/builder) |
 | [`numeric/`](#numeric-text-representations) | `Decimal`, `BigInt`, `BigDecimal`, `Rational`, `Modular` | **unverified** — [core-tests/text/numeric](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric) |
 
-Vocabulario de estado — el mismo que utiliza `core-tests/`. Tenga en cuenta que las filas anteriores no incluyen ningún enlace a una carpeta de conformidad, por lo que, a diferencia de las demás páginas de la biblioteca estándar, nada aquí puede verificarse contra el registro propio de la suite:
+Vocabulario de estados — el mismo que utiliza `core-tests/`. Tenga en cuenta que las filas anteriores no incluyen ningún enlace a una carpeta de conformidad, por lo que, a diferencia de las demás páginas de la biblioteca estándar, nada aquí puede contrastarse con el propio registro de la suite:
 
 | Estado | Significado |
 |---|---|
-| **complete** | Todo lo que exige **stable**, más el umbral de cobertura que el inventario de conformidad establece para su máxima calificación: leyes algebraicas fijadas mediante pruebas de propiedades, integración entre módulos verificada y hallazgos de auditoría del módulo aterrizados o enrutados. Un módulo **stable** asciende a **complete** cuando todo ello se cumple; ambos términos no son sinónimos. |
-| **stable** | Cada método público cuenta con pruebas de conformidad. Las leyes algebraicas están fijadas mediante pruebas de propiedades exhaustivas o sobre dominios amplios. La integración entre módulos de la biblioteca estándar está verificada. El intérprete y AOT coinciden en todas las pruebas. Seguro para depender de él en producción. |
-| **partial** | Un subconjunto de la API pública cuenta con pruebas de conformidad y es estable. El resto se ejercita en `regression_test.vr` mediante pruebas con `@ignore` que fijan los defectos específicos que bloquean la cobertura. La superficie de API no ignorada es segura; todo lo demás está documentado por módulo bajo «Defectos abiertos». |
-| **regression-only** | El módulo está bloqueado por defectos previos en la biblioteca estándar o a nivel del lenguaje. Las pruebas de API pública aún no pasan — solo existen regresiones con `@ignore` para fijar las formas de los errores. Evitar en producción hasta su promoción. |
+| **complete** | Todo lo que exige **stable**, más el nivel de cobertura que el inventario de conformidad establece para su calificación máxima: leyes algebraicas fijadas mediante pruebas de propiedades, integración entre módulos de la biblioteca estándar verificada y los hallazgos de auditoría del módulo resueltos o encauzados. Un módulo **stable** pasa a **complete** cuando todo ello se cumple; ambos términos no son sinónimos. |
+| **stable** | Cada método público cuenta con pruebas de conformidad. Las leyes algebraicas están fijadas mediante pruebas de propiedades exhaustivas o de dominio amplio. La integración entre módulos de la biblioteca estándar está verificada. El intérprete y AOT coinciden en cada prueba. Es seguro depender de él en producción. |
+| **partial** | Un subconjunto de la API pública cuenta con pruebas de conformidad y es estable. El resto se ejercita en `regression_test.vr` mediante pruebas marcadas con `@ignore` que fijan los defectos específicos que bloquean la cobertura. La superficie de API no ignorada es segura; todo lo demás se documenta por módulo en «Defectos abiertos». |
+| **regression-only** | El módulo está bloqueado por defectos previos en la biblioteca estándar o en el lenguaje. Las pruebas de la API pública aún no pasan; solo existen regresiones con `@ignore` para fijar la forma de los errores. Evítelo en producción hasta su promoción. |
 | **undocumented** | La documentación de esta referencia es autoritativa, pero el módulo aún no ha pasado por la suite de conformidad `core-tests/`. La página actual es una instantánea aproximada del código fuente; puede diferir del comportamiento en tiempo de ejecución. |
-| **unverified** | La suite de conformidad no se ha ejecutado contra este módulo, por lo que nada en su fila es una medición. Distinto de **undocumented**: el módulo SÍ está enrutado en `core-tests/`, pero no se ha registrado ningún resultado desde la comprobación de actividad que comenzó a exigir uno. |
+| **unverified** | La suite de conformidad no se ha ejecutado contra este módulo, por lo que nada en su fila constituye una medición. Es distinto de **undocumented**: el módulo SÍ está conectado a `core-tests/`, pero no se ha registrado ningún resultado desde la comprobación de actividad que comenzó a exigirlo. |
 
 `Text` implementa: `Clone`, `Drop`, `Eq`, `Ord`, `Hash`, `Default`,
 `Length`, `Debug`, `Display`, `AsRef<[Byte]>`, `Add`, `Add<&Text>`,
 `AddAssign<Text>`, `AddAssign<&Text>`, `From<&str>`, `From<Char>`,
-`FromStr` (y `FromStr` para cada tipo primitivo a través de `Text`), `FromIterator<Char>`,
+`FromStr` (y FromStr para cada tipo primitivo a través de Text), `FromIterator<Char>`,
 `Extend<Char>`, `Extend<Text>`.
 
 ---
@@ -72,11 +72,11 @@ Vocabulario de estado — el mismo que utiliza `core-tests/`. Tenga en cuenta qu
 ```verum
 let s: Text = "hello";                 // literal estático (cap = 0)
 let s2 = Text.new();                   // vacío
-let s3 = Text.with_capacity(64);       // preasignar; len() == 0
+let s3 = Text.with_capacity(64);       // preasigna; len() == 0
 let s4 = Text.try_with_capacity(1024); // contraparte falible
 let s5 = Text.from_utf8(bytes)?;       // Result<Text, Utf8Error>
 let s5a = Text.from_bytes(bytes)?;     // alias de from_utf8 (alias de compatibilidad)
-let s6 = Text.from_utf8_lossy(bytes);  // reemplaza UTF-8 malformado con U+FFFD
+let s6 = Text.from_utf8_lossy(bytes);  // reemplaza UTF-8 malformado por U+FFFD
 let s7 = Text.from_utf16(units)?;      // Result<Text, Utf16Error>
 let s8 = Text.from_utf16_lossy(units); // U+FFFD en sustitutos no emparejados
 let s9 = Text.from_char('A');          // Text de un solo carácter
@@ -102,10 +102,10 @@ inicializados. La capacidad sobrante y el terminador NUL final quedan fuera de e
 
 #### Seguimiento de capacidad {#capacity-tracking}
 
-`capacity()` es la cantidad de bytes que el almacenamiento actual puede contener. Un valor de texto
+`capacity()` es el número de bytes que puede contener el almacenamiento actual. Un valor de texto
 fijo informa su longitud en bytes. `Text.with_capacity(n)` produce un texto vacío
 con espacio para al menos `n` bytes cuando `n` es positivo. Las solicitudes no positivas
-producen texto vacío con capacidad cero.
+producen un texto vacío con capacidad cero.
 
 Añadir más allá de la capacidad reservada hace crecer el mismo valor de texto. Por ejemplo,
 insertar los bytes de `a` y `b` en `Text.with_capacity(1)` deja el
@@ -117,12 +117,12 @@ Cuando añadir el terminador produciría desbordamiento, devuelve
 `Text.with_capacity(n)` entra en pánico si falla la asignación.
 
 Una copia en propiedad conserva los bytes inicializados. La capacidad sobrante pertenece al
-búfer particular. Use `reserve` en la copia cuando necesite espacio para más bytes.
+búfer concreto. Use `reserve` en la copia cuando necesite espacio para más bytes.
 
-La copia nativa asume un registro `Text` y un búfer de respaldo válidos y vivos;
-no valida punteros `unsafe` arbitrarios. Las variables locales y parámetros en propiedad
-usan limpieza tipada con la propiedad del almacenamiento suministrada por la operación asignadora.
-Las asignaciones a variables locales en propiedad y campos de registro liberan su almacenamiento previo; los bytes de literales agrupados
+La copia nativa asume un registro `Text` y un búfer de respaldo vivos y válidos; no
+valida punteros inseguros arbitrarios. Las variables locales y parámetros en propiedad
+usan limpieza tipada con la propiedad del almacenamiento suministrada por la operación de asignación.
+Las asignaciones a variables locales en propiedad y campos de registro liberan su almacenamiento anterior; los bytes de literales agrupados
 permanecen compartidos. La recuperación completa en todos los contenedores y salidas excepcionales
 aún no está verificada. Véase
 [copia de valores en propiedad](../language/references.md#copying-owned-values).
@@ -134,7 +134,7 @@ s.byte_at(i)         -> Maybe<Byte>            // byte sin procesar
 s.char_at(byte_idx)  -> Maybe<Char>            // carácter que comienza en byte_idx
 s.nth_char(n)        -> Maybe<Char>            // n-ésimo escalar Unicode
 s.byte_index_of_char(n) -> Maybe<Int>          // desplazamiento en bytes del n-ésimo carácter
-s.is_char_boundary(idx) -> Bool                // punto seguro de división por bytes
+s.is_char_boundary(idx) -> Bool                // punto de división seguro por byte
 ```
 
 `Text` **no** está indexado por caracteres — `s[i]` sería ambiguo sobre UTF-8
@@ -146,16 +146,16 @@ y no se proporciona deliberadamente.
 s.chars()         -> Chars         // Iterator<Char>
 s.bytes()         -> ByteIter      // Iterator<Byte>
 s.char_indices()  -> CharIndices   // Iterator<(Int, Char)>
-s.lines()         -> Lines         // Iterator<Text> (divide por '\n')
+s.lines()         -> Lines         // Iterator<Text> (dividido por '\n')
 s.matches(pat)    -> TextMatches       // Iterator<Text>       — véase más abajo
 s.match_indices(pat) -> TextMatchIndices  // Iterator<(Int, Text)> — véase más abajo
-s.to_chars()     -> List<Char>     // atajo collect-to-list, MATERIALIZADO
+s.to_chars()     -> List<Char>     // atajo para recolectar en lista, MATERIALIZADO
 ```
 
 La lista contiene un elemento por cada valor escalar Unicode, en el orden de origen. Por ejemplo, `"Aλ🙂".to_chars()` produce `['A', 'λ', '🙂']`. Un texto vacío produce una lista vacía.
 
 :::danger{title="`matches` y `match_indices` devuelven VACÍO en el Nivel 0"}
-Comprobado, y devuelve una respuesta incorrecta en lugar de fallar:
+Comprobado, y se trata de una respuesta incorrecta más que de un fallo abrupto:
 
 ```verum
 let hay = "abcabcabc";
@@ -164,24 +164,24 @@ hay.contains(&"bc")                // true
 for _ in hay.matches(&"bc") { … }  // se ejecuta cero veces
 ```
 
-Al avanzar el iterador manualmente se observa que el primer `next()` ya responde
-`Maybe.None`, mientras que los dos pasos que realiza su cuerpo — `slice` y luego
-`find` — ambos tienen éxito cuando se escriben en el punto de llamada del mismo
-programa. Así, un llamador que cuenta ocurrencias obtiene cero y sigue adelante.
+Al avanzar el iterador manualmente se observa que la primera llamada a `next()` ya responde
+`Maybe.None`, mientras que los dos pasos que ejecuta su cuerpo —`slice` y luego
+`find`— tienen éxito cuando se escriben en el punto de llamada dentro del mismo
+programa. De modo que quien llama para contar ocurrencias obtiene cero y continúa.
 
-Use `find` en un bucle, avanzando más allá de cada coincidencia, hasta que esto se resuelva.
+Use `find` en un bucle, avanzando más allá de cada coincidencia, hasta que termine.
 :::
 
 `lines`, `matches` y `match_indices` devuelven `Text` EN PROPIEDAD, no `&Text` —
 `Lines.next` devuelve `Maybe<Text>`. Cada línea es una asignación nueva, por lo que
-dividir un archivo grande en líneas cuesta el archivo nuevamente. El
-receptor es `&self` y permanece prestado durante el tiempo de vida del iterador;
-son los ELEMENTOS los que están en propiedad.
+dividir un archivo grande en líneas cuesta el tamaño del archivo de nuevo. El
+receptor es `&self` y permanece prestado durante el tiempo de vida del iterador; lo
+que pasa a ser en propiedad son los ELEMENTOS.
 
 Los cuatro tipos de iterador implementan `Iterator`, `IntoIterator` y
 `FusedIterator`.
 
-### Segmentación (slicing) {#slicing}
+### Segmentación {#slicing}
 
 ```verum
 s.slice(start_byte, end_byte) -> Text          // rango de bytes
@@ -191,10 +191,10 @@ s.split_at(mid: Int) -> (Text, Text)           // división por byte
 
 :::warning
 
-**Limitación conocida:** `slice` no hace cumplir su propio
-contrato de límites cuando se interpreta. El cuerpo declarado aserta —
+**Limitación conocida:** `slice` no hace cumplir su
+propio contrato de límites cuando se interpreta. El cuerpo declarado afirma —
 `assert(end >= start && end <= len, "slice end out of bounds")` — pero el
-intérprete trunca los límites silenciosamente en su lugar:
+intérprete recorta los límites silenciosamente en su lugar:
 
 ```verum
 fn main() {
@@ -214,9 +214,9 @@ fn main() {
 ```
 
 Los últimos tres están todos fuera de rango y ninguno lo indica. Compruebe
-los índices contra `s.len()` por su cuenta en lugar de confiar en la aserción para
-atrapar un error — un segmento que devuelve silenciosamente menos de lo pedido
-es el modo de fallo esperado, no un pánico.
+los índices frente a `s.len()` por su cuenta en lugar de confiar en que el `assert`
+detecte un error: el modo de fallo esperado es un segmento que devuelve en silencio menos de lo solicitado,
+no un pánico.
 
 :::
 
@@ -229,10 +229,10 @@ s.contains(needle: &Text) -> Bool
 s.contains_any(chars: &List<Char>) -> Bool
 s.is_empty() -> Bool
 s.is_ascii() -> Bool
-s.is_numeric() -> Bool                 // cada carácter cumple is_numeric
-s.is_alphabetic() -> Bool              // cada carácter cumple is_alphabetic
+s.is_numeric() -> Bool                 // cada carácter is_numeric
+s.is_alphabetic() -> Bool              // cada carácter is_alphabetic
 s.is_alphanumeric() -> Bool
-s.is_whitespace() -> Bool              // cada carácter cumple is_whitespace; "" → false
+s.is_whitespace() -> Bool              // cada carácter is_whitespace; "" → false
 s.is_blank() -> Bool                   // vacío o solo espacios en blanco
 s.is_uppercase() -> Bool
 s.is_lowercase() -> Bool
@@ -256,8 +256,8 @@ s.count_matches(pattern: &Text) -> Int         // alias de count
 s.split(sep: &Text) -> List<Text>
 s.splitn(n: Int, sep: &Text) -> List<Text>
 s.rsplit(sep: &Text) -> List<Text>        // partes DE DERECHA A IZQUIERDA
-s.rsplitn(n: Int, sep: &Text) -> List<Text> // de derecha a izquierda; el resto sin
-                                            //   dividir es el ÚLTIMO elemento
+s.rsplitn(n: Int, sep: &Text) -> List<Text> // de derecha a izquierda; el resto sin dividir
+                                            //   es el ÚLTIMO elemento
 s.split_whitespace() -> List<Text>
 s.split_ascii_whitespace() -> List<Text>
 s.split_inclusive(sep: &Text) -> List<Text>    // conserva el separador
@@ -273,7 +273,7 @@ s.lines() -> Lines
 > de derecha a izquierda. Fijado por
 > `core-tests/text/text/regression_test.vr::regression_z_rsplit*`.
 
-### Recorte y eliminación de prefijos/sufijos {#trimming-stripping}
+### Recorte y eliminación de prefijos o sufijos {#trimming-stripping}
 
 ```verum
 s.trim() -> Text
@@ -282,9 +282,9 @@ s.trim_end() -> Text
 s.trim_matches(pattern: &Text) -> Text
 s.trim_start_matches(pattern: &Text) -> Text
 s.trim_end_matches(pattern: &Text) -> Text
-s.strip_prefix(prefix: &Text) -> Maybe<Text>   // Some(resto) si coincide, None en caso contrario
+s.strip_prefix(prefix: &Text) -> Maybe<Text>   // Some(rest) si coincide, None en caso contrario
 s.strip_suffix(suffix: &Text) -> Maybe<Text>
-s.remove_prefix(prefix: &Text) -> Text         // resto si coincide, self en caso contrario
+s.remove_prefix(prefix: &Text) -> Text         // rest si coincide, self en caso contrario
 s.remove_suffix(suffix: &Text) -> Text
 ```
 
@@ -299,25 +299,25 @@ s.to_ascii_uppercase() -> Text                 // más rápido; solo ASCII
 s.to_ascii_lowercase() -> Text
 s.capitalize() -> Text                         // primer carácter en mayúscula
 s.to_title_case() -> Text                      // cada palabra en mayúscula inicial
-s.swapcase() -> Text                           // mayúscula↔minúscula
+s.swapcase() -> Text                           // mayúsculas↔minúsculas
 s.eq_ignore_case(other: &Text) -> Bool
 
 s.make_ascii_uppercase()                       // en el lugar, &mut self
 s.make_ascii_lowercase()
 ```
 
-> **Conversión de mayúsculas/minúsculas en el lugar.** `make_ascii_*` se implementa como
+> **Conversión de mayúsculas y minúsculas en el lugar.** `make_ascii_*` se implementa como
 > reconstruir y asignar (`*self = self.to_ascii_*()`), lo cual es correcto
-> para toda forma de `Text` (valor inline SSO, literal estático, registro en el montículo).
+> para toda forma de `Text` (valor en línea SSO, literal estático, registro en el montículo).
 > La cobertura distingue cada representación mediante
 > `regression_z_make_ascii_*` (una guarda por clase de representación).
 
 ### Reemplazo {#replacement}
 
 `Text.replace` busca de izquierda a derecha y avanza más allá de cada coincidencia.
-Por ejemplo, `"ababa".replace(&"aba", &"X")` devuelve `"Xba"`. Un patrón vacío
-conserva la entrada. Si el asignador rechaza el tamaño del texto de
-reemplazo, la llamada provoca un pánico de asignación.
+Por ejemplo, `"ababa".replace(&"aba", &"X")` devuelve `"Xba"`. Un patrón
+vacío conserva la entrada. Si el asignador rechaza el tamaño del texto de
+reemplazo, la llamada lanza un pánico de asignación.
 
 ```verum
 s.replace(pattern: &Text, replacement: &Text) -> Text       // todas las coincidencias
@@ -347,9 +347,9 @@ s.remove_matches(pattern: &Text)                            // &mut self
 
 ### Relleno y centrado {#padding-centering}
 
-`pad_left`, `pad_right` y `pad_center` miden el ancho en valores escalares
+`pad_left`, `pad_right` y `pad_center` miden la anchura en valores escalares
 Unicode. Cada posición de relleno contiene un `Char` completo. Rellenar `é7` por la
-izquierda hasta un ancho de cuatro con `界` produce `界界é7`.
+izquierda hasta una anchura de cuatro con `界` produce `界界é7`.
 
 ```verum
 s.pad_left(width: Int, fill: Char) -> Text     // alinea a la derecha, rellena a la izquierda
@@ -357,7 +357,7 @@ s.pad_right(width: Int, fill: Char) -> Text    // alinea a la izquierda, rellena
 s.pad_start(width: Int, fill: Char) -> Text    // alias de pad_left
 s.pad_end(width: Int, fill: Char) -> Text      // alias de pad_right
 s.center(width: Int, fill: Char) -> Text
-s.zfill(width: Int) -> Text                    // relleno numérico con ceros
+s.zfill(width: Int) -> Text                    // rellena con ceros numéricamente
 s.expand_tabs(tab_size: Int) -> Text           // '\t' → tab_size espacios
 ```
 
@@ -380,29 +380,29 @@ s.parse_bool() -> Result<Bool, ParseError>
 
 s.try_to_int() -> Maybe<Int>
 s.try_to_float() -> Maybe<Float>
-s.to_int() -> Int                              // entra en pánico si es inválido
+s.to_int() -> Int                              // entra en pánico si no es válido
 s.to_float() -> Float
 
-s.into_bytes() -> List<Byte>                   // consume el receptor
+s.into_bytes() -> List<Byte>                   // consume
 s.encode_utf16() -> List<Int>
 ```
 
-`parse_float()` acepta un decimal completo con signo, punto decimal opcional y
-exponente. Redondea al valor binary64 más cercano, eligiendo el significando
-par en un punto medio exacto. Por ejemplo, `"0.75"` se representa de forma
+`parse_float()` acepta un decimal completo con signo, con punto y exponente opcionales.
+Redondea al valor binary64 más cercano, eligiendo la mantisa par
+en un punto medio exacto. Por ejemplo, `"0.75"` se representa de forma
 exacta y `"5e-324"` se redondea al subnormal positivo más pequeño. Los valores
 que superan el umbral de desbordamiento se redondean a infinito con signo.
 
-`to_float()` lee un prefijo decimal después de espacios en blanco iniciales. Por ejemplo,
+`to_float()` lee un prefijo decimal tras espacios en blanco iniciales. Por ejemplo,
 `"  +.75tail".to_float()` devuelve `0.75`. La misma entrada produce un
 `ParseError` con `parse_float()`.
 
-`FromStr` está implementado para cada primitivo: `Int`, `Int8`, `Int16`,
+`FromStr` está implementado para cada tipo primitivo: `Int`, `Int8`, `Int16`,
 `Int32`, `Int64`, `Int128`, `UInt8`, `UInt16`, `UInt32`, `UInt64`,
-`UInt128`, `ISize`, `USize`, `Float`, `Float32`, `Float64`, `Bool` y el propio
-`Text`.
+`UInt128`, `ISize`, `USize`, `Float`, `Float32`, `Float64`, `Bool` y el
+propio `Text`.
 
-### Construcción incremental {#building-incremental}
+### Construcción (incremental) {#building-incremental}
 
 ```verum
 let mut s = Text.with_capacity(128);
@@ -414,15 +414,15 @@ s += "!";                                      // mediante AddAssign
 // Concatenación intensiva: prefiera TextBuilder (véase más abajo)
 ```
 
-### Errores comunes {#pitfalls}
+### Escollos {#pitfalls}
 
-- **índice en bytes ≠ índice en caracteres** — `s.find("…") -> Maybe<Int>` devuelve un
-  desplazamiento en bytes. Segmentar mediante un desplazamiento en caracteres requiere `byte_index_of_char`
+- **índice de byte ≠ índice de carácter** — `s.find("…") -> Maybe<Int>` devuelve un
+  desplazamiento en bytes. Segmentar por un desplazamiento en caracteres requiere `byte_index_of_char`
   o `char_indices()`.
 - **El almacenamiento de literales es compartido** — `truncate` crea almacenamiento en propiedad antes de
-  acortar un valor respaldado por un literal. Conserva los límites de caracteres UTF-8
-  y rechaza longitudes negativas. `clear` utiliza la misma operación de truncamiento.
-- **Insertar / extraer (`pop`) sobre un `Text` mutable invoca la desreferenciación `&mut Char`** —
+  acortar un valor respaldado por un literal. Conserva los límites de carácter UTF-8
+  y rechaza longitudes negativas. `clear` utiliza la misma operación de truncado.
+- **Insertar o extraer al final sobre un `Text` mutable invoca la desreferenciación `&mut Char`** —
   véase `core-tests/text/char/audit.md §A` para la clase de defecto activa.
 
 ### Tipos de error {#error-types}
@@ -437,7 +437,7 @@ public type ParseError is { message: Text };          // implementa Display, Deb
 
 ## `Char` {#char}
 
-`Char` es un valor escalar Unicode (hasta `U+10FFFF`, excluyendo
+`Char` es un valor escalar Unicode (hasta `U+10FFFF`, excluidos los
 sustitutos).
 
 ### Clasificación ASCII {#ascii-classification}
@@ -494,9 +494,9 @@ c.escape_default() -> Text
 
 `Char.general_category()` devuelve una de las 30 categorías definidas por Unicode 17.0.
 Por ejemplo, `'ǅ'` es una letra en formato título (`GeneralCategory.Lt`), y `'Ⅻ'` es un
-número de letra (`GeneralCategory.Nl`). La categoría `Cs` describe puntos de código
-sustitutos, que quedan fuera del rango de valores `Char` válidos.
-[Datos General_Category de Unicode](https://www.unicode.org/Public/17.0.0/ucd/extracted/DerivedGeneralCategory.txt)
+número letra (`GeneralCategory.Nl`). La categoría `Cs` describe los puntos de código
+sustitutos, que están fuera del rango de valores `Char` válidos.
+[Datos de General_Category de Unicode](https://www.unicode.org/Public/17.0.0/ucd/extracted/DerivedGeneralCategory.txt)
 
 ```verum
 type GeneralCategory is
@@ -516,7 +516,7 @@ Implementa `Debug`.
 ### `CharPattern` — protocolo de predicado {#charpattern-predicate-trait}
 
 `CharPattern` está implementado por `Char` (coincide consigo mismo), `fn(Char) -> Bool`
-(predicado arbitrario), `AnyChar` (construido con `char_any_of(&[c1, c2, ...])`)
+(predicado arbitrario), `AnyChar` (construido con `char_any_of(&[c1, c2, ...])`),
 y `CharRange` (construido con `char_range(start, end)`).
 
 ```verum
@@ -540,13 +540,13 @@ s.trim_matches(char_any_of(&[' ', '\t', '\n']))
 ```verum
 let msg = f"x = {x}, y = {y + 1}";
 let deb = f"{value:?}";                  // formato Debug
-let hex = f"{byte:02X}";                 // hex en mayúsculas de 2 caracteres
+let hex = f"{byte:02X}";                 // hexadecimal en mayúsculas de 2 caracteres
 let pct = f"{ratio:.2%}";                // porcentaje con 2 decimales
-let pad = f"{name:>20}";                 // alineación derecha con ancho 20
-let lz  = f"{n:05}";                     // relleno con ceros de ancho 5
+let pad = f"{name:>20}";                 // alineado a la derecha con anchura 20
+let lz  = f"{n:05}";                     // relleno con ceros de anchura 5
 ```
 
-### Gramática de especificadores de formato {#format-specifier-grammar}
+### Gramática del especificador de formato {#format-specifier-grammar}
 
 ```
 [fill][align][sign][#][0][width][.precision][type]
@@ -555,13 +555,13 @@ let lz  = f"{n:05}";                     // relleno con ceros de ancho 5
 | Campo | Valores |
 |---|---|
 | `fill` | cualquier carácter (por defecto: espacio) |
-| `align` | `<` izquierda, `>` derecha, `^` centro |
+| `align` | `<` izquierda, `>` derecha, `^` centrado |
 | `sign` | `+` siempre, `-` solo negativos (por defecto), espacio para espacio inicial |
-| `#` | forma alternativa (`0x` para hex, `0b` para binario, ...) |
-| `0` | relleno numérico con ceros |
+| `#` | forma alternativa (`0x` para hexadecimal, `0b` para binario, ...) |
+| `0` | rellena con ceros los valores numéricos |
 | `width` | entero; o `*` para leer del siguiente argumento |
-| `precision` | entero; controla dígitos decimales en flotantes / truncamiento de cadenas |
-| `type` | `?` Debug, `x`/`X` hex, `o` octal, `b` binario, `e`/`E` científica, `%` porcentaje |
+| `precision` | entero; controla dígitos decimales / truncado de cadenas |
+| `type` | `?` Debug, `x`/`X` hexadecimal, `o` octal, `b` binario, `e`/`E` científica, `%` porcentaje |
 
 ### Ejemplos {#examples}
 
@@ -631,21 +631,21 @@ public type FormatSpec is {
 | Operación | Resultado |
 |---|---|
 | `FormatSpec.new()`, `FormatSpec.default()` | Alineación a la izquierda, relleno con espacios, signo menos para números negativos y salida entera decimal. |
-| `spec.with_width(w)` | Establece el ancho mínimo de campo. |
+| `spec.with_width(w)` | Establece la anchura mínima de campo. |
 | `spec.with_precision(p)` | Establece la precisión. |
-| `spec.with_align(a)` | Selecciona alineación izquierda, derecha o centrada. |
+| `spec.with_align(a)` | Selecciona alineación a la izquierda, derecha o centrada. |
 | `spec.with_fill(c)` | Selecciona el carácter de relleno. |
 | `spec.zero_padded()` | Selecciona alineación a la derecha y relleno con ceros. |
 | `spec.with_type(t)` | Selecciona la base entera con `'b'`, `'o'`, `'x'` o `'X'`. |
-| `spec.alternate_form()` | Incluye el prefijo de base, incluso para cero. |
+| `spec.alternate_form()` | Incluye el prefijo de base, incluso para el cero. |
 
-Cada método constructor devuelve la especificación actualizada. Por ejemplo, un formateador que usa
+Cada constructor devuelve la especificación actualizada. Por ejemplo, un formateador que use
 `FormatSpec.new().with_type('x').alternate_form()` escribe `0x0` para cero y
 `-0x8000000000000000` para `Int.MIN`.
 
 ### `Formatter` / `TextFormatter` {#formatter-textformatter}
 
-El receptor en toda implementación de `Display` / `Debug`. Implementa `Write`.
+El receptor en cada implementación de `Display` / `Debug`. Implementa `Write`.
 
 ```verum
 implement Display for Point {
@@ -656,13 +656,13 @@ implement Display for Point {
 
 ```
 
-### Auxiliares de depuración {#debug-helpers}
+### Ayudantes de depuración {#debug-helpers}
 
-Un constructor toma prestado su destino hasta que finaliza el formateo. Use `field` para
+Un constructor toma prestado su destino hasta que termina el formateo. Use `field` para
 un registro o tupla, `entry` para una lista o mapa y `finish()` para escribir la
 representación. El orden de los miembros es el orden en que añadió los valores.
 
-| Constructor | Miembros | Ejemplo de salida |
+| Constructor | Miembros | Salida de ejemplo |
 |---|---|---|
 | `DebugStruct` | Campos etiquetados | `Rect { x: 12, y: 7 }` |
 | `DebugTuple` | Campos posicionales | `Pair(12, 7)` |
@@ -681,14 +681,14 @@ fn pair_fields(fields: &mut DebugTuple, first: &Int, second: &Int) -> Result<(),
 }
 ```
 
-Cree el constructor con `let mut fields = out.debug_tuple("Pair")` y luego pase
+Cree el constructor con `let mut fields = out.debug_tuple("Pair")`, y luego pase
 `&mut fields` y las dos coordenadas a `pair_fields`.
 
 `DebugList.entries` acepta un `Iterator` cuyo elemento implementa `Debug`.
 Los constructores de mapas formatean cada clave antes que su valor. Cuando un miembro devuelve un
 `FormatError`, el constructor conserva ese error, omite los miembros siguientes
 y lo devuelve desde `finish()`. El destino conserva su texto anterior.
-Si tiene éxito, el formateador de destino aplica su especificación de formato activa
+En caso de éxito, el formateador de destino aplica su especificación de formato activa
 a cada componente que escribe.
 
 ### Funciones de impresión (requieren `[IO]`) {#print-functions-require-io}
@@ -702,7 +702,7 @@ eprintln(s: &Text)
 
 format_debug<T: Debug>(value: &T) -> Text             // pura
 format_display<T: Display>(value: &T) -> Text         // pura
-dbg<T: Debug>(value: T) -> T                          // imprime en stderr y deja pasar el valor
+dbg<T: Debug>(value: T) -> T                          // imprime en stderr, deja pasar el valor
 ```
 
 `FormatResult` es `Result<(), FormatError>` — el tipo de retorno canónico de
@@ -710,26 +710,26 @@ dbg<T: Debug>(value: T) -> T                          // imprime en stderr y dej
 
 ---
 
-## Expresiones regulares (`Regex`) {#regex}
+## Expresiones regulares (Regex) {#regex}
 
-`Regex.new(pattern)` compila un patrón una sola vez. Devuelve `Result<Regex, RegexError>`. Un error de análisis informa el desplazamiento en bytes donde se detuvo el análisis. Conserve el valor `Regex` para buscar en varios textos o aplicar varias operaciones sobre el mismo texto.
+`Regex.new(pattern)` compila un patrón una vez. Devuelve `Result<Regex, RegexError>`. Un error de análisis informa el desplazamiento en bytes donde se detuvo el análisis. Conserve el valor `Regex` para buscar en múltiples textos o aplicar varias operaciones al mismo texto.
 
 | Método | Resultado | Significado |
 |--------|-----------|-------------|
-| `is_match(text)` | `Bool` | Si existe alguna coincidencia |
+| `is_match(text)` | `Bool` | Si existe una coincidencia |
 | `find(text)` | `Maybe<Text>` | Primera coincidencia |
-| `find_all(text)` | `List<Text>` | Todas las coincidencias no solapadas |
+| `find_all(text)` | `List<Text>` | Todas las coincidencias sin solapamiento |
 | `replace(text, replacement)` | `Text` | Reemplaza la primera coincidencia |
-| `replace_all(text, replacement)` | `Text` | Reemplaza todas las coincidencias |
+| `replace_all(text, replacement)` | `Text` | Reemplaza cada coincidencia |
 | `split(text)` | `List<Text>` | Segmentos de texto entre coincidencias |
 | `captures(text)` | `Maybe<List<Text>>` | Coincidencia completa seguida de capturas numeradas |
 | `as_str()` | `Text` | Patrón original |
 
 ### Motor {#engine}
 
-Las siete operaciones de coincidencia toman prestado el mismo programa compilado. El [motor de coincidencia está escrito en Verum](https://github.com/verum-lang/verum/blob/main/core/text/regex_engine.vr).
+Las siete operaciones de coincidencia toman prestado el mismo programa compilado. El [comparador está escrito en Verum](https://github.com/verum-lang/verum/blob/main/core/text/regex_engine.vr).
 
-El motor de coincidencia admite las siguientes construcciones.
+El comparador admite las siguientes construcciones.
 
 | Característica | Notas |
 |----------------|-------|
@@ -737,16 +737,16 @@ El motor de coincidencia admite las siguientes construcciones.
 | `[a-z]`, `[^…]` | rangos + escapes dentro de clase |
 | `\d \w \s` / `\D \W \S` | semántica ASCII (v1) |
 | `.` | cualquier byte excepto `\n` |
-| `*` `+` `?` `{m}` `{m,}` `{m,n}` | codiciosos (greedy), sobre CUALQUIER átomo incluidos grupos |
+| `*` `+` `?` `{m}` `{m,}` `{m,n}` | codiciosos, sobre CUALQUIER átomo incl. grupos |
 | `(…)` | capturas posicionales; los cuantificadores de grupo usan la captura de la última repetición |
-| `a\|b` (nivel superior y agrupado) | alternancia de izquierda a derecha (primera coincidencia) |
+| `a\|b` (nivel superior y agrupado) | alternancia de izquierda a derecha |
 | `^` `$` | anclas |
 
-El motor utiliza retroceso (backtracking). Las repeticiones ambiguas pueden tomar un tiempo exponencial respecto a la longitud de la entrada.
+El comparador utiliza retroceso (*backtracking*). Las repeticiones ambiguas pueden tomar tiempo exponencial respecto a la longitud de la entrada.
 
 ### Sintaxis de reemplazo {#replacement-syntax}
 
-Ambos métodos de reemplazo interpretan `$0` como la coincidencia completa, `$1`, `$2` y números siguientes como grupos de captura, y `$$` como un dólar literal. Consumen todos los dígitos decimales consecutivos en un número de grupo. Un grupo ausente o no participante aporta una cadena vacía. Un dólar seguido de texto ordinario, como `$x`, permanece literal.
+Ambos métodos de reemplazo leen `$0` como la coincidencia completa, `$1`, `$2` y los números siguientes como grupos de captura, y `$$` como un dólar literal. Consumen todos los dígitos decimales consecutivos en un número de grupo. Un grupo ausente o que no participó aporta una cadena vacía. Un dólar seguido de texto ordinario, como `$x`, permanece literal.
 
 ### Grupos de captura {#capture-groups}
 
@@ -769,7 +769,8 @@ Un grupo que no participó aporta una cadena vacía.
 ## Literales etiquetados {#tagged-literals}
 
 Validadores en tiempo de compilación y en tiempo de ejecución para literales de cadena etiquetados.
-Etiquetas reconocidas (cada una compila a una comprobación en tiempo de ejecución `validate_<tag>(literal_text)`; entra en pánico con `false`):
+Etiquetas reconocidas (cada una se compila a una comprobación en tiempo de ejecución `validate_<tag>(literal_text)`;
+entra en pánico ante `false`):
 
 ```verum
 json#"{ \"x\": 1 }"                            // → JsonValue
@@ -783,13 +784,13 @@ rx#"..."     re#"..."     // Regex
 ### Validadores en tiempo de ejecución {#runtime-validators}
 
 ```verum
-public fn validate_json(s: Text) -> Bool   // debe comenzar por { } / [ ] / " "
-public fn validate_sql(s: Text)  -> Bool   // debe comenzar con SELECT/INSERT/UPDATE/DELETE/CREATE/DROP/ALTER/WITH (sin distinguir mayúsculas/minúsculas);
+public fn validate_json(s: Text) -> Bool   // debe comenzar con { } / [ ] / " "
+public fn validate_sql(s: Text)  -> Bool   // debe comenzar con SELECT/INSERT/UPDATE/DELETE/CREATE/DROP/ALTER/WITH (insensible a mayúsculas/minúsculas);
 public fn validate_uri(s: Text)  -> Bool   // debe contener ://;
 ```
 
 Estos validadores son comprobaciones de **forma estructural**, no analizadores completos —
-rechazan entradas claramente malformadas, pero no garantizan
+rechazan entradas obviamente malformadas pero no garantizan la
 validez sintáctica. Para una validación completa, pase el valor por un
 analizador específico (`json.parse(&t)`, `sql.parse(&t)`, ...).
 
@@ -801,7 +802,7 @@ Las etiquetas desconocidas pasan a ser definidas por el usuario mediante `@meta_
 ## `TextBuilder` {#textbuilder}
 
 Construcción incremental de texto sin asignaciones repetidas. Respaldado por un
-único búfer `Text` creciente; costo amortizado O(1) por byte.
+único búfer `Text` creciente; O(1) amortizado por byte.
 
 ```verum
 let mut b = TextBuilder.new();
@@ -810,7 +811,7 @@ b.push_char('w');
 b.push(&"orld");
 b.push_line(&"!");                       // añade '\n'
 
-let s = b.build();                       // clona el búfer (el constructor sigue reutilizable)
+let s = b.build();                       // clona el búfer (el constructor es reutilizable)
 let s2 = b.into_text();                  // consume el constructor
 ```
 
@@ -836,11 +837,11 @@ Implementa `Debug`, `Display`, `Clone`, `Default`, `Length`.
 
 ---
 
-## Comparación sin distinción de mayúsculas/minúsculas {#case-folded-comparison}
+## Comparación con plegado de mayúsculas y minúsculas {#case-folded-comparison}
 
-Plegado de mayúsculas/minúsculas en el subconjunto ASCII — coincide con la semántica
-de intercalación `NOCASE` documentada de SQLite. Los bytes no ASCII pasan sin cambios; para un plegado
-Unicode completo (`CaseFolding.txt`, estado = C+S+T), opte por
+Plegado de mayúsculas y minúsculas para el subconjunto ASCII — coincide con la semántica documentada
+de intercalación `NOCASE` de SQLite. Los bytes no ASCII pasan sin cambios; para el
+plegado de mayúsculas y minúsculas Unicode completo (`CaseFolding.txt`, estado = C+S+T) incorpore
 el paquete `cog.verum.collation-icu`.
 
 ```verum
@@ -854,35 +855,35 @@ let lower: Char = fold_char_ascii('A'.into());          // 'a'
 let lb: Byte    = fold_byte_ascii(0x41 as Byte);        // 0x61
 let ls: Text    = fold_text_ascii(&"Hello".into());     // "hello"
 
-// Comparación — no asigna; insensible a mayúsculas/minúsculas byte a byte
+// Comparación — no asigna; insensible a mayúsculas/minúsculas por byte
 let cmp: Ordering = compare_ascii_nocase(&a, &b);
 let eq:  Bool     = equal_ascii_nocase(&a, &b);
 ```
 
 | Función | Comportamiento |
 |---------|----------------|
-| `fold_char_ascii(c)` | `A..Z` → `a..z`; identidad en cualquier otro caso |
-| `fold_byte_ascii(b)` | Variante de byte — el llamador verifica previamente que es ASCII (`b < 0x80`) |
-| `fold_text_ascii(s)` | Minúsculas ASCII en toda la cadena; no ASCII sin cambios |
+| `fold_char_ascii(c)` | `A..Z` → `a..z`; identidad en otro caso |
+| `fold_byte_ascii(b)` | Variante de byte — el llamador preverifica ASCII (`b < 0x80`) |
+| `fold_text_ascii(s)` | Minúsculas ASCII en toda la cadena; no ASCII intacto |
 | `compare_ascii_nocase(a, b)` | `Ordering` — lexicográfico sobre bytes plegados |
-| `equal_ascii_nocase(a, b)` | Igualdad booleana con salida temprana |
+| `equal_ascii_nocase(a, b)` | Igualdad booleana, con salida temprana |
 
 Utilizado por `core.database.sqlite.native.l2_record.collation.NOCASE`,
-que es la intercalación que expone de serie la adaptación nativa de SQLite.
+que es la intercalación que el puerto nativo de SQLite expone de forma predeterminada.
 
 ---
 
-## Representaciones numéricas en texto {#numeric-text-representations}
+## Representaciones numéricas de texto {#numeric-text-representations}
 
 Cinco submódulos bajo `core.text.numeric`:
 
 | Módulo | Tipo | Propósito |
 |---|---|---|
-| `decimal` | `Decimal { coefficient: Int, scale: Int }` | Precisión fija (escala 0..=18, coeficiente i64). Códec `NUMERIC` de PG. Cargas de trabajo financieras. |
-| `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | Entero con signo de precisión arbitraria (bloques en base `10^9`, little-endian). |
-| `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | Hermano de `Decimal` con coeficiente `BigInt`. Escala de hasta 1024. |
+| `decimal` | `Decimal { coefficient: Int, scale: Int }` | Precisión fija (escala 0..=18, coeficiente i64). Códec `NUMERIC` de PG. Cargas financieras. |
+| `bigint` | `BigInt { sign: Bool, digits: List<Int> }` | Entero con signo de precisión arbitraria (fragmentos en base `10^9`, little-endian). |
+| `bigdecimal` | `BigDecimal { coefficient: BigInt, scale: Int }` | Hermano de Decimal con coeficiente BigInt. Escala hasta 1024. |
 | `rational` | `Rational { num: BigInt, den: BigInt }` | Aritmética racional exacta en forma canónica reducida (MCD euclidiano). |
-| `modular` | (funciones libres) | `gcd`, `lcm`, `ext_gcd`, `mod_pow`, `mod_inverse`, `mod_sqrt`, `is_probable_prime`, `crt`, `crt2` |
+| `modular` | (funciones libres) | gcd, lcm, ext_gcd, mod_pow, mod_inverse, mod_sqrt, is_probable_prime, crt, crt2 |
 
 ### `Decimal` {#decimal}
 
@@ -935,20 +936,20 @@ parse_bigint(text: &Text) -> Result<BigInt, BigIntError>
 ```
 
 Constantes: `BIGINT_BASE = 10^9`, `BIGINT_DIGITS_PER_CHUNK = 9`.
-La multiplicación es escolar O(N×M); la división usa el Algoritmo D de Knuth.
+La multiplicación es escolar O(N×M); la división usa el algoritmo D de Knuth.
 
 ### `BigDecimal` {#bigdecimal}
 
-Misma superficie que `Decimal`, pero con coeficiente `BigInt`. `MAX_SCALE_BIG = 1024`.
+Misma superficie que `Decimal` pero con coeficiente BigInt. `MAX_SCALE_BIG = 1024`.
 
 ### `Rational` {#rational}
 
 Aritmética racional exacta. Siempre canónica (reducida por MCD). La API incluye
-`add` / `sub` / `mul` / `div` / `inv`, además de `parse_rational`.
+`add` / `sub` / `mul` / `div` / `inv` además de `parse_rational`.
 
 ### `modular` {#modular}
 
-Funciones libres de teoría de números sobre `BigInt`:
+Funciones libres de teoría de números sobre BigInt:
 
 ```verum
 gcd(a: &BigInt, b: &BigInt) -> BigInt
@@ -967,18 +968,18 @@ crt2(r1: &BigInt, m1: &BigInt, r2: &BigInt, m2: &BigInt) -> Result<BigInt, Modul
 ## Notas de implementación {#implementation-notes}
 
 - **Almacenamiento**: el intérprete puede codificar hasta seis bytes UTF-8 directamente en
-  un valor. Los valores mayores usan un descriptor y almacenamiento de bytes. El almacenamiento nativo
-  tiene una representación separada; ninguno de los dos diseños constituye una ABI portable a nivel de código fuente.
+  un valor. Los valores más grandes utilizan un descriptor y almacenamiento de bytes. El almacenamiento nativo
+  tiene una representación separada; ninguna de las dos disposiciones constituye una ABI portable a nivel de código fuente.
 - **Decodificación UTF-8.** En caso de fallo, `from_utf8` devuelve un `Utf8Error` cuyo
   `valid_up_to()` indica la longitud en bytes del prefijo válido.
   `from_utf8_lossy` emite un U+FFFD por cada subparte maximal de una secuencia
   malformada. Por ejemplo, `E2 82 41` se decodifica como `�A`, y `FF FF` se decodifica como
   `��`. El método público `push_byte` espera que el llamador preserve UTF-8
-  válido. Use una colección de bytes para entradas arbitrarias.
+  válido. Utilice una colección de bytes para entradas arbitrarias.
   [Estándar Unicode, §3.9](https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-3/)
 - **`&Text` frente a `Text`**: `&Text` es la forma prestada (económica de pasar);
-  `Text` está en propiedad. Protocolos como `AsRef<Text>` permiten que la mayoría de las API acepten cualquiera de los dos.
-- **Costo de concatenación**: `s + &t` asigna un nuevo `Text`. Para construcción
+  `Text` es en propiedad. Protocolos como `AsRef<Text>` permiten que la mayoría de las API acepten cualquiera de las dos.
+- **Coste de concatenación**: `s + &t` asigna un nuevo `Text`. Para construcción
   intensiva, utilice `TextBuilder`.
 
 ## Ejemplo — contador de frecuencia de palabras {#example-word-frequency-counter}
@@ -1002,40 +1003,40 @@ propio `audit.md` que cataloga los defectos abiertos y las superficies de diverg
 | Submódulo | Estado | Qué lo bloquea | Auditoría |
 |---|---|---|---|
 | `text/text` | **partial** | §Y sigue abierto en el Nivel 1. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/text/audit.md) |
-| `text/char` | **partial** | Dos pines menores con `@ignore` — el residual §B y la sonda §D. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/char/audit.md) |
+| `text/char` | **partial** | Dos marcas `@ignore` menores — el residuo §B y la sonda §D. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/char/audit.md) |
 | `text/case_fold` | **stable** | En verde fuera de la cascada previa de `Text.eq`. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold/audit.md) |
 | `text/builder` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/builder/audit.md) |
-| `text/format` | **stable** | La auditoría describe la solución alternativa de §H; la regresión correspondiente de generación de código permanece marcada con `@ignore`. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/format/audit.md) |
+| `text/format` | **stable** | La auditoría describe la solución alternativa §H; la regresión de generación de código correspondiente sigue con `@ignore`. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/format/audit.md) |
 | `text/regex` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/regex/audit.md) |
 | `text/tagged_literals` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/tagged_literals/audit.md) |
-| `text/numeric/decimal` | **partial** | Despacho §A de `Int.neg`, seguido de la cascada §B / §C. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/decimal/audit.md) |
+| `text/numeric/decimal` | **partial** | Despacho de `Int.neg` en §A, luego la cascada §B / §C. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/decimal/audit.md) |
 | `text/numeric/bigint` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigint/audit.md) |
-| `text/numeric/bigdecimal` | **stable** | Los constructores y guardas de signo se cumplen; `add` / `mul` dependen en cascada del cierre de `bigint`. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigdecimal/audit.md) |
-| `text/numeric/rational` | **stable** | En cascada desde el cierre de `bigint`. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/rational/audit.md) |
+| `text/numeric/bigdecimal` | **partial** | Los constructores y las guardas de signo se cumplen; add / mul quedan en cascada tras el cierre de bigint. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigdecimal/audit.md) |
+| `text/numeric/rational` | **stable** | En cascada tras el cierre de bigint. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/rational/audit.md) |
 | `text/numeric/modular` | **stable** | Fuera del bloqueo transitivo §A. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/modular/audit.md) |
 
 ### Defectos abiertos de mayor impacto {#highest-leverage-open-defects}
 
-Cerrar el defecto de alcance de `mount` en AOT repercutiría en cascada sobre las brechas
-de pruebas restantes en la ruta AOT:
+Cerrar el defecto de ámbito de `mount` en AOT repercutiría en cascada sobre las
+lagunas de pruebas restantes en la ruta AOT:
 
 | ID | Superficie | Esfuerzo estimado | Pruebas desbloqueadas |
 |---|---|---|---:|
-| §Y | El comprobador de tipos AOT respeta los nombres con alcance de `mount` para que `core.text.ParseError` prevalezca sobre `core.cli.error.ParseError` en código de usuario | medio (`crates/verum_types/src/infer/modules.rs`) | 1 + otras desconocidas (ruta AOT) |
-| §H | Desreferenciación automática fundamental `(&Primitive).value_self_method()` en `compile_method_call` (la solución alternativa aterrizó en la biblioteca estándar; la corrección de generación de código permanece con `@ignore` como `regression_h_ref_int_to_hex_auto_deref_pinned`) | generación de código VBC (Verum Bytecode) multisesión | 1 (y elimina la obligación de disciplina de desreferenciación con enlace `let` en toda la biblioteca estándar) |
+| §Y | El comprobador de tipos AOT respeta los nombres con ámbito de `mount` para que `core.text.ParseError` prevalezca sobre `core.cli.error.ParseError` en código de usuario | medio (`crates/verum_types/src/infer/modules.rs`) | 1 + otras desconocidas (ruta AOT) |
+| §H | Desreferenciación automática fundamental `(&Primitive).value_self_method()` en `compile_method_call` (solución alternativa aplicada en la biblioteca estándar; corrección de generación de código con `@ignore` como `regression_h_ref_int_to_hex_auto_deref_pinned`) | generación de código VBC multisesión | 1 (y elimina la obligación de desreferenciar mediante enlace `let` en toda la biblioteca estándar) |
 
 Los controles del intérprete y las limitaciones restantes del backend están registrados en
 [`core-tests/text/text/audit.md`](https://github.com/verum-lang/verum/tree/main/core-tests/text/text/audit.md).
-Consulte §Y para la hipótesis de alcance de `mount` en AOT y
+Consulte §Y para la hipótesis del ámbito de `mount` en AOT y
 [`core-tests/text/format/audit.md`](https://github.com/verum-lang/verum/tree/main/core-tests/text/format/audit.md)
 §H para el defecto de desreferenciación automática de referencias. La biblioteca utiliza una
-solución alternativa local con enlace `let` para este último; eso no cierra el problema del compilador.
+solución alternativa local mediante enlace `let` para este último; eso no cierra el problema del compilador.
 
 #### Contrato de formateo {#formatting-contract}
 
-Toda función libre de la biblioteca estándar con la forma `public fn f(value: &Primitive)`
-que llame a un método de receptor por valor (`value-self`) sobre `value` DEBE materializar
-la desreferenciación mediante un enlace local:
+Cada función libre de la biblioteca estándar con forma `public fn f(value: &Primitive)`
+que invoque un método con receptor por valor sobre `value` DEBE materializar la desreferenciación
+mediante un enlace local:
 
 ```verum
 public fn format_hex(value: &Int) -> Text {
@@ -1045,33 +1046,31 @@ public fn format_hex(value: &Int) -> Text {
 ```
 
 La forma directa `value.to_hex()` pasa silenciosamente los bits del puntero CBGR (referencias generacionales basadas en capacidades)
-como argumento `self: Int` (el despachador trata el registro de referencia
+como el argumento `self: Int` (el despachador trata el registro de referencia
 como el registro de valor) y produce basura — `format_hex(&255)`
 devolvía `"-6c00000002"` en lugar de `"ff"`. La abreviatura `(*value).to_hex()`
-es plegada de nuevo hacia el despacho con receptor directo por la generación de código
-actual del Nivel 0 y NO sobrevive. Ya existe un patrón hermano
-establecido en `format_lower_exp` / `format_upper_exp` (que usan
+es replegada de nuevo hacia el despacho sobre receptor directo por la generación de código
+actual de Nivel 0 y NO sobrevive. Ya existe un patrón hermano
+establecido por `format_lower_exp` / `format_upper_exp` (que usan
 `float_to_exp(*value, 6, false)`).
 
 #### Regla arquitectónica fijada por el cierre de §B {#architectural-rule-pinned-by-the-b-close}
 
-Todo tipo primitivo que haga NaN-boxing hacia un `Value` de tipo ajeno (`Char →
-Int`, `Byte → Int`, `Float32 → Float`, …) DEBE tener registrada una intercepción
-en la ruta `CallM` para cada método con argumento `&mut` cuya reducción
-a opcode intrínseco NO se dispare desde sitios normales de llamada a método en código de usuario.
-Las rutas intrínsecas `CharSubOpcode` / `ByteSubOpcode` / … cubren
-la forma de llamada reducida en línea (declaraciones `@intrinsic("…")`), pero una llamada
-ordinaria del usuario `ch.encode_utf8(...)` se reduce a `CallM`, que se indexa
-por el tipo en tiempo de ejecución del receptor — y el tipo en tiempo de ejecución de `Char` es `Int`.
-Sin una intercepción, cada llamada de este tipo entra en pánico con «method '…' not
-found on receiver of runtime kind 'Int'». Referencia de verificación: busque con `grep` cada
-rama `<Foreign>SubOpcode::<Method>` en `crates/verum_vbc/src/interpreter/dispatch_table/handlers/`
-y asegúrese de que su contraparte esté en la cadena de intercepción
-`method_dispatch::handle_call_method`.
+Cada tipo primitivo que realiza NaN-boxing hacia un `Value` de clase ajena (`Char →
+Int`, `Byte → Int`, `Float32 → Float`, …) DEBE tener registrada una intercepción en la ruta `CallM`
+para cada método con argumento `&mut` cuyo descenso de código de operación intrínseco
+NO se dispara desde sitios de llamada de método normales del lado del usuario. Las rutas intrínsecas
+`CharSubOpcode` / `ByteSubOpcode` / … cubren la forma de llamada descendida en línea
+(declaraciones `@intrinsic("…")`), pero `ch.encode_utf8(...)` normal del lado del usuario
+desciende a `CallM`, que se indexa por la clase en tiempo de ejecución del receptor — y la clase en tiempo de ejecución de `Char` es `Int`.
+Sin una intercepción, cada llamada de ese tipo entra en pánico con `"method '…' not
+found on receiver of runtime kind 'Int'"`. Fijación: busque con grep cada
+brazo `<Foreign>SubOpcode::<Method>` en `crates/verum_vbc/src/interpreter/dispatch_table/handlers/`
+y asegúrese de que su equivalente se encuentre en la cadena de intercepción de `method_dispatch::handle_call_method`.
 
 ## Véase también {#see-also}
 
 - [`base`](/es/docs/stdlib/base) — protocolos `Display`, `Debug`, `FromStr`, `ToString`.
 - [`io`](/es/docs/stdlib/io) — `Read` / `Write` para E/S de texto en flujo.
 - [`collections`](/es/docs/stdlib/collections) — `Map<Text, V>`, `Set<Text>`.
-- [Lenguaje → tipos de refinamiento](/es/docs/language/refinement-types) — p. ej., `Email is Text { self.matches(rx#"^[^@]+@[^@]+$") }`.
+- [Lenguaje → tipos de refinamiento](/es/docs/language/refinement-types) — p. ej. `Email is Text { self.matches(rx#"^[^@]+@[^@]+$") }`.

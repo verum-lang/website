@@ -1,25 +1,25 @@
 ---
 sidebar_position: 24
-title: "search（検索）"
-description: "型付き検索クエリの構築、結果の消費、およびインデックスの Meilisearch HTTP アダプタへの接続を行います。"
-status: regression-only
+title: search
+description: 型付き検索クエリの構築、結果の消費、および Meilisearch HTTP アダプタへのインデックス接続を行います。
+status: unverified
 locale: "ja"
 canonicalId: "stdlib/search"
-canonicalSha256: "d2ba94d9f2ca569e"
+canonicalSha256: "6b8bd9e7a66b3623"
 slug: "/ja/docs/stdlib/search"
 ---
 
 # `core.search` {#core-search}
 
-`SearchIndex` は 1 つのインデックスを表します。アプリケーションコードは `SearchQuery` を渡し、`SearchResults` を受け取ります。アダプタは検索サービス上で同じプロトコルを実装します。標準ライブラリは、呼び出し元が提供する `HttpClient` を基盤とする Meilisearch アダプタを提供します。
+`SearchIndex` は 1 つのインデックスを表します。アプリケーションコードは `SearchQuery` を渡し、`SearchResults` を受け取ります。アダプタは検索サービス上で同じプロトコルを実装します。標準ライブラリは、呼び出し元が提供する `HttpClient` に支えられた Meilisearch アダプタを提供します。
 
 ## ドキュメントモデル {#document-model}
 
-`Document` には 2 つの公開フィールドがあります。`id: Text` は更新挿入（upsert）および削除時にドキュメントを識別します。`fields: JsonValue` はペイロードを保持します。Meilisearch ドキュメントには JSON オブジェクトを使用してください。
+`Document` には 2 つの公開フィールドがあります。`id: Text` はアップサートおよび削除時にドキュメントを識別します。`fields: JsonValue` はペイロードを保持します。Meilisearch のドキュメントには JSON オブジェクトを使用してください。
 
 ## クエリモデル {#query-model}
 
-次の関数はクエリを構築し、最初の結果を読み取ります。アプリケーションとアダプタは、モジュール境界を越えてクエリの構築、フィルタペイロードの照合、および結果の読み取りを行えます。
+次の関数はクエリを構築し、最初の結果を読み取ります。アプリケーションとアダプタはモジュール境界を越えてクエリを構築し、フィルタペイロードを照合し、結果を読み取ることができます。
 
 ```verum
 mount core.encoding.json.JsonValue;
@@ -44,43 +44,43 @@ fn first_hit_id(results: &SearchResults) -> Maybe<Text> {
 }
 ```
 
-空のクエリ文字列はすべてのドキュメントに一致します。`search_query_match_all(limit, offset)` は、フィルタ、ソート、および射影（projection）の設定が空の状態でそのクエリを構築します。ページサイズは 1 以上 1000 以下の範囲です。オフセットは非負整数です。アダプタは両方を JSON 整数としてエンコードします。
+空のクエリ文字列はすべてのドキュメントに一致します。`search_query_match_all(limit, offset)` は、空のフィルタ、ソート、およびプロジェクション設定でそのクエリを構築します。ページサイズは 1 以上 1000 以下です。オフセットは非負整数です。アダプタは両方を JSON 整数としてエンコードします。
 
 | クエリフィールド | 用途 |
 | --- | --- |
-| `filter` | `Eq`、`Gt`、`Gte`、`Lt`、または `Lte` でフィールドを比較します。メンバーシップ判定には `In`、グループ化には `And` と `Or`、否定には `Not(Heap.new(filter))` を使用します。`RawFilter` はバックエンド式をそのまま渡します。 |
-| `sort` | フィールド名とソート方向の順序付きリストです。先頭のエントリが第 1 ソートキーになります。 |
-| `facets` | 一致する値のカウントを要求する属性です。 |
-| `fields` | 取得する属性です。Meilisearch から識別済みヒットを消費する場合は、明示的な射影に `id` を含めてください。 |
-| `highlight` | ハイライトする属性です。バックエンドがサポートしている場合、フォーマット済みの結果が各ヒットに付随します。 |
+| `filter` | `Eq`、`Gt`、`Gte`、`Lt`、または `Lte` でフィールドを比較します。所属判定には `In`、グループ化には `And` と `Or`、否定には `Not(Heap.new(filter))` を使用します。`RawFilter` はバックエンド式をそのまま渡します。 |
+| `sort` | フィールド名とソート方向の順序付きリスト。先頭のエントリが主ソートになります。 |
+| `facets` | 一致する値の件数を取得する属性。 |
+| `fields` | 取得する属性。Meilisearch から識別子付きのヒットを消費する場合、明示的なプロジェクションに `id` を含めてください。 |
+| `highlight` | ハイライトする属性。バックエンドが対応している場合、フォーマット済み結果が各ヒットに付与されます。 |
 
 ## ヒットと結果 {#hit-results}
 
-`SearchHit.id` はドキュメントを識別します。`document` は返却された JSON を保持し、`score` は省略可能な浮動小数点のランキングスコア、`formatted` は省略可能な JSON です。Meilisearch はテキスト識別子に加えて整数のドキュメント識別子も受け付けます。アダプタは型付きヒットにおいて両方をテキストとして公開し、元の JSON を `document` 内に保持します。[Meilisearch search API](https://www.meilisearch.com/docs/reference/api/search/search-with-post)
+`SearchHit.id` はドキュメントを識別します。`document` は返却された JSON を保持し、`score` は省略可能な浮動小数点ランキングスコア、`formatted` は省略可能な JSON です。Meilisearch はテキスト識別子だけでなく整数ドキュメント識別子も受け付けます。そのアダプタは両方を型付きヒットのテキストとして公開し、元の JSON を `document` に保持します。[Meilisearch search API](https://www.meilisearch.com/docs/reference/api/search/search-with-post)
 
-`SearchResults` はヒット、推定総数、ページオフセット、ミリ秒単位の処理時間、およびファセット分布を保持します。各 `FacetDistribution` は属性名と値/カウントのペアのリストを保持します。不正なレスポンスカウントや利用可能な識別子を持たないヒットは `SearchError.Backend` を生成します。
+`SearchResults` はヒット一覧、推定総件数、ページオフセット、ミリ秒単位の処理時間、およびファセット分布を保持します。各 `FacetDistribution` は属性名と値/件数ペアのリストを持ちます。不正なレスポンス件数や使用可能な識別子のないヒットは `SearchError.Backend` を生成します。
 
 ## IndexConfig {#indexconfig}
 
-`index_config_default(primary_key)` は、デフォルトのランキングルールを備えたインデックス設定を作成します。その公開フィールドでは、主キー、検索可能・フィルタ可能・ソート可能な属性、ストップワード、シノニム、省略可能な distinct 属性、およびランキングルールを指定します。シノニムは語句と代替候補リストのペアです。
+`index_config_default(primary_key)` はデフォルトのランキングルールを持つインデックス設定を作成します。その公開フィールドは、主キー、検索可能・フィルタ可能・ソート可能な属性、ストップワード、シノニム、省略可能な distinct 属性、およびランキングルールを指定します。シノニムは語句と代替語リストのペアです。
 
 ## SearchIndex プロトコル {#searchindex-protocol}
 
 | 操作 | 成功時の結果 |
 | --- | --- |
-| `search` | 型付き検索ページ。 |
+| `search` | 型付き検索結果ページ。 |
 | `upsert_documents` | ドキュメントバッチの送信。 |
 | `delete_document` | ドキュメント ID による削除の送信。 |
-| `delete_by_filter` | 整数値。Meilisearch アダプタは現在、タスク送信時に 0 を返します。削除件数はタスク詳細から別途取得できます。 |
+| `delete_by_filter` | 整数値。Meilisearch アダプタは現在タスク送信時に 0 を返します。削除件数はタスク詳細で別途確認できます。 |
 | `configure` | インデックス設定の送信。 |
 | `health` | バックエンドのヘルスチェックリクエストの完了。 |
 
-Meilisearch はインデックスの変更を非同期に処理します。送信が成功しても、検索結果に可視化されるまで時間差が生じる場合があります。タスク UID を持っている場合は、`wait_for_task` で完了、失敗、キャンセル、またはタイムアウトまでポーリングできます。
+Meilisearch はインデックスの変更を非同期に処理します。送信が成功しても、検索結果に反映されるまでにタイムラグがある場合があります。タスク UID を持っている場合、`wait_for_task` は完了、失敗、キャンセル、またはタイムアウトまでポーリングします。
 
 ## エラーサーフェス {#error-surface}
 
-すべてのプロトコル操作は `SearchError` を伴う `Result` を返します。各バリアントは、ネットワークおよびバックエンドの失敗、不正なクエリ、インデックスまたはドキュメントの欠如、スキーマの競合、およびサイズ超過のバッチを区別します。`TooManyDocuments` は送信された件数と上限を公開します。
+プロトコルのすべての操作は `SearchError` を伴う `Result` を返します。バリアントはネットワーク障害やバックエンド障害、無効なクエリ、存在しないインデックスやドキュメント、スキーマ競合、および上限超過バッチを区別します。`TooManyDocuments` は送信された件数と上限値を公開します。
 
-## 新しいバックエンド向けのアダプタ規約 {#adapter-contract-for-new-backends}
+## 新規バックエンド向けアダプタ契約 {#adapter-contract-for-new-backends}
 
-インデックスに紐付いた型に対して `SearchIndex` を実装します。クエリフィルタ、順序、射影、およびページネーションをバックエンドリクエストへ変換します。サポートされていないフィルタは `SearchError.InvalidQuery` として報告し、バックエンドエラーを保持してください。結果のデコードは、正当な応答と不正形式データの双方で検証してください。
+インデックスにバインドされた型に対して `SearchIndex` を実装してください。クエリフィルタ、順序、プロジェクション、およびページネーションをバックエンドリクエストに変換します。サポートされていないフィルタは `SearchError.InvalidQuery` として報告し、バックエンドのエラーは保持してください。有効な応答と不正なデータの双方を用いて結果のデコードを検証してください。

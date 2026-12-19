@@ -4,57 +4,153 @@ title: コード生成
 description: "Verum ドキュメント: コード生成。"
 locale: "ja"
 canonicalId: "architecture/codegen"
-canonicalSha256: "52bf2961d59dbbf7"
+canonicalSha256: "17c6cfa27dc65590"
 slug: "/ja/docs/architecture/codegen"
 ---
 
 # コード生成 {#code-generation}
 
-`verum_codegen` は、VBC（Verum バイトコード）を 2 つのバックエンド経由でネイティブ機械語へと変換します。事前（AOT）CPU コンパイル用の **LLVM** と、GPU パス（`@device(gpu)` 関数、テンソルカーネル）用の **MLIR** です。いずれも JIT ではありません。Verum には VBC インタプリタと AOT ローワリングされたネイティブバイナリの 2 つだけの実行モードしか存在しません。`verum_codegen` が生成するものはすべて事前にコンパイルされます。
+`verum_codegen` は、2 つの AOT バックエンドを通じて VBC（Verum バイトコード）をネイティブマシンコードへ変換します。
+CPU 向け事前コンパイル（Tier 1）用の **LLVM** と、GPU パス（`@device(gpu)` 関数およびテンソルカーネル）用の **MLIR** です。
+Verum の 2 つの **本番実行ティア** は、Tier 0 VBC インタプリタと Tier 1 AOT コンパイル済みネイティブバイナリです。
+実験的な JIT モード（LLVM `ExecutionEngine` 経由の `CompilationMode::Jit`
+および MLIR `ExecutionEngine` 経由の `CompilationMode::MlirJit`）はインタラクティブな開発やホットリロードのために存在し、
+本番用の実行可能ファイルを出荷するためのものではありません。
 
 ## LLVM バックエンド {#llvm-backend}
 
-`verum_codegen::llvm` に配置されています。関心事ごとに整理されており、命令ローワリング（`instruction.rs`）、VBC 変換（`vbc_lowering.rs`）、ランタイムヘルパ（`runtime.rs`）、FFI トランポリン（`ffi.rs`）、テンソル / SIMD 組み込みマッピング（`tensor_ir.rs`、`simd.rs`）、プラットフォーム固有 IR（`platform_ir.rs`）、ターゲットトリプルによるゲート制御（`target_triple.rs`）で構成されています。
+`verum_codegen::llvm` に配置されており、関心事ごとに整理されています：
+命令ローワリング（`instruction.rs` および `instruction/`）、VBC 変換（`vbc_lowering.rs`）、
+出力側所有の組み込み関数バインディング（`native_intrinsic.rs`）、ランタイム IR ヘルパー（`runtime.rs`）、
+FFI トランポリン（`ffi.rs`）、テンソル／SIMD 組み込み関数マッピング（`tensor_ir.rs`、`simd.rs`）、
+プラットフォーム固有 IR（`platform_ir.rs`）、システムコールレジストリ（`syscall_registry.rs`）、
+およびターゲットトリプルによるゲート制御（`target_triple.rs`）。
 
 ### VBC → LLVM IR {#vbc-llvm-ir}
 
-`vbc_lowering.rs` は VBC 関数を走査し、LLVM IR を出力します。
+`vbc_lowering.rs` は VBC 関数を走査し、LLVM IR を生成します。
 
-- **値**は SSA レジスタになります。
-- **制御フロー**は LLVM の基本ブロック + `br` / `br-cond` にマッピングされます。
-- **関数呼び出し**は `call` / `invoke` にマッピングされます（後者は例外伝播するコンテキスト用）。
-- **CBGR チェック**はロード・比較・分岐の命令列へローワリングされ、その後 LLVM のパスによって最適化されます。
-- **キュービカルオペコード**は恒等写像 / noop（証明消去）へローワリングされます。
+- **値** は SSA レジスタになります。
+- **制御フロー** は LLVM の基本ブロック + `br` / `br-cond` にマッピングされます。
+- **関数呼び出し** は `call` / `invoke`（後者は例外伝播コンテキスト向け）にマッピングされます。
+- **CBGR（ケイパビリティ付き世代参照）チェック** は `[ptr - 24]` にある `header.generation`
+  に対するロード・比較・分岐シーケンスにローワリングされ、その後 LLVM のパスによって最適化されます。
+- **Cubical オペコード** は恒等演算／noop（証明消去）にローワリングされます。
+
+### VBC 組み込み関数のローワリングと LLVM `.ll` モジュール {#vbc-intrinsic-lowering-and-llvm-ll-modules}
+
+Verum はすべての実行ティアにわたって厳格なソース境界を強制しています。
+**プロジェクトが独自に記述した C/C++ シムやコンパイル済み C 中間レイヤーは一切用いずに**、
+Verum 言語および標準ライブラリのプリミティブを実装します。
+
+- VBC 組み込み関数レジストリ（`crates/verum_vbc/src/intrinsics/`）は、
+  すべてのプリミティブの正規の識別子を所有します。
+- Tier 0 インタプリタは、VBC ディスパッチハンドラを通じて各プリミティブを直接実行します。
+- Tier 1 LLVM バックエンドは、各 VBC 操作をターゲット命令、プログラムで構築された LLVM IR、
+  または埋め込み LLVM IR（`.ll`）組み込み関数モジュールへ直接ローワリングします。
+- `crates/verum_codegen/src/llvm/native_intrinsic.rs`（`NativeIntrinsicImplementations`）は、
+  厳密な LLVM 関数 ABI の一致と単一所有者の一意性を強制しながら、
+  各正規組み込み関数識別子を出力されたネイティブ本体にバインドします。
+
+手書きの IR が有効な複雑な低レベルランタイムルーチンは、
+`crates/verum_codegen/src/llvm/` 配下の埋め込み LLVM IR モジュールとして保持され、
+ローワリングモジュールへ直接リンクされます。
+
+| LLVM `.ll` モジュール | 用途 | ローダーモジュール |
+|-------------------|---------|---------------|
+| `context_slots.ll` | VBC ランタイムコンテキストスロットのルックアップとフレームバインディング | `platform_ir.rs` |
+| `float_math.ll` | 浮動小数点演算組み込み関数 | `instruction/float_math.rs` |
+| `x25519.ll` | X25519 楕円曲線スカラー演算 | `instruction/x25519.rs` |
+| `linux_signal.ll` | Linux カーネルのシグナル監視ハンドラ接着コード（直接システムコール、アトミックカウンタ） | `linux_signal.rs` |
+| `static_initialization.ll` | モジュール static 変数の一回限り初期化の調整 | `static_initialization.rs` |
+| `recording_guards.ll` | 自動微分勾配記録ガード | `recording_guards.rs` |
+| `dense_hessian.ll` | 密ヘシアン自動微分ヘルパー | `dense_hessian.rs` |
+
+組み込み関数ディスパッチの権限、返却参照のキャリア規則、および FFI バイトバッファ契約の全体像については、
+**[組み込み関数および ABI 契約](/ja/docs/architecture/intrinsic-and-abi-contracts)**
+を参照してください。
+
+### ターゲットトリプルによるゲート制御（クロスコンパイル契約） {#target-triple-gating-cross-compilation-contract}
+
+LLVM IR 出力におけるプラットフォームごとのすべての判断 — システムコール番号、
+`sockaddr` レイアウト、errno 関数名、ソケットオプション定数、ネイティブ futex ローワリング、
+およびヒープポインタ妥当性下限 — は、`module.get_triple()`（**ターゲット**トリプル）を読み取り、
+コンパイルホストの `#[cfg(target_os = "...")]` ディレクティブは**絶対に**使用しません。
+ホストの `cfg` ゲートは `verum_codegen` 自体がコンパイルされる時点で確定してしまうため、
+クロスビルドを静かに誤コンパイルしてしまいます（たとえば Linux バイナリに Darwin の `libSystem`
+呼び出しを出力したり、macOS バイナリに Linux の `syscall` 命令を出力したりする）。
+
+正規の検査 API は `crates/verum_codegen/src/llvm/target_triple.rs` にあります。
+
+- **LLVM モジュール述語**（`module.get_triple()` を読み取る）：
+  `target_is_linux`、`target_is_darwin`、`target_is_windows`、
+  `target_is_freebsd`、`target_is_bsd`、`target_is_aarch64`、
+  `target_is_x86_64`、`target_supports_native_futex`、および `heap_floor`。
+- **生トリプル文字列述語**（モジュール生成前のリンカおよびドライバ設定用）：
+  `triple_str_is_linux`、`triple_str_is_darwin`、`triple_str_is_windows`、
+  `triple_str_is_freebsd`、`triple_str_is_bsd`、および `triple_str_os_family`。
 
 ### 配列呼び出し結果のストレージ {#storage-of-array-call-results}
 
-固定サイズの結果型 `[T; N]` は、要素型と長さを指定します。返却される値は、選択されたプロデューサに応じてリストストレージまたはパック済み数値ストレージを使用できます。型推論された束縛と明示的に型指定された呼び出し束縛の双方がこの区別を保持します。シグネチャ単独では、パック済みロードを選択したり結果を連続バッファへコピーしたりすることはありません。
+固定サイズの結果型 `[T; N]` は要素型と長さを指定します。
+返却された値は、選択された生成元に応じてリストストレージまたはパック数値ストレージのいずれかを使用できます。
+推論された呼び出し束縛と明示的に型指定された呼び出し束縛の両方がこの区別を保持します。
+シグネチャ単独でパックロードを選択したり、結果を連続バッファにコピーしたりすることはありません。
 
-ネイティブローワリングは、その呼び出しに対して選択された最終的な実行可能本体を検査します。サポートされる直線的（straight-line）なアロケーションと返却レジスタへの値ムーブを追跡でき、2 つの関数が同一の配列シグネチャを持つ場合でもリスト結果とパック済み結果を区別できます。インデックス参照、インデックス付き代入、および長さ取得も同じストレージ証拠を使用します。宣言のソース本体フラグは本体が存在することを示すものであり、物理的な結果レイアウトを確立するものではありません。
+ネイティブローワリングは、呼び出しに対して選択された最終的な実行可能本体を検査します。
+サポートされている直線的なアロケーションと値のムーブを返却レジスタまで追跡できるため、
+2 つの関数が同一の配列シグネチャを持っていてもリスト結果とパック結果を区別できます。
+添字アクセス、添字代入、および長さ取得も同じストレージ証拠を使用します。
+宣言のソース本体フラグは本体の存在を示すものであり、物理的な結果レイアウトを確定するものではありません。
 
-この解析は保守的です。未知のプロデューサ、別呼び出しから転送された結果、混在するリターンパス、および選択された本体の曖昧な所有権はストレージ証明を与えません。汎用的な要素アクセスまたは長さアクセスを持ち、分岐やループを含む未サポートの制御フローを伴う関数において、パック済みまたは未知の配列結果が存在する場合、ネイティブコンパイルは失敗します。固定配列パラメータ（その参照を含む）と汎用的な要素アクセスまたは長さアクセスを組み合わせた関数も、その引数のストレージが確定するまで拒否されます。これらの拒否は `Unproven native array storage` を報告し、成功扱いのゼロ結果スタブで置き換えることはできません。
+この解析は保守的です。
+未知の生成元、別の呼び出しから転送された結果、混在したリターンパス、および選択された本体の曖昧な所有権はストレージの証明を与えません。
+ジェネリックな要素または長さアクセスと、分岐やループを含む未サポートの制御フローを持つ関数におけるパックまたは未知の配列結果は、
+ネイティブコンパイルを失敗させます。
+固定配列パラメータ（その参照を含む）とジェネリックな要素または長さアクセスを組み合わせた関数も、
+引数のストレージが確立されるまで拒否されます。
+これらの拒否は `Unproven native array storage` を報告し、ゼロ結果を返す成功スタブで置き換えることはできません。
 
-実装は `crates/verum_vbc/src/codegen/statements.rs` と `crates/verum_codegen/src/llvm/array_storage.rs::selected_source_returns` にあります。ソースおよびデコード済みバイトコードの対照テストは、リストプロデューサとパック済みプロデューサの双方における、推論および明示的な Byte、UInt32、Float の結果束縛（インデックス参照、変更、長さを含む）をカバーしています。通常のインタプリタチェックでは、[エンディアン変換](/ja/docs/stdlib/intrinsics#byte-conversion-limitations)および [SHA-256 既知解入力](/ja/docs/stdlib/hash#core-hash-crypto-the-collision-resistant-digests)もカバーされています。これらの結果は一般的な呼び出し境界変換やデプロイされた AOT 実行可能ファイルを保証するものではありません。パック済み配列を可変長リストとして返す処理は、[独自の制限を伴う別の変換](/ja/docs/language/types#returning-an-array-as-a-list)のままです。
+実装は `crates/verum_vbc/src/codegen/statements.rs` および
+`crates/verum_codegen/src/llvm/array_storage.rs::selected_source_returns` にあります。
+ソースおよびデコード済みバイトコードの対照テストは、リスト生成元とパック生成元の両方における推論済みおよび明示的な
+`Byte`、`UInt32`、`Float` の結果束縛（添字アクセス、変更、長さを含む）をカバーしています。
+通常のインタプリタチェックも、
+[エンディアン変換](/ja/docs/stdlib/intrinsics#byte-conversion-limitations) および
+[SHA-256 既知解答入力](/ja/docs/stdlib/hash#core-hash-crypto-the-collision-resistant-digests) をカバーしています。
+これらの結果は一般的な呼び出し境界変換やデプロイ済みの AOT 実行可能ファイルを保証するものではありません。
+パック配列を可変長リストとして返す処理は、
+[独自の制限を持つ別の変換](/ja/docs/language/types#returning-an-array-as-a-list) のままです。
 
 ### ランタイムサポート {#runtime-support}
 
-`runtime.rs` は以下を生成します。
-- CBGR ヘルパ関数（ファストパスはインライン展開、スローパスは同一モジュール内に IR ヘルパとして出力）。
-- `Heap.new(value)` はヒープアロケータを使用します。その OS アロケーションヘルパは `verum_os_alloc` と `verum_os_free` です。双方とも `platform_ir.rs` により、Unix では `mmap` / `munmap`、Windows では `VirtualAlloc` / `VirtualFree` に対して出力されます。これらのヘルパはアロケータの OS 境界を実装するものであり、実行可能ファイル全体の依存集合を確定するものではありません — **[libc 非依存アーキテクチャ](/ja/docs/architecture/no-libc-architecture)** を参照してください。
-- コンテキストスタックプリミティブ（プッシュ、ポップ、ルックアップ）。
+`runtime.rs` は次を生成します。
+- CBGR ヘルパー関数（ファストパスはインラインにオープンコード展開され、
+  スローパスは同一モジュール内の IR ヘルパーとして出力されます）。
+- `Heap.new(value)` はヒープアロケータを使用します。その OS 割り当てヘルパーは
+  `verum_os_alloc` および `verum_os_free` です。どちらも `platform_ir.rs` によって
+  Unix では `mmap` / `munmap` に対して、Windows では `VirtualAlloc` / `VirtualFree` に対して出力されます。
+  これらのヘルパーはアロケータの OS 境界を実装するものであり、実行可能ファイル全体の依存関係集合を確定するものではありません —
+  **[libc 非依存アーキテクチャ](/ja/docs/architecture/no-libc-architecture)** を参照してください。
+- コンテキストスタックプリミティブ（push、pop、lookup）。
 - パニックおよびアンワインド機構。
 
 ### FFI トランポリン {#ffi-trampolines}
 
-`ffi.rs` は `extern "C"` 関数向けのトランポリンを出力します。
-- 引数のマーシャリング（Verum 型 ↔ C 型）。
+`ffi.rs` は `extern "C"` 関数用のトランポリンを出力します。
+- 引数マーシャリング（Verum 型 ↔ C 型）。
 - 戻り値の処理。
-- 例外変換（C の errno / 戻り値コード → Verum `Result`）。
-- 外部へ渡されるポインタの CBGR ガード（`&unsafe T` としてラップ）。
+- 例外変換（C errno / リターンコード → Verum `Result`）。
+- 外部へ渡すポインタの CBGR ガード（`&unsafe T` としてラップ）。
 
 ### テンソルと SIMD {#tensor-and-simd}
 
-`tensor_ir.rs` と `simd.rs` は、テンソルおよび SIMD オペコードをプラットフォーム組み込み命令（x86_64 では SSE / AVX / AVX-512、aarch64 では NEON、その他のターゲットではスカラフォールバック）へマッピングします。ターゲット上に融合組み込み形式が存在するテンソル演算（Flash Attention、LayerNorm など）は、プリミティブな linalg から再構築するのではなく、ベンダー組み込み命令を直接出力できるよう最後まで単一演算のまま保持されます。
+`tensor_ir.rs` および `simd.rs` は、テンソルおよび SIMD オペコードを LLVM IR
+およびプラットフォーム組み込み関数 — x86_64 上の SSE / AVX / AVX-512、aarch64 上の NEON、
+その他のターゲット上のスカラーフォールバック — にマッピングします。
+融合ターゲット形式を持つテンソル操作（flash attention、layer norm、RMS norm など）は
+最後まで単一の VBC オペレーションとして維持されるため、
+プリミティブなループから再構築するのではなく、ターゲット組み込み関数を直接出力できます。
 
 ### GPU (Metal) {#gpu-metal}
 
@@ -62,21 +158,41 @@ slug: "/ja/docs/architecture/codegen"
 
 ### インラインアセンブリ {#inline-assembly}
 
-`asm.rs` はカーネルやドライバ向けの `@llvm_only unsafe asm!(...)` をサポートします。メモリマップド I/O 向けのビットフィールドレイアウトは `bitfield.rs` が処理します。
+`asm.rs` は、型付き制約オペランド（`in("reg")`、`out("reg")`、`inout("reg")`、`sym`）
+およびオプション（`nostack`、`nomem`、`preserves_flags`、`noreturn`、`att_syntax`、`raw`）を用いて、
+Verum の `@asm(...)` 式をカーネルやドライバ向けの LLVM インラインアセンブリへ直接ローワリングします。
+
+```verum
+let result: Int = unsafe {
+    @asm(
+        "mov {0}, {1}",
+        out("r") result,
+        in("r") input,
+        options(pure, nomem)
+    )
+};
+```
+
+ビットフィールドレイアウトはメモリマップド I/O 向けに `bitfield.rs` によって処理され、
+`mmio.rs` および `interrupt.rs` と組み合わされます。
 
 ## MLIR バックエンド {#mlir-backend}
 
-`verum_codegen::mlir` に配置されており、GPU パス（`@device(gpu)` 関数とテンソルカーネル）を処理します。LLVM バックエンドが CPU AOT を担当し、MLIR が GPU ターゲットファミリを担当します。
+`verum_codegen::mlir` に配置されており、GPU パス（`@device(gpu)` 関数およびテンソルカーネル）を処理します。
+CPU AOT は LLVM バックエンドが担い、GPU ターゲットファミリーは MLIR が所有します。
 
-MLIR は **AOT コンパイル時にのみ** 呼び出されます。Verum には JIT コンパイルは存在しません — GPU カーネルは `verum build` の実行中にターゲット IR（PTX、HSACO、SPIR-V、Metal AIR）へコンパイルされ、最終的な実行可能ファイルに埋め込まれます。ランタイムは ID によってカーネルを検索して起動するだけで、MLIR を呼び出すことは決してありません。
+本番 AOT ビルド（`verum build`）では、MLIR は厳密に事前実行されます —
+GPU カーネルはターゲット IR（PTX、HSACO、SPIR-V、または Metal AIR）へコンパイルされ、
+最終的な実行可能ファイルに埋め込まれます。
+ランタイムは ID でカーネルを検索し、MLIR を呼び出すことなく起動します。
 
 ### ダイアレクトスタック {#dialect-stack}
 
-VBC は固定されたダイアレクトの階層を段階的にローワリングされます。
+VBC は固定されたダイアレクトの階段を通じて段階的にローワリングされます。
 
 ```mermaid
 flowchart TD
-    VBC[["VBC テンソル / SIMD オペコード"]]
+    VBC[["VBC TensorExtended / GPU オペコード"]]
     VT["verum.tensor<br/><i>カスタム · Verum セマンティクスを保持</i>"]
     LINALG["linalg<br/><i>matmul · conv · reduce · ...</i>"]
     GPU[gpu]
@@ -99,98 +215,162 @@ flowchart TD
     ARITH --> AIR
 ```
 
-`passes/` 内のパスが各ローワリングステップを駆動します。標準ダイアレクト（`arith`、`cf`、`math`、`memref`）が配管処理を担い、`verum.tensor` は `linalg` へ落とす前に融合パスが実行できるよう高レベルなシェイプ情報を保持します。
+`passes/` 内のパスが各ローワリングステップを駆動します。
+標準ダイアレクト（`arith`、`cf`、`math`、`memref`）が配管処理を担い、
+`verum.tensor` は `linalg` へ落とす前に融合パスが実行できるよう高レベルの形状情報を保持します。
 
-### VBC → ダイアレクトマッピング（抜粋） {#vbc-dialect-mapping-selected}
+### VBC → ダイアレクト対応表（抜粋） {#vbc-dialect-mapping-selected}
 
-| VBC オペコード | `verum.tensor` | `linalg` | ターゲットローワリング |
-|----------------|----------------|----------|------------------------|
-| `TENSOR_MATMUL` (0xE8) | `verum.matmul` | `linalg.matmul` | `nvvm.mma` / `gpu.wmma` |
-| `TENSOR_CONV` (0xEA) | `verum.conv2d` | `linalg.conv_2d_nhwc` | implicit GEMM |
-| `TENSOR_SOFTMAX` (0xF4) | `verum.softmax` | `scf.for` + `arith` | online softmax |
-| `TENSOR_LAYERNORM` (0xF5) | `verum.layer_norm` | カスタム | 融合カーネル |
-| `TENSOR_BATCHNORM` (0xF6) | `verum.batch_norm` | カスタム | 融合カーネル |
-| `TENSOR_EINSUM` (0xEC) | `verum.einsum` | `linalg.generic` | ターゲット固有 |
-| `TENSOR_FLASH_ATTENTION` (0xFC) | `verum.attention` | — | 組み込み命令 |
+すべてのテンソル操作は主オペコード `TensorExtended`（`0xFC`）を通り、
+`crates/verum_vbc/src/instruction.rs` で定義された 2 バイト目の `TensorSubOpcode`
+（または `TensorExtSubOpcode` オーバーフローサブオペコード）でディスパッチされます。
 
-Flash Attention はターゲットまで単一演算のまま維持されます — ローワリングは `linalg` からパターンを再構築するのではなく、ベンダー組み込み命令を直接出力します。
+| VBC サブオペコード（`TensorExtended`, `0xFC`） | エンコーディング | `verum.tensor` / MLIR オペレーション | ターゲットローワリング |
+|-------------------------------------------|----------|--------------------------|-----------------|
+| `TensorSubOpcode::MatmulFromArgs` | `0xFC 0x15` | `linalg.matmul` | `nvvm.mma` / `gpu.wmma` |
+| `TensorSubOpcode::Conv` | `0xFC 0xF5` | `linalg.conv_2d_nhwc` | 暗黙的 GEMM |
+| `TensorSubOpcode::BatchMatmul` | `0xFC 0xF6` | `linalg.batch_matmul` | バッチ化 MMA / WMMA |
+| `TensorSubOpcode::Einsum` | `0xFC 0xF7` | `linalg.generic` | ターゲット固有の縮約 |
+| `TensorSubOpcode::Softmax` | `0xFC 0xFD` | `scf.for` + `arith` | オンライン softmax |
+| `TensorSubOpcode::LayerNorm` | `0xFC 0xFE` | カスタム | 融合カーネル |
+| `TensorSubOpcode::BatchNorm` | `0xFC 0xFF` | カスタム | 融合カーネル |
+| `TensorExtSubOpcode::RmsNorm` | `0xFC 0x00` | カスタム | 融合カーネル |
+| `TensorExtSubOpcode::FlashAttention` | `0xFC 0x01` | `verum.tensor.flash_attention` | ベンダー組み込み関数 |
+
+Flash attention（`TensorExtSubOpcode::FlashAttention`、`0xFC 0x01`）は
+ターゲットまで単一の `verum.tensor.flash_attention` オペレーションとして維持されます —
+ローワリングは `linalg` からパターンを再構築するのではなく、ベンダー組み込み関数を直接出力します。
 
 ### GPU ターゲット {#gpu-targets}
 
-4 つのバックエンドが MLIR パイプラインを共有しています。正規のマッピングは `crates/verum_codegen/src/mlir/vbc_lowering.rs` の `GpuTarget` enum にあり、以下の各行はその enum の `target_triple()` / `dialect()` / `memory_space()` アクセサの直接的な射影です。
+4 つのバックエンドが MLIR パイプラインを共有しています。
+正規のマッピングは `crates/verum_codegen/src/mlir/vbc_lowering.rs` にある `GpuTarget` 列挙型です —
+以下の各行は、その列挙型の `target_triple()` / `dialect()` / `memory_space()` アクセサの直接の射影です。
 
-| ターゲット    | MLIR ターゲットトリプル   | 主要ダイアレクト | memref メモリ空間 |
-|---------------|---------------------------|------------------|:-------------------:|
-| CUDA (NVIDIA) | `nvptx64-nvidia-cuda`     | `nvvm`           | 1（デバイスグローバル） |
-| ROCm (AMD)    | `amdgcn-amd-amdhsa`       | `rocdl`          | 1（デバイスグローバル） |
-| Vulkan        | `spirv64-unknown-vulkan`  | `spirv`          | 0（ホスト共有）     |
-| Metal (Apple) | `air64-apple-macos`       | `metal`          | 0（ホスト共有）     |
+| ターゲット | MLIR ターゲットトリプル        | 主ダイアレクト | memref メモリ空間 |
+|--------|---------------------------|-----------------|:-------------------:|
+| CUDA (NVIDIA)               | `nvptx64-nvidia-cuda`     | `nvvm`          | 1（デバイスグローバル）   |
+| ROCm (AMD)                  | `amdgcn-amd-amdhsa`       | `rocdl`         | 1（デバイスグローバル）   |
+| Vulkan                      | `spirv64-unknown-vulkan`  | `spirv`         | 0（ホスト共有）     |
+| Metal (Apple)               | `air64-apple-macos`       | `metal`         | 0（ホスト共有）     |
 
-`GpuTarget` サーフェスには 2 つの自然な分割があります。
+`GpuTarget` サーフェス上の 2 つの自然な区分：
 
-* **デバイスグローバルメモリ**（`memory_space == 1`）: CUDA + ROCm。
-  これらのターゲットは独立したデバイスアドレス空間を持ち、memref 属性がアロケーションをデバイスグローバルメモリにピン留めします。
-* **ホスト共有メモリ**（`memory_space == 0`）: Vulkan + Metal。
-  アドレス空間 0 がデフォルトであり、ホスト共有モデルにより CPU と GPU が明示的なコピーなしで同じアロケーションにアクセスできます。この軸での分類誤りは memref 属性を静かに誤コンパイルするため、ローワリングクレートの `meta_pin_gpu_target_round_trip_unique_and_classification` テストによって固定されています。
+* **デバイスグローバルメモリ**（`memory_space == 1`）：CUDA + ROCm。
+  これらのターゲットは独立したデバイスアドレス空間を持ちます。
+  memref 属性はアロケーションをデバイスグローバルメモリに固定します。
+* **ホスト共有メモリ**（`memory_space == 0`）：Vulkan + Metal。
+  アドレス空間 0 がデフォルトであり、ホスト共有モデルでは明示的なコピーなしに CPU と GPU が同じアロケーションにアクセスできます。
+  この軸での誤分類は memref 属性を静かに誤コンパイルしてしまいます —
+  `crates/verum_codegen/src/mlir/vbc_lowering.rs` の
+  `meta_pin_gpu_target_round_trip_unique_and_classification` テストによって固定されています。
 
-行列積（matmul）のタイルサイズは、ターゲットごとに静的に宣言されるのではなく、検出されたデバイス能力に基づいて `gpu.lower-matmul-tile` MLIR パスによって起動ごとに選択されます。数値は CUDA SM バージョン、ROCm CDNA バリアント、Vulkan ドライバ、Metal GPU ファミリによって異なるため、ターゲットごと 1 行の表として列挙することはできません。
+行列積（matmul）のタイルサイズは、ターゲットごとに静的に宣言されるのではなく、
+検出されたデバイス能力に基づいて `gpu.lower-matmul-tile` MLIR パスが起動時に選択します —
+数値は CUDA SM バージョン、ROCm CDNA バリアント、Vulkan ドライバ、および Metal GPU ファミリーによって異なるため、
+ターゲットごとの単一行テーブルとしては列挙できません。
 
 ### AOT コンパイル {#aot-compilation}
 
-`aot/` は完全なパスパイプラインを実行し、LLVM が生成したホストコードとともにリンクされるオブジェクトファイルを出力します。Verum バイナリ内のすべての GPU カーネルは、実行時ではなく `verum build` の間にこの方法で生成されます。出力はターゲット固有のバイナリ（PTX、HSACO、SPIR-V、または Metal AIR）となり、実行可能ファイルに埋め込まれて初回カーネル起動時にランタイムによってロードされます。
+`aot/` は全パスパイプラインを実行し、LLVM が生成したホストコードと一緒にリンクされるオブジェクトファイルを出力します。
+Verum の本番バイナリ内のすべての GPU カーネルはこの方法で生成されます — つまり実行時ではなく `verum build` の間に生成されます。
+出力はターゲット固有のバイナリ（PTX、HSACO、SPIR-V、または Metal AIR）であり、
+実行可能ファイルに埋め込まれ、最初のカーネル起動時にランタイムによってロードされます。
 
 ### キャッシュ {#caching}
 
-コンパイル済みカーネルバイナリは `(vbc_fingerprint, target, opt_level)` をキーとしてキャッシュされるため、インクリメンタルリビルドでは VBC が実際に変更されたカーネルのみが再コンパイルされます。初回ビルド時間はターゲットによって異なりますが（最新のハードウェア上の NVPTX でカーネルあたり約 50 ms）、プログラム実行ごとではなく編集ごとに 1 回だけ支払われます。
+コンパイル済みカーネルバイナリは `(vbc_fingerprint, target, opt_level)` をキーとしてキャッシュされるため、
+インクリメンタル再ビルドでは実際に VBC が変更されたカーネルのみが処理されます。
+初回ビルド時のカーネルコンパイルコストはプログラム実行ごとではなく編集ごとに 1 回だけ支払われます。
 
 ### JIT が本番実行ティアではない理由 {#why-jit-is-not-a-production-execution-tier}
 
-Verum の 2 つの **本番** 実行ティアは、VBC インタプリタ（Tier 0）と AOT コンパイルされたネイティブバイナリ（Tier 1）です。MLIR `ExecutionEngine` をバックエンドとする JIT は **実験的な `CompilationMode::MlirJit` モード**（`pipeline.rs::CompilationMode` + `pipeline/mlir.rs::JitEngine` を参照）として存在しますが、その主な用途はインタラクティブ開発中のホットリロードやインクリメンタルリビルドであり、本番コードの出荷 *ではありません*。
+Verum の 2 つの **本番** 実行ティアは、Tier 0 VBC インタプリタと Tier 1 AOT コンパイル済みネイティブバイナリです。
+コンパイラには実験的な JIT モード — `CompilationMode::Jit`
+（`verum_compiler::pipeline::llvm_lowering::execute_llvm_jit`）は LLVM の `ExecutionEngine` を使用し、
+`CompilationMode::MlirJit`（`crates/verum_codegen/src/mlir/jit/`）は MLIR の `ExecutionEngine` を使用 —
+が存在しますが、これらはインタラクティブなホットリロードとインクリメンタル開発を意図したものであり、
+本番コードを出荷するためのものでは*ありません*。
 
-JIT を本番ティアの一覧から外している理由は次のとおりです。
+JIT を本番ティア一覧に含めない理由：
 
-  * インタプリタはすでにミリ秒単位で起動し、VBC 命令セット全体（型チェッカが変更されるたびに JIT が再コンパイルを強いられるキュービカル、HoTT、自動微分オペコードを含む）を処理します。
-  * AOT パスはウォームアップ後の JIT のピーク性能と同等以上のネイティブコードを生成します — AOT ステップなしでの役割をインタプリタが担っているため、回避すべきウォームアップが存在しません。
-  * JIT を第 3 の本番ティアへ昇格させると、既存の 2 つがすでにカバーしていないユースケースを対象とすることなく、バックエンドの組み合わせ空間（インタプリタ × JIT × AOT、それぞれ独自の CBGR ティアローワリングを伴う）が倍増してしまいます。
+* Tier 0 インタプリタはすでにミリ秒単位で起動し、
+  VBC 命令セット全体（cubical、HoTT、自動微分オペコードを含む）を処理します。
+* Tier 1 AOT パスは、完全な LLVM 最適化とゼロのウォームアップレイテンシを備えたネイティブコードを生成します。
+* JIT を第 3 の本番ティアに昇格させると、既存の 2 つのティアがすでにカバーしていない本番ワークロードに対応するわけでもないのに、
+  バックエンド検証マトリクス（インタプリタ × JIT × AOT、それぞれに独自の CBGR ティアローワリングを伴う）
+  が拡大してしまいます。
 
-`crates/verum_codegen/src/mlir/jit/` 配下に保持されている JIT インフラ（エンジン、ホットリロード、インクリメンタル、REPL、シンボルリゾルバ）は、実験的な `MlirJit` コンパイルモードを明示的に選択した場合のみ到達可能であり、標準の `verum run` / `verum build` フローはそれぞれインタプリタ / AOT を経由します。
+実験的な JIT エントリポイントは、`CompilationMode::Jit` または `CompilationMode::MlirJit`
+を明示的に選択した場合にのみ到達可能です。
+正規の `verum run` および `verum build` フローは、
+それぞれ Tier 0 インタプリタおよび Tier 1 AOT バックエンドを経由します。
 
 ### GPU バイナリ {#gpu-binaries}
 
-`gpu_binary.rs` は MLIR でローワリングされたカーネルから Metal `.metallib`、SPIR-V モジュール、または PTX / HSACO ブロブをアセンブルし、リンカの `__TEXT,__const` セクション（macOS）または専用の `.rodata.verum_gpu` セクション（Linux / Windows）を介して最終的な実行可能ファイルに埋め込みます。ランタイムは起動時にカーネル ID でこれらを検索するため、起動パスはライブな MLIR コンテキストに依存しません。
+`gpu_binary.rs` は、MLIR でローワリングされたカーネルから Metal `.metallib`、SPIR-V モジュール、
+または PTX / HSACO ブロブをアセンブルし、リンカの `__TEXT,__const` セクション（macOS）または専用の
+`.rodata.verum_gpu` セクション（Linux / Windows）を介して最終的な実行可能ファイルに埋め込みます。
+ランタイムは起動時にカーネル ID でそれらを検索します。
+起動パスはライブな MLIR コンテキストへの依存関係を一切持ちません。
 
-## 自動微分ローワリング {#autodiff-lowering}
+## 自動微分のローワリング {#autodiff-lowering}
 
-自動微分にはコンパイラパスとインタプリタパスが別々に存在します。コンパイラの [`@differentiable` フェーズ](/ja/docs/architecture/compilation-pipeline#phase-4a-autodiff-compilation)はソース AST から導関数宣言を構築します。スカラのインタプリタ記録は [`autodiff_record.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/autodiff_record.rs) に実装されており、実行された算術演算が勾配テープに操作を記録します。
+自動微分にはコンパイラとインタプリタで別々のパスがあります。
+コンパイラの [`@differentiable` フェーズ](/ja/docs/architecture/compilation-pipeline#phase-4a-autodiff-compilation)
+はソース AST から導関数宣言を構築します。
+スカラーのインタプリタ記録は
+[`autodiff_record.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/autodiff_record.rs)
+に実装されており、実行された算術演算が勾配テープに操作を寄与します。
 
-選択された数値ソースメソッドは通常のインタプリタ呼び出しを使用し、[サポートされるスカラレシーバおよび引数パス](/ja/docs/stdlib/math#scalar-gradients-in-the-interpreter)に対して勾配接続を保持します。これは MLIR GPU ローワリングとは別物です。CPU AOT、テンソル勾配、および GPU カーネル微分にはそれぞれ独自の検証が必要であり、スカラインタプリタの対照テストは融合やネイティブ微分サポートを確立するものではありません。
+選択された数値ソースメソッドは通常のインタプリタ呼び出しを使用し、
+[サポートされているスカラーレシーバおよび引数パス](/ja/docs/stdlib/math#scalar-gradients-in-the-interpreter)
+に対する勾配接続を保持します。
+これは MLIR GPU ローワリングとは独立しています。
+CPU AOT、テンソル勾配、および GPU カーネルの微分にはそれぞれ独自の検証が必要です。
+スカラーのインタプリタ対照テストは融合やネイティブ勾配サポートを確立するものではありません。
 
 ## リンク {#linking}
 
-`link.rs` はインツリー LLD ラッパ（`verum_llvm_sys::lld`）を駆動し、各プラットフォーム向けの **libc 非依存（no-libc）** リンク設定を定義します。生成される AOT ランタイム境界の要件は次のとおりです。
+`link.rs` はインツリー LLD ラッパー（`verum_llvm_sys::lld`）を駆動し、
+各プラットフォーム向けの **libc 非依存** リンク設定を定義します。
+生成される AOT ランタイムに求められる境界は次のとおりです。
 
-- **Linux**: `lld`（ELF フレーバー）。libc なし、libm なし、libpthread なし — ランタイム操作は直接システムコールを使用する必要があります。
-- **macOS**: `lld`（Mach-O フレーバー）で Apple のサポート対象システム境界である `libSystem.B.dylib` のみをリンク。
-- **Windows**: `lld-link` で `ntdll.dll` + `kernel32.dll` のみをリンク — MSVC CRT なし、UCRT なし。
-- **FreeBSD**: `lld`（ELF フレーバー）で直接システムコールを使用。
-- **クロスコンパイル**: プラットフォームごとのコード生成の判断はすべて、ホストの `cfg(target_os)` ではなく **ターゲット** トリプルを読み取ります — それが保証する範囲と未対応の課題については [libc 非依存アーキテクチャ](/ja/docs/architecture/no-libc-architecture) を参照してください。`verum` は sysroot やクロスリンカを **同梱しません**。最終リンクには別途インストールされたターゲット自身のツールチェインが必要です。
+- **Linux**：`lld`（ELF フレーバー）。libc なし、libm なし、libpthread なし —
+  ランタイム操作は直接システムコールを使用する必要があります。
+- **macOS**：`lld`（Mach-O フレーバー）、Apple がサポートするシステム境界である
+  `libSystem.B.dylib` のみをリンクします。
+- **Windows**：`lld-link`、`ntdll.dll` + `kernel32.dll` のみをリンク
+  — MSVC CRT なし、UCRT なし。
+- **FreeBSD**：直接システムコールを用いる `lld`（ELF フレーバー）。
+- **クロスコンパイル**：コード生成におけるプラットフォームごとのすべての判断は、
+  ホストの `#[cfg(target_os)]` ではなく `target_triple.rs` 経由で**ターゲット**トリプルを読み取ります —
+  何が保証され、何がいまだ未対応かについては
+  [libc 非依存アーキテクチャ](/ja/docs/architecture/no-libc-architecture) を参照してください。
+  `verum` は sysroot やクロスリンカをバンドル**しない**ため、
+  最終リンクには別途インストールされたターゲット独自のツールチェーンが必要です。
 
-コンパイラドライバのフォールバックは、まだデフォルトで完全な libc 非依存設定を有効にしていません。生成される一部のランタイム操作にも libc 呼び出しが残存しています。最終的な AOT 実行可能ファイルを監査してください。`NoLibcConfig` が存在することは、すべてのリンクが準拠していることの証明にはなりません。ホストの CLI / インタプリタは、それぞれのクリーンターゲット互換性要件のもとで libc を使用できます。
+コンパイラドライバのフォールバックは、まだ完全な libc 非依存設定をデフォルトでは有効にしていません。
+生成される一部のランタイム操作にも libc 呼び出しが残っています。
+最終的な AOT 実行可能ファイルを監査してください。
+`NoLibcConfig` が存在することは、すべてのリンクが適合していることの証明にはなりません。
+ホストの CLI/インタプリタは、それぞれのクリーンターゲット互換性要件のもとで libc を使用する場合があります。
 
-LTO オプション:
-- `thin`（デフォルト）: 高速で良好なインライン化。
-- `full`: 低速だがモジュール横断の最大最適化。
+LTO オプション：
+- `thin`（デフォルト）：高速で、良好なインライン化を行います。
+- `full`：より低速ですが、最大のモジュール間最適化を行います。
 
-完全なルールセットとプラットフォーム別のリンク監査手順（`readelf` / `otool` / `dumpbin`）については、**[libc 非依存アーキテクチャ](/ja/docs/architecture/no-libc-architecture)** を参照してください。
+完全なルールセットとプラットフォームごとのリンク監査手順（`readelf` / `otool` / `dumpbin`）については、
+**[libc 非依存アーキテクチャ](/ja/docs/architecture/no-libc-architecture)** を参照してください。
 
 ## デバッグ情報 {#debug-information}
 
-- Linux / macOS では **DWARF**。
-- Windows では **PDB**。
-- ソースレベルデバッグ: 変数、型、式。
-- **CBGR ヘッダ認識**: デバッガが世代とエポックをプリティプリント可能。
+- Linux / macOS 上の **DWARF**。
+- Windows 上の **PDB**。
+- ソースレベルデバッグ：変数、型、式。
+- **CBGR ヘッダー認識**：デバッガは世代とエポックを整形出力できます。
 
-## アーティファクトレイアウト {#artefact-layout}
+## 成果物レイアウト {#artefact-layout}
 
 ```
 target/
@@ -199,13 +379,17 @@ target/
 │   ├── <name>.vbc     (バイトコード、常に出力)
 │   └── <name>.dwarf
 └── release/
-    └── <name>         (LTO 適用済み、strip 済み)
+    └── <name>         (LTO 済み、strip 済み)
 ```
 
-`.cog` はライブラリ用のアーティファクトです（VBC + メタデータ + オプションの証明証書）。
+`.cog` はライブラリの成果物（VBC + メタデータ + オプションの証明証明書）です。
 
 ## 関連項目 {#see-also}
 
-- **[VBC（Verum バイトコード）](/ja/docs/architecture/vbc-bytecode)** — コード生成への入力。
-- **[ランタイムティア](/ja/docs/architecture/runtime-tiers)** — 各バックエンドが実行されるタイミング。
-- **[言語仕様 → FFI](/ja/docs/language/ffi)** — ユーザー向けの FFI 境界。
+- **[組み込み関数および ABI 契約](/ja/docs/architecture/intrinsic-and-abi-contracts)**
+  — VBC 組み込み関数ディスパッチの権限、ゼロ C シムローワリング、および ABI 契約。
+- **[VBC バイトコード](/ja/docs/architecture/vbc-bytecode)** — コード生成への入力。
+- **[ランタイムティア](/ja/docs/architecture/runtime-tiers)** — 各バックエンドがいつ実行されるか。
+- **[libc 非依存アーキテクチャ](/ja/docs/architecture/no-libc-architecture)** —
+  AOT の OS 境界とリンク監査。
+- **[言語 → FFI](/ja/docs/language/ffi)** — ユーザー向けの FFI 境界。

@@ -1,10 +1,10 @@
 ---
 sidebar_position: 1
-title: Asynchrone Commands &amp; Subscriptions
+title: Asynchrone Commands & Subscriptions
 description: "Seiteneffekte auf Verum-Art — reifiziert, abbrechbar, asynchron."
 locale: "de"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "d58e68ea6e35c969"
+canonicalSha256: "e716fdcfc31123f9"
 slug: "/de/docs/stdlib/term/guides/async-commands"
 ---
 

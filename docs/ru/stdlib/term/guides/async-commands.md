@@ -4,7 +4,7 @@ title: Асинхронные команды и подписки
 description: Побочные эффекты в стиле Verum — овеществлённые, отменяемые, асинхронные.
 locale: "ru"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "d58e68ea6e35c969"
+canonicalSha256: "e716fdcfc31123f9"
 slug: "/ru/docs/stdlib/term/guides/async-commands"
 ---
 

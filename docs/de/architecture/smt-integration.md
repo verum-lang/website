@@ -1,30 +1,28 @@
 ---
-sidebar_position: 7
+sidebar_position: 8
 title: SMT-Integration
-description: "Verum-Dokumentation: SMT-Integration."
+description: Wie verum_smt Verpflichtungen nach SMT-LIB übersetzt, Theorien über Solver-Adapter routet, Portfolios ausführt, Ergebnisse zwischenspeichert und die Vertrauensgrenze zwischen Solver und Kernel durchsetzt.
 locale: "de"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "e5c5aba492cc8732"
+canonicalSha256: "b8f0a8cb3e8b61a0"
 slug: "/de/docs/architecture/smt-integration"
 ---
 
 # SMT-Integration {#smt-integration}
 
-`verum_smt` ist die Brücke zwischen dem Type-Checker und dem SMT-Subsystem.
-Es läuft während **Phase 3a** (Vertragsverifikation) und im Teilschritt für
-Verfeinerungs-/abhängige Verifikation von **Phase 4** (semantische Analyse) —
-siehe die **[Verifikationspipeline](/de/docs/architecture/verification-pipeline)**
-für die subsystem-internen Stufen (5.1–5.7 unten sind die eigene Nummerierung
+`verum_smt` ist die Brücke zwischen dem Typprüfer und dem SMT-Subsystem. Es
+läuft während **Phase 3a** (Vertragsverifikation) und dem Teilschritt
+Verfeinerungs- / abhängiger Verifizierer von **Phase 4** (semantische Analyse)
+— siehe die **[Verifikationspipeline](/de/docs/architecture/verification-pipeline)**
+für die subsysteminternen Stufen (5.1–5.7 unten sind die eigene Nummerierung
 des SMT-Subsystems, keine öffentlichen Kompilierungsphasen).
 
 :::note{title="Zur Wahl des Solvers"}
-Verums Verifikationsschicht ist auf Sprachebene **Backend-agnostisch**. Die
-aktuelle Version liefert ein Portfolio von Solver-Adaptern hinter einem
-Fähigkeits-Router aus; ein im Repository integrierter Verum-nativer SMT-Solver
-steht auf der Roadmap und wird sich in dasselbe Adapter-Trait einhängen. Überall,
-wo unten auf einen bestimmten externen Solver Bezug genommen wird, lesen Sie dies
-als *die aktuelle Implementierung* — tragend ist der Vertrag des Subsystems mit
-dem Rest des Compilers, nicht der konkrete Solver.
+Verums Verifikationsschicht ist auf Sprachebene **Backend-agnostisch**. Der
+Compiler leitet Verpflichtungen über einen Fähigkeits-Router durch den
+Adapter-Trait `SmtBackend` an Solver-Adapter weiter. Tragend ist der
+Adapter-Vertrag mit dem Rest des Compilers, nicht ein einzelner externer
+Solver.
 :::
 
 ## Architektur {#architecture}
@@ -33,7 +31,7 @@ dem Rest des Compilers, nicht der konkrete Solver.
 flowchart TD
     IN[["Verpflichtung (typisierte IR)"]]
     ES["expr_to_smtlib<br/><i>typisierte IR → SMT-LIB</i>"]
-    RR["refinement_reflection<br/><i>reflektierte Definitionen injizieren</i>"]
+    RR["refinement_reflection<br/><i>reflektierte Definitionen einfügen</i>"]
     CR["capability_router<br/><i>Theorie klassifizieren → Adapter wählen</i>"]
     A1[["Adapter A"]]
     A2[["Adapter B"]]
@@ -49,11 +47,11 @@ flowchart TD
     PF --> CACHE
 ```
 
-Jeder Kasten oberhalb von `CACHE` liegt in `verum_smt`. Die Grenze zum Rest
-des Compilers ist das `SmtBackend`-Adapter-Trait (`solver_adapters.rs` +
+Jede Box vor `CACHE` lebt in `verum_smt`. Die Grenze zum Rest des Compilers
+ist der Adapter-Trait `SmtBackend` (`solver_adapters.rs` +
 `solver_capability.rs`); konkrete Adapter liegen hinter Feature-Flags, sodass
-dieselbe Kompilierungspipeline gegen eine andere Solver-Menge gelinkt werden
-kann, ohne den Verifizierer anzufassen.
+dieselbe Kompilierungspipeline gegen einen anderen Solver-Satz gelinkt werden
+kann, ohne den Verifizierer zu berühren.
 
 ## Übersetzung {#translation}
 
@@ -70,9 +68,10 @@ SMT:   (forall ((i Int))
              (< (List.get xs i) key)))
 ```
 
-Datentypen, Generics und Verfeinerungstypen werden über die abstrakte
+Datentypen, Generika und Verfeinerungstypen werden über die abstrakte
 Adapter-API im nativen Datentyp- / Sortensystem des Solvers kodiert — der
-Verifizierer bettet niemals adapterspezifische Syntax in seinen eigenen Code ein.
+Verifizierer bettet niemals adapterspezifische Syntax in seinen eigenen Code
+ein.
 
 ## Verfeinerungsreflexion {#refinement-reflection}
 
@@ -89,53 +88,55 @@ Axiom:
         ((cons y _) (and (<= x y) (is_sorted rest)))))))
 ```
 
-Das bedeutet, dass reflektierte Definitionen in der Verpflichtungssprache
+Dies bedeutet, dass reflektierte Definitionen in der Verpflichtungssprache
 erstklassig sind — Verfeinerungsprädikate können sie aufrufen, und der
-SMT-Adapter sieht dieselbe Rekursionsstruktur wie der Verifizierer.
+SMT-Adapter sieht dieselbe Rekursionsstruktur, die auch der Verifizierer sieht.
 
-## Fähigkeitsgesteuertes Routing {#capability-routing}
+## Fähigkeits-Routing {#capability-routing}
 
-`capability_router.rs` klassifiziert jede Verpflichtung nach den Theorien, die
+`capability_router.rs` klassifiziert jede Verpflichtung anhand der Theorien, die
 sie berührt (lineare / nichtlineare Arithmetik, Bitvektoren, Arrays,
-Zeichenketten, endliche Modelle, rekursive Datentypen, Quantorenalternierung,
-…). Die Klassifikation ist mechanisch: Der Router durchläuft den SMT-LIB-Baum,
-markiert jeden Knoten mit seinem Theoriebeitrag, vereinigt die Markierungen bis
-zur Signatur der Verpflichtung und schlägt die Signatur in einer
-Fähigkeitstabelle nach, die weiß, welche Adapter was beweisen können.
+Zeichenketten, endliche Modelle, rekursive Datentypen, Quantorenalternation, …).
+Die Klassifikation erfolgt mechanisch: Der Router durchläuft den SMT-LIB-Baum,
+versieht jeden Knoten mit seinem Theoriebeitrag, vereinigt die Tags bis zur
+Signatur der Verpflichtung und schlägt die Signatur in einer Fähigkeitstabelle
+nach, die weiß, welche Adapter was beweisen können.
 
-Die Ausgabe des Routers ist eine geordnete Adapterliste pro Verpflichtung, keine
-einzelne Auswahl — der Executor (unten) entscheidet, ob nur der oberste Adapter
-ausgeführt wird, zwei Adapter gegeneinander antreten oder ein Portfolio läuft.
+Die Ausgabe des Routers ist eine nach Rangfolge geordnete Adapterliste pro
+Verpflichtung, keine Einzelwahl — der Executor (unten) entscheidet, ob der
+oberste Adapter allein ausgeführt, zwei Adapter gegeneinander ins Rennen
+geschickt oder ein Portfolio gestartet wird.
 
-## Backend-Switcher {#backend-switcher}
+## Backend-Umschalter {#backend-switcher}
 
-`backend_switcher.rs` implementiert vier Executor-Strategien auf Basis des
-Router-Rankings:
+`backend_switcher.rs` implementiert vier Executor-Strategien auf Basis der
+Rangliste des Routers:
 
-- **Manual** — ein fester Adapter unter Ignorierung des Rankings.
-- **Auto** — der bestplatzierte Adapter; Standard für günstige Verpflichtungen.
-- **Fallback** — den obersten Adapter versuchen; bei Timeout / `unknown` über
-  das Ranking zurückfallen.
-- **Portfolio** — mehrere Adapter parallel gegeneinander laufen lassen.
+- **Manual** — ein fester Adapter unter Ignorierung der Rangliste.
+- **Auto** — der oberste Adapter der Rangliste; Standard für günstige
+  Verpflichtungen.
+- **Fallback** — den obersten Adapter versuchen; bei Timeout / `unknown` die
+  Rangliste abwärts zurückfallen.
+- **Portfolio** — mehrere Adapter parallel gegeneinander antreten lassen.
 
 ## Portfolio {#portfolio}
 
 `portfolio_executor.rs`:
 
 1. Jeden verfügbaren Adapter auf derselben Verpflichtung starten.
-2. Auf das erste schlüssige Ergebnis oder auf das Timeout warten.
+2. Auf das erste eindeutige Ergebnis oder auf das Timeout warten.
 3. Kreuzvalidieren:
    - alle Adapter liefern `unsat` → akzeptiert.
    - alle liefern `sat` (Gegenbeispiel) → abgelehnt, dem Benutzer wird ein
-     Gegenbeispiel gezeigt.
+     Gegenbeispiel angezeigt.
    - Adapter widersprechen sich (einer `unsat`, ein anderer `sat`) →
-     **Widerspruch (Disagreement)** wird als harter Fehler markiert und niemals
-     stillschweigend aufgelöst.
-   - Timeouts werden gemäß Richtlinie behandelt (siehe *Konfiguration* unten).
+     **Abweichung** wird als harter Fehler markiert und niemals stillschweigend
+     aufgelöst.
+   - Timeouts werden gemäß Richtlinie behandelt (siehe *Konfigurationsparameter* unten).
 
-Wird für `@verify(thorough)` und `@verify(certified)` verwendet. Ein Widerspruch
-wird als Fehler in der SMT-Schicht behandelt, nicht als Verifikationsurteil —
-die Verpflichtung schreitet nicht fort.
+Wird für `@verify(thorough)` und `@verify(certified)` verwendet. Eine Abweichung
+wird als SMT-Schicht-Fehler behandelt, nicht als Verifikationsurteil — die
+Verpflichtung schreitet nicht fort.
 
 ## Caching {#caching}
 
@@ -143,20 +144,21 @@ Jede Verpflichtung besitzt einen nach SMT-LIB kanonisierten Fingerabdruck
 (SHA-256). Beweisergebnisse werden pro Projekt unter `target/smt-cache/`
 zwischengespeichert. Invalidierungsregeln:
 
-- **Cache-Treffer**: Das gespeicherte Ergebnis wird gegen den aktuellen
-  Verpflichtungs-Fingerabdruck erneut validiert; bei Übereinstimmung wird die
+- **Cache-Treffer**: das gespeicherte Ergebnis erneut gegen den aktuellen
+  Verpflichtungsfingerabdruck validieren; stimmt er überein, wird die
   Verpflichtung abgekürzt und das Ergebnis wiederverwendet.
 - **Adapter-Upgrade**: Fingerabdrücke enthalten die Adapterversion, sodass ein
-  Adapter-Upgrade einzelne Einträge invalidiert, während alle Verpflichtungen
-  erhalten bleiben, deren Adapter nicht hochgestuft wurde.
-- **Compiler-Upgrade**: `config_hash` fließt in den Fingerabdruck ein, sodass
+  Adapter-Upgrade Teileinträge invalidiert, während jede Verpflichtung
+  erhalten bleibt, deren Adapter nicht hochgestuft wurde.
+- **Compiler-Upgrade**: `config_hash` geht in den Fingerabdruck ein, sodass
   ein Versionssprung des Compilers den Cache als Nebeneffekt bereinigt.
 
 ## Telemetrie & Routing-Statistiken {#telemetry-routing-statistics}
 
-Jeder `check()`-Aufruf eines Adapters erfasst Routing-Entscheidung, Ergebnis
+Jeder `check()`-Aufruf eines Adapters zeichnet Routing-Wahl, Ergebnis
 (SAT / UNSAT / unknown), verstrichene Zeit und Theorieklasse in einem
-geteilten `Arc<RoutingStats>` auf der `Session`. Die CLI legt diese Daten offen:
+gemeinsamen `Arc<RoutingStats>` auf der `Session` auf. Die CLI legt diese
+Daten offen:
 
 ```bash
 verum build --smt-stats      # Statistiken in .verum/state/smt-stats.json speichern
@@ -167,9 +169,9 @@ verum smt-stats --reset      # nach der Ausgabe zurücksetzen
 
 Der `Context` der Session (`verum_smt/context.rs`) zeichnet bei jedem
 `check()`-Aufruf automatisch auf, wenn über `context.with_routing_stats(arc)`
-ein Routing-Statistiksammler installiert ist. Sowohl die Vertragsverifikationsphase
-als auch der Verfeinerungsverifizierer verdrahten den Sammler der Session
-automatisch.
+ein Routing-Statistik-Sammler installiert ist. Sowohl die
+Vertragsverifikationsphase als auch der Verfeinerungsverifizierer binden den
+Sammler der Session automatisch an.
 
 ## Beweissuche {#proof-search}
 
@@ -177,24 +179,40 @@ automatisch.
 
 - `auto` — Adapteraufruf mit Standardkonfiguration.
 - `omega` — lineares Ganzzahlfragment (Presburger).
-- `ring` — Umschreibung nach Ringaxiomen.
-- `simp [rules]` — vereinfachende Termumschreibung.
+- `ring` — Ring-Axiom-Umschreibung.
+- `simp [rules]` — Vereinfachungs-Umschreibung.
 - `induction` — strukturelle Induktion.
 - `cases` — Fallunterscheidung.
 
-Taktiken setzen sich über die Kombinatorsprache in `tactics.rs` zusammen;
-Benutzer skripten sie über das `@verify`-Attribut und die Beweis-DSL-Oberfläche,
-die unter **[Verifikation → Beweise](/de/docs/verification/proofs)** dokumentiert
-ist.
+Taktiken lassen sich über die Kombinatorsprache in `tactics.rs` zusammensetzen;
+Benutzer skripten sie über die `@verify`-Attribut- und Beweis-DSL-Oberfläche,
+die unter **[Verifikation → Beweise](/de/docs/verification/proofs)**
+dokumentiert ist.
 
-## Beweisextraktion {#proof-extraction}
+## Grenze für Beweisextraktion und Replay {#proof-extraction-and-replay-boundary}
 
-`proof_extraction.rs` extrahiert aus einer `unsat`-Antwort einen Beweisterm.
-Jeder Adapter gibt ein Beweisprotokoll aus; der Übersetzer normalisiert
-adapterspezifische Protokolle in Verums Beweisterm-Repräsentation, die der
-**[vertrauenswürdige Kernel](/de/docs/architecture/trusted-kernel)** dann
-unabhängig nachprüfen kann. Genau dadurch wird der SMT-Solver aus der
-Trusted Computing Base entfernt.
+`verum_smt::proof_extraction` fordert bei einer `unsat`-Antwort
+Solver-Beweisobjekte und Unsat-Kerne an, parst sie in strukturierte
+Diagnose-Beweisprotokolle und unterstützt den Export dieser Strukturen zur
+Inspektion und zum Caching.
+
+:::caution{title="Replay-Grenze für SMT-Zertifikate"}
+Eine vollständige regelweise Rekonstruktion von SMT-Beweistermen in den
+vertrauenswürdigen Kernel ist **nicht** implementiert. In `verum_kernel`
+validieren `replay_smt_cert` und `replay_smt_cert_with_obligation` den
+`SmtCertificate`-Umschlag (Schemaversion, erkanntes Backend-Tag, nicht-leerer
+Trace, Regel-Tag und vom Aufrufer übergebener Verpflichtungs-Hash) und **lehnen
+opake Solver-Traces anschließend explizit mit
+`KernelError::UnsupportedSmtCertificate` ab**.
+
+Diagnostische oder strukturelle Inspektion ohne eine unabhängig nachgespielte
+Kernel-Herleitung liefert `VerificationVerdict::StructuralOnly` — niemals eine
+Theorementladung. Folglich **verbleiben SMT-Solver für durch SMT entladene
+Verpflichtungen innerhalb der Vertrauensgrenze**. Das Entfernen von Solvern
+aus der Trusted Computing Base gilt nur für Beweise, die direkt als
+geschlossene native Beweisterme unter `verum_proof` (`verum-native/1`) geprüft
+werden; siehe **[Kernel-Vertrauensgrenzen](/de/docs/architecture/trusted-kernel)**.
+:::
 
 ## Kubische Taktik {#cubical-tactic}
 
@@ -203,73 +221,76 @@ SMT nicht entladen kann:
 
 - Pfadreduktion.
 - HIT-Kohärenz.
-- Transportnormalisierung.
+- Transport-Normalisierung.
 - Glue-/Unglue-Vereinfachung.
 - Kategorientheoretische Umschreibungen (Assoziativität, Identitätsgesetze, …).
 
-Sie zerlegt Verpflichtungen in kleinere Fragmente, leitet die entscheidbaren
-an die SMT-Schicht weiter und wendet für den Rest das kubische
+Sie zerlegt Verpflichtungen in kleinere Fragmente, leitet die entscheidbaren an
+die SMT-Schicht weiter und wendet für den Rest das kubische
 Umschreibungssystem an.
 
-## Leistung {#performance}
+## Leistungsmerkmale {#performance-characteristics}
 
-Typischer Verpflichtungsmix, gemessen an einem Verum-Projekt mit 50 KLOC:
+Die Lösungs-Latenz hängt vor allem von den Theorien ab, die jede Verpflichtung
+berührt, sowie von den konfigurierten Timeout- und Portfolio-Budgets:
 
-| Theorie         | Anzahl | Ø-Zeit (ms) |  p95 |
-|-----------------|-------:|------------:|-----:|
-| Nur LIA         |  2 100 |           8 |   35 |
-| LIA + Bitvektor |    940 |          14 |   60 |
-| LIA + String    |    110 |          45 |  180 |
-| Nichtlinear     |     42 |         320 | 1800 |
-| Kubisch         |     18 |         120 |  400 |
+| Theoriefragment | Typisches Solver-Profil |
+|---|---|
+| Lineare Ganzzahlarithmetik (`LIA`) und Bitvektoren fester Breite (`BV`) | Entscheidbare Fragmente, die auf dem standardmäßigen Einzeladapter-Pfad schnell bearbeitet werden. |
+| Arrays + Quantoren | Empfindlich gegenüber Trigger-Instanziierung und Tiefe reflektierter Definitionen; durch das Pro-Anfrage-Timeout begrenzt. |
+| Zeichenketten und nichtlineare Arithmetik (`NIA`) | Deutlich höherer Suchaufwand; an spezialisierte Adapter oder Portfolio-Rennen geleitet. |
+| Kubische / Pfad-Umschreibung | Vor der Übergabe entscheidbarer Teilverpflichtungen an SMT durch `cubical_tactic.rs` zerlegt. |
 
-Insgesamt: Rund **92 %** der Verpflichtungen werden in unter 50 ms entladen.
+Messen Sie den tatsächlichen Verpflichtungsmix und die Solver-Zeiten in Ihrem
+Projekt mit `verum build --smt-stats`, `verum smt-stats` und
+`VERUM_SMT_TELEMETRY=1`, und verwenden Sie unveränderte Verpflichtungsurteile
+build-übergreifend über `target/smt-cache/` wieder.
 
-## Konfigurationsschalter {#configuration-knobs}
+## Konfigurationsparameter {#configuration-knobs}
 
 Der Verifizierer stellt seine Stellschrauben über typisierte
-Konfigurationsstrukturen bereit, jede mit einem `Default`, das den
+Konfigurations-Structs bereit, jeweils mit einem `Default`, der den
 Spezifikationsvorgaben entspricht. Die unten beschriebenen Felder sind die
 Schalter auf **Sprachebene** — sie beschreiben Verhalten, das ein
-Verum-Projektautor sinnvollerweise konfigurieren kann, keine adapterinternen
+Verum-Projektautor sinnvoll konfigurieren kann, keine adapterinternen
 Solver-Parameter. Adapterspezifisches Tuning gehört in die eigene
 Konfigurationsoberfläche des Adapters.
 
-### `RefinementConfig` — Verifikation von Verfeinerungstypen {#refinementconfig-refinement-type-verification}
+### `RefinementConfig` — Verfeinerungstyp-Verifikation {#refinementconfig-refinement-type-verification}
 
-Wird von `RefinementChecker::check_with_smt` und
-`verify_refinement_with_assumptions` für Subtyping-Anfragen an
-Verfeinerungstypen (`T{φ1} <: T{φ2} iff φ1 ⇒ φ2`) verwendet.
+Verwendet von `RefinementChecker::check_with_smt` und
+`verify_refinement_with_assumptions` für Verfeinerungs-Subtypisierungsanfragen
+(`T{φ1} <: T{φ2} iff φ1 ⇒ φ2`).
 
 | Feld             | Standard | Wirkung |
 |------------------|---------:|---------|
-| `enable_smt`     | `true`   | Steuert den SMT-Pfad; bei `false` Rückfall auf rein syntaktische Subsumption. |
+| `enable_smt`     | `true`   | Schaltet den SMT-Pfad frei; bei `false` Rückfall auf rein syntaktische Subsumption. |
 | `timeout_ms`     |   `100`  | Budget pro Anfrage. |
-| `enable_cache`   | `true`   | Verifikationsbedingungen anhand des SHA-256-Fingerabdrucks cachen. |
-| `max_cache_size` | `10 000` | Obergrenze für die Größe der Cache-Map; älteste Einträge werden bei Überlauf verdrängt. |
+| `enable_cache`   | `true`   | Verifikationsbedingungen nach SHA-256-Fingerabdruck zwischenspeichern. |
+| `max_cache_size` | `10 000` | Obergrenze der Cache-Map-Größe; älteste Einträge werden bei Überlauf verdrängt. |
 
 Das Timeout erreicht die SMT-Schicht über den typisierten Timeout-Setter des
 Adapter-Traits, nicht durch Schreiben solverspezifischer Parameterschlüssel aus
-dem Verifizierer heraus.
+dem Verifizierer.
 
 ### `QEConfig` — Quantorenelimination {#qeconfig-quantifier-elimination}
 
-Wird von `QuantifierEliminator` für Invariantensynthese, Berechnung schwächster
-Vorbedingungen und Verfeinerungsprojektion verwendet.
+Verwendet von `QuantifierEliminator` für Invariantensynthese, Berechnung
+schwächster Vorbedingungen (Weakest Precondition) und Verfeinerungsprojektion.
 
 | Feld                   | Standard | Wirkung |
 |------------------------|---------:|---------|
-| `timeout_ms`           | `5 000`  | Budget pro Anfrage. |
-| `use_qe_lite`          | `true`   | Schnellpfad-QE für lineare Arithmetik. |
-| `use_qe_sat`           | `true`   | SAT-vorverarbeitete QE für boolesch-lastige Formeln. |
-| `use_model_projection` | `true`   | Modellbasierte Projektion für nichtlineare Fälle. |
-| `use_skolemization`    | `true`   | Skolemisierungs-Fallback. |
-| `simplify_level`       |     `2`  | Eskalierende Vereinfachungskette (`0` überspringen, `1` vereinfachen, `2` vereinfachen + propagieren, `3+` zusätzlich Kontextvereinfachung). |
+| `timeout_ms`           | `5 000` | Budget pro Anfrage. |
+| `use_qe_lite`          | `true`  | Fast-Path-QE für lineare Arithmetik. |
+| `use_qe_sat`           | `true`  | SAT-vorverarbeitete QE für boolesch lastige Formeln. |
+| `use_model_projection` | `true`  | Modellbasierte Projektion für nichtlineare Fälle. |
+| `use_skolemization`    | `true`  | Skolemisierungs-Fallback. |
+| `simplify_level`       |     `2` | Eskalierende Vereinfachungskette (`0` überspringen, `1` vereinfachen, `2` vereinfachen + propagieren, `3+` plus Kontextvereinfachung). |
 
 ### `InterpolationConfig` — Craig-Interpolation {#interpolationconfig-craig-interpolation}
 
-Wird von `InterpolationEngine` für kompositionelle Verifikation und
-Synthese induktiver Invarianten verwendet.
+Verwendet von `InterpolationEngine` für kompositionelle Verifikation und
+induktive Invariantensynthese.
 
 | Feld                     | Standard     | Wirkung |
 |--------------------------|--------------|---------|
@@ -277,34 +298,34 @@ Synthese induktiver Invarianten verwendet.
 | `strength`               | `Balanced`   | `Weakest` (Pudlák) / `Strongest` (McMillan) / `Balanced` / `ModelBased`. |
 | `simplify`               | `true`       | Einen Interpolanten-Vereinfacher auf das Ergebnis anwenden. |
 | `timeout_ms`             | `5 000`      | Budget pro Anfrage. |
-| `quantifier_elimination` | `true`       | Bei `false` überspringt die Projektion QE — McMillans Hälfte `A ⇒ I` bleibt korrekt; die Hälfte `I ∧ B ⇒ ⊥` verliert an Präzision. |
-| `max_projection_vars`    | `100`        | MBI-Projektion ablehnen, wenn die Eliminationsmenge dies überschreitet — in manchen Theorien exponentiell in der Variablenanzahl. |
+| `quantifier_elimination` | `true`       | Bei `false` überspringt die Projektion QE — McMillans `A ⇒ I`-Hälfte bleibt korrekt; die `I ∧ B ⇒ ⊥`-Hälfte verliert an Präzision. |
+| `max_projection_vars`    | `100`        | MBI-Projektion ablehnen, wenn die Eliminationsmenge dies überschreitet — für manche Theorien exponentiell in der Variablenzahl. |
 
-### `StaticVerificationConfig` — Grenzen- / Sicherheitsverifikation {#staticverificationconfig-bounds-safety-verification}
+### `StaticVerificationConfig` — Bereichs- / Sicherheitsverifikation {#staticverificationconfig-bounds-safety-verification}
 
-Wird von `StaticVerifier` zur Kompilierzeit-Eliminierung von Laufzeitprüfungen
-verwendet.
+Verwendet von `StaticVerifier` zur Eliminierung von Laufzeitprüfungen zur
+Kompilierzeit.
 
 | Feld                   | Standard | Wirkung |
 |------------------------|---------:|---------|
-| `timeout_ms`           | `30 000` | Globale Echtzeit-Obergrenze für den Verifizierer. |
-| `constraint_timeout_ms`|    `100` | Budget pro Constraint. |
+| `timeout_ms`           | `30 000` | Globale Echtzeitgrenze für den Verifizierer. |
+| `constraint_timeout_ms`|    `100` | Budget pro Nebenbedingung. |
 | `enable_proofs`        |  `true`  | Beweiserzeugung anfordern. |
-| `enable_unsat_cores`   |  `true`  | Minimale Unsat-Cores extrahieren. |
-| `minimize_cores`       |  `true`  | Iterieren, um einen minimalen Core zu finden. |
+| `enable_unsat_cores`   |  `true`  | Minimale Unsat-Kerne extrahieren. |
+| `minimize_cores`       |  `true`  | Iterieren, um einen minimalen Kern zu finden. |
 | `enable_caching`       |  `true`  | Beweis-Cache-Abfragen. |
-| `max_cache_size`       | `10 000` | Obergrenze für Einträge im Beweis-Cache. |
-| `auto_tactics`         |  `true`  | Die automatische Taktikauswahl des Adapters nutzen. |
+| `max_cache_size`       | `10 000` | Obergrenze der Beweis-Cache-Einträge. |
+| `auto_tactics`         |  `true`  | Automatische Taktikauswahl des Adapters nutzen. |
 | `memory_limit_mb`      |  `4096`  | Prozessweite Speicherobergrenze. |
 
-### `SubsumptionConfig` — Verfeinerungs-Subtyping {#subsumptionconfig-refinement-subtyping}
+### `SubsumptionConfig` — Verfeinerungs-Subtypisierung {#subsumptionconfig-refinement-subtyping}
 
-Intern verwendet von `SubsumptionChecker`.
+Intern von `SubsumptionChecker` verwendet.
 
 | Feld             | Standard | Wirkung |
 |------------------|---------:|---------|
-| `cache_size`     | `10 000` | LRU-Grenze für den Subsumptions-Ergebniscache. |
-| `smt_timeout_ms` |    `100` | Budget pro Anfrage; wird dynamisch aktualisiert, sodass jede Änderung an `RefinementConfig.timeout_ms` sofort greift. |
+| `cache_size`     | `10 000` | LRU-Obergrenze für den Subsumptionsergebnis-Cache. |
+| `smt_timeout_ms` |    `100` | Budget pro Anfrage; dynamisch aktualisiert, sodass jede Änderung an `RefinementConfig.timeout_ms` sofort greift. |
 
 ### `BisimulationConfig` — koinduktive Bisimulation {#bisimulationconfig-coinductive-bisimulation}
 
@@ -312,113 +333,112 @@ Verwendet von `BisimulationChecker` für endliche Beobachtungsprüfungen. Ein
 Entfaltungslimit oder ein unaufgelöster rekursiver Abschluss liefert `Unknown`.
 Typschemata begründen keine Greatest-Fixed-Point- oder Produktivitätsbeweise.
 Für explizite typisierte Modelle siehe
-[modellbasierte Koinduktion](../verification/solver-tuning.md#coinduction-over-a-typed-model).
+[Koinduktion auf Modellebene](../verification/solver-tuning.md#coinduction-over-a-typed-model).
 
-| Feld                        | Standard           | Wirkung |
-|-----------------------------|--------------------|---------|
-| `max_depth`                 |              `100` | Harte Obergrenze für die Entfaltung rekursiver Destruktoren. |
-| `timeout_ms`                |           `30 000` | Budget pro Anfrage. |
-| `generate_counterexamples`  |             `true` | Lässt bei `false` den Gegenbeispiel-Slot leer, um Formatierungsarbeit zu sparen. |
-| `infinite_strategy`         | `BoundedUnfolding` | Eines von `BoundedUnfolding` / `CoinductiveHypothesis` / `GreatestFixpoint` / `Hybrid`. |
+| Feld                       | Standard           | Wirkung |
+|----------------------------|--------------------|---------|
+| `max_depth`                |              `100` | Harte Obergrenze für die Entfaltung rekursiver Destruktoren. |
+| `timeout_ms`               |           `30 000` | Budget pro Anfrage. |
+| `generate_counterexamples` |             `true` | Bei `false` bleibt der Gegenbeispiel-Slot leer, um Formatierungsarbeit zu sparen. |
+| `infinite_strategy`        | `BoundedUnfolding` | Eines aus `BoundedUnfolding` / `CoinductiveHypothesis` / `GreatestFixpoint` / `Hybrid`. |
 
-### `SepLogicConfig` — Trennungslogik {#seplogicconfig-separation-logic}
+### `SepLogicConfig` — Separationslogik {#seplogicconfig-separation-logic}
 
 Verwendet von `SepLogicEncoder` zur Verifikation von Heap-Formen.
 
-| Feld                      | Standard | Wirkung |
-|---------------------------|---------:|---------|
-| `entailment_timeout_ms`   |  `5 000` | Budget pro Entailment. |
-| `max_unfolding_depth`     |     `10` | Grenze für die Entfaltung rekursiver Prädikate. |
-| `enable_frame_inference`  |   `true` | Steuert `infer_frame`; liefert bei `false` einen typisierten Fehlschlag, sodass Aufrufer, die nur die Entailment-Gültigkeit benötigen, die Restberechnung überspringen. |
+| Feld                     | Standard | Wirkung |
+|--------------------------|---------:|---------|
+| `entailment_timeout_ms`  |  `5 000` | Budget pro Entailment. |
+| `max_unfolding_depth`    |     `10` | Grenze für die Entfaltung rekursiver Prädikate. |
+| `enable_frame_inference` |   `true` | Schaltet `infer_frame`; bei `false` wird ein typisierter Fehler zurückgegeben, sodass Aufrufer, die nur Entailment-Gültigkeit benötigen, die Restberechnung überspringen. |
 
-### `UnsatCoreConfig` — Extraktion minimaler Unsat-Cores {#unsatcoreconfig-minimal-unsat-core-extraction}
+### `UnsatCoreConfig` — Extraktion minimaler Unsat-Kerne {#unsatcoreconfig-minimal-unsat-core-extraction}
 
 Verwendet von `UnsatCoreExtractor`.
 
 | Feld               | Standard | Wirkung |
 |--------------------|---------:|---------|
-| `minimize`         |   `true` | Iterieren, um einen minimalen Core zu finden. |
-| `quick_extraction` |  `false` | Minimalität gegen Geschwindigkeit eintauschen. |
-| `max_iterations`   |    `100` | Grenze für die Anzahl der Minimierungsiterationen. |
+| `minimize`         |   `true` | Iterieren, um einen minimalen Kern zu finden. |
+| `quick_extraction` |  `false` | Minimalität zugunsten von Geschwindigkeit opfern. |
+| `max_iterations`   |    `100` | Obergrenze für die Anzahl der Minimierungsiterationen. |
 | `timeout_ms`       | `10 000` | Budget pro Extraktion. |
-| `proof_based`      |  `false` | Die Beweis-API des Adapters statt Annahmenverfolgung verwenden. |
+| `proof_based`      |  `false` | Die Beweis-API des Adapters statt Annahmenverfolgung nutzen. |
 
 ### `ParallelConfig` — Portfolio + Cube-and-Conquer {#parallelconfig-portfolio-cube-and-conquer}
 
 Verwendet von `ParallelSolver` für Multi-Strategie- / Multi-Thread-Lösung.
 
-| Feld                        | Standard               | Wirkung |
-|-----------------------------|------------------------|---------|
-| `num_workers`               | `cpus()`               | Anzahl der Threads. |
-| `strategies`                | `default_strategies()` | Strategieliste pro Worker. |
-| `timeout_ms`                | `30 000`               | Globales Timeout. |
-| `enable_sharing`            | `true`                 | Hauptschalter für jeden workerübergreifenden Austausch. |
-| `enable_lemma_exchange`     | `true`                 | Feature-Schalter; wirkt nur, wenn auch `enable_sharing` wahr ist. |
-| `race_mode`                 | `true`                 | Der erste schlüssige Worker beendet die übrigen. |
-| `lemma_exchange_interval_ms`| `500`                  | Wie oft Worker gelernte Klauseln austauschen. |
-| `max_lemmas_per_exchange`   | `10`                   | Begrenzung der Nutzlastgröße pro Austauschrunde. |
-| `enable_cube_and_conquer`   | `false`                | Partitionierung des Suchraums. |
-| `cubes_per_worker`          | `4`                    | Partitionsziel. |
+| Feld                         | Standard               | Wirkung |
+|------------------------------|------------------------|---------|
+| `num_workers`                | `cpus()`               | Thread-Anzahl. |
+| `strategies`                 | `default_strategies()` | Strategieliste pro Worker. |
+| `timeout_ms`                 | `30 000`               | Globales Timeout. |
+| `enable_sharing`             | `true`                 | Hauptschalter für jeden Worker-übergreifenden Austausch. |
+| `enable_lemma_exchange`      | `true`                 | Schalter pro Feature; nur wirksam, wenn `enable_sharing` ebenfalls `true` ist. |
+| `race_mode`                  | `true`                 | Der erste eindeutige Worker beendet die anderen. |
+| `lemma_exchange_interval_ms` | `500`                  | Wie oft Worker gelernte Klauseln austauschen. |
+| `max_lemmas_per_exchange`    | `10`                   | Obergrenze der Nutzlastgröße pro Austauschrunde. |
+| `enable_cube_and_conquer`    | `false`                | Partitionierung des Suchraums. |
+| `cubes_per_worker`           | `4`                    | Partitionierungsziel. |
 
-### `OptimizerConfig` — MaxSAT- / Pareto-Optimierung {#optimizerconfig-maxsat-pareto-optimisation}
+### `OptimizerConfig` — MaxSAT / Pareto-Optimierung {#optimizerconfig-maxsat-pareto-optimisation}
 
-Verwendet von `SmtOptimizer` für die Optimierung weicher Constraints.
+Verwendet von `SmtOptimizer` für die Optimierung weicher Nebenbedingungen.
 
 | Feld            | Standard        | Wirkung |
 |-----------------|-----------------|---------|
-| `incremental`   | `true`          | Steuert die Scope-Manipulation über `push` / `pop`. Bei `false` sind `push` / `pop` No-ops (gepaart, damit der Stack balanciert bleibt). |
-| `max_solutions` | `Some(100)`     | Obergrenze für die Pareto-Front-Aufzählung — eine Schranke, nicht unbegrenzt. |
+| `incremental`   | `true`          | Steuert die Bereichsmanipulation mit `push` / `pop`. Bei `false` sind `push` / `pop` No-Ops (gepaart, sodass der Stack ausgeglichen bleibt). |
+| `max_solutions` | `Some(100)`     | Obergrenze für die Pareto-Front-Aufzählung — eine Begrenzung, nicht unbegrenzt. |
 | `timeout_ms`    | `30 000`        | Budget pro Anfrage. |
-| `enable_cores`  | `true`          | Unsat-Cores für das Debugging weicher Constraints extrahieren. |
-| `method`        | `Lexicographic` | Eines von `Lexicographic` / `Pareto` / `Independent` / `Box`. |
+| `enable_cores`  | `true`          | Unsat-Kerne für das Debugging weicher Nebenbedingungen extrahieren. |
+| `method`        | `Lexicographic` | Eines aus `Lexicographic` / `Pareto` / `Independent` / `Box`. |
 
-### `CacheConfig` — Cache für Verifikationsergebnisse {#cacheconfig-verification-result-cache}
+### `CacheConfig` — Verifikationsergebnis-Cache {#cacheconfig-verification-result-cache}
 
-Verwendet von `VerificationCache` zur build-übergreifenden Wiederverwendung von
+Verwendet von `VerificationCache` für build-übergreifende Wiederverwendung von
 SMT-Ergebnissen.
 
-| Feld                    | Standard  | Wirkung |
-|-------------------------|-----------|---------|
-| `max_size`              | `2 000`   | LRU-Eintragsobergrenze. |
-| `max_size_bytes`        | `500 MB`  | Speicherobergrenze. |
-| `ttl`                   | `30 days` | Ablaufzeit der Ergebnisse. |
-| `statistics_driven`     | `true`    | Bei `false` wird alles gecacht; bei `true` werden Einfügungen über Arbeitsstatistiken pro Anfrage (Entscheidungen / Konflikte / Laufzeit) gesteuert, damit triviale Anfragen den Cache nicht verschmutzen. |
-| `min_decisions_to_cache`| `1 000`   | Schwellenwert für das statistikgesteuerte Gate. |
-| `min_conflicts_to_cache`| `100`     | Schwellenwert für das statistikgesteuerte Gate. |
-| `min_solve_time_ms`     | `100`     | Schwellenwert für das statistikgesteuerte Gate. |
+| Feld                     | Standard  | Wirkung |
+|--------------------------|-----------|---------|
+| `max_size`               | `2 000`   | LRU-Eintragsobergrenze. |
+| `max_size_bytes`         | `500 MB`  | Speicherobergrenze. |
+| `ttl`                    | `30 Tage` | Ablaufzeit der Ergebnisse. |
+| `statistics_driven`      | `true`    | Bei `false` wird alles zwischengespeichert; bei `true` werden Einfügungen über Arbeitsstatistiken pro Anfrage (Entscheidungen / Konflikte / Laufzeit) gesteuert, damit triviale Anfragen den Cache nicht verschmutzen. |
+| `min_decisions_to_cache` | `1 000`   | Schwellenwert für die statistikgesteuerte Schranke. |
+| `min_conflicts_to_cache` | `100`     | Schwellenwert für die statistikgesteuerte Schranke. |
+| `min_solve_time_ms`      | `100`     | Schwellenwert für die statistikgesteuerte Schranke. |
 
 ## Verdrahtungsschichten {#wiring-layers}
 
-Dieselbe konzeptionelle Einstellung muss möglicherweise an mehreren Schichten
-verdrahtet werden, weil Aufrufer sich unabhängig dagegen entscheiden können. Der
-Verifizierer folgt dieser Hierarchie, wenn er eine Stellschraube durchreicht:
+Dieselbe konzeptionelle Einstellung muss möglicherweise auf mehreren
+Schichten verdrahtet werden, da Aufrufer unabhängig opt-out wählen können. Der
+Verifizierer folgt beim Durchreichen einer Stellschraube dieser Hierarchie:
 
 ```text
-Aufrufer-Absicht (CLI-Flag / verum.toml / @verify-Attribut)
+Absicht des Aufrufers (CLI-Flag / verum.toml / @verify-Attribut)
     ↓
-Session-weite Optionen (CompilerOptions)
+Optionen auf Session-Ebene (CompilerOptions)
     ↓
 Phasenkonfiguration (z. B. VerificationPhaseConfig)
     ↓
 Subsystemkonfiguration (z. B. RefinementConfig)
     ↓
-Adapter-Trait-Setter (typisiert; niemals rohe Solver-Parameterschlüssel)
+Adapter-Trait-Setter (typisiert; niemals rohe Solver-Parameter-Schlüssel)
 ```
 
-Wenn ein Schalter dokumentiert ist, eine Schicht in dieser Kette jedoch fehlt,
-ist das Feld **wirkungslos (inert)** — es erscheint konfigurierbar, doch die
+Ist ein Parameter dokumentiert, fehlt jedoch eine Schicht in dieser Kette, so
+ist das Feld **wirkungslos** (*inert*) — es erscheint konfigurierbar, doch die
 unteren Schichten ignorieren die Änderung. Die CI des Verifizierers sichert
-jedes Konfigurationsfeld mit gepaarten Nicht-Auslöse-/Auslöse-Zweigen ab, sodass
-eine unvollständige Verdrahtung zu einem harten Testfehlschlag führt und nicht
-zu einer stillschweigend ignorierten Option.
+jedes Konfigurationsfeld mit gepaarten No-Fire-/Fire-Zweigen ab, sodass eine
+unvollständige Verdrahtung ein harter Testfehler ist und keine stillschweigend
+ignorierte Option.
 
 ## Siehe auch {#see-also}
 
 - **[Verifikation → SMT-Routing](/de/docs/verification/smt-routing)** —
   benutzerseitige Routing-Richtlinie.
 - **[Verifikation → Verfeinerungsreflexion](/de/docs/verification/refinement-reflection)**
-  — welche Funktionen reflektiert werden und wozu sie werden.
-- **[Verifikation → Beweise](/de/docs/verification/proofs)** — die
-  Taktik-DSL.
+  — welche Funktionen reflektiert werden und was aus ihnen wird.
+- **[Verifikation → Beweise](/de/docs/verification/proofs)** — die Taktik-DSL.
 - **[Referenz → verum.toml](/de/docs/reference/verum-toml)** —
   wie Manifestfelder auf diese Konfigurationen abgebildet werden.

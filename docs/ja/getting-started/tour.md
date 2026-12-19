@@ -1,16 +1,16 @@
 ---
 sidebar_position: 3
-title: 言語ツアー
-description: "Verum ドキュメント：言語ツアー。"
+title: "言語ツアー"
+description: "10 分で巡る Verum ツアー — 型、プロトコル、篩型、参照、コンテキスト、並行処理、検証、メタプログラミング。"
 locale: "ja"
 canonicalId: "getting-started/tour"
-canonicalSha256: "ba56cf3486f03693"
+canonicalSha256: "727f1ccede4af4bc"
 slug: "/ja/docs/getting-started/tour"
 ---
 
 # 言語ツアー {#language-tour}
 
-12 分、12 の機能、無駄は一切なし。これは高速な構文サーベイです。すべてのスニペットは疑似コードではなく本物の Verum コードですが、注目する機能に焦点を当てるため、いくつかは意図的に省略しています（たとえば、独自のヘルパー型を省いた非同期の例など）。このページはコピー＆ペースト用のソースではなく地図として扱い、完全な動作版については各セクション下のリンク先の章を参照してください。
+10 分間。11 個のコア機能。無駄を省いた、スピーディな構文の概観です — すべてのスニペットは擬似コードではなく実際の Verum コードですが、各機能に焦点を絞るために意図的に省略している箇所がいくつかあります（たとえば非同期の例では独自のヘルパー型を省略しています）。このページはコピー＆ペースト用のソースではなく案内図として読み、完全で動作するコードについては各セクション下のリンク先の章へ進んでください。
 
 ## 1. 型と関数 {#1-types-and-functions}
 
@@ -22,9 +22,9 @@ fn dot(a: Vec2, b: Vec2) -> Float {
 }
 ```
 
-- `type T is { ... }` はレコードを宣言します。
-- 関数本体は式であり、最後の式が返されます。
-- 戻り値の式には末尾のセミコロンを付けません。
+- `type T is { ... }` はレコード型を宣言します。
+- 関数本体は式であり、最後の式が戻り値になります。
+- 戻り値となる式の末尾にセミコロンは付けません。
 
 ## 2. 直和型 {#2-sum-types}
 
@@ -42,8 +42,8 @@ fn depth<T>(t: &Tree<T>) -> Int {
 ```
 
 - `type T is A | B | ...` は直和型を宣言します。
-- `Heap<T>` は所有されたヒープ割り当てです。`Tree<T>` は自己参照的であるため、間接参照を用います。
-- ワイルドカードフィールド束縛 `..` を用いた直和型に対する `match` です。
+- `Heap<T>` は所有権付きのヒープ割り当てです。`Tree<T>` は自己参照型であるため間接参照を用います。
+- ワイルドカードフィールド束縛 `..` を使った直和型に対する `match` 式です。
 
 ## 3. ジェネリクスとプロトコル {#3-generics-and-protocols}
 
@@ -61,9 +61,9 @@ implement<T: Eq> Eq for List<T> {
 }
 ```
 
-- `type P is protocol { ... }` はインターフェースです。
-- `implement<T: Bound> P for X { ... }` は実装を提供します。
-- `&Self` がレシーバー型であり、`self:` のような冗長な記述は不要です。
+- `type P is protocol { ... }` はインターフェース（プロトコル）です。
+- `implement<T: Bound> P for X { ... }` が実装を提供します。
+- `&Self` がレシーバ型であり、`self:` のような冗長な記述は不要です。
 
 ## 4. 篩型 {#4-refinement-types}
 
@@ -72,23 +72,23 @@ type Percentage is Float { 0.0 <= self && self <= 100.0 };
 type UserId     is (Int) { self > 0 };
 
 fn average(x: Percentage, y: Percentage) -> Percentage {
-    (x + y) / 2.0     // SMT が結果の篩述語を検証する
+    (x + y) / 2.0     // SMT が結果に対する篩を検証・解消します
 }
 ```
 
-篩述語は型の一部です。値が無制約から篩付きへと流れる境界で検査され、証明に成功すると実行時には消去されます。SMT ケイパビリティルーター（`verum_smt.BackendSwitcher`）は、述語の理論の組み合わせに基づいて、単一のアダプターまたはポートフォリオのいずれかのバックエンドを選択します。
+篩述語は型の一部です。制約のない値から篩型へ値が流れる境界で検査され、証明が成功すれば実行時には消去されます。SMT ケイパビリティルーター（`verum_smt.BackendSwitcher`）が、述語の理論の組み合わせに基づいてバックエンド（単一のアダプタまたはポートフォリオ）を選択します。
 
-## 5. 3段階の参照 {#5-three-tier-references}
+## 5. 3 段階参照 {#5-three-tier-references}
 
 ```verum
-fn managed(x: &T)         { /* 1.2–1.7 ns の CBGR チェック（実測値） */ }
-fn proven (x: &checked T) { /* 0 ns — コンパイラが検証済み */ }
-fn escape (x: &unsafe T)  { /* 0 ns — 開発者が安全性を保証 */ }
+fn managed(x: &T)         { /* < 15 ns を目標とする CBGR チェック */ }
+fn proven (x: &checked T) { /* 0 ns — コンパイラにより検証済み */ }
+fn escape (x: &unsafe T)  { /* 0 ns — 手動の安全性証明が必要 */ }
 ```
 
-まずは `&T` から始め、プロファイリングを行います。エスケープ解析によって参照がダングリングになり得ないことが証明されたら、`&checked T` に昇格させます。`&unsafe T` は、コンパイラが検証できない証明義務があり、かつコード検査によってそれを自ら保証できる場合にのみ使用してください。CBGR（ケイパビリティ付き世代参照）のチェックは `verum_cbgr` に実装されており、設計目標である 15 ns に対して現状で 1.2–1.7 ns と実測されています。
+まずは `&T` から始めます。プロファイリングを行い、エスケープ解析によって参照がダングリングになり得ないことが証明されたら `&checked T` に昇格させます。コンパイラが検証できない義務があり、かつ人間による精査でそれを保証できる場合に限り `&unsafe T` を使用してください。CBGR（ケイパビリティ付き世代参照）のチェックは `verum_cbgr` に実装されており、`< 15 ns` の設計予算で動作します。
 
-## 6. 明示的なコンテキスト {#6-explicit-contexts}
+## 6. 明示的コンテキスト {#6-explicit-contexts}
 
 ```verum
 public context Database { fn load(auth: Int) -> Int; }
@@ -103,7 +103,7 @@ fn build_response(user: Int, req: Request) -> Response {
     Response { body: f"{user}: {req.path}" }
 }
 
-fn handle(req: Request) -> Response;
+fn handle(req: Request) -> Response
     using [Database, Logger, Clock, RateLimiter]
 {
     let now = Clock.now();
@@ -114,9 +114,9 @@ fn handle(req: Request) -> Response;
 }
 ```
 
-グローバル変数は不要で、`@Autowired` も不要です。コンテキストはシグネチャで宣言され、コールグラフを通じて伝播し、静的に解決された場合は消去されます。
+グローバル変数はありません。`@Autowired` もありません。コンテキストはシグネチャで宣言され、コールグラフを通じて伝播し、静的に解決された場合は消去されます。
 
-## 7. 非同期処理と構造化並行性 {#7-async-structured-concurrency}
+## 7. 非同期と構造化並行処理 {#7-async-structured-concurrency}
 
 ```verum
 async fn fetch_all(ids: &List<Id>) -> List<Data>
@@ -132,8 +132,8 @@ async fn fetch_all(ids: &List<Id>) -> List<Data>
 ```
 
 - `async fn` と `.await`。
-- `nursery { ... }` は構造化並行性のスコープであり、生成されたすべてのタスクは `nursery` が返る前に合流（join）またはキャンセルされます。
-- コンテキストは `spawn` を越えて自動的に引き継がれます。
+- `nursery { ... }` は構造化並行処理のスコープです。スポーンされたすべてのタスクは、`nursery` が返る前に join またはキャンセルされます。
+- コンテキストは `spawn` をまたいで自動的に引き継がれます。
 
 ## 8. 検証 {#8-verification}
 
@@ -159,122 +159,94 @@ fn binary_search(xs: &List<Int>, key: Int) -> Maybe<Int>
 ```
 
 - `where ensures ...` は事後条件です。
-- `invariant` と `decreases` により、ループの検証が自動的に完了します。
-- `@verify(formal)` は SMT レベルの検証を要求します。
+- `invariant` と `decreases` により、ループが自動的に検証・解消されます。
+- `@verify(formal)` は SMT レベルの検証を要求します。Verum は単調な階層に沿って **13 種類の検証戦略**（`runtime`、`static`、`fast`、`complexity_typed`、`formal`、`proof`、`thorough`、`reliable`、`certified`、`coherent_static`、`coherent_runtime`、`coherent`、`synthesize`）と、監査で追跡されるエスケープハッチ `assume`（`verum audit --assumptions`）を提供しています。[段階的検証](/ja/docs/verification/gradual-verification)を参照してください。
 
-## 9. 依存型とキュービカル HoTT {#9-dependent-types-and-cubical-hott}
+## 9. 依存型と定理 {#9-dependent-types-and-theorems}
+
+依存型により型が値に依存できるようになり、`theorem` 宣言により通常のコードと並べて代数的性質を記述・検証できます。
 
 ```verum
-/// 依存ペア: 長さインデックス付きリスト。
-type Vec is n: Int, data: [Int; n];
+/// 依存対（Σ 型）: 長さ添字付きベクタ。
+type SizedVec is n: Int, data: [Int; n];
 
-/// 依存関数: 戻り値型が引数の値に依存する。
+/// 依存関数（Π 型）: 戻り値の型が引数の値に依存します。
 fn replicate(n: Int { self >= 0 }, x: Int) -> [Int; n] {
     [x; n]
 }
 
-/// キュービカル HoTT の Path 型 — 命題的等価性は型である。
-mount core.math.hott.{ HottPath, refl, I };
-
-fn same_value<T>(x: T) -> HottPath<T>(x, x) {
-    refl(x)
-}
-```
-
-Σ型（`n: Int, data: [Int; n]`）、Π型（`n` が値である `[Int; n]`）、および Path 型（`HottPath<T>(x, y)` — `x` から `y` へのパスの型）は、篩型や表層言語の他の機能と共存します。カーネルの HoTT レイヤー（`Transport`、`HComp`、`Glue`）は、`verum_smt.cubical_tactic` の簡約規則に接続されています。
-
-:::caution{title="Path 型の後半部分はまだコンパイルできません"}
-
-上記の `HottPath` / `refl` / `I` ブロックは意図された表層構文を示したものであり、動作するサンプルではありません。ファイルにそのままコピーして実行すると、型チェッカーで停止します。
-
-```
-error<E400>: Type mismatch: expected '@builtin_path', found 'Unit'
-  --> main.vr:8:5
- 7 │ fn same_value<T>(x: T) -> HottPath<T>(x, x) {
- 8 │     refl(x)
-   │     ^^^^^^^
-```
-
-**問題があるのは言語機能ではなく、同梱の標準ライブラリです。** 同じ構造を独自のファイルに書き出せば、コンパイルして実行できます。
-
-```verum
-public type MyPath<A>(a: A, b: A) is @builtin_path;
-public fn myrefl<A>(x: A) -> MyPath<A>(x, x) { @builtin_refl(x) }
-```
-
-これは動作する Path 型としてではなく、*オペコードが動作する様子を確認するための手段*として捉えてください。`let x: Int = myrefl(7);` も受理されて実行され、`7` ではなく `nil` を出力します。（通常の型であれば同じ行は拒否されます。`Wrapped` レコードに対する `let x: Int = wrap(7);` は `expected 'Int', found 'Wrapped'` になります。）推論器にはこれらの名前に対する分岐がないため、宣言された戻り値型が本体に対してまったく検査されません。これはマウントされたバージョンが失敗するのと同じ欠落箇所ですが、エラーを出さずに静かに通ってしまう点だけが異なります。
-
-（なお、各 `@builtin_*` に対して `warning<E0410>: unknown meta-function` が出た状態でコンパイルされ――パーサーの既知メタ関数リストにそれらが登録されていないため――そのまま実行されます。）
-
-失敗しているのはアーカイブ化された `core.math.hott.refl` であり、記録された戻り値型が `Unit` として返ってきてしまいます。`let x: Int = refl(7);` で直接試すと、`expected 'Int', found 'Unit'` という結果になります。残りの仕組みは揃っており、コード生成は `@builtin_*` 呼び出しを `CubicalExtended` VBC（Verum バイトコード）サブオペレーションに結び付け、インタープリタはそのうち 12 個を実装し、`verum_smt.cubical_tactic` が型についての推論を行います。
-
-同じブロック内の Σ型、Π型、`Vec`、および `replicate` は影響を受けず、正常に実行されます。
-
-この制限はアーカイブ化された `core.math.hott.refl` のシグネチャに関するものであり、ソース宣言だけではインポートされた戻り値型が保持されることは保証されません。
-
-:::
-
-## 10. フレームワーク公理 {#10-framework-axioms}
-
-```verum
-mount core.math.frameworks.lurie_htt.{ Site, sheafification_is_infinity_topos };
-//                                            ^ core/ 内のどこにも宣言されていない。
-//                                              `Site` は実在するが、この公理名は存在しない。
-
-/// Lurie HTT 6.2.2.7 を信頼された公準として呼び出す定理。
-/// この依存関係は `verum audit --framework-axioms` に自動的に現れる。
-theorem sheaf_topos_on_bures<C: Site>(c: C) -> Bool
-    requires c.is_presentable()
+@verify(formal)
+fn clamp_nonneg(x: Int, limit: Int) -> Int
+    requires x >= 0 && limit >= 0
+    ensures result >= 0 && result <= limit
 {
-    proof by {
-        apply sheafification_is_infinity_topos;
-    }
+    if x > limit { limit } else { x }
+}
+
+theorem double_nonneg(n: Int)
+    requires n >= 0
+    ensures n + n >= 0
+{
+    proof by omega
 }
 ```
 
-`@framework(identifier, "citation")` は、その正当化が外部の数学（Lurie HTT、Schreiber DCCT、Connes 再構成、Petz 分類、Arnold–Mather カタストロフィー、Baez–Dolan コヒーレンス）に由来する公理をマークします。6 つの標準ライブラリパッケージに、出典タグ付きの公理が 36 個含まれています。任意の証明コーパスの信頼境界を列挙するには `verum audit --framework-axioms` を実行してください。隠れた公準は一切ありません。
+- Σ 型（`n: Int, data: [Int; n]`）と Π 型（`[Int; n]`）は、篩型や通常のジェネリクスと共存します。
+- `requires` / `ensures` は、検証対象の契約を関数や定理に直接付与します。
+- `proof by ...` は組み込みタクティクを呼び出します — `trivial`、`assumption`、`contradiction`、`intro`/`intros`、`exact`、`apply`、`simp`、`unfold`、`rewrite`、`omega`、`ring`、`field`、`induction`、`cases`、`blast`、`auto`、`smt`、さらに高レベルなドメインタクティク（`cubical`、`category_simp`、`category_law`、`descent_check`）が含まれます。[タクティクカタログ](/ja/docs/reference/tactics)を参照してください。
 
-## 11. メタプログラミング {#11-metaprogramming}
+## 10. メタプログラミング {#10-metaprogramming}
 
 ```verum
-@derive(Eq, Ord, Hash, Debug, Clone)
+@derive(Clone, Eq, Hash, Ord, Default)
 type Version is { major: Int, minor: Int, patch: Int };
 
-meta fn repeat(n: Int, body: TokenStream) -> TokenStream {
-    quote { for _ in 0..${n} { ${body} } }
+meta fn make_getter(field: Ident) -> TokenStream {
+    quote { fn get_${field}(&self) -> Int { self.${field} } }
 }
 
-fn warmup() {
-    @repeat(3, { print("warming"); })
+fn trace_location() {
+    print(f"reached {@file()}:{@line()}");
 }
 ```
 
-- `@derive(...)` は、可視かつ決定的な展開によってインスタンスを生成します。
-- `meta fn` はコンパイル時に実行され、`quote { ... }` は衛生的（hygienic）に AST を構築します。
+- `@derive(...)` は `Clone`、`PartialEq`、`Eq`、`Hash`、および（空でないレコードに対して）`Ord` と `Default` の決定的なプロトコル実装を生成します。[自動導出実装](/ja/docs/language/meta/derives)を参照してください。
+- `meta fn` は Verum と同一の構文および型システムのもとでコンパイル時に実行され、`quote { ... }` は衛生的（hygienic）に AST フラグメントを構築します。
+- 組み込みのコンパイル時メタ関数（`@file()`、`@line()`、`@stringify(...)`、`@const(...)`、`@cfg(...)`）はすべて `@` 接頭辞を使用します — Rust スタイルの `!` は一切使いません。
 
-## 12. 信頼カーネル {#12-the-trusted-kernel}
+## 11. 信頼カーネル {#11-the-trusted-kernel}
 
-タクティク、SMT による検証、キュービカル簡約、フレームワーク公理、derive による生成コードなど、上記のすべては最終的に証明項を生成します。その証明項は、Verum スタックにおける**唯一の**信頼されたチェッカーである LCF スタイルのカーネル `verum_kernel` によって再検査されます。このカーネルは 1 人のレビュアーが 1 セッションで監査できる規模の予算に抑えられており、すべての型付け規則を固定する広範なライブラリテストスイートを備えています。
+すべての証明作業 — タクティク、SMT による放電（discharge）、キュービカル簡約、および明示的に引用された `@framework(id, "citation")` 公理 — は、Verum のスタックにおいて**唯一の**信頼されるチェッカーである LCF スタイルのカーネル `verum_kernel` によって検査される証明項を生成します。このカーネルは単一レビュワー／単一セッションで監査可能な規模に抑えられており、すべての型付け規則を固定する広範な lib テストスイートが付属しています。
 
 ```bash
-$ verum audit --framework-axioms    # 信頼境界を列挙する
-$ cargo test -p verum_kernel        # TCB テストスイートを再実行する
+$ verum audit --framework-axioms    # 仮定された外部公理をすべて列挙します
+$ cargo test -p verum_kernel        # 信頼カーネルのテストスイートを再実行します
 ```
 
-カーネルの外側のどこかにバグがあったとしても、「正当なプログラムが拒否された」または「証明書の証明リプレイに失敗した」として現れるだけで、「偽の定理が受理された」ということには決してなりません。**[アーキテクチャ → 信頼カーネル](/ja/docs/architecture/trusted-kernel)** を参照してください。
+カーネル以外のどこかにあるバグは、必ず「妥当なプログラムの拒否」または「証明書の検証リプレイ失敗」として現れ、「誤った定理の受理」には決してなりません。**[アーキテクチャ → 信頼カーネル](/ja/docs/architecture/trusted-kernel)** を参照してください。
+
+## さらに深く: 形式証明とキュービカル HoTT {#going-deeper-formal-proofs-cubical-hott}
+
+日常的な Verum（レコード、プロトコル、篩型、コンテキスト、および `requires` / `ensures` 契約）に慣れたら、対象ドメインで必要になったときにいつでも、より深い形式検証レイヤーを選択的に導入できます。
+
+- **[形式証明](/ja/docs/verification/proofs)** — 構造的帰納法、計算的（`calc`）連鎖、`have` / `show` ステップ、およびカスタムタクティク。
+- **[キュービカル & HoTT](/ja/docs/verification/cubical-hott)** — パス型（`HottPath<T>(a, b)`）、`transport`、`hcomp`、および高次の等式推論のための計算的一価性（computational univalence）。
+- **[フレームワーク公理](/ja/docs/verification/framework-axioms)** — `verum audit --framework-axioms` で監査される、出典タグ付きの外部数学的公準。
 
 ## 次のステップ {#where-to-next}
 
-上記の各機能には専用の章が用意されています。
+上記の各機能には専用の章があります。
 
+- **メンタルモデルとロゼッタストーン**: [/docs/getting-started/mental-model](/ja/docs/getting-started/mental-model)
 - **型**: [/docs/language/types](/ja/docs/language/types)
 - **篩型**: [/docs/language/refinement-types](/ja/docs/language/refinement-types)
 - **依存型**: [/docs/language/dependent-types](/ja/docs/language/dependent-types)
 - **参照とメモリ**: [/docs/language/memory-model](/ja/docs/language/memory-model)
 - **コンテキストシステム**: [/docs/language/context-system](/ja/docs/language/context-system)
-- **非同期処理**: [/docs/language/async-concurrency](/ja/docs/language/async-concurrency)
-- **段階的検証**（9 つの戦略、2 層ディスパッチ）: [/docs/verification/gradual-verification](/ja/docs/verification/gradual-verification)
-- **キュービカルと HoTT**: [/docs/verification/cubical-hott](/ja/docs/verification/cubical-hott)
+- **非同期**: [/docs/language/async-concurrency](/ja/docs/language/async-concurrency)
+- **段階的検証**（13 の戦略 + `assume`、2 層ディスパッチ）: [/docs/verification/gradual-verification](/ja/docs/verification/gradual-verification)
+- **形式証明**: [/docs/verification/proofs](/ja/docs/verification/proofs)
+- **キュービカル & HoTT**: [/docs/verification/cubical-hott](/ja/docs/verification/cubical-hott)
 - **フレームワーク公理**（信頼境界）: [/docs/verification/framework-axioms](/ja/docs/verification/framework-axioms)
-- **信頼カーネル**（LCF スタイル TCB）: [/docs/architecture/trusted-kernel](/ja/docs/architecture/trusted-kernel)
+- **信頼カーネル**（LCF スタイルの TCB）: [/docs/architecture/trusted-kernel](/ja/docs/architecture/trusted-kernel)
 - **メタプログラミング**: [/docs/language/meta/overview](/ja/docs/language/meta/overview)

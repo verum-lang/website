@@ -1,80 +1,72 @@
 ---
 sidebar_position: 10
 title: "spiffe — идентификация рабочих нагрузок (SPIFFE / SPIRE)"
-description: "Идентификация рабочих нагрузок SPIFFE — X.509-SVID, JWT-SVID, пакеты доверия и клиент Workload API SPIRE."
+description: "Идентификация рабочих нагрузок SPIFFE — X.509-SVID, JWT-SVID, наборы доверия и клиент SPIRE Workload API."
 locale: "ru"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "370a0107f26d36be"
+canonicalSha256: "8f819f2ec96b2628"
 slug: "/ru/docs/stdlib/security/spiffe"
 ---
 
 # `core.security.spiffe` — идентификация рабочих нагрузок {#core-security-spiffe-workload-identity}
 
-:::caution{title="Клиент Workload API не имеет бэкенда в данной сборке"}
+:::note{title="Реализация транспорта и тестовое покрытие"}
 
-`core.security.spiffe.workload_api` обращается к SPIFFE Workload API через
-интринсики среды выполнения, которые в этой сборке не реализованы —
-`connect`, `fetch_jwt_svid`, `fetch_x509_svid` и родственные им функции
-представляют собой по одному вызову `@intrinsic("verum.spiffe.…")`, а эти
-ключи находятся в замороженном нереализованном наборе. Вызов останавливается
-на этом месте с паникой, называющей ключ, ещё до открытия любого сокета.
+`core.security.spiffe.workload_api` реализует SPIFFE Workload API
+непосредственно на чистом Verum в виде gRPC поверх HTTP/2 через сокет домена Unix
+(`core.net.unix`, `core.net.http2`, `core.protobuf.wire` и
+`core.security.x509`).
 
-Этот материал следует рассматривать как справочник, а не запускать: клиент
-является асинхронным (`async`) и требует среды выполнения, поэтому здесь
-оценивается форма тела каждого метода, а не протокол запуска. Форма паники
-такая же, как измеренная на родственных семействах — см.
-[`pq`](/ru/docs/stdlib/security/pq).
-
-**Что работает сегодня:** типы SPIFFE ID и домена доверия, правила их
-разбора и валидации, а также структуры SVID представляют собой обычный код
-Verum и ведут себя так, как задокументировано.
-
-Это примечание перестаёт быть актуальным в тот момент, когда будет
-реализован какой-либо интринсик `verum.spiffe.*`.
+Разбор и валидация типов SPIFFE ID проверяются в
+`core-tests/security/spiffe/id`. Сквозные вызовы Workload API требуют
+работающего сокета агента SPIRE и асинхронного выполнения во время работы и ещё
+не проверялись через тестовый стенд соответствия стандартной библиотеки.
 
 :::
 
 
 ## Что такое SPIFFE и почему это важно? {#what-is-spiffe-and-why-does-it-matter}
 
-**Secure Production Identity Framework For Everyone** (SPIFFE) — это
-отраслевой стандартный ответ на обманчиво простой вопрос:
-«какова идентичность этой рабочей нагрузки?»
+**Secure Production Identity Framework For Everyone** (SPIFFE) — это отраслевой
+стандарт ответа на обманчиво простой вопрос: «какова идентичность этой рабочей
+нагрузки?»
 
-В облачно-нативных развёртываниях старая модель — межсетевые экраны по
-IP-адресам, долгоживущие сервисные учётные записи, взаимный TLS с ручными
-сертификатами — ломается при масштабировании:
+В облачно-нативных развёртываниях старая модель — межсетевые экраны по IP-адресам,
+долгоживущие сервисные учётные записи, mTLS с ручными сертификатами — рушится
+при масштабировании:
 
 - Поды эфемерны; их IP-адреса постоянно меняются.
-- Сервисные учётные записи Kubernetes могут выдаваться только в пределах одного кластера.
-- Ручная ротация сертификатов подвержена ошибкам; сбои из-за истечения срока действия сертификатов широко известны (Microsoft Azure, Slack, GitHub, …).
-- Мультикластерным и мультиоблачным паркам необходимо единое пространство имён идентичностей.
+- Сервисные учётные записи Kubernetes можно выдавать только в пределах одного
+  кластера.
+- Ручная ротация сертификатов чревата ошибками; сбои из-за истечения срока
+  сертификатов широко известны (Microsoft Azure, Slack, GitHub, …).
+- Мультикластерным и мультиоблачным паркам сервисов нужно единое пространство имён
+  идентичностей.
 
-SPIFFE решает эту задачу с помощью четырёх компонентов:
+SPIFFE решает эту задачу с помощью:
 
-1. **SPIFFE ID** — URI, единообразно именующий рабочую нагрузку во всей
+1. **SPIFFE ID** — URI, единообразно именующего рабочую нагрузку во всей
    инфраструктуре: `spiffe://<trust-domain>/<path>`.
-2. **SVID** — криптографические учётные данные, подтверждающие ID. Два
-   варианта: X.509-SVID (сертификаты) и JWT-SVID (bearer-токены).
-3. **Workload API** — локальный агент на сокете домена Unix
+2. **SVID** — криптографических учётных данных, удостоверяющих идентификатор. Два
+   варианта: X.509-SVID (сертификаты) и JWT-SVID (токены-предъявители).
+3. **Workload API** — локального агента на сокете домена Unix
    (обычно [SPIRE](https://spiffe.io/docs/latest/spire-about/)),
-   выдающий краткоживущие SVID и автоматически выполняющий их ротацию.
-4. **Пакеты доверия (Trust bundles)** — открытые ключи, используемые для
-   проверки SVID от удалённых рабочих нагрузок.
+   который выдаёт короткоживущие SVID и автоматически выполняет их ротацию.
+4. **Наборов доверия (Trust bundles)** — открытых ключей, используемых для проверки
+   SVID от соседних рабочих нагрузок.
 
 ### Тройная гарантия {#the-three-part-promise}
 
-1. **Краткоживущие учётные данные** — SVID обычно действительны 1 час и
-   обновляются на отметке 30 минут. Потерянные ключи быстро обесцениваются.
-2. **Отсутствие фоновых полномочий (zero ambient authority)** — процесс,
-   которому нужна идентичность, должен подключиться к локальному сокету
-   Workload API, доказав свою идентичность, подтверждённую ядром (UID,
-   путь к исполняемому файлу, метаданные пода K8s). После этого агент
-   выдаёт SVID.
-3. **Кроссплатформенность** — идентичности объединяются в федерации между
-   кластерами K8s, ВМ, bare-metal и serverless. Один протокол;
-   `spiffe://prod/service` имеет устойчивый смысл независимо от того,
-   работает ли рабочая нагрузка на AWS EKS, GKE, в ВМ или на стойке bare-metal.
+1. **Короткоживущие учётные данные** — SVID обычно действительны 1 час и
+   обновляются на 30-й минуте. Потерянные ключи быстро обесцениваются.
+2. **Нулевые неявные полномочия (Zero ambient authority)** — процесс, которому нужна
+   идентичность, должен подключиться к локальному сокету Workload API, подтвердив
+   свою удостоверенную ядром идентичность (UID, путь к исполняемому файлу, метаданные
+   пода K8s). После этого агент выдаёт SVID.
+3. **Кроссплатформенность** — идентичности объединяются в федерации между кластерами
+   K8s, виртуальными машинами, «голым железом» и serverless. Единый протокол;
+   `spiffe://prod/service` имеет стабильный смысл независимо от того, работает ли
+   рабочая нагрузка на AWS EKS, GKE, ВМ или стойке bare-metal.
 
 ## Интеграция в Verum {#verum-s-integration}
 
@@ -82,13 +74,13 @@ SPIFFE решает эту задачу с помощью четырёх ком�
 
 | Файл | Назначение |
 |---|---|
-| `id.vr` | Тип `SpiffeId` — разбор, валидация, форматирование URI `spiffe://...` |
-| `svid.vr` | `X509Svid`, `JwtSvid`, пакеты доверия — типизированные учётные данные + состояние верификатора |
-| `workload_api.vr` | Клиент SPIRE Workload API — получает SVID и потоково принимает обновления ротации |
+| `id.vr` | тип `SpiffeId` — разбор, валидация, форматирование URI `spiffe://...` |
+| `svid.vr` | `X509Svid`, `JwtSvid`, наборы доверия — типизированные учётные данные + состояние верификатора |
+| `workload_api.vr` | клиент SPIRE Workload API — запрашивает SVID, передаёт потоком обновления ротации |
 
 Плюс высокоуровневое промежуточное ПО Weft
 ([`net/weft/spiffe.vr`](/ru/docs/stdlib/net/weft/overview) — не в этом
-поддереве), оборачивающее эти типы в слой HTTP-аутентификации.
+поддереве), которое оборачивает их в уровень HTTP-аутентификации.
 
 ---
 
@@ -100,7 +92,7 @@ SPIFFE решает эту задачу с помощью четырёх ком�
 mount core.security.spiffe.id.{SpiffeId, SpiffeIdError};
 
 public type SpiffeId is {
-    trust_domain: Text,        // DNS-подобное имя, например "prod.example.com"
+    trust_domain: Text,        // похож на DNS, например "prod.example.com"
     path: Text,                // компонент пути, например "/ns/team/sa/billing"
 };
 ```
@@ -118,40 +110,40 @@ spiffe://prod.example.com/ns/billing/sa/api-gateway
 ```verum
 implement SpiffeId {
     // Конструирование
-    pub fn new(trust_domain: Text, path: Text) -> Result<SpiffeId, SpiffeIdError>;
-    pub fn from_trust_domain(trust_domain: Text) -> Result<SpiffeId, SpiffeIdError>;
-    pub fn parse(input: &Text) -> Result<SpiffeId, SpiffeIdError>;
+    public fn new(trust_domain: Text, path: Text) -> Result<SpiffeId, SpiffeIdError>;
+    public fn from_trust_domain(trust_domain: Text) -> Result<SpiffeId, SpiffeIdError>;
+    public fn parse(input: &Text) -> Result<SpiffeId, SpiffeIdError>;
 
     // Методы доступа
-    pub fn trust_domain(&self) -> &Text;
-    pub fn path(&self) -> &Text;
-    pub fn is_trust_domain_id(&self) -> Bool;   // true, если компонент пути пуст
+    public fn trust_domain(&self) -> &Text;
+    public fn path(&self) -> &Text;
+    public fn is_trust_domain_id(&self) -> Bool;   // true т. и т. т., когда нет компонента пути
 
-    // Форматирование
-    pub fn to_uri(&self) -> Text;               // "spiffe://td/path"
+    // Преобразование в строку
+    public fn to_uri(&self) -> Text;               // "spiffe://td/path"
 
     // Запросы
-    pub fn is_member_of(&self, trust_domain: &Text) -> Bool;
+    public fn is_member_of(&self, trust_domain: &Text) -> Bool;
 }
 ```
 
 ### Правила валидации (по спецификации SPIFFE) {#validation-rules-from-the-spiffe-spec}
 
-Домен доверия:
+Домен доверия (trust domain):
 
-- 1–255 байт.
+- 1–255 байтов.
 - Только `a-z`, `0-9`, `-`, `.`, `_`.
 - Регистронезависим, но канонически приводится к нижнему регистру.
 - Без начальных/конечных точек; без двух точек подряд.
 
 Путь:
 
-- Начинается с `/` (или пуст для идентификаторов только с доменом доверия).
-- Каждый сегмент безопасен для URL: `a-z`, `A-Z`, `0-9`, `-`, `.`, `_`, `~`,
+- Начинается с `/` (или пустой для идентификаторов только с доменом доверия).
+- Каждый сегмент URL-безопасен: `a-z`, `A-Z`, `0-9`, `-`, `.`, `_`, `~`,
   sub-delims, `:`, `@`, `%`.
-- Общая длина ≤ 2048 байт.
+- Общая длина ≤ 2048 байтов.
 
-Некорректный ввод возвращает типизированную ошибку:
+Недопустимые входные данные возвращают типизированную ошибку:
 
 ```verum
 public type SpiffeIdError is
@@ -164,7 +156,7 @@ public type SpiffeIdError is
     | InvalidCharacters { at: Int, character: Byte };
 ```
 
-### Краткий пример {#quick-example}
+### Быстрый пример {#quick-example}
 
 ```verum
 mount core.security.spiffe.id.{SpiffeId};
@@ -179,68 +171,67 @@ assert(id.is_member_of(&"prod.example.com"));
 
 ## SVID — учётные данные {#svids-credentials}
 
-Два варианта, каждый со своим типом *пакета доверия* (trust bundle).
+Два варианта, каждый со своим типом *набора доверия* (trust bundle).
 
 ### `X509Svid` — на основе сертификатов {#x509svid-certificate-based}
 
 ```verum
-// svid.vr повторно использует типы сертификата и ключа из стека TLS,
-// вместо того чтобы определять собственные варианты DER-блобов — один парсер, один аудит.
-mount core.net.tls.{Certificate, PrivateKey};
+// svid.vr переиспользует типы сертификатов и ключей стека X.509 вместо
+// определения собственных DER-блоков — один парсер, один аудит.
+mount core.security.x509.credential.{Certificate, PrivateKey};
 
 public type X509Svid is {
-    /// SPIFFE ID, привязанный в расширении URI SAN листового сертификата.
+    /// SPIFFE ID, привязанный в URI SAN листового сертификата.
     id: SpiffeId,
     /// Сначала листовой сертификат, затем промежуточная цепочка.
     cert_chain: List<Certificate>,
-    /// Закрытый ключ листового сертификата (обычно ECDSA-P256 или Ed25519).
-    /// ЧУВСТВИТЕЛЬНЫЕ ДАННЫЕ — затирать при освобождении.
+    /// Закрытый ключ для листового сертификата (обычно ECDSA-P256 или Ed25519).
+    /// КОНФИДЕНЦИАЛЬНО — очищайте перед освобождением.
     private_key: PrivateKey,
     /// Поле NotAfter листового сертификата.
     expires_at: Instant,
 };
 
 implement X509Svid {
-    pub fn new(id: SpiffeId, cert_chain: List<Certificate>,
-               private_key: PrivateKey, expires_at: Instant) -> X509Svid;
-    pub fn id(&self) -> &SpiffeId;
-    pub fn cert_chain(&self) -> &List<Certificate>;
-    pub fn private_key(&self) -> &PrivateKey;
-    pub fn expires_at(&self) -> Instant;
-    pub fn is_expired(&self, now: Instant) -> Bool;
+    public fn new(id: SpiffeId, cert_chain: List<Certificate>,
+                  private_key: PrivateKey, expires_at: Instant) -> X509Svid;
+    public fn id(&self) -> &SpiffeId;
+    public fn cert_chain(&self) -> &List<Certificate>;
+    public fn private_key(&self) -> &PrivateKey;
+    public fn expires_at(&self) -> Instant;
+    public fn is_expired(&self, now: Instant) -> Bool;
 }
 
 public type X509Bundle is {
     trust_domain: Text,
-    /// Сертификаты УЦ (CA), уполномоченные подписывать SVID узлов этого домена доверия.
+    /// Сертификаты УЦ (CA), уполномоченные подписывать SVID узлов для этого домена доверия.
     cas: List<Certificate>,
 };
 
 implement X509Bundle {
-    pub fn new(trust_domain: Text, cas: List<Certificate>) -> X509Bundle;
-    pub fn trust_domain(&self) -> &Text;
-    pub fn cas(&self) -> &List<Certificate>;
+    public fn new(trust_domain: Text, cas: List<Certificate>) -> X509Bundle;
+    public fn trust_domain(&self) -> &Text;
+    public fn cas(&self) -> &List<Certificate>;
 }
 
 public type X509BundleSet is {
     /// По одной записи на домен доверия — федеративные развёртывания хранят много;
-    /// развёртывания с одним доменом хранят ровно одну.
+    /// однодоменные развёртывания хранят ровно одну.
     bundles: List<X509Bundle>,
 };
 ```
 
 Сценарий использования — **взаимный TLS с идентичностью SPIFFE в SAN сертификата**.
-Клиентский сертификат при рукопожатии TLS — это `X509Svid`; сервер проверяет
-его по своему `X509BundleSet`. Идентичность узла = SPIFFE URI SAN в
-проверенном сертификате.
+Клиентский сертификат рукопожатия TLS — это `X509Svid`; сервер проверяет его по
+своему `X509BundleSet`. Идентичность узла = URI SPIFFE в SAN проверенного сертификата.
 
 ### `JwtSvid` — на основе токенов {#jwtsvid-token-based}
 
 ```verum
 public type JwtSvid is {
-    /// Субъект SPIFFE ID (копия утверждения "sub" в JWT).
+    /// Субъект SPIFFE ID (копия утверждения JWT "sub").
     id: SpiffeId,
-    /// Список аудиторий — утверждение "aud" в JWT.
+    /// Список аудиторий — утверждение JWT "aud".
     audiences: List<Text>,
     /// Компактно сериализованный JWT ("header.payload.signature").
     token: Text,
@@ -248,17 +239,17 @@ public type JwtSvid is {
     expires_at: Instant,
     /// Разобранное утверждение "iat", если присутствует.
     issued_at: Maybe<Instant>,
-    /// Остальные утверждения как непрозрачный JSON без разбора.
+    /// Остальные утверждения как непрозрачный JSON без обработки.
     extra_claims: Text,
 };
 
 implement JwtSvid {
-    pub fn id(&self) -> &SpiffeId;
-    pub fn token(&self) -> &Text;
-    pub fn audiences(&self) -> &List<Text>;
-    pub fn expires_at(&self) -> Instant;
-    pub fn issued_at(&self) -> &Maybe<Instant>;
-    pub fn is_expired(&self, now: Instant) -> Bool;
+    public fn id(&self) -> &SpiffeId;
+    public fn token(&self) -> &Text;
+    public fn audiences(&self) -> &List<Text>;
+    public fn expires_at(&self) -> Instant;
+    public fn issued_at(&self) -> &Maybe<Instant>;
+    public fn is_expired(&self, now: Instant) -> Bool;
 }
 
 public type JwtBundle is {
@@ -268,31 +259,30 @@ public type JwtBundle is {
 };
 
 implement JwtBundle {
-    pub fn new(trust_domain: Text, jwks: Text) -> JwtBundle;
-    pub fn trust_domain(&self) -> &Text;
-    pub fn jwks(&self) -> &Text;
+    public fn new(trust_domain: Text, jwks: Text) -> JwtBundle;
+    public fn trust_domain(&self) -> &Text;
+    public fn jwks(&self) -> &Text;
 }
 ```
 
-Сценарий использования — **HTTP `Authorization: Bearer ...` для аутентификации
-между сервисами**, когда mTLS неудобен (прокси удаляет клиентские сертификаты,
-браузерный клиент и т. д.). JWT несёт SPIFFE ID в утверждении `sub`.
+Сценарий использования — **HTTP `Authorization: Bearer ...` для межсервисной
+аутентификации**, когда mTLS неудобен (прокси удаляет клиентские сертификаты,
+браузерный клиент и т. д.). JWT несёт SPIFFE ID в своём утверждении `sub`.
 
-### Наборы пакетов доверия {#bundle-sets}
+### Наборы доверия {#bundle-sets}
 
-`X509BundleSet` и `JwtBundleSet` хранят по одному пакету доверия на каждый
-домен доверия — рабочим нагрузкам обычно нужно проверять узлы как из
-собственного домена доверия, ТАК И из любых федеративных доменов, с которыми
-они взаимодействуют.
+`X509BundleSet` и `JwtBundleSet` хранят по набору доверия на домен доверия — рабочим
+нагрузкам обычно нужно проверять узлы как из своего собственного домена доверия, ТАК И
+из любых федеративных доменов, с которыми они взаимодействуют.
 
 ---
 
 ## Клиент Workload API — `core.security.spiffe.workload_api` {#workload-api-client-core-security-spiffe-workloadapi}
 
-Workload API SPIRE работает как локальный агент, слушающий сокет домена Unix
+SPIRE Workload API работает как локальный агент, слушающий сокет домена Unix
 (по умолчанию `unix:/tmp/spire-agent/public/api.sock` или
 `unix:/run/spire/sockets/agent.sock`). Процессы подключаются и получают
-SVID + пакеты доверия с автоматической ротацией.
+SVID + наборы доверия, которые автоматически обновляются.
 
 ### Обнаружение сокета {#socket-discovery}
 
@@ -305,11 +295,11 @@ mount core.security.spiffe.workload_api.{
 public fn endpoint_socket() -> Result<Text, WorkloadApiError>;
 ```
 
-Определяет путь к сокету в соответствии со спецификацией SPIFFE:
+Определяет путь к сокету согласно спецификации SPIFFE:
 
 1. Переменная окружения `SPIFFE_ENDPOINT_SOCKET` (наивысший приоритет).
-2. Путь ОС по умолчанию (`/tmp/spire-agent/public/api.sock`).
-3. Ошибка, если не задано ни то, ни другое.
+2. Путь по умолчанию для ОС (`/tmp/spire-agent/public/api.sock`).
+3. Ошибка, если не задан ни один вариант.
 
 ### Клиент {#client}
 
@@ -318,53 +308,53 @@ mount core.async.cancellation.{CancellationToken};
 
 public type WorkloadApiClient is {
     socket_path: Text,
-    handle: UInt64,
+    // плюс непрозрачное внутреннее состояние сессии HTTP/2 поверх UDS
 };
 
 implement WorkloadApiClient {
-    /// Подключиться с использованием пути из переменной окружения или пути по умолчанию.
-    pub async fn connect() -> Result<WorkloadApiClient, WorkloadApiError>;
+    /// Подключиться с помощью переменной окружения / пути к сокету по умолчанию.
+    public async fn connect() -> Result<WorkloadApiClient, WorkloadApiError>;
 
-    /// Подключиться к явно указанному пути UDS (тесты / нестандартные развёртывания).
-    pub async fn connect_to(socket_path: &Text)
+    /// Подключиться к явно указанному пути UDS (для тестов / нестандартных развёртываний).
+    public async fn connect_to(socket_path: &Text)
         -> Result<WorkloadApiClient, WorkloadApiError>;
 
-    pub fn socket_path(&self) -> &Text;
+    public fn socket_path(&self) -> &Text;
 
-    /// Однократное получение X.509-SVID. Для приложений с поддержкой ротации используйте
+    /// Однократный запрос X.509-SVID. Для приложений с поддержкой ротации используйте
     /// `x509_svid_stream`, который выдаёт обновления при каждой ротации.
-    pub async fn fetch_x509_svid(&self)
+    public async fn fetch_x509_svid(&self)
         -> Result<X509SvidResponse, WorkloadApiError>;
 
-    /// Потоковые обновления X.509-SVID. Выдаёт элемент при каждой ротации и
-    /// изменении пакета доверия. Учитывает `token` для отмены.
-    pub fn x509_svid_stream(&self, token: &CancellationToken) -> X509SvidStream;
+    /// Потоковые обновления X.509-SVID. Выдаёт события при каждой ротации и
+    /// изменении набора доверия. Учитывает `token` для отмены.
+    public fn x509_svid_stream(&self, token: &CancellationToken) -> X509SvidStream;
 
-    /// Получить подписанный JWT-SVID для указанных аудиторий. Параметр `subject`
-    /// необязателен — если опущен, агент выбирает идентичность по умолчанию
+    /// Запросить подписанный JWT-SVID для указанных аудиторий. `subject`
+    /// необязателен — если он не задан, агент выбирает идентичность по умолчанию
     /// для этой рабочей нагрузки.
-    pub async fn fetch_jwt_svid(
+    public async fn fetch_jwt_svid(
         &self,
         audiences: &[Text],
         subject: Maybe<&SpiffeId>,
     ) -> Result<JwtSvidResponse, WorkloadApiError>;
 
-    /// Потоково получать обновления пакетов доверия JWT.
-    pub fn jwt_bundles_stream(&self, token: &CancellationToken) -> JwtBundlesStream;
+    /// Поток обновлений наборов доверия JWT.
+    public fn jwt_bundles_stream(&self, token: &CancellationToken) -> JwtBundlesStream;
 
-    /// Проверить JWT-SVID для указанной аудитории с помощью собственного
-    /// пакета агента — удобно, если вы не хотите управлять пакетами самостоятельно.
-    pub async fn validate_jwt_svid(
+    /// Провалидировать JWT-SVID для указанной аудитории с помощью собственного
+    /// набора агента — удобно, если не хотите управлять наборами самостоятельно.
+    public async fn validate_jwt_svid(
         &self,
         audience: &Text,
         token: &Text,
     ) -> Result<JwtSvid, WorkloadApiError>;
 
-    pub async fn close(&self) -> Result<(), WorkloadApiError>;
+    public async fn close(&self) -> Result<(), WorkloadApiError>;
 }
 ```
 
-`X509SvidStream` и `JwtBundlesStream` оба реализуют
+И `X509SvidStream`, и `JwtBundlesStream` реализуют
 [`Stream`](/ru/docs/stdlib/async#stream) и
 [`AsyncIterator`](/ru/docs/stdlib/async#stream) — используйте либо
 `.poll_next(cx)`, либо `for await item in stream { ... }`.
@@ -374,8 +364,8 @@ implement WorkloadApiClient {
 ```verum
 public type WorkloadApiError is
     | NoEndpointConfigured              // SPIFFE_ENDPOINT_SOCKET не задана/пуста + нет пути по умолчанию
-    | ConnectFailed(UnixError)          // не удалось подключиться к сокету
-    | HandshakeFailed(Text)             // рукопожатие gRPC / ошибка TLS
+    | ConnectFailed(UnixError)          // сбой подключения к сокету
+    | HandshakeFailed(Text)             // ошибка рукопожатия gRPC / TLS
     | RpcError { code: Int, message: Text }
     | ResponseMalformed(Text)
     | SvidParseError(SpiffeIdError)     // некорректный SPIFFE ID в возвращённом SVID
@@ -384,13 +374,13 @@ public type WorkloadApiError is
     | Closed;                            // клиент уже закрыт
 ```
 
-### Краткий пример — однократное получение SVID {#quick-example-fetch-an-svid-once}
+### Быстрый пример — однократное получение SVID {#quick-example-fetch-an-svid-once}
 
 ```verum
 mount core.security.spiffe.workload_api.{WorkloadApiClient};
 
 async fn get_my_identity() -> Result<(), Error> {
-    // connect() автоматически разрешает переменную окружения SPIFFE_ENDPOINT_SOCKET
+    // connect() автоматически определяет переменную окружения SPIFFE_ENDPOINT_SOCKET
     // или откатывается к пути по умолчанию.
     let client = WorkloadApiClient.connect().await?;
     let resp = client.fetch_x509_svid().await?;
@@ -398,11 +388,11 @@ async fn get_my_identity() -> Result<(), Error> {
     let me = &resp.svids[0];
     print(f"I am: {me.id().to_uri()}");
     print(f"My cert expires at: {me.expires_at()}");
-    Ok(())
+    Result.Ok(())
 }
 ```
 
-### Краткий пример — автоматическая ротация {#quick-example-rotate-automatically}
+### Быстрый пример — автоматическая ротация {#quick-example-rotate-automatically}
 
 ```verum
 mount core.async.task;
@@ -415,13 +405,13 @@ async fn run_with_rotation(mut app_tls_config: TlsConfig) {
     // Поток выдаёт свежие SVID каждый раз, когда SPIRE выполняет их ротацию.
     let mut stream = client.x509_svid_stream(&token);
 
-    // Фоновая задача, перезагружающая конфигурацию TLS при каждом новом SVID.
-    // Отмените `token`, чтобы корректно завершить поток.
-    task.spawn(async move {
+    // Фоновая задача, перезагружающая конфигурацию TLS при поступлении нового SVID.
+    // Отмените `token`, чтобы корректно остановить поток.
+    task.spawn(async {
         for await update in stream {
             match update {
-                Ok(resp) => reload_tls(&mut app_tls_config, &resp.svids[0]),
-                Err(e)   => log_error(&f"SVID stream error: {e}"),
+                Result.Ok(resp) => reload_tls(&mut app_tls_config, &resp.svids[0]),
+                Result.Err(e)   => log_error(&f"SVID stream error: {e}"),
             }
         }
     });
@@ -430,39 +420,39 @@ async fn run_with_rotation(mut app_tls_config: TlsConfig) {
 }
 ```
 
-Этот паттерн лежит в основе `SpiffeAuthLayer` и `SpiffeClientTransport` из
-[`net/weft/spiffe.vr`](/ru/docs/stdlib/net/weft/overview) — они управляют
-потоком SVID в фоне и передают свежие учётные данные стеку TLS.
+Именно этот шаблон лежит в основе `SpiffeAuthLayer` и `SpiffeClientTransport` из
+[`net/weft/spiffe.vr`](/ru/docs/stdlib/net/weft/overview) — они управляют потоком
+SVID в фоне и передают свежие учётные данные в стек TLS.
 
 ---
 
-## Паттерны развёртывания {#deployment-patterns}
+## Схемы развёртывания {#deployment-patterns}
 
-### mTLS со SPIFFE (взаимодействие сервисов) {#mtls-with-spiffe-service-to-service}
+### mTLS со SPIFFE (сервис-сервис) {#mtls-with-spiffe-service-to-service}
 
 ```
      ┌───────────┐   ┌────────────┐   ┌───────────┐
-     │ Сервис A  │   │ Агент      │   │ Сервис B  │
+     │ Сервис A  │   │   Агент    │   │ Сервис B  │
      │           │   │   SPIRE    │   │           │
      └─────┬─────┘   └─────┬──────┘   └─────┬─────┘
            │ attach()       │                │ attach()
            ▼                ▼                ▼
        X509Svid        (ротация             X509Svid
-       (пакет)         каждые 30 мин)       (пакет)
+       (bundle)        каждые 30 мин)       (bundle)
                                           
-       A общается по TLS с B:
-         рукопожатие:  A предъявляет свой X509Svid (клиентский серт.)
-                       B проверяет его по своему пакету доверия
-                       A проверяет серт. B по своему пакету доверия
-         авторизация:  A сверяет SPIFFE ID в SAN серт. B
-                       со своим списком разрешений; B делает то же самое
+       A общается с B по TLS:
+         рукопожатие: A предъявляет свой X509Svid (клиентский сертификат)
+                      B проверяет его по своему набору доверия
+                      A проверяет сертификат B по своему набору доверия
+         авторизация: A проверяет SPIFFE ID в SAN сертификата B
+                      по списку разрешённых; B делает то же самое
 ```
 
-### Bearer-токен JWT-SVID {#jwt-svid-bearer-token}
+### Токен-предъявитель JWT-SVID {#jwt-svid-bearer-token}
 
 ```
      ┌───────────┐      ┌────────────┐    ┌──────────┐
-     │ Сервис A  │      │   SPIRE    │    │  API GW  │
+     │ Сервис A  │      │   Агент    │    │  API GW  │
      └─────┬─────┘      └─────┬──────┘    └────┬─────┘
            │ fetch_jwt_svid    │                 │
            │  (audience=gw)    ▼                 │
@@ -474,9 +464,9 @@ async fn run_with_rotation(mut app_tls_config: TlsConfig) {
            │                                     │
            │ GET /api  Authorization: Bearer <jwt>
            │─────────────────────────────────────▶
-           │                                     │ проверить подпись по пакету
-           │                                     │ проверить sub по ACL
-           │                                     │ проверить, что aud содержит "gw"
+           │                                     │ проверить подпись по набору доверия
+           │                                     │ проверить соответствие sub ACL
+           │                                     │ проверить наличие "gw" в aud
            │                                     │ продолжить
 ```
 
@@ -487,52 +477,49 @@ async fn run_with_rotation(mut app_tls_config: TlsConfig) {
 ### Дисциплина доменов доверия {#trust-domain-discipline}
 
 Рабочие нагрузки внутри одного домена доверия неявно доверяют выданным SPIRE
-SVID друг друга. Федерация между доменами доверия требует обмена *пакетами
-доверия* — администратор домена доверия публикует свой пакет, а участники
-импортируют его, чтобы доверять чужим SVID.
+SVID друг друга. Федерация между доменами доверия требует обмена *наборами
+доверия* (bundles) — администратор домена доверия публикует свой набор; узлы
+импортируют его, чтобы доверять его SVID.
 
 Не смешивайте домены доверия небрежно. Создание `spiffe://staging/` и
-`spiffe://prod/` с общим пакетом доверия эквивалентно выдаче рабочим
-нагрузкам staging-среды производственной идентичности.
+`spiffe://prod/` с общим набором доверия эквивалентно выдаче тестовым рабочим
+нагрузкам (staging) промышленной идентичности (production).
 
 ### Ротация SVID {#svid-rotation}
 
-Рабочая нагрузка, которая не подхватывает ротацию пакета доверия, выйдет из
-строя при истечении срока действия своего SVID. Всегда подписывайтесь на
-поток — не ограничивайтесь однократным `fetch_*` с вечным кэшированием.
+Рабочая нагрузка, которая не подхватывает ротацию наборов доверия, откажет в работе,
+когда истечёт срок действия её SVID. Всегда подписывайтесь на поток — не ограничивайтесь
+однократным вызовом `fetch_*` с вечным кэшированием.
 
 ### Защита закрытого ключа {#private-key-protection}
 
-`X509Svid.private_key` является чувствительным ресурсом. Никогда:
+Поле `X509Svid.private_key` конфиденциально. Никогда:
 
-- Не записывайте его в журналы.
+- Не записывайте его в журнал.
 - Не передавайте его за пределы рабочей нагрузки.
-- Не сохраняйте его на диск без шифрования.
+- Не сохраняйте на диск без шифрования.
 
-Доставка SPIRE через локальный сокет домена Unix спроектирована так, чтобы
-удерживать ключ в памяти процесса; он никогда не касается диска.
+Доставка через SPIRE по локальному сокету домена Unix спроектирована так, чтобы
+ключ оставался в памяти процесса; он никогда не касается диска.
 
-Затирайте память при освобождении с помощью [`zeroise`](/ru/docs/stdlib/subtle)
-(запланировано на P1).
+Очищайте байты секретного ключа перед освобождением с помощью
+[`core.subtle.zeroize.secure_zero`](/ru/docs/stdlib/subtle#zeroise-clearing-secrets-from-memory).
 
 ### Расхождение часов {#clock-skew}
 
-Срок действия SVID задаётся по абсолютному времени. Рабочая нагрузка с
-сильно сбитыми часами будет либо передерживать просроченный сертификат
-(выигрывает злоумышленник), либо отклонять действительные SVID (отказ в
-обслуживании самой себе). Запускайте NTP. Отказывайтесь запускаться при
-расхождении часов более 5 минут.
+Срок действия SVID — это абсолютное время. Рабочая нагрузка с сильно сдвинутыми
+часами либо будет продолжать использовать просроченный сертификат (выигрывает
+злоумышленник), либо отклонит действительные SVID (отказ в обслуживании самой
+себе). Используйте NTP. Запрещайте запуск при расхождении часов > 5 мин.
 
 ### Чего этот модуль не делает {#what-this-module-doesn-t-do}
 
-- Он не запускает SPIRE. Вам необходимо развёртывание SPIRE — сервер
-  (выдающий SVID), агент (локальный сокет, с которым общается этот модуль)
-  и аттестаторы (механизм, с помощью которого агент проверяет, какой именно
-  процесс подключается).
-- Он не управляет распространением пакетов доверия. Пакеты приходят от
-  агента SPIRE (через тот же Workload API), а федерация пакетов обрабатывается
-  на уровне сервера.
-- Он не заменяет стандартную проверку TLS-сертификатов в вышестоящем коде —
+- Он не запускает SPIRE. Вам необходимо развёртывание SPIRE — сервер (выдающий SVID),
+  агент (локальный сокет, с которым общается этот модуль) и аттестаторы (механизм,
+  с помощью которого агент проверяет, какой процесс подключается).
+- Он не управляет распространением наборов доверия. Наборы поступают от агента SPIRE
+  (через тот же Workload API), а федерация наборов настраивается на уровне сервера.
+- Он не заменяет стандартную проверку сертификатов TLS в вышележащем коде —
   используйте его как источник материала для `TlsConfig`, а не как отдельный
   верификатор.
 
@@ -542,20 +529,20 @@ SVID друг друга. Федерация между доменами дов�
 
 | Файл | Назначение |
 |---|---|
-| `core/security/spiffe/id.vr` | Тип `SpiffeId` — разбор + валидация |
-| `core/security/spiffe/svid.vr` | `X509Svid`, `JwtSvid`, пакеты доверия, ответы |
-| `core/security/spiffe/workload_api.vr` | Клиент SPIRE Workload API |
-| `core/security/spiffe/mod.vr` | Публичные реэкспорты |
+| `core/security/spiffe/id.vr` | тип `SpiffeId` — разбор + валидация |
+| `core/security/spiffe/svid.vr` | `X509Svid`, `JwtSvid`, наборы доверия, ответы |
+| `core/security/spiffe/workload_api.vr` | клиент SPIRE Workload API |
+| `core/security/spiffe/mod.vr` | публичные реэкспорты |
 
 ## Связанные модули {#related-modules}
 
 - [`net.weft.spiffe`](/ru/docs/stdlib/net/weft/spiffe) — промежуточное ПО HTTP,
-  оборачивающее эти типы для по-запросной SPIFFE-аутентификации.
+  которое оборачивает эти типы для по-запросной аутентификации SPIFFE.
 - [`core.net.tls`](/ru/docs/stdlib/net/tls/) — потребляет `X509Svid` как
-  сертификат идентичности и `X509BundleSet` как корни доверия.
-- [`core.security.secrets`](/ru/docs/stdlib/security/secrets) — если кроме
-  идентичности вам нужен секрет (например, пароль БД), получайте его из
-  хранилища секретов.
+  сертификат идентичности + `X509BundleSet` как корневые сертификаты доверия.
+- [`core.security.secrets`](/ru/docs/stdlib/security/secrets) — если помимо
+  идентичности вам нужен секрет (например, пароль БД), получите его из хранилища
+  секретов.
 
 ## Ссылки {#references}
 

@@ -1,25 +1,25 @@
 ---
 sidebar_position: 1
-title: 文法（EBNF）
-description: "Verum の字句文法および構文文法の完全な定義 — 権威ある公式仕様。"
+title: 文法 (EBNF)
+description: Verum の字句文法および構文文法の完全な仕様 — 規範的リファレンス。
 locale: "ja"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "8125e9bd4f23415d"
+canonicalSha256: "869dac0f4f6e4ea4"
 slug: "/ja/docs/reference/grammar-ebnf"
 ---
 
 # 文法 — EBNF {#grammar-ebnf}
 
-このページは Verum の具象構文に関する権威ある仕様です。完全な EBNF は 2,500 行弱（バージョン **3.0**）に及び、プロジェクト内のすべてのパーサ、IDE 統合、および証明ツールはこれに適合する必要があります。
+形式文法（`grammar/verum.ebnf`）は、Verum の表層構文全体を定義するものであり、プロジェクト内のすべてのパーサー、IDE 統合、および証明ツールはこれに準拠します。
 
-:::info{title="ステータス"}
-バージョン 3.0 — プロダクションレディ · 形式仕様。
-すべてのパーサ、IDE ツール、および証明ツールはこの文法に適合**しなければなりません**。
+:::info{title="規範的仕様"}
+バージョン 3.0 — 形式文法仕様。
+すべてのパーサー、IDE ツール、および証明ツールは `grammar/verum.ebnf` に準拠します。
 :::
 
-## 表記規則 {#reading-conventions}
+## 読み方と表記規則 {#reading-conventions}
 
-この文法では、以下のメタ記号を用いた **ISO スタイルの EBNF** を使用します。
+本仕様の文法では、以下のメタ記号を用いた **ISO 形式の EBNF** を使用します：
 
 | 記法 | 意味 |
 |---|---|
@@ -30,38 +30,37 @@ slug: "/ja/docs/reference/grammar-ebnf"
 | `{...}` | 繰り返し（0回以上） |
 | `(...)` | グループ化 |
 | `'literal'` または `"literal"` | 終端記号 |
-| `..` | 文字範囲（例: `'a'..'z'`） |
+| `..` | 文字範囲（例：`'a'..'z'`） |
 | `(* ... *)` | ソース内のコメント |
 | `epsilon` | 空生成規則 |
 
-規則名は **`snake_case`** です。終端記号は引用符で囲みます。
+規則名は **`snake_case`** で表記し、終端記号は引用符で囲みます。
 
 ## 文法に組み込まれた設計原則 {#design-principles-encoded-in-the-grammar}
 
-すべての生成規則は意図的な言語設計上の決定を反映しています。全体を貫く6つの原則は次のとおりです。
+すべての生成規則は意図的な言語設計の判断を反映しています。特に以下の 6 つの原則が全体に行き渡っています：
 
-1. **予約キーワードは厳密に3語のみ** — `let`、`fn`、`is`。その他はすべて文脈依存です。
-2. **統一された型定義** — `type T is …` により、レコード、バリアント、プロトコル、シグマ型、エイリアス、存在型をすべてカバーします。
-3. **明示的なコンテキストシステム** — 関数が依存するコンテキストに対して `using [...]` の記述が必須です。
-4. **3階層の参照** — `&T`、`&checked T`、`&unsafe T`。
+1. **最小限のコア予約語彙** — `let`、`fn`、`is` の 3 語がコア予約キーワードであり、加えて 51 個のトークンが変数束縛位置で拒否されます（束縛不可能な識別子は合計 54 個）。それ以外のキーワードはすべて文脈依存です。[キーワード](/ja/docs/reference/keywords)を参照してください。
+2. **統一された型定義** — `type T is …` は、レコード、バリアント、プロトコル、シグマ型、帰納的型／余帰納的型、型エイリアス、存在型を網羅します。
+3. **明示的なコンテキストシステム** — `using [...]` は関数が依存する実行時コンテキストを宣言します。
+4. **3階層の参照モデル** — `&T`、`&checked T`、`&unsafe T`。
 5. **`!` 接尾辞マクロの廃止** — すべてのコンパイル時構文には `@` を使用します。
-6. **`is` 演算子による `matches!()` の置き換え** — 式の中でパターンを第一級として扱えます。
+6. **`is` 演算子によるパターン判定マクロの置き換え** — パターンは式の中で第一級として扱われます（`value is Some(x)`）。
 
 ---
 
-## 第1層 — 字句文法 {#layer-1-lexical-grammar}
+## レイヤー 1 — 字句文法 {#layer-1-lexical-grammar}
 
 ### 1.1 空白文字とコメント {#1-1-whitespace-and-comments}
 
 ```ebnf
 whitespace      = ' ' | '\t' | '\r' | '\n' ;
 line_comment    = '//' , { char_except_newline } , '\n' ;
-block_comment   = '/*' , { char_except_star_slash } , '*/' ;
+block_comment   = '/*' , { block_comment | char_except_star_slash } , '*/' ;
 comment         = line_comment | block_comment ;
 ```
 
-ブロックコメントはネスト**しません**（レキサを単純に保つための意図的な設計です）。
-ドキュメントコメントは表層構文の糖衣構文です（`///` → `@doc("…")`）。
+ブロックコメントは任意の深さで**ネスト**でき（`/* outer /* inner */ still outer */`）、字句解析器（`crates/verum_lexer/src/token.rs::skip_block_comment`）によって追跡されます。ドキュメンテーションコメントは表層構文糖（`///` → `@doc("…")`）です。
 
 ### 1.2 識別子 {#1-2-identifiers}
 
@@ -72,39 +71,63 @@ identifier      = ident_start , { ident_continue } ;
 type_param_name = uppercase_letter , { ident_continue } ;
 ```
 
-`letter` と `digit` は ASCII に加えて Unicode（`unicode_letter`、`unicode_digit`）を受け入れます — Verum のソースコードは完全に Unicode 対応です。型パラメータ名は慣例としてアッパーキャメルケース（UpperCamelCase）にします。
+`letter` と `digit` は ASCII に加えて Unicode（`unicode_letter`、`unicode_digit`）を受け入れます — Verum のソースコードは完全に Unicode 対応です。型パラメータ名は慣例として UpperCamelCase を用います。
 
 ### 1.3 キーワード {#1-3-keywords}
 
-#### 予約語（3語） {#reserved-3}
+#### コア予約語 (3) {#core-reserved-3}
 
 ```ebnf
 reserved_keyword = 'let' | 'fn' | 'is' ;
 ```
 
-これらはいかなる状況下でも識別子として使用*できません*。
+これら 3 つのコアトークンはあらゆる場所で予約されており、識別子として使用することはできません。
 
-#### 文脈依存キーワード（約60語） {#contextual-60}
+#### 文法キーワード群と `lexer_only_reserved` {#grammar-keyword-groups-and-lexeronlyreserved}
 
-EBNF ソースと同様にグループ化されています。
+```ebnf
+primary_keyword     = 'type' | 'where' | 'using' ;
+control_flow        = 'if' | 'else' | 'match' | 'return'
+                    | 'for' | 'while' | 'loop' | 'break' | 'continue' ;
+async_keywords      = 'async' | 'await' | 'spawn' | 'defer' | 'errdefer'
+                    | 'try' | 'yield' | 'throws' | 'select' | 'nursery' ;
+modifiers           = 'pub' | 'mut' | 'const' | 'unsafe' | 'pure' ;
+ffi_keywords        = 'ffi' ;
+module_keywords     = 'module' | 'mount' | 'implement' | 'context' | 'protocol' | 'extends' ;
+additional_keywords = 'self' | 'super' | 'cog' | crate_alias | 'static' | 'meta'
+                    | 'provide' | 'finally' | 'recover' | 'invariant'
+                    | 'decreases' | 'stream' | 'tensor' | 'affine' | 'linear'
+                    | 'public' | 'internal' | 'protected'
+                    | 'ensures' | 'requires' | 'result' | 'some' ;
+proof_keywords      = 'theorem' | 'lemma' | 'axiom' | 'corollary' | 'proof' | 'calc'
+                    | 'have' | 'show' | 'suffices' | 'obtain' | 'by' | 'qed'
+                    | 'induction' | 'cases' | 'contradiction' | 'forall' | 'exists' ;
 
-| グループ | キーワード |
-|---|---|
-| **基本** | `type`, `where`, `using` |
-| **制御フロー** | `if`, `else`, `match`, `return`, `for`, `while`, `loop`, `break`, `continue` |
-| **非同期 / 並行性** | `async`, `await`, `spawn`, `defer`, `errdefer`, `try`, `yield`, `throws`, `select`, `nursery` |
-| **修飾子** | `pub`, `mut`, `const`, `unsafe`, `pure` |
-| **FFI** | `ffi` |
-| **モジュールシステム** | `module`, `mount`, `implement`, `context`, `protocol`, `extends` |
-| **その他** | `self`, `super`, `crate`, `static`, `meta`, `provide`, `finally`, `recover`, `invariant`, `decreases`, `stream`, `tensor`, `affine`, `linear`, `public`, `internal`, `protected`, `ensures`, `requires`, `result`, `some` |
-| **証明 DSL** | `theorem`, `lemma`, `axiom`, `corollary`, `proof`, `calc`, `have`, `show`, `suffices`, `obtain`, `by`, `qed`, `induction`, `cases`, `contradiction`, `forall`, `exists` |
-| **AST 整合用** | `ref`, `move`, `as`, `in`, `Self`, `private`, `checked`, `view`, `extern`, `cofix`, `dyn`, `biased` |
+(* 上記のグループに属さない、束縛位置で予約された字句解析器トークン *)
+lexer_only_reserved = 'as' | 'checked' | 'cofix' | 'coinductive' | 'extern'
+                    | 'false' | 'in' | 'inductive' | 'inject' | 'lift'
+                    | 'move' | 'private' | 'quote' | 'ref' | 'throw'
+                    | 'true' | 'typeof' | 'unknown' | 'view' | 'with' ;
 
-`default` は文法のキーワードリストには含まれません — `fn default()` や `T.default()` を引き続きパースできるよう、`impl_item` 内で文脈依存識別子として扱われます。
+keyword             = reserved_keyword | primary_keyword | control_flow
+                    | async_keywords | modifiers | ffi_keywords
+                    | module_keywords | additional_keywords | proof_keywords
+                    | lexer_only_reserved ;
+```
+
+変数束縛位置（`let <name> = ...`、関数パラメータ、およびパターン束縛）では、**54 個の識別子が束縛不可能**です：
+
+- **3 個のコア予約キーワード**：`let`、`fn`、`is`。
+- **`crates/verum_fast_parser/src/pattern.rs` で `error<E071>` により拒否される 45 個の追加キーワード**（合計 48 個の `E071` キーワード。制御フロー語、`view`、`checked`、`async`、`move`、`in`、`as`、`type`、`where`、`with`、`const`、`static`、`unsafe`、`public`、`pub`、`private`、`mount`、`try`、`throw`、`throws`、`defer`、`errdefer`、`finally`、`ffi`、`extern`、`affine`、`linear`、`tensor`、`inductive`、`coinductive`、`cofix`、`decreases`、`inject`、`quote`、`lift`、`typeof`、`unknown` を含みます）。
+- **6 個の特殊なパターン、リテラル、またはレシーバートークン**：`mut`、`ref`、`true`、`false`、`self`、`Self`。
+
+すべての予約済み・束縛不可能・文脈依存キーワードの完全な 3 階層分類については、[キーワード](/ja/docs/reference/keywords)を参照してください。
+
+`default` は字句解析器上のキーワードではありません — 通常の識別子としてパースされ、`impl_item` 内部でのみ文脈的に検査されるため、`fn default()` や `T.default()` を問題なくパースできます。`cog` は正規のルートモジュールキーワードであり、`crate_alias = 'crate'` は互換性のために同一トークンとして字句解析されます。
 
 ### 1.4 リテラル {#1-4-literals}
 
-#### 1.4.1 数値リテラル {#1-4-1-numeric}
+#### 1.4.1 数値 {#1-4-1-numeric}
 
 ```ebnf
 decimal_lit     = dec_digit , { dec_digit | '_' } ;
@@ -122,49 +145,56 @@ float_lit       = decimal_lit , '.' , decimal_lit , [ exponent ] , [ float_suffi
 exponent        = ( 'e' | 'E' ) , [ '+' | '-' ] , decimal_lit ;
 ```
 
-数字列の内部であればどこでもアンダースコアを使用できます（`1_000_000`）。接尾辞の前にアンダースコアを置く必要はありません（`42i32`）。
+数字内の任意の位置にアンダースコアを含めることができます（`1_000_000`）。10 進、8 進、2 進リテラルではサフィックスの前にアンダースコアは不要です（`42i32`）。16 進リテラルでは、16 進数字との曖昧さを避けるためサフィックスの前にアンダースコアを使用します（`0xFF_u8`）。字句解析器は小数点のない科学的記数法の浮動小数点数（`1e10`）および IEEE 754 16 進浮動小数点数（`0x1.8p10`）もサポートしています。
 
-#### 1.4.2 テキストリテラル {#1-4-2-text}
+#### 1.4.2 テキスト、バイト、文字 {#1-4-2-text-bytes-and-characters}
 
-Verum には**2種類のテキストリテラル形式**があります（意図的に最小限に抑えられています）。
+Verum には（意図的に最小限に抑えられた）**2種類のテキストリテラル形式**があります：
 
 ```ebnf
 plain_string    = '"' , { string_char | escape_seq } , '"' ;
 raw_multiline   = '"""' , raw_multiline_content , '"""' ;
 string_lit      = plain_string | raw_multiline ;
+
 byte_string_lit = 'b' , '"' , { byte_string_char | byte_escape_seq } , '"' ;
+byte_lit        = 'b' , "'" , ( byte_string_char | byte_escape_seq ) , "'" ;
 char_lit        = "'" , ( char | escape_seq ) , "'" ;
 ```
 
-三重引用符は**常に生（raw）かつ複数行対応**です。`"""` をリテラルとして埋め込むには、4つの引用符（`"""" ... """"`）を使用します。Rust 風の `r#"…"#` は**意図的に廃止**されました。
+三重引用符（`"""..."""`）は**常に raw かつ複数行対応**です。文字通り `"""` を埋め込むには、引用符を二重にします（`"""" ... """"`）。Rust 風の `r#"…"#` raw 文字列は正規構文には含まれません。単一バイトリテラル（`b'x'`、`b'\n'`、`b'\x41'`）は `Byte`（`UInt8`）を生成し、式とパターンの双方で有効です。
 
 ```ebnf
-escape_seq = '\' , ( 'n' | 'r' | 't' | '0' | 'a' | 'b' | 'f' | 'v'
-                  | '\' | '"' | "'"
-                  | 'x' , hex_digit , hex_digit
-                  | 'u' , '{' , hex_sequence , '}' ) ;
+escape_seq      = '\' , ( 'n' | 'r' | 't' | '0' | 'a' | 'b' | 'f' | 'v'
+                        | '\' | '"' | "'"
+                        | 'x' , hex_digit , hex_digit
+                        | 'u' , '{' , hex_sequence , '}' ) ;
+byte_escape_seq = '\' , ( 'n' | 'r' | 't' | '0' | '\' | "'" | '"'
+                        | 'x' , hex_digit , hex_digit ) ;
 ```
 
 #### 1.4.3 フォーマット文字列（補間） {#1-4-3-format-strings-interpolation}
 
 ```ebnf
 interpolated_string = interpolated_prefix , '"' , { string_char | interpolation } , '"' ;
+interpolated_prefix = 'f' | 'fmt' ;
 interpolation       = '{' , expression , [ ':' , format_spec ] , '}' ;
+format_spec         = { format_spec_char } ;
+format_spec_char    = letter | digit | '.' | '<' | '>' | '^' | '+' | '-' | ' ' | '#' | '0' ;
 ```
 
-任意の式を埋め込むことができます: `f"x = {x}, y = {y + 1:.3}"`。
+任意の式を補間できます：`f"x = {x}, y = {y + 1:.3}"`。三重引用符の `f"""..."""` は raw 複数行テキストと `{...}` 補間を組み合わせます。
 
 #### 1.4.4 タグ付きリテラル {#1-4-4-tagged-literals}
 
 ```ebnf
-tagged_literal      = format_tag , '#' , tagged_content ;
-tagged_content      = plain_string | raw_multiline ;
+tagged_literal       = format_tag , '#' , tagged_content ;
+tagged_content       = plain_string | raw_multiline ;
 
-tagged_interpolated = format_tag , '#' , tagged_interpolated_content ;
+tagged_interpolated  = format_tag , '#' , tagged_interpolated_content ;
 tagged_interpolation = '${' , expression , '}' ;
 ```
 
-フォーマットタグにより、カテゴリ別の**コンパイル時コンテンツ検証**が可能になります。
+フォーマットタグにより、カテゴリ別の**コンパイル時コンテンツ検証**が可能になります：
 
 | カテゴリ | タグ |
 |---|---|
@@ -172,17 +202,17 @@ tagged_interpolation = '${' , expression , '}' ;
 | クエリ言語 | `sql`, `gql`, `graphql`, `cypher`, `sparql` |
 | パターンマッチング | `rx`, `re`, `regex`, `glob`, `xpath`, `jpath` |
 | 識別子 | `url`, `uri`, `email`, `path`, `mime`, `uuid`, `urn` |
-| 時間・日付 | `d`, `dur`, `tz`, `date`, `time`, `datetime` |
-| ネットワーク | `ip`, `cidr`, `mac`, `host` |
-| バージョン管理 / エンコーディング | `ver`, `semver`, `b64`, `hex`, `pct` |
+| 時間・日時 | `d`, `dur`, `tz`, `date`, `time`, `datetime` |
+| ネットワーキング | `ip`, `cidr`, `mac`, `host` |
+| バージョニング / エンコーディング | `ver`, `semver`, `b64`, `hex`, `pct` |
 | 構造化データ | `mat`, `vec`, `interval`, `ratio`, `tensor` |
-| コード / DSL | `sh`, `css`, `lua`, `asm`, `contract` |
-| 科学技術 | `chem`, `music`, `geo` |
+| コード / DSL | `sh`, `cli`, `css`, `lua`, `asm`, `contract` |
+| 科学計算 | `chem`, `music`, `geo` |
 | カスタム | 任意の `identifier` |
 
-`json#"…"`、`sql#"""…"""`、`rx#"…"`、`url#"…"` — パーサはタグに対応するバリデータへディスパッチし、コンパイル時に対応するセマンティック型（`JsonValue`、`SqlQuery`、`Regex`、`Url` …）を構築します。不正な内容は実行時例外ではなく**コンパイルエラー**になります。
+`json#"…"`, `sql#"""…"""`, `rx#"…"`, `url#"…"` のように記述すると、パーサーはタグのバリデータにディスパッチし、コンパイル時に対応するセマンティック型（`JsonValue`、`SqlQuery`、`Regex`、`Url`、…）を構築します。不正な内容は実行時例外ではなく**コンパイルエラー**になります。
 
-#### 1.4.5 複合リテラルと文脈適応リテラル {#1-4-5-composite-context-adaptive-literals}
+#### 1.4.5 複合リテラルおよび文脈適応リテラル {#1-4-5-composite-context-adaptive-literals}
 
 ```ebnf
 composite_literal = identifier , '#' , composite_body ;
@@ -190,13 +220,13 @@ composite_body    = composite_string | composite_paren | composite_bracket | com
                     (* identifier#"…" | #( … ) | #[ … ] | #{ … } *)
 
 context_adaptive_lit = bare_token ;
-bare_token       = identifier | hex_color_literal | at_literal | dollar_literal ;
+bare_token        = identifier | hex_color_literal | at_literal | dollar_literal ;
 hex_color_literal = '#' , hex_digit , hex_digit , hex_digit
                   , hex_digit , hex_digit , hex_digit
                   , [ hex_digit , hex_digit ] ;
 ```
 
-#### 1.4.6 真偽値リテラル {#1-4-6-boolean}
+#### 1.4.6 真偽値 {#1-4-6-boolean}
 
 ```ebnf
 bool_lit = 'true' | 'false' ;
@@ -214,21 +244,22 @@ assign_op      = '=' | '+=' | '-=' | '*=' | '/=' | '%='
                | '&=' | '|=' | '^=' | '<<=' | '>>=' ;
 range_op       = '..' | '..=' ;
 pipe_op        = '|>' ;
+compose_op     = '>>' | '<<' ;
 arrow_op       = '->' | '=>' ;
 optional_chain = '?.' ;
 null_coalesce  = '??' ;
 ```
 
-`implies` と `<->` は仕様記述用の結合子です。`requires` および `ensures` の中では受理されますが、通常の式において `a implies b` を書くと拒否されます — チェッカはその演算子にプロトコル実装が必要であると報告しますが、`core/` 内のどの型もそれを提供していません。実行時の含意には `!a || b` と記述してください。
+`implies` と `<->` は、`requires`、`ensures`、および証明命題で使用できる仕様結合子です。通常の実行時式で含意を表す場合は `!a || b` と書きます。
 
 ```verum
-fn f(x: Int) -> Int
+fn preserve_positive(x: Int) -> Int
     requires x > 0 <-> x >= 1
     ensures  result > 0 implies x > 0
 { x }
 ```
 
-完全な優先順位については、[演算子](/ja/docs/reference/operators)を参照してください。
+優先順位の完全な一覧については、[演算子](/ja/docs/reference/operators)を参照してください。
 
 ### 1.6 区切り記号 {#1-6-punctuation}
 
@@ -240,9 +271,9 @@ punctuation = '(' | ')' | '[' | ']' | '{' | '}'
 
 ---
 
-## 第2層 — 構文文法 {#layer-2-syntactic-grammar}
+## レイヤー 2 — 構文文法 {#layer-2-syntactic-grammar}
 
-### 2.1 プログラムと項目 {#2-1-programs-and-items}
+### 2.1 プログラムとアイテム {#2-1-programs-and-items}
 
 ```ebnf
 program      = { program_item } ;
@@ -271,20 +302,21 @@ layer_def       = visibility , 'layer' , identifier ,
                   | '=' , identifier , { '+' , identifier } , ';' ) ;
 ```
 
-**レイヤ（layer）**は `provide` バインディングの名前付きグループであり、`+` で合成できます。
+**layer** は `provide` 束縛の名前付きグループであり、レイヤーは `+` で合成できます：
 
 ```verum
-layer DbLayer  { provide Pool = P { n: 1 }; }
+layer DbLayer  { provide Pool = Pool.new(1); }
 layer AppLayer = DbLayer + LogLayer;
 ```
 
-合成形式はレイヤを左から右へ受け取ります。初期化順序は提供されるコンテキスト間の依存関係から導出されるため、記述順がそのまま実行順になるわけではありません。
+合成形式はレイヤーを左から右へ受け取りますが、初期化順序は提供されるコンテキスト間の依存関係から導出されるため、記述順がそのまま実行順になるわけではありません。
 
 ### 2.2 可視性と属性 {#2-2-visibility-and-attributes}
 
 ```ebnf
-visibility      = ( 'public' | 'pub' ) , [ visibility_restriction ]
-                | 'internal' | 'protected' | 'private' | epsilon ;
+visibility             = ( 'public' | 'pub' ) , [ visibility_restriction ]
+                       | 'internal' | 'protected' | 'private' | epsilon ;
+visibility_restriction = '(' , ( 'cog' | crate_alias | 'super' | 'in' , path ) , ')' ;
 
 attribute_item = '@' , attribute , item ;
 attribute      = std_attribute
@@ -296,14 +328,14 @@ attribute_args = expression_list | named_arg_list ;
 named_arg_list = named_arg , { ',' , named_arg } , [ ',' ] ;
 named_arg      = identifier , ( '=' | ':' ) , expression ;
 
-std_attribute   = 'std' , [ '(' , context_group_identifier , ')' ] ;
+std_attribute        = 'std' , [ '(' , context_group_identifier , ')' ] ;
 specialize_attribute = 'specialize' ;
 derive_attribute     = 'derive' , '(' , identifier , { ',' , identifier } , ')' ;
 
-verify_attribute = 'verify' , '(' , verify_strategy_list , ')' ;
+verify_attribute     = 'verify' , '(' , verify_strategy_list , ')' ;
 verify_strategy_list = verify_strategy , { ',' , verify_strategy }
                      | '[' , verify_strategy , { ',' , verify_strategy } , ']' ;
-verify_strategy =
+verify_strategy      =
       'runtime' | 'static' | 'formal' | 'proof'
     | 'fast' | 'thorough' | 'reliable'
     | 'certified' | 'synthesize'
@@ -311,45 +343,45 @@ verify_strategy =
     | 'complexity_typed' ;
 ```
 
-`@verify` は特定のソルバではなく**セマンティック戦略**を選択します — コンパイラはルータに従ってアダプタまたはポートフォリオを選択します。[SMT ルーティング](/ja/docs/verification/smt-routing)を参照してください。
+`@verify` は特定のソルバーではなく**セマンティック戦略**を選択します — コンパイラはルーターに従ってアダプタまたはポートフォリオを選びます。[SMT ルーティング](/ja/docs/verification/smt-routing)を参照してください。
 
-受理される14種類の戦略は、厳密に単調な ν-順序数ラダー上に配置されています（ラダー全体については[段階的検証](/ja/docs/verification/gradual-verification)を参照してください）。リスト形式ではフォールバック列を連鎖させます。`@verify([proof, static, runtime])` はまず `proof` を実行し、失敗した場合に `static`、次に `runtime` へとフォールバックします。連鎖は左から最も信頼度の高い順に記述します。カーネルは `@verify([runtime, proof])` のような単調性に違反する連鎖を拒否します。`assume` はラダー外の脱出ハッチ（escape hatch）であり、連鎖内で使用すると残りの連鎖に対する検証が無効化され、`verum audit --assumptions` によって監査追跡されます。
+`verify_strategy` の 13 個の正規戦略は、狭義単調な ν-順序数ラダー上に配置されています（ラダー全体については[段階的検証](/ja/docs/verification/gradual-verification)を参照してください）。リスト形式はフォールバック列を連鎖させます：`@verify([proof, static, runtime])` は最初に `proof` を実行し、失敗すると `static`、続いて `runtime` へとフォールバックします。連鎖は信頼度の高いものから低いものの順に記述します。カーネルは `@verify([runtime, proof])` のような単調性に違反する連鎖を拒否します。`assume` はラダー外のエスケープハッチであり、連鎖内で使用すると残りの連鎖に対する検証を無効化し、`verum audit --assumptions` によって監査追跡されます。
 
-#### 属性の分類（アーキテクチャ再編） {#attribute-classification-the-architecture-rework}
+#### 属性の分類 {#attribute-classification}
 
-Verum の属性は、アーキテクチャ上次の2つのクラスに分かれます。
+Verum の属性は、アーキテクチャ上 2 つのクラスに分かれます：
 
-**1. コンパイラ内部の型付き属性** — パーサによって名前で認識され、その意味的形状は `verum_ast::attr::typed::*` に定義されています。Rust パス（TCB / パイプライン / 監査ウォーカー / CLI ドライバ）がコンパイル時にこれらに基づいてディスパッチするためです。
+**1. コンパイラ内部の型付き属性** — パーサーによって名前で認識されます。コンパイラパス（TCB、パイプライン、監査ウォーカー、および CLI ドライバー）がコンパイル時にこれらに基づいてディスパッチするため、その意味的形状は `verum_ast::attr::typed::*` に定義されています：
 
-| 属性 | 仕様 | ディスパッチ箇所 |
+| 属性 | 役割 | ディスパッチ箇所 |
 |---|---|---|
-| `@verify(strategy)` | §12 | `verum_smt::verify_strategy::extract_from_attributes` |
-| `@framework(name, "cite")` | §6 | `verum_kernel::axiom::load_framework_axioms` (TCB) |
-| `@framework_translate(s, t, "cite")` | Task C7b | `verum_cli::commands::audit::collect_framework_markers_from` |
-| `@extract[(target)]` / `@extract_witness[(target)]` / `@extract_contract[(target)]` | §8.6 | `verum_cli::commands::extract::collect_extract_requests` |
-| `@enact(epsilon = "...")` | §11 | `verum_cli::commands::audit::audit_epsilon` |
-| `@accessibility(λ)` | Diakrisis Axi-4 | audit walker |
-| `@quantity(0 \| 1 \| omega)` | §7.6 | type checker |
-| `@derive(Trait, ...)` | §8.7 | derive macros |
-| `@cfg(...)` | §3.2 | conditional compilation |
-| `@inline` / `@cold` / `@repr(C)` / 等 | misc | code generation hints |
-| `@arch_module(...)` | [ATS-V](../architecture-types/index.md) | `verum_kernel::arch` + ATS-V phase 6.5 |
+| `@verify(strategy)` | 検証ラダーの選択 | `verum_smt::verify_strategy::extract_from_attributes` |
+| `@framework(name, "cite")` | 信頼境界フレームワーク公理 | `verum_kernel::axiom::load_framework_axioms` |
+| `@framework_translate(s, t, "cite")` | フレームワーク間変換ブリッジ | `verum_cli::commands::audit::collect_framework_markers_from` |
+| `@extract[(target)]` / `@extract_witness[(target)]` / `@extract_contract[(target)]` | プログラム、証拠、契約の抽出 | `verum_cli::commands::extract::collect_extract_requests` |
+| `@enact(epsilon = "...")` | 行為的発効（Actic enactment）注釈 | `verum_cli::commands::audit::audit_epsilon` |
+| `@accessibility(λ)` | Diakrisis 到達可能性マーカー | 監査ウォーカー |
+| `@quantity(0 \| 1 \| omega)` | 量的型多重度 | 型チェッカー |
+| `@derive(Protocol, ...)` | プロトコル導出 | derive マクロ |
+| `@cfg(...)` | 条件付きコンパイル（1アイテム、または `@cfg(...) { ... }` を対象） | 条件付きコンパイルパス |
+| `@inline` / `@cold` / `@repr(C)` / など | コード生成およびレイアウトヒント | コード生成 |
+| `@arch_module(...)` | [ATS-V](../architecture-types/index.md) アーキテクチャモジュール形状 | `verum_kernel::arch` および ATS-V コンパイラフェーズ |
 
-**2. メタシステム助言属性** — 汎用的な `identifier(args)` 形式でパースされ、意味検証は `core/meta/diakrisis_attrs.vr`（および他のメタモジュール）で行われます。パーサの拡張は不要で、ユーザー自身のメタモジュールで同様の分類器を定義することもできます。
+**2. メタシステム助言属性** — 汎用的な `identifier(args)` 形式でパースされ、意味的検証は `core/meta/diakrisis_attrs.vr`（および他のメタモジュール）に置かれます。パーサーの拡張は不要であり、ユーザーは独自のメタモジュールで同様の分類器を定義できます：
 
-| 属性 | 仕様 | メタ関数 |
+| 属性 | 役割 | メタ関数 |
 |---|---|---|
-| `@effect(kind)` | Part B §9 | `parse_effect_attr` |
-| `@infinity_category(level)` | Part B §4 | `parse_infinity_category` |
-| `@autopoietic(epsilon, depth)` | Part B §5 | `parse_autopoietic` |
-| `@ludic_design` | Part B §10 | `parse_ludic_design` |
-| `@cut_elimination[(bound)]` | Part B §10 | `parse_cut_elimination` |
+| `@effect(kind)` | 行為的計算カテゴリマーカー | `parse_effect_attr` |
+| `@infinity_category(level)` | 高次圏レベルマーカー | `parse_infinity_category` |
+| `@autopoietic(epsilon, depth)` | 自己維持システム注釈 | `parse_autopoietic` |
+| `@ludic_design` | ルディクス設計分類 | `parse_ludic_design` |
+| `@cut_elimination[(bound)]` | カット除去正規化上限 | `parse_cut_elimination` |
 
-**アーキテクチャ原則 (V8.1 META1)**: *型付き属性は、パフォーマンスや TCB 制約が重要となるコンパイラ内部ディスパッチのために予約されています*。コンパイル時ディスパッチに関与しない助言的マーカーはすべて、メタシステムを通じて表現する方が優れています — 文法の肥大化がなく、ユーザーによる拡張が可能で、単一真実源（single source of truth：定義 + 検証 + doc コメント + 仕様引用がすべて1つの `.vr` ファイルに収まる）を実現できます。
+**アーキテクチャ原則：** *型付き属性は、性能や TCB 制約が重要となるコンパイラ内部ディスパッチ専用として予約されます*。コンパイラ内部ディスパッチに関与しない助言マーカーはメタシステムに属します — 文法肥大化ゼロ、ユーザー拡張可能、そして `.vr` ソース内の単一の真実の情報源となります。
 
-#### ATS-V `@arch_module(...)` — ATS-V アーキテクチャ型システム {#ats-v-archmodule-ats-v-architectural-type-system}
+#### ATS-V `@arch_module(...)` — アーキテクチャ型システム {#ats-v-archmodule-architectural-type-system}
 
-型付き属性 `@arch_module(...)`（ATS-V 仕様 §8 準拠）は、汎用的な `attribute_args = named_arg_list` 形式でパースされる**名前付き引数**を取ります（新しい文法生成規則は不要です）。すべてのフィールドは正規の Verum 構文を再利用します：列挙型のフィールドにはバリアントコンストラクタ、コレクションにはリストリテラル、参照には識別子パスを使用します。
+型付き属性 `@arch_module(...)` は、汎用的な `attribute_args = named_arg_list` 形式でパースされる**名前付き引数**を取ります（新たな文法生成規則は不要です）。各フィールドは正規の Verum 構文を再利用します：列挙型フィールドにはバリアントコンストラクタ、コレクションにはリストリテラル、参照には識別子パスを使用します。
 
 ```verum
 @arch_module(
@@ -369,15 +401,15 @@ Verum の属性は、アーキテクチャ上次の2つのクラスに分かれ�
 public module authentication { ... }
 ```
 
-ATS-V フェーズ（コンパイラパイプライン内のアーキテクチャ型検査フェーズ）は、`@arch_module(...)` の名前付き引数を正規の `Shape` レコード（カーネル側の `Shape` 型のミラー）にパースし、40パターンのカタログ（AP-001..AP-040）全体にわたってアンチパターン検査を実行し、機械可読かつ人間可読な二重対象設計のもとで安定した RFC エラーコード付きの構造化診断を出力します。
+ATS-V フェーズは `@arch_module(...)` の名前付き引数を正規の `Shape` レコードへとパースし、カタログ全体にわたるアーキテクチャ・アンチパターン検査を実行して、機械と人間の双方の消費者に向けた構造化診断情報を出力します。
 
-アーキテクチャ型システムの全容については [Architecture-as-Types](../architecture-types/index.md) を、40パターンのリファレンスについては[アンチパターンカタログ](../architecture-types/anti-patterns/overview.md)を参照してください。
+アーキテクチャ型システム表面の全体については[型としてのアーキテクチャ](../architecture-types/index.md)を、パターンリファレンスについては[アンチパターンカタログ](../architecture-types/anti-patterns/overview.md)を参照してください。
 
 ### 2.3 モジュールとインポート {#2-3-modules-and-imports}
 
 ```ebnf
-mount_stmt       = visibility , ( 'mount' | 'link' ) , mount_tree
-                 , [ 'as' , identifier ] , ';' ;
+mount_stmt   = visibility , ( 'mount' | 'link' ) , mount_tree
+             , [ 'as' , identifier ] , ';' ;
 mount_tree   = mount_item , [ 'as' , identifier ]
              | path , '.' , '{' , mount_list , '}'
              | path , '.' , '*' ;
@@ -388,10 +420,13 @@ module_path  = identifier , { '.' , identifier } ;
 module_body  = '{' , { program_item } , '}' | ';' ;
 
 path         = [ '.' ] , path_segment , { '.' , path_segment } ;
-path_segment    = identifier | 'self' | 'super' | 'cog' | crate_alias ;
+path_segment = identifier | 'self' | 'super' | 'cog' | crate_alias ;
+crate_alias  = 'crate' ;
 ```
 
-### 2.4 型定義 — 統一 `is` 構文 {#2-4-type-definitions-unified-is-syntax}
+`cog` は正規のルートモジュール綴りです（`cog.math.Vector`、`public(cog)`）。`crate` は互換性のために同一トークンとして字句解析されます。`public` 可視性を持つ `mount` は、マウントしたアイテムを囲むモジュールの公開サーフェスの一部として再エクスポートします。
+
+### 2.4 型定義 — 統一された `is` 構文 {#2-4-type-definitions-unified-is-syntax}
 
 ```ebnf
 linearity_qualifier = 'linear' | 'affine' ;
@@ -415,63 +450,66 @@ coinductive_def = ( 'coinductive' | 'codata' ) ,
                   ( '{' , protocol_items , '}' | '{' , field_list , '}' ) ;
 ```
 
-**帰納的（inductive）**型はそのコンストラクタによって定義され、整礎（well-founded）です — すべての値は有限であるため、その上の再帰は必ず停止します。
+**帰納的型（inductive）**はコンストラクタによって定義され、整礎（well-founded）です — すべての値が有限であるため、それに対する構造的再帰は停止します：
 
 ```verum
 type Nat is inductive { | Zero | Succ(Nat) };
 ```
 
-**余帰納的（coinductive）**型はそのデストラクタ（それに対して行える観測）によって定義され、その値は無限になり得ます。これは `cofix` 関数が生成するものであり、停止性ではなく生産性（productivity）によって判定されます。
+**余帰納的型（coinductive）**はデストラクタ — すなわちそれに対して行える観測 — によって定義され、その値は無限になり得ます。これは `cofix` 関数が生成するものであり、停止性ではなく生産性（productivity）によって判定されます：
 
 ```verum
 type Str<A> is coinductive { fn head(&self) -> A; fn tail(&self) -> Str<A>; };
 ```
 
-`codata` は同じ概念をレコード形式で記述するための表記であり、各フィールドが1つの観測を表します。レキサにとってはキーワードではなく通常の識別子です。
+`codata` は同じ概念をレコード形式で記述する構文として受理され、各フィールドが 1 つの観測となります。字句解析器にとってはキーワードではなく通常の識別子です：
 
 ```verum
 type Str<A> is codata { head: A, tail: Str<A> };
 ```
 
-#### レコード型 {#records}
+#### レコード、バリアント、および高次帰納的型 {#records-variants-and-higher-inductive-types}
 
 ```ebnf
-field_list = [ field , { ',' , field } , [ ',' ] ] ;
-field      = { attribute } , [ visibility ] , identifier , ':' , type_expr , [ field_default ] ;
+field_list    = [ field , { ',' , field } , [ ',' ] ] ;
+field         = { attribute } , [ visibility ] , identifier , ':' , type_expr , [ field_default ] ;
 field_default = '=' , expression ;
 
-(* 型式としてのレコード型は、行多相（T1-E）のための省略可能な末尾の
-   行拡張を受け入れます。閉じたレコードは拡張を省略し、拡張可能な
-   レコードは追加フィールドを行変数に捕捉します。意味論、
-   `lacks` 述語、スプラット構文については language/row-polymorphism.md を参照してください。 *)
-record_type     = '{' , [ field_list ] , [ '|' , identifier ] , '}' ;
-variant         = { attribute } , identifier , [ variant_data ] , [ path_endpoints ] ;
-variant_data    = '{' , field_list , '}' | '(' , tuple_payload , ')' ;
-tuple_payload   = [ tuple_slot , { ',' , tuple_slot } ] ;
-tuple_slot      = [ identifier , ':' ] , type_expr ;
-path_endpoints  = '=' , expression , '..' , expression ;          (* 範囲形式 *)
-type Interval is Zero | One   | Seg()  = Zero..One;
+(* 型位置のレコード型は、行多相のための末尾の行拡張を省略可能で受け入れます。
+   閉じたレコードは `| r` を省略し、拡張可能なレコードは追加フィールドを行変数に捕捉します。 *)
+record_type    = '{' , [ field_list ] , [ '|' , identifier ] , '}' ;
 
-// 型注釈形式 — `core/math/hott.vr` 全体で使われる `Path<C>(a, b)` の
-// 表層構文を反映しています。
+variant_list   = [ '|' ] , variant , { '|' , variant } ;
+variant        = { attribute } , identifier , [ variant_data ] , [ path_endpoints ] ;
+variant_data   = '{' , field_list , '}' | '(' , tuple_payload , ')' ;
+tuple_payload  = [ tuple_slot , { ',' , tuple_slot } ] ;
+tuple_slot     = [ identifier , ':' ] , type_expr ;
+path_endpoints = '=' , expression , '..' , expression ;
+```
+
+高次帰納的型（HIT）は、`core/math/hott.vr` で使用されているように、範囲の端点（`= a..b`、高次セルには括弧で囲んだ範囲をネスト）またはパス型注釈のいずれかを用いてパスコンストラクタを宣言します：
+
+```verum
+type Interval is Zero | One | Seg() = Zero..One;
+
 type S1 is
     | base
-    | loop: Path<S1>(base, base);
+    | loop_path() = base..base;
 
 type Susp<A> is
     | north
     | south
-    | merid(a: A): Path<Susp<A>>(north, south);
+    | merid(a: A) = north..south;
 
 type Pushout<A, B, C>(f: fn(C) -> A, g: fn(C) -> B) is
     | inl(a: A)
     | inr(b: B)
-    | push(c: C): Path<Pushout<A, B, C>(f, g)>(inl(f(c)), inr(g(c)));
+    | push(c: C): HottPath<Pushout<A, B, C>(f, g)>(inl(f(c)), inr(g(c)));
 ```
 
-バリアント名は独自の名前空間（`Type.Variant`）に属するため、`loop`、`merid`、`trunc_path`、`push` などの予約済みキーワードも有効なコンストラクタ識別子として使用できます。
+バリアント名は独自の名前空間（`Type.Variant`）に属するため、文脈依存の語やコンストラクタ名がローカル変数と衝突することはありません。
 
-#### シグマ型（依存ペア型） {#sigma-dependent-pair-types}
+#### シグマ型（依存対型） {#sigma-dependent-pair-types}
 
 ```ebnf
 sigma_bindings = sigma_binding , { ',' , sigma_binding } ;
@@ -491,13 +529,13 @@ protocol_body      = [ protocol_extension ] , [ generic_where_clause ] , '{' , p
 protocol_extension = 'extends' , trait_path , { '+' , trait_path } ;
 ```
 
-#### 篩型 {#refinements}
+#### 篩 {#refinements}
 
 ```ebnf
-type_refinement = inline_refinement | value_where_clause ;
-inline_refinement = '{' , refinement_predicates , '}' ;
+type_refinement       = inline_refinement | value_where_clause ;
+inline_refinement     = '{' , refinement_predicates , '}' ;
 refinement_predicates = refinement_predicate , { ',' , refinement_predicate } ;
-value_where_clause = 'where' , [ 'value' ] , refinement_expr ;
+value_where_clause    = 'where' , [ 'value' ] , refinement_expr ;
 ```
 
 ```verum
@@ -526,11 +564,8 @@ stage_level         = integer_lit ;
 throws_clause       = 'throws' , '(' , error_type_list , ')' ;
 error_type_list     = type_expr , { '|' , type_expr } ;
 
-(* 実行時関数契約: シグネチャの後ろに続く句の列であり、戻り値型とは
-   独立しています — 標準ライブラリでは通常の `public fn` で裸の
-   `requires`/`ensures` が広く使われています。以前ここに記載されていた
-   `ensures_clause = 'where' , …` 形式は糖衣構文バリアントであり、正規文法では
-   `where_ensures_clause` に改名されています。いずれの句にも `@ghost` を前置できます（証明専用、実行時消去）。 *)
+(* 実行時関数の契約：戻り値型から独立した、シグネチャの後に続く一連の節。
+   `@ghost` は証明専用で消去される節を示します。 *)
 function_contract_clause =
       [ '@ghost' ] , requires_clause
     | [ '@ghost' ] , ensures_clause
@@ -546,28 +581,28 @@ copattern_body      = '{' , copattern_arm , { ',' , copattern_arm } , [ ',' ] , 
 copattern_arm       = '.' , identifier , '=>' , expression ;
 ```
 
-**修飾子の順序**は固定されており、文法によって強制されます: `pure → meta(N) → async → cofix → unsafe`。
+**修飾子の順序**は固定されており、文法によって強制されます：`pure → meta(N) → async → cofix → unsafe`。
 
-| 修飾子 | 効果 |
+| 修飾子 | 意味論 |
 |---|---|
-| `pure` | コンパイラにより副作用なしと検証される |
-| `meta`, `meta(N)` | コンパイル時実行。レベル N にステージング |
+| `pure` | コンパイラにより検証された純粋計算特性（I/O や外部状態の変更なし） |
+| `meta`, `meta(N)` | コンパイル時実行；レベル `N` にステージング |
 | `async` | `Future<T>` を返す |
-| `cofix` | 余帰納的不動点。本体は `copattern_body` でなければならない |
-| `unsafe` | 安全性保証をバイパスする |
+| `cofix` | 余帰納的不動点；本体は `copattern_body` でなければならない |
+| `unsafe` | 手動での安全性証明を要する unsafe 操作を許可 |
 
 #### パラメータ {#parameters}
 
 ```ebnf
-param_list      = [ param , { ',' , param } , [ ',' ] ] ;
-param           = param_pattern | self_param ;
-param_pattern   = { attribute } , pattern , ':' , type_expr ;
-self_param      = { attribute } , [ ref_modifier ] , 'self' ;
-ref_modifier    = '&' , [ lifetime ] , [ ref_kind ] , [ 'mut' ] ;
-ref_kind        = 'checked' | 'unsafe' | epsilon ;
+param_list    = [ param , { ',' , param } , [ ',' ] ] ;
+param         = param_pattern | self_param ;
+param_pattern = { attribute } , pattern , ':' , type_expr ;
+self_param    = { attribute } , [ ref_modifier ] , 'self' ;
+ref_modifier  = '&' , [ lifetime ] , [ ref_kind ] , [ 'mut' ] ;
+ref_kind      = 'checked' | 'unsafe' | epsilon ;
 ```
 
-安全な同期関数では、名前付きマネージド参照またはマネージドレシーバに `@noescape` を適用できます。借用は呼び出し境界で終了します。プロトコルオーバーライドは、対応するレシーバまたは引数に対するその要件を継承します。
+安全な同期関数では、名前付き管理参照または管理レシーバーに `@noescape` を適用できます。借用は呼び出し境界で終了します。プロトコルのオーバーライドは、対応するレシーバーまたは引数上のこの要件を継承します。
 
 ### 2.6 ジェネリクス {#2-6-generics}
 
@@ -587,17 +622,18 @@ extended_generic_param =
 
 extended_type_param = identifier , [ hk_params ] , [ ':' , bounds ] , [ '=' , type ] ;
 hk_params           = '<' , hk_placeholder_list , '>' ;
-kind_expr            = 'Type' , [ '->' , kind_expr ]
-                     | '(' , kind_expr , ')' ;
+kind_expr           = 'Type' , [ '->' , kind_expr ]
+                    | '(' , kind_expr , ')' ;
 
-context_param        = 'using' , identifier ;                  (* コンテキスト多相 *)
-universe_param       = 'universe' , identifier ;
-level_param          = identifier , ':' , 'Level' ;
-meta_param           = identifier , ':' , 'meta' , type_expr , [ refinement ] ;
+context_param       = 'using' , identifier ;                  (* コンテキスト多相 *)
+universe_param      = 'universe' , identifier ;
+level_param         = identifier , ':' , 'Level' ;
+meta_param          = identifier , ':' , 'meta' , type_expr , [ refinement ] ;
 
-bounds         = bound , { '+' , bound } ;
-bound          = protocol_bound | associated_type_bound | negative_bound ;
-negative_bound = '!' , protocol_path ;
+bounds              = bound , { '+' , bound } ;
+bound               = protocol_bound | function_type | rank2_function_type
+                    | associated_type_bound | negative_bound ;
+negative_bound      = '!' , protocol_path ;
 ```
 
 #### 型レベル機能 {#type-level-features}
@@ -610,7 +646,6 @@ constrained_type_alias = 'type' , identifier , '<' , constrained_params , '>'
 existential_type       = 'some' , identifier , ':' , existential_bounds ;
 existential_bounds     = existential_bound , { '+' , existential_bound } ;
 
-(* 2.4.7: 型位置における型レベルリテラルおよびメタ算術 *)
 type_level_literal     = integer_lit | bool_lit | char_lit ;
 extended_type_arg      = type_expr | expression | type_level_literal | meta_type_expr ;
 ```
@@ -618,13 +653,14 @@ extended_type_arg      = type_expr | expression | type_level_literal | meta_type
 ### 2.7 型 {#2-7-types}
 
 ```ebnf
-type_expr  = simple_type , [ type_refinement ] ;
+type_expr       = simple_type , [ type_refinement ] ;
 
 simple_type     = primitive_type
                 | never_type
                 | unknown_type
                 | path_type_expr
                 | path_type
+                | grouped_type
                 | tuple_type
                 | record_type
                 | array_type
@@ -643,30 +679,64 @@ simple_type     = primitive_type
                 | dynamic_type
                 | static_protocol_type
                 | capability_type ;
-never_type     = '!' ;
-unknown_type   = 'unknown' ;
+
+primitive_type  = 'Int' | 'Float' | 'Bool' | 'Char' | 'Text' | '()' | 'Interval' | 'Prop' ;
+never_type      = '!' ;
+unknown_type    = 'unknown' ;
+grouped_type    = '(' , type_expr , ')' ;
+array_type      = '[' , type_expr , ';' , ( '_' | expression ) , ']' ;
+slice_type      = '[' , type_expr , ']' ;
 ```
 
-#### 参照（3階層モデル） {#references-three-tiers}
+#### 参照（3階層）、生ポインタ、およびライフタイム {#references-three-tiers-raw-pointers-and-lifetimes}
 
 ```ebnf
 managed_reference_type = '&' , [ lifetime ] , [ 'mut' ] , type_expr ;
+checked_reference_type = '&' , 'checked' , [ 'mut' ] , type_expr ;
+unsafe_reference_type  = '&' , 'unsafe' , [ 'mut' ] , type_expr ;
+pointer_type           = '*' , ( 'const' | 'mut' | 'volatile' , [ 'mut' ] ) , type_expr ;
+lifetime               = "'" , ( letter | '_' ) , { letter | dec_digit | '_' } ;
 ```
+
+- `&T` / `&mut T` — Tier 0 管理 CBGR（ケイパビリティ付き世代参照）参照（`ThinRef` 16 バイトまたは `FatRef` 32 バイト）。
+- `&checked T` / `&checked mut T` — Tier 1 エスケープ検証済み参照（実行時チェック 0 ns）。
+- `&unsafe T` / `&unsafe mut T` — Tier 2 未検査参照（0 ns、手動での安全性証明が必要）。
+- `*const T`, `*mut T`, `*volatile T`, `*volatile mut T` — FFI およびベアメタルシステムコード向けの生ポインタおよび MMIO ポインタ。
+- `lifetime`（`'a`, `'static`）— 互換性と診断のために字句解析・構文解析されますが、その後 **CBGR によって破棄されます**。メモリ安全性は CBGR 世代によって強制されるため、ライフタイム注釈は型チェック上の制約を一切課しません。
 
 #### 関数型 {#function-types}
 
 ```ebnf
-function_type       = [ 'async' ] , 'fn' , '(' , type_list , ')' ,
+function_type       = [ 'async' | 'pure' ] , 'fn' , '(' , callable_input_list , ')' ,
                       [ '->' , type_expr ] , [ context_clause ] ;
 
-(* Rank-2: 関数型が自身の型パラメータを量化します *)
-rank2_function_type = [ 'async' ] , 'fn' , generics , '(' , type_list , ')' ,
+(* Rank-2：関数型が自身の型パラメータを量化します *)
+rank2_function_type = [ 'async' | 'pure' ] , 'fn' , generics , '(' , callable_input_list , ')' ,
                       [ '->' , type_expr ] , [ context_clause ] , [ generic_where_clause ] ;
+
+callable_input_list = [ callable_input , { ',' , callable_input } ] ;
+callable_input      = identifier , ':' , type_expr , [ 'where' , expression ]
+                    | type_expr ;
 ```
 
-#### 依存関数型（Π） {#dependent-function-types-π}
+`callable_input` 内の名前付きパラメータは、後続のパラメータ型および戻り値型をスコープに含み、依存関数シグネチャをサポートします。
 
-`Pi` という表層構文が存在しないため、`Pi` 生成規則はありません。`Π` は依存関数型に対するカーネル内部の名前であり、プログラムでは依存関数そのものを記述してエラボレーションに委ねます。
+#### 静的・動的プロトコル型 {#static-and-dynamic-protocol-types}
+
+```ebnf
+dynamic_type             = 'dyn' , protocol_bounds , [ associated_type_bindings ] ;
+static_protocol_type     = ( 'implement' | 'impl' ) , protocol_bounds ,
+                           [ associated_type_bindings ] ;
+protocol_bounds          = protocol_bound , { '+' , protocol_bound } ;
+associated_type_bindings = '<' , type_binding , { ',' , type_binding } , [ ',' ] , '>' ;
+type_binding             = identifier , '=' , type_expr ;
+```
+
+`implement P` は正規の静的プロトコル型です（アイテムレベルの `implement P for T` に対応し、コンパイル時に単相化されます）。`impl P` は同じ位置で文脈識別子として受け入れられます。`dyn P` は動的ディスパッチを選択します。
+
+#### 依存関数型 (Π) {#dependent-function-types-π}
+
+`Pi` の表層構文が存在しないため、`Pi` 生成規則はありません。`Π` は依存関数型に対するカーネル側の名称であり、プログラム側では依存関数そのものを記述してエラボレーションに委ねます：
 
 ```verum
 fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] { [x; n] }
@@ -677,57 +747,49 @@ fn push<T>(v: List<T, n>, x: T) -> List<T, n + 1>
 { ... }
 ```
 
-どちらの形式も同じ `Ty::Pi` ノードへとエラボレートされます。`type X is Pi (n: Int) . T;` はパースエラーになります — パーサは `.` で停止します。[依存型](../language/dependent-types.md#the-two-surface-forms-of-π)を参照してください。
+どちらの形式も同一の `Ty::Pi` ノードへとエラボレートされます。`type X is Pi (n: Int) . T;` は構文エラーとなり、パーサーは `.` で停止します。[依存型](../language/dependent-types.md#the-two-surface-forms-of-π)を参照してください。
 
 #### 宇宙階層 {#universe-hierarchy}
 
 ```ebnf
-universe_type   = 'Type' , [ '(' , universe_level_expr , ')' ] ;
-
+universe_type       = 'Type' , [ '(' , universe_level_expr , ')' ] ;
 universe_level_expr = integer_lit | identifier
                     | 'max' , '(' , universe_level_expr , ',' , universe_level_expr , ')' ;
-
 ```
 
-- `Type(0) : Type(1) : Type(2) : ...` は非可述（predicative）な階層です。
+- `Type(0) : Type(1) : Type(2) : ...` は可述的階層（predicative hierarchy）です。
 - `Prop : Type(1)` は命題を分類します。宇宙検査だけでは証明消去（proof erasure）は確立されません。
-- `max(u, v)` は両方のレベルオペランドを保持します。`imax` はサポートされていません。
-- レベル多相には、ジェネリクス内で `universe u` または `u: Level` を使用します。
+- `max(u, v)` は双方のレベルオペランドを保持します。`imax` はサポートされていません。
+- レベル多相では、ジェネリクス内で `universe u` または `u: Level` を使用します。
 
 [language/universes.md](../language/universes.md) を参照してください。
 
-#### テンソル型（シェイプ型付き配列） {#tensor-types-shape-typed-arrays}
+#### テンソル型（形状型付き配列） {#tensor-types-shape-typed-arrays}
 
-```ebnf
-(* shape_params: カンマ区切りのコンパイル時次元。各次元は整数リテラル、
-   カインド Nat の束縛識別子、またはメタ算術式です。
-   同等のジェネリック形式: Tensor<T, [d1, d2, ...]>. *)
-```
-
-同等の2つの形式があります。
+型位置において、テンソルは正規のジェネリック型構文 `Tensor<Element, [Shape]>` を用います。ここで各形状次元は整数リテラル、束縛された次元識別子、またはメタ算術式です。テンソルの*値*は `tensor<shape> Element { ... }` リテラル式（`tensor_literal_expr`、§2.11）で構築できます：
 
 ```verum
-let a: Tensor<Float32, [3, 224, 224]> = ...;
-let b: tensor<3, 224, 224> Float32     = ...;
+let weights: Tensor<Float, [N, M]> = ...;
+let image: Tensor<Float32, [3, 224, 224]> = ...;
+let vec3: Tensor<Float, [3]> = tensor<3> Float { 1.0, 2.0, 3.0 };
 ```
 
-内部表現は単一の `Type::Tensor { element, shape, strides }` です。reshape / matmul / broadcast のシェイプ検証は `tensor_shape_checker` によって実行されます。[language/tensor-types.md](../language/tensor-types.md) を参照してください。
+[language/tensor-types.md](../language/tensor-types.md) を参照してください。
 
-#### 型定義における線形性 {#linearity-on-type-definitions}
+#### 型定義上の線形性 {#linearity-on-type-definitions}
 
 ```ebnf
 linearity_qualifier = 'linear' | 'affine' ;
 ```
 
-`type_def`（§2.4 参照）に付与されます。`linear T` は厳密に1回消費されなければならず、`affine T` は高々1回消費されます。修飾のない型は無制限（unrestricted）です。伝播規則により線形性はフィールドやバリアントを通じて上位へ伝播します。[language/linearity.md](../language/linearity.md) を参照してください。
+`type_def` に付与されます（§2.4 を参照）。`linear T` は厳密に 1 回、`affine T` は高々 1 回消費されなければなりません。修飾のない型は無制限です。伝播規則により、線形性はフィールドやバリアントを通じて上位へ伝播します。[language/linearity.md](../language/linearity.md) を参照してください。
 
-#### キュービカル型・依存型 {#cubical-dependent}
+#### キュービカル / 依存型 {#cubical-dependent}
 
 ```ebnf
-path_type_expr  = 'Path' , type_args , '(' , expression , ',' , expression , ')' ;
+path_type_expr     = 'Path' , type_args , '(' , expression , ',' , expression , ')' ;
 dependent_app_type = path , [ type_args ] , '(' , expression_list , ')' ;
-                     (* Path<A>(a,b) を実行時値で添字付けられた任意の
-                        依存型コンストラクタへと一般化します:
+                     (* Path<A>(a, b) を実行時値で添字付けされた任意の依存型コンストラクタへと一般化：
                         Glue<A>(phi, T, e), IsContrMap<A, B>(f),
                         Fiber<A, B>(f, b), C.cells(0) *)
 interval_endpoint  = 'i0' | 'i1' ;
@@ -738,13 +800,14 @@ higher_kinded_type = path , '<' , '_' , '>' ;
 #### ケイパビリティ制限付き型 {#capability-restricted-types}
 
 ```ebnf
-capability_type = path_type , 'with' , capability_list ;
-capability_list = '[' , capability_item , { ',' , capability_item } , ']' ;
-capability_item = capability_name | capability_or_expr ;
-capability_name = 'Read' | 'Write' | 'ReadWrite' | 'Admin' | 'Transaction'
-                | 'Network' | 'FileSystem' | 'Query' | 'Execute'
-                | 'Logging' | 'Metrics' | 'Config' | 'Cache' | 'Auth'
-                | identifier ;
+capability_type    = path_type , 'with' , capability_list ;
+capability_list    = '[' , capability_item , { ',' , capability_item } , ']' ;
+capability_item    = capability_name | capability_or_expr ;
+capability_name    = 'Read' | 'Write' | 'ReadWrite' | 'Admin' | 'Transaction'
+                   | 'Network' | 'FileSystem' | 'Query' | 'Execute'
+                   | 'Logging' | 'Metrics' | 'Config' | 'Cache' | 'Auth'
+                   | identifier ;
+capability_or_expr = capability_name , '|' , capability_name , { '|' , capability_name } ;
 ```
 
 ```verum
@@ -752,46 +815,44 @@ type DatabaseReadOnly is Database with [Read];
 fn analyse(db: Database with [Read]) -> Stats { ... }
 ```
 
-部分型規則: ケイパビリティが上位集合である場合、`T with [A, B, C] <: T with [A, B]` が成り立ちます。
+部分型規則：ケイパビリティが上位集合であるとき、`T with [A, B, C] <: T with [A, B]` が成り立ちます。
 
 ### 2.8 プロトコルと実装 {#2-8-protocols-and-implementations}
 
 ```ebnf
-protocol_item   = protocol_function
-                | protocol_type
-                | protocol_const
-                | axiom_decl ;
+protocol_item     = protocol_function
+                  | protocol_type
+                  | protocol_const
+                  | axiom_decl ;
 
 protocol_function = visibility , function_modifiers , 'fn' , identifier , [ generics ]
                   , '(' , param_list , ')' , [ '->' , return_type_with_refinement ]
                   , [ context_clause ] , [ where_clause ] , [ default_impl ] ;
 
-protocol_type     = 'type' , identifier , [ type_params ] , [ ':' , type_bounds ]
-                  , [ where_clause ] , [ default_type ] , ';' ;
+protocol_type      = 'type' , identifier , [ type_params ] , [ ':' , type_bounds ]
+                   , [ protocol_type_tail ] , ';' ;
+protocol_type_tail = where_clause , [ default_type ]
+                   | default_type , [ where_clause ] ;
 
 protocol_const    = 'const' , identifier , ':' , type_expr , ';' ;
 
-(* 実装ブロック — 特殊化とデフォルト項目をサポート *)
+(* 実装ブロック — 特殊化、デフォルトアイテム、および公理の証明をサポート *)
 impl_block        = [ attribute ] , [ 'unsafe' ] , 'implement' , [ generics ] , impl_type
                   , [ where_clause ] , '{' , { impl_item } , '}' ;
 
 impl_type         = type_expr , 'for' , type_expr     (* implement P for T *)
-                  | type_expr ;                       (* implement T（固有実装） *)
+                  | type_expr ;                       (* implement T (固有実装) *)
 
-impl_item       = visibility , [ 'default' ] , ( function_def
-                                               | type_alias
-                                               | const_def
-                                               | proof_clause ) ;
+impl_item         = visibility , [ 'default' ] , ( function_def
+                                                 | type_alias
+                                                 | const_def
+                                                 | proof_clause ) ;
 
-(* `implement` / `protocol` ブロック内の関連型バインディング。                   *)
-(* トップレベルの `type_def`（§2.4）とは異なり — 関連型バインディングのみが      *)
-(* `=` を使用します。トップレベルの型定義は常に `is` を使用します。              *)
-(*                                                                            *)
-(* 例:                                                                        *)
-(*   implement Iterator for Range {                                           *)
-(*       type Item = Int;            (* この生成規則 *)                       *)
-(*       fn next(&mut self) -> ... { ... }                                    *)
-(*   }                                                                        *)
+(* 実装対象プロトコルで宣言された名前付き公理を解消します *)
+proof_clause      = 'proof' , identifier , 'by' , tactic_expr , ';' ;
+
+(* `implement` / `protocol` ブロック内の関連型束縛。
+   トップレベル型定義は常に `is` を使用し、関連型束縛のみ `=` を使用します。 *)
 type_alias        = 'type' , identifier , [ type_params ] , [ ':' , type_bounds ]
                   , '=' , type_expr , ';' ;
 ```
@@ -813,7 +874,7 @@ context_function = visibility , [ 'async' ] , [ 'unsafe' ] , 'fn' , identifier ,
 #### 二重種別コンテキストプロトコル {#dual-kind-context-protocols}
 
 ```ebnf
-(* 基本形式 *)
+(* 主形式 *)
 context_protocol_def      = visibility , 'context' , 'protocol' , identifier
                           , [ generics ] , protocol_body ;
 
@@ -823,9 +884,9 @@ context_type_protocol_def = visibility , 'context' , 'type' , identifier
                           , 'is' , 'protocol' , protocol_body , ';' ;
 ```
 
-コンテキストプロトコルは、型境界（`T: Logger`、0 ns）としても、注入可能なコンテキスト（`using [Logger]`、5–30 ns）としても**両方**で使用できます。
+コンテキストプロトコルは、型境界（`T: Logger`、0 ns）と注入可能なコンテキスト（`using [Logger]`、5〜30 ns）の**双方**として使用できます。
 
-#### コンテキスト句（`using [...]` システム — 5形式） {#context-clauses-the-using-system-5-forms}
+#### コンテキスト節（`using [...]` システム — 5 形式） {#context-clauses-the-using-system-5-forms}
 
 ```ebnf
 context_clause      = 'using' , context_spec ;
@@ -873,12 +934,23 @@ fn handler(req: Request) -> Response
 ```ebnf
 context_group_def = 'using' , identifier , '=' , context_list_def , ';' ;
 
-provide_stmt    = 'provide' , ( provide_layer | provide_single | provide_multi ) ;
+provide_stmt      = 'provide' , ( provide_layer | provide_single | provide_multi ) ;
+provide_layer     = provide_context , ';' ;
+provide_single    = provide_binding , ( ';' | [ 'in' ] , block_expr ) ;
+provide_multi     = provide_binding , ',' , provide_binding ,
+                    { ',' , provide_binding } , block_expr ;
+provide_binding   = provide_context , [ ':' , type_expr ] ,
+                    [ 'as' , identifier ] , '=' , expression ;
+provide_context   = identifier , { '.' , identifier } , [ type_args ] ;
 ```
 
 ```verum
 using Pure = [!IO, !State<_>, !Random];
-provide Database = db in { fetch_user(id) };
+
+provide AppLayer;                                   // レイヤー展開
+provide Database = db;                              // 文スコープの束縛
+provide Database = db in { fetch_user(id) };        // 明示的ブロックスコープ
+provide Db = prod_db, Logger = stderr_log { run() } // マルチ provide ブロック
 ```
 
 ### 2.10 FFI {#2-10-ffi}
@@ -899,14 +971,14 @@ ffi_function_decl = '@extern' , '(' , string_lit , [ ',' , calling_convention_at
                     'fn' , identifier , [ generics ] , '(' , ffi_param_list , ')' ,
                     [ '->' , type_expr ] , ';' ;
 
-(* 外部（FOREIGN）宣言は `...` で終えることができ、記述対象の C プロトタイプ
-   — `int open(const char *path, int oflag, ...)` — を反映します。外部宣言のみに
-   限られます: Verum の関数本体は末尾を読み取る手段を持たず、可変長引数を渡す
-   呼び出しは拒否されます。 *)
+(* 外部宣言は末尾に `...` を置くことができ、`int open(const char *path, int oflag, ...)` のような
+   可変長引数 C プロトタイプに対応します。 *)
 ffi_param_list    = [ param , { ',' , param } , [ ',' , '...' ] , [ ',' ] ]
                   | '...' ;
 
 extern_block      = 'extern' , [ string_lit ] , '{' , { extern_fn_decl } , '}' ;
+extern_fn_decl    = [ visibility ] , 'fn' , identifier , [ generics ] ,
+                    '(' , ffi_param_list , ')' , [ '->' , type_expr ] , ';' ;
 
 (* 境界契約 *)
 ffi_memory_effects = 'memory_effects' , '=' , memory_effect_spec , ';' ;
@@ -931,16 +1003,17 @@ ownership_mode     = 'transfer_to' , '=' , string_lit
                    | 'shared' ;
 ```
 
-すべての FFI 境界には**型付き契約**（事前条件、事後条件、メモリ効果注釈、スレッド安全性、エラープロトコル、所有権移動）が付随します。[FFI](/ja/docs/language/ffi) を参照してください。
+すべての FFI 境界には**型付き契約** — すなわち事前条件、事後条件、メモリ影響注釈、スレッド安全性、エラープロトコル、および所有権移転 — が付与されます。[FFI](/ja/docs/language/ffi) を参照してください。
 
 ### 2.11 式 {#2-11-expressions}
 
-優先順位の階層を上から下（結合が最も弱い → 最も強い）に示します。
+演算子の優先順位（上から下へ、結合が最も緩いもの → 最も強いもの）：
 
 ```ebnf
 expression          = pipeline_expr ;
 
 pipeline_expr       = assignment_expr , { '|>' , ( pipe_method_call | assignment_expr ) } ;
+pipe_method_call    = '.' , identifier , [ type_args ] , '(' , [ arg_list ] , ')' ;
 assignment_expr     = destructuring_assign | simple_assign ;
 
 simple_assign       = implication_expr , [ assign_op , assignment_expr ] ;
@@ -973,19 +1046,21 @@ unary_op            = '!' | '-' | '~'
 postfix_expr        = primary_expr , { postfix_op } ;
 postfix_op          = '.' , identifier , [ type_args ] , [ call_args ]
                     | '?.' , identifier , [ type_args ] , [ call_args ]
-                    | '.' , integer_lit          (* タプル添字 *)
+                    | '.' , integer_lit          (* タプルインデックス *)
                     | '.' , 'await'
                     | '[' , expression , ']'
                     | [ type_args ] , call_args
                     | '?' ;                      (* エラー伝播 *)
 
-(* `as` は後置演算子ではありません: 前置演算子の方が結合が強いため、   *)
-(* `-a as Int` は `(-a) as Int` となります。§2.10 の cast_expr を参照。  *)
+(* `as` は後置演算子ではありません：前置演算子の方が結合が強いため、
+   `-a as Int` は `(-a) as Int` とパースされます。 *)
 ```
 
+`x |> .method(args)`（`pipe_method_call`）は `x.method(args)` へと脱糖されます。
+
 :::warning{title="連鎖比較は不可"}
-`a < b < c` は `(a < b) < c`（左結合）としてパースされるため、型エラーになります。
-`a < b && b < c` を使用してください。予測可能性を保つため、この文法では Python スタイルの連鎖比較を意図的に拒否しています。
+`a < b < c` は `(a < b) < c`（左結合）としてパースされ、型エラーになります。
+`a < b && b < c` を使用してください。予測可能性のため、文法上 Python 形式の連鎖比較を意図的に拒否しています。
 :::
 
 #### 分割代入 {#destructuring-assignment}
@@ -998,7 +1073,7 @@ destructuring_target = '(' , expression_list , ')'                   (* (a, b) =
                      | '(' , destructuring_target , ')' ;
 ```
 
-#### 基本式 {#primary-expressions}
+#### 一次式 {#primary-expressions}
 
 ```ebnf
 primary_expr    = literal_expr
@@ -1041,10 +1116,11 @@ primary_expr    = literal_expr
                 | inject_expr
                 | typeof_expr ;
 
-inject_expr     = 'inject' , path ;
+inject_expr         = 'inject' , path ;
+tensor_literal_expr = 'tensor' , '<' , shape_params , '>' , type_expr , '{' , tensor_elements , '}' ;
 ```
 
-`using [Log]` により `Log.note(..)` を名前で呼び出せるようになり、`inject Log` はそのインスタンス（INSTANCE）を直接参照して受け渡しや保存を行えるようにします。
+`using [Log]` は `Log.note(...)` を名前で呼び出し可能にし、`inject Log` は提供されたコンテキストインスタンスを、受け渡しや格納のための値として指し示します。
 
 #### 制御フロー {#control-flow}
 
@@ -1052,7 +1128,7 @@ inject_expr     = 'inject' , path ;
 if_expr        = 'if' , if_condition , block_expr
                , [ 'else' , ( if_expr | block_expr ) ] ;
 
-(* if-let 連鎖（RFC 2497 セマンティクス） *)
+(* if-let 連鎖 *)
 if_condition   = let_condition , { '&&' , let_condition } ;
 let_condition  = 'let' , pattern , '=' , expression | expression ;
 
@@ -1072,11 +1148,11 @@ loop_annotation = 'invariant' , expression | 'decreases' , expression ;
 #### クロージャ {#closures}
 
 ```ebnf
-closure_expr   = [ 'async' ] , closure_params , [ '->' , type_expr ] , expression ;
+closure_expr   = [ 'async' ] , [ 'move' ] , closure_params , [ '->' , type_expr ] , expression ;
 closure_params = '|' , [ param_list_lambda ] , '|' ;
 ```
 
-#### 非同期処理・構造化並行性 {#async-structured-concurrency}
+#### 非同期 / 構造化並行性 {#async-structured-concurrency}
 
 ```ebnf
 async_expr      = 'async' , block_expr ;
@@ -1117,7 +1193,7 @@ map_comprehension  = '{' , expression , ':' , expression , 'for' , pattern , 'in
                    , { comprehension_clause } , '}' ;
 set_comprehension  = 'set' , '{' , expression , 'for' , pattern , 'in' , expression
                    , { comprehension_clause } , '}' ;
-generator_expr     = 'gen'  , '{' , expression , 'for' , pattern , 'in' , expression
+generator_expr     = 'gen' , '{' , expression , 'for' , pattern , 'in' , expression
                    , { comprehension_clause } , '}' ;
 
 comprehension_clause = 'for' , pattern , 'in' , expression
@@ -1128,38 +1204,40 @@ stream_literal_expr  = 'stream' , '[' , stream_literal_body , ']' ;
 stream_literal_body  = stream_range_body | stream_elements_body ;
 ```
 
-#### クォート・多段階メタプログラミング {#quote-staged-metaprogramming}
+#### クォート / ステージ付きメタプログラミング {#quote-staged-metaprogramming}
 
 ```ebnf
-quote_expr      = 'quote' , [ quote_stage ] , '{' , token_tree , '}' ;
+quote_expr          = 'quote' , [ quote_stage ] , '{' , token_tree , '}' ;
 quote_interpolation = splice_operator , ( identifier | '{' , expression , '}' ) ;
-splice_operator     = '$' , { '$' } ;       (* エスケープするステージレベルごとに $ を1つ指定 *)
+splice_operator     = '$' , { '$' } ;       (* エスケープするステージレベルごとに $ を 1 つ *)
 quote_repetition    = splice_operator , '[' , 'for' , pattern , 'in' , expression , '{' , token_tree , '}' , ']' ;
 quote_stage_escape  = '$' , '(' , 'stage' , stage_level , ')' , '{' , expression , '}' ;
 quote_lift          = 'lift' , '(' , expression , ')' ;
 ```
 
-`$var` は直近の外側クォート（ステージ N−1）へスプライスし、`$$var` はその親（N−2）へ、`$$$var` は N−3 へ、というように展開されます。
+`$var` は直近の囲むクォート（ステージ `N - 1`）へ展開され、`$$var` はその親（`N - 2`）、`$$$var` は `N - 3`、以下同様に展開されます。
 
-#### 量化子（仕様と証明） {#quantifiers-specifications-proofs}
+#### 限量子（仕様および証明） {#quantifiers-specifications-proofs}
 
 ```ebnf
-forall_expr = 'forall' , quantifier_binding , { ',' , quantifier_binding } , '.' , expression ;
-exists_expr = 'exists' , quantifier_binding , { ',' , quantifier_binding } , '.' , expression ;
+forall_expr         = 'forall' , quantifier_bindings , '.' , expression ;
+exists_expr         = 'exists' , quantifier_bindings , '.' , expression ;
+quantifier_bindings = quantifier_binding , { ',' , quantifier_binding }
+                    | '(' , quantifier_binding , { ',' , quantifier_binding } , ')' ;
 
-quantifier_binding =
+quantifier_binding  =
     pattern , [ ':' , type_expr ] , [ 'in' , expression ] , [ 'where' , expression ] ;
 ```
 
-型ベース、コレクションベース、および複合形式の3形式がサポートされています。
+型ベース（`x: Int`）、コレクションベース（`x in items`）、および組み合わせ（`x: Int in 0..100 where x > 0`）の 3 形式がサポートされています。
 
 #### `typeof` とパターンテスト {#typeof-and-pattern-test}
 
 ```ebnf
 typeof_expr     = 'typeof' , '(' , expression , ')' ;        (* 実行時型情報 *)
 
-(* `is` は comparison_expr（§2.10）の選択肢の1つです: `==` や `<` と *)
-(* 同様に結合し、右辺にパターン（PATTERN）を取ります。                *)
+(* `is` は comparison_expr（§2.11）の選択肢の 1 つであり、比較演算子の優先順位で結合し、
+   右辺にパターンを取ります。 *)
 comparison_expr = bitor_expr ,
                   { ( comparison_op , bitor_expr )
                   | ( 'is' , [ 'not' ] , pattern ) } ;
@@ -1188,6 +1266,8 @@ simple_pattern  = literal_pattern
                 | reference_pattern
                 | range_pattern ;
 
+literal_pattern    = [ '-' ] , ( integer_lit | float_lit )
+                   | string_lit | char_lit | byte_lit | bool_lit ;
 type_test_pattern  = identifier , 'is' , type_expr ;
 identifier_pattern = [ 'ref' ] , [ 'mut' ] , identifier , [ '@' , pattern ] ;
 wildcard_pattern   = '_' ;
@@ -1200,23 +1280,24 @@ record_pattern     = path , '{' , field_patterns , '}' ;
 variant_pattern    = path , [ variant_pattern_data ] ;
 variant_pattern_data = '(' , pattern_list , ')' | '{' , field_patterns , '}' ;
 reference_pattern  = '&' , [ 'mut' ] , pattern ;
-range_pattern   = range_bound , range_op , [ range_bound ]
-                | range_op , range_bound ;
+range_pattern      = range_bound , range_op , [ range_bound ]
+                   | range_op , range_bound ;
+range_bound        = [ '-' ] , integer_lit | char_lit | byte_lit ;
 ```
 
 #### アクティブパターン（F# スタイル） {#active-patterns-f-style}
 
 ```ebnf
 active_pattern        = identifier , active_pattern_tail ;
-active_pattern_tail   = '(' , ')'                                   (* 全域、パラメータなし *)
+active_pattern_tail   = '(' , ')'                                      (* 全域、パラメータなし *)
                       | '(' , ')' , '(' , pattern_list_nonempty , ')'  (* 部分、パラメータなし *)
-                      | '(' , expression_list , ')' , '(' , [ pattern_list ] , ')' ; (* パラメータあり *)
+                      | '(' , expression_list , ')' , '(' , [ pattern_list ] , ')' ; (* パラメータ付き *)
 
 pattern_def           = visibility , 'pattern' , identifier , [ pattern_type_params ]
                       , '(' , pattern_params , ')' , '->' , type_expr , '=' , expression , ';' ;
 ```
 
-全域（total）パターンは `Bool` を返し、部分（partial）パターンは値抽出のために `Maybe<T>` を返します。
+全域パターンは `Bool` を返し、部分パターンは抽出のために `Maybe<T>` を返します。
 
 ### 2.13 文 {#2-13-statements}
 
@@ -1271,11 +1352,13 @@ meta_function_name = 'const' | 'error' | 'warning' | 'stringify' | 'concat' | 'c
                    | 'is_struct' | 'is_enum' | 'is_tuple' | 'implements' ;
 ```
 
-`@` 接頭辞のパース優先順位（パーサによって解決されます）:
-1. `@name item …` → **attribute_item**
-2. `@name(args)` / `@name[…]` / `@name{…}` → **meta_call**
-3. `@builtin`（ここで `builtin ∈ {const, cfg, file, …}`） → **meta_function**
-4. 裸の `@name` → **at_literal**
+`@` 接頭辞のパース優先順位（パーサーによって解決されます）：
+1. `@name item …` → `attribute_item`
+2. `@builtin`（`builtin ∈ meta_function_name` の場合） → `meta_function`
+3. `@name(args)` / `@name[…]` / `@name{…}` → `meta_call`
+4. 単独の `@name` → `at_literal`
+
+コンパイル時 `@name(...)` 関数の完全なレジストリについては、[メタ関数](/ja/docs/reference/meta-functions)を参照してください。
 
 ### 2.16 型プロパティ（コンパイル時イントロスペクション） {#2-16-type-properties-compile-time-introspection}
 
@@ -1291,7 +1374,7 @@ const PTR_SIZE: Int = (&Int).size;            // 16 (ThinRef)
 const FLOAT_ALIGN: Int = Float.alignment;     // 8
 ```
 
-型プロパティは、宣言されたレイアウトと同一性を取得するための正規の表層構文です。
+型プロパティは、宣言されたレイアウトと同一性を扱う正規の表層構文です。
 
 ### 2.17 組み込み関数（`!` 接尾辞なし） {#2-17-built-in-functions-no-suffix}
 
@@ -1304,15 +1387,12 @@ builtin_async        = 'join' | 'try_join' | 'join_all' | 'select_any' | 'ready'
 builtin_name         = builtin_io | builtin_assertion | builtin_control_flow | builtin_async ;
 ```
 
-これらはマクロではなく**関数**です。`print(f"x = {x}")` — 決して `print!()` ではありません。
+これらはマクロではなく**関数**です。`!` 接尾辞マクロは使わず、通常の関数呼び出し構文で `print(f"x = {x}")` のように記述します。
+[組み込み関数](/ja/docs/reference/builtins)を参照してください。
 
-### 2.18 形式証明と検証（EBNF の Section 2.19） {#2-18-formal-proofs-and-verification-section-2-19-in-the-ebnf}
+### 2.18 形式証明と検証 {#2-18-formal-proofs-and-verification}
 
 ```ebnf
-(* theorem / lemma は1つの表層構文を共有します: 古い固定順序の生成規則は
-   パーサや標準ライブラリが使用する構文の一部しかカバーしていませんでした。
-   [ generics ] — 山括弧形式である点に注意してください。以前の角括弧なしの
-   [ generic_params ] 記述は仕様上の欠陥でした。 *)
 theorem_decl = { attribute } , visibility , 'theorem' , theorem_tail ;
 lemma_decl   = { attribute } , visibility , 'lemma' , theorem_tail ;
 
@@ -1333,9 +1413,8 @@ theorem_contract_clause =
     | 'from' , identifier
     | attribute ;
 
-(* 定理の証明には2つの形式があり、どちらも使用されています — ツリー内の
-   実測値: 波括弧で囲まれた本体が 381 件、なしが 38 件。両方の波括弧が
-   必須であり、閉じ波括弧の欠落は E029 となります。 *)
+(* 証明の末尾は波括弧で囲むか、むき出しの `proof ...`、あるいは本体なしの `;` とすることができます。
+   波括弧付きの証明本体では双方の括弧が必須です（`}` の欠落は E029）。 *)
 theorem_proof_tail =
       braced_proof_body , [ ';' ]
     | proof_body , [ ';' ]
@@ -1344,26 +1423,25 @@ theorem_proof_tail =
 braced_proof_body =
     '{' , ( proof_body | { proof_step } | tactic_expr ) , '}' ;
 
-axiom_decl     = 'axiom'     , identifier , [ generics ] , '(' , [ param_list ] , ')'
+(* 公理はモジュールスコープまたはプロトコル本体内に記述でき、プロトコル内の場合は
+   各 `implement` 箇所で `proof_clause` を通じて解消すべき証明義務となります（§2.8）。 *)
+axiom_decl     = 'axiom' , identifier , [ generics ] , '(' , [ param_list ] , ')'
                , [ '->' , type_expr ]
                , [ requires_clause ]
                , [ ensures_clause ]
                , [ where_clause ]
                , ';' ;
 
-(* 公理はプロトコル本体内にも出現できます（T1-R） — それらはすべての
-   `implement` 箇所で証明義務となり、プロトコルのモデル論的意味論を実現します:
-   すべての公理が具象演算上で成り立つとき、かつそのときに限り、実装はその理論の
-   モデルとなります。 *)
 corollary_decl = 'corollary' , identifier , [ generics ] , '(' , [ param_list ] , ')'
                , [ '->' , type_expr ] , [ requires_clause ] , 'from' , identifier , proof_body ;
-tactic_decl    = 'tactic'    , identifier , [ generics ]
+
+tactic_decl    = 'tactic' , identifier , [ generics ]
                , '(' , [ tactic_param_list ] , ')'
                , [ where_clause ] , tactic_body ;
 
 tactic_param_list = tactic_param , { ',' , tactic_param } ;
 tactic_param      = identifier , ':' , tactic_param_type
-                    , [ '=' , expression ] ;
+                  , [ '=' , expression ] ;
 tactic_param_type = 'Expr' | 'Type' | 'Tactic' | 'Hypothesis' | 'Int'
                   | 'Prop' | type_expr ;
 
@@ -1390,19 +1468,32 @@ have_step           = 'have'   , identifier , ':' , expression , proof_justifica
 show_step           = 'show'   , expression , proof_justification ;
 obtain_step         = 'obtain' , pattern , 'from' , expression ;
 tactic_application  = tactic_expr , ';' ;
-proof_justification = 'by' , ( tactic_expr | identifier ) ;
 
-(* タクティクコンビネータ — 検証 → タクティク DSL を参照 *)
-tactic_expr = tactic_name , [ type_args ] , [ '(' , [ argument_list ] , ')' ]
-            | tactic_expr , ';' , tactic_expr
-            | '(' , tactic_expr , ')'
-            | 'try' , '{' , tactic_expr , '}' , [ 'else' , '{' , tactic_expr , '}' ]
-            | 'repeat' , [ '(' , integer_lit , ')' ] , '{' , tactic_expr , '}'
-            (* `first` はブロック形式と Lean スタイルのリスト形式の両方をサポート *)
-            | 'first' , '{' , tactic_expr , { ';' , tactic_expr } , '}'
-            | 'first' , '[' , tactic_expr , { ',' , tactic_expr } , ']'
-            | 'all_goals' , '{' , tactic_expr , '}'
-            | 'focus' , '(' , integer_lit , ')' , '{' , tactic_expr , '}' ;
+(* 構造化ステップでは、グループ化されていないセミコロンが正当化を終端します；
+   中間のステップにはカンマ、または丸括弧／波括弧で囲んだタクティク列を使用してください。 *)
+proof_justification = 'by' , tactic_expr , { ',' , tactic_expr } ;
+
+(* タクティク式とコンビネータ — 検証 → タクティク DSL を参照 *)
+tactic_expr =
+      rewrite_tactic
+    | intro_tactic
+    | ( 'cases' | 'induction' ) , identifier
+    | 'exact' , expression
+    | tactic_name , [ type_args ] , [ '(' , [ argument_list ] , ')' ]
+    | tactic_expr , ';' , tactic_expr
+    | '(' , tactic_expr , ')'
+    | '{' , { tactic_expr , [ ';' ] } , '}'
+    | 'try' , '{' , tactic_expr , '}' , [ 'else' , '{' , tactic_expr , '}' ]
+    | 'repeat' , [ '(' , integer_lit , ')' ] , '{' , tactic_expr , '}'
+    | 'first' , '{' , tactic_expr , { ';' , tactic_expr } , '}'
+    | 'first' , '[' , tactic_expr , { ',' , tactic_expr } , ']'
+    | 'all_goals' , '{' , tactic_expr , '}'
+    | 'focus' , '(' , integer_lit , ')' , '{' , tactic_expr , '}' ;
+
+rewrite_tactic = ( 'rewrite' | 'rw' ) , [ '<' ] , expression ,
+                 [ 'at' , identifier ] ;
+intro_tactic   = 'intro' , [ identifier | '(' , [ identifier ,
+                 { ',' , identifier } ] , ')' ] ;
 
 tactic_name = 'auto' | 'simp' | 'ring' | 'field' | 'omega' | 'blast' | 'smt'
             | 'trivial' | 'assumption' | 'contradiction' | 'induction' | 'cases'
@@ -1410,38 +1501,38 @@ tactic_name = 'auto' | 'simp' | 'ring' | 'field' | 'omega' | 'blast' | 'smt'
             | 'cubical' | 'category_simp' | 'category_law' | 'descent_check'
             | identifier ;
 
-(* 計算的連鎖証明（Calculational chains） *)
-calc_chain =
-    'calc' , '{' , expression , calc_step , { calc_step } , '}' ;
-calc_step =
-    calc_relation , '{' , proof_justification , '}' , expression ;
+(* 計算的証明連鎖 *)
+calc_chain    = 'calc' , '{' , expression , calc_step , { calc_step } , '}' ;
+calc_step     = calc_relation , '{' , proof_justification , '}' , expression ;
 calc_relation = '==' | '<' | '<=' | '>' | '>=' | '!=' ;
 ```
 
-| | |
-|---|---|
-| `theorem sum_first_n(n: Int { self >= 0 })` |  |
-| `-> sum(0..=n) == n * (n+1) / 2` |  |
-| `{` |  |
-| `proof by induction n {` |  |
-| `case 0 => qed` |  |
-| `case k + 1 => calc {` |  |
-| `sum(0..=k+1)` |  |
-| `== { by unfold sum }` |  |
-| `sum(0..=k) + (k+1)` |  |
-| `== { by ih }` |  |
-| `k*(k+1)/2 + (k+1)` |  |
-| `== { by ring }` |  |
-| `(k+1)*(k+2)/2` |  |
-| `}` |  |
-| `}` |  |
-| `}` |  |
+計算的証明連鎖を用いた定理の例：
+
+```verum
+theorem sum_first_n(n: Int { self >= 0 })
+    ensures sum(0..=n) == n * (n + 1) / 2
+{
+    proof by induction n {
+        case 0 => qed
+        case k + 1 => calc {
+            sum(0..=k + 1)
+            == { by unfold(sum) }
+            sum(0..=k) + (k + 1)
+            == { by ih }
+            k * (k + 1) / 2 + (k + 1)
+            == { by ring }
+            (k + 1) * (k + 2) / 2
+        }
+    }
+}
+```
 
 ---
 
-## 第3層 — エラー回復 {#layer-3-error-recovery}
+## レイヤー 3 — エラー回復 {#layer-3-error-recovery}
 
-パーサの回復戦略は文法に組み込まれており、実装間でツールが一貫して動作するようになっています。
+パーサーの回復戦略は文法内に組み込まれており、実装間でツールが一貫して振る舞うようになっています。
 
 ```ebnf
 error_recovery  = synchronize_on_semicolon
@@ -1461,52 +1552,34 @@ unclosed_delimiter_error = '(' , { token - ')' } , end_of_file
                          | '{' , { token - '}' } , end_of_file ;
 ```
 
-回復ポイント: `;`、`}`、`{`、`fn`、`type`、`implement`、`module`、`mount`。パーサはいずれかに到達するまでトークンをスキップして再開し、1回の回復につき1つの診断のみを出力します（カスケードエラーは発生しません）。
+回復ポイント：`;`、`}`、`{`、`fn`、`type`、`implement`、`module`、`mount`。パーサーはいずれかに到達するまでトークンをスキップして再開し、エラーの連鎖的発生を防ぐため回復ごとに 1 件の診断のみを出力します。
 
 ---
 
 ## 相互参照 {#cross-references}
 
-| 詳しく知りたいトピック… | 参照先 |
+| 詳しく読みたい項目 | 参照先 |
 |---|---|
 | これらの生成規則の分かりやすい解説 | [言語 → 構文](/ja/docs/language/syntax) |
-| 型システムの表層構文 | [言語 → 型](/ja/docs/language/types)、[篩型](/ja/docs/language/refinement-types)、[依存型](/ja/docs/language/dependent-types) |
+| 型システムの概要 | [言語 → 型](/ja/docs/language/types), [篩型](/ja/docs/language/refinement-types), [依存型](/ja/docs/language/dependent-types) |
 | パターンの詳細 | [言語 → パターン](/ja/docs/language/patterns) |
 | 関数・契約 | [言語 → 関数](/ja/docs/language/functions) |
-| 参照・CBGR（ケイパビリティ付き世代参照） | [言語 → 参照](/ja/docs/language/references)、[CBGR](/ja/docs/language/cbgr) |
+| 参照、CBGR（ケイパビリティ付き世代参照） | [言語 → 参照](/ja/docs/language/references), [CBGR](/ja/docs/language/cbgr) |
 | コンテキストシステムの意味論 | [言語 → コンテキストシステム](/ja/docs/language/context-system) |
-| 非同期 / nursery / select | [言語 → 非同期処理](/ja/docs/language/async-concurrency) |
+| 非同期 / nursery / select | [言語 → 非同期](/ja/docs/language/async-concurrency) |
 | マクロ / クォートシステム | [言語 → メタプログラミング](/ja/docs/language/meta/overview) |
 | FFI 境界契約 | [言語 → FFI](/ja/docs/language/ffi) |
 | 証明 DSL の意味論 | [検証 → 証明](/ja/docs/verification/proofs) |
-| 演算子の優先順位表 | [リファレンス → 演算子](/ja/docs/reference/operators) |
-| 全キーワード索引 | [リファレンス → キーワード](/ja/docs/reference/keywords) |
+| 演算子優先順位表 | [リファレンス → 演算子](/ja/docs/reference/operators) |
+| キーワード全索引 | [リファレンス → キーワード](/ja/docs/reference/keywords) |
 | 属性の意味論 | [リファレンス → 属性レジストリ](/ja/docs/reference/attribute-registry) |
 
 ## ツール {#tooling}
 
+任意の `.vr` ソースファイルを、実際のパーサーおよび型チェッカーに対して `verum check` で検証できます：
+
 ```bash
-verum grammar dump            # 存在しません — 下の注記を参照
-verum grammar search <rule>   # 存在しません — 下の注記を参照
-verum grammar validate FILE   # 存在しません — 下の注記を参照
-verum disasm --show-tokens    # 存在しません — 下の注記を参照
+verum check path/to/file.vr
 ```
 
-:::warning{title="これら4つのコマンドはいずれも存在しません"}
-コマンドは次の方法で確認できます。
-
-```
-$ verum grammar          # 存在しません
-error: unrecognized subcommand 'grammar'
-$ verum disasm           # 存在しません
-error: unrecognized subcommand 'disasm'
-verum --help    ->  どちらの名前も表示されません
-```
-
-現在、ファイルを文法に対してチェックするには `verum check FILE` を使用してください — パースと型検査を実行し、構文エラーがあれば期待された生成規則とともに報告します。文法そのものを読むには `grammar/verum.ebnf` を参照してください。これがプロジェクトの宣言された単一真実源であり、計測によってパーサと常に同期が保たれています。
-:::
-
-## バージョン {#version}
-
-このページは文法バージョン **3.0** — 2,423 行の EBNF を反映しています。
-今後の改訂はブログで発表され、ここから相互リンクされます。
+構文エラーは正確なトークン範囲（span）と期待される文法要素を報告します。機械可読な完全版文法ソースを直接確認するには、コンパイラリポジトリ内の `grammar/verum.ebnf` を開いてください。

@@ -1,18 +1,18 @@
 ---
 id: "page:/fr/docs/category/stdlib-io"
 slug: "/fr/docs/category/stdlib-io"
-title: "E/S et système"
-description: "Index des pages de documentation Verum sous E/S et système."
+title: "Système, E/S et signaux"
+description: "Index des pages de documentation Verum dans Système, E/S et signaux."
 locale: "fr"
 canonicalId: "page:/docs/category/stdlib-io"
-canonicalSha256: "c94bef7adbfec3d5"
+canonicalSha256: "481c3bf8256fe647"
 ---
 
-# E/S et système {#i-o-system}
+# Système, E/S et signaux {#system-i-o-signals}
 
-Parcourez tous les guides et pages de référence dans **E/S et système** :
+Parcourez tous les guides et pages de référence de la section **Système, E/S et signaux** :
 
-- [io](/fr/docs/stdlib/io) — Fichiers, chemins, stdio, processus, protocoles Read/Write, E/S tamponnées.
-- [time](/fr/docs/stdlib/time) — Duration, Instant, SystemTime, Interval — temps monotone et horloge murale.
-- [sys](/fr/docs/stdlib/sys) — Amorçage du noyau V-LLSI — appels système directs, moteur d'E/S, abstractions de plateforme.
-- [Framework TUI (term)](/fr/docs/stdlib/term/overview)
+- [sys](/fr/docs/stdlib/sys) — Amorçage du noyau V-LLSI : appels système directs, moteur d'E/S et abstractions de plateforme.
+- [io](/fr/docs/stdlib/io) — Fichiers, chemins, entrées/sorties standard, processus, protocoles Read/Write et E/S bufferisées.
+- [time](/fr/docs/stdlib/time) — Duration, Instant, SystemTime, Interval — temps monotone et temps d'horloge système.
+- [signal](/fr/docs/stdlib/signal) — S'abonner aux signaux de processus sous Linux et macOS.
