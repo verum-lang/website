@@ -8,7 +8,10 @@ description: A local graphical workspace for Verum scripts, reviewed agent edits
 
 Verum Studio opens a workspace in your browser. Edit Verum source, run a
 script, check a module, or check a theorem or finite function contract while keeping the source
-and results visible together.
+and results visible together. For a visual tour with side-by-side Dark and Light
+theme captures, see the **[Verum Studio overview](/studio)**.
+
+<StudioShot view="workspace" hydrate="visible" />
 
 ## Start a workspace
 
@@ -61,6 +64,8 @@ uses the central area; collapsing it returns to the editor. Scrollbars remain
 subtle at rest and appear during interaction.
 
 ## Keyboard commands
+
+<StudioShot view="commands" hydrate="visible" />
 
 Open the **Command palette** with Command/Ctrl + Shift + P or its header icon.
 Search by translated command name or stable command identifier, use Up/Down to
@@ -188,6 +193,8 @@ Studio keeps that draft and announces that the transition must be retried.
 Saving a draft also preserves edits made while the save request is in flight.
 
 ## Review project lint
+
+<StudioShot view="diagnostics" hydrate="visible" />
 
 Open **Results → Diagnostics** and select **Project lint**. Studio scans saved
 Verum sources across the workspace and applies the lint configuration of each
@@ -402,6 +409,8 @@ it is not a proof of memory safety.
 
 ## Inspect proof evidence
 
+<StudioShot view="proof" hydrate="visible" />
+
 Open the identity example. In **Execution options**, select **Logical theorem**
 under **Proof scope**, select `identity` under **Proof declaration**, and choose
 **Check a declaration**:
@@ -594,6 +603,8 @@ These bounds do not prove that every internal arithmetic operation is
 interruptible or charged to a semantic work budget.
 
 ## Inspect language analysis and project structure
+
+<StudioShot view="architecture" hydrate="visible" />
 
 Studio runs the same LSP service used by `verum lsp` on a dedicated analysis
 worker. Diagnostics refer to the current buffer, including unsaved edits.
