@@ -1,6 +1,7 @@
 ---
 sidebar_position: 12
 title: Testing walkthrough
+description: "Verum documentation: Testing walkthrough."
 ---
 
 # Testing walkthrough — from zero to a mature suite

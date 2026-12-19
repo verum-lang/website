@@ -3,7 +3,7 @@ sidebar_position: 25
 title: "core.action — DC-side Diakrisis enactments"
 description: "The Dependency-Centric half of the AC/OC duality. Articulations, enactments, ε-primitives, monads, ludics, and the gauge canonicalisation."
 status: regression-only
-slug: /stdlib/action
+slug: /docs/stdlib/action
 ---
 
 # `core.action` — the DC-side Diakrisis enactments

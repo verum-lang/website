@@ -461,7 +461,7 @@ overkill.
 ## 10. See also
 
 - **[Reference → Attribute registry](/docs/reference/attribute-registry#program-extraction)** — full attribute table.
-- **[Reference → CLI commands](/docs/reference/cli-commands#verum-extract-file---output-dir)** — flag reference.
+- **[Reference → CLI commands](/docs/reference/cli-commands#verum-extract-file-output-dir)** — flag reference.
 - **[Verification → Proof export](/docs/verification/proof-export)** — exporting *proof certificates* (rather than program content).
 - **[Verification → CLI workflow](/docs/verification/cli-workflow)** — full verification CLI surface.
 - **[Language → attributes](/docs/language/attributes)** — usage-level guide to attributes.

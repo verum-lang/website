@@ -1,6 +1,7 @@
 ---
 sidebar_position: 8
 title: Testing
+description: "Verum documentation: Testing."
 ---
 
 # Testing in Verum
@@ -11,7 +12,7 @@ and nothing equivalent to `cargo test` vs `nextest` vs `proptest` vs
 `insta` vs `criterion` vs `tap-junit` — every style of testing a
 production codebase needs is reachable from one command.
 
-:::tip[All examples on this page pass `verum check`]
+:::tip{title="All examples on this page pass `verum check`"}
 Every code snippet uses real attributes, real stdlib functions, and
 real CLI flags as of the current `verum` build. Examples that
 demonstrate Stage-2 features (`@before_each`, `@after_each`,
@@ -215,7 +216,7 @@ Every assertion panics on failure with a stable message prefix; the
 runner reads the resulting `InterpreterError.Panic` or process exit
 code 1 and categorises the test as failed.
 
-:::caution `assert_panics` does not currently work
+:::caution{title="`assert_panics` does not currently work"}
 the panic it is meant to catch walks straight
 through it, so a body that panics fails the test and a body that does not
 fails the assertion — there is no body for which it passes. Write the
@@ -311,7 +312,7 @@ verum test --coverage
 Instruments each test binary with a per-function entry counter and
 reports how many functions were instrumented.
 
-:::caution Export is not implemented yet
+:::caution{title="Export is not implemented yet"}
 `--coverage` really does change the generated code — the binary carries
 a counter array that is incremented on every function entry — but
 nothing writes it out. Both halves are one

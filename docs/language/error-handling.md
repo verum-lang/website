@@ -1,6 +1,7 @@
 ---
 sidebar_position: 16
 title: Error Handling
+description: "Verum documentation: Error Handling."
 ---
 
 # Error Handling
@@ -57,7 +58,7 @@ propagating a `Result.Err` into `Maybe` returns `Maybe.None` and discards
 the error. Use `ok_or` or `ok_or_else` before `?` when an absent value
 needs a specific error.
 
-See [the standard-library conversion table](/docs/stdlib/base#controlflowb-c-and-try)
+See [the standard-library conversion table](/docs/stdlib/base#controlflow-and-try)
 for the `Try` and `FromResidual` contracts.
 
 ### Collecting and partitioning results

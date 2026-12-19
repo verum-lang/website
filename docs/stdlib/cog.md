@@ -78,7 +78,7 @@ an existing `ConfigValue`. `format_text` and `format_value` perform the reverse
 conversion. Missing required fields return `ManifestError.MissingField`.
 
 The library reads `[dev-dependencies]` and `[build-dependencies]`, while the
-[host CLI manifest](/docs/reference/verum-toml#dependencies-dev_dependencies-build_dependencies)
+[host CLI manifest](/docs/reference/verum-toml#dependencies-devdependencies-builddependencies)
 uses underscores. The library also represents per-dependency registry and
 workspace sources that the CLI dependency parser refuses. Treat these as
 separate schemas when building tools; converting between them requires explicit

@@ -3,7 +3,7 @@ sidebar_position: 17
 title: "core.text.numeric.decimal — fixed-precision decimal arithmetic"
 description: "Foundational fixed-precision Decimal type for monetary, financial, and lossless-numeric workloads. Parse / render / add / sub / mul / div / compare with banker's-rounding semantics."
 status: undocumented
-slug: /stdlib/decimal
+slug: /docs/stdlib/decimal
 ---
 
 # `core.text.numeric.decimal`

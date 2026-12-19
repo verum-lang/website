@@ -2,7 +2,7 @@
 sidebar_position: 8
 title: "Stratum — logical admissibility stratum"
 description: "The MsfsStratum primitive: a cog's logical-admissibility profile (LFnd / LCls / LClsTop / LAbs — constructive / classical / classical+reflection / absolute). LAbs is inadmissible by AFN-T α."
-slug: /architecture-types/primitives/stratum
+slug: /docs/architecture-types/primitives/stratum
 ---
 
 # Stratum — logical admissibility stratum
@@ -13,7 +13,7 @@ use, and under which Foundation profiles it is therefore
 admissible. The stratum primitive answers *"how much logical
 commitment does this cog carry?"*
 
-:::info Name borrowing — not the MSFS stratification of 𝔐
+:::info{title="Name borrowing — not the MSFS stratification of 𝔐"}
 The variant names `LFnd` / `LCls` / `LClsTop` / `LAbs` are
 borrowed from MSFS ([Sereda 2026,
 DOI 10.5281/zenodo.19755781](https://doi.org/10.5281/zenodo.19755781)),

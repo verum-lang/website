@@ -1,6 +1,7 @@
 ---
 sidebar_position: 11
 title: Tactic catalogue
+description: "Verum documentation: Tactic catalogue."
 ---
 
 # `verum tactic` — Industrial-grade tactic combinator catalogue
@@ -482,7 +483,7 @@ have rewritten what you wrote.
 Every law is keyed to its participating combinators in the JSON
 schema below.
 
-:::note What "holds" means for these laws
+:::note{title="What \"holds\" means for these laws"}
 Eight of the twelve have a dedicated predicate
 (`check_andthen_left_identity` and siblings in
 `crates/verum_smt/src/tactic_laws.rs`) deciding them on structural

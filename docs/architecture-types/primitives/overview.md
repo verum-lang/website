@@ -2,7 +2,7 @@
 sidebar_position: 1
 title: "The Eight Architectural Primitives"
 description: "Capability, Boundary, Composition, Lifecycle, Foundation, Tier, Stratum, Shape — the eight Verum-native primitives ATS-V is built from."
-slug: /architecture-types/primitives
+slug: /docs/architecture-types/primitives
 ---
 
 # The Architectural Primitives

@@ -1,6 +1,7 @@
 ---
 sidebar_position: 18
 title: Attributes
+description: "Verum documentation: Attributes."
 ---
 
 # Attributes

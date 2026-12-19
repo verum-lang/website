@@ -1,6 +1,7 @@
 ---
 sidebar_position: 11
 title: References
+description: "Verum documentation: References."
 ---
 
 # References

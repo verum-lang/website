@@ -1,6 +1,7 @@
 ---
 sidebar_position: 17
 title: LLM tactic protocol
+description: "Verum documentation: LLM tactic protocol."
 ---
 
 # `verum llm-tactic` — LCF-style fail-closed LLM proof proposer

@@ -177,7 +177,7 @@ independently of these operations.
 
 ## Related modules
 
-* [`core.security.ecc.bls12_381`](/docs/stdlib/security/ecc#bls12-381--pairing-friendly-threshold-signatures)
+* [`core.security.ecc.bls12_381`](/docs/stdlib/security/ecc#bls12-381-pairing-friendly-threshold-signatures)
   — pairing back-end for Halo2 + KZG10.
 * [`core.hash.crypto.blake3`](/docs/stdlib/hash#blake3) —
   Merkle commitment back-end for STARK.

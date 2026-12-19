@@ -2,7 +2,7 @@
 sidebar_position: 6
 title: "Foundation — meta-theoretic profile"
 description: "The Foundation primitive: ZFC-2-inacc, HoTT, Cubical, CIC, MLTT, EFF, custom — every cog declares the foundational profile its proof corpus rests on."
-slug: /architecture-types/primitives/foundation
+slug: /docs/architecture-types/primitives/foundation
 ---
 
 # Foundation — meta-theoretic profile

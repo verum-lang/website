@@ -196,7 +196,7 @@ packet-number spaces, and the loss detector; the caller supplies
 datagrams via `on_inbound_datagram` and drains outbound frames via
 `drain_outbound`.
 
-:::caution That loop cannot be written, and not because of the names
+:::caution{title="That loop cannot be written, and not because of the names"}
 
 `is_established`, `drain_outbound`, `on_inbound_datagram` and `on_tick`
 are all absent from `core/net/quic/connection_sm/` — but renaming them

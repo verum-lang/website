@@ -284,7 +284,7 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
 test. The durations are elided here because they are dominated by that
 compile and by your machine.
 
-:::note Why `let result: Text` in the second test
+:::note{title="Why `let result: Text` in the second test"}
 
 `greet` returns `Greeting`, a refinement of `Text`. Calling `.contains`
 on that value goes through AOT method dispatch, which currently loses

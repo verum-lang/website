@@ -9,7 +9,7 @@ A compact but real HTTP server: typed routes, context-injected
 dependencies, graceful shutdown, JSON responses, and hooks for
 middleware and TLS. Build on top of [`stdlib/net`](/docs/stdlib/net).
 
-:::caution Backend coverage
+:::caution{title="Backend coverage"}
 
 The shared atomic drain flag is covered by interpreter and native receiver
 checks. This does not establish the entire server lifecycle. Request handling,
@@ -191,7 +191,7 @@ type CreateUserRequest is {
 };
 ```
 
-:::note Four names on this page were not real, and the JSON one changes your code
+:::note{title="Four names on this page were not real, and the JSON one changes your code"}
 Corrected, each verified against `core/`:
 
 * **`Response.json(value)` does not exist, and nothing serialises a
@@ -228,7 +228,7 @@ The examples use these API spellings:
 DO exist and are unchanged.
 :::
 
-:::danger The SECOND header on a response does not survive Tier 0
+:::danger{title="The SECOND header on a response does not survive Tier 0"}
 Checked, and the boundary is exact — the first one works:
 
 ```verum

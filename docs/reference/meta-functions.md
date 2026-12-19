@@ -29,7 +29,7 @@ meta_function_name = 'const' | 'error' | 'warning' | 'stringify' | 'concat' | 'c
                    | 'is_struct' | 'is_enum' | 'is_tuple' | 'implements' ;
 ```
 
-:::info What a name outside that production does
+:::info{title="What a name outside that production does"}
 
 The production above is the grammar's enumeration. The compiler recognises
 a larger set — the numeric family (`@abs`, `@sqrt`, `@min`, `@max`,
@@ -63,7 +63,7 @@ as well, and says which of the two it is:
 
 :::
 
-:::note How it used to behave, and why the change matters
+:::note{title="How it used to behave, and why the change matters"}
 
 Until this was fixed, none of the four calls above stopped the build. The
 parser emitted `warning<E0410>: unknown meta-function`, the expression took
@@ -220,7 +220,7 @@ See `@cfg` conditions in the full form at
 These meta functions take **no arguments** and return the position
 of the call site.
 
-:::caution `@line()` and `@column()` answer 0, and `@file()` answers a module
+:::caution{title="`@line()` and `@column()` answer 0, and `@file()` answers a module"}
 
 Measured against the shipped compiler: `@line()` and `@column()` return
 **0** everywhere, and `@file()` returns the enclosing function's module
@@ -322,7 +322,7 @@ The zero-argument names are the exception, because for them the bare form
 
 ## Type introspection
 
-:::caution Not yet callable
+:::caution{title="Not yet callable"}
 
 Every name in this section is **reserved and refused**. The compiler
 recognises each one — they are in the grammar's own `meta_function_name`
@@ -428,7 +428,7 @@ meta fn debug_if_possible<T>(x: T) {
 
 ## Build-asset embedding
 
-:::caution Not yet callable
+:::caution{title="Not yet callable"}
 
 `@embed`, `@embed_glob` and `@codegen` are implemented in the compiler's
 builtin registry, but no `@`-spelling reaches them: written as shown they
@@ -595,7 +595,7 @@ sandbox automatically.
 
 ## Version stamping
 
-:::caution Not yet callable
+:::caution{title="Not yet callable"}
 
 `@version_stamp`, `@project_git_revision` and `@project_build_time_ms`
 are implemented in the compiler's builtin registry, but no `@`-spelling

@@ -1,6 +1,7 @@
 ---
 sidebar_position: 3
 title: Cog Packages
+description: "Verum documentation: Cog Packages."
 ---
 
 # Cog Packages
@@ -171,7 +172,7 @@ CLI dependency schema.
 Preserving feature declarations in publication metadata does not establish
 complete feature activation in the consumer. Optional dependencies, default
 features, and transitive feature unification still need end-to-end integration.
-See the [manifest reference](/docs/reference/verum-toml#dependencies-dev_dependencies-build_dependencies)
+See the [manifest reference](/docs/reference/verum-toml#dependencies-devdependencies-builddependencies)
 for the project schema.
 
 ## Search and install

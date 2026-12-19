@@ -51,7 +51,7 @@ commitments or deduplication.
 
 ## `core.hash.crypto` — the collision-resistant digests
 
-:::caution SHA-256 validation is backend-specific
+:::caution{title="SHA-256 validation is backend-specific"}
 
 On macOS arm64, an ordinary interpreter `Sha256.digest` call completes and
 matches every expected digest byte for a known-answer input spanning a block.

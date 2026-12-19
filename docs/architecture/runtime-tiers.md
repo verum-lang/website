@@ -97,7 +97,7 @@ the bytecode bodies. An interpreter result can nevertheless exercise a
 different implementation from native code; validate both when the
 distinction matters.
 
-:::note Interpreter fallback set
+:::note{title="Interpreter fallback set"}
 
 By design, the interpreter returns `NotImplemented` for three feature
 families that require native toolchains:
@@ -200,7 +200,7 @@ The third axis names **which subset of the runtime** a piece of code
 is intended to use. The standard library marks these groups with
 `@cfg(runtime = "…")` attributes.
 
-:::caution Runtime profile selection
+:::caution{title="Runtime profile selection"}
 
 **Known limitation:** the attributes are written and the stdlib is organised by them. **There
 is no way to select a profile yet.** Verified: `@cfg(runtime = "X")` is

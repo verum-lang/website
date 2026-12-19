@@ -1,6 +1,7 @@
 ---
 sidebar_position: 10
 title: Memory Model
+description: "Verum documentation: Memory Model."
 ---
 
 # Memory Model
@@ -181,7 +182,7 @@ let cloned = shared.clone();   // bumps the refcount
 - `Heap<T>` — unique, owned heap allocation.
 - `Shared<T>` — atomically reference-counted, CBGR-tracked.
 
-:::note Status (0.1.0)
+:::note{title="Status (0.1.0)"}
 
 `Shared<T>` runtime construction works in both the Tier 0 interpreter
 and AOT, including `Shared<Int>.new(42)`, `Shared<Bool>.new(true)`,

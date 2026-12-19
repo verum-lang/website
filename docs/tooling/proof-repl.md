@@ -1,6 +1,7 @@
 ---
 sidebar_position: 18
 title: Proof REPL
+description: "Verum documentation: Proof REPL."
 ---
 
 # `verum proof-repl` — Live proof REPL with stepwise feedback

@@ -2,7 +2,7 @@
 sidebar_position: 3
 title: "CVE — seven configurations"
 description: "The truth-table over the C/V/E axes that produces exactly the seven canonical CVE symbols. Why no other cells map to stable statuses."
-slug: /architecture-types/cve/seven-configurations
+slug: /docs/architecture-types/cve/seven-configurations
 ---
 
 # CVE — seven configurations
@@ -140,7 +140,7 @@ chronicle treatments.
 A `[H]` Hypothesis has only *partial* C — the artefact is
 *formulated* but not realised. The V and E axes are absent. A
 Hypothesis MUST carry a maturation plan
-([`@plan(...)`](../primitives/lifecycle.md#46-hypothesisconfidence-confidencelevel--h))
+([`@plan(...)`](../primitives/lifecycle.md#4-6-hypothesis-confidence-confidencelevel-h))
 or the cog triggers
 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034).
 

@@ -6,7 +6,7 @@ description: Unified SecretStore protocol with AWS Secrets Manager, GCP Secret M
 
 # `core.security.secrets` — secret stores
 
-:::caution The secret-store clients have no backend in this build
+:::caution{title="The secret-store clients have no backend in this build"}
 
 `VaultClient`, the AWS Secrets Manager client and the GCP Secret Manager
 client are declared surfaces: **every** method body on all three is a

@@ -2,7 +2,7 @@
 sidebar_position: 4
 title: "Coherence anti-patterns — merged into ontology band"
 description: "Redirect notice + full AP-001..AP-040 catalog index. The coherence band has been consolidated with the articulation band into a single ontology page; the CVE articulation-hygiene band (AP-033..AP-040) also lives there. This page is the canonical pattern → page mapping."
-slug: /architecture-types/anti-patterns/coherence
+slug: /docs/architecture-types/anti-patterns/coherence
 ---
 
 # Coherence anti-patterns — merged

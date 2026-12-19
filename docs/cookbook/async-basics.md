@@ -129,7 +129,7 @@ cleanup depend on the operation, executor and backend. Keep blocking
 work out of a critical section, and avoid holding a lock while waiting
 for unrelated I/O. See the
 [cancellation APIs](/docs/stdlib/async#cancellation) and
-[guard lifetime limitations](/docs/language/async-concurrency#mutex--rwlock).
+[guard lifetime limitations](/docs/language/async-concurrency#mutex-rwlock).
 
 ## Discarded results
 

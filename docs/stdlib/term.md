@@ -637,7 +637,7 @@ other; the return shapes differ.
 
 ### Router and command palette — not shipped
 
-:::caution Not shipped
+:::caution{title="Not shipped"}
 `Router`, `Screen` and `CommandPalette` are not part of the terminal
 framework. Checked:
 

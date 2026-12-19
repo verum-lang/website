@@ -1,6 +1,7 @@
 ---
 sidebar_position: 12
 title: Proof drafting
+description: "Verum documentation: Proof drafting."
 ---
 
 # `verum proof-draft` — Zero-friction proof drafting

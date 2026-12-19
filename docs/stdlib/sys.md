@@ -51,7 +51,7 @@ operating system, gated per platform. What is available to you depends on
 which platform you build for, and the gap between platforms is wide
 enough to plan around.
 
-:::caution Coverage is specific to the module and target
+:::caution{title="Coverage is specific to the module and target"}
 
 The table below summarizes recorded module audits; it is not a fresh
 cross-platform revalidation. Read each row alongside its module page and
@@ -495,7 +495,7 @@ watch set is managed with `add`/`remove` and events are drained by
 `wait`, which returns a LIST because one kernel wake-up can carry
 several. A bounded wait is `wait(ms)`; a blocking one is `wait(-1)`.
 
-:::caution Does not run yet on Tier 0
+:::caution{title="Does not run yet on Tier 0"}
 `FsWatcher.new()` panics under the interpreter before any filesystem
 activity is involved:
 

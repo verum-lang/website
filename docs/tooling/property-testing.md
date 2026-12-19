@@ -1,6 +1,7 @@
 ---
 sidebar_position: 9
 title: Property testing
+description: "Verum documentation: Property testing."
 ---
 
 # Property-based testing
@@ -12,7 +13,7 @@ failure. No external crate. No `Arbitrary` boilerplate. Refinement
 types double as generator specifications: `Int{ it > 0 && it <= 100 }`
 is produced within bound for free.
 
-:::tip[All snippets on this page pass `verum check`]
+:::tip{title="All snippets on this page pass `verum check`"}
 Examples on this page exercise only attributes and stdlib that exist
 today (`@property`, `@property(runs = N, seed = 0x…)`, primitive
 generators, refinement-driven `Int{…}` bounds, every assertion in

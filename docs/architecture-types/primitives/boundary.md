@@ -2,7 +2,7 @@
 sidebar_position: 3
 title: "Boundary — typed cross-cog traffic"
 description: "The Boundary primitive: every message that crosses a cog edge passes through a typed discipline of message kinds, invariants, wire encoding, and physical layer."
-slug: /architecture-types/primitives/boundary
+slug: /docs/architecture-types/primitives/boundary
 ---
 
 # Boundary — typed cross-cog traffic

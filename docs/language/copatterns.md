@@ -94,7 +94,7 @@ cofix fn bad() -> Stream<Int> {
 This is the dual of induction's termination check: induction demands
 the input shrink; coinduction demands the output grow.
 
-:::warning The productivity check cannot be what rejects it today
+:::warning{title="The productivity check cannot be what rejects it today"}
 the productive
 definition and the unproductive one
 produce the **same** diagnostic, so the rejection is not the productivity
@@ -140,7 +140,7 @@ coinductive type) is admissible as a `cofix` target.
 The Hamming sequence (numbers of the form 2^i · 3^j · 5^k) is a
 textbook coinductive definition.
 
-:::caution This example does not compile today
+:::caution{title="This example does not compile today"}
 It is written the way the feature is meant to read, not the way it
 currently behaves. Two things are missing, both checked:
 

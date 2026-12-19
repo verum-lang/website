@@ -2,7 +2,7 @@
 sidebar_position: 10
 title: "Separation logic"
 description: "Exact heap ownership, supported separation assertions, and the boundary between SMT entailment and program verification."
-slug: /verification/separation-logic
+slug: /docs/verification/separation-logic
 ---
 
 # Separation logic

@@ -1,6 +1,7 @@
 ---
 sidebar_position: 21
 title: Native proof replay
+description: "Verum documentation: Native proof replay."
 ---
 
 # Native proof replay

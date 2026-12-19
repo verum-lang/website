@@ -18,7 +18,7 @@ The status is the truth-table over the module's API surface as exercised
 by `core-tests/collections/<module>/` under both `verum test --interp`
 (Tier 0 VBC interpreter) and `verum test --aot` (Tier 1 LLVM AOT).
 
-:::note Backend coverage
+:::note{title="Backend coverage"}
 
 The module statuses record conformance coverage, not a guarantee that
 all collection operations agree between the interpreter and native
@@ -48,23 +48,23 @@ cover those operations, not every `List` method or another collection.
 | `list.vr` | **partial** | [core-tests/collections/list](https://github.com/verum-lang/verum/tree/main/core-tests/collections/list) — interpreter shrink/regrow and reserve checks preserve Byte and Int values. Native byte-list allocation remains unsafe on that path; see the backend limitation above. Other method coverage remains partial. |
 | `map.vr`            | **partial** | [core-tests/collections/map](https://github.com/verum-lang/verum/tree/main/core-tests/collections/map) — interpreter coverage includes lookup, insertion, removal and mutation through `get_mut`. Entry operations, iterator helpers and map copying remain incomplete. See [Map support](#map-support). Native coverage is not established by interpreter results. |
 | `set.vr`            | **partial** | [core-tests/collections/set](https://github.com/verum-lang/verum/tree/main/core-tests/collections/set) — 23 unit + 10 property + 5 integration + 4 pinned regressions. Set.insert returns Bool (was Unit); Set.union / Set.intersection auto-deref CBGR ref needle. |
-| `multiset.vr` | **partial** | Constructors, borrowed queries, count algebra and interrupted retention pass in the interpreter. Native duplicate insertion with an affine key can report the wrong count. [Multiset](#multisett--hash-bag-with-multiplicities). |
+| `multiset.vr` | **partial** | Constructors, borrowed queries, count algebra and interrupted retention pass in the interpreter. Native duplicate insertion with an affine key can report the wrong count. [Multiset](#multiset-hash-bag-with-multiplicities). |
 | `deque.vr`          | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) — the active conformance suite is green under the interpreter. Sections 8–14 added (get / get_mut after wrap-around / contains / clear+refill / with_capacity / singleton edge cases / repeated push_front / drain-to-empty refill / alternating push-pop). Stdlib type-decl field order matches runtime intercept allocation. |
 | `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — construction, `push_pop` and `replace` in every variant, `try_push`, singletons, insertion in either order, duplicates, the list conversions, `clear` and bulk drain are all covered. The internals moved off raw pointer reads onto the safe indexed accessors.  |
 | `btree.vr` | partial | The interpreter supports insertion, mutable lookup and removal on populated maps. Tests exercise root splits, merging, and ordering of user-defined keys. [B-tree tests](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) |
-| `slice.vr` | **partial** | Borrowed access, searching by key, stable ordering of affine elements, successive chunks and the first result of window and split iterators are covered in the interpreter. [Slice utilities](#slice-utilities-slicevr) |
+| `slice.vr` | **partial** | Borrowed access, searching by key, stable ordering of affine elements, successive chunks and the first result of window and split iterators are covered in the interpreter. [Slice utilities](#slice-utilities-slice-vr) |
 | `lru.vr` | **partial** | Recency, collisions and owned replacement values are covered in the interpreter. [Caches](#caches) |
 | `ttl_cache.vr` | **partial** | Live value borrowing, deadline expiry, purging and capacity eviction are covered in the interpreter. [Caches](#caches) |
 | `bloom.vr`          | **regression-only** | [core-tests/collections/bloom](https://github.com/verum-lang/verum/tree/main/core-tests/collections/bloom) — `BloomFilter.try_new` and the error variants are covered.  |
 | `hyperloglog.vr`    | **partial** | [core-tests/collections/hyperloglog](https://github.com/verum-lang/verum/tree/main/core-tests/collections/hyperloglog) — the constructors, the precision constants, the error variant and the precision-mismatch case of `merge` are all covered.  |
 | `count_min.vr`      | **partial** | [core-tests/collections/count_min](https://github.com/verum-lang/verum/tree/main/core-tests/collections/count_min) — construction and the error algebra are covered.  |
-| `reservoir.vr` | **partial** | [Reservoir](#reservoirt) covers filling, uniform replacement, ownership, reset and the stream-count limit. |
+| `reservoir.vr` | **partial** | [Reservoir](#reservoir) covers filling, uniform replacement, ownership, reset and the stream-count limit. |
 | `consistent_hash.vr`| **partial** | [core-tests/collections/consistent_hash](https://github.com/verum-lang/verum/tree/main/core-tests/collections/consistent_hash) — 5 unit + 5 property + 2 integration + 4 PASS-GUARDs + 1 @ignore'd populated-ring pin. Empty-ring surface (new / with_virtual_nodes / node_count / position_count / node_for_key-on-empty / nodes_for_key-on-empty / DEFAULT_VIRTUAL_NODES) green; add_node integration deferred pending Text.from reachability. |
 | `adjacency_list.vr` | **partial** | Isolated vertices, parallel edges, self-loops and borrowed edge lists are covered in the interpreter. [Graph collections](#graph-collections) |
 | `alias_sampler.vr`  | **regression-only** | [core-tests/collections/alias_sampler](https://github.com/verum-lang/verum/tree/main/core-tests/collections/alias_sampler) — 1 unit + 1 property + 1 integration + 4 regressions. AliasSampler construction gated on RNG + wrapper-record layout. Working surface: AliasError variant. |
 | `toposort.vr` | **partial** | The interpreter covers stable dependency order, collisions, duplicate edges, cycles and consuming traversal of owned keys. [Graph collections](#graph-collections) |
 | `trie.vr` | **partial** | Exact lookup, prefix enumeration, empty keys and affine value ownership are covered in the interpreter. [Byte trie](#byte-trie) |
-| `union_find.vr` | Dense and generic forests | [Shared queries, compression and key collisions](#unionfindint-and-unionfindt--disjoint-set-union) |
+| `union_find.vr` | Dense and generic forests | [Shared queries, compression and key collisions](#unionfindint-and-unionfind-disjoint-set-union) |
 
 ### Byte trie
 
@@ -338,7 +338,7 @@ xs.enumerate()            // List<(Int, T)>   MATERIALISED
 
 An owning list iterator moves its elements. For a `List<(Int, &Int)>`, each pair keeps its reference to the original integer. Collecting these pairs preserves both references in their original order.
 
-:::caution Some of these return heap addresses instead of elements
+:::caution{title="Some of these return heap addresses instead of elements"}
 Checked at Tier 0 on `[1, 2, 3, 4]`, and the split is not
 where you would guess:
 
@@ -1342,7 +1342,7 @@ The Bloom / HLL / Count-Min trio — bounded-memory answers to
 keyed hashing with per-filter CSPRNG-sourced keys; adversarial
 inputs cannot skew past the theoretical error bound.
 
-:::caution None of the three constructs at Tier 0
+:::caution{title="None of the three constructs at Tier 0"}
 Checked. `BloomFilter.new(...)`, `HyperLogLog.new(12)` and
 `CountMinSketch.with_target(...)` each stop at the constructor:
 
@@ -1592,7 +1592,7 @@ the interpreter, and what to reach for instead where it does not.
 |---|---|---|
 | `lru` | stable | — |
 | `deque` | stable | — |
-| `reservoir` | usable | [Reservoir](#reservoirt) describes replacement, transfer and count overflow. |
+| `reservoir` | usable | [Reservoir](#reservoir) describes replacement, transfer and count overflow. |
 | `toposort` | partial | [Graph collections](#graph-collections) describes ordering and macOS native coverage. |
 | `heap` | usable | `Heap.into_inner` does not dispatch on a generic receiver |
 | `set` | usable | `into_list` and `extract_if` |

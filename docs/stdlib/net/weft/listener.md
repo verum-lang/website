@@ -14,7 +14,7 @@ TLS-terminating (`TlsServer<H>`), and HTTP/2 cleartext upgrade
 
 Source: `core/net/weft/listener.vr`.
 
-:::caution Listener and shutdown coverage
+:::caution{title="Listener and shutdown coverage"}
 
 Focused interpreter and native controls preserve the stored values through
 `Shared<AtomicBool>` and `Shared<AtomicInt>`. These atomic checks do not
@@ -25,7 +25,7 @@ cancellation before reading. Mutex guard lifetime remains incomplete, and
 native cancellation propagation and end-to-end serving require separate
 validation. Treat the APIs below as contracts subject to those limits; see
 [async backend coverage](/docs/stdlib/async#backend-coverage) and
-[guard lifetime](/docs/language/async-concurrency#mutex--rwlock).
+[guard lifetime](/docs/language/async-concurrency#mutex-rwlock).
 :::
 
 ## `ListenerConfig`

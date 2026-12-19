@@ -2,7 +2,7 @@
 sidebar_position: 1
 title: "Anti-pattern catalog — overview"
 description: "Forty canonical architectural defects ATS-V detects at compile time, organised in four bands matching the canonical anti-pattern catalog."
-slug: /architecture-types/anti-patterns
+slug: /docs/architecture-types/anti-patterns
 ---
 
 # Anti-pattern catalog — overview

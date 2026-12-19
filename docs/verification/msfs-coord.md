@@ -1,6 +1,7 @@
 ---
 sidebar_position: 20
 title: MSFS Coordinate (Framework, ν, τ)
+description: "Verum documentation: MSFS Coordinate (Framework, ν, τ)."
 ---
 
 # MSFS Coordinate — `(Framework, ν, τ)` Lattice for Theorems

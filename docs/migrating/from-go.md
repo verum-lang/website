@@ -400,5 +400,5 @@ mirrors the test-driven loop a Go dev would expect.
 - **[Language tour](/docs/getting-started/tour)**
 - **[Refinement types](/docs/language/refinement-types)** — types that
   do domain modelling for you.
-- **[Structured concurrency](/docs/language/async-concurrency#nursery--structured-concurrency)**
+- **[Structured concurrency](/docs/language/async-concurrency#nursery-structured-concurrency)**
   — the part Go is adding via experimental proposals; Verum has it now.

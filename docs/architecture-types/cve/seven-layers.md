@@ -2,7 +2,7 @@
 sidebar_position: 5
 title: "CVE — seven layers (L0 .. L6)"
 description: "The same three CVE questions yield different answers at object, proof, method, foundation, shape, communication, and frame layers. The seven-layer stratification organises Verum's audit gates."
-slug: /architecture-types/cve/seven-layers
+slug: /docs/architecture-types/cve/seven-layers
 ---
 
 # CVE — seven layers (L0 .. L6)

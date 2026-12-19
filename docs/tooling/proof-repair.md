@@ -1,6 +1,7 @@
 ---
 sidebar_position: 13
 title: Proof repair
+description: "Verum documentation: Proof repair."
 ---
 
 # `verum proof-repair` — Structured repair suggestions

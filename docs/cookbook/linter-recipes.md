@@ -1,6 +1,7 @@
 ---
 sidebar_position: 36
 title: Linter recipes
+description: "Verum documentation: Linter recipes."
 ---
 
 # Linter recipes
@@ -303,7 +304,7 @@ The first arg is a **string literal** (rule names use kebab-case
 which can't parse as a Verum identifier). Suppression scope is the
 item's source span; most-specific (smallest) match wins on overlap;
 in-source attributes always beat `[lint.severity]` and CLI flags.
-See **[Reference → Attribute registry → Lint suppression](/docs/reference/attribute-registry#lint-suppression--promotion)**.
+See **[Reference → Attribute registry → Lint suppression](/docs/reference/attribute-registry#lint-suppression-promotion)**.
 
 You can also suppress at the rule level via config:
 
@@ -404,7 +405,7 @@ verum lint --format json \
 ```
 
 The schema is stable across releases — see the
-[lint configuration § output formats](/docs/reference/lint-configuration#severity--output--fix-policy)
+[lint configuration § output formats](/docs/reference/lint-configuration#severity-output-fix-policy)
 section.
 
 ## See also

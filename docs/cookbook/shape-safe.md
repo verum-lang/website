@@ -144,7 +144,7 @@ let z: Tensor<Float, [10]> = zeros<10>();
 
 ### See also
 
-- **[math → tensor](/docs/stdlib/math#layer-4--tensor-system)**
+- **[math → tensor](/docs/stdlib/math#layer-4-tensor-system)**
 - **[Dependent types](/docs/language/dependent-types)** — the underlying
   type-system feature.
 - **[Small NN tutorial](/docs/tutorials/small-nn)** — real use of

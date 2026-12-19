@@ -1,6 +1,7 @@
 ---
 sidebar_position: 9
 title: Patterns
+description: "Verum documentation: Patterns."
 ---
 
 # Patterns

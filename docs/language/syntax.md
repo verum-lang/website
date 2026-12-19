@@ -166,7 +166,7 @@ width compose (`f"{3.14159:8.2}"` → `    3.14`).
 The rows above are covered by formatting probes; centre alignment and the
 `+` flag, which this page listed as "still being wired up", both work.
 
-:::note `{:e}` is accepted and ignored
+:::note{title="`{:e}` is accepted and ignored"}
 `f"{31415.9:e}"` prints `31415.9`, not `3.14159e4` — the specifier is
 parsed and dropped rather than refused, so a program asking for
 scientific notation gets plain notation with no diagnostic. The
@@ -529,7 +529,7 @@ fn dual() using [Database as primary,                // aliased
                  Database as replica]
 ```
 
-:::note `transactional()` is the SYNTAX, not a shipped transformer
+:::note{title="`transactional()` is the SYNTAX, not a shipped transformer"}
 The transformed form is real grammar —
 `transformed_context = context_path, context_transform, {…}` with
 `context_transform = '.', identifier, ['(', [transform_args], ')']` in

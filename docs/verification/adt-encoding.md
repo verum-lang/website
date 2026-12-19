@@ -1,6 +1,7 @@
 ---
 sidebar_position: 8
 title: Algebraic Data Types
+description: "Verum documentation: Algebraic Data Types."
 ---
 
 # Algebraic Data Types

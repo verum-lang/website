@@ -107,7 +107,7 @@ type UniqueIds is List<Id>
            where i != j. (self)[i] != (self)[j];
 ```
 
-:::note Why the parentheses, and why one line
+:::note{title="Why the parentheses, and why one line"}
 
 `self[i]` inside a quantifier body is rejected — `unexpected operator
 '=='` — while `self[0] == 1` in a refinement without a quantifier, and
@@ -117,7 +117,7 @@ line: `forall i in …,` with `j in …` on the next is refused.
 
 :::
 
-:::caution A quantified refinement on a TYPE does not parse yet
+:::caution{title="A quantified refinement on a TYPE does not parse yet"}
 The quantifier is fine and the `where` is fine —
 it is the pair, in type position, that the parser does not take:
 

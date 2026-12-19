@@ -1,6 +1,7 @@
 ---
 sidebar_position: 14
 title: Lint engine
+description: "Verum documentation: Lint engine."
 ---
 
 # Lint engine architecture

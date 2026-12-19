@@ -1,6 +1,7 @@
 ---
 sidebar_position: 2
 title: Compilation Pipeline
+description: "Verum documentation: Compilation Pipeline."
 ---
 
 # Compilation Pipeline
@@ -85,7 +86,7 @@ flowchart TD
 | 7   | Execution — Tier 1 (AOT)               | per-target             | `pipeline::run_native_compilation`, `phases/codegen_tiers.rs` |
 | 7.5 | Final linking                          | sequential             | `phases/linking.rs` + embedded LLD |
 
-:::note MIR is *not* in the main pipeline
+:::note{title="MIR is *not* in the main pipeline"}
 The compiler contains MIR infrastructure, but it is only used by the
 **verification** and **advanced optimisation** subsystems (SMT
 obligation generation, refinement-aware bounds elimination). The main
@@ -194,7 +195,7 @@ reads source AST modules, builds computation graphs for supported
 This compiler transformation is separate from the interpreter's runtime
 recording of scalar arithmetic and from MLIR GPU lowering.
 
-See [automatic differentiation](/docs/stdlib/math#layer-6--automatic-differentiation)
+See [automatic differentiation](/docs/stdlib/math#layer-6-automatic-differentiation)
 for the API and [scalar interpreter gradients](/docs/stdlib/math#scalar-gradients-in-the-interpreter)
 for the bounded call behavior. An interpreter gradient result does not
 validate generated derivative companions or native differentiation.
@@ -252,7 +253,7 @@ pipeline, emits object files, and hands off to **Phase 7.5 linking**
 below. Triggered by `verum build`, `verum run --aot`, or
 `[profile.release] tier = "1"`.
 
-:::note Worker fence before LLVM
+:::note{title="Worker fence before LLVM"}
 LLVM initialises its back-end pass registry lazily via
 function-local statics. To keep that initialisation race-free
 across the parallel phase pool, the pipeline initialises the

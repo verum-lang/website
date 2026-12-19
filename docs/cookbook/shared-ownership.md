@@ -137,7 +137,7 @@ boundary rather than hidden behind a parallel ref-counted type.
 
 - **[base → memory](/docs/stdlib/base#heap-shared-cow-pin)** —
   `Heap`, `Shared`, `Weak`.
-- **[mem](/docs/stdlib/mem#sharedt--atomically-ref-counted)** —
+- **[mem](/docs/stdlib/mem#shared-atomically-ref-counted)** —
   implementation details.
 - **[Shared state](/docs/cookbook/shared-state)** — multi-task
   mutation patterns.

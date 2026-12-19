@@ -2,7 +2,7 @@
 sidebar_position: 7
 title: "Tier — execution placement"
 description: "The Tier primitive: where a cog's code runs (Interp, Aot, Gpu, Check, MultiTier). Tier mismatches without explicit bridges trigger AP-004."
-slug: /architecture-types/primitives/tier
+slug: /docs/architecture-types/primitives/tier
 ---
 
 # Tier — execution placement
@@ -34,7 +34,7 @@ A cog declares its tier via `@arch_module(at_tier: Tier.Aot)`.
 Mismatches without an explicit bridge trigger
 [`AP-004 TierMixing`](../anti-patterns/classical.md#ap-004).
 
-:::note Rename pin
+:::note{title="Rename pin"}
 Earlier drafts named the type-check-only variant `TierCheck`.
 The canonical name is now `Check` — matching the kernel-side
 `verum_kernel::arch::Tier::Check` and what the parser at

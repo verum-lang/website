@@ -1,6 +1,7 @@
 ---
 sidebar_position: 4
 title: Refinement Types
+description: "Verum documentation: Refinement Types."
 ---
 
 # Refinement Types
@@ -38,7 +39,7 @@ The refinement language is intentionally small and decidable:
 - **Boolean connectives**: `&&`, `||`, `!`.
 - **Arithmetic**: `+`, `-`, `*`, `/`, `%` (with nonlinearity routed to the backend with the stronger nonlinear core).
 - **Bitwise**: `&`, `|`, `^`, `<<`, `>>`.
-:::info What names the value, and what happens to a typo
+:::info{title="What names the value, and what happens to a typo"}
 The predicate's form determines which names bind the value:
 
 - An inline refinement accepts `self` or `it`, as in `Int{ it >= 0 }`.

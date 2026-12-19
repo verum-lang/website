@@ -6,7 +6,7 @@ description: End-to-end walkthrough — TLS 1.3 cert setup, QUIC server bind, re
 
 # Build a verified HTTP/3 service
 
-:::note Transport coverage
+:::note{title="Transport coverage"}
 The server accepts encrypted QUIC streams on its UDP socket. A client that trusts the certificate can negotiate `h3`, send multiple requests, and receive a response on each request stream.
 :::
 
@@ -69,7 +69,7 @@ reads `ED25519` and both SANs are listed. For real deployments swap to
 a Let's Encrypt ACME flow via `core.security.x509.acme`; for this
 tutorial the self-signed pair is enough.
 
-:::note Why openssl and not a verum subcommand
+:::note{title="Why openssl and not a verum subcommand"}
 This step read `verum cert gen --algorithm ed25519 …`. The toolchain
 has no certificate-generation command — `verum --help` lists
 `check-proof`, `elaborate-proof` and `cert-replay`, all of which are
@@ -143,7 +143,7 @@ async fn handle(req: H3Request) -> H3Response {
 }
 ```
 
-:::warning `H3Response.ok()` takes the body; `.text` / `.bytes` / `.html` do not exist
+:::warning{title="`H3Response.ok()` takes the body; `.text` / `.bytes` / `.html` do not exist"}
 Checked against `core/net/h3/request.vr:138`. The whole
 surface is four methods:
 
@@ -176,7 +176,7 @@ them compile while teaching a design that is not settled.
 
 ## 6. Streaming subscribe
 
-:::caution The high-level handler returns a buffered response
+:::caution{title="The high-level handler returns a buffered response"}
 `H3Handler.serve` returns `H3Response`, which accepts an owned byte list.
 The `.streaming(...)` builder in the sketch below is unavailable. The separate
 `core.net.h3.streaming` module provides `H3StreamingResponse`. Its writer
@@ -235,7 +235,7 @@ It sends trailers and closes the stream after the writer succeeds. The
 
 ## 8. Observability
 
-:::caution No per-connection stats on the server
+:::caution{title="No per-connection stats on the server"}
 `H3Server` has no `stats()`, and there is no stats record anywhere under
 `core/net/h3`:
 

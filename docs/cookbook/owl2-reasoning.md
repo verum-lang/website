@@ -192,7 +192,7 @@ surrounding refinement type carries an explicit cardinality
 bound (e.g. `{x : Int | x ≤ K ∧ x = count_o(_, P)}`), in which
 case the verifier dispatches to SMT Finite Model Finding and
 recovers the count from the discovered finite model. See
-[Verification → OWL 2 §5](../verification/owl2.md#5-the-count_o-quantifier-of-quantity)
+[Verification → OWL 2 §5](../verification/owl2.md#5-the-counto-quantifier-of-quantity)
 for the dispatcher contract and the four-variant outcome
 (`Decided` / `BoundExceeded` / `Unsupported` / `Timeout`).
 

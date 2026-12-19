@@ -72,7 +72,7 @@ fn counter_renders_expected_frame() {
 `Buffer` also carries `from_rect`, `get`, `set_string`, `set_style`,
 `fill`, `merge` and `reset`.
 
-:::caution No snapshot helper
+:::caution{title="No snapshot helper"}
 `snapshot_assert` and `core.test.snapshot` do not exist — there is no
 `core/test/` directory. Compare against literals as above, or write the
 file yourself; nothing in the library does the write-then-diff dance.
@@ -80,7 +80,7 @@ file yourself; nothing in the library does the write-then-diff dance.
 
 ## 3. Integration tests with a virtual terminal
 
-:::caution Not shipped
+:::caution{title="Not shipped"}
 None of this section exists. `VirtualTerminal`, `ManualRuntime`,
 `type_keys`, `expect_row`, `run_one_frame` and
 `block_on_with_fake_clock` are absent from `core/`. The source search

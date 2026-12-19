@@ -1,6 +1,7 @@
 ---
 sidebar_position: 6
 title: Tactic DSL
+description: "Verum documentation: Tactic DSL."
 ---
 
 # Tactic DSL
@@ -108,7 +109,7 @@ public type TacticResult is
     | Failure { reason: Text };
 ```
 
-:::caution This block did not match the library, in every field
+:::caution{title="This block did not match the library, in every field"}
 It read `prop: Proposition`, `hyps: List<Hypothesis>` and
 `scope: ScopeInfo`. The declared names are `proposition`, `hypotheses`
 and `label`; the declared type is `TacticProp` (a newtype over `Int`,
@@ -434,7 +435,7 @@ Tactic tests run at stage 1 (meta execution) via `verum test
 
 Five patterns to avoid when authoring tactics.
 
-:::caution No linter flags these today
+:::caution{title="No linter flags these today"}
 Nothing in `verum_smt` or
 `verum_verification` inspects a tactic tree for these shapes, and `W501`
 is in no error-code registry. Every occurrence of that string in the

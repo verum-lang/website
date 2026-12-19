@@ -2,7 +2,7 @@
 sidebar_position: 2
 title: "Capability / composition core (AP-001 .. AP-010)"
 description: "The first ten ATS-V anti-patterns: capability discipline, composition algebra, lifecycle ordering, foundation drift, register mixing, transaction / resource straddling, CVE-closure completeness."
-slug: /architecture-types/anti-patterns/classical
+slug: /docs/architecture-types/anti-patterns/classical
 ---
 
 # Capability / composition core (AP-001 .. AP-010)

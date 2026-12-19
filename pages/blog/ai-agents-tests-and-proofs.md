@@ -1,10 +1,14 @@
 ---
-slug: ai-agents-tests-and-proofs
+id: "page:/blog/ai-agents-tests-and-proofs"
+slug: "/blog/ai-agents-tests-and-proofs"
 title: "When AI agents write the tests, a green build is not enough"
-authors: [verum-team]
-tags: [ai-agents, testing, verification, architecture, research]
 description: "Why agent-written code needs independent specifications, discriminating tests, machine-checked proofs, and evidence tied to the implementation—and how Verum aims to connect them."
+tags: ["ai-agents", "testing", "verification", "architecture", "research"]
 ---
+
+# When AI agents write the tests, a green build is not enough
+
+*Published 2026-10-28 · Verum Team*
 
 An AI agent implements a feature, generates tests, fixes the failures, and reports success. The patch looks coherent. The suite is green. The explanation is persuasive.
 
@@ -15,8 +19,6 @@ Possibly a great deal. Agents can find edge cases, build useful regression tests
 The central problem is **who defines success, who may change that definition, and what the resulting evidence actually covers**. It becomes sharper when agents write both the system and its evaluator. For complex services and experimental AI architectures, the answer must connect requirements, tests, formal models, proofs, and the executed artifact.
 
 This article explains that problem, draws lessons from published research and our work with [SYNARC](https://synarc.ai), and describes the verification workflow Verum is intended to provide. Parts of that workflow exist; the complete solution is a design goal, not a claim about today's implementation.
-
-<!-- truncate -->
 
 ## The feedback loop can validate its own misunderstanding
 

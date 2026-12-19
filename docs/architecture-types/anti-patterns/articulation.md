@@ -2,7 +2,7 @@
 sidebar_position: 3
 title: "Boundary / lifecycle / capability ontology + CVE articulation-hygiene (AP-011..AP-026 + AP-033..AP-040)"
 description: "The middle band of ATS-V anti-patterns plus the CVE articulation-hygiene band: stratum admissibility, boundary invariants, wire encoding, authentication, capability flavours, lifecycle transitivity, declaration drift, foundation-content alignment, retracted-citation use, hypothesis-without-plan, observer impersonation, boundless audit, implicit substrate, anchoring overextension, self-reference without operator."
-slug: /architecture-types/anti-patterns/articulation
+slug: /docs/architecture-types/anti-patterns/articulation
 ---
 
 # Boundary / lifecycle / capability ontology + CVE articulation-hygiene (AP-011..AP-026 + AP-033..AP-040)
@@ -442,7 +442,7 @@ field is meant to be load-bearing — silent citation defeats the
 `matches(Shape.lifecycle, Lifecycle::Hypothesis{..}) ⇒ has_attribute(@plan(...))`.
 
 **Why it matters.** Per
-[cve-architecture spec §3.5](../cve/seven-symbols.md#35-h-hypothesis--speculative-with-a-plan),
+[cve-architecture spec §3.5](../cve/seven-symbols.md#3-5-h-hypothesis-speculative-with-a-plan),
 a `[H]` Hypothesis is the structural commitment to an articulated
 maturation path. Without `@plan(...)` the cog degrades to `[I]`
 Interpretation — a hidden CVE-violator — without naming the

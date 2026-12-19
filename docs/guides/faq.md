@@ -98,7 +98,7 @@ overrides.
 Yes — proof-carrying code. A VBC archive embeds `ProofCertificate`s
 for its obligations; a consumer verifies the bundle offline without
 running the full compiler. See
-[proof → PCC](/docs/stdlib/proof#proof-carrying-code--pccvr).
+[proof → PCC](/docs/stdlib/proof#proof-carrying-code-pcc-vr).
 
 ---
 

@@ -2,7 +2,7 @@
 sidebar_position: 10
 title: "Corpus — cross-cog primitives"
 description: "The corpus-side of ATS-V: CorpusInvariant variants, @arch_corpus / @framework declarations, transitive peer-walker (AP-019 / AP-024), bridge_corpus + bridge_tier framework citations. The architectural primitive that lives one level up from per-cog Shape."
-slug: /architecture-types/primitives/corpus
+slug: /docs/architecture-types/primitives/corpus
 ---
 
 # Corpus — cross-cog primitives

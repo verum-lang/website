@@ -18,7 +18,7 @@ This page documents the syntax and semantics of `theorem`, `lemma`,
 chooses a backend, see
 **[verification/smt-routing](/docs/verification/smt-routing)**.
 
-:::caution A `tactic` body is parsed but not checked
+:::caution{title="A `tactic` body is parsed but not checked"}
 
 Name resolution and type checking do not enter a
 `tactic` body. The same two lines are refused inside `fn` and accepted
@@ -206,7 +206,7 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning `@llm_oracle` is not a meta-function the compiler knows
+:::warning{title="`@llm_oracle` is not a meta-function the compiler knows"}
 
 The name is declared nowhere in the compiler, so the call
 above draws
@@ -334,7 +334,7 @@ establish fixed-width machine arithmetic correspondence.
 
 Generated induction obligations accept wildcard branches in order. Named
 constructor patterns require typed correspondence evidence and are refused
-by this backend. See [the tactic reference](/docs/reference/tactics#inductiontarget)
+by this backend. See [the tactic reference](/docs/reference/tactics#induction-target)
 for a complete example. The legacy backend reports tactic/SMT discharge,
 not a replayed native kernel certificate. The source proof profiles retain
 their separate supported fragments and independent replay requirements.

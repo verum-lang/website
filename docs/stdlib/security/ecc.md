@@ -6,7 +6,7 @@ description: Ed25519 signatures, X25519 ECDH, NIST P-256, ECVRF (RFC 9381), BLS1
 
 # `core.security.ecc` — elliptic-curve cryptography
 
-:::caution Curve operation support
+:::caution{title="Curve operation support"}
 
 `Ed25519.generate_seed()` and `Ecvrf.generate_secret_key()` draw 32 bytes
 from the operating system. `Scalar.from_bytes_le()` checks a BLS12-381 field

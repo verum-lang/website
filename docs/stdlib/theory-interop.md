@@ -13,7 +13,7 @@ audits **formally represented theories** as objects in an
 that needs to exchange or compare theories across tools
 (theorem-prover bridges, IDE plugins, LLM-driven translators).
 
-:::note Name migration
+:::note{title="Name migration"}
 The module's public re-exports are currently reachable under two
 paths during a transition window: the neutral
 `core.theory_interop.*` and the legacy `core.mathesis.*`. New
@@ -21,7 +21,7 @@ code should use the neutral path; the legacy path is retained
 for source compatibility until downstream consumers migrate.
 :::
 
-:::caution Audience
+:::caution{title="Audience"}
 If you are writing application code you do not need this module.
 If you are building a theorem-prover on top of Verum or
 integrating external automated reasoners, read on.

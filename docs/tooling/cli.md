@@ -1,6 +1,7 @@
 ---
 sidebar_position: 1
 title: CLI
+description: "Verum documentation: CLI."
 ---
 
 # `verum` — Command-line interface
@@ -276,7 +277,7 @@ for the workflow see
 | `--kernel-rules` | The trusted-base inference rule list (one row per rule with citation) |
 | `--kernel-recheck` | Re-checks every theorem in the project against the trusted base |
 | `--kernel-soundness` | Checks the abstract rule inventory and emits Lean and Coq schema files. The report lists unsupported operations and missing model judgments. External tool execution and Rust correspondence have separate evidence. |
-| `--trust-extension-report` | Lists each rule's schema status, unverified framework reference, explicit admission, executable refusal or missing model judgment. [Framework axioms](/docs/verification/framework-axioms#the-iou-axiom-registry--kernel-rule-trust-extension) |
+| `--trust-extension-report` | Lists each rule's schema status, unverified framework reference, explicit admission, executable refusal or missing model judgment. [Framework axioms](/docs/verification/framework-axioms#the-iou-axiom-registry-kernel-rule-trust-extension) |
 | `--external-prover-replay` | Runs Lean, Coq and Isabelle on their respective exports. Lean and Coq check the supported rule schemas. Isabelle covers the structural fragment. A `SchemaElaborated` result means the tool accepted its generated schema. `--backend` selects the prover and `--strict` requires each selected prover to be available. [External-prover verification](/docs/architecture/external-prover-verification) |
 | `--differential-lean-checker` | Runs the canonical certificate battery through Rust and the Lean executable and compares accept/reject decisions for each input. [Differential Lean checker](/docs/architecture/differential-lean-checker) |
 | `--kernel-v0-roster` | The kernel_v0 Verum-self-hosted manifest vs filesystem |
@@ -363,7 +364,7 @@ audit gate maps onto a verdict.
 
 | Flag | Dispatcher | Routes |
 |------|------------|--------|
-| `--count-o-dispatch` | **Not accepted** — `verum audit` rejects it; the dispatcher below runs, the flag that would select it does not. `verum_smt::count_o_dispatch` | OWL 2 `count_o_unbounded` predicates inside refinement-bounded contexts → SMT Finite Model Finding (see [Verification → OWL 2 §5](../verification/owl2.md#5-the-count_o-quantifier-of-quantity)). |
+| `--count-o-dispatch` | **Not accepted** — `verum audit` rejects it; the dispatcher below runs, the flag that would select it does not. `verum_smt::count_o_dispatch` | OWL 2 `count_o_unbounded` predicates inside refinement-bounded contexts → SMT Finite Model Finding (see [Verification → OWL 2 §5](../verification/owl2.md#5-the-counto-quantifier-of-quantity)). |
 
 #### Aggregator (1 gate)
 
@@ -738,7 +739,7 @@ design):
 | `catalog` | The anti-pattern catalog with stable codes `ATS-V-AP-NNN`. 40 entries. Equivalent to `verum audit --arch-discharges` filtered to the catalog table. |
 | `check`   | ATS-V invariants on one `.vr` file: parses it, walks every module declaration, reads `@arch_module(...)`, runs the catalog and reports violations. A module without the annotation passes vacuously. |
 
-:::note Three names this page used to list do not exist
+:::note{title="Three names this page used to list do not exist"}
 `verum arch primitives`, `verum arch rules` and `verum arch graph` were
 documented here with flags and a description each; all three answer
 `error: unrecognized subcommand` (checked, against the

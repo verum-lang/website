@@ -16,7 +16,7 @@ The adapter implements the cross-vendor protocols defined in
 `core.database.common.protocol` (`Adapter`, `Connection`, affine
 `Transaction`, `Pool`, `Row`, `Params`) so handler code is portable
 across the SQLite / Postgres / MySQL backends — see
-[the cross-vendor capability table](./database#postgres--mysql-parity-surface).
+[the cross-vendor capability table](./database#postgres-mysql-parity-surface).
 
 ## Architectural layers
 

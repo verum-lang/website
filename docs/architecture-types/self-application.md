@@ -2,7 +2,7 @@
 sidebar_position: 15
 title: "Self-application — ATS-V annotated by ATS-V"
 description: "ATS-V types itself. Every primitive of the architectural type system is declared in a Verum cog whose own Shape is checked by the very same architectural type checker."
-slug: /architecture-types/self-application
+slug: /docs/architecture-types/self-application
 ---
 
 # Self-application — ATS-V annotated by ATS-V

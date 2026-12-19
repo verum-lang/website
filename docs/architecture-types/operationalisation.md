@@ -2,7 +2,7 @@
 sidebar_position: 90
 title: "Operationalisation — pure-data helpers and soundness pins"
 description: "How ATS-V methodological concepts are exposed as `public fn` on the Verum side: lifecycle ranks, stratum admissibility, foundation subsumption, modal classifications, observer rosters. Plus the soundness-pin discipline that catches drift before CI."
-slug: /architecture-types/operationalisation
+slug: /docs/architecture-types/operationalisation
 ---
 
 # Operationalisation — pure-data helpers and soundness pins

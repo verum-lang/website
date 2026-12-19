@@ -1,6 +1,7 @@
 ---
 sidebar_position: 12
 title: Performance Tuning
+description: "Verum documentation: Performance Tuning."
 ---
 
 # Verification Performance

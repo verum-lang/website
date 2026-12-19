@@ -1,6 +1,7 @@
 ---
 sidebar_position: 16
 title: Foreign-system import
+description: "Verum documentation: Foreign-system import."
 ---
 
 # `verum foreign-import` — Read Coq / Lean4 / Mizar / Isabelle theorems

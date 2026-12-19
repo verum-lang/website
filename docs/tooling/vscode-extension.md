@@ -110,7 +110,7 @@ the server routes them through
 `LspService.build(...).custom_method(...)`. The SMT layer is isolated behind a
 dedicated `verum-smt-worker` OS thread so the handler futures are
 `Send` — see
-[LSP → Custom `verum/*` JSON-RPC methods — architecture](/docs/tooling/lsp#custom-verum-json-rpc-methods--architecture)
+[LSP → Custom `verum/*` JSON-RPC methods — architecture](/docs/tooling/lsp#custom-verum-json-rpc-methods-architecture)
 for the full call path.
 
 ## Configuration

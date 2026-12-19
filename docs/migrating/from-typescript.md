@@ -191,7 +191,7 @@ every child is awaited or cancelled.
 
 TypeScript ESM:
 
-```ts
+```ts example
 import { foo, bar } from "./util";
 export default class Foo { }
 export const bar = 42;

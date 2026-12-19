@@ -1,6 +1,7 @@
 ---
 title: Coord-consistency + framework-soundness audits
 sidebar_position: 19
+description: "Verum documentation: Coord-consistency + framework-soundness audits."
 ---
 
 # Coord-consistency + framework-soundness audits

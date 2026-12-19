@@ -1,6 +1,7 @@
 ---
 sidebar_position: 18
 title: Articulation Hygiene
+description: "Verum documentation: Articulation Hygiene."
 ---
 
 # Articulation Hygiene

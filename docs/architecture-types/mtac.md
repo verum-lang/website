@@ -2,7 +2,7 @@
 sidebar_position: 12
 title: "Modal-Temporal Architectural Calculus (MTAC)"
 description: "Reasoning about WHEN architectural decisions are made, WHO observes them, and under WHICH modality they hold. Six modal operators, five observer roles, six anti-patterns."
-slug: /architecture-types/mtac
+slug: /docs/architecture-types/mtac
 ---
 
 # Modal-Temporal Architectural Calculus (MTAC)

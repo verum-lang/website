@@ -181,7 +181,7 @@ Source: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/
 - `merkle` — RFC 6962 CT-style Merkle tree; inclusion proofs with
   odd-leaf promotion (CVE-2012-2459-safe)
 
-:::caution Everything that needs fresh randomness stops at Tier 0
+:::caution{title="Everything that needs fresh randomness stops at Tier 0"}
 Checked. Three of the modules above cannot produce a value
 under the interpreter, and they fail at the point where they ask for
 random bytes:

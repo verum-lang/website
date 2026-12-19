@@ -23,7 +23,7 @@ The compiler gives each tagged literal its own **type** at parse time —
 that half works, and it is the half that matters for catching a `Uri`
 used where an `Int` was wanted.
 
-:::warning The content is not validated
+:::warning{title="The content is not validated"}
 Clearly-invalid content is accepted by **every** tag. The whole probe is three files, and it travels with the
 claim so you can re-run it:
 
@@ -163,7 +163,7 @@ into a regex — see the danger box on
 actually does today. Their public API is
 [`text/regex`](/docs/stdlib/text).
 
-:::danger Ten of the eighteen forms on this page name a type that does not exist
+:::danger{title="Ten of the eighteen forms on this page name a type that does not exist"}
 
 Census across every type declared in `core/`, with comments
 stripped so a name inside one cannot be mistaken for a declaration:

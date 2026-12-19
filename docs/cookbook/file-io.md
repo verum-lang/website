@@ -165,7 +165,7 @@ for entry in fs.walk_dir(path)? {
 
 ## File metadata
 
-:::note `md.len()` used to need `Metadata` in scope — it no longer does
+:::note{title="`md.len()` used to need `Metadata` in scope — it no longer does"}
 
 This is fixed, and the note stays because the workaround it describes
 was on this page and readers may still be carrying it.
@@ -236,7 +236,7 @@ fs.set_permissions(path, Permissions.from_mode(mode | 0o111))?;   // +x
 
 ## Memory-mapped files
 
-:::caution Not available
+:::caution{title="Not available"}
 There is no `core.io.mmap`. `core/io/` is `buffer`, `engine`, `file`,
 `fs`, `mod`, `path`, `process`, `protocols` and `stdio` — the module
 this section used to tell you to mount has never existed, and neither

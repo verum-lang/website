@@ -86,7 +86,7 @@ first successful socket.
 
 ### Happy-eyeballs connect
 
-:::caution Not shipped
+:::caution{title="Not shipped"}
 Happy-eyeballs (RFC 8305 — racing IPv4 and IPv6 with a head start for
 v6) is **not implemented**. Neither
 `TcpStream.connect_happy_eyeballs_async` nor `HappyEyeballsOptions`
@@ -194,7 +194,7 @@ not the record alone.
 
 ## Caching
 
-:::danger There is no cache
+:::danger{title="There is no cache"}
 
 `grep -ci cache core/net/dns.vr` → **0**. Every
 query goes to a nameserver.
@@ -215,7 +215,7 @@ field is the value a cache would key its expiry on.
 
 ## DNS-over-HTTPS (DoH)
 
-:::caution Not shipped
+:::caution{title="Not shipped"}
 `DnsTransport` and `with_transport` do not exist, and the file has no
 HTTPS side at all:
 
@@ -316,7 +316,7 @@ async fn resolve_many(hosts: &List<Text>, concurrency: Int)
 
 ## Testing
 
-:::caution Not shipped
+:::caution{title="Not shipped"}
 `MockResolver` does not exist — zero declarations in `core/` — and
 `Resolver` is not a context, so the `provide Resolver = mock in { … }`
 this section used to show could not have been written either. Both

@@ -29,7 +29,7 @@ the next tick still fires on schedule (not 50 ms later).
 
 ### "Catch up on missed ticks" behaviour
 
-:::caution Not shipped
+:::caution{title="Not shipped"}
 `MissedTickBehavior` and `set_missed_tick_behavior` do not exist —
 measured, not guessed: zero occurrences in the tree.  `Interval` is real
 (`core/async/interval.vr:69`) with `new(period)` and `tick()`, but the

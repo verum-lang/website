@@ -1,6 +1,7 @@
 ---
 sidebar_position: 19
 title: Continuous benchmarking
+description: "Verum documentation: Continuous benchmarking."
 ---
 
 # `verum benchmark` — Head-to-head vs Coq / Lean4 / Isabelle / Agda

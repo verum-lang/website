@@ -1,6 +1,7 @@
 ---
 sidebar_position: 8
 title: Crate Map
+description: "Verum documentation: Crate Map."
 ---
 
 # Crate Map

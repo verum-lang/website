@@ -1,6 +1,7 @@
 ---
 sidebar_position: 3
 title: Language Tour
+description: "Verum documentation: Language Tour."
 ---
 
 # Language Tour
@@ -198,7 +199,7 @@ a value), and Path types (`HottPath<T>(x, y)` — the type of paths from
 language. The kernel's HoTT layer (`Transport`, `HComp`, `Glue`) is
 wired to its reduction rules in `verum_smt.cubical_tactic`.
 
-:::caution The Path-type half does not compile yet
+:::caution{title="The Path-type half does not compile yet"}
 
 The `HottPath` / `refl` / `I` block above is the intended surface, not a
 working example. Copied verbatim into a file and run, it stops at the

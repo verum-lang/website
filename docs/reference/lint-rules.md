@@ -1,6 +1,7 @@
 ---
 sidebar_position: 12
 title: Lint rules
+description: "Verum documentation: Lint rules."
 ---
 
 # Lint rules catalogue
@@ -33,7 +34,7 @@ verum lint --explain unused-import     # one rule's full doc + example
 For configuration, see **[Reference → Lint configuration](/docs/reference/lint-configuration)**.
 For CLI usage, see **[Reference → CLI commands → `verum lint`](/docs/reference/cli-commands#verum-lint)**.
 
-:::tip[Rule-doc template]
+:::tip{title="Rule-doc template"}
 Every rule entry below follows the same shape:
 
 - `### \`<rule-name>\` — *<level>* [— <category>]` heading.

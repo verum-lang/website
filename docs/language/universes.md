@@ -289,4 +289,4 @@ constraints and the resulting substitution.
 - [Dependent types](./dependent-types.md)
 - [Refinement types](./refinement-types.md)
 - [Proof DSL](./proof-dsl.md)
-- [Grammar reference — Types](../reference/grammar-ebnf.md#27-types)
+- [Grammar reference — Types](../reference/grammar-ebnf.md#2-7-types)

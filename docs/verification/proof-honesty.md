@@ -1,6 +1,7 @@
 ---
 title: Proof-honesty audit (`verum audit --proof-honesty`)
 sidebar_position: 18
+description: "Verum documentation: Proof-honesty audit (`verum audit --proof-honesty`)."
 ---
 
 # Proof-honesty audit

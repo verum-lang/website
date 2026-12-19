@@ -1,6 +1,7 @@
 ---
 sidebar_position: 15
 title: Async & Concurrency
+description: "Verum documentation: Async & Concurrency."
 ---
 
 # Async and Concurrency
@@ -299,7 +300,7 @@ Cancellation is cooperative. A task is marked cancelled; the next
 `.await` (or cancellation checkpoint) observes the flag and propagates.
 The structured-concurrency contract includes cleanup and `on_cancel`
 handlers. Native resource cleanup has the limitation described under
-[Mutex / RwLock](#mutex--rwlock); cancellation syntax alone does not
+[Mutex / RwLock](#mutex-rwlock); cancellation syntax alone does not
 establish that a guard has been released.
 
 ## `join` / `try_join`
@@ -380,7 +381,7 @@ operation to participate in cooperative polling, its API must actually
 return a future and report readiness through that future.
 
 The interpreter and native backend need separate validation for the
-chosen API. See [execution modes](/docs/architecture/runtime-tiers#axis-1--execution-mode).
+chosen API. See [execution modes](/docs/architecture/runtime-tiers#axis-1-execution-mode).
 
 ## Runtime configurations
 
@@ -394,7 +395,7 @@ async_worker_threads = 0          # automatic worker count
 
 Execution mode is selected separately through `[codegen].tier` or the
 CLI flags. The proposed runtime profiles are described in
-[runtime profiles](/docs/architecture/runtime-tiers#axis-3--runtime-profiles);
+[runtime profiles](/docs/architecture/runtime-tiers#axis-3-runtime-profiles);
 `[runtime] kind = "full"` is not a supported profile selector.
 
 ## Worked patterns

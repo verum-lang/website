@@ -2,7 +2,7 @@
 sidebar_position: 5
 title: "Modal-temporal anti-patterns (AP-027 .. AP-032)"
 description: "The MTAC band: temporal inconsistency, counterfactual brittleness, missed adjoint, universal-property violation, phantom evolution, Yoneda-inequivalent refactor."
-slug: /architecture-types/anti-patterns/mtac
+slug: /docs/architecture-types/anti-patterns/mtac
 ---
 
 # Modal-temporal anti-patterns (AP-027 .. AP-032)

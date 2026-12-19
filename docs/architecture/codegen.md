@@ -1,6 +1,7 @@
 ---
 sidebar_position: 6
 title: Codegen
+description: "Verum documentation: Codegen."
 ---
 
 # Code Generation
@@ -65,7 +66,7 @@ Source and decoded-bytecode controls cover inferred and explicit Byte,
 UInt32 and Float result bindings for both list and packed producers, including
 indexing, mutation and length. Ordinary interpreter checks also cover
 [endian conversion](/docs/stdlib/intrinsics#byte-conversion-limitations) and a
-[SHA-256 known-answer input](/docs/stdlib/hash#corehashcrypto--the-collision-resistant-digests).
+[SHA-256 known-answer input](/docs/stdlib/hash#core-hash-crypto-the-collision-resistant-digests).
 These results do not establish general call-boundary conversions or a deployed
 AOT executable. Returning a packed array as a growable list remains a
 separate [conversion with its own limits](/docs/language/types#returning-an-array-as-a-list).
@@ -269,7 +270,7 @@ dependency on a live MLIR context.
 ## Autodiff lowering
 
 Automatic differentiation has separate compiler and interpreter paths.
-The compiler's [`@differentiable` phase](/docs/architecture/compilation-pipeline#phase-4a--autodiff-compilation)
+The compiler's [`@differentiable` phase](/docs/architecture/compilation-pipeline#phase-4a-autodiff-compilation)
 builds derivative declarations from source AST. Scalar interpreter
 recording is implemented in
 [`autodiff_record.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/autodiff_record.rs),

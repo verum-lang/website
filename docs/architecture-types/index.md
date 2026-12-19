@@ -2,7 +2,7 @@
 sidebar_position: 1
 title: "Architecture-as-Types (ATS-V)"
 description: "Verum's Architectural Type System — making architecture itself a typed, compiler-checked artefact. Eight primitives, forty anti-patterns, dual-audience surface."
-slug: /architecture-types
+slug: /docs/architecture-types
 ---
 
 # Architecture-as-Types (ATS-V)

@@ -52,7 +52,7 @@ public type AckRanges is List<AckRange>
         self[i].smallest > self[i+1].largest + 1;     // strictly desc, gap ≥ 2
 ```
 
-:::note `@forall` was the wrong spelling; `forall` is real
+:::note{title="`@forall` was the wrong spelling; `forall` is real"}
 
 An earlier revision of this page wrote `@forall … => …` and a warning
 here recorded that it does not parse — `error<E018>: expected identifier

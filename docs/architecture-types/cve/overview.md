@@ -2,7 +2,7 @@
 sidebar_position: 1
 title: "CVE — Constructive / Verifiable / Executable"
 description: "The universal correctness frame Verum applies to every proposition: types, theorems, architectural shapes, and proofs alike."
-slug: /architecture-types/cve
+slug: /docs/architecture-types/cve
 ---
 
 # CVE — Constructive / Verifiable / Executable

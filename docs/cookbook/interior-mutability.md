@@ -234,7 +234,7 @@ default scheduling policy.
 
 ## Swapping whole values — read-heavy state
 
-:::caution `AtomicArc<T>` does not exist
+:::caution{title="`AtomicArc<T>` does not exist"}
 `core/sync/atomic.vr` has `AtomicBool`, `AtomicInt`, `AtomicU8` …
 `AtomicU64` and `AtomicPtr<T>` — scalar cells and a raw pointer. There
 is no atomically swappable shared pointer, so there is no wait-free

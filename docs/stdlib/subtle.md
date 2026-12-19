@@ -32,7 +32,7 @@ real-world crypto deployments get compromised.
 | Need | Naive alternative that fails | What to use |
 |---|---|---|
 | Compare a secret byte-slice to a user-supplied one | `==` | [`constant_time_eq`](#constant-time-equality) |
-| Clear secret bytes from memory before drop | `= 0` / `memset` | the `verum.mem.zeroise` intrinsic — see [Zeroise](#zeroise--clearing-secrets-from-memory) |
+| Clear secret bytes from memory before drop | `= 0` / `memset` | the `verum.mem.zeroise` intrinsic — see [Zeroise](#zeroise-clearing-secrets-from-memory) |
 | Generate cryptographically-random bytes | `rand.random`, `Math.random()` | `verum.rng.fill_secure` intrinsic |
 
 The theme: each alternative looks right, runs in tests, but leaks

@@ -6,11 +6,11 @@ description: HKDF (RFC 5869) over SHA-256 / SHA-384 / SHA-512 — the standard k
 
 # `core.security.kdf` — HKDF key-derivation
 
-:::caution HKDF-SHA-256 depends on the affected digest implementation
+:::caution{title="HKDF-SHA-256 depends on the affected digest implementation"}
 
 The SHA-256 HKDF functions call HMAC-SHA-256, which finalizes SHA-256
 states. They are exposed to the
-[SHA-256 interpreter byte-conversion failure](/docs/stdlib/hash#corehashcrypto--the-collision-resistant-digests).
+[SHA-256 interpreter byte-conversion failure](/docs/stdlib/hash#core-hash-crypto-the-collision-resistant-digests).
 This is a dependency limitation; successful key derivation requires its
 own execution checks. The API and algorithm descriptions below do not
 establish working interpreter or AOT behavior for every variant.
@@ -422,7 +422,7 @@ width that matches your downstream key length.
 For the higher-level **password-hashing protocol** with PHC
 modular-format strings, iteration-count floor, and
 constant-time verify — see
-[`password_hash`](/docs/stdlib/security/auth-primitives#password_hash--phc-modular-format).
+[`password_hash`](/docs/stdlib/security/auth-primitives#passwordhash-phc-modular-format).
 
 ## References
 

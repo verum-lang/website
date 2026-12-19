@@ -36,7 +36,7 @@ application, dependent pair type formation, pairing, and the two projections.
 The associated Lean and Coq rule lemmas use local constructors. A proof checker
 listing dependencies of those lemmas sees the declarations they use. The
 framework identifiers and bibliographic citations are available in the trust
-report. [Framework axioms](../verification/framework-axioms.md#the-iou-axiom-registry--kernel-rule-trust-extension)
+report. [Framework axioms](../verification/framework-axioms.md#the-iou-axiom-registry-kernel-rule-trust-extension)
 
 The five `Unsupported` entries cover distinct refusals.
 

@@ -11,7 +11,7 @@ syntax. The full EBNF runs to a little under twenty-five hundred
 lines (version **3.0**); every parser, IDE integration, and proof
 tool in the project must conform to it.
 
-:::info Status
+:::info{title="Status"}
 Version 3.0 — Production-Ready · Formal Specification.
 All parsers, IDE tooling, and proof tooling **must** conform to this
 grammar.
@@ -1070,7 +1070,7 @@ postfix_op          = '.' , identifier , [ type_args ] , [ call_args ]
 (* `-a as Int` is `(-a) as Int`.  See cast_expr in §2.10.           *)
 ```
 
-:::warning No chained comparisons
+:::warning{title="No chained comparisons"}
 `a < b < c` parses as `(a < b) < c` (left-assoc) — a type error.
 Use `a < b && b < c`. The grammar deliberately rejects Python-style
 chains for predictability.
@@ -1586,7 +1586,7 @@ verum grammar validate FILE   # does not exist — see note below
 verum disasm --show-tokens    # does not exist — see note below
 ```
 
-:::warning None of these four commands exists
+:::warning{title="None of these four commands exists"}
 Inspect the commands with:
 
 ```

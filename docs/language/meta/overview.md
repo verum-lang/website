@@ -342,7 +342,7 @@ is working in this single 30-line meta function.
 - `verum expand-macros [--filter "@name"] [--show-hygiene] [--stages]`
   — **not implemented**; see the note below.
 
-:::warning `verum expand-macros` does not exist
+:::warning{title="`verum expand-macros` does not exist"}
 `verum expand-macros --help` answers
 `error: unrecognized subcommand`, and the name appears nowhere in
 `verum --help`. There is no macro-expansion dump command today —

@@ -311,5 +311,5 @@ let req = lin_dual(read_or_write);
 
 ## See also
 
-- **[concurrency → session types](/docs/stdlib/concurrency#session-types--sessionvr)** — the linear-logic reading of channel protocols.
+- **[concurrency → session types](/docs/stdlib/concurrency#session-types-session-vr)** — the linear-logic reading of channel protocols.
 - **[Language → types → affine](/docs/language/types#affine-types)** — the user-level `affine` / `linear` modifiers.

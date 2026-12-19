@@ -153,5 +153,5 @@ among the hypotheses.
   — the fragment, the sorts, the emitted SMT-LIB, the closure gate.
 - **[Proof honesty](/docs/verification/proof-honesty)** — what a verdict
   may claim and how it must say where it came from.
-- **[proof](/docs/stdlib/proof#refinement-reflection--reflectionvr)** —
+- **[proof](/docs/stdlib/proof#refinement-reflection-reflection-vr)** —
   the internal data types.

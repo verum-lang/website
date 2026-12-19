@@ -13,7 +13,7 @@ Cowboy — **and verifiable**: refinement-typed routes, effect-checked
 middleware, dependent-typed protocol state machines, structurally
 concurrent connection nurseries.
 
-:::caution Listener and shutdown coverage
+:::caution{title="Listener and shutdown coverage"}
 
 Focused interpreter and native controls preserve the stored values through
 `Shared<AtomicBool>` and `Shared<AtomicInt>`. These atomic checks do not
@@ -24,7 +24,7 @@ cancellation before reading. Mutex guard lifetime remains incomplete, and
 native cancellation propagation and end-to-end serving require separate
 validation. Treat the APIs below as contracts subject to those limits; see
 [async backend coverage](/docs/stdlib/async#backend-coverage) and
-[guard lifetime](/docs/language/async-concurrency#mutex--rwlock).
+[guard lifetime](/docs/language/async-concurrency#mutex-rwlock).
 :::
 
 
@@ -119,7 +119,7 @@ Register a dependency with `readiness.add(check)`. The check implements `Readine
 
 ## Hello world in 20 lines
 
-:::note `Response.ok(...)` was not a thing — and nothing in the library was using it either
+:::note{title="`Response.ok(...)` was not a thing — and nothing in the library was using it either"}
 
 checked: `Response.ok` does not
 exist anywhere in `core/`, and neither does any construction of the type
@@ -190,7 +190,7 @@ async fn main() {
 }
 ```
 
-:::note Which `Response` a weft handler returns
+:::note{title="Which `Response` a weft handler returns"}
 
 Not weft's own — `core/net/weft/mod.vr` re-exports it:
 

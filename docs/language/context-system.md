@@ -1,6 +1,7 @@
 ---
 sidebar_position: 14
 title: Context System
+description: "Verum documentation: Context System."
 ---
 
 # Context System
@@ -13,7 +14,7 @@ declared capabilities.
 
 Verum offers two complementary DI mechanisms.
 
-:::info Which contexts already exist
+:::info{title="Which contexts already exist"}
 A context must be **declared** before `using [...]` will accept it —
 `error<E605>: undefined context` otherwise.
 
@@ -209,7 +210,7 @@ compiler says so:
     Function 'caller' calls 'callee' which requires context 'Zlog',
     but 'Zlog' is excluded via `using [!Zlog]` in 'caller'
 
-:::info What the compiler does with that
+:::info{title="What the compiler does with that"}
 It is an **error**, and the build fails. `[context] unresolved_policy`
 in `Verum.toml` chooses the severity, and all four settings now differ:
 
@@ -276,7 +277,7 @@ context that declares it: `readonly()` above returns a `Store` whose
 `write` is a no-op or a panic, and the language does not enforce that
 promise for you.
 
-:::note The method IS checked — this caution was stale
+:::note{title="The method IS checked — this caution was stale"}
 Calling a method the context does not declare is
 refused at compile time with its own diagnostic:
 
@@ -597,7 +598,7 @@ async fn test_handler() {
 }
 ```
 
-:::note Which of those four ships, and which you write
+:::note{title="Which of those four ships, and which you write"}
 `core/` ships the CONTEXTS — `Logger`, `Clock`, `Database`, `Metrics` and
 29 others are declared in `core/context/standard.vr` — and exactly one of
 the doubles above: `NullLogger` (`core/base/log.vr:535`).  The other three

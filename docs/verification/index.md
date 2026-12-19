@@ -1,7 +1,8 @@
 ---
 sidebar_position: 0
 title: Verification
-slug: /category/verification
+slug: /docs/category/verification
+description: "Verum documentation: Verification."
 ---
 
 # Verification in Verum
@@ -19,7 +20,7 @@ problem*, and *where each feature lives in the pipeline*. The
 subsections that follow it are each a close-up of one layer; read
 this page first, then navigate into the layer you need.
 
-:::note Who should read this page
+:::note{title="Who should read this page"}
 Anyone designing proofs, extending the solver, writing a framework
 axiom, or auditing the trusted computing base. If you only want to
 add a `requires`/`ensures` clause and move on, start at

@@ -139,7 +139,7 @@ dedupe correctly. Its rule:
   > importing scope — rename one or scope one behind a non-public
   > re-export
 
-:::caution What this rule does not cover
+:::caution{title="What this rule does not cover"}
 
 Read the last clause literally: *both sides resolve to the same name in
 the **importing scope***. The conflict is raised when an importer would

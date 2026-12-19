@@ -13,7 +13,7 @@ description: Open record types parse today; what they check, and what is not imp
 > design (anonymous record literals, the pipe-splat, lacks predicates) is
 > not implemented at all.
 
-:::warning Status — measured, not planned
+:::warning{title="Status — measured, not planned"}
 Every row in the table at the end of this page was measured with
 `verum check`, each probe differing from its control in one
 value. Three things this page previously called **Stable** do not work.
@@ -129,5 +129,5 @@ Consequently the error message this page quoted (``row `r` must lack field
 
 - [Types](./types.md) — records and their closed form.
 - [Generics](./generics.md) — type parameters.
-- [Grammar reference — Types](../reference/grammar-ebnf.md#27-types) — the
+- [Grammar reference — Types](../reference/grammar-ebnf.md#2-7-types) — the
   formal `record_type` production, which is the authority here.

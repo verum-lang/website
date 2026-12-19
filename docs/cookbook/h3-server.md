@@ -56,7 +56,7 @@ let router = Router.new()
 server.run(|req| router.dispatch(req)).await?;
 ```
 
-:::caution No middleware layer, and no CORS or rate-limit module
+:::caution{title="No middleware layer, and no CORS or rate-limit module"}
 
 `Router` is real and rich — `new` / `get` / `post` / `put` / `patch` /
 `delete` / `route` / `nest` / `fallback` / `dispatch` / `match_request`
@@ -76,7 +76,7 @@ itself.
 
 ## Streaming responses
 
-:::warning Every builder below is one of the four that do not exist
+:::warning{title="Every builder below is one of the four that do not exist"}
 
 Same measurement as the warning under **Minimum viable
 server** above, re-checked:

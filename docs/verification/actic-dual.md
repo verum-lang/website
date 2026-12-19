@@ -1,6 +1,7 @@
 ---
 sidebar_position: 19
 title: OC / DC Dual Stdlib (Actic)
+description: "Verum documentation: OC / DC Dual Stdlib (Actic)."
 ---
 
 # Object-Centric vs Dependency-Centric — the Dual Stdlib
@@ -13,7 +14,6 @@ title: OC / DC Dual Stdlib (Actic)
 > identity enforced by the kernel and the counit identity
 > witnessed up to gauge canonicalisation.
 
-This page is normative for 
 ---
 
 ## 1. The duality, briefly

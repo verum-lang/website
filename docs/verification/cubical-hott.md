@@ -1,6 +1,7 @@
 ---
 sidebar_position: 6
 title: Cubical & HoTT
+description: "Verum documentation: Cubical & HoTT."
 ---
 
 # Cubical Type Theory and HoTT
@@ -9,7 +10,7 @@ Verum's type system includes a **cubical** fragment — path types,
 higher-inductive types, and computational univalence. This allows
 equational reasoning that plain SMT cannot express.
 
-:::caution Running the path operations
+:::caution{title="Running the path operations"}
 
 The bytecode interpreter evaluates a reflexive path at either interval endpoint.
 For an integer point, this function returns `54`.

@@ -2,7 +2,7 @@
 sidebar_position: 9
 title: "Reflection tower — structural diagnostics"
 description: "Inspect declared universe footprints and finite reflection samples without mistaking them for checked mathematical proofs."
-slug: /verification/reflection-tower
+slug: /docs/verification/reflection-tower
 ---
 
 # Reflection tower

@@ -237,7 +237,7 @@ and supported environment settings to a scoped child. The returned environment
 retains its provider borrows and remains in their scope. Detached submission
 uses the active `AsyncRuntime` and a typed `JoinHandle`. A rejected submission
 returns its original future through `ConfiguredSpawnError`. See the
-[standard library runtime reference](/docs/stdlib/runtime#execution-environment--runtimeenv).
+[standard library runtime reference](/docs/stdlib/runtime#execution-environment-runtime-env).
 
 Language-level dependency injection and asynchronous polling have their own
 APIs. An application can use explicit capability bindings independently of

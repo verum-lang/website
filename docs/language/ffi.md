@@ -1,6 +1,7 @@
 ---
 sidebar_position: 19
 title: FFI
+description: "Verum documentation: FFI."
 ---
 
 # Foreign Function Interface
@@ -24,7 +25,7 @@ extern "C" {
 Declares C functions available to Verum. These declarations do not
 generate code — they describe the foreign symbol's signature.
 
-:::caution A `Text` is not a C string
+:::caution{title="A `Text` is not a C string"}
 
 A variadic call works — `snprintf(buf, 32, fmt, 42)` returns 2 and
 writes `42` at both tiers — but the format argument above is a C
@@ -48,7 +49,7 @@ together with its length where the callee accepts one.
 
 :::
 
-:::note Widths in the variadic tail
+:::note{title="Widths in the variadic tail"}
 
 The tail's arguments have no declared types, so they travel at Verum's
 own widths: `Int` as 64-bit, `Float` as 64-bit. That matches what

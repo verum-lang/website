@@ -2,7 +2,7 @@
 sidebar_position: 5
 title: "Lifecycle — CVE 7-symbol taxonomy"
 description: "How Verum codes the maturity of every architectural artefact: nine variants mapped onto the seven canonical CVE glyphs."
-slug: /architecture-types/primitives/lifecycle
+slug: /docs/architecture-types/primitives/lifecycle
 ---
 
 # Lifecycle — CVE 7-symbol taxonomy

@@ -10,7 +10,7 @@ This page documents the internal architecture of Verum's **SMT
 verification subsystem** for compiler developers. The subsystem has
 two invocation points in the compilation pipeline:
 
-:::note Solver choice is an implementation detail
+:::note{title="Solver choice is an implementation detail"}
 The language layer talks to an abstract SMT backend. The current
 release dispatches to one or more solver adapters through the capability
 router; a Verum-native solver is on the roadmap. Specific solver names
@@ -1824,5 +1824,5 @@ External proof export remains subject to the restrictions described in
   attribute, trusted-boundary audit.
 - **[Verification → SMT routing](/docs/verification/smt-routing)** —
   solver selection policy.
-- **[proof stdlib → PCC](/docs/stdlib/proof#proof-carrying-code--pccvr)** —
+- **[proof stdlib → PCC](/docs/stdlib/proof#proof-carrying-code-pcc-vr)** —
   certificate format.

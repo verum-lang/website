@@ -755,7 +755,7 @@ check establishes a safe raw byte pointer for FFI. Follow the
 [byte-buffer contract](https://github.com/verum-lang/verum/blob/main/docs/architecture/ffi-byte-buffer-contract.md)
 for the actual producer and consumer on the target backend.
 
-[`Sha256.digest`](/docs/stdlib/hash#corehashcrypto--the-collision-resistant-digests)
+[`Sha256.digest`](/docs/stdlib/hash#core-hash-crypto-the-collision-resistant-digests)
 also returns the expected digest for a known-answer input through the ordinary
 interpreter, including its internal big-endian length conversion. Other hashes
 and native digest execution need their own validation.

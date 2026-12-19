@@ -6,7 +6,7 @@ description: SPIFFE workload identity — X.509-SVID, JWT-SVID, trust bundles, a
 
 # `core.security.spiffe` — workload identity
 
-:::caution The Workload API client has no backend in this build
+:::caution{title="The Workload API client has no backend in this build"}
 
 `core.security.spiffe.workload_api` reaches the SPIFFE Workload API
 through runtime intrinsics that this build does not implement —

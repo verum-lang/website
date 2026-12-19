@@ -161,7 +161,7 @@ followed (`pre_release` vs `prerelease`, `peer_addr` vs `peer`).
 | `E203` | module not found | **no** — see below |
 | `E204` | circular constant dependency | yes |
 
-:::warning Three of these four never fire
+:::warning{title="Three of these four never fire"}
 only `E201` has an emit site. `E200`, `E202` and
 `E203` are registry entries that nothing produces, and the conditions
 they name are reported by the **type** codes instead:
@@ -264,7 +264,7 @@ set{ pair.1
      let pair = email.split_once(&"@").unwrap() }  // then bind
 ```
 
-:::caution A variant pattern is not yet caught
+:::caution{title="A variant pattern is not yet caught"}
 `let Maybe.Some(x) = v;` without an `else` is still accepted, and binds
 an unchecked payload — reading a field of `x` then dereferences null.
 Deciding refutability for a variant needs the resolved type, and the
@@ -451,13 +451,13 @@ with no `provide` for it. See [Context system](../language/context-system.md).
 but for conditions belonging to other categories: `E601` reported a
 visibility violation and `E602` an ambiguous name, neither of which is a
 context error. They now report under the codes that already meant them,
-[`E202`](#module--e2xx) and [`E105`](#name-resolution--e1xx), so the range
+[`E202`](#module-e2xx) and [`E105`](#name-resolution-e1xx), so the range
 contract this page opens with — `E1xx` a name, `E6xx` the context system —
 holds for them too. Nothing emits `E601` or `E602` today.
 
 ## Async — `E7xx`, FFI — `E8xx`, Internal — `E9xx`
 
-:::warning None of these nine has an emit site
+:::warning{title="None of these nine has an emit site"}
 every code below is a registry entry that no part
 of the compiler produces. Three whole categories are reserved rather
 than live.

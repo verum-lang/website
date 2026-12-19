@@ -2,7 +2,7 @@
 sidebar_position: 11
 title: "Counterfactual reasoning engine"
 description: "Non-destructive 'what if?' reasoning over architectural Shapes — drop a primitive, change a Foundation, demote a Lifecycle, see which invariants hold under both scenarios."
-slug: /architecture-types/counterfactual
+slug: /docs/architecture-types/counterfactual
 ---
 
 # Counterfactual reasoning engine

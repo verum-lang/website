@@ -1,6 +1,7 @@
 ---
 sidebar_position: 3
 title: Types
+description: "Verum documentation: Types."
 ---
 
 # Types
@@ -26,7 +27,7 @@ follows the `is` determines what kind of type you get.
 | `!` / `Never` | never (uninhabited bottom) |
 | `unknown` | top |
 
-:::warning `Float32` does not narrow at Tier 0
+:::warning{title="`Float32` does not narrow at Tier 0"}
 Checked on the interpreter. A `Float32` carries the **f64**
 bit pattern and dispatches to `Float`'s methods:
 
@@ -396,7 +397,7 @@ representation; see
 > reserved for **associated-type bindings inside `implement` / `protocol`
 > blocks** (e.g. `type Item = WatchEvent<T>;` inside an
 > `implement Iterator for Watch { … }`). See the
-> [Grammar reference — Type definitions](../reference/grammar-ebnf.md#24-type-definitions--unified-is-syntax)
+> [Grammar reference — Type definitions](../reference/grammar-ebnf.md#2-4-type-definitions-unified-is-syntax)
 > for the full rules.
 
 ## Newtypes

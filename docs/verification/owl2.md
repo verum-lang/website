@@ -1,6 +1,7 @@
 ---
 sidebar_position: 21
 title: OWL 2 Integration
+description: "Verum documentation: OWL 2 Integration."
 ---
 
 # OWL 2 — Direct Semantics + Functional Style Syntax
@@ -408,7 +409,7 @@ SMT-LIB).
 
 The cardinality bound is a Verum refinement-type-level claim,
 distinct from any OWL-level CWA flag (which the framework does
-not admit per [§4](#4-open-world-assumption--the-only-semantics)).
+not admit per [§4](#4-open-world-assumption-the-only-semantics)).
 OWL 2 Direct Semantics remains open-world.
 
 ---
@@ -485,7 +486,7 @@ non-zero status on any DL-unsatisfiability condition.
 
 The graph type is the canonical `Owl2Graph` — a single source
 of truth shared with the OWL 2 Functional-Syntax exporter
-([§8](#8-owl-2-functional-syntax-export--verum-export---to-owl2-fs)).
+([§8](#8-owl-2-functional-syntax-export-verum-export-to-owl2-fs)).
 Both consumers parse the project once and read the same
 canonical graph.
 
@@ -588,7 +589,7 @@ themselves.
 ## 8. OWL 2 Functional-Syntax export — `verum export --to owl2-fs`
 
 `verum export --to owl2-fs` walks the same `Owl2Graph` shared
-with the audit ([§7](#7-graph-audit-semantics--verum-audit---owl2-classify))
+with the audit ([§7](#7-graph-audit-semantics-verum-audit-owl2-classify))
 and emits a Pellet / HermiT / Protégé / FaCT++ / ELK /
 Konclude-compatible `.ofn` file per the W3C OWL 2
 Functional-Style Syntax Recommendation (Second Edition,

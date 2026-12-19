@@ -2,7 +2,7 @@
 sidebar_position: 92
 title: "Cross-side alignment — kernel ↔ Verum pin tests"
 description: "How the Verum-side `core.architecture.*` declarations stay aligned with the Rust-side `verum_kernel::arch::*` enums and helpers across releases. Pin discipline, drift detection, and the alignment-test contract."
-slug: /architecture-types/cross-side-pin
+slug: /docs/architecture-types/cross-side-pin
 ---
 
 # Cross-side alignment — kernel ↔ Verum pin tests
@@ -247,8 +247,8 @@ each pointing at the matching `core/math/<tag>.vr` cog.
 
 ### `pin_no_internal_references_in_arch_vr`
 
-`core/architecture/*.vr` must not contain `internal/specs/...`
-or `internal/holon/...` cross-references — every such reference
+`core/architecture/*.vr` must not contain non-public specification or
+unpublished repository path cross-references — every such reference
 has been replaced with detailed inline exposition during the
 ATS-V hardening sweep.
 

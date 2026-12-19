@@ -133,7 +133,7 @@ multiple of ln(2). It increases precision until both endpoints round to
 the same value, including for subnormal results. If the precision budget
 runs out before the endpoints agree, the operation panics.
 
-:::caution Other deterministic operations
+:::caution{title="Other deterministic operations"}
 
 The other functions in `core/math/ieee754_deterministic.vr` call
 `verum.libm_deterministic.*` operations that have no registry entry.
@@ -219,7 +219,7 @@ operands and multiplies their cloned components. Keep the operands alive if
 the component type can borrow from a clone's receiver. `left.scale(&factor)`
 multiplies both components by a borrowed scalar of type `T`.
 
-:::note Scalar math behaviour and precision
+:::note{title="Scalar math behaviour and precision"}
 
 The recorded `core.math.elementary` controls use nonzero inputs to
 distinguish the selected function from a default-valued result:
@@ -613,7 +613,7 @@ advances=true in_range=true
 shuffle len=8 sum=36
 ```
 
-:::note Generator and distribution APIs
+:::note{title="Generator and distribution APIs"}
 
 `Rng` is a record. Raw generators such as `XorShift128` are separate
 types. `shuffle_vec`, `choice`, `truncated_normal`, `poisson`, `gamma`,
@@ -822,7 +822,7 @@ host range. The kernel API declares `launch(config, kernel, args)` and
 `device_synchronize()`. Its stream, event and graph types are `GpuStream`,
 `GpuEvent` and `CudaGraph`.
 
-See [`simd.gpu`](/docs/stdlib/simd#gpu-simdgpu) and
+See [`simd.gpu`](/docs/stdlib/simd#gpu-simd-gpu) and
 [`intrinsics → gpu`](/docs/stdlib/intrinsics#gpu) for device-side
 intrinsics.
 
@@ -1024,7 +1024,7 @@ operation executes. A source method with that name follows its own body.
 
 This interpreter behavior does not establish tensor or native
 differentiation, or validate the separate compiler transformation for
-`@differentiable` functions. See [autodiff compilation](/docs/architecture/compilation-pipeline#phase-4a--autodiff-compilation).
+`@differentiable` functions. See [autodiff compilation](/docs/architecture/compilation-pipeline#phase-4a-autodiff-compilation).
 
 ### Scaled dot-product attention
 

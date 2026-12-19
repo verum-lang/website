@@ -1,17 +1,20 @@
 ---
-slug: verum-examined
+id: "page:/blog/verum-examined"
+slug: "/blog/verum-examined"
 title: "Verum, examined: making program intent checkable"
-authors: [verum-team]
-tags: [design, philosophy, verification, llm, types, memory]
+description: "AI agents make it easier to produce code, tests, and explanations together. They also make it easier for the same misunderstanding to appear in all three. A convincing explanation and a green test sui"
+tags: ["design", "philosophy", "verification", "llm", "types", "memory"]
 ---
+
+# Verum, examined: making program intent checkable
+
+*Published 2026-04-17 · Verum Team*
 
 AI agents make it easier to produce code, tests, and explanations together. They also make it easier for the same misunderstanding to appear in all three. A convincing explanation and a green test suite can agree with an implementation while disagreeing with the requirement.
 
 Verum is a language platform being developed around a practical response: put more of a program's intent into forms that tools can check, and make the strength of each result explicit. Systems programming, contracts, theorem declarations, architectural analysis, and proof replay belong in a connected workflow.
 
 That is the direction of the platform. It is not a claim that every Verum program, standard-library operation, backend, or mathematical corpus is already verified. Understanding Verum means understanding both its mechanisms and the boundaries between them.
-
-<!-- truncate -->
 
 ## A language surface that exposes intent
 

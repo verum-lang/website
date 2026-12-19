@@ -1,6 +1,7 @@
 ---
 sidebar_position: 12
 title: CBGR
+description: "Verum documentation: CBGR."
 ---
 
 # CBGR — Capability-Based Generational References

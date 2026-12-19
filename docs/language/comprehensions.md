@@ -65,7 +65,7 @@ let primes = stream[n for n in 2..100 if is_prime(n)];
 let found: List<Int> = primes.collect();       // -> List<Int>
 ```
 
-:::caution Three limits on `stream[...]`
+:::caution{title="Three limits on `stream[...]`"}
 **No combinators.** `primes.take(10)` is refused with `no method named
 'take' found for type 'Stream<Int>'`, so an UNBOUNDED source —
 `stream[n for n in 2..]` — cannot be cut down to a finite prefix and has
@@ -133,7 +133,7 @@ let unique_domains = set{
 };
 ```
 
-:::caution A `let` clause does not filter
+:::caution{title="A `let` clause does not filter"}
 
 `let Maybe.Some((_, domain)) = email.split_once(&"@")` parses — a `let`
 clause takes a pattern — but a row whose pattern does NOT match is still

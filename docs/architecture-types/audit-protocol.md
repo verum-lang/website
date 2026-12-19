@@ -2,7 +2,7 @@
 sidebar_position: 13
 title: "Audit protocol — running the gates"
 description: "How to run, interpret, and archive the architectural audit gates. The bundle aggregator, per-gate semantics, and the dual verdict surface."
-slug: /architecture-types/audit-protocol
+slug: /docs/architecture-types/audit-protocol
 ---
 
 # Audit protocol — running the gates

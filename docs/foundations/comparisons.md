@@ -102,7 +102,7 @@ writes, proven at the type level. No Rust equivalent.
 are lexed and typed by the compiler itself; Rust's closest equivalents
 are external macros and `proc-macro`-driven validation, per crate.
 
-:::warning Most of them do not produce a usable value yet
+:::warning{title="Most of them do not produce a usable value yet"}
 
 the compiler recognises 71 tag spellings mapping to
 48 distinct types, and **16 of those types exist in `core/` — 32 do

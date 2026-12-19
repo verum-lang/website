@@ -1,6 +1,7 @@
 ---
 sidebar_position: 6
 title: Protocols
+description: "Verum documentation: Protocols."
 ---
 
 # Protocols
@@ -34,7 +35,7 @@ type Iterator is protocol {
 - `Self` refers to the implementing type; `Self.Item` to its
   associated type.
 
-:::warning `protocol P { ... }` on its own is not the grammar
+:::warning{title="`protocol P { ... }` on its own is not the grammar"}
 
 The grammar reaches `protocol` only through a type definition, so
 `type P is protocol { ... }` is the whole of the surface. Writing

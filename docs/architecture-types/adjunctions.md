@@ -2,7 +2,7 @@
 sidebar_position: 12
 title: "Architectural adjunctions"
 description: "Four canonical adjunctions the analyzer recognises in design moves: Inline ⊣ Extract, Specialise ⊣ Generalise, Decompose ⊣ Compose, Strengthen ⊣ Weaken."
-slug: /architecture-types/adjunctions
+slug: /docs/architecture-types/adjunctions
 ---
 
 # Architectural adjunctions

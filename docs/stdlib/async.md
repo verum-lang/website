@@ -15,7 +15,7 @@ path has not yet been validated natively. Native checks cover eager
 handler success, typed errors and caught panics; they do not establish
 general cancellation or resource-cleanup correctness. See
 [eager async evaluation](/docs/language/async-concurrency#async-functions)
-and [guard lifetime](/docs/language/async-concurrency#mutex--rwlock).
+and [guard lifetime](/docs/language/async-concurrency#mutex-rwlock).
 
 Full async toolkit: `Future` protocol, executors, channels, async
 streams, timers, structured concurrency (`nursery`), racing (`select`),

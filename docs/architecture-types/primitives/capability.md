@@ -2,7 +2,7 @@
 sidebar_position: 2
 title: "Capability — first-class possibility"
 description: "The Capability primitive: every architectural permission is a value, conserved across composition, and orthogonal to the context system."
-slug: /architecture-types/primitives/capability
+slug: /docs/architecture-types/primitives/capability
 ---
 
 # Capability — first-class possibility

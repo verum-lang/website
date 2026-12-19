@@ -2,7 +2,7 @@
 sidebar_position: 8
 title: Differential Kernel Verification
 description: Direct and NbE proof checking, a manifest-backed policy wrapper, and the scope of cross-implementation verification.
-slug: /verification/two-kernel-architecture
+slug: /docs/verification/two-kernel-architecture
 ---
 
 # Differential Kernel Verification

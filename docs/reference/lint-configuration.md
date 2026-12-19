@@ -1,6 +1,7 @@
 ---
 sidebar_position: 11
 title: Lint configuration
+description: "Verum documentation: Lint configuration."
 ---
 
 # `[lint]` configuration

@@ -45,7 +45,7 @@ external cogs, builds without an embedded library archive, and modes requiring
 live LLVM output such as LTO or IR emission.
 
 Cache acceptance does not replace the verification obligations of the program.
-See [verification caching](/docs/architecture/verification-pipeline#56--caching)
+See [verification caching](/docs/architecture/verification-pipeline#5-6-caching)
 for the separate verification path.
 
 ## Standard-library compilation

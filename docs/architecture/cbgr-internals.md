@@ -1,6 +1,7 @@
 ---
 sidebar_position: 5
 title: CBGR Internals
+description: "Verum documentation: CBGR Internals."
 ---
 
 # CBGR Internals

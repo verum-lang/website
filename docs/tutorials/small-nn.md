@@ -128,7 +128,7 @@ implement Module for MNISTNet {
 }
 ```
 
-:::note Where the randomness comes from
+:::note{title="Where the randomness comes from"}
 `Linear.new(in, out, use_bias)` draws its initial weights from the
 **`Random` context**, not from an `Rng` you thread through the
 constructor — which is why `MNISTNet.new` declares
@@ -334,7 +334,7 @@ let (loss, grads) = value_and_grad(|params| {
   4-layer convnet reaches 99.3% in 5 epochs.
 - **Training on GPU**: add `@device(gpu)` to the forward pass; the
   compiler routes tensor ops through `math.gpu`. See
-  [simd.gpu](/docs/stdlib/simd#gpu-simdgpu).
+  [simd.gpu](/docs/stdlib/simd#gpu-simd-gpu).
 - **Mixed precision**: use `Float16` for activations; AdamW carries
   `Float32` master weights.
 - **Save / load**: serialise `Parameter` tensors via
@@ -351,7 +351,7 @@ let (loss, grads) = value_and_grad(|params| {
 
 ## See also
 
-- **[math → autodiff](/docs/stdlib/math#layer-6--automatic-differentiation)**
-- **[math → nn](/docs/stdlib/math#layer-7--neural-networks)**
-- **[math → tensor](/docs/stdlib/math#layer-4--tensor-system)**
+- **[math → autodiff](/docs/stdlib/math#layer-6-automatic-differentiation)**
+- **[math → nn](/docs/stdlib/math#layer-7-neural-networks)**
+- **[math → tensor](/docs/stdlib/math#layer-4-tensor-system)**
 - **[simd](/docs/stdlib/simd)** — the SIMD paths powering tensor ops.

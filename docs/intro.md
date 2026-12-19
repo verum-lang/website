@@ -2,7 +2,7 @@
 sidebar_position: 1
 title: Introduction
 description: Explore the Verum language platform — language, execution, libraries, tools and verification — and choose a starting point.
-slug: /intro
+slug: /docs/intro
 ---
 
 # The Verum language platform

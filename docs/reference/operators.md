@@ -178,7 +178,7 @@ if x is not None             { use(x); }             // negation
 pattern **test**; bindings introduced by the pattern scope outside
 the test expression where accessible.
 
-:::note `is` takes no guard, and the type test is a pattern
+:::note{title="`is` takes no guard, and the type test is a pattern"}
 
 **A guard after the pattern is a parse error.** There is no `is P if cond`;
 `matches!(x, P if cond)` becomes a `match` with a guarded arm.

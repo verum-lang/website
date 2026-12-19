@@ -27,7 +27,7 @@ fn matmul<M, K, N>(a: Tensor<Float32, [M, K]>,
                -> Tensor<Float32, [M, N]> { ... }
 ```
 
-:::info Status
+:::info{title="Status"}
 Wired end-to-end through the type system: `Tensor<Element, [Shape]>`
 parses, type-checks, and validates compile-time shape arithmetic
 across 40+ VBC end-to-end tests. Compile-time shape arithmetic is
@@ -142,7 +142,7 @@ let z: Tensor<Float32, [4, 3, 5]> = x + y;
 A failing broadcast is *intended* to be a compile error with the
 offending axis called out.
 
-:::danger it is not, and the program crashes the
+:::danger{title="it is not, and the program crashes the"}
 compiler at run time
 The earlier text here said the message below was "illustrative rather
 than a captured transcript" because two attempts to construct a
@@ -480,5 +480,5 @@ in a companion shape tensor.
 - [Dependent types](./dependent-types.md) — dynamic dimensions.
 - [Small neural net tutorial](../tutorials/small-nn.md) — a real
   model built on tensor types.
-- [Grammar reference — Types](../reference/grammar-ebnf.md#27-types) —
+- [Grammar reference — Types](../reference/grammar-ebnf.md#2-7-types) —
   the formal `Tensor<E, [Shape]>` production.

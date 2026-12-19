@@ -178,7 +178,7 @@ yellow(t: Text) -> TextSpan cyan(t: Text) -> TextSpan     magenta(t: Text) -> Te
 white(t: Text) -> TextSpan  grey(t: Text) -> TextSpan
 ```
 
-:::note Interpreter style controls
+:::note{title="Interpreter style controls"}
 The recorded controls distinguish modifier changes, foreground colour
 and an unstyled raw span:
 

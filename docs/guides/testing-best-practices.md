@@ -1,6 +1,7 @@
 ---
 sidebar_position: 7
 title: Testing best practices
+description: "Verum documentation: Testing best practices."
 ---
 
 # Testing best practices
@@ -10,7 +11,7 @@ test suites in Verum. Every recommendation here is calibrated to the
 shipped runner — every example compiles, every flag in every code
 block exists in `main` module today.
 
-:::tip[Verified against the current `verum` binary]
+:::tip{title="Verified against the current `verum` binary"}
 All assertion calls, attributes, and CLI flags shown below have been
 checked against the implementation in
 the `test.rs,property.rs,bench.rs` module(s) and

@@ -1,6 +1,7 @@
 ---
 sidebar_position: 15
 title: Auto-paper generator
+description: "Verum documentation: Auto-paper generator."
 ---
 
 # `verum doc-render` — Auto-paper documentation generator

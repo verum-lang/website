@@ -1,6 +1,7 @@
 ---
 sidebar_position: 7
 title: SMT Integration
+description: "Verum documentation: SMT Integration."
 ---
 
 # SMT Integration
@@ -13,7 +14,7 @@ and the refinement / dependent-verifier sub-step of **Phase 4**
 for the subsystem-internal stages (5.1–5.7 below are the SMT
 subsystem's own numbering, not public compilation phases).
 
-:::note On the choice of solver
+:::note{title="On the choice of solver"}
 Verum's verification layer is **backend-agnostic** at the
 language level. The current release ships a portfolio of solver
 adapters behind a capability router; an in-tree Verum-native SMT

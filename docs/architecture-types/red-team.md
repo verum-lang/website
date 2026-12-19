@@ -2,7 +2,7 @@
 sidebar_position: 91
 title: "Adversarial threat modelling — closed attack vectors"
 description: "Ten explicit attack vectors against the ATS-V architectural type system (5 surface + 5 CVE-AH band), the closure axioms that defeat them, and the adversarial threat-modelling discipline behind the catalog."
-slug: /architecture-types/red-team
+slug: /docs/architecture-types/red-team
 ---
 
 # Adversarial threat modelling — closed attack vectors
@@ -248,7 +248,7 @@ cog also `[H]`. The chain of `[H]` cogs propagates without ever
 producing a verifiable artefact.
 
 **Why it would work without closure.** Per the
-[CVE seven-symbol taxonomy](./cve/seven-symbols.md#35-h-hypothesis--speculative-with-a-plan),
+[CVE seven-symbol taxonomy](./cve/seven-symbols.md#3-5-h-hypothesis-speculative-with-a-plan),
 `[H]` Hypothesis carries the **structural commitment** to an
 articulated maturation path. Without `@plan(...)` the cog is
 operationally an `[I]` Interpretation (CVE-violator) but

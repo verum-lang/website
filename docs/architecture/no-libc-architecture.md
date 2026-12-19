@@ -2,7 +2,7 @@
 sidebar_position: 15
 title: "No-libc — load-bearing architectural invariant"
 description: "Strict no-libc for generated AOT programs, portable host CLI requirements, current gaps, and artifact verification."
-slug: /architecture/no-libc-architecture
+slug: /docs/architecture/no-libc-architecture
 ---
 
 # No-libc architecture

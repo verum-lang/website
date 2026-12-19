@@ -1,6 +1,7 @@
 ---
 sidebar_position: 1
 title: Standard Library Overview
+description: "Verum documentation: Standard Library Overview."
 ---
 
 # Standard Library Overview
@@ -234,7 +235,7 @@ $ verum doc --search "Iterator"        # NOT IMPLEMENTED — see note below
 $ verum api --signature "fn map"       # NOT IMPLEMENTED — see note below
 ```
 
-:::warning `verum api` does not exist
+:::warning{title="`verum api` does not exist"}
 Checked: `verum api --help` answers `error: unrecognized
 subcommand`, and `verum doc --search` answers `error: unexpected
 argument '--search' found`. There is no search

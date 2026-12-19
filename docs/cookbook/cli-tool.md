@@ -7,7 +7,7 @@ description: Arguments, subcommands, config, error reporting.
 
 ### Minimal
 
-:::note `env` needs its `mount`, and the failure names something else
+:::note{title="`env` needs its `mount`, and the failure names something else"}
 
 `core.base.env` declares `args() -> List<Text>`, and all three
 spellings compile today:
@@ -124,7 +124,7 @@ Notes:
 
 ### Coloured error output
 
-:::caution `Style` does not render itself
+:::caution{title="`Style` does not render itself"}
 `Style` describes an attribute set for the terminal RENDERER
 (`core.term.render.buffer.set_style` paints it into a cell buffer). It
 has no `paint`, no `to_ansi`, and nothing that turns a `Style` plus a

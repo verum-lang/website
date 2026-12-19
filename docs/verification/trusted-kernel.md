@@ -1,6 +1,7 @@
 ---
 sidebar_position: 4
 title: Trusted Kernel
+description: "Verum documentation: Trusted Kernel."
 ---
 
 # The Trusted Kernel
@@ -364,7 +365,7 @@ cardinals** (κ_1 and κ_2). Extensionality, Infinity, and Choice
 are unused by any current kernel rule. The seven-rule union is
 therefore a strict subset of the canonical "ZFC + 2-inaccessibles"
 base, which is what makes the meta-soundness verdict
-(see [§4.1](#41-the-kernel-meta-soundness-predicate)) holdable.
+(see [§4.1](#4-1-the-kernel-meta-soundness-predicate)) holdable.
 
 ### 4.1 The kernel-meta-soundness predicate
 

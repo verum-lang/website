@@ -482,5 +482,5 @@ error-tracking monad is the next step.
 
 - **[Patterns](/docs/language/patterns)** — the matching used in
   `eval` and error handling.
-- **[base → Maybe](/docs/stdlib/base#maybet--optional-value)** —
+- **[base → Maybe](/docs/stdlib/base#maybe-optional-value)** —
   the `?` operator shines in combinator parsing.

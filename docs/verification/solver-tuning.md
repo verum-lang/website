@@ -33,7 +33,7 @@ verification stack. For each, you see:
 
 Every field listed controls the corresponding solver invocation.
 
-:::info Manifest configuration
+:::info{title="Manifest configuration"}
 `[verify.solver]` and its sub-tables deserialize with `deny_unknown_fields`:
 a misspelled key or table fails the parse and names the offender. A
 partial table is fine — every field defaults, so setting one key leaves
@@ -212,7 +212,7 @@ max_projection_vars  = 50         # bail earlier on blowup
 
 **Where set**: `[verify.solver.z3]`.
 
-:::note Two structs share this name
+:::note{title="Two structs share this name"}
 `Z3Config` is declared twice: the manifest-schema copy in
 `verum_smt::config` (8 fields) and the impl-side copy in
 `verum_smt::z3_backend` (10 — it adds `enable_interpolation` and
@@ -609,7 +609,7 @@ The empirically verified rule per key:
 | `unsat_core` | ❌ | ✅ | ✅ — must fold into the same `Params` value as the timeout |
 | `quant-mode` (adapter) | n/a | n/a | ✅ via `smt_solver_set_option` |
 
-:::warning Don't trust your intuition
+:::warning{title="Don't trust your intuition"}
 A parameter that looks settable at any scope frequently
 isn't. The adapter's silent-ignore behaviour means an incorrect
 choice produces a "config seems to work" failure mode that

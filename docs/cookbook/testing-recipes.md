@@ -1,6 +1,7 @@
 ---
 sidebar_position: 35
 title: Testing recipes
+description: "Verum documentation: Testing recipes."
 ---
 
 # Testing recipes
@@ -168,7 +169,7 @@ fn withdrawing_more_than_the_balance_panics() {
 `catch_unwind` is the primitive to reach for, and it answers
 `Result<T, PanicInfo>` — never `Result<T, Text>`.
 
-:::caution Two things that look like they work and do not
+:::caution{title="Two things that look like they work and do not"}
 **`assert_panics` never passes.** `core.base.panic.assert_panics` reads
 as the obvious choice, but the panic it is meant to catch escapes it: a body that panics fails the test, and a
 body that does not fails the assertion. There is no body for which it

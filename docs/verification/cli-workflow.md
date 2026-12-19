@@ -1,6 +1,7 @@
 ---
 sidebar_position: 13
 title: CLI Workflow
+description: "Verum documentation: CLI Workflow."
 ---
 
 # CLI Workflow
@@ -86,7 +87,7 @@ project root.
 
 ### Strategy flags (layer 2: `VerifyStrategy`)
 
-:::caution `--strategy` is not accepted
+:::caution{title="`--strategy` is not accepted"}
 `verum verify --strategy fast file.vr` exits with
 `error: unexpected argument '--strategy' found`. The whole table below
 describes a layer the shipped CLI does not expose — it is kept because
@@ -516,7 +517,7 @@ scenes for in-editor diagnostics. `verum verify` carries a `--lsp-mode`
 flag for exactly that caller. Users can tune the LSP verification mode
 in editor settings without touching `verum.toml`.
 
-:::caution An earlier version of this page named the LSP's invocation as
+:::caution{title="An earlier version of this page named the LSP's invocation as"}
 `verify --mode static --strategy fast --counterexample=minimal --json`.
 Three of those four flags do not exist on the shipped `verum verify`; only `--mode` does.
 :::

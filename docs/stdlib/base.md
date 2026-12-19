@@ -1103,7 +1103,7 @@ asymmetry between **Display** and **Debug**:
 
 This split mirrors Rust's `Display for Box<T>` / `Debug for Box<T>`
 convention and aligns with the broader
-[Display + Debug + Eq triple contract](#the-display--debug--eq-triple--error-type-contract)
+[Display + Debug + Eq triple contract](#the-display-debug-eq-triple-error-type-contract)
 above — every public stdlib pointer type now provides
 `Display + Debug + Eq + Hash + Clone + Default + Ord` (gated by the
 inner type's bounds).
@@ -1376,7 +1376,7 @@ type DataError is
 ```
 
 For typed schemas, prefer dedicated record types with `@derive(Serialize,
-Deserialize)` — see [`serde.vr`](#serialisation--serialize--deserialize) below.
+Deserialize)` — see [`serde.vr`](#serialisation-serialize-deserialize) below.
 
 ---
 

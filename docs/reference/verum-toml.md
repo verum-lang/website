@@ -1,6 +1,7 @@
 ---
 sidebar_position: 6
 title: Verum.toml
+description: "Verum documentation: Verum.toml."
 ---
 
 # `Verum.toml` — Manifest Reference
@@ -247,7 +248,7 @@ Direct passthroughs to the backend configs (`Z3Config`,
 for the full matrix and which solver-adapter parameter scope each
 setting reaches.
 
-:::info A misspelled key here is an ERROR, not a shrug
+:::info{title="A misspelled key here is an ERROR, not a shrug"}
 `[verify.solver]` and its sub-tables deserialize with
 `deny_unknown_fields`. Writing `[verify.solver.sep-logic]` (hyphen) or
 `max_unfoldng_depth` fails the manifest parse and names the offender,
@@ -392,7 +393,7 @@ min_conflicts_to_cache  = 100
 min_solve_time_ms       = 100
 ```
 
-:::tip Solver parameter-scope discipline
+:::tip{title="Solver parameter-scope discipline"}
 Each tunable in this section is wired to a specific scope inside
 the SMT layer (process-global, per-context, or per-query). The
 mapping is not interchangeable — assigning a parameter at the

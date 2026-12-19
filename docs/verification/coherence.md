@@ -1,6 +1,7 @@
 ---
 title: Operational coherence (VVA-6 stdlib preview)
 sidebar_position: 20
+description: "Verum documentation: Operational coherence (VVA-6 stdlib preview)."
 ---
 
 # Operational coherence (VVA-6 stdlib preview, M4.E)

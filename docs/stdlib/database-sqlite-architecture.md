@@ -98,7 +98,7 @@ or SQL — only files and bytes.
 | `mock_vfs.vr` | Fault-injection backend.  `pwrite_returns_short`, `fsync_fails`, scheduled delays — used by deterministic simulation testing |
 | `locking.vr` | SQLite's five-state file-level lock state machine (UNLOCKED → SHARED → RESERVED → PENDING → EXCLUSIVE) plus the well-known byte offsets `PENDING_BYTE = 0x40000000`, `RESERVED_BYTE = 0x40000001`, `SHARED_FIRST = 0x40000002`, `SHARED_SIZE = 510` |
 | `shm.vr` | Process-local WAL-index segments with region mapping and advisory locks |
-| `clock.vr` | xCurrentTime / xCurrentTimeInt64 surfaces; see catalogue [`vfs_xcurrenttime_api`](#) |
+| `clock.vr` | xCurrentTime / xCurrentTimeInt64 surfaces; see catalogue `vfs_xcurrenttime_api` |
 | `registry.vr` | Named-VFS registry (`sqlite3_vfs_register`); resolves the VFS chain at open time |
 | `mod.vr` | Public re-exports |
 
@@ -118,7 +118,7 @@ keeps them for the connection's lifetime.
   illegal jumps (e.g. `SHARED → EXCLUSIVE` directly) panic in debug,
   return `VfsError` in release.
 - `xRandomness` must produce non-deterministic bytes for production
-  use; the catalogue [`vfs_xrandomness_api`](#) classifies sources by
+  use; the catalogue `vfs_xrandomness_api` classifies sources by
   quality so the production `PosixVfs` rejects mock or low-quality
   entropy.
 
@@ -140,13 +140,13 @@ checkpoint loop.  Everything above L1 sees pages — never bytes.
 | `pager.vr` | Public surface — `Pager.read_page(pgno)`, `Pager.write_page(pgno, bytes)`, `Pager.begin_tx`, `Pager.commit`, `Pager.rollback` |
 | `actor.vr` | The pager runs as a supervised actor.  Concurrent readers share a snapshot; writes serialise through the mailbox |
 | `page_cache.vr` | LRU cache of owned page buffers. Generation stamps invalidate stale entries. Pinned pages and current dirty pages stay resident until they can be released. |
-| `db_header.vr` | The 100-byte SQLite database file header (`magic`, `page_size`, `file_change_counter`, `database_size`, `freelist_trunk`, `application_id` at offset 68, `user_version` at offset 60, etc.).  Offsets pin to catalogues [`application_id_pragma`](#) and [`user_version_pragma`](#) |
-| `recovery.vr` | Hot-journal detection and rollback on connection-open.  See [`hot_journal_detector`](#) catalogue |
+| `db_header.vr` | The 100-byte SQLite database file header (`magic`, `page_size`, `file_change_counter`, `database_size`, `freelist_trunk`, `application_id` at offset 68, `user_version` at offset 60, etc.).  Offsets pin to catalogues `application_id_pragma` and `user_version_pragma` |
+| `recovery.vr` | Hot-journal detection and rollback on connection-open.  See `hot_journal_detector` catalogue |
 | `checkpointer.vr` | WAL-mode checkpoint loop.  Runs as sibling actor with backpressure via mailbox depth |
 | `savepoint.vr` | SAVEPOINT / RELEASE / ROLLBACK TO bookkeeping inside the pager |
-| `snapshot.vr` | sqlite3_snapshot_get / _open implementation; plumbs to [`snapshot_get_open_api`](#) |
+| `snapshot.vr` | sqlite3_snapshot_get / _open implementation; plumbs to `snapshot_get_open_api` |
 | `journal/wal.vr` | WAL checksum and wire format. A 32-byte file header precedes frames, each with a 24-byte header and one page of data. |
-| `journal/rollback.vr` | Rollback-journal layout — encoded per [`journal_header_api`](#) |
+| `journal/rollback.vr` | Rollback-journal layout — encoded per `journal_header_api` |
 | `mod.vr` | Public re-exports |
 
 The page ciphers in `native.encryption.cipher` use a 32-byte key.
@@ -171,10 +171,10 @@ file during `pager_flush` or `pager_commit`.
   writer resumes at the last verified commit. [SQLite WAL file format](https://www.sqlite.org/fileformat2.html#walformat)
 - Hot-journal detection runs before the first read on every open.
 
-**Catalogues that pin behaviour.**  [`pager_state_machine`](#),
-[`mmap_region_api`](#), [`checkpoint_frame_range`](#),
-[`journal_mode_pragma_api`](#), [`wal_index`](#), [`walblock`](#),
-[`subjournal_api`](#).
+**Catalogues that pin behaviour.**  `pager_state_machine`,
+`mmap_region_api`, `checkpoint_frame_range`,
+`journal_mode_pragma_api`, `wal_index`, `walblock`,
+`subjournal_api`.
 
 ## L2 — record codec
 
@@ -188,7 +188,7 @@ them back.
 |------|---------|
 | `record.vr` | The record header parser/builder; varint-prefixed type codes followed by raw payload bytes |
 | `varint.vr` | SQLite varint codec (1..9 bytes; high-bit continuation).  Round-trip-tested against C-SQLite vectors in `varint_roundtrip.vr` |
-| `affinity.vr` | Type affinity classifier (TEXT / NUMERIC / INTEGER / REAL / BLOB) ; mirrors catalogue [`affinity_matrix_api`](#) |
+| `affinity.vr` | Type affinity classifier (TEXT / NUMERIC / INTEGER / REAL / BLOB) ; mirrors catalogue `affinity_matrix_api` |
 | `type_coercion.vr` | Affinity-driven implicit conversion (TEXT→NUMERIC for arithmetic; INTEGER→TEXT for concat); 7-way classifier |
 | `collation.vr` | `Collation` protocol; ships BINARY, NOCASE, RTRIM in-tree |
 | `strict.vr` | STRICT-table column-type enforcement; rejects values that don't match the declared type |
@@ -205,10 +205,10 @@ them back.
 - Strict-mode rejects a value if and only if affinity coercion would
   have changed it.
 
-**Catalogues that pin behaviour.**  [`varint_encode_api`](#),
-[`serial_type_api`](#), [`affinity_matrix_api`](#),
-[`numeric_affinity_coerce_api`](#), [`collation_policy_api`](#),
-[`text_to_int_strict_api`](#).
+**Catalogues that pin behaviour.**  `varint_encode_api`,
+`serial_type_api`, `affinity_matrix_api`,
+`numeric_affinity_coerce_api`, `collation_policy_api`,
+`text_to_int_strict_api`.
 
 ## L3 — B-tree
 
@@ -224,7 +224,7 @@ Selected modules in `core/database/sqlite/native/l3_btree/`
 | `btree.vr` | Public `Btree` surface — `open_table(rootpgno)`, `cursor_open`, `cursor_close` |
 | `cursor.vr` | `Cursor.seek_ge(key)`, `Cursor.next`, `Cursor.prev`, `Cursor.row()`, `Cursor.insert(key, payload)`, `Cursor.delete()`, `Cursor.close` |
 | `page_layout.vr` | The 4-cell-kind page format: leaf-table (0x0D), interior-table (0x05), leaf-index (0x0A), interior-index (0x02) |
-| `balance.vr` | The 3-strategy balancer (Quick / Deeper / Nonroot) per [`btree_balance_strategy`](#) |
+| `balance.vr` | The 3-strategy balancer (Quick / Deeper / Nonroot) per `btree_balance_strategy` |
 | `overflow.vr` | Cell-payload overflow chain.  Min/max-local thresholds match the spec formula |
 | `integrity.vr` | Structural checks on a B-tree page and a separate free-list chain check |
 | `mod.vr` | Public re-exports |
@@ -286,11 +286,11 @@ The B-tree design has these invariants.
 - Cell ordering is total: `key(cell[i]) < key(cell[i+1])` per the page's
   collation.
 
-**Catalogues that pin behaviour.**  [`btree_balance_invariant`](#),
-[`btree_balance_strategy`](#), [`btree_cell_parse_api`](#),
-[`btree_seek_op_codes`](#), [`overflow_page_api`](#),
-[`master_btree_meta`](#), [`integrity_walker_api`](#),
-[`bloom_filter_api`](#).
+**Catalogues that pin behaviour.**  `btree_balance_invariant`,
+`btree_balance_strategy`, `btree_cell_parse_api`,
+`btree_seek_op_codes`, `overflow_page_api`,
+`master_btree_meta`, `integrity_walker_api`,
+`bloom_filter_api`.
 
 ## L4 — VDBE
 
@@ -304,8 +304,8 @@ defines its instruction set.
 |------|---------|
 | `program.vr` | The compiled bytecode container — array of opcodes, constant pool, parameter map, cursor descriptors |
 | `opcode.vr` | The `Op` enum.  Each variant carries its operand register/jump-target encoded inline |
-| `register.vr` | The `Register` value type — `Null` / `Int(Int64)` / `Real(Float)` / `Text(Text)` / `Blob(Bytes)` plus `Mem` flags from [`vdbe_register_model`](#) |
-| `cursor_table.vr` | The per-statement cursor table — N slots indexed by `cur_idx`; bridges to L3 cursors via [`cursor_table.vr`](#) |
+| `register.vr` | The `Register` value type — `Null` / `Int(Int64)` / `Real(Float)` / `Text(Text)` / `Blob(Bytes)` plus `Mem` flags from `vdbe_register_model` |
+| `cursor_table.vr` | The per-statement cursor table — N slots indexed by `cur_idx`; bridges to L3 cursors via `cursor_table.vr` |
 | `interpreter.vr` | The step-based fetch-decode-execute loop.  `step(&mut VdbeState) → StepResult` returns `Done` / `Row` / `Yield` / `Error` |
 | `optimizer.vr` | Bytecode-level peephole optimisation; inert today |
 | `mod.vr` | Public re-exports |
@@ -373,7 +373,7 @@ including cursor side exits, aggregate operations and subroutine returns.
 cursor table) plus the `step()` driver.  L6 calls `step()` and gets
 `Row(reg_start, n_cols)` for each result row.
 
-**StepResult shape** (mirrored in catalogue [`stmt_busy_api`](#)):
+**StepResult shape** (mirrored in catalogue `stmt_busy_api`):
 
 ```verum
 public type StepResult is
@@ -389,9 +389,9 @@ public type StepResult is
 - Halt-with-error always rolls back the active transaction (the
   invariant lives in L1's actor protocol).
 
-**Catalogues that pin behaviour.**  [`vdbe_register_model`](#),
-[`vdbe_subprogram_api`](#), [`explain_opcode_dump`](#),
-[`bytecode_vtab_row_shape`](#), [`progress_handler_api`](#).
+**Catalogues that pin behaviour.**  `vdbe_register_model`,
+`vdbe_subprogram_api`, `explain_opcode_dump`,
+`bytecode_vtab_row_shape`, `progress_handler_api`.
 
 ## L5 — SQL frontend
 
@@ -409,11 +409,11 @@ codegen**.
 | `parser/ddl.vr` | CREATE / DROP / ALTER (table, index, view, trigger) |
 | `parser/dml.vr` | INSERT / UPDATE / DELETE / RETURNING |
 | `parser/select.vr` | SELECT (FROM, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT, compound) |
-| `parser/expr.vr` | Pratt parser for expressions; precedence table mirrors [`expr_precedence_api`](#) |
+| `parser/expr.vr` | Pratt parser for expressions; precedence table mirrors `expr_precedence_api` |
 | `parser/misc.vr` | PRAGMA, BEGIN / COMMIT / ROLLBACK, EXPLAIN |
 | `parser/token_stream.vr` | Lookahead token cursor |
 | `resolver.vr` | Name resolution: column references, table aliases, schema lookup; produces fully-resolved AST with affinities and column types |
-| `planner.vr` | Cost-based planner.  Picks index vs scan, join order, materialisation strategy.  Mirrors catalogues [`where_loop_cost_model`](#), [`subquery_materialization_api`](#), [`automatic_index_pragma`](#) |
+| `planner.vr` | Cost-based planner.  Picks index vs scan, join order, materialisation strategy.  Mirrors catalogues `where_loop_cost_model`, `subquery_materialization_api`, `automatic_index_pragma` |
 | `codegen.vr` | The code-emitter.  Walks the resolved AST and emits opcodes with relocatable jump targets |
 | `compile.vr` | Top-level pipeline driver — `compile(sql) → Result<Program, CompileError>` |
 | `mod.vr` | Public re-exports |
@@ -483,25 +483,25 @@ qualified column names, and subqueries.
 **Upward boundary.**  `Program` (a complete VDBE program) plus
 `CompileError` (structured diagnostics).
 
-**Catalogues that pin behaviour.**  [`numeric_literal_parser_api`](#),
-[`keyword_check_api`](#), [`identifier_quote_api`](#),
-[`expr_precedence_api`](#), [`expr_affinity_resolver`](#),
-[`expr_const_folding`](#), [`expr_decorrelation`](#),
-[`expr_in_subquery_api`](#), [`union_all_flatten_api`](#),
-[`subquery_materialization_api`](#), [`pushdown_filter_api`](#),
-[`prefix_like_opt`](#), [`compound_select_api`](#),
-[`window_frame_api`](#), [`window_partition_api`](#),
-[`cte_api`](#), [`recursive_cte_queue`](#),
-[`upsert_api`](#), [`returning_clause_api`](#),
-[`generated_col_api`](#), [`virtual_column_api`](#),
-[`partial_index_api`](#), [`expr_index_api`](#),
-[`alter_table_api`](#), [`view_variants_api`](#),
-[`trigger_action_api`](#), [`conflict_clause_api`](#),
-[`limit_clause_validator`](#), [`order_by_term_api`](#),
-[`like_escape_clause_api`](#), [`null_safe_compare_op_api`](#),
-[`between_op_api`](#), [`null_op_api`](#),
-[`glob_pattern_api`](#), [`regexp_fn_api`](#),
-[`iif_three_arg_fn`](#), [`format_fn`](#).
+**Catalogues that pin behaviour.**  `numeric_literal_parser_api`,
+`keyword_check_api`, `identifier_quote_api`,
+`expr_precedence_api`, `expr_affinity_resolver`,
+`expr_const_folding`, `expr_decorrelation`,
+`expr_in_subquery_api`, `union_all_flatten_api`,
+`subquery_materialization_api`, `pushdown_filter_api`,
+`prefix_like_opt`, `compound_select_api`,
+`window_frame_api`, `window_partition_api`,
+`cte_api`, `recursive_cte_queue`,
+`upsert_api`, `returning_clause_api`,
+`generated_col_api`, `virtual_column_api`,
+`partial_index_api`, `expr_index_api`,
+`alter_table_api`, `view_variants_api`,
+`trigger_action_api`, `conflict_clause_api`,
+`limit_clause_validator`, `order_by_term_api`,
+`like_escape_clause_api`, `null_safe_compare_op_api`,
+`between_op_api`, `null_op_api`,
+`glob_pattern_api`, `regexp_fn_api`,
+`iif_three_arg_fn`, `format_fn`.
 
 ### Constraint descriptors
 
@@ -659,9 +659,9 @@ Immediate   ──schema change──▶ Exclusive
 *           ──ROLLBACK───────▶ Autocommit
 ```
 
-**Catalogues that pin behaviour.**  [`txn_state_api`](#),
-[`db_filename_api`](#), [`db_readonly_api`](#),
-[`db_release_memory_per_conn_api`](#), [`db_cacheflush_api`](#).
+**Catalogues that pin behaviour.**  `txn_state_api`,
+`db_filename_api`, `db_readonly_api`,
+`db_release_memory_per_conn_api`, `db_cacheflush_api`.
 
 ## L7 — public API
 

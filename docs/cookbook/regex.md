@@ -5,7 +5,7 @@ description: Compile-time-checked regex — match, captures, replace, iterate, f
 
 # Regex
 
-:::danger `rx#"..."` does not work today — use `Regex.new`
+:::danger{title="`rx#\"...\"` does not work today — use `Regex.new`"}
 
 Checked, with the two spellings of the same pattern in one
 program:
@@ -104,7 +104,7 @@ Numbered groups:
 
 ## Named captures
 
-:::danger Not accepted by the parser — use positional groups
+:::danger{title="Not accepted by the parser — use positional groups"}
 
 both `(?P<name>...)` and `(?<name>...)` are
 rejected at compile time, while `([0-9]{4})` is accepted. The engine
@@ -142,7 +142,7 @@ match pairs.captures(config) {
 }
 ```
 
-:::caution Neither is lazy, and there is no all-matches captures
+:::caution{title="Neither is lazy, and there is no all-matches captures"}
 
 `Regex` is `as_str` / `captures` / `find` / `find_all` / `is_match` /
 `new` / `replace` / `replace_all` / `split`. `find_all` builds the
@@ -216,7 +216,7 @@ type Slug   is Text { self.matches(rx#"^[a-z0-9]+(-[a-z0-9]+)*$") };
 type Phone  is Text { self.matches(rx#"^\+?\d[\d\s-]{7,}$") };
 ```
 
-:::warning None of that is enforced today, and this page used to say it was
+:::warning{title="None of that is enforced today, and this page used to say it was"}
 
 Checked, three separate reasons, any one of which is enough:
 
@@ -248,7 +248,7 @@ enters your program.
 
 ## Flags
 
-:::danger The engine accepts no inline flags at all
+:::danger{title="The engine accepts no inline flags at all"}
 
 Every one of these is REJECTED by the pattern parser — checked through `Regex.new`, with an unflagged pattern as the control:
 
@@ -297,7 +297,7 @@ spell the alternatives into the class: `[Hh]ello`.
 
 ## Unicode support
 
-:::danger There is none — the engine is byte-oriented and its classes are ASCII
+:::danger{title="There is none — the engine is byte-oriented and its classes are ASCII"}
 
 This section used to say the opposite. ```verum
 Regex.new("\\w+")?.is_match("привет")   // false
@@ -333,7 +333,7 @@ let words = rx#"(word1|word2|word3)";
 
 ## Lookaround
 
-:::danger No lookaround is accepted, and the linearity claim was wrong too
+:::danger{title="No lookaround is accepted, and the linearity claim was wrong too"}
 
 `(?=...)`, `(?!...)`, `(?<=...)` and `(?<!...)` are
 all rejected at compile time.
@@ -358,7 +358,7 @@ afterwards, or split the decision into two matches.
 
 ## Substitution in a builder
 
-:::caution Closure replacement is not available
+:::caution{title="Closure replacement is not available"}
 There is no `RegexReplaceBuilder`, no `with_closure` and no
 `replace_all_with`. `Regex` offers two replacements and both take a
 replacement **string**:

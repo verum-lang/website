@@ -2,7 +2,7 @@
 sidebar_position: 9
 title: "Shape — aggregate carrier"
 description: "The Shape record: the aggregate of every architectural primitive a cog declares. Reading and writing shapes via @arch_module."
-slug: /architecture-types/primitives/shape
+slug: /docs/architecture-types/primitives/shape
 ---
 
 # Shape — aggregate carrier

@@ -100,7 +100,7 @@ embarrassingly wrong on very dark or very saturated inputs (two visually
 identical colours can be far apart in RGB; two different colours can be
 close). CIELAB is designed to be approximately perceptually uniform.
 
-:::caution The profile cannot be forced
+:::caution{title="The profile cannot be forced"}
 
 There is no `set_color_profile`. `Terminal` fixes
 `color_profile: ColorProfile.TrueColor` when it is constructed

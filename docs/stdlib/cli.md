@@ -3,7 +3,7 @@ sidebar_position: 30
 title: "core.cli — declarative CLI framework"
 description: "Build command-line tools the Verum way: typed argument protocols (FromArg / ValueEnum), fluent App.new builder, combinator-based parser, did-you-mean diagnostics, sysexits-aligned exit codes, and (Phase 1) declarative @command derive."
 status: regression-only
-slug: /stdlib/cli
+slug: /docs/stdlib/cli
 ---
 
 # `core.cli` — declarative CLI framework
@@ -88,7 +88,7 @@ when every assignment satisfies the constraint.
 
 ## 2. Declarative API — `@command` derive (Phase 1)
 
-:::caution Declarative syntax
+:::caution{title="Declarative syntax"}
 The compiler does not generate a command parser from `@command`.
 The example below illustrates the syntax. A handler taking a custom
 `Args` record cannot serve as the program entry point.
@@ -178,7 +178,7 @@ in `.build()` and yields the corresponding spec. Use the `ArgSpec` /
     ArgSpec.variadic(name, help)
     FlagSpec.switch(long, help)    FlagSpec.value(long, help)
 
-:::caution Does not run yet at Tier 0
+:::caution{title="Does not run yet at Tier 0"}
 `CommandSpec.new` initialises its `settings` field with
 `Default.default()`, and that call dispatches by NAME across the whole
 program rather than by the field's declared type — it lands on

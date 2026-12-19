@@ -404,7 +404,7 @@ case bodies when branches need different evidence.
 
 ## User-defined tactics
 
-:::caution A `tactic` body is parsed but not checked
+:::caution{title="A `tactic` body is parsed but not checked"}
 
 Name resolution and type checking do not enter a
 `tactic` body. The same two lines are refused inside `fn` and accepted
@@ -504,7 +504,7 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 }
 ```
 
-:::warning `@llm_oracle` is not a meta-function the compiler knows
+:::warning{title="`@llm_oracle` is not a meta-function the compiler knows"}
 
 The name is declared nowhere in the compiler, so the call
 in the block above draws

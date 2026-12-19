@@ -2,7 +2,7 @@
 sidebar_position: 11
 title: "Codegen attestation — CompCert-style verified compilation"
 description: "Per-pass kernel-discharge attestation for the 6 codegen passes. CompCert-parity roadmap with explicit Discharged / AdmittedWithIou / NotYetAttested status."
-slug: /verification/codegen-attestation
+slug: /docs/verification/codegen-attestation
 ---
 
 # Codegen attestation — CompCert-style verified compilation

@@ -254,7 +254,7 @@ list of diagnostic categories.
 
 ## Observability — `--show-expansions`
 
-:::note Not implemented
+:::note{title="Not implemented"}
 
 `--show-expansions` is not a flag `verum build` or `verum check`
 accepts today — both answer `error: unexpected argument

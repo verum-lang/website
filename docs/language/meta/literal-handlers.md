@@ -364,7 +364,7 @@ projects can elevate the unsafety-missing warning to error in
 
 ## Debugging literals
 
-:::note Not implemented
+:::note{title="Not implemented"}
 
 `--show-expansions` is not a flag `verum build` or `verum check`
 accepts today — both answer `error: unexpected argument

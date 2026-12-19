@@ -1,6 +1,7 @@
 ---
 sidebar_position: 14
 title: Incremental verification cache
+description: "Verum documentation: Incremental verification cache."
 ---
 
 # `verum cache-closure` — Per-theorem incremental verification cache

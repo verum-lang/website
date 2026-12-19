@@ -1,6 +1,7 @@
 ---
 sidebar_position: 1
 title: Gradual Verification
+description: "Verum documentation: Gradual Verification."
 ---
 
 # Gradual Verification
@@ -47,7 +48,7 @@ strategy controls the solver.
 ## The thirteen strategies
 
 The grammar production `verify_strategy` (see the
-[Grammar reference — Functions](../reference/grammar-ebnf.md#25-functions))
+[Grammar reference — Functions](../reference/grammar-ebnf.md#2-5-functions))
 admits exactly these **thirteen** keywords today. Each has a
 **distinct** operational behaviour (no aliases — `proof` and
 `reliable` are no longer collapsed into `formal` and `thorough` per
@@ -451,7 +452,7 @@ certificate whose version exceeds the kernel's current
 - **[Proofs](/docs/verification/proofs)** — the tactic DSL.
 - **[Cubical & HoTT](/docs/verification/cubical-hott)** — higher
   equational reasoning.
-- **[Reference → verum.toml](/docs/reference/verum-toml#verify--formal-verification)**
+- **[Reference → verum.toml](/docs/reference/verum-toml#verify-formal-verification)**
   — full `[verify]` schema.
 - **[Architecture → verification pipeline](/docs/architecture/verification-pipeline)**
   — the solver-side internals.

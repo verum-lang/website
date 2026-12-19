@@ -177,7 +177,7 @@ is implementable with modules from this subtree alone.
 | `TLS_CHACHA20_POLY1305_SHA256` | [`sha256`](/docs/stdlib/hash) | [`hkdf_sha256`](/docs/stdlib/security/kdf) | [`chacha20_poly1305`](/docs/stdlib/security/aead) | [`x25519`](/docs/stdlib/security/ecc) |
 | `X25519MLKEM768` (PQ hybrid) | — | — | — | [`x25519`](/docs/stdlib/security/ecc) + [`ml_kem-768`](/docs/stdlib/security/pq) |
 
-:::caution What this matrix claims, and what it does not
+:::caution{title="What this matrix claims, and what it does not"}
 
 The interpreter executes X25519 public-key derivation and shared-secret
 calculation. ML-KEM key generation requires an unimplemented intrinsic. The
@@ -232,7 +232,7 @@ table below lists the execution limits of the hash, KDF and AEAD operations.
 
 | Primitive | Status | Notes |
 |---|---|---|
-| SHA-256, SHA-384, SHA-512 | ⚠️ Partial | SHA-256 interpreter finalization fails while indexing an inferred big-endian byte result. Native digest execution also has array-representation limitations. Each algorithm and backend needs separate validation; see [hash runtime limitations](/docs/stdlib/hash#corehashcrypto--the-collision-resistant-digests). |
+| SHA-256, SHA-384, SHA-512 | ⚠️ Partial | SHA-256 interpreter finalization fails while indexing an inferred big-endian byte result. Native digest execution also has array-representation limitations. Each algorithm and backend needs separate validation; see [hash runtime limitations](/docs/stdlib/hash#core-hash-crypto-the-collision-resistant-digests). |
 | SHA-1 (legacy) | ⚠️ Interpreter only | Same shape and the same fault: `abc` gives `a9993e36…` under the interpreter, `0x0` inside `Sha1.update` under AOT. |
 | BLAKE3 | ⚠️ Interpreter only | Same shape and the same fault: `abc` gives `6437b3ac…` under the interpreter, `0x0` inside `Blake3.update` under AOT. |
 | HMAC-SHA-{256,384,512} | ⚠️ Partial | HMAC-SHA-256 finalizes the affected SHA-256 states. This dependency prevents a general interpreter-support claim; native execution also has array-access limitations. See [HMAC](/docs/stdlib/mac#hmac) for the scope. |

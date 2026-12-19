@@ -1,17 +1,20 @@
 ---
-slug: architecture-as-types
+id: "page:/blog/architecture-as-types"
+slug: "/blog/architecture-as-types"
 title: "Architecture as types: contracts that survive agent-written changes"
-authors: [verum-team]
-tags: [architecture, ats-v, cve, types, llm, verification]
+description: "A module can remain well typed while violating the reason it exists. A persistence layer can gain an unexpected network dependency. A request handler can return success before its transaction is durab"
+tags: ["architecture", "ats-v", "cve", "types", "llm", "verification"]
 ---
+
+# Architecture as types: contracts that survive agent-written changes
+
+*Published 2026-04-25 · Verum Team*
 
 A module can remain well typed while violating the reason it exists. A persistence layer can gain an unexpected network dependency. A request handler can return success before its transaction is durable. A refactor can preserve today's output while changing what a later action observes.
 
 These are architectural requirements. Keeping them only in prose makes them easy to overlook, especially when an AI agent edits a small part of a larger system with incomplete context. Verum's Architectural Type System, ATS-V, gives such requirements a structured surface and connects it to compiler analysis and audits.
 
 The distinction is essential: **a declaration records a claim; analysis and evidence determine what that claim earns**. An annotation cannot make a module correct merely by calling it a theorem.
-
-<!-- truncate -->
 
 ## Start with questions the system must answer
 

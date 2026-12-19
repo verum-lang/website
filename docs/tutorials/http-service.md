@@ -9,7 +9,7 @@ description: A tiny URL shortener with refinement types, nursery concurrency, an
 **Time: 60 minutes. Prerequisites: [Hello, World](/docs/getting-started/hello-world),
 [HTTP server recipe](/docs/cookbook/http-server), [Refinement patterns](/docs/cookbook/refinements).**
 
-:::caution Backend coverage
+:::caution{title="Backend coverage"}
 
 The shared atomic drain flag is covered by interpreter and native receiver
 checks. This does not establish the entire server lifecycle. Request handling,

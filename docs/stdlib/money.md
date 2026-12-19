@@ -3,7 +3,7 @@ sidebar_position: 18
 title: "Money — currency-aware monetary value"
 description: "Currency type with ISO 4217 minor units, Money type with currency-correct arithmetic, fair-split, and explicit errors for incompatible currencies."
 status: regression-only
-slug: /stdlib/money
+slug: /docs/stdlib/money
 ---
 
 # `core.money`

@@ -1,6 +1,7 @@
 ---
 sidebar_position: 22
 title: Cubical / HoTT catalogue
+description: "Verum documentation: Cubical / HoTT catalogue."
 ---
 
 # `verum cubical` — Cubical type theory + HoTT primitive catalogue

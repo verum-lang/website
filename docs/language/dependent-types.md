@@ -1,6 +1,7 @@
 ---
 sidebar_position: 5
 title: Dependent Types
+description: "Verum documentation: Dependent Types."
 ---
 
 # Dependent Types
@@ -9,7 +10,7 @@ Verum supports full dependent types — types that depend on values.
 Practical applications include length-indexed arrays, proof-carrying
 APIs, and cubical higher-inductive types.
 
-:::caution The path-type section is the intended surface, not a working one
+:::caution{title="The path-type section is the intended surface, not a working one"}
 
 Σ-types, Π-types and the length-indexed examples
 on this page work. The **path / HoTT** block further down has two
@@ -128,7 +129,7 @@ fn push<T>(v: List<T, n>, x: T) -> List<T, n + 1>
 { ... }
 ```
 
-:::caution There is no explicit `Pi` surface syntax
+:::caution{title="There is no explicit `Pi` surface syntax"}
 `Π` is the kernel's name for the dependent-function type, not
 something you write. `type ReplicateOf<T> is Pi (n: Int) . [T; n];`
 is a parse error — the parser stops at the `.`. Write the dependent

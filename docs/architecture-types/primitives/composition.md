@@ -2,7 +2,7 @@
 sidebar_position: 4
 title: "Composition — cog-composition algebra"
 description: "The Composition primitive: how cogs compose, the conservation laws, and the discipline of composes_with."
-slug: /architecture-types/primitives/composition
+slug: /docs/architecture-types/primitives/composition
 ---
 
 # Composition — cog-composition algebra
@@ -224,7 +224,7 @@ public axiom kernel_arch_composition_associative() -> Bool
 
 The engine is invoked at ATS-V phase 6.5 by the cross-module
 walker (`verify_composition_chain` in
-[`core.architecture.phase`](../operationalisation.md#26-corearchitecturephase)).
+[`core.architecture.phase`](../operationalisation.md#2-6-core-architecture-phase)).
 For every pair `(A, B)` where the cog graph mounts B from A, the
 engine evaluates the five composition rules — capability flow,
 foundation compatibility, tier compatibility, stratum

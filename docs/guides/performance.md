@@ -138,7 +138,7 @@ See [`simd`](/docs/stdlib/simd).
 fn hot_kernel(data: &[Float]) -> Float { ... }
 ```
 
-:::caution Not yet dispatching
+:::caution{title="Not yet dispatching"}
 
 The attribute is accepted and its variants are recorded, but the compiler
 does not yet emit them: the function is compiled once, from its single
@@ -187,7 +187,7 @@ verum build --release --pgo instrument   # NOT IMPLEMENTED — see note below
 verum build --release --pgo optimize     # NOT IMPLEMENTED — see note below
 ```
 
-:::warning `--pgo` does not exist
+:::warning{title="`--pgo` does not exist"}
 `verum build --help` lists no `--pgo`. The
 optimisation levers the command does carry are `--release`,
 `--profile`, `--lto` and the `--emit-*` family; profile-guided

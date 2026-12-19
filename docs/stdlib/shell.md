@@ -3,7 +3,7 @@ sidebar_position: 26
 title: "core.shell — typed shell scripting"
 description: "Verum's shell-scripting framework — sh#\"...\" tagged literals, typed Pipeline / Transducer, GitCmd / DockerCmd DSLs, CBGR-managed FDs, permission-typed shell context."
 status: regression-only
-slug: /stdlib/shell
+slug: /docs/stdlib/shell
 ---
 
 # `core.shell` — typed shell scripting
@@ -241,7 +241,7 @@ catch-all. `ShellContext.lenient_mock([..])` is the same thing with
 `strict_no_match` off, so an unmatched command falls through to a real
 shell instead of raising.
 
-:::caution Not wired to the context system yet
+:::caution{title="Not wired to the context system yet"}
 `provide ShellContext = ctx;` does not yet reach `sh()` / `sh_check()`.
 Both resolve their context by calling `ShellContext.default()`
 INTERNALLY (`core/shell/exec.vr`), so a provided mock context is

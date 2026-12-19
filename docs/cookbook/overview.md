@@ -2,7 +2,7 @@
 sidebar_position: 1
 title: Cookbook
 description: Task-oriented recipes — real code for common Verum tasks.
-slug: /cookbook
+slug: /docs/cookbook
 ---
 
 # Cookbook

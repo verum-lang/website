@@ -1,6 +1,7 @@
 ---
 sidebar_position: 21
 title: Local cog manifest registry
+description: "Verum documentation: Local cog manifest registry."
 ---
 
 # Local cog manifest registry

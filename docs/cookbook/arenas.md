@@ -23,7 +23,7 @@ the generation. Neither happens by going out of scope.
 
 ## `GenerationalArena`
 
-:::caution It is a byte arena, not a slotmap
+:::caution{title="It is a byte arena, not a slotmap"}
 `GenerationalArena` is **not generic**, and there is no `ArenaHandle<T>`,
 `insert`, `get`, `get_mut` or `remove` — an earlier version of this page
 described all of them. What ships is a bump allocator over a byte
@@ -100,7 +100,7 @@ reservation the batch actually needed.
 
 ## Nested scopes — `snapshot` / `restore`
 
-:::caution `new_region` does not exist
+:::caution{title="`new_region` does not exist"}
 There is no `core.security.new_region` and no `Region<'_, T>`. The
 closure-scoped form this section described was never implemented.
 :::
@@ -125,7 +125,7 @@ stale — that is, when a `reset()` intervened and bumped the generation.
 Check it rather than discarding it: a false there means the rollback did
 not happen and the bump pointer is wherever `reset` left it.
 
-:::warning `restore` is weaker than `reset`
+:::warning{title="`restore` is weaker than `reset`"}
 `restore` rolls the bump pointer back **without** bumping the
 generation. References into the rolled-back span therefore become
 address-invalid but stay generation-**valid**: the CBGR check passes and

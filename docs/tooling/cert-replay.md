@@ -1,6 +1,7 @@
 ---
 sidebar_position: 20
 title: SMT certificate inspection
+description: "Verum documentation: SMT certificate inspection."
 ---
 
 # SMT certificate inspection

@@ -231,7 +231,7 @@ the field access because `value` is now private to `my_project.model`.
 | `self` | The current module |
 | `super` | The parent module |
 
-:::note `crate` currently parses too
+:::note{title="`crate` currently parses too"}
 `crate` lexes to the same token as `cog`, so `crate.types.User` and
 `public(crate)` are accepted. `cog` is the canonical name: it is what
 the unit is called, what diagnostics print, and what the grammar

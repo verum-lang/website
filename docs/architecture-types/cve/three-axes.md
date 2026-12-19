@@ -2,7 +2,7 @@
 sidebar_position: 2
 title: "CVE — three axes (C / V / E)"
 description: "Constructive / Verifiable / Executable: the three independent dimensions whose combinations produce the CVE seven-symbol taxonomy."
-slug: /architecture-types/cve/three-axes
+slug: /docs/architecture-types/cve/three-axes
 ---
 
 # CVE — three axes (C / V / E)

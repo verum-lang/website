@@ -20,7 +20,7 @@ violations are errors), and eventually strict-by-default with a
 documented legacy escape hatch. `VERUM_LANGUAGE_LAWS=legacy` silences
 them entirely.
 
-:::caution The mode is an environment variable only
+:::caution{title="The mode is an environment variable only"}
 There is no `--language-laws` flag. `verum check --language-laws=strict`
 exits with `error: unexpected argument '--language-laws' found`; the
 variable is read once per process, so set it on the command:
@@ -116,7 +116,7 @@ Diagnostics: `E430` (outside horizon, with a did-you-mean listing
 candidate owners) and `E431` (two horizon types declare the same
 constructor — qualify to disambiguate).
 
-:::warning `E431` does not exist yet
+:::warning{title="`E431` does not exist yet"}
 `E431` is in no registry entry and at no emit site,
 while `E430` and `E432` — named in the same place in that registry —
 are both present.
@@ -221,7 +221,7 @@ Unlike Laws 1 and 2 this one is not staged — E429 is an error in all
 three positions, with no warn mode, because there is no reading under
 which the program was meant to work.
 
-:::caution The variant half is not enforced yet
+:::caution{title="The variant half is not enforced yet"}
 `let Maybe.Some(x) = v;` without an `else` is still accepted and still
 binds an unchecked payload. Deciding refutability for a variant needs
 the resolved type — `let UserId(n) = id;` on a single-variant newtype

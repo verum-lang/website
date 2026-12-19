@@ -5,7 +5,7 @@ description: Make typed GET/POST requests with TLS, headers, and retries.
 
 # HTTP client
 
-:::info `Http` is your context, not the library's
+:::info{title="`Http` is your context, not the library's"}
 `core.net.http` gives you the vocabulary — `Request`, `Response`,
 `Headers`, `Method`, `StatusCode`, `HttpUrl`, `Cookie` — and the seam:
 
@@ -172,7 +172,7 @@ async fn fetch_once(url: &Text) -> Result<Text, HttpError> using [Http] {
 
 ### Download
 
-:::caution Downloads are buffered
+:::caution{title="Downloads are buffered"}
 
 The complete response body is already in memory. Use `resp.body_bytes()`
 to borrow its bytes, `resp.body_text()` to decode them as text, or

@@ -1,6 +1,7 @@
 ---
 sidebar_position: 5
 title: CLI Commands
+description: "Verum documentation: CLI Commands."
 ---
 
 # CLI Commands
@@ -688,8 +689,92 @@ Flags:
 ### `verum studio [DIRECTORY]`
 
 Open the graphical workspace. `DIRECTORY` defaults to the current directory.
-Use `--port` to select a local port, `--codex` to select the Codex executable,
-and `--proof` to select the source proof worker. See [Studio](../tooling/studio.md).
+Use `--port` to select a local port, `--codex` or `--agy` to select a local agent
+provider executable, and `--proof` to select the source proof worker. See
+**[Verum Studio](/studio)** and **[Studio Reference Manual](../tooling/studio.md)**.
+
+### `verum playbook [FILE]` / `verum play [FILE]`
+
+Start the interactive Verum notebook (`verum play` is an alias).
+
+Flags:
+- `-t, --tier <TIER>` — execution tier (`0` = interpreter, `1` = AOT; default `0`).
+- `--vim` — enable vim-style keybindings.
+- `--preload <FILE>` — preload definitions from a `.vr` file.
+- `--tutorial` — start with the interactive language tutorial.
+- `--profile` — display performance profiling.
+- `--export <FILE>` — export to a `.vr` script on exit.
+- `--no-color` — disable ANSI colors.
+- `--replay` — headless replay verifying chain outputs bit-for-bit (exits `2` on chain mismatch, `3` on divergence).
+- `--freeze <REPORT>` — headless replay writing a frozen Markdown snapshot report with observed outputs.
+
+### `verum playbook-convert <COMMAND>`
+
+Convert between Playbook (`.vrbook`) and Verum script (`.vr`) formats.
+
+Subcommands:
+- `to-script` — export a playbook to a `.vr` script.
+- `from-script` — import a `.vr` script into playbook format.
+
+### `verum serve --agent`
+
+Serve the machine-facing Agent Protocol over stdio using JSON-RPC with
+`Content-Length` framing (`stdout` emits protocol frames only).
+
+### `verum hooks <COMMAND>`
+
+Manage Verum-owned git hooks for the current repository.
+
+Subcommands:
+- `install` — install `.git/hooks/pre-commit` running `verum lint --since HEAD --severity error` and `verum fmt --check`.
+- `uninstall` — remove the Verum-managed pre-commit hook (refuses to delete unmanaged hooks).
+- `status` — report whether a hook is installed and managed by Verum.
+
+## Diagnostics, parity, and architecture
+
+### `verum doctor`
+
+Run a toolchain installation health check.
+
+Flags:
+- `--json` — emit one NDJSON object per check instead of human output.
+- `--strict` — exit non-zero on warnings as well as failures.
+
+### `verum diff-tiers <FILE>`
+
+Judge tier parity by executing a `.vr` program under both the Tier 0 VBC
+interpreter and Tier 1 LLVM AOT backend. Exits with status `3` on any
+observable divergence.
+
+Flags:
+- `--json` — emit a machine-readable parity report.
+
+### `verum inspect <BINARY>`
+
+Read the ATS-V `Shape` manifest embedded in a compiled Verum AOT binary without
+requiring source files.
+
+Flags:
+- `--json` — print the raw manifest JSON.
+
+### `verum arch <COMMAND>`
+
+ATS-V Architectural Type System operations.
+
+Subcommands:
+- `query` — inspect the inferred transitive capability surface, `@arch_module` pin, and two-direction judgment (`--json` emits the machine contract).
+- `explain` — output structured `Shape` data, anti-pattern findings, and suggestions for a cog.
+- `catalog` — list canonical anti-pattern codes (`ATS-V-AP-NNN`).
+- `check` — parse a `.vr` file, extract `@arch_module(...)` attributes, run the anti-pattern catalog, and report violations.
+
+### `verum benchmark <COMMAND>`
+
+Run and compare formal-verification benchmark suites across proof systems.
+
+Subcommands:
+- `run` — execute the suite against a single system and emit raw results.
+- `compare` — run across multiple systems (`--system` filters targets) and emit a comparison matrix.
+- `metrics` — list supported metrics and their `higher_is_better` directions.
 
 ## Packaging
 
@@ -745,6 +830,31 @@ modes:
 - **Remote:** `<name>@<version> [--registry <URL>]` — fetch both the
   source tarball and the reference archive from the registry, precompile
   locally, and byte-compare.
+
+### `verum cog-registry <COMMAND>`
+
+Cog distribution registry operations.
+
+Subcommands: `publish`, `lookup`, `search`, `verify`, `consensus`, `seed-demo`.
+
+### `verum stdlib <COMMAND>`
+
+Standard-library `.vbca` archive and local SDK source management.
+
+Subcommands:
+- `precompile` — precompile `core/` into a `.vbca` archive (default `target/precompiled-stdlib/runtime.vbca`; override source with `--stdlib-path`).
+- `install` — install the matching stdlib SDK source tree to `~/.verum/sdk-<blake3-prefix>/core/` for source-walking tools (`verum audit`, LSP, debugger).
+- `verify` — recompute the on-disk SDK blake3 digest against the running compiler's embedded archive prefix and exit non-zero on mismatch.
+- `list` — list installed Verum SDK trees under `~/.verum/`, marking the one matching the running binary.
+
+### `verum vbc-version <ARCHIVE>`
+
+Inspect a `.vbc` / `.vbca` archive header or bytecode payload.
+
+Flags:
+- `--raw` — emit single-line `key=value` output for scripting.
+- `--dump-fn <SUBSTRING>` — dump bytecode for every function whose name contains `<SUBSTRING>`.
+- `--string <ID>` — resolve a string table identifier (such as a `CallM` method selector) to its name.
 
 ### `verum tree`
 
@@ -894,7 +1004,7 @@ All commands that compile or check code (`build`, `run`, `check`,
 `config show`, `config validate`) accept the same set of
 language-feature overrides:
 
-:::caution `verum verify` is not one of them
+:::caution{title="`verum verify` is not one of them"}
 `verum verify` accepts none of the fourteen —
 `verum verify --tier interpret file.vr` exits with `error: unexpected
 argument '--tier' found`. It carries its own axis instead (`--mode`,

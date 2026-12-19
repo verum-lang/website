@@ -2,7 +2,7 @@
 sidebar_position: 7
 title: "CVE — architectural revisions chronicle"
 description: "The §20.4 self-application chronicle — how the CVE-architecture spec evolves under critique, how defects are registered, and how revisions land at L4 or L2 according to scope."
-slug: /architecture-types/cve/architectural-revisions
+slug: /docs/architecture-types/cve/architectural-revisions
 ---
 
 # CVE — architectural revisions chronicle
@@ -505,7 +505,7 @@ resolution.
 
 Spec §3.5 describes `[P]` as "C accepted, V absent, E accepted",
 but the operational reading (mirrored in our `Lifecycle::Postulate(citation)`
-and rendered in [seven-symbols.md](./seven-symbols.md#34-p-postulate--accepted-via-citation))
+and rendered in [seven-symbols.md](./seven-symbols.md#3-4-p-postulate-accepted-via-citation))
 treats the V axis as **delegated to an external trusted base**, not
 absent. The two readings agree operationally — citation IS the
 external V — but the spec text reads "absent" while the
@@ -651,7 +651,7 @@ Relation markers per the convention introduced in
   observer impersonation, boundless audit, implicit substrate,
   anchoring overextension, self-reference without
   operator+fixed-point).
-- *operationalisation:* [Adversarial threat modelling — AT-6..AT-10](../red-team.md#attack-vector-at-6--retracted-citation-laundering)
+- *operationalisation:* [Adversarial threat modelling — AT-6..AT-10](../red-team.md#attack-vector-at-6-retracted-citation-laundering)
   — attack-vector closures against the CVE-AH primitives.
 - *pin:* [Cross-side pin discipline](../cross-side-pin.md) —
   invariant that keeps spec, Verum surface, and kernel

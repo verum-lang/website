@@ -1,6 +1,7 @@
 ---
 sidebar_position: 30
 title: Soundness gates in proof validation
+description: "Verum documentation: Soundness gates in proof validation."
 ---
 
 # Soundness gates in proof validation
@@ -14,7 +15,7 @@ page enumerates the soundness gates that guard each proof rule,
 what happens when the gate trips, and how to extend the gate set
 when adding a new rule.
 
-:::note Two distinct gate layers
+:::note{title="Two distinct gate layers"}
 The gates documented here are the **`proof_validator` gates** —
 the high-level proof-tree checker that elaborates user-written
 tactics + structured proofs into kernel-checkable terms.

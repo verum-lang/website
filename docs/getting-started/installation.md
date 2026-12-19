@@ -22,7 +22,7 @@ There are two ways to get it:
   yourself. Needed for platforms outside the prebuilt matrix, or when
   you want to hack on the compiler.
 
-:::info Pre-release, but prebuilt daily
+:::info{title="Pre-release, but prebuilt daily"}
 
 Verum has not tagged a versioned `0.1.0` release yet — the language is
 still in active development. Instead, a continuous-integration job
@@ -139,7 +139,7 @@ built commit and replaces every asset. The release therefore always
 holds exactly one recent `main` commit's binaries, refreshed daily. No
 new release objects pile up while the language is pre-`0.1.0`.
 
-:::caution These are development snapshots
+:::caution{title="These are development snapshots"}
 The `dev` binaries track the tip of `main` and can change behaviour day
 to day. They are ideal for trying the language and following its
 progress, but pin a source build if you need a stable reference point
@@ -473,7 +473,7 @@ verum doctor
 This checks the compiler version, user directory, caches, content store,
 permission grammar, and the project lockfile when present. Use
 `verum doctor --json` for a machine-readable report. See
-[CLI health and diagnostics](/docs/tooling/cli#health--diagnostics-verum-doctor).
+[CLI health and diagnostics](/docs/tooling/cli#health-diagnostics-verum-doctor).
 
 ### Diagnose the verification stack
 

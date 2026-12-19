@@ -6,7 +6,7 @@ description: NIST FIPS 203 (ML-KEM / Kyber), FIPS 204 (ML-DSA / Dilithium), FIPS
 
 # `core.security.pq` — post-quantum cryptography
 
-:::caution The PQ backends are not in this build
+:::caution{title="The PQ backends are not in this build"}
 
 Every ML-KEM and ML-DSA operation on this page reaches a runtime
 intrinsic that this build does not implement. Measured by running the

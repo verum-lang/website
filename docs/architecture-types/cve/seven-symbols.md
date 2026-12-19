@@ -2,7 +2,7 @@
 sidebar_position: 4
 title: "CVE — Seven canonical symbols"
 description: "The seven-glyph taxonomy that classifies every Verum artefact: [T] [D] [C] [P] [H] [I] [✗]."
-slug: /architecture-types/cve/seven-symbols
+slug: /docs/architecture-types/cve/seven-symbols
 ---
 
 # CVE — Seven canonical symbols

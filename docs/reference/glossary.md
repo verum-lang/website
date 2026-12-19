@@ -1,6 +1,7 @@
 ---
 sidebar_position: 7
 title: Glossary
+description: "Verum documentation: Glossary."
 ---
 
 # Glossary

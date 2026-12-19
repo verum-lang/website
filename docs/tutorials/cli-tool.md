@@ -126,7 +126,7 @@ fn format_counts(counts: &List<Counts>, fmt: OutputFormat) -> Text {
 
 ## 5. Main
 
-:::note `env.args()` compiles — with its `mount`
+:::note{title="`env.args()` compiles — with its `mount`"}
 `core.base.env` declares `args() -> List<Text>` and that is the
 intended way to read command-line arguments. Without `mount
 core.base.env;` the bare `env` resolves to a prelude-visible

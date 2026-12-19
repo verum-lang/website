@@ -9,7 +9,7 @@ status: regression-only
 
 Vectorised data types with platform dispatch.
 
-:::caution Execution support
+:::caution{title="Execution support"}
 The interpreter constructs and reads all lanes of a `Vec<T, N>` through
 its fixed array. The arithmetic and reduction intrinsics still use scalar
 registers. Native compilation can also stop when proving the storage of a
@@ -110,7 +110,7 @@ v.reduce_add() -> T        v.reduce_mul() -> T
 v.reduce_min() -> T        v.reduce_max() -> T
 ```
 
-:::danger Multi-lane arithmetic and reductions
+:::danger{title="Multi-lane arithmetic and reductions"}
 The scalar reduction of a four-lane vector containing `10.0f32`,
 `20.0f32`, `30.0f32` and `40.0f32` fails to produce the required
 `100.0f32`. Adding four-lane broadcasts of `3.0f32` and `4.0f32` can
@@ -255,9 +255,6 @@ type Block is { x: Int, y: Int, z: Int };
 
 ### Grid & Block helpers
 
-```verum
-```
-
 | launch geometry |
 |---|
 | `Grid.d1(x)` |
@@ -304,7 +301,7 @@ shared_atomic_add_f64(ptr, offset, value) -> Float
 
 ### Example — element-wise vector addition
 
-:::caution The launch line below does not compile
+:::caution{title="The launch line below does not compile"}
 
 Everything in this block parses except the `<<<…>>>` call: `@kernel`
 bodies are checked today, launching one from host code is not. Read the

@@ -104,7 +104,7 @@ Two arguments, always in this order:
 
 The attribute is grammar-legal via the generic attribute production
 `identifier , [ '(' , attribute_args , ')' ]` (see the
-[Grammar reference — Visibility and attributes](../reference/grammar-ebnf.md#22-visibility-and-attributes)),
+[Grammar reference — Visibility and attributes](../reference/grammar-ebnf.md#2-2-visibility-and-attributes)),
 and typed by `verum_ast::attr::FrameworkAttr`. A malformed
 `@framework(...)` (wrong arg count, non-string citation) is a
 reportable user error, not a silent acceptance.
@@ -281,7 +281,7 @@ before accepting `bures_topology_is_topos` as a valid result.
 
 ## See also
 
-- **[Gradual verification](/docs/verification/gradual-verification#framework-axioms--making-trusted-boundaries-visible)**
+- **[Gradual verification](/docs/verification/gradual-verification#framework-axioms-making-trusted-boundaries-visible)**
   — the section that introduces the attribute in the context of the
   9-strategy spectrum.
 - **[Architecture → trusted kernel](/docs/architecture/verification-pipeline#trusted-kernel)**

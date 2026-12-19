@@ -361,7 +361,7 @@ No memory blows up; no messages are dropped.
 
 Let me correct the shutdown:
 
-:::caution Cancellation and cleanup coverage
+:::caution{title="Cancellation and cleanup coverage"}
 
 Primitive shared-atomic reads preserve the stored value in both backends.
 Full shutdown still depends on cancellation propagation and resource
@@ -486,5 +486,5 @@ $ cat logs.txt | ./target/release/ingest output.log
 - **[async → channels](/docs/stdlib/async#channels)**
 - **[Channels cookbook](/docs/cookbook/channels)** — MPSC / broadcast / oneshot.
 - **[Resilience cookbook](/docs/cookbook/resilience)** — retry, circuit breakers.
-- **[runtime → supervision](/docs/stdlib/runtime#supervision--runtimesupervisor)** —
+- **[runtime → supervision](/docs/stdlib/runtime#supervision-runtime-supervisor)** —
   for long-running pipelines.

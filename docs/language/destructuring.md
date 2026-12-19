@@ -41,7 +41,7 @@ let [a, b, .., y, z] = list;                // prefix and suffix
 let [x, y, z]: [Int; 3] = fixed_three();
 ```
 
-:::note Length checking and initialization
+:::note{title="Length checking and initialization"}
 **The length is checked.** A pattern whose length disagrees with
 `[T; N]` produces `error<E400>: this pattern binds 2 element(s), but the
 type is [_; 3]`.

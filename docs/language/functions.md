@@ -1,6 +1,7 @@
 ---
 sidebar_position: 8
 title: Functions
+description: "Verum documentation: Functions."
 ---
 
 # Functions

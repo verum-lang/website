@@ -1,6 +1,7 @@
 ---
 sidebar_position: 22
 title: Quantitative Types (Atkey QTT)
+description: "Verum documentation: Quantitative Types (Atkey QTT)."
 ---
 
 # Quantitative Types — Atkey QTT in Verum
@@ -152,7 +153,7 @@ public fn protocol_step(
 
 ## 4. Enforcement: what happens today, and what is intended
 
-:::warning What the compiler does with `@quantity` today
+:::warning{title="What the compiler does with `@quantity` today"}
 
 Checked against the shipped compiler. `@quantity` is not in the
 parser's attribute table, so every use of it — legal or not — is answered the

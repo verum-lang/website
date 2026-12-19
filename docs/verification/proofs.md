@@ -1,6 +1,7 @@
 ---
 sidebar_position: 5
 title: Proofs
+description: "Verum documentation: Proofs."
 ---
 
 # Proofs

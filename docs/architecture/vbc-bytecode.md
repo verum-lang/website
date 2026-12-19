@@ -1,6 +1,7 @@
 ---
 sidebar_position: 3
 title: VBC Bytecode
+description: "Verum documentation: VBC Bytecode."
 ---
 
 # VBC — Verum Bytecode

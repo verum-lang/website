@@ -1,6 +1,7 @@
 ---
 sidebar_position: 4
 title: Attribute Registry
+description: "Verum documentation: Attribute Registry."
 ---
 
 # Attribute Registry
@@ -8,7 +9,7 @@ title: Attribute Registry
 All standard attributes, organised by purpose. Each row lists the
 attribute, its valid targets, and a one-line semantics.
 
-:::caution Twenty-four of these do not exist yet
+:::caution{title="Twenty-four of these do not exist yet"}
 Checked by feeding each documented attribute to the
 compiler, one file per attribute, with `@zzq_control_absent` and
 `@inline` as controls inside the same run:
@@ -262,7 +263,7 @@ pitfalls, build-pipeline integration — see
 **[Verification → Program extraction](/docs/verification/program-extraction)**.
 
 Project-wide defaults and per-module overrides live in the `[verify]`
-section of `verum.toml` — see **[reference → verum.toml](/docs/reference/verum-toml#verify--formal-verification)**.
+section of `verum.toml` — see **[reference → verum.toml](/docs/reference/verum-toml#verify-formal-verification)**.
 
 ## FFI
 
@@ -559,5 +560,5 @@ the compiler.
   guide.
 - **[Language → metaprogramming](/docs/language/meta/overview)** —
   writing your own.
-- **[Reference → grammar](/docs/reference/grammar-ebnf#22-visibility-and-attributes)** —
+- **[Reference → grammar](/docs/reference/grammar-ebnf#2-2-visibility-and-attributes)** —
   full attribute classification (compiler-internal vs meta-system).

@@ -2,7 +2,7 @@
 sidebar_position: 6
 title: "kernel_v0 — Verum's bootstrap meta-theory"
 description: "Verum-side bootstrap rule descriptions, their manifest and the boundary between audit policy and an executable self-hosted checker."
-slug: /verification/kernel-v0
+slug: /docs/verification/kernel-v0
 ---
 
 # `kernel_v0` — Verum's bootstrap meta-theory
@@ -61,7 +61,7 @@ It classifies four rules as structurally discharged and six as
 `DischargedByFramework`. That label records a citation. The separate
 kernel-rule schema inventory uses `UnverifiedFrameworkReference` for
 unverified citations and tracks missing model judgments explicitly.
-[Framework axioms](./framework-axioms.md#the-iou-axiom-registry--kernel-rule-trust-extension)
+[Framework axioms](./framework-axioms.md#the-iou-axiom-registry-kernel-rule-trust-extension)
 
 The audit gate `verum audit --kernel-v0-roster` walks the
 manifest and confirms every rule has its corresponding `.vr`

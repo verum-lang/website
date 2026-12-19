@@ -17,7 +17,7 @@ type linear Promise<T> is { pending: Shared<Cell<T>> }; // must be resolved
 type Point is { x: Int, y: Int };        // ordinary — dup/drop freely
 ```
 
-:::caution Resource cleanup
+:::caution{title="Resource cleanup"}
 Resource modifiers constrain how a value may be used; they do not, by
 themselves, establish that its destructor runs correctly on every execution
 path. The interpreter supports transfers from resolved affine locals into

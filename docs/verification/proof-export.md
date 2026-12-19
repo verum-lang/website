@@ -1,6 +1,7 @@
 ---
 sidebar_position: 9
 title: Proof Export
+description: "Verum documentation: Proof Export."
 ---
 
 # Proof Export

@@ -2,7 +2,7 @@
 sidebar_position: 14
 title: "Dual-audience surface"
 description: "Every ATS-V artefact is rendered for two audiences simultaneously: terse developer ergonomics + exhaustive machine-readable auditor surface."
-slug: /architecture-types/dual-audience
+slug: /docs/architecture-types/dual-audience
 ---
 
 # Dual-audience surface

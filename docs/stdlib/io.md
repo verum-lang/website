@@ -237,7 +237,7 @@ and sends the remaining suffix on its next poll. An empty input completes
 with zero. For nonempty input, a zero count produces `WriteZero`. A negative
 count or a count larger than the offered window produces `InvalidData`.
 
-:::caution The convenience names are on the TYPES, not the protocols
+:::caution{title="The convenience names are on the TYPES, not the protocols"}
 
 `read_to_end_async`, `write_all_async`, `shutdown_async`,
 `read_line_async` and `lines_async` appear nowhere in `core/`, and this
@@ -834,7 +834,7 @@ The following defect classes are tracked in `core-tests/io/<sub>/audit.md`:
 | #io-15 | Real async I/O via io_uring / kqueue / IOCP | core.io.engine 1-2 weeks |
 | #io-16 | Sandboxed `IoEngine` test harness | infra 1 day |
 
-:::danger Windows file I/O is not implemented
+:::danger{title="Windows file I/O is not implemented"}
 
 The two Windows rows above (#io-9 open-flag mapping, #io-11 permissions)
 read as finishing touches on a working port. They are not. **There is no

@@ -29,7 +29,7 @@ scheduling, futures, threads, timers, memory arenas, TLS, retry
 loops — lives here. The same module ships in five profiles
 (`full`, `single_thread`, `no_async`, `no_heap`, `embedded`); each
 profile swaps in a compatible implementation of the interfaces
-below. See [runtime tiers → profiles](/docs/architecture/runtime-tiers#axis-3--runtime-profiles)
+below. See [runtime tiers → profiles](/docs/architecture/runtime-tiers#axis-3-runtime-profiles)
 for when to pick which profile.
 
 Everything documented here matches the `.vr` sources in
@@ -77,7 +77,7 @@ safe access to the returned reference.
 Mutex guard lifetime also remains incomplete: an interpreter check can
 report the mutex unlocked while the guard is still in scope. General
 native owned-resource destruction and lock-guard cleanup are not yet
-reliable. See [mutex limitations](./sync.md#mutext) and
+reliable. See [mutex limitations](./sync.md#mutex) and
 [resource lifetime](/docs/language/references#resource-lifetime).
 
 ## Module map

@@ -2,7 +2,7 @@
 sidebar_position: 6
 title: "CVE — articulation hygiene (L6)"
 description: "The discipline that protects the CVE framework from anti-philosophical traps: register prohibitions, self-application audit, and the L6 layer where the framework is checked against itself."
-slug: /architecture-types/cve/articulation-hygiene
+slug: /docs/architecture-types/cve/articulation-hygiene
 ---
 
 # CVE — articulation hygiene (L6)

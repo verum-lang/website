@@ -2,7 +2,7 @@
 sidebar_position: 5
 title: "Kernel module map — the trusted infrastructure inventory"
 description: "Every module in the `kernel` crate, what it does, what trust it bears, and how the audit gates consume it."
-slug: /verification/kernel-module-map
+slug: /docs/verification/kernel-module-map
 ---
 
 # Kernel module map
@@ -180,7 +180,7 @@ with an original corpus theorem. The modules include:
 `verum audit --trust-extension-report` classifies the rules in
 `canonical_rules()` as `Proved`, `UnverifiedFrameworkReference`,
 `Admitted`, `Unsupported` or `ModelUnavailable`. The `Proved`
-classification concerns the abstract rule schema. [Framework axioms](./framework-axioms.md#the-iou-axiom-registry--kernel-rule-trust-extension)
+classification concerns the abstract rule schema. [Framework axioms](./framework-axioms.md#the-iou-axiom-registry-kernel-rule-trust-extension)
 
 ---
 

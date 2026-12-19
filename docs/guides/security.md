@@ -10,7 +10,7 @@ Verum's type system and verification pipeline eliminate entire classes
 of vulnerabilities. This guide surveys the tools and the residual
 risks.
 
-:::caution What this guide recommends, and what this build runs
+:::caution{title="What this guide recommends, and what this build runs"}
 
 The table lists the execution tiers available for each primitive.
 
@@ -200,5 +200,5 @@ with a PoC. The team follows a 90-day coordinated-disclosure policy.
 
 - **[security stdlib](/docs/stdlib/security)** — labels, regions.
 - **[Tooling → cog packages → trust](/docs/tooling/cog-packages#trust-model)** — supply-chain trust.
-- **[Verification → thorough strategy](/docs/verification/smt-routing#verifythorough--verifyreliable--portfolio)** — solver cross-validation.
+- **[Verification → thorough strategy](/docs/verification/smt-routing#verify-thorough-verify-reliable-portfolio)** — solver cross-validation.
 - **[FFI](/docs/language/ffi)** — boundary contracts.

@@ -1,6 +1,7 @@
 ---
 sidebar_position: 13
 title: Modules
+description: "Verum documentation: Modules."
 ---
 
 # Modules
@@ -105,7 +106,7 @@ this check. See the
 [declaration model](https://github.com/verum-lang/verum/blob/main/crates/verum_ast/src/decl.rs)
 and [`VisibilityChecker`](https://github.com/verum-lang/verum/blob/main/crates/verum_modules/src/visibility.rs).
 
-:::caution Import visibility is not uniform across compiler paths
+:::caution{title="Import visibility is not uniform across compiler paths"}
 
 Ordinary source export extraction preserves restricted declarations and their
 access policies. Named imports and direct wildcard imports apply those policies

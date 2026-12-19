@@ -8,7 +8,7 @@ description: Mutex, RwLock, actors, channels — pick the right one.
 You have one logical piece of state; several tasks need to read/write
 it. Which primitive fits?
 
-:::caution Mutex guard lifetime remains incomplete
+:::caution{title="Mutex guard lifetime remains incomplete"}
 
 `Shared`-wrapped atomic receivers preserve the stored atomic value in
 interpreter and native execution. That check covers primitive receiver

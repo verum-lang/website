@@ -93,7 +93,7 @@ capabilities:
 [Read, Execute]        // two slots, both required
 ```
 
-:::caution The union form does not compile yet
+:::caution{title="The union form does not compile yet"}
 
 The comma form is implemented; the union form is not. `Resource with
 [Read, Execute]` parses, `Resource with [Read | Execute]` reports
@@ -116,7 +116,7 @@ type DatabaseReadOnly is Database with [Read];
 type DatabaseTxScope  is Database with [Read, Write, Transaction];
 ```
 
-:::note The attenuation is enforced, and the name is a plain identifier
+:::note{title="The attenuation is enforced, and the name is a plain identifier"}
 `with [...]` is real and ENFORCED — a call to a
 method the attenuation drops is refused:
 

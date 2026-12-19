@@ -2,7 +2,7 @@
 sidebar_position: 1
 title: Tutorials
 description: Multi-step guided builds. Go from zero to a working program.
-slug: /tutorials
+slug: /docs/tutorials
 ---
 
 # Tutorials

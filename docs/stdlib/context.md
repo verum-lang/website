@@ -237,7 +237,7 @@ layer LoggingLayer {
 }
 ```
 
-:::note The layer names are the application's, the contexts are the library's
+:::note{title="The layer names are the application's, the contexts are the library's"}
 `core/context/standard.vr` declares nine contexts — `Logger`, `Database`,
 `Auth`, `Config`, `Cache`, `Metrics`, `Tracer`, `Clock`, `FileSystem` — and
 `layer` is real syntax (`grammar/verum.ebnf`, `layer_def`).  What the
@@ -265,7 +265,7 @@ fn main() {
 }
 ```
 
-:::note Doc-only module
+:::note{title="Doc-only module"}
 `core/context/layer.vr` ships **no Verum types** — `layer { … }` and
 `layer A = B + C;` are *compiler* constructs (grammar `layer_def` /
 `layer_expr`), lowered in `crates/verum_compiler`. There is no runtime
@@ -507,7 +507,7 @@ type CapabilityContext is {
 returns a child with the new binding. `get<T>()` reads a typed dynamic entry,
 and `get_slot<T>(slot)` reads an entry installed with `set_slot`.
 A mismatched requested type yields `Maybe.None`. The parent keeps its own
-bindings. A [worked example](/docs/stdlib/runtime#execution-environment--runtimeenv)
+bindings. A [worked example](/docs/stdlib/runtime#execution-environment-runtime-env)
 reads two different quotas through the parent and child.
 
 ---
@@ -515,7 +515,7 @@ reads two different quotas through the parent and child.
 ## Cross-references
 
 - **[Language → context system](/docs/language/context-system)** — user-level surface.
-- **[Language → context system → meta contexts](/docs/language/context-system#meta-contexts--the-compile-time-mirror)** — compile-time mirror.
+- **[Language → context system → meta contexts](/docs/language/context-system#meta-contexts-the-compile-time-mirror)** — compile-time mirror.
 - **[Stdlib → meta](/docs/stdlib/meta)** — the 14 meta capability contexts.
 - **[Stdlib → runtime](/docs/stdlib/runtime)** — `ExecutionEnv`, `ctx_bridge`.
 - **[Architecture → execution environment](/docs/architecture/execution-environment)** — how the four pillars compose.

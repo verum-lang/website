@@ -1,6 +1,7 @@
 ---
 sidebar_position: 2
 title: Build System
+description: "Verum documentation: Build System."
 ---
 
 # Build System

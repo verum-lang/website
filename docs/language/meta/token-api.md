@@ -14,7 +14,7 @@ for the token-stream API.
 This page documents the types and operations every non-trivial meta
 function will touch.
 
-:::caution Half of this page is a design, not an API
+:::caution{title="Half of this page is a design, not an API"}
 The available declarations are all in `core/meta/token.vr` unless noted: `TokenStream`,
 `TokenTree`, `Token`, `TokenKind`, `TokenGroup`, `Delimiter`,
 `Spacing`, `Keyword`, `Literal`, `StringKind`, `LexError`; `Span` and
@@ -143,7 +143,7 @@ still fail `AstAccess.parse_item`.
 
 ## `Ident`
 
-:::caution `Ident` is not shipped
+:::caution{title="`Ident` is not shipped"}
 There is no `Ident` type in `core/`, and no `Hygiene` or `HygieneMark`
 either. A single token is `Token { kind: TokenKind, … }`
 (`core/meta/token.vr:505`), and an identifier is a `TokenKind`, not a
@@ -209,7 +209,7 @@ The enclosing token carries the source span.
 
 ## `Punct`
 
-:::caution `Punct` is not shipped
+:::caution{title="`Punct` is not shipped"}
 `Spacing` IS real (`core/meta/token.vr:700`, variants `Joint` and
 `Alone`), and the distinction this section draws is the right one. The
 `Punct` type that carries it is not: punctuation reaches a macro body
@@ -258,7 +258,7 @@ correction.
 
 ## AST node types
 
-:::caution The `*Ast` types below do not exist; the contexts they are used through do
+:::caution{title="The `*Ast` types below do not exist; the contexts they are used through do"}
 Every `*Ast` type below — `FnAst`, `TypeAst`, `ImplAst`, `ExprAst`,
 `StmtAst`, `PatternAst`, `ProtocolAst`, `ContextAst`, `AttributeAst`,
 `BlockAst` — occurs nowhere in `core/`, and neither do `Quotable` or
