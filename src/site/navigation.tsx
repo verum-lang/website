@@ -40,14 +40,20 @@ export type NavigationLocation = {
   alternateLabel?: string;
 };
 
+function normalizeNavPath(path: string): string {
+  return path.length > 1 ? path.replace(/\/+$/, '') : path;
+}
+
 function currentLocation(href: string, id: string, { currentPath, sectionId }: NavigationLocation) {
-  if (href === currentPath) return 'page' as const;
-  if ((id === 'blog' && currentPath.startsWith('/blog')) || (id === 'ru-blog' && currentPath.startsWith('/ru/blog'))) {
+  const path = normalizeNavPath(currentPath);
+  const target = normalizeNavPath(href);
+  if (target === path) return 'page' as const;
+  if ((id === 'blog' && path.startsWith('/blog')) || (id === 'ru-blog' && path.startsWith('/ru/blog'))) {
     return 'location' as const;
   }
   if (
-    (id === 'studio' && (currentPath === '/studio' || currentPath === '/docs/tooling/studio')) ||
-    (id === 'ru-studio' && (currentPath === '/ru/studio' || currentPath === '/ru/docs/tooling/studio'))
+    (id === 'studio' && (path === '/studio' || path === '/docs/tooling/studio')) ||
+    (id === 'ru-studio' && (path === '/ru/studio' || path === '/ru/docs/tooling/studio'))
   ) {
     return 'location' as const;
   }

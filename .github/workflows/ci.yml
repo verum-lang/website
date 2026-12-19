@@ -10,6 +10,7 @@ on:
 permissions:
   contents: read
 
+# Supersede PR checks, but let an accepted main deployment finish atomically.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -54,25 +55,28 @@ jobs:
 
       - name: Install locked dependencies from registry.omnitron.dev
         env:
+          OMNITRON_REGISTRY_READ_USER: ${{ vars.OMNITRON_REGISTRY_READ_USER || 'website_ci' }}
           OMNITRON_REGISTRY_READ_PASSWORD: ${{ secrets.OMNITRON_REGISTRY_READ_PASSWORD }}
         run: node .github/registry.ts
 
       - name: TypeScript check
         run: pnpm typecheck
 
-      - name: Build static site and verify routes, anchors, and conformance panels
+      - name: Build static site and verify routes, anchors, Pages layout, and conformance panels
         run: pnpm build
         env:
           CI: 'true'
-          NODE_OPTIONS: '--max-old-space-size=8192'
-          SITE_URL: ${{ vars.SITE_URL || 'https://verum-lang.org' }}
-          SITE_BASE_URL: ${{ vars.SITE_BASE_URL || '/' }}
+          NODE_OPTIONS: '--max-old-space-size=6144'
+          SITE_URL: ${{ vars.SITE_URL || vars.GH_PAGES_URL || 'https://verum-lang.org' }}
+          SITE_BASE_URL: ${{ vars.SITE_BASE_URL || vars.GH_PAGES_BASE_URL || '/' }}
 
       - name: Install Chromium for browser verification
         run: pnpm exec playwright install --with-deps chromium --no-shell
 
-      - name: Verify production routes, Studio gallery, and search in browser
+      - name: Verify production routes, i18n, Studio gallery, and search in browser
         run: pnpm test:browser
+        env:
+          CI: 'true'
 
       - name: Upload accepted Pages artifact
         uses: actions/upload-pages-artifact@v3

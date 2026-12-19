@@ -5,12 +5,22 @@ const root = resolve(import.meta.dirname, '..');
 const output = resolve(root, process.env.LUMEN_OUT_DIR || 'build');
 const pages = new Map();
 const failures = [];
+let collisions = 0;
 
 function scan(dir) {
-  for (const item of readdirSync(dir, { withFileTypes: true })) {
+  const entries = readdirSync(dir, { withFileTypes: true });
+  const subdirs = new Set(entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name));
+  for (const item of entries) {
     const file = join(dir, item.name);
     if (item.isDirectory()) scan(file);
     else if (item.name.endsWith('.html')) {
+      const stem = item.name.slice(0, -5);
+      if (subdirs.has(stem) && !existsSync(join(dir, stem, 'index.html'))) {
+        collisions++;
+        failures.push(
+          `GitHub Pages directory collision: ${relative(output, file)} collides with directory ${relative(output, join(dir, stem))}/ (missing index.html)`,
+        );
+      }
       const html = readFileSync(file, 'utf8');
       let route = '/' + relative(output, file).replace(/\\/g, '/').replace(/\.html$/, '').replace(/\/index$/, '');
       if (route === '/index') route = '/';
@@ -52,6 +62,13 @@ for (const route of requiredRoutes) {
   if (!pages.has(route)) failures.push(`Missing required route: ${route}`);
 }
 
+// Verify GitHub Pages deployment invariants
+for (const requiredFile of ['CNAME', '.nojekyll', '404.html', 'index.html', 'ru/index.html', 'blog/index.html']) {
+  if (!existsSync(join(output, requiredFile))) {
+    failures.push(`Missing GitHub Pages artifact file: ${requiredFile}`);
+  }
+}
+
 // Enforce exact 1-to-1 EN <-> RU route parity across the entire site.
 const enRoutes = [...pages.keys()].filter((route) => route !== '/ru' && !route.startsWith('/ru/'));
 const ruRoutes = new Set([...pages.keys()].filter((route) => route === '/ru' || route.startsWith('/ru/')));
@@ -87,20 +104,20 @@ for (const [route, { html }] of pages) {
     const url = new URL(raw.replaceAll('&amp;', '&'), `https://verum-lang.org${route}`);
     if (url.origin !== 'https://verum-lang.org') continue;
     links++;
-    const path = decodeURIComponent(url.pathname).replace(/\/$/, '') || '/';
+    const path = decodeURIComponent(url.pathname).replace(/\.html$/, '').replace(/\/$/, '') || '/';
     const target = pages.get(path);
     if (target) {
       if (url.hash && !target.ids.has(decodeURIComponent(url.hash.slice(1)))) {
         failures.push(`${route}: broken anchor ${raw}`);
       }
-    } else if (!existsSync(join(output, path))) {
+    } else if (!existsSync(join(output, decodeURIComponent(url.pathname).replace(/\/$/, '')))) {
       failures.push(`${route}: missing ${attr} ${raw}`);
     }
   }
 }
 
 console.log(
-  `${pages.size} generated pages (${enRoutes.length} EN / ${ruRoutes.size} RU); ${links} local links/assets checked; ${requiredStudioAssets.length} Studio theme captures verified`,
+  `${pages.size} generated pages (${enRoutes.length} EN / ${ruRoutes.size} RU); ${collisions} Pages dir collisions; ${links} local links/assets checked; ${requiredStudioAssets.length} Studio theme captures verified`,
 );
 for (const failure of failures) console.error(failure);
 if (failures.length) process.exitCode = 1;

@@ -21,7 +21,7 @@ export default defineLumenConfig({
   },
   islands: documentIslands,
   gates: [conformanceGate],
-  trailingSlash: false,
+  trailingSlash: true,
   onBrokenLinks: 'throw',
   onBrokenAnchors: 'throw',
   sidebars,

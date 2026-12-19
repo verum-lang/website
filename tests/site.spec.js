@@ -46,14 +46,14 @@ test('locale switcher toggles EN <-> RU preserving exact route and anchor', asyn
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await page.getByRole('button', { name: 'Language: EN' }).click();
   await page.getByRole('menuitem', { name: /Русский \(RU\)/ }).click();
-  await expect(page).toHaveURL(/\/ru\/docs\/intro#current-implementation$/);
+  await expect(page).toHaveURL(/\/ru\/docs\/intro\/?#current-implementation$/);
   await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
   await expect(page.locator('h1')).toContainText('Verum');
 
   // Switch back to English preserving exact hash
   await page.getByRole('button', { name: 'Язык интерфейса: RU' }).click();
   await page.getByRole('menuitem', { name: /English \(EN\)/ }).click();
-  await expect(page).toHaveURL(/\/docs\/intro#current-implementation$/);
+  await expect(page).toHaveURL(/\/docs\/intro\/?#current-implementation$/);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 });
 
@@ -164,12 +164,12 @@ test('mobile navigation and section drawer work without horizontal overflow', as
   await page.goto('/docs/intro');
   await page.getByRole('button', { name: 'In this section', exact: true }).click();
   await page.getByRole('navigation', { name: 'Mobile documentation sections' }).getByRole('link', { name: 'Installation' }).click();
-  await expect(page).toHaveURL(/\/docs\/getting-started\/installation$/);
+  await expect(page).toHaveURL(/\/docs\/getting-started\/installation\/?$/);
 
   await page.goto('/ru/docs/intro');
   await page.getByRole('button', { name: 'В этом разделе', exact: true }).click();
   await page.getByRole('navigation', { name: 'Разделы документации' }).getByRole('link', { name: 'Установка' }).click();
-  await expect(page).toHaveURL(/\/ru\/docs\/getting-started\/installation$/);
+  await expect(page).toHaveURL(/\/ru\/docs\/getting-started\/installation\/?$/);
 });
 
 test('static HTML navigation works with JavaScript disabled in EN and RU', async ({ browser }) => {
@@ -178,13 +178,13 @@ test('static HTML navigation works with JavaScript disabled in EN and RU', async
     await page.goto('/');
     await expect(page.locator('h1')).toContainText('Build systems');
     await page.getByRole('navigation', { name: 'Documentation shortcuts' }).getByRole('link', { name: /Studio/ }).click();
-    await expect(page).toHaveURL(/\/studio$/);
+    await expect(page).toHaveURL(/\/studio\/?$/);
     await expect(page.locator('h1')).toHaveText('Verum Studio');
 
     await page.goto('/ru');
     await expect(page.locator('h1')).toContainText('Стройте системы');
     await page.getByRole('navigation', { name: 'Быстрые переходы по документации' }).getByRole('link', { name: /Studio/ }).click();
-    await expect(page).toHaveURL(/\/ru\/studio$/);
+    await expect(page).toHaveURL(/\/ru\/studio\/?$/);
     await expect(page.locator('h1')).toHaveText('Verum Studio');
   } finally {
     await page.close();
