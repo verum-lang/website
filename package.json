@@ -1,46 +1,42 @@
 {
   "name": "verum-lang-docs",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Verum Programming Language — official documentation site",
+  "description": "Verum Programming Language — official documentation site built with Lumen and Prism",
+  "type": "module",
   "scripts": {
-    "docusaurus": "docusaurus",
-    "start": "docusaurus start",
-    "build": "node --test scripts/conformance.test.mjs && docusaurus build && python3 scripts/check-rendered-docs.py",
-    "swizzle": "docusaurus swizzle",
-    "deploy": "docusaurus deploy",
-    "clear": "docusaurus clear",
-    "serve": "docusaurus serve",
-    "write-translations": "docusaurus write-translations",
-    "write-heading-ids": "docusaurus write-heading-ids",
-    "typecheck": "tsc"
+    "start": "lumen dev",
+    "build": "xec run build",
+    "serve": "lumen serve",
+    "check": "lumen check",
+    "typecheck": "tsc6 --noEmit",
+    "check:content": "node scripts/check-content.mjs",
+    "check:artefacts": "python3 scripts/check-no-internal-artefacts.py",
+    "check:freshness": "python3 scripts/check-doc-freshness-labels.py",
+    "check:routes": "node scripts/check-routes.js",
+    "check:rendered": "python3 scripts/check-rendered-docs.py",
+    "test:browser": "playwright test --workers=1"
   },
   "dependencies": {
-    "@docusaurus/core": "3.10.0",
-    "@docusaurus/faster": "^3.10.0",
-    "@docusaurus/preset-classic": "3.10.0",
-    "@docusaurus/theme-mermaid": "3.10.0",
-    "@easyops-cn/docusaurus-search-local": "0.55.1",
-    "@mdx-js/react": "3.1.1",
-    "@mermaid-js/layout-elk": "^0.1.9",
-    "clsx": "^2.1.1",
-    "prism-react-renderer": "2.4.1",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "rehype-katex": "7.0.1",
-    "remark-math": "^6.0.0"
+    "@omnitron-dev/lumen": "0.4.17",
+    "@omnitron-dev/lumen-ast": "0.4.17",
+    "@omnitron-dev/lumen-ui": "0.4.17",
+    "@omnitron-dev/prism": "0.4.17",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@docusaurus/module-type-aliases": "3.10.0",
-    "@docusaurus/tsconfig": "3.10.0",
-    "@docusaurus/types": "3.10.0",
-    "typescript": "^6.0.2"
+    "@playwright/test": "1.65.0",
+    "@types/node": "26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@xec-sh/cli": "0.13.2",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "vite": "8.3.8"
   },
   "engines": {
-    "node": "20.x || 22.x"
+    "node": ">=22.18.0",
+    "pnpm": ">=12.21.0"
   },
-  "overrides": {
-    "webpack": "5.99.9",
-    "webpackbar": "7.0.0"
-  }
+  "packageManager": "pnpm@12.21.0"
 }

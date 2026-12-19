@@ -1,0 +1,19 @@
+version: '1.0'
+name: Verum documentation
+tasks:
+  build:
+    description: Verify documentation gates, compile static site with Lumen, and verify emitted routes and conformance panels.
+    timeout: 12m
+    steps:
+      - name: Verify public content rules
+        command: node scripts/check-content.mjs
+      - name: Verify no internal artefacts
+        command: python3 scripts/check-no-internal-artefacts.py
+      - name: Verify no editorial date labels
+        command: python3 scripts/check-doc-freshness-labels.py
+      - name: Compile with Lumen
+        command: pnpm exec lumen build
+      - name: Verify generated routes and anchors
+        command: node scripts/check-routes.js
+      - name: Verify rendered documentation conformance panels
+        command: python3 scripts/check-rendered-docs.py

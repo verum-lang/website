@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Gate: public docs must not carry internal-development artefacts.
 
-`CLAUDE.md` bans five classes from `docs/` — internal feature-version
+`AGENTS.md` bans five classes from `docs/` — internal feature-version
 identifiers, commit hashes, tracker numbers, source-LOC counts and
 specific test counts. The rule has been written down since the site
 existed and nothing enforced it; a census on 2026-09-04 found 243
@@ -21,7 +21,7 @@ A gate that is red on a correct page gets an exception added, and the
 exception is what weakens it. Three exclusions, each paid for:
 
 1. A RUST SOURCE PATH IS NOT BANNED — it is the PRESCRIBED replacement
-   for a commit hash. `CLAUDE.md`'s own table says: "Cite the file path
+   for a commit hash. `AGENTS.md`'s own table says: "Cite the file path
    + structural property (`crates/verum_kernel/src/proof_tree.rs::
    KernelRule`)". A first version of the census keyed on `crates/` and
    reported 69 violations that were the rule being FOLLOWED.
@@ -133,7 +133,7 @@ CLASSES = {
     ),
     # NARROWER THAN THE RULE'S WORDING, AND DELIBERATELY SO.
     #
-    # `CLAUDE.md` bans "source LOC counts (`~2.4K`, `633-LOC`, `5 000
+    # `AGENTS.md` bans "source LOC counts (`~2.4K`, `633-LOC`, `5 000
     # lines of Rust`)" and, four paragraphs later, KEEPS performance
     # budgets that describe user-facing behaviour, giving "compiles at
     # >50K LOC/s" and "50 KLOC project takes ~N seconds" as examples.
@@ -344,7 +344,7 @@ SELFTEST = [
      "a ratio with no pass verb after it — the alternative is anchored "
      "on ratio-plus-verdict, not on any two numbers with a slash"),
     ("source LOC count", "5 000 lines of Rust", "a 50 K-LOC project",
-     "a performance characteristic, which CLAUDE.md keeps under its own "
+     "a performance characteristic, which AGENTS.md keeps under its own "
      "heading: budgets describing user-facing behaviour stay"),
     ("source LOC count", "roughly 2.4K lines of code", "target >= 50 KLOC/s",
      "a rate, not a source size"),
@@ -532,7 +532,7 @@ def main(argv: list[str]) -> int:
 
     if total:
         print(f"check-no-internal-artefacts: {total} internal artefact(s) in public docs.")
-        print("Baseline is ZERO. See CLAUDE.md for what to write instead.")
+        print("Baseline is ZERO. See AGENTS.md for what to write instead.")
         return 1
     # NAME WHAT WAS CHECKED. "OK (baseline 0)" is true and reads as a
     # statement about the docs rather than about this gate's five
@@ -545,7 +545,7 @@ def main(argv: list[str]) -> int:
           "exemption(s), roster exact)")
     print("  checked: commit hashes (resolved against the verum repo),")
     print("           tracker numbers, FV identifiers, test counts, LOC counts.")
-    print("  NOT checked: anything the five banned classes in CLAUDE.md do")
+    print("  NOT checked: anything the five banned classes in AGENTS.md do")
     print("           not name — a bare `verum_crate::module::Item`, for one,")
     print("           which RESOLVES — a `verum_x::y::Z` naming a crate the tree")
     print("           contains is the good version and is deliberately kept.")

@@ -1,22 +1,36 @@
 # Dependencies
-/node_modules
+node_modules/
 
-# Production
-/build
+# Production, preview & Lumen output
+build/
+.build-preview-*/
+.lumen/
+.omnitron/
+.docusaurus/
 
-# Generated files
-.docusaurus
-.cache-loader
+# Xec & Omnitron runtime artifacts
+.xec/secrets/
+.xec-eval-*
+omnitron.stacks.json
 
-# Misc
+# Test & browser artifacts
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# Source checkout used by documentation verification
+.source/
+
+# Python / OS / Editor / Logs
+__pycache__/
+*.py[cod]
 .DS_Store
 .env.local
 .env.development.local
 .env.test.local
 .env.production.local
-
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-
-__pycache__/
+pnpm-debug.log*

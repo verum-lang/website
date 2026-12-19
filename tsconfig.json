@@ -1,8 +1,28 @@
 {
-  "extends": "@docusaurus/tsconfig",
   "compilerOptions": {
+    "target": "ES2022",
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
-    "ignoreDeprecations": "6.0"
+    "esModuleInterop": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "types": [
+      "node",
+      "react",
+      "react-dom"
+    ]
   },
-  "exclude": [".docusaurus", "build"]
+  "include": [
+    "src/site",
+    "lumen.config.ts"
+  ]
 }

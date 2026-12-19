@@ -1,104 +1,66 @@
 # Verum Documentation Site
 
-Official documentation for the [Verum programming language](https://github.com/verum-lang/verum),
-built with [Docusaurus 3](https://docusaurus.io/).
+Official documentation and platform site for the [Verum programming language](https://github.com/verum-lang/verum), built with **Omnitron Lumen** and **Prism**.
+
+Lumen compiles Verum's Markdown/PDX corpus into static HTML, a local Pagefind search index, build-time dual-theme Shiki syntax highlighting (using Verum's TextMate grammar), Markdown mirrors (`.md`), and agent-readable corpus indexes (`/llms.txt`, `/llms-full.txt`). Prism supplies the dual-theme design system, UI components, drawers, breadcrumbs, tabs, and Lightbox used across the site and Verum Studio showcase.
+
+## Prerequisites & package registry
+
+Packages are distributed from **`https://registry.omnitron.dev/`** (`.npmrc` and `pnpm-workspace.yaml` route `@omnitron-dev`, `@xec-sh`, and `@kysera` scopes automatically). Use Node **24.13.0** (`.nvmrc`) and the pnpm version pinned in `package.json`.
+
+Sign in with a read-only registry account before installing:
+
+```bash
+npm login --auth-type=legacy --registry=https://registry.omnitron.dev/
+pnpm install --frozen-lockfile
+```
 
 ## Development
 
 ```bash
-nvm install        # Node version from .nvmrc
-nvm use
-npm ci             # install the committed dependency lockfile
-npm start           # dev server at http://localhost:3000
-npm run build       # production build to build/
-npm run serve       # serve the production build
-npm run typecheck   # TypeScript check
+pnpm start           # Lumen dev server with live reload
+pnpm check           # Run Lumen corpus and conformance gates
+pnpm typecheck       # TypeScript check (tsc6 --noEmit)
+pnpm build           # Full Xec build pipeline (content, artefacts, freshness, lumen build, route + HTML audit)
+pnpm serve           # Serve the verified production build locally
+pnpm test:browser    # Playwright Chromium verification (320px/768px/1440px, Light & Dark, search, Studio)
 ```
 
-The primary build uses **Node.js 22.x**, selected by `.nvmrc` locally and
-in CI. **Node.js 20.x** is also covered by a separate compatibility job. Node 24 has a known
-`webpack.ProgressPlugin` incompatibility with Docusaurus 3.10. Use
-`nvm use` in this directory or select Node 22 with your version manager
-before building. The package engine range records these supported versions.
-
-## Before committing
+For local supervised development with Omnitron:
 
 ```bash
-npm run typecheck
-python3 scripts/check-no-internal-artefacts.py --verum-repo ../verum
-python3 scripts/check-doc-freshness-labels.py
-python3 scripts/check-doc-links.py
-npm run build
+omnitron project add verum-docs "$PWD"
+omnitron stack start verum-docs dev --working-tree
 ```
 
-Use the path to your language checkout for `--verum-repo`. The link script
-is a quick check; the strict production build is the authority for routes,
-anchors and Markdown compilation. After navigation or layout changes,
-check the production preview at both mobile and desktop widths, including
-both themes and the documentation sidebar.
+## Verification gates
 
-## Conformance panels in Markdown
+`pnpm build` runs `.xec/config.yaml`:
 
-Docs use CommonMark (`markdown.format: 'md'`). Keep JavaScript imports and
-JSX out of page bodies. The supported remark plugin reads one canonical
-set of frontmatter fields and renders semantic HTML after the page title:
-
-```yaml
-status: partial
-status_detail: Interpreter construction has coverage; native cleanup remains incomplete.
-status_defects:
-  - area: guard lifetime
-    summary: Scope-exit cleanup requires separate native validation.
-```
-
-`status` accepts the inventory labels `complete`, `stable`, `partial`,
-`regression-only`, `undocumented` and `unverified`. The renderer explicitly
-displays `undocumented` as `unaudited`; no other coverage level is inferred
-or promoted. Omit all three fields when no panel is appropriate.
-`status_detail` is optional plain text. `status_defects` is an optional
-array of objects containing only non-empty `area` and `summary` strings.
-Details without a status, unknown statuses and malformed limitations fail
-the build. Text is inserted as AST text nodes; metadata is never evaluated
-as JavaScript, MDX or raw HTML.
-
-Use ordinary Markdown table text for per-module lifecycle, execution-tier
-and test-coverage labels. Keep their legend and audit links alongside the
-values. Do not add a second source of status metadata or embed component
-props that disagree with frontmatter.
-
-`npm run build` runs conformance controls, compiles the site, then audits
-every rendered documentation page with `scripts/check-rendered-docs.py`.
-The Markdown plugin rejects component source in parsed prose before HTML
-normalization. The HTML audit rejects leaked imports/JSX and verifies
-that each status-bearing page renders exactly one corresponding panel.
-Fenced and inline code examples are deliberately excluded from the leak
-check. The audit uses Docusaurus's parsed frontmatter and resolved permalinks
-to verify the panel label, title ordering and every detail/limitation string
-in the generated HTML, including pages with custom slugs. The local renderer
-is an explicit webpack build dependency, so changing its source invalidates
-the persistent Markdown compilation cache.
+1. `node scripts/check-content.mjs` — validates Lumen admonition syntax (`:::note{title="..."}`) and rejects non-public local paths.
+2. `python3 scripts/check-no-internal-artefacts.py` — enforces zero internal artefacts (commit hashes, tracker numbers, FV labels, test/LOC counts).
+3. `python3 scripts/check-doc-freshness-labels.py` — enforces zero dated status/freshness labels in reference docs.
+4. `pnpm exec lumen build` — compiles all docs and pages with `onBrokenLinks: 'throw'`, `onBrokenAnchors: 'throw'`, and the native `conformanceGate`.
+5. `node scripts/check-routes.js` — audits every emitted HTML file, meta description, unique IDs, internal links/anchors, exact 1-to-1 EN↔RU route parity, and all 20 EN+RU Studio theme captures.
+6. `python3 scripts/check-rendered-docs.py` — verifies rendered HTML has zero leaked JSX/imports and every status-bearing EN and RU page renders its conformance panel right after `<h1>`.
 
 ## Structure
 
-```
-docs/
-├── intro.md                # landing page
-├── getting-started/        # installation, tour, hello world
-├── philosophy/             # design principles
-├── language/               # language reference
-├── verification/           # SMT, proofs, HoTT
-├── stdlib/                 # standard library
-├── architecture/           # compiler internals
-├── tooling/                # CLI, LSP, playbook
-└── reference/              # grammar, keywords, attribute registry
+```text
+docs/                  # English docs + 1-to-1 Russian translations under docs/ru/
+pages/                 # Home (/ and /ru), Verum Studio (/studio, /ru/studio), Blog, Search, 404, category indexes
 src/
-├── pages/index.tsx         # homepage
-├── css/custom.css          # theme
-blog/                       # release notes & essays
-static/img/                 # logo, favicon, social card
+  data/                # EN + ru-* sidebars.json, verum.tmLanguage.json (Shiki grammar)
+  site/                # Prism theme, bilingual SSR layout, i18n dictionary, locale switcher, Studio gallery, architecture matrix, conformance gate
+static/
+  fonts/               # Self-hosted Inter, Space Grotesk, JetBrains Mono
+  img/                 # Verum emblems and Light/Dark EN + RU Verum Studio captures (img/studio/, img/studio/ru/)
+scripts/               # Content, artefact, freshness, route/i18n parity, and rendered-HTML verification gates
+tests/                 # Playwright Chromium acceptance suite (EN + RU, Light & Dark, 320/768/1440px)
+lumen.config.ts        # Lumen corpus, locales (en/ru), layout, island registry, gates, and sidebars
+omnitron.config.js     # Local Omnitron dev stack definition
 ```
 
 ## License
 
-Documentation: CC-BY-4.0. Language: see
-[verum-lang/verum](https://github.com/verum-lang/verum).
+Documentation: CC-BY-4.0. Language: see [verum-lang/verum](https://github.com/verum-lang/verum).

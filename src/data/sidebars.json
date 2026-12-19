@@ -1,0 +1,3630 @@
+{
+  "docs": [
+    {
+      "type": "doc",
+      "id": "intro"
+    },
+    {
+      "type": "category",
+      "label": "Getting Started",
+      "items": [
+        {
+          "type": "doc",
+          "id": "getting-started/installation"
+        },
+        {
+          "type": "doc",
+          "id": "getting-started/hello-world"
+        },
+        {
+          "type": "doc",
+          "id": "getting-started/first-hour"
+        },
+        {
+          "type": "doc",
+          "id": "getting-started/tour"
+        },
+        {
+          "type": "doc",
+          "id": "getting-started/project-structure"
+        },
+        {
+          "type": "doc",
+          "id": "getting-started/script-mode"
+        }
+      ],
+      "href": "/docs/category/getting-started"
+    },
+    {
+      "type": "category",
+      "label": "Foundations",
+      "items": [
+        {
+          "type": "doc",
+          "id": "foundations/principles"
+        },
+        {
+          "type": "doc",
+          "id": "foundations/semantic-honesty"
+        },
+        {
+          "type": "doc",
+          "id": "foundations/gradual-verification"
+        },
+        {
+          "type": "doc",
+          "id": "foundations/comparisons"
+        }
+      ],
+      "href": "/docs/category/foundations"
+    },
+    {
+      "type": "category",
+      "label": "Architecture-as-Types (ATS-V)",
+      "items": [
+        {
+          "type": "doc",
+          "id": "architecture-types/index"
+        },
+        {
+          "type": "doc",
+          "id": "architecture-types/ats-v2-direction"
+        },
+        {
+          "type": "category",
+          "label": "CVE — universal correctness frame",
+          "items": [
+            {
+              "type": "doc",
+              "id": "architecture-types/cve/overview"
+            },
+            {
+              "type": "doc",
+              "id": "architecture-types/cve/three-axes"
+            },
+            {
+              "type": "doc",
+              "id": "architecture-types/cve/seven-configurations"
+            },
+            {
+              "type": "doc",
+              "id": "architecture-types/cve/seven-symbols"
+            },
+            {
+              "type": "doc",
+              "id": "architecture-types/cve/seven-layers"
+            },
+            {
+              "type": "doc",
+              "id": "architecture-types/cve/articulation-hygiene"
+            },
+            {
+              "type": "doc",
+              "id": "architecture-types/cve/architectural-revisions"
+            }
+          ],
+          "href": "/docs/architecture-types/cve"
+        },
+        {
+          "type": "category",
+          "label": "Ten architectural primitives",
+          "items": [
+            {
+              "type": "doc",
+              "id": "architecture-types/primitives/overview"
+            },
+            {
+              "type": "doc",
+              "id": "architecture-types/primitives/capability"
+            },
+            {
+              "type": "doc",
+              "id": "architecture-types/primitives/boundary"
+            },
+            {
+              "type": "doc",
+              "id": "architecture-types/primitives/composition"
+            },
+            {
+              "type": "doc",
+              "id": "architecture-types/primitives/lifecycle"
+            },
+            {
+              "type": "doc",
+              "id": "architecture-types/primitives/foundation"
+            },
+            {
+              "type": "doc",
+              "id": "architecture-types/primitives/tier"
+            },
+            {
+              "type": "doc",
+              "id": "architecture-types/primitives/stratum"
+            },
+            {
+              "type": "doc",
+              "id": "architecture-types/primitives/shape"
+            },
+            {
+              "type": "doc",
+              "id": "architecture-types/primitives/cve"
+            },
+            {
+              "type": "doc",
+              "id": "architecture-types/primitives/corpus"
+            }
+          ],
+          "href": "/docs/architecture-types/primitives"
+        },
+        {
+          "type": "category",
+          "label": "Anti-pattern catalog (40 patterns)",
+          "items": [
+            {
+              "type": "doc",
+              "id": "architecture-types/anti-patterns/overview"
+            },
+            {
+              "type": "doc",
+              "id": "architecture-types/anti-patterns/classical"
+            },
+            {
+              "type": "doc",
+              "id": "architecture-types/anti-patterns/articulation"
+            },
+            {
+              "type": "doc",
+              "id": "architecture-types/anti-patterns/coherence"
+            },
+            {
+              "type": "doc",
+              "id": "architecture-types/anti-patterns/mtac"
+            }
+          ],
+          "href": "/docs/architecture-types/anti-patterns"
+        },
+        {
+          "type": "doc",
+          "id": "architecture-types/orthogonality"
+        },
+        {
+          "type": "doc",
+          "id": "architecture-types/mtac"
+        },
+        {
+          "type": "doc",
+          "id": "architecture-types/counterfactual"
+        },
+        {
+          "type": "doc",
+          "id": "architecture-types/adjunctions"
+        },
+        {
+          "type": "doc",
+          "id": "architecture-types/audit-protocol"
+        },
+        {
+          "type": "doc",
+          "id": "architecture-types/operationalisation"
+        },
+        {
+          "type": "doc",
+          "id": "architecture-types/dual-audience"
+        },
+        {
+          "type": "doc",
+          "id": "architecture-types/self-application"
+        },
+        {
+          "type": "doc",
+          "id": "architecture-types/red-team"
+        },
+        {
+          "type": "doc",
+          "id": "architecture-types/cross-side-pin"
+        }
+      ],
+      "href": "/docs/architecture-types"
+    },
+    {
+      "type": "category",
+      "label": "Verification",
+      "items": [
+        {
+          "type": "doc",
+          "id": "verification/contracts"
+        },
+        {
+          "type": "doc",
+          "id": "verification/refinement-reflection"
+        },
+        {
+          "type": "doc",
+          "id": "verification/adt-encoding"
+        },
+        {
+          "type": "doc",
+          "id": "verification/smt-routing"
+        },
+        {
+          "type": "doc",
+          "id": "verification/solver-tuning"
+        },
+        {
+          "type": "doc",
+          "id": "verification/proofs"
+        },
+        {
+          "type": "doc",
+          "id": "verification/tactic-dsl"
+        },
+        {
+          "type": "doc",
+          "id": "verification/trusted-kernel"
+        },
+        {
+          "type": "doc",
+          "id": "verification/knowledge-systems"
+        },
+        {
+          "type": "doc",
+          "id": "verification/kernel-module-map"
+        },
+        {
+          "type": "doc",
+          "id": "verification/kernel-v0"
+        },
+        {
+          "type": "doc",
+          "id": "verification/two-kernel-architecture"
+        },
+        {
+          "type": "doc",
+          "id": "verification/reflection-tower"
+        },
+        {
+          "type": "doc",
+          "id": "verification/separation-logic"
+        },
+        {
+          "type": "doc",
+          "id": "verification/codegen-attestation"
+        },
+        {
+          "type": "doc",
+          "id": "verification/diakrisis-bridge-roster"
+        },
+        {
+          "type": "doc",
+          "id": "verification/counterexamples"
+        },
+        {
+          "type": "doc",
+          "id": "verification/proof-export"
+        },
+        {
+          "type": "doc",
+          "id": "verification/cubical-hott"
+        },
+        {
+          "type": "doc",
+          "id": "verification/program-extraction"
+        },
+        {
+          "type": "doc",
+          "id": "verification/framework-axioms"
+        },
+        {
+          "type": "doc",
+          "id": "verification/gradual-verification"
+        },
+        {
+          "type": "doc",
+          "id": "verification/articulation-hygiene"
+        },
+        {
+          "type": "doc",
+          "id": "verification/actic-dual"
+        },
+        {
+          "type": "doc",
+          "id": "verification/msfs-coord"
+        },
+        {
+          "type": "doc",
+          "id": "verification/owl2"
+        },
+        {
+          "type": "doc",
+          "id": "verification/quantitative-types"
+        },
+        {
+          "type": "doc",
+          "id": "verification/performance"
+        },
+        {
+          "type": "doc",
+          "id": "verification/cli-workflow"
+        },
+        {
+          "type": "doc",
+          "id": "verification/proof-corpora"
+        },
+        {
+          "type": "doc",
+          "id": "verification/proof-honesty"
+        },
+        {
+          "type": "doc",
+          "id": "verification/coord-consistency-audit"
+        },
+        {
+          "type": "doc",
+          "id": "verification/coherence"
+        },
+        {
+          "type": "doc",
+          "id": "verification/networking"
+        },
+        {
+          "type": "doc",
+          "id": "verification/soundness-gates"
+        }
+      ],
+      "href": "/docs/category/verification"
+    },
+    {
+      "type": "category",
+      "label": "Tooling",
+      "items": [
+        {
+          "type": "doc",
+          "id": "tooling/cli"
+        },
+        {
+          "type": "doc",
+          "id": "tooling/build-system"
+        },
+        {
+          "type": "doc",
+          "id": "tooling/cog-packages"
+        },
+        {
+          "type": "doc",
+          "id": "tooling/testing"
+        },
+        {
+          "type": "doc",
+          "id": "tooling/property-testing"
+        },
+        {
+          "type": "doc",
+          "id": "tooling/lsp"
+        },
+        {
+          "type": "doc",
+          "id": "tooling/vscode-extension"
+        },
+        {
+          "type": "link",
+          "label": "Verum Studio (Showcase)",
+          "href": "/studio"
+        },
+        {
+          "type": "link",
+          "label": "Verum Studio (Manual)",
+          "href": "/docs/tooling/studio"
+        },
+        {
+          "type": "link",
+          "label": "Native Proof Replay",
+          "href": "/docs/tooling/native-proof-replay"
+        },
+        {
+          "type": "doc",
+          "id": "tooling/repl"
+        },
+        {
+          "type": "doc",
+          "id": "tooling/diagnostics"
+        },
+        {
+          "type": "doc",
+          "id": "tooling/tactic-catalogue"
+        },
+        {
+          "type": "doc",
+          "id": "tooling/proof-drafting"
+        },
+        {
+          "type": "doc",
+          "id": "tooling/proof-repair"
+        },
+        {
+          "type": "doc",
+          "id": "tooling/incremental-cache"
+        },
+        {
+          "type": "doc",
+          "id": "tooling/auto-paper"
+        },
+        {
+          "type": "doc",
+          "id": "tooling/foreign-import"
+        },
+        {
+          "type": "doc",
+          "id": "tooling/llm-tactic"
+        },
+        {
+          "type": "doc",
+          "id": "tooling/proof-repl"
+        },
+        {
+          "type": "doc",
+          "id": "tooling/benchmarking"
+        },
+        {
+          "type": "doc",
+          "id": "tooling/cert-replay"
+        },
+        {
+          "type": "doc",
+          "id": "tooling/cog-registry"
+        },
+        {
+          "type": "doc",
+          "id": "tooling/cubical"
+        }
+      ],
+      "href": "/docs/category/tooling"
+    },
+    {
+      "type": "category",
+      "label": "Tutorials",
+      "items": [
+        {
+          "type": "doc",
+          "id": "tutorials/cli-tool"
+        },
+        {
+          "type": "doc",
+          "id": "tutorials/http-service"
+        },
+        {
+          "type": "doc",
+          "id": "tutorials/h3-service"
+        },
+        {
+          "type": "doc",
+          "id": "tutorials/parser"
+        },
+        {
+          "type": "doc",
+          "id": "tutorials/verified-data-structure"
+        },
+        {
+          "type": "doc",
+          "id": "tutorials/async-pipeline"
+        },
+        {
+          "type": "doc",
+          "id": "tutorials/small-nn"
+        },
+        {
+          "type": "doc",
+          "id": "tutorials/refinement-types"
+        },
+        {
+          "type": "doc",
+          "id": "tutorials/pattern-matching"
+        },
+        {
+          "type": "doc",
+          "id": "tutorials/protocols"
+        },
+        {
+          "type": "doc",
+          "id": "tutorials/context-system"
+        },
+        {
+          "type": "doc",
+          "id": "tutorials/memory-safety"
+        },
+        {
+          "type": "doc",
+          "id": "tutorials/testing-walkthrough"
+        }
+      ],
+      "href": "/docs/tutorials"
+    },
+    {
+      "type": "category",
+      "label": "Cookbook",
+      "items": [
+        {
+          "type": "doc",
+          "id": "cookbook/file-io"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/json"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/validation"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/regex"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/http-client"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/http-server"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/h3-client"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/h3-server"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/quic-client"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/quic-server"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/tcp"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/dns"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/async-basics"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/channels"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/generators"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/nursery"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/resilience"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/scheduler"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/collections"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/interior-mutability"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/shared-state"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/shared-ownership"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/refinements"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/shape-safe"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/calc-proofs"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/references"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/arenas"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/write-a-derive"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/cli-tool"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/shell-scripting"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/tui"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/ffi"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/adding-verification"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/logic-functions"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/smt-debug"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/owl2-reasoning"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/testing-recipes"
+        },
+        {
+          "type": "doc",
+          "id": "cookbook/linter-recipes"
+        }
+      ],
+      "href": "/docs/cookbook"
+    },
+    {
+      "type": "category",
+      "label": "Migrating",
+      "items": [
+        {
+          "type": "doc",
+          "id": "migrating/from-rust"
+        },
+        {
+          "type": "doc",
+          "id": "migrating/from-typescript"
+        },
+        {
+          "type": "doc",
+          "id": "migrating/from-go"
+        }
+      ],
+      "href": "/docs/category/migrating"
+    },
+    {
+      "type": "category",
+      "label": "Guides",
+      "items": [
+        {
+          "type": "doc",
+          "id": "guides/one-service-every-feature"
+        },
+        {
+          "type": "doc",
+          "id": "guides/faq"
+        },
+        {
+          "type": "doc",
+          "id": "guides/style-guide"
+        },
+        {
+          "type": "doc",
+          "id": "guides/best-practices"
+        },
+        {
+          "type": "doc",
+          "id": "guides/testing-best-practices"
+        },
+        {
+          "type": "doc",
+          "id": "guides/troubleshooting"
+        },
+        {
+          "type": "doc",
+          "id": "guides/performance"
+        },
+        {
+          "type": "doc",
+          "id": "guides/security"
+        }
+      ],
+      "href": "/docs/category/guides"
+    },
+    {
+      "type": "category",
+      "label": "Community",
+      "items": [
+        {
+          "type": "doc",
+          "id": "community/contributing"
+        },
+        {
+          "type": "doc",
+          "id": "community/code-of-conduct"
+        }
+      ],
+      "href": "/docs/category/community"
+    }
+  ],
+  "language": [
+    {
+      "type": "doc",
+      "id": "language/overview"
+    },
+    {
+      "type": "doc",
+      "id": "language/syntax"
+    },
+    {
+      "type": "doc",
+      "id": "language/language-laws"
+    },
+    {
+      "type": "doc",
+      "id": "language/tagged-literals"
+    },
+    {
+      "type": "category",
+      "label": "Type System",
+      "items": [
+        {
+          "type": "doc",
+          "id": "language/types"
+        },
+        {
+          "type": "doc",
+          "id": "language/refinement-types"
+        },
+        {
+          "type": "doc",
+          "id": "language/dependent-types"
+        },
+        {
+          "type": "doc",
+          "id": "language/linearity"
+        },
+        {
+          "type": "doc",
+          "id": "language/universes"
+        },
+        {
+          "type": "doc",
+          "id": "language/row-polymorphism"
+        },
+        {
+          "type": "doc",
+          "id": "language/tensor-types"
+        },
+        {
+          "type": "doc",
+          "id": "language/protocols"
+        },
+        {
+          "type": "doc",
+          "id": "language/generics"
+        },
+        {
+          "type": "doc",
+          "id": "language/coercion-markers"
+        },
+        {
+          "type": "doc",
+          "id": "language/type-properties"
+        },
+        {
+          "type": "doc",
+          "id": "language/capability-types"
+        }
+      ],
+      "href": "/docs/category/language-types"
+    },
+    {
+      "type": "doc",
+      "id": "language/functions"
+    },
+    {
+      "type": "doc",
+      "id": "language/iterators"
+    },
+    {
+      "type": "category",
+      "label": "Patterns & Destructuring",
+      "items": [
+        {
+          "type": "doc",
+          "id": "language/patterns"
+        },
+        {
+          "type": "doc",
+          "id": "language/active-patterns"
+        },
+        {
+          "type": "doc",
+          "id": "language/destructuring"
+        },
+        {
+          "type": "doc",
+          "id": "language/comprehensions"
+        },
+        {
+          "type": "doc",
+          "id": "language/quantifiers"
+        },
+        {
+          "type": "doc",
+          "id": "language/copatterns"
+        }
+      ],
+      "href": "/docs/category/language-patterns"
+    },
+    {
+      "type": "category",
+      "label": "Memory & References",
+      "items": [
+        {
+          "type": "doc",
+          "id": "language/memory-model"
+        },
+        {
+          "type": "doc",
+          "id": "language/references"
+        },
+        {
+          "type": "doc",
+          "id": "language/cbgr"
+        }
+      ],
+      "href": "/docs/category/language-memory"
+    },
+    {
+      "type": "doc",
+      "id": "language/modules"
+    },
+    {
+      "type": "doc",
+      "id": "language/context-system"
+    },
+    {
+      "type": "doc",
+      "id": "language/async-concurrency"
+    },
+    {
+      "type": "doc",
+      "id": "language/error-handling"
+    },
+    {
+      "type": "category",
+      "label": "Metaprogramming",
+      "items": [
+        {
+          "type": "doc",
+          "id": "language/meta/compilation-model"
+        },
+        {
+          "type": "doc",
+          "id": "language/meta/macro-kinds"
+        },
+        {
+          "type": "doc",
+          "id": "language/meta/quote-and-hygiene"
+        },
+        {
+          "type": "doc",
+          "id": "language/meta/staging"
+        },
+        {
+          "type": "doc",
+          "id": "language/meta/token-api"
+        },
+        {
+          "type": "doc",
+          "id": "language/meta/derives"
+        },
+        {
+          "type": "doc",
+          "id": "language/meta/literal-handlers"
+        },
+        {
+          "type": "doc",
+          "id": "language/meta/error-codes"
+        }
+      ],
+      "href": "/docs/language/meta/overview"
+    },
+    {
+      "type": "doc",
+      "id": "language/proof-dsl"
+    },
+    {
+      "type": "doc",
+      "id": "language/attributes"
+    },
+    {
+      "type": "doc",
+      "id": "language/ffi"
+    }
+  ],
+  "stdlib": [
+    {
+      "type": "doc",
+      "id": "stdlib/overview"
+    },
+    {
+      "type": "doc",
+      "id": "stdlib/status-convention"
+    },
+    {
+      "type": "category",
+      "label": "Core",
+      "items": [
+        {
+          "type": "doc",
+          "id": "stdlib/base"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/collections"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/text"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/decimal",
+          "label": "core.text.numeric.decimal"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/mem"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/intrinsics"
+        }
+      ],
+      "href": "/docs/category/stdlib-core"
+    },
+    {
+      "type": "category",
+      "label": "I/O & System",
+      "items": [
+        {
+          "type": "doc",
+          "id": "stdlib/io"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/time"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/sys"
+        },
+        {
+          "type": "category",
+          "label": "TUI framework (term)",
+          "items": [
+            {
+              "type": "category",
+              "label": "Concepts",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/concepts/architecture"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/concepts/elm-pattern"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/concepts/event-loop"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/concepts/rendering"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/concepts/layout-system"
+                }
+              ],
+              "href": "/docs/category/term-concepts"
+            },
+            {
+              "type": "doc",
+              "id": "stdlib/term/widgets/overview"
+            },
+            {
+              "type": "category",
+              "label": "Guides",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/guides/async-commands"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/guides/styling-theming"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/guides/layout-guide"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/guides/keyboard-mouse"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/guides/testing-tui"
+                }
+              ],
+              "href": "/docs/category/term-guides"
+            },
+            {
+              "type": "category",
+              "label": "Examples",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/examples/counter"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/examples/todo-app"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/examples/dashboard"
+                }
+              ],
+              "href": "/docs/category/term-examples"
+            },
+            {
+              "type": "category",
+              "label": "API reference",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/reference/api-widgets"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/reference/api-app"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/reference/api-layout"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/reference/api-style"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/reference/api-event"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/term/reference/api-raw"
+                }
+              ],
+              "href": "/docs/category/term-reference"
+            },
+            {
+              "type": "doc",
+              "id": "stdlib/term/comparisons"
+            },
+            {
+              "type": "doc",
+              "id": "stdlib/term"
+            }
+          ],
+          "href": "/docs/stdlib/term/overview"
+        }
+      ],
+      "href": "/docs/category/stdlib-io"
+    },
+    {
+      "type": "category",
+      "label": "Concurrency",
+      "items": [
+        {
+          "type": "doc",
+          "id": "stdlib/async"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/sync"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/runtime"
+        }
+      ],
+      "href": "/docs/category/stdlib-concurrency"
+    },
+    {
+      "type": "category",
+      "label": "Network",
+      "items": [
+        {
+          "type": "doc",
+          "id": "stdlib/net"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/http2",
+          "label": "core.net.http2"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/quic-http3"
+        },
+        {
+          "type": "category",
+          "label": "TLS 1.3",
+          "items": [
+            {
+              "type": "doc",
+              "id": "stdlib/net/tls/handshake"
+            },
+            {
+              "type": "doc",
+              "id": "stdlib/net/tls/extensions"
+            },
+            {
+              "type": "doc",
+              "id": "stdlib/net/tls/keyschedule"
+            },
+            {
+              "type": "doc",
+              "id": "stdlib/net/tls/record-layer"
+            }
+          ],
+          "href": "/docs/stdlib/net/tls"
+        },
+        {
+          "type": "category",
+          "label": "QUIC",
+          "items": [
+            {
+              "type": "doc",
+              "id": "stdlib/net/quic/frames"
+            },
+            {
+              "type": "doc",
+              "id": "stdlib/net/quic/packets"
+            },
+            {
+              "type": "doc",
+              "id": "stdlib/net/quic/crypto"
+            },
+            {
+              "type": "doc",
+              "id": "stdlib/net/quic/transport-params"
+            },
+            {
+              "type": "doc",
+              "id": "stdlib/net/quic/recovery"
+            }
+          ],
+          "href": "/docs/stdlib/net/quic"
+        },
+        {
+          "type": "category",
+          "label": "HTTP/3",
+          "items": [
+            {
+              "type": "doc",
+              "id": "stdlib/net/http3/frames"
+            },
+            {
+              "type": "doc",
+              "id": "stdlib/net/http3/qpack"
+            },
+            {
+              "type": "doc",
+              "id": "stdlib/net/http3/priority"
+            },
+            {
+              "type": "doc",
+              "id": "stdlib/net/http3/server-push"
+            }
+          ],
+          "href": "/docs/stdlib/net/http3"
+        },
+        {
+          "type": "category",
+          "label": "Weft (server framework)",
+          "items": [
+            {
+              "type": "doc",
+              "id": "stdlib/net/weft/service"
+            },
+            {
+              "type": "doc",
+              "id": "stdlib/net/weft/handler"
+            },
+            {
+              "type": "doc",
+              "id": "stdlib/net/weft/router"
+            },
+            {
+              "type": "doc",
+              "id": "stdlib/net/weft/listener"
+            },
+            {
+              "type": "doc",
+              "id": "stdlib/net/weft/error"
+            },
+            {
+              "type": "doc",
+              "id": "stdlib/net/weft/refined_routes"
+            },
+            {
+              "type": "doc",
+              "id": "stdlib/net/weft/connection"
+            },
+            {
+              "type": "doc",
+              "id": "stdlib/net/weft/transport"
+            },
+            {
+              "type": "doc",
+              "id": "stdlib/net/weft/backpressure"
+            },
+            {
+              "type": "doc",
+              "id": "stdlib/net/weft/spiffe"
+            },
+            {
+              "type": "doc",
+              "id": "stdlib/net/weft/dst"
+            }
+          ],
+          "href": "/docs/stdlib/net/weft/overview"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/proxy",
+          "label": "core.net.proxy"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/protobuf",
+          "label": "core.protobuf"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/compress"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/encoding"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/signal"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/mesh"
+        }
+      ],
+      "href": "/docs/category/stdlib-network"
+    },
+    {
+      "type": "category",
+      "label": "Compute",
+      "items": [
+        {
+          "type": "doc",
+          "id": "stdlib/math"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/hash",
+          "label": "core.security.hash"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/mac"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/subtle",
+          "label": "core.security.subtle"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/random"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/id"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/simd"
+        }
+      ],
+      "href": "/docs/category/stdlib-compute"
+    },
+    {
+      "type": "category",
+      "label": "Meta & Proof",
+      "items": [
+        {
+          "type": "doc",
+          "id": "stdlib/meta"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/proof"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/theory-interop"
+        }
+      ],
+      "href": "/docs/category/stdlib-meta"
+    },
+    {
+      "type": "category",
+      "label": "Context & Security",
+      "items": [
+        {
+          "type": "doc",
+          "id": "stdlib/context"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/security"
+        },
+        {
+          "type": "category",
+          "label": "security — full docs",
+          "items": [
+            {
+              "type": "doc",
+              "id": "stdlib/security/overview"
+            },
+            {
+              "type": "category",
+              "label": "Cryptographic primitives",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "stdlib/security/kdf"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/security/cipher"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/security/aead"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/security/ecc"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/security/pq"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/security/zk"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/security/auth-primitives"
+                }
+              ],
+              "href": "/docs/category/stdlib-security-crypto"
+            },
+            {
+              "type": "category",
+              "label": "Identity, secrets, policy",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "stdlib/security/spiffe"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/security/secrets"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/security/labels"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/security/regions"
+                },
+                {
+                  "type": "doc",
+                  "id": "stdlib/security/capabilities"
+                }
+              ],
+              "href": "/docs/category/stdlib-security-policy"
+            }
+          ],
+          "href": "/docs/stdlib/security/overview"
+        }
+      ],
+      "href": "/docs/category/stdlib-security"
+    },
+    {
+      "type": "category",
+      "label": "Observability",
+      "items": [
+        {
+          "type": "doc",
+          "id": "stdlib/tracing",
+          "label": "core.tracing"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/metrics",
+          "label": "core.metrics"
+        }
+      ],
+      "href": "/docs/category/stdlib-observability"
+    },
+    {
+      "type": "category",
+      "label": "Data",
+      "items": [
+        {
+          "type": "doc",
+          "id": "stdlib/database",
+          "label": "core.database (SQLite)"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/database-sqlite-architecture"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/database-postgres",
+          "label": "core.database.postgres"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/database-mysql",
+          "label": "core.database.mysql"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/money",
+          "label": "Money"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/storage"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/cache"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/search"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/redis"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/archive"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/configuration"
+        }
+      ],
+      "href": "/docs/category/stdlib-data"
+    },
+    {
+      "type": "category",
+      "label": "Foundations",
+      "items": [
+        {
+          "type": "doc",
+          "id": "stdlib/eval"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/control"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/concurrency"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/logic"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/types",
+          "label": "core.types"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/action",
+          "label": "core.action"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/architecture"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/verify"
+        }
+      ],
+      "href": "/docs/category/stdlib-foundations"
+    },
+    {
+      "type": "category",
+      "label": "Shell scripting",
+      "items": [
+        {
+          "type": "doc",
+          "id": "stdlib/shell",
+          "label": "core.shell"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/cli",
+          "label": "core.cli"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/cog"
+        },
+        {
+          "type": "doc",
+          "id": "stdlib/script"
+        }
+      ],
+      "href": "/docs/category/stdlib-shell"
+    }
+  ],
+  "architecture": [
+    {
+      "type": "doc",
+      "id": "architecture/overview"
+    },
+    {
+      "type": "doc",
+      "id": "architecture/compilation-pipeline"
+    },
+    {
+      "type": "doc",
+      "id": "architecture/vbc-bytecode"
+    },
+    {
+      "type": "doc",
+      "id": "architecture/runtime-tiers"
+    },
+    {
+      "type": "doc",
+      "id": "architecture/cbgr-internals"
+    },
+    {
+      "type": "doc",
+      "id": "architecture/codegen"
+    },
+    {
+      "type": "doc",
+      "id": "architecture/no-libc-architecture"
+    },
+    {
+      "type": "doc",
+      "id": "architecture/smt-integration"
+    },
+    {
+      "type": "doc",
+      "id": "architecture/trusted-kernel"
+    },
+    {
+      "type": "doc",
+      "id": "architecture/external-prover-verification"
+    },
+    {
+      "type": "doc",
+      "id": "architecture/differential-lean-checker"
+    },
+    {
+      "type": "doc",
+      "id": "architecture/three-kernel-differential"
+    },
+    {
+      "type": "doc",
+      "id": "architecture/property-fuzz"
+    },
+    {
+      "type": "doc",
+      "id": "architecture/verification-pipeline"
+    },
+    {
+      "type": "doc",
+      "id": "architecture/execution-environment"
+    },
+    {
+      "type": "doc",
+      "id": "architecture/incremental-compilation"
+    },
+    {
+      "type": "doc",
+      "id": "architecture/module-system"
+    },
+    {
+      "type": "doc",
+      "id": "architecture/crate-map"
+    },
+    {
+      "type": "doc",
+      "id": "architecture/lint-engine"
+    }
+  ],
+  "studio": [
+    {
+      "type": "doc",
+      "id": "page:/studio",
+      "label": "Studio Overview & Visual Tour"
+    },
+    {
+      "type": "doc",
+      "id": "tooling/studio",
+      "label": "Studio Reference Manual"
+    },
+    {
+      "type": "doc",
+      "id": "tooling/native-proof-replay",
+      "label": "Native Proof Replay"
+    },
+    {
+      "type": "category",
+      "label": "Connected Toolchain",
+      "items": [
+        {
+          "type": "link",
+          "label": "Language Server (LSP)",
+          "href": "/docs/tooling/lsp"
+        },
+        {
+          "type": "link",
+          "label": "Diagnostics & Linter",
+          "href": "/docs/tooling/diagnostics"
+        },
+        {
+          "type": "link",
+          "label": "CLI Workflow",
+          "href": "/docs/tooling/cli"
+        },
+        {
+          "type": "link",
+          "label": "VS Code Extension",
+          "href": "/docs/tooling/vscode-extension"
+        },
+        {
+          "type": "link",
+          "label": "Architecture as Types (ATS-V)",
+          "href": "/docs/architecture-types"
+        }
+      ]
+    }
+  ],
+  "reference": [
+    {
+      "type": "doc",
+      "id": "reference/grammar-ebnf"
+    },
+    {
+      "type": "doc",
+      "id": "reference/keywords"
+    },
+    {
+      "type": "doc",
+      "id": "reference/operators"
+    },
+    {
+      "type": "doc",
+      "id": "reference/builtins"
+    },
+    {
+      "type": "doc",
+      "id": "reference/meta-functions"
+    },
+    {
+      "type": "doc",
+      "id": "reference/tactics"
+    },
+    {
+      "type": "doc",
+      "id": "reference/attribute-registry"
+    },
+    {
+      "type": "doc",
+      "id": "reference/cli-commands"
+    },
+    {
+      "type": "doc",
+      "id": "reference/verum-toml"
+    },
+    {
+      "type": "doc",
+      "id": "reference/lint-configuration"
+    },
+    {
+      "type": "doc",
+      "id": "reference/lint-rules"
+    },
+    {
+      "type": "doc",
+      "id": "reference/diagnostics"
+    },
+    {
+      "type": "doc",
+      "id": "reference/glossary"
+    }
+  ],
+  "ru-docs": [
+    {
+      "type": "doc",
+      "id": "ru/intro"
+    },
+    {
+      "type": "category",
+      "label": "Начало работы",
+      "items": [
+        {
+          "type": "doc",
+          "id": "ru/getting-started/installation"
+        },
+        {
+          "type": "doc",
+          "id": "ru/getting-started/hello-world"
+        },
+        {
+          "type": "doc",
+          "id": "ru/getting-started/first-hour"
+        },
+        {
+          "type": "doc",
+          "id": "ru/getting-started/tour"
+        },
+        {
+          "type": "doc",
+          "id": "ru/getting-started/project-structure"
+        },
+        {
+          "type": "doc",
+          "id": "ru/getting-started/script-mode"
+        }
+      ],
+      "href": "/ru/docs/category/getting-started"
+    },
+    {
+      "type": "category",
+      "label": "Основы и принципы",
+      "items": [
+        {
+          "type": "doc",
+          "id": "ru/foundations/principles"
+        },
+        {
+          "type": "doc",
+          "id": "ru/foundations/semantic-honesty"
+        },
+        {
+          "type": "doc",
+          "id": "ru/foundations/gradual-verification"
+        },
+        {
+          "type": "doc",
+          "id": "ru/foundations/comparisons"
+        }
+      ],
+      "href": "/ru/docs/category/foundations"
+    },
+    {
+      "type": "category",
+      "label": "Архитектура как типы (ATS-V)",
+      "items": [
+        {
+          "type": "doc",
+          "id": "ru/architecture-types/index"
+        },
+        {
+          "type": "doc",
+          "id": "ru/architecture-types/ats-v2-direction"
+        },
+        {
+          "type": "category",
+          "label": "CVE — универсальная рамка корректности",
+          "items": [
+            {
+              "type": "doc",
+              "id": "ru/architecture-types/cve/overview"
+            },
+            {
+              "type": "doc",
+              "id": "ru/architecture-types/cve/three-axes"
+            },
+            {
+              "type": "doc",
+              "id": "ru/architecture-types/cve/seven-configurations"
+            },
+            {
+              "type": "doc",
+              "id": "ru/architecture-types/cve/seven-symbols"
+            },
+            {
+              "type": "doc",
+              "id": "ru/architecture-types/cve/seven-layers"
+            },
+            {
+              "type": "doc",
+              "id": "ru/architecture-types/cve/articulation-hygiene"
+            },
+            {
+              "type": "doc",
+              "id": "ru/architecture-types/cve/architectural-revisions"
+            }
+          ],
+          "href": "/ru/docs/architecture-types/cve"
+        },
+        {
+          "type": "category",
+          "label": "Десять архитектурных примитивов",
+          "items": [
+            {
+              "type": "doc",
+              "id": "ru/architecture-types/primitives/overview"
+            },
+            {
+              "type": "doc",
+              "id": "ru/architecture-types/primitives/capability"
+            },
+            {
+              "type": "doc",
+              "id": "ru/architecture-types/primitives/boundary"
+            },
+            {
+              "type": "doc",
+              "id": "ru/architecture-types/primitives/composition"
+            },
+            {
+              "type": "doc",
+              "id": "ru/architecture-types/primitives/lifecycle"
+            },
+            {
+              "type": "doc",
+              "id": "ru/architecture-types/primitives/foundation"
+            },
+            {
+              "type": "doc",
+              "id": "ru/architecture-types/primitives/tier"
+            },
+            {
+              "type": "doc",
+              "id": "ru/architecture-types/primitives/stratum"
+            },
+            {
+              "type": "doc",
+              "id": "ru/architecture-types/primitives/shape"
+            },
+            {
+              "type": "doc",
+              "id": "ru/architecture-types/primitives/cve"
+            },
+            {
+              "type": "doc",
+              "id": "ru/architecture-types/primitives/corpus"
+            }
+          ],
+          "href": "/ru/docs/architecture-types/primitives"
+        },
+        {
+          "type": "category",
+          "label": "Каталог антипаттернов (40 паттернов)",
+          "items": [
+            {
+              "type": "doc",
+              "id": "ru/architecture-types/anti-patterns/overview"
+            },
+            {
+              "type": "doc",
+              "id": "ru/architecture-types/anti-patterns/classical"
+            },
+            {
+              "type": "doc",
+              "id": "ru/architecture-types/anti-patterns/articulation"
+            },
+            {
+              "type": "doc",
+              "id": "ru/architecture-types/anti-patterns/coherence"
+            },
+            {
+              "type": "doc",
+              "id": "ru/architecture-types/anti-patterns/mtac"
+            }
+          ],
+          "href": "/ru/docs/architecture-types/anti-patterns"
+        },
+        {
+          "type": "doc",
+          "id": "ru/architecture-types/orthogonality"
+        },
+        {
+          "type": "doc",
+          "id": "ru/architecture-types/mtac"
+        },
+        {
+          "type": "doc",
+          "id": "ru/architecture-types/counterfactual"
+        },
+        {
+          "type": "doc",
+          "id": "ru/architecture-types/adjunctions"
+        },
+        {
+          "type": "doc",
+          "id": "ru/architecture-types/audit-protocol"
+        },
+        {
+          "type": "doc",
+          "id": "ru/architecture-types/operationalisation"
+        },
+        {
+          "type": "doc",
+          "id": "ru/architecture-types/dual-audience"
+        },
+        {
+          "type": "doc",
+          "id": "ru/architecture-types/self-application"
+        },
+        {
+          "type": "doc",
+          "id": "ru/architecture-types/red-team"
+        },
+        {
+          "type": "doc",
+          "id": "ru/architecture-types/cross-side-pin"
+        }
+      ],
+      "href": "/ru/docs/architecture-types"
+    },
+    {
+      "type": "category",
+      "label": "Верификация",
+      "items": [
+        {
+          "type": "doc",
+          "id": "ru/verification/contracts"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/refinement-reflection"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/adt-encoding"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/smt-routing"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/solver-tuning"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/proofs"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/tactic-dsl"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/trusted-kernel"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/knowledge-systems"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/kernel-module-map"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/kernel-v0"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/two-kernel-architecture"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/reflection-tower"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/separation-logic"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/codegen-attestation"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/diakrisis-bridge-roster"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/counterexamples"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/proof-export"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/cubical-hott"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/program-extraction"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/framework-axioms"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/gradual-verification"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/articulation-hygiene"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/actic-dual"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/msfs-coord"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/owl2"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/quantitative-types"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/performance"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/cli-workflow"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/proof-corpora"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/proof-honesty"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/coord-consistency-audit"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/coherence"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/networking"
+        },
+        {
+          "type": "doc",
+          "id": "ru/verification/soundness-gates"
+        }
+      ],
+      "href": "/ru/docs/category/verification"
+    },
+    {
+      "type": "category",
+      "label": "Инструментарий",
+      "items": [
+        {
+          "type": "doc",
+          "id": "ru/tooling/cli"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tooling/build-system"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tooling/cog-packages"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tooling/testing"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tooling/property-testing"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tooling/lsp"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tooling/vscode-extension"
+        },
+        {
+          "type": "link",
+          "label": "Verum Studio (обзор)",
+          "href": "/ru/studio"
+        },
+        {
+          "type": "link",
+          "label": "Verum Studio (руководство)",
+          "href": "/ru/docs/tooling/studio"
+        },
+        {
+          "type": "link",
+          "label": "Нативный реплей доказательств",
+          "href": "/ru/docs/tooling/native-proof-replay"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tooling/repl"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tooling/diagnostics"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tooling/tactic-catalogue"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tooling/proof-drafting"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tooling/proof-repair"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tooling/incremental-cache"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tooling/auto-paper"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tooling/foreign-import"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tooling/llm-tactic"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tooling/proof-repl"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tooling/benchmarking"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tooling/cert-replay"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tooling/cog-registry"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tooling/cubical"
+        }
+      ],
+      "href": "/ru/docs/category/tooling"
+    },
+    {
+      "type": "category",
+      "label": "Пошаговые руководства",
+      "items": [
+        {
+          "type": "doc",
+          "id": "ru/tutorials/cli-tool"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tutorials/http-service"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tutorials/h3-service"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tutorials/parser"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tutorials/verified-data-structure"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tutorials/async-pipeline"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tutorials/small-nn"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tutorials/refinement-types"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tutorials/pattern-matching"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tutorials/protocols"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tutorials/context-system"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tutorials/memory-safety"
+        },
+        {
+          "type": "doc",
+          "id": "ru/tutorials/testing-walkthrough"
+        }
+      ],
+      "href": "/ru/docs/tutorials"
+    },
+    {
+      "type": "category",
+      "label": "Книга рецептов",
+      "items": [
+        {
+          "type": "doc",
+          "id": "ru/cookbook/file-io"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/json"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/validation"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/regex"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/http-client"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/http-server"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/h3-client"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/h3-server"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/quic-client"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/quic-server"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/tcp"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/dns"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/async-basics"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/channels"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/generators"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/nursery"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/resilience"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/scheduler"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/collections"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/interior-mutability"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/shared-state"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/shared-ownership"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/refinements"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/shape-safe"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/calc-proofs"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/references"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/arenas"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/write-a-derive"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/cli-tool"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/shell-scripting"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/tui"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/ffi"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/adding-verification"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/logic-functions"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/smt-debug"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/owl2-reasoning"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/testing-recipes"
+        },
+        {
+          "type": "doc",
+          "id": "ru/cookbook/linter-recipes"
+        }
+      ],
+      "href": "/ru/docs/cookbook"
+    },
+    {
+      "type": "category",
+      "label": "Миграция",
+      "items": [
+        {
+          "type": "doc",
+          "id": "ru/migrating/from-rust"
+        },
+        {
+          "type": "doc",
+          "id": "ru/migrating/from-typescript"
+        },
+        {
+          "type": "doc",
+          "id": "ru/migrating/from-go"
+        }
+      ],
+      "href": "/ru/docs/category/migrating"
+    },
+    {
+      "type": "category",
+      "label": "Практические руководства",
+      "items": [
+        {
+          "type": "doc",
+          "id": "ru/guides/one-service-every-feature"
+        },
+        {
+          "type": "doc",
+          "id": "ru/guides/faq"
+        },
+        {
+          "type": "doc",
+          "id": "ru/guides/style-guide"
+        },
+        {
+          "type": "doc",
+          "id": "ru/guides/best-practices"
+        },
+        {
+          "type": "doc",
+          "id": "ru/guides/testing-best-practices"
+        },
+        {
+          "type": "doc",
+          "id": "ru/guides/troubleshooting"
+        },
+        {
+          "type": "doc",
+          "id": "ru/guides/performance"
+        },
+        {
+          "type": "doc",
+          "id": "ru/guides/security"
+        }
+      ],
+      "href": "/ru/docs/category/guides"
+    },
+    {
+      "type": "category",
+      "label": "Сообщество",
+      "items": [
+        {
+          "type": "doc",
+          "id": "ru/community/contributing"
+        },
+        {
+          "type": "doc",
+          "id": "ru/community/code-of-conduct"
+        }
+      ],
+      "href": "/ru/docs/category/community"
+    }
+  ],
+  "ru-language": [
+    {
+      "type": "doc",
+      "id": "ru/language/overview"
+    },
+    {
+      "type": "doc",
+      "id": "ru/language/syntax"
+    },
+    {
+      "type": "doc",
+      "id": "ru/language/language-laws"
+    },
+    {
+      "type": "doc",
+      "id": "ru/language/tagged-literals"
+    },
+    {
+      "type": "category",
+      "label": "Система типов",
+      "items": [
+        {
+          "type": "doc",
+          "id": "ru/language/types"
+        },
+        {
+          "type": "doc",
+          "id": "ru/language/refinement-types"
+        },
+        {
+          "type": "doc",
+          "id": "ru/language/dependent-types"
+        },
+        {
+          "type": "doc",
+          "id": "ru/language/linearity"
+        },
+        {
+          "type": "doc",
+          "id": "ru/language/universes"
+        },
+        {
+          "type": "doc",
+          "id": "ru/language/row-polymorphism"
+        },
+        {
+          "type": "doc",
+          "id": "ru/language/tensor-types"
+        },
+        {
+          "type": "doc",
+          "id": "ru/language/protocols"
+        },
+        {
+          "type": "doc",
+          "id": "ru/language/generics"
+        },
+        {
+          "type": "doc",
+          "id": "ru/language/coercion-markers"
+        },
+        {
+          "type": "doc",
+          "id": "ru/language/type-properties"
+        },
+        {
+          "type": "doc",
+          "id": "ru/language/capability-types"
+        }
+      ],
+      "href": "/ru/docs/category/language-types"
+    },
+    {
+      "type": "doc",
+      "id": "ru/language/functions"
+    },
+    {
+      "type": "doc",
+      "id": "ru/language/iterators"
+    },
+    {
+      "type": "category",
+      "label": "Паттерны и деструктуризация",
+      "items": [
+        {
+          "type": "doc",
+          "id": "ru/language/patterns"
+        },
+        {
+          "type": "doc",
+          "id": "ru/language/active-patterns"
+        },
+        {
+          "type": "doc",
+          "id": "ru/language/destructuring"
+        },
+        {
+          "type": "doc",
+          "id": "ru/language/comprehensions"
+        },
+        {
+          "type": "doc",
+          "id": "ru/language/quantifiers"
+        },
+        {
+          "type": "doc",
+          "id": "ru/language/copatterns"
+        }
+      ],
+      "href": "/ru/docs/category/language-patterns"
+    },
+    {
+      "type": "category",
+      "label": "Память и ссылки",
+      "items": [
+        {
+          "type": "doc",
+          "id": "ru/language/memory-model"
+        },
+        {
+          "type": "doc",
+          "id": "ru/language/references"
+        },
+        {
+          "type": "doc",
+          "id": "ru/language/cbgr"
+        }
+      ],
+      "href": "/ru/docs/category/language-memory"
+    },
+    {
+      "type": "doc",
+      "id": "ru/language/modules"
+    },
+    {
+      "type": "doc",
+      "id": "ru/language/context-system"
+    },
+    {
+      "type": "doc",
+      "id": "ru/language/async-concurrency"
+    },
+    {
+      "type": "doc",
+      "id": "ru/language/error-handling"
+    },
+    {
+      "type": "category",
+      "label": "Метапрограммирование",
+      "items": [
+        {
+          "type": "doc",
+          "id": "ru/language/meta/compilation-model"
+        },
+        {
+          "type": "doc",
+          "id": "ru/language/meta/macro-kinds"
+        },
+        {
+          "type": "doc",
+          "id": "ru/language/meta/quote-and-hygiene"
+        },
+        {
+          "type": "doc",
+          "id": "ru/language/meta/staging"
+        },
+        {
+          "type": "doc",
+          "id": "ru/language/meta/token-api"
+        },
+        {
+          "type": "doc",
+          "id": "ru/language/meta/derives"
+        },
+        {
+          "type": "doc",
+          "id": "ru/language/meta/literal-handlers"
+        },
+        {
+          "type": "doc",
+          "id": "ru/language/meta/error-codes"
+        }
+      ],
+      "href": "/ru/docs/language/meta/overview"
+    },
+    {
+      "type": "doc",
+      "id": "ru/language/proof-dsl"
+    },
+    {
+      "type": "doc",
+      "id": "ru/language/attributes"
+    },
+    {
+      "type": "doc",
+      "id": "ru/language/ffi"
+    }
+  ],
+  "ru-stdlib": [
+    {
+      "type": "doc",
+      "id": "ru/stdlib/overview"
+    },
+    {
+      "type": "doc",
+      "id": "ru/stdlib/status-convention"
+    },
+    {
+      "type": "category",
+      "label": "Ядро библиотеки",
+      "items": [
+        {
+          "type": "doc",
+          "id": "ru/stdlib/base",
+          "label": "base"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/collections",
+          "label": "collections"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/text",
+          "label": "text"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/decimal",
+          "label": "core.text.numeric.decimal"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/mem",
+          "label": "mem"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/intrinsics",
+          "label": "intrinsics"
+        }
+      ],
+      "href": "/ru/docs/category/stdlib-core"
+    },
+    {
+      "type": "category",
+      "label": "Ввод-вывод и система",
+      "items": [
+        {
+          "type": "doc",
+          "id": "ru/stdlib/io",
+          "label": "io"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/time",
+          "label": "time"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/sys",
+          "label": "sys"
+        },
+        {
+          "type": "category",
+          "label": "TUI-фреймворк (term)",
+          "items": [
+            {
+              "type": "category",
+              "label": "Концепции",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/concepts/architecture"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/concepts/elm-pattern"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/concepts/event-loop"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/concepts/rendering"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/concepts/layout-system"
+                }
+              ],
+              "href": "/ru/docs/category/term-concepts"
+            },
+            {
+              "type": "doc",
+              "id": "ru/stdlib/term/widgets/overview"
+            },
+            {
+              "type": "category",
+              "label": "Практические руководства",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/guides/async-commands"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/guides/styling-theming"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/guides/layout-guide"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/guides/keyboard-mouse"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/guides/testing-tui"
+                }
+              ],
+              "href": "/ru/docs/category/term-guides"
+            },
+            {
+              "type": "category",
+              "label": "Примеры",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/examples/counter"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/examples/todo-app"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/examples/dashboard"
+                }
+              ],
+              "href": "/ru/docs/category/term-examples"
+            },
+            {
+              "type": "category",
+              "label": "Справочник API",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/reference/api-widgets"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/reference/api-app"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/reference/api-layout"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/reference/api-style"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/reference/api-event"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/term/reference/api-raw"
+                }
+              ],
+              "href": "/ru/docs/category/term-reference"
+            },
+            {
+              "type": "doc",
+              "id": "ru/stdlib/term/comparisons"
+            },
+            {
+              "type": "doc",
+              "id": "ru/stdlib/term"
+            }
+          ],
+          "href": "/ru/docs/stdlib/term/overview"
+        }
+      ],
+      "href": "/ru/docs/category/stdlib-io"
+    },
+    {
+      "type": "category",
+      "label": "Конкурентность",
+      "items": [
+        {
+          "type": "doc",
+          "id": "ru/stdlib/async",
+          "label": "async"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/sync",
+          "label": "sync"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/runtime",
+          "label": "runtime"
+        }
+      ],
+      "href": "/ru/docs/category/stdlib-concurrency"
+    },
+    {
+      "type": "category",
+      "label": "Сеть",
+      "items": [
+        {
+          "type": "doc",
+          "id": "ru/stdlib/net",
+          "label": "net"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/http2",
+          "label": "core.net.http2"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/quic-http3"
+        },
+        {
+          "type": "category",
+          "label": "TLS 1.3",
+          "items": [
+            {
+              "type": "doc",
+              "id": "ru/stdlib/net/tls/handshake"
+            },
+            {
+              "type": "doc",
+              "id": "ru/stdlib/net/tls/extensions"
+            },
+            {
+              "type": "doc",
+              "id": "ru/stdlib/net/tls/keyschedule"
+            },
+            {
+              "type": "doc",
+              "id": "ru/stdlib/net/tls/record-layer"
+            }
+          ],
+          "href": "/ru/docs/stdlib/net/tls"
+        },
+        {
+          "type": "category",
+          "label": "QUIC",
+          "items": [
+            {
+              "type": "doc",
+              "id": "ru/stdlib/net/quic/frames"
+            },
+            {
+              "type": "doc",
+              "id": "ru/stdlib/net/quic/packets"
+            },
+            {
+              "type": "doc",
+              "id": "ru/stdlib/net/quic/crypto"
+            },
+            {
+              "type": "doc",
+              "id": "ru/stdlib/net/quic/transport-params"
+            },
+            {
+              "type": "doc",
+              "id": "ru/stdlib/net/quic/recovery"
+            }
+          ],
+          "href": "/ru/docs/stdlib/net/quic"
+        },
+        {
+          "type": "category",
+          "label": "HTTP/3",
+          "items": [
+            {
+              "type": "doc",
+              "id": "ru/stdlib/net/http3/frames"
+            },
+            {
+              "type": "doc",
+              "id": "ru/stdlib/net/http3/qpack"
+            },
+            {
+              "type": "doc",
+              "id": "ru/stdlib/net/http3/priority"
+            },
+            {
+              "type": "doc",
+              "id": "ru/stdlib/net/http3/server-push"
+            }
+          ],
+          "href": "/ru/docs/stdlib/net/http3"
+        },
+        {
+          "type": "category",
+          "label": "Weft (серверный фреймворк)",
+          "items": [
+            {
+              "type": "doc",
+              "id": "ru/stdlib/net/weft/service"
+            },
+            {
+              "type": "doc",
+              "id": "ru/stdlib/net/weft/handler"
+            },
+            {
+              "type": "doc",
+              "id": "ru/stdlib/net/weft/router"
+            },
+            {
+              "type": "doc",
+              "id": "ru/stdlib/net/weft/listener"
+            },
+            {
+              "type": "doc",
+              "id": "ru/stdlib/net/weft/error"
+            },
+            {
+              "type": "doc",
+              "id": "ru/stdlib/net/weft/refined_routes"
+            },
+            {
+              "type": "doc",
+              "id": "ru/stdlib/net/weft/connection"
+            },
+            {
+              "type": "doc",
+              "id": "ru/stdlib/net/weft/transport"
+            },
+            {
+              "type": "doc",
+              "id": "ru/stdlib/net/weft/backpressure"
+            },
+            {
+              "type": "doc",
+              "id": "ru/stdlib/net/weft/spiffe"
+            },
+            {
+              "type": "doc",
+              "id": "ru/stdlib/net/weft/dst"
+            }
+          ],
+          "href": "/ru/docs/stdlib/net/weft/overview"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/proxy",
+          "label": "core.net.proxy"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/protobuf",
+          "label": "core.protobuf"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/compress"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/encoding",
+          "label": "encoding"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/signal"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/mesh"
+        }
+      ],
+      "href": "/ru/docs/category/stdlib-network"
+    },
+    {
+      "type": "category",
+      "label": "Вычисления",
+      "items": [
+        {
+          "type": "doc",
+          "id": "ru/stdlib/math",
+          "label": "math"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/hash",
+          "label": "core.security.hash"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/mac"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/subtle",
+          "label": "core.security.subtle"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/random"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/id"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/simd",
+          "label": "simd"
+        }
+      ],
+      "href": "/ru/docs/category/stdlib-compute"
+    },
+    {
+      "type": "category",
+      "label": "Мета и доказательства",
+      "items": [
+        {
+          "type": "doc",
+          "id": "ru/stdlib/meta",
+          "label": "meta"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/proof",
+          "label": "proof"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/theory-interop"
+        }
+      ],
+      "href": "/ru/docs/category/stdlib-meta"
+    },
+    {
+      "type": "category",
+      "label": "Контексты и безопасность",
+      "items": [
+        {
+          "type": "doc",
+          "id": "ru/stdlib/context",
+          "label": "context"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/security"
+        },
+        {
+          "type": "category",
+          "label": "security — полная документация",
+          "items": [
+            {
+              "type": "doc",
+              "id": "ru/stdlib/security/overview"
+            },
+            {
+              "type": "category",
+              "label": "Криптографические примитивы",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/security/kdf"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/security/cipher"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/security/aead"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/security/ecc"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/security/pq"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/security/zk"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/security/auth-primitives"
+                }
+              ],
+              "href": "/ru/docs/category/stdlib-security-crypto"
+            },
+            {
+              "type": "category",
+              "label": "Идентификация, секреты, политики",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/security/spiffe"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/security/secrets"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/security/labels"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/security/regions"
+                },
+                {
+                  "type": "doc",
+                  "id": "ru/stdlib/security/capabilities"
+                }
+              ],
+              "href": "/ru/docs/category/stdlib-security-policy"
+            }
+          ],
+          "href": "/ru/docs/stdlib/security/overview"
+        }
+      ],
+      "href": "/ru/docs/category/stdlib-security"
+    },
+    {
+      "type": "category",
+      "label": "Наблюдаемость",
+      "items": [
+        {
+          "type": "doc",
+          "id": "ru/stdlib/tracing",
+          "label": "core.tracing"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/metrics",
+          "label": "core.metrics"
+        }
+      ],
+      "href": "/ru/docs/category/stdlib-observability"
+    },
+    {
+      "type": "category",
+      "label": "Данные",
+      "items": [
+        {
+          "type": "doc",
+          "id": "ru/stdlib/database",
+          "label": "core.database (SQLite)"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/database-sqlite-architecture"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/database-postgres",
+          "label": "core.database.postgres"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/database-mysql",
+          "label": "core.database.mysql"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/money",
+          "label": "Money"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/storage"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/cache"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/search"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/redis"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/archive"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/configuration"
+        }
+      ],
+      "href": "/ru/docs/category/stdlib-data"
+    },
+    {
+      "type": "category",
+      "label": "Основы и принципы",
+      "items": [
+        {
+          "type": "doc",
+          "id": "ru/stdlib/eval"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/control"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/concurrency"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/logic"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/types",
+          "label": "core.types"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/action",
+          "label": "core.action"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/architecture"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/verify"
+        }
+      ],
+      "href": "/ru/docs/category/stdlib-foundations"
+    },
+    {
+      "type": "category",
+      "label": "Скриптинг оболочки",
+      "items": [
+        {
+          "type": "doc",
+          "id": "ru/stdlib/shell",
+          "label": "core.shell"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/cli",
+          "label": "core.cli"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/cog"
+        },
+        {
+          "type": "doc",
+          "id": "ru/stdlib/script"
+        }
+      ],
+      "href": "/ru/docs/category/stdlib-shell"
+    }
+  ],
+  "ru-architecture": [
+    {
+      "type": "doc",
+      "id": "ru/architecture/overview"
+    },
+    {
+      "type": "doc",
+      "id": "ru/architecture/compilation-pipeline"
+    },
+    {
+      "type": "doc",
+      "id": "ru/architecture/vbc-bytecode"
+    },
+    {
+      "type": "doc",
+      "id": "ru/architecture/runtime-tiers"
+    },
+    {
+      "type": "doc",
+      "id": "ru/architecture/cbgr-internals"
+    },
+    {
+      "type": "doc",
+      "id": "ru/architecture/codegen"
+    },
+    {
+      "type": "doc",
+      "id": "ru/architecture/no-libc-architecture"
+    },
+    {
+      "type": "doc",
+      "id": "ru/architecture/smt-integration"
+    },
+    {
+      "type": "doc",
+      "id": "ru/architecture/trusted-kernel"
+    },
+    {
+      "type": "doc",
+      "id": "ru/architecture/external-prover-verification"
+    },
+    {
+      "type": "doc",
+      "id": "ru/architecture/differential-lean-checker"
+    },
+    {
+      "type": "doc",
+      "id": "ru/architecture/three-kernel-differential"
+    },
+    {
+      "type": "doc",
+      "id": "ru/architecture/property-fuzz"
+    },
+    {
+      "type": "doc",
+      "id": "ru/architecture/verification-pipeline"
+    },
+    {
+      "type": "doc",
+      "id": "ru/architecture/execution-environment"
+    },
+    {
+      "type": "doc",
+      "id": "ru/architecture/incremental-compilation"
+    },
+    {
+      "type": "doc",
+      "id": "ru/architecture/module-system"
+    },
+    {
+      "type": "doc",
+      "id": "ru/architecture/crate-map"
+    },
+    {
+      "type": "doc",
+      "id": "ru/architecture/lint-engine"
+    }
+  ],
+  "ru-studio": [
+    {
+      "type": "doc",
+      "id": "page:/ru/studio",
+      "label": "Обзор Studio и визуальный тур"
+    },
+    {
+      "type": "doc",
+      "id": "ru/tooling/studio",
+      "label": "Справочное руководство Studio"
+    },
+    {
+      "type": "doc",
+      "id": "ru/tooling/native-proof-replay",
+      "label": "Нативный реплей доказательств"
+    },
+    {
+      "type": "category",
+      "label": "Связанный инструментарий",
+      "items": [
+        {
+          "type": "link",
+          "label": "Языковой сервер (LSP)",
+          "href": "/ru/docs/tooling/lsp"
+        },
+        {
+          "type": "link",
+          "label": "Диагностики и линтер",
+          "href": "/ru/docs/tooling/diagnostics"
+        },
+        {
+          "type": "link",
+          "label": "Рабочий процесс CLI",
+          "href": "/ru/docs/tooling/cli"
+        },
+        {
+          "type": "link",
+          "label": "Расширение VS Code",
+          "href": "/ru/docs/tooling/vscode-extension"
+        },
+        {
+          "type": "link",
+          "label": "Архитектура как типы (ATS-V)",
+          "href": "/ru/docs/architecture-types"
+        }
+      ]
+    }
+  ],
+  "ru-reference": [
+    {
+      "type": "doc",
+      "id": "ru/reference/grammar-ebnf"
+    },
+    {
+      "type": "doc",
+      "id": "ru/reference/keywords"
+    },
+    {
+      "type": "doc",
+      "id": "ru/reference/operators"
+    },
+    {
+      "type": "doc",
+      "id": "ru/reference/builtins"
+    },
+    {
+      "type": "doc",
+      "id": "ru/reference/meta-functions"
+    },
+    {
+      "type": "doc",
+      "id": "ru/reference/tactics"
+    },
+    {
+      "type": "doc",
+      "id": "ru/reference/attribute-registry"
+    },
+    {
+      "type": "doc",
+      "id": "ru/reference/cli-commands"
+    },
+    {
+      "type": "doc",
+      "id": "ru/reference/verum-toml"
+    },
+    {
+      "type": "doc",
+      "id": "ru/reference/lint-configuration"
+    },
+    {
+      "type": "doc",
+      "id": "ru/reference/lint-rules"
+    },
+    {
+      "type": "doc",
+      "id": "ru/reference/diagnostics"
+    },
+    {
+      "type": "doc",
+      "id": "ru/reference/glossary"
+    }
+  ]
+}

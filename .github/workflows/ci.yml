@@ -5,100 +5,106 @@ on:
     branches: [main]
   push:
     branches: [main]
+  workflow_dispatch:
 
-# Cancel outdated runs on new pushes to the same ref — pull requests
-# and feature branches churn, so save CI minutes.
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build:
-    name: Build & verify (Node 22)
-    runs-on: ubuntu-latest
+  public-content:
+    name: Check public content
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version-file: '.nvmrc'
-          cache: npm
-          cache-dependency-path: package-lock.json
 
-      - name: Free disk space and add swap
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL 2>/dev/null || true
-          sudo rm -rf /usr/local/share/powershell /usr/share/swift 2>/dev/null || true
-          sudo docker image prune --all --force 2>/dev/null || true
-          sudo swapoff /swapfile 2>/dev/null || true
-          sudo rm -f /swapfile
-          sudo fallocate -l 24G /swapfile
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile
+      - name: Check Markdown directives and public paths
+        run: node scripts/check-content.mjs
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: TypeScript check
-        run: npx tsc --noEmit
-
-      # Public docs must not carry internal-development artefacts.
-      # CLAUDE.md has banned them since the site existed and nothing
-      # enforced it; a census found 243 occurrences across 30 files.
-      # Baseline is ZERO — the pages were cleaned first and this landed
-      # after, so zero is a fact rather than an aspiration.
-      #
-      # The commit-hash class asks the verum repository whether a
-      # hex-looking token actually resolves as an object, because a
-      # regex cannot tell `deadbeef` (a placeholder the reader is meant
-      # to see) from a real hash. That repository is not checked out
-      # here, so this run gates the other four classes and reports hex
-      # candidates as UNVERIFIED rather than failing on a question it
-      # cannot answer.
-      - name: No internal artefacts in public docs
+      - name: Check no internal artefacts in public docs
         run: python3 scripts/check-no-internal-artefacts.py
 
-      - name: Public docs contain no editorial date labels
+      - name: Check no editorial date labels
         run: python3 scripts/check-doc-freshness-labels.py
 
-      - name: Build (strict)
-        run: npm run build
-        env:
-          CI: 'true'
-          NODE_OPTIONS: '--max-old-space-size=16384'
-          GENERATE_SOURCEMAP: 'false'
-
-      - name: Upload build artifact (on failure, for debugging)
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-failure-logs-node22
-          path: |
-            .docusaurus/
-            build/
-          retention-days: 3
-
-  compat:
-    name: Compatibility check (Node 20 LTS)
-    runs-on: ubuntu-latest
+  build:
+    needs: public-content
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    name: Build & verify (Lumen + Prism)
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
-      - name: Set up Node.js 20
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
-          cache: npm
-          cache-dependency-path: package-lock.json
+          node-version-file: '.nvmrc'
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Install locked dependencies from registry.omnitron.dev
+        env:
+          OMNITRON_REGISTRY_READ_PASSWORD: ${{ secrets.OMNITRON_REGISTRY_READ_PASSWORD }}
+        run: node .github/registry.ts
 
-      - name: Build (strict)
-        run: npm run build
+      - name: TypeScript check
+        run: pnpm typecheck
+
+      - name: Build static site and verify routes, anchors, and conformance panels
+        run: pnpm build
         env:
           CI: 'true'
           NODE_OPTIONS: '--max-old-space-size=8192'
-          GENERATE_SOURCEMAP: 'false'
+          SITE_URL: ${{ vars.SITE_URL || 'https://verum-lang.org' }}
+          SITE_BASE_URL: ${{ vars.SITE_BASE_URL || '/' }}
+
+      - name: Install Chromium for browser verification
+        run: pnpm exec playwright install --with-deps chromium --no-shell
+
+      - name: Verify production routes, Studio gallery, and search in browser
+        run: pnpm test:browser
+
+      - name: Upload accepted Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./build
+
+      - name: Upload failure logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lumen-build-failure
+          path: |
+            test-results/
+            build/
+          retention-days: 3
+
+  deploy:
+    name: Deploy to GitHub Pages
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Deploy verified artifact
+        id: deployment
+        uses: actions/deploy-pages@v4
