@@ -3,7 +3,7 @@ import { Button, IconButton, List, ListItemButton, ListItemText } from '@omnitro
 import { MenuIcon, CloseIcon } from '@omnitron-dev/prism/icons';
 import { Drawer } from '@omnitron-dev/prism/components';
 import { DocSidebar, type DocSidebarItem } from '@omnitron-dev/prism/components/doc-layout';
-import { LOCALE_INFO, SITE_STRINGS, SUPPORTED_LOCALES, stripLocalePrefix, type SiteLocale } from './i18n.ts';
+import { LOCALE_INFO, SITE_STRINGS, SUPPORTED_LOCALES, localeSwitchHref, stripLocalePrefix, type SiteLocale } from './i18n.ts';
 
 export interface NavSection {
   id: string;
@@ -133,7 +133,43 @@ export function MainNavigation(location: NavigationLocation) {
   );
 }
 
-export function MobileNavigation({ disabled = false, ...location }: NavigationLocation & { disabled?: boolean }) {
+export function StaticLocaleNavigation({
+  locale,
+  hrefs,
+}: {
+  locale: SiteLocale;
+  hrefs: Record<SiteLocale, string>;
+}) {
+  return (
+    <nav className="static-locales" aria-label={SITE_STRINGS[locale].localeAria}>
+      {SUPPORTED_LOCALES.map((loc) => (
+        <a
+          key={loc}
+          href={hrefs[loc]}
+          lang={loc}
+          hrefLang={LOCALE_INFO[loc].hrefLang}
+          aria-current={locale === loc ? 'page' : undefined}
+        >
+          {LOCALE_INFO[loc].nativeName}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+function drawerControls(locale: SiteLocale, onClose: () => void) {
+  return {
+    onClose,
+    showCloseButton: false,
+    headerActions: (
+      <IconButton type="button" edge="end" aria-label={SITE_STRINGS[locale].closeNav} onClick={onClose}>
+        <CloseIcon />
+      </IconButton>
+    ),
+  };
+}
+
+export function MobileNavigation({ disabled = false, localeHrefs, ...location }: NavigationLocation & { disabled?: boolean }) {
   const [open, setOpen] = useState(false);
   const locale = location.locale ?? 'en';
   const items = SECTIONS_BY_LOCALE[locale];
@@ -152,9 +188,8 @@ export function MobileNavigation({ disabled = false, ...location }: NavigationLo
       </IconButton>
       <Drawer
         open={open}
-        onClose={() => setOpen(false)}
+        {...drawerControls(locale, () => setOpen(false))}
         title={strings.mobileNavTitle}
-        closeIcon={<CloseIcon />}
         width="min(320px, 100vw)"
         PaperProps={{ role: 'dialog', 'aria-label': strings.mobileNavTitle, 'aria-modal': true }}
       >
@@ -176,11 +211,17 @@ export function MobileNavigation({ disabled = false, ...location }: NavigationLo
             >
               <ListItemText primary="GitHub ↗" />
             </ListItemButton>
-            {location.localeHrefs &&
+            {localeHrefs &&
               SUPPORTED_LOCALES.filter((loc) => loc !== locale).map((loc) => {
                 const info = LOCALE_INFO[loc];
                 return (
-                  <ListItemButton key={loc} component="a" href={location.localeHrefs?.[loc] ?? '/'}>
+                  <ListItemButton
+                    key={loc}
+                    component="a"
+                    lang={loc}
+                    hrefLang={info.hrefLang}
+                    href={localeSwitchHref(localeHrefs[loc])}
+                  >
                     <ListItemText primary={`${info.nativeName} (${info.shortLabel})`} />
                   </ListItemButton>
                 );
@@ -222,9 +263,8 @@ export function SectionNavigation({
       </Button>
       <Drawer
         open={open}
-        onClose={() => setOpen(false)}
+        {...drawerControls(locale, () => setOpen(false))}
         title={title}
-        closeIcon={<CloseIcon />}
         anchor="left"
         width="min(360px, 100vw)"
         PaperProps={{ role: 'dialog', 'aria-label': strings.docSectionsAria, 'aria-modal': true }}

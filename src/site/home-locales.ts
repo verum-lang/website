@@ -43,7 +43,7 @@ export const EXTRA_HOME_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, HomeCopy>
     tool2Desc: '53 модулі Verum поверх VBC-інтринсиків',
     shortcutsAria: 'Швидкі переходи по документації',
     shortcuts: [
-      ['01 · Старт', 'Встановлення і перша програма', '/docs/getting-started/first-hour'],
+      ['01 · Старт', 'Установлення і перша програма', '/docs/getting-started/first-hour'],
       ['02 · Мова', 'Типи, CBGR і контексти', '/docs/language/overview'],
       ['03 · Studio', 'Робоче середовище та доведення', '/studio'],
       ['04 · Довідник', 'Граматика EBNF і CLI', '/docs/reference/grammar-ebnf'],

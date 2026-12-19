@@ -63,7 +63,8 @@ USAGE
 import re
 import subprocess
 import sys
-from collections import Counter, defaultdict
+from collections import Counter
+from collections.abc import Iterator
 from pathlib import Path
 
 DOCS = Path(__file__).resolve().parent.parent / "docs"
@@ -110,7 +111,9 @@ CLASSES = {
         # anchored on the RATIO, which is what keeps `all 6 tests passed`
         # (a tutorial's own expected output, legal and pinned below)
         # out: that sentence has no ratio in it.
-        r"\b\d[\d\s,]*\s+(?:lib tests|full suite)"
+        # The digit group already consumes whitespace. Avoid a second
+        # unbounded whitespace run revisiting every possible split.
+        r"\b\d[\d\s,]*\s(?:lib tests|full suite)"
         r"|\b\d+\s+(?:unit|property|integration|regression)\s+tests?\b"
         # ONE ratio alternative now, and the words between the ratio and
         # the verdict are OPTIONAL.  They were mandatory — `\w+(?:\s+\w+)?`
@@ -119,7 +122,7 @@ CLASSES = {
         # subsume, that one being case-sensitive.  Six pages carried the
         # uppercase form.  A parenthetical may sit in the gap too
         # (`56/56 (\x60test_slice_*\x60 filter) green`).
-        r"|\b\d[\d\s,]*\s*/\s*\d[\d\s,]*\s*(?:\([^)]{0,40}\)\s*)?"
+        r"|\b\d[\d\s,]*/\s*\d[\d\s,]*(?:\([^)]{0,40}\)\s*)?"
         r"(?:\w+\s+){0,2}(?i:pass(?:es|ed|ing)?|green|fail(?:s|ed|ing)?)\b"
         # A ratio wearing a percentage is a pass RATE whatever noun
         # follows it, and often no noun does: `docs/stdlib/text.md`
@@ -129,7 +132,7 @@ CLASSES = {
         # 2026-09-10 while chasing the rows that carry a status with no
         # conformance link; the two populations overlap because the same
         # table does both.
-        r"|\b\d[\d\s,]*\s*/\s*\d[\d\s,]*\**\s*\(\d{1,3}(?:\.\d+)?\s*%\)"
+        r"|\b\d[\d\s,]*/\s*\d[\d\s,]*(?:\*+\s*)?\(\d{1,3}(?:\.\d+)?\s*%\)"
     ),
     # NARROWER THAN THE RULE'S WORDING, AND DELIBERATELY SO.
     #
@@ -150,8 +153,23 @@ CLASSES = {
     # sentence and not about the token. So this class matches only the
     # unambiguous spelling. A gate that fires on a correct page gets an
     # exception added, and the exception is what weakens it.
-    "source LOC count": re.compile(r"\d[\d\s,]*\s*(?:K|k)?\s*lines of (?:Rust|code)"),
+    "source LOC count": re.compile(r"\d[\d\s,]*(?:[Kk]\s*)?lines of (?:Rust|code)"),
 }
+
+
+def relevant_classes(line: str) -> Iterator[str]:
+    """Cheap necessary literals for each class, including every alternative."""
+    if "#" in line or "T0" in line:
+        yield "task number"
+    if "FV-" in line:
+        yield "FV identifier"
+    if "[[" in line:
+        yield "private note link"
+    if "/" in line or "test" in line or "full suite" in line:
+        yield "test count"
+    if "lines of " in line:
+        yield "source LOC count"
+
 
 # THE RULE PERMITS THESE, and a pattern narrow enough to miss them would
 # also miss real ones written the same way — so they are a ROSTER, keyed
@@ -176,6 +194,8 @@ def check_exempt_roster(docs: Path) -> list[str]:
             stale.append(f"{rel}: {text!r}")
     return stale
 
+
+HEX_RUN = re.compile(r"[0-9a-f]{7}")
 HASH_CANDIDATE = re.compile(r"`([0-9a-f]{7,40})`")
 # The backticks were doing more filtering than anybody intended.  Measured
 # 2026-09-10: `docs/stdlib/collections.md` carried four hashes written
@@ -187,6 +207,21 @@ HASH_CANDIDATE = re.compile(r"`([0-9a-f]{7,40})`")
 # code sample) simply fail `git cat-file`.  Nine characters minimum, so
 # `deadbeef` and friends stay out by length as well as by HEX_NAMES.
 BARE_HASH_CANDIDATE = re.compile(r"(?<![`\w/.-])\b([0-9a-f]{9,40})\b(?![`\w./-])")
+
+
+def hash_candidates(line: str) -> Iterator[str]:
+    # The shortest quoted and bare forms both need nine characters. Run
+    # the boundary checks only on lines with enough contiguous hex digits.
+    if len(line) < 9 or not HEX_RUN.search(line):
+        return
+    seen = set()
+    for rx in (HASH_CANDIDATE, BARE_HASH_CANDIDATE):
+        for match in rx.finditer(line):
+            token = match.group(1)
+            if token not in HEX_NAMES and token not in seen:
+                seen.add(token)
+                yield token
+
 
 # A SIXTH CLASS, AND IT IS NOT "DOES IT LOOK INTERNAL" BUT "DOES IT
 # RESOLVE". Proposed by verum-6c after measuring 49 `verum_x::y::Z`
@@ -282,18 +317,27 @@ def siblings_also_unresolvable(lines: list[str], i: int, repo: Path) -> bool:
     return others >= 2 and unresolved == others
 
 
-
-
-def resolves_as_object(token: str, repo: Path) -> bool:
-    """Does the verum repository know this token as an object?"""
-    try:
-        r = subprocess.run(
-            ["git", "cat-file", "-e", f"{token}^{{commit}}"],
-            cwd=repo, capture_output=True, timeout=20,
-        )
-        return r.returncode == 0
-    except (OSError, subprocess.SubprocessError):
-        return False
+def resolve_commits(tokens: set[str], repo: Path) -> set[str]:
+    """Resolve each distinct token once, preserving the commit-only Git query."""
+    if not tokens:
+        return set()
+    names = sorted(tokens)
+    requests = [f"{name}^{{commit}}" for name in names]
+    result = subprocess.run(
+        ["git", "cat-file", "--batch-check=%(objecttype)"],
+        input="\n".join(requests) + "\n", text=True, cwd=repo,
+        capture_output=True, timeout=20, check=True,
+    )
+    replies = result.stdout.splitlines()
+    if len(replies) != len(names):
+        raise ValueError(f"expected {len(names)} Git replies, got {len(replies)}")
+    commits = set()
+    for name, request, reply in zip(names, requests, replies):
+        if reply == "commit":
+            commits.add(name)
+        elif reply not in (f"{request} missing", f"{request} ambiguous"):
+            raise ValueError(f"unexpected Git result for {name}: {reply!r}")
+    return commits
 
 
 # EVERY CLASS CARRIES BOTH POLES, and the gate refuses to run if any of
@@ -322,6 +366,12 @@ SELFTEST = [
     ("test count", "1 341 lib tests pass", "all 6 tests passed",
      "a tutorial's own expected OUTPUT — the reader sees this when they "
      "run what the page told them to build; removing it breaks the page"),
+    ("test count", "1,234   full suite", "a full suite of examples",
+     "a suite without a count makes no numeric claim"),
+    ("test count", "3 property tests", "all 3 tests passed",
+     "a tutorial may show its output without counting a named suite"),
+    ("test count", "12 / 13**  (92.3 %)", "12 / 13** examples",
+     "the percentage may follow Markdown emphasis"),
     ("test count", "60/60 green under --interp", "1.5/2 of the way",
      "not a pass count"),
     ("test count", "85/85 GREEN", "a 16 / 9 aspect ratio",
@@ -386,12 +436,21 @@ def selftest() -> int:
     bad = 0
     for cls, positive, negative, why in SELFTEST:
         rx = CLASSES[cls]
-        if not rx.search(positive):
+        if cls not in relevant_classes(positive) or not rx.search(positive):
             print(f"  SELFTEST FAIL [{cls}] must match: {positive!r}")
             bad += 1
         if rx.search(negative):
             print(f"  SELFTEST FAIL [{cls}] must NOT match: {negative!r}")
             print(f"                 ({why})")
+            bad += 1
+    for line, expected in (
+        ("`123abcd`", ["123abcd"]),
+        ("123abcdef", ["123abcdef"]),
+        ("a `123abcdef` and 123abcdef plus 987fedcba", ["123abcdef", "987fedcba"]),
+        ("123abcd `abc1234` `deadbeef` /123abcdef/ v.123abcdef 123abcdef-", []),
+    ):
+        if list(hash_candidates(line)) != expected:
+            print(f"  SELFTEST FAIL [hash candidates]: {line!r}")
             bad += 1
     return bad
 
@@ -410,16 +469,24 @@ def main(argv: list[str]) -> int:
     if "--verum-repo" in argv:
         repo = Path(argv[argv.index("--verum-repo") + 1])
     have_repo = (repo / ".git").exists()
+    if "--verum-repo" in argv and not have_repo:
+        print(f"Missing Verum checkout at {repo}", file=sys.stderr)
+        return 2
 
     # CONTROL FIRST. If the repository is present, a known-good hash must
     # resolve and a known-bad one must not; otherwise every hash silently
     # reads as "not a hash" and the largest class goes quiet.
     if have_repo:
-        head = subprocess.run(
-            ["git", "rev-parse", "--short=10", "HEAD"],
-            cwd=repo, capture_output=True, text=True,
-        ).stdout.strip()
-        if not head or not resolves_as_object(head, repo):
+        try:
+            head = subprocess.run(
+                ["git", "rev-parse", "--short=10", "HEAD"],
+                cwd=repo, capture_output=True, text=True, timeout=20, check=True,
+            ).stdout.strip()
+            probes = resolve_commits({head, "ed25519"}, repo)
+        except (OSError, subprocess.SubprocessError, ValueError) as error:
+            print(f"PROBE-FAILED: cannot check commits in {repo}: {error}")
+            return 2
+        if not head or head not in probes:
             print(f"PROBE-FAILED: HEAD ({head!r}) does not resolve in {repo}.")
             print("The hash check would report every hash as clean; refusing to run.")
             return 2
@@ -433,11 +500,10 @@ def main(argv: list[str]) -> int:
             print("PROBE-FAILED: the sibling narrowing disagrees with its own")
             print("examples. It would silently drop findings; refusing to run.")
             return 2
-        if resolves_as_object("ed25519", repo):
+        if "ed25519" in probes:
             print("PROBE-FAILED: `ed25519` resolved as an object; the probe is not selective.")
             return 2
 
-    found: Counter[str] = Counter()
     rows: list[tuple[str, int, str, str]] = []
     unverified = 0
 
@@ -450,7 +516,7 @@ def main(argv: list[str]) -> int:
             if line.lstrip().startswith("```"):
                 fenced = not fenced
                 continue
-            for name, rx in CLASSES.items():
+            for name in relevant_classes(line):
                 # Inside a fenced block the text is CONTENT BEING SHOWN,
                 # not a claim the page makes, and for these two classes
                 # that flips the verdict:
@@ -473,36 +539,35 @@ def main(argv: list[str]) -> int:
                 # number inside a fence is still a leak.
                 if fenced and name in FENCE_EXEMPT:
                     continue
-                for m in rx.finditer(line):
+                for m in CLASSES[name].finditer(line):
                     if (rel, m.group(0)) in EXEMPT:
                         continue
-                    found[name] += 1
                     rows.append((rel, i, name, m.group(0)))
-            for m in CRATE_CITATION.finditer(line):
-                crate = m.group(1)
-                if not have_repo:
+            if have_repo and "verum_" in line:
+                for m in CRATE_CITATION.finditer(line):
+                    crate = m.group(1)
+                    if not crate_exists(crate, repo) and not siblings_also_unresolvable(
+                        lines, idx, repo
+                    ):
+                        rows.append((rel, i, "no such crate in the tree", crate))
+            for token in hash_candidates(line):
+                if (rel, token) in EXEMPT:
                     continue
-                if not crate_exists(crate, repo) and not siblings_also_unresolvable(
-                    lines, idx, repo
-                ):
-                    found["no such crate in the tree"] += 1
-                    rows.append((rel, i, "no such crate in the tree", crate))
-            seen_hash = set()
-            for rx in (HASH_CANDIDATE, BARE_HASH_CANDIDATE):
-                for m in rx.finditer(line):
-                    tok = m.group(1)
-                    if tok in HEX_NAMES or tok in seen_hash:
-                        continue
-                    seen_hash.add(tok)
-                    if (rel, tok) in EXEMPT:
-                        continue
-                    if not have_repo:
-                        unverified += 1
-                        continue
-                    if resolves_as_object(tok, repo):
-                        found["commit hash"] += 1
-                        rows.append((rel, i, "commit hash", tok))
+                if not have_repo:
+                    unverified += 1
+                    continue
+                rows.append((rel, i, "commit hash", token))
 
+    if have_repo:
+        # Keep each occurrence in document order. Only the Git queries are
+        # deduplicated across lines, files and languages.
+        try:
+            commits = resolve_commits({r[3] for r in rows if r[2] == "commit hash"}, repo)
+        except (OSError, subprocess.SubprocessError, ValueError) as error:
+            print(f"PROBE-FAILED: cannot check commits in {repo}: {error}")
+            return 2
+        rows = [r for r in rows if r[2] != "commit hash" or r[3] in commits]
+    found = Counter(r[2] for r in rows)
     if report:
         for rel, i, name, tok in rows:
             print(f"  {rel}:{i}  {name}: {tok}")
@@ -543,8 +608,12 @@ def main(argv: list[str]) -> int:
     # than in the pattern, because the form is not one the rule bans.
     print(f"check-no-internal-artefacts: OK (baseline 0, {len(EXEMPT)} "
           "exemption(s), roster exact)")
-    print("  checked: commit hashes (resolved against the verum repo),")
-    print("           tracker numbers, FV identifiers, test counts, LOC counts.")
+    if have_repo:
+        print("  checked: commit hashes (resolved against the verum repo),")
+        print("           tracker numbers, FV identifiers, test counts, LOC counts.")
+    else:
+        print("  checked: tracker numbers, FV identifiers, test counts, LOC counts.")
+        print("  UNVERIFIED: commit hashes and crate citations (no verum repo).")
     print("  NOT checked: anything the five banned classes in AGENTS.md do")
     print("           not name — a bare `verum_crate::module::Item`, for one,")
     print("           which RESOLVES — a `verum_x::y::Z` naming a crate the tree")

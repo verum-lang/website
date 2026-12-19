@@ -201,7 +201,7 @@ test('mobile navigation and section drawer work without horizontal overflow', as
 
   await page.goto('/uk/docs/intro');
   await page.getByRole('button', { name: 'У цьому розділі', exact: true }).click();
-  await page.getByRole('navigation', { name: 'Розділи документації' }).getByRole('link', { name: 'Встановлення' }).click();
+  await page.getByRole('navigation', { name: 'Розділи документації' }).getByRole('link', { name: 'Установлення' }).click();
   await expect(page).toHaveURL(/\/uk\/docs\/getting-started\/installation\/?$/);
 });
 

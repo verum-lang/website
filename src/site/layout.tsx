@@ -4,24 +4,24 @@ import { renderCodeBlockHtml } from '@omnitron-dev/lumen-ast';
 import { PrismProvider, PrismThemeScript } from '@omnitron-dev/prism/core';
 import { Link } from '@omnitron-dev/prism/ui';
 import { Breadcrumbs } from '@omnitron-dev/prism/components/breadcrumbs';
-import { DocSidebar } from '@omnitron-dev/prism/components/doc-layout';
-import { DocLayout, DocSectionNav, DocPagination } from '@omnitron-dev/lumen-ui';
+import { SectionIndex, sectionEntries } from './sidebar.tsx';
+import { DocLayout, DocSectionNav, DocPagination } from '@omnitron-dev/lumen-ui/layout';
 import type { LumenPageLayoutProps, LumenSidebarItem } from '@omnitron-dev/lumen';
 import { PortalIslandHost } from '@omnitron-dev/lumen-ui/runtime';
 import { verumTheme } from './theme.ts';
 import { VerumBrand } from './brand.tsx';
+import { alternateRoutes, corpusIndex } from './translations.ts';
 import { documentNavigation } from './document-navigation.ts';
 import { injectConformancePanel, parseConformanceFrontmatter } from './conformance-panel.tsx';
 import { SearchTrigger } from './search-trigger.tsx';
 import { Home, VERUM_CLI_EXAMPLES, verumSourceExample } from './home.tsx';
 import { ThemeSelectorPlaceholder } from './theme-selector.tsx';
 import { LocaleSelector } from './locale-selector.tsx';
-import { MainNavigation, MobileNavigation, SectionNavigation, SECTIONS_BY_LOCALE } from './navigation.tsx';
+import { MainNavigation, MobileNavigation, StaticLocaleNavigation, SECTIONS_BY_LOCALE } from './navigation.tsx';
 import {
   LOCALE_INFO,
   SITE_STRINGS,
   SUPPORTED_LOCALES,
-  TRANSLATED_LOCALES,
   localeFromRoute,
   localizeRoute,
   resolveLocale,
@@ -61,7 +61,7 @@ const FOOTER_LABELS_BY_LOCALE: Record<
   },
   uk: {
     groups: ['Навчання', 'Мова і бібліотека', 'Верифікація та архітектура', 'Інструменти і довідник'],
-    learn: ['Вступ', 'Встановлення', 'Тур мовою', 'Посібники', 'Книга рецептів'],
+    learn: ['Вступ', 'Установлення', 'Тур мовою', 'Посібники', 'Книга рецептів'],
     language: ['Синтаксис і типи', 'Типи-уточнення', 'Пам’ять і CBGR', 'Система контекстів', 'Стандартна бібліотека'],
     platform: ['Огляд верифікації', 'Архітектура як типи', 'Конвеєр компіляції', 'AOT без libc', 'Довірене ядро'],
     tools: ['Verum Studio', 'Посібник Studio', 'Довідник CLI', 'Граматика (EBNF)', 'Блог та есе', 'Вихідний код на GitHub ↗'],
@@ -155,14 +155,6 @@ function buildFooterGroups(locale: SiteLocale): readonly FooterGroup[] {
   ];
 }
 
-function canonicalDocId(doc: LumenPageLayoutProps['document']): string {
-  const explicit = doc.frontmatter?.['canonicalId'];
-  if (typeof explicit === 'string' && explicit.trim()) return explicit.trim();
-  const locale = resolveLocale(doc.locale ?? localeFromRoute(doc.routePath));
-  if (locale !== 'en' && doc.id.startsWith(`${locale}/`)) return doc.id.slice(locale.length + 1);
-  return doc.id;
-}
-
 const LOCALE_SIDEBAR_PREFIX_RE = /^(?:ru|uk|es|fr|de|ja|zh)-/;
 
 export function SiteLayout({ children, document: doc, documents, config }: LumenPageLayoutProps) {
@@ -172,27 +164,8 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
   const sections = SECTIONS_BY_LOCALE[locale];
   const footerGroups = buildFooterGroups(locale);
 
-  const byId = new Map(documents.map((document) => [document.id, document]));
-  const byRoute = new Map(documents.map((document) => [document.routePath, document]));
-
-  // Resolve exact counterpart routes across all 7 locales using Lumen's canonicalId relation.
-  const myCanonical = canonicalDocId(doc);
-  const hrefs = {} as Record<SiteLocale, string>;
-  for (const candidate of documents) {
-    if (!candidate.routePath) continue;
-    if (canonicalDocId(candidate) === myCanonical) {
-      const candidateLocale = resolveLocale(candidate.locale ?? localeFromRoute(candidate.routePath));
-      hrefs[candidateLocale] = candidate.routePath;
-    }
-  }
-  hrefs[locale] = doc.routePath;
-  const enBase = hrefs.en ?? stripLocalePrefix(doc.routePath);
-  for (const loc of SUPPORTED_LOCALES) {
-    if (!hrefs[loc]) {
-      const candidate = localizeRoute(enBase, loc);
-      hrefs[loc] = byRoute.has(candidate) ? candidate : loc === 'en' ? '/' : `/${loc}`;
-    }
-  }
+  const { byId, byRoute } = corpusIndex(documents);
+  const hrefs = alternateRoutes(doc, documents);
 
   const contains = (items: LumenSidebarItem[]): boolean =>
     items.some((item) =>
@@ -225,8 +198,7 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
   const overviewHeadings = headings.filter((heading) => heading.level === 2);
   const navigationTitle = section?.label ?? strings.documentationLabel;
   const { navigation, pagination, parents } = documentNavigation(items, byId, byRoute, doc.id, navigationTitle, locale);
-  const sidebarProps = { items: navigation, activeId: doc.id, title: navigationTitle };
-  const sectionNavProps = { ...sidebarProps, locale };
+  const sidebarProps = { entries: sectionEntries(navigation), activePath: doc.routePath, title: navigationTitle, locale };
   const location = {
     currentPath: doc.routePath,
     sectionId: section?.id ?? null,
@@ -284,18 +256,23 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
 
   const siteUrl = config.url?.replace(/\/$/, '') ?? 'https://verum-lang.org';
 
+  const alternateUrl = (path: string) => {
+    const slash = config.trailingSlash && !path.endsWith('/') && !path.endsWith('.html');
+    return siteUrl + path + (slash ? '/' : '');
+  };
+
   return (
     <PrismProvider modeStorageKey="verum-theme" defaultMode="dark" themeOverrides={verumTheme}>
       <link rel="icon" type="image/svg+xml" href="/img/verum-micro.svg" />
-      <link rel="icon" href="/img/favicon.ico" />
+      <link rel="icon" href="/favicon.ico" />
       <link rel="apple-touch-icon" sizes="180x180" href="/img/apple-touch-icon.png" />
       <meta property="og:image" content={`${siteUrl}/img/social-card.png`} />
       <meta name="twitter:card" content="summary_large_image" />
       <meta name="twitter:image" content={`${siteUrl}/img/social-card.png`} />
       {SUPPORTED_LOCALES.map((loc) => (
-        <link key={loc} rel="alternate" hrefLang={LOCALE_INFO[loc].hrefLang} href={`${siteUrl}${hrefs[loc]}`} />
+        <link key={loc} rel="alternate" hrefLang={LOCALE_INFO[loc].hrefLang} href={alternateUrl(hrefs[loc])} />
       ))}
-      <link rel="alternate" hrefLang="x-default" href={`${siteUrl}${hrefs.en}`} />
+      <link rel="alternate" hrefLang="x-default" href={alternateUrl(hrefs.en)} />
       <link rel="preload" as="font" type="font/woff2" href="/fonts/golos-text.woff2" crossOrigin="anonymous" />
       <link rel="preload" as="font" type="font/woff2" href="/fonts/manrope.woff2" crossOrigin="anonymous" />
       <link rel="preload" as="font" type="font/woff2" href="/fonts/JetBrainsMono-Regular.woff2" crossOrigin="anonymous" />
@@ -306,19 +283,11 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
         </a>
         <header className="site-header">
           <a href={homeHref} className="brand" aria-label={strings.homeAria}>
-            <PortalIslandHost islandId="site-brand" component="SiteBrand" hydrate="load" props={{ size: 28 }}>
-              <VerumBrand size={28} />
-            </PortalIslandHost>
+            <VerumBrand size={28} />
           </a>
-          <PortalIslandHost
-            className="lumen-portal-island header-navigation"
-            islandId="main-navigation"
-            component="MainNavigation"
-            hydrate="load"
-            props={location}
-          >
+          <div className="header-navigation">
             <MainNavigation {...location} />
-          </PortalIslandHost>
+          </div>
           <div className="header-actions">
             <Link
               className="header-github"
@@ -343,7 +312,7 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
               <ThemeSelectorPlaceholder locale={locale} />
             </PortalIslandHost>
             <div className="mobile-nav">
-              <PortalIslandHost islandId="site-navigation" component="MobileNavigation" hydrate="load" props={location}>
+              <PortalIslandHost islandId="site-navigation" component="MobileNavigation" hydrate="visible" props={location}>
                 <MobileNavigation {...location} disabled />
               </PortalIslandHost>
             </div>
@@ -351,7 +320,8 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
         </header>
 
         <noscript>
-          <style>{'.verum-site .header-actions,.mobile-document-nav > .lumen-portal-island{display:none}'}</style>
+          <style>{'.verum-site .header-actions{display:none}'}</style>
+          <StaticLocaleNavigation locale={locale} hrefs={hrefs} />
           <details className="static-navigation">
             <summary>{strings.browseSections}</summary>
             <MainNavigation {...location} />
@@ -373,16 +343,14 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
               className={docLayoutClass}
               sidebar={
                 items.length ? (
-                  <nav aria-label={strings.docSectionsAria}>
-                    <PortalIslandHost
-                      islandId="documentation-navigation"
-                      component="DocSidebar"
-                      hydrate="load"
-                      props={sidebarProps}
-                    >
-                      <DocSidebar {...sidebarProps} />
-                    </PortalIslandHost>
-                  </nav>
+                  <PortalIslandHost
+                    islandId="documentation-navigation"
+                    component="AdaptiveSidebar"
+                    hydrate="load"
+                    props={sidebarProps}
+                  >
+                    <SectionIndex {...sidebarProps} />
+                  </PortalIslandHost>
                 ) : undefined
               }
               sectionNav={
@@ -393,10 +361,10 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
                       <PortalIslandHost
                         islandId="page-sections"
                         component="DocSectionNav"
-                        hydrate="load"
-                        props={{ headings }}
+                        hydrate="visible"
+                        props={{ headings, ariaLabel: strings.pageSectionsAria }}
                       >
-                        <DocSectionNav headings={headings} />
+                        <DocSectionNav headings={headings} ariaLabel={strings.pageSectionsAria} />
                       </PortalIslandHost>
                     </>
                   )}
@@ -405,26 +373,6 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
               }
             >
               <div className="document-tools">
-                {items.length > 0 && (
-                  <div className="mobile-document-nav">
-                    <PortalIslandHost
-                      islandId="section-navigation"
-                      component="SectionNavigation"
-                      hydrate="load"
-                      props={sectionNavProps}
-                    >
-                      <SectionNavigation {...sectionNavProps} disabled />
-                    </PortalIslandHost>
-                    <noscript>
-                      <details className="static-section">
-                        <summary>{strings.inThisSection}</summary>
-                        <nav aria-label={strings.mobileDocNavAria}>
-                          <DocSidebar {...sidebarProps} />
-                        </nav>
-                      </details>
-                    </noscript>
-                  </div>
-                )}
                 <details className="page-outline">
                   <summary>{headings.length ? strings.onThisPage : strings.pageOptions}</summary>
                   <div className="page-outline-body">
@@ -499,6 +447,3 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
     </PrismProvider>
   );
 }
-
-// Keep TRANSLATED_LOCALES referenced for module clarity
-void TRANSLATED_LOCALES;

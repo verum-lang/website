@@ -1,0 +1,98 @@
+import { expect, test } from '@playwright/test';
+
+const locales = [
+  ['en', 'English', 'Language', 'Open navigation', 'In this section', 'Close navigation', 'Installation'],
+  ['ru', 'Русский', 'Язык интерфейса', 'Открыть навигацию', 'В этом разделе', 'Закрыть меню', 'Установка'],
+  ['uk', 'Українська', 'Мова інтерфейсу', 'Відкрити навігацію', 'У цьому розділі', 'Закрити меню', 'Установлення'],
+  ['es', 'Español', 'Idioma', 'Abrir navegación', 'En esta sección', 'Cerrar menú', 'Instalación'],
+  ['fr', 'Français', 'Langue', 'Ouvrir la navigation', 'Dans cette section', 'Fermer le menu', 'Installation'],
+  ['de', 'Deutsch', 'Sprache', 'Navigation öffnen', 'In diesem Abschnitt', 'Menü schließen', 'Installation'],
+  ['ja', '日本語', '言語', 'ナビゲーションを開く', 'このセクション内', 'メニューを閉じる', 'インストール'],
+  ['zh', '中文', '语言', '打开导航', '本节目录', '关闭菜单', '安装'],
+];
+
+const query = '?ref=manual&tag=C%2B%2B&tag=verum';
+const hash = '#current-implementation';
+const prefix = (code) => code === 'en' ? '' : '/' + code;
+const intro = (code) => prefix(code) + '/docs/intro';
+
+async function expectTranslation(page, code) {
+  await expect(page).toHaveURL((url) =>
+    url.pathname.replace(/\/$/, '') === intro(code) && url.search === query && url.hash === hash,
+  );
+  await expect(page.locator('html')).toHaveAttribute('lang', code);
+  await expect(page.locator(hash)).toBeInViewport();
+  if (code !== 'en') {
+    await expect(page.locator('nav[aria-label="Docs pagination"], nav[aria-label="Table of contents"]')).toHaveCount(0);
+  }
+}
+
+test('keyboard locale switching preserves the live section and query across all languages', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(intro('en') + query);
+  for (const [i, [code, , language]] of locales.entries()) {
+    const [next, nativeName] = locales[(i + 1) % locales.length];
+    const trigger = page.getByRole('button', { name: language + ': ' + code.toUpperCase(), exact: true });
+    await expect(trigger).toBeEnabled();
+    if (i === 0) await page.evaluate((anchor) => { window.location.hash = anchor; }, hash);
+    await trigger.press('Enter');
+    const menu = page.getByRole('menu', { name: language, exact: true });
+    await expect(menu.getByRole('menuitem')).toHaveCount(locales.length);
+    await expect(menu.locator('[aria-current="page"]')).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    const target = menu.getByRole('menuitem', { name: nativeName + ' (' + next.toUpperCase() + ')', exact: true });
+    await expect(target).toBeFocused();
+    await expect(target).toHaveAttribute('lang', next);
+    await expect(target).toHaveAttribute('hreflang', next);
+    await page.keyboard.press('Enter');
+    await expectTranslation(page, next);
+  }
+});
+
+for (const [i, [code, , , open, section, close, installation]] of locales.entries()) {
+  test('mobile section navigation and language links in ' + code, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.goto(intro(code) + query + hash);
+    await page.getByRole('button', { name: section, exact: true }).click();
+    const drawer = page.getByRole('dialog');
+    const install = drawer.getByRole('link', { name: installation, exact: true });
+    await expect(install).toHaveAttribute('href', prefix(code) + '/docs/getting-started/installation');
+    await drawer.getByRole('button', { name: close, exact: true }).click();
+    await expect(drawer).toBeHidden();
+
+    await page.getByRole('button', { name: open, exact: true }).click();
+    await expect(drawer.getByRole('button', { name: close, exact: true })).toBeVisible();
+    await expect(drawer.locator('a[hreflang]')).toHaveCount(locales.length - 1);
+    const [next, nativeName] = locales[(i + 1) % locales.length];
+    const target = drawer.getByRole('link', { name: nativeName + ' (' + next.toUpperCase() + ')', exact: true });
+    await expect(target).toHaveAttribute('lang', next);
+    await expect(target).toHaveAttribute('hreflang', next);
+    await target.click();
+    await expectTranslation(page, next);
+  });
+}
+
+test.describe('language navigation without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  for (const width of [320, 1440]) {
+    test('native links use the translated document at ' + width + 'px', async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(intro('uk'));
+      const nav = page.getByRole('navigation', { name: 'Мова інтерфейсу', exact: true });
+      await expect(nav.getByRole('link')).toHaveCount(locales.length);
+      await expect(nav.locator('[aria-current="page"]')).toHaveText('Українська');
+      for (const [code, nativeName] of locales) {
+        const link = nav.getByRole('link', { name: nativeName, exact: true });
+        await expect(link).toBeVisible();
+        await expect(link).toHaveAttribute('lang', code);
+        await expect(link).toHaveAttribute('hreflang', code);
+        await expect(link).toHaveAttribute('href', intro(code));
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await nav.getByRole('link', { name: '日本語' }).click();
+      await expect(page).toHaveURL(/\/ja\/docs\/intro\/?$/);
+      await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+    });
+  }
+});

@@ -1,8 +1,8 @@
 import React from 'react';
-import { Button } from '@omnitron-dev/prism/ui';
-import { Menu, useMenu } from '@omnitron-dev/prism/components';
-import { ChevronDownIcon } from '@omnitron-dev/prism/icons';
-import { LOCALE_INFO, SITE_STRINGS, SUPPORTED_LOCALES, type SiteLocale } from './i18n.ts';
+import { Button, Menu, MenuItem } from '@omnitron-dev/prism/ui';
+import { useMenu } from '@omnitron-dev/prism/components';
+import { CheckIcon, ChevronDownIcon } from '@omnitron-dev/prism/icons';
+import { LOCALE_INFO, SITE_STRINGS, SUPPORTED_LOCALES, localeSwitchHref, type SiteLocale } from './i18n.ts';
 
 export interface LocaleSelectorProps {
   locale: SiteLocale;
@@ -11,15 +11,9 @@ export interface LocaleSelectorProps {
 }
 
 export function LocaleSelector({ locale, hrefs, disabled = false }: LocaleSelectorProps) {
-  const { open, handleOpen, menuProps } = useMenu();
+  const { open, handleOpen, handleClose, menuProps } = useMenu();
   const strings = SITE_STRINGS[locale];
   const currentCode = LOCALE_INFO[locale].shortLabel;
-
-  const navigate = (href: string) => {
-    if (typeof window === 'undefined') return;
-    const hash = window.location.hash || '';
-    window.location.assign(href + hash);
-  };
 
   return (
     <>
@@ -49,16 +43,33 @@ export function LocaleSelector({ locale, hrefs, disabled = false }: LocaleSelect
       </Button>
       <Menu
         {...menuProps}
-        minWidth={190}
-        items={SUPPORTED_LOCALES.map((loc) => {
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        slotProps={{ list: { 'aria-label': strings.localeAria }, paper: { sx: { minWidth: 190 } } }}
+      >
+        {SUPPORTED_LOCALES.map((loc) => {
           const info = LOCALE_INFO[loc];
-          return {
-            key: loc,
-            label: `${info.nativeName} (${info.shortLabel})${locale === loc ? ` · ${strings.themeCurrent}` : ''}`,
-            onClick: () => navigate(hrefs[loc] ?? '/'),
-          };
+          const current = locale === loc;
+          return (
+            <MenuItem
+              key={loc}
+              component="a"
+              href={localeSwitchHref(hrefs[loc])}
+              lang={loc}
+              hrefLang={info.hrefLang}
+              selected={current}
+              aria-current={current ? 'page' : undefined}
+              onClick={(event) => {
+                if (current) event.preventDefault();
+                handleClose();
+              }}
+            >
+              {info.nativeName} ({info.shortLabel})
+              {current && <CheckIcon fontSize="small" sx={{ ml: 'auto' }} />}
+            </MenuItem>
+          );
         })}
-      />
+      </Menu>
     </>
   );
 }

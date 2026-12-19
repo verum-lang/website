@@ -20,23 +20,38 @@ jobs:
     name: Check public content
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7.2.0
         with:
           node-version-file: '.nvmrc'
 
       - name: Check Markdown directives and public paths
         run: node scripts/check-content.mjs
 
+      - name: Fetch the public Verum history for documentation references
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: verum-lang/verum
+          ref: main
+          path: .source/verum
+          fetch-depth: 0
+          persist-credentials: false
+
       - name: Check no internal artefacts in public docs
-        run: python3 scripts/check-no-internal-artefacts.py
+        run: python3 scripts/check-no-internal-artefacts.py --verum-repo .source/verum
 
       - name: Check no editorial date labels
         run: python3 scripts/check-doc-freshness-labels.py
+
+      - name: Test translation and route checks
+        run: node --test scripts/test-translations.mjs scripts/test-check-routes.js
+
+      - name: Test Pages packaging and size checks
+        run: python3 -B scripts/test-pages-artifact.py
 
   build:
     needs: public-content
@@ -44,12 +59,12 @@ jobs:
     name: Build & verify (Lumen + Prism)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7.2.0
         with:
           node-version-file: '.nvmrc'
 
@@ -79,18 +94,22 @@ jobs:
           CI: 'true'
 
       - name: Upload accepted Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5.0.1
         with:
           path: ./build
 
+      # This pinned action produces the uploaded tar in RUNNER_TEMP.
+      # Deployment needs this job, including verification of the actual archive.
+      - name: Verify the uploaded Pages tar against the complete build
+        run: python3 scripts/check-pages-artifact.py --archive "$RUNNER_TEMP/artifact.tar"
+
       - name: Upload failure logs
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: lumen-build-failure
-          path: |
-            test-results/
-            build/
+          path: test-results/
+          if-no-files-found: ignore
           retention-days: 3
 
   deploy:
@@ -107,8 +126,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Configure Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6.0.0
 
       - name: Deploy verified artifact
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5.0.1

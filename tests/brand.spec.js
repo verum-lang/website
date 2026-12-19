@@ -15,7 +15,7 @@ test('the home page serves the Verum mark, icons and social card', async ({ page
   expect(new URL(card).pathname).toBe('/img/social-card.png');
   for (const [selector, path] of [
     ['link[rel="icon"][type="image/svg+xml"]', '/img/verum-micro.svg'],
-    ['link[rel="icon"][href$=".ico"]', '/img/favicon.ico'],
+    ['link[rel="icon"][href$=".ico"]', '/favicon.ico'],
     ['link[rel="apple-touch-icon"]', '/img/apple-touch-icon.png'],
   ]) {
     await expect(page.locator(selector)).toHaveAttribute('href', path);

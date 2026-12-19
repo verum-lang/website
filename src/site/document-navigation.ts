@@ -1,5 +1,5 @@
 import type { LumenPageLayoutProps, LumenSidebarItem } from '@omnitron-dev/lumen';
-import type { DocPaginationProps } from '@omnitron-dev/lumen-ui';
+import type { DocPaginationProps } from '@omnitron-dev/lumen-ui/layout';
 import type { DocSidebarItem } from '@omnitron-dev/prism/components/doc-layout';
 import { SITE_STRINGS, type SiteLocale } from './i18n.ts';
 
@@ -79,7 +79,11 @@ export function documentNavigation(
     pagination: {
       prev,
       next,
-      labels: { previous: direction(strings.previous, prev), next: direction(strings.next, next) },
+      labels: {
+        navigation: strings.paginationAria,
+        previous: direction(strings.previous, prev),
+        next: direction(strings.next, next),
+      },
     },
   };
 }

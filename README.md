@@ -21,7 +21,7 @@ pnpm install --frozen-lockfile
 pnpm start           # Lumen dev server with live reload
 pnpm check           # Run Lumen corpus and conformance gates
 pnpm typecheck       # TypeScript check (tsc6 --noEmit)
-pnpm build           # Full Xec build pipeline (content, artefacts, freshness, lumen build, route + HTML audit)
+pnpm build           # Full Xec build pipeline (content, artefacts, freshness, lumen build, route, HTML and Pages checks)
 pnpm serve           # Serve the verified production build locally
 pnpm test:browser    # Playwright Chromium verification (320px/768px/1440px, Light & Dark, search, Studio)
 ```
@@ -38,11 +38,20 @@ omnitron stack start verum-docs dev --working-tree
 `pnpm build` runs `.xec/config.yaml`:
 
 1. `node scripts/check-content.mjs` — validates Lumen admonition syntax (`:::note{title="..."}`) and rejects non-public local paths.
-2. `python3 scripts/check-no-internal-artefacts.py` — enforces zero internal artefacts (commit hashes, tracker numbers, FV labels, test/LOC counts).
+2. `python3 scripts/check-no-internal-artefacts.py` — enforces zero internal artefacts (commit hashes, tracker numbers, FV labels, test/LOC counts). The public-content job checks out the public Verum history for commit and crate references. Locally, supply `--verum-repo PATH` if Verum is outside the sibling directory.
 3. `python3 scripts/check-doc-freshness-labels.py` — enforces zero dated status/freshness labels in reference docs.
-4. `pnpm exec lumen build` — compiles all docs and pages with `onBrokenLinks: 'throw'`, `onBrokenAnchors: 'throw'`, and the native `conformanceGate`.
-5. `node scripts/check-routes.js` — audits every emitted HTML file, meta description, unique IDs, internal links/anchors, exact 1-to-1 route parity across all 8 locales (`en`, `ru`, `uk`, `es`, `fr`, `de`, `ja`, `zh`), zero GitHub Pages directory collisions, and all 20 EN+RU Studio theme captures.
-6. `python3 scripts/check-rendered-docs.py` — verifies rendered HTML has zero leaked JSX/imports and every status-bearing page across all 8 locales renders its conformance panel right after `<h1>`.
+4. `pnpm exec lumen build` — compiles all docs and pages with `onBrokenLinks: 'throw'`, `onBrokenAnchors: 'throw'`, and the native `translationGate` and `conformanceGate`. Missing translations, stale canonical hashes, duplicate English article text, mismatched public routes and inconsistent module status stop the build before rendering.
+5. `node scripts/check-routes.js` — audits every emitted HTML file, meta description, unique IDs, internal links/anchors, exact 1-to-1 route parity across all 8 locales (`en`, `ru`, `uk`, `es`, `fr`, `de`, `ja`, `zh`), zero GitHub Pages directory collisions, heading IDs, language alternates, Pagefind counts, the destinations and hashes of each localized title index, and all 20 EN+RU Studio theme captures.
+6. `python3 scripts/check-rendered-docs.py` — checks for leaked JSX/imports, validates table widths including row and column spans, and compares each rendered status panel with the metadata read by Lumen. The panel must follow the page title.
+7. `python3 scripts/check-pages-artifact.py` — checks the uncompressed Pages archive, including tar padding, against a 1,000,000,000-byte budget. CI also compares every file in the uploaded tar with the build before deployment.
+
+Run `node --test scripts/test-translations.mjs scripts/test-check-routes.js` and `python3 -B scripts/test-pages-artifact.py` to exercise the release checks with valid and deliberately invalid inputs. Set `LUMEN_OUT_DIR` to use a separate output directory for a full build and its checks.
+
+## Search and rendering
+
+The current page language selects the Lumen search dialog, Pagefind index and title index. Exact title and first-heading matches take priority over body matches. Queries wait 90 ms after typing, or until IME composition ends. Repeating a query in the same dialog reuses the result. Quotation marks request exact phrase matching.
+
+The site uses static Prism themes. Lumen shares their server-rendered CSS and caches theme creation for the duration of a build. Revisit `cacheSsrThemes` if theme options ever depend on the current document.
 
 ## Structure
 

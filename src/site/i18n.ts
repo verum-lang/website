@@ -54,12 +54,20 @@ export function localizeRoute(route: string, locale: SiteLocale): string {
   return `/${locale}${base}`;
 }
 
+// Each locale has the same heading IDs. Read the live URL when a menu
+// opens, since the reader can follow a section link after hydration.
+export function localeSwitchHref(route: string): string {
+  if (typeof window === 'undefined') return route;
+  return route + window.location.search + window.location.hash;
+}
+
 export interface SiteStrings {
   skipToContent: string;
   homeAria: string;
   mainNavAria: string;
   mobileNavTitle: string;
   openNav: string;
+  closeNav: string;
   browseSections: string;
   inThisSection: string;
   mobileDocNavAria: string;
@@ -72,12 +80,11 @@ export interface SiteStrings {
   documentationLabel: string;
   studioLabel: string;
   overviewLabel: string;
+  paginationAria: string;
   previous: string;
   next: string;
   readAsMarkdown: string;
   agentIndex: string;
-  searchTooltip: string;
-  searchAria: string;
   searchButtonFull: string;
   themeLabel: string;
   themeChoose: string;
@@ -107,6 +114,7 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
     mainNavAria: 'Main navigation',
     mobileNavTitle: 'Navigation',
     openNav: 'Open navigation',
+    closeNav: 'Close navigation',
     browseSections: 'Browse sections',
     inThisSection: 'In this section',
     mobileDocNavAria: 'Mobile documentation sections',
@@ -119,12 +127,11 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
     documentationLabel: 'Documentation',
     studioLabel: 'Studio',
     overviewLabel: 'Overview',
+    paginationAria: 'Docs pagination',
     previous: 'Previous',
     next: 'Next',
     readAsMarkdown: 'Read as Markdown ↗',
     agentIndex: 'Agent index ↗',
-    searchTooltip: 'Search documentation (/)',
-    searchAria: 'Search documentation',
     searchButtonFull: 'Search all documentation',
     themeLabel: 'Color theme',
     themeChoose: 'Choose color theme',
@@ -178,6 +185,7 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
     mainNavAria: 'Основная навигация',
     mobileNavTitle: 'Навигация',
     openNav: 'Открыть навигацию',
+    closeNav: 'Закрыть меню',
     browseSections: 'Разделы сайта',
     inThisSection: 'В этом разделе',
     mobileDocNavAria: 'Разделы документации',
@@ -190,12 +198,11 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
     documentationLabel: 'Документация',
     studioLabel: 'Studio',
     overviewLabel: 'Обзор',
+    paginationAria: 'Переходы между страницами документации',
     previous: 'Назад',
     next: 'Далее',
     readAsMarkdown: 'Открыть как Markdown ↗',
     agentIndex: 'Индекс для агентов ↗',
-    searchTooltip: 'Поиск по документации (/)',
-    searchAria: 'Поиск по документации',
     searchButtonFull: 'Искать по всей документации',
     themeLabel: 'Тема оформления',
     themeChoose: 'Выбрать тему оформления',
@@ -249,6 +256,7 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
     mainNavAria: 'Основна навігація',
     mobileNavTitle: 'Навігація',
     openNav: 'Відкрити навігацію',
+    closeNav: 'Закрити меню',
     browseSections: 'Розділи сайту',
     inThisSection: 'У цьому розділі',
     mobileDocNavAria: 'Розділи документації',
@@ -261,12 +269,11 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
     documentationLabel: 'Документація',
     studioLabel: 'Studio',
     overviewLabel: 'Огляд',
+    paginationAria: 'Переходи між сторінками документації',
     previous: 'Назад',
     next: 'Далі',
     readAsMarkdown: 'Відкрити як Markdown ↗',
     agentIndex: 'Індекс для агентів ↗',
-    searchTooltip: 'Пошук по документації (/)',
-    searchAria: 'Пошук по документації',
     searchButtonFull: 'Шукати по всій документації',
     themeLabel: 'Тема оформлення',
     themeChoose: 'Вибрати тему оформлення',
@@ -320,6 +327,7 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
     mainNavAria: 'Navegación principal',
     mobileNavTitle: 'Navegación',
     openNav: 'Abrir navegación',
+    closeNav: 'Cerrar menú',
     browseSections: 'Explorar secciones',
     inThisSection: 'En esta sección',
     mobileDocNavAria: 'Secciones de documentación móvil',
@@ -332,12 +340,11 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
     documentationLabel: 'Documentación',
     studioLabel: 'Studio',
     overviewLabel: 'Resumen',
+    paginationAria: 'Paginación de la documentación',
     previous: 'Anterior',
     next: 'Siguiente',
     readAsMarkdown: 'Leer como Markdown ↗',
     agentIndex: 'Índice para agentes ↗',
-    searchTooltip: 'Buscar en la documentación (/)',
-    searchAria: 'Buscar en la documentación',
     searchButtonFull: 'Buscar en toda la documentación',
     themeLabel: 'Tema de color',
     themeChoose: 'Elegir tema de color',
@@ -391,6 +398,7 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
     mainNavAria: 'Navigation principale',
     mobileNavTitle: 'Navigation',
     openNav: 'Ouvrir la navigation',
+    closeNav: 'Fermer le menu',
     browseSections: 'Parcourir les sections',
     inThisSection: 'Dans cette section',
     mobileDocNavAria: 'Sections de la documentation',
@@ -403,12 +411,11 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
     documentationLabel: 'Documentation',
     studioLabel: 'Studio',
     overviewLabel: 'Aperçu',
+    paginationAria: 'Pagination de la documentation',
     previous: 'Précédent',
     next: 'Suivant',
     readAsMarkdown: 'Lire en Markdown ↗',
     agentIndex: 'Index pour agents ↗',
-    searchTooltip: 'Rechercher dans la documentation (/)',
-    searchAria: 'Rechercher dans la documentation',
     searchButtonFull: 'Rechercher dans toute la documentation',
     themeLabel: 'Thème de couleur',
     themeChoose: 'Choisir le thème de couleur',
@@ -462,6 +469,7 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
     mainNavAria: 'Hauptnavigation',
     mobileNavTitle: 'Navigation',
     openNav: 'Navigation öffnen',
+    closeNav: 'Menü schließen',
     browseSections: 'Bereiche durchsuchen',
     inThisSection: 'In diesem Abschnitt',
     mobileDocNavAria: 'Dokumentationsabschnitte',
@@ -474,12 +482,11 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
     documentationLabel: 'Dokumentation',
     studioLabel: 'Studio',
     overviewLabel: 'Überblick',
+    paginationAria: 'Seitennavigation der Dokumentation',
     previous: 'Zurück',
     next: 'Weiter',
     readAsMarkdown: 'Als Markdown lesen ↗',
     agentIndex: 'Agenten-Index ↗',
-    searchTooltip: 'Dokumentation durchsuchen (/)',
-    searchAria: 'Dokumentation durchsuchen',
     searchButtonFull: 'Gesamte Dokumentation durchsuchen',
     themeLabel: 'Farbschema',
     themeChoose: 'Farbschema wählen',
@@ -533,6 +540,7 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
     mainNavAria: 'メインナビゲーション',
     mobileNavTitle: 'ナビゲーション',
     openNav: 'ナビゲーションを開く',
+    closeNav: 'メニューを閉じる',
     browseSections: 'セクション一覧',
     inThisSection: 'このセクション内',
     mobileDocNavAria: 'ドキュメントセクション',
@@ -545,12 +553,11 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
     documentationLabel: 'ドキュメント',
     studioLabel: 'Studio',
     overviewLabel: '概要',
+    paginationAria: 'ドキュメントのページ移動',
     previous: '前へ',
     next: '次へ',
     readAsMarkdown: 'Markdown で表示 ↗',
     agentIndex: 'エージェント用インデックス ↗',
-    searchTooltip: 'ドキュメントを検索 (/)',
-    searchAria: 'ドキュメントを検索',
     searchButtonFull: '全ドキュメントを検索',
     themeLabel: 'カラーテーマ',
     themeChoose: 'カラーテーマを選択',
@@ -604,6 +611,7 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
     mainNavAria: '主导航',
     mobileNavTitle: '导航',
     openNav: '打开导航',
+    closeNav: '关闭菜单',
     browseSections: '浏览栏目',
     inThisSection: '本节目录',
     mobileDocNavAria: '文档栏目',
@@ -616,12 +624,11 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
     documentationLabel: '文档',
     studioLabel: 'Studio',
     overviewLabel: '概览',
+    paginationAria: '文档翻页',
     previous: '上一页',
     next: '下一页',
     readAsMarkdown: '以 Markdown 阅读 ↗',
     agentIndex: '智能体索引 ↗',
-    searchTooltip: '搜索文档 (/)',
-    searchAria: '搜索文档',
     searchButtonFull: '搜索全部文档',
     themeLabel: '配色主题',
     themeChoose: '选择配色主题',

@@ -1,36 +1,39 @@
 import '@omnitron-dev/prism/components/research/styles.css';
 import './site.css';
-import React, { useEffect, useState } from 'react';
+import React, { lazy, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { DocSectionNav, MermaidDiagram } from '@omnitron-dev/lumen-ui';
+import { DocSectionNav } from '@omnitron-dev/lumen-ui/layout';
 import { LumenShell } from '@omnitron-dev/lumen-ui/runtime';
 import { LumenSearchDialog } from '@omnitron-dev/lumen-ui/search';
 import { PrismProvider, usePrismContext } from '@omnitron-dev/prism/core';
-import { DocSidebar } from '@omnitron-dev/prism/components/doc-layout';
+import { AdaptiveSidebar } from './sidebar.tsx';
 import { verumTheme } from './theme.ts';
-import { VerumBrand } from './brand.tsx';
-import { documentIslands } from './islands.ts';
+import type { documentIslands } from './islands.ts';
 import { OpenSearch, SearchTrigger } from './search-trigger.tsx';
 import { ThemeSelector } from './theme-selector.tsx';
 import { LocaleSelector } from './locale-selector.tsx';
-import { MainNavigation, MobileNavigation, SectionNavigation } from './navigation.tsx';
-import { Home } from './home.tsx';
+import { MobileNavigation } from './navigation.tsx';
 import { resolveLocale, type SiteLocale } from './i18n.ts';
 
 function SearchPage({ locale = 'en' }: { locale?: SiteLocale }) {
   return React.createElement(SearchTrigger, { full: true, locale });
 }
 
+// The Lumen portal keeps its server-rendered children while a lazy island
+// resolves. Keep the gallery and home page out of the ordinary documentation bundle.
+const lazyDocuments = {
+  StudioGallery: lazy(() => import('./studio-gallery.tsx').then(m => ({ default: m.StudioGallery }))),
+  StudioShot: lazy(() => import('./studio-gallery.tsx').then(m => ({ default: m.StudioShot }))),
+  VerumArchitectureModel: lazy(() => import('./verum-architecture.tsx').then(m => ({ default: m.VerumArchitectureModel }))),
+} satisfies { [K in keyof typeof documentIslands]: React.LazyExoticComponent<(typeof documentIslands)[K]> };
+
 const islands = {
-  ...documentIslands,
-  Home,
-  MainNavigation,
-  DocSidebar,
+  ...lazyDocuments,
+  Home: lazy(() => import('./home.tsx').then(m => ({ default: m.Home }))),
+  AdaptiveSidebar,
   MobileNavigation,
-  SectionNavigation,
   DocSectionNav,
-  MermaidDiagram,
-  SiteBrand: VerumBrand,
+  MermaidDiagram: lazy(() => import('@omnitron-dev/lumen-ui').then(m => ({ default: m.MermaidDiagram }))),
   ThemeSelector,
   LocaleSelector,
   SearchTrigger,
@@ -76,6 +79,9 @@ function SiteClient() {
       React.createElement(LumenSearchDialog, {
         open: searchOpen,
         onClose: () => setSearchOpen(false),
+        locale,
+        pagefindLanguage: locale,
+        debounceMs: 90,
         maxResults: 14,
         pagefindUrl: '/pagefind/pagefind.js',
       }),

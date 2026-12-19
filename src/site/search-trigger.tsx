@@ -1,4 +1,5 @@
 import React, { createContext, useContext } from 'react';
+import { getLumenSearchMessages } from '@omnitron-dev/lumen-ui/search';
 import { Button, IconButton } from '@omnitron-dev/prism/ui';
 import { Tooltip } from '@omnitron-dev/prism/components';
 import { SearchIcon } from '@omnitron-dev/prism/icons';
@@ -9,6 +10,7 @@ export const OpenSearch = createContext<(() => void) | null>(null);
 export function SearchTrigger({ full = false, locale = 'en' }: { full?: boolean; locale?: SiteLocale }) {
   const open = useContext(OpenSearch);
   const strings = SITE_STRINGS[locale];
+  const label = getLumenSearchMessages(locale).dialog;
   return full ? (
     <Button
       type="button"
@@ -21,14 +23,15 @@ export function SearchTrigger({ full = false, locale = 'en' }: { full?: boolean;
       {strings.searchButtonFull}
     </Button>
   ) : (
-    <Tooltip title={strings.searchTooltip}>
+    <Tooltip title={label + ' (/)'}>
       <span>
         <IconButton
           type="button"
           disabled={!open}
           onClick={open ?? undefined}
           aria-haspopup="dialog"
-          aria-label={strings.searchAria}
+          aria-label={label}
+          aria-keyshortcuts="/ Control+k Meta+k"
           data-open-search=""
         >
           <SearchIcon />
