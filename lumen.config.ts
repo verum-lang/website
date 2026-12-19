@@ -17,7 +17,7 @@ export default defineLumenConfig({
   clientEntry: 'src/site/client.ts',
   locales: {
     defaultLocale: 'en',
-    locales: ['en', 'ru'],
+    locales: ['en', 'ru', 'uk', 'es', 'fr', 'de', 'ja', 'zh'],
   },
   islands: documentIslands,
   gates: [conformanceGate],

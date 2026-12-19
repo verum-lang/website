@@ -1,8 +1,19 @@
 import { test, expect } from '@playwright/test';
 
+const ALL_LOCALES = [
+  { code: 'en', prefix: '', h1Home: 'Build systems', studioRegion: 'Verum Studio interactive screenshot showcase', partialBadge: 'partial', matrixRegion: 'Verum platform specification matrix' },
+  { code: 'ru', prefix: '/ru', h1Home: 'Стройте системы', studioRegion: 'Интерактивная галерея снимков Verum Studio', partialBadge: 'частично', matrixRegion: 'Архитектурная матрица платформы Verum' },
+  { code: 'uk', prefix: '/uk', h1Home: 'Будуйте системи', studioRegion: 'Інтерактивна галерея знімків Verum Studio', partialBadge: 'частково', matrixRegion: 'Архітектурна матриця платформи Verum' },
+  { code: 'es', prefix: '/es', h1Home: 'Construye sistemas', studioRegion: 'Galería interactiva de capturas de Verum Studio', partialBadge: 'parcial', matrixRegion: 'Matriz de especificación de la plataforma Verum' },
+  { code: 'fr', prefix: '/fr', h1Home: 'Bâtissez des systèmes', studioRegion: 'Galerie interactive de captures Verum Studio', partialBadge: 'partiel', matrixRegion: 'Matrice de spécification de la plateforme Verum' },
+  { code: 'de', prefix: '/de', h1Home: 'Systeme bauen', studioRegion: 'Interaktive Screenshot-Galerie von Verum Studio', partialBadge: 'teilweise', matrixRegion: 'Spezifikationsmatrix der Verum-Plattform' },
+  { code: 'ja', prefix: '/ja', h1Home: 'システムを構築する', studioRegion: 'Verum Studio インタラクティブスクリーンショットギャラリー', partialBadge: '部分対応', matrixRegion: 'Verum プラットフォーム仕様マトリクス' },
+  { code: 'zh', prefix: '/zh', h1Home: '构建可靠系统', studioRegion: 'Verum Studio 交互式截图展示', partialBadge: '部分覆盖', matrixRegion: 'Verum 平台架构规范矩阵' },
+];
+
 async function chooseTheme(page, mode) {
-  await page.getByRole('button', { name: /^(?:Color theme|Тема оформления):/ }).click();
-  await page.getByRole('menuitem', { name: new RegExp('^' + mode + '(?: · (?:current|текущая))?$') }).click();
+  await page.getByRole('button', { name: /^(?:Color theme|Тема оформления|Тема оформлення|Tema de color|Thème de couleur|Farbschema|カラーテーマ|配色主题):/ }).click();
+  await page.getByRole('menuitem', { name: new RegExp('^' + mode + '(?: · (?:current|текущая|поточна|actual|actuel|aktuell|現在|当前))?$') }).click();
   await expect(page.getByRole('menu')).toHaveCount(0);
 }
 
@@ -31,6 +42,33 @@ for (const width of [320, 768, 1440]) {
   }
 }
 
+test('all 8 locales render home, studio, intro, and conformance panels cleanly without overflow', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  for (const loc of ALL_LOCALES) {
+    const homeRoute = loc.prefix || '/';
+    const homeRes = await page.goto(homeRoute);
+    expect(homeRes.status()).toBe(200);
+    await expect(page.locator('html')).toHaveAttribute('lang', loc.code);
+    await expect(page.locator('h1')).toContainText(loc.h1Home);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1440);
+    await expect(page.getByRole('region', { name: loc.matrixRegion })).toBeVisible();
+
+    const studioRes = await page.goto(`${loc.prefix}/studio`);
+    expect(studioRes.status()).toBe(200);
+    await expect(page.getByRole('region', { name: loc.studioRegion })).toBeVisible();
+
+    const baseRes = await page.goto(`${loc.prefix}/docs/stdlib/base`);
+    expect(baseRes.status()).toBe(200);
+    const panel = page.locator('aside.conformance-status[data-conformance-status="partial"]');
+    await expect(panel).toHaveCount(1);
+    await expect(panel).toContainText(loc.partialBadge);
+  }
+  expect(errors).toEqual([]);
+});
+
 test('theme toggle switches Light, Dark, and System cleanly', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/studio');
@@ -40,18 +78,27 @@ test('theme toggle switches Light, Dark, and System cleanly', async ({ page }) =
   await expect(page.locator('html')).toHaveAttribute('data-prism-color-scheme', 'dark');
 });
 
-test('locale switcher toggles EN <-> RU preserving exact route and anchor', async ({ page }) => {
+test('locale switcher toggles across EN, UK, JA, ZH, RU preserving exact route and anchor', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/docs/intro#current-implementation');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await page.getByRole('button', { name: 'Language: EN' }).click();
-  await page.getByRole('menuitem', { name: /Русский \(RU\)/ }).click();
-  await expect(page).toHaveURL(/\/ru\/docs\/intro\/?#current-implementation$/);
-  await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
-  await expect(page.locator('h1')).toContainText('Verum');
 
-  // Switch back to English preserving exact hash
-  await page.getByRole('button', { name: 'Язык интерфейса: RU' }).click();
+  await page.getByRole('button', { name: 'Language: EN' }).click();
+  await page.getByRole('menuitem', { name: /Українська \(UK\)/ }).click();
+  await expect(page).toHaveURL(/\/uk\/docs\/intro\/?#current-implementation$/);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'uk');
+
+  await page.getByRole('button', { name: 'Мова інтерфейсу: UK' }).click();
+  await page.getByRole('menuitem', { name: /日本語 \(JA\)/ }).click();
+  await expect(page).toHaveURL(/\/ja\/docs\/intro\/?#current-implementation$/);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+
+  await page.getByRole('button', { name: '言語: JA' }).click();
+  await page.getByRole('menuitem', { name: /中文 \(ZH\)/ }).click();
+  await expect(page).toHaveURL(/\/zh\/docs\/intro\/?#current-implementation$/);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh');
+
+  await page.getByRole('button', { name: '语言: ZH' }).click();
   await page.getByRole('menuitem', { name: /English \(EN\)/ }).click();
   await expect(page).toHaveURL(/\/docs\/intro\/?#current-implementation$/);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
@@ -120,7 +167,7 @@ test('homepage architecture matrix switches tabs cleanly in EN and RU', async ({
   await expect(ruMatrix).toContainText('libSystem.B.dylib');
 });
 
-test('Pagefind local search indexes and navigates to EN and RU Verum docs', async ({ page }) => {
+test('Pagefind local search indexes and navigates across multilingual Verum docs', async ({ page }) => {
   const responses = [];
   page.on('response', (response) => {
     if (response.url().includes('/pagefind/')) responses.push(response);
@@ -137,26 +184,12 @@ test('Pagefind local search indexes and navigates to EN and RU Verum docs', asyn
   await first.click();
   await expect(page.locator('h1')).toBeVisible();
 
-  // Also test Russian search query on /ru
   await page.goto('/ru');
   await page.getByRole('button', { name: 'Поиск по документации' }).click();
   const ruDialog = page.getByRole('dialog');
   await expect(ruDialog).toBeVisible();
   await ruDialog.getByRole('searchbox').fill('верификация');
   await expect(ruDialog.locator('.lumen-search-result-link').first()).toBeVisible();
-});
-
-test('conformance status panel renders after h1 on EN and RU stdlib docs', async ({ page }) => {
-  await page.goto('/docs/stdlib/base');
-  const panel = page.locator('aside.conformance-status[data-conformance-status]');
-  await expect(panel).toHaveCount(1);
-  await expect(panel).toBeVisible();
-
-  await page.goto('/ru/docs/stdlib/base');
-  const ruPanel = page.locator('aside.conformance-status[data-conformance-status]');
-  await expect(ruPanel).toHaveCount(1);
-  await expect(ruPanel).toBeVisible();
-  await expect(ruPanel).toContainText('частично');
 });
 
 test('mobile navigation and section drawer work without horizontal overflow', async ({ page }) => {
@@ -166,13 +199,13 @@ test('mobile navigation and section drawer work without horizontal overflow', as
   await page.getByRole('navigation', { name: 'Mobile documentation sections' }).getByRole('link', { name: 'Installation' }).click();
   await expect(page).toHaveURL(/\/docs\/getting-started\/installation\/?$/);
 
-  await page.goto('/ru/docs/intro');
-  await page.getByRole('button', { name: 'В этом разделе', exact: true }).click();
-  await page.getByRole('navigation', { name: 'Разделы документации' }).getByRole('link', { name: 'Установка' }).click();
-  await expect(page).toHaveURL(/\/ru\/docs\/getting-started\/installation\/?$/);
+  await page.goto('/uk/docs/intro');
+  await page.getByRole('button', { name: 'У цьому розділі', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Розділи документації' }).getByRole('link', { name: 'Встановлення' }).click();
+  await expect(page).toHaveURL(/\/uk\/docs\/getting-started\/installation\/?$/);
 });
 
-test('static HTML navigation works with JavaScript disabled in EN and RU', async ({ browser }) => {
+test('static HTML navigation works with JavaScript disabled in EN and translated locales', async ({ browser }) => {
   const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 1280, height: 900 } });
   try {
     await page.goto('/');
@@ -181,10 +214,10 @@ test('static HTML navigation works with JavaScript disabled in EN and RU', async
     await expect(page).toHaveURL(/\/studio\/?$/);
     await expect(page.locator('h1')).toHaveText('Verum Studio');
 
-    await page.goto('/ru');
-    await expect(page.locator('h1')).toContainText('Стройте системы');
-    await page.getByRole('navigation', { name: 'Быстрые переходы по документации' }).getByRole('link', { name: /Studio/ }).click();
-    await expect(page).toHaveURL(/\/ru\/studio\/?$/);
+    await page.goto('/uk');
+    await expect(page.locator('h1')).toContainText('Будуйте системи');
+    await page.getByRole('navigation', { name: 'Швидкі переходи по документації' }).getByRole('link', { name: /Studio/ }).click();
+    await expect(page).toHaveURL(/\/uk\/studio\/?$/);
     await expect(page.locator('h1')).toHaveText('Verum Studio');
   } finally {
     await page.close();

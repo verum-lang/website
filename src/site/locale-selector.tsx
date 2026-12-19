@@ -2,19 +2,18 @@ import React from 'react';
 import { Button } from '@omnitron-dev/prism/ui';
 import { Menu, useMenu } from '@omnitron-dev/prism/components';
 import { ChevronDownIcon } from '@omnitron-dev/prism/icons';
-import { SITE_STRINGS, type SiteLocale } from './i18n.ts';
+import { LOCALE_INFO, SITE_STRINGS, SUPPORTED_LOCALES, type SiteLocale } from './i18n.ts';
 
 export interface LocaleSelectorProps {
   locale: SiteLocale;
-  enHref: string;
-  ruHref: string;
+  hrefs: Record<SiteLocale, string>;
   disabled?: boolean;
 }
 
-export function LocaleSelector({ locale, enHref, ruHref, disabled = false }: LocaleSelectorProps) {
+export function LocaleSelector({ locale, hrefs, disabled = false }: LocaleSelectorProps) {
   const { open, handleOpen, menuProps } = useMenu();
   const strings = SITE_STRINGS[locale];
-  const currentCode = locale.toUpperCase();
+  const currentCode = LOCALE_INFO[locale].shortLabel;
 
   const navigate = (href: string) => {
     if (typeof window === 'undefined') return;
@@ -50,19 +49,15 @@ export function LocaleSelector({ locale, enHref, ruHref, disabled = false }: Loc
       </Button>
       <Menu
         {...menuProps}
-        minWidth={170}
-        items={[
-          {
-            key: 'en',
-            label: `English (EN)${locale === 'en' ? ` · ${strings.themeCurrent}` : ''}`,
-            onClick: () => navigate(enHref),
-          },
-          {
-            key: 'ru',
-            label: `Русский (RU)${locale === 'ru' ? ` · ${strings.themeCurrent}` : ''}`,
-            onClick: () => navigate(ruHref),
-          },
-        ]}
+        minWidth={190}
+        items={SUPPORTED_LOCALES.map((loc) => {
+          const info = LOCALE_INFO[loc];
+          return {
+            key: loc,
+            label: `${info.nativeName} (${info.shortLabel})${locale === loc ? ` · ${strings.themeCurrent}` : ''}`,
+            onClick: () => navigate(hrefs[loc] ?? '/'),
+          };
+        })}
       />
     </>
   );

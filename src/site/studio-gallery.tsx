@@ -5,6 +5,7 @@ import { Tabs } from '@omnitron-dev/prism/components/tabs';
 import { Box, Button, Chip, IconButton, Stack, Typography } from '@omnitron-dev/prism/ui';
 import { FullscreenIcon, ThemeModeIcon } from '@omnitron-dev/prism/icons';
 import { resolveLocale, type SiteLocale } from './i18n.ts';
+import { EXTRA_STUDIO_COPY } from './studio-locales.ts';
 
 export interface StudioScreen {
   id: string;
@@ -19,24 +20,23 @@ export interface StudioScreen {
   altDark: string;
 }
 
-const STUDIO_COPY: Record<
-  SiteLocale,
-  {
-    eyebrow: string;
-    subtitle: string;
-    regionAria: string;
-    tabsAria: string;
-    switcherAria: string;
-    autoLabel: (dark: boolean) => string;
-    darkBtn: string;
-    lightBtn: string;
-    compareBtn: string;
-    darkBadge: string;
-    lightBadge: string;
-    zoomTitle: string;
-    screens: StudioScreen[];
-  }
-> = {
+export interface StudioLocaleCopy {
+  eyebrow: string;
+  subtitle: string;
+  regionAria: string;
+  tabsAria: string;
+  switcherAria: string;
+  autoLabel: (dark: boolean) => string;
+  darkBtn: string;
+  lightBtn: string;
+  compareBtn: string;
+  darkBadge: string;
+  lightBadge: string;
+  zoomTitle: string;
+  screens: StudioScreen[];
+}
+
+const STUDIO_COPY: Record<SiteLocale, StudioLocaleCopy> = {
   en: {
     eyebrow: 'VERUM STUDIO · LIVE CAPTURE GALLERY',
     subtitle: 'Captured directly from running verum-studio in both Dark and Light themes. Click any frame to inspect full screen.',
@@ -199,6 +199,7 @@ const STUDIO_COPY: Record<
       },
     ],
   },
+  ...EXTRA_STUDIO_COPY,
 };
 
 type PreviewThemeMode = 'follow' | 'dark' | 'light' | 'compare';

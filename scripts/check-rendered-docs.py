@@ -115,10 +115,8 @@ def self_test():
 def main():
     self_test()
     build = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'build'
-    files = sorted(
-        list((build / 'docs').rglob('*.html'))
-        + (list((build / 'ru' / 'docs').rglob('*.html')) if (build / 'ru' / 'docs').exists() else [])
-    )
+    doc_roots = [build / 'docs'] + [build / loc / 'docs' for loc in ('ru', 'uk', 'es', 'fr', 'de', 'ja', 'zh')]
+    files = sorted(p for root_dir in doc_roots if root_dir.exists() for p in root_dir.rglob('*.html'))
     if not files:
         print(f'FAIL: no rendered docs found in {build / "docs"}')
         return 1

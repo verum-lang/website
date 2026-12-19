@@ -13,11 +13,21 @@ import { VerumBrand } from './brand.tsx';
 import { documentNavigation } from './document-navigation.ts';
 import { injectConformancePanel, parseConformanceFrontmatter } from './conformance-panel.tsx';
 import { SearchTrigger } from './search-trigger.tsx';
-import { Home, verumSourceExample, verumCliExampleEn, verumCliExampleRu } from './home.tsx';
+import { Home, VERUM_CLI_EXAMPLES, verumSourceExample } from './home.tsx';
 import { ThemeSelectorPlaceholder } from './theme-selector.tsx';
 import { LocaleSelector } from './locale-selector.tsx';
 import { MainNavigation, MobileNavigation, SectionNavigation, SECTIONS_BY_LOCALE } from './navigation.tsx';
-import { SITE_STRINGS, localizeRoute, resolveLocale, type SiteLocale } from './i18n.ts';
+import {
+  LOCALE_INFO,
+  SITE_STRINGS,
+  SUPPORTED_LOCALES,
+  TRANSLATED_LOCALES,
+  localeFromRoute,
+  localizeRoute,
+  resolveLocale,
+  stripLocalePrefix,
+  type SiteLocale,
+} from './i18n.ts';
 
 interface FooterGroup {
   id: string;
@@ -25,139 +35,164 @@ interface FooterGroup {
   links: readonly { label: string; href: string }[];
 }
 
-const FOOTER_GROUPS_BY_LOCALE: Record<SiteLocale, readonly FooterGroup[]> = {
-  en: [
-    {
-      id: 'learn',
-      title: 'Learn',
-      links: [
-        { label: 'Introduction', href: '/docs/intro' },
-        { label: 'Installation', href: '/docs/getting-started/installation' },
-        { label: 'Language tour', href: '/docs/getting-started/tour' },
-        { label: 'Tutorials', href: '/docs/tutorials' },
-        { label: 'Cookbook', href: '/docs/cookbook' },
-      ],
-    },
-    {
-      id: 'language',
-      title: 'Language & Stdlib',
-      links: [
-        { label: 'Syntax & types', href: '/docs/language/types' },
-        { label: 'Refinement types', href: '/docs/language/refinement-types' },
-        { label: 'Memory & CBGR', href: '/docs/language/memory-model' },
-        { label: 'Context system', href: '/docs/language/context-system' },
-        { label: 'Standard library', href: '/docs/stdlib/overview' },
-      ],
-    },
-    {
-      id: 'platform',
-      title: 'Verification & Architecture',
-      links: [
-        { label: 'Verification overview', href: '/docs/category/verification' },
-        { label: 'Architecture as types', href: '/docs/architecture-types' },
-        { label: 'Compilation pipeline', href: '/docs/architecture/compilation-pipeline' },
-        { label: 'No-libc AOT', href: '/docs/architecture/no-libc-architecture' },
-        { label: 'Trusted kernel', href: '/docs/architecture/trusted-kernel' },
-      ],
-    },
-    {
-      id: 'tools',
-      title: 'Tools & Reference',
-      links: [
-        { label: 'Verum Studio', href: '/studio' },
-        { label: 'Studio manual', href: '/docs/tooling/studio' },
-        { label: 'CLI reference', href: '/docs/reference/cli-commands' },
-        { label: 'Grammar (EBNF)', href: '/docs/reference/grammar-ebnf' },
-        { label: 'Blog & essays', href: '/blog' },
-        { label: 'Source on GitHub ↗', href: 'https://github.com/verum-lang/verum' },
-      ],
-    },
-  ],
-  ru: [
-    {
-      id: 'learn',
-      title: 'Обучение',
-      links: [
-        { label: 'Введение', href: '/ru/docs/intro' },
-        { label: 'Установка', href: '/ru/docs/getting-started/installation' },
-        { label: 'Тур по языку', href: '/ru/docs/getting-started/tour' },
-        { label: 'Руководства', href: '/ru/docs/tutorials' },
-        { label: 'Книга рецептов', href: '/ru/docs/cookbook' },
-      ],
-    },
-    {
-      id: 'language',
-      title: 'Язык и библиотека',
-      links: [
-        { label: 'Синтаксис и типы', href: '/ru/docs/language/types' },
-        { label: 'Типы-уточнения', href: '/ru/docs/language/refinement-types' },
-        { label: 'Память и CBGR', href: '/ru/docs/language/memory-model' },
-        { label: 'Система контекстов', href: '/ru/docs/language/context-system' },
-        { label: 'Стандартная библиотека', href: '/ru/docs/stdlib/overview' },
-      ],
-    },
-    {
-      id: 'platform',
-      title: 'Верификация и архитектура',
-      links: [
-        { label: 'Обзор верификации', href: '/ru/docs/category/verification' },
-        { label: 'Архитектура как типы', href: '/ru/docs/architecture-types' },
-        { label: 'Конвейер компиляции', href: '/ru/docs/architecture/compilation-pipeline' },
-        { label: 'AOT без libc', href: '/ru/docs/architecture/no-libc-architecture' },
-        { label: 'Доверенное ядро', href: '/ru/docs/architecture/trusted-kernel' },
-      ],
-    },
-    {
-      id: 'tools',
-      title: 'Инструменты и справочник',
-      links: [
-        { label: 'Verum Studio', href: '/ru/studio' },
-        { label: 'Руководство Studio', href: '/ru/docs/tooling/studio' },
-        { label: 'Справочник CLI', href: '/ru/docs/reference/cli-commands' },
-        { label: 'Грамматика (EBNF)', href: '/ru/docs/reference/grammar-ebnf' },
-        { label: 'Блог и эссе', href: '/ru/blog' },
-        { label: 'Исходники на GitHub ↗', href: 'https://github.com/verum-lang/verum' },
-      ],
-    },
-  ],
+const FOOTER_LABELS_BY_LOCALE: Record<
+  SiteLocale,
+  {
+    groups: [string, string, string, string];
+    learn: [string, string, string, string, string];
+    language: [string, string, string, string, string];
+    platform: [string, string, string, string, string];
+    tools: [string, string, string, string, string, string];
+  }
+> = {
+  en: {
+    groups: ['Learn', 'Language & Stdlib', 'Verification & Architecture', 'Tools & Reference'],
+    learn: ['Introduction', 'Installation', 'Language tour', 'Tutorials', 'Cookbook'],
+    language: ['Syntax & types', 'Refinement types', 'Memory & CBGR', 'Context system', 'Standard library'],
+    platform: ['Verification overview', 'Architecture as types', 'Compilation pipeline', 'No-libc AOT', 'Trusted kernel'],
+    tools: ['Verum Studio', 'Studio manual', 'CLI reference', 'Grammar (EBNF)', 'Blog & essays', 'Source on GitHub ↗'],
+  },
+  ru: {
+    groups: ['Обучение', 'Язык и библиотека', 'Верификация и архитектура', 'Инструменты и справочник'],
+    learn: ['Введение', 'Установка', 'Тур по языку', 'Руководства', 'Книга рецептов'],
+    language: ['Синтаксис и типы', 'Типы-уточнения', 'Память и CBGR', 'Система контекстов', 'Стандартная библиотека'],
+    platform: ['Обзор верификации', 'Архитектура как типы', 'Конвейер компиляции', 'AOT без libc', 'Доверенное ядро'],
+    tools: ['Verum Studio', 'Руководство Studio', 'Справочник CLI', 'Грамматика (EBNF)', 'Блог и эссе', 'Исходники на GitHub ↗'],
+  },
+  uk: {
+    groups: ['Навчання', 'Мова і бібліотека', 'Верифікація та архітектура', 'Інструменти і довідник'],
+    learn: ['Вступ', 'Встановлення', 'Тур мовою', 'Посібники', 'Книга рецептів'],
+    language: ['Синтаксис і типи', 'Типи-уточнення', 'Пам’ять і CBGR', 'Система контекстів', 'Стандартна бібліотека'],
+    platform: ['Огляд верифікації', 'Архітектура як типи', 'Конвеєр компіляції', 'AOT без libc', 'Довірене ядро'],
+    tools: ['Verum Studio', 'Посібник Studio', 'Довідник CLI', 'Граматика (EBNF)', 'Блог та есе', 'Вихідний код на GitHub ↗'],
+  },
+  es: {
+    groups: ['Aprender', 'Lenguaje y biblioteca', 'Verificación y arquitectura', 'Herramientas y referencia'],
+    learn: ['Introducción', 'Instalación', 'Recorrido del lenguaje', 'Tutoriales', 'Recetario'],
+    language: ['Sintaxis y tipos', 'Tipos de refinamiento', 'Memoria y CBGR', 'Sistema de contextos', 'Biblioteca estándar'],
+    platform: ['Resumen de verificación', 'Arquitectura como tipos', 'Pipeline de compilación', 'AOT sin libc', 'Núcleo confiable'],
+    tools: ['Verum Studio', 'Manual de Studio', 'Referencia CLI', 'Gramática (EBNF)', 'Blog y ensayos', 'Código en GitHub ↗'],
+  },
+  fr: {
+    groups: ['Apprendre', 'Langage et bibliothèque', 'Vérification et architecture', 'Outils et référence'],
+    learn: ['Introduction', 'Installation', 'Tour du langage', 'Tutoriels', 'Recettes'],
+    language: ['Syntaxe et types', 'Types de raffinement', 'Mémoire et CBGR', 'Système de contextes', 'Bibliothèque standard'],
+    platform: ['Aperçu vérification', 'Architecture comme types', 'Pipeline de compilation', 'AOT sans libc', 'Noyau de confiance'],
+    tools: ['Verum Studio', 'Manuel Studio', 'Référence CLI', 'Grammaire (EBNF)', 'Blog et essais', 'Code sur GitHub ↗'],
+  },
+  de: {
+    groups: ['Lernen', 'Sprache & Bibliothek', 'Verifikation & Architektur', 'Werkzeuge & Referenz'],
+    learn: ['Einführung', 'Installation', 'Sprachtour', 'Tutorials', 'Kochbuch'],
+    language: ['Syntax & Typen', 'Verfeinerungstypen', 'Speicher & CBGR', 'Kontextsystem', 'Standardbibliothek'],
+    platform: ['Verifikationsübersicht', 'Architektur als Typen', 'Kompilierungspipeline', 'Zero-libc AOT', 'Vertrauenswürdiger Kernel'],
+    tools: ['Verum Studio', 'Studio-Handbuch', 'CLI-Referenz', 'Grammatik (EBNF)', 'Blog & Essays', 'Quellcode auf GitHub ↗'],
+  },
+  ja: {
+    groups: ['学ぶ', '言語と標準ライブラリ', '検証とアーキテクチャ', 'ツールとリファレンス'],
+    learn: ['はじめに', 'インストール', '言語ツアー', 'チュートリアル', 'クックブック'],
+    language: ['構文と型', '篩型', 'メモリと CBGR', 'コンテキストシステム', '標準ライブラリ'],
+    platform: ['検証の概要', '型としてのアーキテクチャ', 'コンパイルパイプライン', 'Zero-libc AOT', '信頼カーネル'],
+    tools: ['Verum Studio', 'Studio マニュアル', 'CLI リファレンス', '文法 (EBNF)', 'ブログ・論考', 'GitHub ソース ↗'],
+  },
+  zh: {
+    groups: ['学习指南', '语言与标准库', '验证与架构', '工具与参考'],
+    learn: ['简介', '安装指南', '语言导览', '分步教程', '实用手册'],
+    language: ['语法与类型', '精化类型', '内存与 CBGR', '上下文系统', '标准库'],
+    platform: ['验证概览', '架构即类型', '编译流水线', '无 libc AOT', '可信证明内核'],
+    tools: ['Verum Studio', 'Studio 使用手册', 'CLI 参考', '语法规范 (EBNF)', '博客与文章', 'GitHub 源码 ↗'],
+  },
 };
+
+function buildFooterGroups(locale: SiteLocale): readonly FooterGroup[] {
+  const labels = FOOTER_LABELS_BY_LOCALE[locale];
+  const l = (route: string) => localizeRoute(route, locale);
+  return [
+    {
+      id: 'learn',
+      title: labels.groups[0],
+      links: [
+        { label: labels.learn[0], href: l('/docs/intro') },
+        { label: labels.learn[1], href: l('/docs/getting-started/installation') },
+        { label: labels.learn[2], href: l('/docs/getting-started/tour') },
+        { label: labels.learn[3], href: l('/docs/tutorials') },
+        { label: labels.learn[4], href: l('/docs/cookbook') },
+      ],
+    },
+    {
+      id: 'language',
+      title: labels.groups[1],
+      links: [
+        { label: labels.language[0], href: l('/docs/language/types') },
+        { label: labels.language[1], href: l('/docs/language/refinement-types') },
+        { label: labels.language[2], href: l('/docs/language/memory-model') },
+        { label: labels.language[3], href: l('/docs/language/context-system') },
+        { label: labels.language[4], href: l('/docs/stdlib/overview') },
+      ],
+    },
+    {
+      id: 'platform',
+      title: labels.groups[2],
+      links: [
+        { label: labels.platform[0], href: l('/docs/category/verification') },
+        { label: labels.platform[1], href: l('/docs/architecture-types') },
+        { label: labels.platform[2], href: l('/docs/architecture/compilation-pipeline') },
+        { label: labels.platform[3], href: l('/docs/architecture/no-libc-architecture') },
+        { label: labels.platform[4], href: l('/docs/architecture/trusted-kernel') },
+      ],
+    },
+    {
+      id: 'tools',
+      title: labels.groups[3],
+      links: [
+        { label: labels.tools[0], href: l('/studio') },
+        { label: labels.tools[1], href: l('/docs/tooling/studio') },
+        { label: labels.tools[2], href: l('/docs/reference/cli-commands') },
+        { label: labels.tools[3], href: l('/docs/reference/grammar-ebnf') },
+        { label: labels.tools[4], href: l('/blog') },
+        { label: labels.tools[5], href: 'https://github.com/verum-lang/verum' },
+      ],
+    },
+  ];
+}
 
 function canonicalDocId(doc: LumenPageLayoutProps['document']): string {
   const explicit = doc.frontmatter?.['canonicalId'];
   if (typeof explicit === 'string' && explicit.trim()) return explicit.trim();
-  const locale = resolveLocale(doc.locale);
-  if (locale === 'ru' && doc.id.startsWith('ru/')) return doc.id.slice(3);
+  const locale = resolveLocale(doc.locale ?? localeFromRoute(doc.routePath));
+  if (locale !== 'en' && doc.id.startsWith(`${locale}/`)) return doc.id.slice(locale.length + 1);
   return doc.id;
 }
 
+const LOCALE_SIDEBAR_PREFIX_RE = /^(?:ru|uk|es|fr|de|ja|zh)-/;
+
 export function SiteLayout({ children, document: doc, documents, config }: LumenPageLayoutProps) {
   if (!doc.routePath) throw new Error(`Page document has no public route: ${doc.id}`);
-  const locale = resolveLocale(doc.locale ?? (doc.routePath === '/ru' || doc.routePath.startsWith('/ru/') ? 'ru' : 'en'));
+  const locale = resolveLocale(doc.locale ?? localeFromRoute(doc.routePath));
   const strings = SITE_STRINGS[locale];
   const sections = SECTIONS_BY_LOCALE[locale];
-  const footerGroups = FOOTER_GROUPS_BY_LOCALE[locale];
+  const footerGroups = buildFooterGroups(locale);
 
   const byId = new Map(documents.map((document) => [document.id, document]));
   const byRoute = new Map(documents.map((document) => [document.routePath, document]));
 
-  // Resolve exact EN <-> RU counterpart route using Lumen's canonicalId relation.
+  // Resolve exact counterpart routes across all 7 locales using Lumen's canonicalId relation.
   const myCanonical = canonicalDocId(doc);
-  let enHref = '/';
-  let ruHref = '/ru';
+  const hrefs = {} as Record<SiteLocale, string>;
   for (const candidate of documents) {
     if (!candidate.routePath) continue;
     if (canonicalDocId(candidate) === myCanonical) {
-      const candidateLocale = resolveLocale(
-        candidate.locale ?? (candidate.routePath === '/ru' || candidate.routePath.startsWith('/ru/') ? 'ru' : 'en'),
-      );
-      if (candidateLocale === 'en') enHref = candidate.routePath;
-      else if (candidateLocale === 'ru') ruHref = candidate.routePath;
+      const candidateLocale = resolveLocale(candidate.locale ?? localeFromRoute(candidate.routePath));
+      hrefs[candidateLocale] = candidate.routePath;
     }
   }
-  if (locale === 'en') enHref = doc.routePath;
-  if (locale === 'ru') ruHref = doc.routePath;
-  const fallbackRu = localizeRoute(enHref, 'ru');
-  if (ruHref === '/ru' && enHref !== '/' && byRoute.has(fallbackRu)) ruHref = fallbackRu;
+  hrefs[locale] = doc.routePath;
+  const enBase = hrefs.en ?? stripLocalePrefix(doc.routePath);
+  for (const loc of SUPPORTED_LOCALES) {
+    if (!hrefs[loc]) {
+      const candidate = localizeRoute(enBase, loc);
+      hrefs[loc] = byRoute.has(candidate) ? candidate : loc === 'en' ? '/' : `/${loc}`;
+    }
+  }
 
   const contains = (items: LumenSidebarItem[]): boolean =>
     items.some((item) =>
@@ -166,18 +201,20 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
         : item.type === 'category' && (item.href === doc.routePath || contains(item.items)),
     );
 
-  // Match only sidebars belonging to the active locale (ru-* for Russian, non-ru-* for English).
-  const group = Object.entries(config.sidebars).find(
-    ([name, items]) => (locale === 'ru' ? name.startsWith('ru-') : !name.startsWith('ru-')) && contains(items),
-  );
+  // Match only sidebars belonging to the active locale.
+  const group = Object.entries(config.sidebars).find(([name, items]) => {
+    const matchesLocale =
+      locale === 'en' ? !LOCALE_SIDEBAR_PREFIX_RE.test(name) : name.startsWith(`${locale}-`);
+    return matchesLocale && contains(items);
+  });
   const items = group?.[1] ?? [];
   const isHome = doc.frontmatter?.layout === 'home';
-  const isStudioPage = doc.routePath === '/studio' || doc.routePath === '/ru/studio';
+  const isStudioPage = stripLocalePrefix(doc.routePath) === '/studio';
   const homeProps = isHome
     ? {
         locale,
         sourceCode: renderCodeBlockHtml(verumSourceExample, 'verum'),
-        cliCode: renderCodeBlockHtml(locale === 'ru' ? verumCliExampleRu : verumCliExampleEn, 'bash'),
+        cliCode: renderCodeBlockHtml(VERUM_CLI_EXAMPLES[locale], 'bash'),
       }
     : null;
 
@@ -194,17 +231,17 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
     currentPath: doc.routePath,
     sectionId: section?.id ?? null,
     locale,
-    alternateHref: locale === 'en' ? ruHref : enHref,
-    alternateLabel: locale === 'en' ? 'Русский (RU)' : 'English (EN)',
+    localeHrefs: hrefs,
   };
 
-  const homeHref = locale === 'ru' ? '/ru' : '/';
+  const homeHref = locale === 'en' ? '/' : `/${locale}`;
   const docsIntroHref = localizeRoute('/docs/intro', locale);
   const studioHref = localizeRoute('/studio', locale);
 
   const ancestors = new Map<string, string>();
   if (section) {
-    if (section.id === 'studio' || section.id === 'ru-studio') {
+    const baseSectionId = section.id.replace(LOCALE_SIDEBAR_PREFIX_RE, '');
+    if (baseSectionId === 'studio') {
       ancestors.set(homeHref, strings.homeLabel);
       ancestors.set(studioHref, strings.studioLabel);
     } else {
@@ -217,7 +254,7 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
   } else {
     ancestors.set(homeHref, strings.homeLabel);
     const segments = doc.routePath.split('/').filter(Boolean);
-    const startDepth = locale === 'ru' ? 2 : 1;
+    const startDepth = locale === 'en' ? 1 : 2;
     for (let depth = startDepth; depth < segments.length; depth++) {
       const href = '/' + segments.slice(0, depth).join('/');
       const parent = byRoute.get(href);
@@ -241,24 +278,24 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
     </div>
   );
 
-  const docLayoutClass = [
-    items.length ? '' : 'document-standalone',
-    isStudioPage ? 'studio-page' : '',
-  ]
-    .filter(Boolean)
-    .join(' ') || undefined;
+  const docLayoutClass =
+    [items.length ? '' : 'document-standalone', isStudioPage ? 'studio-page' : ''].filter(Boolean).join(' ') ||
+    undefined;
 
   const siteUrl = config.url?.replace(/\/$/, '') ?? 'https://verum-lang.org';
 
   return (
     <PrismProvider modeStorageKey="verum-theme" defaultMode="dark" themeOverrides={verumTheme}>
-      <link rel="icon" href="/img/favicon.ico" />
       <link rel="icon" type="image/svg+xml" href="/img/verum-micro.svg" />
-      <meta property="og:image" content={`${siteUrl}/img/social-card.png`} />
+      <link rel="icon" href="/img/favicon.ico" />
       <link rel="apple-touch-icon" sizes="180x180" href="/img/apple-touch-icon.png" />
-      <link rel="alternate" hrefLang="en" href={`${siteUrl}${enHref}`} />
-      <link rel="alternate" hrefLang="ru" href={`${siteUrl}${ruHref}`} />
-      <link rel="alternate" hrefLang="x-default" href={`${siteUrl}${enHref}`} />
+      <meta property="og:image" content={`${siteUrl}/img/social-card.png`} />
+      <meta name="twitter:card" content="summary_large_image" />
+      <meta name="twitter:image" content={`${siteUrl}/img/social-card.png`} />
+      {SUPPORTED_LOCALES.map((loc) => (
+        <link key={loc} rel="alternate" hrefLang={LOCALE_INFO[loc].hrefLang} href={`${siteUrl}${hrefs[loc]}`} />
+      ))}
+      <link rel="alternate" hrefLang="x-default" href={`${siteUrl}${hrefs.en}`} />
       <link rel="preload" as="font" type="font/woff2" href="/fonts/golos-text.woff2" crossOrigin="anonymous" />
       <link rel="preload" as="font" type="font/woff2" href="/fonts/manrope.woff2" crossOrigin="anonymous" />
       <link rel="preload" as="font" type="font/woff2" href="/fonts/JetBrainsMono-Regular.woff2" crossOrigin="anonymous" />
@@ -295,9 +332,9 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
               islandId="site-locale"
               component="LocaleSelector"
               hydrate="load"
-              props={{ locale, enHref, ruHref }}
+              props={{ locale, hrefs }}
             >
-              <LocaleSelector locale={locale} enHref={enHref} ruHref={ruHref} disabled />
+              <LocaleSelector locale={locale} hrefs={hrefs} disabled />
             </PortalIslandHost>
             <PortalIslandHost islandId="site-search" component="SearchTrigger" hydrate="load" props={{ locale }}>
               <SearchTrigger locale={locale} />
@@ -462,3 +499,6 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
     </PrismProvider>
   );
 }
+
+// Keep TRANSLATED_LOCALES referenced for module clarity
+void TRANSLATED_LOCALES;

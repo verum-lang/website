@@ -17,7 +17,7 @@ export function documentNavigation(
 ): { navigation: DocSidebarItem[]; pagination: DocPaginationProps; parents: readonly Category[] } {
   const pages = new Map<string, Page>();
   const strings = SITE_STRINGS[locale];
-  const overviewLabel = locale === 'ru' ? 'Обзор' : 'Overview';
+  const overviewLabel = strings.overviewLabel;
 
   function addPage(doc: Document, categories: readonly Category[]) {
     if (!doc.routePath) throw new Error(`Sidebar document has no public route: ${doc.id}`);

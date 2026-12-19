@@ -4,8 +4,9 @@ import { ArrowRightIcon, ArrowUpRightIcon } from '@omnitron-dev/prism/icons';
 import { StudioGallery } from './studio-gallery.tsx';
 import { VerumArchitectureModel } from './verum-architecture.tsx';
 import { localizeRoute, resolveLocale, type SiteLocale } from './i18n.ts';
+import { EXTRA_CLI_EXAMPLES, EXTRA_HOME_COPY } from './home-locales.ts';
 
-interface HomeCopy {
+export interface HomeCopy {
   metaLeft: string;
   metaRight: string;
   badges: [string, string, string, string];
@@ -368,6 +369,7 @@ const HOME_COPY: Record<SiteLocale, HomeCopy> = {
       'Статический HTML, локальный поиск Pagefind, подсветка синтаксиса Verum через Shiki на этапе сборки, строгая проверка ссылок/якорей и машиночитаемые зеркала Markdown.',
     lumenLink: 'Индекс для агентов (/llms.txt) ↗',
   },
+  ...EXTRA_HOME_COPY,
 };
 
 export const verumSourceExample = `type Amount is Int { self > 0 };
@@ -424,6 +426,12 @@ verum diff-tiers src/main.vr
 verum-studio --workspace . --verum verum`;
 
 export const verumCliExample = verumCliExampleEn;
+
+export const VERUM_CLI_EXAMPLES: Record<SiteLocale, string> = {
+  en: verumCliExampleEn,
+  ru: verumCliExampleRu,
+  ...EXTRA_CLI_EXAMPLES,
+};
 
 export function Home({
   sourceCode,

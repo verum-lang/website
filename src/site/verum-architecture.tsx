@@ -13,6 +13,7 @@ import {
   Typography,
 } from '@omnitron-dev/prism/ui';
 import { resolveLocale, type SiteLocale } from './i18n.ts';
+import { EXTRA_ARCHITECTURE_MATRICES } from './architecture-locales.ts';
 
 type Tone = 'success' | 'info' | 'warning' | 'default';
 
@@ -32,7 +33,14 @@ interface MatrixTab {
   rows: MatrixRow[];
 }
 
-const MATRICES_BY_LOCALE: Record<SiteLocale, { eyebrow: string; aria: string; tabsAria: string; tabs: MatrixTab[] }> = {
+export interface ArchitectureLocaleSpec {
+  eyebrow: string;
+  aria: string;
+  tabsAria: string;
+  tabs: MatrixTab[];
+}
+
+const MATRICES_BY_LOCALE: Record<SiteLocale, ArchitectureLocaleSpec> = {
   en: {
     eyebrow: 'ARCHITECTURAL SPECIFICATION MATRIX · CURRENT IMPLEMENTATION MODEL',
     aria: 'Verum platform specification matrix',
@@ -315,6 +323,7 @@ const MATRICES_BY_LOCALE: Record<SiteLocale, { eyebrow: string; aria: string; ta
       },
     ],
   },
+  ...EXTRA_ARCHITECTURE_MATRICES,
 };
 
 /** Interactive Prism specification table for Verum's architectural invariants. */

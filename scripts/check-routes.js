@@ -3,6 +3,8 @@ import { resolve, relative, join } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
 const output = resolve(root, process.env.LUMEN_OUT_DIR || 'build');
+const TRANSLATED_LOCALES = ['ru', 'uk', 'es', 'fr', 'de', 'ja', 'zh'];
+const LOCALE_PREFIX_RE = new RegExp(`^\\/(?:${TRANSLATED_LOCALES.join('|')})(?:\\/|$)`);
 const pages = new Map();
 const failures = [];
 let collisions = 0;
@@ -56,32 +58,44 @@ const enRequiredRoutes = [
 ];
 const requiredRoutes = [
   ...enRequiredRoutes,
-  ...enRequiredRoutes.map((route) => (route === '/' ? '/ru' : `/ru${route}`)),
+  ...TRANSLATED_LOCALES.flatMap((loc) => enRequiredRoutes.map((route) => (route === '/' ? `/${loc}` : `/${loc}${route}`))),
 ];
 for (const route of requiredRoutes) {
   if (!pages.has(route)) failures.push(`Missing required route: ${route}`);
 }
 
-// Verify GitHub Pages deployment invariants
-for (const requiredFile of ['CNAME', '.nojekyll', '404.html', 'index.html', 'ru/index.html', 'blog/index.html']) {
+// Verify GitHub Pages deployment invariants across all 7 locales
+const requiredFiles = [
+  'CNAME',
+  '.nojekyll',
+  '404.html',
+  'index.html',
+  'blog/index.html',
+  ...TRANSLATED_LOCALES.flatMap((loc) => [`${loc}/index.html`, `${loc}/blog/index.html`]),
+];
+for (const requiredFile of requiredFiles) {
   if (!existsSync(join(output, requiredFile))) {
     failures.push(`Missing GitHub Pages artifact file: ${requiredFile}`);
   }
 }
 
-// Enforce exact 1-to-1 EN <-> RU route parity across the entire site.
-const enRoutes = [...pages.keys()].filter((route) => route !== '/ru' && !route.startsWith('/ru/'));
-const ruRoutes = new Set([...pages.keys()].filter((route) => route === '/ru' || route.startsWith('/ru/')));
-for (const route of enRoutes) {
-  const expectedRu = route === '/' ? '/ru' : `/ru${route}`;
-  if (!ruRoutes.has(expectedRu)) {
-    failures.push(`Missing Russian counterpart route for ${route}: expected ${expectedRu}`);
+// Enforce exact 1-to-1 route parity between EN and every translated locale.
+const enRoutes = [...pages.keys()].filter((route) => !LOCALE_PREFIX_RE.test(route));
+const localeCounts = { en: enRoutes.length };
+for (const loc of TRANSLATED_LOCALES) {
+  const locRoutes = new Set([...pages.keys()].filter((route) => route === `/${loc}` || route.startsWith(`/${loc}/`)));
+  localeCounts[loc] = locRoutes.size;
+  for (const route of enRoutes) {
+    const expected = route === '/' ? `/${loc}` : `/${loc}${route}`;
+    if (!locRoutes.has(expected)) {
+      failures.push(`Missing ${loc.toUpperCase()} counterpart route for ${route}: expected ${expected}`);
+    }
   }
-}
-for (const route of ruRoutes) {
-  const expectedEn = route === '/ru' ? '/' : route.slice(3);
-  if (!pages.has(expectedEn)) {
-    failures.push(`Orphan Russian route without English counterpart: ${route} (expected ${expectedEn})`);
+  for (const route of locRoutes) {
+    const expectedEn = route === `/${loc}` ? '/' : route.slice(loc.length + 1);
+    if (!pages.has(expectedEn)) {
+      failures.push(`Orphan ${loc.toUpperCase()} route without English counterpart: ${route} (expected ${expectedEn})`);
+    }
   }
 }
 
@@ -116,8 +130,11 @@ for (const [route, { html }] of pages) {
   }
 }
 
+const summary = Object.entries(localeCounts)
+  .map(([loc, count]) => `${count} ${loc.toUpperCase()}`)
+  .join(' / ');
 console.log(
-  `${pages.size} generated pages (${enRoutes.length} EN / ${ruRoutes.size} RU); ${collisions} Pages dir collisions; ${links} local links/assets checked; ${requiredStudioAssets.length} Studio theme captures verified`,
+  `${pages.size} generated pages (${summary}); ${collisions} Pages dir collisions; ${links} local links/assets checked; ${requiredStudioAssets.length} Studio theme captures verified`,
 );
 for (const failure of failures) console.error(failure);
 if (failures.length) process.exitCode = 1;

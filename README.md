@@ -41,23 +41,23 @@ omnitron stack start verum-docs dev --working-tree
 2. `python3 scripts/check-no-internal-artefacts.py` — enforces zero internal artefacts (commit hashes, tracker numbers, FV labels, test/LOC counts).
 3. `python3 scripts/check-doc-freshness-labels.py` — enforces zero dated status/freshness labels in reference docs.
 4. `pnpm exec lumen build` — compiles all docs and pages with `onBrokenLinks: 'throw'`, `onBrokenAnchors: 'throw'`, and the native `conformanceGate`.
-5. `node scripts/check-routes.js` — audits every emitted HTML file, meta description, unique IDs, internal links/anchors, exact 1-to-1 EN↔RU route parity, and all 20 EN+RU Studio theme captures.
-6. `python3 scripts/check-rendered-docs.py` — verifies rendered HTML has zero leaked JSX/imports and every status-bearing EN and RU page renders its conformance panel right after `<h1>`.
+5. `node scripts/check-routes.js` — audits every emitted HTML file, meta description, unique IDs, internal links/anchors, exact 1-to-1 route parity across all 8 locales (`en`, `ru`, `uk`, `es`, `fr`, `de`, `ja`, `zh`), zero GitHub Pages directory collisions, and all 20 EN+RU Studio theme captures.
+6. `python3 scripts/check-rendered-docs.py` — verifies rendered HTML has zero leaked JSX/imports and every status-bearing page across all 8 locales renders its conformance panel right after `<h1>`.
 
 ## Structure
 
 ```text
-docs/                  # English docs + 1-to-1 Russian translations under docs/ru/
-pages/                 # Home (/ and /ru), Verum Studio (/studio, /ru/studio), Blog, Search, 404, category indexes
+docs/                  # English docs + 1-to-1 translations under docs/{ru,uk,es,fr,de,ja,zh}/
+pages/                 # Home, Verum Studio, Blog, Search, 404, category indexes across all 8 locales
 src/
-  data/                # EN + ru-* sidebars.json, verum.tmLanguage.json (Shiki grammar)
-  site/                # Prism theme, bilingual SSR layout, i18n dictionary, locale switcher, Studio gallery, architecture matrix, conformance gate
+  data/                # 48 sidebars (8 locales × 6 sections) in sidebars.json, verum.tmLanguage.json (Shiki grammar)
+  site/                # Prism theme, 8-locale SSR layout, i18n dictionaries, locale switcher, Studio gallery, architecture matrix, conformance gate
 static/
   fonts/               # Self-hosted Manrope, Golos Text, JetBrains Mono
-  img/                 # Verum emblems and Light/Dark EN + RU Verum Studio captures (img/studio/, img/studio/ru/)
+  img/                 # Verum SVG brand marks and Light/Dark EN + RU Verum Studio captures (img/studio/, img/studio/ru/)
 scripts/               # Content, artefact, freshness, route/i18n parity, and rendered-HTML verification gates
-tests/                 # Playwright Chromium acceptance suite (EN + RU, Light & Dark, 320/768/1440px)
-lumen.config.ts        # Lumen corpus, locales (en/ru), layout, island registry, gates, and sidebars
+tests/                 # Playwright Chromium acceptance suite (8 locales, brand marks, Light & Dark, 320/768/1440px)
+lumen.config.ts        # Lumen corpus, locales (en/ru/uk/es/fr/de/ja/zh), layout, island registry, gates, and sidebars
 omnitron.config.js     # Local Omnitron dev stack definition
 ```
 
