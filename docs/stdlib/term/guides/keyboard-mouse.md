@@ -1,6 +1,6 @@
 ---
 sidebar_position: 4
-title: Keyboard &amp; mouse
+title: Keyboard & mouse
 description: Handling input at every level — from KeyCode pattern-match to SGR mouse.
 ---
 

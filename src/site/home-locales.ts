@@ -40,7 +40,7 @@ export const EXTRA_HOME_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, HomeCopy>
     tool1Desc: 'LSP, лінт, реплей доведень і квитанції',
     tool2Tag: 'БІБЛІОТЕКИ',
     tool2Title: 'Стандартна бібліотека',
-    tool2Desc: '51 модуль Verum поверх VBC-інтринсиків',
+    tool2Desc: '53 модулі Verum поверх VBC-інтринсиків',
     shortcutsAria: 'Швидкі переходи по документації',
     shortcuts: [
       ['01 · Старт', 'Встановлення і перша програма', '/docs/getting-started/first-hour'],
@@ -185,7 +185,7 @@ export const EXTRA_HOME_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, HomeCopy>
     tool1Desc: 'LSP, lint, reproducción de pruebas y recibos',
     tool2Tag: 'BIBLIOTECAS',
     tool2Title: 'Biblioteca estándar',
-    tool2Desc: '51 módulos Verum sobre intrínsecos VBC',
+    tool2Desc: '53 módulos Verum sobre intrínsecos VBC',
     shortcutsAria: 'Accesos directos de documentación',
     shortcuts: [
       ['01 · Inicio', 'Instalación y primer programa', '/docs/getting-started/first-hour'],
@@ -330,7 +330,7 @@ export const EXTRA_HOME_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, HomeCopy>
     tool1Desc: 'LSP, lint, rejeu de preuves et reçus',
     tool2Tag: 'BIBLIOTHÈQUES',
     tool2Title: 'Bibliothèque standard',
-    tool2Desc: '51 modules Verum sur intrinsèques VBC',
+    tool2Desc: '53 modules Verum sur intrinsèques VBC',
     shortcutsAria: 'Raccourcis de documentation',
     shortcuts: [
       ['01 · Démarrer', 'Installation et premier programme', '/docs/getting-started/first-hour'],
@@ -475,7 +475,7 @@ export const EXTRA_HOME_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, HomeCopy>
     tool1Desc: 'LSP, Lint, Beweis-Replay & Quittungen',
     tool2Tag: 'BIBLIOTHEKEN',
     tool2Title: 'Core-Standardbibliothek',
-    tool2Desc: '51 Verum-Module auf VBC-Intrinsics',
+    tool2Desc: '53 Verum-Module auf VBC-Intrinsics',
     shortcutsAria: 'Dokumentations-Schnellzugriffe',
     shortcuts: [
       ['01 · Start', 'Installation & erstes Programm', '/docs/getting-started/first-hour'],
@@ -620,7 +620,7 @@ export const EXTRA_HOME_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, HomeCopy>
     tool1Desc: 'LSP・リント・証明リプレイ・実行レシート',
     tool2Tag: 'ライブラリ',
     tool2Title: '標準ライブラリ',
-    tool2Desc: 'VBC 組み込み上の 51 Verum モジュール',
+    tool2Desc: 'VBC 組み込み上の 53 Verum モジュール',
     shortcutsAria: 'ドキュメントショートカット',
     shortcuts: [
       ['01 · 導入', 'インストールと最初のプログラム', '/docs/getting-started/first-hour'],
@@ -765,7 +765,7 @@ export const EXTRA_HOME_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, HomeCopy>
     tool1Desc: 'LSP、静态检查、证明回放与回执',
     tool2Tag: '标准库',
     tool2Title: '核心标准库',
-    tool2Desc: '基于 VBC 内建指令的 51 个 Verum 模块',
+    tool2Desc: '基于 VBC 内建指令的 53 个 Verum 模块',
     shortcutsAria: '文档快捷入口',
     shortcuts: [
       ['01 · 入门', '安装与首个程序', '/docs/getting-started/first-hour'],

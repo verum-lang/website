@@ -6,26 +6,17 @@ description: SPIFFE workload identity — X.509-SVID, JWT-SVID, trust bundles, a
 
 # `core.security.spiffe` — workload identity
 
-:::caution{title="The Workload API client has no backend in this build"}
+:::note{title="Transport implementation and test coverage"}
 
-`core.security.spiffe.workload_api` reaches the SPIFFE Workload API
-through runtime intrinsics that this build does not implement —
-`connect`, `fetch_jwt_svid`, `fetch_x509_svid` and their siblings are
-each a single `@intrinsic("verum.spiffe.…")` call, and those keys sit in
-the frozen unimplemented set. A call stops there, with a panic naming
-the key, before any socket is opened.
+`core.security.spiffe.workload_api` implements the SPIFFE Workload API
+directly in pure Verum as gRPC over HTTP/2 on a Unix-domain socket
+(`core.net.unix`, `core.net.http2`, `core.protobuf.wire`, and
+`core.security.x509`).
 
-Read rather than run: the client is `async` and needs a runtime, so what
-is measured here is the shape of every method body, not a transcript.
-The panic form is the one measured on sibling families — see
-[`pq`](/docs/stdlib/security/pq).
-
-**What works today:** the SPIFFE ID and trust-domain types, their
-parsing and validation rules, and the SVID shapes are ordinary Verum and
-behave as documented.
-
-This note stops being true the moment a `verum.spiffe.*` intrinsic is
-implemented.
+The SPIFFE ID parsing and validation types are exercised in
+`core-tests/security/spiffe/id`. End-to-end Workload API calls require a
+running SPIRE agent socket and async runtime execution and have not yet
+been verified through the standard-library conformance harness.
 
 :::
 
@@ -113,20 +104,20 @@ spiffe://prod.example.com/ns/billing/sa/api-gateway
 ```verum
 implement SpiffeId {
     // Construction
-    pub fn new(trust_domain: Text, path: Text) -> Result<SpiffeId, SpiffeIdError>;
-    pub fn from_trust_domain(trust_domain: Text) -> Result<SpiffeId, SpiffeIdError>;
-    pub fn parse(input: &Text) -> Result<SpiffeId, SpiffeIdError>;
+    public fn new(trust_domain: Text, path: Text) -> Result<SpiffeId, SpiffeIdError>;
+    public fn from_trust_domain(trust_domain: Text) -> Result<SpiffeId, SpiffeIdError>;
+    public fn parse(input: &Text) -> Result<SpiffeId, SpiffeIdError>;
 
     // Accessors
-    pub fn trust_domain(&self) -> &Text;
-    pub fn path(&self) -> &Text;
-    pub fn is_trust_domain_id(&self) -> Bool;   // true iff no path component
+    public fn trust_domain(&self) -> &Text;
+    public fn path(&self) -> &Text;
+    public fn is_trust_domain_id(&self) -> Bool;   // true iff no path component
 
     // Rendering
-    pub fn to_uri(&self) -> Text;               // "spiffe://td/path"
+    public fn to_uri(&self) -> Text;               // "spiffe://td/path"
 
     // Queries
-    pub fn is_member_of(&self, trust_domain: &Text) -> Bool;
+    public fn is_member_of(&self, trust_domain: &Text) -> Bool;
 }
 ```
 
@@ -179,9 +170,9 @@ Two flavours, each with a matching *trust bundle* type.
 ### `X509Svid` — certificate-based
 
 ```verum
-// svid.vr reuses the TLS stack's certificate and key types rather
+// svid.vr reuses the X.509 stack's certificate and key types rather
 // than defining its own DER-blob variants — one parser, one audit.
-mount core.net.tls.{Certificate, PrivateKey};
+mount core.security.x509.credential.{Certificate, PrivateKey};
 
 public type X509Svid is {
     /// SPIFFE ID bound in the leaf cert's URI SAN.
@@ -189,20 +180,20 @@ public type X509Svid is {
     /// Leaf cert first, followed by the intermediate chain.
     cert_chain: List<Certificate>,
     /// Private key for the leaf cert (ECDSA-P256 or Ed25519 typically).
-    /// SENSITIVE — wipe on drop.
+    /// SENSITIVE — wipe before releasing.
     private_key: PrivateKey,
     /// NotAfter of the leaf cert.
     expires_at: Instant,
 };
 
 implement X509Svid {
-    pub fn new(id: SpiffeId, cert_chain: List<Certificate>,
-               private_key: PrivateKey, expires_at: Instant) -> X509Svid;
-    pub fn id(&self) -> &SpiffeId;
-    pub fn cert_chain(&self) -> &List<Certificate>;
-    pub fn private_key(&self) -> &PrivateKey;
-    pub fn expires_at(&self) -> Instant;
-    pub fn is_expired(&self, now: Instant) -> Bool;
+    public fn new(id: SpiffeId, cert_chain: List<Certificate>,
+                  private_key: PrivateKey, expires_at: Instant) -> X509Svid;
+    public fn id(&self) -> &SpiffeId;
+    public fn cert_chain(&self) -> &List<Certificate>;
+    public fn private_key(&self) -> &PrivateKey;
+    public fn expires_at(&self) -> Instant;
+    public fn is_expired(&self, now: Instant) -> Bool;
 }
 
 public type X509Bundle is {
@@ -212,9 +203,9 @@ public type X509Bundle is {
 };
 
 implement X509Bundle {
-    pub fn new(trust_domain: Text, cas: List<Certificate>) -> X509Bundle;
-    pub fn trust_domain(&self) -> &Text;
-    pub fn cas(&self) -> &List<Certificate>;
+    public fn new(trust_domain: Text, cas: List<Certificate>) -> X509Bundle;
+    public fn trust_domain(&self) -> &Text;
+    public fn cas(&self) -> &List<Certificate>;
 }
 
 public type X509BundleSet is {
@@ -248,12 +239,12 @@ public type JwtSvid is {
 };
 
 implement JwtSvid {
-    pub fn id(&self) -> &SpiffeId;
-    pub fn token(&self) -> &Text;
-    pub fn audiences(&self) -> &List<Text>;
-    pub fn expires_at(&self) -> Instant;
-    pub fn issued_at(&self) -> &Maybe<Instant>;
-    pub fn is_expired(&self, now: Instant) -> Bool;
+    public fn id(&self) -> &SpiffeId;
+    public fn token(&self) -> &Text;
+    public fn audiences(&self) -> &List<Text>;
+    public fn expires_at(&self) -> Instant;
+    public fn issued_at(&self) -> &Maybe<Instant>;
+    public fn is_expired(&self, now: Instant) -> Bool;
 }
 
 public type JwtBundle is {
@@ -263,9 +254,9 @@ public type JwtBundle is {
 };
 
 implement JwtBundle {
-    pub fn new(trust_domain: Text, jwks: Text) -> JwtBundle;
-    pub fn trust_domain(&self) -> &Text;
-    pub fn jwks(&self) -> &Text;
+    public fn new(trust_domain: Text, jwks: Text) -> JwtBundle;
+    public fn trust_domain(&self) -> &Text;
+    public fn jwks(&self) -> &Text;
 }
 ```
 
@@ -313,50 +304,50 @@ mount core.async.cancellation.{CancellationToken};
 
 public type WorkloadApiClient is {
     socket_path: Text,
-    handle: UInt64,
+    // plus opaque internal HTTP/2-over-UDS session state
 };
 
 implement WorkloadApiClient {
     /// Connect using the env-var / default socket path.
-    pub async fn connect() -> Result<WorkloadApiClient, WorkloadApiError>;
+    public async fn connect() -> Result<WorkloadApiClient, WorkloadApiError>;
 
     /// Connect to an explicit UDS path (tests / non-standard deploys).
-    pub async fn connect_to(socket_path: &Text)
+    public async fn connect_to(socket_path: &Text)
         -> Result<WorkloadApiClient, WorkloadApiError>;
 
-    pub fn socket_path(&self) -> &Text;
+    public fn socket_path(&self) -> &Text;
 
     /// One-shot X.509-SVID fetch. For rotation-aware apps use
     /// `x509_svid_stream` which yields updates on each rotation.
-    pub async fn fetch_x509_svid(&self)
+    public async fn fetch_x509_svid(&self)
         -> Result<X509SvidResponse, WorkloadApiError>;
 
     /// Streaming X.509-SVID updates. Yields on every rotation and
     /// trust-bundle change. Honour `token` for cancellation.
-    pub fn x509_svid_stream(&self, token: &CancellationToken) -> X509SvidStream;
+    public fn x509_svid_stream(&self, token: &CancellationToken) -> X509SvidStream;
 
     /// Fetch a signed JWT-SVID for the given audiences. `subject`
     /// is optional — when omitted, the agent picks the default
     /// identity for this workload.
-    pub async fn fetch_jwt_svid(
+    public async fn fetch_jwt_svid(
         &self,
         audiences: &[Text],
         subject: Maybe<&SpiffeId>,
     ) -> Result<JwtSvidResponse, WorkloadApiError>;
 
     /// Stream JWT trust-bundle updates.
-    pub fn jwt_bundles_stream(&self, token: &CancellationToken) -> JwtBundlesStream;
+    public fn jwt_bundles_stream(&self, token: &CancellationToken) -> JwtBundlesStream;
 
     /// Validate a JWT-SVID against the given audience using the
     /// agent's own bundle — convenient when you don't want to manage
     /// bundles yourself.
-    pub async fn validate_jwt_svid(
+    public async fn validate_jwt_svid(
         &self,
         audience: &Text,
         token: &Text,
     ) -> Result<JwtSvid, WorkloadApiError>;
 
-    pub async fn close(&self) -> Result<(), WorkloadApiError>;
+    public async fn close(&self) -> Result<(), WorkloadApiError>;
 }
 ```
 
@@ -394,7 +385,7 @@ async fn get_my_identity() -> Result<(), Error> {
     let me = &resp.svids[0];
     print(f"I am: {me.id().to_uri()}");
     print(f"My cert expires at: {me.expires_at()}");
-    Ok(())
+    Result.Ok(())
 }
 ```
 
@@ -413,11 +404,11 @@ async fn run_with_rotation(mut app_tls_config: TlsConfig) {
 
     // Background task that reloads TLS config whenever a new SVID
     // arrives. Cancel `token` to tear the stream down cleanly.
-    task.spawn(async move {
+    task.spawn(async {
         for await update in stream {
             match update {
-                Ok(resp) => reload_tls(&mut app_tls_config, &resp.svids[0]),
-                Err(e)   => log_error(&f"SVID stream error: {e}"),
+                Result.Ok(resp) => reload_tls(&mut app_tls_config, &resp.svids[0]),
+                Result.Err(e)   => log_error(&f"SVID stream error: {e}"),
             }
         }
     });
@@ -509,8 +500,8 @@ its SVID expires. Always subscribe to the stream — don't just
 SPIRE's delivery over the local Unix-domain socket is designed to
 keep the key in process memory; it never touches disk.
 
-Wipe memory on drop using [`zeroise`](/docs/stdlib/subtle)
-(planned P1).
+Wipe secret key bytes before releasing them using
+[`core.subtle.zeroize.secure_zero`](/docs/stdlib/subtle#zeroise-clearing-secrets-from-memory).
 
 ### Clock skew
 

@@ -2,6 +2,7 @@
 sidebar_position: 8
 title: subtle — constant-time ops, zeroization
 description: Operations defined by what the machine must NOT do — reveal timing, or elide a wipe.
+status: partial
 ---
 
 # `core.subtle` — operations defined by what must NOT happen
@@ -18,22 +19,20 @@ which is why an obvious-looking rewrite silently destroys them.
   store to memory that is never read again, which is exactly the shape
   of erasing a key before free.
 
-Randomness moved to [`core.random`](/docs/stdlib/random), where the
-choice between a CSPRNG and a reproducible generator is made
-explicitly.
+Randomness lives in [`core.random`](/docs/stdlib/random), where the
+choice between a CSPRNG (`core.random.secure`) and a reproducible
+generator (`core.random.deterministic`) is made explicitly at the mount line.
 
-Three primitives that every cryptographic program needs, in one
-module. Each is tiny but essential — using the wrong alternative
-(regular `==`, a debug-friendly clear, the userland RNG) is how
-real-world crypto deployments get compromised.
+Two small primitives that every cryptographic program needs live here — using
+the naive alternative (regular `==` or a plain clear that dead-store
+elimination removes) passes ordinary tests while leaking secrets in production.
 
 ## Why these two?
 
 | Need | Naive alternative that fails | What to use |
 |---|---|---|
 | Compare a secret byte-slice to a user-supplied one | `==` | [`constant_time_eq`](#constant-time-equality) |
-| Clear secret bytes from memory before drop | `= 0` / `memset` | the `verum.mem.zeroise` intrinsic — see [Zeroise](#zeroise-clearing-secrets-from-memory) |
-| Generate cryptographically-random bytes | `rand.random`, `Math.random()` | `verum.rng.fill_secure` intrinsic |
+| Clear secret bytes or `Text` from memory before drop | `= 0` / plain `memset` | [`secure_zero` / `secure_zero_text`](#zeroise-clearing-secrets-from-memory) |
 
 The theme: each alternative looks right, runs in tests, but leaks
 secrets in production when subjected to practical attacks.
@@ -81,7 +80,7 @@ the [timing attacks on OpenSSL ECDSA](https://eprint.iacr.org/2018/367)
 regardless of where the first mismatch lies. The implementation:
 
 ```verum
-pub fn constant_time_eq(a: &[Byte], b: &[Byte]) -> Bool {
+public fn constant_time_eq(a: &[Byte], b: &[Byte]) -> Bool {
     if a.len() != b.len() { return false; }
     let mut diff: UInt32 = 0;
     let mut i = 0;
@@ -207,22 +206,54 @@ A `zeroise` function that:
 3. Ideally uses a platform-specific syscall (`explicit_bzero`,
    `memset_s`, `SecureZeroMemory`) when available.
 
-### Today's pattern — the intrinsic
+### API — `core.subtle.zeroize`
 
-The compiler intrinsic `verum.mem.zeroise` carries a *don't elide*
-hint that survives DSE and lowers to `explicit_bzero` / `memset_s` /
-`SecureZeroMemory` on platforms that expose one:
+`core.subtle.zeroize` routes through the `secure_zero` compiler intrinsic,
+which lowers to a volatile LLVM `memset` (`llvm.memset.p0.i64(..., i1 true)`).
+Because the write is volatile, optimization passes including dead-store
+elimination and `MemCpyOpt` preserve it across `-O0` through `-O3` and LTO.
 
 ```verum
-fn wipe(buf: &mut [Byte; 32]) {
-    @intrinsic("verum.mem.zeroise", buf);
+mount core.subtle.zeroize.{secure_zero, secure_zero_text, secure_zero_bytes};
+
+/// Zero a byte slice via volatile memset. Empty slices are a no-op.
+public fn secure_zero(slice: &mut [Byte]);
+
+/// Replace every byte in `text` with NUL while preserving its byte length.
+/// Owned storage is wiped with volatile writes; literal-backed or shared
+/// storage is replaced with a fresh zero-filled buffer.
+public fn secure_zero_text(text: &mut Text);
+
+/// Zero `n` bytes at `ptr` via volatile memset.
+/// Safety: `ptr` must be non-null and point to a writable, exclusively
+/// accessed region of at least `n` bytes.
+public unsafe fn secure_zero_bytes(ptr: &mut Byte, n: USize);
+```
+
+### Quick example — wiping a temporary key buffer
+
+```verum
+mount core.subtle.zeroize.{secure_zero, secure_zero_text};
+
+fn use_ephemeral_secret() {
+    let mut key: [Byte; 32] = derive_session_key();
+    authenticate(&key);
+    secure_zero(&mut key);
+
+    let mut token = fetch_bearer_token();
+    send_header(&token);
+    secure_zero_text(&mut token);
 }
 ```
 
-A stable wrapper module (`core.subtle.zeroize`) is on the
-short list of additions to this module — when it lands, the call
-collapses to `zeroise(buf)`. Until then, the intrinsic is the
-authoritative way to clear secrets.
+Key invariants and pitfalls:
+
+- **Does not free storage.** `secure_zero` overwrites bytes in place and does
+  not deallocate the container. Drop or deallocate the value after wiping.
+- **Covers only the supplied buffer.** Copies created before calling
+  `secure_zero` or `secure_zero_text` retain their original bytes.
+- **Constant-time overwrite.** Every byte of the slice is written without
+  data-dependent branches.
 
 ### Best practices — defence in depth
 
@@ -235,7 +266,7 @@ authoritative way to clear secrets.
   never in process memory at all — hardware security module (HSM),
   platform KMS, or a TPM-sealed blob decrypted only on use.
 - **Avoid Drop-on-panic quirks.** A panic-on-drop can prevent the
-  zeroise from running. Prefer [`ScopeGuard`](https://docs.verum-lang.org/docs/stdlib/runtime)
+  zeroise from running. Prefer [`ScopeGuard`](/docs/stdlib/runtime)
   patterns that zeroise on scope exit regardless.
 
 ---
@@ -246,9 +277,9 @@ authoritative way to clear secrets.
   Always verify tags with `constant_time_eq`.
 - [`aead`](/docs/stdlib/security/aead) — AEAD decrypt already uses
   `constant_time_eq` internally.
-- [`ecc/x25519`](/docs/stdlib/security/ecc) — relies on
-  `verum.rng.fill_secure` for scalar generation.
-- [`pq/ml_kem`](/docs/stdlib/security/pq) — ditto for keygen.
+- [`random`](/docs/stdlib/random) — cryptographically secure and
+  deterministic random generators (`core.random.secure` /
+  `core.random.deterministic`).
 
 ---
 
@@ -256,13 +287,12 @@ authoritative way to clear secrets.
 
 | File | Role |
 |---|---|
-| `core/subtle/constant_time.vr` | Timing-safe compare + 3-way compare |
-| `core/random/secure.vr` | random helpers building on the `verum.rng.fill_secure` intrinsic |
+| `core/subtle/mod.vr` | Umbrella module re-exporting `constant_time` and `zeroize` |
+| `core/subtle/constant_time.vr` | Timing-safe equality (`constant_time_eq`) and three-way comparison (`constant_time_compare`) |
+| `core/subtle/zeroize.vr` | Volatile memory wiping (`secure_zero`, `secure_zero_text`, `secure_zero_bytes`) |
 
 ## References
 
-- [NIST SP 800-90A](https://csrc.nist.gov/publications/detail/sp/800-90a/rev-1/final) — Random Bit Generator recommendations
-- [RFC 4086](https://datatracker.ietf.org/doc/html/rfc4086) — Randomness Requirements for Security
 - [Bernstein's timing-attack paper](http://cr.yp.to/antiforgery/cachetiming-20050414.pdf) — the canonical cache-timing attack on AES
 - [`libsodium` design principles](https://libsodium.gitbook.io/doc/)
 - [Rust `subtle` crate](https://docs.rs/subtle/) — similar constant-time primitives for the Rust ecosystem

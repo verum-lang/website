@@ -1,16 +1,33 @@
 ---
-title: core.database — native SQLite (codename "loom")
-description: Pure-Verum reimplementation of SQLite 3.x — an 8-layer storage stack (L0 VFS through L7 API) with actor-based pager, CBGR arena page cache, WAL + rollback journal, and SMT-verified B-tree and WAL invariants.
+title: core.database — Spindle database framework & native SQLite ("loom")
+description: Spindle — Verum's unified multi-backend database framework (SQLite, PostgreSQL, MySQL) with vendor-neutral protocols, affine transactions, pooling, and the pure-Verum embedded SQLite engine ("loom").
 status: undocumented
 ---
 
-# `core.database` — native SQLite ("loom")
+# `core.database` — Spindle database framework
 
-`core.database.sqlite.native` — codename **loom** — is a pure-Verum
-reimplementation of SQLite 3.x. It ships zero C code; every layer from
-the virtual filesystem to the VDBE interpreter is Verum, using the
-stdlib's arena allocator, asynchronous runtime, and supervision tree
-for orchestration.
+`core.database` is **Spindle**, Verum's unified multi-backend database
+framework. It organizes vendor-neutral protocols and three pure-Verum database
+backends under one namespace:
+
+| Module | Role | Dedicated guide |
+|---|---|---|
+| `core.database.common` | Vendor-neutral protocols (`Adapter`, `Connection`, affine `Transaction`, `Pool<Mode>`, `Row`, `Params`, `PreparedQuery<R, P>`, `DbError`, `RetryPolicy`, `Capability`) | Covered below |
+| `core.database.sqlite` | Pure-Verum embedded SQLite 3.x engine (codename **loom**, under `core.database.sqlite.native`) | [Loom — SQLite engine deep-dive](./database-sqlite-architecture) |
+| `core.database.postgres` | Pure-Verum PostgreSQL v3 wire driver (no `libpq`) | [`core.database.postgres`](./database-postgres) |
+| `core.database.mysql` | Pure-Verum MySQL 8 binary-protocol driver (no `libmysqlclient`) | [`core.database.mysql`](./database-mysql) |
+
+This page documents both the cross-backend **Spindle** abstractions
+(connection pools, capability handles, retries, migrations, and cross-vendor
+parity) and the embedded **loom** (`core.database.sqlite.native`) engine API.
+
+## Embedded SQLite engine ("loom")
+
+`core.database.sqlite.native` — codename **loom** — is the pure-Verum
+reimplementation of SQLite 3.x within Spindle. It ships zero C code; every
+layer from the virtual filesystem to the VDBE interpreter is Verum, using the
+stdlib's arena allocator, asynchronous runtime, and supervision tree for
+orchestration.
 
 loom exists because SQLite's C implementation assumes a POSIX-ish
 single-process world — embedding it inside the Verum runtime gives us:
@@ -843,11 +860,11 @@ when any reserved name is redefined.
 
 | Surface | Coverage |
 |---------|----------|
-| Catalogues / typed surface | ~1,400 `.vr` files, ~368 catalogue modules across 8 engine layers; 511 `@test: typecheck-pass` smokes green |
-| Runtime conformance tests | 5 `@test: run-*` smokes:  `l0_vfs/memdb_open_write_read.vr`, `l1_pager/page_roundtrip.vr`, `l2_record/varint_roundtrip.vr`, `l2_record/crc32_vectors.vr`, `_codegen_regressions/result_match_stdlib_l6_open_memory.vr` |
-| Differential corpus vs C-SQLite | 4 SQL fixtures in `vcs/differential/sqlite/cross-impl/sql/` (`create+insert+select`, `transaction`, `join+aggregate`, `window+cte`); driver in `vcs/differential/sqlite/compare.sh` |
-| Performance benchmarks | 1 macro fixture in `vcs/benchmarks/macro/db_query.vr` |
-| Verification | `@verify` discharges B-tree balance + WAL header invariants |
+| Catalogues / typed surface | Typed catalogue modules across all 8 engine layers covered by `@test: typecheck-pass` checks |
+| Runtime conformance tests | Runtime smoke checks covering `l0_vfs/memdb_open_write_read.vr`, `l1_pager/page_roundtrip.vr`, `l2_record/varint_roundtrip.vr`, `l2_record/crc32_vectors.vr`, and `_codegen_regressions/result_match_stdlib_l6_open_memory.vr` |
+| Differential corpus vs C-SQLite | SQL fixtures in `vcs/differential/sqlite/cross-impl/sql/` (`create+insert+select`, `transaction`, `join+aggregate`, `window+cte`); driver in `vcs/differential/sqlite/compare.sh` |
+| Performance benchmarks | Macro fixture in `vcs/benchmarks/macro/db_query.vr` |
+| Verification | `@verify` discharges B-tree balance and WAL header invariants |
 
 ## Build hygiene
 
@@ -895,19 +912,17 @@ Two CI guardrails enforce the most load-bearing invariants:
   `core.sys.durability` integration is in place. The shm path
   (`MappedFileShm`) for cross-process WAL-index remains pending.
 
-* **File-format parity with C-SQLite** — diagnostic harness in
-  a local gitignored diagnostic harness opens real SQLite 3.x
-  files end-to-end via the production VFS path; full
-  `parse_header → schema_walker → SELECT` ladder is the next
-  diagnostic step (DIAG-3..6 in the task queue).
+* **File-format parity with C-SQLite** — a diagnostic harness opens
+  real SQLite 3.x files end-to-end via the production VFS path; full
+  `parse_header → schema_walker → SELECT` compatibility remains in
+  progress.
 
 * **VBC interpreter `&[T]` parameter coerce** — the Tier-0
-  interpreter recurses to depth 16384 when passing a slice as
+  interpreter can hit recursion limits when passing a slice as a
   function argument. Workaround: provide a parallel `_raw` entry
-  that takes `&Byte` instead of `&[Byte]`; PosixVfs.open routes
-  through `safe_open_raw` for this reason. The real fix lives in
-  the VBC slice-argument-pass machinery — pending
-  RUNTIME-3-DEEPER.
+  that takes `&Byte` instead of `&[Byte]`; `PosixVfs.open` routes
+  through `safe_open_raw` for this reason until slice argument
+  coercion in the VBC runtime is fixed.
 
 * **Stdlib cross-module impl-block methods.** The VBC codegen's
   `compile_module_items_lenient` may silently drop impl-block

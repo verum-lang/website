@@ -2,7 +2,7 @@
 sidebar_position: 24
 title: search
 description: Construct typed search queries, consume results and connect an index to the Meilisearch HTTP adapter.
-status: regression-only
+status: unverified
 ---
 
 # `core.search`

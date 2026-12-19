@@ -2,6 +2,7 @@
 sidebar_position: 7
 title: mac — HMAC + Poly1305
 description: Keyed message-authentication codes — HMAC-SHA-2 family and Poly1305 one-time authenticator.
+status: unverified
 ---
 
 # `core.mac` — message authentication codes (keyed)

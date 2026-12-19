@@ -117,7 +117,7 @@ const HOME_COPY: Record<SiteLocale, HomeCopy> = {
     tool1Desc: 'LSP, lint, proof replay & receipts',
     tool2Tag: 'LIBRARIES',
     tool2Title: 'Core Stdlib',
-    tool2Desc: '51 Verum modules on VBC intrinsics',
+    tool2Desc: '53 Verum modules on VBC intrinsics',
     shortcutsAria: 'Documentation shortcuts',
     shortcuts: [
       ['01 · Start', 'Install & first program', '/docs/getting-started/first-hour'],
@@ -262,7 +262,7 @@ const HOME_COPY: Record<SiteLocale, HomeCopy> = {
     tool1Desc: 'LSP, линт, реплей доказательств и квитанции',
     tool2Tag: 'БИБЛИОТЕКИ',
     tool2Title: 'Стандартная библиотека',
-    tool2Desc: '51 модуль Verum поверх VBC-интринсиков',
+    tool2Desc: '53 модуля Verum поверх VBC-интринсиков',
     shortcutsAria: 'Быстрые переходы по документации',
     shortcuts: [
       ['01 · Старт', 'Установка и первая программа', '/docs/getting-started/first-hour'],

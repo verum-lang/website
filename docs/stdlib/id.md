@@ -2,6 +2,7 @@
 sidebar_position: 10
 title: id — unique identifiers
 description: UUID, ULID, NanoID and Snowflake. Not primitives of the language — they read a clock and draw entropy.
+status: partial
 ---
 
 # `core.id` — unique identifiers

@@ -2,6 +2,7 @@
 sidebar_position: 6
 title: hash — digests, grouped by guarantee
 description: checksum / fast / crypto / legacy. The four are not interchangeable, and the mount line says which one you rely on.
+status: unverified
 ---
 
 # `core.hash` — hash functions, grouped by the guarantee they give
@@ -67,21 +68,26 @@ program. Each algorithm and backend needs its own validation.
 
 :::
 
-Two hash families ship as first-class primitives:
+Three hash families ship as first-class primitives:
 
 * **SHA-2** (`sha256`, `sha384`, `sha512`) — FIPS PUB 180-4. The
-  TLS 1.3 default, ML-DSA-65 internal hash, and the legacy
-  signature ecosystem's expected hash.
+  TLS 1.3 default, signature ecosystems, and standard wire digests.
+* **SHA-3 & SHAKE** (`sha3`) — FIPS PUB 202 Keccak-f[1600] sponge
+  (`Sha3_256`, `Sha3_512`, `Shake128`, `Shake256`). Used by
+  post-quantum schemes (ML-KEM, ML-DSA, SLH-DSA) and XOF workloads.
 * **BLAKE3** (`blake3`) — modern fast hash with three modes
   (keyless / keyed / context-binding KDF) and an extendable-output
   XOF mode. Default for content addressing, modern Merkle
   commitment, fast streaming.
 
-| Variant | Block size | Output size | Typical use |
+| Variant | Block / rate size | Output size | Typical use |
 |---|---|---|---|
 | SHA-256 | 64 B | 32 B | TLS 1.3 HKDF default, most signatures, checksums, Rekor v1 entry IDs |
 | SHA-384 | 128 B | 48 B | `TLS_AES_256_GCM_SHA384` suite, ML-DSA-65 |
 | SHA-512 | 128 B | 64 B | Ed25519 internal hash, HKDF-SHA512, wide-output variants |
+| SHA3-256 | 136 B (rate) | 32 B | FIPS 202 sponge digest, post-quantum key schedules |
+| SHA3-512 | 72 B (rate) | 64 B | FIPS 202 wide sponge digest |
+| SHAKE128 / SHAKE256 | 168 B / 136 B (rate) | arbitrary (XOF) | ML-KEM / ML-DSA matrix and seed expansion |
 | BLAKE3 | 64 B | 32 B (default) / arbitrary (XOF) | content addressing, IPFS CIDv1, Merkle commitment, fast streaming |
 
 All variants are natively constant-time and route hot-path
@@ -210,8 +216,7 @@ Identical compression to SHA-512, differing only in:
   square roots of primes 23..53).
 - The final output is truncated to H[0..6] (384 bits = 48 bytes).
 
-The `sha384.vr` implementation therefore consists of ~180 lines —
-most of it stream-boilerplate identical in shape to SHA-512 — and
+The `sha384.vr` module is therefore a thin streaming wrapper that
 reuses `sha512.compress_block` directly.
 
 ## Test vectors
@@ -238,6 +243,43 @@ passed a complete FIPS or NIST CAVP conformance run.
 
 VCS discharge: `vcs/specs/L1-core/security/sha2_kat.vr` (shape) and
 CAVP-driven runs under `L1-core/security/run/` (byte-exact).
+
+---
+
+## SHA-3 and SHAKE (FIPS PUB 202)
+
+`core.hash.crypto.sha3` implements the Keccak-f[1600] sponge in pure Verum for
+fixed-length digests (`Sha3_256`, `Sha3_512`) and extendable-output functions
+(`Shake128`, `Shake256`). Each hasher supports streaming `update` / `update_byte`
+and prefix sharing via `fork()`.
+
+```verum
+mount core.hash.crypto.sha3.{
+    Sha3_256, Sha3_512, Shake128, Shake256,
+    sha3_256, sha3_512, shake128, shake256,
+};
+
+// One-shot fixed-length digests
+let d256: [Byte; 32] = sha3_256(b"abc");
+let d512: [Byte; 64] = sha3_512(b"abc");
+
+// Streaming SHA3-256
+let mut s = Sha3_256.new();
+s.update(b"hello ");
+s.update(b"world");
+let digest: [Byte; 32] = s.finalize();
+
+// Extendable-output (XOF) via SHAKE256
+let mut xof = Shake256.new();
+xof.update(b"domain-seed");
+let first_32: List<Byte> = xof.squeeze(32);
+let next_64: List<Byte> = xof.squeeze(64);
+```
+
+Rate and output constants: `SHA3_256_RATE` (136), `SHA3_256_OUTPUT_SIZE` (32),
+`SHA3_512_RATE` (72), `SHA3_512_OUTPUT_SIZE` (64), `SHAKE128_RATE` (168), and
+`SHAKE256_RATE` (136). Calling `update` or `update_byte` on a `Shake128` or
+`Shake256` instance after squeezing panics.
 
 ---
 
@@ -279,7 +321,7 @@ let mac: [Byte; 32] = blake3_keyed(&key32, b"message");
 
 // Context-binding KDF — independent sub-keys per usage tag.
 let subkey: [Byte; 32] = blake3_derive_key(
-    &"my-app 2026-05-06 token-signing".into(),
+    &"my-app v1 token-signing".into(),
     &master_key,
 );
 
@@ -423,11 +465,19 @@ buffers beyond the input slice.
 
 | File | Role |
 |---|---|
-| `core/hash/legacy/sha1.vr` | SHA-1 (legacy only) |
-| `core/hash/crypto/sha256.vr` | SHA-256 |
-| `core/hash/crypto/sha384.vr` | SHA-384 (shares sha512 core) |
-| `core/hash/crypto/sha512.vr` | SHA-512 (exposes `compress_block`) |
-| `core/hash/checksum/crc32.vr` | CRC-32 / IEEE 802.3 — **non-cryptographic** checksum |
+| `core/hash/checksum/crc32.vr` | CRC-32 / IEEE 802.3 — non-cryptographic checksum |
+| `core/hash/checksum/crc32c.vr` | CRC-32C / Castagnoli — non-cryptographic checksum |
+| `core/hash/fast/fnv.vr` | FNV-1 and FNV-1a (32-bit and 64-bit) — fast non-cryptographic hash |
+| `core/hash/fast/murmur3.vr` | MurmurHash3 (32-bit and 128-bit) — fast non-cryptographic hash |
+| `core/hash/fast/xxhash.vr` | XXH64 — fast non-cryptographic hash |
+| `core/hash/crypto/sha256.vr` | SHA-256 (FIPS 180-4) |
+| `core/hash/crypto/sha384.vr` | SHA-384 (FIPS 180-4, shares `sha512.compress_block`) |
+| `core/hash/crypto/sha512.vr` | SHA-512 (FIPS 180-4, exposes `compress_block`) |
+| `core/hash/crypto/sha3.vr` | SHA3-256, SHA3-512, SHAKE128, SHAKE256 (FIPS 202 Keccak-f[1600]) |
+| `core/hash/crypto/blake3.vr` | BLAKE3 (keyless digest, keyed MAC, KDF, XOF) |
+| `core/hash/legacy/sha1.vr` | SHA-1 (legacy wire compatibility only) |
+
+Module umbrellas live at `core/hash/mod.vr` and `core/hash/{checksum,fast,crypto,legacy}/mod.vr`.
 
 ## `crc32` — non-cryptographic checksum
 
@@ -513,6 +563,20 @@ birthday collisions at scale matter.
 Same "not cryptographic" caveat as XXH64 — partition keys,
 BloomFilter fingerprints, dedup fingerprints only. Use SHA-256
 or HMAC against untrusted peers.
+
+## `fnv` — FNV-1 and FNV-1a (32-bit + 64-bit)
+
+```verum
+mount core.hash.fast.fnv.{fnv1_32, fnv1a_32, fnv1_64, fnv1a_64};
+
+let h32: UInt32 = fnv1a_32(b"short-key");
+let h64: UInt64 = fnv1a_64(b"short-key");
+```
+
+Fowler–Noll–Vo non-cryptographic hashes with zero lookup tables and
+minimal startup overhead, suited to short keys and compact targets.
+Prefer `fnv1a_*` (XOR-then-multiply) over `fnv1_*` unless a wire
+format specifically requires FNV-1.
 
 ## References
 

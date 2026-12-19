@@ -1007,7 +1007,7 @@ own `audit.md` cataloguing open defects + drift surfaces.
 | `text/tagged_literals` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/tagged_literals/audit.md) |
 | `text/numeric/decimal` | **partial** | §A `Int.neg` dispatch, then the §B / §C cascade. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/decimal/audit.md) |
 | `text/numeric/bigint` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigint/audit.md) |
-| `text/numeric/bigdecimal` | **stable** | Constructors and sign guards hold; add / mul cascade from the bigint close. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigdecimal/audit.md) |
+| `text/numeric/bigdecimal` | **partial** | Constructors and sign guards hold; add / mul cascade from the bigint close. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigdecimal/audit.md) |
 | `text/numeric/rational` | **stable** | Cascading from the bigint close. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/rational/audit.md) |
 | `text/numeric/modular` | **stable** | Outside the §A transitive block. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/modular/audit.md) |
 

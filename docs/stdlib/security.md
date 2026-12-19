@@ -7,24 +7,46 @@ status: regression-only
 
 # `core.security`
 
-Verum's security stdlib is a consolidated subtree covering:
+`core.security` covers cryptographic constructions, credentials, PKI,
+supply-chain verification, workload identity, secret stores, runtime
+classification tags, and region-based isolation:
 
-- **Cryptographic primitives** — hashes (SHA-2 family + BLAKE3 +
-  non-crypto CRC-32/32C/XXH64/MurmurHash3), MACs, KDFs (HKDF +
-  PBKDF2), symmetric ciphers, AEADs, elliptic-curve crypto
-  (Ed25519, X25519, P-256, ECVRF, BLS12-381 pairing), post-quantum
-  (ML-KEM, ML-DSA, SPHINCS+), HPKE (RFC 9180), zero-knowledge
-  proof systems (Halo2 + KZG10, STARK + FRI).
-- **High-level auth primitives** — JWT (RFC 7519/7515), COSE
-  (RFC 9052), TOTP/HOTP (RFC 4226/6238), password hashing with
-  PHC modular format, CSPRNG session/CSRF/OTP tokens.
-- **Integrity + provenance** — Merkle trees (RFC 6962 CT-style),
-  X.509 + RFC 6125 server-identity verifier.
-- **Runtime classification tags** and explicit flow comparisons.
-- **Workload identity** (SPIFFE / SPIRE).
-- **Secret stores** (HashiCorp Vault, AWS Secrets Manager, GCP
-  Secret Manager).
-- **Region-based isolation** — zero-overhead `&'r T` references.
+- **Cryptographic constructions** — KDFs (`kdf`: HKDF, PBKDF2), symmetric
+  ciphers (`cipher`: AES, ChaCha20), AEADs (`aead`: AES-GCM,
+  ChaCha20-Poly1305), elliptic-curve cryptography (`ecc`: Ed25519,
+  X25519, P-256, ECVRF, BLS12-381 pairing), RSA signatures and encryption
+  (`sig`, `encrypt`), post-quantum cryptography (`pq`: ML-KEM, ML-DSA,
+  SPHINCS+), HPKE (`hpke`: RFC 9180), and zero-knowledge proof systems
+  (`zk`: Halo2 + KZG10, STARK + FRI).
+- **High-level auth and credential primitives** — JWT (RFC 7519/7515),
+  COSE (RFC 9052), TOTP/HOTP (RFC 4226/6238), password hashing with PHC
+  modular format, session/CSRF/OTP tokens, WebAuthn, OIDC, and AWS
+  credentials.
+- **Integrity, PKI, and provenance** — Merkle trees (RFC 6962),
+  transparency logs, SLSA/DSSE/in-toto provenance, TUF, Sigstore, and
+  X.509 + RFC 6125 server-identity verification.
+- **Runtime classification tags** (`labels`) and explicit flow comparisons.
+- **Workload identity** (`spiffe` — SPIFFE / SPIRE).
+- **Secret stores** (`secrets` — HashiCorp Vault, AWS Secrets Manager,
+  GCP Secret Manager).
+- **Region-based isolation** (`regions`) and runtime capability gating
+  (`permission`).
+
+:::info{title="Hashes, MACs, randomness, and constant-time primitives live in Ring 1.5"}
+Byte-level digest, MAC, entropy, and constant-time/zeroization primitives do
+**not** live under `core.security`. They live below it in Ring 1.5 so lower
+layers (`core.collections`, `core.encoding`, `core.storage`) can use them
+without depending on the security stack:
+
+- [`core.hash`](/docs/stdlib/hash) — checksums, fast non-crypto hashes, SHA-2 / SHA-3 / BLAKE3, legacy SHA-1
+- [`core.mac`](/docs/stdlib/mac) — HMAC-SHA-2 and Poly1305
+- [`core.random`](/docs/stdlib/random) — secure CSPRNG (`core.random.secure`) and deterministic PRNG (`core.random.deterministic`)
+- [`core.subtle`](/docs/stdlib/subtle) — constant-time comparison and volatile memory zeroization
+
+`core.security` re-exports selected high-frequency types (`Sha256`, `Blake3`,
+`HmacSha256`, `constant_time_eq`) for convenience, but their canonical homes
+are the Ring 1.5 modules above.
+:::
 
 For the full map and architectural context, start at the
 **[security overview](/docs/stdlib/security/overview)**.
@@ -148,11 +170,18 @@ Source: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/
 
 ## Quick links
 
-### Cryptographic primitives
+### Foundational primitives (Ring 1.5 — outside `core.security`)
 
-- [`hash`](/docs/stdlib/hash) — SHA-256/384/512, BLAKE3,
-  CRC-32/32C, XXH64, MurmurHash3 (32 + 128-bit)
-- [`mac`](/docs/stdlib/mac) — HMAC-SHA-family + Poly1305
+- [`core.hash`](/docs/stdlib/hash) — SHA-256/384/512, SHA-3/SHAKE, BLAKE3,
+  CRC-32/32C, FNV, XXH64, MurmurHash3 (32 + 128-bit), legacy SHA-1
+- [`core.mac`](/docs/stdlib/mac) — HMAC-SHA-2 family + Poly1305
+- [`core.random`](/docs/stdlib/random) — OS CSPRNG (`core.random.secure`) +
+  deterministic PRNGs (`core.random.deterministic`)
+- [`core.subtle`](/docs/stdlib/subtle) — constant-time comparison
+  (`constant_time`) + volatile memory zeroization (`zeroize`)
+
+### Cryptographic constructions in `core.security`
+
 - [`kdf`](/docs/stdlib/security/kdf) — HKDF + PBKDF2 (HMAC-SHA256/384/512)
 - [`cipher`](/docs/stdlib/security/cipher) — AES + ChaCha20
 - [`aead`](/docs/stdlib/security/aead) — AES-GCM + ChaCha20-Poly1305
@@ -162,7 +191,8 @@ Source: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/
 - `hpke` — RFC 9180 Hybrid Public Key Encryption (Mode Base:
   DHKEM-X25519 + HKDF-SHA256 + ChaCha20-Poly1305) — the primitive
   behind ECH, MLS, Privacy Pass
-- [`util`](/docs/stdlib/subtle) — constant-time ops, zeroise, RNG
+- `sig` / `encrypt` — RSA PKCS#1 v1.5 / PSS signature verification and
+  RSA-OAEP encryption for legacy interoperability
 
 ### Token / credential primitives
 

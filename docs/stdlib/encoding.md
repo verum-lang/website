@@ -1,6 +1,6 @@
 ---
 title: encoding
-description: Data encoding and serialization (JSON, CBOR, MessagePack, Base64/the covered subset, hex, PEM, JCS, JSON Pointer, varint, DER)
+description: Data encoding and serialization (JSON, JSONB, BSON, CBOR, MessagePack, Base64/32/58, hex, PEM, JCS, JSON Pointer, JSON Patch, varint, DER)
 status: regression-only
 ---
 
@@ -19,9 +19,12 @@ MessagePack, DER, varint), and the interoperability-critical
 | Submodule | Purpose | Reference |
 |-----------|---------|-----------|
 | `encoding.json` | JSON parsing into `JsonValue` and serialization | RFC 8259 |
+| `encoding.jsonb` | Version-prefixed binary JSON envelope | `core.encoding.jsonb` |
 | `encoding.value` | Conversion between JSON and the shared `Value` type | `core.encoding.value` |
 | `encoding.jcs` | JSON Canonicalization Scheme (signing-deterministic) | RFC 8785 |
 | `encoding.json_pointer` | Path syntax for JSON sub-value lookup | RFC 6901 |
+| `encoding.json_patch` | JSON Patch document transformations | RFC 6902 |
+| `encoding.bson` | Binary JSON document codec | BSON v1.1 |
 | `encoding.cbor` | Concise Binary Object Representation | RFC 8949 |
 | `encoding.msgpack` | MessagePack binary encoder/decoder | spec.md |
 | `encoding.base64` | Base64 (+ URL-safe variant) | RFC 4648 §4 / §5 |
@@ -29,14 +32,11 @@ MessagePack, DER, varint), and the interoperability-critical
 | `encoding.base58` | Bitcoin-style Base58 + Base58Check | Satoshi |
 | `encoding.hex` | Lowercase hex encoder + decoder | RFC 4648 §8 |
 | `encoding.pem` | PEM textual envelope for DER blobs | RFC 7468 |
-| `encoding.varint` | SQLite-style 1–9 byte varints | sqlite.org |
+| `encoding.varint` | SQLite 1–9 byte varints and QUIC 1/2/4/8-byte varints | sqlite.org / RFC 9000 §16 |
 | `encoding.der` | ASN.1 Distinguished Encoding Rules | X.690 |
 
-Two sibling varint encodings live in the stdlib next to the wire
-formats that need them and are not duplicated here: **LEB128** lives
-at `core.protobuf.wire` (Protocol Buffers style, little-endian) and
-**QUIC varint** lives at `core.net.http3.frame` (1/2/4/8-byte
-length-prefixed, RFC 9000 §16).
+**LEB128** (Protocol Buffers style, little-endian) lives alongside its
+wire format at `core.protobuf.wire` rather than being duplicated here.
 
 ## `json`
 
@@ -165,10 +165,8 @@ non-canonical padding as `Base64Error.InvalidPadding`:
 | 2 | requires `==` (`AABB==`); rejects `AA` | accepts `AA` (no pad) **or** `AA==`; rejects `AA=` (mid-shape) |
 | 3 | requires `=` (`AAA=`); rejects `AAA` | accepts `AAA` (no pad) **or** `AAA=`; rejects `AAA==` |
 
-URL-safe input that mixes shapes (e.g. `AA`, `AA=`, `AA==` all
-decoding to the same byte) is now rejected with
-`InvalidPadding` whenever any padding is present — pre-fix,
-the URL-safe decoder accepted all three.
+URL-safe input with malformed padding shapes (such as `AA=` or `AAA==`)
+is rejected with `InvalidPadding`.
 
 ## `hex`
 

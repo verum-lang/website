@@ -2,6 +2,7 @@
 sidebar_position: 9
 title: random — secure vs deterministic
 description: Two kinds of randomness under one name, so the choice is made once, deliberately, at the mount line.
+status: partial
 ---
 
 # `core.random` — randomness, split by the guarantee it carries

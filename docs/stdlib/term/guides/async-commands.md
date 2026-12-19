@@ -1,6 +1,6 @@
 ---
 sidebar_position: 1
-title: Async commands &amp; subscriptions
+title: Async commands & subscriptions
 description: Side effects done the Verum way — reified, cancellable, async.
 ---
 

@@ -1,6 +1,6 @@
 ---
 sidebar_position: 2
-title: Styling &amp; themes
+title: Styling & themes
 description: Colors, modifiers, themes, and perceptual downsampling for 16-color terminals.
 ---
 

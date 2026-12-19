@@ -122,8 +122,8 @@ and [query example](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/s
 
 | File | Status | Notes |
 |---|---|---|
-| `types.vr` | **regression-only** | Checked public construction, metadata lookup, pagination and invalid inputs. |
-| `s3/signing.vr` | **regression-only** | Header and presigned GET vectors, a session-signed binary PUT and invalid signing inputs. |
+| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — checked public construction, metadata lookup, pagination and invalid inputs. |
+| `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — header and presigned GET vectors, session-signed binary PUT and invalid signing inputs; inventory status is `unverified`. |
 
 ## Adapter contract for new backends
 
