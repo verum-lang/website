@@ -7,19 +7,24 @@ description: "Verum documentation: Codegen."
 # Code Generation
 
 `verum_codegen` translates VBC bytecode into native machine code via
-two backends: **LLVM** for ahead-of-time CPU compilation, and
-**MLIR** for the GPU path (`@device(gpu)` functions, tensor
-kernels). Neither is a JIT; Verum has two and only two execution
-modes, the VBC interpreter and the AOT-lowered native binary.
-Everything `verum_codegen` produces is compiled ahead of time.
+two AOT backends: **LLVM** for ahead-of-time CPU compilation (Tier 1),
+and **MLIR** for the GPU path (`@device(gpu)` functions and tensor
+kernels). Verum's two **production execution tiers** are the Tier 0
+VBC interpreter and Tier 1 AOT-compiled native binaries. Experimental
+JIT modes (`CompilationMode::Jit` via LLVM `ExecutionEngine` and
+`CompilationMode::MlirJit` via MLIR `ExecutionEngine`) exist for
+interactive development and hot-reload, not for shipping production
+executables.
 
 ## LLVM backend
 
 Located in `verum_codegen::llvm`. Organised by concern: instruction
-lowering (`instruction.rs`), VBC translation (`vbc_lowering.rs`),
-runtime helpers (`runtime.rs`), FFI trampolines (`ffi.rs`), tensor /
-SIMD intrinsic mapping (`tensor_ir.rs`, `simd.rs`), platform-specific
-IR (`platform_ir.rs`), and target-triple gating
+lowering (`instruction.rs` and `instruction/`), VBC translation
+(`vbc_lowering.rs`), emission-owned intrinsic bindings
+(`native_intrinsic.rs`), runtime IR helpers (`runtime.rs`), FFI
+trampolines (`ffi.rs`), tensor / SIMD intrinsic mapping
+(`tensor_ir.rs`, `simd.rs`), platform-specific IR (`platform_ir.rs`),
+syscall registry (`syscall_registry.rs`), and target-triple gating
 (`target_triple.rs`).
 
 ### VBC → LLVM IR
@@ -30,9 +35,70 @@ IR (`platform_ir.rs`), and target-triple gating
 - **Control flow** maps to LLVM basic blocks + `br` / `br-cond`.
 - **Function calls** map to `call` / `invoke` (the latter for
   exception-propagating contexts).
-- **CBGR checks** lower to a load-compare-branch sequence, then
-  optimised by LLVM's passes.
+- **CBGR checks** lower to a load-compare-branch sequence against
+  `header.generation` at `[ptr - 24]`, then optimised by LLVM's
+  passes.
 - **Cubical opcodes** lower to identity / noop (proof erasure).
+
+### VBC intrinsic lowering and LLVM `.ll` modules
+
+Verum enforces a strict source boundary across all execution tiers:
+**zero project-authored C/C++ shims or compiled C interlayers**
+implement Verum language or standard-library primitives.
+
+- The VBC intrinsic registry (`crates/verum_vbc/src/intrinsics/`) owns
+  the canonical identity of every primitive.
+- The Tier 0 interpreter executes each primitive directly via its VBC
+  dispatch handler.
+- The Tier 1 LLVM backend lowers each VBC operation directly to target
+  instructions, programmatically constructed LLVM IR, or embedded LLVM
+  IR (`.ll`) intrinsic modules.
+- `crates/verum_codegen/src/llvm/native_intrinsic.rs`
+  (`NativeIntrinsicImplementations`) binds each canonical intrinsic
+  identity to its emitted native body while enforcing exact LLVM
+  function ABI matching and single-owner uniqueness.
+
+Complex low-level runtime routines that benefit from handwritten IR
+live as embedded LLVM IR modules under
+`crates/verum_codegen/src/llvm/` and are linked directly into the
+lowering module:
+
+| LLVM `.ll` module | Purpose | Loader module |
+|-------------------|---------|---------------|
+| `context_slots.ll` | VBC runtime context slot lookup and frame bindings | `platform_ir.rs` |
+| `float_math.ll` | Floating-point math intrinsics | `instruction/float_math.rs` |
+| `x25519.ll` | X25519 elliptic-curve scalar arithmetic | `instruction/x25519.rs` |
+| `linux_signal.ll` | Linux kernel signal-watch handler glue (direct syscalls, atomic counter) | `linux_signal.rs` |
+| `static_initialization.ll` | Once-initialisation coordination for module statics | `static_initialization.rs` |
+| `recording_guards.ll` | Autodiff gradient recording guards | `recording_guards.rs` |
+| `dense_hessian.ll` | Dense Hessian autodiff helpers | `dense_hessian.rs` |
+
+See **[Intrinsic and ABI contracts](/docs/architecture/intrinsic-and-abi-contracts)**
+for the complete intrinsic dispatch authority, returned-reference
+carrier rules, and FFI byte-buffer contracts.
+
+### Target-triple gating (cross-compilation contract)
+
+Every per-platform decision in LLVM IR emission — syscall numbers,
+`sockaddr` layout, errno function names, socket-option constants,
+native futex lowering, and heap pointer plausibility floors — reads
+`module.get_triple()` (the **target** triple), **never** compile-host
+`#[cfg(target_os = "...")]` directives. Host `cfg` gates bind when
+`verum_codegen` itself is compiled and silently miscompile cross
+builds (for example, emitting Darwin `libSystem` calls into a Linux
+binary or Linux `syscall` instructions into a macOS binary).
+
+The canonical inspection API lives in
+`crates/verum_codegen/src/llvm/target_triple.rs`:
+
+- **LLVM module predicates** (read `module.get_triple()`):
+  `target_is_linux`, `target_is_darwin`, `target_is_windows`,
+  `target_is_freebsd`, `target_is_bsd`, `target_is_aarch64`,
+  `target_is_x86_64`, `target_supports_native_futex`, and `heap_floor`.
+- **Raw triple-string predicates** (for pre-module linker and driver
+  configuration): `triple_str_is_linux`, `triple_str_is_darwin`,
+  `triple_str_is_windows`, `triple_str_is_freebsd`, `triple_str_is_bsd`,
+  and `triple_str_os_family`.
 
 ### Storage of array call results
 
@@ -62,8 +128,8 @@ by a successful zero-result stub.
 The implementation lives in
 `crates/verum_vbc/src/codegen/statements.rs` and
 `crates/verum_codegen/src/llvm/array_storage.rs::selected_source_returns`.
-Source and decoded-bytecode controls cover inferred and explicit Byte,
-UInt32 and Float result bindings for both list and packed producers, including
+Source and decoded-bytecode controls cover inferred and explicit `Byte`,
+`UInt32` and `Float` result bindings for both list and packed producers, including
 indexing, mutation and length. Ordinary interpreter checks also cover
 [endian conversion](/docs/stdlib/intrinsics#byte-conversion-limitations) and a
 [SHA-256 known-answer input](/docs/stdlib/hash#core-hash-crypto-the-collision-resistant-digests).
@@ -96,12 +162,12 @@ separate [conversion with its own limits](/docs/language/types#returning-an-arra
 
 ### Tensor and SIMD
 
-`tensor_ir.rs` and `simd.rs` map tensor and SIMD opcodes to platform
-intrinsics — SSE / AVX / AVX-512 on x86_64, NEON on aarch64, scalar
-fallbacks on other targets. Tensor ops that have a fused intrinsic
-form on the target (flash attention, layer norm, …) are kept as a
-single op all the way down so vendor intrinsics can be emitted
-directly rather than reconstructed from primitive linalg.
+`tensor_ir.rs` and `simd.rs` map tensor and SIMD opcodes to LLVM IR
+and platform intrinsics — SSE / AVX / AVX-512 on x86_64, NEON on
+aarch64, and scalar fallbacks on other targets. Tensor ops with a
+fused target form (flash attention, layer norm, RMS norm, …) stay as a
+single VBC op all the way down so target intrinsics can be emitted
+directly rather than reconstructed from primitive loops.
 
 ### GPU (Metal)
 
@@ -110,21 +176,36 @@ functions.
 
 ### Inline assembly
 
-`asm.rs` supports `@llvm_only unsafe asm!(...)` for kernels and
-drivers. Bitfield layout is handled by `bitfield.rs` for
-memory-mapped I/O.
+`asm.rs` lowers Verum's `@asm(...)` expression directly to LLVM inline
+assembly for kernels and drivers, with typed constraint operands
+(`in("reg")`, `out("reg")`, `inout("reg")`, `sym`) and options
+(`nostack`, `nomem`, `preserves_flags`, `noreturn`, `att_syntax`,
+`raw`):
+
+```verum
+let result: Int = unsafe {
+    @asm(
+        "mov {0}, {1}",
+        out("r") result,
+        in("r") input,
+        options(pure, nomem)
+    )
+};
+```
+
+Bitfield layout is handled by `bitfield.rs` for memory-mapped I/O,
+paired with `mmio.rs` and `interrupt.rs`.
 
 ## MLIR backend
 
 Located in `verum_codegen::mlir`. It handles the GPU path
-(`@device(gpu)` functions and tensor kernels). The LLVM backend handles
-CPU AOT; MLIR owns the GPU target family.
+(`@device(gpu)` functions and tensor kernels). The LLVM backend
+handles CPU AOT; MLIR owns the GPU target family.
 
-MLIR is invoked **only at AOT compile time**. There is no
-just-in-time compilation in Verum — GPU kernels are compiled to
-their target IR (PTX, HSACO, SPIR-V, Metal AIR) during `verum
-build` and embedded into the final executable. The runtime looks a
-kernel up by ID and launches it; it never invokes MLIR.
+In production AOT builds (`verum build`), MLIR runs strictly ahead of
+time — GPU kernels are compiled to their target IR (PTX, HSACO,
+SPIR-V, or Metal AIR) and embedded into the final executable. The
+runtime looks a kernel up by ID and launches it without invoking MLIR.
 
 ### Dialect stack
 
@@ -132,7 +213,7 @@ VBC lowers progressively through a fixed ladder of dialects:
 
 ```mermaid
 flowchart TD
-    VBC[["VBC tensor / SIMD opcodes"]]
+    VBC[["VBC TensorExtended / GPU opcodes"]]
     VT["verum.tensor<br/><i>custom · preserves Verum semantics</i>"]
     LINALG["linalg<br/><i>matmul · conv · reduce · ...</i>"]
     GPU[gpu]
@@ -162,19 +243,27 @@ passes to run before dropping to `linalg`.
 
 ### VBC → dialect mapping (selected)
 
-| VBC opcode | `verum.tensor` | `linalg` | Target lowering |
-|------------|----------------|----------|-----------------|
-| `TENSOR_MATMUL` (0xE8) | `verum.matmul` | `linalg.matmul` | `nvvm.mma` / `gpu.wmma` |
-| `TENSOR_CONV` (0xEA) | `verum.conv2d` | `linalg.conv_2d_nhwc` | implicit GEMM |
-| `TENSOR_SOFTMAX` (0xF4) | `verum.softmax` | `scf.for` + `arith` | online softmax |
-| `TENSOR_LAYERNORM` (0xF5) | `verum.layer_norm` | custom | fused kernel |
-| `TENSOR_BATCHNORM` (0xF6) | `verum.batch_norm` | custom | fused kernel |
-| `TENSOR_EINSUM` (0xEC) | `verum.einsum` | `linalg.generic` | target-specific |
-| `TENSOR_FLASH_ATTENTION` (0xFC) | `verum.attention` | — | intrinsic |
+All tensor operations flow through primary opcode `TensorExtended`
+(`0xFC`), dispatching on a second-byte `TensorSubOpcode` (or
+`TensorExtSubOpcode` overflow sub-opcode) defined in
+`crates/verum_vbc/src/instruction.rs`:
 
-Flash attention stays a single op all the way to the target — the
-lowering emits vendor intrinsics directly rather than reconstructing
-the pattern from `linalg`.
+| VBC sub-opcode (`TensorExtended`, `0xFC`) | Encoding | `verum.tensor` / MLIR op | Target lowering |
+|-------------------------------------------|----------|--------------------------|-----------------|
+| `TensorSubOpcode::MatmulFromArgs` | `0xFC 0x15` | `linalg.matmul` | `nvvm.mma` / `gpu.wmma` |
+| `TensorSubOpcode::Conv` | `0xFC 0xF5` | `linalg.conv_2d_nhwc` | implicit GEMM |
+| `TensorSubOpcode::BatchMatmul` | `0xFC 0xF6` | `linalg.batch_matmul` | batched MMA / WMMA |
+| `TensorSubOpcode::Einsum` | `0xFC 0xF7` | `linalg.generic` | target-specific contraction |
+| `TensorSubOpcode::Softmax` | `0xFC 0xFD` | `scf.for` + `arith` | online softmax |
+| `TensorSubOpcode::LayerNorm` | `0xFC 0xFE` | custom | fused kernel |
+| `TensorSubOpcode::BatchNorm` | `0xFC 0xFF` | custom | fused kernel |
+| `TensorExtSubOpcode::RmsNorm` | `0xFC 0x00` | custom | fused kernel |
+| `TensorExtSubOpcode::FlashAttention` | `0xFC 0x01` | `verum.tensor.flash_attention` | vendor intrinsic |
+
+Flash attention (`TensorExtSubOpcode::FlashAttention`, `0xFC 0x01`)
+stays a single `verum.tensor.flash_attention` op all the way to the
+target — the lowering emits vendor intrinsics directly rather than
+reconstructing the pattern from `linalg`.
 
 ### GPU targets
 
@@ -200,8 +289,9 @@ Two natural partitions on the `GpuTarget` surface:
   Address-space 0 is the default; the host-shared model lets
   CPU and GPU access the same allocation without an explicit
   copy. A wrong classification on this axis silently miscompiles
-  memref attributes — pinned by the `meta_pin_gpu_target_round_
-  trip_unique_and_classification` test in the lowering crate.
+  memref attributes — pinned by the
+  `meta_pin_gpu_target_round_trip_unique_and_classification` test in
+  `crates/verum_codegen/src/mlir/vbc_lowering.rs`.
 
 Matmul tile sizes are picked per-launch by the
 `gpu.lower-matmul-tile` MLIR pass based on detected device
@@ -214,49 +304,45 @@ single-row-per-target table.
 
 `aot/` runs the full pass pipeline and emits an object file linked
 alongside the LLVM-produced host code. Every GPU kernel in a Verum
-binary is produced this way — during `verum build`, never at
-runtime. The output is a target-specific binary (PTX, HSACO,
-SPIR-V, or Metal AIR) embedded into the executable and loaded by
-the runtime on first kernel launch.
+production binary is produced this way — during `verum build`, never
+at runtime. The output is a target-specific binary (PTX, HSACO,
+SPIR-V, or Metal AIR) embedded into the executable and loaded by the
+runtime on first kernel launch.
 
 ### Caching
 
 Compiled kernel binaries are cached keyed by
 `(vbc_fingerprint, target, opt_level)` so an incremental rebuild
 touches only the kernels whose VBC actually changed. First-build
-times vary by target (~50 ms per kernel for NVPTX on modern
-hardware) but are paid once per edit, not per program run.
+kernel compilation cost is paid once per edit, not per program run.
 
 ### Why JIT is not a production execution tier
 
-Verum's two **production** execution tiers are the VBC interpreter
-(Tier 0) and the AOT-compiled native binary (Tier 1).  An MLIR
-`ExecutionEngine`-backed JIT exists as the **experimental
-`CompilationMode::MlirJit` mode** (see `pipeline.rs::CompilationMode`
-+ `pipeline/mlir.rs::JitEngine`) — its primary use case is hot-reload
-during interactive development and incremental rebuild, *not*
-shipping production code.
+Verum's two **production** execution tiers are the Tier 0 VBC
+interpreter and the Tier 1 AOT-compiled native binary. Experimental
+JIT modes exist in the compiler — `CompilationMode::Jit`
+(`verum_compiler::pipeline::llvm_lowering::execute_llvm_jit`) using
+LLVM's `ExecutionEngine`, and `CompilationMode::MlirJit`
+(`crates/verum_codegen/src/mlir/jit/`) using MLIR's `ExecutionEngine`
+— intended for interactive hot-reload and incremental development,
+*not* for shipping production code.
 
 The reasoning for keeping JIT off the production tier list:
 
-  * The interpreter already starts in milliseconds and handles the
-    full VBC instruction set (including cubical, HoTT, and autodiff
-    opcodes that a JIT would have to recompile every time the type
-    checker changes).
-  * The AOT path produces native code that matches or beats a JIT's
-    peak performance once warmed up — there is no warm-up to avoid
-    because the interpreter fills the no-AOT-step role.
-  * Promoting JIT to a third production tier would double the
-    combinatorial surface of the backend (interpreter × JIT × AOT,
-    each with its own CBGR-tier lowerings) without targeting a use
-    case that neither of the existing two already covers.
+* The Tier 0 interpreter already starts in milliseconds and handles
+  the full VBC instruction set (including cubical, HoTT, and autodiff
+  opcodes).
+* The Tier 1 AOT path produces native code with full LLVM optimisation
+  and zero warm-up latency.
+* Promoting JIT to a third production tier would expand the backend
+  verification matrix (interpreter × JIT × AOT, each with its own
+  CBGR-tier lowerings) without serving a production workload that the
+  existing two tiers do not already cover.
 
-The retained JIT infrastructure under `crates/verum_codegen/src/
-mlir/jit/` (engine, hot-reload, incremental, REPL, symbol
-resolver) is reachable only by selecting the experimental
-`MlirJit` compilation mode explicitly; the canonical
-`verum run` / `verum build` flows route through Interpreter /
-AOT respectively.
+The experimental JIT entry points are reachable only when explicitly
+selecting `CompilationMode::Jit` or `CompilationMode::MlirJit`; the
+canonical `verum run` and `verum build` flows route through the
+Tier 0 interpreter and Tier 1 AOT backend respectively.
 
 ### GPU binaries
 
@@ -296,7 +382,8 @@ The required generated AOT runtime boundaries are:
   — no MSVC CRT, no UCRT.
 - **FreeBSD**: `lld` (ELF flavour) with direct syscalls.
 - **Cross-compilation**: every per-platform codegen decision reads the
-  **target** triple, never the host's `cfg(target_os)` — see
+  **target** triple via `target_triple.rs`, never the host's
+  `#[cfg(target_os)]` — see
   [no-libc architecture](/docs/architecture/no-libc-architecture) for
   what that guarantees and what is still open. `verum` does **not**
   bundle sysroots or cross-linkers; the final link needs the target's
@@ -340,8 +427,13 @@ target/
 
 ## See also
 
+- **[Intrinsic and ABI contracts](/docs/architecture/intrinsic-and-abi-contracts)**
+  — VBC intrinsic dispatch authority, zero-C-shim lowering, and ABI
+  contracts.
 - **[VBC bytecode](/docs/architecture/vbc-bytecode)** — the input to
   codegen.
 - **[Runtime tiers](/docs/architecture/runtime-tiers)** — when each
   backend runs.
+- **[No-libc architecture](/docs/architecture/no-libc-architecture)** —
+  AOT OS boundaries and link auditing.
 - **[Language → FFI](/docs/language/ffi)** — user-facing FFI boundary.

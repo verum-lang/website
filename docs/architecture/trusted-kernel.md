@@ -1,46 +1,55 @@
 ---
 sidebar_position: 9
 title: Kernel Trust Boundaries
-description: The proof-term checker, the broader CoreTerm infrastructure, and the exact guarantees of certificate replay, solver attestations and audit registries.
+description: The standalone verum_proof dual checker (verum-native/1), the verum_source_proof out-of-process boundary, the broader verum_kernel CoreTerm infrastructure, and the exact guarantees of certificate replay, solver attestations, and audit registries.
 ---
 
 # Kernel Trust Boundaries
 
 Verum separates proof construction from proof checking. The boundary is
 an executable contract: a particular checker accepts a particular term
-at a particular type. The name `verum_kernel` alone does not identify
-that contract; the crate contains both the small proof-term calculus and
-a broader collection of verification and audit mechanisms.
+at a particular type. Three distinct crates form the checking stack —
+`verum_proof`, `verum_source_proof`, and `verum_kernel` — and naming a
+crate alone does not identify which trust contract was exercised.
 
 The architectural goal is a systems language in which proofs, executable
 programs and explicit assumptions remain connected. A dependable connection
 requires distinguishing the following surfaces.
 
-| Surface | Input and authority | What acceptance establishes |
-|---|---|---|
-| `proof_checker::Certificate::verify` | Closed `Term` and `claimed_type` | The pair passes the implemented dependent-function, pair, identity and ordinary-induction rules |
-| `proof_checker_nbe::verify_certificate` | The same certificate language | A second checking algorithm gives its verdict on the same pair |
-| `infer` / `verify_full` | Broader `CoreTerm`, context and registries | Acceptance under that API's rules and registered assumptions |
-| `replay_smt_cert_with_obligation` | SMT envelope and expected obligation hash | Envelope checks and goal association, followed by explicit refusal until checked reconstruction is available |
-| Audit registries | Rule manifests, citations and declared requirements | Recorded dependencies and policy checks, with their declared coverage |
+| Surface | Crate | Input and authority | What acceptance establishes |
+|---|---|---|---|
+| `admission::replay` (`verum-native/1`) | `verum_proof` | Strict JSON `Judgment` (`profile`, `statement`, `certificate`), checked by **both** `proof_checker` (substitution + WHNF) and `proof_checker_nbe` (NbE) | Both algorithms accept the closed `Term` at `statement == claimed_type` under the selected foundation (`Intensional` or opt-in `FunctionExtensionality`) |
+| `process::worker_with_limits` (`verum-proof`) | `verum_proof` | Same `verum-native/1` judgment in an isolated child process with OS `setrlimit` ceilings and wall-clock supervision | Same dual-checker verdict, plus a verified `WorkerReceipt` isolating untrusted inputs from the host process |
+| `replay` / `SourceReport::validate_for` | `verum_source_proof` | Strict `SourceRequest` (`verum-source-pi-id/1` or `verum-source-finite/1`), parsed via `verum_fast_parser` and elaborated to a `verum-native/1` judgment in an isolated worker | Exact UTF-8 source bytes and spans match SHA-256 bindings and the elaborated judgment passes `verum_proof`; does **not** certify compiler lowering or native execution |
+| `proof_checker::Certificate::verify` & `proof_checker_nbe::verify_certificate` | `verum_proof` (re-exported by `verum_kernel`) | Closed `Term` and `claimed_type` | Direct single-algorithm check over dependent functions, pairs, identity types, first-order/indexed datatypes, and local definitions |
+| `infer` / `verify_full` / `verify_with_inductives` | `verum_kernel` | Broader named `CoreTerm`, context, and axiom/inductive registries | Acceptance under that API's rules and registered assumptions |
+| `replay_smt_cert` / `replay_smt_cert_with_obligation` | `verum_kernel` | `SmtCertificate` envelope and expected obligation hash | Envelope checks and goal association, followed by explicit refusal (`KernelError::UnsupportedSmtCertificate`) until checked rule-by-rule reconstruction is available |
+| Audit registries & `VerificationVerdict::StructuralOnly` | `verum_kernel` | Rule manifests, citations, and declared requirements | Structural inspection and provenance records (`StructuralOnly`), distinct from `Discharged` theorem replay |
 
-Sources: [`proof_checker.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/proof_checker.rs),
-[`infer.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/infer.rs),
-[`support.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/support.rs).
+Sources:
+[`verum_proof/src/admission.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_proof/src/admission.rs),
+[`verum_proof/src/process.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_proof/src/process.rs),
+[`verum_proof/src/proof_checker.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_proof/src/proof_checker.rs),
+[`verum_proof/src/proof_checker_nbe.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_proof/src/proof_checker_nbe.rs),
+[`verum_source_proof/src/lib.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/src/lib.rs),
+[`verum_kernel/src/infer.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/infer.rs),
+[`verum_kernel/src/support.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/support.rs).
 
 ## Where the kernel sits
 
 ```mermaid
 flowchart LR
-    P["Proof construction"] --> C["Closed .vproof term + claimed type"]
-    C --> A["Direct proof-term checker"]
-    C --> B["NbE comparison checker"]
-    A --> V["Typed-term verdict"]
-    B --> D["Differential audit"]
-    A --> D
-    S["Solver result + envelope"] --> R["Envelope and obligation checks"]
-    R --> W["Refused: no checked proof reconstruction"]
-    F["Framework declarations"] --> T["Assumption and foundation inventory"]
+    SRC["Verum source declaration"] --> SP["verum_source_proof<br/>(isolated worker: pi-id/1 or finite/1)"]
+    SP --> C["Closed verum-native/1 Judgment"]
+    P["Direct certificate producer"] --> C
+    C --> ADM["verum_proof::admission<br/>(strict decode + structural bounds)"]
+    ADM --> A["proof_checker (substitution + WHNF)"]
+    ADM --> B["proof_checker_nbe (NbE)"]
+    A --> V["ReplayOutcome::Accepted<br/>(both must agree)"]
+    B --> V
+    S["SMT solver result + SmtCertificate"] --> R["verum_kernel envelope + hash checks"]
+    R --> W["Refused: UnsupportedSmtCertificate"]
+    F["Framework declarations & manifests"] --> T["VerificationVerdict::StructuralOnly"]
 ```
 
 For the minimal certificate route, tactic search and elaboration need not
@@ -54,6 +63,64 @@ The AST-to-minimal-goal bridge explicitly refuses theorem parameters and
 These routes return `UnsupportedExpression` before constructing a kernel
 goal. Explicit formal `VerificationGoal` inputs remain a separate API. See the [source-to-goal boundary](../verification/knowledge-systems.md#source-to-goal-boundary)
 for the accepted fragment and refusal outcomes.
+
+## `verum_proof` and the `verum-native/1` dual checker
+
+`crates/verum_proof` (`#![forbid(unsafe_code)]`) is the standalone portable
+proof-term checker crate; `verum_kernel::proof_checker` and
+`verum_kernel::proof_checker_nbe` are thin re-exports of its modules.
+
+The admission entry point `verum_proof::admission::replay` enforces a strict
+multi-stage pipeline for profile **`verum-native/1`** (intensional; the
+verifier can also explicitly opt into `verum-native-funext/1` for function
+extensionality, and submitted artifacts cannot silently strengthen the
+selected profile):
+
+1. **Strict decoding and structural bounds (`AdmissionLimits`)**: enforces
+   maximum input bytes, iterative JSON container nesting depth, node count,
+   and term depth without recursive deserialization overflow; rejects unknown
+   or duplicate JSON fields.
+2. **Scope and statement binding**: checks that all de Bruijn variables are
+   closed within their binders and that `judgment.statement ==
+   judgment.certificate.claimed_type`.
+3. **Dual independent term checking**: runs **both** the substitution/WHNF
+   checker (`Certificate::verify_with_foundation`) and the normalization-by-evaluation
+   checker (`proof_checker_nbe::verify_certificate_with_foundation`). Both
+   must succeed for `ReplayOutcome::Accepted`.
+4. **Typed operational outcomes and checker identity**: every failure maps to
+   an explicit `ReplayOutcome` (`Accepted`, `Rejected`, `Unsupported`,
+   `ResourceExhausted`, `Inconclusive`) so normalization fuel or structural
+   limits never masquerade as semantic rejection. Every `Report` carries a
+   BLAKE3 `checker_identity()` digest over the admission policy, profile,
+   and checker sources.
+
+For untrusted inputs, `verum_proof::process` (and the `verum-proof` binary)
+executes replay in an isolated child process with OS `setrlimit` ceilings
+(`RLIMIT_CPU`, `RLIMIT_STACK`, `RLIMIT_FSIZE`, `RLIMIT_CORE = 0`, and
+`RLIMIT_AS` on non-macOS Unix) plus parent wall-clock supervision, verifying
+the returned `WorkerReceipt` before accepting the verdict.
+
+## `verum_source_proof` out-of-process source boundary
+
+`crates/verum_source_proof` provides opt-in, exact-source elaboration on top
+of the production parser (`verum_fast_parser`) and `verum_proof`:
+
+- **Two explicit profiles**: `verum-source-pi-id/1` elaborates a selected
+  top-level `theorem`, `lemma`, or `corollary` declaration (refusing
+  declarations with attributes that require explicit semantics);
+  `verum-source-finite/1` checks contracts of a total finite source fragment.
+- **Exact source binding**: every `SourceReport` binds the SHA-256 digest of
+  the full source bytes, the exact UTF-8 declaration span, the elaborator
+  identity, and the embedded `verum-native/1` `Report` and `Judgment`
+  (`SourceOutcome`: `Verified`, `Rejected`, `Unsupported`, `Inconclusive`,
+  `Unavailable`).
+- **Out-of-process isolation**: untrusted source requests run in a bounded
+  worker process (`WORKER_LIMITS`, `verum-source-proof` binary) rather than
+  in-process inside a server or IDE. Callers validate worker output via
+  `SourceReport::validate_for(&request)` to verify profile, declaration,
+  source/span hashes, elaborator identity, and native checker consistency.
+- **Scope limit**: neither source profile certifies compiler lowering,
+  bytecode execution, or native code generation.
 
 ## The CoreTerm calculus
 
@@ -153,7 +220,11 @@ Admission requires checked rule-by-rule reconstruction or a verified decision
 procedure applied to the exact obligation. Solver diagnostics and traces remain
 useful evidence for investigation, but are not minimal `.vproof` derivations.
 The abstract rule inventory records `K_Smt` as `Unsupported` and excludes it
-from exported inference rules and theorem aggregates.
+from exported inference rules and theorem aggregates. In `verum_kernel::verdict`,
+structural inspections, manifest audits, and citation checks report
+`VerificationVerdict::StructuralOnly` — explicitly separate from
+`VerificationVerdict::Discharged` — so diagnostic observations never confer
+theorem-discharge authority.
 
 ## TCB enumeration
 
@@ -177,6 +248,8 @@ See [differential verification](../verification/two-kernel-architecture.md).
 Run from a Verum language checkout:
 
 ```bash
+cargo test -p verum_proof
+cargo test -p verum_source_proof
 cargo test -p verum_kernel --lib
 verum audit --proof-term-library --format json
 verum audit --differential-kernel --format json

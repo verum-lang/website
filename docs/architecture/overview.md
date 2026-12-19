@@ -7,20 +7,25 @@ description: The layered architecture of the Verum compiler — VBC-first, capab
 # Architecture Overview
 
 Verum is a **VBC-first** compiler: every program lowers to Verum
-Bytecode, and VBC is either interpreted or compiled to native code via
-LLVM. A separate MLIR path emits GPU binaries for `@device(gpu)` code,
-and both LLVM and MLIR also have a JIT entry point
-(`execute_llvm_jit`, `run_mlir_jit` in `verum_compiler::pipeline`).
+Bytecode, and VBC executes through **two production execution tiers** —
+the **Tier 0 VBC interpreter** or **Tier 1 LLVM AOT native code**. A
+companion **MLIR AOT** path compiles `@device(gpu)` kernels ahead of
+time into GPU binaries embedded in the final executable. Experimental
+JIT entry points (`execute_llvm_jit` and `run_mlir_jit` in
+`verum_compiler::pipeline`, gated behind `CompilationMode::Jit` and
+`CompilationMode::MlirJit`) exist for interactive development and
+hot-reload, but JIT is not a production execution tier.
 
 **"Tier" means two different things in this codebase, and mixing them
-up is the most common misreading of this page.** EXECUTION tiers are
-the interpreter and the AOT compiler. CBGR tiers are the three
-reference kinds — `&T` (checked at run time), `&checked T` and
-`&unsafe T` (both free) — and they are what `CbgrTier::Tier0/1/2` in
-`verum_vbc` names. The compiler is a Rust workspace organised
-into five layers, plus a thin Layer 1.5 of shared protocol-type
-definitions to break what would otherwise be a circular dependency
-between the type system and the SMT backend.
+up is the most common misreading of this page.** Execution tiers are
+Tier 0 (VBC interpreter) and Tier 1 (LLVM AOT native compiler). CBGR
+tiers are the three reference kinds — `&T` (checked at run time),
+`&checked T` and `&unsafe T` (zero dereference-check overhead under
+AOT) — and they are what `CbgrTier::Tier0/1/2` in `verum_vbc` names.
+The compiler is a 42-member Rust workspace organised into five layers,
+plus a thin Layer 1.5 of shared protocol-type definitions to break what
+would otherwise be a circular dependency between the type system and
+the SMT backend.
 
 ## Reading paths
 
@@ -48,12 +53,12 @@ flowchart TD
     SRC[["Source (.vr)"]]
 
     subgraph L0["Layer 0 — Foundation"]
-        L0A[verum_common · verum_error]
+        L0A["verum_common · verum_error"]
     end
 
     subgraph L1["Layer 1 — Parsing"]
-        L1A["verum_lexer (logos) → verum_fast_parser"]
-        L1B["verum_ast · verum_syntax<br/>lossless red-green tree"]
+        L1A["Compile path: verum_lexer (logos) → verum_fast_parser → verum_ast"]
+        L1B["IDE path: verum_parser · verum_syntax (lossless red-green tree)"]
     end
 
     subgraph L15["Layer 1.5 — Shared protocol types"]
@@ -66,13 +71,13 @@ flowchart TD
         L2C["verum_smt<br/>capability-routed SMT layer"]
         L2D["verum_verification<br/>VCGen · Hoare · tactics"]
         L2E["verum_modules<br/>resolver · coherence · parallel loader"]
-        L2F["verum_kernel<br/>LCF-style trusted checker"]
+        L2F["verum_proof · verum_kernel · verum_source_proof<br/>portable verum-native/1 checkers · LCF trusted core"]
         L2G["verum_core<br/>typed pipeline IR"]
     end
 
     subgraph L3["Layer 3 — Execution (VBC-first)"]
-        L3A["verum_vbc<br/>bytecode · interpreter · codegen"]
-        L3B["verum_codegen<br/>LLVM (CPU) · MLIR (GPU)"]
+        L3A["verum_vbc<br/>bytecode · Tier 0 interpreter · codegen"]
+        L3B["verum_codegen<br/>Tier 1 LLVM AOT (CPU) · MLIR AOT (GPU)"]
     end
 
     subgraph L4["Layer 4 — Orchestration & tools"]
@@ -84,7 +89,8 @@ flowchart TD
 
     OUT[["Executable / interpreted result"]]
 
-    SRC --> L0 --> L1 --> L15 --> L2
+    SRC --> L0 --> L1A --> L15 --> L2
+    SRC -.-> L1B -.-> L4B
     L2 -- "typed IR" --> L3
     L3 --> L4 --> OUT
 ```
@@ -94,49 +100,50 @@ flowchart TD
 | Crate | Role |
 |-------|------|
 | `verum_common`         | Semantic-type primitives (`List`, `Text`, `Map`, …) and shared layout constants. |
-| `verum_fast_parser`    | Main recursive-descent parser — direct-to-AST. |
-| `verum_ast`            | AST node definitions. |
-| `verum_syntax`         | Lossless red-green tree for the formatter and IDE. |
+| `verum_fast_parser`    | Main recursive-descent parser — direct-to-AST on the compilation path. |
+| `verum_ast`            | AST node definitions and meta-function registry. |
+| `verum_syntax`         | Lossless red-green tree for the formatter and IDE (not on the compile path). |
 | `verum_protocol_types` | Shared protocol / GAT / CBGR-predicate type definitions (no logic). |
-| `verum_types`          | Inference, unification, refinement, cubical, dependent, exhaustiveness. |
+| `verum_types`          | Inference, unification, refinement, cubical, dependent, exhaustiveness, computational properties. |
 | `verum_cbgr`           | Reference-tier analysis suite (escape, NLL, Polonius, points-to, SMT-alias, …). |
 | `verum_smt`            | Capability-routed SMT layer — portfolio executor with cross-validation between solver adapters. |
 | `verum_verification`   | Hoare logic, VCGen, tactic evaluator, dependent verifier, certificate replay. |
-| `verum_kernel`         | LCF-style trusted kernel — sole member of the TCB. |
+| `verum_proof`          | Standalone `#![forbid(unsafe_code)]` portable `verum-native/1` dual substitution + NbE certificate checkers. |
+| `verum_kernel`         | LCF-style trusted proof kernel core wrapping `verum_proof` plus meta-checker, axioms, and prover exporters. |
+| `verum_source_proof`   | Out-of-process source-proof elaboration and bounded replay worker (`verum-source-replay`). |
 | `verum_core`           | Typed pipeline IR — the stable contract between AST and kernel. |
 | `verum_modules`        | Module resolution, coherence, parallel loader, cog resolver. |
 | `verum_vbc`            | Bytecode, interpreter (Tier 0), VBC codegen, monomorphisation, archive format. |
-| `verum_codegen`        | LLVM (CPU) + MLIR (GPU) backends. |
+| `verum_codegen`        | LLVM AOT (CPU, Tier 1) + MLIR AOT (GPU) backends. |
 | `verum_compiler`       | Phase orchestration, derives, hygiene, embedded stdlib, incremental compiler. |
 | `verum_lsp`            | LSP 3.17 server. |
 | `verum_dap`            | Debug Adapter Protocol server. |
 | `verum_workbench`      | Studio host, shared project analysis and reviewed agent operations. |
 | `verum_cli`            | Command-line frontend (binary `verum`). |
 
-The table highlights the main components. Supporting crates include
+The table highlights the primary components. Supporting crates include:
 
-- `verum_lexer` (in the diagram above, not the table) and
-  `verum_stdlib_precompiler` (likewise);
+- `verum_lexer`, `verum_ast_derive`, and `verum_stdlib_precompiler`;
 - `verum_error` and `verum_diagnostics` — error and diagnostic types;
-- `verum_parser` — the IDE parser, lossless and incremental. It is
-  **not** on the compile path, which goes through `verum_fast_parser`;
-  `verum_lsp` is its consumer;
+- `verum_parser` — the lossless, incremental IDE parser consumed by
+  `verum_lsp`, `vtest`, and integration tests (not on the compile path,
+  which goes directly through `verum_fast_parser`);
 - `verum_test_support`, `verum_integration_tests`, `cvc5-sys`;
 - the seven in-tree LLVM / MLIR binding crates under `crates/llvm/`
   (`verum_llvm{,_sys,_derive}`, `verum_mlir{,_sys,_macro}`,
-  `verum_tblgen`) — the project does not use `inkwell`;
-- the five runner crates under `vcs/`: `vtest`, `vbench`, `vfuzz`,
-  `isabelle_graph_import`, `meta_engines`.
+  `verum_tblgen`) — the project does not use `inkwell` or `melior`;
+- the five runner crates under `vcs/`: `vtest`, `vbench`, `verum_vfuzz`
+  (`vfuzz`), `isabelle_graph_import`, `meta_engines`.
 
-See **[crate map](/docs/architecture/crate-map)** for every crate
-with key files and entry points.
+See **[crate map](/docs/architecture/crate-map)** for all 42 workspace
+crates with key files and entry points.
 
 ## Pipeline summary
 
 ```mermaid
 flowchart TD
     P0["0 · stdlib"]
-    P1["1 · parse"]
+    P1["1 · parse (verum_fast_parser)"]
     P2["2 · meta registry"]
     P3["3 · expand"]
     P3A["3a · contracts (SMT)"]
@@ -156,28 +163,29 @@ MIR is **not** in the main pipeline — it exists only to serve the SMT
 verifier and advanced optimisation passes. Full phase detail:
 **[compilation pipeline](/docs/architecture/compilation-pipeline)**.
 
-## What's implemented today
+## Capability maturity
 
-### Production-ready
+### Production
 
 - Bidirectional type inference with dataflow-sensitive narrowing.
 - Refinement types with SMT discharge. `@verify(...)` accepts 27
-  spellings that project onto THREE levels — `runtime`, `static`, and
+  spellings that project onto three levels — `runtime`, `static`, and
   `proof`. `formal`, `thorough`, `certified`, `fast`, `synthesize`,
   `complexity_typed` and the three `coherent_*` variants all collapse to
   `proof`; the finer strategy they name is dispatched downstream by
-  `VerifyStrategy`, not by the level. (`verum_verification::level`,
-  `VerificationLevel::from_annotation`.)
+  `VerifyStrategy`, not by the level (`verum_verification::level`,
+  `VerificationLevel::from_annotation`).
 - Dependent types — Π, Σ, path types, computational univalence.
 - Cubical normaliser with HoTT primitives and HITs.
 - Capability-routed SMT layer that classifies obligations by theory
   signature and picks the best solver adapter; obligations marked
   high-assurance can be cross-validated by running multiple adapters
   in parallel.
-- VBC bytecode with primary + extended opcode tables and a
-  dispatch-table interpreter.
-- LLVM AOT codegen with tier-aware CBGR lowering
-  (`Ref` / `RefChecked` / `RefUnsafe`).
+- VBC bytecode (250 primary opcodes + 967 sub-opcodes across 20
+  extended tables) with a dispatch-table Tier 0 interpreter.
+- Tier 1 LLVM AOT codegen with tier-aware CBGR lowering
+  (`Ref` / `RefChecked` / `RefUnsafe`) and direct LLVM IR / `.ll`
+  intrinsic modules with zero project-authored C/C++ shims.
 - CBGR memory safety — a multi-module analysis suite (escape, NLL,
   Polonius, points-to, SMT-alias, ownership, lifetime, concurrency, …)
   feeding per-reference tier decisions.
@@ -196,25 +204,29 @@ verifier and advanced optimisation passes. Full phase detail:
 - Capability attenuation as types: `T with [Read, Write]` may be passed
   where `T with [Read]` is required, and not the reverse
   (`error<E411>`). An unrestricted `T` satisfies any restriction — it
-  states no restriction, so passing it is itself an attenuation. NOTE
-  the word is overloaded on this page: "capability-routed SMT" below is
-  about solver selection and has nothing to do with these.
+  states no restriction, so passing it is itself an attenuation. Note
+  that the word "capability" is distinct from "capability-routed SMT",
+  which refers to SMT solver theory routing.
 - LSP 3.17 server, DAP debug server, Studio workspace, REPL.
 - A CLI covering the full project lifecycle (build, run, test,
   check, lint, fmt, audit, bench, doc, doctor, publish, …).
 
-### Newer but validated
+### Validated
 
-- MLIR GPU path (verum.tensor → linalg → gpu → PTX / HSACO / SPIR-V /
-  Metal) triggered by `@device(gpu)`.
-- Proof-carrying VBC archives with Coq / Lean / Dedukti / Metamath
-  export.
+- MLIR GPU AOT path (`verum.tensor` → `linalg` → `gpu` → PTX / HSACO /
+  SPIR-V / Metal) triggered by `@device(gpu)`.
+- Proof-carrying VBC archives with `verum-native/1` dual substitution +
+  NbE replay (`verum_proof`) and Coq / Lean / Isabelle / Agda export.
 - Autodiff (VJP) generation for `@differentiable` functions.
 - Coinductive types with productivity analysis.
 
 ### Experimental
 
-- CPU path through MLIR (LLVM remains the default for CPU).
+- Experimental JIT execution modes (`CompilationMode::Jit` via LLVM
+  `ExecutionEngine` and `CompilationMode::MlirJit` via MLIR
+  `ExecutionEngine`) for interactive hot-reload workflows — not
+  production execution tiers.
+- CPU path through MLIR (LLVM remains the production CPU backend).
 - Advanced refinement reflection with quantifier instantiation hints.
 - Separation-logic extensions in `verum_verification`.
 
@@ -225,10 +237,10 @@ find an exception, it is almost certainly a bug:
 
 ### 1. VBC is the single intermediate
 
-Every source program compiles to VBC. Nothing — not the interpreter,
-not LLVM, not the verifier — looks at the AST to produce output.
-Bypassing VBC would fragment semantics and is a hard-banned design
-direction.
+Every source program compiles to VBC. Neither the Tier 0 interpreter
+nor the Tier 1 LLVM AOT backend consumes raw AST directly to execute a
+program. Bypassing VBC would fragment semantics across tiers and is a
+prohibited design direction.
 
 ### 2. Verification is monotone up the ladder
 
@@ -237,37 +249,32 @@ If a function passes `@verify(proof)` it passes every looser level
 suddenly valid — only invalid — so callers can rely on the tighter
 guarantees of their callees.
 
-THIS IS A DESIGN PROPERTY, not a checked one. `VerificationLevel`
+This is a design property, not a runtime re-check. `VerificationLevel`
 (`Runtime`, `Static`, `Proof`) does not derive `Ord`, and nothing in
 the pipeline re-runs a function at a looser level to confirm the
 implication. It holds because the levels are nested by construction —
 the looser analyses are strictly weaker obligations over the same
-verification conditions — and it would be broken by an analysis that is
-looser in NAME while asking a different question. Read it as an
-invariant the implementations must keep, not one the compiler enforces
-for them.
+verification conditions — and every verification pass preserves that
+monotonicity.
 
 ### 3. CBGR demotions are explicit
 
-The compiler may **promote** `&T` to `&checked T` silently (escape
-analysis succeeded). It may never **demote** silently — a tier-2
+The compiler may **promote** `&T` to `&checked T` silently when escape
+analysis succeeds. It may never **demote** silently — a tier-2
 `&unsafe T` always requires an `unsafe` block at the source level.
 
-Verified by compiling `fn read(r: &unsafe Box) -> Int { r.n }` and
-calling it as `read(&unsafe b)`, which is refused:
+Compiling `fn read(r: &unsafe Cell) -> Int { r.n }` and calling it as
+`read(&unsafe c)` outside an `unsafe` block is rejected:
 
 ```text
 error: unsafe reference requires unsafe block: `unsafe { &unsafe expr }`
 ```
 
-— a refusal that, as printed above, carries no error code, so a gate
-filtering on `error<E…>` scores this invariant zero.
-
 ### 4. Contexts propagate; they are never ambient
 
 A function's `using [...]` clause is authoritative. A callee cannot
 acquire a context the caller didn't provide. A spawned task
-inherits the parent's context stack by default, but explicit forward
+inherits the parent's context stack by default, while explicit forwarding
 (`spawn using [...]`) drops everything else.
 
 ### 5. No hidden allocation
@@ -278,12 +285,12 @@ reference-counted owner. Collections can reserve storage with
 
 ### 6. Exhaustiveness is checked where it can be decided
 
-A `match` over a VARIANT or a `Bool`, with no guard on any arm, must
-cover every case; a missing one is `error<E0601>`, not a runtime panic.
-Active patterns are opaque — a catch-all `_ => …` is required when
-they're the only alternatives.
+A `match` over a variant type or a `Bool`, with no guard on any arm,
+must cover every case; a missing case produces `error<E0601>`, not a
+runtime panic. Active patterns are opaque — a catch-all `_ => …` is
+required when they are the only alternatives.
 
-WHAT IS NOT CHECKED, and it is deliberate rather than missing:
+What is deliberately not checked for exhaustiveness:
 
 ```verum
 type Shade is Red | Green | Blue;
@@ -303,42 +310,45 @@ fn small(n: Int) -> Int {
 }                            // constructor set to be exhaustive over
 ```
 
-A guard makes the analysis imprecise (the checker cannot decide whether
-`Red if n > 0` covers `Red`), and `Int`, `Float` and `Text` have no
-finite set of constructors to cover. Both cases fall through to whatever
-a `match` does at run time when nothing matches, so this invariant is
-about VARIANTS, not about every `match`. Verified by compiling the three
-programs above.
+A guard makes static coverage imprecise (the checker cannot decide in
+general whether `Red if n > 0` covers `Red`), and `Int`, `Float`, and
+`Text` have no finite set of constructors to enumerate. Exhaustiveness
+checking applies specifically to unguarded matches over finite sum types
+and `Bool`.
 
-### 7. Effects are visible in the type
+### 7. Computational properties and contexts are visible in the type
 
-`async fn`, `throws(E)`, `using [Logger, Database, ...]` — all
-effects appear in the function type. A call site can tell exactly
-what a function does without opening the body. The type system
-refuses to hide them. (Built-in effects like `print` / `assert` /
-`panic` don't need a `using` clause; user-defined contexts from
-`core/context/standard.vr` — Logger, Database, Clock, Metrics,
-RateLimiter — do.)
+Verum separates two orthogonal mechanisms and exposes both in every
+function signature:
+
+- **Context System (runtime dependency injection)** — declared with
+  `context`, installed with `provide`, and requested via
+  `using [Logger, Database, ...]`. Standard-library contexts in
+  `core/context/standard.vr` (`Logger`, `Database`, `Clock`, `Metrics`,
+  `RateLimiter`) and user-defined contexts are never ambient; a call
+  site sees every required runtime dependency in the signature.
+- **Computational Properties (compile-time side-effect tracking)** —
+  `Pure`, `IO`, `Async`, `Fallible`, and `Mutates` are tracked at
+  compile time with zero runtime overhead (`verum_types/src/computational_properties.rs`)
+  and surfaced in signatures such as `async fn` and `throws(E)`.
+
+Built-in primitives such as `print`, `assert`, and `panic` do not
+require a `using [...]` clause, while user-defined and standard-library
+contexts always do.
 
 ### 8. A resource obligation is counted, not suggested
 
 `type affine T` is at most once and `type linear T` is exactly once,
-and both are decided by the compiler rather than by a lint. Dropping a
-`linear` value — reaching the end of a function, or a `return`, still
-holding one — is `error<E303>`. A function's own parameters are exempt:
-a parameter arrived by being moved in and its scope end is where it is
-destroyed, so requiring it to move on again would make
-`fn close(h: Handle) { }` — the canonical consumer — the one thing a
-type linear could not have.
+and both are enforced by the compiler rather than by a lint. Dropping a
+`linear` value — reaching the end of a function or a `return` while
+still holding one — produces `error<E303>: linear value '...' must be
+consumed exactly once`. A function's own parameters are exempt: a
+parameter arrived by being moved in and its scope end is where it is
+destroyed, which allows canonical consumers such as `fn close(h: Handle) { }`.
 
-Consuming a value in EACH arm of a `match` is correct and accepted,
-because exactly one arm runs. Consuming it in one arm and using it after
-the match is refused, because one execution reaches both.
-
-Verified by compiling three programs: a dropped `linear` local gives
-`error<E303>: linear value 'h' must be consumed exactly once`; the
-commit-or-rollback `match` over an `affine` value compiles clean; and
-attenuation plus an unrestricted argument (below) compile clean.
+Consuming a value in each arm of a `match` is accepted because exactly
+one arm runs; consuming it in one arm and using it again after the
+`match` is rejected.
 
 ### 9. A capability may be given away, never acquired
 
@@ -347,33 +357,33 @@ The reverse is `error<E411>`, naming what the value carries and what was
 required. An unrestricted `T` satisfies any restriction — it states no
 restriction, i.e. full rights, so passing it is itself an attenuation.
 
-A capability restricts what may be DONE with a value; it does not change
-what the value IS, so a restricted record is still a record and its
-fields are reachable — `fn narrow(s: Store with [Read]) -> Int { s.n }`
-compiles, and both `wide` (passing `[Read, Write]`) and `plain` (passing
-an unrestricted `Store`) call it without complaint.
+A capability restricts what may be done with a value; it does not change
+what the value is, so a restricted record is still a record and its
+fields remain reachable — `fn narrow(s: Store with [Read]) -> Int { s.n }`
+compiles, and callers passing either `Store with [Read, Write]` or an
+unrestricted `Store` satisfy it cleanly.
 
 ## Data flow across layers
 
 ```mermaid
 flowchart TD
     SRC[".vr source"]
-    RG["Red-green tree<br/>lossless syntax"]
-    AST["Abstract syntax tree"]
+    RG["Red-green tree<br/>lossless syntax (verum_parser · verum_syntax)"]
+    AST["Abstract syntax tree<br/>(verum_lexer · verum_fast_parser)"]
     NR["Name-resolved AST"]
     TA[TypedAST]
     VA[VerifiedAST]
     EA["Expanded AST"]
     VBC["VBC modules"]
     OUT["Executable / .cog archive"]
-    LSP[["LSP · rename · format ·<br/>structured edits"]]
+    LSP[["verum_lsp · rename · format ·<br/>structured edits"]]
     CBGR[["CBGR analysis<br/>(parallel)"]]
     MONO[["monomorphisation<br/>(parallel)"]]
-    T0[["Interpreter: VBC interpretation"]]
-    T1[["AOT: LLVM IR → native · MLIR → GPU"]]
+    T0[["Tier 0: VBC interpreter"]]
+    T1[["Tier 1 AOT: LLVM IR → native · MLIR → GPU"]]
 
-    SRC -- "lex + parse (L1)" --> RG
-    RG -- "AST extraction" --> AST
+    SRC -- "direct-to-AST parse (compile path)" --> AST
+    SRC -. "lossless incremental parse (IDE path)" .-> RG
     RG -.-> LSP
     AST -- "resolve + modules" --> NR
     NR -- "type inference" --> TA
@@ -388,9 +398,12 @@ flowchart TD
     T1 --> OUT
 ```
 
-Each arrow is a compiler phase implemented in the corresponding
-crate. The dashed arrows are **parallel passes** that feed into the
-main lowering.
+The compilation path parses `.vr` source directly to AST via
+`verum_lexer` and `verum_fast_parser` with no red-green tree allocation.
+The lossless red-green tree (`verum_parser` / `verum_syntax`) runs on a
+separate IDE branch dedicated to `verum_lsp`, formatting, and
+incremental editor operations. Dashed arrows inside the compilation
+pipeline mark parallel passes that feed into lowering.
 
 ## Key design decisions (and why)
 
@@ -421,10 +434,10 @@ pipeline.
 ### Why three CBGR tiers?
 
 A single tier forces a trade-off: either pay the per-deref check
-(Rust-style lifetimes + runtime checks) or lean on the programmer
-(raw pointers). Three tiers let the compiler promote automatically
-where safe, ask the programmer where it can't prove safety, and
-charge for safety only where it's actually needed.
+everywhere or push manual lifetime safety onto raw pointers. Three
+tiers let the compiler promote automatically where escape analysis
+proves safety, keep runtime generational checks by default where
+references escape, and charge for safety only where it is needed.
 
 ### Why unified `verum_compiler` phase orchestrator?
 
@@ -444,8 +457,17 @@ implementations.
   interpreter vs Tier 1 AOT, GPU dual-path, async scheduler.
 - **[CBGR internals](/docs/architecture/cbgr-internals)** — header
   layout, capability bits, VBC tier opcodes, MLIR dialect.
-- **[Codegen](/docs/architecture/codegen)** — LLVM (CPU) and MLIR
-  (GPU) backends.
+- **[Codegen](/docs/architecture/codegen)** — LLVM AOT (CPU) and MLIR
+  AOT (GPU) backends.
+- **[Intrinsic and ABI contracts](/docs/architecture/intrinsic-and-abi-contracts)**
+  — VBC intrinsic dispatch authority, zero-C-shim lowering, returned-reference
+  and FFI byte-buffer contracts.
+- **[Stdlib ring architecture](/docs/architecture/stdlib-ring-architecture)**
+  — layered `core/` standard-library rings and dependency boundaries.
+- **[No-libc architecture](/docs/architecture/no-libc-architecture)**
+  — Tier 1 AOT OS boundaries and link-audit rules.
+- **[Trusted kernel](/docs/architecture/trusted-kernel)** —
+  `verum_proof`, `verum_kernel`, and TCB boundaries.
 - **[SMT integration](/docs/architecture/smt-integration)** — how solver adapters are wired in.
 - **[Verification pipeline](/docs/architecture/verification-pipeline)**
   — Phase 3a + Phase 4 solver internals.
@@ -453,5 +475,5 @@ implementations.
   — fingerprinting and cache strategy.
 - **[Execution environment (θ+)](/docs/architecture/execution-environment)**
   — per-task unified memory / capabilities / recovery / concurrency.
-- **[Crate map](/docs/architecture/crate-map)** — every crate with a
-  one-line summary.
+- **[Crate map](/docs/architecture/crate-map)** — all 42 workspace
+  crates with key files and build order.

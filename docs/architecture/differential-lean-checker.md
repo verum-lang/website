@@ -39,17 +39,14 @@ representative bug class this design pattern surfaces.
 | **Lean reference** | Independent re-implementation in Lean 4 (`verification/external/lean/VerumExternalReplay/ReferenceChecker.lean`) over a structurally-identical `Term` ADT. Mirrors all four DEFECT fixes (η-completeness, universe-overflow guard, whnf fuel ceiling, claimed-type-is-a-type validation). |
 
 The two implementations were authored separately against the same
-abstract specification (the typing rules in
-`docs/research/proof-tree-formalization.md`, a document that does not
-exist in either repository — the specification is
-carried by `crates/verum_kernel/src/proof_tree.rs` instead) — they are
-intended
+typing-rule specification (`crates/verum_kernel/src/proof_tree.rs` and
+`crates/verum_proof/src/proof_checker.rs`) — they are intended
 to disagree only when one of them has a bug.
 
 ## 3. The 24-cert canonical battery
 
 The battery
-(`canonical_battery` in the kernel crate)
+(`canonical_battery()` in `crates/verum_kernel/src/canonical_battery.rs`)
 is hand-crafted to exercise every load-bearing kernel pathway and
 lives in the kernel crate as a single source of truth: the same
 24 certs flow through this gate (Rust↔Lean cross-language) **and**
@@ -58,54 +55,43 @@ through the in-process N-kernel gate
 Editing the battery happens in one place; both gates pick up the
 new coverage automatically.
 
-It covers four orthogonal axes:
+### Accept-path certificates (15 certs — both kernels must accept)
 
-### Structural fragment (the parts both kernels must accept)
-
-| Cert ID | Term | Claimed type | Why |
-|---------|------|--------------|-----|
+| Cert ID | Term | Claimed type | Kernel rules exercised |
+|---|---|---|---|
 | `univ-0-in-1` | `Universe(0)` | `Universe(1)` | T-Univ at lowest universe |
-| `univ-3-in-4` | `Universe(3)` | `Universe(4)` | T-Univ mid-tower |
-| `id-at-univ0` | `λ.0` | `Π Universe(0). Universe(0)` | Identity at type 0 |
-| `id-at-univ1` | `λ.0` | `Π Universe(1). Universe(1)` | Identity at type 1 |
-| `polymorphic-id-shape` | `λ. λ. 0` | `Π Universe(0). Π 0. 0` | Polymorphic identity |
-| `pi-form-univ0` | `Π Universe(0). Universe(0)` | `Universe(1)` | T-Pi-Form |
-| `app-elim-correct` | `(λ.0) Universe(0)` | `Universe(0)` | T-App-Elim with correct arg |
-| `nested-binders-deep4` | 4-deep nested λ | matching Π chain | Deep de Bruijn shift |
-| `const-function` | `λ. λ. 1` | const-function type | Variable shadowing |
-| `eta-redex-via-app` | `(λ.0) (λ.0)` at `Π U(0).U(0)` | `λ.0` shape | η-equivalence |
+| `univ-5-in-6` | `Universe(5)` | `Universe(6)` | T-Univ mid-tower |
+| `id-at-univ0` | `λ(_:U(0)). 0` | `Π(_:U(0)). U(0)` | T-Lam-Intro + T-Var at `U(0)` |
+| `id-at-univ3` | `λ(_:U(3)). 0` | `Π(_:U(3)). U(3)` | T-Lam-Intro + T-Var at `U(3)` |
+| `poly-id-shape` | `λ(A:U(0)). λ(x:A). x` | `Π(A:U(0)). Π(_:A). A` | Polymorphic identity (depth 2) |
+| `pi-univ-univ` | `Π(_:U(0)). U(0)` | `Universe(1)` | T-Pi-Form |
+| `pi-takes-max` | `Π(_:U(2)). U(5)` | `Universe(6)` | T-Pi-Form (`max` of domain/codomain) |
+| `defect-2-univ-max-minus-one-ok` | `Universe(u32::MAX - 1)` | `Universe(u32::MAX)` | Universe tower-top boundary |
+| `const-fn` | `λ(_:U(0)). λ(_:U(0)). 1` | `Π(_:U(0)). Π(_:U(0)). U(0)` | T-Lam-Intro + outer binder lookup |
+| `high-pi` | `Π(_:U(2)). U(7)` | `Universe(8)` | T-Pi-Form at higher universe |
+| `id-arrow` | `λ(_:U(0)). 0` | `Π(_:U(0)). U(0)` | Identity arrow at `U(0)` |
+| `deep-var` | `λ(A:U(0)). λ(_:A). λ(x:A). x` | `Π(A:U(0)). Π(_:A). Π(_:A). A` | Deep binder lookup (depth 3) |
+| `eta-via-id-application` | `λ(x:U(0)). (λ(y:U(0)). y) x` | `Π(_:U(0)). U(0)` | T-Conv via β/η reduction |
+| `nested-pi` | `Π(_:U(0)). Π(_:U(0)). U(0)` | `Universe(1)` | Nested T-Pi-Form (depth 2) |
+| `nested-lam-correct` | `λ(A:U(0)). λ(x:A). x` | `Π(A:U(0)). Π(_:A). A` | Nested T-Lam-Intro (depth 2) |
 
-### Negative cases (both kernels must reject)
+### Reject-path certificates (9 certs — both kernels must reject)
 
-| Cert ID | Why rejected |
-|---------|-------------|
-| `univ-mismatch` | T-Univ violated: `Universe(0) : Universe(2)` (skips a level) |
-| `app-on-non-function` | T-App applied to a non-function |
-| `app-elim-domain-mismatch` | T-App-Elim with wrong domain type |
-| `unbound-var-deep` | de Bruijn index past Γ length |
-| `claimed-not-a-type` | claimed_type doesn't itself have a universe kind |
+| Cert ID | Term | Claimed type | Why rejected |
+|---|---|---|---|
+| `univ-mismatch` | `Universe(0)` | `Universe(2)` | T-Univ violated (skips a universe level) |
+| `var0-empty-ctx-fails` | `Var(0)` | `Universe(0)` | T-Var unbound variable in empty context |
+| `id-at-univ0-wrong-claim` | `λ(_:U(0)). 0` | `Universe(0)` | T-Conv mismatch (function claimed as `U(0)`) |
+| `app-domain-mismatch` | `(λ(_:U(0)). 0) U(5)` | `Universe(0)` | T-App-Elim domain mismatch (`U(5)` vs `U(0)`) |
+| `app-non-function` | `U(0) U(0)` | `Universe(0)` | T-App-Elim applied to a non-function |
+| `defect-2-univ-max-overflows` | `Universe(u32::MAX)` | `Universe(0)` | Exact universe successor must never wrap to `0` |
+| `defect-4-claimed-is-value` | `λ(_:U(0)). 0` | `λ(_:U(0)). 0` | `claimed_type` validation: must itself be a type |
+| `nested-app-domain-mismatch` | `(λ(_:U(0)). 0) ((λ(_:U(0)). 0) U(0))` | `Universe(0)` | Nested T-App-Elim domain mismatch |
+| `id-claimed-as-universe` | `λ(_:U(0)). 0` | `Universe(1)` | T-Conv mismatch (function claimed as `U(1)`) |
 
-### Boundary-pin certs (regression battery)
-
-| Cert ID | What it pins |
-|---------|---------------|
-| `defect-1-mirror` | substitution capture in dependent codomain |
-| `defect-2-univ-max-overflows` | universe overflow at `u32::MAX` |
-| `defect-2-univ-max-minus-one-ok` | tower-top boundary: `MAX-1 : MAX` accepted |
-| `defect-3-mirror` | Pi-introduction without binder-type kind check |
-| `defect-4-claimed-is-value` | `claimed_type` validation: must itself be a type |
-| `defect-4-claimed-is-pi-of-value` | claimed_type validation, nested case |
-
-### Polymorphic / cross-instantiation shapes
-
-| Cert ID | Why |
-|---------|-----|
-| `polymorphic-id-applied` | identity instantiated at `Universe(0)` |
-| `polymorphic-id-instantiated-at-univ1` | identity instantiated at `Universe(1)` |
-| `nested-app-pipeline` | App nested 3-deep through structural fragment |
-
-Total: 24 certificates. The battery is closed under regression — any
-new defect found against the kernel adds a `defect-N-mirror` cert.
+Total: 24 certificates (15 accept + 9 reject). The battery is closed under
+regression — any new defect discovered against the kernel adds a regression
+entry to `canonical_battery()`.
 
 ## 4. The protocol
 
@@ -116,56 +102,56 @@ new defect found against the kernel adds a `defect-N-mirror` cert.
                          │
                          ▼
         ┌──────────────────────────────────┐
-        │  load_differential_battery()     │
-        │  → 24 BatteryCert structs        │
+        │  canonical_battery()             │
+        │  → 24 CanonicalCert entries      │
         └────────────────────┬─────────────┘
                              │
             ┌────────────────┴────────────────┐
             │                                 │
             ▼                                 ▼
-  ┌──────────────────┐             ┌────────────────────┐
-  │  trusted-base kernel     │             │  Serialise battery │
-  │                  │             │  → JSON file       │
-  │  Certificate::   │             └─────────┬──────────┘
-  │  verify(cert)    │                       │
-  │  for each cert   │                       ▼
-  │                  │             ┌────────────────────┐
-  │  → Vec<Verdict>  │             │  lake build        │
-  └────────┬─────────┘             │  verum_replay_     │
-           │                       │  checker (Lean exe)│
-           │                       └─────────┬──────────┘
-           │                                 │
-           │                                 ▼
-           │                       ┌────────────────────┐
-           │                       │  Run Lean exe      │
-           │                       │    binary path:    │
-           │                       │    .lake/build/    │
-           │                       │    bin/verum_      │
-           │                       │    replay_checker  │
-           │                       │  → JSON verdicts   │
-           │                       └─────────┬──────────┘
-           │                                 │
-           └─────────────────┬───────────────┘
-                             ▼
-                  ┌──────────────────────┐
-                  │  Cross-check         │
-                  │  cert-by-cert ok     │
-                  │  field parity        │
-                  └──────────┬───────────┘
-                             │
-                             ▼
-                ┌──────────────────────────┐
-                │  Total: 24, Agreements:  │
-                │  24, Disagreements: 0    │
-                └──────────────────────────┘
+  ┌────────────────────┐           ┌────────────────────┐
+  │ trusted-base kernel│           │ Serialise battery  │
+  │                    │           │ → JSON file        │
+  │ Certificate::      │           └─────────┬──────────┘
+  │ verify(cert)       │                     │
+  │ for each cert      │                     ▼
+  │                    │           ┌────────────────────┐
+  │ → Vec<Verdict>     │           │ lake build         │
+  └─────────┬──────────┘           │ verum_replay_      │
+            │                      │ checker (Lean exe) │
+            │                      └─────────┬──────────┘
+            │                                │
+            │                                ▼
+            │                      ┌────────────────────┐
+            │                      │ Run Lean exe       │
+            │                      │ .lake/build/bin/   │
+            │                      │ verum_replay_      │
+            │                      │ checker <json>     │
+            │                      │ → JSON verdicts    │
+            │                      └─────────┬──────────┘
+            │                                │
+            └───────────────┬────────────────┘
+                            ▼
+                 ┌──────────────────────┐
+                 │ Cross-check          │
+                 │ cert-by-cert ok      │
+                 │ field parity         │
+                 └──────────┬───────────┘
+                            │
+                            ▼
+               ┌──────────────────────────┐
+               │ Total: 24, Agreements:   │
+               │ 24, Disagreements: 0     │
+               └──────────────────────────┘
 ```
 
 The Lean executable (`verum_replay_checker`) is a Lake target
 defined in `verification/external/lean/lakefile.toml`. The Rust
-audit harness builds it on demand (cached after the first build),
-then invokes it with the battery JSON path as `argv[0]`. Output is
-read from stdout, parsed, and cross-compared against the Rust
-verdicts.
+audit harness (`load_differential_battery()` in
+`crates/verum_cli/src/commands/audit.rs`) builds it on demand (cached
+after the first build), then invokes it with the battery JSON path as
+its first command-line argument. Output is read from stdout, parsed,
+and cross-compared against the Rust verdicts.
 
 Verdicts compare by the `ok : Bool` field only — error tags are
 stored for diagnostic reading but **not** required to match
@@ -253,8 +239,8 @@ verum audit --differential-lean-checker --format json
 
 Prerequisites:
 - Lean 4 via elan: <https://leanprover.github.io/get_started/>
-- The Lake build step is incremental — first run is ~30s, repeat
-  runs are ~1s.
+- The Lake build step is incremental: the initial build compiles
+  `verum_replay_checker`, and subsequent runs reuse the cached binary.
 
 ## 7. Wiring in CI
 
@@ -277,29 +263,33 @@ debug investigation pattern is:
 
 1. Read the cert's `term` and `claimed_type` from the battery
    JSON.
-2. Step both implementations (the kernel via `cargo test
-   -p verum_kernel proof_checker -- --nocapture`; Lean via
-   `lake env lean` REPL on `ReferenceChecker.lean`).
+2. Step both implementations (the native checker via `cargo test
+   -p verum_proof` and `cargo test -p verum_kernel canonical_battery
+   -- --nocapture`; Lean via `lake env lean` on `ReferenceChecker.lean`).
 3. The kernel that produces the *wrong* verdict per the typing
-   rules of `docs/research/proof-tree-formalization.md` is the one
-   with the bug.
+   rules in `crates/verum_kernel/src/proof_tree.rs` and
+   `crates/verum_proof/src/proof_checker.rs` is the one with the bug.
 
 ## 8. Maintenance
 
 When **adding a new cert** to the battery:
 
-1. Append a `BatteryCert` to `load_differential_battery()` in. Use a stable ID for
-   future regression-bibliography reference.
-2. Run `verum audit --differential-lean-checker`. The new cert
-   must reach 24+1 unanimous agreement before merge.
+1. Append a `CanonicalCert::accept(...)` or `CanonicalCert::reject(...)`
+   entry to `canonical_battery()` in
+   `crates/verum_kernel/src/canonical_battery.rs`. Use a stable kebab-case
+   ID for future regression reference; `load_differential_battery()` in
+   `crates/verum_cli/src/commands/audit.rs` projects directly from this
+   single source of truth.
+2. Run `verum audit --differential-lean-checker` and
+   `verum audit --differential-kernel`. The updated battery must reach
+   unanimous agreement before merge.
 
 When **finding a kernel disagreement** (i.e., the gate failed):
 
-1. Add a `defect-N-mirror` cert to the battery that captures the
-   minimal failing shape.
-2. Fix the kernel(s). Document the defect in the audit ledger
-   (`docs/architecture/verum-kernel-audit-2026.md`).
-3. Confirm the cert flips to unanimous agreement.
+1. Add a minimal failing regression cert to `canonical_battery()`.
+2. Fix the misbehaving kernel(s) and document the defect class in the
+   canonical battery comments and kernel unit tests.
+3. Confirm the cert flips to unanimous agreement across all checkers.
 
 ## 9. Cross-references
 

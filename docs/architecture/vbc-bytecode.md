@@ -29,76 +29,108 @@ SPIR-V / Metal.
 
 ## Opcode map
 
-The VBC instruction set comprises roughly 350 primary opcodes
-plus several extended opcode tables for arithmetic, tensor
-operations, cubical primitives, and CBGR tier lowering.
+The VBC instruction set comprises **250 primary opcodes** plus
+**967 sub-opcodes** across **20 extended opcode tables** — **1,217
+operations in total** (`crates/verum_vbc/src/instruction.rs`).
 
 | Range          | Family                      | Representative opcodes |
 |----------------|-----------------------------|------------------------|
 | 0x00 – 0x0F    | Load / move / convert       | `Mov`, `LoadK`, `LoadI`, `LoadF`, `LoadTrue`, `LoadSmallI`, `Nop`, `CvtIF`, `CvtFI`, `CvtIC` |
-| 0x10 – 0x1F    | Integer arithmetic          | `AddI`, `SubI`, `MulI`, `DivI`, `ModI`, `NegI`, `AbsI`, `PowI`, `Inc`, `Dec`, `CvtToI` |
+| 0x10 – 0x1F    | Integer arithmetic & ext    | `AddI`, `SubI`, `MulI`, `DivI`, `ModI`, `NegI`, `AbsI`, `PowI`, `Inc`, `Dec`, `CvtToI`, `UDivI`, `UModI`, `Extended` (0x1F) |
 | 0x20 – 0x2F    | Float arithmetic & extended | `AddF`, `SubF`, `MulF`, `DivF`, `NegF`, `PowF`, `MathExtended` (0x29), `SimdExtended` (0x2A), `CharExtended` (0x2B) |
 | 0x30 – 0x3F    | Bitwise + generic arith     | `Band`, `Bor`, `Bxor`, `Bnot`, `Shl`, `Shr`, `Ushr`, `AddG`, `SubG`, `MulG`, `DivG` |
-| 0x40 – 0x4F    | Compare                     | `EqI`/`NeI`/`Lt`/`Le`/`Gt`/`Ge` (int + float), `EqG`, `CmpG`, `EqRef`, `CmpExtended` (0x4F) |
+| 0x40 – 0x4F    | Compare                     | `EqI`/`NeI`/`LtI`/`LeI`/`GtI`/`GeI`, `EqF`/`NeF`/`LtF`/`LeF`/`GtF`/`GeF`, `EqG`, `CmpG`, `EqRef`, `CmpExtended` (0x4F) |
 | 0x50 – 0x5F    | Control flow                | `Jmp`, `JmpIf`, `JmpNot`, `JmpEq`/`Ne`/`Lt`/`Le`/`Gt`/`Ge`, `Ret`, `RetV`, `Call`, `TailCall`, `CallM`, `CallClosure`, `CallR` |
 | 0x60 – 0x6F    | Objects / collections       | `New`, `NewG`, `GetF`, `SetF`, `GetE`, `SetE`, `Len`, `NewArray`, `NewList`, `ListPush`, `ListPop`, `NewMap`, `MapGet`, `MapSet`, `MapContains`, `Clone` |
 | **0x70 – 0x77**| **CBGR references**         | **`Ref`, `RefMut`, `Deref`, `DerefMut`, `ChkRef`, `RefChecked`, `RefUnsafe`, `DropRef`** |
-| 0x78 – 0x7F    | CBGR / text extensions      | `CbgrExtended` (0x78), `TextExtended` (0x79) |
-| 0x80 – 0x8F    | Generic dispatch            | `CallG`, `CallV`, `CallC`, `SizeOfG`, `AlignOfG`, `Instantiate`, `MakeVariant`, `SetVariantData`, `GetVariantData`, `GetTag`, `NewClosure`, `GetVariantDataRef`, `TypeOf` |
-| 0x90 – 0x9F    | Pattern matching & logic    | `IsVar`, `AsVar`, `Unpack`, `Pack`, `Switch`, `MatchGuard`, `And`, `Or`, `Xor`, `Not` |
-| 0xA0 – 0xAF    | Async / structured concurrency | `Spawn`, `Await`, `Yield`, `Select`, `Join`, `FutureReady`, `FutureGet`, `AsyncNext`, `NurseryInit`/`Spawn`/`Await`/`Cancel`/`Config`/`Error` |
+| 0x78 – 0x7F    | CBGR / text / typed refs    | `CbgrExtended` (0x78), `TextExtended` (0x79), `RefLocal` (0x7A), `RefObj` (0x7B), `RefCheckedMut` (0x7C), `RefUnsafeMut` (0x7D) |
+| 0x80 – 0x8F    | Generic dispatch            | `CallG`, `CallV`, `CallC`, `SizeOfG`, `AlignOfG`, `Instantiate`, `MakeVariant`, `SetVariantData`, `GetVariantData`, `GetTag`, `NewClosure`, `GetVariantDataRef`, `TypeOf`, `MakePi`, `MakeSigma`, `MakeWitness` |
+| 0x90 – 0x9F    | Pattern matching & logic    | `IsVar`, `AsVar`, `Unpack`, `Pack`, `Switch`, `MatchGuard`, `And`, `Or`, `Xor`, `Not`, `IsType` |
+| 0xA0 – 0xAF    | Async / structured concurrency | `Spawn`, `Await`, `Yield`, `Select`, `Join`, `FutureReady`, `FutureGet`, `AsyncNext`, `NurseryInit`/`Spawn`/`Await`/`Cancel`/`Config`/`Error`, `AsyncYield` |
 | 0xB0 – 0xBF    | Context / capability / meta | `CtxGet`, `CtxProvide`, `CtxEnd`, `PushContext`, `PopContext`, `Attenuate`, `HasCapability`, `RequireCapability`, `MetaEval`, `MetaQuote`, `MetaSplice`, `MetaReflect`, `FfiExtended` (0xBC), `ArithExtended` (0xBD), `LogExtended` (0xBE), `MemExtended` (0xBF) |
 | 0xC0 – 0xCF    | Iteration / text / set      | `IterNew`, `IterNext`, `GenCreate`, `GenNext`, `GenHasNext`, `ToString`, `Concat`, `NewSet`, `SetInsert`, `SetContains`, `SetRemove`, `CharToStr`, `NewRange`, `NewDeque`, `Push`, `Pop` |
 | 0xD0 – 0xDF    | Exceptions / contracts / cubical / channels | `Throw`, `TryBegin`, `TryEnd`, `GetException`, `Spec`, `Guard`, `Assert`, `Panic`, `Unreachable`, `DebugPrint`, `Requires`, `Ensures`, `Invariant`, `NewChannel`, **`CubicalExtended` (0xDE)**, `DebugDF` (0xDF) |
 | 0xE0 – 0xEF    | Syscalls / atomics / autodiff | `SyscallLinux`, `Mmap`, `Munmap`, `AtomicLoad`, `AtomicStore`, `AtomicCas`, `AtomicFence`, `IoSubmit`, `IoPoll`, `TlsGet`, `TlsSet`, `GradBegin`, `GradEnd`, `GradCheckpoint`, `GradAccumulate`, `GradStop` |
-| 0xF0 – 0xFF    | Tensor / GPU / ML           | `TensorNew`, `TensorBinop`, `TensorUnop`, `TensorMatmul`, `TensorReduce`, `TensorReshape`, `TensorTranspose`, `TensorSlice`, `GpuExtended` (0xF8), `GpuSync`, `GpuMemcpy`, `GpuAlloc`, `TensorExtended` (0xFC), `MlExtended` (0xFD), `TensorFull` (0xFE), `TensorFromSlice` (0xFF) |
+| 0xF0 – 0xF3    | System / time / Mach / sync | `TimeExtended` (0xF0), `SysExtended` (0xF1), `MachExtended` (0xF2), `SyncExtended` (0xF3) |
+| 0xF8 – 0xFD    | GPU / tensor / ML           | `GpuExtended` (0xF8), `GpuSync` (0xF9), `GpuMemcpy` (0xFA), `GpuAlloc` (0xFB), `TensorExtended` (0xFC), `MlExtended` (0xFD) |
+
+Opcode slots `0xF4–0xF7` and `0xFE–0xFF` are unassigned. Legacy
+top-level tensor opcodes were consolidated into `TensorExtended`
+(`0xFC`), freeing `0xF0–0xF3` for platform time, OS/runtime, Mach VM,
+and synchronization extensions.
 
 ### Extended opcode tables
 
-Several primary opcodes are prefixes into second-byte tables:
+Primary prefix opcodes dispatch into second-byte sub-opcode tables:
 
-- **`CubicalExtended` (0xDE)** — path / interval / univalence.
-  `PathRefl`, `PathLambda`, `PathApp`, `PathSym`, `PathTrans`,
-  `PathAp`, `Transport`, `Hcomp`, `IntervalMeet`, `IntervalJoin`,
+- **`TimeExtended` (0xF0)** — monotonic, realtime, raw-monotonic,
+  thread/process CPU clocks, nanosecond/millisecond sleep, and
+  `Rdtscp` (`TimeSubOpcode`, 8 ops).
+- **`SysExtended` (0xF1)** — PID/TID, `Mmap`/`Munmap`/`Madvise`,
+  entropy and RNG, Linux signal watch, execution-tier query, backtrace
+  frames, environment/argv, context-slot operations, and I/O readiness
+  waits (`SysSubOpcode`, 29 ops).
+- **`MachExtended` (0xF2)** — Darwin Mach VM (`VmAllocate`,
+  `VmDeallocate`, `VmProtect`), Mach semaphores, error strings, and
+  `SleepUntil` (`MachSubOpcode`, 9 ops).
+- **`SyncExtended` (0xF3)** — futex wait/wake, spinlocks, park/unpark,
+  waitgroups, atomic RMW, thread/compiler fences, and TLS slot access
+  (`SyncSubOpcode`, 23 ops).
+- **`TensorExtended` (0xFC)** — unified tensor instruction namespace
+  backed by `TensorSubOpcode` (153 ops: matmul, batch matmul,
+  convolution, einsum, softmax, layer norm, batch norm, reductions,
+  indexing, regex/geometry helpers) and the overflow table
+  `TensorExtSubOpcode` (17 ops: `RmsNorm`, `FlashAttention`, `Fft`,
+  `Scatter`, contiguous views, permission hooks).
+- **`GpuExtended` (0xF8)** — kernel launch, sync, memcpy, stream and
+  event management, device allocation (`GpuSubOpcode`, 97 ops).
+- **`CubicalExtended` (0xDE)** — path / interval / univalence
+  (`CubicalSubOpcode`, 17 ops): `PathRefl`, `PathLambda`, `PathApp`,
+  `PathSym`, `PathTrans`, `PathAp`, `Transport`, `Hcomp`,
+  `IntervalI0`, `IntervalI1`, `IntervalMeet`, `IntervalJoin`,
   `IntervalRev`, `Ua`, `UaInv`, `EquivFwd`, `EquivBwd`.
 - **`SimdExtended` (0x2A)** — 67 SIMD ops including `VecSplat`,
   `VecLoad`, `VecAdd`, `VecFma`, `VecShuffle`, `VecReduce`, gather /
-  scatter.  Variant count pinned by the `simd_meta_count_pinned_at_
-  sixty_seven` drift-test on `SimdSubOpcode::ALL`.
-- **`TensorExtended` (0xFC)** — attention, softmax, layernorm,
-  batchnorm, einsum, conv, the flash-attention intrinsic.
-- **`GpuExtended` (0xF8)** — kernel launch, sync, memcpy, stream
-  management, device allocation.
+  scatter. Variant count pinned by the
+  `simd_meta_count_pinned_at_sixty_seven` regression test on
+  `SimdSubOpcode::ALL`.
 - **`MathExtended` (0x29)**, **`LogExtended` (0xBE)**,
   **`FfiExtended` (0xBC)**, **`MemExtended` (0xBF)**, **`ArithExtended`
   (0xBD)**, **`CharExtended` (0x2B)**, **`TextExtended` (0x79)**,
-  **`CmpExtended` (0x4F)**, **`MlExtended` (0xFD)** — per-family
-  extensions.
+  **`CbgrExtended` (0x78)**, **`CmpExtended` (0x4F)**,
+  **`MlExtended` (0xFD)** — per-family extensions.
 - **`Extended` (0x1F)** — general-purpose extension byte for
-  first-class instructions that don't fit any family namespace.
-  Wire format `[0x1F] [sub_op:u8] [operands...]`. Sub-op `0x00`
-  is reserved as a forward-compat anchor; encoders must not emit
-  it, decoders accept it as a no-op so future extensions land
-  cleanly without breaking older interpreters. Carved out of a
-  previously-reserved opcode slot during an opcode-space audit.
+  first-class instructions that do not fit any single family
+  namespace (`ExtendedSubOpcode`, 108 ops). Wire format
+  `[0x1F] [sub_op:u8] [operands...]`. Sub-op `0x00` is reserved as a
+  forward-compatibility anchor; encoders do not emit it, and decoders
+  accept it as a no-op.
 
 #### Extended-operand length prefix
 
-Length-prefixed families include arithmetic, FFI, memory, CBGR, tensors and GPU operations. Their wire layout is
+Length-prefixed families include arithmetic, FFI, memory, CBGR,
+tensors and GPU operations. Their wire layout is:
 
 ```text
 [opcode:u8] [sub_op:u8] [varint(operand_byte_count)] [operand bytes]
 ```
 
-The byte count lets a structural decoder locate the following instruction even when it only needs to copy the payload. The general-purpose `Extended` opcode uses a different format. Its sub-opcode determines the operands directly.
+The byte count lets a structural decoder locate the following
+instruction even when it only needs to copy the payload. The
+general-purpose `Extended` opcode uses a different format whose
+sub-opcode determines the operands directly.
 
-At execution time each register, integer and floating-point operand must fit inside the current function. A truncated operand raises `InvalidBytecode` at its starting program counter, even when another function follows immediately in the module.
+At execution time each register, integer and floating-point operand
+must fit inside the current function. A truncated operand raises
+`InvalidBytecode` at its starting program counter, even when another
+function follows immediately in the module.
 
 ### Slice opcodes (`CbgrExtended` 0x00–0x0A)
 
 Slices in VBC are `FatRef` values that carry `(ptr, len, elem_size)`
-metadata in the reserved field (`0 = NaN-boxed Value`, `1/2/4/8 =
-raw integer stride`). The corresponding sub-ops:
+metadata in the `reserved` field (`0 = NaN-boxed Value`,
+`1/2/4/8 = raw integer stride`, `0x84/0x88 = packed floats`). The
+corresponding sub-ops:
 
 | Sub-op             | Code  | Format                                   | Notes |
 |--------------------|-------|------------------------------------------|-------|
@@ -116,16 +148,20 @@ raw integer stride`). The corresponding sub-ops:
 
 `TextSubOpcode::AsBytes` (`0x34`, under `TextExtended` 0x79) is the
 dispatch target for `text.as_bytes()` regardless of whether the
-value is a NaN-boxed small string or a heap-allocated Text. It
-materialises a byte-slice FatRef with `elem_size=1`, copying the six
-inline bytes of a small string into a fresh heap buffer so the
+value is a NaN-boxed small string or a heap-allocated `Text`. It
+materialises a byte-slice `FatRef` with `elem_size = 1`, copying the
+six inline bytes of a small string into a fresh heap buffer so the
 returned reference has a stable address.
 
-Adding up primary + extended tables: 250 primary opcodes plus 863 sub-ops across 20 extended tables — **1113 in total**, counted from `pub enum Opcode` and the twenty `*SubOpcode` enums in `crates/verum_vbc/src/instruction.rs`.
+Adding up primary + extended tables: **250 primary opcodes** plus
+**967 sub-opcodes** across **20 extended tables** — **1,217 in total**,
+counted from `pub enum Opcode` and the twenty `*SubOpcode` enums in
+`crates/verum_vbc/src/instruction.rs`.
 
-The largest tables are `Tensor` (149), `Gpu` (97), `Math` (84), the
-general `Extended` table (71), `Simd` (67), `Arith` (63), `Ml` (62) and
-`Cbgr` (60).
+The largest tables are `TensorSubOpcode` (153), `ExtendedSubOpcode`
+(108), `GpuSubOpcode` (97), `MathSubOpcode` (84), `MlSubOpcode` (70),
+`MemSubOpcode` (67), `SimdSubOpcode` (67), `ArithSubOpcode` (63), and
+`CbgrSubOpcode` (60).
 
 ## Module format
 
@@ -147,107 +183,133 @@ proof_certificates:  optional — for @verify(certified)
 metadata:            module-level attributes
 ```
 
-Module bytecode supports LZ4 and Zstd compression. Loading constructs decoded
-tables and bytecode; the format does not promise zero-copy deserialisation.
+Module bytecode supports LZ4 and Zstd compression. Loading constructs
+decoded tables and bytecode; the format does not promise zero-copy
+deserialisation.
 
 ### Archive compatibility and field visibility
 
-The current VBC module format is **2.64**. Since 2.25, field descriptors can
-carry full declared visibility, including restrictions to a cog or module scope.
-This is the inner module format; the outer `.vbca` archive container has
-its own version, **1.0**.
+The current VBC binary module format is **`2.148`** (`VERSION_MAJOR = 2`,
+`VERSION_MINOR = 148` in `crates/verum_vbc/src/format.rs`). The outer
+`.vbca` archive container carries its own version, **`1.2`**
+(`ARCHIVE_VERSION_MAJOR = 1`, `ARCHIVE_VERSION_MINOR = 2` in
+`crates/verum_vbc/src/archive.rs`), which adds compressed shared
+constant/type byte-range pages (`ArchiveFlags::SHARED_BASE`, decoded
+via `crates/verum_vbc/src/archive/compact.rs`) with reversible
+byte-predictor delta runs so modules inside an archive reuse common
+table prefixes without re-storing identical bytes.
 
-String offset zero always identifies the empty string. Nonempty names have
-distinct offsets; the module header identifies its name through
-`module_name_offset`. String entries have unique, contiguous byte offsets.
-Loading rejects tables with a missing empty-string entry, duplicate strings
-or inconsistent offsets, rather than guessing which declaration an offset
-was intended to name. Rebuild affected archives from source with the current
-toolchain; changing the version header cannot repair ambiguous identities.
+Compiler metadata sidecars use the sharded, demand-loaded **`VRMETA2`**
+format (`b"VRMETA2\0"`, schema **v51**, `CORE_METADATA_VERSION = 51`
+in `crates/verum_types/src/core_metadata.rs` and
+`core_metadata_index.rs`). A 64-byte header exposes an O(1) BLAKE3
+content hash followed by a zstd-compressed metadata directory and
+per-module zstd shards that are verified against their per-shard
+BLAKE3 digest and decoded lazily on first access. Metadata caches
+whose schema version does not match the consuming compiler are
+rejected and must be regenerated from source.
 
-Modules from before VBC 2.25 decode without this declaration policy. An
-absent policy remains unknown: the older coarse visibility flag cannot
-reconstruct it. Passing a format compatibility check therefore does not
-establish the field access policy needed by the compiler.
+String offset zero always identifies the empty string. Nonempty names
+have distinct offsets; the module header identifies its name through
+`module_name_offset`. String entries have unique, contiguous byte
+offsets. Loading rejects tables with a missing empty-string entry,
+duplicate strings or inconsistent offsets, rather than guessing which
+declaration an offset was intended to name. Rebuild affected archives
+from source with the current toolchain; changing the version header
+cannot repair ambiguous identities.
+
+Since VBC 2.25, field descriptors carry full declared visibility,
+including restrictions to a cog or module scope. Modules from before
+VBC 2.25 decode without this declaration policy; an absent policy
+remains unknown because the older coarse visibility flag cannot
+reconstruct it. Passing a format compatibility check therefore does
+not establish the field access policy needed by the compiler.
 
 If the compiler reports unknown archived or declaration visibility and
-asks to rebuild the declaring cog, rebuild that cog from source with the
-current toolchain using [`verum cog precompile`](/docs/reference/cli-commands#verum-cog-precompile).
-Rebuilding preserves the source declarations' policies in the new archive;
-changing an archive's version header does not supply missing metadata.
+asks to rebuild the declaring cog, rebuild that cog from source with
+the current toolchain using
+[`verum cog precompile`](/docs/reference/cli-commands#verum-cog-precompile).
+Rebuilding preserves the source declarations' policies in the new
+archive; changing an archive's version header does not supply missing
+metadata.
 
 ### Callable declarations and environments
 
 Source metadata distinguishes the callable requirement `F: fn(A) -> B`
-from the exact type equation `where F = fn(A) -> B`. A callable requirement
-checks whether an argument satisfies the declared call contract; it does not
-replace that argument's identity with the signature. VBC 2.64 preserves this
-distinction in retained function, type and implementation declarations. Older
-carriers that cannot establish the distinction are rejected; unrelated,
-unambiguous declarations do not require that newer source representation.
-Compiler metadata caches use schema 11 and must be regenerated when their
-schema does not match the consuming compiler.
+from the exact type equation `where F = fn(A) -> B`. A callable
+requirement checks whether an argument satisfies the declared call
+contract; it does not replace that argument's identity with the
+signature. VBC preserves this distinction in retained function, type
+and implementation declarations (introduced in VBC 2.64 and carried
+forward in 2.148). Older carriers that cannot establish the
+distinction are rejected; unrelated, unambiguous declarations do not
+require that newer source representation.
 
-Closure creation carries its declared capture types, lexical type arguments
-and an explicit environment ownership contract. VBC 2.63 adds that ownership
-contract to the witnessed creation instruction. A function signature alone
-does not establish who owns its captures. The interpreter copies immutable
-captures through the shared typed-copy transaction and retains the resulting
-environment across callable copies; the final owner destroys its captures.
-Missing, inconsistent or unsupported evidence is a refusal. See
-[closures](/docs/language/functions#closures) for the native and mutable-capture
-boundaries.
+Closure creation carries its declared capture types, lexical type
+arguments and an explicit environment ownership contract (added in
+VBC 2.63). A function signature alone does not establish who owns its
+captures. The interpreter copies immutable captures through the shared
+typed-copy transaction and retains the resulting environment across
+callable copies; the final owner destroys its captures. Missing,
+inconsistent or unsupported evidence is a refusal. See
+[closures](/docs/language/functions#closures) for the native and
+mutable-capture boundaries.
 
 ### Scoped polymorphic function types
 
-Rank-2 type parameters have explicit lexical scope. Under a binder introducing
-`N` parameters, IDs below `N` refer to local parameters; ID `N + k` refers to
-parameter `k` of the enclosing scope. Nested binders apply the same rule.
-Substitution preserves locally quantified parameters and shifts free parameters
-when crossing a binder, so an outer type cannot capture a local one.
+Rank-2 type parameters have explicit lexical scope. Under a binder
+introducing `N` parameters, IDs below `N` refer to local parameters;
+ID `N + k` refers to parameter `k` of the enclosing scope. Nested
+binders apply the same rule. Substitution preserves locally quantified
+parameters and shifts free parameters when crossing a binder, so an
+outer type cannot capture a local one.
 
-VBC 2.35 uses type tag `0x0C` for this representation in both module signatures
-and instruction operands. The earlier rank-2 tags, `0x09` in module tables and
-`0x08` in instructions, are rejected because they did not distinguish these
-scopes. Changing a header cannot repair the missing distinction: rebuild the
-cog and standard-library artifacts from source with the matching compiler.
+Since VBC 2.35, type tag `0x0C` encodes this representation in both
+module signatures and instruction operands. The earlier rank-2 tags,
+`0x09` in module tables and `0x08` in instructions, are rejected
+because they did not distinguish these scopes. Changing a header
+cannot repair the missing distinction: rebuild the cog and
+standard-library artifacts from source with the matching compiler.
 Other supported legacy type encodings retain their meaning.
 
-JSON type carriers use `ScopedRank2Function`; the old `Rank2Function` name is
-rejected. Unversioned binary serde encodings cannot distinguish the two meanings
-and are refused for rank-2 types. Binary tools must use the versioned VBC codec.
-Source-use signature seals also use that canonical type encoding and a new
-hash domain; an earlier seal cannot authorize changed scope semantics.
+JSON type carriers use `ScopedRank2Function`; the old `Rank2Function`
+name is rejected. Unversioned binary serde encodings cannot
+distinguish the two meanings and are refused for rank-2 types. Binary
+tools must use the versioned VBC codec. Source-use signature seals
+also use that canonical type encoding and a dedicated hash domain; an
+earlier seal cannot authorise changed scope semantics.
 
 ### Source body presence
 
-VBC 2.24 function descriptors use flag bit 3 to record whether the source
-declaration has a body. An empty block counts as a body; a forward
-declaration does not. Synthetic descriptors and modules from older format
-versions do not establish this fact. Readers do not infer it from nonempty
-bytecode: a forward declaration can contain a generated return instruction.
+Since VBC 2.24, function descriptors use flag bit 3 to record whether
+the source declaration has a body. An empty block counts as a body; a
+forward declaration does not. Synthetic descriptors and modules from
+older format versions do not establish this fact. Readers do not
+infer it from nonempty bytecode: a forward declaration can contain a
+generated return instruction.
 
-Archive loading preserves this information for numeric method selection.
-It identifies a declared source body, without establishing its return
-storage, ownership behavior or correctness. See [numeric method dispatch](/docs/stdlib/base#method-dispatch-surface).
+Archive loading preserves this information for numeric method
+selection. It identifies a declared source body, without establishing
+its return storage, ownership behavior or correctness. See
+[numeric method dispatch](/docs/stdlib/base#method-dispatch-surface).
 
 ## Module-load trust boundary
 
 Loading a `.vbc` module crosses a trust boundary: the bytes might
 have come from this process's own compiler (trusted) or from disk,
-network, or a shared cog archive (untrusted).  The runtime exposes
+network, or a shared cog archive (untrusted). The runtime exposes
 **two load tiers** so each call site declares its trust assumption
 explicitly.
 
 ### Lenient load (trusted source)
 
 The lenient tier does structural decode + the V-LLSI
-"interpretable?" flag check, nothing else.  Use it when the
-bytecode comes from the compiler that's running right now — for
+"interpretable?" flag check, nothing else. Use it when the
+bytecode comes from the compiler that is running right now — for
 example, after `verum run` builds a program in-process and hands
-the freshly-emitted bytecode straight to the interpreter.  Running
+the freshly-emitted bytecode straight to the interpreter. Running
 the validator on bytecode whose provenance is already trusted would
-just be wasted work.
+be wasted work.
 
 ### Validated load (untrusted source)
 
@@ -255,22 +317,20 @@ The validated tier runs four passes before the module is allowed to
 execute:
 
 1. **Structural decode** — same as the lenient tier.
-2. **Content-hash verification.**  The header carries a blake3
-   fingerprint over the bytes after the header.  At load time the
+2. **Content-hash verification.** The header carries a BLAKE3
+   fingerprint over the bytes after the header. At load time the
    runtime recomputes the fingerprint and rejects any mismatch.
-   This catches single-bit tampering on the disk artifact —
-   somebody edited a `.vbc` file in place and forgot to re-stamp
-   the hash.  The check runs **before decompression**, since the
-   hash is over the raw on-wire bytes.  For a compressed module
-   that's the compressed payload, exactly what the serializer
-   hashed, so tampering is caught without paying the
+   This catches single-bit tampering on the disk artifact. The check
+   runs **before decompression**, since the hash covers the raw
+   on-wire bytes — tampering is caught without paying the
    decompression cost first.
-3. **Dependency-hash verification.**  An independent fingerprint
-   of the cog-distribution dependency graph (a blake3 over the
-   concatenated dependency hashes).  Lets a build cache,
+3. **Dependency-hash verification.** An independent fingerprint
+   of the cog-distribution dependency graph (a BLAKE3 over the
+   concatenated dependency hashes). Lets a build cache,
    reproducibility checker, or cog resolver compare two modules'
-   dep trees in `O(8)` without walking the full dependency table.
-4. **Per-instruction bytecode validation.**  Walks every
+   dependency trees in `O(1)` without walking the full dependency
+   table.
+4. **Per-instruction bytecode validation.** Walks every
    function's bytecode and rejects:
    - Out-of-range function references in `Call` / `TailCall` /
      `CallG` / `NewClosure`.
@@ -280,7 +340,7 @@ execute:
      file size.
    - Branch offsets (`Jmp` / `JmpIf` / `JmpNot` / `JmpCmp` /
      `Switch` / `TryBegin`) that fall outside the function's
-     bytecode region, OR that land mid-instruction in another
+     bytecode region, or that land mid-instruction in another
      instruction's operand stream.
    - Out-of-range constant-pool, string-table, or type-table
      references.
@@ -294,185 +354,130 @@ count-only summary.
 Use the validated tier whenever bytecode comes from anywhere other
 than the compiler in this process: archives loaded from disk,
 modules pulled from a cog registry, files passed on the command
-line, network-loaded bytecode, IPC-shared modules.  The cost is
+line, network-loaded bytecode, or IPC-shared modules. The cost is
 `O(N)` in total bytes (hash) + `O(M)` in instruction count, paid
-once at load. Execution checks each operand against the active function.
-
-### Why the architecture matters
-
-The same architectural anti-pattern lived in three places: the
-bytecode validator, the content hash, and the dependency hash.
-Each was a security-critical defense implemented as a public field
-or function with **zero production callers** — inert until the
-load-time wiring acted on it.  The lesson: a public field carrying
-a security-critical value with no code path that ACTS on the value
-is a TODO regardless of how the field is named or documented.
+once at load. Execution checks each operand against the active
+function.
 
 ### Encoding-layer defenses
 
 The four-pass validated load above operates on already-decoded
-bytes.  Two further defenses live one layer down — at the byte
-decoder itself:
+bytes. Further defenses live one layer down — at the byte decoder
+and archive reader themselves:
 
 #### Full-width variable-length integers
 
-An unsigned VBC integer uses up to ten bytes. Each of the first nine contributes seven payload bits. If a tenth byte is present, its only legal values are `0x00` and `0x01`. A larger payload would exceed 64 bits, and a continuation bit would require an eleventh byte. Nine `0xff` bytes followed by `0x01` encode `u64::MAX`. The same bytes encode `i64::MIN` when the instruction calls for a ZigZag signed integer.
+An unsigned VBC integer uses up to ten bytes. Each of the first nine
+contributes seven payload bits. If a tenth byte is present, its only
+legal values are `0x00` and `0x01`. A larger payload would exceed 64
+bits, and a continuation bit would require an eleventh byte. Nine
+`0xff` bytes followed by `0x01` encode `u64::MAX`. The same bytes
+encode `i64::MIN` when the instruction calls for a ZigZag signed
+integer.
 
-The archive and interpreter enforce this width rule. Short values can still have longer encodings. For example, both `00` and `80 00` decode to zero. Systems that need a unique byte representation should use the encoder’s shortest form.
+The archive and interpreter enforce this width rule. Short values can
+still have longer encodings (for example, both `00` and `80 00` decode
+to zero). Systems that need a unique byte representation should use
+the encoder's shortest form.
 
 #### Hostile-size allocation guards
 
-Several VBC interpreter dispatch handlers (`CbgrAlloc` in
-`ffi_extended.rs`; `GpuAlloc`, `MallocManaged`, `GpuMemAlloc`,
-`Free` in `gpu.rs`) construct an allocation `Layout` from operand
-sizes carried in the bytecode.  Adversarial bytecode can request
-sizes near `isize::MAX`; `Layout::from_size_align` correctly
-returns an error for such sizes, but the surrounding code used to
-either:
+Interpreter dispatch handlers that construct an allocation `Layout`
+from bytecode operands (`CbgrAlloc` in `ffi_extended.rs`; `GpuAlloc`,
+`MallocManaged`, `GpuMemAlloc`, `Free` in `gpu.rs`) handle hostile
+sizes near `isize::MAX` without panicking or silently downgrading to
+a smaller layout:
 
-- **Panic** the interpreter via `.unwrap()` on a chained fallback
-  (DoS surface), or
-- **Silently downgrade** to a `Layout::new::<u8>()` 1-byte layout
-  while the caller still believed they got `size` bytes — a heap
-  overflow waiting to happen on the first write past byte 0, and
-  on the deallocation path a `dealloc(ptr, 1-byte-layout)` for an
-  `N`-byte allocation = std::alloc UB.
-
-The fundamental fix:
-
-- **Allocation paths** return a null pointer on layout failure
-  (the standard malloc-fail contract; the caller's `Err(e) =>
-  ...` arm fires).
-- **Deallocation path** *leaks* the buffer on layout failure
-  rather than calling `dealloc` with a wrong layout.  The
-  architectural invariant (`allocated_buffers` only contains
-  sizes that successfully constructed an alloc layout) makes the
-  failure branch unreachable in practice; leak is the safe-by-
-  default fallback for the impossible case.
-
-The class lesson: in a trust-boundary handler, `unwrap_or(default)`
-is *especially* dangerous when the default is functionally smaller
-than the requested resource — it lies to callers about the
-resource and produces a worse failure mode than the true error
-case.
+- **Allocation paths** return a null pointer on layout failure (the
+  standard allocation-failure contract).
+- **Deallocation paths** refuse to call `dealloc` with a mismatched
+  layout, falling back safely if layout reconstruction ever fails.
 
 #### Archive memory-amplification bounds
 
-A compiled `.vbca` archive on disk is a directory of module entries; the
-header carries `module_count`, and each index entry declares
-`name_len`, `dep_count`, and `data_size`.  Without bounds these
-attacker-controlled sizes turn a 32-byte hostile header into a
-terabyte allocation request — a memory-amplification denial-of-
-service that brings the loader down before the file's actual
-contents are even read.
+A compiled `.vbca` archive on disk is a directory of module entries;
+the header carries `module_count`, and each index entry declares
+`name_len`, `dep_count`, and `data_size`. Without bounds these
+attacker-controlled sizes could turn a 32-byte hostile header into a
+multi-terabyte allocation request before the payload is read.
 
 [`verum cog precompile`](/docs/reference/cli-commands#verum-cog-precompile)
 produces compiled `.vbca` archives.
-[`verum package publish`](/docs/tooling/cog-packages#source-archive) sends
-compressed source tarballs using a separate publication format.
+[`verum package publish`](/docs/tooling/cog-packages#source-archive)
+sends compressed source tarballs using a separate publication format.
 
-The deserializer enforces architectural upper bounds **before
-any allocation**:
+The deserializer enforces architectural upper bounds **before any
+allocation** (`crates/verum_vbc/src/archive.rs`):
 
 - **`MAX_MODULES_PER_ARCHIVE = 65 536`** — archives exceeding this
   module count, including a header claiming `u32::MAX`, are rejected
   at the header gate.
 - **`MAX_MODULE_NAME_BYTES   = 16 KB`** — module names are
-  dotted paths; 16 KB is roughly 1 000 segments.
-- **`MAX_DEPS_PER_MODULE     = 4 096`** — a single module
-  depending on more than 4 K others is implausible.
+  dotted paths; 16 KB holds roughly 1 000 segments.
+- **`MAX_DEPS_PER_MODULE     = 4 096`** — rejects implausible
+  per-module dependency counts.
 - **`MAX_MODULE_DATA_BYTES   = 1 GB`** — single-module bytecode
-  beyond 1 GB is structurally suspect and refused.
+  beyond 1 GB is refused.
 
-Each rejection error message names the offending field so triage
-is immediate.
+Each rejection error names the offending field for immediate triage.
 
 #### Module-table memory-amplification bounds
 
-The per-module deserializer carries the same class of defense
-one layer down: a hostile module header (loaded directly, not
-through an archive) declares four `*_count` fields —
-`type_table_count`, `function_table_count`, `constant_pool_count`,
-`specialization_table_count` — each a u32 used to drive a
-`Vec::with_capacity(count as usize)` allocation **before** the
-deserializer reads a single entry.
-
-A 64-byte hostile module header could request 500 GB-2 TB across
-the four tables.  The deserializer enforces `MAX_*_ENTRIES =
-1 048 576` per table, refused before any allocation.  Real-world
-modules carry at most a few thousand entries in any of these
-tables; 1 M is comfortably above any plausible module while
-staying far below the wraparound cliff.
-
-A typed `TableTooLarge { field, count, max }` error names the
-offending field for triage.
+The per-module deserializer enforces the same class of defense one
+layer down (`crates/verum_vbc/src/deserialize.rs`): a module header
+declares four `*_count` fields — `type_table_count`,
+`function_table_count`, `constant_pool_count`, and
+`specialization_table_count` — each capped at **`1 048 576`**
+(`MAX_*_ENTRIES = 1 << 20`) before any table buffer is allocated.
+Violations return a typed `TableTooLarge { field, count, max }` error.
 
 #### Descriptor-level memory-amplification bounds
 
-One layer further down: each type / function / specialization
-descriptor carries varint-encoded counts (`type_params_count`,
-`fields_count`, `variants_count`, `protocols_count`,
-`methods_count`, …) that drive per-descriptor allocations.
-A varint can encode `u64::MAX`, which casts to `usize::MAX` on
-64-bit platforms — `with_capacity(usize::MAX)` aborts the
-process in most Rust allocators.
+Each type, function, and specialization descriptor carries
+varint-encoded counts that are bounded before any per-descriptor
+collection is allocated:
 
-Tight architectural bounds (per real-world descriptor surface
-seen in the embedded stdlib):
+- **`MAX_TYPE_PARAMS_PER_DESCRIPTOR     = 64`** — matches the
+  front-end recursion cap.
+- **`MAX_FIELDS_PER_DESCRIPTOR          = 4 096`**
+- **`MAX_VARIANTS_PER_DESCRIPTOR        = 4 096`**
+- **`MAX_METHODS_PER_PROTOCOL_IMPL      = 4 096`**
+- **`MAX_ASSOC_TYPES_PER_PROTOCOL_IMPL  = 256`**
 
-- **`MAX_TYPE_PARAMS_PER_DESCRIPTOR   = 64`** — matches the
-  `ast_to_type` recursion cap that already gates the front-end,
-  so a type the front-end accepted will always fit.
-- **`MAX_FIELDS_PER_DESCRIPTOR        = 4 096`**
-- **`MAX_VARIANTS_PER_DESCRIPTOR      = 4 096`**
-- **`MAX_PROTOCOLS_PER_DESCRIPTOR     = 256`**
-- **`MAX_METHODS_PER_PROTOCOL_IMPL    = 4 096`**
+Nested per-parameter, per-variant, and per-type-ref counts carry
+tighter bounds:
 
-The same recursion descends into per-type-param / per-variant /
-per-type-ref counts, each of which has a tighter bound:
-
-- **`MAX_BOUNDS_PER_TYPE_PARAM      = 64`** — protocol bounds
+- **`MAX_BOUNDS_PER_TYPE_PARAM       = 64`** — protocol bounds
   on a type parameter (`fn f<T: P + Q>`).
-- **`MAX_FIELDS_PER_VARIANT         = 1 024`** — per-variant
+- **`MAX_FIELDS_PER_VARIANT          = 1 024`** — per-variant
   struct fields (`Some { a, b, c }`).
 - **`MAX_TYPE_REF_INSTANTIATION_ARGS = 64`** — generic
-  instantiation arity (`List<Int, String, …>`).
-- **`MAX_FN_TYPE_REF_PARAMS         = 256`** — function-type
+  instantiation arity (`MyType<Int, Text, …>`).
+- **`MAX_FN_TYPE_REF_PARAMS          = 256`** — function-type
   signature parameter count.
-- **`MAX_FN_TYPE_REF_CONTEXTS       = 32`** — function-type
+- **`MAX_FN_TYPE_REF_CONTEXTS        = 32`** — function-type
   context list (`using [Logger, Database, …]`).
-
-Together with the outer-descriptor bounds these close every
-varint-driven `Vec` / `SmallVec` allocation in the VBC
-deserializer.
 
 #### Bytecode-section bounds
 
-The bytecode section's compressed branches read
-`uncompressed_size: u32` from the on-wire header and pass it to
-the decompressor, which `Vec::with_capacity`-allocates that many
-bytes before reading any compressed input.  A hostile section
-claiming `u32::MAX` triggered ~4 GB of allocation.  Bound:
+Compressed bytecode sections cap `uncompressed_size` before
+decompression allocation:
 
-- **`MAX_DECOMPRESSED_BYTECODE_BYTES  = 1 GB`** — real Verum
-  modules are kilobytes; the embedded stdlib (every `core/*.vr`
-  compiled) totals ~14 MB.
+- **`MAX_DECOMPRESSED_BYTECODE_BYTES = 1 GB`** — rejects inflated
+  length headers before reserving decompression buffers.
 
-A separate reliability fix removed an arithmetic underflow
-(`section_size as usize - 1`) that on a `section_size == 0`
-input wrapped to `usize::MAX` and drove a multi-EB slice
-attempt.  The bytecode reader now rejects zero-size sections at
-entry and uses `checked_add` throughout.
+Zero-size bytecode sections are rejected at entry and section offset
+arithmetic uses checked addition throughout.
 
 ### Implementation surface (Rust)
 
-For compiler / runtime hackers: the trust boundary is exposed as
-two parallel constructor families on the `verum_vbc` crate
-(lenient → validated): `deserialize_module` / `deserialize_module_validated`,
-`VbcArchive::load_module` / `load_module_validated`, and
-`Interpreter::try_new` / `try_new_validated`.  Validation failure
-surfaces as `InterpreterError::ValidationFailed { module_name,
-reason }`; the `reason` carries the rendered defect list.
+The trust boundary is exposed as two parallel constructor families on
+the `verum_vbc` crate (lenient → validated): `deserialize_module` /
+`deserialize_module_validated`, `VbcArchive::load_module` /
+`load_module_validated`, and `Interpreter::try_new` /
+`try_new_validated`. Validation failure surfaces as
+`InterpreterError::ValidationFailed { module_name, reason }`, where
+`reason` carries the rendered defect list.
 
 ### Codegen-time validation
 
@@ -483,56 +488,69 @@ defaulting to `true` so production builds always get the safety net:
 
 | Field | Default | What it does |
 |-------|---------|--------------|
-| `validate` | `true` | After `build_module()` constructs the final `VbcModule` from accumulated codegen state, `finalize_module` calls `validate::validate_module(&module)` (strict mode). Validator failures surface as `CodegenError::internal` with the module name and the underlying diagnostic embedded in the message. The check is the codegen counterpart to the deserializer's load-time defenses — when codegen has a bug, the failure surfaces here at the codegen call site instead of as an interpreter panic / serializer error several layers later. |
+| `validate` | `true` | After `build_module()` constructs the final `VbcModule` from accumulated codegen state, `finalize_module` calls `validate::validate_module(&module)` (strict mode). Validator failures surface as `CodegenError::internal` with the module name and the underlying diagnostic embedded in the message. |
 
 Toggle off via `config.validate = false` only when the caller has
-already validated upstream (e.g., a hot-path incremental rebuild
-that re-uses a previously-validated state). The validator runs in
-`O(module-size)` and is well within the codegen budget for typical
-modules.
+already validated upstream (for example, an incremental rebuild
+re-using a previously-validated module). The validator runs in
+`O(module-size)`.
 
 ## Interpreter
 
 The bytecode interpreter (`verum_vbc::interpreter`) dispatches via a
-table split across **37 handler files** in
-`interpreter/dispatch_table/handlers/`, grouped by family:
+table split across **69 handler files** under
+`crates/verum_vbc/src/interpreter/dispatch_table/handlers/` (67
+top-level handler modules, `mod.rs`, and `extended/float_math.rs`),
+grouped by family:
 
-- `cbgr.rs` + `cbgr_helpers.rs` — Ref / Deref / tier checks.
-- `cubical.rs` — 0xDE sub-ops (erased at AOT codegen; implemented for
-  REPL / interpreter).
-- `tensor.rs` + `tensor_extended.rs` — tensor opcodes (0xF0–0xF7,
-  0xFC, 0xFE, 0xFF).
-- `method_dispatch.rs` — protocol method resolution.
-- `async_nursery.rs` — 0xA0–0xAF structured concurrency.
-- `context.rs` — 0xB0–0xB7 capability / context stack.
-- `meta.rs` — 0xB8–0xBB reflection / quoting.
-- `gpu.rs` — 0xF8–0xFB GPU dispatch (in the interpreter, these go to
-  a CPU simulator).
-- …and 29 more per-family handlers for arithmetic, control flow,
-  collections, strings, iterators, autodiff, exceptions, etc.
+- `cbgr.rs` + `cbgr_helpers.rs` — `Ref` / `Deref` / tier checks and
+  `CbgrExtended` (`0x78`).
+- `cubical.rs` — `0xDE` sub-ops (erased at AOT codegen; executed
+  directly in the interpreter / REPL).
+- `time_extended.rs`, `sys_extended.rs`, `mach_extended.rs`,
+  `sync_extended.rs` — `0xF0–0xF3` timing, OS/runtime, Mach VM, and
+  synchronization sub-opcodes.
+- `tensor_extended.rs` — `0xFC` unified tensor sub-opcodes
+  (`TensorSubOpcode` and `TensorExtSubOpcode`).
+- `ml_extended.rs` — `0xFD` ML sub-opcodes.
+- `gpu.rs` — `0xF8–0xFB` GPU dispatch (executed through a CPU
+  simulator in the interpreter).
+- `method_dispatch.rs` + `object_dispatch.rs` — protocol and object
+  method resolution.
+- `async_nursery.rs` + `async_runtime.rs` — `0xA0–0xAF` structured
+  concurrency.
+- `context.rs` + `ctx_runtime.rs` — `0xB0–0xB7` capability and
+  context stack.
+- `meta.rs` — `0xB8–0xBB` compile-time reflection and quoting.
+- Remaining per-family handlers cover integer/float/generic
+  arithmetic, bitwise ops, comparisons, control flow, calls, typed
+  copy/retain, collections (`list_storage.rs`, `deque_storage.rs`,
+  `text_storage.rs`), iterators, generators, exceptions, file/net/
+  process/stdio/env/path runtime bridges, and SIMD.
 
 Execution state lives in `interpreter::state` — a register file, a
-stack, the CBGR heap, and the context stack.
+call stack, the CBGR heap, and the context stack.
 
 ## AOT lowering
 
 `verum_codegen::llvm::vbc_lowering` walks VBC and emits equivalent
-LLVM IR. Tier-aware CBGR lowering selects between
-`CbgrValidated`, `DirectLoad`, and `UncheckedLoad` strategies based
-on the reference's opcode (`Ref` vs `RefChecked` vs `RefUnsafe`).
-Cubical opcodes lower to identity / passthrough (proof erasure).
+LLVM IR. Tier-aware CBGR lowering selects between `CbgrValidated`,
+`DirectLoad`, and `UncheckedLoad` strategies based on the reference's
+opcode (`Ref` vs `RefChecked` vs `RefUnsafe`). Cubical opcodes lower
+to identity / passthrough (proof erasure).
 
-Array call bindings retain generic element access until physical storage is
-established. LLVM lowering derives that storage from the selected executable
-producer, not the declared array shape or source-body flag. Its bounded
-analysis distinguishes list and packed results and refuses unsupported
-parameter or control-flow cases; see
+Array call bindings retain generic element access until physical
+storage is established. LLVM lowering derives that storage from the
+selected executable producer, not the declared array shape or
+source-body flag. Its bounded analysis distinguishes list and packed
+results and refuses unsupported parameter or control-flow cases; see
 [storage of array call results](/docs/architecture/codegen#storage-of-array-call-results).
 
 ## GPU lowering
 
-`@device(GPU)` functions route through `verum_codegen::mlir` instead
-of LLVM — `TensorMatmul`, `TensorExtended::Attention`, etc. lower to
+`@device(gpu)` functions route through `verum_codegen::mlir` instead
+of LLVM — `TensorExtended` (`0xFC`) operations such as
+`BatchMatmul`, `Conv`, and `FlashAttention` lower through
 `verum.tensor` → `linalg` → `gpu` dialect → PTX / HSACO / SPIR-V /
 Metal. See **[codegen → MLIR backend](/docs/architecture/codegen#mlir-backend)**.
 
@@ -549,7 +567,8 @@ certificate:
 ```
 
 Downstream consumers can trust the certificate and skip verification,
-re-check the proof offline, or re-verify with a fresh solver run.
+re-check the proof offline via `verum_proof`, or re-verify with a
+fresh solver run.
 
 ## Inspection
 
@@ -570,4 +589,4 @@ the usual artefacts. For per-phase breakdown, add `--timings`.
 - **[Runtime tiers](/docs/architecture/runtime-tiers)** — Tier 0
   interpretation vs Tier 1 AOT.
 - **[CBGR internals](/docs/architecture/cbgr-internals#vbc-tier-opcodes)**
-  — the 0x70–0x77 opcodes in detail.
+  — the 0x70–0x77 (and typed-ref 0x7A–0x7D) opcodes in detail.

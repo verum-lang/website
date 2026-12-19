@@ -1,6 +1,7 @@
 ---
+sidebar_position: 17
 title: Module system
-description: How the loader, registry, and ID allocators cooperate
+description: How the loader, registry, ID allocators, keyword rules, and method resolution cooperate across Verum compilations.
 ---
 
 # Module system
@@ -46,72 +47,49 @@ The same file can appear under two dotted paths:
 - The *relative* form derived from the filesystem (the loader's root
   is `core/`, so the fs-derived key is `mesh.xds.resources`).
 
-Both must resolve to the same key. This is what `cog_name` on
-`ModuleLoader` and `ModuleRegistry` does: when set, any path whose
+Both must resolve to the same key. Setting `cog_name` on
+`ModuleLoader` and `ModuleRegistry` enforces this: any path whose
 first segment matches the cog name is canonicalised by stripping
 that segment. `Pipeline::new_core` and `Pipeline::new` both pin
 `cog_name = "core"` on the session-wide registry and on every loader
-derived from the session.
-
-When set, the loader and the session-wide registry both
-canonicalise paths whose first segment matches the cog name by
-stripping that segment. `Pipeline::new_core` and `Pipeline::new`
-each pin `core` as the session's cog name, so every loader
-derived from the session sees the same canonicalisation rule.
+derived from the session, so every loader sees the same
+canonicalisation rule.
 
 ## Unified ID allocation — ensuring invariants #2 and #3
 
-Before the unification, three monotonic counters handed out
-`ModuleId` values independently:
-
-- `Session::next_file_id` (a `FileId` counter that was *also* used
-  for `ModuleId`s in some paths)
-- `ModuleRegistry::next_id`
-- `ModuleLoader::next_file_id` (the same field used as both
-  FileId *and* ModuleId allocator — a separate bug)
-
-Since the three counters ran independently, a `ModuleId` allocated
-by one could easily collide with a `ModuleId` already in use by
-another. The fix:
+`FileId` and `ModuleId` allocation is owned centrally by `Session`
+so independent loaders never mint colliding IDs:
 
 - `Session` owns:
-  - `next_file_id: Shared<AtomicU32>` — the authoritative FileId
+  - `next_file_id: Shared<AtomicU32>` — the authoritative `FileId`
     allocator.
-  - Indirectly, the `ModuleRegistry::next_id: Shared<AtomicU32>`
-    allocator (because Session owns the registry handle).
-- `ModuleLoader` has `set_file_id_allocator` and
-  `set_module_id_allocator` — both optional; when attached, the
-  loader uses the shared counter instead of its local one.
-- `Session::create_module_loader` wires both allocators into every
-  loader it creates.
+  - The authoritative `ModuleRegistry` handle, which owns
+    `ModuleRegistry::next_id: Shared<AtomicU32>` for `ModuleId`
+    allocation.
+- `ModuleLoader` maintains separate `next_file_id` and
+  `next_module_id` counters, and accepts shared allocators via
+  `set_file_id_allocator` and `set_module_id_allocator`.
+- `Session::create_module_loader` wires both shared allocators into
+  every loader it creates.
 - `Session::module_id_allocator()` and `Session::file_id_allocator()`
   hand out the `Shared<AtomicU32>` handles to secondary loaders
-  created elsewhere (e.g. `Pipeline::new`'s `lazy_resolver`).
-- `ModuleLoader::next_file_id` is split into two fields:
-  `next_file_id` (FileId) and `next_module_id` (ModuleId). The
-  conflation was a bug.
+  created elsewhere (such as `Pipeline::new`'s `lazy_resolver`).
 
 The practical rule: **every `ModuleLoader` created during a
 compilation must be constructed via
-`session.create_module_loader()` OR must have both allocators
-attached manually via the setters**. Loaders that cheat with
-`ModuleLoader::new(path)` alone get their own private counters and
-break invariant #2.
+`session.create_module_loader()` or must attach both allocators
+explicitly via the setters**. Calling `ModuleLoader::new(path)` in
+isolation creates private counters and violates invariant #2.
 
 ## One registry, not a clone — invariant #3
 
-`TypeChecker::set_module_registry` used to `.read().clone()` the
-session registry's contents into a second `Shared<ModuleRegistry>`.
-The two copies drifted: lazy-loaded modules landed in the session's
-registry, but the type-checker's local snapshot kept its stale
-state.
-
-The field `TypeChecker::module_registry` is now
-`Shared<parking_lot::RwLock<ModuleRegistry>>` — the **same** type
-and the **same** handle `Session` owns. `set_module_registry` just
-clones the handle (a refcount bump), not the contents. Both
-`self.module_registry` and `self.session_registry` now point at the
-single authoritative registry.
+`TypeChecker::module_registry` has type
+`Shared<parking_lot::RwLock<ModuleRegistry>>` — the same handle type
+that `Session` owns. `TypeChecker::set_module_registry` clones the
+shared handle (a reference-count bump) rather than cloning the
+registry contents, so lazy-loaded modules registered through the
+session are immediately visible to type checking without snapshot
+drift.
 
 ## Export deduplication — the other half
 
@@ -171,42 +149,34 @@ print(len(d),'names,',sum(d.values()),'definitions')
 "
 ```
 
-Three things in that pattern are load-bearing, and each was a wrong
-number before it went in. `type affine SqliteTxScope` puts a MODIFIER
-between the keyword and the name, so a pattern that takes the next word
-counts `affine` 41 times. Requiring `is` excludes `type Item;` — an
-associated type inside a protocol, not a definition — which otherwise
-tops the list at 326. And scoping to a capitalised initial keeps
-lowercase modifiers out entirely.
+The pattern skips optional type modifiers (`affine`, `linear`, `unique`,
+`shared`) before the type name, requires `is` so protocol associated-type
+declarations (`type Item;`) are excluded, and matches a capitalised type
+identifier.
 
-So this is the common case rather than a corner. A collision
-whose two declarations share no field name fails loudly at the emission
-site — `FIELD-GUESS-HARD-1` refuses to guess an offset. A collision that
-shares a field name is the silent subset, because the name *is* present
-in the surviving layout, at the wrong index.
+A collision whose two declarations share no field name fails loudly at
+the emission site, where the compiler refuses to guess an unknown field
+offset. A collision that shares a field name is the silent subset,
+because the name *is* present in the surviving layout at the wrong index.
 
 :::
 
 ## Privacy at AST-walk fallback
 
-`find_type_declaration_in_module` used to walk the module AST by
-name match only, ignoring visibility. Private types therefore
-leaked through to importers whose exports table missed the item,
-and the importer would then try to resolve the private type's
-transitive type dependencies against its own (wrong) scope —
-producing misleading "type not found: X" errors.
+`find_type_declaration_in_module` enforces `Visibility::Public` when
+walking a module AST on export-table fallback. Private declarations remain
+invisible to importers, matching the explicit exports table and preventing
+transitive references to private types from leaking into an importer's
+scope.
 
-The check now respects `Visibility::Public`: private declarations
-are invisible to importers, matching the explicit exports table.
+## Invariant summary
 
-## Failure modes we no longer see
-
-| Observed symptom | Root cause | Fixed by |
-|------------------|------------|----------|
-| `Conflicting export: 'X' from ModuleId(N)` (multiple distinct N) | Parallel ID allocators | Unified counter |
-| Same file registered twice | Path canonicalisation miss | `cog_name` stripping |
-| `type not found: Y` when resolving imported `type X { Y }` | Private type leak | Public-only AST walk |
-| Type-checker sees stale module set after lazy load | Registry clone drift | Shared handle dedupe |
+| Failure mode prevented | Root cause | Enforcement mechanism |
+|---|---|---|
+| `Conflicting export: 'X' from ModuleId(N)` across distinct IDs | Parallel ID allocators | Unified `Session` counters |
+| Same file registered twice | Uncanonicalised cog prefix | `cog_name` stripping |
+| `type not found: Y` when resolving imported `type X { Y }` | Private type visibility leak | Public-only AST walk |
+| Stale module set in type checker after lazy load | Cloned registry snapshots | Shared `RwLock<ModuleRegistry>` handle |
 
 ## Public type-name uniqueness — variant-table contract
 
@@ -257,44 +227,53 @@ distinct types under the same conceptual name:
 
 ## Reserved keywords and parameter names
 
-Before: using a keyword as a parameter name (`fn f(mount: Text)`,
-`fn f(fn: Int)`) produced a generic `expected pattern` parse error.
+In `grammar/verum.ebnf`, only **3 core keywords** are reserved unconditionally
+across the grammar: `let`, `fn`, and `is`.
 
-Now the parser lexer has a central `is_reserved_keyword_token`
-check; any keyword appearing where an identifier is required emits:
+In **binding and parameter positions** (`let <name> = ...`, `fn f(<name>: T)`,
+and pattern bindings), the parser (`verum_fast_parser::pattern`) refuses
+**54 keyword tokens in total**: the **3 core reserved keywords** (`let`, `fn`,
+`is`) plus **51 additional keywords**:
 
-> 'mount' cannot be used as an identifier here — rename to
-> `mount_` or similar
+- **45 additional tokens refused by `is_reserved_keyword_token` with `E071`**:
+  control-flow keywords (`if`, `else`, `match`, `for`, `while`, `loop`,
+  `return`, `break`, `continue`), declaration and modifier keywords (`type`,
+  `mount`, `where`, `async`, `const`, `static`, `public`, `private`, `pub`,
+  `unsafe`, `extern`, `ffi`, `defer`, `errdefer`, `try`, `throw`, `throws`,
+  `finally`, `affine`, `linear`, `tensor`, `decreases`), and lexer-reserved
+  words (`as`, `in`, `checked`, `cofix`, `coinductive`, `inductive`,
+  `inject`, `lift`, `move`, `quote`, `typeof`, `unknown`, `view`, `with`).
+  Using any of these in a binding position emits a targeted diagnostic:
 
-Verum reserves only THREE words outright: `let`, `fn`, `is`
-(grammar/verum.ebnf, "Reserved"). Everything else — `type`, `match`,
-`mount`, `where`, control-flow words, and the rest of the 109-word
-roster — is CONTEXTUAL: a keyword where the grammar expects it, an
-ordinary identifier elsewhere. The parser's identifier-position check
-rejects a contextual keyword only in positions where accepting it
-would be ambiguous, which is what the diagnostic above reports.
+  > `'mount' is a reserved keyword and cannot be used as an identifier here — rename to \`mount_\` or similar`
+
+- **6 tokens with fixed non-binding meaning in pattern position**:
+  `mut`, `ref`, `true`, `false`, `self`, and `Self`.
+
+The remaining contextual keywords (such as `module`, `protocol`, `implement`,
+`meta`, `context`, `provide`, `using`, `spawn`, `select`, `await`, `stream`,
+`set`, `gen`, `requires`, `ensures`, `invariant`, and proof-DSL keywords) are
+accepted as binding and parameter identifiers where unambiguous. See
+**[Reference → Keywords](/docs/reference/keywords)** for the full keyword
+classification.
 
 ## Byte-string literals in patterns
 
-`match buf { b"GET" => ..., b"POST" => ... }` — previously broke the
-pattern parser with `expected pattern`. The lexer already produced
-`TokenKind::ByteString`; the parser now accepts it in
-`parse_literal_pattern` and in the literal-or-range dispatch.
+`match buf { b"GET" => ..., b"POST" => ... }` is supported directly:
+the lexer produces `TokenKind::ByteString` and the pattern parser handles it
+in `parse_literal_pattern` and the literal-or-range dispatch.
 
 ## Smart-pointer auto-deref on assignment target
 
-`g.val = 100` where `g: MutexGuard<Inner>` used to fail with
-"field 'val' not found in type 'MutexGuard'". Read-mode field
-access (`let x: Int = g.val`) already dereferenced smart-pointer
-receivers; assignment-mode did not.
+Field assignment through smart-pointer receivers (`g.val = 100` where
+`g: MutexGuard<Inner>`) follows the same auto-deref rules as field reads.
 
-`check_expr_assignment_target`'s Field branch now walks the
-`Deref::Target` chain via `protocol_checker.try_find_associated_type
-(ty, "Target")` until a type with the requested field appears (or
-no further Target is defined). Bounded to 8 hops. The stdlib's
-`Deref`/`DerefMut` protocol declarations are the single source of
-truth — no hardcoded list of smart pointers. Chains compose
-naturally: `Shared<Mutex<T>>` → `Mutex<T>` → `T`.
+`check_expr_assignment_target`'s Field branch walks the `Deref.Target`
+associated-type chain via `protocol_checker.try_find_associated_type(ty, "Target")`
+until a type with the requested field appears (or no further `Target` is
+defined), bounded to 8 hops. The stdlib's `Deref`/`DerefMut` protocol
+declarations are the single source of truth — no hardcoded list of smart
+pointers. Chains compose naturally: `Shared<Mutex<T>>` → `Mutex<T>` → `T`.
 
 ## Protocol method-level type-param scoping
 
@@ -304,7 +283,7 @@ A protocol declaration like
 type Iterator is protocol {
     fn map<B, F: fn(Self.Item) -> B>(self, f: F) -> MappedIter<Self, F>;
     ...
-}
+};
 ```
 
 has two layers of generics in play when an impl registers:
@@ -382,8 +361,8 @@ Regression coverage:
 
 ### Auto-deref cascade at method-resolution entry
 
-`infer_method_call_inner_impl` now walks the receiver's
-`Deref::Target` chain (bounded to 8 hops) before running method
+`infer_method_call_inner_impl` walks the receiver's
+`Deref.Target` chain (bounded to 8 hops) before running method
 lookup. The cascade stops as soon as the current level owns the
 method — so `mutex.lock()` still binds to `Mutex`, not to the
 inner `T`. When an unwrap produces a `Type::DynProtocol`
@@ -396,7 +375,7 @@ this type own the method here?" without special-casing any
 smart-pointer type — it queries the inherent methods table, the
 protocol-impl set, and (for dyn-protocol) the protocol
 declarations. No hardcoded Heap/Shared/MutexGuard list: the
-stdlib's `Deref::Target` associated-type declarations drive the
+stdlib's `Deref.Target` associated-type declarations drive the
 cascade entirely.
 
 ### Dyn-protocol method lookup
@@ -450,14 +429,14 @@ Combined with the cascade, this closes the full chain:
 
 ```
 Heap<dyn Tracer>       (receiver)
-  ↓ Deref::Target      (stdlib protocol)
+  ↓ Deref.Target       (stdlib protocol)
 dyn Tracer             (unsized — cascade wraps)
   ↓ wrap in &
 &dyn Tracer            (cascade exit)
   ↓ peel reference
 dyn Tracer             (post-cascade)
   ↓ protocol_checker
-Tracer::start_span     ✔ resolved
+Tracer.start_span      ✔ resolved
 ```
 
 `type_or_dyn_has_method` likewise peels one reference layer so

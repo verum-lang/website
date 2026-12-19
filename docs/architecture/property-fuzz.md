@@ -30,8 +30,8 @@ registered kernel.  The property invariant is:
 > verdict (accept or reject).*
 
 Disagreement is the audit-failure signal — a kernel-implementation
-bug is exactly that case.  500 iterations runs in ~50ms; CI-cheap
-and bug-dense.
+bug is exactly that case. All 500 iterations execute purely in-process
+with no external dependencies, keeping the gate lightweight in CI.
 
 The gate complements
 [`--differential-kernel`](./three-kernel-differential.md) (which
@@ -42,8 +42,8 @@ and [`--differential-lean-checker`](./differential-lean-checker.md)
 ## 2. Architecture
 
 ```
-        seed_certificates() (16 accept-path canonical certs +
-                             1 hand-built K-combinator deeper seed)
+        seed_certificates() (15 accept-path canonical certs +
+                             1 hand-built K-combinator deeper seed = 16 seeds)
                        ↓
      [iteration N — seed[N % seeds.len()]]
                        ↓
@@ -57,7 +57,7 @@ and [`--differential-lean-checker`](./differential-lean-checker.md)
                        ↓
      KernelRegistry::default().verify_all(&mutant)
                        ↓
-        MultiVerdict { agreement: Unanimous|UnanimousReject|Disagreement }
+        MultiVerdict { agreement: Incomplete|Unanimous|UnanimousReject|Disagreement }
                        ↓
      ┌── Unanimous → coverage++  ─────────────────────────┐
      ├── UnanimousReject → coverage++  ───────────────────┤
@@ -95,8 +95,8 @@ battery automatically adds it to the fuzz seed roster.
 | Mutation | What it does | Typical effect |
 |----------|--------------|----------------|
 | `LiftAllUniverses { delta }` | Add `delta` to every `Universe(level)` in BOTH term and type, walking through `Concrete` summands of `Level::Succ`/`Max` | Usually preserves typeability (cumulativity test) |
-| `LiftTermUniversesOnly` | Lift only term-side universes | Usually breaks — both kernels MUST reject identically |
-| `LiftClaimedTypeUniversesOnly` | Lift only type-side universes | Usually breaks — same |
+| `LiftTermUniversesOnly { delta }` | Lift only term-side universes | Usually breaks — both kernels MUST reject identically |
+| `LiftClaimedTypeUniversesOnly { delta }` | Lift only type-side universes | Usually breaks — same |
 | `ReplaceTermWithUniverseZero` | Replace term with `Universe(Concrete(0))` | Usually breaks |
 | `ReplaceClaimedTypeWithUniverseZero` | Replace type with `Universe(Concrete(0))` | Usually breaks |
 | `ReplaceTermWithFreeVariable { idx }` | Replace term with `Var(idx)` (free in empty ctx) | MUST reject as `UnboundVariable` |
@@ -239,8 +239,9 @@ battery.  The fuzz seed roster picks it up automatically.
 2. Reconstruct the mutant by applying the minimal chain to
    `seed_certificates()[seed_index]`.
 3. Step the disagreeing kernels independently — the kernel
-   producing the wrong verdict per the typing rules
-   (`docs/research/proof-tree-formalization.md`) is the bug.
+   producing the wrong verdict per the typing rules in
+   `crates/verum_kernel/src/proof_tree.rs` and
+   `crates/verum_proof/src/proof_checker.rs` is the bug.
 4. Add a regression cert mirroring the minimal mutant to the
    canonical battery so the bug never resurfaces silently.
 

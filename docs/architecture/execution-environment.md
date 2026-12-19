@@ -1,5 +1,5 @@
 ---
-sidebar_position: 9
+sidebar_position: 15
 title: Execution Environment (θ+)
 description: How memory, capabilities, error recovery, and concurrency unify in one runtime structure — the internals of Verum's runtime, documented against the implementation.
 ---
@@ -46,12 +46,12 @@ three-variant `CbgrTier` in `crates/verum_cbgr`; see
 [runtime tiers](/docs/architecture/runtime-tiers) for why the two do not
 line up. The four variants below are this field's own enum:
 
-| Variant           | Overhead per deref                              | Guarantee                                    |
-|-------------------|-------------------------------------------------|----------------------------------------------|
-| `Tier0_Full`      | ≤ 15 ns target (1.2–1.7 ns for gen+epoch) | Full CBGR: generation + epoch + bounds       |
-| `Tier1_Epoch`     | 1.2–1.7 ns                                        | Generation + epoch only                      |
-| `Tier2_Gen`       | < Tier1_Epoch                                   | Generation only                              |
-| `Tier3_Unchecked` | 0 ns                                            | No runtime checks (requires `unsafe`)        |
+| Variant           | Design budget per deref | Guarantee                                    |
+|-------------------|-------------------------|----------------------------------------------|
+| `Tier0_Full`      | < 15 ns target          | Full CBGR: generation + epoch + bounds       |
+| `Tier1_Epoch`     | ~8 ns budget            | Generation + epoch only                      |
+| `Tier2_Gen`       | ~3 ns budget            | Generation only                              |
+| `Tier3_Unchecked` | 0 ns                    | No runtime checks (requires `unsafe`)        |
 
 The compiler picks the minimum tier it can prove correct per
 reference. See [CBGR internals](/docs/architecture/cbgr-internals)
@@ -207,22 +207,29 @@ settings that its scheduler cannot apply.
 
 ## Runtime profiles
 
-`core/runtime/mod.vr` exposes **five runtime profiles** selected via
-`@cfg(runtime = "…")`. Each profile swaps in a different executor
-implementation, but every profile is a θ+ underneath.
+The standard library is organised around **six runtime profiles** tagged with
+`@cfg(runtime = "...")` across `core/runtime/` and `core/sys/`. The taxonomy
+matches **[Runtime tiers and profiles](/docs/architecture/runtime-tiers#axis-3-runtime-profiles)**:
 
-| Profile          | When to use                              | Constraints                                |
-|------------------|------------------------------------------|--------------------------------------------|
-| `full`           | Servers, multi-core applications         | Work-stealing executor, threads, heap      |
-| `single_thread`  | WASM, browser, single-thread deployments | Single-threaded executor, heap             |
-| `no_async`       | Batch tools, CLIs                        | Blocking I/O only, no futures              |
-| `no_heap`        | Real-time, safety-critical               | Stack allocation only, no heap             |
-| `embedded`       | Microcontrollers, freestanding           | Minimal intrinsics, no stdlib beyond core  |
+:::caution{title="Runtime profile selection"}
+These six profiles define the standard library's intended taxonomy, and
+modules carry `@cfg(runtime = "...")` attributes accordingly. However,
+there is **no CLI flag or `[build] runtime` manifest key to select a profile
+yet**, and build-time rejection of unsupported features (such as refusing to
+link `Heap<T>` under `no_heap`) is not yet implemented. Today the stdlib
+precompiler excludes the `embedded` and `none` profiles via
+`DEFAULT_EXCLUDED_RUNTIMES = ["embedded", "none"]` in
+`verum_compiler::module_utils`, while the other four remain compiled in.
+:::
 
-A program requiring more than the selected profile supports is a
-**compile error**, not a runtime failure. `verum build` refuses to
-link against `runtime = "no_heap"` if a transitive dependency uses
-`Heap<T>`.
+| Profile | Executor | Heap | Threads | I/O driver | Use case |
+|---|---|---|---|---|---|
+| `full` | Work-stealing | System allocator | OS threads | `io_uring` / `kqueue` / IOCP | Servers, CLIs, desktop apps |
+| `single_thread` | Cooperative | System allocator | Current only | Single-threaded reactor | WASM, browser, embedded single-core |
+| `no_async` | — | System allocator | OS threads | Blocking POSIX / Windows | Batch tools, CLIs without futures |
+| `no_heap` | Cooperative | Stack only | Current only | Polling only | Real-time, safety-critical |
+| `embedded` | — | Stack only | Current only | MMIO / registers only | Microcontrollers, freestanding |
+| `no_runtime` (`@cfg(runtime = "none")`) | — | Stack only | Current only | None | No runtime at all — `core/sys/no_runtime.vr` |
 
 ## Scope and task lifecycle
 
@@ -245,22 +252,46 @@ APIs. An application can use explicit capability bindings independently of
 
 ## Bytecode and the OS boundary {#zero-ffi-execution-path}
 
-The runtime models OS operations through **VBC intrinsics/opcodes**.
-The table describes the bytecode boundary; it does not establish how
-an interpreter handler or a native lowering reaches the OS:
+The runtime models OS operations through **VBC intrinsics and system opcodes**
+defined in `crates/verum_vbc/src/instruction.rs`. The tables below describe
+the bytecode boundary; they do not by themselves establish how an interpreter
+handler or a native lowering reaches the OS.
 
-| Subsystem | Intrinsic                  | VBC opcode |
-|-----------|----------------------------|-----------:|
-| Memory    | `sys.mmap`, `sys.munmap`   | `0xF1`     |
-| Sync      | `sys.futex`, `sys.atomic_*`| `0xF2`     |
-| I/O       | `sys.io_uring_enter`, `sys.kqueue`, IOCP | `0xF4` |
-| Time      | `sys.clock_gettime`        | `0xF5`     |
+### Direct system opcodes (`0xE0–0xEA`)
+
+| Opcode | Name | Role |
+|---:|---|---|
+| `0xE0` | `SyscallLinux` | Raw Linux syscall: `dst = syscall(num, a1..a6)` |
+| `0xE1` | `Mmap` | Memory map region (`sys.mmap`) |
+| `0xE2` | `Munmap` | Unmap memory region (`sys.munmap`) |
+| `0xE3` | `AtomicLoad` | Atomic load (`sys.atomic_load`) |
+| `0xE4` | `AtomicStore` | Atomic store (`sys.atomic_store`) |
+| `0xE5` | `AtomicCas` | Atomic compare-and-swap (`sys.atomic_cas`) |
+| `0xE6` | `AtomicFence` | Memory fence (`sys.atomic_fence`) |
+| `0xE7` | `IoSubmit` | Submit I/O operations to the active I/O engine (`io_uring`, `kqueue`, IOCP) |
+| `0xE8` | `IoPoll` | Poll the active I/O engine for completions |
+| `0xE9` | `TlsGet` | Read thread-local storage slot |
+| `0xEA` | `TlsSet` | Write thread-local storage slot |
+
+### Extended system family gateways (`0xF0–0xF3`)
+
+Extended system families use enveloped encoding
+`[opcode][sub_op:u8][len:varint][operands...]`:
+
+| Opcode | Gateway | Sub-opcode enum | Operations covered |
+|---:|---|---|---|
+| `0xF0` | `TimeExtended` | `TimeSubOpcode` | Monotonic/realtime/CPU clocks (`clock_gettime`), `nanosleep`, millisecond sleep, x86_64 `rdtscp` |
+| `0xF1` | `SysExtended` | `SysSubOpcode` | `getpid` / `gettid`, `mmap` / `munmap` / `madvise`, `getentropy`, environment/argv, context-slot ops, I/O readiness waits, tier introspection, backtraces |
+| `0xF2` | `MachExtended` | `MachSubOpcode` | Apple/Mach operations: `vm_allocate` / `vm_deallocate` / `vm_protect`, Mach semaphores, `mach_wait_until` |
+| `0xF3` | `SyncExtended` | `SyncSubOpcode` | Cross-platform `futex` / `__ulock_wait`, spinlocks, thread park/unpark, waitgroups, atomic RMW, thread/compiler fences, TLS slot ops |
 
 A cog's bytecode and declared capabilities can be validated offline.
 That validation does not prove the dependencies of the interpreter or
-generated executable. Host interpreter handlers may use libc; generated
-AOT code must satisfy the strict target boundary. Both must implement the
-same declared operation semantics. See the
+generated executable. Host interpreter handlers may use baseline OS
+libraries; generated AOT code must satisfy the strict target no-libc
+boundary, and no tier may use project-authored C/C++ interlayers for
+Verum operations. Both tiers must implement the same declared operation
+semantics. See the
 [separate host and AOT artifact checks](/docs/architecture/no-libc-architecture).
 
 ## See also

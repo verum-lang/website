@@ -1,7 +1,7 @@
 ---
-sidebar_position: 14
+sidebar_position: 19
 title: Lint engine
-description: "Verum documentation: Lint engine."
+description: How verum lint combines a parse-tolerant text-scan engine and a verum_fast_parser AST pass engine with declarative custom rules and per-file digest caching.
 ---
 
 # Lint engine architecture
@@ -13,16 +13,21 @@ both invoked from `commands::lint::lint_file`:
    "rust-ism" class (`Box::new`, `Vec`, `String`, …) and any rule
    whose evidence is a regex shape. Implemented inline in
    `lint` module.
-2. **AST engine** — parses the file via `verum_lexer` +
-   `verum_parser`, walks the resulting `Module` with the production
-   `verum_ast::Visitor` trait. Used by every rule that needs
-   structural knowledge: refinement predicates, attribute lists,
-   `using [...]` clauses, mount paths, type signatures. Implemented
-   in `lint_engine` module.
+2. **AST engine** — parses the file directly to the compiler AST
+   (`verum_ast::Module`) via `verum_lexer` + `verum_fast_parser`
+   (`verum_fast_parser::VerumParser`), then walks the resulting
+   `Module` with the production `verum_ast::Visitor` trait. Used by
+   every rule that needs structural knowledge: refinement predicates,
+   attribute lists, `using [...]` clauses, mount paths, and type
+   signatures. Implemented in the `lint_engine` module.
+
+   Lossless red-green syntax trees (`verum_parser` / `verum_syntax`)
+   are IDE/LSP-only (`verum_lsp`) and are not used by `verum lint` or
+   the compiler pipeline.
 
 The engines are orthogonal — text-scan rules have no AST, AST rules
 have no string view. Each runs independently per file and merges
-diagnostics into a single `Vec<LintIssue>` filtered by
+diagnostics into a single issue list filtered by
 `LintConfig::effective_level`.
 
 ## Why two engines
@@ -187,6 +192,19 @@ formatter.
 User rules participate in every downstream feature for free:
 `[lint.severity]`, per-file overrides, `@allow(...)` attributes,
 `--severity` filtering, `--format sarif|tap|json|github-actions`.
+
+## Per-file digest cache
+
+Because lint diagnostics are deterministic for a given `(source, LintConfig,
+verum_cli version)`, the linter persists per-file results in
+`target/lint-cache/<config-hash>/<source-hash>.json` alongside a top-level
+`index.json` (implemented in `commands::lint_cache`). Any change to
+`[lint]` settings, presets, custom rules, or the `verum_cli` version
+produces a fresh `<config-hash>` directory; per-file keys fold both the
+file path and source bytes so path-sensitive rules invalidate accurately.
+
+See **[incremental compilation](/docs/architecture/incremental-compilation)**
+for the separate compilation and verification cache directories.
 
 ## Performance contract
 

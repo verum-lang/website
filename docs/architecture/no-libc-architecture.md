@@ -1,19 +1,38 @@
 ---
-sidebar_position: 15
+sidebar_position: 7
 title: "No-libc — load-bearing architectural invariant"
-description: "Strict no-libc for generated AOT programs, portable host CLI requirements, current gaps, and artifact verification."
-slug: /docs/architecture/no-libc-architecture
+description: "Source-level no-C/C++-interlayer rule across all tiers, strict no-libc for generated AOT programs, portable host CLI requirements, remaining checks, and artifact verification."
 ---
 
 # No-libc architecture
 
-**Status: strict no-libc is an architectural requirement for
-generated AOT programs; native implementation gaps remain. The host CLI
-has a separate OS compatibility and packaging requirement.**
+**Status: two separate architectural boundaries apply — a source-level
+no-C/C++-interlayer rule across all tiers, and a strict no-libc dependency
+contract for generated AOT programs. The host CLI has a separate OS
+compatibility and packaging requirement.**
+
+## Source-level boundary (all tiers)
+
+Language and standard-library primitives are implemented as **VBC intrinsics**.
+The intrinsic registry owns their identity; the interpreter (Tier 0) executes
+their VBC operation directly, and the native backend (Tier 1) lowers that VBC
+operation directly to target machine instructions or LLVM IR.
+
+**No project-authored C/C++ interlayers are permitted to implement Verum
+operations in any tier.** Compiling a C/C++ shim to an object file or LLVM
+bitcode, embedding it in Rust, or linking it statically is equally forbidden.
+A static executable without dynamic libc imports is not evidence that this
+source boundary was respected. Compiler-host bindings to LLVM, LLD, and
+TableGen, as well as independent benchmark baselines, are host toolchain and
+measurement infrastructure — not implementations of Verum operations. See
+**[Intrinsic, Value-Copy & ABI Contracts](/docs/architecture/intrinsic-and-abi-contracts)**
+for the VBC intrinsic dispatch, returned-reference, and FFI byte-buffer contracts.
+
+## Binary and runtime boundaries
 
 Verum-generated **AOT programs** (Tier 1), including their emitted runtime,
 libraries and object files, must obey the no-libc boundary below. On macOS,
-Apple's supported libSystem ABI is the documented platform boundary.
+Apple's supported `libSystem.B.dylib` ABI is the documented platform exception.
 
 The **`verum` CLI and VBC interpreter** (Tier 0) may use libc and other
 baseline system libraries. They must run on a clean installation of each
@@ -30,8 +49,8 @@ download or successful `--version` on the build host proves none of them
 for a clean target machine.
 
 Interpreter handlers and AOT lowerings must implement the same language
-and platform-operation contracts. Permission to use libc in Tier 0 does
-not permit host libc calls to leak into generated AOT code.
+and platform-operation contracts. Permission to use baseline OS libraries
+in Tier 0 does not permit host libc calls to leak into generated AOT code.
 
 ## 1. Per-platform replacement strategy
 
@@ -164,9 +183,15 @@ The following still require generated AOT acceptance:
 
 | Surface | Current limitation |
 |---------|--------------------|
-| Terminal support | `core/term/raw/termios.vr` declares `@ffi("libc")` for terminal/I/O operations; `core/term/event/source.vr` also declares libc `poll`. AOT lowering must respect the target boundary: direct syscalls on Linux, allowed libSystem entry points on macOS. |
 | Numeric formatting | Default f64 print and float-to-text use the shared owned formatter. Explicit precision, source-only conversion and remaining presentation modes need separate semantic checks. A successful formatting check does not certify all output or linker paths. |
-| Linker fallback | `NoLibcConfig::nostdlib_cc_driver_enabled` in `crates/verum_codegen/src/link.rs` defaults to disabled. The compiler-driver fallback can therefore add default runtime libraries to generated programs. A no-libc configuration existing in source is not evidence that every final link uses it. |
+| Linker fallback | `NoLibcConfig::nostdlib_cc_driver_enabled` in `crates/verum_codegen/src/link.rs` defaults to disabled (opt-in via `VERUM_NOSTDLIB_CC_DRIVER`). The compiler-driver fallback can therefore add default runtime libraries to generated programs. A no-libc configuration existing in source is not evidence that every final link uses it. |
+
+Standard-library terminal paths (`core/term/raw/termios.vr` and
+`core/term/event/source.vr`) contain no `@ffi("libc")` declarations: Linux
+terminal control uses direct `ioctl` syscalls (`core.sys.linux.syscall`),
+macOS uses the documented `libSystem` boundary (`core.sys.darwin.libsystem`),
+and readiness polling routes through `core.sys.common` and Windows
+`kernel32.dll`.
 
 The host surfaces below have a **separate portability requirement**, not
 a blanket no-libc ban:
@@ -182,14 +207,15 @@ libSystem's `_setjmp` / `longjmp`. This removes the old claim that the Linux
 body necessarily calls libc, but the resulting artifact still needs its
 own link and execution checks.
 
-A passing AOT smoke program establishes only that program's measured
+A passing AOT smoke program establishes only that program's inspected
 boundary. Other emitted paths still need inspection and execution checks.
 Complete AOT no-libc conformance remains unfinished; CLI portability is
 validated separately.
 
 ## 7. Owner and mechanism
 
-Codegen and runtime maintainers own the strict generated AOT boundary.
+Codegen and runtime maintainers own the strict generated AOT boundary and the
+source-level no-C/C++-interlayer invariant.
 Interpreter maintainers must preserve language and platform-operation
 semantics across tiers. Release maintainers own CLI compatibility with a
 clean supported OS baseline. Reviews must state which artifact is affected
@@ -198,6 +224,8 @@ defects must remain visible without conflating the two requirements.
 
 ## 8. Cross-references
 
+- [Intrinsic, Value-Copy & ABI Contracts](/docs/architecture/intrinsic-and-abi-contracts) — VBC intrinsic dispatch authority, returned references, value copying, FFI byte buffers, and cross-target lowering
+- [Stdlib → Intrinsics](/docs/stdlib/intrinsics) — compiler-provided VBC intrinsic surface
 - [Installation and shipped binary dependencies](../getting-started/installation.md#what-the-verum-binary-itself-links-against)
 - [Architecture → Compilation pipeline](./compilation-pipeline.md)
 - [Architecture → Codegen](./codegen.md)

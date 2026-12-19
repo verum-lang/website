@@ -6,80 +6,83 @@ description: "Verum documentation: Crate Map."
 
 # Crate Map
 
-Every crate in the Verum compiler workspace — 39 members as of this
-writing, all named below — with purpose and
-representative entry points. The workspace is a single Cargo
-workspace under `crates/`; the `Layer 0 → Layer 4` partition
-reflects build dependency order, not directory layout.
+Every crate in the Verum compiler workspace — all 42 members declared in
+the root `Cargo.toml` — with its role and representative entry points.
+The workspace is a single Cargo workspace rooted at the repository; the
+`Layer 0 → Layer 4` partition below reflects build dependency order
+rather than directory layout.
 
 ## Layer 0 — Foundation
 
 | Crate | Purpose | Key files |
 |-------|---------|-----------|
-| `verum_common` | Shared semantic-type primitives (`List`, `Text`, `Map`, `Maybe`, …), heap layout constants, allocation-header offsets — depended on by everything else. | `core.rs`, `layout.rs` |
-| `verum_error`  | Centralised error hierarchy: a single `VerumError` reachable from every crate, so cross-crate errors compose without `Box<dyn Error>`. | `error.rs` |
+| `verum_common` | Shared semantic-type primitives (`List`, `Text`, `Map`, `Set`, `Maybe`, `Shared`), canonical CBGR layout constants, and allocation-header offsets — depended on by every other compiler crate. | `semantic_types.rs`, `layout.rs`, `cbgr.rs`, `shared.rs` |
+| `verum_error`  | Centralised error hierarchy: a single `VerumError` reachable from every crate, so cross-crate errors compose without dynamic error boxing. | `error.rs`, `unified.rs`, `context.rs` |
 
 ## Layer 1 — Parsing
 
 | Crate | Purpose | Key files |
 |-------|---------|-----------|
-| `verum_lexer`        | Tokenisation via `logos`. | `token.rs`, `lexer.rs` |
-| `verum_fast_parser`  | Main recursive-descent parser — direct-to-AST, no lossless overhead. The active parser used by every pipeline. | `decl.rs`, `expr.rs`, `ty.rs`, `stmt.rs`, `pattern.rs`, `proof.rs`, `parser.rs`, `recovery.rs`, `attr_validation.rs`, `safe_interpolation.rs` |
-| `verum_parser`       | The IDE parser: lossless (`syntax_bridge::LosslessParser`) and incremental (`IncrementalDocument`). NOT on the compile path — that is `verum_fast_parser` — but not legacy either: `verum_lsp` builds formatting, diagnostics and semantic tokens on it, and `verum_types` and `verum_vbc` depend on it too. 11.7k lines. | `syntax_bridge.rs`, `incremental.rs`, `ast_sink.rs` |
-| `verum_ast`          | AST node definitions. | `expr.rs`, `ty.rs`, `pattern.rs`, `decl.rs` |
-| `verum_syntax`       | Lossless (red–green) syntax tree infrastructure used by formatter, IDE, and structured-edit tooling. | `lib.rs` |
+| `verum_lexer`        | Tokenisation via `logos`, plus lossless trivia lexing for IDE tooling. | `token.rs`, `lexer.rs`, `lossless.rs` |
+| `verum_fast_parser`  | Main recursive-descent parser — direct-to-AST with zero lossless-tree overhead. The active parser used by the compilation pipeline. | `decl.rs`, `expr.rs`, `ty.rs`, `stmt.rs`, `pattern.rs`, `proof.rs`, `parser.rs`, `recovery.rs`, `attr_validation.rs`, `safe_interpolation.rs` |
+| `verum_parser`       | The IDE parser: lossless (`syntax_bridge::LosslessParser`) and incremental (`IncrementalDocument`). Not on the compilation path — `verum_fast_parser` owns compilation — but used by `verum_lsp` for formatting, diagnostics, and semantic tokens, as well as `vtest` and integration tests. | `syntax_bridge.rs`, `incremental.rs`, `ast_sink.rs`, `recovery_parser.rs` |
+| `verum_ast`          | AST node definitions, meta-function registry (`meta_fn.rs`), and structural source-definition encoding. | `expr.rs`, `ty.rs`, `pattern.rs`, `decl.rs`, `meta_fn.rs`, `source_definition.rs` |
+| `verum_ast_derive`   | Procedural macro crate (`#[derive(DefinitionNode)]`) generating shallow, structurally bounded field encoders for `verum_ast` definition identity. | `lib.rs` |
+| `verum_syntax`       | Lossless (red–green) syntax tree infrastructure used by the formatter, IDE, and structured-edit tooling. | `lib.rs`, `green.rs`, `red.rs`, `syntax_kind.rs`, `incremental.rs` |
 
 ## Layer 1.5 — Shared protocol types
 
 | Crate | Purpose | Key files |
 |-------|---------|-----------|
-| `verum_protocol_types` | Foundational protocol / GAT / CBGR-predicate / specialisation-lattice **type definitions only**, no verification logic. Sits between `verum_ast` and the type/SMT crates so `verum_types` and `verum_smt` can both depend on it without circularity. | `lib.rs` |
+| `verum_protocol_types` | Foundational protocol / GAT / CBGR-predicate / specialisation-lattice **type definitions only**, with no verification logic. Sits between `verum_ast` and the type/SMT crates so `verum_types` and `verum_smt` can both depend on it without circularity. | `lib.rs`, `protocol_base.rs`, `gat_types.rs`, `cbgr_predicates.rs`, `specialization.rs` |
 
 ## Layer 2 — Type system & verification
 
 | Crate | Purpose | Key files |
 |-------|---------|-----------|
-| `verum_types`        | Type inference, unification, refinement types, dependent types, cubical types, protocol coherence, exhaustiveness, context resolution, kind inference, variance, QTT usage tracking. | `infer/`, `unify.rs`, `refinement.rs`, `cubical.rs`, `cubical_bridge.rs`, `protocol.rs`, `exhaustiveness/`, `proof_checker.rs`, `core_metadata.rs`, `core_pipeline.rs` |
-| `verum_cbgr`         | Three-tier reference-analysis suite (CBGR — Capability/Bounds/Generation/Region). All compile-time analyses that decide whether a `&T` reference can be promoted from Tier 0 (default, runtime-checked) to Tier 1 (proven safe). | `tier_analysis.rs`, `escape_analysis.rs`, `ownership_analysis.rs`, `concurrency_analysis.rs`, `lifetime_analysis.rs`, `nll_analysis.rs`, `polonius_analysis.rs`, `smt_alias_verification.rs`, `points_to_analysis.rs`, `predicate_abstraction.rs`, `dominance_analysis.rs` |
+| `verum_types`        | Type inference, unification, refinement types, dependent types, cubical types, protocol coherence, exhaustiveness, context resolution, computational properties, kind inference, variance, QTT usage tracking, and sharded `VRMETA2` metadata indexing. | `infer/`, `unify.rs`, `refinement.rs`, `cubical.rs`, `cubical_bridge.rs`, `protocol.rs`, `exhaustiveness/`, `proof_obligations.rs`, `computational_properties.rs`, `core_metadata.rs`, `core_metadata_index.rs`, `core_pipeline.rs` |
+| `verum_cbgr`         | Three-tier reference-analysis suite (CBGR — Counter-Based Generation Reference). All compile-time analyses that decide whether a `&T` reference can be promoted from Tier 0 (default, runtime-checked) to Tier 1 (proven safe). | `tier_analysis.rs`, `escape_analysis.rs`, `ownership_analysis.rs`, `concurrency_analysis.rs`, `lifetime_analysis.rs`, `nll_analysis.rs`, `polonius_analysis.rs`, `smt_alias_verification.rs`, `points_to_analysis.rs`, `predicate_abstraction.rs`, `dominance_analysis.rs` |
 | `verum_smt`          | Capability-routed SMT layer: portfolio executor over a pluggable solver-adapter trait, certificate store, proof-replay bridge, refinement / dependent / exhaustiveness backends, cubical tactics, separation-kernel bridge. The backend interface is solver-agnostic; concrete adapters live behind feature flags. | `capability_router.rs`, `portfolio_executor.rs`, `solver_adapters.rs`, `solver_capability.rs`, `proof_search.rs`, `cubical_tactic.rs`, `cert_store.rs`, `refinement_backend.rs`, `dependent_backend.rs`, `exhaustiveness_backend.rs`, `separation_kernel_bridge.rs` |
 | `verum_verification` | Hoare logic, VCGen, gradual verification levels, tactic evaluation, dependent verifier, certificate replay, kernel re-check entry point. | `hoare_logic.rs`, `vcgen.rs`, `level.rs`, `proof_validator.rs`, `tactic_evaluation.rs`, `dependent_verification.rs`, `cert_replay.rs`, `kernel_recheck.rs`, `passes/` |
-| `verum_kernel`       | **LCF-style trusted kernel — sole member of the TCB.** Proof-term checker (`proof_checker.rs` + NbE / meta variants), axiom registry, IOU framework-citation registry, canonical-rule battery, intrinsic dispatch, soundness exporters for Lean / Coq / Isabelle / Agda, differential checker, separation logic, cubical primitives. Audit budget: a single reviewer in one session. | `proof_checker.rs`, `proof_checker_nbe.rs`, `proof_checker_meta.rs`, `proof_tree.rs`, `axiom.rs`, `kernel_registry.rs`, `canonical_battery.rs`, `intrinsic_dispatch.rs`, `differential.rs`, `soundness/` (lean / coq / isabelle / agda backends + corpus export) |
-| `verum_core`         | Typed pipeline IR — the stable contract between `verum_ast` and `verum_kernel`. Was extracted so verification stages stop re-deriving the same IR-level facts from raw AST nodes. | `expr.rs`, `ty.rs`, `module.rs`, `obligation.rs` |
-| `verum_diagnostics`  | Error formatting, spans, labels, code frames. | `diagnostic.rs` |
+| `verum_proof`        | Portable, `#![forbid(unsafe_code)]` native proof-term checker with zero compiler or SMT solver dependencies. Owns the `verum-native/1` (and `verum-native-funext/1`) dual substitution (`proof_checker.rs`) + NbE (`proof_checker_nbe.rs`) certificate checkers, bounded replay admission and worker-process isolation, Lean export, and the standalone `verum-proof` binary. | `proof_checker.rs`, `proof_checker_nbe.rs`, `admission.rs`, `derivation.rs`, `limits.rs`, `process.rs`, `lean_export.rs`, `main.rs` |
+| `verum_kernel`       | **LCF-style trusted proof kernel core.** Re-exports `verum_proof`'s dual substitution + NbE checkers (`proof_checker.rs`, `proof_checker_nbe.rs`) and provides the meta universe-lift checker, proof trees, axiom registry, canonical-rule battery, differential kernel registry, intrinsic dispatch, ATS-V architectural type checking, separation logic, and soundness exporters for Lean / Coq / Isabelle / Agda. Audit budget: a single reviewer in one session. | `proof_checker.rs`, `proof_checker_nbe.rs`, `proof_checker_meta.rs`, `proof_tree.rs`, `axiom.rs`, `kernel_registry.rs`, `canonical_battery.rs`, `intrinsic_dispatch.rs`, `differential.rs`, `arch.rs`, `arch_anti_pattern.rs`, `soundness/` |
+| `verum_source_proof` | Out-of-process source-proof verification and scoped elaboration (`verum-source-replay` binary). Elaborates exact Verum source through `verum_fast_parser` into portable `verum_proof` native judgments and runs untrusted replay inside a resource-bounded host worker process. | `lib.rs`, `main.rs`, `profile.rs`, `scoped.rs`, `finite.rs` |
+| `verum_core`         | Typed pipeline IR — the stable contract between `verum_ast` and `verum_kernel`, extracted so verification stages share one IR rather than re-deriving facts from raw AST nodes. | `expr.rs`, `ty.rs`, `module.rs`, `obligation.rs` |
+| `verum_diagnostics`  | Error formatting, spans, labels, code frames, and rich diagnostic renderers. | `diagnostic.rs`, `renderer.rs`, `rich_renderer.rs` |
 | `verum_modules`      | Module resolution, parallel loader, coherence checker, cog resolver, file-mount handling, refinement-info propagation, visibility & export tables. | `loader.rs`, `resolver.rs`, `coherence.rs`, `parallel.rs`, `cog_resolver.rs`, `file_mount.rs`, `exports.rs`, `imports.rs`, `visibility.rs` |
 
 ## Layer 3 — Execution (VBC-first)
 
 | Crate | Purpose | Key files |
 |-------|---------|-----------|
-| `verum_vbc`     | Verum Bytecode: instruction set, serialiser/deserialiser, archive (`.vbca`) format, interpreter (Tier 0), per-target codegen from the typed IR, monomorphiser, intrinsics table, FFI shims, in-memory linker, CBGR runtime checks. | `instruction.rs`, `bytecode.rs`, `module.rs`, `archive.rs`, `serialize.rs`, `deserialize.rs`, `interpreter/`, `codegen/`, `intrinsics/`, `mono/`, `linker.rs`, `cbgr.rs`, `cbgr_analysis.rs`, `value.rs`, `validate.rs` |
-| `verum_codegen` | LLVM (CPU, Tier 1) and MLIR (GPU, `@device(gpu)`) backends. Lowers VBC into either path; LLVM side covers syscall registry, target-triple gating, register/SIMD/MMIO/interrupt IR, codegen-side runtime helpers; MLIR side covers AOT, JIT, dialect plumbing, GPU binary emission. | `llvm/vbc_lowering.rs`, `llvm/instruction.rs`, `llvm/target_triple.rs`, `llvm/syscall_registry.rs`, `llvm/runtime.rs`, `mlir/vbc_lowering.rs`, `mlir/aot/`, `mlir/jit/`, `mlir/dialect/`, `link.rs`, `proof_export.rs` |
+| `verum_vbc`     | Verum Bytecode: instruction set, serialiser/deserialiser, archive (`.vbca`) format, interpreter (Tier 0), VBC codegen from typed source/IR, monomorphiser, intrinsics registry, FFI marshalling/trampolines, in-memory linker, CBGR runtime checks. | `instruction.rs`, `bytecode.rs`, `format.rs`, `module.rs`, `archive.rs`, `serialize.rs`, `deserialize.rs`, `interpreter/`, `codegen/`, `intrinsics/`, `ffi/`, `mono/`, `linker.rs`, `cbgr.rs`, `cbgr_analysis.rs`, `value.rs`, `validate.rs` |
+| `verum_codegen` | LLVM (CPU, Tier 1 AOT) and MLIR (GPU, `@device(gpu)`) backends. Lowers VBC directly to LLVM IR (plus embedded `.ll` intrinsic modules — zero C/C++ shims) or MLIR GPU dialects; LLVM side covers target-triple gating, syscall registry, register/SIMD/MMIO/interrupt IR, and runtime IR helpers; MLIR side covers AOT GPU binary emission, dialect plumbing, and experimental JIT. | `llvm/vbc_lowering.rs`, `llvm/instruction.rs`, `llvm/target_triple.rs`, `llvm/syscall_registry.rs`, `llvm/runtime.rs`, `llvm/platform_ir.rs`, `llvm/native_intrinsic.rs`, `mlir/vbc_lowering.rs`, `mlir/aot/`, `mlir/jit/`, `mlir/dialect/`, `link.rs`, `proof_export.rs` |
 
 ## Layer 4 — Orchestration & tools
 
 | Crate | Purpose | Key files |
 |-------|---------|-----------|
-| `verum_compiler`    | Compilation pipeline orchestration: phases, derives, hygiene, archive context loader, embedded-stdlib bootstrap, content-addressed storage, incremental compiler, single-module path, staged pipeline, lint engine, semantic query, target spec, linker config, profile system. | `pipeline.rs`, `pipeline/`, `phases/`, `derives/`, `hygiene/`, `passes/`, `archive_ctx_loader.rs`, `archive_metadata.rs`, `embedded_stdlib.rs`, `precompile.rs`, `incremental_compiler.rs`, `staged_pipeline.rs`, `core_loader.rs`, `linker_config.rs`, `lint.rs`, `quote.rs` |
-| `verum_stdlib_precompiler` | Standalone binary that produces `target/precompiled-stdlib/runtime.vbca` and its `core_metadata` companion. Invoked by `verum_compiler/build.rs` when the cached archive's blake3 checksum is stale. Stays out of `verum_cli` to avoid the chicken-and-egg of a CLI that needs an embedded archive in order to build. | `main.rs` |
+| `verum_compiler`    | Compilation pipeline orchestration: phases, derives, hygiene, archive context loader, embedded-stdlib bootstrap, `VRMETA2` metadata sidecar loading, content-addressed storage, incremental compiler, single-module path, staged pipeline, lint engine, semantic query, target spec, linker config, profile system. | `pipeline.rs`, `pipeline/`, `phases/`, `derives/`, `hygiene/`, `passes/`, `archive_ctx_loader.rs`, `archive_metadata.rs`, `embedded_stdlib.rs`, `embedded_stdlib_metadata.rs`, `core_source.rs`, `core_compiler.rs`, `core_cache.rs`, `precompile.rs`, `incremental_compiler.rs`, `staged_pipeline.rs`, `linker_config.rs`, `lint.rs`, `quote.rs` |
+| `verum_stdlib_precompiler` | Standalone binary that produces `target/precompiled-stdlib/runtime.vbca` and its `VRMETA2` metadata companion. Invoked by `verum_compiler/build.rs` when the cached archive's BLAKE3 checksum is stale. Stays out of `verum_cli` to avoid the chicken-and-egg of a CLI that needs an embedded archive in order to build. | `main.rs` |
 | `verum_lsp`         | Language Server Protocol implementation (LSP 3.17): completion, diagnostics, hover, code actions, semantic tokens, refinement validation, exhaustiveness hints, CBGR hints, inline values, type hierarchy, workspace index, script-mode parsing. | `backend.rs`, `completion.rs`, `quick_fixes.rs`, `diagnostics.rs`, `hover.rs`, `exhaustiveness.rs`, `cbgr_hints.rs`, `refinement_validation.rs`, `semantic_tokens.rs`, `workspace_index.rs`, `script/` |
 | `verum_dap`         | Debug Adapter Protocol server. | `adapter.rs`, `server.rs`, `session.rs`, `variables.rs` |
-| `verum_workbench` | Studio host, project analysis, reviewed agent operations and browser workspace. | `src/`, `ui/` |
+| `verum_workbench`   | Studio host, project analysis, reviewed agent operations, out-of-process source-proof integration, and browser workspace UI. | `src/`, `ui/` |
 | `verum_cli`         | Command-line frontend (binary `verum`). Houses every subcommand: `build`, `run`, `test`, `check`, `lint`, `fmt`, `lsp`, `dap`, `studio`, `repl`, `bench`, `audit`, `audit_gate`, `cache`, `cog_*`, `cubical`, `doc`, `doctor`, `explain`, `export`, `extract`, `fuzz`, `import`, `init`, `lex_mask`, `lint_*`, `llm_tactic`, `owl2`, `proof_*`, `property`, `publish`, `search`, `smt_check`, … | `main.rs`, `commands/` |
-| `verum_integration_tests` | Workspace-wide end-to-end integration suite. | — |
-| `verum_test_support` | Shared helpers the test suites build on, so a fixture is written once rather than per crate. Depended on by `verum_types`, `verum_smt` and `verum_verification`. | — |
+| `verum_integration_tests` | Workspace-wide end-to-end integration suite. | `lib.rs` |
+| `verum_test_support` | Shared helpers the test suites build on, so fixtures and timing harnesses are written once rather than per crate. | `lib.rs` |
 
 ## Conformance runners (`vcs/`)
 
 Five workspace members live outside `crates/`. They are part of the
-build, not a side directory, which is why they appear here.
+Cargo workspace build rather than a separate repository.
 
 | Crate | Purpose | Key files |
 |-------|---------|-----------|
 | `vtest`  | The conformance-suite runner. Reads the `@test:` / `@level:` / `@tier:` directives at the top of every `.vr` spec and executes the phase each one names — parse, typecheck, verify, compile, run, or a differential across tiers. | `vcs/runner/vtest` |
 | `vbench` | Benchmark runner for the `L4-performance` tier. | `vcs/runner/vbench` |
-| `vfuzz`  | Fuzzing harness over the same corpus. | `vcs/runner/vfuzz` |
+| `verum_vfuzz` (`vfuzz` binary) | Property-based fuzzing harness over the conformance corpus. | `vcs/runner/vfuzz` |
 | `isabelle_graph_import` | Imports an Isabelle theory graph, for the external-prover cross-checking path. | `vcs/tools/isabelle_graph_import` |
-| `meta_engines` | Differential harness that runs more than one engine over the same input and compares. | `vcs/differential/meta_engines` |
+| `meta_engines` | Differential harness comparing the compile-time meta-execution engines over the same input. | `vcs/differential/meta_engines` |
 
 ## External bindings
 
@@ -101,8 +104,7 @@ exactly the LLVM 21.x API it relies on.
 
 The current release ships solver adapters for two external SMT
 backends in a portfolio configuration; this is an implementation
-choice, not a language guarantee — a future release will move to
-an in-tree solver and the adapter set may shrink accordingly.
+choice, not a language guarantee.
 
 ## Build order
 
@@ -110,24 +112,25 @@ an in-tree solver and the adapter set may shrink accordingly.
 conceptual order is:
 
 ```
-1. verum_common, verum_error
-2. verum_ast, verum_lexer, verum_syntax, verum_diagnostics
-3. verum_protocol_types
-4. verum_fast_parser, verum_parser
-5. verum_core, verum_kernel
-6. verum_types, verum_cbgr, verum_smt, verum_modules
-7. verum_verification, verum_vbc
-8. verum_codegen
-9. verum_compiler
-10. verum_stdlib_precompiler  (build-time tool, invoked by verum_compiler/build.rs)
-11. verum_lsp, verum_dap, verum_workbench, verum_cli
+1.  verum_common, verum_error, verum_syntax, verum_proof, verum_test_support
+2.  verum_ast_derive → verum_ast
+3.  verum_lexer, verum_diagnostics, verum_protocol_types
+4.  verum_fast_parser, verum_parser
+5.  verum_core, verum_kernel, verum_source_proof
+6.  verum_cbgr, verum_modules
+7.  verum_vbc
+8.  verum_types, verum_smt, verum_verification
+9.  verum_codegen
+10. verum_compiler
+11. verum_stdlib_precompiler  (build-time tool, invoked by verum_compiler/build.rs)
+12. verum_lsp, verum_dap, verum_workbench, verum_cli, verum_integration_tests
 ```
 
 The LLVM/MLIR sub-workspace under `crates/llvm/` builds in its
 own internal order (`*_sys` → `*_derive` / `*_macro` → safe
-wrappers) and is consumed by `verum_codegen`. `cvc5-sys` is
-consumed by `verum_smt` and feature-gated so a build without the
-CVC5 source tree still compiles in stub mode.
+wrappers) and is consumed by `verum_codegen` (and `verum_mlir` by
+`verum_vbc`). `cvc5-sys` is consumed by `verum_smt` and feature-gated
+so a build without the CVC5 source tree still compiles in stub mode.
 
 ## See also
 
@@ -136,8 +139,8 @@ CVC5 source tree still compiles in stub mode.
 - **[Compilation pipeline](/docs/architecture/compilation-pipeline)**
   — phases in execution order.
 - **[Trusted kernel](/docs/architecture/trusted-kernel)** —
-  what is and is not in the TCB, and how `verum_kernel` stays
-  small in spite of supporting Lean / Coq / Isabelle / Agda
+  what is and is not in the TCB, and how `verum_proof` and `verum_kernel`
+  keep the checking core small while supporting Lean / Coq / Isabelle / Agda
   re-checking.
 - **[CBGR internals](/docs/architecture/cbgr-internals)** —
   the analysis suite inside `verum_cbgr`.

@@ -6,134 +6,179 @@ description: "Verum documentation: CBGR Internals."
 
 # CBGR Internals
 
-This page is for compiler developers and anyone curious about the
-mechanics. For the user-facing view, see
+This page covers the runtime layout, validation sequence, and
+compile-time promotion analyses behind Counter-Based Generation
+References (CBGR). For the user-facing model, see
 [Language → CBGR](/docs/language/cbgr).
 
 ## Data structures
 
 ### AllocationHeader
 
-32 bytes, prepended to every CBGR-tracked allocation, 32-byte aligned
-(one full cache line on x86_64 / aarch64).
+32 bytes, prepended immediately before every CBGR-tracked heap
+payload, 32-byte aligned (**half a 64-byte cache line** on x86_64 and
+aarch64). Both the Tier 0 interpreter and the Tier 1 AOT runtime share
+this single canonical layout, declared in `core/mem/header.vr` and
+pinned by the `ALLOCATION_HEADER_*` offset constants in
+`crates/verum_common/src/layout.rs`.
 
-```c
-// stdlib/mem/header.vr, @repr(C, align(32))
-type AllocationHeader is {
-    uint32_t size;          //  4 B — payload size
-    uint32_t alignment;     //  4 B — payload alignment
-    uint32_t generation;    //  4 B — CBGR counter, bumped on free
-    uint16_t epoch;         //  2 B — wraparound-safety counter
-    uint16_t capabilities;  //  2 B — 8 capability flags
-    uint32_t type_id;       //  4 B — runtime type info
-    uint32_t flags;         //  4 B — drop impl, pinned, etc.
-    uint32_t reserved[2];   //  8 B — reserved for future use
+```verum
+// core/mem/header.vr
+@repr(C, align(32))
+public type AllocationHeader is {
+    size: UInt32,            // Offset  0 (4 B) — payload size in bytes (excluding header)
+    alignment: UInt16,       // Offset  4 (2 B) — requested user alignment (validated ≤ 4096)
+    base_offset: UInt16,     // Offset  6 (2 B) — header address − malloc base (front slack)
+    generation: UInt32,      // Offset  8 (4 B) — CBGR generation counter (atomic)
+    epoch_and_caps: UInt32,  // Offset 12 (4 B) — packed: epoch (low 16 bits) + capabilities (high 16 bits)
+    type_id: UInt32,         // Offset 16 (4 B) — runtime type identifier
+    flags: UInt32,           // Offset 20 (4 B) — allocation state flags
+    ref_count: UInt32,       // Offset 24 (4 B) — atomic reference count (starts at 1)
+    total: UInt32,           // Offset 28 (4 B) — full malloc extent (front slack + 32 + user size)
 };
 ```
 
-`generation` + `epoch` are laid out so they can be loaded in a single
-64-bit atomic — `load_generation_epoch_combined()` does exactly that
-on the fast path with `Acquire` ordering. Free uses `Release` on the
-same word so reader visibility is guaranteed without a full fence.
+`generation` (offset 8) and `epoch_and_caps` (offset 12) sit adjacent
+on an 8-byte boundary so `load_generation_epoch_combined()` can read
+both in a single 64-bit `Acquire` atomic load on the hot path.
+Deallocation and revocation update the header with `Release`/`AcqRel`
+ordering so reader visibility is guaranteed without an extra full
+fence.
 
 ### ThinRef\<T\>
 
-16 bytes. Used for sized `T`.
+16 bytes (fits in two 64-bit registers). Used for sized `T` on Tier 0
+(`&T`) and Tier 1 (`&checked T`); Tier 2 (`&unsafe T`) lowers to an
+8-byte raw pointer.
 
-```c
-type ThinRef is<T> {
-    T*        ptr;
-    uint32_t  generation;
-    uint32_t  epoch_caps;  // 16 bits epoch + 16 bits capabilities
+```verum
+// core/mem/thin_ref.vr
+@repr(C, size(16), align(8))
+public type ThinRef<T> is {
+    ptr: &unsafe T,          // Offset  0 (8 B) — pointer to user payload (header at ptr - 32)
+    generation: UInt32,      // Offset  8 (4 B) — expected generation counter
+    epoch_and_caps: UInt32,  // Offset 12 (4 B) — capabilities (bits 0–15) + epoch (bits 16–31)
 };
 ```
 
 ### FatRef\<T\>
 
-32 bytes. Used when `T` is unsized (slices, `dyn`) or for interior
-references that need an offset into a larger allocation.
+32 bytes (half a 64-byte cache line). Used when `T` is unsized
+(slices, `dyn` protocol objects) or for subslice views that carry a
+byte offset from the base allocation.
 
-```c
-type FatRef is<T> {
-    T*        ptr;                  // 8 B
-    uint32_t  generation;           // 4 B
-    uint32_t  epoch_caps;           // 4 B — epoch:16 | caps:16
-    uint64_t  metadata;             // 8 B — slice length, dyn vtable, …
-    uint32_t  offset;               // 4 B — non-zero for interior refs
-    uint32_t  reserved;             // 4 B — alignment + room to grow
+```verum
+// core/mem/fat_ref.vr
+@repr(C, size(32), align(8))
+public type FatRef<T> is {
+    ptr: &unsafe Byte,         // Offset  0 (8 B) — pointer to user payload
+    generation: UInt32,        // Offset  8 (4 B) — expected generation counter
+    epoch_and_caps: UInt32,    // Offset 12 (4 B) — capabilities (bits 0–15) + epoch (bits 16–31)
+    metadata: Int,             // Offset 16 (8 B) — slice length or dyn vtable pointer
+    offset_from_base: UInt32,  // Offset 24 (4 B) — byte offset from base allocation (for subslices)
+    reserved: UInt32,          // Offset 28 (4 B) — slice storage format (0 = value slots, 1/2/4/8 = packed ints, 0x84/0x88 = packed floats)
 };
 ```
 
 ## Check sequence
 
-```c
-T* deref(ThinRef<T> r) {
-    Header* h = (Header*)((uint8_t*)r.ptr - sizeof(Header));
-    if (__builtin_expect(h->generation != r.generation, 0)) {
-        handle_use_after_free(&r, h);
+Because the user payload starts 32 bytes past `AllocationHeader`
+(`HEADER_SIZE = 32`) and `generation` sits at offset `+8` inside the
+header, `header.generation` lives at **`user_ptr - 24`** (`-32 + 8`).
+
+```verum
+// Conceptual fast-path check matching core/mem/header.vr
+unsafe fn validate_thin_ref<T>(r: ThinRef<T>) -> &unsafe T {
+    let header = AllocationHeader.from_user_ptr(r.ptr as &unsafe Byte);
+    if header.load_generation() != r.generation {
+        panic("use-after-free detected: CBGR generation mismatch");
     }
-    return r.ptr;
+    r.ptr
 }
 ```
 
-On x86_64 this compiles to:
+On x86_64, the generation-check fast path lowers to:
 
-```
-    mov    rax, [rdi]                 ; load pointer
-    mov    ecx, [rax - 16]            ; load header.generation
-    cmp    ecx, [rdi + 8]             ; compare with ref.generation
+```asm
+    mov    rax, [rdi]                 ; load r.ptr (user payload, 32 bytes past AllocationHeader)
+    mov    ecx, [rax - 24]            ; load header.generation (offset +8 inside the 32-byte header)
+    cmp    ecx, [rdi + 8]             ; compare against r.generation
     jne    .uaf_handler
     ret
 ```
 
-Measured: 55 cycles, ~13.8 ns on an M3 Max.
+The CBGR validation fast path targets a **`< 15 ns` design budget**
+per Tier 0 dereference (and `0 ns` check overhead for Tier 1
+`&checked T` and Tier 2 `&unsafe T` under AOT).
 
 ## Allocator
 
-Based on Mimalloc's segment architecture:
+The standard-library memory layer (`core/mem/segment.vr`,
+`core/mem/size_class.vr`, `core/mem/allocator.vr`) follows a
+Mimalloc-style segmented heap design:
 
-- **Segment**: 32 MiB virtual region, lazily committed.
-- **Page**: subdivision of a segment; each page holds one size class.
-- **Size class**: 73 classes, spaced at 12.5% intervals, from 8 bytes
-  to 4 MiB.
-- **LocalHeap**: per-thread cache; lock-free fast path.
-- **Free list**: per-page, reversed on full page to maintain LIFO for
-  cache friendliness.
+- **Segment** (`MemSegment`): 32 MiB virtual memory region divided
+  into 64 KiB slices, lazily committed.
+- **Page**: 64 KiB slab page within a segment; each page serves one
+  size class.
+- **Size classes** (`core/mem/size_class.vr`): 73 bins (`BIN_COUNT = 73`)
+  spaced at ~12.5% intervals from 8 bytes up to 5 MiB, with bin 73
+  handling huge direct allocations.
+- **Per-thread local heap** (`AllocatorLocalHeap`): thread-local cache
+  for lock-free fast-path allocation and remote-free draining.
 
 Freeing an object:
-1. Atomically increments `header.generation`.
-2. Pushes the slot onto the page's free list.
+1. Atomically increments `header.generation` (handling wraparound via
+   epoch advancement).
+2. Returns the slot to the page's free list.
 
-A reader can explicitly publish a CBGR allocation through `acquire_hazard`, recheck its source, and retain the guard until the final access. An owner that removes the allocation from publication passes it to `retire_hazard`. The process-wide scan keeps a retired allocation while any guard protects its address. Guarded readers and the retiring owner must participate in this protocol.
+A reader can explicitly publish a CBGR allocation through
+`acquire_hazard`, recheck its source, and retain the guard until the
+final access. An owner that removes the allocation from publication
+passes it to `retire_hazard`. The process-wide scan keeps a retired
+allocation while any guard protects its address. Guarded readers and
+the retiring owner must participate in this protocol.
 
-The guard local to `ThinRef.try_deref` ends when the method returns. An owner or a separately held guard must cover subsequent concurrent uses of the returned borrow.
+The guard local to `ThinRef.try_deref` ends when the method returns.
+An owner or a separately held guard must cover subsequent concurrent
+uses of the returned borrow.
 
 ## Generation wraparound
 
-Generations are 32-bit → wraparound at 4.29 billion allocations per
-object. At 1 ns per alloc, that's ~4.3 seconds per object — a real
-concern for tight loops that rapidly alloc/free.
+Generations are 32-bit (`GEN_INITIAL = 1` through
+`GEN_MAX = 0xFFFF_FFFE`, reserving `0` for `GEN_UNALLOCATED`), which
+can wrap after ~4.29 billion allocations on the same slot.
 
-**Solution**: epochs. Each thread advances a 32-bit epoch counter
-periodically (every 1 ms, or on signal). References carry the epoch at
-creation. When the allocator rolls a generation, it also advances the
-page's epoch; any reference with an older epoch fails the check.
+**Solution**: 16-bit epochs (`UInt16`), stored in the lower 16 bits of
+`AllocationHeader.epoch_and_caps` (offset 12) and mirrored in the
+upper 16 bits of `ThinRef.epoch_and_caps` / `FatRef.epoch_and_caps`.
+When `AllocationHeader.increment_generation` reaches `GEN_MAX`, it:
 
-With 32-bit epochs rolled at 1 kHz per thread, wraparound is
-effectively infinite for any practical workload.
+1. Atomically increments the 16-bit epoch via a CAS loop on
+   `epoch_and_caps` (preserving the upper 16-bit capabilities mask and
+   panicking on `UInt16` overflow at `0xFFFF` rather than silently
+   wrapping and creating ABA aliasing).
+2. Resets `generation` back to `GEN_INITIAL` via CAS.
+3. Notifies the global epoch manager (`core/mem/epoch.vr::notify_generation_wraparound`).
+
+Any stale reference carrying the previous epoch fails validation on
+its next dereference even if the 32-bit generation counter reaches the
+same value again.
 
 ## Capability bits
 
-The low 8 bits of the `capabilities` field (and the mirrored 8 bits in
-`ThinRef.epoch_caps`) encode a monotonically attenuating capability
-set:
+The low 8 bits of the 16-bit `capabilities` field (upper 16 bits of
+`AllocationHeader.epoch_and_caps`, lower 16 bits of
+`ThinRef.epoch_and_caps` / `FatRef.epoch_and_caps`) encode a
+monotonically attenuating memory-capability set (`MemCapability` in
+`core/mem/capability.vr`):
 
 | Bit | Name | Meaning |
 |-----|------|---------|
 | 0 | `CAP_READ` | reads permitted (always set for a live reference) |
 | 1 | `CAP_WRITE` | writes permitted |
 | 2 | `CAP_EXECUTE` | the target is callable (function pointers) |
-| 3 | `CAP_DELEGATE` | the reference can be handed off to another context |
+| 3 | `CAP_DELEGATE` | the reference can create sub-references |
 | 4 | `CAP_REVOKE` | the holder can revoke outstanding copies |
 | 5 | `CAP_BORROWED` | this is a borrow, not an owner |
 | 6 | `CAP_MUTABLE` | `&mut` semantics (exclusive access) |
@@ -142,22 +187,24 @@ set:
 **Monotonic attenuation**: capabilities can only be *removed* as a
 reference is passed around — a `Database.readonly()` transformation
 clears `CAP_WRITE` once and the result can never regain it. The
-compiler enforces this at every conversion point.
+compiler enforces this at every conversion point, and runtime header
+attenuation (`AllocationHeader.attenuate_capabilities`) applies an
+atomic `fetch_and` mask so concurrent threads cannot restore removed
+bits.
 
-A method dispatch for `Database.write(...)` emits a capability check:
+A write-guarded dispatch checks the required bit:
 
-```c
-assert((r.capabilities & CAP_WRITE) != 0);
+```verum
+assert(has_capability(caps, CAP_WRITE));
 ```
 
-The check is one AND + one branch — ~1 ns, dominated by the branch
-predictor.
+The check lowers to a single bitwise AND and conditional branch.
 
 ## Compile-time analysis suite
 
-The tier decisions that let the compiler emit `&checked T` or
-`&unsafe T` instead of the Tier 0 `&T` come from a battery of
-analyses in `verum_cbgr`:
+The tier decisions that let the compiler emit `&checked T` instead of
+the default Tier 0 `&T` come from a battery of analyses in
+`verum_cbgr`:
 
 | Module | Role |
 |--------|------|
@@ -181,60 +228,61 @@ statistics used for the optimiser's tier distribution report.
 
 Only references classified as `NoEscape` are eligible for SBGL
 (stack-backed generation-less) promotion. `MayEscape` and `Escapes`
-stay at Tier 0. When the purely syntactic analyses are inconclusive,
-`smt_alias_verification.rs` asks the SMT solver whether two references can alias
-— proofs beyond "no" fall back to Tier 0 as well.
+stay at Tier 0. When purely syntactic analyses are inconclusive,
+`smt_alias_verification.rs` asks the SMT solver whether two references
+can alias — anything short of a non-aliasing proof falls back to
+Tier 0.
 
-Typical promotion rate on idiomatic code: 60–95 % of `&T` occurrences
-land at Tier 1.
+## Latency budgets
 
-## Performance numbers (M3 Max)
+CBGR is engineered around strict user-facing latency and memory
+budgets:
 
-| Operation | Cycles | Nanoseconds |
-|-----------|--------|-------------|
-| Unchecked deref | 2 | 0.5 |
-| `&checked T` deref | 2 | 0.5 |
-| `&T` deref (hot header) | 55 | 13.8 |
-| `&T` deref (cold header) | 220 | 55 |
-| Allocation (cached size class) | 40 | 10 |
-| Free + gen++ | 80 | 20 |
-| Realloc (in place) | 60 | 15 |
-| Realloc (moving) | depends | – |
+| Operation | Design budget | Notes |
+|-----------|---------------|-------|
+| Tier 0 `&T` deref check | `< 15 ns` | Single load-compare-branch against `header.generation` at `[ptr - 24]` (or combined 64-bit load of `generation` + `epoch_and_caps`). |
+| Tier 1 `&checked T` deref | `0 ns` check overhead | Direct load after compile-time escape/dominance promotion. |
+| Tier 2 `&unsafe T` deref | `0 ns` check overhead | Raw 8-byte pointer load inside `unsafe`. |
+| Memory overhead | `< 5%` target | 32-byte `AllocationHeader` (half cache line) + 16-byte `ThinRef<T>`. |
+| Allocation / free fast path | Lock-free per-thread | Served from `AllocatorLocalHeap` 64 KiB pages with atomic `generation` bump on free. |
 
 ## VBC tier opcodes
 
 Each tier is a distinct VBC instruction, so the tier decision is
-visible all the way down to the bytecode — the interpreter and the
-AOT lowering pipeline read the same opcode.
+visible all the way down to the bytecode — both the Tier 0 interpreter
+and the Tier 1 AOT lowering pipeline read the same opcodes:
 
 | Opcode | Mnemonic | Meaning |
 |--------|----------|---------|
-| 0x70 | `Ref`         | Tier 0 immutable borrow |
-| 0x71 | `RefMut`      | Tier 0 mutable borrow |
-| 0x72 | `Deref`       | deref with CBGR validation |
-| 0x73 | `DerefMut`    | mutable deref with validation |
-| 0x74 | `ChkRef`      | explicit validation check (guard) |
-| 0x75 | `RefChecked`  | Tier 1 — compiler-proven safe, 0 ns deref |
-| 0x76 | `RefUnsafe`   | Tier 2 — unsafe, 0 ns deref |
-| 0x77 | `DropRef`     | drop a reference (bookkeeping only) |
+| 0x70 | `Ref`           | Tier 0 immutable borrow |
+| 0x71 | `RefMut`        | Tier 0 mutable borrow |
+| 0x72 | `Deref`         | deref with CBGR validation |
+| 0x73 | `DerefMut`      | mutable deref with validation |
+| 0x74 | `ChkRef`        | explicit validation check (guard) |
+| 0x75 | `RefChecked`    | Tier 1 — compiler-proven safe, 0 ns check overhead in AOT |
+| 0x76 | `RefUnsafe`     | Tier 2 — unsafe, 0 ns check overhead in AOT |
+| 0x77 | `DropRef`       | drop a reference (bookkeeping only) |
+| 0x7A | `RefLocal`      | typed stack-local scalar reference (alloca address in AOT) |
+| 0x7B | `RefObj`        | typed heap-object reference (pointer passthrough in AOT) |
+| 0x7C | `RefCheckedMut` | Tier 1 mutable reference |
+| 0x7D | `RefUnsafeMut`  | Tier 2 mutable reference |
 
 ### Tier behaviour across execution modes
 
 | Mode                | Tier 0 deref | Tier 1 deref | Tier 2 deref |
 |---------------------|--------------|--------------|--------------|
-| Interpreter         | full check  | full check (safety first) | full check (safety first) |
-| AOT (LLVM, debug)   | full check  | direct load | direct load |
-| AOT (LLVM, release) | full check, elided where escape analysis proves safe | direct load | direct load |
+| Tier 0 Interpreter  | full check  | full check (safety first) | full check (safety first) |
+| Tier 1 AOT (LLVM, debug)   | full check  | direct load | direct load |
+| Tier 1 AOT (LLVM, release) | full check, elided where escape analysis proves safe | direct load | direct load |
 
 The interpreter intentionally validates *every* deref regardless of
 tier — it is the safe-by-default executor. Tier 1 and Tier 2 give
-their 0 ns benefit under AOT, where the check is proven away
-statically. Verum does not ship a JIT tier: the AOT pipeline lowers
-VBC through LLVM (for CPU) and MLIR (for GPU), and the interpreter
-handles every non-AOT execution path. A speculative baseline/JIT
-tier was evaluated and removed as not pulling its weight given how
-fast the interpreter already is and how effectively the AOT
-pipeline elides tiered checks.
+their 0 ns check-elision benefit under Tier 1 LLVM AOT, where the
+check is proven away statically. Production execution uses these two
+tiers (Tier 0 VBC interpreter and Tier 1 LLVM AOT, with MLIR AOT for
+GPU kernels); experimental JIT entry points exist in `verum_compiler`
+and `verum_codegen::mlir::jit` for interactive development rather than
+as a production tier.
 
 ### MLIR lowering
 
@@ -249,8 +297,8 @@ verum.cbgr.drop
 
 Lowering strategy is one of:
 
-- `CbgrValidated` — Tier 0, emits a call into `stdlib/mem`'s
-  validation function.
+- `CbgrValidated` — Tier 0, emits validation against the `core/mem`
+  header contract.
 - `DirectLoad` — Tier 1, lowers to `llvm.load` directly.
 - `UncheckedLoad` — Tier 2, lowers to `llvm.load` with no
   metadata decorations.
@@ -261,11 +309,12 @@ CBGR is designed to be lock-free on the fast path:
 
 - Per-thread local heap avoids contention.
 - Generations are atomic loads (no fences needed on x86_64 TSO).
-- Hazard pointers replace epoch-based reclamation for finer-grained
-  safety.
+- Hazard pointers (`core/mem/hazard.vr`) protect concurrent readers
+  against premature reclamation.
 
-On weakly-ordered architectures (aarch64), an acquire fence on deref
-and a release fence on free provide the necessary ordering.
+On weakly-ordered architectures (aarch64), `Acquire` ordering on deref
+and `Release`/`AcqRel` ordering on free and revocation provide the
+required cross-thread visibility.
 
 ## Analysis configuration knobs
 
@@ -388,9 +437,9 @@ Convenience constructors:
 The convenience constructor `EnhancedContextConfig::all_enabled()`
 flips the three booleans to `true` and keeps the depth defaults
 (`3` / `10`). Calling `with_config(EnhancedContextConfig::all_enabled())`
-on a fresh `ContextSensitiveAnalyzer::new()` now produces the
-same effective shape as the bespoke `with_all_enhancements()`
-constructor — depth_policy + compressor are auto-installed.
+on a fresh `ContextSensitiveAnalyzer::new()` produces the
+same effective shape as the `with_all_enhancements()`
+constructor — `depth_policy` + compressor are auto-installed.
 
 ### `ParallelConfig` (context-sensitive parallel analysis)
 

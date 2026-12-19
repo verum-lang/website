@@ -1,7 +1,7 @@
 ---
-sidebar_position: 7
+sidebar_position: 8
 title: SMT Integration
-description: "Verum documentation: SMT Integration."
+description: How verum_smt translates obligations to SMT-LIB, routes theories across solver adapters, runs portfolios, caches results, and enforces the solver-to-kernel trust boundary.
 ---
 
 # SMT Integration
@@ -16,13 +16,10 @@ subsystem's own numbering, not public compilation phases).
 
 :::note{title="On the choice of solver"}
 Verum's verification layer is **backend-agnostic** at the
-language level. The current release ships a portfolio of solver
-adapters behind a capability router; an in-tree Verum-native SMT
-solver is on the roadmap and will plug into the same adapter
-trait. Anywhere a specific external solver is alluded to below,
-read it as *the current implementation* — the subsystem's
-contract with the rest of the compiler is what is load-bearing,
-not the specific solver.
+language level. The compiler dispatches obligations to solver
+adapters behind a capability router through the `SmtBackend` adapter
+trait. The adapter contract with the rest of the compiler is what is
+load-bearing, not any single external solver.
 :::
 
 ## Architecture
@@ -189,15 +186,28 @@ script them through the `@verify`-attribute and proof-DSL
 surface documented in
 **[Verification → proofs](/docs/verification/proofs)**.
 
-## Proof extraction
+## Proof extraction and replay boundary
 
-`proof_extraction.rs` extracts a proof term from an `unsat`
-response. Each adapter emits a proof log; the translator
-normalises adapter-native logs into Verum's proof-term
-representation, which the
-**[trusted kernel](/docs/architecture/trusted-kernel)** can then
-re-check independently. This is what removes the SMT solver
-from the trusted computing base.
+`verum_smt::proof_extraction` requests solver proof objects and unsat cores
+from an `unsat` response, parses them into structured diagnostic proof logs,
+and supports exporting those structures for inspection and caching.
+
+:::caution{title="SMT certificate replay boundary"}
+Full rule-by-rule SMT proof-term reconstruction into the trusted kernel is
+**not** implemented. In `verum_kernel`, `replay_smt_cert` and
+`replay_smt_cert_with_obligation` validate the `SmtCertificate` envelope
+(schema version, recognized backend tag, non-empty trace, rule tag, and
+caller-supplied obligation hash) and then **explicitly refuse opaque solver
+traces with `KernelError::UnsupportedSmtCertificate`**.
+
+Diagnostic or structural inspection without an independently replayed kernel
+derivation yields `VerificationVerdict::StructuralOnly` — never theorem
+discharge. Consequently, **SMT solvers remain inside the trust boundary for
+SMT-discharged obligations**. Removing solvers from the trusted computing base
+applies only to proofs checked directly as closed native proof terms under
+`verum_proof` (`verum-native/1`); see
+**[Kernel Trust Boundaries](/docs/architecture/trusted-kernel)**.
+:::
 
 ## Cubical tactic
 
@@ -214,20 +224,21 @@ It decomposes obligations into smaller fragments, dispatches the
 decidable ones to the SMT layer, and applies the cubical
 rewriting system for the rest.
 
-## Performance
+## Performance characteristics
 
-Typical obligation mix, measured on a 50 KLOC Verum project:
+Solve latency depends primarily on the theories touched by each obligation
+and the configured timeout and portfolio budgets:
 
-| Theory          | Count | Avg time (ms) |  p95 |
-|-----------------|------:|--------------:|-----:|
-| LIA only        | 2 100 |             8 |   35 |
-| LIA + bitvector |   940 |            14 |   60 |
-| LIA + string    |   110 |            45 |  180 |
-| Nonlinear       |    42 |           320 | 1800 |
-| Cubical         |    18 |           120 |  400 |
+| Theory fragment | Typical solver profile |
+|---|---|
+| Linear integer arithmetic (`LIA`) and fixed-width bitvectors (`BV`) | Decidable fragments handled quickly on the default single-adapter path. |
+| Arrays + quantifiers | Sensitive to trigger instantiation and reflected-definition depth; bounded by per-query timeout. |
+| Strings and nonlinear arithmetic (`NIA`) | Substantially higher search cost; routed to specialised adapters or portfolio races. |
+| Cubical / path rewriting | Decomposed by `cubical_tactic.rs` before handing decidable sub-obligations to SMT. |
 
-Overall: roughly **92 %** of obligations discharge in under
-50 ms.
+Measure the actual obligation mix and solver timings on your project with
+`verum build --smt-stats`, `verum smt-stats`, and `VERUM_SMT_TELEMETRY=1`,
+and reuse unchanged obligation verdicts across builds via `target/smt-cache/`.
 
 ## Configuration knobs
 

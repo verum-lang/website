@@ -1,7 +1,7 @@
 ---
 sidebar_position: 2
 title: Compilation Pipeline
-description: "Verum documentation: Compilation Pipeline."
+description: End-to-end phases of Verum's VBC-first compiler — direct-to-AST parsing, meta registration, verification, semantic analysis, VBC lowering, monomorphization, execution, and linking.
 ---
 
 # Compilation Pipeline
@@ -109,11 +109,19 @@ generating or executing VBC.
 ## Phase 1 — Lexical & parsing
 
 - Tokenisation via `verum_lexer` (logos-generated DFA).
-- Recursive-descent parsing via `verum_fast_parser` → a lossless
-  green-tree AST preserving comments and whitespace.
+- Predictive recursive-descent parsing via `verum_fast_parser` directly into
+  the compiler AST (`verum_ast::Module`).
 - Entry-point discovery (`main`, `@test`, `@bench`).
 
 File-level parsing parallelises across cores.
+
+:::note{title="Compile-path AST vs IDE lossless syntax tree"}
+`verum_fast_parser` parses directly to the compiler AST and does **not** build
+a lossless red-green syntax tree. Lossless, incremental red-green trees
+(`verum_parser` / `verum_syntax`, via `LosslessParser` and
+`IncrementalDocument`) are IDE/LSP-only (`verum_lsp`) and are not part of the
+compilation pipeline.
+:::
 
 ## Phase 2 — Meta registry & AST registration
 
@@ -121,6 +129,15 @@ Registers every `@derive`, tagged-literal handler, `@verify`
 attribute, and user-defined `meta fn` into a global `MetaRegistry`.
 This makes Phase 3 order-independent — a macro can refer to a type
 defined later in the same file.
+
+Built-in expression-position `@name(...)` meta-functions are validated against
+the single authoritative `verum_ast::meta_fn` registry, which records each
+name's arity, per-position argument expectation, and implementation status.
+The parser (`verum_fast_parser`), type checker (`verum_types`), and VBC code
+generator (`verum_vbc`) all consult this same table; declaration attributes
+are validated separately. A reserved meta-function whose status is
+`Unimplemented` is refused at the call site rather than typed or silently
+lowered.
 
 ## Phase 3 — Macro expansion & literal processing
 
@@ -237,13 +254,14 @@ instantiations dedupe via structural hashing, and the
 monomorphisation cache (`[codegen] monomorphization_cache = true`)
 reuses specialisations across incremental builds.
 
-## Phase 7 — Execution (two-tier model v2.1)
+## Phase 7 — Execution (two-tier model)
 
 ### Tier 0 — interpretation
 
 `phase_interpret` runs the VBC directly with full safety checks.
-Used by `verum run` (default), `verum test`, `verum bench`, the
-Studio execution, and `meta fn` evaluation inside Phases 2–4.
+Used by single-file `verum run app.vr`, `verum run --interp`,
+`verum test`, `verum bench`, Studio execution, and `meta fn`
+evaluation inside Phases 2–4.
 
 ### Tier 1 — AOT
 
@@ -251,7 +269,10 @@ Studio execution, and `meta fn` evaluation inside Phases 2–4.
 `verum_codegen::llvm::VbcToLlvmLowering`, runs LLVM's optimisation
 pipeline, emits object files, and hands off to **Phase 7.5 linking**
 below. Triggered by `verum build`, `verum run --aot`, or
-`[profile.release] tier = "1"`.
+`[codegen] tier = "aot"` in `verum.toml` (the default for project
+execution; set `[codegen] tier = "interpret"` or pass `--interp` to
+run a project through the interpreter; explicit CLI flags override
+manifest settings).
 
 :::note{title="Worker fence before LLVM"}
 LLVM initialises its back-end pass registry lazily via
@@ -331,15 +352,28 @@ flowchart TD
 ## Incremental compilation
 
 See **[incremental compilation](/docs/architecture/incremental-compilation)**
-for the full strategy. Key points:
+for the cache boundaries, invalidation keys, and inspection commands. Each
+stage uses its own cache directory and validity check rather than a single
+unified cache:
 
-- **Fingerprinting**: source + type + dependency + config hash per
-  function.
-- **Cache location**: `target/.verum-cache/{functions,stdlib,smt}/`.
-- **Hit rate**: 10–15× faster rebuild after a one-function edit on
-  50 K-LOC projects.
+- **Script bytecode cache** (`~/.verum/script-cache/`, managed by
+  `verum cache`): keyed by compiler binary content digest, source bytes,
+  dependency closure, compilation flags, and bytecode schema.
+- **Native AOT object cache** (`target/aot-object-cache/`): keyed by
+  compiler binary content digest, source content, standard-library
+  inputs, target, and lowering configuration; bypassed for merged
+  multi-module projects, LTO, or live IR emission.
+- **SMT verification cache** (`target/smt-cache/`): keyed by canonical
+  SMT-LIB obligation fingerprint and solver version tuple.
+- **Project-local stdlib cache** (`target/.verum-cache/core/`): caches
+  local standard-library metadata when building against source-tree
+  stdlib inputs; normal builds embed the precompiled archive.
+- **Linter digest cache** (`target/lint-cache/`): keyed by `LintConfig`
+  and compiler version hash plus per-file source path and bytes.
 
 ## Pipeline diagnostics
+
+Illustrative `verum build --timings` output format:
 
 ```bash
 $ verum build --timings

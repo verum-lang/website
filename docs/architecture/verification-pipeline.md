@@ -1,7 +1,7 @@
 ---
-sidebar_position: 8
+sidebar_position: 14
 title: Verification Pipeline
-description: The SMT verification subsystem — VCGen, routing, portfolio, proof extraction, caching.
+description: The SMT verification subsystem — VCGen, routing, portfolio, proof extraction and replay boundary, caching, and trusted kernel checking APIs.
 ---
 
 # Verification Pipeline
@@ -11,11 +11,10 @@ verification subsystem** for compiler developers. The subsystem has
 two invocation points in the compilation pipeline:
 
 :::note{title="Solver choice is an implementation detail"}
-The language layer talks to an abstract SMT backend. The current
-release dispatches to one or more solver adapters through the capability
-router; a Verum-native solver is on the roadmap. Specific solver names
-below are notes about the current implementation, not part of Verum's
-language contract.
+The language layer talks to an abstract SMT backend through the `SmtBackend`
+adapter trait. The compiler dispatches obligations to one or more solver
+adapters through the capability router; specific solver names below describe
+the current adapters, not Verum's language contract.
 :::
 
 - **Phase 3a — contract verification** — discharges
@@ -42,7 +41,7 @@ internal stages — the solver work, not the public pipeline phases.
 | **5.2**   | SMT encoding                  | `verum_smt::expr_to_smtlib` + reflected-definition injection                |
 | **5.3**   | Capability router             | theory classification → adapter / portfolio                                 |
 | **5.4**   | Executor                      | synchronous / portfolio / cross-validate, per-obligation timeout            |
-| **5.5**   | Proof extraction & certify    | solver log → Verum proof term (machine-checked if `@verify(certified)`)     |
+| **5.5**   | Proof extraction & replay boundary | diagnostic solver log extraction; kernel refuses opaque SMT traces (`UnsupportedSmtCertificate`) |
 | **5.6**   | Caching                       | SMT-LIB fingerprint → result, `target/smt-cache/`                           |
 | **5.7**   | Bounds elim. & CBGR hints     | inform Phase 6 about provably-safe array accesses and reference tiers       |
 
@@ -53,10 +52,10 @@ flowchart TD
     S2["5.2 · SMT encoding<br/><i>expr_to_smtlib + reflected definitions</i>"]
     S3["5.3 · Capability router<br/><i>theory classification →<br/>adapter / portfolio</i>"]
     S4["5.4 · Executor<br/><i>synchronous · portfolio ·<br/>cross-validate · timeout</i>"]
-    S5["5.5 · Proof extraction & certify<br/><i>solver log → Verum proof term</i>"]
+    S5["5.5 · Proof extraction & replay boundary<br/><i>solver log extraction · explicit kernel boundary</i>"]
     S6["5.6 · Caching<br/><i>SMT-LIB fingerprint → result</i>"]
     S7["5.7 · Bounds elimination & CBGR hints<br/><i>safe array accesses · tiers</i>"]
-    OUT[["Annotated HIR + proof certificates"]]
+    OUT[["Annotated HIR + verification evidence"]]
 
     IN --> S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> OUT
 ```
@@ -155,49 +154,48 @@ solver.
 
 ## 5.5 — Proof extraction & certification
 
-For `@verify(certified)` obligations:
+When proof extraction is enabled, `verum_smt::proof_extraction` can request
+proof objects and minimal unsat cores from an `unsat` solver response and
+normalise them into structured diagnostic proof trees for inspection, caching,
+and export.
 
-1. The solver is asked to emit a proof log (`(set-option :produce-proofs true)`).
-2. The log is parsed into an AST of inference steps.
-3. Steps are normalised into Verum's `ProofTerm` enum:
+:::caution{title="SMT certificate replay boundary"}
+Solver proof logs are **diagnostic evidence**, not kernel-replayed proof
+certificates. In `verum_kernel`, `replay_smt_cert` and
+`replay_smt_cert_with_obligation` validate the `SmtCertificate` envelope
+(schema version, recognized backend tag, non-empty trace, rule tag, and
+caller-supplied obligation hash) and then **explicitly refuse opaque solver
+traces with `KernelError::UnsupportedSmtCertificate`**.
 
-```verum
-type ProofTerm is
-    | ByAssumption(obligation_id: UInt64)
-    | ByReflexivity
-    | BySymmetry(Heap<ProofTerm>)
-    | ByTransitivity { left: Heap<ProofTerm>, right: Heap<ProofTerm> }
-    | ByInduction    { base: Heap<ProofTerm>, step: Heap<ProofTerm> }
-    | ByTactic       { name: Text, args: List<ProofTerm> }
-    | ByAxiom        { axiom: Text }
-    | BySubst        { lhs: Expr, rhs: Expr, proof: Heap<ProofTerm> }
-    | ByCase         { scrutinee: Expr, arms: List<ProofTerm> };
-```
+Structural inspection of solver metadata or audit citations without an
+independently replayed proof of the stated proposition produces
+`VerificationVerdict::StructuralOnly`, not theorem discharge. Machine-checked
+acceptance outside the solver trust boundary uses closed native proof terms
+checked by `verum_proof` (`verum-native/1` dual substitution and
+normalization-by-evaluation checkers); see
+**[Kernel Trust Boundaries](/docs/architecture/trusted-kernel)**.
+:::
 
-4. A verifier checks each step against the axioms + context — this is
-   the machine check.
-5. On success, the proof term is serialised into the VBC archive's
-   `proof_certificates` section.
-
-**Proof erasure** (default, controlled by `[codegen] proof_erasure`):
-proof terms are marked and stripped before Phase 5 VBC codegen. The
-final binary carries **no runtime proof verification cost** — only
-metadata required to reconstruct proofs offline.
+**Proof erasure** (default, controlled by `[codegen] proof_erasure = true`):
+proof declarations and ghost proof content are erased before Phase 5 VBC
+codegen so the compiled executable carries no runtime proof-checking cost.
 
 ## 5.6 — Caching
 
-**Key**: SHA-256 of the SMT-LIB query text plus the solver version
-tuple.
+**Key**: SHA-256 of the canonicalised SMT-LIB query text plus the solver
+version tuple and configuration hash.
 
-**Storage**: `target/smt-cache/`, one file per obligation, value is
-`Result` (sat / unsat / unknown / timeout) plus optional proof blob.
+**Storage**: `target/smt-cache/`, keyed per obligation fingerprint, storing
+the verification outcome (`sat` / `unsat` / `unknown` / `timeout`) and
+associated metadata.
 
 **Invalidation**:
-- Obligation text change → new hash, no hit.
-- Solver upgrade → version-tuple mismatch, invalidate.
-- Manual: delete `target/.verum-cache/smt/` or run `verum clean --all`.
+- Obligation text change → new hash, cache miss.
+- Solver upgrade or config change → version-tuple / config-hash mismatch, invalidate.
+- Manual: delete `target/smt-cache/` or run `verum clean --all`.
 
-Observed hit rate: 60–70% on typical incremental builds.
+Cache acceptance reuses stored verification verdicts for unchanged obligations;
+it does not upgrade an SMT solver verdict into a kernel-checked native proof.
 
 ## 5.7 — Bounds elimination & CBGR hints
 
@@ -218,16 +216,17 @@ and by later refinement-aware passes (`passes/cbgr_integration.rs`).
 
 ## Performance
 
-Empirical on a 50 K-LOC mixed project, Apple M3 Max:
+Verification latency varies sharply by theory fragment and obligation size:
 
-| Theory mix       | Count | Median (ms) |  p95 | Adapter dispatch |
-|------------------|------:|------------:|-----:|------------------|
-| LIA only         | 2 100 |           8 |   35 | linear-arithmetic adapter |
-| LIA + bitvector  |   940 |          14 |   60 | linear-arithmetic adapter |
-| LIA + string     |   110 |          45 |  180 | string-capable adapter    |
-| Nonlinear (NIA)  |    42 |         320 | 1800 | nonlinear-capable adapter |
-| Cubical / path   |    18 |         120 |  400 | cubical tactic → SMT layer |
-| **overall**      | 3 210 |          12 |   85 | — |
+| Theory fragment | Routing & cost profile |
+|---|---|
+| `LIA` only / `LIA + BV` | Decidable linear and bitvector fragments dispatched to the primary linear-arithmetic adapter; typically fast under default per-query timeouts. |
+| `LIA + String` | Routed to string-capable adapters; search cost grows with string constraints and length interactions. |
+| Nonlinear (`NIA`) | Routed to nonlinear-capable adapters or portfolio races; substantially more expensive and sensitive to timeout budgets. |
+| Cubical / path | Decomposed by the cubical tactic before handing decidable sub-obligations to the SMT layer. |
+
+Measure the actual distribution and timings for a specific codebase with
+`verum build --smt-stats`, `verum smt-stats`, and `VERUM_SMT_TELEMETRY=1`.
 
 ## Telemetry
 
@@ -246,20 +245,24 @@ solver upgrades.
 ## Trusted kernel
 
 Verification has distinct checking paths. The named `CoreTerm` calculus is
-checked by `verum_kernel`; portable certificates use the smaller `verum_proof`
-calculus with direct and normalization-by-evaluation checkers. Independent Lean
-replay covers selected portable certificate forms. A successful check in one
-representation does not establish coverage of the other.
+checked by `verum_kernel`; portable closed certificates use the smaller
+`verum_proof` crate (`verum-native/1` dual substitution and
+normalization-by-evaluation checkers, with an out-of-process worker boundary),
+and exact-source opt-in elaboration uses `verum_source_proof`. Independent
+Lean replay covers selected portable certificate forms. A successful check in
+one representation does not establish coverage of the others.
 
 ### Checking APIs
 
 | Entry point | Role |
-|-------------|------|
-| `infer` | Infer a named term's type from its context and axiom registry. |
-| `verify_full` | Check goal formation and compare the proof type with the goal in the inductive-free fragment. |
+|---|---|
+| `verum_proof::admission::replay` | Strictly decode a `verum-native/1` `Judgment`, enforce structural bounds, and require both substitution and NbE checkers to accept. |
+| `verum_source_proof::replay` | Elaborate a selected source declaration (`verum-source-pi-id/1` or `verum-source-finite/1`), delegate to `verum_proof`, and bind SHA-256 source hashes and spans. |
+| `infer` | Infer a named `CoreTerm`'s type from its context and axiom registry in `verum_kernel`. |
+| `verify_full` | Check goal formation and compare the proof type with the goal in the inductive-free `CoreTerm` fragment. |
 | `infer_with_inductives` | Infer with an explicit registry of inductive declarations. |
 | `verify_with_inductives` | Check goal formation and a proof against that registry. |
-| `replay_smt_cert` | Reconstruct a supported certificate's witness; a solver verdict alone is insufficient. |
+| `replay_smt_cert` / `replay_smt_cert_with_obligation` | Validate an `SmtCertificate` envelope and caller-supplied obligation hash, then refuse opaque solver traces with `KernelError::UnsupportedSmtCertificate` until checked rule-by-rule reconstruction exists. |
 
 Ordinary inductive elimination checks the complete branch family, constructor
 ownership, parameter instantiation and recursive hypotheses. Constructors carry
@@ -296,8 +299,9 @@ certificate representation it accepts. The Rust compiler, linked dependencies
 and execution environment remain part of the native checking boundary.
 
 Tactics, elaboration and solver search are intended to produce evidence for
-checking. Their output, an audit entry, or a reconstructed diagnostic proof tree
-is not itself proof acceptance. See [proof honesty](/docs/verification/proof-honesty)
+checking. Their output, an audit entry, a `VerificationVerdict::StructuralOnly`
+diagnostic, or a reconstructed diagnostic proof tree is not itself proof
+acceptance. See [proof honesty](/docs/verification/proof-honesty)
 for the distinction between evidence and audit metadata.
 
 ### Current limitations

@@ -25,13 +25,14 @@ Neither of those checks the question:
 > *Are the multiple in-process kernel implementations consistent
 > with each other?*
 
-The trusted base ([`proof_checker.rs`](./trusted-kernel.md)) does
+The trusted base (`crates/verum_proof/src/proof_checker.rs`, re-exported
+by `verum_kernel`, see [Kernel Trust Boundaries](./trusted-kernel.md)) does
 bidirectional type-checking with explicit substitution + WHNF.
 The registry also contains two verification slots:
 
-* **`proof_checker_nbe.rs`** — Normalisation by Evaluation.
-  Closure-based semantic evaluation + level-indexed quote.
-  Different algorithm; same input/output relation.
+* **`proof_checker_nbe.rs`** (`crates/verum_proof/src/proof_checker_nbe.rs`) —
+  Normalisation by Evaluation. Closure-based semantic evaluation +
+  level-indexed quote. Different algorithm; same input/output relation.
 * **`kernel_v0` manifest verifier** — anchors on the trusted base's
   structural verdict, then performs **orthogonal** meta-soundness
   checks: every `kernel_v0` rule must be audit-clean, the
@@ -131,8 +132,7 @@ verum audit --differential-kernel
 verum audit --differential-kernel --format json
 ```
 
-No external dependencies — all three kernels are in-process Rust.
-Runs in ~5ms on the canonical battery.
+No external dependencies — all three kernels execute in-process in Rust.
 
 ## 6. Wiring in CI
 
@@ -144,27 +144,29 @@ Part of `verum audit --bundle` (the umbrella audit).
 ```
 
 CI failure mode: the report enumerates each disagreeing cert with
-which kernels accepted vs rejected.  Debug investigation:
+which kernels accepted vs rejected. Debug investigation:
 
-1. Read the cert's `term` and `claimed_type` from the kernel-side
-   battery (the canonical-battery registry).
-2. Step the disagreeing kernels independently.  Each kernel has
+1. Read the cert's `term` and `claimed_type` from
+   `crates/verum_kernel/src/canonical_battery.rs`.
+2. Step the disagreeing kernels independently. Each kernel has
    its own `verify` entry point; mark the failing reduction step.
 3. The kernel that produces the *wrong* verdict per the typing
-   rules (`docs/research/proof-tree-formalization.md`) is the bug.
+   rules in `crates/verum_kernel/src/proof_tree.rs` and
+   `crates/verum_proof/src/proof_checker.rs` is the bug.
 
 ## 7. Maintenance
 
 When **adding a cert** to the canonical battery:
 
 1. Append a `CanonicalCert::accept(id, term, claimed_type)` (or
-   `::reject(...)`) to the canonical-battery registry.  Each
-   cert carries its expected outcome via the
-   `expected_outcome: bool` field, so there is no parallel
-   verdict-table to keep in sync.
+   `::reject(...)`) to `canonical_battery()` in
+   `crates/verum_kernel/src/canonical_battery.rs`. Each cert carries its
+   expected outcome via the `expected_outcome: ReplayOutcome` field
+   (`ReplayOutcome::Accepted`, `ReplayOutcome::Rejected`, etc.), so
+   there is no parallel verdict table to keep in sync.
 2. Run `verum audit --differential-kernel` and
-   `verum audit --differential-lean-checker`.  Both gates must
-   reach unanimous agreement, AND the per-kernel sanity tests
+   `verum audit --differential-lean-checker`. Both gates must
+   reach unanimous agreement, and the per-kernel sanity tests
    must agree with `cert.expected_outcome`, before merge.
 
 When **finding a kernel disagreement**:
@@ -173,8 +175,8 @@ When **finding a kernel disagreement**:
 2. Cross-reference Slot A's verdict against the typing rules —
    Slot A is the trusted base, so it should be right unless the
    typing rules themselves changed.
-3. Fix the misbehaving slot.  Document the defect in the audit
-   ledger (`docs/architecture/verum-kernel-audit.md` — not written yet).
+3. Fix the misbehaving slot and document the defect class in the
+   canonical battery comments and kernel unit tests.
 4. Confirm the disagreement flips to unanimous.
 
 ## 8. Cross-references
