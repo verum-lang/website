@@ -96,3 +96,47 @@ for (const [language, passage] of Object.entries(passages)) {
     });
   }
 }
+
+// Word stemming and Markdown formatting can make many pages match the same
+// query. Check that the continuous passage ranks first in either query mode.
+const competingPassages = [
+  ['en', 'architecture/incremental-compilation', 'different inputs and validity conditions'],
+  ['fr', 'architecture/incremental-compilation', 'des conditions de validité distinctes'],
+  ['es', 'verification/quantitative-types', 'rechazadas en tiempo'],
+  ['de', 'stdlib/tracing', 'erhält seine eigene'],
+];
+
+for (const [language, slug, passage] of competingPassages) {
+  for (const worker of [true, false]) {
+    const mode = worker ? 'worker' : 'inline';
+    test('a continuous passage outranks related terms in ' + language + ' (' + mode + ')', async ({ page }) => {
+      if (!worker) await page.addInitScript(() => Object.defineProperty(window, 'Worker', { value: undefined }));
+      const prefix = language === 'en' ? '' : '/' + language;
+      const article = prefix + '/docs/' + slug + '/';
+      const fragments = [];
+      page.context().on('request', request => {
+        const path = new URL(request.url()).pathname;
+        if (path.endsWith('.pf_fragment')) fragments.push(path);
+      });
+      await page.goto(prefix + '/search/');
+      await page.locator('[data-open-search]').first().click();
+      const dialog = page.getByRole('dialog');
+      const box = dialog.getByRole('searchbox');
+      const links = dialog.locator('[aria-busy="false"] .lumen-search-result-link');
+      for (const query of [passage, '"' + passage + '"']) {
+        const before = fragments.length;
+        await box.fill(query);
+        await expect(links.first()).toBeVisible();
+        await expect(dialog.getByRole('alert')).toHaveCount(0);
+        expect(page.workers().some(w => new URL(w.url()).pathname.endsWith('/pagefind-worker.js'))).toBe(worker);
+        const paths = await links.evaluateAll(nodes => nodes.map(node => node.pathname));
+        expect.soft(paths[0], query).toBe(article);
+        expect(paths.length).toBeLessThanOrEqual(14);
+        expect(fragments.length - before).toBeLessThanOrEqual(14);
+      }
+      await links.first().click();
+      await expect(page).toHaveURL(url => url.pathname === article);
+      await expect(page.locator('article').first()).toContainText(passage);
+    });
+  }
+}

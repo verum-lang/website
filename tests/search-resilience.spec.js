@@ -42,7 +42,17 @@ for (const worker of [true, false]) {
         }
       });
 
-      for (const part of ['pf_index', 'pf_filter', 'pf_fragment']) {
+      // Initialization failures must allow subsequent queries. Include
+      // the language-independent entry and any shared WebAssembly fallback.
+      const files = {
+        entry: /^\/pagefind\/pagefind-entry\.json$/,
+        wasm: /^\/pagefind\/wasm\.[\w-]+\.pagefind$/,
+        pf_meta: new RegExp('^/pagefind/pagefind\\.' + locale + '_[\\w-]+\\.pf_meta$'),
+        pf_index: new RegExp('^/pagefind/index/' + locale + '_[\\w-]+\\.pf_index$'),
+        pf_filter: new RegExp('^/pagefind/filter/' + locale + '_[\\w-]+\\.pf_filter$'),
+        pf_fragment: new RegExp('^/pagefind/fragment/' + locale + '_[\\w-]+\\.pf_fragment$'),
+      };
+      for (const [part, pattern] of Object.entries(files)) {
         for (const temporary of [true, false]) {
           const scenario = temporary ? 'retries a single 503 on ' : 'reports repeated 503s and recovers on ';
           test(scenario + part, async ({ page }) => {
@@ -63,11 +73,11 @@ for (const worker of [true, false]) {
             expect(new Set(baseline).size).toBe(baseline.length);
 
             // A new document starts a fresh search engine. Intercept just one
-            // real segment and keep the same dialog throughout the recovery.
+            // real file and keep the same dialog throughout the recovery.
             let blocked = true;
             let attempts = 0;
             let target;
-            await page.context().route(url => url.pathname.endsWith('.' + part), route => {
+            await page.context().route(url => pattern.test(url.pathname), route => {
               const path = new URL(route.request().url()).pathname;
               target ??= path;
               if (path !== target) return route.continue();
@@ -79,7 +89,7 @@ for (const worker of [true, false]) {
             });
             const search = await openSearch(page, locale, worker);
             const result = await search('CBGR');
-            expect(target).toMatch(new RegExp('^/pagefind/' + part.slice(3) + '/' + locale + '_'));
+            expect(target, 'the test intercepted the requested resource').toBeDefined();
             expect.soft(attempts, 'exactly one bounded retry of the failed file').toBe(2);
             if (temporary) {
               expect(result).toEqual(healthy);

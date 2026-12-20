@@ -63,9 +63,13 @@ Run `node --test scripts/test-translations.mjs scripts/test-check-routes.js scri
 
 Mobile search checks start in a fresh browser context for each language, with and without a worker. Navigation has 13 seconds to reach DOMContentLoaded. The first full-text result must appear within 5 seconds of input. The Playwright attachment `search-startup` records the request timeline for each case, including failed starts.
 
-The current page language selects the Lumen search dialog, Pagefind index and title index. Exact title and first-heading matches take priority over body matches. Queries wait 90 ms after typing, or until IME composition ends. The dialog reuses successful results within the same session. If a Pagefind index, language filter or result fragment fails to load, Lumen retries the failed file once. A second failure displays a localized error. The reader can search again in the same dialog.
+The current page language selects the Lumen search dialog, Pagefind index and title index. Exact title and first-heading matches take priority over body matches. The first confirmed input starts loading Pagefind while the 90 ms debounce runs. IME composition alone does not load the index. The dialog reuses successful results within the same session.
 
-For unquoted Chinese and Japanese passages, Lumen uses the proximity of matching words to select up to 14 results in the current language. It promotes contiguous matches while keeping other relevant pages available.
+For transient network errors, Lumen can retry a Pagefind file once. The same retry covers a failed request or an interrupted response body. This applies to startup metadata, WebAssembly, index and filter files, result fragments and the Japanese segmentation table. A transfer can continue past the five-second performance target while data is arriving. Each attempt has a 15-second inactivity limit and a 90-second overall limit. If loading fails, the dialog shows a localized error and lets the reader search again without reloading the page.
+
+For multiword searches, the dialog promotes continuous matches in the indexed text.
+
+For unquoted Chinese and Japanese passages, Lumen uses word positions to select up to 14 results in the current language. When multiple candidates compete for those positions it can use exact phrase matches from the index to prioritize pages before loading their text. Each displayed literal match is checked against the indexed text.
 
 For Japanese queries, Lumen loads a compact table of word boundaries from the indexed text. Both the worker and the main thread verify the table against the current index. A failed load leaves the dialog available for a retry.
 

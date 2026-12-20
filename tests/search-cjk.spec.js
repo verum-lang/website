@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
+import { parseSafeFrontmatter } from '@omnitron-dev/lumen-ast';
 
 const cases = [
   ['ja', 'language/comprehensions', '種類の内包表記', '内包表記の種類'],
@@ -26,6 +27,47 @@ const japanesePhrases = [
   ['architecture-types/ats-v2-direction', 'を省略した場合はこのサーフェスを制約せず'],
 ];
 const japaneseTable = /^\/pagefind\/lumen-segments\.ja\.[a-f0-9]{16}\.json$/;
+
+const sharedPassages = [
+  ['ja', 'を指定してください'],
+  ['ja', '証明のエクスポート'],
+  ['zh', '中的所有指南与参考页面'],
+];
+const resultLimit = 14;
+
+// Read the source bodies independently of Pagefind. Include category pages
+// and allow any 14 matching URLs when more pages contain the same phrase.
+function literalPaths(locale, phrase) {
+  const root = new URL('../', import.meta.url);
+  const matches = new Set();
+  for (const file of globSync(`{docs,pages}/${locale}/**/*.md`, { cwd: root })) {
+    const source = readFileSync(new URL(file, root), 'utf8');
+    if (!source.includes(phrase)) continue;
+    const { frontmatter, content } = parseSafeFrontmatter(source, file);
+    if (content.includes(phrase)) matches.add(frontmatter.slug.replace(/\/?$/, '/'));
+  }
+  return matches;
+}
+
+function observeFragments(page) {
+  const fragments = [];
+  page.context().on('response', response => {
+    const path = new URL(response.url()).pathname;
+    if (response.ok() && path.endsWith('.pf_fragment')) fragments.push(path);
+  });
+  return fragments;
+}
+
+function expectBoundedResults(locale, paths, fragments) {
+  expect(paths.length).toBeGreaterThan(1);
+  expect(paths.length).toBeLessThanOrEqual(resultLimit);
+  expect(paths.every(path => path.startsWith('/' + locale + '/'))).toBe(true);
+  expect(new Set(paths).size).toBe(paths.length);
+  expect(fragments.length).toBeGreaterThan(0);
+  expect(fragments.length).toBeLessThanOrEqual(resultLimit);
+  expect(new Set(fragments).size).toBe(fragments.length);
+  expect(fragments.every(path => path.startsWith('/pagefind/fragment/' + locale + '_'))).toBe(true);
+}
 
 async function openSearch(page, locale, worker) {
   const tables = [];
@@ -96,33 +138,43 @@ for (const worker of [true, false]) {
       expect(tables).toEqual([tables[0], tables[0], tables[0]]);
     });
 
+    for (const [locale, phrase] of sharedPassages) {
+      test(locale + ' retains secondary literal matches for ' + phrase, async ({ page }) => {
+        const expected = literalPaths(locale, phrase);
+        expect(expected.size, 'Choose a passage shared by multiple pages').toBeGreaterThan(1);
+        const fragments = observeFragments(page);
+        const { links, search } = await openSearch(page, locale, worker);
+        const paths = await search(phrase);
+        expectBoundedResults(locale, paths, fragments);
+        const matches = paths.filter(path => expected.has(path));
+        expect(matches[0]).toBe(paths[0]);
+        expect(matches).toHaveLength(Math.min(resultLimit, expected.size));
+
+        // Exercise a secondary hit after scrolling beyond the first result.
+        const target = matches.at(-1);
+        const { origin } = new URL(page.url());
+        await links.nth(paths.indexOf(target)).click();
+        await expect(page).toHaveURL(url => url.origin === origin && url.pathname === target);
+        await expect(page.locator('article').first()).toContainText(phrase);
+      });
+    }
+
     for (const [locale, slug, passage] of passages) {
       test(locale + ' promotes an unquoted passage in ' + slug, async ({ page }) => {
         const file = new URL('../docs/' + locale + '/' + slug + '.md', import.meta.url);
         expect(readFileSync(file, 'utf8')).toContain(passage);
-        const fragments = [];
-        page.context().on('response', response => {
-          const path = new URL(response.url()).pathname;
-          if (response.ok() && path.endsWith('.pf_fragment')) fragments.push(path);
-        });
+        const fragments = observeFragments(page);
         const { links, search } = await openSearch(page, locale, worker);
         const paths = await search(passage);
         // Keep other word matches available without fetching the whole result set.
         expect(paths[0]).toBe('/' + locale + '/docs/' + slug + '/');
-        expect(paths.length).toBeGreaterThan(1);
-        expect(paths.length).toBeLessThanOrEqual(14);
-        expect(paths.every(path => path.startsWith('/' + locale + '/'))).toBe(true);
-        expect(new Set(paths).size).toBe(paths.length);
-        expect(fragments.length).toBeGreaterThan(0);
-        expect(fragments.length).toBeLessThanOrEqual(14);
-        expect(new Set(fragments).size).toBe(fragments.length);
-        expect(fragments.every(path => path.startsWith('/pagefind/fragment/' + locale + '_'))).toBe(true);
+        expectBoundedResults(locale, paths, fragments);
         // A native phrase lookup can return no hits for the same passage.
         // Verify that the fallback also considers distant word matches.
         fragments.length = 0;
         const quoted = await search('"' + passage + '"');
         expect(quoted).toEqual(['/' + locale + '/docs/' + slug + '/']);
-        expect(fragments.length).toBeLessThanOrEqual(14);
+        expect(fragments.length).toBeLessThanOrEqual(resultLimit);
         await links.first().click();
         await expect(page.locator('article').first()).toContainText(passage);
       });

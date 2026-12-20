@@ -63,3 +63,43 @@ test('mobile documentation links work without JavaScript', async ({ browser }) =
     await page.close();
   }
 });
+
+test('startup reuses external styles across theme changes without relying on HTTP cache', async ({ page }) => {
+  const requests = [];
+  await page.route('**/assets/lumen-ssr.*.css', async route => {
+    requests.push(new URL(route.request().url()).pathname);
+    const response = await route.fetch();
+    await route.fulfill({ response, headers: { ...response.headers(), 'cache-control': 'no-store' } });
+  });
+  await page.goto('/docs/intro/');
+  const button = page.getByRole('button', { name: /^Color theme:/ });
+  await expect(button).toBeEnabled();
+  const title = page.locator('h1').first();
+  const color = () => title.evaluate(node => getComputedStyle(node).color);
+  const dark = await color();
+  for (const mode of ['Light', 'Dark']) {
+    await button.click();
+    await page.getByRole('menuitem', { name: mode, exact: true }).click();
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    if (mode === 'Light') await expect.poll(color).not.toEqual(dark);
+    else await expect.poll(color).toEqual(dark);
+  }
+  expect(requests.length).toBeGreaterThan(0);
+  expect(requests).toHaveLength(new Set(requests).size);
+});
+
+test('documentation preloads static modules without loading lazy features', async ({ page }) => {
+  const scripts = [];
+  page.on('request', request => {
+    if (request.resourceType() === 'script') scripts.push(new URL(request.url()).pathname);
+  });
+  await page.goto('/uk/docs/intro/');
+  await expect(page.locator('[data-open-search]')).toBeEnabled();
+  const preloads = await page.locator('head link[rel="modulepreload"]').evaluateAll(links => links.map(link => new URL(link.href).pathname));
+  const entry = await page.locator('script[type="module"][src]').evaluate(script => new URL(script.src).pathname);
+  expect(preloads.length).toBeGreaterThan(0);
+  expect(preloads).toHaveLength(new Set(preloads).size);
+  expect(scripts).toHaveLength(new Set(scripts).size);
+  expect(new Set(scripts)).toEqual(new Set([entry, ...preloads]));
+  expect(scripts.filter(path => /\/(?:home|studio-gallery|verum-architecture)[.-]|\/pagefind\//.test(path))).toEqual([]);
+});
