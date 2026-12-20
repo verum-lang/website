@@ -3,7 +3,7 @@ title: 诊断代码
 description: 您最常遇到的诊断代码、它们的含义以及通常的触发原因。
 locale: "zh"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "0d313d04b9999faa"
+canonicalSha256: "b40e9f2cf6a40412"
 slug: "/zh/docs/reference/diagnostics"
 ---
 
@@ -133,17 +133,17 @@ error<E102>: Function requires at least 5 arguments, got 4 (calling `verify_pss_
 | `E203` | 未找到模块 | **否**——见下文 |
 | `E204` | 循环常量依赖 | 是 |
 
-:::warning{title="这四个代码中有三个永远不会触发"}
-其中只有 `E201` 具有发射点。`E200`、`E202` 和 `E203` 都是不会由任何代码生成的注册表条目，它们所描述的情况改为由**类型**代码报告：
+:::note{title="缺失的导入项与模块通过 E401 和 E402 报告"}
+`E201`（循环导入）、`E202`（可见性错误——强制检查模块与字段的私有性）以及 `E204`（循环常量依赖）均会由类型检查器实际触发。
+
+`E200` 和 `E203` 是没有发射点的注册表条目。缺失的模块和缺失的导入符号改由 `E4xx` 类型代码报告：
 
 ```verum
 mount core.zzz.nothing;                      // error<E402>: module `core.zzz` not found
 mount core.collections.list.{NoSuchSymbol};  // error<E401>: cannot find `NoSuchSymbol` in module …
 ```
 
-因此，遇到“module not found”并去查阅 `E203` 的读者只会找到一个编译器永远不会显示给他们的代码，而他们实际看到的 `E402` 则被归类在下方的“类型”节中，描述为“module not found; also `Send` not implemented, and …”。一个代码承担了多种职责。
-
-`E202` 也绝不会触发，因为导入隐私目前根本未强制检查：[语言/模块](/zh/docs/language/modules)中的五级可见性表是对设计意图的文档记录，而非实际执行的检查。
+如果在 `mount` 语句中看到表示模块未找到的 `E402` 或表示符号未找到的 `E401`，请查阅下方的 `E4xx` 表格——除模块查找失败外，这些代码还承载了多种含义。
 :::
 
 ## 内存 — `E3xx` {#memory-e3xx}

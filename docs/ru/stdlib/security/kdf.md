@@ -4,22 +4,11 @@ title: kdf — выведение ключей HKDF
 description: HKDF (RFC 5869) поверх SHA-256 / SHA-384 / SHA-512 — стандартная функция выведения ключей для TLS 1.3, QUIC и современных протоколов.
 locale: "ru"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "4950e43dfe010352"
+canonicalSha256: "edf9fcc4cf6f7ff3"
 slug: "/ru/docs/stdlib/security/kdf"
 ---
 
 # `core.security.kdf` — выведение ключей HKDF {#core-security-kdf-hkdf-key-derivation}
-
-:::caution{title="HKDF-SHA-256 зависит от затронутой реализации дайджеста"}
-
-Функции HKDF на базе SHA-256 вызывают HMAC-SHA-256, который финализирует состояния
-SHA-256. Они подвержены
-[сбою преобразования байтов SHA-256 в интерпретаторе](/ru/docs/stdlib/hash#core-hash-crypto-the-collision-resistant-digests).
-Это ограничение зависимости; успешное выведение ключей требует собственных
-проверок выполнения. Приведённые ниже описания API и алгоритмов не
-гарантируют работоспособность в интерпретаторе или при AOT-компиляции для каждого варианта.
-
-:::
 
 ## Что такое KDF и зачем он нужен? {#what-is-a-kdf-and-why-do-we-need-one}
 
@@ -327,8 +316,6 @@ struct {
 | 32 Б | ~10 мкс | ~13 мкс | ~13 мкс |
 | 256 Б | ~80 мкс | ~100 мкс | ~100 мкс |
 | 4 КиБ | ~1.3 мс | ~1.6 мс | ~1.6 мс |
-
-С аппаратным ускорением (SHA-NI / AVX-512) — примерно в 10 раз быстрее.
 
 ## Тестовые векторы — RFC 5869 §A {#test-vectors-rfc-5869-a}
 

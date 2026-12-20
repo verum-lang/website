@@ -4,22 +4,11 @@ title: kdf — derivación de claves HKDF
 description: HKDF (RFC 5869) sobre SHA-256 / SHA-384 / SHA-512 — la función estándar de derivación de claves para TLS 1.3, QUIC y protocolos modernos.
 locale: "es"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "4950e43dfe010352"
+canonicalSha256: "edf9fcc4cf6f7ff3"
 slug: "/es/docs/stdlib/security/kdf"
 ---
 
 # `core.security.kdf` — derivación de claves HKDF {#core-security-kdf-hkdf-key-derivation}
-
-:::caution{title="HKDF-SHA-256 depende de la implementación afectada del resumen criptográfico"}
-
-Las funciones HKDF de SHA-256 invocan HMAC-SHA-256, que finaliza estados de
-SHA-256. Están expuestas al
-[fallo de conversión de bytes en el intérprete de SHA-256](/es/docs/stdlib/hash#core-hash-crypto-the-collision-resistant-digests).
-Esta es una limitación de dependencia; una derivación de claves exitosa requiere sus
-propias comprobaciones de ejecución. La API y las descripciones algorítmicas siguientes no
-demuestran un comportamiento funcional en intérprete o AOT para cada variante.
-
-:::
 
 ## ¿Qué es una KDF y por qué necesitamos una? {#what-is-a-kdf-and-why-do-we-need-one}
 
@@ -328,8 +317,6 @@ en Verum puro:
 | 32 B | ~10 µs | ~13 µs | ~13 µs |
 | 256 B | ~80 µs | ~100 µs | ~100 µs |
 | 4 KiB | ~1.3 ms | ~1.6 ms | ~1.6 ms |
-
-Acelerado (SHA-NI / AVX-512) — divida por ~10×.
 
 ## Vectores de prueba — RFC 5869 §A {#test-vectors-rfc-5869-a}
 

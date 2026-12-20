@@ -4,17 +4,11 @@ title: "kdf — HKDF 密钥派生"
 description: 基于 SHA-256 / SHA-384 / SHA-512 的 HKDF（RFC 5869）——适用于 TLS 1.3、QUIC 和现代协议的标准密钥派生函数。
 locale: "zh"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "4950e43dfe010352"
+canonicalSha256: "edf9fcc4cf6f7ff3"
 slug: "/zh/docs/stdlib/security/kdf"
 ---
 
 # `core.security.kdf` — HKDF 密钥派生 {#core-security-kdf-hkdf-key-derivation}
-
-:::caution{title="HKDF-SHA-256 依赖于受影响的摘要实现"}
-
-SHA-256 HKDF 函数调用 HMAC-SHA-256，而后者会对 SHA-256 状态执行最终化（finalize）。它们会受到 [SHA-256 解释器字节转换故障](/zh/docs/stdlib/hash#core-hash-crypto-the-collision-resistant-digests)的影响。这是一项依赖限制；成功的密钥派生需要其自身的执行验证。下文的 API 和算法描述并不保证每个变体在解释器或 AOT 中都能正常工作。
-
-:::
 
 ## 什么是 KDF，为什么需要它？ {#what-is-a-kdf-and-why-do-we-need-one}
 
@@ -270,8 +264,6 @@ HKDF-Expand 的开销主要由其链中的 HMAC 调用主导：每 `HashLen` 字
 | 32 B | ~10 µs | ~13 µs | ~13 µs |
 | 256 B | ~80 µs | ~100 µs | ~100 µs |
 | 4 KiB | ~1.3 ms | ~1.6 ms | ~1.6 ms |
-
-启用硬件加速（SHA-NI / AVX-512）后——耗时约降低 10 倍。
 
 ## 测试向量 — RFC 5869 §A {#test-vectors-rfc-5869-a}
 

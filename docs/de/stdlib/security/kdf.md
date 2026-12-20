@@ -4,23 +4,11 @@ title: "kdf — HKDF-Schlüsselableitung"
 description: "HKDF (RFC 5869) über SHA-256 / SHA-384 / SHA-512 — die Standard-Schlüsselableitungsfunktion für TLS 1.3, QUIC und moderne Protokolle."
 locale: "de"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "4950e43dfe010352"
+canonicalSha256: "edf9fcc4cf6f7ff3"
 slug: "/de/docs/stdlib/security/kdf"
 ---
 
 # `core.security.kdf` — HKDF-Schlüsselableitung {#core-security-kdf-hkdf-key-derivation}
-
-:::caution{title="HKDF-SHA-256 hängt von der betroffenen Digest-Implementierung ab"}
-
-Die SHA-256-HKDF-Funktionen rufen HMAC-SHA-256 auf, was SHA-256-Zustände
-finalisiert. Sie sind vom
-[SHA-256-Interpreterfehler bei der Byte-Konvertierung](/de/docs/stdlib/hash#core-hash-crypto-the-collision-resistant-digests)
-betroffen. Dies ist eine Einschränkung der Abhängigkeit; eine erfolgreiche
-Schlüsselableitung erfordert eigene Ausführungsprüfungen. Die folgenden
-API- und Algorithmusbeschreibungen belegen kein funktionierendes
-Interpreter- oder AOT-Verhalten für jede Variante.
-
-:::
 
 ## Was ist eine KDF und warum brauchen wir eine? {#what-is-a-kdf-and-why-do-we-need-one}
 
@@ -334,8 +322,6 @@ Verum-HMAC-Referenz:
 | 32 B | ~10 µs | ~13 µs | ~13 µs |
 | 256 B | ~80 µs | ~100 µs | ~100 µs |
 | 4 KiB | ~1.3 ms | ~1.6 ms | ~1.6 ms |
-
-Beschleunigt (SHA-NI / AVX-512) — durch ~10× teilen.
 
 ## Testvektoren — RFC 5869 §A {#test-vectors-rfc-5869-a}
 

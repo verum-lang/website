@@ -5,7 +5,7 @@ description: "checksum / fast / crypto / legacy. Los cuatro no son intercambiabl
 status: unverified
 locale: "es"
 canonicalId: "stdlib/hash"
-canonicalSha256: "5da58f27d8bcdffd"
+canonicalSha256: "f84b4b37991587a6"
 slug: "/es/docs/stdlib/hash"
 ---
 
@@ -62,7 +62,7 @@ Se incluyen tres familias de hash como primitivas de primera clase:
 | SHAKE128 / SHAKE256 | 168 B / 136 B (tasa) | arbitrario (XOF) | Expansión de matrices y semillas ML-KEM / ML-DSA |
 | BLAKE3 | 64 B | 32 B (predeterminado) / arbitrario (XOF) | Direccionamiento por contenido, IPFS CIDv1, compromiso Merkle, flujo continuo rápido |
 
-Todas las variantes son nativamente de tiempo constante y dirigen la compresión en ruta crítica a través de `@intrinsic` para que los backends SIMD / de aceleración por hardware se activen en el enlazado (`@cfg(feature = "crypto-accel")` vincula SHA-NI / extensiones criptográficas SHA-2 de ARMv8 para SHA-2; BLAKE3 selecciona entre los backends oficiales de BLAKE3 / NEON / AVX2 / AVX-512 según el conjunto de indicadores de características en tiempo de ejecución).
+Las tres familias — SHA-2 (`sha256`, `sha384`, `sha512`), SHA-3 / SHAKE (`sha3`) y BLAKE3 (`blake3`) — están implementadas en Verum puro mediante aritmética entera de tiempo constante sin ramificaciones, sin dependencias externas de C ni despacho separado a intrínsecos criptográficos de host.
 
 ## Superficie de la API {#api-surface}
 
@@ -300,16 +300,11 @@ La entrada se divide en **fragmentos** (*chunks*) de 1024 bytes. Cada fragmento 
 
 Los árboles son *paralelizables*: los fragmentos independientes se comprimen en paralelo y la pasada de fusión es un plegado logarítmico.
 
-### Despacho de backend {#backend-dispatch}
+### Implementación {#backend-dispatch}
 
-Los bucles críticos pasan por `@intrinsic("verum.crypto.blake3_*")`:
+`core.hash.crypto.blake3` utiliza una única implementación en Verum puro (`compress`) para la compresión de bloques, el encadenamiento de fragmentos, la fusión de nodos padre y la extracción de salida XOF. No despacha hacia intrínsecos `verum.crypto.blake3_*` ni bibliotecas externas de C o SIMD.
 
-* `verum.crypto.blake3_compress` — función de compresión de un solo bloque. La elección del backend (oficial del equipo BLAKE3 / NEON / AVX2 / AVX-512) se selecciona mediante el conjunto de indicadores de características en tiempo de ejecución durante el enlazado.
-* `verum.crypto.blake3_compress_chunks` — procesa N fragmentos consecutivos en paralelo (usa carriles SIMD para paralelismo a nivel de fragmento).
-* `verum.crypto.blake3_compress_parents` — la misma forma para la pasada de fusión.
-* `verum.crypto.blake3_finalize_xof` — extrae `n` bytes del estado XOF.
-
-Cuando no se selecciona ningún indicador de característica de backend, una ruta de referencia en Verum puro (`compress_reference`) proporciona corrección. El rendimiento de referencia es de ~150–400 MB/s en x86-64 moderno; suficiente para saludos iniciales / hashing por mensaje, pero no para hashing masivo. Los despliegues en producción deben habilitar siempre un backend acelerado.
+El árbol completo de BLAKE3 y la función de compresión de siete rondas se ejecutan secuencialmente en aritmética de tiempo constante sobre `UInt32`, de modo que el mismo código en Verum puro funciona tanto en el intérprete VBC como en el backend nativo AOT.
 
 ### Constantes {#constants}
 
@@ -331,20 +326,12 @@ La compresión de BLAKE3 está libre por construcción de ramificaciones y acces
 
 ## Rendimiento {#performance}
 
-Rendimiento de referencia (Verum puro, sin aceleración):
+SHA-2, SHA-3/SHAKE y BLAKE3 se ejecutan mediante sus implementaciones en Verum puro sin bibliotecas externas de C ni aceleración criptográfica por hardware. Rendimiento de referencia representativo en Verum puro:
 
 | Plataforma | SHA-256 | SHA-384/512 |
 |---|---|---|
 | x86_64 (Zen 4, 4.5 GHz) | ~300 MB/s | ~200 MB/s |
 | ARM Neoverse N1 | ~200 MB/s | ~150 MB/s |
-
-Acelerado (`@cfg(feature = "crypto-accel")`):
-
-| Plataforma | SHA-256 | SHA-384/512 |
-|---|---|---|
-| x86_64 con SHA-NI | ~3 GB/s | — (sin aceleración HW en SHA-NI) |
-| x86_64 con AVX-512 | ~2.5 GB/s | ~2 GB/s |
-| ARMv8 FEAT_SHA2 | ~4 GB/s | ~2 GB/s |
 
 Usa `update` en flujo continuo para entradas que no quepan cómodamente en memoria; la utilidad de un solo paso `digest` asigna cero búferes adicionales más allá del segmento de entrada.
 

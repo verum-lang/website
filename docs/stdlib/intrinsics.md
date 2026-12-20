@@ -41,33 +41,26 @@ Annotations you will see:
 
 ---
 
-## Unimplemented intrinsic keys
+## Unregistered intrinsic keys {#unimplemented-intrinsic-keys}
 
-A function declared with an unregistered `@intrinsic` key traps when called.
-For example, deriving an Ed25519 public key requires `verum.ed25519.keygen`.
-The diagnostic names the missing key. X25519 scalar multiplication has a
-registered VBC operation.
+A function declared with an unregistered `@intrinsic` key fails closed:
+compiling user code warns on the unknown key, and calling the function raises
+a runtime trap naming the missing key rather than returning a placeholder value.
 
-The following families still have operations without a registered implementation.
-Counts refer to distinct keys in the source tree. Target selection can exclude
-a declaration from a particular build.
+All namespaced `verum.*` intrinsic keys declared in `core/`
+(`verum.io.write_stderr`, `verum.process.exit`, and
+`verum.x25519.scalar_mult`) are registered in the VBC registry, leaving zero
+unimplemented `verum.*` keys in the standard library. Cryptographic primitives
+(SHA-2, SHA-3/SHAKE, BLAKE3, Ed25519, NIST P-256, and post-quantum schemes),
+TLS 1.3, QUIC, HTTP/3, deterministic IEEE 754 floating-point operations
+(`core.math.ieee754_deterministic`), SPIFFE identity, Kubernetes, and
+secret-store clients (`core.security.secrets`) are implemented in pure Verum
+on top of registered VBC primitives rather than unimplemented host intrinsics.
 
-| Family | Keys | Affected code |
-|---|---|---|
-| `verum.crypto.*` | 54 | Accelerated digest and cipher backends |
-| `verum.libm_deterministic.*` | 34 | Reproducible floating-point operations |
-| `verum.quic.*` | 17 | QUIC transport |
-| `verum.tls.*` | 17 | TLS record layer |
-| `verum.k8s.*` | 12 | Kubernetes client |
-| `verum.p256.*` | 10 | NIST P-256 |
-| `verum.bpf.*` | 11 | eBPF program loading |
-| `verum.spiffe.*` | 11 | SPIFFE identity |
-| `verum.h3.*` | 10 | HTTP/3 client and server |
-| `verum.pq.*` | 9 | Post-quantum signatures and key encapsulation |
-| `verum.vault.*` | 9 | Vault secrets |
-
-The [precompiler report](/docs/tooling/cli) identifies affected modules and
-operations in a particular build. A declared API can still fail when called.
+Target selection and tier restrictions still apply (for example, `@llvm_only`
+hardware intrinsics are unavailable in the VBC interpreter). The
+[CLI tooling](/docs/tooling/cli) reports build-specific intrinsic diagnostics
+for the selected target.
 
 ## Conformance status by submodule
 
@@ -81,14 +74,14 @@ per-module deep findings live in `core-tests/intrinsics/<module>/audit.md`.
 | `bitwise` | ✅ complete | Both tiers green (127/127). |
 | `float` | ⚠️ partial | Interp 85 live; 7 pins (`roundeven/rint/nearbyint`, `minimum/maximum`, `is_subnormal`/sign classify need opcodes); AOT libm cluster open (`fneg`/`fms`, `hypot`/`cbrt`/`expm1`/`log1p`/`powi`). |
 | `memory` | ⚠️ partial | Value-level operations and the raw-pointer bridge are covered. `memcpy`, `memmove`, `memset`, `memcmp` and `secure_zero` accept either an integer address or a pointer, and `ptr_is_aligned_to` is available.  |
-| `atomic` | ⚠️ partial | Interp 30/30; AOT 25/30 (compare-and-swap `(observed, succeeded)` tuple under AOT — ATOMIC-CAS-AOT). |
+| `atomic` | ⚠️ partial | Interpreter suite passes; AOT compare-and-swap `(observed, succeeded)` tuple handling and raw-pointer `List`-backed atomic storage remain partial. |
 | `type_info` | partial | Type properties preserve declaration witnesses in both execution tiers. `needs_drop<T>()` reads the declared destruction plan; incomplete witnesses are refused. |
 | `conversion` | ⚠️ partial | Endian byte results have representation failures in the interpreter and AOT; see [byte conversion limitations](#byte-conversion-limitations). Float32 bit reinterpretation also has an AOT limitation. |
 | `control` | ⚠️ partial | Both tiers 36/36; 1 pin (generic `expect<T>` result mis-tag under arithmetic). |
 | `platform` | ✅ complete | Both tiers green. |
 | `tensor` | ⚠️ partial | The full surface runs under the interpreter with real CPU kernels, and its conformance suite passes with nothing skipped. The wire format every tensor intrinsic uses — `[dst][mode?][arg-registers]` — is now one authority shared by the emitter and the interpreter; an earlier audit found roughly thirty of seventy operations had drifted from it, which is why the op tables on this page are verified against the enums rather than maintained by hand. **Ahead of time:** the core operations (`new`, `fill`, `from_slice`, element access, `binop`, `unop`, `matmul`, `reduce`, `reshape`, `transpose`, `softmax`, `clone`) compile to real code; every other operation raises a runtime error naming itself rather than failing at link time. |
 | `simd` / `gpu` | ❔ undocumented | Neither surface is documented yet. `simd` is waiting on a name-resolution defect that makes intrinsic lookup non-deterministic, and on the splat and reduce operations landing; `gpu` is waiting on a correction to its operand shape and on its first conformance suite. Treat both as unavailable rather than as untested. |
-| `lowlevel/*` | ⚠️ partial | Arch files (x86_64/aarch64/kernel/mmio) audit-only (privileged/@llvm_only). The umbrella's cross-platform surface (`CpuCapabilities`, `detect_capabilities()`, SIMD width constants) is suite-covered; **CFG-CONST-SELECT-1** pinned (@cfg on const items takes the fallback branch — `MAX_SIMD_WIDTH` = 128 on aarch64). |
+| `lowlevel/*` | ⚠️ partial | Arch files (x86_64/aarch64/kernel/mmio) are audit-only (privileged/`@llvm_only`). The umbrella's cross-platform surface (`CpuCapabilities`, `detect_capabilities()`, SIMD width constants) is suite-covered; `@cfg` on `const` items currently selects the fallback branch (for example, `MAX_SIMD_WIDTH` evaluates to 128 on aarch64). |
 | `runtime/tier,time,text,mem_raw,cbgr` | ⚠️ partial | Full suites, interp green; see audits for per-module AOT residuals. |
 | `runtime/sync` | ⚠️ partial | Interpreter controls and targeted AOT checks under `--exact` cover the declared reference-tier and mutability signatures. |
 | `runtime/os` | ⚠️ partial | Unit + integration + **property laws** (round-trip identity over a UTF-8 domain, seek algebra, delete lifecycle) — 9/9 interp. |
@@ -96,15 +89,14 @@ per-module deep findings live in `core-tests/intrinsics/<module>/audit.md`.
 | `runtime/tls` | ⚠️ partial | Slot algebra and absent-slot behaviour have regression controls: reading an absent slot returns a null pointer. |
 | `runtime/scripting` | ⚠️ partial | Interpreter controls cover outcome classification, sticky `last_error_kind`, globals, sandbox fuel and List marshaling. AOT reports failed outcome kind 4 because it has no compiler hook. |
 | `runtime/async_ops` / `runtime/syscall` | ❔ undocumented | Deliberate audit-only exceptions: async surface is conformance-tested at `core-tests/async/intrinsics/`; raw syscalls are a portability landmine (platform-specific numbers). |
-| `mod` umbrellas | ⚠️ partial | Explicit re-export lists pinned green. **UMBRELLA-REEXPORT-RESOLVE-1**: wildcard re-exports through umbrella brace-mounts resolve NONDETERMINISTICALLY per run (map-walk name index) — acceptance blocks committed in the suites. |
+| `mod` umbrellas | ⚠️ partial | Explicit re-export lists pass reliably. Wildcard re-exports through umbrella brace-mounts can resolve non-deterministically across runs; prefer explicit re-export lists. |
 
-Open cross-cutting classes: MEM-PTR-DEREF-TIER0-1,
-UMBRELLA-REEXPORT-RESOLVE-1, ARCHIVE-GENERIC-BODY-NIL-1 (baked generic
-bodies vs local twins — fixed by SERIALIZE-STUB-IDENTITY-1/v20 for the
-arithmetic battery; broader sweep pending), LITERAL-SIZED-ALIAS-COERCE-1
-(bare `Int` literals vs `USize`/`ISize` params of baked free fns),
-CFG-CONST-SELECT-1, INTERP-SWEEP-ISOLATION-1 (threads=16 cross-test
-pollution).
+Open cross-cutting limitations: raw-pointer dereferencing under Tier-0
+checks, non-deterministic resolution of wildcard umbrella brace-mounts,
+selected precompiled generic intrinsic bodies outside the arithmetic suite,
+coercion of bare `Int` literals into `USize`/`ISize` parameters on
+precompiled free functions, `@cfg` fallback selection on `const` items, and
+cross-test state isolation under high-concurrency interpreter test runs.
 
 ---
 
@@ -243,13 +235,13 @@ the receiver methods `x.min(y)`, `x.max(y)` and `x.clamp(lo, hi)`.
   `lookup_intrinsic` entry → archived body is a `LoadNil` stub.
 - **(D) Nested-call dispatch — `mul(a, add(b,c))`.** The outer intrinsic is
   mis-computed as the inner one (`a + b + c` instead of `a·(b+c)`).
-- **`ARITH-MISSING-INTRINSICS-1`.** `overflowing_neg/shl/shr`,
+- **Unimplemented arithmetic operations.** `overflowing_neg/shl/shr`,
   `wrapping_div/rem/abs`, `wrapping_next_power_of_two`, `widening_mul[_signed]`,
   `carrying_add`, `borrowing_sub`, `checked_shl/shr`,
   `checked_next_power_of_two`, `ilog10`, `leading_sign_bits`, `saturating_div`
   have no registry/dispatch implementation yet.
 
-Until (A)–(D) are fixed, prefer operator forms (`==`, `<`, `+`, `*`, …) and the
+Until these limitations are resolved, prefer operator forms (`==`, `<`, `+`, `*`, …) and the
 width-specific intrinsics (`saturating_add_u32`, …) over the generic free
 functions.
 
@@ -308,15 +300,11 @@ suite.
 - **`byte_swap_bits` was unregistered.** New `bswap ∘ bitreverse` inline
   sequence.
 
-**Tier-1 (AOT):** the bitwise suite passes **127/127 under `verum test --aot`**.
-This required a systemic compiler fix (`SYSTEMIC-AOT-EAGER-CORE-1`): the test
-harness writes its merged file inside the `core` cog, and
-`load_project_modules` was eager-loading the *whole* `core` crate as a project
-— pulling unreachable stdlib modules into native codegen and aborting on
-undefined leaf functions.  In `Normal` build mode the stdlib `core` cog is now
-served exclusively from the embedded precompiled archive and never
-eager-compiled as a project, which unblocks AOT for **every** `core-tests`
-suite.
+**Tier-1 (AOT):** the bitwise suite passes under `verum test --aot`. In normal
+build mode, the standard library `core` cog is served exclusively from the
+embedded precompiled archive rather than eagerly compiling unreachable stdlib
+modules into native codegen, keeping AOT compilation scoped to reachable
+functions.
 
 ---
 
@@ -398,15 +386,15 @@ Suite: `core-tests/intrinsics/float/`
 - **`epsilon`/`min_positive`/`max_float` → `nil`** — used unregistered
   `@intrinsic` names; now plain IEEE-754 literals.
 
-**Open — interp (need new opcodes):**
+**Open — interpreter (pending dedicated opcodes):**
 
-- `FLOAT-ROUNDMODES-1` — `roundeven`/`rint`/`nearbyint` (round-half-to-even).
-- `FLOAT-MINMAX-1` — `minimum`/`maximum` (IEEE 754-2019, NaN-propagating).
-- `FLOAT-CLASSIFY-1` — `is_subnormal`/`is_sign_negative`/`is_sign_positive`.
+- Round-half-to-even rounding: `roundeven`, `rint`, and `nearbyint`.
+- IEEE 754-2019 NaN-propagating extrema: `minimum` and `maximum`.
+- Additional classification predicates: `is_subnormal`, `is_sign_negative`, and `is_sign_positive`.
 
-**Open — AOT only (`FLOAT-AOT-LIBM-1`, interp green):** `fneg`/`fms` (the
-`PolyNeg` AOT path doesn't negate floats) and the libm-backed
-`hypot`/`cbrt`/`expm1`/`log1p`/`powi` (AOT lowering).
+**Open — AOT only (interpreter passes):** `fneg`/`fms` (polymorphic negation
+does not yet negate floats in AOT lowering) and AOT lowering for
+`hypot`, `cbrt`, `expm1`, `log1p`, and `powi`.
 
 ---
 
@@ -480,12 +468,12 @@ not inter-thread ordering. **No atomic-intrinsic fix was needed** — the full
 operational surface (load/store, `fetch_add/sub/and/or/xor`, `exchange`,
 compare-and-swap, fences) is correct under interp.
 
-**Open — AOT only (`ATOMIC-AOT-RAWPTR-1`):** the 14 operational tests drive
-atomic ops through a `List.as_mut_ptr()` raw pointer; that AOT raw-pointer /
-`List`-backing path fails (even `store`/`load`), so it's the same family as the
-byte-array AOT defect, not the atomic ops. The `MemoryOrder` ADT + ORDERING
-constants + fences pass on both tiers. Inter-thread ordering semantics belong to
-a concurrency suite (out of scope here).
+**Open — AOT only:** operational tests that drive atomic operations through a
+raw pointer obtained from `List.as_mut_ptr()` fail under AOT (including plain
+`store` and `load`) due to the AOT `List`-backed raw-pointer storage path
+rather than the atomic instructions themselves. The `MemoryOrder` type,
+`ORDERING_*` constants, and fences pass on both tiers. Inter-thread ordering
+semantics belong to a concurrency suite (out of scope here).
 
 ---
 
@@ -805,11 +793,9 @@ optimiser but must return their primary operand unchanged: `likely(c)` /
 `unlikely(c)` return `c`, and `expect<T>(v, hint)` returns `v` (the hint is
 advisory only).
 
-**Fix landed (`CONTROL-EXPECT-NIL`):** `likely` / `unlikely` / `expect` all
-lower to `@intrinsic("expect", value, hint)`, which had **no registry entry** —
-so the name resolved to `LoadNil` and every branch-hint call returned `nil`.
-Registered `expect` with the identity-`Mov`-of-first-argument inline sequence
-(it returns the value and ignores the hint operand). Fixed on both tiers.
+`likely`, `unlikely`, and `expect` lower through the registered `expect`
+intrinsic, which returns its first argument unchanged and treats the hint
+operand as advisory on both execution tiers.
 
 Verified green: branch-hint identity (Int / Bool / Text), `nop()` /
 `assume(true)` / `debug_assert(true)` callable no-ops, `random_float()` ∈

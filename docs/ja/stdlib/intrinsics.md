@@ -5,7 +5,7 @@ description: "700以上のコンパイラ組み込み関数 — 算術、ビッ�
 status: partial
 locale: "ja"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "8e42afac8db60021"
+canonicalSha256: "c0afb0542a7c3a35"
 slug: "/ja/docs/stdlib/intrinsics"
 ---
 
@@ -41,27 +41,13 @@ Verum コードと CPU／ランタイム操作を結ぶ、コンパイラ提供�
 
 ---
 
-## 未実装の組み込み関数キー {#unimplemented-intrinsic-keys}
+## 未登録の組み込み関数キー {#unimplemented-intrinsic-keys}
 
-未登録の `@intrinsic` キーで宣言された関数は、呼び出されるとトラップします。例えば、Ed25519 公開鍵の導出には `verum.ed25519.keygen` が必要です。診断メッセージには欠落しているキーの名前が表示されます。X25519 スカラー倍算には登録済みの VBC 命令が存在します。
+未登録の `@intrinsic` キーで宣言された関数はフェイルクローズで動作します。ユーザーコードのコンパイル時には未知のキーについて警告が出力され、実行時に呼び出されるとプレースホルダ値を返すのではなく、欠落しているキー名を示すランタイムトラップが発生します。
 
-以下のファミリには、登録済みの実装を持たない操作がまだ残っています。件数はソースツリー内の重複しないキー数を表します。ターゲット選択によって特定のビルドから宣言が除外される場合があります。
+`core/` 内で宣言されている `verum.*` 名前空間の組み込み関数キー（`verum.io.write_stderr`、`verum.process.exit`、`verum.x25519.scalar_mult`）はすべて VBC レジストリに登録済みであり、標準ライブラリに未実装の `verum.*` キーは 0 件です。暗号プリミティブ（SHA-2、SHA-3/SHAKE、BLAKE3、Ed25519、NIST P-256、および耐量子方式）、TLS 1.3、QUIC、HTTP/3、決定論的 IEEE 754 浮動小数点演算（`core.math.ieee754_deterministic`）、SPIFFE アイデンティティ、Kubernetes、およびシークレットストアクライアント（`core.security.secrets`）は、未実装のホスト組み込み関数ではなく、登録済み VBC プリミティブ上の純粋な Verum で実装されています。
 
-| ファミリ | キー数 | 影響を受けるコード |
-|---|---|---|
-| `verum.crypto.*` | 54 | 高速化されたダイジェストおよび暗号バックエンド |
-| `verum.libm_deterministic.*` | 34 | 再現可能な浮動小数点演算 |
-| `verum.quic.*` | 17 | QUIC トランスポート |
-| `verum.tls.*` | 17 | TLS レコード層 |
-| `verum.k8s.*` | 12 | Kubernetes クライアント |
-| `verum.p256.*` | 10 | NIST P-256 |
-| `verum.bpf.*` | 11 | eBPF プログラムのロード |
-| `verum.spiffe.*` | 11 | SPIFFE アイデンティティ |
-| `verum.h3.*` | 10 | HTTP/3 クライアントおよびサーバ |
-| `verum.pq.*` | 9 | 耐量子署名および鍵カプセル化 |
-| `verum.vault.*` | 9 | Vault シークレット |
-
-[プリコンパイラレポート](/ja/docs/tooling/cli) により、特定のビルドで影響を受けるモジュールと操作を特定できます。宣言された API であっても、呼び出し時に失敗する可能性があります。
+ターゲット選択および実行 Tier による制約は引き続き適用されます（例えば、`@llvm_only` ハードウェア組み込み関数は VBC インタプリタでは利用できません）。選択したターゲットに固有の組み込み関数診断については、[CLI ツール](/ja/docs/tooling/cli) を参照してください。
 
 ## サブモジュール別の適合性ステータス {#conformance-status-by-submodule}
 
@@ -73,14 +59,14 @@ Verum コードと CPU／ランタイム操作を結ぶ、コンパイラ提供�
 | `bitwise` | ✅ 完全対応 | 両 Tier ともグリーン（127/127）。 |
 | `float` | ⚠️ 一部対応 | Interp は 85 件稼働。7 件がピン留め（`roundeven/rint/nearbyint`、`minimum/maximum`、`is_subnormal`/符号分類にオペコードが必要）。AOT libm クラスタは未解決（`fneg`/`fms`、`hypot`/`cbrt`/`expm1`/`log1p`/`powi`）。 |
 | `memory` | ⚠️ 一部対応 | 値レベル操作および生ポインタブリッジがカバーされています。`memcpy`、`memmove`、`memset`、`memcmp`、`secure_zero` は整数アドレスまたはポインタのいずれも受け取り、`ptr_is_aligned_to` も利用可能です。 |
-| `atomic` | ⚠️ 一部対応 | Interp 30/30、AOT 25/30（AOT での compare-and-swap `(observed, succeeded)` タプル — ATOMIC-CAS-AOT）。 |
+| `atomic` | ⚠️ 一部対応 | インタプリタスイートはパスします。AOT での compare-and-swap の `(observed, succeeded)` タプル処理および `List` バッキングの生ポインタによるアトミック格納は一部未対応です。 |
 | `type_info` | 一部対応 | 型プロパティは両方の実行 Tier で宣言ウィットネスを保持します。`needs_drop<T>()` は宣言された破棄計画を読み取ります。不完全なウィットネスは拒否されます。 |
 | `conversion` | ⚠️ 一部対応 | エンディアンバイト変換の結果は、インタープリタおよび AOT の両方で表現上の不具合があります。[バイト変換の制限](#byte-conversion-limitations) を参照してください。Float32 のビット再解釈にも AOT の制限があります。 |
 | `control` | ⚠️ 一部対応 | 両 Tier 36/36。1 件ピン留め（算術演算下におけるジェネリック `expect<T>` 結果のタグ誤り）。 |
 | `platform` | ✅ 完全対応 | 両 Tier ともグリーン。 |
 | `tensor` | ⚠️ 一部対応 | 全サーフェスが実際の CPU カーネルを用いてインタープリタ上で動作し、適合性スイートはスキップなしでパスします。すべてのテンソル組み込み関数が使用するワイヤフォーマット `[dst][mode?][arg-registers]` は、現在エミッタとインタープリタで共有される単一の権威仕様となっています。以前の監査では約 70 操作のうちおよそ 30 個がそこから乖離していたため、このページの演算表は手作業で保守するのではなく列挙型に対して検証されています。**事前コンパイル（AOT）:** コア操作（`new`、`fill`、`from_slice`、要素アクセス、`binop`、`unop`、`matmul`、`reduce`、`reshape`、`transpose`、`softmax`、`clone`）は実際のコードへコンパイルされます。それ以外のすべての操作は、リンク時に失敗するのではなく、自身の名前を示す実行時エラーを発生させます。 |
 | `simd` / `gpu` | ❔ 未文書化 | いずれのサーフェスもまだ文書化されていません。`simd` は組み込み関数ルックアップを非決定的にする名前解決の不具合修正と、splat および reduce 操作の実装待ちです。`gpu` はオペランド形状の修正と最初の適合性スイート待ちです。どちらも未テストではなく利用不可として扱ってください。 |
-| `lowlevel/*` | ⚠️ 一部対応 | アーキテクチャ別ファイル（x86_64/aarch64/kernel/mmio）は監査のみ（特権命令／`@llvm_only`）。アンブレラのクロスプラットフォーム面（`CpuCapabilities`、`detect_capabilities()`、SIMD 幅定数）はスイートでカバーされています。**CFG-CONST-SELECT-1** がピン留めされています（const アイテム上の `@cfg` がフォールバック分岐を取るため、aarch64 上で `MAX_SIMD_WIDTH` = 128 になる）。 |
+| `lowlevel/*` | ⚠️ 一部対応 | アーキテクチャ別ファイル（x86_64/aarch64/kernel/mmio）は監査のみ（特権命令／`@llvm_only`）。アンブレラのクロスプラットフォーム面（`CpuCapabilities`、`detect_capabilities()`、SIMD 幅定数）はスイートでカバーされています。`const` アイテム上の `@cfg` は現在フォールバック分岐を選択します（例えば、aarch64 上で `MAX_SIMD_WIDTH` は 128 と評価されます）。 |
 | `runtime/tier,time,text,mem_raw,cbgr` | ⚠️ 一部対応 | 完全なスイートがあり、interp はグリーンです。モジュール別の AOT 残課題は監査ドキュメントを参照してください。 |
 | `runtime/sync` | ⚠️ 一部対応 | インタープリタのコントロールテストおよび `--exact` 下のターゲットを絞った AOT チェックにより、宣言された参照 Tier と可変性シグネチャがカバーされています。 |
 | `runtime/os` | ⚠️ 一部対応 | 単体テスト＋結合テスト＋**プロパティ則**（UTF-8 ドメイン上の往復恒等性、シーク代数、削除ライフサイクル）— interp で 9/9。 |
@@ -88,9 +74,9 @@ Verum コードと CPU／ランタイム操作を結ぶ、コンパイラ提供�
 | `runtime/tls` | ⚠️ 一部対応 | スロット代数と不在スロットの挙動には回帰コントロールがあります。不在スロットの読み取りはヌルポインタを返します。 |
 | `runtime/scripting` | ⚠️ 一部対応 | インタープリタのコントロールテストは結果分類、スティッキーな `last_error_kind`、グローバル変数、サンドボックス燃料、List マーシャリングをカバーしています。AOT はコンパイラフックスがないため失敗結果種別 4 を報告します。 |
 | `runtime/async_ops` / `runtime/syscall` | ❔ 未文書化 | 意図的な監査のみの例外です。非同期サーフェスは `core-tests/async/intrinsics/` で適合性テストされており、生システムコールは移植性の地雷（プラットフォーム固有の番号）です。 |
-| `mod` アンブレラ | ⚠️ 一部対応 | 明示的な再エクスポートリストはグリーンとしてピン留めされています。**UMBRELLA-REEXPORT-RESOLVE-1**: アンブレラの中括弧マウント経由のワイルドカード再エクスポートは実行ごとに非決定的に解決されます（マップ走査の名前インデックス）。受け入れブロックがスイートにコミット済みです。 |
+| `mod` アンブレラ | ⚠️ 一部対応 | 明示的な再エクスポートリストは安定してパスします。アンブレラの中括弧マウント経由のワイルドカード再エクスポートは実行ごとに非決定的に解決される場合があるため、明示的な再エクスポートリストを優先してください。 |
 
-未解決の横断的な問題クラス: MEM-PTR-DEREF-TIER0-1、UMBRELLA-REEXPORT-RESOLVE-1、ARCHIVE-GENERIC-BODY-NIL-1（ベイク済みジェネリック本体とローカル対の差異 — 算術バッテリに対しては SERIALIZE-STUB-IDENTITY-1/v20 で修正済み、より広範なスイープは保留中）、LITERAL-SIZED-ALIAS-COERCE-1（裸の `Int` リテラル対ベイク済み自由関数の `USize`/`ISize` パラメータ）、CFG-CONST-SELECT-1、INTERP-SWEEP-ISOLATION-1（threads=16 でのテスト間汚染）。
+未解決の横断的な制限事項: Tier-0 チェック下での生ポインタ参照外し、アンブレラの中括弧ワイルドカードマウントの非決定的な解決、算術スイート以外の一部プリコンパイル済みジェネリック組み込み関数本体、プリコンパイル済み自由関数の `USize`/`ISize` パラメータに対する裸の `Int` リテラルの型変換、`const` アイテム上での `@cfg` フォールバック分岐選択、および高並列インタプリタテスト実行時のテスト間状態分離。
 
 ---
 
@@ -187,9 +173,9 @@ wrapping_next_power_of_two<T: Integer>(a) -> T
 
 - **(B) レジストリエントリ欠落 — `is_power_of_two`、`checked_rem`。** `lookup_intrinsic` エントリがないため、アーカイブされた本体が `LoadNil` スタブになっています。
 - **(D) ネスト呼び出しのディスパッチ — `mul(a, add(b,c))`。** 外側の組み込み関数が内側のものとして誤計算されます（`a·(b+c)` ではなく `a + b + c`）。
-- **`ARITH-MISSING-INTRINSICS-1`。** `overflowing_neg/shl/shr`、`wrapping_div/rem/abs`、`wrapping_next_power_of_two`、`widening_mul[_signed]`、`carrying_add`、`borrowing_sub`、`checked_shl/shr`、`checked_next_power_of_two`、`ilog10`、`leading_sign_bits`、`saturating_div` にはまだレジストリ／ディスパッチ実装がありません。
+- **未実装の算術演算。** `overflowing_neg/shl/shr`、`wrapping_div/rem/abs`、`wrapping_next_power_of_two`、`widening_mul[_signed]`、`carrying_add`、`borrowing_sub`、`checked_shl/shr`、`checked_next_power_of_two`、`ilog10`、`leading_sign_bits`、`saturating_div` にはまだレジストリ／ディスパッチ実装がありません。
 
-(A)–(D) が修正されるまでは、ジェネリック自由関数ではなく演算子形式（`==`、`<`、`+`、`*` …）および幅固有の組み込み関数（`saturating_add_u32` …）を優先して使用してください。
+これらの制限事項が解消されるまでは、ジェネリック自由関数ではなく演算子形式（`==`、`<`、`+`、`*` …）および幅固有の組み込み関数（`saturating_add_u32` …）を優先して使用してください。
 
 ---
 
@@ -231,7 +217,7 @@ byte_swap_bits<T>(a) -> T
 - **`clz_u32`/`ctz_u32` が幅を無視していた**（`clz_u32(1)` が `31` ではなく `63` になっていた）。新しい幅対応のインラインシーケンスになりました。
 - **`byte_swap_bits` が未登録だった。** 新しい `bswap ∘ bitreverse` インラインシーケンスを追加しました。
 
-**Tier 1（AOT）:** bitwise スイートは **`verum test --aot` 下で 127/127 パス**します。これにはシステム的なコンパイラ修正（`SYSTEMIC-AOT-EAGER-CORE-1`）が必要でした。テストハーネスがマージ済みファイルを `core` cog 内に書き出していたところ、`load_project_modules` が `core` クレート*全体*をプロジェクトとして先行ロードし、到達不能な標準ライブラリモジュールをネイティブコード生成に引き込んで未定義のリーフ関数でアボートしていました。`Normal` ビルドモードでは、標準ライブラリの `core` cog は埋め込み済みのプリコンパイル済みアーカイブからのみ提供され、プロジェクトとして先行コンパイルされることはなくなり、これにより**すべて**の `core-tests` スイートの AOT 実行のブロックが解除されました。
+**Tier 1（AOT）:** bitwise スイートは `verum test --aot` 下でパスします。通常ビルドモードでは、標準ライブラリの `core` cog は到達不能な標準ライブラリモジュールをネイティブコード生成へ先行コンパイルするのではなく、埋め込み済みのプリコンパイル済みアーカイブからのみ提供されるため、AOT コンパイルの対象は到達可能な関数に限定されます。
 
 ---
 
@@ -301,11 +287,11 @@ min_positive<T>() -> T    max_float<T>() -> T
 
 **未解決 — interp（新しいオペコードが必要）:**
 
-- `FLOAT-ROUNDMODES-1` — `roundeven`/`rint`/`nearbyint`（最近接偶数丸め）。
-- `FLOAT-MINMAX-1` — `minimum`/`maximum`（IEEE 754-2019、NaN 伝播）。
-- `FLOAT-CLASSIFY-1` — `is_subnormal`/`is_sign_negative`/`is_sign_positive`。
+- 最近接偶数丸め: `roundeven`、`rint`、`nearbyint`。
+- IEEE 754-2019 の NaN 伝播極値: `minimum`、`maximum`。
+- 追加の分類述語: `is_subnormal`、`is_sign_negative`、`is_sign_positive`。
 
-**未解決 — AOT のみ（`FLOAT-AOT-LIBM-1`、interp はグリーン）:** `fneg`/`fms`（`PolyNeg` の AOT パスが浮動小数点数を反転しない）および libm 依存の `hypot`/`cbrt`/`expm1`/`log1p`/`powi`（AOT ローワリング）。
+**未解決 — AOT のみ（インタプリタはパス）:** `fneg`/`fms`（多相単項マイナスが AOT ローワリングで浮動小数点数をまだ反転しない）および `hypot`、`cbrt`、`expm1`、`log1p`、`powi` の AOT ローワリング。
 
 ---
 
@@ -359,7 +345,7 @@ atomic_cmpxchg_int / atomic_fetch_add_int
 
 シングルスレッドの適合性テストは、スレッド間の順序付けではなく、生きたアトミックセルに対する各操作の**値セマンティクス**（Read-Modify-Write の結果＋返される直前の値）を検証します。**アトミック組み込み関数自体の修正は不要でした** — 操作サーフェス全体（load/store、`fetch_add/sub/and/or/xor`、exchange、compare-and-swap、fence）は interp 下で正常に動作します。
 
-**未解決 — AOT のみ（`ATOMIC-AOT-RAWPTR-1`）:** 14 件の操作テストは `List.as_mut_ptr()` の生ポインタ経由でアトミック演算を駆動しますが、その AOT 生ポインタ／`List` バッキングのパスが（`store`/`load` でさえ）失敗します。したがってこれはアトミック演算ではなく、バイト配列の AOT 不具合と同じ系列の問題です。`MemoryOrder` ADT ＋ ORDERING 定数＋フェンスは両 Tier でパスします。スレッド間順序付けセマンティクスは並行性スイートの範囲です（ここでは対象外）。
+**未解決 — AOT のみ:** `List.as_mut_ptr()` から取得した生ポインタ経由でアトミック演算を実行する操作テストは、アトミック命令自体ではなく AOT の `List` バッキング生ポインタ格納パスに起因して AOT で失敗します（通常の `store` や `load` も含む）。`MemoryOrder` 型、`ORDERING_*` 定数、およびフェンスは両 Tier でパスします。スレッド間順序付けセマンティクスは並行性スイートの範囲です（ここでは対象外）。
 
 ---
 
@@ -597,7 +583,7 @@ random_u64() -> UInt64
 
 **分岐ヒント**組み込み関数は意味的に透過です。オプティマイザを誘導しますが、主オペランドをそのまま返す必要があります。`likely(c)` / `unlikely(c)` は `c` を返し、`expect<T>(v, hint)` は `v` を返します（ヒントは助言にすぎません）。
 
-**修正済み（`CONTROL-EXPECT-NIL`）:** `likely` / `unlikely` / `expect` はすべて `@intrinsic("expect", value, hint)` へローワリングされますが、これには**レジストリエントリがありませんでした**。そのため名前が `LoadNil` に解決され、すべての分岐ヒント呼び出しが `nil` を返していました。第 1 引数の恒等 `Mov` インラインシーケンス（値を返しヒントオペランドを無視する）として `expect` を登録し、両 Tier で修正されました。
+`likely`、`unlikely`、および `expect` は登録済みの `expect` 組み込み関数へローワリングされ、両方の実行 Tier で第 1 引数をそのまま返し、ヒントオペランドは助言情報としてのみ扱います。
 
 グリーン検証済み: 分岐ヒントの恒等性（Int / Bool / Text）、呼び出し可能なノーオペレーション `nop()` / `assume(true)` / `debug_assert(true)`、`random_float()` ∈ `[0.0, 1.0)`、非定数の `random_u64()`、および現実的な制御フロー（`likely` なホットループ、`unlikely` な希少分岐）に埋め込まれたヒントがヒントなし形式と同一の結果を計算すること。
 

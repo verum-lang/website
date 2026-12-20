@@ -5,7 +5,7 @@ description: "階層化数学スタック — libm、線形代数、微分積分
 status: partial
 locale: "ja"
 canonicalId: "stdlib/math"
-canonicalSha256: "4baba30c6131451c"
+canonicalSha256: "92bb57e09a0c434c"
 slug: "/ja/docs/stdlib/math"
 ---
 
@@ -94,11 +94,7 @@ $e$ の $x$ 乗引く 1 には `expm1(x)` を、binary32 には `expm1f(x)` を�
 
 実装では整数演算を用いて結果の境界を挟み込みます。自然指数関数では、まず $\ln(2)$ の倍数を減算した後の剰余を区間として囲い込みます。両端点が非正規化数の結果も含め同じ値に丸められるまで精度を上げていきます。両端点が一致する前に精度予算を使い切った場合、演算はパニックします。
 
-:::caution{title="その他の決定論的演算"}
-
-`core/math/ieee754_deterministic.vr` 内のその他の関数は、レジストリエントリを持たない `verum.libm_deterministic.*` 演算を呼び出します。これらの関数を呼び出すとパニックが発生します。汎用的な超越関数については `core.math.libm` を参照してください。プラットフォーム間で最下位ビットに差異が生じる場合があります。
-
-:::
+残りの三角関数（`sin`、`cos`、`tan`、`asin`、`acos`、`atan`、`atan2`）、双曲線関数（`sinh`、`cosh`、`tanh`）、対数関数（`ln`、`log2`、`log10`、`ln1p`）、およびべき乗関数（`pow`）と、それらの binary32 版 `*f` も同様に `core/math/ieee754_deterministic.vr` で純粋な Verum として実装されています。登録済みの `sqrt_f64`/`sqrt_f32` および `f{32,64}_{to,from}_bits` 組み込み関数のみを基盤とした適応型固定小数点包含演算を用いています。厳密なビット一致丸めを必要としない高速な汎用超越関数については、`core.math.libm` または `core.math.elementary` を参照してください。
 
 ### `math.integers` {#math-integers}
 

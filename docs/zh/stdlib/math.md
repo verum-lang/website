@@ -5,7 +5,7 @@ description: "分层数学栈 —— libm、线性代数、微积分、张量、
 status: partial
 locale: "zh"
 canonicalId: "stdlib/math"
-canonicalSha256: "4baba30c6131451c"
+canonicalSha256: "92bb57e09a0c434c"
 slug: "/zh/docs/stdlib/math"
 ---
 
@@ -85,11 +85,7 @@ fn main() {
 
 该实现使用整数算术对结果进行边界限定。对于自然指数，它首先将减去 ln(2) 的倍数后的余数包裹在区间内。随后逐步提高精度，直到两个端点舍入到相同的值（包括次正规数结果）。如果在端点一致之前精度预算耗尽，该操作会触发 panic。
 
-:::caution{title="其他确定性运算"}
-
-`core/math/ieee754_deterministic.vr` 中的其他函数调用了没有注册表项的 `verum.libm_deterministic.*` 操作。调用这些函数之一会触发 panic。对于通用超越函数，请参见 `core.math.libm`。跨平台结果的最后几位可能存在差异。
-
-:::
+其余的三角函数（`sin`、`cos`、`tan`、`asin`、`acos`、`atan`、`atan2`）、双曲函数（`sinh`、`cosh`、`tanh`）、对数函数（`ln`、`log2`、`log10`、`ln1p`）和幂函数（`pow`），以及它们对应的 binary32 `*f` 版本，同样在 `core/math/ieee754_deterministic.vr` 中以纯 Verum 实现，使用仅构建于已注册的 `sqrt_f64`/`sqrt_f32` 和 `f{32,64}_{to,from}_bits` 内建函数之上的自适应定点区间包围算法。对于不要求严格逐位精确舍入的更快速通用超越函数，请参见 `core.math.libm` 或 `core.math.elementary`。
 
 ### `math.integers` {#math-integers}
 

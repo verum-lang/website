@@ -4,7 +4,7 @@ title: 言語規則（Language Laws）
 description: "欠陥クラス全体を表現不可能にする整形式規則 — コンストラクタ可視性ホライズンと真偽値等価性の明確化。"
 locale: "ja"
 canonicalId: "language/language-laws"
-canonicalSha256: "5d32b3ddcc851c82"
+canonicalSha256: "6eb710511af9503b"
 slug: "/ja/docs/language/language-laws"
 ---
 
@@ -79,22 +79,15 @@ fn flagged() -> SomeOtherEnum {
 
 診断コード：`E430`（ホライズン外。候補の所有者一覧を "did-you-mean" として表示）および `E431`（ホライズン内の 2 つの型が同じコンストラクタを宣言している — 曖昧さを解消するために修飾すること）。
 
-:::warning{title="`E431` はまだ存在しません"}
-`E431` はレジストリのどのエントリにもどの発行箇所にも存在しない一方、同じレジストリの同じ箇所に記載されている `E430` と `E432` は両方とも実装されています。
-
-それが記述する状況はまったく診断されず、ソースコード上の出現順によって暗黙に解決されます。
-
 ```verum
 public type A is Pending | Done;
 public type B is Pending | Failed;
 
-let x = Pending;      // 警告なしでコンパイルが通り、最後の宣言者である B に束縛される
+let x = Pending;      // E431: bare constructor 'Pending' is ambiguous between visible owners A, B
+let y = A.Pending;    // 明示的な修飾：曖昧さなし
 ```
 
-その `x` を `A` を取る関数に渡すと拒否され、`B` を取る関数には受け入れられます。2 つの宣言の順序を入れ替えると、答えも入れ替わります。
-
-この診断が実装されるまでは、ホライズン内の複数の型が同じ名前を宣言している場合、`A.Pending` のようにコンストラクタを修飾してください。このページが述べているのは意図された規則であり、コンパイラはまだそれを強制していません。
-:::
+`E431` は宣言順に関係なく発行されます。`A` と `B` を入れ替えても一方の所有者を暗黙に選ぶのではなく、同じ曖昧性診断が出力されます。デフォルトの **warn** 段階では型チェッカーが `E431` を報告し、バイトコードへのローワリングも未解決の曖昧なコンストラクタを拒否します。`VERUM_LANGUAGE_LAWS=strict` では `E431` はハードエラーになります。期待される所有者型（関数パラメータや戻り値型注釈など）を与えるか、`A.Pending` のようにコンストラクタを修飾すると曖昧さなく解決されます。
 
 ## 規則 2 — 真偽値等価性の明確化 {#law-2-boolean-equality-clarity}
 

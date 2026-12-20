@@ -90,12 +90,10 @@ Three hash families ship as first-class primitives:
 | SHAKE128 / SHAKE256 | 168 B / 136 B (rate) | arbitrary (XOF) | ML-KEM / ML-DSA matrix and seed expansion |
 | BLAKE3 | 64 B | 32 B (default) / arbitrary (XOF) | content addressing, IPFS CIDv1, Merkle commitment, fast streaming |
 
-All variants are natively constant-time and route hot-path
-compression through `@intrinsic` so SIMD / hardware-acceleration
-backends activate at link time (`@cfg(feature = "crypto-accel")`
-binds SHA-NI / ARMv8 SHA-2 Crypto Extensions for SHA-2; BLAKE3
-selects between the BLAKE3-team upstream / NEON / AVX2 / AVX-512
-backends per the runtime feature-flag set).
+All three families — SHA-2 (`sha256`, `sha384`, `sha512`), SHA-3 / SHAKE
+(`sha3`), and BLAKE3 (`blake3`) — are implemented in pure Verum using
+branch-free, constant-time integer arithmetic, with no external C
+dependencies and no separate host crypto-intrinsic dispatch.
 
 ## API surface
 
@@ -367,25 +365,16 @@ indefinitely-long stream).
 Trees are *parallelisable*: independent chunks compress in parallel,
 and the merge pass is a logarithmic fold.
 
-### Backend dispatch
+### Implementation {#backend-dispatch}
 
-Hot loops route through `@intrinsic("verum.crypto.blake3_*")`:
+`core.hash.crypto.blake3` uses a single pure-Verum implementation
+(`compress`) for block compression, chunk chaining, parent merges, and XOF
+output extraction. It does not dispatch to `verum.crypto.blake3_*`
+intrinsics or external C/SIMD libraries.
 
-* `verum.crypto.blake3_compress` — single-block compression
-  function. Backend choice (BLAKE3-team upstream / NEON / AVX2 /
-  AVX-512) is selected by the runtime feature-flag set at link time.
-* `verum.crypto.blake3_compress_chunks` — process N consecutive
-  chunks in parallel (uses SIMD lanes for chunk-level parallelism).
-* `verum.crypto.blake3_compress_parents` — same shape for the
-  merge pass.
-* `verum.crypto.blake3_finalize_xof` — extract `n` bytes from XOF
-  state.
-
-When no backend feature flag is selected, a pure-Verum reference
-path (`compress_reference`) provides correctness. Reference
-throughput is ~150–400 MB/s on modern x86-64; sufficient for
-handshakes / per-message hashing but not for bulk hashing.
-Production deployments should always enable an accelerated backend.
+The full BLAKE3 tree and seven-round compression function execute
+sequentially in constant-time `UInt32` arithmetic, so identical pure-Verum
+code runs under both the VBC interpreter and the native AOT backend.
 
 ### Constants
 
@@ -413,20 +402,14 @@ a MAC (`keyed_hash`).
 
 ## Performance
 
-Reference throughput (pure Verum, no acceleration):
+SHA-2, SHA-3/SHAKE, and BLAKE3 execute through their pure-Verum
+implementations without external C or hardware-crypto libraries. Representative
+pure-Verum reference throughput:
 
 | Platform | SHA-256 | SHA-384/512 |
 |---|---|---|
 | x86_64 (Zen 4, 4.5 GHz) | ~300 MB/s | ~200 MB/s |
 | ARM Neoverse N1 | ~200 MB/s | ~150 MB/s |
-
-Accelerated (`@cfg(feature = "crypto-accel")`):
-
-| Platform | SHA-256 | SHA-384/512 |
-|---|---|---|
-| x86_64 with SHA-NI | ~3 GB/s | — (no HW accel in SHA-NI) |
-| x86_64 with AVX-512 | ~2.5 GB/s | ~2 GB/s |
-| ARMv8 FEAT_SHA2 | ~4 GB/s | ~2 GB/s |
 
 Use streaming `update` for inputs that don't fit comfortably in
 memory; the one-shot `digest` convenience allocates zero extra

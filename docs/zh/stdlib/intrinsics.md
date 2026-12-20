@@ -5,7 +5,7 @@ description: "700+ 个编译器内建函数——涵盖算术、位运算、浮�
 status: partial
 locale: "zh"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "8e42afac8db60021"
+canonicalSha256: "c0afb0542a7c3a35"
 slug: "/zh/docs/stdlib/intrinsics"
 ---
 
@@ -41,27 +41,13 @@ slug: "/zh/docs/stdlib/intrinsics"
 
 ---
 
-## 未实现的内建键 {#unimplemented-intrinsic-keys}
+## 未注册的内建键 {#unimplemented-intrinsic-keys}
 
-如果函数声明使用了未注册的 `@intrinsic` 键，在调用时会触发陷阱（trap）。例如，派生 Ed25519 公钥需要 `verum.ed25519.keygen`，而诊断信息会给出缺失的键名。X25519 标量乘法则已具备注册的 VBC 操作。
+使用未注册 `@intrinsic` 键声明的函数会以安全关闭（fail-closed）方式处理：编译用户代码时会对未知键发出警告，调用该函数时则会触发标明缺失键名的运行时陷阱（trap），而不是返回占位值。
 
-以下函数族仍包含尚未注册实现的操作。计数对应源码树中不同键的数量；目标选择可能会将某个声明从特定构建中排除。
+`core/` 中声明的全部 `verum.*` 命名空间内建键（`verum.io.write_stderr`、`verum.process.exit` 与 `verum.x25519.scalar_mult`）均已在 VBC 注册表中注册，标准库中未实现的 `verum.*` 键数量为零。密码学原语（SHA-2、SHA-3/SHAKE、BLAKE3、Ed25519、NIST P-256 以及后量子方案）、TLS 1.3、QUIC、HTTP/3、确定性 IEEE 754 浮点运算（`core.math.ieee754_deterministic`）、SPIFFE 身份、Kubernetes 以及密钥存储客户端（`core.security.secrets`）均在已注册 VBC 原语之上以纯 Verum 实现，而非依赖未实现的宿主内建函数。
 
-| 函数族 | 键数量 | 受影响的代码 |
-|---|---|---|
-| `verum.crypto.*` | 54 | 加速摘要与密码后端 |
-| `verum.libm_deterministic.*` | 34 | 可复现浮点运算 |
-| `verum.quic.*` | 17 | QUIC 传输 |
-| `verum.tls.*` | 17 | TLS 记录层 |
-| `verum.k8s.*` | 12 | Kubernetes 客户端 |
-| `verum.p256.*` | 10 | NIST P-256 |
-| `verum.bpf.*` | 11 | eBPF 程序加载 |
-| `verum.spiffe.*` | 11 | SPIFFE 身份 |
-| `verum.h3.*` | 10 | HTTP/3 客户端与服务端 |
-| `verum.pq.*` | 9 | 后量子签名与密钥封装 |
-| `verum.vault.*` | 9 | Vault 密钥管理 |
-
-[预编译器报告](/zh/docs/tooling/cli)会标出特定构建中受影响的模块和操作。即使某项 API 已声明，在调用时仍可能失败。
+目标选择与执行层级限制仍然适用（例如，`@llvm_only` 硬件内建函数在 VBC 解释器中不可用）。[CLI 工具](/zh/docs/tooling/cli)会报告所选目标特定的内建诊断信息。
 
 ## 各子模块一致性状态 {#conformance-status-by-submodule}
 
@@ -73,14 +59,14 @@ slug: "/zh/docs/stdlib/intrinsics"
 | `bitwise` | ✅ complete | 双层全绿（127/127）。 |
 | `float` | ⚠️ partial | 解释器 85 项在线；7 项挂起（`roundeven/rint/nearbyint`、`minimum/maximum`、`is_subnormal`/符号分类需要新操作码）；AOT libm 集群未完成（`fneg`/`fms`、`hypot`/`cbrt`/`expm1`/`log1p`/`powi`）。 |
 | `memory` | ⚠️ partial | 值级操作与原始指针桥接已覆盖。`memcpy`、`memmove`、`memset`、`memcmp` 和 `secure_zero` 均接受整数地址或指针，且 `ptr_is_aligned_to` 可用。 |
-| `atomic` | ⚠️ partial | 解释器 30/30；AOT 25/30（AOT 下的 compare-and-swap `(observed, succeeded)` 元组存在缺陷 — ATOMIC-CAS-AOT）。 |
+| `atomic` | ⚠️ partial | 解释器套件通过；AOT 下 compare-and-swap 的 `(observed, succeeded)` 元组处理及基于 `List` 原始指针的原子存储仍为部分支持。 |
 | `type_info` | partial | 类型属性在两个执行层中均保留声明见证。`needs_drop<T>()` 会读取声明的析构计划；不完整的见证会被拒绝。 |
 | `conversion` | ⚠️ partial | 字节序结果在解释器和 AOT 中存在表示失败问题；参见[字节转换限制](#byte-conversion-limitations)。Float32 位重解释同样存在 AOT 限制。 |
 | `control` | ⚠️ partial | 双层 36/36；1 项挂起（泛型 `expect<T>` 在算术运算中结果标签错误）。 |
 | `platform` | ✅ complete | 双层全绿。 |
 | `tensor` | ⚠️ partial | 完整接口已在解释器中通过真实 CPU 内核运行，且其一致性测试套件全部通过，无跳过项。所有张量内建函数使用的线格式 `[dst][mode?][arg-registers]` 现已成为发射器与解释器共享的单一权威规范；早期审计发现约七十个操作中有三十个偏离了该格式，因此本页中的操作表均直接对照枚举验证，而非手工维护。**提前编译 (AOT)：** 核心操作（`new`、`fill`、`from_slice`、元素访问、`binop`、`unop`、`matmul`、`reduce`、`reshape`、`transpose`、`softmax`、`clone`）会编译为真实代码；其余操作均会在运行时抛出标明自身名称的错误，而不是在链接时失败。 |
 | `simd` / `gpu` | ❔ undocumented | 两个接口均尚未正式文档化。`simd` 正在等待修复一个导致内建查找不确定的名称解析缺陷，以及等待 splat 与 reduce 操作落地；`gpu` 正在等待操作数形态修正及首个一致性测试套件。请将两者视为暂不可用，而非仅仅未测试。 |
-| `lowlevel/*` | ⚠️ partial | 架构文件（x86_64/aarch64/kernel/mmio）仅作审计（特权指令/@llvm_only）。伞状模块的跨平台接口（`CpuCapabilities`、`detect_capabilities()`、SIMD 宽度常量）已由套件覆盖；**CFG-CONST-SELECT-1** 已定位（const 项上的 `@cfg` 会走回退分支——在 aarch64 上 `MAX_SIMD_WIDTH` = 128）。 |
+| `lowlevel/*` | ⚠️ partial | 架构文件（x86_64/aarch64/kernel/mmio）仅作审计（特权指令/@llvm_only）。伞状模块的跨平台接口（`CpuCapabilities`、`detect_capabilities()`、SIMD 宽度常量）已由套件覆盖；`const` 项上的 `@cfg` 目前会选择回退分支（例如在 aarch64 上 `MAX_SIMD_WIDTH` 求值为 128）。 |
 | `runtime/tier,time,text,mem_raw,cbgr` | ⚠️ partial | 完整套件，解释器全绿；各模块的 AOT 遗留问题参见对应审计。 |
 | `runtime/sync` | ⚠️ partial | 解释器控制项与 `--exact` 下的定向 AOT 检查覆盖了所声明的引用层与可变性签名。 |
 | `runtime/os` | ⚠️ partial | 单元测试 + 集成测试 + **性质定律**（UTF-8 域上的往返恒等性、seek 代数、删除生命周期）—— 解释器 9/9。 |
@@ -88,9 +74,9 @@ slug: "/zh/docs/stdlib/intrinsics"
 | `runtime/tls` | ⚠️ partial | 槽位代数与缺失槽位行为已有回归控制：读取缺失槽位会返回空指针。 |
 | `runtime/scripting` | ⚠️ partial | 解释器控制项覆盖结果分类、粘性 `last_error_kind`、全局变量、沙箱 fuel 及 List 编组。由于缺乏编译器钩子，AOT 会报告失败结果类型 4。 |
 | `runtime/async_ops` / `runtime/syscall` | ❔ undocumented | 有意保留的仅审计例外：异步接口在 `core-tests/async/intrinsics/` 中进行一致性测试；原始系统调用则是可移植性雷区（系统调用号因平台而异）。 |
-| `mod` umbrellas | ⚠️ partial | 显式重导出列表已固定为绿灯。**UMBRELLA-REEXPORT-RESOLVE-1**：通过伞状模块花括号挂载进行的通配符重导出在每次运行时解析具有不确定性（受 map 遍历名称索引影响）—— 套件中已提交验收阻断项。 |
+| `mod` umbrellas | ⚠️ partial | 显式重导出列表运行稳定。通过伞状模块花括号挂载进行的通配符重导出在不同运行之间可能出现不确定解析；请优先使用显式重导出列表。 |
 
-跨模块开放缺陷类别：MEM-PTR-DEREF-TIER0-1、UMBRELLA-REEXPORT-RESOLVE-1、ARCHIVE-GENERIC-BODY-NIL-1（烘焙泛型体与本地孪生体不一致——针对算术测试集已由 SERIALIZE-STUB-IDENTITY-1/v20 修复；更大范围清查待定）、LITERAL-SIZED-ALIAS-COERCE-1（裸 `Int` 字面量与烘焙自由函数的 `USize`/`ISize` 参数）、CFG-CONST-SELECT-1、INTERP-SWEEP-ISOLATION-1（threads=16 时的跨测试污染）。
+跨模块开放限制：Tier-0 检查下的原始指针解引用、伞状模块花括号通配符挂载的不确定解析、算术套件之外的部分预编译泛型内建函数体、裸 `Int` 字面量向预编译自由函数 `USize`/`ISize` 参数的隐式转换、`const` 项上 `@cfg` 的回退分支选择，以及高并发解释器测试运行中的跨测试状态隔离。
 
 ---
 
@@ -184,9 +170,9 @@ wrapping_next_power_of_two<T: Integer>(a) -> T
 
 - **(B) 缺失注册表条目 —— `is_power_of_two`、`checked_rem`。** 缺少 `lookup_intrinsic` 条目 → 归档体为 `LoadNil` 存根。
 - **(D) 嵌套调用分发 —— `mul(a, add(b,c))`。** 外层内建函数被错误计算为内层函数（得到 `a + b + c` 而非 `a·(b+c)`）。
-- **`ARITH-MISSING-INTRINSICS-1`。** `overflowing_neg/shl/shr`、`wrapping_div/rem/abs`、`wrapping_next_power_of_two`、`widening_mul[_signed]`、`carrying_add`、`borrowing_sub`、`checked_shl/shr`、`checked_next_power_of_two`、`ilog10`、`leading_sign_bits`、`saturating_div` 尚无注册表/分发实现。
+- **未实现的算术操作。** `overflowing_neg/shl/shr`、`wrapping_div/rem/abs`、`wrapping_next_power_of_two`、`widening_mul[_signed]`、`carrying_add`、`borrowing_sub`、`checked_shl/shr`、`checked_next_power_of_two`、`ilog10`、`leading_sign_bits`、`saturating_div` 尚无注册表/分发实现。
 
-在 (A)–(D) 修复之前，请优先使用运算符形式（`==`、`<`、`+`、`*` 等）和指定位宽的内建函数（`saturating_add_u32` 等），而非泛型自由函数。
+在这些限制解决之前，请优先使用运算符形式（`==`、`<`、`+`、`*` 等）和指定位宽的内建函数（`saturating_add_u32` 等），而非泛型自由函数。
 
 ---
 
@@ -228,8 +214,7 @@ byte_swap_bits<T>(a) -> T
 - **`clz_u32`/`ctz_u32` 曾忽略位宽**（`clz_u32(1)` 曾为 `63` 而非 `31`）。已采用位宽正确的新内联序列。
 - **`byte_swap_bits` 曾未注册。** 已新增 `bswap ∘ bitreverse` 内联序列。
 
-**Tier 1 (AOT)：** 位运算套件在 `verum test --aot` 下通过 **127/127**。
-这得益于一项系统级编译器修复（`SYSTEMIC-AOT-EAGER-CORE-1`）：测试框架会将合并后的文件写入 `core` cog 中，而 `load_project_modules` 曾把*整个* `core` crate 作为项目进行急切加载——将不可达的标准库模块拉入原生代码生成并因未定义叶子函数而中止。在 `Normal` 构建模式下，标准库 `core` cog 现已完全由内嵌的预编译归档提供，绝不会作为项目被急切编译，从而为**所有** `core-tests` 套件解除了 AOT 阻塞。
+**Tier 1 (AOT)：** 位运算套件在 `verum test --aot` 下通过。在常规构建模式下，标准库 `core` cog 完全由内嵌的预编译归档提供，而不会将不可达的标准库模块急切编译到原生代码生成中，从而使 AOT 编译范围仅限于可达函数。
 
 ---
 
@@ -299,11 +284,11 @@ min_positive<T>() -> T    max_float<T>() -> T
 
 **未解决 —— 解释器（需要新操作码）：**
 
-- `FLOAT-ROUNDMODES-1` —— `roundeven`/`rint`/`nearbyint`（向偶数半舍入）。
-- `FLOAT-MINMAX-1` —— `minimum`/`maximum`（IEEE 754-2019，传播 NaN）。
-- `FLOAT-CLASSIFY-1` —— `is_subnormal`/`is_sign_negative`/`is_sign_positive`。
+- 向偶数半舍入：`roundeven`、`rint` 和 `nearbyint`。
+- IEEE 754-2019 传播 NaN 的极值：`minimum` 和 `maximum`。
+- 其余分类谓词：`is_subnormal`、`is_sign_negative` 和 `is_sign_positive`。
 
-**未解决 —— 仅限 AOT（`FLOAT-AOT-LIBM-1`，解释器已绿）：** `fneg`/`fms`（`PolyNeg` 的 AOT 路径未对浮点数取反）以及依赖 libm 的 `hypot`/`cbrt`/`expm1`/`log1p`/`powi`（AOT 降级）。
+**未解决 —— 仅限 AOT（解释器通过）：** `fneg`/`fms`（多态取反在 AOT 降级中尚未对浮点数取反）以及 `hypot`、`cbrt`、`expm1`、`log1p`、`powi` 的 AOT 降级。
 
 ---
 
@@ -357,7 +342,7 @@ atomic_cmpxchg_int / atomic_fetch_add_int
 
 单线程一致性测试在活跃原子单元格上固定了每项操作的**值语义**（读-改-写结果 + 返回的旧值），而不涉及跨线程内存序。**无需修复任何原子内建函数** —— 完整操作接口（load/store、`fetch_add/sub/and/or/xor`、`exchange`、compare-and-swap、屏障）在解释器下均正确。
 
-**未解决 —— 仅限 AOT（`ATOMIC-AOT-RAWPTR-1`）：** 14 项操作测试通过 `List.as_mut_ptr()` 原始指针驱动原子操作；该 AOT 原始指针 / `List` 底层存储路径会失败（甚至包括 `store`/`load`），因此这与字节数组 AOT 缺陷属于同一类问题，而非原子操作本身的问题。`MemoryOrder` ADT + ORDERING 常量 + 屏障在双层均已通过。跨线程内存序语义属于并发测试套件（不在此处范围之内）。
+**未解决 —— 仅限 AOT：** 通过 `List.as_mut_ptr()` 获得的原始指针驱动原子操作的操作测试在 AOT 下会失败（包括普通的 `store` 与 `load`），其原因在于 AOT 中由 `List` 支持的原始指针存储路径，而非原子指令本身。`MemoryOrder` 类型、`ORDERING_*` 常量与内存屏障在双层均已通过。跨线程内存序语义属于并发测试套件（不在此处范围之内）。
 
 ---
 
@@ -595,7 +580,7 @@ random_u64() -> UInt64
 
 **分支提示**内建函数在语义上是透明的——它们引导优化器，但必须原样返回其主操作数：`likely(c)` / `unlikely(c)` 返回 `c`，`expect<T>(v, hint)` 返回 `v`（提示仅作建议）。
 
-**已落地修复（`CONTROL-EXPECT-NIL`）：** `likely` / `unlikely` / `expect` 均降级为 `@intrinsic("expect", value, hint)`，此前它**没有注册表条目**——因此该名称会解析为 `LoadNil`，导致所有分支提示调用都返回 `nil`。现已使用仅对第一参数执行恒等 `Mov` 的内联序列注册 `expect`（它返回该值并忽略提示操作数）。已在双层修复。
+`likely`、`unlikely` 和 `expect` 均通过已注册的 `expect` 内建函数降级，在两个执行层上都会原样返回第一个参数，并将提示操作数仅视为建议。
 
 已验证绿灯：分支提示恒等性（Int / Bool / Text）、`nop()` / `assume(true)` / `debug_assert(true)` 可调用空操作、`random_float()` ∈ `[0.0, 1.0)`、`random_u64()` 非常量，以及嵌入真实控制流中的提示（`likely` 热循环、`unlikely` 罕见分支）与无提示形式计算出完全相同的结果。
 

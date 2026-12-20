@@ -3,7 +3,7 @@ title: 診断コード
 description: 遭遇する可能性が最も高い診断コード、その意味、および一般的な原因。
 locale: "ja"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "0d313d04b9999faa"
+canonicalSha256: "b40e9f2cf6a40412"
 slug: "/ja/docs/reference/diagnostics"
 ---
 
@@ -132,17 +132,17 @@ error<E102>: Function requires at least 5 arguments, got 4 (calling `verify_pss_
 | `E203` | モジュールが見つからない | **いいえ** — 以下を参照 |
 | `E204` | 循環定数依存 | はい |
 
-:::warning{title="これら 4 つのうち 3 つは発火しません"}
-出力箇所があるのは `E201` のみです。`E200`、`E202`、`E203` は何も生成しないレジストリエントリであり、それらが示す条件は代わりに**型**エラーコードによって報告されます:
+:::note{title="存在しないインポートやモジュールは E401 と E402 で報告されます"}
+`E201`（循環インポート）、`E202`（可視性エラー — モジュールおよびフィールドの可視性を強制）、`E204`（循環定数依存）は型チェッカーによって実際に発行されます。
+
+一方で `E200` と `E203` は発行箇所を持たないレジストリエントリです。存在しないモジュールやインポート対象シンボルは、代わりに `E4xx` 型エラーコードで報告されます:
 
 ```verum
 mount core.zzz.nothing;                      // error<E402>: module `core.zzz` not found
 mount core.collections.list.{NoSuchSymbol};  // error<E401>: cannot find `NoSuchSymbol` in module …
 ```
 
-そのため、「module not found」に遭遇して `E203` を調べた読者はコンパイラが決して表示しないコードを見ることになり、実際に表示されたコードである `E402` は下の「型」のセクションに「モジュールが見つからない。また `Send` が実装されていない、および…」と記載されています。1 つのコードが複数の役割を担っています。
-
-`E202` がまったく発火しないのは、インポートのプライバシーが一切強制されていないためです。[言語 / モジュール](/ja/docs/language/modules)にある 5 段階の可視性表は意図のドキュメントであり、実際のチェックのドキュメントではありません。
+`mount` 文でモジュール未検出の `E402` やシンボル未検出の `E401` に遭遇した場合は、下の `E4xx` 表を参照してください。これらのコードはモジュール解決エラー以外にも複数の意味を担っています。
 :::
 
 ## メモリ — `E3xx` {#memory-e3xx}

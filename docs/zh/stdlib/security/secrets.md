@@ -4,29 +4,21 @@ title: "secrets — Vault / 云密钥存储"
 description: "统一的 SecretStore 协议，支持 AWS Secrets Manager、GCP Secret Manager 和 HashiCorp Vault 后端。"
 locale: "zh"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "be5f995ab19e3763"
+canonicalSha256: "140d30c4b4b5bad0"
 slug: "/zh/docs/stdlib/security/secrets"
 ---
 
 # `core.security.secrets` — 密钥存储 {#core-security-secrets-secret-stores}
 
-:::caution{title="当前构建中密钥存储客户端没有后端实现"}
+:::note{title="纯 Verum HTTPS 传输与配置"}
 
-`VaultClient`、AWS Secrets Manager 客户端与 GCP Secret Manager 客户端均为已声明接口：三者中的**每一个**方法体都是一个当前构建尚未实现的运行时内部原语（intrinsic）。其中 `core/security/secrets/vault.vr` 最为直观 —— `connect`、`kv_read`、`kv_write`、`kv_delete`、`kv_list`、`transit_encrypt`、`transit_decrypt`、`renew_token` 和 `close` 这九个方法对应九个 `@intrinsic("verum.vault.…")` 调用，而全部九个键都处于冻结的未实现集合中。
+`VaultClient`、`AwsSecretsClient` 与 `GcpSecretsClient` 均基于 `core.net.http1_client`（`Http1Client`）与纯 Verum 实现的 TLS 1.3（`core.net.tls`）以纯 Verum 编写，不依赖外部 C 库，也不依赖未实现的宿主内建函数：
 
-因此，调用会在发生任何网络 I/O 之前停止，并伴随一个指明该键名的 panic —— 形态与在同级模块系列上测得的一致：
+- **`VaultClient`**（`core.security.secrets.vault`）通过 HTTP/HTTPS 访问配置的 `VaultConfig.address`，支持 Token、AppRole 与 Kubernetes JWT 认证、KV v2 操作、Transit 加解密以及租约续期。
+- **`AwsSecretsClient`**（`core.security.secrets.aws`）使用 AWS SigV4 对发往 `https://secretsmanager.<region>.amazonaws.com`（或用于本地端点的 `AWS_ENDPOINT_URL_SECRETSMANAGER` / `AWS_ENDPOINT_URL`）的请求进行签名。
+- **`GcpSecretsClient`**（`core.security.secrets.gcp`）通过来自服务账号 JSON 密钥（纯 Verum RS256 JWT 断言）、Application Default Credentials 或显式 Bearer 令牌的 OAuth2 Bearer 令牌与 `https://secretmanager.googleapis.com`（或 `GCP_SECRET_MANAGER_ENDPOINT`）通信。
 
-```
--> Panic: @intrinsic("verum.pq.ml_kem_keygen") is not implemented in
-   this build (called from ml_kem_keygen); it has no registry entry,
-   so there is no value to return
-```
-
-为了精确说明其中的差异（因为这一点很重要）：上方的 panic 文本是由运行同级模块产生的。Vault、AWS 和 GCP 调用经过了**代码审阅**而非实际运行 —— 它们是 `async` 的，需要运行时才能执行到。已核实的事实是：它们的每一个方法体都是一个未实现的内部原语。
-
-**当前可用的部分：** 配置与引用类型 —— `VaultConfig`、`VaultAuth`、`SecretReference` 以及轮换/缓存策略结构 —— 均为普通 Verum 代码。现在就可以编写和审查集成接线与策略代码。
-
-一旦实现 `verum.vault.*`、`verum.aws.secretsmanager_*` 或 `verum.gcp.secretmanager_*` 内部原语，此说明即不再适用。
+由于每个客户端方法都会执行 `async` 网络 I/O，调用它们需要活跃的异步运行时以及到已配置端点（或本地测试端点）的网络连通性。
 
 :::
 
@@ -88,8 +80,8 @@ public type SecretReference is {
 };
 
 implement SecretReference {
-    pub fn latest(name: Text) -> SecretReference;
-    pub fn at(name: Text, version: SecretVersion) -> SecretReference;
+    public fn latest(name: Text) -> SecretReference;
+    public fn at(name: Text, version: SecretVersion) -> SecretReference;
 }
 ```
 
@@ -105,12 +97,12 @@ public type Secret is {
 };
 
 implement Secret {
-    pub fn reference(&self) -> &SecretReference;
-    pub fn data(&self) -> &List<Byte>;
-    pub fn metadata(&self) -> &Text;
-    pub fn created_at(&self) -> Instant;
-    pub fn expires_at(&self) -> Instant;
-    pub fn as_text(&self) -> Result<Text, SecretError>;
+    public fn reference(&self) -> &SecretReference;
+    public fn data(&self) -> &List<Byte>;
+    public fn metadata(&self) -> &Text;
+    public fn created_at(&self) -> Instant;
+    public fn expires_at(&self) -> Instant;
+    public fn as_text(&self) -> Result<Text, SecretError>;
 }
 ```
 
@@ -161,28 +153,32 @@ public type VaultConfig is {
 };
 
 implement VaultConfig {
-    pub fn new(address: Text, auth: VaultAuth) -> VaultConfig;
-    pub fn with_namespace(mut self, ns: Text) -> VaultConfig;
-    pub fn with_kv_mount(mut self, mount_path: Text) -> VaultConfig;
-    pub fn with_tls_skip_verify(mut self, skip: Bool) -> VaultConfig;
+    public fn new(address: Text, auth: VaultAuth) -> VaultConfig;
+    public fn with_namespace(mut self, ns: Text) -> VaultConfig;
+    public fn with_kv_mount(mut self, mount_path: Text) -> VaultConfig;
+    public fn with_tls_skip_verify(mut self, skip: Bool) -> VaultConfig;
 }
 ```
 
 ### 客户端 {#client}
 
 ```verum
-public type VaultClient is { handle: UInt64, config: VaultConfig };
+public type VaultClient is { /* Http1Client, session state, config */ };
 
 implement VaultClient {
-    pub async fn connect(config: VaultConfig) -> Result<VaultClient, VaultError>;
-    pub async fn kv_read(&self, path: &Text, version: SecretVersion) -> Result<Secret, VaultError>;
-    pub async fn kv_write(&self, path: &Text, value: &[Byte]) -> Result<UInt64, VaultError>;
-    pub async fn kv_delete(&self, path: &Text) -> Result<(), VaultError>;
-    pub async fn kv_list(&self, prefix: &Text) -> Result<List<Text>, VaultError>;
+    public async fn connect(config: VaultConfig) -> Result<VaultClient, VaultError>;
+    public async fn kv_read(&self, path: &Text, version: SecretVersion) -> Result<Secret, VaultError>;
+    public async fn kv_write(&self, path: &Text, value: &[Byte]) -> Result<UInt64, VaultError>;
+    public async fn kv_delete(&self, path: &Text) -> Result<(), VaultError>;
+    public async fn kv_list(&self, prefix: &Text) -> Result<List<Text>, VaultError>;
+    public async fn transit_encrypt(&self, key: &Text, plaintext: &[Byte]) -> Result<Text, VaultError>;
+    public async fn transit_decrypt(&self, key: &Text, ciphertext: &Text) -> Result<List<Byte>, VaultError>;
+    public async fn renew_token(&self) -> Result<Duration, VaultError>;
+    public async fn close(&self) -> Result<(), VaultError>;
 }
 ```
 
-该客户端持有一个后台自动续期的令牌租约；`connect` 启动续期器，`close`（在 Drop 时调用）会干净地吊销租约。
+调用 `renew_token` 可通过 `/v1/auth/token/renew-self` 续期当前客户端令牌租约，调用 `close` 可清除缓存令牌并将该会话标记为已关闭。
 
 ### 快速示例 —— 获取数据库密码 {#quick-example-fetch-a-db-password}
 
@@ -238,10 +234,10 @@ mount core.security.secrets.aws.{
 public type AwsRegion is { code: Text };   // 例如 "us-east-1"
 
 implement AwsRegion {
-    pub fn new(code: Text) -> AwsRegion;
-    pub fn code(&self) -> &Text;
-    pub fn us_east_1() -> AwsRegion;     // 便捷方法
-    pub fn eu_west_1() -> AwsRegion;
+    public fn new(code: Text) -> AwsRegion;
+    public fn code(&self) -> &Text;
+    public fn us_east_1() -> AwsRegion;     // 便捷方法
+    public fn eu_west_1() -> AwsRegion;
 }
 
 public type AwsCredentials is {
@@ -251,8 +247,8 @@ public type AwsCredentials is {
 };
 
 implement AwsCredentials {
-    pub fn new(access_key_id: Text, secret_access_key: Text) -> AwsCredentials;
-    pub fn with_session_token(mut self, t: Text) -> AwsCredentials;
+    public fn new(access_key_id: Text, secret_access_key: Text) -> AwsCredentials;
+    public fn with_session_token(mut self, t: Text) -> AwsCredentials;
 }
 
 public type AwsCredentialProvider is
@@ -271,28 +267,28 @@ public type AwsCredentialProvider is
 ### 客户端 {#client-1}
 
 ```verum
-public type AwsSecretsClient is { handle: UInt64, region: AwsRegion };
+public type AwsSecretsClient is { /* Http1Client, endpoint, region, state */ };
 
 implement AwsSecretsClient {
-    pub async fn connect(
+    public async fn connect(
         region: AwsRegion,
         provider: AwsCredentialProvider,
     ) -> Result<AwsSecretsClient, SecretError>;
 
     /// 接受完整的 `SecretReference`，使版本号成为调用的一部分 ——
     /// 直接匹配 SecretStore 协议形态。
-    pub async fn get_secret_value(&self, reference: &SecretReference)
+    public async fn get_secret_value(&self, reference: &SecretReference)
         -> Result<Secret, SecretError>;
 
-    pub async fn put_secret_value(&self, name: &Text, value: &[Byte])
+    public async fn put_secret_value(&self, name: &Text, value: &[Byte])
         -> Result<SecretVersion, SecretError>;
 
-    pub async fn delete_secret(&self, name: &Text, recovery_window: Duration)
+    public async fn delete_secret(&self, name: &Text, recovery_window: Duration)
         -> Result<(), SecretError>;
 
-    pub async fn list_secrets(&self, prefix: &Text) -> Result<List<Text>, SecretError>;
+    public async fn list_secrets(&self, prefix: &Text) -> Result<List<Text>, SecretError>;
 
-    pub async fn close(&self) -> Result<(), SecretError>;
+    public async fn close(&self) -> Result<(), SecretError>;
 }
 
 // AwsSecretsClient 实现 SecretStore：
@@ -348,21 +344,21 @@ public type GcpAuth is
 ### 客户端 {#client-2}
 
 ```verum
-public type GcpSecretsClient is { handle: UInt64, project: Text };
+public type GcpSecretsClient is { /* Http1Client, base_url, project, state */ };
 
 implement GcpSecretsClient {
-    pub async fn connect(project: Text, auth: GcpAuth)
+    public async fn connect(project: Text, auth: GcpAuth)
         -> Result<GcpSecretsClient, SecretError>;
 
-    pub async fn access_secret_version(&self, reference: &SecretReference)
+    public async fn access_secret_version(&self, reference: &SecretReference)
         -> Result<Secret, SecretError>;
 
-    pub async fn add_secret_version(&self, name: &Text, value: &[Byte])
+    public async fn add_secret_version(&self, name: &Text, value: &[Byte])
         -> Result<SecretVersion, SecretError>;
 
-    pub async fn delete_secret(&self, name: &Text) -> Result<(), SecretError>;
-    pub async fn list_secrets(&self, prefix: &Text) -> Result<List<Text>, SecretError>;
-    pub async fn close(&self) -> Result<(), SecretError>;
+    public async fn delete_secret(&self, name: &Text) -> Result<(), SecretError>;
+    public async fn list_secrets(&self, prefix: &Text) -> Result<List<Text>, SecretError>;
+    public async fn close(&self) -> Result<(), SecretError>;
 }
 
 // GcpSecretsClient 实现 SecretStore。

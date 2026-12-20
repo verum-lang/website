@@ -4,7 +4,7 @@ title: Lois du langage
 description: Des règles de bonne formation qui rendent des classes entières de défauts inexprimables — horizon de visibilité des constructeurs et clarté des égalités booléennes.
 locale: "fr"
 canonicalId: "language/language-laws"
-canonicalSha256: "5d32b3ddcc851c82"
+canonicalSha256: "6eb710511af9503b"
 slug: "/fr/docs/language/language-laws"
 ---
 
@@ -121,30 +121,22 @@ Diagnostics : `E430` (hors horizon, avec une liste « vouliez-vous dire » des
 propriétaires candidats) et `E431` (deux types de l’horizon déclarent le même
 constructeur — qualifiez pour lever l’ambiguïté).
 
-:::warning{title="`E431` n’existe pas encore"}
-`E431` ne figure dans aucune entrée du registre et à aucun site d’émission,
-tandis que `E430` et `E432` — nommés au même endroit dans ce registre — sont
-tous deux présents.
-
-La situation qu’il décrit n’est pas diagnostiquée du tout, et se résout
-silencieusement selon l’ordre du source :
-
 ```verum
 public type A is Pending | Done;
 public type B is Pending | Failed;
 
-let x = Pending;      // compile sans erreur ; se lie à B, le DERNIER déclarant
+let x = Pending;      // E431: bare constructor 'Pending' is ambiguous between visible owners A, B
+let y = A.Pending;    // qualification explicite : sans ambiguïté
 ```
 
-Passer ce `x` à une fonction attendant `A` est refusé ; l’accepter comme `B`
-est accepté. Inversez les deux déclarations et la réponse s’inverse avec
-elles.
-
-Tant que le diagnostic n’est pas arrivé, qualifiez le constructeur —
-`A.Pending` — lorsque plus d’un type dans l’horizon déclare ce nom. La règle
-énoncée par cette page est celle qui est visée ; le compilateur ne l’applique
-pas encore.
-:::
+`E431` est émis quel que soit l’ordre de déclaration : inverser `A` et `B`
+produit le même diagnostic d’ambiguïté plutôt que de choisir silencieusement un
+propriétaire. À l’étape **warn** par défaut, le vérificateur de types signale
+`E431` et l’abaissement en bytecode refuse toujours un constructeur ambigu non
+résolu ; sous `VERUM_LANGUAGE_LAWS=strict`, `E431` est une erreur bloquante.
+Fournir un type propriétaire attendu (tel qu’un paramètre de fonction ou une
+annotation de retour) ou qualifier le constructeur (`A.Pending`) lève
+proprement l’ambiguïté.
 
 ## Loi 2 — Clarté de l’égalité booléenne {#law-2-boolean-equality-clarity}
 

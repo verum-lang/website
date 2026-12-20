@@ -4,7 +4,7 @@ title: Sprachgesetze
 description: "Wohlgeformtheitsregeln, die ganze Fehlerklassen unausdrückbar machen – Sichtbarkeitshorizont von Konstruktoren und Klarheit bei boolescher Gleichheit."
 locale: "de"
 canonicalId: "language/language-laws"
-canonicalSha256: "5d32b3ddcc851c82"
+canonicalSha256: "6eb710511af9503b"
 slug: "/de/docs/language/language-laws"
 ---
 
@@ -125,30 +125,22 @@ Diagnosen: `E430` (außerhalb des Horizonts, mit einer Liste möglicher
 Eigentümer als Vorschlag) und `E431` (zwei Horizonttypen deklarieren
 denselben Konstruktor – zur Eindeutigkeit qualifizieren).
 
-:::warning{title="`E431` existiert noch nicht"}
-`E431` steht in keinem Registry-Eintrag und an keiner Ausgabe-Stelle,
-während `E430` und `E432` – an derselben Stelle in dieser Registry
-genannt – beide vorhanden sind.
-
-Die beschriebene Situation wird überhaupt nicht diagnostiziert und löst
-sich stillschweigend nach Quellreihenfolge auf:
-
 ```verum
 public type A is Pending | Done;
 public type B is Pending | Failed;
 
-let x = Pending;      // kompiliert sauber; bindet an B, den LETZTEN Deklarierer
+let x = Pending;      // E431: bare constructor 'Pending' is ambiguous between visible owners A, B
+let y = A.Pending;    // explizite Qualifizierung: eindeutig
 ```
 
-Dieses `x` an eine Funktion zu übergeben, die `A` erwartet, wird
-abgelehnt; `B` wird akzeptiert. Tauschen Sie die beiden Deklarationen,
-und das Ergebnis tauscht mit.
-
-Bis die Diagnose eintrifft, qualifizieren Sie den Konstruktor – `A.Pending`
-–, sobald mehr als ein Typ im Horizont den Namen deklariert. Die auf
-dieser Seite genannte Regel ist die beabsichtigte; der Compiler erzwingt
-sie noch nicht.
-:::
+`E431` wird unabhängig von der Deklarationsreihenfolge ausgelöst — ein Tausch
+von `A` und `B` erzeugt dieselbe Mehrdeutigkeitsdiagnose, statt stillschweigend
+einen Eigentümer auszuwählen. In der standardmäßigen **warn**-Stufe meldet der
+Typprüfer `E431`, und das Bytecode-Lowering lehnt einen unaufgelösten
+mehrdeutigen Konstruktor weiterhin ab; unter `VERUM_LANGUAGE_LAWS=strict` ist
+`E431` ein harter Fehler. Die Angabe eines erwarteten Eigentümertyps (etwa über
+einen Funktionsparameter oder eine Rückgabeannotation) oder die Qualifizierung
+des Konstruktors (`A.Pending`) löst den Namen eindeutig auf.
 
 ## Gesetz 2 – Klarheit bei boolescher Gleichheit {#law-2-boolean-equality-clarity}
 

@@ -116,28 +116,21 @@ Diagnostics: `E430` (outside horizon, with a did-you-mean listing
 candidate owners) and `E431` (two horizon types declare the same
 constructor — qualify to disambiguate).
 
-:::warning{title="`E431` does not exist yet"}
-`E431` is in no registry entry and at no emit site,
-while `E430` and `E432` — named in the same place in that registry —
-are both present.
-
-The situation it describes is not diagnosed at all, and resolves
-silently by source order:
-
 ```verum
 public type A is Pending | Done;
 public type B is Pending | Failed;
 
-let x = Pending;      // compiles clean; binds to B, the LAST declarer
+let x = Pending;      // E431: bare constructor 'Pending' is ambiguous between visible owners A, B
+let y = A.Pending;    // explicit qualification: unambiguous
 ```
 
-Passing that `x` to a function taking `A` is refused; taking `B` is
-accepted. Swap the two declarations and the answer swaps with them.
-
-Until the diagnostic lands, qualify the constructor — `A.Pending` — when
-more than one type in the horizon declares the name. The rule this page
-states is the intended one; the compiler does not yet enforce it.
-:::
+`E431` is emitted regardless of declaration order — swapping `A` and `B`
+produces the same ambiguity diagnostic rather than silently picking one
+owner. Under the default **warn** stage, the type checker reports `E431`
+and bytecode lowering still refuses an unresolved ambiguous constructor;
+under `VERUM_LANGUAGE_LAWS=strict`, `E431` is a hard error. Providing an
+expected owner type (such as a function parameter or return annotation)
+or qualifying the constructor (`A.Pending`) resolves it cleanly.
 
 ## Law 2 — Boolean-equality clarity
 

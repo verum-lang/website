@@ -4,7 +4,7 @@ title: Leyes del lenguaje
 description: "Reglas de buena formación que vuelven inexpresables clases enteras de defectos: horizonte de visibilidad de constructores y claridad en la igualdad booleana."
 locale: "es"
 canonicalId: "language/language-laws"
-canonicalSha256: "5d32b3ddcc851c82"
+canonicalSha256: "6eb710511af9503b"
 slug: "/es/docs/language/language-laws"
 ---
 
@@ -122,29 +122,22 @@ Diagnósticos: `E430` (fuera de horizonte, con una lista de posibles
 propietarios) y `E431` (dos tipos en el horizonte declaran el mismo constructor —
 califique para desambiguar).
 
-:::warning{title="`E431` aún no existe"}
-`E431` no figura en ninguna entrada del registro ni en ningún punto de emisión,
-mientras que `E430` y `E432` — nombrados en ese mismo lugar del registro — sí
-están ambos presentes.
-
-La situación que describe no se diagnostica en absoluto y se resuelve
-silenciosamente según el orden en el código fuente:
-
 ```verum
 public type A is Pending | Done;
 public type B is Pending | Failed;
 
-let x = Pending;      // compila limpio; se enlaza con B, el ÚLTIMO declarante
+let x = Pending;      // E431: bare constructor 'Pending' is ambiguous between visible owners A, B
+let y = A.Pending;    // calificación explícita: sin ambigüedad
 ```
 
-Pasar esa `x` a una función que espera `A` se rechaza; pasarla a una que
-espera `B` se acepta. Intercambie las dos declaraciones y la respuesta se
-intercambia con ellas.
-
-Hasta que llegue el diagnóstico, califique el constructor — `A.Pending` —
-cuando más de un tipo en el horizonte declare el nombre. La regla que enuncia
-esta página es la prevista; el compilador aún no la hace cumplir.
-:::
+`E431` se emite independientemente del orden de declaración: intercambiar `A`
+y `B` produce el mismo diagnóstico de ambigüedad en lugar de elegir en silencio
+un propietario. En la etapa predeterminada **warn**, el verificador de tipos
+informa de `E431` y el descenso a bytecode sigue rechazando un constructor
+ambiguo sin resolver; bajo `VERUM_LANGUAGE_LAWS=strict`, `E431` es un error
+estricto. Proporcionar un tipo propietario esperado (como un parámetro de
+función o una anotación de retorno) o calificar el constructor (`A.Pending`) lo
+resuelve sin problemas.
 
 ## Ley 2 — Claridad en la igualdad booleana {#law-2-boolean-equality-clarity}
 

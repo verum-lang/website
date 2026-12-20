@@ -3,7 +3,7 @@ title: "認証プリミティブ"
 description: "JWT、COSE、TOTP/HOTP、パスワードハッシュ化、トークン生成、Merkle ツリー"
 locale: "ja"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "c7a94baef97f2f9f"
+canonicalSha256: "94c9954d18e235d0"
 slug: "/ja/docs/stdlib/security/auth-primitives"
 ---
 
@@ -328,7 +328,7 @@ Rekor v1 エントリでは、`core.security.sigstore.entry_id.RekorEntryId.pars
 
 `validate_chain` は、最初にエンドエンティティ証明書を受け取り、続いて任意の中間証明書、およびオプションでトラストアンカーを受け取ります。空のパス、またはトラストアンカーのみを含むパスは `ChainError.EmptyChain` を返します。`TrustStore.contains` はエンコードされたサブジェクト名と公開鍵を比較します。未知の発行者、有効期間開始前のリーフ、および期限切れのリーフは、それぞれ異なるエラーを生成します。
 
-DNS 名制約（name constraints）は、証明書内の許可された `GeneralSubtrees` フィールドおよび除外された `GeneralSubtrees` フィールドを使用します。マッチングは ASCII 大文字・小文字を区別せず、ラベル境界を尊重します。除外されたサブツリーは、その子孫も除外します。Ed25519 証明書認証には登録済みの `verum.ed25519.verify` 操作が必要です。この操作が存在しないビルドで検証がその操作に到達すると、インタプリタはトラップします。
+DNS 名制約（name constraints）は、証明書内の許可された `GeneralSubtrees` フィールドおよび除外された `GeneralSubtrees` フィールドを使用します。マッチングは ASCII 大文字・小文字を区別せず、ラベル境界を尊重します。除外されたサブツリーは、その子孫も除外します。Ed25519 証明書の署名は、外部ライブラリや個別のホスト組み込み関数を必要とせず、`core.security.ecc.ed25519` の純粋な Verum による RFC 8032 実装（厳密な正規エンコーディング検証および小位数点検証を備えた ref10 方式の GF(2^255 − 19) 演算）で直接検証されます。
 
 ## 関連資料 {#further-reading}
 

@@ -6,17 +6,6 @@ description: HKDF (RFC 5869) over SHA-256 / SHA-384 / SHA-512 — the standard k
 
 # `core.security.kdf` — HKDF key-derivation
 
-:::caution{title="HKDF-SHA-256 depends on the affected digest implementation"}
-
-The SHA-256 HKDF functions call HMAC-SHA-256, which finalizes SHA-256
-states. They are exposed to the
-[SHA-256 interpreter byte-conversion failure](/docs/stdlib/hash#core-hash-crypto-the-collision-resistant-digests).
-This is a dependency limitation; successful key derivation requires its
-own execution checks. The API and algorithm descriptions below do not
-establish working interpreter or AOT behavior for every variant.
-
-:::
-
 ## What is a KDF and why do we need one?
 
 A **Key Derivation Function** (KDF) turns one secret into many
@@ -323,8 +312,6 @@ reference:
 | 32 B | ~10 µs | ~13 µs | ~13 µs |
 | 256 B | ~80 µs | ~100 µs | ~100 µs |
 | 4 KiB | ~1.3 ms | ~1.6 ms | ~1.6 ms |
-
-Accelerated (SHA-NI / AVX-512) — divide by ~10×.
 
 ## Test vectors — RFC 5869 §A
 

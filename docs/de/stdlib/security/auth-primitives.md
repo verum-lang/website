@@ -3,7 +3,7 @@ title: "Auth-Primitive"
 description: "JWT, COSE, TOTP/HOTP, Passwort-Hashing, Token-Generierung, Merkle-Bäume"
 locale: "de"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "c7a94baef97f2f9f"
+canonicalSha256: "94c9954d18e235d0"
 slug: "/de/docs/stdlib/security/auth-primitives"
 ---
 
@@ -452,10 +452,12 @@ Blatt erzeugen jeweils unterschiedliche Fehler.
 DNS-Namensbeschränkungen verwenden die Felder `GeneralSubtrees` für
 zulässige und ausgeschlossene Bereiche im Zertifikat. Der Abgleich erfolgt
 ASCII-Groß-/Kleinschreibungs-unabhängig und beachtet Label-Grenzen. Ein
-ausgeschlossener Teilbaum schließt auch seine Nachkommen aus. Die
-Ed25519-Zertifikatsauthentifizierung erfordert eine registrierte Operation
-`verum.ed25519.verify`. Der Interpreter löst einen Trap aus, wenn die
-Verifizierung diese Operation in einem Build ohne sie erreicht.
+ausgeschlossener Teilbaum schließt auch seine Nachkommen aus.
+Ed25519-Zertifikatssignaturen werden direkt über die reine Verum-Implementierung
+nach RFC 8032 in `core.security.ecc.ed25519` verifiziert (Arithmetik im Stil von
+ref10 über GF(2^255 − 19) mit strikten Prüfungen auf kanonische Kodierung und
+Punkte kleiner Ordnung), ohne externe Bibliothek und ohne separates
+Host-Intrinsic.
 
 ## Weiterführende Literatur {#further-reading}
 

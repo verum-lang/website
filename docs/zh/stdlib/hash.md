@@ -5,7 +5,7 @@ description: checksum / fast / crypto / legacy。四者不可互换，mount 行�
 status: unverified
 locale: "zh"
 canonicalId: "stdlib/hash"
-canonicalSha256: "5da58f27d8bcdffd"
+canonicalSha256: "f84b4b37991587a6"
 slug: "/zh/docs/stdlib/hash"
 ---
 
@@ -62,7 +62,7 @@ slug: "/zh/docs/stdlib/hash"
 | SHAKE128 / SHAKE256 | 168 B / 136 B（速率） | 任意长度（XOF） | ML-KEM / ML-DSA 矩阵与种子扩展 |
 | BLAKE3 | 64 B | 32 B（默认） / 任意长度（XOF） | 内容寻址、IPFS CIDv1、Merkle 承诺、高速流式处理 |
 
-所有变体在原生实现上均为恒定时间（constant-time），并通过 `@intrinsic` 路由热路径压缩，以便在链接期激活 SIMD / 硬件加速后端（`@cfg(feature = "crypto-accel")` 会为 SHA-2 绑定 SHA-NI / ARMv8 SHA-2 加密扩展；BLAKE3 则根据运行时特性标志集在 BLAKE3 官方上游 / NEON / AVX2 / AVX-512 后端之间选择）。
+这三个家族——SHA-2（`sha256`、`sha384`、`sha512`）、SHA-3 / SHAKE（`sha3`）与 BLAKE3（`blake3`）——全部以纯 Verum 实现，使用无分支的恒定时间整数运算，不依赖外部 C 库，也没有独立的宿主加密内建函数分发。
 
 ## API 接口 {#api-surface}
 
@@ -300,16 +300,11 @@ s.finalize_xof(&mut output);
 
 这种树状结构*可并行化*：彼此独立的分块可并行压缩，而合并过程则是对数级归约。
 
-### 后端分发 {#backend-dispatch}
+### 实现方式 {#backend-dispatch}
 
-热路径循环通过 `@intrinsic("verum.crypto.blake3_*")` 路由：
+`core.hash.crypto.blake3` 使用单一的纯 Verum 实现（`compress`）完成块压缩、分块链接、父节点合并以及 XOF 输出提取，不会分发至 `verum.crypto.blake3_*` 内建函数或外部 C/SIMD 库。
 
-* `verum.crypto.blake3_compress` —— 单块压缩函数。链接期根据运行时特性标志集选择后端（BLAKE3 官方上游 / NEON / AVX2 / AVX-512）。
-* `verum.crypto.blake3_compress_chunks` —— 并行处理 N 个连续分块（利用 SIMD 通道实现分块级并行）。
-* `verum.crypto.blake3_compress_parents` —— 针对合并阶段提供相同形态的并行压缩。
-* `verum.crypto.blake3_finalize_xof` —— 从 XOF 状态中提取 `n` 个字节。
-
-当未启用任何后端特性标志时，纯 Verum 参考路径（`compress_reference`）负责保证正确性。参考实现在现代 x86-64 上的吞吐量约为 150–400 MB/s；足以应付握手或单条消息哈希，但不适合大批量数据哈希。生产部署应始终启用硬件加速后端。
+完整的 BLAKE3 树结构与七轮压缩函数在恒定时间的 `UInt32` 算术上顺序执行，因此 VBC 解释器与原生 AOT 后端运行的是完全相同的纯 Verum 代码。
 
 ### 常量 {#constants}
 
@@ -331,20 +326,12 @@ BLAKE3 的压缩过程在构造上完全不存在依赖秘密数据的分支和�
 
 ## 性能 {#performance}
 
-参考吞吐量（纯 Verum，无硬件加速）：
+SHA-2、SHA-3/SHAKE 与 BLAKE3 均通过其纯 Verum 实现执行，不依赖外部 C 库或硬件加密库。纯 Verum 参考实现的代表性吞吐量：
 
 | 平台 | SHA-256 | SHA-384/512 |
 |---|---|---|
 | x86_64（Zen 4，4.5 GHz） | ~300 MB/s | ~200 MB/s |
 | ARM Neoverse N1 | ~200 MB/s | ~150 MB/s |
-
-加速版（`@cfg(feature = "crypto-accel")`）：
-
-| 平台 | SHA-256 | SHA-384/512 |
-|---|---|---|
-| x86_64（带 SHA-NI） | ~3 GB/s | —（SHA-NI 无硬件加速） |
-| x86_64（带 AVX-512） | ~2.5 GB/s | ~2 GB/s |
-| ARMv8 FEAT_SHA2 | ~4 GB/s | ~2 GB/s |
 
 对于无法舒适装入内存的输入，请使用流式 `update`；便捷的一次性 `digest` 除输入切片外不会额外分配任何缓冲区。
 

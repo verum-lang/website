@@ -3,7 +3,7 @@ title: Códigos de diagnóstico
 description: Los códigos de diagnóstico que es más probable que encuentre, qué significan y qué suele causarlos.
 locale: "es"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "0d313d04b9999faa"
+canonicalSha256: "b40e9f2cf6a40412"
 slug: "/es/docs/reference/diagnostics"
 ---
 
@@ -169,25 +169,23 @@ nombre que el sitio de llamada no siguió (`pre_release` frente a `prerelease`,
 | `E203` | módulo no encontrado | **no** — véase más abajo |
 | `E204` | dependencia circular de constantes | sí |
 
-:::warning{title="Tres de estos cuatro nunca se emiten"}
-Solo `E201` tiene un sitio de emisión. `E200`, `E202` y `E203` son entradas
-del registro que nada produce, y las condiciones que nombran se informan
-mediante los códigos de **tipo** en su lugar:
+:::note{title="Las importaciones y módulos ausentes se notifican con E401 y E402"}
+`E201` (importación circular), `E202` (error de visibilidad — que aplica la
+privacidad de módulos y campos) y `E204` (dependencia circular de constantes)
+se emiten activamente en el verificador de tipos.
+
+`E200` y `E203` son entradas del registro sin sitios de emisión. Los módulos
+ausentes y los símbolos importados inexistentes se notifican mediante los
+códigos de tipo `E4xx`:
 
 ```verum
 mount core.zzz.nothing;                      // error<E402>: module `core.zzz` not found
 mount core.collections.list.{NoSuchSymbol};  // error<E401>: cannot find `NoSuchSymbol` in module …
 ```
 
-Así, un lector que encuentra «module not found» y busca `E203` encuentra un
-código que el compilador nunca le mostrará, mientras que el que sí vio —`E402`—
-está archivado bajo Tipo más abajo, descrito como «módulo no encontrado;
-también `Send` no implementado, y …». Un código, varios trabajos.
-
-`E202` no se emite nunca porque la privacidad de importación no se aplica en
-absoluto: la tabla de visibilidad de cinco niveles en
-[language/modules](/es/docs/language/modules) es documentación de una intención,
-no de una comprobación.
+Si recibes `E402` por un módulo inexistente o `E401` por un símbolo ausente
+en una sentencia `mount`, consulta la tabla `E4xx` más abajo: esos códigos
+abarcan varios significados además de los errores de búsqueda de módulos.
 :::
 
 ## Memoria — `E3xx` {#memory-e3xx}

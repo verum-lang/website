@@ -3,7 +3,7 @@ title: Diagnosecodes
 description: Die Diagnosecodes, denen Sie am ehesten begegnen werden, was sie bedeuten und was sie normalerweise auslöst.
 locale: "de"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "0d313d04b9999faa"
+canonicalSha256: "b40e9f2cf6a40412"
 slug: "/de/docs/reference/diagnostics"
 ---
 
@@ -172,26 +172,23 @@ der die Aufrufstelle nicht gefolgt ist (`pre_release` vs. `prerelease`,
 | `E203` | Modul nicht gefunden | **nein** — siehe unten |
 | `E204` | zirkuläre Konstantenabhängigkeit | ja |
 
-:::warning{title="Drei dieser vier werden nie ausgelöst"}
-Nur `E201` besitzt eine Auslösestelle. `E200`, `E202` und `E203` sind
-Verzeichniseinträge, die nichts erzeugt, und die von ihnen benannten
-Bedingungen werden stattdessen über die **Typ**-Codes gemeldet:
+:::note{title="Fehlende Importe und Module werden unter E401 und E402 gemeldet"}
+`E201` (zirkulärer Import), `E202` (Sichtbarkeitsfehler — setzt Modul- und
+Feldsichtbarkeit durch) und `E204` (zirkuläre Konstantenabhängigkeit) werden
+vom Typprüfer aktiv ausgelöst.
+
+`E200` und `E203` sind Verzeichniseinträge ohne Auslösestelle. Fehlende Module
+und fehlende importierte Symbole werden stattdessen über die `E4xx`-Typcodes
+gemeldet:
 
 ```verum
 mount core.zzz.nothing;                      // error<E402>: module `core.zzz` not found
 mount core.collections.list.{NoSuchSymbol};  // error<E401>: cannot find `NoSuchSymbol` in module …
 ```
 
-Ein Leser, der auf „module not found“ stößt und `E203` nachschlägt, findet
-also einen Code, den der Compiler ihm niemals anzeigen wird, während der
-tatsächlich angezeigte — `E402` — unten unter Typ geführt wird, beschrieben
-als „Modul nicht gefunden; außerdem `Send` nicht implementiert und …“. Ein
-Code, mehrere Aufgaben.
-
-`E202` wird für nichts ausgelöst, weil Importsichtbarkeit überhaupt nicht
-erzwungen wird: Die fünfstufige Sichtbarkeitstabelle in
-[Sprache/Module](/de/docs/language/modules) dokumentiert eine Absicht,
-keine Prüfung.
+Wenn Sie `E402` für ein fehlendes Modul oder `E401` für ein fehlendes Symbol in
+einer `mount`-Anweisung sehen, schlagen Sie in der `E4xx`-Tabelle unten nach —
+diese Codes tragen neben Modulauflösungsfehlern mehrere Bedeutungen.
 :::
 
 ## Speicher — `E3xx` {#memory-e3xx}

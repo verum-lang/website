@@ -5,7 +5,7 @@ description: "Pile mathématique en couches — libm, algèbre linéaire, calcul
 status: partial
 locale: "fr"
 canonicalId: "stdlib/math"
-canonicalSha256: "4baba30c6131451c"
+canonicalSha256: "92bb57e09a0c434c"
 slug: "/fr/docs/stdlib/math"
 ---
 
@@ -135,14 +135,15 @@ précision jusqu'à ce que les deux bornes s'arrondissent à la même valeur, y 
 résultats dénormalisés. Si le budget de précision est épuisé avant que les bornes ne
 concordent, l'opération panique.
 
-:::caution{title="Autres opérations déterministes"}
-
-Les autres fonctions de `core/math/ieee754_deterministic.vr` appellent des opérations
-`verum.libm_deterministic.*` qui n'ont aucune entrée dans le registre. Appeler l'une de ces
-fonctions déclenche un panic. Pour les fonctions transcendantes d'usage général, voir
-`core.math.libm`. Les résultats entre plateformes peuvent différer sur leurs derniers bits.
-
-:::
+Les autres fonctions trigonométriques (`sin`, `cos`, `tan`, `asin`, `acos`,
+`atan`, `atan2`), hyperboliques (`sinh`, `cosh`, `tanh`), logarithmiques (`ln`,
+`log2`, `log10`, `ln1p`) et de puissance (`pow`) — ainsi que leurs équivalents
+binary32 `*f` — sont également implémentées en Verum pur dans
+`core/math/ieee754_deterministic.vr`, à l'aide d'encadrements adaptatifs en
+virgule fixe construits uniquement sur les intrinsèques enregistrés
+`sqrt_f64`/`sqrt_f32` et `f{32,64}_{to,from}_bits`. Pour des fonctions
+transcendantes d'usage général plus rapides sans arrondi exact au bit près,
+voir `core.math.libm` ou `core.math.elementary`.
 
 ### `math.integers` {#math-integers}
 

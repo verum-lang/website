@@ -161,25 +161,23 @@ followed (`pre_release` vs `prerelease`, `peer_addr` vs `peer`).
 | `E203` | module not found | **no** — see below |
 | `E204` | circular constant dependency | yes |
 
-:::warning{title="Three of these four never fire"}
-only `E201` has an emit site. `E200`, `E202` and
-`E203` are registry entries that nothing produces, and the conditions
-they name are reported by the **type** codes instead:
+:::note{title="Missing imports and modules report under E401 and E402"}
+`E201` (circular import), `E202` (visibility error — enforcing module and
+field privacy), and `E204` (circular constant dependency) are actively
+emitted by the type checker.
+
+`E200` and `E203` are registry entries without emit sites. Missing modules
+and missing imported symbols are reported under the `E4xx` type codes
+instead:
 
 ```verum
 mount core.zzz.nothing;                      // error<E402>: module `core.zzz` not found
 mount core.collections.list.{NoSuchSymbol};  // error<E401>: cannot find `NoSuchSymbol` in module …
 ```
 
-So a reader who meets "module not found" and looks up `E203` finds a
-code the compiler will never show them, while the one they did see —
-`E402` — is filed under Type below, described as "module not found;
-also `Send` not implemented, and …". One code, several jobs.
-
-`E202` fires for nothing because import privacy is not enforced at all:
-the five-level visibility table in
-[language/modules](/docs/language/modules) is documentation of an
-intent, not of a check.
+If you see `E402` for a missing module or `E401` for a missing symbol in a
+`mount` statement, consult the `E4xx` table below — those codes carry
+multiple meanings in addition to module lookup failures.
 :::
 
 ## Memory — `E3xx`

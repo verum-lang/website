@@ -5,7 +5,7 @@ description: "Geschichteter Mathematik-Stack — libm, linalg, Analysis, Tensore
 status: partial
 locale: "de"
 canonicalId: "stdlib/math"
-canonicalSha256: "4baba30c6131451c"
+canonicalSha256: "92bb57e09a0c434c"
 slug: "/de/docs/stdlib/math"
 ---
 
@@ -143,15 +143,15 @@ denselben Wert runden, einschließlich subnormaler Ergebnisse. Wenn das
 Präzisionsbudget aufgebraucht ist, bevor die Endpunkte übereinstimmen, löst die
 Operation eine Panic aus.
 
-:::caution{title="Andere deterministische Operationen"}
-
-Die anderen Funktionen in `core/math/ieee754_deterministic.vr` rufen
-`verum.libm_deterministic.*`-Operationen auf, für die kein Eintrag im
-Verzeichnis (Registry) existiert. Der Aufruf einer dieser Funktionen löst eine
-Panic aus. Für allgemeine transzendente Funktionen siehe `core.math.libm`.
-Ergebnisse können sich plattformübergreifend in ihren letzten Bits unterscheiden.
-
-:::
+Die übrigen trigonometrischen (`sin`, `cos`, `tan`, `asin`, `acos`, `atan`,
+`atan2`), hyperbolischen (`sinh`, `cosh`, `tanh`), logarithmischen (`ln`,
+`log2`, `log10`, `ln1p`) und Potenzfunktionen (`pow`) — samt ihren
+binary32-Gegenstücken `*f` — sind ebenfalls in reinem Verum in
+`core/math/ieee754_deterministic.vr` implementiert. Sie nutzen adaptive
+Festkomma-Einschließungen ausschließlich auf Grundlage der registrierten
+Intrinsics `sqrt_f64`/`sqrt_f32` und `f{32,64}_{to,from}_bits`. Für schnellere
+allgemeine transzendente Funktionen ohne strikt bitgenaue Rundung siehe
+`core.math.libm` oder `core.math.elementary`.
 
 ### `math.integers` {#math-integers}
 

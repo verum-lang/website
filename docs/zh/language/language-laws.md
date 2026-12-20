@@ -4,7 +4,7 @@ title: 语言法则
 description: 令整类缺陷无法表达的良构性规则——构造器可见性视界与布尔相等清晰性。
 locale: "zh"
 canonicalId: "language/language-laws"
-canonicalSha256: "5d32b3ddcc851c82"
+canonicalSha256: "6eb710511af9503b"
 slug: "/zh/docs/language/language-laws"
 ---
 
@@ -79,22 +79,15 @@ fn flagged() -> SomeOtherEnum {
 
 诊断代码：`E430`（超出视界，附带列出候选所属类型的“你是不是指”提示）以及 `E431`（视界内有两个类型声明了同一构造器——请限定类型名以消歧）。
 
-:::warning{title="`E431` 尚未实现"}
-`E431` 目前既不在诊断注册表中，也没有任何触发点；而同一处提到的 `E430` 和 `E432` 则均已存在。
-
-它所描述的情况目前完全没有诊断提示，而是按源码出现顺序静默解析：
-
 ```verum
 public type A is Pending | Done;
 public type B is Pending | Failed;
 
-let x = Pending;      // 无报错无警告地通过编译；绑定到最后的声明者 B
+let x = Pending;      // E431: bare constructor 'Pending' is ambiguous between visible owners A, B
+let y = A.Pending;    // 显式限定：无歧义
 ```
 
-将该 `x` 传给接收 `A` 的函数会被拒绝；传给接收 `B` 的函数则会被接受。对调两个声明的位置，结果也会随之对调。
-
-在该诊断正式落地之前，当视界内有多个类型声明了同一个名称时，请显式限定构造器——例如 `A.Pending`。本页陈述的规则是预期设计；编译器目前尚未强制执行。
-:::
+无论声明顺序如何，都会触发 `E431`——对调 `A` 和 `B` 会产生相同的歧义诊断，而不会静默选择其中一个所属类型。在默认的 **warn** 阶段，类型检查器会报告 `E431`，且字节码降级仍会拒绝未消歧的构造器；在 `VERUM_LANGUAGE_LAWS=strict` 下，`E431` 会成为硬错误。提供期望的所属类型（例如通过函数参数或返回类型标注）或显式限定构造器（`A.Pending`）即可明确解析。
 
 ## 法则 2——布尔相等清晰性 {#law-2-boolean-equality-clarity}
 

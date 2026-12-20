@@ -4,17 +4,11 @@ title: "kdf — HKDF 鍵導出"
 description: "SHA-256 / SHA-384 / SHA-512 上の HKDF (RFC 5869) — TLS 1.3、QUIC、および現代的なプロトコル向けの標準鍵導出関数。"
 locale: "ja"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "4950e43dfe010352"
+canonicalSha256: "edf9fcc4cf6f7ff3"
 slug: "/ja/docs/stdlib/security/kdf"
 ---
 
 # `core.security.kdf` — HKDF 鍵導出 {#core-security-kdf-hkdf-key-derivation}
-
-:::caution{title="HKDF-SHA-256 は影響を受けるダイジェスト実装に依存します"}
-
-SHA-256 の HKDF 関数は HMAC-SHA-256 を呼び出し、内部で SHA-256 の状態をファイナライズします。そのため、[SHA-256 インタプリタのバイト変換障害](/ja/docs/stdlib/hash#core-hash-crypto-the-collision-resistant-digests)の影響を受けます。これは依存関係上の制限であり、鍵導出が成功するかは個別の実行確認が必要です。以下の API およびアルゴリズムの説明は、すべてのバリアントについてインタプリタまたは AOT の動作を保証するものではありません。
-
-:::
 
 ## KDF とは何か、なぜ必要か {#what-is-a-kdf-and-why-do-we-need-one}
 
@@ -273,8 +267,6 @@ HKDF-Expand のコストは連鎖内の HMAC 呼び出しによって支配さ�
 | 32 B | ~10 µs | ~13 µs | ~13 µs |
 | 256 B | ~80 µs | ~100 µs | ~100 µs |
 | 4 KiB | ~1.3 ms | ~1.6 ms | ~1.6 ms |
-
-高速化版（SHA-NI / AVX-512）では約10分の1の時間になります。
 
 ## テストベクトル — RFC 5869 §A {#test-vectors-rfc-5869-a}
 

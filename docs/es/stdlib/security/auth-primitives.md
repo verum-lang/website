@@ -3,7 +3,7 @@ title: Primitivas de autenticación
 description: JWT, COSE, TOTP/HOTP, hashing de contraseñas, generación de tokens y árboles de Merkle
 locale: "es"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "c7a94baef97f2f9f"
+canonicalSha256: "94c9954d18e235d0"
 slug: "/es/docs/stdlib/security/auth-primitives"
 ---
 
@@ -426,9 +426,11 @@ producen errores distintos.
 Las restricciones de nombre DNS usan los campos `GeneralSubtrees` permitidos y excluidos
 en el certificado. La coincidencia no distingue mayúsculas de minúsculas en ASCII y respeta
 los límites de etiqueta. Un subárbol excluido también excluye a sus descendientes.
-La autenticación de certificados Ed25519 requiere una operación registrada
-`verum.ed25519.verify`. El intérprete se detiene con un *trap* cuando la verificación
-alcanza esa operación en una compilación sin ella.
+Las firmas de certificados Ed25519 se verifican directamente mediante la
+implementación de RFC 8032 en Verum puro de `core.security.ecc.ed25519`
+(aritmética en GF(2^255 − 19) al estilo ref10 con comprobaciones estrictas de
+codificación canónica y subgrupos de orden pequeño), sin requerir ninguna
+biblioteca externa ni intrínseco de host separado.
 
 ## Lecturas adicionales {#further-reading}
 

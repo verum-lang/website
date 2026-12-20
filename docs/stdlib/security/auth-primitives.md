@@ -422,9 +422,10 @@ produce distinct errors.
 DNS name constraints use the permitted and excluded `GeneralSubtrees`
 fields in the certificate. Matching is ASCII case-insensitive and respects
 label boundaries. An excluded subtree also excludes its descendants.
-Ed25519 certificate authentication requires a registered
-`verum.ed25519.verify` operation. The interpreter traps when verification
-reaches that operation in a build without it.
+Ed25519 certificate signatures are verified directly through the pure-Verum
+RFC 8032 implementation in `core.security.ecc.ed25519` (ref10-style
+GF(2^255 − 19) arithmetic with strict canonical-encoding and small-order
+checks), without requiring any external library or separate host intrinsic.
 
 ## Further reading
 

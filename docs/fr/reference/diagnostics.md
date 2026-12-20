@@ -3,7 +3,7 @@ title: Codes de diagnostic
 description: Les codes de diagnostic que vous êtes le plus susceptible de rencontrer, leur signification et leurs causes habituelles.
 locale: "fr"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "0d313d04b9999faa"
+canonicalSha256: "b40e9f2cf6a40412"
 slug: "/fr/docs/reference/diagnostics"
 ---
 
@@ -165,25 +165,24 @@ suivi (`pre_release` vs `prerelease`, `peer_addr` vs `peer`).
 | `E203` | module introuvable | **non** — voir ci-dessous |
 | `E204` | dépendance circulaire de constante | oui |
 
-:::warning{title="Trois de ces quatre codes ne sont jamais déclenchés"}
-seul `E201` possède un site d’émission. `E200`, `E202` et
-`E203` sont des entrées du registre que rien ne produit, et les conditions
-qu’ils nomment sont signalées par les codes de **typage** à la place :
+:::note{title="Les importations et modules manquants sont signalés par E401 et E402"}
+`E201` (importation circulaire), `E202` (erreur de visibilité — qui applique
+la confidentialité des modules et des champs) et `E204` (dépendance circulaire
+de constante) sont activement émis par le vérificateur de types.
+
+`E200` et `E203` sont des entrées du registre sans site d’émission. Les modules
+introuvables et les symboles importés manquants sont signalés à la place par
+les codes de typage `E4xx` :
 
 ```verum
 mount core.zzz.nothing;                      // error<E402>: module `core.zzz` not found
 mount core.collections.list.{NoSuchSymbol};  // error<E401>: cannot find `NoSuchSymbol` in module …
 ```
 
-Ainsi, un lecteur qui rencontre « module not found » et cherche `E203` trouve un
-code que le compilateur ne lui montrera jamais, tandis que celui qu’il a effectivement vu —
-`E402` — est rangé sous Typage ci-dessous, décrit comme « module introuvable ;
-également `Send` non implémenté, et … ». Un seul code, plusieurs rôles.
-
-`E202` ne se déclenche jamais parce que la confidentialité des importations n’est pas du tout appliquée :
-le tableau de visibilité à cinq niveaux dans
-[language/modules](/fr/docs/language/modules) documente une
-intention, et non une vérification.
+Si vous obtenez `E402` pour un module introuvable ou `E401` pour un symbole
+introuvable dans une instruction `mount`, consultez le tableau `E4xx`
+ci-dessous : ces codes portent plusieurs significations en plus des échecs de
+résolution de module.
 :::
 
 ## Mémoire — `E3xx` {#memory-e3xx}

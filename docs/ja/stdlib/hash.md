@@ -5,7 +5,7 @@ description: "checksum / fast / crypto / legacy。これら 4 つは相互に代
 status: unverified
 locale: "ja"
 canonicalId: "stdlib/hash"
-canonicalSha256: "5da58f27d8bcdffd"
+canonicalSha256: "f84b4b37991587a6"
 slug: "/ja/docs/stdlib/hash"
 ---
 
@@ -62,7 +62,7 @@ macOS arm64 環境では、通常のインタプリタによる `Sha256.digest` 
 | SHAKE128 / SHAKE256 | 168 B / 136 B（レート） | 任意（XOF） | ML-KEM / ML-DSA の行列およびシード拡張 |
 | BLAKE3 | 64 B | 32 B（デフォルト）/ 任意（XOF） | コンテンツアドレッシング、IPFS CIDv1、Merkle コミットメント、高速ストリーミング |
 
-すべてのバリアントは設計上定数時間であり、ホットパスの圧縮処理を `@intrinsic` 経由でルーティングするため、リンク時に SIMD / ハードウェアアクセラレーションバックエンドが有効化されます（`@cfg(feature = "crypto-accel")` により SHA-2 には SHA-NI / ARMv8 SHA-2 Crypto Extensions がバインドされ、BLAKE3 は実行時機能フラグセットに応じて BLAKE3 チームの上流実装 / NEON / AVX2 / AVX-512 バックエンドから選択します）。
+SHA-2（`sha256`、`sha384`、`sha512`）、SHA-3 / SHAKE（`sha3`）、BLAKE3（`blake3`）の 3 つのファミリはすべて、分岐を含まない定数時間の整数演算を用いた純粋な Verum で実装されており、外部 C 依存関係や個別のホスト暗号組み込み関数へのディスパッチはありません。
 
 ## API サーフェス {#api-surface}
 
@@ -300,16 +300,11 @@ s.finalize_xof(&mut output);
 
 ツリーは*並列化可能*です。独立したチャンクは並列に圧縮でき、マージパスは対数時間のフォールドとなります。
 
-### バックエンドディスパッチ {#backend-dispatch}
+### 実装 {#backend-dispatch}
 
-ホットループは `@intrinsic("verum.crypto.blake3_*")` 経由でルーティングされます:
+`core.hash.crypto.blake3` は、ブロック圧縮、チャンク連鎖、親ノードのマージ、XOF 出力抽出のすべてに単一の純粋な Verum 実装（`compress`）を使用します。`verum.crypto.blake3_*` 組み込み関数や外部の C / SIMD ライブラリへはディスパッチしません。
 
-* `verum.crypto.blake3_compress` — 単一ブロック圧縮関数。バックエンドの選択（BLAKE3 チーム上流実装 / NEON / AVX2 / AVX-512）はリンク時の実行時機能フラグセットによって決まります。
-* `verum.crypto.blake3_compress_chunks` — N 個の連続したチャンクを並列処理します（チャンクレベル並列性のために SIMD レーンを使用）。
-* `verum.crypto.blake3_compress_parents` — マージパスに対する同様の形式です。
-* `verum.crypto.blake3_finalize_xof` — XOF 状態から `n` バイトを抽出します。
-
-バックエンド機能フラグが選択されていない場合、純粋な Verum リファレンスパス（`compress_reference`）が正当性を提供します。リファレンス実装のスループットは最新の x86-64 上で約 150〜400 MB/s であり、ハンドシェイクやメッセージ単位のハッシュ計算には十分ですが、バルクハッシュ計算には不向きです。本番デプロイメントでは常に高速化バックエンドを有効にしてください。
+BLAKE3 ツリー全体と 7 ラウンド圧縮関数は定数時間の `UInt32` 演算で逐次実行されるため、VBC インタプリタとネイティブ AOT バックエンドの両方で同一の純粋な Verum コードが動作します。
 
 ### 定数 {#constants}
 
@@ -331,20 +326,12 @@ BLAKE3 の圧縮処理は構造上、秘密データに依存する分岐およ�
 
 ## パフォーマンス {#performance}
 
-リファレンススループット（純粋な Verum、アクセラレーションなし）:
+SHA-2、SHA-3/SHAKE、および BLAKE3 は外部の C ライブラリやハードウェア暗号ライブラリを使わず、純粋な Verum 実装で実行されます。純粋な Verum における代表的なリファレンススループット:
 
 | プラットフォーム | SHA-256 | SHA-384/512 |
 |---|---|---|
 | x86_64 (Zen 4, 4.5 GHz) | 〜300 MB/s | 〜200 MB/s |
 | ARM Neoverse N1 | 〜200 MB/s | 〜150 MB/s |
-
-高速化時（`@cfg(feature = "crypto-accel")`）:
-
-| プラットフォーム | SHA-256 | SHA-384/512 |
-|---|---|---|
-| x86_64 (SHA-NI) | 〜3 GB/s | —（SHA-NI に HW アクセラレーションなし） |
-| x86_64 (AVX-512) | 〜2.5 GB/s | 〜2 GB/s |
-| ARMv8 FEAT_SHA2 | 〜4 GB/s | 〜2 GB/s |
 
 メモリに余裕を持って収まらない入力にはストリーミング `update` を使用してください。ワンショットの `digest` 利便関数は入力スライス以外の余分なバッファを一切割り当てません。
 

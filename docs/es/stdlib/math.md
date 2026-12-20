@@ -5,7 +5,7 @@ description: "Pila matemática por capas: libm, álgebra lineal, cálculo, tenso
 status: partial
 locale: "es"
 canonicalId: "stdlib/math"
-canonicalSha256: "4baba30c6131451c"
+canonicalSha256: "92bb57e09a0c434c"
 slug: "/es/docs/stdlib/math"
 ---
 
@@ -133,15 +133,15 @@ múltiplo de ln(2). Aumenta la precisión hasta que ambos extremos redondean al
 mismo valor, incluso para resultados subnormales. Si el presupuesto de precisión
 se agota antes de que los extremos coincidan, la operación entra en pánico.
 
-:::caution{title="Otras operaciones deterministas"}
-
-Las demás funciones de `core/math/ieee754_deterministic.vr` invocan
-operaciones `verum.libm_deterministic.*` que no tienen entrada en el registro.
-Invocar una de estas funciones provoca un pánico. Para funciones
-trascendentes de propósito general, consulta `core.math.libm`. Los resultados entre
-plataformas pueden diferir en sus últimos bits.
-
-:::
+El resto de las funciones trigonométricas (`sin`, `cos`, `tan`, `asin`, `acos`,
+`atan`, `atan2`), hiperbólicas (`sinh`, `cosh`, `tanh`), logarítmicas (`ln`,
+`log2`, `log10`, `ln1p`) y de potencia (`pow`) — junto con sus equivalentes
+`*f` en binary32 — también están implementadas en Verum puro dentro de
+`core/math/ieee754_deterministic.vr`, mediante envolventes adaptativas de punto
+fijo construidas únicamente sobre los intrínsecos registrados
+`sqrt_f64`/`sqrt_f32` y `f{32,64}_{to,from}_bits`. Para funciones trascendentes
+de propósito general más rápidas sin redondeo exacto bit a bit, consulta
+`core.math.libm` o `core.math.elementary`.
 
 ### `math.integers` {#math-integers}
 

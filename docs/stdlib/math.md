@@ -133,15 +133,15 @@ multiple of ln(2). It increases precision until both endpoints round to
 the same value, including for subnormal results. If the precision budget
 runs out before the endpoints agree, the operation panics.
 
-:::caution{title="Other deterministic operations"}
-
-The other functions in `core/math/ieee754_deterministic.vr` call
-`verum.libm_deterministic.*` operations that have no registry entry.
-Calling one of these functions raises a panic. For general-purpose
-transcendental functions see `core.math.libm`. Results across platforms
-can differ in their last bits.
-
-:::
+The remaining trigonometric (`sin`, `cos`, `tan`, `asin`, `acos`, `atan`,
+`atan2`), hyperbolic (`sinh`, `cosh`, `tanh`), logarithmic (`ln`, `log2`,
+`log10`, `ln1p`), and power (`pow`) functions — along with their binary32 `*f`
+counterparts — are likewise implemented in pure Verum in
+`core/math/ieee754_deterministic.vr`, using adaptive fixed-point enclosures
+built solely on the registered `sqrt_f64`/`sqrt_f32` and
+`f{32,64}_{to,from}_bits` intrinsics. For faster general-purpose transcendental
+functions without strict bit-exact rounding, see `core.math.libm` or
+`core.math.elementary`.
 
 ### `math.integers`
 

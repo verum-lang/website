@@ -4,47 +4,35 @@ title: "secrets — Vault и облачные хранилища секрето�
 description: "Единый протокол SecretStore с бэкендами AWS Secrets Manager, GCP Secret Manager и HashiCorp Vault."
 locale: "ru"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "be5f995ab19e3763"
+canonicalSha256: "140d30c4b4b5bad0"
 slug: "/ru/docs/stdlib/security/secrets"
 ---
 
 # `core.security.secrets` — хранилища секретов {#core-security-secrets-secret-stores}
 
-:::caution{title="У клиентов хранилищ секретов нет бэкенда в данной сборке"}
+:::note{title="HTTPS-транспорт на чистом Verum и конфигурация"}
 
-`VaultClient`, клиент AWS Secrets Manager и клиент GCP Secret Manager
-представляют собой объявленные интерфейсы: тело **каждого** метода во всех
-трёх клиентах — это один интринсик времени выполнения, который в данной
-сборке не реализован. `core/security/secrets/vault.vr` — самый наглядный
-пример: `connect`, `kv_read`, `kv_write`, `kv_delete`, `kv_list`,
-`transit_encrypt`, `transit_decrypt`, `renew_token` и `close` — девять
-методов и девять вызовов `@intrinsic("verum.vault.…")`, и все девять ключей
-находятся в замороженном наборе нереализованных интринсиков.
+`VaultClient`, `AwsSecretsClient` и `GcpSecretsClient` реализованы на чистом
+Verum поверх `core.net.http1_client` (`Http1Client`) и TLS 1.3 на чистом Verum
+(`core.net.tls`) — без внешних библиотек C и нереализованных хостовых
+интринсиков:
 
-Поэтому вызов останавливается до любого сетевого ввода-вывода с паникой,
-указывающей имя ключа — та же картина, что зафиксирована в родственных
-семействах:
+- **`VaultClient`** (`core.security.secrets.vault`) взаимодействует по
+  HTTP/HTTPS с адресом из `VaultConfig.address`, поддерживая аутентификацию по
+  токену, AppRole и JWT Kubernetes, операции KV v2, шифрование/дешифрование
+  Transit и продление аренды.
+- **`AwsSecretsClient`** (`core.security.secrets.aws`) подписывает запросы по
+  AWS SigV4 к `https://secretsmanager.<region>.amazonaws.com` (или к локальному
+  адресу через `AWS_ENDPOINT_URL_SECRETSMANAGER` / `AWS_ENDPOINT_URL`).
+- **`GcpSecretsClient`** (`core.security.secrets.gcp`) обращается к
+  `https://secretmanager.googleapis.com` (или `GCP_SECRET_MANAGER_ENDPOINT`),
+  используя bearer-токены OAuth2 из JSON-ключа сервисного аккаунта (JWT-подпись
+  RS256 на чистом Verum), Application Default Credentials или явный bearer-токен.
 
-```
--> Panic: @intrinsic("verum.pq.ml_kem_keygen") is not implemented in
-   this build (called from ml_kem_keygen); it has no registry entry,
-   so there is no value to return
-```
-
-Формулируем точно, поскольку разница важна: приведённый выше текст паники
-получен при запуске родственного модуля. Вызовы Vault, AWS и GCP были
-**изучены по коду**, а не запущены — они являются `async` и требуют среды
-выполнения, чтобы до них дойти. Подтверждённый факт состоит в том, что тело
-каждого из них является нереализованным интринсиком.
-
-**Что работает уже сейчас:** типы конфигурации и ссылок — `VaultConfig`,
-`VaultAuth`, `SecretReference`, а также структуры политик ротации и
-кэширования — это обычный код Verum. Код связывания и политик можно писать
-и проверять уже сейчас.
-
-Это примечание перестанет быть актуальным, как только будет реализован
-интринсик `verum.vault.*`, `verum.aws.secretsmanager_*` или
-`verum.gcp.secretmanager_*`.
+Поскольку все методы клиентов выполняют асинхронный (`async`) сетевой
+ввод-вывод, для их вызова требуются активная асинхронная среда выполнения и
+сетевая доступность настроенного эндпоинта (либо локального тестового
+эндпоинта).
 
 :::
 
@@ -121,8 +109,8 @@ public type SecretReference is {
 };
 
 implement SecretReference {
-    pub fn latest(name: Text) -> SecretReference;
-    pub fn at(name: Text, version: SecretVersion) -> SecretReference;
+    public fn latest(name: Text) -> SecretReference;
+    public fn at(name: Text, version: SecretVersion) -> SecretReference;
 }
 ```
 
@@ -138,12 +126,12 @@ public type Secret is {
 };
 
 implement Secret {
-    pub fn reference(&self) -> &SecretReference;
-    pub fn data(&self) -> &List<Byte>;
-    pub fn metadata(&self) -> &Text;
-    pub fn created_at(&self) -> Instant;
-    pub fn expires_at(&self) -> Instant;
-    pub fn as_text(&self) -> Result<Text, SecretError>;
+    public fn reference(&self) -> &SecretReference;
+    public fn data(&self) -> &List<Byte>;
+    public fn metadata(&self) -> &Text;
+    public fn created_at(&self) -> Instant;
+    public fn expires_at(&self) -> Instant;
+    public fn as_text(&self) -> Result<Text, SecretError>;
 }
 ```
 
@@ -197,29 +185,34 @@ public type VaultConfig is {
 };
 
 implement VaultConfig {
-    pub fn new(address: Text, auth: VaultAuth) -> VaultConfig;
-    pub fn with_namespace(mut self, ns: Text) -> VaultConfig;
-    pub fn with_kv_mount(mut self, mount_path: Text) -> VaultConfig;
-    pub fn with_tls_skip_verify(mut self, skip: Bool) -> VaultConfig;
+    public fn new(address: Text, auth: VaultAuth) -> VaultConfig;
+    public fn with_namespace(mut self, ns: Text) -> VaultConfig;
+    public fn with_kv_mount(mut self, mount_path: Text) -> VaultConfig;
+    public fn with_tls_skip_verify(mut self, skip: Bool) -> VaultConfig;
 }
 ```
 
 ### Клиент {#client}
 
 ```verum
-public type VaultClient is { handle: UInt64, config: VaultConfig };
+public type VaultClient is { /* Http1Client, session state, config */ };
 
 implement VaultClient {
-    pub async fn connect(config: VaultConfig) -> Result<VaultClient, VaultError>;
-    pub async fn kv_read(&self, path: &Text, version: SecretVersion) -> Result<Secret, VaultError>;
-    pub async fn kv_write(&self, path: &Text, value: &[Byte]) -> Result<UInt64, VaultError>;
-    pub async fn kv_delete(&self, path: &Text) -> Result<(), VaultError>;
-    pub async fn kv_list(&self, prefix: &Text) -> Result<List<Text>, VaultError>;
+    public async fn connect(config: VaultConfig) -> Result<VaultClient, VaultError>;
+    public async fn kv_read(&self, path: &Text, version: SecretVersion) -> Result<Secret, VaultError>;
+    public async fn kv_write(&self, path: &Text, value: &[Byte]) -> Result<UInt64, VaultError>;
+    public async fn kv_delete(&self, path: &Text) -> Result<(), VaultError>;
+    public async fn kv_list(&self, prefix: &Text) -> Result<List<Text>, VaultError>;
+    public async fn transit_encrypt(&self, key: &Text, plaintext: &[Byte]) -> Result<Text, VaultError>;
+    public async fn transit_decrypt(&self, key: &Text, ciphertext: &Text) -> Result<List<Byte>, VaultError>;
+    public async fn renew_token(&self) -> Result<Duration, VaultError>;
+    public async fn close(&self) -> Result<(), VaultError>;
 }
 ```
 
-Клиент поддерживает аренду токена с фоновым продлением; `connect` запускает
-обновитель, `close` (вызываемый при Drop) корректно отзывает аренду.
+Вызывайте `renew_token`, чтобы продлить аренду активного клиентского токена
+через `/v1/auth/token/renew-self`, и `close`, чтобы очистить кэшированный токен
+и закрыть сессию.
 
 ### Быстрый пример — получение пароля БД {#quick-example-fetch-a-db-password}
 
@@ -279,10 +272,10 @@ mount core.security.secrets.aws.{
 public type AwsRegion is { code: Text };   // например "us-east-1"
 
 implement AwsRegion {
-    pub fn new(code: Text) -> AwsRegion;
-    pub fn code(&self) -> &Text;
-    pub fn us_east_1() -> AwsRegion;     // вспомогательный конструктор
-    pub fn eu_west_1() -> AwsRegion;
+    public fn new(code: Text) -> AwsRegion;
+    public fn code(&self) -> &Text;
+    public fn us_east_1() -> AwsRegion;     // вспомогательный конструктор
+    public fn eu_west_1() -> AwsRegion;
 }
 
 public type AwsCredentials is {
@@ -292,8 +285,8 @@ public type AwsCredentials is {
 };
 
 implement AwsCredentials {
-    pub fn new(access_key_id: Text, secret_access_key: Text) -> AwsCredentials;
-    pub fn with_session_token(mut self, t: Text) -> AwsCredentials;
+    public fn new(access_key_id: Text, secret_access_key: Text) -> AwsCredentials;
+    public fn with_session_token(mut self, t: Text) -> AwsCredentials;
 }
 
 public type AwsCredentialProvider is
@@ -312,28 +305,28 @@ public type AwsCredentialProvider is
 ### Клиент {#client-1}
 
 ```verum
-public type AwsSecretsClient is { handle: UInt64, region: AwsRegion };
+public type AwsSecretsClient is { /* Http1Client, endpoint, region, state */ };
 
 implement AwsSecretsClient {
-    pub async fn connect(
+    public async fn connect(
         region: AwsRegion,
         provider: AwsCredentialProvider,
     ) -> Result<AwsSecretsClient, SecretError>;
 
     /// Принимает полный `SecretReference`, чтобы версия была частью вызова —
     /// напрямую соответствует сигнатуре протокола SecretStore.
-    pub async fn get_secret_value(&self, reference: &SecretReference)
+    public async fn get_secret_value(&self, reference: &SecretReference)
         -> Result<Secret, SecretError>;
 
-    pub async fn put_secret_value(&self, name: &Text, value: &[Byte])
+    public async fn put_secret_value(&self, name: &Text, value: &[Byte])
         -> Result<SecretVersion, SecretError>;
 
-    pub async fn delete_secret(&self, name: &Text, recovery_window: Duration)
+    public async fn delete_secret(&self, name: &Text, recovery_window: Duration)
         -> Result<(), SecretError>;
 
-    pub async fn list_secrets(&self, prefix: &Text) -> Result<List<Text>, SecretError>;
+    public async fn list_secrets(&self, prefix: &Text) -> Result<List<Text>, SecretError>;
 
-    pub async fn close(&self) -> Result<(), SecretError>;
+    public async fn close(&self) -> Result<(), SecretError>;
 }
 
 // AwsSecretsClient реализует SecretStore:
@@ -397,21 +390,21 @@ public type GcpAuth is
 ### Клиент {#client-2}
 
 ```verum
-public type GcpSecretsClient is { handle: UInt64, project: Text };
+public type GcpSecretsClient is { /* Http1Client, base_url, project, state */ };
 
 implement GcpSecretsClient {
-    pub async fn connect(project: Text, auth: GcpAuth)
+    public async fn connect(project: Text, auth: GcpAuth)
         -> Result<GcpSecretsClient, SecretError>;
 
-    pub async fn access_secret_version(&self, reference: &SecretReference)
+    public async fn access_secret_version(&self, reference: &SecretReference)
         -> Result<Secret, SecretError>;
 
-    pub async fn add_secret_version(&self, name: &Text, value: &[Byte])
+    public async fn add_secret_version(&self, name: &Text, value: &[Byte])
         -> Result<SecretVersion, SecretError>;
 
-    pub async fn delete_secret(&self, name: &Text) -> Result<(), SecretError>;
-    pub async fn list_secrets(&self, prefix: &Text) -> Result<List<Text>, SecretError>;
-    pub async fn close(&self) -> Result<(), SecretError>;
+    public async fn delete_secret(&self, name: &Text) -> Result<(), SecretError>;
+    public async fn list_secrets(&self, prefix: &Text) -> Result<List<Text>, SecretError>;
+    public async fn close(&self) -> Result<(), SecretError>;
 }
 
 // GcpSecretsClient реализует SecretStore.

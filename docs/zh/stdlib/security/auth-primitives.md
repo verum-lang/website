@@ -3,7 +3,7 @@ title: 身份认证原语
 description: JWT、COSE、TOTP/HOTP、密码哈希、令牌生成与 Merkle 树
 locale: "zh"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "c7a94baef97f2f9f"
+canonicalSha256: "94c9954d18e235d0"
 slug: "/zh/docs/stdlib/security/auth-primitives"
 ---
 
@@ -327,7 +327,7 @@ node_hash(l, r) = SHA-256(0x01 || l || r)
 
 `validate_chain` 接收依次排列的终端实体证书、任意中间证书以及可选的信任锚（trust anchor）。空路径或仅包含信任锚的路径将返回 `ChainError.EmptyChain`。`TrustStore.contains` 比较编码后的主体名称和公钥。未知签发者、未到有效期的叶证书以及已过期的叶证书会产生不同的错误。
 
-DNS 名称约束使用证书中允许和排除的 `GeneralSubtrees` 字段。匹配为 ASCII 大小写不敏感，并遵循标签边界。被排除的子树同时会排除其所有后代。Ed25519 证书认证需要已注册的 `verum.ed25519.verify` 操作；在不含该操作的构建中，当验证执行到该操作时解释器将触发陷阱（trap）。
+DNS 名称约束使用证书中允许和排除的 `GeneralSubtrees` 字段。匹配为 ASCII 大小写不敏感，并遵循标签边界。被排除的子树同时会排除其所有后代。Ed25519 证书签名直接通过 `core.security.ecc.ed25519` 中的纯 Verum RFC 8032 实现进行验证（采用 ref10 风格的 GF(2^255 − 19) 算术，并执行严格的规范编码和小阶点检查），无需任何外部库或独立的宿主内建函数。
 
 ## 延伸阅读 {#further-reading}
 

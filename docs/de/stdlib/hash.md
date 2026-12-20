@@ -5,7 +5,7 @@ description: "checksum / fast / crypto / legacy. Die vier Kategorien sind nicht 
 status: unverified
 locale: "de"
 canonicalId: "stdlib/hash"
-canonicalSha256: "5da58f27d8bcdffd"
+canonicalSha256: "f84b4b37991587a6"
 slug: "/de/docs/stdlib/hash"
 ---
 
@@ -98,11 +98,10 @@ Drei Hash-Familien werden als erstklassige Primitive ausgeliefert:
 | SHAKE128 / SHAKE256 | 168 B / 136 B (Rate) | beliebig (XOF) | Matrix- und Seed-Expansion für ML-KEM / ML-DSA |
 | BLAKE3 | 64 B | 32 B (Standard) / beliebig (XOF) | Inhaltsadressierung, IPFS CIDv1, Merkle-Commitment, schnelles Streaming |
 
-Alle Varianten laufen nativ in konstanter Zeit und leiten die Kompression im
-Hot-Path über `@intrinsic`, sodass SIMD- / Hardwarebeschleunigungs-Backends zur
-Link-Zeit aktiviert werden (`@cfg(feature = "crypto-accel")` bindet SHA-NI /
-ARMv8 SHA-2 Crypto Extensions für SHA-2; BLAKE3 wählt anhand der Laufzeit-Feature-Flags
-zwischen dem Upstream-Backend des BLAKE3-Teams / NEON / AVX2 / AVX-512).
+Alle drei Familien — SHA-2 (`sha256`, `sha384`, `sha512`), SHA-3 / SHAKE
+(`sha3`) und BLAKE3 (`blake3`) — sind in reinem Verum mit verzweigungsfreier
+Ganzzahlarithmetik in konstanter Zeit implementiert, ohne externe
+C-Abhängigkeiten und ohne separaten Host-Krypto-Intrinsic-Dispatch.
 
 ## API-Oberfläche {#api-surface}
 
@@ -378,26 +377,17 @@ beliebig langen Strom).
 Bäume sind *parallelisierbar*: Unabhängige Chunks komprimieren parallel, und
 der Merge-Pass ist ein logarithmischer Fold.
 
-### Backend-Dispatch {#backend-dispatch}
+### Implementierung {#backend-dispatch}
 
-Heiße Schleifen laufen über `@intrinsic("verum.crypto.blake3_*")`:
+`core.hash.crypto.blake3` verwendet eine einzige Implementierung in reinem
+Verum (`compress`) für Blockkompression, Chunk-Verkettung, Elternknoten-Merges
+und die XOF-Ausgabeextraktion. Es erfolgt kein Dispatch an
+`verum.crypto.blake3_*`-Intrinsics oder externe C-/SIMD-Bibliotheken.
 
-* `verum.crypto.blake3_compress` — Einzelblock-Kompressionsfunktion. Die
-  Backend-Wahl (Upstream des BLAKE3-Teams / NEON / AVX2 / AVX-512) wird über
-  die Laufzeit-Feature-Flags zur Link-Zeit getroffen.
-* `verum.crypto.blake3_compress_chunks` — verarbeitet N aufeinanderfolgende
-  Chunks parallel (nutzt SIMD-Lanes für Parallelität auf Chunk-Ebene).
-* `verum.crypto.blake3_compress_parents` — dieselbe Struktur für den
-  Merge-Pass.
-* `verum.crypto.blake3_finalize_xof` — extrahiert `n` Bytes aus dem
-  XOF-Zustand.
-
-Wenn kein Backend-Feature-Flag ausgewählt ist, sorgt ein reiner
-Verum-Referenzpfad (`compress_reference`) für Korrektheit. Der
-Referenzdurchsatz liegt auf modernen x86-64-Systemen bei ~150–400 MB/s; das
-reicht für Handshakes / Hashing einzelner Nachrichten, jedoch nicht für
-Massen-Hashing. Produktive Deployments sollten stets ein beschleunigtes
-Backend aktivieren.
+Der vollständige BLAKE3-Baum und die siebenrundige Kompressionsfunktion laufen
+sequenziell in `UInt32`-Arithmetik mit konstanter Laufzeit, sodass derselbe
+reine Verum-Code sowohl im VBC-Interpreter als auch im nativen AOT-Backend
+ausgeführt wird.
 
 ### Konstanten {#constants}
 
@@ -425,20 +415,14 @@ MAC (`keyed_hash`) einsetzen.
 
 ## Performance {#performance}
 
-Referenzdurchsatz (reines Verum, ohne Beschleunigung):
+SHA-2, SHA-3/SHAKE und BLAKE3 laufen über ihre reinen Verum-Implementierungen
+ohne externe C- oder Hardware-Kryptobibliotheken. Typischer Referenzdurchsatz
+in reinem Verum:
 
 | Plattform | SHA-256 | SHA-384/512 |
 |---|---|---|
 | x86_64 (Zen 4, 4,5 GHz) | ~300 MB/s | ~200 MB/s |
 | ARM Neoverse N1 | ~200 MB/s | ~150 MB/s |
-
-Beschleunigt (`@cfg(feature = "crypto-accel")`):
-
-| Plattform | SHA-256 | SHA-384/512 |
-|---|---|---|
-| x86_64 mit SHA-NI | ~3 GB/s | — (keine HW-Beschleunigung in SHA-NI) |
-| x86_64 mit AVX-512 | ~2,5 GB/s | ~2 GB/s |
-| ARMv8 FEAT_SHA2 | ~4 GB/s | ~2 GB/s |
 
 Verwenden Sie Streaming-`update` für Eingaben, die nicht bequem in den
 Speicher passen; die One-Shot-Komfortfunktion `digest` allokiert über das
