@@ -1,11 +1,11 @@
 ---
 title: Loom — Análisis en profundidad del motor SQLite
 description: "Arquitectura por capas de core.database.sqlite.native — desde VFS hasta la API pública, con desglose por módulo, flujo de datos, invariantes y enlaces a secciones de la especificación."
-status: undocumented
+status: partial
 sidebar_position: 2
 locale: "es"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "6266e8c9ffc14a3b"
+canonicalSha256: "8b7e870282cbba1b"
 slug: "/es/docs/stdlib/database-sqlite-architecture"
 ---
 

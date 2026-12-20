@@ -1,10 +1,10 @@
 ---
 title: "core.net.proxy — L7 反向代理工具包"
 description: "上游连接池、主动健康检查、负载均衡器（轮询、随机、加权最少连接）、Hystrix 风格熔断器、带预算的重试层，以及令牌桶/漏桶/滑动窗口限流器。用于构建 API 网关与服务网格数据平面的基础组件。"
-status: undocumented
+status: partial
 locale: "zh"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "eb664bc39ee21f01"
+canonicalSha256: "850a859cc535a9bc"
 slug: "/zh/docs/stdlib/proxy"
 ---
 

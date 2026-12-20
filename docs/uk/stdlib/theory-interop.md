@@ -2,10 +2,10 @@
 sidebar_position: 3
 title: Інтероперабельність теорій
 description: Реєстр теорій, переклад, аудит узгодженості, протокол обміну JSON-RPC.
-status: undocumented
+status: partial
 locale: "uk"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "6d8f6fbc03d9ce85"
+canonicalSha256: "57c6f37c340746e7"
 slug: "/uk/docs/stdlib/theory-interop"
 ---
 

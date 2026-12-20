@@ -2,7 +2,7 @@
 sidebar_position: 3
 title: theory interop
 description: Theory registry, translation, coherence audit, JSON-RPC interchange protocol.
-status: undocumented
+status: partial
 ---
 
 # `core.theory_interop` — theory interchange primitives

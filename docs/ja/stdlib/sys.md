@@ -5,7 +5,7 @@ description: "V-LLSI カーネルブートストラップ — 直接システム
 status: partial
 locale: "ja"
 canonicalId: "stdlib/sys"
-canonicalSha256: "08397e553e9fdf7c"
+canonicalSha256: "855cf43d227b4ca1"
 slug: "/ja/docs/stdlib/sys"
 ---
 
@@ -36,15 +36,17 @@ slug: "/ja/docs/stdlib/sys"
 | バイト範囲ファイルロック | `locking/mod.vr`（`LockHandle` アフィン RAII） |
 | クラッシュセーフな永続化 | `durability.vr`（`full_fsync`、`sync_directory`） |
 | 代替ランタイム | `embedded.vr`、`no_runtime.vr` |
-| Linux (`@cfg(target_os="linux")`) | `syscall.vr`、`arch.vr`、`errno.vr`、`auxv.vr`、`io.vr`、`mem.vr`、`thread.vr`、`time.vr`、`tls.vr`、`bpf/`（`SYS_BPF`、`SYS_PERF_EVENT_OPEN`、`SYS_IOCTL` 上に直接構築された純粋 Verum 製 eBPF マップ＋プログラムローダ）。x86_64 と aarch64 の両方をサポートします — アーキテクチャ固有のシステムコール番号は `arch.vr` に配置され `syscall.vr` によって再エクスポートされます。x86_64 専用のレガシーシステムコール（`open`、`stat`、`mkdir`、…）は `@cfg(target_arch="x86_64")` の背後にゲートされており、移植性の高い `*at` バリアント（`openat`、`newfstatat`、`mkdirat`、…）は両方で利用可能です。 |
-| macOS (`@cfg(target_os="macos")`) | `libsystem.vr`、`mach.vr`、`io.vr`、`errno.vr`、`thread.vr`、`time.vr`、`tls.vr` |
-| Windows (`@cfg(target_os="windows")`) | `kernel32.vr`、`ntdll.vr`、`io.vr`、`errno.vr`、`thread.vr`、`time.vr`、`tls.vr`、`ntstatus.vr`、`winsock2.vr` |
+| Linux (`@cfg(target_os="linux")`) | `syscall.vr`、`arch.vr`、`errno.vr`、`auxv.vr`、`io.vr`、`mem.vr`、`signal_watch.vr`、`thread.vr`、`time.vr`、`tls.vr`、`bpf/`（`SYS_BPF`、`SYS_PERF_EVENT_OPEN`、`SYS_IOCTL` 上に直接構築された純粋 Verum 製 eBPF マップ＋プログラムローダ）。x86_64 と aarch64 の両方をサポートします — アーキテクチャ固有のシステムコール番号は `arch.vr` に配置され `syscall.vr` によって再エクスポートされます。x86_64 専用のレガシーシステムコール（`open`、`stat`、`mkdir`、…）は `@cfg(target_arch="x86_64")` の背後にゲートされており、移植性の高い `*at` バリアント（`openat`、`newfstatat`、`mkdirat`、…）は両方で利用可能です。 |
+| macOS (`@cfg(target_os="macos")`) | `libsystem.vr`、`mach.vr`、`io.vr`、`errno.vr`、`signal_watch.vr`、`thread.vr`、`time.vr`、`tls.vr` |
+| Windows (`@cfg(target_os="windows")`) | `kernel32.vr`、`ntdll.vr`、`io.vr`、`winerror.vr`、`bcrypt.vr`、`thread.vr`、`time.vr`、`tls.vr`、`ntstatus.vr`、`winsock2.vr` |
 
 ---
 
 ## プラットフォームカバレッジ {#platform-coverage}
 
 `core.sys` はライブラリ内の最下層であり、プラットフォームごとにゲートされたオペレーティングシステム上の薄いラッパー群です。何が利用できるかはビルド対象のプラットフォームに依存し、プラットフォーム間の差は計画時に考慮する必要があるほど大きくなっています。
+
+`core.sys` アンブレラおよびすべての Linux（`core.sys.linux.*`）と Windows（`core.sys.windows.*`）プラットフォームモジュールは、それぞれのターゲットトリプル（`@cfg(target_os = "linux")` および `@cfg(target_os = "windows")`）でソースアドミッションを通過します。ターゲットホスト上での実行時動作は、以下の各モジュールごとに個別に追跡されています。
 
 :::caution{title="カバレッジはモジュールおよびターゲット固有です"}
 
@@ -726,7 +728,7 @@ implement RawUdpSocket {
 | **`windows/thread`** | **unverified** | [core-tests/sys/windows/thread](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/thread) — `DEFAULT_THREAD_STACK_SIZE`、`Once` 状態定数、および `message()` を備えた `WindowsThreadError` 11 バリアント ADT。ライブスレッド/同期プリミティブは Windows ランナーへ保留中です。 |
 | **`windows/winsock2`** | **unverified** | [core-tests/sys/windows/winsock2](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/winsock2) — Windows ソケット定数（`AF_INET6=23`、`SOL_SOCKET=0xFFFF`、`SO_ERROR=0x1007`、`INVALID_SOCKET`）および `WindowsSockaddrIn` / `WindowsSockaddrIn6` レイアウト。`ws2_32.dll` FFI バインディングは Windows ランナーへ保留中です。 |
 | **`windows/io`** | **unverified** | [core-tests/sys/windows/io](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/io) — `MAX_EVENTS=256`、タイムアウト定数、および `WindowsIoToken` ラウンドトリップ。`IocpDriver` および非同期 I/O 操作は Windows ランナーへ保留中です。 |
-| **`windows/mod`** | **unverified** | [core-tests/sys/windows/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/mod) — 21u. 8 つの windows サブモジュールにわたるアンブレラ到達可能性＋値保持 — 文書化されたすべての再エクスポート（NtStatus + STATUS_* / kernel32 Handle 定数 + GENERIC_/CREATE_/INFINITE/WAIT_/STD_*/INVALID_HANDLE_VALUE / TLS 定数 / 時間スケール階層 / winsock POSIX 互換分岐カタログ）がコンパイル時に解決され、実行時に期待値を生成します。 |
+| **`windows/mod`** | **unverified** | [core-tests/sys/windows/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/mod) — Windows サブモジュール全体にわたるアンブレラ到達可能性と値保持 — 文書化されたすべての再エクスポート（NtStatus + STATUS_* / kernel32 Handle 定数 + GENERIC_/CREATE_/INFINITE/WAIT_/STD_*/INVALID_HANDLE_VALUE / TLS 定数 / 時間スケール階層 / winsock POSIX 互換分岐カタログ）がコンパイル時に解決され、実行時に期待値を生成します。 |
 | `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — ユニット、プロパティ、統合、回帰の各スイート。StackAllocator バンプ算術（アラインメント丸め、連続割り当て、OOM センチネルによる 0 返却、リセットセマンティクス）＋ `used() + remaining() == capacity()` 不変条件＋残量の単調減少＋バッファベースに対するアラインメント契約＋ OOM がオフセットを進めないことの欠陥クラスピン留め。正およびゼロ容量にわたる RingBuffer の空/満杯/len 不変条件。PanicAction 3 バリアント網羅ディスパッチ。統合: Maybe<Int> OOM ファネル＋ブートローダ構造体テーブルパターン＋ 2 つの独立アロケータの共存＋ List<Int> ポインタ収集の昇順。Volatile MMIO push/pop ＋ @cfg(runtime="embedded") ゲートパス（set_panic_action / embedded_panic / カスタムハンドラ）は vcs/specs/L0-critical/embedded/ へ保留中です。 |
 | `no_runtime.vr`    | **partial** | [core-tests/sys/no_runtime](https://github.com/verum-lang/verum/tree/main/core-tests/sys/no_runtime) — ユニット、プロパティ、統合、回帰の各スイート。Int/Text/Bool/Int.max/Int.min 境界にわたる block_on 恒等性、3 つの関数形状にわたる spawn_sync インライン実行恒等性、SyncChannel<T> の 2 状態ライフサイクル（Empty → Full(T) → Empty）＋ Full 時の send が既存値を保持すること（欠陥クラスピン留め）＋ Empty 時の recv が None であること＋ N サイクル交互実行で Empty へ戻ること、Int ドメインにわたる NoOpMutex<T> ペイロード恒等性スイープ＋ lock/unlock による値保持。統合: List<Int> をアキュムレータへドレインし受信値を List へ回収し戻す SyncChannel プロデューサ/コンシューマパイプライン＋ 8 サイクル再送パターン、NoOpMutex<IntPair> カスタムレコードペイロード。@cfg(runtime="none") ビルドモードゲート検証＋コンパイル時の select!/チャネル拒否は vcs/specs/L0-critical/ へ保留中です。 |
 | `mod.vr` (umbrella)| **complete** | [core-tests/sys/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mod) — ユニット、プロパティ、統合、回帰の各スイート。パス同値性法則: PAGE_SIZE ↔ common.PAGE_SIZE / MAX_CONTEXT_SLOTS ↔ common.MAX_CONTEXT_SLOTS / CONTEXT_STACK_DEPTH ↔ common.CONTEXT_STACK_DEPTH / USIZE_BITS ↔ bitfield.USIZE_BITS。定数不変条件（PAGE_SIZE が正＋ 2 のべき乗＋ ≥ 4096、MAX_CONTEXT_SLOTS が正＋ 2 のべき乗、USIZE_BITS がバイトの倍数＋ ≥ 32）。OSError、Fd、MemoryRegion、BarrierKind、MemoryFlags、InitError、TimeSpec、SysContextError、MemProt、MemoryOrdering、MapFlags に対するアンブレラと直接サブモジュールパス間での型同一性保持。プラットフォーム条件付き再エクスポート（linux/darwin/windows）＋ @cfg(runtime=*) アンブレラマウントはプラットフォームごとの vcs スペックへ保留中です。 |
@@ -1083,7 +1085,7 @@ mount sys.darwin;
 @extern("C") fn read(fd: Int, buf: *mut Byte, n: Int) -> Int
 
 // Mach
-type mach_port_t = UInt32;
+type mach_port_t is UInt32;
 fn mach_task_self() -> mach_port_t
 fn mach_vm_allocate(task, addr, size, flags) -> KernReturn
 fn mach_vm_deallocate(task, addr, size) -> KernReturn

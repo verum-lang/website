@@ -1,11 +1,11 @@
 ---
 title: "Loom — поглиблений огляд рушія SQLite"
 description: "Пошарова архітектура core.database.sqlite.native — від VFS до публічного API, з розбором модулів, потоком даних, інваріантами та посиланнями на розділи специфікації."
-status: undocumented
+status: partial
 sidebar_position: 2
 locale: "uk"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "6266e8c9ffc14a3b"
+canonicalSha256: "8b7e870282cbba1b"
 slug: "/uk/docs/stdlib/database-sqlite-architecture"
 ---
 

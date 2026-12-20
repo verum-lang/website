@@ -2,10 +2,10 @@
 sidebar_position: 3
 title: "Theorie-Interop"
 description: "Theorie-Registry, Übersetzung, Kohärenzprüfung, JSON-RPC-Austauschprotokoll."
-status: undocumented
+status: partial
 locale: "de"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "6d8f6fbc03d9ce85"
+canonicalSha256: "57c6f37c340746e7"
 slug: "/de/docs/stdlib/theory-interop"
 ---
 

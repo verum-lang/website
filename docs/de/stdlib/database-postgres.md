@@ -1,10 +1,10 @@
 ---
 title: "core.database.postgres — PostgreSQL-Treiber in reinem Verum"
 description: "Implementierung des PostgreSQL-v3-Wire-Protokolls in reinem Verum — ohne libpq, ohne FFI-Shim. Affine Transaktionen, Abfrageabbruch, LISTEN/NOTIFY, COPY-Streaming, SCRAM-SHA-256-Authentifizierung, Extended Protocol mit Prepared-Statement-Cache."
-status: undocumented
+status: partial
 locale: "de"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "4f1a2879dd310992"
+canonicalSha256: "785ab1aba33f1458"
 slug: "/de/docs/stdlib/database-postgres"
 ---
 

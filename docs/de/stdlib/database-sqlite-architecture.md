@@ -1,11 +1,11 @@
 ---
 title: Loom — Tiefenanalyse der SQLite-Engine
 description: "Schichtweise Architektur von core.database.sqlite.native — vom VFS bis zur öffentlichen API, mit Modulaufschlüsselung, Datenfluss, Invarianten und Verweisen auf Spezifikationsabschnitte."
-status: undocumented
+status: partial
 sidebar_position: 2
 locale: "de"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "6266e8c9ffc14a3b"
+canonicalSha256: "8b7e870282cbba1b"
 slug: "/de/docs/stdlib/database-sqlite-architecture"
 ---
 

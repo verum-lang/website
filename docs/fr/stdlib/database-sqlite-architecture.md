@@ -1,11 +1,11 @@
 ---
 title: "Loom — Exploration approfondie du moteur SQLite"
 description: "Architecture couche par couche de core.database.sqlite.native — du VFS jusqu'à l'API publique, avec détail par module, flux de données, invariants et liens vers les sections de spécification."
-status: undocumented
+status: partial
 sidebar_position: 2
 locale: "fr"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "6266e8c9ffc14a3b"
+canonicalSha256: "8b7e870282cbba1b"
 slug: "/fr/docs/stdlib/database-sqlite-architecture"
 ---
 

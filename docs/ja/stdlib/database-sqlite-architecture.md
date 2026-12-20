@@ -1,11 +1,11 @@
 ---
 title: "Loom — SQLite エンジンの詳細解説"
 description: "core.database.sqlite.native のレイヤー別アーキテクチャ — VFS から公開 API まで、モジュール単位の内訳、データフロー、不変条件、および仕様セクションへのリンクを解説します。"
-status: undocumented
+status: partial
 sidebar_position: 2
 locale: "ja"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "6266e8c9ffc14a3b"
+canonicalSha256: "8b7e870282cbba1b"
 slug: "/ja/docs/stdlib/database-sqlite-architecture"
 ---
 

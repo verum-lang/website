@@ -1,10 +1,10 @@
 ---
 title: "core.database.postgres — драйвер PostgreSQL на чистому Verum"
 description: "Реалізація протоколу обміну PostgreSQL v3 на чистому Verum — без libpq і FFI-прошарків. Афінні транзакції, скасування запитів, LISTEN/NOTIFY, потоковий COPY, автентифікація SCRAM-SHA-256, розширений протокол із кешем підготовлених запитів."
-status: undocumented
+status: partial
 locale: "uk"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "4f1a2879dd310992"
+canonicalSha256: "785ab1aba33f1458"
 slug: "/uk/docs/stdlib/database-postgres"
 ---
 

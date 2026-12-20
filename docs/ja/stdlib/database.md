@@ -1,10 +1,10 @@
 ---
 title: "core.database — Spindle データベースフレームワーク＆ネイティブ SQLite（「loom」）"
 description: "Spindle — ベンダー非依存プロトコル、アファイントランザクション、プーリング、および純粋 Verum 組み込み SQLite エンジン（「loom」）を備えた Verum の統合マルチバックエンド・データベースフレームワーク（SQLite、PostgreSQL、MySQL）。"
-status: undocumented
+status: partial
 locale: "ja"
 canonicalId: "stdlib/database"
-canonicalSha256: "344ae666c692cbd1"
+canonicalSha256: "7fbbea1669f0212d"
 slug: "/ja/docs/stdlib/database"
 ---
 

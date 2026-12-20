@@ -5,7 +5,7 @@ description: V-LLSI-Kernel-Bootstrap – direkte Systemaufrufe, I/O-Engine, Plat
 status: partial
 locale: "de"
 canonicalId: "stdlib/sys"
-canonicalSha256: "08397e553e9fdf7c"
+canonicalSha256: "855cf43d227b4ca1"
 slug: "/de/docs/stdlib/sys"
 ---
 
@@ -36,15 +36,21 @@ Der Großteil des Benutzercodes importiert `sys` niemals direkt. Diese Seite ric
 | Bytebereichs-Dateisperrung | `locking/mod.vr` (`LockHandle`, affines RAII) |
 | Absturzsichere Persistenz | `durability.vr` (`full_fsync`, `sync_directory`) |
 | Alternative Laufzeitumgebungen | `embedded.vr`, `no_runtime.vr` |
-| Linux (`@cfg(target_os="linux")`) | `syscall.vr`, `arch.vr`, `errno.vr`, `auxv.vr`, `io.vr`, `mem.vr`, `thread.vr`, `time.vr`, `tls.vr`, `bpf/` (eBPF-Map- und Programm-Loader in reinem Verum direkt über `SYS_BPF`, `SYS_PERF_EVENT_OPEN` und `SYS_IOCTL`). Unterstützt sowohl `x86_64` als auch `aarch64` – architekturspezifische Syscall-Nummern liegen in `arch.vr` und werden von `syscall.vr` re-exportiert; reine `x86_64`-Alt-Syscalls (`open`, `stat`, `mkdir`, …) stehen hinter `@cfg(target_arch="x86_64")`, während die portablen `*at`-Varianten (`openat`, `newfstatat`, `mkdirat`, …) auf beiden Architekturen verfügbar sind. |
-| macOS (`@cfg(target_os="macos")`) | `libsystem.vr`, `mach.vr`, `io.vr`, `errno.vr`, `thread.vr`, `time.vr`, `tls.vr` |
-| Windows (`@cfg(target_os="windows")`) | `kernel32.vr`, `ntdll.vr`, `io.vr`, `errno.vr`, `thread.vr`, `time.vr`, `tls.vr`, `ntstatus.vr`, `winsock2.vr` |
+| Linux (`@cfg(target_os="linux")`) | `syscall.vr`, `arch.vr`, `errno.vr`, `auxv.vr`, `io.vr`, `mem.vr`, `signal_watch.vr`, `thread.vr`, `time.vr`, `tls.vr`, `bpf/` (eBPF-Map- und Programm-Loader in reinem Verum direkt über `SYS_BPF`, `SYS_PERF_EVENT_OPEN` und `SYS_IOCTL`). Unterstützt sowohl `x86_64` als auch `aarch64` – architekturspezifische Syscall-Nummern liegen in `arch.vr` und werden von `syscall.vr` re-exportiert; reine `x86_64`-Alt-Syscalls (`open`, `stat`, `mkdir`, …) stehen hinter `@cfg(target_arch="x86_64")`, während die portablen `*at`-Varianten (`openat`, `newfstatat`, `mkdirat`, …) auf beiden Architekturen verfügbar sind. |
+| macOS (`@cfg(target_os="macos")`) | `libsystem.vr`, `mach.vr`, `io.vr`, `errno.vr`, `signal_watch.vr`, `thread.vr`, `time.vr`, `tls.vr` |
+| Windows (`@cfg(target_os="windows")`) | `kernel32.vr`, `ntdll.vr`, `io.vr`, `winerror.vr`, `bcrypt.vr`, `thread.vr`, `time.vr`, `tls.vr`, `ntstatus.vr`, `winsock2.vr` |
 
 ---
 
 ## Plattformabdeckung {#platform-coverage}
 
 `core.sys` bildet die unterste Schicht der Bibliothek: dünne Wrapper über das Betriebssystem, je Plattform bedingt eingebunden. Was verfügbar ist, hängt von der Zielplattform ab, für die gebaut wird, und die Unterschiede zwischen den Plattformen sind groß genug, um sie bei der Planung zu berücksichtigen.
+
+Das Dachmodul `core.sys` sowie alle Plattformmodule für Linux
+(`core.sys.linux.*`) und Windows (`core.sys.windows.*`) bestehen die
+Quellcode-Zulassung auf ihren jeweiligen Ziel-Triples
+(`@cfg(target_os = "linux")` und `@cfg(target_os = "windows")`); das
+Laufzeitverhalten auf Zielhosts wird unten je Modul separat verfolgt.
 
 :::caution{title="Abdeckung ist modul- und zielspezifisch"}
 
@@ -725,7 +731,7 @@ Jedes `core.sys.*`-Modul trägt einen expliziten Konformitätsstatus, damit Sie 
 | **`windows/thread`** | **unverified** | [core-tests/sys/windows/thread](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/thread) — `DEFAULT_THREAD_STACK_SIZE`, `Once`-Zustandskonstanten und der 11-variantige `WindowsThreadError`-ADT mit `message()`. Live-Thread- und Synchronisationsprimitive bis zum Windows-Runner zurückgestellt. |
 | **`windows/winsock2`** | **unverified** | [core-tests/sys/windows/winsock2](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/winsock2) — Windows-Socket-Konstanten (`AF_INET6=23`, `SOL_SOCKET=0xFFFF`, `SO_ERROR=0x1007`, `INVALID_SOCKET`) und Layouts von `WindowsSockaddrIn` / `WindowsSockaddrIn6`. `ws2_32.dll`-FFI-Bindungen bis zum Windows-Runner zurückgestellt. |
 | **`windows/io`** | **unverified** | [core-tests/sys/windows/io](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/io) — `MAX_EVENTS=256`, Timeout-Konstanten und `WindowsIoToken`-Round-Trips. `IocpDriver` und asynchrone I/O-Operationen bis zum Windows-Runner zurückgestellt. |
-| **`windows/mod`** | **unverified** | [core-tests/sys/windows/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/mod) — 21u. Erreichbarkeit über das Dachmodul und Werterhalt über die 8 Windows-Untermodule hinweg — jeder dokumentierte Re-Export (`NtStatus` + `STATUS_*` / `kernel32` `Handle`-Konstanten + `GENERIC_`/`CREATE_`/`INFINITE`/`WAIT_`/`STD_*`/`INVALID_HANDLE_VALUE` / TLS-Konstanten / Zeitskalenleiter / Katalog der Winsock-POSIX-Kompatibilitätsabweichungen) löst zur Compile-Zeit auf und liefert zur Laufzeit den erwarteten Wert. |
+| **`windows/mod`** | **unverified** | [core-tests/sys/windows/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/mod) — Erreichbarkeit über das Dachmodul und Werterhalt über die Windows-Untermodule hinweg — jeder dokumentierte Re-Export (`NtStatus` + `STATUS_*` / `kernel32` `Handle`-Konstanten + `GENERIC_`/`CREATE_`/`INFINITE`/`WAIT_`/`STD_*`/`INVALID_HANDLE_VALUE` / TLS-Konstanten / Zeitskalenleiter / Katalog der Winsock-POSIX-Kompatibilitätsabweichungen) löst zur Compile-Zeit auf und liefert zur Laufzeit den erwarteten Wert. |
 | `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — Unit-, Property-, Integrations- und Regressionssuiten. `StackAllocator`-Bump-Arithmetik (Ausrichtungsrundung, sequenzielle Allokationen, OOM-Sentinel liefert 0, Reset-Semantik) + Invariante `used() + remaining() == capacity()` + monoton fallendes `remaining` + Vertrag zur Ausrichtung relativ zur Pufferbasis + Regressionstest für die Defektklasse „OOM-erhöht-Offset-NICHT“. Leer-/Voll-/Längen-Invarianten von `RingBuffer` über positive und Null-Kapazitäten. Erschöpfender 3-Varianten-Dispatch von `PanicAction`. Integration: `Maybe<Int>`-OOM-Trichter + Bootloader-Struct-Tabellenmuster + Koexistenz zweier unabhängiger Allokatoren + `List<Int>`-Zeigersammlung in aufsteigender Reihenfolge. Flüchtiges MMIO-`push`/`pop` + über `@cfg(runtime="embedded")` bedingte Pfade (`set_panic_action` / `embedded_panic` / benutzerdefinierter Handler) zurückgestellt nach `vcs/specs/L0-critical/embedded/`. |
 | `no_runtime.vr`    | **partial** | [core-tests/sys/no_runtime](https://github.com/verum-lang/verum/tree/main/core-tests/sys/no_runtime) — Unit-, Property-, Integrations- und Regressionssuiten. `block_on`-Identität über `Int`/`Text`/`Bool`/`Int.max`/`Int.min`-Grenzen; Inline-Ausführungsidentität von `spawn_sync` über 3 Funktionsformen; Zweizustands-Lebenszyklus von `SyncChannel<T>` (`Empty → Full(T) → Empty`) + `send` auf `Full` bewahrt bestehenden Wert (Defektklassen-Pin) + `recv` auf `Empty` ergibt `None` + N-Zyklen-Wechsel kehrt zu `Empty` zurück; Nutzlastidentitäts-Durchlauf von `NoOpMutex<T>` über die `Int`-Domäne + `lock`/`unlock` bewahrt den Wert. Integration: `SyncChannel`-Erzeuger-/Verbraucher-Pipeline, die `List<Int>` in einen Akkumulator entleert + empfangene Werte wieder in eine `List` sammelt + 8-Zyklen-Wiederholungsmuster; benutzerdefinierte Record-Nutzlast `NoOpMutex<IntPair>`. Verifikation des `@cfg(runtime="none")`-Build-Modus-Gates + Ablehnung von `select!`/Kanälen zur Compile-Zeit zurückgestellt nach `vcs/specs/L0-critical/`. |
 | `mod.vr` (Dachmodul)| **complete** | [core-tests/sys/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mod) — Unit-, Property-, Integrations- und Regressionssuiten. Pfadäquivalenz-Gesetze: `PAGE_SIZE ↔ common.PAGE_SIZE` / `MAX_CONTEXT_SLOTS ↔ common.MAX_CONTEXT_SLOTS` / `CONTEXT_STACK_DEPTH ↔ common.CONTEXT_STACK_DEPTH` / `USIZE_BITS ↔ bitfield.USIZE_BITS`. Konstanten-Invarianten (`PAGE_SIZE` positiv + Zweierpotenz + `≥ 4096`; `MAX_CONTEXT_SLOTS` positiv + Zweierpotenz; `USIZE_BITS` Byte-Vielfaches + `≥ 32`). Wahrung der Typidentität über Dachmodul- und direkte Untermodul-Pfade hinweg für `OSError`, `Fd`, `MemoryRegion`, `BarrierKind`, `MemoryFlags`, `InitError`, `TimeSpec`, `SysContextError`, `MemProt`, `MemoryOrdering`, `MapFlags`. Plattformbedingte Re-Exports (`linux`/`darwin`/`windows`) + `@cfg(runtime=*)`-Dachmodul-Mounts zurückgestellt auf plattformspezifische `vcs`-Specs. |
@@ -1090,7 +1096,7 @@ mount sys.darwin;
 @extern("C") fn read(fd: Int, buf: *mut Byte, n: Int) -> Int
 
 // Mach
-type mach_port_t = UInt32;
+type mach_port_t is UInt32;
 fn mach_task_self() -> mach_port_t
 fn mach_vm_allocate(task, addr, size, flags) -> KernReturn
 fn mach_vm_deallocate(task, addr, size) -> KernReturn

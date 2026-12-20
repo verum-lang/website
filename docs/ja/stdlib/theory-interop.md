@@ -2,10 +2,10 @@
 sidebar_position: 3
 title: "理論間相互運用"
 description: "理論レジストリ、翻訳、コヒーレンス監査、および JSON-RPC 相互交換プロトコル。"
-status: undocumented
+status: partial
 locale: "ja"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "6d8f6fbc03d9ce85"
+canonicalSha256: "57c6f37c340746e7"
 slug: "/ja/docs/stdlib/theory-interop"
 ---
 

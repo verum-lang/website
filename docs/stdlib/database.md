@@ -1,7 +1,7 @@
 ---
 title: core.database — Spindle database framework & native SQLite ("loom")
 description: Spindle — Verum's unified multi-backend database framework (SQLite, PostgreSQL, MySQL) with vendor-neutral protocols, affine transactions, pooling, and the pure-Verum embedded SQLite engine ("loom").
-status: undocumented
+status: partial
 ---
 
 # `core.database` — Spindle database framework

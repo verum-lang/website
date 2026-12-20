@@ -1,10 +1,10 @@
 ---
 title: "core.database.mysql — драйвер MySQL 8 на чистом Verum"
 description: "Реализация бинарного протокола MySQL 8 на чистом Verum — без libmysqlclient, без FFI-прослойки. Аффинные транзакции, подготовленные запросы COM_STMT_PREPARE/EXECUTE, аутентификация caching_sha2_password, уровень изоляции по умолчанию REPEATABLE READ."
-status: undocumented
+status: partial
 locale: "ru"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "b951784109fdc537"
+canonicalSha256: "1cc686e75a3f5729"
 slug: "/ru/docs/stdlib/database-mysql"
 ---
 

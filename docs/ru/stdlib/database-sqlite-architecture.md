@@ -1,11 +1,11 @@
 ---
 title: Loom — углублённый разбор движка SQLite
 description: Поуровневая архитектура core.database.sqlite.native — от VFS до публичного API, с разбором по модулям, потоком данных, инвариантами и ссылками на разделы спецификации.
-status: undocumented
+status: partial
 sidebar_position: 2
 locale: "ru"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "6266e8c9ffc14a3b"
+canonicalSha256: "8b7e870282cbba1b"
 slug: "/ru/docs/stdlib/database-sqlite-architecture"
 ---
 

@@ -1,10 +1,10 @@
 ---
 title: "core.net.proxy — L7-Reverse-Proxy-Toolkit"
 description: "Upstream-Verbindungspools, aktive Health Checks, Load Balancer (Round-Robin, Random, Weighted Least-Conn), Circuit Breaker im Hystrix-Stil, Retry-Layer mit Budgets sowie Token-/Leaky-/Sliding-Window-Rate-Limiter. Die Bausteine für API-Gateways und Service-Mesh-Datenebenen."
-status: undocumented
+status: partial
 locale: "de"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "eb664bc39ee21f01"
+canonicalSha256: "850a859cc535a9bc"
 slug: "/de/docs/stdlib/proxy"
 ---
 

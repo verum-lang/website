@@ -1,10 +1,10 @@
 ---
 title: "mesh — 服务网格集成"
 description: "服务网格集成（Envoy xDS、Kubernetes Gateway API）"
-status: undocumented
+status: partial
 locale: "zh"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "1dbf4c75e7d0404a"
+canonicalSha256: "5a982b84de3e2d2e"
 slug: "/zh/docs/stdlib/mesh"
 ---
 

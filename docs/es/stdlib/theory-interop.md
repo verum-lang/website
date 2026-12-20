@@ -2,10 +2,10 @@
 sidebar_position: 3
 title: interoperabilidad de teorías
 description: Registro de teorías, traducción, auditoría de coherencia y protocolo de intercambio JSON-RPC.
-status: undocumented
+status: partial
 locale: "es"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "6d8f6fbc03d9ce85"
+canonicalSha256: "57c6f37c340746e7"
 slug: "/es/docs/stdlib/theory-interop"
 ---
 

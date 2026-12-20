@@ -1,10 +1,10 @@
 ---
 title: "core.database.mysql — 純粋 Verum 製 MySQL 8 ドライバ"
 description: "MySQL 8 バイナリプロトコルの純粋 Verum 実装 — libmysqlclient 不要、FFI シム不要。アフィントランザクション、COM_STMT_PREPARE/EXECUTE プリペアドステートメント、caching_sha2_password 認証、デフォルト分離レベル REPEATABLE READ。"
-status: undocumented
+status: partial
 locale: "ja"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "b951784109fdc537"
+canonicalSha256: "1cc686e75a3f5729"
 slug: "/ja/docs/stdlib/database-mysql"
 ---
 

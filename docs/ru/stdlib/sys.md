@@ -5,7 +5,7 @@ description: "Начальная загрузка ядра V-LLSI: прямые 
 status: partial
 locale: "ru"
 canonicalId: "stdlib/sys"
-canonicalSha256: "08397e553e9fdf7c"
+canonicalSha256: "855cf43d227b4ca1"
 slug: "/ru/docs/stdlib/sys"
 ---
 
@@ -43,9 +43,9 @@ AOT-путь уже соответствует им. Хост-интерпрет
 | Блокировка диапазонов байтов файла | `locking/mod.vr` (аффинный RAII-дескриптор `LockHandle`) |
 | Отказоустойчивое сохранение | `durability.vr` (`full_fsync`, `sync_directory`) |
 | Альтернативные среды выполнения | `embedded.vr`, `no_runtime.vr` |
-| Linux (`@cfg(target_os="linux")`) | `syscall.vr`, `arch.vr`, `errno.vr`, `auxv.vr`, `io.vr`, `mem.vr`, `thread.vr`, `time.vr`, `tls.vr`, `bpf/` (загрузчик карт и программ eBPF на чистом Verum напрямую поверх `SYS_BPF`, `SYS_PERF_EVENT_OPEN` и `SYS_IOCTL`). Поддерживает как x86_64, так и aarch64 — архитектурно-зависимые номера системных вызовов находятся в `arch.vr` и реэкспортируются через `syscall.vr`; устаревшие системные вызовы только для x86_64 (`open`, `stat`, `mkdir`, …) защищены условием `@cfg(target_arch="x86_64")`, а переносимые варианты `*at` (`openat`, `newfstatat`, `mkdirat`, …) доступны на обеих архитектурах. |
-| macOS (`@cfg(target_os="macos")`) | `libsystem.vr`, `mach.vr`, `io.vr`, `errno.vr`, `thread.vr`, `time.vr`, `tls.vr` |
-| Windows (`@cfg(target_os="windows")`) | `kernel32.vr`, `ntdll.vr`, `io.vr`, `errno.vr`, `thread.vr`, `time.vr`, `tls.vr`, `ntstatus.vr`, `winsock2.vr` |
+| Linux (`@cfg(target_os="linux")`) | `syscall.vr`, `arch.vr`, `errno.vr`, `auxv.vr`, `io.vr`, `mem.vr`, `signal_watch.vr`, `thread.vr`, `time.vr`, `tls.vr`, `bpf/` (загрузчик карт и программ eBPF на чистом Verum напрямую поверх `SYS_BPF`, `SYS_PERF_EVENT_OPEN` и `SYS_IOCTL`). Поддерживает как x86_64, так и aarch64 — архитектурно-зависимые номера системных вызовов находятся в `arch.vr` и реэкспортируются через `syscall.vr`; устаревшие системные вызовы только для x86_64 (`open`, `stat`, `mkdir`, …) защищены условием `@cfg(target_arch="x86_64")`, а переносимые варианты `*at` (`openat`, `newfstatat`, `mkdirat`, …) доступны на обеих архитектурах. |
+| macOS (`@cfg(target_os="macos")`) | `libsystem.vr`, `mach.vr`, `io.vr`, `errno.vr`, `signal_watch.vr`, `thread.vr`, `time.vr`, `tls.vr` |
+| Windows (`@cfg(target_os="windows")`) | `kernel32.vr`, `ntdll.vr`, `io.vr`, `winerror.vr`, `bcrypt.vr`, `thread.vr`, `time.vr`, `tls.vr`, `ntstatus.vr`, `winsock2.vr` |
 
 ---
 
@@ -55,6 +55,12 @@ AOT-путь уже соответствует им. Хост-интерпрет
 операционной системой, разделённые по платформам. Доступный функционал
 зависит от целевой платформы сборки, и различия между платформами
 достаточно велики, чтобы учитывать их заранее.
+
+Зонтичный модуль `core.sys` вместе со всеми платформенными модулями Linux
+(`core.sys.linux.*`) и Windows (`core.sys.windows.*`) проходит допуск исходного
+кода на соответствующих целевых триплетах (`@cfg(target_os = "linux")` и
+`@cfg(target_os = "windows")`); поведение во время выполнения на целевых
+хостах отслеживается отдельно по каждому модулю ниже.
 
 :::caution{title="Покрытие зависит от конкретного модуля и целевой платформы"}
 
@@ -888,7 +894,7 @@ implement RawUdpSocket {
 | **`windows/thread`** | **unverified** | [core-tests/sys/windows/thread](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/thread) — `DEFAULT_THREAD_STACK_SIZE`, константы состояния `Once` и 11-вариантный АТД `WindowsThreadError` с `message()`. Живые потоки и примитивы синхронизации отложены до исполнителя Windows. |
 | **`windows/winsock2`** | **unverified** | [core-tests/sys/windows/winsock2](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/winsock2) — константы сокетов Windows (`AF_INET6=23`, `SOL_SOCKET=0xFFFF`, `SO_ERROR=0x1007`, `INVALID_SOCKET`) и раскладки `WindowsSockaddrIn` / `WindowsSockaddrIn6`. Привязки FFI `ws2_32.dll` отложены до исполнителя Windows. |
 | **`windows/io`** | **unverified** | [core-tests/sys/windows/io](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/io) — `MAX_EVENTS=256`, константы таймаутов и полные циклы `WindowsIoToken`. `IocpDriver` и асинхронные операции ввода-вывода отложены до исполнителя Windows. |
-| **`windows/mod`** | **unverified** | [core-tests/sys/windows/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/mod) — 21u. Зонтичная достижимость и сохранение значений по 8 подмодулям Windows — каждый документированный реэкспорт (`NtStatus` + `STATUS_*` / константы `Handle` `kernel32` + `GENERIC_`/`CREATE_`/`INFINITE`/`WAIT_`/`STD_*`/`INVALID_HANDLE_VALUE` / константы TLS / лестница масштабов времени / каталог расхождений winsock с POSIX) разрешается во время компиляции и выдаёт ожидаемое значение во время выполнения. |
+| **`windows/mod`** | **unverified** | [core-tests/sys/windows/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/mod) — Зонтичная достижимость и сохранение значений по подмодулям Windows — каждый документированный реэкспорт (`NtStatus` + `STATUS_*` / константы `Handle` `kernel32` + `GENERIC_`/`CREATE_`/`INFINITE`/`WAIT_`/`STD_*`/`INVALID_HANDLE_VALUE` / константы TLS / лестница масштабов времени / каталог расхождений winsock с POSIX) разрешается во время компиляции и выдаёт ожидаемое значение во время выполнения. |
 | `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — модульный, основанный на свойствах, интеграционный и регрессионный наборы. Арифметика указателя `StackAllocator` (округление выравнивания, последовательные выделения, сигнальное значение OOM возвращает 0, семантика сброса) + инвариант `used() + remaining() == capacity()` + монотонное убывание `remaining` + контракт выравнивания относительно базы буфера + фиксация класса дефектов, при котором OOM НЕ сдвигает смещение. Инварианты пустого/полного/длины `RingBuffer` для положительной и нулевой ёмкостей. Исчерпывающая диспетчеризация по 3 вариантам `PanicAction`. Интеграция: воронка OOM `Maybe<Int>` + шаблон таблицы структур загрузчика + сосуществование двух независимых аллокаторов + сбор указателей в возрастающем порядке в `List<Int>`. Энергонезависимый MMIO push/pop и пути, защищённые `@cfg(runtime="embedded")` (`set_panic_action` / `embedded_panic` / пользовательский обработчик), отложены в `vcs/specs/L0-critical/embedded/`. |
 | `no_runtime.vr`    | **partial** | [core-tests/sys/no_runtime](https://github.com/verum-lang/verum/tree/main/core-tests/sys/no_runtime) — модульный, основанный на свойствах, интеграционный и регрессионный наборы. Тождественность `block_on` на границах `Int`/`Text`/`Bool`/`Int.max`/`Int.min`; тождественность линейного выполнения `spawn_sync` на 3 формах функций; двухсостоятельный жизненный цикл `SyncChannel<T>` (`Empty → Full(T) → Empty`) + отправка в `Full` сохраняет существующее значение (фиксация класса дефектов) + приём из `Empty` возвращает `None` + чередование за N циклов возвращает в `Empty`; проверка сохранения полезной нагрузки `NoOpMutex<T>` по области `Int` + блокировка/разблокировка сохраняет значение. Интеграция: конвейер производитель/потребитель `SyncChannel`, вычерпывающий `List<Int>` в аккумулятор и собирающий полученные элементы обратно в `List`, а также шаблон повторной передачи из 8 циклов; пользовательская запись полезной нагрузки `NoOpMutex<IntPair>`. Проверка режима сборки `@cfg(runtime="none")` и отклонение `select!`/каналов во время компиляции отложены в `vcs/specs/L0-critical/`. |
 | `mod.vr` (зонтик)  | **complete** | [core-tests/sys/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mod) — модульный, основанный на свойствах, интеграционный и регрессионный наборы. Законы эквивалентности путей: `PAGE_SIZE ↔ common.PAGE_SIZE` / `MAX_CONTEXT_SLOTS ↔ common.MAX_CONTEXT_SLOTS` / `CONTEXT_STACK_DEPTH ↔ common.CONTEXT_STACK_DEPTH` / `USIZE_BITS ↔ bitfield.USIZE_BITS`. Инварианты констант (`PAGE_SIZE` положительная, степень двойки и ≥ 4096; `MAX_CONTEXT_SLOTS` положительная и степень двойки; `USIZE_BITS` кратна байту и ≥ 32). Сохранение тождественности типов через зонтичный и прямые пути подмодулей для `OSError`, `Fd`, `MemoryRegion`, `BarrierKind`, `MemoryFlags`, `InitError`, `TimeSpec`, `SysContextError`, `MemProt`, `MemoryOrdering`, `MapFlags`. Условные реэкспорты по платформам (`linux`/`darwin`/`windows`) и зонтичное монтирование `@cfg(runtime=*)` отложены в платформенные спецификации vcs. |
@@ -1334,7 +1340,7 @@ mount sys.darwin;
 @extern("C") fn read(fd: Int, buf: *mut Byte, n: Int) -> Int
 
 // Mach
-type mach_port_t = UInt32;
+type mach_port_t is UInt32;
 fn mach_task_self() -> mach_port_t
 fn mach_vm_allocate(task, addr, size, flags) -> KernReturn
 fn mach_vm_deallocate(task, addr, size) -> KernReturn

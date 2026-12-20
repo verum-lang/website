@@ -1,10 +1,10 @@
 ---
 title: "core.database.postgres — controlador PostgreSQL en Verum puro"
 description: "Implementación en Verum puro del protocolo de cable v3 de PostgreSQL: sin libpq ni capa intermedia FFI. Transacciones afines, cancelación de consultas, LISTEN/NOTIFY, transmisión COPY, autenticación SCRAM-SHA-256 y protocolo extendido con caché de sentencias preparadas."
-status: undocumented
+status: partial
 locale: "es"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "4f1a2879dd310992"
+canonicalSha256: "785ab1aba33f1458"
 slug: "/es/docs/stdlib/database-postgres"
 ---
 

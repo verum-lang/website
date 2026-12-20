@@ -5,7 +5,7 @@ description: V-LLSI 内核引导 — 直接系统调用、I/O 引擎与平台抽
 status: partial
 locale: "zh"
 canonicalId: "stdlib/sys"
-canonicalSha256: "08397e553e9fdf7c"
+canonicalSha256: "855cf43d227b4ca1"
 slug: "/zh/docs/stdlib/sys"
 ---
 
@@ -36,15 +36,17 @@ slug: "/zh/docs/stdlib/sys"
 | 字节范围文件锁 | `locking/mod.vr`（`LockHandle` 仿射 RAII） |
 | 崩溃安全持久化 | `durability.vr`（`full_fsync`、`sync_directory`） |
 | 替代运行时 | `embedded.vr`、`no_runtime.vr` |
-| Linux（`@cfg(target_os="linux")`） | `syscall.vr`、`arch.vr`、`errno.vr`、`auxv.vr`、`io.vr`、`mem.vr`、`thread.vr`、`time.vr`、`tls.vr`、`bpf/`（直接构建于 `SYS_BPF`、`SYS_PERF_EVENT_OPEN` 与 `SYS_IOCTL` 之上的纯 Verum eBPF 映射表 + 程序加载器）。同时支持 x86_64 与 aarch64 — 架构相关的系统调用号位于 `arch.vr` 中并由 `syscall.vr` 重新导出；仅限 x86_64 的传统系统调用（`open`、`stat`、`mkdir` 等）受 `@cfg(target_arch="x86_64")` 条件门控，而可移植的 `*at` 变体（`openat`、`newfstatat`、`mkdirat` 等）在两种架构上均可用。 |
-| macOS（`@cfg(target_os="macos")`） | `libsystem.vr`、`mach.vr`、`io.vr`、`errno.vr`、`thread.vr`、`time.vr`、`tls.vr` |
-| Windows（`@cfg(target_os="windows")`） | `kernel32.vr`、`ntdll.vr`、`io.vr`、`errno.vr`、`thread.vr`、`time.vr`、`tls.vr`、`ntstatus.vr`、`winsock2.vr` |
+| Linux（`@cfg(target_os="linux")`） | `syscall.vr`、`arch.vr`、`errno.vr`、`auxv.vr`、`io.vr`、`mem.vr`、`signal_watch.vr`、`thread.vr`、`time.vr`、`tls.vr`、`bpf/`（直接构建于 `SYS_BPF`、`SYS_PERF_EVENT_OPEN` 与 `SYS_IOCTL` 之上的纯 Verum eBPF 映射表 + 程序加载器）。同时支持 x86_64 与 aarch64 — 架构相关的系统调用号位于 `arch.vr` 中并由 `syscall.vr` 重新导出；仅限 x86_64 的传统系统调用（`open`、`stat`、`mkdir` 等）受 `@cfg(target_arch="x86_64")` 条件门控，而可移植的 `*at` 变体（`openat`、`newfstatat`、`mkdirat` 等）在两种架构上均可用。 |
+| macOS（`@cfg(target_os="macos")`） | `libsystem.vr`、`mach.vr`、`io.vr`、`errno.vr`、`signal_watch.vr`、`thread.vr`、`time.vr`、`tls.vr` |
+| Windows（`@cfg(target_os="windows")`） | `kernel32.vr`、`ntdll.vr`、`io.vr`、`winerror.vr`、`bcrypt.vr`、`thread.vr`、`time.vr`、`tls.vr`、`ntstatus.vr`、`winsock2.vr` |
 
 ---
 
 ## 平台覆盖范围 {#platform-coverage}
 
 `core.sys` 是标准库中的最底层：针对操作系统的轻量封装，按平台进行条件门控。可用的功能取决于你所构建的目标平台，且不同平台之间的差异足够大，需要在规划时予以考虑。
+
+`core.sys` 伞形模块以及全部 Linux（`core.sys.linux.*`）和 Windows（`core.sys.windows.*`）平台模块在其各自目标三元组（`@cfg(target_os = "linux")` 与 `@cfg(target_os = "windows")`）下均可通过源码准入；目标主机上的运行时行为在下方按模块单独跟进。
 
 :::caution{title="覆盖范围因模块和目标平台而异"}
 
@@ -721,7 +723,7 @@ implement RawUdpSocket {
 | **`windows/thread`** | **unverified** | [core-tests/sys/windows/thread](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/thread) — `DEFAULT_THREAD_STACK_SIZE`、`Once` 状态常量以及带 `message()` 的 `WindowsThreadError` 11 变体 ADT。实时线程/同步原语暂缓至 Windows 运行器。 |
 | **`windows/winsock2`** | **unverified** | [core-tests/sys/windows/winsock2](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/winsock2) — Windows 套接字常量（`AF_INET6=23`、`SOL_SOCKET=0xFFFF`、`SO_ERROR=0x1007`、`INVALID_SOCKET`）以及 `WindowsSockaddrIn` / `WindowsSockaddrIn6` 布局。`ws2_32.dll` FFI 绑定暂缓至 Windows 运行器。 |
 | **`windows/io`** | **unverified** | [core-tests/sys/windows/io](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/io) — `MAX_EVENTS=256`、超时常量以及 `WindowsIoToken` 往返测试。`IocpDriver` 与异步 I/O 操作暂缓至 Windows 运行器。 |
-| **`windows/mod`** | **unverified** | [core-tests/sys/windows/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/mod) — 21 项单元测试。跨越 8 个 windows 子模块的伞形导出可达性与值保留验证 — 每个已文档化的重导出项（NtStatus + STATUS_* / kernel32 Handle 常量 + GENERIC_/CREATE_/INFINITE/WAIT_/STD_*/INVALID_HANDLE_VALUE / TLS 常量 / 时间尺度阶梯 / winsock POSIX 兼容差异目录）均在编译期解析并在运行时产生预期值。 |
+| **`windows/mod`** | **unverified** | [core-tests/sys/windows/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/mod) — 跨越各 Windows 子模块的伞形导出可达性与值保留验证 — 每个已文档化的重导出项（NtStatus + STATUS_* / kernel32 Handle 常量 + GENERIC_/CREATE_/INFINITE/WAIT_/STD_*/INVALID_HANDLE_VALUE / TLS 常量 / 时间尺度阶梯 / winsock POSIX 兼容差异目录）均在编译期解析并在运行时产生预期值。 |
 | `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — 单元、属性、集成与回归测试套件。StackAllocator 指针碰撞算术（对齐舍入、顺序分配、OOM 哨兵返回 0、重置语义）+ `used() + remaining() == capacity()` 不变量 + remaining 单调递减 + 相对于缓冲区基址的对齐契约 + OOM 不推进偏移量缺陷类锁定测试。RingBuffer 在正容量与零容量下的空/满/长度不变量。PanicAction 3 变体穷举分派。集成测试：Maybe<Int> OOM 通道 + 引导加载器结构体表模式 + 两个独立分配器共存 + List<Int> 指针集合升序排列。Volatile MMIO push/pop 与 `@cfg(runtime="embedded")` 门控路径（set_panic_action / embedded_panic / Custom 处理函数）暂缓至 vcs/specs/L0-critical/embedded/。 |
 | `no_runtime.vr`    | **partial** | [core-tests/sys/no_runtime](https://github.com/verum-lang/verum/tree/main/core-tests/sys/no_runtime) — 单元、属性、集成与回归测试套件。覆盖 Int/Text/Bool/Int.max/Int.min 边界上的 block_on 恒等性；3 种函数形态下的 spawn_sync 内联执行恒等性；SyncChannel<T> 两态生命周期（Empty → Full(T) → Empty）+ 向 Full 状态发送时保留既有值（缺陷类锁定测试）+ 在 Empty 状态接收返回 None + N 周期交替后回到 Empty；Int 域上的 NoOpMutex<T> 载荷恒等性扫描 + lock/unlock 保留值。集成测试：SyncChannel 生产者/消费者流水线将 List<Int> 排空至累加器并收集回 List + 8 周期重传模式；NoOpMutex<IntPair> 自定义记录载荷。`@cfg(runtime="none")` 构建模式门控验证与编译期拒绝 select!/channels 暂缓至 vcs/specs/L0-critical/。 |
 | `mod.vr`（伞形入口）| **complete** | [core-tests/sys/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mod) — 单元、属性、集成与回归测试套件。路径等价定律：PAGE_SIZE ↔ common.PAGE_SIZE / MAX_CONTEXT_SLOTS ↔ common.MAX_CONTEXT_SLOTS / CONTEXT_STACK_DEPTH ↔ common.CONTEXT_STACK_DEPTH / USIZE_BITS ↔ bitfield.USIZE_BITS。常量不变量（PAGE_SIZE 为正且为二的幂且 ≥ 4096；MAX_CONTEXT_SLOTS 为正且为二的幂；USIZE_BITS 为字节的倍数且 ≥ 32）。OSError、Fd、MemoryRegion、BarrierKind、MemoryFlags、InitError、TimeSpec、SysContextError、MemProt、MemoryOrdering、MapFlags 在伞形路径与直接子模块路径间的类型恒等性保留。平台条件重导出（linux/darwin/windows）与 `@cfg(runtime=*)` 伞形挂载暂缓至各平台 vcs 规范测试。 |
@@ -1077,7 +1079,7 @@ mount sys.darwin;
 @extern("C") fn read(fd: Int, buf: *mut Byte, n: Int) -> Int
 
 // Mach
-type mach_port_t = UInt32;
+type mach_port_t is UInt32;
 fn mach_task_self() -> mach_port_t
 fn mach_vm_allocate(task, addr, size, flags) -> KernReturn
 fn mach_vm_deallocate(task, addr, size) -> KernReturn

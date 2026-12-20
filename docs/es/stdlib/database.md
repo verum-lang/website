@@ -1,10 +1,10 @@
 ---
 title: "core.database — Marco de bases de datos Spindle y SQLite nativo («loom»)"
 description: "Spindle: el marco unificado multimotor de bases de datos de Verum (SQLite, PostgreSQL, MySQL) con protocolos independientes del proveedor, transacciones afines, agrupación de conexiones y el motor SQLite embebido en Verum puro («loom»)."
-status: undocumented
+status: partial
 locale: "es"
 canonicalId: "stdlib/database"
-canonicalSha256: "344ae666c692cbd1"
+canonicalSha256: "7fbbea1669f0212d"
 slug: "/es/docs/stdlib/database"
 ---
 

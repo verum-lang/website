@@ -1,10 +1,10 @@
 ---
 title: core.net.proxy — L7 リバースプロキシツールキット
 description: 上流コネクションプール、アクティブヘルスチェック、ロードバランサ（ラウンドロビン、ランダム、重み付き最小接続）、Hystrix スタイルのサーキットブレーカ、バジェット付きリトライ層、およびトークンバケット／リーキーバケット／スライディングウィンドウ方式のレートリミッタ。API ゲートウェイおよびサービスメッシュデータプレーンのための構成要素です。
-status: undocumented
+status: partial
 locale: "ja"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "eb664bc39ee21f01"
+canonicalSha256: "850a859cc535a9bc"
 slug: "/ja/docs/stdlib/proxy"
 ---
 

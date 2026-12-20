@@ -1,10 +1,10 @@
 ---
 title: "core.database — фреймворк баз даних Spindle і вбудований рушій SQLite («loom»)"
 description: "Spindle — уніфікований багатобекендний фреймворк баз даних Verum (SQLite, PostgreSQL, MySQL) із вендорно-незалежними протоколами, афінними транзакціями, пулінгом та вбудованим рушієм SQLite повністю на Verum («loom»)."
-status: undocumented
+status: partial
 locale: "uk"
 canonicalId: "stdlib/database"
-canonicalSha256: "344ae666c692cbd1"
+canonicalSha256: "7fbbea1669f0212d"
 slug: "/uk/docs/stdlib/database"
 ---
 

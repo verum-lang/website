@@ -1,11 +1,11 @@
 ---
 title: "Loom — SQLite 引擎深度解析"
 description: "core.database.sqlite.native 的分层架构——从 VFS 到公共 API，涵盖模块级拆解、数据流、不变量以及规范章节链接。"
-status: undocumented
+status: partial
 sidebar_position: 2
 locale: "zh"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "6266e8c9ffc14a3b"
+canonicalSha256: "8b7e870282cbba1b"
 slug: "/zh/docs/stdlib/database-sqlite-architecture"
 ---
 

@@ -1,10 +1,10 @@
 ---
 title: "core.database — Framework de base de données Spindle et SQLite natif (« loom »)"
 description: "Spindle — le framework de base de données unifié multi-backends de Verum (SQLite, PostgreSQL, MySQL) avec protocoles indépendants des fournisseurs, transactions affines, mise en pool et moteur SQLite embarqué en pur Verum (« loom »)."
-status: undocumented
+status: partial
 locale: "fr"
 canonicalId: "stdlib/database"
-canonicalSha256: "344ae666c692cbd1"
+canonicalSha256: "7fbbea1669f0212d"
 slug: "/fr/docs/stdlib/database"
 ---
 

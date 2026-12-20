@@ -1,10 +1,10 @@
 ---
 title: "core.database.postgres — pilote PostgreSQL en pur Verum"
 description: "Implémentation en pur Verum du protocole réseau PostgreSQL v3 — sans libpq ni shim FFI. Transactions affines, annulation de requêtes, LISTEN/NOTIFY, flux COPY, authentification SCRAM-SHA-256, protocole étendu avec cache de requêtes préparées."
-status: undocumented
+status: partial
 locale: "fr"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "4f1a2879dd310992"
+canonicalSha256: "785ab1aba33f1458"
 slug: "/fr/docs/stdlib/database-postgres"
 ---
 

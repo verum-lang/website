@@ -1,10 +1,10 @@
 ---
 title: "core.database.mysql — pilote MySQL 8 en pur Verum"
 description: "Implémentation en pur Verum du protocole binaire MySQL 8 — sans libmysqlclient ni couche FFI. Transactions affines, requêtes préparées COM_STMT_PREPARE/EXECUTE, authentification caching_sha2_password, isolation REPEATABLE READ par défaut."
-status: undocumented
+status: partial
 locale: "fr"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "b951784109fdc537"
+canonicalSha256: "1cc686e75a3f5729"
 slug: "/fr/docs/stdlib/database-mysql"
 ---
 

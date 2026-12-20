@@ -1,10 +1,10 @@
 ---
 title: "core.net.proxy — Conjunto de herramientas para proxy inverso L7"
 description: "Grupos de conexiones upstream, comprobaciones activas de salud, balanceadores de carga (round-robin, aleatorio, menor número de conexiones ponderado), disyuntores estilo Hystrix, capas de reintento con presupuestos y limitadores de tasa de cubo de tokens/cubo con fugas/ventana deslizante. Los bloques de construcción para pasarelas de API y planos de datos de malla de servicios."
-status: undocumented
+status: partial
 locale: "es"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "eb664bc39ee21f01"
+canonicalSha256: "850a859cc535a9bc"
 slug: "/es/docs/stdlib/proxy"
 ---
 

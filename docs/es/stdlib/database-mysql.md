@@ -1,10 +1,10 @@
 ---
 title: "core.database.mysql — controlador MySQL 8 en Verum puro"
 description: "Implementación en Verum puro del protocolo binario de MySQL 8 — sin libmysqlclient, sin capa FFI. Transacciones afines, sentencias preparadas COM_STMT_PREPARE/EXECUTE, autenticación caching_sha2_password, aislamiento predeterminado REPEATABLE READ."
-status: undocumented
+status: partial
 locale: "es"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "b951784109fdc537"
+canonicalSha256: "1cc686e75a3f5729"
 slug: "/es/docs/stdlib/database-mysql"
 ---
 

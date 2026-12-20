@@ -1,7 +1,7 @@
 ---
 title: Loom — SQLite engine deep-dive
 description: Per-layer architecture of core.database.sqlite.native — VFS through public API, with module-level breakdown, data flow, invariants, and links to spec sections.
-status: undocumented
+status: partial
 sidebar_position: 2
 ---
 

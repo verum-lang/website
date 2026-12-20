@@ -1,10 +1,10 @@
 ---
 title: core.net.proxy — Boîte à outils de mandataire inverse L7
 description: "Pools de connexions amont, contrôles d’intégrité actifs, répartiteurs de charge (round-robin, aléatoire, moindre nombre de connexions pondéré), disjoncteurs de style Hystrix, couches de réessai avec budgets et limiteurs de débit à jetons, à seau percé ou à fenêtre glissante. Les briques de base des passerelles d’API et des plans de données de maillage de services."
-status: undocumented
+status: partial
 locale: "fr"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "eb664bc39ee21f01"
+canonicalSha256: "850a859cc535a9bc"
 slug: "/fr/docs/stdlib/proxy"
 ---
 

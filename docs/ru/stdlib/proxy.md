@@ -1,10 +1,10 @@
 ---
 title: "core.net.proxy — инструментарий L7-обратного прокси"
 description: "Пулы исходящих подключений, активные проверки работоспособности, балансировщики нагрузки (round-robin, случайный выбор, взвешенный метод наименьшего числа подключений), предохранители в стиле Hystrix, слои повторных попыток с бюджетами и ограничители скорости (token bucket, leaky bucket, скользящее окно). Строительные блоки для API-шлюзов и плоскостей данных сервисной сетки."
-status: undocumented
+status: partial
 locale: "ru"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "eb664bc39ee21f01"
+canonicalSha256: "850a859cc535a9bc"
 slug: "/ru/docs/stdlib/proxy"
 ---
 

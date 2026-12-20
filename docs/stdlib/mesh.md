@@ -1,7 +1,7 @@
 ---
 title: mesh
 description: Service-mesh integration (Envoy xDS, Kubernetes Gateway API)
-status: undocumented
+status: partial
 ---
 
 # `core.mesh`

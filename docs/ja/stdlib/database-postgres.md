@@ -1,10 +1,10 @@
 ---
 title: "core.database.postgres — 純粋 Verum 製 PostgreSQL ドライバ"
 description: "PostgreSQL v3 ワイヤプロトコルの純粋 Verum 実装 — libpq も FFI シムも不要。アフィン・トランザクション、クエリキャンセル、LISTEN/NOTIFY、COPY ストリーミング、SCRAM-SHA-256 認証、プリペアドステートメントキャッシュ付き拡張プロトコル。"
-status: undocumented
+status: partial
 locale: "ja"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "4f1a2879dd310992"
+canonicalSha256: "785ab1aba33f1458"
 slug: "/ja/docs/stdlib/database-postgres"
 ---
 

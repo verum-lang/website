@@ -1,10 +1,10 @@
 ---
 title: mesh
 description: Intégration de maillage de services (Envoy xDS, API Gateway Kubernetes)
-status: undocumented
+status: partial
 locale: "fr"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "1dbf4c75e7d0404a"
+canonicalSha256: "5a982b84de3e2d2e"
 slug: "/fr/docs/stdlib/mesh"
 ---
 

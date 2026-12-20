@@ -2,10 +2,10 @@
 sidebar_position: 3
 title: 理论互操作
 description: 理论注册表、翻译、相干性审计、JSON-RPC 交互协议。
-status: undocumented
+status: partial
 locale: "zh"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "6d8f6fbc03d9ce85"
+canonicalSha256: "57c6f37c340746e7"
 slug: "/zh/docs/stdlib/theory-interop"
 ---
 

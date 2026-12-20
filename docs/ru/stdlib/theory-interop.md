@@ -2,10 +2,10 @@
 sidebar_position: 3
 title: "Взаимодействие теорий (theory interop)"
 description: "Реестр теорий, трансляция, аудит согласованности, протокол обмена JSON-RPC."
-status: undocumented
+status: partial
 locale: "ru"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "6d8f6fbc03d9ce85"
+canonicalSha256: "57c6f37c340746e7"
 slug: "/ru/docs/stdlib/theory-interop"
 ---
 
