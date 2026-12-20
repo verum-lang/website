@@ -4,7 +4,7 @@ title: "core.net.h3 — HTTP/3 + QPACK"
 description: "純粋 Verum 実装の HTTP/3（RFC 9114）+ QPACK（RFC 9204）+ 拡張優先度（RFC 9218）— core.net.quic トランスポート上のクライアントおよびサーバーファサードです。"
 locale: "ja"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "4c4b9085966a6548"
+canonicalSha256: "455b7d53f2db9d2a"
 slug: "/ja/docs/stdlib/net/http3"
 ---
 
@@ -19,7 +19,7 @@ HTTP/3、QPACK ヘッダー圧縮、および拡張優先度スキームの純�
 | [RFC 9218](https://datatracker.ietf.org/doc/html/rfc9218) | Extensible Prioritization Scheme for HTTP | `priority` ヘッダー / `PRIORITY_UPDATE` フレーム |
 | [RFC 7541 App B](https://datatracker.ietf.org/doc/html/rfc7541) | ハフマンテーブル | QPACK 文字列エンコーディングで再利用 |
 
-`core.net.h3` は [`core.net.quic`](/ja/docs/stdlib/net/quic/) の上に構築されています。QUIC 層がストリームを提供し、その内部を HTTP/3 フレームが流れます。ヘッダー圧縮（QPACK）は、RFC の規定どおり、各方向ごとに一対の予約済み単方向ストリームを使用します。
+`core.net.h3` は [`core.net.quic`](/ja/docs/stdlib/net/quic/) の上で、RFC 9114 フレームコーデック、RFC 9204 QPACK コーデック、RFC 9218 優先度、およびプロトコル状態機械を提供します。これと並行して、`core.net.http3` は `core.net.quic.{QuicConnection, QuicListener, QuicStream}` の上に直接構築された純粋 Verum のライブランタイム `Http3Client` および `Http3Server` をエクスポートし、ヘッダー圧縮には `core.net.h3.qpack` を再利用します。QUIC 層がストリームを提供し、その内部を HTTP/3 フレームが流れ、QPACK は RFC の規定どおり各方向ごとに一対の予約済み単方向ストリームを使用します。
 
 ## モジュールマップ {#module-map}
 
@@ -38,6 +38,9 @@ HTTP/3、QPACK ヘッダー圧縮、および拡張優先度スキームの純�
 | QPACK 動的テーブル | `core.net.h3.qpack.dynamic_table` | `DynamicTable`, 容量 + 追い出し |
 | ハフマン符号（RFC 7541 App B） | `core.net.h3.qpack.huffman` | `encode`, `decode`, 正規テーブル |
 | エラー | `core.net.h3.error` | `H3Error`, `H3ErrorCode` |
+| ライブ QUIC ランタイムクライアント | `core.net.http3.client` | `Http3Client`, `Http3Response` |
+| ライブ QUIC ランタイムサーバー | `core.net.http3.server` | `Http3Server`, `Http3Request`, `Http3RequestHandle` |
+| ランタイム HTTP/3 フレーミング & QPACK | `core.net.http3.{frame, qpack, error}` | `Http3Frame`, `H3FrameType`, `QpackEncoder`, `QpackDecoder`, `Http3Error` |
 
 ## リクエストとレスポンスのデータ {#request-and-response-data}
 

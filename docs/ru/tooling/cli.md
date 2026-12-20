@@ -4,7 +4,7 @@ title: CLI
 description: "Документация Verum: интерфейс командной строки (CLI)."
 locale: "ru"
 canonicalId: "tooling/cli"
-canonicalSha256: "93d56c70c2ebd511"
+canonicalSha256: "325260ee77c3ebf7"
 slug: "/ru/docs/tooling/cli"
 ---
 
@@ -957,7 +957,12 @@ verum completions <bash|zsh|fish|powershell> > <DEST>
 ```bash
 verum lsp --transport stdio|socket [--port N]
 verum dap --transport stdio|socket [--port N]
+verum serve --agent
 ```
+
+`verum serve --agent` обслуживает машиночитаемый протокол Agent Protocol
+поверх stdio по JSON-RPC с кадрированием `Content-Length` (в `stdout`
+выводятся только кадры протокола).
 
 ## Конфигурация {#configuration}
 

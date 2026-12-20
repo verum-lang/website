@@ -5,7 +5,7 @@ description: V-LLSI 内核引导 — 直接系统调用、I/O 引擎与平台抽
 status: partial
 locale: "zh"
 canonicalId: "stdlib/sys"
-canonicalSha256: "adade1e67479ac63"
+canonicalSha256: "08397e553e9fdf7c"
 slug: "/zh/docs/stdlib/sys"
 ---
 
@@ -738,7 +738,7 @@ implement RawUdpSocket {
 >
 > 一致性测试套件已处于 **complete** 状态 — 跨模块自由函数分派缺陷已关闭（参见 [core-tests/sys/bitfield/audit.md §3.2](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield/audit.md)）。单元、属性、集成与回归测试套件在 `--interp` 下均已全部通过。
 >
-> **AOT：** 此前在 `verum test --aot` 下阻塞 bitfield 模块的两个 AOT 特有编译器缺陷已关闭 — **D1**（`AOT-UMBRELLA-REEXPORT-1`）：bitfield 自由函数通过 `core.sys` 伞形模块重导出，而严格模式（AOT）编译此前无法解析 `mount core.sys.{extract_bits}`（`E100 unbound variable`）；以及 **D7**（`AOT-NOT-USIZE-1`）：对 `USize` 执行按位取反 `!mask` 曾被类型检查器拒绝。两者均已在 `verum_types` 中修复（参见缺陷类目录 §21/§22 — verum 仓库，`docs/architecture/defect-class-catalogue.md`）。AOT 失败直方图从约 2000 个 `unbound` + 147 个 `NOT` 错误骤降至此类错误为零；持续稳定的全量 AOT 通过运行尚待稳定的构建环境。
+> **AOT：** 严格模式 AOT 编译可解析通过 `core.sys` 伞形模块重导出的位域自由函数（例如 `mount core.sys.{extract_bits}`），并支持对 `USize` 值执行按位取反（`!mask`）。完整的持续 AOT 套件验证仍单独跟进。
 
 #### 规范 API 接口 {#canonical-api-surface}
 

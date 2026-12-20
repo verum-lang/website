@@ -1,10 +1,10 @@
 ---
 title: QUIC y HTTP/3 — redirección
 description: "Referencia a las secciones dedicadas de documentación para QUIC v1 (RFC 9000/9001/9002), TLS 1.3 y HTTP/3 (RFC 9114) + QPACK (RFC 9204) implementados en Verum puro."
-status: undocumented
+status: partial
 locale: "es"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "8d07ba5f4315856c"
+canonicalSha256: "5d6701f2c1c46126"
 slug: "/es/docs/stdlib/quic-http3"
 ---
 
@@ -36,12 +36,16 @@ de referencia dedicadas que reflejan la estructura de módulos `core.net.*`:
 
 ## Descripción general de la arquitectura {#architecture-overview}
 
-El transporte, la protección de paquetes, la detección de pérdidas y el control de congestión
-(NewReno, CUBIC, BBR), la negociación TLS 1.3 y los códecs de HTTP/3 + QPACK están
-implementados en Verum puro sin adaptadores externos en C de bibliotecas QUIC. Los
-puntos de entrada de alto nivel para cliente y servidor residen en
-`core.net.quic.api` (`QuicClient`, `QuicServer`) y
-`core.net.h3.{client, server}`.
+El transporte, la protección de paquetes, la detección de pérdidas y el
+control de congestión (NewReno, CUBIC, BBR), la negociación TLS 1.3 y los
+códecs de HTTP/3 + QPACK están implementados en Verum puro sin adaptadores
+externos en C de bibliotecas QUIC. Los puntos de entrada activos del tiempo
+de ejecución en Verum puro se exportan desde `core.net.quic`
+(`QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`) y
+`core.net.http3` (`Http3Client`, `Http3Server`, `Http3Request`,
+`Http3Response`, `QpackEncoder`, `QpackDecoder`), junto con las fachadas
+tipadas de protocolo en `core.net.quic.api` (`QuicClient`, `QuicServer`) y
+`core.net.h3.{client, server}` (`H3Client`, `H3Server`).
 
 ## Ejemplos del recetario {#cookbook-examples}
 

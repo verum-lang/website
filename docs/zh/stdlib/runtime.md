@@ -19,7 +19,7 @@ status_defects:
     summary: "在解释器下跨休眠（sleep）测量经过的时间并不可靠。请改为直接在两端读取时钟。"
 locale: "zh"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "8e0572d7a6aa8645"
+canonicalSha256: "6676d643aa631629"
 slug: "/zh/docs/stdlib/runtime"
 ---
 
@@ -508,7 +508,7 @@ fn main() {
 
 ## 时间 — `runtime.time` {#time-runtime-time}
 
-`runtime.time` 是 `core.intrinsics.runtime.time` 中规范、已接线声明的**轻量级重导出**——对两个层级维持单一事实来源（`RUNTIME-DUPLICATE-TREE-1` 准则）。`Instant` / `Duration` 以及日历相关接口位于 [`core.time`](/zh/docs/stdlib/time)，不在此处。
+`runtime.time` 是 `core.intrinsics.runtime.time` 中规范、已接线声明的**轻量级重导出**——为两个执行层维护单一规范定义，而非重复维护多套运行时模块树。`Instant` / `Duration` 以及日历相关接口位于 [`core.time`](/zh/docs/stdlib/time)，不在此处。
 
 ```verum
 public mount core.intrinsics.runtime.time.{

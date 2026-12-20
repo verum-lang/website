@@ -119,13 +119,13 @@ public type X25519Error is
     | BackendNotReady;      // intrinsic backend missing (build error)
 
 implement X25519 {
-    pub fn generate_secret_key() -> X25519SecretKey;
-    pub fn public_key(sk: &X25519SecretKey) -> X25519PublicKey;
-    pub fn diffie_hellman(
+    public fn generate_secret_key() -> X25519SecretKey;
+    public fn public_key(sk: &X25519SecretKey) -> X25519PublicKey;
+    public fn diffie_hellman(
         sk: &X25519SecretKey,
         peer_pk: &X25519PublicKey,
     ) -> Result<X25519SharedSecret, X25519Error>;
-    pub fn secret_key_from_bytes(raw: &[Byte; 32]) -> X25519SecretKey;
+    public fn secret_key_from_bytes(raw: &[Byte; 32]) -> X25519SecretKey;
 }
 ```
 
@@ -245,8 +245,9 @@ In practice, implementations use a **conditional swap** (`cswap`)
 to unify both branches into a single constant-time code path. This
 is what makes Curve25519 famously easy to implement safely.
 
-The X25519 API calls `verum.x25519.scalar_mult`. Public-key derivation and
-ECDH require an implementation of that operation in the intrinsic registry.
+The X25519 API delegates Curve25519 scalar multiplication to
+`verum.x25519.scalar_mult`, which is registered in the VBC intrinsic registry
+and backs both public-key derivation and ECDH.
 
 ### Base point
 

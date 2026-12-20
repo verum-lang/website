@@ -1,10 +1,10 @@
 ---
 title: QUIC и HTTP/3 — перенаправление
 description: Указатель на отдельные разделы документации по стеку чистого Verum — QUIC v1 (RFC 9000/9001/9002), TLS 1.3 и HTTP/3 (RFC 9114) + QPACK (RFC 9204).
-status: undocumented
+status: partial
 locale: "ru"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "8d07ba5f4315856c"
+canonicalSha256: "5d6701f2c1c46126"
 slug: "/ru/docs/stdlib/quic-http3"
 ---
 
@@ -39,9 +39,12 @@ TLS 1.3 и HTTP/3 (RFC 9114) + QPACK (RFC 9204) — размещена в отд
 Транспорт, защита пакетов, обнаружение потерь и управление перегрузкой
 (NewReno, CUBIC, BBR), рукопожатие TLS 1.3 и кодеки HTTP/3 + QPACK
 реализованы на чистом Verum без прослоек к внешним C-библиотекам QUIC.
-Высокоуровневые точки входа для клиента и сервера находятся в
-`core.net.quic.api` (`QuicClient`, `QuicServer`) и
-`core.net.h3.{client, server}`.
+Рабочие точки входа среды выполнения на чистом Verum экспортируются из
+`core.net.quic` (`QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`)
+и `core.net.http3` (`Http3Client`, `Http3Server`, `Http3Request`,
+`Http3Response`, `QpackEncoder`, `QpackDecoder`) наряду с типизированными
+протокольными фасадами в `core.net.quic.api` (`QuicClient`, `QuicServer`) и
+`core.net.h3.{client, server}` (`H3Client`, `H3Server`).
 
 ## Примеры из книги рецептов {#cookbook-examples}
 

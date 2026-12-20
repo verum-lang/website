@@ -5,7 +5,7 @@ description: "V-LLSI カーネルブートストラップ — 直接システム
 status: partial
 locale: "ja"
 canonicalId: "stdlib/sys"
-canonicalSha256: "adade1e67479ac63"
+canonicalSha256: "08397e553e9fdf7c"
 slug: "/ja/docs/stdlib/sys"
 ---
 
@@ -744,7 +744,7 @@ implement RawUdpSocket {
 >
 > 適合性スイートは **complete** です — モジュール横断のフリー関数ディスパッチ欠陥は解消されました（[core-tests/sys/bitfield/audit.md §3.2](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield/audit.md) を参照）。ユニット、プロパティ、統合、回帰の各スイートはすべて `--interp` 下でパスしています。
 >
-> **AOT:** `verum test --aot` 下で bitfield モジュールをブロックしていた 2 つの AOT 固有のコンパイラ欠陥が解消されました — **D1**（`AOT-UMBRELLA-REEXPORT-1`）: bitfield のフリー関数は `core.sys` アンブレラを通じて再エクスポートされており、厳格（AOT）コンパイルでは `mount core.sys.{extract_bits}` の解決に失敗していました（`E100 unbound variable`）。また **D7**（`AOT-NOT-USIZE-1`）: `USize` に対するビット単位 NOT `!mask` が型チェッカーによって拒否されていました。どちらも `verum_types` で修正済みです（`defect-class-catalogue.md` の defect-class-catalogue §21/§22 — verum リポジトリを参照）。AOT の失敗ヒストグラムは、約 2000 件の `unbound` エラーと 147 件の `NOT` エラーからこれらのクラスのエラーがゼロにまで激減しました。完全に安定した AOT 全件パス実行は、安定したビルド環境の整備待ちです。
+> **AOT:** 厳格な AOT コンパイルでは、`core.sys` アンブレラを通じて再エクスポートされる bitfield のフリー関数（`mount core.sys.{extract_bits}` など）を解決でき、`USize` 値に対するビット単位 NOT（`!mask`）も受け入れます。AOT スイート全体の継続的な検証は別途管理されています。
 
 #### 正規の API サーフェス {#canonical-api-surface}
 

@@ -4,7 +4,7 @@ title: aead — Cifrados AEAD (AES-GCM, ChaCha20-Poly1305)
 description: Cifrado autenticado con datos asociados. AES-128/256-GCM y ChaCha20-Poly1305. La capa AEAD utilizada por TLS 1.3 y QUIC.
 locale: "es"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "6b94502d34d7a6fc"
+canonicalSha256: "3bc5f7f8c219b6fb"
 slug: "/es/docs/stdlib/security/aead"
 ---
 
@@ -132,9 +132,9 @@ public type GcmError is
     | InvalidInput { reason: Text };
 
 implement Aes128Gcm {
-    pub fn new(key: &AesKey128) -> Aes128Gcm;
+    public fn new(key: &AesKey128) -> Aes128Gcm;
 
-    pub fn encrypt(
+    public fn encrypt(
         &self,
         iv: &[Byte; 12],
         aad: &[Byte],
@@ -143,7 +143,7 @@ implement Aes128Gcm {
         tag: &mut [Byte; 16],
     );
 
-    pub fn decrypt(
+    public fn decrypt(
         &self,
         iv: &[Byte; 12],
         aad: &[Byte],
@@ -315,9 +315,9 @@ public type AeadError is
     | InvalidInput { reason: Text };
 
 implement ChaCha20Poly1305 {
-    pub fn new(key: &ChaChaKey) -> ChaCha20Poly1305;
+    public fn new(key: &ChaChaKey) -> ChaCha20Poly1305;
 
-    pub fn encrypt(
+    public fn encrypt(
         &self,
         nonce: &ChaChaNonce,
         aad: &[Byte],
@@ -326,7 +326,7 @@ implement ChaCha20Poly1305 {
         tag: &mut [Byte; 16],
     );
 
-    pub fn decrypt(
+    public fn decrypt(
         &self,
         nonce: &ChaChaNonce,
         aad: &[Byte],

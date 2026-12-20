@@ -5,7 +5,7 @@ description: Referencias generacionales basadas en capacidades — Heap, Shared,
 status: partial
 locale: "es"
 canonicalId: "stdlib/mem"
-canonicalSha256: "fcb10e26924935aa"
+canonicalSha256: "edc861432ae31345"
 slug: "/es/docs/stdlib/mem"
 ---
 
@@ -44,22 +44,22 @@ fuente ADEMÁS del estado de cobertura de pruebas en `core-tests/mem/`.
 
 | Archivo | Ciclo de vida | Nivel | Pruebas | Notas |
 |---|---|---|---|---|
-| `capability.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/capability/` — 4 archivos + auditoría |
-| `header.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/header/` — 4 archivos + auditoría |
-| `size_class.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/size_class/` — 4 archivos + auditoría; descubrió defectos de `clz_u64 → ctlz` + deriva de PAGE_HEADER_SIZE (ambos cerrados) |
-| `thin_ref.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/thin_ref/` — los recorridos completos de campos del constructor, `.message()` y `.eq()` están cubiertos bajo el intérprete. La búsqueda de campos usa el nombre del campo entre espacios de nombres de internamiento de cadenas; véase auditoría §8. |
-| `fat_ref.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/fat_ref/` — 4 archivos + auditoría (solo forma estática) |
-| `hazard.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/hazard/` — **en verde bajo el intérprete** (todo el módulo solía producir SIGSEGV): `hazard_stats()` / `force_reclaim_all()` / `cleanup_thread_hazards()` en vivo pasan tras TYPE-NAME-INFERENCE-1 + PROTOCOL-ITER-1 + CALLSYNC-R0-CLOBBER-1 (auditoría §8) |
-| `epoch.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/epoch/` — `core-tests/mem/epoch/` — la superficie de lectura y escritura está cubierta. El avance de época pasa por la misma celda escalar y operaciones atómicas que usan `current_epoch` y el auxiliar de reinicio, de modo que un avance impulsado por pruebas y uno real no pueden divergir. |
-| `allocator.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/allocator/` — forma estática + recorrido completo de `cbgr_alloc` en vivo mediante `Heap<T>` / `Shared<T>` públicos (auditoría §A cerrada); §B realloc-cross-boundary + §C ctx-allocator + §D protocol-impls + §E AllocStats + §F barrido AOT abiertos |
-| `arena.vr` | **🟢 Theorem (v0.1)** | parcial | 🟢 full | `core-tests/mem/arena/` — `core-tests/mem/arena/` — las constantes, los constructores de `ArenaConfig` (`default`, `fixed`, `custom`), un barrido de disyunción sobre las cuatro variantes de `ArenaError` y la carga útil del mensaje de cada una están todos cubiertos, al igual que el ciclo de vida de asignación en vivo. |
-| `segment.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/segment/` — fragmentos de 32 MiB al estilo Mimalloc |
-| `heap.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/heap/` — ruta rápida local de hilo; `heap_alloc` en vivo elevado mediante `Heap.new` público (auditoría §B cerrada); superficie de 7 variantes de HeapError + 8 campos de HeapStats exhaustiva + elevación From&lt;SegmentError&gt; cubierta (auditoría §D cerrada) |
-| `diagnostics.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/diagnostics/` — superficie observadora de solo lectura |
-| `cap_audit.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/cap_audit/` — eventos de transición de capacidades |
-| `cap_audit_ring.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/cap_audit_ring/` — anillo SPMC libre de bloqueos |
-| `mem_raw.vr` (en `core.intrinsics.runtime`) | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` ✓ | 🟢 full | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` — véase `core-tests/intrinsics/` |
-| `mod.vr` (raíz del módulo) | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/mod/` — los tipos de la raíz del módulo (`UseAfterFreeError`, `RevocationError`, `CbgrTier`), los accesores de nivel de ejecución y las reexportaciones generales mediante `mount core.mem.{Name}` tienen cobertura en el intérprete. La auditoría registra las comprobaciones de disposición de campos y vinculación de capacidades. |
+| `capability.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/capability/` — 4 archivos + auditoría |
+| `header.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/header/` — 4 archivos + auditoría |
+| `size_class.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/size_class/` — 4 archivos + auditoría; descubrió defectos de `clz_u64 → ctlz` + deriva de PAGE_HEADER_SIZE (ambos cerrados) |
+| `thin_ref.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/thin_ref/` — los recorridos completos de campos del constructor, `.message()` y `.eq()` están cubiertos bajo el intérprete. La búsqueda de campos usa el nombre del campo entre espacios de nombres de internamiento de cadenas; véase auditoría §8. |
+| `fat_ref.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/fat_ref/` — 4 archivos + auditoría (solo forma estática) |
+| `hazard.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/hazard/` — `hazard_stats()`, `force_reclaim_all()` y `cleanup_thread_hazards()` en vivo pasan bajo el intérprete (véase auditoría §8) |
+| `epoch.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/epoch/` — `core-tests/mem/epoch/` — la superficie de lectura y escritura está cubierta. El avance de época pasa por la misma celda escalar y operaciones atómicas que usan `current_epoch` y el auxiliar de reinicio, de modo que un avance impulsado por pruebas y uno real no pueden divergir. |
+| `allocator.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/allocator/` — forma estática + recorrido completo de `cbgr_alloc` en vivo mediante `Heap<T>` / `Shared<T>` públicos (auditoría §A cerrada); §B realloc-cross-boundary + §C ctx-allocator + §D protocol-impls + §E AllocStats + §F barrido AOT abiertos |
+| `arena.vr` | Theorem | parcial | 🟢 full | `core-tests/mem/arena/` — `core-tests/mem/arena/` — las constantes, los constructores de `ArenaConfig` (`default`, `fixed`, `custom`), un barrido de disyunción sobre las cuatro variantes de `ArenaError` y la carga útil del mensaje de cada una están todos cubiertos, al igual que el ciclo de vida de asignación en vivo. |
+| `segment.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/segment/` — fragmentos de 32 MiB al estilo Mimalloc |
+| `heap.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/heap/` — ruta rápida local de hilo; `heap_alloc` en vivo elevado mediante `Heap.new` público (auditoría §B cerrada); superficie de 7 variantes de HeapError + 8 campos de HeapStats exhaustiva + elevación From&lt;SegmentError&gt; cubierta (auditoría §D cerrada) |
+| `diagnostics.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/diagnostics/` — superficie observadora de solo lectura |
+| `cap_audit.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/cap_audit/` — eventos de transición de capacidades |
+| `cap_audit_ring.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/cap_audit_ring/` — anillo SPMC libre de bloqueos |
+| `mem_raw.vr` (en `core.intrinsics.runtime`) | Theorem | `--interp` ✓ · `--aot` ✓ | 🟢 full | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` — véase `core-tests/intrinsics/` |
+| `mod.vr` (raíz del módulo) | Theorem | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/mod/` — los tipos de la raíz del módulo (`UseAfterFreeError`, `RevocationError`, `CbgrTier`), los accesores de nivel de ejecución y las reexportaciones generales mediante `mount core.mem.{Name}` tienen cobertura en el intérprete. La auditoría registra las comprobaciones de disposición de campos y vinculación de capacidades. |
 
 Los módulos con conjunto de pruebas dedicado pendiente se rastrean en
 `core-tests/INVENTORY.md`; los módulos nuevos pasan a `--interp` ✓ · `--aot` ✓

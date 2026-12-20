@@ -1,10 +1,10 @@
 ---
 title: QUIC と HTTP/3 — リダイレクト
 description: 純粋 Verum 製 QUIC v1（RFC 9000/9001/9002）、TLS 1.3、および HTTP/3（RFC 9114）+ QPACK（RFC 9204）の専用ドキュメントセクションへのポインタ。
-status: undocumented
+status: partial
 locale: "ja"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "8d07ba5f4315856c"
+canonicalSha256: "5d6701f2c1c46126"
 slug: "/ja/docs/stdlib/quic-http3"
 ---
 
@@ -24,11 +24,7 @@ HTTP/3（RFC 9114）+ QPACK（RFC 9204）スタックのドキュメントは、
 
 ## アーキテクチャ概要 {#architecture-overview}
 
-トランスポート、パケット保護、損失検出および輻輳制御（NewReno、CUBIC、BBR）、TLS 1.3 ハンドシェイク、ならびに
-HTTP/3 + QPACK コーデックは、外部 C 製 QUIC ライブラリのシムを使わず純粋な
-Verum で実装されています。高レベルのクライアントおよびサーバーのエントリポイントは
-`core.net.quic.api`（`QuicClient`、`QuicServer`）および
-`core.net.h3.{client, server}` にあります。
+トランスポート、パケット保護、損失検出および輻輳制御（NewReno、CUBIC、BBR）、TLS 1.3 ハンドシェイク、ならびに HTTP/3 + QPACK コーデックは、外部 C 製 QUIC ライブラリのシムを使わず純粋な Verum で実装されています。純粋 Verum ランタイムのライブエントリポイントは `core.net.quic`（`QuicConnection`、`QuicListener`、`QuicStream`、`QuicConfig`）および `core.net.http3`（`Http3Client`、`Http3Server`、`Http3Request`、`Http3Response`、`QpackEncoder`、`QpackDecoder`）からエクスポートされており、`core.net.quic.api`（`QuicClient`、`QuicServer`）および `core.net.h3.{client, server}`（`H3Client`、`H3Server`）の型付きプロトコルファサードと併存しています。
 
 ## クックブックの例 {#cookbook-examples}
 

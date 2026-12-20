@@ -5,9 +5,11 @@ description: "TCP, UDP, HTTP, TLS und DNS über die Netzwerk- und Plattform-Lauf
 status: partial
 locale: "de"
 canonicalId: "stdlib/net"
-canonicalSha256: "80b377a288c0e6e6"
+canonicalSha256: "d2f3f6856b9d6413"
 slug: "/de/docs/stdlib/net"
 ---
+
+# `core.net` — Netzwerkprogrammierung {#core-net-networking}
 
 Netzwerk-APIs nutzen die Systemschnittstelle von Verum. Host-Interpreter-Handler
 dürfen Rusts `std::net` und libc verwenden; generiertes AOT-Networking muss die strikte
@@ -150,19 +152,35 @@ Die Ausführung unter Linux und native Binärdateien bleiben ungetestet.
 
 ## TLS-Transport {#tls-transport}
 
-`core.net.tls.TlsStream.connect` konsumiert einen verbundenen TCP-Stream und eine
-Client-Konfiguration. Ein Server übergibt seinen Stream und eine Konfiguration mit
-einer Identität an `TlsStream.accept`. `TlsConfig.is_server()` meldet die
-konfigurierte Rolle. Ein etablierter Stream legt seine lokale Adresse über
-`local_addr()` offen und akzeptiert ein Socket-Timeout über `set_read_timeout()`.
+`core.net.tls` implementiert den TLS-1.3-Transport in reinem Verum auf Basis
+von [`core.net.tls13`](/de/docs/stdlib/net/tls/) (RFC 8446), ohne eine
+externe C-TLS-Bibliothek oder einen separaten Host-TLS-Provider zu benötigen.
+`SystemCerts.load()` lädt vertrauenswürdige Wurzelzertifikate aus
+`SSL_CERT_FILE` (sofern gesetzt und lesbar) sowie aus den kanonischen
+PEM-Bundles des Betriebssystems unter macOS, Linux, Windows und FreeBSD.
 
-Die MySQL- und PostgreSQL-Adapter wechseln erst nach erfolgreichem Handshake zu verschlüsselter I/O.
-Wefts `Server.serve_tls` nimmt TCP-Verbindungen an und
-leitet jede einzelne durch den Server-Handshake, bevor HTTP aufgerufen wird. Diese
-Handshake-Operationen erfordern einen TLS-Provider in der Laufzeitumgebung.
+`core.net.tls.TlsStream.connect` konsumiert einen verbundenen TCP-Stream,
+einen Servernamen (SNI) und eine Client-`TlsConfig`. Ein Server übergibt
+seinen Stream und eine Konfiguration mit Identität (`with_identity`) an
+`TlsStream.accept`. `TlsConfig.is_server()` meldet die konfigurierte Rolle.
+Ein etablierter Stream legt seine lokale Adresse über `local_addr()` offen und
+akzeptiert ein Socket-Timeout über `set_read_timeout()`.
+
+Die MySQL- und PostgreSQL-Adapter wechseln erst nach erfolgreichem Handshake
+zu verschlüsselter I/O. Wefts `Server.serve_tls` nimmt TCP-Verbindungen an und
+leitet jede einzelne durch den TLS-1.3-Server-Handshake in reinem Verum, bevor
+HTTP aufgerufen wird.
 
 ## Siehe auch {#see-also}
 
+- **[`core.net.tls13`](/de/docs/stdlib/net/tls/)** — TLS-1.3-Protokoll-Engine
+  in reinem Verum (RFC 8446).
+- **[`core.net.quic`](/de/docs/stdlib/net/quic/)** — QUIC-v1-Transport in
+  reinem Verum (RFC 9000 / 9001 / 9002).
+- **[`core.net.http3` / `core.net.h3`](/de/docs/stdlib/net/http3/)** —
+  HTTP/3 und QPACK in reinem Verum (RFC 9114 / 9204).
+- **[`core.net.http2`](/de/docs/stdlib/http2)** — HTTP/2-Framing, HPACK und
+  Flusskontrolle in reinem Verum.
 - **[io](/de/docs/stdlib/io)** — `Read`/`Write`/`AsyncRead`/`AsyncWrite`-Protokolle.
 - **[async](/de/docs/stdlib/async)** — der Executor, der Netzwerk-I/O antreibt.
 - **[sys](/de/docs/stdlib/sys)** — V-LLSI-Syscalls unterhalb des Netzwerk-Stacks.

@@ -4,16 +4,17 @@ title: "core.net.tls13 — TLS 1.3"
 description: "Implementación en Verum puro de RFC 8446 + RFC 8449 + RFC 8879 con fases de handshake tipadas, transcripts demostrados por refinamiento e invariantes de sesión verificados por SMT."
 locale: "es"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "1cccf9ecfb22aeae"
+canonicalSha256: "fb7f6e44c9f61070"
 slug: "/es/docs/stdlib/net/tls"
 ---
 
 # `core.net.tls13` — TLS 1.3 {#core-net-tls13-tls-1-3}
 
-Una implementación en Verum puro de TLS 1.3, que sustituye la superficie
-heredada respaldada por intrínsecos `core.net.tls.*` por una tubería
-completamente tipada y verificada mediante refinamientos. El módulo sigue estas
-especificaciones:
+Una implementación de TLS 1.3 en Verum puro que respalda la fachada de flujos
+de alto nivel [`core.net.tls`](/es/docs/stdlib/net#tls-transport)
+(`TlsStream`, `TlsConfig` y `SystemCerts` con carga de `SSL_CERT_FILE` y
+paquetes de CA de la plataforma) mediante una canalización totalmente tipada
+y verificada con refinamientos. El módulo sigue estas especificaciones:
 
 | Especificación | Título | Alcance |
 |----------------|--------|---------|
@@ -86,9 +87,10 @@ tráfico de handshake del cliente antes de enviar datos de aplicación.
 
 Un cliente o servidor establecido expone `write` y `recv`.
 `TlsServer<Closed>.connected_summary()` presta el resumen de la negociación
-durante el tiempo de vida del servidor cerrado. El intérprete puede generar la
-parte de clave X25519 del cliente. La configuración de ejemplo también requiere
-firma Ed25519, la cual carece de una implementación en tiempo de ejecución.
+durante el tiempo de vida del servidor cerrado. Tanto la derivación de clave
+compartida X25519 (`verum.x25519.scalar_mult`) como la firma y verificación
+Ed25519 (`core.security.ecc.ed25519`) se ejecutan sin bibliotecas externas de
+criptografía en C.
 
 ## Esquema de claves (RFC 8446 §7.1) {#key-schedule-rfc-8446-7-1}
 

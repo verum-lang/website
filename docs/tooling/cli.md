@@ -919,7 +919,12 @@ to enable tab completion for every `verum` subcommand and flag.
 ```bash
 verum lsp --transport stdio|socket [--port N]
 verum dap --transport stdio|socket [--port N]
+verum serve --agent
 ```
+
+`verum serve --agent` serves the machine-facing Agent Protocol over stdio
+using JSON-RPC with `Content-Length` framing (`stdout` emits protocol frames
+only).
 
 ## Configuration
 

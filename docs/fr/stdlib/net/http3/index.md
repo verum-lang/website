@@ -4,7 +4,7 @@ title: "core.net.h3 — HTTP/3 + QPACK"
 description: "Implémentation purement Verum de HTTP/3 (RFC 9114), QPACK (RFC 9204) et des priorités extensibles (RFC 9218) — façades client et serveur au-dessus du transport core.net.quic."
 locale: "fr"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "4c4b9085966a6548"
+canonicalSha256: "455b7d53f2db9d2a"
 slug: "/fr/docs/stdlib/net/http3"
 ---
 
@@ -20,10 +20,15 @@ QPACK et du schéma de priorités extensibles :
 | [RFC 9218](https://datatracker.ietf.org/doc/html/rfc9218) | Extensible Prioritization Scheme for HTTP | En-tête `priority` / trame `PRIORITY_UPDATE` |
 | [RFC 7541 App B](https://datatracker.ietf.org/doc/html/rfc7541) | Table de Huffman | Réutilisée par l’encodage de chaînes QPACK |
 
-`core.net.h3` repose sur [`core.net.quic`](/fr/docs/stdlib/net/quic/). La
-couche QUIC fournit les flux ; les trames HTTP/3 circulent à l’intérieur. La
-compression d’en-têtes (QPACK) utilise une paire de flux unidirectionnels
-réservés par direction, exactement comme le prescrit la RFC.
+`core.net.h3` fournit le codec de trames RFC 9114, le codec QPACK RFC 9204,
+les priorités RFC 9218 et la machine à états du protocole au-dessus de
+[`core.net.quic`](/fr/docs/stdlib/net/quic/). À ses côtés, `core.net.http3`
+exporte l’environnement d’exécution en Verum pur `Http3Client` et
+`Http3Server` directement sur `core.net.quic.{QuicConnection, QuicListener,
+QuicStream}`, en réutilisant `core.net.h3.qpack` pour la compression
+d’en-têtes. La couche QUIC fournit les flux ; les trames HTTP/3 circulent à
+l’intérieur, et QPACK utilise une paire de flux unidirectionnels réservés par
+direction conformément à la RFC.
 
 ## Carte des modules {#module-map}
 
@@ -42,6 +47,9 @@ réservés par direction, exactement comme le prescrit la RFC.
 | Table dynamique QPACK | `core.net.h3.qpack.dynamic_table` | `DynamicTable`, capacité + éviction |
 | Huffman (RFC 7541 App B) | `core.net.h3.qpack.huffman` | `encode`, `decode`, table canonique |
 | Erreurs | `core.net.h3.error` | `H3Error`, `H3ErrorCode` |
+| Client d’exécution QUIC | `core.net.http3.client` | `Http3Client`, `Http3Response` |
+| Serveur d’exécution QUIC | `core.net.http3.server` | `Http3Server`, `Http3Request`, `Http3RequestHandle` |
+| Trames HTTP/3 et QPACK d’exécution | `core.net.http3.{frame, qpack, error}` | `Http3Frame`, `H3FrameType`, `QpackEncoder`, `QpackDecoder`, `Http3Error` |
 
 ## Données de requête et de réponse {#request-and-response-data}
 

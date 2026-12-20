@@ -16,10 +16,14 @@ the extensible-priorities scheme:
 | [RFC 9218](https://datatracker.ietf.org/doc/html/rfc9218) | Extensible Prioritization Scheme for HTTP | `priority` header / `PRIORITY_UPDATE` frame |
 | [RFC 7541 App B](https://datatracker.ietf.org/doc/html/rfc7541) | Huffman table | Reused by QPACK string encoding |
 
-`core.net.h3` sits on top of [`core.net.quic`](/docs/stdlib/net/quic/). The QUIC
-layer provides the streams; HTTP/3 frames flow inside them. Header
-compression (QPACK) uses a pair of reserved unidirectional streams
-per direction, exactly as the RFC prescribes.
+`core.net.h3` provides the RFC 9114 frame codec, RFC 9204 QPACK codec,
+RFC 9218 priorities, and protocol state machine on top of
+[`core.net.quic`](/docs/stdlib/net/quic/). Alongside it, `core.net.http3`
+exports the live pure-Verum `Http3Client` and `Http3Server` runtime directly
+over `core.net.quic.{QuicConnection, QuicListener, QuicStream}`, reusing
+`core.net.h3.qpack` for header compression. The QUIC layer provides the
+streams; HTTP/3 frames flow inside them, and QPACK uses a pair of reserved
+unidirectional streams per direction as prescribed by the RFC.
 
 ## Module map
 
@@ -38,6 +42,9 @@ per direction, exactly as the RFC prescribes.
 | QPACK dynamic table | `core.net.h3.qpack.dynamic_table` | `DynamicTable`, capacity + eviction |
 | Huffman (RFC 7541 App B) | `core.net.h3.qpack.huffman` | `encode`, `decode`, canonical table |
 | Errors | `core.net.h3.error` | `H3Error`, `H3ErrorCode` |
+| Live QUIC runtime client | `core.net.http3.client` | `Http3Client`, `Http3Response` |
+| Live QUIC runtime server | `core.net.http3.server` | `Http3Server`, `Http3Request`, `Http3RequestHandle` |
+| Runtime HTTP/3 framing & QPACK | `core.net.http3.{frame, qpack, error}` | `Http3Frame`, `H3FrameType`, `QpackEncoder`, `QpackDecoder`, `Http3Error` |
 
 ## Request and response data
 

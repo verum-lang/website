@@ -5,9 +5,28 @@ description: "Programación en tiempo de compilación: tokens, AST, reflexión, 
 status: partial
 locale: "es"
 canonicalId: "stdlib/meta"
-canonicalSha256: "e5c1cce121c30c1b"
+canonicalSha256: "9505b4de26ccf914"
 slug: "/es/docs/stdlib/meta"
 ---
+
+# `core.meta` — metaprogramación en tiempo de compilación {#core-meta-compile-time-metaprogramming}
+
+`core.meta` proporciona la interfaz de metaprogramación en tiempo de compilación de la biblioteca estándar: flujos de tokens, cuasi-citación, rangos de código fuente, reflexión de tipos y elementos, análisis de atributos y `@cfg`, contextos de capacidades y metaprogramación de tácticas.
+
+## Mapa de módulos {#module-map}
+
+| Módulo | Función | Elementos clave |
+|---|---|---|
+| `core.meta.token` | Flujos de tokens y árboles léxicos | `TokenStream`, `Token`, `TokenKind`, `TokenTree`, `TokenGroup`, `Delimiter`, `LexError` |
+| `core.meta.quote` | Cuasi-citación y constructores de sintaxis | `QuoteBuilder`, `GroupBuilder`, `QuotePart`, `ident`, `string`, `int`, `join_with`, `parens`, `braces`, `brackets` |
+| `core.meta.reflection` | Reflexión en tiempo de compilación sin sobrecarga | `TypeKind`, `FieldInfo`, `VariantInfo`, `ProtocolInfo`, `FunctionInfo`, `GenericParam`, `Visibility`, `OwnershipInfo`, `MethodResolution` |
+| `core.meta.attribute` | Metadatos de atributos y `@cfg` | `Attribute`, `AttributeArg`, `MetaAttributeValue`, `CfgPredicate`, `DeriveInfo`, `ReprInfo` |
+| `core.meta.span` | Rangos y ubicaciones de código fuente | `MetaSpan`, `SpanFlags`, `SourceLocation`, `SpanRange`, `MultiSpan` |
+| `core.meta.contexts` | Contextos de capacidades en compilación y manejadores AST | `TypeInfo`, `AstAccess`, `CompileDiag`, `BuildAssets`, `MetaRuntime`, `MacroState`, `CodeSearch`, `ProjectInfo`, `SourceMap`, `Schema`, `DepGraph`, `MetaBench`, `StageInfo`, `Hygiene`, `MetaExpr`, `Item`, `Pattern`, `Statement`, `MetaBlock` |
+| `core.meta.tactic` | Metaprogramación de tácticas sobre `MetaTerm` | `MetaTerm`, `meta_quote`, `meta_splice`, `meta_reflect`, `meta_custom`, `meta_normalise` |
+| `core.meta.framework_hygiene` | Comprobaciones en compilación para `@framework` y `@enact` | `HygieneSeverity`, `HygieneDiagnostic`, `validate_foundation_neutral_name`, `validate_epsilon_canonicalisable` |
+| `core.meta.diakrisis_attrs` | Atributos informativos de clasificación fundacional | Anotaciones de ejes Diakrisis |
+| `core.meta.oracle` | Interfaz experimental de oráculo de sugerencias de prueba | Sugerencias no confiables verificadas antes de su aceptación |
 
 ## Leer un predicado de configuración {#read-a-configuration-predicate}
 

@@ -664,7 +664,7 @@ the result.
 
 `runtime.time` is a THIN RE-EXPORT of the canonical, wired
 declarations in `core.intrinsics.runtime.time` — one source of truth
-for both tiers (RUNTIME-DUPLICATE-TREE-1 discipline).  `Instant` /
+for both tiers, maintaining a single canonical definition rather than duplicating runtime trees.  `Instant` /
 `Duration` and the calendar surface live in
 [`core.time`](/docs/stdlib/time), not here.
 

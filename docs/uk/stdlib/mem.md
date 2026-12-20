@@ -5,7 +5,7 @@ description: "CBGR (посилання з поколіннями та повно
 status: partial
 locale: "uk"
 canonicalId: "stdlib/mem"
-canonicalSha256: "fcb10e26924935aa"
+canonicalSha256: "edc861432ae31345"
 slug: "/uk/docs/stdlib/mem"
 ---
 
@@ -44,22 +44,22 @@ lifecycle: Lifecycle.X("vN.M"))` на початку свого вихідног
 
 | Файл | Життєвий цикл | Рівень | Тести | Примітки |
 |---|---|---|---|---|
-| `capability.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` очікується | 🟢 повне | `core-tests/mem/capability/` — 4 файли + аудит |
-| `header.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` очікується | 🟢 повне | `core-tests/mem/header/` — 4 файли + аудит |
-| `size_class.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` очікується | 🟢 повне | `core-tests/mem/size_class/` — 4 файли + аудит; виявлено дефекти `clz_u64 → ctlz` + розбіжність `PAGE_HEADER_SIZE` (обидва закрито) |
-| `thin_ref.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` очікується | 🟢 повне | `core-tests/mem/thin_ref/` — зворотні перетворення полів конструктора, `.message()` і `.eq()` покриті під інтерпретатором. Пошук поля використовує назву поля в просторах імен інтернації рядків; див. аудит §8. |
-| `fat_ref.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` очікується | 🟢 повне | `core-tests/mem/fat_ref/` — 4 файли + аудит (лише статична форма) |
-| `hazard.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` очікується | 🟢 повне | `core-tests/mem/hazard/` — **зелений під інтерпретатором** (раніше весь модуль падав із SIGSEGV): реальні виклики `hazard_stats()` / `force_reclaim_all()` / `cleanup_thread_hazards()` усі проходять після TYPE-NAME-INFERENCE-1 + PROTOCOL-ITER-1 + CALLSYNC-R0-CLOBBER-1 (аудит §8) |
-| `epoch.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` очікується | 🟢 повне | `core-tests/mem/epoch/` — `core-tests/mem/epoch/` — покрито поверхню читання й запису. Просування епохи проходить через ту саму скалярну комірку й атомарні операції, які використовують `current_epoch` і допоміжна функція скидання, тому кероване тестом просування і реальне не можуть розійтися. |
-| `allocator.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` очікується | 🟢 повне | `core-tests/mem/allocator/` — статична форма + реальний цикл `cbgr_alloc` через публічні `Heap<T>` / `Shared<T>` (аудит §A закрито); §B realloc-cross-boundary + §C ctx-allocator + §D protocol-impls + §E AllocStats + §F AOT sweep відкриті |
-| `arena.vr` | **🟢 Theorem (v0.1)** | частково | 🟢 повне | `core-tests/mem/arena/` — `core-tests/mem/arena/` — константи, конструктори `ArenaConfig` (`default`, `fixed`, `custom`), перевірка неперетинності чотирьох варіантів `ArenaError` і корисного навантаження повідомлення кожного з них покриті, як і життєвий цикл реальної алокації. |
-| `segment.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` очікується | 🟢 повне | `core-tests/mem/segment/` — чанки по 32 MiB у стилі Mimalloc |
-| `heap.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` очікується | 🟢 повне | `core-tests/mem/heap/` — локальний для потоку швидкий шлях; реальний `heap_alloc` піднято через публічний `Heap.new` (аудит §B закрито); вичерпано поверхню 7 варіантів `HeapError` + 8 полів `HeapStats` + покрито підняття `From<SegmentError>` (аудит §D закрито) |
-| `diagnostics.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` очікується | 🟢 повне | `core-tests/mem/diagnostics/` — поверхня спостерігача лише для читання |
-| `cap_audit.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` очікується | 🟢 повне | `core-tests/mem/cap_audit/` — події переходів повноважень |
-| `cap_audit_ring.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` очікується | 🟢 повне | `core-tests/mem/cap_audit_ring/` — неблокуюче кільце SPMC |
-| `mem_raw.vr` (у `core.intrinsics.runtime`) | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` ✓ | 🟢 повне | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` — див. `core-tests/intrinsics/` |
-| `mod.vr` (корінь модуля) | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` очікується | 🟢 повне | `core-tests/mem/mod/` — типи кореня модуля (`UseAfterFreeError`, `RevocationError`, `CbgrTier`), аксесори рівня виконання та парасолькові реекспорти через `mount core.mem.{Name}` мають покриття в інтерпретаторі. Аудит фіксує перевірки розміщення полів і прив’язки повноважень. |
+| `capability.vr` | Theorem | `--interp` ✓ · `--aot` очікується | 🟢 повне | `core-tests/mem/capability/` — 4 файли + аудит |
+| `header.vr` | Theorem | `--interp` ✓ · `--aot` очікується | 🟢 повне | `core-tests/mem/header/` — 4 файли + аудит |
+| `size_class.vr` | Theorem | `--interp` ✓ · `--aot` очікується | 🟢 повне | `core-tests/mem/size_class/` — 4 файли + аудит; виявлено дефекти `clz_u64 → ctlz` + розбіжність `PAGE_HEADER_SIZE` (обидва закрито) |
+| `thin_ref.vr` | Theorem | `--interp` ✓ · `--aot` очікується | 🟢 повне | `core-tests/mem/thin_ref/` — зворотні перетворення полів конструктора, `.message()` і `.eq()` покриті під інтерпретатором. Пошук поля використовує назву поля в просторах імен інтернації рядків; див. аудит §8. |
+| `fat_ref.vr` | Theorem | `--interp` ✓ · `--aot` очікується | 🟢 повне | `core-tests/mem/fat_ref/` — 4 файли + аудит (лише статична форма) |
+| `hazard.vr` | Theorem | `--interp` ✓ · `--aot` очікується | 🟢 повне | `core-tests/mem/hazard/` — реальні виклики `hazard_stats()`, `force_reclaim_all()` та `cleanup_thread_hazards()` проходять під інтерпретатором (див. аудит §8) |
+| `epoch.vr` | Theorem | `--interp` ✓ · `--aot` очікується | 🟢 повне | `core-tests/mem/epoch/` — `core-tests/mem/epoch/` — покрито поверхню читання й запису. Просування епохи проходить через ту саму скалярну комірку й атомарні операції, які використовують `current_epoch` і допоміжна функція скидання, тому кероване тестом просування і реальне не можуть розійтися. |
+| `allocator.vr` | Theorem | `--interp` ✓ · `--aot` очікується | 🟢 повне | `core-tests/mem/allocator/` — статична форма + реальний цикл `cbgr_alloc` через публічні `Heap<T>` / `Shared<T>` (аудит §A закрито); §B realloc-cross-boundary + §C ctx-allocator + §D protocol-impls + §E AllocStats + §F AOT sweep відкриті |
+| `arena.vr` | Theorem | частково | 🟢 повне | `core-tests/mem/arena/` — `core-tests/mem/arena/` — константи, конструктори `ArenaConfig` (`default`, `fixed`, `custom`), перевірка неперетинності чотирьох варіантів `ArenaError` і корисного навантаження повідомлення кожного з них покриті, як і життєвий цикл реальної алокації. |
+| `segment.vr` | Theorem | `--interp` ✓ · `--aot` очікується | 🟢 повне | `core-tests/mem/segment/` — чанки по 32 MiB у стилі Mimalloc |
+| `heap.vr` | Theorem | `--interp` ✓ · `--aot` очікується | 🟢 повне | `core-tests/mem/heap/` — локальний для потоку швидкий шлях; реальний `heap_alloc` піднято через публічний `Heap.new` (аудит §B закрито); вичерпано поверхню 7 варіантів `HeapError` + 8 полів `HeapStats` + покрито підняття `From<SegmentError>` (аудит §D закрито) |
+| `diagnostics.vr` | Theorem | `--interp` ✓ · `--aot` очікується | 🟢 повне | `core-tests/mem/diagnostics/` — поверхня спостерігача лише для читання |
+| `cap_audit.vr` | Theorem | `--interp` ✓ · `--aot` очікується | 🟢 повне | `core-tests/mem/cap_audit/` — події переходів повноважень |
+| `cap_audit_ring.vr` | Theorem | `--interp` ✓ · `--aot` очікується | 🟢 повне | `core-tests/mem/cap_audit_ring/` — неблокуюче кільце SPMC |
+| `mem_raw.vr` (у `core.intrinsics.runtime`) | Theorem | `--interp` ✓ · `--aot` ✓ | 🟢 повне | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` — див. `core-tests/intrinsics/` |
+| `mod.vr` (корінь модуля) | Theorem | `--interp` ✓ · `--aot` очікується | 🟢 повне | `core-tests/mem/mod/` — типи кореня модуля (`UseAfterFreeError`, `RevocationError`, `CbgrTier`), аксесори рівня виконання та парасолькові реекспорти через `mount core.mem.{Name}` мають покриття в інтерпретаторі. Аудит фіксує перевірки розміщення полів і прив’язки повноважень. |
 
 Модулі, для яких окремі набори тестів ще очікуються, відстежуються в
 `core-tests/INVENTORY.md`; нові модулі переходять до `--interp` ✓ · `--aot` ✓

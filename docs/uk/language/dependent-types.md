@@ -4,7 +4,7 @@ title: Залежні типи
 description: "Документація Verum: Залежні типи."
 locale: "uk"
 canonicalId: "language/dependent-types"
-canonicalSha256: "a4c13e06532c40fe"
+canonicalSha256: "350f878d2faf7e22"
 slug: "/uk/docs/language/dependent-types"
 ---
 
@@ -131,7 +131,7 @@ fn lookup<K, V>(m: Map<K, V>) -> Maybe<V> { Maybe.None }
 ## Обчислення на рівні типів {#type-level-computation}
 
 ```verum
-type Apply<F<_>, A> = F<A>;
+type Apply<F<_>, A> is F<A>;
 
 type Matrix<const R: Int, const C: Int, T> is
     { data: [[T; C]; R] };
@@ -179,7 +179,7 @@ fn transport<A, B>(p: Path<Type>(A, B), x: A) -> B {
 Інтервал `I` є областю визначення шляхів: `I` має два кінці `i0, i1` та неперервну структуру.
 
 ```verum
-type PathLike<A> = fn(i: I) -> A;
+type PathLike<A> is fn(i: I) -> A;
 // де p(i0) = a та p(i1) = b
 ```
 

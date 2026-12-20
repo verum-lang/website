@@ -4,15 +4,17 @@ title: "core.net.tls13 — TLS 1.3"
 description: "Reine Verum-Implementierung von RFC 8446 + RFC 8449 + RFC 8879 mit typisierten Handshake-Phasen, verfeinerungsbewiesenen Transkripten und SMT-geprüften Sitzungsinvarianten."
 locale: "de"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "1cccf9ecfb22aeae"
+canonicalSha256: "fb7f6e44c9f61070"
 slug: "/de/docs/stdlib/net/tls"
 ---
 
 # `core.net.tls13` — TLS 1.3 {#core-net-tls13-tls-1-3}
 
-Eine reine Verum-Implementierung von TLS 1.3, welche die ältere,
-intrinsikgestützte Oberfläche `core.net.tls.*` durch eine vollständig typisierte,
-verfeinerungsverifizierte Pipeline ersetzt. Das Modul folgt diesen Spezifikationen:
+Eine TLS-1.3-Implementierung in reinem Verum, die die High-Level-Stream-Fassade
+[`core.net.tls`](/de/docs/stdlib/net#tls-transport) (`TlsStream`, `TlsConfig`
+und `SystemCerts` mit Laden von `SSL_CERT_FILE` und Plattform-CA-Bundles) durch
+eine vollständig typisierte, verfeinerungsverifizierte Pipeline trägt. Das
+Modul folgt diesen Spezifikationen:
 
 | Spezifikation | Titel | Umfang |
 |---------------|-------|--------|
@@ -81,11 +83,12 @@ Handshake-Nachrichten genau einmal. Der abschließende Client-Flight enthält Fi
 Record-Schicht muss diese Nachricht mit dem Client-Handshake-Traffic-Schlüssel schützen,
 bevor Anwendungsdaten gesendet werden. [RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)
 
-Ein aufgebauter Client oder Server stellt `write` und `recv` bereit.
-`TlsServer<Closed>.connected_summary()` leiht die Aushandlungszusammenfassung für
-die Lebensdauer des geschlossenen Servers aus. Der Interpreter kann den X25519-Client-Key-Share
-erzeugen. Die Beispielkonfiguration erfordert außerdem eine Ed25519-Signierung,
-für die eine Laufzeitimplementierung fehlt.
+Ein etablierter Client oder Server stellt `write` und `recv` bereit.
+`TlsServer<Closed>.connected_summary()` leiht die Aushandlungszusammenfassung
+für die Lebensdauer des geschlossenen Servers aus. Sowohl die
+X25519-Key-Share-Ableitung (`verum.x25519.scalar_mult`) als auch die
+Ed25519-Signierung und -Verifikation (`core.security.ecc.ed25519`) laufen ohne
+externe C-Kryptografiebibliotheken.
 
 ## Schlüsselplan (RFC 8446 §7.1) {#key-schedule-rfc-8446-7-1}
 

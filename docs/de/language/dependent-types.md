@@ -4,7 +4,7 @@ title: Abhängige Typen
 description: "Verum-Dokumentation: Abhängige Typen."
 locale: "de"
 canonicalId: "language/dependent-types"
-canonicalSha256: "a4c13e06532c40fe"
+canonicalSha256: "350f878d2faf7e22"
 slug: "/de/docs/language/dependent-types"
 ---
 
@@ -131,7 +131,7 @@ Eine Verfeinerung `T { P(self) }` ist exakt ein Σ (abhängiges Paar) `Σ (x: T)
 ## Berechnung auf Typebene {#type-level-computation}
 
 ```verum
-type Apply<F<_>, A> = F<A>;
+type Apply<F<_>, A> is F<A>;
 
 type Matrix<const R: Int, const C: Int, T> is
     { data: [[T; C]; R] };
@@ -179,7 +179,7 @@ Was *noch nicht* vorhanden ist, ist ihr TYP — und der Grund ist spezifischer a
 Das Intervall `I` ist der Definitionsbereich von Pfaden: `I` besitzt zwei Endpunkte `i0, i1` und eine stetige Struktur.
 
 ```verum
-type PathLike<A> = fn(i: I) -> A;
+type PathLike<A> is fn(i: I) -> A;
 // wobei p(i0) = a und p(i1) = b
 ```
 

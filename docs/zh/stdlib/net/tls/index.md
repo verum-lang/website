@@ -4,13 +4,13 @@ title: "core.net.tls13 — TLS 1.3"
 description: "基于纯 Verum 实现的 RFC 8446 + RFC 8449 + RFC 8879，具备类型化握手阶段、精化证明的交互记录以及经 SMT 检查的会话不变量。"
 locale: "zh"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "1cccf9ecfb22aeae"
+canonicalSha256: "fb7f6e44c9f61070"
 slug: "/zh/docs/stdlib/net/tls"
 ---
 
 # `core.net.tls13` —— TLS 1.3 {#core-net-tls13-tls-1-3}
 
-TLS 1.3 的纯 Verum 实现，用一套完全类型化、经过精化验证的流水线取代旧有的基于内在函数（intrinsic-backed）的 `core.net.tls.*` 接口。该模块遵循以下规范：
+基于纯 Verum 实现的 TLS 1.3，通过完全类型化、经过精化验证的流水线支撑高层的 [`core.net.tls`](/zh/docs/stdlib/net#tls-transport) 流门面（`TlsStream`、`TlsConfig` 以及支持 `SSL_CERT_FILE` 与平台 CA 证书包加载的 `SystemCerts`）。该模块遵循以下规范：
 
 | 规范 | 标题 | 范围 |
 |------|-------|-------|
@@ -65,7 +65,7 @@ fn client_config(name: Text, trust: TrustStore, random: [Byte; 32])
 
 `TlsClient.new(config)` 启动握手，并返回处于握手阶段的会话以及其出站 ClientHello 字节。向 `progress` 传入一条已解码的握手消息。在 `Progress.Continue` 或 `Progress.Done` 返回的会话上调用 `take_pending()`。它会一次性转移排队的握手消息。最终的客户端报文群包含 Finished。在发送应用数据之前，记录层必须使用客户端握手流量密钥对该消息进行保护。[RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)
 
-已建立连接的客户端或服务端会暴露 `write` 和 `recv`。`TlsServer<Closed>.connected_summary()` 在已关闭服务端的生命周期内借出协商摘要。解释器可以生成 X25519 客户端密钥共享。示例配置还需要 Ed25519 签名，但目前缺乏对应的运行时实现。
+已建立的客户端或服务端会暴露 `write` 与 `recv`。`TlsServer<Closed>.connected_summary()` 在已关闭服务端的生命周期内借出协商摘要。X25519 密钥共享派生（`verum.x25519.scalar_mult`）与 Ed25519 签名/验签（`core.security.ecc.ed25519`）均无需外部 C 密码库即可执行。
 
 ## 密钥调度（RFC 8446 §7.1） {#key-schedule-rfc-8446-7-1}
 

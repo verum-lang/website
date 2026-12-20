@@ -5,9 +5,28 @@ description: "编译期编程——词法记号、AST、反射、代码引用（
 status: partial
 locale: "zh"
 canonicalId: "stdlib/meta"
-canonicalSha256: "e5c1cce121c30c1b"
+canonicalSha256: "9505b4de26ccf914"
 slug: "/zh/docs/stdlib/meta"
 ---
+
+# `core.meta` —— 编译期元编程 {#core-meta-compile-time-metaprogramming}
+
+`core.meta` 提供标准库的编译期元编程接口：词法记号流、准引用（quasi-quotation）、源码位置跨度、类型与条目反射、属性与 `@cfg` 解析、能力上下文以及策略元编程。
+
+## 模块地图 {#module-map}
+
+| 模块 | 职责 | 核心条目 |
+|---|---|---|
+| `core.meta.token` | 词法记号流与词法树 | `TokenStream`、`Token`、`TokenKind`、`TokenTree`、`TokenGroup`、`Delimiter`、`LexError` |
+| `core.meta.quote` | 准引用与语法构建器 | `QuoteBuilder`、`GroupBuilder`、`QuotePart`、`ident`、`string`、`int`、`join_with`、`parens`、`braces`、`brackets` |
+| `core.meta.reflection` | 零开销编译期反射 | `TypeKind`、`FieldInfo`、`VariantInfo`、`ProtocolInfo`、`FunctionInfo`、`GenericParam`、`Visibility`、`OwnershipInfo`、`MethodResolution` |
+| `core.meta.attribute` | 属性与 `@cfg` 元数据 | `Attribute`、`AttributeArg`、`MetaAttributeValue`、`CfgPredicate`、`DeriveInfo`、`ReprInfo` |
+| `core.meta.span` | 源码跨度与位置信息 | `MetaSpan`、`SpanFlags`、`SourceLocation`、`SpanRange`、`MultiSpan` |
+| `core.meta.contexts` | 编译期能力上下文与 AST 句柄 | `TypeInfo`、`AstAccess`、`CompileDiag`、`BuildAssets`、`MetaRuntime`、`MacroState`、`CodeSearch`、`ProjectInfo`、`SourceMap`、`Schema`、`DepGraph`、`MetaBench`、`StageInfo`、`Hygiene`、`MetaExpr`、`Item`、`Pattern`、`Statement`、`MetaBlock` |
+| `core.meta.tactic` | 基于 `MetaTerm` 的策略元编程 | `MetaTerm`、`meta_quote`、`meta_splice`、`meta_reflect`、`meta_custom`、`meta_normalise` |
+| `core.meta.framework_hygiene` | `@framework` 与 `@enact` 的编译期检查 | `HygieneSeverity`、`HygieneDiagnostic`、`validate_foundation_neutral_name`、`validate_epsilon_canonicalisable` |
+| `core.meta.diakrisis_attrs` | 提示性基础分类属性 | Diakrisis 坐标轴注解 |
+| `core.meta.oracle` | 实验性证明建议预言机接口 | 接受前须经验证的非信任建议 |
 
 ## 读取配置谓词 {#read-a-configuration-predicate}
 

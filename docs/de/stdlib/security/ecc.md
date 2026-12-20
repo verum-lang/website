@@ -4,7 +4,7 @@ title: "ecc — Elliptische-Kurven-Kryptografie"
 description: "Ed25519-Signaturen, X25519-ECDH, NIST P-256, ECVRF (RFC 9381), pairingfreundliche BLS12-381-Schwellenwertsignaturen."
 locale: "de"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "359ffa700571f86a"
+canonicalSha256: "62d638cbff6f6e09"
 slug: "/de/docs/stdlib/security/ecc"
 ---
 
@@ -128,13 +128,13 @@ public type X25519Error is
     | BackendNotReady;      // Intrinsic-Backend fehlt (Build-Fehler)
 
 implement X25519 {
-    pub fn generate_secret_key() -> X25519SecretKey;
-    pub fn public_key(sk: &X25519SecretKey) -> X25519PublicKey;
-    pub fn diffie_hellman(
+    public fn generate_secret_key() -> X25519SecretKey;
+    public fn public_key(sk: &X25519SecretKey) -> X25519PublicKey;
+    public fn diffie_hellman(
         sk: &X25519SecretKey,
         peer_pk: &X25519PublicKey,
     ) -> Result<X25519SharedSecret, X25519Error>;
-    pub fn secret_key_from_bytes(raw: &[Byte; 32]) -> X25519SecretKey;
+    public fn secret_key_from_bytes(raw: &[Byte; 32]) -> X25519SecretKey;
 }
 ```
 
@@ -256,9 +256,9 @@ In der Praxis verwenden Implementierungen einen **bedingten Tausch**
 vereinheitlichen. Dadurch ist Curve25519 bekanntermaßen leicht sicher zu
 implementieren.
 
-Die X25519-API ruft `verum.x25519.scalar_mult` auf. Ableitung öffentlicher
-Schlüssel und ECDH erfordern eine Implementierung dieser Operation in der
-Intrinsic-Registry.
+Die X25519-API delegiert die Skalarmultiplikation auf Curve25519 an
+`verum.x25519.scalar_mult`, die in der VBC-Intrinsic-Registry registriert ist
+und sowohl die Ableitung öffentlicher Schlüssel als auch ECDH bereitstellt.
 
 ### Basispunkt {#base-point}
 

@@ -19,7 +19,7 @@ status_defects:
     summary: "Вимірювання часу, що минув під час sleep, є ненадійним в інтерпретаторі. Натомість зчитуйте годинник напряму з обох боків."
 locale: "uk"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "8e0572d7a6aa8645"
+canonicalSha256: "6676d643aa631629"
 slug: "/uk/docs/stdlib/runtime"
 ---
 
@@ -667,7 +667,7 @@ fn main() {
 
 `runtime.time` — це ТОНКИЙ РЕЕКСПОРТ канонічних, підключених
 оголошень із `core.intrinsics.runtime.time` — єдине джерело істини
-для обох рівнів (дисципліна RUNTIME-DUPLICATE-TREE-1). `Instant` /
+для обох рівнів, підтримуючи єдине канонічне визначення замість дублювання дерев середовища виконання. `Instant` /
 `Duration` та календарний інтерфейс містяться в
 [`core.time`](/uk/docs/stdlib/time), а не тут.
 

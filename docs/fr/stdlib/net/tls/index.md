@@ -4,15 +4,17 @@ title: core.net.tls13 — TLS 1.3
 description: Implémentation en Verum pur des RFC 8446, RFC 8449 et RFC 8879 avec phases de poignée de main typées, transcriptions prouvées par raffinement et invariants de session vérifiés par SMT.
 locale: "fr"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "1cccf9ecfb22aeae"
+canonicalSha256: "fb7f6e44c9f61070"
 slug: "/fr/docs/stdlib/net/tls"
 ---
 
 # `core.net.tls13` — TLS 1.3 {#core-net-tls13-tls-1-3}
 
-Une implémentation de TLS 1.3 en Verum pur, remplaçant l'ancienne interface
-`core.net.tls.*` adossée aux intrinsèques par un pipeline entièrement typé et
-vérifié par raffinement. Le module suit ces spécifications :
+Une implémentation de TLS 1.3 en Verum pur qui sous-tend la façade de flux de
+haut niveau [`core.net.tls`](/fr/docs/stdlib/net#tls-transport) (`TlsStream`,
+`TlsConfig` et `SystemCerts` avec chargement de `SSL_CERT_FILE` et des paquets
+CA de la plateforme) grâce à un pipeline entièrement typé et vérifié par
+raffinement. Le module suit ces spécifications :
 
 | Spéc. | Titre | Périmètre |
 |-------|-------|-----------|
@@ -85,10 +87,11 @@ la clé de trafic de poignée de main client avant d'envoyer des données
 applicatives. [RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)
 
 Un client ou serveur établi expose `write` et `recv`.
-`TlsServer<Closed>.connected_summary()` prête le résumé de négociation pour la
-durée de vie du serveur fermé. L'interpréteur peut générer la part de clé client
-X25519. La configuration d'exemple requiert également la signature Ed25519, qui
-ne dispose pas d'implémentation à l'exécution.
+`TlsServer<Closed>.connected_summary()` prête le résumé de la négociation pour
+la durée de vie du serveur fermé. La dérivation du partage de clé X25519
+(`verum.x25519.scalar_mult`) comme la signature et la vérification Ed25519
+(`core.security.ecc.ed25519`) s’exécutent sans bibliothèques cryptographiques
+externes en C.
 
 ## Calendrier de clés (RFC 8446 §7.1) {#key-schedule-rfc-8446-7-1}
 

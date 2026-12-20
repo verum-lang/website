@@ -5,6 +5,8 @@ description: TCP, UDP, HTTP, TLS and DNS through Verum networking and platform r
 status: partial
 ---
 
+# `core.net` — Networking
+
 Network APIs use Verum's system interface. Host interpreter handlers may
 use Rust `std::net` and libc; generated AOT networking must obey the strict
 no-libc target boundary. Both paths must implement the same API semantics.
@@ -146,19 +148,35 @@ interpreter. Linux execution and native binaries remain unverified.
 
 ## TLS transport
 
-`core.net.tls.TlsStream.connect` consumes a connected TCP stream and a
-client configuration. A server passes its stream and a configuration with
-an identity to `TlsStream.accept`. `TlsConfig.is_server()` reports the
-configured role. An established stream exposes its local address through
-`local_addr()` and accepts a socket timeout through `set_read_timeout()`.
+`core.net.tls` implements TLS 1.3 transport in pure Verum on top of
+[`core.net.tls13`](/docs/stdlib/net/tls/) (RFC 8446), without requiring an
+external C TLS library or separate host TLS provider.
+`SystemCerts.load()` loads trusted root certificates from `SSL_CERT_FILE` (when
+set and readable) and the operating system's canonical PEM bundles on macOS,
+Linux, Windows, and FreeBSD.
+
+`core.net.tls.TlsStream.connect` consumes a connected TCP stream, server name
+(SNI), and client `TlsConfig`. A server passes its stream and a configuration
+with an identity (`with_identity`) to `TlsStream.accept`.
+`TlsConfig.is_server()` reports the configured role. An established stream
+exposes its local address through `local_addr()` and accepts a socket timeout
+through `set_read_timeout()`.
 
 The MySQL and PostgreSQL adapters switch to encrypted I/O only after the
 handshake succeeds. Weft's `Server.serve_tls` accepts TCP connections and
-passes each one through the server handshake before invoking HTTP. These
-handshake operations require a TLS provider in the runtime.
+passes each one through the pure-Verum TLS 1.3 server handshake before
+invoking HTTP.
 
 ## See also
 
+- **[`core.net.tls13`](/docs/stdlib/net/tls/)** — pure-Verum TLS 1.3 protocol
+  engine (RFC 8446).
+- **[`core.net.quic`](/docs/stdlib/net/quic/)** — pure-Verum QUIC v1 transport
+  (RFC 9000 / 9001 / 9002).
+- **[`core.net.http3` / `core.net.h3`](/docs/stdlib/net/http3/)** — pure-Verum
+  HTTP/3 and QPACK (RFC 9114 / 9204).
+- **[`core.net.http2`](/docs/stdlib/http2)** — pure-Verum HTTP/2 framing,
+  HPACK, and flow control.
 - **[io](/docs/stdlib/io)** — `Read`/`Write`/`AsyncRead`/`AsyncWrite` protocols.
 - **[async](/docs/stdlib/async)** — the executor driving network I/O.
 - **[sys](/docs/stdlib/sys)** — V-LLSI syscalls beneath the network stack.

@@ -5,9 +5,11 @@ description: "TCP, UDP, HTTP, TLS и DNS через сетевые интерф�
 status: partial
 locale: "ru"
 canonicalId: "stdlib/net"
-canonicalSha256: "80b377a288c0e6e6"
+canonicalSha256: "d2f3f6856b9d6413"
 slug: "/ru/docs/stdlib/net"
 ---
+
+# `core.net` — сетевое взаимодействие {#core-net-networking}
 
 Сетевые API используют системный интерфейс Verum. Обработчики хостового
 интерпретатора могут использовать `std::net` из Rust и libc; сгенерированный
@@ -151,19 +153,35 @@ Linux устанавливает флаг close-on-exec при установк�
 
 ## Транспорт TLS {#tls-transport}
 
-`core.net.tls.TlsStream.connect` потребляет подключённый TCP-поток и
-конфигурацию клиента. Сервер передаёт свой поток и конфигурацию с
-идентификатором в `TlsStream.accept`. `TlsConfig.is_server()` сообщает
-настроенную роль. Установленный поток предоставляет свой локальный адрес через
-`local_addr()` и принимает таймаут сокета через `set_read_timeout()`.
+`core.net.tls` реализует транспорт TLS 1.3 на чистом Verum поверх
+[`core.net.tls13`](/ru/docs/stdlib/net/tls/) (RFC 8446), без необходимости во
+внешней C-библиотеке TLS или отдельном хостовом провайдере TLS.
+`SystemCerts.load()` загружает доверенные корневые сертификаты из
+`SSL_CERT_FILE` (если переменная задана и доступна для чтения) и из
+канонических системных PEM-хранилищ на macOS, Linux, Windows и FreeBSD.
 
-Адаптеры MySQL и PostgreSQL переключаются на шифрованный ввод-вывод только после
-успешного рукопожатия. Метод `Server.serve_tls` в Weft принимает TCP-подключения и
-пропускает каждое из них через серверное рукопожатие перед вызовом HTTP. Эти
-операции рукопожатия требуют наличия провайдера TLS в среде выполнения.
+`core.net.tls.TlsStream.connect` потребляет подключённый TCP-поток, имя
+сервера (SNI) и клиентскую конфигурацию `TlsConfig`. Сервер передаёт свой
+поток и конфигурацию с идентификатором (`with_identity`) в
+`TlsStream.accept`. `TlsConfig.is_server()` сообщает настроенную роль.
+Установленный поток предоставляет свой локальный адрес через `local_addr()` и
+принимает таймаут сокета через `set_read_timeout()`.
+
+Адаптеры MySQL и PostgreSQL переключаются на шифрованный ввод-вывод только
+после успешного рукопожатия. Метод `Server.serve_tls` в Weft принимает
+TCP-подключения и пропускает каждое из них через серверное рукопожатие
+TLS 1.3 на чистом Verum перед вызовом HTTP.
 
 ## См. также {#see-also}
 
+- **[`core.net.tls13`](/ru/docs/stdlib/net/tls/)** — протокольный движок
+  TLS 1.3 на чистом Verum (RFC 8446).
+- **[`core.net.quic`](/ru/docs/stdlib/net/quic/)** — транспорт QUIC v1 на
+  чистом Verum (RFC 9000 / 9001 / 9002).
+- **[`core.net.http3` / `core.net.h3`](/ru/docs/stdlib/net/http3/)** —
+  HTTP/3 и QPACK на чистом Verum (RFC 9114 / 9204).
+- **[`core.net.http2`](/ru/docs/stdlib/http2)** — фреймы HTTP/2, HPACK и
+  управление потоком на чистом Verum.
 - **[io](/ru/docs/stdlib/io)** — протоколы `Read`/`Write`/`AsyncRead`/`AsyncWrite`.
 - **[async](/ru/docs/stdlib/async)** — исполнитель, управляющий сетевым вводом-выводом.
 - **[sys](/ru/docs/stdlib/sys)** — системные вызовы V-LLSI под сетевым стеком.

@@ -4,7 +4,7 @@ title: "命令行界面 (CLI)"
 description: "Verum 文档：命令行界面 (CLI)。"
 locale: "zh"
 canonicalId: "tooling/cli"
-canonicalSha256: "93d56c70c2ebd511"
+canonicalSha256: "325260ee77c3ebf7"
 slug: "/zh/docs/tooling/cli"
 ---
 
@@ -645,7 +645,10 @@ verum completions <bash|zsh|fish|powershell> > <DEST>
 ```bash
 verum lsp --transport stdio|socket [--port N]
 verum dap --transport stdio|socket [--port N]
+verum serve --agent
 ```
+
+`verum serve --agent` 通过 stdio 使用带 `Content-Length` 帧封装的 JSON-RPC 提供面向机器的 Agent Protocol（`stdout` 仅输出协议帧）。
 
 ## 配置 {#configuration}
 

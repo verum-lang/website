@@ -23,7 +23,7 @@ status_defects:
     summary: "IoEngine.new/destroy nécessite un harnais de test isolé ; de véritables E/S asynchrones via engine.poll sont encore prévues"
 locale: "fr"
 canonicalId: "stdlib/io"
-canonicalSha256: "67565bd33b080b1a"
+canonicalSha256: "c802c2d838714fc3"
 slug: "/fr/docs/stdlib/io"
 ---
 
@@ -92,10 +92,10 @@ type IoErrorKind is
     | Unsupported
     | Other;             // générique (porte un champ message optionnel)
 
-type IoResult<T> = Result<T, StreamError>;
+type IoResult<T> is Result<T, StreamError>;
 
 // Alias public : IoError == StreamError. Les deux noms acceptent la même valeur.
-type IoError = StreamError;
+type IoError is StreamError;
 ```
 
 ### Constructeurs {#constructors}

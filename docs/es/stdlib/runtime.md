@@ -19,7 +19,7 @@ status_defects:
     summary: "Medir el tiempo transcurrido durante una suspensión (sleep) no es fiable bajo el intérprete. Lea el reloj directamente en ambos extremos en su lugar."
 locale: "es"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "8e0572d7a6aa8645"
+canonicalSha256: "6676d643aa631629"
 slug: "/es/docs/stdlib/runtime"
 ---
 
@@ -667,7 +667,7 @@ el resultado.
 
 `runtime.time` es una REEXPORTACIÓN LIGERA de las declaraciones canónicas y enlazadas
 en `core.intrinsics.runtime.time` — una única fuente de verdad
-para ambos niveles (disciplina `RUNTIME-DUPLICATE-TREE-1`). `Instant` /
+para ambos niveles, manteniendo una única definición canónica en lugar de duplicar árboles de ejecución. `Instant` /
 `Duration` y la interfaz de calendario residen en
 [`core.time`](/es/docs/stdlib/time), no aquí.
 

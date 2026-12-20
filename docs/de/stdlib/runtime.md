@@ -19,7 +19,7 @@ status_defects:
     summary: "Das Messen der verstrichenen Zeit über ein sleep hinweg ist unter dem Interpreter unzuverlässig. Lesen Sie stattdessen die Uhr auf beiden Seiten direkt aus."
 locale: "de"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "8e0572d7a6aa8645"
+canonicalSha256: "6676d643aa631629"
 slug: "/de/docs/stdlib/runtime"
 ---
 
@@ -708,7 +708,7 @@ verwirft das Ergebnis.
 
 `runtime.time` ist ein SCHLANKER RE-EXPORT der kanonischen, verdrahteten
 Deklarationen in `core.intrinsics.runtime.time` — eine einzige Wahrheitsquelle
-für beide Stufen (Disziplin `RUNTIME-DUPLICATE-TREE-1`). `Instant` / `Duration`
+für beide Stufen, sodass eine einzige kanonische Definition erhalten bleibt, statt Laufzeitbäume zu duplizieren. `Instant` / `Duration`
 und die Kalenderoberfläche leben in [`core.time`](/de/docs/stdlib/time), nicht
 hier.
 

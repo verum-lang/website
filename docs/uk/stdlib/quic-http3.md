@@ -1,10 +1,10 @@
 ---
 title: "QUIC і HTTP/3 — перенаправлення"
 description: "Посилання на спеціалізовані розділи документації стека QUIC v1 (RFC 9000/9001/9002), TLS 1.3 та HTTP/3 (RFC 9114) + QPACK (RFC 9204) чистою мовою Verum."
-status: undocumented
+status: partial
 locale: "uk"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "8d07ba5f4315856c"
+canonicalSha256: "5d6701f2c1c46126"
 slug: "/uk/docs/stdlib/quic-http3"
 ---
 
@@ -34,7 +34,15 @@ slug: "/uk/docs/stdlib/quic-http3"
 
 ## Огляд архітектури {#architecture-overview}
 
-Транспорт, захист пакетів, виявлення втрат і керування перевантаженням (NewReno, CUBIC, BBR), рукопотискання TLS 1.3 та кодеки HTTP/3 + QPACK реалізовано чистою мовою Verum без зовнішніх C-прошарків бібліотек QUIC. Високорівневі точки входу клієнта й сервера містяться в `core.net.quic.api` (`QuicClient`, `QuicServer`) і `core.net.h3.{client, server}`.
+Транспорт, захист пакетів, виявлення втрат і керування перевантаженням
+(NewReno, CUBIC, BBR), рукостискання TLS 1.3 та кодеки HTTP/3 + QPACK
+реалізовано чистою мовою Verum без зовнішніх C-прошарків бібліотек QUIC.
+Робочі точки входу середовища виконання на чистому Verum експортуються з
+`core.net.quic` (`QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`)
+і `core.net.http3` (`Http3Client`, `Http3Server`, `Http3Request`,
+`Http3Response`, `QpackEncoder`, `QpackDecoder`) поряд із типізованими
+протокольними фасадами в `core.net.quic.api` (`QuicClient`, `QuicServer`) та
+`core.net.h3.{client, server}` (`H3Client`, `H3Server`).
 
 ## Приклади з книги рецептів {#cookbook-examples}
 

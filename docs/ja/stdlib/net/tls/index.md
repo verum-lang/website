@@ -4,13 +4,13 @@ title: "core.net.tls13 — TLS 1.3"
 description: "型付きハンドシェイクフェーズ、篩型で証明されたトランスクリプト、および SMT で検証されたセッション不変条件を備えた、RFC 8446 + RFC 8449 + RFC 8879 の純粋 Verum 実装。"
 locale: "ja"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "1cccf9ecfb22aeae"
+canonicalSha256: "fb7f6e44c9f61070"
 slug: "/ja/docs/stdlib/net/tls"
 ---
 
 # `core.net.tls13` — TLS 1.3 {#core-net-tls13-tls-1-3}
 
-純粋 Verum による TLS 1.3 の実装です。従来の組み込み（intrinsic）ベースの `core.net.tls.*` インターフェースを、完全に型付けされ、篩型で検証されたパイプラインへと置き換えます。このモジュールは以下の仕様に準拠しています。
+高レベルの [`core.net.tls`](/ja/docs/stdlib/net#tls-transport) ストリームファサード（`TlsStream`、`TlsConfig`、および `SSL_CERT_FILE` とプラットフォームの CA バンドル読み込みを備えた `SystemCerts`）を、完全に型付けされ篩型で検証されたパイプラインで支える純粋 Verum の TLS 1.3 実装です。このモジュールは以下の仕様に準拠しています。
 
 | 仕様 | タイトル | 適用範囲 |
 |------|-------|-------|
@@ -65,7 +65,7 @@ fn client_config(name: Text, trust: TrustStore, random: [Byte; 32])
 
 `TlsClient.new(config)` はハンドシェイクを開始し、ハンドシェイク中のセッションと送信用 ClientHello バイト列を返します。デコード済みのハンドシェイクメッセージを 1 つずつ `progress` に渡します。`Progress.Continue` または `Progress.Done` のいずれかで返されたセッションに対して `take_pending()` を呼び出すと、キューに溜まったハンドシェイクメッセージが一度だけ転送されます。最終のクライアントフライトには Finished が含まれます。レコード層は、アプリケーションデータを送信する前に、そのメッセージをクライアントハンドシェイクトラフィック鍵で保護しなければなりません。[RFC 8446 §4.4](https://www.rfc-editor.org/rfc/rfc8446#section-4.4)
 
-確立されたクライアントまたはサーバーは `write` と `recv` を公開します。`TlsServer<Closed>.connected_summary()` は、クローズされたサーバーのライフタイムの間、ネゴシエーションサマリを貸与します。インタプリタは X25519 クライアント鍵共有を生成できます。この設定例では Ed25519 署名も要求していますが、これには実行時実装がありません。
+確立済みのクライアントまたはサーバーは `write` と `recv` を公開します。`TlsServer<Closed>.connected_summary()` は、クローズされたサーバーのライフタイムの間、ネゴシエーションサマリを貸与します。X25519 鍵共有の導出（`verum.x25519.scalar_mult`）と Ed25519 の署名・検証（`core.security.ecc.ed25519`）はいずれも外部 C 暗号ライブラリなしで実行されます。
 
 ## キースケジュール（RFC 8446 §7.1） {#key-schedule-rfc-8446-7-1}
 

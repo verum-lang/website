@@ -1,7 +1,7 @@
 ---
 title: QUIC and HTTP/3 — redirect
 description: Pointer to the dedicated pure-Verum QUIC v1 (RFC 9000/9001/9002), TLS 1.3, and HTTP/3 (RFC 9114) + QPACK (RFC 9204) documentation sections.
-status: undocumented
+status: partial
 ---
 
 # QUIC and HTTP/3
@@ -34,10 +34,13 @@ reference sections mirroring the `core.net.*` module layout:
 
 The transport, packet protection, loss detection and congestion control
 (NewReno, CUBIC, BBR), TLS 1.3 handshake, and HTTP/3 + QPACK codecs are
-implemented in pure Verum without external C QUIC library shims. The
-high-level client and server entry points live in
-`core.net.quic.api` (`QuicClient`, `QuicServer`) and
-`core.net.h3.{client, server}`.
+implemented in pure Verum without external C QUIC library shims. The live
+pure-Verum runtime entry points are exported from `core.net.quic`
+(`QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`) and
+`core.net.http3` (`Http3Client`, `Http3Server`, `Http3Request`,
+`Http3Response`, `QpackEncoder`, `QpackDecoder`), alongside the typed protocol
+facades in `core.net.quic.api` (`QuicClient`, `QuicServer`) and
+`core.net.h3.{client, server}` (`H3Client`, `H3Server`).
 
 ## Cookbook examples
 

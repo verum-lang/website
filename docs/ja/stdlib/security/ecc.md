@@ -4,7 +4,7 @@ title: "ecc — 楕円曲線暗号"
 description: "Ed25519 署名、X25519 ECDH、NIST P-256、ECVRF (RFC 9381)、BLS12-381 ペアリング対応しきい値署名。"
 locale: "ja"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "359ffa700571f86a"
+canonicalSha256: "62d638cbff6f6e09"
 slug: "/ja/docs/stdlib/security/ecc"
 ---
 
@@ -91,13 +91,13 @@ public type X25519Error is
     | BackendNotReady;      // 組み込みバックエンドの欠落（ビルドエラー）
 
 implement X25519 {
-    pub fn generate_secret_key() -> X25519SecretKey;
-    pub fn public_key(sk: &X25519SecretKey) -> X25519PublicKey;
-    pub fn diffie_hellman(
+    public fn generate_secret_key() -> X25519SecretKey;
+    public fn public_key(sk: &X25519SecretKey) -> X25519PublicKey;
+    public fn diffie_hellman(
         sk: &X25519SecretKey,
         peer_pk: &X25519PublicKey,
     ) -> Result<X25519SharedSecret, X25519Error>;
-    pub fn secret_key_from_bytes(raw: &[Byte; 32]) -> X25519SecretKey;
+    public fn secret_key_from_bytes(raw: &[Byte; 32]) -> X25519SecretKey;
 }
 ```
 
@@ -202,7 +202,7 @@ for each bit of k from msb to lsb:
 
 実際には、実装では**条件付きスワップ**（`cswap`）を使って両方の分岐を単一の定数時間コードパスに統合します。これが Curve25519 が安全に実装しやすいことで有名な理由です。
 
-X25519 API は `verum.x25519.scalar_mult` を呼び出します。公開鍵導出および ECDH には、組み込みレジストリにおけるその操作の実装が必要です。
+X25519 API は Curve25519 のスカラー乗算を `verum.x25519.scalar_mult` に委譲します。この操作は VBC 組み込みレジストリに登録されており、公開鍵導出と ECDH の両方を支えています。
 
 ### ベースポイント {#base-point}
 

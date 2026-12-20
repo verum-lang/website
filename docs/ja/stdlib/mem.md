@@ -5,7 +5,7 @@ description: "CBGR（ケイパビリティ付き世代参照） — Heap、Share
 status: partial
 locale: "ja"
 canonicalId: "stdlib/mem"
-canonicalSha256: "fcb10e26924935aa"
+canonicalSha256: "edc861432ae31345"
 slug: "/ja/docs/stdlib/mem"
 ---
 
@@ -37,22 +37,22 @@ CBGR（ケイパビリティ付き世代参照）、3 ティア参照モデル�
 
 | ファイル | ライフサイクル | ティア | テスト | 注記 |
 |---|---|---|---|---|
-| `capability.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/capability/` — 4 ファイル + 監査 |
-| `header.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/header/` — 4 ファイル + 監査 |
-| `size_class.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/size_class/` — 4 ファイル + 監査。`clz_u64 → ctlz` および PAGE_HEADER_SIZE の乖離欠陥を発見（いずれも修正済み） |
-| `thin_ref.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/thin_ref/` — コンストラクタフィールドの往復変換、`.message()`、および `.eq()` がインタプリタでカバーされています。フィールド検索は文字列インターン名前空間をまたいでフィールド名を使用します。監査 §8 を参照してください。 |
-| `fat_ref.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/fat_ref/` — 4 ファイル + 監査（静的形状のみ） |
-| `hazard.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/hazard/` — **インタプリタ上で成功**（以前はモジュール全体が SIGSEGV していました）: TYPE-NAME-INFERENCE-1 + PROTOCOL-ITER-1 + CALLSYNC-R0-CLOBBER-1 の修正後、ライブな `hazard_stats()` / `force_reclaim_all()` / `cleanup_thread_hazards()` がすべて通過します（監査 §8） |
-| `epoch.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/epoch/` — `core-tests/mem/epoch/` — 読み取りおよび書き込みサーフェスがカバーされています。エポックの進行は `current_epoch` やリセットヘルパーが使用するのと同じスカラーセルとアトミック操作を経由するため、テスト駆動の進行と実際の進行が乖離することはありません。 |
-| `allocator.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/allocator/` — 静的形状 + 公開 `Heap<T>` / `Shared<T>` を介したライブな cbgr_alloc の往復（監査 §A クローズ済み）; §B realloc-cross-boundary + §C ctx-allocator + §D protocol-impls + §E AllocStats + §F AOT スイープはオープン |
-| `arena.vr` | **🟢 Theorem (v0.1)** | partial | 🟢 full | `core-tests/mem/arena/` — `core-tests/mem/arena/` — 定数、`ArenaConfig` コンストラクタ（`default`、`fixed`、`custom`）、4 つの `ArenaError` バリアントにわたる排他性スイープおよび各メッセージペイロードが、ライブ割り当てライフサイクルとともにすべてカバーされています。 |
-| `segment.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/segment/` — Mimalloc 風の 32 MiB チャンク |
-| `heap.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/heap/` — スレッドローカル高速パス。公開 `Heap.new` 経由でライブな heap_alloc を検証（監査 §B クローズ済み）; HeapError の 7 バリアント + HeapStats の 8 フィールドサーフェスを網羅 + From&lt;SegmentError&gt; 変換をカバー（監査 §D クローズ済み） |
-| `diagnostics.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/diagnostics/` — 読み取り専用の観測サーフェス |
-| `cap_audit.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/cap_audit/` — ケイパビリティ遷移イベント |
-| `cap_audit_ring.vr` | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/cap_audit_ring/` — ロックフリー SPMC リング |
-| `mem_raw.vr`（`core.intrinsics.runtime` 内） | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` ✓ | 🟢 full | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` — `core-tests/intrinsics/` を参照してください |
-| `mod.vr`（モジュールルート） | **🟢 Theorem (v0.1)** | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/mod/` — モジュールルート型（`UseAfterFreeError`、`RevocationError`、`CbgrTier`）、実行ティアアクセサ、および `mount core.mem.{Name}` によるアンブレラ再エクスポートがインタプリタでカバーされています。監査にはフィールドレイアウトおよびケイパビリティ束縛のチェックが記録されています。 |
+| `capability.vr` | Theorem | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/capability/` — 4 ファイル + 監査 |
+| `header.vr` | Theorem | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/header/` — 4 ファイル + 監査 |
+| `size_class.vr` | Theorem | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/size_class/` — 4 ファイル + 監査。`clz_u64 → ctlz` および PAGE_HEADER_SIZE の乖離欠陥を発見（いずれも修正済み） |
+| `thin_ref.vr` | Theorem | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/thin_ref/` — コンストラクタフィールドの往復変換、`.message()`、および `.eq()` がインタプリタでカバーされています。フィールド検索は文字列インターン名前空間をまたいでフィールド名を使用します。監査 §8 を参照してください。 |
+| `fat_ref.vr` | Theorem | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/fat_ref/` — 4 ファイル + 監査（静的形状のみ） |
+| `hazard.vr` | Theorem | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/hazard/` — ライブな `hazard_stats()`、`force_reclaim_all()`、`cleanup_thread_hazards()` はインタプリタ上で通過します（監査 §8 を参照） |
+| `epoch.vr` | Theorem | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/epoch/` — `core-tests/mem/epoch/` — 読み取りおよび書き込みサーフェスがカバーされています。エポックの進行は `current_epoch` やリセットヘルパーが使用するのと同じスカラーセルとアトミック操作を経由するため、テスト駆動の進行と実際の進行が乖離することはありません。 |
+| `allocator.vr` | Theorem | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/allocator/` — 静的形状 + 公開 `Heap<T>` / `Shared<T>` を介したライブな cbgr_alloc の往復（監査 §A クローズ済み）; §B realloc-cross-boundary + §C ctx-allocator + §D protocol-impls + §E AllocStats + §F AOT スイープはオープン |
+| `arena.vr` | Theorem | partial | 🟢 full | `core-tests/mem/arena/` — `core-tests/mem/arena/` — 定数、`ArenaConfig` コンストラクタ（`default`、`fixed`、`custom`）、4 つの `ArenaError` バリアントにわたる排他性スイープおよび各メッセージペイロードが、ライブ割り当てライフサイクルとともにすべてカバーされています。 |
+| `segment.vr` | Theorem | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/segment/` — Mimalloc 風の 32 MiB チャンク |
+| `heap.vr` | Theorem | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/heap/` — スレッドローカル高速パス。公開 `Heap.new` 経由でライブな heap_alloc を検証（監査 §B クローズ済み）; HeapError の 7 バリアント + HeapStats の 8 フィールドサーフェスを網羅 + From&lt;SegmentError&gt; 変換をカバー（監査 §D クローズ済み） |
+| `diagnostics.vr` | Theorem | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/diagnostics/` — 読み取り専用の観測サーフェス |
+| `cap_audit.vr` | Theorem | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/cap_audit/` — ケイパビリティ遷移イベント |
+| `cap_audit_ring.vr` | Theorem | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/cap_audit_ring/` — ロックフリー SPMC リング |
+| `mem_raw.vr`（`core.intrinsics.runtime` 内） | Theorem | `--interp` ✓ · `--aot` ✓ | 🟢 full | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` — `core-tests/intrinsics/` を参照してください |
+| `mod.vr`（モジュールルート） | Theorem | `--interp` ✓ · `--aot` 保留 | 🟢 full | `core-tests/mem/mod/` — モジュールルート型（`UseAfterFreeError`、`RevocationError`、`CbgrTier`）、実行ティアアクセサ、および `mount core.mem.{Name}` によるアンブレラ再エクスポートがインタプリタでカバーされています。監査にはフィールドレイアウトおよびケイパビリティ束縛のチェックが記録されています。 |
 
 専用スイートが保留中のモジュールは `core-tests/INVENTORY.md` で追跡されています。新しいモジュールは、4 つのテストファイルすべてが揃い、**かつ**監査の保留事項が両方のティアですべてクローズされた時点で `--interp` ✓ · `--aot` ✓ に昇格します。
 

@@ -23,7 +23,7 @@ status_defects:
     summary: "IoEngine.new/destroy потребує ізольованої тестової інфраструктури; справжнє асинхронне введення-виведення через engine.poll усе ще в планах"
 locale: "uk"
 canonicalId: "stdlib/io"
-canonicalSha256: "67565bd33b080b1a"
+canonicalSha256: "c802c2d838714fc3"
 slug: "/uk/docs/stdlib/io"
 ---
 
@@ -90,10 +90,10 @@ type IoErrorKind is
     | Unsupported
     | Other;             // загальний варіант (несе необов'язкове поле message)
 
-type IoResult<T> = Result<T, StreamError>;
+type IoResult<T> is Result<T, StreamError>;
 
 // Публічний псевдонім: IoError == StreamError. Обидва імені приймають однакове значення.
-type IoError = StreamError;
+type IoError is StreamError;
 ```
 
 ### Конструктори {#constructors}

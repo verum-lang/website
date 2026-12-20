@@ -115,7 +115,7 @@ fn main() {
 
 | Module | Purpose |
 | --- | --- |
-| [`core.hash`](/docs/stdlib/hash) | Digests grouped by guarantee: `checksum` (CRC-32/32C), `fast` (XXH64/MurmurHash3), `crypto` (SHA-2, BLAKE3), `legacy` (SHA-1) |
+| [`core.hash`](/docs/stdlib/hash) | Digests grouped by guarantee: `checksum` (CRC-32/32C), `fast` (XXH64/MurmurHash3/FNV), `crypto` (SHA-2, SHA-3/SHAKE, BLAKE3), `legacy` (SHA-1) |
 | [`core.mac`](/docs/stdlib/mac) | Keyed message authentication: HMAC-SHA-256/512 and Poly1305 |
 | [`core.random`](/docs/stdlib/random) | `secure` (platform CSPRNG) vs `deterministic` (reproducible PRNG and distributions) |
 | [`core.subtle`](/docs/stdlib/subtle) | Constant-time comparison and optimization-resistant zeroization |

@@ -4,7 +4,7 @@ title: "pq — Post-Quantum (ML-KEM, ML-DSA, SPHINCS+)"
 description: "NIST FIPS 203 (ML-KEM / Kyber), FIPS 204 (ML-DSA / Dilithium), FIPS 205 (SLH-DSA / SPHINCS+) — Post-Quantum-KEM und -Signaturen."
 locale: "de"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "2309a67add310c74"
+canonicalSha256: "a5e80a78ff501347"
 slug: "/de/docs/stdlib/security/pq"
 ---
 
@@ -165,10 +165,10 @@ Hilfsmethoden auf der Variante:
 
 ```verum
 implement MlKemVariant {
-    pub fn public_key_len(&self) -> Int;
-    pub fn secret_key_len(&self) -> Int;
-    pub fn ciphertext_len(&self) -> Int;
-    pub fn shared_secret_len(&self) -> Int;   // immer 32
+    public fn public_key_len(&self) -> Int;
+    public fn secret_key_len(&self) -> Int;
+    public fn ciphertext_len(&self) -> Int;
+    public fn shared_secret_len(&self) -> Int;   // immer 32
 }
 ```
 
@@ -307,10 +307,10 @@ public type MlDsaSignature is {
     bytes: List<Byte>,
 };
 
-pub fn ml_dsa_keygen(variant: MlDsaVariant) -> Result<MlDsaKeyPair, PqError>;
-pub fn ml_dsa_sign(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte])
+public fn ml_dsa_keygen(variant: MlDsaVariant) -> Result<MlDsaKeyPair, PqError>;
+public fn ml_dsa_sign(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte])
     -> Result<MlDsaSignature, PqError>;
-pub fn ml_dsa_verify(variant: MlDsaVariant, public_key: &[Byte],
+public fn ml_dsa_verify(variant: MlDsaVariant, public_key: &[Byte],
                      message: &[Byte], signature: &[Byte]) -> Result<Bool, PqError>;
 ```
 

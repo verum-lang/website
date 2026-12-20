@@ -4,7 +4,7 @@ title: 標準ライブラリ概要
 description: 1 つの一貫した Verum 標準ライブラリ — 9 リングの依存階層に整理された 53 のコアモジュール、タスク別クイックインデックス、セマンティック型、およびランタイム可用性。
 locale: "ja"
 canonicalId: "stdlib/overview"
-canonicalSha256: "c3e073f8a65f9c6c"
+canonicalSha256: "fb1f6bbc39176e71"
 slug: "/ja/docs/stdlib/overview"
 ---
 
@@ -119,7 +119,7 @@ fn main() {
 
 | モジュール | 目的 |
 | --- | --- |
-| [`core.hash`](/ja/docs/stdlib/hash) | 保証内容で分類されたダイジェスト：`checksum`（CRC-32/32C）、`fast`（XXH64/MurmurHash3）、`crypto`（SHA-2、BLAKE3）、`legacy`（SHA-1） |
+| [`core.hash`](/ja/docs/stdlib/hash) | 保証内容で分類されたダイジェスト：`checksum`（CRC-32/32C）、`fast`（XXH64/MurmurHash3/FNV）、`crypto`（SHA-2、SHA-3/SHAKE、BLAKE3）、`legacy`（SHA-1） |
 | [`core.mac`](/ja/docs/stdlib/mac) | 鍵付きメッセージ認証：HMAC-SHA-256/512 および Poly1305 |
 | [`core.random`](/ja/docs/stdlib/random) | `secure`（プラットフォーム CSPRNG）と `deterministic`（再現可能な PRNG および確率分布） |
 | [`core.subtle`](/ja/docs/stdlib/subtle) | 定数時間比較および最適化耐性のあるゼロ化 |

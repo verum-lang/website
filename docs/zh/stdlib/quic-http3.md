@@ -1,10 +1,10 @@
 ---
 title: QUIC 与 HTTP/3 — 重定向
 description: "指向纯 Verum 实现的 QUIC v1（RFC 9000/9001/9002）、TLS 1.3 以及 HTTP/3（RFC 9114）+ QPACK（RFC 9204）专项文档章节的索引。"
-status: undocumented
+status: partial
 locale: "zh"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "8d07ba5f4315856c"
+canonicalSha256: "5d6701f2c1c46126"
 slug: "/zh/docs/stdlib/quic-http3"
 ---
 
@@ -26,11 +26,7 @@ Verum 中纯 Verum 实现的 QUIC v1（RFC 9000、RFC 9001、RFC 9002）、TLS 1
 
 ## 架构概览 {#architecture-overview}
 
-传输层、数据包保护、丢包检测与拥塞控制（NewReno、CUBIC、BBR）、TLS 1.3
-握手以及 HTTP/3 + QPACK 编解码器均采用纯 Verum 实现，不依赖外部 C
-QUIC 库垫片。高层客户端与服务端入口位于
-`core.net.quic.api`（`QuicClient`、`QuicServer`）和
-`core.net.h3.{client, server}`。
+传输层、数据包保护、丢包检测与拥塞控制（NewReno、CUBIC、BBR）、TLS 1.3 握手以及 HTTP/3 + QPACK 编解码器均采用纯 Verum 实现，不依赖外部 C QUIC 库垫片。纯 Verum 运行时的实时入口由 `core.net.quic`（`QuicConnection`、`QuicListener`、`QuicStream`、`QuicConfig`）和 `core.net.http3`（`Http3Client`、`Http3Server`、`Http3Request`、`Http3Response`、`QpackEncoder`、`QpackDecoder`）导出，并与 `core.net.quic.api`（`QuicClient`、`QuicServer`）和 `core.net.h3.{client, server}`（`H3Client`、`H3Server`）中的强类型协议门面并列提供。
 
 ## 实战示例 {#cookbook-examples}
 

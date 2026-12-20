@@ -4,7 +4,7 @@ title: ecc — criptografía de curva elíptica
 description: Firmas Ed25519, ECDH X25519, NIST P-256, ECVRF (RFC 9381) y firmas de umbral amigables con emparejamientos BLS12-381.
 locale: "es"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "359ffa700571f86a"
+canonicalSha256: "62d638cbff6f6e09"
 slug: "/es/docs/stdlib/security/ecc"
 ---
 
@@ -123,13 +123,13 @@ public type X25519Error is
     | BackendNotReady;      // falta el backend intrínseco (error de compilación)
 
 implement X25519 {
-    pub fn generate_secret_key() -> X25519SecretKey;
-    pub fn public_key(sk: &X25519SecretKey) -> X25519PublicKey;
-    pub fn diffie_hellman(
+    public fn generate_secret_key() -> X25519SecretKey;
+    public fn public_key(sk: &X25519SecretKey) -> X25519PublicKey;
+    public fn diffie_hellman(
         sk: &X25519SecretKey,
         peer_pk: &X25519PublicKey,
     ) -> Result<X25519SharedSecret, X25519Error>;
-    pub fn secret_key_from_bytes(raw: &[Byte; 32]) -> X25519SecretKey;
+    public fn secret_key_from_bytes(raw: &[Byte; 32]) -> X25519SecretKey;
 }
 ```
 
@@ -249,8 +249,9 @@ En la práctica, las implementaciones usan un **intercambio condicional** (`cswa
 para unificar ambas ramas en una única ruta de código en tiempo constante. Esto
 es lo que hace a Curve25519 famosamente fácil de implementar de forma segura.
 
-La API de X25519 invoca `verum.x25519.scalar_mult`. La derivación de clave pública y
-ECDH requieren una implementación de esa operación en el registro de intrínsecos.
+La API de X25519 delega la multiplicación escalar en Curve25519 a
+`verum.x25519.scalar_mult`, que está registrada en el registro de intrínsecos
+de VBC y respalda tanto la derivación de clave pública como ECDH.
 
 ### Punto base {#base-point}
 

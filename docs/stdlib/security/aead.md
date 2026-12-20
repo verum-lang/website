@@ -128,9 +128,9 @@ public type GcmError is
     | InvalidInput { reason: Text };
 
 implement Aes128Gcm {
-    pub fn new(key: &AesKey128) -> Aes128Gcm;
+    public fn new(key: &AesKey128) -> Aes128Gcm;
 
-    pub fn encrypt(
+    public fn encrypt(
         &self,
         iv: &[Byte; 12],
         aad: &[Byte],
@@ -139,7 +139,7 @@ implement Aes128Gcm {
         tag: &mut [Byte; 16],
     );
 
-    pub fn decrypt(
+    public fn decrypt(
         &self,
         iv: &[Byte; 12],
         aad: &[Byte],
@@ -310,9 +310,9 @@ public type AeadError is
     | InvalidInput { reason: Text };
 
 implement ChaCha20Poly1305 {
-    pub fn new(key: &ChaChaKey) -> ChaCha20Poly1305;
+    public fn new(key: &ChaChaKey) -> ChaCha20Poly1305;
 
-    pub fn encrypt(
+    public fn encrypt(
         &self,
         nonce: &ChaChaNonce,
         aad: &[Byte],
@@ -321,7 +321,7 @@ implement ChaCha20Poly1305 {
         tag: &mut [Byte; 16],
     );
 
-    pub fn decrypt(
+    public fn decrypt(
         &self,
         nonce: &ChaChaNonce,
         aad: &[Byte],

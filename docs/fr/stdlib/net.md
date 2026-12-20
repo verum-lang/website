@@ -5,9 +5,11 @@ description: TCP, UDP, HTTP, TLS et DNS via les interfaces réseau et d’exécu
 status: partial
 locale: "fr"
 canonicalId: "stdlib/net"
-canonicalSha256: "80b377a288c0e6e6"
+canonicalSha256: "d2f3f6856b9d6413"
 slug: "/fr/docs/stdlib/net"
 ---
+
+# `core.net` — réseau {#core-net-networking}
 
 Les API réseau utilisent l’interface système de Verum. Les gestionnaires de
 l’interpréteur hôte peuvent utiliser `std::net` de Rust et la libc ; le code
@@ -170,20 +172,35 @@ restent non vérifiés.
 
 ## Transport TLS {#tls-transport}
 
-`core.net.tls.TlsStream.connect` consomme un flux TCP connecté et une
-configuration client. Un serveur passe son flux et une configuration dotée
-d’une identité à `TlsStream.accept`. `TlsConfig.is_server()` indique le rôle
-configuré. Un flux établi expose son adresse locale via `local_addr()` et
-accepte un délai d’attente de socket via `set_read_timeout()`.
+`core.net.tls` implémente le transport TLS 1.3 en Verum pur au-dessus de
+[`core.net.tls13`](/fr/docs/stdlib/net/tls/) (RFC 8446), sans nécessiter de
+bibliothèque TLS externe en C ni de fournisseur TLS hôte distinct.
+`SystemCerts.load()` charge les certificats racines de confiance depuis
+`SSL_CERT_FILE` (lorsqu’elle est définie et lisible) et depuis les paquets PEM
+canoniques du système d’exploitation sous macOS, Linux, Windows et FreeBSD.
+
+`core.net.tls.TlsStream.connect` consomme un flux TCP connecté, un nom de
+serveur (SNI) et une configuration client `TlsConfig`. Un serveur passe son
+flux et une configuration dotée d’une identité (`with_identity`) à
+`TlsStream.accept`. `TlsConfig.is_server()` indique le rôle configuré. Un flux
+établi expose son adresse locale via `local_addr()` et accepte un délai
+d’attente de socket via `set_read_timeout()`.
 
 Les adaptateurs MySQL et PostgreSQL ne basculent vers des E/S chiffrées
 qu’après la réussite de la négociation. `Server.serve_tls` de Weft accepte des
-connexions TCP et fait passer chacune par la négociation serveur avant
-d’invoquer HTTP. Ces opérations de négociation nécessitent un fournisseur TLS
-dans l’environnement d’exécution.
+connexions TCP et fait passer chacune par la négociation serveur TLS 1.3 en
+Verum pur avant d’invoquer HTTP.
 
 ## Voir aussi {#see-also}
 
+- **[`core.net.tls13`](/fr/docs/stdlib/net/tls/)** — moteur de protocole
+  TLS 1.3 en Verum pur (RFC 8446).
+- **[`core.net.quic`](/fr/docs/stdlib/net/quic/)** — transport QUIC v1 en
+  Verum pur (RFC 9000 / 9001 / 9002).
+- **[`core.net.http3` / `core.net.h3`](/fr/docs/stdlib/net/http3/)** —
+  HTTP/3 et QPACK en Verum pur (RFC 9114 / 9204).
+- **[`core.net.http2`](/fr/docs/stdlib/http2)** — trames HTTP/2, HPACK et
+  contrôle de flux en Verum pur.
 - **[io](/fr/docs/stdlib/io)** — protocoles `Read`/`Write`/`AsyncRead`/`AsyncWrite`.
 - **[async](/fr/docs/stdlib/async)** — l’exécuteur pilotant les E/S réseau.
 - **[sys](/fr/docs/stdlib/sys)** — appels système V-LLSI sous la pile réseau.

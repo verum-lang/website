@@ -88,10 +88,10 @@ type IoErrorKind is
     | Unsupported
     | Other;             // catch-all (carries optional message field)
 
-type IoResult<T> = Result<T, StreamError>;
+type IoResult<T> is Result<T, StreamError>;
 
 // Public alias: IoError == StreamError. Both names accept the same value.
-type IoError = StreamError;
+type IoError is StreamError;
 ```
 
 ### Constructors

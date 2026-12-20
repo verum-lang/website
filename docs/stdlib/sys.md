@@ -887,17 +887,11 @@ VBC interpreter) and `verum test --aot` (Tier 2 LLVM AOT).
 > Unit, property, integration and regression suites are all
 > green under `--interp`.
 >
-> **AOT:** two AOT-specific compiler defects that blocked the
-> bitfield module under `verum test --aot` were closed — **D1**
-> (`AOT-UMBRELLA-REEXPORT-1`): the bitfield free functions are re-exported
-> through the `core.sys` umbrella, and strict (AOT) compilation failed to
-> resolve `mount core.sys.{extract_bits}` (`E100 unbound variable`); and
-> **D7** (`AOT-NOT-USIZE-1`): bitwise-NOT `!mask` on a `USize` was rejected
-> by the typechecker. Both are fixed in `verum_types`
-> (see defect-class-catalogue §21/§22 — verum repo, `docs/architecture/defect-class-catalogue.md`).
-> The AOT failure histogram collapsed from ~2000 `unbound` + 147 `NOT`
-> errors to zero of those classes; a full sustained AOT green run is pending
-> a stable build environment.
+> **AOT:** strict AOT compilation resolves bitfield free functions
+> re-exported through the `core.sys` umbrella (such as
+> `mount core.sys.{extract_bits}`) and accepts bitwise-NOT (`!mask`) on
+> `USize` values. Full sustained AOT suite validation remains tracked
+> separately.
 
 #### Canonical API surface
 

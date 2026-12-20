@@ -5,9 +5,11 @@ description: "TCP, UDP, HTTP, TLS y DNS mediante las interfaces de red y de tiem
 status: partial
 locale: "es"
 canonicalId: "stdlib/net"
-canonicalSha256: "80b377a288c0e6e6"
+canonicalSha256: "d2f3f6856b9d6413"
 slug: "/es/docs/stdlib/net"
 ---
+
+# `core.net` — redes {#core-net-networking}
 
 Las API de red utilizan la interfaz de sistema de Verum. Los manejadores del
 intérprete anfitrión pueden usar `std::net` de Rust y libc; la red AOT
@@ -162,20 +164,35 @@ nativos permanecen sin verificar.
 
 ## Transporte TLS {#tls-transport}
 
-`core.net.tls.TlsStream.connect` consume un flujo TCP conectado y una
-configuración de cliente. Un servidor pasa su flujo y una configuración con una
-identidad a `TlsStream.accept`. `TlsConfig.is_server()` informa el rol
-configurado. Un flujo establecido expone su dirección local mediante
-`local_addr()` y acepta un tiempo de espera de socket mediante
-`set_read_timeout()`.
+`core.net.tls` implementa el transporte TLS 1.3 en Verum puro sobre
+[`core.net.tls13`](/es/docs/stdlib/net/tls/) (RFC 8446), sin requerir una
+biblioteca TLS externa en C ni un proveedor TLS separado del anfitrión.
+`SystemCerts.load()` carga los certificados raíz de confianza desde
+`SSL_CERT_FILE` (cuando está definida y es legible) y desde los paquetes PEM
+canónicos del sistema operativo en macOS, Linux, Windows y FreeBSD.
+
+`core.net.tls.TlsStream.connect` consume un flujo TCP conectado, un nombre de
+servidor (SNI) y una configuración de cliente `TlsConfig`. Un servidor pasa su
+flujo y una configuración con una identidad (`with_identity`) a
+`TlsStream.accept`. `TlsConfig.is_server()` informa el rol configurado. Un
+flujo establecido expone su dirección local mediante `local_addr()` y acepta
+un tiempo de espera de socket mediante `set_read_timeout()`.
 
 Los adaptadores de MySQL y PostgreSQL cambian a E/S cifrada únicamente después
-de que la negociación tenga éxito. `Server.serve_tls` de Weft acepta conexiones
-TCP y pasa cada una por la negociación de servidor antes de invocar HTTP. Estas
-operaciones de negociación requieren un proveedor TLS en el entorno de ejecución.
+de que la negociación tenga éxito. `Server.serve_tls` de Weft acepta
+conexiones TCP y pasa cada una por la negociación TLS 1.3 de servidor en Verum
+puro antes de invocar HTTP.
 
 ## Véase también {#see-also}
 
+- **[`core.net.tls13`](/es/docs/stdlib/net/tls/)** — motor del protocolo
+  TLS 1.3 en Verum puro (RFC 8446).
+- **[`core.net.quic`](/es/docs/stdlib/net/quic/)** — transporte QUIC v1 en
+  Verum puro (RFC 9000 / 9001 / 9002).
+- **[`core.net.http3` / `core.net.h3`](/es/docs/stdlib/net/http3/)** —
+  HTTP/3 y QPACK en Verum puro (RFC 9114 / 9204).
+- **[`core.net.http2`](/es/docs/stdlib/http2)** — entramado HTTP/2, HPACK y
+  control de flujo en Verum puro.
 - **[io](/es/docs/stdlib/io)** — protocolos `Read`/`Write`/`AsyncRead`/`AsyncWrite`.
 - **[async](/es/docs/stdlib/async)** — el ejecutor que impulsa la E/S de red.
 - **[sys](/es/docs/stdlib/sys)** — llamadas al sistema V-LLSI bajo la pila de red.

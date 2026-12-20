@@ -5,9 +5,11 @@ description: "Verum のネットワーキングおよびプラットフォーム
 status: partial
 locale: "ja"
 canonicalId: "stdlib/net"
-canonicalSha256: "80b377a288c0e6e6"
+canonicalSha256: "d2f3f6856b9d6413"
 slug: "/ja/docs/stdlib/net"
 ---
+
+# `core.net` — ネットワーキング {#core-net-networking}
 
 ネットワーク API は Verum のシステムインターフェースを使用します。ホストインタプリタのハンドラは Rust の `std::net` および libc を使用できますが、生成される AOT ネットワーキングコードは厳格な libc 非依存ターゲット境界に従わなければなりません。どちらのパスも同じ API セマンティクスを実装する必要があります。[ホストおよび AOT 依存関係要件](/ja/docs/architecture/no-libc-architecture)を参照してください。
 
@@ -79,12 +81,18 @@ Linux はディスクリプタを割り当てる際に close-on-exec を設定�
 
 ## TLS トランスポート {#tls-transport}
 
-`core.net.tls.TlsStream.connect` は接続済み TCP ストリームとクライアント設定を消費します。サーバーは自身のストリームとアイデンティティ付きの設定を `TlsStream.accept` へ渡します。`TlsConfig.is_server()` は設定されたロールを報告します。確立されたストリームは `local_addr()` を通じてローカルアドレスを公開し、`set_read_timeout()` を通じてソケットタイムアウトを受け付けます。
+`core.net.tls` は、外部 C 製 TLS ライブラリや別個のホスト TLS プロバイダを必要とせず、[`core.net.tls13`](/ja/docs/stdlib/net/tls/)（RFC 8446）の上に純粋 Verum で TLS 1.3 トランスポートを実装します。`SystemCerts.load()` は、（設定済みかつ読み取り可能な場合の）`SSL_CERT_FILE` および macOS、Linux、Windows、FreeBSD の正規システム PEM バンドルから信頼済みルート証明書を読み込みます。
 
-MySQL および PostgreSQL アダプタは、ハンドシェイクが成功した後にのみ暗号化 I/O へ切り替わります。Weft の `Server.serve_tls` は TCP 接続を受け付け、HTTP を呼び出す前に各接続をサーバーハンドシェイクに通します。これらのハンドシェイク操作にはランタイム内の TLS プロバイダが必要です。
+`core.net.tls.TlsStream.connect` は接続済み TCP ストリーム、サーバー名（SNI）、およびクライアント用 `TlsConfig` を消費します。サーバーは自身のストリームとアイデンティティ付きの設定（`with_identity`）を `TlsStream.accept` へ渡します。`TlsConfig.is_server()` は設定されたロールを報告します。確立されたストリームは `local_addr()` を通じてローカルアドレスを公開し、`set_read_timeout()` を通じてソケットタイムアウトを受け付けます。
+
+MySQL および PostgreSQL アダプタは、ハンドシェイクが成功した後にのみ暗号化 I/O へ切り替わります。Weft の `Server.serve_tls` は TCP 接続を受け付け、HTTP を呼び出す前に各接続を純粋 Verum の TLS 1.3 サーバーハンドシェイクに通します。
 
 ## 関連項目 {#see-also}
 
+- **[`core.net.tls13`](/ja/docs/stdlib/net/tls/)** — 純粋 Verum の TLS 1.3 プロトコルエンジン（RFC 8446）。
+- **[`core.net.quic`](/ja/docs/stdlib/net/quic/)** — 純粋 Verum の QUIC v1 トランスポート（RFC 9000 / 9001 / 9002）。
+- **[`core.net.http3` / `core.net.h3`](/ja/docs/stdlib/net/http3/)** — 純粋 Verum の HTTP/3 および QPACK（RFC 9114 / 9204）。
+- **[`core.net.http2`](/ja/docs/stdlib/http2)** — 純粋 Verum の HTTP/2 フレーミング、HPACK、およびフロー制御。
 - **[io](/ja/docs/stdlib/io)** — `Read`/`Write`/`AsyncRead`/`AsyncWrite` プロトコル。
 - **[async](/ja/docs/stdlib/async)** — ネットワーク I/O を駆動するエグゼキュータ。
 - **[sys](/ja/docs/stdlib/sys)** — ネットワークスタックの下層にある V-LLSI システムコール。

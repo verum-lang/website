@@ -5,9 +5,11 @@ description: "通过 Verum 网络与平台运行时接口实现的 TCP、UDP、H
 status: partial
 locale: "zh"
 canonicalId: "stdlib/net"
-canonicalSha256: "80b377a288c0e6e6"
+canonicalSha256: "d2f3f6856b9d6413"
 slug: "/zh/docs/stdlib/net"
 ---
+
+# `core.net` —— 网络编程 {#core-net-networking}
 
 网络 API 使用 Verum 的系统接口。宿主解释器处理程序可以使用 Rust `std::net` 与 libc；生成的 AOT 网络代码必须严格遵守无 libc（zero-libc）目标边界。两条路径必须实现相同的 API 语义。参见[宿主与 AOT 依赖要求](/zh/docs/architecture/no-libc-architecture)。
 
@@ -79,12 +81,18 @@ Linux 在安装描述符时会设置 close-on-exec。在 macOS 上，`recv_fds` 
 
 ## TLS 传输 {#tls-transport}
 
-`core.net.tls.TlsStream.connect` 消费一个已连接的 TCP 流和一份客户端配置。服务端将其流和带有身份凭据的配置传给 `TlsStream.accept`。`TlsConfig.is_server()` 报告已配置的角色。已建立的流通过 `local_addr()` 暴露其本地地址，并可通过 `set_read_timeout()` 设置套接字超时。
+`core.net.tls` 在 [`core.net.tls13`](/zh/docs/stdlib/net/tls/)（RFC 8446）之上以纯 Verum 实现 TLS 1.3 传输，无需外部 C TLS 库或单独的宿主 TLS 提供程序。`SystemCerts.load()` 会从 `SSL_CERT_FILE`（若已设置且可读）以及 macOS、Linux、Windows 和 FreeBSD 的操作系统标准 PEM 证书包中加载受信任的根证书。
 
-MySQL 和 PostgreSQL 适配器仅在握手成功后才切换到加密 I/O。Weft 的 `Server.serve_tls` 接受 TCP 连接，并在调用 HTTP 处理前让每个连接先经过服务端握手。这些握手操作要求运行时中存在 TLS 提供程序。
+`core.net.tls.TlsStream.connect` 消费一个已连接的 TCP 流、服务器名称（SNI）和客户端 `TlsConfig`。服务端将其流和带有身份凭据的配置（`with_identity`）传给 `TlsStream.accept`。`TlsConfig.is_server()` 报告已配置的角色。已建立的流通过 `local_addr()` 暴露其本地地址，并可通过 `set_read_timeout()` 设置套接字超时。
+
+MySQL 和 PostgreSQL 适配器仅在握手成功后才切换到加密 I/O。Weft 的 `Server.serve_tls` 接受 TCP 连接，并在调用 HTTP 处理前让每个连接先经过纯 Verum 的 TLS 1.3 服务端握手。
 
 ## 另请参阅 {#see-also}
 
+- **[`core.net.tls13`](/zh/docs/stdlib/net/tls/)** —— 纯 Verum 的 TLS 1.3 协议引擎（RFC 8446）。
+- **[`core.net.quic`](/zh/docs/stdlib/net/quic/)** —— 纯 Verum 的 QUIC v1 传输层（RFC 9000 / 9001 / 9002）。
+- **[`core.net.http3` / `core.net.h3`](/zh/docs/stdlib/net/http3/)** —— 纯 Verum 的 HTTP/3 与 QPACK（RFC 9114 / 9204）。
+- **[`core.net.http2`](/zh/docs/stdlib/http2)** —— 纯 Verum 的 HTTP/2 帧协议、HPACK 与流控。
 - **[io](/zh/docs/stdlib/io)** —— `Read`/`Write`/`AsyncRead`/`AsyncWrite` 协议。
 - **[async](/zh/docs/stdlib/async)** —— 驱动网络 I/O 的执行器。
 - **[sys](/zh/docs/stdlib/sys)** —— 网络栈底层的 V-LLSI 系统调用。

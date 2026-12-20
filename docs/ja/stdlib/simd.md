@@ -5,7 +5,7 @@ description: "ポータブル SIMD — Vec<T,N>、Mask<N>、算術演算、リ�
 status: regression-only
 locale: "ja"
 canonicalId: "stdlib/simd"
-canonicalSha256: "4f1ecdba7f3227c8"
+canonicalSha256: "2046e37a664a6a20"
 slug: "/ja/docs/stdlib/simd"
 ---
 
@@ -41,28 +41,28 @@ type Vec<T: SimdElement, N: meta USize> is { lanes: [T; N] };
 
 ```verum
 // 128 ビット
-type Vec4f  = Vec<Float32, 4>;
-type Vec2d  = Vec<Float64, 2>;
-type Vec4i  = Vec<Int32, 4>;
-type Vec2l  = Vec<Int64, 2>;
-type Vec16b = Vec<Int8, 16>;
-type Vec8s  = Vec<Int16, 8>;
+type Vec4f  is Vec<Float32, 4>;
+type Vec2d  is Vec<Float64, 2>;
+type Vec4i  is Vec<Int32, 4>;
+type Vec2l  is Vec<Int64, 2>;
+type Vec16b is Vec<Int8, 16>;
+type Vec8s  is Vec<Int16, 8>;
 
 // 256 ビット — 同じ要素型でレーン数が 2 倍
-type Vec8f  = Vec<Float32, 8>;
-type Vec4d  = Vec<Float64, 4>;
-type Vec8i  = Vec<Int32, 8>;
-type Vec4l  = Vec<Int64, 4>;
-type Vec32b = Vec<Int8, 32>;
-type Vec16s = Vec<Int16, 16>;
+type Vec8f  is Vec<Float32, 8>;
+type Vec4d  is Vec<Float64, 4>;
+type Vec8i  is Vec<Int32, 8>;
+type Vec4l  is Vec<Int64, 4>;
+type Vec32b is Vec<Int8, 32>;
+type Vec16s is Vec<Int16, 16>;
 
 // 512 ビット
-type Vec16f = Vec<Float32, 16>;
-type Vec8d  = Vec<Float64, 8>;
-type Vec16i = Vec<Int32, 16>;
-type Vec8l  = Vec<Int64, 8>;
-type Vec64b = Vec<Int8, 64>;
-type Vec32s = Vec<Int16, 32>;
+type Vec16f is Vec<Float32, 16>;
+type Vec8d  is Vec<Float64, 8>;
+type Vec16i is Vec<Int32, 16>;
+type Vec8l  is Vec<Int64, 8>;
+type Vec64b is Vec<Int8, 64>;
+type Vec32s is Vec<Int16, 32>;
 ```
 
 ### 構築 {#construction}
@@ -155,9 +155,9 @@ v.masked_scatter(base, indices, mask: Mask<N>)
 type Mask<N: meta USize> is (/* 不透明 — SIMD マスク */);
 
 // エイリアス
-type Mask4  = Mask<4>;
-type Mask8  = Mask<8>;
-type Mask16 = Mask<16>;
+type Mask4  is Mask<4>;
+type Mask8  is Mask<8>;
+type Mask16 is Mask<16>;
 ```
 
 | マスク演算 |

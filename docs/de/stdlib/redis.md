@@ -5,7 +5,7 @@ description: "Universelles Redis-Subsystem — RESP3-Client + Befehle + Pub/Sub 
 status: regression-only
 locale: "de"
 canonicalId: "stdlib/redis"
-canonicalSha256: "eb357cb77d7209da"
+canonicalSha256: "e24d01a0244f8c76"
 slug: "/de/docs/stdlib/redis"
 ---
 
@@ -189,7 +189,7 @@ public type PubSubMessage is
     | PSubscribed   { pattern: Text, total_subscriptions: Int }
     | PUnsubscribed { pattern: Text, total_subscriptions: Int };
 
-pub async fn publish(
+public async fn publish(
     client:  &RedisClient,
     channel: &Text,
     payload: &[Byte],
@@ -212,11 +212,11 @@ orchestrieren manuell — es existiert kein typisierter Wrapper.
 
 ```verum
 // Alle fünf sind `async`.
-pub async fn script_load(client, source) -> Result<Text, RedisError>;
-pub async fn eval(client, source, keys, args) -> Result<RespValue, RedisError>;
-pub async fn evalsha(client, sha1, keys, args) -> Result<RespValue, RedisError>;
-pub async fn script_exists(client, sha: &Text) -> Result<Bool, RedisError>;
-pub async fn script_flush(client) -> Result<(), RedisError>;
+public async fn script_load(client, source) -> Result<Text, RedisError>;
+public async fn eval(client, source, keys, args) -> Result<RespValue, RedisError>;
+public async fn evalsha(client, sha1, keys, args) -> Result<RespValue, RedisError>;
+public async fn script_exists(client, sha: &Text) -> Result<Bool, RedisError>;
+public async fn script_flush(client) -> Result<(), RedisError>;
 ```
 
 Standard-SCRIPT-LOAD-/-EVALSHA-Roundtrip; der Skript-SHA wird von

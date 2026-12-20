@@ -4,7 +4,7 @@ title: "core.net.h3 — HTTP/3 и QPACK"
 description: "Реализация HTTP/3 (RFC 9114), QPACK (RFC 9204) и расширяемых приоритетов (RFC 9218) на чистом Verum — клиентский и серверный фасады поверх транспорта core.net.quic."
 locale: "ru"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "4c4b9085966a6548"
+canonicalSha256: "455b7d53f2db9d2a"
 slug: "/ru/docs/stdlib/net/http3"
 ---
 
@@ -19,10 +19,15 @@ slug: "/ru/docs/stdlib/net/http3"
 | [RFC 9218](https://datatracker.ietf.org/doc/html/rfc9218) | Extensible Prioritization Scheme for HTTP | Заголовок `priority` / фрейм `PRIORITY_UPDATE` |
 | [RFC 7541 App B](https://datatracker.ietf.org/doc/html/rfc7541) | Таблица Хаффмана | Переиспользуется кодированием строк QPACK |
 
-`core.net.h3` работает поверх [`core.net.quic`](/ru/docs/stdlib/net/quic/). Уровень QUIC
-предоставляет потоки; внутри них передаются фреймы HTTP/3. Сжатие заголовков (QPACK)
-использует пару зарезервированных однонаправленных потоков в каждом направлении,
-в точности как предписывает RFC.
+`core.net.h3` предоставляет кодек фреймов RFC 9114, кодек QPACK RFC 9204,
+приоритеты RFC 9218 и конечный автомат протокола поверх
+[`core.net.quic`](/ru/docs/stdlib/net/quic/). Наряду с ним `core.net.http3`
+экспортирует рабочую среду выполнения `Http3Client` и `Http3Server` на чистом
+Verum непосредственно поверх `core.net.quic.{QuicConnection, QuicListener,
+QuicStream}`, переиспользуя `core.net.h3.qpack` для сжатия заголовков. Уровень
+QUIC предоставляет потоки; внутри них передаются фреймы HTTP/3, а QPACK
+использует пару зарезервированных однонаправленных потоков в каждом
+направлении, как предписывает RFC.
 
 ## Карта модулей {#module-map}
 
@@ -41,6 +46,9 @@ slug: "/ru/docs/stdlib/net/http3"
 | Динамическая таблица QPACK | `core.net.h3.qpack.dynamic_table` | `DynamicTable`, ёмкость + вытеснение |
 | Кодирование Хаффмана (RFC 7541 App B) | `core.net.h3.qpack.huffman` | `encode`, `decode`, каноническая таблица |
 | Ошибки | `core.net.h3.error` | `H3Error`, `H3ErrorCode` |
+| Рабочий клиент на QUIC | `core.net.http3.client` | `Http3Client`, `Http3Response` |
+| Рабочий сервер на QUIC | `core.net.http3.server` | `Http3Server`, `Http3Request`, `Http3RequestHandle` |
+| Фрейминг HTTP/3 и QPACK среды выполнения | `core.net.http3.{frame, qpack, error}` | `Http3Frame`, `H3FrameType`, `QpackEncoder`, `QpackDecoder`, `Http3Error` |
 
 ## Данные запроса и ответа {#request-and-response-data}
 

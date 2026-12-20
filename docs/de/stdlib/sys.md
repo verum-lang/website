@@ -5,7 +5,7 @@ description: V-LLSI-Kernel-Bootstrap – direkte Systemaufrufe, I/O-Engine, Plat
 status: partial
 locale: "de"
 canonicalId: "stdlib/sys"
-canonicalSha256: "adade1e67479ac63"
+canonicalSha256: "08397e553e9fdf7c"
 slug: "/de/docs/stdlib/sys"
 ---
 
@@ -742,7 +742,11 @@ Jedes `core.sys.*`-Modul trägt einen expliziten Konformitätsstatus, damit Sie 
 >
 > Die Konformitätssuite ist **complete** — der Defekt beim modulübergreifenden Dispatch freier Funktionen ist behoben (siehe [core-tests/sys/bitfield/audit.md §3.2](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield/audit.md)). Unit-, Property-, Integrations- und Regressionssuiten sind unter `--interp` alle grün.
 >
-> **AOT:** Zwei AOT-spezifische Compilerdefekte, die das Bitfield-Modul unter `verum test --aot` blockierten, wurden behoben — **D1** (`AOT-UMBRELLA-REEXPORT-1`): Die freien Bitfield-Funktionen werden über das Dachmodul `core.sys` re-exportiert, und die strikte (AOT-)Kompilierung konnte `mount core.sys.{extract_bits}` nicht auflösen (`E100 unbound variable`); und **D7** (`AOT-NOT-USIZE-1`): bitweises NICHT `!mask` auf einem `USize` wurde vom Typechecker abgewiesen. Beide sind in `verum_types` behoben (siehe `defect-class-catalogue` §21/§22 — Verum-Repository, `docs/architecture/defect-class-catalogue.md`). Das AOT-Fehlerhistogramm fiel von ~2000 `unbound`- + 147 `NOT`-Fehlern auf null Fehler dieser Klassen; ein vollständiger, durchgängig grüner AOT-Lauf steht noch unter einer stabilen Build-Umgebung aus.
+> **AOT:** Die strikte AOT-Kompilierung löst freie Bitfield-Funktionen auf,
+> die über das Dachmodul `core.sys` re-exportiert werden (z. B.
+> `mount core.sys.{extract_bits}`), und akzeptiert bitweises NICHT (`!mask`)
+> auf `USize`-Werten. Die vollständige, durchgängige Validierung der
+> AOT-Suite wird separat verfolgt.
 
 #### Kanonische API-Oberfläche {#canonical-api-surface}
 

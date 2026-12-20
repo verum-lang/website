@@ -4,7 +4,7 @@ title: "ecc — еліптична криптографія"
 description: "Підписи Ed25519, X25519 ECDH, NIST P-256, ECVRF (RFC 9381), порогові підписи BLS12-381 із підтримкою парувань."
 locale: "uk"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "359ffa700571f86a"
+canonicalSha256: "62d638cbff6f6e09"
 slug: "/uk/docs/stdlib/security/ecc"
 ---
 
@@ -122,13 +122,13 @@ public type X25519Error is
     | BackendNotReady;      // відсутній бекенд інтринсиків (помилка збірки)
 
 implement X25519 {
-    pub fn generate_secret_key() -> X25519SecretKey;
-    pub fn public_key(sk: &X25519SecretKey) -> X25519PublicKey;
-    pub fn diffie_hellman(
+    public fn generate_secret_key() -> X25519SecretKey;
+    public fn public_key(sk: &X25519SecretKey) -> X25519PublicKey;
+    public fn diffie_hellman(
         sk: &X25519SecretKey,
         peer_pk: &X25519PublicKey,
     ) -> Result<X25519SharedSecret, X25519Error>;
-    pub fn secret_key_from_bytes(raw: &[Byte; 32]) -> X25519SecretKey;
+    public fn secret_key_from_bytes(raw: &[Byte; 32]) -> X25519SecretKey;
 }
 ```
 
@@ -245,8 +245,9 @@ for each bit of k from msb to lsb:
 щоб об’єднати обидві гілки в єдиний шлях коду зі сталим часом виконання.
 Саме це робить Curve25519 напрочуд простою для безпечної реалізації.
 
-API X25519 викликає `verum.x25519.scalar_mult`. Виведення відкритого ключа
-та ECDH потребують реалізації цієї операції в реєстрі інтринсиків.
+API X25519 делегує скалярне множення на Curve25519 операції
+`verum.x25519.scalar_mult`, яка зареєстрована в реєстрі інтринсиків VBC
+і забезпечує як виведення відкритого ключа, так і ECDH.
 
 ### Базова точка {#base-point}
 

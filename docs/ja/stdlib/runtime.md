@@ -19,7 +19,7 @@ status_defects:
     summary: "sleep を跨いだ経過時間の計測はインタプリタ下で信頼性がありません。代わりに両側で直接クロックを読み取ってください。"
 locale: "ja"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "8e0572d7a6aa8645"
+canonicalSha256: "6676d643aa631629"
 slug: "/ja/docs/stdlib/runtime"
 ---
 
@@ -509,7 +509,7 @@ fn main() {
 
 ## 時刻 — `runtime.time` {#time-runtime-time}
 
-`runtime.time` は、`core.intrinsics.runtime.time` にある正規の配線済み宣言の**薄い再エクスポート**です — 両ティアに対する単一の信頼できる情報源（RUNTIME-DUPLICATE-TREE-1 規律）となっています。`Instant` / `Duration` およびカレンダーサーフェスはここではなく [`core.time`](/ja/docs/stdlib/time) にあります。
+`runtime.time` は、`core.intrinsics.runtime.time` にある正規の配線済み宣言の**薄い再エクスポート**であり、ランタイムツリーを重複させず両ティアに対して単一の正規定義を維持します。`Instant` / `Duration` およびカレンダーサーフェスはここではなく [`core.time`](/ja/docs/stdlib/time) にあります。
 
 ```verum
 public mount core.intrinsics.runtime.time.{

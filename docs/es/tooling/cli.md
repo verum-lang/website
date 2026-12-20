@@ -4,7 +4,7 @@ title: CLI
 description: "Documentación de Verum: CLI."
 locale: "es"
 canonicalId: "tooling/cli"
-canonicalSha256: "93d56c70c2ebd511"
+canonicalSha256: "325260ee77c3ebf7"
 slug: "/es/docs/tooling/cli"
 ---
 
@@ -982,7 +982,12 @@ para cada subcomando e indicador de `verum`.
 ```bash
 verum lsp --transport stdio|socket [--port N]
 verum dap --transport stdio|socket [--port N]
+verum serve --agent
 ```
+
+`verum serve --agent` sirve el Agent Protocol orientado a máquinas sobre
+stdio mediante JSON-RPC con entramado `Content-Length` (`stdout` emite
+únicamente tramas del protocolo).
 
 ## Configuración {#configuration}
 

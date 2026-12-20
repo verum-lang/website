@@ -4,7 +4,7 @@ title: "core.net.h3 — HTTP/3 + QPACK"
 description: "纯 Verum 实现的 HTTP/3（RFC 9114）+ QPACK（RFC 9204）+ 可扩展优先级（RFC 9218）—— 构建于 core.net.quic 传输层之上的客户端与服务端外观。"
 locale: "zh"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "4c4b9085966a6548"
+canonicalSha256: "455b7d53f2db9d2a"
 slug: "/zh/docs/stdlib/net/http3"
 ---
 
@@ -19,7 +19,7 @@ HTTP/3、QPACK 头部压缩以及可扩展优先级方案的纯 Verum 实现：
 | [RFC 9218](https://datatracker.ietf.org/doc/html/rfc9218) | Extensible Prioritization Scheme for HTTP | `priority` 头 / `PRIORITY_UPDATE` 帧 |
 | [RFC 7541 App B](https://datatracker.ietf.org/doc/html/rfc7541) | Huffman 表 | 被 QPACK 字符串编码复用 |
 
-`core.net.h3` 构建在 [`core.net.quic`](/zh/docs/stdlib/net/quic/) 之上。QUIC 层提供流传输；HTTP/3 帧在流内流动。头部压缩（QPACK）在每个方向上使用一对保留的单向流，完全符合 RFC 规定。
+`core.net.h3` 在 [`core.net.quic`](/zh/docs/stdlib/net/quic/) 之上提供 RFC 9114 帧编解码器、RFC 9204 QPACK 编解码器、RFC 9218 优先级与协议状态机。与此同时，`core.net.http3` 直接在 `core.net.quic.{QuicConnection, QuicListener, QuicStream}` 之上导出纯 Verum 的实时 `Http3Client` 与 `Http3Server` 运行时，并复用 `core.net.h3.qpack` 进行头部压缩。QUIC 层提供流传输；HTTP/3 帧在流内流动，QPACK 按 RFC 规定在每个方向上使用一对保留的单向流。
 
 ## 模块地图 {#module-map}
 
@@ -38,6 +38,9 @@ HTTP/3、QPACK 头部压缩以及可扩展优先级方案的纯 Verum 实现：
 | QPACK 动态表 | `core.net.h3.qpack.dynamic_table` | `DynamicTable`、容量 + 驱逐策略 |
 | Huffman（RFC 7541 App B） | `core.net.h3.qpack.huffman` | `encode`、`decode`、规范表 |
 | 错误 | `core.net.h3.error` | `H3Error`、`H3ErrorCode` |
+| 实时 QUIC 运行时客户端 | `core.net.http3.client` | `Http3Client`、`Http3Response` |
+| 实时 QUIC 运行时服务端 | `core.net.http3.server` | `Http3Server`、`Http3Request`、`Http3RequestHandle` |
+| 运行时 HTTP/3 帧协议与 QPACK | `core.net.http3.{frame, qpack, error}` | `Http3Frame`、`H3FrameType`、`QpackEncoder`、`QpackDecoder`、`Http3Error` |
 
 ## 请求与响应数据 {#request-and-response-data}
 

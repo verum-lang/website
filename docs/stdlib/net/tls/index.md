@@ -6,9 +6,11 @@ description: Pure-Verum implementation of RFC 8446 + RFC 8449 + RFC 8879 with ty
 
 # `core.net.tls13` — TLS 1.3
 
-A pure-Verum implementation of TLS 1.3, replacing the legacy
-intrinsic-backed `core.net.tls.*` surface with a fully-typed,
-refinement-verified pipeline. The module tracks these specifications:
+A pure-Verum implementation of TLS 1.3 that backs the high-level
+[`core.net.tls`](/docs/stdlib/net#tls-transport) stream facade (`TlsStream`,
+`TlsConfig`, and `SystemCerts` with `SSL_CERT_FILE` and platform CA bundle
+loading) with a fully typed, refinement-verified pipeline. The module tracks
+these specifications:
 
 | Spec | Title | Scope |
 |------|-------|-------|
@@ -79,9 +81,10 @@ key before sending application data. [RFC 8446 §4.4](https://www.rfc-editor.org
 
 An established client or server exposes `write` and `recv`.
 `TlsServer<Closed>.connected_summary()` lends the negotiation summary for
-the lifetime of the closed server. The interpreter can generate the X25519
-client key share. The example configuration also requires Ed25519 signing,
-which lacks a runtime implementation.
+the lifetime of the closed server. Both X25519 key-share derivation
+(`verum.x25519.scalar_mult`) and Ed25519 signing/verification
+(`core.security.ecc.ed25519`) execute without external C cryptography
+libraries.
 
 ## Key schedule (RFC 8446 §7.1)
 

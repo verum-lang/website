@@ -5,9 +5,28 @@ description: "Програмування під час компіляції — 
 status: partial
 locale: "uk"
 canonicalId: "stdlib/meta"
-canonicalSha256: "e5c1cce121c30c1b"
+canonicalSha256: "9505b4de26ccf914"
 slug: "/uk/docs/stdlib/meta"
 ---
+
+# `core.meta` — метапрограмування під час компіляції {#core-meta-compile-time-metaprogramming}
+
+`core.meta` надає інтерфейс метапрограмування під час компіляції зі стандартної бібліотеки: потоки токенів, квазіцитування, діапазони вихідного коду, рефлексію типів і елементів, розбір атрибутів та `@cfg`, контексти повноважень і метапрограмування тактик.
+
+## Карта модулів {#module-map}
+
+| Модуль | Призначення | Ключові елементи |
+|---|---|---|
+| `core.meta.token` | Потоки токенів і лексичні дерева | `TokenStream`, `Token`, `TokenKind`, `TokenTree`, `TokenGroup`, `Delimiter`, `LexError` |
+| `core.meta.quote` | Квазіцитування й конструктори синтаксису | `QuoteBuilder`, `GroupBuilder`, `QuotePart`, `ident`, `string`, `int`, `join_with`, `parens`, `braces`, `brackets` |
+| `core.meta.reflection` | Рефлексія під час компіляції з нульовими накладними витратами | `TypeKind`, `FieldInfo`, `VariantInfo`, `ProtocolInfo`, `FunctionInfo`, `GenericParam`, `Visibility`, `OwnershipInfo`, `MethodResolution` |
+| `core.meta.attribute` | Метадані атрибутів і `@cfg` | `Attribute`, `AttributeArg`, `MetaAttributeValue`, `CfgPredicate`, `DeriveInfo`, `ReprInfo` |
+| `core.meta.span` | Діапазони й позиції у вихідному коді | `MetaSpan`, `SpanFlags`, `SourceLocation`, `SpanRange`, `MultiSpan` |
+| `core.meta.contexts` | Контексти повноважень компіляції та дескриптори AST | `TypeInfo`, `AstAccess`, `CompileDiag`, `BuildAssets`, `MetaRuntime`, `MacroState`, `CodeSearch`, `ProjectInfo`, `SourceMap`, `Schema`, `DepGraph`, `MetaBench`, `StageInfo`, `Hygiene`, `MetaExpr`, `Item`, `Pattern`, `Statement`, `MetaBlock` |
+| `core.meta.tactic` | Метапрограмування тактик над `MetaTerm` | `MetaTerm`, `meta_quote`, `meta_splice`, `meta_reflect`, `meta_custom`, `meta_normalise` |
+| `core.meta.framework_hygiene` | Перевірки під час компіляції для `@framework` і `@enact` | `HygieneSeverity`, `HygieneDiagnostic`, `validate_foundation_neutral_name`, `validate_epsilon_canonicalisable` |
+| `core.meta.diakrisis_attrs` | Дорадчі атрибути класифікації засад | Анотації осей Diakrisis |
+| `core.meta.oracle` | Експериментальний інтерфейс оракула підказок доведень | Недовірені підказки, що перевіряються перед прийняттям |
 
 ## Читання предиката конфігурації {#read-a-configuration-predicate}
 

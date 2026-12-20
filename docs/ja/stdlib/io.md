@@ -23,7 +23,7 @@ status_defects:
     summary: "IoEngine.new/destroy にはサンドボックス化されたテストハーネスが必要であり、engine.poll による真の非同期 I/O は計画段階のまま"
 locale: "ja"
 canonicalId: "stdlib/io"
-canonicalSha256: "67565bd33b080b1a"
+canonicalSha256: "c802c2d838714fc3"
 slug: "/ja/docs/stdlib/io"
 ---
 
@@ -90,10 +90,10 @@ type IoErrorKind is
     | Unsupported
     | Other;             // 包括的エラー（任意で message フィールドを持つ）
 
-type IoResult<T> = Result<T, StreamError>;
+type IoResult<T> is Result<T, StreamError>;
 
 // 公開エイリアス: IoError == StreamError。どちらの名前も同じ値を受け付けます。
-type IoError = StreamError;
+type IoError is StreamError;
 ```
 
 ### コンストラクタ {#constructors}

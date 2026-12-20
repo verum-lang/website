@@ -4,7 +4,7 @@ title: "ecc — 椭圆曲线密码学"
 description: Ed25519 签名、X25519 ECDH、NIST P-256、ECVRF（RFC 9381）以及 BLS12-381 配对友好阈值签名。
 locale: "zh"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "359ffa700571f86a"
+canonicalSha256: "62d638cbff6f6e09"
 slug: "/zh/docs/stdlib/security/ecc"
 ---
 
@@ -91,13 +91,13 @@ public type X25519Error is
     | BackendNotReady;      // 缺少内建后端（构建错误）
 
 implement X25519 {
-    pub fn generate_secret_key() -> X25519SecretKey;
-    pub fn public_key(sk: &X25519SecretKey) -> X25519PublicKey;
-    pub fn diffie_hellman(
+    public fn generate_secret_key() -> X25519SecretKey;
+    public fn public_key(sk: &X25519SecretKey) -> X25519PublicKey;
+    public fn diffie_hellman(
         sk: &X25519SecretKey,
         peer_pk: &X25519PublicKey,
     ) -> Result<X25519SharedSecret, X25519Error>;
-    pub fn secret_key_from_bytes(raw: &[Byte; 32]) -> X25519SecretKey;
+    public fn secret_key_from_bytes(raw: &[Byte; 32]) -> X25519SecretKey;
 }
 ```
 
@@ -202,7 +202,7 @@ for each bit of k from msb to lsb:
 
 在实践中，实现通过**条件交换**（`cswap`）将两个分支统一为单一的恒定时间代码路径。这正是 Curve25519 以“易于安全实现”而著称的原因。
 
-X25519 API 调用 `verum.x25519.scalar_mult`。公钥派生与 ECDH 需要内建原语注册表中存在该操作的实现。
+X25519 API 将 Curve25519 标量乘法委托给 `verum.x25519.scalar_mult`，该操作已在 VBC 内建原语注册表中注册，同时支撑公钥派生与 ECDH。
 
 ### 基点 {#base-point}
 

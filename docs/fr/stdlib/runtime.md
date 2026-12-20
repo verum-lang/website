@@ -19,7 +19,7 @@ status_defects:
     summary: "La mesure du temps écoulé à travers un sleep n’est pas fiable sous l’interpréteur. Lisez directement l’horloge de part et d’autre à la place."
 locale: "fr"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "8e0572d7a6aa8645"
+canonicalSha256: "6676d643aa631629"
 slug: "/fr/docs/stdlib/runtime"
 ---
 
@@ -699,7 +699,7 @@ collecté attend l’achèvement et rejette le résultat.
 
 `runtime.time` est une RÉEXPORTATION LÉGÈRE des déclarations canoniques et
 câblées de `core.intrinsics.runtime.time` — une source unique de vérité pour
-les deux niveaux (discipline RUNTIME-DUPLICATE-TREE-1). `Instant` / `Duration`
+les deux niveaux, en conservant une unique définition canonique plutôt que de dupliquer les arborescences d’exécution. `Instant` / `Duration`
 et la surface calendaire résident dans [`core.time`](/fr/docs/stdlib/time),
 pas ici.
 

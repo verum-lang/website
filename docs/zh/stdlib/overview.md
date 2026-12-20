@@ -4,7 +4,7 @@ title: 标准库概览
 description: "统一连贯的 Verum 标准库——按 9 环依赖层次组织的 53 个核心模块、快速任务索引、语义类型与运行时可用性。"
 locale: "zh"
 canonicalId: "stdlib/overview"
-canonicalSha256: "c3e073f8a65f9c6c"
+canonicalSha256: "fb1f6bbc39176e71"
 slug: "/zh/docs/stdlib/overview"
 ---
 
@@ -119,7 +119,7 @@ fn main() {
 
 | 模块 | 用途 |
 | --- | --- |
-| [`core.hash`](/zh/docs/stdlib/hash) | 按安全保证分组的摘要算法：`checksum`（CRC-32/32C）、`fast`（XXH64/MurmurHash3）、`crypto`（SHA-2、BLAKE3）、`legacy`（SHA-1） |
+| [`core.hash`](/zh/docs/stdlib/hash) | 按安全保证分组的摘要算法：`checksum`（CRC-32/32C）、`fast`（XXH64/MurmurHash3/FNV）、`crypto`（SHA-2、SHA-3/SHAKE、BLAKE3）、`legacy`（SHA-1） |
 | [`core.mac`](/zh/docs/stdlib/mac) | 带密钥的消息认证：HMAC-SHA-256/512 与 Poly1305 |
 | [`core.random`](/zh/docs/stdlib/random) | `secure`（平台 CSPRNG）与 `deterministic`（可复现 PRNG 与分布） |
 | [`core.subtle`](/zh/docs/stdlib/subtle) | 常量时间比较与防编译器优化清零 |

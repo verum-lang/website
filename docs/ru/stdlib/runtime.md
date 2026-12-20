@@ -19,7 +19,7 @@ status_defects:
     summary: "Измерение прошедшего времени через sleep ненадёжно в интерпретаторе. Считывайте часы напрямую по обе стороны ожидания."
 locale: "ru"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "8e0572d7a6aa8645"
+canonicalSha256: "6676d643aa631629"
 slug: "/ru/docs/stdlib/runtime"
 ---
 
@@ -669,7 +669,7 @@ fn main() {
 
 `runtime.time` — это ТОНКИЙ РЕЭКСПОРТ канонических подключённых
 объявлений из `core.intrinsics.runtime.time` — единого источника истины
-для обоих уровней выполнения (дисциплина `RUNTIME-DUPLICATE-TREE-1`). `Instant` /
+для обоих уровней выполнения, поддерживая единое каноническое определение вместо дублирования деревьев среды выполнения. `Instant` /
 `Duration` и календарный интерфейс находятся в
 [`core.time`](/ru/docs/stdlib/time), а не здесь.
 

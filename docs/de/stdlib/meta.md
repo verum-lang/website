@@ -5,9 +5,28 @@ description: "Programmierung zur Kompilierzeit — Token, AST, Reflektion, Quote
 status: partial
 locale: "de"
 canonicalId: "stdlib/meta"
-canonicalSha256: "e5c1cce121c30c1b"
+canonicalSha256: "9505b4de26ccf914"
 slug: "/de/docs/stdlib/meta"
 ---
+
+# `core.meta` — Metaprogrammierung zur Kompilierzeit {#core-meta-compile-time-metaprogramming}
+
+`core.meta` stellt die Schnittstelle der Standardbibliothek für Metaprogrammierung zur Kompilierzeit bereit: Token-Streams, Quasiquotation, Quelltext-Spans, Typ- und Element-Reflexion, Attribut- und `@cfg`-Parsing, Fähigkeitskontexte sowie Taktik-Metaprogrammierung.
+
+## Modulübersicht {#module-map}
+
+| Modul | Rolle | Zentrale Elemente |
+|---|---|---|
+| `core.meta.token` | Token-Streams und lexikalische Bäume | `TokenStream`, `Token`, `TokenKind`, `TokenTree`, `TokenGroup`, `Delimiter`, `LexError` |
+| `core.meta.quote` | Quasiquotation und Syntax-Builder | `QuoteBuilder`, `GroupBuilder`, `QuotePart`, `ident`, `string`, `int`, `join_with`, `parens`, `braces`, `brackets` |
+| `core.meta.reflection` | Kostenlose Reflexion zur Kompilierzeit | `TypeKind`, `FieldInfo`, `VariantInfo`, `ProtocolInfo`, `FunctionInfo`, `GenericParam`, `Visibility`, `OwnershipInfo`, `MethodResolution` |
+| `core.meta.attribute` | Attribut- und `@cfg`-Metadaten | `Attribute`, `AttributeArg`, `MetaAttributeValue`, `CfgPredicate`, `DeriveInfo`, `ReprInfo` |
+| `core.meta.span` | Quelltext-Spans und -Positionen | `MetaSpan`, `SpanFlags`, `SourceLocation`, `SpanRange`, `MultiSpan` |
+| `core.meta.contexts` | Kompilierzeit-Fähigkeitskontexte und AST-Handles | `TypeInfo`, `AstAccess`, `CompileDiag`, `BuildAssets`, `MetaRuntime`, `MacroState`, `CodeSearch`, `ProjectInfo`, `SourceMap`, `Schema`, `DepGraph`, `MetaBench`, `StageInfo`, `Hygiene`, `MetaExpr`, `Item`, `Pattern`, `Statement`, `MetaBlock` |
+| `core.meta.tactic` | Taktik-Metaprogrammierung über `MetaTerm` | `MetaTerm`, `meta_quote`, `meta_splice`, `meta_reflect`, `meta_custom`, `meta_normalise` |
+| `core.meta.framework_hygiene` | Kompilierzeit-Prüfungen für `@framework` und `@enact` | `HygieneSeverity`, `HygieneDiagnostic`, `validate_foundation_neutral_name`, `validate_epsilon_canonicalisable` |
+| `core.meta.diakrisis_attrs` | Hinweisende Grundlagen-Klassifikationsattribute | Diakrisis-Achsenannotationen |
+| `core.meta.oracle` | Experimentelle Orakel-Schnittstelle für Beweisvorschläge | Nicht vertrauenswürdige Vorschläge, die vor Annahme verifiziert werden |
 
 ## Ein Konfigurationsprädikat lesen {#read-a-configuration-predicate}
 

@@ -4,7 +4,7 @@ title: CLI
 description: "Documentation Verum : CLI."
 locale: "fr"
 canonicalId: "tooling/cli"
-canonicalSha256: "93d56c70c2ebd511"
+canonicalSha256: "325260ee77c3ebf7"
 slug: "/fr/docs/tooling/cli"
 ---
 
@@ -923,7 +923,12 @@ pour activer la complétion par tabulation pour chaque sous-commande et indicate
 ```bash
 verum lsp --transport stdio|socket [--port N]
 verum dap --transport stdio|socket [--port N]
+verum serve --agent
 ```
+
+`verum serve --agent` expose l'Agent Protocol destiné aux agents sur stdio
+en JSON-RPC avec encadrement `Content-Length` (`stdout` n'émet que des
+trames de protocole).
 
 ## Configuration {#configuration}
 

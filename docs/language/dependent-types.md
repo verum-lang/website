@@ -175,7 +175,7 @@ Refinements and dependent types are **two syntaxes for one machinery**.
 ## Type-level computation
 
 ```verum
-type Apply<F<_>, A> = F<A>;
+type Apply<F<_>, A> is F<A>;
 
 type Matrix<const R: Int, const C: Int, T> is
     { data: [[T; C]; R] };
@@ -240,7 +240,7 @@ The interval `I` is the domain of paths: `I` has two endpoints
 `i0, i1` and a continuous structure.
 
 ```verum
-type PathLike<A> = fn(i: I) -> A;
+type PathLike<A> is fn(i: I) -> A;
 // where p(i0) = a and p(i1) = b
 ```
 

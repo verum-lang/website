@@ -4,7 +4,7 @@ title: "Types dépendants"
 description: "Documentation de Verum : Types dépendants."
 locale: "fr"
 canonicalId: "language/dependent-types"
-canonicalSha256: "a4c13e06532c40fe"
+canonicalSha256: "350f878d2faf7e22"
 slug: "/fr/docs/language/dependent-types"
 ---
 
@@ -131,7 +131,7 @@ Un raffinement `T { P(self) }` est exactement un Σ (paire dépendante) `Σ (x: 
 ## Calcul au niveau des types {#type-level-computation}
 
 ```verum
-type Apply<F<_>, A> = F<A>;
+type Apply<F<_>, A> is F<A>;
 
 type Matrix<const R: Int, const C: Int, T> is
     { data: [[T; C]; R] };
@@ -179,7 +179,7 @@ Ce qui n'est *pas* encore en place, c'est leur TYPE — et la raison est plus pr
 L'intervalle `I` est le domaine des chemins : `I` possède deux extrémités `i0, i1` et une structure continue.
 
 ```verum
-type PathLike<A> = fn(i: I) -> A;
+type PathLike<A> is fn(i: I) -> A;
 // où p(i0) = a et p(i1) = b
 ```
 

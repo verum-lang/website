@@ -4,7 +4,7 @@ title: 依赖类型
 description: "Verum 文档：依赖类型。"
 locale: "zh"
 canonicalId: "language/dependent-types"
-canonicalSha256: "a4c13e06532c40fe"
+canonicalSha256: "350f878d2faf7e22"
 slug: "/zh/docs/language/dependent-types"
 ---
 
@@ -132,7 +132,7 @@ fn lookup<K, V>(m: Map<K, V>) -> Maybe<V> { Maybe.None }
 ## 类型级计算 {#type-level-computation}
 
 ```verum
-type Apply<F<_>, A> = F<A>;
+type Apply<F<_>, A> is F<A>;
 
 type Matrix<const R: Int, const C: Int, T> is
     { data: [[T; C]; R] };
@@ -180,7 +180,7 @@ fn transport<A, B>(p: Path<Type>(A, B), x: A) -> B {
 区间 `I` 是路径的定义域：`I` 具有两个端点 `i0, i1` 以及连续结构。
 
 ```verum
-type PathLike<A> = fn(i: I) -> A;
+type PathLike<A> is fn(i: I) -> A;
 // 其中 p(i0) = a 且 p(i1) = b
 ```
 

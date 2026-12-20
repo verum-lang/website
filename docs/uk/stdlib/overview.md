@@ -4,7 +4,7 @@ title: Огляд стандартної бібліотеки
 description: "Єдина узгоджена стандартна бібліотека Verum — 53 основні модулі, організовані в 9-кільцеву ієрархію залежностей, швидкий покажчик завдань, семантичні типи та доступність середовища виконання."
 locale: "uk"
 canonicalId: "stdlib/overview"
-canonicalSha256: "c3e073f8a65f9c6c"
+canonicalSha256: "fb1f6bbc39176e71"
 slug: "/uk/docs/stdlib/overview"
 ---
 
@@ -119,7 +119,7 @@ fn main() {
 
 | Модуль | Призначення |
 | --- | --- |
-| [`core.hash`](/uk/docs/stdlib/hash) | Дайджести, згруповані за гарантіями: `checksum` (CRC-32/32C), `fast` (XXH64/MurmurHash3), `crypto` (SHA-2, BLAKE3), `legacy` (SHA-1) |
+| [`core.hash`](/uk/docs/stdlib/hash) | Дайджести, згруповані за гарантіями: `checksum` (CRC-32/32C), `fast` (XXH64/MurmurHash3/FNV), `crypto` (SHA-2, SHA-3/SHAKE, BLAKE3), `legacy` (SHA-1) |
 | [`core.mac`](/uk/docs/stdlib/mac) | Автентифікація повідомлень із ключем: HMAC-SHA-256/512 та Poly1305 |
 | [`core.random`](/uk/docs/stdlib/random) | `secure` (платформний CSPRNG) проти `deterministic` (відтворюваний PRNG і розподіли) |
 | [`core.subtle`](/uk/docs/stdlib/subtle) | Порівняння за сталий час та занулення, стійке до оптимізацій компілятора |

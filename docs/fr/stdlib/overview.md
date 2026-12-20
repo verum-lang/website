@@ -4,7 +4,7 @@ title: "Présentation de la bibliothèque standard"
 description: "Une bibliothèque standard Verum cohérente — 53 modules de base organisés en une hiérarchie de dépendances à 9 anneaux, index rapide des tâches, types sémantiques et disponibilité selon les profils d’exécution."
 locale: "fr"
 canonicalId: "stdlib/overview"
-canonicalSha256: "c3e073f8a65f9c6c"
+canonicalSha256: "fb1f6bbc39176e71"
 slug: "/fr/docs/stdlib/overview"
 ---
 
@@ -119,7 +119,7 @@ fn main() {
 
 | Module | Rôle |
 | --- | --- |
-| [`core.hash`](/fr/docs/stdlib/hash) | Empreintes regroupées par garantie : `checksum` (CRC-32/32C), `fast` (XXH64/MurmurHash3), `crypto` (SHA-2, BLAKE3), `legacy` (SHA-1) |
+| [`core.hash`](/fr/docs/stdlib/hash) | Empreintes regroupées par garantie : `checksum` (CRC-32/32C), `fast` (XXH64/MurmurHash3/FNV), `crypto` (SHA-2, SHA-3/SHAKE, BLAKE3), `legacy` (SHA-1) |
 | [`core.mac`](/fr/docs/stdlib/mac) | Authentification de messages à clé : HMAC-SHA-256/512 et Poly1305 |
 | [`core.random`](/fr/docs/stdlib/random) | `secure` (CSPRNG de la plateforme) vs `deterministic` (PRNG et distributions reproductibles) |
 | [`core.subtle`](/fr/docs/stdlib/subtle) | Comparaison en temps constant et mise à zéro résistante aux optimisations |

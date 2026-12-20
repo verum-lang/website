@@ -5,9 +5,28 @@ description: "コンパイル時プログラミング — トークン、AST、�
 status: partial
 locale: "ja"
 canonicalId: "stdlib/meta"
-canonicalSha256: "e5c1cce121c30c1b"
+canonicalSha256: "9505b4de26ccf914"
 slug: "/ja/docs/stdlib/meta"
 ---
+
+# `core.meta` — コンパイル時メタプログラミング {#core-meta-compile-time-metaprogramming}
+
+`core.meta` は標準ライブラリのコンパイル時メタプログラミング機能を提供します。トークンストリーム、準クォート（quasi-quotation）、ソーススパン、型および項目のリフレクション、属性および `@cfg` の解析、ケイパビリティコンテキスト、ならびにタクティク・メタプログラミングが含まれます。
+
+## モジュールマップ {#module-map}
+
+| モジュール | 役割 | 主な要素 |
+|---|---|---|
+| `core.meta.token` | トークンストリームと字句ツリー | `TokenStream`, `Token`, `TokenKind`, `TokenTree`, `TokenGroup`, `Delimiter`, `LexError` |
+| `core.meta.quote` | 準クォートと構文ビルダー | `QuoteBuilder`, `GroupBuilder`, `QuotePart`, `ident`, `string`, `int`, `join_with`, `parens`, `braces`, `brackets` |
+| `core.meta.reflection` | ゼロオーバーヘッドのコンパイル時リフレクション | `TypeKind`, `FieldInfo`, `VariantInfo`, `ProtocolInfo`, `FunctionInfo`, `GenericParam`, `Visibility`, `OwnershipInfo`, `MethodResolution` |
+| `core.meta.attribute` | 属性および `@cfg` のメタデータ | `Attribute`, `AttributeArg`, `MetaAttributeValue`, `CfgPredicate`, `DeriveInfo`, `ReprInfo` |
+| `core.meta.span` | ソーススパンと位置情報 | `MetaSpan`, `SpanFlags`, `SourceLocation`, `SpanRange`, `MultiSpan` |
+| `core.meta.contexts` | コンパイル時ケイパビリティコンテキストと AST ハンドル | `TypeInfo`, `AstAccess`, `CompileDiag`, `BuildAssets`, `MetaRuntime`, `MacroState`, `CodeSearch`, `ProjectInfo`, `SourceMap`, `Schema`, `DepGraph`, `MetaBench`, `StageInfo`, `Hygiene`, `MetaExpr`, `Item`, `Pattern`, `Statement`, `MetaBlock` |
+| `core.meta.tactic` | `MetaTerm` 上のタクティク・メタプログラミング | `MetaTerm`, `meta_quote`, `meta_splice`, `meta_reflect`, `meta_custom`, `meta_normalise` |
+| `core.meta.framework_hygiene` | `@framework` と `@enact` のコンパイル時チェック | `HygieneSeverity`, `HygieneDiagnostic`, `validate_foundation_neutral_name`, `validate_epsilon_canonicalisable` |
+| `core.meta.diakrisis_attrs` | 基礎分類に関する助言的属性 | Diakrisis 軸アノテーション |
+| `core.meta.oracle` | 実験的な証明提案オラクルインターフェース | 受理前に検証される非信頼提案 |
 
 ## 構成述語を読み取る {#read-a-configuration-predicate}
 

@@ -23,7 +23,7 @@ status_defects:
     summary: "IoEngine.new/destroy 需要沙箱测试夹具；通过 engine.poll 实现的真正异步 I/O 仍在计划中"
 locale: "zh"
 canonicalId: "stdlib/io"
-canonicalSha256: "67565bd33b080b1a"
+canonicalSha256: "c802c2d838714fc3"
 slug: "/zh/docs/stdlib/io"
 ---
 
@@ -90,10 +90,10 @@ type IoErrorKind is
     | Unsupported
     | Other;             // 兜底分类（携带可选的 message 字段）
 
-type IoResult<T> = Result<T, StreamError>;
+type IoResult<T> is Result<T, StreamError>;
 
 // 公开别名：IoError == StreamError。两个名称接受相同的值。
-type IoError = StreamError;
+type IoError is StreamError;
 ```
 
 ### 构造函数 {#constructors}

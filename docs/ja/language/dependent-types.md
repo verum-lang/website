@@ -4,7 +4,7 @@ title: 依存型
 description: "Verum ドキュメント: 依存型。"
 locale: "ja"
 canonicalId: "language/dependent-types"
-canonicalSha256: "a4c13e06532c40fe"
+canonicalSha256: "350f878d2faf7e22"
 slug: "/ja/docs/language/dependent-types"
 ---
 
@@ -131,7 +131,7 @@ fn lookup<K, V>(m: Map<K, V>) -> Maybe<V> { Maybe.None }
 ## 型レベル計算 {#type-level-computation}
 
 ```verum
-type Apply<F<_>, A> = F<A>;
+type Apply<F<_>, A> is F<A>;
 
 type Matrix<const R: Int, const C: Int, T> is
     { data: [[T; C]; R] };
@@ -179,7 +179,7 @@ fn transport<A, B>(p: Path<Type>(A, B), x: A) -> B {
 区間 `I` はパスの定義域です。`I` は 2 つの端点 `i0, i1` と連続的な構造を持ちます。
 
 ```verum
-type PathLike<A> = fn(i: I) -> A;
+type PathLike<A> is fn(i: I) -> A;
 // ここで p(i0) = a かつ p(i1) = b
 ```
 

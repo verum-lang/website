@@ -1,10 +1,10 @@
 ---
 title: "QUIC et HTTP/3 — redirection"
 description: "Pointeur vers les sections de documentation dédiées à la pile QUIC v1 (RFC 9000/9001/9002), TLS 1.3 et HTTP/3 (RFC 9114) + QPACK (RFC 9204) en Verum pur."
-status: undocumented
+status: partial
 locale: "fr"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "8d07ba5f4315856c"
+canonicalSha256: "5d6701f2c1c46126"
 slug: "/fr/docs/stdlib/quic-http3"
 ---
 
@@ -40,10 +40,13 @@ modules `core.net.*` :
 Le transport, la protection des paquets, la détection des pertes et le
 contrôle de congestion (NewReno, CUBIC, BBR), la négociation TLS 1.3
 ainsi que les codecs HTTP/3 + QPACK sont implémentés en Verum pur, sans
-couche intermédiaire vers des bibliothèques QUIC en C externes. Les
-points d’entrée client et serveur de haut niveau résident dans
-`core.net.quic.api` (`QuicClient`, `QuicServer`) et
-`core.net.h3.{client, server}`.
+couche intermédiaire vers des bibliothèques QUIC en C externes. Les points
+d’entrée d’exécution en Verum pur sont exportés depuis `core.net.quic`
+(`QuicConnection`, `QuicListener`, `QuicStream`, `QuicConfig`) et
+`core.net.http3` (`Http3Client`, `Http3Server`, `Http3Request`,
+`Http3Response`, `QpackEncoder`, `QpackDecoder`), aux côtés des façades
+protocolaires typées dans `core.net.quic.api` (`QuicClient`, `QuicServer`)
+et `core.net.h3.{client, server}` (`H3Client`, `H3Server`).
 
 ## Exemples du Cookbook {#cookbook-examples}
 

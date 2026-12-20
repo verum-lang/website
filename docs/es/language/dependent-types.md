@@ -4,7 +4,7 @@ title: Tipos dependientes
 description: "Documentación de Verum: Tipos dependientes."
 locale: "es"
 canonicalId: "language/dependent-types"
-canonicalSha256: "a4c13e06532c40fe"
+canonicalSha256: "350f878d2faf7e22"
 slug: "/es/docs/language/dependent-types"
 ---
 
@@ -180,7 +180,7 @@ los tipos dependientes son **dos sintaxis para una misma maquinaria**.
 ## Computación a nivel de tipos {#type-level-computation}
 
 ```verum
-type Apply<F<_>, A> = F<A>;
+type Apply<F<_>, A> is F<A>;
 
 type Matrix<const R: Int, const C: Int, T> is
     { data: [[T; C]; R] };
@@ -247,7 +247,7 @@ El intervalo `I` es el dominio de los caminos: `I` tiene dos extremos `i0, i1`
 y una estructura continua.
 
 ```verum
-type PathLike<A> = fn(i: I) -> A;
+type PathLike<A> is fn(i: I) -> A;
 // donde p(i0) = a y p(i1) = b
 ```
 

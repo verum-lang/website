@@ -157,10 +157,10 @@ Helper methods on the variant:
 
 ```verum
 implement MlKemVariant {
-    pub fn public_key_len(&self) -> Int;
-    pub fn secret_key_len(&self) -> Int;
-    pub fn ciphertext_len(&self) -> Int;
-    pub fn shared_secret_len(&self) -> Int;   // always 32
+    public fn public_key_len(&self) -> Int;
+    public fn secret_key_len(&self) -> Int;
+    public fn ciphertext_len(&self) -> Int;
+    public fn shared_secret_len(&self) -> Int;   // always 32
 }
 ```
 
@@ -298,10 +298,10 @@ public type MlDsaSignature is {
     bytes: List<Byte>,
 };
 
-pub fn ml_dsa_keygen(variant: MlDsaVariant) -> Result<MlDsaKeyPair, PqError>;
-pub fn ml_dsa_sign(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte])
+public fn ml_dsa_keygen(variant: MlDsaVariant) -> Result<MlDsaKeyPair, PqError>;
+public fn ml_dsa_sign(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte])
     -> Result<MlDsaSignature, PqError>;
-pub fn ml_dsa_verify(variant: MlDsaVariant, public_key: &[Byte],
+public fn ml_dsa_verify(variant: MlDsaVariant, public_key: &[Byte],
                      message: &[Byte], signature: &[Byte]) -> Result<Bool, PqError>;
 ```
 

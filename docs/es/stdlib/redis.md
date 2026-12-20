@@ -5,7 +5,7 @@ description: "Subsistema multiusos de Redis — cliente RESP3 + comandos + pub/s
 status: regression-only
 locale: "es"
 canonicalId: "stdlib/redis"
-canonicalSha256: "eb357cb77d7209da"
+canonicalSha256: "e24d01a0244f8c76"
 slug: "/es/docs/stdlib/redis"
 ---
 
@@ -187,7 +187,7 @@ public type PubSubMessage is
     | PSubscribed   { pattern: Text, total_subscriptions: Int }
     | PUnsubscribed { pattern: Text, total_subscriptions: Int };
 
-pub async fn publish(
+public async fn publish(
     client:  &RedisClient,
     channel: &Text,
     payload: &[Byte],
@@ -210,11 +210,11 @@ manualmente — no existe ningún envoltorio tipado.
 
 ```verum
 // Las cinco son `async`.
-pub async fn script_load(client, source) -> Result<Text, RedisError>;
-pub async fn eval(client, source, keys, args) -> Result<RespValue, RedisError>;
-pub async fn evalsha(client, sha1, keys, args) -> Result<RespValue, RedisError>;
-pub async fn script_exists(client, sha: &Text) -> Result<Bool, RedisError>;
-pub async fn script_flush(client) -> Result<(), RedisError>;
+public async fn script_load(client, source) -> Result<Text, RedisError>;
+public async fn eval(client, source, keys, args) -> Result<RespValue, RedisError>;
+public async fn evalsha(client, sha1, keys, args) -> Result<RespValue, RedisError>;
+public async fn script_exists(client, sha: &Text) -> Result<Bool, RedisError>;
+public async fn script_flush(client) -> Result<(), RedisError>;
 ```
 
 Ida y vuelta estándar de SCRIPT LOAD / EVALSHA; el SHA del script es

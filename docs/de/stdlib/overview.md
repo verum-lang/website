@@ -4,7 +4,7 @@ title: Überblick über die Standardbibliothek
 description: "Eine kohärente Verum-Standardbibliothek — 53 Kernmodule in einer 9-Ringe-Abhängigkeitshierarchie, schneller Aufgabenindex, semantische Typen und Laufzeitverfügbarkeit."
 locale: "de"
 canonicalId: "stdlib/overview"
-canonicalSha256: "c3e073f8a65f9c6c"
+canonicalSha256: "fb1f6bbc39176e71"
 slug: "/de/docs/stdlib/overview"
 ---
 
@@ -119,7 +119,7 @@ fn main() {
 
 | Modul | Zweck |
 | --- | --- |
-| [`core.hash`](/de/docs/stdlib/hash) | Digests gruppiert nach Garantie: `checksum` (CRC-32/32C), `fast` (XXH64/MurmurHash3), `crypto` (SHA-2, BLAKE3), `legacy` (SHA-1) |
+| [`core.hash`](/de/docs/stdlib/hash) | Digests gruppiert nach Garantie: `checksum` (CRC-32/32C), `fast` (XXH64/MurmurHash3/FNV), `crypto` (SHA-2, SHA-3/SHAKE, BLAKE3), `legacy` (SHA-1) |
 | [`core.mac`](/de/docs/stdlib/mac) | Schlüsselbasierte Nachrichtenauthentifizierung: HMAC-SHA-256/512 und Poly1305 |
 | [`core.random`](/de/docs/stdlib/random) | `secure` (Plattform-CSPRNG) vs. `deterministic` (reproduzierbarer PRNG und Verteilungen) |
 | [`core.subtle`](/de/docs/stdlib/subtle) | Konstantzeit-Vergleich und optimierungsresistente Nullung (Zeroization) |

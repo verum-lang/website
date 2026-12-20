@@ -5,7 +5,7 @@ description: "Amorçage du noyau V-LLSI — appels système directs, moteur d'E/
 status: partial
 locale: "fr"
 canonicalId: "stdlib/sys"
-canonicalSha256: "adade1e67479ac63"
+canonicalSha256: "08397e553e9fdf7c"
 slug: "/fr/docs/stdlib/sys"
 ---
 
@@ -916,17 +916,11 @@ LLVM AOT).
 > Les suites unitaires, de propriétés, d'intégration et de régression sont toutes
 > au vert sous `--interp`.
 >
-> **AOT :** deux défauts de compilateur spécifiques à l'AOT qui bloquaient le
-> module bitfield sous `verum test --aot` ont été clos — **D1**
-> (`AOT-UMBRELLA-REEXPORT-1`) : les fonctions libres bitfield sont réexportées
-> via le parapluie `core.sys`, et la compilation stricte (AOT) échouait à
-> résoudre `mount core.sys.{extract_bits}` (`E100 unbound variable`) ; et
-> **D7** (`AOT-NOT-USIZE-1`) : le NON bit-à-bit `!mask` sur un `USize` était
-> rejeté par le vérificateur de types. Les deux sont corrigés dans `verum_types`
-> (voir defect-class-catalogue §21/§22 — dépôt verum, `docs/architecture/defect-class-catalogue.md`).
-> L'histogramme d'échecs AOT est tombé d'environ ~2000 erreurs `unbound` + 147
-> `NOT` à zéro pour ces classes ; une exécution AOT complète et soutenue est en
-> attente d'un environnement de compilation stable.
+> **AOT :** la compilation stricte AOT résout les fonctions libres de champs
+> de bits réexportées via le module parapluie `core.sys` (comme
+> `mount core.sys.{extract_bits}`) et accepte le NON bit-à-bit (`!mask`) sur
+> les valeurs `USize`. La validation soutenue de l'ensemble de la suite AOT
+> reste suivie séparément.
 
 #### Surface d'API canonique {#canonical-api-surface}
 

@@ -5,9 +5,28 @@ description: "Программирование на этапе компиляц�
 status: partial
 locale: "ru"
 canonicalId: "stdlib/meta"
-canonicalSha256: "e5c1cce121c30c1b"
+canonicalSha256: "9505b4de26ccf914"
 slug: "/ru/docs/stdlib/meta"
 ---
+
+# `core.meta` — метапрограммирование на этапе компиляции {#core-meta-compile-time-metaprogramming}
+
+`core.meta` предоставляет интерфейс метапрограммирования на этапе компиляции из стандартной библиотеки: потоки токенов, квазицитирование, диапазоны исходного кода, рефлексию типов и элементов, разбор атрибутов и `@cfg`, контексты возможностей и метапрограммирование тактик.
+
+## Карта модулей {#module-map}
+
+| Модуль | Назначение | Ключевые элементы |
+|---|---|---|
+| `core.meta.token` | Потоки токенов и лексические деревья | `TokenStream`, `Token`, `TokenKind`, `TokenTree`, `TokenGroup`, `Delimiter`, `LexError` |
+| `core.meta.quote` | Квазицитирование и построители синтаксиса | `QuoteBuilder`, `GroupBuilder`, `QuotePart`, `ident`, `string`, `int`, `join_with`, `parens`, `braces`, `brackets` |
+| `core.meta.reflection` | Рефлексия на этапе компиляции с нулевыми накладными расходами | `TypeKind`, `FieldInfo`, `VariantInfo`, `ProtocolInfo`, `FunctionInfo`, `GenericParam`, `Visibility`, `OwnershipInfo`, `MethodResolution` |
+| `core.meta.attribute` | Метаданные атрибутов и `@cfg` | `Attribute`, `AttributeArg`, `MetaAttributeValue`, `CfgPredicate`, `DeriveInfo`, `ReprInfo` |
+| `core.meta.span` | Диапазоны и позиции в исходном коде | `MetaSpan`, `SpanFlags`, `SourceLocation`, `SpanRange`, `MultiSpan` |
+| `core.meta.contexts` | Контексты возможностей этапа компиляции и дескрипторы AST | `TypeInfo`, `AstAccess`, `CompileDiag`, `BuildAssets`, `MetaRuntime`, `MacroState`, `CodeSearch`, `ProjectInfo`, `SourceMap`, `Schema`, `DepGraph`, `MetaBench`, `StageInfo`, `Hygiene`, `MetaExpr`, `Item`, `Pattern`, `Statement`, `MetaBlock` |
+| `core.meta.tactic` | Метапрограммирование тактик над `MetaTerm` | `MetaTerm`, `meta_quote`, `meta_splice`, `meta_reflect`, `meta_custom`, `meta_normalise` |
+| `core.meta.framework_hygiene` | Проверки этапа компиляции для `@framework` и `@enact` | `HygieneSeverity`, `HygieneDiagnostic`, `validate_foundation_neutral_name`, `validate_epsilon_canonicalisable` |
+| `core.meta.diakrisis_attrs` | Рекомендательные атрибуты классификации оснований | Аннотации осей Diakrisis |
+| `core.meta.oracle` | Экспериментальный интерфейс оракула подсказок доказательств | Недоверенные подсказки, проверяемые до принятия |
 
 ## Чтение предиката конфигурации {#read-a-configuration-predicate}
 

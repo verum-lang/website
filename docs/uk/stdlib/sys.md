@@ -5,7 +5,7 @@ description: Початкове завантаження ядра V-LLSI — п�
 status: partial
 locale: "uk"
 canonicalId: "stdlib/sys"
-canonicalSha256: "adade1e67479ac63"
+canonicalSha256: "08397e553e9fdf7c"
 slug: "/uk/docs/stdlib/sys"
 ---
 
@@ -757,17 +757,11 @@ implement RawUdpSocket {
 > Модульні, властивісні, інтеграційні та регресійні набори тестів усі
 > зелені під `--interp`.
 >
-> **AOT:** два специфічні для AOT дефекти компілятора, які блокували
-> модуль bitfield під `verum test --aot`, закрито — **D1**
-> (`AOT-UMBRELLA-REEXPORT-1`): вільні функції bitfield реекспортуються
-> через парасольковий модуль `core.sys`, і сувора (AOT) компіляція не могла
-> розв'язати `mount core.sys.{extract_bits}` (`E100 unbound variable`); та
-> **D7** (`AOT-NOT-USIZE-1`): побітове НЕ `!mask` для `USize` відхилялося
-> перевірником типів. Обидва виправлено в `verum_types`
-> (див. каталог класів дефектів §21/§22 — репозиторій verum, `docs/architecture/defect-class-catalogue.md`).
-> Гістограма збоїв AOT впала з ~2000 помилок `unbound` + 147 помилок `NOT`
-> до нуля за цими класами; повний стабільний зелений прогін AOT очікує на
-> стабільне середовище збирання.
+> **AOT:** сувора AOT-компіляція розв'язує вільні функції bitfield,
+> реекспортовані через парасольковий модуль `core.sys` (наприклад,
+> `mount core.sys.{extract_bits}`), і приймає побітове НЕ (`!mask`) для
+> значень типу `USize`. Повна стабільна валідація набору AOT відстежується
+> окремо.
 
 #### Канонічний інтерфейс API {#canonical-api-surface}
 

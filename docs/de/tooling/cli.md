@@ -4,7 +4,7 @@ title: CLI
 description: "Verum-Dokumentation: CLI."
 locale: "de"
 canonicalId: "tooling/cli"
-canonicalSha256: "93d56c70c2ebd511"
+canonicalSha256: "325260ee77c3ebf7"
 slug: "/de/docs/tooling/cli"
 ---
 
@@ -919,7 +919,12 @@ um die Tab-Vervollständigung für jeden `verum`-Unterbefehl und jedes Flag zu a
 ```bash
 verum lsp --transport stdio|socket [--port N]
 verum dap --transport stdio|socket [--port N]
+verum serve --agent
 ```
+
+`verum serve --agent` stellt das maschinenorientierte Agent Protocol über
+stdio mittels JSON-RPC mit `Content-Length`-Framing bereit (`stdout` gibt
+ausschließlich Protokoll-Frames aus).
 
 ## Konfiguration {#configuration}
 
