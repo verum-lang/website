@@ -1,7 +1,7 @@
 ---
 id: "page:/"
 slug: "/"
-title: "Verum — A platform for verifiable systems"
-description: "A systems language, bytecode and native execution engine, standard library, and verification toolchain designed together."
+title: "Verum — Scripting and systems programming"
+description: "Verum is a statically typed language for scripting and systems programming. Run a single file without a project, check function contracts, and build native applications with LLVM."
 layout: home
 ---

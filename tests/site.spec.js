@@ -1,14 +1,14 @@
 import { test, expect } from '@playwright/test';
 
 const ALL_LOCALES = [
-  { code: 'en', prefix: '', h1Home: 'Build systems', studioRegion: 'Verum Studio interactive screenshot showcase', partialBadge: 'partial', matrixRegion: 'Verum platform specification matrix' },
-  { code: 'ru', prefix: '/ru', h1Home: 'Стройте системы', studioRegion: 'Интерактивная галерея снимков Verum Studio', partialBadge: 'частично', matrixRegion: 'Архитектурная матрица платформы Verum' },
-  { code: 'uk', prefix: '/uk', h1Home: 'Будуйте системи', studioRegion: 'Інтерактивна галерея знімків Verum Studio', partialBadge: 'частково', matrixRegion: 'Архітектурна матриця платформи Verum' },
-  { code: 'es', prefix: '/es', h1Home: 'Construye sistemas', studioRegion: 'Galería interactiva de capturas de Verum Studio', partialBadge: 'parcial', matrixRegion: 'Matriz de especificación de la plataforma Verum' },
-  { code: 'fr', prefix: '/fr', h1Home: 'Bâtissez des systèmes', studioRegion: 'Galerie interactive de captures Verum Studio', partialBadge: 'partiel', matrixRegion: 'Matrice de spécification de la plateforme Verum' },
-  { code: 'de', prefix: '/de', h1Home: 'Systeme bauen', studioRegion: 'Interaktive Screenshot-Galerie von Verum Studio', partialBadge: 'teilweise', matrixRegion: 'Spezifikationsmatrix der Verum-Plattform' },
-  { code: 'ja', prefix: '/ja', h1Home: 'システムを構築する', studioRegion: 'Verum Studio インタラクティブスクリーンショットギャラリー', partialBadge: '部分対応', matrixRegion: 'Verum プラットフォーム仕様マトリクス' },
-  { code: 'zh', prefix: '/zh', h1Home: '构建可靠系统', studioRegion: 'Verum Studio 交互式截图展示', partialBadge: '部分覆盖', matrixRegion: 'Verum 平台架构规范矩阵' },
+  { code: 'en', prefix: '', h1Home: 'From scripts', studioRegion: 'Verum Studio interactive screenshot showcase', partialBadge: 'partial', matrixRegion: 'Verum platform specification matrix' },
+  { code: 'ru', prefix: '/ru', h1Home: 'От скрипта', studioRegion: 'Интерактивная галерея снимков Verum Studio', partialBadge: 'частично', matrixRegion: 'Архитектурная матрица платформы Verum' },
+  { code: 'uk', prefix: '/uk', h1Home: 'Від скрипту', studioRegion: 'Інтерактивна галерея знімків Verum Studio', partialBadge: 'частково', matrixRegion: 'Архітектурна матриця платформи Verum' },
+  { code: 'es', prefix: '/es', h1Home: 'Del script', studioRegion: 'Galería interactiva de capturas de Verum Studio', partialBadge: 'parcial', matrixRegion: 'Matriz de especificación de la plataforma Verum' },
+  { code: 'fr', prefix: '/fr', h1Home: 'Du script', studioRegion: 'Galerie interactive de captures Verum Studio', partialBadge: 'partiel', matrixRegion: 'Matrice de spécification de la plateforme Verum' },
+  { code: 'de', prefix: '/de', h1Home: 'Vom Skript', studioRegion: 'Interaktive Screenshot-Galerie von Verum Studio', partialBadge: 'teilweise', matrixRegion: 'Spezifikationsmatrix der Verum-Plattform' },
+  { code: 'ja', prefix: '/ja', h1Home: 'スクリプトから', studioRegion: 'Verum Studio インタラクティブスクリーンショットギャラリー', partialBadge: '部分対応', matrixRegion: 'Verum プラットフォーム仕様マトリクス' },
+  { code: 'zh', prefix: '/zh', h1Home: '从脚本', studioRegion: 'Verum Studio 交互式截图展示', partialBadge: '部分覆盖', matrixRegion: 'Verum 平台架构规范矩阵' },
 ];
 
 async function chooseTheme(page, mode) {
@@ -53,6 +53,10 @@ test('all 8 locales render home, studio, intro, and conformance panels cleanly w
     expect(homeRes.status()).toBe(200);
     await expect(page.locator('html')).toHaveAttribute('lang', loc.code);
     await expect(page.locator('h1')).toContainText(loc.h1Home);
+    const script = page.locator('.script-example');
+    await expect(script.getByRole('link')).toHaveAttribute('href', loc.prefix + '/docs/getting-started/script-mode');
+    await expect(script.locator('pre')).toContainText('#!/usr/bin/env verum');
+    await expect(script.locator('samp')).toHaveText('60 ms');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1440);
     await expect(page.getByRole('region', { name: loc.matrixRegion })).toBeVisible();
 
@@ -218,13 +222,13 @@ test('static HTML navigation works with JavaScript disabled in EN and translated
   const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 1280, height: 900 } });
   try {
     await page.goto('/');
-    await expect(page.locator('h1')).toContainText('Build systems');
+    await expect(page.locator('h1')).toContainText('From scripts');
     await page.getByRole('navigation', { name: 'Documentation shortcuts' }).getByRole('link', { name: /Studio/ }).click();
     await expect(page).toHaveURL(/\/studio\/?$/);
     await expect(page.locator('h1')).toHaveText('Verum Studio');
 
     await page.goto('/uk');
-    await expect(page.locator('h1')).toContainText('Будуйте системи');
+    await expect(page.locator('h1')).toContainText('Від скрипту');
     await page.getByRole('navigation', { name: 'Швидкі переходи по документації' }).getByRole('link', { name: /Studio/ }).click();
     await expect(page).toHaveURL(/\/uk\/studio\/?$/);
     await expect(page.locator('h1')).toHaveText('Verum Studio');

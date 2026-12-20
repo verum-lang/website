@@ -1,10 +1,10 @@
 ---
 id: "page:/ja"
 slug: "/ja"
-title: "Verum — 検証可能なシステムのためのプラットフォーム"
-description: "一体設計されたシステムプログラミング言語、バイトコードおよびネイティブ実行エンジン、標準ライブラリ、そして検証ツールチェーン。"
+title: "Verum — スクリプトとシステム開発のための言語"
+description: "Verum はスクリプトにもシステム開発にも使える静的型付け言語です。プロジェクトを作らずに単一ファイルを実行し、関数の契約を検証し、LLVM でネイティブアプリをビルドできます。"
 layout: home
 locale: "ja"
 canonicalId: "page:/"
-canonicalSha256: "36c2cbce64afaf41"
+canonicalSha256: "36eadc21da86eeaf"
 ---

@@ -1,6 +1,6 @@
 import React from 'react';
 import { PortalIslandHost } from '@omnitron-dev/lumen-ui/runtime';
-import { Button, Card, CardActionArea, Chip, Link } from '@omnitron-dev/prism/ui';
+import { Button, Link } from '@omnitron-dev/prism/ui';
 import { ArrowRightIcon, ArrowUpRightIcon } from '@omnitron-dev/prism/icons';
 import { StudioGallery } from './studio-gallery.tsx';
 import { VerumArchitectureModel } from './verum-architecture.tsx';
@@ -8,18 +8,12 @@ import { localizeRoute, resolveLocale, type SiteLocale } from './i18n.ts';
 import { EXTRA_CLI_EXAMPLES, EXTRA_HOME_COPY } from './home-locales.ts';
 
 export interface HomeCopy {
-  metaLeft: string;
-  metaRight: string;
-  badges: [string, string, string, string];
   h1Line1: string;
-  h1Lead: string;
   h1Em: string;
   heroLead: string;
-  heroDescBefore: string;
-  heroDescAfter: string;
   ctaStart: string;
-  ctaStudio: string;
   ctaTour: string;
+  scriptLink: string;
   diagramMeta: string;
   diagramTitle: string;
   node1Tag: string;
@@ -54,7 +48,6 @@ export interface HomeCopy {
   surfaceDesc1: string;
   surfaceDesc2: string;
   surfaceDesc3: string;
-  surfaceDesc4: string;
   sourceLabel: string;
   cliLabel: string;
   surfaceNote1: string;
@@ -81,44 +74,35 @@ export interface HomeCopy {
 
 const HOME_COPY: Record<SiteLocale, HomeCopy> = {
   en: {
-    metaLeft: 'VERUM LANGUAGE PLATFORM // SYSTEMS · VERIFICATION · TOOLCHAIN',
-    metaRight: 'VBC-FIRST · ZERO-LIBC AOT · DUAL NATIVE KERNEL',
-    badges: ['3-tier CBGR', 'Refinements & Verification', 'Explicit using [...]', 'Verum Studio'],
-    h1Line1: 'Build systems.',
-    h1Lead: 'Make intent ',
-    h1Em: 'checkable.',
-    heroLead:
-      'A systems programming language, bytecode and native execution engine, standard library, and verification toolchain engineered as one coherent platform.',
-    heroDescBefore:
-      'Start with records, sum types, and exhaustive pattern matching. Layer in explicit ',
-    heroDescAfter:
-      ' contexts, three-tier CBGR memory safety, refinement contracts, and machine-checked proofs as your system demands them.',
-    ctaStart: 'Get started',
-    ctaStudio: 'Explore Verum Studio',
+    h1Line1: 'From scripts',
+    h1Em: 'to systems.',
+    heroLead: 'Verum is a statically typed language for scripting and systems programming. Run a single file without a project, check function contracts, and build native applications with LLVM.',
+    ctaStart: 'Install Verum',
     ctaTour: 'Language tour',
-    diagramMeta: 'COMPILATION & VERIFICATION TOPOLOGY',
-    diagramTitle: 'One source to execution and proof',
-    node1Tag: '01 · FRONTEND',
-    node1Title: 'Source (.vr)',
-    node1Desc: 'Types, refinements, contexts, @arch_module',
-    node2Tag: '02 · INTERMEDIATE REPRESENTATION',
-    node2Title: 'VBC Bytecode & Proof Obligations',
-    node2Desc: 'Unified register IR + CBGR escape analysis + VC generation',
+    scriptLink: 'Script guide',
+    diagramMeta: 'Execution and verification',
+    diagramTitle: 'How Verum works',
+    node1Tag: 'Source',
+    node1Title: 'Script or application',
+    node1Desc: 'Type checking, references and explicit dependencies',
+    node2Tag: 'Compilation',
+    node2Title: 'Verum bytecode',
+    node2Desc: 'The interpreter and the native compiler share one representation.',
     tier0Tag: 'TIER 0',
     tier0Title: 'Interpreter',
-    tier0Desc: 'Scripts & fast loop',
+    tier0Desc: 'Run a script',
     tier1Tag: 'TIER 1',
     tier1Title: 'LLVM AOT',
-    tier1Desc: 'Zero-libc native',
-    proofsTag: 'PROOFS',
-    proofsTitle: 'Formal Verifier + Kernel',
-    proofsDesc: 'verum-native/1',
-    tool1Tag: 'WORKBENCH',
+    tier1Desc: 'Native code',
+    proofsTag: 'Verification',
+    proofsTitle: 'Proof kernel',
+    proofsDesc: 'Check proofs',
+    tool1Tag: 'Workspace',
     tool1Title: 'Verum Studio',
-    tool1Desc: 'LSP, lint, proof replay & receipts',
-    tool2Tag: 'LIBRARIES',
-    tool2Title: 'Core Stdlib',
-    tool2Desc: '53 Verum modules on VBC intrinsics',
+    tool1Desc: 'Edit, run and inspect proofs',
+    tool2Tag: 'Libraries',
+    tool2Title: 'Standard library',
+    tool2Desc: 'Collections, files and networking',
     shortcutsAria: 'Documentation shortcuts',
     shortcuts: [
       ['01 · Start', 'Install & first program', '/docs/getting-started/first-hour'],
@@ -127,59 +111,57 @@ const HOME_COPY: Record<SiteLocale, HomeCopy> = {
       ['04 · Reference', 'EBNF grammar & CLI', '/docs/reference/grammar-ebnf'],
     ],
     layersEyebrow: '01 // PLATFORM LAYERS',
-    layersTitle: 'Six connected layers, explicit contracts',
-    layersLead:
-      'Every layer publishes its scope, execution semantics, and current implementation boundaries—no hidden runtime magic.',
+    layersTitle: 'From types to execution',
+    layersLead: 'What belongs in a type, what goes in a contract, and what does the runtime check?',
     layers: [
       [
         '01',
-        'Language & Types',
-        'Semantic Core',
-        'Records (type ... is), sum types, protocols (implement), exhaustive matching, and semantic standard types (List, Text, Map, Maybe, Result).',
+        'Data types',
+        'Refinements',
+        'Define records and variants, then match on each case. Use refinements to restrict a value to a range.',
         '/docs/language/overview',
       ],
       [
         '02',
-        'CBGR Memory',
-        'Three-Tier Safety',
-        'Capability-based generational references (&T), compiler-proven zero-cost borrows (&checked T), and explicit unsafe boundaries (&unsafe T).',
+        'References',
+        'CBGR',
+        'The runtime checks &T. With &checked T, the compiler must establish that the borrow is safe.',
         '/docs/language/memory-model',
       ],
       [
         '03',
-        'Context System',
-        'Explicit DI',
-        'Declare runtime dependencies via context, provide, and using [...] independently from compile-time computational properties.',
+        'Contexts',
+        'Dependencies',
+        'Declare services such as a logger with using. Supply a different implementation in tests with provide.',
         '/docs/language/context-system',
       ],
       [
         '04',
-        'Verification & ATS-V',
-        'Gradual Proofs',
-        'Refinement predicates, requires/ensures contracts, strategy routing, dual native proof kernel (verum-native/1), and architectural types.',
+        'Contracts',
+        'Verification',
+        'Use requires to state what must hold before a call and ensures to describe the result, such as the new balance.',
         '/docs/category/verification',
       ],
       [
         '05',
-        'VBC & LLVM AOT',
-        'Unified Pipeline',
-        'One Verum Bytecode representation feeding the Tier 0 interpreter and Tier 1 zero-libc native LLVM backend with differential parity checks.',
+        'Execution',
+        'VBC and LLVM',
+        'The interpreter runs VBC bytecode. For native builds, the compiler translates the same bytecode to machine code through LLVM.',
         '/docs/architecture/compilation-pipeline',
       ],
       [
         '06',
         'Verum Studio',
-        'Local Workbench',
-        'Browser-based graphical workspace for Verum editing, live LSP diagnostics, project lint, source-bound proof replay, and reviewed agent workflows.',
+        'Diagnostics',
+        'If a call passes an argument of the wrong type, follow the diagnostic to the call site.',
         '/studio',
       ],
     ],
-    surfaceEyebrow: '02 // LANGUAGE SURFACE',
-    surfaceTitle: 'State invariants once, verify and execute across tiers',
-    surfaceDesc1: 'Refinements constrain values, ',
-    surfaceDesc2: ' makes dependencies explicit, ',
-    surfaceDesc3: ' eliminates runtime borrow checks where proven safe, and ',
-    surfaceDesc4: ' tie behavior directly to verification.',
+    surfaceEyebrow: '02 // FUNCTION CONTRACTS',
+    surfaceTitle: 'The contract for a debit',
+    surfaceDesc1: 'The two ',
+    surfaceDesc2: ' clauses require a positive amount no greater than the balance. ',
+    surfaceDesc3: ' states the exact balance after the debit.',
     sourceLabel: 'VERUM SOURCE // src/ledger.vr',
     cliLabel: 'TOOLCHAIN // CLI WORKFLOW',
     surfaceNote1: 'Syntax conforms to ',
@@ -190,80 +172,68 @@ const HOME_COPY: Record<SiteLocale, HomeCopy> = {
     surfaceNoteLimits: 'current implementation limits',
     surfaceNote4: ' before selecting an execution target.',
     studioEyebrow: '03 // VERUM STUDIO',
-    studioTitle: 'Source, diagnostics, and proof evidence in one workbench',
-    studioLead:
-      'Run Verum Studio locally in your browser. Inspect LSP diagnostics, workspace lint, source-bound proof replay, ATS-V architecture declarations, and reviewed agent sessions in both Dark and Light themes.',
+    studioTitle: 'Inside Verum Studio',
+    studioLead: 'Open a local project in your browser. Inspect compiler diagnostics and trace proof results back to the source.',
     studioCta: 'Full Studio overview',
     specEyebrow: '04 // ARCHITECTURAL GUARANTEES',
-    specTitle: 'Inspect memory, execution, and ABI contracts',
-    specLead:
-      'Switch views to inspect how references, VBC lowering, zero-libc native targets, and context injection compose without conflation.',
-    tracksEyebrow: '05 // ENGINEERING TRACKS',
-    tracksTitle: 'Choose your path into the corpus',
+    specTitle: 'When do checks run?',
+    specLead: 'Compare &T, &checked T and &unsafe T. The other tabs cover execution, native platforms and contexts.',
+    tracksEyebrow: '05 // FURTHER READING',
+    tracksTitle: 'Where to go next',
     tracks: [
       [
-        'PRACTICE',
-        'Follow guided tutorials',
-        'Build CLI tools, HTTP/3 services, parsers, verified data structures, and async pipelines step by step.',
+        'TUTORIALS',
+        'Two small projects',
+        'Count lines, words and bytes in a file, or write a parser for arithmetic expressions.',
         '/docs/tutorials',
       ],
       [
         'ARCHITECTURE',
-        'Architecture as types (ATS-V)',
-        'Express capability surfaces, boundary invariants, and evidence maturity directly in module declarations.',
+        'Module boundaries in ATS-V',
+        'Use @arch_module to declare what a module needs and which capabilities it exposes.',
         '/docs/architecture-types',
       ],
       [
-        'RESEARCH & ESSAYS',
-        'Read engineering notes',
-        'Deep dives on checkable intent, architectural contracts, and verifiable agent-assisted development.',
+        'BLOG',
+        'Who checks the tests?',
+        'How do you check a change when the same AI agent wrote both the code and the tests?',
         '/blog',
       ],
     ],
     lumenTag: 'BUILT ON LUMEN & PRISM',
-    lumenText:
-      'Static HTML, local Pagefind search, build-time Verum Shiki highlighting, strict link/anchor verification, and machine-readable Markdown mirrors.',
+    lumenText: 'Pagefind searches the selected language in your browser. The documentation is also available in Markdown.',
     lumenLink: 'Agent index (/llms.txt) ↗',
   },
   ru: {
-    metaLeft: 'ПЛАТФОРМА ЯЗЫКА VERUM // СИСТЕМЫ · ВЕРИФИКАЦИЯ · ИНСТРУМЕНТАРИЙ',
-    metaRight: 'VBC-FIRST · ZERO-LIBC AOT · ДВОЙНОЕ НАТИВНОЕ ЯДРО',
-    badges: ['3-уровневый CBGR', 'Уточнения и верификация', 'Явный using [...]', 'Verum Studio'],
-    h1Line1: 'Стройте системы.',
-    h1Lead: 'Делайте замысел ',
-    h1Em: 'проверяемым.',
-    heroLead:
-      'Системный язык программирования, байткод и нативный движок исполнения, стандартная библиотека и инструментарий верификации, спроектированные как единая платформа.',
-    heroDescBefore:
-      'Начните с записей, сумм-типов и исчерпывающего сопоставления с образцом. По мере роста требований подключайте явные контексты ',
-    heroDescAfter:
-      ', трёхуровневую безопасность памяти CBGR, контракты с типами-уточнениями и машинно-проверяемые доказательства.',
-    ctaStart: 'Начать работу',
-    ctaStudio: 'Обзор Verum Studio',
-    ctaTour: 'Тур по языку',
-    diagramMeta: 'ТОПОЛОГИЯ КОМПИЛЯЦИИ И ВЕРИФИКАЦИИ',
-    diagramTitle: 'Один исходник — исполнение и доказательство',
-    node1Tag: '01 · ФРОНТЕНД',
-    node1Title: 'Исходный код (.vr)',
-    node1Desc: 'Типы, уточнения, контексты, @arch_module',
-    node2Tag: '02 · ПРОМЕЖУТОЧНОЕ ПРЕДСТАВЛЕНИЕ',
-    node2Title: 'Байткод VBC и обязательства доказательств',
-    node2Desc: 'Единый регистровый IR + анализ ускользания CBGR + генерация VC',
+    h1Line1: 'От скрипта',
+    h1Em: 'до системы.',
+    heroLead: 'Verum — скриптовый и системный язык со статической типизацией. Запускайте один файл без настройки проекта, проверяйте контракты функций и собирайте нативные приложения с LLVM.',
+    ctaStart: 'Установить Verum',
+    ctaTour: 'Обзор языка',
+    scriptLink: 'Как писать скрипты',
+    diagramMeta: 'Исполнение и проверка',
+    diagramTitle: 'Как работает Verum',
+    node1Tag: 'Исходный код',
+    node1Title: 'Скрипт или приложение',
+    node1Desc: 'Проверка типов, ссылок и явных зависимостей',
+    node2Tag: 'Компиляция',
+    node2Title: 'Байткод Verum',
+    node2Desc: 'Общее представление для интерпретатора и нативного компилятора.',
     tier0Tag: 'УРОВЕНЬ 0',
     tier0Title: 'Интерпретатор',
-    tier0Desc: 'Скрипты и быстрый цикл',
+    tier0Desc: 'Запуск скрипта',
     tier1Tag: 'УРОВЕНЬ 1',
     tier1Title: 'LLVM AOT',
-    tier1Desc: 'Нативный код без libc',
-    proofsTag: 'ДОКАЗАТЕЛЬСТВА',
-    proofsTitle: 'Формальный верификатор + Ядро',
-    proofsDesc: 'verum-native/1',
-    tool1Tag: 'РАБОЧАЯ СРЕДА',
+    tier1Desc: 'Нативный код',
+    proofsTag: 'Проверка',
+    proofsTitle: 'Ядро',
+    proofsDesc: 'Доказательства',
+    tool1Tag: 'Рабочая среда',
     tool1Title: 'Verum Studio',
-    tool1Desc: 'LSP, линт, реплей доказательств и квитанции',
-    tool2Tag: 'БИБЛИОТЕКИ',
+    tool1Desc: 'Редактор, запуск и проверка кода',
+    tool2Tag: 'Библиотеки',
     tool2Title: 'Стандартная библиотека',
-    tool2Desc: '53 модуля Verum поверх VBC-интринсиков',
+    tool2Desc: 'Коллекции, файлы и сеть',
     shortcutsAria: 'Быстрые переходы по документации',
     shortcuts: [
       ['01 · Старт', 'Установка и первая программа', '/docs/getting-started/first-hour'],
@@ -272,59 +242,57 @@ const HOME_COPY: Record<SiteLocale, HomeCopy> = {
       ['04 · Справочник', 'Грамматика EBNF и CLI', '/docs/reference/grammar-ebnf'],
     ],
     layersEyebrow: '01 // СЛОИ ПЛАТФОРМЫ',
-    layersTitle: 'Шесть связанных слоёв, явные контракты',
-    layersLead:
-      'Каждый слой явно фиксирует область ответственности, семантику исполнения и текущие границы реализации — без скрытой магии рантайма.',
+    layersTitle: 'От типов до запуска',
+    layersLead: 'Что задать в типе, что описать в контракте и какие проверки оставить на время выполнения?',
     layers: [
       [
         '01',
-        'Язык и типы',
-        'Семантическое ядро',
-        'Записи (type ... is), суммы типов, протоколы (implement), исчерпывающее сопоставление и семантические типы (List, Text, Map, Maybe, Result).',
+        'Типы данных',
+        'Уточнения',
+        'Описывайте данные записями и вариантами. Через match можно разобрать каждый случай, а уточнением типа — ограничить диапазон значений.',
         '/docs/language/overview',
       ],
       [
         '02',
-        'Память CBGR',
-        'Трёхуровневая защита',
-        'Ссылки с поколениями и возможностями (&T), статически доказанные бесплатные заимствования (&checked T) и явные небезопасные границы (&unsafe T).',
+        'Ссылки',
+        'CBGR',
+        'Ссылку &T проверяет среда выполнения. Для &checked T компилятор должен доказать безопасность заимствования.',
         '/docs/language/memory-model',
       ],
       [
         '03',
-        'Система контекстов',
-        'Явное внедрение зависимостей',
-        'Декларируйте зависимости времени выполнения через context, provide и using [...] отдельно от вычислительных свойств времени компиляции.',
+        'Контексты',
+        'Зависимости',
+        'Через using укажите нужные сервисы, например журнал событий. В тестах передайте другую реализацию через provide.',
         '/docs/language/context-system',
       ],
       [
         '04',
-        'Верификация и ATS-V',
-        'Постепенные доказательства',
-        'Предикаты уточнения, контракты requires/ensures, маршрутизация стратегий, двойное ядро доказательств (verum-native/1) и архитектурные типы.',
+        'Контракты',
+        'Проверка',
+        'В requires задайте условия вызова, а в ensures — ожидаемый результат, например баланс после списания.',
         '/docs/category/verification',
       ],
       [
         '05',
-        'VBC и LLVM AOT',
-        'Единый конвейер',
-        'Одно представление байткода VBC питает интерпретатор Уровня 0 и нативный бэкенд LLVM Уровня 1 без libc с дифференциальными проверками паритета.',
+        'Выполнение',
+        'VBC и LLVM',
+        'Интерпретатор исполняет байткод VBC. При нативной сборке компилятор переводит тот же байткод в машинный код с помощью LLVM.',
         '/docs/architecture/compilation-pipeline',
       ],
       [
         '06',
         'Verum Studio',
-        'Локальная рабочая среда',
-        'Браузерная графическая среда для редактирования Verum, живых диагностик LSP, линтера проекта, реплея доказательств и контролируемых сессий агента.',
+        'Диагностика',
+        'Если тип аргумента не подходит, из сообщения об ошибке можно перейти к месту вызова.',
         '/studio',
       ],
     ],
-    surfaceEyebrow: '02 // ПОВЕРХНОСТЬ ЯЗЫКА',
-    surfaceTitle: 'Задайте инварианты один раз — проверяйте и исполняйте на всех уровнях',
-    surfaceDesc1: 'Типы-уточнения ограничивают значения, ',
-    surfaceDesc2: ' делает зависимости явными, ',
-    surfaceDesc3: ' устраняет проверки заимствований в рантайме там, где безопасность доказана, а ',
-    surfaceDesc4: ' напрямую связывают поведение с верификацией.',
+    surfaceEyebrow: '02 // КОНТРАКТЫ ФУНКЦИЙ',
+    surfaceTitle: 'Контракт на списание со счёта',
+    surfaceDesc1: 'Два условия ',
+    surfaceDesc2: ' требуют, чтобы сумма была положительной и не превышала остаток. Условие ',
+    surfaceDesc3: ' задаёт точный остаток после списания.',
     sourceLabel: 'ИСХОДНИК VERUM // src/ledger.vr',
     cliLabel: 'ИНСТРУМЕНТАРИЙ // РАБОЧИЙ ПРОЦЕСС CLI',
     surfaceNote1: 'Синтаксис соответствует ',
@@ -335,96 +303,72 @@ const HOME_COPY: Record<SiteLocale, HomeCopy> = {
     surfaceNoteLimits: 'текущие границы реализации',
     surfaceNote4: ' перед выбором целевого режима запуска.',
     studioEyebrow: '03 // VERUM STUDIO',
-    studioTitle: 'Исходный код, диагностики и доказательства в одной рабочей среде',
-    studioLead:
-      'Запускайте Verum Studio локально в браузере. Изучайте диагностики LSP, линт рабочего пространства, привязанный к исходнику реплей доказательств, декларации ATS-V и рецензируемые сессии агента в тёмной и светлой темах.',
+    studioTitle: 'Как устроена Verum Studio',
+    studioLead: 'Откройте локальный проект в браузере. Из сообщений компилятора и отчётов о доказательствах можно перейти к исходному коду.',
     studioCta: 'Полный обзор Studio',
     specEyebrow: '04 // АРХИТЕКТУРНЫЕ ГАРАНТИИ',
-    specTitle: 'Контракты памяти, исполнения и системного ABI',
-    specLead:
-      'Переключайте вкладки, чтобы увидеть, как ссылки, понижение VBC, нативные цели без libc и внедрение контекстов сочетаются без смешения понятий.',
-    tracksEyebrow: '05 // ИНЖЕНЕРНЫЕ МАРШРУТЫ',
-    tracksTitle: 'Выберите маршрут изучения корпуса',
+    specTitle: 'Когда выполняются проверки?',
+    specLead: 'Сравните ссылки &T, &checked T и &unsafe T. На соседних вкладках — выполнение кода, нативные платформы и контексты.',
+    tracksEyebrow: '05 // ЧТО ЧИТАТЬ ДАЛЬШЕ',
+    tracksTitle: 'Что изучить дальше',
     tracks: [
       [
         'ПРАКТИКА',
-        'Пошаговые руководства',
-        'Создавайте CLI-инструменты, HTTP/3-сервисы, парсеры, верифицированные структуры данных и асинхронные конвейеры шаг за шагом.',
+        'Два небольших проекта',
+        'Подсчитайте строки, слова и байты в файле или напишите парсер арифметических выражений.',
         '/docs/tutorials',
       ],
       [
         'АРХИТЕКТУРА',
-        'Архитектура как типы (ATS-V)',
-        'Выражайте поверхности возможностей, граничные инварианты и зрелость доказательной базы прямо в декларациях модулей.',
+        'Границы модулей в ATS-V',
+        'Узнайте, как с помощью @arch_module описать, что нужно модулю для работы и какие возможности он предоставляет.',
         '/docs/architecture-types',
       ],
       [
-        'ИССЛЕДОВАНИЯ И ЭССЕ',
-        'Инженерные заметки',
-        'Разборы проверяемого замысла, архитектурных контрактов и верифицируемой разработки с участием ИИ-агентов.',
+        'БЛОГ',
+        'Кто проверит тесты?',
+        'Как проверить изменения, если и код, и тесты к нему написал один ИИ-агент?',
         '/blog',
       ],
     ],
     lumenTag: 'НА БАЗЕ LUMEN И PRISM',
-    lumenText:
-      'Статический HTML, локальный поиск Pagefind, подсветка синтаксиса Verum через Shiki на этапе сборки, строгая проверка ссылок/якорей и машиночитаемые зеркала Markdown.',
+    lumenText: 'Pagefind ищет по страницам на выбранном языке прямо в браузере. Документация также доступна в Markdown.',
     lumenLink: 'Индекс для агентов (/llms.txt) ↗',
   },
   ...EXTRA_HOME_COPY,
 };
 
-export const verumSourceExample = `type Amount is Int { self > 0 };
+export const scriptExample = `#!/usr/bin/env verum
+let samples = [12, 18, 30];
+let mut total = 0;
+for ms in samples { total += ms; };
+print(f"{total} ms");`;
 
-type Account is {
-    id: Int,
-    balance: Int { self >= 0 },
-};
-
-context Ledger {
-    fn record(from_id: Int, to_id: Int, amount: Amount);
-}
-
-fn debit(acc: &checked mut Account, amount: Amount) -> Bool
-    using [Ledger]
-    requires acc.balance >= amount
-    ensures acc.balance == old(acc.balance) - amount
+export const verumSourceExample = `fn debit(balance: Int, amount: Int) -> Int
+    requires amount > 0
+    requires balance >= amount
+    ensures result == balance - amount
 {
-    acc.balance = acc.balance - amount;
-    Ledger.record(acc.id, 0, amount);
-    true
+    balance - amount
 }`;
 
-export const verumCliExampleEn = `# Type-check and inspect diagnostics
+export const verumCliExampleEn = `# Check types
 verum check src/ledger.vr
 
-# Discharge refinements and function contracts
+# Verify the contract
 verum verify src/ledger.vr
 
-# Execute explicitly on interpreter or native AOT
-verum run --tier interpret src/main.vr
-verum run --tier aot src/main.vr
+# Open the project in Studio
+verum studio .`;
 
-# Judge parity across both execution tiers
-verum diff-tiers src/main.vr
-
-# Launch Verum Studio on the current workspace
-verum-studio --workspace . --verum verum`;
-
-export const verumCliExampleRu = `# Проверка типов и инспекция диагностик
+export const verumCliExampleRu = `# Проверить типы
 verum check src/ledger.vr
 
-# Верификация уточнений и контрактов функций
+# Проверить контракт
 verum verify src/ledger.vr
 
-# Явный запуск на интерпретаторе или нативном AOT
-verum run --tier interpret src/main.vr
-verum run --tier aot src/main.vr
-
-# Проверка паритета между обоими уровнями исполнения
-verum diff-tiers src/main.vr
-
-# Запуск Verum Studio для текущего проекта
-verum-studio --workspace . --verum verum`;
+# Открыть проект в Studio
+verum studio .`;
 
 export const verumCliExample = verumCliExampleEn;
 
@@ -435,10 +379,12 @@ export const VERUM_CLI_EXAMPLES: Record<SiteLocale, string> = {
 };
 
 export function Home({
+  scriptCode,
   sourceCode,
   cliCode,
   locale: rawLocale = 'en',
 }: {
+  scriptCode: string;
   sourceCode: string;
   cliCode: string;
   locale?: SiteLocale;
@@ -448,125 +394,85 @@ export function Home({
   const gallery = { compact: true, locale };
   const architecture = { locale };
   const link = (route: string) => localizeRoute(route, locale);
+  const node = (route: string, tag: string, title: string, description: string) => (
+    <div className="topology-node">
+      <a href={link(route)}>
+        <small>{tag}</small>
+        <strong>{title}</strong>
+        <span className="topology-description">{description}</span>
+      </a>
+    </div>
+  );
 
   return (
     <main id="main-content" className="home" tabIndex={-1}>
       <header className="home-hero">
-        <div className="hero-meta">
-          <span>{copy.metaLeft}</span>
-          <span>{copy.metaRight}</span>
-        </div>
-
         <div className="hero-grid">
           <div className="hero-copy">
-            <div className="hero-badges">
-              {copy.badges.map((badge) => (
-                <Chip key={badge} size="small" variant="outlined" label={badge} />
-              ))}
-            </div>
-            <h1>
-              {copy.h1Line1}<br />
-              {copy.h1Lead}
-              <em>{copy.h1Em}</em>
-            </h1>
+            <h1>{copy.h1Line1} <em>{copy.h1Em}</em></h1>
             <p className="hero-lead">{copy.heroLead}</p>
-            <p className="hero-description">
-              {copy.heroDescBefore}
-              <code>using</code>
-              {copy.heroDescAfter}
-            </p>
             <div className="hero-actions">
               <Button variant="contained" size="large" href={link('/docs/getting-started/installation')} endIcon={<ArrowRightIcon />}>
                 {copy.ctaStart}
               </Button>
-              <Button variant="outlined" size="large" href={link('/studio')} endIcon={<ArrowRightIcon />}>
-                {copy.ctaStudio}
-              </Button>
-              <Button variant="text" href={link('/docs/getting-started/tour')} endIcon={<ArrowRightIcon />}>
+              <Button variant="outlined" size="large" href={link('/docs/getting-started/tour')}>
                 {copy.ctaTour}
               </Button>
             </div>
+            <figure className="script-example">
+              <figcaption>
+                <code>report.vr</code>
+                <a href={link('/docs/getting-started/script-mode')}>
+                  {copy.scriptLink}<ArrowUpRightIcon aria-hidden="true" />
+                </a>
+              </figcaption>
+              <div className="script-code" dangerouslySetInnerHTML={{ __html: scriptCode }} />
+              <div className="script-run">
+                <code><span aria-hidden="true">$ </span>verum report.vr</code>
+                <samp>60 ms</samp>
+              </div>
+            </figure>
           </div>
 
           <aside className="system-diagram" aria-labelledby="system-topology-title">
             <div className="diagram-header">
-              <p className="diagram-meta">{copy.diagramMeta}</p>
+              <div>
+                <p className="diagram-meta">{copy.diagramMeta}</p>
+                <h2 id="system-topology-title">{copy.diagramTitle}</h2>
+              </div>
               <img src="/img/verum-emblem.svg" alt="" width={64} height={64} className="diagram-emblem" />
             </div>
-            <h2 id="system-topology-title">{copy.diagramTitle}</h2>
-
-            <div className="pipeline-schematic">
-              <Card variant="outlined" className="topology-node">
-                <CardActionArea component="a" href={link('/docs/language/syntax')} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', p: 1.5, minWidth: 0 }}>
-                  <small>{copy.node1Tag}</small>
-                  <strong>{copy.node1Title}</strong>
-                  <span className="topology-description">{copy.node1Desc}</span>
-                </CardActionArea>
-              </Card>
-
-              <div className="pipeline-arrow" aria-hidden="true">↓</div>
-
-              <Card variant="outlined" className="topology-node topology-node-accent">
-                <CardActionArea component="a" href={link('/docs/architecture/vbc-bytecode')} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', p: 1.5, minWidth: 0 }}>
-                  <small>{copy.node2Tag}</small>
-                  <strong>{copy.node2Title}</strong>
-                  <span className="topology-description">{copy.node2Desc}</span>
-                </CardActionArea>
-              </Card>
-
-              <div className="pipeline-split-arrows" aria-hidden="true">
-                <span>↙</span>
-                <span>↓</span>
-                <span>↘</span>
-              </div>
-
+            <div className="system-topology">
+              {node('/docs/language/syntax', copy.node1Tag, copy.node1Title, copy.node1Desc)}
+              {node('/docs/architecture/vbc-bytecode', copy.node2Tag, copy.node2Title, copy.node2Desc)}
               <div className="topology-branches">
-                <Card variant="outlined" className="topology-node">
-                  <CardActionArea component="a" href={link('/docs/architecture/runtime-tiers')} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', p: 1.25, minWidth: 0 }}>
-                    <small>{copy.tier0Tag}</small>
-                    <strong>{copy.tier0Title}</strong>
-                    <span className="topology-description">{copy.tier0Desc}</span>
-                  </CardActionArea>
-                </Card>
-                <Card variant="outlined" className="topology-node">
-                  <CardActionArea component="a" href={link('/docs/architecture/no-libc-architecture')} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', p: 1.25, minWidth: 0 }}>
-                    <small>{copy.tier1Tag}</small>
-                    <strong>{copy.tier1Title}</strong>
-                    <span className="topology-description">{copy.tier1Desc}</span>
-                  </CardActionArea>
-                </Card>
-                <Card variant="outlined" className="topology-node">
-                  <CardActionArea component="a" href={link('/docs/verification/trusted-kernel')} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', p: 1.25, minWidth: 0 }}>
-                    <small>{copy.proofsTag}</small>
-                    <strong>{copy.proofsTitle}</strong>
-                    <span className="topology-description">{copy.proofsDesc}</span>
-                  </CardActionArea>
-                </Card>
+                {node('/docs/architecture/runtime-tiers', copy.tier0Tag, copy.tier0Title, copy.tier0Desc)}
+                {node('/docs/architecture/no-libc-architecture', copy.tier1Tag, copy.tier1Title, copy.tier1Desc)}
+                {node('/docs/verification/trusted-kernel', copy.proofsTag, copy.proofsTitle, copy.proofsDesc)}
               </div>
             </div>
-
             <div className="system-tools">
-              <CardActionArea component="a" href={link('/studio')}>
+              <a href={link('/studio')}>
                 <small>{copy.tool1Tag}</small>
                 <strong>{copy.tool1Title}</strong>
                 <span className="tool-description">{copy.tool1Desc}</span>
-              </CardActionArea>
-              <CardActionArea component="a" href={link('/docs/stdlib/overview')}>
+              </a>
+              <a href={link('/docs/stdlib/overview')}>
                 <small>{copy.tool2Tag}</small>
                 <strong>{copy.tool2Title}</strong>
                 <span className="tool-description">{copy.tool2Desc}</span>
-              </CardActionArea>
+              </a>
             </div>
           </aside>
         </div>
 
         <nav className="home-tasks" aria-label={copy.shortcutsAria}>
           {copy.shortcuts.map(([label, task, href]) => (
-            <CardActionArea key={label} component="a" href={link(href)} className="home-task">
+            <a key={label} href={link(href)} className="home-task">
               <small>{label}</small>
               <strong>{task}</strong>
               <ArrowRightIcon aria-hidden="true" />
-            </CardActionArea>
+            </a>
           ))}
         </nav>
       </header>
@@ -579,7 +485,7 @@ export function Home({
         </div>
         <div className="layer-list">
           {copy.layers.map(([number, name, role, description, href]) => (
-            <CardActionArea component="a" href={link(href)} key={name}>
+            <a href={link(href)} key={name}>
               <span className="layer-number">{number}</span>
               <h3>
                 {name}
@@ -587,7 +493,7 @@ export function Home({
               </h3>
               <p>{description}</p>
               <ArrowUpRightIcon className="layer-arrow" aria-hidden="true" />
-            </CardActionArea>
+            </a>
           ))}
         </div>
       </section>
@@ -597,13 +503,9 @@ export function Home({
           <p className="eyebrow">{copy.surfaceEyebrow}</p>
           <h2 id="contract-title">{copy.surfaceTitle}</h2>
           <p>
-            {copy.surfaceDesc1}
-            <code>using</code>
-            {copy.surfaceDesc2}
-            <code>&amp;checked</code>
+            {copy.surfaceDesc1}<code>requires</code>
+            {copy.surfaceDesc2}<code>ensures</code>
             {copy.surfaceDesc3}
-            <code>requires</code>/<code>ensures</code>
-            {copy.surfaceDesc4}
           </p>
         </div>
         <div className="contract-grid">
@@ -661,12 +563,12 @@ export function Home({
         </div>
         <div className="start-paths">
           {copy.tracks.map(([tag, title, desc, href]) => (
-            <CardActionArea key={title} component="a" href={link(href)}>
+            <a key={title} href={link(href)}>
               <small>{tag}</small>
               <h3>{title}</h3>
               <p>{desc}</p>
               <ArrowRightIcon className="start-path-arrow" aria-hidden="true" />
-            </CardActionArea>
+            </a>
           ))}
         </div>
         <div className="lumen-note">

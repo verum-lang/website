@@ -1,10 +1,10 @@
 ---
 id: "page:/fr"
 slug: "/fr"
-title: "Verum — Une plateforme pour les systèmes vérifiables"
-description: "Un langage système, un moteur d'exécution bytecode et natif, une bibliothèque standard et une chaîne d'outils de vérification conçus ensemble."
+title: "Verum — Scripts et programmation système"
+description: "Verum est un langage à typage statique pour les scripts et la programmation système. Exécutez un fichier sans créer de projet, vérifiez les contrats des fonctions et compilez des applications natives avec LLVM."
 layout: home
 locale: "fr"
 canonicalId: "page:/"
-canonicalSha256: "36c2cbce64afaf41"
+canonicalSha256: "36eadc21da86eeaf"
 ---

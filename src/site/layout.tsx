@@ -14,7 +14,7 @@ import { alternateRoutes, corpusIndex } from './translations.ts';
 import { documentNavigation } from './document-navigation.ts';
 import { injectConformancePanel, parseConformanceFrontmatter } from './conformance-panel.tsx';
 import { SearchTrigger } from './search-trigger.tsx';
-import { Home, VERUM_CLI_EXAMPLES, verumSourceExample } from './home.tsx';
+import { Home, VERUM_CLI_EXAMPLES, scriptExample, verumSourceExample } from './home.tsx';
 import { ThemeSelectorPlaceholder } from './theme-selector.tsx';
 import { LocaleSelector } from './locale-selector.tsx';
 import { MainNavigation, MobileNavigation, StaticLocaleNavigation, SECTIONS_BY_LOCALE } from './navigation.tsx';
@@ -186,6 +186,7 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
   const homeProps = isHome
     ? {
         locale,
+        scriptCode: renderCodeBlockHtml(scriptExample, 'verum'),
         sourceCode: renderCodeBlockHtml(verumSourceExample, 'verum'),
         cliCode: renderCodeBlockHtml(VERUM_CLI_EXAMPLES[locale], 'bash'),
       }
