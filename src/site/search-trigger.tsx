@@ -5,18 +5,21 @@ import { Tooltip } from '@omnitron-dev/prism/components';
 import { SearchIcon } from '@omnitron-dev/prism/icons';
 import { SITE_STRINGS, type SiteLocale } from './i18n.ts';
 
-export const OpenSearch = createContext<(() => void) | null>(null);
+export const SearchControls = createContext<{
+  open: () => void;
+  headerButton: React.RefObject<HTMLButtonElement | null>;
+} | null>(null);
 
 export function SearchTrigger({ full = false, locale = 'en' }: { full?: boolean; locale?: SiteLocale }) {
-  const open = useContext(OpenSearch);
+  const controls = useContext(SearchControls);
   const strings = SITE_STRINGS[locale];
   const label = getLumenSearchMessages(locale).dialog;
   return full ? (
     <Button
       type="button"
       variant="contained"
-      disabled={!open}
-      onClick={open ?? undefined}
+      disabled={!controls}
+      onClick={controls?.open}
       aria-haspopup="dialog"
       startIcon={<SearchIcon />}
     >
@@ -27,11 +30,12 @@ export function SearchTrigger({ full = false, locale = 'en' }: { full?: boolean;
       <span>
         <IconButton
           type="button"
-          disabled={!open}
-          onClick={open ?? undefined}
+          disabled={!controls}
+          onClick={controls?.open}
           aria-haspopup="dialog"
           aria-label={label}
           aria-keyshortcuts="/ Control+k Meta+k"
+          ref={controls?.headerButton}
           data-open-search=""
         >
           <SearchIcon />

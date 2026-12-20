@@ -42,15 +42,25 @@ for (const worker of [true, false]) {
         }
       });
 
-      for (const part of ['pf_index', 'pf_filter']) {
+      for (const part of ['pf_index', 'pf_filter', 'pf_fragment']) {
         for (const temporary of [true, false]) {
           const scenario = temporary ? 'retries a single 503 on ' : 'reports repeated 503s and recovers on ';
           test(scenario + part, async ({ page }) => {
+            // Compare the complete set of successful fragment requests. A retry
+            // must not download already available sibling fragments again.
+            const fragments = [];
+            page.context().on('response', response => {
+              const path = new URL(response.url()).pathname;
+              if (response.ok() && path.endsWith('.pf_fragment')) fragments.push(path);
+            });
             const control = await openSearch(page, locale, worker);
             const healthy = await control('CBGR');
             expect(healthy).toMatchObject({ alert: false, empty: false });
             expect(healthy.paths.slice(0, 3)).toContain(prefix + '/docs/language/cbgr');
             expect(healthy.paths.length).toBeGreaterThan(1);
+            const baseline = fragments.splice(0).sort();
+            expect(baseline.length).toBeGreaterThan(1);
+            expect(new Set(baseline).size).toBe(baseline.length);
 
             // A new document starts a fresh search engine. Intercept just one
             // real segment and keep the same dialog throughout the recovery.
@@ -69,19 +79,20 @@ for (const worker of [true, false]) {
             });
             const search = await openSearch(page, locale, worker);
             const result = await search('CBGR');
-            expect(target).toMatch(new RegExp('^/pagefind/(?:index|filter)/' + locale + '_'));
+            expect(target).toMatch(new RegExp('^/pagefind/' + part.slice(3) + '/' + locale + '_'));
             expect.soft(attempts, 'exactly one bounded retry of the failed file').toBe(2);
             if (temporary) {
               expect(result).toEqual(healthy);
-              return;
+            } else {
+              expect.soft(result).toEqual({ status: unavailable, alert: true, empty: false, paths: [] });
+              blocked = false;
+              const noHits = await search(missing);
+              expect(noHits).toMatchObject({ alert: false, empty: true, paths: [] });
+              expect(noHits.status).toContain('0');
+              expect(await search('CBGR')).toEqual(healthy);
+              expect(attempts, 'one fresh request after recovery').toBe(3);
             }
-
-            expect.soft(result).toEqual({ status: unavailable, alert: true, empty: false, paths: [] });
-            blocked = false;
-            const noHits = await search(missing);
-            expect(noHits).toMatchObject({ alert: false, empty: true, paths: [] });
-            expect(noHits.status).toContain('0');
-            expect(await search('CBGR')).toEqual(healthy);
+            expect(fragments.sort()).toEqual(baseline);
           });
         }
       }

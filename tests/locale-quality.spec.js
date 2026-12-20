@@ -11,6 +11,9 @@ const locales = [
   ['zh', '中文', '语言', '打开导航', '本节目录', '关闭菜单', '安装'],
 ];
 
+const themeNames = ['Color theme', 'Тема оформления', 'Тема оформлення', 'Tema de color',
+  'Thème de couleur', 'Farbschema', 'カラーテーマ', '配色主题'];
+
 const query = '?ref=manual&tag=C%2B%2B&tag=verum';
 const hash = '#current-implementation';
 const prefix = (code) => code === 'en' ? '' : '/' + code;
@@ -53,6 +56,14 @@ for (const [i, [code, , , open, section, close, installation]] of locales.entrie
   test('mobile section navigation and language links in ' + code, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 900 });
     await page.goto(intro(code) + query + hash);
+    const theme = page.getByRole('button', { name: themeNames[i] + ': ' });
+    await theme.click();
+    const themeMenu = page.getByRole('menu', { name: themeNames[i], exact: true });
+    await expect(themeMenu).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(themeMenu).toBeHidden();
+    await expect(theme).toBeFocused();
+
     await page.getByRole('button', { name: section, exact: true }).click();
     const drawer = page.getByRole('dialog');
     const install = drawer.getByRole('link', { name: installation, exact: true });

@@ -27,8 +27,17 @@ function fixture(change = () => {}) {
       add('pagefind/' + kind + '/' + lang + '_one.pf_' + kind);
     }
   }
-  add('pagefind/pagefind-entry.json', JSON.stringify({ languages }));
-  for (const name of ['pagefind.js', 'pagefind-worker.js', 'wasm.en.pagefind', 'wasm.unknown.pagefind']) add('pagefind/' + name);
+  const entry = JSON.stringify({ languages });
+  add('pagefind/pagefind-entry.json', entry);
+  const index = createHash('sha256').update(entry).digest('hex');
+  const table = JSON.stringify({ schema: 1, language: 'ja', index, rules: ['参照|先'] });
+  const hash = createHash('sha256').update(table).digest('hex');
+  const name = 'lumen-segments.ja.' + hash.slice(0, 16) + '.json';
+  add('pagefind/' + name, table);
+  for (const file of ['pagefind.js', 'pagefind-worker.js']) {
+    add('pagefind/' + file, JSON.stringify({ path: name, digest: hash, index }));
+  }
+  for (const name of ['wasm.en.pagefind', 'wasm.unknown.pagefind']) add('pagefind/' + name);
   change(files, add);
   const manifest = JSON.stringify(files);
   bodies.set('/asset-manifest.json', manifest);
@@ -54,8 +63,8 @@ test('waits for the published manifest and retries only unavailable or stale fil
       if (url === '/pagefind/pagefind.ja_b32.pf_meta') return new Response('', { status: 503 });
     }
   });
-  assert.equal(count, 71);
-  assert.equal(calls.size, 72);
+  assert.equal(count, 72);
+  assert.equal(calls.size, 73);
   assert.deepEqual(delays, [2000, 2000, 2000]);
   assert.equal(calls.get('/ru/search/'), 1);
   assert.equal(calls.get('/pagefind/pagefind.ja_b32.pf_meta'), 2);
@@ -90,6 +99,16 @@ test('checks shared runtimes, language filters and full-text data independently 
   await assert.rejects(fixture((_, add) => add('pagefind/fragment/fr_duplicate.pf_fragment')).verify(), /count for fr/);
   await assert.rejects(fixture().verify(path => path.endsWith('.pf_index')
     ? new Response('', { status: 503 }) : undefined), /pf_index.*HTTP 503/);
+});
+
+test('requires the Japanese segmentation table and matching clients on Pages', async () => {
+  await assert.rejects(fixture(files => {
+    delete files[Object.keys(files).find(path => path.includes('lumen-segments.ja.'))];
+  }).verify(), /Expected one Japanese/);
+  await assert.rejects(fixture((_, add) => add('pagefind/pagefind-worker.js', 'previous'))
+    .verify(), /pagefind-worker.js does not reference/);
+  await assert.rejects(fixture().verify(path => path.includes('lumen-segments.ja.')
+    ? new Response('stale') : undefined), /lumen-segments.ja.*differs/);
 });
 
 test('checks both image URLs even when the HTML is current', async () => {

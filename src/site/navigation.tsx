@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useContext, useEffect, useState } from 'react';
+import { useMediaQuery } from '@omnitron-dev/prism/core';
 import { Button, IconButton, List, ListItemButton, ListItemText } from '@omnitron-dev/prism/ui';
 import { MenuIcon, CloseIcon } from '@omnitron-dev/prism/icons';
 import { Drawer } from '@omnitron-dev/prism/components';
 import { DocSidebar, type DocSidebarItem } from '@omnitron-dev/prism/components/doc-layout';
+import { SearchControls } from './search-trigger.tsx';
 import { LOCALE_INFO, SITE_STRINGS, SUPPORTED_LOCALES, localeSwitchHref, stripLocalePrefix, type SiteLocale } from './i18n.ts';
 
 export interface NavSection {
@@ -157,21 +159,52 @@ export function StaticLocaleNavigation({
   );
 }
 
-function drawerControls(locale: SiteLocale, onClose: () => void) {
+function useNavigationDrawer(locale: SiteLocale, query: string) {
+  const compact = useMediaQuery(query, { noSsr: true });
+  const search = useContext(SearchControls);
+  const [open, setOpen] = useState(false);
+  const onClose = () => setOpen(false);
+
+  // The portal outlives its mobile trigger. Let Prism finish dismissing it
+  // and restore focus to the sticky header if the trigger is no longer visible.
+  useEffect(() => {
+    if (!compact) setOpen(false);
+  }, [compact]);
+
+  // A closed drawer cannot restore focus a second time if a resize later
+  // hides its trigger. Leave normal Tab navigation and new dialogs alone.
+  function onTriggerBlur(event: React.FocusEvent<HTMLButtonElement>) {
+    if (event.relatedTarget || window.matchMedia(query).matches) return;
+    const trigger = event.currentTarget;
+    requestAnimationFrame(() => {
+      const fallback = search?.headerButton.current;
+      if (document.activeElement === document.body && document.hasFocus() &&
+          trigger.isConnected && !trigger.getClientRects().length && fallback?.getClientRects().length &&
+          !fallback.closest('[inert], [aria-hidden="true"]')) {
+        fallback.focus({ preventScroll: true });
+      }
+    });
+  }
+
   return {
-    onClose,
-    showCloseButton: false,
-    headerActions: (
-      <IconButton type="button" edge="end" aria-label={SITE_STRINGS[locale].closeNav} onClick={onClose}>
-        <CloseIcon />
-      </IconButton>
-    ),
+    triggerProps: { 'aria-expanded': open, onClick: () => setOpen(true), onBlur: onTriggerBlur },
+    drawerProps: {
+      open,
+      onClose,
+      fallbackFocusRef: search?.headerButton,
+      showCloseButton: false,
+      headerActions: (
+        <IconButton type="button" edge="end" aria-label={SITE_STRINGS[locale].closeNav} onClick={onClose}>
+          <CloseIcon />
+        </IconButton>
+      ),
+    },
   };
 }
 
 export function MobileNavigation({ disabled = false, localeHrefs, ...location }: NavigationLocation & { disabled?: boolean }) {
-  const [open, setOpen] = useState(false);
   const locale = location.locale ?? 'en';
+  const { triggerProps, drawerProps } = useNavigationDrawer(locale, '(max-width: 1120px)');
   const items = SECTIONS_BY_LOCALE[locale];
   const strings = SITE_STRINGS[locale];
   return (
@@ -180,15 +213,13 @@ export function MobileNavigation({ disabled = false, localeHrefs, ...location }:
         type="button"
         aria-label={strings.openNav}
         aria-haspopup="dialog"
-        aria-expanded={open}
         disabled={disabled}
-        onClick={() => setOpen(true)}
+        {...triggerProps}
       >
         <MenuIcon />
       </IconButton>
       <Drawer
-        open={open}
-        {...drawerControls(locale, () => setOpen(false))}
+        {...drawerProps}
         title={strings.mobileNavTitle}
         width="min(320px, 100vw)"
         PaperProps={{ role: 'dialog', 'aria-label': strings.mobileNavTitle, 'aria-modal': true }}
@@ -246,7 +277,7 @@ export function SectionNavigation({
   locale?: SiteLocale;
   disabled?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const { triggerProps, drawerProps } = useNavigationDrawer(locale, '(max-width: 960px)');
   const strings = SITE_STRINGS[locale];
   return (
     <>
@@ -255,15 +286,13 @@ export function SectionNavigation({
         variant="text"
         startIcon={<MenuIcon />}
         aria-haspopup="dialog"
-        aria-expanded={open}
         disabled={disabled}
-        onClick={() => setOpen(true)}
+        {...triggerProps}
       >
         {strings.inThisSection}
       </Button>
       <Drawer
-        open={open}
-        {...drawerControls(locale, () => setOpen(false))}
+        {...drawerProps}
         title={title}
         anchor="left"
         width="min(360px, 100vw)"

@@ -1,3 +1,4 @@
+import { checkSegments, segmentFile } from './check-segments.mjs';
 import { createHash } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 
@@ -40,9 +41,17 @@ export async function verifyPublication(expected, request = fetch, sleep = wait)
       'sha256-' + hash(bytes, 'base64') === entry.sri, request, sleep);
   }
 
-  const metadata = JSON.parse(await checked('pagefind/pagefind-entry.json'));
-  const targets = new Set(['pagefind/pagefind.js', 'pagefind/pagefind-worker.js']);
+  const entry = await checked('pagefind/pagefind-entry.json');
+  const metadata = JSON.parse(entry);
   const files = [...paths.keys()];
+  const name = segmentFile(files.filter(path => path.startsWith('pagefind/')).map(path => path.slice(9)));
+  const clients = [];
+  for (const file of ['pagefind.js', 'pagefind-worker.js']) {
+    clients.push([file, await checked('pagefind/' + file)]);
+  }
+  checkSegments(name, await checked('pagefind/' + name), entry, clients);
+
+  const targets = new Set();
   const card = await checked('img/social-card.png');
   const versioned = 'img/social-card.' + hash(card, 'hex').slice(0, 16) + '.png';
   if (!(await checked(versioned)).equals(card)) throw new Error('Mismatched public social cards');
@@ -71,7 +80,7 @@ export async function verifyPublication(expected, request = fetch, sleep = wait)
   }
 
   for (const path of targets) await checked(path);
-  return targets.size + 3; // Includes the entry and both card URLs.
+  return targets.size + clients.length + 4; // Entry, segmentation table and both card URLs.
 }
 
 if (import.meta.main) {

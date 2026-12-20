@@ -41,7 +41,16 @@ function fixture(t, mutateTitles = () => {}) {
     }
   }
   const languages = Object.fromEntries(locales.map((code) => [code, { page_count: routes.length }]));
-  write('pagefind/pagefind-entry.json', JSON.stringify({ languages }));
+  const entry = JSON.stringify({ languages });
+  write('pagefind/pagefind-entry.json', entry);
+  const index = createHash('sha256').update(entry).digest('hex');
+  const table = JSON.stringify({ schema: 1, language: 'ja', index, rules: ['参照|先'] });
+  const hash = createHash('sha256').update(table).digest('hex');
+  const name = 'lumen-segments.ja.' + hash.slice(0, 16) + '.json';
+  write('pagefind/' + name, table);
+  for (const file of ['pagefind.js', 'pagefind-worker.js']) {
+    write('pagefind/' + file, JSON.stringify({ path: name, digest: hash, index }));
+  }
 
   for (const code of locales) {
     const rows = routes.map(route => {
@@ -155,6 +164,15 @@ test('uses the real Pages directory URL for relative links and checks canonical 
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /incorrect canonical URL/);
   assert.match(bad.stderr, /CNAME does not match/);
+});
+
+test('rejects a previous Japanese segmentation table even if language counts are unchanged', (t) => {
+  const { read, write, check } = fixture(t);
+  const path = 'pagefind/pagefind-entry.json';
+  write(path, JSON.stringify({ ...JSON.parse(read(path)), version: 'another generation' }));
+  const result = check();
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /segmentation table does not match/);
 });
 
 test('a localized page cannot reuse a stale card or advertise a second preview', (t) => {

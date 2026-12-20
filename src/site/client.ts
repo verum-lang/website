@@ -1,15 +1,15 @@
 import '@omnitron-dev/prism/components/research/styles.css';
 import './site.css';
-import React, { lazy, useEffect, useState } from 'react';
+import React, { lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { DocSectionNav } from '@omnitron-dev/lumen-ui/layout';
 import { LumenShell } from '@omnitron-dev/lumen-ui/runtime';
 import { LumenSearchDialog } from '@omnitron-dev/lumen-ui/search';
 import { PrismProvider, usePrismContext } from '@omnitron-dev/prism/core';
-import { AdaptiveSidebar } from './sidebar.tsx';
+import { SectionDrawer } from './sidebar.tsx';
 import { verumTheme } from './theme.ts';
 import type { documentIslands } from './islands.ts';
-import { OpenSearch, SearchTrigger } from './search-trigger.tsx';
+import { SearchControls, SearchTrigger } from './search-trigger.tsx';
 import { ThemeSelector } from './theme-selector.tsx';
 import { LocaleSelector } from './locale-selector.tsx';
 import { MobileNavigation } from './navigation.tsx';
@@ -29,7 +29,7 @@ const lazyDocuments = {
 
 const islands = {
   ...lazyDocuments,
-  AdaptiveSidebar,
+  SectionDrawer,
   MobileNavigation,
   DocSectionNav,
   MermaidDiagram: lazy(() => import('@omnitron-dev/lumen-ui').then(m => ({ default: m.MermaidDiagram }))),
@@ -52,6 +52,8 @@ function SiteClient() {
   const theme = prismTheme.palette.mode;
   const locale = resolveLocale(document.documentElement.lang);
   const [searchOpen, setSearchOpen] = useState(false);
+  const headerButton = useRef<HTMLButtonElement>(null);
+  const search = useMemo(() => ({ headerButton, open: () => setSearchOpen(true) }), []);
 
   useEffect(() => {
     const open = () => setSearchOpen(true);
@@ -70,13 +72,14 @@ function SiteClient() {
   }, []);
 
   return React.createElement(
-    OpenSearch.Provider,
-    { value: () => setSearchOpen(true) },
+    SearchControls.Provider,
+    { value: search },
     React.createElement(
       LumenShell,
       { theme, locale, currentPath: location.pathname, islands, disablePrismProvider: true },
       React.createElement(LumenSearchDialog, {
         open: searchOpen,
+        returnFocusRef: headerButton,
         onClose: () => setSearchOpen(false),
         locale,
         pagefindLanguage: locale,

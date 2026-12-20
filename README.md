@@ -17,7 +17,7 @@ pnpm install --frozen-lockfile
 
 ## GitHub Pages
 
-Pushes to `main` enter a release queue. GitHub Actions installs the locked dependencies, builds the site, runs the browser suite, checks the Pages archive and deploys it to [verum-lang.org](https://verum-lang.org/). A failed build stops before deployment. The final job checks the live manifest against the exact upload and verifies the home, search and introductory pages, title indexes, Pagefind metadata, WebAssembly modules and language filters. It also verifies a sample of full-text index and result files for each language. A failed live check reports a problem with the deployed site and does not roll it back.
+Pushes to `main` enter a release queue. GitHub Actions installs the locked dependencies, builds the site, runs the browser suite, checks the Pages archive and deploys it to [verum-lang.org](https://verum-lang.org/). A failed build stops before deployment. The final job checks the live manifest against the exact upload and verifies the home, search and introductory pages, title indexes, Pagefind metadata, WebAssembly modules, language filters and the Japanese segmentation table. It also verifies a sample of full-text index and result files for each language. A failed live check reports a problem with the deployed site and does not roll it back.
 
 The source build uses the dedicated registry reader `verum_website_ci`. Set `OMNITRON_REGISTRY_READ_USER` as an Actions variable and `OMNITRON_REGISTRY_READ_PASSWORD` as a repository Actions secret available to the build job. Keep the reader's package permissions in sync with the lockfile, including pnpm itself. Pull requests run public checks without using registry credentials.
 
@@ -53,7 +53,7 @@ omnitron stack start verum-docs dev --working-tree
 2. `python3 scripts/check-no-internal-artefacts.py` — enforces zero internal artefacts (commit hashes, tracker numbers, FV labels, test/LOC counts). The public-content job checks out the public Verum history for commit and crate references. Locally, supply `--verum-repo PATH` if Verum is outside the sibling directory.
 3. `python3 scripts/check-doc-freshness-labels.py` — enforces zero dated status/freshness labels in reference docs.
 4. `pnpm exec lumen build` — compiles all docs and pages with `onBrokenLinks: 'throw'`, `onBrokenAnchors: 'throw'`, and the native `translationGate` and `conformanceGate`. Missing translations, stale canonical hashes, duplicate English article text, mismatched public routes and inconsistent module status stop the build before rendering.
-5. `node scripts/check-routes.js` — audits every emitted HTML file, meta description, unique IDs, internal links/anchors, exact 1-to-1 route parity across all 8 locales (`en`, `ru`, `uk`, `es`, `fr`, `de`, `ja`, `zh`), zero GitHub Pages directory collisions, heading IDs, language alternates, Pagefind counts, the destinations and hashes of each localized title index, and all 20 EN+RU Studio theme captures.
+5. `node scripts/check-routes.js` — audits every emitted HTML file, meta description, unique IDs, internal links/anchors, exact 1-to-1 route parity across all 8 locales (`en`, `ru`, `uk`, `es`, `fr`, `de`, `ja`, `zh`), zero GitHub Pages directory collisions, heading IDs, language alternates, Pagefind counts, the destinations and hashes of each localized title index, the Japanese segmentation table and its references from both Pagefind clients, and all 20 EN+RU Studio theme captures.
 6. `python3 scripts/check-rendered-docs.py` — checks for leaked JSX/imports, validates table widths including row and column spans, and compares each rendered status panel with the metadata read by Lumen. The panel must follow the page title.
 7. `python3 scripts/check-pages-artifact.py` — checks the uncompressed Pages archive, including tar padding, against a 1,000,000,000-byte budget. CI also compares every file in the uploaded tar with the build before deployment.
 
@@ -61,11 +61,17 @@ Run `node --test scripts/test-translations.mjs scripts/test-check-routes.js scri
 
 ## Search and rendering
 
-The current page language selects the Lumen search dialog, Pagefind index and title index. Exact title and first-heading matches take priority over body matches. Queries wait 90 ms after typing, or until IME composition ends. The dialog reuses successful results within the same session. If a Pagefind index or language filter fails to load, Lumen retries the failed file once. A second failure displays a localized error. The reader can search again in the same dialog.
+The current page language selects the Lumen search dialog, Pagefind index and title index. Exact title and first-heading matches take priority over body matches. Queries wait 90 ms after typing, or until IME composition ends. The dialog reuses successful results within the same session. If a Pagefind index, language filter or result fragment fails to load, Lumen retries the failed file once. A second failure displays a localized error. The reader can search again in the same dialog.
 
-Quotation marks request exact phrase matching. When a single quoted CJK phrase returns no matches, Lumen checks up to 14 full-text candidates in the same language. It accepts only contiguous matches after removing zero-width word separators and normalizing Unicode to NFC. A matching passage outside that candidate set can still be missed.
+For unquoted Chinese and Japanese passages, Lumen uses the proximity of matching words to select up to 14 results in the current language. It promotes contiguous matches while keeping other relevant pages available.
+
+For Japanese queries, Lumen loads a compact table of word boundaries from the indexed text. Both the worker and the main thread verify the table against the current index. A failed load leaves the dialog available for a retry.
+
+Quotation marks request exact phrase matching. When a single quoted CJK phrase returns no matches, Lumen uses the same proximity information to check up to 14 full-text candidates. It accepts only contiguous matches after removing zero-width word separators and normalizing Unicode to NFC. A matching passage outside that candidate set can still be missed.
 
 The home page keeps its navigation, links and examples in the original HTML so keyboard focus survives client startup. Lumen activates the Studio gallery and architecture matrix separately as they approach the viewport.
+
+The desktop documentation index keeps its server-rendered links and groups when JavaScript starts. The mobile drawer uses the same entries. Keyboard focus returns to the search button in the header if a change of viewport has hidden the original drawer button.
 
 The site uses static Prism themes. Lumen shares their server-rendered CSS and caches theme creation for the duration of a build. Revisit `cacheSsrThemes` if theme options ever depend on the current document.
 

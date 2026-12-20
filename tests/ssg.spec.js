@@ -35,15 +35,31 @@ test('documentation shares one responsive sidebar and defers unrelated features'
   await page.goto('/docs/intro/');
   const sidebar = page.locator('[data-lumen-island="documentation-navigation"]');
   await expect(sidebar).toHaveCount(1);
-  await expect(page.locator('.section-index')).toHaveCount(0);
-  await expect(sidebar.locator('a[aria-current="page"]')).toHaveAttribute('href', '/docs/intro');
+  const index = page.locator('.section-index');
+  await expect(index).toBeVisible();
+  await expect(sidebar).toBeHidden();
+  await expect(index.locator('a[aria-current="page"]')).toHaveAttribute('href', '/docs/intro');
   await expect(page.locator('[data-open-search]')).toBeEnabled();
   expect(scripts.filter(path => /\/(?:home|studio-gallery|verum-architecture)[.-]|\/pagefind\//.test(path))).toEqual([]);
   await page.setViewportSize({ width: 375, height: 812 });
+  await expect(index).toBeHidden();
   await sidebar.getByRole('button', { name: 'In this section' }).click();
   await expect(page.getByRole('dialog').getByRole('link', { name: 'Installation', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
   await page.setViewportSize({ width: 1280, height: 900 });
-  await expect(sidebar.locator('a[aria-current="page"]')).toHaveAttribute('href', '/docs/intro');
+  await expect(index).toBeVisible();
+  await expect(sidebar).toBeHidden();
+  await expect(index.locator('a[aria-current="page"]')).toHaveAttribute('href', '/docs/intro');
+});
+
+test('mobile documentation links work without JavaScript', async ({ browser }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 320, height: 610 } });
+  try {
+    await page.goto('/docs/intro/');
+    await page.locator('.section-index').getByRole('link', { name: 'Installation', exact: true }).click();
+    await expect(page).toHaveURL(/\/docs\/getting-started\/installation\/?$/);
+  } finally {
+    await page.close();
+  }
 });

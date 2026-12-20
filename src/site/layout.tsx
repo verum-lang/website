@@ -363,14 +363,18 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
               className={docLayoutClass}
               sidebar={
                 items.length ? (
-                  <PortalIslandHost
-                    islandId="documentation-navigation"
-                    component="AdaptiveSidebar"
-                    hydrate="load"
-                    props={sidebarProps}
-                  >
+                  <>
+                    <PortalIslandHost
+                      className="section-drawer"
+                      islandId="documentation-navigation"
+                      component="SectionDrawer"
+                      hydrate="load"
+                      props={sidebarProps}
+                    >
+                      {null}
+                    </PortalIslandHost>
                     <SectionIndex {...sidebarProps} />
-                  </PortalIslandHost>
+                  </>
                 ) : undefined
               }
               sectionNav={

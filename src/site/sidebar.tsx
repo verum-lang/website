@@ -1,6 +1,5 @@
-import React, { useMemo } from 'react';
-import { useMediaQuery } from '@omnitron-dev/prism/core';
-import { DocSidebar, type DocSidebarItem } from '@omnitron-dev/prism/components/doc-layout';
+import React, { useMemo, useRef } from 'react';
+import { useDocSidebarScroll, type DocSidebarItem } from '@omnitron-dev/prism/components/doc-layout';
 import { SITE_STRINGS, type SiteLocale } from './i18n.ts';
 import { SectionNavigation } from './navigation.tsx';
 
@@ -25,20 +24,15 @@ function sidebarItems(entries: Entry[], group = 'root'): DocSidebarItem[] {
   });
 }
 
-export function AdaptiveSidebar({ entries, activePath, title, locale }: SectionProps) {
-  const narrow = useMediaQuery('(max-width: 960px)', { noSsr: true });
+// The drawer shares the server navigation's entries. Only the trigger and
+// dialog use a portal so hydration cannot replace a link during a gesture.
+export function SectionDrawer({ entries, activePath, title, locale }: SectionProps) {
   const items = useMemo(() => sidebarItems(entries), [entries]);
-  const props = { items, activeId: activePath, title };
-  if (narrow) return <SectionNavigation {...props} locale={locale} />;
-  return (
-    <nav aria-label={SITE_STRINGS[locale].docSectionsAria}>
-      <DocSidebar {...props} />
-    </nav>
-  );
+  const index = useRef<HTMLElement | null>(document.getElementById('section-index'));
+  useDocSidebarScroll(index, { title, firstItem: items[0]?.id, activeId: activePath });
+  return <SectionNavigation items={items} activeId={activePath} title={title} locale={locale} />;
 }
 
-// One set of native links for crawlers, keyboard users and script-free readers.
-// Lumen retains these children until the responsive Prism island is mounted.
 export function SectionIndex({ entries, activePath, title, locale }: SectionProps) {
   function links(nodes: Entry[]): React.ReactNode {
     return nodes.map(([label, target], index) => typeof target === 'string' ? (
@@ -52,7 +46,7 @@ export function SectionIndex({ entries, activePath, title, locale }: SectionProp
   }
 
   return (
-    <nav aria-label={SITE_STRINGS[locale].docSectionsAria} className="section-index">
+    <nav id="section-index" aria-label={SITE_STRINGS[locale].docSectionsAria} className="section-index">
       <strong>{title}</strong>
       {links(entries)}
     </nav>

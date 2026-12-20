@@ -1,3 +1,4 @@
+import { checkSegments, segmentFile } from './check-segments.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { resolve, relative, join } from 'node:path';
@@ -314,7 +315,9 @@ function checkTitles(locale, files) {
 }
 
 try {
-  const { languages } = JSON.parse(readFileSync(join(output, 'pagefind/pagefind-entry.json'), 'utf8'));
+  const read = name => readFileSync(join(output, 'pagefind', name));
+  const entry = read('pagefind-entry.json');
+  const { languages } = JSON.parse(entry);
   const files = readdirSync(join(output, 'pagefind'));
   for (const [locale, count] of Object.entries(localeCounts)) {
     checkTitles(locale, files);
@@ -324,6 +327,8 @@ try {
   for (const language of Object.keys(languages ?? {})) {
     if (!locales.includes(language)) fail(`Unexpected Pagefind language: ${language}`);
   }
+  const name = segmentFile(files);
+  checkSegments(name, read(name), entry, ['pagefind.js', 'pagefind-worker.js'].map(file => [file, read(file)]));
 } catch (error) {
   fail(`Cannot verify search indexes: ${error.message}`);
 }

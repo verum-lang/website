@@ -337,15 +337,8 @@ export function VerumArchitectureModel({ locale: rawLocale }: { locale?: string 
     <Box
       component="section"
       aria-label={data.aria}
-      sx={{
-        border: 1,
-        borderColor: 'divider',
-        borderRadius: 1,
-        backgroundColor: 'background.paper',
-        minWidth: 0,
-        overflow: 'hidden',
-        my: 3,
-      }}
+      className="architecture-matrix"
+      sx={{ borderRadius: 1, backgroundColor: 'background.paper' }}
     >
       <Box sx={{ px: 2.5, pt: 2, pb: 0.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
         <Typography variant="overline" color="text.secondary">
@@ -363,11 +356,18 @@ export function VerumArchitectureModel({ locale: rawLocale }: { locale?: string 
           label: tab.label,
           disabled: !interactive,
           content: (
-            <Box sx={{ px: { xs: 1.5, sm: 2.5 }, pb: 2 }}>
+            <Box className="matrix-panel">
               <Typography variant="body2" color="text.secondary" sx={{ pb: 2, lineHeight: 1.75, maxWidth: '78ch' }}>
                 {tab.summary}
               </Typography>
-              <TableContainer tabIndex={0} aria-label={tab.label}>
+              <TableContainer
+                className="matrix-scroll"
+                role="region"
+                tabIndex={0}
+                aria-label={tab.label}
+                data-lumen-focus={`matrix-${tab.id}`}
+                data-lumen-scroll={`matrix-${tab.id}`}
+              >
                 <Table size="small" sx={{ '& th, & td': { px: { xs: 1, sm: 1.5 }, py: 1.25 } }}>
                   <TableHead>
                     <TableRow>
@@ -379,7 +379,7 @@ export function VerumArchitectureModel({ locale: rawLocale }: { locale?: string 
                   <TableBody>
                     {tab.rows.map((row) => (
                       <TableRow key={row.subject}>
-                        <TableCell component="th" scope="row" sx={{ minWidth: 180 }}>
+                        <TableCell component="th" scope="row">
                           <Typography variant="body2" sx={{ fontFamily: 'var(--verum-font-mono)', fontWeight: 600, display: 'block' }}>
                             {row.subject}
                           </Typography>

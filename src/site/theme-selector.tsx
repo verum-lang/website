@@ -26,6 +26,7 @@ export function ThemeSelector({ locale = 'en' }: { locale?: SiteLocale }) {
       </IconButton>
       <Menu
         {...menuProps}
+        aria-label={strings.themeLabel}
         minWidth={190}
         items={modes.map((mode) => ({
           key: mode,
