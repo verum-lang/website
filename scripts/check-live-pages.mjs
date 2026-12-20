@@ -33,26 +33,42 @@ export async function verifyPublication(expected, request = fetch, sleep = wait)
   const manifest = JSON.parse(await read('asset-manifest.json',
     bytes => hash(bytes, 'hex') === expected, request, sleep));
   const paths = new Map(Object.values(manifest).filter(entry => entry?.sri).map(entry => [entry.path, entry]));
-  const targets = new Set(['pagefind/pagefind.js', 'pagefind/pagefind-worker.js', 'pagefind/pagefind-entry.json']);
+  async function checked(path) {
+    const entry = paths.get(path);
+    if (!entry) throw new Error('Missing from release manifest: ' + path);
+    return read(path.replace(/index\.html$/, ''), bytes => bytes.length === entry.sizeBytes &&
+      'sha256-' + hash(bytes, 'base64') === entry.sri, request, sleep);
+  }
+
+  const metadata = JSON.parse(await checked('pagefind/pagefind-entry.json'));
+  const targets = new Set(['pagefind/pagefind.js', 'pagefind/pagefind-worker.js']);
   const files = [...paths.keys()];
   for (const locale of languages) {
     const prefix = locale === 'en' ? '' : locale + '/';
     for (const page of ['index.html', 'search/index.html', 'docs/intro/index.html']) targets.add(prefix + page);
-    for (const [start, end] of [['lumen-titles.' + locale + '.', '.json'], ['pagefind.' + locale + '_', '.pf_meta']]) {
-      const matches = files.filter(path => path.startsWith('pagefind/' + start) && path.endsWith(end));
-      if (matches.length !== 1) throw new Error('Expected one ' + start + ' index for ' + locale);
-      targets.add(matches[0]);
+    const info = metadata.languages?.[locale];
+    if (!info?.hash?.startsWith(locale + '_')) throw new Error('Missing Pagefind metadata for ' + locale);
+    targets.add('pagefind/pagefind.' + info.hash + '.pf_meta');
+    targets.add('pagefind/wasm.' + (info.wasm || 'unknown') + '.pagefind');
+    const titles = files.filter(path => path.startsWith('pagefind/lumen-titles.' + locale + '.') && path.endsWith('.json'));
+    if (titles.length !== 1) throw new Error('Expected one title index for ' + locale);
+    targets.add(titles[0]);
+
+    // A working title index can hide an unavailable full-text index.
+    // Fetch every language filter and sample one index and result per locale.
+    for (const kind of ['filter', 'index', 'fragment']) {
+      const parts = files.filter(path => path.startsWith('pagefind/' + kind + '/' + locale + '_') &&
+        path.endsWith('.pf_' + kind));
+      if (!parts.length) throw new Error('Missing search ' + kind + ' for ' + locale);
+      if (kind === 'fragment' && parts.length !== info.page_count) {
+        throw new Error('Pagefind fragment count differs from page count for ' + locale);
+      }
+      for (const path of kind === 'filter' ? parts : [parts.sort()[0]]) targets.add(path);
     }
   }
 
-  for (const path of targets) {
-    const entry = paths.get(path);
-    if (!entry) throw new Error('Missing from release manifest: ' + path);
-    const route = path.replace(/index\.html$/, '');
-    await read(route, bytes => bytes.length === entry.sizeBytes &&
-      'sha256-' + hash(bytes, 'base64') === entry.sri, request, sleep);
-  }
-  return targets.size;
+  for (const path of targets) await checked(path);
+  return targets.size + 1;
 }
 
 if (import.meta.main) {

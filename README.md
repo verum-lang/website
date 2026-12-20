@@ -17,7 +17,7 @@ pnpm install --frozen-lockfile
 
 ## GitHub Pages
 
-Pushes to `main` enter a release queue. GitHub Actions installs the locked dependencies, builds the site, runs the browser suite, checks the Pages archive and deploys it to [verum-lang.org](https://verum-lang.org/). A failed build stops before deployment. The final job checks the live manifest against the exact upload and verifies the home, search and introductory pages, title indexes and Pagefind metadata in every language. A failed live check reports a problem with the deployed site and does not roll it back.
+Pushes to `main` enter a release queue. GitHub Actions installs the locked dependencies, builds the site, runs the browser suite, checks the Pages archive and deploys it to [verum-lang.org](https://verum-lang.org/). A failed build stops before deployment. The final job checks the live manifest against the exact upload and verifies the home, search and introductory pages, title indexes, Pagefind metadata, WebAssembly modules and language filters. It also verifies a sample of full-text index and result files for each language. A failed live check reports a problem with the deployed site and does not roll it back.
 
 The source build uses the dedicated registry reader `verum_website_ci`. Set `OMNITRON_REGISTRY_READ_USER` as an Actions variable and `OMNITRON_REGISTRY_READ_PASSWORD` as a repository Actions secret available to the build job. Keep the reader's package permissions in sync with the lockfile, including pnpm itself. Pull requests run public checks without using registry credentials.
 

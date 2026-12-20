@@ -6,19 +6,25 @@ import { verifyPublication } from './check-live-pages.mjs';
 function fixture(change = () => {}) {
   const files = {};
   const bodies = new Map();
-  const add = path => {
-    const body = Buffer.from('verified ' + path);
+  const add = (path, content = 'verified ' + path) => {
+    const body = Buffer.from(content);
     const sri = 'sha256-' + createHash('sha256').update(body).digest('base64');
     files[path] = { path, sizeBytes: body.length, sri };
     bodies.set('/' + path.replace(/index\.html$/, ''), body);
   };
+  const languages = {};
   for (const lang of ['en', 'ru', 'uk', 'es', 'fr', 'de', 'ja', 'zh']) {
     const prefix = lang === 'en' ? '' : lang + '/';
     for (const dir of ['', 'search/', 'docs/intro/']) add(prefix + dir + 'index.html');
     add('pagefind/lumen-titles.' + lang + '.f1aa.json');
+    languages[lang] = { hash: lang + '_b32', wasm: lang === 'en' ? 'en' : null, page_count: 1 };
     add('pagefind/pagefind.' + lang + '_b32.pf_meta');
+    for (const kind of ['index', 'fragment', 'filter']) {
+      add('pagefind/' + kind + '/' + lang + '_one.pf_' + kind);
+    }
   }
-  for (const name of ['pagefind.js', 'pagefind-worker.js', 'pagefind-entry.json']) add('pagefind/' + name);
+  add('pagefind/pagefind-entry.json', JSON.stringify({ languages }));
+  for (const name of ['pagefind.js', 'pagefind-worker.js', 'wasm.en.pagefind', 'wasm.unknown.pagefind']) add('pagefind/' + name);
   change(files, add);
   const manifest = JSON.stringify(files);
   bodies.set('/asset-manifest.json', manifest);
@@ -44,8 +50,8 @@ test('waits for the published manifest and retries only unavailable or stale fil
       if (url === '/pagefind/pagefind.ja_b32.pf_meta') return new Response('', { status: 503 });
     }
   });
-  assert.equal(count, 43);
-  assert.equal(calls.size, 44);
+  assert.equal(count, 69);
+  assert.equal(calls.size, 70);
   assert.deepEqual(delays, [2000, 2000, 2000]);
   assert.equal(calls.get('/ru/search/'), 1);
   assert.equal(calls.get('/pagefind/pagefind.ja_b32.pf_meta'), 2);
@@ -64,7 +70,20 @@ test('rejects a corrupt title index even with a correct status and length', asyn
 });
 
 test('rejects missing or ambiguous indexes and missing localized routes', async () => {
-  await assert.rejects(fixture(files => { delete files['pagefind/pagefind.de_b32.pf_meta']; }).verify(), /index for de/);
+  await assert.rejects(fixture(files => { delete files['pagefind/pagefind.de_b32.pf_meta']; }).verify(), /pagefind\.de_b32\.pf_meta/);
   await assert.rejects(fixture((_, add) => add('pagefind/lumen-titles.zh.other.json')).verify(), /index for zh/);
   await assert.rejects(fixture(files => { delete files['es/search/index.html']; }).verify(), /es\/search/);
+});
+
+test('checks shared runtimes, language filters and full-text data independently of titles', async () => {
+  const { verify, calls } = fixture((_, add) => add('pagefind/filter/ru_second.pf_filter'));
+  await verify();
+  assert.equal(calls.get('/pagefind/wasm.unknown.pagefind'), 1);
+  assert.equal(calls.get('/pagefind/filter/ru_second.pf_filter'), 1);
+  assert.equal(calls.get('/pagefind/index/uk_one.pf_index'), 1);
+  assert.equal(calls.get('/pagefind/fragment/de_one.pf_fragment'), 1);
+  await assert.rejects(fixture(files => { delete files['pagefind/filter/es_one.pf_filter']; }).verify(), /filter for es/);
+  await assert.rejects(fixture((_, add) => add('pagefind/fragment/fr_duplicate.pf_fragment')).verify(), /count for fr/);
+  await assert.rejects(fixture().verify(path => path.endsWith('.pf_index')
+    ? new Response('', { status: 503 }) : undefined), /pf_index.*HTTP 503/);
 });
