@@ -199,6 +199,8 @@ It does not compare a type-name string index with a variant tag.
 See [language/patterns](/docs/language/patterns) and
 [language/active-patterns](/docs/language/active-patterns).
 
+:::
+
 ## The `as` operator
 
 `as` performs a **value conversion** — not a raw reinterpret:

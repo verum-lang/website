@@ -4,7 +4,7 @@ title: Operatoren
 description: Vollständige Operatortabelle — Präzedenz, Assoziativität, Überladungsprotokoll.
 locale: "de"
 canonicalId: "reference/operators"
-canonicalSha256: "153f5d9181b9b0f4"
+canonicalSha256: "24bf53a3ac664b35"
 slug: "/de/docs/reference/operators"
 ---
 
@@ -202,6 +202,8 @@ Er vergleicht keinen Typnamen-String-Index mit einem Variantentag.
 
 Siehe [language/patterns](/de/docs/language/patterns) und
 [language/active-patterns](/de/docs/language/active-patterns).
+
+:::
 
 ## Der `as`-Operator {#the-as-operator}
 

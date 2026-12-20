@@ -4,7 +4,7 @@ title: Операторы
 description: Полная таблица операторов — приоритет, ассоциативность, протокол перегрузки.
 locale: "ru"
 canonicalId: "reference/operators"
-canonicalSha256: "153f5d9181b9b0f4"
+canonicalSha256: "24bf53a3ac664b35"
 slug: "/ru/docs/reference/operators"
 ---
 
@@ -202,6 +202,8 @@ if x is not None             { use(x); }             // отрицание
 
 См. [language/patterns](/ru/docs/language/patterns) и
 [language/active-patterns](/ru/docs/language/active-patterns).
+
+:::
 
 ## Оператор `as` {#the-as-operator}
 

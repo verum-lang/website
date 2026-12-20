@@ -4,7 +4,7 @@ title: ビルドシステム
 description: "Verum ドキュメント：ビルドシステム。"
 locale: "ja"
 canonicalId: "tooling/build-system"
-canonicalSha256: "b6d4c34254087783"
+canonicalSha256: "bce2e3bae02ea545"
 slug: "/ja/docs/tooling/build-system"
 ---
 
@@ -97,13 +97,13 @@ extern {
 
 ```verum
 mount core.meta.contexts.{BuildAssets, CompileDiag};
-mount core.meta.span.{Span};
+mount core.meta.span.{MetaSpan};
 
 meta fn schema_text() -> Text using [BuildAssets, CompileDiag] {
     match BuildAssets.load_text("assets/schema.sql") {
         Result.Ok(text) => text,
         Result.Err(_) => {
-            CompileDiag.emit_error("assets/schema.sql is missing", Span.call_site());
+            CompileDiag.emit_error("assets/schema.sql is missing", MetaSpan.call_site());
             ""
         }
     }

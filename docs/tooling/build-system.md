@@ -102,13 +102,13 @@ diagnostic instead of a failed process:
 
 ```verum
 mount core.meta.contexts.{BuildAssets, CompileDiag};
-mount core.meta.span.{Span};
+mount core.meta.span.{MetaSpan};
 
 meta fn schema_text() -> Text using [BuildAssets, CompileDiag] {
     match BuildAssets.load_text("assets/schema.sql") {
         Result.Ok(text) => text,
         Result.Err(_) => {
-            CompileDiag.emit_error("assets/schema.sql is missing", Span.call_site());
+            CompileDiag.emit_error("assets/schema.sql is missing", MetaSpan.call_site());
             ""
         }
     }

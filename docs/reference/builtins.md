@@ -287,7 +287,7 @@ In the grammar, `select_any` reserves the dynamic-race call name; in
 `select { ... }` expression for heterogeneous branches):
 
 ```verum
-mount core.async.{select_all, SelectAllResult, SelectError};
+mount core.async.select.{select_all, SelectAllResult, SelectError};
 
 async fn first_response<T, F: Future<Output = T>>(
     futures: List<F>,

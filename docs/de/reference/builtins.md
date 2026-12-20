@@ -4,7 +4,7 @@ title: Eingebaute Funktionen
 description: Autoritatives Verzeichnis der vom Compiler bereitgestellten eingebauten Funktionen, primitiven Typen und makrolosen Sprachkonstrukte von Verum.
 locale: "de"
 canonicalId: "reference/builtins"
-canonicalSha256: "f68a723b8fc1cd64"
+canonicalSha256: "3176c607114cf8ba"
 slug: "/de/docs/reference/builtins"
 ---
 
@@ -300,7 +300,7 @@ abgeschlossene Future einer Liste durch `select_all` bereitgestellt (neben
 `select { ... }`-Ausdruck für heterogene Zweige):
 
 ```verum
-mount core.async.{select_all, SelectAllResult, SelectError};
+mount core.async.select.{select_all, SelectAllResult, SelectError};
 
 async fn first_response<T, F: Future<Output = T>>(
     futures: List<F>,

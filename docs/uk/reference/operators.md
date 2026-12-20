@@ -4,7 +4,7 @@ title: Оператори
 description: Повна таблиця операторів — пріоритет, асоціативність, протокол перевантаження.
 locale: "uk"
 canonicalId: "reference/operators"
-canonicalSha256: "153f5d9181b9b0f4"
+canonicalSha256: "24bf53a3ac664b35"
 slug: "/uk/docs/reference/operators"
 ---
 
@@ -202,6 +202,8 @@ if x is not None             { use(x); }             // заперечення
 
 Див. [language/patterns](/uk/docs/language/patterns) і
 [language/active-patterns](/uk/docs/language/active-patterns).
+
+:::
 
 ## Оператор `as` {#the-as-operator}
 

@@ -4,7 +4,7 @@ title: "Вбудовані функції"
 description: "Авторитетний реєстр вбудованих функцій, наданих компілятором Verum, примітивних типів і мовних конструкцій без макросів."
 locale: "uk"
 canonicalId: "reference/builtins"
-canonicalSha256: "f68a723b8fc1cd64"
+canonicalSha256: "3176c607114cf8ba"
 slug: "/uk/docs/reference/builtins"
 ---
 
@@ -297,7 +297,7 @@ async fn join_all<T, F: Future<Output = T>>(futures: List<F>) -> List<T>;
 виразом `select { ... }` для різнорідних гілок):
 
 ```verum
-mount core.async.{select_all, SelectAllResult, SelectError};
+mount core.async.select.{select_all, SelectAllResult, SelectError};
 
 async fn first_response<T, F: Future<Output = T>>(
     futures: List<F>,

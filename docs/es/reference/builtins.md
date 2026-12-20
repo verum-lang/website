@@ -4,7 +4,7 @@ title: Funciones integradas
 description: Registro autorizado de las funciones integradas proporcionadas por el compilador de Verum, los tipos primitivos y las construcciones del lenguaje sin macros.
 locale: "es"
 canonicalId: "reference/builtins"
-canonicalSha256: "f68a723b8fc1cd64"
+canonicalSha256: "3176c607114cf8ba"
 slug: "/es/docs/reference/builtins"
 ---
 
@@ -299,7 +299,7 @@ proporciona `select_all` (junto con `select_either` y `race` para dos futuros, y
 la expresión integrada `select { ... }` para ramas heterogéneas):
 
 ```verum
-mount core.async.{select_all, SelectAllResult, SelectError};
+mount core.async.select.{select_all, SelectAllResult, SelectError};
 
 async fn first_response<T, F: Future<Output = T>>(
     futures: List<F>,

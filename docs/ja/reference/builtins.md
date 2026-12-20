@@ -4,7 +4,7 @@ title: 組み込み関数
 description: コンパイラが提供する Verum の組み込み関数、プリミティブ型、およびマクロを用いない言語構文の正規リファレンス。
 locale: "ja"
 canonicalId: "reference/builtins"
-canonicalSha256: "f68a723b8fc1cd64"
+canonicalSha256: "3176c607114cf8ba"
 slug: "/ja/docs/reference/builtins"
 ---
 
@@ -292,7 +292,7 @@ async fn join_all<T, F: Future<Output = T>>(futures: List<F>) -> List<T>;
 異種の分岐を扱う組み込み `select { ... }` 式とあわせて用意されています）：
 
 ```verum
-mount core.async.{select_all, SelectAllResult, SelectError};
+mount core.async.select.{select_all, SelectAllResult, SelectError};
 
 async fn first_response<T, F: Future<Output = T>>(
     futures: List<F>,

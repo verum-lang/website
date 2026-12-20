@@ -4,7 +4,7 @@ title: Opérateurs
 description: Tableau complet des opérateurs — précédence, associativité et protocole de surcharge.
 locale: "fr"
 canonicalId: "reference/operators"
-canonicalSha256: "153f5d9181b9b0f4"
+canonicalSha256: "24bf53a3ac664b35"
 slug: "/fr/docs/reference/operators"
 ---
 
@@ -201,6 +201,8 @@ Il ne compare pas un indice de chaîne de nom de type avec une étiquette de var
 
 Voir [language/patterns](/fr/docs/language/patterns) et
 [language/active-patterns](/fr/docs/language/active-patterns).
+
+:::
 
 ## L’opérateur `as` {#the-as-operator}
 

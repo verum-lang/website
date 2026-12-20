@@ -4,7 +4,7 @@ title: 内置函数
 description: Verum 编译器提供的内置函数、基础类型与无宏语言构造的权威注册表。
 locale: "zh"
 canonicalId: "reference/builtins"
-canonicalSha256: "f68a723b8fc1cd64"
+canonicalSha256: "3176c607114cf8ba"
 slug: "/zh/docs/reference/builtins"
 ---
 
@@ -249,7 +249,7 @@ async fn join_all<T, F: Future<Output = T>>(futures: List<F>) -> List<T>;
 在语法中，`select_any` 保留了动态竞速（dynamic-race）调用名称；在 `core.async` 中，对 future 列表进行动态竞速由 `select_all` 提供（此外还有针对两个 future 的 `select_either` 和 `race`，以及针对异构分支的内置 `select { ... }` 表达式）：
 
 ```verum
-mount core.async.{select_all, SelectAllResult, SelectError};
+mount core.async.select.{select_all, SelectAllResult, SelectError};
 
 async fn first_response<T, F: Future<Output = T>>(
     futures: List<F>,

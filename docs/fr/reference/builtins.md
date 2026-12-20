@@ -4,7 +4,7 @@ title: Fonctions intégrées
 description: Registre de référence des fonctions intégrées fournies par le compilateur, des types primitifs et des constructions sans macros de Verum.
 locale: "fr"
 canonicalId: "reference/builtins"
-canonicalSha256: "f68a723b8fc1cd64"
+canonicalSha256: "3176c607114cf8ba"
 slug: "/fr/docs/reference/builtins"
 ---
 
@@ -300,7 +300,7 @@ dans `core.async`, la course dynamique sur une liste de futures est fournie par
 que de l’expression intégrée `select { ... }` pour les branches hétérogènes) :
 
 ```verum
-mount core.async.{select_all, SelectAllResult, SelectError};
+mount core.async.select.{select_all, SelectAllResult, SelectError};
 
 async fn first_response<T, F: Future<Output = T>>(
     futures: List<F>,

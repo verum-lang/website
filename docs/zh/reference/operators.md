@@ -4,7 +4,7 @@ title: 运算符
 description: 完整运算符表——优先级、结合性与可重载协议。
 locale: "zh"
 canonicalId: "reference/operators"
-canonicalSha256: "153f5d9181b9b0f4"
+canonicalSha256: "24bf53a3ac664b35"
 slug: "/zh/docs/reference/operators"
 ---
 
@@ -173,6 +173,8 @@ if x is not None             { use(x); }             // 取反
 类型测试会将值的运行时类型与声明类型进行比较，而不是将类型名称字符串索引与变体标签进行比较。
 
 请参阅 [language/patterns](/zh/docs/language/patterns) 与 [language/active-patterns](/zh/docs/language/active-patterns)。
+
+:::
 
 ## `as` 运算符 {#the-as-operator}
 

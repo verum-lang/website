@@ -4,7 +4,7 @@ title: 演算子
 description: 完全な演算子一覧 — 優先順位、結合性、オーバーロードプロトコル。
 locale: "ja"
 canonicalId: "reference/operators"
-canonicalSha256: "153f5d9181b9b0f4"
+canonicalSha256: "24bf53a3ac664b35"
 slug: "/ja/docs/reference/operators"
 ---
 
@@ -173,6 +173,8 @@ if x is not None             { use(x); }             // 否定
 型テストは値の実行時型と宣言された型を比較します。型名文字列のインデックスとバリアントタグを比較するわけではありません。
 
 [language/patterns](/ja/docs/language/patterns) および [language/active-patterns](/ja/docs/language/active-patterns) を参照してください。
+
+:::
 
 ## `as` 演算子 {#the-as-operator}
 

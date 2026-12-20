@@ -4,7 +4,7 @@ title: "Встроенные функции"
 description: "Нормативный реестр встроенных функций компилятора Verum, примитивных типов и безмакросных конструкций языка."
 locale: "ru"
 canonicalId: "reference/builtins"
-canonicalSha256: "f68a723b8fc1cd64"
+canonicalSha256: "3176c607114cf8ba"
 slug: "/ru/docs/reference/builtins"
 ---
 
@@ -300,7 +300,7 @@ async fn join_all<T, F: Future<Output = T>>(futures: List<F>) -> List<T>;
 встроенным выражением `select { ... }` для разнородных ветвей):
 
 ```verum
-mount core.async.{select_all, SelectAllResult, SelectError};
+mount core.async.select.{select_all, SelectAllResult, SelectError};
 
 async fn first_response<T, F: Future<Output = T>>(
     futures: List<F>,

@@ -4,7 +4,7 @@ title: Estructura del proyecto
 description: "Anatomía de un proyecto Verum: archivos, módulos, visibilidad y espacios de trabajo."
 locale: "es"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "a90802f4ae694339"
+canonicalSha256: "2b4c142b5333fe7f"
 slug: "/es/docs/getting-started/project-structure"
 ---
 
@@ -465,13 +465,13 @@ mensaje en `stderr`:
 
 ```verum
 mount core.meta.contexts.{BuildAssets, CompileDiag};
-mount core.meta.span.{Span};
+mount core.meta.span.{MetaSpan};
 
 meta fn schema_text() -> Text using [BuildAssets, CompileDiag] {
     match BuildAssets.load_text("assets/schema.sql") {
         Result.Ok(text) => text,
         Result.Err(_) => {
-            CompileDiag.emit_error("assets/schema.sql is missing", Span.call_site());
+            CompileDiag.emit_error("assets/schema.sql is missing", MetaSpan.call_site());
             ""
         }
     }
