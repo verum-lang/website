@@ -46,23 +46,25 @@ verum check [FILE] [OPTIONS]
 
 ### Flags
 
-| Flag            | Default | Effect                                                     |
-|-----------------|---------|-------------------------------------------------------------|
-| `--strict`      | —       | **Not accepted.** `verum check` rejects it. |
-| `--verbose`     | off     | Print per-module timing and cache hits.                    |
-| `--no-stdlib`   | —       | **Not accepted.** `verum check` rejects it. |
+| Flag              | Default | Effect                                                              |
+|-------------------|---------|---------------------------------------------------------------------|
+| `--workspace`     | off     | Check every cog in the workspace.                                   |
+| `--parse-only`    | off     | Parse syntax without running type checking.                         |
+| `--no-refinement` | off     | Disable refinement-type checking (overrides `[types].refinement`).  |
+| `--verbose`       | off     | Print per-module timing and diagnostic details.                     |
+
+`verum check` does not accept `--strict` or `--no-stdlib`; use `verum verify` when running the full verification pipeline.
 
 ### Exit codes
 
-| Code | Meaning                                                                  |
-|------|---------------------------------------------------------------------------|
-| 0    | Type-check passed; if `--strict`, all refinement obligations discharged. |
-| 1    | Type error.                                                               |
-| 2    | `--strict` refinement proof failure.                                      |
+| Code | Meaning              |
+|------|----------------------|
+| 0    | Type-check passed.   |
+| 1    | Parse or type error. |
 
-`check` is ~10-100× faster than `verify` because it skips the
-full verification pipeline (SMT invoked only for refinements when
-`--strict`). Use it in CI fast loops.
+`check` is much faster than `verify` because it skips the full formal
+verification pipeline. Use it in fast CI loops and run `verum verify`
+when discharging proof obligations.
 
 ---
 
@@ -87,26 +89,22 @@ project root.
 
 ### Strategy flags (layer 2: `VerifyStrategy`)
 
-:::caution{title="`--strategy` is not accepted"}
-`verum verify --strategy fast file.vr` exits with
-`error: unexpected argument '--strategy' found`. The whole table below
-describes a layer the shipped CLI does not expose — it is kept because
-the strategy names are the ones the verification engine uses
-internally, not because you can select one from the command line.
-
-What `verum verify` does accept for this axis today is `--mode`
+:::caution{title="`verum verify` does not expose a `--strategy` flag"}
+`verum verify` selects verification behaviour through `--mode`
 (`runtime` / `static` / `proof` / `cubical` / `dependent`), `--solver`,
-`--timeout` and `--budget`.
+`--timeout`, `--budget`, and `--ladder` (passing `--strategy` exits with an
+unexpected-argument error). The strategy names below are selected per
+declaration with `@verify(...)` attributes or via `verum build --verify <STRATEGY>`.
 :::
 
-| Flag                          | Maps to                | Timeout | Extras                              |
+| Attribute                     | Maps to                | Timeout | Extras                              |
 |-------------------------------|------------------------|---------|-------------------------------------|
-| `--strategy fast`             | `Fast`                 | 3 s     | Static encoding only.               |
-| `--strategy static` (default) | `Static`               | 30 s    | Single solver call.                 |
-| `--strategy formal`           | `Formal`               | 60 s    | Full tactic library.                |
-| `--strategy thorough`         | `Thorough`             | 300 s   | Portfolio race across solver adapters.        |
-| `--strategy certified`        | `Certified`            | 300 s   | Portfolio + kernel replay + cross-validation. |
-| `--strategy synthesize`       | `Synthesize`           | 600 s   | SyGuS body synthesis (requires `synth-fun` in the obligation). |
+| `@verify(fast)`               | `Fast`                 | 3 s     | Static encoding only.               |
+| `@verify(static)` (default)   | `Static`               | 30 s    | Single solver call.                 |
+| `@verify(formal)`             | `Formal`               | 60 s    | Full tactic library.                |
+| `@verify(thorough)`           | `Thorough`             | 300 s   | Portfolio race across solver adapters.        |
+| `@verify(certified)`          | `Certified`            | 300 s   | Portfolio + kernel replay + cross-validation. |
+| `@verify(synthesize)`         | `Synthesize`           | 600 s   | SyGuS body synthesis (requires `synth-fun` in the obligation). |
 
 ### Solver selection
 
@@ -118,20 +116,16 @@ What `verum verify` does accept for this axis today is `--mode`
 
 ### Timeout and budget
 
-| Flag                     | Meaning                                                      |
-|--------------------------|---------------------------------------------------------------|
-| `--timeout 60`           | Per-obligation timeout (seconds). Overrides strategy default. |
-| `--budget 5m`            | Total time budget for the entire `verify` run.                |
-| `--budget-policy {fail,skip}` | **Not accepted.** `--budget` is accepted; the policy switch is not. |
+| Flag            | Meaning                                                      |
+|-----------------|--------------------------------------------------------------|
+| `--timeout 60`  | Per-obligation timeout (seconds). Overrides strategy default. |
+| `--budget 5m`   | Total time budget for the entire `verify` run.               |
+
+`--budget` enforces a hard wall-clock budget (there is no separate `--budget-policy` CLI flag).
 
 ### Counterexamples
 
-See also [Counterexamples](./counterexamples.md).
-
-| Flag                               | Meaning                                                     |
-|------------------------------------|-------------------------------------------------------------|
-| `--counterexample {none,minimal,standard,full,json}` | **Not accepted.** Per-failure counterexample verbosity. |
-| `--minimize-timeout 30`            | **Not accepted.** Delta-debugging budget per counterexample. |
+See also [Counterexamples](./counterexamples.md). Counterexample reporting runs automatically on failed verification obligations and can be configured under `[verify]` in `verum.toml`. `verum verify` does not expose separate `--counterexample` or `--minimize-timeout` CLI flags; use `--dump-smt <DIR>` or `--solver-protocol` when inspecting raw solver queries.
 
 ### Profiling
 
@@ -357,9 +351,9 @@ typed AST and CBGR reachability graph.
 | `--escape`        | on      | CBGR tier-promotion escape analysis.                       |
 | `--context`       | on      | Context-system usage (missing `using [...]`, unused ctx).  |
 | `--refinement`    | on      | Refinement coverage ("which functions have refinements, which don't"). |
-| `--lifetime`      | —       | **Not accepted.** `verum analyze` rejects it. |
 | `--all`           | off     | Enable every sub-analysis.                                 |
-| `--json`          | —       | **Not accepted.** `verum analyze` rejects it. |
+
+`verum analyze` does not accept `--lifetime` or `--json`.
 
 `analyze` is complementary to `verify`. `verify` proves what you
 wrote; `analyze` reports what you could write to get better
@@ -381,8 +375,8 @@ went.
 |------------|----------------------------------------------------|
 | `--json`   | JSON output.                                       |
 | `--reset`  | Clear the cache.                                   |
-| `--top N`  | **Not accepted.** `verum smt-stats` rejects it. |
-| `--by-theory` | **Not accepted.** `verum smt-stats` rejects it. |
+
+`verum smt-stats` prints the session summary directly (with optional `--json` and `--reset`) and does not accept `--top` or `--by-theory`.
 
 Sample output:
 
@@ -438,14 +432,16 @@ important piece of context.
 verum audit [OPTIONS]
 ```
 
-| Flag                        | Effect                                                    |
-|-----------------------------|-----------------------------------------------------------|
-| `--framework-axioms`        | List all `@framework`-tagged axioms reachable from public API. |
-| `--admits`                  | **Not accepted.** `verum audit` rejects it. |
-| `--kernel-rules`            | List the 38 kernel inference rules (for audit). The TCB fragment (Var/Univ/Pi/Lam/App/Sigma/Pair/Fst/Snd) is the structural sub-roster; cubical, refinement, quotient, inductive, SMT/axiom, and Diakrisis rules layer on top. See the kernel's proof-tree rules, `KernelRule`. |
-| `--cone MODULE`             | **Not accepted.** Restrict to a module's transitive dependency cone. |
-| `--format {plain,json}`     | Output format.                                            |
-| `--since GIT_REF`           | **Not accepted.** Diff mode against a git ref. |
+| Flag                           | Effect                                                    |
+|--------------------------------|-----------------------------------------------------------|
+| `--framework-axioms`           | List all `@framework`-tagged axioms reachable from public API. |
+| `--kernel-rules`               | List the 38 kernel inference rules (for audit). The TCB fragment (Var/Univ/Pi/Lam/App/Sigma/Pair/Fst/Snd) is the structural sub-roster; cubical, refinement, quotient, inductive, SMT/axiom, and Diakrisis rules layer on top. See the kernel's proof-tree rules, `KernelRule`. |
+| `--proof-honesty`              | Audit proof bodies for vacuous obligations and unverified admits. |
+| `--trust-extension-report`     | Classify every kernel-soundness rule as `proved`, `discharged-by-framework`, or `admitted`. |
+| `--dependent-theorems <AXIOM>` | List every theorem whose transitive proof depends on `<AXIOM>`. |
+| `--format {plain,json}`        | Output format.                                            |
+
+`verum audit` does not accept `--admits`, `--cone`, or `--since`.
 
 Example:
 
@@ -543,12 +539,11 @@ The flags in this table are accepted by the CLI.
 ## 12. See also
 
 - [Gradual verification](./gradual-verification.md) — the two
-  layers behind `--mode` and `--strategy`.
+  layers behind `VerificationLevel` (`--mode`) and `VerifyStrategy` (`@verify(...)`).
 - [Trusted kernel](./trusted-kernel.md) — what `Certified` strategy
   does under the hood.
 - [SMT routing](./smt-routing.md) — how `--solver auto` picks
   backends.
-- [Counterexamples](./counterexamples.md) — interpreting the
-  `--counterexample` output.
+- [Counterexamples](./counterexamples.md) — interpreting counterexample output.
 - [Tooling → CLI](../tooling/cli.md) — the rest of the Verum CLI
   surface.

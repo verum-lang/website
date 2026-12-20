@@ -4,7 +4,7 @@ title: 性能指南
 description: 测量、理解并优化 Verum 程序的性能。
 locale: "zh"
 canonicalId: "guides/performance"
-canonicalSha256: "3c50b2d122ae2839"
+canonicalSha256: "054d29cff787be0f"
 slug: "/zh/docs/guides/performance"
 ---
 
@@ -157,17 +157,14 @@ fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
 
 ### 剖析引导优化（PGO） {#profile-guided-optimisation}
 
+`verum build` 目前不支持剖析引导优化（`--pgo`）。对于发布构建，请改用链接时优化（LTO）与构建配置档：
+
 ```bash
-verum build --release --pgo instrument   # 尚未实现 —— 见下文说明
-./target/release/myprog typical_workload
-verum build --release --pgo optimize     # 尚未实现 —— 见下文说明
+verum build --release --lto full
+verum build --profile release --lto thin
 ```
 
-:::warning{title="`--pgo` 并不存在"}
-`verum build --help` 中并未列出 `--pgo`。该命令实际提供的优化开关包括 `--release`、`--profile`、`--lto` 以及 `--emit-*` 系列参数；剖析引导优化（PGO）并不在其中，上述两遍构建流程的两个方向均未实现。此前本说明曾并列提及的 `--opt-level` 同样不被接受——执行 `verum build --opt-level 3` 会以 `error: unexpected argument '--opt-level' found` 退出。
-:::
-
-两遍式构建。典型收益：在分支密集型代码上可提升 10–20%。
+`verum build` 暴露 `--release`、`--profile <NAME>`、`--lto thin|full` 以及 `--emit-*` 检查标志（`--emit-llvm`、`--emit-asm`、`--emit-bc`、`--emit-vbc`）；命令行不接受 `--pgo` 或 `--opt-level`。
 
 ## 内存 / 分配 {#memory-allocation}
 

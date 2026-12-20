@@ -358,15 +358,15 @@ for the workflow see
 
 #### Domain-specific dispatcher band
 
-`verum audit` surfaces several focused dispatchers that route
-specific predicate shapes to specialised solvers. Each
-dispatcher reuses the existing capability-router infrastructure
-(no new FFI surface) and produces a structured outcome the
-audit gate maps onto a verdict.
+Focused dispatchers route specific predicate shapes through the existing
+capability-router infrastructure (no new FFI surface) and produce structured
+outcomes mapped onto verification verdicts. These dispatchers run
+automatically rather than behind a separate `verum audit` CLI flag (there is
+no `--count-o-dispatch` option on `verum audit`):
 
-| Flag | Dispatcher | Routes |
-|------|------------|--------|
-| `--count-o-dispatch` | **Not accepted** — `verum audit` rejects it; the dispatcher below runs, the flag that would select it does not. `verum_smt::count_o_dispatch` | OWL 2 `count_o_unbounded` predicates inside refinement-bounded contexts → SMT Finite Model Finding (see [Verification → OWL 2 §5](../verification/owl2.md#5-the-counto-quantifier-of-quantity)). |
+| Dispatcher | Routes |
+|------------|--------|
+| `verum_smt::count_o_dispatch` | OWL 2 `count_o_unbounded` predicates inside refinement-bounded contexts → SMT Finite Model Finding (see [Verification → OWL 2 §5](../verification/owl2.md#5-the-counto-quantifier-of-quantity)). |
 
 #### Aggregator (1 gate)
 

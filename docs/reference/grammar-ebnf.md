@@ -61,7 +61,7 @@ Every production reflects a deliberate language decision. Six pervade:
 ```ebnf
 whitespace      = ' ' | '\t' | '\r' | '\n' ;
 line_comment    = '//' , { char_except_newline } , '\n' ;
-block_comment   = '/*' , { block_comment | char_except_star_slash } , '*/' ;
+block_comment   = '/*' , { char_except_star_slash } , '*/' ;
 comment         = line_comment | block_comment ;
 ```
 
@@ -200,7 +200,7 @@ escape_seq      = '\' , ( 'n' | 'r' | 't' | '0' | 'a' | 'b' | 'f' | 'v'
                         | 'x' , hex_digit , hex_digit
                         | 'u' , '{' , hex_sequence , '}' ) ;
 byte_escape_seq = '\' , ( 'n' | 'r' | 't' | '0' | '\' | "'" | '"'
-                        | 'x' , hex_digit , hex_digit ) ;
+                        | ( 'x' , hex_digit , hex_digit ) ) ;
 ```
 
 #### 1.4.3 Format strings (interpolation)

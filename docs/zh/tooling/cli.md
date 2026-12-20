@@ -4,7 +4,7 @@ title: "命令行界面 (CLI)"
 description: "Verum 文档：命令行界面 (CLI)。"
 locale: "zh"
 canonicalId: "tooling/cli"
-canonicalSha256: "325260ee77c3ebf7"
+canonicalSha256: "5f729106983dd55a"
 slug: "/zh/docs/tooling/cli"
 ---
 
@@ -255,11 +255,11 @@ verum fmt [--check]
 
 #### 领域专用派发器分段 {#domain-specific-dispatcher-band}
 
-`verum audit` 暴露了若干专用派发器，将特定形态的谓词路由至专用求解器。每个派发器均复用现有的能力路由器基础设施（不引入新的 FFI 表面），并产生审计门控映射为判定的结构化结果。
+专用派发器通过现有的能力路由器基础设施（不引入新的 FFI 表面）路由特定形态的谓词，并生成映射到验证判定的结构化结果。这些派发器会自动运行，而不是由单独的 `verum audit` CLI 标志触发（`verum audit` 没有 `--count-o-dispatch` 选项）：
 
-| 标志 | 派发器 | 路由 |
-|------|--------|------|
-| `--count-o-dispatch` | **不被接受**——`verum audit` 会拒绝它；下方派发器会运行，但本应用于选择它的标志不受支持。`verum_smt::count_o_dispatch` | 精化受限上下文中的 OWL 2 `count_o_unbounded` 谓词 → SMT 有限模型查找（见[验证 → OWL 2 §5](../verification/owl2.md#5-the-counto-quantifier-of-quantity)）。 |
+| 派发器 | 路由 |
+|--------|------|
+| `verum_smt::count_o_dispatch` | 精化受限上下文中的 OWL 2 `count_o_unbounded` 谓词 → SMT 有限模型查找（见[验证 → OWL 2 §5](../verification/owl2.md#5-the-counto-quantifier-of-quantity)）。 |
 
 #### 聚合器（1 个门控） {#aggregator-1-gate}
 

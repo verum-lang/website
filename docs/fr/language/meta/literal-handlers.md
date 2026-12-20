@@ -4,7 +4,7 @@ title: Gestionnaires de littéraux
 description: "Littéraux étiquetés à la compilation (`sql#\"...\"`, `rx#\"...\"`, `json#\"...\"`, `sh#\"...\"`), interpolation étiquetée (`${expr}`), `@tagged_literal` et `@interpolation_handler`."
 locale: "fr"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "3e4131a586d24215"
+canonicalSha256: "533381eef2b053bf"
 slug: "/fr/docs/language/meta/literal-handlers"
 ---
 
@@ -46,8 +46,10 @@ compilation avec l’empan source exact du littéral.
 Syntaxe (`grammar/verum.ebnf`) :
 
 ```ebnf
-tagged_literal       = format_tag , '#' , ( plain_string | raw_multiline ) ;
-tagged_interpolated  = format_tag , '#' , ( raw_multiline_interpolated | plain_string_interpolated ) ;
+tagged_literal              = format_tag , '#' , tagged_content ;
+tagged_content              = plain_string | raw_multiline ;
+tagged_interpolated         = format_tag , '#' , tagged_interpolated_content ;
+tagged_interpolated_content = raw_multiline_interpolated | plain_string_interpolated ;
 tagged_interpolation = '${' , expression , '}' ;
 ```
 

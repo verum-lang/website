@@ -4,7 +4,7 @@ title: Каталог тактик
 description: Усі вбудовані тактики — сигнатури, семантика та коли яку застосовувати.
 locale: "uk"
 canonicalId: "reference/tactics"
-canonicalSha256: "2633614a646e83bb"
+canonicalSha256: "b5b69a0a81abae35"
 slug: "/uk/docs/reference/tactics"
 ---
 
@@ -21,9 +21,14 @@ slug: "/uk/docs/reference/tactics"
 Граматика:
 
 ```ebnf
-tactic_expr  = tactic_name , [ type_args ] , [ '(' , [ argument_list ] , ')' ]
+tactic_expr  = rewrite_tactic
+             | intro_tactic
+             | ( 'cases' | 'induction' ) , identifier
+             | 'exact' , expression
+             | tactic_name , [ type_args ] , [ '(' , [ argument_list ] , ')' ]
              | tactic_expr , ';' , tactic_expr
              | '(' , tactic_expr , ')'
+             | '{' , { tactic_expr , [ ';' ] } , '}'
              | 'try' , '{' , tactic_expr , '}' , [ 'else' , '{' , tactic_expr , '}' ]
              | 'repeat' , [ '(' , integer_lit , ')' ] , '{' , tactic_expr , '}'
              | 'first' , '{' , tactic_expr , { ';' , tactic_expr } , '}'

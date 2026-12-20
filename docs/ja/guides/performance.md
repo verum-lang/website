@@ -4,7 +4,7 @@ title: パフォーマンス
 description: Verum のパフォーマンスを計測し、理解し、改善するためのガイド。
 locale: "ja"
 canonicalId: "guides/performance"
-canonicalSha256: "3c50b2d122ae2839"
+canonicalSha256: "054d29cff787be0f"
 slug: "/ja/docs/guides/performance"
 ---
 
@@ -157,17 +157,14 @@ fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
 
 ### プロファイルガイド最適化（PGO） {#profile-guided-optimisation}
 
+プロファイル誘導最適化（`--pgo`）は現在 `verum build` ではサポートされていません。リリースビルドには、代わりにリンク時最適化（LTO）とビルドプロファイルを使用してください:
+
 ```bash
-verum build --release --pgo instrument   # 未実装 — 下の注記を参照
-./target/release/myprog typical_workload
-verum build --release --pgo optimize     # 未実装 — 下の注記を参照
+verum build --release --lto full
+verum build --profile release --lto thin
 ```
 
-:::warning{title="`--pgo` は存在しません"}
-`verum build --help` に `--pgo` は記載されていません。このコマンドが実際に持つ最適化オプションは `--release`、`--profile`、`--lto`、および `--emit-*` 系であり、プロファイルガイド最適化は上記の 2 パスフローのどちらのステップにも存在しません。かつてこの注記に並記されていた `--opt-level` も受け付けられず、`verum build --opt-level 3` は `error: unexpected argument '--opt-level' found` で終了します。
-:::
-
-2 パスビルドです。分岐の多いコードでは通常 10〜20% の向上が見込めます。
+`verum build` は `--release`、`--profile <NAME>`、`--lto thin|full`、および `--emit-*` 検査フラグ（`--emit-llvm`、`--emit-asm`、`--emit-bc`、`--emit-vbc`）を公開しています。`--pgo` および `--opt-level` はいずれもコマンドラインでは受け付けられません。
 
 ## メモリ / 割り当て {#memory-allocation}
 

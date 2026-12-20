@@ -181,24 +181,14 @@ fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
 
 ### Profile-guided optimisation
 
+Profile-guided optimisation (`--pgo`) is not currently supported by `verum build`. For release builds, use link-time optimisation and build profiles instead:
+
 ```bash
-verum build --release --pgo instrument   # NOT IMPLEMENTED — see note below
-./target/release/myprog typical_workload
-verum build --release --pgo optimize     # NOT IMPLEMENTED — see note below
+verum build --release --lto full
+verum build --profile release --lto thin
 ```
 
-:::warning{title="`--pgo` does not exist"}
-`verum build --help` lists no `--pgo`. The
-optimisation levers the command does carry are `--release`,
-`--profile`, `--lto` and the `--emit-*` family; profile-guided
-optimisation is not among them, in either direction of the two-pass
-flow shown above. `--opt-level`, which this
-note used to list beside them, is not accepted either — `verum build
---opt-level 3` exits with `error: unexpected argument '--opt-level'
-found`.
-:::
-
-Two-pass build. Typical gain: 10–20% on branch-heavy code.
+`verum build` exposes `--release`, `--profile <NAME>`, `--lto thin|full`, and the `--emit-*` inspection flags (`--emit-llvm`, `--emit-asm`, `--emit-bc`, `--emit-vbc`); neither `--pgo` nor `--opt-level` is accepted on the command line.
 
 ## Memory / allocation
 

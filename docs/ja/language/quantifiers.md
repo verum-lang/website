@@ -4,7 +4,7 @@ title: 量化子
 description: "forall と exists — 全称量化式および存在量化式。"
 locale: "ja"
 canonicalId: "language/quantifiers"
-canonicalSha256: "09b814743a11bb52"
+canonicalSha256: "283790564a006eb0"
 slug: "/ja/docs/language/quantifiers"
 ---
 
@@ -16,10 +16,14 @@ Verum は**第一級の量化子式（first-class quantifier expressions）**と
 
 ```ebnf
 forall_expr =
-    'forall' , quantifier_binding , { ',' , quantifier_binding } , '.' , expression ;
+    'forall' , quantifier_bindings , '.' , expression ;
 
 exists_expr =
-    'exists' , quantifier_binding , { ',' , quantifier_binding } , '.' , expression ;
+    'exists' , quantifier_bindings , '.' , expression ;
+
+quantifier_bindings =
+    quantifier_binding , { ',' , quantifier_binding }
+    | '(' , quantifier_binding , { ',' , quantifier_binding } , ')' ;
 
 quantifier_binding =
     pattern , [ ':' , type_expr ] , [ 'in' , expression ]

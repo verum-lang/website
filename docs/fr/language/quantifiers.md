@@ -4,7 +4,7 @@ title: Quantificateurs
 description: "forall et exists — expressions quantifiées universellement et existentiellement."
 locale: "fr"
 canonicalId: "language/quantifiers"
-canonicalSha256: "09b814743a11bb52"
+canonicalSha256: "283790564a006eb0"
 slug: "/fr/docs/language/quantifiers"
 ---
 
@@ -20,10 +20,14 @@ compilateur les abaisse en termes SMT pour le vérificateur.
 
 ```ebnf
 forall_expr =
-    'forall' , quantifier_binding , { ',' , quantifier_binding } , '.' , expression ;
+    'forall' , quantifier_bindings , '.' , expression ;
 
 exists_expr =
-    'exists' , quantifier_binding , { ',' , quantifier_binding } , '.' , expression ;
+    'exists' , quantifier_bindings , '.' , expression ;
+
+quantifier_bindings =
+    quantifier_binding , { ',' , quantifier_binding }
+    | '(' , quantifier_binding , { ',' , quantifier_binding } , ')' ;
 
 quantifier_binding =
     pattern , [ ':' , type_expr ] , [ 'in' , expression ]

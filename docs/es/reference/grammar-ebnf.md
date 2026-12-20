@@ -4,7 +4,7 @@ title: Gramática (EBNF)
 description: "La gramática léxica y sintáctica completa de Verum: la especificación autoritativa."
 locale: "es"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "869dac0f4f6e4ea4"
+canonicalSha256: "afe946a7d0aff0f3"
 slug: "/es/docs/reference/grammar-ebnf"
 ---
 
@@ -64,7 +64,7 @@ Cada producción refleja una decisión deliberada del lenguaje. Seis principios 
 ```ebnf
 whitespace      = ' ' | '\t' | '\r' | '\n' ;
 line_comment    = '//' , { char_except_newline } , '\n' ;
-block_comment   = '/*' , { block_comment | char_except_star_slash } , '*/' ;
+block_comment   = '/*' , { char_except_star_slash } , '*/' ;
 comment         = line_comment | block_comment ;
 ```
 
@@ -203,7 +203,7 @@ escape_seq      = '\' , ( 'n' | 'r' | 't' | '0' | 'a' | 'b' | 'f' | 'v'
                         | 'x' , hex_digit , hex_digit
                         | 'u' , '{' , hex_sequence , '}' ) ;
 byte_escape_seq = '\' , ( 'n' | 'r' | 't' | '0' | '\' | "'" | '"'
-                        | 'x' , hex_digit , hex_digit ) ;
+                        | ( 'x' , hex_digit , hex_digit ) ) ;
 ```
 
 #### 1.4.3 Cadenas de formato (interpolación) {#1-4-3-format-strings-interpolation}

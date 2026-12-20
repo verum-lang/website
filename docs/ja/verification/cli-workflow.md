@@ -4,7 +4,7 @@ title: "CLI ワークフロー"
 description: "Verum ドキュメント: CLI ワークフロー。"
 locale: "ja"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "f7aeaae66f9ae771"
+canonicalSha256: "d87da87babf43698"
 slug: "/ja/docs/verification/cli-workflow"
 ---
 
@@ -44,20 +44,22 @@ verum check [FILE] [OPTIONS]
 ### フラグ {#flags}
 
 | フラグ | デフォルト | 効果 |
-|---|---|---|
-| `--strict` | — | **受け付けられません。** `verum check` はこれを拒否します。 |
-| `--verbose` | off | モジュールごとの所要時間とキャッシュヒットを表示します。 |
-| `--no-stdlib` | — | **受け付けられません。** `verum check` はこれを拒否します。 |
+|--------|------------|------|
+| `--workspace` | オフ | ワークスペース内のすべての cog を検査します。 |
+| `--parse-only` | オフ | 型検査を行わず構文解析のみを実行します。 |
+| `--no-refinement` | オフ | 篩型検査を無効にします（`[types].refinement` を上書き）。 |
+| `--verbose` | オフ | モジュールごとの所要時間と診断詳細を出力します。 |
+
+`verum check` は `--strict` および `--no-stdlib` を受け付けません。完全な検証パイプラインを実行するには `verum verify` を使用してください。
 
 ### 終了コード {#exit-codes}
 
 | コード | 意味 |
-|---|---|
-| 0 | 型検査に合格；`--strict` の場合はすべての篩証明義務を解決。 |
-| 1 | 型エラー。 |
-| 2 | `--strict` の篩証明に失敗。 |
+|--------|------|
+| 0 | 型検査に合格しました。 |
+| 1 | 構文エラーまたは型エラー。 |
 
-`check` は完全な検証パイプラインをスキップするため（`--strict` の場合のみ篩に対して SMT を呼び出します）、`verify` より約 10〜100 倍高速です。CI の高速ループで使用してください。
+`check` は完全な形式検証パイプラインを省略するため `verify` よりはるかに高速です。高速な CI ループで使用し、証明義務を解消する際には `verum verify` を実行してください。
 
 ---
 
@@ -81,20 +83,18 @@ verum verify [TARGET] [OPTIONS]
 
 ### 戦略フラグ（レイヤー 2: `VerifyStrategy`） {#strategy-flags-layer-2-verifystrategy}
 
-:::caution{title="`--strategy` は受け付けられません"}
-`verum verify --strategy fast file.vr` は `error: unexpected argument '--strategy' found` で終了します。以下の表全体は、リリース版 CLI が公開していないレイヤーを説明しています — コマンドラインから選択できるからではなく、これらの戦略名が検証エンジン内部で使用されている名称であるため記載しています。
-
-この軸に関して現在の `verum verify` が受け付けるのは、`--mode`（`runtime` / `static` / `proof` / `cubical` / `dependent`）、`--solver`、`--timeout`、および `--budget` です。
+:::caution{title="`verum verify` には `--strategy` フラグはありません"}
+`verum verify` は `--mode`（`runtime` / `static` / `proof` / `cubical` / `dependent`）、`--solver`、`--timeout`、`--budget`、および `--ladder` を通じて検証動作を選択します（`--strategy` を渡すと予期しない引数のエラーになります）。下記の戦略名は、宣言ごとの `@verify(...)` 属性または `verum build --verify <STRATEGY>` で指定します。
 :::
 
-| フラグ | 対応先 | タイムアウト | 追加事項 |
+| 属性 | 対応先 | タイムアウト | 追加事項 |
 |---|---|---|---|
-| `--strategy fast` | `Fast` | 3 s | 静的エンコーディングのみ。 |
-| `--strategy static`（デフォルト） | `Static` | 30 s | 単一ソルバー呼び出し。 |
-| `--strategy formal` | `Formal` | 60 s | 完全なタクティクライブラリ。 |
-| `--strategy thorough` | `Thorough` | 300 s | ソルバーアダプタ間のポートフォリオ競争。 |
-| `--strategy certified` | `Certified` | 300 s | ポートフォリオ ＋ 証明リプレイ ＋ クロスバリデーション。 |
-| `--strategy synthesize` | `Synthesize` | 600 s | SyGuS 本体合成（証明義務内に `synth-fun` が必要）。 |
+| `@verify(fast)` | `Fast` | 3 s | 静的エンコーディングのみ。 |
+| `@verify(static)`（デフォルト） | `Static` | 30 s | 単一ソルバー呼び出し。 |
+| `@verify(formal)` | `Formal` | 60 s | 完全なタクティクライブラリ。 |
+| `@verify(thorough)` | `Thorough` | 300 s | ソルバーアダプタ間のポートフォリオ競争。 |
+| `@verify(certified)` | `Certified` | 300 s | ポートフォリオ ＋ 証明リプレイ ＋ クロスバリデーション。 |
+| `@verify(synthesize)` | `Synthesize` | 600 s | SyGuS 本体合成（証明義務内に `synth-fun` が必要）。 |
 
 ### ソルバー選択 {#solver-selection}
 
@@ -110,16 +110,12 @@ verum verify [TARGET] [OPTIONS]
 |---|---|
 | `--timeout 60` | 証明義務ごとのタイムアウト（秒）。戦略のデフォルトを上書きします。 |
 | `--budget 5m` | `verify` 実行全体の総時間バジェット。 |
-| `--budget-policy {fail,skip}` | **受け付けられません。** `--budget` は受け付けられますが、ポリシー切り替えは受け付けられません。 |
+
+`--budget` は厳格な実時間バジェットを適用します（個別の `--budget-policy` CLI フラグはありません）。
 
 ### 反例 {#counterexamples}
 
-[反例](./counterexamples.md) も参照してください。
-
-| フラグ | 意味 |
-|---|---|
-| `--counterexample {none,minimal,standard,full,json}` | **受け付けられません。** 失敗ごとの反例詳細度。 |
-| `--minimize-timeout 30` | **受け付けられません。** 反例ごとのデルタデバッグ予算。 |
+[反例](./counterexamples.md) も参照してください。反例レポートは失敗した検証義務に対して自動的に実行され、`verum.toml` の `[verify]` で設定できます。`verum verify` は個別の `--counterexample` や `--minimize-timeout` CLI フラグを公開していません。生のソルバークエリを確認するには `--dump-smt <DIR>` または `--solver-protocol` を使用してください。
 
 ### プロファイリング {#profiling}
 
@@ -314,9 +310,9 @@ SMT 検証パスとは独立しており、これらの検査は型付き AST �
 | `--escape` | on | CBGR（ケイパビリティ付き世代参照）ティア昇格のエスケープ解析。 |
 | `--context` | on | コンテキストシステムの使用状況（`using [...]` の欠落、未使用コンテキスト）。 |
 | `--refinement` | on | 篩カバレッジ（「どの関数が篩を持ち、どれが持たないか」）。 |
-| `--lifetime` | — | **受け付けられません。** `verum analyze` はこれを拒否します。 |
 | `--all` | off | すべてのサブ解析を有効化します。 |
-| `--json` | — | **受け付けられません。** `verum analyze` はこれを拒否します。 |
+
+`verum analyze` は `--lifetime` および `--json` を受け付けません。
 
 `analyze` は `verify` を補完するものです。`verify` はあなたが書いた内容を証明し、`analyze` はより強い保証を得るために何を書けるかを報告します。
 
@@ -334,8 +330,8 @@ verum smt-stats [OPTIONS]
 |---|---|
 | `--json` | JSON 出力。 |
 | `--reset` | キャッシュを消去します。 |
-| `--top N` | **受け付けられません。** `verum smt-stats` はこれを拒否します。 |
-| `--by-theory` | **受け付けられません。** `verum smt-stats` はこれを拒否します。 |
+
+`verum smt-stats` はセッションサマリを直接出力し（オプションで `--json` と `--reset` を指定可能）、`--top` および `--by-theory` は受け付けません。
 
 出力例：
 
@@ -392,11 +388,13 @@ verum audit [OPTIONS]
 | フラグ | 効果 |
 |---|---|
 | `--framework-axioms` | 公開 API から到達可能なすべての `@framework` タグ付き公理を一覧表示します。 |
-| `--admits` | **受け付けられません。** `verum audit` はこれを拒否します。 |
 | `--kernel-rules` | 38 個のカーネル推論規則を一覧表示します（監査用）。TCB フラグメント（Var/Univ/Pi/Lam/App/Sigma/Pair/Fst/Snd）が構造的サブリストであり、その上に cubical、refinement、quotient、inductive、SMT/axiom、および Diakrisis 規則が積層されています。カーネルの証明木規則 `KernelRule` を参照してください。 |
-| `--cone MODULE` | **受け付けられません。** モジュールの推移的依存コーンに限定します。 |
+| `--proof-honesty` | 自明な義務や未検証の `admit` がないか証明本体を監査します。 |
+| `--trust-extension-report` | カーネル健全性ルールごとに `proved`、`discharged-by-framework`、または `admitted` に分類します。 |
+| `--dependent-theorems <AXIOM>` | 証明が `<AXIOM>` に推移的に依存するすべての定理を一覧表示します。 |
 | `--format {plain,json}` | 出力形式。 |
-| `--since GIT_REF` | **受け付けられません。** git ref に対する差分モード。 |
+
+`verum audit` は `--admits`、`--cone`、および `--since` を受け付けません。
 
 例：
 
@@ -476,8 +474,8 @@ paths = [ "tests/fixtures/**" ]
 
 ## 12. 関連項目 {#12-see-also}
 
-- [段階的検証](./gradual-verification.md) — `--mode` と `--strategy` の背後にある 2 つのレイヤー。
+- [段階的検証](./gradual-verification.md) — `VerificationLevel`（`--mode`）と `VerifyStrategy`（`@verify(...)`）の背後にある 2 つのレイヤー。
 - [信頼カーネル](./trusted-kernel.md) — `Certified` 戦略が内部で行う処理。
 - [SMT ルーティング](./smt-routing.md) — `--solver auto` がどのようにバックエンドを選択するか。
-- [反例](./counterexamples.md) — `--counterexample` 出力の解釈。
+- [反例](./counterexamples.md) — 反例出力の解釈。
 - [ツール → CLI](../tooling/cli.md) — Verum CLI サーフェスのその他の機能。

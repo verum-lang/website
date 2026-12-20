@@ -41,8 +41,10 @@ literal's source span.
 Syntax (`grammar/verum.ebnf`):
 
 ```ebnf
-tagged_literal       = format_tag , '#' , ( plain_string | raw_multiline ) ;
-tagged_interpolated  = format_tag , '#' , ( raw_multiline_interpolated | plain_string_interpolated ) ;
+tagged_literal              = format_tag , '#' , tagged_content ;
+tagged_content              = plain_string | raw_multiline ;
+tagged_interpolated         = format_tag , '#' , tagged_interpolated_content ;
+tagged_interpolated_content = raw_multiline_interpolated | plain_string_interpolated ;
 tagged_interpolation = '${' , expression , '}' ;
 ```
 

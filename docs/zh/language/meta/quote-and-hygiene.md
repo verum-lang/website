@@ -4,7 +4,7 @@ title: 引用模板、拼接与卫生性
 description: "`quote { ... }` 模板语言、拼接形式、`QuoteBuilder` 与作用域集合卫生性（sets-of-scopes hygiene）。"
 locale: "zh"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "b8406e0d1c4a7b0b"
+canonicalSha256: "bf25ef1ebfebe5b3"
 slug: "/zh/docs/language/meta/quote-and-hygiene"
 ---
 
@@ -46,7 +46,8 @@ meta fn simple() -> TokenStream {
 文法（`grammar/verum.ebnf` `quote_expr`）在 `quote { ... }` 内定义了五种拼接构造：
 
 ```ebnf
-quote_expr          = 'quote' , [ '(' , stage_level , ')' ] , '{' , token_tree , '}' ;
+quote_expr          = 'quote' , [ quote_stage ] , '{' , token_tree , '}' ;
+quote_stage         = '(' , stage_level , ')' ;
 quote_interpolation = splice_operator , ( identifier | '{' , expression , '}' ) ;
 splice_operator     = '$' , { '$' } ;
 quote_repetition    = splice_operator , '[' , 'for' , pattern , 'in' , expression , '{' , token_tree , '}' , ']' ;

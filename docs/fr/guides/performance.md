@@ -4,7 +4,7 @@ title: Performances
 description: Mesurer, comprendre et améliorer les performances en Verum.
 locale: "fr"
 canonicalId: "guides/performance"
-canonicalSha256: "3c50b2d122ae2839"
+canonicalSha256: "054d29cff787be0f"
 slug: "/fr/docs/guides/performance"
 ---
 
@@ -185,24 +185,14 @@ fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
 
 ### Optimisation guidée par profil (PGO) {#profile-guided-optimisation}
 
+L’optimisation guidée par profil (`--pgo`) n’est pas prise en charge actuellement par `verum build`. Pour les compilations de production, utilisez plutôt l’optimisation à l’édition de liens (LTO) et les profils de compilation :
+
 ```bash
-verum build --release --pgo instrument   # NON IMPLÉMENTÉ — voir la note ci-dessous
-./target/release/myprog typical_workload
-verum build --release --pgo optimize     # NON IMPLÉMENTÉ — voir la note ci-dessous
+verum build --release --lto full
+verum build --profile release --lto thin
 ```
 
-:::warning{title="L'option `--pgo` n'existe pas"}
-`verum build --help` ne liste aucun `--pgo`. Les
-leviers d'optimisation que la commande propose sont `--release`,
-`--profile`, `--lto` et la famille `--emit-*` ; l'optimisation guidée par
-profil n'en fait pas partie, dans aucun des deux sens du flux en deux passes
-illustré ci-dessus. `--opt-level`, que cette
-note mentionnait auparavant à leurs côtés, n'est pas accepté non plus — `verum build
---opt-level 3` échoue avec `error: unexpected argument '--opt-level'
-found`.
-:::
-
-Compilation en deux passes. Gain typique : 10–20 % sur du code riche en branchements.
+`verum build` expose `--release`, `--profile <NAME>`, `--lto thin|full` et les options d’inspection `--emit-*` (`--emit-llvm`, `--emit-asm`, `--emit-bc`, `--emit-vbc`) ; ni `--pgo` ni `--opt-level` ne sont acceptés en ligne de commande.
 
 ## Mémoire / allocation {#memory-allocation}
 

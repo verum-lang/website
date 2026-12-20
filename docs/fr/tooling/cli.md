@@ -4,7 +4,7 @@ title: CLI
 description: "Documentation Verum : CLI."
 locale: "fr"
 canonicalId: "tooling/cli"
-canonicalSha256: "325260ee77c3ebf7"
+canonicalSha256: "5f729106983dd55a"
 slug: "/fr/docs/tooling/cli"
 ---
 
@@ -363,15 +363,11 @@ pour le flux de travail, consultez
 
 #### Bande répartiteur spécifique au domaine {#domain-specific-dispatcher-band}
 
-`verum audit` expose plusieurs répartiteurs ciblés qui acheminent
-des formes de prédicats spécifiques vers des solveurs spécialisés. Chaque
-répartiteur réutilise l'infrastructure existante du routeur de capacités
-(sans nouvelle surface FFI) et produit un résultat structuré que le
-garde-fou d'audit traduit en un verdict.
+Des répartiteurs ciblés acheminent certaines formes de prédicats via l’infrastructure existante du routeur de capacités (sans nouvelle surface FFI) et produisent des résultats structurés traduits en verdicts de vérification. Ces répartiteurs s’exécutent automatiquement plutôt que derrière un drapeau CLI distinct de `verum audit` (il n’existe pas d’option `--count-o-dispatch` sur `verum audit`) :
 
-| Indicateur | Répartiteur | Achemine |
-|------------|-------------|----------|
-| `--count-o-dispatch` | **Non accepté** — `verum audit` le rejette ; le répartiteur ci-dessous s'exécute, mais l'indicateur qui le sélectionnerait ne le fait pas. `verum_smt::count_o_dispatch` | Prédicats OWL 2 `count_o_unbounded` dans des contextes bornés par raffinement → Recherche de modèles finis SMT (voir [Vérification → OWL 2 §5](../verification/owl2.md#5-the-counto-quantifier-of-quantity)). |
+| Répartiteur | Achemine |
+|-------------|----------|
+| `verum_smt::count_o_dispatch` | Prédicats OWL 2 `count_o_unbounded` dans des contextes bornés par raffinement → Recherche de modèles finis SMT (voir [Vérification → OWL 2 §5](../verification/owl2.md#5-the-counto-quantifier-of-quantity)). |
 
 #### Agrégateur (1 garde-fou) {#aggregator-1-gate}
 

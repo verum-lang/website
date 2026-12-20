@@ -4,7 +4,7 @@ title: "Quote, Splice und Hygiene"
 description: 'Die Vorlagensprache `quote { ... }`, Splice-Formen, `QuoteBuilder` und die Sets-of-Scopes-Hygiene.'
 locale: "de"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "b8406e0d1c4a7b0b"
+canonicalSha256: "bf25ef1ebfebe5b3"
 slug: "/de/docs/language/meta/quote-and-hygiene"
 ---
 
@@ -59,7 +59,8 @@ Die Grammatik (`grammar/verum.ebnf` `quote_expr`) definiert fünf
 Splice-Konstrukte innerhalb von `quote { ... }`:
 
 ```ebnf
-quote_expr          = 'quote' , [ '(' , stage_level , ')' ] , '{' , token_tree , '}' ;
+quote_expr          = 'quote' , [ quote_stage ] , '{' , token_tree , '}' ;
+quote_stage         = '(' , stage_level , ')' ;
 quote_interpolation = splice_operator , ( identifier | '{' , expression , '}' ) ;
 splice_operator     = '$' , { '$' } ;
 quote_repetition    = splice_operator , '[' , 'for' , pattern , 'in' , expression , '{' , token_tree , '}' , ']' ;

@@ -4,7 +4,7 @@ title: CLI
 description: "Verum-Dokumentation: CLI."
 locale: "de"
 canonicalId: "tooling/cli"
-canonicalSha256: "325260ee77c3ebf7"
+canonicalSha256: "5f729106983dd55a"
 slug: "/de/docs/tooling/cli"
 ---
 
@@ -361,15 +361,11 @@ für den Arbeitsablauf siehe
 
 #### Domänenspezifisches Dispatcher-Band {#domain-specific-dispatcher-band}
 
-`verum audit` stellt mehrere fokussierte Dispatcher bereit, die
-spezifische Prädikatformen an spezialisierte Solver weiterleiten. Jeder
-Dispatcher nutzt die bestehende Capability-Router-Infrastruktur wieder
-(keine neue FFI-Oberfläche) und erzeugt ein strukturiertes Ergebnis, das das
-Audit-Gate auf ein Urteil abbildet.
+Fokussierte Dispatcher leiten bestimmte Prädikatformen über die bestehende Capability-Router-Infrastruktur weiter (ohne neue FFI-Oberfläche) und erzeugen strukturierte Ergebnisse, die auf Verifikationsurteile abgebildet werden. Diese Dispatcher laufen automatisch und nicht hinter einem separaten CLI-Flag von `verum audit` (es gibt keine Option `--count-o-dispatch` in `verum audit`):
 
-| Flag | Dispatcher | Leitet weiter |
-|------|------------|--------|
-| `--count-o-dispatch` | **Nicht akzeptiert** — `verum audit` lehnt es ab; der folgende Dispatcher läuft, das Flag, das ihn auswählen würde, nicht. `verum_smt::count_o_dispatch` | OWL-2-Prädikate `count_o_unbounded` innerhalb verfeinerungsbegrenzter Kontexte → SMT Finite Model Finding (siehe [Verifikation → OWL 2 §5](../verification/owl2.md#5-the-counto-quantifier-of-quantity)). |
+| Dispatcher | Leitet weiter |
+|------------|---------------|
+| `verum_smt::count_o_dispatch` | OWL-2-Prädikate `count_o_unbounded` innerhalb verfeinerungsbegrenzter Kontexte → SMT Finite Model Finding (siehe [Verifikation → OWL 2 §5](../verification/owl2.md#5-the-counto-quantifier-of-quantity)). |
 
 #### Aggregator (1 Gate) {#aggregator-1-gate}
 

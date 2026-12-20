@@ -4,7 +4,7 @@ title: Производительность
 description: Измерение, понимание и повышение производительности программ на Verum.
 locale: "ru"
 canonicalId: "guides/performance"
-canonicalSha256: "3c50b2d122ae2839"
+canonicalSha256: "054d29cff787be0f"
 slug: "/ru/docs/guides/performance"
 ---
 
@@ -183,22 +183,14 @@ fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
 
 ### Оптимизация под профиль (PGO) {#profile-guided-optimisation}
 
+Оптимизация под профиль (`--pgo`) в настоящее время не поддерживается в `verum build`. Для релизных сборок используйте оптимизацию на этапе компоновки (LTO) и профили сборки:
+
 ```bash
-verum build --release --pgo instrument   # НЕ РЕАЛИЗОВАНО — см. примечание ниже
-./target/release/myprog typical_workload
-verum build --release --pgo optimize     # НЕ РЕАЛИЗОВАНО — см. примечание ниже
+verum build --release --lto full
+verum build --profile release --lto thin
 ```
 
-:::warning{title="Флаг --pgo не существует"}
-`verum build --help` не содержит `--pgo`. Реальные рычаги оптимизации,
-которые поддерживает команда, — это `--release`, `--profile`, `--lto` и
-семейство `--emit-*`; оптимизации под профиль среди них нет ни в одном из
-двух показанных выше проходов. Флаг `--opt-level`, который раньше упоминался
-рядом в этом примечании, тоже не принимается — `verum build --opt-level 3`
-завершается с `error: unexpected argument '--opt-level' found`.
-:::
-
-Двухпроходная сборка. Типичный выигрыш: 10–20% на коде с большим числом ветвлений.
+`verum build` предоставляет `--release`, `--profile <NAME>`, `--lto thin|full` и флаги инспекции `--emit-*` (`--emit-llvm`, `--emit-asm`, `--emit-bc`, `--emit-vbc`); ни `--pgo`, ни `--opt-level` в командной строке не принимаются.
 
 ## Память и аллокации {#memory-allocation}
 

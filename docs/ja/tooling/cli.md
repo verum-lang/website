@@ -4,7 +4,7 @@ title: CLI
 description: "Verum ドキュメント: CLI。"
 locale: "ja"
 canonicalId: "tooling/cli"
-canonicalSha256: "325260ee77c3ebf7"
+canonicalSha256: "5f729106983dd55a"
 slug: "/ja/docs/tooling/cli"
 ---
 
@@ -255,11 +255,11 @@ verum fmt [--check]
 
 #### ドメイン固有ディスパッチャバンド {#domain-specific-dispatcher-band}
 
-`verum audit` は、特定の述語形状を専用ソルバへ振り分ける複数の特化ディスパッチャを提供します。各ディスパッチャは既存のケイパビリティルータ基盤を再利用し（新たな FFI サーフェスなし）、監査ゲートが判定にマッピングする構造化された結果を生成します。
+特化型ディスパッチャは、既存のケイパビリティルータ基盤（新たな FFI サーフェスなし）を通じて特定の述語形状を振り分け、検証判定へマッピングされる構造化結果を生成します。これらのディスパッチャは個別の `verum audit` CLI フラグの背後ではなく自動的に実行されます（`verum audit` に `--count-o-dispatch` オプションは存在しません）:
 
-| フラグ | ディスパッチャ | ルーティング先 |
-|--------|----------------|----------------|
-| `--count-o-dispatch` | **受理されません** — `verum audit` はこのフラグを拒否します。下記のディスパッチャ自体は動作しますが、これを選択するはずのフラグは機能しません。`verum_smt::count_o_dispatch` | 篩境界コンテキスト内の OWL 2 `count_o_unbounded` 述語 → SMT 有限モデル探索（[検証 → OWL 2 §5](../verification/owl2.md#5-the-counto-quantifier-of-quantity) を参照）。 |
+| ディスパッチャ | ルーティング先 |
+|----------------|----------------|
+| `verum_smt::count_o_dispatch` | 篩境界コンテキスト内の OWL 2 `count_o_unbounded` 述語 → SMT 有限モデル探索（[検証 → OWL 2 §5](../verification/owl2.md#5-the-counto-quantifier-of-quantity) を参照）。 |
 
 #### アグリゲータ（1 ゲート） {#aggregator-1-gate}
 

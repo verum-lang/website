@@ -4,7 +4,7 @@ title: Performance
 description: Verum-Performance messen, verstehen und verbessern.
 locale: "de"
 canonicalId: "guides/performance"
-canonicalSha256: "3c50b2d122ae2839"
+canonicalSha256: "054d29cff787be0f"
 slug: "/de/docs/guides/performance"
 ---
 
@@ -185,24 +185,14 @@ fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
 
 ### Profilgestützte Optimierung {#profile-guided-optimisation}
 
+Profilgestützte Optimierung (`--pgo`) wird von `verum build` derzeit nicht unterstützt. Verwenden Sie für Release-Builds stattdessen Link-Time-Optimierung (LTO) und Build-Profile:
+
 ```bash
-verum build --release --pgo instrument   # NICHT IMPLEMENTIERT — siehe Hinweis unten
-./target/release/myprog typical_workload
-verum build --release --pgo optimize     # NICHT IMPLEMENTIERT — siehe Hinweis unten
+verum build --release --lto full
+verum build --profile release --lto thin
 ```
 
-:::warning{title="`--pgo` existiert nicht"}
-`verum build --help` führt kein `--pgo` auf. Die
-Optimierungshebel, die der Befehl tatsächlich trägt, sind `--release`,
-`--profile`, `--lto` und die `--emit-*`-Familie; profilgestützte
-Optimierung gehört nicht dazu, in keiner der beiden Richtungen des oben gezeigten
-Zwei-Pass-Ablaufs. `--opt-level`, das dieser
-Hinweis früher daneben aufführte, wird ebenfalls nicht akzeptiert — `verum build
---opt-level 3` bricht mit `error: unexpected argument '--opt-level'
-found` ab.
-:::
-
-Zwei-Pass-Build. Typischer Gewinn: 10–20 % bei verzweigungsreichem Code.
+`verum build` bietet `--release`, `--profile <NAME>`, `--lto thin|full` sowie die Inspektions-Flags `--emit-*` (`--emit-llvm`, `--emit-asm`, `--emit-bc`, `--emit-vbc`); weder `--pgo` noch `--opt-level` werden über die Befehlszeile akzeptiert.
 
 ## Speicher / Allokation {#memory-allocation}
 

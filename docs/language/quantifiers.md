@@ -16,10 +16,14 @@ them to SMT terms for the verifier.
 
 ```ebnf
 forall_expr =
-    'forall' , quantifier_binding , { ',' , quantifier_binding } , '.' , expression ;
+    'forall' , quantifier_bindings , '.' , expression ;
 
 exists_expr =
-    'exists' , quantifier_binding , { ',' , quantifier_binding } , '.' , expression ;
+    'exists' , quantifier_bindings , '.' , expression ;
+
+quantifier_bindings =
+    quantifier_binding , { ',' , quantifier_binding }
+    | '(' , quantifier_binding , { ',' , quantifier_binding } , ')' ;
 
 quantifier_binding =
     pattern , [ ':' , type_expr ] , [ 'in' , expression ]

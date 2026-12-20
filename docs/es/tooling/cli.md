@@ -4,7 +4,7 @@ title: CLI
 description: "Documentación de Verum: CLI."
 locale: "es"
 canonicalId: "tooling/cli"
-canonicalSha256: "325260ee77c3ebf7"
+canonicalSha256: "5f729106983dd55a"
 slug: "/es/docs/tooling/cli"
 ---
 
@@ -392,15 +392,11 @@ para el flujo de trabajo, consulta
 
 #### Banda de despachadores específicos de dominio {#domain-specific-dispatcher-band}
 
-`verum audit` expone varios despachadores especializados que dirigen
-formas de predicados específicas hacia solucionadores especializados. Cada
-despachador reutiliza la infraestructura existente de enrutador de
-capacidades (sin nueva superficie FFI) y produce un resultado estructurado
-que la compuerta de auditoría asigna a un veredicto.
+Los despachadores especializados enrutan formas específicas de predicados a través de la infraestructura existente del enrutador de capacidades (sin nueva superficie FFI) y producen resultados estructurados que se asignan a veredictos de verificación. Estos despachadores se ejecutan automáticamente en lugar de hacerlo detrás de un indicador CLI independiente de `verum audit` (no existe una opción `--count-o-dispatch` en `verum audit`):
 
-| Indicador | Despachador | Rutas |
-|-----------|-------------|-------|
-| `--count-o-dispatch` | **No aceptado**: `verum audit` lo rechaza; el despachador siguiente se ejecuta, el indicador que lo seleccionaría no. `verum_smt::count_o_dispatch` | Predicados OWL 2 `count_o_unbounded` dentro de contextos acotados por refinamiento → Búsqueda de Modelos Finitos SMT (consulta [Verificación → OWL 2 §5](../verification/owl2.md#5-the-counto-quantifier-of-quantity)). |
+| Despachador | Rutas |
+|-------------|-------|
+| `verum_smt::count_o_dispatch` | Predicados OWL 2 `count_o_unbounded` dentro de contextos acotados por refinamiento → Búsqueda de Modelos Finitos SMT (consulta [Verificación → OWL 2 §5](../verification/owl2.md#5-the-counto-quantifier-of-quantity)). |
 
 #### Agregador (1 compuerta) {#aggregator-1-gate}
 

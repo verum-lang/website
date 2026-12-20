@@ -4,7 +4,7 @@ title: Catalogue des tactiques
 description: Toutes les tactiques intégrées — signatures, sémantique et quand utiliser chacune.
 locale: "fr"
 canonicalId: "reference/tactics"
-canonicalSha256: "2633614a646e83bb"
+canonicalSha256: "b5b69a0a81abae35"
 slug: "/fr/docs/reference/tactics"
 ---
 
@@ -21,9 +21,14 @@ du DSL, voir [DSL de preuve](/fr/docs/language/proof-dsl).
 Grammaire :
 
 ```ebnf
-tactic_expr  = tactic_name , [ type_args ] , [ '(' , [ argument_list ] , ')' ]
+tactic_expr  = rewrite_tactic
+             | intro_tactic
+             | ( 'cases' | 'induction' ) , identifier
+             | 'exact' , expression
+             | tactic_name , [ type_args ] , [ '(' , [ argument_list ] , ')' ]
              | tactic_expr , ';' , tactic_expr
              | '(' , tactic_expr , ')'
+             | '{' , { tactic_expr , [ ';' ] } , '}'
              | 'try' , '{' , tactic_expr , '}' , [ 'else' , '{' , tactic_expr , '}' ]
              | 'repeat' , [ '(' , integer_lit , ')' ] , '{' , tactic_expr , '}'
              | 'first' , '{' , tactic_expr , { ';' , tactic_expr } , '}'

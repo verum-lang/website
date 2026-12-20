@@ -4,7 +4,7 @@ title: "CLI 工作流"
 description: "Verum 文档：CLI 工作流。"
 locale: "zh"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "f7aeaae66f9ae771"
+canonicalSha256: "d87da87babf43698"
 slug: "/zh/docs/verification/cli-workflow"
 ---
 
@@ -44,21 +44,23 @@ verum check [FILE] [OPTIONS]
 
 ### 标志 {#flags}
 
-| 标志            | 默认值 | 效果                                                       |
-|-----------------|---------|-------------------------------------------------------------|
-| `--strict`      | —       | **不被接受。** `verum check` 会拒绝该标志。                 |
-| `--verbose`     | off     | 打印每个模块的耗时与缓存命中情况。                         |
-| `--no-stdlib`   | —       | **不被接受。** `verum check` 会拒绝该标志。                 |
+| 标志 | 默认值 | 效果 |
+|------|--------|------|
+| `--workspace` | 关闭 | 检查工作区中的每个 cog。 |
+| `--parse-only` | 关闭 | 仅做语法解析，不执行类型检查。 |
+| `--no-refinement` | 关闭 | 禁用精化类型检查（覆盖 `[types].refinement`）。 |
+| `--verbose` | 关闭 | 打印按模块统计的耗时与诊断详情。 |
+
+`verum check` 不接受 `--strict` 或 `--no-stdlib`；需要运行完整验证流水线时请使用 `verum verify`。
 
 ### 退出码 {#exit-codes}
 
-| 退出码 | 含义                                                                  |
-|------|---------------------------------------------------------------------------|
-| 0    | 类型检查通过；若指定 `--strict`，则所有精化义务均已消除。                 |
-| 1    | 类型错误。                                                               |
-| 2    | `--strict` 精化证明失败。                                                |
+| 代码 | 含义 |
+|------|------|
+| 0 | 类型检查通过。 |
+| 1 | 语法或类型错误。 |
 
-`check` 比 `verify` 快约 10–100×，因为它跳过了完整验证流水线（仅在指定 `--strict` 时为精化类型调用 SMT）。适合用于 CI 快速循环。
+`check` 跳过了完整的形式化验证流水线，因此比 `verify` 快得多。可在快速 CI 循环中使用，并在需要消解证明义务时运行 `verum verify`。
 
 ---
 
@@ -82,21 +84,18 @@ verum verify [TARGET] [OPTIONS]
 
 ### 策略标志（第 2 层：`VerifyStrategy`） {#strategy-flags-layer-2-verifystrategy}
 
-:::caution{title="`--strategy` 不被接受"}
-运行 `verum verify --strategy fast file.vr` 会以
-`error: unexpected argument '--strategy' found` 退出。下表整体描述的是已发布 CLI 并未暴露的一层——保留此表是因为这些策略名称是验证引擎内部使用的名称，而非因为您可以从命令行选择其中之一。
-
-如今 `verum verify` 在该维度上实际接受的是 `--mode`（`runtime` / `static` / `proof` / `cubical` / `dependent`）、`--solver`、`--timeout` 与 `--budget`。
+:::caution{title="`verum verify` 不提供 `--strategy` 标志"}
+`verum verify` 通过 `--mode`（`runtime` / `static` / `proof` / `cubical` / `dependent`）、`--solver`、`--timeout`、`--budget` 与 `--ladder` 控制验证行为（传入 `--strategy` 会报未知参数错误）。下表中的策略名称通过声明上的 `@verify(...)` 属性或 `verum build --verify <STRATEGY>` 进行选择。
 :::
 
-| 标志                          | 映射到                 | 超时    | 附加行为                            |
+| 属性 | 映射到                 | 超时    | 附加行为                            |
 |-------------------------------|------------------------|---------|-------------------------------------|
-| `--strategy fast`             | `Fast`                 | 3 s     | 仅静态编码。                        |
-| `--strategy static`（默认）   | `Static`               | 30 s    | 单次求解器调用。                    |
-| `--strategy formal`           | `Formal`               | 60 s    | 完整策略库。                        |
-| `--strategy thorough`         | `Thorough`             | 300 s   | 跨求解器适配器的组合竞速（portfolio race）。 |
-| `--strategy certified`        | `Certified`            | 300 s   | 组合竞速 + 证明回放（内核回放） + 交叉验证。 |
-| `--strategy synthesize`       | `Synthesize`           | 600 s   | SyGuS 函数体综合（要求义务中包含 `synth-fun`）。 |
+| `@verify(fast)`             | `Fast`                 | 3 s     | 仅静态编码。                        |
+| `@verify(static)`（默认）   | `Static`               | 30 s    | 单次求解器调用。                    |
+| `@verify(formal)`           | `Formal`               | 60 s    | 完整策略库。                        |
+| `@verify(thorough)`         | `Thorough`             | 300 s   | 跨求解器适配器的组合竞速（portfolio race）。 |
+| `@verify(certified)`        | `Certified`            | 300 s   | 组合竞速 + 证明回放（内核回放） + 交叉验证。 |
+| `@verify(synthesize)`       | `Synthesize`           | 600 s   | SyGuS 函数体综合（要求义务中包含 `synth-fun`）。 |
 
 ### 求解器选择 {#solver-selection}
 
@@ -112,16 +111,12 @@ verum verify [TARGET] [OPTIONS]
 |--------------------------|---------------------------------------------------------------|
 | `--timeout 60`           | 单个义务的超时时间（秒）。覆盖策略默认值。                    |
 | `--budget 5m`            | 整次 `verify` 运行的总时间预算。                              |
-| `--budget-policy {fail,skip}` | **不被接受。** `--budget` 可用；该策略切换开关不被接受。  |
+
+`--budget` 强制执行硬性挂钟时间预算（CLI 中不存在单独的 `--budget-policy` 标志）。
 
 ### 反例 {#counterexamples}
 
-另见 [反例](./counterexamples.md)。
-
-| 标志                               | 含义                                                        |
-|------------------------------------|-------------------------------------------------------------|
-| `--counterexample {none,minimal,standard,full,json}` | **不被接受。** 每次失败的反例详略程度。     |
-| `--minimize-timeout 30`            | **不被接受。** 每个反例的 delta-debugging 预算。            |
+另请参阅[反例](./counterexamples.md)。验证义务失败时会自动报告反例，并可在 `verum.toml` 的 `[verify]` 中进行配置。`verum verify` 不提供单独的 `--counterexample` 或 `--minimize-timeout` CLI 标志；如需查看原始求解器查询，请使用 `--dump-smt <DIR>` 或 `--solver-protocol`。
 
 ### 性能剖析 {#profiling}
 
@@ -316,9 +311,9 @@ verum analyze [OPTIONS]
 | `--escape`        | on      | CBGR 层级提升逃逸分析。                                    |
 | `--context`       | on      | 上下文系统使用情况（缺失 `using [...]`、未使用的上下文）。  |
 | `--refinement`    | on      | 精化覆盖率（“哪些函数有精化、哪些没有”）。                  |
-| `--lifetime`      | —       | **不被接受。** `verum analyze` 会拒绝该标志。               |
 | `--all`           | off     | 启用所有子分析。                                            |
-| `--json`          | —       | **不被接受。** `verum analyze` 会拒绝该标志。               |
+
+`verum analyze` 不接受 `--lifetime` 或 `--json`。
 
 `analyze` 与 `verify` 互为补充。`verify` 证明您已经写下的约束；`analyze` 报告您还可以补写哪些约束以获得更强的保证。
 
@@ -336,8 +331,8 @@ verum smt-stats [OPTIONS]
 |------------|----------------------------------------------------|
 | `--json`   | JSON 输出。                                        |
 | `--reset`  | 清除缓存。                                         |
-| `--top N`  | **不被接受。** `verum smt-stats` 会拒绝该标志。    |
-| `--by-theory` | **不被接受。** `verum smt-stats` 会拒绝该标志。 |
+
+`verum smt-stats` 直接输出会话汇总（可选 `--json` 与 `--reset`），不接受 `--top` 或 `--by-theory`。
 
 输出示例：
 
@@ -394,11 +389,13 @@ verum audit [OPTIONS]
 | 标志                        | 效果                                                      |
 |-----------------------------|-----------------------------------------------------------|
 | `--framework-axioms`        | 列出从公共 API 可达的所有带 `@framework` 标记的公理。     |
-| `--admits`                  | **不被接受。** `verum audit` 会拒绝该标志。               |
 | `--kernel-rules`            | 列出 38 条内核推理规则（用于审计）。TCB 片段（Var/Univ/Pi/Lam/App/Sigma/Pair/Fst/Snd）是结构化子名册；立方、精化、商、归纳、SMT/公理与 Diakrisis 规则叠加其上。参见内核的证明树规则 `KernelRule`。 |
-| `--cone MODULE`             | **不被接受。** 限制到某模块的传递依赖锥（dependency cone）。 |
+| `--proof-honesty` | 审计证明体是否存在空泛义务或未验证的 `admit`。 |
+| `--trust-extension-report` | 将每条内核可靠性规则分类为 `proved`、`discharged-by-framework` 或 `admitted`。 |
+| `--dependent-theorems <AXIOM>` | 列出证明传递依赖于 `<AXIOM>` 的全部定理。 |
 | `--format {plain,json}`     | 输出格式。                                                |
-| `--since GIT_REF`           | **不被接受。** 针对某个 git ref 的差异对比模式。          |
+
+`verum audit` 不接受 `--admits`、`--cone` 或 `--since`。
 
 示例：
 
@@ -478,8 +475,8 @@ paths = [ "tests/fixtures/**" ]
 
 ## 12. 延伸阅读 {#12-see-also}
 
-- [渐进式验证](./gradual-verification.md) —— `--mode` 与 `--strategy` 背后的两个层次。
+- [渐进式验证](./gradual-verification.md) —— `VerificationLevel`（`--mode`）与 `VerifyStrategy`（`@verify(...)`）背后的两个层次。
 - [可信内核](./trusted-kernel.md) —— `Certified` 策略在底层的工作机制。
 - [SMT 路由](./smt-routing.md) —— `--solver auto` 如何选择后端。
-- [反例](./counterexamples.md) —— 解读 `--counterexample` 输出。
+- [反例](./counterexamples.md) —— 解读反例输出。
 - [工具链 → CLI](../tooling/cli.md) —— Verum CLI 的其余命令界面。

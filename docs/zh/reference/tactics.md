@@ -4,7 +4,7 @@ title: 策略目录
 description: 所有内置策略——签名、语义以及各自适用场景。
 locale: "zh"
 canonicalId: "reference/tactics"
-canonicalSha256: "2633614a646e83bb"
+canonicalSha256: "b5b69a0a81abae35"
 slug: "/zh/docs/reference/tactics"
 ---
 
@@ -17,9 +17,14 @@ slug: "/zh/docs/reference/tactics"
 文法：
 
 ```ebnf
-tactic_expr  = tactic_name , [ type_args ] , [ '(' , [ argument_list ] , ')' ]
+tactic_expr  = rewrite_tactic
+             | intro_tactic
+             | ( 'cases' | 'induction' ) , identifier
+             | 'exact' , expression
+             | tactic_name , [ type_args ] , [ '(' , [ argument_list ] , ')' ]
              | tactic_expr , ';' , tactic_expr
              | '(' , tactic_expr , ')'
+             | '{' , { tactic_expr , [ ';' ] } , '}'
              | 'try' , '{' , tactic_expr , '}' , [ 'else' , '{' , tactic_expr , '}' ]
              | 'repeat' , [ '(' , integer_lit , ')' ] , '{' , tactic_expr , '}'
              | 'first' , '{' , tactic_expr , { ';' , tactic_expr } , '}'

@@ -4,7 +4,7 @@ title: "Flux de travail CLI"
 description: "Documentation Verum : Flux de travail CLI."
 locale: "fr"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "f7aeaae66f9ae771"
+canonicalSha256: "d87da87babf43698"
 slug: "/fr/docs/verification/cli-workflow"
 ---
 
@@ -50,23 +50,25 @@ verum check [FILE] [OPTIONS]
 
 ### Drapeaux {#flags}
 
-| Drapeau         | Défaut  | Effet                                                      |
-|-----------------|---------|-------------------------------------------------------------|
-| `--strict`      | —       | **Non accepté.** `verum check` le rejette.                  |
-| `--verbose`     | off     | Affiche les temps par module et les succès du cache.       |
-| `--no-stdlib`   | —       | **Non accepté.** `verum check` le rejette.                  |
+| Drapeau           | Par défaut | Effet                                                                     |
+|-------------------|------------|---------------------------------------------------------------------------|
+| `--workspace`     | inactif    | Vérifier chaque cog de l’espace de travail.                               |
+| `--parse-only`    | inactif    | Analyser la syntaxe sans exécuter la vérification des types.              |
+| `--no-refinement` | inactif    | Désactiver la vérification par raffinement (outrepasse `[types].refinement`). |
+| `--verbose`       | inactif    | Afficher les temps par module et les détails de diagnostic.               |
+
+`verum check` n’accepte ni `--strict` ni `--no-stdlib` ; utilisez `verum verify` pour exécuter le pipeline complet de vérification.
 
 ### Codes de sortie {#exit-codes}
 
-| Code | Signification                                                            |
-|------|---------------------------------------------------------------------------|
-| 0    | Vérification de types réussie ; avec `--strict`, toutes les obligations de raffinement sont déchargées. |
-| 1    | Erreur de type.                                                          |
-| 2    | Échec de preuve de raffinement sous `--strict`.                          |
+| Code | Signification                  |
+|------|--------------------------------|
+| 0    | Vérification des types réussie. |
+| 1    | Erreur de syntaxe ou de type.  |
 
-`check` est ~10-100× plus rapide que `verify` car il contourne le
-pipeline complet de vérification (SMT invoqué uniquement pour les
-raffinements avec `--strict`). Utilisez-le dans les boucles rapides de CI.
+`check` est nettement plus rapide que `verify` car il contourne le pipeline
+complet de vérification formelle. Utilisez-le dans les boucles rapides de CI
+et lancez `verum verify` pour décharger les obligations de preuve.
 
 ---
 
@@ -91,27 +93,18 @@ une racine de projet.
 
 ### Drapeaux de stratégie (couche 2 : `VerifyStrategy`) {#strategy-flags-layer-2-verifystrategy}
 
-:::caution{title="`--strategy` n'est pas accepté"}
-`verum verify --strategy fast file.vr` se termine avec
-`error: unexpected argument '--strategy' found`. L'ensemble du tableau
-ci-dessous décrit une couche que la CLI livrée n'expose pas — il est
-conservé parce que les noms de stratégie sont ceux que le moteur de
-vérification utilise en interne, et non parce qu'il serait possible d'en
-sélectionner un depuis la ligne de commande.
-
-Ce que `verum verify` accepte aujourd'hui sur cet axe, ce sont `--mode`
-(`runtime` / `static` / `proof` / `cubical` / `dependent`), `--solver`,
-`--timeout` et `--budget`.
+:::caution{title="`verum verify` n’expose pas d’option `--strategy`"}
+`verum verify` sélectionne le comportement de vérification via `--mode` (`runtime` / `static` / `proof` / `cubical` / `dependent`), `--solver`, `--timeout`, `--budget` et `--ladder` (passer `--strategy` échoue avec une erreur d’argument inattendu). Les stratégies ci-dessous se choisissent par déclaration à l’aide d’attributs `@verify(...)` ou via `verum build --verify <STRATEGY>`.
 :::
 
-| Drapeau                       | Correspond à           | Délai   | Extras                              |
+| Attribut | Correspond à           | Délai   | Extras                              |
 |-------------------------------|------------------------|---------|-------------------------------------|
-| `--strategy fast`             | `Fast`                 | 3 s     | Encodage statique uniquement.       |
-| `--strategy static` (défaut)  | `Static`               | 30 s    | Appel unique au solveur.            |
-| `--strategy formal`           | `Formal`               | 60 s    | Bibliothèque complète de tactiques. |
-| `--strategy thorough`         | `Thorough`             | 300 s   | Course en portefeuille entre adaptateurs de solveurs. |
-| `--strategy certified`        | `Certified`            | 300 s   | Portefeuille + rejeu par le noyau + validation croisée. |
-| `--strategy synthesize`       | `Synthesize`           | 600 s   | Synthèse de corps SyGuS (nécessite `synth-fun` dans l'obligation). |
+| `@verify(fast)`             | `Fast`                 | 3 s     | Encodage statique uniquement.       |
+| `@verify(static)` (défaut)  | `Static`               | 30 s    | Appel unique au solveur.            |
+| `@verify(formal)`           | `Formal`               | 60 s    | Bibliothèque complète de tactiques. |
+| `@verify(thorough)`         | `Thorough`             | 300 s   | Course en portefeuille entre adaptateurs de solveurs. |
+| `@verify(certified)`        | `Certified`            | 300 s   | Portefeuille + rejeu par le noyau + validation croisée. |
+| `@verify(synthesize)`       | `Synthesize`           | 600 s   | Synthèse de corps SyGuS (nécessite `synth-fun` dans l'obligation). |
 
 ### Sélection du solveur {#solver-selection}
 
@@ -127,16 +120,12 @@ Ce que `verum verify` accepte aujourd'hui sur cet axe, ce sont `--mode`
 |--------------------------|---------------------------------------------------------------|
 | `--timeout 60`           | Délai maximal par obligation (secondes). Remplace le défaut de la stratégie. |
 | `--budget 5m`            | Budget temps total pour l'ensemble de l'exécution de `verify`. |
-| `--budget-policy {fail,skip}` | **Non accepté.** `--budget` est accepté ; le sélecteur de politique ne l'est pas. |
+
+`--budget` applique un budget temporel strict (il n’existe pas de drapeau CLI `--budget-policy` distinct).
 
 ### Contre-exemples {#counterexamples}
 
-Voir aussi [Contre-exemples](./counterexamples.md).
-
-| Drapeau                            | Signification                                               |
-|------------------------------------|-------------------------------------------------------------|
-| `--counterexample {none,minimal,standard,full,json}` | **Non accepté.** Verbosité du contre-exemple par échec. |
-| `--minimize-timeout 30`            | **Non accepté.** Budget de delta-débogage par contre-exemple. |
+Voir aussi [Contre-exemples](./counterexamples.md). La production de contre-exemples s’exécute automatiquement sur les obligations de vérification en échec et se configure sous `[verify]` dans `verum.toml`. `verum verify` n’expose pas d’options CLI distinctes `--counterexample` ni `--minimize-timeout` ; utilisez `--dump-smt <DIR>` ou `--solver-protocol` pour inspecter les requêtes brutes du solveur.
 
 ### Profilage {#profiling}
 
@@ -363,9 +352,9 @@ l'AST typé et le graphe d'accessibilité CBGR.
 | `--escape`        | on      | Analyse d'échappement pour la promotion de niveau CBGR.    |
 | `--context`       | on      | Utilisation du système de contextes (`using [...]` manquant, ctx inutilisé). |
 | `--refinement`    | on      | Couverture des raffinements (« quelles fonctions ont des raffinements, lesquelles n'en ont pas »). |
-| `--lifetime`      | —       | **Non accepté.** `verum analyze` le rejette.               |
 | `--all`           | off     | Active toutes les sous-analyses.                           |
-| `--json`          | —       | **Non accepté.** `verum analyze` le rejette.               |
+
+`verum analyze` n’accepte ni `--lifetime` ni `--json`.
 
 `analyze` complète `verify`. `verify` prouve ce que vous avez écrit ;
 `analyze` signale ce que vous pourriez écrire pour obtenir de meilleures
@@ -387,8 +376,8 @@ temps a été passé.
 |------------|----------------------------------------------------|
 | `--json`   | Sortie JSON.                                       |
 | `--reset`  | Vide le cache.                                     |
-| `--top N`  | **Non accepté.** `verum smt-stats` le rejette.     |
-| `--by-theory` | **Non accepté.** `verum smt-stats` le rejette.  |
+
+`verum smt-stats` affiche directement le résumé de session (avec `--json` et `--reset` en option) et n’accepte ni `--top` ni `--by-theory`.
 
 Exemple de sortie :
 
@@ -447,11 +436,13 @@ verum audit [OPTIONS]
 | Drapeau                     | Effet                                                     |
 |-----------------------------|-----------------------------------------------------------|
 | `--framework-axioms`        | Liste tous les axiomes marqués `@framework` accessibles depuis l'API publique. |
-| `--admits`                  | **Non accepté.** `verum audit` le rejette.                |
 | `--kernel-rules`            | Liste les 38 règles d'inférence du noyau (pour audit). Le fragment TCB (Var/Univ/Pi/Lam/App/Sigma/Pair/Fst/Snd) est le sous-catalogue structurel ; les règles cubiques, de raffinement, de quotient, inductives, SMT/axiomes et Diakrisis se superposent par-dessus. Voir les règles d'arbre de preuve du noyau, `KernelRule`. |
-| `--cone MODULE`             | **Non accepté.** Restreint au cône de dépendance transitif d'un module. |
+| `--proof-honesty` | Auditer les corps de preuve pour détecter les obligations vides et les `admit` non vérifiés. |
+| `--trust-extension-report` | Classer chaque règle de sûreté du noyau comme `proved`, `discharged-by-framework` ou `admitted`. |
+| `--dependent-theorems <AXIOM>` | Lister tous les théorèmes dont la preuve dépend transitivement de `<AXIOM>`. |
 | `--format {plain,json}`     | Format de sortie.                                         |
-| `--since GIT_REF`           | **Non accepté.** Mode diff par rapport à une référence git. |
+
+`verum audit` n’accepte ni `--admits`, ni `--cone`, ni `--since`.
 
 Exemple :
 
@@ -554,12 +545,11 @@ Les drapeaux de ce tableau sont acceptés par la CLI.
 ## 12. Voir aussi {#12-see-also}
 
 - [Vérification graduelle](./gradual-verification.md) — les deux couches
-  derrière `--mode` et `--strategy`.
+  derrière `VerificationLevel` (`--mode`) et `VerifyStrategy` (`@verify(...)`).
 - [Noyau de confiance](./trusted-kernel.md) — ce que fait la stratégie
   `Certified` sous le capot.
 - [Routage SMT](./smt-routing.md) — comment `--solver auto` choisit les
   moteurs.
-- [Contre-exemples](./counterexamples.md) — interpréter la sortie de
-  `--counterexample`.
+- [Contre-exemples](./counterexamples.md) — interpréter la sortie des contre-exemples.
 - [Outillage → CLI](../tooling/cli.md) — le reste de la surface CLI de
   Verum.

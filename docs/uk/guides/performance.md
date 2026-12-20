@@ -4,7 +4,7 @@ title: "Продуктивність"
 description: "Вимірювання, розуміння та підвищення продуктивності Verum."
 locale: "uk"
 canonicalId: "guides/performance"
-canonicalSha256: "3c50b2d122ae2839"
+canonicalSha256: "054d29cff787be0f"
 slug: "/uk/docs/guides/performance"
 ---
 
@@ -185,24 +185,14 @@ fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
 
 ### Профільно-керована оптимізація (PGO) {#profile-guided-optimisation}
 
+Профільно-керована оптимізація (`--pgo`) наразі не підтримується в `verum build`. Для релізних збірок натомість використовуйте оптимізацію під час компонування (LTO) та профілі збірки:
+
 ```bash
-verum build --release --pgo instrument   # НЕ РЕАЛІЗОВАНО — див. примітку нижче
-./target/release/myprog typical_workload
-verum build --release --pgo optimize     # НЕ РЕАЛІЗОВАНО — див. примітку нижче
+verum build --release --lto full
+verum build --profile release --lto thin
 ```
 
-:::warning{title="`--pgo` не існує"}
-`verum build --help` не містить `--pgo`. Важелі оптимізації,
-які справді має команда, — це `--release`,
-`--profile`, `--lto` та сімейство `--emit-*`; профільно-керованої
-оптимізації серед них немає — у жодному напрямку показаного вище
-двопрохідного процесу. `--opt-level`, який раніше наводився в цій примітці
-поруч із ними, також не приймається — `verum build
---opt-level 3` завершується з помилкою `error: unexpected argument '--opt-level'
-found`.
-:::
-
-Двопрохідна збірка. Типовий приріст: 10–20% на коді з великою кількістю розгалужень.
+`verum build` надає `--release`, `--profile <NAME>`, `--lto thin|full` і прапорці інспекції `--emit-*` (`--emit-llvm`, `--emit-asm`, `--emit-bc`, `--emit-vbc`); ані `--pgo`, ані `--opt-level` у командному рядку не приймаються.
 
 ## Пам’ять / алокації {#memory-allocation}
 

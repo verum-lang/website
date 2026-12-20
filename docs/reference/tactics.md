@@ -17,9 +17,14 @@ syntax, see [Proof DSL](/docs/language/proof-dsl).
 Grammar:
 
 ```ebnf
-tactic_expr  = tactic_name , [ type_args ] , [ '(' , [ argument_list ] , ')' ]
+tactic_expr  = rewrite_tactic
+             | intro_tactic
+             | ( 'cases' | 'induction' ) , identifier
+             | 'exact' , expression
+             | tactic_name , [ type_args ] , [ '(' , [ argument_list ] , ')' ]
              | tactic_expr , ';' , tactic_expr
              | '(' , tactic_expr , ')'
+             | '{' , { tactic_expr , [ ';' ] } , '}'
              | 'try' , '{' , tactic_expr , '}' , [ 'else' , '{' , tactic_expr , '}' ]
              | 'repeat' , [ '(' , integer_lit , ')' ] , '{' , tactic_expr , '}'
              | 'first' , '{' , tactic_expr , { ';' , tactic_expr } , '}'

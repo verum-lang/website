@@ -52,7 +52,8 @@ The grammar (`grammar/verum.ebnf` `quote_expr`) defines five splice constructs
 inside `quote { ... }`:
 
 ```ebnf
-quote_expr          = 'quote' , [ '(' , stage_level , ')' ] , '{' , token_tree , '}' ;
+quote_expr          = 'quote' , [ quote_stage ] , '{' , token_tree , '}' ;
+quote_stage         = '(' , stage_level , ')' ;
 quote_interpolation = splice_operator , ( identifier | '{' , expression , '}' ) ;
 splice_operator     = '$' , { '$' } ;
 quote_repetition    = splice_operator , '[' , 'for' , pattern , 'in' , expression , '{' , token_tree , '}' , ']' ;

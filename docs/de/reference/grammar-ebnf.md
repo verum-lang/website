@@ -4,7 +4,7 @@ title: Grammatik (EBNF)
 description: Verums vollständige lexikalische und syntaktische Grammatik — die maßgebliche Spezifikation.
 locale: "de"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "869dac0f4f6e4ea4"
+canonicalSha256: "afe946a7d0aff0f3"
 slug: "/de/docs/reference/grammar-ebnf"
 ---
 
@@ -65,7 +65,7 @@ Jede Produktion spiegelt eine bewusste Sprachentscheidung wider. Sechs Prinzipie
 ```ebnf
 whitespace      = ' ' | '\t' | '\r' | '\n' ;
 line_comment    = '//' , { char_except_newline } , '\n' ;
-block_comment   = '/*' , { block_comment | char_except_star_slash } , '*/' ;
+block_comment   = '/*' , { char_except_star_slash } , '*/' ;
 comment         = line_comment | block_comment ;
 ```
 
@@ -202,7 +202,7 @@ escape_seq      = '\' , ( 'n' | 'r' | 't' | '0' | 'a' | 'b' | 'f' | 'v'
                         | 'x' , hex_digit , hex_digit
                         | 'u' , '{' , hex_sequence , '}' ) ;
 byte_escape_seq = '\' , ( 'n' | 'r' | 't' | '0' | '\' | "'" | '"'
-                        | 'x' , hex_digit , hex_digit ) ;
+                        | ( 'x' , hex_digit , hex_digit ) ) ;
 ```
 
 #### 1.4.3 Format-Strings (Interpolation) {#1-4-3-format-strings-interpolation}

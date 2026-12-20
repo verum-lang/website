@@ -4,7 +4,7 @@ title: Квантори
 description: "forall та exists — вирази із загальним та екзистенційним квантуванням."
 locale: "uk"
 canonicalId: "language/quantifiers"
-canonicalSha256: "09b814743a11bb52"
+canonicalSha256: "283790564a006eb0"
 slug: "/uk/docs/language/quantifiers"
 ---
 
@@ -20,10 +20,14 @@ Verum має **першокласні вирази з кванторами** —
 
 ```ebnf
 forall_expr =
-    'forall' , quantifier_binding , { ',' , quantifier_binding } , '.' , expression ;
+    'forall' , quantifier_bindings , '.' , expression ;
 
 exists_expr =
-    'exists' , quantifier_binding , { ',' , quantifier_binding } , '.' , expression ;
+    'exists' , quantifier_bindings , '.' , expression ;
+
+quantifier_bindings =
+    quantifier_binding , { ',' , quantifier_binding }
+    | '(' , quantifier_binding , { ',' , quantifier_binding } , ')' ;
 
 quantifier_binding =
     pattern , [ ':' , type_expr ] , [ 'in' , expression ]
