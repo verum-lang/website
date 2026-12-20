@@ -21,7 +21,7 @@
 }
 
 * { box-sizing: border-box; }
-:root { scroll-padding-top: 86px; scroll-behavior: auto; }
+:root { scroll-behavior: auto; }
 body { margin: 0; }
 button, a, summary { -webkit-tap-highlight-color: transparent; }
 a { color: inherit; }
@@ -30,6 +30,7 @@ button, summary { cursor: pointer; }
 
 .verum-site {
   --site-width: 1440px;
+  --site-header-height: 70px;
   --site-gutter: 56px;
   --lumen-bg: var(--verum-bg);
   --lumen-surface: var(--verum-surface);
@@ -47,9 +48,15 @@ button, summary { cursor: pointer; }
   letter-spacing: normal;
 }
 
+/* Offset content targets only. Viewport scroll padding makes the browser
+   recenter controls in the sticky header when a menu restores focus. */
+.verum-site :where(:target, #main-content [id], #main-content :focus-visible) {
+  scroll-margin-block-start: calc(var(--site-header-height) + 16px);
+}
+
 /* Header */
 .site-header {
-  height: 70px;
+  height: var(--site-header-height);
   border-bottom: 1px solid var(--verum-border);
   display: flex;
   align-items: center;
@@ -552,8 +559,8 @@ button, summary { cursor: pointer; }
   padding: 24px 18px 48px 28px;
   border-right: 1px solid var(--verum-border);
   position: sticky;
-  top: 70px;
-  height: calc(100vh - 70px);
+  top: var(--site-header-height);
+  height: calc(100vh - var(--site-header-height));
   overflow: auto;
   font-size: 0.84rem;
   scrollbar-width: thin;
@@ -614,9 +621,9 @@ button, summary { cursor: pointer; }
 }
 .lumen-doc-toc {
   position: sticky;
-  top: 70px;
+  top: var(--site-header-height);
   height: max-content;
-  max-height: calc(100vh - 70px);
+  max-height: calc(100vh - var(--site-header-height));
   overflow: auto;
   padding: 28px 24px 28px 0;
   font-size: 0.78rem;
@@ -1010,10 +1017,9 @@ button, summary { cursor: pointer; }
 }
 
 @media (max-width: 640px) {
-  .verum-site { --site-gutter: 20px; }
-  .site-header { height: 62px; gap: 8px; }
+  .verum-site { --site-gutter: 20px; --site-header-height: 62px; }
+  .site-header { gap: 8px; }
   .home-hero { padding-top: 20px; }
-  :root { scroll-padding-top: 78px; }
   .home h1 { font-size: clamp(2rem, 10.2vw, 3rem); }
   .home:lang(ru) h1 { font-size: clamp(1.875rem, 8.8vw, 2.875rem); }
   .hero-lead { font-size: 1.075rem; }

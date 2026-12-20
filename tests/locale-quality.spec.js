@@ -96,3 +96,54 @@ test.describe('language navigation without JavaScript', () => {
     });
   }
 });
+
+for (const width of [1440, 390]) {
+  test('sticky header menus keep the reading position at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 840 });
+    await page.goto(intro('en') + '/' + query);
+    const button = (name) => page.getByRole('button', { name, exact: true });
+    const language = button('Language: EN');
+    const menu = page.getByRole('menu');
+    const section = '#how-the-layers-fit-together';
+    await expect(language).toBeEnabled();
+    await page.evaluate(async (id) => {
+      await document.fonts.ready;
+      location.hash = id;
+    }, section);
+    const anchor = page.locator(section);
+    const gap = () => anchor.evaluate((heading) => Math.round(
+      heading.getBoundingClientRect().top - document.querySelector('.site-header').getBoundingClientRect().bottom,
+    ));
+    await expect.poll(gap).toBe(16);
+    const position = await page.evaluate(() => window.scrollY);
+    expect(position).toBeGreaterThan(840);
+
+    async function dismiss(trigger, popup, close) {
+      await trigger.click();
+      await expect(popup).toBeVisible();
+      expect(await page.evaluate(() => window.scrollY)).toBe(position);
+      await close();
+      await expect(popup).toBeHidden();
+      await expect(trigger).toBeFocused();
+      expect(await page.evaluate(() => window.scrollY)).toBe(position);
+      expect(await gap()).toBe(16);
+    }
+
+    // Exercise consecutive returns to the same sticky button without resetting scroll.
+    const escape = () => page.keyboard.press('Escape');
+    await dismiss(language, menu, escape);
+    await dismiss(language, menu, () => menu.locator('[aria-current="page"]').click());
+    await dismiss(language, menu, () => page.mouse.click(16, 600));
+    await dismiss(button(/^Color theme:/), menu, escape);
+    if (width === 390) {
+      await dismiss(button('Open navigation'), page.getByRole('dialog'), () => button('Close navigation').click());
+    }
+
+    await language.click();
+    await menu.locator('[hreflang="ru"]').click();
+    await expect(page).toHaveURL(url =>
+      url.pathname.replace(/\/$/, '') === intro('ru') && url.search === query && url.hash === section,
+    );
+    await expect.poll(gap).toBe(16);
+  });
+}
