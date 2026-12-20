@@ -17,8 +17,17 @@ const npm = join(dirname(process.execPath), process.platform === 'win32' ? '' : 
 const profile = createRequire(join(npm, 'package.json'))('npm-profile');
 const { token } = await profile.loginCouch(user, password, {
   registry, cache: false, retry: { retries: 1 }, timeout: 30000,
-}).catch(() => {
-  throw new Error('CI registry login failed');
+}).catch((error: unknown) => {
+  // Registry exceptions may contain request data. Report only known codes
+  // and numeric HTTP status, and never chain the original exception.
+  const { code, statusCode } = (error ?? {}) as { code?: unknown; statusCode?: unknown };
+  const status = typeof statusCode === 'number' && Number.isInteger(statusCode) &&
+    statusCode >= 100 && statusCode < 600 ? statusCode : 'unavailable';
+  const known = ['EAI_AGAIN', 'ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND', 'ETIMEDOUT',
+    'EOTP', 'EJSONPARSE', 'FETCH_ERROR', 'ERR_TLS_CERT_ALTNAME_INVALID', 'CERT_HAS_EXPIRED'];
+  const reason = typeof code === 'string' && (known.includes(code) || /^E[45][0-9]{2}$/.test(code))
+    ? code : 'unknown';
+  throw new Error(`CI registry login failed (HTTP ${status}, code ${reason})`);
 });
 if (typeof token !== 'string' || !/^[A-Za-z0-9._-]{24,8192}$/.test(token)) {
   throw new Error('Invalid registry session');
