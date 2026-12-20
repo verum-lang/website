@@ -54,7 +54,43 @@ test('Russian navigation, local fonts and keyboard focus survive compact layouts
   await card.focus();
   await expect(card).toBeFocused();
   await expect(card).toHaveCSS('outline-style', 'solid');
-  expect(await card.evaluate(el => parseFloat(getComputedStyle(el).outlineOffset))).toBeLessThan(0);
+  await expect(card).toHaveCSS('outline-offset', '-3px');
+});
+
+test('home links retain keyboard focus across client startup', async ({ page }) => {
+  // Hold the client so the user can reach a real server-rendered link first.
+  let release;
+  const ready = new Promise(resolve => { release = resolve; });
+  await page.route(url => url.pathname.endsWith('.js'), async route => {
+    await ready;
+    await route.continue();
+  });
+  await page.goto('/ru/', { waitUntil: 'commit' });
+  const card = page.locator('.topology-node > a').first();
+  let original;
+  try {
+    await expect(card).toBeVisible();
+    await expect(page.locator('[data-open-search]')).toBeDisabled();
+    await page.keyboard.press('Tab');
+    await card.focus();
+    await expect(card).toBeFocused();
+    original = await card.elementHandle();
+  } finally {
+    release();
+  }
+  await expect(page.locator('[data-open-search]')).toBeEnabled();
+  // Scroll to a real client island without moving keyboard focus.
+  const gallery = page.locator('.studio-gallery').first();
+  await gallery.scrollIntoViewIfNeeded();
+  await expect(gallery.getByRole('tab').first()).toBeEnabled();
+  expect(await card.evaluate((el, initial) => {
+    const style = getComputedStyle(el);
+    return {
+      same: el === initial,
+      focused: document.activeElement === el && el.matches(':focus-visible'),
+      ring: [style.outlineStyle, style.outlineWidth, style.outlineOffset],
+    };
+  }, original)).toEqual({ same: true, focused: true, ring: ['solid', '2px', '-3px'] });
 });
 
 test('search shortcut respects the active menu and search input', async ({ page }) => {

@@ -163,6 +163,7 @@ test('homepage architecture matrix switches tabs cleanly in EN and RU', async ({
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   const matrix = page.getByRole('region', { name: 'Verum platform specification matrix' });
+  await matrix.scrollIntoViewIfNeeded();
   await matrix.getByRole('tab', { name: 'No-libc AOT platform targets' }).click();
   await expect(matrix).toContainText('libSystem.B.dylib');
   await matrix.getByRole('tab', { name: 'Contexts vs properties' }).click();
@@ -170,6 +171,7 @@ test('homepage architecture matrix switches tabs cleanly in EN and RU', async ({
 
   await page.goto('/ru');
   const ruMatrix = page.getByRole('region', { name: 'Архитектурная матрица платформы Verum' });
+  await ruMatrix.scrollIntoViewIfNeeded();
   await ruMatrix.getByRole('tab', { name: 'Целевые платформы AOT без libc' }).click();
   await expect(ruMatrix).toContainText('libSystem.B.dylib');
 });

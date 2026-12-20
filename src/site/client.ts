@@ -20,7 +20,7 @@ function SearchPage({ locale = 'en' }: { locale?: SiteLocale }) {
 }
 
 // The Lumen portal keeps its server-rendered children while a lazy island
-// resolves. Keep the gallery and home page out of the ordinary documentation bundle.
+// resolves. Keep the gallery and architecture model out of the initial bundle.
 const lazyDocuments = {
   StudioGallery: lazy(() => import('./studio-gallery.tsx').then(m => ({ default: m.StudioGallery }))),
   StudioShot: lazy(() => import('./studio-gallery.tsx').then(m => ({ default: m.StudioShot }))),
@@ -29,7 +29,6 @@ const lazyDocuments = {
 
 const islands = {
   ...lazyDocuments,
-  Home: lazy(() => import('./home.tsx').then(m => ({ default: m.Home }))),
   AdaptiveSidebar,
   MobileNavigation,
   DocSectionNav,

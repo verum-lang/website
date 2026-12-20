@@ -329,9 +329,7 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
         </noscript>
 
         {homeProps ? (
-          <PortalIslandHost islandId="site-home" component="Home" hydrate="load" props={homeProps}>
-            <Home {...homeProps} />
-          </PortalIslandHost>
+          <Home {...homeProps} />
         ) : (
           <>
             <Breadcrumbs

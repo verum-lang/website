@@ -65,6 +65,8 @@ The current page language selects the Lumen search dialog, Pagefind index and ti
 
 Quotation marks request exact phrase matching. When a single quoted CJK phrase returns no matches, Lumen checks up to 14 full-text candidates in the same language. It accepts only contiguous matches after removing zero-width word separators and normalizing Unicode to NFC. A matching passage outside that candidate set can still be missed.
 
+The home page keeps its navigation, links and examples in the original HTML so keyboard focus survives client startup. Lumen activates the Studio gallery and architecture matrix separately as they approach the viewport.
+
 The site uses static Prism themes. Lumen shares their server-rendered CSS and caches theme creation for the duration of a build. Revisit `cacheSsrThemes` if theme options ever depend on the current document.
 
 ## Structure

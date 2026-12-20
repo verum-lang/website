@@ -1,4 +1,5 @@
 import React from 'react';
+import { PortalIslandHost } from '@omnitron-dev/lumen-ui/runtime';
 import { Button, Card, CardActionArea, Chip, Link } from '@omnitron-dev/prism/ui';
 import { ArrowRightIcon, ArrowUpRightIcon } from '@omnitron-dev/prism/icons';
 import { StudioGallery } from './studio-gallery.tsx';
@@ -444,6 +445,8 @@ export function Home({
 }) {
   const locale = resolveLocale(rawLocale);
   const copy = HOME_COPY[locale];
+  const gallery = { compact: true, locale };
+  const architecture = { locale };
   const link = (route: string) => localizeRoute(route, locale);
 
   return (
@@ -635,7 +638,9 @@ export function Home({
             {copy.studioCta}
           </Button>
         </div>
-        <StudioGallery compact locale={locale} />
+        <PortalIslandHost islandId="home-gallery" component="StudioGallery" hydrate="visible" props={gallery}>
+          <StudioGallery {...gallery} />
+        </PortalIslandHost>
       </section>
 
       <section className="home-section" aria-labelledby="spec-matrix-title">
@@ -644,7 +649,9 @@ export function Home({
           <h2 id="spec-matrix-title">{copy.specTitle}</h2>
           <p>{copy.specLead}</p>
         </div>
-        <VerumArchitectureModel locale={locale} />
+        <PortalIslandHost islandId="home-architecture" component="VerumArchitectureModel" hydrate="visible" props={architecture}>
+          <VerumArchitectureModel {...architecture} />
+        </PortalIslandHost>
       </section>
 
       <section className="home-section" aria-labelledby="paths-title">
