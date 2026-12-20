@@ -5,7 +5,7 @@ description: UUID、ULID、NanoID 与 Snowflake。它们并非语言原语 —�
 status: partial
 locale: "zh"
 canonicalId: "stdlib/id"
-canonicalSha256: "635f861996e2eddf"
+canonicalSha256: "6ec048fdc6e4c68d"
 slug: "/zh/docs/stdlib/id"
 ---
 
@@ -45,6 +45,26 @@ fn main() {
 
 `Uuid` 实现了 `Clone`、`Eq` 和 `Ord`。比较会按字典序逐个检查 16 个网络序字节。例如，`7fffffff-ffff-ffff-ffff-ffffffffffff` 排在 `80000000-0000-0000-0000-000000000000` 之前。当在 MySQL GTID 集合中用 UUID 标识源时，也适用同样的顺序。
 
+## Snowflake 解码 {#snowflake-decoding}
+
+`parse(id, epoch_ms)` 将 64 位 Snowflake 标识符解码为字段私有的 `SnowflakeParts` 值。调用方通过公开的只读访问器 `parts.timestamp_ms()`、`parts.worker_id()` 和 `parts.sequence()` 读取解码后的各个组成部分；直接读取或修改字段会在可见性检查中失败（`E202`）。`SnowflakeParts` 实现了 `PartialEq`、`Eq` 和 `Debug`。
+
+```verum
+mount core.id.snowflake.{Snowflake, parse, DEFAULT_EPOCH_MS};
+
+fn main() {
+    let mut generator = Snowflake.using_default_epoch(7_u64).unwrap();
+    let id = generator.next_id().unwrap();
+    let parts = parse(id, DEFAULT_EPOCH_MS);
+    let again = parse(id, DEFAULT_EPOCH_MS);
+
+    assert(parts.timestamp_ms() >= DEFAULT_EPOCH_MS);
+    assert(parts.worker_id() == 7_u64);
+    assert(parts.sequence() == 0_u64);
+    assert(parts == again);
+}
+```
+
 ## 标识符不是密钥 {#an-identifier-is-not-a-secret}
 
 这四种标识符都从 [`core.random.secure`](/zh/docs/stdlib/random) 获取随机性，因此熵源本身是可靠的。但这只是生成器的性质，而不是格式的性质：`ulid` 和 `snowflake` 按设计嵌入了时间戳，会向任何持有它们的人暴露创建时间。如果你需要观察者无法关联的值，`nanoid` 不携带任何结构信息 —— 或者也可以自行提取随机字节。
@@ -58,4 +78,4 @@ fn main() {
 | `uuid.vr` | **partial** | [core-tests/base/uuid](https://github.com/verum-lang/verum/tree/main/core-tests/base/uuid) —— `Uuid.parse` 和 `Uuid.from_bytes` 已稳定。 |
 | `ulid.vr` | **partial** | `Ulid.new()`、`Ulid.now()` 和 `generate()` 读取系统时钟与 10 字节操作系统熵。熵源失败会中止生成。解释器支持生成、格式化、解析以及按组件显式构造。`Ulid.from_parts` 中定长数组参数的原生编译需要对其参数存储提供支持。[ULID 一致性测试](https://github.com/verum-lang/verum/tree/main/core-tests/base/ulid) |
 | `nanoid.vr` | **partial** | [NanoID 测试](https://github.com/verum-lang/verum/tree/main/core-tests/base/nanoid) 覆盖了默认的 URL 安全字母表和长度。自定义生成器会校验其 UTF-8 字母表，并在每个输出位置采样一个字符。 |
-| `snowflake.vr` | **partial** | [core-tests/base/snowflake](https://github.com/verum-lang/verum/tree/main/core-tests/base/snowflake) —— 单元测试、属性测试、集成测试与回归测试套件在解释器下全部通过。数据接口已完整覆盖：`Snowflake.new` 校验、布局常量、`SnowflakeError` 变体及其相等性、解析后再构建的恒等性、`SnowflakeParts` 构造及访问器。 |
+| `snowflake.vr` | **partial** | [core-tests/base/snowflake](https://github.com/verum-lang/verum/tree/main/core-tests/base/snowflake) —— 单元测试、属性测试、集成测试与回归测试套件在解释器和原生 AOT 下均全部通过。覆盖范围包括 `Snowflake.new` 校验、布局常量、`SnowflakeError` 变体及其相等性、解析后再构建的恒等性，以及 `SnowflakeParts` 的只读访问器与相等性。 |

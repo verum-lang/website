@@ -5,7 +5,7 @@ description: "UUID、ULID、NanoID、Snowflake。言語のプリミティブで�
 status: partial
 locale: "ja"
 canonicalId: "stdlib/id"
-canonicalSha256: "635f861996e2eddf"
+canonicalSha256: "6ec048fdc6e4c68d"
 slug: "/ja/docs/stdlib/id"
 ---
 
@@ -45,6 +45,26 @@ fn main() {
 
 `Uuid` は `Clone`、`Eq`、および `Ord` を実装します。比較は 16 バイトのネットワークバイト順表現を辞書順で検査します。たとえば、`7fffffff-ffff-ffff-ffff-ffffffffffff` は `80000000-0000-0000-0000-000000000000` より前に並べられます。MySQL GTID セットで UUID がソースを識別する際も同じ順序が適用されます。
 
+## Snowflake のデコード {#snowflake-decoding}
+
+`parse(id, epoch_ms)` は 64 ビットの Snowflake 識別子を、フィールドが非公開の `SnowflakeParts` 値へデコードします。呼び出し元は公開の読み取り専用アクセサ `parts.timestamp_ms()`、`parts.worker_id()`、および `parts.sequence()` を通じてデコード済みコンポーネントを参照します。フィールドへの直接の読み取りや変更は可視性チェック（`E202`）で失敗します。`SnowflakeParts` は `PartialEq`、`Eq`、および `Debug` を実装しています。
+
+```verum
+mount core.id.snowflake.{Snowflake, parse, DEFAULT_EPOCH_MS};
+
+fn main() {
+    let mut generator = Snowflake.using_default_epoch(7_u64).unwrap();
+    let id = generator.next_id().unwrap();
+    let parts = parse(id, DEFAULT_EPOCH_MS);
+    let again = parse(id, DEFAULT_EPOCH_MS);
+
+    assert(parts.timestamp_ms() >= DEFAULT_EPOCH_MS);
+    assert(parts.worker_id() == 7_u64);
+    assert(parts.sequence() == 0_u64);
+    assert(parts == again);
+}
+```
+
 ## 識別子は秘密情報ではありません {#an-identifier-is-not-a-secret}
 
 4 つすべてが [`core.random.secure`](/ja/docs/stdlib/random) から乱数を取得するため、エントロピーは健全です。ただし、それはジェネレータの性質であり、フォーマットの性質ではありません。`ulid` および `snowflake` は設計上タイムスタンプを埋め込むため、それらを保持する誰に対しても作成時刻を明かします。観察者が相関付けできない値が必要な場合は、構造を持たない `nanoid` を使用するか、あるいはバイト列を直接生成してください。
@@ -58,4 +78,4 @@ fn main() {
 | `uuid.vr` | **partial** | [core-tests/base/uuid](https://github.com/verum-lang/verum/tree/main/core-tests/base/uuid) — `Uuid.parse` および `Uuid.from_bytes` は安定しています。 |
 | `ulid.vr` | **partial** | `Ulid.new()`、`Ulid.now()`、および `generate()` はシステムクロックと 10 バイトの OS エントロピーを読み取ります。エントロピー取得に失敗すると生成は停止します。インタプリタは生成、フォーマット、パース、およびパーツからの明示的構築をサポートしています。`Ulid.from_parts` における固定長配列引数のネイティブコンパイルには、その引数ストレージのサポートが必要です。[ULID 適合性テスト](https://github.com/verum-lang/verum/tree/main/core-tests/base/ulid) |
 | `nanoid.vr` | **partial** | [NanoID テスト](https://github.com/verum-lang/verum/tree/main/core-tests/base/nanoid) はデフォルトの URL セーフなアルファベットと長さをカバーしています。カスタムジェネレータは UTF-8 アルファベットを検証し、出力位置ごとに 1 文字ずつサンプリングします。 |
-| `snowflake.vr` | **partial** | [core-tests/base/snowflake](https://github.com/verum-lang/verum/tree/main/core-tests/base/snowflake) — ユニット、プロパティ、統合、および回帰スイートがインタプリタ下でパスしています。データサーフェスは完全にカバーされており、`Snowflake.new` の検証、レイアウト定数、`SnowflakeError` バリアントとその等値性、パースしてから再構築する恒等性、`SnowflakeParts` の構築、およびアクセサが含まれます。 |
+| `snowflake.vr` | **partial** | [core-tests/base/snowflake](https://github.com/verum-lang/verum/tree/main/core-tests/base/snowflake) — ユニット、プロパティ、統合、および回帰スイートがインタプリタとネイティブ AOT の両方でパスしています。カバー対象には `Snowflake.new` の検証、レイアウト定数、`SnowflakeError` バリアントとその等値性、パースしてから再構築する恒等性、ならびに `SnowflakeParts` の読み取り専用アクセサと等値性が含まれます。 |

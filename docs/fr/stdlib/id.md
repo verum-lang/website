@@ -5,7 +5,7 @@ description: "UUID, ULID, NanoID et Snowflake. Pas des primitives du langage —
 status: partial
 locale: "fr"
 canonicalId: "stdlib/id"
-canonicalSha256: "635f861996e2eddf"
+canonicalSha256: "6ec048fdc6e4c68d"
 slug: "/fr/docs/stdlib/id"
 ---
 
@@ -45,6 +45,26 @@ fn main() {
 
 `Uuid` implémente `Clone`, `Eq` et `Ord`. La comparaison examine les 16 octets dans l’ordre réseau de façon lexicographique. Par exemple, `7fffffff-ffff-ffff-ffff-ffffffffffff` se classe avant `80000000-0000-0000-0000-000000000000`. Le même ordre s’applique lorsque des UUID identifient des sources dans un ensemble GTID MySQL.
 
+## Décodage Snowflake {#snowflake-decoding}
+
+`parse(id, epoch_ms)` décode un identifiant Snowflake sur 64 bits en une valeur `SnowflakeParts` dont les champs sont privés. Les appelants consultent les composants décodés via les accesseurs publics en lecture seule `parts.timestamp_ms()`, `parts.worker_id()` et `parts.sequence()` ; la lecture ou la modification directe des champs échoue au contrôle de visibilité (`E202`). `SnowflakeParts` implémente `PartialEq`, `Eq` et `Debug`.
+
+```verum
+mount core.id.snowflake.{Snowflake, parse, DEFAULT_EPOCH_MS};
+
+fn main() {
+    let mut generator = Snowflake.using_default_epoch(7_u64).unwrap();
+    let id = generator.next_id().unwrap();
+    let parts = parse(id, DEFAULT_EPOCH_MS);
+    let again = parse(id, DEFAULT_EPOCH_MS);
+
+    assert(parts.timestamp_ms() >= DEFAULT_EPOCH_MS);
+    assert(parts.worker_id() == 7_u64);
+    assert(parts.sequence() == 0_u64);
+    assert(parts == again);
+}
+```
+
 ## Un identifiant n’est pas un secret {#an-identifier-is-not-a-secret}
 
 Tous les quatre puisent dans [`core.random.secure`](/fr/docs/stdlib/random), de sorte que l’entropie est robuste. C’est une propriété du GÉNÉRATEUR, pas du format : `ulid` et `snowflake` embarquent un horodatage par conception et révèlent leur instant de création à quiconque en détient un. Si vous avez besoin d’une valeur qu’un observateur ne peut pas corréler, `nanoid` ne porte aucune structure — ou tirez les octets vous-même.
@@ -58,4 +78,4 @@ Aucun d’entre eux n’est un hachage. Pour l’adressage par le contenu, voir 
 | `uuid.vr` | **partial** | [core-tests/base/uuid](https://github.com/verum-lang/verum/tree/main/core-tests/base/uuid) — `Uuid.parse` et `Uuid.from_bytes` sont stables. |
 | `ulid.vr` | **partial** | `Ulid.new()`, `Ulid.now()` et `generate()` lisent l’horloge système et dix octets d’entropie du système d’exploitation. Une défaillance d’entropie interrompt la génération. L’interpréteur prend en charge la génération, le formatage, l’analyse et la construction explicite à partir des parties. La compilation native de l’argument tableau fixe dans `Ulid.from_parts` nécessite la prise en charge du stockage de son argument. [Tests de conformité ULID](https://github.com/verum-lang/verum/tree/main/core-tests/base/ulid) |
 | `nanoid.vr` | **partial** | [Tests NanoID](https://github.com/verum-lang/verum/tree/main/core-tests/base/nanoid) couvrent l’alphabet sûr pour les URL et la longueur par défaut. Le générateur personnalisé vérifie son alphabet UTF-8 et échantillonne un caractère par position de sortie. |
-| `snowflake.vr` | **partial** | [core-tests/base/snowflake](https://github.com/verum-lang/verum/tree/main/core-tests/base/snowflake) — les suites unitaires, de propriétés, d’intégration et de régression sont au vert sous l’interpréteur. La surface de données est entièrement couverte : validation de `Snowflake.new`, constantes de disposition, variantes de `SnowflakeError` et leur égalité, identité analyse-puis-construction, construction de `SnowflakeParts` et accesseurs. |
+| `snowflake.vr` | **partial** | [core-tests/base/snowflake](https://github.com/verum-lang/verum/tree/main/core-tests/base/snowflake) — les suites unitaires, de propriétés, d’intégration et de régression réussissent aussi bien sous l’interpréteur qu’en compilation AOT native. Le comportement couvert inclut la validation de `Snowflake.new`, les constantes de disposition, les variantes de `SnowflakeError` et leur égalité, l’identité analyse-puis-construction, ainsi que les accesseurs en lecture seule et l’égalité de `SnowflakeParts`. |

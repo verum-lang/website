@@ -5,7 +5,7 @@ description: "UUID, ULID, NanoID і Snowflake. Це не примітиви мо
 status: partial
 locale: "uk"
 canonicalId: "stdlib/id"
-canonicalSha256: "635f861996e2eddf"
+canonicalSha256: "6ec048fdc6e4c68d"
 slug: "/uk/docs/stdlib/id"
 ---
 
@@ -45,6 +45,26 @@ fn main() {
 
 `Uuid` реалізує `Clone`, `Eq` і `Ord`. Порівняння розглядає 16 байтів у мережевому порядку лексикографічно. Наприклад, `7fffffff-ffff-ffff-ffff-ffffffffffff` впорядковується перед `80000000-0000-0000-0000-000000000000`. Такий самий порядок діє, коли UUID ідентифікують джерела в наборі MySQL GTID.
 
+## Декодування Snowflake {#snowflake-decoding}
+
+`parse(id, epoch_ms)` декодує 64-бітний ідентифікатор Snowflake у значення `SnowflakeParts`, поля якого є приватними. Викликаючий код зчитує декодовані компоненти через публічні аксесори лише для читання `parts.timestamp_ms()`, `parts.worker_id()` і `parts.sequence()`; пряме читання або зміна полів не проходять перевірку видимості (`E202`). `SnowflakeParts` реалізує `PartialEq`, `Eq` і `Debug`.
+
+```verum
+mount core.id.snowflake.{Snowflake, parse, DEFAULT_EPOCH_MS};
+
+fn main() {
+    let mut generator = Snowflake.using_default_epoch(7_u64).unwrap();
+    let id = generator.next_id().unwrap();
+    let parts = parse(id, DEFAULT_EPOCH_MS);
+    let again = parse(id, DEFAULT_EPOCH_MS);
+
+    assert(parts.timestamp_ms() >= DEFAULT_EPOCH_MS);
+    assert(parts.worker_id() == 7_u64);
+    assert(parts.sequence() == 0_u64);
+    assert(parts == again);
+}
+```
+
 ## Ідентифікатор — не секрет {#an-identifier-is-not-a-secret}
 
 Усі чотири модулі черпають ентропію з [`core.random.secure`](/uk/docs/stdlib/random), тож ентропія надійна. Це властивість ГЕНЕРАТОРА, а не формату: `ulid` і `snowflake` за конструкцією вбудовують позначку часу й розкривають час створення кожному, хто має ідентифікатор. Якщо вам потрібне значення, яке спостерігач не зможе співвіднести, `nanoid` не несе жодної структури — або згенеруйте байти самостійно.
@@ -58,4 +78,4 @@ fn main() {
 | `uuid.vr` | **partial** | [core-tests/base/uuid](https://github.com/verum-lang/verum/tree/main/core-tests/base/uuid) — `Uuid.parse` і `Uuid.from_bytes` стабільні. |
 | `ulid.vr` | **partial** | `Ulid.new()`, `Ulid.now()` і `generate()` зчитують системний годинник і десять байтів ентропії операційної системи. Помилка отримання ентропії зупиняє генерацію. Інтерпретатор підтримує генерацію, форматування, розбір та явне конструювання з частин. Нативна компіляція аргументу фіксованого масиву в `Ulid.from_parts` потребує підтримки зберігання його аргументу. [Тести відповідності ULID](https://github.com/verum-lang/verum/tree/main/core-tests/base/ulid) |
 | `nanoid.vr` | **partial** | [Тести NanoID](https://github.com/verum-lang/verum/tree/main/core-tests/base/nanoid) охоплюють типовий URL-безпечний алфавіт і довжину. Користувацький генератор перевіряє свій UTF-8-алфавіт і вибирає по одному символу на кожну вихідну позицію. |
-| `snowflake.vr` | **partial** | [core-tests/base/snowflake](https://github.com/verum-lang/verum/tree/main/core-tests/base/snowflake) — модульні, властивісні, інтеграційні та регресійні набори проходять під інтерпретатором. Поверхня даних охоплена повністю: валідація `Snowflake.new`, константи компонування, варіанти `SnowflakeError` та їхня рівність, тотожність розбору-та-побудови, конструювання `SnowflakeParts` і аксесори. |
+| `snowflake.vr` | **partial** | [core-tests/base/snowflake](https://github.com/verum-lang/verum/tree/main/core-tests/base/snowflake) — модульні, властивісні, інтеграційні та регресійні набори тестів проходять як в інтерпретаторі, так і під час нативної AOT-компіляції. Охоплена поведінка включає валідацію `Snowflake.new`, константи компонування, варіанти `SnowflakeError` та їхню рівність, тотожність розбору-та-побудови, а також аксесори лише для читання й рівність `SnowflakeParts`. |

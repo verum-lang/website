@@ -46,6 +46,26 @@ fn main() {
 
 `Uuid` implements `Clone`, `Eq`, and `Ord`. Comparison examines the 16 network-order bytes lexicographically. For example, `7fffffff-ffff-ffff-ffff-ffffffffffff` sorts before `80000000-0000-0000-0000-000000000000`. The same order applies when UUIDs identify sources in a MySQL GTID set.
 
+## Snowflake decoding
+
+`parse(id, epoch_ms)` decodes a 64-bit Snowflake identifier into a `SnowflakeParts` value whose fields are private. Callers inspect the decoded components through the public read-only accessors `parts.timestamp_ms()`, `parts.worker_id()`, and `parts.sequence()`; direct field reads or mutations fail visibility checking (`E202`). `SnowflakeParts` implements `PartialEq`, `Eq`, and `Debug`.
+
+```verum
+mount core.id.snowflake.{Snowflake, parse, DEFAULT_EPOCH_MS};
+
+fn main() {
+    let mut generator = Snowflake.using_default_epoch(7_u64).unwrap();
+    let id = generator.next_id().unwrap();
+    let parts = parse(id, DEFAULT_EPOCH_MS);
+    let again = parse(id, DEFAULT_EPOCH_MS);
+
+    assert(parts.timestamp_ms() >= DEFAULT_EPOCH_MS);
+    assert(parts.worker_id() == 7_u64);
+    assert(parts.sequence() == 0_u64);
+    assert(parts == again);
+}
+```
+
 ## An identifier is not a secret
 
 All four draw from [`core.random.secure`](/docs/stdlib/random), so the
@@ -66,4 +86,4 @@ None of these is a hash. For content addressing see
 | `uuid.vr`            | **partial** | [core-tests/base/uuid](https://github.com/verum-lang/verum/tree/main/core-tests/base/uuid) — `Uuid.parse` and `Uuid.from_bytes` are stable.  |
 | `ulid.vr` | **partial** | `Ulid.new()`, `Ulid.now()` and `generate()` read the system clock and ten bytes of operating-system entropy. Entropy failure stops generation. The interpreter supports generation, formatting, parsing and explicit construction from parts. Native compilation of the fixed-array argument in `Ulid.from_parts` requires support for its argument storage. [ULID conformance tests](https://github.com/verum-lang/verum/tree/main/core-tests/base/ulid) |
 | `nanoid.vr` | **partial** | [NanoID tests](https://github.com/verum-lang/verum/tree/main/core-tests/base/nanoid) cover the default URL-safe alphabet and length. The custom generator checks its UTF-8 alphabet and samples one character per output position. |
-| `snowflake.vr`       | **partial** | [core-tests/base/snowflake](https://github.com/verum-lang/verum/tree/main/core-tests/base/snowflake) — unit, property, integration and regression suites green under the interpreter. The data surface is fully covered: `Snowflake.new` validation, the layout constants, the `SnowflakeError` variants and their equality, the parse-then-build identity, `SnowflakeParts` construction and the accessors.  |
+| `snowflake.vr`       | **partial** | [core-tests/base/snowflake](https://github.com/verum-lang/verum/tree/main/core-tests/base/snowflake) — unit, property, integration, and regression suites pass under both the interpreter and native AOT. Covered behavior includes `Snowflake.new` validation, the layout constants, the `SnowflakeError` variants and their equality, the parse-then-build identity, and `SnowflakeParts` read-only accessors and equality. |
