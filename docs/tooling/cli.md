@@ -99,10 +99,12 @@ empty permission arrays and `--deny-all` select enforced empty grants; omission
 of both declarations and flags retains legacy unrestricted execution. Permission
 mode and grants contribute to VBC and AOT cache identities.
 
-The two policy builders share scope decisions, but gate coverage and target
-identity remain incomplete. Filesystem read/write scopes are merged, some FFI
-calls lack target identity, and unclassified FFI symbols bypass the boundary
-table. These controls do not establish isolation of untrusted code. See
+Filesystem `fs:read` and `fs:write` grants are enforced separately with lexical
+path normalization, `env` grants gate reads, writes, and `env.vars()`
+enumeration, and `net` grants support `*.domain` wildcard subdomains.
+Unclassified raw FFI symbols outside the runtime boundary table still bypass the
+FFI gate, and these runtime controls do not replace OS-level isolation for
+untrusted code. See
 [Script permissions and enforcement limits](/docs/getting-started/script-mode#enforcement-limits).
 
 `verum test` and `verum bench` form the developer-facing testing

@@ -4,7 +4,7 @@ title: "命令行界面 (CLI)"
 description: "Verum 文档：命令行界面 (CLI)。"
 locale: "zh"
 canonicalId: "tooling/cli"
-canonicalSha256: "63f5fd18d5649a43"
+canonicalSha256: "93d56c70c2ebd511"
 slug: "/zh/docs/tooling/cli"
 ---
 
@@ -75,7 +75,7 @@ verum run --deny-all script.vr                # 空授权集合
 
 即使没有 frontmatter，显式权限标志也会安装策略。显式空权限数组与 `--deny-all` 会选择强制空授权；同时省略声明和标志则保留传统的无限制执行。权限模式与授权内容都会计入 VBC（Verum 字节码）与 AOT 缓存标识。
 
-两个策略构建器共享作用域判定，但门控覆盖与目标标识仍不完整。文件系统读/写作用域会被合并，部分 FFI 调用缺少目标标识，且未分类的 FFI 符号会绕过边界表。这些控制措施不能对不受信任的代码建立隔离。详见[脚本权限与强制执行限制](/zh/docs/getting-started/script-mode#enforcement-limits)。
+文件系统授权 `fs:read` 与 `fs:write` 已实现严格分离并支持词法路径规范化，`env` 授权门控读取、写入及 `env.vars()` 枚举，`net` 授权支持 `*.domain` 通配符子域名。运行时边界表之外的未分类原始 FFI 符号仍会绕过 FFI 门控，且这些运行时控制不能替代针对不受信任代码的操作系统级隔离。详见[脚本权限与强制执行限制](/zh/docs/getting-started/script-mode#enforcement-limits)。
 
 `verum test` 与 `verum bench` 构成面向开发者的测试界面——包括带集成缩减（shrinking）的基于属性测试、参数化测试、确定性种子回放、CI 输出格式（JUnit / TAP / SARIF）以及 Criterion 风格的时间预算基准测试。完整指南见 **[工具链 → 测试](/zh/docs/tooling/testing)**；基于属性测试（PBT）的深入介绍见 **[工具链 → 属性测试](/zh/docs/tooling/property-testing)**。
 

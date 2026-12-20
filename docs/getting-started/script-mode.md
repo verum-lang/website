@@ -1,51 +1,50 @@
 ---
 sidebar_position: 5
 title: Script mode
-description: Single-file Verum scripts via a shebang, with top-level statements, exit-code propagation, and interpreter or native execution.
+description: Single-file Verum scripts with zero boilerplate, inline evaluation, demand-driven prelude, exit-code propagation, granular permissions, and interpreter or native AOT execution.
 ---
 
 # Script mode
 
 Verum scripts are single `.vr` files with top-level statements.
-They use the language's type system, memory model, and standard library
-without a `verum.toml` or an explicit `fn main()`.
+They use the language's full type system, memory model, and standard library
+without a `verum.toml`, an explicit `fn main()`, or repetitive `mount` boilerplate.
 
-This page is the source-of-truth for what script mode does, how
-to write a Verum script today, and the precise contract the
-parser, CLI, and runtime enforce.
+This page documents what script mode supports, how to write and run Verum
+scripts, and the contract enforced by the parser, CLI, and runtime.
 
 ---
 
 ## Source form and execution backend {#two-execution-roles-three-invocation-modes}
 
-Verum draws a strict line between two **roles** a `.vr` source can
-play. The role is determined by what's in the file:
+Verum distinguishes two **roles** a `.vr` source can play:
 
-- A **Verum application** declares `fn main()`. It can be executed
-  by the interpreter or compiled to a native binary by AOT — both
-  paths use the same `main` entry. No shebang.
+- A **Verum application** declares `fn main()` and has no script header. It runs
+  in the interpreter (`verum run file.vr`) or compiles to a native binary
+  (`verum run --aot file.vr` / `verum build file.vr`).
 
-- A **Verum script** starts with a `#!` shebang at byte 0 and has
-  **no `fn main()`** — top-level statements are the program. A
-  `fn main` written inside a script is a regular function, not the
-  entry point. The synthesised wrapper around the top-level
-  statements is always the entry.
+- A **Verum script** begins with a `#!` shebang at byte 0 (UTF-8 BOM-tolerant)
+  or an inline PEP-723-style `// /// script` metadata block. Top-level
+  statements execute in source order through a synthesised entry wrapper. A
+  script may also declare `fn main()` with no top-level statements when a
+  shebang executable prefers an explicit entry function.
 
-The source form selects the entry point. The execution backend selects
-whether that entry runs in the interpreter or in a native binary:
+The execution backend selects whether that entry runs in the VBC interpreter
+(Tier 0) or as a compiled native binary (Tier 1 AOT):
 
-| Backend | Source form | Invocation | Required source signal |
+| Backend | Source form | Invocation | Signal |
 |---|---|---|---|
 | **Interpreter** | Application | `verum run file.vr [-- args…]` | `fn main()` (sync or async) |
-| **AOT** | Application | `verum run --aot file.vr` | `fn main()` |
+| **AOT** | Application | `verum run --aot file.vr` / `verum build file.vr` | `fn main()` |
 | **Interpreter** | Script | `verum file.vr [args…]` *or* `./file.vr` | `#!` shebang at byte 0 |
-| **Interpreter** | Script | `verum run --interp file.vr [-- args…]` | `#!` shebang at byte 0 |
-| **AOT** | Script | `verum run --aot file.vr [-- args…]` | `#!` shebang at byte 0 |
+| **Interpreter** | Script | `verum run [--interp] file.vr [-- args…]` | `#!` or `// /// script` |
+| **AOT** | Script | `verum run --aot file.vr [-- args…]` | `#!` or `// /// script` |
+| **Standalone binary** | Script | `verum build file.vr [-o bin]` | `#!` or `// /// script` |
+| **Inline / Stdin** | Script | `verum -e '<code_or_expr>'` / `verum -` | Implicit script mode |
+| **Watch** | Script | `verum watch file.vr [--aot] [--clear] [-- args…]` | Re-runs on save |
 
-The shebang line is **the** signal that distinguishes a script
-from a library/binary source. A `.vr` file without a shebang must
-be invoked through `verum run`; trying the bare shorthand on it
-surfaces a precise advisory:
+A `.vr` file without a shebang cannot use the bare `verum file.vr` shorthand;
+invoking it bare prints a direct recovery advisory:
 
 ```text
 $ verum hello.vr
@@ -57,10 +56,6 @@ declare a shebang at byte 0 (e.g. `#!/usr/bin/env verum`). Choose one of:
   • Run as a library/binary entry point:  verum run hello.vr
   • Convert to a script:                  add `#!/usr/bin/env verum` as the first line
 ```
-
-The advisory fires before any subcommand dispatch, so a
-mistyped invocation gets a one-line fix instead of a confusing
-"unknown subcommand" error.
 
 ---
 
@@ -75,80 +70,114 @@ print("hello from Verum");
 
 ```bash
 chmod +x hello.vr
-./hello.vr            # via OS shebang exec
-verum hello.vr        # bare invocation
-verum run hello.vr    # explicit form, also works
+./hello.vr                  # OS shebang exec
+verum hello.vr              # bare invocation (Tier 0, cached VBC)
+verum run --aot hello.vr    # native binary (Tier 1, cached AOT with execve)
+verum build hello.vr -o hi  # standalone native executable
 ```
 
-All three forms produce identical output. The kernel-level
-shebang exec on Unix and the bare `verum hello.vr` shorthand both
-end at the same script entry inside the compiler.
-
-### What happens behind the scenes
-
-When the source begins with `#!` (BOM-tolerant — editors that
-prepend a UTF-8 BOM are accepted), the compiler accepts top-level
-statements alongside the usual declarations and wraps them in an
-implicit entry function. Every later phase — type checking,
-refinement verification, memory analysis, codegen — treats the
-script identically to a regular `fn main()` program. Script mode
-is a single signal at the top of the file; everything downstream
-runs through the same compiler that builds your binaries.
+Compiled bytecode is cached in `~/.verum/script-cache/` (LZ4-compressed with
+automatic LRU eviction) and compiled native binaries are cached in
+`~/.verum/script-aot-cache/`. Both caches hash the entry source, compiler
+identity, execution flags, permission policy, language features, embedded
+standard library digest, and every transitive local dependency.
 
 ---
 
-## Top-level statements
+## Inline evaluation and stdin {#inline-eval-and-stdin}
 
-Inside script mode, statements that would be parse errors at the
-module level of a library are accepted. The full set:
+For quick one-liners and shell pipelines, pass code directly with `-e` / `--eval`
+or pipe source via `-`:
+
+```bash
+verum -e '21 * 2'                        # pure expressions auto-print: 42
+verum -e 'let x = 21; print(x * 2)'      # multi-statement scripts run verbatim
+echo 'print(f"sum={6 * 7}");' | verum -  # read script from standard input
+```
+
+Inline `-e` and `-` invocations execute in memory without creating temporary
+files or polluting the on-disk script cache, and report exact 1-based line
+numbers under `<eval>` or `<stdin>` regardless of whether the current working
+directory contains a `verum.toml`.
+
+---
+
+## Zero-boilerplate demand-driven script prelude {#script-prelude}
+
+Scripts do not need boilerplate `mount` declarations for everyday scripting
+tasks. When a script references any of the following unbound identifiers, the
+compiler automatically injects only the exact selective `mount` declarations
+used — with zero overhead for unused modules and zero pollution of library
+`core.prelude`:
+
+- **Process & environment**: `args`, `arg`, `args_count`, `env`, `env_var`,
+  `var`, `var_opt`, `set_var`, `remove_var`, `exit`, `die`
+- **Files & paths**: `read_file`, `read_to_string`, `write_file`, `read_bytes`,
+  `write_bytes`, `File`, `Path`, `PathBuf`, `fs`
+- **Data, text & shell**: `json`, `JsonValue`, `toml`, `Regex`, `sh`,
+  `sh_check`, `ShellCommand`, `Escaper`, `glob`, `glob_files`, `glob_dirs`
+- **Time & HTTP**: `Duration`, `Instant`, `Http1Client`
+
+User declarations, explicit `mount` statements, and top-level `let` bindings
+always take precedence and shadow prelude names cleanly.
+
+```verum
+#!/usr/bin/env verum
+let path = args()[1];
+let raw = read_file(&path)?;
+let doc = json.parse(&raw)?;
+print(f"loaded {raw.len()} bytes");
+```
+
+---
+
+## Top-level statements, `?` propagation, and `sh#` literals {#top-level-statements}
+
+Inside script mode, statements and declarations mix freely in source order:
 
 ```verum
 #!/usr/bin/env verum
 
-// 1. let-bindings — Python-style locals scoped to the wrapper.
-let greeting = "hello";
-let target = "world";
+// 1. let-bindings and top-level `?` error propagation (Result or Maybe).
+let raw = read_file(&"config.json")?;
+let doc = json.parse(&raw)?;
 
-// 2. Expression statements — call any function, print, etc.
-print(f"{greeting}, {target}!");
+// 2. Shell command literals with automatic POSIX escaping on ${expr}.
+let user_input = "hello world";
+let cmd = sh#"echo ${user_input}";
+print(cmd.as_text());
 
-// 3. defer / errdefer — RAII cleanup at script end.
+// 3. Top-level defer / errdefer and unsafe blocks.
 defer print("(cleanup ran)");
 
-// 4. Mixed with top-level decls — declared here, called below.
+// 4. Helper declarations alongside statements.
 fn shout(s: Text) -> Text {
-    return s.to_uppercase();
+    s.to_uppercase()
 }
 
 print(shout("done"));
 ```
 
-Source order is preserved verbatim: items appear before the
-wrapper in the AST, but the wrapper's body holds statements in
-the exact order you wrote them, so a `let x = …` references the
-`fn` declared above it without any extra ceremony.
-
-A non-script `.vr` file (no shebang) does **not** accept these
-top-level forms — `let user = "x"` would parse as the
-library-mode constant shorthand, and `print(user); defer
-cleanup()` would fail because they are not declarations. The
-strict shebang requirement keeps the two grammars unambiguous so
-the same file never silently flips between modes.
+- **Top-level `?`**: Works on both `Result<T, E>` and `Maybe<T>` in scripts
+  without declaring a return type. On `Err(e)` or `None`, both Tier 0 and
+  Tier 1 AOT print the error payload to `stderr` and terminate with a non-zero
+  exit status.
+- **Scoped `await` detection**: A script becomes asynchronous only when `await`
+  appears at top level. `await` nested inside an `async { ... }` block, closure,
+  or `async fn` declaration does not force the top-level script to be async.
+- **Shell literals (`sh#"..."`)**: Every `${expr}` interpolation is
+  automatically shell-escaped via `Escaper.posix` before constructing a
+  `ShellCommand`. Use `$unsafe{expr}` only when intentionally splicing trusted
+  shell syntax.
 
 ---
 
 ## Exit codes
 
-The unique payoff of script mode meeting Verum's type system is
-that **a script's value is its exit code**. Three rules cover
-every case:
+A script's tail value controls the process exit status identically in Tier 0
+and Tier 1 AOT:
 
-### Rule 1 — tail expression becomes the exit code
-
-If the last top-level statement is an expression *without* a
-trailing semicolon, the parser lifts it into the wrapper's
-tail-position and returns its value. An `Int` value is the
-process exit status:
+### Rule 1 — tail `Int` becomes the exit code
 
 ```verum
 #!/usr/bin/env verum
@@ -162,325 +191,192 @@ doing work
 exit=42
 ```
 
-Standard Verum block-as-expression semantics — the same rule
-that makes `fn f() -> Int { print("x"); 7 }` return 7 — applied
-to the implicit script wrapper. No new syntax, no `return`
-gymnastics, no special-cased "last value" heuristic.
+### Rule 2 — tail `Bool` follows Unix convention
 
-### Rule 2 — `Bool` follows Unix convention
-
-A `Bool` tail value maps to Unix exit-code convention: `true` →
-0 (success), `false` → 1 (failure):
+`true` exits `0` (success); `false` exits `1` (failure):
 
 ```verum
 #!/usr/bin/env verum
 let ok = check_thing();
-ok    // exit 0 if check_thing() returned true, 1 otherwise
+ok
 ```
 
-### Rule 3 — anything else is success
+### Rule 3 — anything else exits `0`
 
-`Unit` (`()`), `Nil`, `Float`, `Text`, objects, pointers — none
-have exit-code semantics. The script exits 0 unless something
-panicked or returned a non-zero `Int`/`false`. So a script that
-just prints things finishes successfully:
-
-```verum
-#!/usr/bin/env verum
-print("done");        // exit 0
-```
-
-### Tier-parity with `fn main()`
-
-The same propagation kicks in when an explicit `fn main() -> Int`
-runs under the interpreter — its return value becomes the exit
-code, matching what AOT compilation produces (where the C
-runtime takes `main`'s return value as `_exit`'s argument). So:
-
-```verum
-fn main() -> Int {
-    print("checking…");
-    if check_failed() { return 2; }
-    return 0;
-}
-```
-
-```bash
-$ verum run main.vr; echo "exit=$?"
-checking…
-exit=2
-```
-
-The interpreter and AOT paths produce identical exit codes —
-divergence between Tier 0 and Tier 1 is a hard contract
-violation.
+`Unit` (`()`), `Float`, `Text`, and structured values exit `0` unless the
+script panics, propagates a failure via `?`, or calls `exit(code)`.
 
 ---
 
-## Arguments
+## Inline metadata (`// /// script`) and `[profile]` {#frontmatter}
 
-A script reads command-line arguments via the standard library —
-`core.base.env.args()` returns them as a `List<Text>` with the
-program name at index 0:
+Scripts can embed TOML metadata inside `// /// script` … `// ///` line comments
+immediately after the optional shebang (or at the top of a file without a
+shebang):
 
 ```verum
 #!/usr/bin/env verum
-mount core.base.env;
+// /// script
+// verum = ">=0.1.0"
+// dependencies = [
+//   { name = "helpers", path = "./helpers" }
+// ]
+// permissions = ["fs:read=./data", "env=APP_MODE"]
+//
+// [profile]
+// tier = 1
+// opt-level = 2
+// verify = "auto"
+// ///
 
-let args = env.args();
-if args.len() < 2 {
-    print("usage: greet.vr <name>");
-    2
-} else {
-    print(f"hello, {args[1]}!");
-    0
-}
+let mode = var(&"APP_MODE")?;
+print(f"mode={mode}");
 ```
+
+Recognised fields:
+
+- `verum`: Minimum Verum toolchain version requirement (checked before execution).
+- `dependencies`: Inline registry, git, or local `path` cog dependencies. Local
+  `path` dependencies are also resolved automatically by `verum lsp` for hover,
+  completions, diagnostics, and go-to-definition.
+- `permissions`: Granular capability grants enforced by the runtime.
+- `[profile]`: Per-script execution defaults (`tier = 0 | 1`, `opt-level = 0..=3`,
+  `verify = "runtime" | "auto" | "static" | "proof" | "thorough"`). Setting
+  `tier = 1` automatically selects cached Tier-1 AOT execution without passing
+  `--aot`.
+
+---
+
+## Watch mode {#watch-mode}
+
+Use `verum watch` to re-run a standalone script automatically whenever its file
+or sibling `.vr` files change:
 
 ```bash
-$ ./greet.vr Alice
-hello, Alice!
-$ ./greet.vr; echo "exit=$?"
-usage: greet.vr <name>
-exit=2
+verum watch deploy.vr --clear               # Tier 0 interpreter
+verum watch bench.vr --aot -- --iterations 5 # Tier 1 AOT with forwarded args
 ```
-
-A script must not declare `fn main`. If you find yourself reaching
-for `fn main`, your file isn't a script — it's an application;
-remove the shebang and run it via `verum run file.vr`.
 
 ---
 
 ## Why scripts in a verified language
 
-Most "scripting" languages are dynamic for a reason: they
-prioritise iteration speed over correctness. Verum's bet is that
-those two are not actually in tension if the type system is
-inferred enough, the cold-start latency is small enough, and the
-compiler is incremental enough.
+Verum scripts inherit the same guarantees as compiled applications:
 
-Concretely, a Verum script gets:
-
-- **Refinement types.** `let port: Int { self >= 1024 && self <= 65535 } = …`
-  is checked at script load. A wrong literal fails before the process
-  does any I/O.
-- **Memory safety.** Three-tier CBGR (**Capability-Based Generational
-  References**). Default `&T` carries a `< 15 ns` target check budget
-  per dereference; `&checked T` is compile-time-proven safe at `0 ns`
-  overhead. A shell-replacement script gets the same `O(1)` memory
-  safety model as a long-lived service.
-- **Computational properties and explicit contexts.** The compiler
-  infers computational properties (`Pure`, `IO`, `Async`, `Fallible`,
-  `Mutates`) at compile time, while runtime dependencies cross explicit
-  `using [...]` context boundaries. A script that violates a purity
-  constraint or crosses an undeclared context boundary fails at compile
-  time, not three minutes into a deploy.
-- **The full standard library.** HTTP clients, SQLite, JSON,
-  concurrency nurseries — the primitives that make a binary
-  worth shipping are also what make a 30-line script worth
-  keeping.
-- **The same SMT solver.** Add `@verify(formal)` to a function
-  inside a script and the same SMT routing that audits a
-  protocol library checks the script's contracts.
-
-The cost of script mode for users who don't use it is **zero**.
-A `.vr` file without a shebang compiles exactly as it would
-have before script mode existed, and a script-mode source
-containing only declarations produces no wrapper.
+- **Refinement types**: `let port: Int { self >= 1024 && self <= 65535 } = …`
+  is checked before the script performs I/O.
+- **Memory safety**: Three-tier CBGR (**Capability-Based Generational
+  References**) protects default `&T` references with a `< 15 ns` check budget,
+  while `&checked T` is statically verified safe at `0 ns` overhead.
+- **Computational properties and explicit contexts**: Compile-time properties
+  (`Pure`, `IO`, `Async`, `Fallible`, `Mutates`) and explicit `using [...]`
+  dependency contexts work identically in scripts and binaries.
+- **Full standard library**: JSON, TOML, HTTP, SQLite, regex, glob, shell DSLs,
+  and structured concurrency nurseries are available out of the box.
+- **The same formal verifier**: Add `@verify(formal)` to a function inside a
+  script and the same verification pipeline that audits a library verifies the
+  script's contracts.
 
 ---
 
 ## Sandboxing scripts with permissions
 
-The CLI accepts explicit permission grants and applies them at supported runtime
-and native permission gates. This is a partial enforcement mechanism, not complete
-isolation for untrusted code. A source with no permission declarations or runner
-flags retains the legacy unrestricted mode. Explicit `permissions = []`,
-`default-permissions = []` or `--deny-all` installs a policy with no grants;
-an empty policy never selects unrestricted execution.
+The CLI enforces explicit permission grants across runtime and native gates.
+A source with neither frontmatter `permissions` nor CLI permission flags retains
+unrestricted execution. Explicit `permissions = []`, `default-permissions = []`,
+or `--deny-all` installs a deny-all policy with zero grants.
 
 ### Declaring grants
 
-Permissions live in the script's frontmatter, the inline
-metadata block delimited by `// /// script` lines. Frontmatter
-sits immediately after the shebang:
+Each grant has a **kind** and an optional comma-separated **target list**:
 
-```verum
-#!/usr/bin/env verum
-// /// script
-// permissions = []
-// ///
-print("sandboxed script");
-0
-```
+| Kind | Meaning | Targetable |
+|---|---|---|
+| `fs:read` | Read files and metadata | Yes (`fs:read=./data`) — path prefix with lexical `..` normalization |
+| `fs:write` | Write, create, rename, or remove files | Yes (`fs:write=./out`) — separate from `fs:read` |
+| `net` | TCP/UDP/HTTP outbound and listen | Yes (`net=api.example.com:443`, `net=*.example.com:443`, `net=:8080`) |
+| `env` | Read, enumerate (`env.vars()`), and mutate environment variables | Yes (`env=PATH,APP_MODE`) |
+| `run` | Spawn subprocesses and shell commands | Yes (`run=git`, `run=/usr/bin/env`) |
+| `ffi` | Raw FFI / syscall boundaries | Yes (symbol name) |
+| `time` | Privileged clock mutation | No (blanket only) |
+| `random` | Host CSPRNG seeding | No (blanket only) |
 
-Each grant has a **kind** and an optional **target**:
-
-| Kind         | Meaning                                         | Targetable               |
-|--------------|-------------------------------------------------|--------------------------|
-| `fs:read`    | Read files                                      | Yes (`fs:read=./data`)  |
-| `fs:write`   | Write/create/unlink files                       | Yes                      |
-| `net`        | TCP/UDP/HTTP outbound + listen                  | Yes (`net=host:port`)    |
-| `run`        | Spawn subprocesses, signal, exit non-zero       | Yes (program path)       |
-| `ffi`        | Raw FFI / inline assembly                       | Yes (symbol name)        |
-| `time`       | Wall-clock / monotonic clock reads              | No                       |
-| `random`     | Host CSPRNG seeding                             | No                       |
-| `env`        | Read/write process environment                  | No                       |
-
-A bare kind grants the **wildcard** for that scope:
-`permissions = ["net"]` allows every host:port combination,
-while `permissions = ["net=internal.svc:5432"]` declares the
-listed target. Actual target enforcement depends on the gate carrying that
-target identity; see the limitations below. Multiple targets in one declaration combine
-additively (`["net=a:80", "net=b:80"]` permits both).
+Filesystem grants enforce strict read-vs-write separation and lexical path
+normalization: granting `fs:read=./data` allows reading `./data/file.txt`,
+denies writing `./data/file.txt`, and blocks traversal escapes such as
+`./data/../secret.txt`. Environment grants filter `env.vars()` enumeration and
+gate both reads (`var`, `var_opt`) and mutations (`set_var`, `remove_var`).
 
 ### CLI overrides
 
-You can also select permissions from the command line:
-
 ```bash
-$ verum run --allow=fs:read=./logs script.vr  # add a filesystem grant
-$ verum run --deny-all script.vr            # deny every grant
-$ verum run --allow-all script.vr           # grant every scope
-$ verum script.vr                          # use frontmatter policy
+verum run --allow=fs:read=./logs script.vr    # add a read-only prefix grant
+verum run --allow=env=APP_MODE script.vr      # grant a single environment key
+verum run --deny-all script.vr                # deny every grant
+verum run --allow-all script.vr               # grant every scope
+verum script.vr                               # use frontmatter policy
 ```
 
-CLI flags **augment** frontmatter grants: a frontmatter
-declaring `["net"]` plus `--allow=fs:read=./tmp` ends up with
-both. `--deny-all` is the empty set; `--allow-all` is the
-universal set. These two flags are mutually exclusive and override
-individual `--allow` grants. Either flag installs a permission policy
-even if the source has no frontmatter, including ordinary `.vr` files.
+CLI `--allow` flags augment frontmatter grants. `--deny-all` and `--allow-all`
+are mutually exclusive overrides. Permission mode and grants are mixed into both
+VBC and AOT cache keys so a restricted run never reuses an unrestricted cache
+entry.
 
-Use `verum run` for runner options. Bare `verum script.vr ...` forwards
-arguments after the file to the script, including arguments that look
-like permission flags.
+### Enforcement: same policy model across tiers
 
-Permission mode and runner grants contribute to both VBC and AOT cache
-identities alongside the source, compiler and other execution flags. A restricted
-request cannot reuse a binary cached under unrestricted execution.
+* **Interpreter (Tier 0)**: A `PermissionRouter` checks both hash-keyed
+  (`PermissionAssert` / raw syscall) and structured string-target
+  (`check_target`) policies behind a warm-path `(scope, target_id)` cache.
+  Denied filesystem, network, and shell operations return typed `PermissionDenied`
+  errors; denied environment or raw syscall checks raise a permission-denied
+  panic.
 
-### Enforcement: same gate, both tiers
+* **AOT (Tier 1)**: The resolved policy is baked into the native binary at
+  compile time. Unconditionally allowed `PermissionAssert` sites are elided
+  entirely; denied sites lower to an unconditional error abort; specific target
+  grants lower to compact target-id checks.
 
-Both policy builders use the same resolved CLI grants and scope mapping.
-This aligns decisions at matching gates; it does not establish that every
-operation in both execution tiers reaches a gate. The mechanism:
+### Enforcement limits {#enforcement-limits}
 
-* **Interpreter (Tier 0).** A runtime `PermissionRouter` lives
-  inside the dispatch loop. Every gated FFI call (`open`,
-  `connect`, `socket`, `_exit`, `mmap`, …) and every raw
-  syscall gate checks the router. A denied call panics with
-  `permission denied: <scope>(<target>)` and exits 143
-  (SIGTERM-style, distinct from logic-panic exit 1).
-
-* **AOT (Tier 1).** The CLI hands the resolved policy to the
-  LLVM lowerer, which **bakes the grants into the generated
-  binary at compile time**. Each `PermissionAssert` opcode in
-  the bytecode lowers to one of four shapes — chosen per call
-  site at compile time, not at runtime:
-
-  | Policy state for this scope               | Emitted IR                                       |
-  |-------------------------------------------|--------------------------------------------------|
-  | Unconditionally allowed (wildcard / always-allow) | **No code** (the assert is elided entirely; LLVM sees zero overhead) |
-  | Fully denied (no grants of any shape)     | Unconditional `puts("permission denied …") + _exit(143) + unreachable` (LLVM removes the gated intrinsic body via DCE) |
-  | Specific targets listed                   | `switch i64 %target_id { T1 => ok, T2 => ok, default => panic }` (LLVM compiles the switch to compact branch-on-equal sequences) |
-  | No script-mode policy installed (trusted application path) | **No code** (every gate is elided; matches the interpreter's allow-all default) |
-
-  The denial branch is emitted at each permission assertion site, allowing
-  LLVM to merge equivalent branches. This does not provide operating-system
-  isolation or protect operations that have no permission assertion.
-
-* **Sealed at build time.** The AOT cache key includes the
-  permission mode and grants, so a binary cached for one policy is
-  never reused for another. A script's compiled `.bin` always
-  reflects the policy that was active when it was built.
-
-### Enforcement limits
-
-The CLI currently maps filesystem read and write grants to one runtime scope.
-Some FFI boundaries carry a placeholder target rather than a path or host, so
-fine-grained target grants are not uniformly enforceable. Unclassified FFI
-symbols bypass the current boundary table. Memory and cryptography remain
-allowed independently of the declared grants.
-
-Embedded `Engine`, compiled `Session` and nested `World` execution also have
-different capability-inheritance paths. Do not treat a CLI policy or
-`Engine.sandboxed()` as complete confinement of third-party code. The relevant
-implementation boundaries are
-[`file.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_cli/src/commands/file.rs),
-[`ffi_extended.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs)
-and [`script_engine.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/script_engine.rs).
+Script permissions are a language-runtime capability layer, not an OS-level
+container or kernel sandbox. Unclassified raw FFI symbols outside the runtime
+boundary table bypass the FFI gate, and `Memory` and `Cryptography` scopes
+remain open by default. Embedded `Engine`, compiled `Session`, and nested
+`World` execution paths manage capability inheritance independently. For
+untrusted code, combine Verum script permissions with OS-level isolation
+(containers, seccomp, or macOS sandbox profiles).
 
 ### Wire-format contract
 
-The interpreter and the AOT lowerer agree on a stable
-**scope tag** mapping for the wire-encoded `PermissionAssert`
-opcode (single byte, immediate after the opcode):
+The interpreter and native backend share a stable byte tag mapping for
+`PermissionAssert`:
 
-| Byte | Scope         |
-|------|---------------|
-| 0    | Syscall       |
-| 1    | FileSystem    |
-| 2    | Network       |
-| 3    | Process       |
-| 4    | Memory        |
-| 5    | Cryptography  |
-| 6    | Time          |
+| Byte | Scope |
+|---|---|
+| 0 | `Syscall` |
+| 1 | `FileSystem` |
+| 2 | `Network` |
+| 3 | `Process` |
+| 4 | `Memory` |
+| 5 | `Cryptography` |
+| 6 | `Time` |
+| 7 | `FsRead` |
+| 8 | `FsWrite` |
+| 9 | `EnvRead` |
+| 10 | `EnvWrite` |
 
-Unknown bytes collapse to **Syscall** — the most-restricted
-scope — so a malformed or future-tagged call site errs on
-stronger gating, never weaker.
-
-### Diagnostics
-
-A denied call surfaces a typed error. The interpreter prints:
-
-```text
-permission denied: Network(0xDEADBEEF)
-```
-
-The AOT binary, if compiled with the standard panic prologue,
-prints:
-
-```text
-permission denied: script lacks `network` grant for this operation
-```
-
-and exits 143. Tooling (test runners, oncall dashboards) can
-distinguish capability violations from logic panics by the exit
-code: 143 = capability, 1 = logic.
+Unknown bytes (`>= 11`) collapse to `Syscall` so malformed call sites fail
+closed under stronger gating.
 
 ---
 
 ## The contract
 
-The invariants you can rely on:
-
-1. **The `#!` shebang at byte 0 is the only script signal.**
-   Not the `.vr` extension, not a directory layout convention.
-   Either the first two bytes are `#!` (or `EF BB BF` BOM
-   followed by `#!`) or the file is a regular library/binary
-   source.
-
-2. **Roles do not overlap.** An application has `fn main()` and no
-   shebang; a script has a shebang and no `fn main()`. A `fn main`
-   declared inside a script-tagged source is a regular function —
-   it is not the program entry. To graduate a script to an
-   application, remove the shebang and add `fn main()`; to demote
-   an application to a script, do the inverse.
-
-3. **Pure-library sources are unaffected.** A `.vr` file
-   without a shebang and without top-level statements compiles
-   exactly as it always has, with no extra wrapper or runtime
-   cost.
-
-4. **Missing entry is an error.** A `.vr` file without a
-   shebang AND without `fn main()` produces a clear "No entry
-   point found" diagnostic that lists both recovery paths
-   (add a shebang, or define `fn main()`).
-
-5. **Interpreter and AOT exit codes match.** Whether you run
-   the script via the interpreter or compile it ahead of time
-   (`verum run --aot script.vr`), the process exit code is
-   the same: tail-int / fn-main return value reaches the OS
-   identically through both tiers.
+1. **Explicit script signal**: Either a `#!` shebang at byte 0 (BOM-tolerant),
+   an inline `// /// script` frontmatter block, or explicit inline/stdin mode
+   (`verum -e` / `verum -`) activates script parsing.
+2. **Clean separation from applications**: Library and application modules
+   without a script header remain unaffected with zero wrapper overhead.
+3. **Tier parity**: Interpreter (Tier 0) and native AOT (Tier 1) agree on entry
+   resolution, exit codes, top-level `?` error handling, `sh#` escaping, and
+   cache invalidation.

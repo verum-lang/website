@@ -1,14 +1,16 @@
 ---
 sidebar_position: 6
 title: REPL
-description: A terminal session for Verum declarations and explicit program output.
+description: Interactive Verum terminal session backed by the full type checker, standard library, script prelude, and VBC interpreter.
 ---
 
 # REPL
 
-`verum repl` provides a line-oriented terminal session backed by the VBC
-compiler and interpreter. Use [Studio](/docs/tooling/studio) for a graphical
-workspace with project navigation, editor diagnostics and recorded results.
+`verum repl` provides an interactive terminal session backed by the full Verum
+compilation pipeline, embedded standard library, demand-driven script prelude,
+and VBC interpreter. Use [Studio](/docs/tooling/studio) when you want a
+graphical workspace with project navigation, editor diagnostics, and recorded
+results.
 
 ## Launching
 
@@ -16,83 +18,107 @@ workspace with project navigation, editor diagnostics and recorded results.
 verum repl
 ```
 
-Type a declaration, then use it in a later prompt:
+Enter expressions, bindings, or declarations directly at the prompt:
 
 ```text
-verum[1]> fn twice(value: Int) -> Int { value * 2 }
+verum[1]> 1 + 2 * 3
+7
+verum[2]> let xs = [10, 20, 30]
+✓ bound xs
+verum[3]> xs.len() * 10
+30
+verum[4]> :type xs
+xs : List<Int>
+verum[5]> fn twice(value: Int) -> Int { value * 2 }
 ✓ 1 item(s) defined
-verum[2]> print(twice(21));
+verum[6]> twice(21)
 42
-verum[3]> :quit
+verum[7]> :quit
 Goodbye!
 ```
 
-Use explicit `print(...)` statements to inspect results. Bare expressions
-currently execute without automatically displaying their value.
+Pure expressions automatically evaluate and display their value. Explicit
+output calls (`print(...)`, `println(...)`) and control-flow statements execute
+without duplicate printing.
 
-## Expressions and definitions
+## Expressions, bindings, and redefinition
 
-Declarations are accumulated as source and compiled again for subsequent
-operations. A successful declaration becomes available to later prompts.
-A failed declaration is not added to the session.
+- **Persistent runtime bindings**: `let` bindings (`let x = ...`,
+  `let mut count = 0`) persist across prompts for any runtime value (`List`,
+  `Map`, `Text`, records, closures, and `?`-unwrapped values) without requiring
+  type annotations. Re-entering `let x = ...` shadows the previous binding
+  cleanly.
+- **Redefinable declarations**: Top-level `fn`, `type`, `protocol`, `const`,
+  `static`, `implement`, `context`, and `mount` items persist across prompts.
+  Re-defining a named `fn`, `type`, `protocol`, `const`, or `static` replaces
+  the prior definition cleanly instead of producing a duplicate-symbol error.
+- **Failed inputs do not poison the session**: A syntax, type, or runtime error
+  rolls back the failed cell while preserving all prior valid bindings and
+  declarations.
+- **Demand-driven script prelude**: Scripting helpers (`args`, `env`,
+  `read_file`, `write_file`, `json`, `toml`, `Regex`, `sh#"..."`, `glob`,
+  `Duration`, `Instant`, `Http1Client`) are available automatically without
+  manual `mount` statements.
 
-A prompt-level `let` is lifted into a session declaration: an unannotated binding
-becomes `const`, while a binding with an explicit type becomes `static`.
-This does not provide an ordinary mutable local variable spanning prompts.
-Use a script or application when execution order and persistent runtime state
-matter.
+## Interactive editing and multi-line input
 
-## Multi-line input
+On interactive Unix terminals, `verum repl` provides built-in line editing:
 
-The prompt changes to `...` while delimiters remain open. Complete the input
-to submit it, or use `:clear` to discard the pending buffer. This is basic
-line input rather than a full editor; Studio provides the graphical editing
-workflow.
+- **Cursor and line editing**: Left/Right arrows, Home (`Ctrl-A`), End
+  (`Ctrl-E`), Backspace, Delete, kill-to-end (`Ctrl-K`), kill-to-start
+  (`Ctrl-U`), delete-word (`Ctrl-W`), clear screen (`Ctrl-L`), and line cancel
+  (`Ctrl-C`).
+- **Persistent history**: Up/Down arrows browse command history saved across
+  sessions in `~/.verum/repl_history`.
+- **Tab completion**: Completes `:commands`, Verum keywords, script-prelude
+  names, and active session bindings or declarations.
+- **Non-TTY fallback**: When stdin is piped from a file or shell command, the
+  REPL switches automatically to plain line reading with no escape sequences.
+
+The prompt switches to `...` while parentheses `()`, brackets `[]`, or braces
+`{}` remain open (ignoring delimiters inside string literals and comments). Use
+`:clear` or `Ctrl-C` to discard a pending multi-line buffer.
 
 ## Commands (`:`)
 
 | Command | Action |
 | --- | --- |
-| `:help`, `:h` | Show command help. |
-| `:quit`, `:q`, `:exit` | End the session. |
-| `:clear`, `:c` | Discard the pending multiline buffer. |
-| `:reset`, `:r` | Clear accumulated declarations and the pending buffer. |
-| `:source` | Print accumulated declaration source. |
-| `:status` | Show pipeline and session information. |
+| `:help`, `:h` | Show command help and examples. |
+| `:quit`, `:q`, `:exit` | Exit the REPL session and save history. |
+| `:type`, `:t <expr>` | Infer and display the Verum type of `<expr>` using the type checker. |
+| `:load`, `:l <file>` | Parse, validate, and load declarations from a `.vr` file into the session. |
+| `:time <expr>` | Evaluate `<expr>` and report compile and execution durations. |
+| `:bindings`, `:b` | List active session mounts, declarations, and `let` bindings. |
+| `:history` | Print recent session command history. |
+| `:source` | Print the assembled session source. |
+| `:status` | Show pipeline and session summary. |
+| `:clear`, `:c` | Discard the pending multi-line buffer. |
+| `:reset`, `:r` | Clear all session bindings, declarations, and pending input. |
 
-There are no `:verify`, `:load`, `:save`, `:type` or profiling commands in this
-terminal REPL. Save a complete program and use [CLI verification](../verification/gradual-verification.md)
-for function contracts. A successful REPL evaluation is execution evidence,
-not a proof.
+A successful REPL evaluation is runtime execution evidence, not a formal proof.
+Use [CLI verification](../verification/gradual-verification.md) to verify
+function contracts formally.
 
-## Session replay
+## Preloading files
 
-To load declarations before the first prompt, save this as `helpers.vr`:
-
-```verum
-fn twice(value: Int) -> Int {
-    value * 2
-}
-```
+Load declarations before the first prompt with `--preload`, or dynamically
+inside a session with `:load`:
 
 ```bash
 verum repl --preload helpers.vr
 ```
 
-Then enter `print(twice(21));` to print `42`. Preloading validates and adds the
-module's declarations; it is not a notebook replay or a record of earlier runs.
+```text
+verum[1]> :load helpers.vr
+✓ Preloaded: helpers.vr
+```
 
-## Running a script (no REPL)
+## Running scripts outside the REPL
 
-Use `verum script.vr` for a file beginning with a script shebang, or
-`verum run --interp app.vr` for an application declaring `fn main()`.
-See [script mode](../getting-started/script-mode.md) and
-[Your First Hour](../getting-started/first-hour.md) for complete examples.
-
-## Using the REPL programmatically
-
-The terminal REPL is implemented by the Rust `verum_compiler::Repl` component.
-There is no standard-library `core.eval.repl` module for a Verum program to mount.
+For one-liners, stdin pipelines, or file scripts without entering an interactive
+session, use `verum -e '<expr>'`, `verum -`, `verum script.vr`, or
+`verum watch script.vr`. See [script mode](../getting-started/script-mode.md)
+and [Your First Hour](../getting-started/first-hour.md).
 
 ## See also
 

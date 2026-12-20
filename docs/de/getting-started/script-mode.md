@@ -1,55 +1,54 @@
 ---
 sidebar_position: 5
 title: Skriptmodus
-description: Einzeldatei-Verum-Skripte über eine Shebang-Zeile, mit Top-Level-Anweisungen, Exit-Code-Weitergabe sowie Interpreter- oder nativer Ausführung.
+description: Einzeldatei-Verum-Skripte ohne Boilerplate, mit Inline-Auswertung, bedarfsgesteuertem Prelude, Exit-Code-Weitergabe, granularen Berechtigungen sowie Interpreter- oder nativer AOT-Ausführung.
 locale: "de"
 canonicalId: "getting-started/script-mode"
-canonicalSha256: "bd7ef26b67c5fdb9"
+canonicalSha256: "30cbf2a59fcdbcdb"
 slug: "/de/docs/getting-started/script-mode"
 ---
 
 # Skriptmodus {#script-mode}
 
 Verum-Skripte sind einzelne `.vr`-Dateien mit Top-Level-Anweisungen.
-Sie nutzen das Typsystem, das Speichermodell und die Standardbibliothek der Sprache
-ohne eine `verum.toml` oder ein explizites `fn main()`.
+Sie nutzen das vollständige Typsystem, das Speichermodell und die Standardbibliothek
+der Sprache ohne `verum.toml`, ohne explizites `fn main()` und ohne wiederholten `mount`-Boilerplate.
 
-Diese Seite ist die verbindliche Referenz dafür, was der Skriptmodus leistet, wie
-man heute ein Verum-Skript schreibt und welchen genauen Vertrag
-Parser, CLI und Laufzeit durchsetzen.
+Diese Seite dokumentiert die Möglichkeiten des Skriptmodus, wie man Verum-Skripte
+schreibt und ausführt sowie welchen Vertrag Parser, CLI und Laufzeit durchsetzen.
 
 ---
 
 ## Quellform und Ausführungs-Backend {#two-execution-roles-three-invocation-modes}
 
-Verum zieht eine strikte Grenze zwischen zwei **Rollen**, die eine `.vr`-Quelldatei
-einnehmen kann. Die Rolle wird durch den Dateiinhalt bestimmt:
+Verum unterscheidet zwei **Rollen**, die eine `.vr`-Quelldatei einnehmen kann:
 
-- Eine **Verum-Anwendung** deklariert `fn main()`. Sie kann vom
-  Interpreter ausgeführt oder per AOT zu einem nativen Binary kompiliert werden – beide
-  Pfade verwenden denselben `main`-Einstieg. Kein Shebang.
+- Eine **Verum-Anwendung** deklariert `fn main()` und besitzt keinen Skript-Header.
+  Sie läuft im Interpreter (`verum run file.vr`) oder wird zu einem nativen Binary
+  kompiliert (`verum run --aot file.vr` / `verum build file.vr`).
 
-- Ein **Verum-Skript** beginnt mit einem `#!`-Shebang an Byte 0 und hat
-  **kein `fn main()`** – Top-Level-Anweisungen sind das Programm. Ein
-  innerhalb eines Skripts geschriebenes `fn main` ist eine reguläre Funktion, nicht der
-  Einstiegspunkt. Der synthetisierte Wrapper um die Top-Level-Anweisungen
-  ist immer der Einstieg.
+- Ein **Verum-Skript** beginnt mit einem `#!`-Shebang an Byte 0 (UTF-8-BOM-tolerant)
+  oder einem Inline-Metadatenblock im PEP-723-Stil (`// /// script`).
+  Top-Level-Anweisungen laufen in Quellreihenfolge über einen synthetisierten
+  Einstiegs-Wrapper. Ein Skript darf zudem `fn main()` ohne Top-Level-Anweisungen
+  deklarieren, wenn eine ausführbare Shebang-Datei eine explizite Einstiegsfunktion bevorzugt.
 
-Die Quellform wählt den Einstiegspunkt. Das Ausführungs-Backend bestimmt,
-ob dieser Einstieg im Interpreter oder in einem nativen Binary läuft:
+Das Ausführungs-Backend bestimmt, ob dieser Einstieg im VBC-Interpreter (Tier 0)
+oder als kompiliertes natives Binary (Tier 1 AOT) läuft:
 
-| Backend | Quellform | Aufruf | Erforderliches Quellsignal |
+| Backend | Quellform | Aufruf | Signal |
 |---|---|---|---|
-| **Interpreter** | Anwendung | `verum run file.vr [-- args…]` | `fn main()` (sync oder async) |
-| **AOT** | Anwendung | `verum run --aot file.vr` | `fn main()` |
+| **Interpreter** | Anwendung | `verum run file.vr [-- args…]` | `fn main()` (synchron oder asynchron) |
+| **AOT** | Anwendung | `verum run --aot file.vr` / `verum build file.vr` | `fn main()` |
 | **Interpreter** | Skript | `verum file.vr [args…]` *oder* `./file.vr` | `#!`-Shebang an Byte 0 |
-| **Interpreter** | Skript | `verum run --interp file.vr [-- args…]` | `#!`-Shebang an Byte 0 |
-| **AOT** | Skript | `verum run --aot file.vr [-- args…]` | `#!`-Shebang an Byte 0 |
+| **Interpreter** | Skript | `verum run [--interp] file.vr [-- args…]` | `#!` oder `// /// script` |
+| **AOT** | Skript | `verum run --aot file.vr [-- args…]` | `#!` oder `// /// script` |
+| **Eigenständiges Binary** | Skript | `verum build file.vr [-o bin]` | `#!` oder `// /// script` |
+| **Inline / Stdin** | Skript | `verum -e '<code_or_expr>'` / `verum -` | Impliziter Skriptmodus |
+| **Watch** | Skript | `verum watch file.vr [--aot] [--clear] [-- args…]` | Neustart beim Speichern |
 
-Die Shebang-Zeile ist **das** Signal, das ein Skript von einer
-Bibliotheks-/Binary-Quelle unterscheidet. Eine `.vr`-Datei ohne Shebang muss
-über `verum run` aufgerufen werden; der Versuch, die verkürzte Schreibweise darauf
-anzuwenden, liefert einen präzisen Hinweis:
+Eine `.vr`-Datei ohne Shebang kann die Kurzform `verum file.vr` nicht verwenden;
+ein direkter Aufruf gibt einen konkreten Lösungshinweis aus:
 
 ```text
 $ verum hello.vr
@@ -62,15 +61,11 @@ declare a shebang at byte 0 (e.g. `#!/usr/bin/env verum`). Choose one of:
   • Convert to a script:                  add `#!/usr/bin/env verum` as the first line
 ```
 
-Der Hinweis greift vor jeder Subcommand-Auswertung, sodass ein
-falsch getippter Aufruf eine einzeilige Korrektur statt einer verwirrenden
-Fehlermeldung „unknown subcommand“ erhält.
-
 ---
 
-## Ihr erstes Skript {#your-first-script}
+## Dein erstes Skript {#your-first-script}
 
-Speichern Sie dies als `hello.vr` und machen Sie die Datei ausführbar:
+Speichere diesen Code als `hello.vr` und mache die Datei ausführbar:
 
 ```verum
 #!/usr/bin/env verum
@@ -79,80 +74,111 @@ print("hello from Verum");
 
 ```bash
 chmod +x hello.vr
-./hello.vr            # über OS-Shebang-Exec
-verum hello.vr        # direkter Aufruf
-verum run hello.vr    # explizite Form, funktioniert ebenfalls
+./hello.vr                  # Betriebssystem-Shebang-Ausführung
+verum hello.vr              # Direkter Aufruf (Tier 0, gecachter VBC)
+verum run --aot hello.vr    # Natives Binary (Tier 1, gecachtes AOT mit execve)
+verum build hello.vr -o hi  # Eigenständige native ausführbare Datei
 ```
 
-Alle drei Formen erzeugen identische Ausgaben. Sowohl die Kernel-Shebang-Ausführung
-unter Unix als auch die Kurzform `verum hello.vr` landen
-an demselben Skript-Einstieg innerhalb des Compilers.
-
-### Was hinter den Kulissen geschieht {#what-happens-behind-the-scenes}
-
-Wenn die Quelle mit `#!` beginnt (BOM-tolerant – Editoren, die eine
-UTF-8-BOM voranstellen, werden akzeptiert), erlaubt der Compiler Top-Level-Anweisungen
-neben den üblichen Deklarationen und verpackt sie in eine
-implizite Einstiegsfunktion. Jede nachfolgende Phase – Typprüfung,
-Verfeinerungs-Verifikation, Speicheranalyse, Codegen – behandelt das
-Skript identisch zu einem regulären `fn main()`-Programm. Der Skriptmodus
-ist ein einziges Signal am Anfang der Datei; alles Nachgelagerte
-durchläuft denselben Compiler, der auch Ihre Binaries baut.
+Kompilierter Bytecode wird in `~/.verum/script-cache/` zwischengespeichert
+(LZ4-komprimiert mit automatischer LRU-Bereinigung), kompilierte native Binaries
+in `~/.verum/script-aot-cache/`. Beide Caches hashen den Einstiegsquelltext, die
+Compiler-Identität, Ausführungsflags, Berechtigungsrichtlinie, Sprachfeatures,
+den Digest der eingebetteten Standardbibliothek sowie jede transitive lokale Abhängigkeit.
 
 ---
 
-## Top-Level-Anweisungen {#top-level-statements}
+## Inline-Auswertung und Standardeingabe {#inline-eval-and-stdin}
 
-Im Skriptmodus werden Anweisungen akzeptiert, die auf Modulebene einer
-Bibliothek Syntaxfehler wären. Der vollständige Umfang:
+Für schnelle Einzeiler und Shell-Pipelines lässt sich Code direkt über `-e` / `--eval`
+übergeben oder per `-` aus der Standardeingabe lesen:
+
+```bash
+verum -e '21 * 2'                        # reine Ausdrücke geben automatisch aus: 42
+verum -e 'let x = 21; print(x * 2)'      # Mehr-Anweisungs-Skripte laufen unverändert
+echo 'print(f"sum={6 * 7}");' | verum -  # Skript aus der Standardeingabe lesen
+```
+
+Inline-Aufrufe über `-e` und `-` laufen vollständig im Arbeitsspeicher, ohne temporäre
+Dateien anzulegen oder den Festplatten-Skriptcache zu füllen, und melden exakte 1-basierte
+Zeilennummern unter `<eval>` bzw. `<stdin>`, unabhängig davon, ob das aktuelle
+Arbeitsverzeichnis eine `verum.toml` enthält.
+
+---
+
+## Bedarfsgesteuertes Skript-Prelude ohne Boilerplate {#script-prelude}
+
+Skripte benötigen für alltägliche Aufgaben keine wiederholten `mount`-Deklarationen.
+Verweist ein Skript auf einen der folgenden ungebundenen Bezeichner, injiziert der
+Compiler automatisch ausschließlich die genau verwendeten selektiven `mount`-Deklarationen
+— ohne Overhead für ungenutzte Module und ohne das Bibliotheks-`core.prelude` zu belasten:
+
+- **Prozess & Umgebung**: `args`, `arg`, `args_count`, `env`, `env_var`,
+  `var`, `var_opt`, `set_var`, `remove_var`, `exit`, `die`
+- **Dateien & Pfade**: `read_file`, `read_to_string`, `write_file`, `read_bytes`,
+  `write_bytes`, `File`, `Path`, `PathBuf`, `fs`
+- **Daten, Text & Shell**: `json`, `JsonValue`, `toml`, `Regex`, `sh`,
+  `sh_check`, `ShellCommand`, `Escaper`, `glob`, `glob_files`, `glob_dirs`
+- **Zeit & HTTP**: `Duration`, `Instant`, `Http1Client`
+
+Benutzerdeklarationen, explizite `mount`-Anweisungen und Top-Level-`let`-Bindungen
+haben stets Vorrang und überdecken Prelude-Namen sauber.
+
+```verum
+#!/usr/bin/env verum
+let path = args()[1];
+let raw = read_file(&path)?;
+let doc = json.parse(&raw)?;
+print(f"loaded {raw.len()} bytes");
+```
+
+---
+
+## Top-Level-Anweisungen, `?`-Weitergabe und `sh#`-Literale {#top-level-statements}
+
+Im Skriptmodus lassen sich Anweisungen und Deklarationen in Quellreihenfolge frei mischen:
 
 ```verum
 #!/usr/bin/env verum
 
-// 1. let-Bindungen — lokale Variablen im Python-Stil im Geltungsbereich des Wrappers.
-let greeting = "hello";
-let target = "world";
+// 1. let-Bindungen und Top-Level-`?`-Fehlerweitergabe (Result oder Maybe).
+let raw = read_file(&"config.json")?;
+let doc = json.parse(&raw)?;
 
-// 2. Ausdrucksanweisungen — beliebige Funktionen aufrufen, print usw.
-print(f"{greeting}, {target}!");
+// 2. Shell-Befehlsliterale mit automatischem POSIX-Escaping bei ${expr}.
+let user_input = "hello world";
+let cmd = sh#"echo ${user_input}";
+print(cmd.as_text());
 
-// 3. defer / errdefer — RAII-Aufräumen am Skriptende.
+// 3. Top-Level-defer / errdefer und unsafe-Blöcke.
 defer print("(cleanup ran)");
 
-// 4. Gemischt mit Top-Level-Deklarationen — hier deklariert, unten aufgerufen.
+// 4. Hilfsdeklarationen neben Anweisungen.
 fn shout(s: Text) -> Text {
-    return s.to_uppercase();
+    s.to_uppercase()
 }
 
 print(shout("done"));
 ```
 
-Die Quellreihenfolge bleibt wortgetreu erhalten: Elemente erscheinen vor dem
-Wrapper im AST, aber der Rumpf des Wrappers enthält die Anweisungen in
-genau der Reihenfolge, in der Sie sie geschrieben haben, sodass ein `let x = …` das
-darüber deklarierte `fn` ohne zusätzlichen Aufwand referenzieren kann.
-
-Eine Nicht-Skript-`.vr`-Datei (ohne Shebang) akzeptiert diese
-Top-Level-Formen **nicht** – `let user = "x"` würde als
-Bibliotheksmodus-Konstantenkurzform geparst werden, und `print(user); defer
-cleanup()` würde fehlschlagen, da es sich nicht um Deklarationen handelt. Die
-strikte Shebang-Anforderung hält beide Grammatiken eindeutig, sodass
-dieselbe Datei niemals stillschweigend zwischen den Modi wechselt.
+- **Top-Level-`?`**: Funktioniert in Skripten sowohl für `Result<T, E>` als auch für
+  `Maybe<T>` ohne explizite Rückgabetyp-Deklaration. Bei `Err(e)` oder `None` geben
+  sowohl Tier 0 als auch Tier 1 AOT die Fehlermeldung auf `stderr` aus und beenden den
+  Prozess mit einem Exit-Status ungleich Null.
+- **Bereichsgebundene `await`-Erkennung**: Ein Skript wird nur dann asynchron, wenn
+  `await` auf Top-Level erscheint. Ein `await` innerhalb eines `async { ... }`-Blocks,
+  eines Closures oder einer `async fn`-Deklaration macht das Top-Level-Skript nicht asynchron.
+- **Shell-Literale (`sh#"..."`)**: Jede `${expr}`-Interpolation wird vor dem Bau von
+  `ShellCommand` automatisch über `Escaper.posix` abgesichert. Verwende `$unsafe{expr}`
+  nur dann, wenn vertrauenswürdige Shell-Syntax gezielt unverändert eingefügt werden soll.
 
 ---
 
 ## Exit-Codes {#exit-codes}
 
-Der besondere Vorteil des Zusammenspiels von Skriptmodus und Verums Typsystem besteht darin,
-dass **der Wert eines Skripts sein Exit-Code ist**. Drei Regeln decken
-jeden Fall ab:
+Der Abschlusswert eines Skripts bestimmt den Prozess-Exit-Status in Tier 0 und Tier 1 AOT identisch:
 
-### Regel 1 – Der Schlussausdruck wird zum Exit-Code {#rule-1-tail-expression-becomes-the-exit-code}
-
-Wenn die letzte Top-Level-Anweisung ein Ausdruck *ohne*
-abschließendes Semikolon ist, hebt der Parser ihn in die Endposition des
-Wrappers und gibt seinen Wert zurück. Ein `Int`-Wert ist der
-Prozess-Exit-Status:
+### Regel 1 — abschließendes `Int` wird zum Exit-Code {#rule-1-tail-int-becomes-the-exit-code}
 
 ```verum
 #!/usr/bin/env verum
@@ -166,321 +192,188 @@ doing work
 exit=42
 ```
 
-Standard-Verum-Semantik für Blöcke als Ausdrücke – dieselbe Regel,
-die `fn f() -> Int { print("x"); 7 }` den Wert 7 zurückgeben lässt – angewendet
-auf den impliziten Skript-Wrapper. Keine neue Syntax, keine `return`-Verrenkungen,
-keine Sonderfall-Heuristik für den „letzten Wert“.
+### Regel 2 — abschließendes `Bool` folgt der Unix-Konvention {#rule-2-tail-bool-follows-unix-convention}
 
-### Regel 2 – `Bool` folgt der Unix-Konvention {#rule-2-bool-follows-unix-convention}
-
-Ein `Bool`-Schlusswert wird auf die Unix-Exit-Code-Konvention abgebildet: `true` →
-0 (Erfolg), `false` → 1 (Fehlschlag):
+`true` beendet mit `0` (Erfolg); `false` beendet mit `1` (Fehler):
 
 ```verum
 #!/usr/bin/env verum
 let ok = check_thing();
-ok    // Exit 0 wenn check_thing() true zurückgab, sonst 1
+ok
 ```
 
-### Regel 3 – Alles andere bedeutet Erfolg {#rule-3-anything-else-is-success}
+### Regel 3 — alles andere beendet mit `0` {#rule-3-anything-else-exits-0}
 
-`Unit` (`()`), `Nil`, `Float`, `Text`, Objekte, Zeiger – keines davon
-hat Exit-Code-Semantik. Das Skript endet mit 0, sofern kein
-Panic aufgetreten ist oder ein ungleich-null `Int`/`false` zurückgegeben wurde. Ein Skript, das
-lediglich Dinge ausgibt, endet daher erfolgreich:
-
-```verum
-#!/usr/bin/env verum
-print("done");        // Exit 0
-```
-
-### Stufenparität mit `fn main()` {#tier-parity-with-fn-main}
-
-Dieselbe Weitergabe greift, wenn ein explizites `fn main() -> Int`
-unter dem Interpreter läuft – sein Rückgabewert wird zum Exit-Code,
-was dem entspricht, was die AOT-Kompilierung erzeugt (bei der die C-Laufzeit
-den Rückgabewert von `main` als Argument für `_exit` nimmt). Beispiel:
-
-```verum
-fn main() -> Int {
-    print("checking…");
-    if check_failed() { return 2; }
-    return 0;
-}
-```
-
-```bash
-$ verum run main.vr; echo "exit=$?"
-checking…
-exit=2
-```
-
-Der Interpreter- und der AOT-Pfad liefern identische Exit-Codes –
-eine Abweichung zwischen Stufe 0 und Stufe 1 ist eine harte
-Vertragsverletzung.
+`Unit` (`()`), `Float`, `Text` und strukturierte Werte beenden mit `0`, sofern das
+Skript keine Panic auslöst, keinen Fehler per `?` weiterreicht und nicht `exit(code)` aufruft.
 
 ---
 
-## Argumente {#arguments}
+## Inline-Metadaten (`// /// script`) und `[profile]` {#frontmatter}
 
-Ein Skript liest Kommandozeilenargumente über die Standardbibliothek –
-`core.base.env.args()` liefert sie als `List<Text>` mit dem
-Programmnamen an Index 0:
+Skripte können TOML-Metadaten direkt nach dem optionalen Shebang (oder am Dateianfang
+ohne Shebang) in `// /// script` … `// ///`-Zeilenkommentaren einbetten:
 
 ```verum
 #!/usr/bin/env verum
-mount core.base.env;
+// /// script
+// verum = ">=0.1.0"
+// dependencies = [
+//   { name = "helpers", path = "./helpers" }
+// ]
+// permissions = ["fs:read=./data", "env=APP_MODE"]
+//
+// [profile]
+// tier = 1
+// opt-level = 2
+// verify = "auto"
+// ///
 
-let args = env.args();
-if args.len() < 2 {
-    print("usage: greet.vr <name>");
-    2
-} else {
-    print(f"hello, {args[1]}!");
-    0
-}
+let mode = var(&"APP_MODE")?;
+print(f"mode={mode}");
 ```
+
+Erkannte Felder:
+
+- `verum`: Minimale Verum-Toolchain-Versionsanforderung (vor Ausführung geprüft).
+- `dependencies`: Inline-Registry-, Git- oder lokale `path`-Cog-Abhängigkeiten. Lokale
+  `path`-Abhängigkeiten werden auch von `verum lsp` automatisch für Hover,
+  Vervollständigungen, Diagnosen und Sprung zur Definition aufgelöst.
+- `permissions`: Granulare Berechtigungsfreigaben, die zur Laufzeit durchgesetzt werden.
+- `[profile]`: Skriptspezifische Ausführungsstandards (`tier = 0 | 1`, `opt-level = 0..=3`,
+  `verify = "runtime" | "auto" | "static" | "proof" | "thorough"`). Mit `tier = 1` wird
+  automatisch die gecachte Tier-1-AOT-Ausführung gewählt, ohne `--aot` anzugeben.
+
+---
+
+## Watch-Modus {#watch-mode}
+
+Mit `verum watch` wird ein eigenständiges Skript automatisch neu ausgeführt, sobald sich
+die Datei selbst oder benachbarte `.vr`-Dateien ändern:
 
 ```bash
-$ ./greet.vr Alice
-hello, Alice!
-$ ./greet.vr; echo "exit=$?"
-usage: greet.vr <name>
-exit=2
+verum watch deploy.vr --clear               # Tier-0-Interpreter
+verum watch bench.vr --aot -- --iterations 5 # Tier-1-AOT mit weitergereichten Argumenten
 ```
-
-Ein Skript darf kein `fn main` deklarieren. Wenn Sie feststellen, dass Sie
-`fn main` benötigen, ist Ihre Datei kein Skript – sie ist eine Anwendung;
-entfernen Sie den Shebang und führen Sie sie über `verum run file.vr` aus.
 
 ---
 
 ## Warum Skripte in einer verifizierten Sprache {#why-scripts-in-a-verified-language}
 
-Die meisten „Skriptsprachen“ sind aus einem bestimmten Grund dynamisch: Sie
-priorisieren Iterationsgeschwindigkeit gegenüber Korrektheit. Verums Wette ist, dass
-diese beiden gar nicht im Widerspruch stehen, wenn das Typsystem
-ausreichend inferiert ist, die Kaltstartlatenz klein genug ist und der
-Compiler inkrementell genug arbeitet.
+Verum-Skripte erben dieselben Garantien wie kompilierte Anwendungen:
 
-Konkret erhält ein Verum-Skript:
-
-- **Verfeinerungstypen.** `let port: Int { self >= 1024 && self <= 65535 } = …`
-  wird beim Laden des Skripts geprüft. Ein falsches Literal schlägt fehl, bevor der Prozess
-  irgendeine I/O ausführt.
-- **Speichersicherheit.** Dreistufiges CBGR (**Capability-basierte
-  Generationenreferenzen**). Standard-`&T` trägt ein Ziel-Prüfbudget von `< 15 ns`
-  pro Dereferenzierung; `&checked T` ist zur Kompilierzeit als sicher bewiesen bei `0 ns` Overhead. Ein Shell-Ersatzskript erhält dasselbe `O(1)`-Speichersicherheitsmodell
-  wie ein langlebiger Dienst.
-- **Berechnungseigenschaften und explizite Kontexte.** Der Compiler
-  inferiert Berechnungseigenschaften (`Pure`, `IO`, `Async`, `Fallible`,
-  `Mutates`) zur Kompilierzeit, während Laufzeitabhängigkeiten explizite
-  `using [...]`-Kontextgrenzen überschreiten. Ein Skript, das eine Reinheitsbedingung
-  verletzt oder eine nicht deklarierte Kontextgrenze überschreitet, schlägt zur Kompilierzeit
-  fehl, nicht drei Minuten nach einem Deployment.
-- **Die vollständige Standardbibliothek.** HTTP-Clients, SQLite, JSON,
-  Nebenläufigkeits-Nurseries – die Primitive, die ein Binary
-  auslieferungswürdig machen, sind auch das, was ein 30-Zeilen-Skript
-  bewahrenswert macht.
-- **Derselbe SMT-Solver.** Fügen Sie `@verify(formal)` zu einer Funktion
-  in einem Skript hinzu, und dasselbe SMT-Routing, das eine
-  Protokollbibliothek prüft, überprüft auch die Verträge des Skripts.
-
-Die Kosten des Skriptmodus für Benutzer, die ihn nicht verwenden, betragen **null**.
-Eine `.vr`-Datei ohne Shebang wird exakt so kompiliert, wie sie es
-vor der Existenz des Skriptmodus getan hätte, und eine Quelle im Skriptmodus,
-die nur Deklarationen enthält, erzeugt keinen Wrapper.
+- **Refinement-Typen**: `let port: Int { self >= 1024 && self <= 65535 } = …`
+  wird geprüft, bevor das Skript I/O ausführt.
+- **Speichersicherheit**: Dreistufiges CBGR (**Capability-Based Generational
+  References**) schützt Standardreferenzen `&T` mit einem Prüfbudget von `< 15 ns`,
+  während `&checked T` statisch ohne Laufzeitkosten (`0 ns`) verifiziert wird.
+- **Berechnungseigenschaften und explizite Kontexte**: Compile-Zeit-Eigenschaften
+  (`Pure`, `IO`, `Async`, `Fallible`, `Mutates`) und explizite `using [...]`-Kontexte
+  funktionieren in Skripten und Binaries identisch.
+- **Vollständige Standardbibliothek**: JSON, TOML, HTTP, SQLite, Regex, Glob,
+  Shell-DSLs und strukturierte Nebenläufigkeits-Nurseries stehen sofort bereit.
+- **Derselbe formale Verifizierer**: Mit `@verify(formal)` an einer Funktion im Skript
+  prüft dieselbe Verifikations-Pipeline, die Bibliotheken auditiert, auch die Verträge des Skripts.
 
 ---
 
-## Skripte mit Berechtigungen sandboxen {#sandboxing-scripts-with-permissions}
+## Skripte mit Berechtigungen absichern {#sandboxing-scripts-with-permissions}
 
-Die CLI akzeptiert explizite Berechtigungserteilungen (Grants) und wendet sie an unterstützten
-Laufzeit- und nativen Berechtigungs-Gates an. Dies ist ein partieller Durchsetzungsmechanismus, keine vollständige
-Isolation für nicht vertrauenswürdigen Code. Eine Quelle ohne Berechtigungsdeklarationen oder Runner-Flags
-behält den bisherigen uneingeschränkten Modus bei. Explizites `permissions = []`,
-`default-permissions = []` oder `--deny-all` installiert eine Richtlinie ohne Grants;
-eine leere Richtlinie wählt niemals eine uneingeschränkte Ausführung aus.
+Die CLI setzt explizite Berechtigungsfreigaben über Laufzeit- und native Prüfstellen hinweg durch.
+Eine Quelle ohne `permissions` im Frontmatter und ohne CLI-Berechtigungsflags läuft uneingeschränkt.
+Explizite `permissions = []`, `default-permissions = []` oder `--deny-all` aktivieren
+eine Deny-All-Richtlinie mit null Freigaben.
 
-### Berechtigungen deklarieren {#declaring-grants}
+### Freigaben deklarieren {#declaring-grants}
 
-Berechtigungen stehen im Frontmatter des Skripts, dem inline
-Metadatenblock, der durch `// /// script`-Zeilen begrenzt wird. Das Frontmatter
-steht unmittelbar nach dem Shebang:
+Jede Freigabe besteht aus einer **Art** und einer optionalen kommagetrennten **Zielliste**:
 
-```verum
-#!/usr/bin/env verum
-// /// script
-// permissions = []
-// ///
-print("sandboxed script");
-0
-```
+| Art | Bedeutung | Zielspezifisch |
+|---|---|---|
+| `fs:read` | Dateien und Metadaten lesen | Ja (`fs:read=./data`) — Pfadpräfix mit lexikalischer `..`-Normalisierung |
+| `fs:write` | Dateien schreiben, erstellen, umbenennen oder löschen | Ja (`fs:write=./out`) — getrennt von `fs:read` |
+| `net` | Ausgehendes und lauschendes TCP/UDP/HTTP | Ja (`net=api.example.com:443`, `net=*.example.com:443`, `net=:8080`) |
+| `env` | Umgebungsvariablen lesen, auflisten (`env.vars()`) und ändern | Ja (`env=PATH,APP_MODE`) |
+| `run` | Unterprozesse und Shell-Befehle starten | Ja (`run=git`, `run=/usr/bin/env`) |
+| `ffi` | Rohe FFI-/Syscall-Grenzen | Ja (Symbolname) |
+| `time` | Privilegierte Uhrzeitänderung | Nein (nur pauschal) |
+| `random` | Host-CSPRNG-Seeding | Nein (nur pauschal) |
 
-Jede Berechtigung hat eine **Art** (`Kind`) und ein optionales **Ziel** (`Target`):
-
-| Art          | Bedeutung                                       | Zielgebunden möglich     |
-|--------------|-------------------------------------------------|--------------------------|
-| `fs:read`    | Dateien lesen                                   | Ja (`fs:read=./data`)    |
-| `fs:write`   | Dateien schreiben/erstellen/entfernen           | Ja                       |
-| `net`        | TCP/UDP/HTTP ausgehend + lauschen               | Ja (`net=host:port`)     |
-| `run`        | Unterprozesse starten, signalisieren, nicht-null beenden | Ja (Programmpfad) |
-| `ffi`        | Rohes FFI / Inline-Assembly                     | Ja (Symbolname)          |
-| `time`       | Wanduhr- / monotone Uhrzeit lesen               | Nein                     |
-| `random`     | Host-CSPRNG-Seeding                             | Nein                     |
-| `env`        | Prozessumgebung lesen/schreiben                 | Nein                     |
-
-Eine bloße Art gewährt den **Platzhalter (Wildcard)** für diesen Geltungsbereich:
-`permissions = ["net"]` erlaubt jede Host:Port-Kombination,
-während `permissions = ["net=internal.svc:5432"]` das
-aufgeführte Ziel deklariert. Die tatsächliche Zieldurchsetzung hängt davon ab, ob das Gate diese
-Zielidentität trägt; siehe die Einschränkungen unten. Mehrere Ziele in einer Deklaration werden
-additiv kombiniert (`["net=a:80", "net=b:80"]` erlaubt beide).
+Dateisystem-Freigaben erzwingen strikte Trennung von Lesen und Schreiben sowie
+lexikalische Pfadnormalisierung: `fs:read=./data` erlaubt das Lesen von `./data/file.txt`,
+verweigert das Schreiben von `./data/file.txt` und blockiert Ausbrüche wie
+`./data/../secret.txt`. Umgebungsfreigaben filtern die Aufzählung von `env.vars()` und
+steuern sowohl Lesezugriffe (`var`, `var_opt`) als auch Änderungen (`set_var`, `remove_var`).
 
 ### CLI-Überschreibungen {#cli-overrides}
 
-Sie können Berechtigungen auch über die Kommandozeile auswählen:
-
 ```bash
-$ verum run --allow=fs:read=./logs script.vr  # eine Dateisystem-Berechtigung hinzufügen
-$ verum run --deny-all script.vr            # jede Berechtigung verweigern
-$ verum run --allow-all script.vr           # jeden Geltungsbereich gewähren
-$ verum script.vr                          # Frontmatter-Richtlinie verwenden
+verum run --allow=fs:read=./logs script.vr    # nur lesende Präfixfreigabe hinzufügen
+verum run --allow=env=APP_MODE script.vr      # einzelne Umgebungsvariable freigeben
+verum run --deny-all script.vr                # alle Freigaben verweigern
+verum run --allow-all script.vr               # alle Bereiche freigeben
+verum script.vr                               # Frontmatter-Richtlinie verwenden
 ```
 
-CLI-Flags **ergänzen** Frontmatter-Grants: Ein Frontmatter, das
-`["net"]` deklariert, plus `--allow=fs:read=./tmp` ergibt am Ende
-beide. `--deny-all` ist die leere Menge; `--allow-all` ist die
-universelle Menge. Diese beiden Flags schließen sich gegenseitig aus und überschreiben
-einzelne `--allow`-Grants. Jedes der beiden Flags installiert eine Berechtigungsrichtlinie,
-selbst wenn die Quelle kein Frontmatter hat, einschließlich gewöhnlicher `.vr`-Dateien.
+CLI-Flags `--allow` ergänzen Frontmatter-Freigaben. `--deny-all` und `--allow-all`
+schließen einander aus und überschreiben frühere Angaben. Berechtigungsmodus und
+Freigaben fließen in beide Cache-Schlüssel (VBC und AOT) ein, sodass ein eingeschränkter
+Lauf niemals einen uneingeschränkten Cache-Eintrag wiederverwendet.
 
-Verwenden Sie `verum run` für Runner-Optionen. Ein bloßes `verum script.vr ...` leitet
-Argumente nach der Datei an das Skript weiter, einschließlich Argumenten, die wie
-Berechtigungs-Flags aussehen.
+### Durchsetzung: dasselbe Richtlinienmodell in beiden Stufen {#enforcement-same-policy-model-across-tiers}
 
-Berechtigungsmodus und Runner-Grants fließen neben Quelle, Compiler und anderen
-Ausführungs-Flags in die Cache-Identitäten von sowohl VBC als auch AOT ein. Eine eingeschränkte
-Anfrage kann kein Binary wiederverwenden, das unter uneingeschränkter Ausführung zwischengespeichert wurde.
+* **Interpreter (Tier 0)**: Ein `PermissionRouter` prüft sowohl Hash-basierte
+  (`PermissionAssert` / roher Syscall) als auch strukturierte String-Zielrichtlinien
+  (`check_target`) hinter einem `(scope, target_id)`-Warm-Path-Cache. Verweigerte
+  Dateisystem-, Netzwerk- und Shell-Operationen liefern typisierte `PermissionDenied`-Fehler;
+  verweigerte Umgebungs- oder rohe Syscall-Prüfungen lösen eine Permission-Denied-Panic aus.
 
-### Durchsetzung: dasselbe Gate, beide Stufen {#enforcement-same-gate-both-tiers}
-
-Beide Policy-Builder verwenden dieselben aufgelösten CLI-Grants und Scope-Zuordnungen.
-Dies gleicht Entscheidungen an übereinstimmenden Gates ab; es garantiert nicht, dass jede
-Operation in beiden Ausführungsstufen ein Gate erreicht. Der Mechanismus:
-
-* **Interpreter (Stufe 0).** Ein Laufzeit-`PermissionRouter` sitzt
-  in der Dispatch-Schleife. Jeder gegatete FFI-Aufruf (`open`,
-  `connect`, `socket`, `_exit`, `mmap`, …) und jedes rohe
-  Syscall-Gate prüft den Router. Ein verweigerter Aufruf löst einen Panic mit
-  `permission denied: <scope>(<target>)` aus und endet mit Exit-Code 143
-  (SIGTERM-artig, unterscheidbar vom Logik-Panic-Exit 1).
-
-* **AOT (Stufe 1).** Die CLI übergibt die aufgelöste Richtlinie an den
-  LLVM-Lowerer, der **die Grants zur Kompilierzeit fest in das erzeugte
-  Binary einbrennt**. Jeder `PermissionAssert`-Opcode im
-  Bytecode wird in eine von vier Formen heruntergebrochen – ausgewählt pro Aufrufstelle
-  zur Kompilierzeit, nicht zur Laufzeit:
-
-  | Richtlinienstatus für diesen Geltungsbereich | Emittierte IR                                    |
-  |----------------------------------------------|--------------------------------------------------|
-  | Bedingungslos erlaubt (Wildcard / Always-Allow) | **Kein Code** (der Assert entfällt vollständig; LLVM sieht null Overhead) |
-  | Vollständig verweigert (keine Grants jeglicher Form) | Bedingungsloses `puts("permission denied …") + _exit(143) + unreachable` (LLVM entfernt den gegateten Intrinsic-Rumpf via DCE) |
-  | Spezifische Ziele aufgeführt                 | `switch i64 %target_id { T1 => ok, T2 => ok, default => panic }` (LLVM kompiliert das Switch zu kompakten Branch-on-Equal-Sequenzen) |
-  | Keine Skriptmodus-Richtlinie installiert (vertrauenswürdiger Anwendungspfad) | **Kein Code** (jedes Gate entfällt; entspricht dem Allow-All-Standard des Interpreters) |
-
-  Der Verweigerungszweig wird an jeder Permission-Assertion-Stelle emittiert, sodass
-  LLVM gleichwertige Zweige zusammenführen kann. Dies bietet keine Betriebssystem-Isolation
-  und schützt keine Operationen, die keine Permission-Assertion besitzen.
-
-* **Zur Build-Zeit versiegelt.** Der AOT-Cache-Schlüssel enthält den
-  Berechtigungsmodus und die Grants, sodass ein für eine Richtlinie zwischengespeichertes Binary
-  niemals für eine andere wiederverwendet wird. Die kompilierte `.bin` eines Skripts spiegelt
-  stets die Richtlinie wider, die beim Build aktiv war.
+* **AOT (Tier 1)**: Die aufgelöste Richtlinie wird zur Compile-Zeit in das native Binary
+  eingebrannt. Bedingungslos erlaubte `PermissionAssert`-Stellen werden vollständig entfernt;
+  verweigerte Stellen werden zu einem unbedingten Fehlerabbruch gesenkt; spezifische
+  Zielfreigaben werden zu kompakten Ziel-ID-Prüfungen gesenkt.
 
 ### Grenzen der Durchsetzung {#enforcement-limits}
 
-Die CLI bildet Dateisystem-Lese- und Schreibberechtigungen derzeit auf einen einzigen Laufzeit-Scope ab.
-Einige FFI-Grenzen tragen ein Platzhalter-Ziel statt eines Pfads oder Hosts, sodass
-feingranulare Ziel-Grants nicht einheitlich durchsetzbar sind. Unklassifizierte FFI-Symbole
-umgehen die aktuelle Grenztabelle. Speicher und Kryptografie bleiben
-unabhängig von den deklarierten Grants erlaubt.
-
-Eingebettete `Engine`, kompilierte `Session` und verschachtelte `World`-Ausführung haben ebenfalls
-unterschiedliche Pfade zur Vererbung von Capabilities. Behandeln Sie eine CLI-Richtlinie oder
-`Engine.sandboxed()` nicht als vollständige Abschottung von Code Dritter. Die relevanten
-Implementierungsgrenzen sind
-[`file.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_cli/src/commands/file.rs),
-[`ffi_extended.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs)
-und [`script_engine.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/script_engine.rs).
+Skriptberechtigungen bilden eine Laufzeit-Capability-Schicht der Sprache und keinen
+OS-Container oder Kernel-Sandbox-Mechanismus. Nicht klassifizierte rohe FFI-Symbole
+außerhalb der Laufzeit-Grenztabelle umgehen das FFI-Gate, und die Bereiche `Memory`
+sowie `Cryptography` bleiben standardmäßig offen. Eingebettete `Engine`-, kompilierte
+`Session`- und verschachtelte `World`-Ausführungspfade verwalten die
+Capability-Vererbung eigenständig. Für nicht vertrauenswürdigen Code sollten
+Verum-Skriptberechtigungen mit Betriebssystem-Isolation (Container, seccomp oder
+macOS-Sandbox-Profile) kombiniert werden.
 
 ### Wire-Format-Vertrag {#wire-format-contract}
 
-Der Interpreter und der AOT-Lowerer einigen sich auf eine stabile
-**Scope-Tag**-Zuordnung für den Wire-kodierten `PermissionAssert`-Opcode
-(einzelnes Byte unmittelbar nach dem Opcode):
+Interpreter und natives Backend teilen eine stabile Byte-Tag-Zuordnung für `PermissionAssert`:
 
-| Byte | Scope         |
-|------|---------------|
-| 0    | Syscall       |
-| 1    | FileSystem    |
-| 2    | Network       |
-| 3    | Process       |
-| 4    | Memory        |
-| 5    | Cryptography  |
-| 6    | Time          |
+| Byte | Bereich |
+|---|---|
+| 0 | `Syscall` |
+| 1 | `FileSystem` |
+| 2 | `Network` |
+| 3 | `Process` |
+| 4 | `Memory` |
+| 5 | `Cryptography` |
+| 6 | `Time` |
+| 7 | `FsRead` |
+| 8 | `FsWrite` |
+| 9 | `EnvRead` |
+| 10 | `EnvWrite` |
 
-Unbekannte Bytes fallen auf **Syscall** zurück – den am stärksten eingeschränkten
-Scope –, sodass eine fehlerhafte oder zukünftig getaggte Aufrufstelle im Zweifel
-strenger statt schwächer gegatet wird.
-
-### Diagnosen {#diagnostics}
-
-Ein verweigerter Aufruf liefert eine typisierte Fehlermeldung. Der Interpreter gibt aus:
-
-```text
-permission denied: Network(0xDEADBEEF)
-```
-
-Das AOT-Binary gibt, sofern mit dem Standard-Panic-Prolog kompiliert, aus:
-
-```text
-permission denied: script lacks `network` grant for this operation
-```
-
-und beendet sich mit 143. Werkzeuge (Test-Runner, On-Call-Dashboards) können
-Capability-Verletzungen anhand des Exit-Codes von Logik-Panics unterscheiden:
-143 = Capability, 1 = Logik.
+Unbekannte Bytes (`>= 11`) fallen auf `Syscall` zurück, sodass fehlerhafte Aufrufstellen
+unter strengerer Absicherung geschlossen fehlschlagen.
 
 ---
 
 ## Der Vertrag {#the-contract}
 
-Die Invarianten, auf die Sie sich verlassen können:
-
-1. **Der `#!`-Shebang an Byte 0 ist das einzige Skript-Signal.**
-   Nicht die `.vr`-Endung, keine Verzeichnislayout-Konvention.
-   Entweder sind die ersten beiden Bytes `#!` (oder eine `EF BB BF`-BOM
-   gefolgt von `#!`) oder die Datei ist eine reguläre Bibliotheks-/Binary-Quelle.
-
-2. **Rollen überschneiden sich nicht.** Eine Anwendung hat `fn main()` und keinen
-   Shebang; ein Skript hat einen Shebang und kein `fn main()`. Ein `fn main`,
-   das innerhalb einer als Skript markierten Quelle deklariert wird, ist eine reguläre Funktion –
-   es ist nicht der Programmeinstieg. Um ein Skript zu einer Anwendung hochzustufen,
-   entfernen Sie den Shebang und fügen `fn main()` hinzu; um eine Anwendung zu einem
-   Skript herabzustufen, tun Sie das Umgekehrte.
-
-3. **Reine Bibliotheksquellen bleiben unberührt.** Eine `.vr`-Datei
-   ohne Shebang und ohne Top-Level-Anweisungen kompiliert
-   exakt so wie immer, ohne zusätzlichen Wrapper oder Laufzeitkosten.
-
-4. **Ein fehlender Einstieg ist ein Fehler.** Eine `.vr`-Datei ohne
-   Shebang UND ohne `fn main()` erzeugt eine klare „No entry
-   point found“-Diagnose, die beide Behebungspfade auflistet
-   (einen Shebang hinzufügen oder `fn main()` definieren).
-
-5. **Exit-Codes von Interpreter und AOT stimmen überein.** Ob Sie das
-   Skript über den Interpreter ausführen oder vorab kompilieren
-   (`verum run --aot script.vr`), der Prozess-Exit-Code ist
-   derselbe: Der Rückgabewert von Tail-Int / `fn main` erreicht das Betriebssystem
-   über beide Stufen hinweg identisch.
+1. **Explizites Skript-Signal**: Entweder ein `#!`-Shebang an Byte 0 (BOM-tolerant),
+   ein Inline-Frontmatter-Block `// /// script` oder der explizite Inline-/Stdin-Modus
+   (`verum -e` / `verum -`) aktiviert das Skript-Parsing.
+2. **Klare Trennung von Anwendungen**: Bibliotheks- und Anwendungsmodule ohne
+   Skript-Header bleiben unberührt und frei von Wrapper-Overhead.
+3. **Stufenparität**: Interpreter (Tier 0) und natives AOT (Tier 1) stimmen bei
+   Einstiegsauflösung, Exit-Codes, Top-Level-`?`-Fehlerbehandlung, `sh#`-Escaping
+   und Cache-Invalidierung überein.

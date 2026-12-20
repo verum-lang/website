@@ -4,7 +4,7 @@ title: CLI
 description: "Verum-Dokumentation: CLI."
 locale: "de"
 canonicalId: "tooling/cli"
-canonicalSha256: "63f5fd18d5649a43"
+canonicalSha256: "93d56c70c2ebd511"
 slug: "/de/docs/tooling/cli"
 ---
 
@@ -102,10 +102,12 @@ leere Berechtigungs-Arrays und `--deny-all` wählen erzwungene leere Freigaben; 
 beider Deklarationen und Flags behält die herkömmliche uneingeschränkte Ausführung bei. Berechtigungsmodus
 und Freigaben fließen in die VBC- (Verum Bytecode) und AOT-Cache-Identitäten ein.
 
-Die beiden Policy-Builder teilen sich die Scope-Entscheidungen, aber Gate-Abdeckung und Zielidentität
-bleiben unvollständig. Lese- und Schreib-Scopes des Dateisystems werden zusammengeführt, einigen FFI-Aufrufen
-fehlt eine Zielidentität, und nicht klassifizierte FFI-Symbole umgehen die Grenz-Tabelle.
-Diese Kontrollen begründen keine Isolation von nicht vertrauenswürdigem Code. Siehe
+Dateisystem-Freigaben für `fs:read` und `fs:write` werden getrennt mit lexikalischer
+Pfadnormalisierung durchgesetzt, `env`-Freigaben steuern Lese-, Schreib- und
+`env.vars()`-Aufzählungszugriffe, und `net`-Freigaben unterstützen `*.domain`-Platzhalter-Subdomains.
+Nicht klassifizierte rohe FFI-Symbole außerhalb der Laufzeit-Grenztabelle umgehen weiterhin das
+FFI-Gate, und diese Laufzeitkontrollen ersetzen keine Betriebssystem-Isolation für nicht
+vertrauenswürdigen Code. Siehe
 [Skriptberechtigungen und Durchsetzungsgrenzen](/de/docs/getting-started/script-mode#enforcement-limits).
 
 `verum test` und `verum bench` bilden die entwicklerseitige Testoberfläche —

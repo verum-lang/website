@@ -1,16 +1,16 @@
 ---
 sidebar_position: 6
-title: REPL
-description: Eine Terminalsitzung für Verum-Deklarationen und explizite Programmausgabe.
+title: "REPL"
+description: "Interaktive Verum-Terminalsitzung auf Basis des vollständigen Typprüfers, der Standardbibliothek, der Skript-Präludium-Umgebung und des VBC-Interpreters."
 locale: "de"
 canonicalId: "tooling/repl"
-canonicalSha256: "4c70a1e390832041"
+canonicalSha256: "e7680187e7a8fb18"
 slug: "/de/docs/tooling/repl"
 ---
 
 # REPL {#repl}
 
-`verum repl` stellt eine zeilenorientierte Terminalsitzung bereit, die auf dem VBC-Compiler und dem VBC-Interpreter basiert. Verwenden Sie [Verum Studio](/de/docs/tooling/studio) für eine grafische Arbeitsumgebung mit Projektnavigation, Editor-Diagnosen und protokollierten Ergebnissen.
+`verum repl` bietet eine interaktive Terminalsitzung auf Grundlage der vollständigen Verum-Kompilierungspipeline, der eingebetteten Standardbibliothek, des bedarfsgesteuerten Skript-Präludiums und des VBC-Interpreters. Nutzen Sie [Studio](/de/docs/tooling/studio), wenn Sie eine grafische Arbeitsumgebung mit Projektnavigation, Editor-Diagnosen und gespeicherten Ergebnissen bevorzugen.
 
 ## Starten {#launching}
 
@@ -18,68 +18,82 @@ slug: "/de/docs/tooling/repl"
 verum repl
 ```
 
-Geben Sie eine Deklaration ein und verwenden Sie sie in einer späteren Eingabeaufforderung:
+Geben Sie Ausdrücke, Bindungen oder Deklarationen direkt an der Eingabeaufforderung ein:
 
 ```text
-verum[1]> fn twice(value: Int) -> Int { value * 2 }
+verum[1]> 1 + 2 * 3
+7
+verum[2]> let xs = [10, 20, 30]
+✓ bound xs
+verum[3]> xs.len() * 10
+30
+verum[4]> :type xs
+xs : List<Int>
+verum[5]> fn twice(value: Int) -> Int { value * 2 }
 ✓ 1 item(s) defined
-verum[2]> print(twice(21));
+verum[6]> twice(21)
 42
-verum[3]> :quit
+verum[7]> :quit
 Goodbye!
 ```
 
-Verwenden Sie explizite `print(...)`-Anweisungen, um Ergebnisse anzuzeigen. Bloße Ausdrücke werden derzeit ausgeführt, ohne ihren Wert automatisch auszugeben.
+Reine Ausdrücke werden automatisch ausgewertet und ausgegeben. Explizite Ausgaben (`print(...)`, `println(...)`) und Kontrollflussanweisungen laufen ohne doppelte Ausgabe ab.
 
-## Ausdrücke und Definitionen {#expressions-and-definitions}
+## Ausdrücke, Bindungen und Neudefinition {#expressions-bindings-and-redefinition}
 
-Deklarationen werden als Quelltext akkumuliert und für nachfolgende Operationen neu kompiliert. Eine erfolgreiche Deklaration steht späteren Eingabeaufforderungen zur Verfügung. Eine fehlgeschlagene Deklaration wird nicht in die Sitzung übernommen.
+- **Persistente Laufzeitbindungen**: `let`-Bindungen (`let x = ...`, `let mut count = 0`) bleiben über Eingaben hinweg für beliebige Laufzeitwerte (`List`, `Map`, `Text`, Records, Closures und mit `?` entpackte Werte) ohne Typannotation erhalten. Ein erneutes `let x = ...` überschattet die vorherige Bindung sauber.
+- **Neudefinierbare Deklarationen**: Top-Level-Deklarationen (`fn`, `type`, `protocol`, `const`, `static`, `implement`, `context`, `mount`) bleiben in der Sitzung bestehen. Das Neudefinieren eines benannten `fn`, `type`, `protocol`, `const` oder `static` ersetzt die vorherige Definition ohne Duplikatfehler.
+- **Fehlgeschlagene Eingaben beschädigen die Sitzung nicht**: Syntax-, Typ- oder Laufzeitfehler verwerfen nur die fehlerhafte Eingabe und bewahren alle bisherigen gültigen Bindungen und Deklarationen.
+- **Bedarfsgesteuertes Skript-Präludium**: Skript-Hilfsmittel (`args`, `env`, `read_file`, `write_file`, `json`, `toml`, `Regex`, `sh#"..."`, `glob`, `Duration`, `Instant`, `Http1Client`) stehen automatisch ohne manuelles `mount` zur Verfügung.
 
-Ein `let` auf Eingabeaufforderungsebene wird zu einer Sitzungsdeklaration angehoben: Eine nicht annotierte Bindung wird zu `const`, während eine Bindung mit explizitem Typ zu `static` wird. Dies stellt keine gewöhnliche veränderliche lokale Variable über mehrere Eingabeaufforderungen hinweg bereit. Verwenden Sie ein Skript oder eine Anwendung, wenn Ausführungsreihenfolge und persistenter Laufzeitzustand eine Rolle spielen.
+## Interaktive Bearbeitung und mehrzeilige Eingabe {#interactive-editing-and-multi-line-input}
 
-## Mehrzeilige Eingabe {#multi-line-input}
+In interaktiven Unix-Terminals bietet `verum repl` integrierte Zeilenbearbeitung:
 
-Die Eingabeaufforderung wechselt zu `...`, solange Begrenzungszeichen offen bleiben. Vervollständigen Sie die Eingabe, um sie abzuschicken, oder verwenden Sie `:clear`, um den ausstehenden Puffer zu verwerfen. Dies ist eine einfache Zeileneingabe und kein vollständiger Editor; Verum Studio bietet den grafischen Bearbeitungs-Workflow.
+- **Cursor- und Zeilensteuerung**: Pfeiltasten links/rechts, Pos1 (`Ctrl-A`), Ende (`Ctrl-E`), Rücktaste, Entf, bis Zeilenende löschen (`Ctrl-K`), bis Zeilenanfang löschen (`Ctrl-U`), Wort löschen (`Ctrl-W`), Bildschirm leeren (`Ctrl-L`) und Zeile abbrechen (`Ctrl-C`).
+- **Persistenter Verlauf**: Pfeiltasten hoch/runter blättern durch den sitzungsübergreifenden Verlauf in `~/.verum/repl_history`.
+- **Tab-Vervollständigung**: vervollständigt `:Befehle`, Verum-Schlüsselwörter, Namen des Skript-Präludiums sowie aktive Bindungen und Deklarationen der Sitzung.
+- **Nicht-TTY-Modus**: Wird `stdin` über eine Datei oder Pipe gespeist, wechselt die REPL automatisch auf einfache Zeilenlesung ohne Escape-Sequenzen.
+
+Die Eingabeaufforderung wechselt auf `...`, solange runde `()`, eckige `[]` oder geschweifte `{}` Klammern offen sind (Klammern in Zeichenketten und Kommentaren werden ignoriert). Mit `:clear` oder `Ctrl-C` verwerfen Sie den mehrzeiligen Puffer.
 
 ## Befehle (`:`) {#commands}
 
 | Befehl | Aktion |
 | --- | --- |
-| `:help`, `:h` | Befehlshilfe anzeigen. |
-| `:quit`, `:q`, `:exit` | Sitzung beenden. |
+| `:help`, `:h` | Befehlshilfe und Beispiele anzeigen. |
+| `:quit`, `:q`, `:exit` | REPL-Sitzung beenden und Verlauf speichern. |
+| `:type`, `:t <expr>` | Den Verum-Typ von `<expr>` über den Typprüfer ermitteln und anzeigen. |
+| `:load`, `:l <file>` | Deklarationen aus einer `.vr`-Datei prüfen und in die Sitzung laden. |
+| `:time <expr>` | `<expr>` auswerten und Kompilier- sowie Ausführungszeit ausgeben. |
+| `:bindings`, `:b` | Aktive `mount`-Importe, Deklarationen und `let`-Bindungen auflisten. |
+| `:history` | Aktuellen Befehlsverlauf der Sitzung anzeigen. |
+| `:source` | Zusammengesetzten Sitzungsquelltext ausgeben. |
+| `:status` | Pipeline- und Sitzungsübersicht anzeigen. |
 | `:clear`, `:c` | Ausstehenden Mehrzeilen-Puffer verwerfen. |
-| `:reset`, `:r` | Akkumulierte Deklarationen und den ausstehenden Puffer leeren. |
-| `:source` | Akkumulierten Deklarations-Quelltext ausgeben. |
-| `:status` | Pipeline- und Sitzungsinformationen anzeigen. |
+| `:reset`, `:r` | Alle Bindungen, Deklarationen und offenen Eingaben zurücksetzen. |
 
-In dieser Terminal-REPL gibt es keine Befehle wie `:verify`, `:load`, `:save`, `:type` oder Profiling-Befehle. Speichern Sie ein vollständiges Programm und verwenden Sie die [CLI-Verifikation](../verification/gradual-verification.md) für Funktionsverträge. Eine erfolgreiche REPL-Auswertung ist ein Ausführungsnachweis, kein Beweis.
+Eine erfolgreiche REPL-Auswertung liefert Laufzeit-Evidenz, keinen formalen Beweis. Nutzen Sie die [CLI-Verifikation](../verification/gradual-verification.md) zur formalen Prüfung von Funktionsverträgen.
 
-## Sitzungs-Replay {#session-replay}
+## Dateien vorladen {#preloading-files}
 
-Um Deklarationen vor der ersten Eingabeaufforderung zu laden, speichern Sie dies als `helpers.vr`:
-
-```verum
-fn twice(value: Int) -> Int {
-    value * 2
-}
-```
+Laden Sie Deklarationen vor der ersten Eingabe mit `--preload` oder während einer Sitzung mit `:load`:
 
 ```bash
 verum repl --preload helpers.vr
 ```
 
-Geben Sie anschließend `print(twice(21));` ein, um `42` auszugeben. Das Vorabladen validiert die Deklarationen des Moduls und fügt sie hinzu; es ist kein Notebook-Replay und keine Aufzeichnung früherer Läufe.
+```text
+verum[1]> :load helpers.vr
+✓ Preloaded: helpers.vr
+```
 
-## Ausführen eines Skripts (ohne REPL) {#running-a-script-no-repl}
+## Skripte außerhalb der REPL ausführen {#running-scripts-outside-the-repl}
 
-Verwenden Sie `verum script.vr` für eine Datei, die mit einem Skript-Shebang beginnt, oder `verum run --interp app.vr` für eine Anwendung, die `fn main()` deklariert. Siehe [Skriptmodus](../getting-started/script-mode.md) und [Ihre erste Stunde](../getting-started/first-hour.md) für vollständige Beispiele.
-
-## Programmgesteuerte Nutzung der REPL {#using-the-repl-programmatically}
-
-Die Terminal-REPL wird durch die Rust-Komponente `verum_compiler::Repl` implementiert. Es gibt kein Standardbibliotheksmodul `core.eval.repl`, das ein Verum-Programm einbinden könnte.
+Für Einzeiler, `stdin`-Pipelines oder Skriptdateien ohne interaktive Sitzung verwenden Sie `verum -e '<expr>'`, `verum -`, `verum script.vr` oder `verum watch script.vr`. Siehe [Skriptmodus](../getting-started/script-mode.md) und [Ihre erste Stunde](../getting-started/first-hour.md).
 
 ## Siehe auch {#see-also}
 
-- [Verum Studio](./studio.md)
+- [Studio](./studio.md)
 - [CLI-Referenz](../reference/cli-commands.md)
 - [Skriptmodus](../getting-started/script-mode.md)

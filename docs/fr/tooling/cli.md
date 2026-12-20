@@ -4,7 +4,7 @@ title: CLI
 description: "Documentation Verum : CLI."
 locale: "fr"
 canonicalId: "tooling/cli"
-canonicalSha256: "63f5fd18d5649a43"
+canonicalSha256: "93d56c70c2ebd511"
 slug: "/fr/docs/tooling/cli"
 ---
 
@@ -103,10 +103,13 @@ tableaux de permissions vides explicites et `--deny-all` sélectionnent des auto
 des déclarations et des indicateurs conserve l'exécution historique sans restriction. Le mode de permission
 et les autorisations contribuent aux identités de cache VBC et AOT.
 
-Les deux constructeurs de politique partagent les décisions de portée, mais la couverture des garde-fous et l'identité des cibles
-restent incomplètes. Les portées de lecture/écriture du système de fichiers sont fusionnées, certains appels FFI
-manquent d'identité de cible et les symboles FFI non classifiés contournent la table de
-frontière. Ces contrôles n'établissent pas d'isolation pour du code non fiable. Consultez
+Les autorisations système de fichiers `fs:read` et `fs:write` sont appliquées
+séparément avec normalisation lexicale des chemins, les autorisations `env`
+contrôlent les lectures, les écritures et l'énumération `env.vars()`, et les
+autorisations `net` prennent en charge les sous-domaines génériques `*.domain`.
+Les symboles FFI bruts non classifiés hors de la table de frontière du runtime
+contournent toujours le garde-fou FFI, et ces contrôles à l'exécution ne
+remplacent pas une isolation système pour du code non fiable. Consultez
 [Permissions de script et limites d'application](/fr/docs/getting-started/script-mode#enforcement-limits).
 
 `verum test` et `verum bench` constituent l'interface de test destinée

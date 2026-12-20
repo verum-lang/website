@@ -1,40 +1,44 @@
 ---
 sidebar_position: 5
 title: "スクリプトモード"
-description: "shebang による単一ファイルの Verum スクリプト、トップレベル文、終了コードの伝播、およびインタプリタ実行またはネイティブ実行。"
+description: "ボイラープレート不要の単一ファイル Verum スクリプト。インライン評価、オンデマンド prelude、終了コード伝播、細粒度パーミッション、およびインタプリタ実行またはネイティブ AOT 実行をサポート。"
 locale: "ja"
 canonicalId: "getting-started/script-mode"
-canonicalSha256: "bd7ef26b67c5fdb9"
+canonicalSha256: "30cbf2a59fcdbcdb"
 slug: "/ja/docs/getting-started/script-mode"
 ---
 
 # スクリプトモード {#script-mode}
 
-Verum スクリプトとは、トップレベル文を含む単一の `.vr` ファイルです。`verum.toml` や明示的な `fn main()` を用意することなく、言語の型システム、メモリモデル、標準ライブラリをそのまま利用できます。
+Verum スクリプトは、トップレベル文をそのまま記述できる単一の `.vr` ファイルです。
+`verum.toml` や明示的な `fn main()`、定型的な `mount` の羅列なしに、言語の完全な型システム、メモリモデル、標準ライブラリを利用できます。
 
-このページは、スクリプトモードの機能、現在の Verum スクリプトの書き方、およびパーサ、CLI、ランタイムが厳格に保証する仕様（契約）の信頼できる情報源です。
+このページでは、スクリプトモードの機能、Verum スクリプトの書き方と実行方法、そしてパーサ・CLI・ランタイムが保証する契約を解説します。
 
 ---
 
 ## ソース形式と実行バックエンド {#two-execution-roles-three-invocation-modes}
 
-Verum は `.vr` ソースファイルが担い得る 2 つの **役割** を厳格に区別しています。どちらの役割になるかはファイルの内容によって決まります。
+Verum は `.vr` ソースが担う 2 つの**役割**を区別します。
 
-- **Verum アプリケーション**は `fn main()` を宣言します。インタプリタで実行することも、AOT によってネイティブバイナリへコンパイルすることもでき、どちらのパスでも同じ `main` エントリが使用されます。shebang は記述しません。
+- **Verum アプリケーション**は `fn main()` を宣言し、スクリプトヘッダを持ちません。インタプリタ（`verum run file.vr`）で実行するか、ネイティブバイナリへコンパイル（`verum run --aot file.vr` / `verum build file.vr`）します。
 
-- **Verum スクリプト**はバイト位置 0 から `#!` shebang で始まり、**`fn main()` を持ちません** — トップレベル文がそのままプログラムになります。スクリプト内に `fn main` を記述しても、それは通常の関数として扱われ、エントリポイントにはなりません。トップレベル文を包むよう自動合成されたラッパーが常にエントリになります。
+- **Verum スクリプト**はバイト 0 の `#!` shebang（UTF-8 BOM 許容）または PEP-723 風のインラインメタデータブロック `// /// script` で始まります。トップレベル文は自動合成されたエントリラッパーを通じてソース順に実行されます。shebang 実行可能ファイルで明示的なエントリ関数を使いたい場合、トップレベル文を置かずに `fn main()` を宣言することもできます。
 
-ソース形式がエントリポイントを選択し、実行バックエンドがそのエントリをインタプリタで実行するかネイティブバイナリとして実行するかを選択します。
+実行バックエンドは、そのエントリを VBC インタプリタ（Tier 0）で実行するか、コンパイル済みネイティブバイナリ（Tier 1 AOT）で実行するかを選択します。
 
-| バックエンド | ソース形式 | 起動コマンド | 必要なソースシグナル |
+| バックエンド | ソース形式 | 呼び出し | シグナル |
 |---|---|---|---|
 | **インタプリタ** | アプリケーション | `verum run file.vr [-- args…]` | `fn main()`（同期または非同期） |
-| **AOT** | アプリケーション | `verum run --aot file.vr` | `fn main()` |
-| **インタプリタ** | スクリプト | `verum file.vr [args…]` *または* `./file.vr` | バイト位置 0 の `#!` shebang |
-| **インタプリタ** | スクリプト | `verum run --interp file.vr [-- args…]` | バイト位置 0 の `#!` shebang |
-| **AOT** | スクリプト | `verum run --aot file.vr [-- args…]` | バイト位置 0 の `#!` shebang |
+| **AOT** | アプリケーション | `verum run --aot file.vr` / `verum build file.vr` | `fn main()` |
+| **インタプリタ** | スクリプト | `verum file.vr [args…]` *または* `./file.vr` | バイト 0 の `#!` shebang |
+| **インタプリタ** | スクリプト | `verum run [--interp] file.vr [-- args…]` | `#!` または `// /// script` |
+| **AOT** | スクリプト | `verum run --aot file.vr [-- args…]` | `#!` または `// /// script` |
+| **単体バイナリ** | スクリプト | `verum build file.vr [-o bin]` | `#!` または `// /// script` |
+| **インライン / Stdin** | スクリプト | `verum -e '<code_or_expr>'` / `verum -` | 暗黙のスクリプトモード |
+| **ウォッチ** | スクリプト | `verum watch file.vr [--aot] [--clear] [-- args…]` | 保存時に自動再実行 |
 
-shebang 行は、スクリプトとライブラリ／バイナリ用ソースを区別する **唯一の** シグナルです。shebang のない `.vr` ファイルは `verum run` を通じて起動する必要があり、省略記法でそのまま実行しようとすると正確な案内メッセージが表示されます。
+shebang を持たない `.vr` ファイルでは省略形 `verum file.vr` を使用できません。そのまま呼び出すと、対処方法を示すエラーメッセージが表示されます。
 
 ```text
 $ verum hello.vr
@@ -47,13 +51,11 @@ declare a shebang at byte 0 (e.g. `#!/usr/bin/env verum`). Choose one of:
   • Convert to a script:                  add `#!/usr/bin/env verum` as the first line
 ```
 
-この案内はサブコマンドのディスパッチより前に発火するため、指定を誤っても分かりにくい「unknown subcommand」エラーではなく、1 行の修正方法で対処できます。
-
 ---
 
 ## 最初のスクリプト {#your-first-script}
 
-次の内容を `hello.vr` として保存し、実行権限を付与します。
+以下を `hello.vr` として保存し、実行権限を付与します。
 
 ```verum
 #!/usr/bin/env verum
@@ -62,57 +64,92 @@ print("hello from Verum");
 
 ```bash
 chmod +x hello.vr
-./hello.vr            # OS の shebang 実行経由
-verum hello.vr        # 省略形の直接起動
-verum run hello.vr    # 明示的な形式も動作します
+./hello.vr                  # OS の shebang 実行
+verum hello.vr              # 直接起動（Tier 0、キャッシュ済み VBC）
+verum run --aot hello.vr    # ネイティブバイナリ（Tier 1、execve 対応キャッシュ済み AOT）
+verum build hello.vr -o hi  # 単体のネイティブ実行可能ファイル
 ```
 
-3 つの形式はすべて同一の出力を生成します。Unix のカーネルレベル shebang 実行と `verum hello.vr` の省略記法は、どちらもコンパイラ内の同一のスクリプトエントリに到達します。
-
-### 内部での動作 {#what-happens-behind-the-scenes}
-
-ソースが `#!` で始まる場合（BOM 許容 — UTF-8 BOM を先頭に付与するエディタも受理されます）、コンパイラは通常の宣言と並べてトップレベル文を受け入れ、暗黙のエントリ関数でそれらを包みます。型検査、篩検証、メモリ解析、コード生成など、後続のすべてのフェーズは、スクリプトを通常の `fn main()` プログラムとまったく同様に扱います。スクリプトモードはファイル先頭の単一のシグナルにすぎず、その下流ではバイナリをビルドするのと同一のコンパイラが動作します。
+コンパイル済みバイトコードは `~/.verum/script-cache/`（LZ4 圧縮・自動 LRU 退避付き）に、ネイティブバイナリは `~/.verum/script-aot-cache/` にキャッシュされます。両キャッシュとも、エントリソース、コンパイラ識別子、実行フラグ、パーミッションポリシー、言語機能フラグ、組み込み標準ライブラリのダイジェスト、さらに推移的なローカル依存ファイルすべてをハッシュに含めます。
 
 ---
 
-## トップレベル文 {#top-level-statements}
+## インライン評価と標準入力 {#inline-eval-and-stdin}
 
-スクリプトモード内では、ライブラリのモジュールレベルでは構文エラーになる文も受理されます。使用できる構文の全体は次のとおりです。
+ワンライナーやシェルパイプラインでは、`-e` / `--eval` でコードを直接渡すか、`-` で標準入力からスクリプトを読み込めます。
+
+```bash
+verum -e '21 * 2'                        # 純粋な式は結果を自動出力: 42
+verum -e 'let x = 21; print(x * 2)'      # 複数文のスクリプトはそのまま実行
+echo 'print(f"sum={6 * 7}");' | verum -  # 標準入力からスクリプトを読み込み
+```
+
+`-e` と `-` の実行は一時ファイルを作成せずディスクキャッシュも汚さない純粋なインメモリ実行であり、カレントディレクトリに `verum.toml` が存在するかどうかに関わらず `<eval>` または `<stdin>` に対する正確な 1 始まりの行番号を報告します。
+
+---
+
+## ボイラープレート不要のオンデマンドスクリプト Prelude {#script-prelude}
+
+日常的なスクリプティングのために定型的な `mount` を書き並べる必要はありません。スクリプトが次の未束縛識別子を参照すると、コンパイラは実際に使用された選択的 `mount` 宣言だけを自動注入します。未使用モジュールのオーバーヘッドはなく、ライブラリ用の `core.prelude` を汚染することもありません。
+
+- **プロセス・環境**: `args`, `arg`, `args_count`, `env`, `env_var`,
+  `var`, `var_opt`, `set_var`, `remove_var`, `exit`, `die`
+- **ファイル・パス**: `read_file`, `read_to_string`, `write_file`, `read_bytes`,
+  `write_bytes`, `File`, `Path`, `PathBuf`, `fs`
+- **データ・テキスト・シェル**: `json`, `JsonValue`, `toml`, `Regex`, `sh`,
+  `sh_check`, `ShellCommand`, `Escaper`, `glob`, `glob_files`, `glob_dirs`
+- **時刻・HTTP**: `Duration`, `Instant`, `Http1Client`
+
+ユーザー定義の宣言、明示的な `mount` 文、トップレベルの `let` 束縛は常に優先され、prelude の名前をきれいにシャドーイングします。
+
+```verum
+#!/usr/bin/env verum
+let path = args()[1];
+let raw = read_file(&path)?;
+let doc = json.parse(&raw)?;
+print(f"loaded {raw.len()} bytes");
+```
+
+---
+
+## トップレベル文、`?` 伝播、および `sh#` リテラル {#top-level-statements}
+
+スクリプトモードでは、文と宣言をソース順に自由に混在させられます。
 
 ```verum
 #!/usr/bin/env verum
 
-// 1. let 束縛 — ラッパーにスコープされた Python 風のローカル変数。
-let greeting = "hello";
-let target = "world";
+// 1. let 束縛とトップレベル `?` エラー伝播（Result または Maybe）
+let raw = read_file(&"config.json")?;
+let doc = json.parse(&raw)?;
 
-// 2. 式文 — 任意の関数の呼び出し、print など。
-print(f"{greeting}, {target}!");
+// 2. ${expr} を自動的に POSIX エスケープするシェルコマンドリテラル
+let user_input = "hello world";
+let cmd = sh#"echo ${user_input}";
+print(cmd.as_text());
 
-// 3. defer / errdefer — スクリプト終了時の RAII クリーンアップ。
+// 3. トップレベルの defer / errdefer および unsafe ブロック
 defer print("(cleanup ran)");
 
-// 4. トップレベル宣言との混在 — ここで宣言し、下で呼び出します。
+// 4. 文と並べて記述できるヘルパー宣言
 fn shout(s: Text) -> Text {
-    return s.to_uppercase();
+    s.to_uppercase()
 }
 
 print(shout("done"));
 ```
 
-ソース上の記述順序はそのまま保持されます。AST 上では各要素（item）がラッパーの前に配置されますが、ラッパー本体には文が記述されたとおりの順序で保持されるため、余計な記述なしに `let x = …` からその上で宣言した `fn` を参照できます。
-
-スクリプトでない `.vr` ファイル（shebang なし）ではこれらのトップレベル構文は**受理されません**。`let user = "x"` はライブラリモードの定数省略記法としてパースされ、`print(user); defer cleanup()` は宣言ではないため失敗します。厳格な shebang 要件によって 2 つの文法の曖昧さを排除し、同じファイルが暗黙的にモードを切り替えてしまうのを防いでいます。
+- **トップレベル `?`**: 戻り値型を宣言せずに、スクリプト内で `Result<T, E>` と `Maybe<T>` の両方に使えます。`Err(e)` または `None` の場合、Tier 0 と Tier 1 AOT のどちらもエラー内容を `stderr` に出力し、0 以外の終了ステータスで終了します。
+- **スコープ限定の `await` 検出**: スクリプトが非同期化されるのは、トップレベルに `await` が現れた場合だけです。`async { ... }` ブロック、クロージャ、または `async fn` 宣言の内側にある `await` によってトップレベルスクリプトが非同期になることはありません。
+- **シェルリテラル（`sh#"..."`）**: すべての `${expr}` 補間は `ShellCommand` 構築前に `Escaper.posix` で自動的にシェルエスケープされます。信頼済みのシェル構文を意図的にそのまま埋め込む場合にのみ `$unsafe{expr}` を使用してください。
 
 ---
 
 ## 終了コード {#exit-codes}
 
-スクリプトモードと Verum の型システムが組み合わさることで得られる大きな利点は、**スクリプトの値がそのまま終了コードになる** ことです。すべてのケースは次の 3 つのルールで決まります。
+スクリプト末尾の評価値は、Tier 0 と Tier 1 AOT の両方で同じ規則に従いプロセスの終了ステータスになります。
 
-### ルール 1 — 末尾式が終了コードになる {#rule-1-tail-expression-becomes-the-exit-code}
-
-最後のトップレベル文が末尾セミコロンの*ない*式である場合、パーサはその式をラッパーの末尾位置に引き上げ、その値を返します。`Int` 型の値はそのままプロセスの終了ステータスになります。
+### ルール 1 — 末尾の `Int` がそのまま終了コードになる {#rule-1-tail-int-becomes-the-exit-code}
 
 ```verum
 #!/usr/bin/env verum
@@ -126,214 +163,146 @@ doing work
 exit=42
 ```
 
-これは標準的な Verum の「式としてのブロック」のセマンティクス（`fn f() -> Int { print("x"); 7 }` が 7 を返すのと同じルール）を暗黙のスクリプトラッパーに適用したものです。新しい構文も、`return` の小細工も、特別な「最後の値」ヒューリスティックもありません。
+### ルール 2 — 末尾の `Bool` は Unix 規約に従う {#rule-2-tail-bool-follows-unix-convention}
 
-### ルール 2 — `Bool` は Unix の慣習に従う {#rule-2-bool-follows-unix-convention}
-
-末尾の値が `Bool` である場合は Unix の終了コード慣習にマッピングされ、`true` → 0（成功）、`false` → 1（失敗）になります。
+`true` は `0`（成功）、`false` は `1`（失敗）で終了します。
 
 ```verum
 #!/usr/bin/env verum
 let ok = check_thing();
-ok    // check_thing() が true を返せば終了コード 0、それ以外は 1
+ok
 ```
 
-### ルール 3 — それ以外は成功になる {#rule-3-anything-else-is-success}
+### ルール 3 — その他の型は `0` で終了する {#rule-3-anything-else-exits-0}
 
-`Unit`（`()`）、`Nil`、`Float`、`Text`、オブジェクト、ポインタには終了コードとしての意味はありません。パニックを起こすか 0 以外の `Int`／`false` を返さない限り、スクリプトは 0 で終了します。そのため、単に何かを出力するだけのスクリプトは正常終了します。
-
-```verum
-#!/usr/bin/env verum
-print("done");        // 終了コード 0
-```
-
-### `fn main()` とのティア間パリティ {#tier-parity-with-fn-main}
-
-明示的な `fn main() -> Int` をインタプリタで実行する場合も同じ伝播ルールが働き、その戻り値が終了コードになります。これは AOT コンパイルでの挙動（C ランタイムが `main` の戻り値を `_exit` の引数に渡す）と一致しています。たとえば次のようになります。
-
-```verum
-fn main() -> Int {
-    print("checking…");
-    if check_failed() { return 2; }
-    return 0;
-}
-```
-
-```bash
-$ verum run main.vr; echo "exit=$?"
-checking…
-exit=2
-```
-
-インタプリタパスと AOT パスはまったく同じ終了コードを返します — Tier 0 と Tier 1 の不一致は重大な契約違反とみなされます。
+`Unit`（`()`）、`Float`、`Text`、および構造化値は、パニック・`?` によるエラー伝播・`exit(code)` 呼び出しがない限り `0` で終了します。
 
 ---
 
-## 引数 {#arguments}
+## インラインメタデータ（`// /// script`）と `[profile]` {#frontmatter}
 
-スクリプトは標準ライブラリを通じてコマンドライン引数を読み取ります。`core.base.env.args()` は、インデックス 0 にプログラム名が入った `List<Text>` として引数を返します。
+スクリプトは任意の shebang の直後（shebang がない場合はファイル先頭）に、`// /// script` … `// ///` 行コメントで TOML メタデータを埋め込めます。
 
 ```verum
 #!/usr/bin/env verum
-mount core.base.env;
+// /// script
+// verum = ">=0.1.0"
+// dependencies = [
+//   { name = "helpers", path = "./helpers" }
+// ]
+// permissions = ["fs:read=./data", "env=APP_MODE"]
+//
+// [profile]
+// tier = 1
+// opt-level = 2
+// verify = "auto"
+// ///
 
-let args = env.args();
-if args.len() < 2 {
-    print("usage: greet.vr <name>");
-    2
-} else {
-    print(f"hello, {args[1]}!");
-    0
-}
+let mode = var(&"APP_MODE")?;
+print(f"mode={mode}");
 ```
 
-```bash
-$ ./greet.vr Alice
-hello, Alice!
-$ ./greet.vr; echo "exit=$?"
-usage: greet.vr <name>
-exit=2
-```
+認識されるフィールド:
 
-スクリプトは `fn main` を宣言してはなりません。`fn main` を書きたくなったら、そのファイルはスクリプトではなくアプリケーションです。shebang を削除し、`verum run file.vr` で実行してください。
+- `verum`: 必要な Verum ツールチェーンの最小バージョン（実行前に検証）。
+- `dependencies`: インラインのレジストリ・Git・ローカル `path` cog 依存関係。ローカル `path` 依存関係は `verum lsp` にも自動解決され、ホバー・補完・診断・定義ジャンプに反映されます。
+- `permissions`: ランタイムが強制する細粒度の権限付与。
+- `[profile]`: スクリプトごとの既定実行設定（`tier = 0 | 1`、`opt-level = 0..=3`、`verify = "runtime" | "auto" | "static" | "proof" | "thorough"`）。`tier = 1` を指定すると、`--aot` を付けなくてもキャッシュ済み Tier 1 AOT 実行が自動選択されます。
 
 ---
 
-## 検証付き言語におけるスクリプトの利点 {#why-scripts-in-a-verified-language}
+## ウォッチモード {#watch-mode}
 
-多くの「スクリプト」言語が動的型付けを採用しているのには理由があります。正しさよりも反復速度を優先するためです。Verum の前提は、型推論が十分に効き、コールドスタートの遅延が十分に小さく、コンパイラが十分にインクリメンタルであれば、その 2 つは実際にはトレードオフにならない、というものです。
+`verum watch` を使うと、スクリプト本体や同じディレクトリの `.vr` ファイルが更新されるたびに単体スクリプトを自動再実行できます。
 
-具体的には、Verum スクリプトでは次のものが得られます。
+```bash
+verum watch deploy.vr --clear               # Tier 0 インタプリタ
+verum watch bench.vr --aot -- --iterations 5 # 引数転送付きの Tier 1 AOT
+```
 
-- **篩型。** `let port: Int { self >= 1024 && self <= 65535 } = …` はスクリプトの読み込み時に検証されます。不正なリテラルは、プロセスが I/O を一切行う前に失敗します。
-- **メモリ安全性。** 3 段階の CBGR（ケイパビリティ付き世代参照）。デフォルトの `&T` は参照外し 1 回あたり `< 15 ns` の目標チェック予算で動作し、`&checked T` はコンパイル時に安全性が証明されて `0 ns` オーバーヘッドになります。シェルスクリプトを置き換える小さなスクリプトでも、長期稼働サービスと同じ `O(1)` メモリ安全モデルを利用できます。
-- **計算特性と明示的コンテキスト。** コンパイラがコンパイル時に計算特性（`Pure`、`IO`、`Async`、`Fallible`、`Mutates`）を推論する一方、実行時の依存関係は明示的な `using [...]` コンテキスト境界を通過します。純粋性制約に違反したり未宣言のコンテキスト境界を越えたりするスクリプトは、デプロイの 3 分後ではなくコンパイル時に失敗します。
-- **完全な標準ライブラリ。** HTTP クライアント、SQLite、JSON、並行処理用の nursery など、本番バイナリを支えるプリミティブは、30 行のスクリプトを保守する価値あるものにする要素でもあります。
-- **同一の SMT ソルバー。** スクリプト内の関数に `@verify(formal)` を追加すれば、プロトコルライブラリを監査するのと同じ SMT ルーティングがスクリプトの契約も検証します。
+---
 
-スクリプトモードを使わないユーザーにとってのコストは **ゼロ** です。shebang のない `.vr` ファイルはスクリプトモードが存在しなかった頃とまったく同じようにコンパイルされ、宣言のみを含むスクリプトモードのソースではラッパーは生成されません。
+## 検証付き言語でスクリプトを書く理由 {#why-scripts-in-a-verified-language}
+
+Verum スクリプトはコンパイル済みアプリケーションと同一の保証を引き継ぎます。
+
+- **篩型（Refinement types）**: `let port: Int { self >= 1024 && self <= 65535 } = …` のような制約が I/O 実行前に検証されます。
+- **メモリ安全性**: 3 層 CBGR（**Capability-Based Generational References**）が既定の `&T` 参照を `< 15 ns` の検査予算で保護し、`&checked T` は `0 ns` オーバーヘッドで静的に安全性を証明します。
+- **計算プロパティと明示的コンテキスト**: コンパイル時プロパティ（`Pure`, `IO`, `Async`, `Fallible`, `Mutates`）と明示的な `using [...]` 依存コンテキストはスクリプトでもバイナリでも同様に機能します。
+- **充実した標準ライブラリ**: JSON、TOML、HTTP、SQLite、正規表現、glob、シェル DSL、構造化並行性 nursery を追加設定なしで利用できます。
+- **同一の形式検証器**: スクリプト内の関数に `@verify(formal)` を付与すれば、ライブラリを監査するのとまったく同じ検証パイプラインでスクリプトの契約を検証できます。
 
 ---
 
 ## パーミッションによるスクリプトのサンドボックス化 {#sandboxing-scripts-with-permissions}
 
-CLI は明示的なパーミッション付与（grant）を受け付け、対応するランタイムおよびネイティブのパーミッションゲートでそれを適用します。これは部分的な強制機構であり、信頼できないコードに対する完全な隔離ではありません。パーミッション宣言もランナーフラグも持たないソースは、従来の無制限モードのまま動作します。明示的に `permissions = []`、`default-permissions = []`、または `--deny-all` を指定すると、付与のないポリシーが設定されます。空のポリシーが無制限実行を選択することは決してありません。
+CLI はランタイムゲートとネイティブゲートの双方で明示的な権限付与を強制します。
+フロントマターの `permissions` も CLI のパーミッションフラグも指定されないソースは無制限実行を維持します。
+明示的な `permissions = []`、`default-permissions = []`、または `--deny-all` は権限ゼロの全面拒否ポリシーを適用します。
 
-### 付与（grant）の宣言 {#declaring-grants}
+### 権限の宣言 {#declaring-grants}
 
-パーミッションはスクリプトのフロントマター（`// /// script` 行で区切られたインラインのメタデータブロック）に記述します。フロントマターは shebang の直後に配置します。
+各権限は**種別（kind）**と任意のカンマ区切り**ターゲット一覧**で構成されます。
 
-```verum
-#!/usr/bin/env verum
-// /// script
-// permissions = []
-// ///
-print("sandboxed script");
-0
-```
+| 種別 | 意味 | ターゲット指定 |
+|---|---|---|
+| `fs:read` | ファイルとメタデータの読み取り | 可（`fs:read=./data`）— 字句的 `..` 正規化付きパスプレフィックス |
+| `fs:write` | ファイルの書き込み・作成・改名・削除 | 可（`fs:write=./out`）— `fs:read` と分離 |
+| `net` | TCP/UDP/HTTP の送信および待受 | 可（`net=api.example.com:443`, `net=*.example.com:443`, `net=:8080`） |
+| `env` | 環境変数の読み取り・列挙（`env.vars()`）・変更 | 可（`env=PATH,APP_MODE`） |
+| `run` | サブプロセスとシェルコマンドの起動 | 可（`run=git`, `run=/usr/bin/env`） |
+| `ffi` | 生 FFI / システムコール境界 | 可（シンボル名） |
+| `time` | 特権クロック変更 | 不可（包括指定のみ） |
+| `random` | ホスト CSPRNG シード操作 | 不可（包括指定のみ） |
 
-各付与には **種類（kind）** と省略可能な **ターゲット（target）** があります。
+ファイルシステム権限は読み取りと書き込みを厳密に分離し、字句的パス正規化を行います。`fs:read=./data` を許可すると `./data/file.txt` の読み取りは許可されますが、同ファイルへの書き込みは拒否され、`./data/../secret.txt` のようなトラバーサル脱出も遮断されます。環境変数権限は `env.vars()` の列挙結果をフィルタリングし、読み取り（`var`, `var_opt`）と変更（`set_var`, `remove_var`）の両方を制御します。
 
-| 種類 | 意味 | ターゲット指定の可否 |
-|------|------|----------------------|
-| `fs:read` | ファイルの読み取り | 可（`fs:read=./data`） |
-| `fs:write` | ファイルの書き込み・作成・リンク解除 | 可 |
-| `net` | TCP/UDP/HTTP のアウトバウンド通信および待受 | 可（`net=host:port`） |
-| `run` | サブプロセスの起動、シグナル送信、非ゼロ終了 | 可（プログラムパス） |
-| `ffi` | 生の FFI / インラインアセンブリ | 可（シンボル名） |
-| `time` | 実時間・モノトニッククロックの読み取り | 不可 |
-| `random` | ホスト CSPRNG のシード取得 | 不可 |
-| `env` | プロセス環境変数の読み書き | 不可 |
-
-ターゲットなしの指定は、そのスコープに対する **ワイルドカード** を許可します。`permissions = ["net"]` はすべての host:port の組み合わせを許可し、`permissions = ["net=internal.svc:5432"]` は記載されたターゲットを宣言します。実際にターゲット単位の強制が機能するかどうかは、該当するゲートがそのターゲット識別情報を渡しているかに依存します（下記の制限事項を参照）。1 つの宣言に複数のターゲットを指定すると加算的に組み合わされます（`["net=a:80", "net=b:80"]` は両方を許可）。
-
-### CLI での上書き {#cli-overrides}
-
-コマンドラインからパーミッションを選択することもできます。
+### CLI による上書き {#cli-overrides}
 
 ```bash
-$ verum run --allow=fs:read=./logs script.vr  # ファイルシステム付与を追加
-$ verum run --deny-all script.vr            # すべての付与を拒否
-$ verum run --allow-all script.vr           # すべてのスコープを許可
-$ verum script.vr                          # フロントマターのポリシーを使用
+verum run --allow=fs:read=./logs script.vr    # 読み取り専用プレフィックス権限を追加
+verum run --allow=env=APP_MODE script.vr      # 単一の環境変数キーを許可
+verum run --deny-all script.vr                # すべての権限を拒否
+verum run --allow-all script.vr               # すべてのスコープを許可
+verum script.vr                               # フロントマターのポリシーを使用
 ```
 
-CLI フラグはフロントマターの付与を **拡張（augment）** します。フロントマターで `["net"]` を宣言し、`--allow=fs:read=./tmp` を指定すると、その両方が有効になります。`--deny-all` は空集合、`--allow-all` は全体集合です。これら 2 つのフラグは排他的であり、個別の `--allow` 指定を上書きします。どちらのフラグも、通常の `.vr` ファイルを含め、ソースにフロントマターがない場合でもパーミッションポリシーを設定します。
+CLI の `--allow` フラグはフロントマターの権限に追加されます。`--deny-all` と `--allow-all` は排他的な上書き指定です。パーミッションモードと付与内容はいずれも VBC と AOT の両キャッシュキーに組み込まれるため、制限付き実行が無制限キャッシュを再利用することはありません。
 
-ランナーオプションを使う場合は `verum run` を使用してください。直接実行 `verum script.vr ...` では、ファイル名以降の引数はパーミッションフラグのように見えるものも含めてそのままスクリプトに転送されます。
+### 強制機構: ティア間で共通のポリシーモデル {#enforcement-same-policy-model-across-tiers}
 
-パーミッションモードとランナーの付与設定は、ソースやコンパイラ、その他の実行フラグとともに、VBC（Verum バイトコード）と AOT の両方のキャッシュ識別子に含まれます。制限付きのリクエストが無制限実行でキャッシュされたバイナリを再利用することはありません。
+* **インタプリタ（Tier 0）**: `PermissionRouter` がハッシュキー方式（`PermissionAssert` / 生システムコール）と構造化文字列ターゲット方式（`check_target`）の両方をウォームパス `(scope, target_id)` キャッシュの背後で検査します。拒否されたファイルシステム・ネットワーク・シェル操作は型付き `PermissionDenied` エラーを返し、拒否された環境変数操作や生システムコール検査はパーミッション拒否パニックを送出します。
 
-### 適用: 両ティアで同一のゲートを使用 {#enforcement-same-gate-both-tiers}
+* **AOT（Tier 1）**: 解決済みポリシーはコンパイル時にネイティブバイナリへ焼き込まれます。無条件に許可される `PermissionAssert` 箇所は完全に除去され、拒否箇所は無条件エラー中断へローワリングされ、個別ターゲット付与はコンパクトなターゲット ID 検査へ変換されます。
 
-どちらのポリシービルダーも、解決済みの同じ CLI 付与とスコープマッピングを使用します。これにより一致するゲートでの判定は揃いますが、両実行ティアのすべての操作が必ずゲートに到達することを保証するものではありません。仕組みは次のとおりです。
+### 強制の限界 {#enforcement-limits}
 
-* **インタプリタ（Tier 0）。** ディスパッチループ内にランタイムの `PermissionRouter` が組み込まれています。ゲート対象のすべての FFI 呼び出し（`open`、`connect`、`socket`、`_exit`、`mmap` など）およびすべての生システムコールゲートがこのルーターをチェックします。拒否された呼び出しは `permission denied: <scope>(<target>)` でパニックし、終了コード 143（ロジックパニックの終了コード 1 とは区別される SIGTERM 風のコード）で終了します。
+スクリプトパーミッションは言語ランタイムレベルのケーパビリティ層であり、OS レベルのコンテナやカーネルサンドボックスではありません。ランタイム境界テーブル外の未分類な生 FFI シンボルは FFI ゲートを経由せず、`Memory` および `Cryptography` スコープは既定で開いています。組み込み `Engine`、コンパイル済み `Session`、およびネストされた `World` の各実行パスはケーパビリティ継承を独立して管理します。信頼できないコードを実行する場合は、Verum スクリプトパーミッションを OS レベルの隔離機構（コンテナ、seccomp、macOS サンドボックスプロファイルなど）と組み合わせてください。
 
-* **AOT（Tier 1）。** CLI は解決済みポリシーを LLVM ローワー（lowerer）に渡し、LLVM ローワーは **コンパイル時に付与をバイナリへ焼き込みます**。バイトコード内の各 `PermissionAssert` オペコードは、実行時ではなくコンパイル時に呼び出し箇所ごとに次の 4 種類のいずれかの形式へローワーされます。
+### ワイヤフォーマット契約 {#wire-format-contract}
 
-  | このスコープに対するポリシー状態 | 生成される IR |
-  |----------------------------------|---------------|
-  | 無条件で許可（ワイルドカード / always-allow） | **コードなし**（アサートは完全に除去され、LLVM にとってオーバーヘッドゼロ） |
-  | 完全に拒否（いかなる形の付与もなし） | 無条件の `puts("permission denied …") + _exit(143) + unreachable`（LLVM が DCE によりゲートされた組み込み本体を除去） |
-  | 特定のターゲットを列挙 | `switch i64 %target_id { T1 => ok, T2 => ok, default => panic }`（LLVM がこの switch をコンパクトな等値分岐列にコンパイル） |
-  | スクリプトモードのポリシー未設定（信頼されたアプリケーションパス） | **コードなし**（すべてのゲートが除去され、インタプリタの全許可デフォルトと一致） |
+インタプリタとネイティブバックエンドは、`PermissionAssert` に対して安定したバイトタグ対応表を共有します。
 
-  拒否ブランチは各パーミッションアサーション箇所で出力されるため、LLVM は同等のブランチを統合できます。これは OS レベルの隔離を提供するものではなく、パーミッションアサーションを持たない操作を保護するものでもありません。
+| バイト | スコープ |
+|---|---|
+| 0 | `Syscall` |
+| 1 | `FileSystem` |
+| 2 | `Network` |
+| 3 | `Process` |
+| 4 | `Memory` |
+| 5 | `Cryptography` |
+| 6 | `Time` |
+| 7 | `FsRead` |
+| 8 | `FsWrite` |
+| 9 | `EnvRead` |
+| 10 | `EnvWrite` |
 
-* **ビルド時に確定。** AOT キャッシュキーにはパーミッションモードと付与内容が含まれるため、あるポリシー用にキャッシュされたバイナリが別のポリシーで再利用されることは決してありません。スクリプトのコンパイル済み `.bin` は、常にビルド時に有効だったポリシーを反映します。
-
-### 適用の限界 {#enforcement-limits}
-
-現在の CLI は、ファイルシステムの読み取り付与と書き込み付与を 1 つのランタイムスコープにマッピングしています。一部の FFI 境界ではパスやホストではなくプレースホルダとなるターゲットが渡されるため、きめ細かなターゲット指定の付与が一様に強制されるわけではありません。未分類の FFI シンボルは現在の境界テーブルをバイパスします。メモリ操作と暗号処理は、宣言された付与とは無関係に引き続き許可されます。
-
-組み込みの `Engine`、コンパイル済みの `Session`、およびネストされた `World` の実行でも、ケイパビリティの継承パスが異なります。CLI ポリシーや `Engine.sandboxed()` を、サードパーティコードの完全な閉じ込め手段として扱わないでください。関連する実装境界は、[`file.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_cli/src/commands/file.rs)、[`ffi_extended.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs)、および [`script_engine.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/script_engine.rs) です。
-
-### ワイヤフォーマット規約 {#wire-format-contract}
-
-インタプリタと AOT ローワーは、ワイヤエンコードされた `PermissionAssert` オペコード（オペコード直後の 1 バイト即値）に対して安定した **スコープタグ** マッピングを共有します。
-
-| バイト値 | スコープ |
-|----------|----------|
-| 0 | Syscall |
-| 1 | FileSystem |
-| 2 | Network |
-| 3 | Process |
-| 4 | Memory |
-| 5 | Cryptography |
-| 6 | Time |
-
-未知のバイト値は最も制限の厳しいスコープである **Syscall** にフォールバックするため、不正な形式や将来のタグが付いた呼び出し箇所があっても、ゲートが弱まるのではなくより強い制限側に倒れます。
-
-### 診断メッセージ {#diagnostics}
-
-拒否された呼び出しは型付きのエラーを返します。インタプリタは次のように出力します。
-
-```text
-permission denied: Network(0xDEADBEEF)
-```
-
-AOT バイナリは、標準のパニックプロローグ付きでコンパイルされている場合、次のように出力して
-
-```text
-permission denied: script lacks `network` grant for this operation
-```
-
-終了コード 143 で終了します。ツール（テストランナー、オンコールダッシュボードなど）は終了コードによってケイパビリティ違反とロジックパニックを区別できます（143 = ケイパビリティ、1 = ロジック）。
+未知のバイト値（`>= 11`）は `Syscall` に畳み込まれるため、不正な呼び出し箇所はより厳格なゲートのもとで安全側に失敗します。
 
 ---
 
-## 仕様上の契約 {#the-contract}
+## 契約 {#the-contract}
 
-信頼できる不変条件は次のとおりです。
-
-1. **バイト位置 0 の `#!` shebang が唯一のスクリプトシグナルです。**
-   `.vr` 拡張子でも、ディレクトリ配置規約でもありません。先頭 2 バイトが `#!`（または `EF BB BF` の BOM に続く `#!`）であるか、さもなければ通常のライブラリ／バイナリ用ソースとして扱われます。
-
-2. **役割は重複しません。** アプリケーションは `fn main()` を持ち shebang を持たず、スクリプトは shebang を持ち `fn main()` を持ちません。スクリプトとしてタグ付けされたソース内で宣言された `fn main` は通常の関数であり、プログラムのエントリにはなりません。スクリプトをアプリケーションへ昇格させるには shebang を削除して `fn main()` を追加し、アプリケーションをスクリプトへ降格させるにはその逆を行います。
-
-3. **純粋なライブラリソースは影響を受けません。** shebang もトップレベル文も持たない `.vr` ファイルは従来どおりにコンパイルされ、余分なラッパーも実行時コストも発生しません。
-
-4. **エントリがない場合はエラーになります。** shebang も `fn main()` も持たない `.vr` ファイルは、両方の回復手順（shebang を追加するか `fn main()` を定義する）を案内する明確な「No entry point found」診断を出力します。
-
-5. **インタプリタと AOT の終了コードは一致します。** スクリプトをインタプリタで実行しても、事前コンパイル（`verum run --aot script.vr`）しても、プロセスの終了コードは同じです。末尾の整数／`fn main` の戻り値は、両ティアを通じてまったく同じように OS に渡されます。
+1. **明示的なスクリプトシグナル**: バイト 0 の `#!` shebang（BOM 許容）、インライン `// /// script` フロントマターブロック、または明示的なインライン／標準入力モード（`verum -e` / `verum -`）のいずれかがスクリプト構文解析を有効にします。
+2. **アプリケーションとの明確な分離**: スクリプトヘッダを持たないライブラリおよびアプリケーションモジュールは影響を受けず、ラッパーのオーバーヘッドは一切発生しません。
+3. **ティア間パリティ**: インタプリタ（Tier 0）とネイティブ AOT（Tier 1）は、エントリ解決、終了コード、トップレベル `?` エラー処理、`sh#` エスケープ、およびキャッシュ無効化において一致した挙動を保証します。

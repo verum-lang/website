@@ -1,19 +1,16 @@
 ---
 sidebar_position: 6
-title: REPL
-description: "Une session terminal pour les déclarations Verum et la sortie explicite de programme."
+title: "REPL"
+description: "Session de terminal interactive Verum reposant sur le vérificateur de types complet, la bibliothèque standard, le prélude de script et l’interpréteur VBC."
 locale: "fr"
 canonicalId: "tooling/repl"
-canonicalSha256: "4c70a1e390832041"
+canonicalSha256: "e7680187e7a8fb18"
 slug: "/fr/docs/tooling/repl"
 ---
 
 # REPL {#repl}
 
-`verum repl` fournit une session terminal orientée ligne adossée au compilateur
-et à l’interpréteur VBC (Verum Bytecode). Utilisez [Verum Studio](/fr/docs/tooling/studio)
-pour un espace de travail graphique avec navigation de projet, diagnostics
-d’éditeur et résultats enregistrés.
+`verum repl` offre une session de terminal interactive reposant sur le pipeline complet de compilation Verum, la bibliothèque standard intégrée, le prélude de script à la demande et l’interpréteur VBC. Utilisez [Studio](/fr/docs/tooling/studio) lorsque vous souhaitez un espace de travail graphique avec navigation de projet, diagnostics d’éditeur et résultats enregistrés.
 
 ## Lancement {#launching}
 
@@ -21,88 +18,79 @@ d’éditeur et résultats enregistrés.
 verum repl
 ```
 
-Saisissez une déclaration, puis utilisez-la dans une invite ultérieure :
+Saisissez directement des expressions, des liaisons ou des déclarations à l’invite :
 
 ```text
-verum[1]> fn twice(value: Int) -> Int { value * 2 }
+verum[1]> 1 + 2 * 3
+7
+verum[2]> let xs = [10, 20, 30]
+✓ bound xs
+verum[3]> xs.len() * 10
+30
+verum[4]> :type xs
+xs : List<Int>
+verum[5]> fn twice(value: Int) -> Int { value * 2 }
 ✓ 1 item(s) defined
-verum[2]> print(twice(21));
+verum[6]> twice(21)
 42
-verum[3]> :quit
+verum[7]> :quit
 Goodbye!
 ```
 
-Utilisez des instructions `print(...)` explicites pour inspecter les résultats.
-Les expressions nues s’exécutent actuellement sans afficher automatiquement leur
-valeur.
+Les expressions pures s’évaluent et affichent leur valeur automatiquement. Les appels d’affichage explicites (`print(...)`, `println(...)`) et les instructions de contrôle s’exécutent sans doublon d’affichage.
 
-## Expressions et définitions {#expressions-and-definitions}
+## Expressions, liaisons et redéfinition {#expressions-bindings-and-redefinition}
 
-Les déclarations sont accumulées sous forme de source et recompilées pour les
-opérations suivantes. Une déclaration réussie devient disponible aux invites
-suivantes. Une déclaration en échec n’est pas ajoutée à la session.
+- **Liaisons d’exécution persistantes** : les liaisons `let` (`let x = ...`, `let mut count = 0`) persistent d’une invite à l’autre pour toute valeur d’exécution (`List`, `Map`, `Text`, enregistrements, fermetures et valeurs extraites via `?`) sans annotation de type obligatoire. Ressaisir `let x = ...` masque proprement la liaison précédente.
+- **Déclarations redéfinissables** : les éléments de premier niveau `fn`, `type`, `protocol`, `const`, `static`, `implement`, `context` et `mount` sont conservés dans la session. Redéfinir un `fn`, `type`, `protocol`, `const` ou `static` nommé remplace proprement la définition précédente sans erreur de symbole dupliqué.
+- **Les erreurs ne corrompent pas la session** : toute erreur de syntaxe, de typage ou d’exécution annule la cellule en échec tout en préservant l’état valide précédent.
+- **Prélude de script à la demande** : les utilitaires de script (`args`, `env`, `read_file`, `write_file`, `json`, `toml`, `Regex`, `sh#"..."`, `glob`, `Duration`, `Instant`, `Http1Client`) sont disponibles automatiquement sans `mount` manuel.
 
-Un `let` au niveau de l’invite est promu en déclaration de session : une liaison
-non annotée devient `const`, tandis qu’une liaison dotée d’un type explicite
-devient `static`. Cela ne fournit pas une variable locale mutable ordinaire
-persistant d’une invite à l’autre. Utilisez un script ou une application lorsque
-l’ordre d’exécution et un état d’exécution persistant importent.
+## Édition interactive et saisie multiligne {#interactive-editing-and-multi-line-input}
 
-## Saisie multi-ligne {#multi-line-input}
+Sur les terminaux Unix interactifs, `verum repl` intègre une édition de ligne native :
 
-L’invite passe à `...` tant que des délimiteurs restent ouverts. Complétez la
-saisie pour la soumettre, ou utilisez `:clear` pour abandonner le tampon en
-attente. Il s’agit d’une saisie ligne par ligne basique plutôt que d’un éditeur
-complet ; Verum Studio fournit le flux d’édition graphique.
+- **Curseur et édition** : flèches gauche/droite, Début (`Ctrl-A`), Fin (`Ctrl-E`), Retour arrière, Suppr, effacer jusqu’à la fin (`Ctrl-K`), effacer jusqu’au début (`Ctrl-U`), supprimer le mot (`Ctrl-W`), effacer l’écran (`Ctrl-L`) et annuler la ligne (`Ctrl-C`).
+- **Historique persistant** : les flèches haut/bas parcourent l’historique conservé d’une session à l’autre dans `~/.verum/repl_history`.
+- **Complétion par Tab** : complète les `:commandes`, mots-clés Verum, noms du prélude de script et liaisons ou déclarations actives de la session.
+- **Repli non-TTY** : lorsque `stdin` est redirigé depuis un fichier ou un tube, le REPL bascule automatiquement sur une lecture de ligne simple sans séquences d’échappement.
+
+L’invite passe à `...` tant que des parenthèses `()`, crochets `[]` ou accolades `{}` restent ouverts (en ignorant les délimiteurs dans les chaînes et commentaires). Utilisez `:clear` ou `Ctrl-C` pour effacer un tampon multiligne en cours.
 
 ## Commandes (`:`) {#commands}
 
 | Commande | Action |
 | --- | --- |
-| `:help`, `:h` | Afficher l’aide des commandes. |
-| `:quit`, `:q`, `:exit` | Terminer la session. |
-| `:clear`, `:c` | Abandonner le tampon multi-ligne en attente. |
-| `:reset`, `:r` | Effacer les déclarations accumulées et le tampon en attente. |
-| `:source` | Afficher la source des déclarations accumulées. |
-| `:status` | Afficher les informations du pipeline et de la session. |
+| `:help`, `:h` | Afficher l’aide des commandes et des exemples. |
+| `:quit`, `:q`, `:exit` | Quitter la session REPL et enregistrer l’historique. |
+| `:type`, `:t <expr>` | Inférer et afficher le type Verum de `<expr>` via le vérificateur de types. |
+| `:load`, `:l <file>` | Analyser, valider et charger les déclarations d’un fichier `.vr` dans la session. |
+| `:time <expr>` | Évaluer `<expr>` et afficher les durées de compilation et d’exécution. |
+| `:bindings`, `:b` | Lister les `mount`, déclarations et liaisons `let` actifs de la session. |
+| `:history` | Afficher l’historique récent des commandes de la session. |
+| `:source` | Afficher le code source assemblé de la session. |
+| `:status` | Afficher l’état du pipeline et un résumé de la session. |
+| `:clear`, `:c` | Effacer le tampon multiligne en attente. |
+| `:reset`, `:r` | Effacer toutes les liaisons, déclarations et saisies en cours. |
 
-Il n’existe pas de commandes `:verify`, `:load`, `:save`, `:type` ni de
-profilage dans ce REPL terminal. Enregistrez un programme complet et utilisez la
-[vérification CLI](../verification/gradual-verification.md) pour les contrats de
-fonctions. Une évaluation réussie dans le REPL est une preuve d’exécution, pas
-une preuve formelle.
+Une évaluation réussie dans le REPL est une preuve d’exécution, et non une preuve formelle. Utilisez la [vérification CLI](../verification/gradual-verification.md) pour vérifier formellement les contrats de fonctions.
 
-## Rejeu de session {#session-replay}
+## Préchargement de fichiers {#preloading-files}
 
-Pour charger des déclarations avant la première invite, enregistrez ceci dans `helpers.vr` :
-
-```verum
-fn twice(value: Int) -> Int {
-    value * 2
-}
-```
+Chargez des déclarations avant la première invite avec `--preload`, ou dynamiquement en cours de session avec `:load` :
 
 ```bash
 verum repl --preload helpers.vr
 ```
 
-Saisissez ensuite `print(twice(21));` pour afficher `42`. Le préchargement valide
-et ajoute les déclarations du module ; il ne s’agit ni d’un rejeu de notebook
-ni d’un historique d’exécutions antérieures.
+```text
+verum[1]> :load helpers.vr
+✓ Preloaded: helpers.vr
+```
 
-## Exécuter un script (sans REPL) {#running-a-script-no-repl}
+## Exécuter des scripts hors du REPL {#running-scripts-outside-the-repl}
 
-Utilisez `verum script.vr` pour un fichier commençant par un shebang de script,
-ou `verum run --interp app.vr` pour une application déclarant `fn main()`.
-Consultez [mode script](../getting-started/script-mode.md) et
-[Votre première heure](../getting-started/first-hour.md) pour des exemples
-complets.
-
-## Utiliser le REPL par programmation {#using-the-repl-programmatically}
-
-Le REPL terminal est implémenté par le composant Rust `verum_compiler::Repl`.
-Il n’existe aucun module de bibliothèque standard `core.eval.repl` qu’un
-programme Verum puisse monter.
+Pour les commandes en une ligne, les flux `stdin` ou les fichiers scripts sans ouvrir de session interactive, utilisez `verum -e '<expr>'`, `verum -`, `verum script.vr` ou `verum watch script.vr`. Voir [mode script](../getting-started/script-mode.md) et [Votre première heure](../getting-started/first-hour.md).
 
 ## Voir aussi {#see-also}
 

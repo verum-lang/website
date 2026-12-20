@@ -4,7 +4,7 @@ title: CLI
 description: "Documentación de Verum: CLI."
 locale: "es"
 canonicalId: "tooling/cli"
-canonicalSha256: "63f5fd18d5649a43"
+canonicalSha256: "93d56c70c2ebd511"
 slug: "/es/docs/tooling/cli"
 ---
 
@@ -108,12 +108,13 @@ declaraciones como los indicadores mantiene la ejecución heredada sin
 restricciones. El modo de permisos y las concesiones contribuyen a las
 identidades de caché de VBC y AOT.
 
-Los dos constructores de políticas comparten las decisiones de ámbito,
-pero la cobertura de compuertas y la identidad de destino siguen siendo
-incompletas. Los ámbitos de lectura y escritura del sistema de archivos se
-fusionan, algunas llamadas FFI carecen de identidad de destino y los
-símbolos FFI no clasificados omiten la tabla de límites. Estos controles
-no establecen el aislamiento de código no confiable. Consulta
+Las concesiones del sistema de archivos `fs:read` y `fs:write` se aplican por
+separado con normalización léxica de rutas, las concesiones `env` controlan
+lecturas, escrituras y la enumeración de `env.vars()`, y las concesiones `net`
+admiten subdominios comodín `*.domain`. Los símbolos FFI sin clasificar fuera de
+la tabla de límites del runtime siguen omitiendo la compuerta FFI, y estos
+controles de tiempo de ejecución no sustituyen el aislamiento a nivel de sistema
+operativo para código no confiable. Consulta
 [Permisos de scripts y límites de aplicación](/es/docs/getting-started/script-mode#enforcement-limits).
 
 `verum test` y `verum bench` conforman la superficie de pruebas orientada

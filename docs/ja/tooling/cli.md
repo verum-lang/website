@@ -4,7 +4,7 @@ title: CLI
 description: "Verum ドキュメント: CLI。"
 locale: "ja"
 canonicalId: "tooling/cli"
-canonicalSha256: "63f5fd18d5649a43"
+canonicalSha256: "93d56c70c2ebd511"
 slug: "/ja/docs/tooling/cli"
 ---
 
@@ -75,7 +75,7 @@ verum run --deny-all script.vr                # 権限セットを空に設定
 
 明示的な権限フラグを指定すると、フロントマターがなくてもポリシーが適用されます。明示的な空の権限配列および `--deny-all` は強制された空の許可セットを選択し、宣言とフラグの両方を省略した場合は従来の無制限実行が維持されます。権限モードと許可内容は VBC（Verum バイトコード）および AOT キャッシュの識別子に含まれます。
 
-2 つのポリシービルダーはスコープ判定を共有していますが、ゲートカバレッジとターゲット識別は依然として不完全です。ファイルシステムの読み取り・書き込みスコープは統合されており、一部の FFI 呼び出しにはターゲット識別子がなく、未分類の FFI シンボルは境界テーブルをバイパスします。これらの制御は信頼できないコードの隔離を確立するものではありません。[スクリプト権限と強制の制限](/ja/docs/getting-started/script-mode#enforcement-limits) を参照してください。
+ファイルシステムの `fs:read` と `fs:write` 権限は字句的パス正規化を伴って個別に強制され、`env` 権限は読み取り・書き込み・`env.vars()` の列挙を制御し、`net` 権限は `*.domain` ワイルドカードサブドメインをサポートします。ランタイム境界テーブル外の未分類な生 FFI シンボルは引き続き FFI ゲートをバイパスするため、これらのランタイム制御は信頼できないコードに対する OS レベルの隔離を置き換えるものではありません。[スクリプト権限と強制の制限](/ja/docs/getting-started/script-mode#enforcement-limits) を参照してください。
 
 `verum test` と `verum bench` は開発者向けのテスト環境を構成しており、統合シュリンク機能付きプロパティベーステスト、パラメータ化テスト、決定論的シードリプレイ、CI 出力形式（JUnit / TAP / SARIF）、Criterion スタイルの時間予算ベンチマークを備えています。完全なガイドは **[ツール → テスト](/ja/docs/tooling/testing)**、PBT の詳細は **[ツール → プロパティテスト](/ja/docs/tooling/property-testing)** を参照してください。
 

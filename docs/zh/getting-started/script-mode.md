@@ -1,40 +1,44 @@
 ---
 sidebar_position: 5
 title: "脚本模式"
-description: "通过 shebang 编写单文件 Verum 脚本，支持顶层语句、退出码传递以及解释器或原生执行。"
+description: "零样板单文件 Verum 脚本：支持内联求值、按需脚本 prelude、退出码传播、细粒度权限控制，以及解释器或原生 AOT 执行。"
 locale: "zh"
 canonicalId: "getting-started/script-mode"
-canonicalSha256: "bd7ef26b67c5fdb9"
+canonicalSha256: "30cbf2a59fcdbcdb"
 slug: "/zh/docs/getting-started/script-mode"
 ---
 
 # 脚本模式 {#script-mode}
 
-Verum 脚本是包含顶层语句的单个 `.vr` 文件。无需 `verum.toml` 或显式的 `fn main()`，即可使用语言的类型系统、内存模型和标准库。
+Verum 脚本是包含顶层语句的单个 `.vr` 文件。
+无需 `verum.toml`、显式 `fn main()` 或重复的 `mount` 样板代码，即可使用语言完整的类型系统、内存模型和标准库。
 
-本页是脚本模式功能的权威参考，说明当今如何编写 Verum 脚本，以及解析器、CLI 和运行时共同强制执行的精确契约。
+本页介绍脚本模式支持的能力、Verum 脚本的编写与运行方式，以及解析器、CLI 和运行时共同强制执行的契约。
 
 ---
 
 ## 源码形式与执行后端 {#two-execution-roles-three-invocation-modes}
 
-Verum 在 `.vr` 源码可以扮演的两种**角色**之间划清了界限。角色由文件内容决定：
+Verum 区分 `.vr` 源码可扮演的两种**角色**：
 
-- **Verum 应用程序**声明了 `fn main()`。它可以由解释器执行，也可以通过 AOT 编译为原生二进制文件 —— 两条路径使用同一个 `main` 入口。没有 shebang。
+- **Verum 应用程序**声明 `fn main()` 且不含脚本头部。它可在解释器中运行（`verum run file.vr`），也可编译为原生二进制文件（`verum run --aot file.vr` / `verum build file.vr`）。
 
-- **Verum 脚本**在字节偏移 0 处以 `#!` shebang 开头，并且**没有 `fn main()`** —— 顶层语句即程序本身。写在脚本中的 `fn main` 只是一个普通函数，而非程序入口。围绕顶层语句合成的包装器始终才是入口。
+- **Verum 脚本**在字节偏移 0 处以 `#!` shebang 开头（兼容 UTF-8 BOM），或包含 PEP-723 风格的内联元数据块 `// /// script`。顶层语句会通过合成的入口包装器按源码顺序执行。如果 shebang 可执行文件希望使用显式入口函数，也可以不写顶层语句而声明 `fn main()`。
 
-源码形式决定入口点，执行后端则决定该入口是在解释器中运行，还是在原生二进制文件中运行：
+执行后端决定该入口在 VBC 解释器（Tier 0）还是编译后的原生二进制文件（Tier 1 AOT）中执行：
 
-| 后端 | 源码形式 | 调用方式 | 所需的源码信号 |
+| 后端 | 源码形式 | 调用方式 | 触发信号 |
 |---|---|---|---|
 | **解释器** | 应用程序 | `verum run file.vr [-- args…]` | `fn main()`（同步或异步） |
-| **AOT** | 应用程序 | `verum run --aot file.vr` | `fn main()` |
+| **AOT** | 应用程序 | `verum run --aot file.vr` / `verum build file.vr` | `fn main()` |
 | **解释器** | 脚本 | `verum file.vr [args…]` *或* `./file.vr` | 字节 0 处的 `#!` shebang |
-| **解释器** | 脚本 | `verum run --interp file.vr [-- args…]` | 字节 0 处的 `#!` shebang |
-| **AOT** | 脚本 | `verum run --aot file.vr [-- args…]` | 字节 0 处的 `#!` shebang |
+| **解释器** | 脚本 | `verum run [--interp] file.vr [-- args…]` | `#!` 或 `// /// script` |
+| **AOT** | 脚本 | `verum run --aot file.vr [-- args…]` | `#!` 或 `// /// script` |
+| **独立二进制** | 脚本 | `verum build file.vr [-o bin]` | `#!` 或 `// /// script` |
+| **内联 / Stdin** | 脚本 | `verum -e '<code_or_expr>'` / `verum -` | 隐式脚本模式 |
+| **监听重跑** | 脚本 | `verum watch file.vr [--aot] [--clear] [-- args…]` | 保存时自动重跑 |
 
-shebang 行是区分脚本与库/二进制源码的**唯一**信号。没有 shebang 的 `.vr` 文件必须通过 `verum run` 调用；尝试对其使用裸简写形式会输出精确的提示建议：
+没有 shebang 的 `.vr` 文件不能使用省略形式 `verum file.vr`；直接调用会输出明确的操作提示：
 
 ```text
 $ verum hello.vr
@@ -47,13 +51,11 @@ declare a shebang at byte 0 (e.g. `#!/usr/bin/env verum`). Choose one of:
   • Convert to a script:                  add `#!/usr/bin/env verum` as the first line
 ```
 
-该提示会在任何子命令分发之前触发，因此输错调用方式会得到一行即可解决的指引，而不是令人困惑的“unknown subcommand”错误。
-
 ---
 
 ## 你的第一个脚本 {#your-first-script}
 
-将以下内容保存为 `hello.vr` 并赋予可执行权限：
+将以下内容保存为 `hello.vr` 并添加可执行权限：
 
 ```verum
 #!/usr/bin/env verum
@@ -62,57 +64,92 @@ print("hello from Verum");
 
 ```bash
 chmod +x hello.vr
-./hello.vr            # 通过操作系统 shebang 执行
-verum hello.vr        # 裸调用
-verum run hello.vr    # 显式形式，同样适用
+./hello.vr                  # 操作系统 shebang 执行
+verum hello.vr              # 直接调用（Tier 0，缓存 VBC）
+verum run --aot hello.vr    # 原生二进制（Tier 1，带 execve 的缓存 AOT）
+verum build hello.vr -o hi  # 独立原生可执行文件
 ```
 
-这三种形式产生完全相同的输出。Unix 上的内核级 shebang 执行和裸 `verum hello.vr` 简写最终都会进入编译器内同一个脚本入口。
-
-### 幕后机制 {#what-happens-behind-the-scenes}
-
-当源码以 `#!` 开头时（兼容 BOM —— 会接受前置 UTF-8 BOM 的编辑器输出），编译器会在常规声明之外一并接受顶层语句，并将它们包装进一个隐式的入口函数中。后续的每个阶段 —— 类型检查、精化验证、内存分析、代码生成 —— 对待脚本的方式与对待常规 `fn main()` 程序完全一致。脚本模式只是文件顶部的一个单一信号；下游的一切都通过构建二进制文件的同一套编译器运行。
+编译后的字节码缓存在 `~/.verum/script-cache/`（LZ4 压缩并带自动 LRU 淘汰），编译后的原生二进制缓存在 `~/.verum/script-aot-cache/`。两套缓存都会对入口源码、编译器标识、执行标志、权限策略、语言特性、内置标准库摘要以及所有传递本地依赖进行哈希校验。
 
 ---
 
-## 顶层语句 {#top-level-statements}
+## 内联求值与标准输入 {#inline-eval-and-stdin}
 
-在脚本模式下，在库模块层级会导致解析错误的语句均可被接受。完整集合如下：
+编写一行命令或 Shell 管道时，可通过 `-e` / `--eval` 直接传入代码，或通过 `-` 从标准输入读取脚本：
+
+```bash
+verum -e '21 * 2'                        # 纯表达式自动打印结果：42
+verum -e 'let x = 21; print(x * 2)'      # 多语句脚本按原样执行
+echo 'print(f"sum={6 * 7}");' | verum -  # 从标准输入读取脚本
+```
+
+`-e` 与 `-` 调用完全在内存中执行，既不生成临时文件也不污染磁盘脚本缓存；无论当前工作目录是否存在 `verum.toml`，诊断都会以 `<eval>` 或 `<stdin>` 报告精确的 1 起始行号。
+
+---
+
+## 零样板按需脚本 Prelude {#script-prelude}
+
+日常脚本任务无需编写重复的 `mount` 声明。当脚本引用以下任意未绑定标识符时，编译器只会按需自动注入实际用到的精确 `mount` 声明——对未使用的模块零开销，也不会污染库级 `core.prelude`：
+
+- **进程与环境**：`args`、`arg`、`args_count`、`env`、`env_var`、
+  `var`、`var_opt`、`set_var`、`remove_var`、`exit`、`die`
+- **文件与路径**：`read_file`、`read_to_string`、`write_file`、`read_bytes`、
+  `write_bytes`、`File`、`Path`、`PathBuf`、`fs`
+- **数据、文本与 Shell**：`json`、`JsonValue`、`toml`、`Regex`、`sh`、
+  `sh_check`、`ShellCommand`、`Escaper`、`glob`、`glob_files`、`glob_dirs`
+- **时间与 HTTP**：`Duration`、`Instant`、`Http1Client`
+
+用户声明、显式 `mount` 语句以及顶层 `let` 绑定始终拥有更高优先级，可以干净地遮蔽 prelude 名称。
+
+```verum
+#!/usr/bin/env verum
+let path = args()[1];
+let raw = read_file(&path)?;
+let doc = json.parse(&raw)?;
+print(f"loaded {raw.len()} bytes");
+```
+
+---
+
+## 顶层语句、`?` 传播与 `sh#` 字面量 {#top-level-statements}
+
+在脚本模式下，语句和声明可以按源码顺序自由混写：
 
 ```verum
 #!/usr/bin/env verum
 
-// 1. let 绑定 —— 作用域限定在包装器内的 Python 风格局部变量。
-let greeting = "hello";
-let target = "world";
+// 1. let 绑定与顶层 `?` 错误传播（支持 Result 或 Maybe）。
+let raw = read_file(&"config.json")?;
+let doc = json.parse(&raw)?;
 
-// 2. 表达式语句 —— 调用任意函数、打印输出等。
-print(f"{greeting}, {target}!");
+// 2. Shell 命令字面量，对 ${expr} 自动执行 POSIX 转义。
+let user_input = "hello world";
+let cmd = sh#"echo ${user_input}";
+print(cmd.as_text());
 
-// 3. defer / errdefer —— 脚本结束时的 RAII 清理。
+// 3. 顶层 defer / errdefer 与 unsafe 块。
 defer print("(cleanup ran)");
 
-// 4. 与顶层声明混用 —— 在此处声明，在下方调用。
+// 4. 与语句并列的辅助声明。
 fn shout(s: Text) -> Text {
-    return s.to_uppercase();
+    s.to_uppercase()
 }
 
 print(shout("done"));
 ```
 
-源码顺序会原封不动地保留：各条目在 AST 中位于包装器之前，而包装器函数体则按你编写的精确顺序保存语句，因此 `let x = …` 可以直接引用上方声明的 `fn`，无需任何额外仪式。
-
-非脚本 `.vr` 文件（无 shebang）**不**接受这些顶层形式 —— `let user = "x"` 会按库模式的常量简写进行解析，而 `print(user); defer cleanup()` 会因不是声明而失败。严格的 shebang 要求使两套文法保持无歧义，从而确保同一文件绝不会静默地在两种模式间切换。
+- **顶层 `?`**：无需声明返回类型，即可在脚本中同时用于 `Result<T, E>` 和 `Maybe<T>`。遇到 `Err(e)` 或 `None` 时，Tier 0 与 Tier 1 AOT 都会将错误信息输出到 `stderr` 并以非零退出码终止。
+- **作用域感知的 `await` 检测**：仅当 `await` 出现在顶层时，脚本才会变为异步。嵌套在 `async { ... }` 块、闭包或 `async fn` 声明内部的 `await` 不会强行将顶层脚本转为异步。
+- **Shell 字面量（`sh#"..."`）**：每个 `${expr}` 插值在构造 `ShellCommand` 之前都会通过 `Escaper.posix` 自动完成 Shell 转义。仅在有意拼接受信任的 Shell 语法时才使用 `$unsafe{expr}`。
 
 ---
 
 ## 退出码 {#exit-codes}
 
-脚本模式与 Verum 类型系统结合所带来的独特收益是：**脚本的求值结果即其退出码**。以下三条规则涵盖了所有情况：
+脚本尾部表达式的值在 Tier 0 与 Tier 1 AOT 中按完全一致的规则决定进程退出状态：
 
-### 规则 1 —— 尾部表达式成为退出码 {#rule-1-tail-expression-becomes-the-exit-code}
-
-如果最后一条顶层语句是一个*不带*尾随分号的表达式，解析器会将其提升到包装器的尾部位置并返回其值。`Int` 值即进程退出状态码：
+### 规则 1 — 尾部 `Int` 直接作为退出码 {#rule-1-tail-int-becomes-the-exit-code}
 
 ```verum
 #!/usr/bin/env verum
@@ -126,214 +163,146 @@ doing work
 exit=42
 ```
 
-这是标准的 Verum 块即表达式（block-as-expression）语义 —— 与使 `fn f() -> Int { print("x"); 7 }` 返回 7 的规则完全相同 —— 只是应用在了隐式脚本包装器上。没有新语法，没有繁琐的 `return` 折腾，也没有特例化的“最后一个值”启发式规则。
+### 规则 2 — 尾部 `Bool` 遵循 Unix 惯例 {#rule-2-tail-bool-follows-unix-convention}
 
-### 规则 2 —— `Bool` 遵循 Unix 惯例 {#rule-2-bool-follows-unix-convention}
-
-`Bool` 尾部值会映射到 Unix 退出码惯例：`true` → 0（成功），`false` → 1（失败）：
+`true` 以 `0`（成功）退出；`false` 以 `1`（失败）退出：
 
 ```verum
 #!/usr/bin/env verum
 let ok = check_thing();
-ok    // 若 check_thing() 返回 true 则退出码为 0，否则为 1
+ok
 ```
 
-### 规则 3 —— 其余任何类型均视为成功 {#rule-3-anything-else-is-success}
+### 规则 3 — 其他值均以 `0` 退出 {#rule-3-anything-else-exits-0}
 
-`Unit`（`()`）、`Nil`、`Float`、`Text`、对象、指针 —— 这些均不具备退出码语义。除非发生 panic 或返回了非零 `Int` / `false`，否则脚本一律以 0 退出。因此，只执行打印操作的脚本会成功结束：
-
-```verum
-#!/usr/bin/env verum
-print("done");        // 退出码 0
-```
-
-### 与 `fn main()` 的层级一致性 {#tier-parity-with-fn-main}
-
-当显式的 `fn main() -> Int` 在解释器下运行时，同样会触发相同的传播机制 —— 其返回值成为退出码，与 AOT 编译产出保持一致（在 AOT 中，C 运行时会将 `main` 的返回值作为 `_exit` 的参数）。因此：
-
-```verum
-fn main() -> Int {
-    print("checking…");
-    if check_failed() { return 2; }
-    return 0;
-}
-```
-
-```bash
-$ verum run main.vr; echo "exit=$?"
-checking…
-exit=2
-```
-
-解释器路径与 AOT 路径产生完全相同的退出码 —— Tier 0 与 Tier 1 之间的任何分歧都属于严重的契约违反。
+除非脚本发生 panic、通过 `?` 传播失败或调用 `exit(code)`，否则 `Unit`（`()`）、`Float`、`Text` 及结构化值均以 `0` 退出。
 
 ---
 
-## 命令行参数 {#arguments}
+## 内联元数据（`// /// script`）与 `[profile]` {#frontmatter}
 
-脚本通过标准库读取命令行参数 —— `core.base.env.args()` 会将参数作为 `List<Text>` 返回，其中索引 0 为程序名称：
-
-```verum
-#!/usr/bin/env verum
-mount core.base.env;
-
-let args = env.args();
-if args.len() < 2 {
-    print("usage: greet.vr <name>");
-    2
-} else {
-    print(f"hello, {args[1]}!");
-    0
-}
-```
-
-```bash
-$ ./greet.vr Alice
-hello, Alice!
-$ ./greet.vr; echo "exit=$?"
-usage: greet.vr <name>
-exit=2
-```
-
-脚本不得声明 `fn main`。如果你发现自己需要编写 `fn main`，说明你的文件不是脚本而是应用程序；请移除 shebang 并通过 `verum run file.vr` 运行它。
-
----
-
-## 为何在已验证语言中使用脚本 {#why-scripts-in-a-verified-language}
-
-大多数“脚本”语言之所以采用动态类型，自有其原因：它们将迭代速度置于正确性之上。Verum 的押注在于：只要类型系统推导能力足够强、冷启动延迟足够低、编译器足够增量，这两者实际上并不冲突。
-
-具体而言，Verum 脚本享有以下能力：
-
-- **精化类型。** `let port: Int { self >= 1024 && self <= 65535 } = …` 会在脚本加载时接受检查。错误的字面量在进程执行任何 I/O 之前就会失败。
-- **内存安全。** 三层 CBGR（**基于能力与代际的引用**）。默认的 `&T` 每次解引用带有 `< 15 ns` 的目标检查预算；`&checked T` 在编译期经证明安全，开销为 `0 ns`。替代 shell 脚本的小程序也能获得与长生命周期服务相同的 `O(1)` 内存安全模型。
-- **计算属性与显式上下文。** 编译器在编译期推导计算属性（`Pure`、`IO`、`Async`、`Fallible`、`Mutates`），而运行时依赖则跨越显式的 `using [...]` 上下文边界。违反纯度约束或跨越未声明上下文边界的脚本会在编译期失败，而不是在部署三分钟后才崩溃。
-- **完整的标准库。** HTTP 客户端、SQLite、JSON、并发 nursery —— 那些让二进制程序值得交付的原语，也同样让一个 30 行的脚本值得保留。
-- **同一套 SMT 求解器。** 为脚本中的函数加上 `@verify(formal)`，审计协议库的同一套 SMT 路由就会检查该脚本的契约。
-
-对于不使用脚本模式的用户而言，其成本为**零**。不带 shebang 的 `.vr` 文件会按脚本模式存在之前的完全相同方式编译；而仅包含声明的脚本模式源码也不会生成任何包装器。
-
----
-
-## 通过权限对脚本进行沙箱限制 {#sandboxing-scripts-with-permissions}
-
-CLI 接受显式的权限授予，并在受支持的运行时与原生权限门控处强制应用。这是一种部分强制执行机制，并非针对不可信代码的完全隔离。未声明任何权限或未指定运行器标志的源码会保留传统的无限制模式。显式指定 `permissions = []`、`default-permissions = []` 或 `--deny-all` 会安装一个不包含任何授权的策略；空策略绝不会选择无限制执行。
-
-### 声明授权 {#declaring-grants}
-
-权限声明位于脚本的 frontmatter 中，即由 `// /// script` 行定界的内联元数据块。Frontmatter 紧跟在 shebang 之后：
+脚本可在可选 shebang 之后（或无 shebang 时的文件开头）使用 `// /// script` … `// ///` 行注释嵌入 TOML 元数据：
 
 ```verum
 #!/usr/bin/env verum
 // /// script
-// permissions = []
+// verum = ">=0.1.0"
+// dependencies = [
+//   { name = "helpers", path = "./helpers" }
+// ]
+// permissions = ["fs:read=./data", "env=APP_MODE"]
+//
+// [profile]
+// tier = 1
+// opt-level = 2
+// verify = "auto"
 // ///
-print("sandboxed script");
-0
+
+let mode = var(&"APP_MODE")?;
+print(f"mode={mode}");
 ```
 
-每条授权包含一个**类型（kind）**和一个可选的**目标（target）**：
+支持的字段：
 
-| 类型 | 含义 | 是否可指定目标 |
-|--------------|-------------------------------------------------|--------------------------|
-| `fs:read` | 读取文件 | 是（`fs:read=./data`） |
-| `fs:write` | 写入/创建/删除文件 | 是 |
-| `net` | TCP/UDP/HTTP 出站与监听 | 是（`net=host:port`） |
-| `run` | 启动子进程、发送信号、非零退出 | 是（程序路径） |
-| `ffi` | 原始 FFI / 内联汇编 | 是（符号名） |
-| `time` | 读取挂钟时间 / 单调时钟 | 否 |
-| `random` | 宿主 CSPRNG 随机种子读取 | 否 |
-| `env` | 读/写进程环境变量 | 否 |
-
-不带目标的类型名称会授予该作用域的**通配符**权限：`permissions = ["net"]` 允许任意 `host:port` 组合，而 `permissions = ["net=internal.svc:5432"]` 则仅声明列出的目标。实际的目标级强制执行取决于门控是否携带该目标标识；请参阅下方的限制说明。同一声明中的多个目标会以累加方式合并（`["net=a:80", "net=b:80"]` 同时允许两者）。
-
-### CLI 覆盖选项 {#cli-overrides}
-
-你也可以通过命令行选择权限：
-
-```bash
-$ verum run --allow=fs:read=./logs script.vr  # 添加一条文件系统授权
-$ verum run --deny-all script.vr            # 拒绝所有授权
-$ verum run --allow-all script.vr           # 授予所有作用域权限
-$ verum script.vr                          # 使用 frontmatter 中的策略
-```
-
-CLI 标志会**增强** frontmatter 中的授权：frontmatter 声明了 `["net"]` 再加上 `--allow=fs:read=./tmp`，最终会同时拥有这两项权限。`--deny-all` 表示空集；`--allow-all` 表示全集。这两个标志互斥，并且会覆盖单个 `--allow` 授权。即使源码没有任何 frontmatter（包括普通 `.vr` 文件），这两个标志中的任一个也会安装权限策略。
-
-请使用 `verum run` 来传递运行器选项。裸调用 `verum script.vr ...` 会将文件名之后的所有参数直接转发给脚本，包括看起来像权限标志的参数。
-
-权限模式和运行器授权会与源码、编译器及其他执行标志一起，共同参与 VBC（Verum 字节码）与 AOT 缓存键的生成。受限请求绝不会复用在无限制执行模式下缓存的二进制文件。
-
-### 强制执行：双层共享同一门控 {#enforcement-same-gate-both-tiers}
-
-两个策略构建器使用完全相同的已解析 CLI 授权和作用域映射。这确保了在匹配的门控处做出一致的判定；但并不保证两个执行层中的每一项操作都会经过门控。具体机制如下：
-
-* **解释器（Tier 0）。** 分发循环内部驻留着一个运行时的 `PermissionRouter`。每次受门控的 FFI 调用（`open`、`connect`、`socket`、`_exit`、`mmap` 等）以及每次原始系统调用门控都会检查该路由器。被拒绝的调用会触发 `permission denied: <scope>(<target>)` panic，并以退出码 143 退出（类似 SIGTERM，与逻辑 panic 的退出码 1 区分开来）。
-
-* **AOT（Tier 1）。** CLI 会将解析后的策略交给 LLVM 降级器，由后者**在编译期将授权直接烘焙进生成的二进制文件中**。字节码中的每条 `PermissionAssert` 操作码都会降级为以下四种形态之一 —— 在编译期按调用点选择，而非在运行时：
-
-  | 该作用域的策略状态 | 生成的 IR |
-  |-------------------------------------------|--------------------------------------------------|
-  | 无条件允许（通配符 / 始终允许） | **无代码**（断言被完全消除；LLVM 看到零开销） |
-  | 完全拒绝（没有任何形式的授权） | 无条件的 `puts("permission denied …") + _exit(143) + unreachable`（LLVM 会通过死代码消除移除受门控的内部函数体） |
-  | 列出了特定目标 | `switch i64 %target_id { T1 => ok, T2 => ok, default => panic }`（LLVM 将 switch 编译为紧凑的相等比较分支序列） |
-  | 未安装脚本模式策略（受信任的应用路径） | **无代码**（每个门控均被消除；与解释器的默认全部允许一致） |
-
-  拒绝分支会在每个权限断言站点生成，使 LLVM 能够合并等价分支。这不提供操作系统级别的隔离，也不会保护没有权限断言的操作。
-
-* **构建期密封。** AOT 缓存键包含权限模式与授权列表，因此为某个策略缓存的二进制文件绝不会被另一个策略复用。脚本编译出的 `.bin` 始终反映构建时生效的策略。
-
-### 强制执行限制 {#enforcement-limits}
-
-CLI 当前将文件系统读写授权映射到同一个运行时作用域。某些 FFI 边界携带的是占位符目标而非实际路径或主机名，因此细粒度的目标授权尚无法在所有位置统一强制执行。未分类的 FFI 符号会绕过当前的边界表。内存和加密操作目前无论声明的授权如何均保持允许。
-
-嵌入式 `Engine`、已编译的 `Session` 以及嵌套的 `World` 执行同样拥有不同的能力继承路径。请勿将 CLI 策略或 `Engine.sandboxed()` 视为对第三方代码的完全隔离。相关的实现边界位于 [`file.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_cli/src/commands/file.rs)、[`ffi_extended.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/dispatch_table/handlers/ffi_extended.rs) 和 [`script_engine.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/interpreter/script_engine.rs)。
-
-### 线格式契约 {#wire-format-contract}
-
-解释器与 AOT 降级器就线编码 `PermissionAssert` 操作码的稳定**作用域标签**映射达成一致（单字节，紧跟在操作码之后）：
-
-| 字节 | 作用域 |
-|------|---------------|
-| 0 | Syscall |
-| 1 | FileSystem |
-| 2 | Network |
-| 3 | Process |
-| 4 | Memory |
-| 5 | Cryptography |
-| 6 | Time |
-
-未知字节值会折叠为 **Syscall** —— 限制最严格的作用域 —— 因此格式错误或未来扩展标签的调用点只会趋向更严格的门控，绝不会放宽限制。
-
-### 诊断信息 {#diagnostics}
-
-被拒绝的调用会浮现一个带类型的错误。解释器打印：
-
-```text
-permission denied: Network(0xDEADBEEF)
-```
-
-若使用标准 panic 前导码编译，AOT 二进制文件则打印：
-
-```text
-permission denied: script lacks `network` grant for this operation
-```
-
-并以 143 退出。工具链（测试运行器、值班监控面板）可以通过退出码区分能力违规与逻辑 panic：143 = 能力违规，1 = 逻辑错误。
+- `verum`：最低 Verum 工具链版本要求（执行前检查）。
+- `dependencies`：内联仓库、Git 或本地 `path` cog 依赖。本地 `path` 依赖同样会被 `verum lsp` 自动解析，用于悬停提示、补全、诊断和跳转定义。
+- `permissions`：由运行时强制执行的细粒度权限授予。
+- `[profile]`：脚本级默认执行配置（`tier = 0 | 1`、`opt-level = 0..=3`、`verify = "runtime" | "auto" | "static" | "proof" | "thorough"`）。设置 `tier = 1` 后，无需传递 `--aot` 即可自动采用缓存的 Tier 1 AOT 执行。
 
 ---
 
-## 契约保证 {#the-contract}
+## 监听模式 {#watch-mode}
 
-你可以信赖以下不变式：
+使用 `verum watch` 可在脚本文件或同目录 `.vr` 文件保存时自动重新运行独立脚本：
 
-1. **字节 0 处的 `#!` shebang 是唯一的脚本信号。**
-   不是 `.vr` 扩展名，也不是目录布局约定。要么文件前两个字节是 `#!`（或 `EF BB BF` BOM 后紧跟 `#!`），要么该文件就是常规的库/二进制源码。
+```bash
+verum watch deploy.vr --clear               # Tier 0 解释器
+verum watch bench.vr --aot -- --iterations 5 # 透传参数的 Tier 1 AOT
+```
 
-2. **两种角色互不重叠。** 应用程序有 `fn main()` 且无 shebang；脚本有 shebang 且无 `fn main()`。在标记为脚本的源码内部声明的 `fn main` 只是一个普通函数 —— 并非程序入口。要将脚本升级为应用程序，请移除 shebang 并添加 `fn main()`；要将应用程序降级为脚本，只需反向操作。
+---
 
-3. **纯库源码不受影响。** 不带 shebang 且不含顶层语句的 `.vr` 文件会按一贯方式编译，没有任何额外包装器或运行时开销。
+## 为什么在可验证语言中编写脚本 {#why-scripts-in-a-verified-language}
 
-4. **缺少入口即报错。** 既没有 shebang **也**没有 `fn main()` 的 `.vr` 文件会产生清晰的“No entry point found”诊断信息，并列出两种恢复路径（添加 shebang，或定义 `fn main()`）。
+Verum 脚本继承与编译型应用完全相同的安全与验证保障：
 
-5. **解释器与 AOT 的退出码保持一致。** 无论你是通过解释器运行脚本还是提前编译运行（`verum run --aot script.vr`），进程退出码都完全相同：尾部整数 / `fn main` 的返回值会通过两个执行层级以完全一致的方式传回操作系统。
+- **精化类型（Refinement types）**：`let port: Int { self >= 1024 && self <= 65535 } = …` 会在脚本执行 I/O 之前完成约束校验。
+- **内存安全**：三层 CBGR（**Capability-Based Generational References**）以 `< 15 ns` 的检查预算保护默认 `&T` 引用，而 `&checked T` 在编译期静态证明安全且运行时开销为 `0 ns`。
+- **计算属性与显式上下文**：编译期计算属性（`Pure`、`IO`、`Async`、`Fallible`、`Mutates`）与显式 `using [...]` 依赖上下文在脚本和二进制程序中行为一致。
+- **完整标准库**：开箱即用 JSON、TOML、HTTP、SQLite、正则、glob、Shell DSL 与结构化并发 nursery。
+- **同一套形式化验证器**：为脚本中的函数添加 `@verify(formal)`，即可使用审计库代码所用的同一条验证流水线来验证脚本契约。
+
+---
+
+## 使用权限沙箱隔离脚本 {#sandboxing-scripts-with-permissions}
+
+CLI 在运行时与原生代码检查门控上共同执行显式权限策略。
+既未在 frontmatter 中声明 `permissions`、也未传入 CLI 权限标志的源码保持无限制执行。
+显式指定 `permissions = []`、`default-permissions = []` 或 `--deny-all` 会启用零授权的全拒绝策略。
+
+### 声明权限 {#declaring-grants}
+
+每项授权由**类型（kind）**与可选的逗号分隔**目标列表**组成：
+
+| 类型 | 含义 | 支持目标限定 |
+|---|---|---|
+| `fs:read` | 读取文件与元数据 | 是（`fs:read=./data`）— 带词法 `..` 规范化的路径前缀 |
+| `fs:write` | 写入、创建、重命名或删除文件 | 是（`fs:write=./out`）— 与 `fs:read` 独立隔离 |
+| `net` | TCP/UDP/HTTP 出站与监听 | 是（`net=api.example.com:443`、`net=*.example.com:443`、`net=:8080`） |
+| `env` | 读取、枚举（`env.vars()`）与修改环境变量 | 是（`env=PATH,APP_MODE`） |
+| `run` | 启动子进程与 Shell 命令 | 是（`run=git`、`run=/usr/bin/env`） |
+| `ffi` | 原始 FFI / 系统调用边界 | 是（符号名） |
+| `time` | 特权时钟修改 | 否（仅全局授权） |
+| `random` | 宿主 CSPRNG 播种 | 否（仅全局授权） |
+
+文件系统授权严格分离读与写并执行词法路径规范化：授予 `fs:read=./data` 允许读取 `./data/file.txt`，拒绝写入 `./data/file.txt`，并阻止 `./data/../secret.txt` 等路径穿越逃逸。环境变量授权既过滤 `env.vars()` 的枚举结果，也门控读取（`var`、`var_opt`）与修改（`set_var`、`remove_var`）。
+
+### CLI 覆盖 {#cli-overrides}
+
+```bash
+verum run --allow=fs:read=./logs script.vr    # 添加只读路径前缀授权
+verum run --allow=env=APP_MODE script.vr      # 授权单个环境变量键
+verum run --deny-all script.vr                # 拒绝所有权限
+verum run --allow-all script.vr               # 授予全部作用域
+verum script.vr                               # 使用 frontmatter 中的策略
+```
+
+CLI 的 `--allow` 标志会在 frontmatter 授权基础上叠加。`--deny-all` 与 `--allow-all` 互斥并覆盖先前的授权配置。权限模式与授权列表都会混入 VBC 和 AOT 缓存键，确保受限运行绝不会复用无限制缓存条目。
+
+### 执行机制：跨层一致的策略模型 {#enforcement-same-policy-model-across-tiers}
+
+* **解释器（Tier 0）**：`PermissionRouter` 在热路径 `(scope, target_id)` 缓存背后同时检查哈希键策略（`PermissionAssert` / 原始系统调用）和结构化字符串目标策略（`check_target`）。被拒绝的文件系统、网络和 Shell 操作返回带类型的 `PermissionDenied` 错误；被拒绝的环境变量或原始系统调用检查则触发权限拒绝 panic。
+
+* **AOT（Tier 1）**：解析后的策略在编译期直接固化进原生二进制文件。无条件允许的 `PermissionAssert` 检查点会被完全消除；被拒绝的检查点降级为无条件错误中止；指定目标的授权则降级为紧凑的目标 ID 检查。
+
+### 强制范围限制 {#enforcement-limits}
+
+脚本权限是语言运行时层的能力控制机制，并非操作系统级容器或内核沙箱。运行时边界表之外的未分类原始 FFI 符号会绕过 FFI 门控，且 `Memory` 与 `Cryptography` 作用域默认保持开放。嵌入式 `Engine`、编译态 `Session` 以及嵌套 `World` 执行路径各自独立管理能力继承。运行不受信任的代码时，应将 Verum 脚本权限与操作系统级隔离机制（容器、seccomp 或 macOS 沙箱配置）结合使用。
+
+### 线格式契约 {#wire-format-contract}
+
+解释器与原生后端针对 `PermissionAssert` 共享稳定的字节标签映射：
+
+| 字节 | 作用域 |
+|---|---|
+| 0 | `Syscall` |
+| 1 | `FileSystem` |
+| 2 | `Network` |
+| 3 | `Process` |
+| 4 | `Memory` |
+| 5 | `Cryptography` |
+| 6 | `Time` |
+| 7 | `FsRead` |
+| 8 | `FsWrite` |
+| 9 | `EnvRead` |
+| 10 | `EnvWrite` |
+
+未知字节值（`>= 11`）统一折叠为 `Syscall`，使畸形调用点在更严格的门控下按默认拒绝失败。
+
+---
+
+## 契约 {#the-contract}
+
+1. **显式脚本信号**：字节 0 处的 `#!` shebang（兼容 BOM）、内联 `// /// script` frontmatter 块，或显式内联／标准输入模式（`verum -e` / `verum -`）会激活脚本解析。
+2. **与应用程序清晰隔离**：不含脚本头部的库和应用模块不受影响，不产生任何包装器开销。
+3. **跨层一致性**：解释器（Tier 0）与原生 AOT（Tier 1）在入口解析、退出码、顶层 `?` 错误处理、`sh#` 转义以及缓存失效行为上保持一致。

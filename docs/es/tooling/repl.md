@@ -1,19 +1,16 @@
 ---
 sidebar_position: 6
-title: REPL
-description: Una sesión de terminal para declaraciones de Verum y salida explícita de programas.
+title: "REPL"
+description: "Sesión interactiva de terminal de Verum respaldada por el verificador de tipos completo, la biblioteca estándar, el preludio de scripts y el intérprete VBC."
 locale: "es"
 canonicalId: "tooling/repl"
-canonicalSha256: "4c70a1e390832041"
+canonicalSha256: "e7680187e7a8fb18"
 slug: "/es/docs/tooling/repl"
 ---
 
 # REPL {#repl}
 
-`verum repl` proporciona una sesión de terminal orientada a líneas respaldada
-por el compilador y el intérprete VBC. Usa [Studio](/es/docs/tooling/studio)
-para disponer de un espacio de trabajo gráfico con navegación de proyectos,
-diagnósticos en el editor y resultados registrados.
+`verum repl` ofrece una sesión interactiva de terminal respaldada por el flujo completo de compilación de Verum, la biblioteca estándar integrada, el preludio de scripts bajo demanda y el intérprete VBC. Usa [Studio](/es/docs/tooling/studio) cuando necesites un espacio de trabajo gráfico con navegación de proyectos, diagnósticos del editor y resultados registrados.
 
 ## Inicio {#launching}
 
@@ -21,92 +18,82 @@ diagnósticos en el editor y resultados registrados.
 verum repl
 ```
 
-Escribe una declaración y úsala en un prompt posterior:
+Introduce expresiones, enlaces o declaraciones directamente en el indicador:
 
 ```text
-verum[1]> fn twice(value: Int) -> Int { value * 2 }
+verum[1]> 1 + 2 * 3
+7
+verum[2]> let xs = [10, 20, 30]
+✓ bound xs
+verum[3]> xs.len() * 10
+30
+verum[4]> :type xs
+xs : List<Int>
+verum[5]> fn twice(value: Int) -> Int { value * 2 }
 ✓ 1 item(s) defined
-verum[2]> print(twice(21));
+verum[6]> twice(21)
 42
-verum[3]> :quit
+verum[7]> :quit
 Goodbye!
 ```
 
-Usa sentencias explícitas `print(...)` para inspeccionar resultados.
-Actualmente, las expresiones sueltas se ejecutan sin mostrar su valor de forma
-automática.
+Las expresiones puras se evalúan y muestran su resultado automáticamente. Las llamadas explícitas de salida (`print(...)`, `println(...)`) y las sentencias de control de flujo se ejecutan sin duplicar la impresión.
 
-## Expresiones y definiciones {#expressions-and-definitions}
+## Expresiones, enlaces y redefinición {#expressions-bindings-and-redefinition}
 
-Las declaraciones se acumulan como código fuente y se vuelven a compilar para
-las operaciones siguientes. Una declaración exitosa queda disponible para los
-prompts posteriores. Una declaración fallida no se añade a la sesión.
+- **Enlaces en tiempo de ejecución persistentes**: los enlaces `let` (`let x = ...`, `let mut count = 0`) persisten entre entradas para cualquier valor de ejecución (`List`, `Map`, `Text`, registros, cierres y valores desenvueltos con `?`) sin exigir anotaciones de tipo. Volver a escribir `let x = ...` sombrea limpiamente el enlace anterior.
+- **Declaraciones redefinibles**: los elementos de nivel superior `fn`, `type`, `protocol`, `const`, `static`, `implement`, `context` y `mount` permanecen en la sesión. Redefinir un `fn`, `type`, `protocol`, `const` o `static` con nombre reemplaza la definición anterior sin error de símbolo duplicado.
+- **Los errores no contaminan la sesión**: un error sintáctico, de tipos o de ejecución revierte la entrada fallida y conserva todos los enlaces y declaraciones válidos previos.
+- **Preludio de scripts bajo demanda**: las utilidades de scripting (`args`, `env`, `read_file`, `write_file`, `json`, `toml`, `Regex`, `sh#"..."`, `glob`, `Duration`, `Instant`, `Http1Client`) están disponibles automáticamente sin declaraciones `mount` manuales.
 
-Un `let` a nivel de prompt se eleva a una declaración de sesión: una
-vinculación sin anotación se convierte en `const`, mientras que una vinculación
-con tipo explícito se convierte en `static`. Esto no proporciona una variable
-local mutable ordinaria que persista entre prompts. Usa un guion o una
-aplicación cuando importen el orden de ejecución y el estado persistente en
-tiempo de ejecución.
+## Edición interactiva y entrada multilínea {#interactive-editing-and-multi-line-input}
 
-## Entrada multilínea {#multi-line-input}
+En terminales Unix interactivos, `verum repl` incluye edición de línea integrada:
 
-El prompt cambia a `...` mientras queden delimitadores abiertos. Completa la
-entrada para enviarla, o usa `:clear` para descartar el búfer pendiente. Se
-trata de una entrada básica por líneas y no de un editor completo; Studio ofrece
-el flujo de edición gráfica.
+- **Cursor y edición de línea**: flechas izquierda/derecha, Inicio (`Ctrl-A`), Fin (`Ctrl-E`), Backspace, Delete, borrar hasta el final (`Ctrl-K`), borrar hasta el inicio (`Ctrl-U`), borrar palabra (`Ctrl-W`), limpiar pantalla (`Ctrl-L`) y cancelar línea (`Ctrl-C`).
+- **Historial persistente**: las flechas arriba/abajo recorren el historial guardado entre sesiones en `~/.verum/repl_history`.
+- **Autocompletado con Tab**: completa `:comandos`, palabras clave de Verum, nombres del preludio de scripts y enlaces o declaraciones activos de la sesión.
+- **Modo sin TTY**: cuando `stdin` proviene de un archivo o tubería, el REPL cambia automáticamente a lectura de líneas simple sin secuencias de escape.
+
+El indicador cambia a `...` mientras permanezcan abiertos paréntesis `()`, corchetes `[]` o llaves `{}` (ignorando delimitadores dentro de cadenas y comentarios). Usa `:clear` o `Ctrl-C` para descartar un bloque multilínea pendiente.
 
 ## Comandos (`:`) {#commands}
 
 | Comando | Acción |
 | --- | --- |
-| `:help`, `:h` | Muestra la ayuda de comandos. |
-| `:quit`, `:q`, `:exit` | Finaliza la sesión. |
-| `:clear`, `:c` | Descarta el búfer multilínea pendiente. |
-| `:reset`, `:r` | Limpia las declaraciones acumuladas y el búfer pendiente. |
-| `:source` | Imprime el código fuente de las declaraciones acumuladas. |
-| `:status` | Muestra información de la tubería y de la sesión. |
+| `:help`, `:h` | Mostrar la ayuda de comandos y ejemplos. |
+| `:quit`, `:q`, `:exit` | Salir de la sesión REPL y guardar el historial. |
+| `:type`, `:t <expr>` | Inferir y mostrar el tipo Verum de `<expr>` mediante el verificador de tipos. |
+| `:load`, `:l <file>` | Analizar, validar y cargar declaraciones de un archivo `.vr` en la sesión. |
+| `:time <expr>` | Evaluar `<expr>` y mostrar los tiempos de compilación y ejecución. |
+| `:bindings`, `:b` | Listar los `mount`, declaraciones y enlaces `let` activos de la sesión. |
+| `:history` | Mostrar el historial reciente de comandos de la sesión. |
+| `:source` | Mostrar el código fuente ensamblado de la sesión. |
+| `:status` | Mostrar el estado del compilador y un resumen de la sesión. |
+| `:clear`, `:c` | Descartar el búfer multilínea pendiente. |
+| `:reset`, `:r` | Limpiar todos los enlaces, declaraciones y entrada pendiente. |
 
-No existen comandos `:verify`, `:load`, `:save`, `:type` ni de perfilado en
-este REPL de terminal. Guarda un programa completo y usa la
-[verificación en CLI](../verification/gradual-verification.md) para los
-contratos de función. Una evaluación exitosa en el REPL constituye evidencia de
-ejecución, no una prueba formal.
+Una evaluación exitosa en el REPL constituye evidencia de ejecución, no una prueba formal. Usa la [verificación CLI](../verification/gradual-verification.md) para verificar formalmente los contratos de funciones.
 
-## Repetición de sesión {#session-replay}
+## Precarga de archivos {#preloading-files}
 
-Para cargar declaraciones antes del primer prompt, guarda esto como
-`helpers.vr`:
-
-```verum
-fn twice(value: Int) -> Int {
-    value * 2
-}
-```
+Carga declaraciones antes del primer indicador con `--preload`, o dinámicamente durante una sesión con `:load`:
 
 ```bash
 verum repl --preload helpers.vr
 ```
 
-Luego introduce `print(twice(21));` para imprimir `42`. La precarga valida y
-añade las declaraciones del módulo; no es una reproducción de cuaderno ni un
-registro de ejecuciones anteriores.
+```text
+verum[1]> :load helpers.vr
+✓ Preloaded: helpers.vr
+```
 
-## Ejecución de un guion (sin REPL) {#running-a-script-no-repl}
+## Ejecutar scripts fuera del REPL {#running-scripts-outside-the-repl}
 
-Usa `verum script.vr` para un archivo que comience con un shebang de guion, o
-`verum run --interp app.vr` para una aplicación que declare `fn main()`. Consulta
-el [modo guion](../getting-started/script-mode.md) y
-[Tu primera hora](../getting-started/first-hour.md) para ver ejemplos completos.
-
-## Uso programático del REPL {#using-the-repl-programmatically}
-
-El REPL de terminal está implementado por el componente de Rust
-`verum_compiler::Repl`. No existe un módulo `core.eval.repl` en la biblioteca
-estándar que un programa Verum pueda montar.
+Para comandos breves, tuberías `stdin` o scripts de archivo sin abrir una sesión interactiva, usa `verum -e '<expr>'`, `verum -`, `verum script.vr` o `verum watch script.vr`. Consulta [modo script](../getting-started/script-mode.md) y [Tu primera hora](../getting-started/first-hour.md).
 
 ## Véase también {#see-also}
 
 - [Studio](./studio.md)
-- [Referencia de CLI](../reference/cli-commands.md)
-- [Modo guion](../getting-started/script-mode.md)
+- [Referencia CLI](../reference/cli-commands.md)
+- [Modo script](../getting-started/script-mode.md)
