@@ -4,7 +4,7 @@ title: TypeScript からの移行
 description: "Web 開発者向け — TypeScript の概念を Verum へ大まかにマッピングします。"
 locale: "ja"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "c8066fed09c807cb"
+canonicalSha256: "6d9967f93a8ba0c4"
 slug: "/ja/docs/migrating/from-typescript"
 ---
 
@@ -44,7 +44,7 @@ Verum は静的型を活用したいという TypeScript の発想を共有し�
 | `throw new Error("msg")` | `throw Error.new("msg")`（`throws` 宣言された関数内） |
 | `try / catch / finally` | `try { } recover { } finally { }` |
 | `import { foo } from "bar"` | `mount bar.foo`（または `mount bar.{foo, baz}`） |
-| `export default` | `pub fn / type / const` |
+| `export default` | `public fn / type / const` |
 | `JSON.parse(s)` | `parse_json(&s) -> Result<Data, DataError>` |
 | `JSON.stringify(v)` | `json::to_string(&v)` |
 | テンプレートリテラル `` `hi ${x}` `` | `f"hi {x}"`（フォーマットリテラル） |
@@ -195,8 +195,8 @@ Verum：
 ```verum
 mount .self.util.{foo, bar};
 
-pub type Foo is { ... };
-pub const BAR: Int = 42;
+public type Foo is { ... };
+public const BAR: Int = 42;
 ```
 
 デフォルトエクスポートはありません — 名前付きエクスポートのみです。`.self` は現在の cog、`.super` は親モジュール、`.crate` は cog ルートを指します。

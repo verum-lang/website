@@ -3,7 +3,7 @@ title: Внутрішня змінюваність
 description: Зміна даних через незмінне посилання — Cell, RefCell, OnceCell, LazyCell, Atomics, Mutex, RwLock, OnceLock.
 locale: "uk"
 canonicalId: "cookbook/interior-mutability"
-canonicalSha256: "8092ed9e003d29b6"
+canonicalSha256: "ce4c5acc7319096a"
 slug: "/uk/docs/cookbook/interior-mutability"
 ---
 
@@ -37,10 +37,10 @@ slug: "/uk/docs/cookbook/interior-mutability"
 type Counter is { n: Cell<Int> };
 
 implement Counter {
-    pub fn new() -> Counter { Counter { n: Cell.new(0) } }
+    public fn new() -> Counter { Counter { n: Cell.new(0) } }
 
-    pub fn inc(&self) { self.n.set(self.n.get() + 1); }
-    pub fn get(&self) -> Int { self.n.get() }
+    public fn inc(&self) { self.n.set(self.n.get() + 1); }
+    public fn get(&self) -> Int { self.n.get() }
 }
 ```
 
@@ -62,15 +62,15 @@ cell.set(v);                              // відновлення
 type Notes is { entries: RefCell<List<Text>> };
 
 implement Notes {
-    pub fn new() -> Notes { Notes { entries: RefCell.new(List.new()) } }
+    public fn new() -> Notes { Notes { entries: RefCell.new(List.new()) } }
 
-    pub fn add(&self, note: Text) {
+    public fn add(&self, note: Text) {
         self.entries.borrow_mut().push(note);     // панікує при конкурентному запозиченні
     }
-    pub fn count(&self) -> Int {
+    public fn count(&self) -> Int {
         self.entries.borrow().len()
     }
-    pub fn snapshot(&self) -> List<Text> {
+    public fn snapshot(&self) -> List<Text> {
         self.entries.borrow().clone()
     }
 }
@@ -126,10 +126,10 @@ fn log_level() -> LogLevel {
 type Config is { data: LazyCell<Data> };
 
 implement Config {
-    pub fn new() -> Config {
+    public fn new() -> Config {
         Config { data: LazyCell.new(|| load_config_from_disk()) }
     }
-    pub fn get(&self) -> &Data { self.data.force() }
+    public fn get(&self) -> &Data { self.data.force() }
 }
 ```
 

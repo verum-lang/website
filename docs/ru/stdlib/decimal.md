@@ -2,11 +2,11 @@
 sidebar_position: 17
 title: "core.text.numeric.decimal — десятичная арифметика фиксированной точности"
 description: "Базовый тип Decimal фиксированной точности для денежных расчётов, финансов и числовых нагрузок без потери точности. Разбор / форматирование / сложение / вычитание / умножение / деление / сравнение с банковским округлением."
-status: undocumented
+status: partial
 slug: "/ru/docs/stdlib/decimal"
 locale: "ru"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "ee5e03876dc8249d"
+canonicalSha256: "7f13afb4221cb327"
 ---
 
 # `core.text.numeric.decimal` {#core-text-numeric-decimal}

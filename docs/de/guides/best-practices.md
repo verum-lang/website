@@ -4,7 +4,7 @@ title: Bewährte Praktiken
 description: Muster, auf die sich die Standardbibliothek und produktiver Verum-Code einpendeln.
 locale: "de"
 canonicalId: "guides/best-practices"
-canonicalSha256: "6c04cc007859295e"
+canonicalSha256: "d214b10ea179bef4"
 slug: "/de/docs/guides/best-practices"
 ---
 
@@ -140,7 +140,7 @@ einer danebenliegenden `_test.vr`-Datei). Integrationstests gehören nach `tests
 keinen reinen Testcode im Hauptquelltext ohne `@cfg(test)`-Gate an.
 
 ```verum
-pub fn parse_date(s: &Text) -> Result<Date, ParseError> { ... }
+public fn parse_date(s: &Text) -> Result<Date, ParseError> { ... }
 
 @cfg(test)
 module tests {
@@ -181,7 +181,7 @@ konstruktorlastigen Code, es sei denn, genau das wollen Sie messen.
 
 ## Dokumentation ist ein erstklassiges Lieferobjekt {#documentation-is-a-first-class-deliverable}
 
-`///` an jedem `pub`-Element. Fügen Sie ein kurzes Beispiel hinzu, wenn die Signatur
+`///` an jedem `public`-Element. Fügen Sie ein kurzes Beispiel hinzu, wenn die Signatur
 nicht selbsterklärend ist. Der Dokumentationsgenerator (`verum doc`) extrahiert diese in
 eine navigierbare Website.
 

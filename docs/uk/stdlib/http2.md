@@ -1,10 +1,10 @@
 ---
 title: "core.net.http2 — RFC 7540 HTTP/2 + RFC 7541 HPACK"
 description: "Реалізація протоколу передавання даних HTTP/2 (рівень кадрів, SETTINGS, скінченний автомат потоків) і стиснення заголовків HPACK (статична й динамічна таблиці, код Гаффмана, літеральні форми) чистим Verum. Основа для будь-якого клієнта, сервера чи проксі HTTP/2."
-status: undocumented
+status: partial
 locale: "uk"
 canonicalId: "stdlib/http2"
-canonicalSha256: "b1d3c713bcadc0cb"
+canonicalSha256: "b6fd890d41203a47"
 slug: "/uk/docs/stdlib/http2"
 ---
 

@@ -4,7 +4,7 @@ title: 训练小型神经网络
 description: "使用 math.nn、autodiff 与张量字面量构建 MNIST 分类器。"
 locale: "zh"
 canonicalId: "tutorials/small-nn"
-canonicalSha256: "6265eb207193fc56"
+canonicalSha256: "04fed77101e707d1"
 slug: "/zh/docs/tutorials/small-nn"
 ---
 
@@ -49,7 +49,7 @@ kind = "full"
 mount core.io.*;
 mount core.math.tensor.*;
 
-pub type Dataset is {
+public type Dataset is {
     images: Tensor<Float32>,      // [N, 784]
     labels: Tensor<Int32>,         // [N]
 };
@@ -98,7 +98,7 @@ mount core.math.nn.*;
 mount core.math.tensor.*;
 mount core.random.deterministic.*;
 
-pub type MNISTNet is {
+public type MNISTNet is {
     fc1: Linear,
     fc2: Linear,
 };

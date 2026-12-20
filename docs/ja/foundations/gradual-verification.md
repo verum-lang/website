@@ -4,7 +4,7 @@ title: 段階的検証
 description: 実行時アサーションから相互検証された証明証明書および一貫性チェックに至る 13 の戦略ラダー。
 locale: "ja"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "109c178dda7851eb"
+canonicalSha256: "ba086265d329a12f"
 slug: "/ja/docs/foundations/gradual-verification"
 ---
 
@@ -219,19 +219,19 @@ default_timeout_ms = 500
 ```verum
 // ホットパス、積極的に証明される
 @verify(certified)
-pub fn verify_signature(msg: &[Byte], sig: &Signature, pk: &PublicKey) -> Bool
+public fn verify_signature(msg: &[Byte], sig: &Signature, pk: &PublicKey) -> Bool
     where ensures result => pk.verifies(msg, sig)
 { ... }
 
 // ドメインロジック; SMT をフルパワーで適用
 @verify(formal)
-pub fn transfer(from: &mut Account, to: &mut Account, amount: Money)
+public fn transfer(from: &mut Account, to: &mut Account, amount: Money)
     requires amount > 0
     where ensures  from.balance + to.balance == old(from.balance + to.balance)
 { ... }
 
 // 通常のコード — デフォルトで static
-pub fn format_duration(d: Duration) -> Text { ... }
+public fn format_duration(d: Duration) -> Text { ... }
 
 // プロトタイプコード; 後から精緻化する
 @verify(runtime)

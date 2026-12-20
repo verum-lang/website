@@ -4,7 +4,7 @@ title: Tipos de refinamiento
 description: Construye un búfer circular acotado verificado y observa al solucionador SMT descargar cada invariante.
 locale: "es"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "3c62fefb6dfdbb7e"
+canonicalSha256: "6c4a549a0b258355"
 slug: "/es/docs/tutorials/refinement-types"
 ---
 
@@ -67,7 +67,7 @@ Un búfer circular:
 Este es el tipo principal:
 
 ```verum
-pub type RingBuffer is {
+public type RingBuffer is {
     data:     List<Int>,           // preasignado, siempre data.len() == capacity
     capacity: Int { self > 0 },    // distinto de cero
     head:     Int { 0 <= self && self < self },   // TODO — corregir abajo
@@ -84,7 +84,7 @@ completo**.
 ## Paso 3 — Refinamientos de registro completo {#step-3-whole-record-refinements}
 
 ```verum
-pub type RingBuffer is {
+public type RingBuffer is {
     data:     List<Int>,
     capacity: Int { self > 0 },
     head:     Int,
@@ -106,7 +106,7 @@ verificará esto en la construcción y en cada mutación.
 
 ```verum
 implement RingBuffer {
-    pub fn new(capacity: Int { self > 0 }) -> Self {
+    public fn new(capacity: Int { self > 0 }) -> Self {
         Self {
             data:     List.with_capacity(capacity).fill(0, capacity),
             capacity,
@@ -133,7 +133,7 @@ Todo demostrable por `omega`. El compilador lo acepta.
 
 ```verum
 implement RingBuffer {
-    pub fn push(&mut self, value: Int)
+    public fn push(&mut self, value: Int)
         requires self.len < self.capacity
         ensures        self.len == old(self.len) + 1
         ensures        self.capacity == old(self.capacity)
@@ -195,7 +195,7 @@ fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
 
 ```verum
 implement RingBuffer {
-    pub fn pop(&mut self) -> Maybe<Int>
+    public fn pop(&mut self) -> Maybe<Int>
         ensures       result.is_some() => self.len == old(self.len) - 1
         ensures       result.is_none() => self.len == old(self.len)
     {
@@ -218,7 +218,7 @@ SMT comprueba cada rama.
 
 ```verum
 implement RingBuffer {
-    pub fn sum(&self) -> Int {
+    public fn sum(&self) -> Int {
         let mut total = 0;
         let mut i = 0;
         while i < self.len
@@ -273,7 +273,7 @@ $ verum check
 Elimina el `requires` de `push`:
 
 ```verum
-pub fn push(&mut self, value: Int)
+public fn push(&mut self, value: Int)
     // eliminado: requires self.len < self.capacity
     ensures       self.len == old(self.len) + 1
 {

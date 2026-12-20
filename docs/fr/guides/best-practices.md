@@ -4,7 +4,7 @@ title: Bonnes pratiques
 description: Les schémas de conception vers lesquels convergent la bibliothèque standard et le code Verum en production.
 locale: "fr"
 canonicalId: "guides/best-practices"
-canonicalSha256: "6c04cc007859295e"
+canonicalSha256: "d214b10ea179bef4"
 slug: "/fr/docs/guides/best-practices"
 ---
 
@@ -140,7 +140,7 @@ dans un fichier `_test.vr` colocalisé). Les tests d'intégration vont dans `tes
 de code réservé aux tests dans la source principale sans directive conditionnelle `@cfg(test)`.
 
 ```verum
-pub fn parse_date(s: &Text) -> Result<Date, ParseError> { ... }
+public fn parse_date(s: &Text) -> Result<Date, ParseError> { ... }
 
 @cfg(test)
 module tests {
@@ -181,7 +181,7 @@ du code dominé par les constructeurs, sauf si c'est précisément ce que vous m
 
 ## La documentation est un livrable de premier rang {#documentation-is-a-first-class-deliverable}
 
-Ajoutez `///` sur chaque élément `pub`. Incluez un court exemple lorsque la signature
+Ajoutez `///` sur chaque élément `public`. Incluez un court exemple lorsque la signature
 ne se suffit pas à elle-même. Le générateur de documentation (`verum doc`) les extrait dans
 un site navigable.
 

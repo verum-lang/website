@@ -1,10 +1,10 @@
 ---
 title: "core.net.http2 — RFC 7540 HTTP/2 + RFC 7541 HPACK"
 description: "純粋 Verum による HTTP/2 ワイヤプロトコル（フレーム層、SETTINGS、ストリーム FSM）および HPACK ヘッダ圧縮（静的/動的テーブル、Huffman、リテラル形式）。あらゆる HTTP/2 クライアント、サーバー、またはプロキシの基盤となります。"
-status: undocumented
+status: partial
 locale: "ja"
 canonicalId: "stdlib/http2"
-canonicalSha256: "b1d3c713bcadc0cb"
+canonicalSha256: "b6fd890d41203a47"
 slug: "/ja/docs/stdlib/http2"
 ---
 

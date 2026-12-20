@@ -4,7 +4,7 @@ title: Eine asynchrone Pipeline mit Backpressure
 description: "Fan-out, Fan-in, begrenzte Kanäle, Retry, geordnetes Herunterfahren."
 locale: "de"
 canonicalId: "tutorials/async-pipeline"
-canonicalSha256: "298c2749b73cda98"
+canonicalSha256: "2e1b0bd095d32163"
 slug: "/de/docs/tutorials/async-pipeline"
 ---
 
@@ -36,21 +36,21 @@ Backoff aus; `Ctrl+C` leert die Pipeline geordnet.
 `src/types.vr`:
 
 ```verum
-pub type RawRecord is {
+public type RawRecord is {
     line_no: Int,
     text: Text,
 };
 
-pub type ParsedRecord is {
+public type ParsedRecord is {
     line_no: Int,
     timestamp: Instant,
     severity: Severity,
     message: Text,
 };
 
-pub type Severity is Debug | Info | Warn | Error;
+public type Severity is Debug | Info | Warn | Error;
 
-pub type ValidRecord is ParsedRecord { self.message.len() > 0 };
+public type ValidRecord is ParsedRecord { self.message.len() > 0 };
 ```
 
 Die Verfeinerung auf `ValidRecord` macht den Vertrag des Validators
@@ -65,7 +65,7 @@ mount core.async.*;
 mount core.io.*;
 mount .self.types.RawRecord;
 
-pub async fn read_from_stdin(tx: Sender<RawRecord>)
+public async fn read_from_stdin(tx: Sender<RawRecord>)
     using [Logger]
     -> Result<Int, Error>
 {
@@ -106,7 +106,7 @@ mount core.async.*;
 mount core.text.*;
 mount .self.types.*;
 
-pub async fn parse_loop(
+public async fn parse_loop(
     mut rx: Receiver<RawRecord>,
     tx: Sender<ParsedRecord>,
 ) -> Result<Int, Error> using [Logger] {
@@ -163,7 +163,7 @@ fn parse_timestamp(s: &Text) -> Result<Instant, Error> {
 mount core.async.*;
 mount .self.types.*;
 
-pub async fn validate_loop(
+public async fn validate_loop(
     mut rx: Receiver<ParsedRecord>,
     tx: Sender<ValidRecord>,
 ) -> Result<Int, Error> using [Logger] {
@@ -195,7 +195,7 @@ mount core.async.*;
 mount core.io.*;
 mount .self.types.ValidRecord;
 
-pub async fn write_loop(
+public async fn write_loop(
     mut rx: Receiver<ValidRecord>,
     path: &Path,
 ) -> Result<Int, Error> using [Logger] {

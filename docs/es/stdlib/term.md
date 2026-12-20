@@ -2,10 +2,10 @@
 sidebar_position: 4
 title: term
 description: "Framework TUI de 7 capas — E/S en crudo, eventos, estilo, renderizado, disposición, widgets y aplicación."
-status: undocumented
+status: partial
 locale: "es"
 canonicalId: "stdlib/term"
-canonicalSha256: "ea62205319080659"
+canonicalSha256: "f79d3c058b75305b"
 slug: "/es/docs/stdlib/term"
 ---
 

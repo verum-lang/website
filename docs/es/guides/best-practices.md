@@ -4,7 +4,7 @@ title: Mejores prácticas
 description: Patrones en los que convergen la biblioteca estándar y el código Verum en producción.
 locale: "es"
 canonicalId: "guides/best-practices"
-canonicalSha256: "6c04cc007859295e"
+canonicalSha256: "d214b10ea179bef4"
 slug: "/es/docs/guides/best-practices"
 ---
 
@@ -141,7 +141,7 @@ acumules código exclusivo de pruebas en el código fuente principal sin una pue
 `@cfg(test)`.
 
 ```verum
-pub fn parse_date(s: &Text) -> Result<Date, ParseError> { ... }
+public fn parse_date(s: &Text) -> Result<Date, ParseError> { ... }
 
 @cfg(test)
 module tests {
@@ -182,7 +182,7 @@ código intensivo en constructores salvo que eso sea precisamente lo que quieres
 
 ## La documentación es un entregable de primer nivel {#documentation-is-a-first-class-deliverable}
 
-Añade `///` en cada elemento `pub`. Incluye un ejemplo breve cuando la signatura
+Añade `///` en cada elemento `public`. Incluye un ejemplo breve cuando la signatura
 no sea autoexplicativa. El generador de documentación (`verum doc`) los extrae en
 un sitio navegable.
 

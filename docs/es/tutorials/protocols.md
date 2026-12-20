@@ -4,7 +4,7 @@ title: Protocolos
 description: Construye un pequeño marco Serialize/Deserialize y aprende de forma práctica el sistema de interfaces de Verum.
 locale: "es"
 canonicalId: "tutorials/protocols"
-canonicalSha256: "2fff92f176e5a3b9"
+canonicalSha256: "5c46c5452d3eeac2"
 slug: "/es/docs/tutorials/protocols"
 ---
 
@@ -25,26 +25,26 @@ de protocolo.
 
 ```verum
 // src/serialize.vr
-pub type Serialize is protocol {
+public type Serialize is protocol {
     fn write(&self, out: &mut SerializeBuf);
 }
 
-pub type SerializeBuf is { bytes: List<Byte> };
+public type SerializeBuf is { bytes: List<Byte> };
 
 implement SerializeBuf {
-    pub fn new() -> Self {
+    public fn new() -> Self {
         Self { bytes: List.new() }
     }
 
-    pub fn push_byte(&mut self, b: Byte) {
+    public fn push_byte(&mut self, b: Byte) {
         self.bytes.push(b);
     }
 
-    pub fn push_bytes(&mut self, b: &[Byte]) {
+    public fn push_bytes(&mut self, b: &[Byte]) {
         self.bytes.extend(b);
     }
 
-    pub fn into_bytes(self) -> List<Byte> {
+    public fn into_bytes(self) -> List<Byte> {
         self.bytes
     }
 }
@@ -173,21 +173,21 @@ escribir tu propia macro de derivación: es la misma maquinaria.
 ## Paso 7 — Añade un segundo protocolo (`Deserialize`) {#step-7-add-a-second-protocol-deserialize}
 
 ```verum
-pub type Deserialize is protocol {
+public type Deserialize is protocol {
     fn read(input: &mut DeserializeBuf) -> Result<Self, DeserializeError>;
 }
 
-pub type DeserializeBuf is {
+public type DeserializeBuf is {
     bytes: List<Byte>,
     pos:   Int,
 };
 
 implement DeserializeBuf {
-    pub fn new(bytes: List<Byte>) -> Self {
+    public fn new(bytes: List<Byte>) -> Self {
         Self { bytes, pos: 0 }
     }
 
-    pub fn read_byte(&mut self) -> Result<Byte, DeserializeError> {
+    public fn read_byte(&mut self) -> Result<Byte, DeserializeError> {
         if self.pos >= self.bytes.len() {
             return Result.Err(DeserializeError.Eof);
         }
@@ -196,7 +196,7 @@ implement DeserializeBuf {
         Result.Ok(b)
     }
 
-    pub fn read_bytes(&mut self, n: Int) -> Result<&[Byte], DeserializeError> {
+    public fn read_bytes(&mut self, n: Int) -> Result<&[Byte], DeserializeError> {
         if self.pos + n > self.bytes.len() {
             return Result.Err(DeserializeError.Eof);
         }
@@ -225,7 +225,7 @@ implement Deserialize for Int {
 Combina protocolos con `extends`:
 
 ```verum
-pub type Serde is protocol extends Serialize + Deserialize {
+public type Serde is protocol extends Serialize + Deserialize {
     // Cualquier tipo que implemente tanto Serialize como Deserialize
     // implementa automáticamente Serde.
 }
@@ -247,7 +247,7 @@ Resulta útil para exigir todo el ciclo de ida y vuelta en una frontera.
 Para un protocolo que produce un tipo específico:
 
 ```verum
-pub type Parser is protocol {
+public type Parser is protocol {
     type Output;
     fn parse(&self, input: &Text) -> Result<Self.Output, ParseError>;
 }

@@ -2,11 +2,11 @@
 sidebar_position: 17
 title: "core.text.numeric.decimal — 定点数十进制算术"
 description: "用于货币、金融和无损数值工作负载的基础定点数 Decimal 类型。支持解析、渲染、加、减、乘、除及比较运算，并采用银行家舍入语义。"
-status: undocumented
+status: partial
 slug: "/zh/docs/stdlib/decimal"
 locale: "zh"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "ee5e03876dc8249d"
+canonicalSha256: "7f13afb4221cb327"
 ---
 
 # `core.text.numeric.decimal` {#core-text-numeric-decimal}

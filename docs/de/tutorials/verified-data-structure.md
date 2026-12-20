@@ -4,7 +4,7 @@ title: Eine verifizierte Datenstruktur
 description: "Implementieren Sie eine sortierte Liste — und beweisen Sie die Sortierinvariante mit SMT."
 locale: "de"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "a905bff197cca8f5"
+canonicalSha256: "496cb43a04995bb3"
 slug: "/de/docs/tutorials/verified-data-structure"
 ---
 
@@ -25,7 +25,7 @@ mount core.collections.List;
 
 /// Eine sortierte Liste mit Verfeinerungstyp: jede Operation erhält
 /// `xs[i] <= xs[i+1]`.
-pub type SortedList<T: Ord> is List<T> { is_sorted(self) };
+public type SortedList<T: Ord> is List<T> { is_sorted(self) };
 
 /// Das benannte Prädikat — in SMT reflektierbar.
 public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {

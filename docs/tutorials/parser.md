@@ -33,10 +33,10 @@ Along the way we'll:
 ```verum
 /// A parser consumes a slice starting at `pos` and either returns
 /// `Some((value, new_pos))` or `None` (no match at this position).
-pub type Parser<T> = fn(input: &Text, pos: Int) -> Maybe<(T, Int)>;
+public type Parser<T> is fn(input: &Text, pos: Int) -> Maybe<(T, Int)>;
 
 /// Our AST.
-pub type Expr is
+public type Expr is
     | Num(Float)
     | Add  { left: Heap<Expr>, right: Heap<Expr> }
     | Sub  { left: Heap<Expr>, right: Heap<Expr> }
@@ -44,7 +44,7 @@ pub type Expr is
     | Div  { left: Heap<Expr>, right: Heap<Expr> };
 
 /// Parse errors carry position + message.
-pub type ParseError is { pos: Int, expected: Text };
+public type ParseError is { pos: Int, expected: Text };
 ```
 
 ## 2. Atomic combinators

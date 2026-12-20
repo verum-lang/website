@@ -2,7 +2,7 @@
 sidebar_position: 4
 title: term
 description: 7-layer TUI framework — raw I/O, events, style, render, layout, widgets, app.
-status: undocumented
+status: partial
 ---
 
 # `core.term` — Terminal / TUI framework

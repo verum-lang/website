@@ -310,10 +310,10 @@ the semaphore frees a permit.
 A simple middleware chain pattern:
 
 ```verum
-type Middleware = fn(Request, Next) -> Future<Output = Result<Response, Error>>
+type Middleware is fn(Request, Next) -> Future<Output = Result<Response, Error>>
     using [Database, Logger];
 
-type Next = fn(Request) -> Future<Output = Result<Response, Error>>
+type Next is fn(Request) -> Future<Output = Result<Response, Error>>
     using [Database, Logger];
 
 async fn with_logging(req: Request, next: Next) -> Result<Response, Error>

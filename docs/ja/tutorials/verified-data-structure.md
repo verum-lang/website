@@ -4,7 +4,7 @@ title: "検証済みデータ構造"
 description: "ソート済みリストを実装し、そのソート不変条件を SMT で証明します。"
 locale: "ja"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "a905bff197cca8f5"
+canonicalSha256: "496cb43a04995bb3"
 slug: "/ja/docs/tutorials/verified-data-structure"
 ---
 
@@ -22,7 +22,7 @@ slug: "/ja/docs/tutorials/verified-data-structure"
 mount core.collections.List;
 
 /// 篩型付きのソート済みリスト: すべての操作が `xs[i] <= xs[i+1]` を保持します。
-pub type SortedList<T: Ord> is List<T> { is_sorted(self) };
+public type SortedList<T: Ord> is List<T> { is_sorted(self) };
 
 /// 名前付き述語 — SMT にリフレクション可能です。
 public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {

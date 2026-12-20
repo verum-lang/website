@@ -4,7 +4,7 @@ title: Einen verifizierten HTTP-Dienst bauen
 description: "Ein kompakter URL-Kürzer mit Verfeinerungstypen, nursery-Nebenläufigkeit und injiziertem Speicher."
 locale: "de"
 canonicalId: "tutorials/http-service"
-canonicalSha256: "20edae2775ab9ddf"
+canonicalSha256: "4b53ed5c09d2ff89"
 slug: "/de/docs/tutorials/http-service"
 ---
 
@@ -68,20 +68,20 @@ solver_timeout_ms = 5000
 mount core.text.Text;
 
 /// Ein Kurzcode: 6–10 Zeichen aus [a-z0-9], ohne Verwechslungsgefahr (kein 0/o/1/l).
-pub type Code is Text {
+public type Code is Text {
     6 <= self.len() && self.len() <= 10 &&
     self.matches(rx#"^[a-hj-km-np-z2-9]+$")
 };
 
 /// Eine URL, die wir kürzen wollen: http(s), unter 2048 Zeichen.
-pub type TargetUrl is Text {
+public type TargetUrl is Text {
     self.len() <= 2048 &&
     (self.starts_with("http://") || self.starts_with("https://")) &&
     self.matches(rx#"^https?://[^\s<>\"]+$")
 };
 
 /// Die gespeicherte Zuordnung.
-pub type Link is {
+public type Link is {
     code:   Code,
     target: TargetUrl,
     created: Instant,
@@ -104,14 +104,14 @@ mount .self.domain.*;
 /// Speicher für den URL-Kürzer — abstrakt, damit wir die
 /// Implementierung (In-Memory / Postgres / Redis) tauschen können,
 /// ohne die Service-Schicht anzufassen.
-pub context protocol Store {
+public context protocol Store {
     async fn insert(&self, link: Link) -> Result<(), StoreError>;
     async fn lookup(&self, code: &Code) -> Result<Maybe<Link>, StoreError>;
     async fn increment_hits(&self, code: &Code) -> Result<(), StoreError>;
     async fn total_count(&self) -> Result<Int, StoreError>;
 }
 
-pub type StoreError is
+public type StoreError is
     | Conflict { code: Code }
     | Unavailable(Text)
     | Internal(Text);
@@ -172,7 +172,7 @@ mount core.sync.*;
 mount .self.domain.*;
 mount .self.store.*;
 
-pub type MemoryStore is {
+public type MemoryStore is {
     inner: Shared<RwLock<Map<Code, Link>>>,
 };
 
@@ -227,7 +227,7 @@ mount .self.store.*;
 mount .self.codegen;
 
 /// Eine URL kürzen — erwartet JSON-Body `{"target": "..."}`.
-pub async fn handle_shorten(body: &[Byte]) -> Result<Response, Error>
+public async fn handle_shorten(body: &[Byte]) -> Result<Response, Error>
     using [Store, Clock]
 {
     let obj = parse_json(&Text.from_utf8(body)?)?;
@@ -255,7 +255,7 @@ pub async fn handle_shorten(body: &[Byte]) -> Result<Response, Error>
 }
 
 /// Redirect-Handler für /s/:code
-pub async fn handle_redirect(code_str: &Text) -> Result<Response, Error>
+public async fn handle_redirect(code_str: &Text) -> Result<Response, Error>
     using [Store]
 {
     let code: Code = Code.try_from(code_str.to_string())
@@ -272,14 +272,14 @@ pub async fn handle_redirect(code_str: &Text) -> Result<Response, Error>
     }
 }
 
-pub async fn handle_health() -> Response using [Store] {
+public async fn handle_health() -> Response using [Store] {
     let count = Store.total_count().await.unwrap_or(0);
     Response.new(StatusCode.ok())
         .body(f"""{{"count": {count}}}""".into_bytes())
 }
 
 /// Eine Anfrage an den passenden Handler weiterleiten.
-pub async fn route(req: Request) -> Response
+public async fn route(req: Request) -> Response
     using [Store, Clock, Logger]
 {
     match (req.method, req.url) {

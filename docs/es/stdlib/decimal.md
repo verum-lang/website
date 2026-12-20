@@ -2,11 +2,11 @@
 sidebar_position: 17
 title: "core.text.numeric.decimal — aritmética decimal de precisión fija"
 description: "Tipo fundamental Decimal de precisión fija para cargas de trabajo monetarias, financieras y numéricas sin pérdida. Análisis, renderizado, suma, resta, multiplicación, división y comparación con semántica de redondeo bancario."
-status: undocumented
+status: partial
 slug: "/es/docs/stdlib/decimal"
 locale: "es"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "ee5e03876dc8249d"
+canonicalSha256: "7f13afb4221cb327"
 ---
 
 # `core.text.numeric.decimal` {#core-text-numeric-decimal}

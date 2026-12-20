@@ -4,7 +4,7 @@ title: Une structure de données vérifiée
 description: "Implémenter une liste triée — et prouver l'invariant de tri par SMT."
 locale: "fr"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "a905bff197cca8f5"
+canonicalSha256: "496cb43a04995bb3"
 slug: "/fr/docs/tutorials/verified-data-structure"
 ---
 
@@ -25,7 +25,7 @@ mount core.collections.List;
 
 /// Une liste triée typée par raffinement : chaque opération préserve
 /// `xs[i] <= xs[i+1]`.
-pub type SortedList<T: Ord> is List<T> { is_sorted(self) };
+public type SortedList<T: Ord> is List<T> { is_sorted(self) };
 
 /// Le prédicat nommé — réflexible dans le solveur SMT.
 public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {

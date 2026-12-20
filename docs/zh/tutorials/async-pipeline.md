@@ -4,7 +4,7 @@ title: 带背压的异步流水线
 description: 扇出、扇入、有界通道、重试、优雅关闭。
 locale: "zh"
 canonicalId: "tutorials/async-pipeline"
-canonicalSha256: "298c2749b73cda98"
+canonicalSha256: "2e1b0bd095d32163"
 slug: "/zh/docs/tutorials/async-pipeline"
 ---
 
@@ -33,21 +33,21 @@ flowchart LR
 `src/types.vr`：
 
 ```verum
-pub type RawRecord is {
+public type RawRecord is {
     line_no: Int,
     text: Text,
 };
 
-pub type ParsedRecord is {
+public type ParsedRecord is {
     line_no: Int,
     timestamp: Instant,
     severity: Severity,
     message: Text,
 };
 
-pub type Severity is Debug | Info | Warn | Error;
+public type Severity is Debug | Info | Warn | Error;
 
-pub type ValidRecord is ParsedRecord { self.message.len() > 0 };
+public type ValidRecord is ParsedRecord { self.message.len() > 0 };
 ```
 
 `ValidRecord` 上的精化让校验器的契约具有实质约束力——到达写入器的 `ValidRecord` 保证非空。
@@ -61,7 +61,7 @@ mount core.async.*;
 mount core.io.*;
 mount .self.types.RawRecord;
 
-pub async fn read_from_stdin(tx: Sender<RawRecord>)
+public async fn read_from_stdin(tx: Sender<RawRecord>)
     using [Logger]
     -> Result<Int, Error>
 {
@@ -102,7 +102,7 @@ mount core.async.*;
 mount core.text.*;
 mount .self.types.*;
 
-pub async fn parse_loop(
+public async fn parse_loop(
     mut rx: Receiver<RawRecord>,
     tx: Sender<ParsedRecord>,
 ) -> Result<Int, Error> using [Logger] {
@@ -159,7 +159,7 @@ fn parse_timestamp(s: &Text) -> Result<Instant, Error> {
 mount core.async.*;
 mount .self.types.*;
 
-pub async fn validate_loop(
+public async fn validate_loop(
     mut rx: Receiver<ParsedRecord>,
     tx: Sender<ValidRecord>,
 ) -> Result<Int, Error> using [Logger] {
@@ -191,7 +191,7 @@ mount core.async.*;
 mount core.io.*;
 mount .self.types.ValidRecord;
 
-pub async fn write_loop(
+public async fn write_loop(
     mut rx: Receiver<ValidRecord>,
     path: &Path,
 ) -> Result<Int, Error> using [Logger] {

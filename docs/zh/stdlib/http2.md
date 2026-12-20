@@ -1,10 +1,10 @@
 ---
 title: "core.net.http2 — RFC 7540 HTTP/2 + RFC 7541 HPACK"
 description: "纯 Verum 实现的 HTTP/2 线路协议（帧层、SETTINGS、流有限状态机）与 HPACK 头部压缩（静态/动态表、Huffman 编码、字面形式），作为任何 HTTP/2 客户端、服务端或代理的基础层。"
-status: undocumented
+status: partial
 locale: "zh"
 canonicalId: "stdlib/http2"
-canonicalSha256: "b1d3c713bcadc0cb"
+canonicalSha256: "b6fd890d41203a47"
 slug: "/zh/docs/stdlib/http2"
 ---
 

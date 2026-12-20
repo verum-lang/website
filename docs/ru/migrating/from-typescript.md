@@ -4,7 +4,7 @@ title: Переход с TypeScript
 description: Для веб-разработчиков — обзорное сопоставление концепций TypeScript с Verum.
 locale: "ru"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "c8066fed09c807cb"
+canonicalSha256: "6d9967f93a8ba0c4"
 slug: "/ru/docs/migrating/from-typescript"
 ---
 
@@ -45,7 +45,7 @@ Verum разделяет стремление TypeScript к статически
 | `throw new Error("msg")` | `throw Error.new("msg")` (в функции, объявленной с `throws`) |
 | `try / catch / finally` | `try { } recover { } finally { }` |
 | `import { foo } from "bar"` | `mount bar.foo` (или `mount bar.{foo, baz}`) |
-| `export default` | `pub fn / type / const` |
+| `export default` | `public fn / type / const` |
 | `JSON.parse(s)` | `parse_json(&s) -> Result<Data, DataError>` |
 | `JSON.stringify(v)` | `json::to_string(&v)` |
 | шаблонный литерал `` `hi ${x}` `` | `f"hi {x}"` (литерал форматирования) |
@@ -206,8 +206,8 @@ Verum:
 ```verum
 mount .self.util.{foo, bar};
 
-pub type Foo is { ... };
-pub const BAR: Int = 42;
+public type Foo is { ... };
+public const BAR: Int = 42;
 ```
 
 Экспортов по умолчанию нет — только именованные экспорты. `.self` для текущего `cog`;

@@ -4,7 +4,7 @@ title: FFI
 description: "Documentación de Verum: FFI."
 locale: "es"
 canonicalId: "language/ffi"
-canonicalSha256: "4ad10f7b533baf12"
+canonicalSha256: "46a0d73dcdeb496d"
 slug: "/es/docs/language/ffi"
 ---
 
@@ -85,7 +85,7 @@ y `naked` (para interoperabilidad con ensamblador).
 
 ```verum
 @extern("C")
-pub fn verum_add(a: Int, b: Int) -> Int {
+public fn verum_add(a: Int, b: Int) -> Int {
     a + b
 }
 ```
@@ -314,7 +314,7 @@ const KEY_BYTES:    Int = 32;
 const NONCE_BYTES:  Int = 24;
 const MAC_BYTES:    Int = 16;
 
-pub fn seal(message: &[Byte], key: &[Byte; 32]) -> List<Byte> {
+public fn seal(message: &[Byte], key: &[Byte; 32]) -> List<Byte> {
     assert(Sodium.sodium_init() >= 0);
 
     let mut nonce = [0u8; NONCE_BYTES];

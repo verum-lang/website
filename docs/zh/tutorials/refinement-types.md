@@ -4,7 +4,7 @@ title: 精化类型
 description: "构建一个经过验证的有界环形缓冲区，见证 SMT 求解器消解每一个不变量。"
 locale: "zh"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "3c62fefb6dfdbb7e"
+canonicalSha256: "6c4a549a0b258355"
 slug: "/zh/docs/tutorials/refinement-types"
 ---
 
@@ -59,7 +59,7 @@ fn main() {
 以下是核心类型：
 
 ```verum
-pub type RingBuffer is {
+public type RingBuffer is {
     data:     List<Int>,           // 预分配，始终满足 data.len() == capacity
     capacity: Int { self > 0 },    // 非零
     head:     Int { 0 <= self && self < self },   // TODO — 下文修复
@@ -73,7 +73,7 @@ pub type RingBuffer is {
 ## 第 3 步 — 整条记录的精化约束 {#step-3-whole-record-refinements}
 
 ```verum
-pub type RingBuffer is {
+public type RingBuffer is {
     data:     List<Int>,
     capacity: Int { self > 0 },
     head:     Int,
@@ -94,7 +94,7 @@ where self.data.len() == self.capacity,
 
 ```verum
 implement RingBuffer {
-    pub fn new(capacity: Int { self > 0 }) -> Self {
+    public fn new(capacity: Int { self > 0 }) -> Self {
         Self {
             data:     List.with_capacity(capacity).fill(0, capacity),
             capacity,
@@ -120,7 +120,7 @@ SMT 求解器必须为返回的值证明**全部五条**不变量：
 
 ```verum
 implement RingBuffer {
-    pub fn push(&mut self, value: Int)
+    public fn push(&mut self, value: Int)
         requires self.len < self.capacity
         ensures        self.len == old(self.len) + 1
         ensures        self.capacity == old(self.capacity)
@@ -176,7 +176,7 @@ fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
 
 ```verum
 implement RingBuffer {
-    pub fn pop(&mut self) -> Maybe<Int>
+    public fn pop(&mut self) -> Maybe<Int>
         ensures       result.is_some() => self.len == old(self.len) - 1
         ensures       result.is_none() => self.len == old(self.len)
     {
@@ -197,7 +197,7 @@ implement RingBuffer {
 
 ```verum
 implement RingBuffer {
-    pub fn sum(&self) -> Int {
+    public fn sum(&self) -> Int {
         let mut total = 0;
         let mut i = 0;
         while i < self.len
@@ -245,7 +245,7 @@ $ verum check
 从 `push` 中移除 `requires`：
 
 ```verum
-pub fn push(&mut self, value: Int)
+public fn push(&mut self, value: Int)
     // 已移除：requires self.len < self.capacity
     ensures       self.len == old(self.len) + 1
 {

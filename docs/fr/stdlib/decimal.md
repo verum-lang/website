@@ -2,11 +2,11 @@
 sidebar_position: 17
 title: "core.text.numeric.decimal — arithmétique décimale à précision fixe"
 description: "Type fondamental Decimal à précision fixe pour les traitements monétaires, financiers et numériques sans perte. Analyse, rendu, addition, soustraction, multiplication, division et comparaison avec sémantique d'arrondi bancaire."
-status: undocumented
+status: partial
 slug: "/fr/docs/stdlib/decimal"
 locale: "fr"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "ee5e03876dc8249d"
+canonicalSha256: "7f13afb4221cb327"
 ---
 
 # `core.text.numeric.decimal` {#core-text-numeric-decimal}

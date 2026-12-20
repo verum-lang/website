@@ -291,19 +291,19 @@ default_timeout_ms = 500
 ```verum
 // Hot path, aggressively proven
 @verify(certified)
-pub fn verify_signature(msg: &[Byte], sig: &Signature, pk: &PublicKey) -> Bool
+public fn verify_signature(msg: &[Byte], sig: &Signature, pk: &PublicKey) -> Bool
     where ensures result => pk.verifies(msg, sig)
 { ... }
 
 // Domain logic; SMT at full power
 @verify(formal)
-pub fn transfer(from: &mut Account, to: &mut Account, amount: Money)
+public fn transfer(from: &mut Account, to: &mut Account, amount: Money)
     requires amount > 0
     where ensures  from.balance + to.balance == old(from.balance + to.balance)
 { ... }
 
 // Ordinary code — static by default
-pub fn format_duration(d: Duration) -> Text { ... }
+public fn format_duration(d: Duration) -> Text { ... }
 
 // Prototype code; refine later
 @verify(runtime)

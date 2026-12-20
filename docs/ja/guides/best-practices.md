@@ -4,7 +4,7 @@ title: ベストプラクティス
 description: 標準ライブラリと本番環境の Verum コードが収斂するパターン集。
 locale: "ja"
 canonicalId: "guides/best-practices"
-canonicalSha256: "6c04cc007859295e"
+canonicalSha256: "d214b10ea179bef4"
 slug: "/ja/docs/guides/best-practices"
 ---
 
@@ -129,7 +129,7 @@ for x in xs.iter() {
 結合テストは `tests/` に配置します。テスト専用コードを `@cfg(test)` ゲートなしでメインソースに溜め込まないでください。
 
 ```verum
-pub fn parse_date(s: &Text) -> Result<Date, ParseError> { ... }
+public fn parse_date(s: &Text) -> Result<Date, ParseError> { ... }
 
 @cfg(test)
 module tests {
@@ -168,7 +168,7 @@ fn bench_fibonacci_iter(b: &mut Bencher) {
 
 ## ドキュメントは第一級の成果物 {#documentation-is-a-first-class-deliverable}
 
-すべての `pub` 要素に `///` コメントを記述してください。
+すべての `public` 要素に `///` コメントを記述してください。
 シグネチャだけでは自明でない場合は、短い使用例を添えます。ドキュメント生成ツール（`verum doc`）がこれらを抽出し、参照しやすいサイトを生成します。
 
 ## cog の構成 {#organising-a-cog}

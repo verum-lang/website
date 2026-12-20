@@ -2,10 +2,10 @@
 sidebar_position: 4
 title: term
 description: "7 層構成の TUI フレームワーク — raw I/O、イベント、スタイル、レンダリング、レイアウト、ウィジェット、アプリ。"
-status: undocumented
+status: partial
 locale: "ja"
 canonicalId: "stdlib/term"
-canonicalSha256: "ea62205319080659"
+canonicalSha256: "f79d3c058b75305b"
 slug: "/ja/docs/stdlib/term"
 ---
 

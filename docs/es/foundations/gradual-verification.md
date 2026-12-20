@@ -4,7 +4,7 @@ title: Verificación gradual
 description: La escalera de trece estrategias desde aserciones en tiempo de ejecución hasta certificados de prueba con validación cruzada y comprobaciones de coherencia.
 locale: "es"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "109c178dda7851eb"
+canonicalSha256: "ba086265d329a12f"
 slug: "/es/docs/foundations/gradual-verification"
 ---
 
@@ -295,19 +295,19 @@ default_timeout_ms = 500
 ```verum
 // Ruta caliente, demostrada agresivamente
 @verify(certified)
-pub fn verify_signature(msg: &[Byte], sig: &Signature, pk: &PublicKey) -> Bool
+public fn verify_signature(msg: &[Byte], sig: &Signature, pk: &PublicKey) -> Bool
     where ensures result => pk.verifies(msg, sig)
 { ... }
 
 // Lógica de dominio; SMT a plena potencia
 @verify(formal)
-pub fn transfer(from: &mut Account, to: &mut Account, amount: Money)
+public fn transfer(from: &mut Account, to: &mut Account, amount: Money)
     requires amount > 0
     where ensures  from.balance + to.balance == old(from.balance + to.balance)
 { ... }
 
 // Código ordinario — static por defecto
-pub fn format_duration(d: Duration) -> Text { ... }
+public fn format_duration(d: Duration) -> Text { ... }
 
 // Código de prototipo; refinar más tarde
 @verify(runtime)

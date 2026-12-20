@@ -1,10 +1,10 @@
 ---
 title: core.net.http2 — RFC 7540 HTTP/2 + RFC 7541 HPACK
 description: "Implementación en Verum puro del protocolo de red HTTP/2 (capa de tramas, SETTINGS, máquina de estados de flujo) y compresión de cabeceras HPACK (tablas estática/dinámica, Huffman, formas literales). La base para cualquier cliente, servidor o proxy HTTP/2."
-status: undocumented
+status: partial
 locale: "es"
 canonicalId: "stdlib/http2"
-canonicalSha256: "b1d3c713bcadc0cb"
+canonicalSha256: "b6fd890d41203a47"
 slug: "/es/docs/stdlib/http2"
 ---
 

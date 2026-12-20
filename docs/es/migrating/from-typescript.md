@@ -4,7 +4,7 @@ title: Desde TypeScript
 description: Para desarrolladores web — un mapeo de alto nivel de los conceptos de TS a Verum.
 locale: "es"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "c8066fed09c807cb"
+canonicalSha256: "6d9967f93a8ba0c4"
 slug: "/es/docs/migrating/from-typescript"
 ---
 
@@ -45,7 +45,7 @@ tras la verificación.
 | `throw new Error("msg")` | `throw Error.new("msg")` (en una `fn` declarada con `throws`) |
 | `try / catch / finally` | `try { } recover { } finally { }` |
 | `import { foo } from "bar"` | `mount bar.foo` (o `mount bar.{foo, baz}`) |
-| `export default` | `pub fn / type / const` |
+| `export default` | `public fn / type / const` |
 | `JSON.parse(s)` | `parse_json(&s) -> Result<Data, DataError>` |
 | `JSON.stringify(v)` | `json::to_string(&v)` |
 | plantilla literal `` `hi ${x}` `` | `f"hi {x}"` (literal de formato) |
@@ -206,8 +206,8 @@ Verum:
 ```verum
 mount .self.util.{foo, bar};
 
-pub type Foo is { ... };
-pub const BAR: Int = 42;
+public type Foo is { ... };
+public const BAR: Int = 42;
 ```
 
 Sin exportaciones por defecto — solo exportaciones con nombre. `.self` para el cog actual;

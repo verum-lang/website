@@ -4,7 +4,7 @@ title: Напишіть парсер з нуля
 description: "Комбінаторний розбір зі зрізами `&Text` та результатами з типами-уточненнями."
 locale: "uk"
 canonicalId: "tutorials/parser"
-canonicalSha256: "9ba2eadfb266d5e4"
+canonicalSha256: "bc868581eee67029"
 slug: "/uk/docs/tutorials/parser"
 ---
 
@@ -36,10 +36,10 @@ number = integer | float
 ```verum
 /// Парсер споживає зріз, починаючи з `pos`, і повертає або
 /// `Some((value, new_pos))`, або `None` (збігу в цій позиції немає).
-pub type Parser<T> = fn(input: &Text, pos: Int) -> Maybe<(T, Int)>;
+public type Parser<T> is fn(input: &Text, pos: Int) -> Maybe<(T, Int)>;
 
 /// Наше AST.
-pub type Expr is
+public type Expr is
     | Num(Float)
     | Add  { left: Heap<Expr>, right: Heap<Expr> }
     | Sub  { left: Heap<Expr>, right: Heap<Expr> }
@@ -47,7 +47,7 @@ pub type Expr is
     | Div  { left: Heap<Expr>, right: Heap<Expr> };
 
 /// Помилки розбору містять позицію та повідомлення.
-pub type ParseError is { pos: Int, expected: Text };
+public type ParseError is { pos: Int, expected: Text };
 ```
 
 ## 2. Атомарні комбінатори {#2-atomic-combinators}

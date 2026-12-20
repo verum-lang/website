@@ -4,7 +4,7 @@ title: Escribe un analizador sintáctico desde cero
 description: Análisis sintáctico basado en combinadores con porciones `&Text` y resultados con tipos de refinamiento.
 locale: "es"
 canonicalId: "tutorials/parser"
-canonicalSha256: "9ba2eadfb266d5e4"
+canonicalSha256: "bc868581eee67029"
 slug: "/es/docs/tutorials/parser"
 ---
 
@@ -37,10 +37,10 @@ En el camino haremos lo siguiente:
 ```verum
 /// Un analizador sintáctico consume una porción a partir de `pos` y devuelve
 /// `Some((value, new_pos))` o `None` (sin coincidencia en esta posición).
-pub type Parser<T> = fn(input: &Text, pos: Int) -> Maybe<(T, Int)>;
+public type Parser<T> is fn(input: &Text, pos: Int) -> Maybe<(T, Int)>;
 
 /// Nuestro AST.
-pub type Expr is
+public type Expr is
     | Num(Float)
     | Add  { left: Heap<Expr>, right: Heap<Expr> }
     | Sub  { left: Heap<Expr>, right: Heap<Expr> }
@@ -48,7 +48,7 @@ pub type Expr is
     | Div  { left: Heap<Expr>, right: Heap<Expr> };
 
 /// Los errores de análisis llevan posición + mensaje.
-pub type ParseError is { pos: Int, expected: Text };
+public type ParseError is { pos: Int, expected: Text };
 ```
 
 ## 2. Combinadores atómicos {#2-atomic-combinators}

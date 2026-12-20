@@ -4,7 +4,7 @@ title: "Speichersicherheit (CBGR)"
 description: "Eine doppelt verkettete Liste auf drei Arten implementieren, um Referenzen der Stufe 0, Stufe 1 und Stufe 2 zu verstehen."
 locale: "de"
 canonicalId: "tutorials/memory-safety"
-canonicalSha256: "a672e879badad68d"
+canonicalSha256: "7d29e3f09f590e5c"
 slug: "/de/docs/tutorials/memory-safety"
 ---
 
@@ -46,13 +46,13 @@ $ cd dll
 Erstellen Sie `src/lib.vr`:
 
 ```verum
-pub type Node<T> is {
+public type Node<T> is {
     value: T,
     next:  Maybe<Heap<Node<T>>>,
     prev:  Maybe<Heap<Node<T>>>,
 };
 
-pub type DllT0<T> is {       // Stufe 0 — durchgängig einfaches &T
+public type DllT0<T> is {       // Stufe 0 — durchgängig einfaches &T
     head: Maybe<Heap<Node<T>>>,
     tail: Maybe<Heap<Node<T>>>,
     len:  Int,
@@ -71,11 +71,11 @@ Implementieren Sie die Standardvariante `DllT0`:
 mount .self.lib.*;
 
 implement<T> DllT0<T> {
-    pub fn new() -> Self {
+    public fn new() -> Self {
         Self { head: Maybe.None, tail: Maybe.None, len: 0 }
     }
 
-    pub fn push_front(&mut self, value: T) {
+    public fn push_front(&mut self, value: T) {
         let new_node = Heap.new(Node {
             value,
             next: self.head.clone(),
@@ -91,7 +91,7 @@ implement<T> DllT0<T> {
         self.len += 1;
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = &T> {
+    public fn iter(&self) -> impl Iterator<Item = &T> {
         gen{
             node.value for node in self.node_iter()
         }
@@ -149,7 +149,7 @@ sichtbar zu machen:
 
 ```verum
 // src/t1.vr
-pub fn sum_t1(list: &checked DllT0<Int>) -> Int {
+public fn sum_t1(list: &checked DllT0<Int>) -> Int {
     let mut total = 0;
     for &v in list.iter() {
         total += v;
@@ -177,27 +177,27 @@ wechseln Sie auf Stufe 2:
 ```verum
 // src/t2.vr
 @repr(C)
-pub type RawNode<T> is {
+public type RawNode<T> is {
     value: T,
     next:  *mut RawNode<T>,
     prev:  *mut RawNode<T>,
 };
 
 @repr(C)
-pub type RawDll<T> is {
+public type RawDll<T> is {
     head: *mut RawNode<T>,
     tail: *mut RawNode<T>,
     len:  Int,
 };
 
 implement<T> RawDll<T> {
-    pub fn new() -> Self {
+    public fn new() -> Self {
         Self { head: null_mut(), tail: null_mut(), len: 0 }
     }
 
     // SAFETY: `value` muss zum Lesen gültig sein; Aufruf nur im Exklusivzugriff;
     //         es dürfen keine externen Referenzen auf `self.head` existieren.
-    pub unsafe fn push_front(&mut self, value: T) {
+    public unsafe fn push_front(&mut self, value: T) {
         let layout = Layout.new<RawNode<T>>();
         let new_node: *mut RawNode<T> = alloc(layout) as *mut _;
         *new_node = RawNode { value, next: self.head, prev: null_mut() };

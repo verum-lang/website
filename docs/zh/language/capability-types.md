@@ -4,7 +4,7 @@ title: 能力类型
 description: "使用 `T with [Read, Write, ...]` 实现类型安全的能力衰减。"
 locale: "zh"
 canonicalId: "language/capability-types"
-canonicalSha256: "22e3e5850a5b55eb"
+canonicalSha256: "2ed17863073773bb"
 slug: "/zh/docs/language/capability-types"
 ---
 
@@ -116,11 +116,11 @@ type DatabaseTxScope  is Database with [Read, Write, Transaction];
 随后，函数边界便可以使用这个窄化后的名称：
 
 ```verum
-pub fn rates(db: DatabaseReadOnly) -> List<Rate> {
+public fn rates(db: DatabaseReadOnly) -> List<Rate> {
     db.query("SELECT ...").rows()
 }
 
-pub fn migrate(db: &mut DatabaseFull)
+public fn migrate(db: &mut DatabaseFull)
     using [MigrationLog]
 {
     with_transaction(db, |c| {
@@ -205,7 +205,7 @@ fn count_lines(f: FileRead) -> Int {
 ```verum
 type DbAdmin is Database with [Read, Write, Admin];
 
-pub fn migrate_v3(db: DbAdmin) using [Logger] {
+public fn migrate_v3(db: DbAdmin) using [Logger] {
     db.write("CREATE TABLE ...");
     db.write("ALTER ROLE ...");
 }

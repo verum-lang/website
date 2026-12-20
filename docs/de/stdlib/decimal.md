@@ -2,11 +2,11 @@
 sidebar_position: 17
 title: "core.text.numeric.decimal — Festkomma-Dezimalarithmetik"
 description: "Grundlegender Decimal-Typ mit fester Genauigkeit für Geld-, Finanz- und verlustfreie numerische Arbeitslasten. Parsen / Formatieren / Addieren / Subtrahieren / Multiplizieren / Dividieren / Vergleichen mit kaufmännischer Rundungssemantik (Banker's Rounding)."
-status: undocumented
+status: partial
 slug: "/de/docs/stdlib/decimal"
 locale: "de"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "ee5e03876dc8249d"
+canonicalSha256: "7f13afb4221cb327"
 ---
 
 # `core.text.numeric.decimal` {#core-text-numeric-decimal}

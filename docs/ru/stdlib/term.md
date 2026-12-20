@@ -2,10 +2,10 @@
 sidebar_position: 4
 title: term
 description: "7-уровневый TUI-фреймворк — низкоуровневый ввод-вывод, события, стили, рендеринг, компоновка, виджеты, приложение."
-status: undocumented
+status: partial
 locale: "ru"
 canonicalId: "stdlib/term"
-canonicalSha256: "ea62205319080659"
+canonicalSha256: "f79d3c058b75305b"
 slug: "/ru/docs/stdlib/term"
 ---
 

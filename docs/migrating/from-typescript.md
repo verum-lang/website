@@ -41,7 +41,7 @@ erased after verification.
 | `throw new Error("msg")` | `throw Error.new("msg")` (in a `throws`-declared fn) |
 | `try / catch / finally` | `try { } recover { } finally { }` |
 | `import { foo } from "bar"` | `mount bar.foo` (or `mount bar.{foo, baz}`) |
-| `export default` | `pub fn / type / const` |
+| `export default` | `public fn / type / const` |
 | `JSON.parse(s)` | `parse_json(&s) -> Result<Data, DataError>` |
 | `JSON.stringify(v)` | `json::to_string(&v)` |
 | template literal `` `hi ${x}` `` | `f"hi {x}"` (format literal) |
@@ -202,8 +202,8 @@ Verum:
 ```verum
 mount .self.util.{foo, bar};
 
-pub type Foo is { ... };
-pub const BAR: Int = 42;
+public type Foo is { ... };
+public const BAR: Int = 42;
 ```
 
 No default exports — named exports only. `.self` for current cog;

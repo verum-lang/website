@@ -16,7 +16,7 @@ field of a record.
 mount core.meta.*;
 
 @meta_macro
-pub meta fn derive_display_all<T>() -> TokenStream
+public meta fn derive_display_all<T>() -> TokenStream
     using [TypeInfo, AstAccess, CompileDiag]
 {
     let name = TypeInfo.name_of<T>();
@@ -95,7 +95,7 @@ Use compiler diagnostics and check the resulting declaration behavior with
 
 ```verum
 @meta_macro
-pub meta fn derive_getters<T>() -> TokenStream
+public meta fn derive_getters<T>() -> TokenStream
     using [TypeInfo, AstAccess]
 {
     let name = TypeInfo.name_of<T>();
@@ -103,7 +103,7 @@ pub meta fn derive_getters<T>() -> TokenStream
 
     let getters: List<TokenStream> = fields.iter().map(|f| {
         quote {
-            pub fn ${f.name}(&self) -> ${f.type_name} {
+            public fn ${f.name}(&self) -> ${f.type_name} {
                 self.${f.name}.clone()
             }
         }

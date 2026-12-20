@@ -4,7 +4,7 @@ title: Лучшие практики
 description: Паттерны, к которым приходят стандартная библиотека и промышленный код на Verum.
 locale: "ru"
 canonicalId: "guides/best-practices"
-canonicalSha256: "6c04cc007859295e"
+canonicalSha256: "d214b10ea179bef4"
 slug: "/ru/docs/guides/best-practices"
 ---
 
@@ -141,7 +141,7 @@ for x in xs.iter() {
 оставляйте тестовый код в основном модуле без ограничения `@cfg(test)`.
 
 ```verum
-pub fn parse_date(s: &Text) -> Result<Date, ParseError> { ... }
+public fn parse_date(s: &Text) -> Result<Date, ParseError> { ... }
 
 @cfg(test)
 module tests {
@@ -182,7 +182,7 @@ fn bench_fibonacci_iter(b: &mut Bencher) {
 
 ## Документация — первоклассный результат работы {#documentation-is-a-first-class-deliverable}
 
-Ставьте `///` перед каждым `pub`-элементом. Добавляйте короткий пример, если
+Ставьте `///` перед каждым `public`-элементом. Добавляйте короткий пример, если
 сигнатура не объясняет всё сама по себе. Генератор документации (`verum doc`)
 извлекает их в удобный сайт с навигацией.
 

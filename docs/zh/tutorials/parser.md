@@ -4,7 +4,7 @@ title: 从零编写解析器
 description: "使用 &Text 切片与精化类型结果实现组合子风格解析。"
 locale: "zh"
 canonicalId: "tutorials/parser"
-canonicalSha256: "9ba2eadfb266d5e4"
+canonicalSha256: "bc868581eee67029"
 slug: "/zh/docs/tutorials/parser"
 ---
 
@@ -35,10 +35,10 @@ number = integer | float
 ```verum
 /// 解析器从 `pos` 开始消费切片，返回
 /// `Some((value, new_pos))` 或 `None`（当前位置不匹配）。
-pub type Parser<T> = fn(input: &Text, pos: Int) -> Maybe<(T, Int)>;
+public type Parser<T> is fn(input: &Text, pos: Int) -> Maybe<(T, Int)>;
 
 /// 我们的 AST。
-pub type Expr is
+public type Expr is
     | Num(Float)
     | Add  { left: Heap<Expr>, right: Heap<Expr> }
     | Sub  { left: Heap<Expr>, right: Heap<Expr> }
@@ -46,7 +46,7 @@ pub type Expr is
     | Div  { left: Heap<Expr>, right: Heap<Expr> };
 
 /// 解析错误携带位置与期望信息。
-pub type ParseError is { pos: Int, expected: Text };
+public type ParseError is { pos: Int, expected: Text };
 ```
 
 ## 2. 原子组合子 {#2-atomic-combinators}

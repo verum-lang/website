@@ -3,7 +3,7 @@ title: HTTP 服务端
 description: 最小化的类型化 HTTP 服务端 — 路由、上下文依赖注入、优雅停机、中间件与 TLS。
 locale: "zh"
 canonicalId: "cookbook/http-server"
-canonicalSha256: "074aa926cc85e9d4"
+canonicalSha256: "012f72b190edea47"
 slug: "/zh/docs/cookbook/http-server"
 ---
 
@@ -265,10 +265,10 @@ nursery {
 一个简单的中间件链模式：
 
 ```verum
-type Middleware = fn(Request, Next) -> Future<Output = Result<Response, Error>>
+type Middleware is fn(Request, Next) -> Future<Output = Result<Response, Error>>
     using [Database, Logger];
 
-type Next = fn(Request) -> Future<Output = Result<Response, Error>>
+type Next is fn(Request) -> Future<Output = Result<Response, Error>>
     using [Database, Logger];
 
 async fn with_logging(req: Request, next: Next) -> Result<Response, Error>

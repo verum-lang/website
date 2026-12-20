@@ -4,7 +4,7 @@ title: Напишите парсер с нуля
 description: Комбинаторный разбор со срезами &Text и результатами с типами-уточнениями.
 locale: "ru"
 canonicalId: "tutorials/parser"
-canonicalSha256: "9ba2eadfb266d5e4"
+canonicalSha256: "bc868581eee67029"
 slug: "/ru/docs/tutorials/parser"
 ---
 
@@ -37,10 +37,10 @@ number = integer | float
 ```verum
 /// Парсер потребляет срез, начиная с `pos`, и возвращает либо
 /// `Some((value, new_pos))`, либо `None` (нет совпадения в этой позиции).
-pub type Parser<T> = fn(input: &Text, pos: Int) -> Maybe<(T, Int)>;
+public type Parser<T> is fn(input: &Text, pos: Int) -> Maybe<(T, Int)>;
 
 /// Наше AST.
-pub type Expr is
+public type Expr is
     | Num(Float)
     | Add  { left: Heap<Expr>, right: Heap<Expr> }
     | Sub  { left: Heap<Expr>, right: Heap<Expr> }
@@ -48,7 +48,7 @@ pub type Expr is
     | Div  { left: Heap<Expr>, right: Heap<Expr> };
 
 /// Ошибки разбора содержат позицию и ожидаемый токен.
-pub type ParseError is { pos: Int, expected: Text };
+public type ParseError is { pos: Int, expected: Text };
 ```
 
 ## 2. Атомарные комбинаторы {#2-atomic-combinators}

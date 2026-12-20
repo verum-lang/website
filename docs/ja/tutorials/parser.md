@@ -4,7 +4,7 @@ title: "パーサーをゼロから書く"
 description: "`&Text` スライスと篩型付きの結果を用いたコンビネータースタイルの構文解析。"
 locale: "ja"
 canonicalId: "tutorials/parser"
-canonicalSha256: "9ba2eadfb266d5e4"
+canonicalSha256: "bc868581eee67029"
 slug: "/ja/docs/tutorials/parser"
 ---
 
@@ -35,10 +35,10 @@ number = integer | float
 ```verum
 /// パーサーは `pos` から始まるスライスを消費し、
 /// `Some((value, new_pos))` または `None`（この位置で一致しない場合）を返します。
-pub type Parser<T> = fn(input: &Text, pos: Int) -> Maybe<(T, Int)>;
+public type Parser<T> is fn(input: &Text, pos: Int) -> Maybe<(T, Int)>;
 
 /// AST（抽象構文木）。
-pub type Expr is
+public type Expr is
     | Num(Float)
     | Add  { left: Heap<Expr>, right: Heap<Expr> }
     | Sub  { left: Heap<Expr>, right: Heap<Expr> }
@@ -46,7 +46,7 @@ pub type Expr is
     | Div  { left: Heap<Expr>, right: Heap<Expr> };
 
 /// パースエラーは位置とメッセージを保持します。
-pub type ParseError is { pos: Int, expected: Text };
+public type ParseError is { pos: Int, expected: Text };
 ```
 
 ## 2. 原子コンビネーター {#2-atomic-combinators}

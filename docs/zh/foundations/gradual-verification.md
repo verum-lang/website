@@ -4,7 +4,7 @@ title: 渐进式验证
 description: "从运行时断言到交叉验证的证明证书与一致性检查，构成十三级验证策略阶梯。"
 locale: "zh"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "109c178dda7851eb"
+canonicalSha256: "ba086265d329a12f"
 slug: "/zh/docs/foundations/gradual-verification"
 ---
 
@@ -219,19 +219,19 @@ default_timeout_ms = 500
 ```verum
 // 热点路径，施以高强度证明
 @verify(certified)
-pub fn verify_signature(msg: &[Byte], sig: &Signature, pk: &PublicKey) -> Bool
+public fn verify_signature(msg: &[Byte], sig: &Signature, pk: &PublicKey) -> Bool
     where ensures result => pk.verifies(msg, sig)
 { ... }
 
 // 领域逻辑；充分发挥 SMT 威力
 @verify(formal)
-pub fn transfer(from: &mut Account, to: &mut Account, amount: Money)
+public fn transfer(from: &mut Account, to: &mut Account, amount: Money)
     requires amount > 0
     where ensures  from.balance + to.balance == old(from.balance + to.balance)
 { ... }
 
 // 普通代码——默认 static
-pub fn format_duration(d: Duration) -> Text { ... }
+public fn format_duration(d: Duration) -> Text { ... }
 
 // 原型代码；留待后续细化
 @verify(runtime)

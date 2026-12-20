@@ -70,13 +70,13 @@ extern "C" {
     fn foo_compute(xs: *const Float, len: Int, out: *mut Float) -> Int;
 }
 
-pub fn foo_init_safe() -> Result<(), Error> {
+public fn foo_init_safe() -> Result<(), Error> {
     let rc = unsafe { foo_init() };
     if rc == 0 { Result.Ok(()) }
     else { Result.Err(Error.new(&f"foo_init failed: {rc}")) }
 }
 
-pub fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
+public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
     let mut out = 0.0;
     let rc = unsafe {
         foo_compute(
@@ -227,11 +227,11 @@ extern "C" {
     fn foo_use(h: FooHandle, x: Int) -> Int;
 }
 
-pub type Foo is { h: FooHandle };
+public type Foo is { h: FooHandle };
 
 implement Foo {
-    pub fn new() -> Foo { Foo { h: unsafe { foo_new() } } }
-    pub fn use_(&self, x: Int) -> Int { unsafe { foo_use(self.h, x) } }
+    public fn new() -> Foo { Foo { h: unsafe { foo_new() } } }
+    public fn use_(&self, x: Int) -> Int { unsafe { foo_use(self.h, x) } }
 }
 
 implement Drop for Foo {

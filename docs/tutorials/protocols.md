@@ -21,26 +21,26 @@ bounds compose.
 
 ```verum
 // src/serialize.vr
-pub type Serialize is protocol {
+public type Serialize is protocol {
     fn write(&self, out: &mut SerializeBuf);
 }
 
-pub type SerializeBuf is { bytes: List<Byte> };
+public type SerializeBuf is { bytes: List<Byte> };
 
 implement SerializeBuf {
-    pub fn new() -> Self {
+    public fn new() -> Self {
         Self { bytes: List.new() }
     }
 
-    pub fn push_byte(&mut self, b: Byte) {
+    public fn push_byte(&mut self, b: Byte) {
         self.bytes.push(b);
     }
 
-    pub fn push_bytes(&mut self, b: &[Byte]) {
+    public fn push_bytes(&mut self, b: &[Byte]) {
         self.bytes.extend(b);
     }
 
-    pub fn into_bytes(self) -> List<Byte> {
+    public fn into_bytes(self) -> List<Byte> {
         self.bytes
     }
 }
@@ -169,21 +169,21 @@ to write your own derive macro — it's the same machinery.
 ## Step 7 — Add a second protocol (`Deserialize`)
 
 ```verum
-pub type Deserialize is protocol {
+public type Deserialize is protocol {
     fn read(input: &mut DeserializeBuf) -> Result<Self, DeserializeError>;
 }
 
-pub type DeserializeBuf is {
+public type DeserializeBuf is {
     bytes: List<Byte>,
     pos:   Int,
 };
 
 implement DeserializeBuf {
-    pub fn new(bytes: List<Byte>) -> Self {
+    public fn new(bytes: List<Byte>) -> Self {
         Self { bytes, pos: 0 }
     }
 
-    pub fn read_byte(&mut self) -> Result<Byte, DeserializeError> {
+    public fn read_byte(&mut self) -> Result<Byte, DeserializeError> {
         if self.pos >= self.bytes.len() {
             return Result.Err(DeserializeError.Eof);
         }
@@ -192,7 +192,7 @@ implement DeserializeBuf {
         Result.Ok(b)
     }
 
-    pub fn read_bytes(&mut self, n: Int) -> Result<&[Byte], DeserializeError> {
+    public fn read_bytes(&mut self, n: Int) -> Result<&[Byte], DeserializeError> {
         if self.pos + n > self.bytes.len() {
             return Result.Err(DeserializeError.Eof);
         }
@@ -221,7 +221,7 @@ implement Deserialize for Int {
 Combine protocols with `extends`:
 
 ```verum
-pub type Serde is protocol extends Serialize + Deserialize {
+public type Serde is protocol extends Serialize + Deserialize {
     // Any type that implements both Serialize and Deserialize
     // automatically implements Serde.
 }
@@ -243,7 +243,7 @@ Useful for demanding the whole round-trip at a boundary.
 For a protocol that produces a specific type:
 
 ```verum
-pub type Parser is protocol {
+public type Parser is protocol {
     type Output;
     fn parse(&self, input: &Text) -> Result<Self.Output, ParseError>;
 }

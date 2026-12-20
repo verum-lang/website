@@ -4,7 +4,7 @@ title: Verfeinerungstypen
 description: "Bauen Sie einen verifizierten begrenzten Ringpuffer und beobachten Sie, wie der SMT-Solver jede Invariante nachweist."
 locale: "de"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "3c62fefb6dfdbb7e"
+canonicalSha256: "6c4a549a0b258355"
 slug: "/de/docs/tutorials/refinement-types"
 ---
 
@@ -67,7 +67,7 @@ Ein Ringpuffer:
 Hier ist der Kerntyp:
 
 ```verum
-pub type RingBuffer is {
+public type RingBuffer is {
     data:     List<Int>,           // vorallokiert, immer data.len() == capacity
     capacity: Int { self > 0 },    // ungleich null
     head:     Int { 0 <= self && self < self },   // TODO — unten korrigieren
@@ -83,7 +83,7 @@ Die `TODO`s weisen darauf hin, dass sich unsere Verfeinerungstypen auf
 ## Schritt 3 — Gesamt-Record-Verfeinerungen {#step-3-whole-record-refinements}
 
 ```verum
-pub type RingBuffer is {
+public type RingBuffer is {
     data:     List<Int>,
     capacity: Int { self > 0 },
     head:     Int,
@@ -105,7 +105,7 @@ verifiziert dies bei der Konstruktion und bei jeder Mutation.
 
 ```verum
 implement RingBuffer {
-    pub fn new(capacity: Int { self > 0 }) -> Self {
+    public fn new(capacity: Int { self > 0 }) -> Self {
         Self {
             data:     List.with_capacity(capacity).fill(0, capacity),
             capacity,
@@ -132,7 +132,7 @@ Alles durch `omega` beweisbar. Der Compiler akzeptiert es.
 
 ```verum
 implement RingBuffer {
-    pub fn push(&mut self, value: Int)
+    public fn push(&mut self, value: Int)
         requires self.len < self.capacity
         ensures        self.len == old(self.len) + 1
         ensures        self.capacity == old(self.capacity)
@@ -194,7 +194,7 @@ fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
 
 ```verum
 implement RingBuffer {
-    pub fn pop(&mut self) -> Maybe<Int>
+    public fn pop(&mut self) -> Maybe<Int>
         ensures       result.is_some() => self.len == old(self.len) - 1
         ensures       result.is_none() => self.len == old(self.len)
     {
@@ -217,7 +217,7 @@ prüft jeden Zweig.
 
 ```verum
 implement RingBuffer {
-    pub fn sum(&self) -> Int {
+    public fn sum(&self) -> Int {
         let mut total = 0;
         let mut i = 0;
         while i < self.len
@@ -272,7 +272,7 @@ $ verum check
 Entfernen Sie `requires` aus `push`:
 
 ```verum
-pub fn push(&mut self, value: Int)
+public fn push(&mut self, value: Int)
     // entfernt: requires self.len < self.capacity
     ensures       self.len == old(self.len) + 1
 {

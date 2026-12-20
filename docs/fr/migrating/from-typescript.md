@@ -4,7 +4,7 @@ title: Depuis TypeScript
 description: Pour les développeurs web — vue d'ensemble de la correspondance des concepts TS vers Verum.
 locale: "fr"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "c8066fed09c807cb"
+canonicalSha256: "6d9967f93a8ba0c4"
 slug: "/fr/docs/migrating/from-typescript"
 ---
 
@@ -45,7 +45,7 @@ effacés après la vérification.
 | `throw new Error("msg")` | `throw Error.new("msg")` (dans une fn déclarée `throws`) |
 | `try / catch / finally` | `try { } recover { } finally { }` |
 | `import { foo } from "bar"` | `mount bar.foo` (ou `mount bar.{foo, baz}`) |
-| `export default` | `pub fn / type / const` |
+| `export default` | `public fn / type / const` |
 | `JSON.parse(s)` | `parse_json(&s) -> Result<Data, DataError>` |
 | `JSON.stringify(v)` | `json::to_string(&v)` |
 | littéral gabarit `` `hi ${x}` `` | `f"hi {x}"` (littéral de formatage) |
@@ -206,8 +206,8 @@ Verum :
 ```verum
 mount .self.util.{foo, bar};
 
-pub type Foo is { ... };
-pub const BAR: Int = 42;
+public type Foo is { ... };
+public const BAR: Int = 42;
 ```
 
 Pas d'exports par défaut — uniquement des exports nommés. `.self` pour le cog courant ;

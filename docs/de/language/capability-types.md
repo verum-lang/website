@@ -4,7 +4,7 @@ title: Capability-Typen
 description: "Typsichere Capability-Abschwächung mit `T with [Read, Write, ...]`."
 locale: "de"
 canonicalId: "language/capability-types"
-canonicalSha256: "22e3e5850a5b55eb"
+canonicalSha256: "2ed17863073773bb"
 slug: "/de/docs/language/capability-types"
 ---
 
@@ -116,11 +116,11 @@ Das Präfix ist nur eine Namenskonvention; es hat keine Laufzeitbedeutung. Was d
 Eine Funktionsgrenze kann dann mit dem eingeschränkten Namen arbeiten:
 
 ```verum
-pub fn rates(db: DatabaseReadOnly) -> List<Rate> {
+public fn rates(db: DatabaseReadOnly) -> List<Rate> {
     db.query("SELECT ...").rows()
 }
 
-pub fn migrate(db: &mut DatabaseFull)
+public fn migrate(db: &mut DatabaseFull)
     using [MigrationLog]
 {
     with_transaction(db, |c| {
@@ -205,7 +205,7 @@ fn count_lines(f: FileRead) -> Int {
 ```verum
 type DbAdmin is Database with [Read, Write, Admin];
 
-pub fn migrate_v3(db: DbAdmin) using [Logger] {
+public fn migrate_v3(db: DbAdmin) using [Logger] {
     db.write("CREATE TABLE ...");
     db.write("ALTER ROLE ...");
 }

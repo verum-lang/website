@@ -2,11 +2,11 @@
 sidebar_position: 17
 title: "core.text.numeric.decimal — 固定精度十進演算"
 description: "金額・金融計算・無損失数値ワークロード向けの基盤的な固定精度 Decimal 型。銀行丸め（偶数丸め）セマンティクスを備えたパース・文字列化・加減乗除・比較を提供します。"
-status: undocumented
+status: partial
 slug: "/ja/docs/stdlib/decimal"
 locale: "ja"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "ee5e03876dc8249d"
+canonicalSha256: "7f13afb4221cb327"
 ---
 
 # `core.text.numeric.decimal` {#core-text-numeric-decimal}

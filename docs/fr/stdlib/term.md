@@ -2,10 +2,10 @@
 sidebar_position: 4
 title: term
 description: "Framework TUI en 7 couches — E/S brutes, événements, style, rendu, mise en page, widgets, application."
-status: undocumented
+status: partial
 locale: "fr"
 canonicalId: "stdlib/term"
-canonicalSha256: "ea62205319080659"
+canonicalSha256: "f79d3c058b75305b"
 slug: "/fr/docs/stdlib/term"
 ---
 

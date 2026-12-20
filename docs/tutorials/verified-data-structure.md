@@ -21,7 +21,7 @@ mount core.collections.List;
 
 /// A refinement-typed sorted list: every operation preserves
 /// `xs[i] <= xs[i+1]`.
-pub type SortedList<T: Ord> is List<T> { is_sorted(self) };
+public type SortedList<T: Ord> is List<T> { is_sorted(self) };
 
 /// The named predicate — reflectable into SMT.
 public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {

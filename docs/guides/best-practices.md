@@ -137,7 +137,7 @@ accumulate test-only code in the main source without an `@cfg(test)`
 gate.
 
 ```verum
-pub fn parse_date(s: &Text) -> Result<Date, ParseError> { ... }
+public fn parse_date(s: &Text) -> Result<Date, ParseError> { ... }
 
 @cfg(test)
 module tests {
@@ -178,7 +178,7 @@ constructor-heavy code unless that's what you're measuring.
 
 ## Documentation is a first-class deliverable
 
-`///` on every `pub` item. Include a short example when the signature
+`///` on every `public` item. Include a short example when the signature
 isn't self-explanatory. The docgen (`verum doc`) extracts these into
 a navigable site.
 

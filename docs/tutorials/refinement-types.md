@@ -63,7 +63,7 @@ A ring buffer:
 Here's the core type:
 
 ```verum
-pub type RingBuffer is {
+public type RingBuffer is {
     data:     List<Int>,           // preallocated, always data.len() == capacity
     capacity: Int { self > 0 },    // non-zero
     head:     Int { 0 <= self && self < self },   // TODO — fix below
@@ -80,7 +80,7 @@ refinement**.
 ## Step 3 — Whole-record refinements
 
 ```verum
-pub type RingBuffer is {
+public type RingBuffer is {
     data:     List<Int>,
     capacity: Int { self > 0 },
     head:     Int,
@@ -102,7 +102,7 @@ will verify this at construction and every mutation.
 
 ```verum
 implement RingBuffer {
-    pub fn new(capacity: Int { self > 0 }) -> Self {
+    public fn new(capacity: Int { self > 0 }) -> Self {
         Self {
             data:     List.with_capacity(capacity).fill(0, capacity),
             capacity,
@@ -129,7 +129,7 @@ All provable by `omega`. The compiler accepts it.
 
 ```verum
 implement RingBuffer {
-    pub fn push(&mut self, value: Int)
+    public fn push(&mut self, value: Int)
         requires self.len < self.capacity
         ensures        self.len == old(self.len) + 1
         ensures        self.capacity == old(self.capacity)
@@ -191,7 +191,7 @@ fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
 
 ```verum
 implement RingBuffer {
-    pub fn pop(&mut self) -> Maybe<Int>
+    public fn pop(&mut self) -> Maybe<Int>
         ensures       result.is_some() => self.len == old(self.len) - 1
         ensures       result.is_none() => self.len == old(self.len)
     {
@@ -214,7 +214,7 @@ solver checks each branch.
 
 ```verum
 implement RingBuffer {
-    pub fn sum(&self) -> Int {
+    public fn sum(&self) -> Int {
         let mut total = 0;
         let mut i = 0;
         while i < self.len
@@ -269,7 +269,7 @@ $ verum check
 Remove the `requires` from `push`:
 
 ```verum
-pub fn push(&mut self, value: Int)
+public fn push(&mut self, value: Int)
     // removed: requires self.len < self.capacity
     ensures       self.len == old(self.len) + 1
 {

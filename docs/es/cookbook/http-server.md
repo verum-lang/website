@@ -3,7 +3,7 @@ title: Servidor HTTP
 description: Un servidor HTTP mínimo y tipado — enrutamiento, inyección de dependencias por contexto, apagado ordenado, middleware y TLS.
 locale: "es"
 canonicalId: "cookbook/http-server"
-canonicalSha256: "074aa926cc85e9d4"
+canonicalSha256: "012f72b190edea47"
 slug: "/es/docs/cookbook/http-server"
 ---
 
@@ -314,10 +314,10 @@ el semáforo libera un permiso.
 Un patrón simple de cadena de middleware:
 
 ```verum
-type Middleware = fn(Request, Next) -> Future<Output = Result<Response, Error>>
+type Middleware is fn(Request, Next) -> Future<Output = Result<Response, Error>>
     using [Database, Logger];
 
-type Next = fn(Request) -> Future<Output = Result<Response, Error>>
+type Next is fn(Request) -> Future<Output = Result<Response, Error>>
     using [Database, Logger];
 
 async fn with_logging(req: Request, next: Next) -> Result<Response, Error>

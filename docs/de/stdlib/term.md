@@ -2,10 +2,10 @@
 sidebar_position: 4
 title: term
 description: "7-Schichten-TUI-Framework — Rohe E/A, Ereignisse, Stil, Rendering, Layout, Widgets, App."
-status: undocumented
+status: partial
 locale: "de"
 canonicalId: "stdlib/term"
-canonicalSha256: "ea62205319080659"
+canonicalSha256: "f79d3c058b75305b"
 slug: "/de/docs/stdlib/term"
 ---
 

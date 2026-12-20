@@ -2,10 +2,10 @@
 sidebar_position: 4
 title: term
 description: "7-рівневий TUI-фреймворк — сирий ввід-вивід, події, стиль, рендеринг, компонування, віджети, застосунки."
-status: undocumented
+status: partial
 locale: "uk"
 canonicalId: "stdlib/term"
-canonicalSha256: "ea62205319080659"
+canonicalSha256: "f79d3c058b75305b"
 slug: "/uk/docs/stdlib/term"
 ---
 

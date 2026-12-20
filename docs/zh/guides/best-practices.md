@@ -4,7 +4,7 @@ title: 最佳实践
 description: 标准库与生产级 Verum 代码共同遵循的设计模式。
 locale: "zh"
 canonicalId: "guides/best-practices"
-canonicalSha256: "6c04cc007859295e"
+canonicalSha256: "d214b10ea179bef4"
 slug: "/zh/docs/guides/best-practices"
 ---
 
@@ -112,7 +112,7 @@ for x in xs.iter() {
 使用 `@test` 的单元测试放在被测代码的同一文件中（或同级 `_test.vr` 文件中）。集成测试放在 `tests/` 目录下。切勿在未加 `@cfg(test)` 条件编译门控的情况下，将仅用于测试的代码留在主源码中。
 
 ```verum
-pub fn parse_date(s: &Text) -> Result<Date, ParseError> { ... }
+public fn parse_date(s: &Text) -> Result<Date, ParseError> { ... }
 
 @cfg(test)
 module tests {
@@ -150,7 +150,7 @@ fn bench_fibonacci_iter(b: &mut Bencher) {
 
 ## 文档是一等交付物 {#documentation-is-a-first-class-deliverable}
 
-为每个 `pub` 项编写 `///` 文档注释。当函数签名不能自明其意时，附上一个简短示例。文档生成器（`verum doc`）会将它们提取并构建为可浏览的站点。
+为每个 `public` 项编写 `///` 文档注释。当函数签名不能自明其意时，附上一个简短示例。文档生成器（`verum doc`）会将它们提取并构建为可浏览的站点。
 
 ## 组织 cog 包结构 {#organising-a-cog}
 

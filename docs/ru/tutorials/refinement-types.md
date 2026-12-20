@@ -4,7 +4,7 @@ title: Типы-уточнения
 description: Постройте верифицированный ограниченный кольцевой буфер и посмотрите, как SMT-решатель доказывает каждый инвариант.
 locale: "ru"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "3c62fefb6dfdbb7e"
+canonicalSha256: "6c4a549a0b258355"
 slug: "/ru/docs/tutorials/refinement-types"
 ---
 
@@ -67,7 +67,7 @@ fn main() {
 Вот базовый тип:
 
 ```verum
-pub type RingBuffer is {
+public type RingBuffer is {
     data:     List<Int>,           // выделен заранее, всегда data.len() == capacity
     capacity: Int { self > 0 },    // ненулевая
     head:     Int { 0 <= self && self < self },   // TODO — исправить ниже
@@ -83,7 +83,7 @@ pub type RingBuffer is {
 ## Шаг 3 — Уточнения всей записи {#step-3-whole-record-refinements}
 
 ```verum
-pub type RingBuffer is {
+public type RingBuffer is {
     data:     List<Int>,
     capacity: Int { self > 0 },
     head:     Int,
@@ -105,7 +105,7 @@ where self.data.len() == self.capacity,
 
 ```verum
 implement RingBuffer {
-    pub fn new(capacity: Int { self > 0 }) -> Self {
+    public fn new(capacity: Int { self > 0 }) -> Self {
         Self {
             data:     List.with_capacity(capacity).fill(0, capacity),
             capacity,
@@ -132,7 +132,7 @@ SMT-решатель должен доказать **все пять** инва�
 
 ```verum
 implement RingBuffer {
-    pub fn push(&mut self, value: Int)
+    public fn push(&mut self, value: Int)
         requires self.len < self.capacity
         ensures        self.len == old(self.len) + 1
         ensures        self.capacity == old(self.capacity)
@@ -194,7 +194,7 @@ fn push_if_space(buf: &mut RingBuffer, value: Int) -> Bool {
 
 ```verum
 implement RingBuffer {
-    pub fn pop(&mut self) -> Maybe<Int>
+    public fn pop(&mut self) -> Maybe<Int>
         ensures       result.is_some() => self.len == old(self.len) - 1
         ensures       result.is_none() => self.len == old(self.len)
     {
@@ -217,7 +217,7 @@ implement RingBuffer {
 
 ```verum
 implement RingBuffer {
-    pub fn sum(&self) -> Int {
+    public fn sum(&self) -> Int {
         let mut total = 0;
         let mut i = 0;
         while i < self.len
@@ -272,7 +272,7 @@ $ verum check
 Уберите `requires` у `push`:
 
 ```verum
-pub fn push(&mut self, value: Int)
+public fn push(&mut self, value: Int)
     // убрано: requires self.len < self.capacity
     ensures       self.len == old(self.len) + 1
 {

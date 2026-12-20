@@ -2,10 +2,10 @@
 sidebar_position: 4
 title: term
 description: "7 层 TUI 框架 —— 原始 I/O、事件、样式、渲染、布局、组件与应用程序。"
-status: undocumented
+status: partial
 locale: "zh"
 canonicalId: "stdlib/term"
-canonicalSha256: "ea62205319080659"
+canonicalSha256: "f79d3c058b75305b"
 slug: "/zh/docs/stdlib/term"
 ---
 

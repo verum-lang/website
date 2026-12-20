@@ -4,7 +4,7 @@ title: Верифицированная структура данных
 description: Реализуйте отсортированный список — и докажите инвариант сортировки с помощью SMT.
 locale: "ru"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "a905bff197cca8f5"
+canonicalSha256: "496cb43a04995bb3"
 slug: "/ru/docs/tutorials/verified-data-structure"
 ---
 
@@ -25,7 +25,7 @@ mount core.collections.List;
 
 /// Отсортированный список с типом-уточнением: каждая операция сохраняет
 /// `xs[i] <= xs[i+1]`.
-pub type SortedList<T: Ord> is List<T> { is_sorted(self) };
+public type SortedList<T: Ord> is List<T> { is_sorted(self) };
 
 /// Именованный предикат — отражаемый (reflectable) в SMT.
 public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {

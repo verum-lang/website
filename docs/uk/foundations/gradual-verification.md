@@ -4,7 +4,7 @@ title: "Поступова верифікація"
 description: "Драбина з тринадцяти стратегій — від перевірок під час виконання до перехресно валідованих сертифікатів доведення та перевірок когерентності."
 locale: "uk"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "109c178dda7851eb"
+canonicalSha256: "ba086265d329a12f"
 slug: "/uk/docs/foundations/gradual-verification"
 ---
 
@@ -296,19 +296,19 @@ default_timeout_ms = 500
 ```verum
 // Гарячий шлях, агресивно доведений
 @verify(certified)
-pub fn verify_signature(msg: &[Byte], sig: &Signature, pk: &PublicKey) -> Bool
+public fn verify_signature(msg: &[Byte], sig: &Signature, pk: &PublicKey) -> Bool
     where ensures result => pk.verifies(msg, sig)
 { ... }
 
 // Доменна логіка; SMT на повну потужність
 @verify(formal)
-pub fn transfer(from: &mut Account, to: &mut Account, amount: Money)
+public fn transfer(from: &mut Account, to: &mut Account, amount: Money)
     requires amount > 0
     where ensures  from.balance + to.balance == old(from.balance + to.balance)
 { ... }
 
 // Звичайний код — static за замовчуванням
-pub fn format_duration(d: Duration) -> Text { ... }
+public fn format_duration(d: Duration) -> Text { ... }
 
 // Прототипний код; уточнимо пізніше
 @verify(runtime)

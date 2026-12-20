@@ -3,7 +3,7 @@ title: Ein Derive schreiben
 description: Eine kleine `meta fn`, die eine Protokollimplementierung generiert.
 locale: "de"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "957a863a1e5b278b"
+canonicalSha256: "4ef4f7d40ac1dc0e"
 slug: "/de/docs/cookbook/write-a-derive"
 ---
 
@@ -20,7 +20,7 @@ Feld eines Records ausgibt.
 mount core.meta.*;
 
 @meta_macro
-pub meta fn derive_display_all<T>() -> TokenStream
+public meta fn derive_display_all<T>() -> TokenStream
     using [TypeInfo, AstAccess, CompileDiag]
 {
     let name = TypeInfo.name_of<T>();
@@ -99,7 +99,7 @@ Sie das resultierende Deklarationsverhalten mit `verum check` und `verum run`.
 
 ```verum
 @meta_macro
-pub meta fn derive_getters<T>() -> TokenStream
+public meta fn derive_getters<T>() -> TokenStream
     using [TypeInfo, AstAccess]
 {
     let name = TypeInfo.name_of<T>();
@@ -107,7 +107,7 @@ pub meta fn derive_getters<T>() -> TokenStream
 
     let getters: List<TokenStream> = fields.iter().map(|f| {
         quote {
-            pub fn ${f.name}(&self) -> ${f.type_name} {
+            public fn ${f.name}(&self) -> ${f.type_name} {
                 self.${f.name}.clone()
             }
         }

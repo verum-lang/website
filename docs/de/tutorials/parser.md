@@ -4,7 +4,7 @@ title: Einen Parser von Grund auf schreiben
 description: "Kombinator-basiertes Parsing mit `&Text`-Slices und Ergebnissen mit Verfeinerungstypen."
 locale: "de"
 canonicalId: "tutorials/parser"
-canonicalSha256: "9ba2eadfb266d5e4"
+canonicalSha256: "bc868581eee67029"
 slug: "/de/docs/tutorials/parser"
 ---
 
@@ -37,10 +37,10 @@ Dabei werden wir:
 ```verum
 /// Ein Parser konsumiert einen Slice ab `pos` und gibt entweder
 /// `Some((value, new_pos))` oder `None` (kein Treffer an dieser Position) zurück.
-pub type Parser<T> = fn(input: &Text, pos: Int) -> Maybe<(T, Int)>;
+public type Parser<T> is fn(input: &Text, pos: Int) -> Maybe<(T, Int)>;
 
 /// Unser AST.
-pub type Expr is
+public type Expr is
     | Num(Float)
     | Add  { left: Heap<Expr>, right: Heap<Expr> }
     | Sub  { left: Heap<Expr>, right: Heap<Expr> }
@@ -48,7 +48,7 @@ pub type Expr is
     | Div  { left: Heap<Expr>, right: Heap<Expr> };
 
 /// Parse-Fehler tragen Position + Erwartung.
-pub type ParseError is { pos: Int, expected: Text };
+public type ParseError is { pos: Int, expected: Text };
 ```
 
 ## 2. Atomare Kombinatoren {#2-atomic-combinators}

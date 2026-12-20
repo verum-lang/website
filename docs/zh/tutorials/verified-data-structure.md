@@ -4,7 +4,7 @@ title: 已验证的数据结构
 description: "实现一个有序列表——并使用 SMT 证明其排序不变量。"
 locale: "zh"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "a905bff197cca8f5"
+canonicalSha256: "496cb43a04995bb3"
 slug: "/zh/docs/tutorials/verified-data-structure"
 ---
 
@@ -23,7 +23,7 @@ mount core.collections.List;
 
 /// 带精化类型的有序列表：每次操作都保持
 /// `xs[i] <= xs[i+1]`。
-pub type SortedList<T: Ord> is List<T> { is_sorted(self) };
+public type SortedList<T: Ord> is List<T> { is_sorted(self) };
 
 /// 具名谓词 — 可反射至 SMT。
 public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {

@@ -3,7 +3,7 @@ title: derive を書く
 description: "プロトコル実装を生成する小さな `meta fn` です。"
 locale: "ja"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "957a863a1e5b278b"
+canonicalSha256: "4ef4f7d40ac1dc0e"
 slug: "/ja/docs/cookbook/write-a-derive"
 ---
 
@@ -19,7 +19,7 @@ slug: "/ja/docs/cookbook/write-a-derive"
 mount core.meta.*;
 
 @meta_macro
-pub meta fn derive_display_all<T>() -> TokenStream
+public meta fn derive_display_all<T>() -> TokenStream
     using [TypeInfo, AstAccess, CompileDiag]
 {
     let name = TypeInfo.name_of<T>();
@@ -93,7 +93,7 @@ fn main() {
 
 ```verum
 @meta_macro
-pub meta fn derive_getters<T>() -> TokenStream
+public meta fn derive_getters<T>() -> TokenStream
     using [TypeInfo, AstAccess]
 {
     let name = TypeInfo.name_of<T>();
@@ -101,7 +101,7 @@ pub meta fn derive_getters<T>() -> TokenStream
 
     let getters: List<TokenStream> = fields.iter().map(|f| {
         quote {
-            pub fn ${f.name}(&self) -> ${f.type_name} {
+            public fn ${f.name}(&self) -> ${f.type_name} {
                 self.${f.name}.clone()
             }
         }

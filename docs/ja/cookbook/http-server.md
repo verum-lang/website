@@ -3,7 +3,7 @@ title: HTTP サーバー
 description: ルーティング、コンテキスト DI、グレースフルシャットダウン、ミドルウェア、TLS を備えた最小限の型付き HTTP サーバー。
 locale: "ja"
 canonicalId: "cookbook/http-server"
-canonicalSha256: "074aa926cc85e9d4"
+canonicalSha256: "012f72b190edea47"
 slug: "/ja/docs/cookbook/http-server"
 ---
 
@@ -266,10 +266,10 @@ nursery {
 シンプルなミドルウェアチェーンのパターン：
 
 ```verum
-type Middleware = fn(Request, Next) -> Future<Output = Result<Response, Error>>
+type Middleware is fn(Request, Next) -> Future<Output = Result<Response, Error>>
     using [Database, Logger];
 
-type Next = fn(Request) -> Future<Output = Result<Response, Error>>
+type Next is fn(Request) -> Future<Output = Result<Response, Error>>
     using [Database, Logger];
 
 async fn with_logging(req: Request, next: Next) -> Result<Response, Error>

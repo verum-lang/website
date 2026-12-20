@@ -4,7 +4,7 @@ title: Types de capacités
 description: Atténuation de capacités sûre par les types avec `T with [Read, Write, ...]`.
 locale: "fr"
 canonicalId: "language/capability-types"
-canonicalSha256: "22e3e5850a5b55eb"
+canonicalSha256: "2ed17863073773bb"
 slug: "/fr/docs/language/capability-types"
 ---
 
@@ -142,11 +142,11 @@ porte le sens est la liste de capacités.
 Une frontière de fonction peut alors s’exprimer à l’aide du nom restreint :
 
 ```verum
-pub fn rates(db: DatabaseReadOnly) -> List<Rate> {
+public fn rates(db: DatabaseReadOnly) -> List<Rate> {
     db.query("SELECT ...").rows()
 }
 
-pub fn migrate(db: &mut DatabaseFull)
+public fn migrate(db: &mut DatabaseFull)
     using [MigrationLog]
 {
     with_transaction(db, |c| {
@@ -242,7 +242,7 @@ fn count_lines(f: FileRead) -> Int {
 ```verum
 type DbAdmin is Database with [Read, Write, Admin];
 
-pub fn migrate_v3(db: DbAdmin) using [Logger] {
+public fn migrate_v3(db: DbAdmin) using [Logger] {
     db.write("CREATE TABLE ...");
     db.write("ALTER ROLE ...");
 }

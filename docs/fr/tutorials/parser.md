@@ -4,7 +4,7 @@ title: Écrire un parseur de zéro
 description: "Analyse syntaxique par combinateurs avec des tranches `&Text` et des résultats typés par raffinement."
 locale: "fr"
 canonicalId: "tutorials/parser"
-canonicalSha256: "9ba2eadfb266d5e4"
+canonicalSha256: "bc868581eee67029"
 slug: "/fr/docs/tutorials/parser"
 ---
 
@@ -37,10 +37,10 @@ En chemin, nous allons :
 ```verum
 /// Un parseur consomme une tranche à partir de `pos` et renvoie soit
 /// `Some((value, new_pos))` soit `None` (aucune correspondance à cette position).
-pub type Parser<T> = fn(input: &Text, pos: Int) -> Maybe<(T, Int)>;
+public type Parser<T> is fn(input: &Text, pos: Int) -> Maybe<(T, Int)>;
 
 /// Notre AST.
-pub type Expr is
+public type Expr is
     | Num(Float)
     | Add  { left: Heap<Expr>, right: Heap<Expr> }
     | Sub  { left: Heap<Expr>, right: Heap<Expr> }
@@ -48,7 +48,7 @@ pub type Expr is
     | Div  { left: Heap<Expr>, right: Heap<Expr> };
 
 /// Les erreurs d'analyse portent la position + le message.
-pub type ParseError is { pos: Int, expected: Text };
+public type ParseError is { pos: Int, expected: Text };
 ```
 
 ## 2. Combinateurs atomiques {#2-atomic-combinators}
