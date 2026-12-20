@@ -26,6 +26,12 @@ function fixture(t, mutateTitles = () => {}) {
     writeFileSync(file, data);
   }
 
+  const card = 'preview bytes';
+  const cardHash = createHash('sha256').update(card).digest('hex').slice(0, 16);
+  const cardPath = 'img/social-card.' + cardHash + '.png';
+  write('img/social-card.png', card);
+  write(cardPath, card);
+  const image = 'https://verum-lang.org/' + cardPath;
   write('CNAME', 'verum-lang.org');
   write('.nojekyll');
   for (const name of ['workspace', 'proof', 'diagnostics', 'architecture', 'commands']) {
@@ -59,7 +65,13 @@ function fixture(t, mutateTitles = () => {}) {
     for (const code of locales) {
       const file = route === '/404.html' ? path(code) : join(path(code), 'index.html');
       const canonical = 'https://verum-lang.org/' + file.replace(/^\//, '').replace(/index\.html$/, '');
-      write(file, `<html lang="${code}"><head><meta name="description" content="Page"><link rel="canonical" href="${canonical}">${links}</head>
+      write(file, `<html lang="${code}"><head><meta name="description" content="Page"><link rel="canonical" href="${canonical}">${links}
+        <meta property="og:url" content="${canonical}">
+        <meta property="og:image" content="${image}"><meta property="og:image:type" content="image/png">
+        <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+        <meta property="og:image:alt" content="Verum">
+        <meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${image}">
+        <meta name="twitter:image:alt" content="Verum"></head>
         <body>${headings}<a href="#part-2">Here</a><a href="/zh/docs/intro#part-4">Other</a></body></html>`);
     }
   }
@@ -143,4 +155,16 @@ test('uses the real Pages directory URL for relative links and checks canonical 
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /incorrect canonical URL/);
   assert.match(bad.stderr, /CNAME does not match/);
+});
+
+test('a localized page cannot reuse a stale card or advertise a second preview', (t) => {
+  const { read, write, check } = fixture(t);
+  const file = 'ja/docs/intro/index.html';
+  write(file, read(file)
+    .replace(/social-card\.[a-f0-9]{16}\.png/g, 'social-card.png')
+    .replace('</head>', '<meta property="og:image" content="https://verum-lang.org/img/social-card.png"></head>'));
+  const result = check();
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /duplicate og:image/);
+  assert.match(result.stderr, /missing or incorrect twitter:image/);
 });

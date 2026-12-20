@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 
 test('the home page serves the Verum mark, icons and social card', async ({ page, request }) => {
@@ -12,21 +14,31 @@ test('the home page serves the Verum mark, icons and social card', async ({ page
   }
 
   const card = await page.locator('meta[property="og:image"]').getAttribute('content');
-  expect(new URL(card).pathname).toBe('/img/social-card.png');
+  const asset = name => readFileSync(new URL('../static/img/' + name, import.meta.url));
+  const version = name => createHash('sha256').update(asset(name)).digest('hex').slice(0, 16);
+  const cardPath = '/img/social-card.' + version('social-card.png') + '.png';
+  expect(card).toBe('https://verum-lang.org' + cardPath);
+  await expect(page.locator('head meta[name="twitter:image"]')).toHaveAttribute('content', card);
   for (const [selector, path] of [
     ['link[rel="icon"][type="image/svg+xml"]', '/img/verum-micro.svg'],
     ['link[rel="icon"][href$=".ico"]', '/favicon.ico'],
-    ['link[rel="apple-touch-icon"]', '/img/apple-touch-icon.png'],
+    ['link[rel="icon"][type="image/png"]', '/img/favicon.' + version('favicon.png') + '.png'],
+    ['link[rel="apple-touch-icon"]', '/img/apple-touch-icon.' + version('apple-touch-icon.png') + '.png'],
   ]) {
     await expect(page.locator(selector)).toHaveAttribute('href', path);
     const response = await request.get(path);
     expect(response.ok()).toBe(true);
     expect(response.headers()['content-type']).toMatch(/^image\//);
+    const original = path.replace(/\.[a-f0-9]{16}\./, '.');
+    expect((await response.body()).equals(readFileSync(new URL('../static' + original, import.meta.url)))).toBe(true);
   }
   // Request the local build rather than fetching from the publishing domain.
   const social = await request.get(new URL(card).pathname);
   expect(social.headers()['content-type']).toContain('image/png');
   const png = await social.body();
+  expect(png.equals(asset('social-card.png'))).toBe(true);
+  const previous = await request.get('/img/social-card.png');
+  expect((await previous.body()).equals(png)).toBe(true);
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
 });
 

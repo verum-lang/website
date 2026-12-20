@@ -256,6 +256,20 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
 
   const siteUrl = config.url?.replace(/\/$/, '') ?? 'https://verum-lang.org';
 
+  // The image path changes with its bytes. Social clients can keep a
+  // preview image cached even after refreshing the document itself.
+  const card = siteUrl + '/img/social-card.bce44de7585c884c.png';
+  const cardAlt = {
+    en: 'Verum logo. A platform for verifiable systems.',
+    ru: 'Логотип Verum. Платформа для верифицируемых систем.',
+    uk: 'Логотип Verum. Платформа для систем, які можна верифікувати.',
+    es: 'Logotipo de Verum. Una plataforma para sistemas verificables.',
+    fr: 'Logo de Verum. Une plateforme pour les systèmes vérifiables.',
+    de: 'Verum-Logo. Eine Plattform für verifizierbare Systeme.',
+    ja: 'Verum のロゴ。検証可能なシステムのためのプラットフォーム。',
+    zh: 'Verum 标志。面向可验证系统的平台。',
+  }[locale];
+
   const alternateUrl = (path: string) => {
     const slash = config.trailingSlash && !path.endsWith('/') && !path.endsWith('.html');
     return siteUrl + path + (slash ? '/' : '');
@@ -263,12 +277,20 @@ export function SiteLayout({ children, document: doc, documents, config }: Lumen
 
   return (
     <PrismProvider modeStorageKey="verum-theme" defaultMode="dark" themeOverrides={verumTheme}>
-      <link rel="icon" type="image/svg+xml" href="/img/verum-micro.svg" />
       <link rel="icon" href="/favicon.ico" />
-      <link rel="apple-touch-icon" sizes="180x180" href="/img/apple-touch-icon.png" />
-      <meta property="og:image" content={`${siteUrl}/img/social-card.png`} />
+      <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon.cce4bc5b59a3afdc.png" />
+      <link rel="icon" type="image/svg+xml" sizes="any" href="/img/verum-micro.svg" />
+      <link rel="apple-touch-icon" sizes="180x180" href="/img/apple-touch-icon.73013a87b49f9b63.png" />
+      <meta property="og:site_name" content="Verum" />
+      <meta property="og:url" content={alternateUrl(hrefs[locale])} />
+      <meta property="og:image" content={card} />
+      <meta property="og:image:type" content="image/png" />
+      <meta property="og:image:width" content="1200" />
+      <meta property="og:image:height" content="630" />
+      <meta property="og:image:alt" content={cardAlt} />
       <meta name="twitter:card" content="summary_large_image" />
-      <meta name="twitter:image" content={`${siteUrl}/img/social-card.png`} />
+      <meta name="twitter:image" content={card} />
+      <meta name="twitter:image:alt" content={cardAlt} />
       {SUPPORTED_LOCALES.map((loc) => (
         <link key={loc} rel="alternate" hrefLang={LOCALE_INFO[loc].hrefLang} href={alternateUrl(hrefs[loc])} />
       ))}

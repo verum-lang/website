@@ -12,6 +12,10 @@ function fixture(change = () => {}) {
     files[path] = { path, sizeBytes: body.length, sri };
     bodies.set('/' + path.replace(/index\.html$/, ''), body);
   };
+  const card = 'preview image';
+  const hashPrefix = createHash('sha256').update(card).digest('hex').slice(0, 16);
+  add('img/social-card.png', card);
+  add('img/social-card.' + hashPrefix + '.png', card);
   const languages = {};
   for (const lang of ['en', 'ru', 'uk', 'es', 'fr', 'de', 'ja', 'zh']) {
     const prefix = lang === 'en' ? '' : lang + '/';
@@ -50,8 +54,8 @@ test('waits for the published manifest and retries only unavailable or stale fil
       if (url === '/pagefind/pagefind.ja_b32.pf_meta') return new Response('', { status: 503 });
     }
   });
-  assert.equal(count, 69);
-  assert.equal(calls.size, 70);
+  assert.equal(count, 71);
+  assert.equal(calls.size, 72);
   assert.deepEqual(delays, [2000, 2000, 2000]);
   assert.equal(calls.get('/ru/search/'), 1);
   assert.equal(calls.get('/pagefind/pagefind.ja_b32.pf_meta'), 2);
@@ -86,4 +90,12 @@ test('checks shared runtimes, language filters and full-text data independently 
   await assert.rejects(fixture((_, add) => add('pagefind/fragment/fr_duplicate.pf_fragment')).verify(), /count for fr/);
   await assert.rejects(fixture().verify(path => path.endsWith('.pf_index')
     ? new Response('', { status: 503 }) : undefined), /pf_index.*HTTP 503/);
+});
+
+test('checks both image URLs even when the HTML is current', async () => {
+  await assert.rejects(fixture().verify(path => path === '/img/social-card.png'
+    ? new Response('old card') : undefined), /social-card.png.*differs/);
+  await assert.rejects(fixture(files => {
+    delete files[Object.keys(files).find(key => /^img\/social-card\.[0-9a-f]{16}\.png$/.test(key))];
+  }).verify(), /Missing from release manifest: img\/social-card/);
 });

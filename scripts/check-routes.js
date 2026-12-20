@@ -132,6 +132,38 @@ function publicPath(route) {
   return route === '/' ? route : route + '/';
 }
 
+// A cached card can outlive the page linking to it. The old address must
+// serve the same image, and the shared URL must change whenever its bytes do.
+const card = readFileSync(join(output, 'img/social-card.png'));
+const cardHash = createHash('sha256').update(card).digest('hex').slice(0, 16);
+const cardPath = `/img/social-card.${cardHash}.png`;
+if (!readFileSync(join(output, cardPath)).equals(card)) fail('Mismatched social card images');
+
+function checkSocial(route, head) {
+  const tags = new Map();
+  for (const [tag] of head.matchAll(/<meta\b[^>]*>/gi)) {
+    const { property, name, content } = attributes(tag);
+    const key = property ?? name;
+    if (!key?.startsWith('og:') && !key?.startsWith('twitter:')) continue;
+    if (tags.has(key)) fail(route + ': duplicate ' + key);
+    tags.set(key, content);
+  }
+  for (const [tag, value] of Object.entries({
+    'og:url': origin + publicPath(route),
+    'og:image': origin + cardPath,
+    'og:image:type': 'image/png',
+    'og:image:width': '1200',
+    'og:image:height': '630',
+    'twitter:card': 'summary_large_image',
+    'twitter:image': origin + cardPath,
+  })) {
+    if (tags.get(tag) !== value) fail(route + ': missing or incorrect ' + tag);
+  }
+  if (!tags.get('og:image:alt')?.trim() || tags.get('og:image:alt') !== tags.get('twitter:image:alt')) {
+    fail(route + ': missing or inconsistent preview image description');
+  }
+}
+
 function checkLanguage(route, { locale, base }, html) {
   const lang = attributes(/<html\b[^>]*>/i.exec(html)?.[0] ?? '').lang;
   if (lang !== locale) fail(`${route}: html lang must be ${locale}, got ${lang ?? 'none'}`);
@@ -139,6 +171,7 @@ function checkLanguage(route, { locale, base }, html) {
   const seen = new Set();
   let canonical = 0;
   const head = html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] ?? '';
+  checkSocial(route, head);
   for (const [tag] of head.matchAll(/<link\b[^>]*>/gi)) {
     const { rel, hreflang, href } = attributes(tag);
     const relations = rel?.toLowerCase().split(/\s+/);

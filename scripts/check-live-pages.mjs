@@ -43,6 +43,9 @@ export async function verifyPublication(expected, request = fetch, sleep = wait)
   const metadata = JSON.parse(await checked('pagefind/pagefind-entry.json'));
   const targets = new Set(['pagefind/pagefind.js', 'pagefind/pagefind-worker.js']);
   const files = [...paths.keys()];
+  const card = await checked('img/social-card.png');
+  const versioned = 'img/social-card.' + hash(card, 'hex').slice(0, 16) + '.png';
+  if (!(await checked(versioned)).equals(card)) throw new Error('Mismatched public social cards');
   for (const locale of languages) {
     const prefix = locale === 'en' ? '' : locale + '/';
     for (const page of ['index.html', 'search/index.html', 'docs/intro/index.html']) targets.add(prefix + page);
@@ -68,7 +71,7 @@ export async function verifyPublication(expected, request = fetch, sleep = wait)
   }
 
   for (const path of targets) await checked(path);
-  return targets.size + 1;
+  return targets.size + 3; // Includes the entry and both card URLs.
 }
 
 if (import.meta.main) {
