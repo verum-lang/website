@@ -5,7 +5,7 @@ description: "Erstklassige Verifikations-API für Benutzercode — compilerinter
 status: regression-only
 locale: "de"
 canonicalId: "stdlib/verify"
-canonicalSha256: "6264fef8580c511a"
+canonicalSha256: "ba29310b6e06fe1d"
 slug: "/de/docs/stdlib/verify"
 ---
 
@@ -225,7 +225,7 @@ auszuführen.
 Verifikationspipeline des Compilers bereit. Die Pipeline selbst ist implementiert
 in:
 
-  * `crates/verum_smt/` — SMT-Solver-Dispatch (Z3-Backend)
+  * `crates/verum_smt/` — solver-agnostischer formaler Verifikations-Dispatch
   * `crates/verum_kernel/` — minimaler vertrauenswürdiger Kernel für Beweis-Replay
   * `crates/verum_verification/` — Erzeugung von Verifikationsbedingungen (VCs), Kernel-Orchestrierung
   * `crates/verum_compiler/src/phases/verification_phase.rs` — Pipeline-Integration

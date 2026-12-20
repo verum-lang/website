@@ -3,7 +3,7 @@ title: 调试 SMT 验证失败
 description: "当求解器无法证明你的义务时——一份诊断排障手册。"
 locale: "zh"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "286e11c6ea7377dd"
+canonicalSha256: "e498a9611cf152aa"
 slug: "/zh/docs/cookbook/smt-debug"
 ---
 
@@ -18,7 +18,7 @@ slug: "/zh/docs/cookbook/smt-debug"
 | `unsat` | 义务为真 | 无需操作——继续编译 |
 | `sat` + 反例 | **为假**——该义务可能被违反 | 修复代码或放宽契约 |
 | `unknown` | 无法在时限内判定 / 难度过高 | 降低该义务的复杂度 |
-| timeout | 未能在 `smt_timeout_ms` 内完成 | 简化条件或提高超时预算 |
+| timeout | 未能在 `solver_timeout_ms` 内完成 | 简化条件或提高超时预算 |
 
 ### 解读反例 {#read-the-counter-example}
 
@@ -51,16 +51,16 @@ $ VERUM_TRACE_PROOFS=1 verum verify src/stack.vr
 
 每一行都会标出所使用的策略（tactic）、面对的目标以及结果；对于 `apply`，还会额外报告引理是如何实例化的，并在失败时打印合一（unification）的两侧表达式。这能区分两种在外部看起来一模一样的失败：一种是目标*很难*，另一种是目标*缺乏约束*（因为其谓词从未被反射）。
 
-目前还没有将生成的 SMT-LIB 写入磁盘的标志。
+使用 `verum verify --dump-smt <DIR>` 可将生成的 SMT-LIB 查询保存到磁盘以供离线检查，使用 `--check-smt-formula <FILE>` 可重放单条查询。
 
 统计每条义务的耗时：
 
 ```bash
 $ verum analyze --refinement
  obligation                          routed      ms   result
- stack.push/postcond#1              smt-backend           8   unsat
- stack.push/postcond#2              smt-backend         340   unsat   ← slow
- stack.merge/postcond#3             smt-backend        72   unsat
+ stack.push/postcond#1              formal                8   unsat
+ stack.push/postcond#2              formal              340   unsat   ← slow
+ stack.merge/postcond#3             formal               72   unsat
  stack.balance/postcond#1           portfolio  800   unknown  ← problem
 ```
 

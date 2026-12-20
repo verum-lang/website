@@ -4,7 +4,7 @@ title: "Настройка производительности"
 description: "Документация Verum: настройка производительности верификации."
 locale: "ru"
 canonicalId: "verification/performance"
-canonicalSha256: "6683e0e769e6ac98"
+canonicalSha256: "70191d1de16c6b49"
 slug: "/ru/docs/verification/performance"
 ---
 
@@ -221,14 +221,17 @@ verum verify --solver portfolio --timeout 300 <target>
 
 ### 5.2 «Доказательство работает медленно в CI» {#5-2-my-proof-is-slow-in-ci}
 
-Проверьте `verum smt-info` на обеих сторонах. Расхождение версий
-решателей — самая частая причина ситуации «быстро локально, медленно
-в CI». Зафиксируйте версию решателя в `verum.toml`:
+Проверьте `verum version --verbose` и `verum smt-info` на обеих сторонах.
+Расхождение версий инструментария или различающиеся бюджеты верификации —
+самые частые причины ситуации «быстро локально, медленно в CI». Зафиксируйте
+точный релиз инструментария `verum` в CI и явно задайте бюджеты
+`[verify.profiles.ci]` в `Verum.toml`:
 
 ```toml
-[verify.solvers]
-smt-backend-version   = "4.12.2"
-smt-backend-version = "1.0.9"
+[verify.profiles.ci]
+default_strategy  = "formal"
+solver_timeout_ms = 10_000
+total_budget      = "120s"
 ```
 
 ### 5.3 «Предикат как будто ничего не значит» {#5-3-the-predicate-seems-to-mean-nothing}
@@ -366,11 +369,11 @@ Slowest obligations:
 | `VERUM_LSP_MODE`       | `--lsp-mode`            | Диагностики верификации выводятся в stdout в формате JSONL (NDJSON). |
 
 Все три работают по принципу **оплаты только при использовании**:
-решатели отсекают диагностические вызовы сразу на проверке переменной
+движки верификации отсекают диагностические вызовы сразу на проверке переменной
 окружения, поэтому конфигурация CI по умолчанию (без этих переменных)
-не несёт наблюдаемых накладных расходов. Оба бэкенда `verum_smt::backend`
+не несёт наблюдаемых накладных расходов. Все внутренние движки
 проходят через одни и те же вспомогательные функции `solver_diagnostics` —
-единый адаптер IDE может обрабатывать вывод любого бэкенда без
+единый адаптер IDE может единообразно обрабатывать диагностический вывод без
 особых случаев.
 
 ### 7.3 Дампы с возможностью воспроизведения {#7-3-round-trippable-dumps}
@@ -379,9 +382,9 @@ Slowest obligations:
 
 ```bash
 verum verify --dump-smt /tmp/queries src/
-# … запросы сохранены в /tmp/queries/smt-backend-query-*.smt2 …
+# … запросы сохранены в /tmp/queries/query-*.smt2 …
 
-verum verify --check-smt-formula /tmp/queries/smt-backend-query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/query-00042.smt2
 # sat
 ```
 

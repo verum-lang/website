@@ -3,7 +3,7 @@ title: Déboguer un échec SMT
 description: "Lorsque le solveur ne parvient pas à prouver votre obligation — un guide de diagnostic."
 locale: "fr"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "286e11c6ea7377dd"
+canonicalSha256: "e498a9611cf152aa"
 slug: "/fr/docs/cookbook/smt-debug"
 ---
 
@@ -20,7 +20,7 @@ page est votre guide d'intervention.
 | `unsat` | l'obligation est vraie | rien — la compilation continue |
 | `sat` + contre-exemple | **fausse** — l'obligation peut être violée | corrigez le code ou affaiblissez le contrat |
 | `unknown` | ne peut pas décider à temps / trop difficile | simplifiez l'obligation |
-| timeout | n'a pas terminé dans `smt_timeout_ms` | simplifiez ou augmentez le budget |
+| timeout | n'a pas terminé dans `solver_timeout_ms` | simplifiez ou augmentez le budget |
 
 ### Lire le contre-exemple {#read-the-counter-example}
 
@@ -67,16 +67,16 @@ d'échec, les deux côtés de l'unification. Cela distingue les deux
 et un but *non contraint* parce que son prédicat n'a jamais été
 réfléchi.
 
-Il n'existe actuellement aucun drapeau permettant d'écrire sur disque le SMT-LIB généré.
+Utilisez `verum verify --dump-smt <DIR>` pour enregistrer les requêtes SMT-LIB générées afin de les inspecter hors ligne, et `--check-smt-formula <FILE>` pour rejouer une requête individuelle.
 
 Mesurez le temps de chaque obligation :
 
 ```bash
 $ verum analyze --refinement
  obligation                          routed      ms   result
- stack.push/postcond#1              smt-backend           8   unsat
- stack.push/postcond#2              smt-backend         340   unsat   ← lent
- stack.merge/postcond#3             smt-backend        72   unsat
+ stack.push/postcond#1              formal                8   unsat
+ stack.push/postcond#2              formal              340   unsat   ← lent
+ stack.merge/postcond#3             formal               72   unsat
  stack.balance/postcond#1           portfolio  800   unknown  ← problème
 ```
 

@@ -4,7 +4,7 @@ title: "security — vue d'ensemble"
 description: "Primitives de sécurité de Verum — cryptographie, étiquettes de classification à l'exécution, régions, capacités, identité, secrets. Bibliothèque unifiée de niveau industriel."
 locale: "fr"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "97c51995ab6913bc"
+canonicalSha256: "11e565973d6f6691"
 slug: "/fr/docs/stdlib/security/overview"
 ---
 
@@ -154,7 +154,11 @@ Cette matrice constitue la justification concrète de l’affirmation d’une «
 
 :::caution{title="Ce que cette matrice garantit, et ce qu'elle ne garantit pas"}
 
-L’interpréteur exécute la dérivation de clé publique X25519 et le calcul du secret partagé. La génération de clés ML-KEM requiert un intrinsèque non implémenté. Le tableau ci-dessous recense les limites d’exécution des opérations de hachage, de KDF et d’AEAD.
+`X25519`, `ML-KEM`, `ML-DSA`, `SLH-DSA`, `BLS12-381`, `Halo2` et `STARK` sont
+implémentés en Verum pur sans couche intermédiaire C externe ni intrinsèques
+non enregistrées. La conformité protocolaire de bout en bout requiert toujours
+une validation distincte par algorithme et par niveau d’exécution ; consultez
+le tableau ci-dessous pour le statut actuel par primitive et par niveau.
 
 :::
 
@@ -193,12 +197,15 @@ L’interpréteur exécute la dérivation de clé publique X25519 et le calcul d
 | Poly1305 | ⚠️ Interpréteur uniquement | 5 membres de 26 bits. Exact sous l’interpréteur — `poly1305_mac` retourne une étiquette de 16 octets tous non nuls — tandis que le binaire AOT plante à `0x0` dans `Poly1305.update`, même profil que les condensats : un champ tampon `[Byte; N]` lu via le classifieur de conteneur à l’exécution. Vérifié. |
 | ChaCha20-Poly1305 AEAD | ⚠️ Interpréteur uniquement | RFC 8439. Exact sous l’interpréteur : un texte en clair de 4 octets produit un texte chiffré de 4 octets et une étiquette de 16 octets tous non nuls. Le binaire AOT plante à `0x0` dans `chacha20_block` — les deux moitiés de cette construction sont affectées individuellement (voir les deux lignes ci-dessus), et l’exécution échoue d’abord dans la moitié chiffrement. Vérifié. |
 | X25519 | Interpréteur | La dérivation de clé publique et l’accord de clé reproduisent les vecteurs RFC 7748 à partir du code source et du bytecode sérialisé. L’opération scalaire native implémente l’échelle de Montgomery. Une compilation native des méthodes publiques peut s’arrêter lors de l’abaissement des tableaux de taille fixe. |
-| ML-KEM | ❌ Non implémenté | La forme FIPS 203 est déclarée, mais `verum.pq.ml_kem_keygen` n’a aucune entrée dans le registre et `ml_kem_keygen` déclenche un trap aux DEUX niveaux. Vérifié (ML-KEM-768). |
-| ML-DSA | ❌ Non implémenté | La forme FIPS 204 est déclarée, mais `verum.pq.ml_dsa_keygen` n’a aucune entrée dans le registre et `ml_dsa_keygen` déclenche un trap aux DEUX niveaux. Vérifié (ML-DSA-65). |
-| Ed25519 | 🟡 Planifié P1 | Signatures modernes |
-| P-256 (ECDSA + ECDHE) | 🟡 Planifié P1 | Chaînes de certificats héritées |
-| RSA-PSS (vérification uniquement) | 🟡 Planifié P2 | Chaînes de certificats héritées |
-| AES-GCM-SIV | 🟡 Planifié P2 | Résistant au mauvais usage de nonce |
+| ML-KEM | ✅ Verum pur | FIPS 203 ML-KEM-512 / 768 / 1024 implémenté en Verum pur (`core/security/pq/ml_kem.vr`) sur SHA-3 / SHAKE avec arithmétique NTT et décapsulation à rejet implicite. |
+| ML-DSA | ✅ Verum pur | FIPS 204 ML-DSA-44 / 65 / 87 implémenté en Verum pur (`core/security/pq/ml_dsa.vr`) avec signature sécurisée (hedged) et vérification. |
+| SLH-DSA (SPHINCS+) | ✅ Verum pur | FIPS 205, les 12 jeux de paramètres (SHA-2 et SHAKE, `s`/`f`) implémentés en Verum pur (`core/security/pq/sphincs_plus.vr`) avec `treehash` itératif. |
+| BLS12-381 | ✅ Verum pur | Arithmétique de Montgomery CIOS en membres de 32 bits, tour `F_{p^2} -> F_{p^6} -> F_{p^12}`, couplage d’Ate optimal, hachage vers la courbe SSWU RFC 9380, signatures IETF draft-05, agrégation et combinaison à seuil de Shamir (`core/security/ecc/bls12_381.vr`). |
+| Halo2 + KZG10 & STARK + FRI | ✅ Verum pur | Moteur Plonkish + KZG10 en Verum pur sur BLS12-381 (`core/security/zk/halo2/engine.vr`) et moteur STARK + FRI sur Goldilocks/BabyBear/Mersenne31/corps personnalisés (`core/security/zk/stark/engine.vr`). |
+| Ed25519 | ✅ Verum pur | Signatures RFC 8032 dans `core/security/ecc/ed25519.vr` (partagé avec ECVRF). |
+| P-256 (ECDSA + ECDHE) | ✅ Verum pur | Arithmétique de courbe NIST P-256 FIPS 186-4, ECDH et ECDSA dans `core/security/ecc/p256.vr`. |
+| RSA-PSS (vérification uniquement) | ⚠️ Partiel | Chaînes de certificats héritées |
+| AES-GCM-SIV | ⚠️ Partiel | Résistant au mauvais usage de nonce |
 
 ## Citations {#citations}
 

@@ -3,7 +3,7 @@ title: "SMT 検証失敗のデバッグ"
 description: "ソルバが検証義務を証明できないときの診断プレイブック。"
 locale: "ja"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "286e11c6ea7377dd"
+canonicalSha256: "e498a9611cf152aa"
 slug: "/ja/docs/cookbook/smt-debug"
 ---
 
@@ -18,7 +18,7 @@ slug: "/ja/docs/cookbook/smt-debug"
 | `unsat` | 検証義務が真である | 対応不要 — コンパイルが続行されます |
 | `sat` + 反例 | **偽** — 検証義務に反するケースが存在する | コードを修正するか、契約を弱めます |
 | `unknown` | 時間内に判定できない / 難しすぎる | 検証義務を簡略化します |
-| timeout | `smt_timeout_ms` 以内に完了しなかった | 簡略化するか、時間バジェットを増やします |
+| timeout | `solver_timeout_ms` 以内に完了しなかった | 簡略化するか、時間バジェットを増やします |
 
 ### 反例の読み方 {#read-the-counter-example}
 
@@ -51,16 +51,16 @@ $ VERUM_TRACE_PROOFS=1 verum verify src/stack.vr
 
 各行にはタクティク、直面したゴール、および結果が出力されます。`apply` ではさらに補題がどのようにインスタンス化されたか、そして失敗時にはユニフィケーションの両辺も報告されます。これにより、外見上は同じに見える 2 種類の失敗、すなわちゴールが **難しい** 場合と、述語がリフレクションされなかったためにゴールが **無制約（unconstrained）** になっている場合とを見分けられます。
 
-現時点では、生成された SMT-LIB をディスクに書き出すフラグはありません。
+生成された SMT-LIB クエリをオフライン検査用に保存するには `verum verify --dump-smt <DIR>` を、単一クエリを再実行するには `--check-smt-formula <FILE>` を使用してください。
 
 各検証義務の所要時間を計測します。
 
 ```bash
 $ verum analyze --refinement
  obligation                          routed      ms   result
- stack.push/postcond#1              smt-backend           8   unsat
- stack.push/postcond#2              smt-backend         340   unsat   ← slow
- stack.merge/postcond#3             smt-backend        72   unsat
+ stack.push/postcond#1              formal                8   unsat
+ stack.push/postcond#2              formal              340   unsat   ← slow
+ stack.merge/postcond#3             formal               72   unsat
  stack.balance/postcond#1           portfolio  800   unknown  ← problem
 ```
 

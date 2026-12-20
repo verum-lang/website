@@ -3,7 +3,7 @@ title: "Отладка сбоев SMT"
 description: "Когда солвер не может доказать ваше обязательство — руководство по диагностике."
 locale: "ru"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "286e11c6ea7377dd"
+canonicalSha256: "e498a9611cf152aa"
 slug: "/ru/docs/cookbook/smt-debug"
 ---
 
@@ -18,7 +18,7 @@ slug: "/ru/docs/cookbook/smt-debug"
 | `unsat` | обязательство истинно | ничего — компиляция продолжается |
 | `sat` + контрпример | **ложно** — обязательство может быть нарушено | исправьте код или ослабьте контракт |
 | `unknown` | не удалось решить за отведённое время / слишком сложно | упростите обязательство |
-| timeout | не завершилось за `smt_timeout_ms` | упростите или увеличьте бюджет времени |
+| timeout | не завершилось за `solver_timeout_ms` | упростите или увеличьте бюджет времени |
 
 ### Чтение контрпримера {#read-the-counter-example}
 
@@ -51,16 +51,16 @@ $ VERUM_TRACE_PROOFS=1 verum verify src/stack.vr
 
 Каждая строка называет тактику, цель, с которой она столкнулась, и результат; шаг `apply` дополнительно сообщает, как была инстанцирована лемма, а при неудаче — обе стороны унификации. Это позволяет различить два внешне одинаковых сбоя: цель, которая *сложна*, и цель, которая *не ограничена*, потому что её предикат не отразился (never reflected).
 
-На данный момент нет флага, который записывал бы сгенерированный SMT-LIB на диск.
+Используйте `verum verify --dump-smt <DIR>` для сохранения сгенерированных запросов SMT-LIB для офлайн-анализа и `--check-smt-formula <FILE>` для воспроизведения отдельного запроса.
 
 Измерьте время решения каждого обязательства:
 
 ```bash
 $ verum analyze --refinement
  obligation                          routed      ms   result
- stack.push/postcond#1              smt-backend           8   unsat
- stack.push/postcond#2              smt-backend         340   unsat   ← slow
- stack.merge/postcond#3             smt-backend        72   unsat
+ stack.push/postcond#1              formal                8   unsat
+ stack.push/postcond#2              formal              340   unsat   ← slow
+ stack.merge/postcond#3             formal               72   unsat
  stack.balance/postcond#1           portfolio  800   unknown  ← problem
 ```
 

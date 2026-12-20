@@ -3,7 +3,7 @@ title: "`@verify(formal)` zu einer bestehenden Funktion hinzufügen"
 description: Eine einfache Funktion schrittweise auf der Verifikationsleiter nach oben führen.
 locale: "de"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "5294c8969cfbc4c4"
+canonicalSha256: "642fb694b3cd98a3"
 slug: "/de/docs/cookbook/adding-verification"
 ---
 
@@ -64,7 +64,7 @@ fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
 Build-Ausgabe:
 
 ```
-[verify] clamp   ✓ (formal/smt-backend, 6 ms)
+[verify] clamp   ✓ (formal, 6 ms)
 ```
 
 Fertig — der Capability-Router hat die Prüfung an die SMT-Schicht delegiert, und die Nachbedingung

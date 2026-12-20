@@ -445,7 +445,7 @@ Run:
 
 ```bash
 $ verum test
-   [verify] codegen.generate  ✓ (formal/smt-backend, 28 ms)
+   [verify] codegen.generate  ✓ (formal, 28 ms)
    test tests.codegen_produces_valid_code          ... ok
    test tests.codegen_is_always_valid              ... ok (100 cases)
    test tests.memory_store_round_trip              ... ok

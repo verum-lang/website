@@ -4,7 +4,7 @@ title: LSP
 description: Language Server Protocol 3.17 — 诊断、补全、悬停、精化反例、CBGR 提示。
 locale: "zh"
 canonicalId: "tooling/lsp"
-canonicalSha256: "83117b40840960ca"
+canonicalSha256: "b3c52ae3055d06fe"
 slug: "/zh/docs/tooling/lsp"
 ---
 
@@ -100,25 +100,30 @@ space_around_arrow = true
 
 ## 配置 {#configuration}
 
-服务器会响应客户端通过 `initializationOptions`（启动时）**以及** `workspace/didChangeConfiguration`（实时生效，无需重启）发送的每一个配置项。VS Code 扩展将这些键直接连接到 `verum.lsp.*` / `verum.cbgr.*` / `verum.verification.*` 设置 —— 编辑 `settings.json` 后服务器会即时应用更改。
+服务器会响应客户端通过 `initializationOptions`（启动时）**以及** `workspace/didChangeConfiguration`（实时生效，无需重启）发送的每一个配置项。VS Code 扩展将这些键直接连接到 `verum.lsp.*` / `verum.cbgr.*` / `verum.verification.*` / `verum.lint.*` / `verum.fmt.*` 设置 —— 编辑 `settings.json` 后服务器会即时应用更改。
 
 ### `initializationOptions` 键 {#initializationoptions-keys}
 
 | 键 | 类型 | 默认值 | 用途 |
 |-----|------|---------|---------|
 | `enableRefinementValidation` | bool | `true` | 精化诊断总开关。 |
-| `validationMode` | `"quick"` \| `"thorough"` \| `"complete"` | `"quick"` | 单次调用超时上限：100 ms、1 s 或配置的 `smtTimeout`。 |
+| `validationMode` | `"quick"` \| `"thorough"` \| `"complete"` | `"quick"` | 单次调用超时上限：100 ms、1 s 或配置的 `verificationTimeout`。 |
 | `showCounterexamples` | bool | `true` | 在诊断中包含具体反例。 |
 | `maxCounterexampleTraces` | int | `5` | 反例中执行轨迹步数的上限。 |
-| `smtSolver` | `"auto"` \| `"z3"` \| `"cvc5"` | `"auto"` | 光标验证在 `auto`/`z3` 下使用 Z3；CVC5 在该工作线程中会返回不确定结果。 |
-| `smtTimeout` | int (ms) | `50` | 单次查询 SMT 超时时间。 |
-| `cacheValidationResults` | bool | `true` | 缓存 SMT 查询结果，使未变更的精化无需重新运行。 |
+| `verificationEngine` | `"auto"` \| `"fast"` \| `"balanced"` \| `"thorough"` \| `"disabled"` | `"auto"` | 光标精化验证所采用的求解器无关验证策略（`"disabled"` 会禁用工作线程查询并返回 `unknown`）。 |
+| `verificationTimeout` | int (ms) | `50` | 实时光标验证的单次查询超时时间。 |
+| `cacheValidationResults` | bool | `true` | 缓存验证查询结果，使未变更的精化无需重新运行。 |
 | `cacheTtlSeconds` | int | `300` | 缓存条目生存时间（TTL）。 |
 | `cacheMaxEntries` | int | `1000` | 缓存容量。缩容时会淘汰最旧的条目。 |
 | `cbgrEnableProfiling` | bool | `false` | 开启 CBGR 运行时性能分析插桩。 |
 | `cbgrShowOptimizationHints` | bool | `false` | 可选开启的 CBGR 内嵌提示（`0ns` / `~1.5ns` 徽章）。 |
 | `verificationShowCostWarnings` | bool | `true` | 当函数验证耗时过长时发布诊断警告。 |
 | `verificationSlowThresholdMs` | int | `5000` | 函数被判定为“慢”的耗时阈值。 |
+| `lint.enabled` | bool | `true` | 在发布诊断时对已保存的文档运行 `verum lint`。 |
+| `lint.profile` | string \| null | `null` | 转发给 `verum lint` 的可选 `--profile NAME`。 |
+| `lint.binary` | string \| null | `null` | 用于 Lint 检查的 `verum` 二进制文件显式路径（`null` 表示使用 `PATH`）。 |
+| `fmt.enabled` | bool | `true` | 将 `textDocument/formatting` 路由至 `verum fmt`（`false` 时回退到 LSP 内置格式化器）。 |
+| `fmt.binary` | string \| null | `null` | 用于格式化的 `verum` 二进制文件显式路径（`null` 表示使用 `PATH`）。 |
 
 服务器会在 `initialize` 时应用一次这些键，并在每次收到 `workspace/didChangeConfiguration` 时重新应用。缓存会就地执行 `resize` —— 新容量允许范围内的热缓存条目将被保留。
 
@@ -131,15 +136,20 @@ space_around_arrow = true
   "verum.lsp.validationMode": "quick",
   "verum.lsp.showCounterexamples": true,
   "verum.lsp.maxCounterexampleTraces": 5,
-  "verum.lsp.smtSolver": "auto",
-  "verum.lsp.smtTimeout": 50,
+  "verum.lsp.verificationEngine": "auto",
+  "verum.lsp.verificationTimeout": 50,
   "verum.lsp.cacheValidationResults": true,
   "verum.lsp.cacheTtlSeconds": 300,
   "verum.lsp.cacheMaxEntries": 1000,
   "verum.cbgr.enableProfiling": false,
   "verum.cbgr.showOptimizationHints": false,
   "verum.verification.showCostWarnings": true,
-  "verum.verification.slowThresholdMs": 5000
+  "verum.verification.slowThresholdMs": 5000,
+  "verum.lint.enabled": true,
+  "verum.lint.profile": null,
+  "verum.lint.binary": null,
+  "verum.fmt.enabled": true,
+  "verum.fmt.binary": null
 }
 ```
 
@@ -257,11 +267,15 @@ args = ["lsp"]
 | `unknown` | 验证已禁用、不被所选工作线程支持、超时或结果不确定。 |
 | `not_applicable` | 在光标处未找到受支持的精化义务。 |
 
-兼容性字段 `valid` 仅在状态为 `valid` 时为 true。缺失义务、无结果或超时绝不能被呈现为证明通过。验证缓存与源码内容、光标位置、模式及配置绑定。不确定的结果不会被缓存。当前的光标验证工作线程使用 Z3；选择 CVC5 会返回 `unknown`，而不会将 Z3 结果重新贴标签冒充。此光标操作不能确立整个函数或整个项目的正确性；若需履行这些义务，请使用验证命令。
+兼容性字段 `valid` 仅在状态为 `valid` 时为 true。缺失义务、无结果或超时绝不能被呈现为证明通过。验证缓存与源码内容、光标位置、模式及配置绑定。不确定的结果不会被缓存。将 `verificationEngine` 设为 `"disabled"` 会返回 `unknown`，而非声称有效。此光标操作不能确立整个函数或整个项目的正确性；若需履行这些义务，请使用验证命令。
 
 ## 性能 {#performance}
 
-文档更新会重新解析并对模块进行类型检查。当前分析尚未实现仅重检已变更函数的增量依赖图。精化查询设有单次调用超时上限；其内存缓存可避免在相同源码与设置下重复工作。实际延迟取决于文档大小与查询复杂度，因此编辑器不会将超时视为验证成功。
+语言服务器结合三项增量机制，使大型工作区下的编辑操作保持敏捷响应：
+
+- **声明与函数体分离的接口指纹**：每个模块独立于函数体为其导出声明计算跨度无关（span-insensitive）的哈希指纹。当依赖项发生仅修改函数体的编辑时，未变更的消费方可复用已缓存的类型检查结果，并就地刷新定义跨度，而无需重新对依赖模块执行类型检查；签名或导出变更则会触发受影响消费方的重新检查。
+- **延迟启动的验证工作线程**：专用的后台验证工作线程仅在首次收到精化验证请求时才按需派生，而不是在服务器启动时立即创建，从而降低日常编辑场景下的冷启动耗时。精化查询严格遵守单次调用超时上限，并在源码与设置完全一致时复用缓存结果；超时绝不会被计为验证成功。
+- **分片 `VRMETA2` `CoreMetadataIndex`**：标准库类型元数据从分片 `VRMETA2` 边车文件加载，前期仅解码模块目录（对于内嵌发行版元数据为零拷贝），并在导入引用具体标准库模块时按需解码对应分片。
 
 ## 日志与诊断 {#logging-and-diagnostics}
 

@@ -93,7 +93,6 @@ exactly the LLVM 21.x API it relies on.
 
 | Crate | Purpose |
 |-------|---------|
-| `cvc5-sys`            | FFI bindings to one of the external SMT solver backends, with optional vendored static link. Solver-side adapters are feature-gated; the SMT layer itself is solver-agnostic. |
 | `verum_llvm_sys`      | Low-level FFI bindings to LLVM and LLD, built from local sources. |
 | `verum_llvm`          | Safe Rust wrapper over `verum_llvm_sys` with fine-grained optimisation control. |
 | `verum_llvm_derive`   | Procedural macros for `verum_llvm`. |
@@ -102,9 +101,9 @@ exactly the LLVM 21.x API it relies on.
 | `verum_mlir_macro`    | Procedural macros for `verum_mlir`. |
 | `verum_tblgen`        | Safe Rust bindings to TableGen. |
 
-The current release ships solver adapters for two external SMT
-backends in a portfolio configuration; this is an implementation
-choice, not a language guarantee.
+Underlying verification-engine bindings are internal to `verum_smt`; the
+public verification layer is solver-agnostic and does not bind language
+semantics to any external solver vendor.
 
 ## Build order
 
@@ -129,8 +128,7 @@ conceptual order is:
 The LLVM/MLIR sub-workspace under `crates/llvm/` builds in its
 own internal order (`*_sys` → `*_derive` / `*_macro` → safe
 wrappers) and is consumed by `verum_codegen` (and `verum_mlir` by
-`verum_vbc`). `cvc5-sys` is consumed by `verum_smt` and feature-gated
-so a build without the CVC5 source tree still compiles in stub mode.
+`verum_vbc`).
 
 ## See also
 

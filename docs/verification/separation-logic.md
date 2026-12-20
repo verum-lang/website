@@ -86,7 +86,7 @@ proposition that the kernel checks.
 ## Explicit heap commands
 
 The Rust compatibility API `verum_verification::separation_logic::verify_triple`
-and its diagnostic variant `verify_triple_z3` check a single explicit heap
+and its diagnostic solver-backed variant check a single explicit heap
 command with the same spatial algebra. This frontend uses mathematical integer
 addresses and values. It does not silently change them to wrapping machine
 words or establish correspondence with an arbitrary Verum function body.

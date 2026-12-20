@@ -16,7 +16,7 @@ page is the playbook.
 | `unsat` | obligation is true | nothing — compile proceeds |
 | `sat` + counter-example | **false** — the obligation can be violated | fix the code or weaken the contract |
 | `unknown` | can't decide in time / too hard | make the obligation easier |
-| timeout | didn't finish in `smt_timeout_ms` | simplify or raise the budget |
+| timeout | didn't finish in `solver_timeout_ms` | simplify or raise the budget |
 
 ### Read the counter-example
 
@@ -63,16 +63,17 @@ failures that look identical from the outside: a goal that is *hard*,
 and a goal that is *unconstrained* because its predicate never
 reflected.
 
-There is currently no flag that writes the generated SMT-LIB to disk.
+Use `verum verify --dump-smt <DIR>` to save generated SMT-LIB queries for
+offline inspection and `--check-smt-formula <FILE>` to replay a single query.
 
 Time each obligation:
 
 ```bash
 $ verum analyze --refinement
  obligation                          routed      ms   result
- stack.push/postcond#1              smt-backend           8   unsat
- stack.push/postcond#2              smt-backend         340   unsat   ← slow
- stack.merge/postcond#3             smt-backend        72   unsat
+ stack.push/postcond#1              formal                8   unsat
+ stack.push/postcond#2              formal              340   unsat   ← slow
+ stack.merge/postcond#3             formal               72   unsat
  stack.balance/postcond#1           portfolio  800   unknown  ← problem
 ```
 

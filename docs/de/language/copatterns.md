@@ -4,7 +4,7 @@ title: Copatterns & Koinduktion
 description: "Unendliche Datenstrukturen durch Beobachtungen — `cofix`, Copattern-Rümpfe und Produktivität."
 locale: "de"
 canonicalId: "language/copatterns"
-canonicalSha256: "09110830c008e6bd"
+canonicalSha256: "6a92e244d1a2946f"
 slug: "/de/docs/language/copatterns"
 ---
 
@@ -182,7 +182,7 @@ fn take<T>(s: Stream<T>, n: Int) -> List<T> {
 
 ## Bisimulationsbeweise {#bisimulation-proofs}
 
-Um zu beweisen, dass zwei Streams gleich sind, benötigt man Bisimulation: Übereinstimmung auf `.head` und eine Bisimulation auf den beiden `.tail`-Werten. Der Verifizierer implementiert dies — `verum_smt::coinductive::CoinductiveChecker` entlädt Stream-Gleichheit über Z3 —, ist aber heute nur aus Rust heraus erreichbar. Es gibt noch keine Oberflächen-Taktik: `bisimulation` kommt nirgendwo in `grammar/verum.ebnf` vor, und der folgende Block wird mit `expected proof step (have, show, suffices, let, obtain, …)` zurückgewiesen.
+Um zu beweisen, dass zwei Streams gleich sind, benötigt man Bisimulation: Übereinstimmung auf `.head` und eine Bisimulation auf den beiden `.tail`-Werten. Der Verifizierer implementiert dies — `verum_smt::coinductive::CoinductiveChecker` entlädt Stream-Gleichheit über den formalen Verifizierer —, ist aber heute nur aus Rust heraus erreichbar. Es gibt noch keine Oberflächen-Taktik: `bisimulation` kommt nirgendwo in `grammar/verum.ebnf` vor, und der folgende Block wird mit `expected proof step (have, show, suffices, let, obtain, …)` zurückgewiesen.
 
 Die geplante Gestalt der Oberflächensyntax:
 

@@ -4,7 +4,7 @@ title: 余パターンと余帰納
 description: "観測による無限データ構造 — `cofix`、余パターン本体、および生産性。"
 locale: "ja"
 canonicalId: "language/copatterns"
-canonicalSha256: "09110830c008e6bd"
+canonicalSha256: "6a92e244d1a2946f"
 slug: "/ja/docs/language/copatterns"
 ---
 
@@ -181,7 +181,7 @@ fn take<T>(s: Stream<T>, n: Int) -> List<T> {
 
 ## 双模倣証明 {#bisimulation-proofs}
 
-2 つのストリームが等しいことを証明するには、双模倣（bisimulation）が必要です。すなわち、`.head` が一致することと、2 つの `.tail` の間に双模倣が成り立つことを示します。検証器にはこれが実装されており、`verum_smt::coinductive::CoinductiveChecker` が Z3 を通じてストリームの等価性を検証しますが、現在これは Rust 側からしか到達できません。表層のタクティクはまだ存在せず、`bisimulation` は `grammar/verum.ebnf` のどこにも現れません。以下のブロックは `expected proof step (have, show, suffices, let, obtain, …)` で拒否されます。
+2 つのストリームが等しいことを証明するには、双模倣（bisimulation）が必要です。すなわち、`.head` が一致することと、2 つの `.tail` の間に双模倣が成り立つことを示します。検証器にはこれが実装されており、`verum_smt::coinductive::CoinductiveChecker` が形式検証器を通じてストリームの等価性を検証しますが、現在これは Rust 側からしか到達できません。表層のタクティクはまだ存在せず、`bisimulation` は `grammar/verum.ebnf` のどこにも現れません。以下のブロックは `expected proof step (have, show, suffices, let, obtain, …)` で拒否されます。
 
 表層構文として意図されている形は次のとおりです。
 

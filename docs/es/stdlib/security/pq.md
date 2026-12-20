@@ -4,38 +4,20 @@ title: "pq — poscuántica (ML-KEM, ML-DSA, SPHINCS+)"
 description: "NIST FIPS 203 (ML-KEM / Kyber), FIPS 204 (ML-DSA / Dilithium), FIPS 205 (SLH-DSA / SPHINCS+) — KEM y firmas poscuánticas."
 locale: "es"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "d8ed8c2cf17871d5"
+canonicalSha256: "2309a67add310c74"
 slug: "/es/docs/stdlib/security/pq"
 ---
 
 # `core.security.pq` — criptografía poscuántica {#core-security-pq-post-quantum-cryptography}
 
-:::caution{title="Los backends PQ no están en esta compilación"}
+:::info{title="Implementación en Verum puro"}
 
-Cada operación de ML-KEM y ML-DSA en esta página alcanza un intrínseco
-en tiempo de ejecución que esta compilación no implementa. Medido ejecutando la
-propia sintaxis de la página:
-
-```
-ml_kem_keygen(MlKemVariant.MlKem768)
-  -> Panic: @intrinsic("verum.pq.ml_kem_keygen") is not implemented in
-     this build (called from ml_kem_keygen); it has no registry entry,
-     so there is no value to return
-```
-
-`ml_kem_encapsulate` / `ml_kem_decapsulate` y toda la familia `ml_dsa_*`
-se comportan de la misma manera. El intérprete ejecuta la rama clásica X25519.
-La operación ML-KEM faltante impide que el intercambio híbrido se complete.
-[X25519](/es/docs/stdlib/security/ecc)
-
-**Qué funciona hoy:** las enumeraciones de variantes, los tipos de clave y texto cifrado, y
-sus constantes de tamaño son Verum ordinario y coinciden con FIPS 203 / 204 según lo
-documentado. Por lo tanto, el trabajo de selección de parámetros y formato de transmisión puede escribirse
-y revisarse ahora; los algoritmos son una superficie declarada a la espera de un
-backend.
-
-Esta nota deja de ser cierta en el momento en que se implemente un intrínseco `verum.pq.*`
-— punto en el que los ejemplos se ejecutarán y este bloque deberá eliminarse.
+Los tres estándares poscuánticos del NIST —**ML-KEM** (FIPS 203), **ML-DSA**
+(FIPS 204) y **SLH-DSA / SPHINCS+** (FIPS 205, con los 12 conjuntos de
+parámetros SHA-2 y SHAKE)— están implementados directamente en Verum puro
+dentro de `core/security/pq/` sobre los módulos SHA-2, SHA-3, SHAKE y CSPRNG de
+Verum, sin capas intermedias en C/C++ ni intrínsecos en tiempo de ejecución sin
+registrar.
 
 :::
 
@@ -54,9 +36,9 @@ hoy en día, pero:
   de estado) ya están en riesgo *hoy*.
 - El NIST finalizó tres estándares PQ en agosto de 2024. Los navegadores y
   las principales CDNs los han desplegado en producción:
-  - Chrome 131+ (predeterminado X25519MLKEM768 — 2024-11-12).
-  - Cloudflare — ~36% del tráfico HTTPS a principios de 2026.
-  - Apple iMessage — despliegue de PQ3 en 2024.
+  - Chrome 131+ (predeterminado X25519MLKEM768).
+  - Cloudflare (despliegue amplio en el tráfico HTTPS).
+  - Apple iMessage (despliegue de PQ3).
 
 Verum incluye los tres estándares PQ del NIST finalizados en agosto de 2024:
 
@@ -85,25 +67,18 @@ lo usan hoy (la compresión / tamaño del certificado es un obstáculo de
 despliegue). Úselo para autenticación interna servicio a servicio donde
 controle ambos extremos; postérguelo para PKI pública hasta que el ecosistema de CAs se ponga al día.
 
-## Arquitectura: respaldada por intrínsecos {#architecture-intrinsic-backed}
+## Arquitectura: Verum puro {#architecture-pure-verum}
 
-Tanto ML-KEM como ML-DSA se entregan como *declaraciones* que enrutan hacia un
-`@intrinsic` en tiempo de ejecución. La aritmética de retículos real vive en el
-tiempo de ejecución de Verum, vinculada actualmente a las **implementaciones de referencia
-del NIST** envueltas en disciplina de tiempo constante:
+Los tres módulos poscuánticos están implementados directamente en Verum puro sin
+capas intermedias en C/C++ ni dependencias FFI externas:
 
-- `verum.pq.ml_kem_{keygen,encapsulate,decapsulate}`
-- `verum.pq.ml_dsa_{keygen,sign,verify}`
-- `verum.pq.slh_dsa_{keygen,sign,verify}`
+- `core/security/pq/ml_kem.vr` — FIPS 203 ML-KEM-512/768/1024 con aritmética de polinomios NTT sobre `core.hash.crypto.sha3` (`Sha3_256`, `Sha3_512`, `Shake128`, `Shake256`) y `core.random.secure`.
+- `core/security/pq/ml_dsa.vr` — FIPS 204 ML-DSA-44/65/87 con aritmética NTT, muestreo por rechazo y firma protegida (*hedged*).
+- `core/security/pq/sphincs_plus.vr` — FIPS 205 SLH-DSA en los 12 conjuntos de parámetros (SHA-2 y SHAKE, `s`/`f`) utilizando una construcción *treehash* estrictamente iterativa y sin recursión.
 
-La indirección por intrínsecos permite que el tiempo de ejecución intercambie implementaciones
-aceleradas (AVX-512 IFMA o ARMv9 SVE) sin ningún cambio en
-la API `.vr`.
-
-Está planificado un port en Verum puro (P3) para fines de auditoría / arranque inicial (*bootstrap*) / enseñanza,
-pero no para producción — el código de retículos tiene trampas sutiles de
-corrección y la comunidad se consolida en torno a una única
-implementación de referencia por esquema.
+Las rutas SIMD aceleradas por hardware pueden incorporarse por debajo de la
+misma API de Verum mediante intrínsecos del compilador conscientes del destino
+sin modificar el código invocador ni añadir bibliotecas nativas en C.
 
 ---
 

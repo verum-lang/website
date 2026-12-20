@@ -4,7 +4,7 @@ title: CLI
 description: "Documentation Verum : CLI."
 locale: "fr"
 canonicalId: "tooling/cli"
-canonicalSha256: "cccfe58c4a76c66a"
+canonicalSha256: "63f5fd18d5649a43"
 slug: "/fr/docs/tooling/cli"
 ---
 
@@ -403,7 +403,7 @@ ne fournit de terme de preuve natif. Consultez [Audit d'honnêteté des preuves]
 | `--solver-protocol` | Journalise chaque envoi/réception du solveur sur stderr, préfixé par `[→]` / `[←]`. |
 | `--lsp-mode` | Émet du JSON `Diagnostic` LSP sur stdout, un par ligne. Supprime la sortie humaine. |
 | `--interactive-tactic` | REPL de tactiques de style Ltac2 — affiche le but et accepte les tactiques ligne par ligne. |
-| `--smt-proof-preference BACKEND` | Quel backend exporte les traces de preuves pour la stratégie `Certified`. Par défaut `smt-backend` (ALETHE, plus stable). |
+| `--smt-proof-preference FORMAT` | Format de certificat de preuve privilégié pour l'exportation par la stratégie `Certified` (`verum-native \| canonical \| alethe`). Par défaut `verum-native`. |
 | `--closure-cache` | Active la vérification incrémentale par hachage de fermeture par théorème. Les preuves de théorèmes dont l'empreinte + le verdict Ok sont en cache sont ignorées sans invoquer la re-vérification SMT/noyau. Voir **[Outillage → Cache incrémental](/fr/docs/tooling/incremental-cache)**. |
 | `--closure-cache-root PATH` | Remplace la racine du cache (par défaut `<input.parent>/target/.verum_cache/closure-hashes/`). Implique `--closure-cache`. L'utilisation CI standard consiste à pointer ceci vers un chemin NFS partagé. |
 | `--ladder` | Achemine chaque annotation `@verify(strategy)` via le répartiteur typé de l'échelle à 13 stratégies. Émet les verdicts par théorème (Closed / Open / DispatchPending / Timeout) ainsi qu'un résumé des totaux. Code de sortie non nul sur Open / Timeout (vrais échecs) ; DispatchPending est indicatif. Voir **[Vérification → Flux de travail CLI → Échelle](/fr/docs/verification/cli-workflow)**. |

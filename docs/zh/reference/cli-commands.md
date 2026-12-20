@@ -4,7 +4,7 @@ title: "CLI 命令"
 description: "Verum 文档：CLI 命令。"
 locale: "zh"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "fd9315e14a9863d7"
+canonicalSha256: "aeb7d08cc0e6c7ac"
 slug: "/zh/docs/reference/cli-commands"
 ---
 
@@ -92,6 +92,8 @@ slug: "/zh/docs/reference/cli-commands"
 - `--script` — 允许在选定的入口文件中使用顶层语句；不能用于项目，也不能与 `--workspace` 联用。
 
 常规检查会执行类型分析。诸如 `@skip`、`@test: parser` 或 `@expect` 等测试运行器注释不会改变编译器检查行为。
+
+零错误（`0` errors）的项目检查结果会缓存在磁盘上的 `target/.verum-check-cache/v1.bin`（`CheckCache`）中，其 BLAKE3 项目指纹涵盖编译器二进制标识、已解析标准库标识与环境变量覆盖、目标/cfg/验证/语言选项、清单字节内容，以及项目与本地路径依赖 cog 中按序排列的每一条 `(module_path, physical_path, content_blake3)`。失败的运行绝不会被缓存；带有警告的零错误运行会在热缓存命中时重放完全一致的序列化诊断信息。设置 `VERUM_NO_CHECK_CACHE=1` 可绕过该缓存。
 
 ### `verum test` {#verum-test}
 
@@ -221,9 +223,9 @@ Verum 的静态分析套件。可通过 `verum.toml` 中的 `[lint]` 块配置�
 
 **策略**：
 - `--mode <strategy>` / `-m <strategy>` — `runtime | static | formal | fast | thorough | certified | synthesize`（别名：`none → runtime`，`proof → formal`）。**默认为 `proof`**（即 `formal`）。
-- `--solver <auto|portfolio|capability>` — 默认 `auto`。未知值会报错并列出可接受的值列表。能力路由与组合求解路径在默认构建中以桩模式（stub mode）提供（透明回退至 SMT 后端）；使用 `--features smt-backend-ffi` 构建可链接真实的后端库。
+- `--solver <auto|portfolio|capability>` — 默认 `auto`。选择验证分派模式（`auto`、并行 `portfolio` 或 `capability` 路由）。未知值会报错并列出可接受的值列表。
 - `--timeout <SECONDS>` — 基础求解器超时时间（默认 `120`）。不同策略会应用特定乘数：`fast 0.3×`、`thorough 2×`、`certified 3×`、`synthesize 5×`。
-- `--smt-proof-preference <BACKEND>` — `Certified` 策略导出证明证书时所使用的后端。默认为 `smt-backend`（ALETHE 证明在不同版本间比原生求解器证明更稳定）。仅影响导出；不改变由哪个求解器关闭证明义务。
+- `--smt-proof-preference <FORMAT>` — `Certified` 策略导出证明轨迹时偏好的证明证书格式（`verum-native | canonical | alethe`）。默认为 `verum-native`。仅影响证书导出；不改变由哪个内部引擎消解证明义务。
 
 **范围**：
 - `--function <NAME>` — 验证单个函数。
@@ -279,8 +281,8 @@ Verum 的静态分析套件。可通过 `verum.toml` 中的 `[lint]` 块配置�
 - `--round-trip` — 按定理报告 108.T 往返状态（Decidable / SemiDecidable / Undecidable）。
 - `--coherent` — 按定理报告 `@verify(coherent*)` 的 α-cert ⟺ ε-cert 对应状态。
 - `--proof-honesty` — [证明体清单](../verification/proof-honesty.md)。报告声明形态、单次应用目标及文件诊断信息。使用 `--format json` 获取机器可读报告。若解析或源码检查拒绝了某个文件，命令将报错退出。
-- `--framework-soundness` (M4.A) — 按公理执行 K-FwAx 分类（`sound` / `trivial-placeholder`）。即在审计阶段镜像内核侧的 `SubsingletonRegime.ClosedPropositionOnly` 门禁。
-- `--coord-consistency` (M4.B) — 按定理检查 (Fw, ν, τ) 上确界不变量（`consistent` / `verify-lift` / `missing-framework`）。即在审计阶段镜像 V8.1 #232 内核侧的 `check_coord_cite`。发现任何 `missing-framework` 违规时以非零状态码退出。
+- `--framework-soundness` — 按公理执行 K-FwAx 分类（`sound` / `trivial-placeholder`）。在审计阶段镜像内核侧的 `SubsingletonRegime.ClosedPropositionOnly` 门禁。
+- `--coord-consistency` — 按定理检查 (Fw, ν, τ) 上确界不变量（`consistent` / `verify-lift` / `missing-framework`）。在审计阶段镜像内核侧的 `check_coord_cite` 检查，发现任何 `missing-framework` 违规时以非零状态码退出。
 
 通用标志：
 - `--details` — 按公告输出完整详情。
@@ -508,32 +510,30 @@ SMT 证书检查与适配器报告。结构检查不等同于逻辑证明回放�
 - `--preload <file>`。
 - `--skip-verify`。
 
-### `verum studio [DIRECTORY]` {#verum-studio-directory}
+### `verum studio [WORKSPACE]`（别名 `verum playground`） {#verum-studio-workspace-alias-verum-playground}
 
-打开图形化工作区。`DIRECTORY` 默认为当前目录。使用 `--port` 选择本地端口，使用 `--codex` 或 `--agy` 选择本地智能体提供程序可执行文件，使用 `--proof` 选择源码证明工作进程。请参阅 **[Verum Studio](/zh/studio)** 与 **[Studio 参考手册](../tooling/studio.md)**。
-
-### `verum playbook [FILE]` / `verum play [FILE]` {#verum-playbook-file-verum-play-file}
-
-启动交互式 Verum 笔记本（`verum play` 为别名）。
+在本地或远程开发、构建、GPU 节点上打开图形化工作区。`WORKSPACE` 默认为当前目录（`.`）。
 
 标志：
-- `-t, --tier <TIER>` — 执行层级（`0` = 解释器，`1` = AOT；默认 `0`）。
-- `--vim` — 启用 vim 风格快捷键绑定。
-- `--preload <FILE>` — 从 `.vr` 文件预加载定义。
-- `--tutorial` — 从交互式语言教程开始。
-- `--profile` — 显示性能剖析信息。
-- `--export <FILE>` — 退出时导出为 `.vr` 脚本。
-- `--no-color` — 禁用 ANSI 颜色。
-- `--replay` — 无头回放，逐位验证链路输出（链路不匹配时退出码为 `2`，出现分歧时退出码为 `3`）。
-- `--freeze <REPORT>` — 无头回放，并写出包含观测输出的冻结 Markdown 快照报告。
+- `--host <IP_OR_HOST>` — 绑定的网络接口 IP 或主机名（默认 `127.0.0.1`；也可通过 `VERUM_STUDIO_HOST` 指定）。远程节点托管时可使用 `0.0.0.0`、`::` 或具体的局域网 / WireGuard / Tailscale IP。
+- `--port <PORT>` — TCP 监听端口（`0` 表示自动选择可用的临时端口）。
+- `--public-origin <ORIGIN>`（可重复）— 反向代理托管时显式声明的公开来源（如 `https://studio.node1.example.com`；也可通过逗号分隔的 `VERUM_STUDIO_PUBLIC_ORIGIN` 指定）。用于锁定允许的 `Host` 与 `Origin` 请求头。
+- `--token <TOKEN>` — 可选的预共享 Bearer 会话令牌（不少于 24 个字符；也可通过 `VERUM_STUDIO_TOKEN` 指定）。省略时，Studio 会在启动时生成全新的 256 位 CSPRNG 令牌。
+- `--codex <PATH>` / `--agy <PATH>` — 指定本地 Codex 或 Antigravity CLI 可执行文件路径。
+- `--proof <PATH>` — 指定 `verum-source-replay` 源码证明工作进程路径。
 
-### `verum playbook-convert <COMMAND>` {#verum-playbook-convert}
+请参阅 **[Verum Studio](/zh/studio)** 与 **[Studio 参考手册](../tooling/studio.md#local-and-remote-node-hosting)**。
 
-在 Playbook（`.vrbook`）与 Verum 脚本（`.vr`）格式之间转换。
+### `verum cache <COMMAND>` {#verum-cache}
+
+检查并管理持久化的脚本模式 VBC 字节码缓存（默认根目录：`$HOME/.verum/script-cache`）。每个子命令均接受 `--root <DIR>` 以操作非默认缓存目录。
 
 子命令：
-- `to-script` — 将 playbook 导出为 `.vr` 脚本。
-- `from-script` — 将 `.vr` 脚本导入为 playbook 格式。
+- `path` — 打印解析后的缓存根目录。
+- `list [--sort accessed|created|size|key] [--limit N] [--json]` — 显示缓存条目（`--limit 0` 表示不限制数量；`--json` 输出 NDJSON）。
+- `clear [-y|--yes]` — 删除缓存中的所有条目（`--yes` 跳过确认提示）。
+- `gc [--max-size BYTES] [--dry-run]` — 按最近最少访问顺序淘汰条目，直至总大小不超过 `--max-size`（支持 `K`/`M`/`G` 二进制后缀；默认 `256M`）。
+- `show <KEY>` — 按 64 位十六进制 BLAKE3 键或任意唯一前缀（至少 4 个十六进制字符）显示单条缓存的元数据。
 
 ### `verum serve --agent` {#verum-serve-agent}
 
@@ -761,7 +761,7 @@ verum completions fish  > ~/.config/fish/completions/verum.fish
 所有编译或检查代码的命令（`build`、`run`、`check`、`test`、`bench`、`fmt`、`lint`、`doc`、`repl`、`dap`、`lsp`、`config show`、`config validate`）均接受同一组语言特性覆盖选项：
 
 :::caution{title="`verum verify` 不在其列"}
-`verum verify` 不接受这十四个选项中的任何一个 — `verum verify --tier interpret file.vr` 会报错退出：`error: unexpected argument '--tier' found`。它采用自身独立的参数轴（`--mode`、`--solver`、`--timeout`、`--budget`）；请参阅 [验证 → CLI 工作流](../verification/cli-workflow.md)。上述其余十二个命令经同一天的 `--help` 检查确认，均接受全部十四个选项。
+`verum verify` 不接受编译特性覆盖选项 — `verum verify --tier interpret file.vr` 会报错退出：`error: unexpected argument '--tier' found`。它采用自身独立的验证参数轴（`--mode`、`--solver`、`--timeout`、`--budget`）；请参阅 [验证 → CLI 工作流](../verification/cli-workflow.md)。
 :::
 
 **高层标志：**
@@ -800,11 +800,15 @@ verum completions fish  > ~/.config/fish/completions/verum.fish
 ## 环境变量 {#environment-variables}
 
 ```
-VERUM_HOME              # 工具链根目录（默认 ~/.verum）
-VERUM_LOG               # 日志级别（trace|debug|info|warn|error）
-VERUM_SMT_TELEMETRY     # 输出 SMT 路由遥测数据
-VERUM_TARGET_DIR        # 默认输出目录
-VERUM_REGISTRY_TOKEN    # package publish 使用的 bearer 令牌
+VERUM_HOME                  # 工具链根目录（默认 ~/.verum）
+VERUM_LOG                   # 日志级别（trace|debug|info|warn|error）
+VERUM_SMT_TELEMETRY         # 输出验证路由遥测数据
+VERUM_TARGET_DIR            # 默认输出目录
+VERUM_REGISTRY_TOKEN        # package publish 使用的 bearer 令牌
+VERUM_NO_CHECK_CACHE        # 设为 1 以绕过 verum check 持久化 CheckCache
+VERUM_STUDIO_HOST           # verum studio / verum-studio 的默认 --host
+VERUM_STUDIO_PUBLIC_ORIGIN  # Studio 反向代理使用的逗号分隔 --public-origin 列表
+VERUM_STUDIO_TOKEN          # 预共享的 Studio 会话令牌（>= 24 个字符）
 ```
 
 `verum package publish` 会优先于凭据文件读取 `VERUM_REGISTRY_TOKEN`。认证与发布要求请参阅 [Cog 包](/zh/docs/tooling/cog-packages#publishing)。

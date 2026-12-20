@@ -5,7 +5,7 @@ description: "API de vérification de première classe pour le code utilisateur 
 status: regression-only
 locale: "fr"
 canonicalId: "stdlib/verify"
-canonicalSha256: "6264fef8580c511a"
+canonicalSha256: "ba29310b6e06fe1d"
 slug: "/fr/docs/stdlib/verify"
 ---
 
@@ -222,7 +222,7 @@ preuve au moment du déploiement sans relancer le solveur SMT.
 `core.verify` expose des types ergonomiques + macros par-dessus le pipeline de
 vérification du compilateur. Le pipeline lui-même est implémenté dans :
 
-  * `crates/verum_smt/` — distribution au solveur SMT (backend Z3)
+  * `crates/verum_smt/` — distribution de la vérification formelle indépendante du solveur
   * `crates/verum_kernel/` — noyau de confiance minimal pour le rejeu de preuves
   * `crates/verum_verification/` — génération de VC, orchestration du noyau
   * `crates/verum_compiler/src/phases/verification_phase.rs` — intégration au pipeline

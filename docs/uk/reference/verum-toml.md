@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Документація Verum: Verum.toml."
 locale: "uk"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "41db79294b2aa05e"
+canonicalSha256: "a695a89845d022c7"
 slug: "/uk/docs/reference/verum-toml"
 ---
 
@@ -120,34 +120,56 @@ CLI приймає `verum build --features gpu` та `--all-features`. Публ�
 
 ```toml
 [build]
-target        = "native"             # або target triple
-opt_level     = 2                    # 0-3
-incremental   = true
-lto           = false                # тут bool; використовуйте [lto] для стратегій
-codegen_units = 16
-panic         = "unwind"             # unwind | abort
+target            = "native"         # або target triple
+opt_level         = 2                # 0-3
+incremental       = true
+lto               = false            # тут bool; використовуйте [lto] для стратегій
+codegen_units     = 16
+panic             = "unwind"         # unwind | abort
+windows_subsystem = "console"        # console | gui (лише Windows PE; CLI --windows-subsystem перевизначає)
+strict_codegen    = false            # підвищувати м'які пропуски класу помилок до жорстких помилок (--strict-codegen перевизначає)
 ```
+
+`windows_subsystem` визначає, чи виділяють виконувані файли Windows PE
+консольне вікно під час запуску (`/SUBSYSTEM:CONSOLE` проти
+`/SUBSYSTEM:WINDOWS`), і ігнорується на цілях, відмінних від Windows.
+Пріоритет: `--windows-subsystem`, потім `[build].windows_subsystem`, потім
+атрибут `@gui` / `@console` на `fn main` у вихідному коді, потім `console`.
+
+`strict_codegen = true` підвищує м'які пропуски класу помилок під час зниження
+VBC до жорстких помилок збирання, залишаючи незвідні пропуски допустимими.
+Пріоритет: `VERUM_STRICT_CODEGEN=1`, потім `--strict-codegen`, потім
+`[build].strict_codegen`, потім `false`.
 
 ## `[profile.dev]`, `[profile.release]`, `[profile.test]`, `[profile.bench]` {#profile-dev-profile-release-profile-test-profile-bench}
 
-Перевизначення на рівні профілю. Кожен профіль містить:
+Перевизначення на рівні профілю. Існують чотири підтаблиці — `[profile.dev]`,
+`[profile.release]`, `[profile.test]` та `[profile.bench]` — і кожна з них
+містить ті самі десять необов'язкових ключів:
 
 ```toml
 [profile.release]
 tier             = "1"               # "0" інтерпретатор | "1" aot (приймаються псевдоніми)
 verification     = "certified"       # див. таблицю "рівні верифікації" нижче
-opt_level        = 3
+opt_level        = 3                 # 0..3
 debug            = false
 debug_assertions = false
 overflow_checks  = false
 lto              = true
 incremental      = false
-codegen_units    = 1
-cbgr_checks      = "optimized"       # all | optimized | proven
+codegen_units    = 1                 # пропустіть для вибору компілятором
+cbgr_checks      = "optimized"       # all | optimized | proven | audit-points
 ```
 
 `tier` приймає рядки `"0"`, `"interpreter"`, `"interp"` для режиму
 інтерпретатора та `"1"`, `"aot"`, `"release"`, `"native"` для AOT.
+`cbgr_checks` записується у kebab-case відповідно до
+[трирівневої моделі посилань](/uk/docs/language/cbgr): `optimized` дозволяє
+аналізу втечі (escape analysis) усувати ті перевірки, безпеку яких він може
+довести, `proven` перевіряє лише те, що не вдалося довести, а `audit-points`
+обмежує перевірки граничними точками. Кожен ключ і кожна підтаблиця є
+необов'язковими: за відсутності `[profile.release]` застосовуються типові
+релізні налаштування компілятора.
 
 ### Рівні верифікації — драбина з чотирнадцяти стратегій {#verification-levels-fourteen-strategy-ladder}
 
@@ -212,6 +234,7 @@ cache_ttl               = "30d"           # витісняти записи, с�
 
 # Спільний CI-кеш — S3 або Redis, читає й записує доведення між запусками.
 distributed_cache       = "s3://my-bucket/verify-cache"
+distributed_cache_trust = "signatures"    # all | signatures | signatures_and_expiry
 
 # Перевизначення на рівні модуля: вужча область дії, ніж у верхньорівневого [verify].
 [verify.modules."crypto.signing"]
@@ -246,13 +269,16 @@ total_budget            = "60s"
 Людиночитні тривалості: суфікси `s`, `m`, `h`, `d` (або голе ціле
 число = секунди).
 
-### `[verify.solver]` — налаштування солвера {#verify-solver-solver-tuning}
+### `[verify.solver]` — налаштування рушія верифікації {#verify-solver-verification-engine-tuning}
 
-Пряма передача параметрів до конфігурацій бекендів (`Z3Config`,
-`Cvc5Config`) та проміжних конфігурацій верифікатора — див.
+Незалежні від конкретного розв'язувача таблиці конфігурації для підсистем
+формальної верифікації Verum (елімінація кванторів, інтерполяція, статичне
+усунення перевірок меж, бісимуляція, логіка розділення, витягування unsat-ядер,
+оптимізація, паралельний портфель та міжзбірковий кеш верифікації). Див.
 [Архітектура → Інтеграція SMT → Параметри конфігурації](/uk/docs/architecture/smt-integration#configuration-knobs),
-щоб отримати повну матрицю та область дії параметра адаптера солвера, якої
-дістається кожне налаштування.
+щоб ознайомитися з повною матрицею та областями дії параметрів. Базові рушії
+розв'язувачів є внутрішніми компонентами компілятора й не налаштовуються через
+специфічні для постачальника секції маніфесту.
 
 :::info{title="Опечатка в ключі тут — це ПОМИЛКА, а не ігнорування"}
 `[verify.solver]` та його підтаблиці десеріалізуються з
@@ -264,53 +290,17 @@ total_budget            = "60s"
 
 * **Часткова таблиця цілком допустима.** Кожне поле має типове значення, тож
   `[verify.solver.qe] simplify_level = 0` залишає решту шість ключів цієї
-  таблиці — та решту дев'ять таблиць — без змін.
+  таблиці — та сусідні таблиці — без змін.
 * **Значення зчитуються один раз, на початку.** `verum build` і `verum verify`
   встановлюють цей блок до початку будь-якої роботи з верифікації; шар
-  солвера відхиляє пізніше встановлення, аби не допустити ситуації, коли один
+  верифікації відхиляє пізніше встановлення, аби не допустити ситуації, коли один
   компонент працює за маніфестом, а інший — за типовими налаштуваннями.
-
-`[smt]`, `[smt.fallback]`, `[smt.portfolio]` та `[smt.validation]`
-трапляються у власних doc-коментарях Rust у `verum_smt`. Вони НЕ є
-альтернативним написанням для маніфесту проєкту: той завантажувач
-(`SmtConfig::from_toml_file`) читає окремий файл і викликається лише з
-однієї програми-прикладу. У `Verum.toml` інтерфейсом є `[verify.solver.*]`.
 :::
 
 ```toml
 [verify.solver]
-# Вибір солвера
-backend                 = "auto"          # auto | auto | portfolio | capability_router
-
-# Налаштування контексту Z3 — `verum_smt::z3_backend::Z3Config`
-[verify.solver.z3]
-enable_proofs           = true
-minimize_cores          = true
-enable_interpolation    = false
-global_timeout_ms       = 30_000          # обмеження на рівні контексту (Config::set_timeout_msec)
-memory_limit_mb         = 8_192           # на рівні процесу (set_global_param)
-enable_mbqi             = true
-enable_patterns         = true
-random_seed             = 42              # відтворюваність (smt.random_seed)
-auto_tactics            = true            # параметр auto_config Config
-
-# Налаштування адаптера cvc5 — `verum_smt::cvc5_backend::Cvc5Config`
-# (раніше тут повторювався заголовок `[verify.solver.smt-backend]` вище,
-#  що є помилкою дублювання ключа: два бекенди з різними полями
-#  не можуть ділити одну таблицю)
-[verify.solver.cvc5]
-logic                   = "ALL"           # ALL | QF_LIA | QF_LRA | QF_BV |
-                                          # QF_NIA | QF_NRA | QF_AX |
-                                          # QF_UFLIA | QF_AUFLIA
-timeout_ms              = 30_000          # tlimit-per
-incremental             = true
-produce_models          = true
-produce_proofs          = true
-produce_unsat_cores     = true
-preprocessing           = true            # preprocess-only=false
-quantifier_mode         = "auto"          # none | ematching | cegqi | mbqi | auto
-random_seed             = 42
-verbosity               = 0               # 0–5, насичується на 5
+# Режим диспетчеризації стратегій
+backend                 = "auto"          # auto | portfolio | capability_router
 
 # Елімінація кванторів
 [verify.solver.qe]
@@ -387,7 +377,7 @@ max_lemmas_per_exchange = 10
 enable_cube_and_conquer = false
 cubes_per_worker        = 4
 
-# Кеш верифікації (повторне використання результатів SMT між збираннями)
+# Кеш верифікації (повторне використання результатів верифікації між збираннями)
 [verify.solver.cache]
 max_size                = 2_000           # записів
 max_size_bytes          = "500MB"
@@ -398,9 +388,9 @@ min_conflicts_to_cache  = 100
 min_solve_time_ms       = 100
 ```
 
-:::tip{title="Дисципліна областей видимості параметрів солвера"}
+:::tip{title="Дисципліна областей видимості параметрів верифікації"}
 Кожен налаштовуваний параметр у цій секції прив'язаний до конкретної області
-видимості всередині шару SMT (глобальної для процесу, на контекст або на
+видимості всередині шару верифікації (глобальної для процесу, на контекст або на
 запит). Відображення не є взаємозамінним — призначення параметра в неправильній
 області видимості може непомітно перетворитися на порожню операцію. Верифікатор
 обирає правильну область для кожного ключа, а посібник оператора у
@@ -408,7 +398,7 @@ min_solve_time_ms       = 100
 документує кожен параметр, який відкриває маніфест.
 :::
 
-### Підсумок: як маніфест доходить до солвера {#recap-how-the-manifest-reaches-the-solver}
+### Підсумок: як маніфест доходить до верифікатора {#recap-how-the-manifest-reaches-the-verifier}
 
 Повний ланцюжок, коли ви задаєте значення у `verum.toml`:
 
@@ -420,21 +410,15 @@ verum_smt::config::install(…)   ← один раз, до початку бу�
 Конструктори підсистем (QuantifierEliminator::new, StaticVerifier,
                         SeparationLogic::new, SepLogicEncoder::new)
     ↓ (звертається метод верифікатора)
-Конфігурація бекенду (verum_smt::z3_backend::Z3Config,
-                      verum_smt::cvc5_backend::Cvc5Config)
-    ↓ (прив'язка на кожен виклик для кожного нового солвера)
-Параметри адаптера / опції SMT-LIB
+Внутрішня конфігурація рушія верифікації
+    ↓ (прив'язка на кожен виклик для кожного нового контексту запиту)
+Параметри верифікатора на запит
 ```
 
 `Default::default()` навмисно НЕ перенаправляється через встановлену
 конфігурацію — до неї звертаються лише конструктори `new()`. Тест або
 викликач, що запитує буквальні типові значення, усе одно отримує їх,
 незалежно від того, що вказано в маніфесті деінде.
-
-Попередня редакція цієї сторінки стверджувала, що кожне поле в ланцюжку
-було перевірено на «встановлено, але ніколи не читається». Той аудит
-вимірював стрілки нижче першої, а не саму першу стрілку — саме ту,
-якої не існувало.
 
 ## `[workspace]` {#workspace}
 
@@ -578,6 +562,7 @@ forbid_stdlib_extern = false
 differential     = false             # VBC та LLVM AOT повинні узгоджуватися
 property_testing = true
 proptest_cases   = 256
+property_seed    = "0x40bcc236d2644c70" # необов'язковий 64-бітний шістнадцятковий seed відтворення (-Z test.property_seed=<hex>)
 fuzzing          = false
 timeout_secs     = 60
 parallel         = true
@@ -735,38 +720,6 @@ require_verify_on_refined_fn = true
 
 Повна схема, кожен параметр, кожен пресет і стек пріоритетів:
 **[Довідник → Конфігурація лінтера](/uk/docs/reference/lint-configuration)**.
-
-## `[profile]` — налаштування компіляції за типом збирання {#profile-per-build-kind-compilation-settings}
-
-Чотири підтаблиці, по одній на тип збирання: `[profile.dev]`,
-`[profile.release]`, `[profile.test]`, `[profile.bench]`. Кожна містить
-ті самі десять ключів.
-
-```toml
-[profile.release]
-tier              = "1"          # "0" (інтерпретатор) | "1" (AOT)
-verification      = "static"     # none | runtime | static | fast
-opt_level         = 3            # 0..3
-debug             = false
-debug_assertions  = false
-overflow_checks   = false
-lto               = true
-incremental       = false
-codegen_units     = 1            # пропустіть для вибору компілятором
-cbgr_checks       = "optimized"  # all | optimized | proven | audit-points
-```
-
-`tier` записується як рядок `"0"` або `"1"`; `"interpreter"`,
-`"interp"`, `"aot"`, `"release"` та `"native"` приймаються як псевдоніми.
-`verification` пишеться в нижньому регістрі; `cbgr_checks` — у kebab-case,
-відповідно до [трирівневої моделі посилань](/uk/docs/language/cbgr) —
-`optimized` дозволяє аналізу втечі (escape analysis) усувати ті перевірки,
-які він може довести, `proven` перевіряє лише те, що не вдалося довести,
-а `audit-points` обмежує перевірки граничними точками.
-
-Кожен ключ є необов'язковим і кожна підтаблиця є необов'язковою: за
-відсутності `[profile.release]` застосовуються типові налаштування
-компілятора, саме ті, які сьогодні використовує `verum build --release`.
 
 ## `[lsp]` {#lsp}
 

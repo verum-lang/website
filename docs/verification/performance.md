@@ -215,14 +215,16 @@ If still unknown, one of:
 
 ### 5.2 "My proof is slow in CI"
 
-Check `verum smt-info` on both sides. Solver version drift is the
-single most common cause of "fast locally, slow in CI." Pin the
-solver version in `verum.toml`:
+Check `verum version --verbose` and `verum smt-info` on both sides. Toolchain
+drift or differing verification budgets are the most common causes of "fast
+locally, slow in CI." Pin the exact `verum` toolchain release in CI and declare
+explicit `[verify.profiles.ci]` budgets in `Verum.toml`:
 
 ```toml
-[verify.solvers]
-smt-backend-version   = "4.12.2"
-smt-backend-version = "1.0.9"
+[verify.profiles.ci]
+default_strategy  = "formal"
+solver_timeout_ms = 10_000
+total_budget      = "120s"
 ```
 
 ### 5.3 "The predicate seems to mean nothing"
@@ -357,13 +359,12 @@ the CLI flags or by the user):
 | `VERUM_SOLVER_PROTOCOL` | `--solver-protocol`    | `[→]` send + `[←]` recv lines streamed to stderr.      |
 | `VERUM_LSP_MODE`       | `--lsp-mode`            | Verification diagnostics emitted as newline-delimited JSON on stdout. |
 
-All three are **pay-for-only-what-you-use**: solvers
+All three are **pay-for-only-what-you-use**: verification engines
 short-circuit the diagnostic calls at the env-var check, so
 the CI default (no env vars set) pays no observable
-overhead. Both `verum_smt::backend` and
-`verum_smt::backend` thread through the same
+overhead. All internal engines thread through the same
 `solver_diagnostics` helpers — a single IDE adapter can
-consume either backend's output without special-casing.
+consume diagnostic output uniformly without special-casing.
 
 ### 7.3 Round-trippable dumps
 
@@ -371,9 +372,9 @@ The `--dump-smt` output is directly replayable:
 
 ```bash
 verum verify --dump-smt /tmp/queries src/
-# … queries dumped to /tmp/queries/smt-backend-query-*.smt2 …
+# … queries dumped to /tmp/queries/query-*.smt2 …
 
-verum verify --check-smt-formula /tmp/queries/smt-backend-query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/query-00042.smt2
 # sat
 ```
 

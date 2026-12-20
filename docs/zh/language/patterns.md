@@ -4,7 +4,7 @@ title: 模式
 description: "Verum 文档：模式。"
 locale: "zh"
 canonicalId: "language/patterns"
-canonicalSha256: "d9d13c1283f3c6c7"
+canonicalSha256: "f7fd6bc2353aa29c"
 slug: "/zh/docs/language/patterns"
 ---
 
@@ -372,7 +372,7 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 | `warn_all_guarded` | `true` | 当非空 match 中的每个模式都带有守卫时，向结果的 `warnings` 列表发射 W0603 `AllGuarded` 警告。 |
 | `use_refinement` | `true` | 将精化类型（`Int{x: x > 0}` 等）路由至精化感知分析，以消除不可能的情况。 |
 | `use_smt_guards` | `false` | 基于 SMT 的守卫验证路径总开关。该路径还要求 `guard_verifier` 为 `Some`（调用方从 `verum_smt::exhaustiveness_backend::SmtGuardVerifier` 注入）。 |
-| `smt_timeout_ms` | `100` | 在运行 SMT 路径时转发给 `SmtGuardConfig.timeout_ms`。 |
+| `solver_timeout_ms` | `100` | 在运行形式化守卫验证时转发给 `SmtGuardConfig.timeout_ms`。 |
 | `guard_verifier` | `None` | 可选注入的 `&dyn GuardVerifier`。该 trait 位于 `verum_types`；具体适配器实现位于 `verum_smt`。 |
 
 #### `CacheConfig` {#cacheconfig}

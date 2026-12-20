@@ -3,7 +3,7 @@ title: "为现有函数添加 `@verify(formal)`"
 description: 逐步将普通函数沿着验证阶梯向上提升。
 locale: "zh"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "5294c8969cfbc4c4"
+canonicalSha256: "642fb694b3cd98a3"
 slug: "/zh/docs/cookbook/adding-verification"
 ---
 
@@ -63,7 +63,7 @@ fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
 构建：
 
 ```
-[verify] clamp   ✓ (formal/smt-backend, 6 ms)
+[verify] clamp   ✓ (formal, 6 ms)
 ```
 
 完成——能力路由器已将任务分发给 SMT 层，且后置条件在所有分支上均已得证。

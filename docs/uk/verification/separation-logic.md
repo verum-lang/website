@@ -5,7 +5,7 @@ description: "Точне володіння купою, підтримувані
 slug: "/uk/docs/verification/separation-logic"
 locale: "uk"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "d7fe497a3759c968"
+canonicalSha256: "633eab5373c16936"
 ---
 
 # Логіка розділення {#separation-logic}
@@ -89,7 +89,7 @@ points-to володіє однією коміркою; роздільна ко�
 ## Явні команди купи {#explicit-heap-commands}
 
 API сумісності Rust `verum_verification::separation_logic::verify_triple`
-та його діагностичний варіант `verify_triple_z3` перевіряють одну явну команду
+та його діагностичний варіант на основі солвера перевіряють одну явну команду
 купи з тією самою просторовою алгеброю. Цей фронтенд використовує математичні цілі
 адреси та значення. Він не перетворює їх мовчки на машинні слова з переповненням
 і не встановлює відповідності з довільним тілом функції Verum.

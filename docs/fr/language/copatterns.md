@@ -4,7 +4,7 @@ title: "Copatterns et coinduction"
 description: "Structures de données infinies par observations — `cofix`, corps de copattern et productivité."
 locale: "fr"
 canonicalId: "language/copatterns"
-canonicalSha256: "09110830c008e6bd"
+canonicalSha256: "6a92e244d1a2946f"
 slug: "/fr/docs/language/copatterns"
 ---
 
@@ -181,7 +181,7 @@ fn take<T>(s: Stream<T>, n: Int) -> List<T> {
 
 ## Preuves par bisimulation {#bisimulation-proofs}
 
-Pour prouver que deux flux sont égaux, il faut une bisimulation : accord sur `.head`, et une bisimulation sur les deux `.tail`. Le vérificateur l'implémente — `verum_smt::coinductive::CoinductiveChecker` décharge l'égalité de flux via Z3 — mais il n'est accessible que depuis Rust aujourd'hui. Il n'existe pas de tactique de surface : `bisimulation` n'apparaît nulle part dans `grammar/verum.ebnf`, et le bloc ci-dessous est rejeté avec `expected proof step (have, show, suffices, let, obtain, …)`.
+Pour prouver que deux flux sont égaux, il faut une bisimulation : accord sur `.head`, et une bisimulation sur les deux `.tail`. Le vérificateur l'implémente — `verum_smt::coinductive::CoinductiveChecker` décharge l'égalité de flux via le vérificateur formel — mais il n'est accessible que depuis Rust aujourd'hui. Il n'existe pas de tactique de surface : `bisimulation` n'apparaît nulle part dans `grammar/verum.ebnf`, et le bloc ci-dessous est rejeté avec `expected proof step (have, show, suffices, let, obtain, …)`.
 
 La forme que la syntaxe de surface est censée prendre :
 

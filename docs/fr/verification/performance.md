@@ -4,7 +4,7 @@ title: "Réglage des performances"
 description: "Documentation Verum : Réglage des performances."
 locale: "fr"
 canonicalId: "verification/performance"
-canonicalSha256: "6683e0e769e6ac98"
+canonicalSha256: "70191d1de16c6b49"
 slug: "/fr/docs/verification/performance"
 ---
 
@@ -228,14 +228,17 @@ Si le résultat reste `unknown`, appliquez l'une de ces pistes :
 
 ### 5.2 « Ma preuve est lente en CI » {#5-2-my-proof-is-slow-in-ci}
 
-Exécutez `verum smt-info` des deux côtés. La dérive de version du
-solveur est la cause la plus fréquente du symptôme « rapide en local,
-lent en CI ». Épinglez la version du solveur dans `verum.toml` :
+Exécutez `verum version --verbose` et `verum smt-info` des deux côtés. La
+dérive de chaîne d'outils ou des budgets de vérification différents sont les
+causes les plus fréquentes du symptôme « rapide en local, lent en CI ».
+Épinglez la version exacte de la chaîne d'outils `verum` en CI et déclarez des
+budgets explicites `[verify.profiles.ci]` dans `Verum.toml` :
 
 ```toml
-[verify.solvers]
-smt-backend-version   = "4.12.2"
-smt-backend-version = "1.0.9"
+[verify.profiles.ci]
+default_strategy  = "formal"
+solver_timeout_ms = 10_000
+total_budget      = "120s"
 ```
 
 ### 5.3 « Le prédicat ne semble rien signifier » {#5-3-the-predicate-seems-to-mean-nothing}
@@ -376,13 +379,12 @@ Trois variables d'environnement pilotent la sortie diagnostique
 | `VERUM_LSP_MODE`       | `--lsp-mode`            | Diagnostics de vérification émis en JSON délimité par des sauts de ligne sur stdout. |
 
 Ces trois mécanismes suivent strictement le principe **ne payer que ce
-que l'on utilise** : les solveurs court-circuitent les appels de
+que l'on utilise** : les moteurs de vérification court-circuitent les appels de
 diagnostic dès la vérification de la variable d'environnement, de sorte
 que la configuration CI par défaut (aucune variable d'environnement
-définie) ne paie aucun surcoût observable. `verum_smt::backend` et
-`verum_smt::backend` passent tous deux par les mêmes assistants
-`solver_diagnostics` — un seul adaptateur IDE peut consommer la sortie
-de l'un ou l'autre backend sans traitement particulier.
+définie) ne paie aucun surcoût observable. Tous les moteurs internes passent
+par les mêmes assistants `solver_diagnostics` — un seul adaptateur IDE peut
+consommer la sortie diagnostique de façon uniforme sans traitement particulier.
 
 ### 7.3 Vidages rejouables à l'identique {#7-3-round-trippable-dumps}
 
@@ -390,9 +392,9 @@ La sortie de `--dump-smt` est directement rejouable :
 
 ```bash
 verum verify --dump-smt /tmp/queries src/
-# … requêtes vidées dans /tmp/queries/smt-backend-query-*.smt2 …
+# … requêtes vidées dans /tmp/queries/query-*.smt2 …
 
-verum verify --check-smt-formula /tmp/queries/smt-backend-query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/query-00042.smt2
 # sat
 ```
 

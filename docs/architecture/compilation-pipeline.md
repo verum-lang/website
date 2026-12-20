@@ -381,7 +381,7 @@ phase 0   (stdlib)              0.20s  (cache hit)
 phase 1   (parse)               0.25s
 phase 2   (meta registry)       0.02s
 phase 3   (expand)              0.14s
-phase 3a  (contracts)           0.09s  (12 obligations, smt-backend)
+phase 3a  (contracts)           0.09s  (12 obligations, formal)
 phase 4   (semantic + cbgr)     0.61s
 phase 4a  (autodiff)            0.04s
 phase 4b  (context/ffi)         0.02s

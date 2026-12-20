@@ -4,7 +4,7 @@ title: Зразки
 description: "Документація Verum: Зразки."
 locale: "uk"
 canonicalId: "language/patterns"
-canonicalSha256: "d9d13c1283f3c6c7"
+canonicalSha256: "f7fd6bc2353aa29c"
 slug: "/uk/docs/language/patterns"
 ---
 
@@ -371,7 +371,7 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 | `warn_all_guarded` | `true` | Коли кожен зразок у непорожньому `match` має умову-вартового, додає попередження W0603 `AllGuarded` до списку `warnings` результату. |
 | `use_refinement` | `true` | Спрямовує типи-уточнення (`Int{x: x > 0}` тощо) через чутливий до уточнень аналіз, що відкидає неможливі випадки. |
 | `use_smt_guards` | `false` | Головний перемикач шляху верифікації умов-вартових через SMT. Цей шлях також вимагає, щоб `guard_verifier` мав значення `Some` (викликачі підставляють його з `verum_smt::exhaustiveness_backend::SmtGuardVerifier`). |
-| `smt_timeout_ms` | `100` | Передається у `SmtGuardConfig.timeout_ms`, коли виконується SMT-шлях. |
+| `solver_timeout_ms` | `100` | Передається у `SmtGuardConfig.timeout_ms`, коли виконується формальна верифікація умов-вартових. |
 | `guard_verifier` | `None` | Опціонально впроваджений `&dyn GuardVerifier`. Трейт розташовано в `verum_types`; конкретні реалізації-адаптери містяться в `verum_smt`. |
 
 #### `CacheConfig` {#cacheconfig}

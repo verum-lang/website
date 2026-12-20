@@ -185,8 +185,8 @@ bounded-arithmetic theory".
 
 Historically an alias of `thorough`; today a **distinct** strategy:
 
-- Runs `thorough`, then demands that **both** Z3 and CVC5 return
-  UNSAT independently; any disagreement degrades to UNKNOWN
+- Runs `thorough`, then demands that **independent verification engines**
+  return UNSAT in agreement; any disagreement degrades to UNKNOWN
   (ν = ω · 2 + 1).
 - Cost: ≈ 2× `thorough`.
 - Use: results whose reliability will be cited — review gates,

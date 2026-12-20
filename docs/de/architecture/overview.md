@@ -4,7 +4,7 @@ title: Architekturübersicht
 description: Die geschichtete Architektur des Verum-Compilers — VBC-first, fähigkeitsgeroutetes SMT und die klare Trennung der beiden Bedeutungen von „Stufe“.
 locale: "de"
 canonicalId: "architecture/overview"
-canonicalSha256: "8d62b3e2d3477efc"
+canonicalSha256: "a240a8df06cffd0b"
 slug: "/de/docs/architecture/overview"
 ---
 
@@ -133,15 +133,15 @@ Die Tabelle hebt die Hauptkomponenten hervor. Unterstützende Crates umfassen:
 - `verum_parser` — der verlustfreie, inkrementelle IDE-Parser, der von
   `verum_lsp`, `vtest` und Integrationstests verwendet wird (nicht auf dem
   Kompilierungspfad, der direkt über `verum_fast_parser` läuft);
-- `verum_test_support`, `verum_integration_tests`, `cvc5-sys`;
+- `verum_test_support`, `verum_integration_tests`;
 - die sieben bauminternen LLVM-/MLIR-Binding-Crates unter `crates/llvm/`
   (`verum_llvm{,_sys,_derive}`, `verum_mlir{,_sys,_macro}`,
   `verum_tblgen`) — das Projekt verwendet weder `inkwell` noch `melior`;
 - die fünf Runner-Crates unter `vcs/`: `vtest`, `vbench`, `verum_vfuzz`
   (`vfuzz`), `isabelle_graph_import`, `meta_engines`.
 
-Siehe **[Crate-Übersicht](/de/docs/architecture/crate-map)** für alle 42
-Workspace-Crates mit Schlüsseldateien und Einstiegspunkten.
+Siehe **[Crate-Übersicht](/de/docs/architecture/crate-map)** für die vollständige
+Workspace-Crate-Übersicht mit Schlüsseldateien und Einstiegspunkten.
 
 ## Pipeline-Zusammenfassung {#pipeline-summary}
 

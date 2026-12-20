@@ -4,7 +4,7 @@ title: 标准库概览
 description: "统一连贯的 Verum 标准库——按 9 环依赖层次组织的 53 个核心模块、快速任务索引、语义类型与运行时可用性。"
 locale: "zh"
 canonicalId: "stdlib/overview"
-canonicalSha256: "752cb2c63d1ea19e"
+canonicalSha256: "c3e073f8a65f9c6c"
 slug: "/zh/docs/stdlib/overview"
 ---
 
@@ -272,16 +272,20 @@ python3 scripts/ci/check_core_rings.py
 | `core.intrinsics.lowlevel.{x86_64, aarch64}` | `@cfg(target_arch = "...")` | 架构专用内建函数；标记 `@llvm_only` 的条目需要 Tier 1 AOT。 |
 | `core.term.raw.{termios, wincon}` | `@cfg(any(target_os = "linux", target_os = "macos"))` / `@cfg(target_os = "windows")` | 平台原生终端后端。 |
 
-### 包含部分运行时桩实现子树的模块 {#modules-with-partial-runtime-stubbed-subtrees}
+### 纯 Verum 领域实现与其余部分降级 {#pure-verum-domain-implementations-and-remaining-partial-lowerings}
 
-有四个模块暴露了完整的类型化 Verum 接口表面，但其底层传输、密码加速器或内建函数降级在运行时仍处于部分桩实现状态：
+此前以桩形式依托外部绑定的领域模块现已提供纯 Verum 实现，并直接编译进 `runtime.vbca`：
 
-| 模块 | 部分桩实现的子树 | 当前状态 |
+- **`core.security`**：纯 Verum 实现的 BLS12-381 双线性配对与门限签名、ML-KEM（FIPS 203）、ML-DSA（FIPS 204）、SLH-DSA / SPHINCS+（FIPS 205）、Halo2 + KZG10、STARK + FRI、SPIFFE Workload API（基于 Unix 域套接字的 gRPC/HTTP/2），以及密钥管理客户端。
+- **`core.net`**：纯 Verum 实现的 QUIC（`core.net.quic`）与 HTTP/3（`core.net.h3`、`core.net.http3`）传输协议栈、帧编解码、QPACK 以及 TLS 1.3 记录/握手层。
+- **`core.mesh`**：纯 Verum 实现的 Envoy xDS v3 ADS 客户端（`core.mesh.xds.client`，构建于 `core.net.http2` + `core.protobuf.wire` 之上）与 Kubernetes REST / Gateway API v1 客户端（`core.mesh.k8s`，构建于 `core.net.http1_client` + `core.net.tls` + `core.encoding.json` 之上）。
+
+其余仍为部分运行时降级的子树：
+
+| 模块 | 部分降级子树 | 当前状态 |
 | --- | --- | --- |
-| [`core.security`](/zh/docs/stdlib/security) | BLS12-381 加速/验证路径、SPIFFE Workload API 传输、HashiCorp Vault / AWS Secrets Manager / GCP Secret Manager 客户端、Halo2 / STARK ZK 证明器后端，以及 ML-DSA / ML-KEM / SPHINCS+ (`SLH-DSA`) 运行时内建函数 | 纯 Verum 数据模型、编解码器与参考算法可在 `runtime.vbca` 中编译；外部服务传输与硬件/证明器内建后端仍为部分实现。 |
-| [`core.net`](/zh/docs/stdlib/net) | QUIC 连接/流（`core.net.quic`）与 HTTP/3 客户端/服务端（`core.net.h3`、`core.net.http3`）传输驱动 | 纯 Verum 帧、数据包、头部与 QPACK 线格式编解码器已就绪；端到端 QUIC/HTTP/3 传输绑定仍为部分实现。 |
-| [`core.mesh`](/zh/docs/stdlib/mesh) | Kubernetes API 客户端（`core.mesh.k8s`）与 Envoy xDS v3 ADS 客户端（`core.mesh.xds.client`） | 类型化 CRD 与 xDS 资源模型可编译；实时控制面传输绑定仍为部分实现。 |
 | [`core.math`](/zh/docs/stdlib/math) | `core.math.cubical` (`@builtin_unglue`) | 立方体类型论接口表面可编译；`@builtin_unglue` 提取的运行时降级仍为部分实现。 |
+| [`core.net`](/zh/docs/stdlib/net) | `core.net.quic.transport.batch_io` | 可选的操作系统批量 UDP（`sendmmsg`/`recvmmsg`）快速路径内建函数仍为部分实现；标准的单数据报 QUIC I/O 以纯 Verum 运行。 |
 
 在依赖特定后端路径之前，请查阅[状态约定](/zh/docs/stdlib/status-convention)及各模块的状态面板。
 

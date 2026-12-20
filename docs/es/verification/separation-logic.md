@@ -5,7 +5,7 @@ description: "Propiedad exacta del montículo, aserciones de separación admitid
 slug: "/es/docs/verification/separation-logic"
 locale: "es"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "d7fe497a3759c968"
+canonicalSha256: "633eab5373c16936"
 ---
 
 # Lógica de separación {#separation-logic}
@@ -89,7 +89,7 @@ proposición que el núcleo comprueba.
 ## Comandos explícitos de montículo {#explicit-heap-commands}
 
 La API de compatibilidad en Rust `verum_verification::separation_logic::verify_triple`
-y su variante de diagnóstico `verify_triple_z3` comprueban un único comando
+y su variante de diagnóstico respaldada por solucionador comprueban un único comando
 explícito de montículo con la misma álgebra espacial. Este front-end utiliza direcciones y valores
 enteros matemáticos. No los convierte silenciosamente en palabras de máquina con desbordamiento
 ni establece correspondencia con el cuerpo de una función Verum arbitraria.

@@ -130,8 +130,8 @@ recommendations in [CLI](/docs/tooling/cli) and
 | `verum.lsp.showCounterexamples` | `true` | Attach concrete witness values to refinement errors. |
 | `verum.lsp.showInlayHints` | `true` | Inline inferred types and CBGR tiers. |
 | `verum.lsp.diagnosticDelay` | `200` ms | Debounce for refreshing the architecture view after an edit. |
-| `verum.lsp.smtSolver` | `"auto"` | `auto` / `z3` / `cvc5`. The cursor-validation worker uses Z3; CVC5 is reported as inconclusive. |
-| `verum.lsp.smtTimeout` | `50` ms | Per-obligation SMT timeout for live validation (build-time timeout is separate; see `verum.toml [verify] solver_timeout_ms`). |
+| `verum.lsp.verificationEngine` | `"auto"` | Solver-agnostic verification mode (`auto` / `fast` / `balanced` / `thorough` / `disabled`). Underlying verification engines are compiler internals. |
+| `verum.lsp.verificationTimeout` | `50` ms | Per-obligation verification timeout for live cursor validation (build-time timeout is separate; see `verum.toml [verify] solver_timeout_ms`). |
 | `verum.lsp.cacheValidationResults` | `true` | Cache cursor results by source content, position, mode and configuration. |
 | `verum.lsp.cacheTtlSeconds` | `300` | Cache entry TTL. The server hot-swaps capacity/TTL on `workspace/didChangeConfiguration` — no restart. |
 | `verum.lsp.cacheMaxEntries` | `1000` | Cache capacity. On downsize, oldest entries are evicted. |
@@ -142,7 +142,7 @@ recommendations in [CLI](/docs/tooling/cli) and
 
 | Setting | Default | Meaning |
 |---------|---------|---------|
-| `verum.cbgr.enableProfiling` | `false` | Enable CBGR per-deref profiling (≈ 1.5 ns per check, measured). |
+| `verum.cbgr.enableProfiling` | `false` | Enable CBGR per-deref profiling (target `< 15 ns` per check). |
 | `verum.cbgr.showOptimizationHints` | `false` | Opt-in inlay hints on every `&` reference — compact badges (`0ns` for promotable, `~1.5ns` for CBGR-tier-0, nothing on `&checked` / `&unsafe`). Skipped in type positions (`fn f(p: &T)`). Off by default; the hover bubble already shows this information on demand. |
 
 ### Verification
@@ -151,6 +151,16 @@ recommendations in [CLI](/docs/tooling/cli) and
 |---------|---------|---------|
 | `verum.verification.showCostWarnings` | `true` | Warn when a single obligation exceeds the slow threshold. |
 | `verum.verification.slowThresholdMs` | `5000` | Slow-verification threshold. |
+
+### Lint and formatting integration
+
+| Setting | Default | Meaning |
+|---------|---------|---------|
+| `verum.lint.enabled` | `true` | Run `verum lint` on diagnostic publication for saved buffers. |
+| `verum.lint.profile` | `null` | Optional `--profile NAME` forwarded to `verum lint`. |
+| `verum.lint.binary` | `null` | Path to the `verum` binary used for linting (`null` resolves from `PATH`). |
+| `verum.fmt.enabled` | `true` | Use `verum fmt` as the source of truth for `textDocument/formatting` (`false` falls back to the in-LSP formatter). |
+| `verum.fmt.binary` | `null` | Path to the `verum` binary used for formatting (`null` resolves from `PATH`). |
 
 ### Code lens / formatting / debug
 
@@ -279,11 +289,12 @@ output channel for the actual stderr. Most likely causes:
   and replace `/usr/local/bin/verum`.
 - Corporate VPN rewrites certificates — unrelated; LSP uses stdio.
 
-### `verum.lsp.smtSolver` set to `smt-backend` produces different results from `auto`
+### `verum.lsp.verificationEngine` set to `fast` or `disabled` skips complex refinements
 
-Expected — `auto` races available solver adapters according to the goal shape.
-Prefer `auto` for correctness-critical work and `smt-backend` only
-when reproducing a specific solver's trace. See
+Expected — `fast` uses a reduced verification budget for interactive latency,
+while `disabled` turns off cursor refinement queries (returning `unknown`).
+Use `auto` or `balanced` for day-to-day refinement checking, or `thorough` when
+actively proving harder obligations. See
 [Verification / SMT routing](/docs/verification/smt-routing).
 
 ### `@verify(formal)` obligations time out while typing

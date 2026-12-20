@@ -4,7 +4,7 @@ title: "Inspection de certificats SMT"
 description: "Documentation Verum : inspection de certificats SMT."
 locale: "fr"
 canonicalId: "tooling/cert-replay"
-canonicalSha256: "cf87163eeb12b70d"
+canonicalSha256: "5fda9d1c9065a9b1"
 slug: "/fr/docs/tooling/cert-replay"
 ---
 
@@ -27,7 +27,7 @@ verum cert-replay backends --output json
 
 `replay` et `cross-check` conservent toujours le résultat de l’inspection par le noyau. Tous deux retournent un code de sortie non nul lorsque seules des preuves structurelles sont disponibles, y compris `cross-check` sans `--require-consensus`. Les rapports restent disponibles en texte brut, JSON et Markdown en cas d’échec. L’absence des adaptateurs ou outils demandés empêche également le succès ; retirer `--require-consensus` ne contourne pas ces exigences.
 
-Les adaptateurs de rejeu d’inférences externes ne sont pas implémentés. Sélectionner Z3, CVC5, veriT, OpenSMT ou MathSAT produit une `Error` nommant l’adaptateur absent. L’installation d’un exécutable de solveur n’implémente pas l’adaptateur. Des doublures de test n’existent que dans les compilations de tests unitaires et ne peuvent pas être sélectionnées via la CLI. Lister un backend ou un format n’implique pas une prise en charge du rejeu sémantique.
+Les adaptateurs de rejeu d’inférences externes ne sont pas implémentés. Sélectionner un adaptateur de rejeu de solveur externe produit une `Error` nommant l’adaptateur absent. L’installation d’un exécutable de solveur n’implémente pas l’adaptateur. Des doublures de test n’existent que dans les compilations de tests unitaires et ne peuvent pas être sélectionnées via la CLI. Lister un backend ou un format n’implique pas une prise en charge du rejeu sémantique.
 
 ## Autorité des résultats {#result-authority}
 

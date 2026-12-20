@@ -5,7 +5,7 @@ description: "厳密なヒープ所有権、サポートされる分離表明、
 slug: "/ja/docs/verification/separation-logic"
 locale: "ja"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "d7fe497a3759c968"
+canonicalSha256: "633eab5373c16936"
 ---
 
 # 分離論理 {#separation-logic}
@@ -82,7 +82,7 @@ Verum の SMT 分離エンコーダは、ヒープ表明間の含意関係（帰
 
 ## 明示的なヒープコマンド {#explicit-heap-commands}
 
-Rust 互換 API である `verum_verification::separation_logic::verify_triple` とその診断バリアント `verify_triple_z3` は、同じ空間代数を用いて単一の明示的ヒープコマンドを検査します。
+Rust 互換 API である `verum_verification::separation_logic::verify_triple` とそのソルバー支援型診断バリアントは、同じ空間代数を用いて単一の明示的ヒープコマンドを検査します。
 このフロントエンドは数学的整数のアドレスと値を使用します。
 それらを暗黙的にラップアラウンドするマシンワードへ変換したり、任意の Verum 関数本体との対応関係を確立したりはしません。
 

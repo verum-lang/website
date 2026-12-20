@@ -5,7 +5,7 @@ description: "V-LLSI カーネルブートストラップ — 直接システム
 status: partial
 locale: "ja"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4a1bffa27eeac245"
+canonicalSha256: "adade1e67479ac63"
 slug: "/ja/docs/stdlib/sys"
 ---
 
@@ -36,7 +36,7 @@ slug: "/ja/docs/stdlib/sys"
 | バイト範囲ファイルロック | `locking/mod.vr`（`LockHandle` アフィン RAII） |
 | クラッシュセーフな永続化 | `durability.vr`（`full_fsync`、`sync_directory`） |
 | 代替ランタイム | `embedded.vr`、`no_runtime.vr` |
-| Linux (`@cfg(target_os="linux")`) | `syscall.vr`、`arch.vr`、`errno.vr`、`auxv.vr`、`io.vr`、`mem.vr`、`thread.vr`、`time.vr`、`tls.vr`、`bpf/`（eBPF マップ＋プログラムローダ）。x86_64 と aarch64 の両方をサポートします — アーキテクチャ固有のシステムコール番号は `arch.vr` に配置され `syscall.vr` によって再エクスポートされます。x86_64 専用のレガシーシステムコール（`open`、`stat`、`mkdir`、…）は `@cfg(target_arch="x86_64")` の背後にゲートされており、移植性の高い `*at` バリアント（`openat`、`newfstatat`、`mkdirat`、…）は両方で利用可能です。 |
+| Linux (`@cfg(target_os="linux")`) | `syscall.vr`、`arch.vr`、`errno.vr`、`auxv.vr`、`io.vr`、`mem.vr`、`thread.vr`、`time.vr`、`tls.vr`、`bpf/`（`SYS_BPF`、`SYS_PERF_EVENT_OPEN`、`SYS_IOCTL` 上に直接構築された純粋 Verum 製 eBPF マップ＋プログラムローダ）。x86_64 と aarch64 の両方をサポートします — アーキテクチャ固有のシステムコール番号は `arch.vr` に配置され `syscall.vr` によって再エクスポートされます。x86_64 専用のレガシーシステムコール（`open`、`stat`、`mkdir`、…）は `@cfg(target_arch="x86_64")` の背後にゲートされており、移植性の高い `*at` バリアント（`openat`、`newfstatat`、`mkdirat`、…）は両方で利用可能です。 |
 | macOS (`@cfg(target_os="macos")`) | `libsystem.vr`、`mach.vr`、`io.vr`、`errno.vr`、`thread.vr`、`time.vr`、`tls.vr` |
 | Windows (`@cfg(target_os="windows")`) | `kernel32.vr`、`ntdll.vr`、`io.vr`、`errno.vr`、`thread.vr`、`time.vr`、`tls.vr`、`ntstatus.vr`、`winsock2.vr` |
 
@@ -715,9 +715,9 @@ implement RawUdpSocket {
 | **`linux/arch`** | **partial** | [core-tests/sys/linux/arch](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/arch) — aarch64 `SYS_*` 番号（`READ=63`、`WRITE=64`、`CLOSE=57`、`OPENAT2=437`、連続する read/write ブロック、`SYS_FSYNC+1=SYS_FDATASYNC`）。x86_64 の値はゲートされています。 |
 | **`linux/mod`** | **partial** | [core-tests/sys/linux/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/mod) — `PROT_*`/`MAP_*` の互いに素性、`MAP_ANON≡MAP_ANONYMOUS`、`errno` 分類、`CLOCK_*` 相異性、およびクロスプラットフォーム分岐チェック。AOT 検証には Linux ターゲット（`@cfg(target_os="linux")`）が必要です。 |
 | **`linux/bpf/error`** | **partial** | [core-tests/sys/linux/bpf/error](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/error) — `BpfError` 8 バリアント ADT（`OsError` / `VerifierRejected` / `InvalidAttachType` / `FeatureNotSupported` / `MapTypeMismatch` / `SizeMismatch` / `NotFound` / `UnsupportedHelper`）、`Display`、`Eq` 法則、集約ファネル、および errno 対応エラークラスディスパッチ。 |
-| **`linux/bpf/map`** | **partial** | [core-tests/sys/linux/bpf/map](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/map) — `MapType` 判別子の単射性とワイヤタグ、`MapConfig` 境界、ディスクリプタフィールド、および結果/値バッファ形状がカバーされています。`bpf()` システムコール CRUD には Linux ランナーが必要です。 |
-| **`linux/bpf/program`** | **partial** | [core-tests/sys/linux/bpf/program](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/program) — `ProgramType` および `AttachType` 判別子、バイトコードとディスクリプタのラウンドトリップ、相異なるリンク/プログラム fd、ライセンスフィールド、および検証器/エラー結果形状がカバーされています。ライブのロードとアタッチには Linux ランナーが必要です。 |
-| **`linux/bpf/mod`** | **partial** | [core-tests/sys/linux/bpf/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/mod) — アンブレラ再エクスポートのデータ契約および XDP プログラム/マップ/リンクの組み立てがカバーされています。ライブの `load_program`、アタッチ、およびマップ操作には Linux ランナーが必要です。 |
+| **`linux/bpf/map`** | **partial** | [core-tests/sys/linux/bpf/map](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/map) — 純粋 Verum 製 `SYS_BPF` マップローダ。`MapType` 判別子の単射性とワイヤタグ、`MapConfig` 境界、ディスクリプタフィールド、および結果/値バッファ形状がカバーされています。ライブの `bpf(2)` システムコール CRUD には BPF 権限を持つ Linux ホストが必要です。 |
+| **`linux/bpf/program`** | **partial** | [core-tests/sys/linux/bpf/program](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/program) — 純粋 Verum 製 `SYS_BPF` / `SYS_PERF_EVENT_OPEN` / `SYS_IOCTL` プログラムローダおよびアタッチャ（x86_64 および aarch64 UAPI `<linux/bpf.h>`、libc ゼロ、C シムゼロ）。`ProgramType` および `AttachType` 判別子、バイトコードとディスクリプタのラウンドトリップ、相異なるリンク/プログラム fd、ライセンスフィールド、および検証器/エラー結果形状がカバーされています。ライブのロードとアタッチには Linux ホストが必要です。 |
+| **`linux/bpf/mod`** | **partial** | [core-tests/sys/linux/bpf/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/mod) — アンブレラ再エクスポートのデータ契約および純粋 Verum による XDP / TC / ソケットフィルタ / トレースポイント / kprobe / cgroup のプログラム、マップ、リンクの組み立てがカバーされています。ライブの `load_program`、アタッチ、およびマップ操作には Linux ホストが必要です。 |
 | **`windows/ntstatus`** | **unverified** | [core-tests/sys/windows/ntstatus](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/ntstatus) — 4 つの重要度ドメインすべてにわたる `NTSTATUS` 定数、重要度ビットディスパッチ（`is_success` / `is_information` / `is_warning` / `is_error`）、ビットフィールドアクセサ（`code` / `facility` / `status_code`）、`to_win32_error`、`name()`、およびリトライ/未検出/アクセス拒否分類器。 |
 | **`windows/kernel32`** | **unverified** | [core-tests/sys/windows/kernel32](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/kernel32) — Win32 定数（`MEM_*`、`PAGE_*`、`FILE_*`、`CREATE_*`、`OPEN_*`、`ERROR_*`、`WAIT_*`、標準ハンドル、`TLS_OUT_OF_INDEXES`）およびビットマスクの互いに素性。FFI バインディング（`CreateFileW`、`ReadFile`、`WaitForSingleObject`、…）は Windows ランナーへ保留中です。 |
 | **`windows/ntdll`** | **unverified** | [core-tests/sys/windows/ntdll](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/ntdll) — `Handle` ニュータイプ、`OBJ_*` オブジェクト属性フラグ、標準および `FILE_*` アクセスマスク定数、および `NtCreateFile` ディスポジションコード。`Nt*` FFI バインディングは Windows ランナーへ保留中です。 |
@@ -1067,6 +1067,10 @@ type Mutex   is { ... };
 type Condvar is { ... };
 type SpinLock is { ... };
 ```
+
+#### 純粋 Verum 製 Linux eBPF ローダ（`sys.linux.bpf`） {#linux-ebpf-loader}
+
+`core.sys.linux.bpf`（`mod.vr`、`program.vr`、`map.vr`、`error.vr`）は、x86_64 および aarch64 の `<linux/bpf.h>` UAPI に準拠した生の `SYS_BPF`、`SYS_PERF_EVENT_OPEN`、および `SYS_IOCTL` システムコールを通じて、Linux eBPF プログラムのロード、マップ CRUD（`lookup` / `update` / `delete`）、およびアタッチ（XDP、TC、ソケットフィルタ、トレースポイント、kprobe、cgroup）を libc ゼロ・C/C++ シムゼロの純粋な Verum で直接実装しています。
 
 ### macOS (`@cfg(target_os = "macos")`) {#macos-cfg-targetos-macos}
 

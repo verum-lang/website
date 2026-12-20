@@ -4,13 +4,13 @@ title: "zk — conocimiento cero Halo2 + STARK"
 description: "Halo2 + KZG10 (estilo Plonk sobre BLS12-381) y STARK + FRI (poscuántico, configuración transparente). Dos sistemas complementarios de pruebas de conocimiento cero que comparten un diseño DSL de circuitos."
 locale: "es"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "dac80dd68c652cd4"
+canonicalSha256: "ba5d3fbaefb11ec7"
 slug: "/es/docs/stdlib/security/zk"
 ---
 
 # `core.security.zk` — sistemas de pruebas de conocimiento cero {#core-security-zk-zero-knowledge-proof-systems}
 
-El módulo declara las interfaces de Halo2 y STARK. El constructor de STARK verifica y congela una representación intermedia algebraica (AIR). Producir una prueba, calcular un resumen de clave de verificación y verificar una prueba requieren operaciones criptográficas separadas. La tabla muestra las características de los sistemas de pruebas subyacentes.
+El módulo incluye motores **Halo2 + KZG10** y **STARK + FRI** en Verum puro (`core/security/zk/halo2/engine.vr` y `core/security/zk/stark/engine.vr`) sin capas intermedias en C/C++ ni intrínsecos en tiempo de ejecución sin registrar. Ambos proporcionan constructores de circuitos/AIR, evaluadores iterativos, generación de pruebas y verificación. La tabla muestra las características de los sistemas de pruebas subyacentes.
 
 | Sistema | Configuración | Poscuántico | Tamaño de prueba | Tiempo de verificación | Ideal para |
 |---|---|:---:|---|---|---|
@@ -67,7 +67,7 @@ fn main() {
 
 Cada compuerta necesita al menos una restricción. Una búsqueda (*lookup*) necesita un selector asignado y una columna de tabla fija por cada expresión de entrada. `set_membership_constraint` añade una búsqueda de una sola columna y rechaza una tabla de un tipo incorrecto. `gate_count()`, `lookup_count()`, `selector_count()` y `column_count()` inspeccionan la disposición almacenada.
 
-`UniversalSrs.capacity_exponent()` proporciona su exponente de dimensión soportado. `precompute` compara ese exponente con el circuito antes de solicitar una clave de prueba y una clave de verificación. La configuración, la generación de claves, la generación de pruebas y la verificación requieren operaciones criptográficas que no están disponibles en el backend distribuido.
+`UniversalSrs.capacity_exponent()` proporciona su exponente de dimensión soportado. `precompute` valida ese exponente frente al circuito antes de derivar las claves de prueba y de verificación. El motor Halo2 en Verum puro (`core/security/zk/halo2/engine.vr`) implementa NTT/INTT de Cooley-Tukey de base 2 en `F_r` de BLS12-381 y LDE sobre coclases, la ceremonia de SRS universal KZG10 (`setup`, `setup_with_entropy`, `verify`, `serialize`, `load`) sobre `G1`/`G2` de BLS12-381, un aplanador y evaluador iterativo (sin recursión) de `GateConstraint`, compuertas personalizadas, booleanidad de selectores, argumentos de permutación de restricciones de copia Plonk, argumentos de búsqueda Halo2, fragmentación del cociente, y apertura multipunto por lotes y verificación por lotes de KZG10.
 
 ## STARK + FRI — `core.security.zk.stark` {#stark-fri-core-security-zk-stark}
 
@@ -80,6 +80,7 @@ core/security/zk/stark/
 ├── air.vr       — DSL AIR: Expr (polinomio sobre celdas de traza) /
 │                  TransitionConstraint / BoundaryConstraint /
 │                  TraceLayout / AirBuilder / FieldChoice / ProofParams
+├── engine.vr    — Motor STARK + FRI en Verum puro (cuerpos, NTT, Merkle, DEEP-ALI, FRI)
 ├── prover.vr    — StarkProof + prove
 └── verifier.vr  — AirVk + verify + verify_batch
 ```
@@ -135,7 +136,13 @@ O proporcione explícitamente `(blowup_factor, num_queries, grinding_factor)`.
 
 ### Generación y verificación de pruebas {#proof-generation-and-verification}
 
-Una traza bien formada sigue necesitando el probador STARK. Las operaciones VBC registradas no implementan `verum.crypto.stark_prove`, `verum.crypto.stark_air_digest` ni `verum.crypto.stark_verify`. Una llamada que alcance una de estas operaciones no puede producir una prueba ni un resultado de verificación. El constructor y sus comprobaciones de entrada se ejecutan con independencia de estas operaciones.
+El motor STARK en Verum puro (`core/security/zk/stark/engine.vr`) implementa la
+canalización completa de generación y verificación de pruebas directamente en
+Verum sin enlaces externos de probadores:
+
+- **Cuerpos finitos**: Goldilocks (`p = 2^64 - 2^32 + 1`), BabyBear (`2^31 - 2^27 + 1`), extensión cuadrática Mersenne31 `F_{p^2}` (2-adicidad 32) y módulos primos personalizados arbitrarios mediante `BigUint`.
+- **Aritmética polinómica y de traza**: NTT/INTT iterativa de Cooley-Tukey de base 2, extensión de bajo grado sobre coclases y evaluación y acotación de grado iterativas en orden prefijo de `AirTerm` (sin recursión).
+- **Compromisos y FRI**: árboles Merkle BLAKE3 con separación de dominios según RFC 6962, transcripción de esponja Fiat-Shamir, polinomio de composición DEEP-ALI, plegado FRI, *grinding* de prueba de trabajo y verificación individual o por lotes.
 
 ## Módulos relacionados {#related-modules}
 

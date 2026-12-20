@@ -4,7 +4,7 @@ title: LSP
 description: Language Server Protocol 3.17 — Diagnosen, Vervollständigung, Hover, Verfeinerungs-Gegenbeispiele, CBGR-Hinweise.
 locale: "de"
 canonicalId: "tooling/lsp"
-canonicalSha256: "83117b40840960ca"
+canonicalSha256: "b3c52ae3055d06fe"
 slug: "/de/docs/tooling/lsp"
 ---
 
@@ -217,26 +217,32 @@ Der Server berücksichtigt jede Konfigurationsoption, die der Client über
 `initializationOptions` (beim Start) **und** über
 `workspace/didChangeConfiguration` (im laufenden Betrieb, ohne Neustart)
 sendet. Die VS-Code-Erweiterung verdrahtet diese Schlüssel direkt mit den
-Einstellungen `verum.lsp.*` / `verum.cbgr.*` / `verum.verification.*` —
-bearbeiten Sie `settings.json`, und der Server übernimmt Änderungen sofort.
+Einstellungen `verum.lsp.*` / `verum.cbgr.*` / `verum.verification.*` /
+`verum.lint.*` / `verum.fmt.*` — bearbeiten Sie `settings.json`, und der
+Server übernimmt Änderungen sofort.
 
 ### Schlüssel für `initializationOptions` {#initializationoptions-keys}
 
 | Schlüssel | Typ | Standardwert | Zweck |
 |-----|------|---------|---------|
 | `enableRefinementValidation` | bool | `true` | Hauptschalter für Verfeinerungs-Diagnosen. |
-| `validationMode` | `"quick"` \| `"thorough"` \| `"complete"` | `"quick"` | Frist pro Aufruf: 100 ms, 1 s oder das konfigurierte `smtTimeout`. |
+| `validationMode` | `"quick"` \| `"thorough"` \| `"complete"` | `"quick"` | Frist pro Aufruf: 100 ms, 1 s oder das konfigurierte `verificationTimeout`. |
 | `showCounterexamples` | bool | `true` | Konkrete Gegenbeispiele in Diagnosen aufnehmen. |
 | `maxCounterexampleTraces` | int | `5` | Obergrenze für Ausführungsspur-Schritte in einem Gegenbeispiel. |
-| `smtSolver` | `"auto"` \| `"z3"` \| `"cvc5"` | `"auto"` | Die Cursor-Validierung nutzt Z3 für `auto`/`z3`; CVC5 ist in diesem Worker nicht schlüssig. |
-| `smtTimeout` | int (ms) | `50` | SMT-Zeitlimit pro Abfrage. |
-| `cacheValidationResults` | bool | `true` | SMT-Abfragen zwischenspeichern, damit unveränderte Verfeinerungen nicht erneut ausgeführt werden. |
+| `verificationEngine` | `"auto"` \| `"fast"` \| `"balanced"` \| `"thorough"` \| `"disabled"` | `"auto"` | Solver-agnostische Verifikationsstrategie für die Cursor-Verfeinerungsvalidierung (`"disabled"` deaktiviert Worker-Abfragen und liefert `unknown`). |
+| `verificationTimeout` | int (ms) | `50` | Verifikationszeitlimit pro Abfrage für die Live-Cursor-Validierung. |
+| `cacheValidationResults` | bool | `true` | Verifikationsabfragen zwischenspeichern, damit unveränderte Verfeinerungen nicht erneut ausgeführt werden. |
 | `cacheTtlSeconds` | int | `300` | Gültigkeitsdauer (TTL) eines Cache-Eintrags. |
 | `cacheMaxEntries` | int | `1000` | Cache-Kapazität. Bei Verkleinerung werden die ältesten Einträge verdrängt. |
 | `cbgrEnableProfiling` | bool | `false` | CBGR-Laufzeit-Profiling-Instrumentierung aktivieren. |
 | `cbgrShowOptimizationHints` | bool | `false` | Opt-in-CBGR-Inlay-Hints (`0ns`- / `~1.5ns`-Badges). |
 | `verificationShowCostWarnings` | bool | `true` | Diagnosen veröffentlichen, wenn die Verifikation einer Funktion langsam ist. |
 | `verificationSlowThresholdMs` | int | `5000` | Schwellenwert, ab dem eine Funktion als „langsam“ gilt. |
+| `lint.enabled` | bool | `true` | `verum lint` beim Veröffentlichen von Diagnosen auf gespeicherten Dokumenten ausführen. |
+| `lint.profile` | string \| null | `null` | Optionales `--profile NAME`, das an `verum lint` weitergereicht wird. |
+| `lint.binary` | string \| null | `null` | Expliziter Pfad zur `verum`-Binärdatei für das Linting (`null` nutzt `PATH`). |
+| `fmt.enabled` | bool | `true` | `textDocument/formatting` über `verum fmt` leiten (`false` fällt auf den In-LSP-Formatierer zurück). |
+| `fmt.binary` | string \| null | `null` | Expliziter Pfad zur `verum`-Binärdatei für die Formatierung (`null` nutzt `PATH`). |
 
 Der Server wendet diese Schlüssel einmal zur `initialize`-Zeit an und erneut,
 sobald er `workspace/didChangeConfiguration` empfängt. Der Cache wird direkt
@@ -252,15 +258,20 @@ die neue Kapazität dies zulässt.
   "verum.lsp.validationMode": "quick",
   "verum.lsp.showCounterexamples": true,
   "verum.lsp.maxCounterexampleTraces": 5,
-  "verum.lsp.smtSolver": "auto",
-  "verum.lsp.smtTimeout": 50,
+  "verum.lsp.verificationEngine": "auto",
+  "verum.lsp.verificationTimeout": 50,
   "verum.lsp.cacheValidationResults": true,
   "verum.lsp.cacheTtlSeconds": 300,
   "verum.lsp.cacheMaxEntries": 1000,
   "verum.cbgr.enableProfiling": false,
   "verum.cbgr.showOptimizationHints": false,
   "verum.verification.showCostWarnings": true,
-  "verum.verification.slowThresholdMs": 5000
+  "verum.verification.slowThresholdMs": 5000,
+  "verum.lint.enabled": true,
+  "verum.lint.profile": null,
+  "verum.lint.binary": null,
+  "verum.fmt.enabled": true,
+  "verum.fmt.binary": null
 }
 ```
 
@@ -414,23 +425,38 @@ folgenden Statuswerte:
 
 Das Kompatibilitätsfeld `valid` ist nur beim Status `valid` wahr. Eine
 fehlende Verpflichtung, ein fehlendes Ergebnis oder ein Zeitlimit darf niemals
-als Beweis dargestellt werden. Validierungs-Caches sind an Quelltextinhalt,
-Cursor-Position, Modus und Konfiguration gebunden. Nicht schlüssige Ergebnisse
-werden nicht zwischengespeichert. Der aktuelle Cursor-Validierungs-Worker
-verwendet Z3; die Auswahl von CVC5 liefert `unknown`, statt ein Z3-Ergebnis
-umzuetikettieren. Diese Cursor-Operation begründet weder Funktions- noch
-Gesamtprojekt-Korrektheit; verwenden Sie für diese Verpflichtungen die
-Verifikationsbefehle.
+als Beweis dargestellt werden. Validierungs-Caches sind an Quelltextinhalt, Cursor-Position, Modus und
+Konfiguration gebunden. Nicht schlüssige Ergebnisse werden nicht
+zwischengespeichert. Das Setzen von `verificationEngine` auf `"disabled"`
+liefert `unknown`, statt Gültigkeit zu behaupten. Diese Cursor-Operation
+begründet weder Funktions- noch Gesamtprojekt-Korrektheit; verwenden Sie für
+diese Verpflichtungen die Verifikationsbefehle.
 
 ## Leistung {#performance}
 
-Dokumentaktualisierungen parsen und typprüfen das Modul erneut. Die Analyse
-ist noch kein inkrementeller Abhängigkeitsgraph, der nur geänderte Funktionen
-neu prüft. Verfeinerungsabfragen haben Fristen pro Aufruf; ihr
-In-Memory-Cache vermeidet wiederholte Arbeit bei identischem Quelltext und
-identischen Einstellungen. Die tatsächliche Latenz hängt von Dokumentgröße und
-Abfragekomplexität ab, daher behandelt der Editor ein Zeitlimit nicht als
-Verifikationserfolg.
+Der Language Server kombiniert drei inkrementelle Mechanismen, damit das
+Bearbeiten auch in großen Arbeitsbereichen reaktionsschnell bleibt:
+
+- **Deklarations-vs.-Rumpf-Schnittstellen-Fingerprinting**: Jedes Modul
+  berechnet einen span-unabhängigen Hash seiner exportierten Deklarationen
+  getrennt von den Funktionsrümpfen. Reine Rumpfänderungen in einer
+  Abhängigkeit verwenden zwischengespeicherte Typprüfungsergebnisse für
+  unveränderte Konsumenten wieder und aktualisieren Definitions-Spans direkt
+  an Ort und Stelle, ohne abhängige Module erneut typzuprüfen; Änderungen an
+  Signaturen oder Exporten lösen eine erneute Prüfung betroffener Konsumenten
+  aus.
+- **Verzögerter Verifikations-Worker**: Der dedizierte Hintergrund-Thread für
+  die Verifikation wird erst bei der ersten Verfeinerungsvalidierungs-Anfrage
+  verzögert gestartet und nicht bereits beim Serverstart, was die
+  Kaltstartzeit beim regulären Bearbeiten gering hält. Verfeinerungsabfragen
+  beachten Fristen pro Aufruf und verwenden zwischengespeicherte Ergebnisse
+  bei identischem Quelltext und identischen Einstellungen wieder; eine
+  Zeitüberschreitung zählt niemals als Verifikationserfolg.
+- **Geshardeter `VRMETA2`-`CoreMetadataIndex`**: Typmetadaten der
+  Standardbibliothek werden aus einem geshardeten `VRMETA2`-Sidecar geladen,
+  das vorab nur das Modulverzeichnis dekodiert (Zero-Copy für eingebettete
+  Release-Metadaten) und einzelne Stdlib-Modul-Shards erst bei Bedarf dekodiert,
+  sobald Importe darauf verweisen.
 
 ## Protokollierung und Diagnose {#logging-and-diagnostics}
 

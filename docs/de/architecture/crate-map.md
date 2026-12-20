@@ -4,7 +4,7 @@ title: Crate-Übersicht
 description: "Verum-Dokumentation: Crate-Übersicht."
 locale: "de"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "fc3a802d9570eac0"
+canonicalSha256: "2d4c4b1d01999516"
 slug: "/de/docs/architecture/crate-map"
 ---
 
@@ -98,7 +98,6 @@ genau auf die benötigte LLVM-21.x-API festgenagelt werden kann.
 
 | Crate | Zweck |
 |-------|-------|
-| `cvc5-sys`            | FFI-Bindings an eines der externen SMT-Solver-Backends, mit optionaler gebündelter statischer Verlinkung. Solver-seitige Adapter sind über Features gesteuert; die SMT-Schicht selbst ist solver-agnostisch. |
 | `verum_llvm_sys`      | Low-Level-FFI-Bindings an LLVM und LLD, gebaut aus lokalen Quellen. |
 | `verum_llvm`          | Sicherer Rust-Wrapper über `verum_llvm_sys` mit feinkörniger Optimierungssteuerung. |
 | `verum_llvm_derive`   | Prozedurale Makros für `verum_llvm`. |
@@ -107,9 +106,9 @@ genau auf die benötigte LLVM-21.x-API festgenagelt werden kann.
 | `verum_mlir_macro`    | Prozedurale Makros für `verum_mlir`. |
 | `verum_tblgen`        | Sichere Rust-Bindings an TableGen. |
 
-Das aktuelle Release liefert Solver-Adapter für zwei externe SMT-Backends
-in einer Portfolio-Konfiguration aus; dies ist eine Implementierungswahl,
-keine Sprachgarantie.
+Die zugrunde liegenden Verifikations-Engine-Bindings liegen intern in
+`verum_smt`; die öffentliche Verifikationsschicht ist solver-agnostisch
+und bindet die Sprachsemantik an keinen externen Solver-Anbieter.
 
 ## Build-Reihenfolge {#build-order}
 
@@ -134,9 +133,7 @@ Reihenfolge lautet:
 Der LLVM/MLIR-Sub-Workspace unter `crates/llvm/` baut in seiner eigenen
 internen Reihenfolge (`*_sys` → `*_derive` / `*_macro` → sichere Wrapper)
 und wird von `verum_codegen` (sowie `verum_mlir` von `verum_vbc`)
-verwendet. `cvc5-sys` wird von `verum_smt` genutzt und ist per Feature
-gesteuert, sodass ein Build ohne den CVC5-Quellbaum weiterhin im
-Stub-Modus kompiliert.
+verwendet.
 
 ## Siehe auch {#see-also}
 

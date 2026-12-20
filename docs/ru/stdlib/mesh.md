@@ -4,7 +4,7 @@ description: "Интеграция с service mesh (Envoy xDS, Kubernetes Gatewa
 status: undocumented
 locale: "ru"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "e3dc202d2b593ec1"
+canonicalSha256: "1dbf4c75e7d0404a"
 slug: "/ru/docs/stdlib/mesh"
 ---
 
@@ -23,9 +23,11 @@ slug: "/ru/docs/stdlib/mesh"
 ## `mesh.xds` — Envoy xDS v3 ADS {#mesh-xds-envoy-xds-v3-ads}
 
 Aggregated Discovery Service мультиплексирует подписки на ресурсы LDS / CDS / RDS / EDS / SDS
-поверх одного двунаправленного gRPC-потока. Интерфейс Verum представляет собой типизированный
-фасад; сетевой протокол работает поверх `core.net.http2` + `core.protobuf`, связанный через
-семейство интринсиков `verum.xds.*`.
+поверх одного двунаправленного gRPC-потока (HTTP/2) в режимах SotW
+(`StreamAggregatedResources`) и Delta (`DeltaAggregatedResources`). Реализован
+непосредственно на **чистом Verum** поверх `core.net.tcp`, `core.net.tls`,
+`core.net.http2` и `core.protobuf.wire` — без C/C++-прослоек и внешних
+интринсиков xDS.
 
 ### Структура модулей {#module-layout}
 
@@ -91,9 +93,11 @@ loop {
 
 ## `mesh.k8s` — Kubernetes API + Gateway API CRDs {#mesh-k8s-kubernetes-api-gateway-api-crds}
 
-Обобщённый по ресурсам клиент kube-apiserver: `list<T>` / `get<T>` /
-`create<T>` / `patch<T>` / `delete` / `watch<T>`. Типизированные схемы CRD
-для Gateway API v1 (Gateway, GatewayClass, HTTPRoute, TLSRoute).
+Обобщённый по ресурсам REST-клиент kube-apiserver: `list<T>` / `get<T>` /
+`create<T>` / `patch<T>` / `delete` / `watch<T>`, реализованный непосредственно
+на **чистом Verum** поверх `core.net.http1_client`, `core.net.tls`,
+`core.net.tcp` и `core.encoding.json`. Включает типизированные схемы CRD для
+Gateway API v1 (`Gateway`, `GatewayClass`, `HTTPRoute`, `TLSRoute`).
 
 ### Структура модулей {#module-layout-1}
 
@@ -164,5 +168,5 @@ client.patch<Gateway>(
 
 Все они следуют единой философии уровня Verum: типизированные объекты протоколов,
 типизированные ошибки, асинхронные потоки для циклов ротации и согласования (reconcile), а также
-транспорт на базе интринсиков, позволяющий среде выполнения подменять реализации
-без изменения кода приложения.
+сетевая реализация на чистом Verum поверх `core.net` и `core.protobuf` без
+внешних клиентских библиотек C/C++.

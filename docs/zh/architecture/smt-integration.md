@@ -4,7 +4,7 @@ title: "SMT 集成"
 description: "verum_smt 如何将验证义务翻译为 SMT-LIB、跨求解器适配器路由理论、运行组合求解、缓存结果，并强制执行从求解器到内核的信任边界。"
 locale: "zh"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "b8f0a8cb3e8b61a0"
+canonicalSha256: "0aa62bdd8372e76f"
 slug: "/zh/docs/architecture/smt-integration"
 ---
 
@@ -236,7 +236,7 @@ verum smt-stats --reset      # 打印后清空统计信息
 | 字段             | 默认值   | 作用 |
 |------------------|---------:|--------|
 | `cache_size`     | `10 000` | 子类型包含关系结果缓存的 LRU 上限。 |
-| `smt_timeout_ms` |    `100` | 单次查询预算；会动态更新，因此每次修改 `RefinementConfig.timeout_ms` 都会立即生效。 |
+| `timeout_ms`     |    `100` | 单次查询预算；每当修改 `[verify].solver_timeout_ms` 或 `RefinementConfig.timeout_ms` 时都会动态更新并立即生效。 |
 
 ### `BisimulationConfig` —— 余归纳双模拟 {#bisimulationconfig-coinductive-bisimulation}
 

@@ -4,7 +4,7 @@ title: CLI-Befehle
 description: "Verum-Dokumentation: CLI-Befehle."
 locale: "de"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "fd9315e14a9863d7"
+canonicalSha256: "aeb7d08cc0e6c7ac"
 slug: "/de/docs/reference/cli-commands"
 ---
 
@@ -109,6 +109,17 @@ Flags:
 
 Die reguläre Prüfung führt eine Typanalyse durch. Test-Runner-Kommentare wie `@skip`,
 `@test: parser` oder `@expect` verändern die Compiler-Prüfung nicht.
+
+Fehlerfreie Projektprüfungen (`0` Fehler) werden auf der Festplatte in
+`target/.verum-check-cache/v1.bin` (`CheckCache`) zwischengespeichert,
+geschlüsselt über einen BLAKE3-Projekt-Fingerabdruck, der die Identität der
+Compiler-Binärdatei, die aufgelöste Stdlib-Identität samt Überschreibungen,
+Target-/cfg-/Verifikations-/Sprachoptionen, Manifest-Bytes sowie jeden
+sortierten Eintrag `(module_path, physical_path, content_blake3)` über alle
+Projekt- und lokalen Pfadabhängigkeits-Cogs umfasst. Fehlgeschlagene Läufe
+werden niemals gecacht; fehlerfreie Läufe mit Warnungen geben bei warmen
+Cache-Treffern die exakt serialisierten Diagnosen wieder aus. Setzen Sie
+`VERUM_NO_CHECK_CACHE=1`, um den Cache zu umgehen.
 
 ### `verum test` {#verum-test}
 
@@ -295,18 +306,16 @@ Projekt, wenn `FILE` weggelassen wird). Siehe auch
   fast | thorough | certified | synthesize` (Aliase: `none → runtime`,
   `proof → formal`). **Standard `proof`** (= `formal`).
 - `--solver <auto|portfolio|capability>` — Standard `auto`.
-  Unbekannte Werte führen zu einem Fehler mit der Liste akzeptierter Werte. Die
-  Capability-gerouteten und Portfolio-Pfade werden im Standard-Build im Stub-Modus
-  ausgeliefert (transparenter SMT-Backend-Fallback); kompilieren Sie mit
-  `--features smt-backend-ffi`, um die echte Backend-Bibliothek
-  zu linken.
+  Wählt den Verifikations-Dispatch-Modus (`auto`, paralleles `portfolio` oder
+  `capability`-Routing). Unbekannte Werte führen zu einem Fehler mit der Liste
+  akzeptierter Werte.
 - `--timeout <SECONDS>` — Basis-Solver-Timeout (Standard `120`).
   Es gelten strategiespezifische Multiplikatoren: `fast 0.3×`, `thorough 2×`,
   `certified 3×`, `synthesize 5×`.
-- `--smt-proof-preference <BACKEND>` — Backend, das verwendet wird, wenn die `Certified`-Strategie
-  ein Beweiszertifikat exportiert. Standard `smt-backend` (ALETHE-Beweise
-  sind über Releases hinweg stabiler als native Solver-Beweise). Beeinflusst nur
-  den Export; ändert nicht, welcher Solver eine Verifikationsverpflichtung abschließt.
+- `--smt-proof-preference <FORMAT>` — bevorzugtes Beweiszertifikatsformat, wenn
+  die `Certified`-Strategie Beweisspuren exportiert (`verum-native | canonical |
+  alethe`). Standard `verum-native`. Beeinflusst nur den Zertifikatsexport;
+  ändert nicht, welche interne Engine eine Verifikationsverpflichtung einlöst.
 
 **Umfang**:
 - `--function <NAME>` — verifiziert eine einzelne Funktion.
@@ -401,13 +410,13 @@ Flags (spezifische Audit-Modi; einen auswählen):
   Berichtet Deklarationsformen, Einzelanwendungsziele und Dateidiagnosen.
   Verwenden Sie `--format json` für den maschinenlesbaren Bericht. Der Befehl beendet
   mit einem Fehler, wenn Parsing oder Quellprüfungen eine Datei ablehnen.
-- `--framework-soundness` (M4.A) — K-FwAx-Klassifikation pro Axiom
-  (`sound` / `trivial-placeholder`). Spiegelbild des kernel-seitigen
-  `SubsingletonRegime.ClosedPropositionOnly`-Gates zur Audit-Zeit.
-- `--coord-consistency` (M4.B) — (Fw, ν, τ)-Supremumsinvariante pro Theorem
+- `--framework-soundness` — K-FwAx-Klassifikation pro Axiom
+  (`sound` / `trivial-placeholder`). Spiegelt das kernel-seitige
+  `SubsingletonRegime.ClosedPropositionOnly`-Gate zur Audit-Zeit wider.
+- `--coord-consistency` — (Fw, ν, τ)-Supremumsinvariante pro Theorem
   (`consistent` / `verify-lift` / `missing-framework`).
-  Spiegelbild des kernel-seitigen V8.1-#232-Checks `check_coord_cite` zur Audit-Zeit.
-  Exit-Code ungleich null bei jedem `missing-framework`-Verstoß.
+  Spiegelt den kernel-seitigen `check_coord_cite`-Check zur Audit-Zeit wider und
+  beendet mit einem Exit-Code ungleich null bei jedem `missing-framework`-Verstoß.
 
 Gemeinsame Flags:
 - `--details` — vollständige Details pro Hinweis.
@@ -688,35 +697,43 @@ Flags:
 - `--preload <file>`.
 - `--skip-verify`.
 
-### `verum studio [DIRECTORY]` {#verum-studio-directory}
+### `verum studio [WORKSPACE]` (Alias `verum playground`) {#verum-studio-workspace-alias-verum-playground}
 
-Öffnet den grafischen Arbeitsbereich. `DIRECTORY` ist standardmäßig das aktuelle Verzeichnis.
-Verwenden Sie `--port`, um einen lokalen Port zu wählen, `--codex` oder `--agy`, um eine lokale
-Agent-Provider-Datei zu wählen, und `--proof`, um den Quell-Beweis-Worker auszuwählen. Siehe
-**[Verum Studio](/de/studio)** und **[Studio-Referenzhandbuch](../tooling/studio.md)**.
-
-### `verum playbook [FILE]` / `verum play [FILE]` {#verum-playbook-file-verum-play-file}
-
-Startet das interaktive Verum-Notebook (`verum play` ist ein Alias).
+Öffnet den grafischen Arbeitsbereich lokal oder auf einem entfernten
+Entwicklungs-, Build- oder GPU-Knoten. `WORKSPACE` ist standardmäßig das
+aktuelle Verzeichnis (`.`).
 
 Flags:
-- `-t, --tier <TIER>` — Ausführungsstufe (`0` = Interpreter, `1` = AOT; Standard `0`).
-- `--vim` — aktiviert Tastaturkürzel im Vim-Stil.
-- `--preload <FILE>` — lädt Definitionen aus einer `.vr`-Datei vorab.
-- `--tutorial` — startet mit dem interaktiven Sprach-Tutorial.
-- `--profile` — zeigt Leistungsprofiling an.
-- `--export <FILE>` — exportiert beim Beenden in ein `.vr`-Skript.
-- `--no-color` — deaktiviert ANSI-Farben.
-- `--replay` — Headless-Replay zur bitgenauen Überprüfung der Kettenausgaben (Exit-Code `2` bei Kettenabweichung, `3` bei Divergenz).
-- `--freeze <REPORT>` — Headless-Replay, das einen eingefrorenen Markdown-Snapshot-Bericht mit beobachteten Ausgaben schreibt.
+- `--host <IP_OR_HOST>` — Schnittstellen-IP oder Hostname für das Binding
+  (Standard `127.0.0.1`; auch über `VERUM_STUDIO_HOST`). Verwenden Sie `0.0.0.0`,
+  `::` oder eine spezifische LAN-/WireGuard-/Tailscale-IP für das Hosting auf
+  entfernten Knoten.
+- `--port <PORT>` — TCP-Listen-Port (`0` wählt einen freien ephemeren Port).
+- `--public-origin <ORIGIN>` (wiederholbar) — explizite öffentliche Origins für
+  Reverse-Proxy-Hosting (z. B. `https://studio.node1.example.com`; auch
+  kommagetrennt über `VERUM_STUDIO_PUBLIC_ORIGIN`). Pinnt zulässige `Host`- und
+  `Origin`-Header.
+- `--token <TOKEN>` — optionales vorab geteiltes Bearer-Sitzungstoken (`>= 24`
+  Zeichen; auch über `VERUM_STUDIO_TOKEN`). Bei Weglassen erzeugt Studio beim
+  Start ein frisches 256-Bit-CSPRNG-Token.
+- `--codex <PATH>` / `--agy <PATH>` — lokale Codex- oder Antigravity-CLI-Binärdateien
+  auswählen.
+- `--proof <PATH>` — Quell-Beweis-Worker `verum-source-replay` auswählen.
 
-### `verum playbook-convert <COMMAND>` {#verum-playbook-convert}
+Siehe **[Verum Studio](/de/studio)** und **[Studio-Referenzhandbuch](../tooling/studio.md#local-and-remote-node-hosting)**.
 
-Konvertiert zwischen den Formaten Playbook (`.vrbook`) und Verum-Skript (`.vr`).
+### `verum cache <COMMAND>` {#verum-cache}
+
+Inspiziert und verwaltet den persistenten VBC-Bytecode-Cache für den Skriptmodus
+(Standardverzeichnis: `$HOME/.verum/script-cache`). Jeder Unterbefehl akzeptiert
+`--root <DIR>`, um ein abweichendes Cache-Verzeichnis anzusprechen.
 
 Unterbefehle:
-- `to-script` — exportiert ein Playbook in ein `.vr`-Skript.
-- `from-script` — importiert ein `.vr`-Skript in das Playbook-Format.
+- `path` — gibt das aufgelöste Cache-Wurzelverzeichnis aus.
+- `list [--sort accessed|created|size|key] [--limit N] [--json]` — zeigt zwischengespeicherte Einträge an (`--limit 0` für unbegrenzt; `--json` gibt NDJSON aus).
+- `clear [-y|--yes]` — löscht alle Einträge im Cache (`--yes` überspringt die Bestätigung).
+- `gc [--max-size BYTES] [--dry-run]` — verdrängt am längsten nicht genutzte Einträge, bis die Gesamtgröße höchstens `--max-size` beträgt (unterstützt die binären Suffixe `K`/`M`/`G`; Standard `256M`).
+- `show <KEY>` — zeigt Metadaten für einen einzelnen Eintrag anhand eines 64-stelligen BLAKE3-Hex-Schlüssels oder eines eindeutigen Präfixes (mindestens 4 Hex-Zeichen).
 
 ### `verum serve --agent` {#verum-serve-agent}
 
@@ -1007,13 +1024,11 @@ Alle Befehle, die Code kompilieren oder prüfen (`build`, `run`, `check`,
 Überschreibungen von Sprachfeatures:
 
 :::caution{title="`verum verify` gehört nicht dazu"}
-`verum verify` akzeptiert keines der vierzehn —
+`verum verify` akzeptiert die Kompilierungs-Feature-Überschreibungs-Flags nicht —
 `verum verify --tier interpret file.vr` beendet mit `error: unexpected
-argument '--tier' found`. Es besitzt stattdessen eine eigene Achse (`--mode`,
-`--solver`, `--timeout`, `--budget`); siehe
-[Verifikation → CLI-Workflow](../verification/cli-workflow.md). Die
-anderen zwölf oben aufgeführten Befehle wurden jeweils am selben Tag
-anhand von `--help` erneut geprüft und akzeptieren alle vierzehn.
+argument '--tier' found`. Es besitzt stattdessen eine eigene Verifikationsachse
+(`--mode`, `--solver`, `--timeout`, `--budget`); siehe
+[Verifikation → CLI-Workflow](../verification/cli-workflow.md).
 :::
 
 **High-Level-Flags:**
@@ -1054,11 +1069,15 @@ Präfixe auflistet. Tippfehler lösen „Meinten Sie…“-Vorschläge aus.
 ## Umgebungsvariablen {#environment-variables}
 
 ```
-VERUM_HOME              # Toolchain-Wurzelverzeichnis (Standard ~/.verum)
-VERUM_LOG               # Log-Stufe (trace|debug|info|warn|error)
-VERUM_SMT_TELEMETRY     # SMT-Routing-Telemetrie ausgeben
-VERUM_TARGET_DIR        # Standard-Ausgabeverzeichnis
-VERUM_REGISTRY_TOKEN    # Bearer-Token für package publish
+VERUM_HOME                  # Toolchain-Wurzelverzeichnis (Standard ~/.verum)
+VERUM_LOG                   # Log-Stufe (trace|debug|info|warn|error)
+VERUM_SMT_TELEMETRY         # Verifikations-Routing-Telemetrie ausgeben
+VERUM_TARGET_DIR            # Standard-Ausgabeverzeichnis
+VERUM_REGISTRY_TOKEN        # Bearer-Token für package publish
+VERUM_NO_CHECK_CACHE        # auf 1 setzen, um den persistenten CheckCache von verum check zu umgehen
+VERUM_STUDIO_HOST           # Standardwert für --host bei verum studio / verum-studio
+VERUM_STUDIO_PUBLIC_ORIGIN  # kommagetrennte --public-origin-Liste für Studio-Reverse-Proxys
+VERUM_STUDIO_TOKEN          # vorab geteiltes Studio-Sitzungstoken (>= 24 Zeichen)
 ```
 
 `verum package publish` liest `VERUM_REGISTRY_TOKEN` vor seiner

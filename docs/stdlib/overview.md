@@ -268,16 +268,20 @@ The default `runtime.vbca` archive bake excludes `embedded` and `none` (`no_runt
 | `core.intrinsics.lowlevel.{x86_64, aarch64}` | `@cfg(target_arch = "...")` | Architecture-specific intrinsics; `@llvm_only` items require Tier 1 AOT. |
 | `core.term.raw.{termios, wincon}` | `@cfg(any(target_os = "linux", target_os = "macos"))` / `@cfg(target_os = "windows")` | Platform raw terminal backends. |
 
-### Modules with partial runtime-stubbed subtrees
+### Pure-Verum domain implementations and remaining partial lowerings
 
-Four modules expose complete typed Verum surfaces whose underlying transport, cryptographic accelerator, or builtin lowering remains partially stubbed at runtime:
+Domain modules previously stubbed behind external bindings now ship pure-Verum implementations compiled directly into `runtime.vbca`:
 
-| Module | Partially stubbed subtrees | Current status |
+- **`core.security`**: Pure-Verum BLS12-381 pairings & threshold signatures, ML-KEM (FIPS 203), ML-DSA (FIPS 204), SLH-DSA / SPHINCS+ (FIPS 205), Halo2 + KZG10, STARK + FRI, SPIFFE Workload API (gRPC/HTTP/2 over Unix domain sockets), and secrets clients.
+- **`core.net`**: Pure-Verum QUIC (`core.net.quic`) and HTTP/3 (`core.net.h3`, `core.net.http3`) transport stacks, framing, QPACK, and TLS 1.3 record/handshake layers.
+- **`core.mesh`**: Pure-Verum Envoy xDS v3 ADS client (`core.mesh.xds.client` over `core.net.http2` + `core.protobuf.wire`) and Kubernetes REST / Gateway API v1 client (`core.mesh.k8s` over `core.net.http1_client` + `core.net.tls` + `core.encoding.json`).
+
+Remaining partial runtime lowerings:
+
+| Module | Partial subtree | Current status |
 | --- | --- | --- |
-| [`core.security`](/docs/stdlib/security) | BLS12-381 accelerated/verifier paths, SPIFFE Workload API transport, HashiCorp Vault / AWS Secrets Manager / GCP Secret Manager clients, Halo2 / STARK ZK prover backends, and ML-DSA / ML-KEM / SPHINCS+ (`SLH-DSA`) runtime intrinsics | Pure-Verum data models, codecs, and reference algorithms compile in `runtime.vbca`; external service transports and hardware/prover intrinsic backends remain partial. |
-| [`core.net`](/docs/stdlib/net) | QUIC connection/stream (`core.net.quic`) and HTTP/3 client/server (`core.net.h3`, `core.net.http3`) transport drivers | Pure-Verum frame, packet, header, and QPACK wire codecs are present; end-to-end QUIC/HTTP/3 transport bindings remain partial. |
-| [`core.mesh`](/docs/stdlib/mesh) | Kubernetes API client (`core.mesh.k8s`) and Envoy xDS v3 ADS client (`core.mesh.xds.client`) | Typed CRD and xDS resource models compile; live control-plane transport bindings remain partial. |
 | [`core.math`](/docs/stdlib/math) | `core.math.cubical` (`@builtin_unglue`) | Cubical type-theory surface compiles; runtime lowering for `@builtin_unglue` extraction remains partial. |
+| [`core.net`](/docs/stdlib/net) | `core.net.quic.transport.batch_io` | Optional OS batch-UDP (`sendmmsg`/`recvmmsg`) fast-path intrinsics remain partial; standard single-datagram QUIC I/O runs in pure Verum. |
 
 Consult the [status convention](/docs/stdlib/status-convention) and each module's status panel before depending on a specific backend path.
 

@@ -4,7 +4,7 @@ title: "security — Übersicht"
 description: "Sicherheitsprimitive von Verum — Kryptografie, Laufzeit-Klassifikations-Tags, Regionen, Capabilities, Identität, Secrets. Einheitliche Bibliothek nach Industriestandard."
 locale: "de"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "97c51995ab6913bc"
+canonicalSha256: "11e565973d6f6691"
 slug: "/de/docs/stdlib/security/overview"
 ---
 
@@ -185,10 +185,11 @@ allein mit Modulen aus diesem Teilbaum implementierbar.
 
 :::caution{title="Was diese Matrix behauptet und was nicht"}
 
-Der Interpreter führt die X25519-Ableitung öffentlicher Schlüssel und die
-Berechnung des gemeinsamen Geheimnisses aus. Die ML-KEM-Schlüsselerzeugung
-erfordert ein nicht implementiertes Intrinsic. Die untenstehende Tabelle führt
-die Ausführungsgrenzen der Hash-, KDF- und AEAD-Operationen auf.
+`X25519`, `ML-KEM`, `ML-DSA`, `SLH-DSA`, `BLS12-381`, `Halo2` und `STARK`
+sind in reinem Verum ohne externe C-Shims und ohne unregistrierte Intrinsics
+implementiert. Durchgängige Protokollkonformität erfordert weiterhin eine
+separate Validierung je Algorithmus und Ausführungsstufe; siehe die
+untenstehende Tabelle für den aktuellen Stufenstatus je Primitiv.
 
 :::
 
@@ -252,12 +253,15 @@ die Ausführungsgrenzen der Hash-, KDF- und AEAD-Operationen auf.
 | Poly1305 | ⚠️ Nur Interpreter | 5 × 26-Bit-Limbs. Korrekt unter dem Interpreter — `poly1305_mac` gibt ein 16-Byte-Tag zurück, in dem kein Byte null ist — und das AOT-Binary stürzt bei `0x0` innerhalb von `Poly1305.update` ab, dieselbe Ausprägung wie bei den Digests: ein `[Byte; N]`-Pufferfeld, das über den Laufzeit-Container-Klassifizierer gelesen wird. Geprüft. |
 | ChaCha20-Poly1305 AEAD | ⚠️ Nur Interpreter | RFC 8439. Korrekt unter dem Interpreter: ein 4-Byte-Klartext ergibt einen 4-Byte-Geheimtext und ein 16-Byte-Tag ohne Nullbytes. Das AOT-Binary stürzt bei `0x0` innerhalb von `chacha20_block` ab — beide Hälften dieser Konstruktion sind jeweils für sich betroffen (siehe die beiden Zeilen darüber), und sie bricht zuerst in der Chiffre-Hälfte ab. Geprüft. |
 | X25519 | Interpreter | Ableitung öffentlicher Schlüssel und Schlüsselvereinbarung reproduzieren die RFC-7748-Vektoren aus Quellcode und serialisiertem Bytecode. Die native Skalaroperation implementiert die Montgomery-Leiter. Ein nativer Build der öffentlichen Methoden kann während des Fixed-Array-Lowering anhalten. |
-| ML-KEM | ❌ Nicht implementiert | FIPS-203-Signatur ist deklariert, aber `verum.pq.ml_kem_keygen` hat keinen Registry-Eintrag, und `ml_kem_keygen` löst auf BEIDEN Stufen einen Trap aus. Geprüft (ML-KEM-768). |
-| ML-DSA | ❌ Nicht implementiert | FIPS-204-Signatur ist deklariert, aber `verum.pq.ml_dsa_keygen` hat keinen Registry-Eintrag, und `ml_dsa_keygen` löst auf BEIDEN Stufen einen Trap aus. Geprüft (ML-DSA-65). |
-| Ed25519 | 🟡 Geplant P1 | Moderne Signaturen |
-| P-256 (ECDSA + ECDHE) | 🟡 Geplant P1 | Legacy-Zertifikatsketten |
-| RSA-PSS (nur Verifikation) | 🟡 Geplant P2 | Legacy-Zertifikatsketten |
-| AES-GCM-SIV | 🟡 Geplant P2 | Gegen Nonce-Fehlgebrauch resistent |
+| ML-KEM | ✅ Reines Verum | FIPS 203 ML-KEM-512 / 768 / 1024 in reinem Verum (`core/security/pq/ml_kem.vr`) über SHA-3 / SHAKE mit NTT-Arithmetik und Entkapselung mit impliziter Zurückweisung implementiert. |
+| ML-DSA | ✅ Reines Verum | FIPS 204 ML-DSA-44 / 65 / 87 in reinem Verum (`core/security/pq/ml_dsa.vr`) mit Hedged-Signieren und Verifikation implementiert. |
+| SLH-DSA (SPHINCS+) | ✅ Reines Verum | FIPS 205, alle 12 Parametersätze (SHA-2 und SHAKE, `s`/`f`), in reinem Verum (`core/security/pq/sphincs_plus.vr`) mit iterativem Treehash implementiert. |
+| BLS12-381 | ✅ Reines Verum | CIOS-Montgomery-Arithmetik mit 32-Bit-Limbs, Erweiterungsturm `F_{p^2} -> F_{p^6} -> F_{p^12}`, Optimal-Ate-Pairing, RFC-9380-SSWU-Hash-to-Curve, IETF-Entwurf-05-Signaturen, Aggregation und Shamir-Schwellenwertkombination (`core/security/ecc/bls12_381.vr`). |
+| Halo2 + KZG10 & STARK + FRI | ✅ Reines Verum | Plonkish- + KZG10-Engine in reinem Verum über BLS12-381 (`core/security/zk/halo2/engine.vr`) und STARK- + FRI-Engine über Goldilocks-/BabyBear-/Mersenne31-/benutzerdefinierte Körper (`core/security/zk/stark/engine.vr`). |
+| Ed25519 | ✅ Reines Verum | RFC-8032-Signaturen in `core/security/ecc/ed25519.vr` (gemeinsam mit ECVRF genutzt). |
+| P-256 (ECDSA + ECDHE) | ✅ Reines Verum | FIPS-186-4-NIST-P-256-Kurvenarithmetik, ECDH und ECDSA in `core/security/ecc/p256.vr`. |
+| RSA-PSS (nur Verifikation) | ⚠️ Teilweise | Legacy-Zertifikatsketten |
+| AES-GCM-SIV | ⚠️ Teilweise | Gegen Nonce-Fehlgebrauch resistent |
 
 ## Zitierweise {#citations}
 

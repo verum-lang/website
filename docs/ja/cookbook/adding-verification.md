@@ -3,7 +3,7 @@ title: "既存関数への `@verify(formal)` の追加"
 description: 通常の関数を検証ラダーの上位段階へ引き上げる手順を解説します。
 locale: "ja"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "5294c8969cfbc4c4"
+canonicalSha256: "642fb694b3cd98a3"
 slug: "/ja/docs/cookbook/adding-verification"
 ---
 
@@ -63,7 +63,7 @@ fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
 ビルドを実行します。
 
 ```
-[verify] clamp   ✓ (formal/smt-backend, 6 ms)
+[verify] clamp   ✓ (formal, 6 ms)
 ```
 
 これで完了です。ケイパビリティルーターが SMT レイヤーへディスパッチし、すべての分岐にわたって事後条件が証明されました。

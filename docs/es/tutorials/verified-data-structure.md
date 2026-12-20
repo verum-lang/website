@@ -4,7 +4,7 @@ title: Una estructura de datos verificada
 description: Implementa una lista ordenada y demuestra el invariante de ordenamiento con SMT.
 locale: "es"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "7f5ff687dc614634"
+canonicalSha256: "a905bff197cca8f5"
 slug: "/es/docs/tutorials/verified-data-structure"
 ---
 
@@ -206,9 +206,9 @@ validan las demostraciones del solucionador frente a entradas aleatorias.
 
 ```bash
 $ verum test
-   [verify] SortedList.insert      ✓ (formal/smt-backend,  14 ms)
-   [verify] SortedList.remove_at   ✓ (formal/smt-backend,   9 ms)
-   [verify] SortedList.merge       ✓ (formal/smt-backend, 210 ms)
+   [verify] SortedList.insert      ✓ (formal,  14 ms)
+   [verify] SortedList.remove_at   ✓ (formal,   9 ms)
+   [verify] SortedList.merge       ✓ (formal, 210 ms)
    test tests.insert_preserves_sort          ... ok
    test tests.merge_produces_sorted          ... ok
    test tests.insert_preserves_sort_forall   ... ok (100 cases)

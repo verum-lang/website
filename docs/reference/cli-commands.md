@@ -106,6 +106,15 @@ Flags:
 Ordinary checking performs type analysis. Test-runner comments such as `@skip`,
 `@test: parser` or `@expect` do not alter the compiler check.
 
+Clean project checks (`0` errors) are cached on disk in
+`target/.verum-check-cache/v1.bin` (`CheckCache`), keyed by a BLAKE3 project
+fingerprint covering the compiler binary identity, resolved stdlib identity and
+overrides, target/cfg/verify/language options, manifest bytes, and every sorted
+`(module_path, physical_path, content_blake3)` across project and local path-dependency
+cogs. Failing runs are never cached; clean runs with warnings replay the exact
+serialized diagnostics on warm hits. Set `VERUM_NO_CHECK_CACHE=1` to bypass the
+cache.
+
 ### `verum test`
 
 Discovers `@test`, `@property`, and `@test_case` functions in `tests/`
@@ -292,18 +301,15 @@ project, when `FILE` is omitted). See also
   fast | thorough | certified | synthesize` (aliases: `none → runtime`,
   `proof → formal`). **Default `proof`** (= `formal`).
 - `--solver <auto|portfolio|capability>` — default `auto`.
-  Unknown values error with the accepted-values list. The
-  capability-routed and portfolio paths ship in stub mode in
-  the default build (transparent SMT-backend fallback); build
-  with `--features smt-backend-ffi` to link the real backend
-  library.
+  Selects the verification dispatch mode (`auto`, parallel `portfolio`, or
+  `capability` routing). Unknown values error with the accepted-values list.
 - `--timeout <SECONDS>` — base solver timeout (default `120`).
   Strategy-specific multipliers apply: `fast 0.3×`, `thorough 2×`,
   `certified 3×`, `synthesize 5×`.
-- `--smt-proof-preference <BACKEND>` — backend used when the `Certified`
-  strategy exports a proof certificate. Default `smt-backend` (ALETHE proofs
-  are more stable across releases than native solver proofs). Only affects
-  export; does not change which solver closes an obligation.
+- `--smt-proof-preference <FORMAT>` — preferred proof-certificate format when
+  the `Certified` strategy exports proof traces (`verum-native | canonical |
+  alethe`). Default `verum-native`. Only affects certificate export; does not
+  change which internal engine discharges an obligation.
 
 **Scope**:
 - `--function <NAME>` — verify a single function.
@@ -398,13 +404,13 @@ Flags (specific audit modes; pick one):
   Reports declaration shapes, single-application targets and file diagnostics.
   Use `--format json` for the machine-readable report. The command exits
   with an error if parsing or source checks reject a file.
-- `--framework-soundness` (M4.A) — per-axiom K-FwAx classification
-  (`sound` / `trivial-placeholder`). Mirror of kernel-side
+- `--framework-soundness` — per-axiom K-FwAx classification
+  (`sound` / `trivial-placeholder`). Mirrors the kernel-side
   `SubsingletonRegime.ClosedPropositionOnly` gate at audit time.
-- `--coord-consistency` (M4.B) — per-theorem (Fw, ν, τ) supremum
+- `--coord-consistency` — per-theorem (Fw, ν, τ) supremum
   invariant (`consistent` / `verify-lift` / `missing-framework`).
-  Mirror of V8.1 #232 kernel-side `check_coord_cite` at audit time.
-  Non-zero on any `missing-framework` violation.
+  Mirrors the kernel-side `check_coord_cite` check at audit time and exits
+  non-zero on any `missing-framework` violation.
 
 Common flags:
 - `--details` — per-advisory full details.
@@ -686,35 +692,40 @@ Flags:
 - `--preload <file>`.
 - `--skip-verify`.
 
-### `verum studio [DIRECTORY]`
+### `verum studio [WORKSPACE]` (alias `verum playground`)
 
-Open the graphical workspace. `DIRECTORY` defaults to the current directory.
-Use `--port` to select a local port, `--codex` or `--agy` to select a local agent
-provider executable, and `--proof` to select the source proof worker. See
-**[Verum Studio](/studio)** and **[Studio Reference Manual](../tooling/studio.md)**.
-
-### `verum playbook [FILE]` / `verum play [FILE]`
-
-Start the interactive Verum notebook (`verum play` is an alias).
+Open the graphical workspace locally or on a remote development, build, or GPU
+node. `WORKSPACE` defaults to the current directory (`.`).
 
 Flags:
-- `-t, --tier <TIER>` — execution tier (`0` = interpreter, `1` = AOT; default `0`).
-- `--vim` — enable vim-style keybindings.
-- `--preload <FILE>` — preload definitions from a `.vr` file.
-- `--tutorial` — start with the interactive language tutorial.
-- `--profile` — display performance profiling.
-- `--export <FILE>` — export to a `.vr` script on exit.
-- `--no-color` — disable ANSI colors.
-- `--replay` — headless replay verifying chain outputs bit-for-bit (exits `2` on chain mismatch, `3` on divergence).
-- `--freeze <REPORT>` — headless replay writing a frozen Markdown snapshot report with observed outputs.
+- `--host <IP_OR_HOST>` — interface IP or hostname to bind (default `127.0.0.1`;
+  also `VERUM_STUDIO_HOST`). Use `0.0.0.0`, `::`, or a specific LAN / WireGuard
+  / Tailscale IP for remote-node hosting.
+- `--port <PORT>` — TCP listen port (`0` selects an available ephemeral port).
+- `--public-origin <ORIGIN>` (repeatable) — explicit public origin(s) for
+  reverse-proxy hosting (e.g. `https://studio.node1.example.com`; also
+  comma-separated `VERUM_STUDIO_PUBLIC_ORIGIN`). Pins allowed `Host` and
+  `Origin` headers.
+- `--token <TOKEN>` — optional pre-shared Bearer session token (`>= 24` chars;
+  also `VERUM_STUDIO_TOKEN`). When omitted, Studio generates a fresh 256-bit
+  CSPRNG token on startup.
+- `--codex <PATH>` / `--agy <PATH>` — select local Codex or Antigravity CLI executables.
+- `--proof <PATH>` — select the `verum-source-replay` source proof worker.
 
-### `verum playbook-convert <COMMAND>`
+See **[Verum Studio](/studio)** and **[Studio Reference Manual](../tooling/studio.md#local-and-remote-node-hosting)**.
 
-Convert between Playbook (`.vrbook`) and Verum script (`.vr`) formats.
+### `verum cache <COMMAND>`
+
+Inspect and manage the persistent script-mode VBC bytecode cache (default root:
+`$HOME/.verum/script-cache`). Every subcommand accepts `--root <DIR>` to target
+a non-default cache directory.
 
 Subcommands:
-- `to-script` — export a playbook to a `.vr` script.
-- `from-script` — import a `.vr` script into playbook format.
+- `path` — print the resolved cache root directory.
+- `list [--sort accessed|created|size|key] [--limit N] [--json]` — display cached entries (`--limit 0` for unbounded; `--json` emits NDJSON).
+- `clear [-y|--yes]` — delete every entry in the cache (`--yes` skips confirmation).
+- `gc [--max-size BYTES] [--dry-run]` — evict least-recently-accessed entries until total size is at most `--max-size` (supports `K`/`M`/`G` binary suffixes; default `256M`).
+- `show <KEY>` — display metadata for one entry by 64-character BLAKE3 hex key or any unique prefix (at least 4 hex characters).
 
 ### `verum serve --agent`
 
@@ -1005,13 +1016,11 @@ All commands that compile or check code (`build`, `run`, `check`,
 language-feature overrides:
 
 :::caution{title="`verum verify` is not one of them"}
-`verum verify` accepts none of the fourteen —
+`verum verify` does not accept the compilation feature-override flags —
 `verum verify --tier interpret file.vr` exits with `error: unexpected
-argument '--tier' found`. It carries its own axis instead (`--mode`,
+argument '--tier' found`. It carries its own verification axis instead (`--mode`,
 `--solver`, `--timeout`, `--budget`); see
-[Verification → CLI workflow](../verification/cli-workflow.md). The
-other twelve commands listed above were each re-checked against
-`--help` on the same day and do accept all fourteen.
+[Verification → CLI workflow](../verification/cli-workflow.md).
 :::
 
 **High-level flags:**
@@ -1053,11 +1062,15 @@ prefixes. Typos trigger "did you mean" suggestions.
 ## Environment variables
 
 ```
-VERUM_HOME              # toolchain root (default ~/.verum)
-VERUM_LOG               # log level (trace|debug|info|warn|error)
-VERUM_SMT_TELEMETRY     # emit SMT routing telemetry
-VERUM_TARGET_DIR        # default output directory
-VERUM_REGISTRY_TOKEN    # bearer token for package publish
+VERUM_HOME                  # toolchain root (default ~/.verum)
+VERUM_LOG                   # log level (trace|debug|info|warn|error)
+VERUM_SMT_TELEMETRY         # emit verification routing telemetry
+VERUM_TARGET_DIR            # default output directory
+VERUM_REGISTRY_TOKEN        # bearer token for package publish
+VERUM_NO_CHECK_CACHE        # set to 1 to bypass verum check persistent CheckCache
+VERUM_STUDIO_HOST           # default --host for verum studio / verum-studio
+VERUM_STUDIO_PUBLIC_ORIGIN  # comma-separated --public-origin list for Studio reverse proxies
+VERUM_STUDIO_TOKEN          # pre-shared Studio session token (>= 24 chars)
 ```
 
 `verum package publish` reads `VERUM_REGISTRY_TOKEN` before its credentials

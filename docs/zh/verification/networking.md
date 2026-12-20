@@ -4,7 +4,7 @@ title: "精化类型网络编程 — V1–V10"
 description: "warp TLS 1.3 + QUIC + X.509 协议栈如何通过 SMT 层解除十项验证义务。"
 locale: "zh"
 canonicalId: "verification/networking"
-canonicalSha256: "41becc62dcd2315f"
+canonicalSha256: "e31a8992e63afe61"
 slug: "/zh/docs/verification/networking"
 ---
 
@@ -46,21 +46,9 @@ public type AckRanges is List<AckRange>
         self[i].smallest > self[i+1].largest + 1;     // 严格递减，间隔 ≥ 2
 ```
 
-:::note{title="`@forall` 是错误拼写；`forall` 才是真实语法"}
+:::note{title="量化 `forall` 语法与成对消解"}
 
-本页早期修订版本曾写为 `@forall … => …`，且当时此处的一条警告记录了它无法解析——`error<E018>: expected identifier or keyword after @`。这一点没错，因为该拼写并不属于这门语言：
-
-```
-grep -rn '@forall' grammar/ core/ vcs/
-# 仅有一处命中，而且它正是下文所引规范中的一条注释，称量化形式
-# “needs @forall over a List”——这只是一个愿望，而非产生式
-```
-
-这一处命中值得细读，而非仅仅计数。仅靠出现次数的指纹本身证明不了什么；在这里，该词出现恰恰是因为一条注释在请求它。
-
-那条警告真正搞错的是结论。不带前缀的形式**正是**合法语法：`forall i in 0..n. p` 在 `requires`、在 `ensures`、在类型的 `where` 子句中以及在 `@verify(...)` 内部均可解析。本页的八处出现现在均为 `forall … .`，且这些代码块均可编译。
-
-另一面还有一项注意事项仍需说明。一致性测试套件中的 `vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr` 是针对两个具体范围陈述成对步进，而非量化形式，因为 Z3 解除的是 `(i, i+1)` 步进而非量词本身。能否解析它与能否**证明**它是两个不同的问题，本注释仅讨论前者。
+全称量词在 `requires`、`ensures`、类型的 `where` 子句以及 `@verify(...)` 块中均使用不带前缀的 `forall i in 0..n. p` 语法（绝非 `@forall`）。虽然量化形式可以直接解析并通过类型检查，但 `vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr` 针对具体的相邻区间显式陈述成对的 `(i, i + 1)` 不变量步进，以便形式化验证器能够稳定消解该义务而不会触发量词实例化超时。
 
 :::
 
@@ -77,7 +65,7 @@ implement AckRanges {
 `v3_ackranges_theorem.vr` 声明了该义务：
 
 ```verum
-@verify(smt-backend)
+@verify(formal)
 theorem v3_insert_preserves_invariant
     (ranges: AckRanges, pn: UInt64) -> Bool
 {

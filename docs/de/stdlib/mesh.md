@@ -4,7 +4,7 @@ description: "Service-Mesh-Integration (Envoy xDS, Kubernetes Gateway API)"
 status: undocumented
 locale: "de"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "e3dc202d2b593ec1"
+canonicalSha256: "1dbf4c75e7d0404a"
 slug: "/de/docs/stdlib/mesh"
 ---
 
@@ -22,10 +22,11 @@ Proxy-lose Service-Mesh-Primitiven. Deckt aktuell ab:
 ## `mesh.xds` — Envoy xDS v3 ADS {#mesh-xds-envoy-xds-v3-ads}
 
 Der Aggregated Discovery Service multiplext LDS- / CDS- / RDS- / EDS- /
-SDS-Ressourcenabonnements über einen einzigen bidirektionalen gRPC-Stream.
-Die Verum-Schnittstelle ist eine typisierte Fassade; das Wire-Protokoll
-läuft über `core.net.http2` + `core.protobuf`, angebunden über die
-Intrinsic-Familie `verum.xds.*`.
+SDS-Ressourcenabonnements über einen einzigen bidirektionalen gRPC-(HTTP/2-)Stream
+sowohl im SotW-Modus (`StreamAggregatedResources`) als auch im Delta-Modus
+(`DeltaAggregatedResources`). Er ist direkt in **reinem Verum** über
+`core.net.tcp`, `core.net.tls`, `core.net.http2` und `core.protobuf.wire`
+implementiert — ohne C/C++-Shims und ohne externe xDS-Intrinsics.
 
 ### Modullayout {#module-layout}
 
@@ -90,10 +91,11 @@ Durchreichen von Erweiterungen beibehalten.
 
 ## `mesh.k8s` — Kubernetes API + Gateway-API-CRDs {#mesh-k8s-kubernetes-api-gateway-api-crds}
 
-Ressourcengenerischer kube-apiserver-Client: `list<T>` / `get<T>` /
-`create<T>` / `patch<T>` / `delete` / `watch<T>`. Typisierte CRD-Schemata
-für Gateway API v1 (Gateway, GatewayClass, HTTPRoute,
-TLSRoute).
+Ressourcengenerischer kube-apiserver-REST-Client: `list<T>` / `get<T>` /
+`create<T>` / `patch<T>` / `delete` / `watch<T>`, direkt in **reinem Verum**
+über `core.net.http1_client`, `core.net.tls`, `core.net.tcp` und
+`core.encoding.json` implementiert. Enthält typisierte CRD-Schemata für
+Gateway API v1 (`Gateway`, `GatewayClass`, `HTTPRoute`, `TLSRoute`).
 
 ### Modullayout {#module-layout-1}
 
@@ -164,5 +166,5 @@ Das Dachmodul `mesh` ist bewusst erweiterbar gehalten. Vorgemerkte Backends
 
 Alle teilen dieselbe Philosophie auf Verum-Ebene: typisierte Protokollobjekte,
 typisierte Fehler, asynchrone Streams für Rotations-/Abgleichsschleifen und
-ein durch Intrinsics gestützter Transport, sodass die Laufzeitumgebung Implementierungen
-austauschen kann, ohne Anwendungscode zu ändern.
+reine Verum-Netzwerkkommunikation über `core.net` und `core.protobuf` ohne
+externe C/C++-Clientbibliotheken.

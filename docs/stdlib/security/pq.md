@@ -6,32 +6,13 @@ description: NIST FIPS 203 (ML-KEM / Kyber), FIPS 204 (ML-DSA / Dilithium), FIPS
 
 # `core.security.pq` — post-quantum cryptography
 
-:::caution{title="The PQ backends are not in this build"}
+:::info{title="Pure-Verum implementation"}
 
-Every ML-KEM and ML-DSA operation on this page reaches a runtime
-intrinsic that this build does not implement. Measured by running the
-page's own spelling:
-
-```
-ml_kem_keygen(MlKemVariant.MlKem768)
-  -> Panic: @intrinsic("verum.pq.ml_kem_keygen") is not implemented in
-     this build (called from ml_kem_keygen); it has no registry entry,
-     so there is no value to return
-```
-
-`ml_kem_encapsulate` / `ml_kem_decapsulate` and the whole `ml_dsa_*`
-family behave the same way. The interpreter executes the classical X25519 leg.
-The missing ML-KEM operation prevents the hybrid exchange from completing.
-[X25519](/docs/stdlib/security/ecc)
-
-**What works today:** the variant enums, key and ciphertext types, and
-their size constants are ordinary Verum and match FIPS 203 / 204 as
-documented. So parameter selection and wire-format work can be written
-and reviewed now; the algorithms are a declared surface waiting for a
-backend.
-
-This note stops being true the moment a `verum.pq.*` intrinsic is
-implemented — at which point the examples run and this block should go.
+All three NIST post-quantum standards—**ML-KEM** (FIPS 203), **ML-DSA** (FIPS 204),
+and **SLH-DSA / SPHINCS+** (FIPS 205, all 12 SHA-2 and SHAKE parameter sets)—are
+implemented directly in pure Verum inside `core/security/pq/` over Verum's
+SHA-2, SHA-3, SHAKE, and CSPRNG modules, with zero C/C++ shims and zero
+unregistered runtime intrinsics.
 
 :::
 
@@ -50,9 +31,9 @@ exists today, but:
   secrets) is already at risk *today*.
 - NIST finalised three PQ standards in August 2024. Browsers and
   major CDNs have deployed them in production:
-  - Chrome 131+ (default X25519MLKEM768 — 2024-11-12).
-  - Cloudflare — ~36% of HTTPS traffic as of early 2026.
-  - Apple iMessage — PQ3 rollout 2024.
+  - Chrome 131+ (default X25519MLKEM768).
+  - Cloudflare (wide deployment across HTTPS traffic).
+  - Apple iMessage (PQ3 rollout).
 
 Verum ships all three NIST PQ standards finalised in August 2024:
 
@@ -81,25 +62,18 @@ chains use it today (certificate compression / size is a deployment
 obstacle). Use it for internal service-to-service auth where you
 control both ends; defer for public PKI until CA ecosystem catches up.
 
-## Architecture: intrinsic-backed
+## Architecture: pure Verum
 
-Both ML-KEM and ML-DSA ship as *declarations* that route to a
-runtime `@intrinsic`. The actual lattice arithmetic lives in the
-Verum runtime, currently bound to the **NIST reference
-implementations** wrapped in constant-time discipline:
+All three post-quantum modules are implemented directly in pure Verum with no
+C/C++ interlayers and no external FFI dependencies:
 
-- `verum.pq.ml_kem_{keygen,encapsulate,decapsulate}`
-- `verum.pq.ml_dsa_{keygen,sign,verify}`
-- `verum.pq.slh_dsa_{keygen,sign,verify}`
+- `core/security/pq/ml_kem.vr` — FIPS 203 ML-KEM-512/768/1024 with NTT polynomial arithmetic over `core.hash.crypto.sha3` (`Sha3_256`, `Sha3_512`, `Shake128`, `Shake256`) and `core.random.secure`.
+- `core/security/pq/ml_dsa.vr` — FIPS 204 ML-DSA-44/65/87 with NTT arithmetic, rejection sampling, and hedged signing.
+- `core/security/pq/sphincs_plus.vr` — FIPS 205 SLH-DSA across all 12 parameter sets (SHA-2 and SHAKE, `s`/`f`) using strictly iterative, zero-recursion treehash construction.
 
-The intrinsic indirection lets the runtime swap in accelerated
-implementations (AVX-512 IFMA or ARMv9 SVE) without any change to
-the `.vr` API.
-
-A pure-Verum port is planned (P3) for audit / bootstrap / teaching
-purposes but not for production — lattice code has subtle
-correctness pitfalls and the community consolidates around one
-reference implementation per scheme.
+Hardware-accelerated SIMD paths can be layered underneath the same Verum API
+through target-aware compiler intrinsics without changing caller code or adding
+native C libraries.
 
 ---
 

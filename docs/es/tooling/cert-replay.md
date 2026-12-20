@@ -4,7 +4,7 @@ title: Inspección de certificados SMT
 description: "Documentación de Verum: Inspección de certificados SMT."
 locale: "es"
 canonicalId: "tooling/cert-replay"
-canonicalSha256: "cf87163eeb12b70d"
+canonicalSha256: "5fda9d1c9065a9b1"
 slug: "/es/docs/tooling/cert-replay"
 ---
 
@@ -27,7 +27,7 @@ verum cert-replay backends --output json
 
 `replay` y `cross-check` siempre conservan el resultado de la inspección del núcleo. Ambos devuelven un código de salida distinto de cero cuando solo hay evidencia estructural disponible, incluso `cross-check` sin `--require-consensus`. Los informes siguen estando disponibles en texto plano, JSON y Markdown en caso de fallo. La ausencia de adaptadores o herramientas solicitadas también impide el éxito; eliminar `--require-consensus` no omite estos requisitos.
 
-Los adaptadores externos de reproducción de inferencias no están implementados. Seleccionar Z3, CVC5, veriT, OpenSMT o MathSAT produce un `Error` que nombra al adaptador ausente. Instalar el ejecutable de un solver no implementa el adaptador. Los dobles de prueba solo existen en compilaciones de pruebas unitarias y no pueden seleccionarse desde la CLI. Listar un backend o formato no implica soporte de reproducción semántica.
+Los adaptadores externos de reproducción de inferencias no están implementados. Seleccionar cualquier adaptador externo de reproducción de solucionadores produce un `Error` que nombra al adaptador ausente. Instalar el ejecutable de un solver no implementa el adaptador. Los dobles de prueba solo existen en compilaciones de pruebas unitarias y no pueden seleccionarse desde la CLI. Listar un backend o formato no implica soporte de reproducción semántica.
 
 ## Autoridad de resultados {#result-authority}
 

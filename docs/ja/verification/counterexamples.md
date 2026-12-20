@@ -4,7 +4,7 @@ title: "反例"
 description: "Verum ドキュメント: 反例。"
 locale: "ja"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "e4fa6f27de5470d3"
+canonicalSha256: "76b8e2785694fa44"
 slug: "/ja/docs/verification/counterexamples"
 ---
 
@@ -267,7 +267,7 @@ error<E500>: theorem proof failed
 | 原因                               | 緩和策                                                            |
 |------------------------------------|-------------------------------------------------------------------|
 | タイムアウト                       | `--timeout 120`（または `Thorough` 戦略）。                       |
-| 非線形算術の爆発                   | `--solver smt-backend` 経由でより強力なアダプタに切り替えるか、手動で分解する。 |
+| 非線形算術の爆発                   | `--solver portfolio` または `--mode thorough` に切り替えるか、手動で分解する。 |
 | 非有界限量子のインスタンス化       | `@trigger` を追加してソルバーのパターン選択を助ける。             |
 | 述語がリフレクションされていない   | リフレクション警告を確認する — スキップされた項目がリーフを名指しする。 |
 | 困難な境界における理論の組み合わせ | `Certified` 戦略を使用して両バックエンドを競争させる。            |
@@ -297,7 +297,7 @@ error<E500>: theorem proof failed
   >
 ```
 
-つまり、このループはタイムアウト予算を増やした**ファイル単位**の再検証とタクティクのリマインダーで構成されています。反例に対する証明義務単位のコマンド — `show failed`、`explain <n>`、`reduce <var>`、`trace` — は実装されていません。このページの以前のリビジョンでは、それらが実装されているかのように記載されていました。
+つまり、このループはタイムアウト予算を増やした**ファイル単位**の再検証とタクティクのリマインダーで構成されています。反例に対する証明義務単位の対話的サブコマンド（`show failed`、`explain <n>`、`reduce <var>`、`trace`）は実装されていません。
 
 実装: `verum_cli::commands::verify::execute_interactive`。
 

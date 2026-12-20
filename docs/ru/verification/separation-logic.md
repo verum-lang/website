@@ -5,7 +5,7 @@ description: "Точное владение кучей, поддерживаем
 slug: "/ru/docs/verification/separation-logic"
 locale: "ru"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "d7fe497a3759c968"
+canonicalSha256: "633eab5373c16936"
 ---
 
 # Логика разделения {#separation-logic}
@@ -95,7 +95,7 @@ canonicalSha256: "d7fe497a3759c968"
 ## Явные команды кучи {#explicit-heap-commands}
 
 Rust API совместимости `verum_verification::separation_logic::verify_triple` и
-его диагностический вариант `verify_triple_z3` проверяют одну явную команду кучи
+его диагностический вариант на базе решателя проверяют одну явную команду кучи
 с той же пространственной алгеброй. Этот фронтенд использует математические
 целочисленные адреса и значения. Он не подменяет их молча машинными словами с
 переполнением и не устанавливает соответствие с произвольным телом функции

@@ -4,7 +4,7 @@ title: 渐进式验证
 description: "从运行时断言到交叉验证的证明证书与一致性检查，构成十三级验证策略阶梯。"
 locale: "zh"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "5df0313270cc7cf9"
+canonicalSha256: "109c178dda7851eb"
 slug: "/zh/docs/foundations/gradual-verification"
 ---
 
@@ -152,7 +152,7 @@ fn balance_after_debit(balance: Money, debit: Money) -> Money
 
 历史上曾是 `thorough` 的别名；如今是一个**独立**策略：
 
-- 先运行 `thorough`，随后要求 Z3 与 CVC5 **双方**各自独立返回 UNSAT；任何分歧都会降级为 UNKNOWN（ν = ω · 2 + 1）。
+- 先运行 `thorough`，随后要求**多个独立验证引擎**一致返回 UNSAT；任何分歧都会降级为 UNKNOWN（ν = ω · 2 + 1）。
 - 开销：约为 `thorough` 的 2 倍。
 - 适用场景：其可靠性将被正式引用的结果——评审门禁、防范求解器自身缺陷、`certified` 之前的交叉核验。
 

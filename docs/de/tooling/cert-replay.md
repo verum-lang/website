@@ -4,7 +4,7 @@ title: "SMT-Zertifikatsinspektion"
 description: "Verum-Dokumentation: SMT-Zertifikatsinspektion."
 locale: "de"
 canonicalId: "tooling/cert-replay"
-canonicalSha256: "cf87163eeb12b70d"
+canonicalSha256: "5fda9d1c9065a9b1"
 slug: "/de/docs/tooling/cert-replay"
 ---
 
@@ -27,7 +27,7 @@ verum cert-replay backends --output json
 
 `replay` und `cross-check` behalten stets das Ergebnis der Kernel-Inspektion bei. Beide geben einen Exit-Code ungleich null zurück, wenn nur strukturelle Evidenz vorliegt, einschließlich `cross-check` ohne `--require-consensus`. Berichte bleiben auch im Fehlerfall als Klartext, JSON und Markdown verfügbar. Fehlende angeforderte Adapter oder Werkzeuge verhindern ebenfalls einen Erfolg; das Weglassen von `--require-consensus` umgeht diese Anforderungen nicht.
 
-Externe Inferenz-Replay-Adapter sind nicht implementiert. Die Auswahl von Z3, CVC5, veriT, OpenSMT oder MathSAT erzeugt ein `Error`, das den fehlenden Adapter benennt. Die Installation einer Solver-Programmdatei implementiert den Adapter nicht. Test-Doubles existieren ausschließlich in Unit-Test-Builds und können über die CLI nicht ausgewählt werden. Das Auflisten eines Backends oder Formats impliziert keine Unterstützung für semantisches Replay.
+Externe Inferenz-Replay-Adapter sind nicht implementiert. Die Auswahl eines beliebigen externen Solver-Replay-Adapters erzeugt ein `Error`, das den fehlenden Adapter benennt. Die Installation einer Solver-Programmdatei implementiert den Adapter nicht. Test-Doubles existieren ausschließlich in Unit-Test-Builds und können über die CLI nicht ausgewählt werden. Das Auflisten eines Backends oder Formats impliziert keine Unterstützung für semantisches Replay.
 
 ## Ergebnisautorität {#result-authority}
 

@@ -60,7 +60,7 @@ fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
 Build:
 
 ```
-[verify] clamp   ✓ (formal/smt-backend, 6 ms)
+[verify] clamp   ✓ (formal, 6 ms)
 ```
 
 Done — the capability router dispatched to the SMT layer and the postcondition

@@ -4,7 +4,7 @@ title: SMT 证书检查
 description: "Verum 文档：SMT 证书检查。"
 locale: "zh"
 canonicalId: "tooling/cert-replay"
-canonicalSha256: "cf87163eeb12b70d"
+canonicalSha256: "5fda9d1c9065a9b1"
 slug: "/zh/docs/tooling/cert-replay"
 ---
 
@@ -27,7 +27,7 @@ verum cert-replay backends --output json
 
 `replay` 和 `cross-check` 始终会保留内核检查结果。当仅存在结构性证据时，二者均返回非零退出状态，即便 `cross-check` 未传入 `--require-consensus` 也是如此。失败时仍可通过纯文本、JSON 和 Markdown 格式输出报告。缺少所请求的适配器或工具同样会阻止成功返回；去掉 `--require-consensus` 并不会绕过这些要求。
 
-外部推理回放适配器尚未实现。选择 Z3、CVC5、veriT、OpenSMT 或 MathSAT 会产生指明缺失适配器的 `Error`。在本地安装对应求解器可执行文件并不会使该适配器变为已实现。测试替身（test doubles）仅存在于单元测试构建中，无法通过 CLI 选择。命令中列出某个后端或格式，并不代表支持语义回放。
+外部推理回放适配器尚未实现。选择任何外部求解器回放适配器都会产生指明缺失适配器的 `Error`。在本地安装对应求解器可执行文件并不会使该适配器变为已实现。测试替身（test doubles）仅存在于单元测试构建中，无法通过 CLI 选择。命令中列出某个后端或格式，并不代表支持语义回放。
 
 ## 结果权威性 {#result-authority}
 

@@ -5,7 +5,7 @@ description: "API верификации первого класса для по
 status: regression-only
 locale: "ru"
 canonicalId: "stdlib/verify"
-canonicalSha256: "6264fef8580c511a"
+canonicalSha256: "ba29310b6e06fe1d"
 slug: "/ru/docs/stdlib/verify"
 ---
 
@@ -188,7 +188,7 @@ public fn load_certificate(path: &Text)
 
 `core.verify` предоставляет эргономичные типы и макросы поверх конвейера верификации компилятора. Сам конвейер реализован в:
 
-  * `crates/verum_smt/` — диспетчеризация SMT-решателя (бэкенд Z3)
+  * `crates/verum_smt/` — не зависящая от решателя диспетчеризация формальной верификации
   * `crates/verum_kernel/` — минимальное доверенное ядро для воспроизведения доказательств
   * `crates/verum_verification/` — генерация условий верификации (VC), оркестрация ядра
   * `crates/verum_compiler/src/phases/verification_phase.rs` — интеграция в конвейер компиляции

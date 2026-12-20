@@ -4,7 +4,7 @@ title: Descripción general de la biblioteca estándar
 description: "Una biblioteca estándar de Verum coherente: 53 módulos principales organizados en una jerarquía de dependencias de 9 anillos, índice rápido de tareas, tipos semánticos y disponibilidad en tiempo de ejecución."
 locale: "es"
 canonicalId: "stdlib/overview"
-canonicalSha256: "752cb2c63d1ea19e"
+canonicalSha256: "c3e073f8a65f9c6c"
 slug: "/es/docs/stdlib/overview"
 ---
 
@@ -272,16 +272,20 @@ La generación predeterminada del archivo `runtime.vbca` excluye los módulos `e
 | `core.intrinsics.lowlevel.{x86_64, aarch64}` | `@cfg(target_arch = "...")` | Intrínsecos específicos de arquitectura; los elementos `@llvm_only` requieren Nivel 1 AOT. |
 | `core.term.raw.{termios, wincon}` | `@cfg(any(target_os = "linux", target_os = "macos"))` / `@cfg(target_os = "windows")` | Motores de terminal sin procesar por plataforma. |
 
-### Módulos con subárboles parcialmente en resguardo en tiempo de ejecución {#modules-with-partial-runtime-stubbed-subtrees}
+### Implementaciones de dominio en Verum puro y reducciones parciales pendientes {#pure-verum-domain-implementations-and-remaining-partial-lowerings}
 
-Cuatro módulos exponen superficies tipadas completas de Verum cuyo transporte subyacente, acelerador criptográfico o reducción de intrínsecos permanece parcialmente en resguardo (*stubbed*) en tiempo de ejecución:
+Los módulos de dominio que anteriormente estaban en resguardo tras enlaces externos ahora incluyen implementaciones en Verum puro compiladas directamente en `runtime.vbca`:
 
-| Módulo | Subárboles parcialmente en resguardo | Estado actual |
+- **`core.security`**: emparejamientos y firmas de umbral BLS12-381, ML-KEM (FIPS 203), ML-DSA (FIPS 204), SLH-DSA / SPHINCS+ (FIPS 205), Halo2 + KZG10, STARK + FRI, SPIFFE Workload API (gRPC/HTTP/2 sobre sockets de dominio Unix) y clientes de secretos, todo en Verum puro.
+- **`core.net`**: pilas de transporte QUIC (`core.net.quic`) y HTTP/3 (`core.net.h3`, `core.net.http3`), tramado, QPACK y capas de registro/handshake TLS 1.3 en Verum puro.
+- **`core.mesh`**: cliente Envoy xDS v3 ADS (`core.mesh.xds.client` sobre `core.net.http2` + `core.protobuf.wire`) y cliente REST de Kubernetes / Gateway API v1 (`core.mesh.k8s` sobre `core.net.http1_client` + `core.net.tls` + `core.encoding.json`) en Verum puro.
+
+Reducciones parciales pendientes en tiempo de ejecución:
+
+| Módulo | Subárbol parcial | Estado actual |
 | --- | --- | --- |
-| [`core.security`](/es/docs/stdlib/security) | Rutas aceleradas y de verificación BLS12-381, transporte SPIFFE Workload API, clientes de HashiCorp Vault / AWS Secrets Manager / GCP Secret Manager, motores de prueba ZK Halo2 / STARK e intrínsecos en tiempo de ejecución de ML-DSA / ML-KEM / SPHINCS+ (`SLH-DSA`) | Los modelos de datos, códecs y algoritmos de referencia en Verum puro compilan en `runtime.vbca`; los transportes de servicios externos y los motores intrínsecos de hardware o prueba siguen siendo parciales. |
-| [`core.net`](/es/docs/stdlib/net) | Controladores de transporte para conexiones/flujos QUIC (`core.net.quic`) y cliente/servidor HTTP/3 (`core.net.h3`, `core.net.http3`) | Existen códecs en Verum puro para tramas, paquetes, cabeceras y QPACK; los enlaces de transporte QUIC/HTTP/3 de extremo a extremo siguen siendo parciales. |
-| [`core.mesh`](/es/docs/stdlib/mesh) | Cliente de la API de Kubernetes (`core.mesh.k8s`) y cliente ADS Envoy xDS v3 (`core.mesh.xds.client`) | Los modelos tipados de recursos CRD y xDS compilan; los enlaces de transporte al plano de control en vivo siguen siendo parciales. |
 | [`core.math`](/es/docs/stdlib/math) | `core.math.cubical` (`@builtin_unglue`) | La superficie de teoría de tipos cúbica compila; la reducción en tiempo de ejecución para la extracción `@builtin_unglue` sigue siendo parcial. |
+| [`core.net`](/es/docs/stdlib/net) | `core.net.quic.transport.batch_io` | Los intrínsecos opcionales de ruta rápida para UDP por lotes del SO (`sendmmsg`/`recvmmsg`) siguen siendo parciales; la E/S QUIC estándar de datagrama único se ejecuta en Verum puro. |
 
 Consulta la [convención de estados](/es/docs/stdlib/status-convention) y el panel de estado de cada módulo antes de depender de una ruta de motor concreta.
 

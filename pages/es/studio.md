@@ -2,15 +2,15 @@
 id: "page:/es/studio"
 slug: "/es/studio"
 title: "Verum Studio"
-description: "Un espacio de trabajo gráfico local para la edición de código fuente de Verum, diagnósticos LSP en vivo, análisis lint del proyecto, reproducción de pruebas vinculada al código fuente, inspección ATS-V y colaboración revisada con agentes."
+description: "Un espacio de trabajo gráfico basado en navegador para edición local y en nodo remoto de Verum, diagnósticos LSP en vivo, depuración interactiva de VBC, Proof Infoview, promoción CBGR, puntos de control y colaboración revisada con agentes."
 locale: "es"
 canonicalId: "page:/studio"
-canonicalSha256: "6cd860abd0de6417"
+canonicalSha256: "283c9e3d59756c0a"
 ---
 
 # Verum Studio {#verum-studio}
 
-**Verum Studio** es el espacio de trabajo gráfico local basado en navegador, integrado directamente en la plataforma Verum (`verum_workbench`). Reúne en una única interfaz coherente la edición de código fuente, los diagnósticos en vivo del servidor de lenguaje, el análisis lint a nivel de proyecto, los comprobantes de ejecución acotada, la reproducción de pruebas vinculada al código fuente, la inspección de arquitectura ATS-V y las sesiones revisadas con agentes, con temas completos **Oscuro** y **Claro** y sin dependencias de CDN.
+**Verum Studio** es el espacio de trabajo gráfico basado en navegador integrado directamente en la plataforma Verum (`verum_workbench`) tanto para estaciones de trabajo locales como para nodos remotos de desarrollo o compilación. Reúne en una única interfaz coherente la edición de código fuente multipestaña, los diagnósticos en vivo del servidor de lenguaje, la búsqueda y el análisis lint a nivel de proyecto, los puntos de control, la depuración interactiva de VBC Nivel 0, la ejecución nativa de pruebas, Proof Infoview y la promoción CBGR, la reproducción de pruebas vinculada al código fuente, la inspección de arquitectura ATS-V y las sesiones revisadas con agentes, con temas completos **Oscuro** y **Claro** y sin dependencias de CDN.
 
 <StudioGallery hydrate="load" locale="es" />
 
@@ -24,16 +24,18 @@ Studio mantiene el búfer del editor, el análisis del compilador, el comprobant
 
 | Superficie del espacio de trabajo | Qué inspecciona y ejecuta | Referencia |
 | --- | --- | --- |
-| **Explorador y revisión de Git** | Árbol de directorios bajo demanda, filtro de rutas (`Cmd/Ctrl+P`), distintivos del índice y del árbol de trabajo de Git (`M`, `A`, `D`, `R`, `??`) y revisión de solo lectura de diffs preparados y en el árbol de trabajo | [Navegar por un proyecto](/es/docs/tooling/studio#navigate-a-project-and-review-changes) |
-| **Editor LSP compartido** | Editor integrado impulsado por el mismo worker `verum lsp`: diagnósticos en vivo de búferes sin guardar, firmas al pasar el cursor, autocompletado, formateo, ir a la definición (`F12`), correcciones rápidas (`Cmd/Ctrl+.`) y renombrado de símbolos (`F2`) | [Análisis del lenguaje](/es/docs/tooling/studio#inspect-language-analysis-and-project-structure) |
-| **Análisis lint y diagnósticos del proyecto** | Analizador lint para todo el espacio de trabajo con búsqueda exacta de frases, filtros de severidad, informes de diagnóstico copiables y vistas previas de edición reversibles en un solo paso | [Revisar el análisis lint del proyecto](/es/docs/tooling/studio#review-project-lint) |
-| **Inspector de pruebas y CBGR** | Proof Infoview en vivo, comprobaciones de honestidad y mapa de calor de referencias CBGR (referencias generacionales basadas en capacidades) con promoción segura en un clic (`&T → &checked T`) | [Inspeccionar evidencia de pruebas](/es/docs/tooling/studio#inspect-proof-evidence) |
-| **Depurador interactivo de VBC (Verum Bytecode)** | Puntos de interrupción en el margen, ejecución paso a paso (step-over, step-into y step-out), pila de llamadas en vivo, variables y registros, y barra de telemetría CBGR | [Explorar un script](/es/docs/tooling/studio#explore-a-script) |
+| **Explorador, búsqueda y Git** | Árbol de directorios bajo demanda con operaciones CRUD de archivos, filtro de rutas (`Cmd/Ctrl+P`), Búsqueda en el espacio de trabajo acoplable (`Cmd/Ctrl+Shift+F`, filtros de expresiones regulares/palabra completa/mayúsculas y minúsculas/rutas), distintivos de Git (`M`, `A`, `D`, `R`, `??`), revisión de diffs, preparación (*staging*), retirada de preparación y confirmación (*commit*) | [Navegar por un proyecto](/es/docs/tooling/studio#navigate-a-project-and-review-changes) |
+| **Editor LSP compartido** | Editor multipestaña impulsado por `verum lsp` con colas prioritarias rápidas/lentas, resaltado semántico (`&checked`/`&unsafe`/`deprecated`/`async`), plegado, sugerencias integradas, ayuda de firmas, jerarquía de llamadas/tipos, símbolos, referencias, correcciones rápidas (`Cmd/Ctrl+.`) y renombrado atómico multiarchivo (`F2`) | [Análisis del lenguaje](/es/docs/tooling/studio#inspect-language-analysis-and-project-structure) |
+| **Puntos de control y actualización en vivo** | Puntos de control del espacio de trabajo (`.verum-studio/checkpoints/`) con vista previa de diff, restauración multipestaña e instantáneas automáticas previas a la aplicación junto con actualizaciones en vivo mediante SSE autenticado (`GET /events`) | [Puntos de control y búsqueda en el espacio de trabajo](/es/docs/tooling/studio#checkpoints-and-workspace-search) |
+| **Análisis lint del proyecto y pruebas nativas** | Analizador lint para todo el espacio de trabajo con búsqueda de frases, filtros de severidad y vistas previas de edición reversibles en un solo paso, además de un Ejecutor de pruebas nativo integrado | [Revisar el análisis lint del proyecto](/es/docs/tooling/studio#review-project-lint) |
+| **Proof Infoview y mapa de calor CBGR** | Proof Infoview interactivo (`Alt+Shift+P`) con sugerencias de tácticas independientes del solucionador, REPL de tácticas en línea y advertencias de axiomas/dependencias, además del mapa de calor de referencias CBGR (`Alt+Shift+E`) con promoción segura en un clic (`&T → &checked T`, `Alt+Shift+C`) | [Proof Infoview y mapa de calor CBGR](/es/docs/tooling/studio#proof-infoview-and-cbgr-heatmap) |
+| **Depurador interactivo de VBC** | Depurador de Nivel 0 con puntos de interrupción en el margen (`F9`), avance paso a paso (`F5`/`F10`/`F11`/`Shift+F11`), pila de llamadas en vivo, variables y registros con etiquetas de referencia CBGR, evaluador de expresiones, consola capturada y telemetría CBGR | [Depurador interactivo de VBC](/es/docs/tooling/studio#interactive-vbc-debugger) |
 | **Reproducción de pruebas vinculada al código fuente** | Ejecuta `verum-source-replay` sobre teoremas lógicos (`verum-source-pi-id/1`) y contratos de funciones finitas, mostrando los rangos de obligaciones y los paquetes del verificador | [Inspeccionar evidencia de pruebas](/es/docs/tooling/studio#inspect-proof-evidence) |
-| **Estructura y ATS-V** | Árbol de declaraciones del AST con contextos `using`, cláusulas `requires`/`ensures`, interpretaciones y valores predeterminados del núcleo `@arch_module`, y paquetes de evidencia documental legibles por máquina | [Estructura del proyecto](/es/docs/tooling/studio#inspect-language-analysis-and-project-structure) |
+| **Estructura y ATS-V** | Árbol de declaraciones del AST con contextos `using`, cláusulas `requires`/`ensures`, interpretaciones y valores predeterminados del núcleo `@arch_module`, compuerta de verificación síncrona y paquetes de evidencia documental legibles por máquina | [Estructura del proyecto](/es/docs/tooling/studio#inspect-language-analysis-and-project-structure) |
 | **Ejecución y diagnósticos en tiempo de ejecución** | Ejecuta scripts y módulos mediante la CLI con presupuestos configurables de tiempo real, modos de permisos, instantáneas de despacho de métodos/CBGR/tareas en `verum.runtime-report/2` y comprobantes persistidos en `.verum-studio/runs/` | [Diagnósticos en tiempo de ejecución](/es/docs/tooling/studio#inspect-runtime-diagnostics) |
-| **Colaborador agente revisado** | Conecta proveedores locales Codex o Antigravity (`agy acp`) con roles separados de Autor y Revisor, inspección explícita de planes antes del envío, entregas mediante buzón y trazas verificadas del orden de acciones | [Trabajar con un agente](/es/docs/tooling/studio#work-with-an-agent) |
-| **Prioridad al teclado y temas duales** | Paleta de comandos (`Cmd/Ctrl+Shift+P`), registro de atajos reasignables (`F1`), temas Sistema / Claro / Oscuro y cambio en vivo de interfaz entre inglés y ruso sin descartar borradores | [Comandos de teclado](/es/docs/tooling/studio#keyboard-commands) |
+| **Colaborador agente revisado** | Conecta proveedores Codex o Antigravity (`agy acp`) con roles separados de Autor y Revisor, verificación síncrona de propuestas, inspección explícita de planes antes del envío, entregas mediante buzón y trazas verificadas del orden de acciones | [Trabajar con un agente](/es/docs/tooling/studio#work-with-an-agent) |
+| **Alojamiento local y en nodo remoto** | Bucle local seguro `127.0.0.1` por defecto con túnel SSH, enlace directo LAN/Tailscale/WireGuard (`--host`, `--port`), fijación de origen para proxy inverso HTTPS (`--public-origin`) y autenticación obligatoria con token Bearer en tiempo constante (`--token`) | [Alojamiento local y en nodo remoto](/es/docs/tooling/studio#local-and-remote-node-hosting) |
+| **Prioridad al teclado y temas duales** | Paleta de comandos (`Cmd/Ctrl+Shift+P`), registro de atajos reasignables (`F1`), controles de tamaño de fuente y ligaduras, temas Sistema / Claro / Oscuro y cambio en vivo de interfaz entre inglés y ruso sin descartar borradores | [Comandos de teclado](/es/docs/tooling/studio#keyboard-commands) |
 
 ## Inicio rápido {#quick-start}
 
@@ -48,10 +50,22 @@ target/release/verum-studio \
   --proof ./target/release/verum-source-replay
 ```
 
-Abra en su navegador la URL de bucle local (loopback) impresa. La URL de lanzamiento incluye una credencial por sesión que se almacena en la pestaña actual del navegador y se verifica en cada llamada a la API. Las compilaciones de la CLI que incluyen Studio también exponen `verum studio DIRECTORY` (y `verum playground`).
+Abra en su navegador la URL impresa. Por defecto, Studio se vincula a `127.0.0.1` con una credencial de sesión CSPRNG fresca de 256 bits que se comprueba en cada solicitud `/api` y `/events`. Las compilaciones de la CLI que incluyen Studio también exponen `verum studio [WORKSPACE]` (alias `verum playground`).
+
+Tanto `verum studio` como `verum-studio` independiente admiten también el alojamiento en nodos remotos de desarrollo, compilación o GPU mediante `--host` (`VERUM_STUDIO_HOST`), `--port`, `--public-origin` (`VERUM_STUDIO_PUBLIC_ORIGIN`) y `--token` (`VERUM_STUDIO_TOKEN`, de al menos 24 caracteres):
+
+```bash
+# Detrás de un proxy inverso HTTPS en un nodo remoto
+verum studio ./project \
+  --host 127.0.0.1 \
+  --port 7788 \
+  --public-origin https://studio.node1.example.com
+```
+
+Consulte [Alojamiento local y en nodo remoto](/es/docs/tooling/studio#local-and-remote-node-hosting) para el reenvío de puertos SSH, el enlace directo WireGuard/Tailscale y la configuración de proxies inversos.
 
 :::note{title="Límite de seguridad y ejecución"}
-Verum Studio se vincula exclusivamente a la interfaz de bucle local (`127.0.0.1`) para el trabajo de ingeniería local de un solo usuario. Los programas Verum enviados se ejecutan con los permisos de su cuenta local del sistema operativo; los presupuestos de tiempo real y de flujos de salida son límites de recursos y no un entorno aislado (sandbox) del sistema operativo. Abra y ejecute únicamente código en el que confíe.
+Verum Studio se vincula a `127.0.0.1` por defecto con protección estricta contra reenlace de DNS y exige autenticación con token Bearer en tiempo constante en cada solicitud `/api` y `/events`, rechazando solicitudes CSRF de origen cruzado. Al alojar en un nodo remoto, termine TLS mediante un proxy inverso HTTPS, WireGuard, Tailscale o un túnel SSH. Los programas Verum enviados se ejecutan con los permisos de la cuenta del sistema operativo anfitrión; los presupuestos de tiempo real y de flujos de salida son límites de recursos y no un entorno aislado (*sandbox*) del sistema operativo. Abra y ejecute únicamente código en el que confíe.
 :::
 
 ## Paridad entre los temas claro y oscuro {#light-and-dark-theme-parity}

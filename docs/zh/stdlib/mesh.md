@@ -4,7 +4,7 @@ description: "服务网格集成（Envoy xDS、Kubernetes Gateway API）"
 status: undocumented
 locale: "zh"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "e3dc202d2b593ec1"
+canonicalSha256: "1dbf4c75e7d0404a"
 slug: "/zh/docs/stdlib/mesh"
 ---
 
@@ -19,7 +19,7 @@ slug: "/zh/docs/stdlib/mesh"
 
 ## `mesh.xds` — Envoy xDS v3 ADS {#mesh-xds-envoy-xds-v3-ads}
 
-聚合发现服务（ADS）在单个双向 gRPC 流上复用 LDS / CDS / RDS / EDS / SDS 资源订阅。Verum 接口是一个类型化外观（façade）；线缆协议通过 `core.net.http2` + `core.protobuf` 运行，并经由 `verum.xds.*` 内置函数族绑定。
+聚合发现服务（ADS）在单个双向 gRPC（HTTP/2）流上同时支持 SotW（`StreamAggregatedResources`）与 Delta（`DeltaAggregatedResources`）两种模式，用于复用 LDS / CDS / RDS / EDS / SDS 资源订阅。它直接采用**纯 Verum**构建于 `core.net.tcp`、`core.net.tls`、`core.net.http2` 与 `core.protobuf.wire` 之上——零 C/C++ 垫片，也不依赖外部 xDS 内建函数。
 
 ### 模块布局 {#module-layout}
 
@@ -79,7 +79,7 @@ loop {
 
 ## `mesh.k8s` — Kubernetes API + Gateway API CRD {#mesh-k8s-kubernetes-api-gateway-api-crds}
 
-资源泛型的 kube-apiserver 客户端：`list<T>` / `get<T>` / `create<T>` / `patch<T>` / `delete` / `watch<T>`。提供 Gateway API v1（Gateway、GatewayClass、HTTPRoute、TLSRoute）的类型化 CRD 模式。
+资源泛型的 kube-apiserver REST 客户端：`list<T>` / `get<T>` / `create<T>` / `patch<T>` / `delete` / `watch<T>`，直接采用**纯 Verum**实现于 `core.net.http1_client`、`core.net.tls`、`core.net.tcp` 与 `core.encoding.json` 之上。包含 Gateway API v1（`Gateway`、`GatewayClass`、`HTTPRoute`、`TLSRoute`）的类型化 CRD 模式。
 
 ### 模块布局 {#module-layout-1}
 
@@ -147,4 +147,4 @@ client.patch<Gateway>(
 - Linkerd destination API
 - Open Service Mesh (OSM)
 
-它们共享同一套 Verum 级设计哲学：类型化协议对象、类型化错误、用于轮转/调谐循环的异步流，以及基于内置函数的传输层——使运行时可以在不修改应用代码的情况下替换底层实现。
+它们共享同一套 Verum 级设计哲学：类型化协议对象、类型化错误、用于轮转/调谐循环的异步流，以及基于 `core.net` 与 `core.protobuf` 的纯 Verum 网络实现，不依赖外部 C/C++ 客户端库。

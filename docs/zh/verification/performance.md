@@ -4,7 +4,7 @@ title: 性能调优
 description: "Verum 文档：性能调优。"
 locale: "zh"
 canonicalId: "verification/performance"
-canonicalSha256: "6683e0e769e6ac98"
+canonicalSha256: "70191d1de16c6b49"
 slug: "/zh/docs/verification/performance"
 ---
 
@@ -184,13 +184,13 @@ verum verify --solver portfolio --timeout 300 <target>
 
 ### 5.2 “我的证明在 CI 中很慢” {#5-2-my-proof-is-slow-in-ci}
 
-在两端检查 `verum smt-info`。求解器版本漂移是“本地很快、CI 很慢”的最常见原因。
-在 `verum.toml` 中固定求解器版本：
+在两端检查 `verum version --verbose` 和 `verum smt-info`。工具链版本漂移或验证预算差异是“本地很快、CI 很慢”的最常见原因。请在 CI 中固定精确的 `verum` 工具链版本，并在 `Verum.toml` 中显式声明 `[verify.profiles.ci]` 预算：
 
 ```toml
-[verify.solvers]
-smt-backend-version   = "4.12.2"
-smt-backend-version = "1.0.9"
+[verify.profiles.ci]
+default_strategy  = "formal"
+solver_timeout_ms = 10_000
+total_budget      = "120s"
 ```
 
 ### 5.3 “谓词似乎毫无意义” {#5-3-the-predicate-seems-to-mean-nothing}
@@ -305,10 +305,10 @@ Slowest obligations:
 | `VERUM_SOLVER_PROTOCOL` | `--solver-protocol` | 将 `[→]` 发送与 `[←]` 接收行流式输出到 stderr。 |
 | `VERUM_LSP_MODE` | `--lsp-mode` | 将验证诊断以换行分隔的 JSON 输出到 stdout。 |
 
-这三者均为**按需付费**：求解器会在环境变量检查处直接短路诊断调用，
+这三者均为**按需付费**：验证引擎会在环境变量检查处直接短路诊断调用，
 因此 CI 默认配置（未设置环境变量）不会产生任何可观测开销。
-两个 `verum_smt::backend` 路径均经过同一套 `solver_diagnostics` 辅助函数——
-单个 IDE 适配器即可消费任一后端的输出，无需特殊处理。
+所有内部引擎均经过同一套 `solver_diagnostics` 辅助函数——
+单个 IDE 适配器即可统一消费诊断输出，无需特殊处理。
 
 ### 7.3 可往返复现的转储文件 {#7-3-round-trippable-dumps}
 
@@ -316,9 +316,9 @@ Slowest obligations:
 
 ```bash
 verum verify --dump-smt /tmp/queries src/
-# … 查询已转储至 /tmp/queries/smt-backend-query-*.smt2 …
+# … 查询已转储至 /tmp/queries/query-*.smt2 …
 
-verum verify --check-smt-formula /tmp/queries/smt-backend-query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/query-00042.smt2
 # sat
 ```
 

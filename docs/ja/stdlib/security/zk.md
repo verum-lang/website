@@ -4,13 +4,13 @@ title: "zk — Halo2 + STARK ゼロ知識証明"
 description: "Halo2 + KZG10（BLS12-381 上の Plonk スタイル）および STARK + FRI（耐量子安全、透過的セットアップ）。回路 DSL 設計を共有する 2 つの相補的なゼロ知識証明システム。"
 locale: "ja"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "dac80dd68c652cd4"
+canonicalSha256: "ba5d3fbaefb11ec7"
 slug: "/ja/docs/stdlib/security/zk"
 ---
 
 # `core.security.zk` — ゼロ知識証明システム {#core-security-zk-zero-knowledge-proof-systems}
 
-このモジュールは Halo2 と STARK のインターフェースを宣言します。STARK ビルダーは代数中間表現（AIR）を検証して凍結します。証明の生成、検証鍵ダイジェストの計算、および証明の検証には、それぞれ独立した暗号演算が必要です。次の表は、基盤となる証明システムの特性を示しています。
+このモジュールは、C/C++ シムゼロかつ未登録ランタイム組み込み関数ゼロの純粋 Verum 製 **Halo2 + KZG10** および **STARK + FRI** エンジン（`core/security/zk/halo2/engine.vr` および `core/security/zk/stark/engine.vr`）を提供します。どちらも回路／AIR ビルダー、反復評価器、証明生成、および検証を備えています。次の表は、基盤となる証明システムの特性を示しています。
 
 | システム | セットアップ | 耐量子安全 | 証明サイズ | 検証時間 | 適した用途 |
 |---|---|:---:|---|---|---|
@@ -67,7 +67,7 @@ fn main() {
 
 各ゲートには少なくとも 1 つの制約が必要です。ルックアップには、割り当て済みのセレクタと、各入力式に対して 1 つの fixed テーブル列が必要です。`set_membership_constraint` は単一列ルックアップを追加し、種類の誤ったテーブルを拒否します。`gate_count()`、`lookup_count()`、`selector_count()`、および `column_count()` は格納されたレイアウトを検査します。
 
-`UniversalSrs.capacity_exponent()` はサポートされている次元を返します。`precompute` は証明鍵と検証鍵を要求する前に、その指数を回路と比較します。セットアップ、鍵生成、証明生成、および検証には、配布バックエンドでは利用できない暗号演算が必要です。
+`UniversalSrs.capacity_exponent()` はサポートされている次元を返します。`precompute` は証明鍵と検証鍵を導出する前に、その指数を回路に対して検証します。純粋 Verum 製 Halo2 エンジン（`core/security/zk/halo2/engine.vr`）は、BLS12-381 `F_r` 基数 2 Cooley-Tukey NTT/INTT および剰余類（coset）LDE、BLS12-381 `G1`/`G2` 上の汎用 KZG10 SRS セレモニー（`setup`、`setup_with_entropy`、`verify`、`serialize`、`load`）、反復型（再帰ゼロ）の `GateConstraint` フラット化器および評価器、カスタムゲート、セレクタのブール性検査、Plonk コピー制約置換アーギュメント、Halo2 ルックアップアーギュメント、商多項式チャンク分割、およびバッチ多点 KZG10 オープンとバッチ検証を実装しています。
 
 ## STARK + FRI — `core.security.zk.stark` {#stark-fri-core-security-zk-stark}
 
@@ -80,6 +80,7 @@ core/security/zk/stark/
 ├── air.vr       — AIR DSL: Expr（トレースセル上の多項式）/
 │                  TransitionConstraint / BoundaryConstraint /
 │                  TraceLayout / AirBuilder / FieldChoice / ProofParams
+├── engine.vr    — 純粋 Verum 製 STARK + FRI エンジン（有限体、NTT、Merkle、DEEP-ALI、FRI）
 ├── prover.vr    — StarkProof + prove
 └── verifier.vr  — AirVk + verify + verify_batch
 ```
@@ -134,7 +135,11 @@ fn relation() -> Result<Air, AirError> {
 
 ### 証明の生成と検証 {#proof-generation-and-verification}
 
-適切な形状のトレースであっても STARK 証明器が必要です。登録済みの VBC（Verum バイトコード）演算には `verum.crypto.stark_prove`、`verum.crypto.stark_air_digest`、`verum.crypto.stark_verify` が実装されていません。これらの演算のいずれかに到達する呼び出しは、証明も検証結果も生成できません。ビルダーとその入力チェックは、これらの演算とは独立して動作します。
+純粋 Verum 製 STARK エンジン（`core/security/zk/stark/engine.vr`）は、外部の証明器バインディングなしで完全な証明生成・検証パイプラインを Verum で直接実装しています。
+
+- **有限体**：Goldilocks（`p = 2^64 - 2^32 + 1`）、BabyBear（`2^31 - 2^27 + 1`）、Mersenne31 2 次拡大体 `F_{p^2}`（2-進位数 32）、および `BigUint` による任意のカスタム素数法。
+- **多項式およびトレース演算**：反復型基数 2 Cooley-Tukey NTT/INTT、剰余類低次数拡張（coset LDE）、および反復型前置順 `AirTerm` 評価と次数境界算出（再帰ゼロ）。
+- **コミットメントおよび FRI**：RFC 6962 ドメイン分離 BLAKE3 Merkle 木、Fiat-Shamir スポンジトランスクリプト、DEEP-ALI 合成多項式、FRI 折り畳み、Proof-of-Work グラインディング、および単一／バッチ検証。
 
 ## 関連モジュール {#related-modules}
 

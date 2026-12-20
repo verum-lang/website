@@ -4,7 +4,7 @@ title: Конвеєр компіляції
 description: Наскрізні фази компілятора Verum з архітектурою VBC-first — парсинг безпосередньо в AST, реєстрація метаданих, верифікація, семантичний аналіз, зниження до VBC, мономорфізація, виконання та компонування.
 locale: "uk"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "3b4c4e8163e9363f"
+canonicalSha256: "1a7f86fa5e58d30b"
 slug: "/uk/docs/architecture/compilation-pipeline"
 ---
 
@@ -388,7 +388,7 @@ phase 0   (stdlib)              0.20s  (cache hit)
 phase 1   (parse)               0.25s
 phase 2   (meta registry)       0.02s
 phase 3   (expand)              0.14s
-phase 3a  (contracts)           0.09s  (12 obligations, smt-backend)
+phase 3a  (contracts)           0.09s  (12 obligations, formal)
 phase 4   (semantic + cbgr)     0.61s
 phase 4a  (autodiff)            0.04s
 phase 4b  (context/ffi)         0.02s

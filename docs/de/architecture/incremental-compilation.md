@@ -4,7 +4,7 @@ title: Inkrementelle Kompilierung
 description: "Kompilierungs-Caches, Invalidierungsgrenzen, parallele Stdlib-Prüfungen und Profiling."
 locale: "de"
 canonicalId: "architecture/incremental-compilation"
-canonicalSha256: "68f7cdd7f6b7cfa3"
+canonicalSha256: "0fa0600f6dabc0b6"
 slug: "/de/docs/architecture/incremental-compilation"
 ---
 
@@ -20,8 +20,9 @@ belegt nicht, dass der Rest eines Builds übersprungen werden kann.
 | Cache | Wiederverwendete Arbeit | Umfang |
 |---|---|---|
 | Geparste Module | Quell-Parsing | Zustand des Modul-Loaders, mit Quell-Hashes und Datei-Metadaten |
-| Inkrementelle Analyse | Modulabhängigkeiten und Element-Hashes | Compiler-Analyse; unterscheidet Signaturänderungen von Rumpfänderungen |
-| Standardbibliotheks-Archiv | Kompilierte Bibliotheksrümpfe und Metadaten | Ein validiertes Archiv mit passenden Quell- und Erzeugereingaben |
+| Inkrementelle Analyse | Span-unabhängige Schnittstellen-Fingerabdrücke & Element-Hashes | Compiler- und LSP-Analyse; reine Rumpfänderungen verwenden zwischengespeicherte Konsumentenprüfungen wieder und aktualisieren Definitions-Spans, ohne unveränderte Konsumenten erneut typzuprüfen |
+| Persistenter CLI-`CheckCache` | Fehlerfreie projektweite `verum check`-Urteile und Warnungsdiagnosen | `target/.verum-check-cache/v1.bin`, geschlüsselt nach BLAKE3-Projekt-Fingerabdruck (deaktivierbar über `VERUM_NO_CHECK_CACHE=1`) |
+| Standardbibliotheks-Archiv & `VRMETA2`-Metadaten | Kompilierte Bibliotheksrümpfe und geshardete `CoreMetadataIndex`-Typmetadaten | Validiertes `.vbca`-Archiv plus Zero-Copy-geshardete `VRMETA2`-Metadaten, die bedarfsweise pro referenziertem Stdlib-Modul dekodiert werden |
 | Skript-Bytecode | Kompilierung des gesamten Skripts | `verum run` und dessen aufgezeichneter Abhängigkeitsabschluss |
 | Native Objekte | LLVM-Lowering und Objekt-Emission | Berechtigte wiederholte AOT-Kompilierungen derselben Eingaben |
 
@@ -32,12 +33,48 @@ Analyse garantiert nicht, dass jeder Befehl jede unveränderte Funktion
 
 ## Cache-Identität {#cache-identity}
 
-Skript-Bytecode- und Native-Objekt-Caches schließen den Inhalts-Digest der
-ausführbaren Compiler-Datei ein. Ein geänderter Compiler kann einen Eintrag
-nicht bloß deshalb wiederverwenden, weil seine Version, Dateilänge und sein
-Zeitstempel übereinstimmen. Eine identische, an einen anderen Pfad kopierte
-ausführbare Datei behält dieselbe Inhaltsidentität. Ausführbare Dateien müssen
-während der Ausführung unverändert bleiben.
+Skript-Bytecode-, persistente `CheckCache`- und Native-Objekt-Caches schließen
+den Inhalts-Digest der ausführbaren Compiler-Datei ein. Ein geänderter Compiler
+kann einen Eintrag nicht bloß deshalb wiederverwenden, weil seine Version,
+Dateilänge und sein Zeitstempel übereinstimmen. Eine identische, an einen
+anderen Pfad kopierte ausführbare Datei behält dieselbe Inhaltsidentität.
+Ausführbare Dateien müssen während der Ausführung unverändert bleiben.
+
+### Persistenter CLI-`CheckCache` {#persistent-cli-checkcache}
+
+`verum check` speichert fehlerfreie (`0` Fehler) Projekt-Prüfurteile dauerhaft
+in `target/.verum-check-cache/v1.bin`. Der BLAKE3-Cache-Schlüssel deckt ab:
+
+- die Inhaltsidentität der ausführbaren Compiler-Datei,
+- die aufgelöste Identität der Standardbibliothek sowie Umgebungsvariablen-Überschreibungen (`VERUM_STDLIB_ARCHIVE`, `VERUM_CORE_DIR`, `VERUM_STDLIB_PATH`, `VERUM_FULL_STDLIB`, `VERUM_NO_STDLIB_SCOPE`, `VERUM_VERIFY_MODE`),
+- Build-Modus, Verifikationsmodus, Target-Triple/CPU/Features, `cfg`-Flags und Sprachfeatures,
+- die Bytes des `Verum.toml`-Manifests sowie
+- jeden sortierten Eintrag `(module_path, physical_path, content_blake3)` über alle Projektmodule und lokalen Pfadabhängigkeits-Cogs hinweg.
+
+Fehlgeschlagene Läufe werden niemals zwischengespeichert. Fehlerfreie Läufe, die
+Warnungen erzeugt haben, serialisieren diese `Diagnostic`-Einträge und geben sie
+bei Cache-Treffern originalgetreu wieder aus. Festplatten-I/O-Fehler fallen
+stillschweigend zurück, und das Setzen von `VERUM_NO_CHECK_CACHE=1` umgeht den
+Cache vollständig.
+
+### Span-unabhängige Schnittstellen-Fingerabdrücke und geshardete `VRMETA2`-Metadaten {#interface-fingerprinting-and-vrmeta2}
+
+Während der inkrementellen IDE- und Compiler-Analyse werden exportierte
+Modulschnittstellen unabhängig von Quell-Byte-Offsets und Funktionsrümpfen
+gefingerprinted. Landet eine reine Rumpfänderung in einer Abhängigkeit, verwenden
+Konsumenten, deren beobachteter Schnittstellen-Fingerabdruck unverändert bleibt,
+ihre zwischengespeicherten Typprüfungsergebnisse wieder, während Definitions-Spans
+an Ort und Stelle aktualisiert werden. Änderungen an exportierten Signaturen,
+Typdefinitionen oder Re-Exporten invalidieren den Schnittstellen-Fingerabdruck
+und lösen eine erneute Prüfung abhängiger Konsumenten aus.
+
+Typmetadaten der Standardbibliothek werden im geshardeten Binärformat `VRMETA2`
+ausgeliefert und über `CoreMetadataIndex` geöffnet. Beim Öffnen eines
+eingebetteten oder Sidecar-`VRMETA2`-Index wird vorab nur das kompakte
+Modulverzeichnis auf oberster Ebene dekodiert (Zero-Copy beim eingebetteten
+Release-Sidecar); einzelne Modul-Shards werden erst beim ersten Import verzögert
+geladen, sodass eine vollständige Stdlib-Deserialisierung beim Kaltstart von
+`verum check` oder LSP vermieden wird.
 
 Skript-Schlüssel enthalten außerdem Quell-Bytes, Kompilierungs-Flags und das
 Bytecode-Schema. Das Nachschlagen prüft die aufgezeichneten Quell- und

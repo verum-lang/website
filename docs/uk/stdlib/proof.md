@@ -5,7 +5,7 @@ description: Пакети proof-carrying code та рефлексія уточн
 status: regression-only
 locale: "uk"
 canonicalId: "stdlib/proof"
-canonicalSha256: "508534342a880f0b"
+canonicalSha256: "dea312a186f00af0"
 slug: "/uk/docs/stdlib/proof"
 ---
 
@@ -105,7 +105,7 @@ let mut bundle = empty_bundle("verum-0.32", "src/main.vr");
 
 let cert = proof_certificate(
     "(assert (not (forall ((x Int)) (=> (> x 0) (> (+ x 1) 0)))))",
-    "smt-backend",
+    "verum-native",
     BASE64_PROOF_BLOB,
     duration_ms = 3,
     timestamp = "2026-04-15T20:30:00Z",

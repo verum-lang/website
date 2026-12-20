@@ -4,7 +4,7 @@ title: "Робочий процес CLI"
 description: "Документація Verum: робочий процес CLI."
 locale: "uk"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "4c0b3f46e7e1dcba"
+canonicalSha256: "f7aeaae66f9ae771"
 slug: "/uk/docs/verification/cli-workflow"
 ---
 
@@ -116,8 +116,7 @@ verum verify [TARGET] [OPTIONS]
 | Прапорець           | Значення                                                    |
 |---------------------|-------------------------------------------------------------|
 | `--solver auto`     | Вирішує маршрутизатор можливостей (типово).                 |
-| `--solver smt-backend`| Примусово використовувати налаштований адаптер SMT для кожного зобов'язання. |
-| `--solver portfolio`| Паралельні перегони, перемагає перший `unsat`.              |
+| `--solver portfolio`| Паралельні перегони між стратегіями верифікації, перемагає перший `unsat`. |
 | `--solver capability`| Явний виклик маршрутизатора можливостей (діагностичний).    |
 
 ### Таймаут та бюджет {#timeout-and-budget}
@@ -269,7 +268,7 @@ Closure cache: 138 hit(s), 4 miss(es), 97.2% hit-ratio
 | `--diff GIT_REF`           | Обмежити верифікацію `.vr`-файлами, зміненими з моменту `GIT_REF`. |
 | `--interactive-tactic`     | Перейти до поцільової консолі тактик замість REPL для всієї програми. |
 | `--verify-profile NAME`    | Застосувати блок `[verify.profiles.<name>]` із `verum.toml`.      |
-| `--smt-proof-preference`   | `smt-backend` — бекенд, якому надається перевага при експорті доведень. |
+| `--smt-proof-preference`   | Бажаний формат сертифіката доведення (`verum-native \| canonical \| alethe`; типово `verum-native`). |
 
 Три прапорці налагодження SMT звертаються до побічних каналів змінних
 середовища (`VERUM_DUMP_SMT_DIR`, `VERUM_SOLVER_PROTOCOL`), які бекенди
@@ -401,10 +400,10 @@ By theory:
     quantifiers (FMF)        89   avg 1,201 ms
     mixed theories          152   avg 88 ms
 
-By backend:
-    smt-backend         3,945  (82%)   avg 18 ms
-    smt-backend         612  (13%)   avg 142 ms
-    portfolio    264   (5%)   avg 98 ms
+By strategy lane:
+    primary engine      3,945  (82%)   avg 18 ms
+    fallback engine       612  (13%)   avg 142 ms
+    portfolio             264   (5%)   avg 98 ms
 
 Top 5 slowest:
     1. core/math/real.vr::integral_convergence     12,400 ms

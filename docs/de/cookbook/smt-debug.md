@@ -3,7 +3,7 @@ title: Einen SMT-Fehlschlag debuggen
 description: "Wenn der Solver Ihre Beweispflicht nicht beweisen kann — ein Diagnose-Leitfaden."
 locale: "de"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "286e11c6ea7377dd"
+canonicalSha256: "e498a9611cf152aa"
 slug: "/de/docs/cookbook/smt-debug"
 ---
 
@@ -20,7 +20,7 @@ wissen nicht warum. Diese Seite ist der Leitfaden dafür.
 | `unsat` | Beweispflicht ist wahr | nichts — Kompilierung läuft weiter |
 | `sat` + Gegenbeispiel | **falsch** — die Beweispflicht kann verletzt werden | Code korrigieren oder Vertrag abschwächen |
 | `unknown` | in der Zeit nicht entscheidbar / zu schwer | Beweispflicht vereinfachen |
-| Timeout | nicht innerhalb von `smt_timeout_ms` fertig | vereinfachen oder Zeitbudget erhöhen |
+| Timeout | nicht innerhalb von `solver_timeout_ms` fertig | vereinfachen oder Zeitbudget erhöhen |
 
 ### Das Gegenbeispiel lesen {#read-the-counter-example}
 
@@ -68,17 +68,18 @@ Fehler unterscheiden, die von außen identisch aussehen: ein Ziel, das
 *schwer* ist, und ein Ziel, das *unbeschränkt* ist, weil sein Prädikat nie
 reflektiert wurde.
 
-Derzeit gibt es kein Flag, das das erzeugte SMT-LIB auf die Festplatte
-schreibt.
+Verwenden Sie `verum verify --dump-smt <DIR>`, um erzeugte SMT-LIB-Abfragen
+für die Offline-Inspektion zu speichern, und `--check-smt-formula <FILE>`,
+um eine einzelne Abfrage erneut abzuspielen.
 
 Laufzeit jeder Beweispflicht messen:
 
 ```bash
 $ verum analyze --refinement
  obligation                          routed      ms   result
- stack.push/postcond#1              smt-backend           8   unsat
- stack.push/postcond#2              smt-backend         340   unsat   ← slow
- stack.merge/postcond#3             smt-backend        72   unsat
+ stack.push/postcond#1              formal                8   unsat
+ stack.push/postcond#2              formal              340   unsat   ← slow
+ stack.merge/postcond#3             formal               72   unsat
  stack.balance/postcond#1           portfolio  800   unknown  ← problem
 ```
 

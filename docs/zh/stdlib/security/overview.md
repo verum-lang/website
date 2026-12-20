@@ -4,7 +4,7 @@ title: "security — 概览"
 description: "Verum 的安全原语 —— 密码学、运行时分类标签、区域、能力与身份和密钥。统一的工业标准库。"
 locale: "zh"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "97c51995ab6913bc"
+canonicalSha256: "11e565973d6f6691"
 slug: "/zh/docs/stdlib/security/overview"
 ---
 
@@ -153,7 +153,7 @@ core/security/
 
 :::caution{title="该矩阵所声明的内容与未声明的内容"}
 
-解释器可执行 X25519 公钥派生与共享密钥计算。ML-KEM 密钥生成需要一个尚未实现的内部原语（intrinsic）。下表列出了哈希、KDF 和 AEAD 操作的执行限制。
+`X25519`、`ML-KEM`、`ML-DSA`、`SLH-DSA`、`BLS12-381`、`Halo2` 与 `STARK` 均采用纯 Verum 实现，不依赖外部 C 垫片或未注册的内建原语。端到端协议一致性仍需针对各算法与各执行层级分别验证；各原语当前的分层支持状态请参见下表。
 
 :::
 
@@ -192,12 +192,15 @@ core/security/
 | Poly1305 | ⚠️ 仅限解释器 | 5 × 26 位肢（limb）。在解释器下正确 —— `poly1305_mac` 返回一个 16 字节全非零标签 —— 而 AOT 二进制文件在 `Poly1305.update` 内部 `0x0` 处发生故障，形态与摘要相同：通过运行时容器分类器读取 `[Byte; N]` 缓冲区字段。已验证。 |
 | ChaCha20-Poly1305 AEAD | ⚠️ 仅限解释器 | RFC 8439。在解释器下正确：4 字节明文产生 4 字节密文和 16 字节全非零标签。AOT 二进制文件在 `chacha20_block` 内部 `0x0` 处发生故障 —— 该构造的两半各自均受影响（参见上方两行），且它会先在密码那一半崩溃。已验证。 |
 | X25519 | 解释器 | 公钥派生与密钥协商从源码和序列化字节码均可复现 RFC 7748 向量。原生标量操作实现了 Montgomery 阶梯算法。公共方法的原生构建可能在定长数组降级期间停止。 |
-| ML-KEM | ❌ 未实现 | 已声明 FIPS 203 接口形态，但 `verum.pq.ml_kem_keygen` 没有注册表项，`ml_kem_keygen` 在**双层**上均会陷入陷阱（trap）。已验证（ML-KEM-768）。 |
-| ML-DSA | ❌ 未实现 | 已声明 FIPS 204 接口形态，但 `verum.pq.ml_dsa_keygen` 没有注册表项，`ml_dsa_keygen` 在**双层**上均会陷入陷阱（trap）。已验证（ML-DSA-65）。 |
-| Ed25519 | 🟡 计划中 P1 | 现代签名 |
-| P-256（ECDSA + ECDHE） | 🟡 计划中 P1 | 遗留证书链 |
-| RSA-PSS（仅验证） | 🟡 计划中 P2 | 遗留证书链 |
-| AES-GCM-SIV | 🟡 计划中 P2 | 抗 Nonce 误用 |
+| ML-KEM | ✅ 纯 Verum | FIPS 203 ML-KEM-512 / 768 / 1024 纯 Verum 实现（`core/security/pq/ml_kem.vr`），基于 SHA-3 / SHAKE、NTT 算术与隐式拒绝解封装。 |
+| ML-DSA | ✅ 纯 Verum | FIPS 204 ML-DSA-44 / 65 / 87 纯 Verum 实现（`core/security/pq/ml_dsa.vr`），支持对冲签名与验证。 |
+| SLH-DSA (SPHINCS+) | ✅ 纯 Verum | FIPS 205 全部 12 组参数集（SHA-2 与 SHAKE，`s`/`f`）纯 Verum 实现（`core/security/pq/sphincs_plus.vr`），采用迭代式 treehash 构造。 |
+| BLS12-381 | ✅ 纯 Verum | 32 位肢 CIOS Montgomery 算术、扩域塔 `F_{p^2} -> F_{p^6} -> F_{p^12}`、optimal Ate 配对、RFC 9380 SSWU 哈希到曲线、IETF draft-05 签名、聚合及门限 Shamir 组合（`core/security/ecc/bls12_381.vr`）。 |
+| Halo2 + KZG10 & STARK + FRI | ✅ 纯 Verum | 基于 BLS12-381 的纯 Verum Plonkish + KZG10 引擎（`core/security/zk/halo2/engine.vr`）以及基于 Goldilocks / BabyBear / Mersenne31 / 自定义素域的 STARK + FRI 引擎（`core/security/zk/stark/engine.vr`）。 |
+| Ed25519 | ✅ 纯 Verum | 位于 `core/security/ecc/ed25519.vr` 中的 RFC 8032 签名（与 ECVRF 共享）。 |
+| P-256（ECDSA + ECDHE） | ✅ 纯 Verum | 位于 `core/security/ecc/p256.vr` 中的 FIPS 186-4 NIST P-256 曲线算术、ECDH 与 ECDSA。 |
+| RSA-PSS（仅验证） | ⚠️ 部分支持 | 遗留证书链 |
+| AES-GCM-SIV | ⚠️ 部分支持 | 抗 Nonce 误用 |
 
 ## 引用 {#citations}
 

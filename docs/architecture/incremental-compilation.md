@@ -16,8 +16,9 @@ be skipped.
 | Cache | Reused work | Scope |
 |---|---|---|
 | Parsed modules | Source parsing | Module-loader state, with source hashes and file metadata |
-| Incremental analysis | Module dependencies and item hashes | Compiler analysis; distinguishes signature changes from body changes |
-| Standard-library archive | Compiled library bodies and metadata | A validated archive with matching source and producer inputs |
+| Incremental analysis | Span-insensitive interface fingerprints & item hashes | Compiler & LSP analysis; body-only edits reuse cached consumer checks and refresh definition spans without re-typechecking unchanged consumers |
+| Persistent CLI `CheckCache` | Clean whole-project `verum check` verdicts and warning diagnostics | `target/.verum-check-cache/v1.bin`, keyed on BLAKE3 project fingerprint (disabled via `VERUM_NO_CHECK_CACHE=1`) |
+| Standard-library archive & `VRMETA2` metadata | Compiled library bodies and sharded `CoreMetadataIndex` type metadata | Validated `.vbca` archive plus zero-copy sharded `VRMETA2` metadata decoded on demand per referenced stdlib module |
 | Script bytecode | Whole-script compilation | `verum run` and its recorded dependency closure |
 | Native objects | LLVM lowering and object emission | Eligible repeated AOT compilations of the same inputs |
 
@@ -27,11 +28,44 @@ is not a guarantee that every command skips every unchanged function.
 
 ## Cache identity
 
-Script bytecode and native object caches include the content digest of the
-compiler executable. A changed compiler cannot reuse an entry merely because
-its version, file length and timestamp match. An identical executable copied
-to another path retains the same content identity. Executables must remain
-immutable while running.
+Script bytecode, persistent `CheckCache`, and native object caches include the
+content digest of the compiler executable. A changed compiler cannot reuse an
+entry merely because its version, file length and timestamp match. An identical
+executable copied to another path retains the same content identity.
+Executables must remain immutable while running.
+
+### Persistent CLI `CheckCache` {#persistent-cli-checkcache}
+
+`verum check` persists clean (`0` errors) project check verdicts in
+`target/.verum-check-cache/v1.bin`. The BLAKE3 cache key covers:
+
+- the compiler executable content identity,
+- the resolved standard-library identity and environment overrides (`VERUM_STDLIB_ARCHIVE`, `VERUM_CORE_DIR`, `VERUM_STDLIB_PATH`, `VERUM_FULL_STDLIB`, `VERUM_NO_STDLIB_SCOPE`, `VERUM_VERIFY_MODE`),
+- build mode, verification mode, target triple/CPU/features, `cfg` flags, and language features,
+- the `Verum.toml` manifest bytes, and
+- every sorted `(module_path, physical_path, content_blake3)` entry across project modules and local path-dependency cogs.
+
+Failing runs are never cached. Clean runs that produced warnings serialize those
+`Diagnostic` records and replay them faithfully on cache hits. Disk I/O errors
+degrade silently, and setting `VERUM_NO_CHECK_CACHE=1` bypasses the cache
+completely.
+
+### Span-insensitive interface fingerprinting and sharded `VRMETA2` metadata {#interface-fingerprinting-and-vrmeta2}
+
+During incremental IDE and compiler analysis, exported module interfaces are
+fingerprinted independently of source byte offsets and function bodies. When a
+body-only edit lands in a dependency, consumers whose observed interface
+fingerprint is unchanged reuse their cached type-check results while definition
+spans are refreshed in place. Changes to exported signatures, type definitions,
+or re-exports invalidate the interface fingerprint and re-check dependent
+consumers.
+
+Standard-library type metadata ships in the sharded `VRMETA2` binary format
+opened through `CoreMetadataIndex`. Opening an embedded or sidecar `VRMETA2`
+index decodes only the compact top-level module directory up front (zero-copy
+for the embedded release sidecar) and loads individual module shards lazily on
+first import, avoiding full stdlib deserialization on cold check or LSP
+startup.
 
 Script keys also include source bytes, compilation flags and the bytecode
 schema. Lookup checks the recorded source and dependency metadata. If the

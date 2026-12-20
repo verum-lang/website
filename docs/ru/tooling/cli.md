@@ -4,7 +4,7 @@ title: CLI
 description: "Документация Verum: интерфейс командной строки (CLI)."
 locale: "ru"
 canonicalId: "tooling/cli"
-canonicalSha256: "cccfe58c4a76c66a"
+canonicalSha256: "63f5fd18d5649a43"
 slug: "/ru/docs/tooling/cli"
 ---
 
@@ -427,7 +427,7 @@ verum fmt [--check]
 | `--solver-protocol` | Записывать каждое отправленное/полученное сообщение решателя в stderr с префиксом `[→]` / `[←]`. |
 | `--lsp-mode` | Выводить JSON объектов `Diagnostic` LSP в stdout по одному на строку. Подавляет человекочитаемый вывод. |
 | `--interactive-tactic` | Тактический REPL в стиле Ltac2 — печатает цель, принимает тактики построчно. |
-| `--smt-proof-preference BACKEND` | Какой бэкенд экспортирует трассы доказательств для стратегии `Certified`. По умолчанию `smt-backend` (ALETHE, более стабильный). |
+| `--smt-proof-preference FORMAT` | Предпочитаемый формат сертификата доказательства, экспортируемый стратегией `Certified` (`verum-native \| canonical \| alethe`). По умолчанию `verum-native`. |
 | `--closure-cache` | Включить инкрементальную верификацию по хешу замыкания на уровне отдельных теорем. Доказательства теорем, чей отпечаток + вердикт `Ok` находятся в кэше, пропускаются без вызова повторной проверки SMT/ядра. См. **[Инструменты → Инкрементальный кэш](/ru/docs/tooling/incremental-cache)**. |
 | `--closure-cache-root PATH` | Переопределить корень кэша (по умолчанию `<input.parent>/target/.verum_cache/closure-hashes/`). Подразумевает `--closure-cache`. Типичный сценарий для CI — указать здесь общий путь NFS. |
 | `--ladder` | Направить каждую аннотацию `@verify(strategy)` через типизированный диспетчер 13-уровневой лестницы стратегий. Выдаёт вердикты по теоремам (`Closed` / `Open` / `DispatchPending` / `Timeout`) и итоговую сводку. Ненулевой код возврата при `Open` / `Timeout` (реальные сбои); `DispatchPending` носит информационный характер. См. **[Верификация → Рабочий процесс CLI → Лестница](/ru/docs/verification/cli-workflow)**. |

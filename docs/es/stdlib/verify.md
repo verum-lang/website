@@ -5,7 +5,7 @@ description: API de verificación de primera clase para código de usuario — i
 status: regression-only
 locale: "es"
 canonicalId: "stdlib/verify"
-canonicalSha256: "6264fef8580c511a"
+canonicalSha256: "ba29310b6e06fe1d"
 slug: "/es/docs/stdlib/verify"
 ---
 
@@ -221,7 +221,7 @@ tiempo de despliegue sin volver a ejecutar el solucionador SMT.
 `core.verify` expone tipos ergonómicos + macros sobre la canalización de
 verificación del compilador. La canalización en sí está implementada en:
 
-  * `crates/verum_smt/` — despacho al solucionador SMT (backend Z3)
+  * `crates/verum_smt/` — despacho de verificación formal independiente del solucionador
   * `crates/verum_kernel/` — núcleo confiable mínimo para reproducción de pruebas
   * `crates/verum_verification/` — generación de VC, orquestación del núcleo
   * `crates/verum_compiler/src/phases/verification_phase.rs` — integración en la canalización

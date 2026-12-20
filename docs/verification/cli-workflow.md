@@ -113,8 +113,7 @@ What `verum verify` does accept for this axis today is `--mode`
 | Flag                | Meaning                                                     |
 |---------------------|-------------------------------------------------------------|
 | `--solver auto`     | Capability-router decides (default).                        |
-| `--solver smt-backend`| Force the configured SMT adapter for every obligation.    |
-| `--solver portfolio`| Parallel race, first `unsat` wins.                          |
+| `--solver portfolio`| Parallel race across verification strategies, first `unsat` wins. |
 | `--solver capability`| Explicit capability-router invocation (diagnostic).        |
 
 ### Timeout and budget
@@ -269,7 +268,7 @@ CI patterns, trait surface).
 | `--diff GIT_REF`           | Limit verification to `.vr` files changed since `GIT_REF`.        |
 | `--interactive-tactic`     | Drop into a per-goal tactic console instead of the whole-program REPL. |
 | `--verify-profile NAME`    | Apply a `[verify.profiles.<name>]` block from `verum.toml`.       |
-| `--smt-proof-preference`   | `smt-backend` — backend to prefer for proof export.               |
+| `--smt-proof-preference`   | Preferred proof-certificate format (`verum-native \| canonical \| alethe`; default `verum-native`). |
 
 The three SMT debug flags speak to env-var side channels
 (`VERUM_DUMP_SMT_DIR`, `VERUM_SOLVER_PROTOCOL`) that the solver
@@ -402,10 +401,10 @@ By theory:
     quantifiers (FMF)        89   avg 1,201 ms
     mixed theories          152   avg 88 ms
 
-By backend:
-    smt-backend         3,945  (82%)   avg 18 ms
-    smt-backend         612  (13%)   avg 142 ms
-    portfolio    264   (5%)   avg 98 ms
+By strategy lane:
+    primary engine      3,945  (82%)   avg 18 ms
+    fallback engine       612  (13%)   avg 142 ms
+    portfolio             264   (5%)   avg 98 ms
 
 Top 5 slowest:
     1. core/math/real.vr::integral_convergence     12,400 ms

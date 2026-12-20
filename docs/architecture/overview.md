@@ -128,15 +128,15 @@ The table highlights the primary components. Supporting crates include:
 - `verum_parser` — the lossless, incremental IDE parser consumed by
   `verum_lsp`, `vtest`, and integration tests (not on the compile path,
   which goes directly through `verum_fast_parser`);
-- `verum_test_support`, `verum_integration_tests`, `cvc5-sys`;
+- `verum_test_support`, `verum_integration_tests`;
 - the seven in-tree LLVM / MLIR binding crates under `crates/llvm/`
   (`verum_llvm{,_sys,_derive}`, `verum_mlir{,_sys,_macro}`,
   `verum_tblgen`) — the project does not use `inkwell` or `melior`;
 - the five runner crates under `vcs/`: `vtest`, `vbench`, `verum_vfuzz`
   (`vfuzz`), `isabelle_graph_import`, `meta_engines`.
 
-See **[crate map](/docs/architecture/crate-map)** for all 42 workspace
-crates with key files and entry points.
+See **[crate map](/docs/architecture/crate-map)** for the complete workspace
+crate map with key files and entry points.
 
 ## Pipeline summary
 

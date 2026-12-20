@@ -4,7 +4,7 @@ title: VS-Code-Erweiterung
 description: Verum-Sprachunterstützung für Visual Studio Code — Syntax, LSP, Inlay-Hinweise, Debugger, Profil-Dashboard.
 locale: "de"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "8d07fb44bc278589"
+canonicalSha256: "a1c23c6a48c429de"
 slug: "/de/docs/tooling/vscode-extension"
 ---
 
@@ -139,8 +139,8 @@ entsprechen den Empfehlungen in [CLI](/de/docs/tooling/cli) und
 | `verum.lsp.showCounterexamples` | `true` | Konkrete Zeugenwerte an Verfeinerungsfehler anhängen. |
 | `verum.lsp.showInlayHints` | `true` | Inferierte Typen und CBGR-Stufen inline anzeigen. |
 | `verum.lsp.diagnosticDelay` | `200` ms | Entprellzeit für die Aktualisierung der Architekturansicht nach einer Bearbeitung. |
-| `verum.lsp.smtSolver` | `"auto"` | `auto` / `z3` / `cvc5`. Der Cursor-Validierungs-Worker verwendet Z3; CVC5 wird als nicht schlüssig gemeldet. |
-| `verum.lsp.smtTimeout` | `50` ms | SMT-Timeout pro Verifikationsverpflichtung für Live-Validierung (Build-Zeit-Timeout ist separat; siehe `verum.toml [verify] solver_timeout_ms`). |
+| `verum.lsp.verificationEngine` | `"auto"` | Solver-agnostischer Verifikationsmodus (`auto` / `fast` / `balanced` / `thorough` / `disabled`). Zugrunde liegende Verifikations-Engines sind Compiler-Interna. |
+| `verum.lsp.verificationTimeout` | `50` ms | Verifikations-Timeout pro Verifikationsverpflichtung für Live-Cursor-Validierung (Build-Zeit-Timeout ist separat; siehe `verum.toml [verify] solver_timeout_ms`). |
 | `verum.lsp.cacheValidationResults` | `true` | Cursor-Ergebnisse nach Quelltextinhalt, Position, Modus und Konfiguration zwischenspeichern. |
 | `verum.lsp.cacheTtlSeconds` | `300` | Lebensdauer (TTL) der Cache-Einträge. Der Server übernimmt Kapazität/TTL im laufenden Betrieb bei `workspace/didChangeConfiguration` — kein Neustart nötig. |
 | `verum.lsp.cacheMaxEntries` | `1000` | Cache-Kapazität. Bei Verkleinerung werden älteste Einträge verdrängt. |
@@ -151,7 +151,7 @@ entsprechen den Empfehlungen in [CLI](/de/docs/tooling/cli) und
 
 | Einstellung | Standard | Bedeutung |
 |-------------|----------|-----------|
-| `verum.cbgr.enableProfiling` | `false` | CBGR-Profiling pro Dereferenzierung aktivieren (≈ 1,5 ns pro Prüfung, gemessen). |
+| `verum.cbgr.enableProfiling` | `false` | CBGR-Profiling pro Dereferenzierung aktivieren (Ziel `< 15 ns` pro Prüfung). |
 | `verum.cbgr.showOptimizationHints` | `false` | Optionale Inlay-Hinweise an jeder `&`-Referenz — kompakte Plaketten (`0ns` für hochstufbare Referenzen, `~1.5ns` für CBGR-Stufe 0, nichts bei `&checked` / `&unsafe`). In Typpositionen (`fn f(p: &T)`) übersprungen. Standardmäßig deaktiviert; die Hover-Blase zeigt diese Information bereits bei Bedarf. |
 
 ### Verifikation {#verification}
@@ -160,6 +160,16 @@ entsprechen den Empfehlungen in [CLI](/de/docs/tooling/cli) und
 |-------------|----------|-----------|
 | `verum.verification.showCostWarnings` | `true` | Warnen, wenn eine einzelne Verpflichtung den Langsamkeits-Schwellenwert überschreitet. |
 | `verum.verification.slowThresholdMs` | `5000` | Schwellenwert für langsame Verifikation. |
+
+### Lint- und Formatierungsintegration {#lint-and-formatting-integration}
+
+| Einstellung | Standard | Bedeutung |
+|-------------|----------|-----------|
+| `verum.lint.enabled` | `true` | `verum lint` bei der Veröffentlichung von Diagnosen für gespeicherte Puffer ausführen. |
+| `verum.lint.profile` | `null` | Optionales `--profile NAME`, das an `verum lint` weitergereicht wird. |
+| `verum.lint.binary` | `null` | Pfad zur `verum`-Binärdatei für das Linting (`null` löst über `PATH` auf). |
+| `verum.fmt.enabled` | `true` | `verum fmt` als maßgebliche Quelle für `textDocument/formatting` nutzen (`false` fällt auf den In-LSP-Formatierer zurück). |
+| `verum.fmt.binary` | `null` | Pfad zur `verum`-Binärdatei für die Formatierung (`null` löst über `PATH` auf). |
 
 ### Code-Lens / Formatierung / Debugging {#code-lens-formatting-debug}
 
@@ -289,12 +299,14 @@ Ursachen:
   herunter und ersetzen Sie `/usr/local/bin/verum`.
 - Firmen-VPN schreibt Zertifikate um — ohne Belang; LSP nutzt stdio.
 
-### `verum.lsp.smtSolver` auf `smt-backend` gesetzt liefert andere Ergebnisse als `auto` {#verum-lsp-smtsolver-set-to-smt-backend-produces-different-results-from-auto}
+### `verum.lsp.verificationEngine` auf `fast` oder `disabled` gesetzt überspringt komplexe Verfeinerungen {#verum-lsp-verificationengine-set-to-fast-or-disabled-skips-complex-refinements}
 
-Erwartetes Verhalten — `auto` lässt verfügbare Solver-Adapter je nach Zielform
-gegeneinander antreten. Bevorzugen Sie `auto` für korrektheitskritische Arbeit und
-`smt-backend` nur, um die Spur eines bestimmten Solvers zu reproduzieren.
-Siehe [Verifikation / SMT-Routing](/de/docs/verification/smt-routing).
+Erwartetes Verhalten — `fast` verwendet ein reduziertes Verifikationsbudget für
+interaktive Latenz, während `disabled` Cursor-Verfeinerungsabfragen deaktiviert
+(und `unknown` zurückgibt). Verwenden Sie `auto` oder `balanced` für die
+tägliche Verfeinerungsprüfung oder `thorough`, wenn Sie aktiv anspruchsvollere
+Verpflichtungen beweisen. Siehe
+[Verifikation / SMT-Routing](/de/docs/verification/smt-routing).
 
 ### `@verify(formal)`-Verpflichtungen laufen während der Eingabe in einen Timeout {#verify-formal-obligations-time-out-while-typing}
 

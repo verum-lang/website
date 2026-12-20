@@ -4,7 +4,7 @@ title: Vérification graduelle
 description: "L’échelle à treize stratégies, des assertions à l’exécution aux certificats de preuve contre-validés et aux contrôles de cohérence."
 locale: "fr"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "5df0313270cc7cf9"
+canonicalSha256: "109c178dda7851eb"
 slug: "/fr/docs/foundations/gradual-verification"
 ---
 
@@ -152,7 +152,7 @@ Compromis : vous pouvez fusionner du code que la stratégie plus exigeante aurai
 
 Historiquement un alias de `thorough`, aujourd’hui une stratégie **distincte** :
 
-- Exécute `thorough`, puis exige que Z3 **et** CVC5 renvoient tous deux `UNSAT` indépendamment ; tout désaccord dégrade vers `UNKNOWN` (ν = ω · 2 + 1).
+- Exécute `thorough`, puis exige que des **moteurs de vérification indépendants** renvoient `UNSAT` en accord ; tout désaccord dégrade vers `UNKNOWN` (ν = ω · 2 + 1).
 - Coût : ≈ 2× `thorough`.
 - Usage : résultats dont la fiabilité sera citée — jalons de revue, méfiance vis-à-vis de bogues dans un solveur, recoupement avant `certified`.
 

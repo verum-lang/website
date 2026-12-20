@@ -4,7 +4,7 @@ title: "Vue d’ensemble de l’architecture"
 description: "L’architecture en couches du compilateur Verum — VBC en premier, routage SMT par capacités et distinction des deux sens du terme « niveau »."
 locale: "fr"
 canonicalId: "architecture/overview"
-canonicalSha256: "8d62b3e2d3477efc"
+canonicalSha256: "a240a8df06cffd0b"
 slug: "/fr/docs/architecture/overview"
 ---
 
@@ -114,15 +114,15 @@ Le tableau met en avant les composants principaux. Les crates de support compren
 - `verum_parser` — le parseur incrémental sans perte utilisé par
   `verum_lsp`, `vtest` et les tests d’intégration (absent du chemin de
   compilation, qui passe directement par `verum_fast_parser`) ;
-- `verum_test_support`, `verum_integration_tests`, `cvc5-sys` ;
+- `verum_test_support`, `verum_integration_tests` ;
 - les sept crates internes de liaisons LLVM / MLIR sous `crates/llvm/`
   (`verum_llvm{,_sys,_derive}`, `verum_mlir{,_sys,_macro}`,
   `verum_tblgen`) — le projet n’utilise ni `inkwell` ni `melior` ;
 - les cinq crates d’exécution sous `vcs/` : `vtest`, `vbench`, `verum_vfuzz`
   (`vfuzz`), `isabelle_graph_import`, `meta_engines`.
 
-Voir **[carte des crates](/fr/docs/architecture/crate-map)** pour l’ensemble
-des 42 crates de l’espace de travail avec leurs fichiers clés et points d’entrée.
+Voir **[carte des crates](/fr/docs/architecture/crate-map)** pour la carte complète
+des crates de l’espace de travail avec leurs fichiers clés et points d’entrée.
 
 ## Résumé du pipeline {#pipeline-summary}
 

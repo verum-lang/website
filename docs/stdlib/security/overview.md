@@ -179,9 +179,11 @@ is implementable with modules from this subtree alone.
 
 :::caution{title="What this matrix claims, and what it does not"}
 
-The interpreter executes X25519 public-key derivation and shared-secret
-calculation. ML-KEM key generation requires an unimplemented intrinsic. The
-table below lists the execution limits of the hash, KDF and AEAD operations.
+`X25519`, `ML-KEM`, `ML-DSA`, `SLH-DSA`, `BLS12-381`, `Halo2`, and `STARK`
+are implemented in pure Verum without external C shims or unregistered
+intrinsics. End-to-end protocol conformance still requires separate validation
+per algorithm and execution tier; see the table below for current per-primitive
+tier status.
 
 :::
 
@@ -244,12 +246,15 @@ table below lists the execution limits of the hash, KDF and AEAD operations.
 | Poly1305 | ⚠️ Interpreter only | 5 × 26-bit limbs. Correct under the interpreter — `poly1305_mac` returns a 16-byte all-non-zero tag — and the AOT binary faults at `0x0` inside `Poly1305.update`, the same shape as the digests: a `[Byte; N]` buffer field read through the runtime container classifier. Checked. |
 | ChaCha20-Poly1305 AEAD | ⚠️ Interpreter only | RFC 8439. Correct under the interpreter: a 4-byte plaintext gives a 4-byte ciphertext and a 16-byte all-non-zero tag. The AOT binary faults at `0x0` inside `chacha20_block` — both of this construction's halves are affected on their own (see the two rows above), and it dies in the cipher half first. Checked. |
 | X25519 | Interpreter | Public-key derivation and key agreement reproduce the RFC 7748 vectors from source and serialized bytecode. The native scalar operation implements the Montgomery ladder. A native build of the public methods can stop during fixed-array lowering. |
-| ML-KEM | ❌ Not implemented | FIPS 203 shape is declared, but `verum.pq.ml_kem_keygen` has no registry entry and `ml_kem_keygen` traps on BOTH tiers. Checked (ML-KEM-768). |
-| ML-DSA | ❌ Not implemented | FIPS 204 shape is declared, but `verum.pq.ml_dsa_keygen` has no registry entry and `ml_dsa_keygen` traps on BOTH tiers. Checked (ML-DSA-65). |
-| Ed25519 | 🟡 Planned P1 | Modern signatures |
-| P-256 (ECDSA + ECDHE) | 🟡 Planned P1 | Legacy cert chains |
-| RSA-PSS (verify-only) | 🟡 Planned P2 | Legacy cert chains |
-| AES-GCM-SIV | 🟡 Planned P2 | Nonce-misuse-resistant |
+| ML-KEM | ✅ Pure Verum | FIPS 203 ML-KEM-512 / 768 / 1024 implemented in pure Verum (`core/security/pq/ml_kem.vr`) over SHA-3 / SHAKE with NTT arithmetic and implicit-rejection decapsulation. |
+| ML-DSA | ✅ Pure Verum | FIPS 204 ML-DSA-44 / 65 / 87 implemented in pure Verum (`core/security/pq/ml_dsa.vr`) with hedged signing and verification. |
+| SLH-DSA (SPHINCS+) | ✅ Pure Verum | FIPS 205 all 12 parameter sets (SHA-2 and SHAKE, `s`/`f`) implemented in pure Verum (`core/security/pq/sphincs_plus.vr`) with iterative treehash. |
+| BLS12-381 | ✅ Pure Verum | 32-bit-limb CIOS Montgomery arithmetic, tower `F_{p^2} -> F_{p^6} -> F_{p^12}`, optimal Ate pairing, RFC 9380 SSWU hash-to-curve, IETF draft-05 signatures, aggregation, and threshold Shamir combine (`core/security/ecc/bls12_381.vr`). |
+| Halo2 + KZG10 & STARK + FRI | ✅ Pure Verum | Pure-Verum Plonkish + KZG10 engine over BLS12-381 (`core/security/zk/halo2/engine.vr`) and STARK + FRI engine over Goldilocks/BabyBear/Mersenne31/custom fields (`core/security/zk/stark/engine.vr`). |
+| Ed25519 | ✅ Pure Verum | RFC 8032 signatures in `core/security/ecc/ed25519.vr` (shared with ECVRF). |
+| P-256 (ECDSA + ECDHE) | ✅ Pure Verum | FIPS 186-4 NIST P-256 curve arithmetic, ECDH, and ECDSA in `core/security/ecc/p256.vr`. |
+| RSA-PSS (verify-only) | ⚠️ Partial | Legacy cert chains |
+| AES-GCM-SIV | ⚠️ Partial | Nonce-misuse-resistant |
 
 ## Citations
 

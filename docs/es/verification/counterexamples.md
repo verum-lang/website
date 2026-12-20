@@ -4,7 +4,7 @@ title: Contraejemplos
 description: "Documentación de Verum: Contraejemplos."
 locale: "es"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "e4fa6f27de5470d3"
+canonicalSha256: "76b8e2785694fa44"
 slug: "/es/docs/verification/counterexamples"
 ---
 
@@ -369,7 +369,7 @@ típicas y diagnósticos:
 | Causa                              | Mitigación                                                        |
 |------------------------------------|-------------------------------------------------------------------|
 | Tiempo de espera agotado           | `--timeout 120` (o estrategia `Thorough`).                        |
-| Explosión de aritmética no lineal  | Cambiar a un adaptador más fuerte vía `--solver smt-backend`; o descomponer manualmente. |
+| Explosión de aritmética no lineal  | Cambiar a `--solver portfolio` o `--mode thorough`; o descomponer manualmente. |
 | Instanciación de cuantificador no acotado | Añadir `@trigger` para ayudar al solucionador a elegir patrones. |
 | Predicado nunca reflejado          | Comprobar las advertencias de reflexión — una entrada omitida nombra la hoja. |
 | Combinación de teorías en una frontera difícil | Usar la estrategia Certified para competir con ambos motores. |
@@ -403,10 +403,9 @@ con problemas de verificación y ofrece un pequeño intérprete interactivo sobr
 ```
 
 Así que el bucle es de reverificación por ARCHIVO con un presupuesto mayor, además de
-un recordatorio de tácticas. Los comandos por obligación sobre un contraejemplo —
-`show failed`, `explain <n>`, `reduce <var>`, `trace` — no están
-implementados; una revisión anterior de esta página los documentaba como
-si lo estuvieran.
+un recordatorio de tácticas. Los subcomandos interactivos por obligación sobre un
+contraejemplo (`show failed`, `explain <n>`, `reduce <var>`, `trace`) no están
+implementados.
 
 Implementación: `verum_cli::commands::verify::execute_interactive`.
 

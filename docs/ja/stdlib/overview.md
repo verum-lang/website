@@ -4,7 +4,7 @@ title: 標準ライブラリ概要
 description: 1 つの一貫した Verum 標準ライブラリ — 9 リングの依存階層に整理された 53 のコアモジュール、タスク別クイックインデックス、セマンティック型、およびランタイム可用性。
 locale: "ja"
 canonicalId: "stdlib/overview"
-canonicalSha256: "752cb2c63d1ea19e"
+canonicalSha256: "c3e073f8a65f9c6c"
 slug: "/ja/docs/stdlib/overview"
 ---
 
@@ -272,16 +272,20 @@ python3 scripts/ci/check_core_rings.py
 | `core.intrinsics.lowlevel.{x86_64, aarch64}` | `@cfg(target_arch = "...")` | アーキテクチャ固有の組み込み関数。`@llvm_only` 項目には Tier 1 AOT が必要です。 |
 | `core.term.raw.{termios, wincon}` | `@cfg(any(target_os = "linux", target_os = "macos"))` / `@cfg(target_os = "windows")` | プラットフォーム別の生ターミナルバックエンド。 |
 
-### 一部がランタイムスタブ化されたサブツリーを持つモジュール {#modules-with-partial-runtime-stubbed-subtrees}
+### 純粋 Verum ドメイン実装と残りの部分的なローワリング {#pure-verum-domain-implementations-and-remaining-partial-lowerings}
 
-以下の 4 つのモジュールは完全な型付き Verum サーフェスを公開していますが、基盤となるトランスポート、暗号アクセラレータ、または組み込みローワリングの一部が実行時にスタブ化されたままとなっています。
+以前は外部バインディングの背後にスタブ化されていたドメインモジュールは、現在 `runtime.vbca` に直接コンパイルされる純粋 Verum 実装として提供されています。
 
-| モジュール | 一部スタブ化されたサブツリー | 現在のステータス |
+- **`core.security`**：純粋 Verum による BLS12-381 ペアリングおよびしきい値署名、ML-KEM（FIPS 203）、ML-DSA（FIPS 204）、SLH-DSA / SPHINCS+（FIPS 205）、Halo2 + KZG10、STARK + FRI、SPIFFE Workload API（Unix ドメインソケット上の gRPC/HTTP/2）、およびシークレットクライアント。
+- **`core.net`**：純粋 Verum による QUIC（`core.net.quic`）および HTTP/3（`core.net.h3`、`core.net.http3`）トランスポートスタック、フレーミング、QPACK、ならびに TLS 1.3 レコード／ハンドシェイク層。
+- **`core.mesh`**：純粋 Verum による Envoy xDS v3 ADS クライアント（`core.net.http2` + `core.protobuf.wire` 上の `core.mesh.xds.client`）および Kubernetes REST / Gateway API v1 クライアント（`core.net.http1_client` + `core.net.tls` + `core.encoding.json` 上の `core.mesh.k8s`）。
+
+残りの部分的なランタイムローワリング：
+
+| モジュール | 部分的なサブツリー | 現在のステータス |
 | --- | --- | --- |
-| [`core.security`](/ja/docs/stdlib/security) | BLS12-381 アクセラレート/検証パス、SPIFFE Workload API トランスポート、HashiCorp Vault / AWS Secrets Manager / GCP Secret Manager クライアント、Halo2 / STARK ZK 証明器バックエンド、および ML-DSA / ML-KEM / SPHINCS+（`SLH-DSA`）ランタイム組み込み関数 | 純粋 Verum のデータモデル、コーデック、およびリファレンスアルゴリズムは `runtime.vbca` でコンパイルされますが、外部サービストランスポートおよびハードウェア/証明器組み込みバックエンドは一部未完のままです。 |
-| [`core.net`](/ja/docs/stdlib/net) | QUIC コネクション/ストリーム（`core.net.quic`）および HTTP/3 クライアント/サーバー（`core.net.h3`、`core.net.http3`）トランスポートドライバ | 純粋 Verum のフレーム、パケット、ヘッダ、および QPACK ワイヤコーデックは実装されていますが、エンドツーエンドの QUIC/HTTP/3 トランスポートバインディングは一部未完のままです。 |
-| [`core.mesh`](/ja/docs/stdlib/mesh) | Kubernetes API クライアント（`core.mesh.k8s`）および Envoy xDS v3 ADS クライアント（`core.mesh.xds.client`） | 型付き CRD および xDS リソースモデルはコンパイルされますが、ライブコントロールプレーンのトランスポートバインディングは一部未完のままです。 |
 | [`core.math`](/ja/docs/stdlib/math) | `core.math.cubical`（`@builtin_unglue`） | キュービカル型理論サーフェスはコンパイルされますが、`@builtin_unglue` 抽出のランタイムローワリングは一部未完のままです。 |
+| [`core.net`](/ja/docs/stdlib/net) | `core.net.quic.transport.batch_io` | オプションの OS バッチ UDP（`sendmmsg`/`recvmmsg`）高速パス組み込み関数は一部未完のままですが、標準の単一データグラム QUIC I/O は純粋 Verum で動作します。 |
 
 特定のバックエンドパスに依存する前に、[ステータス規約](/ja/docs/stdlib/status-convention)および各モジュールのステータスパネルを確認してください。
 

@@ -4,17 +4,18 @@ title: "zk — Halo2 + STARK Zero-Knowledge"
 description: "Halo2 + KZG10 (Plonk-artig über BLS12-381) und STARK + FRI (PQ-sicher, transparentes Setup). Zwei komplementäre Zero-Knowledge-Beweissysteme mit gemeinsamem Circuit-DSL-Design."
 locale: "de"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "dac80dd68c652cd4"
+canonicalSha256: "ba5d3fbaefb11ec7"
 slug: "/de/docs/stdlib/security/zk"
 ---
 
 # `core.security.zk` — Zero-Knowledge-Beweissysteme {#core-security-zk-zero-knowledge-proof-systems}
 
-Das Modul deklariert Halo2- und STARK-Schnittstellen. Der STARK-Builder prüft
-und friert eine algebraische Zwischendarstellung (AIR) ein. Das Erzeugen eines
-Beweises, das Berechnen eines Verifiziererschlüssel-Digests und das Verifizieren
-eines Beweises erfordern separate kryptographische Operationen. Die Tabelle
-zeigt die Eigenschaften der zugrundeliegenden Beweissysteme.
+Das Modul liefert reine Verum-Engines für **Halo2 + KZG10** und **STARK + FRI**
+(`core/security/zk/halo2/engine.vr` und `core/security/zk/stark/engine.vr`)
+ohne C/C++-Shims und ohne unregistrierte Laufzeit-Intrinsics. Beide bieten
+Circuit-/AIR-Builder, iterative Auswerter sowie Beweiserzeugung und
+Verifikation. Die Tabelle zeigt die Eigenschaften der zugrundeliegenden
+Beweissysteme.
 
 | System | Setup | PQ-sicher | Beweisgröße | Verifikationszeit | Am besten geeignet für |
 |---|---|:---:|---|---|---|
@@ -91,10 +92,15 @@ Tabelle falschen Typs zurück. `gate_count()`, `lookup_count()`,
 `selector_count()` und `column_count()` inspizieren das gespeicherte Layout.
 
 `UniversalSrs.capacity_exponent()` liefert den unterstützten Exponenten.
-`precompute` vergleicht diesen Exponenten mit der Schaltung, bevor ein
-Proving Key und ein Verifying Key angefordert werden. Setup, Schlüsselgenerierung,
-Beweiserzeugung und Verifikation erfordern kryptographische Operationen, die
-im ausgelieferten Backend nicht verfügbar sind.
+`precompute` prüft diesen Exponenten gegen die Schaltung, bevor Proving Key und
+Verifying Key abgeleitet werden. Die reine Verum-Halo2-Engine
+(`core/security/zk/halo2/engine.vr`) implementiert BLS12-381-`F_r`-Radix-2-Cooley-Tukey-NTT/INTT
+und Coset-LDE, die universelle KZG10-SRS-Zeremonie (`setup`,
+`setup_with_entropy`, `verify`, `serialize`, `load`) über BLS12-381-`G1`/`G2`,
+einen iterativen (rekursionsfreien) `GateConstraint`-Flattener und -Auswerter,
+benutzerdefinierte Gates, Selektor-Booleschheit, Plonk-Copy-Constraint-Permutationsargumente,
+Halo2-Lookup-Argumente, Quotienten-Chunking sowie gebündelte Mehrpunkt-KZG10-Öffnung
+und Batch-Verifikation.
 
 ## STARK + FRI — `core.security.zk.stark` {#stark-fri-core-security-zk-stark}
 
@@ -109,6 +115,7 @@ core/security/zk/stark/
 ├── air.vr       — AIR-DSL: Expr (Polynom über Trace-Zellen) /
 │                  TransitionConstraint / BoundaryConstraint /
 │                  TraceLayout / AirBuilder / FieldChoice / ProofParams
+├── engine.vr    — STARK + FRI-Engine in reinem Verum (Körper, NTT, Merkle, DEEP-ALI, FRI)
 ├── prover.vr    — StarkProof + prove
 └── verifier.vr  — AirVk + verify + verify_batch
 ```
@@ -175,12 +182,13 @@ Alternativ können explizit `(blowup_factor, num_queries, grinding_factor)` übe
 
 ### Beweiserzeugung und Verifikation {#proof-generation-and-verification}
 
-Ein wohlgeformter Trace benötigt weiterhin den STARK-Prover. Die registrierten
-VBC-Operationen implementieren `verum.crypto.stark_prove`,
-`verum.crypto.stark_air_digest` oder `verum.crypto.stark_verify` nicht. Ein
-Aufruf, der eine dieser Operationen erreicht, kann weder einen Beweis noch ein
-Verifikationsergebnis erzeugen. Der Builder und seine Eingabeprüfungen laufen
-unabhängig von diesen Operationen.
+Die reine Verum-STARK-Engine (`core/security/zk/stark/engine.vr`) implementiert
+die vollständige Beweis- und Verifikationspipeline direkt in Verum ohne externe
+Prover-Bindings:
+
+- **Endliche Körper**: Goldilocks (`p = 2^64 - 2^32 + 1`), BabyBear (`2^31 - 2^27 + 1`), quadratische Erweiterung Mersenne31 `F_{p^2}` (2-Adizität 32) sowie beliebige benutzerdefinierte Primmoduli über `BigUint`.
+- **Polynom- und Trace-Arithmetik**: Iterative Radix-2-Cooley-Tukey-NTT/INTT, Coset-Low-Degree-Extension sowie iterative `AirTerm`-Auswertung und Gradbegrenzung in Präfixreihenfolge (ohne Rekursion).
+- **Commitments & FRI**: Domänengetrennte BLAKE3-Merkle-Bäume nach RFC 6962, Fiat-Shamir-Sponge-Transkript, DEEP-ALI-Kompositionspolynom, FRI-Folding, Proof-of-Work-Grinding sowie Einzel- und Batch-Verifikation.
 
 ## Verwandte Module {#related-modules}
 

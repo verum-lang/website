@@ -5,7 +5,7 @@ description: "Exakter Heap-Besitz, unterstützte Separationszusicherungen und di
 slug: "/de/docs/verification/separation-logic"
 locale: "de"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "d7fe497a3759c968"
+canonicalSha256: "633eab5373c16936"
 ---
 
 # Separationslogik {#separation-logic}
@@ -91,7 +91,7 @@ erfordert zusätzlich einen Beweis derselben Proposition, den der Kernel prüft.
 ## Explizite Heap-Befehle {#explicit-heap-commands}
 
 Die Rust-Kompatibilitäts-API `verum_verification::separation_logic::verify_triple` und
-ihre Diagnosevariante `verify_triple_z3` prüfen einen einzelnen expliziten Heap-Befehl
+ihre solvergestützte Diagnosevariante prüfen einen einzelnen expliziten Heap-Befehl
 mit derselben räumlichen Algebra. Dieses Frontend verwendet mathematische
 Ganzzahladressen und -werte. Es wandelt sie weder stillschweigend in umlaufende
 Maschinenwörter um noch stellt es eine Entsprechung zu einem beliebigen

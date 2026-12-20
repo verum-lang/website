@@ -4,7 +4,7 @@ title: "Architecture sans libc — invariant architectural porteur"
 description: "Règle d’absence de couche intermédiaire C/C++ au niveau du code source pour tous les niveaux, sans libc strict pour les programmes AOT générés, exigences de portabilité de la CLI hôte, vérifications restantes et vérification des artefacts."
 locale: "fr"
 canonicalId: "architecture/no-libc-architecture"
-canonicalSha256: "be22d91756091fef"
+canonicalSha256: "ed430259f875ad98"
 slug: "/fr/docs/architecture/no-libc-architecture"
 ---
 
@@ -176,12 +176,31 @@ distincte.
 
 ## 6. Implémentation et vérifications restantes {#6-implementation-and-remaining-checks}
 
-L’affichage ordinaire des entiers et des `Float` utilise désormais un
-formatage autonome et un rédacteur commun sensible à la cible. Des vérifications ciblées du code généré
-couvrent l’ordre des sorties mixtes, les valeurs `f64` minuscules et très grandes finies, le zéro
-signé, les écritures partielles et les imports cibles. Ces vérifications couvrent l’abaissement
-depuis les sources, l’exécution LLVM/JIT et les objets émis ; l’exécution complète via la CLI
-et l’acceptation sur le système cible restent distinctes.
+La génération de code AOT sous Linux élimine plusieurs fuites historiques vers la libc
+en abaissant directement les opérations via de l’IR LLVM sensible à la cible et des
+appels système Linux :
+
+- **Errno et identité de processus/thread** : l’AOT Linux évite les symboles glibc
+  `__errno_location`, `getpid` et `gettid`, en dérivant `errno` directement des
+  valeurs de retour négatives des appels système Linux et en émettant directement
+  `SYS_getpid` / `SYS_gettid`.
+- **Primitives mathématiques et mémoire** : le reste flottant (`fmod`) et les routines
+  mémoire/chaînes en bloc (`memcpy`, `strlen`) utilisent des abaissements en ligne
+  autonomes ou des intrinsèques LLVM sûres pour la cible plutôt que d’importer des
+  symboles libc.
+- **Discipline du triplet cible** : les décisions d’abaissement par plateforme dans
+  `verum_codegen` lisent `module.get_triple()` via
+  `crates/verum_codegen/src/llvm/target_triple.rs`, éliminant les fuites liées à
+  `#[cfg(target_os = "...")]` de l’hôte lors de la compilation croisée.
+- **Formatage numérique** : l’affichage ordinaire des entiers et des `Float` utilise un
+  formatage autonome et un rédacteur commun sensible à la cible. Des vérifications
+  ciblées du code généré couvrent l’ordre des sorties mixtes, les valeurs `f64`
+  minuscules et très grandes finies, le zéro signé, les écritures partielles et les
+  imports cibles.
+
+Ces vérifications couvrent l’abaissement depuis les sources, l’exécution LLVM/JIT et
+les objets émis ; l’exécution complète via la CLI et l’acceptation sur le système cible
+restent distinctes.
 
 Les éléments suivants requièrent encore une acceptation AOT générée :
 

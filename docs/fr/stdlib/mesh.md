@@ -4,7 +4,7 @@ description: Intégration de maillage de services (Envoy xDS, API Gateway Kubern
 status: undocumented
 locale: "fr"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "e3dc202d2b593ec1"
+canonicalSha256: "1dbf4c75e7d0404a"
 slug: "/fr/docs/stdlib/mesh"
 ---
 
@@ -24,9 +24,11 @@ Primitives de maillage de services sans proxy. Couvre aujourd’hui :
 ## `mesh.xds` — Envoy xDS v3 ADS {#mesh-xds-envoy-xds-v3-ads}
 
 L’Aggregated Discovery Service multiplexe les abonnements aux ressources LDS /
-CDS / RDS / EDS / SDS sur un unique flux gRPC bidirectionnel. L’interface Verum
-est une façade typée ; le protocole sur le fil passe par `core.net.http2` +
-`core.protobuf`, liés via la famille d’intrinsèques `verum.xds.*`.
+CDS / RDS / EDS / SDS sur un unique flux gRPC (HTTP/2) bidirectionnel dans les
+modes SotW (`StreamAggregatedResources`) et Delta (`DeltaAggregatedResources`).
+Il est implémenté directement en **Verum pur** au-dessus de `core.net.tcp`,
+`core.net.tls`, `core.net.http2` et `core.protobuf.wire` — sans aucune couche
+intermédiaire C/C++ et sans intrinsèques xDS externes.
 
 ### Organisation des modules {#module-layout}
 
@@ -92,9 +94,11 @@ transmission opaque d’extensions.
 
 ## `mesh.k8s` — API Kubernetes + CRD Gateway API {#mesh-k8s-kubernetes-api-gateway-api-crds}
 
-Client générique par ressource pour kube-apiserver : `list<T>` / `get<T>` /
-`create<T>` / `patch<T>` / `delete` / `watch<T>`. Schémas CRD typés pour
-l’API Gateway v1 (Gateway, GatewayClass, HTTPRoute, TLSRoute).
+Client REST générique par ressource pour kube-apiserver : `list<T>` / `get<T>` /
+`create<T>` / `patch<T>` / `delete` / `watch<T>`, implémenté directement en
+**Verum pur** au-dessus de `core.net.http1_client`, `core.net.tls`, `core.net.tcp`
+et `core.encoding.json`. Inclut des schémas CRD typés pour l’API Gateway v1
+(`Gateway`, `GatewayClass`, `HTTPRoute`, `TLSRoute`).
 
 ### Organisation des modules {#module-layout-1}
 
@@ -165,5 +169,5 @@ de xDS et Kubernetes :
 
 Tous partagent la même philosophie au niveau de Verum : objets protocolaires
 typés, erreurs typées, flux asynchrones pour les boucles de rotation et de
-réconciliation, et transport adossé à des intrinsèques afin que l’exécution
-puisse permuter les implémentations sans modifier le code applicatif.
+réconciliation, et réseau en Verum pur au-dessus de `core.net` et `core.protobuf`
+sans aucune bibliothèque cliente C/C++ externe.

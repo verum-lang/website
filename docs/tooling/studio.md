@@ -1,7 +1,7 @@
 ---
 sidebar_position: 4
 title: Verum Studio
-description: A local graphical workspace for Verum scripts, reviewed agent edits, and source-bound proof evidence.
+description: A browser-based graphical workspace for local and remote-node Verum editing, interactive VBC debugging, Proof Infoview, CBGR promotion, checkpoints, and reviewed agent collaboration.
 ---
 
 # Verum Studio
@@ -35,15 +35,77 @@ the server accepts the credential; Escape does not bypass that step. The token
 is stored in the current browser tab and checked on every API request. Rejected
 session access locks the workspace again while preserving your editor draft.
 
-CLI builds containing Studio also provide `verum studio DIRECTORY`, with
+CLI builds containing Studio also provide `verum studio [WORKSPACE]`, with
 `verum playground` as an alias. Use `--codex` or `--agy` to select the local
 provider executable and `--proof` to select the source proof worker. Studio
 looks up the default executable names on `PATH`.
 
-Studio listens on the loopback interface. Remote hosting, shared workspaces,
-and collaborative editing are not supported. Programs run with your local
-account permissions: open and execute code you trust. The outer time and
-output budgets are execution limits, not an operating-system sandbox.
+### Local and remote-node hosting {#local-and-remote-node-hosting}
+
+Both `verum studio [WORKSPACE]` (alias `verum playground`) and standalone
+`verum-studio` support single-host local sessions as well as hosting on remote
+development, build, or GPU servers:
+
+| CLI flag | Environment variable | Default | Purpose |
+| --- | --- | --- | --- |
+| `--host <IP_OR_HOST>` | `VERUM_STUDIO_HOST` | `127.0.0.1` | Bind interface IP or hostname (`127.0.0.1`, `::1`, `0.0.0.0`, `::`, or a specific LAN / WireGuard / Tailscale IP). |
+| `--port <PORT>` | — | `0` | Explicit TCP listen port for remote nodes, reverse proxies, or containers (`0` selects an available port). |
+| `--public-origin <ORIGIN>` (repeatable) | `VERUM_STUDIO_PUBLIC_ORIGIN` (comma-separated) | *(none)* | Pin allowed `Host` and `Origin` headers behind an HTTPS reverse proxy (e.g. `https://studio.node1.example.com`). |
+| `--token <TOKEN>` | `VERUM_STUDIO_TOKEN` | *(generated)* | Optional pre-shared session token (`>= 24` chars). When omitted, Studio generates a fresh 256-bit CSPRNG token on startup. |
+
+By default, Studio binds to `127.0.0.1` with strict DNS-rebinding protection and
+accepts both `127.0.0.1:<port>` and `localhost:<port>`, which works directly
+over SSH port forwarding.
+
+**1. SSH port forwarding (default loopback bind):**
+
+```bash
+# On the remote node
+verum studio /srv/project --port 7788
+
+# On your local machine
+ssh -L 7788:127.0.0.1:7788 user@remote-node
+```
+
+Open the printed `http://127.0.0.1:7788/...` (or `http://localhost:7788/...`) URL
+in your local browser.
+
+**2. Direct WireGuard or Tailscale interface bind:**
+
+```bash
+verum studio /srv/project \
+  --host 100.64.0.12 \
+  --port 7788
+```
+
+When bound to a specific non-loopback IP without `--public-origin`, Studio pins
+`Host` to that interface and requires browser `Origin` headers to match the same
+host and port.
+
+**3. HTTPS reverse proxy (nginx, Caddy, Traefik, Tailscale Serve):**
+
+```bash
+verum studio /srv/project \
+  --host 127.0.0.1 \
+  --port 7788 \
+  --public-origin https://studio.node1.example.com \
+  --token "$VERUM_STUDIO_TOKEN"
+```
+
+Studio pins both `Host` and `Origin` to the declared public origins and sends
+`X-Accel-Buffering: no` automatically on its Server-Sent Events stream
+(`GET /events`) so reverse proxies deliver live updates without buffering.
+
+:::caution{title="Security and execution boundaries"}
+Constant-time Bearer token authentication is mandatory on every `/api` and
+`/events` request, and cross-origin CSRF requests are rejected. Studio speaks
+plain HTTP on its bound listener: always terminate transport encryption through
+an HTTPS reverse proxy, WireGuard, Tailscale, or an SSH tunnel when exposing
+Studio beyond loopback. Submitted programs execute with the remote host
+account's operating-system permissions—open and execute only code you trust.
+The outer wall-time and output budgets are resource limits, not an
+operating-system sandbox. Multi-user collaborative editing is not supported.
+:::
 
 ## Arrange your workspace
 
@@ -62,6 +124,10 @@ panel gives it priority when both side panels cannot fit. On small screens,
 use the bottom navigation to switch panes. In short windows, expanding Results
 uses the central area; collapsing it returns to the editor. Scrollbars remain
 subtle at rest and appear during interaction.
+
+The editor supports a **multi-tab bar** for keeping several workspace files open
+simultaneously, along with **font size** and **programming ligature** controls
+in **Settings** (saved per browser alongside panel layout and theme choices).
 
 ## Keyboard commands
 
@@ -88,13 +154,24 @@ toolbar buttons use the same actions and availability checks.
 | Check module, with the editor focused | Command/Ctrl + Shift + Enter |
 | Check a declaration, with the editor focused | Alt + Shift + Enter |
 | Find in source | Command/Ctrl + F |
+| Workspace Search | Command/Ctrl + Shift + F |
 | Go to line | Alt + G |
 | Go to definition | F12 |
+| Go to implementation | Alt + F12 |
+| Find all references | Shift + F12 |
+| Document symbols / Workspace symbols | Command/Ctrl + Shift + O / Alt + Shift + O |
+| Call hierarchy | Alt + Shift + H |
 | Show type and documentation | Command/Ctrl + Shift + Space |
 | Navigate back / forward | Ctrl + F12 / Ctrl + Shift + F12 |
 | Next / previous diagnostic in the editor | F8 / Shift + F8 |
+| Rename symbol across files | F2 |
 | Format document | Alt + Shift + F |
 | Request completion | Ctrl + Space |
+| Toggle breakpoint | F9 |
+| Debugger continue / step over / step into / step out / stop | F5 / F10 / F11 / Shift + F11 / Shift + F5 |
+| Open Proof Infoview | Alt + Shift + P |
+| Toggle CBGR Reference Heatmap | Alt + Shift + E |
+| Promote safe CBGR reference (`&T` → `&checked T`) | Alt + Shift + C |
 | Send agent message, with the composer focused | Command/Ctrl + Enter |
 
 **Show type and documentation** opens the same LSP hover used by the mouse,
@@ -150,7 +227,9 @@ If a saved file changed externally, Studio opens the current source and reports
 that it did not restore the obsolete selection. These commands can be remapped
 in **Settings → Keyboard shortcuts**.
 
-Explorer loads directories when you expand them. Closed subtrees do not require
+Explorer loads directories when you expand them and supports workspace file
+management (**create**, **rename**, and **delete** files and folders, with
+confirmation and path-safety validation). Closed subtrees do not require
 an initial recursive scan. Folder expansion is remembered per workspace. Use
 arrow keys to navigate, Left/Right to collapse or expand, Enter to open a file,
 and Home/End to reach the first or last visible entry. Typing a filename prefix
@@ -174,13 +253,41 @@ workspace without Git and unavailable Git inspection.
 Select a change badge or press Alt+Enter on a changed file to review it.
 **Staged** compares the index with HEAD; **Working tree** compares saved files
 with the index. An untracked file shows its complete saved text. Unsaved editor
-drafts have a separate dot and are not part of either Git comparison. These
-views are read-only: Studio does not stage, commit, reset or discard Git changes.
-Status refreshes while the page is visible; **Refresh files** requests an update.
+drafts have a separate dot and are not part of either Git comparison. From the
+changes view, Studio supports **staging** (`workspace.git_stage`),
+**unstaging** (`workspace.git_unstage`), and **committing**
+(`workspace.git_commit`) reviewed changes directly; destructive reset and
+discard operations remain outside Studio.
+Status refreshes automatically via live workspace events while the page is
+visible; **Refresh files** requests an immediate update.
 Refresh preserves existing file rows, keyboard focus and change-review buttons.
 If a focused file disappears, focus moves to a surviving parent or neighboring
 row; an empty tree returns focus to the file filter.
 Git status and patches describe their read time, not an atomic repository snapshot.
+
+### Checkpoints and workspace search {#checkpoints-and-workspace-search}
+
+**Workspace Search** (`Command/Ctrl + Shift + F`) opens a dockable search pane
+for searching across saved workspace files with regular-expression matching,
+whole-word matching, case-sensitivity toggles, and include/exclude path
+filters. Selecting a match jumps directly to the file and line.
+
+**Checkpoints** snapshot workspace file state under
+`.verum-studio/checkpoints/` so you can experiment safely before broad edits or
+refactors:
+
+- `checkpoint.create` captures a named snapshot of tracked workspace files.
+- `checkpoint.list` browses retained checkpoints with timestamps and file counts.
+- `checkpoint.diff` displays a live unified diff preview between a checkpoint and the current workspace.
+- `checkpoint.restore` rolls files back to the checkpoint and reloads affected open editor tabs cleanly.
+
+Multi-file edits (such as cross-file `F2` rename and verified agent edit sets)
+create an automatic pre-apply checkpoint before writing changes to disk.
+
+Studio also maintains a filesystem watcher connected to the language server
+(`didChangeWatchedFiles`) and pushes live diagnostics, watcher events, Git
+updates, and debug/test notifications to connected tabs over an authenticated
+Server-Sent Events stream (`GET /events`).
 
 The reviewed agent tools `verum_files` and `verum_changes` use these same directory,
 path-search and Git services. Filesystem discovery does not establish compiler
@@ -238,6 +345,14 @@ In the JSON report, the optional `finding.suggestion` field holds plain text.
 A finding can have a suggestion with no machine-applicable edits. The
 language server includes the suggestion on a separate line of the diagnostic
 message.
+
+### Native Test Runner {#native-test-runner}
+
+Studio integrates a **Native Test Runner** in the Results pane for discovering
+and running `@test` suites across the workspace without leaving the editor.
+Filter tests by name or module, inspect pass/fail/skipped status and failure
+diagnostics per test, and jump directly to failing assertions. Agents invoke
+the same runner through `verum_test`.
 
 ## Choose an interface language
 
@@ -336,6 +451,17 @@ The editor also opens and saves regular UTF-8 project text files up to 512 KiB.
 Run, Check and Prove apply to `.vr` sources; supporting text uses plain-text
 editing without Verum diagnostics. Hidden paths, parent traversal, binary
 content and symlinks are refused.
+
+## Interactive VBC debugger {#interactive-vbc-debugger}
+
+Studio includes an integrated **VBC Tier-0 interactive debugger** for stepping
+through Verum programs directly from the editor:
+
+- **Breakpoints**: Click the editor gutter or press **F9** to toggle breakpoints on executable lines.
+- **Execution control**: Start or continue with **F5**, step over with **F10**, step into with **F11**, step out with **Shift + F11**, stop with **Shift + F5**, or pause a running session (`debug.pause`).
+- **Call stack, variables, and registers**: Inspect active stack frames, local bindings, and VBC registers at each stop. CBGR references render inline **CBGR reference pills** showing tier (`&T`, `&checked T`, `&unsafe T`), reference kind, generation, epoch, capabilities, and liveness state.
+- **Console & expression evaluator**: Inspect captured `stdout` and `stderr` output live alongside the **expression evaluator** (`debug.evaluate`) for querying values in the active frame.
+- **CBGR telemetry counters**: Track live CBGR check counts, tier breakdown, and failure counts in the debugger telemetry bar during execution.
 
 ## Inspect runtime diagnostics
 
@@ -469,6 +595,25 @@ is not a rejected theorem. Proof artifacts have the source worker's output
 budget, separate from ordinary process text, so complete checked bundles are
 not truncated to the console stream limit.
 
+### Proof Infoview and CBGR heatmap {#proof-infoview-and-cbgr-heatmap}
+
+Alongside source-bound replay, Studio provides two live formal-methods panels
+driven by compiler analysis:
+
+- **Interactive Proof Infoview** (**Alt + Shift + P**): Follows the cursor inside
+  theorems, lemmas, and contracted functions to display open proof goals,
+  hypotheses, and solver-agnostic tactic suggestions. An inline **tactic try
+  REPL** lets you test candidate tactics against the current goal without
+  modifying the buffer, while honesty banners surface any **transitive axiom**
+  or **unproved-dependency** warnings (`admit` / `sorry` / unverified callees)
+  affecting the declaration.
+- **CBGR Reference Heatmap** (**Alt + Shift + E**): Overlays escape-analysis
+  tiers directly in the editor so you can distinguish default `&T` (Tier 0),
+  compiler-proven `&checked T` (Tier 1), and `&unsafe T` (Tier 2) references at
+  a glance. For references proved escape-safe by the compiler, press
+  **Alt + Shift + C** (or use the inline code action) for one-click safe
+  promotion from `&T` to `&checked T`.
+
 ## Work with an agent
 
 In Collaborator, choose a provider, then **Connect**. Codex uses a local
@@ -573,6 +718,36 @@ inspect the declaration, proof profile and checker result. For a claim about
 native execution, inspect the additional evidence linking the model to that
 implementation.
 
+### Synchronous verify gate and agent toolset {#synchronous-verify-gate-and-agent-toolset}
+
+Before an agent's proposed edit set is presented for acceptance, Studio runs a
+**synchronous verify gate** over the candidate revision and flags policy and
+architectural violations directly on the proposal:
+
+- **Architecture-rule honesty (`ARH-001`..`ARH-009`)** and **ATS-V anti-pattern
+  checks (`ATS-V-AP-043`)** guarding against vacuous contracts, silent axiom or
+  `admit` leaks, and broken architectural boundaries.
+- **CBGR regression checks (`CBGR-REG-001`, `CBGR-REG-002`)** detecting
+  unintended Tier-1 to Tier-0 reference downgrades or unchecked unsafe
+  introductions.
+- **Capability escalation checks (`CAP-ESC-001`)** flagging newly added `using`
+  context capabilities that widen a declaration's authority.
+
+In addition to `verum_files`, `verum_changes`, `verum_lint`, `verum_plan`,
+`verum_run`, `verum_check`, `verum_proof`, `verum_analyze`, `verum_project`,
+`verum_format`, `verum_evidence`, `verum_receipt`, `verum_handoff`,
+`verum_inbox`, and `verum_action_sequence`, Studio exposes the following
+reviewed agent tools:
+
+| Tool | Purpose |
+| --- | --- |
+| `verum_test` | Run the workspace Native Test Runner with optional name/module filters and return structured pass/fail diagnostics. |
+| `verum_grep` | Search saved workspace files with regex, whole-word, case, and path filters. |
+| `verum_cbgr` | Inspect CBGR escape-analysis tiers and safe `&T` → `&checked T` promotion candidates for a file. |
+| `verum_proof_view` | Query the Proof Infoview goal state, hypotheses, tactic suggestions, and transitive axiom/unproved-dependency warnings at a cursor position. |
+| `verum_verify_proposal` | Run the synchronous verify gate (`ARH-001`..`009`, `CBGR-REG-001/002`, `CAP-ESC-001`, `ATS-V-AP-043`) against a candidate edit set before review. |
+| `verum_explain` | Look up structured explanations and remediation guidance for compiler, linter, and verification diagnostic codes. |
+
 The local clients use the documented provider protocols.
 [Codex app-server authentication and tools](https://learn.chatgpt.com/docs/app-server) ·
 [Antigravity CLI and ACP](https://antigravity.google/docs/cli/acp).
@@ -607,7 +782,21 @@ interruptible or charged to a semantic work budget.
 <StudioShot view="architecture" hydrate="visible" />
 
 Studio runs the same LSP service used by `verum lsp` on a dedicated analysis
-worker. Diagnostics refer to the current buffer, including unsaved edits.
+worker with **priority fast/slow queues**: interactive queries (hover,
+completion, signature help, navigation, and semantic tokens) stay responsive on
+the fast lane while full workspace checks and verification run on the slow lane,
+and a filesystem watcher propagates external file changes via
+`didChangeWatchedFiles`. Diagnostics refer to the current buffer, including
+unsaved edits.
+
+In the editor, the language server drives **semantic token highlighting**
+(visually distinguishing `&checked`, `&unsafe`, `deprecated`, and `async`
+symbols), **LSP code folding**, **Signature Help** with live `activeParameter`
+tracking, **Inlay Hints** (inferred types and parameter names), **Call
+Hierarchy** (**Alt + Shift + H**), **Type Hierarchy**, **Go to Type
+Definition**, **Go to Implementation** (**Alt + F12**), **Document and
+Workspace Symbols** (**Command/Ctrl + Shift + O** / **Alt + Shift + O**), and
+**Find All References** (**Shift + F12**).
 Select the analysis indicator in the editor status bar to open **Diagnostics**.
 Diagnostics from an imported declaration show the dependency file and its own
 source range. They do not underline text in the importing file. Selecting one
@@ -677,13 +866,16 @@ Studio sends the diagnostics at that selection to the language service.
 Refactorings may also appear in the list.
 
 Choose a text edit to review its locations, removed text and inserted text.
-**F2** opens the same preview after you enter a new symbol name.
-**Apply to editor** changes the buffer. Save the file separately to keep the
-changes. **Cancel** leaves the buffer untouched.
+**F2** opens a unified multi-file diff preview after you enter a new symbol
+name. For single-file edits, **Apply to editor** updates the current buffer so
+you can save when ready; **Cancel** leaves the buffer untouched.
 
-Studio accepts complete text edits for the open file. If an action needs to
-change another file, Studio leaves the entire edit unapplied. If you have
-edited the buffer while waiting, request the action again.
+Multi-file `F2` rename and cross-file refactorings use atomic compare-and-swap
+application (`workspace.apply_edits`): Studio verifies every target file's
+expected revision, creates an automatic pre-apply checkpoint under
+`.verum-studio/checkpoints/`, applies all edits together, and rolls back
+cleanly on any revision mismatch so partial renames never land on disk. If you
+edited a target buffer while waiting, request the action again.
 
 In **Diagnostics**, select **Current file** and choose **Copy visible
 diagnostics** beside the filters to copy a report in display order. To
@@ -756,9 +948,11 @@ The shared service resolves module-path imports against captured project sources
 and local path dependencies, using the compiler's module registry and declaration
 preparation. **Structure** displays resolved import bindings and inferred declaration
 types; imported definitions navigate to their declaring source, including through
-aliases and re-exports. Dependency edits invalidate unchanged consumers as well.
-Use the project refresh control after external changes; returning focus also
-refreshes the current source analysis.
+aliases and re-exports. Dependency edits that change an exported interface
+re-check affected consumers, while body-only edits reuse cached consumer checks
+via span-insensitive interface fingerprinting and refresh definition spans in
+place. Use the project refresh control after external changes; returning focus
+also refreshes the current source analysis.
 
 Open **Source architecture** on a saved project file to inspect the selected
 module. **Imported by** lists modules that import bindings from it, including
@@ -824,10 +1018,12 @@ including queue time. Expired or abandoned requests signal cooperative
 cancellation to compiler analysis; queued expired requests are skipped. Compiler
 checkpoints stop interrupted work without publishing a successful verdict or
 retaining partial type information. This is cooperative cancellation, not a
-real-time execution guarantee. Opening another unchanged saved source reuses
-valid analysis for documents already open. Unrelated edits also reuse completed
-checks when their observed module inputs still match; dependency changes trigger
-new checks. A timed-out analysis is not a
+real-time execution guarantee. Opening another unchanged saved source reuses valid analysis for documents
+already open. Unrelated edits also reuse completed checks when their observed
+module inputs still match; body-only edits in a dependency reuse cached
+consumer checks via span-insensitive interface fingerprinting and refresh
+definition spans without re-typechecking unchanged consumers, while interface
+changes trigger re-checks of affected dependents. A timed-out analysis is not a
 successful check.
 The declaration/context view is a source
 projection for exploring Architecture as Type; it is not evidence of runtime
@@ -846,5 +1042,5 @@ The reviewed `verum_format` tool returns revision-bound edits through the same
 formatter without writing files; applying a proposal remains a separate review.
 
 MCP transport, a complete cross-module architecture graph, native-case artifact
-import, interactive debugger stepping, and durable conversation resumption are
-not integrated into Studio. Existing terminal tools remain separate capabilities.
+import, and durable conversation resumption are not integrated into Studio.
+Existing terminal tools remain separate capabilities.

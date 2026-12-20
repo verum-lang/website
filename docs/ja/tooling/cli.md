@@ -4,7 +4,7 @@ title: CLI
 description: "Verum ドキュメント: CLI。"
 locale: "ja"
 canonicalId: "tooling/cli"
-canonicalSha256: "cccfe58c4a76c66a"
+canonicalSha256: "63f5fd18d5649a43"
 slug: "/ja/docs/tooling/cli"
 ---
 
@@ -287,7 +287,7 @@ verum fmt [--check]
 | `--solver-protocol` | すべてのソルバ送受信を `[→]` / `[←]` プレフィックス付きで標準エラー出力にログ出力します。 |
 | `--lsp-mode` | LSP `Diagnostic` JSON を標準出力に 1 行 1 件で出力します。人間向け出力は抑制されます。 |
 | `--interactive-tactic` | Ltac2 スタイルのタクティク REPL — ゴールを表示し、1 行ずつタクティクを受け付けます。 |
-| `--smt-proof-preference BACKEND` | `Certified` 戦略向けに証明トレースをエクスポートするバックエンドを指定します。デフォルトは `smt-backend`（ALETHE、より安定）。 |
+| `--smt-proof-preference FORMAT` | `Certified` 戦略でエクスポートされる証明証明書の優先形式（`verum-native \| canonical \| alethe`）。デフォルトは `verum-native`。 |
 | `--closure-cache` | 定理ごとのクロージャハッシュ増分検証を有効にします。フィンガープリントと Ok 判定がキャッシュされている定理の証明は、SMT/カーネルの再検査を呼び出さずにスキップされます。**[ツール → 増分キャッシュ](/ja/docs/tooling/incremental-cache)** を参照してください。 |
 | `--closure-cache-root PATH` | キャッシュルートを上書きします（デフォルトは `<input.parent>/target/.verum_cache/closure-hashes/`）。`--closure-cache` を暗黙的に有効にします。標準的な CI 利用では共有 NFS パスを指定します。 |
 | `--ladder` | すべての `@verify(strategy)` アノテーションを型付き 13 戦略ラダーディスパッチャ経由でルーティングします。定理ごとの判定（Closed / Open / DispatchPending / Timeout）と合計サマリを出力します。Open / Timeout（実際の失敗）では非ゼロ終了し、DispatchPending は助言扱いです。**[検証 → CLI ワークフロー → ラダー](/ja/docs/verification/cli-workflow)** を参照してください。 |

@@ -4,7 +4,7 @@ title: "架构概览"
 description: "Verum 编译器的分层架构——以 VBC（Verum 字节码）为核心、基于能力路由的 SMT，以及对“层级”两种含义的严格区分。"
 locale: "zh"
 canonicalId: "architecture/overview"
-canonicalSha256: "8d62b3e2d3477efc"
+canonicalSha256: "a240a8df06cffd0b"
 slug: "/zh/docs/architecture/overview"
 ---
 
@@ -111,11 +111,11 @@ flowchart TD
 - `verum_lexer`、`verum_ast_derive` 与 `verum_stdlib_precompiler`；
 - `verum_error` 与 `verum_diagnostics`——错误与诊断类型；
 - `verum_parser`——供 `verum_lsp`、`vtest` 和集成测试使用的无损增量 IDE 解析器（不在编译路径上，编译路径直接经过 `verum_fast_parser`）；
-- `verum_test_support`、`verum_integration_tests`、`cvc5-sys`；
+- `verum_test_support`、`verum_integration_tests`；
 - 位于 `crates/llvm/` 下的七个树内 LLVM / MLIR 绑定 crate（`verum_llvm{,_sys,_derive}`、`verum_mlir{,_sys,_macro}`、`verum_tblgen`）——本项目不使用 `inkwell` 或 `melior`；
 - 位于 `vcs/` 下的五个运行器 crate：`vtest`、`vbench`、`verum_vfuzz`（`vfuzz`）、`isabelle_graph_import`、`meta_engines`。
 
-有关全部 42 个工作区 crate 及其关键文件和入口点的完整列表，请参阅 **[Crate 分布图](/zh/docs/architecture/crate-map)**。
+有关完整的工作区 crate 分布图及其关键文件和入口点，请参阅 **[Crate 分布图](/zh/docs/architecture/crate-map)**。
 
 ## 流水线摘要 {#pipeline-summary}
 

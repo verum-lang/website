@@ -4,7 +4,7 @@ title: クレートマップ
 description: "Verum ドキュメンテーション：クレートマップ。"
 locale: "ja"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "fc3a802d9570eac0"
+canonicalSha256: "2d4c4b1d01999516"
 slug: "/ja/docs/architecture/crate-map"
 ---
 
@@ -89,7 +89,6 @@ Verum コンパイラワークスペース内のすべてのクレート（ル�
 
 | クレート | 目的 |
 |-------|---------|
-| `cvc5-sys`            | 外部 SMT ソルバーバックエンドの 1 つへの FFI バインディング（オプションでベンダリング静的リンクに対応）。ソルバー側アダプタはフィーチャーゲートされており、SMT レイヤー自体はソルバー非依存です。 |
 | `verum_llvm_sys`      | ローカルソースからビルドされる LLVM および LLD への低レベル FFI バインディング。 |
 | `verum_llvm`          | きめ細かな最適化制御を備えた `verum_llvm_sys` 上の安全な Rust ラッパー。 |
 | `verum_llvm_derive`   | `verum_llvm` 用の手続き型マクロ。 |
@@ -98,7 +97,7 @@ Verum コンパイラワークスペース内のすべてのクレート（ル�
 | `verum_mlir_macro`    | `verum_mlir` 用の手続き型マクロ。 |
 | `verum_tblgen`        | TableGen への安全な Rust バインディング。 |
 
-現在のリリースではポートフォリオ構成で 2 つの外部 SMT バックエンド用ソルバーアダプタを出荷していますが、これは実装上の選択であり言語保証ではありません。
+基盤となる検証エンジンのバインディングは `verum_smt` の内部実装に閉じており、公開検証レイヤーはソルバー非依存であって、言語仕様を特定の外部ソルバーベンダーに結び付けません。
 
 ## ビルド順序 {#build-order}
 
@@ -119,7 +118,7 @@ Verum コンパイラワークスペース内のすべてのクレート（ル�
 12. verum_lsp, verum_dap, verum_workbench, verum_cli, verum_integration_tests
 ```
 
-`crates/llvm/` 配下の LLVM/MLIR サブワークスペースは独自の内部順序（`*_sys` → `*_derive` / `*_macro` → 安全ラッパー）でビルドされ、`verum_codegen`（および `verum_mlir` は `verum_vbc`）によって消費されます。`cvc5-sys` は `verum_smt` によって消費され、CVC5 ソースツリーがない環境でもスタブモードでコンパイルできるようフィーチャーゲートされています。
+`crates/llvm/` 配下の LLVM/MLIR サブワークスペースは独自の内部順序（`*_sys` → `*_derive` / `*_macro` → 安全ラッパー）でビルドされ、`verum_codegen`（および `verum_mlir` は `verum_vbc`）によって消費されます。
 
 ## 関連項目 {#see-also}
 

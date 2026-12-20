@@ -4,7 +4,7 @@ description: "Integración con malla de servicios (Envoy xDS, Kubernetes Gateway
 status: undocumented
 locale: "es"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "e3dc202d2b593ec1"
+canonicalSha256: "1dbf4c75e7d0404a"
 slug: "/es/docs/stdlib/mesh"
 ---
 
@@ -23,10 +23,11 @@ Primitivas de malla de servicios sin proxy (*proxyless*). Actualmente abarca:
 ## `mesh.xds` — Envoy xDS v3 ADS {#mesh-xds-envoy-xds-v3-ads}
 
 El Aggregated Discovery Service multiplexa suscripciones a recursos
-LDS / CDS / RDS / EDS / SDS sobre un único flujo gRPC bidireccional. La
-superficie de Verum es una fachada tipada; el protocolo de cable se ejecuta a
-través de `core.net.http2` + `core.protobuf`, enlazado mediante la familia de
-intrínsecos `verum.xds.*`.
+LDS / CDS / RDS / EDS / SDS sobre un único flujo gRPC (HTTP/2) bidireccional
+tanto en modo SotW (`StreamAggregatedResources`) como Delta
+(`DeltaAggregatedResources`). Está implementado directamente en **Verum puro**
+sobre `core.net.tcp`, `core.net.tls`, `core.net.http2` y `core.protobuf.wire`,
+sin capas intermedias en C/C++ ni intrínsecos externos de xDS.
 
 ### Estructura de módulos {#module-layout}
 
@@ -92,9 +93,11 @@ para paso opaco de extensiones.
 
 ## `mesh.k8s` — API de Kubernetes + CRD de Gateway API {#mesh-k8s-kubernetes-api-gateway-api-crds}
 
-Cliente de kube-apiserver genérico por recurso: `list<T>` / `get<T>` /
-`create<T>` / `patch<T>` / `delete` / `watch<T>`. Esquemas CRD tipados
-para Gateway API v1 (Gateway, GatewayClass, HTTPRoute, TLSRoute).
+Cliente REST de kube-apiserver genérico por recurso: `list<T>` / `get<T>` /
+`create<T>` / `patch<T>` / `delete` / `watch<T>`, implementado directamente en
+**Verum puro** sobre `core.net.http1_client`, `core.net.tls`, `core.net.tcp` y
+`core.encoding.json`. Incluye esquemas CRD tipados para Gateway API v1
+(`Gateway`, `GatewayClass`, `HTTPRoute`, `TLSRoute`).
 
 ### Estructura de módulos {#module-layout-1}
 
@@ -165,5 +168,5 @@ allá de xDS + K8s:
 
 Todos comparten la misma filosofía de nivel Verum: objetos de protocolo tipados,
 errores tipados, flujos asíncronos para bucles de rotación y reconciliación, y
-transporte respaldado por intrínsecos para que el entorno de ejecución pueda
-intercambiar implementaciones sin modificar el código de la aplicación.
+redes en Verum puro sobre `core.net` y `core.protobuf` sin bibliotecas cliente
+externas en C/C++.

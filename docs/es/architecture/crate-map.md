@@ -4,7 +4,7 @@ title: Mapa de crates
 description: "Documentación de Verum: Mapa de crates."
 locale: "es"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "fc3a802d9570eac0"
+canonicalSha256: "2d4c4b1d01999516"
 slug: "/es/docs/architecture/crate-map"
 ---
 
@@ -98,7 +98,6 @@ de la que depende.
 
 | Crate | Propósito |
 |-------|-----------|
-| `cvc5-sys`            | Enlaces FFI a uno de los backends de solucionadores SMT externos, con enlazado estático opcional incluido. Los adaptadores del lado del solucionador están controlados por *feature flags*; la capa SMT en sí es independiente del solucionador. |
 | `verum_llvm_sys`      | Enlaces FFI de bajo nivel a LLVM y LLD, compilados desde fuentes locales. |
 | `verum_llvm`          | Envoltorio seguro en Rust sobre `verum_llvm_sys` con control granular de optimización. |
 | `verum_llvm_derive`   | Macros procedimentales para `verum_llvm`. |
@@ -107,9 +106,9 @@ de la que depende.
 | `verum_mlir_macro`    | Macros procedimentales para `verum_mlir`. |
 | `verum_tblgen`        | Enlaces seguros en Rust a TableGen. |
 
-La versión actual incluye adaptadores de solucionadores para dos backends SMT
-externos en configuración de cartera; esto es una elección de implementación,
-no una garantía del lenguaje.
+Los enlaces a motores de verificación subyacentes son internos a `verum_smt`;
+la capa pública de verificación es independiente del solucionador y no vincula
+la semántica del lenguaje a ningún proveedor externo de solucionadores.
 
 ## Orden de compilación {#build-order}
 
@@ -134,9 +133,6 @@ conceptual es:
 El subespacio de trabajo LLVM/MLIR bajo `crates/llvm/` se compila en su
 propio orden interno (`*_sys` → `*_derive` / `*_macro` → envoltorios seguros)
 y es consumido por `verum_codegen` (y `verum_mlir` por `verum_vbc`).
-`cvc5-sys` es consumido por `verum_smt` y está protegido por *feature flags*
-para que una compilación sin el árbol fuente de CVC5 siga compilando en modo
-*stub*.
 
 ## Véase también {#see-also}
 

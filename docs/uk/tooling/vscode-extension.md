@@ -4,7 +4,7 @@ title: Розширення для VS Code
 description: Підтримка мови Verum у Visual Studio Code — синтаксис, LSP, вбудовані підказки (inlay hints), налагоджувач, панель профілювання.
 locale: "uk"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "8d07fb44bc278589"
+canonicalSha256: "a1c23c6a48c429de"
 slug: "/uk/docs/tooling/vscode-extension"
 ---
 
@@ -132,8 +132,8 @@ ${verum.lsp.serverPath} lsp --transport stdio
 | `verum.lsp.showCounterexamples` | `true` | Додавати конкретні значення-свідки до помилок уточнень. |
 | `verum.lsp.showInlayHints` | `true` | Вбудоване відображення виведених типів і рівнів CBGR. |
 | `verum.lsp.diagnosticDelay` | `200` мс | Затримка (debounce) для оновлення подання архітектури після редагування. |
-| `verum.lsp.smtSolver` | `"auto"` | `auto` / `z3` / `cvc5`. Воркер валідації під курсором використовує Z3; CVC5 позначається як невизначений (inconclusive). |
-| `verum.lsp.smtTimeout` | `50` мс | Таймаут SMT на одне зобов'язання для живої валідації (таймаут під час збірки задається окремо; див. `verum.toml [verify] solver_timeout_ms`). |
+| `verum.lsp.verificationEngine` | `"auto"` | Незалежний від розв'язувача режим верифікації (`auto` / `fast` / `balanced` / `thorough` / `disabled`). Базові рушії верифікації є внутрішніми компонентами компілятора. |
+| `verum.lsp.verificationTimeout` | `50` мс | Таймаут верифікації на одне зобов'язання для живої валідації під курсором (таймаут під час збірки задається окремо; див. `verum.toml [verify] solver_timeout_ms`). |
 | `verum.lsp.cacheValidationResults` | `true` | Кешувати результати під курсором за вмістом коду, позицією, режимом і конфігурацією. |
 | `verum.lsp.cacheTtlSeconds` | `300` | TTL запису в кеші. Сервер динамічно оновлює місткість/TTL при `workspace/didChangeConfiguration` — без перезапуску. |
 | `verum.lsp.cacheMaxEntries` | `1000` | Місткість кешу. При зменшенні найстаріші записи витісняються. |
@@ -144,7 +144,7 @@ ${verum.lsp.serverPath} lsp --transport stdio
 
 | Параметр | Типово | Призначення |
 |----------|--------|-------------|
-| `verum.cbgr.enableProfiling` | `false` | Увімкнути профілювання кожного розіменування CBGR (≈ 1,5 нс на перевірку, виміряно). |
+| `verum.cbgr.enableProfiling` | `false` | Увімкнути профілювання кожного розіменування CBGR (ціль `< 15` нс на перевірку). |
 | `verum.cbgr.showOptimizationHints` | `false` | Додаткові вбудовані підказки (inlay hints) на кожному посиланні `&` — компактні мітки (`0ns` для придатних до підвищення, `~1.5ns` для CBGR Рівня 0, нічого для `&checked` / `&unsafe`). Пропускається в позиціях типів (`fn f(p: &T)`). Типово вимкнено; спливаюча підказка (hover) уже показує цю інформацію за запитом. |
 
 ### Верифікація {#verification}
@@ -153,6 +153,16 @@ ${verum.lsp.serverPath} lsp --transport stdio
 |----------|--------|-------------|
 | `verum.verification.showCostWarnings` | `true` | Попереджати, коли одне зобов'язання перевищує поріг повільної верифікації. |
 | `verum.verification.slowThresholdMs` | `5000` | Поріг повільної верифікації. |
+
+### Інтеграція лінтингу та форматування {#lint-and-formatting-integration}
+
+| Параметр | Типово | Призначення |
+|----------|--------|-------------|
+| `verum.lint.enabled` | `true` | Запускати `verum lint` під час публікації діагностики для збережених буферів. |
+| `verum.lint.profile` | `null` | Необов'язковий параметр `--profile NAME`, що передається до `verum lint`. |
+| `verum.lint.binary` | `null` | Шлях до виконуваного файлу `verum` для лінтингу (`null` шукає в `PATH`). |
+| `verum.fmt.enabled` | `true` | Використовувати `verum fmt` як джерело істини для `textDocument/formatting` (`false` повертається до вбудованого у LSP форматувальника). |
+| `verum.fmt.binary` | `null` | Шлях до виконуваного файлу `verum` для форматування (`null` шукає в `PATH`). |
 
 ### Code lens / форматування / налагодження {#code-lens-formatting-debug}
 
@@ -281,11 +291,13 @@ ${verum.lsp.serverPath} lsp --transport stdio
   і замініть `/usr/local/bin/verum`.
 - Корпоративний VPN переписує сертифікати — не стосується справи; LSP використовує stdio.
 
-### `verum.lsp.smtSolver` зі значенням `smt-backend` дає інші результати, ніж `auto` {#verum-lsp-smtsolver-set-to-smt-backend-produces-different-results-from-auto}
+### `verum.lsp.verificationEngine` зі значенням `fast` або `disabled` пропускає складні уточнення {#verum-lsp-verificationengine-set-to-fast-or-disabled-skips-complex-refinements}
 
-Це очікувано — `auto` запускає доступні адаптери розв'язувачів навипередки залежно від форми цілі.
-Надавайте перевагу `auto` для критичної до коректності роботи, а `smt-backend` використовуйте лише
-для відтворення траси конкретного розв'язувача. Див.
+Це очікувано — `fast` використовує зменшений бюджет верифікації для низької
+інтерактивної затримки, тоді як `disabled` вимикає запити перевірки уточнень під
+курсором (повертаючи `unknown`). Використовуйте `auto` або `balanced` для
+повсякденної перевірки уточнень, або `thorough`, коли активно доводите складніші
+зобов'язання. Див.
 [Верифікація / Маршрутизація SMT](/uk/docs/verification/smt-routing).
 
 ### Зобов'язання `@verify(formal)` вичерпують таймаут під час набору тексту {#verify-formal-obligations-time-out-while-typing}

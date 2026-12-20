@@ -4,7 +4,7 @@ title: Ajuste de rendimiento
 description: "Documentación de Verum: Ajuste de rendimiento."
 locale: "es"
 canonicalId: "verification/performance"
-canonicalSha256: "6683e0e769e6ac98"
+canonicalSha256: "70191d1de16c6b49"
 slug: "/es/docs/verification/performance"
 ---
 
@@ -162,12 +162,17 @@ Si sigue devolviendo `unknown`, aplique una de estas opciones:
 
 ### 5.2 "Mi prueba es lenta en CI" {#5-2-my-proof-is-slow-in-ci}
 
-Compruebe `verum smt-info` en ambos lados. La deriva de versión del solucionador es la causa más común de «rápido en local, lento en CI». Fije la versión del solucionador en `verum.toml`:
+Compruebe `verum version --verbose` y `verum smt-info` en ambos lados. La deriva
+de la cadena de herramientas o presupuestos de verificación distintos son las causas
+más comunes de «rápido en local, lento en CI». Fije la versión exacta de la cadena
+de herramientas `verum` en CI y declare presupuestos explícitos
+`[verify.profiles.ci]` en `Verum.toml`:
 
 ```toml
-[verify.solvers]
-smt-backend-version   = "4.12.2"
-smt-backend-version = "1.0.9"
+[verify.profiles.ci]
+default_strategy  = "formal"
+solver_timeout_ms = 10_000
+total_budget      = "120s"
 ```
 
 ### 5.3 "El predicado parece no significar nada" {#5-3-the-predicate-seems-to-mean-nothing}
@@ -270,7 +275,7 @@ Tres interruptores mediante variables de entorno controlan la salida de diagnós
 | `VERUM_SOLVER_PROTOCOL` | `--solver-protocol`   | Líneas `[→]` send + `[←]` recv transmitidas por flujo a stderr. |
 | `VERUM_LSP_MODE`        | `--lsp-mode`          | Diagnósticos de verificación emitidos como JSON delimitado por saltos de línea en stdout. |
 
-Los tres siguen el principio de **pagar solo por lo que se usa**: los solucionadores cortocircuitan las llamadas de diagnóstico en la comprobación de la variable de entorno, de modo que el valor predeterminado de CI (sin variables de entorno definidas) no paga ninguna sobrecarga observable. Tanto `verum_smt::backend` como `verum_smt::backend` pasan por los mismos ayudantes `solver_diagnostics` —un único adaptador de IDE puede consumir la salida de cualquiera de los backends sin casos especiales.
+Los tres siguen el principio de **pagar solo por lo que se usa**: los motores de verificación cortocircuitan las llamadas de diagnóstico en la comprobación de la variable de entorno, de modo que el valor predeterminado de CI (sin variables de entorno definidas) no paga ninguna sobrecarga observable. Todos los motores internos pasan por los mismos ayudantes `solver_diagnostics` —un único adaptador de IDE puede consumir la salida de diagnóstico de manera uniforme sin casos especiales.
 
 ### 7.3 Volcados reproducibles de ida y vuelta {#7-3-round-trippable-dumps}
 
@@ -278,9 +283,9 @@ La salida de `--dump-smt` es directamente reproducible:
 
 ```bash
 verum verify --dump-smt /tmp/queries src/
-# … consultas volcadas en /tmp/queries/smt-backend-query-*.smt2 …
+# … consultas volcadas en /tmp/queries/query-*.smt2 …
 
-verum verify --check-smt-formula /tmp/queries/smt-backend-query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/query-00042.smt2
 # sat
 ```
 

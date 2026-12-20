@@ -4,7 +4,7 @@ title: VS Code 扩展
 description: "Visual Studio Code 的 Verum 语言支持——语法高亮、LSP、内联提示、调试器与性能剖析仪表盘。"
 locale: "zh"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "8d07fb44bc278589"
+canonicalSha256: "a1c23c6a48c429de"
 slug: "/zh/docs/tooling/vscode-extension"
 ---
 
@@ -104,8 +104,8 @@ ${verum.lsp.serverPath} lsp --transport stdio
 | `verum.lsp.showCounterexamples` | `true` | 为精化错误附加具体反例见证值。 |
 | `verum.lsp.showInlayHints` | `true` | 内联显示推断出的类型与 CBGR 层级。 |
 | `verum.lsp.diagnosticDelay` | `200` ms | 编辑后刷新架构视图的防抖延迟。 |
-| `verum.lsp.smtSolver` | `"auto"` | `auto` / `z3` / `cvc5`。光标验证工作线程使用 Z3；CVC5 会报告为不明确（inconclusive）。 |
-| `verum.lsp.smtTimeout` | `50` ms | 实时验证的单个验证义务 SMT 超时（构建期超时独立配置；参见 `verum.toml [verify] solver_timeout_ms`）。 |
+| `verum.lsp.verificationEngine` | `"auto"` | 求解器无关的验证模式（`auto` / `fast` / `balanced` / `thorough` / `disabled`）。底层验证引擎属于编译器内部实现。 |
+| `verum.lsp.verificationTimeout` | `50` ms | 实时光标验证的单个验证义务超时时间（构建期超时独立配置；参见 `verum.toml [verify] solver_timeout_ms`）。 |
 | `verum.lsp.cacheValidationResults` | `true` | 按源码内容、位置、模式和配置缓存光标验证结果。 |
 | `verum.lsp.cacheTtlSeconds` | `300` | 缓存条目生存时间（TTL）。服务器在收到 `workspace/didChangeConfiguration` 时热切换容量与 TTL——无需重启。 |
 | `verum.lsp.cacheMaxEntries` | `1000` | 缓存容量。缩容时按最旧条目淘汰。 |
@@ -116,7 +116,7 @@ ${verum.lsp.serverPath} lsp --transport stdio
 
 | 配置项 | 默认值 | 含义 |
 |---------|---------|---------|
-| `verum.cbgr.enableProfiling` | `false` | 启用 CBGR 每次解引用的性能剖析（实测每次检查约 1.5 ns）。 |
+| `verum.cbgr.enableProfiling` | `false` | 启用 CBGR 每次解引用的性能剖析（目标每次检查 `< 15 ns`）。 |
 | `verum.cbgr.showOptimizationHints` | `false` | 可选开启的每个 `&` 引用内联提示——紧凑徽章（可提升为 `0ns`，CBGR Tier 0 为 `~1.5ns`，`&checked` / `&unsafe` 不显示）。类型位置（`fn f(p: &T)`）会跳过。默认关闭；悬停气泡已按需显示这些信息。 |
 
 ### 验证 {#verification}
@@ -125,6 +125,16 @@ ${verum.lsp.serverPath} lsp --transport stdio
 |---------|---------|---------|
 | `verum.verification.showCostWarnings` | `true` | 当单个验证义务超过慢速阈值时发出警告。 |
 | `verum.verification.slowThresholdMs` | `5000` | 慢速验证阈值。 |
+
+### Lint 与格式化集成 {#lint-and-formatting-integration}
+
+| 配置项 | 默认值 | 含义 |
+|---------|---------|---------|
+| `verum.lint.enabled` | `true` | 在为已保存缓冲区发布诊断时运行 `verum lint`。 |
+| `verum.lint.profile` | `null` | 转发给 `verum lint` 的可选 `--profile NAME`。 |
+| `verum.lint.binary` | `null` | 用于 Lint 检查的 `verum` 二进制文件路径（`null` 表示从 `PATH` 解析）。 |
+| `verum.fmt.enabled` | `true` | 将 `verum fmt` 作为 `textDocument/formatting` 的权威格式化器（`false` 时回退到 LSP 内置格式化器）。 |
+| `verum.fmt.binary` | `null` | 用于格式化的 `verum` 二进制文件路径（`null` 表示从 `PATH` 解析）。 |
 
 ### 代码透镜 / 格式化 / 调试 {#code-lens-formatting-debug}
 
@@ -220,9 +230,9 @@ LSP 服务器未能启动。请查看 *Verum Language Server* 输出通道以获
 - `verum` 版本过旧，不支持你文件中的语法 —— 请从 [GitHub Releases](https://github.com/verum-lang/verum/releases) 重新下载二进制文件并替换 `/usr/local/bin/verum`。
 - 企业 VPN 重写证书 —— 与此无关；LSP 使用 stdio 通信。
 
-### 将 `verum.lsp.smtSolver` 设为 `smt-backend` 与 `auto` 的结果不一致 {#verum-lsp-smtsolver-set-to-smt-backend-produces-different-results-from-auto}
+### 将 `verum.lsp.verificationEngine` 设为 `fast` 或 `disabled` 会跳过复杂精化 {#verum-lsp-verificationengine-set-to-fast-or-disabled-skips-complex-refinements}
 
-这是预期行为——`auto` 会根据目标形态并行竞速运行可用的求解器适配器。对正确性要求严格的工作建议优先使用 `auto`，仅在复现特定求解器的轨迹时才使用 `smt-backend`。参见[验证 / SMT 路由](/zh/docs/verification/smt-routing)。
+这是预期行为——`fast` 会采用较小的验证预算以保证交互响应延迟，而 `disabled` 会关闭光标精化查询（返回 `unknown`）。日常精化检查建议使用 `auto` 或 `balanced`，在主动证明较难的验证义务时可使用 `thorough`。参见[验证 / SMT 路由](/zh/docs/verification/smt-routing)。
 
 ### 输入时 `@verify(formal)` 验证义务超时 {#verify-formal-obligations-time-out-while-typing}
 

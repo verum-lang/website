@@ -5,7 +5,7 @@ description: "Possession exacte du tas, assertions de séparation prises en char
 slug: "/fr/docs/verification/separation-logic"
 locale: "fr"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "d7fe497a3759c968"
+canonicalSha256: "633eab5373c16936"
 ---
 
 # Logique de séparation {#separation-logic}
@@ -96,7 +96,7 @@ preuve de la même proposition que celle vérifiée par le noyau.
 ## Commandes explicites sur le tas {#explicit-heap-commands}
 
 L’API de compatibilité Rust `verum_verification::separation_logic::verify_triple`
-et sa variante de diagnostic `verify_triple_z3` vérifient une unique commande
+et sa variante diagnostique adossée au solveur vérifient une unique commande
 explicite sur le tas avec la même algèbre spatiale. Ce frontal utilise des
 adresses et des valeurs entières mathématiques. Il ne les convertit pas
 silencieusement en mots machine modulaires et n’établit pas de correspondance

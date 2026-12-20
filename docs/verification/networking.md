@@ -52,35 +52,15 @@ public type AckRanges is List<AckRange>
         self[i].smallest > self[i+1].largest + 1;     // strictly desc, gap ≥ 2
 ```
 
-:::note{title="`@forall` was the wrong spelling; `forall` is real"}
+:::note{title="Quantified `forall` syntax vs pairwise discharging"}
 
-An earlier revision of this page wrote `@forall … => …` and a warning
-here recorded that it does not parse — `error<E018>: expected identifier
-or keyword after @`. That much was right, and the spelling is not the
-language's:
-
-```
-grep -rn '@forall' grammar/ core/ vcs/
-# one hit, and it is a COMMENT in the very spec cited below, saying the
-# quantified form "needs @forall over a List" — a wish, not a production
-```
-
-The single hit is worth reading rather than counting. A fingerprint of
-presence proves nothing on its own; here the word occurs precisely
-because a comment asks for it.
-
-What the warning got wrong is the conclusion. The un-prefixed form IS
-syntax: `forall i in 0..n. p` parses in a
-`requires`, in an `ensures`, in a `where` clause on a type, and inside
-`@verify(...)`. The eight occurrences on this page are `forall … .` now
-and the blocks compile.
-
-One caveat stands, from the other side. The conformance suite's
-`vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr` states the
-pairwise step over two concrete ranges rather than the quantified form,
-because Z3 discharges the (i, i+1) step and not the quantifier. Parsing
-it and PROVING it are different questions, and this note is only about
-the first.
+Universal quantifiers use the un-prefixed `forall i in 0..n. p` syntax inside
+`requires`, `ensures`, type `where` clauses, and `@verify(...)` blocks (never
+`@forall`). While the quantified form parses and type-checks directly,
+`vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr` states the pairwise
+`(i, i + 1)` invariant step explicitly over concrete adjacent ranges so the
+formal verifier discharges the obligation reliably without quantifier
+instantiation timeouts.
 
 :::
 
@@ -97,7 +77,7 @@ implement AckRanges {
 `v3_ackranges_theorem.vr` declares the obligation:
 
 ```verum
-@verify(smt-backend)
+@verify(formal)
 theorem v3_insert_preserves_invariant
     (ranges: AckRanges, pn: UInt64) -> Bool
 {

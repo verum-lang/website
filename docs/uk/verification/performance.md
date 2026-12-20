@@ -4,7 +4,7 @@ title: Налаштування продуктивності
 description: "Документація Verum: налаштування продуктивності."
 locale: "uk"
 canonicalId: "verification/performance"
-canonicalSha256: "6683e0e769e6ac98"
+canonicalSha256: "70191d1de16c6b49"
 slug: "/uk/docs/verification/performance"
 ---
 
@@ -220,14 +220,17 @@ verum verify --solver portfolio --timeout 300 <target>
 
 ### 5.2 «Моє доведення повільне в CI» {#5-2-my-proof-is-slow-in-ci}
 
-Перевірте `verum smt-info` з обох боків. Розходження версій солвера —
-найпоширеніша причина ситуації «швидко локально, повільно в CI». Зафіксуйте
-версію солвера у `verum.toml`:
+Перевірте `verum version --verbose` та `verum smt-info` з обох боків. Дрейф
+інструментарію або відмінні бюджети верифікації — найпоширеніші причини
+ситуації «швидко локально, повільно в CI». Зафіксуйте точний випуск
+інструментарію `verum` у CI та оголосіть явні бюджети `[verify.profiles.ci]`
+у `Verum.toml`:
 
 ```toml
-[verify.solvers]
-smt-backend-version   = "4.12.2"
-smt-backend-version = "1.0.9"
+[verify.profiles.ci]
+default_strategy  = "formal"
+solver_timeout_ms = 10_000
+total_budget      = "120s"
 ```
 
 ### 5.3 «Здається, предикат нічого не означає» {#5-3-the-predicate-seems-to-mean-nothing}
@@ -361,12 +364,11 @@ Slowest obligations:
 | `VERUM_LSP_MODE`        | `--lsp-mode`         | Діагностика верифікації виводиться як JSON з роздільником нового рядка у stdout. |
 
 Усі три працюють за принципом **плати лише за те, чим користуєшся**:
-солвери миттєво обходять діагностичні виклики під час перевірки змінної
-середовища, тож типовий режим CI (жодних змінних не задано) не має
-помітних накладних витрат. І `verum_smt::backend`, і `verum_smt::backend`
-проходять крізь ті самі допоміжні засоби `solver_diagnostics` — один
-IDE-адаптер може споживати вивід будь-якого з бекендів без спеціальної
-обробки.
+рушії верифікації миттєво обходять діагностичні виклики під час перевірки
+змінної середовища, тож типовий режим CI (жодних змінних не задано) не має
+помітних накладних витрат. Усі внутрішні рушії проходять крізь ті самі
+допоміжні засоби `solver_diagnostics` — один IDE-адаптер може споживати
+діагностичний вивід уніфіковано без спеціальної обробки.
 
 ### 7.3 Дампи для повторного запуску {#7-3-round-trippable-dumps}
 
@@ -374,9 +376,9 @@ IDE-адаптер може споживати вивід будь-якого з
 
 ```bash
 verum verify --dump-smt /tmp/queries src/
-# … запити збережено до /tmp/queries/smt-backend-query-*.smt2 …
+# … запити збережено до /tmp/queries/query-*.smt2 …
 
-verum verify --check-smt-formula /tmp/queries/smt-backend-query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/query-00042.smt2
 # sat
 ```
 

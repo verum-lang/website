@@ -4,7 +4,7 @@ title: Команди CLI
 description: "Документація Verum: Команди CLI."
 locale: "uk"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "fd9315e14a9863d7"
+canonicalSha256: "aeb7d08cc0e6c7ac"
 slug: "/uk/docs/reference/cli-commands"
 ---
 
@@ -115,6 +115,16 @@ slug: "/uk/docs/reference/cli-commands"
 
 Звичайна перевірка виконує аналіз типів. Коментарі тестового раннера, такі як
 `@skip`, `@test: parser` або `@expect`, не змінюють перевірку компілятором.
+
+Чисті перевірки проєкту (`0` помилок) кешуються на диску в
+`target/.verum-check-cache/v1.bin` (`CheckCache`) за BLAKE3-відбитком проєкту,
+який охоплює ідентичність бінарника компілятора, розв'язану ідентичність stdlib
+та її перевизначення, параметри target/cfg/verify/language, байти маніфесту та
+кожен відсортований запис `(module_path, physical_path, content_blake3)` серед
+усіх проєктних і локальних path-залежних cog. Невдалі запуски ніколи не
+кешуються; чисті запуски з попередженнями точно відтворюють серіалізовану
+діагностику при теплому влучанні. Установіть `VERUM_NO_CHECK_CACHE=1`, щоб
+обійти кеш.
 
 ### `verum test` {#verum-test}
 
@@ -302,18 +312,16 @@ sarif / tap / gha), а також шляхи з базовою лінією чи
   fast | thorough | certified | synthesize` (псевдоніми: `none → runtime`,
   `proof → formal`). **Типово `proof`** (= `formal`).
 - `--solver <auto|portfolio|capability>` — типово `auto`.
-  Невідомі значення викликають помилку зі списком допустимих значень. Шляхи
-  маршрутизації за можливостями (capability-routed) та портфельний (portfolio)
-  постачаються у режимі заглушки у типовій збірці (прозорий відкат до
-  SMT-бекенду); зберіть із `--features smt-backend-ffi`, щоб скомпонувати
-  справжню бібліотеку бекенду.
+  Обирає режим диспетчеризації верифікації (`auto`, паралельний `portfolio` або
+  маршрутизація за можливостями `capability`). Невідомі значення викликають
+  помилку зі списком допустимих значень.
 - `--timeout <SECONDS>` — базовий таймаут розв'язувача (типово `120`).
   Застосовуються специфічні для стратегії множники: `fast 0.3×`, `thorough 2×`,
   `certified 3×`, `synthesize 5×`.
-- `--smt-proof-preference <BACKEND>` — бекенд, що використовується, коли
-  стратегія `Certified` експортує сертифікат доведення. Типово `smt-backend`
-  (доведення ALETHE стабільніші між релізами, ніж нативні доведення розв'язувача).
-  Впливає лише на експорт; не змінює того, який розв'язувач закриває зобов'язання.
+- `--smt-proof-preference <FORMAT>` — бажаний формат сертифіката доведення,
+  коли стратегія `Certified` експортує траси доведень (`verum-native |
+  canonical | alethe`). Типово `verum-native`. Впливає лише на експорт
+  сертифікатів; не змінює того, який внутрішній рушій закриває зобов'язання.
 
 **Обсяг**:
 - `--function <NAME>` — верифікувати одну функцію.
@@ -408,13 +416,13 @@ sarif / tap / gha), а також шляхи з базовою лінією чи
   Повідомляє про форми оголошень, цілі одиничного застосування та діагностику файлів.
   Використовуйте `--format json` для машиночитаного звіту. Команда завершується
   помилкою, якщо синтаксичний аналіз або перевірки вихідного коду відхиляють файл.
-- `--framework-soundness` (M4.A) — класифікація K-FwAx для кожної аксіоми
-  (`sound` / `trivial-placeholder`). Дзеркало перевірки з боку ядра
+- `--framework-soundness` — класифікація K-FwAx для кожної аксіоми
+  (`sound` / `trivial-placeholder`). Відтворює перевірку з боку ядра
   `SubsingletonRegime.ClosedPropositionOnly` під час аудиту.
-- `--coord-consistency` (M4.B) — інваріант супремуму (Fw, ν, τ) для кожної теореми
-  (`consistent` / `verify-lift` / `missing-framework`). Дзеркало перевірки V8.1 #232
-  з боку ядра `check_coord_cite` під час аудиту. Ненульовий код виходу при
-  будь-якому порушенні `missing-framework`.
+- `--coord-consistency` — інваріант супремуму (Fw, ν, τ) для кожної теореми
+  (`consistent` / `verify-lift` / `missing-framework`). Відтворює перевірку
+  з боку ядра `check_coord_cite` під час аудиту й завершується з ненульовим
+  кодом виходу при будь-якому порушенні `missing-framework`.
 
 Спільні прапорці:
 - `--details` — повна інформація для кожного попередження.
@@ -692,36 +700,43 @@ CLI `gh`. Шляхи завжди очищуються перед заванта
 - `--preload <file>`.
 - `--skip-verify`.
 
-### `verum studio [DIRECTORY]` {#verum-studio-directory}
+### `verum studio [WORKSPACE]` (псевдонім `verum playground`) {#verum-studio-workspace-alias-verum-playground}
 
-Відкрити графічний робочий простір. `DIRECTORY` типово дорівнює поточному каталогу.
-Використовуйте `--port`, щоб вибрати локальний порт, `--codex` або `--agy`, щоб
-вибрати локальний виконуваний файл провайдера агента, та `--proof`, щоб вибрати
-обробник доведень вихідного коду. Див.
-**[Verum Studio](/uk/studio)** і **[Довідник Studio](../tooling/studio.md)**.
-
-### `verum playbook [FILE]` / `verum play [FILE]` {#verum-playbook-file-verum-play-file}
-
-Запустити інтерактивний нотатник Verum (`verum play` є псевдонімом).
+Відкрити графічний робочий простір локально або на віддаленому вузлі розробки,
+збирання чи GPU. `WORKSPACE` типово дорівнює поточному каталогу (`.`).
 
 Прапорці:
-- `-t, --tier <TIER>` — рівень виконання (`0` = інтерпретатор, `1` = AOT; типово `0`).
-- `--vim` — увімкнути клавіатурні прив'язки у стилі vim.
-- `--preload <FILE>` — попередньо завантажити оголошення з файлу `.vr`.
-- `--tutorial` — запустити з інтерактивним підручником із мови.
-- `--profile` — показувати профілювання продуктивності.
-- `--export <FILE>` — експортувати у скрипт `.vr` при виході.
-- `--no-color` — вимкнути кольори ANSI.
-- `--replay` — автономне (headless) відтворення, яке перевіряє виведення ланцюжка побітно (завершується з кодом `2` при розбіжності ланцюжка, `3` при дивергенції).
-- `--freeze <REPORT>` — автономне відтворення, що записує заморожений звіт-знімок у форматі Markdown зі спостереженим виведенням.
+- `--host <IP_OR_HOST>` — IP-адреса інтерфейсу або ім'я хоста для прив'язки
+  (типово `127.0.0.1`; також `VERUM_STUDIO_HOST`). Використовуйте `0.0.0.0`,
+  `::` або конкретну адресу LAN / WireGuard / Tailscale для розміщення на
+  віддаленому вузлі.
+- `--port <PORT>` — порт прослуховування TCP (`0` обирає вільний ефемерний порт).
+- `--public-origin <ORIGIN>` (можна повторювати) — явні публічні джерела
+  (origins) для розміщення за зворотним проксі (наприклад,
+  `https://studio.node1.example.com`; також `VERUM_STUDIO_PUBLIC_ORIGIN` через
+  кому). Закріплює дозволені заголовки `Host` та `Origin`.
+- `--token <TOKEN>` — необов'язковий попередньо узгоджений сесійний Bearer-токен
+  (`>= 24` символи; також `VERUM_STUDIO_TOKEN`). Якщо не вказано, Studio
+  генерує новий 256-бітний CSPRNG-токен під час запуску.
+- `--codex <PATH>` / `--agy <PATH>` — вибрати локальні виконувані файли CLI
+  Codex або Antigravity.
+- `--proof <PATH>` — вибрати обробник доведень вихідного коду
+  `verum-source-replay`.
 
-### `verum playbook-convert <COMMAND>` {#verum-playbook-convert}
+Див. **[Verum Studio](/uk/studio)** і **[Довідник Studio](../tooling/studio.md#local-and-remote-node-hosting)**.
 
-Конвертувати між форматами Playbook (`.vrbook`) та скрипту Verum (`.vr`).
+### `verum cache <COMMAND>` {#verum-cache}
+
+Інспектувати та керувати постійним кешем байткоду VBC скриптового режиму
+(типовий корінь: `$HOME/.verum/script-cache`). Кожна підкоманда приймає
+`--root <DIR>`, щоб вказати нетиповий каталог кешу.
 
 Підкоманди:
-- `to-script` — експортувати нотатник у скрипт `.vr`.
-- `from-script` — імпортувати скрипт `.vr` у формат нотатника.
+- `path` — вивести розв'язаний кореневий каталог кешу.
+- `list [--sort accessed|created|size|key] [--limit N] [--json]` — показати кешовані записи (`--limit 0` без обмеження; `--json` видає NDJSON).
+- `clear [-y|--yes]` — видалити всі записи в кеші (`--yes` пропускає підтвердження).
+- `gc [--max-size BYTES] [--dry-run]` — витіснити найдавніше використовувані записи, доки загальний розмір не стане не більшим за `--max-size` (підтримуються двійкові суфікси `K`/`M`/`G`; типово `256M`).
+- `show <KEY>` — показати метадані одного запису за 64-символьним шістнадцятковим ключем BLAKE3 або будь-яким унікальним префіксом (щонайменше 4 шістнадцяткові символи).
 
 ### `verum serve --agent` {#verum-serve-agent}
 
@@ -1015,13 +1030,11 @@ verum completions fish  > ~/.config/fish/completions/verum.fish
 мовних можливостей:
 
 :::caution{title="`verum verify` не входить до цього переліку"}
-`verum verify` не приймає жодного з цих чотирнадцяти прапорців —
+`verum verify` не приймає прапорців перевизначення можливостей компіляції —
 `verum verify --tier interpret file.vr` завершується з помилкою `error: unexpected
-argument '--tier' found`. Натомість вона має власну вісь параметрів (`--mode`,
+argument '--tier' found`. Натомість вона має власну вісь параметрів верифікації (`--mode`,
 `--solver`, `--timeout`, `--budget`); див.
-[Верифікація → Робочий процес CLI](../verification/cli-workflow.md). Інші дванадцять
-перелічених вище команд були окремо перевірені за допомогою `--help` того самого
-дня й справді приймають усі чотирнадцять.
+[Верифікація → Робочий процес CLI](../verification/cli-workflow.md).
 :::
 
 **Прапорці високого рівня:**
@@ -1063,11 +1076,15 @@ argument '--tier' found`. Натомість вона має власну віс
 ## Змінні середовища {#environment-variables}
 
 ```
-VERUM_HOME              # корінь інструментарію (типово ~/.verum)
-VERUM_LOG               # рівень журналювання (trace|debug|info|warn|error)
-VERUM_SMT_TELEMETRY     # виводити телеметрію маршрутизації SMT
-VERUM_TARGET_DIR        # типовий вихідний каталог
-VERUM_REGISTRY_TOKEN    # токен пред'явника (bearer token) для публікації пакета
+VERUM_HOME                  # корінь інструментарію (типово ~/.verum)
+VERUM_LOG                   # рівень журналювання (trace|debug|info|warn|error)
+VERUM_SMT_TELEMETRY         # виводити телеметрію маршрутизації верифікації
+VERUM_TARGET_DIR            # типовий вихідний каталог
+VERUM_REGISTRY_TOKEN        # токен пред'явника (bearer token) для публікації пакета
+VERUM_NO_CHECK_CACHE        # встановіть у 1, щоб обійти постійний CheckCache для verum check
+VERUM_STUDIO_HOST           # типовий --host для verum studio / verum-studio
+VERUM_STUDIO_PUBLIC_ORIGIN  # список --public-origin через кому для зворотних проксі Studio
+VERUM_STUDIO_TOKEN          # попередньо узгоджений сесійний токен Studio (>= 24 символи)
 ```
 
 `verum package publish` зчитує `VERUM_REGISTRY_TOKEN` перед своїм файлом

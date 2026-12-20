@@ -59,7 +59,7 @@ export const EXTRA_ARCHITECTURE_MATRICES: Record<Exclude<SiteLocale, 'en' | 'ru'
             tone: 'success',
           },
           {
-            subject: 'SMT і ядро доведень',
+            subject: 'Формальний верифікатор і ядро доведень',
             detail: 'Типи-уточнення, контракти requires/ensures, тактики, ядро verum-native/1',
             mechanism: 'Подвійна перевірка (підстановка + NbE) і розвантаження зобов’язань у солверах',
             badge: 'Верифікація',
@@ -200,7 +200,7 @@ export const EXTRA_ARCHITECTURE_MATRICES: Record<Exclude<SiteLocale, 'en' | 'ru'
             tone: 'success',
           },
           {
-            subject: 'SMT y núcleo de pruebas',
+            subject: 'Verificador formal y núcleo de pruebas',
             detail: 'Tipos de refinamiento, contratos requires/ensures, tácticas, núcleo verum-native/1',
             mechanism: 'Comprobación dual (sustitución + NbE) y descarga de obligaciones mediante solvers',
             badge: 'Verificación',
@@ -341,7 +341,7 @@ export const EXTRA_ARCHITECTURE_MATRICES: Record<Exclude<SiteLocale, 'en' | 'ru'
             tone: 'success',
           },
           {
-            subject: 'SMT et noyau de preuve',
+            subject: 'Vérificateur formel et noyau de preuve',
             detail: 'Types de raffinement, contrats requires/ensures, tactiques, noyau verum-native/1',
             mechanism: 'Double vérification (substitution + NbE) et décharge des obligations par solveurs',
             badge: 'Vérification',
@@ -482,7 +482,7 @@ export const EXTRA_ARCHITECTURE_MATRICES: Record<Exclude<SiteLocale, 'en' | 'ru'
             tone: 'success',
           },
           {
-            subject: 'SMT & Beweiskernel',
+            subject: 'Formaler Verifizierer & Beweiskernel',
             detail: 'Verfeinerungstypen, requires/ensures-Verträge, Taktiken, Kernel verum-native/1',
             mechanism: 'Duale Prüfung (Substitution + NbE) und Solver-Entladung von Beweisverpflichtungen',
             badge: 'Verifikation',
@@ -623,7 +623,7 @@ export const EXTRA_ARCHITECTURE_MATRICES: Record<Exclude<SiteLocale, 'en' | 'ru'
             tone: 'success',
           },
           {
-            subject: 'SMT と証明カーネル',
+            subject: '形式検証器と証明カーネル',
             detail: '篩型、requires/ensures 契約、タクティク、verum-native/1 カーネル',
             mechanism: '二重検証（代入 + NbE）とソルバへの証明義務放電',
             badge: '検証',
@@ -764,7 +764,7 @@ export const EXTRA_ARCHITECTURE_MATRICES: Record<Exclude<SiteLocale, 'en' | 'ru'
             tone: 'success',
           },
           {
-            subject: 'SMT 与证明内核',
+            subject: '形式验证器与证明内核',
             detail: '精化类型、requires/ensures 契约、策略、verum-native/1 内核',
             mechanism: '双校验（代换 + NbE）结合求解器证明义务放电',
             badge: '形式化验证',

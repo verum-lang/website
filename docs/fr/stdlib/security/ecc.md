@@ -4,38 +4,20 @@ title: "ecc — cryptographie sur courbes elliptiques"
 description: "Signatures Ed25519, ECDH X25519, NIST P-256, ECVRF (RFC 9381), signatures à seuil sur courbes à couplage BLS12-381."
 locale: "fr"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "92b4b17714a76c34"
+canonicalSha256: "359ffa700571f86a"
 slug: "/fr/docs/stdlib/security/ecc"
 ---
 
 # `core.security.ecc` — cryptographie sur courbes elliptiques {#core-security-ecc-elliptic-curve-cryptography}
 
-:::caution{title="Prise en charge des opérations sur les courbes"}
+:::info{title="Implémentations des courbes en Verum pur"}
 
-`Ed25519.generate_seed()` et `Ecvrf.generate_secret_key()` tirent 32 octets
-depuis le système d’exploitation. `Scalar.from_bytes_le()` vérifie un élément
-de corps BLS12-381 par rapport à l’ordre du sous-groupe. `Scalar.random()`
-échantillonne un élément de corps et `BlsSecretKey.generate()` échantillonne un
-scalaire secret non nul. L’interpréteur exécute ces opérations sur le code
-source et le bytecode sérialisé.
-
-La dérivation de clé publique, la signature, la vérification et les couplages
-Ed25519 requièrent des primitives de courbe supplémentaires. Par exemple,
-`Ed25519.public_key()` requiert `verum.ed25519.keygen`, qui ne possède aucune
-implémentation enregistrée. Les constructeurs X25519 `generate_secret_key()` et
-`secret_key_from_bytes()` appliquent l’écrêtage de la RFC 7748.
-`P256.generate_private_key()` échantillonne un scalaire de groupe non nul et
-renvoie son encodage grand-boutiste sur 32 octets. Dans l’interpréteur,
-`P256.private_key_from_bytes(&raw)` lit un tableau de 32 octets dans le même
-ordre. Il préserve les 32 octets, y compris les zéros en tête, pour les
-scalaires de `1` à `n - 1`, où `n` est l’ordre du sous-groupe. Zéro et les
-valeurs supérieures ou égales à `n` renvoient `P256Error.InvalidPrivateKey`.
-Cette vérification n’offre aucune garantie temporelle.
-
-L’interpréteur exécute la dérivation de clé publique X25519 et l’échange
-Diffie–Hellman à partir du code source et du bytecode sérialisé. La compilation
-native de ces appels publics peut s’arrêter lors de l’abaissement des tableaux
-de taille fixe.
+`core.security.ecc` fournit des implémentations en Verum pur de **Ed25519**
+(RFC 8032), **X25519** (RFC 7748), **NIST P-256** (FIPS 186-4), **ECVRF**
+(RFC 9381) et **BLS12-381** (signatures IETF draft-05, couplages et agrégation
+à seuil), sans couche intermédiaire C/C++ et sans intrinsèques non enregistrées.
+En AOT de Niveau 1, vérifiez séparément chaque chemin d’abaissement de tableaux
+de taille fixe pour votre cible avant de vous appuyer sur l’exécution native.
 
 :::
 
@@ -418,11 +400,11 @@ exercée séparément.
 
 | Fichier | Rôle |
 |---|---|
-| `core/security/ecc/ed25519.vr`   | Signatures Ed25519 — surface + distribution d’intrinsèques |
-| `core/security/ecc/p256.vr`      | NIST P-256 — surface + distribution d’intrinsèques |
-| `core/security/ecc/x25519.vr`    | Curve25519 / X25519 — surface + distribution d’intrinsèques |
-| `core/security/ecc/vrf.vr`       | ECVRF-EDWARDS25519-SHA512-TAI selon RFC 9381 |
-| `core/security/ecc/bls12_381.vr` | Opérations de groupe BLS12-381 + couplage + signatures IETF + seuil |
+| `core/security/ecc/ed25519.vr`   | Signatures Ed25519 en Verum pur (RFC 8032) |
+| `core/security/ecc/p256.vr`      | ECDH et ECDSA NIST P-256 en Verum pur (FIPS 186-4) |
+| `core/security/ecc/x25519.vr`    | ECDH Curve25519 / X25519 par échelle de Montgomery (RFC 7748) |
+| `core/security/ecc/vrf.vr`       | ECVRF-EDWARDS25519-SHA512-TAI en Verum pur selon RFC 9381 |
+| `core/security/ecc/bls12_381.vr` | Opérations de groupe BLS12-381, couplage d’Ate optimal, signatures IETF et seuil en Verum pur |
 
 ## Modules connexes {#related-modules}
 
@@ -535,7 +517,7 @@ certificats compacts Algorand, Chia.
 
 ### Résumé de la courbe {#curve-summary}
 
-* Corps premier 𝔽_p avec p ≈ 2²⁸¹ (~128 bits de sécurité classique).
+* Corps premier 𝔽_p avec p ≈ 2³⁸¹ (~128 bits de sécurité classique).
 * G1 : sous-groupe d’ordre premier de E(𝔽_p) d’ordre r ≈ 2²⁵⁵.
   Point compressé : **48 o**.
 * G2 : sous-groupe d’ordre premier de E'(𝔽_p²) de même ordre r.
@@ -613,12 +595,15 @@ let group_sig = threshold_combine(&shares, threshold)?;
 implémentent la RFC 9380 §8.8.{1,2} : SSWU + XMD:SHA-256. Les marqueurs DST
 sont figés par `BlsCipherSuite.dst()` conformément au brouillon IETF §4.2.3.
 
-### Dorsale {#backend}
+### Implémentation en Verum pur {#pure-verum-implementation}
 
-L’API BLS déclare des opérations pour l’arithmétique de groupe et les
-couplages. La dérivation de clé publique, la signature et la vérification
-requièrent des implémentations de ces opérations. Le constructeur et
-l’échantillonneur de scalaires s’exécutent indépendamment.
+`core/security/ecc/bls12_381.vr` est une implémentation complète **100 % en
+Verum pur** sans FFI, sans couche intermédiaire C/C++ et sans intrinsèques non
+enregistrées :
+
+- **Arithmétique de corps et tour d’extensions** : arithmétique de Montgomery CIOS par membres de 32 bits sur `UInt64` (12 membres pour `F_p`, 8 membres pour `F_r`) et tour d’extensions complète `F_{p^2} -> F_{p^6} -> F_{p^12}`.
+- **Lois de groupe et vérifications de sous-groupe** : formules complètes d’addition projective `E_1` / `E_2`, vérifications rapides d’appartenance aux sous-groupes `G1` / `G2` et hachage vers la courbe SSWU RFC 9380 avec applications d’isogénie 11 et 3 ainsi qu’effacement du cofacteur.
+- **Couplages et signatures** : multi-couplage d’Ate optimal avec exponentiation finale optimale, signature/vérification BLS IETF draft-05, preuves de possession (`prove_possession` / `verify_possession`), agrégation de signatures et de clés publiques, et reconstruction à seuil de Shamir `t`-sur-`n` (`threshold_combine`).
 
 ### Références {#references-2}
 

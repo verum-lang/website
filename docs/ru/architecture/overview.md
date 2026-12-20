@@ -4,7 +4,7 @@ title: Обзор архитектуры
 description: "Многослойная архитектура компилятора Verum — приоритет VBC, маршрутизация SMT по возможностям (capability-routed SMT) и разграничение двух значений термина «уровень» (tier)."
 locale: "ru"
 canonicalId: "architecture/overview"
-canonicalSha256: "8d62b3e2d3477efc"
+canonicalSha256: "a240a8df06cffd0b"
 slug: "/ru/docs/architecture/overview"
 ---
 
@@ -135,15 +135,15 @@ flowchart TD
 - `verum_parser` — инкрементальный парсер без потерь для IDE, используемый в
   `verum_lsp`, `vtest` и интеграционных тестах (не используется на пути
   компиляции, который идёт напрямую через `verum_fast_parser`);
-- `verum_test_support`, `verum_integration_tests`, `cvc5-sys`;
+- `verum_test_support`, `verum_integration_tests`;
 - семь внутридеревных крейтов привязок LLVM / MLIR в каталоге `crates/llvm/`
   (`verum_llvm{,_sys,_derive}`, `verum_mlir{,_sys,_macro}`,
   `verum_tblgen`) — проект не использует `inkwell` или `melior`;
 - пять крейтов-раннеров в `vcs/`: `vtest`, `vbench`, `verum_vfuzz`
   (`vfuzz`), `isabelle_graph_import`, `meta_engines`.
 
-Полный список всех 42 крейтов рабочего пространства с ключевыми файлами и
-точками входа приведён на странице **[карта крейтов](/ru/docs/architecture/crate-map)**.
+Полная карта крейтов рабочего пространства с ключевыми файлами и
+точками входа приведена на странице **[карта крейтов](/ru/docs/architecture/crate-map)**.
 
 ## Сводка по конвейеру {#pipeline-summary}
 

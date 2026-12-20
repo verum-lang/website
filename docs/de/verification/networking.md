@@ -4,7 +4,7 @@ title: "Verfeinerungsgetypte Netzwerkprogrammierung — V1–V10"
 description: "Wie der warp-Stack (TLS 1.3 + QUIC + X.509) zehn Verifikationspflichten über die SMT-Schicht einlöst."
 locale: "de"
 canonicalId: "verification/networking"
-canonicalSha256: "41becc62dcd2315f"
+canonicalSha256: "e31a8992e63afe61"
 slug: "/de/docs/verification/networking"
 ---
 
@@ -55,35 +55,15 @@ public type AckRanges is List<AckRange>
         self[i].smallest > self[i+1].largest + 1;     // strikt absteigend, Lücke ≥ 2
 ```
 
-:::note{title="`@forall` war die falsche Schreibweise; `forall` ist echt"}
+:::note{title="Quantifizierte `forall`-Syntax vs. paarweise Einlösung"}
 
-Eine frühere Fassung dieser Seite schrieb `@forall … => …`, und eine Warnung
-hier hielt fest, dass dies nicht geparst wird — `error<E018>: expected identifier
-or keyword after @`. Das stimmte so weit, und diese Schreibweise gehört nicht zur
-Sprache:
-
-```
-grep -rn '@forall' grammar/ core/ vcs/
-# ein Treffer, und zwar ein KOMMENTAR in genau der unten zitierten Spezifikation, der sagt, dass die
-# quantifizierte Form „@forall über einer List braucht“ — ein Wunsch, keine Grammatikproduktion
-```
-
-Dieser einzelne Treffer lohnt es, gelesen statt nur gezählt zu werden. Ein bloßer
-Präsenz-Fingerabdruck beweist für sich nichts; hier tritt das Wort gerade deshalb auf,
-weil ein Kommentar danach verlangt.
-
-Was die Warnung jedoch falsch verstand, ist die Schlussfolgerung. Die Form ohne Präfix IST
-gültige Syntax: `forall i in 0..n. p` wird in einem
-`requires`, in einem `ensures`, in einer `where`-Klausel eines Typs und innerhalb von
-`@verify(...)` geparst. Die acht Vorkommen auf dieser Seite lauten nun `forall … .`,
-und die Blöcke kompilieren.
-
-Ein Vorbehalt bleibt von der anderen Seite her bestehen. In der Konformitäts-Suite formuliert
-`vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr` den
-paarweisen Schritt über zwei konkrete Bereiche statt der quantifizierten Form,
-weil Z3 den (i, i+1)-Schritt einlöst und nicht den Quantor. Ob etwas geparst wird
-und ob es BEWIESEN wird, sind verschiedene Fragen, und dieser Hinweis betrifft nur
-die erste.
+Allquantoren verwenden die präfixlose Syntax `forall i in 0..n. p` innerhalb
+von `requires`, `ensures`, Typ-`where`-Klauseln und `@verify(...)`-Blöcken
+(niemals `@forall`). Zwar wird die quantifizierte Form direkt geparst und
+typgeprüft, doch formuliert `vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr`
+den paarweisen Invariantenschritt `(i, i + 1)` explizit über konkrete
+benachbarte Bereiche, damit der formale Verifizierer die Verpflichtung
+zuverlässig ohne Timeouts bei der Quantoreninstanziierung einlöst.
 
 :::
 
@@ -100,7 +80,7 @@ implement AckRanges {
 `v3_ackranges_theorem.vr` deklariert die Verpflichtung:
 
 ```verum
-@verify(smt-backend)
+@verify(formal)
 theorem v3_insert_preserves_invariant
     (ranges: AckRanges, pn: UInt64) -> Bool
 {

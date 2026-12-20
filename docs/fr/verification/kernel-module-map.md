@@ -5,7 +5,7 @@ description: "Chaque module de la crate `kernel`, son rôle, la confiance qu’i
 slug: "/fr/docs/verification/kernel-module-map"
 locale: "fr"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "db02cf88d0e0f1e6"
+canonicalSha256: "2c99eefaea56449e"
 ---
 
 # Carte des modules du noyau {#kernel-module-map}
@@ -109,7 +109,7 @@ Pour la documentation de surface, voir
 |--------|------|
 | `verification_goal` | Type unifié `VerificationGoal` — la surface de vérification unique couvrant les contrats de fonctions, les propositions de théorèmes et les prédicats de types de raffinement. |
 | `separation_logic` | Primitives de logique de séparation sensibles au tas — la surface de vérification pour les programmes avec état ([logique de séparation](./separation-logic.md)). |
-| `cert` | Enveloppe `SmtCertificate` (versionnée par schéma) transportant une trace de preuve spécifique au backend plus un condensat d’obligation ; le mécanisme qui sort Z3 / CVC5 / E / Vampire / Alt-Ergo **de la TCB** — la preuve fallacieuse d’un solveur bogué échoue au rejeu plutôt que de fuir dans les théorèmes acceptés. |
+| `cert` | Enveloppe `SmtCertificate` (versionnée par schéma) transportant une trace de preuve plus un condensat d’obligation ; le mécanisme qui sort les solveurs automatisés et les chercheurs de preuves **de la TCB** — la preuve fallacieuse d’un moteur bogué échoue au rejeu plutôt que de fuir dans les théorèmes acceptés. |
 | `intrinsic_dispatch` | Répartition de diagnostics intrinsèques. Les drapeaux calculés et les citations produisent des indices structurels ; ils ne prouvent pas le théorème nommé par une annotation. |
 | `inductive` | Enregistrement des types inductifs + parcours de positivité stricte (`K-Pos`). |
 | `infer` | Mécanique d’inférence de types pour la surface élargie du noyau. |
@@ -204,7 +204,7 @@ par passe de chaque passe de génération de code.
 |--------|------|
 | `tactic_elaborator` | Élaboration tactique-vers-terme-de-preuve — relie les corps de preuves Verum (blocs `proof { ... }`) à des valeurs `Certificate` vérifiables par le noyau via `CoreTerm`. |
 | `tactics_industrial` | Infrastructure de tactiques de qualité industrielle — tactiques de production (`lia` / `decide` / `induction` / `congruence` / `eauto` / …) qui ferment des sous-buts via des procédures de décision ou une récursion structurelle, **et non** par délégation SMT. |
-| `proof_tree` | `KernelProofNode` + fondation de rejeu d’arbre de preuve Phase-2 pour la consommation des formats de preuve Z3 `(proof …)` et CVC5 ALETHE. |
+| `proof_tree` | `KernelProofNode` + fondation de rejeu d’arbre de preuve pour la consommation des formats de preuve natif Verum, canonique et ALETHE. |
 | `proof_view` | Explorateur interactif d’état de preuve — surface actuelle pour avancer pas à pas dans l’arbre d’inférence du noyau. |
 | `mechanisation_roadmap` | Les manifestes de feuille de route de mécanisation HTT + Adámek-Rosický — règle de noyau algorithmique V0 fixant la trajectoire des admissions citées vers des décharges entièrement vérifiées par le noyau. |
 

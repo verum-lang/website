@@ -4,7 +4,7 @@ title: Construire un service HTTP vérifié
 description: Un mini raccourcisseur d’URL avec des types de raffinement, de la concurrence par nursery et du stockage injecté.
 locale: "fr"
 canonicalId: "tutorials/http-service"
-canonicalSha256: "0f385078dd2424e8"
+canonicalSha256: "20edae2775ab9ddf"
 slug: "/fr/docs/tutorials/http-service"
 ---
 
@@ -453,7 +453,7 @@ Exécution :
 
 ```bash
 $ verum test
-   [verify] codegen.generate  ✓ (formal/smt-backend, 28 ms)
+   [verify] codegen.generate  ✓ (formal, 28 ms)
    test tests.codegen_produces_valid_code          ... ok
    test tests.codegen_is_always_valid              ... ok (100 cases)
    test tests.memory_store_round_trip              ... ok

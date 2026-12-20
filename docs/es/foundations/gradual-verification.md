@@ -4,7 +4,7 @@ title: Verificación gradual
 description: La escalera de trece estrategias desde aserciones en tiempo de ejecución hasta certificados de prueba con validación cruzada y comprobaciones de coherencia.
 locale: "es"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "5df0313270cc7cf9"
+canonicalSha256: "109c178dda7851eb"
 slug: "/es/docs/foundations/gradual-verification"
 ---
 
@@ -189,8 +189,8 @@ teoría de aritmética acotada».
 
 Históricamente un alias de `thorough`; hoy una estrategia **distinta**:
 
-- Ejecuta `thorough` y luego exige que **tanto** Z3 como CVC5 devuelvan
-  UNSAT de forma independiente; cualquier desacuerdo se degrada a UNKNOWN
+- Ejecuta `thorough` y luego exige que **motores de verificación independientes**
+  devuelvan UNSAT de mutuo acuerdo; cualquier desacuerdo se degrada a UNKNOWN
   (ν = ω · 2 + 1).
 - Costo: ≈ 2× `thorough`.
 - Uso: resultados cuya fiabilidad será citada — puertas de revisión,

@@ -1,18 +1,20 @@
 ---
 sidebar_position: 31
 title: 求解器调优
-description: "SMT 求解器调优完整参考——涵盖每个配置字段、默认值和参数作用域，以及常见工作流的可直接复制配置方案。"
+description: "Verum 形式化验证引擎调优完整参考——涵盖求解器无关的预算、策略、配置档、按模块覆盖、子系统参数以及常见工作流配置方案。"
 locale: "zh"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "42f7d102f436a138"
+canonicalSha256: "2aa425c61461a5f1"
 slug: "/zh/docs/verification/solver-tuning"
 ---
 
 # 求解器调优 {#solver-tuning}
 
-本页是验证求解器的**操作手册**：介绍每一个可配置旋钮、它的实际作用，以及在特定工作流目标下应当选用的参数组合。
+本页是 Verum 求解器无关验证引擎的**操作手册**：介绍预算、策略、配置档、按模块覆盖，以及面向量词消去、插值、静态验证、分离逻辑、不可满足核心、并行组合求解与结果缓存的子系统调优旋钮。
 
-如果你只想设置单函数的超时时间，使用 `@verify(thorough)` 即可，无需继续阅读。如果你需要在 CI 中限制内存、配置 SMT 层的量词策略，或调试卡住的证明，本页正是值得收藏的参考指南。
+如果你只想提高单函数的验证预算，使用 `@verify(thorough)` 即可，无需继续阅读。如果你需要在 CI 中限制内存、调优量词消去或插值，或调试卡住的证明，本页正是值得收藏的参考指南。
+
+底层求解器实现属于编译器内部细节；公开的清单与 CLI 标志暴露的是策略级与子系统级控制项，而非特定于厂商的后端配置表。
 
 ---
 
@@ -31,9 +33,9 @@ slug: "/zh/docs/verification/solver-tuning"
 :::info{title="清单配置说明"}
 `[verify.solver]` 及其子表在反序列化时启用了 `deny_unknown_fields`：拼写错误的键或表会导致解析失败并指出错误字段。只填写部分表字段是完全合法的——每个字段都有默认值，因此设置一个键不会影响同级键或其他表。
 
-子表名称与结构体对应：`[verify.solver.qe]`、`[verify.solver.sep_logic]`、`[verify.solver.z3]`、`[verify.solver.cvc5]`、`[verify.solver.static]` 等。
+子表名称与验证子系统对应：`[verify.solver.qe]`、`[verify.solver.interpolation]`、`[verify.solver.static]`、`[verify.solver.bisimulation]`、`[verify.solver.sep_logic]`、`[verify.solver.unsat_core]`、`[verify.solver.optimizer]`、`[verify.solver.parallel]` 以及 `[verify.solver.cache]`。
 
-本页有两个小节因不同原因位于该配置表面之外，且都在各自位置进行了说明：`RefinementConfig` 标注 `[verify.solver.refinement]` 为 **计划在 v0.4 提供**，而 `SubsumptionConfig` 完全没有清单配置路径——它通过 `RefinementConfig` 间接到达，不直接设置。
+顶层验证预算（`solver_timeout_ms`、`default_strategy`、`total_budget`、`slow_threshold`）、命名配置档 `[verify.profiles.<name>]` 以及按模块覆盖 `[verify.modules."<path>"]` 直接位于 `[verify]` 下。本页涉及的两个内部结构体——`RefinementConfig` 与 `SubsumptionConfig`——直接从 `[verify]` 继承预算，而不暴露独立的清单配置表。
 :::
 
 ---
@@ -63,35 +65,67 @@ CLI 标志（--solver, --timeout）  ← 单次调用覆盖
 
 ---
 
+## 验证预算、配置档与按模块覆盖 {#verification-budgets-profiles-and-module-overrides}
+
+大多数项目只需配置顶层 `[verify]` 选项、通过 `verum verify --verify-profile <name>` 选择的命名配置档，以及按模块覆盖：
+
+```toml
+[verify]
+default_strategy      = "formal"     # runtime | static | fast | formal | thorough | certified | synthesize
+solver_timeout_ms     = 10_000       # 基础预算；fast=0.3x, thorough=2x, certified=3x, synthesize=5x
+total_budget          = "120s"
+slow_threshold        = "5s"
+fail_on_divergence    = true
+
+[verify.modules."crypto.signing"]
+strategy              = "certified"
+solver_timeout_ms     = 60_000
+
+[verify.profiles.ci]
+default_strategy      = "fast"
+solver_timeout_ms     = 3_000
+total_budget          = "60s"
+
+[verify.profiles.release]
+default_strategy      = "certified"
+solver_timeout_ms     = 300_000
+fail_on_divergence    = true
+```
+
+---
+
 ## RefinementConfig —— 精化类型子类型化 {#refinementconfig-refinement-type-subtyping}
 
 **所属组件**：`verum_types::refinement::RefinementChecker`。
 
-**配置位置**：`[verify]` / `[verify.solver]`（顶层超时旋钮）；结构化配置位于 `[verify.solver.refinement]`（计划在 v0.4 提供）。
+**配置位置**：顶层 `[verify]`（`solver_timeout_ms`）以及按模块覆盖（`[verify.modules."<path>"]`）。
 
 **使用时机**：每当类型检查器证明精化子类型关系 `T{φ1} <: T{φ2}` 时触发——涵盖所有出现精化类型的地方，包括函数参数、返回类型和 `let` 绑定。
 
 | 字段 | 默认值 | 效果 |
 |------|-------:|------|
-| `enable_smt` | `true` | 为 `false` 时，回退到仅基于语法的包含检查（subsumption）——速度快但保守（会拒绝需要 SMT 的有效程序）。 |
-| `timeout_ms` | `100` | 单次查询的 SMT 求解器预算。规范要求精化检查在 10–500 ms 之间；超出该范围的值会在类型检查时触发警告。 |
+| `enable_smt` | `true` | 为 `false` 时，回退到仅基于语法的包含检查（subsumption）——速度快但保守（会拒绝需要形式化求解的有效程序）。 |
+| `timeout_ms` | `100` | 单次查询的验证预算。规范要求精化检查在 10–500 ms 之间；超出该范围的值会在类型检查时触发警告。 |
 | `enable_cache` | `true` | 按 SHA-256 指纹对验证条件 (VC) 进行记忆化缓存。禁用会使总验证时间增加约 30%。 |
 | `max_cache_size` | `10 000` | LRU 上限。每个条目约 512 B，因此 1 万条目约为 5 MB。 |
 
 **方案 — 快速 IDE 反馈**：
 
 ```toml
-[verify.solver.refinement]
-timeout_ms       = 50    # 100 ms 对键入时反馈来说太慢
-enable_cache     = true
-max_cache_size   = 50_000  # 更大的缓存 = 更高的复用率
+[verify.profiles.dev]
+default_strategy  = "fast"
+solver_timeout_ms = 2_000
+
+[verify.solver.cache]
+max_size          = 50_000   # 更大的缓存 = 更高的复用率
 ```
 
 **方案 — 严格 CI**：
 
 ```toml
-[verify.solver.refinement]
-timeout_ms       = 5_000   # 充裕预算；CI 关注正确性而非延迟
+[verify.profiles.ci]
+default_strategy  = "thorough"
+solver_timeout_ms = 15_000   # 充裕预算；CI 关注正确性而非延迟
 ```
 
 ---
@@ -175,44 +209,11 @@ max_projection_vars  = 50         # 在规模爆炸前更早退出
 
 ---
 
-## Z3Config —— Z3 上下文调优 {#z3config-z3-context-tuning}
-
-**所属组件**：`verum_smt::z3_backend::Z3ContextManager`（结构体为 `verum_smt::z3_backend::Z3Config`）。
-
-**配置位置**：`[verify.solver.z3]`。
-
-:::note{title="两个结构体共享此名称"}
-`Z3Config` 声明了两份：清单模式副本位于 `verum_smt::config`（8 个字段），实现侧副本位于 `verum_smt::z3_backend`（10 个字段——新增了 `enable_interpolation` 和 `global_timeout_ms`）。`SmtConfig::to_switcher_config` 会将前者转换为后者。下表展示的是实现侧副本，因为这是求解器实际读取的结构。
-:::
-
-| 字段 | 默认值 | 效果 | 作用域连线 |
-|------|--------|------|------------|
-| `enable_proofs` | `true` | 证明日志生成。 | Config |
-| `minimize_cores` | `true` | 传递给 `unsat_core` 提取过程。 | Solver Params |
-| `enable_interpolation` | `false` | 在进行插值时启用求解器的 MBI 策略。 | tactic dispatch |
-| `global_timeout_ms` | `Some(30 000)` | 上下文级超时。 | Config (`set_timeout_msec`) |
-| `memory_limit_mb` | `Some(8192)` | 进程级内存上限。 | **Global** (`memory_max_size`) |
-| `enable_mbqi` | `true` | 基于模型的量词实例化。 | Solver Params（按查询） |
-| `enable_patterns` | `true` | 基于模式的量词实例化。 | Solver Params（按查询） |
-| `random_seed` | `None` | 可复现性随机种子。 | **Global** (`smt.random_seed`) |
-| `num_workers` | `cpus().max(4)` | （转发至 `ParallelConfig`。） | — |
-| `auto_tactics` | `true` | 自动策略选择。 | Config (`auto_config`) |
-
-**方案 — 可复现的 CI**：
-
-```toml
-[verify.solver.smt-backend]
-random_seed   = 42
-auto_tactics  = false   # 移除启发式不确定性
-```
-
----
-
 ## Fixedpoint 引擎 —— Horn 子句与递归关系 {#fixedpoint-engine-horn-clauses-and-recursive-relations}
 
-Rust 集成 API `verum_smt::fixedpoint::FixedPointEngine` 使用 Z3 的不动点引擎处理 Horn 子句。注册一个关系会将其声明传送至引擎并返回一个共享句柄。该声明会保留精确的参数类型，包括位向量位宽和命名种类（named sorts）。事实会保留字面值；Horn 子句对其声明的变量进行全称绑定并保留其约束。`RecursivePredicate.vars`、`DatalogRule.vars` 和 `CHC.vars` 显式声明这些绑定变量；未声明的符号常量会被拒绝。每一个递归前提与守卫条件都会参与蕴含式。递归定义在安装其规则之前会经过完整校验。仅注册一个关系不会添加任何事实。因此，未提供种子事实的递归环在最小不动点下推导不出任何结果。
+Rust 集成 API `verum_smt::fixedpoint::FixedPointEngine` 在编译器内部的不动点求解器上求解受约束 Horn 子句（CHC）与递归关系。注册一个关系会将其声明传送至引擎并返回一个共享句柄。该声明会保留精确的参数类型，包括位向量位宽和命名种类（named sorts）。事实会保留字面值；Horn 子句对其声明的变量进行全称绑定并保留其约束。`RecursivePredicate.vars`、`DatalogRule.vars` 和 `CHC.vars` 显式声明这些绑定变量；未声明的符号常量会被拒绝。每一个递归前提与守卫条件都会参与蕴含式。递归定义在安装其规则之前会经过完整校验。仅注册一个关系不会添加任何事实。因此，未提供种子事实的递归环在最小不动点下推导不出任何结果。
 
-对于可推导性查询，`Sat` 表示所查询的原子可由已注册规则推导出，`Unsat` 表示不可推导出。`Unknown` 表示不确定；它不得用于解除证明义务。请通过传递给 `set_params` 的 Z3 参数设置引擎和资源限制。求解器的回答并非经过内核检验的证明证书。
+对于可推导性查询，`Sat` 表示所查询的原子可由已注册规则推导出，`Unsat` 表示不可推导出。`Unknown` 表示不确定；它不得用于解除证明义务。请通过传递给 `set_params` 的求解器无关引擎参数设置引擎和资源限制。求解器的回答并非经过内核检验的证明证书。
 
 `validate_solution` 会依据每一条原始规则、背景断言以及提供的全局属性来检查一个完整的候选解释。每个关系都按其注册时的参数顺序具有显式且互不相同的符号参数。其主体必须是这些参数上的无量词理论公式；递归谓词引用、未绑定符号和隐藏函数定义均会被拒绝。缺失或未知的解释以及不匹配的参数类型都会报错。一个为假的背景断言会被作为义务来检查，而不会假定它使所有证明空洞成立（vacuous）。
 
@@ -220,43 +221,11 @@ Rust 集成 API `verum_smt::fixedpoint::FixedPointEngine` 使用 Z3 的不动点
 
 `RecursiveProgramVerifier.verify_recursive_program` 检查一个显式的 `RecursiveProgram`：包含关系声明、Horn 规则和全称量化的 `VerificationCondition` 值。每个条件绑定其输入、输出和中间变量，指定可达关系假设与路径约束，并陈述所需断言。所有关系都在规则之前注册，从而允许互递归。缺失的定义或安全条件、未知关系、未绑定变量及不匹配类型均属于错误；一个有意为空的关系需要一条显式的假守卫规则。
 
-验证器将每个断言的否定形式降低（lower）为一个新的违例关系（violation relation）。仅当所有违例均不可达时返回 `Verified`，否则返回 `Refuted` 并附带失败条件的索引及任何原始后端回答。Unknown 结果属于错误，包括资源耗尽。每次调用都使用全新的引擎，因此之前的模型和失败的注册不会影响后续检查。`verify_recursive_program_with_params` 接受不动点引擎和资源参数；默认调用使用 SPACER 和标准求解器超时。
+验证器将每个断言的否定形式降低（lower）为一个新的违例关系（violation relation）。仅当所有违例均不可达时返回 `Verified`，否则返回 `Refuted` 并附带失败条件的索引及任何原始后端回答。Unknown 结果属于错误，包括资源耗尽。每次调用都使用全新的引擎，因此之前的模型和失败的注册不会影响后续检查。`verify_recursive_program_with_params` 接受不动点引擎和资源参数；默认调用使用 SPACER CHC 算法和标准验证超时。
 
 这验证的是所提供模型的部分正确性。调用方必须自行确立其规则覆盖实际程序，且其条件表达了预期契约。终止性是在显式自调用模型和秩函数上进行的独立检查；这两种结果均不确立源码对应关系，也不提供经内核检验的证书。
 
 这是一个 Rust 求解器集成 API，而非 Verum 源码注解。
-
----
-
-## Cvc5Config —— cvc5 适配器调优 {#cvc5config-cvc5-adapter-tuning}
-
-**所属组件**：`verum_smt::cvc5_backend::Cvc5Backend`（结构体为 `verum_smt::cvc5_backend::Cvc5Config`）。
-
-**配置位置**：`[verify.solver.cvc5]`。
-
-默认构建不提供原生 CVC5 后端：`Cvc5Backend::new` 会报告 `NotAvailable`。原生 CVC5 集成尚不完整；配置这些字段不会建立可用的后端或独立的求解器验证。请使用 Z3 后端以获得受支持的求解器执行。
-
-| 字段 | 默认值 | 适配器选项 | 效果 |
-|------|--------|------------|------|
-| `logic` | `ALL` | `:logic` | SMT-LIB 逻辑名称，来自一个**封闭集合**——`ALL`、`QF_LIA`、`QF_LRA`、`QF_BV`、`QF_NIA`、`QF_NRA`、`QF_AX`、`QF_UFLIA`、`QF_AUFLIA`。无法识别的名称会在配置转换阶段被拒绝，而不会静默忽略。 |
-| `timeout_ms` | `Some(30 000)` | `tlimit-per` | 单次查询超时。 |
-| `incremental` | `true` | `incremental` | 支持 Push/pop。 |
-| `produce_models` | `true` | `produce-models` | SAT 结果 + 模型。 |
-| `produce_proofs` | `true` | `produce-proofs` | UNSAT 结果 + 证明日志。 |
-| `produce_unsat_cores` | `true` | `produce-unsat-cores` | UNSAT + 核心。 |
-| `preprocessing` | `true` | `preprocess-only=false` | 为 `false` 时，适配器在预处理后即停止——适用于插桩测试，绝不可用于生产。 |
-| `quantifier_mode` | `Auto` | `quant-mode` | `None` / `EMatching` / `CEGQI` / `MBQI` / `Auto`。 |
-| `random_seed` | `None` | `seed` | 可复现性。 |
-| `verbosity` | `0` | `verbosity` | 0–5；上限饱和于 5。 |
-
-**量词模式调优**：适配器的 `Auto` 启发式会按目标自动选择。当你确知目标形态的实际情况时，请固定指定一个模式：
-
-| 模式 | 最适用于 |
-|------|----------|
-| `EMatching` | 基项实例证明（绝大多数精化义务）。 |
-| `CEGQI` | 反例引导的综合。 |
-| `MBQI` | 基于模型；适用于触发模式（patterns）稀疏的场景。 |
-| `None` | 仅无量词片段——速度最快。 |
 
 ---
 
@@ -267,9 +236,9 @@ Rust 集成 API `verum_smt::fixedpoint::FixedPointEngine` 使用 Z3 的不动点
 | 字段 | 默认值 | 效果 |
 |------|-------:|------|
 | `cache_size` | `10 000` | 结果缓存的 LRU 上限。 |
-| `smt_timeout_ms` | `100` | 单次查询求解器预算。由 `RefinementSmtBackend::set_timeout_ms` **动态更新**，因此每次 `RefinementConfig.timeout_ms` 的变更都会立即生效。 |
+| `timeout_ms` | `100` | 单次查询验证预算。每当 `RefinementConfig.timeout_ms` 或 `[verify].solver_timeout_ms` 变更时**动态更新**，使新预算立即生效。 |
 
-这是一个内部结构体；通常不需要直接配置它——`RefinementConfig.timeout_ms` 会自动传播至此。
+这是一个内部结构体；通常不需要直接配置它——`[verify].solver_timeout_ms` 与 `RefinementConfig.timeout_ms` 会自动传播至此。
 
 ---
 
@@ -392,7 +361,7 @@ num_workers     = 1       # 单线程以获得完全可复现性
 
 ## OptimizerConfig —— MaxSAT / Pareto {#optimizerconfig-maxsat-pareto}
 
-**所属组件**：`verum_smt::optimizer::Z3Optimizer`。
+**所属组件**：`verum_smt::optimizer`（模理论优化子系统）。
 
 **使用方**：模理论优化（尽力而为精化、加权软约束求解）。
 
@@ -431,23 +400,23 @@ num_workers     = 1       # 单线程以获得完全可复现性
 
 SMT 层具有三个不同的参数作用域，它们**不可互换**——即使对于相同的参数键也是如此：
 
-| 作用域 | API | 持久性 |
-|--------|-----|--------|
-| Global | `smt-backend::set_global_param(k, v)` | 进程级；最后一次调用生效。 |
-| Config | `Config::set_param_value(k, v)` | 在构造上下文时应用。 |
-| Solver | `Params::set_u32 / set_bool` + `Solver::set_params(&p)` | 单求解器级。 |
+| 作用域 | 机制 | 持久性 |
+|--------|------|--------|
+| Global | 进程全局运行时参数 | 进程级；最后一次调用生效。 |
+| Context | 验证上下文构造选项 | 在初始化新上下文时应用。 |
+| Query | 单次查询求解器参数 | 作用域限定于单次检查调用。 |
 
-经实证验证的各键规则如下：
+经验证的各验证控制项作用域归属如下：
 
-| 键 | Global | Config | Solver |
-|----|:------:|:------:|:------:|
-| `memory_max_size` | ✅ | ❌ 静默忽略 + 转储帮助信息 | ❌ 错路由查询 |
-| `smt.random_seed` | ✅ | 部分生效 | ✅ |
-| `auto_config` | ✅ | ✅ | ❌ |
-| `proof` | ✅ | ✅ (`set_proof_generation`) | ❌ |
-| `timeout` | 部分生效 | ✅ (`set_timeout_msec`) | ✅ (`set_u32`) |
-| `unsat_core` | ❌ | ✅ | ✅ — 必须与 timeout 折叠进同一个 `Params` 值中 |
-| `quant-mode`（适配器） | 不适用 | 不适用 | ✅ 通过 `smt_solver_set_option` |
+| 控制项 | Global | Context | Query |
+|--------|:------:|:-------:|:-----:|
+| 内存上限（`memory_limit_mb`） | ✅ | ❌ 被忽略 | ❌ 错路由查询 |
+| 可复现性随机种子 | ✅ | 部分生效 | ✅ |
+| 自动策略选择（`auto_tactics`） | ✅ | ✅ | ❌ |
+| 证明生成（`enable_proofs`） | ✅ | ✅ | ❌ |
+| 超时（`timeout_ms`） | 部分生效 | ✅ | ✅ |
+| 不可满足核提取（`enable_unsat_cores`） | ❌ | ✅ | ✅ — 必须与 timeout 折叠进同一参数批次 |
+| 量词策略 | 不适用 | 不适用 | ✅ 单次查询选项 |
 
 :::warning{title="不要轻信直觉"}
 一个看起来在任意作用域都可设置的参数往往并非如此。适配器的静默忽略行为意味着错误的选择会产生一种“配置看似生效”的故障模式，直到高压场景才暴露出来（`memory_max_size` 就是典型例子：将其设在 `Config` 上会让构建成功但适配器忽略该限制；设在 `Solver` 上则会使适配器错误路由简单查询）。
@@ -466,70 +435,66 @@ SMT 层具有三个不同的参数作用域，它们**不可互换**——即使
 ### 延迟敏感型（IDE / 键入时检查） {#latency-sensitive-ide-on-type}
 
 ```toml
-[verify.solver.refinement]
-timeout_ms       = 50
+[verify.profiles.dev]
+default_strategy  = "fast"
+solver_timeout_ms = 2_000
 
 [verify.solver.qe]
-timeout_ms       = 500
-simplify_level   = 1   # 开销更低
+timeout_ms        = 500
+simplify_level    = 1        # 开销更低
 
 [verify.solver.cache]
-max_size         = 100_000   # 更大的复用窗口
-ttl              = "7d"
+max_size          = 100_000  # 更大的复用窗口
+ttl               = "7d"
 ```
 
 ### CI / 生产构建 {#ci-production-builds}
 
 ```toml
-[verify.solver.refinement]
-timeout_ms       = 5_000
+[verify.profiles.ci]
+default_strategy  = "thorough"
+solver_timeout_ms = 15_000
+total_budget      = "120s"
 
-[verify.solver.smt-backend]
-random_seed      = 42        # 可复现的失败
-auto_tactics     = false
-memory_limit_mb  = 16_384
+[verify.solver.static]
+auto_tactics      = false    # 移除启发式不确定性
+memory_limit_mb   = 16_384
 
 [verify.solver.parallel]
-enable_sharing   = false      # 确定性
-race_mode        = false
-num_workers      = 1
+enable_sharing    = false    # 确定性
+race_mode         = false
+num_workers       = 1
 ```
 
 ### 深度证明调试 {#deep-proof-debugging}
 
 ```toml
-[verify.solver.smt-backend]
-verbosity        = 3          # 求解器跟踪输出
-
 [verify.solver.unsat_core]
-minimize         = true
-proof_based      = true        # 较慢但精确
-timeout_ms       = 60_000
+minimize          = true
+proof_based       = true     # 较慢但精确
+timeout_ms        = 60_000
 
 [verify.solver.optimizer]
-incremental      = false       # 不复用作用域——每次查询使用干净状态
+incremental       = false    # 不复用作用域——每次查询使用干净状态
 ```
 
-### 极度保守型（研究 / 论文制品） {#ultra-conservative-research-paper-artefacts}
+### 极度保守型（发布 / 认证制品） {#ultra-conservative-release-certified-artefacts}
 
 ```toml
 [verify]
-default_strategy = "certified"
+default_strategy   = "certified"
+solver_timeout_ms  = 60_000
 fail_on_divergence = true
 
-[verify.solver.refinement]
-timeout_ms       = 30_000
-
-[verify.solver.smt-backend]
-enable_proofs    = true
-random_seed      = 42
+[verify.solver.static]
+enable_proofs      = true
 
 [verify.solver.parallel]
-enable_sharing   = false
-race_mode        = false
+enable_sharing     = false
+race_mode          = false
 
 [verify.solver.unsat_core]
-proof_based      = true
+proof_based        = true
 ```
 
 ---

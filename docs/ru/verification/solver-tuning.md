@@ -1,23 +1,29 @@
 ---
 sidebar_position: 31
 title: Настройка решателя
-description: "Полный справочник по настройке SMT-решателя: каждое поле конфигурации, значение по умолчанию и область действия параметров, с готовыми рецептами для типичных сценариев."
+description: "Полный справочник по настройке движка формальной верификации Verum — не зависящие от решателя бюджеты, стратегии, профили, помодульные переопределения, параметры подсистем и рецепты рабочих процессов."
 locale: "ru"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "42f7d102f436a138"
+canonicalSha256: "2aa425c61461a5f1"
 slug: "/ru/docs/verification/solver-tuning"
 ---
 
 # Настройка решателя {#solver-tuning}
 
-Эта страница представляет собой **руководство оператора** для решателя
-верификации: каждый настраиваемый параметр, его назначение и комбинации,
-к которым следует прибегать для решения конкретных рабочих задач.
+Эта страница представляет собой **руководство оператора** для не зависящего от
+решателя движка верификации Verum: бюджеты, стратегии, профили, помодульные
+переопределения и параметры настройки подсистем элиминации кванторов,
+интерполяции, статической верификации, логики разделения, невыполнимых ядер,
+параллельных портфелей и кэширования результатов.
 
-Если вам нужно лишь задать таймаут на функцию, используйте
+Если вам нужно лишь увеличить бюджет на функцию, используйте
 `@verify(thorough)` и на этом можно остановиться. Если же требуется
-ограничить память в CI, настроить стратегию квантификаторов SMT-уровня
-или отладить зависшее доказательство — добавьте эту страницу в закладки.
+ограничить память в CI, настроить элиминацию кванторов или интерполяцию
+либо отладить зависшее доказательство — добавьте эту страницу в закладки.
+
+Нижележащие реализации решателей являются внутренней деталью компилятора;
+публичные манифесты и флаги CLI предоставляют средства управления на уровне
+стратегий и подсистем, а не вендорно-специфичные таблицы бэкендов.
 
 ---
 
@@ -43,15 +49,18 @@ slug: "/ru/docs/verification/solver-tuning"
 поля есть значение по умолчанию, поэтому задание одного ключа не затрагивает
 соседние ключи и другие таблицы.
 
-Имена подтаблиц следуют именам структур: `[verify.solver.qe]`,
-`[verify.solver.sep_logic]`, `[verify.solver.z3]`,
-`[verify.solver.cvc5]`, `[verify.solver.static]` и так далее.
+Имена подтаблиц следуют именам подсистем верификации: `[verify.solver.qe]`,
+`[verify.solver.interpolation]`, `[verify.solver.static]`,
+`[verify.solver.bisimulation]`, `[verify.solver.sep_logic]`,
+`[verify.solver.unsat_core]`, `[verify.solver.optimizer]`,
+`[verify.solver.parallel]` и `[verify.solver.cache]`.
 
-Два раздела на этой странице выходят за пределы этой схемы по разным
-причинам, и в обоих это явно указано: `RefinementConfig` отмечает
-`[verify.solver.refinement]` как **запланированное для v0.4**, а
-`SubsumptionConfig` вообще не имеет расположения в манифесте — к ней
-обращаются через `RefinementConfig`, а не задают напрямую.
+Верхнеуровневые бюджеты верификации (`solver_timeout_ms`, `default_strategy`,
+`total_budget`, `slow_threshold`), именованные профили `[verify.profiles.<name>]`
+и переопределения `[verify.modules."<path>"]` располагаются непосредственно в
+`[verify]`. Две внутренние структуры на этой странице — `RefinementConfig` и
+`SubsumptionConfig` — наследуют свои бюджеты из `[verify]`, а не предоставляют
+отдельные таблицы манифеста.
 :::
 
 ---
@@ -83,13 +92,43 @@ CLI flag (--solver, --timeout)   ← переопределение на оди�
 
 ---
 
+## Бюджеты верификации, профили и помодульные переопределения {#verification-budgets-profiles-and-module-overrides}
+
+Большинству проектов достаточно верхнеуровневых настроек `[verify]`, именованных
+профилей, выбираемых через `verum verify --verify-profile <name>`, и
+помодульных переопределений:
+
+```toml
+[verify]
+default_strategy      = "formal"     # runtime | static | fast | formal | thorough | certified | synthesize
+solver_timeout_ms     = 10_000       # базовый бюджет; fast=0.3x, thorough=2x, certified=3x, synthesize=5x
+total_budget          = "120s"
+slow_threshold        = "5s"
+fail_on_divergence    = true
+
+[verify.modules."crypto.signing"]
+strategy              = "certified"
+solver_timeout_ms     = 60_000
+
+[verify.profiles.ci]
+default_strategy      = "fast"
+solver_timeout_ms     = 3_000
+total_budget          = "60s"
+
+[verify.profiles.release]
+default_strategy      = "certified"
+solver_timeout_ms     = 300_000
+fail_on_divergence    = true
+```
+
+---
+
 ## RefinementConfig — подтипизация типов-уточнений {#refinementconfig-refinement-type-subtyping}
 
 **Владелец**: `verum_types::refinement::RefinementChecker`.
 
-**Где задаётся**: `[verify]` / `[verify.solver]` (верхнеуровневые
-параметры таймаута); структурированная форма находится в
-`[verify.solver.refinement]` (запланировано для v0.4).
+**Где задаётся**: верхнеуровневая секция `[verify]` (`solver_timeout_ms`) и
+помодульные переопределения (`[verify.modules."<path>"]`).
 
 **Когда используется**: каждый раз, когда система проверки типов доказывает
 подтипизацию типов-уточнений `T{φ1} <: T{φ2}` — то есть везде, где
@@ -98,25 +137,28 @@ CLI flag (--solver, --timeout)   ← переопределение на оди�
 
 | Поле | По умолчанию | Эффект |
 |------|-------------:|--------|
-| `enable_smt` | `true` | При `false` выполняется откат к чисто синтаксической проверке включения (subsumption) — быстро, но консервативно (отклоняет корректные программы, требующие SMT). |
-| `timeout_ms` | `100` | Бюджет SMT-решателя на один запрос. Спецификация предписывает 10–500 мс для проверок уточнений; значения вне этого диапазона вызывают предупреждение на этапе проверки типов. |
+| `enable_smt` | `true` | При `false` выполняется откат к чисто синтаксической проверке включения (subsumption) — быстро, но консервативно (отклоняет корректные программы, требующие формального решения). |
+| `timeout_ms` | `100` | Бюджет верификации на один запрос. Спецификация предписывает 10–500 мс для проверок уточнений; значения вне этого диапазона вызывают предупреждение на этапе проверки типов. |
 | `enable_cache` | `true` | Мемоизация условий верификации (VC) по их отпечатку SHA-256. Отключение увеличивает общее время верификации примерно на 30%. |
 | `max_cache_size` | `10 000` | Ограничение LRU. Каждая запись занимает ~512 Б, поэтому 10 тыс. записей ≈ 5 МБ. |
 
 **Рецепт — быстрый отклик в IDE**:
 
 ```toml
-[verify.solver.refinement]
-timeout_ms       = 50    # 100 мс слишком медленно для проверки при наборе текста
-enable_cache     = true
-max_cache_size   = 50_000  # больший кэш = больше повторного использования
+[verify.profiles.dev]
+default_strategy  = "fast"
+solver_timeout_ms = 2_000
+
+[verify.solver.cache]
+max_size          = 50_000   # больший кэш = больше повторного использования
 ```
 
 **Рецепт — строгий CI**:
 
 ```toml
-[verify.solver.refinement]
-timeout_ms       = 5_000   # щедрый бюджет; для CI важна корректность, а не задержка
+[verify.profiles.ci]
+default_strategy  = "thorough"
+solver_timeout_ms = 15_000   # щедрый бюджет; для CI важна корректность, а не задержка
 ```
 
 ---
@@ -206,49 +248,11 @@ max_projection_vars  = 50         # более ранний выход при к
 
 ---
 
-## Z3Config — настройка контекста Z3 {#z3config-z3-context-tuning}
-
-**Владелец**: `verum_smt::z3_backend::Z3ContextManager`
-(сама структура — `verum_smt::z3_backend::Z3Config`).
-
-**Где задаётся**: `[verify.solver.z3]`.
-
-:::note{title="Две структуры с одним именем"}
-`Z3Config` объявлена дважды: копия схемы манифеста в
-`verum_smt::config` (8 полей) и внутренняя копия реализации в
-`verum_smt::z3_backend` (10 полей — добавляет `enable_interpolation` и
-`global_timeout_ms`). `SmtConfig::to_switcher_config` транслирует первую
-во вторую. В таблице ниже приведена структура со стороны реализации,
-поскольку именно её фактически читает решатель.
-:::
-
-| Поле | По умолчанию | Эффект | Область привязки |
-|------|--------------|--------|------------------|
-| `enable_proofs` | `true` | Генерация журнала доказательств. | Config |
-| `minimize_cores` | `true` | Передаётся при извлечении `unsat_core`. | Solver Params |
-| `enable_interpolation` | `false` | Включает тактику MBI решателя при интерполяции. | диспетчеризация тактик |
-| `global_timeout_ms` | `Some(30 000)` | Таймаут на уровне контекста. | Config (`set_timeout_msec`) |
-| `memory_limit_mb` | `Some(8192)` | Потолок памяти на весь процесс. | **Global** (`memory_max_size`) |
-| `enable_mbqi` | `true` | Инстанцирование кванторов на основе моделей (MBQI). | Solver Params (на запрос) |
-| `enable_patterns` | `true` | Инстанцирование кванторов на основе шаблонов. | Solver Params (на запрос) |
-| `random_seed` | `None` | Зерно для воспроизводимости. | **Global** (`smt.random_seed`) |
-| `num_workers` | `cpus().max(4)` | (Перенаправляется в `ParallelConfig`.) | — |
-| `auto_tactics` | `true` | Автовыбор тактик. | Config (`auto_config`) |
-
-**Рецепт — воспроизводимый CI**:
-
-```toml
-[verify.solver.smt-backend]
-random_seed   = 42
-auto_tactics  = false   # устранить эвристический недетерминизм
-```
-
----
-
 ## Движок неподвижной точки — дизъюнкты Хорна и рекурсивные отношения {#fixedpoint-engine-horn-clauses-and-recursive-relations}
 
-Rust API интеграции `verum_smt::fixedpoint::FixedPointEngine` использует
-движок неподвижной точки Z3 для дизъюнктов Хорна. Регистрация отношения
+Rust API интеграции `verum_smt::fixedpoint::FixedPointEngine` решает
+ограниченные дизъюнкты Хорна (CHC) и рекурсивные отношения с помощью
+внутреннего решателя неподвижной точки компилятора. Регистрация отношения
 передаёт его объявление в движок и возвращает разделяемый дескриптор.
 Объявление сохраняет точные типы аргументов, включая разрядность битовых
 векторов и именованные сорта. Факты сохраняют литеральные значения;
@@ -264,8 +268,9 @@ Rust API интеграции `verum_smt::fixedpoint::FixedPointEngine` испо
 Для запроса выводимости `Sat` означает, что запрашиваемый атом следует из
 зарегистрированных правил, а `Unsat` означает, что не следует. `Unknown`
 неопределён; он не должен закрывать обязательство доказательства. Пределы
-движка и ресурсов задаются через параметры Z3, передаваемые в `set_params`.
-Ответ решателя не является сертификатом доказательства, проверенным ядром.
+движка и ресурсов задаются через не зависящие от решателя параметры движка,
+передаваемые в `set_params`. Ответ решателя не является сертификатом
+доказательства, проверенным ядром.
 
 `validate_solution` проверяет полную предложенную интерпретацию по
 каждому исходному правилу, фоновому утверждению и переданному глобальному
@@ -303,8 +308,8 @@ Rust API интеграции `verum_smt::fixedpoint::FixedPointEngine` испо
 ресурсов. Каждый вызов использует свежий движок, чтобы предыдущие модели и
 неудачные регистрации не влияли на последующие проверки.
 `verify_recursive_program_with_params` принимает параметры движка
-неподвижной точки и ресурсов; вызов по умолчанию использует SPACER и
-стандартный таймаут решателя.
+неподвижной точки и ресурсов; вызов по умолчанию использует алгоритм CHC SPACER
+и стандартный таймаут верификации.
 
 Это частичная корректность предоставленной модели. Вызывающая сторона
 должна установить, что её правила покрывают реальную программу, а условия
@@ -317,45 +322,6 @@ Rust API интеграции `verum_smt::fixedpoint::FixedPointEngine` испо
 
 ---
 
-## Cvc5Config — настройка адаптера cvc5 {#cvc5config-cvc5-adapter-tuning}
-
-**Владелец**: `verum_smt::cvc5_backend::Cvc5Backend`
-(структура — `verum_smt::cvc5_backend::Cvc5Config`).
-
-**Где задаётся**: `[verify.solver.cvc5]`.
-
-Сборка по умолчанию не предоставляет нативный бэкенд CVC5:
-`Cvc5Backend::new` сообщает `NotAvailable`. Нативная интеграция CVC5
-не завершена; настройка этих полей не создаёт работоспособный бэкенд
-или независимую валидацию решателем. Для поддерживаемого выполнения
-решателя используйте бэкенд Z3.
-
-| Поле | По умолчанию | Опция адаптера | Эффект |
-|------|--------------|----------------|--------|
-| `logic` | `ALL` | `:logic` | Имя логики SMT-LIB из ЗАКРЫТОГО набора — `ALL`, `QF_LIA`, `QF_LRA`, `QF_BV`, `QF_NIA`, `QF_NRA`, `QF_AX`, `QF_UFLIA`, `QF_AUFLIA`. Нераспознанное имя отклоняется при трансляции конфигурации, а не игнорируется молча. |
-| `timeout_ms` | `Some(30 000)` | `tlimit-per` | Таймаут на один запрос. |
-| `incremental` | `true` | `incremental` | Поддержка push/pop. |
-| `produce_models` | `true` | `produce-models` | Результат SAT + модель. |
-| `produce_proofs` | `true` | `produce-proofs` | Результат UNSAT + журнал доказательства. |
-| `produce_unsat_cores` | `true` | `produce-unsat-cores` | UNSAT + ядро. |
-| `preprocessing` | `true` | `preprocess-only=false` | При `false` адаптер останавливается после предобработки — полезно для инструментации, но не для промышленной эксплуатации. |
-| `quantifier_mode` | `Auto` | `quant-mode` | `None` / `EMatching` / `CEGQI` / `MBQI` / `Auto`. |
-| `random_seed` | `None` | `seed` | Воспроизводимость. |
-| `verbosity` | `0` | `verbosity` | 0–5; насыщается на уровне 5. |
-
-**Настройка режима квантификаторов**: эвристика `Auto` адаптера выбирает
-режим для каждой цели. Фиксируйте режим, когда у вас есть точная информация
-о форме цели:
-
-| Режим | Лучше всего подходит для |
-|-------|--------------------------|
-| `EMatching` | Доказательств на конкретных термах (большинство обязательств для уточнений). |
-| `CEGQI` | Синтеза на основе контрпримеров. |
-| `MBQI` | Инстанцирования на основе моделей; хорошо при разреженных шаблонах. |
-| `None` | Только бескванторных фрагментов — самый быстрый режим. |
-
----
-
 ## SubsumptionConfig — внутренние параметры подтипизации уточнений {#subsumptionconfig-refinement-subtyping-internals}
 
 **Владелец**: `verum_smt::subsumption::SubsumptionChecker`.
@@ -363,10 +329,10 @@ Rust API интеграции `verum_smt::fixedpoint::FixedPointEngine` испо
 | Поле | По умолчанию | Эффект |
 |------|-------------:|--------|
 | `cache_size` | `10 000` | Ограничение LRU для кэша результатов. |
-| `smt_timeout_ms` | `100` | Бюджет решателя на один запрос. **Динамически обновляется** через `RefinementSmtBackend::set_timeout_ms`, поэтому каждое изменение `RefinementConfig.timeout_ms` вступает в силу немедленно. |
+| `timeout_ms` | `100` | Бюджет верификации на один запрос. **Динамически обновляется** при каждом изменении `RefinementConfig.timeout_ms` или `[verify].solver_timeout_ms`, поэтому новый бюджет вступает в силу немедленно. |
 
 Это внутренняя структура; обычно её не настраивают напрямую — сюда
-передаётся значение `RefinementConfig.timeout_ms`.
+передаются значения `[verify].solver_timeout_ms` и `RefinementConfig.timeout_ms`.
 
 ---
 
@@ -572,7 +538,7 @@ num_workers     = 1       # один поток для полной воспро
 
 ## OptimizerConfig — MaxSAT / Парето {#optimizerconfig-maxsat-pareto}
 
-**Владелец**: `verum_smt::optimizer::Z3Optimizer`.
+**Владелец**: `verum_smt::optimizer` (подсистема оптимизации по модулю теорий).
 
 **Используется для**: оптимизации по модулю теорий (наилучшее приближение
 уточнений, решение взвешенных мягких ограничений).
@@ -617,23 +583,23 @@ num_workers     = 1       # один поток для полной воспро
 На уровне SMT есть три различные области параметров, которые **не
 взаимозаменяемы** — даже для одного и того же ключа параметра:
 
-| Область | API | Время жизни |
-|---------|-----|-------------|
-| Global | `smt-backend::set_global_param(k, v)` | На весь процесс; побеждает последний вызов. |
-| Config | `Config::set_param_value(k, v)` | Применяется при создании контекста. |
-| Solver | `Params::set_u32 / set_bool` + `Solver::set_params(&p)` | На отдельный решатель. |
+| Область | Механизм | Время жизни |
+|---------|----------|-------------|
+| Global | Глобальный параметр среды выполнения на уровне процесса | На весь процесс; побеждает последний вызов. |
+| Context | Опции создания контекста верификации | Применяется при инициализации нового контекста. |
+| Query | Параметры решателя на один запрос | Действует в пределах одного вызова проверки. |
 
-Эмпирически проверенное правило для каждого ключа:
+Проверенное размещение по областям для каждого параметра управления верификацией:
 
-| Ключ | Global | Config | Solver |
-|------|:------:|:------:|:------:|
-| `memory_max_size` | ✅ | ❌ молча игнорируется + дамп справки | ❌ неверно маршрутизирует запросы |
-| `smt.random_seed` | ✅ | частично | ✅ |
-| `auto_config` | ✅ | ✅ | ❌ |
-| `proof` | ✅ | ✅ (`set_proof_generation`) | ❌ |
-| `timeout` | частично | ✅ (`set_timeout_msec`) | ✅ (`set_u32`) |
-| `unsat_core` | ❌ | ✅ | ✅ — должен сворачиваться в тот же объект `Params`, что и таймаут |
-| `quant-mode` (адаптер) | неприменимо | неприменимо | ✅ через `smt_solver_set_option` |
+| Параметр управления | Global | Context | Query |
+|---------------------|:------:|:-------:|:-----:|
+| Потолок памяти (`memory_limit_mb`) | ✅ | ❌ игнорируется | ❌ неверно маршрутизирует запросы |
+| Зерно воспроизводимости | ✅ | частично | ✅ |
+| Автовыбор тактик (`auto_tactics`) | ✅ | ✅ | ❌ |
+| Генерация доказательств (`enable_proofs`) | ✅ | ✅ | ❌ |
+| Таймаут (`timeout_ms`) | частично | ✅ | ✅ |
+| Извлечение невыполнимого ядра (`enable_unsat_cores`) | ❌ | ✅ | ✅ — должен сворачиваться в ту же пакетную передачу параметров, что и таймаут |
+| Стратегия квантификаторов | неприменимо | неприменимо | ✅ опция на один запрос |
 
 :::warning{title="Не доверяйте интуиции"}
 Параметр, который выглядит настраиваемым в любой области, часто таким
@@ -665,70 +631,66 @@ num_workers     = 1       # один поток для полной воспро
 ### Чувствительный к задержке (IDE / при наборе текста) {#latency-sensitive-ide-on-type}
 
 ```toml
-[verify.solver.refinement]
-timeout_ms       = 50
+[verify.profiles.dev]
+default_strategy  = "fast"
+solver_timeout_ms = 2_000
 
 [verify.solver.qe]
-timeout_ms       = 500
-simplify_level   = 1   # дешевле
+timeout_ms        = 500
+simplify_level    = 1        # дешевле
 
 [verify.solver.cache]
-max_size         = 100_000   # большее окно повторного использования
-ttl              = "7d"
+max_size          = 100_000  # большее окно повторного использования
+ttl               = "7d"
 ```
 
 ### Сборки CI / production {#ci-production-builds}
 
 ```toml
-[verify.solver.refinement]
-timeout_ms       = 5_000
+[verify.profiles.ci]
+default_strategy  = "thorough"
+solver_timeout_ms = 15_000
+total_budget      = "120s"
 
-[verify.solver.smt-backend]
-random_seed      = 42        # воспроизводимые сбои
-auto_tactics     = false
-memory_limit_mb  = 16_384
+[verify.solver.static]
+auto_tactics      = false    # устранить эвристический недетерминизм
+memory_limit_mb   = 16_384
 
 [verify.solver.parallel]
-enable_sharing   = false      # детерминизм
-race_mode        = false
-num_workers      = 1
+enable_sharing    = false    # детерминизм
+race_mode         = false
+num_workers       = 1
 ```
 
 ### Глубокая отладка доказательств {#deep-proof-debugging}
 
 ```toml
-[verify.solver.smt-backend]
-verbosity        = 3          # трассировка вывода решателя
-
 [verify.solver.unsat_core]
-minimize         = true
-proof_based      = true        # медленно, но точно
-timeout_ms       = 60_000
+minimize          = true
+proof_based       = true     # медленно, но точно
+timeout_ms        = 60_000
 
 [verify.solver.optimizer]
-incremental      = false       # без повторного использования области — чистое состояние на запрос
+incremental       = false    # без повторного использования области — чистое состояние на запрос
 ```
 
-### Ультраконсервативный (исследования / артефакты статей) {#ultra-conservative-research-paper-artefacts}
+### Ультраконсервативный (релиз / сертифицированные артефакты) {#ultra-conservative-release-certified-artefacts}
 
 ```toml
 [verify]
-default_strategy = "certified"
+default_strategy   = "certified"
+solver_timeout_ms  = 60_000
 fail_on_divergence = true
 
-[verify.solver.refinement]
-timeout_ms       = 30_000
-
-[verify.solver.smt-backend]
-enable_proofs    = true
-random_seed      = 42
+[verify.solver.static]
+enable_proofs      = true
 
 [verify.solver.parallel]
-enable_sharing   = false
-race_mode        = false
+enable_sharing     = false
+race_mode          = false
 
 [verify.solver.unsat_core]
-proof_based      = true
+proof_based        = true
 ```
 
 ---

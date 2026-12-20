@@ -4,7 +4,7 @@ title: LSP
 description: Language Server Protocol 3.17 — 診断、補完、ホバー、篩型の反例、CBGR ヒント。
 locale: "ja"
 canonicalId: "tooling/lsp"
-canonicalSha256: "83117b40840960ca"
+canonicalSha256: "b3c52ae3055d06fe"
 slug: "/ja/docs/tooling/lsp"
 ---
 
@@ -100,25 +100,30 @@ space_around_arrow = true
 
 ## 設定 {#configuration}
 
-サーバーは、クライアントが `initializationOptions`（起動時）**および** `workspace/didChangeConfiguration`（再起動不要でライブ反映）を通じて送信するすべての設定ノブを尊重します。VS Code 拡張機能はこれらのキーを `verum.lsp.*` / `verum.cbgr.*` / `verum.verification.*` 設定に直接接続しているため、`settings.json` を編集するとサーバーが即座に変更を取り込みます。
+サーバーは、クライアントが `initializationOptions`（起動時）**および** `workspace/didChangeConfiguration`（再起動不要でライブ反映）を通じて送信するすべての設定ノブを尊重します。VS Code 拡張機能はこれらのキーを `verum.lsp.*` / `verum.cbgr.*` / `verum.verification.*` / `verum.lint.*` / `verum.fmt.*` 設定に直接接続しているため、`settings.json` を編集するとサーバーが即座に変更を取り込みます。
 
 ### `initializationOptions` キー {#initializationoptions-keys}
 
 | キー | 型 | デフォルト | 用途 |
 |-----|------|---------|---------|
 | `enableRefinementValidation` | bool | `true` | 篩型診断のマスタースイッチ。 |
-| `validationMode` | `"quick"` \| `"thorough"` \| `"complete"` | `"quick"` | 呼び出しごとの期限：100 ms、1 s、または設定された `smtTimeout`。 |
+| `validationMode` | `"quick"` \| `"thorough"` \| `"complete"` | `"quick"` | 呼び出しごとの期限：100 ms、1 s、または設定された `verificationTimeout`。 |
 | `showCounterexamples` | bool | `true` | 診断情報に具体的な反例を含めます。 |
 | `maxCounterexampleTraces` | int | `5` | 反例内の実行トレースステップ数の上限。 |
-| `smtSolver` | `"auto"` \| `"z3"` \| `"cvc5"` | `"auto"` | カーソル検証では `auto`/`z3` に対して Z3 を使用します。このワーカーでは CVC5 は結論不能（inconclusive）となります。 |
-| `smtTimeout` | int (ms) | `50` | クエリごとの SMT タイムアウト。 |
-| `cacheValidationResults` | bool | `true` | 変更されていない篩型が再実行されないよう SMT クエリをキャッシュします。 |
+| `verificationEngine` | `"auto"` \| `"fast"` \| `"balanced"` \| `"thorough"` \| `"disabled"` | `"auto"` | カーソル位置の篩型検証におけるソルバー非依存の検証戦略（`"disabled"` はワーカークエリを無効化し `unknown` を返します）。 |
+| `verificationTimeout` | int (ms) | `50` | ライブカーソル検証におけるクエリごとの検証タイムアウト。 |
+| `cacheValidationResults` | bool | `true` | 変更されていない篩型が再実行されないよう検証クエリをキャッシュします。 |
 | `cacheTtlSeconds` | int | `300` | キャッシュエントリの TTL。 |
 | `cacheMaxEntries` | int | `1000` | キャッシュ容量。縮小時には最も古いエントリから破棄されます。 |
 | `cbgrEnableProfiling` | bool | `false` | CBGR 実行時プロファイリング計測を有効にします。 |
 | `cbgrShowOptimizationHints` | bool | `false` | オプトインの CBGR インレイヒント（`0ns` / `~1.5ns` バッジ）。 |
 | `verificationShowCostWarnings` | bool | `true` | 関数の検証に時間がかかる場合に診断を公開します。 |
 | `verificationSlowThresholdMs` | int | `5000` | 関数が「遅い」とみなされるしきい値。 |
+| `lint.enabled` | bool | `true` | 診断の公開時に、保存済みドキュメントに対して `verum lint` を実行します。 |
+| `lint.profile` | string \| null | `null` | `verum lint` に転送される任意の `--profile NAME`。 |
+| `lint.binary` | string \| null | `null` | Lint に使用する `verum` バイナリの明示的なパス（`null` の場合は `PATH` を使用）。 |
+| `fmt.enabled` | bool | `true` | `textDocument/formatting` を `verum fmt` にルーティングします（`false` の場合は LSP 内蔵フォーマッタにフォールバック）。 |
+| `fmt.binary` | string \| null | `null` | フォーマットに使用する `verum` バイナリの明示的なパス（`null` の場合は `PATH` を使用）。 |
 
 サーバーは `initialize` 時にこれらのキーを一度適用し、`workspace/didChangeConfiguration` を受け取るたびに再適用します。キャッシュはその場で `resize` されるため、新しい容量が許す限りウォームエントリは維持されます。
 
@@ -131,15 +136,20 @@ space_around_arrow = true
   "verum.lsp.validationMode": "quick",
   "verum.lsp.showCounterexamples": true,
   "verum.lsp.maxCounterexampleTraces": 5,
-  "verum.lsp.smtSolver": "auto",
-  "verum.lsp.smtTimeout": 50,
+  "verum.lsp.verificationEngine": "auto",
+  "verum.lsp.verificationTimeout": 50,
   "verum.lsp.cacheValidationResults": true,
   "verum.lsp.cacheTtlSeconds": 300,
   "verum.lsp.cacheMaxEntries": 1000,
   "verum.cbgr.enableProfiling": false,
   "verum.cbgr.showOptimizationHints": false,
   "verum.verification.showCostWarnings": true,
-  "verum.verification.slowThresholdMs": 5000
+  "verum.verification.slowThresholdMs": 5000,
+  "verum.lint.enabled": true,
+  "verum.lint.profile": null,
+  "verum.lint.binary": null,
+  "verum.fmt.enabled": true,
+  "verum.fmt.binary": null
 }
 ```
 
@@ -257,11 +267,15 @@ args = ["lsp"]
 | `unknown` | 検証が無効化されているか、選択されたワーカーで未サポート、タイムアウト、または結論不能です。 |
 | `not_applicable` | カーソル位置にサポートされた篩義務が見つかりませんでした。 |
 
-互換用フィールド `valid` は、ステータスが `valid` の場合にのみ `true` になります。義務が存在しない場合、結果が欠落している場合、またはタイムアウトした場合は、決して証明成功として提示されてはなりません。検証キャッシュはソース内容、カーソル位置、モード、および設定に紐付けられます。結論不能な結果はキャッシュされません。現在のカーソル検証ワーカーは Z3 を使用しており、CVC5 を選択しても Z3 の結果を付け替えるのではなく `unknown` を返します。このカーソル操作は関数全体やプロジェクト全体の正当性を確立するものではありません。それらの義務には検証コマンドを使用してください。
+互換用フィールド `valid` は、ステータスが `valid` の場合にのみ `true` になります。義務が存在しない場合、結果が欠落している場合、またはタイムアウトした場合は、決して証明成功として提示されてはなりません。検証キャッシュはソース内容、カーソル位置、モード、および設定に紐付けられます。結論不能な結果はキャッシュされません。`verificationEngine` を `"disabled"` に設定すると、妥当性を主張するのではなく `unknown` を返します。このカーソル操作は関数全体やプロジェクト全体の正当性を確立するものではありません。それらの義務には検証コマンドを使用してください。
 
 ## パフォーマンス {#performance}
 
-ドキュメントを更新するとモジュールが再パースおよび型チェックされます。解析はまだ変更された関数のみを再チェックするインクリメンタル依存グラフにはなっていません。篩型クエリには呼び出しごとの期限があり、メモリ内キャッシュによって同一のソースと設定に対する重複作業を回避します。実際のレイテンシはドキュメントのサイズとクエリの複雑さに依存するため、エディタは期限切れを検証成功として扱うことはありません。
+言語サーバーは、大規模なワークスペースでも編集の応答性を維持するため、次の 3 つのインクリメンタル機構を組み合わせています。
+
+- **宣言対本体のインターフェースフィンガープリント**: 各モジュールは、エクスポートされた宣言のソース位置に依存しないハッシュを関数本体とは別に計算します。依存関係における本体のみの編集では、変更されていないコンシューマの型チェック結果をキャッシュから再利用し、依存モジュールを再型チェックすることなく定義スパンをその場で更新します。シグネチャやエクスポートが変更された場合は、影響を受けるコンシューマを再チェックします。
+- **遅延起動の検証ワーカー**: 専用のバックグラウンド検証ワーカースレッドは、サーバー起動時ではなく最初の篩型検証リクエスト時に遅延起動されるため、通常の編集作業でのコールドスタート時間が短く保たれます。篩型クエリは呼び出しごとの期限を遵守し、同一のソースと設定に対してキャッシュ結果を再利用します。期限によるタイムアウトが検証成功として扱われることはありません。
+- **シャーディングされた `VRMETA2` `CoreMetadataIndex`**: 標準ライブラリの型メタデータは、シャーディングされた `VRMETA2` サイドカーから読み込まれます。起動時にはモジュールディレクトリのみをデコードし（組み込みリリースメタデータの場合はゼロコピー）、個別の標準ライブラリモジュールシャードはインポートによる参照時にオンデマンドでデコードされます。
 
 ## ロギングと診断 {#logging-and-diagnostics}
 

@@ -4,7 +4,7 @@ title: "アーキテクチャ概要"
 description: "Verum コンパイラの階層型アーキテクチャ — VBC ファースト、ケイパビリティルーティング対応 SMT、および 2 つの意味の「ティア」の厳密な区別。"
 locale: "ja"
 canonicalId: "architecture/overview"
-canonicalSha256: "8d62b3e2d3477efc"
+canonicalSha256: "a240a8df06cffd0b"
 slug: "/ja/docs/architecture/overview"
 ---
 
@@ -104,11 +104,11 @@ flowchart TD
 - `verum_lexer`、`verum_ast_derive`、`verum_stdlib_precompiler`
 - `verum_error` および `verum_diagnostics` — エラー型および診断型
 - `verum_parser` — `verum_lsp`、`vtest`、および統合テストで使用されるロスレスかつインクリメンタルな IDE パーサ（`verum_fast_parser` を直接通るコンパイルパス上にはありません）
-- `verum_test_support`、`verum_integration_tests`、`cvc5-sys`
+- `verum_test_support`、`verum_integration_tests`
 - `crates/llvm/` 配下の 7 つのインツリー LLVM / MLIR バインディングクレート（`verum_llvm{,_sys,_derive}`、`verum_mlir{,_sys,_macro}`、`verum_tblgen`）— 本プロジェクトは `inkwell` や `melior` を使用しません
 - `vcs/` 配下の 5 つのランナークレート：`vtest`、`vbench`、`verum_vfuzz`（`vfuzz`）、`isabelle_graph_import`、`meta_engines`
 
-42 のワークスペースクレートすべての主要ファイルとエントリポイントについては、**[クレートマップ](/ja/docs/architecture/crate-map)** を参照してください。
+ワークスペース全体の完全なクレートマップと主要ファイル・エントリポイントについては、**[クレートマップ](/ja/docs/architecture/crate-map)** を参照してください。
 
 ## パイプライン概要 {#pipeline-summary}
 

@@ -4,38 +4,20 @@ title: "ecc — Elliptische-Kurven-Kryptografie"
 description: "Ed25519-Signaturen, X25519-ECDH, NIST P-256, ECVRF (RFC 9381), pairingfreundliche BLS12-381-Schwellenwertsignaturen."
 locale: "de"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "92b4b17714a76c34"
+canonicalSha256: "359ffa700571f86a"
 slug: "/de/docs/stdlib/security/ecc"
 ---
 
 # `core.security.ecc` — Elliptische-Kurven-Kryptografie {#core-security-ecc-elliptic-curve-cryptography}
 
-:::caution{title="Unterstützung für Kurvenoperationen"}
+:::info{title="Kurvenimplementierungen in reinem Verum"}
 
-`Ed25519.generate_seed()` und `Ecvrf.generate_secret_key()` beziehen 32 Byte
-vom Betriebssystem. `Scalar.from_bytes_le()` prüft ein BLS12-381-Feldelement
-gegen die Untergruppenordnung. `Scalar.random()` zieht ein Feldelement und
-`BlsSecretKey.generate()` zieht einen geheimen Skalar ungleich null. Der
-Interpreter führt diese Operationen auf Quelltext und serialisiertem
-Bytecode aus.
-
-Die Ableitung öffentlicher Ed25519-Schlüssel, das Signieren, das Verifizieren
-und Pairings erfordern zusätzliche Kurvenprimitive. Beispielsweise benötigt
-`Ed25519.public_key()` `verum.ed25519.keygen`, für das keine registrierte
-Implementierung existiert. Die X25519-Konstruktoren `generate_secret_key()`
-und `secret_key_from_bytes()` wenden das Clamping gemäß RFC 7748 an.
-`P256.generate_private_key()` zieht einen Gruppenskalar ungleich null und
-gibt dessen 32-Byte-Big-Endian-Kodierung zurück. Im Interpreter liest
-`P256.private_key_from_bytes(&raw)` ein 32-Byte-Array in derselben
-Reihenfolge. Es bewahrt alle 32 Byte, einschließlich führender Nullen, für
-Skalare von 1 bis `n - 1`, wobei `n` die Untergruppenordnung ist. Null und
-Werte größer oder gleich `n` geben `P256Error.InvalidPrivateKey` zurück.
-Diese Prüfung gibt keine Timing-Garantie.
-
-Der Interpreter führt die Ableitung öffentlicher X25519-Schlüssel und den
-Diffie–Hellman-Schlüsselaustausch aus Quelltext und serialisiertem Bytecode
-aus. Die native Kompilierung dieser öffentlichen Aufrufe kann während des
-Lowerings fester Arrays abbrechen.
+`core.security.ecc` liefert reine Verum-Implementierungen für **Ed25519** (RFC 8032),
+**X25519** (RFC 7748), **NIST P-256** (FIPS 186-4), **ECVRF** (RFC 9381) und
+**BLS12-381** (IETF-Entwurf-05-Signaturen, Pairings und Schwellenwertaggregation)
+— ohne C/C++-Shims und ohne unregistrierte Intrinsics. Prüfen Sie unter Stufe-1-AOT
+einzelne Lowering-Pfade fester Arrays separat für Ihre Zielplattform, bevor Sie
+sich auf native Ausführung verlassen.
 
 :::
 
@@ -423,11 +405,11 @@ getestet werden.
 
 | Datei | Rolle |
 |---|---|
-| `core/security/ecc/ed25519.vr`   | Ed25519-Signaturen — Oberfläche + Intrinsic-Dispatch |
-| `core/security/ecc/p256.vr`      | NIST P-256 — Oberfläche + Intrinsic-Dispatch |
-| `core/security/ecc/x25519.vr`    | Curve25519 / X25519 — Oberfläche + Intrinsic-Dispatch |
-| `core/security/ecc/vrf.vr`       | ECVRF-EDWARDS25519-SHA512-TAI gemäß RFC 9381 |
-| `core/security/ecc/bls12_381.vr` | BLS12-381-Gruppenoperationen + Pairing + IETF-Signaturen + Threshold |
+| `core/security/ecc/ed25519.vr`   | Ed25519-Signaturen in reinem Verum (RFC 8032) |
+| `core/security/ecc/p256.vr`      | NIST P-256 ECDH & ECDSA in reinem Verum (FIPS 186-4) |
+| `core/security/ecc/x25519.vr`    | Curve25519 / X25519 Montgomery-Ladder-ECDH (RFC 7748) |
+| `core/security/ecc/vrf.vr`       | ECVRF-EDWARDS25519-SHA512-TAI in reinem Verum gemäß RFC 9381 |
+| `core/security/ecc/bls12_381.vr` | BLS12-381-Gruppenoperationen, Optimal-Ate-Pairing, IETF-Signaturen & Threshold in reinem Verum |
 
 ## Verwandte Module {#related-modules}
 
@@ -543,7 +525,7 @@ Zcash Sapling/Orchard, Algorand Compact Certificates, Chia.
 
 ### Kurvenzusammenfassung {#curve-summary}
 
-* Primkörper 𝔽_p mit p ≈ 2²⁸¹ (~128 Bit klassische Sicherheit).
+* Primkörper 𝔽_p mit p ≈ 2³⁸¹ (~128 Bit klassische Sicherheit).
 * G1: Untergruppe von E(𝔽_p) von Primzahlordnung r ≈ 2²⁵⁵.
   Komprimierter Punkt: **48 B**.
 * G2: Untergruppe von E'(𝔽_p²) derselben Ordnung r.
@@ -621,12 +603,15 @@ let group_sig = threshold_combine(&shares, threshold)?;
 implementieren RFC 9380 §8.8.{1,2}: SSWU + XMD:SHA-256. Die DST-Tags sind
 gemäß IETF-Entwurf §4.2.3 durch `BlsCipherSuite.dst()` festgelegt.
 
-### Backend {#backend}
+### Implementierung in reinem Verum {#pure-verum-implementation}
 
-Die BLS-API deklariert Operationen für Gruppenarithmetik und Pairings.
-Ableitung öffentlicher Schlüssel, Signieren und Verifizieren erfordern
-Implementierungen dieser Operationen. Der Skalar-Konstruktor und der
-Sampler laufen unabhängig.
+`core/security/ecc/bls12_381.vr` ist eine vollständige Implementierung in
+**100 % reinem Verum** ohne FFI, ohne C/C++-Shims und ohne unregistrierte
+Intrinsics:
+
+- **Körper- und Turmarithmetik**: CIOS-Montgomery-Arithmetik mit 32-Bit-Limbs über `UInt64` (12 Limbs für `F_p`, 8 Limbs für `F_r`) sowie der vollständige Erweiterungsturm `F_{p^2} -> F_{p^6} -> F_{p^12}`.
+- **Gruppengesetze & Untergruppenprüfungen**: Vollständige projektive `E_1`-/`E_2`-Additionsformeln, schnelle `G1`-/`G2`-Untergruppenmitgliedschaftsprüfungen sowie RFC-9380-SSWU-Hash-to-Curve mit 11-Isogenie-/3-Isogenie-Abbildungen und Kofaktor-Bereinigung.
+- **Pairings & Signaturen**: Optimal-Ate-Multi-Pairing mit optimaler finaler Exponentiation, BLS-Signieren/-Verifizieren gemäß IETF-Entwurf-05, Besitznachweise (`prove_possession` / `verify_possession`), Signatur- und Public-Key-Aggregation sowie `t`-aus-`n`-Shamir-Schwellenwertrekonstruktion (`threshold_combine`).
 
 ### Referenzen {#references-2}
 

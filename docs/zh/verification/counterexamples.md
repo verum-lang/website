@@ -4,7 +4,7 @@ title: 反例
 description: "Verum 文档：反例。"
 locale: "zh"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "e4fa6f27de5470d3"
+canonicalSha256: "76b8e2785694fa44"
 slug: "/zh/docs/verification/counterexamples"
 ---
 
@@ -267,7 +267,7 @@ error<E500>: theorem proof failed
 | 原因                               | 缓解措施                                                          |
 |------------------------------------|-------------------------------------------------------------------|
 | 超时                               | 使用 `--timeout 120`（或采用 `Thorough` 策略）。                  |
-| 非线性算术爆炸                     | 通过 `--solver smt-backend` 切换至更强的适配器；或手动分解目标。  |
+| 非线性算术爆炸                     | 切换至 `--solver portfolio` 或 `--mode thorough`；或手动分解目标。  |
 | 无界量词实例化                     | 添加 `@trigger` 以辅助求解器选取匹配模式。                        |
 | 谓词未被反射                       | 检查反射警告——被跳过的条目会指明具体叶子节点。                    |
 | 处于理论组合的困难边界             | 使用 Certified 策略让两个后端并发竞争求解。                       |
@@ -297,7 +297,7 @@ error<E500>: theorem proof failed
   >
 ```
 
-因此，该交互循环是以**每个文件（per-FILE）**为单位提高超时预算后重新验证，并提供证明策略提示。针对单个反例的逐义务命令——例如 `show failed`、`explain <n>`、`reduce <var>`、`trace`——尚未实现；本页的早期修订版本曾将它们当作已实现功能加以记录。
+因此，该交互循环是以**每个文件（per-FILE）**为单位提高超时预算后重新验证，并提供证明策略提示。针对单个反例的逐义务交互子命令（`show failed`、`explain <n>`、`reduce <var>`、`trace`）尚未实现。
 
 实现位置：`verum_cli::commands::verify::execute_interactive`。
 

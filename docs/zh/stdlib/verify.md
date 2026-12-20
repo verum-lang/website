@@ -5,7 +5,7 @@ description: "面向用户代码的一等验证 API —— 将编译器内置验
 status: regression-only
 locale: "zh"
 canonicalId: "stdlib/verify"
-canonicalSha256: "6264fef8580c511a"
+canonicalSha256: "ba29310b6e06fe1d"
 slug: "/zh/docs/stdlib/verify"
 ---
 
@@ -183,7 +183,7 @@ public fn load_certificate(path: &Text)
 
 `core.verify` 在编译器验证流水线之上暴露了符合人体工程学的类型与宏。流水线本身实现于以下模块：
 
-  * `crates/verum_smt/` —— SMT 求解器调度（Z3 后端）
+  * `crates/verum_smt/` —— 与求解器无关的形式化验证调度
   * `crates/verum_kernel/` —— 用于证明回放的最小可信内核
   * `crates/verum_verification/` —— 验证条件 (VC) 生成与可信内核编排
   * `crates/verum_compiler/src/phases/verification_phase.rs` —— 编译流水线集成

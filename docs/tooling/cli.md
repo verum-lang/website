@@ -399,7 +399,7 @@ provides a native proof term. See [Proof-honesty audit](../verification/proof-ho
 | `--solver-protocol` | Log every solver send/recv on stderr, prefixed `[→]` / `[←]`. |
 | `--lsp-mode` | Emit LSP `Diagnostic` JSON on stdout, one per line. Suppresses human output. |
 | `--interactive-tactic` | Ltac2-style tactic REPL — prints the goal, accepts tactics one line at a time. |
-| `--smt-proof-preference BACKEND` | Which backend exports proof traces for `Certified` strategy. Default `smt-backend` (ALETHE, more stable). |
+| `--smt-proof-preference FORMAT` | Preferred proof-certificate format exported by the `Certified` strategy (`verum-native \| canonical \| alethe`). Default `verum-native`. |
 | `--closure-cache` | Opt in to per-theorem closure-hash incremental verification. Theorem proofs whose fingerprint + Ok-verdict are cached are skipped without invoking the SMT/kernel re-check. See **[Tooling → Incremental cache](/docs/tooling/incremental-cache)**. |
 | `--closure-cache-root PATH` | Override the cache root (default `<input.parent>/target/.verum_cache/closure-hashes/`). Implies `--closure-cache`. Standard CI use is to point this at a shared NFS path. |
 | `--ladder` | Route every `@verify(strategy)` annotation through the typed 13-strategy ladder dispatcher. Emits per-theorem verdicts (Closed / Open / DispatchPending / Timeout) plus a totals summary. Non-zero exit on Open / Timeout (real failures); DispatchPending is advisory. See **[Verification → CLI workflow → Ladder](/docs/verification/cli-workflow)**. |

@@ -4,7 +4,7 @@ title: Contre-exemples
 description: "Documentation Verum : Contre-exemples."
 locale: "fr"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "e4fa6f27de5470d3"
+canonicalSha256: "76b8e2785694fa44"
 slug: "/fr/docs/verification/counterexamples"
 ---
 
@@ -378,7 +378,7 @@ et diagnostics typiques :
 | Cause                                   | Mesure d’atténuation                                                   |
 |-----------------------------------------|------------------------------------------------------------------------|
 | Dépassement de délai (`Timeout`)        | `--timeout 120` (ou stratégie `Thorough`).                             |
-| Explosion arithmétique non linéaire     | Basculer vers un adaptateur plus puissant via `--solver smt-backend` ; ou décomposer manuellement. |
+| Explosion arithmétique non linéaire     | Basculer vers `--solver portfolio` ou `--mode thorough` ; ou décomposer manuellement. |
 | Instanciation de quantificateurs non bornés | Ajouter `@trigger` pour aider le solveur à choisir des motifs.     |
 | Prédicat jamais réfléchi                | Vérifier les avertissements de réflexion — une entrée ignorée nomme la feuille. |
 | Combinaison de théories à une frontière difficile | Utiliser la stratégie Certified pour mettre les deux backends en course. |
@@ -413,10 +413,9 @@ invite dessus :
 ```
 
 La boucle fonctionne donc par ré-vérification par FICHIER avec un budget
-plus long, accompagnée d’un rappel de tactiques. Les commandes par
-obligation sur un contre-exemple — `show failed`, `explain <n>`,
-`reduce <var>`, `trace` — ne sont pas implémentées ; une révision
-antérieure de cette page les documentait comme si elles l’étaient.
+plus long, accompagnée d’un rappel de tactiques. Les sous-commandes
+interactives par obligation sur un contre-exemple (`show failed`,
+`explain <n>`, `reduce <var>`, `trace`) ne sont pas implémentées.
 
 Implémentation : `verum_cli::commands::verify::execute_interactive`.
 

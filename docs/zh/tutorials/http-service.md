@@ -4,7 +4,7 @@ title: 构建一个经验证的 HTTP 服务
 description: 使用精化类型、nursery 并发和注入式存储构建微型短链接服务。
 locale: "zh"
 canonicalId: "tutorials/http-service"
-canonicalSha256: "0f385078dd2424e8"
+canonicalSha256: "20edae2775ab9ddf"
 slug: "/zh/docs/tutorials/http-service"
 ---
 
@@ -434,7 +434,7 @@ module tests {
 
 ```bash
 $ verum test
-   [verify] codegen.generate  ✓ (formal/smt-backend, 28 ms)
+   [verify] codegen.generate  ✓ (formal, 28 ms)
    test tests.codegen_produces_valid_code          ... ok
    test tests.codegen_is_always_valid              ... ok (100 cases)
    test tests.memory_store_round_trip              ... ok

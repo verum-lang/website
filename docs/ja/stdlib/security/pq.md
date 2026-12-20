@@ -4,28 +4,15 @@ title: "pq — 耐量子暗号 (ML-KEM, ML-DSA, SPHINCS+)"
 description: "NIST FIPS 203 (ML-KEM / Kyber)、FIPS 204 (ML-DSA / Dilithium)、FIPS 205 (SLH-DSA / SPHINCS+) — 耐量子 KEM および電子署名。"
 locale: "ja"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "d8ed8c2cf17871d5"
+canonicalSha256: "2309a67add310c74"
 slug: "/ja/docs/stdlib/security/pq"
 ---
 
 # `core.security.pq` — 耐量子暗号 {#core-security-pq-post-quantum-cryptography}
 
-:::caution{title="PQ バックエンドはこのビルドに含まれていません"}
+:::info{title="純粋 Verum 実装"}
 
-このページのすべての ML-KEM および ML-DSA 操作は、このビルドでは実装されていないランタイム組み込み関数（intrinsic）に到達します。このページ自身の記述を実行して測定した結果は次のとおりです。
-
-```
-ml_kem_keygen(MlKemVariant.MlKem768)
-  -> Panic: @intrinsic("verum.pq.ml_kem_keygen") is not implemented in
-     this build (called from ml_kem_keygen); it has no registry entry,
-     so there is no value to return
-```
-
-`ml_kem_encapsulate` / `ml_kem_decapsulate` および `ml_dsa_*` ファミリー全体も同様に動作します。インタープリターは古典的な X25519 レッグを実行します。ML-KEM 操作が欠落しているため、ハイブリッド鍵交換を完了することはできません。[X25519](/ja/docs/stdlib/security/ecc)
-
-**現在動作するもの：** バリアント列挙型、鍵および暗号文の型、ならびにそれらのサイズ定数は通常の Verum コードであり、ドキュメントどおり FIPS 203 / 204 に一致しています。そのため、パラメータ選択やワイヤフォーマットの作業を今すぐ記述してレビューできます。アルゴリズムはバックエンドを待っている宣言済みサーフェスです。
-
-この注記は、`verum.pq.*` 組み込み関数が実装された時点で事実ではなくなります。その時点でサンプルは実行可能になり、このブロックは削除されるべきものです。
+3 つの NIST 耐量子標準すべて — **ML-KEM**（FIPS 203）、**ML-DSA**（FIPS 204）、および **SLH-DSA / SPHINCS+**（FIPS 205、SHA-2 および SHAKE の全 12 パラメータセット） — は、Verum の SHA-2、SHA-3、SHAKE、および CSPRNG モジュールを用いて `core/security/pq/` 内に純粋な Verum で直接実装されており、C/C++ シムや未登録のランタイム組み込み関数を一切使用していません。
 
 :::
 
@@ -36,9 +23,9 @@ ml_kem_keygen(MlKemVariant.MlKem768)
 
 - 「今記録して、後で復号する（Record now, decrypt later）」— 今日の TLS ハンドシェイクを記録している攻撃者は、量子コンピューターが登場した時点でそれらを復号できます。長い機密保持期間を持つデータ（医療記録、国家機密）は、*今日すでに*リスクに晒されています。
 - NIST は 2024 年 8 月に 3 つの PQ 標準を最終化しました。ブラウザーや主要 CDN はすでに本番環境にデプロイしています。
-  - Chrome 131+（デフォルトで X25519MLKEM768 — 2024-11-12）。
-  - Cloudflare — 2026 年初頭時点で HTTPS トラフィックの約 36%。
-  - Apple iMessage — 2024 年に PQ3 ロールアウト。
+  - Chrome 131+（デフォルトで X25519MLKEM768）。
+  - Cloudflare（HTTPS トラフィック全体に広く展開）。
+  - Apple iMessage（PQ3 ロールアウト）。
 
 Verum は 2024 年 8 月に最終化された 3 つの NIST PQ 標準すべてを搭載しています。
 
@@ -59,17 +46,15 @@ Verum は 2024 年 8 月に最終化された 3 つの NIST PQ 標準すべて�
 
 証明書やソフトウェア更新の署名については、エコシステムはまだ移行期にあります。ML-DSA は FIPS 承認済みですが、現在それを使用している X.509 チェーンはごくわずかです（証明書の圧縮やサイズがデプロイの障壁となっています）。両端を自身で制御できる内部サービス間認証には ML-DSA を使用し、パブリック PKI については CA エコシステムが追いつくまで見送ってください。
 
-## アーキテクチャ：組み込み関数バックエンド {#architecture-intrinsic-backed}
+## アーキテクチャ：純粋 Verum {#architecture-pure-verum}
 
-ML-KEM と ML-DSA はどちらも、ランタイムの `@intrinsic` にルーティングされる*宣言*として提供されます。実際の格子演算は Verum ランタイム内にあり、現在は定数時間規律でラップされた **NIST リファレンス実装**にバインドされています。
+3 つの耐量子モジュールはすべて、C/C++ 中間層や外部 FFI 依存なしで純粋な Verum で直接実装されています。
 
-- `verum.pq.ml_kem_{keygen,encapsulate,decapsulate}`
-- `verum.pq.ml_dsa_{keygen,sign,verify}`
-- `verum.pq.slh_dsa_{keygen,sign,verify}`
+- `core/security/pq/ml_kem.vr` — `core.hash.crypto.sha3`（`Sha3_256`、`Sha3_512`、`Shake128`、`Shake256`）および `core.random.secure` 上の NTT 多項式演算を備えた FIPS 203 ML-KEM-512/768/1024。
+- `core/security/pq/ml_dsa.vr` — NTT 演算、棄却サンプリング、およびヘッジ付き署名を備えた FIPS 204 ML-DSA-44/65/87。
+- `core/security/pq/sphincs_plus.vr` — 厳密に反復的で再帰を一切使用しない treehash 構築による、全 12 パラメータセット（SHA-2 および SHAKE、`s`/`f`）対応の FIPS 205 SLH-DSA。
 
-組み込み関数による間接参照により、`.vr` API を一切変更せずに、ランタイム側でアクセラレーションされた実装（AVX-512 IFMA や ARMv9 SVE）へ差し替えることが可能です。
-
-監査、ブートストラップ、および教育目的の純粋 Verum 移植も計画されています（P3）が、本番向けではありません。格子コードには微妙な正当性の落とし穴があり、コミュニティはスキームごとに 1 つのリファレンス実装に集約する傾向があります。
+呼び出し側のコードを変更したりネイティブ C ライブラリを追加したりすることなく、ターゲット対応コンパイラ組み込み関数を通じて同じ Verum API の下層にハードウェアアクセラレーション SIMD パスを積層できます。
 
 ---
 

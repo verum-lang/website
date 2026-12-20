@@ -1,10 +1,10 @@
 ---
 sidebar_position: 4
 title: Verum Studio
-description: 用于 Verum 脚本、经审核的智能体编辑以及与源码绑定的证明证据的本地图形化工作区。
+description: 面向本地与远程节点 Verum 编辑、交互式 VBC 调试、Proof Infoview、CBGR 提升、检查点以及经审核智能体协作的浏览器图形化工作区。
 locale: "zh"
 canonicalId: "tooling/studio"
-canonicalSha256: "1f09908e32ee2088"
+canonicalSha256: "15ca245e78b6c929"
 slug: "/zh/docs/tooling/studio"
 ---
 
@@ -37,13 +37,60 @@ target/release/verum-studio --workspace ./experiments \
 令牌保存在当前浏览器标签页中，并在每次 API 请求时接受检查。
 会话访问被拒绝后，工作区会重新锁定，同时保留你的编辑器草稿。
 
-包含 Studio 的 CLI 构建还提供 `verum studio DIRECTORY` 命令，其别名为 `verum playground`。
+包含 Studio 的 CLI 构建还提供 `verum studio [WORKSPACE]` 命令，其别名为 `verum playground`。
 使用 `--codex` 或 `--agy` 选择本地提供方可执行文件，使用 `--proof` 选择源码证明工作进程。
 Studio 会在 `PATH` 中查找默认可执行文件名称。
 
-Studio 监听回环（loopback）网络接口，不支持远程托管、共享工作区或协同编辑。
-程序以你本地账户的权限运行：请仅打开并执行你信任的代码。
-外层的时间与输出预算属于执行限制，而非操作系统级沙箱。
+### 本地与远程节点托管 {#local-and-remote-node-hosting}
+
+`verum studio [WORKSPACE]`（别名 `verum playground`）与独立的 `verum-studio` 均同时支持单主机本地会话，以及在远程开发、构建或 GPU 服务器上托管：
+
+| CLI 标志 | 环境变量 | 默认值 | 用途 |
+| --- | --- | --- | --- |
+| `--host <IP_OR_HOST>` | `VERUM_STUDIO_HOST` | `127.0.0.1` | 绑定接口 IP 或主机名（`127.0.0.1`、`::1`、`0.0.0.0`、`::`，或指定的局域网 / WireGuard / Tailscale IP）。 |
+| `--port <PORT>` | — | `0` | 供远程节点、反向代理或容器使用的显式 TCP 监听端口（`0` 表示自动选择可用端口）。 |
+| `--public-origin <ORIGIN>`（可重复） | `VERUM_STUDIO_PUBLIC_ORIGIN`（逗号分隔） | *（无）* | 在 HTTPS 反向代理后锁定允许的 `Host` 与 `Origin` 请求头（例如 `https://studio.node1.example.com`）。 |
+| `--token <TOKEN>` | `VERUM_STUDIO_TOKEN` | *（自动生成）* | 可选的预共享会话令牌（不少于 24 个字符）。省略时，Studio 在启动时生成全新的 256 位 CSPRNG 令牌。 |
+
+默认情况下，Studio 绑定至 `127.0.0.1` 并启用严格的 DNS 重绑定防护，同时接受 `127.0.0.1:<port>` 与 `localhost:<port>`，可直接配合 SSH 端口转发使用。
+
+**1. SSH 端口转发（默认回环绑定）：**
+
+```bash
+# 在远程节点上
+verum studio /srv/project --port 7788
+
+# 在本地机器上
+ssh -L 7788:127.0.0.1:7788 user@remote-node
+```
+
+在本地浏览器中打开输出的 `http://127.0.0.1:7788/...`（或 `http://localhost:7788/...`）URL。
+
+**2. 直接绑定 WireGuard 或 Tailscale 接口：**
+
+```bash
+verum studio /srv/project \
+  --host 100.64.0.12 \
+  --port 7788
+```
+
+当绑定至特定非回环 IP 且未指定 `--public-origin` 时，Studio 会将 `Host` 锁定至该接口，并要求浏览器的 `Origin` 请求头匹配相同的主机与端口。
+
+**3. HTTPS 反向代理（nginx、Caddy、Traefik、Tailscale Serve）：**
+
+```bash
+verum studio /srv/project \
+  --host 127.0.0.1 \
+  --port 7788 \
+  --public-origin https://studio.node1.example.com \
+  --token "$VERUM_STUDIO_TOKEN"
+```
+
+Studio 会同时将 `Host` 与 `Origin` 锁定至声明的公开来源，并在其服务器推送事件流（`GET /events`）上自动发送 `X-Accel-Buffering: no`，确保反向代理无缓冲地转发实时更新。
+
+:::caution{title="安全与执行边界"}
+每个 `/api` 与 `/events` 请求均强制要求恒定时间 Bearer 令牌认证，跨站 CSRF 请求会被拒绝。Studio 在其绑定监听器上使用明文 HTTP：将 Studio 暴露到回环之外时，务必通过 HTTPS 反向代理、WireGuard、Tailscale 或 SSH 隧道终结传输层加密。提交的程序以远程宿主账户的操作系统权限运行——请仅打开并执行你信任的代码。外层的挂钟时间与输出预算属于资源限制，而非操作系统级沙箱。不支持多用户协同编辑。
+:::
 
 ## 调整工作区布局 {#arrange-your-workspace}
 
@@ -60,6 +107,8 @@ Studio 监听回环（loopback）网络接口，不支持远程托管、共享�
 在小屏幕设备上，请使用底部导航栏切换面板。
 在较矮的窗口中，展开 **Results** 会占用中央区域；折叠后则会返回编辑器视图。
 滚动条在静止时保持低存在感，并在交互时显现。
+
+编辑器支持**多标签页栏（multi-tab bar）**以同时保持多个工作区文件打开，并在 **Settings（设置）**中提供**字体大小**与**编程连字（programming ligature）**控制（与面板布局及主题选择一同按浏览器保存）。
 
 ## 键盘命令 {#keyboard-commands}
 
@@ -86,13 +135,24 @@ Studio 监听回环（loopback）网络接口，不支持远程托管、共享�
 | 检查模块（当编辑器获得焦点时） | Command/Ctrl + Shift + Enter |
 | 检查声明（当编辑器获得焦点时） | Alt + Shift + Enter |
 | 在源码中查找 | Command/Ctrl + F |
+| 工作区搜索（Workspace Search） | Command/Ctrl + Shift + F |
 | 跳转到行 | Alt + G |
 | 跳转到定义 | F12 |
+| 跳转到实现 | Alt + F12 |
+| 查找所有引用 | Shift + F12 |
+| 文档符号 / 工作区符号 | Command/Ctrl + Shift + O / Alt + Shift + O |
+| 调用层次结构 | Alt + Shift + H |
 | 显示类型与文档 | Command/Ctrl + Shift + Space |
 | 向后 / 向前导航 | Ctrl + F12 / Ctrl + Shift + F12 |
 | 跳转到编辑器中的下一个 / 上一个诊断 | F8 / Shift + F8 |
+| 跨文件重命名符号 | F2 |
 | 格式化文档 | Alt + Shift + F |
 | 请求代码补全 | Ctrl + Space |
+| 切换断点 | F9 |
+| 调试器继续 / 单步跳过 / 单步步入 / 单步步出 / 停止 | F5 / F10 / F11 / Shift + F11 / Shift + F5 |
+| 打开 Proof Infoview | Alt + Shift + P |
+| 切换 CBGR 引用热图 | Alt + Shift + E |
+| 提升安全 CBGR 引用（`&T` → `&checked T`） | Alt + Shift + C |
 | 发送智能体消息（当输入框获得焦点时） | Command/Ctrl + Enter |
 
 **显示类型与文档（Show type and documentation）** 会打开与鼠标悬停相同的 LSP 悬停提示，包括格式化后的签名与文档说明。
@@ -141,7 +201,7 @@ Studio 监听回环（loopback）网络接口，不支持远程托管、共享�
 如果已保存的文件在外部被修改，Studio 会打开当前源码并提示未能恢复已失效的选区。
 这些命令可在 **Settings → Keyboard shortcuts（设置 → 键盘快捷键）** 中重新映射。
 
-**Explorer（资源管理器）** 仅在你展开目录时才加载其内容，未展开的子树无需在初始时进行递归扫描。
+**Explorer（资源管理器）** 仅在你展开目录时才加载其内容，并支持工作区文件管理（**创建**、**重命名**和**删除**文件与文件夹，附带确认提示与路径安全校验）。未展开的子树无需在初始时进行递归扫描。
 文件夹的展开状态会按工作区分别记忆。
 使用方向键导航，按 Left/Right 折叠或展开，按 Enter 打开文件，按 Home/End 跳转至首个或最后一个可见条目。
 输入文件名前缀可在当前可见的文件树中移动焦点。
@@ -165,11 +225,26 @@ Studio 监听回环（loopback）网络接口，不支持远程托管、共享�
 **Staged（已暂存）** 对比暂存区与 HEAD；**Working tree（工作区）** 对比已保存文件与暂存区。
 未跟踪的文件会显示其完整的已保存文本。
 未保存的编辑器草稿带有独立的圆点标记，不属于任一 Git 对比范围。
-这些视图均为只读：Studio 不会执行暂存、提交、重置或丢弃 Git 变更的操作。
-当页面可见时状态会自动刷新；点击 **Refresh files（刷新文件）** 可手动请求更新。
+在变更视图中，Studio 支持直接对已审查的更改执行**暂存**（`workspace.git_stage`）、**取消暂存**（`workspace.git_unstage`）与**提交**（`workspace.git_commit`）；破坏性的重置（reset）与丢弃（discard）操作仍保留在 Studio 之外。
+当页面可见时，状态会通过实时工作区事件自动刷新；点击 **Refresh files（刷新文件）** 可请求立即更新。
 刷新操作会保留现有文件行、键盘焦点以及变更审查按钮。
 如果当前聚焦的文件消失，焦点会移至仍存在的父目录或相邻行；若文件树为空，焦点则会返回至文件过滤器。
 Git 状态与补丁仅反映其读取时刻的状态，而非原子性的仓库快照。
+
+### 检查点与工作区搜索 {#checkpoints-and-workspace-search}
+
+**工作区搜索（Workspace Search）**（`Command/Ctrl + Shift + F`）会打开一个可停靠的搜索面板，支持在已保存的工作区文件中通过正则表达式匹配、全词匹配、区分大小写开关以及包含/排除路径过滤器进行搜索。选择匹配项即可直接跳转到对应文件与行号。
+
+**检查点（Checkpoints）**将工作区文件状态快照保存在 `.verum-studio/checkpoints/` 下，便于你在执行大范围编辑或重构前安全试验：
+
+- `checkpoint.create` 为已跟踪的工作区文件捕获具名快照。
+- `checkpoint.list` 浏览保留的检查点及其时间戳与文件数。
+- `checkpoint.diff` 展示检查点与当前工作区之间的实时统一差异（unified diff）预览。
+- `checkpoint.restore` 将文件回滚至该检查点，并干净地重新加载受影响的已打开编辑器标签页。
+
+多文件编辑（例如跨文件 `F2` 重命名以及经验证的智能体编辑集）在向磁盘写入变更之前，会自动创建一个应用前检查点。
+
+Studio 还维护一个连接到语言服务器的文件系统监视器（`didChangeWatchedFiles`），并通过经认证的服务器推送事件流（`GET /events`）向已连接的标签页实时推送诊断、监视器事件、Git 更新以及调试/测试通知。
 
 经审核的智能体工具 `verum_files` 和 `verum_changes` 使用同一套目录、路径搜索与 Git 服务。
 文件系统发现并不代表编译器分析或证明覆盖范围。
@@ -221,6 +296,10 @@ Studio 会扫描工作区内已保存的 Verum 源码，并应用各个包的 Li
 在 JSON 报告中，可选的 `finding.suggestion` 字段保存纯文本。
 一条发现项可以包含建议文本但没有可自动应用的机械编辑。
 语言服务器会在诊断消息的单独一行中附带该建议。
+
+### 原生测试运行器 {#native-test-runner}
+
+Studio 在 **Results（结果）** 面板中集成了**原生测试运行器（Native Test Runner）**，让你无需离开编辑器即可发现并运行整个工作区的 `@test` 测试套件。你可以按名称或模块过滤测试、查看每项测试的通过/失败/跳过状态及失败诊断，并直接跳转到失败的断言位置。智能体可通过 `verum_test` 调用同一个运行器。
 
 ## 选择界面语言 {#choose-an-interface-language}
 
@@ -306,6 +385,16 @@ Studio 会串行化自身的保存操作，并在替换文件前将磁盘上的�
 编辑器还可打开并保存最大 512 KiB 的常规 UTF-8 项目文本文件。
 Run、Check 和 Prove 适用于 `.vr` 源码；辅助文本文件使用纯文本编辑，不提供 Verum 诊断。
 隐藏路径、父目录遍历、二进制内容以及符号链接均会被拒绝。
+
+## 交互式 VBC 调试器 {#interactive-vbc-debugger}
+
+Studio 内置了集成的 **VBC Tier-0 交互式调试器**，可直接从编辑器中单步调试 Verum 程序：
+
+- **断点**：点击编辑器行号槽或按 **F9** 在可执行行上切换断点。
+- **执行控制**：按 **F5** 启动或继续，**F10** 单步跳过，**F11** 单步步入，**Shift + F11** 单步步出，**Shift + F5** 停止，或暂停运行中的会话（`debug.pause`）。
+- **调用栈、变量与寄存器**：在每次停驻时检查活动栈帧、局部绑定与 VBC 寄存器。CBGR 引用会以内联 **CBGR 引用胶囊（pills）**渲染，显示层级（`&T`、`&checked T`、`&unsafe T`）、引用种类、代（generation）、纪元（epoch）、能力与存活状态。
+- **控制台与表达式求值器**：与**表达式求值器**（`debug.evaluate`）并排实时查看捕获的 `stdout` 和 `stderr` 输出，在当前活动栈帧中即时求值查询。
+- **CBGR 遥测计数器**：在执行期间通过调试器遥测栏实时追踪 CBGR 检查次数、层级分布与失败计数。
 
 ## 检查运行时诊断 {#inspect-runtime-diagnostics}
 
@@ -411,6 +500,13 @@ Studio 会根据该请求、当前的源码繁饰器（elaborator）与原生检
 工作进程崩溃、报告不匹配或缺失属于存疑状态；耗尽资源限制也不等同于定理被拒绝。
 证明产物拥有独立于普通进程文本的源码工作进程输出预算，因此完整的已检查证明包不会被截断到控制台流限制。
 
+### Proof Infoview 与 CBGR 热图 {#proof-infoview-and-cbgr-heatmap}
+
+除源码绑定回放之外，Studio 还提供两个由编译器分析驱动的实时形式化方法面板：
+
+- **交互式 Proof Infoview**（**Alt + Shift + P**）：在定理、引理与带契约函数内跟随光标移动，展示尚未闭合的证明目标、假设以及与求解器无关的策略建议。内置的**策略试运行 REPL（tactic try REPL）**允许在不修改缓冲区的情况下针对当前目标试运行候选策略，而诚实性横幅会显式暴露影响该声明的任何**传递公理**或**未证明依赖**警告（`admit` / `sorry` / 未验证的被调用方）。
+- **CBGR 引用热图**（**Alt + Shift + E**）：直接在编辑器中叠加显示逃逸分析层级，让你一眼区分默认的 `&T`（Tier 0）、编译器证明安全的 `&checked T`（Tier 1）以及 `&unsafe T`（Tier 2）引用。对于编译器已证明逃逸安全的引用，按 **Alt + Shift + C**（或使用内联代码操作）即可一键安全地从 `&T` 提升为 `&checked T`。
+
 ## 与智能体协作 {#work-with-an-agent}
 
 在 **Collaborator（协作者）** 面板中选择一个提供方，然后点击 **Connect（连接）**。
@@ -496,6 +592,25 @@ Codex 作者和审查者可以不带参数地请求 `verum_action_sequence` 以�
 一次成功的脚本执行仅确立了该次调用的观测结果。
 对于定理，请检查其声明、证明配置和检查器结果；对于有关原生执行的断言，请检查将该模型与对应实现关联起来的附加证据。
 
+### 同步验证门控与智能体工具集 {#synchronous-verify-gate-and-agent-toolset}
+
+在将智能体提议的编辑集呈现给用户接受之前，Studio 会针对候选修订版运行**同步验证门控（synchronous verify gate）**，并直接在提案上标出策略与架构违规：
+
+- **架构规则诚实性检查（`ARH-001`..`ARH-009`）**与 **ATS-V 反模式检查（`ATS-V-AP-043`）**，防止空洞契约、静默公理或 `admit` 泄漏以及被破坏的架构边界。
+- **CBGR 回归检查（`CBGR-REG-001`、`CBGR-REG-002`）**，检测非预期的 Tier-1 到 Tier-0 引用降级或未经检查的 `unsafe` 引入。
+- **能力越权升级检查（`CAP-ESC-001`）**，标记会扩大声明权限范围的新增 `using` 上下文能力。
+
+除 `verum_files`、`verum_changes`、`verum_lint`、`verum_plan`、`verum_run`、`verum_check`、`verum_proof`、`verum_analyze`、`verum_project`、`verum_format`、`verum_evidence`、`verum_receipt`、`verum_handoff`、`verum_inbox` 以及 `verum_action_sequence` 之外，Studio 还提供以下经审核的智能体工具：
+
+| 工具 | 用途 |
+| --- | --- |
+| `verum_test` | 运行工作区原生测试运行器（支持可选名称/模块过滤），并返回结构化的通过/失败诊断。 |
+| `verum_grep` | 使用正则表达式、全词、区分大小写与路径过滤器搜索已保存的工作区文件。 |
+| `verum_cbgr` | 检查文件的 CBGR 逃逸分析层级及可安全执行 `&T` → `&checked T` 提升的候选位置。 |
+| `verum_proof_view` | 查询光标位置处的 Proof Infoview 目标状态、假设、策略建议及传递公理/未证明依赖警告。 |
+| `verum_verify_proposal` | 在审查前对候选编辑集运行同步验证门控（`ARH-001`..`009`、`CBGR-REG-001/002`、`CAP-ESC-001`、`ATS-V-AP-043`）。 |
+| `verum_explain` | 查询编译器、Linter 与验证诊断代码的结构化说明和修复指导。 |
+
 本地客户端使用已公开文档化的提供方协议：
 [Codex app-server 认证与工具](https://learn.chatgpt.com/docs/app-server) ·
 [Antigravity CLI 与 ACP](https://antigravity.google/docs/cli/acp)。
@@ -521,8 +636,9 @@ Studio 会将每次提交的源码与执行回执保存在工作区的 `.verum-s
 
 <StudioShot view="architecture" hydrate="visible" locale="zh" />
 
-Studio 在专用的分析工作进程上运行与 `verum lsp` 相同的 LSP 服务。
-诊断信息对应当前缓冲区，包括未保存的编辑。
+Studio 在专用的分析工作进程上运行与 `verum lsp` 相同的 LSP 服务，并采用**高/低优先级快慢队列**：交互式查询（悬停、补全、签名帮助、导航与语义标记）在快车道上保持即时响应，而全工作区检查与验证在慢车道上运行；文件系统监视器则通过 `didChangeWatchedFiles` 传播外部文件变更。诊断信息对应当前缓冲区，包括未保存的编辑。
+
+在编辑器中，语言服务器驱动**语义标记高亮**（在视觉上区分 `&checked`、`&unsafe`、`deprecated` 与 `async` 符号）、**LSP 代码折叠**、带有实时 `activeParameter` 追踪的**签名帮助**、**内嵌提示**（推导类型与参数名）、**调用层次结构**（**Alt + Shift + H**）、**类型层次结构**、**跳转到类型定义**、**跳转到实现**（**Alt + F12**）、**文档与工作区符号**（**Command/Ctrl + Shift + O** / **Alt + Shift + O**）以及**查找所有引用**（**Shift + F12**）。
 点击编辑器状态栏中的分析指示器可打开 **Diagnostics（诊断）**。
 来自导入声明的诊断会显示依赖文件及其自身的源码范围，而不会在导入文件中添加下划线标记。
 选择一条依赖诊断会打开对应依赖文件，并在选中范围前校验其源码哈希与项目修订版本；源码变更后需要重新分析。
@@ -584,13 +700,10 @@ Studio 会将该选区处的诊断发送给语言服务。
 列表中也可能同时出现重构操作。
 
 选择某项文本编辑即可审查其位置、被移除的文本和插入的文本。
-输入新的符号名称后，按 **F2** 也会打开相同的预览视图。
-**Apply to editor（应用到编辑器）** 会修改缓冲区；请单独保存文件以保留更改。
-**Cancel（取消）** 则保持缓冲区不变。
+输入新的符号名称后，按 **F2** 会打开统一的多文件差异预览视图。
+对于单文件编辑，**Apply to editor（应用到编辑器）** 会更新当前缓冲区，待就绪后再保存；**Cancel（取消）** 则保持缓冲区不变。
 
-Studio 仅接受针对当前打开文件的完整文本编辑。
-如果某项操作需要修改其他文件，Studio 会完整保留该编辑而不予应用。
-如果你在等待响应期间编辑了缓冲区，请重新请求该操作。
+多文件 `F2` 重命名与跨文件重构采用原子化的比较并交换（compare-and-swap）方式应用（`workspace.apply_edits`）：Studio 会校验每个目标文件的预期修订版本、在 `.verum-studio/checkpoints/` 下自动创建应用前检查点、一次性应用所有编辑，并在发生任何修订版本不匹配时干净地回滚，确保磁盘上绝不会残留半成品重命名。如果你在等待响应期间编辑了目标缓冲区，请重新请求该操作。
 
 在 **Diagnostics** 中选择 **Current file**，然后点击过滤器旁的 **Copy visible diagnostics（复制可见诊断）**，可按显示顺序复制报告。
 若要仅收集某个依赖文件中的错误，请选择 **Error** 并在搜索框中输入其路径。
@@ -641,7 +754,7 @@ Studio 在复制前会检查分析结果是否为最新。
 
 共享服务会使用编译器的模块注册表与声明准备流程，针对已捕获的项目源码与本地路径依赖解析模块路径导入。
 **Structure** 会展示已解析的导入绑定和推断出的声明类型；导入的定义可导航至其声明源码，包括穿过别名和重导出（re-export）进行跳转。
-修改依赖项同样会使未修改的消费方失效。
+修改依赖项若改变了导出的接口，会重新检查受影响的消费方；而仅修改函数体的编辑则会通过跨度无关的接口指纹复用已缓存的消费方检查结果，并就地刷新定义跨度。
 在外部发生变更后请使用项目刷新控件；窗口重新获得焦点时也会刷新当前源码分析。
 
 在已保存的项目文件上打开 **Source architecture（源码架构）** 可检查所选模块。
@@ -699,7 +812,7 @@ Studio 拒绝将这些结果与不同的项目修订版本或源码哈希混合�
 编译器检查点会停止被中断的工作，且不会发布成功判定或保留部分类型信息。
 这属于协作式取消，而非实时执行保证。
 打开另一个未变更的已保存源码会复用已打开文档的有效分析结果。
-当所观测的模块输入依然匹配时，无关编辑也会复用已完成的检查；依赖项变更则会触发新的检查。
+当所观测的模块输入依然匹配时，无关编辑也会复用已完成的检查；依赖项中仅修改函数体的编辑会通过跨度无关的接口指纹复用已缓存的消费方检查结果并刷新定义跨度，而无需重新对未变更的消费方执行类型检查；接口变更则会触发受影响依赖方的重新检查。
 超时的分析不属于成功的检查。
 声明/上下文视图是用于探索 Architecture as Type（架构即类型）的源码投影，并不构成与运行时实现一致性的证据。
 有关源码捕获限制与依赖覆盖范围，请参阅 [LSP 分析范围](./lsp.md#diagnostics)。
@@ -711,5 +824,5 @@ Studio 拒绝将这些结果与不同的项目修订版本或源码哈希混合�
 语言检查无法执行任意 LSP 命令或绕过工作区路径限制。
 经审核的 `verum_format` 工具通过同一个格式化器返回绑定修订版本的编辑建议，且不会写入文件；应用提案仍需走独立的审查流程。
 
-MCP 传输、完整的跨模块架构图、原生用例产物导入、交互式调试器单步调试以及持久化会话恢复目前尚未集成到 Studio 中。
+MCP 传输、完整的跨模块架构图、原生用例产物导入以及持久化会话恢复目前尚未集成到 Studio 中。
 现有的终端工具仍作为独立能力提供。

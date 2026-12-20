@@ -4,7 +4,7 @@ title: Копаттерны и коиндукция
 description: "Бесконечные структуры данных через наблюдения — `cofix`, тела-копаттерны и продуктивность."
 locale: "ru"
 canonicalId: "language/copatterns"
-canonicalSha256: "09110830c008e6bd"
+canonicalSha256: "6a92e244d1a2946f"
 slug: "/ru/docs/language/copatterns"
 ---
 
@@ -181,7 +181,7 @@ fn take<T>(s: Stream<T>, n: Int) -> List<T> {
 
 ## Доказательства по бисимуляции {#bisimulation-proofs}
 
-Чтобы доказать равенство двух потоков, нужна бисимуляция: совпадение в `.head` и бисимуляция на двух `.tail`. Верификатор это реализует — `verum_smt::coinductive::CoinductiveChecker` закрывает равенство потоков через Z3 — но сегодня это доступно только из Rust. Поверхностной тактики пока нет: `bisimulation` отсутствует в `grammar/verum.ebnf`, а приведённый ниже блок отклоняется с ошибкой `expected proof step (have, show, suffices, let, obtain, …)`.
+Чтобы доказать равенство двух потоков, нужна бисимуляция: совпадение в `.head` и бисимуляция на двух `.tail`. Верификатор это реализует — `verum_smt::coinductive::CoinductiveChecker` закрывает равенство потоков через формальный верификатор — но сегодня это доступно только из Rust. Поверхностной тактики пока нет: `bisimulation` отсутствует в `grammar/verum.ebnf`, а приведённый ниже блок отклоняется с ошибкой `expected proof step (have, show, suffices, let, obtain, …)`.
 
 Форма, которую должен принять поверхностный синтаксис:
 

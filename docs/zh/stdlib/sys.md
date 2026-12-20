@@ -5,7 +5,7 @@ description: V-LLSI 内核引导 — 直接系统调用、I/O 引擎与平台抽
 status: partial
 locale: "zh"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4a1bffa27eeac245"
+canonicalSha256: "adade1e67479ac63"
 slug: "/zh/docs/stdlib/sys"
 ---
 
@@ -36,7 +36,7 @@ slug: "/zh/docs/stdlib/sys"
 | 字节范围文件锁 | `locking/mod.vr`（`LockHandle` 仿射 RAII） |
 | 崩溃安全持久化 | `durability.vr`（`full_fsync`、`sync_directory`） |
 | 替代运行时 | `embedded.vr`、`no_runtime.vr` |
-| Linux（`@cfg(target_os="linux")`） | `syscall.vr`、`arch.vr`、`errno.vr`、`auxv.vr`、`io.vr`、`mem.vr`、`thread.vr`、`time.vr`、`tls.vr`、`bpf/`（eBPF 映射表 + 程序加载器）。同时支持 x86_64 与 aarch64 — 架构相关的系统调用号位于 `arch.vr` 中并由 `syscall.vr` 重新导出；仅限 x86_64 的传统系统调用（`open`、`stat`、`mkdir` 等）受 `@cfg(target_arch="x86_64")` 条件门控，而可移植的 `*at` 变体（`openat`、`newfstatat`、`mkdirat` 等）在两种架构上均可用。 |
+| Linux（`@cfg(target_os="linux")`） | `syscall.vr`、`arch.vr`、`errno.vr`、`auxv.vr`、`io.vr`、`mem.vr`、`thread.vr`、`time.vr`、`tls.vr`、`bpf/`（直接构建于 `SYS_BPF`、`SYS_PERF_EVENT_OPEN` 与 `SYS_IOCTL` 之上的纯 Verum eBPF 映射表 + 程序加载器）。同时支持 x86_64 与 aarch64 — 架构相关的系统调用号位于 `arch.vr` 中并由 `syscall.vr` 重新导出；仅限 x86_64 的传统系统调用（`open`、`stat`、`mkdir` 等）受 `@cfg(target_arch="x86_64")` 条件门控，而可移植的 `*at` 变体（`openat`、`newfstatat`、`mkdirat` 等）在两种架构上均可用。 |
 | macOS（`@cfg(target_os="macos")`） | `libsystem.vr`、`mach.vr`、`io.vr`、`errno.vr`、`thread.vr`、`time.vr`、`tls.vr` |
 | Windows（`@cfg(target_os="windows")`） | `kernel32.vr`、`ntdll.vr`、`io.vr`、`errno.vr`、`thread.vr`、`time.vr`、`tls.vr`、`ntstatus.vr`、`winsock2.vr` |
 
@@ -710,9 +710,9 @@ implement RawUdpSocket {
 | **`linux/arch`** | **partial** | [core-tests/sys/linux/arch](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/arch) — aarch64 `SYS_*` 调用号（`READ=63`、`WRITE=64`、`CLOSE=57`、`OPENAT2=437`、连续读写编号块、`SYS_FSYNC+1=SYS_FDATASYNC`）。x86_64 值受条件编译门控。 |
 | **`linux/mod`** | **partial** | [core-tests/sys/linux/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/mod) — `PROT_*`/`MAP_*` 互斥性、`MAP_ANON≡MAP_ANONYMOUS`、`errno` 分类、`CLOCK_*` 互异性及跨平台差异检查。AOT 验证需要 Linux 目标平台（`@cfg(target_os="linux")`）。 |
 | **`linux/bpf/error`** | **partial** | [core-tests/sys/linux/bpf/error](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/error) — `BpfError` 8 变体 ADT（`OsError` / `VerifierRejected` / `InvalidAttachType` / `FeatureNotSupported` / `MapTypeMismatch` / `SizeMismatch` / `NotFound` / `UnsupportedHelper`）、`Display`、`Eq` 定律、聚合通道以及感知 errno 的错误类分派。 |
-| **`linux/bpf/map`** | **partial** | [core-tests/sys/linux/bpf/map](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/map) — 已覆盖 `MapType` 判别式单射性与线协议标签、`MapConfig` 边界、描述符字段以及结果/值缓冲区形态。`bpf()` 系统调用 CRUD 需要 Linux 运行器。 |
-| **`linux/bpf/program`** | **partial** | [core-tests/sys/linux/bpf/program](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/program) — 已覆盖 `ProgramType` 与 `AttachType` 判别式、字节码与描述符往返、互异的链接/程序 fd、许可证字段以及验证器/错误结果形态。实时加载与挂载需要 Linux 运行器。 |
-| **`linux/bpf/mod`** | **partial** | [core-tests/sys/linux/bpf/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/mod) — 已覆盖伞形重导出数据契约与 XDP 程序/映射/链接组装。实时 `load_program`、挂载及映射操作需要 Linux 运行器。 |
+| **`linux/bpf/map`** | **partial** | [core-tests/sys/linux/bpf/map](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/map) — 纯 Verum `SYS_BPF` 映射表加载器；已覆盖 `MapType` 判别式单射性与线协议标签、`MapConfig` 边界、描述符字段以及结果/值缓冲区形态。实时 `bpf(2)` 系统调用 CRUD 需要具备 BPF 权限的 Linux 宿主。 |
+| **`linux/bpf/program`** | **partial** | [core-tests/sys/linux/bpf/program](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/program) — 纯 Verum `SYS_BPF` / `SYS_PERF_EVENT_OPEN` / `SYS_IOCTL` 程序加载器与挂载器（对齐 x86_64 与 aarch64 UAPI `<linux/bpf.h>`，零 libc、零 C 垫片）；已覆盖 `ProgramType` 与 `AttachType` 判别式、字节码与描述符往返、互异的链接/程序 fd、许可证字段以及验证器/错误结果形态。实时加载与挂载需要 Linux 宿主。 |
+| **`linux/bpf/mod`** | **partial** | [core-tests/sys/linux/bpf/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/mod) — 已覆盖伞形重导出数据契约以及纯 Verum XDP / TC / 套接字过滤器 / tracepoint / kprobe / cgroup 程序、映射与链接组装。实时 `load_program`、挂载及映射操作需要 Linux 宿主。 |
 | **`windows/ntstatus`** | **unverified** | [core-tests/sys/windows/ntstatus](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/ntstatus) — 覆盖全部四个严重性域的 `NTSTATUS` 常量、严重性位分派（`is_success` / `is_information` / `is_warning` / `is_error`）、位域访问器（`code` / `facility` / `status_code`）、`to_win32_error`、`name()` 以及重试/未找到/拒绝访问分类器。 |
 | **`windows/kernel32`** | **unverified** | [core-tests/sys/windows/kernel32](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/kernel32) — Win32 常量（`MEM_*`、`PAGE_*`、`FILE_*`、`CREATE_*`、`OPEN_*`、`ERROR_*`、`WAIT_*`、标准句柄、`TLS_OUT_OF_INDEXES`）及位掩码互斥性。FFI 绑定（`CreateFileW`、`ReadFile`、`WaitForSingleObject` 等）暂缓至 Windows 运行器。 |
 | **`windows/ntdll`** | **unverified** | [core-tests/sys/windows/ntdll](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/ntdll) — `Handle` 新类型、`OBJ_*` 对象属性标志、标准与 `FILE_*` 访问掩码常量以及 `NtCreateFile` 处置代码。`Nt*` FFI 绑定暂缓至 Windows 运行器。 |
@@ -1061,6 +1061,10 @@ type Mutex   is { ... };
 type Condvar is { ... };
 type SpinLock is { ... };
 ```
+
+#### 纯 Verum Linux eBPF 加载器（`sys.linux.bpf`） {#linux-ebpf-loader}
+
+`core.sys.linux.bpf`（`mod.vr`、`program.vr`、`map.vr`、`error.vr`）直接以纯 Verum 通过原始 `SYS_BPF`、`SYS_PERF_EVENT_OPEN` 与 `SYS_IOCTL` 系统调用实现 Linux eBPF 程序加载、映射表 CRUD（`lookup` / `update` / `delete`）及挂载（XDP、TC、套接字过滤器、tracepoint、kprobe 与 cgroup），严格对齐 x86_64 与 aarch64 的 `<linux/bpf.h>` UAPI——零 libc，零 C/C++ 垫片。
 
 ### macOS（`@cfg(target_os = "macos")`） {#macos-cfg-targetos-macos}
 

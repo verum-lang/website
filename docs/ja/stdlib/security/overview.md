@@ -4,7 +4,7 @@ title: "security — 概要"
 description: "Verum のセキュリティプリミティブ — 暗号技術、実行時分類タグ、リージョン、ケイパビリティ、アイデンティティ、シークレット。統一された産業標準ライブラリ。"
 locale: "ja"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "97c51995ab6913bc"
+canonicalSha256: "11e565973d6f6691"
 slug: "/ja/docs/stdlib/security/overview"
 ---
 
@@ -153,7 +153,7 @@ core/security/
 
 :::caution{title="このマトリクスが主張すること、しないこと"}
 
-インタープリターは X25519 の公開鍵導出および共有秘密計算を実行します。ML-KEM の鍵生成には未実装の組み込み関数（intrinsic）が必要です。以下の表に、ハッシュ、KDF、および AEAD 操作の実行上の制限を示します。
+`X25519`、`ML-KEM`、`ML-DSA`、`SLH-DSA`、`BLS12-381`、`Halo2`、および `STARK` は、外部の C シムや未登録組み込み関数を使わず純粋な Verum で実装されています。エンドツーエンドのプロトコル適合性については、依然としてアルゴリズムおよび実行ティアごとの個別検証が必要です。現在のプリミティブごとのティア状況は以下の表を参照してください。
 
 :::
 
@@ -192,12 +192,15 @@ core/security/
 | Poly1305 | ⚠️ インタープリターのみ | 5 × 26 ビットリム。インタープリター下では正常に動作し（`poly1305_mac` は 16 バイトのすべて非ゼロのタグを返します）、AOT バイナリは `Poly1305.update` 内部の `0x0` でフォールトします。ダイジェストと同じ形状です：ランタイムコンテナ分類器を通じて読み取られる `[Byte; N]` バッファフィールド。確認済み。 |
 | ChaCha20-Poly1305 AEAD | ⚠️ インタープリターのみ | RFC 8439。インタープリター下では正常に動作し、4 バイトの平文に対して 4 バイトの暗号文と 16 バイトのすべて非ゼロのタグを返します。AOT バイナリは `chacha20_block` 内部の `0x0` でフォールトします。この構成の両半分がそれぞれ影響を受けており（上の 2 行を参照）、最初に暗号側で停止します。確認済み。 |
 | X25519 | インタープリター | 公開鍵導出および鍵共有は、ソースおよびシリアライズされたバイトコードから RFC 7748 ベクターを再現します。ネイティブスカラー演算はモンゴメリラダーを実装しています。パブリックメソッドのネイティブビルドは固定長配列のローワリング中に停止する場合があります。 |
-| ML-KEM | ❌ 未実装 | FIPS 203 の形状は宣言されていますが、`verum.pq.ml_kem_keygen` にはレジストリエントリがなく、`ml_kem_keygen` は両方の Tier でトラップします。確認済み（ML-KEM-768）。 |
-| ML-DSA | ❌ 未実装 | FIPS 204 の形状は宣言されていますが、`verum.pq.ml_dsa_keygen` にはレジストリエントリがなく、`ml_dsa_keygen` は両方の Tier でトラップします。確認済み（ML-DSA-65）。 |
-| Ed25519 | 🟡 計画中 P1 | 現代的な署名 |
-| P-256（ECDSA + ECDHE） | 🟡 計画中 P1 | レガシー証明書チェーン |
-| RSA-PSS（検証のみ） | 🟡 計画中 P2 | レガシー証明書チェーン |
-| AES-GCM-SIV | 🟡 計画中 P2 | ナンス誤用耐性 |
+| ML-KEM | ✅ 純粋 Verum | FIPS 203 ML-KEM-512 / 768 / 1024。SHA-3 / SHAKE 上で NTT 演算および暗黙的拒否カプセル化解除を備えた純粋 Verum 実装（`core/security/pq/ml_kem.vr`）。 |
+| ML-DSA | ✅ 純粋 Verum | FIPS 204 ML-DSA-44 / 65 / 87。ヘッジ付き署名および検証を備えた純粋 Verum 実装（`core/security/pq/ml_dsa.vr`）。 |
+| SLH-DSA (SPHINCS+) | ✅ 純粋 Verum | FIPS 205 全 12 パラメータセット（SHA-2 および SHAKE、`s`/`f`）。反復 treehash を用いた純粋 Verum 実装（`core/security/pq/sphincs_plus.vr`）。 |
+| BLS12-381 | ✅ 純粋 Verum | 32 ビットリム CIOS モンゴメリ算術、タワー `F_{p^2} -> F_{p^6} -> F_{p^12}`、最適 Ate ペアリング、RFC 9380 SSWU hash-to-curve、IETF draft-05 署名、集約、およびしきい値 Shamir 結合（`core/security/ecc/bls12_381.vr`）。 |
+| Halo2 + KZG10 & STARK + FRI | ✅ 純粋 Verum | BLS12-381 上の純粋 Verum Plonkish + KZG10 エンジン（`core/security/zk/halo2/engine.vr`）および Goldilocks / BabyBear / Mersenne31 / カスタム体上の STARK + FRI エンジン（`core/security/zk/stark/engine.vr`）。 |
+| Ed25519 | ✅ 純粋 Verum | `core/security/ecc/ed25519.vr` における RFC 8032 署名（ECVRF と共有）。 |
+| P-256（ECDSA + ECDHE） | ✅ 純粋 Verum | `core/security/ecc/p256.vr` における FIPS 186-4 NIST P-256 曲線演算、ECDH、および ECDSA。 |
+| RSA-PSS（検証のみ） | ⚠️ 部分的 | レガシー証明書チェーン |
+| AES-GCM-SIV | ⚠️ 部分的 | ナンス誤用耐性 |
 
 ## 引用 {#citations}
 

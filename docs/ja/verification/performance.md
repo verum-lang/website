@@ -4,7 +4,7 @@ title: パフォーマンスチューニング
 description: "Verum ドキュメント: パフォーマンスチューニング。"
 locale: "ja"
 canonicalId: "verification/performance"
-canonicalSha256: "6683e0e769e6ac98"
+canonicalSha256: "70191d1de16c6b49"
 slug: "/ja/docs/verification/performance"
 ---
 
@@ -164,12 +164,13 @@ verum verify --solver portfolio --timeout 300 <target>
 
 ### 5.2 「CI で証明が遅い」 {#5-2-my-proof-is-slow-in-ci}
 
-双方で `verum smt-info` を確認してください。ソルババージョンのずれは、「ローカルでは速いが CI では遅い」問題の最も一般的な単一原因です。`verum.toml` でソルババージョンを固定してください。
+双方で `verum version --verbose` および `verum smt-info` を確認してください。ツールチェーンのずれや検証予算の相違は、「ローカルでは速いが CI では遅い」問題の最も一般的な原因です。CI で正確な `verum` ツールチェーンリリースを固定し、`Verum.toml` で明示的な `[verify.profiles.ci]` 予算を宣言してください。
 
 ```toml
-[verify.solvers]
-smt-backend-version   = "4.12.2"
-smt-backend-version = "1.0.9"
+[verify.profiles.ci]
+default_strategy  = "formal"
+solver_timeout_ms = 10_000
+total_budget      = "120s"
 ```
 
 ### 5.3 「述語が何の意味も持っていないように見える」 {#5-3-the-predicate-seems-to-mean-nothing}
@@ -272,7 +273,7 @@ Slowest obligations:
 | `VERUM_SOLVER_PROTOCOL` | `--solver-protocol`     | `[→]` 送信行と `[←]` 受信行を stderr にストリーム出力します。 |
 | `VERUM_LSP_MODE`        | `--lsp-mode`            | 検証診断を stdout に改行区切り JSON として出力します。  |
 
-これら 3 つはすべて **pay-for-only-what-you-use（使った分だけのコスト）** です。ソルバは環境変数チェックの段階で診断呼び出しを短絡するため、CI のデフォルト（環境変数未設定）では観測可能なオーバーヘッドが一切発生しません。`verum_smt::backend` と `verum_smt::backend` はどちらも同じ `solver_diagnostics` ヘルパーを通るため、単一の IDE アダプタが特別な分岐なしにどちらのバックエンドの出力も処理できます。
+これら 3 つはすべて **pay-for-only-what-you-use（使った分だけのコスト）** です。検証エンジンは環境変数チェックの段階で診断呼び出しを短絡するため、CI のデフォルト（環境変数未設定）では観測可能なオーバーヘッドが一切発生しません。すべての内部エンジンが同じ `solver_diagnostics` ヘルパーを通るため、単一の IDE アダプタが特別な分岐なしに診断出力を統一的に処理できます。
 
 ### 7.3 往復実行可能なダンプ {#7-3-round-trippable-dumps}
 
@@ -280,9 +281,9 @@ Slowest obligations:
 
 ```bash
 verum verify --dump-smt /tmp/queries src/
-# … クエリが /tmp/queries/smt-backend-query-*.smt2 にダンプされる …
+# … クエリが /tmp/queries/query-*.smt2 にダンプされる …
 
-verum verify --check-smt-formula /tmp/queries/smt-backend-query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/query-00042.smt2
 # sat
 ```
 

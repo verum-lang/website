@@ -3,7 +3,7 @@ title: Добавление `@verify(formal)` к существующей фун
 description: Пошаговое повышение уровня верификации обычной функции.
 locale: "ru"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "5294c8969cfbc4c4"
+canonicalSha256: "642fb694b3cd98a3"
 slug: "/ru/docs/cookbook/adding-verification"
 ---
 
@@ -64,7 +64,7 @@ fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
 Сборка:
 
 ```
-[verify] clamp   ✓ (formal/smt-backend, 6 ms)
+[verify] clamp   ✓ (formal, 6 ms)
 ```
 
 Готово — маршрутизатор возможностей передал задачу в слой SMT, и постусловие

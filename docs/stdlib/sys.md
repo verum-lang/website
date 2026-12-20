@@ -38,7 +38,7 @@ authors, driver writers, and kernel engineers.
 | Byte-range file locking | `locking/mod.vr` (`LockHandle` affine RAII) |
 | Crash-safe persistence | `durability.vr` (`full_fsync`, `sync_directory`) |
 | Alternative runtimes | `embedded.vr`, `no_runtime.vr` |
-| Linux (`@cfg(target_os="linux")`) | `syscall.vr`, `arch.vr`, `errno.vr`, `auxv.vr`, `io.vr`, `mem.vr`, `thread.vr`, `time.vr`, `tls.vr`, `bpf/` (eBPF map+program loader). Supports both x86_64 and aarch64 — architecture-specific syscall numbers live in `arch.vr` and are re-exported by `syscall.vr`; x86_64-only legacy syscalls (`open`, `stat`, `mkdir`, …) are gated behind `@cfg(target_arch="x86_64")`, with the portable `*at` variants (`openat`, `newfstatat`, `mkdirat`, …) available on both. |
+| Linux (`@cfg(target_os="linux")`) | `syscall.vr`, `arch.vr`, `errno.vr`, `auxv.vr`, `io.vr`, `mem.vr`, `thread.vr`, `time.vr`, `tls.vr`, `bpf/` (pure-Verum eBPF map+program loader directly over `SYS_BPF`, `SYS_PERF_EVENT_OPEN`, and `SYS_IOCTL`). Supports both x86_64 and aarch64 — architecture-specific syscall numbers live in `arch.vr` and are re-exported by `syscall.vr`; x86_64-only legacy syscalls (`open`, `stat`, `mkdir`, …) are gated behind `@cfg(target_arch="x86_64")`, with the portable `*at` variants (`openat`, `newfstatat`, `mkdirat`, …) available on both. |
 | macOS (`@cfg(target_os="macos")`) | `libsystem.vr`, `mach.vr`, `io.vr`, `errno.vr`, `thread.vr`, `time.vr`, `tls.vr` |
 | Windows (`@cfg(target_os="windows")`) | `kernel32.vr`, `ntdll.vr`, `io.vr`, `errno.vr`, `thread.vr`, `time.vr`, `tls.vr`, `ntstatus.vr`, `winsock2.vr` |
 
@@ -847,9 +847,9 @@ VBC interpreter) and `verum test --aot` (Tier 2 LLVM AOT).
 | **`linux/arch`** | **partial** | [core-tests/sys/linux/arch](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/arch) — aarch64 `SYS_*` numbers (`READ=63`, `WRITE=64`, `CLOSE=57`, `OPENAT2=437`, consecutive read/write block, `SYS_FSYNC+1=SYS_FDATASYNC`). x86_64 values gated. |
 | **`linux/mod`** | **partial** | [core-tests/sys/linux/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/mod) — `PROT_*`/`MAP_*` disjointness, `MAP_ANON≡MAP_ANONYMOUS`, `errno` classification, `CLOCK_*` distinctness, and cross-platform divergence checks. AOT validation requires a Linux target (`@cfg(target_os="linux")`). |
 | **`linux/bpf/error`** | **partial** | [core-tests/sys/linux/bpf/error](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/error) — `BpfError` 8-variant ADT (`OsError` / `VerifierRejected` / `InvalidAttachType` / `FeatureNotSupported` / `MapTypeMismatch` / `SizeMismatch` / `NotFound` / `UnsupportedHelper`), `Display`, `Eq` laws, aggregation funnels, and errno-aware error-class dispatch. |
-| **`linux/bpf/map`** | **partial** | [core-tests/sys/linux/bpf/map](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/map) — `MapType` discriminant injectivity and wire tags, `MapConfig` boundaries, descriptor fields and result/value-buffer shapes are covered. `bpf()` syscall CRUD requires the Linux runner. |
-| **`linux/bpf/program`** | **partial** | [core-tests/sys/linux/bpf/program](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/program) — `ProgramType` and `AttachType` discriminants, bytecode and descriptor round-trips, distinct link/program fds, license fields and verifier/error result shapes are covered. Live loading and attachment require the Linux runner. |
-| **`linux/bpf/mod`** | **partial** | [core-tests/sys/linux/bpf/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/mod) — umbrella re-export data contracts and XDP program/map/link assembly are covered. Live `load_program`, attachment and map operations require the Linux runner. |
+| **`linux/bpf/map`** | **partial** | [core-tests/sys/linux/bpf/map](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/map) — Pure-Verum `SYS_BPF` map loader; `MapType` discriminant injectivity and wire tags, `MapConfig` boundaries, descriptor fields and result/value-buffer shapes are covered. Live `bpf(2)` syscall CRUD requires a Linux host with BPF permissions. |
+| **`linux/bpf/program`** | **partial** | [core-tests/sys/linux/bpf/program](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/program) — Pure-Verum `SYS_BPF` / `SYS_PERF_EVENT_OPEN` / `SYS_IOCTL` program loader and attacher (x86_64 & aarch64 UAPI `<linux/bpf.h>`, zero libc, zero C shims); `ProgramType` and `AttachType` discriminants, bytecode and descriptor round-trips, distinct link/program fds, license fields and verifier/error result shapes are covered. Live loading and attachment require a Linux host. |
+| **`linux/bpf/mod`** | **partial** | [core-tests/sys/linux/bpf/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/mod) — umbrella re-export data contracts and pure-Verum XDP/TC/socket-filter/tracepoint/kprobe/cgroup program, map, and link assembly are covered. Live `load_program`, attachment and map operations require a Linux host. |
 | **`windows/ntstatus`** | **unverified** | [core-tests/sys/windows/ntstatus](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/ntstatus) — `NTSTATUS` constants spanning all four severity domains, severity-bit dispatch (`is_success` / `is_information` / `is_warning` / `is_error`), bit-field accessors (`code` / `facility` / `status_code`), `to_win32_error`, `name()`, and retry/not-found/access-denied classifiers. |
 | **`windows/kernel32`** | **unverified** | [core-tests/sys/windows/kernel32](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/kernel32) — Win32 constants (`MEM_*`, `PAGE_*`, `FILE_*`, `CREATE_*`, `OPEN_*`, `ERROR_*`, `WAIT_*`, standard handles, `TLS_OUT_OF_INDEXES`) and bitmask disjointness. FFI bindings (`CreateFileW`, `ReadFile`, `WaitForSingleObject`, …) deferred to Windows runner. |
 | **`windows/ntdll`** | **unverified** | [core-tests/sys/windows/ntdll](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/ntdll) — `Handle` newtype, `OBJ_*` object-attribute flags, standard and `FILE_*` access-mask constants, and `NtCreateFile` disposition codes. `Nt*` FFI bindings deferred to Windows runner. |
@@ -1275,6 +1275,15 @@ type Mutex   is { ... };
 type Condvar is { ... };
 type SpinLock is { ... };
 ```
+
+#### Pure-Verum Linux eBPF loader (`sys.linux.bpf`) {#linux-ebpf-loader}
+
+`core.sys.linux.bpf` (`mod.vr`, `program.vr`, `map.vr`, `error.vr`) implements
+Linux eBPF program loading, map CRUD (`lookup` / `update` / `delete`), and
+attachment (XDP, TC, socket filter, tracepoint, kprobe, and cgroup) directly in
+pure Verum over raw `SYS_BPF`, `SYS_PERF_EVENT_OPEN`, and `SYS_IOCTL` syscalls
+matching the x86_64 and aarch64 `<linux/bpf.h>` UAPI—with zero libc and zero
+C/C++ shims.
 
 ### macOS (`@cfg(target_os = "macos")`)
 

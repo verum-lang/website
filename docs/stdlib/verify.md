@@ -218,7 +218,7 @@ deployment time without re-running the SMT solver.
 `core.verify` exposes ergonomic types + macros over the compiler's
 verification pipeline. The pipeline itself is implemented in:
 
-  * `crates/verum_smt/` — SMT solver dispatch (Z3 backend)
+  * `crates/verum_smt/` — solver-agnostic formal verification dispatch
   * `crates/verum_kernel/` — minimal trusted kernel for proof replay
   * `crates/verum_verification/` — VC generation, kernel orchestration
   * `crates/verum_compiler/src/phases/verification_phase.rs` — pipeline integration

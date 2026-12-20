@@ -4,7 +4,7 @@ title: CLI
 description: "Документація Verum: CLI."
 locale: "uk"
 canonicalId: "tooling/cli"
-canonicalSha256: "cccfe58c4a76c66a"
+canonicalSha256: "63f5fd18d5649a43"
 slug: "/uk/docs/tooling/cli"
 ---
 
@@ -403,7 +403,7 @@ JSON закріплений за `schema_version` для архівного ви
 | `--solver-protocol` | Журналювати кожен обмін send/recv із розв'язувачем у stderr із префіксом `[→]` / `[←]`. |
 | `--lsp-mode` | Виводити JSON LSP `Diagnostic` у stdout по одному на рядок. Пригнічує людиночитабельний вивід. |
 | `--interactive-tactic` | REPL тактик у стилі Ltac2 — виводить ціль, приймає тактики по одному рядку за раз. |
-| `--smt-proof-preference BACKEND` | Який бекенд експортує траси доведень для стратегії `Certified`. Типово `smt-backend` (ALETHE, стабільніший). |
+| `--smt-proof-preference FORMAT` | Бажаний формат сертифіката доведення, який експортує стратегія `Certified` (`verum-native \| canonical \| alethe`). Типово `verum-native`. |
 | `--closure-cache` | Увімкнути інкрементальну верифікацію за хешем замикання для кожної теореми. Доведення теорем, чий відбиток + вердикт Ok є в кеші, пропускаються без повторного запуску перевірки SMT/ядра. Див. **[Інструментарій → Інкрементальний кеш](/uk/docs/tooling/incremental-cache)**. |
 | `--closure-cache-root PATH` | Перевизначити корінь кешу (типово `<input.parent>/target/.verum_cache/closure-hashes/`). Має на увазі `--closure-cache`. Стандартне використання в CI — вказати спільний шлях NFS. |
 | `--ladder` | Спрямувати кожну анотацію `@verify(strategy)` через типізований диспетчер 13-рівневих сходів стратегій. Виводить вердикти для кожної теореми (`Closed` / `Open` / `DispatchPending` / `Timeout`) та підсумкові суми. Ненульовий код виходу при `Open` / `Timeout` (справжні збої); `DispatchPending` має інформаційний характер. Див. **[Верифікація → Робочий процес CLI → Сходи](/uk/docs/verification/cli-workflow)**. |

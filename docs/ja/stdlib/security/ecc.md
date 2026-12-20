@@ -4,19 +4,15 @@ title: "ecc — 楕円曲線暗号"
 description: "Ed25519 署名、X25519 ECDH、NIST P-256、ECVRF (RFC 9381)、BLS12-381 ペアリング対応しきい値署名。"
 locale: "ja"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "92b4b17714a76c34"
+canonicalSha256: "359ffa700571f86a"
 slug: "/ja/docs/stdlib/security/ecc"
 ---
 
 # `core.security.ecc` — 楕円曲線暗号 {#core-security-ecc-elliptic-curve-cryptography}
 
-:::caution{title="曲線演算のサポート状況"}
+:::info{title="純粋 Verum による曲線実装"}
 
-`Ed25519.generate_seed()` と `Ecvrf.generate_secret_key()` は、オペレーティングシステムから32バイトを取得します。`Scalar.from_bytes_le()` は BLS12-381 の体元を部分群の位数に対して検証します。`Scalar.random()` は体元をサンプリングし、`BlsSecretKey.generate()` は非ゼロの秘密スカラーをサンプリングします。インタプリタはソースおよびシリアライズされたバイトコード上でこれらの操作を実行します。
-
-Ed25519 の公開鍵導出、署名、検証、およびペアリングには追加の曲線プリミティブが必要です。たとえば `Ed25519.public_key()` は `verum.ed25519.keygen` を必要としますが、これには登録された実装が存在しません。X25519 のコンストラクタ `generate_secret_key()` と `secret_key_from_bytes()` は RFC 7748 のクランプを適用します。`P256.generate_private_key()` は非ゼロの群スカラーをサンプリングし、その32バイトのビッグエンディアン表現を返します。インタプリタでは、`P256.private_key_from_bytes(&raw)` が同じ順序で32バイト配列を読み取ります。この関数は、部分群の位数を `n` として `1` から `n - 1` までのスカラーについて、先頭のゼロを含め全32バイトを保持します。ゼロおよび `n` 以上の値は `P256Error.InvalidPrivateKey` を返します。このチェックにタイミング保証はありません。
-
-インタプリタはソースおよびシリアライズされたバイトコードから X25519 の公開鍵導出と Diffie–Hellman 鍵交換を実行します。これらの公開呼び出しのネイティブコンパイルは、固定配列のローワリング中に停止する場合があります。
+`core.security.ecc` は、**Ed25519**（RFC 8032）、**X25519**（RFC 7748）、**NIST P-256**（FIPS 186-4）、**ECVRF**（RFC 9381）、および **BLS12-381**（IETF draft-05 署名、ペアリング、しきい値集約）の純粋 Verum 実装を、C/C++ シムや未登録組み込み関数なしで提供しています。Tier 1 AOT では、ネイティブ実行に依存する前に、使用するターゲット上で個々の固定配列ローワリングパスを個別に検証してください。
 
 :::
 
@@ -302,11 +298,11 @@ shared = 4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742
 
 | ファイル | 役割 |
 |---|---|
-| `core/security/ecc/ed25519.vr`   | Ed25519 署名 — サーフェス + 組み込みディスパッチ |
-| `core/security/ecc/p256.vr`      | NIST P-256 — サーフェス + 組み込みディスパッチ |
-| `core/security/ecc/x25519.vr`    | Curve25519 / X25519 — サーフェス + 組み込みディスパッチ |
-| `core/security/ecc/vrf.vr`       | RFC 9381 準拠の ECVRF-EDWARDS25519-SHA512-TAI |
-| `core/security/ecc/bls12_381.vr` | BLS12-381 群演算 + ペアリング + IETF 署名 + しきい値署名 |
+| `core/security/ecc/ed25519.vr`   | 純粋 Verum 製 Ed25519 署名（RFC 8032） |
+| `core/security/ecc/p256.vr`      | 純粋 Verum 製 NIST P-256 ECDH および ECDSA（FIPS 186-4） |
+| `core/security/ecc/x25519.vr`    | Curve25519 / X25519 モンゴメリラダー ECDH（RFC 7748） |
+| `core/security/ecc/vrf.vr`       | 純粋 Verum 製 RFC 9381 準拠 ECVRF-EDWARDS25519-SHA512-TAI |
+| `core/security/ecc/bls12_381.vr` | 純粋 Verum 製 BLS12-381 群演算、最適 Ate ペアリング、IETF 署名およびしきい値署名 |
 
 ## 関連モジュール {#related-modules}
 
@@ -397,7 +393,7 @@ BLS12-381 は、短い署名としきい値署名・集約署名の合成を必�
 
 ### 曲線の概要 {#curve-summary}
 
-* 素体 𝔽_p、p ≈ 2²⁸¹（古典セキュリティ約128ビット）。
+* 素体 𝔽_p、p ≈ 2³⁸¹（古典セキュリティ約128ビット）。
 * G1: 位数 r ≈ 2²⁵⁵ の E(𝔽_p) の素数位数部分群。圧縮点: **48 B**。
 * G2: 同じ位数 r の E'(𝔽_p²) の素数位数部分群。圧縮点: **96 B**。
 * GT: 𝔽_p¹² における r 乗根。ペアリングの終域。**576 B** (12 × 48 B)。
@@ -466,9 +462,13 @@ let group_sig = threshold_combine(&shares, threshold)?;
 
 `G1Point.hash_to_curve(msg, dst)` および `G2Point.hash_to_curve(msg, dst)` は RFC 9380 §8.8.{1,2}（SSWU + XMD:SHA-256）を実装しています。DST タグは IETF ドラフト §4.2.3 に準拠して `BlsCipherSuite.dst()` により固定されています。
 
-### バックエンド {#backend}
+### 純粋 Verum 実装 {#pure-verum-implementation}
 
-BLS API は群演算およびペアリングのための操作を宣言しています。公開鍵導出、署名、検証にはそれらの操作の実装が必要です。スカラーコンストラクタおよびサンプラーは独立して実行されます。
+`core/security/ecc/bls12_381.vr` は、FFI ゼロ、C/C++ シムゼロ、未登録組み込み関数ゼロの完全な **100% 純粋 Verum** 実装です。
+
+- **体および拡大体タワー演算**：`UInt64` 上の 32 ビットリム CIOS モンゴメリ算術（`F_p` 用 12 リム、`F_r` 用 8 リム）および完全な拡大体タワー `F_{p^2} -> F_{p^6} -> F_{p^12}`。
+- **群法則と部分群チェック**：完全射影座標による `E_1` / `E_2` 加算公式、高速な `G1` / `G2` 部分群所属検査、および 11-同種写像／3-同種写像マップと余因子除去を備えた RFC 9380 SSWU hash-to-curve。
+- **ペアリングと署名**：最適最終べき乗を備えた最適 Ate マルチペアリング、IETF draft-05 BLS 署名／検証、所有証明（`prove_possession` / `verify_possession`）、署名および公開鍵の集約、ならびに `t`-of-`n` Shamir しきい値復元（`threshold_combine`）。
 
 ### 参考文献 {#references-2}
 

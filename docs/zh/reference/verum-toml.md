@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum 文档：Verum.toml。"
 locale: "zh"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "41db79294b2aa05e"
+canonicalSha256: "a695a89845d022c7"
 slug: "/zh/docs/reference/verum-toml"
 ---
 
@@ -100,33 +100,39 @@ CLI 支持 `verum build --features gpu` 和 `--all-features`。发布流程会�
 
 ```toml
 [build]
-target        = "native"             # 或目标三元组
-opt_level     = 2                    # 0-3
-incremental   = true
-lto           = false                # 此处为布尔值；策略配置请使用 [lto]
-codegen_units = 16
-panic         = "unwind"             # unwind | abort
+target            = "native"         # 或目标三元组
+opt_level         = 2                # 0-3
+incremental       = true
+lto               = false            # 此处为布尔值；策略配置请使用 [lto]
+codegen_units     = 16
+panic             = "unwind"         # unwind | abort
+windows_subsystem = "console"        # console | gui（仅限 Windows PE；CLI --windows-subsystem 覆盖此项）
+strict_codegen    = false            # 将缺陷类宽容跳过提升为硬性错误（--strict-codegen 覆盖此项）
 ```
+
+`windows_subsystem` 控制 Windows PE 可执行文件在启动时是否分配控制台窗口（`/SUBSYSTEM:CONSOLE` 对比 `/SUBSYSTEM:WINDOWS`），在非 Windows 目标上会被忽略。优先级顺序为：`--windows-subsystem`、`[build].windows_subsystem`、`fn main` 上的源码级 `@gui` / `@console` 属性，最后默认为 `console`。
+
+`strict_codegen = true` 会将 VBC 降级期间的缺陷类宽容跳过提升为硬性构建错误，同时保持对不可约简跳过的容忍。优先级顺序为：`VERUM_STRICT_CODEGEN=1`、`--strict-codegen`、`[build].strict_codegen`，最后默认为 `false`。
 
 ## `[profile.dev]`、`[profile.release]`、`[profile.test]`、`[profile.bench]` {#profile-dev-profile-release-profile-test-profile-bench}
 
-按构建配置档进行的覆盖设置。每个配置档包含：
+按构建配置档进行的覆盖设置。共有四个子表——`[profile.dev]`、`[profile.release]`、`[profile.test]` 与 `[profile.bench]`——每个子表均包含相同的十个可选键：
 
 ```toml
 [profile.release]
 tier             = "1"               # "0" 解释器 | "1" AOT（接受别名）
 verification     = "certified"       # 参见下方“验证级别”表
-opt_level        = 3
+opt_level        = 3                 # 0..3
 debug            = false
 debug_assertions = false
 overflow_checks  = false
 lto              = true
 incremental      = false
-codegen_units    = 1
-cbgr_checks      = "optimized"       # all | optimized | proven
+codegen_units    = 1                 # 省略则由编译器自行选择
+cbgr_checks      = "optimized"       # all | optimized | proven | audit-points
 ```
 
-`tier` 接受字符串 `"0"`、`"interpreter"`、`"interp"` 表示解释器模式，以及 `"1"`、`"aot"`、`"release"`、`"native"` 表示 AOT（预先编译）模式。
+`tier` 接受字符串 `"0"`、`"interpreter"`、`"interp"` 表示解释器模式，以及 `"1"`、`"aot"`、`"release"`、`"native"` 表示 AOT（预先编译）模式。`cbgr_checks` 采用短横线命名法（kebab-case），与[三层引用模型](/zh/docs/language/cbgr)对应：`optimized` 允许逃逸分析消除其可证明安全的检查，`proven` 仅检查无法证明的部分，而 `audit-points` 将检查限制在边界点。每个键和每个子表均为可选；省略 `[profile.release]` 时将回退至编译器的发布默认配置。
 
 ### 验证级别——十四级策略阶梯 {#verification-levels-fourteen-strategy-ladder}
 
@@ -180,6 +186,7 @@ cache_ttl               = "30d"           # 驱逐超过此期限的条目
 
 # 共享 CI 缓存 — S3 或 Redis，跨运行读写证明。
 distributed_cache       = "s3://my-bucket/verify-cache"
+distributed_cache_trust = "signatures"    # all | signatures | signatures_and_expiry
 
 # 按模块覆盖：作用域比顶层 [verify] 更窄。
 [verify.modules."crypto.signing"]
@@ -211,54 +218,23 @@ total_budget            = "60s"
 
 人类可读的时长格式：`s`、`m`、`h`、`d` 后缀（或裸整数 = 秒）。
 
-### `[verify.solver]` — 求解器调优 {#verify-solver-solver-tuning}
+### `[verify.solver]` — 验证引擎调优 {#verify-solver-verification-engine-tuning}
 
-直接透传至后端配置（`Z3Config`、`Cvc5Config`）以及中间验证器配置——完整矩阵以及每项设置所触及的求解器适配器参数作用域，请参阅[架构 → SMT 集成 → 配置旋钮](/zh/docs/architecture/smt-integration#configuration-knobs)。
+面向 Verum 形式化验证各子系统（量词消去、插值、静态边界消除、互模拟、分离逻辑、不可满足核心提取、优化、并行组合求解以及跨构建验证缓存）的求解器无关配置表。完整矩阵与参数作用域请参阅[架构 → SMT 集成 → 配置旋钮](/zh/docs/architecture/smt-integration#configuration-knobs)。底层求解器引擎属于编译器内部实现，不通过特定于厂商的清单节进行配置。
 
 :::info{title="此处的键名拼写错误会直接报错，而非被默默忽略"}
 `[verify.solver]` 及其子表在反序列化时启用了 `deny_unknown_fields`。若写成 `[verify.solver.sep-logic]`（连字符）或 `max_unfoldng_depth`，将会直接导致清单解析失败并指出错误字段，而不会被静默丢弃。
 
 有两点推论值得注意：
 
-* **允许部分配置表。** 每个字段都有默认值，因此 `[verify.solver.qe] simplify_level = 0` 会让该表的其余六个键——以及其他九个表——保持原样。
-* **配置值会在早期一次性读取。** `verum build` 和 `verum verify` 会在任何验证工作开始之前安装这一配置块；求解器层会拒绝后续重复安装，以免出现一个组件使用清单配置而另一个组件使用默认值的分裂状态。
-
-`verum_smt` 自身的 Rust 文档注释中出现了 `[smt]`、`[smt.fallback]`、`[smt.portfolio]` 和 `[smt.validation]`。它们并**不是**项目清单中的替代写法：那个加载器（`SmtConfig::from_toml_file`）读取的是独立文件，且仅由一个示例程序调用。在 `Verum.toml` 中，正确的配置表面是 `[verify.solver.*]`。
+* **允许部分配置表。** 每个字段都有默认值，因此 `[verify.solver.qe] simplify_level = 0` 会让该表的其余六个键——以及兄弟配置表——保持原样。
+* **配置值会在早期一次性读取。** `verum build` 和 `verum verify` 会在任何验证工作开始之前安装这一配置块；验证层会拒绝后续重复安装，以免出现一个组件使用清单配置而另一个组件使用默认值的分裂状态。
 :::
 
 ```toml
 [verify.solver]
-# 求解器选择
-backend                 = "auto"          # auto | auto | portfolio | capability_router
-
-# Z3 上下文调优 — `verum_smt::z3_backend::Z3Config`
-[verify.solver.z3]
-enable_proofs           = true
-minimize_cores          = true
-enable_interpolation    = false
-global_timeout_ms       = 30_000          # 上下文级上限 (Config::set_timeout_msec)
-memory_limit_mb         = 8_192           # 进程全局 (set_global_param)
-enable_mbqi             = true
-enable_patterns         = true
-random_seed             = 42              # 可复现性 (smt.random_seed)
-auto_tactics            = true            # auto_config Config 参数
-
-# cvc5 适配器调优 — `verum_smt::cvc5_backend::Cvc5Config`
-# （此处曾重复了上方的 `[verify.solver.smt-backend]` 表头，
-#  这会导致重复键错误：字段不同的两个后端不能共享同一个表）
-[verify.solver.cvc5]
-logic                   = "ALL"           # ALL | QF_LIA | QF_LRA | QF_BV |
-                                          # QF_NIA | QF_NRA | QF_AX |
-                                          # QF_UFLIA | QF_AUFLIA
-timeout_ms              = 30_000          # tlimit-per
-incremental             = true
-produce_models          = true
-produce_proofs          = true
-produce_unsat_cores     = true
-preprocessing           = true            # preprocess-only=false
-quantifier_mode         = "auto"          # none | ematching | cegqi | mbqi | auto
-random_seed             = 42
-verbosity               = 0               # 0–5，在 5 处饱和
+# 策略分派模式
+backend                 = "auto"          # auto | portfolio | capability_router
 
 # 量词消去
 [verify.solver.qe]
@@ -334,7 +310,7 @@ max_lemmas_per_exchange = 10
 enable_cube_and_conquer = false
 cubes_per_worker        = 4
 
-# 验证缓存（跨构建 SMT 结果复用）
+# 验证缓存（跨构建验证结果复用）
 [verify.solver.cache]
 max_size                = 2_000           # 条目数
 max_size_bytes          = "500MB"
@@ -345,11 +321,11 @@ min_conflicts_to_cache  = 100
 min_solve_time_ms       = 100
 ```
 
-:::tip{title="求解器参数作用域规范"}
-本节中的每个可调参数都连接到 SMT 层内的特定作用域（进程全局、按上下文或按查询）。这种映射不可互换——在错误的作用域设置参数可能会静默变成空操作。验证器会为每个键选择正确的作用域，而[验证 → 求解器调优 → 参数作用域规范](/zh/docs/verification/solver-tuning#parameter-scope-discipline)中的操作手册记录了清单所暴露的每一个配置项。
+:::tip{title="验证参数作用域规范"}
+本节中的每个可调参数都连接到验证层内的特定作用域（进程全局、按上下文或按查询）。这种映射不可互换——在错误的作用域设置参数可能会静默变成空操作。验证器会为每个键选择正确的作用域，而[验证 → 求解器调优 → 参数作用域规范](/zh/docs/verification/solver-tuning#parameter-scope-discipline)中的操作手册记录了清单所暴露的每一个配置项。
 :::
 
-### 回顾：清单配置如何传递至求解器 {#recap-how-the-manifest-reaches-the-solver}
+### 回顾：清单配置如何传递至验证器 {#recap-how-the-manifest-reaches-the-verifier}
 
 当你在 `verum.toml` 中设置一个值时，完整的传递链路如下：
 
@@ -361,15 +337,12 @@ verum_smt::config::install(…)   ← 仅安装一次，早于任何验证工作
 子系统构造函数 (QuantifierEliminator::new, StaticVerifier,
                 SeparationLogic::new, SepLogicEncoder::new)
     ↓ (由验证器方法读取)
-后端配置 (verum_smt::z3_backend::Z3Config,
-          verum_smt::cvc5_backend::Cvc5Config)
-    ↓ (按次调用装配到每个新求解器实例)
-适配器参数 / SMT-LIB 选项
+内部验证引擎配置
+    ↓ (按次调用装配到每个新查询上下文)
+按次查询的验证器参数
 ```
 
 `Default::default()` 刻意**不会**经由已安装的配置进行重路由——只有 `new()` 构造函数会读取它。因此无论其他地方的清单如何配置，请求字面默认值的测试或调用方仍会获得原始默认值。
-
-本页的早期修订版曾声称已对链路中的每个字段完成“已设置但从未读取”的审计。那次审计实际衡量的是第一条箭头之后的路径，而没有检验第一条箭头本身——而恰恰是那第一条箭头当时并不存在。
 
 ## `[workspace]` {#workspace}
 
@@ -495,6 +468,7 @@ forbid_stdlib_extern = false
 differential     = false             # VBC 与 LLVM AOT 必须结果一致
 property_testing = true
 proptest_cases   = 256
+property_seed    = "0x40bcc236d2644c70" # 可选 64 位十六进制回放种子（-Z test.property_seed=<hex>）
 fuzzing          = false
 timeout_secs     = 60
 parallel         = true
@@ -637,28 +611,6 @@ require_verify_on_refined_fn = true
 
 完整 schema、全部旋钮、所有预设以及优先级栈：
 **[参考 → Lint 配置](/zh/docs/reference/lint-configuration)**。
-
-## `[profile]` — 按构建类型划分的编译设置 {#profile-per-build-kind-compilation-settings}
-
-四个子表，分别对应一种构建类型：`[profile.dev]`、`[profile.release]`、`[profile.test]`、`[profile.bench]`。每个子表都包含相同的十个键。
-
-```toml
-[profile.release]
-tier              = "1"          # "0"（解释器）| "1"（AOT）
-verification      = "static"     # none | runtime | static | fast
-opt_level         = 3            # 0..3
-debug             = false
-debug_assertions  = false
-overflow_checks   = false
-lto               = true
-incremental       = false
-codegen_units     = 1            # 省略则由编译器自行选择
-cbgr_checks       = "optimized"  # all | optimized | proven | audit-points
-```
-
-`tier` 写作字符串 `"0"` 或 `"1"`；`"interpreter"`、`"interp"`、`"aot"`、`"release"` 和 `"native"` 是受支持的别名。`verification` 使用小写；`cbgr_checks` 使用短横线命名法（kebab-case），与[三层引用模型](/zh/docs/language/cbgr)相对应——`optimized` 允许逃逸分析消除其可证明安全的部分，`proven` 仅检查无法证明的部分，而 `audit-points` 则将检查限制在边界点上。
-
-每个键都是可选的，每个子表也都是可选的：缺省 `[profile.release]` 时将使用编译器默认值，这正是 `verum build --release` 当前所采用的配置。
 
 ## `[lsp]` {#lsp}
 

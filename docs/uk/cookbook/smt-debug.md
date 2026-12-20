@@ -3,7 +3,7 @@ title: Налагодження збою SMT
 description: "Коли розв'язувач не може довести ваше зобов'язання — покроковий посібник із діагностики."
 locale: "uk"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "286e11c6ea7377dd"
+canonicalSha256: "e498a9611cf152aa"
 slug: "/uk/docs/cookbook/smt-debug"
 ---
 
@@ -20,7 +20,7 @@ slug: "/uk/docs/cookbook/smt-debug"
 | `unsat` | зобов'язання істинне | нічого — компіляція триває |
 | `sat` + контрприклад | **хибне** — зобов'язання можна порушити | виправте код або послабте контракт |
 | `unknown` | не вдалося вирішити вчасно / занадто складно | спростіть зобов'язання |
-| timeout | не завершилося за `smt_timeout_ms` | спростіть або збільште бюджет часу |
+| timeout | не завершилося за `solver_timeout_ms` | спростіть або збільште бюджет часу |
 
 ### Читання контрприкладу {#read-the-counter-example}
 
@@ -66,16 +66,18 @@ $ VERUM_TRACE_PROOFS=1 verum verify src/stack.vr
 однаково: мету, яка *складна*, та мету, яка *необмежена*, бо її
 предикат так і не рефлектувався.
 
-Наразі немає прапорця, який записує згенерований SMT-LIB на диск.
+Використовуйте `verum verify --dump-smt <DIR>`, щоб зберегти згенеровані
+запити SMT-LIB для офлайн-інспекції, та `--check-smt-formula <FILE>`, щоб
+відтворити окремий запит.
 
 Виміряйте час кожного зобов'язання:
 
 ```bash
 $ verum analyze --refinement
  obligation                          routed      ms   result
- stack.push/postcond#1              smt-backend           8   unsat
- stack.push/postcond#2              smt-backend         340   unsat   ← повільно
- stack.merge/postcond#3             smt-backend        72   unsat
+ stack.push/postcond#1              formal                8   unsat
+ stack.push/postcond#2              formal              340   unsat   ← повільно
+ stack.merge/postcond#3             formal               72   unsat
  stack.balance/postcond#1           portfolio  800   unknown  ← проблема
 ```
 

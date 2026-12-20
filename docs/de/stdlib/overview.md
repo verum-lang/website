@@ -4,7 +4,7 @@ title: Überblick über die Standardbibliothek
 description: "Eine kohärente Verum-Standardbibliothek — 53 Kernmodule in einer 9-Ringe-Abhängigkeitshierarchie, schneller Aufgabenindex, semantische Typen und Laufzeitverfügbarkeit."
 locale: "de"
 canonicalId: "stdlib/overview"
-canonicalSha256: "752cb2c63d1ea19e"
+canonicalSha256: "c3e073f8a65f9c6c"
 slug: "/de/docs/stdlib/overview"
 ---
 
@@ -272,16 +272,20 @@ Das Standard-Baking des Archivs `runtime.vbca` schließt `embedded`- und `none`-
 | `core.intrinsics.lowlevel.{x86_64, aarch64}` | `@cfg(target_arch = "...")` | Architekturspezifische Intrinsics; `@llvm_only`-Elemente erfordern Stufe 1 AOT. |
 | `core.term.raw.{termios, wincon}` | `@cfg(any(target_os = "linux", target_os = "macos"))` / `@cfg(target_os = "windows")` | Plattformspezifische Raw-Terminal-Backends. |
 
-### Module mit teilweise laufzeitgestubbten Teilbäumen {#modules-with-partial-runtime-stubbed-subtrees}
+### Domänenimplementierungen in reinem Verum und verbleibende partielle Lowerings {#pure-verum-domain-implementations-and-remaining-partial-lowerings}
 
-Vier Module stellen vollständige typisierte Verum-Oberflächen bereit, deren zugrunde liegender Transport, kryptografischer Beschleuniger oder Builtin-Lowering zur Laufzeit noch teilweise gestubbt ist:
+Domänenmodule, die zuvor hinter externen Bindings gestubbt waren, liefern nun Implementierungen in reinem Verum aus, die direkt in `runtime.vbca` kompiliert werden:
 
-| Modul | Teilweise gestubbte Teilbäume | Aktueller Status |
+- **`core.security`**: BLS12-381-Pairings und Schwellenwertsignaturen, ML-KEM (FIPS 203), ML-DSA (FIPS 204), SLH-DSA / SPHINCS+ (FIPS 205), Halo2 + KZG10, STARK + FRI, SPIFFE Workload API (gRPC/HTTP/2 über Unix-Domain-Sockets) und Secrets-Clients in reinem Verum.
+- **`core.net`**: QUIC- (`core.net.quic`) und HTTP/3-Transportstacks (`core.net.h3`, `core.net.http3`), Framing, QPACK sowie TLS-1.3-Record- und Handshake-Schichten in reinem Verum.
+- **`core.mesh`**: Envoy-xDS-v3-ADS-Client (`core.mesh.xds.client` über `core.net.http2` + `core.protobuf.wire`) sowie Kubernetes-REST- / Gateway-API-v1-Client (`core.mesh.k8s` über `core.net.http1_client` + `core.net.tls` + `core.encoding.json`) in reinem Verum.
+
+Verbleibende partielle Laufzeit-Lowerings:
+
+| Modul | Partieller Teilbaum | Aktueller Status |
 | --- | --- | --- |
-| [`core.security`](/de/docs/stdlib/security) | Beschleunigte/Verifizierer-Pfade für BLS12-381, SPIFFE-Workload-API-Transport, Clients für HashiCorp Vault / AWS Secrets Manager / GCP Secret Manager, Halo2- / STARK-ZK-Prover-Backends sowie Laufzeit-Intrinsics für ML-DSA / ML-KEM / SPHINCS+ (`SLH-DSA`) | Reine Verum-Datenmodelle, Codecs und Referenzalgorithmen kompilieren in `runtime.vbca`; externe Diensttransporte und Hardware-/Prover-Intrinsic-Backends bleiben partiell. |
-| [`core.net`](/de/docs/stdlib/net) | Transporttreiber für QUIC-Verbindungen/-Streams (`core.net.quic`) und HTTP/3-Client/-Server (`core.net.h3`, `core.net.http3`) | Reine Verum-Frame-, Paket-, Header- und QPACK-Wire-Codecs sind vorhanden; durchgängige QUIC/HTTP/3-Transportbindungen bleiben partiell. |
-| [`core.mesh`](/de/docs/stdlib/mesh) | Kubernetes-API-Client (`core.mesh.k8s`) und Envoy-xDS-v3-ADS-Client (`core.mesh.xds.client`) | Typisierte CRD- und xDS-Ressourcenmodelle kompilieren; Live-Control-Plane-Transportbindungen bleiben partiell. |
 | [`core.math`](/de/docs/stdlib/math) | `core.math.cubical` (`@builtin_unglue`) | Oberfläche für kubische Typtheorie kompiliert; Laufzeit-Lowering für `@builtin_unglue`-Extraktion bleibt partiell. |
+| [`core.net`](/de/docs/stdlib/net) | `core.net.quic.transport.batch_io` | Optionale OS-Batch-UDP-Fast-Path-Intrinsics (`sendmmsg`/`recvmmsg`) bleiben partiell; reguläre Einzel-Datagramm-QUIC-I/O läuft in reinem Verum. |
 
 Konsultieren Sie die [Statuskonvention](/de/docs/stdlib/status-convention) und das Statuspanel des jeweiligen Moduls, bevor Sie sich auf einen bestimmten Backend-Pfad verlassen.
 

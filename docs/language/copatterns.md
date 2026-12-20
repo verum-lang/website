@@ -219,7 +219,7 @@ side of the definition.
 To prove two streams equal you need bisimulation: agreement on `.head`,
 and a bisimulation on the two `.tail`s. The verifier implements it —
 `verum_smt::coinductive::CoinductiveChecker` discharges stream equality
-through Z3 — but it is reachable only from Rust today. There is no
+through the formal verifier — but it is reachable only from Rust today. There is no
 surface tactic: `bisimulation` appears nowhere in `grammar/verum.ebnf`,
 and the block below is rejected with `expected proof step (have, show,
 suffices, let, obtain, …)`.

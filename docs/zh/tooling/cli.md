@@ -4,7 +4,7 @@ title: "命令行界面 (CLI)"
 description: "Verum 文档：命令行界面 (CLI)。"
 locale: "zh"
 canonicalId: "tooling/cli"
-canonicalSha256: "cccfe58c4a76c66a"
+canonicalSha256: "63f5fd18d5649a43"
 slug: "/zh/docs/tooling/cli"
 ---
 
@@ -287,7 +287,7 @@ verum fmt [--check]
 | `--solver-protocol` | 在 stderr 上记录每次求解器收发，前缀为 `[→]` / `[←]`。 |
 | `--lsp-mode` | 在 stdout 上输出 LSP `Diagnostic` JSON，每行一条。抑制人类可读输出。 |
 | `--interactive-tactic` | Ltac2 风格策略 REPL——打印目标，按行接收策略输入。 |
-| `--smt-proof-preference BACKEND` | 为 `Certified` 策略导出证明轨迹的后端。默认为 `smt-backend`（ALETHE，更稳定）。 |
+| `--smt-proof-preference FORMAT` | `Certified` 策略导出证明证书时偏好的格式（`verum-native \| canonical \| alethe`）。默认为 `verum-native`。 |
 | `--closure-cache` | 启用按定理闭包哈希的增量验证。指纹与 Ok 判定已缓存的定理证明将直接跳过，不再调用 SMT/内核重新检查。见 **[工具链 → 增量缓存](/zh/docs/tooling/incremental-cache)**。 |
 | `--closure-cache-root PATH` | 覆盖缓存根目录（默认 `<input.parent>/target/.verum_cache/closure-hashes/`）。隐含启用 `--closure-cache`。标准 CI 用法是将其指向共享 NFS 路径。 |
 | `--ladder` | 将每个 `@verify(strategy)` 注解路由至强类型的 13 策略阶梯派发器。输出按定理划分的判定（Closed / Open / DispatchPending / Timeout）及汇总统计。出现 Open / Timeout 时返回非零退出码（真正失败）；DispatchPending 为提示性结果。见 **[验证 → CLI 工作流 → 阶梯](/zh/docs/verification/cli-workflow)**。 |

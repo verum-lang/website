@@ -4,7 +4,7 @@ title: "Motifs"
 description: "Documentation Verum : Motifs."
 locale: "fr"
 canonicalId: "language/patterns"
-canonicalSha256: "d9d13c1283f3c6c7"
+canonicalSha256: "f7fd6bc2353aa29c"
 slug: "/fr/docs/language/patterns"
 ---
 
@@ -449,7 +449,7 @@ quel que soit le vérificateur vers lequel l’orchestrateur achemine.
 | `warn_all_guarded` | `true`  | Lorsque chaque motif d’un `match` non vide porte une garde, émet l’avertissement W0603 `AllGuarded` dans la liste `warnings` du résultat. |
 | `use_refinement`   | `true`  | Achemine les types raffinés (`Int{x: x > 0}`, etc.) via l’analyse sensible aux raffinements qui élimine les cas impossibles. |
 | `use_smt_guards`   | `false` | Interrupteur principal du chemin de vérification des gardes adossé à SMT. Ce chemin exige également que `guard_verifier` soit `Some` (les appelants injectent depuis `verum_smt::exhaustiveness_backend::SmtGuardVerifier`). |
-| `smt_timeout_ms`   | `100`   | Transmis à `SmtGuardConfig.timeout_ms` lorsque le chemin SMT s’exécute. |
+| `solver_timeout_ms` | `100`   | Transmis à `SmtGuardConfig.timeout_ms` lors de la vérification formelle des gardes. |
 | `guard_verifier`   | `None`  | `&dyn GuardVerifier` injecté en option. Le trait vit dans `verum_types` ; les implémentations d’adaptateurs concrètes vivent dans `verum_smt`. |
 
 #### `CacheConfig` {#cacheconfig}

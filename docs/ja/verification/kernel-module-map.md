@@ -5,7 +5,7 @@ description: "`kernel` クレート内の各モジュールの役割、担う信
 slug: "/ja/docs/verification/kernel-module-map"
 locale: "ja"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "db02cf88d0e0f1e6"
+canonicalSha256: "2c99eefaea56449e"
 ---
 
 # カーネルモジュールマップ {#kernel-module-map}
@@ -94,7 +94,7 @@ canonicalSha256: "db02cf88d0e0f1e6"
 |--------|------|
 | `verification_goal` | 統合型 `VerificationGoal` — 関数コントラクト、定理命題、および篩型述語を網羅する単一の検証インターフェース。 |
 | `separation_logic` | ヒープ認識分離論理プリミティブ — 状態を持つプログラム向けの検証インターフェース（[分離論理](./separation-logic.md)）。 |
-| `cert` | バックエンド固有の証明トレースと義務ハッシュを運ぶ `SmtCertificate` エンベロープ（スキーマバージョン管理済み）。Z3 / CVC5 / E / Vampire / Alt-Ergo を **TCB から外す**仕組みであり、バグのあるソルバーによる不正な証明は受理済み定理に漏洩することなくリプレイ時に失敗します。 |
+| `cert` | 証明トレースと義務ハッシュを運ぶ `SmtCertificate` エンベロープ（スキーマバージョン管理済み）。自動ソルバーや証明探索器を **TCB から外す**仕組みであり、バグのあるエンジンによる不正な証明は受理済み定理に漏洩することなくリプレイ時に失敗します。 |
 | `intrinsic_dispatch` | 組み込み診断ディスパッチ。計算されたフラグと引用は構造的証拠を生成しますが、アノテーションで名付けられた定理を証明するものではありません。 |
 | `inductive` | 帰納型登録 + 厳密正値性ウォーカー（`K-Pos`）。 |
 | `infer` | より広範なカーネルインターフェース向けの型推論機構。 |
@@ -176,7 +176,7 @@ canonicalSha256: "db02cf88d0e0f1e6"
 |--------|------|
 | `tactic_elaborator` | タクティクから証明項へのエラボレーション — Verum 証明本体（`proof { ... }` ブロック）を `CoreTerm` 経由でカーネル検査可能な `Certificate` 値に接続します。 |
 | `tactics_industrial` | 産業グレードのタクティクインフラストラクチャ — SMT への委譲**ではなく**、決定手続きまたは構造的帰納法によってサブゴールを閉じる本番用タクティク（`lia` / `decide` / `induction` / `congruence` / `eauto` / …）。 |
-| `proof_tree` | Z3 `(proof …)` および CVC5 ALETHE 証明形式の消費のための `KernelProofNode` + Phase-2 証明木リプレイ基盤。 |
+| `proof_tree` | Verum ネイティブ、正規（canonical）、および ALETHE 証明形式の消費のための `KernelProofNode` + 証明木リプレイ基盤。 |
 | `proof_view` | 対話型証明状態エクスプローラー — カーネルの推論木をステップ実行するための現在のインターフェース。 |
 | `mechanisation_roadmap` | HTT + Adámek-Rosický 機械化ロードマップマニフェスト — 引用された admit から完全にカーネル検査済みの解消（discharge）への軌道を固定する V0 アルゴリズミックカーネル規則。 |
 

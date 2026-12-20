@@ -5,7 +5,7 @@ description: Першокласний API верифікації для коду
 status: regression-only
 locale: "uk"
 canonicalId: "stdlib/verify"
-canonicalSha256: "6264fef8580c511a"
+canonicalSha256: "ba29310b6e06fe1d"
 slug: "/uk/docs/stdlib/verify"
 ---
 
@@ -221,7 +221,7 @@ Proven::replay` — це канонічний спосіб повторно ве
 `core.verify` відкриває ергономічні типи та макроси поверх конвеєра
 верифікації компілятора. Сам конвеєр реалізовано в:
 
-  * `crates/verum_smt/` — диспетчеризація SMT-розв'язувача (бекенд Z3)
+  * `crates/verum_smt/` — незалежна від розв'язувача диспетчеризація формальної верифікації
   * `crates/verum_kernel/` — мінімальне довірене ядро для реплею доведень
   * `crates/verum_verification/` — генерація умов верифікації (VC), оркестрація ядра
   * `crates/verum_compiler/src/phases/verification_phase.rs` — інтеграція в конвеєр

@@ -4,13 +4,13 @@ title: "zk — Halo2 + STARK 零知识证明"
 description: "Halo2 + KZG10（基于 BLS12-381 的 Plonk 风格）与 STARK + FRI（抗量子安全、透明初始化）。共享电路 DSL 设计的两种互补零知识证明系统。"
 locale: "zh"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "dac80dd68c652cd4"
+canonicalSha256: "ba5d3fbaefb11ec7"
 slug: "/zh/docs/stdlib/security/zk"
 ---
 
 # `core.security.zk` — 零知识证明系统 {#core-security-zk-zero-knowledge-proof-systems}
 
-该模块声明了 Halo2 与 STARK 的接口。STARK 构建器会检查并冻结一份代数中间表示（AIR）。生成证明、计算验证密钥摘要以及验证证明则需要独立的密码学操作。下表给出了底层证明系统的特性对比。
+该模块提供纯 Verum 实现的 **Halo2 + KZG10** 与 **STARK + FRI** 引擎（`core/security/zk/halo2/engine.vr` 和 `core/security/zk/stark/engine.vr`），零 C/C++ 垫片，也不存在未注册的运行时内部原语。两者均提供电路 / AIR 构建器、迭代式求值器、证明生成与验证能力。下表给出了底层证明系统的特性对比。
 
 | 系统 | 初始化（Setup） | 抗量子安全（PQ-secure） | 证明体积 | 验证耗时 | 最佳适用场景 |
 |---|---|:---:|---|---|---|
@@ -67,7 +67,7 @@ fn main() {
 
 每个门至少需要一条约束。每个查找表（lookup）需要一个已分配的选择器以及对应每个输入表达式的一个 fixed 表列。`set_membership_constraint` 会添加单列查找约束，并在表类型不匹配时拒绝。`gate_count()`、`lookup_count()`、`selector_count()` 和 `column_count()` 用于检查已保存的布局。
 
-`UniversalSrs.capacity_exponent()` 返回其支持的维度指数。`precompute` 在请求生成证明密钥和验证密钥之前，会将该指数与电路进行比对。初始化、密钥生成、证明生成与验证均需要当前分发后端中尚未提供的密码学操作。
+`UniversalSrs.capacity_exponent()` 返回其支持的维度指数。`precompute` 在派生证明密钥与验证密钥之前会针对电路校验该指数。纯 Verum Halo2 引擎（`core/security/zk/halo2/engine.vr`）实现了 BLS12-381 `F_r` 基-2 Cooley-Tukey NTT/INTT 与陪集低次扩展（coset LDE）、基于 BLS12-381 `G1`/`G2` 的通用 KZG10 SRS 仪式（`setup`、`setup_with_entropy`、`verify`、`serialize`、`load`）、迭代式（零递归）`GateConstraint` 展平器与求值器、自定义门、选择器布尔性检查、Plonk 复制约束置换论证、Halo2 查找表论证、商多项式分块，以及批量多点 KZG10 开放与批量验证。
 
 ## STARK + FRI — `core.security.zk.stark` {#stark-fri-core-security-zk-stark}
 
@@ -80,6 +80,7 @@ core/security/zk/stark/
 ├── air.vr       — AIR DSL：Expr（执行迹单元上的多项式）/
 │                  TransitionConstraint / BoundaryConstraint /
 │                  TraceLayout / AirBuilder / FieldChoice / ProofParams
+├── engine.vr    — 纯 Verum STARK + FRI 引擎（有限域、NTT、Merkle、DEEP-ALI、FRI）
 ├── prover.vr    — StarkProof + prove
 └── verifier.vr  — AirVk + verify + verify_batch
 ```
@@ -135,7 +136,11 @@ fn relation() -> Result<Air, AirError> {
 
 ### 证明生成与验证 {#proof-generation-and-verification}
 
-格式良好的执行迹仍需要 STARK 证明器。已注册的 VBC（Verum 字节码）操作尚未实现 `verum.crypto.stark_prove`、`verum.crypto.stark_air_digest` 或 `verum.crypto.stark_verify`。到达这些操作之一的调用无法产生证明或验证结果。构建器及其输入校验则独立于这些操作正常运行。
+纯 Verum STARK 引擎（`core/security/zk/stark/engine.vr`）直接在 Verum 中实现了完整的证明生成与验证管线，无需任何外部证明器绑定：
+
+- **有限域**：Goldilocks（`p = 2^64 - 2^32 + 1`）、BabyBear（`2^31 - 2^27 + 1`）、Mersenne31 二次扩域 `F_{p^2}`（2-adic 阶为 32），以及通过 `BigUint` 支持的任意自定义素模数。
+- **多项式与执行迹算术**：迭代式基-2 Cooley-Tukey NTT/INTT、陪集低次扩展，以及迭代式前序 `AirTerm` 求值与次数上界计算（零递归）。
+- **承诺与 FRI**：遵循 RFC 6962 域分离的 BLAKE3 Merkle 树、Fiat-Shamir 海绵抄本（transcript）、DEEP-ALI 组合多项式、FRI 折叠、工作量证明研磨（grinding）以及单证明/批量验证。
 
 ## 相关模块 {#related-modules}
 

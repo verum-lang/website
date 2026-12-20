@@ -4,7 +4,7 @@ title: "Carte des crates"
 description: "Documentation Verum : Carte des crates."
 locale: "fr"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "fc3a802d9570eac0"
+canonicalSha256: "2d4c4b1d01999516"
 slug: "/fr/docs/architecture/crate-map"
 ---
 
@@ -97,7 +97,6 @@ exactement l’API LLVM 21.x sur laquelle il s’appuie.
 
 | Crate | Rôle |
 |-------|------|
-| `cvc5-sys`            | Liaisons FFI vers l’un des backends de solveurs SMT externes, avec liaison statique embarquée optionnelle. Les adaptateurs côté solveur sont conditionnés par des drapeaux de fonctionnalité ; la couche SMT elle-même est indépendante du solveur. |
 | `verum_llvm_sys`      | Liaisons FFI bas niveau vers LLVM et LLD, compilées depuis les sources locales. |
 | `verum_llvm`          | Enveloppe Rust sûre au-dessus de `verum_llvm_sys` offrant un contrôle fin de l’optimisation. |
 | `verum_llvm_derive`   | Macros procédurales pour `verum_llvm`. |
@@ -106,9 +105,9 @@ exactement l’API LLVM 21.x sur laquelle il s’appuie.
 | `verum_mlir_macro`    | Macros procédurales pour `verum_mlir`. |
 | `verum_tblgen`        | Liaisons Rust sûres vers TableGen. |
 
-La version actuelle embarque des adaptateurs de solveurs pour deux backends SMT
-externes dans une configuration en portefeuille ; il s’agit d’un choix
-d’implémentation, et non d’une garantie du langage.
+Les liaisons vers les moteurs de vérification sous-jacents sont internes à `verum_smt` ;
+la couche publique de vérification est indépendante du solveur et ne lie la sémantique
+du langage à aucun éditeur de solveur externe.
 
 ## Ordre de compilation {#build-order}
 
@@ -133,8 +132,7 @@ conceptuel est le suivant :
 Le sous-espace de travail LLVM/MLIR sous `crates/llvm/` se compile selon son
 propre ordre interne (`*_sys` → `*_derive` / `*_macro` → enveloppes
 sûres) et est consommé par `verum_codegen` (et `verum_mlir` par
-`verum_vbc`). `cvc5-sys` est consommé par `verum_smt` et conditionné par un drapeau de fonctionnalité
-de sorte qu’une compilation sans l’arborescence source CVC5 reste possible en mode bouchon.
+`verum_vbc`).
 
 ## Voir aussi {#see-also}
 

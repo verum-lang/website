@@ -4,7 +4,7 @@ title: Copatrones y coinducción
 description: Estructuras de datos infinitas mediante observaciones — `cofix`, cuerpos de copatrones y productividad.
 locale: "es"
 canonicalId: "language/copatterns"
-canonicalSha256: "09110830c008e6bd"
+canonicalSha256: "6a92e244d1a2946f"
 slug: "/es/docs/language/copatterns"
 ---
 
@@ -221,7 +221,7 @@ coinductiva; ambos nunca se mezclan en el mismo lado de la definición.
 Para demostrar que dos flujos son iguales necesitas bisimulación: coincidencia
 en `.head` y una bisimulación sobre ambos `.tail`. El verificador lo implementa
 —`verum_smt::coinductive::CoinductiveChecker` descarga la igualdad de flujos
-mediante Z3—, pero hoy solo es alcanzable desde Rust. No hay táctica en la
+mediante el verificador formal—, pero hoy solo es alcanzable desde Rust. No hay táctica en la
 sintaxis superficial: `bisimulation` no aparece en ningún lugar de
 `grammar/verum.ebnf`, y el bloque siguiente se rechaza con `expected proof step
 (have, show, suffices, let, obtain, …)`.

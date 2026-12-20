@@ -4,7 +4,7 @@ title: Compilación incremental
 description: "Cachés de compilación, límites de invalidación, comprobaciones paralelas de la biblioteca estándar y perfilado."
 locale: "es"
 canonicalId: "architecture/incremental-compilation"
-canonicalSha256: "68f7cdd7f6b7cfa3"
+canonicalSha256: "0fa0600f6dabc0b6"
 slug: "/es/docs/architecture/incremental-compilation"
 ---
 
@@ -20,8 +20,9 @@ establece que pueda omitirse el resto de una compilación.
 | Caché | Trabajo reutilizado | Alcance |
 |---|---|---|
 | Módulos analizados | Análisis sintáctico del fuente | Estado del cargador de módulos, con hashes de fuente y metadatos de archivo |
-| Análisis incremental | Dependencias entre módulos y hashes de elementos | Análisis del compilador; distingue cambios de firma de cambios de cuerpo |
-| Archivo de biblioteca estándar | Cuerpos y metadatos de biblioteca compilados | Un archivo validado con entradas de fuente y productor coincidentes |
+| Análisis incremental | Huellas de interfaz insensibles a intervalos (*spans*) y hashes de elementos | Análisis del compilador y LSP; las ediciones limitadas al cuerpo reutilizan comprobaciones en caché de los consumidores y actualizan los intervalos de definición sin volver a comprobar tipos de consumidores sin cambios |
+| `CheckCache` persistente de la CLI | Veredictos limpios de `verum check` a nivel de proyecto y diagnósticos de advertencia | `target/.verum-check-cache/v1.bin`, indexado mediante la huella BLAKE3 del proyecto (se desactiva con `VERUM_NO_CHECK_CACHE=1`) |
+| Archivo de biblioteca estándar y metadatos `VRMETA2` | Cuerpos compilados de biblioteca y metadatos de tipos `CoreMetadataIndex` fragmentados | Archivo `.vbca` validado más metadatos `VRMETA2` fragmentados sin copia decodificados bajo demanda por módulo de stdlib referenciado |
 | Bytecode de script | Compilación completa de script | `verum run` y su cierre de dependencias registrado |
 | Objetos nativos | Reducción LLVM y emisión de objetos | Compilaciones AOT repetidas elegibles con las mismas entradas |
 
@@ -31,12 +32,50 @@ incremental no garantiza que cada comando omita cada función sin cambios.
 
 ## Identidad de la caché {#cache-identity}
 
-Las cachés de bytecode de script y de objetos nativos incluyen el resumen de
-contenido del ejecutable del compilador. Un compilador modificado no puede
-reutilizar una entrada simplemente porque coincidan su versión, longitud de
-archivo y marca de tiempo. Un ejecutable idéntico copiado a otra ruta conserva
-la misma identidad de contenido. Los ejecutables deben permanecer inmutables
-durante la ejecución.
+Las cachés de bytecode de script, de `CheckCache` persistente y de objetos
+nativos incluyen el resumen de contenido del ejecutable del compilador. Un
+compilador modificado no puede reutilizar una entrada simplemente porque
+coincidan su versión, longitud de archivo y marca de tiempo. Un ejecutable
+idéntico copiado a otra ruta conserva la misma identidad de contenido. Los
+ejecutables deben permanecer inmutables durante la ejecución.
+
+### `CheckCache` persistente de la CLI {#persistent-cli-checkcache}
+
+`verum check` persiste los veredictos limpios (`0` errores) de comprobación de
+proyectos en `target/.verum-check-cache/v1.bin`. La clave de caché BLAKE3 cubre:
+
+- la identidad de contenido del ejecutable del compilador,
+- la identidad resuelta de la biblioteca estándar y sus anulaciones de entorno (`VERUM_STDLIB_ARCHIVE`, `VERUM_CORE_DIR`, `VERUM_STDLIB_PATH`, `VERUM_FULL_STDLIB`, `VERUM_NO_STDLIB_SCOPE`, `VERUM_VERIFY_MODE`),
+- el modo de compilación, el modo de verificación, la tripleta/CPU/características de destino, los indicadores `cfg` y las características del lenguaje,
+- los bytes del manifiesto `Verum.toml`, y
+- cada entrada ordenada `(module_path, physical_path, content_blake3)` en todos los módulos del proyecto y los cogs de dependencias por ruta local.
+
+Las ejecuciones fallidas nunca se almacenan en caché. Las ejecuciones limpias
+que produjeron advertencias serializan esos registros `Diagnostic` y los
+reproducen fielmente cuando se produce un acierto de caché. Los errores de E/S
+en disco se degradan de forma silenciosa, y establecer `VERUM_NO_CHECK_CACHE=1`
+omite la caché por completo.
+
+### Huellas de interfaz insensibles a intervalos y metadatos `VRMETA2` fragmentados {#interface-fingerprinting-and-vrmeta2}
+
+Durante el análisis incremental del IDE y del compilador, las interfaces de
+módulo exportadas generan una huella digital independientemente de los
+desplazamientos de bytes del código fuente y de los cuerpos de las funciones.
+Cuando una edición que afecta únicamente al cuerpo llega a una dependencia, los
+consumidores cuya huella de interfaz observada no ha cambiado reutilizan sus
+resultados de comprobación de tipos en caché mientras los intervalos de
+definición se actualizan en el sitio. Los cambios en firmas exportadas,
+definiciones de tipos o reexportaciones invalidan la huella de interfaz y
+vuelven a comprobar los consumidores dependientes.
+
+Los metadatos de tipos de la biblioteca estándar se distribuyen en el formato
+binario fragmentado `VRMETA2`, abierto mediante `CoreMetadataIndex`. Abrir un
+índice `VRMETA2` incrustado o complementario (*sidecar*) decodifica inicialmente
+solo el directorio compacto de módulos de nivel superior (sin copia para el
+archivo complementario incrustado de lanzamiento) y carga fragmentos individuales
+de módulos de forma diferida en la primera importación, evitando la
+deserialización completa de la stdlib en comprobaciones en frío o al arrancar
+el LSP.
 
 Las claves de script también incluyen los bytes del fuente, los indicadores de
 compilación y el esquema del bytecode. La búsqueda comprueba los metadatos

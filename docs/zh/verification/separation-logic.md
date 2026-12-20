@@ -5,7 +5,7 @@ description: "精确的堆所有权、受支持的分离断言，以及 SMT 蕴�
 slug: "/zh/docs/verification/separation-logic"
 locale: "zh"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "d7fe497a3759c968"
+canonicalSha256: "633eab5373c16936"
 ---
 
 # 分离逻辑 {#separation-logic}
@@ -80,7 +80,7 @@ Verum 的 SMT 分离编码器用于检查堆断言之间的蕴含关系。
 
 ## 显式堆命令 {#explicit-heap-commands}
 
-Rust 兼容 API `verum_verification::separation_logic::verify_triple` 及其诊断变体 `verify_triple_z3` 使用同一套空间代数检查单个显式堆命令。
+Rust 兼容 API `verum_verification::separation_logic::verify_triple` 及其由求解器支撑的诊断变体使用同一套空间代数检查单个显式堆命令。
 该前端使用数学整数作为地址和值。
 它不会静默将其转换为回绕机器字（wrapping machine words），也不建立与任意 Verum 函数体之间的对应关系。
 

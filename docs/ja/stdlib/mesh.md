@@ -4,7 +4,7 @@ description: "サービスメッシュ連携（Envoy xDS、Kubernetes Gateway AP
 status: undocumented
 locale: "ja"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "e3dc202d2b593ec1"
+canonicalSha256: "1dbf4c75e7d0404a"
 slug: "/ja/docs/stdlib/mesh"
 ---
 
@@ -19,7 +19,7 @@ slug: "/ja/docs/stdlib/mesh"
 
 ## `mesh.xds` — Envoy xDS v3 ADS {#mesh-xds-envoy-xds-v3-ads}
 
-Aggregated Discovery Service は、LDS / CDS / RDS / EDS / SDS のリソース購読を単一の双方向 gRPC ストリーム上に多重化します。Verum の公開 API は型付きファサードであり、ワイヤプロトコルは `core.net.http2` + `core.protobuf` を通じて動作し、`verum.xds.*` 組み込み関数群にバインドされています。
+Aggregated Discovery Service は、LDS / CDS / RDS / EDS / SDS のリソース購読を単一の双方向 gRPC（HTTP/2）ストリーム上で SotW（`StreamAggregatedResources`）および Delta（`DeltaAggregatedResources`）の両モードで多重化します。C/C++ シムや外部 xDS 組み込み関数を一切用いず、`core.net.tcp`、`core.net.tls`、`core.net.http2`、`core.protobuf.wire` の上に**純粋な Verum** で直接実装されています。
 
 ### モジュール構成 {#module-layout}
 
@@ -79,7 +79,7 @@ loop {
 
 ## `mesh.k8s` — Kubernetes API と Gateway API CRD {#mesh-k8s-kubernetes-api-gateway-api-crds}
 
-リソース汎用な kube-apiserver クライアントです：`list<T>` / `get<T>` / `create<T>` / `patch<T>` / `delete` / `watch<T>`。Gateway API v1（Gateway、GatewayClass、HTTPRoute、TLSRoute）向けの型付き CRD スキーマを備えています。
+リソース汎用な kube-apiserver REST クライアントです：`list<T>` / `get<T>` / `create<T>` / `patch<T>` / `delete` / `watch<T>` を、`core.net.http1_client`、`core.net.tls`、`core.net.tcp`、および `core.encoding.json` の上に**純粋な Verum** で直接実装しています。Gateway API v1（`Gateway`、`GatewayClass`、`HTTPRoute`、`TLSRoute`）向けの型付き CRD スキーマを備えています。
 
 ### モジュール構成 {#module-layout-1}
 
@@ -147,4 +147,4 @@ client.patch<Gateway>(
 - Linkerd destination API
 - Open Service Mesh (OSM)
 
-いずれも同じ Verum レベルの設計方針を共有しています：型付きプロトコルオブジェクト、型付きエラー、ローテーション／リコンサイルループ用の非同期ストリーム、そしてアプリケーションコードを変更せずにランタイムが実装を差し替えられる組み込み関数ベースのトランスポートです。
+いずれも同じ Verum レベルの設計方針を共有しています：型付きプロトコルオブジェクト、型付きエラー、ローテーション／リコンサイルループ用の非同期ストリーム、そして外部の C/C++ クライアントライブラリに依存しない `core.net` と `core.protobuf` 上の純粋 Verum ネットワーキングです。

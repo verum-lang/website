@@ -5,7 +5,7 @@ description: "`kernel` crate 中的每个模块、其功能、承担的信任级
 slug: "/zh/docs/verification/kernel-module-map"
 locale: "zh"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "db02cf88d0e0f1e6"
+canonicalSha256: "2c99eefaea56449e"
 ---
 
 # 内核模块映射 {#kernel-module-map}
@@ -94,7 +94,7 @@ canonicalSha256: "db02cf88d0e0f1e6"
 |------|------|
 | `verification_goal` | 统一的 `VerificationGoal` 类型——覆盖函数契约、定理命题和精化类型谓词的单一验证接口。 |
 | `separation_logic` | 堆感知的分离逻辑原语——面向有状态程序的验证接口（[分离逻辑](./separation-logic.md)）。 |
-| `cert` | `SmtCertificate` 封套（带 schema 版本），携带特定于后端的证明轨迹和义务哈希；这是将 Z3 / CVC5 / E / Vampire / Alt-Ergo **移出可信计算基（TCB）**的机制——有缺陷的求解器给出的虚假证明会在回放阶段失败，而不会泄漏为已接受的定理。 |
+| `cert` | `SmtCertificate` 封套（带 schema 版本），携带证明轨迹和义务哈希；这是将自动化求解器和证明搜索器**移出可信计算基（TCB）**的机制——有缺陷的引擎给出的虚假证明会在回放阶段失败，而不会泄漏为已接受的定理。 |
 | `intrinsic_dispatch` | 内在诊断分发。计算得到的标志和引文产生结构性证据；它们并不证明注解所命名的定理。 |
 | `inductive` | 归纳类型注册 + 严格正性遍历器（`K-Pos`）。 |
 | `infer` | 面向更广泛内核接口的类型推导机制。 |
@@ -176,7 +176,7 @@ canonicalSha256: "db02cf88d0e0f1e6"
 |------|------|
 | `tactic_elaborator` | 策略到证明项的繁饰——通过 `CoreTerm` 将 Verum 证明体（`proof { ... }` 块）连接到可由内核检查的 `Certificate` 值。 |
 | `tactics_industrial` | 工业级策略基础设施——生产策略（`lia` / `decide` / `induction` / `congruence` / `eauto` / …），通过决策过程或结构归纳闭合子目标，而**不是**通过 SMT 委托。 |
-| `proof_tree` | `KernelProofNode` + 面向 Z3 `(proof …)` 和 CVC5 ALETHE 证明格式消费的 Phase-2 证明树回放基础。 |
+| `proof_tree` | `KernelProofNode` + 面向 Verum 原生、规范及 ALETHE 证明格式消费的证明树回放基础。 |
 | `proof_view` | 交互式证明状态浏览器——用于单步遍历内核推理树的当前界面。 |
 | `mechanisation_roadmap` | HTT + Adámek-Rosický 机械化路线图清单——V0 算法内核规则，锚定从引用的 admit 到完全内核检查解除的演进路径。 |
 

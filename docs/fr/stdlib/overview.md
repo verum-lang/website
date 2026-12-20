@@ -4,7 +4,7 @@ title: "Présentation de la bibliothèque standard"
 description: "Une bibliothèque standard Verum cohérente — 53 modules de base organisés en une hiérarchie de dépendances à 9 anneaux, index rapide des tâches, types sémantiques et disponibilité selon les profils d’exécution."
 locale: "fr"
 canonicalId: "stdlib/overview"
-canonicalSha256: "752cb2c63d1ea19e"
+canonicalSha256: "c3e073f8a65f9c6c"
 slug: "/fr/docs/stdlib/overview"
 ---
 
@@ -272,16 +272,20 @@ La préparation par défaut de l’archive `runtime.vbca` exclut les modules `em
 | `core.intrinsics.lowlevel.{x86_64, aarch64}` | `@cfg(target_arch = "...")` | Intrinsèques spécifiques à l’architecture ; les éléments `@llvm_only` requièrent l’AOT de Niveau 1. |
 | `core.term.raw.{termios, wincon}` | `@cfg(any(target_os = "linux", target_os = "macos"))` / `@cfg(target_os = "windows")` | Backends de terminal brut par plateforme. |
 
-### Modules comportant des sous-arborescences partiellement simulées à l’exécution {#modules-with-partial-runtime-stubbed-subtrees}
+### Implémentations de domaine en Verum pur et abaissements partiels restants {#pure-verum-domain-implementations-and-remaining-partial-lowerings}
 
-Quatre modules exposent des surfaces Verum typées complètes dont le transport sous-jacent, l’accélérateur cryptographique ou l’abaissement de fonction intégrée reste partiellement simulé à l’exécution :
+Les modules de domaine auparavant bouchonnés derrière des liaisons externes embarquent désormais des implémentations en Verum pur compilées directement dans `runtime.vbca` :
 
-| Module | Sous-arborescences partiellement simulées | Statut actuel |
+- **`core.security`** : accouplements BLS12-381 et signatures à seuil en Verum pur, ML-KEM (FIPS 203), ML-DSA (FIPS 204), SLH-DSA / SPHINCS+ (FIPS 205), Halo2 + KZG10, STARK + FRI, API SPIFFE Workload (gRPC/HTTP/2 sur sockets de domaine Unix) et clients de gestion de secrets.
+- **`core.net`** : piles de transport QUIC (`core.net.quic`) et HTTP/3 (`core.net.h3`, `core.net.http3`) en Verum pur, trames, QPACK et couches d’enregistrement/poignée de main TLS 1.3.
+- **`core.mesh`** : client Envoy xDS v3 ADS en Verum pur (`core.mesh.xds.client` sur `core.net.http2` + `core.protobuf.wire`) et client REST Kubernetes / Gateway API v1 (`core.mesh.k8s` sur `core.net.http1_client` + `core.net.tls` + `core.encoding.json`).
+
+Abaissements d’exécution encore partiels :
+
+| Module | Sous-arborescence partielle | Statut actuel |
 | --- | --- | --- |
-| [`core.security`](/fr/docs/stdlib/security) | Chemins accélérés/vérificateurs BLS12-381, transport SPIFFE Workload API, clients HashiCorp Vault / AWS Secrets Manager / GCP Secret Manager, backends de prouveurs ZK Halo2 / STARK, et intrinsèques d’exécution ML-DSA / ML-KEM / SPHINCS+ (`SLH-DSA`) | Les modèles de données, codecs et algorithmes de référence en Verum pur compilent dans `runtime.vbca` ; les transports vers des services externes et les backends d’intrinsèques matériels/prouveurs restent partiels. |
-| [`core.net`](/fr/docs/stdlib/net) | Pilotes de transport connexion/flux QUIC (`core.net.quic`) et client/serveur HTTP/3 (`core.net.h3`, `core.net.http3`) | Les codecs filaires de trames, paquets, en-têtes et QPACK en Verum pur sont présents ; les liaisons de transport QUIC/HTTP/3 de bout en bout restent partielles. |
-| [`core.mesh`](/fr/docs/stdlib/mesh) | Client d’API Kubernetes (`core.mesh.k8s`) et client Envoy xDS v3 ADS (`core.mesh.xds.client`) | Les modèles typés de ressources CRD et xDS compilent ; les liaisons de transport vers un plan de contrôle actif restent partielles. |
 | [`core.math`](/fr/docs/stdlib/math) | `core.math.cubical` (`@builtin_unglue`) | La surface de théorie des types cubique compile ; l’abaissement à l’exécution pour l’extraction `@builtin_unglue` reste partiel. |
+| [`core.net`](/fr/docs/stdlib/net) | `core.net.quic.transport.batch_io` | Les intrinsèques optionnelles d’accélération UDP par lots (`sendmmsg`/`recvmmsg`) restent partielles ; les E/S QUIC standard par datagramme unique s’exécutent en Verum pur. |
 
 Consultez la [convention de statut](/fr/docs/stdlib/status-convention) et le panneau de statut de chaque module avant de dépendre d’un chemin de backend particulier.
 

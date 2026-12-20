@@ -4,19 +4,15 @@ title: "ecc — 椭圆曲线密码学"
 description: Ed25519 签名、X25519 ECDH、NIST P-256、ECVRF（RFC 9381）以及 BLS12-381 配对友好阈值签名。
 locale: "zh"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "92b4b17714a76c34"
+canonicalSha256: "359ffa700571f86a"
 slug: "/zh/docs/stdlib/security/ecc"
 ---
 
 # `core.security.ecc` — 椭圆曲线密码学 {#core-security-ecc-elliptic-curve-cryptography}
 
-:::caution{title="曲线操作支持情况"}
+:::info{title="纯 Verum 曲线实现"}
 
-`Ed25519.generate_seed()` 和 `Ecvrf.generate_secret_key()` 从操作系统提取 32 字节随机数。`Scalar.from_bytes_le()` 会针对子群阶校验 BLS12-381 域元素。`Scalar.random()` 采样一个域元素，`BlsSecretKey.generate()` 采样一个非零秘密标量。解释器可在源代码和序列化字节码上执行这些操作。
-
-Ed25519 公钥派生、签名、验证以及双线性配对需要额外的曲线原语。例如，`Ed25519.public_key()` 需要 `verum.ed25519.keygen`，但目前尚无已注册的实现。X25519 构造函数 `generate_secret_key()` 和 `secret_key_from_bytes()` 会应用 RFC 7748 钳位（clamping）。`P256.generate_private_key()` 采样一个非零群标量并返回其 32 字节大端序编码。在解释器中，`P256.private_key_from_bytes(&raw)` 按相同字节序读取一个 32 字节数组。对于从 1 到 `n - 1`（其中 `n` 为子群阶）的标量，它会保留全部 32 个字节（包括前导零）。零以及大于等于 `n` 的值会返回 `P256Error.InvalidPrivateKey`。此检查不作恒定时间保证。
-
-解释器可在源代码和序列化字节码上执行 X25519 公钥派生和 Diffie–Hellman 交换。在本地编译这些公共调用时，可能在定长数组降级（lowering）阶段中止。
+`core.security.ecc` 提供了 **Ed25519**（RFC 8032）、**X25519**（RFC 7748）、**NIST P-256**（FIPS 186-4）、**ECVRF**（RFC 9381）以及 **BLS12-381**（IETF draft-05 签名、配对与门限聚合）的纯 Verum 实现，零 C/C++ 垫片，也不存在未注册的内建原语。在 Tier 1 AOT 下依赖原生执行之前，请针对目标平台单独验证各定长数组的降级路径。
 
 :::
 
@@ -302,11 +298,11 @@ shared = 4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742
 
 | 文件 | 职责 |
 |---|---|
-| `core/security/ecc/ed25519.vr`   | Ed25519 签名 — 表面接口与内建原语分发 |
-| `core/security/ecc/p256.vr`      | NIST P-256 — 表面接口与内建原语分发 |
-| `core/security/ecc/x25519.vr`    | Curve25519 / X25519 — 表面接口与内建原语分发 |
-| `core/security/ecc/vrf.vr`       | 遵循 RFC 9381 的 ECVRF-EDWARDS25519-SHA512-TAI |
-| `core/security/ecc/bls12_381.vr` | BLS12-381 群运算 + 双线性配对 + IETF 签名 + 阈值签名 |
+| `core/security/ecc/ed25519.vr`   | 纯 Verum Ed25519 签名（RFC 8032） |
+| `core/security/ecc/p256.vr`      | 纯 Verum NIST P-256 ECDH 与 ECDSA（FIPS 186-4） |
+| `core/security/ecc/x25519.vr`    | Curve25519 / X25519 Montgomery 阶梯 ECDH（RFC 7748） |
+| `core/security/ecc/vrf.vr`       | 纯 Verum ECVRF-EDWARDS25519-SHA512-TAI（RFC 9381） |
+| `core/security/ecc/bls12_381.vr` | 纯 Verum BLS12-381 群运算、optimal Ate 配对、IETF 签名与门限签名 |
 
 ## 相关模块 {#related-modules}
 
@@ -397,7 +393,7 @@ BLS12-381 是一种配对友好（pairing-friendly）的椭圆曲线，被需要
 
 ### 曲线摘要 {#curve-summary}
 
-* 素数域 `𝔽_p`，其中 `p ≈ 2²⁸¹`（约 128 位经典安全性）。
+* 素数域 `𝔽_p`，其中 `p ≈ 2³⁸¹`（约 128 位经典安全性）。
 * G1：`E(𝔽_p)` 的素数阶子群，阶 `r ≈ 2²⁵⁵`。压缩点：**48 B**。
 * G2：`E'(𝔽_p²)` 同阶 `r` 的素数阶子群。压缩点：**96 B**。
 * GT：`𝔽_p¹²` 中的 `r` 次单位根。配对目标群。**576 B**（`12 × 48 B`）。
@@ -466,9 +462,13 @@ let group_sig = threshold_combine(&shares, threshold)?;
 
 `G1Point.hash_to_curve(msg, dst)` 和 `G2Point.hash_to_curve(msg, dst)` 实现了 RFC 9380 §8.8.{1,2}：SSWU + XMD:SHA-256。DST 标签依据 IETF 草案 §4.2.3 由 `BlsCipherSuite.dst()` 固定。
 
-### 后端 {#backend}
+### 纯 Verum 实现 {#pure-verum-implementation}
 
-BLS API 声明了群算术与双线性配对操作。公钥派生、签名和验证需要这些操作的具体实现。标量构造函数与采样器可独立执行。
+`core/security/ecc/bls12_381.vr` 是完整的 **100% 纯 Verum** 实现，零 FFI、零 C/C++ 垫片，且无未注册的内建原语：
+
+- **域与扩域塔算术**：基于 `UInt64` 的 32 位肢（limb）CIOS Montgomery 算术（`F_p` 为 12 肢，`F_r` 为 8 肢）以及完整扩域塔 `F_{p^2} -> F_{p^6} -> F_{p^12}`。
+- **群法则与子群检查**：完备的射影坐标 `E_1` / `E_2` 加法公式、快速 `G1` / `G2` 子群成员检查，以及附带 11-同源 / 3-同源映射与余因子清除的 RFC 9380 SSWU 哈希到曲线。
+- **配对与签名**：带有最优最终幂运算的 optimal Ate 多重配对、IETF draft-05 BLS 签名与验证、持有证明（`prove_possession` / `verify_possession`）、签名与公钥聚合，以及 `t`-of-`n` Shamir 门限重构（`threshold_combine`）。
 
 ### 参考资料 {#references-2}
 

@@ -3,7 +3,7 @@ title: "Depuración de un fallo SMT"
 description: "Cuando el solucionador no puede demostrar tu obligación: una guía de diagnóstico."
 locale: "es"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "286e11c6ea7377dd"
+canonicalSha256: "e498a9611cf152aa"
 slug: "/es/docs/cookbook/smt-debug"
 ---
 
@@ -20,7 +20,7 @@ es tu guía de diagnóstico.
 | `unsat` | la obligación es verdadera | nada — la compilación continúa |
 | `sat` + contraejemplo | **falsa** — la obligación puede violarse | corrige el código o debilita el contrato |
 | `unknown` | no puede decidir a tiempo / demasiado difícil | haz la obligación más sencilla |
-| tiempo agotado | no terminó dentro de `smt_timeout_ms` | simplifica o aumenta el presupuesto |
+| tiempo agotado | no terminó dentro de `solver_timeout_ms` | simplifica o aumenta el presupuesto |
 
 ### Leer el contraejemplo {#read-the-counter-example}
 
@@ -66,17 +66,18 @@ lados de la unificación. Esto distingue los dos fallos que parecen idénticos
 desde fuera: un objetivo que es *difícil* y un objetivo que queda *sin
 restricciones* porque su predicado nunca se reflejó.
 
-Actualmente no existe ningún indicador que escriba en disco el SMT-LIB
-generado.
+Usa `verum verify --dump-smt <DIR>` para guardar las consultas SMT-LIB generadas
+para su inspección fuera de línea y `--check-smt-formula <FILE>` para reproducir
+una única consulta.
 
 Mide el tiempo de cada obligación:
 
 ```bash
 $ verum analyze --refinement
  obligation                          routed      ms   result
- stack.push/postcond#1              smt-backend           8   unsat
- stack.push/postcond#2              smt-backend         340   unsat   ← slow
- stack.merge/postcond#3             smt-backend        72   unsat
+ stack.push/postcond#1              formal                8   unsat
+ stack.push/postcond#2              formal              340   unsat   ← slow
+ stack.merge/postcond#3             formal               72   unsat
  stack.balance/postcond#1           portfolio  800   unknown  ← problem
 ```
 

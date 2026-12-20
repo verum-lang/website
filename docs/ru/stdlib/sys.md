@@ -5,7 +5,7 @@ description: "Начальная загрузка ядра V-LLSI: прямые 
 status: partial
 locale: "ru"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4a1bffa27eeac245"
+canonicalSha256: "adade1e67479ac63"
 slug: "/ru/docs/stdlib/sys"
 ---
 
@@ -43,7 +43,7 @@ AOT-путь уже соответствует им. Хост-интерпрет
 | Блокировка диапазонов байтов файла | `locking/mod.vr` (аффинный RAII-дескриптор `LockHandle`) |
 | Отказоустойчивое сохранение | `durability.vr` (`full_fsync`, `sync_directory`) |
 | Альтернативные среды выполнения | `embedded.vr`, `no_runtime.vr` |
-| Linux (`@cfg(target_os="linux")`) | `syscall.vr`, `arch.vr`, `errno.vr`, `auxv.vr`, `io.vr`, `mem.vr`, `thread.vr`, `time.vr`, `tls.vr`, `bpf/` (загрузчик карт и программ eBPF). Поддерживает как x86_64, так и aarch64 — архитектурно-зависимые номера системных вызовов находятся в `arch.vr` и реэкспортируются через `syscall.vr`; устаревшие системные вызовы только для x86_64 (`open`, `stat`, `mkdir`, …) защищены условием `@cfg(target_arch="x86_64")`, а переносимые варианты `*at` (`openat`, `newfstatat`, `mkdirat`, …) доступны на обеих архитектурах. |
+| Linux (`@cfg(target_os="linux")`) | `syscall.vr`, `arch.vr`, `errno.vr`, `auxv.vr`, `io.vr`, `mem.vr`, `thread.vr`, `time.vr`, `tls.vr`, `bpf/` (загрузчик карт и программ eBPF на чистом Verum напрямую поверх `SYS_BPF`, `SYS_PERF_EVENT_OPEN` и `SYS_IOCTL`). Поддерживает как x86_64, так и aarch64 — архитектурно-зависимые номера системных вызовов находятся в `arch.vr` и реэкспортируются через `syscall.vr`; устаревшие системные вызовы только для x86_64 (`open`, `stat`, `mkdir`, …) защищены условием `@cfg(target_arch="x86_64")`, а переносимые варианты `*at` (`openat`, `newfstatat`, `mkdirat`, …) доступны на обеих архитектурах. |
 | macOS (`@cfg(target_os="macos")`) | `libsystem.vr`, `mach.vr`, `io.vr`, `errno.vr`, `thread.vr`, `time.vr`, `tls.vr` |
 | Windows (`@cfg(target_os="windows")`) | `kernel32.vr`, `ntdll.vr`, `io.vr`, `errno.vr`, `thread.vr`, `time.vr`, `tls.vr`, `ntstatus.vr`, `winsock2.vr` |
 
@@ -877,9 +877,9 @@ implement RawUdpSocket {
 | **`linux/arch`** | **partial** | [core-tests/sys/linux/arch](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/arch) — номера `SYS_*` для aarch64 (`READ=63`, `WRITE=64`, `CLOSE=57`, `OPENAT2=437`, последовательный блок чтения/записи, `SYS_FSYNC+1=SYS_FDATASYNC`). Значения для x86_64 защищены условием. |
 | **`linux/mod`** | **partial** | [core-tests/sys/linux/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/mod) — непересекаемость `PROT_*`/`MAP_*`, `MAP_ANON≡MAP_ANONYMOUS`, классификация `errno`, различимость `CLOCK_*` и проверки кроссплатформенных расхождений. Валидация AOT требует целевой платформы Linux (`@cfg(target_os="linux")`). |
 | **`linux/bpf/error`** | **partial** | [core-tests/sys/linux/bpf/error](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/error) — 8-вариантный АТД `BpfError` (`OsError` / `VerifierRejected` / `InvalidAttachType` / `FeatureNotSupported` / `MapTypeMismatch` / `SizeMismatch` / `NotFound` / `UnsupportedHelper`), `Display`, законы `Eq`, воронки агрегации и диспетчеризация классов ошибок с учётом errno. |
-| **`linux/bpf/map`** | **partial** | [core-tests/sys/linux/bpf/map](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/map) — покрыты инъективность дискриминантов `MapType` и сетевые теги, границы `MapConfig`, поля дескриптора и формы буферов результата/значения. CRUD через системный вызов `bpf()` требует исполнителя Linux. |
-| **`linux/bpf/program`** | **partial** | [core-tests/sys/linux/bpf/program](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/program) — покрыты дискриминанты `ProgramType` и `AttachType`, полные циклы байткода и дескриптора, отдельные дескрипторы fd ссылки/программы, поля лицензии и формы результатов верификатора/ошибок. Живая загрузка и присоединение требуют исполнителя Linux. |
-| **`linux/bpf/mod`** | **partial** | [core-tests/sys/linux/bpf/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/mod) — покрыты контракты данных зонтичного реэкспорта и сборка программы/карты/ссылки XDP. Живые `load_program`, присоединение и операции с картами требуют исполнителя Linux. |
+| **`linux/bpf/map`** | **partial** | [core-tests/sys/linux/bpf/map](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/map) — загрузчик карт поверх `SYS_BPF` на чистом Verum; покрыты инъективность дискриминантов `MapType` и сетевые теги, границы `MapConfig`, поля дескриптора и формы буферов результата/значения. Живой CRUD через системный вызов `bpf(2)` требует хоста Linux с правами BPF. |
+| **`linux/bpf/program`** | **partial** | [core-tests/sys/linux/bpf/program](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/program) — загрузчик и привязыватель программ поверх `SYS_BPF` / `SYS_PERF_EVENT_OPEN` / `SYS_IOCTL` на чистом Verum (UAPI `<linux/bpf.h>` для x86_64 и aarch64, без libc и без C-прослоек); покрыты дискриминанты `ProgramType` и `AttachType`, полные циклы байткода и дескриптора, отдельные дескрипторы fd ссылки/программы, поля лицензии и формы результатов верификатора/ошибок. Живая загрузка и присоединение требуют хоста Linux. |
+| **`linux/bpf/mod`** | **partial** | [core-tests/sys/linux/bpf/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/mod) — покрыты контракты данных зонтичного реэкспорта и сборка программ, карт и ссылок XDP/TC/socket-filter/tracepoint/kprobe/cgroup на чистом Verum. Живые `load_program`, присоединение и операции с картами требуют хоста Linux. |
 | **`windows/ntstatus`** | **unverified** | [core-tests/sys/windows/ntstatus](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/ntstatus) — константы `NTSTATUS`, охватывающие все четыре домена серьёзности, диспетчеризация по битам серьёзности (`is_success` / `is_information` / `is_warning` / `is_error`), методы доступа к битовым полям (`code` / `facility` / `status_code`), `to_win32_error`, `name()` и классификаторы повтора/не-найдено/доступа-запрещено. |
 | **`windows/kernel32`** | **unverified** | [core-tests/sys/windows/kernel32](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/kernel32) — константы Win32 (`MEM_*`, `PAGE_*`, `FILE_*`, `CREATE_*`, `OPEN_*`, `ERROR_*`, `WAIT_*`, стандартные дескрипторы, `TLS_OUT_OF_INDEXES`) и непересекаемость битовых масок. Привязки FFI (`CreateFileW`, `ReadFile`, `WaitForSingleObject`, …) отложены до исполнителя Windows. |
 | **`windows/ntdll`** | **unverified** | [core-tests/sys/windows/ntdll](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/ntdll) — новый тип `Handle`, флаги атрибутов объекта `OBJ_*`, стандартные константы масок доступа и `FILE_*`, а также коды диспозиции `NtCreateFile`. Привязки FFI `Nt*` отложены до исполнителя Windows. |
@@ -1319,6 +1319,15 @@ type Mutex   is { ... };
 type Condvar is { ... };
 type SpinLock is { ... };
 ```
+
+#### Загрузчик Linux eBPF на чистом Verum (`sys.linux.bpf`) {#linux-ebpf-loader}
+
+`core.sys.linux.bpf` (`mod.vr`, `program.vr`, `map.vr`, `error.vr`) реализует
+загрузку программ Linux eBPF, операции CRUD над картами (`lookup` / `update` /
+`delete`) и присоединение (XDP, TC, сокетный фильтр, tracepoint, kprobe и
+cgroup) непосредственно на чистом Verum поверх сырых системных вызовов
+`SYS_BPF`, `SYS_PERF_EVENT_OPEN` и `SYS_IOCTL`, соответствующих UAPI
+`<linux/bpf.h>` для x86_64 и aarch64 — без libc и без C/C++-прослоек.
 
 ### macOS (`@cfg(target_os = "macos")`) {#macos-cfg-targetos-macos}
 

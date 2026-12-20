@@ -4,7 +4,7 @@ title: Flujo de trabajo en la CLI
 description: "Documentación de Verum: Flujo de trabajo en la CLI."
 locale: "es"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "4c0b3f46e7e1dcba"
+canonicalSha256: "f7aeaae66f9ae771"
 slug: "/es/docs/verification/cli-workflow"
 ---
 
@@ -116,8 +116,7 @@ Lo que `verum verify` sí acepta hoy para este eje es `--mode`
 | Indicador              | Significado                                                    |
 |------------------------|----------------------------------------------------------------|
 | `--solver auto`        | El enrutador de capacidades decide (predeterminado).           |
-| `--solver smt-backend` | Fuerza el adaptador SMT configurado para cada obligación.      |
-| `--solver portfolio`   | Carrera en paralelo; gana el primer `unsat`.                   |
+| `--solver portfolio`   | Carrera en paralelo entre estrategias de verificación; gana el primer `unsat`. |
 | `--solver capability`  | Invocación explícita del enrutador de capacidades (diagnóstico). |
 
 ### Límite de tiempo y presupuesto {#timeout-and-budget}
@@ -275,7 +274,7 @@ patrones de CI distribuida, superficie de rasgos).
 | `--diff GIT_REF`           | Limita la verificación a los archivos `.vr` modificados desde `GIT_REF`. |
 | `--interactive-tactic`     | Entra en una consola de tácticas por objetivo en lugar del REPL de programa completo. |
 | `--verify-profile NAME`    | Aplica un bloque `[verify.profiles.<name>]` desde `verum.toml`.   |
-| `--smt-proof-preference`   | `smt-backend` — backend preferido para exportación de pruebas.    |
+| `--smt-proof-preference`   | Formato de certificado de prueba preferido (`verum-native \| canonical \| alethe`; predeterminado `verum-native`). |
 
 Los tres indicadores de depuración SMT se comunican con canales
 laterales de variables de entorno (`VERUM_DUMP_SMT_DIR`,
@@ -411,10 +410,10 @@ By theory:
     quantifiers (FMF)        89   avg 1,201 ms
     mixed theories          152   avg 88 ms
 
-By backend:
-    smt-backend         3,945  (82%)   avg 18 ms
-    smt-backend         612  (13%)   avg 142 ms
-    portfolio    264   (5%)   avg 98 ms
+By strategy lane:
+    primary engine      3,945  (82%)   avg 18 ms
+    fallback engine       612  (13%)   avg 142 ms
+    portfolio             264   (5%)   avg 98 ms
 
 Top 5 slowest:
     1. core/math/real.vr::integral_convergence     12,400 ms

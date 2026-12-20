@@ -1,18 +1,20 @@
 ---
 sidebar_position: 31
 title: ソルバチューニング
-description: SMT ソルバをチューニングするための完全リファレンス — すべての設定フィールド、デフォルト値、パラメータスコープ、および一般的なワークフロー向けのコピー＆ペースト可能なレシピ。
+description: Verum の形式検証エンジンをチューニングするための完全リファレンス — ソルバ非依存の予算、戦略、プロファイル、モジュールごとのオーバーライド、サブシステムパラメータ、およびワークフローレシピ。
 locale: "ja"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "42f7d102f436a138"
+canonicalSha256: "2aa425c61461a5f1"
 slug: "/ja/docs/verification/solver-tuning"
 ---
 
 # ソルバチューニング {#solver-tuning}
 
-このページは検証ソルバの**オペレータ向けマニュアル**です。設定可能なすべてのノブ、その働き、および特定のワークフロー目標においてどの組み合わせを選ぶべきかを解説します。
+このページは Verum のソルバ非依存検証エンジンの**オペレータ向けマニュアル**です。予算、戦略、プロファイル、モジュールごとのオーバーライドに加えて、量化子除去、補間、静的検証、分離論理、unsat コア、並列ポートフォリオ、および結果キャッシュの各サブシステム調整ノブを解説します。
 
-関数単位のタイムアウトを設定したいだけであれば、`@verify(thorough)` を使えば十分であり、これ以上読む必要はありません。CI でメモリを制限したり、SMT 層の量化子戦略を設定したり、停止した証明をデバッグしたりする必要がある場合は、このページをブックマークしてください。
+関数単位の予算を引き上げたいだけであれば、`@verify(thorough)` を使えば十分であり、これ以上読む必要はありません。CI でメモリを制限したり、量化子除去や補間をチューニングしたり、停止した証明をデバッグしたりする必要がある場合は、このページをブックマークしてください。
+
+基盤となるソルバ実装はコンパイラ内部の要素です。公開マニフェストおよび CLI フラグは、ベンダー固有のバックエンドテーブルではなく、戦略レベルおよびサブシステムレベルの制御を公開します。
 
 ---
 
@@ -31,9 +33,9 @@ slug: "/ja/docs/verification/solver-tuning"
 :::info{title="マニフェスト設定"}
 `[verify.solver]` とそのサブテーブルは `deny_unknown_fields` でデシリアライズされます。綴り誤りのキーやテーブルがあるとパースが失敗し、問題のある箇所が報告されます。部分的なテーブルでも問題ありません — すべてのフィールドにはデフォルト値があるため、1つのキーを設定しても兄弟フィールドや他のテーブルはそのまま維持されます。
 
-サブテーブル名は構造体に従います: `[verify.solver.qe]`、`[verify.solver.sep_logic]`、`[verify.solver.z3]`、`[verify.solver.cvc5]`、`[verify.solver.static]` などです。
+サブテーブル名は検証サブシステムに従います: `[verify.solver.qe]`、`[verify.solver.interpolation]`、`[verify.solver.static]`、`[verify.solver.bisimulation]`、`[verify.solver.sep_logic]`、`[verify.solver.unsat_core]`、`[verify.solver.optimizer]`、`[verify.solver.parallel]`、および `[verify.solver.cache]` です。
 
-このページのうち2つのセクションは異なる理由によりその公開面から外れており、どちらも該当箇所にその旨が明記されています。`RefinementConfig` は `[verify.solver.refinement]` を **v0.4 向けに計画中** としており、`SubsumptionConfig` はマニフェスト上の場所を一切持ちません — 直接設定するのではなく `RefinementConfig` を経由して到達します。
+トップレベルの検証予算（`solver_timeout_ms`、`default_strategy`、`total_budget`、`slow_threshold`）、名前付きプロファイル `[verify.profiles.<name>]`、および `[verify.modules."<path>"]` オーバーライドは `[verify]` の直下に置かれます。このページに含まれる2つの内部構造体 — `RefinementConfig` と `SubsumptionConfig` — は、専用のマニフェストテーブルを公開するのではなく、`[verify]` から予算を継承します。
 :::
 
 ---
@@ -63,35 +65,67 @@ CLI フラグ (--solver, --timeout)  ← 呼び出しごとのオーバーライ
 
 ---
 
+## 検証予算、プロファイル、およびモジュールオーバーライド {#verification-budgets-profiles-and-module-overrides}
+
+ほとんどのプロジェクトでは、トップレベルの `[verify]` 設定、`verum verify --verify-profile <name>` で選択する名前付きプロファイル、およびモジュールごとのオーバーライドのみを使用すれば十分です。
+
+```toml
+[verify]
+default_strategy      = "formal"     # runtime | static | fast | formal | thorough | certified | synthesize
+solver_timeout_ms     = 10_000       # 基本予算; fast=0.3x, thorough=2x, certified=3x, synthesize=5x
+total_budget          = "120s"
+slow_threshold        = "5s"
+fail_on_divergence    = true
+
+[verify.modules."crypto.signing"]
+strategy              = "certified"
+solver_timeout_ms     = 60_000
+
+[verify.profiles.ci]
+default_strategy      = "fast"
+solver_timeout_ms     = 3_000
+total_budget          = "60s"
+
+[verify.profiles.release]
+default_strategy      = "certified"
+solver_timeout_ms     = 300_000
+fail_on_divergence    = true
+```
+
+---
+
 ## RefinementConfig — 篩型の部分型付け {#refinementconfig-refinement-type-subtyping}
 
 **所有者**: `verum_types::refinement::RefinementChecker`。
 
-**設定場所**: `[verify]` / `[verify.solver]`（トップレベルのタイムアウトノブ）。構造化された形式は `[verify.solver.refinement]`（v0.4 向けに計画中）に置かれます。
+**設定場所**: トップレベルの `[verify]`（`solver_timeout_ms`）およびモジュールごとのオーバーライド（`[verify.modules."<path>"]`）。
 
 **使用場面**: 型チェッカーが篩型の部分型付け `T{φ1} <: T{φ2}` を証明するたび — すなわち、関数の引数、戻り値型、`let` 束縛など、篩型が現れるあらゆる場所。
 
 | フィールド | デフォルト | 効果 |
 |-------|--------:|--------|
-| `enable_smt` | `true` | `false` の場合、構文のみの包摂判定（subsumption）にフォールバックします — 高速ですが保守的です（SMT を必要とする妥当なプログラムを拒否します）。 |
-| `timeout_ms` | `100` | クエリごとの SMT ソルバ予算。仕様は篩チェックに 10〜500 ms を定めており、この範囲外の値は型チェック時に警告を発生させます。 |
+| `enable_smt` | `true` | `false` の場合、構文のみの包摂判定（subsumption）にフォールバックします — 高速ですが保守的です（形式的な解決を必要とする妥当なプログラムを拒否します）。 |
+| `timeout_ms` | `100` | クエリごとの検証予算。仕様は篩チェックに 10〜500 ms を定めており、この範囲外の値は型チェック時に警告を発生させます。 |
 | `enable_cache` | `true` | SHA-256 フィンガープリントによって検証条件をメモ化します。無効にすると全体の検証時間が約 30% 増加します。 |
 | `max_cache_size` | `10 000` | LRU 上限。各エントリは約 512 B であるため、10 k エントリで約 5 MB になります。 |
 
 **レシピ — 高速な IDE フィードバック**:
 
 ```toml
-[verify.solver.refinement]
-timeout_ms       = 50      # 100 ms は入力中のフィードバックには遅すぎる
-enable_cache     = true
-max_cache_size   = 50_000  # キャッシュを大きくして再利用を増やす
+[verify.profiles.dev]
+default_strategy  = "fast"
+solver_timeout_ms = 2_000
+
+[verify.solver.cache]
+max_size          = 50_000   # キャッシュを大きくして再利用を増やす
 ```
 
 **レシピ — 厳格な CI**:
 
 ```toml
-[verify.solver.refinement]
-timeout_ms       = 5_000   # 余裕を持たせる; CI ではレイテンシより正確性を重視
+[verify.profiles.ci]
+default_strategy  = "thorough"
+solver_timeout_ms = 15_000   # 余裕を持たせる; CI ではレイテンシより正確性を重視
 ```
 
 ---
@@ -175,44 +209,11 @@ max_projection_vars    = 50      # 爆発する前に早めに打ち切る
 
 ---
 
-## Z3Config — Z3 コンテキストチューニング {#z3config-z3-context-tuning}
-
-**所有者**: `verum_smt::z3_backend::Z3ContextManager`（構造体は `verum_smt::z3_backend::Z3Config`）。
-
-**設定場所**: `[verify.solver.z3]`。
-
-:::note{title="同じ名前を共有する2つの構造体"}
-`Z3Config` は2か所で宣言されています。`verum_smt::config` のマニフェストスキーマ側のコピー（8 フィールド）と、`verum_smt::z3_backend` の実装側のコピー（10 フィールド — `enable_interpolation` と `global_timeout_ms` が追加されています）です。`SmtConfig::to_switcher_config` が前者を後者へ変換します。以下の表はソルバが実際に読み取る実装側のものです。
-:::
-
-| フィールド | デフォルト | 効果 | 接続スコープ |
-|-------|---------|--------|--------------|
-| `enable_proofs` | `true` | 証明ログ生成。 | Config |
-| `minimize_cores` | `true` | `unsat_core` 抽出に渡されます。 | Solver Params |
-| `enable_interpolation` | `false` | 補間時にソルバの MBI タクティクを有効化します。 | タクティクディスパッチ |
-| `global_timeout_ms` | `Some(30 000)` | コンテキストレベルのタイムアウト。 | Config (`set_timeout_msec`) |
-| `memory_limit_mb` | `Some(8192)` | プロセス全体のメモリ上限。 | **Global** (`memory_max_size`) |
-| `enable_mbqi` | `true` | モデルベース量化子インスタンス化。 | Solver Params（クエリごと） |
-| `enable_patterns` | `true` | パターンベース量化子インスタンス化。 | Solver Params（クエリごと） |
-| `random_seed` | `None` | 再現性シード。 | **Global** (`smt.random_seed`) |
-| `num_workers` | `cpus().max(4)` | （`ParallelConfig` へ転送されます。） | — |
-| `auto_tactics` | `true` | 自動タクティク選択。 | Config (`auto_config`) |
-
-**レシピ — 再現可能な CI**:
-
-```toml
-[verify.solver.smt-backend]
-random_seed   = 42
-auto_tactics  = false   # ヒューリスティックによる非決定性を排除
-```
-
----
-
 ## Fixedpoint エンジン — ホーン節と再帰関係 {#fixedpoint-engine-horn-clauses-and-recursive-relations}
 
-Rust 統合 API `verum_smt::fixedpoint::FixedPointEngine` は、ホーン節（Horn clause）に対して Z3 の fixedpoint エンジンを使用します。関係を登録するとその宣言がエンジンに転送され、共有ハンドルが返されます。宣言はビットベクタ幅や名前付きソートを含め、正確な引数型を保持します。事実はリテラル値を保持し、ホーン節は宣言された変数を全称束縛してその制約を保持します。`RecursivePredicate.vars`、`DatalogRule.vars`、および `CHC.vars` はそれらの束縛変数を明示的に宣言し、未宣言の記号定数は拒否されます。すべての再帰的前提とガードが含意に関与します。再帰的定義は規則が組み込まれる前に完全に検証されます。関係を登録しただけでは事実は一切追加されません。したがって、初期値（シード）のない再帰サイクルは最小不動点において何も導出しません。
+Rust 統合 API `verum_smt::fixedpoint::FixedPointEngine` は、コンパイラ内部の不動点ソルバ上で制約付きホーン節（CHC）および再帰関係を解きます。関係を登録するとその宣言がエンジンに転送され、共有ハンドルが返されます。宣言はビットベクタ幅や名前付きソートを含め、正確な引数型を保持します。事実はリテラル値を保持し、ホーン節は宣言された変数を全称束縛してその制約を保持します。`RecursivePredicate.vars`、`DatalogRule.vars`、および `CHC.vars` はそれらの束縛変数を明示的に宣言し、未宣言の記号定数は拒否されます。すべての再帰的前提とガードが含意に関与します。再帰的定義は規則が組み込まれる前に完全に検証されます。関係を登録しただけでは事実は一切追加されません。したがって、初期値（シード）のない再帰サイクルは最小不動点において何も導出しません。
 
-導出可能性クエリでは、`Sat` はクエリされたアトムが登録済み規則から導かれることを意味し、`Unsat` は導かれないことを意味します。`Unknown` は判定不能であり、証明義務を解消するために使用してはなりません。エンジンおよびリソース制限は `set_params` に渡す Z3 パラメータを通じて設定します。ソルバの回答は、カーネルによって検査された証明証明書ではありません。
+導出可能性クエリでは、`Sat` はクエリされたアトムが登録済み規則から導かれることを意味し、`Unsat` は導かれないことを意味します。`Unknown` は判定不能であり、証明義務を解消するために使用してはなりません。エンジンおよびリソース制限は `set_params` に渡すソルバ非依存のエンジンパラメータを通じて設定します。ソルバの回答は、カーネルによって検査された証明証明書ではありません。
 
 `validate_solution` は、提案された完全な解釈を、すべての元の規則、背景アサーション、および与えられたグローバル性質に対して検査します。各関係は、登録された引数の順序で明示的かつ相異なる記号パラメータを持ちます。その本体はそれらのパラメータ上の量化子なしの理論式でなければならず、再帰的述語参照、未束縛記号、隠れた関数定義は拒否されます。欠落した解釈や未知の解釈、一致しない引数型はエラーとなります。偽の背景アサーションは、すべての証明を空虚にする前提として仮定されるのではなく、義務として検査されます。
 
@@ -220,43 +221,11 @@ Rust 統合 API `verum_smt::fixedpoint::FixedPointEngine` は、ホーン節（H
 
 `RecursiveProgramVerifier.verify_recursive_program` は、明示的な `RecursiveProgram`（関係宣言、ホーン規則、および全称量化された `VerificationCondition` 値）を検査します。各条件は入力、出力、中間変数を束縛し、到達可能な関係仮説とパス制約を指定して、要求されるアサーションを述べます。すべての関係は規則の前に登録されるため、相互再帰が可能です。欠落した定義や安全性条件、未知の関係、未束縛変数、一致しない型はエラーとなります。意図的に空にする関係には、明示的な偽ガード規則が必要です。
 
-ベリファイアは各アサーションの否定を新しい違反関係へとローワリングします。すべての違反が到達不能な場合にのみ `Verified` を返し、そうでなければ失敗した条件のインデックスと生のバックエンド回答を伴って `Refuted` を返します。リソース枯渇を含め、unknown の結果はエラーになります。各呼び出しは新しいエンジンを使用するため、以前のモデルや失敗した登録が後続の検査に影響を与えることはありません。`verify_recursive_program_with_params` は fixedpoint エンジンとリソースパラメータを受け取ります。デフォルトの呼び出しは SPACER と標準のソルバタイムアウトを使用します。
+ベリファイアは各アサーションの否定を新しい違反関係へとローワリングします。すべての違反が到達不能な場合にのみ `Verified` を返し、そうでなければ失敗した条件のインデックスと生のバックエンド回答を伴って `Refuted` を返します。リソース枯渇を含め、unknown の結果はエラーになります。各呼び出しは新しいエンジンを使用するため、以前のモデルや失敗した登録が後続の検査に影響を与えることはありません。`verify_recursive_program_with_params` は fixedpoint エンジンとリソースパラメータを受け取ります。デフォルトの呼び出しは SPACER CHC アルゴリズムと標準の検証タイムアウトを使用します。
 
 これは供給されたモデルに対する部分正当性です。呼び出し元は、その規則が実際のプログラムを網羅していること、およびその条件が意図されたコントラクトを表現していることを確立しなければなりません。停止性は明示的な自己呼び出しモデルとランキング関数に対する別個の検査であり、どちらの結果もソースとの対応を確立したり、カーネル検査済みの証明書を供給したりするものではありません。
 
 これは Rust のソルバ統合 API であり、Verum のソースアノテーションではありません。
-
----
-
-## Cvc5Config — cvc5 アダプタチューニング {#cvc5config-cvc5-adapter-tuning}
-
-**所有者**: `verum_smt::cvc5_backend::Cvc5Backend`（構造体は `verum_smt::cvc5_backend::Cvc5Config`）。
-
-**設定場所**: `[verify.solver.cvc5]`。
-
-デフォルトのビルドではネイティブ CVC5 バックエンドは提供されておらず、`Cvc5Backend::new` は `NotAvailable` を報告します。ネイティブ CVC5 統合は未完成であり、これらのフィールドを設定しても動作可能なバックエンドや独立したソルバ検証が確立されるわけではありません。サポートされているソルバ実行には Z3 バックエンドを使用してください。
-
-| フィールド | デフォルト | アダプタオプション | 効果 |
-|-------|---------|-------------|--------|
-| `logic` | `ALL` | `:logic` | 閉じた集合から選ばれる SMT-LIB ロジック名 — `ALL`、`QF_LIA`、`QF_LRA`、`QF_BV`、`QF_NIA`、`QF_NRA`、`QF_AX`、`QF_UFLIA`、`QF_AUFLIA`。認識されない名前は暗黙に無視されるのではなく、設定変換時に拒否されます。 |
-| `timeout_ms` | `Some(30 000)` | `tlimit-per` | クエリごとのタイムアウト。 |
-| `incremental` | `true` | `incremental` | Push/pop サポート。 |
-| `produce_models` | `true` | `produce-models` | SAT 結果 + モデル。 |
-| `produce_proofs` | `true` | `produce-proofs` | UNSAT 結果 + 証明ログ。 |
-| `produce_unsat_cores` | `true` | `produce-unsat-cores` | UNSAT + コア。 |
-| `preprocessing` | `true` | `preprocess-only=false` | `false` の場合、アダプタは前処理後に停止します — 計測には有用ですが、本番環境では決して使用しないでください。 |
-| `quantifier_mode` | `Auto` | `quant-mode` | `None` / `EMatching` / `CEGQI` / `MBQI` / `Auto`。 |
-| `random_seed` | `None` | `seed` | 再現性。 |
-| `verbosity` | `0` | `verbosity` | 0〜5。5 で飽和します。 |
-
-**量化子モードのチューニング**: アダプタの `Auto` ヒューリスティックはゴールごとに選択を行います。ゴールの形状に関する確実な情報がある場合はモードを固定してください。
-
-| モード | 最適な用途 |
-|------|----------|
-| `EMatching` | 基礎インスタンス証明（ほとんどの篩義務）。 |
-| `CEGQI` | 反例ガイド合成（Counterexample-guided synthesis）。 |
-| `MBQI` | モデルベース。パターンが疎な場合に有効です。 |
-| `None` | 量化子なし断片のみ — 最速です。 |
 
 ---
 
@@ -267,9 +236,9 @@ Rust 統合 API `verum_smt::fixedpoint::FixedPointEngine` は、ホーン節（H
 | フィールド | デフォルト | 効果 |
 |-------|--------:|--------|
 | `cache_size` | `10 000` | 結果キャッシュの LRU 上限。 |
-| `smt_timeout_ms` | `100` | クエリごとのソルバ予算。`RefinementConfig.timeout_ms` の変更が即座に反映されるよう、`RefinementSmtBackend::set_timeout_ms` によって**動的に更新**されます。 |
+| `timeout_ms` | `100` | クエリごとの検証予算。`RefinementConfig.timeout_ms` または `[verify].solver_timeout_ms` が変更されるたびに**動的に更新**され、新しい予算が即座に反映されます。 |
 
-これは内部構造体であり、通常は直接設定しません — `RefinementConfig.timeout_ms` がここに伝播します。
+これは内部構造体であり、通常は直接設定しません — `[verify].solver_timeout_ms` および `RefinementConfig.timeout_ms` がここに伝播します。
 
 ---
 
@@ -392,7 +361,7 @@ num_workers     = 1       # 完全な再現性のためのシングルスレッ�
 
 ## OptimizerConfig — MaxSAT / パレート {#optimizerconfig-maxsat-pareto}
 
-**所有者**: `verum_smt::optimizer::Z3Optimizer`。
+**所有者**: `verum_smt::optimizer`（理論を法とする最適化サブシステム）。
 
 **使用箇所**: 理論を法とする最適化（ベストエフォート篩、重み付きソフト制約ソルビング）。
 
@@ -431,23 +400,23 @@ num_workers     = 1       # 完全な再現性のためのシングルスレッ�
 
 SMT 層には、**互換性のない**3つの異なるパラメータスコープが存在します — 同じパラメータキーであっても同様です。
 
-| スコープ | API | 持続性 |
-|-------|-----|-------------|
-| Global | `smt-backend::set_global_param(k, v)` | プロセス全体。最新の呼び出しが優先されます。 |
-| Config | `Config::set_param_value(k, v)` | コンテキスト構築時に適用されます。 |
-| Solver | `Params::set_u32 / set_bool` + `Solver::set_params(&p)` | ソルバごと。 |
+| スコープ | メカニズム | 持続性 |
+|-------|-----------|-------------|
+| Global | プロセスグローバルな実行時パラメータ | プロセス全体。最新の呼び出しが優先されます。 |
+| Context | 検証コンテキスト構築時のオプション | 新しいコンテキストの初期化時に適用されます。 |
+| Query | クエリごとのソルバパラメータ | 単一のチェック呼び出しにスコープされます。 |
 
-キーごとの経験的に検証されたルールは次のとおりです。
+各検証制御の検証済みスコープ配置は次のとおりです。
 
-| キー | Global | Config | Solver |
-|-----|:------:|:------:|:------:|
-| `memory_max_size` | ✅ | ❌ 暗黙に無視 + ヘルプ出力 | ❌ クエリを誤ルーティング |
-| `smt.random_seed` | ✅ | 部分的 | ✅ |
-| `auto_config` | ✅ | ✅ | ❌ |
-| `proof` | ✅ | ✅ (`set_proof_generation`) | ❌ |
-| `timeout` | 部分的 | ✅ (`set_timeout_msec`) | ✅ (`set_u32`) |
-| `unsat_core` | ❌ | ✅ | ✅ — タイムアウトと同じ `Params` 値に畳み込む必要あり |
-| `quant-mode`（アダプタ） | 該当なし | 該当なし | ✅ (`smt_solver_set_option` 経由) |
+| 制御項目 | Global | Context | Query |
+|---------|:------:|:-------:|:-----:|
+| メモリ上限（`memory_limit_mb`） | ✅ | ❌ 無視 | ❌ クエリを誤ルーティング |
+| 再現性シード | ✅ | 部分的 | ✅ |
+| 自動タクティク選択（`auto_tactics`） | ✅ | ✅ | ❌ |
+| 証明生成（`enable_proofs`） | ✅ | ✅ | ❌ |
+| タイムアウト（`timeout_ms`） | 部分的 | ✅ | ✅ |
+| Unsat コア抽出（`enable_unsat_cores`） | ❌ | ✅ | ✅ — タイムアウトと同じパラメータバッチに畳み込む必要あり |
+| 量化子戦略 | 該当なし | 該当なし | ✅ クエリごとのオプション |
 
 :::warning{title="直感を信じないでください"}
 どのスコープでも設定できそうに見えるパラメータが、実際にはそうでないことが頻繁にあります。アダプタの暗黙無視（silent-ignore）動作により、誤った選択をすると「設定が動いているように見える」にもかかわらず高負荷時にだけ露呈する障害モードを引き起こします（`memory_max_size` が典型例です。これを `Config` に設定するとビルドは成功しますがアダプタはその制限を無視し、`Solver` に設定するとアダプタは簡単なクエリを誤ルーティングします）。
@@ -466,70 +435,66 @@ SMT 層には、**互換性のない**3つの異なるパラメータスコー�
 ### レイテンシ重視（IDE / 入力中） {#latency-sensitive-ide-on-type}
 
 ```toml
-[verify.solver.refinement]
-timeout_ms       = 50
+[verify.profiles.dev]
+default_strategy  = "fast"
+solver_timeout_ms = 2_000
 
 [verify.solver.qe]
-timeout_ms       = 500
-simplify_level   = 1   # より低コスト
+timeout_ms        = 500
+simplify_level    = 1        # より低コスト
 
 [verify.solver.cache]
-max_size         = 100_000   # より大きな再利用ウィンドウ
-ttl              = "7d"
+max_size          = 100_000  # より大きな再利用ウィンドウ
+ttl               = "7d"
 ```
 
 ### CI / 本番ビルド {#ci-production-builds}
 
 ```toml
-[verify.solver.refinement]
-timeout_ms       = 5_000
+[verify.profiles.ci]
+default_strategy  = "thorough"
+solver_timeout_ms = 15_000
+total_budget      = "120s"
 
-[verify.solver.smt-backend]
-random_seed      = 42        # 再現可能な失敗
-auto_tactics     = false
-memory_limit_mb  = 16_384
+[verify.solver.static]
+auto_tactics      = false    # ヒューリスティックによる非決定性を排除
+memory_limit_mb   = 16_384
 
 [verify.solver.parallel]
-enable_sharing   = false     # 決定性
-race_mode        = false
-num_workers      = 1
+enable_sharing    = false    # 決定性
+race_mode         = false
+num_workers       = 1
 ```
 
 ### 深い証明デバッグ {#deep-proof-debugging}
 
 ```toml
-[verify.solver.smt-backend]
-verbosity        = 3          # ソルバトレース出力
-
 [verify.solver.unsat_core]
-minimize         = true
-proof_based      = true       # 低速だが精密
-timeout_ms       = 60_000
+minimize          = true
+proof_based       = true     # 低速だが精密
+timeout_ms        = 60_000
 
 [verify.solver.optimizer]
-incremental      = false      # スコープ再利用なし — クエリごとにクリーンな状態
+incremental       = false    # スコープ再利用なし — クエリごとにクリーンな状態
 ```
 
-### 超保守的（研究 / 論文成果物） {#ultra-conservative-research-paper-artefacts}
+### 超保守的（リリース / 認証済み成果物） {#ultra-conservative-release-certified-artefacts}
 
 ```toml
 [verify]
-default_strategy = "certified"
+default_strategy   = "certified"
+solver_timeout_ms  = 60_000
 fail_on_divergence = true
 
-[verify.solver.refinement]
-timeout_ms       = 30_000
-
-[verify.solver.smt-backend]
-enable_proofs    = true
-random_seed      = 42
+[verify.solver.static]
+enable_proofs      = true
 
 [verify.solver.parallel]
-enable_sharing   = false
-race_mode        = false
+enable_sharing     = false
+race_mode          = false
 
 [verify.solver.unsat_core]
-proof_based      = true
+proof_based        = true
 ```
 
 ---

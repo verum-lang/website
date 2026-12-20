@@ -4,7 +4,7 @@ title: Extension VS Code
 description: Support du langage Verum pour Visual Studio Code — syntaxe, LSP, indicateurs contextuels (inlay hints), débogueur, tableau de bord de profilage.
 locale: "fr"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "8d07fb44bc278589"
+canonicalSha256: "a1c23c6a48c429de"
 slug: "/fr/docs/tooling/vscode-extension"
 ---
 
@@ -134,8 +134,8 @@ recommandations de [CLI](/fr/docs/tooling/cli) et
 | `verum.lsp.showCounterexamples` | `true` | Joint des valeurs témoins concrètes aux erreurs de raffinement. |
 | `verum.lsp.showInlayHints` | `true` | Affiche en ligne les types inférés et les niveaux CBGR. |
 | `verum.lsp.diagnosticDelay` | `200` ms | Temporisation (debounce) avant actualisation de la vue d’architecture après une modification. |
-| `verum.lsp.smtSolver` | `"auto"` | `auto` / `z3` / `cvc5`. Le worker de validation au curseur utilise Z3 ; CVC5 est signalé comme non concluant. |
-| `verum.lsp.smtTimeout` | `50` ms | Délai maximal SMT par obligation pour la validation en direct (le délai au moment de la compilation est distinct ; voir `verum.toml [verify] solver_timeout_ms`). |
+| `verum.lsp.verificationEngine` | `"auto"` | Mode de vérification indépendant du solveur (`auto` / `fast` / `balanced` / `thorough` / `disabled`). Les moteurs de vérification sous-jacents sont des composants internes du compilateur. |
+| `verum.lsp.verificationTimeout` | `50` ms | Délai maximal de vérification par obligation pour la validation en direct au curseur (le délai au moment de la compilation est distinct ; voir `verum.toml [verify] solver_timeout_ms`). |
 | `verum.lsp.cacheValidationResults` | `true` | Met en cache les résultats au curseur par contenu source, position, mode et configuration. |
 | `verum.lsp.cacheTtlSeconds` | `300` | Durée de vie (TTL) des entrées en cache. Le serveur permute à chaud la capacité/TTL sur `workspace/didChangeConfiguration` — sans redémarrage. |
 | `verum.lsp.cacheMaxEntries` | `1000` | Capacité du cache. En cas de réduction, les entrées les plus anciennes sont évincées. |
@@ -146,7 +146,7 @@ recommandations de [CLI](/fr/docs/tooling/cli) et
 
 | Paramètre | Défaut | Signification |
 |-----------|--------|---------------|
-| `verum.cbgr.enableProfiling` | `false` | Active le profilage CBGR par déréférencement (≈ 1,5 ns par vérification, mesuré). |
+| `verum.cbgr.enableProfiling` | `false` | Active le profilage CBGR par déréférencement (objectif `< 15 ns` par vérification). |
 | `verum.cbgr.showOptimizationHints` | `false` | Indicateurs contextuels optionnels sur chaque référence `&` — badges compacts (`0ns` si éligible à la promotion, `~1.5ns` pour le niveau 0 CBGR, rien sur `&checked` / `&unsafe`). Ignorés en position de type (`fn f(p: &T)`). Désactivés par défaut ; l’infobulle de survol affiche déjà cette information à la demande. |
 
 ### Vérification {#verification}
@@ -155,6 +155,16 @@ recommandations de [CLI](/fr/docs/tooling/cli) et
 |-----------|--------|---------------|
 | `verum.verification.showCostWarnings` | `true` | Avertit lorsqu’une obligation unique dépasse le seuil de lenteur. |
 | `verum.verification.slowThresholdMs` | `5000` | Seuil de vérification lente. |
+
+### Intégration du linter et du formatage {#lint-and-formatting-integration}
+
+| Paramètre | Défaut | Signification |
+|-----------|--------|---------------|
+| `verum.lint.enabled` | `true` | Exécute `verum lint` lors de la publication des diagnostics sur les tampons enregistrés. |
+| `verum.lint.profile` | `null` | Option `--profile NAME` facultative transmise à `verum lint`. |
+| `verum.lint.binary` | `null` | Chemin vers le binaire `verum` utilisé pour le lint (`null` résout via `PATH`). |
+| `verum.fmt.enabled` | `true` | Utilise `verum fmt` comme source de vérité pour `textDocument/formatting` (`false` revient au formateur intégré au LSP). |
+| `verum.fmt.binary` | `null` | Chemin vers le binaire `verum` utilisé pour le formatage (`null` résout via `PATH`). |
 
 ### CodeLens / formatage / débogage {#code-lens-formatting-debug}
 
@@ -282,11 +292,9 @@ pour voir la sortie stderr réelle. Causes les plus probables :
   et remplacez `/usr/local/bin/verum`.
 - Un VPN d’entreprise réécrit les certificats — sans rapport ; le LSP utilise stdio.
 
-### `verum.lsp.smtSolver` défini sur `smt-backend` donne des résultats différents de `auto` {#verum-lsp-smtsolver-set-to-smt-backend-produces-different-results-from-auto}
+### `verum.lsp.verificationEngine` défini sur `fast` ou `disabled` ignore les raffinements complexes {#verum-lsp-verificationengine-set-to-fast-or-disabled-skips-complex-refinements}
 
-Comportement attendu — `auto` met en concurrence les adaptateurs de solveurs disponibles selon la forme du but.
-Privilégiez `auto` pour les travaux où la correction est critique et n’utilisez `smt-backend` que
-pour reproduire la trace d’un solveur spécifique. Consultez
+Comportement attendu — `fast` utilise un budget de vérification réduit pour préserver la latence interactive, tandis que `disabled` désactive les requêtes de raffinement au curseur (en renvoyant `unknown`). Utilisez `auto` ou `balanced` pour la vérification quotidienne des raffinements, ou `thorough` lorsque vous prouvez activement des obligations plus complexes. Consultez
 [Vérification / Routage SMT](/fr/docs/verification/smt-routing).
 
 ### Les obligations `@verify(formal)` expirent pendant la saisie {#verify-formal-obligations-time-out-while-typing}

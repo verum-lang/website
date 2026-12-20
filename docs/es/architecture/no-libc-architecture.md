@@ -4,7 +4,7 @@ title: "Sin libc — invariante arquitectónica fundamental"
 description: "Regla a nivel de código fuente sin capa intermedia de C/C++ en todos los niveles, política estricta sin libc para programas AOT generados, requisitos de portabilidad de la CLI anfitriona, comprobaciones pendientes y verificación de artefactos."
 locale: "es"
 canonicalId: "architecture/no-libc-architecture"
-canonicalSha256: "be22d91756091fef"
+canonicalSha256: "ed430259f875ad98"
 slug: "/es/docs/architecture/no-libc-architecture"
 ---
 
@@ -175,12 +175,31 @@ ejecución en Linux/Windows. La compatibilidad de la CLI anfitriona sigue siendo
 
 ## 6. Implementación y comprobaciones pendientes {#6-implementation-and-remaining-checks}
 
-La impresión ordinaria de enteros y `Float` ahora usa
-formateo propio y un escritor común consciente del destino. Las comprobaciones enfocadas en código generado
-cubren el orden de salida mixta, valores `f64` finitos diminutos y grandes, cero
-con signo, escrituras parciales y las importaciones del destino. Estas comprobaciones cubren la reducción
-desde el fuente, la ejecución LLVM/JIT y los objetos emitidos; la ejecución completa de la CLI y la
-aceptación en el sistema de destino permanecen separadas.
+La generación de código AOT para Linux elimina varias fugas históricas de libc
+mediante la reducción directa a través de LLVM IR consciente del destino y
+llamadas al sistema de Linux:
+
+- **Errno e identidad de proceso/hilo**: Linux AOT evita `__errno_location`,
+  `getpid` y `gettid` de glibc, derivando errno directamente de los retornos
+  negativos de las llamadas al sistema de Linux y emitiendo `SYS_getpid` /
+  `SYS_gettid` directamente.
+- **Primitivas matemáticas y de memoria**: el resto en coma flotante (`fmod`) y
+  las rutinas masivas de memoria y cadenas (`memcpy`, `strlen`) utilizan
+  reducciones en línea propias o intrínsecos de LLVM seguros para el destino
+  en lugar de importar símbolos de libc.
+- **Disciplina de tripleta de destino**: las decisiones de reducción por
+  plataforma en `verum_codegen` leen `module.get_triple()` a través de
+  `crates/verum_codegen/src/llvm/target_triple.rs`, eliminando las fugas de
+  `#[cfg(target_os = "...")]` del anfitrión durante la compilación cruzada.
+- **Formateo numérico**: la impresión ordinaria de enteros y `Float` utiliza
+  formateo propio y un escritor común consciente del destino. Las comprobaciones
+  enfocadas en código generado cubren el orden de salida mixta, valores `f64`
+  finitos diminutos y grandes, cero con signo, escrituras parciales e
+  importaciones del destino.
+
+Estas comprobaciones cubren la reducción desde el fuente, la ejecución LLVM/JIT
+y los objetos emitidos; la ejecución completa de la CLI y la aceptación en el
+sistema de destino permanecen separadas.
 
 Lo siguiente aún requiere aceptación AOT generada:
 

@@ -4,7 +4,7 @@ title: Compilation incrémentale
 description: Caches de compilation, frontières d'invalidation, vérifications parallèles de la bibliothèque standard et profilage.
 locale: "fr"
 canonicalId: "architecture/incremental-compilation"
-canonicalSha256: "68f7cdd7f6b7cfa3"
+canonicalSha256: "0fa0600f6dabc0b6"
 slug: "/fr/docs/architecture/incremental-compilation"
 ---
 
@@ -20,8 +20,9 @@ compilation puisse être ignoré.
 | Cache | Travail réutilisé | Portée |
 |---|---|---|
 | Modules analysés | Analyse syntaxique des sources | État du chargeur de modules, avec empreintes de sources et métadonnées de fichiers |
-| Analyse incrémentale | Dépendances de modules et empreintes d'éléments | Analyse du compilateur ; distingue les changements de signature des changements de corps |
-| Archive de la bibliothèque standard | Corps compilés et métadonnées de la bibliothèque | Une archive validée avec des entrées source et producteur correspondantes |
+| Analyse incrémentale | Empreintes d'interface insensibles aux positions et empreintes d'éléments | Analyse du compilateur et du LSP ; les modifications limitées au corps réutilisent les vérifications mises en cache des consommateurs et rafraîchissent les emplacements de définition sans re-vérifier le typage des consommateurs inchangés |
+| `CheckCache` CLI persistant | Verdicts propres de `verum check` à l'échelle du projet et diagnostics d'avertissement | `target/.verum-check-cache/v1.bin`, indexé par une empreinte BLAKE3 du projet (désactivable via `VERUM_NO_CHECK_CACHE=1`) |
+| Archive de la bibliothèque standard et métadonnées `VRMETA2` | Corps compilés de la bibliothèque et métadonnées de types partitionnées `CoreMetadataIndex` | Archive `.vbca` validée accompagnée de métadonnées `VRMETA2` partitionnées sans copie, décodées à la demande pour chaque module référencé de la stdlib |
 | Bytecode de script | Compilation complète de script | `verum run` et sa fermeture de dépendances enregistrée |
 | Objets natifs | Abaissement LLVM et émission d'objets | Compilations AOT répétées éligibles des mêmes entrées |
 
@@ -32,12 +33,49 @@ inchangée.
 
 ## Identité des caches {#cache-identity}
 
-Les caches de bytecode de script et d'objets natifs incluent l'empreinte de
-contenu de l'exécutable du compilateur. Un compilateur modifié ne peut pas
-réutiliser une entrée simplement parce que sa version, la longueur du fichier et
-son horodatage correspondent. Un exécutable identique copié vers un autre chemin
-conserve la même identité de contenu. Les exécutables doivent rester immuables
-pendant leur exécution.
+Les caches de bytecode de script, le `CheckCache` persistant et les caches
+d'objets natifs incluent l'empreinte de contenu de l'exécutable du compilateur.
+Un compilateur modifié ne peut pas réutiliser une entrée simplement parce que
+sa version, la longueur du fichier et son horodatage correspondent. Un
+exécutable identique copié vers un autre chemin conserve la même identité de
+contenu. Les exécutables doivent rester immuables pendant leur exécution.
+
+### `CheckCache` CLI persistant {#persistent-cli-checkcache}
+
+`verum check` persiste les verdicts propres (`0` erreur) de vérification de
+projet dans `target/.verum-check-cache/v1.bin`. La clé de cache BLAKE3 couvre :
+
+- l'identité de contenu de l'exécutable du compilateur,
+- l'identité résolue de la bibliothèque standard et les surcharges par variables d'environnement (`VERUM_STDLIB_ARCHIVE`, `VERUM_CORE_DIR`, `VERUM_STDLIB_PATH`, `VERUM_FULL_STDLIB`, `VERUM_NO_STDLIB_SCOPE`, `VERUM_VERIFY_MODE`),
+- le mode de compilation, le mode de vérification, le triplet cible / CPU / fonctionnalités, les drapeaux `cfg` et les fonctionnalités du langage,
+- les octets du manifeste `Verum.toml`, et
+- chaque entrée triée `(module_path, physical_path, content_blake3)` couvrant les modules du projet et les cogs locaux en dépendance de chemin.
+
+Les exécutions en échec ne sont jamais mises en cache. Les exécutions propres
+qui produisent des avertissements sérialisent ces enregistrements `Diagnostic`
+et les rejouent fidèlement lors des accès en cache. Les erreurs d'E/S disque
+se dégradent silencieusement, et définir `VERUM_NO_CHECK_CACHE=1` contourne
+complètement le cache.
+
+### Empreintes d'interface insensibles aux positions et métadonnées `VRMETA2` partitionnées {#interface-fingerprinting-and-vrmeta2}
+
+Lors de l'analyse incrémentale dans l'IDE et le compilateur, les interfaces de
+module exportées reçoivent une empreinte indépendante des décalages d'octets
+source et des corps de fonctions. Lorsqu'une modification limitée au corps
+survient dans une dépendance, les consommateurs dont l'empreinte d'interface
+observée reste inchangée réutilisent leurs résultats de vérification de types
+mis en cache tandis que les plages de définition sont rafraîchies sur place.
+Les modifications touchant les signatures exportées, les définitions de types
+ou les réexportations invalident l'empreinte d'interface et déclenchent la
+re-vérification des consommateurs dépendants.
+
+Les métadonnées de types de la bibliothèque standard sont distribuées au format
+binaire partitionné `VRMETA2` ouvert via `CoreMetadataIndex`. L'ouverture d'un
+index `VRMETA2` embarqué ou en fichier annexe ne décode d'emblée que le
+répertoire compact de premier niveau des modules (sans copie pour le fichier
+annexe embarqué de release) et charge chaque fragment de module paresseusement
+au premier import, évitant ainsi une désérialisation complète de la stdlib au
+démarrage à froid de `check` ou du serveur LSP.
 
 Les clés de script incluent également les octets source, les drapeaux de
 compilation et le schéma de bytecode. La recherche vérifie la source enregistrée

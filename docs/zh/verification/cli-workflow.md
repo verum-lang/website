@@ -4,7 +4,7 @@ title: "CLI 工作流"
 description: "Verum 文档：CLI 工作流。"
 locale: "zh"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "4c0b3f46e7e1dcba"
+canonicalSha256: "f7aeaae66f9ae771"
 slug: "/zh/docs/verification/cli-workflow"
 ---
 
@@ -103,8 +103,7 @@ verum verify [TARGET] [OPTIONS]
 | 标志                | 含义                                                        |
 |---------------------|-------------------------------------------------------------|
 | `--solver auto`     | 由能力路由器决定（默认）。                                  |
-| `--solver smt-backend`| 强制所有义务使用已配置的 SMT 适配器。                      |
-| `--solver portfolio`| 并行竞速，首个返回 `unsat` 者胜出。                         |
+| `--solver portfolio`| 跨多种验证策略并行竞速，首个返回 `unsat` 者胜出。           |
 | `--solver capability`| 显式调用能力路由器（诊断用途）。                           |
 
 ### 超时与预算 {#timeout-and-budget}
@@ -238,7 +237,7 @@ Closure cache: 138 hit(s), 4 miss(es), 97.2% hit-ratio
 | `--diff GIT_REF`           | 将验证范围限定为自 `GIT_REF` 以来发生变更的 `.vr` 文件。          |
 | `--interactive-tactic`     | 进入按目标粒度的策略控制台，而非全程序 REPL。                     |
 | `--verify-profile NAME`    | 应用 `verum.toml` 中的 `[verify.profiles.<name>]` 配置块。        |
-| `--smt-proof-preference`   | `smt-backend` —— 证明导出优先使用的后端。                         |
+| `--smt-proof-preference`   | 偏好的证明证书格式（`verum-native \| canonical \| alethe`；默认为 `verum-native`）。 |
 
 上述三个 SMT 调试标志通过环境变量侧信道（`VERUM_DUMP_SMT_DIR`、`VERUM_SOLVER_PROTOCOL`）传递，求解器后端会在其 `assert` / `check_sat` 边界处消费这些变量。`VERUM_LSP_MODE=1` 是面向非 CLI 调用方、等价于 `--lsp-mode` 的环境变量。
 
@@ -357,10 +356,10 @@ By theory:
     quantifiers (FMF)        89   avg 1,201 ms
     mixed theories          152   avg 88 ms
 
-By backend:
-    smt-backend         3,945  (82%)   avg 18 ms
-    smt-backend         612  (13%)   avg 142 ms
-    portfolio    264   (5%)   avg 98 ms
+By strategy lane:
+    primary engine      3,945  (82%)   avg 18 ms
+    fallback engine       612  (13%)   avg 142 ms
+    portfolio             264   (5%)   avg 98 ms
 
 Top 5 slowest:
     1. core/math/real.vr::integral_convergence     12,400 ms

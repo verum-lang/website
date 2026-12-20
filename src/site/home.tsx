@@ -83,7 +83,7 @@ const HOME_COPY: Record<SiteLocale, HomeCopy> = {
   en: {
     metaLeft: 'VERUM LANGUAGE PLATFORM // SYSTEMS · VERIFICATION · TOOLCHAIN',
     metaRight: 'VBC-FIRST · ZERO-LIBC AOT · DUAL NATIVE KERNEL',
-    badges: ['3-tier CBGR', 'Refinements & SMT', 'Explicit using [...]', 'Verum Studio'],
+    badges: ['3-tier CBGR', 'Refinements & Verification', 'Explicit using [...]', 'Verum Studio'],
     h1Line1: 'Build systems.',
     h1Lead: 'Make intent ',
     h1Em: 'checkable.',
@@ -111,7 +111,7 @@ const HOME_COPY: Record<SiteLocale, HomeCopy> = {
     tier1Title: 'LLVM AOT',
     tier1Desc: 'Zero-libc native',
     proofsTag: 'PROOFS',
-    proofsTitle: 'SMT + Kernel',
+    proofsTitle: 'Formal Verifier + Kernel',
     proofsDesc: 'verum-native/1',
     tool1Tag: 'WORKBENCH',
     tool1Title: 'Verum Studio',
@@ -156,7 +156,7 @@ const HOME_COPY: Record<SiteLocale, HomeCopy> = {
         '04',
         'Verification & ATS-V',
         'Gradual Proofs',
-        'Refinement predicates, requires/ensures contracts, SMT routing, dual native proof kernel (verum-native/1), and architectural types.',
+        'Refinement predicates, requires/ensures contracts, strategy routing, dual native proof kernel (verum-native/1), and architectural types.',
         '/docs/category/verification',
       ],
       [
@@ -228,7 +228,7 @@ const HOME_COPY: Record<SiteLocale, HomeCopy> = {
   ru: {
     metaLeft: 'ПЛАТФОРМА ЯЗЫКА VERUM // СИСТЕМЫ · ВЕРИФИКАЦИЯ · ИНСТРУМЕНТАРИЙ',
     metaRight: 'VBC-FIRST · ZERO-LIBC AOT · ДВОЙНОЕ НАТИВНОЕ ЯДРО',
-    badges: ['3-уровневый CBGR', 'Уточнения и SMT', 'Явный using [...]', 'Verum Studio'],
+    badges: ['3-уровневый CBGR', 'Уточнения и верификация', 'Явный using [...]', 'Verum Studio'],
     h1Line1: 'Стройте системы.',
     h1Lead: 'Делайте замысел ',
     h1Em: 'проверяемым.',
@@ -256,7 +256,7 @@ const HOME_COPY: Record<SiteLocale, HomeCopy> = {
     tier1Title: 'LLVM AOT',
     tier1Desc: 'Нативный код без libc',
     proofsTag: 'ДОКАЗАТЕЛЬСТВА',
-    proofsTitle: 'SMT + Ядро',
+    proofsTitle: 'Формальный верификатор + Ядро',
     proofsDesc: 'verum-native/1',
     tool1Tag: 'РАБОЧАЯ СРЕДА',
     tool1Title: 'Verum Studio',
@@ -301,7 +301,7 @@ const HOME_COPY: Record<SiteLocale, HomeCopy> = {
         '04',
         'Верификация и ATS-V',
         'Постепенные доказательства',
-        'Предикаты уточнения, контракты requires/ensures, маршрутизация SMT, двойное ядро доказательств (verum-native/1) и архитектурные типы.',
+        'Предикаты уточнения, контракты requires/ensures, маршрутизация стратегий, двойное ядро доказательств (verum-native/1) и архитектурные типы.',
         '/docs/category/verification',
       ],
       [

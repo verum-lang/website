@@ -98,7 +98,7 @@ const MATRICES_BY_LOCALE: Record<SiteLocale, ArchitectureLocaleSpec> = {
             tone: 'success',
           },
           {
-            subject: 'SMT & Proof Kernel',
+            subject: 'Formal Verifier & Proof Kernel',
             detail: 'Refinements, requires/ensures contracts, tactics, verum-native/1 checker',
             mechanism: 'Dual substitution + NbE term checker and solver-backed discharge',
             badge: 'Formal',
@@ -239,7 +239,7 @@ const MATRICES_BY_LOCALE: Record<SiteLocale, ArchitectureLocaleSpec> = {
             tone: 'success',
           },
           {
-            subject: 'SMT и ядро доказательств',
+            subject: 'Формальный верификатор и ядро доказательств',
             detail: 'Типы уточнения, контракты requires/ensures, тактики, ядро verum-native/1',
             mechanism: 'Двойная проверка (подстановка + NbE) и разгрузка обязательств в солверах',
             badge: 'Верификация',

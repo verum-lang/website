@@ -4,7 +4,7 @@ title: VS Code 拡張機能
 description: "Visual Studio Code 用 Verum 言語サポート — シンタックス、LSP、インレイヒント、デバッガー、プロファイルダッシュボード。"
 locale: "ja"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "8d07fb44bc278589"
+canonicalSha256: "a1c23c6a48c429de"
 slug: "/ja/docs/tooling/vscode-extension"
 ---
 
@@ -104,8 +104,8 @@ ${verum.lsp.serverPath} lsp --transport stdio
 | `verum.lsp.showCounterexamples` | `true` | 篩エラーに具体的な反例値（witness）を添付します。 |
 | `verum.lsp.showInlayHints` | `true` | 推論された型と CBGR Tier をインライン表示します。 |
 | `verum.lsp.diagnosticDelay` | `200` ms | 編集後にアーキテクチャビューを更新するためのデバウンス時間。 |
-| `verum.lsp.smtSolver` | `"auto"` | `auto` / `z3` / `cvc5`。カーソル検証ワーカーは Z3 を使用します。CVC5 は判定不能（inconclusive）として報告されます。 |
-| `verum.lsp.smtTimeout` | `50` ms | ライブ検証における検証義務あたりの SMT タイムアウト（ビルド時のタイムアウトは別設定です。`verum.toml [verify] solver_timeout_ms` を参照してください）。 |
+| `verum.lsp.verificationEngine` | `"auto"` | ソルバー非依存の検証モード（`auto` / `fast` / `balanced` / `thorough` / `disabled`）。基盤となる検証エンジンはコンパイラ内部の実装です。 |
+| `verum.lsp.verificationTimeout` | `50` ms | ライブカーソル検証における検証義務あたりの検証タイムアウト（ビルド時のタイムアウトは別設定です。`verum.toml [verify] solver_timeout_ms` を参照してください）。 |
 | `verum.lsp.cacheValidationResults` | `true` | ソース内容、位置、モード、設定ごとにカーソル結果をキャッシュします。 |
 | `verum.lsp.cacheTtlSeconds` | `300` | キャッシュエントリの TTL。サーバーは `workspace/didChangeConfiguration` 時に容量と TTL を再起動なしでホットスワップします。 |
 | `verum.lsp.cacheMaxEntries` | `1000` | キャッシュ容量。縮小時には最も古いエントリが削除されます。 |
@@ -116,7 +116,7 @@ ${verum.lsp.serverPath} lsp --transport stdio
 
 | 設定 | デフォルト | 意味 |
 |------|------------|------|
-| `verum.cbgr.enableProfiling` | `false` | 参照外しごとの CBGR プロファイリングを有効にします（チェックあたり約 1.5 ns、実測値）。 |
+| `verum.cbgr.enableProfiling` | `false` | 参照外しごとの CBGR プロファイリングを有効にします（目標：チェックあたり `< 15 ns`）。 |
 | `verum.cbgr.showOptimizationHints` | `false` | すべての `&` 参照にオプトインのインレイヒントを表示します — コンパクトなバッジ（昇格可能は `0ns`、CBGR Tier 0 は `~1.5ns`、`&checked` / `&unsafe` には表示なし）。型位置（`fn f(p: &T)`）ではスキップされます。デフォルトではオフであり、必要に応じてホバーバブルがすでにこの情報を表示します。 |
 
 ### 検証 {#verification}
@@ -125,6 +125,16 @@ ${verum.lsp.serverPath} lsp --transport stdio
 |------|------------|------|
 | `verum.verification.showCostWarnings` | `true` | 単一の検証義務が低速しきい値を超えた場合に警告します。 |
 | `verum.verification.slowThresholdMs` | `5000` | 低速検証とみなすしきい値。 |
+
+### Lint とフォーマットの統合 {#lint-and-formatting-integration}
+
+| 設定 | デフォルト | 意味 |
+|------|------------|------|
+| `verum.lint.enabled` | `true` | 保存済みバッファーに対する診断の公開時に `verum lint` を実行します。 |
+| `verum.lint.profile` | `null` | `verum lint` に転送される任意の `--profile NAME`。 |
+| `verum.lint.binary` | `null` | Lint に使用する `verum` バイナリへのパス（`null` の場合は `PATH` から解決されます）。 |
+| `verum.fmt.enabled` | `true` | `textDocument/formatting` の基準実装として `verum fmt` を使用します（`false` の場合は LSP 内蔵フォーマッターにフォールバックします）。 |
+| `verum.fmt.binary` | `null` | フォーマットに使用する `verum` バイナリへのパス（`null` の場合は `PATH` から解決されます）。 |
 
 ### コードレンズ / フォーマット / デバッグ {#code-lens-formatting-debug}
 
@@ -220,9 +230,9 @@ LSP サーバーの起動に失敗しています。実際の stderr 出力を�
 - 使用している `verum` のバージョンがファイル内の文法に対して古すぎる — [GitHub Releases](https://github.com/verum-lang/verum/releases) からバイナリを再ダウンロードし、`/usr/local/bin/verum` を置き換えてください。
 - 企業 VPN が証明書を書き換えている — 無関係です。LSP は stdio を使用します。
 
-### `verum.lsp.smtSolver` を `smt-backend` に設定すると `auto` と異なる結果になる {#verum-lsp-smtsolver-set-to-smt-backend-produces-different-results-from-auto}
+### `verum.lsp.verificationEngine` を `fast` または `disabled` に設定すると複雑な篩型がスキップされる {#verum-lsp-verificationengine-set-to-fast-or-disabled-skips-complex-refinements}
 
-これは仕様どおりの動作です — `auto` はゴールの形状に応じて利用可能なソルバーアダプターを競合実行します。正確性が重要な作業では `auto` を優先し、`smt-backend` は特定のソルバーのトレースを再現する場合にのみ使用してください。[検証 / SMT ルーティング](/ja/docs/verification/smt-routing)を参照してください。
+これは仕様どおりの動作です — `fast` は対話時のレイテンシを抑えるために縮小された検証予算を使用し、`disabled` はカーソル位置の篩型クエリを無効化します（`unknown` を返します）。日常的な篩型チェックには `auto` または `balanced` を使用し、より高度な検証義務を積極的に証明する際は `thorough` を使用してください。[検証 / SMT ルーティング](/ja/docs/verification/smt-routing)を参照してください。
 
 ### 入力中に `@verify(formal)` の検証義務がタイムアウトする {#verify-formal-obligations-time-out-while-typing}
 

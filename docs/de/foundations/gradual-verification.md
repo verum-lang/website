@@ -4,7 +4,7 @@ title: Graduelle Verifikation
 description: Die dreizehnstufige Leiter von Laufzeitzusicherungen bis zu kreuzvalidierten Beweiszertifikaten und Kohärenzprüfungen.
 locale: "de"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "5df0313270cc7cf9"
+canonicalSha256: "109c178dda7851eb"
 slug: "/de/docs/foundations/gradual-verification"
 ---
 
@@ -152,7 +152,7 @@ Zielkonflikt: Sie könnten Code mergen, den die strengere Strategie abgelehnt h�
 
 Historisch ein Alias von `thorough`; heute eine **eigenständige** Strategie:
 
-- Führt `thorough` aus und verlangt anschließend, dass **sowohl** Z3 als auch CVC5 unabhängig voneinander UNSAT zurückgeben; jede Uneinigkeit stuft auf UNKNOWN herab (ν = ω · 2 + 1).
+- Führt `thorough` aus und verlangt anschließend, dass **unabhängige Verifikations-Engines** übereinstimmend UNSAT zurückgeben; jede Uneinigkeit stuft auf UNKNOWN herab (ν = ω · 2 + 1).
 - Kosten: ≈ 2× `thorough`.
 - Einsatz: Ergebnisse, deren Zuverlässigkeit zitiert wird — Review-Gates, Absicherung gegen Solver-Bugs, Gegenprüfung vor `certified`.
 

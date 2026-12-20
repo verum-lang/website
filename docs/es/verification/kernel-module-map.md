@@ -5,7 +5,7 @@ description: "Cada módulo en el crate `kernel`, qué hace, qué confianza conll
 slug: "/es/docs/verification/kernel-module-map"
 locale: "es"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "db02cf88d0e0f1e6"
+canonicalSha256: "2c99eefaea56449e"
 ---
 
 # Mapa de módulos del núcleo {#kernel-module-map}
@@ -109,7 +109,7 @@ Para la documentación de la superficie, consulte
 |--------|-----|
 | `verification_goal` | Tipo unificado `VerificationGoal` — la superficie única de verificación que cubre contratos de funciones, proposiciones de teoremas y predicados de tipos de refinamiento. |
 | `separation_logic` | Primitivas de lógica de separación conscientes del montículo — la superficie de verificación para programas con estado ([lógica de separación](./separation-logic.md)). |
-| `cert` | Envoltorio `SmtCertificate` (con versión de esquema) que lleva una traza de prueba específica del backend más un hash de obligación; el mecanismo que saca a Z3 / CVC5 / E / Vampire / Alt-Ergo **fuera de la TCB** — una prueba espuria de un solucionador con errores falla en la reproducción en lugar de filtrarse hacia teoremas aceptados. |
+| `cert` | Envoltorio `SmtCertificate` (con versión de esquema) que lleva una traza de prueba más un hash de obligación; el mecanismo que saca a los solucionadores automatizados y buscadores de pruebas **fuera de la TCB** — una prueba espuria de un motor con errores falla en la reproducción en lugar de filtrarse hacia teoremas aceptados. |
 | `intrinsic_dispatch` | Despacho de diagnósticos intrínsecos. Los indicadores calculados y las citas producen evidencia estructural; no demuestran el teorema nombrado por una anotación. |
 | `inductive` | Registro de tipos inductivos + verificador de positividad estricta (`K-Pos`). |
 | `infer` | Maquinaria de inferencia de tipos para la superficie más amplia del núcleo. |
@@ -204,7 +204,7 @@ invariante por pasada de cada pasada de generación de código.
 |--------|-----|
 | `tactic_elaborator` | Elaboración de táctica a término de prueba: conecta cuerpos de prueba de Verum (bloques `proof { ... }`) con valores `Certificate` verificables por el núcleo mediante `CoreTerm`. |
 | `tactics_industrial` | Infraestructura de tácticas de nivel industrial — tácticas de producción (`lia` / `decide` / `induction` / `congruence` / `eauto` / …) que cierran subobjetivos mediante procedimientos de decisión o recursión estructural, **no** mediante delegación SMT. |
-| `proof_tree` | `KernelProofNode` + base de reproducción de árboles de prueba de Fase 2 para consumo de formatos de prueba Z3 `(proof …)` y CVC5 ALETHE. |
+| `proof_tree` | `KernelProofNode` + base de reproducción de árboles de prueba para consumo de formatos de prueba nativos de Verum, canónicos y ALETHE. |
 | `proof_view` | Explorador interactivo del estado de prueba — superficie actual para recorrer paso a paso el árbol de inferencia del núcleo. |
 | `mechanisation_roadmap` | Los manifiestos de la hoja de ruta de mecanización HTT + Adámek-Rosický — regla algorítmica del núcleo V0 que fija la trayectoria desde admisiones citadas hasta descargas completamente verificadas por el núcleo. |
 

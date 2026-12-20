@@ -106,7 +106,7 @@ For the surface documentation see
 |--------|------|
 | `verification_goal` | Unified `VerificationGoal` type — the single verification surface covering function contracts, theorem propositions, and refinement-type predicates. |
 | `separation_logic` | Heap-aware separation-logic primitives — the verification surface for stateful programs ([separation logic](./separation-logic.md)). |
-| `cert` | `SmtCertificate` envelope (schema-versioned) carrying a backend-specific proof trace plus obligation hash; the mechanism that takes Z3 / CVC5 / E / Vampire / Alt-Ergo **out of the TCB** — a buggy solver's spurious proof fails replay rather than leaking into accepted theorems. |
+| `cert` | `SmtCertificate` envelope (schema-versioned) carrying a proof trace plus obligation hash; the mechanism that takes automated solvers and proof searchers **out of the TCB** — a buggy engine's spurious proof fails replay rather than leaking into accepted theorems. |
 | `intrinsic_dispatch` | Intrinsic diagnostic dispatch. Computed flags and citations produce structural evidence; they do not prove the theorem named by an annotation. |
 | `inductive` | Inductive type registration + strict-positivity walker (`K-Pos`). |
 | `infer` | Type inference machinery for the broader kernel surface. |
@@ -201,7 +201,7 @@ codegen pass's per-pass invariant.
 |--------|------|
 | `tactic_elaborator` | Tactic-to-proof-term elaboration — connects Verum proof bodies (`proof { ... }` blocks) to kernel-checkable `Certificate` values via `CoreTerm`. |
 | `tactics_industrial` | Industrial-grade tactic infrastructure — production tactics (`lia` / `decide` / `induction` / `congruence` / `eauto` / …) that close subgoals via decision procedures or structural recursion, **not** via SMT delegation. |
-| `proof_tree` | `KernelProofNode` + Phase-2 proof-tree replay foundation for Z3 `(proof …)` and CVC5 ALETHE proof-format consumption. |
+| `proof_tree` | `KernelProofNode` + proof-tree replay foundation for Verum-native, canonical, and ALETHE proof-format consumption. |
 | `proof_view` | Interactive proof-state explorer — current surface for stepping through the kernel's inference tree. |
 | `mechanisation_roadmap` | The HTT + Adámek-Rosický mechanisation roadmap manifests — V0 algorithmic kernel rule pinning the trajectory from cited admits to fully kernel-checked discharges. |
 

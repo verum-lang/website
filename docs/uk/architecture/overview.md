@@ -4,7 +4,7 @@ title: Огляд архітектури
 description: "Шарувата архітектура компілятора Verum — VBC-first підхід, маршрутизація SMT за можливостями та чітке розмежування двох значень терміна «рівень»."
 locale: "uk"
 canonicalId: "architecture/overview"
-canonicalSha256: "8d62b3e2d3477efc"
+canonicalSha256: "a240a8df06cffd0b"
 slug: "/uk/docs/architecture/overview"
 ---
 
@@ -115,14 +115,14 @@ flowchart TD
 - `verum_parser` — безвтратний інкрементальний парсер для IDE, який використовують
   `verum_lsp`, `vtest` та інтеграційні тести (не входить до шляху компіляції,
   який іде безпосередньо через `verum_fast_parser`);
-- `verum_test_support`, `verum_integration_tests`, `cvc5-sys`;
+- `verum_test_support`, `verum_integration_tests`;
 - сім внутрішніх крейтів прив'язок до LLVM / MLIR у `crates/llvm/`
   (`verum_llvm{,_sys,_derive}`, `verum_mlir{,_sys,_macro}`,
   `verum_tblgen`) — проєкт не використовує `inkwell` або `melior`;
 - п'ять крейтів-раннерів у `vcs/`: `vtest`, `vbench`, `verum_vfuzz`
   (`vfuzz`), `isabelle_graph_import`, `meta_engines`.
 
-Повний перелік усіх 42 крейтів робочого простору з ключовими файлами та точками входу див. на сторінці **[карта крейтів](/uk/docs/architecture/crate-map)**.
+Повну карту крейтів робочого простору з ключовими файлами та точками входу див. на сторінці **[карта крейтів](/uk/docs/architecture/crate-map)**.
 
 ## Огляд конвеєра {#pipeline-summary}
 

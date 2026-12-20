@@ -1,19 +1,25 @@
 ---
 sidebar_position: 31
 title: Solver Tuning
-description: Complete reference for tuning the SMT solver — every config field, default, and parameter scope, with copy-paste recipes for common workflows.
+description: Complete reference for tuning Verum's formal verification engine — solver-agnostic budgets, strategies, profiles, per-module overrides, subsystem parameters, and workflow recipes.
 ---
 
 # Solver Tuning
 
-This page is the **operator's manual** for the verification
-solver: every configurable knob, what it does, and which
-combinations to reach for under specific workflow goals.
+This page is the **operator's manual** for Verum's solver-agnostic
+verification engine: budgets, strategies, profiles, per-module overrides,
+and subsystem tuning knobs for quantifier elimination, interpolation,
+static verification, separation logic, unsat cores, parallel portfolios,
+and result caching.
 
-If you only want to set a per-function timeout, use
+If you only want to raise a per-function budget, use
 `@verify(thorough)` and stop reading. If you need to bound
-memory in CI, configure the SMT layer's quantifier strategy, or
+memory in CI, tune quantifier elimination or interpolation, or
 debug a stuck proof, this page is the one to bookmark.
+
+Underlying solver implementations are compiler internals; public
+manifests and CLI flags expose strategy-level and subsystem-level controls
+rather than vendor-specific backend tables.
 
 ---
 
@@ -39,15 +45,18 @@ a misspelled key or table fails the parse and names the offender. A
 partial table is fine — every field defaults, so setting one key leaves
 its siblings and the other tables alone.
 
-Sub-table names follow the struct: `[verify.solver.qe]`,
-`[verify.solver.sep_logic]`, `[verify.solver.z3]`,
-`[verify.solver.cvc5]`, `[verify.solver.static]`, and so on.
+Sub-table names follow the verification subsystem: `[verify.solver.qe]`,
+`[verify.solver.interpolation]`, `[verify.solver.static]`,
+`[verify.solver.bisimulation]`, `[verify.solver.sep_logic]`,
+`[verify.solver.unsat_core]`, `[verify.solver.optimizer]`,
+`[verify.solver.parallel]`, and `[verify.solver.cache]`.
 
-Two sections on this page are outside that surface, for different
-reasons, and both say so where they stand: `RefinementConfig` marks
-`[verify.solver.refinement]` **planned for v0.4**, and
-`SubsumptionConfig` names no manifest location at all — it is reached
-through `RefinementConfig`, not set directly.
+Top-level verification budgets (`solver_timeout_ms`, `default_strategy`,
+`total_budget`, `slow_threshold`), named `[verify.profiles.<name>]`
+profiles, and `[verify.modules."<path>"]` overrides live directly under
+`[verify]`. Two internal structs on this page—`RefinementConfig` and
+`SubsumptionConfig`—inherit their budgets from `[verify]` rather than
+exposing dedicated manifest tables.
 :::
 
 ---
@@ -81,13 +90,43 @@ authoritative schema.
 
 ---
 
+## Verification budgets, profiles, and module overrides {#verification-budgets-profiles-and-module-overrides}
+
+Most projects only need top-level `[verify]` settings, named profiles
+selected with `verum verify --verify-profile <name>`, and per-module
+overrides:
+
+```toml
+[verify]
+default_strategy      = "formal"     # runtime | static | fast | formal | thorough | certified | synthesize
+solver_timeout_ms     = 10_000       # base budget; fast=0.3x, thorough=2x, certified=3x, synthesize=5x
+total_budget          = "120s"
+slow_threshold        = "5s"
+fail_on_divergence    = true
+
+[verify.modules."crypto.signing"]
+strategy              = "certified"
+solver_timeout_ms     = 60_000
+
+[verify.profiles.ci]
+default_strategy      = "fast"
+solver_timeout_ms     = 3_000
+total_budget          = "60s"
+
+[verify.profiles.release]
+default_strategy      = "certified"
+solver_timeout_ms     = 300_000
+fail_on_divergence    = true
+```
+
+---
+
 ## RefinementConfig — refinement-type subtyping
 
 **Owner**: `verum_types::refinement::RefinementChecker`.
 
-**Where set**: `[verify]` / `[verify.solver]` (top-level
-timeout knobs); the structured form lives in
-`[verify.solver.refinement]` (planned for v0.4).
+**Where set**: Top-level `[verify]` (`solver_timeout_ms`) and per-module
+overrides (`[verify.modules."<path>"]`).
 
 **Use when**: every time the type checker proves a
 refinement subtyping `T{φ1} <: T{φ2}` — which is everywhere
@@ -96,25 +135,28 @@ and `let` bindings.
 
 | Field | Default | Effect |
 |-------|--------:|--------|
-| `enable_smt` | `true` | When `false`, fall back to syntactic-only subsumption — fast but conservative (rejects valid programs that need SMT). |
-| `timeout_ms` | `100` | Per-query SMT solver budget. The spec mandates 10–500 ms for refinement checks; values outside that range trigger a warning at type-check time. |
+| `enable_smt` | `true` | When `false`, fall back to syntactic-only subsumption — fast but conservative (rejects valid programs that need formal solving). |
+| `timeout_ms` | `100` | Per-query verification budget. The spec mandates 10–500 ms for refinement checks; values outside that range trigger a warning at type-check time. |
 | `enable_cache` | `true` | Memoise verification conditions by their SHA-256 fingerprint. Disabling adds ~30% to total verification time. |
 | `max_cache_size` | `10 000` | LRU bound. Each entry is ~512 B, so 10 k entries ≈ 5 MB. |
 
 **Recipe — fast IDE feedback**:
 
 ```toml
-[verify.solver.refinement]
-timeout_ms       = 50    # 100 ms is too slow for on-type
-enable_cache     = true
-max_cache_size   = 50_000  # bigger cache = more reuse
+[verify.profiles.dev]
+default_strategy  = "fast"
+solver_timeout_ms = 2_000
+
+[verify.solver.cache]
+max_size          = 50_000   # bigger cache = more reuse
 ```
 
 **Recipe — strict CI**:
 
 ```toml
-[verify.solver.refinement]
-timeout_ms       = 5_000   # generous; CI cares about correctness, not latency
+[verify.profiles.ci]
+default_strategy  = "thorough"
+solver_timeout_ms = 15_000   # generous; CI cares about correctness, not latency
 ```
 
 ---
@@ -205,49 +247,11 @@ max_projection_vars  = 50         # bail earlier on blowup
 
 ---
 
-## Z3Config — Z3 context tuning
-
-**Owner**: `verum_smt::z3_backend::Z3ContextManager`
-(the struct is `verum_smt::z3_backend::Z3Config`).
-
-**Where set**: `[verify.solver.z3]`.
-
-:::note{title="Two structs share this name"}
-`Z3Config` is declared twice: the manifest-schema copy in
-`verum_smt::config` (8 fields) and the impl-side copy in
-`verum_smt::z3_backend` (10 — it adds `enable_interpolation` and
-`global_timeout_ms`). `SmtConfig::to_switcher_config` translates the
-first into the second. The table below is the impl-side one, because
-that is what the solver actually reads.
-:::
-
-| Field | Default | Effect | Wiring scope |
-|-------|---------|--------|--------------|
-| `enable_proofs` | `true` | Proof-log generation. | Config |
-| `minimize_cores` | `true` | Pass to `unsat_core` extraction. | Solver Params |
-| `enable_interpolation` | `false` | Enable the solver's MBI tactic when interpolating. | tactic dispatch |
-| `global_timeout_ms` | `Some(30 000)` | Context-level timeout. | Config (`set_timeout_msec`) |
-| `memory_limit_mb` | `Some(8192)` | Process-wide memory ceiling. | **Global** (`memory_max_size`) |
-| `enable_mbqi` | `true` | Model-based quantifier instantiation. | Solver Params (per-query) |
-| `enable_patterns` | `true` | Pattern-based quantifier instantiation. | Solver Params (per-query) |
-| `random_seed` | `None` | Reproducibility seed. | **Global** (`smt.random_seed`) |
-| `num_workers` | `cpus().max(4)` | (Forwarded to `ParallelConfig`.) | — |
-| `auto_tactics` | `true` | Auto-tactic selection. | Config (`auto_config`) |
-
-**Recipe — reproducible CI**:
-
-```toml
-[verify.solver.smt-backend]
-random_seed   = 42
-auto_tactics  = false   # remove heuristic non-determinism
-```
-
----
-
 ## Fixedpoint engine — Horn clauses and recursive relations
 
-The Rust integration API `verum_smt::fixedpoint::FixedPointEngine` uses
-Z3's fixedpoint engine for Horn clauses. Registering a relation transfers
+The Rust integration API `verum_smt::fixedpoint::FixedPointEngine` solves
+constrained Horn clauses (CHC) and recursive relations over the compiler's
+internal fixedpoint solver. Registering a relation transfers
 its declaration to the engine and returns a shared handle. The declaration
 retains its exact argument types, including bitvector widths and named sorts.
 Facts preserve literal values; Horn clauses bind their declared variables
@@ -261,8 +265,8 @@ An unseeded recursive cycle therefore derives nothing in the least fixed point.
 For a derivability query, `Sat` means the queried atom follows from the
 registered rules, and `Unsat` means it does not. `Unknown` is inconclusive;
 it must not discharge a proof obligation. Set engine and resource limits
-through Z3 parameters passed to `set_params`. A solver answer is not a
-kernel-checked proof certificate.
+through solver-agnostic engine parameters passed to `set_params`. A solver
+answer is not a kernel-checked proof certificate.
 
 `validate_solution` checks a complete proposed interpretation against every
 original rule, background assertion and supplied global property. Each relation
@@ -296,7 +300,8 @@ with the failing condition's index and any raw backend answer. An unknown result
 is an error, including resource exhaustion. Each call uses a fresh engine so
 previous models and failed registrations cannot affect later checks.
 `verify_recursive_program_with_params` accepts fixedpoint engine and resource
-parameters; the default call uses SPACER and the standard solver timeout.
+parameters; the default call uses the SPACER CHC algorithm and the standard
+verification timeout.
 
 This is partial correctness of the supplied model. The caller must establish
 that its rules cover the actual program and that its conditions express the
@@ -308,44 +313,6 @@ This is a Rust solver integration API, not a Verum source annotation.
 
 ---
 
-## Cvc5Config — cvc5 adapter tuning
-
-**Owner**: `verum_smt::cvc5_backend::Cvc5Backend`
-(the struct is `verum_smt::cvc5_backend::Cvc5Config`).
-
-**Where set**: `[verify.solver.cvc5]`.
-
-The default build does not provide a native CVC5 backend:
-`Cvc5Backend::new` reports `NotAvailable`. Native CVC5 integration is
-incomplete; configuring these fields does not establish an operational
-backend or independent solver validation. Use the Z3 backend for supported
-solver execution.
-
-| Field | Default | Adapter option | Effect |
-|-------|---------|-------------|--------|
-| `logic` | `ALL` | `:logic` | SMT-LIB logic name, from a CLOSED set — `ALL`, `QF_LIA`, `QF_LRA`, `QF_BV`, `QF_NIA`, `QF_NRA`, `QF_AX`, `QF_UFLIA`, `QF_AUFLIA`. An unrecognised name is rejected at config-translation time, not silently ignored. |
-| `timeout_ms` | `Some(30 000)` | `tlimit-per` | Per-query timeout. |
-| `incremental` | `true` | `incremental` | Push/pop support. |
-| `produce_models` | `true` | `produce-models` | SAT result + model. |
-| `produce_proofs` | `true` | `produce-proofs` | UNSAT result + proof log. |
-| `produce_unsat_cores` | `true` | `produce-unsat-cores` | UNSAT + core. |
-| `preprocessing` | `true` | `preprocess-only=false` | When `false`, the adapter stops after preprocessing — useful for instrumentation, never for production. |
-| `quantifier_mode` | `Auto` | `quant-mode` | `None` / `EMatching` / `CEGQI` / `MBQI` / `Auto`. |
-| `random_seed` | `None` | `seed` | Reproducibility. |
-| `verbosity` | `0` | `verbosity` | 0–5; saturates at 5. |
-
-**Quantifier-mode tuning**: the adapter's `Auto` heuristic picks per
-goal. Pin a mode when you have ground truth about goal shape:
-
-| Mode | Best for |
-|------|----------|
-| `EMatching` | Ground-instance proofs (most refinement obligations). |
-| `CEGQI` | Counterexample-guided synthesis. |
-| `MBQI` | Model-based; good when patterns are sparse. |
-| `None` | Quantifier-free fragments only — fastest. |
-
----
-
 ## SubsumptionConfig — refinement subtyping internals
 
 **Owner**: `verum_smt::subsumption::SubsumptionChecker`.
@@ -353,10 +320,10 @@ goal. Pin a mode when you have ground truth about goal shape:
 | Field | Default | Effect |
 |-------|--------:|--------|
 | `cache_size` | `10 000` | LRU bound on result cache. |
-| `smt_timeout_ms` | `100` | Per-query solver budget. **Updated dynamically** by `RefinementSmtBackend::set_timeout_ms` so each `RefinementConfig.timeout_ms` change takes effect immediately. |
+| `timeout_ms` | `100` | Per-query verification budget. **Updated dynamically** whenever `RefinementConfig.timeout_ms` or `[verify].solver_timeout_ms` changes so the new budget takes effect immediately. |
 
 This is an internal struct; you don't normally configure it
-directly — `RefinementConfig.timeout_ms` propagates here.
+directly — `[verify].solver_timeout_ms` and `RefinementConfig.timeout_ms` propagate here.
 
 ---
 
@@ -546,7 +513,7 @@ num_workers     = 1       # single-thread for full reproducibility
 
 ## OptimizerConfig — MaxSAT / Pareto
 
-**Owner**: `verum_smt::optimizer::Z3Optimizer`.
+**Owner**: `verum_smt::optimizer` (optimization-modulo-theories subsystem).
 
 **Used by**: optimization-modulo-theories (best-effort
 refinement, weighted-soft-constraint solving).
@@ -591,23 +558,23 @@ provide stats.
 The SMT layer has three distinct parameter scopes that are **not
 interchangeable** — even for the same param key:
 
-| Scope | API | Persistence |
-|-------|-----|-------------|
-| Global | `smt-backend::set_global_param(k, v)` | Process-wide; most-recent call wins. |
-| Config | `Config::set_param_value(k, v)` | Applied at context construction. |
-| Solver | `Params::set_u32 / set_bool` + `Solver::set_params(&p)` | Per-solver. |
+| Scope | Mechanism | Persistence |
+|-------|-----------|-------------|
+| Global | Process-global runtime parameter | Process-wide; most-recent call wins. |
+| Context | Verification context construction options | Applied when a new context is initialized. |
+| Query | Per-query solver parameters | Scoped to a single check invocation. |
 
-The empirically verified rule per key:
+The verified scope placement per verification control:
 
-| Key | Global | Config | Solver |
-|-----|:------:|:------:|:------:|
-| `memory_max_size` | ✅ | ❌ silent ignore + help dump | ❌ mis-routes queries |
-| `smt.random_seed` | ✅ | partial | ✅ |
-| `auto_config` | ✅ | ✅ | ❌ |
-| `proof` | ✅ | ✅ (`set_proof_generation`) | ❌ |
-| `timeout` | partial | ✅ (`set_timeout_msec`) | ✅ (`set_u32`) |
-| `unsat_core` | ❌ | ✅ | ✅ — must fold into the same `Params` value as the timeout |
-| `quant-mode` (adapter) | n/a | n/a | ✅ via `smt_solver_set_option` |
+| Control | Global | Context | Query |
+|---------|:------:|:-------:|:-----:|
+| Memory ceiling (`memory_limit_mb`) | ✅ | ❌ ignored | ❌ mis-routes queries |
+| Reproducibility seed | ✅ | partial | ✅ |
+| Auto-tactic selection (`auto_tactics`) | ✅ | ✅ | ❌ |
+| Proof generation (`enable_proofs`) | ✅ | ✅ | ❌ |
+| Timeout (`timeout_ms`) | partial | ✅ | ✅ |
+| Unsat-core extraction (`enable_unsat_cores`) | ❌ | ✅ | ✅ — must fold into the same parameter batch as the timeout |
+| Quantifier strategy | n/a | n/a | ✅ per-query option |
 
 :::warning{title="Don't trust your intuition"}
 A parameter that looks settable at any scope frequently
@@ -640,70 +607,66 @@ regression test that pins this folding behaviour.
 ### Latency-sensitive (IDE / on-type)
 
 ```toml
-[verify.solver.refinement]
-timeout_ms       = 50
+[verify.profiles.dev]
+default_strategy  = "fast"
+solver_timeout_ms = 2_000
 
 [verify.solver.qe]
-timeout_ms       = 500
-simplify_level   = 1   # cheaper
+timeout_ms        = 500
+simplify_level    = 1        # cheaper
 
 [verify.solver.cache]
-max_size         = 100_000   # bigger reuse window
-ttl              = "7d"
+max_size          = 100_000  # bigger reuse window
+ttl               = "7d"
 ```
 
 ### CI / production builds
 
 ```toml
-[verify.solver.refinement]
-timeout_ms       = 5_000
+[verify.profiles.ci]
+default_strategy  = "thorough"
+solver_timeout_ms = 15_000
+total_budget      = "120s"
 
-[verify.solver.smt-backend]
-random_seed      = 42        # reproducible failures
-auto_tactics     = false
-memory_limit_mb  = 16_384
+[verify.solver.static]
+auto_tactics      = false    # remove heuristic non-determinism
+memory_limit_mb   = 16_384
 
 [verify.solver.parallel]
-enable_sharing   = false      # determinism
-race_mode        = false
-num_workers      = 1
+enable_sharing    = false    # determinism
+race_mode         = false
+num_workers       = 1
 ```
 
 ### Deep proof debugging
 
 ```toml
-[verify.solver.smt-backend]
-verbosity        = 3          # solver trace output
-
 [verify.solver.unsat_core]
-minimize         = true
-proof_based      = true        # slow but precise
-timeout_ms       = 60_000
+minimize          = true
+proof_based       = true     # slow but precise
+timeout_ms        = 60_000
 
 [verify.solver.optimizer]
-incremental      = false       # no scope reuse — clean state per query
+incremental       = false    # no scope reuse — clean state per query
 ```
 
-### Ultra-conservative (research / paper artefacts)
+### Ultra-conservative (release / certified artefacts)
 
 ```toml
 [verify]
-default_strategy = "certified"
+default_strategy   = "certified"
+solver_timeout_ms  = 60_000
 fail_on_divergence = true
 
-[verify.solver.refinement]
-timeout_ms       = 30_000
-
-[verify.solver.smt-backend]
-enable_proofs    = true
-random_seed      = 42
+[verify.solver.static]
+enable_proofs      = true
 
 [verify.solver.parallel]
-enable_sharing   = false
-race_mode        = false
+enable_sharing     = false
+race_mode          = false
 
 [verify.solver.unsat_core]
-proof_based      = true
+proof_based        = true
 ```
 
 ---

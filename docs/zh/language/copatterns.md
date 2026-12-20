@@ -4,7 +4,7 @@ title: 余模式与余归纳
 description: 通过观测定义无限数据结构——`cofix`、余模式函数体与生产性。
 locale: "zh"
 canonicalId: "language/copatterns"
-canonicalSha256: "09110830c008e6bd"
+canonicalSha256: "6a92e244d1a2946f"
 slug: "/zh/docs/language/copatterns"
 ---
 
@@ -181,7 +181,7 @@ fn take<T>(s: Stream<T>, n: Int) -> List<T> {
 
 ## 互模拟证明 {#bisimulation-proofs}
 
-要证明两个流相等，你需要互模拟（bisimulation）：`.head` 上一致，且两个 `.tail` 之间也存在互模拟。验证器实现了这一机制——`verum_smt::coinductive::CoinductiveChecker` 通过 Z3 消解流相等性——但目前仅能从 Rust 内部访问。表面语法中尚未提供策略：`bisimulation` 并未出现在 `grammar/verum.ebnf` 中，下面这段代码块会被拒绝并报错 `expected proof step (have, show, suffices, let, obtain, …)`。
+要证明两个流相等，你需要互模拟（bisimulation）：`.head` 上一致，且两个 `.tail` 之间也存在互模拟。验证器实现了这一机制——`verum_smt::coinductive::CoinductiveChecker` 通过形式化验证器消解流相等性——但目前仅能从 Rust 内部访问。表面语法中尚未提供策略：`bisimulation` 并未出现在 `grammar/verum.ebnf` 中，下面这段代码块会被拒绝并报错 `expected proof step (have, show, suffices, let, obtain, …)`。
 
 表面语法的预期形态如下：
 

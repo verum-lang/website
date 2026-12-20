@@ -4,7 +4,7 @@ title: Crate 地图
 description: "Verum 文档：Crate 地图。"
 locale: "zh"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "fc3a802d9570eac0"
+canonicalSha256: "2d4c4b1d01999516"
 slug: "/zh/docs/architecture/crate-map"
 ---
 
@@ -89,7 +89,6 @@ Verum 编译器工作区中的每一个 crate——根 `Cargo.toml` 中声明的
 
 | Crate | 用途 |
 |-------|---------|
-| `cvc5-sys`            | 面向外部 SMT 求解器后端之一的 FFI 绑定，支持可选的自带静态链接（vendored static link）。求解器侧适配器受 feature gate 控制；SMT 层本身与求解器无关。 |
 | `verum_llvm_sys`      | 面向 LLVM 与 LLD 的底层 FFI 绑定，从本地源码构建。 |
 | `verum_llvm`          | 封装 `verum_llvm_sys` 的安全 Rust 包装层，提供细粒度优化控制。 |
 | `verum_llvm_derive`   | 用于 `verum_llvm` 的过程宏。 |
@@ -98,7 +97,7 @@ Verum 编译器工作区中的每一个 crate——根 `Cargo.toml` 中声明的
 | `verum_mlir_macro`    | 用于 `verum_mlir` 的过程宏。 |
 | `verum_tblgen`        | 面向 TableGen 的安全 Rust 绑定。 |
 
-当前发行版在组合配置（portfolio configuration）中随附了两个外部 SMT 后端的求解器适配器；这是一项实现选择，而非语言保证。
+底层验证引擎绑定是 `verum_smt` 的内部实现；公开的验证层与求解器无关，不会将语言语义绑定到任何外部求解器厂商。
 
 ## 构建顺序 {#build-order}
 
@@ -119,7 +118,7 @@ Verum 编译器工作区中的每一个 crate——根 `Cargo.toml` 中声明的
 12. verum_lsp, verum_dap, verum_workbench, verum_cli, verum_integration_tests
 ```
 
-位于 `crates/llvm/` 下的 LLVM/MLIR 子工作区按其内部顺序构建（`*_sys` → `*_derive` / `*_macro` → 安全包装层），并由 `verum_codegen`（以及由 `verum_vbc` 消费的 `verum_mlir`）使用。`cvc5-sys` 由 `verum_smt` 使用并受 feature gate 控制，因此即使在没有 CVC5 源码树的情况下，构建仍可在桩（stub）模式下通过编译。
+位于 `crates/llvm/` 下的 LLVM/MLIR 子工作区按其内部顺序构建（`*_sys` → `*_derive` / `*_macro` → 安全包装层），并由 `verum_codegen`（以及由 `verum_vbc` 消费的 `verum_mlir`）使用。
 
 ## 另请参阅 {#see-also}
 

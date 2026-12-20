@@ -5,7 +5,7 @@ description: "ユーザーコード向けのファーストクラス検証 API �
 status: regression-only
 locale: "ja"
 canonicalId: "stdlib/verify"
-canonicalSha256: "6264fef8580c511a"
+canonicalSha256: "ba29310b6e06fe1d"
 slug: "/ja/docs/stdlib/verify"
 ---
 
@@ -206,7 +206,7 @@ public fn load_certificate(path: &Text)
 `core.verify` は、コンパイラの検証パイプライン上に人間工学的な型＋マクロを公開します。
 パイプライン自体は以下で実装されています：
 
-  * `crates/verum_smt/` — SMT ソルバディスパッチ（Z3 バックエンド）
+  * `crates/verum_smt/` — ソルバ非依存の形式検証ディスパッチ
   * `crates/verum_kernel/` — 証明リプレイ用の最小信頼カーネル
   * `crates/verum_verification/` — 検証条件 (VC) 生成、カーネルオーケストレーション
   * `crates/verum_compiler/src/phases/verification_phase.rs` — パイプライン統合

@@ -5,7 +5,7 @@ description: "Amorçage du noyau V-LLSI — appels système directs, moteur d'E/
 status: partial
 locale: "fr"
 canonicalId: "stdlib/sys"
-canonicalSha256: "4a1bffa27eeac245"
+canonicalSha256: "adade1e67479ac63"
 slug: "/fr/docs/stdlib/sys"
 ---
 
@@ -42,7 +42,7 @@ s'adresse aux auteurs de runtime, aux développeurs de pilotes et aux ingénieur
 | Verrouillage de fichiers par plage d'octets | `locking/mod.vr` (`LockHandle` affine RAII) |
 | Persistance sûre en cas de panne | `durability.vr` (`full_fsync`, `sync_directory`) |
 | Runtimes alternatifs | `embedded.vr`, `no_runtime.vr` |
-| Linux (`@cfg(target_os="linux")`) | `syscall.vr`, `arch.vr`, `errno.vr`, `auxv.vr`, `io.vr`, `mem.vr`, `thread.vr`, `time.vr`, `tls.vr`, `bpf/` (chargeur de cartes + programmes eBPF). Prend en charge x86_64 et aarch64 — les numéros d'appels système propres à l'architecture résident dans `arch.vr` et sont réexportés par `syscall.vr` ; les appels système hérités propres à x86_64 (`open`, `stat`, `mkdir`, …) sont conditionnés par `@cfg(target_arch="x86_64")`, les variantes portables `*at` (`openat`, `newfstatat`, `mkdirat`, …) étant disponibles sur les deux architectures. |
+| Linux (`@cfg(target_os="linux")`) | `syscall.vr`, `arch.vr`, `errno.vr`, `auxv.vr`, `io.vr`, `mem.vr`, `thread.vr`, `time.vr`, `tls.vr`, `bpf/` (chargeur de cartes et programmes eBPF en Verum pur directement au-dessus de `SYS_BPF`, `SYS_PERF_EVENT_OPEN` et `SYS_IOCTL`). Prend en charge x86_64 et aarch64 — les numéros d'appels système propres à l'architecture résident dans `arch.vr` et sont réexportés par `syscall.vr` ; les appels système hérités propres à x86_64 (`open`, `stat`, `mkdir`, …) sont conditionnés par `@cfg(target_arch="x86_64")`, les variantes portables `*at` (`openat`, `newfstatat`, `mkdirat`, …) étant disponibles sur les deux architectures. |
 | macOS (`@cfg(target_os="macos")`) | `libsystem.vr`, `mach.vr`, `io.vr`, `errno.vr`, `thread.vr`, `time.vr`, `tls.vr` |
 | Windows (`@cfg(target_os="windows")`) | `kernel32.vr`, `ntdll.vr`, `io.vr`, `errno.vr`, `thread.vr`, `time.vr`, `tls.vr`, `ntstatus.vr`, `winsock2.vr` |
 
@@ -878,9 +878,9 @@ LLVM AOT).
 | **`linux/arch`** | **partial** | [core-tests/sys/linux/arch](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/arch) — numéros `SYS_*` aarch64 (`READ=63`, `WRITE=64`, `CLOSE=57`, `OPENAT2=437`, bloc consécutif lecture/écriture, `SYS_FSYNC+1=SYS_FDATASYNC`). Valeurs x86_64 conditionnées. |
 | **`linux/mod`** | **partial** | [core-tests/sys/linux/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/mod) — disjonction `PROT_*`/`MAP_*`, `MAP_ANON≡MAP_ANONYMOUS`, classification `errno`, distinction `CLOCK_*`, et vérifications de divergence multiplateforme. La validation AOT requiert une cible Linux (`@cfg(target_os="linux")`). |
 | **`linux/bpf/error`** | **partial** | [core-tests/sys/linux/bpf/error](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/error) — ADT `BpfError` à 8 variantes (`OsError` / `VerifierRejected` / `InvalidAttachType` / `FeatureNotSupported` / `MapTypeMismatch` / `SizeMismatch` / `NotFound` / `UnsupportedHelper`), `Display`, lois `Eq`, entonnoirs d'agrégation et répartition par classe d'erreur sensible à errno. |
-| **`linux/bpf/map`** | **partial** | [core-tests/sys/linux/bpf/map](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/map) — injectivité du discriminant `MapType` et étiquettes filaires, bornes `MapConfig`, champs de descripteur et formes de tampons résultat/valeur sont couverts. Le CRUD d'appel système `bpf()` requiert l'exécuteur Linux. |
-| **`linux/bpf/program`** | **partial** | [core-tests/sys/linux/bpf/program](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/program) — discriminants `ProgramType` et `AttachType`, allers-retours de bytecode et de descripteur, fds de lien/programme distincts, champs de licence et formes de résultats vérificateur/erreur sont couverts. Le chargement et l'attachement en direct requièrent l'exécuteur Linux. |
-| **`linux/bpf/mod`** | **partial** | [core-tests/sys/linux/bpf/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/mod) — contrats de données de réexportation parapluie et assemblage programme/carte/lien XDP sont couverts. `load_program`, attachement et opérations sur cartes en direct requièrent l'exécuteur Linux. |
+| **`linux/bpf/map`** | **partial** | [core-tests/sys/linux/bpf/map](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/map) — chargeur de cartes `SYS_BPF` en Verum pur ; l'injectivité du discriminant `MapType` et les étiquettes filaires, les bornes `MapConfig`, les champs de descripteur et les formes de tampons résultat/valeur sont couverts. Le CRUD d'appel système `bpf(2)` en direct requiert un hôte Linux doté des permissions BPF. |
+| **`linux/bpf/program`** | **partial** | [core-tests/sys/linux/bpf/program](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/program) — chargeur et outil d'attachement de programmes `SYS_BPF` / `SYS_PERF_EVENT_OPEN` / `SYS_IOCTL` en Verum pur (UAPI `<linux/bpf.h>` x86_64 et aarch64, zéro libc, zéro couche intermédiaire C) ; les discriminants `ProgramType` et `AttachType`, les allers-retours de bytecode et de descripteur, les fds de lien/programme distincts, les champs de licence et les formes de résultats vérificateur/erreur sont couverts. Le chargement et l'attachement en direct requièrent un hôte Linux. |
+| **`linux/bpf/mod`** | **partial** | [core-tests/sys/linux/bpf/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/linux/bpf/mod) — contrats de données de réexportation parapluie et assemblage de programmes, cartes et liens XDP/TC/socket-filter/tracepoint/kprobe/cgroup en Verum pur sont couverts. `load_program`, l'attachement et les opérations sur cartes en direct requièrent un hôte Linux. |
 | **`windows/ntstatus`** | **unverified** | [core-tests/sys/windows/ntstatus](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/ntstatus) — constantes `NTSTATUS` couvrant les quatre domaines de sévérité, répartition par bit de sévérité (`is_success` / `is_information` / `is_warning` / `is_error`), accesseurs de champ de bits (`code` / `facility` / `status_code`), `to_win32_error`, `name()`, et classificateurs retry/not-found/access-denied. |
 | **`windows/kernel32`** | **unverified** | [core-tests/sys/windows/kernel32](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/kernel32) — constantes Win32 (`MEM_*`, `PAGE_*`, `FILE_*`, `CREATE_*`, `OPEN_*`, `ERROR_*`, `WAIT_*`, descripteurs standards, `TLS_OUT_OF_INDEXES`) et disjonction des masques de bits. Liaisons FFI (`CreateFileW`, `ReadFile`, `WaitForSingleObject`, …) différées à l'exécuteur Windows. |
 | **`windows/ntdll`** | **unverified** | [core-tests/sys/windows/ntdll](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/ntdll) — newtype `Handle`, drapeaux d'attributs d'objet `OBJ_*`, constantes de masque d'accès standards et `FILE_*`, et codes de disposition `NtCreateFile`. Liaisons FFI `Nt*` différées à l'exécuteur Windows. |
@@ -1319,6 +1319,15 @@ type Mutex   is { ... };
 type Condvar is { ... };
 type SpinLock is { ... };
 ```
+
+#### Chargeur eBPF Linux en Verum pur (`sys.linux.bpf`) {#linux-ebpf-loader}
+
+`core.sys.linux.bpf` (`mod.vr`, `program.vr`, `map.vr`, `error.vr`) implémente
+le chargement de programmes eBPF Linux, le CRUD sur cartes (`lookup` / `update` /
+`delete`) et l'attachement (XDP, TC, filtre de socket, tracepoint, kprobe et
+cgroup) directement en Verum pur au-dessus des appels système bruts `SYS_BPF`,
+`SYS_PERF_EVENT_OPEN` et `SYS_IOCTL`, conformément à l'UAPI `<linux/bpf.h>`
+x86_64 et aarch64 — sans libc ni couche intermédiaire C/C++.
 
 ### macOS (`@cfg(target_os = "macos")`) {#macos-cfg-targetos-macos}
 

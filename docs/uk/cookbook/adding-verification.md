@@ -3,7 +3,7 @@ title: "Додавання `@verify(formal)` до наявної функції"
 description: "Поступове підняття звичайної функції щаблями верифікації."
 locale: "uk"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "5294c8969cfbc4c4"
+canonicalSha256: "642fb694b3cd98a3"
 slug: "/uk/docs/cookbook/adding-verification"
 ---
 
@@ -64,7 +64,7 @@ fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
 Збирання:
 
 ```
-[verify] clamp   ✓ (formal/smt-backend, 6 ms)
+[verify] clamp   ✓ (formal, 6 ms)
 ```
 
 Готово — маршрутизатор можливостей передав задачу на рівень SMT, і післяумову

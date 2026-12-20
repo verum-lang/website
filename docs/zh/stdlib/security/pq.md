@@ -4,29 +4,15 @@ title: "pq — 后量子密码学（ML-KEM、ML-DSA、SPHINCS+）"
 description: "NIST FIPS 203（ML-KEM / Kyber）、FIPS 204（ML-DSA / Dilithium）、FIPS 205（SLH-DSA / SPHINCS+）—— 后量子 KEM 与签名。"
 locale: "zh"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "d8ed8c2cf17871d5"
+canonicalSha256: "2309a67add310c74"
 slug: "/zh/docs/stdlib/security/pq"
 ---
 
 # `core.security.pq` — 后量子密码学 {#core-security-pq-post-quantum-cryptography}
 
-:::caution{title="当前构建中不包含 PQ 后端"}
+:::info{title="纯 Verum 实现"}
 
-本页面上的每一个 ML-KEM 和 ML-DSA 操作都会触及一个当前构建尚未实现的运行时内部原语（intrinsic）。通过运行本页自身的示例测得如下结果：
-
-```
-ml_kem_keygen(MlKemVariant.MlKem768)
-  -> Panic: @intrinsic("verum.pq.ml_kem_keygen") is not implemented in
-     this build (called from ml_kem_keygen); it has no registry entry,
-     so there is no value to return
-```
-
-`ml_kem_encapsulate` / `ml_kem_decapsulate` 以及整个 `ml_dsa_*` 系列的行为均相同。解释器可以执行经典的 X25519 分支，但缺失的 ML-KEM 操作会阻止混合密钥交换完成。
-[X25519](/zh/docs/stdlib/security/ecc)
-
-**当前可用的部分：** 变体枚举、密钥和密文类型及其长度常量均为普通 Verum 代码，并与文档中所述的 FIPS 203 / 204 一致。因此，参数选择与线格式（wire-format）相关工作现在就可以编写和审查；这些算法是正在等待后端的已声明接口。
-
-一旦实现 `verum.pq.*` 内部原语，此说明即不再适用 —— 届时示例代码将可运行，且本提示块应当移除。
+全部三项 NIST 后量子标准——**ML-KEM**（FIPS 203）、**ML-DSA**（FIPS 204）与 **SLH-DSA / SPHINCS+**（FIPS 205，全部 12 组 SHA-2 与 SHAKE 参数集）——均直接以纯 Verum 实现在 `core/security/pq/` 之中，构建于 Verum 自身的 SHA-2、SHA-3、SHAKE 与 CSPRNG 模块之上，零 C/C++ 垫片，也不存在未注册的运行时内部原语。
 
 :::
 
@@ -37,9 +23,9 @@ ml_kem_keygen(MlKemVariant.MlKem768)
 
 - “先截获，后解密（Record now, decrypt later）” —— 攻击者录下今天的 TLS 握手流量，待量子计算机问世后即可将其解密。具有长期机密性要求的数据（医疗记录、国家机密）*在今天*就已经面临风险。
 - NIST 于 2024 年 8 月最终确定了三项 PQ 标准。主流浏览器和大型 CDN 已在生产环境中部署：
-  - Chrome 131+（自 2024-11-12 起默认启用 X25519MLKEM768）。
-  - Cloudflare —— 截至 2026 年初约占 HTTPS 流量的 36%。
-  - Apple iMessage —— 2024 年推送 PQ3。
+  - Chrome 131+（默认启用 X25519MLKEM768）。
+  - Cloudflare（在 HTTPS 流量中广泛部署）。
+  - Apple iMessage（PQ3 部署）。
 
 Verum 提供了 NIST 于 2024 年 8 月最终确定的全部三项 PQ 标准：
 
@@ -60,17 +46,15 @@ Verum 提供了 NIST 于 2024 年 8 月最终确定的全部三项 PQ 标准：
 
 对于证书或软件更新签名：生态仍在过渡中。ML-DSA 已获得 FIPS 批准，但目前极少有 X.509 证书链使用它（证书压缩与体积是部署障碍）。在您能同时控制通信双方的内部服务间认证中可以使用它；在公共 PKI 场景中建议推迟至 CA 生态跟进。
 
-## 架构：基于内部原语（intrinsic） {#architecture-intrinsic-backed}
+## 架构：纯 Verum {#architecture-pure-verum}
 
-ML-KEM 和 ML-DSA 均以*声明*的形式提供，并路由到运行时 `@intrinsic`。实际的格算术逻辑位于 Verum 运行时中，当前绑定到**NIST 参考实现**并辅以恒定时间规范封装：
+全部三个后量子模块均直接采用纯 Verum 实现，零 C/C++ 中间层，无外部 FFI 依赖：
 
-- `verum.pq.ml_kem_{keygen,encapsulate,decapsulate}`
-- `verum.pq.ml_dsa_{keygen,sign,verify}`
-- `verum.pq.slh_dsa_{keygen,sign,verify}`
+- `core/security/pq/ml_kem.vr` —— 基于 `core.hash.crypto.sha3`（`Sha3_256`、`Sha3_512`、`Shake128`、`Shake256`）与 `core.random.secure` 实现的 FIPS 203 ML-KEM-512/768/1024 及 NTT 多项式算术。
+- `core/security/pq/ml_dsa.vr` —— 包含 NTT 算术、拒绝采样与对冲签名的 FIPS 204 ML-DSA-44/65/87。
+- `core/security/pq/sphincs_plus.vr` —— 覆盖全部 12 组参数集（SHA-2 与 SHAKE，`s`/`f`）的 FIPS 205 SLH-DSA，采用严格迭代、零递归的 treehash 构造。
 
-通过内部原语这一间接层，运行时可以在不改变 `.vr` API 的前提下切换至硬件加速实现（AVX-512 IFMA 或 ARMv9 SVE）。
-
-纯 Verum 移植版本计划作为 P3 任务推进，用于审计、自举和教学目的，但不会用于生产环境 —— 格密码代码存在诸多微妙的正确性陷阱，社区通常会围绕每种方案的一个参考实现形成合力。
+硬件加速的 SIMD 路径可通过目标感知的编译器内建函数叠加在同一套 Verum API 之下，而无需修改调用方代码或引入原生 C 库。
 
 ---
 

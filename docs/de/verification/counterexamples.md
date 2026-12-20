@@ -4,7 +4,7 @@ title: Gegenbeispiele
 description: "Verum-Dokumentation: Gegenbeispiele."
 locale: "de"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "e4fa6f27de5470d3"
+canonicalSha256: "76b8e2785694fa44"
 slug: "/de/docs/verification/counterexamples"
 ---
 
@@ -364,7 +364,7 @@ Diagnosen:
 | Ursache                              | Abhilfe                                                        |
 |--------------------------------------|----------------------------------------------------------------|
 | Timeout                              | `--timeout 120` (oder Strategie `Thorough`).                   |
-| Explosion nichtlinearer Arithmetik   | Über `--solver smt-backend` auf einen stärkeren Adapter wechseln oder manuell zerlegen. |
+| Explosion nichtlinearer Arithmetik   | Auf `--solver portfolio` oder `--mode thorough` wechseln oder manuell zerlegen. |
 | Unbeschränkte Quantoren-Instanziierung | `@trigger` hinzufügen, um dem Solver bei der Musterauswahl zu helfen. |
 | Prädikat nie reflektiert             | Reflektionswarnungen prüfen — ein übersprungener Eintrag nennt das Blatt. |
 | Theoriekombination an harter Grenze  | Die Strategie `Certified` verwenden, um beide Backends gegeneinander antreten zu lassen. |
@@ -398,10 +398,9 @@ Verifikationsproblemen auf und bietet eine kleine Eingabeaufforderung dafür:
 ```
 
 Die Schleife ist also eine dateiweise Neuverifikation mit höherem Budget sowie
-eine Taktik-Erinnerung. Verpflichtungsbezogene Befehle über einem
-Gegenbeispiel — `show failed`, `explain <n>`, `reduce <var>`, `trace` — sind
-nicht implementiert; eine frühere Revision dieser Seite dokumentierte sie so,
-als wären sie es.
+eine Taktik-Erinnerung. Verpflichtungsbezogene interaktive Unterbefehle über
+einem Gegenbeispiel (`show failed`, `explain <n>`, `reduce <var>`, `trace`)
+sind nicht implementiert.
 
 Implementierung: `verum_cli::commands::verify::execute_interactive`.
 

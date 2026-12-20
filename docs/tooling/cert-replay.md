@@ -23,7 +23,7 @@ verum cert-replay backends --output json
 
 `replay` and `cross-check` always retain the kernel inspection result. Both return a nonzero exit status when only structural evidence is available, including `cross-check` without `--require-consensus`. Reports remain available in plain text, JSON and Markdown on failure. Missing requested adapters or tools also prevent success; removing `--require-consensus` does not bypass these requirements.
 
-External inference replay adapters are not implemented. Selecting Z3, CVC5, veriT, OpenSMT or MathSAT produces an `Error` naming the absent adapter. Installing a solver executable does not implement the adapter. Test doubles exist only in unit-test builds and cannot be selected by the CLI. Listing a backend or format does not imply semantic replay support.
+External inference replay adapters are not implemented. Selecting any external solver replay adapter produces an `Error` naming the absent adapter. Installing a solver executable does not implement the adapter. Test doubles exist only in unit-test builds and cannot be selected by the CLI. Listing a backend or format does not imply semantic replay support.
 
 ## Result authority
 

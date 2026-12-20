@@ -319,7 +319,7 @@ Used internally by `SubsumptionChecker`.
 | Field            | Default  | Effect |
 |------------------|---------:|--------|
 | `cache_size`     | `10 000` | LRU bound on the subsumption-result cache. |
-| `smt_timeout_ms` |    `100` | Per-query budget; updated dynamically so each `RefinementConfig.timeout_ms` change takes effect immediately. |
+| `timeout_ms`     |    `100` | Per-query budget; updated dynamically whenever `[verify].solver_timeout_ms` or `RefinementConfig.timeout_ms` changes. |
 
 ### `BisimulationConfig` — coinductive bisimulation
 

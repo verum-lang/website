@@ -4,7 +4,7 @@ title: "Réseautage à types de raffinement — V1–V10"
 description: "Comment la pile warp TLS 1.3 + QUIC + X.509 décharge dix obligations de vérification via la couche SMT."
 locale: "fr"
 canonicalId: "verification/networking"
-canonicalSha256: "41becc62dcd2315f"
+canonicalSha256: "e31a8992e63afe61"
 slug: "/fr/docs/verification/networking"
 ---
 
@@ -56,35 +56,16 @@ public type AckRanges is List<AckRange>
         self[i].smallest > self[i+1].largest + 1;     // strictement décroissant, écart ≥ 2
 ```
 
-:::note{title="`@forall` était la mauvaise orthographe ; `forall` existe bel et bien"}
+:::note{title="Syntaxe quantifiée `forall` contre décharge par paires"}
 
-Une révision antérieure de cette page écrivait `@forall … => …` et un avertissement
-ici relevait que cela ne s’analyse pas — `error<E018>: expected identifier
-or keyword after @`. Cela était exact, et cette orthographe n’est pas celle du
-langage :
-
-```
-grep -rn '@forall' grammar/ core/ vcs/
-# une seule occurrence, et c’est un COMMENTAIRE dans la spécification citée ci-dessous, indiquant
-# que la forme quantifiée « needs @forall over a List » — un souhait, pas une règle de grammaire
-```
-
-Cette unique occurrence vaut la peine d’être lue plutôt que comptée. Une empreinte de
-présence ne prouve rien à elle seule ; ici le mot apparaît précisément
-parce qu’un commentaire le réclame.
-
-Ce en quoi l’avertissement se trompait, c’est sa conclusion. La forme sans préfixe EST
-syntaxique : `forall i in 0..n. p` s’analyse dans un
-`requires`, dans un `ensures`, dans une clause `where` sur un type et à l’intérieur
-de `@verify(...)`. Les huit occurrences sur cette page sont `forall … .` désormais
-et les blocs compilent.
-
-Une mise en garde subsiste, de l’autre côté. La spécification de la suite de conformité
-`vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr` énonce l’étape
-par paires sur deux plages concrètes plutôt que la forme quantifiée,
-car Z3 décharge l’étape `(i, i+1)` et non le quantificateur. L’analyser syntaxiquement
-et le PROUVER sont deux questions différentes, et cette note ne porte que sur
-la première.
+Les quantificateurs universels utilisent la syntaxe sans préfixe `forall i in 0..n. p`
+à l’intérieur des clauses `requires`, `ensures`, des clauses `where` sur un type et
+des blocs `@verify(...)` (jamais `@forall`). Bien que la forme quantifiée s’analyse
+syntaxiquement et se type directement,
+`vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr` énonce explicitement l’étape
+d’invariant par paires `(i, i + 1)` sur deux plages adjacentes concrètes afin que le
+vérificateur formel décharge l’obligation de manière fiable sans dépassement de délai
+d’instanciation de quantificateurs.
 
 :::
 
@@ -101,7 +82,7 @@ implement AckRanges {
 `v3_ackranges_theorem.vr` déclare l’obligation :
 
 ```verum
-@verify(smt-backend)
+@verify(formal)
 theorem v3_insert_preserves_invariant
     (ranges: AckRanges, pn: UInt64) -> Bool
 {

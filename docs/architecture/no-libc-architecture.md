@@ -172,12 +172,27 @@ requirement.
 
 ## 6. Implementation and remaining checks
 
-Ordinary integer and Float print now use
-owned formatting and a common target-aware writer. Focused generated-code
-checks cover mixed-output order, tiny and large finite f64 values, signed
-zero, partial writes and the target imports. These checks cover source
-lowering, LLVM/JIT execution and emitted objects; complete CLI execution
-and target-system acceptance remain separate.
+Linux AOT codegen eliminates several historical libc leaks by lowering directly
+through target-aware LLVM IR and Linux syscalls:
+
+- **Errno and process/thread identity**: Linux AOT avoids glibc
+  `__errno_location`, `getpid`, and `gettid`, deriving errno directly from
+  negative Linux syscall returns and issuing `SYS_getpid` / `SYS_gettid`
+  directly.
+- **Math and memory primitives**: Floating-point remainder (`fmod`) and bulk
+  memory/string routines (`memcpy`, `strlen`) use owned inline lowerings or
+  target-safe LLVM intrinsics rather than importing libc symbols.
+- **Target-triple discipline**: Per-platform lowering decisions across
+  `verum_codegen` read `module.get_triple()` via
+  `crates/verum_codegen/src/llvm/target_triple.rs`, eliminating host-`#[cfg(target_os = "...")]`
+  leaks during cross-compilation.
+- **Numeric formatting**: Ordinary integer and `Float` printing use owned
+  formatting and a common target-aware writer. Focused generated-code checks
+  cover mixed-output order, tiny and large finite `f64` values, signed zero,
+  partial writes, and target imports.
+
+These checks cover source lowering, LLVM/JIT execution, and emitted objects;
+complete CLI execution and target-system acceptance remain separate.
 
 The following still require generated AOT acceptance:
 

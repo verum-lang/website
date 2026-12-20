@@ -4,7 +4,7 @@ title: "篩型によるネットワーキング — V1–V10"
 description: "warp の TLS 1.3 + QUIC + X.509 スタックが SMT レイヤーを通じて 10 個の検証義務をどのように解消するか。"
 locale: "ja"
 canonicalId: "verification/networking"
-canonicalSha256: "41becc62dcd2315f"
+canonicalSha256: "e31a8992e63afe61"
 slug: "/ja/docs/verification/networking"
 ---
 
@@ -46,21 +46,9 @@ public type AckRanges is List<AckRange>
         self[i].smallest > self[i+1].largest + 1;     // 狭義降順、間隔 ≥ 2
 ```
 
-:::note{title="`@forall` は誤った綴りであり、`forall` が正しい構文です"}
+:::note{title="量化 `forall` 構文と対ごとの解消"}
 
-このページの以前のリビジョンでは `@forall … => …` と書かれており、当時の警告にはこれがパースできないこと（`error<E018>: expected identifier or keyword after @`）が記録されていました。その事実自体は正しかったのですが、その綴りはこの言語のものではありませんでした。
-
-```
-grep -rn '@forall' grammar/ core/ vcs/
-# 1 件だけヒットするが、それは以下で引用するまさにその仕様内のコメントであり、
-# 量化形式について「List 上の @forall が必要」と述べている — 実装ではなく願望である
-```
-
-その 1 件のヒットは、件数を数えるのではなく実際に読んでみる価値があります。存在の痕跡だけでは何も証明になりません。ここでその語が出現するのは、まさにコメントがそれを要望しているからです。
-
-当時の警告が誤っていたのはその結論です。プレフィックスなしの形式**こそが**構文です。`forall i in 0..n. p` は、`requires`、`ensures`、型上の `where` 節、および `@verify(...)` の内側でパースされます。本ページの 8 箇所はいずれも現在は `forall … .` となっており、コードブロックはコンパイルできます。
-
-反対側からの注意点が 1 つ残ります。適合性スイート（conformance suite）の `vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr` では、量化形式ではなく 2 つの具体的な範囲に対する対ごとのステップを記述しています。Z3 が解消するのは (i, i+1) ステップであり量化子ではないためです。パースできることと証明できることは別の問題であり、この注記は前者のみに関するものです。
+全称量化子は、`requires`、`ensures`、型上の `where` 節、および `@verify(...)` ブロックの内側でプレフィックスなしの `forall i in 0..n. p` 構文を使用します（`@forall` は使用しません）。量化形式はそのままパースおよび型検査されますが、`vcs/specs/L2-standard/net/quic/v3_ackranges_theorem.vr` では形式検証器が量化子インスタンス化のタイムアウトなしに確実に証明義務を解消できるよう、隣接する具体的な範囲に対する対ごとの `(i, i + 1)` 不変条件ステップを明示的に記述しています。
 
 :::
 
@@ -77,7 +65,7 @@ implement AckRanges {
 `v3_ackranges_theorem.vr` はこの義務を次のように宣言します。
 
 ```verum
-@verify(smt-backend)
+@verify(formal)
 theorem v3_insert_preserves_invariant
     (ranges: AckRanges, pn: UInt64) -> Bool
 {

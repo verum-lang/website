@@ -4,7 +4,7 @@ title: "Intégration SMT"
 description: "Comment verum_smt traduit les obligations vers SMT-LIB, route les théories entre adaptateurs de solveurs, exécute des portefeuilles, met en cache les résultats et applique la frontière de confiance entre solveur et noyau."
 locale: "fr"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "b8f0a8cb3e8b61a0"
+canonicalSha256: "0aa62bdd8372e76f"
 slug: "/fr/docs/architecture/smt-integration"
 ---
 
@@ -338,7 +338,7 @@ Utilisée en interne par `SubsumptionChecker`.
 | Champ            | Défaut   | Effet |
 |------------------|---------:|-------|
 | `cache_size`     | `10 000` | Borne LRU sur le cache des résultats de subsomption. |
-| `smt_timeout_ms` |    `100` | Budget par requête ; mis à jour dynamiquement afin que chaque modification de `RefinementConfig.timeout_ms` prenne effet immédiatement. |
+| `timeout_ms`     |    `100` | Budget par requête ; mis à jour dynamiquement à chaque modification de `[verify].solver_timeout_ms` ou `RefinementConfig.timeout_ms`. |
 
 ### `BisimulationConfig` — bisimulation coinductive {#bisimulationconfig-coinductive-bisimulation}
 

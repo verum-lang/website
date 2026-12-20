@@ -4,7 +4,7 @@ description: "Інтеграція із сервісною сіткою (Envoy x
 status: undocumented
 locale: "uk"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "e3dc202d2b593ec1"
+canonicalSha256: "1dbf4c75e7d0404a"
 slug: "/uk/docs/stdlib/mesh"
 ---
 
@@ -22,9 +22,11 @@ slug: "/uk/docs/stdlib/mesh"
 ## `mesh.xds` — Envoy xDS v3 ADS {#mesh-xds-envoy-xds-v3-ads}
 
 Aggregated Discovery Service мультиплексує підписки на ресурси LDS / CDS / RDS / EDS
-/ SDS через єдиний двонаправлений потік gRPC. Інтерфейс Verum є типізованим фасадом; мережевий протокол
-працює через `core.net.http2` + `core.protobuf`, зв'язаний через
-сімейство інтринсиків `verum.xds.*`.
+/ SDS через єдиний двонаправлений потік gRPC (HTTP/2) як у режимі SotW
+(`StreamAggregatedResources`), так і в режимі Delta
+(`DeltaAggregatedResources`). Модуль реалізовано безпосередньо **чистим Verum**
+поверх `core.net.tcp`, `core.net.tls`, `core.net.http2` та
+`core.protobuf.wire` — без жодних прошарків C/C++ і без зовнішніх інтринсиків xDS.
 
 ### Структура модуля {#module-layout}
 
@@ -90,10 +92,11 @@ loop {
 
 ## `mesh.k8s` — Kubernetes API + Gateway API CRD {#mesh-k8s-kubernetes-api-gateway-api-crds}
 
-Узагальнений за типом ресурсів клієнт kube-apiserver: `list<T>` / `get<T>` /
-`create<T>` / `patch<T>` / `delete` / `watch<T>`. Типізовані схеми CRD
-для Gateway API v1 (Gateway, GatewayClass, HTTPRoute,
-TLSRoute).
+Узагальнений за типом ресурсів REST-клієнт kube-apiserver: `list<T>` / `get<T>` /
+`create<T>` / `patch<T>` / `delete` / `watch<T>`, реалізований безпосередньо
+**чистим Verum** поверх `core.net.http1_client`, `core.net.tls`, `core.net.tcp`
+та `core.encoding.json`. Містить типізовані схеми CRD для Gateway API v1
+(`Gateway`, `GatewayClass`, `HTTPRoute`, `TLSRoute`).
 
 ### Структура модуля {#module-layout-1}
 
@@ -164,5 +167,5 @@ client.patch<Gateway>(
 
 Усі вони поділяють ту саму філософію на рівні Verum: типізовані об'єкти протоколу,
 типізовані помилки, асинхронні потоки для циклів ротації / узгодження стану та
-транспорт на базі інтринсиків, щоб середовище виконання могло замінювати реалізації
-без зміни прикладного коду.
+мережеву взаємодію чистим Verum поверх `core.net` і `core.protobuf` без зовнішніх
+клієнтських бібліотек C/C++.

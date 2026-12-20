@@ -4,7 +4,7 @@ title: Leistungsoptimierung
 description: "Verum-Dokumentation: Leistungsoptimierung."
 locale: "de"
 canonicalId: "verification/performance"
-canonicalSha256: "6683e0e769e6ac98"
+canonicalSha256: "70191d1de16c6b49"
 slug: "/de/docs/verification/performance"
 ---
 
@@ -224,14 +224,17 @@ Falls weiterhin `unknown`, eines der folgenden:
 
 ### 5.2 „Mein Beweis ist in der CI langsam“ {#5-2-my-proof-is-slow-in-ci}
 
-Auf beiden Seiten `verum smt-info` prüfen. Abweichende
-Solver-Versionen sind die häufigste Einzelursache für „lokal schnell,
-in der CI langsam“. Die Solver-Version in `verum.toml` festlegen:
+Auf beiden Seiten `verum version --verbose` und `verum smt-info` prüfen.
+Toolchain-Drift oder unterschiedliche Verifikationsbudgets sind die häufigsten
+Ursachen für „lokal schnell, in der CI langsam“. Pinning der exakten
+`verum`-Toolchain-Version in der CI sowie explizite `[verify.profiles.ci]`-Budgets
+in `Verum.toml`:
 
 ```toml
-[verify.solvers]
-smt-backend-version   = "4.12.2"
-smt-backend-version = "1.0.9"
+[verify.profiles.ci]
+default_strategy  = "formal"
+solver_timeout_ms = 10_000
+total_budget      = "120s"
 ```
 
 ### 5.3 „Das Prädikat scheint nichts zu bedeuten“ {#5-3-the-predicate-seems-to-mean-nothing}
@@ -372,13 +375,12 @@ durch die CLI-Flags oder durch den Benutzer):
 | `VERUM_SOLVER_PROTOCOL` | `--solver-protocol`     | `[→]`-Sende- und `[←]`-Empfangszeilen werden nach stderr gestreamt. |
 | `VERUM_LSP_MODE`        | `--lsp-mode`            | Verifikationsdiagnosen werden als zeilengetrenntes JSON auf stdout ausgegeben. |
 
-Alle drei folgen dem Prinzip **Pay-for-only-what-you-use**: Solver
-schließen die Diagnoseaufrufe an der Prüfung der Umgebungsvariable
-kurz, sodass die CI-Vorgabe (keine Umgebungsvariablen gesetzt) keinen
-messbaren Overhead verursacht. Sowohl `verum_smt::backend` als auch
-`verum_smt::backend` laufen über dieselben `solver_diagnostics`-Helfer
-— ein einzelner IDE-Adapter kann die Ausgabe jedes Backends ohne
-Sonderbehandlung verarbeiten.
+Alle drei folgen dem Prinzip **Pay-for-only-what-you-use**:
+Verifikations-Engines schließen die Diagnoseaufrufe an der Prüfung der
+Umgebungsvariable kurz, sodass die CI-Vorgabe (keine Umgebungsvariablen gesetzt)
+keinen messbaren Overhead verursacht. Alle internen Engines laufen über
+dieselben `solver_diagnostics`-Helfer — ein einzelner IDE-Adapter kann die
+Diagnoseausgabe einheitlich ohne Sonderbehandlung verarbeiten.
 
 ### 7.3 Roundtrip-fähige Dumps {#7-3-round-trippable-dumps}
 
@@ -386,9 +388,9 @@ Die Ausgabe von `--dump-smt` ist direkt erneut abspielbar:
 
 ```bash
 verum verify --dump-smt /tmp/queries src/
-# … Anfragen nach /tmp/queries/smt-backend-query-*.smt2 geschrieben …
+# … Anfragen nach /tmp/queries/query-*.smt2 geschrieben …
 
-verum verify --check-smt-formula /tmp/queries/smt-backend-query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/query-00042.smt2
 # sat
 ```
 

@@ -6,11 +6,11 @@ description: Halo2 + KZG10 (Plonk-style over BLS12-381) and STARK + FRI (PQ-secu
 
 # `core.security.zk` — zero-knowledge proof systems
 
-The module declares Halo2 and STARK interfaces. The STARK builder checks and
-freezes an algebraic intermediate representation (AIR). Producing a proof,
-computing a verifier-key digest, and verifying a proof require separate
-cryptographic operations. The table gives characteristics of the underlying
-proof systems.
+The module ships pure-Verum **Halo2 + KZG10** and **STARK + FRI** engines
+(`core/security/zk/halo2/engine.vr` and `core/security/zk/stark/engine.vr`)
+with zero C/C++ shims and zero unregistered runtime intrinsics. Both provide
+circuit/AIR builders, iterative evaluators, proving, and verification. The
+table gives characteristics of the underlying proof systems.
 
 | System | Setup | PQ-secure | Proof size | Verifier time | Best for |
 |---|---|:---:|---|---|---|
@@ -86,9 +86,14 @@ adds a single-column lookup and rejects a table of the wrong kind.
 the stored layout.
 
 `UniversalSrs.capacity_exponent()` gives its supported dimension. `precompute`
-compares that exponent with the circuit before requesting a proving key and a
-verifying key. Setup, key generation, proof generation, and verification require
-cryptographic operations that are unavailable in the distributed backend.
+validates that exponent against the circuit before deriving proving and
+verifying keys. The pure-Verum Halo2 engine (`core/security/zk/halo2/engine.vr`)
+implements BLS12-381 `F_r` radix-2 Cooley-Tukey NTT/INTT and coset LDE,
+universal KZG10 SRS ceremony (`setup`, `setup_with_entropy`, `verify`,
+`serialize`, `load`) over BLS12-381 `G1`/`G2`, an iterative (zero-recursion)
+`GateConstraint` flattener and evaluator, custom gates, selector booleanity,
+Plonk copy-constraint permutation arguments, Halo2 lookup arguments, quotient
+chunking, and batched multi-point KZG10 opening and batch verification.
 
 ## STARK + FRI — `core.security.zk.stark`
 
@@ -104,6 +109,7 @@ core/security/zk/stark/
 ├── air.vr       — AIR DSL: Expr (poly over trace cells) /
 │                  TransitionConstraint / BoundaryConstraint /
 │                  TraceLayout / AirBuilder / FieldChoice / ProofParams
+├── engine.vr    — Pure-Verum STARK + FRI engine (fields, NTT, Merkle, DEEP-ALI, FRI)
 ├── prover.vr    — StarkProof + prove
 └── verifier.vr  — AirVk + verify + verify_batch
 ```
@@ -169,11 +175,13 @@ Or supply explicit `(blowup_factor, num_queries, grinding_factor)`.
 
 ### Proof generation and verification
 
-A well-shaped trace still needs the STARK prover. The registered VBC operations
-do not implement `verum.crypto.stark_prove`, `verum.crypto.stark_air_digest`
-or `verum.crypto.stark_verify`. A call reaching one of those operations cannot
-produce a proof or a verification result. The builder and its input checks run
-independently of these operations.
+The pure-Verum STARK engine (`core/security/zk/stark/engine.vr`) implements
+the full proving and verification pipeline directly in Verum with no external
+prover bindings:
+
+- **Finite fields**: Goldilocks (`p = 2^64 - 2^32 + 1`), BabyBear (`2^31 - 2^27 + 1`), Mersenne31 quadratic extension `F_{p^2}` (2-adicity 32), and arbitrary custom prime moduli via `BigUint`.
+- **Polynomial & trace arithmetic**: Iterative radix-2 Cooley-Tukey NTT/INTT, coset low-degree extension, and iterative prefix-order `AirTerm` evaluation and degree bounding (zero recursion).
+- **Commitments & FRI**: RFC 6962 domain-separated BLAKE3 Merkle trees, Fiat-Shamir sponge transcript, DEEP-ALI composition polynomial, FRI folding, proof-of-work grinding, and single/batch verification.
 
 ## Related modules
 

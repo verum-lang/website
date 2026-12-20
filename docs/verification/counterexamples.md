@@ -365,7 +365,7 @@ causes and diagnostics:
 | Cause                              | Mitigation                                                        |
 |------------------------------------|-------------------------------------------------------------------|
 | Timeout                            | `--timeout 120` (or `Thorough` strategy).                         |
-| Nonlinear arithmetic explosion     | Switch to a stronger adapter via `--solver smt-backend`; or decompose manually.        |
+| Nonlinear arithmetic explosion     | Switch to `--solver portfolio` or `--mode thorough`; or decompose manually.        |
 | Unbounded quantifier instantiation | Add `@trigger` to help the solver pick patterns.                  |
 | Predicate never reflected          | Check the reflection warnings — a skipped entry names the leaf.   |
 | Theory combination at a hard boundary | Use the Certified strategy to race both backends.              |
@@ -399,10 +399,9 @@ with verification issues, and offers a small prompt over them:
 ```
 
 So the loop is per-FILE re-verification with a longer budget, plus
-a tactics reminder. Per-obligation commands over a counterexample —
-`show failed`, `explain <n>`, `reduce <var>`, `trace` — are not
-implemented; an earlier revision of this page documented them as
-though they were.
+a tactics reminder. Per-obligation interactive subcommands over a
+counterexample (`show failed`, `explain <n>`, `reduce <var>`, `trace`)
+are not implemented.
 
 Implementation: `verum_cli::commands::verify::execute_interactive`.
 

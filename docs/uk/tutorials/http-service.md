@@ -4,7 +4,7 @@ title: Створіть верифікований HTTP-сервіс
 description: Мініатюрний сервіс скорочення URL із типами-уточненнями, конкурентністю через nursery та впровадженим сховищем.
 locale: "uk"
 canonicalId: "tutorials/http-service"
-canonicalSha256: "0f385078dd2424e8"
+canonicalSha256: "20edae2775ab9ddf"
 slug: "/uk/docs/tutorials/http-service"
 ---
 
@@ -449,7 +449,7 @@ module tests {
 
 ```bash
 $ verum test
-   [verify] codegen.generate  ✓ (formal/smt-backend, 28 ms)
+   [verify] codegen.generate  ✓ (formal, 28 ms)
    test tests.codegen_produces_valid_code          ... ok
    test tests.codegen_is_always_valid              ... ok (100 cases)
    test tests.memory_store_round_trip              ... ok

@@ -19,10 +19,11 @@ Proxyless service-mesh primitives. Today covers:
 ## `mesh.xds` — Envoy xDS v3 ADS
 
 The Aggregated Discovery Service multiplexes LDS / CDS / RDS / EDS
-/ SDS resource subscriptions over a single bi-directional gRPC
-stream. The Verum surface is a typed façade; the wire protocol
-runs through `core.net.http2` + `core.protobuf`, bound through
-the `verum.xds.*` intrinsic family.
+/ SDS resource subscriptions over a single bi-directional gRPC (HTTP/2)
+stream in both SotW (`StreamAggregatedResources`) and Delta
+(`DeltaAggregatedResources`) modes. It is implemented directly in **pure
+Verum** over `core.net.tcp`, `core.net.tls`, `core.net.http2`, and
+`core.protobuf.wire`—with zero C/C++ shims and no external xDS intrinsics.
 
 ### Module layout
 
@@ -88,10 +89,11 @@ extension passthrough.
 
 ## `mesh.k8s` — Kubernetes API + Gateway API CRDs
 
-Resource-generic kube-apiserver client: `list<T>` / `get<T>` /
-`create<T>` / `patch<T>` / `delete` / `watch<T>`. Typed CRD
-schemas for Gateway API v1 (Gateway, GatewayClass, HTTPRoute,
-TLSRoute).
+Resource-generic kube-apiserver REST client: `list<T>` / `get<T>` /
+`create<T>` / `patch<T>` / `delete` / `watch<T>`, implemented directly in
+**pure Verum** over `core.net.http1_client`, `core.net.tls`, `core.net.tcp`,
+and `core.encoding.json`. Includes typed CRD schemas for Gateway API v1
+(`Gateway`, `GatewayClass`, `HTTPRoute`, `TLSRoute`).
 
 ### Module layout
 
@@ -162,5 +164,5 @@ beyond xDS + K8s:
 
 All share the same Verum-level philosophy: typed protocol objects,
 typed errors, async streams for rotation / reconcile loops, and
-intrinsic-backed transport so the runtime can swap implementations
-without changing application code.
+pure-Verum networking over `core.net` and `core.protobuf` with no external
+C/C++ client libraries.

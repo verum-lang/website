@@ -4,7 +4,7 @@ title: CLI コマンド
 description: "Verum ドキュメント: CLI コマンド。"
 locale: "ja"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "fd9315e14a9863d7"
+canonicalSha256: "aeb7d08cc0e6c7ac"
 slug: "/ja/docs/reference/cli-commands"
 ---
 
@@ -93,6 +93,8 @@ slug: "/ja/docs/reference/cli-commands"
 - `--script` — 選択したエントリファイルでトップレベル文を許可します。プロジェクトや `--workspace` とは併用できません。
 
 通常のチェックでは型解析が実行されます。`@skip`、`@test: parser`、`@expect` といったテストランナー用コメントはコンパイラのチェック動作を変更しません。
+
+エラー `0` 件のプロジェクトチェック結果は、`target/.verum-check-cache/v1.bin`（`CheckCache`）にディスクキャッシュされます。キーとなる BLAKE3 プロジェクトフィンガープリントは、コンパイラバイナリの同一性、解決済み標準ライブラリの同一性と上書き設定、ターゲット／cfg／検証／言語オプション、マニフェストバイト列、およびプロジェクトとローカルのパス依存 cog にわたるソート済みのすべての `(module_path, physical_path, content_blake3)` をカバーします。失敗した実行はキャッシュされず、警告を含む正常終了はウォームヒット時にシリアライズ済みの診断をそのまま再生します。キャッシュをバイパスするには `VERUM_NO_CHECK_CACHE=1` を設定してください。
 
 ### `verum test` {#verum-test}
 
@@ -222,9 +224,9 @@ Verum の静的解析スイートです。`verum.toml` の `[lint]` ブロック
 
 **戦略**:
 - `--mode <strategy>` / `-m <strategy>` — `runtime | static | formal | fast | thorough | certified | synthesize`（エイリアス: `none → runtime`、`proof → formal`）。**デフォルトは `proof`**（= `formal`）。
-- `--solver <auto|portfolio|capability>` — デフォルト `auto`。未知の値を指定すると、受け入れ可能な値一覧を添えてエラーになります。capability ルーティング経路および portfolio 経路は、デフォルトビルドではスタブモードで出荷されます（透過的な SMT バックエンドフォールバック）。実際のバックエンドライブラリをリンクするには `--features smt-backend-ffi` 付きでビルドしてください。
+- `--solver <auto|portfolio|capability>` — デフォルト `auto`。検証ディスパッチモード（`auto`、並列 `portfolio`、または `capability` ルーティング）を選択します。未知の値を指定すると、受け入れ可能な値一覧を添えてエラーになります。
 - `--timeout <SECONDS>` — 基本ソルバータイムアウト（デフォルト `120`）。戦略ごとの倍率が適用されます: `fast 0.3×`、`thorough 2×`、`certified 3×`、`synthesize 5×`。
-- `--smt-proof-preference <BACKEND>` — `Certified` 戦略で証明証明書をエクスポートする際に使用されるバックエンドです。デフォルトは `smt-backend` です（ALETHE 証明はネイティブソルバーの証明よりもリリース間での安定性が高いため）。エクスポートにのみ影響し、どのソルバーが検証義務を閉じるかは変更しません。
+- `--smt-proof-preference <FORMAT>` — `Certified` 戦略で証明トレースをエクスポートする際の優先証明証明書形式（`verum-native | canonical | alethe`）。デフォルトは `verum-native` です。証明書のエクスポートのみに影響し、どの内部エンジンが検証義務を解消するかは変更しません。
 
 **スコープ**:
 - `--function <NAME>` — 単一の関数のみを検証します。
@@ -280,8 +282,8 @@ Verum の静的解析スイートです。`verum.toml` の `[lint]` ブロック
 - `--round-trip` — 定理ごとの 108.T ラウンドトリップステータス（Decidable / SemiDecidable / Undecidable）。
 - `--coherent` — 定理ごとの `@verify(coherent*)` α-cert ⟺ ε-cert 対応ステータス。
 - `--proof-honesty` — [証明本体インベントリ](../verification/proof-honesty.md)。宣言形状、単一適用ターゲット、ファイル診断を報告します。機械可読レポートには `--format json` を使用してください。構文解析やソースチェックがファイルを拒否した場合、コマンドはエラー終了します。
-- `--framework-soundness`（M4.A） — 公理ごとの K-FwAx 分類（`sound` / `trivial-placeholder`）。監査時におけるカーネル側 `SubsingletonRegime.ClosedPropositionOnly` ゲートのミラーです。
-- `--coord-consistency`（M4.B） — 定理ごとの (Fw, ν, τ) 上限不変条件（`consistent` / `verify-lift` / `missing-framework`）。監査時における V8.1 #232 カーネル側 `check_coord_cite` のミラーです。`missing-framework` 違反があれば非 0 で終了します。
+- `--framework-soundness` — 公理ごとの K-FwAx 分類（`sound` / `trivial-placeholder`）。監査時におけるカーネル側 `SubsingletonRegime.ClosedPropositionOnly` ゲートを反映します。
+- `--coord-consistency` — 定理ごとの (Fw, ν, τ) 上限不変条件（`consistent` / `verify-lift` / `missing-framework`）。監査時におけるカーネル側 `check_coord_cite` チェックを反映し、`missing-framework` 違反があれば非 0 で終了します。
 
 共通フラグ:
 - `--details` — アドバイザリごとの完全な詳細を表示します。
@@ -509,32 +511,30 @@ Cubical / HoTT プリミティブカタログです。サブコマンド:
 - `--preload <file>`。
 - `--skip-verify`。
 
-### `verum studio [DIRECTORY]` {#verum-studio-directory}
+### `verum studio [WORKSPACE]`（エイリアス `verum playground`） {#verum-studio-workspace-alias-verum-playground}
 
-グラフィカルワークスペースを開きます。`DIRECTORY` のデフォルトは現在のディレクトリです。`--port` でローカルポートを選択し、`--codex` または `--agy` でローカルエージェントプロバイダ実行ファイルを指定し、`--proof` でソース証明ワーカーを選択します。**[Verum Studio](/ja/studio)** および **[Studio リファレンスマニュアル](../tooling/studio.md)** を参照してください。
-
-### `verum playbook [FILE]` / `verum play [FILE]` {#verum-playbook-file-verum-play-file}
-
-対話型 Verum ノートブックを起動します（`verum play` はエイリアスです）。
+ローカル環境、あるいはリモートの開発・ビルド・GPU ノード上でグラフィカルワークスペースを開きます。`WORKSPACE` のデフォルトは現在のディレクトリ（`.`）です。
 
 フラグ:
-- `-t, --tier <TIER>` — 実行ティア（`0` = インタープリタ、`1` = AOT。デフォルト `0`）。
-- `--vim` — vim 風のキーバインドを有効にします。
-- `--preload <FILE>` — `.vr` ファイルから定義を事前読み込みします。
-- `--tutorial` — 対話型言語チュートリアルから開始します。
-- `--profile` — パフォーマンスプロファイリングを表示します。
-- `--export <FILE>` — 終了時に `.vr` スクリプトへエクスポートします。
-- `--no-color` — ANSI カラーを無効にします。
-- `--replay` — チェーン出力をビット単位で一致検証するヘッドレスリプレイを実行します（チェーン不一致で終了コード `2`、乖離で `3` を返します）。
-- `--freeze <REPORT>` — 観測された出力を記録した凍結 Markdown スナップショットレポートを書き出すヘッドレスリプレイを実行します。
+- `--host <IP_OR_HOST>` — バインドするインターフェース IP またはホスト名（デフォルト `127.0.0.1`、`VERUM_STUDIO_HOST` でも指定可能）。リモートノードホスティングには `0.0.0.0`、`::`、または特定の LAN / WireGuard / Tailscale IP を使用します。
+- `--port <PORT>` — TCP 待受ポート（`0` を指定すると空いているエフェメラルポートを選択します）。
+- `--public-origin <ORIGIN>`（複数回指定可能） — リバースプロキシ経由で公開する際の明示的なパブリックオリジン（例: `https://studio.node1.example.com`、カンマ区切りの `VERUM_STUDIO_PUBLIC_ORIGIN` でも指定可能）。許可される `Host` および `Origin` ヘッダーを固定します。
+- `--token <TOKEN>` — 任意の事前共有 Bearer セッショントークン（`>= 24` 文字、`VERUM_STUDIO_TOKEN` でも指定可能）。省略した場合、Studio は起動時に新しい 256 ビット CSPRNG トークンを生成します。
+- `--codex <PATH>` / `--agy <PATH>` — ローカルの Codex または Antigravity CLI 実行ファイルを指定します。
+- `--proof <PATH>` — `verum-source-replay` ソース証明ワーカーを指定します。
 
-### `verum playbook-convert <COMMAND>` {#verum-playbook-convert}
+**[Verum Studio](/ja/studio)** および **[Studio リファレンスマニュアル](../tooling/studio.md#local-and-remote-node-hosting)** を参照してください。
 
-Playbook（`.vrbook`）形式と Verum スクリプト（`.vr`）形式を相互変換します。
+### `verum cache <COMMAND>` {#verum-cache}
+
+永続スクリプトモード VBC バイトコードキャッシュ（デフォルトルート: `$HOME/.verum/script-cache`）を検査・管理します。すべてのサブコマンドはデフォルト以外のキャッシュディレクトリを指定するための `--root <DIR>` を受け付けます。
 
 サブコマンド:
-- `to-script` — playbook を `.vr` スクリプトへエクスポートします。
-- `from-script` — `.vr` スクリプトを playbook 形式へインポートします。
+- `path` — 解決されたキャッシュルートディレクトリを出力します。
+- `list [--sort accessed|created|size|key] [--limit N] [--json]` — キャッシュ済みエントリを表示します（`--limit 0` で無制限、`--json` は NDJSON を出力）。
+- `clear [-y|--yes]` — キャッシュ内の全エントリを削除します（`--yes` で確認プロンプトをスキップ）。
+- `gc [--max-size BYTES] [--dry-run]` — 合計サイズが `--max-size` 以下になるまで最も古いアクセス時刻のエントリから削除します（`K`/`M`/`G` バイナリ接尾辞に対応、デフォルト `256M`）。
+- `show <KEY>` — 64 文字の BLAKE3 16 進キーまたは一意なプレフィックス（4 桁以上の 16 進文字）で 1 件のエントリのメタデータを表示します。
 
 ### `verum serve --agent` {#verum-serve-agent}
 
@@ -762,10 +762,10 @@ verum completions fish  > ~/.config/fish/completions/verum.fish
 コードをコンパイルまたはチェックするすべてのコマンド（`build`、`run`、`check`、`test`、`bench`、`fmt`、`lint`、`doc`、`repl`、`dap`、`lsp`、`config show`、`config validate`）は、同じ言語機能上書きセットを受け付けます:
 
 :::caution{title="`verum verify` は対象外です"}
-`verum verify` はこれら 14 個をいずれも受け付けません —
+`verum verify` はコンパイル用の言語機能上書きフラグを受け付けません —
 `verum verify --tier interpret file.vr` は `error: unexpected
-argument '--tier' found` で終了します。代わりに独自の軸（`--mode`、
-`--solver`、`--timeout`、`--budget`）を持ちます。[検証 → CLI ワークフロー](../verification/cli-workflow.md)を参照してください。上記の他の 12 コマンドは同じ日に `--help` で個別に再確認されており、実際に 14 個すべてを受け付けます。
+argument '--tier' found` で終了します。代わりに独自の検証軸（`--mode`、
+`--solver`、`--timeout`、`--budget`）を持ちます。[検証 → CLI ワークフロー](../verification/cli-workflow.md)を参照してください。
 :::
 
 **高レベルフラグ:**
@@ -804,11 +804,15 @@ argument '--tier' found` で終了します。代わりに独自の軸（`--mode
 ## 環境変数 {#environment-variables}
 
 ```
-VERUM_HOME              # ツールチェーンルート（デフォルト ~/.verum）
-VERUM_LOG               # ログレベル（trace|debug|info|warn|error）
-VERUM_SMT_TELEMETRY     # SMT ルーティングテレメトリを出力
-VERUM_TARGET_DIR        # デフォルト出力ディレクトリ
-VERUM_REGISTRY_TOKEN    # パッケージ公開用のベアラートークン
+VERUM_HOME                  # ツールチェーンルート（デフォルト ~/.verum）
+VERUM_LOG                   # ログレベル（trace|debug|info|warn|error）
+VERUM_SMT_TELEMETRY         # 検証ルーティングテレメトリを出力
+VERUM_TARGET_DIR            # デフォルト出力ディレクトリ
+VERUM_REGISTRY_TOKEN        # パッケージ公開用のベアラートークン
+VERUM_NO_CHECK_CACHE        # 1 を設定すると verum check の永続 CheckCache をバイパス
+VERUM_STUDIO_HOST           # verum studio / verum-studio のデフォルト --host
+VERUM_STUDIO_PUBLIC_ORIGIN  # Studio リバースプロキシ向けのカンマ区切り --public-origin 一覧
+VERUM_STUDIO_TOKEN          # 事前共有 Studio セッショントークン（24 文字以上）
 ```
 
 `verum package publish` は認証情報ファイルより先に `VERUM_REGISTRY_TOKEN` を読み込みます。認証および公開要件については [Cog パッケージ](/ja/docs/tooling/cog-packages#publishing)を参照してください。

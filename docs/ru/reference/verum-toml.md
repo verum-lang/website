@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Документация Verum: Verum.toml."
 locale: "ru"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "41db79294b2aa05e"
+canonicalSha256: "a695a89845d022c7"
 slug: "/ru/docs/reference/verum-toml"
 ---
 
@@ -99,33 +99,56 @@ CLI принимает флаги `verum build --features gpu` и `--all-feature
 
 ```toml
 [build]
-target        = "native"             # или целевой триплет
-opt_level     = 2                    # 0-3
-incremental   = true
-lto           = false                # здесь bool; стратегии задаются в [lto]
-codegen_units = 16
-panic         = "unwind"             # unwind | abort
+target            = "native"         # или целевой триплет
+opt_level         = 2                # 0-3
+incremental       = true
+lto               = false            # здесь bool; стратегии задаются в [lto]
+codegen_units     = 16
+panic             = "unwind"         # unwind | abort
+windows_subsystem = "console"        # console | gui (только Windows PE; CLI --windows-subsystem переопределяет)
+strict_codegen    = false            # переводить мягкие пропуски класса ошибок в жёсткие ошибки (--strict-codegen переопределяет)
 ```
+
+`windows_subsystem` управляет тем, выделяют ли исполняемые файлы Windows PE
+консольное окно при запуске (`/SUBSYSTEM:CONSOLE` против `/SUBSYSTEM:WINDOWS`),
+и игнорируется на целях, отличных от Windows. Приоритет: `--windows-subsystem`,
+затем `[build].windows_subsystem`, затем атрибут `@gui` / `@console` в исходном
+коде на `fn main`, затем `console`.
+
+`strict_codegen = true` повышает мягкие пропуски класса ошибок при понижении VBC
+до жёстких ошибок сборки, оставляя допустимыми неустранимые пропуски. Приоритет:
+`VERUM_STRICT_CODEGEN=1`, затем `--strict-codegen`, затем
+`[build].strict_codegen`, затем `false`.
 
 ## `[profile.dev]`, `[profile.release]`, `[profile.test]`, `[profile.bench]` {#profile-dev-profile-release-profile-test-profile-bench}
 
-Переопределения для отдельных профилей. Каждый профиль содержит:
+Переопределения для отдельных профилей. Существуют четыре подтаблицы —
+`[profile.dev]`, `[profile.release]`, `[profile.test]` и `[profile.bench]` —
+каждая содержит одни и те же десять необязательных ключей:
 
 ```toml
 [profile.release]
 tier             = "1"               # "0" интерпретатор | "1" AOT (допускаются псевдонимы)
 verification     = "certified"       # см. таблицу «Уровни верификации» ниже
-opt_level        = 3
+opt_level        = 3                 # 0..3
 debug            = false
 debug_assertions = false
 overflow_checks  = false
 lto              = true
 incremental      = false
-codegen_units    = 1
-cbgr_checks      = "optimized"       # all | optimized | proven
+codegen_units    = 1                 # опустите, чтобы выбор сделал компилятор
+cbgr_checks      = "optimized"       # all | optimized | proven | audit-points
 ```
 
-`tier` принимает строки `"0"`, `"interpreter"`, `"interp"` для режима интерпретатора и `"1"`, `"aot"`, `"release"`, `"native"` для AOT.
+`tier` принимает строки `"0"`, `"interpreter"`, `"interp"` для режима
+интерпретатора и `"1"`, `"aot"`, `"release"`, `"native"` для AOT. `cbgr_checks`
+записывается в kebab-case в соответствии с
+[трёхуровневой моделью ссылок](/ru/docs/language/cbgr): `optimized` позволяет
+анализу ускользания опускать проверки, безопасность которых удаётся доказать,
+`proven` проверяет только недоказанные места, а `audit-points` ограничивает
+проверки граничными точками. Каждый ключ и каждая подтаблица опциональны; при
+отсутствии `[profile.release]` используются релизные значения компилятора по
+умолчанию.
 
 ### Уровни верификации — лестница из четырнадцати стратегий {#verification-levels-fourteen-strategy-ladder}
 
@@ -179,6 +202,7 @@ cache_ttl               = "30d"           # вытеснять записи ст
 
 # Общий кэш CI — S3 или Redis, читает и записывает доказательства между запусками.
 distributed_cache       = "s3://my-bucket/verify-cache"
+distributed_cache_trust = "signatures"    # all | signatures | signatures_and_expiry
 
 # Помодульное переопределение: более узкая область действия, чем верхнеуровневый [verify].
 [verify.modules."crypto.signing"]
@@ -210,55 +234,30 @@ total_budget            = "60s"
 
 Человекочитаемые длительности: суффиксы `s`, `m`, `h`, `d` (или голое целое число = секунды).
 
-### `[verify.solver]` — настройка решателя {#verify-solver-solver-tuning}
+### `[verify.solver]` — настройка движка верификации {#verify-solver-verification-engine-tuning}
 
-Прямая передача параметров в конфигурации бэкендов (`Z3Config`, `Cvc5Config`) и конфигурации промежуточных верификаторов — см. [Архитектура → Интеграция SMT → Параметры конфигурации](/ru/docs/architecture/smt-integration#configuration-knobs), где приведена полная матрица и указано, какой области видимости параметров адаптера решателя достигает каждая настройка.
+Не зависящие от конкретного решателя таблицы конфигурации для подсистем
+формальной верификации Verum (исключение кванторов, интерполяция, статическое
+устранение проверок границ, бисимуляция, логика разделения, извлечение
+несовместных ядер, оптимизация, параллельный портфель и межсборочный кэш
+верификации). Полная матрица и области видимости параметров описаны в разделе
+[Архитектура → Интеграция SMT → Параметры конфигурации](/ru/docs/architecture/smt-integration#configuration-knobs).
+Нижележащие движки решателей являются внутренней деталью компилятора и не
+настраиваются через вендорно-специфичные секции манифеста.
 
 :::info{title="Опечатка в ключе здесь — это ОШИБКА, а не игнорирование"}
 `[verify.solver]` и его подтаблицы десериализуются с `deny_unknown_fields`. Написание `[verify.solver.sep-logic]` (через дефис) или `max_unfoldng_depth` приводит к ошибке разбора манифеста с указанием ошибочного ключа, а не к его молчаливому отбрасыванию.
 
 Два следствия, о которых стоит знать:
 
-* **Частичная таблица допустима.** У каждого поля есть значение по умолчанию, поэтому `[verify.solver.qe] simplify_level = 0` оставляет остальные шесть ключей этой таблицы — и остальные девять таблиц — в точности такими, какими они были.
-* **Значения считываются один раз, на раннем этапе.** `verum build` и `verum verify` устанавливают этот блок до начала любой работы по верификации; слой решателя отвергает повторную установку, чтобы не допустить ситуации, когда один компонент работает с настройками манифеста, а другой — со значениями по умолчанию.
-
-`[smt]`, `[smt.fallback]`, `[smt.portfolio]` и `[smt.validation]` встречаются в собственных Rust-документационных комментариях `verum_smt`. Они НЕ являются альтернативным написанием для манифеста проекта: этот загрузчик (`SmtConfig::from_toml_file`) читает отдельный файл и вызывается из одной программы-примера. В `Verum.toml` интерфейсом является `[verify.solver.*]`.
+* **Частичная таблица допустима.** У каждого поля есть значение по умолчанию, поэтому `[verify.solver.qe] simplify_level = 0` оставляет остальные шесть ключей этой таблицы — и соседние таблицы — в точности такими, какими они были.
+* **Значения считываются один раз, на раннем этапе.** `verum build` и `verum verify` устанавливают этот блок до начала любой работы по верификации; слой верификации отвергает повторную установку, чтобы не допустить ситуации, когда один компонент работает с настройками манифеста, а другой — со значениями по умолчанию.
 :::
 
 ```toml
 [verify.solver]
-# Выбор решателя
-backend                 = "auto"          # auto | auto | portfolio | capability_router
-
-# Настройка контекста Z3 — `verum_smt::z3_backend::Z3Config`
-[verify.solver.z3]
-enable_proofs           = true
-minimize_cores          = true
-enable_interpolation    = false
-global_timeout_ms       = 30_000          # ограничение на уровне контекста (Config::set_timeout_msec)
-memory_limit_mb         = 8_192           # на уровне всего процесса (set_global_param)
-enable_mbqi             = true
-enable_patterns         = true
-random_seed             = 42              # воспроизводимость (smt.random_seed)
-auto_tactics            = true            # параметр auto_config в Config
-
-# Настройка адаптера cvc5 — `verum_smt::cvc5_backend::Cvc5Config`
-# (ранее здесь повторялся заголовок `[verify.solver.smt-backend]`,
-#  что вызывает ошибку дублирования ключа: два бэкенда с разными полями
-#  не могут делить одну таблицу)
-[verify.solver.cvc5]
-logic                   = "ALL"           # ALL | QF_LIA | QF_LRA | QF_BV |
-                                          # QF_NIA | QF_NRA | QF_AX |
-                                          # QF_UFLIA | QF_AUFLIA
-timeout_ms              = 30_000          # tlimit-per
-incremental             = true
-produce_models          = true
-produce_proofs          = true
-produce_unsat_cores     = true
-preprocessing           = true            # preprocess-only=false
-quantifier_mode         = "auto"          # none | ematching | cegqi | mbqi | auto
-random_seed             = 42
-verbosity               = 0               # 0–5, насыщается на 5
+# Режим диспетчеризации стратегий
+backend                 = "auto"          # auto | portfolio | capability_router
 
 # Исключение кванторов
 [verify.solver.qe]
@@ -334,7 +333,7 @@ max_lemmas_per_exchange = 10
 enable_cube_and_conquer = false
 cubes_per_worker        = 4
 
-# Кэш верификации (повторное использование результатов SMT между сборками)
+# Кэш верификации (повторное использование результатов верификации между сборками)
 [verify.solver.cache]
 max_size                = 2_000           # записей
 max_size_bytes          = "500MB"
@@ -345,11 +344,11 @@ min_conflicts_to_cache  = 100
 min_solve_time_ms       = 100
 ```
 
-:::tip{title="Дисциплина области видимости параметров решателя"}
-Каждый настраиваемый параметр в этой секции привязан к определённой области видимости внутри слоя SMT (на уровне процесса, контекста или запроса). Это отображение не взаимозаменяемо — назначение параметра не той области видимости может молча не дать эффекта. Верификатор выбирает нужную область видимости для каждого ключа, а руководство оператора в разделе [Верификация → Настройка решателя → Дисциплина области видимости параметров](/ru/docs/verification/solver-tuning#parameter-scope-discipline) документирует каждую настройку, которую предоставляет манифест.
+:::tip{title="Дисциплина области видимости параметров верификации"}
+Каждый настраиваемый параметр в этой секции привязан к определённой области видимости внутри слоя верификации (на уровне процесса, контекста или запроса). Это отображение не взаимозаменяемо — назначение параметра не той области видимости может молча не дать эффекта. Верификатор выбирает нужную область видимости для каждого ключа, а руководство оператора в разделе [Верификация → Настройка решателя → Дисциплина области видимости параметров](/ru/docs/verification/solver-tuning#parameter-scope-discipline) документирует каждую настройку, которую предоставляет манифест.
 :::
 
-### Итог: как манифест доходит до решателя {#recap-how-the-manifest-reaches-the-solver}
+### Итог: как манифест доходит до верификатора {#recap-how-the-manifest-reaches-the-verifier}
 
 Полная цепочка при задании значения в `verum.toml`:
 
@@ -361,15 +360,12 @@ verum_smt::config::install(…)   ← однократно, до начала л
 Конструкторы подсистем (QuantifierEliminator::new, StaticVerifier,
                         SeparationLogic::new, SepLogicEncoder::new)
     ↓ (запрашивается методом верификатора)
-Конфигурация бэкенда (verum_smt::z3_backend::Z3Config,
-                      verum_smt::cvc5_backend::Cvc5Config)
-    ↓ (привязка при каждом вызове каждого нового решателя)
-Параметры адаптера / опции SMT-LIB
+Конфигурация внутреннего движка верификации
+    ↓ (привязка при каждом вызове для каждого нового контекста запроса)
+Параметры верификатора на уровне запроса
 ```
 
 `Default::default()` намеренно НЕ перенаправляется через установленную конфигурацию — к ней обращаются только конструкторы `new()`. Тест или вызывающий код, запрашивающий буквальные значения по умолчанию, по-прежнему получает их независимо от того, что указано в манифесте где-либо ещё.
-
-Более ранняя редакция этой страницы утверждала, что каждое поле в цепочке было проверено на предмет «задаётся, но никогда не читается». Этот аудит измерял стрелки ниже первой, а не саму первую стрелку — ту самую, которой не существовало.
 
 ## `[workspace]` {#workspace}
 
@@ -495,6 +491,7 @@ forbid_stdlib_extern = false
 differential     = false             # VBC и LLVM AOT должны совпадать
 property_testing = true
 proptest_cases   = 256
+property_seed    = "0x40bcc236d2644c70" # опциональное 64-битное hex-зерно воспроизведения (-Z test.property_seed=<hex>)
 fuzzing          = false
 timeout_secs     = 60
 parallel         = true
@@ -636,28 +633,6 @@ require_verify_on_refined_fn = true
 ```
 
 Полная схема, все параметры, все пресеты и стек приоритетов: **[Справочник → Конфигурация линтера](/ru/docs/reference/lint-configuration)**.
-
-## `[profile]` — настройки компиляции по виду сборки {#profile-per-build-kind-compilation-settings}
-
-Четыре подтаблицы, по одной на каждый вид сборки: `[profile.dev]`, `[profile.release]`, `[profile.test]`, `[profile.bench]`. Каждая содержит одни и те же десять ключей.
-
-```toml
-[profile.release]
-tier              = "1"          # "0" (интерпретатор) | "1" (AOT)
-verification      = "static"     # none | runtime | static | fast
-opt_level         = 3            # 0..3
-debug             = false
-debug_assertions  = false
-overflow_checks   = false
-lto               = true
-incremental       = false
-codegen_units     = 1            # опустите, чтобы выбор сделал компилятор
-cbgr_checks       = "optimized"  # all | optimized | proven | audit-points
-```
-
-`tier` записывается как строка `"0"` или `"1"`; `"interpreter"`, `"interp"`, `"aot"`, `"release"` и `"native"` принимаются как псевдонимы. `verification` пишется в нижнем регистре; `cbgr_checks` — в kebab-case, соответствуя [трёхуровневой модели ссылок](/ru/docs/language/cbgr): `optimized` позволяет анализу ускользания опускать проверки там, где он может доказать безопасность, `proven` проверяет только то, что не удалось доказать, а `audit-points` ограничивает проверки граничными точками.
-
-Каждый ключ опционален, и каждая подтаблица опциональна: при отсутствии `[profile.release]` используются значения компилятора по умолчанию — именно их сегодня применяет `verum build --release`.
 
 ## `[lsp]` {#lsp}
 

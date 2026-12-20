@@ -5,7 +5,7 @@ description: "Jedes Modul im Crate `kernel`, seine Funktion, welches Vertrauen e
 slug: "/de/docs/verification/kernel-module-map"
 locale: "de"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "db02cf88d0e0f1e6"
+canonicalSha256: "2c99eefaea56449e"
 ---
 
 # Kernel-Modulkarte {#kernel-module-map}
@@ -109,7 +109,7 @@ Die Oberflächendokumentation finden Sie unter
 |-------|-------|
 | `verification_goal` | Vereinheitlichter Typ `VerificationGoal` — die einheitliche Verifikationsoberfläche für Funktionsverträge, Theorem-Propositionen und Verfeinerungstyp-Prädikate. |
 | `separation_logic` | Heap-bewusste Separationslogik-Primitive — die Verifikationsoberfläche für zustandsbehaftete Programme ([Separationslogik](./separation-logic.md)). |
-| `cert` | Schema-versionierter Umschlag `SmtCertificate`, der einen Backend-spezifischen Beweis-Trace plus Verpflichtungs-Hash trägt; der Mechanismus, der Z3 / CVC5 / E / Vampire / Alt-Ergo **aus der TCB nimmt** — ein fehlerhafter Beweis eines fehlerhaften Solvers scheitert beim Replay, statt in akzeptierte Theoreme durchzusickern. |
+| `cert` | Schema-versionierter Umschlag `SmtCertificate`, der einen Beweis-Trace plus Verpflichtungs-Hash trägt; der Mechanismus, der automatisierte Solver und Beweissucher **aus der TCB nimmt** — ein fehlerhafter Beweis einer fehlerhaften Engine scheitert beim Replay, statt in akzeptierte Theoreme durchzusickern. |
 | `intrinsic_dispatch` | Intrinsischer Diagnose-Dispatch. Berechnete Flags und Zitate liefern strukturelle Evidenz; sie beweisen nicht das durch eine Annotation benannte Theorem. |
 | `inductive` | Registrierung induktiver Typen + Strict-Positivity-Walker (`K-Pos`). |
 | `infer` | Typinferenz-Maschinerie für die erweiterte Kernel-Oberfläche. |
@@ -204,7 +204,7 @@ Pro-Pass-Invariante jedes Codegen-Passes.
 |-------|-------|
 | `tactic_elaborator` | Taktik-zu-Beweisterm-Elaboration — verbindet Verum-Beweiskörper (`proof { ... }`-Blöcke) über `CoreTerm` mit vom Kernel prüfbaren `Certificate`-Werten. |
 | `tactics_industrial` | Taktik-Infrastruktur in Industriequalität — Produktionstaktiken (`lia` / `decide` / `induction` / `congruence` / `eauto` / …), die Teilziele mittels Entscheidungsverfahren oder struktureller Rekursion schließen, **nicht** durch SMT-Delegation. |
-| `proof_tree` | `KernelProofNode` + Phase-2-Beweisbaum-Replay-Fundament für die Verarbeitung von Z3 `(proof …)` und CVC5 ALETHE-Beweisformaten. |
+| `proof_tree` | `KernelProofNode` + Beweisbaum-Replay-Fundament für die Verarbeitung von Verum-nativen, kanonischen und ALETHE-Beweisformaten. |
 | `proof_view` | Interaktiver Beweiszustands-Explorer — aktuelle Oberfläche zum schrittweisen Durchgehen des Inferenzbaums des Kernels. |
 | `mechanisation_roadmap` | Die Manifeste der HTT- + Adámek-Rosický-Mechanisierungs-Roadmap — algorithmische V0-Kernel-Regel, die den Pfad von zitierten Admits zu vollständig vom Kernel geprüften Einlösungen festschreibt. |
 

@@ -4,7 +4,7 @@ title: "增量编译"
 description: "编译缓存、失效边界、并行标准库检查与性能剖析。"
 locale: "zh"
 canonicalId: "architecture/incremental-compilation"
-canonicalSha256: "68f7cdd7f6b7cfa3"
+canonicalSha256: "0fa0600f6dabc0b6"
 slug: "/zh/docs/architecture/incremental-compilation"
 ---
 
@@ -17,8 +17,9 @@ Verum 在不同的编译阶段使用多种缓存。已解析的模块、已编�
 | 缓存 | 复用的工作 | 作用域 |
 |---|---|---|
 | 已解析模块 | 源码解析 | 模块加载器状态，附带源码哈希与文件元数据 |
-| 增量分析 | 模块依赖与条目哈希 | 编译器分析；区分签名变更与函数体变更 |
-| 标准库归档 | 已编译的库函数体与元数据 | 源码与生成输入均匹配且经过校验的归档文件 |
+| 增量分析 | 跨度无关的接口指纹与条目哈希 | 编译器与 LSP 分析；仅修改函数体的编辑可复用缓存的消费方检查结果，并就地刷新定义跨度，而无需对未变更的消费方重新执行类型检查 |
+| 持久化 CLI `CheckCache` | 零错误整项目 `verum check` 判定结果与警告诊断 | `target/.verum-check-cache/v1.bin`，以 BLAKE3 项目指纹为键（可通过 `VERUM_NO_CHECK_CACHE=1` 禁用） |
+| 标准库归档与 `VRMETA2` 元数据 | 已编译的库函数体与分片 `CoreMetadataIndex` 类型元数据 | 经过校验的 `.vbca` 归档，以及按引用的标准库模块按需解码的零拷贝分片 `VRMETA2` 元数据 |
 | 脚本字节码 | 整脚本编译 | `verum run` 及其所记录的依赖闭包 |
 | 原生目标文件 | LLVM 降级（lowering）与目标文件发射 | 符合相同输入条件的重复 AOT 编译 |
 
@@ -26,7 +27,25 @@ Verum 在不同的编译阶段使用多种缓存。已解析的模块、已编�
 
 ## 缓存标识 {#cache-identity}
 
-脚本字节码缓存与原生目标文件缓存均包含编译器可执行程序的内容摘要。仅因版本号、文件长度和时间戳相同，已变更的编译器并不能复用旧缓存条目；而复制到另一路径下的完全相同可执行程序则会保留相同的内容标识。可执行程序在运行期间必须保持不可变。
+脚本字节码缓存、持久化 `CheckCache` 与原生目标文件缓存均包含编译器可执行程序的内容摘要。仅因版本号、文件长度和时间戳相同，已变更的编译器并不能复用旧缓存条目；而复制到另一路径下的完全相同可执行程序则会保留相同的内容标识。可执行程序在运行期间必须保持不可变。
+
+### 持久化 CLI `CheckCache` {#persistent-cli-checkcache}
+
+`verum check` 会将零错误（`0` errors）的项目检查判定结果持久化到 `target/.verum-check-cache/v1.bin`。其 BLAKE3 缓存键覆盖以下内容：
+
+- 编译器可执行程序的内容标识；
+- 已解析的标准库标识及环境变量覆盖（`VERUM_STDLIB_ARCHIVE`、`VERUM_CORE_DIR`、`VERUM_STDLIB_PATH`、`VERUM_FULL_STDLIB`、`VERUM_NO_STDLIB_SCOPE`、`VERUM_VERIFY_MODE`）；
+- 构建模式、验证模式、目标三元组 / CPU / 特性、`cfg` 标志与语言特性；
+- `Verum.toml` 清单字节内容；以及
+- 项目模块和本地路径依赖 cog 中每一条按序排列的 `(module_path, physical_path, content_blake3)` 记录。
+
+失败的运行绝不会被缓存。产生警告的零错误运行会将这些 `Diagnostic` 记录序列化并在缓存命中时忠实重放。磁盘 I/O 错误会静默降级，设置 `VERUM_NO_CHECK_CACHE=1` 则会完全绕过该缓存。
+
+### 跨度无关的接口指纹与分片 `VRMETA2` 元数据 {#interface-fingerprinting-and-vrmeta2}
+
+在增量 IDE 与编译器分析期间，模块导出的接口会独立于源码字节偏移量和函数体计算指纹。当依赖项发生仅修改函数体的编辑时，只要其所观测的接口指纹未发生变化，消费方就会复用已缓存的类型检查结果，并就地刷新定义跨度。而对导出签名、类型定义或重导出的修改会使接口指纹失效，并触发受影响消费方的重新检查。
+
+标准库类型元数据以分片 `VRMETA2` 二进制格式分发，通过 `CoreMetadataIndex` 打开。打开内嵌或边车（sidecar）`VRMETA2` 索引时，前期仅解码紧凑的顶层模块目录（对于内嵌发行版边车为零拷贝），各个模块分片则在首次导入时延迟加载，从而避免冷启动 `check` 或 LSP 时对整个标准库执行全量反序列化。
 
 脚本缓存键还包含源码字节、编译标志及字节码模式（schema）。查询时会检查所记录的源码与依赖元数据。若无法读取编译器标识，则无法构造脚本缓存键。
 

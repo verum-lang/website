@@ -202,9 +202,9 @@ they validate the solver's proofs against random inputs.
 
 ```bash
 $ verum test
-   [verify] SortedList.insert      ✓ (formal/smt-backend,  14 ms)
-   [verify] SortedList.remove_at   ✓ (formal/smt-backend,   9 ms)
-   [verify] SortedList.merge       ✓ (formal/smt-backend, 210 ms)
+   [verify] SortedList.insert      ✓ (formal,  14 ms)
+   [verify] SortedList.remove_at   ✓ (formal,   9 ms)
+   [verify] SortedList.merge       ✓ (formal, 210 ms)
    test tests.insert_preserves_sort          ... ok
    test tests.merge_produces_sorted          ... ok
    test tests.insert_preserves_sort_forall   ... ok (100 cases)

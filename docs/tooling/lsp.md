@@ -189,26 +189,31 @@ The server honours every configuration knob the client sends through
 `initializationOptions` (on startup) **and** through
 `workspace/didChangeConfiguration` (live, no restart). The VS Code
 extension wires these keys directly to `verum.lsp.*` / `verum.cbgr.*` /
-`verum.verification.*` settings — edit `settings.json` and the server
-picks up changes on the fly.
+`verum.verification.*` / `verum.lint.*` / `verum.fmt.*` settings — edit
+`settings.json` and the server picks up changes on the fly.
 
 ### `initializationOptions` keys
 
 | Key | Type | Default | Purpose |
 |-----|------|---------|---------|
 | `enableRefinementValidation` | bool | `true` | Master switch for refinement diagnostics. |
-| `validationMode` | `"quick"` \| `"thorough"` \| `"complete"` | `"quick"` | Per-call deadline: 100 ms, 1 s, or the configured `smtTimeout`. |
+| `validationMode` | `"quick"` \| `"thorough"` \| `"complete"` | `"quick"` | Per-call deadline: 100 ms, 1 s, or the configured `verificationTimeout`. |
 | `showCounterexamples` | bool | `true` | Include concrete counter-examples in diagnostics. |
 | `maxCounterexampleTraces` | int | `5` | Cap on execution-trace steps in a counter-example. |
-| `smtSolver` | `"auto"` \| `"z3"` \| `"cvc5"` | `"auto"` | Cursor validation uses Z3 for `auto`/`z3`; CVC5 is inconclusive in this worker. |
-| `smtTimeout` | int (ms) | `50` | Per-query SMT timeout. |
-| `cacheValidationResults` | bool | `true` | Cache SMT queries so unchanged refinements don't re-run. |
+| `verificationEngine` | `"auto"` \| `"fast"` \| `"balanced"` \| `"thorough"` \| `"disabled"` | `"auto"` | Solver-agnostic verification strategy for cursor refinement validation (`"disabled"` disables worker queries and returns `unknown`). |
+| `verificationTimeout` | int (ms) | `50` | Per-query verification timeout for live cursor validation. |
+| `cacheValidationResults` | bool | `true` | Cache verification queries so unchanged refinements don't re-run. |
 | `cacheTtlSeconds` | int | `300` | Cache entry TTL. |
 | `cacheMaxEntries` | int | `1000` | Cache capacity. On downsize, oldest entries are evicted. |
 | `cbgrEnableProfiling` | bool | `false` | Turn on CBGR runtime profiling instrumentation. |
 | `cbgrShowOptimizationHints` | bool | `false` | Opt-in CBGR inlay hints (`0ns` / `~1.5ns` badges). |
 | `verificationShowCostWarnings` | bool | `true` | Publish diagnostics when a function is slow to verify. |
 | `verificationSlowThresholdMs` | int | `5000` | Threshold above which a function counts as "slow". |
+| `lint.enabled` | bool | `true` | Run `verum lint` on saved documents during diagnostic publication. |
+| `lint.profile` | string \| null | `null` | Optional `--profile NAME` forwarded to `verum lint`. |
+| `lint.binary` | string \| null | `null` | Explicit path to the `verum` binary for linting (`null` uses `PATH`). |
+| `fmt.enabled` | bool | `true` | Route `textDocument/formatting` through `verum fmt` (`false` falls back to in-LSP formatter). |
+| `fmt.binary` | string \| null | `null` | Explicit path to the `verum` binary for formatting (`null` uses `PATH`). |
 
 The server applies these keys once at `initialize` time and re-applies
 them every time it sees `workspace/didChangeConfiguration`. The cache
@@ -224,15 +229,20 @@ allows.
   "verum.lsp.validationMode": "quick",
   "verum.lsp.showCounterexamples": true,
   "verum.lsp.maxCounterexampleTraces": 5,
-  "verum.lsp.smtSolver": "auto",
-  "verum.lsp.smtTimeout": 50,
+  "verum.lsp.verificationEngine": "auto",
+  "verum.lsp.verificationTimeout": 50,
   "verum.lsp.cacheValidationResults": true,
   "verum.lsp.cacheTtlSeconds": 300,
   "verum.lsp.cacheMaxEntries": 1000,
   "verum.cbgr.enableProfiling": false,
   "verum.cbgr.showOptimizationHints": false,
   "verum.verification.showCostWarnings": true,
-  "verum.verification.slowThresholdMs": 5000
+  "verum.verification.slowThresholdMs": 5000,
+  "verum.lint.enabled": true,
+  "verum.lint.profile": null,
+  "verum.lint.binary": null,
+  "verum.fmt.enabled": true,
+  "verum.fmt.binary": null
 }
 ```
 
@@ -379,18 +389,32 @@ The refinement methods use snake_case fields: `text_document`, `include_proof`,
 The compatibility field `valid` is true only for status `valid`. An absent
 obligation, missing result or timeout must never be presented as a proof.
 Validation caches are bound to source content, cursor position, mode and
-configuration. Inconclusive results are not cached. The current cursor-validation
-worker uses Z3; selecting CVC5 yields `unknown` rather than relabelling a Z3 result.
-This cursor operation does not establish whole-function or whole-project
-correctness; use the verification commands for those obligations.
+configuration. Inconclusive results are not cached. Setting
+`verificationEngine` to `"disabled"` yields `unknown` rather than claiming
+validity. This cursor operation does not establish whole-function or
+whole-project correctness; use the verification commands for those obligations.
 
 ## Performance
 
-Document updates reparse and type-check the module. Analysis is not yet an
-incremental dependency graph that rechecks only changed functions. Refinement
-queries have per-call deadlines; their in-memory cache avoids repeated work on
-identical source and settings. Actual latency depends on document size and query
-complexity, so the editor does not treat a deadline as a verification success.
+The language server combines three incremental mechanisms to keep editing
+responsive on large workspaces:
+
+- **Declaration-vs-body interface fingerprinting**: Each module computes a
+  span-insensitive hash of its exported declarations separately from function
+  bodies. Body-only edits in a dependency reuse cached type-check results for
+  unchanged consumers and refresh definition spans in place without
+  re-typechecking dependent modules; signature or export changes re-check
+  affected consumers.
+- **Lazy verification worker**: The dedicated background verification worker
+  thread is spawned lazily on the first refinement-validation request rather
+  than during server startup, keeping cold-start time low for ordinary editing.
+  Refinement queries honor per-call deadlines and reuse cached results on
+  identical source and settings; a deadline timeout never counts as a
+  verification success.
+- **Sharded `VRMETA2` `CoreMetadataIndex`**: Standard-library type metadata is
+  loaded from a sharded `VRMETA2` sidecar that decodes only the module
+  directory up front (zero-copy for embedded release metadata) and decodes
+  individual stdlib module shards on demand as imports reference them.
 
 ## Logging and diagnostics
 

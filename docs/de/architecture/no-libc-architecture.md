@@ -4,7 +4,7 @@ title: "Ohne libc — tragende Architekturinvariante"
 description: "Regel auf Quellebene gegen C/C++-Zwischenschichten über alle Stufen hinweg, strikter Verzicht auf libc für erzeugte AOT-Programme, Anforderungen an eine portable Host-CLI, verbleibende Prüfungen und Artefaktverifikation."
 locale: "de"
 canonicalId: "architecture/no-libc-architecture"
-canonicalSha256: "be22d91756091fef"
+canonicalSha256: "ed430259f875ad98"
 slug: "/de/docs/architecture/no-libc-architecture"
 ---
 
@@ -175,12 +175,26 @@ Linux-/Windows-Ausführung. Die Host-CLI-Kompatibilität bleibt eine eigene Rele
 
 ## 6. Implementierung und verbleibende Prüfungen {#6-implementation-and-remaining-checks}
 
-Normale Ganzzahl- und Float-Ausgaben nutzen jetzt
-eigene Formatierung und einen gemeinsamen zielbewussten Writer. Fokussierte Prüfungen des erzeugten Codes
-decken gemischte Ausgabereihenfolge, winzige und große endliche f64-Werte, vorzeichenbehaftete
-Null, Teil-Schreibvorgänge und die Ziel-Importe ab. Diese Prüfungen decken Source-Lowering,
-LLVM/JIT-Ausführung und ausgegebene Objekte ab; vollständige CLI-Ausführung
-und Akzeptanz auf dem Zielsystem bleiben separat.
+Die Linux-AOT-Codegenerierung beseitigt mehrere historische libc-Leaks, indem sie direkt
+über zielbewusste LLVM-IR und Linux-Syscalls absenkt:
+
+- **Errno sowie Prozess- und Thread-Identität**: Linux-AOT vermeidet glibc-Symbole wie
+  `__errno_location`, `getpid` und `gettid`, leitet `errno` direkt aus negativen
+  Linux-Syscall-Rückgabewerten ab und setzt `SYS_getpid` / `SYS_gettid` unmittelbar ab.
+- **Mathematik- und Speicherprimitive**: Gleitkomma-Rest (`fmod`) sowie
+  Block-Speicher- und Zeichenkettenroutinen (`memcpy`, `strlen`) nutzen eigene
+  Inline-Lowerings oder zielsichere LLVM-Intrinsics, statt libc-Symbole zu importieren.
+- **Target-Triple-Disziplin**: Plattformspezifische Lowering-Entscheidungen in ganz
+  `verum_codegen` lesen `module.get_triple()` über
+  `crates/verum_codegen/src/llvm/target_triple.rs` und eliminieren damit
+  Host-`#[cfg(target_os = "...")]`-Leaks bei der Cross-Kompilierung.
+- **Numerische Formatierung**: Normale Ganzzahl- und `Float`-Ausgaben nutzen eigene
+  Formatierung und einen gemeinsamen zielbewussten Writer. Fokussierte Prüfungen des
+  erzeugten Codes decken gemischte Ausgabereihenfolge, winzige und große endliche
+  `f64`-Werte, vorzeichenbehaftete Null, Teil-Schreibvorgänge und Ziel-Importe ab.
+
+Diese Prüfungen decken Source-Lowering, LLVM/JIT-Ausführung und ausgegebene Objekte ab;
+vollständige CLI-Ausführung und Akzeptanz auf dem Zielsystem bleiben separat.
 
 Folgendes erfordert weiterhin eine Abnahme des erzeugten AOT-Codes:
 

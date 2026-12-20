@@ -4,7 +4,7 @@ title: Огляд стандартної бібліотеки
 description: "Єдина узгоджена стандартна бібліотека Verum — 53 основні модулі, організовані в 9-кільцеву ієрархію залежностей, швидкий покажчик завдань, семантичні типи та доступність середовища виконання."
 locale: "uk"
 canonicalId: "stdlib/overview"
-canonicalSha256: "752cb2c63d1ea19e"
+canonicalSha256: "c3e073f8a65f9c6c"
 slug: "/uk/docs/stdlib/overview"
 ---
 
@@ -272,16 +272,20 @@ python3 scripts/ci/check_core_rings.py
 | `core.intrinsics.lowlevel.{x86_64, aarch64}` | `@cfg(target_arch = "...")` | Архітектурно-специфічні інтринсики; елементи `@llvm_only` потребують Рівня 1 AOT. |
 | `core.term.raw.{termios, wincon}` | `@cfg(any(target_os = "linux", target_os = "macos"))` / `@cfg(target_os = "windows")` | Платформні бекенди сирого термінала. |
 
-### Модулі з частково заміненими заглушками піддеревами {#modules-with-partial-runtime-stubbed-subtrees}
+### Доменні реалізації чистою мовою Verum і решта часткових знижень {#pure-verum-domain-implementations-and-remaining-partial-lowerings}
 
-Чотири модулі надають повні типізовані поверхні Verum, чиї базові транспорти, криптографічні прискорювачі або зниження вбудованих конструкцій залишаються частково реалізованими заглушками під час виконання:
+Доменні модулі, які раніше були закриті заглушками за зовнішніми прив'язками, тепер постачаються з реалізаціями чистою мовою Verum, скомпільованими безпосередньо в `runtime.vbca`:
 
-| Модуль | Піддерева із частковими заглушками | Поточний стан |
+- **`core.security`**: спарювання й порогові підписи BLS12-381, ML-KEM (FIPS 203), ML-DSA (FIPS 204), SLH-DSA / SPHINCS+ (FIPS 205), Halo2 + KZG10, STARK + FRI, SPIFFE Workload API (gRPC/HTTP/2 через доменні сокети Unix) та клієнти менеджерів секретів — усе чистою мовою Verum.
+- **`core.net`**: транспортні стеки QUIC (`core.net.quic`) та HTTP/3 (`core.net.h3`, `core.net.http3`), фреймінг, QPACK і рівні записів/рукостискання TLS 1.3 чистою мовою Verum.
+- **`core.mesh`**: клієнт Envoy xDS v3 ADS (`core.mesh.xds.client` поверх `core.net.http2` + `core.protobuf.wire`) та клієнт Kubernetes REST / Gateway API v1 (`core.mesh.k8s` поверх `core.net.http1_client` + `core.net.tls` + `core.encoding.json`) чистою мовою Verum.
+
+Решта часткових знижень часу виконання:
+
+| Модуль | Часткове піддерево | Поточний стан |
 | --- | --- | --- |
-| [`core.security`](/uk/docs/stdlib/security) | Прискорені шляхи й верифікатори BLS12-381, транспорт SPIFFE Workload API, клієнти HashiCorp Vault / AWS Secrets Manager / GCP Secret Manager, бекенди доведень Halo2 / STARK ZK, а також інтринсики часу виконання ML-DSA / ML-KEM / SPHINCS+ (`SLH-DSA`) | Моделі даних, кодеки та еталонні алгоритми чистою мовою Verum компілюються у `runtime.vbca`; транспорти зовнішніх сервісів та апаратні/доведення бекенди інтринсиків залишаються частковими. |
-| [`core.net`](/uk/docs/stdlib/net) | Драйвери транспорту з'єднань/потоків QUIC (`core.net.quic`) та клієнта/сервера HTTP/3 (`core.net.h3`, `core.net.http3`) | Дротові кодеки кадрів, пакетів, заголовків і QPACK чистою мовою Verum наявні; наскрізні транспортні прив'язки QUIC/HTTP/3 залишаються частковими. |
-| [`core.mesh`](/uk/docs/stdlib/mesh) | Клієнт Kubernetes API (`core.mesh.k8s`) та клієнт Envoy xDS v3 ADS (`core.mesh.xds.client`) | Типізовані моделі ресурсів CRD і xDS компілюються; живі транспортні прив'язки площини керування залишаються частковими. |
 | [`core.math`](/uk/docs/stdlib/math) | `core.math.cubical` (`@builtin_unglue`) | Поверхня кубічної теорії типів компілюється; зниження часу виконання для вилучення `@builtin_unglue` залишається частковим. |
+| [`core.net`](/uk/docs/stdlib/net) | `core.net.quic.transport.batch_io` | Необов'язкові інтринсики швидкого шляху пакетного UDP-вводу-виводу ОС (`sendmmsg`/`recvmmsg`) залишаються частковими; стандартний однодейтаграмний I/O QUIC працює чистою мовою Verum. |
 
 Перш ніж покладатися на конкретний бекенд-шлях, ознайомтеся з [конвенцією статусів](/uk/docs/stdlib/status-convention) і панеллю статусу кожного модуля.
 

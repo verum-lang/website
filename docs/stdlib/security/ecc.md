@@ -6,29 +6,14 @@ description: Ed25519 signatures, X25519 ECDH, NIST P-256, ECVRF (RFC 9381), BLS1
 
 # `core.security.ecc` — elliptic-curve cryptography
 
-:::caution{title="Curve operation support"}
+:::info{title="Pure-Verum curve implementations"}
 
-`Ed25519.generate_seed()` and `Ecvrf.generate_secret_key()` draw 32 bytes
-from the operating system. `Scalar.from_bytes_le()` checks a BLS12-381 field
-element against the subgroup order. `Scalar.random()` samples a field element
-and `BlsSecretKey.generate()` samples a nonzero secret scalar. The interpreter
-executes these operations on source and serialized bytecode.
-
-Ed25519 public-key derivation, signing, verification and pairings require additional
-curve primitives. For example, `Ed25519.public_key()` requires
-`verum.ed25519.keygen`, which has no registered implementation. The X25519
-constructors `generate_secret_key()` and `secret_key_from_bytes()` apply the
-RFC 7748 clamp. `P256.generate_private_key()` samples a nonzero group scalar
-and returns its 32-byte big-endian encoding. In the interpreter,
-`P256.private_key_from_bytes(&raw)` reads a 32-byte array in the same order.
-It preserves all 32 bytes, including leading zeros, for scalars from 1 through
-`n - 1`, where `n` is the subgroup order. Zero and values at or above `n`
-return `P256Error.InvalidPrivateKey`. This check makes no timing guarantee.
-
-The interpreter executes X25519
-public-key derivation and Diffie–Hellman exchange from source and serialized
-bytecode. Native compilation of these public calls can stop during fixed-array
-lowering.
+`core.security.ecc` ships pure-Verum implementations of **Ed25519** (RFC 8032),
+**X25519** (RFC 7748), **NIST P-256** (FIPS 186-4), **ECVRF** (RFC 9381), and
+**BLS12-381** (IETF draft-05 signatures, pairings, and threshold aggregation)
+with zero C/C++ shims and zero unregistered intrinsics. On Tier 1 AOT, verify
+individual fixed-array lowering paths separately for your target before
+relying on native execution.
 
 :::
 
@@ -403,11 +388,11 @@ multiplication. The available clamping operation can be exercised separately.
 
 | File | Role |
 |---|---|
-| `core/security/ecc/ed25519.vr`   | Ed25519 signatures — surface + intrinsic dispatch |
-| `core/security/ecc/p256.vr`      | NIST P-256 — surface + intrinsic dispatch |
-| `core/security/ecc/x25519.vr`    | Curve25519 / X25519 — surface + intrinsic dispatch |
-| `core/security/ecc/vrf.vr`       | ECVRF-EDWARDS25519-SHA512-TAI per RFC 9381 |
-| `core/security/ecc/bls12_381.vr` | BLS12-381 group ops + pairing + IETF signatures + threshold |
+| `core/security/ecc/ed25519.vr`   | Pure-Verum Ed25519 signatures (RFC 8032) |
+| `core/security/ecc/p256.vr`      | Pure-Verum NIST P-256 ECDH & ECDSA (FIPS 186-4) |
+| `core/security/ecc/x25519.vr`    | Curve25519 / X25519 Montgomery-ladder ECDH (RFC 7748) |
+| `core/security/ecc/vrf.vr`       | Pure-Verum ECVRF-EDWARDS25519-SHA512-TAI per RFC 9381 |
+| `core/security/ecc/bls12_381.vr` | Pure-Verum BLS12-381 group ops, optimal Ate pairing, IETF signatures & threshold |
 
 ## Related modules
 
@@ -522,7 +507,7 @@ Zcash Sapling/Orchard, Algorand compact certificates, Chia.
 
 ### Curve summary
 
-* Prime field 𝔽_p with p ≈ 2²⁸¹ (~128-bit classical security).
+* Prime field 𝔽_p with p ≈ 2³⁸¹ (~128-bit classical security).
 * G1: prime-order subgroup of E(𝔽_p) of order r ≈ 2²⁵⁵.
   Compressed point: **48 B**.
 * G2: prime-order subgroup of E'(𝔽_p²) of same order r.
@@ -599,11 +584,15 @@ let group_sig = threshold_combine(&shares, threshold)?;
 implement RFC 9380 §8.8.{1,2}: SSWU + XMD:SHA-256. The DST tags are
 pinned by `BlsCipherSuite.dst()` per IETF draft §4.2.3.
 
-### Backend
+### Pure-Verum implementation
 
-The BLS API declares operations for group arithmetic and pairings. Public-key
-derivation, signing and verification require implementations of those
-operations. The scalar constructor and sampler execute independently.
+`core/security/ecc/bls12_381.vr` is a complete **100% pure-Verum**
+implementation with zero FFI, zero C/C++ shims, and zero unregistered
+intrinsics:
+
+- **Field & tower arithmetic**: 32-bit-limb CIOS Montgomery arithmetic over `UInt64` (12 limbs for `F_p`, 8 limbs for `F_r`) and the full extension tower `F_{p^2} -> F_{p^6} -> F_{p^12}`.
+- **Group laws & subgroup checks**: Complete projective `E_1` / `E_2` addition formulas, fast `G1` / `G2` subgroup membership checks, and RFC 9380 SSWU hash-to-curve with 11-isogeny / 3-isogeny maps and cofactor clearing.
+- **Pairings & signatures**: Optimal Ate multi-pairing with optimal final exponentiation, IETF draft-05 BLS signing/verification, proofs of possession (`prove_possession` / `verify_possession`), signature & public-key aggregation, and `t`-of-`n` Shamir threshold reconstruction (`threshold_combine`).
 
 ### References
 

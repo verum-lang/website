@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum-Dokumentation: Verum.toml."
 locale: "de"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "41db79294b2aa05e"
+canonicalSha256: "a695a89845d022c7"
 slug: "/de/docs/reference/verum-toml"
 ---
 
@@ -122,34 +122,56 @@ korrekt ausgewählt werden.
 
 ```toml
 [build]
-target        = "native"             # oder ein Target-Triple
-opt_level     = 2                    # 0-3
-incremental   = true
-lto           = false                # hier bool; für Strategien [lto] verwenden
-codegen_units = 16
-panic         = "unwind"             # unwind | abort
+target            = "native"         # oder ein Target-Triple
+opt_level         = 2                # 0-3
+incremental       = true
+lto               = false            # hier bool; für Strategien [lto] verwenden
+codegen_units     = 16
+panic             = "unwind"         # unwind | abort
+windows_subsystem = "console"        # console | gui (nur Windows PE; CLI --windows-subsystem überschreibt)
+strict_codegen    = false            # stuft fehlerhafte nachsichtige Skips zu harten Fehlern hoch (--strict-codegen überschreibt)
 ```
+
+`windows_subsystem` steuert, ob ausführbare Windows-PE-Dateien beim Start ein
+Konsolenfenster allokieren (`/SUBSYSTEM:CONSOLE` vs. `/SUBSYSTEM:WINDOWS`), und
+wird auf Nicht-Windows-Zielen ignoriert. Die Rangfolge lautet `--windows-subsystem`,
+dann `[build].windows_subsystem`, dann ein quellseitiges Attribut `@gui` /
+`@console` auf `fn main`, dann `console`.
+
+`strict_codegen = true` stuft fehlerbedingte nachsichtige Skips beim VBC-Lowering
+zu harten Build-Fehlern hoch, während irreduzible Skips weiterhin toleriert
+werden. Die Rangfolge lautet `VERUM_STRICT_CODEGEN=1`, dann `--strict-codegen`,
+dann `[build].strict_codegen`, dann `false`.
 
 ## `[profile.dev]`, `[profile.release]`, `[profile.test]`, `[profile.bench]` {#profile-dev-profile-release-profile-test-profile-bench}
 
-Überschreibungen pro Profil. Jedes Profil enthält:
+Überschreibungen pro Profil. Es existieren vier Untertabellen — `[profile.dev]`,
+`[profile.release]`, `[profile.test]` und `[profile.bench]` — mit jeweils
+denselben zehn optionalen Schlüsseln:
 
 ```toml
 [profile.release]
 tier             = "1"               # "0" Interpreter | "1" AOT (Aliase akzeptiert)
 verification     = "certified"       # siehe Tabelle „Verifikationsstufen“ unten
-opt_level        = 3
+opt_level        = 3                 # 0..3
 debug            = false
 debug_assertions = false
 overflow_checks  = false
 lto              = true
 incremental      = false
-codegen_units    = 1
-cbgr_checks      = "optimized"       # all | optimized | proven
+codegen_units    = 1                 # weglassen für die Wahl des Compilers
+cbgr_checks      = "optimized"       # all | optimized | proven | audit-points
 ```
 
 `tier` akzeptiert die Zeichenketten `"0"`, `"interpreter"`, `"interp"` für den
 Interpreter-Modus und `"1"`, `"aot"`, `"release"`, `"native"` für AOT.
+`cbgr_checks` verwendet Kebab-Case und entspricht
+[dem dreistufigen Referenzmodell](/de/docs/language/cbgr): `optimized` erlaubt
+der Escape-Analyse das Weglassen von Prüfungen, die sie als sicher beweisen
+kann, `proven` prüft nur das, was nicht bewiesen werden konnte, und
+`audit-points` beschränkt Prüfungen auf Grenzpunkte. Jeder Schlüssel und jede
+Untertabelle ist optional; ein fehlendes `[profile.release]` fällt auf die
+Release-Standardwerte des Compilers zurück.
 
 ### Verifikationsstufen — vierzehnstufige Strategieleiter {#verification-levels-fourteen-strategy-ladder}
 
@@ -214,6 +236,7 @@ cache_ttl               = "30d"           # Einträge verwerfen, die älter sind
 
 # Gemeinsamer CI-Cache — S3 oder Redis, liest + schreibt Beweise über Läufe hinweg.
 distributed_cache       = "s3://my-bucket/verify-cache"
+distributed_cache_trust = "signatures"    # all | signatures | signatures_and_expiry
 
 # Überschreibung pro Modul: engerer Geltungsbereich als [verify] auf oberster Ebene.
 [verify.modules."crypto.signing"]
@@ -248,13 +271,16 @@ Rangfolge (höchste → niedrigste):
 Menschenlesbare Zeitdauern: Suffixe `s`, `m`, `h`, `d` (oder eine bloße
 Ganzzahl = Sekunden).
 
-### `[verify.solver]` — Solver-Feinabstimmung {#verify-solver-solver-tuning}
+### `[verify.solver]` — Feinabstimmung der Verifikations-Engine {#verify-solver-verification-engine-tuning}
 
-Direkte Durchreichung an die Backend-Konfigurationen (`Z3Config`, `Cvc5Config`)
-sowie die Konfigurationen der Zwischen-Verifier — siehe
+Solver-agnostische Konfigurationstabellen für die formalen Verifikationssubsysteme
+von Verum (Quantorenelimination, Interpolation, statische Schrankenelimination,
+Bisimulation, Separationslogik, Unsat-Core-Extraktion, Optimierung, paralleles
+Portfolio und buildübergreifender Verifikations-Cache). Siehe
 [Architektur → SMT-Integration → Konfigurationsregler](/de/docs/architecture/smt-integration#configuration-knobs)
-für die vollständige Matrix und auf welchen Parameter-Geltungsbereich des
-Solver-Adapters sich jede Einstellung auswirkt.
+für die vollständige Matrix und die jeweiligen Parameter-Geltungsbereiche.
+Zugrunde liegende Solver-Engines sind Compiler-Interna und werden nicht über
+anbieterspezifische Manifestabschnitte konfiguriert.
 
 :::info{title="Ein falsch geschriebener Schlüssel ist hier ein FEHLER, kein Achselzucken"}
 `[verify.solver]` und seine Untertabellen deserialisieren mit
@@ -266,56 +292,19 @@ Zwei Konsequenzen, die man kennen sollte:
 
 * **Eine unvollständige Tabelle ist völlig in Ordnung.** Jedes Feld hat einen
   Standardwert, sodass `[verify.solver.qe] simplify_level = 0` die anderen sechs
-  Schlüssel dieser Tabelle — sowie die anderen neun Tabellen — exakt so belässt,
+  Schlüssel dieser Tabelle — sowie die Geschwistertabellen — exakt so belässt,
   wie sie waren.
 * **Die Werte werden einmalig und früh eingelesen.** `verum build` und
   `verum verify` installieren diesen Block, bevor jegliche Verifikationsarbeit
-  beginnt; die Solver-Schicht lehnt eine spätere Installation ab, statt
+  beginnt; die Verifikationsschicht lehnt eine spätere Installation ab, statt
   zuzulassen, dass eine Komponente mit dem Manifest und eine andere mit den
   Standardwerten läuft.
-
-`[smt]`, `[smt.fallback]`, `[smt.portfolio]` und `[smt.validation]` erscheinen in
-den eigenen Rust-Doc-Kommentaren von `verum_smt`. Sie sind KEINE alternative
-Schreibweise für ein Projektmanifest: Dieser Loader
-(`SmtConfig::from_toml_file`) liest eine eigenständige Datei und wird von einem
-einzigen Beispielprogramm aufgerufen. In einer `Verum.toml` ist
-`[verify.solver.*]` die maßgebliche Oberfläche.
 :::
 
 ```toml
 [verify.solver]
-# Solver-Auswahl
-backend                 = "auto"          # auto | auto | portfolio | capability_router
-
-# Z3-Kontext-Feinabstimmung — `verum_smt::z3_backend::Z3Config`
-[verify.solver.z3]
-enable_proofs           = true
-minimize_cores          = true
-enable_interpolation    = false
-global_timeout_ms       = 30_000          # Obergrenze auf Kontextebene (Config::set_timeout_msec)
-memory_limit_mb         = 8_192           # prozessweit (set_global_param)
-enable_mbqi             = true
-enable_patterns         = true
-random_seed             = 42              # Reproduzierbarkeit (smt.random_seed)
-auto_tactics            = true            # Parameter auto_config in Config
-
-# cvc5-Adapter-Feinabstimmung — `verum_smt::cvc5_backend::Cvc5Config`
-# (hier stand früher erneut die Überschrift `[verify.solver.smt-backend]` von oben,
-#  was ein Fehler wegen doppelter Schlüssel ist: zwei Backends mit unterschiedlichen Feldern
-#  können sich keine gemeinsame Tabelle teilen)
-[verify.solver.cvc5]
-logic                   = "ALL"           # ALL | QF_LIA | QF_LRA | QF_BV |
-                                          # QF_NIA | QF_NRA | QF_AX |
-                                          # QF_UFLIA | QF_AUFLIA
-timeout_ms              = 30_000          # tlimit-per
-incremental             = true
-produce_models          = true
-produce_proofs          = true
-produce_unsat_cores     = true
-preprocessing           = true            # preprocess-only=false
-quantifier_mode         = "auto"          # none | ematching | cegqi | mbqi | auto
-random_seed             = 42
-verbosity               = 0               # 0–5, sättigt bei 5
+# Strategie-Dispatch-Modus
+backend                 = "auto"          # auto | portfolio | capability_router
 
 # Quantorenelimination
 [verify.solver.qe]
@@ -392,7 +381,7 @@ max_lemmas_per_exchange = 10
 enable_cube_and_conquer = false
 cubes_per_worker        = 4
 
-# Verifikations-Cache (buildübergreifende Wiederverwendung von SMT-Ergebnissen)
+# Verifikations-Cache (buildübergreifende Wiederverwendung von Verifikationsergebnissen)
 [verify.solver.cache]
 max_size                = 2_000           # Einträge
 max_size_bytes          = "500MB"
@@ -403,17 +392,17 @@ min_conflicts_to_cache  = 100
 min_solve_time_ms       = 100
 ```
 
-:::tip{title="Disziplin beim Parameter-Geltungsbereich des Solvers"}
+:::tip{title="Disziplin beim Parameter-Geltungsbereich der Verifikation"}
 Jeder Regler in diesem Abschnitt ist einem bestimmten Geltungsbereich innerhalb
-der SMT-Schicht zugeordnet (prozessglobal, pro Kontext oder pro Abfrage). Die
-Zuordnung ist nicht austauschbar — das Zuweisen eines Parameters im falschen
+der Verifikationsschicht zugeordnet (prozessglobal, pro Kontext oder pro Abfrage).
+Die Zuordnung ist nicht austauschbar — das Zuweisen eines Parameters im falschen
 Geltungsbereich kann stillschweigend wirkungslos bleiben. Der Verifier wählt pro
 Schlüssel den richtigen Geltungsbereich, und das Betriebshandbuch unter
 [Verifikation → Solver-Feinabstimmung → Disziplin beim Parameter-Geltungsbereich](/de/docs/verification/solver-tuning#parameter-scope-discipline)
 dokumentiert jeden Regler, den das Manifest bereitstellt.
 :::
 
-### Rückblick: Wie das Manifest den Solver erreicht {#recap-how-the-manifest-reaches-the-solver}
+### Rückblick: Wie das Manifest den Verifier erreicht {#recap-how-the-manifest-reaches-the-verifier}
 
 Die vollständige Kette, wenn Sie einen Wert in `verum.toml` setzen:
 
@@ -425,21 +414,15 @@ verum_smt::config::install(…)   ← einmalig, vor jeder Verifikationsarbeit
 Subsystem-Konstruktoren (QuantifierEliminator::new, StaticVerifier,
                          SeparationLogic::new, SepLogicEncoder::new)
     ↓ (abgefragt durch die Verifier-Methode)
-Backend-Konfiguration (verum_smt::z3_backend::Z3Config,
-                       verum_smt::cvc5_backend::Cvc5Config)
-    ↓ (pro Aufruf auf jedem neuen Solver verdrahtet)
-Adapter-Parameter / SMT-LIB-Optionen
+Interne Konfiguration der Verifikations-Engine
+    ↓ (pro Aufruf auf jedem neuen Abfragekontext verdrahtet)
+Abfragespezifische Verifier-Parameter
 ```
 
 `Default::default()` wird bewusst NICHT über die installierte Konfiguration
 umgeleitet — nur die `new()`-Konstruktoren ziehen sie zu Rate. Ein Test oder ein
 Aufrufer, der nach den buchstäblichen Standardwerten fragt, erhält diese
 weiterhin, unabhängig davon, was ein Manifest anderswo angibt.
-
-Eine frühere Überarbeitung dieser Seite behauptete, jedes Feld in der Kette sei
-auf „gesetzt, aber nie gelesen“ geprüft worden. Diese Prüfung maß jedoch nur die
-Pfeile unterhalb des ersten und nicht den ersten selbst — der genau der Pfeil
-war, der gar nicht existierte.
 
 ## `[workspace]` {#workspace}
 
@@ -584,6 +567,7 @@ Informationsfluss-Sicherheit über den gesamten Aufrufgraphen hinweg; siehe die
 differential     = false             # VBC und LLVM AOT müssen übereinstimmen
 property_testing = true
 proptest_cases   = 256
+property_seed    = "0x40bcc236d2644c70" # optionaler 64-Bit-Hex-Replay-Seed (-Z test.property_seed=<hex>)
 fuzzing          = false
 timeout_secs     = 60
 parallel         = true
@@ -742,37 +726,6 @@ require_verify_on_refined_fn = true
 
 Vollständiges Schema, jeder Regler, jede Voreinstellung und die Rangfolge:
 **[Referenz → Lint-Konfiguration](/de/docs/reference/lint-configuration)**.
-
-## `[profile]` — Kompilierungseinstellungen pro Build-Art {#profile-per-build-kind-compilation-settings}
-
-Vier Untertabellen, eine pro Build-Art: `[profile.dev]`, `[profile.release]`,
-`[profile.test]`, `[profile.bench]`. Jede enthält dieselben zehn Schlüssel.
-
-```toml
-[profile.release]
-tier              = "1"          # "0" (Interpreter) | "1" (AOT)
-verification      = "static"     # none | runtime | static | fast
-opt_level         = 3            # 0..3
-debug             = false
-debug_assertions  = false
-overflow_checks   = false
-lto               = true
-incremental       = false
-codegen_units     = 1            # weglassen für die Wahl des Compilers
-cbgr_checks       = "optimized"  # all | optimized | proven | audit-points
-```
-
-`tier` wird als Zeichenkette `"0"` oder `"1"` geschrieben; `"interpreter"`,
-`"interp"`, `"aot"`, `"release"` und `"native"` sind akzeptierte Aliase.
-`verification` ist kleingeschrieben; `cbgr_checks` verwendet Kebab-Case und
-entspricht [dem dreistufigen Referenzmodell](/de/docs/language/cbgr) —
-`optimized` erlaubt der Escape-Analyse das Weglassen dessen, was sie beweisen
-kann, `proven` prüft nur das, was sie nicht beweisen konnte, und `audit-points`
-beschränkt Prüfungen auf Grenzpunkte.
-
-Jeder Schlüssel ist optional und jede Untertabelle ist optional: Ein fehlendes
-`[profile.release]` erhält die Compiler-Standardwerte, welche heute von
-`verum build --release` verwendet werden.
 
 ## `[lsp]` {#lsp}
 

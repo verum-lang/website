@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum ドキュメント: Verum.toml。"
 locale: "ja"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "41db79294b2aa05e"
+canonicalSha256: "a695a89845d022c7"
 slug: "/ja/docs/reference/verum-toml"
 ---
 
@@ -99,33 +99,39 @@ CLI は `verum build --features gpu` および `--all-features` を受け付け�
 
 ```toml
 [build]
-target        = "native"             # またはターゲットトリプル
-opt_level     = 2                    # 0-3
-incremental   = true
-lto           = false                # ここでは bool 値。戦略指定には [lto] を使用
-codegen_units = 16
-panic         = "unwind"             # unwind | abort
+target            = "native"         # またはターゲットトリプル
+opt_level         = 2                # 0-3
+incremental       = true
+lto               = false            # ここでは bool 値。戦略指定には [lto] を使用
+codegen_units     = 16
+panic             = "unwind"         # unwind | abort
+windows_subsystem = "console"        # console | gui（Windows PE 専用。CLI の --windows-subsystem が優先）
+strict_codegen    = false            # バグ分類の寛容スキップをハードエラーへ昇格（--strict-codegen が優先）
 ```
+
+`windows_subsystem` は、Windows PE 実行ファイルが起動時にコンソールウィンドウを割り当てるかどうか（`/SUBSYSTEM:CONSOLE` 対 `/SUBSYSTEM:WINDOWS`）を制御し、Windows 以外のターゲットでは無視されます。優先順位は `--windows-subsystem`、`[build].windows_subsystem`、`fn main` 上のソースレベル属性 `@gui` / `@console`、`console` の順です。
+
+`strict_codegen = true` は、回避不能なスキップは引き続き許容しつつ、VBC ローワリング中のバグ分類の寛容スキップをハードビルドエラーへ昇格させます。優先順位は `VERUM_STRICT_CODEGEN=1`、`--strict-codegen`、`[build].strict_codegen`、`false` の順です。
 
 ## `[profile.dev]`、`[profile.release]`、`[profile.test]`、`[profile.bench]` {#profile-dev-profile-release-profile-test-profile-bench}
 
-プロファイルごとのオーバーライドです。各プロファイルには以下の設定を含められます。
+プロファイルごとのオーバーライドです。`[profile.dev]`、`[profile.release]`、`[profile.test]`、`[profile.bench]` の 4 つのサブテーブルが存在し、それぞれ同じ 10 個のオプショナルキーを持ちます。
 
 ```toml
 [profile.release]
 tier             = "1"               # "0" インタプリタ | "1" AOT（エイリアス可）
 verification     = "certified"       # 下の「検証レベル」表を参照
-opt_level        = 3
+opt_level        = 3                 # 0..3
 debug            = false
 debug_assertions = false
 overflow_checks  = false
 lto              = true
 incremental      = false
-codegen_units    = 1
-cbgr_checks      = "optimized"       # all | optimized | proven
+codegen_units    = 1                 # 省略時はコンパイラが選択
+cbgr_checks      = "optimized"       # all | optimized | proven | audit-points
 ```
 
-`tier` は、インタプリタモードとして文字列 `"0"`、`"interpreter"`、`"interp"` を、AOT として `"1"`、`"aot"`、`"release"`、`"native"` を受け付けます。
+`tier` は、インタプリタモードとして文字列 `"0"`、`"interpreter"`、`"interp"` を、AOT として `"1"`、`"aot"`、`"release"`、`"native"` を受け付けます。`cbgr_checks` はケバブケースで記述し、[3 層参照モデル](/ja/docs/language/cbgr)に対応します。`optimized` はエスケープ解析が安全性を証明できる検査を省略し、`proven` は証明できなかった箇所のみを検査し、`audit-points` は境界ポイントのみに検査を限定します。すべてのキーおよびすべてのサブテーブルは省略可能であり、`[profile.release]` が存在しない場合はコンパイラのリリースデフォルトが使用されます。
 
 ### 検証レベル — 14 段階の戦略ラダー {#verification-levels-fourteen-strategy-ladder}
 
@@ -179,6 +185,7 @@ cache_ttl               = "30d"           # これより古いエントリを削
 
 # 共有 CI キャッシュ — S3 または Redis。実行間で証明を読み書きする。
 distributed_cache       = "s3://my-bucket/verify-cache"
+distributed_cache_trust = "signatures"    # all | signatures | signatures_and_expiry
 
 # モジュール単位のオーバーライド: トップレベルの [verify] より狭いスコープ。
 [verify.modules."crypto.signing"]
@@ -210,55 +217,23 @@ total_budget            = "60s"
 
 人間が読みやすい期間表記: `s`、`m`、`h`、`d` の接尾辞（または単位なしの整数 = 秒）。
 
-### `[verify.solver]` — ソルバーチューニング {#verify-solver-solver-tuning}
+### `[verify.solver]` — 検証エンジンチューニング {#verify-solver-verification-engine-tuning}
 
-バックエンド設定（`Z3Config`、`Cvc5Config`）および中間検証器設定への直接パススルーです。全体のマトリクスと各設定が到達するソルバーアダプタのパラメータスコープについては、[アーキテクチャ → SMT 統合 → 設定ノブ](/ja/docs/architecture/smt-integration#configuration-knobs)を参照してください。
+Verum の形式検証サブシステム（量化子消去、補間、静的境界検査消去、双模倣、分離論理、unsat-core 抽出、最適化、並列ポートフォリオ、ビルド間検証キャッシュ）向けのソルバー非依存の設定テーブルです。全体のマトリクスとパラメータスコープについては、[アーキテクチャ → SMT 統合 → 設定ノブ](/ja/docs/architecture/smt-integration#configuration-knobs)を参照してください。基盤となるソルバーエンジンはコンパイラ内部実装であり、ベンダー固有のマニフェストセクションからは設定しません。
 
 :::info{title="ここでのキーのスペルミスは警告ではなくエラーになります"}
 `[verify.solver]` とそのサブテーブルは `deny_unknown_fields` でデシリアライズされます。`[verify.solver.sep-logic]`（ハイフン）や `max_unfoldng_depth` のように書くと、無視されるのではなくマニフェストのパースが失敗し、問題のあるキー名が報告されます。
 
 知っておくべき 2 つの帰結があります:
 
-* **部分的なテーブルで構いません。** すべてのフィールドにはデフォルト値があるため、`[verify.solver.qe] simplify_level = 0` と記述しても、そのテーブルの他の 6 つのキーと他の 9 つのテーブルはそのまま維持されます。
-* **値は初期に 1 度だけ読み込まれます。** `verum build` と `verum verify` は検証作業が始まる前にこのブロックを登録します。一部のコンポーネントがマニフェストで動作し、別のコンポーネントがデフォルトで動作するような事態を防ぐため、ソルバー層は後からの再登録を拒否します。
-
-`[smt]`、`[smt.fallback]`、`[smt.portfolio]`、`[smt.validation]` は `verum_smt` 自身の Rust ドキュメントコメントに登場します。これらはプロジェクトマニフェストの別表記では**ありません**。そのローダー（`SmtConfig::from_toml_file`）はスタンドアロンファイルを読み込むもので、1 つのサンプルプログラムから呼ばれているだけです。`Verum.toml` における設定面は `[verify.solver.*]` です。
+* **部分的なテーブルで構いません。** すべてのフィールドにはデフォルト値があるため、`[verify.solver.qe] simplify_level = 0` と記述しても、そのテーブルの他の 6 つのキーと他の兄弟テーブルはそのまま維持されます。
+* **値は初期に 1 度だけ読み込まれます。** `verum build` と `verum verify` は検証作業が始まる前にこのブロックを登録します。一部のコンポーネントがマニフェストで動作し、別のコンポーネントがデフォルトで動作するような事態を防ぐため、検証層は後からの再登録を拒否します。
 :::
 
 ```toml
 [verify.solver]
-# ソルバー選択
-backend                 = "auto"          # auto | auto | portfolio | capability_router
-
-# Z3 コンテキストチューニング — `verum_smt::z3_backend::Z3Config`
-[verify.solver.z3]
-enable_proofs           = true
-minimize_cores          = true
-enable_interpolation    = false
-global_timeout_ms       = 30_000          # コンテキストレベルの上限 (Config::set_timeout_msec)
-memory_limit_mb         = 8_192           # プロセス全体 (set_global_param)
-enable_mbqi             = true
-enable_patterns         = true
-random_seed             = 42              # 再現性 (smt.random_seed)
-auto_tactics            = true            # auto_config Config パラメータ
-
-# cvc5 アダプタチューニング — `verum_smt::cvc5_backend::Cvc5Config`
-# (以前は上の `[verify.solver.smt-backend]` ヘッダを繰り返していましたが、
-#  異なるフィールドを持つ 2 つのバックエンドが 1 つのテーブルを共有できないため
-#  重複キーエラーになっていました)
-[verify.solver.cvc5]
-logic                   = "ALL"           # ALL | QF_LIA | QF_LRA | QF_BV |
-                                          # QF_NIA | QF_NRA | QF_AX |
-                                          # QF_UFLIA | QF_AUFLIA
-timeout_ms              = 30_000          # tlimit-per
-incremental             = true
-produce_models          = true
-produce_proofs          = true
-produce_unsat_cores     = true
-preprocessing           = true            # preprocess-only=false
-quantifier_mode         = "auto"          # none | ematching | cegqi | mbqi | auto
-random_seed             = 42
-verbosity               = 0               # 0–5、5 で飽和
+# 戦略ディスパッチモード
+backend                 = "auto"          # auto | portfolio | capability_router
 
 # 量化子消去
 [verify.solver.qe]
@@ -335,7 +310,7 @@ max_lemmas_per_exchange = 10
 enable_cube_and_conquer = false
 cubes_per_worker        = 4
 
-# 検証キャッシュ（ビルド間での SMT 結果の再利用）
+# 検証キャッシュ（ビルド間での検証結果の再利用）
 [verify.solver.cache]
 max_size                = 2_000           # エントリ数
 max_size_bytes          = "500MB"
@@ -346,11 +321,11 @@ min_conflicts_to_cache  = 100
 min_solve_time_ms       = 100
 ```
 
-:::tip{title="ソルバーのパラメータスコープ規律"}
-このセクションの各チューニング項目は、SMT 層内の特定のスコープ（プロセス全体、コンテキスト単位、またはクエリ単位）に配線されています。この対応関係は互換ではないため、誤ったスコープにパラメータを割り当てると暗黙のうちに無効になることがあります。検証器はキーごとに正しいスコープを選択し、マニフェストが公開するすべてのノブは[検証 → ソルバーチューニング → パラメータスコープ規律](/ja/docs/verification/solver-tuning#parameter-scope-discipline)の運用マニュアルに文書化されています。
+:::tip{title="検証パラメータのスコープ規律"}
+このセクションの各チューニング項目は、検証層内の特定のスコープ（プロセス全体、コンテキスト単位、またはクエリ単位）に配線されています。この対応関係は互換ではないため、誤ったスコープにパラメータを割り当てると暗黙のうちに無効になることがあります。検証器はキーごとに正しいスコープを選択し、マニフェストが公開するすべてのノブは[検証 → ソルバーチューニング → パラメータスコープ規律](/ja/docs/verification/solver-tuning#parameter-scope-discipline)の運用マニュアルに文書化されています。
 :::
 
-### まとめ: マニフェストがソルバーに到達する仕組み {#recap-how-the-manifest-reaches-the-solver}
+### まとめ: マニフェストが検証器に到達する仕組み {#recap-how-the-manifest-reaches-the-verifier}
 
 `verum.toml` に値を設定したときの全体の連鎖は次のとおりです:
 
@@ -362,15 +337,12 @@ verum_smt::config::install(…)   ← 検証作業の前に 1 回だけ実行
 サブシステムコンストラクタ (QuantifierEliminator::new, StaticVerifier,
                             SeparationLogic::new, SepLogicEncoder::new)
     ↓ (検証器メソッドが参照)
-バックエンド設定 (verum_smt::z3_backend::Z3Config,
-                  verum_smt::cvc5_backend::Cvc5Config)
-    ↓ (新しいソルバーごとに呼び出し単位で配線)
-アダプタの Params / SMT-LIB オプション
+内部検証エンジン設定
+    ↓ (新しいクエリコンテキストごとに呼び出し単位で配線)
+クエリ単位の検証器パラメータ
 ```
 
 `Default::default()` は意図的に登録済み設定を経由**しません**。`new()` コンストラクタのみがそれを参照します。そのため、他の場所にどのようなマニフェストがあっても、リテラルなデフォルト値を要求するテストや呼び出し元はそのままデフォルト値を受け取ります。
-
-このページの以前のリビジョンでは、この連鎖内のすべてのフィールドについて「設定されても読まれない項目がないか」監査済みであると主張していました。しかし、その監査は最初の矢印より下を測定したものであり、最初の矢印そのもの（存在していなかった矢印）を測定していませんでした。
 
 ## `[workspace]` {#workspace}
 
@@ -496,6 +468,7 @@ forbid_stdlib_extern = false
 differential     = false             # VBC と LLVM AOT の結果一致を要求
 property_testing = true
 proptest_cases   = 256
+property_seed    = "0x40bcc236d2644c70" # 任意の 64 ビット 16 進リプレイシード (-Z test.property_seed=<hex>)
 fuzzing          = false
 timeout_secs     = 60
 parallel         = true
@@ -637,28 +610,6 @@ require_verify_on_refined_fn = true
 ```
 
 完全なスキーマ、すべての設定ノブ、各プリセットおよび優先順位スタックについては、**[リファレンス → Lint 設定](/ja/docs/reference/lint-configuration)** を参照してください。
-
-## `[profile]` — ビルド種別ごとのコンパイル設定 {#profile-per-build-kind-compilation-settings}
-
-ビルド種別ごとに 4 つのサブテーブルがあります（`[profile.dev]`、`[profile.release]`、`[profile.test]`、`[profile.bench]`）。それぞれ同じ 10 個のキーを持ちます。
-
-```toml
-[profile.release]
-tier              = "1"          # "0" (インタプリタ) | "1" (AOT)
-verification      = "static"     # none | runtime | static | fast
-opt_level         = 3            # 0..3
-debug             = false
-debug_assertions  = false
-overflow_checks   = false
-lto               = true
-incremental       = false
-codegen_units     = 1            # 省略時はコンパイラが選択
-cbgr_checks       = "optimized"  # all | optimized | proven | audit-points
-```
-
-`tier` は文字列 `"0"` または `"1"` で記述します。`"interpreter"`、`"interp"`、`"aot"`、`"release"`、`"native"` はエイリアスとして受け入れられます。`verification` は小文字、`cbgr_checks` はケバブケースで記述し、[3 層参照モデル](/ja/docs/language/cbgr)に対応します。`optimized` はエスケープ解析で証明できた検査を省略し、`proven` は証明できなかった箇所のみを検査し、`audit-points` は境界ポイントのみに検査を限定します。
-
-すべてのキーは省略可能であり、すべてのサブテーブルも省略可能です。`[profile.release]` が存在しない場合はコンパイラのデフォルトが使用され、これが現在の `verum build --release` で使われている設定です。
 
 ## `[lsp]` {#lsp}
 

@@ -4,7 +4,7 @@ title: 段階的検証
 description: 実行時アサーションから相互検証された証明証明書および一貫性チェックに至る 13 の戦略ラダー。
 locale: "ja"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "5df0313270cc7cf9"
+canonicalSha256: "109c178dda7851eb"
 slug: "/ja/docs/foundations/gradual-verification"
 ---
 
@@ -152,7 +152,7 @@ fn balance_after_debit(balance: Money, debit: Money) -> Money
 
 歴史的には `thorough` のエイリアスでしたが、現在は**独立した**戦略です。
 
-- `thorough` を実行した上で、Z3 と CVC5 の**両方**が独立して UNSAT を返すことを要求します。不一致が生じた場合は UNKNOWN に降格します（ν = ω · 2 + 1）。
+- `thorough` を実行した上で、**独立した複数の検証エンジン**が一致して UNSAT を返すことを要求します。不一致が生じた場合は UNKNOWN に降格します（ν = ω · 2 + 1）。
 - コスト: ≈ `thorough` の 2 倍。
 - 用途: 信頼性が引用される結果 — レビューゲート、ソルバのバグに対する徹底した警戒、`certified` 前のクロスチェック。
 

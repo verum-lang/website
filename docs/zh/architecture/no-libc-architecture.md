@@ -4,7 +4,7 @@ title: "无 libc —— 关键架构不变量"
 description: "跨所有层级的源码级无 C/C++ 中间层规则、生成 AOT 程序的严格无 libc 契约、可移植宿主 CLI 要求、其余检查项以及产物验证。"
 locale: "zh"
 canonicalId: "architecture/no-libc-architecture"
-canonicalSha256: "be22d91756091fef"
+canonicalSha256: "ed430259f875ad98"
 slug: "/zh/docs/architecture/no-libc-architecture"
 ---
 
@@ -95,7 +95,14 @@ dumpbin /imports program.exe
 
 ## 6. 实现与其余检查项 {#6-implementation-and-remaining-checks}
 
-普通的整数与 `Float` 打印现已使用自有格式化器以及通用的目标感知写入器。针对性的生成代码检查覆盖了混合输出顺序、极小与极大的有限 `f64` 值、带符号零、部分写入以及目标导入。这些检查覆盖了源码降级、LLVM/JIT 执行与发射的目标文件；完整的 CLI 执行和目标系统验收仍然相互独立。
+Linux AOT 代码生成通过目标感知的 LLVM IR 与直接 Linux 系统调用，消除了多处历史上的 libc 泄漏：
+
+- **errno 与进程/线程标识**：Linux AOT 避免调用 glibc 的 `__errno_location`、`getpid` 与 `gettid`，而是直接从负的 Linux 系统调用返回值推导 errno，并直接发出 `SYS_getpid` / `SYS_gettid` 系统调用。
+- **数学与内存原语**：浮点求余（`fmod`）以及批量内存/字符串例程（`memcpy`、`strlen`）采用自有内联降级或目标安全的 LLVM 内联函数，而不再导入 libc 符号。
+- **目标三元组规范**：`verum_codegen` 中所有按平台划分的降级决策均通过 `crates/verum_codegen/src/llvm/target_triple.rs` 读取 `module.get_triple()`，消除了交叉编译期间宿主 `#[cfg(target_os = "...")]` 条件编译带来的泄漏。
+- **数值格式化**：普通整数与 `Float` 打印使用自有格式化器以及通用的目标感知写入器。针对性的生成代码检查覆盖了混合输出顺序、极小与极大的有限 `f64` 值、带符号零、部分写入以及目标导入。
+
+这些检查覆盖了源码降级、LLVM/JIT 执行与发射的目标文件；完整的 CLI 执行和目标系统验收仍然相互独立。
 
 以下表面仍需进行生成 AOT 验收：
 

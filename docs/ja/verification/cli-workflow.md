@@ -4,7 +4,7 @@ title: "CLI ワークフロー"
 description: "Verum ドキュメント: CLI ワークフロー。"
 locale: "ja"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "4c0b3f46e7e1dcba"
+canonicalSha256: "f7aeaae66f9ae771"
 slug: "/ja/docs/verification/cli-workflow"
 ---
 
@@ -101,8 +101,7 @@ verum verify [TARGET] [OPTIONS]
 | フラグ | 意味 |
 |---|---|
 | `--solver auto` | ケーパビリティルーターが決定します（デフォルト）。 |
-| `--solver smt-backend` | すべての証明義務で設定済みの SMT アダプタを強制使用します。 |
-| `--solver portfolio` | 並列競争を行い、最初に `unsat` を返したものを採用します。 |
+| `--solver portfolio` | 検証戦略間の並列競争を行い、最初に `unsat` を返したものを採用します。 |
 | `--solver capability` | 明示的なケーパビリティルーター呼び出し（診断用）。 |
 
 ### タイムアウトとバジェット {#timeout-and-budget}
@@ -236,7 +235,7 @@ Closure cache: 138 hit(s), 4 miss(es), 97.2% hit-ratio
 | `--diff GIT_REF` | `GIT_REF` 以降に変更された `.vr` ファイルに検証を限定します。 |
 | `--interactive-tactic` | プログラム全体の REPL ではなく、ゴール単位のタクティクコンソールに入ります。 |
 | `--verify-profile NAME` | `verum.toml` の `[verify.profiles.<name>]` ブロックを適用します。 |
-| `--smt-proof-preference` | `smt-backend` — 証明エクスポートで優先するバックエンド。 |
+| `--smt-proof-preference` | 優先する証明証明書形式（`verum-native \| canonical \| alethe`、デフォルトは `verum-native`）。 |
 
 3 つの SMT デバッグフラグは、ソルバーバックエンドが `assert` / `check_sat` 境界で消費する環境変数サイドチャネル（`VERUM_DUMP_SMT_DIR`、`VERUM_SOLVER_PROTOCOL`）と連動します。`VERUM_LSP_MODE=1` は CLI 以外の呼び出し元向けの `--lsp-mode` 相当の環境変数です。
 
@@ -355,10 +354,10 @@ By theory:
     quantifiers (FMF)        89   avg 1,201 ms
     mixed theories          152   avg 88 ms
 
-By backend:
-    smt-backend         3,945  (82%)   avg 18 ms
-    smt-backend         612  (13%)   avg 142 ms
-    portfolio    264   (5%)   avg 98 ms
+By strategy lane:
+    primary engine      3,945  (82%)   avg 18 ms
+    fallback engine       612  (13%)   avg 142 ms
+    portfolio             264   (5%)   avg 98 ms
 
 Top 5 slowest:
     1. core/math/real.vr::integral_convergence     12,400 ms

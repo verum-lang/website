@@ -1,10 +1,10 @@
 ---
 sidebar_position: 4
 title: Verum Studio
-description: "Un espacio de trabajo gráfico local para scripts de Verum, ediciones revisadas por agentes y evidencia de pruebas vinculada al código fuente."
+description: "Un espacio de trabajo gráfico basado en navegador para edición local y en nodo remoto de Verum, depuración interactiva de VBC, Proof Infoview, promoción CBGR, puntos de control y colaboración revisada con agentes."
 locale: "es"
 canonicalId: "tooling/studio"
-canonicalSha256: "1f09908e32ee2088"
+canonicalSha256: "15ca245e78b6c929"
 slug: "/es/docs/tooling/studio"
 ---
 
@@ -39,15 +39,77 @@ el servidor acepte la credencial; Escape no omite ese paso. El token
 se almacena en la pestaña actual del navegador y se comprueba en cada solicitud a la API. Un acceso de sesión
 rechazado vuelve a bloquear el espacio de trabajo mientras conserva su borrador del editor.
 
-Las compilaciones de la CLI que incluyen Studio también proporcionan `verum studio DIRECTORY`, con
+Las compilaciones de la CLI que incluyen Studio también proporcionan `verum studio [WORKSPACE]`, con
 `verum playground` como alias. Use `--codex` o `--agy` para seleccionar el ejecutable local
 del proveedor y `--proof` para seleccionar el trabajador de pruebas de código fuente. Studio
 busca los nombres predeterminados de los ejecutables en `PATH`.
 
-Studio escucha en la interfaz loopback. El alojamiento remoto, los espacios de trabajo compartidos
-y la edición colaborativa no están soportados. Los programas se ejecutan con los permisos de su cuenta
-local: abra y ejecute únicamente código en el que confíe. Los presupuestos externos de tiempo y de
-salida son límites de ejecución, no un entorno aislado (sandbox) del sistema operativo.
+### Alojamiento local y en nodo remoto {#local-and-remote-node-hosting}
+
+Tanto `verum studio [WORKSPACE]` (alias `verum playground`) como el binario independiente
+`verum-studio` admiten sesiones locales en un único equipo así como alojamiento en servidores
+remotos de desarrollo, compilación o GPU:
+
+| Opción de CLI | Variable de entorno | Valor predeterminado | Propósito |
+| --- | --- | --- | --- |
+| `--host <IP_OR_HOST>` | `VERUM_STUDIO_HOST` | `127.0.0.1` | IP o nombre de host de interfaz en la que escuchar (`127.0.0.1`, `::1`, `0.0.0.0`, `::`, o una IP concreta de LAN / WireGuard / Tailscale). |
+| `--port <PORT>` | — | `0` | Puerto TCP explícito de escucha para nodos remotos, proxies inversos o contenedores (`0` selecciona un puerto disponible). |
+| `--public-origin <ORIGIN>` (repetible) | `VERUM_STUDIO_PUBLIC_ORIGIN` (separada por comas) | *(ninguno)* | Fija las cabeceras `Host` y `Origin` permitidas detrás de un proxy inverso HTTPS (p. ej. `https://studio.node1.example.com`). |
+| `--token <TOKEN>` | `VERUM_STUDIO_TOKEN` | *(generado)* | Token de sesión precompartido opcional (`>= 24` caracteres). Cuando se omite, Studio genera un nuevo token CSPRNG de 256 bits al iniciar. |
+
+Por defecto, Studio se vincula a `127.0.0.1` con protección estricta contra reenlace de DNS y
+acepta tanto `127.0.0.1:<port>` como `localhost:<port>`, lo que funciona directamente a través
+del reenvío de puertos SSH.
+
+**1. Reenvío de puertos SSH (enlace loopback predeterminado):**
+
+```bash
+# En el nodo remoto
+verum studio /srv/project --port 7788
+
+# En su máquina local
+ssh -L 7788:127.0.0.1:7788 user@remote-node
+```
+
+Abra la URL `http://127.0.0.1:7788/...` (o `http://localhost:7788/...`) impresa en su navegador
+local.
+
+**2. Enlace directo en interfaz WireGuard o Tailscale:**
+
+```bash
+verum studio /srv/project \
+  --host 100.64.0.12 \
+  --port 7788
+```
+
+Cuando se vincula a una IP no loopback específica sin `--public-origin`, Studio fija `Host` a esa
+interfaz y exige que las cabeceras `Origin` del navegador coincidan con el mismo host y puerto.
+
+**3. Proxy inverso HTTPS (nginx, Caddy, Traefik, Tailscale Serve):**
+
+```bash
+verum studio /srv/project \
+  --host 127.0.0.1 \
+  --port 7788 \
+  --public-origin https://studio.node1.example.com \
+  --token "$VERUM_STUDIO_TOKEN"
+```
+
+Studio fija tanto `Host` como `Origin` a los orígenes públicos declarados y envía
+automáticamente `X-Accel-Buffering: no` en su flujo de eventos enviados por el servidor
+(`GET /events`) para que los proxies inversos entreguen las actualizaciones en vivo sin
+almacenarlas en búfer.
+
+:::caution{title="Límites de seguridad y ejecución"}
+La autenticación con token Bearer en tiempo constante es obligatoria en cada solicitud `/api` y
+`/events`, y las solicitudes CSRF de origen cruzado se rechazan. Studio habla HTTP plano en su
+socket de escucha: termine siempre el cifrado de transporte mediante un proxy inverso HTTPS,
+WireGuard, Tailscale o un túnel SSH cuando exponga Studio más allá del loopback. Los programas
+enviados se ejecutan con los permisos de la cuenta del sistema operativo del nodo remoto: abra y
+ejecute únicamente código en el que confíe. Los presupuestos externos de tiempo real y de salida
+son límites de recursos, no un entorno aislado (*sandbox*) del sistema operativo. La edición
+colaborativa multiusuario no está soportada.
+:::
 
 ## Organizar el espacio de trabajo {#arrange-your-workspace}
 
@@ -66,6 +128,11 @@ lateral le da prioridad cuando no caben ambos paneles laterales. En pantallas pe
 use la navegación inferior para cambiar de panel. En ventanas de poca altura, expandir Resultados
 utiliza el área central; contraerlo vuelve al editor. Las barras de desplazamiento permanecen
 sutiles en reposo y aparecen durante la interacción.
+
+El editor incluye una **barra multipestaña** para mantener abiertos simultáneamente varios archivos
+del espacio de trabajo, junto con controles de **tamaño de fuente** y **ligaduras de programación**
+en **Configuración** (guardados por navegador junto con la disposición de paneles y la elección de
+tema).
 
 ## Comandos de teclado {#keyboard-commands}
 
@@ -92,13 +159,24 @@ botones de la barra de herramientas usan las mismas acciones y comprobaciones de
 | Comprobar módulo, con el editor enfocado | Command/Ctrl + Shift + Enter |
 | Comprobar una declaración, con el editor enfocado | Alt + Shift + Enter |
 | Buscar en el código fuente | Command/Ctrl + F |
+| Búsqueda en el espacio de trabajo | Command/Ctrl + Shift + F |
 | Ir a la línea | Alt + G |
 | Ir a la definición | F12 |
+| Ir a la implementación | Alt + F12 |
+| Buscar todas las referencias | Shift + F12 |
+| Símbolos del documento / Símbolos del espacio de trabajo | Command/Ctrl + Shift + O / Alt + Shift + O |
+| Jerarquía de llamadas | Alt + Shift + H |
 | Mostrar tipo y documentación | Command/Ctrl + Shift + Space |
 | Navegar atrás / adelante | Ctrl + F12 / Ctrl + Shift + F12 |
 | Diagnóstico siguiente / anterior en el editor | F8 / Shift + F8 |
+| Renombrar símbolo entre archivos | F2 |
 | Formatear documento | Alt + Shift + F |
 | Solicitar autocompletado | Ctrl + Space |
+| Alternar punto de interrupción | F9 |
+| Depurador: continuar / paso sobre / entrar en / salir de / detener | F5 / F10 / F11 / Shift + F11 / Shift + F5 |
+| Abrir Proof Infoview | Alt + Shift + P |
+| Alternar mapa de calor de referencias CBGR | Alt + Shift + E |
+| Promover referencia CBGR segura (`&T` → `&checked T`) | Alt + Shift + C |
 | Enviar mensaje al agente, con el compositor enfocado | Command/Ctrl + Enter |
 
 **Mostrar tipo y documentación** abre la misma ventana emergente de LSP que utiliza el ratón,
@@ -154,7 +232,9 @@ Si un archivo guardado cambió externamente, Studio abre el código fuente actua
 que no restauró la selección obsoleta. Estos comandos se pueden reasignar
 en **Configuración → Atajos de teclado**.
 
-El Explorador carga los directorios cuando los expande. Los subárboles cerrados no requieren
+El Explorador carga los directorios cuando los expande y admite la gestión de archivos
+del espacio de trabajo (**crear**, **renombrar** y **eliminar** archivos y carpetas, con
+confirmación y validación de seguridad de rutas). Los subárboles cerrados no requieren
 un escaneo recursivo inicial. La expansión de carpetas se recuerda por espacio de trabajo. Use las
 teclas de flecha para navegar, Izquierda/Derecha para contraer o expandir, Enter para abrir un archivo
 e Inicio/Fin para llegar a la primera o última entrada visible. Escribir un prefijo de nombre de archivo
@@ -178,13 +258,43 @@ espacio de trabajo sin Git y una inspección de Git no disponible.
 Seleccione una insignia de cambio o presione Alt+Enter sobre un archivo modificado para revisarlo.
 **Preparados** compara el índice con HEAD; **Árbol de trabajo** compara los archivos guardados
 con el índice. Un archivo sin seguimiento muestra su texto guardado completo. Los borradores no guardados del editor
-tienen un punto separado y no forman parte de ninguna comparación de Git. Estas
-vistas son de solo lectura: Studio no prepara, confirma (commit), restablece ni descarta cambios de Git.
-El estado se actualiza mientras la página está visible; **Actualizar archivos** solicita una actualización.
+tienen un punto separado y no forman parte de ninguna comparación de Git. Desde la
+vista de cambios, Studio admite **preparar** (`workspace.git_stage`),
+**retirar de preparación** (`workspace.git_unstage`) y **confirmar**
+(`workspace.git_commit`) directamente los cambios revisados; las operaciones destructivas
+de restablecimiento y descarte permanecen fuera de Studio.
+El estado se actualiza automáticamente mediante eventos en vivo del espacio de trabajo
+mientras la página está visible; **Actualizar archivos** solicita una actualización inmediata.
 La actualización conserva las filas de archivos existentes, el foco del teclado y los botones de revisión de cambios.
 Si un archivo enfocado desaparece, el foco se mueve a un directorio padre superviviente o a una fila
 vecina; un árbol vacío devuelve el foco al filtro de archivos.
 El estado de Git y los parches describen su momento de lectura, no una instantánea atómica del repositorio.
+
+### Puntos de control y búsqueda en el espacio de trabajo {#checkpoints-and-workspace-search}
+
+**Búsqueda en el espacio de trabajo** (`Command/Ctrl + Shift + F`) abre un panel acoplable
+para buscar en todos los archivos guardados del espacio de trabajo con coincidencia por
+expresiones regulares, palabra completa, distinción entre mayúsculas y minúsculas y filtros
+de inclusión/exclusión de rutas. Seleccionar una coincidencia salta directamente al archivo y
+a la línea.
+
+Los **Puntos de control** guardan instantáneas del estado de los archivos del espacio de trabajo
+bajo `.verum-studio/checkpoints/` para que pueda experimentar con seguridad antes de ediciones
+amplias o refactorizaciones:
+
+- `checkpoint.create` captura una instantánea con nombre de los archivos rastreados del espacio de trabajo.
+- `checkpoint.list` examina los puntos de control conservados con marcas de tiempo y recuentos de archivos.
+- `checkpoint.diff` muestra una vista previa en vivo en formato diff unificado entre un punto de control y el espacio de trabajo actual.
+- `checkpoint.restore` revierte los archivos al punto de control y recarga limpiamente las pestañas abiertas del editor afectadas.
+
+Las ediciones multiarchivo (como el renombrado entre archivos con `F2` y los conjuntos de
+ediciones verificadas de agentes) crean un punto de control automático previo a la aplicación
+antes de escribir cambios en disco.
+
+Studio mantiene además un observador del sistema de archivos conectado al servidor de lenguaje
+(`didChangeWatchedFiles`) y envía diagnósticos en vivo, eventos del observador, actualizaciones
+de Git y notificaciones de depuración/pruebas a las pestañas conectadas mediante un flujo
+autenticado de eventos enviados por el servidor (`GET /events`).
 
 Las herramientas revisadas de agentes `verum_files` y `verum_changes` utilizan estos mismos servicios de directorio,
 búsqueda de rutas y Git. El descubrimiento en el sistema de archivos no establece cobertura de análisis del compilador
@@ -242,6 +352,14 @@ En el informe JSON, el campo opcional `finding.suggestion` contiene texto plano.
 Un hallazgo puede tener una sugerencia sin ediciones aplicables automáticamente. El
 servidor de lenguaje incluye la sugerencia en una línea separada del mensaje de
 diagnóstico.
+
+### Ejecutor de pruebas nativo {#native-test-runner}
+
+Studio integra un **Ejecutor de pruebas nativo** en el panel Resultados para descubrir
+y ejecutar conjuntos de pruebas `@test` en todo el espacio de trabajo sin salir del editor.
+Filtre pruebas por nombre o módulo, inspeccione el estado de aprobada/fallida/omitida y los
+diagnósticos de fallo por prueba, y salte directamente a las aserciones fallidas. Los agentes
+invocan el mismo ejecutor mediante `verum_test`.
 
 ## Elegir el idioma de la interfaz {#choose-an-interface-language}
 
@@ -340,6 +458,17 @@ El editor también abre y guarda archivos de texto normales del proyecto en UTF-
 Ejecutar, Comprobar y Probar se aplican a archivos fuente `.vr`; el texto de apoyo utiliza edición de texto
 plano sin diagnósticos de Verum. Se rechazan las rutas ocultas, el recorrido hacia directorios padres, el contenido
 binario y los enlaces simbólicos.
+
+## Depurador interactivo de VBC {#interactive-vbc-debugger}
+
+Studio incluye un **depurador interactivo VBC de Nivel 0** integrado para avanzar paso a paso
+por programas Verum directamente desde el editor:
+
+- **Puntos de interrupción**: haga clic en el margen del editor o presione **F9** para alternar puntos de interrupción en líneas ejecutables.
+- **Control de ejecución**: inicie o continúe con **F5**, avance paso sobre con **F10**, entre en función con **F11**, salga de función con **Shift + F11**, detenga con **Shift + F5** o pause una sesión en curso (`debug.pause`).
+- **Pila de llamadas, variables y registros**: inspeccione los marcos activos de la pila, los enlaces locales y los registros VBC en cada parada. Las referencias CBGR muestran **etiquetas de referencia CBGR** en línea con el nivel (`&T`, `&checked T`, `&unsafe T`), el tipo de referencia, la generación, la época, las capacidades y el estado de vigencia.
+- **Consola y evaluador de expresiones**: inspeccione en vivo la salida capturada de `stdout` y `stderr` junto al **evaluador de expresiones** (`debug.evaluate`) para consultar valores en el marco activo.
+- **Contadores de telemetría CBGR**: siga en vivo los recuentos de comprobaciones CBGR, el desglose por nivel y los recuentos de fallos en la barra de telemetría del depurador durante la ejecución.
 
 ## Inspeccionar diagnósticos en tiempo de ejecución {#inspect-runtime-diagnostics}
 
@@ -473,6 +602,25 @@ recursos no es un teorema rechazado. Los artefactos de prueba tienen el presupue
 código fuente, separado del texto de proceso ordinario, de modo que los paquetes comprobados completos no
 se truncan al límite del flujo de consola.
 
+### Proof Infoview y mapa de calor CBGR {#proof-infoview-and-cbgr-heatmap}
+
+Junto a la reproducción vinculada al código fuente, Studio ofrece dos paneles en vivo de
+métodos formales impulsados por el análisis del compilador:
+
+- **Proof Infoview interactivo** (**Alt + Shift + P**): sigue el cursor dentro de teoremas,
+  lemas y funciones con contrato para mostrar objetivos de prueba abiertos, hipótesis y
+  sugerencias de tácticas independientes del solucionador. Un **REPL en línea de prueba de
+  tácticas** permite ensayar tácticas candidatas contra el objetivo actual sin modificar el
+  búfer, mientras los avisos de honestidad destacan cualquier advertencia de **axioma
+  transitivo** o **dependencia no demostrada** (`admit` / `sorry` / funciones llamadas no
+  verificadas) que afecte a la declaración.
+- **Mapa de calor de referencias CBGR** (**Alt + Shift + E**): superpone los niveles del
+  análisis de escape directamente en el editor para distinguir de un vistazo las referencias
+  predeterminadas `&T` (Nivel 0), `&checked T` demostradas por el compilador (Nivel 1) y
+  `&unsafe T` (Nivel 2). Para referencias demostradas seguras frente a escape por el
+  compilador, presione **Alt + Shift + C** (o use la acción de código en línea) para una
+  promoción segura en un clic de `&T` a `&checked T`.
+
 ## Trabajar con un agente {#work-with-an-agent}
 
 En Colaborador, elija un proveedor y luego **Conectar**. Codex utiliza una CLI local de
@@ -577,6 +725,35 @@ inspeccione la declaración, el perfil de prueba y el resultado del verificador.
 ejecución nativa, inspeccione la evidencia adicional que vincula el modelo con esa
 implementación.
 
+### Compuerta de verificación síncrona y conjunto de herramientas de agentes {#synchronous-verify-gate-and-agent-toolset}
+
+Antes de presentar para aceptación el conjunto de ediciones propuesto por un agente, Studio
+ejecuta una **compuerta de verificación síncrona** sobre la revisión candidata y señala
+directamente sobre la propuesta las infracciones de políticas y arquitectura:
+
+- **Honestidad de reglas arquitectónicas (`ARH-001`..`ARH-009`)** y **comprobaciones de
+  antipatrones ATS-V (`ATS-V-AP-043`)** que protegen frente a contratos vacuos, fugas
+  silenciosas de axiomas o `admit` y fronteras arquitectónicas rotas.
+- **Comprobaciones de regresión CBGR (`CBGR-REG-001`, `CBGR-REG-002`)** que detectan
+  degradaciones no deseadas de referencias del Nivel 1 al Nivel 0 o introducciones no
+  comprobadas de `unsafe`.
+- **Comprobaciones de escalada de capacidades (`CAP-ESC-001`)** que señalan capacidades de
+  contexto `using` recién añadidas que amplían la autoridad de una declaración.
+
+Además de `verum_files`, `verum_changes`, `verum_lint`, `verum_plan`, `verum_run`,
+`verum_check`, `verum_proof`, `verum_analyze`, `verum_project`, `verum_format`,
+`verum_evidence`, `verum_receipt`, `verum_handoff`, `verum_inbox` y `verum_action_sequence`,
+Studio expone las siguientes herramientas revisadas de agentes:
+
+| Herramienta | Propósito |
+| --- | --- |
+| `verum_test` | Ejecuta el Ejecutor de pruebas nativo del espacio de trabajo con filtros opcionales por nombre o módulo y devuelve diagnósticos estructurados de aprobación/fallo. |
+| `verum_grep` | Busca en archivos guardados del espacio de trabajo con filtros de expresión regular, palabra completa, mayúsculas y minúsculas y rutas. |
+| `verum_cbgr` | Inspecciona los niveles del análisis de escape CBGR y los candidatos seguros de promoción `&T` → `&checked T` para un archivo. |
+| `verum_proof_view` | Consulta el estado de objetivos de Proof Infoview, las hipótesis, las sugerencias de tácticas y las advertencias de axiomas transitivos o dependencias no demostradas en una posición del cursor. |
+| `verum_verify_proposal` | Ejecuta la compuerta de verificación síncrona (`ARH-001`..`009`, `CBGR-REG-001/002`, `CAP-ESC-001`, `ATS-V-AP-043`) sobre un conjunto de ediciones candidato antes de la revisión. |
+| `verum_explain` | Consulta explicaciones estructuradas y orientación de corrección para códigos de diagnóstico del compilador, del linter y de verificación. |
+
 Los clientes locales utilizan los protocolos documentados de los proveedores.
 [Autenticación y herramientas de Codex app-server](https://learn.chatgpt.com/docs/app-server) ·
 [Antigravity CLI y ACP](https://antigravity.google/docs/cli/acp).
@@ -610,7 +787,20 @@ interrumpible o se cargue a un presupuesto de trabajo semántico.
 <StudioShot view="architecture" hydrate="visible" locale="es" />
 
 Studio ejecuta el mismo servicio LSP utilizado por `verum lsp` en un trabajador de análisis
-dedicado. Los diagnósticos se refieren al búfer actual, incluidas las ediciones sin guardar.
+dedicado con **colas prioritarias rápidas y lentas**: las consultas interactivas (información al
+pasar el cursor, autocompletado, ayuda de firmas, navegación y tokens semánticos) se mantienen
+ágiles en la vía rápida mientras las comprobaciones completas del espacio de trabajo y la
+verificación se ejecutan en la vía lenta, y un observador del sistema de archivos propaga los
+cambios externos mediante `didChangeWatchedFiles`. Los diagnósticos se refieren al búfer actual,
+incluidas las ediciones sin guardar.
+
+En el editor, el servidor de lenguaje impulsa el **resaltado de tokens semánticos** (distinguiendo
+visualmente símbolos `&checked`, `&unsafe`, `deprecated` y `async`), el **plegado de código LSP**,
+la **Ayuda de firmas** con seguimiento en vivo de `activeParameter`, las **Sugerencias integradas**
+(tipos inferidos y nombres de parámetros), la **Jerarquía de llamadas** (**Alt + Shift + H**), la
+**Jerarquía de tipos**, **Ir a la definición de tipo**, **Ir a la implementación** (**Alt + F12**),
+los **Símbolos del documento y del espacio de trabajo** (**Command/Ctrl + Shift + O** / **Alt + Shift + O**)
+y **Buscar todas las referencias** (**Shift + F12**).
 Seleccione el indicador de análisis en la barra de estado del editor para abrir **Diagnósticos**.
 Los diagnósticos de una declaración importada muestran el archivo de dependencia y su propio
 rango de código fuente. No subrayan texto en el archivo importador. Al seleccionar uno
@@ -680,13 +870,16 @@ Studio envía los diagnósticos en esa selección al servicio de lenguaje.
 También pueden aparecer refactorizaciones en la lista.
 
 Elija una edición de texto para revisar sus ubicaciones, el texto eliminado y el texto insertado.
-**F2** abre la misma vista previa después de introducir un nuevo nombre de símbolo.
-**Aplicar al editor** modifica el búfer. Guarde el archivo por separado para conservar los
-cambios. **Cancelar** deja el búfer intacto.
+**F2** abre una vista previa unificada de diff multiarchivo tras introducir un nuevo nombre de
+símbolo. En ediciones de un solo archivo, **Aplicar al editor** actualiza el búfer actual para
+que pueda guardar cuando esté listo; **Cancelar** deja el búfer intacto.
 
-Studio acepta ediciones de texto completas para el archivo abierto. Si una acción necesita
-modificar otro archivo, Studio deja toda la edición sin aplicar. Si ha
-editado el búfer mientras esperaba, vuelva a solicitar la acción.
+El renombrado multiarchivo con `F2` y las refactorizaciones entre archivos utilizan aplicación
+atómica de comparación e intercambio (`workspace.apply_edits`): Studio verifica la revisión
+esperada de cada archivo destino, crea un punto de control automático previo a la aplicación en
+`.verum-studio/checkpoints/`, aplica todas las ediciones juntas y revierte limpiamente ante
+cualquier discrepancia de revisión para que nunca queden renombrados parciales en disco. Si ha
+editado un búfer destino mientras esperaba, vuelva a solicitar la acción.
 
 En **Diagnósticos**, seleccione **Archivo actual** y elija **Copiar diagnósticos
 visibles** junto a los filtros para copiar un informe en el orden mostrado. Para
@@ -759,9 +952,12 @@ El servicio compartido resuelve importaciones por ruta de módulo respecto a los
 y las dependencias de ruta locales, usando el registro de módulos del compilador y la preparación de
 declaraciones. **Estructura** muestra los enlaces de importación resueltos y los tipos de declaración
 inferidos; las definiciones importadas navegan a su código fuente declarante, incluso a través de
-alias y reexportaciones. Las ediciones en dependencias también invalidan a los consumidores sin cambios.
-Use el control de actualización del proyecto tras cambios externos; devolver el foco también
-actualiza el análisis del código fuente actual.
+alias y reexportaciones. Las ediciones en dependencias que cambian una interfaz exportada
+vuelven a comprobar los consumidores afectados, mientras que las ediciones limitadas al cuerpo
+reutilizan las comprobaciones en caché de los consumidores mediante huellas de interfaz
+insensibles a intervalos y actualizan los intervalos de definición en el sitio. Use el control
+de actualización del proyecto tras cambios externos; devolver el foco también actualiza el
+análisis del código fuente actual.
 
 Abra **Arquitectura del código fuente** en un archivo de proyecto guardado para inspeccionar el módulo
 seleccionado. **Importado por** enumera los módulos que importan enlaces desde él, incluidos los
@@ -829,9 +1025,12 @@ compilador detienen el trabajo interrumpido sin publicar un veredicto exitoso ni
 retener información de tipos parcial. Esto es cancelación cooperativa, no una
 garantía de ejecución en tiempo real. Abrir otro archivo fuente guardado sin cambios reutiliza
 el análisis válido para los documentos ya abiertos. Las ediciones no relacionadas también reutilizan las
-comprobaciones completadas cuando sus entradas de módulo observadas siguen coincidiendo; los cambios en dependencias desencadenan
-nuevas comprobaciones. Un análisis agotado por tiempo límite no es una
-comprobación exitosa.
+comprobaciones completadas cuando sus entradas de módulo observadas siguen coincidiendo; las
+ediciones limitadas al cuerpo en una dependencia reutilizan las comprobaciones en caché de los
+consumidores mediante huellas de interfaz insensibles a intervalos y actualizan los intervalos de
+definición sin volver a comprobar tipos de consumidores sin cambios, mientras que los cambios de
+interfaz desencadenan nuevas comprobaciones en los dependientes afectados. Un análisis agotado por
+tiempo límite no es una comprobación exitosa.
 La vista de declaración/contexto es una proyección de código fuente
 para explorar la arquitectura como tipo; no es evidencia de correspondencia con la implementación
 en tiempo de ejecución. Consulte [Alcance del análisis de LSP](./lsp.md#diagnostics)
@@ -849,5 +1048,5 @@ La herramienta revisada `verum_format` devuelve ediciones de revisión vinculada
 formateador sin escribir archivos; aplicar una propuesta sigue siendo una revisión independiente.
 
 El transporte MCP, un grafo completo de arquitectura entre módulos, la importación de artefactos
-de casos nativos, la ejecución paso a paso en depurador interactivo y la reanudación duradera de conversaciones no
-están integrados en Studio. Las herramientas de terminal existentes siguen siendo capacidades independientes.
+de casos nativos y la reanudación duradera de conversaciones no están integrados en Studio.
+Las herramientas de terminal existentes siguen siendo capacidades independientes.
