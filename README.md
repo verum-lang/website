@@ -61,7 +61,9 @@ Run `node --test scripts/test-translations.mjs scripts/test-check-routes.js scri
 
 ## Search and rendering
 
-The current page language selects the Lumen search dialog, Pagefind index and title index. Exact title and first-heading matches take priority over body matches. Queries wait 90 ms after typing, or until IME composition ends. Repeating a query in the same dialog reuses the result. Quotation marks request exact phrase matching.
+The current page language selects the Lumen search dialog, Pagefind index and title index. Exact title and first-heading matches take priority over body matches. Queries wait 90 ms after typing, or until IME composition ends. The dialog reuses successful results within the same session. If a Pagefind index or language filter fails to load, Lumen retries the failed file once. A second failure displays a localized error. The reader can search again in the same dialog.
+
+Quotation marks request exact phrase matching. When a single quoted CJK phrase returns no matches, Lumen checks up to 14 full-text candidates in the same language. It accepts only contiguous matches after removing zero-width word separators and normalizing Unicode to NFC. A matching passage outside that candidate set can still be missed.
 
 The site uses static Prism themes. Lumen shares their server-rendered CSS and caches theme creation for the duration of a build. Revisit `cacheSsrThemes` if theme options ever depend on the current document.
 
