@@ -4,7 +4,7 @@ title: "Ajuste del solucionador"
 description: "Referencia completa para ajustar el motor de verificación formal de Verum: presupuestos independientes del solucionador, estrategias, perfiles, anulaciones por módulo, parámetros de subsistemas y recetas de flujos de trabajo."
 locale: "es"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "2aa425c61461a5f1"
+canonicalSha256: "01a9d55581c0591e"
 slug: "/es/docs/verification/solver-tuning"
 ---
 
@@ -421,7 +421,7 @@ de tipo fuente por sí solo no puede establecer un punto fijo máximo ni product
 | `max_depth` | `100` | Tope estricto en el despliegue de destructores recursivos. El agotamiento devuelve `Unknown`. |
 | `timeout_ms` | `30 000` | Presupuesto del solucionador por consulta. |
 | `generate_counterexamples` | `true` | Cuando es `false`, deja la ranura de contraejemplo en `None` para ahorrar trabajo de formateo — útil cuando solo necesitas la respuesta booleana. |
-| `infinite_strategy` | `BoundedUnfolding` | `BoundedUnfolding` comprueba observaciones finitas; el agotamiento no es concluyente. `CoinductiveHypothesis` no puede descargar observaciones recursivas no resueltas. `GreatestFixpoint` requiere un modelo resuelto y devuelve `Unknown` en la API de solo expresiones. `Hybrid` conserva estas limitaciones. |
+| `infinite_strategy` | `BoundedUnfolding` | `BoundedUnfolding` comprueba observaciones finitas; el agotamiento no es concluyente. `CoinductiveHypothesis` no puede descargar observaciones recursivas no resueltas. `GreatestFixpoint` requiere un modelo resuelto y devuelve un resultado desconocido en la API de solo expresiones. `Hybrid` conserva estas limitaciones. |
 
 ### Coinducción sobre un modelo tipado {#coinduction-over-a-typed-model}
 
@@ -524,7 +524,7 @@ num_workers     = 1       # un solo hilo para reproducibilidad total
 
 ## OptimizerConfig — MaxSAT / Pareto {#optimizerconfig-maxsat-pareto}
 
-**Propietario**: `verum_smt::optimizer` (subsistema de optimización módulo teorías).
+**Propietario**: `verum_smt::optimizer::MaxSATSolver` / `verum_smt::optimizer::ParetoOptimizer` (subsistema de optimización módulo teorías).
 
 **Usado por**: optimización módulo teorías (refinamiento de mejor esfuerzo,
 resolución de restricciones blandas ponderadas).

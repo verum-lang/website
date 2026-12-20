@@ -4,7 +4,7 @@ title: Einen verifizierten HTTP/3-Dienst bauen
 description: "Durchgehender Praxisleitfaden — TLS-1.3-Zertifikatseinrichtung, QUIC-Server-Bindung, Anfrageverarbeitung, Observability — auf dem reinen Verum-Warp-Stack."
 locale: "de"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "814bdd1a562f61e3"
+canonicalSha256: "d5a4f74c06e0e10c"
 slug: "/de/docs/tutorials/h3-service"
 ---
 
@@ -205,7 +205,7 @@ async fn handle_subscribe(mut req: H3Request) -> H3Response {
     // NICHT AUSGELIEFERT — siehe den Hinweis oben. `H3Response` hat kein
     // `.streaming(…)`: ein Body ist eine `List<Byte>`, die vorab an `ok` übergeben
     // wird. Dieser Block zeigt die Form, die eine solche API hätte.
-    H3Response.ok()
+    H3Response.ok(List.new())
         .with_header(f"content-type", f"text/event-stream")
         .with_header(f"cache-control", f"no-cache")
         .streaming(|mut writer| async move {

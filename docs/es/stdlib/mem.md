@@ -5,7 +5,7 @@ description: Referencias generacionales basadas en capacidades — Heap, Shared,
 status: partial
 locale: "es"
 canonicalId: "stdlib/mem"
-canonicalSha256: "edc861432ae31345"
+canonicalSha256: "37eccb76aafd36ba"
 slug: "/es/docs/stdlib/mem"
 ---
 
@@ -398,16 +398,16 @@ cualquier frontera de confianza (FFI, entrada deserializada).
 
 ```verum
 type AllocError is
-    | OutOfMemory      { requested: Int }
-    | InvalidSize      { size: Int }
-    | InvalidAlignment { alignment: Int }
-    | MmapFailed       { code: Int }
-    | MunmapFailed     { code: Int }
+    | OutOfMemory        { requested: Int }
+    | InvalidSize        { size: Int }
+    | InvalidAlignment   { alignment: Int }
+    | MmapFailed         { code: Int }
+    | MunmapFailed       { code: Int }
     | PageExhausted
-    | ThreadIdUnavailable
     | InvalidPointer
-    | CapacityOverflow { requested: Int }
-    | UnsupportedOs    { op: Text }
+    | CapacityOverflow   { requested: Int }
+    | UnsupportedOs      { op: Text }
+    | AllocationTooLarge { requested: Int, max_size: Int }
     ;
 
 e.message() -> Text          // legible por humanos

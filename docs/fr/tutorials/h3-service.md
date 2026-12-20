@@ -4,7 +4,7 @@ title: Construire un service HTTP/3 vérifié
 description: "Parcours de bout en bout — configuration du certificat TLS 1.3, liaison du serveur QUIC, traitement des requêtes, observabilité — sur la pile warp en Verum pur."
 locale: "fr"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "814bdd1a562f61e3"
+canonicalSha256: "d5a4f74c06e0e10c"
 slug: "/fr/docs/tutorials/h3-service"
 ---
 
@@ -212,7 +212,7 @@ async fn handle_subscribe(mut req: H3Request) -> H3Response {
     // NON LIVRÉ — voir l’avertissement ci-dessus. `H3Response` ne porte pas de
     // `.streaming(…)` : un corps est une `List<Byte>` passée à `ok` dès le
     // départ. Ce bloc montre la forme qu’aurait une telle surface.
-    H3Response.ok()
+    H3Response.ok(List.new())
         .with_header(f"content-type", f"text/event-stream")
         .with_header(f"cache-control", f"no-cache")
         .streaming(|mut writer| async move {

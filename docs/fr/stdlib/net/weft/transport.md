@@ -4,7 +4,7 @@ title: "Transport — protocole duplex d’octets"
 description: "WeftTransport — transport duplex d’octets abstrait avec lecture sensible à l’annulation, implémentation générale pour TcpStream, et socle pour TCP brut, TLS, UDS, vsock et les futurs flux bidirectionnels QUIC."
 locale: "fr"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "2baba98d3e431278"
+canonicalSha256: "42134df461ee5f7d"
 slug: "/fr/docs/stdlib/net/weft/transport"
 ---
 
@@ -23,19 +23,27 @@ public type WeftTransport is protocol {
     /// Adresse du pair pour la journalisation, le traçage et les listes d’accès.
     fn peer_addr(&self) -> Result<SocketAddr, IoError>;
 
+    /// Effectue une tentative de lecture non bloquante. `Pending` doit laisser
+    /// `buf` inchangé et demander un nouveau sondage afin que l’annulation et
+    /// les échéances restent observables entre deux tentatives.
+    fn poll_transport_read(&mut self, cx: &mut Context, buf: &mut List<Byte>) -> Poll<Result<Int, IoError>>;
+
     /// Lecture annulable. Le Result externe est le canal d’annulation ;
     /// le Result interne est le résultat normal de la lecture. Le pipeline
     /// de connexion pilote cette méthode afin que le jeton d’arrêt de
     /// l’écouteur atteigne les lectures disponibles en temps borné.
     async fn read_cancellable(
         &mut self,
-        buf: &mut List<Int>,
+        buf: &mut List<Byte>,
         token: &CancellationToken,
     ) -> Result<Result<Int, IoError>, CancellationError>;
 
     /// Écriture — peut être partielle ; le pipeline de connexion réessaie
     /// jusqu’à ce que `buf` soit entièrement vidé.
     async fn write_async(&mut self, buf: &List<Byte>) -> Result<Int, IoError>;
+
+    /// Prend possession d’une trame et renvoie un succès une fois tous les octets écrits.
+    async fn write_frame(&mut self, bytes: List<Byte>) -> Result<(), IoError>;
 
     /// Demi-fermeture dans le sens d’écriture. No-op autorisé pour les
     /// transports sans arrêt significatif (boucle locale vsock, mocks en mémoire).
@@ -63,7 +71,7 @@ implement WeftTransport for TcpStream {
 
     async fn read_cancellable(
         &mut self,
-        buf: &mut List<Int>,
+        buf: &mut List<Byte>,
         token: &CancellationToken,
     ) -> Result<Result<Int, IoError>, CancellationError> {
         TcpStream.read_cancellable(self, buf, token).await

@@ -4,7 +4,7 @@ title: "Транспорт — двунаправленный байтовый �
 description: "WeftTransport — абстрактный двунаправленный байтовый транспорт с чтением, поддерживающим отмену, сплошной реализацией для TcpStream и основой для обычного TCP, TLS, UDS, vsock и будущих двунаправленных потоков QUIC."
 locale: "ru"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "2baba98d3e431278"
+canonicalSha256: "42134df461ee5f7d"
 slug: "/ru/docs/stdlib/net/weft/transport"
 ---
 
@@ -23,19 +23,27 @@ public type WeftTransport is protocol {
     /// Адрес пира для логирования, трассировки и списков доступа.
     fn peer_addr(&self) -> Result<SocketAddr, IoError>;
 
+    /// Выполнить одну неблокирующую попытку чтения. Возврат `Pending` должен
+    /// оставить `buf` неизменным и запросить повторный опрос, чтобы отмена и
+    /// дедлайны оставались наблюдаемыми между попытками.
+    fn poll_transport_read(&mut self, cx: &mut Context, buf: &mut List<Byte>) -> Poll<Result<Int, IoError>>;
+
     /// Отменяемое чтение. Внешний Result — канал отмены;
     /// внутренний Result — обычный результат чтения. Конвейер соединений
     /// использует его, чтобы токен завершения слушателя мог
     /// достичь активных операций чтения за ограниченное время.
     async fn read_cancellable(
         &mut self,
-        buf: &mut List<Int>,
+        buf: &mut List<Byte>,
         token: &CancellationToken,
     ) -> Result<Result<Int, IoError>, CancellationError>;
 
     /// Запись — может быть частичной; конвейер соединений повторяет попытки,
     /// пока `buf` не будет полностью записан.
     async fn write_async(&mut self, buf: &List<Byte>) -> Result<Int, IoError>;
+
+    /// Принять владение фреймом и вернуть успех после записи всех байтов.
+    async fn write_frame(&mut self, bytes: List<Byte>) -> Result<(), IoError>;
 
     /// Полузакрытие направления записи. Для транспортов без осмысленного
     /// закрытия (loopback vsock, заглушки в памяти) допускается пустая операция.
@@ -63,7 +71,7 @@ implement WeftTransport for TcpStream {
 
     async fn read_cancellable(
         &mut self,
-        buf: &mut List<Int>,
+        buf: &mut List<Byte>,
         token: &CancellationToken,
     ) -> Result<Result<Int, IoError>, CancellationError> {
         TcpStream.read_cancellable(self, buf, token).await

@@ -5,7 +5,7 @@ description: "V-LLSI カーネルブートストラップ — 直接システム
 status: partial
 locale: "ja"
 canonicalId: "stdlib/sys"
-canonicalSha256: "855cf43d227b4ca1"
+canonicalSha256: "66e215dd303bd897"
 slug: "/ja/docs/stdlib/sys"
 ---
 
@@ -612,13 +612,13 @@ implement ProcessExitStatus {
     public fn code(&self) -> Int
 }
 
-public type Child is { pid: Int, stdout_fd: Int, stderr_fd: Int };
-implement Child {
+public type SysChild is { pid: Int, stdout_fd: Int, stderr_fd: Int };
+implement SysChild {
     public fn wait(&self) -> ProcessExitStatus
     public fn read_stdout(&self) -> Text  // stdout_fd < 0 の場合は ""
 }
 
-public fn spawn(program: Text, args: List<Text>) -> Maybe<Child>
+public fn spawn(program: Text, args: List<Text>) -> Maybe<SysChild>
 public fn run(program: Text, args: List<Text>) -> ProcessExitStatus
 public fn args() -> List<Text>
 public fn arg_count() -> Int

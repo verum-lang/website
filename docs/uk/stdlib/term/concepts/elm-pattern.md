@@ -4,7 +4,7 @@ title: "Шаблон Elm"
 description: "Model / update / view / subscriptions у Verum з повною асинхронною інтеграцією."
 locale: "uk"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "41d1e488afecdc55"
+canonicalSha256: "076ce13202322195"
 slug: "/uk/docs/stdlib/term/concepts/elm-pattern"
 ---
 
@@ -76,7 +76,7 @@ public type Model is protocol {
 public type Command<Msg> is
     | Noop
     | Perform(fn() -> Msg)                          // синхронне замикання (thunk)
-    | Async(Heap<dyn Future<Output = Msg>>)         // асинхронний future
+    | Async(Heap<dyn AppFuture<Msg>>)         // асинхронний future
     | Batch(List<Command<Msg>>)                     // паралельне розгалуження
     | Sequence(List<Command<Msg>>)                  // послідовний ланцюжок
     | Tick(Duration, fn() -> Msg)                   // відкладене замикання
@@ -115,7 +115,7 @@ public type Subscription<Msg> is
     | Interval(Duration, fn() -> Msg)
     | Every(Duration, fn(Instant) -> Msg)
     | Once(Duration, fn() -> Msg)
-    | StreamSub(Heap<dyn Stream<Item = Msg>>)
+    | StreamSub(Heap<dyn AppStream<Msg>>)
     | Batch(List<Subscription<Msg>>);
 ```
 

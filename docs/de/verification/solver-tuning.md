@@ -4,7 +4,7 @@ title: Solver-Tuning
 description: "Vollständige Referenz zum Tuning der formalen Verifikations-Engine von Verum — solver-agnostische Budgets, Strategien, Profile, modulbezogene Überschreibungen, Subsystem-Parameter und Arbeitsablauf-Rezepte."
 locale: "de"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "2aa425c61461a5f1"
+canonicalSha256: "01a9d55581c0591e"
 slug: "/de/docs/verification/solver-tuning"
 ---
 
@@ -416,7 +416,7 @@ allein kann weder einen größten Fixpunkt noch Produktivität begründen.
 | `max_depth` | `100` | Harte Obergrenze für die Entfaltung rekursiver Destruktoren. Erschöpfung liefert `Unknown`. |
 | `timeout_ms` | `30 000` | Solver-Budget pro Anfrage. |
 | `generate_counterexamples` | `true` | Bei `false` bleibt der Gegenbeispiel-Slot `None`, um Formatierungsaufwand zu sparen — nützlich, wenn Sie nur die boolesche Antwort benötigen. |
-| `infinite_strategy` | `BoundedUnfolding` | `BoundedUnfolding` prüft endliche Beobachtungen; Erschöpfung ist nicht schlüssig. `CoinductiveHypothesis` kann unaufgelöste rekursive Beobachtungen nicht entlasten. `GreatestFixpoint` erfordert ein aufgelöstes Modell und liefert in der rein ausdrucksbasierten API `Unknown`. `Hybrid` behält diese Einschränkungen bei. |
+| `infinite_strategy` | `BoundedUnfolding` | `BoundedUnfolding` prüft endliche Beobachtungen; Erschöpfung ist nicht schlüssig. `CoinductiveHypothesis` kann unaufgelöste rekursive Beobachtungen nicht entlasten. `GreatestFixpoint` erfordert ein aufgelöstes Modell und liefert in der rein ausdrucksbasierten API ein unbestimmtes Ergebnis. `Hybrid` behält diese Einschränkungen bei. |
 
 ### Koinduktion über ein typisiertes Modell {#coinduction-over-a-typed-model}
 
@@ -520,7 +520,7 @@ num_workers     = 1       # ein Thread für vollständige Reproduzierbarkeit
 
 ## OptimizerConfig — MaxSAT / Pareto {#optimizerconfig-maxsat-pareto}
 
-**Eigentümer**: `verum_smt::optimizer` (Subsystem für Optimization Modulo Theories).
+**Eigentümer**: `verum_smt::optimizer::MaxSATSolver` / `verum_smt::optimizer::ParetoOptimizer` (Subsystem für Optimization Modulo Theories).
 
 **Verwendet von**: Optimization Modulo Theories (Best-Effort-Verfeinerung,
 gewichtetes Lösen weicher Constraints).

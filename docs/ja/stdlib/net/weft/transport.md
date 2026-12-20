@@ -4,7 +4,7 @@ title: "トランスポート — バイト全二重プロトコル"
 description: "WeftTransport — キャンセル対応の読み取りを備えた抽象バイト全二重プロトコル、TcpStream に対するブランケット実装、およびプレーン TCP、TLS、UDS、vsock、将来の QUIC 双方向ストリームキャリアの基盤。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "2baba98d3e431278"
+canonicalSha256: "42134df461ee5f7d"
 slug: "/ja/docs/stdlib/net/weft/transport"
 ---
 
@@ -21,19 +21,26 @@ public type WeftTransport is protocol {
     /// ログ記録、トレーシング、アクセスリスト用のピアアドレス。
     fn peer_addr(&self) -> Result<SocketAddr, IoError>;
 
+    /// ノンブロッキング読み取りを 1 回試行します。`Pending` は `buf` を変更せずに
+    /// 再ポーリングを要求し、試行間でキャンセルと期限を観測可能に保ちます。
+    fn poll_transport_read(&mut self, cx: &mut Context, buf: &mut List<Byte>) -> Poll<Result<Int, IoError>>;
+
     /// キャンセル可能な読み取り。外側の Result はキャンセルチャネル、
     /// 内側の Result は通常の読み取り結果です。コネクションパイプラインが
     /// これを駆動することで、リスナーのシャットダウントークンが
     /// 有界時間内に待機中の読み取りへ到達します。
     async fn read_cancellable(
         &mut self,
-        buf: &mut List<Int>,
+        buf: &mut List<Byte>,
         token: &CancellationToken,
     ) -> Result<Result<Int, IoError>, CancellationError>;
 
     /// 書き込み — 部分的な書き込みになる場合があります。コネクションパイプラインは
     /// `buf` が完全に排出されるまでリトライします。
     async fn write_async(&mut self, buf: &List<Byte>) -> Result<Int, IoError>;
+
+    /// フレームの所有権を受け取り、すべてのバイトの書き込み完了後に成功を返します。
+    async fn write_frame(&mut self, bytes: List<Byte>) -> Result<(), IoError>;
 
     /// 書き込み方向のハーフクローズ。意味のあるシャットダウンを持たない
     /// トランスポート（vsock ループバック、インメモリモック）ではノーオペレーションが許可されます。
@@ -57,7 +64,7 @@ implement WeftTransport for TcpStream {
 
     async fn read_cancellable(
         &mut self,
-        buf: &mut List<Int>,
+        buf: &mut List<Byte>,
         token: &CancellationToken,
     ) -> Result<Result<Int, IoError>, CancellationError> {
         TcpStream.read_cancellable(self, buf, token).await

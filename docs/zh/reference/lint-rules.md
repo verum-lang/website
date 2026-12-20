@@ -4,7 +4,7 @@ title: Lint 规则
 description: "Verum 文档：Lint 规则。"
 locale: "zh"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "9b117e892fe67c82"
+canonicalSha256: "f5e2e25bb7860810"
 slug: "/zh/docs/reference/lint-rules"
 ---
 
@@ -320,11 +320,11 @@ let data: &checked List<Item> = make_checked(&data);
 
 ### `unbounded-channel` — *warn* {#unbounded-channel-warn}
 
-未设置容量上限的 `Channel.new()` 在不公平的生产环境下可能持续增长直至 OOM。请显式指定容量上界。
+未设置容量上限的 `unbounded_channel()` 在不公平的生产环境下可能持续增长直至 OOM。请显式指定容量上界。
 
 ```verum
-let c = Channel.new();               // 触发
-let c = Channel.with_capacity(1024); // 静默
+let (tx, rx) = unbounded_channel();               // 触发
+let (tx, rx) = bounded(1024);       // 静默
 ```
 
 ### `redundant-clone` — *warn* {#redundant-clone-warn}

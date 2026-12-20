@@ -4,7 +4,7 @@ title: 求解器调优
 description: "Verum 形式化验证引擎调优完整参考——涵盖求解器无关的预算、策略、配置档、按模块覆盖、子系统参数以及常见工作流配置方案。"
 locale: "zh"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "2aa425c61461a5f1"
+canonicalSha256: "01a9d55581c0591e"
 slug: "/zh/docs/verification/solver-tuning"
 ---
 
@@ -277,7 +277,7 @@ Rust 集成 API `verum_smt::fixedpoint::FixedPointEngine` 在编译器内部的�
 | `max_depth` | `100` | 递归析构函数展开的硬上限。耗尽时返回 `Unknown`。 |
 | `timeout_ms` | `30 000` | 单次查询求解器预算。 |
 | `generate_counterexamples` | `true` | 为 `false` 时，将反例槽位留为 `None` 以节省格式化开销——仅需要布尔结果时很有用。 |
-| `infinite_strategy` | `BoundedUnfolding` | `BoundedUnfolding` 检查有限步观测；耗尽则不确定。`CoinductiveHypothesis` 无法解除未解析的递归观测。`GreatestFixpoint` 需要已解析的模型，在纯表达式 API 中返回 `Unknown`。`Hybrid` 保留这些限制。 |
+| `infinite_strategy` | `BoundedUnfolding` | `BoundedUnfolding` 检查有限步观测；耗尽则不确定。`CoinductiveHypothesis` 无法解除未解析的递归观测。`GreatestFixpoint` 需要已解析的模型，在纯表达式 API 中返回不确定结果。`Hybrid` 保留这些限制。 |
 
 ### 类型化模型上的余归纳 {#coinduction-over-a-typed-model}
 
@@ -361,7 +361,7 @@ num_workers     = 1       # 单线程以获得完全可复现性
 
 ## OptimizerConfig —— MaxSAT / Pareto {#optimizerconfig-maxsat-pareto}
 
-**所属组件**：`verum_smt::optimizer`（模理论优化子系统）。
+**所属组件**：`verum_smt::optimizer::MaxSATSolver` / `verum_smt::optimizer::ParetoOptimizer`（模理论优化子系统）。
 
 **使用方**：模理论优化（尽力而为精化、加权软约束求解）。
 

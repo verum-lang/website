@@ -4,7 +4,7 @@ title: Правила лінтера
 description: "Документація Verum: правила лінтера."
 locale: "uk"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "9b117e892fe67c82"
+canonicalSha256: "f5e2e25bb7860810"
 slug: "/uk/docs/reference/lint-rules"
 ---
 
@@ -390,12 +390,12 @@ let data: &checked List<Item> = make_checked(&data);
 
 ### `unbounded-channel` — *warn* {#unbounded-channel-warn}
 
-`Channel.new()` без обмеження місткості може зростати до вичерпання пам'яті
+`unbounded_channel()` без обмеження місткості може зростати до вичерпання пам'яті
 (OOM) за нерівномірного навантаження в продакшні. Явно задавайте межу.
 
 ```verum
-let c = Channel.new();               // спрацьовує
-let c = Channel.with_capacity(1024); // без спрацювання
+let (tx, rx) = unbounded_channel();               // спрацьовує
+let (tx, rx) = bounded(1024);       // без спрацювання
 ```
 
 ### `redundant-clone` — *warn* {#redundant-clone-warn}

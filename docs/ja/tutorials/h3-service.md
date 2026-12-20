@@ -4,7 +4,7 @@ title: 検証済み HTTP/3 サービスを作る
 description: 純粋 Verum 製 warp スタック上での TLS 1.3 証明書設定、QUIC サーバーバインド、リクエスト処理、可観測性までのエンドツーエンド解説。
 locale: "ja"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "814bdd1a562f61e3"
+canonicalSha256: "d5a4f74c06e0e10c"
 slug: "/ja/docs/tutorials/h3-service"
 ---
 
@@ -171,7 +171,7 @@ async fn handle_subscribe(mut req: H3Request) -> H3Response {
     // 未実装 — 上記の注意書きを参照。`H3Response` には `.streaming(…)` がなく、
     // 本体は事前に `ok` へ渡す `List<Byte>` です。
     // このブロックはそうした API が将来取るであろう形を示しています。
-    H3Response.ok()
+    H3Response.ok(List.new())
         .with_header(f"content-type", f"text/event-stream")
         .with_header(f"cache-control", f"no-cache")
         .streaming(|mut writer| async move {

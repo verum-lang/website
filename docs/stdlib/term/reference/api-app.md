@@ -30,7 +30,7 @@ public type Model is protocol {
 public type Command<Msg> is
     | Noop
     | Perform(fn() -> Msg)
-    | Async(Heap<dyn Future<Output = Msg>>)
+    | Async(Heap<dyn AppFuture<Msg>>)
     | Batch(List<Command<Msg>>)
     | Sequence(List<Command<Msg>>)
     | Tick(Duration, fn() -> Msg)
@@ -39,7 +39,7 @@ public type Command<Msg> is
 // builders
 public fn none<Msg>() -> Command<Msg>
 public fn perform<Msg>(f: fn() -> Msg) -> Command<Msg>
-public fn task<Msg, F: Future<Output = Msg>>(fut: F) -> Command<Msg>
+public fn task<Msg, F: AppFuture<Msg>>(fut: F) -> Command<Msg>
 public fn batch<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>
 public fn sequence<Msg>(cmds: List<Command<Msg>>) -> Command<Msg>
 public fn tick<Msg>(delay: Duration, f: fn() -> Msg) -> Command<Msg>
@@ -61,14 +61,14 @@ public type Subscription<Msg> is
     | Interval(Duration, fn() -> Msg)
     | Every(Duration, fn(Instant) -> Msg)
     | Once(Duration, fn() -> Msg)
-    | StreamSub(Heap<dyn Stream<Item = Msg>>)
+    | StreamSub(Heap<dyn AppStream<Msg>>)
     | Batch(List<Subscription<Msg>>);
 
 public fn none<Msg>() -> Subscription<Msg>
 public fn interval<Msg>(period: Duration, f: fn() -> Msg) -> Subscription<Msg>
 public fn every<Msg>(period: Duration, f: fn(Instant) -> Msg) -> Subscription<Msg>
 public fn once<Msg>(delay: Duration, f: fn() -> Msg) -> Subscription<Msg>
-public fn from_stream<Msg>(s: Heap<dyn Stream<Item = Msg>>) -> Subscription<Msg>
+public fn from_stream<Msg>(s: Heap<dyn AppStream<Msg>>) -> Subscription<Msg>
 public fn batch<Msg>(subs: List<Subscription<Msg>>) -> Subscription<Msg>
 ```
 

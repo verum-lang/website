@@ -86,7 +86,7 @@ Use it to flush state, log a final summary, etc.
 public type Command<Msg> is
     | Noop
     | Perform(fn() -> Msg)                          // sync thunk
-    | Async(Heap<dyn Future<Output = Msg>>)         // async future
+    | Async(Heap<dyn AppFuture<Msg>>)         // async future
     | Batch(List<Command<Msg>>)                     // parallel fan-out
     | Sequence(List<Command<Msg>>)                  // serial chain
     | Tick(Duration, fn() -> Msg)                   // delayed thunk
@@ -126,7 +126,7 @@ public type Subscription<Msg> is
     | Interval(Duration, fn() -> Msg)
     | Every(Duration, fn(Instant) -> Msg)
     | Once(Duration, fn() -> Msg)
-    | StreamSub(Heap<dyn Stream<Item = Msg>>)
+    | StreamSub(Heap<dyn AppStream<Msg>>)
     | Batch(List<Subscription<Msg>>);
 ```
 

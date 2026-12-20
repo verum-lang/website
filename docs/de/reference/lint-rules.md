@@ -4,7 +4,7 @@ title: Lint-Regeln
 description: "Verum-Dokumentation: Lint-Regeln."
 locale: "de"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "9b117e892fe67c82"
+canonicalSha256: "f5e2e25bb7860810"
 slug: "/de/docs/reference/lint-rules"
 ---
 
@@ -407,12 +407,12 @@ let data: &checked List<Item> = make_checked(&data);
 
 ### `unbounded-channel` — *warn* {#unbounded-channel-warn}
 
-`Channel.new()` ohne Kapazitätsgrenze kann unter ungleichmäßiger
+`unbounded_channel()` ohne Kapazitätsgrenze kann unter ungleichmäßiger
 Produktivlast bis zum OOM wachsen. Geben Sie explizit eine Schranke an.
 
 ```verum
-let c = Channel.new();              // löst aus
-let c = Channel.with_capacity(1024); // stummgeschaltet
+let (tx, rx) = unbounded_channel();              // löst aus
+let (tx, rx) = bounded(1024);       // stummgeschaltet
 ```
 
 ### `redundant-clone` — *warn* {#redundant-clone-warn}

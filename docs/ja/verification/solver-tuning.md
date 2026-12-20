@@ -4,7 +4,7 @@ title: ソルバチューニング
 description: Verum の形式検証エンジンをチューニングするための完全リファレンス — ソルバ非依存の予算、戦略、プロファイル、モジュールごとのオーバーライド、サブシステムパラメータ、およびワークフローレシピ。
 locale: "ja"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "2aa425c61461a5f1"
+canonicalSha256: "01a9d55581c0591e"
 slug: "/ja/docs/verification/solver-tuning"
 ---
 
@@ -277,7 +277,7 @@ Rust 統合 API `verum_smt::fixedpoint::FixedPointEngine` は、コンパイラ�
 | `max_depth` | `100` | 再帰的デストラクタ展開のハード上限。上限到達時は `Unknown` を返します。 |
 | `timeout_ms` | `30 000` | クエリごとのソルバ予算。 |
 | `generate_counterexamples` | `true` | `false` の場合、反例スロットを `None` のままにして整形処理を省略します — ブール値の回答のみが必要な場合に有用です。 |
-| `infinite_strategy` | `BoundedUnfolding` | `BoundedUnfolding` は有限の観測を検査します（上限到達は判定不能）。`CoinductiveHypothesis` は未解決の再帰的観測を解消できません。`GreatestFixpoint` は解決済みモデルを必要とし、式のみの API では `Unknown` を返します。`Hybrid` はこれらの制限を保持します。 |
+| `infinite_strategy` | `BoundedUnfolding` | `BoundedUnfolding` は有限の観測を検査します（上限到達は判定不能）。`CoinductiveHypothesis` は未解決の再帰的観測を解消できません。`GreatestFixpoint` は解決済みモデルを必要とし、式のみの API では不明な結果を返します。`Hybrid` はこれらの制限を保持します。 |
 
 ### 型付きモデル上の余帰納法 {#coinduction-over-a-typed-model}
 
@@ -361,7 +361,7 @@ num_workers     = 1       # 完全な再現性のためのシングルスレッ�
 
 ## OptimizerConfig — MaxSAT / パレート {#optimizerconfig-maxsat-pareto}
 
-**所有者**: `verum_smt::optimizer`（理論を法とする最適化サブシステム）。
+**所有者**: `verum_smt::optimizer::MaxSATSolver` / `verum_smt::optimizer::ParetoOptimizer`（理論を法とする最適化サブシステム）。
 
 **使用箇所**: 理論を法とする最適化（ベストエフォート篩、重み付きソフト制約ソルビング）。
 

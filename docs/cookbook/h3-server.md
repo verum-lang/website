@@ -109,7 +109,7 @@ server.run(|req: H3Request| async move {
         // response body is a `List<Byte>` handed to `ok` up front, so
         // there is no writer to hand a closure. The block below is the
         // shape a streaming surface WOULD take; it does not compile.
-        H3Response.ok()
+        H3Response.ok(List.new())
             .with_header(f"content-type", f"text/event-stream")
             .streaming(|mut writer| async move {
                 let mut i: Int = 0;

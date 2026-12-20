@@ -4,7 +4,7 @@ title: 构建一个经验证的 HTTP/3 服务
 description: 端到端实战指南——在纯 Verum 的 warp 协议栈上完成 TLS 1.3 证书配置、QUIC 服务器绑定、请求处理与可观测性。
 locale: "zh"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "814bdd1a562f61e3"
+canonicalSha256: "d5a4f74c06e0e10c"
 slug: "/zh/docs/tutorials/h3-service"
 ---
 
@@ -170,7 +170,7 @@ async fn handle_subscribe(mut req: H3Request) -> H3Response {
     // 尚未发布——参见上方的注意事项。`H3Response` 没有
     // `.streaming(…)`: 响应体是预先传给 `ok` 的 `List<Byte>`。
     // 此代码块展示的是该接口未来的目标形态。
-    H3Response.ok()
+    H3Response.ok(List.new())
         .with_header(f"content-type", f"text/event-stream")
         .with_header(f"cache-control", f"no-cache")
         .streaming(|mut writer| async move {

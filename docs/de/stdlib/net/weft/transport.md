@@ -4,7 +4,7 @@ title: Transport — Byte-Duplex-Protokoll
 description: WeftTransport — abstrakter Byte-Duplex mit abbrechbarem Lesevorgang, Blanket-Implementierung für TcpStream, Grundlage für einfaches TCP, TLS, UDS, vsock und künftige bidirektionale QUIC-Stream-Träger.
 locale: "de"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "2baba98d3e431278"
+canonicalSha256: "42134df461ee5f7d"
 slug: "/de/docs/stdlib/net/weft/transport"
 ---
 
@@ -23,19 +23,27 @@ public type WeftTransport is protocol {
     /// Peer-Adresse für Logging, Tracing und Zugriffslisten.
     fn peer_addr(&self) -> Result<SocketAddr, IoError>;
 
+    /// Führt einen nicht-blockierenden Leseversuch aus. `Pending` muss `buf`
+    /// unverändert lassen und einen erneuten Poll anfordern, damit Abbruch und
+    /// Fristen zwischen den Versuchen beobachtbar bleiben.
+    fn poll_transport_read(&mut self, cx: &mut Context, buf: &mut List<Byte>) -> Poll<Result<Int, IoError>>;
+
     /// Abbrechbarer Lesevorgang. Das äußere Result ist der Abbruchkanal;
     /// das innere Result ist das normale Leseergebnis. Die Verbindungs-
     /// pipeline steuert dies so, dass das Shutdown-Token des Listeners
     /// verfügbare Lesevorgänge in begrenzter Zeit erreicht.
     async fn read_cancellable(
         &mut self,
-        buf: &mut List<Int>,
+        buf: &mut List<Byte>,
         token: &CancellationToken,
     ) -> Result<Result<Int, IoError>, CancellationError>;
 
     /// Schreibvorgang — darf partiell sein; die Verbindungspipeline
     /// wiederholt, bis `buf` vollständig geleert ist.
     async fn write_async(&mut self, buf: &List<Byte>) -> Result<Int, IoError>;
+
+    /// Übernimmt den Besitz eines Frames und meldet Erfolg, sobald alle Bytes geschrieben wurden.
+    async fn write_frame(&mut self, bytes: List<Byte>) -> Result<(), IoError>;
 
     /// Schreibrichtung halb schließen. No-op zulässig für Transporte ohne
     /// sinnvolles Herunterfahren (vsock-Loopback, In-Memory-Mocks).
@@ -63,7 +71,7 @@ implement WeftTransport for TcpStream {
 
     async fn read_cancellable(
         &mut self,
-        buf: &mut List<Int>,
+        buf: &mut List<Byte>,
         token: &CancellationToken,
     ) -> Result<Result<Int, IoError>, CancellationError> {
         TcpStream.read_cancellable(self, buf, token).await

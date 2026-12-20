@@ -3,7 +3,7 @@ title: HTTP/3 サーバー
 description: UDP エンドポイントをバインドし、コールバックまたは非同期 HTTP/3 ハンドラでリクエストを処理します。
 locale: "ja"
 canonicalId: "cookbook/h3-server"
-canonicalSha256: "77976adaeaff0487"
+canonicalSha256: "898344ed1a062135"
 slug: "/ja/docs/cookbook/h3-server"
 ---
 
@@ -95,7 +95,7 @@ server.run(|req: H3Request| async move {
         // クロージャに渡すライターが存在しません。以下のブロックは、
         // ストリーミング API が実装された場合に取る「であろう」形であり、
         // コンパイルは通りません。
-        H3Response.ok()
+        H3Response.ok(List.new())
             .with_header(f"content-type", f"text/event-stream")
             .streaming(|mut writer| async move {
                 let mut i: Int = 0;

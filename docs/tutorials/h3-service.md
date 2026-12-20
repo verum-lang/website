@@ -202,7 +202,7 @@ async fn handle_subscribe(mut req: H3Request) -> H3Response {
     // NOT SHIPPED — see the caution above. `H3Response` carries no
     // `.streaming(…)`: a body is a `List<Byte>` passed to `ok` up
     // front. This block is the shape such a surface would take.
-    H3Response.ok()
+    H3Response.ok(List.new())
         .with_header(f"content-type", f"text/event-stream")
         .with_header(f"cache-control", f"no-cache")
         .streaming(|mut writer| async move {

@@ -4,7 +4,7 @@ title: Das Elm-Muster
 description: "Model / update / view / subscriptions in Verum, mit vollständiger Async-Integration."
 locale: "de"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "41d1e488afecdc55"
+canonicalSha256: "076ce13202322195"
 slug: "/de/docs/stdlib/term/concepts/elm-pattern"
 ---
 
@@ -97,7 +97,7 @@ abschließende Zusammenfassung zu protokollieren usw.
 public type Command<Msg> is
     | Noop
     | Perform(fn() -> Msg)                          // synchroner Thunk
-    | Async(Heap<dyn Future<Output = Msg>>)         // asynchrones Future
+    | Async(Heap<dyn AppFuture<Msg>>)         // asynchrones Future
     | Batch(List<Command<Msg>>)                     // paralleles Fan-out
     | Sequence(List<Command<Msg>>)                  // serielle Kette
     | Tick(Duration, fn() -> Msg)                   // verzögerter Thunk
@@ -138,7 +138,7 @@ public type Subscription<Msg> is
     | Interval(Duration, fn() -> Msg)
     | Every(Duration, fn(Instant) -> Msg)
     | Once(Duration, fn() -> Msg)
-    | StreamSub(Heap<dyn Stream<Item = Msg>>)
+    | StreamSub(Heap<dyn AppStream<Msg>>)
     | Batch(List<Subscription<Msg>>);
 ```
 

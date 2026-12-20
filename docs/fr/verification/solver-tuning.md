@@ -4,7 +4,7 @@ title: "Réglage du solveur"
 description: "Référence complète pour le réglage du moteur de vérification formelle de Verum — budgets, stratégies, profils, surcharges par module, paramètres de sous-systèmes indépendants du solveur et recettes de flux de travail."
 locale: "fr"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "2aa425c61461a5f1"
+canonicalSha256: "01a9d55581c0591e"
 slug: "/fr/docs/verification/solver-tuning"
 ---
 
@@ -453,7 +453,7 @@ grand point fixe ni la productivité.
 | `max_depth` | `100` | Plafond strict sur le dépliage récursif des destructeurs. L’épuisement renvoie `Unknown`. |
 | `timeout_ms` | `30 000` | Budget du solveur par requête. |
 | `generate_counterexamples` | `true` | Lorsque `false`, laisse l’emplacement du contre-exemple à `None` pour économiser le travail de mise en forme — utile lorsque vous n’avez besoin que de la réponse booléenne. |
-| `infinite_strategy` | `BoundedUnfolding` | `BoundedUnfolding` vérifie des observations finies ; l’épuisement est non concluant. `CoinductiveHypothesis` ne peut pas décharger des observations récursives non résolues. `GreatestFixpoint` nécessite un modèle résolu et renvoie `Unknown` dans l’API purement expressionnelle. `Hybrid` conserve ces limitations. |
+| `infinite_strategy` | `BoundedUnfolding` | `BoundedUnfolding` vérifie des observations finies ; l’épuisement est non concluant. `CoinductiveHypothesis` ne peut pas décharger des observations récursives non résolues. `GreatestFixpoint` nécessite un modèle résolu et renvoie un résultat inconnu dans l’API purement expressionnelle. `Hybrid` conserve ces limitations. |
 
 ### Coinduction sur un modèle typé {#coinduction-over-a-typed-model}
 
@@ -563,7 +563,7 @@ num_workers     = 1       # mono-thread pour une reproductibilité totale
 
 ## OptimizerConfig — MaxSAT / Pareto {#optimizerconfig-maxsat-pareto}
 
-**Propriétaire** : `verum_smt::optimizer` (sous-système d’optimisation modulo théories).
+**Propriétaire** : `verum_smt::optimizer::MaxSATSolver` / `verum_smt::optimizer::ParetoOptimizer` (sous-système d’optimisation modulo théories).
 
 **Utilisé par** : optimisation modulo théories (raffinement au mieux,
 résolution de contraintes souples pondérées).

@@ -387,16 +387,16 @@ trust boundary (FFI, deserialised input).
 
 ```verum
 type AllocError is
-    | OutOfMemory      { requested: Int }
-    | InvalidSize      { size: Int }
-    | InvalidAlignment { alignment: Int }
-    | MmapFailed       { code: Int }
-    | MunmapFailed     { code: Int }
+    | OutOfMemory        { requested: Int }
+    | InvalidSize        { size: Int }
+    | InvalidAlignment   { alignment: Int }
+    | MmapFailed         { code: Int }
+    | MunmapFailed       { code: Int }
     | PageExhausted
-    | ThreadIdUnavailable
     | InvalidPointer
-    | CapacityOverflow { requested: Int }
-    | UnsupportedOs    { op: Text }
+    | CapacityOverflow   { requested: Int }
+    | UnsupportedOs      { op: Text }
+    | AllocationTooLarge { requested: Int, max_size: Int }
     ;
 
 e.message() -> Text          // human-readable

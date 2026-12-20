@@ -447,7 +447,7 @@ Menu.new([
 // the span between them, not a `Maybe<(Int, Int)>` field.
 type TextInputState is {
     value: Text, cursor: Int, anchor: Int, scroll_offset: Int,
-    undo: List<Snapshot>, redo: List<Snapshot>, history_cap: Int,
+    undo: List<InputSnapshot>, redo: List<InputSnapshot>, history_cap: Int,
 };
 TextInput.new()
     .placeholder("type…")
@@ -549,7 +549,7 @@ quit()
 type Subscription<Msg> is None | Interval(Duration, fn() -> Msg)
                    | Every(Duration, fn(Instant) -> Msg)
                    | Once(Duration, fn() -> Msg)
-                   | StreamSub(Heap<dyn Stream<Item = Msg>>)
+                   | StreamSub(Heap<dyn AppStream<Msg>>)
                    | Batch(List<Subscription<Msg>>);
 // Also free functions. Re-exported from `core.term.app` under aliases
 // where the name would collide with the Command builder of the same

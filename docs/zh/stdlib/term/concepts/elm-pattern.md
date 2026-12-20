@@ -4,7 +4,7 @@ title: "Elm 模式"
 description: "Verum 中的 Model / update / view / subscriptions，具备完整的异步集成。"
 locale: "zh"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "41d1e488afecdc55"
+canonicalSha256: "076ce13202322195"
 slug: "/zh/docs/stdlib/term/concepts/elm-pattern"
 ---
 
@@ -76,7 +76,7 @@ public type Model is protocol {
 public type Command<Msg> is
     | Noop
     | Perform(fn() -> Msg)                          // 同步 thunk
-    | Async(Heap<dyn Future<Output = Msg>>)         // 异步 future
+    | Async(Heap<dyn AppFuture<Msg>>)         // 异步 future
     | Batch(List<Command<Msg>>)                     // 并行扇出
     | Sequence(List<Command<Msg>>)                  // 串行链
     | Tick(Duration, fn() -> Msg)                   // 延迟 thunk
@@ -115,7 +115,7 @@ public type Subscription<Msg> is
     | Interval(Duration, fn() -> Msg)
     | Every(Duration, fn(Instant) -> Msg)
     | Once(Duration, fn() -> Msg)
-    | StreamSub(Heap<dyn Stream<Item = Msg>>)
+    | StreamSub(Heap<dyn AppStream<Msg>>)
     | Batch(List<Subscription<Msg>>);
 ```
 

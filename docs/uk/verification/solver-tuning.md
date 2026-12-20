@@ -4,7 +4,7 @@ title: Налаштування розв'язувача
 description: Повний довідник із налаштування рушія формальної верифікації Verum — незалежні від розв'язувача бюджети, стратегії, профілі, помодульні перевизначення, параметри підсистем та рецепти робочих процесів.
 locale: "uk"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "2aa425c61461a5f1"
+canonicalSha256: "01a9d55581c0591e"
 slug: "/uk/docs/verification/solver-tuning"
 ---
 
@@ -434,7 +434,7 @@ max_projection_vars  = 50         # ранній вихід у разі вибу
 | `max_depth` | `100` | Жорстке обмеження на розгортання рекурсивного деструктора. Вичерпання повертає `Unknown`. |
 | `timeout_ms` | `30 000` | Бюджет розв'язувача на один запит. |
 | `generate_counterexamples` | `true` | Якщо `false`, залишає слот контрприкладу як `None`, щоб заощадити роботу з форматування — корисно, коли потрібна лише булева відповідь. |
-| `infinite_strategy` | `BoundedUnfolding` | `BoundedUnfolding` перевіряє скінченні спостереження; вичерпання є невизначеним. `CoinductiveHypothesis` не може закрити нерозв'язані рекурсивні спостереження. `GreatestFixpoint` вимагає розв'язаної моделі та повертає `Unknown` в API лише для виразів. `Hybrid` зберігає ці обмеження. |
+| `infinite_strategy` | `BoundedUnfolding` | `BoundedUnfolding` перевіряє скінченні спостереження; вичерпання є невизначеним. `CoinductiveHypothesis` не може закрити нерозв'язані рекурсивні спостереження. `GreatestFixpoint` вимагає розв'язаної моделі та повертає невизначений результат в API лише для виразів. `Hybrid` зберігає ці обмеження. |
 
 ### Коіндукція над типізованою моделлю {#coinduction-over-a-typed-model}
 
@@ -541,7 +541,7 @@ num_workers     = 1       # один потік для повної відтво
 
 ## OptimizerConfig — MaxSAT / Парето {#optimizerconfig-maxsat-pareto}
 
-**Власник**: `verum_smt::optimizer` (підсистема оптимізації за модулем теорій).
+**Власник**: `verum_smt::optimizer::MaxSATSolver` / `verum_smt::optimizer::ParetoOptimizer` (підсистема оптимізації за модулем теорій).
 
 **Де використовується**: оптимізація за модулем теорій (уточнення за
 найкращими зусиллями, розв'язання зважених м'яких обмежень).

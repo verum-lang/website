@@ -5,7 +5,7 @@ description: "Framework TUI de 7 capas — E/S en crudo, eventos, estilo, render
 status: partial
 locale: "es"
 canonicalId: "stdlib/term"
-canonicalSha256: "f79d3c058b75305b"
+canonicalSha256: "83f294eaf5b02fe2"
 slug: "/es/docs/stdlib/term"
 ---
 
@@ -469,7 +469,7 @@ Menu.new([
 // el tramo entre ambos, no un campo `Maybe<(Int, Int)>`.
 type TextInputState is {
     value: Text, cursor: Int, anchor: Int, scroll_offset: Int,
-    undo: List<Snapshot>, redo: List<Snapshot>, history_cap: Int,
+    undo: List<InputSnapshot>, redo: List<InputSnapshot>, history_cap: Int,
 };
 TextInput.new()
     .placeholder("type…")
@@ -571,7 +571,7 @@ quit()
 type Subscription<Msg> is None | Interval(Duration, fn() -> Msg)
                    | Every(Duration, fn(Instant) -> Msg)
                    | Once(Duration, fn() -> Msg)
-                   | StreamSub(Heap<dyn Stream<Item = Msg>>)
+                   | StreamSub(Heap<dyn AppStream<Msg>>)
                    | Batch(List<Subscription<Msg>>);
 // También funciones libres. Reexportadas desde `core.term.app` bajo alias
 // donde el nombre colisionaría con el constructor de Command del mismo

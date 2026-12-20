@@ -386,12 +386,12 @@ let data: &checked List<Item> = make_checked(&data);
 
 ### `unbounded-channel` — *warn*
 
-`Channel.new()` without a capacity limit can grow until OOM under
+`unbounded_channel()` without a capacity limit can grow until OOM under
 unfair production. Specify a bound explicitly.
 
 ```verum
-let c = Channel.new();              // fires
-let c = Channel.with_capacity(1024); // silenced
+let (tx, rx) = unbounded_channel();              // fires
+let (tx, rx) = bounded(1024);       // silenced
 ```
 
 ### `redundant-clone` — *warn*

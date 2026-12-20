@@ -5,7 +5,7 @@ description: "7-Schichten-TUI-Framework — Rohe E/A, Ereignisse, Stil, Renderin
 status: partial
 locale: "de"
 canonicalId: "stdlib/term"
-canonicalSha256: "f79d3c058b75305b"
+canonicalSha256: "83f294eaf5b02fe2"
 slug: "/de/docs/stdlib/term"
 ---
 
@@ -473,7 +473,7 @@ Menu.new([
 // die Spanne zwischen beiden, kein `Maybe<(Int, Int)>`-Feld.
 type TextInputState is {
     value: Text, cursor: Int, anchor: Int, scroll_offset: Int,
-    undo: List<Snapshot>, redo: List<Snapshot>, history_cap: Int,
+    undo: List<InputSnapshot>, redo: List<InputSnapshot>, history_cap: Int,
 };
 TextInput.new()
     .placeholder("type…")
@@ -576,7 +576,7 @@ quit()
 type Subscription<Msg> is None | Interval(Duration, fn() -> Msg)
                    | Every(Duration, fn(Instant) -> Msg)
                    | Once(Duration, fn() -> Msg)
-                   | StreamSub(Heap<dyn Stream<Item = Msg>>)
+                   | StreamSub(Heap<dyn AppStream<Msg>>)
                    | Batch(List<Subscription<Msg>>);
 // Ebenfalls freie Funktionen. Aus `core.term.app` unter Aliasen re-exportiert,
 // wo der Name mit dem gleichnamigen Command-Builder kollidieren würde:

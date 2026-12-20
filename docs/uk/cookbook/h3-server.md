@@ -3,7 +3,7 @@ title: Сервер HTTP/3
 description: Прив'язка UDP-кінцевої точки та обслуговування запитів за допомогою функції зворотного виклику або асинхронного обробника HTTP/3.
 locale: "uk"
 canonicalId: "cookbook/h3-server"
-canonicalSha256: "77976adaeaff0487"
+canonicalSha256: "898344ed1a062135"
 slug: "/uk/docs/cookbook/h3-server"
 ---
 
@@ -113,7 +113,7 @@ server.run(|req: H3Request| async move {
         // відповіді — це `List<Byte>`, переданий у `ok` одразу, тож
         // немає записувача, який можна передати в замикання. Блок нижче показує
         // форму, яку МАВ БИ потоковий інтерфейс; він не компілюється.
-        H3Response.ok()
+        H3Response.ok(List.new())
             .with_header(f"content-type", f"text/event-stream")
             .streaming(|mut writer| async move {
                 let mut i: Int = 0;

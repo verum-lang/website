@@ -5,7 +5,7 @@ description: "7-рівневий TUI-фреймворк — сирий ввід-
 status: partial
 locale: "uk"
 canonicalId: "stdlib/term"
-canonicalSha256: "f79d3c058b75305b"
+canonicalSha256: "83f294eaf5b02fe2"
 slug: "/uk/docs/stdlib/term"
 ---
 
@@ -469,7 +469,7 @@ Menu.new([
 // проміжком між ними, а не полем `Maybe<(Int, Int)>`.
 type TextInputState is {
     value: Text, cursor: Int, anchor: Int, scroll_offset: Int,
-    undo: List<Snapshot>, redo: List<Snapshot>, history_cap: Int,
+    undo: List<InputSnapshot>, redo: List<InputSnapshot>, history_cap: Int,
 };
 TextInput.new()
     .placeholder("type…")
@@ -571,7 +571,7 @@ quit()
 type Subscription<Msg> is None | Interval(Duration, fn() -> Msg)
                    | Every(Duration, fn(Instant) -> Msg)
                    | Once(Duration, fn() -> Msg)
-                   | StreamSub(Heap<dyn Stream<Item = Msg>>)
+                   | StreamSub(Heap<dyn AppStream<Msg>>)
                    | Batch(List<Subscription<Msg>>);
 // Також вільні функції. Реекспортуються з `core.term.app` під псевдонімами
 // там, де ім'я збігалося б із однойменним будівником Command:

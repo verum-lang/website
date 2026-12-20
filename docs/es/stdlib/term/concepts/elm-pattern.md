@@ -4,7 +4,7 @@ title: El patrón Elm
 description: Model / update / view / subscriptions en Verum, con integración asíncrona completa.
 locale: "es"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "41d1e488afecdc55"
+canonicalSha256: "076ce13202322195"
 slug: "/es/docs/stdlib/term/concepts/elm-pattern"
 ---
 
@@ -90,7 +90,7 @@ Se invoca después de que finaliza el bucle de eventos y antes de restaurar el t
 public type Command<Msg> is
     | Noop
     | Perform(fn() -> Msg)                          // thunk síncrono
-    | Async(Heap<dyn Future<Output = Msg>>)         // futuro asíncrono
+    | Async(Heap<dyn AppFuture<Msg>>)         // futuro asíncrono
     | Batch(List<Command<Msg>>)                     // ejecución en paralelo
     | Sequence(List<Command<Msg>>)                  // cadena en serie
     | Tick(Duration, fn() -> Msg)                   // thunk diferido
@@ -130,7 +130,7 @@ public type Subscription<Msg> is
     | Interval(Duration, fn() -> Msg)
     | Every(Duration, fn(Instant) -> Msg)
     | Once(Duration, fn() -> Msg)
-    | StreamSub(Heap<dyn Stream<Item = Msg>>)
+    | StreamSub(Heap<dyn AppStream<Msg>>)
     | Batch(List<Subscription<Msg>>);
 ```
 

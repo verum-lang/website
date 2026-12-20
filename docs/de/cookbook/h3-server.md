@@ -3,7 +3,7 @@ title: HTTP/3-Server
 description: Einen UDP-Endpunkt binden und Anfragen mit einem Callback oder einem asynchronen HTTP/3-Handler bedienen.
 locale: "de"
 canonicalId: "cookbook/h3-server"
-canonicalSha256: "77976adaeaff0487"
+canonicalSha256: "898344ed1a062135"
 slug: "/de/docs/cookbook/h3-server"
 ---
 
@@ -126,7 +126,7 @@ server.run(|req: H3Request| async move {
         // sodass kein Writer an eine Closure übergeben werden kann. Der Block
         // unten zeigt die Form, die eine Streaming-Oberfläche HÄTTE; er
         // kompiliert nicht.
-        H3Response.ok()
+        H3Response.ok(List.new())
             .with_header(f"content-type", f"text/event-stream")
             .streaming(|mut writer| async move {
                 let mut i: Int = 0;

@@ -402,7 +402,7 @@ SMT-Ergebnissen.
 |--------------------------|-----------|---------|
 | `max_size`               | `2 000`   | LRU-Eintragsobergrenze. |
 | `max_size_bytes`         | `500 MB`  | Speicherobergrenze. |
-| `ttl`                    | `30 Tage` | Ablaufzeit der Ergebnisse. |
+| `ttl`                    | `30 days` | Ablaufzeit der Ergebnisse. |
 | `statistics_driven`      | `true`    | Bei `false` wird alles zwischengespeichert; bei `true` werden Einfügungen über Arbeitsstatistiken pro Anfrage (Entscheidungen / Konflikte / Laufzeit) gesteuert, damit triviale Anfragen den Cache nicht verschmutzen. |
 | `min_decisions_to_cache` | `1 000`   | Schwellenwert für die statistikgesteuerte Schranke. |
 | `min_conflicts_to_cache` | `100`     | Schwellenwert für die statistikgesteuerte Schranke. |

@@ -166,7 +166,7 @@ fn main() {
 mount term.widget.{Spinner, SpinnerFrames};
 
 async fn slow_task() {
-    let mut spin = Spinner.new().frames(&SpinnerFrames.Dots);
+    let mut spin = Spinner.new(SpinnerFrames.dots());
     spin.start(&"loading");
     let result = heavy_compute().await;
     spin.stop(&f"done in {result.elapsed:?}");

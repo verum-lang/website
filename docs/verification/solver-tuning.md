@@ -410,7 +410,7 @@ schema alone cannot establish a greatest fixed point or productivity.
 | `max_depth` | `100` | Hard cap on recursive-destructor unfolding. Exhaustion returns `Unknown`. |
 | `timeout_ms` | `30 000` | Per-query solver budget. |
 | `generate_counterexamples` | `true` | When `false`, leave the counterexample slot as `None` to save formatting work — useful when you only need the boolean answer. |
-| `infinite_strategy` | `BoundedUnfolding` | `BoundedUnfolding` checks finite observations; exhaustion is inconclusive. `CoinductiveHypothesis` cannot discharge unresolved recursive observations. `GreatestFixpoint` requires a resolved model and returns `Unknown` in the expression-only API. `Hybrid` preserves these limitations. |
+| `infinite_strategy` | `BoundedUnfolding` | `BoundedUnfolding` checks finite observations; exhaustion is inconclusive. `CoinductiveHypothesis` cannot discharge unresolved recursive observations. `GreatestFixpoint` requires a resolved model and returns an unknown result in the expression-only API. `Hybrid` preserves these limitations. |
 
 ### Coinduction over a typed model
 
@@ -513,7 +513,7 @@ num_workers     = 1       # single-thread for full reproducibility
 
 ## OptimizerConfig — MaxSAT / Pareto
 
-**Owner**: `verum_smt::optimizer` (optimization-modulo-theories subsystem).
+**Owner**: `verum_smt::optimizer::MaxSATSolver` / `verum_smt::optimizer::ParetoOptimizer` (optimization-modulo-theories subsystem).
 
 **Used by**: optimization-modulo-theories (best-effort
 refinement, weighted-soft-constraint solving).

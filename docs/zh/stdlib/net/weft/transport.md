@@ -4,7 +4,7 @@ title: Transport — 字节双工协议
 description: "WeftTransport — 带有可取消读取的抽象字节双工协议，为 TcpStream 提供毯式实现，并作为纯 TCP、TLS、UDS、vsock 及未来 QUIC 双向流载体的基础。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "2baba98d3e431278"
+canonicalSha256: "42134df461ee5f7d"
 slug: "/zh/docs/stdlib/net/weft/transport"
 ---
 
@@ -21,18 +21,25 @@ public type WeftTransport is protocol {
     /// 用于日志记录、追踪和访问列表的对端地址。
     fn peer_addr(&self) -> Result<SocketAddr, IoError>;
 
+    /// 执行一次非阻塞读取尝试。返回 `Pending` 时必须保持 `buf` 不变并请求再次轮询，
+    /// 以便在两次尝试之间保持取消信号与截止时间可见。
+    fn poll_transport_read(&mut self, cx: &mut Context, buf: &mut List<Byte>) -> Poll<Result<Int, IoError>>;
+
     /// 可取消的读取。外层 Result 为取消通道；
     /// 内层 Result 为正常读取结果。连接流水线通过此方法
     /// 驱动读取，使监听器的关闭令牌能够在有界时间内到达可用读取操作。
     async fn read_cancellable(
         &mut self,
-        buf: &mut List<Int>,
+        buf: &mut List<Byte>,
         token: &CancellationToken,
     ) -> Result<Result<Int, IoError>, CancellationError>;
 
     /// 写入 — 可能是部分写入；连接流水线会不断重试，
     /// 直到 `buf` 完全写空为止。
     async fn write_async(&mut self, buf: &List<Byte>) -> Result<Int, IoError>;
+
+    /// 接管帧的所有权，并在全部字节写入完成后返回成功。
+    async fn write_frame(&mut self, bytes: List<Byte>) -> Result<(), IoError>;
 
     /// 半关闭写入方向。对于没有实质性关闭语义的传输
     /// （vsock 回环、内存模拟），允许空操作。
@@ -56,7 +63,7 @@ implement WeftTransport for TcpStream {
 
     async fn read_cancellable(
         &mut self,
-        buf: &mut List<Int>,
+        buf: &mut List<Byte>,
         token: &CancellationToken,
     ) -> Result<Result<Int, IoError>, CancellationError> {
         TcpStream.read_cancellable(self, buf, token).await

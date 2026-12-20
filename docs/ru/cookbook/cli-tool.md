@@ -3,7 +3,7 @@ title: Создание CLI-утилиты
 description: Аргументы, подкоманды, конфигурация, вывод ошибок.
 locale: "ru"
 canonicalId: "cookbook/cli-tool"
-canonicalSha256: "d66cdc87da1e135e"
+canonicalSha256: "e3b98b77082b299c"
 slug: "/ru/docs/cookbook/cli-tool"
 ---
 
@@ -170,7 +170,7 @@ fn main() {
 mount term.widget.{Spinner, SpinnerFrames};
 
 async fn slow_task() {
-    let mut spin = Spinner.new().frames(&SpinnerFrames.Dots);
+    let mut spin = Spinner.new(SpinnerFrames.dots());
     spin.start(&"loading");
     let result = heavy_compute().await;
     spin.stop(&f"done in {result.elapsed:?}");

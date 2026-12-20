@@ -3,7 +3,7 @@ title: HTTP/3-сервер
 description: Привязка UDP-конечной точки и обработка запросов с помощью колбэка или асинхронного обработчика HTTP/3.
 locale: "ru"
 canonicalId: "cookbook/h3-server"
-canonicalSha256: "77976adaeaff0487"
+canonicalSha256: "898344ed1a062135"
 slug: "/ru/docs/cookbook/h3-server"
 ---
 
@@ -113,7 +113,7 @@ server.run(|req: H3Request| async move {
         // ответа — это `List<Byte>`, передаваемый в `ok` заранее, поэтому
         // замыканию нечего передавать в качестве писателя. Блок ниже показывает,
         // какую форму МОГ БЫ иметь потоковый API; он не компилируется.
-        H3Response.ok()
+        H3Response.ok(List.new())
             .with_header(f"content-type", f"text/event-stream")
             .streaming(|mut writer| async move {
                 let mut i: Int = 0;

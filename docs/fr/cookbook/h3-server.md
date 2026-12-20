@@ -3,7 +3,7 @@ title: "Serveur HTTP/3"
 description: "Lier un point de terminaison UDP et servir des requêtes avec un callback ou un gestionnaire HTTP/3 asynchrone."
 locale: "fr"
 canonicalId: "cookbook/h3-server"
-canonicalSha256: "77976adaeaff0487"
+canonicalSha256: "898344ed1a062135"
 slug: "/fr/docs/cookbook/h3-server"
 ---
 
@@ -113,7 +113,7 @@ server.run(|req: H3Request| async move {
         // corps de réponse est une `List<Byte>` passée à `ok` dès le départ, il n'y a donc
         // aucun écrivain à passer à une fermeture. Le bloc ci-dessous montre la
         // forme qu'AURAIT une surface de streaming ; il ne compile pas.
-        H3Response.ok()
+        H3Response.ok(List.new())
             .with_header(f"content-type", f"text/event-stream")
             .streaming(|mut writer| async move {
                 let mut i: Int = 0;

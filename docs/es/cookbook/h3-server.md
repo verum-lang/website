@@ -3,7 +3,7 @@ title: Servidor HTTP/3
 description: Vincula un punto final UDP y atiende peticiones con una función de retorno o un manejador HTTP/3 asíncrono.
 locale: "es"
 canonicalId: "cookbook/h3-server"
-canonicalSha256: "77976adaeaff0487"
+canonicalSha256: "898344ed1a062135"
 slug: "/es/docs/cookbook/h3-server"
 ---
 
@@ -112,7 +112,7 @@ server.run(|req: H3Request| async move {
         // cuerpo de respuesta es un `List<Byte>` entregado a `ok` de antemano, así que
         // no hay escritor que pasar a un cierre. El bloque de abajo es la
         // forma que TENDRÍA una superficie de flujo continuo; no compila.
-        H3Response.ok()
+        H3Response.ok(List.new())
             .with_header(f"content-type", f"text/event-stream")
             .streaming(|mut writer| async move {
                 let mut i: Int = 0;

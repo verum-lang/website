@@ -4,7 +4,7 @@ title: Створіть верифікований сервіс HTTP/3
 description: Наскрізний посібник — налаштування сертифіката TLS 1.3, запуск QUIC-сервера, обробка запитів, спостережуваність — на чистому стеку Verum warp.
 locale: "uk"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "814bdd1a562f61e3"
+canonicalSha256: "d5a4f74c06e0e10c"
 slug: "/uk/docs/tutorials/h3-service"
 ---
 
@@ -208,7 +208,7 @@ async fn handle_subscribe(mut req: H3Request) -> H3Response {
     // НЕ РЕАЛІЗОВАНО — дивіться застереження вище. `H3Response` не має
     // `.streaming(…)`: тілом є `List<Byte>`, що передається в `ok` одразу.
     // Цей блок показує форму, яку мав би такий інтерфейс.
-    H3Response.ok()
+    H3Response.ok(List.new())
         .with_header(f"content-type", f"text/event-stream")
         .with_header(f"cache-control", f"no-cache")
         .streaming(|mut writer| async move {

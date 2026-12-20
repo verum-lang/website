@@ -5,7 +5,7 @@ description: 基于能力与代际的引用（CBGR）—— Heap、Shared、分�
 status: partial
 locale: "zh"
 canonicalId: "stdlib/mem"
-canonicalSha256: "edc861432ae31345"
+canonicalSha256: "37eccb76aafd36ba"
 slug: "/zh/docs/stdlib/mem"
 ---
 
@@ -311,16 +311,16 @@ implement Layout {
 
 ```verum
 type AllocError is
-    | OutOfMemory      { requested: Int }
-    | InvalidSize      { size: Int }
-    | InvalidAlignment { alignment: Int }
-    | MmapFailed       { code: Int }
-    | MunmapFailed     { code: Int }
+    | OutOfMemory        { requested: Int }
+    | InvalidSize        { size: Int }
+    | InvalidAlignment   { alignment: Int }
+    | MmapFailed         { code: Int }
+    | MunmapFailed       { code: Int }
     | PageExhausted
-    | ThreadIdUnavailable
     | InvalidPointer
-    | CapacityOverflow { requested: Int }
-    | UnsupportedOs    { op: Text }
+    | CapacityOverflow   { requested: Int }
+    | UnsupportedOs      { op: Text }
+    | AllocationTooLarge { requested: Int, max_size: Int }
     ;
 
 e.message() -> Text          // 人类可读描述

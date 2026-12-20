@@ -4,7 +4,7 @@ title: Elm パターン
 description: 完全な非同期統合を備えた、Verum における Model / update / view / subscriptions。
 locale: "ja"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "41d1e488afecdc55"
+canonicalSha256: "076ce13202322195"
 slug: "/ja/docs/stdlib/term/concepts/elm-pattern"
 ---
 
@@ -76,7 +76,7 @@ public type Model is protocol {
 public type Command<Msg> is
     | Noop
     | Perform(fn() -> Msg)                          // 同期サンク
-    | Async(Heap<dyn Future<Output = Msg>>)         // 非同期 Future
+    | Async(Heap<dyn AppFuture<Msg>>)         // 非同期 Future
     | Batch(List<Command<Msg>>)                     // 並列ファンアウト
     | Sequence(List<Command<Msg>>)                  // 直列チェーン
     | Tick(Duration, fn() -> Msg)                   // 遅延サンク
@@ -115,7 +115,7 @@ public type Subscription<Msg> is
     | Interval(Duration, fn() -> Msg)
     | Every(Duration, fn(Instant) -> Msg)
     | Once(Duration, fn() -> Msg)
-    | StreamSub(Heap<dyn Stream<Item = Msg>>)
+    | StreamSub(Heap<dyn AppStream<Msg>>)
     | Batch(List<Subscription<Msg>>);
 ```
 

@@ -4,7 +4,7 @@ title: Le motif Elm
 description: "Modèle / mise à jour / vue / abonnements en Verum, avec intégration asynchrone complète."
 locale: "fr"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "41d1e488afecdc55"
+canonicalSha256: "076ce13202322195"
 slug: "/fr/docs/stdlib/term/concepts/elm-pattern"
 ---
 
@@ -90,7 +90,7 @@ Utilisez-la pour vider les tampons d'état, journaliser un résumé final, etc.
 public type Command<Msg> is
     | Noop
     | Perform(fn() -> Msg)                          // thunk synchrone
-    | Async(Heap<dyn Future<Output = Msg>>)         // future asynchrone
+    | Async(Heap<dyn AppFuture<Msg>>)         // future asynchrone
     | Batch(List<Command<Msg>>)                     // exécution parallèle en éventail
     | Sequence(List<Command<Msg>>)                  // chaîne séquentielle
     | Tick(Duration, fn() -> Msg)                   // thunk différé
@@ -130,7 +130,7 @@ public type Subscription<Msg> is
     | Interval(Duration, fn() -> Msg)
     | Every(Duration, fn(Instant) -> Msg)
     | Once(Duration, fn() -> Msg)
-    | StreamSub(Heap<dyn Stream<Item = Msg>>)
+    | StreamSub(Heap<dyn AppStream<Msg>>)
     | Batch(List<Subscription<Msg>>);
 ```
 

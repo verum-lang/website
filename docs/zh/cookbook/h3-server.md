@@ -3,7 +3,7 @@ title: HTTP/3 服务端
 description: 绑定 UDP 端点并通过回调或异步 HTTP/3 处理器提供请求服务。
 locale: "zh"
 canonicalId: "cookbook/h3-server"
-canonicalSha256: "77976adaeaff0487"
+canonicalSha256: "898344ed1a062135"
 slug: "/zh/docs/cookbook/h3-server"
 ---
 
@@ -92,7 +92,7 @@ server.run(|req: H3Request| async move {
         // `with_header`、`to_field_list` —— 且没有 `.streaming(…)`。
         // 响应体是预先交给 `ok` 的 `List<Byte>`，因此并没有可传给闭包的写入器。
         // 下面的代码块展示了流式接口“将会”呈现的形态；它无法通过编译。
-        H3Response.ok()
+        H3Response.ok(List.new())
             .with_header(f"content-type", f"text/event-stream")
             .streaming(|mut writer| async move {
                 let mut i: Int = 0;

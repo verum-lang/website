@@ -5,7 +5,7 @@ description: "7 層構成の TUI フレームワーク — raw I/O、イベン�
 status: partial
 locale: "ja"
 canonicalId: "stdlib/term"
-canonicalSha256: "f79d3c058b75305b"
+canonicalSha256: "83f294eaf5b02fe2"
 slug: "/ja/docs/stdlib/term"
 ---
 
@@ -420,7 +420,7 @@ Menu.new([
 // 選択範囲は `Maybe<(Int, Int)>` フィールドではなく、両者の間のスパンです。
 type TextInputState is {
     value: Text, cursor: Int, anchor: Int, scroll_offset: Int,
-    undo: List<Snapshot>, redo: List<Snapshot>, history_cap: Int,
+    undo: List<InputSnapshot>, redo: List<InputSnapshot>, history_cap: Int,
 };
 TextInput.new()
     .placeholder("type…")
@@ -522,7 +522,7 @@ quit()
 type Subscription<Msg> is None | Interval(Duration, fn() -> Msg)
                    | Every(Duration, fn(Instant) -> Msg)
                    | Once(Duration, fn() -> Msg)
-                   | StreamSub(Heap<dyn Stream<Item = Msg>>)
+                   | StreamSub(Heap<dyn AppStream<Msg>>)
                    | Batch(List<Subscription<Msg>>);
 // こちらもフリー関数です。同名の Command ビルダーと衝突する場合は
 // 別名で `core.term.app` から再エクスポートされます:

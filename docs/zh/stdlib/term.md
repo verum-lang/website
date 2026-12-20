@@ -5,7 +5,7 @@ description: "7 层 TUI 框架 —— 原始 I/O、事件、样式、渲染、�
 status: partial
 locale: "zh"
 canonicalId: "stdlib/term"
-canonicalSha256: "f79d3c058b75305b"
+canonicalSha256: "83f294eaf5b02fe2"
 slug: "/zh/docs/stdlib/term"
 ---
 
@@ -421,7 +421,7 @@ Menu.new([
 // 两者之间的跨度，而不是 `Maybe<(Int, Int)>` 字段。
 type TextInputState is {
     value: Text, cursor: Int, anchor: Int, scroll_offset: Int,
-    undo: List<Snapshot>, redo: List<Snapshot>, history_cap: Int,
+    undo: List<InputSnapshot>, redo: List<InputSnapshot>, history_cap: Int,
 };
 TextInput.new()
     .placeholder("type…")
@@ -523,7 +523,7 @@ quit()
 type Subscription<Msg> is None | Interval(Duration, fn() -> Msg)
                    | Every(Duration, fn(Instant) -> Msg)
                    | Once(Duration, fn() -> Msg)
-                   | StreamSub(Heap<dyn Stream<Item = Msg>>)
+                   | StreamSub(Heap<dyn AppStream<Msg>>)
                    | Batch(List<Subscription<Msg>>);
 // 同样是自由函数。从 `core.term.app` 重导出时，凡是会与同名
 // Command 构建器冲突的名称均使用了别名：

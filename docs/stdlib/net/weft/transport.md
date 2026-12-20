@@ -19,19 +19,27 @@ public type WeftTransport is protocol {
     /// Peer address for logging, tracing, and access lists.
     fn peer_addr(&self) -> Result<SocketAddr, IoError>;
 
+    /// Perform one nonblocking read attempt. Pending must leave `buf`
+    /// unchanged and request another poll so cancellation and deadlines
+    /// remain observable between attempts.
+    fn poll_transport_read(&mut self, cx: &mut Context, buf: &mut List<Byte>) -> Poll<Result<Int, IoError>>;
+
     /// Cancellable read. Outer Result is the cancellation channel;
     /// inner Result is the normal read outcome. The connection
     /// pipeline drives this so the listener's shutdown token can
     /// reach available reads in bounded time.
     async fn read_cancellable(
         &mut self,
-        buf: &mut List<Int>,
+        buf: &mut List<Byte>,
         token: &CancellationToken,
     ) -> Result<Result<Int, IoError>, CancellationError>;
 
     /// Write — may be partial; the connection pipeline retries
     /// until `buf` is fully drained.
     async fn write_async(&mut self, buf: &List<Byte>) -> Result<Int, IoError>;
+
+    /// Take ownership of a frame and return success once every byte was written.
+    async fn write_frame(&mut self, bytes: List<Byte>) -> Result<(), IoError>;
 
     /// Half-close write direction. No-op permitted for transports
     /// without a meaningful shutdown (vsock loopback, in-memory mocks).
@@ -59,7 +67,7 @@ implement WeftTransport for TcpStream {
 
     async fn read_cancellable(
         &mut self,
-        buf: &mut List<Int>,
+        buf: &mut List<Byte>,
         token: &CancellationToken,
     ) -> Result<Result<Int, IoError>, CancellationError> {
         TcpStream.read_cancellable(self, buf, token).await
