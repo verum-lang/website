@@ -3,7 +3,7 @@ title: 診断コード
 description: 遭遇する可能性が最も高い診断コード、その意味、および一般的な原因。
 locale: "ja"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "b40e9f2cf6a40412"
+canonicalSha256: "8fcb74d95613521c"
 slug: "/ja/docs/reference/diagnostics"
 ---
 
@@ -171,7 +171,7 @@ mount core.collections.list.{NoSuchSymbol};  // error<E401>: cannot find `NoSuch
 
 | コード | 意味 |
 |------|---------|
-| `E400` | 型の不一致、メソッドの欠落、または未解決のレシーバ型 |
+| `E400` | 型の不一致 |
 | `E401` | 指定されたモジュール内に名前が見つからない。また、無効な代入またはキャスト |
 | `E402` | **モジュールが見つからない**。また、`Send` が実装されていない、および `Int`/`Float` の混在演算 |
 | `E403` | 無限（自己参照）型。また、`Sync` が実装されていない、および未定義の関数 |
@@ -196,6 +196,8 @@ mount core.collections.list.{NoSuchSymbol};  // error<E401>: cannot find `NoSuch
 | `E425` | 特殊化の重複 |
 | `E426` | 高階カインド境界が満たされていない |
 | `E429` | 常にマッチしなければならない位置における論駁可能（refutable）パターン |
+
+`E400` は、値・参照権限・呼び出し可能プロパティの型不一致に加え、メソッド呼び出しの型検査におけるメソッド欠落や未解決レシーバ型のエラーも扱います。
 
 ### `E429` — パターンは必ずマッチしなければならない {#e429-the-pattern-has-to-match}
 

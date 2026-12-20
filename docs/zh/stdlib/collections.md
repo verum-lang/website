@@ -296,7 +296,7 @@ xs.split_last()  -> Maybe<(&T, &[T])>
 ```verum
 xs.iter()                 // ListIter<T>      惰性，Item = &T
 xs.iter_mut()             // ListIterMut<T>   惰性，Item = &mut T
-xs.into_iter()            // IntoList<T>      惰性，Item = T；消费 xs
+xs.into_iter()            // IntoList<T>      惰性，Item = T; 消费 xs
 xs.drain(start, end)      // Drain<T> 拥有被移除范围的所有权，Item = T
 
 xs.chunks(n)              // List<List<T>>    已物化（MATERIALISED）

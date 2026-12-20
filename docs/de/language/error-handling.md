@@ -4,7 +4,7 @@ title: Fehlerbehandlung
 description: "Verum-Dokumentation: Fehlerbehandlung."
 locale: "de"
 canonicalId: "language/error-handling"
-canonicalSha256: "1f9350f3c9d0d1e4"
+canonicalSha256: "9932e2b9c3ecf5f3"
 slug: "/de/docs/language/error-handling"
 ---
 
@@ -167,7 +167,7 @@ let mut breaker = CircuitBreaker.new(CircuitBreakerConfig {
     half_open_max_calls: 1,
 });
 
-// Der Breaker UMSCHLIESST den Aufruf nicht — es gibt kein `breaker.call(f)`.
+// Der Breaker umschließt Closures nicht direkt — prüfen Sie die Zulässigkeit vor dem Aufruf.
 // Er beantwortet, ob ein Aufruf zulässig ist, und wird darüber informiert, wie der Aufruf ausging.
 async fn call_remote() -> Result<Data, Error> {
     if !breaker.is_call_allowed() {

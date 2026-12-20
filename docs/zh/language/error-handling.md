@@ -4,7 +4,7 @@ title: 错误处理
 description: "Verum 文档：错误处理。"
 locale: "zh"
 canonicalId: "language/error-handling"
-canonicalSha256: "1f9350f3c9d0d1e4"
+canonicalSha256: "9932e2b9c3ecf5f3"
 slug: "/zh/docs/language/error-handling"
 ---
 
@@ -166,7 +166,7 @@ let mut breaker = CircuitBreaker.new(CircuitBreakerConfig {
     half_open_max_calls: 1,
 });
 
-// 熔断器不直接包裹调用——没有 `breaker.call(f)`。
+// 熔断器不直接包裹闭包——在调用前先检查是否允许执行。
 // 它负责回答当前是否允许调用，并接收调用结果的反馈。
 async fn call_remote() -> Result<Data, Error> {
     if !breaker.is_call_allowed() {

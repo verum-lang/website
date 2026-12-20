@@ -4,7 +4,7 @@ title: Manejo de errores
 description: "Documentación de Verum: Manejo de errores."
 locale: "es"
 canonicalId: "language/error-handling"
-canonicalSha256: "1f9350f3c9d0d1e4"
+canonicalSha256: "9932e2b9c3ecf5f3"
 slug: "/es/docs/language/error-handling"
 ---
 
@@ -219,7 +219,7 @@ let mut breaker = CircuitBreaker.new(CircuitBreakerConfig {
     half_open_max_calls: 1,
 });
 
-// El interruptor no ENVUELVE la llamada — no existe `breaker.call(f)`.
+// El interruptor no envuelve clausuras directamente: comprueba la disponibilidad antes de la llamada.
 // Responde si una llamada está permitida y se le informa cómo resultó la llamada.
 async fn call_remote() -> Result<Data, Error> {
     if !breaker.is_call_allowed() {

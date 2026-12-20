@@ -3,7 +3,7 @@ title: "`Interval` を使った処理のスケジューリング"
 description: "ティックベースのスケジューリング、cron 風の定期実行、およびジッター。"
 locale: "ja"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "ec4f7b9df97d99a4"
+canonicalSha256: "29ff9edf99ca477d"
 slug: "/ja/docs/cookbook/scheduler"
 ---
 
@@ -30,30 +30,17 @@ async fn heartbeat() using [Logger] {
 
 ### 「遅延ティックのキャッチアップ」の挙動 {#catch-up-on-missed-ticks-behaviour}
 
-:::caution{title="未実装"}
-`MissedTickBehavior` と `set_missed_tick_behavior` は存在しません（推測ではなく計測に基づく事実として、ソースツリー内の出現回数はゼロです）。`Interval` 自体は実装されており（`core/async/interval.vr:69`）、`new(period)` と `tick()` を備えていますが、遅延時の挙動を設定することはできません。その代わり、`tick()` は前回から経過した周期数を **報告（REPORT）** します（通常は 1 ですが、呼び出し側が遅れて 1 つ以上のティックを取りこぼした場合はより大きな値を返します）。したがって、追いつくかスキップするかは呼び出し側が決定します。
+`Interval`（`core.async.interval`）は `Interval.new(period)`、`Interval.immediate(period)`、`tick()`、`period()`、および `reset()` を提供します。欠落ティックのポリシーを設定するセッター（`set_missed_tick_behavior`）は存在しません。代わりに `tick()` が前回のティックから経過した周期数（予定どおりなら `1`、遅延時は `1` より大きい値）を返すため、呼び出し側は滞留をスキップするか、欠落した各周期を再生するか、あるいは現在時刻から周期をリセットするかを直接選択できます:
 
 ```verum
 let mut ticker = Interval.new(100.millis());
-let missed = ticker.tick();           // 定刻どおりなら 1、遅れている場合は >1
-if missed > 1 { /* 未処理分をスキップするか再実行するか — 呼び出し側の選択 */ }
+let elapsed = ticker.tick();    // 予定どおりなら 1、遅延時は >1
+if elapsed > 1 {
+    // 滞留をスキップ（1 回のみ処理）、イベントソーシング向けに `elapsed` 回
+    // ループ再生、または現在時刻からスケジュールをリセット:
+    ticker.reset();
+}
 ```
-
-以下の表は、設定可能なポリシーを導入する場合に想定される設計案を示したものです。
-:::
-
-```verum
-let mut ticker = Interval.new(100.millis());
-ticker.set_missed_tick_behavior(MissedTickBehavior.Skip);
-```
-
-| `MissedTickBehavior` | 複数のティックを取りこぼした場合の動作 |
-|---|---|
-| `Burst` | 取りこぼしたすべてのティックを連続して即座に発火させる |
-| `Delay` | 取りこぼした分をスキップし、現在時刻を起点に再開する |
-| `Skip`（デフォルト） | 取りこぼした分をスキップし、元のスケジュールを維持する |
-
-すべてのティックが重要となるイベントソーシングでは `Burst` を、回数よりも最新性が重要となるステータス更新では `Skip` を選択します。
 
 ### 複数のスケジュールを並行実行する {#running-several-schedules-concurrently}
 

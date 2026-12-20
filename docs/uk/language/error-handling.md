@@ -4,7 +4,7 @@ title: Обробка помилок
 description: "Документація Verum: Обробка помилок."
 locale: "uk"
 canonicalId: "language/error-handling"
-canonicalSha256: "1f9350f3c9d0d1e4"
+canonicalSha256: "9932e2b9c3ecf5f3"
 slug: "/uk/docs/language/error-handling"
 ---
 
@@ -166,7 +166,7 @@ let mut breaker = CircuitBreaker.new(CircuitBreakerConfig {
     half_open_max_calls: 1,
 });
 
-// Вимикач не ОБГОРТАЄ виклик — немає методу `breaker.call(f)`.
+// Вимикач не обгортає замикання напряму — перевіряйте готовність перед викликом.
 // Він відповідає, чи дозволено виклик, і отримує повідомлення про його результат.
 async fn call_remote() -> Result<Data, Error> {
     if !breaker.is_call_allowed() {

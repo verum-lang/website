@@ -212,7 +212,7 @@ let mut breaker = CircuitBreaker.new(CircuitBreakerConfig {
     half_open_max_calls: 1,
 });
 
-// The breaker does not WRAP the call — there is no `breaker.call(f)`.
+// The breaker does not wrap closures directly — check readiness before the call.
 // It answers whether a call is allowed and is told how the call went.
 async fn call_remote() -> Result<Data, Error> {
     if !breaker.is_call_allowed() {

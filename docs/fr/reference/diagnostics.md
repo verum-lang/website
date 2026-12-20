@@ -3,7 +3,7 @@ title: Codes de diagnostic
 description: Les codes de diagnostic que vous êtes le plus susceptible de rencontrer, leur signification et leurs causes habituelles.
 locale: "fr"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "b40e9f2cf6a40412"
+canonicalSha256: "8fcb74d95613521c"
 slug: "/fr/docs/reference/diagnostics"
 ---
 
@@ -213,7 +213,7 @@ propre au registre, car la deuxième signification est généralement celle que 
 
 | Code | Signification |
 |------|---------------|
-| `E400` | incompatibilité de types, méthode manquante ou type de receveur non résolu |
+| `E400` | incompatibilité de types |
 | `E401` | un nom est introuvable dans le module nommé ; également une affectation ou une conversion invalide |
 | `E402` | **module introuvable** ; également `Send` non implémenté, et arithmétique mixte `Int`/`Float` |
 | `E403` | type infini (autoréférentiel) ; également `Sync` non implémenté, et fonction non définie |
@@ -238,6 +238,8 @@ propre au registre, car la deuxième signification est généralement celle que 
 | `E425` | chevauchement de spécialisation |
 | `E426` | borne d’ordre supérieur (*higher-kinded*) non satisfaite |
 | `E429` | un motif réfutable dans une position qui doit toujours correspondre |
+
+`E400` couvre les incompatibilités de types sur les valeurs, les permissions de référence et les propriétés appelables, ainsi que les erreurs de méthode manquante et de receveur non résolu lors du typage des appels de méthodes.
 
 ### `E429` — le motif doit correspondre {#e429-the-pattern-has-to-match}
 

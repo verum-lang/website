@@ -29,37 +29,23 @@ the next tick still fires on schedule (not 50 ms later).
 
 ### "Catch up on missed ticks" behaviour
 
-:::caution{title="Not shipped"}
-`MissedTickBehavior` and `set_missed_tick_behavior` do not exist —
-measured, not guessed: zero occurrences in the tree.  `Interval` is real
-(`core/async/interval.vr:69`) with `new(period)` and `tick()`, but the
-behaviour is not configurable.  What it does instead is REPORT: `tick()`
-returns the number of periods elapsed since the last one — "normally 1, but
-can return more if the caller was slow and missed one or more ticks" — so
-the caller decides whether to catch up or skip.
+`Interval` (`core.async.interval`) provides `Interval.new(period)`,
+`Interval.immediate(period)`, `tick()`, `period()`, and `reset()`. There is no
+configurable missed-tick policy setter (`set_missed_tick_behavior` does not
+exist). Instead, `tick()` reports how many periods elapsed since the previous
+tick — `1` when on time, or greater than `1` when the caller fell behind — so
+the caller chooses directly whether to skip a backlog, replay each missed
+period, or reset the cadence from now:
 
 ```verum
 let mut ticker = Interval.new(100.millis());
-let missed = ticker.tick();           // 1 when on time, >1 when behind
-if missed > 1 { /* skip the backlog, or replay it — your choice */ }
+let elapsed = ticker.tick();    // 1 when on time, >1 when behind
+if elapsed > 1 {
+    // Skip the backlog (default by handling once), replay `elapsed` ticks
+    // in a loop for event-sourcing, or restart the schedule from now:
+    ticker.reset();
+}
 ```
-
-The table below is the shape a configurable policy would take.
-:::
-
-```verum
-let mut ticker = Interval.new(100.millis());
-ticker.set_missed_tick_behavior(MissedTickBehavior.Skip);
-```
-
-| `MissedTickBehavior` | What happens if multiple ticks are missed |
-|---|---|
-| `Burst` | fire all missed ticks back-to-back |
-| `Delay` | skip missed, restart from now |
-| `Skip` (default) | skip missed, keep original schedule |
-
-Pick `Burst` for event-sourcing where every tick matters; `Skip` for
-status updates where freshness matters more than count.
 
 ### Running several schedules concurrently
 

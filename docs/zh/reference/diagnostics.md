@@ -3,7 +3,7 @@ title: 诊断代码
 description: 您最常遇到的诊断代码、它们的含义以及通常的触发原因。
 locale: "zh"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "b40e9f2cf6a40412"
+canonicalSha256: "8fcb74d95613521c"
 slug: "/zh/docs/reference/diagnostics"
 ---
 
@@ -172,7 +172,7 @@ mount core.collections.list.{NoSuchSymbol};  // error<E401>: cannot find `NoSuch
 
 | 代码 | 含义 |
 |------|---------|
-| `E400` | 类型不匹配、缺失方法或无法解析的接收者类型 |
+| `E400` | 类型不匹配 |
 | `E401` | 在指定模块中未找到名称；也包括无效的赋值或类型转换 |
 | `E402` | **未找到模块**；也包括未实现 `Send`，以及 `Int`/`Float` 混合算术运算 |
 | `E403` | 无限（自引用）类型；也包括未实现 `Sync`，以及未定义函数 |
@@ -197,6 +197,8 @@ mount core.collections.list.{NoSuchSymbol};  // error<E401>: cannot find `NoSuch
 | `E425` | 特化重叠（specialization overlap） |
 | `E426` | 未满足高阶类型（higher-kinded）约束 |
 | `E429` | 在必须始终匹配的语法位置出现了可反驳模式（refutable pattern） |
+
+`E400` 涵盖值、引用权限与可调用属性的类型不匹配，以及方法调用类型检查中的缺失方法和无法解析的接收者类型错误。
 
 ### `E429` — 模式必须保证匹配 {#e429-the-pattern-has-to-match}
 

@@ -4,7 +4,7 @@ title: エラー処理
 description: "Verum ドキュメント: エラー処理。"
 locale: "ja"
 canonicalId: "language/error-handling"
-canonicalSha256: "1f9350f3c9d0d1e4"
+canonicalSha256: "9932e2b9c3ecf5f3"
 slug: "/ja/docs/language/error-handling"
 ---
 
@@ -166,7 +166,7 @@ let mut breaker = CircuitBreaker.new(CircuitBreakerConfig {
     half_open_max_calls: 1,
 });
 
-// ブレーカーは呼び出しをラップしない — `breaker.call(f)` は存在しない。
+// ブレーカーはクロージャを直接ラップしない — 呼び出し前に実行可否を確認する。
 // 呼び出しが許可されるかを答え、呼び出し結果の報告を受け取る。
 async fn call_remote() -> Result<Data, Error> {
     if !breaker.is_call_allowed() {

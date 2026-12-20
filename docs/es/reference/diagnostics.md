@@ -3,7 +3,7 @@ title: Códigos de diagnóstico
 description: Los códigos de diagnóstico que es más probable que encuentre, qué significan y qué suele causarlos.
 locale: "es"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "b40e9f2cf6a40412"
+canonicalSha256: "8fcb74d95613521c"
 slug: "/es/docs/reference/diagnostics"
 ---
 
@@ -216,7 +216,7 @@ propia del registro, porque el segundo significado suele ser el que encontrará:
 
 | Código | Significado |
 |--------|-------------|
-| `E400` | discordancia de tipos, método faltante o tipo de receptor sin resolver |
+| `E400` | discordancia de tipos |
 | `E401` | no se encuentra un nombre en el módulo nombrado; también una asignación o conversión inválida |
 | `E402` | **módulo no encontrado**; también `Send` no implementado y aritmética mixta `Int`/`Float` |
 | `E403` | tipo infinito (autorreferencial); también `Sync` no implementado y función no definida |
@@ -241,6 +241,8 @@ propia del registro, porque el segundo significado suele ser el que encontrará:
 | `E425` | solapamiento de especialización |
 | `E426` | cota de orden superior (*higher-kinded*) no satisfecha |
 | `E429` | un patrón refutable en una posición que debe coincidir siempre |
+
+`E400` cubre discordancias de tipos en valores, permisos de referencia y propiedades invocables, así como errores de método faltante y receptor sin resolver al comprobar llamadas a métodos.
 
 ### `E429` — el patrón tiene que coincidir {#e429-the-pattern-has-to-match}
 

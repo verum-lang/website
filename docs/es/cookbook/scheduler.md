@@ -3,7 +3,7 @@ title: "Programación de tareas con `Interval`"
 description: "Programación basada en ticks, recurrencia tipo cron y jitter."
 locale: "es"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "ec4f7b9df97d99a4"
+canonicalSha256: "29ff9edf99ca477d"
 slug: "/es/docs/cookbook/scheduler"
 ---
 
@@ -34,37 +34,23 @@ más tarde).
 
 ### Comportamiento de «recuperación de ticks perdidos» {#catch-up-on-missed-ticks-behaviour}
 
-:::caution{title="No implementado"}
-`MissedTickBehavior` y `set_missed_tick_behavior` no existen —
-comprobado, no estimado: cero apariciones en el árbol de código. `Interval` es real
-(`core/async/interval.vr:69`) con `new(period)` y `tick()`, pero el
-comportamiento no es configurable. Lo que hace en su lugar es INFORMAR: `tick()`
-devuelve el número de periodos transcurridos desde el último — «normalmente 1, pero
-puede devolver más si quien llama fue lento y perdió uno o más ticks» — para que
-quien llama decida si recuperarlos o saltarlos.
+`Interval` (`core.async.interval`) proporciona `Interval.new(period)`,
+`Interval.immediate(period)`, `tick()`, `period()` y `reset()`. No existe un
+método configurable de política para ticks perdidos (`set_missed_tick_behavior`
+no existe). En su lugar, `tick()` devuelve cuántos periodos transcurrieron desde
+el tick anterior — `1` cuando llega a tiempo, o mayor que `1` cuando el llamador
+se retrasó — de modo que el llamador decide directamente si omitir el retraso,
+reproducir cada periodo perdido o reiniciar la cadencia desde ahora:
 
 ```verum
 let mut ticker = Interval.new(100.millis());
-let missed = ticker.tick();           // 1 si va a tiempo, >1 si va atrasado
-if missed > 1 { /* salta el retraso o reprodúcelo: tú decides */ }
+let elapsed = ticker.tick();    // 1 a tiempo, >1 con retraso
+if elapsed > 1 {
+    // Omita el atraso (procesando una vez), reproduzca `elapsed` ticks en un
+    // bucle para event-sourcing o reinicie la programación desde ahora:
+    ticker.reset();
+}
 ```
-
-La tabla siguiente muestra la forma que tendría una política configurable.
-:::
-
-```verum
-let mut ticker = Interval.new(100.millis());
-ticker.set_missed_tick_behavior(MissedTickBehavior.Skip);
-```
-
-| `MissedTickBehavior` | Qué ocurre si se pierden varios ticks |
-|---|---|
-| `Burst` | dispara todos los ticks perdidos uno tras otro |
-| `Delay` | omite los perdidos y reinicia desde ahora |
-| `Skip` (predeterminado) | omite los perdidos y mantiene el calendario original |
-
-Elige `Burst` para *event-sourcing* donde cada tick importa; `Skip` para
-actualizaciones de estado donde importa más la frescura que el recuento.
 
 ### Ejecutar varias programaciones de forma concurrente {#running-several-schedules-concurrently}
 

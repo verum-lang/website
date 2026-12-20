@@ -3,7 +3,7 @@ title: "Aufgabenplanung mit `Interval`"
 description: "Tick-basiertes Scheduling, Cron-ähnliche Wiederholung und Jitter."
 locale: "de"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "ec4f7b9df97d99a4"
+canonicalSha256: "29ff9edf99ca477d"
 slug: "/de/docs/cookbook/scheduler"
 ---
 
@@ -34,39 +34,24 @@ der Tick ausgelöst wurde. Das Intervall ist präzise: Wenn `tick().await`
 
 ### „Verpasste Ticks nachholen“-Verhalten {#catch-up-on-missed-ticks-behaviour}
 
-:::caution{title="Nicht enthalten"}
-`MissedTickBehavior` und `set_missed_tick_behavior` existieren nicht —
-gemessen, nicht geraten: null Treffer im Codebaum. `Interval` existiert
-wirklich (`core/async/interval.vr:69`) mit `new(period)` und `tick()`, aber
-das Verhalten ist nicht konfigurierbar. Stattdessen BERICHTET es: `tick()`
-gibt die Anzahl der seit dem letzten Aufruf verstrichenen Perioden zurück —
-„normalerweise 1, kann aber mehr zurückgeben, wenn der Aufrufer langsam war
-und einen oder mehrere Ticks verpasst hat“ —, sodass der Aufrufer selbst
-entscheidet, ob nachgeholt oder übersprungen wird.
+`Interval` (`core.async.interval`) stellt `Interval.new(period)`,
+`Interval.immediate(period)`, `tick()`, `period()` und `reset()` bereit. Es
+gibt keinen konfigurierbaren Setter für verpasste Ticks
+(`set_missed_tick_behavior` existiert nicht). Stattdessen meldet `tick()`, wie
+viele Perioden seit dem vorherigen Tick vergangen sind — `1` bei rechtzeitigem
+Aufruf oder mehr als `1` bei Rückstand — sodass der Aufrufer direkt entscheiden
+kann, den Rückstand zu überspringen, jede verpasste Periode nachzuholen oder
+den Takt ab sofort neu zu starten:
 
 ```verum
 let mut ticker = Interval.new(100.millis());
-let missed = ticker.tick();           // 1 wenn pünktlich, >1 bei Rückstand
-if missed > 1 { /* Rückstand überspringen oder abspielen — Ihre Wahl */ }
+let elapsed = ticker.tick();    // 1 im Takt, >1 im Rückstand
+if elapsed > 1 {
+    // Rückstand überspringen (einmal verarbeiten), `elapsed` Ticks für
+    // Event-Sourcing nachholen oder den Zeitplan ab sofort neu starten:
+    ticker.reset();
+}
 ```
-
-Die folgende Tabelle zeigt die Form, die eine konfigurierbare Richtlinie
-hätte.
-:::
-
-```verum
-let mut ticker = Interval.new(100.millis());
-ticker.set_missed_tick_behavior(MissedTickBehavior.Skip);
-```
-
-| `MissedTickBehavior` | Was passiert, wenn mehrere Ticks verpasst wurden |
-|---|---|
-| `Burst` | alle verpassten Ticks unmittelbar hintereinander auslösen |
-| `Delay` | verpasste überspringen, ab jetzt neu starten |
-| `Skip` (Standard) | verpasste überspringen, ursprünglichen Zeitplan beibehalten |
-
-Wählen Sie `Burst` für Event-Sourcing, bei dem jeder Tick zählt; `Skip` für
-Statusaktualisierungen, bei denen Aktualität wichtiger ist als die Anzahl.
 
 ### Mehrere Zeitpläne nebenläufig ausführen {#running-several-schedules-concurrently}
 

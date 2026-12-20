@@ -3,7 +3,7 @@ title: "Planifier des tâches avec `Interval`"
 description: "Planification par battements, récurrence de type cron et gigue."
 locale: "fr"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "ec4f7b9df97d99a4"
+canonicalSha256: "29ff9edf99ca477d"
 slug: "/fr/docs/cookbook/scheduler"
 ---
 
@@ -33,37 +33,24 @@ le battement suivant se déclenche quand même à l'heure prévue (et non 50 ms 
 
 ### Comportement « rattrapage des battements manqués » {#catch-up-on-missed-ticks-behaviour}
 
-:::caution{title="Non livré"}
-`MissedTickBehavior` et `set_missed_tick_behavior` n'existent pas —
-mesuré, non supposé : zéro occurrence dans l'arborescence. `Interval` est réel
-(`core/async/interval.vr:69`) avec `new(period)` et `tick()`, mais le
-comportement n'est pas configurable. À la place, il SIGNALE : `tick()`
-renvoie le nombre de périodes écoulées depuis le dernier appel — « normalement 1, mais
-peut renvoyer davantage si l'appelant était lent et a manqué un ou plusieurs battements » — afin que
-l'appelant décide s'il faut rattraper ou ignorer.
+`Interval` (`core.async.interval`) fournit `Interval.new(period)`,
+`Interval.immediate(period)`, `tick()`, `period()` et `reset()`. Il n’existe
+pas de méthode configurable pour la politique de ticks manqués
+(`set_missed_tick_behavior` n’existe pas). À la place, `tick()` renvoie le
+nombre de périodes écoulées depuis le tick précédent — `1` à l’heure, ou plus
+de `1` en cas de retard — permettant à l’appelant de décider directement
+d’ignorer l’arriéré, de rejouer chaque période manquée ou de redémarrer la
+cadence à partir de maintenant :
 
 ```verum
 let mut ticker = Interval.new(100.millis());
-let missed = ticker.tick();           // 1 à l'heure, >1 en cas de retard
-if missed > 1 { /* ignorer l'arriéré ou le rejouer — à vous de choisir */ }
+let elapsed = ticker.tick();    // 1 à l'heure, >1 en retard
+if elapsed > 1 {
+    // Ignorez l'arriéré (un seul traitement), rejouez `elapsed` ticks en
+    // boucle pour l'event-sourcing, ou redémarrez l'horaire maintenant :
+    ticker.reset();
+}
 ```
-
-Le tableau ci-dessous montre la forme que prendrait une politique configurable.
-:::
-
-```verum
-let mut ticker = Interval.new(100.millis());
-ticker.set_missed_tick_behavior(MissedTickBehavior.Skip);
-```
-
-| `MissedTickBehavior` | Ce qui se passe si plusieurs battements sont manqués |
-|---|---|
-| `Burst` | déclencher tous les battements manqués coup sur coup |
-| `Delay` | ignorer les battements manqués, redémarrer à partir de maintenant |
-| `Skip` (par défaut) | ignorer les battements manqués, conserver le calendrier d'origine |
-
-Choisissez `Burst` pour le sourcing d'événements où chaque battement compte ; `Skip` pour
-les mises à jour d'état où la fraîcheur prime sur le décompte.
 
 ### Exécuter plusieurs planifications de manière concurrente {#running-several-schedules-concurrently}
 

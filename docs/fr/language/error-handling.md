@@ -4,7 +4,7 @@ title: "Gestion des erreurs"
 description: "Documentation de Verum : Gestion des erreurs."
 locale: "fr"
 canonicalId: "language/error-handling"
-canonicalSha256: "1f9350f3c9d0d1e4"
+canonicalSha256: "9932e2b9c3ecf5f3"
 slug: "/fr/docs/language/error-handling"
 ---
 
@@ -167,7 +167,7 @@ let mut breaker = CircuitBreaker.new(CircuitBreakerConfig {
     half_open_max_calls: 1,
 });
 
-// Le disjoncteur n'ENVELOPPE pas l'appel — il n'y a pas de `breaker.call(f)`.
+// Le disjoncteur n'enveloppe pas directement les fermetures — vérifiez l'autorisation avant l'appel.
 // Il indique si un appel est autorisé et reçoit le résultat de l'appel.
 async fn call_remote() -> Result<Data, Error> {
     if !breaker.is_call_allowed() {

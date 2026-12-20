@@ -410,10 +410,10 @@ async fn* stream_events() -> Event using [Ws] {
 }
 ```
 
-**Ein Generator deklariert den Typ, den er LIEFERT (`yield`), nicht den Typ, den er zurückgibt.**
+**Eine Generatorfunktion deklariert den Typ, den sie LIEFERT (`yield`), nicht den Typ, den sie zurückgibt.**
 `fn* fibonacci() -> Int` ist eine Funktion, deren Aufrufer einen
 `Iterator<Item = Int>` erhalten; das `-> Int` beschreibt ein einzelnes
-`yield`. Wer `-> Iterator<Int>` schreibt, sagt damit, dass der Generator
+`yield`. Wer `-> Iterator<Int>` schreibt, sagt damit, dass die Generatorfunktion
 ganze Iteratoren liefert.
 
 - `fn*` – synchroner Generator; deklarieren Sie `-> T`, Aufrufer

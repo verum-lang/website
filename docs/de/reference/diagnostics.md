@@ -3,7 +3,7 @@ title: Diagnosecodes
 description: Die Diagnosecodes, denen Sie am ehesten begegnen werden, was sie bedeuten und was sie normalerweise auslöst.
 locale: "de"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "b40e9f2cf6a40412"
+canonicalSha256: "8fcb74d95613521c"
 slug: "/de/docs/reference/diagnostics"
 ---
 
@@ -220,7 +220,7 @@ gewöhnlich jene ist, der Sie begegnen werden:
 
 | Code | Bedeutung |
 |------|---------|
-| `E400` | Typfehlanpassung, fehlende Methode oder unaufgelöster Empfängertyp |
+| `E400` | Typfehlanpassung |
 | `E401` | ein Name wird im benannten Modul nicht gefunden; außerdem eine ungültige Zuweisung oder Typumwandlung |
 | `E402` | **Modul nicht gefunden**; außerdem `Send` nicht implementiert und gemischte `Int`/`Float`-Arithmetik |
 | `E403` | unendlicher (selbstreferenzieller) Typ; außerdem `Sync` nicht implementiert und undefinierte Funktion |
@@ -245,6 +245,8 @@ gewöhnlich jene ist, der Sie begegnen werden:
 | `E425` | Überlappung von Spezialisierungen |
 | `E426` | Schranke höherer Art (Higher-Kinded Bound) nicht erfüllt |
 | `E429` | ein widerlegbares (refutables) Muster an einer Stelle, die immer passen muss |
+
+`E400` umfasst Typfehlanpassungen bei Werten, Referenzberechtigungen und Aufrufeigenschaften sowie fehlende Methoden und unaufgelöste Empfängertypen bei der Typprüfung von Methodenaufrufen.
 
 ### `E429` — das Muster muss passen {#e429-the-pattern-has-to-match}
 

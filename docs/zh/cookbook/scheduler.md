@@ -3,7 +3,7 @@ title: "使用 `Interval` 调度任务"
 description: "基于节拍的调度、类 cron 周期任务与抖动。"
 locale: "zh"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "ec4f7b9df97d99a4"
+canonicalSha256: "29ff9edf99ca477d"
 slug: "/zh/docs/cookbook/scheduler"
 ---
 
@@ -30,30 +30,17 @@ async fn heartbeat() using [Logger] {
 
 ### “补齐错过的节拍”行为 {#catch-up-on-missed-ticks-behaviour}
 
-:::caution{title="尚未发布"}
-`MissedTickBehavior` 和 `set_missed_tick_behavior` 并不存在——这是实测结果，而非猜测：源码树中出现次数为零。`Interval` 确实存在（`core/async/interval.vr:69`），提供 `new(period)` 与 `tick()`，但其行为不可配置。它的做法是**上报**数量：`tick()` 返回自上次以来经过的周期数——“正常为 1，但如果调用方较慢且错过了一个或多个节拍，则返回更大的值”——从而由调用方决定是补齐执行还是跳过。
+`Interval`（`core.async.interval`）提供 `Interval.new(period)`、`Interval.immediate(period)`、`tick()`、`period()` 与 `reset()`，不提供可配置的错过滴答策略设置方法（不存在 `set_missed_tick_behavior`）。相反，`tick()` 会直接返回自上次滴答以来经过的周期数——准时时为 `1`，落后时大于 `1`——调用方可以据此直接决定是跳过积压、按周期补放，还是从当前时刻重新开始计时：
 
 ```verum
 let mut ticker = Interval.new(100.millis());
-let missed = ticker.tick();           // 准时为 1，落后时 >1
-if missed > 1 { /* 跳过积压，或重放它们——由你决定 */ }
+let elapsed = ticker.tick();    // 准时时为 1，落后时 >1
+if elapsed > 1 {
+    // 跳过积压（仅处理一次）、在循环中重放 `elapsed` 个周期用于事件溯源，
+    // 或从当前时刻重置调度周期：
+    ticker.reset();
+}
 ```
-
-下表展示了可配置策略可能呈现的形态。
-:::
-
-```verum
-let mut ticker = Interval.new(100.millis());
-ticker.set_missed_tick_behavior(MissedTickBehavior.Skip);
-```
-
-| `MissedTickBehavior` | 当错过多个节拍时的行为 |
-|---|---|
-| `Burst` | 连续立即触发所有错过的节拍 |
-| `Delay` | 跳过错过的节拍，从当前时刻重新计时 |
-| `Skip`（默认） | 跳过错过的节拍，保持原始调度节奏 |
-
-对于每个节拍都至关重要的事件溯源场景，选择 `Burst`；对于新鲜度比次数更重要的状态更新场景，选择 `Skip`。
 
 ### 并发运行多个调度任务 {#running-several-schedules-concurrently}
 
