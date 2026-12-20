@@ -15,10 +15,11 @@ on:
 permissions:
   contents: read
 
-# Supersede PR checks, but let an accepted main deployment finish atomically.
+# Queue complete releases, including their live checks. A later push must
+# not replace an earlier build that is still waiting to publish.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  queue: max
 
 jobs:
   public-content:
@@ -53,7 +54,7 @@ jobs:
         run: python3 scripts/check-doc-freshness-labels.py
 
       - name: Test translation and route checks
-        run: node --test scripts/test-translations.mjs scripts/test-check-routes.js
+        run: node --test scripts/test-translations.mjs scripts/test-check-routes.js scripts/test-live-pages.mjs
 
       - name: Test Pages packaging and size checks
         run: python3 -B scripts/test-pages-artifact.py
@@ -99,6 +100,8 @@ jobs:
       needs.public-content.result == 'success' &&
       (inputs.archive == '' || needs.receive.result == 'success')
     name: Prepare verified site (Lumen + Prism)
+    outputs:
+      manifest: ${{ steps.fingerprint.outputs.sha256 }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7.0.1
@@ -114,7 +117,7 @@ jobs:
       - name: Install locked dependencies from registry.omnitron.dev
         if: inputs.archive == ''
         env:
-          OMNITRON_REGISTRY_READ_USER: ${{ vars.OMNITRON_REGISTRY_READ_USER || 'verum_website_ci' }}
+          OMNITRON_REGISTRY_READ_USER: ${{ vars.OMNITRON_REGISTRY_READ_USER }}
           OMNITRON_REGISTRY_READ_PASSWORD: ${{ secrets.OMNITRON_REGISTRY_READ_PASSWORD }}
         run: node .github/registry.ts
 
@@ -178,6 +181,12 @@ jobs:
           cp static/.nojekyll build/
           node scripts/check-routes.js
 
+      - name: Record the exact manifest for the live check
+        id: fingerprint
+        run: |
+          digest=$(sha256sum build/asset-manifest.json)
+          echo "sha256=${digest%% *}" >> "$GITHUB_OUTPUT"
+
       - name: Upload accepted Pages artifact
         uses: actions/upload-pages-artifact@v5.0.1
         with:
@@ -199,7 +208,11 @@ jobs:
 
   deploy:
     name: Deploy to GitHub Pages
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    # The optional receive job is skipped on push. Require the build itself
+    # to have passed all checks, including inspection of the uploaded tar.
+    if: >-
+      !cancelled() && needs.build.result == 'success' &&
+      github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -216,3 +229,25 @@ jobs:
       - name: Deploy verified artifact
         id: deployment
         uses: actions/deploy-pages@v5.0.1
+
+  verify-publication:
+    name: Verify verum-lang.org in all eight languages
+    needs: [build, deploy]
+    if: >-
+      !cancelled() && needs.build.result == 'success' &&
+      needs.deploy.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Compare the public site and search indexes to the uploaded build
+        env:
+          MANIFEST_SHA256: ${{ needs.build.outputs.manifest }}
+        run: node scripts/check-live-pages.mjs "$MANIFEST_SHA256"

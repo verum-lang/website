@@ -15,6 +15,18 @@ npm login --auth-type=legacy --registry=https://registry.omnitron.dev/
 pnpm install --frozen-lockfile
 ```
 
+## GitHub Pages
+
+Pushes to `main` enter a release queue. GitHub Actions installs the locked dependencies, builds the site, runs the browser suite, checks the Pages archive and deploys it to [verum-lang.org](https://verum-lang.org/). A failed build stops before deployment. The final job checks the live manifest against the exact upload and verifies the home, search and introductory pages, title indexes and Pagefind metadata in every language. A failed live check reports a problem with the deployed site and does not roll it back.
+
+The source build uses the dedicated registry reader `verum_website_ci`. Set `OMNITRON_REGISTRY_READ_USER` as an Actions variable and `OMNITRON_REGISTRY_READ_PASSWORD` as a repository Actions secret available to the build job. Keep the reader's package permissions in sync with the lockfile, including pnpm itself. Pull requests run public checks without using registry credentials.
+
+To rerun the deployment checks from the repository root, use Node.js with the SHA-256 digest of the deployed build's `asset-manifest.json`.
+
+```bash
+node scripts/check-live-pages.mjs "$MANIFEST_SHA256"
+```
+
 ## Development
 
 ```bash
@@ -45,7 +57,7 @@ omnitron stack start verum-docs dev --working-tree
 6. `python3 scripts/check-rendered-docs.py` — checks for leaked JSX/imports, validates table widths including row and column spans, and compares each rendered status panel with the metadata read by Lumen. The panel must follow the page title.
 7. `python3 scripts/check-pages-artifact.py` — checks the uncompressed Pages archive, including tar padding, against a 1,000,000,000-byte budget. CI also compares every file in the uploaded tar with the build before deployment.
 
-Run `node --test scripts/test-translations.mjs scripts/test-check-routes.js` and `python3 -B scripts/test-pages-artifact.py` to exercise the release checks with valid and deliberately invalid inputs. Set `LUMEN_OUT_DIR` to use a separate output directory for a full build and its checks.
+Run `node --test scripts/test-translations.mjs scripts/test-check-routes.js scripts/test-live-pages.mjs` and `python3 -B scripts/test-pages-artifact.py` to exercise the release checks with valid and deliberately invalid inputs. Set `LUMEN_OUT_DIR` to use a separate output directory for a full build and its checks.
 
 ## Search and rendering
 

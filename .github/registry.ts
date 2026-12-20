@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, writeFile, appendFile, unlink } from 'node:fs/promises';
 
 const registry = 'https://registry.omnitron.dev/';
-const user = process.env['OMNITRON_REGISTRY_READ_USER'] || 'website_ci';
+const user = process.env['OMNITRON_REGISTRY_READ_USER'] || 'verum_website_ci';
 const password = process.env['OMNITRON_REGISTRY_READ_PASSWORD'];
 const { RUNNER_TEMP, GITHUB_PATH } = process.env;
 delete process.env['OMNITRON_REGISTRY_READ_PASSWORD'];
