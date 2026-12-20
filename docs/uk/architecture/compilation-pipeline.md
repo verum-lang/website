@@ -4,7 +4,7 @@ title: Конвеєр компіляції
 description: Наскрізні фази компілятора Verum з архітектурою VBC-first — парсинг безпосередньо в AST, реєстрація метаданих, верифікація, семантичний аналіз, зниження до VBC, мономорфізація, виконання та компонування.
 locale: "uk"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "1a7f86fa5e58d30b"
+canonicalSha256: "479b27bb3ecbd360"
 slug: "/uk/docs/architecture/compilation-pipeline"
 ---
 
@@ -113,7 +113,7 @@ flowchart TD
 
 ## Фаза 1 — Лексичний аналіз і парсинг {#phase-1-lexical-parsing}
 
-- Токенізація через `verum_lexer` (ДКА, згенерований `logos`).
+- Токенізація через `verum_lexer` (власний рукописний сканер без сторонніх залежностей з обмеженим O(1) стеком).
 - Прогнозований рекурсивно-спускний парсинг через `verum_fast_parser`
   безпосередньо в AST компілятора (`verum_ast::Module`).
 - Виявлення точок входу (`main`, `@test`, `@bench`).

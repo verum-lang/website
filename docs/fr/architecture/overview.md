@@ -4,7 +4,7 @@ title: "Vue d’ensemble de l’architecture"
 description: "L’architecture en couches du compilateur Verum — VBC en premier, routage SMT par capacités et distinction des deux sens du terme « niveau »."
 locale: "fr"
 canonicalId: "architecture/overview"
-canonicalSha256: "a240a8df06cffd0b"
+canonicalSha256: "9d6f3ec49c00d75f"
 slug: "/fr/docs/architecture/overview"
 ---
 
@@ -43,7 +43,7 @@ flowchart TD
     end
 
     subgraph L1["Couche 1 — Analyse syntaxique"]
-        L1A["Chemin compilation : verum_lexer (logos) → verum_fast_parser → verum_ast"]
+        L1A["Chemin compilation : verum_lexer (scanner natif) → verum_fast_parser → verum_ast"]
         L1B["Chemin IDE : verum_parser · verum_syntax (arbre rouge-vert sans perte)"]
     end
 

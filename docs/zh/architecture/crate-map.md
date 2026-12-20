@@ -4,7 +4,7 @@ title: Crate 地图
 description: "Verum 文档：Crate 地图。"
 locale: "zh"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "2d4c4b1d01999516"
+canonicalSha256: "6f147fcc5f3a558c"
 slug: "/zh/docs/architecture/crate-map"
 ---
 
@@ -23,7 +23,7 @@ Verum 编译器工作区中的每一个 crate——根 `Cargo.toml` 中声明的
 
 | Crate | 用途 | 关键文件 |
 |-------|---------|-----------|
-| `verum_lexer`        | 通过 `logos` 进行词法切分，以及面向 IDE 工具链的无损琐碎符号（trivia）词法分析。 | `token.rs`, `lexer.rs`, `lossless.rs` |
+| `verum_lexer`        | 零外部依赖、O(1) 有界栈帧的原生手写词法扫描器，以及面向 IDE 工具链的无损琐碎符号（trivia）词法分析。 | `scanner.rs`, `unicode_tables.rs`, `token.rs`, `lexer.rs`, `lossless.rs` |
 | `verum_fast_parser`  | 主递归下降解析器——直达 AST，零无损树开销。编译管线所使用的活跃解析器。 | `decl.rs`, `expr.rs`, `ty.rs`, `stmt.rs`, `pattern.rs`, `proof.rs`, `parser.rs`, `recovery.rs`, `attr_validation.rs`, `safe_interpolation.rs` |
 | `verum_parser`       | IDE 解析器：无损（`syntax_bridge::LosslessParser`）且增量（`IncrementalDocument`）。不在编译路径上——编译由 `verum_fast_parser` 负责——但被 `verum_lsp` 用于格式化、诊断与语义标记，同时也被 `vtest` 和集成测试使用。 | `syntax_bridge.rs`, `incremental.rs`, `ast_sink.rs`, `recovery_parser.rs` |
 | `verum_ast`          | AST 节点定义、元函数注册表（`meta_fn.rs`）以及结构化源码定义编码。 | `expr.rs`, `ty.rs`, `pattern.rs`, `decl.rs`, `meta_fn.rs`, `source_definition.rs` |

@@ -4,7 +4,7 @@ title: Visión general de la arquitectura
 description: "La arquitectura por capas del compilador de Verum: VBC como representación principal, SMT enrutado por capacidades y la distinción entre los dos sentidos de «nivel»."
 locale: "es"
 canonicalId: "architecture/overview"
-canonicalSha256: "a240a8df06cffd0b"
+canonicalSha256: "9d6f3ec49c00d75f"
 slug: "/es/docs/architecture/overview"
 ---
 
@@ -43,7 +43,7 @@ flowchart TD
     end
 
     subgraph L1["Capa 1 — Análisis sintáctico"]
-        L1A["Ruta de compilación: verum_lexer (logos) → verum_fast_parser → verum_ast"]
+        L1A["Ruta de compilación: verum_lexer (escáner nativo) → verum_fast_parser → verum_ast"]
         L1B["Ruta de IDE: verum_parser · verum_syntax (árbol rojo-verde sin pérdidas)"]
     end
 

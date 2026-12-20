@@ -4,7 +4,7 @@ title: Обзор архитектуры
 description: "Многослойная архитектура компилятора Verum — приоритет VBC, маршрутизация SMT по возможностям (capability-routed SMT) и разграничение двух значений термина «уровень» (tier)."
 locale: "ru"
 canonicalId: "architecture/overview"
-canonicalSha256: "a240a8df06cffd0b"
+canonicalSha256: "9d6f3ec49c00d75f"
 slug: "/ru/docs/architecture/overview"
 ---
 
@@ -64,7 +64,7 @@ flowchart TD
     end
 
     subgraph L1["Слой 1 — Разбор"]
-        L1A["Путь компиляции: verum_lexer (logos) → verum_fast_parser → verum_ast"]
+        L1A["Путь компиляции: verum_lexer (нативный сканер) → verum_fast_parser → verum_ast"]
         L1B["Путь IDE: verum_parser · verum_syntax (красно-зелёное дерево без потерь)"]
     end
 

@@ -57,7 +57,7 @@ flowchart TD
     end
 
     subgraph L1["Layer 1 — Parsing"]
-        L1A["Compile path: verum_lexer (logos) → verum_fast_parser → verum_ast"]
+        L1A["Compile path: verum_lexer (native scanner) → verum_fast_parser → verum_ast"]
         L1B["IDE path: verum_parser · verum_syntax (lossless red-green tree)"]
     end
 

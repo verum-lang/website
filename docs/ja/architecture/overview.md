@@ -4,7 +4,7 @@ title: "アーキテクチャ概要"
 description: "Verum コンパイラの階層型アーキテクチャ — VBC ファースト、ケイパビリティルーティング対応 SMT、および 2 つの意味の「ティア」の厳密な区別。"
 locale: "ja"
 canonicalId: "architecture/overview"
-canonicalSha256: "a240a8df06cffd0b"
+canonicalSha256: "9d6f3ec49c00d75f"
 slug: "/ja/docs/architecture/overview"
 ---
 
@@ -35,7 +35,7 @@ flowchart TD
     end
 
     subgraph L1["Layer 1 — 構文解析"]
-        L1A["コンパイルパス: verum_lexer (logos) → verum_fast_parser → verum_ast"]
+        L1A["コンパイルパス: verum_lexer (ネイティブスキャナー) → verum_fast_parser → verum_ast"]
         L1B["IDE パス: verum_parser · verum_syntax (ロスレス赤緑木)"]
     end
 

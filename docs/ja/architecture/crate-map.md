@@ -4,7 +4,7 @@ title: クレートマップ
 description: "Verum ドキュメンテーション：クレートマップ。"
 locale: "ja"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "2d4c4b1d01999516"
+canonicalSha256: "6f147fcc5f3a558c"
 slug: "/ja/docs/architecture/crate-map"
 ---
 
@@ -23,7 +23,7 @@ Verum コンパイラワークスペース内のすべてのクレート（ル�
 
 | クレート | 目的 | 主なファイル |
 |-------|---------|-----------|
-| `verum_lexer`        | `logos` による字句解析、および IDE ツール向けのロスレス・トリビア字句解析を提供します。 | `token.rs`, `lexer.rs`, `lossless.rs` |
+| `verum_lexer`        | 外部依存なし・O(1) 有界スタックフレームの独自手書きスキャナーによる字句解析、および IDE ツール向けのロスレス・トリビア字句解析を提供します。 | `scanner.rs`, `unicode_tables.rs`, `token.rs`, `lexer.rs`, `lossless.rs` |
 | `verum_fast_parser`  | メインの再帰下降パーサー — ロスレスツリーのオーバーヘッドなしで AST へ直接構文解析します。コンパイルパイプラインで使用されるアクティブなパーサーです。 | `decl.rs`, `expr.rs`, `ty.rs`, `stmt.rs`, `pattern.rs`, `proof.rs`, `parser.rs`, `recovery.rs`, `attr_validation.rs`, `safe_interpolation.rs` |
 | `verum_parser`       | IDE 用パーサー：ロスレス（`syntax_bridge::LosslessParser`）かつインクリメンタル（`IncrementalDocument`）。コンパイルパス上にはなく（コンパイルは `verum_fast_parser` が担当）、`verum_lsp` によるフォーマット・診断・セマンティックトークンのほか、`vtest` および統合テストで使用されます。 | `syntax_bridge.rs`, `incremental.rs`, `ast_sink.rs`, `recovery_parser.rs` |
 | `verum_ast`          | AST ノード定義、メタ関数レジストリ（`meta_fn.rs`）、および構造的ソース定義エンコーディングを提供します。 | `expr.rs`, `ty.rs`, `pattern.rs`, `decl.rs`, `meta_fn.rs`, `source_definition.rs` |

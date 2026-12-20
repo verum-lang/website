@@ -4,7 +4,7 @@ title: Architekturübersicht
 description: Die geschichtete Architektur des Verum-Compilers — VBC-first, fähigkeitsgeroutetes SMT und die klare Trennung der beiden Bedeutungen von „Stufe“.
 locale: "de"
 canonicalId: "architecture/overview"
-canonicalSha256: "a240a8df06cffd0b"
+canonicalSha256: "9d6f3ec49c00d75f"
 slug: "/de/docs/architecture/overview"
 ---
 
@@ -62,7 +62,7 @@ flowchart TD
     end
 
     subgraph L1["Schicht 1 — Parsing"]
-        L1A["Kompilierungspfad: verum_lexer (logos) → verum_fast_parser → verum_ast"]
+        L1A["Kompilierungspfad: verum_lexer (nativer Scanner) → verum_fast_parser → verum_ast"]
         L1B["IDE-Pfad: verum_parser · verum_syntax (verlustfreier Red-Green-Baum)"]
     end
 

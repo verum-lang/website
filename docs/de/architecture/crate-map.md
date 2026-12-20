@@ -4,7 +4,7 @@ title: Crate-Übersicht
 description: "Verum-Dokumentation: Crate-Übersicht."
 locale: "de"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "2d4c4b1d01999516"
+canonicalSha256: "6f147fcc5f3a558c"
 slug: "/de/docs/architecture/crate-map"
 ---
 
@@ -28,7 +28,7 @@ Verzeichnisstruktur.
 
 | Crate | Zweck | Wichtige Dateien |
 |-------|-------|------------------|
-| `verum_lexer`        | Tokenisierung über `logos` sowie verlustfreies Trivia-Lexing für IDE-Werkzeuge. | `token.rs`, `lexer.rs`, `lossless.rs` |
+| `verum_lexer`        | Nativer, handgeschriebener Scanner ohne externe Abhängigkeiten und mit O(1)-begrenzten Stack-Frames sowie verlustfreies Trivia-Lexing für IDE-Werkzeuge. | `scanner.rs`, `unicode_tables.rs`, `token.rs`, `lexer.rs`, `lossless.rs` |
 | `verum_fast_parser`  | Haupt-Recursive-Descent-Parser — Direkt-zu-AST ohne Overhead eines verlustfreien Baums. Der aktive Parser der Kompilierungspipeline. | `decl.rs`, `expr.rs`, `ty.rs`, `stmt.rs`, `pattern.rs`, `proof.rs`, `parser.rs`, `recovery.rs`, `attr_validation.rs`, `safe_interpolation.rs` |
 | `verum_parser`       | Der IDE-Parser: verlustfrei (`syntax_bridge::LosslessParser`) und inkrementell (`IncrementalDocument`). Nicht auf dem Kompilierungspfad — `verum_fast_parser` verantwortet die Kompilierung —, wird aber von `verum_lsp` für Formatierung, Diagnosen und semantische Tokens sowie von `vtest` und Integrationstests genutzt. | `syntax_bridge.rs`, `incremental.rs`, `ast_sink.rs`, `recovery_parser.rs` |
 | `verum_ast`          | AST-Knotendefinitionen, Meta-Funktions-Registry (`meta_fn.rs`) und strukturelle Quelldefinitions-Kodierung. | `expr.rs`, `ty.rs`, `pattern.rs`, `decl.rs`, `meta_fn.rs`, `source_definition.rs` |

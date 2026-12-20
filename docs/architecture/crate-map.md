@@ -23,7 +23,7 @@ rather than directory layout.
 
 | Crate | Purpose | Key files |
 |-------|---------|-----------|
-| `verum_lexer`        | Tokenisation via `logos`, plus lossless trivia lexing for IDE tooling. | `token.rs`, `lexer.rs`, `lossless.rs` |
+| `verum_lexer`        | Native zero-dependency hand-written scanner with O(1) bounded stack frames, plus lossless trivia lexing for IDE tooling. | `scanner.rs`, `unicode_tables.rs`, `token.rs`, `lexer.rs`, `lossless.rs` |
 | `verum_fast_parser`  | Main recursive-descent parser — direct-to-AST with zero lossless-tree overhead. The active parser used by the compilation pipeline. | `decl.rs`, `expr.rs`, `ty.rs`, `stmt.rs`, `pattern.rs`, `proof.rs`, `parser.rs`, `recovery.rs`, `attr_validation.rs`, `safe_interpolation.rs` |
 | `verum_parser`       | The IDE parser: lossless (`syntax_bridge::LosslessParser`) and incremental (`IncrementalDocument`). Not on the compilation path — `verum_fast_parser` owns compilation — but used by `verum_lsp` for formatting, diagnostics, and semantic tokens, as well as `vtest` and integration tests. | `syntax_bridge.rs`, `incremental.rs`, `ast_sink.rs`, `recovery_parser.rs` |
 | `verum_ast`          | AST node definitions, meta-function registry (`meta_fn.rs`), and structural source-definition encoding. | `expr.rs`, `ty.rs`, `pattern.rs`, `decl.rs`, `meta_fn.rs`, `source_definition.rs` |

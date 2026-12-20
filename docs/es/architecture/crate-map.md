@@ -4,7 +4,7 @@ title: Mapa de crates
 description: "Documentación de Verum: Mapa de crates."
 locale: "es"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "2d4c4b1d01999516"
+canonicalSha256: "6f147fcc5f3a558c"
 slug: "/es/docs/architecture/crate-map"
 ---
 
@@ -28,7 +28,7 @@ directorios.
 
 | Crate | Propósito | Archivos clave |
 |-------|-----------|----------------|
-| `verum_lexer`        | Tokenización mediante `logos`, además de análisis léxico de trivia sin pérdidas para herramientas de IDE. | `token.rs`, `lexer.rs`, `lossless.rs` |
+| `verum_lexer`        | Escáner nativo escrito a mano sin dependencias externas y con marcos de pila acotados O(1), además de análisis léxico de trivia sin pérdidas para herramientas de IDE. | `scanner.rs`, `unicode_tables.rs`, `token.rs`, `lexer.rs`, `lossless.rs` |
 | `verum_fast_parser`  | Analizador sintáctico principal por descenso recursivo: directo a AST sin sobrecarga de árbol sin pérdidas. Es el analizador activo utilizado por la canalización de compilación. | `decl.rs`, `expr.rs`, `ty.rs`, `stmt.rs`, `pattern.rs`, `proof.rs`, `parser.rs`, `recovery.rs`, `attr_validation.rs`, `safe_interpolation.rs` |
 | `verum_parser`       | El analizador sintáctico del IDE: sin pérdidas (`syntax_bridge::LosslessParser`) e incremental (`IncrementalDocument`). No está en la ruta de compilación —`verum_fast_parser` se encarga de la compilación—, pero lo utiliza `verum_lsp` para formateo, diagnósticos y tokens semánticos, así como `vtest` y las pruebas de integración. | `syntax_bridge.rs`, `incremental.rs`, `ast_sink.rs`, `recovery_parser.rs` |
 | `verum_ast`          | Definiciones de nodos del AST, registro de metafunciones (`meta_fn.rs`) y codificación estructural de definiciones fuente. | `expr.rs`, `ty.rs`, `pattern.rs`, `decl.rs`, `meta_fn.rs`, `source_definition.rs` |

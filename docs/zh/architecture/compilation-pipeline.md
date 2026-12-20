@@ -4,7 +4,7 @@ title: 编译管线
 description: Verum 以 VBC 为核心的编译器端到端阶段——直达 AST 解析、元编程注册、验证、语义分析、VBC 降级、单态化、执行与链接。
 locale: "zh"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "1a7f86fa5e58d30b"
+canonicalSha256: "479b27bb3ecbd360"
 slug: "/zh/docs/architecture/compilation-pipeline"
 ---
 
@@ -99,7 +99,7 @@ flowchart TD
 
 ## 阶段 1 — 词法分析与解析 {#phase-1-lexical-parsing}
 
-- 通过 `verum_lexer`（基于 `logos` 生成的 DFA）进行词法切分。
+- 通过 `verum_lexer`（零外部依赖、O(1) 有界栈帧的原生手写扫描器）进行词法切分。
 - 通过 `verum_fast_parser` 进行预测性递归下降解析，直接生成编译器 AST（`verum_ast::Module`）。
 - 入口点发现（`main`、`@test`、`@bench`）。
 

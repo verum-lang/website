@@ -4,7 +4,7 @@ title: Pipeline de compilation
 description: "Phases de bout en bout du compilateur VBC-first de Verum — analyse syntaxique directe vers l'AST, enregistrement méta, vérification, analyse sémantique, abaissement VBC, monomorphisation, exécution et édition de liens."
 locale: "fr"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "1a7f86fa5e58d30b"
+canonicalSha256: "479b27bb3ecbd360"
 slug: "/fr/docs/architecture/compilation-pipeline"
 ---
 
@@ -115,7 +115,7 @@ ni exécuter de VBC.
 
 ## Phase 1 — Analyse lexicale et syntaxique {#phase-1-lexical-parsing}
 
-- Tokenisation via `verum_lexer` (automate fini déterministe généré par logos).
+- Tokenisation via `verum_lexer` (analyseur lexical natif écrit à la main, sans dépendance externe et à pile bornée en O(1)).
 - Analyse syntaxique prédictive par descente récursive via `verum_fast_parser`
   directement vers l'AST du compilateur (`verum_ast::Module`).
 - Découverte des points d'entrée (`main`, `@test`, `@bench`).

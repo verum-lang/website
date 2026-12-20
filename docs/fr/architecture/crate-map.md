@@ -4,7 +4,7 @@ title: "Carte des crates"
 description: "Documentation Verum : Carte des crates."
 locale: "fr"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "2d4c4b1d01999516"
+canonicalSha256: "6f147fcc5f3a558c"
 slug: "/fr/docs/architecture/crate-map"
 ---
 
@@ -27,7 +27,7 @@ plutôt que l’organisation des répertoires.
 
 | Crate | Rôle | Fichiers clés |
 |-------|------|---------------|
-| `verum_lexer`        | Segmentation lexicale via `logos`, plus analyse lexicale sans perte des éléments triviaux pour l’outillage IDE. | `token.rs`, `lexer.rs`, `lossless.rs` |
+| `verum_lexer`        | Analyseur lexical natif écrit à la main, sans dépendance externe et à pile bornée en O(1), plus analyse lexicale sans perte des éléments triviaux pour l’outillage IDE. | `scanner.rs`, `unicode_tables.rs`, `token.rs`, `lexer.rs`, `lossless.rs` |
 | `verum_fast_parser`  | Parseur récursif descendant principal — directement vers l’AST sans surcoût d’arbre sans perte. Le parseur actif utilisé par le pipeline de compilation. | `decl.rs`, `expr.rs`, `ty.rs`, `stmt.rs`, `pattern.rs`, `proof.rs`, `parser.rs`, `recovery.rs`, `attr_validation.rs`, `safe_interpolation.rs` |
 | `verum_parser`       | Le parseur de l’IDE : sans perte (`syntax_bridge::LosslessParser`) et incrémental (`IncrementalDocument`). Absent du chemin de compilation — `verum_fast_parser` assure la compilation — mais utilisé par `verum_lsp` pour le formatage, les diagnostics et les jetons sémantiques, ainsi que par `vtest` et les tests d’intégration. | `syntax_bridge.rs`, `incremental.rs`, `ast_sink.rs`, `recovery_parser.rs` |
 | `verum_ast`          | Définitions des nœuds d’AST, registre des méta-fonctions (`meta_fn.rs`) et encodage structurel des définitions sources. | `expr.rs`, `ty.rs`, `pattern.rs`, `decl.rs`, `meta_fn.rs`, `source_definition.rs` |

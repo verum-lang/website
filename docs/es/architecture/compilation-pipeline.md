@@ -4,7 +4,7 @@ title: Canalización de compilación
 description: "Fases de extremo a extremo del compilador VBC-first de Verum: análisis sintáctico directo a AST, registro de meta, verificación, análisis semántico, reducción a VBC, monomorfización, ejecución y enlazado."
 locale: "es"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "1a7f86fa5e58d30b"
+canonicalSha256: "479b27bb3ecbd360"
 slug: "/es/docs/architecture/compilation-pipeline"
 ---
 
@@ -113,7 +113,7 @@ biblioteca estándar y comprueba los tipos sin generar ni ejecutar VBC.
 
 ## Fase 1 — Análisis léxico y sintáctico {#phase-1-lexical-parsing}
 
-- Tokenización mediante `verum_lexer` (DFA generado por `logos`).
+- Tokenización mediante `verum_lexer` (escáner nativo escrito a mano sin dependencias externas y con marcos de pila acotados O(1)).
 - Análisis sintáctico predictivo por descenso recursivo mediante `verum_fast_parser`
   directamente al AST del compilador (`verum_ast::Module`).
 - Descubrimiento de puntos de entrada (`main`, `@test`, `@bench`).

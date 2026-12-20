@@ -4,7 +4,7 @@ title: "架构概览"
 description: "Verum 编译器的分层架构——以 VBC（Verum 字节码）为核心、基于能力路由的 SMT，以及对“层级”两种含义的严格区分。"
 locale: "zh"
 canonicalId: "architecture/overview"
-canonicalSha256: "a240a8df06cffd0b"
+canonicalSha256: "9d6f3ec49c00d75f"
 slug: "/zh/docs/architecture/overview"
 ---
 
@@ -42,7 +42,7 @@ flowchart TD
     end
 
     subgraph L1["第 1 层 — 语法解析"]
-        L1A["编译路径：verum_lexer (logos) → verum_fast_parser → verum_ast"]
+        L1A["编译路径：verum_lexer (原生扫描器) → verum_fast_parser → verum_ast"]
         L1B["IDE 路径：verum_parser · verum_syntax（无损红绿树）"]
     end
 

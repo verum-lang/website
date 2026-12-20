@@ -108,7 +108,7 @@ generating or executing VBC.
 
 ## Phase 1 — Lexical & parsing
 
-- Tokenisation via `verum_lexer` (logos-generated DFA).
+- Tokenisation via `verum_lexer` (native zero-dependency hand-written scanner with O(1) bounded stack frames).
 - Predictive recursive-descent parsing via `verum_fast_parser` directly into
   the compiler AST (`verum_ast::Module`).
 - Entry-point discovery (`main`, `@test`, `@bench`).

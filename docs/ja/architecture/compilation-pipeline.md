@@ -4,7 +4,7 @@ title: コンパイルパイプライン
 description: Verum の VBC ファーストコンパイラのエンドツーエンドフェーズ — AST への直接構文解析、メタ登録、検証、意味解析、VBC 降格、単相化、実行、およびリンク。
 locale: "ja"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "1a7f86fa5e58d30b"
+canonicalSha256: "479b27bb3ecbd360"
 slug: "/ja/docs/architecture/compilation-pipeline"
 ---
 
@@ -99,7 +99,7 @@ flowchart TD
 
 ## フェーズ 1 — 字句解析および構文解析 {#phase-1-lexical-parsing}
 
-- `verum_lexer`（logos 生成 DFA）による字句解析。
+- `verum_lexer`（外部依存なし・O(1) 有界スタックフレームの独自手書きスキャナー）による字句解析。
 - `verum_fast_parser` による予測再帰下降構文解析でコンパイラ AST（`verum_ast::Module`）を直接構築。
 - エントリーポイントの発見（`main`、`@test`、`@bench`）。
 

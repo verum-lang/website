@@ -4,7 +4,7 @@ title: Огляд архітектури
 description: "Шарувата архітектура компілятора Verum — VBC-first підхід, маршрутизація SMT за можливостями та чітке розмежування двох значень терміна «рівень»."
 locale: "uk"
 canonicalId: "architecture/overview"
-canonicalSha256: "a240a8df06cffd0b"
+canonicalSha256: "9d6f3ec49c00d75f"
 slug: "/uk/docs/architecture/overview"
 ---
 
@@ -44,7 +44,7 @@ flowchart TD
     end
 
     subgraph L1["Шар 1 — Парсинг"]
-        L1A["Шлях компіляції: verum_lexer (logos) → verum_fast_parser → verum_ast"]
+        L1A["Шлях компіляції: verum_lexer (нативний сканер) → verum_fast_parser → verum_ast"]
         L1B["Шлях IDE: verum_parser · verum_syntax (безвтратне червоно-зелене дерево)"]
     end
 

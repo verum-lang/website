@@ -4,7 +4,7 @@ title: Конвейер компиляции
 description: Сквозные фазы VBC-ориентированного компилятора Verum — разбор напрямую в AST, метарегистрация, верификация, семантический анализ, понижение в VBC, мономорфизация, выполнение и компоновка.
 locale: "ru"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "1a7f86fa5e58d30b"
+canonicalSha256: "479b27bb3ecbd360"
 slug: "/ru/docs/architecture/compilation-pipeline"
 ---
 
@@ -112,7 +112,7 @@ MIR.
 
 ## Фаза 1 — Лексический анализ и разбор {#phase-1-lexical-parsing}
 
-- Токенизация через `verum_lexer` (ДКА, сгенерированный `logos`).
+- Токенизация через `verum_lexer` (собственный рукописный сканер без сторонних зависимостей с ограниченным O(1) стеком).
 - Предикативный разбор методом рекурсивного спуска через `verum_fast_parser` напрямую в
   AST компилятора (`verum_ast::Module`).
 - Обнаружение точек входа (`main`, `@test`, `@bench`).

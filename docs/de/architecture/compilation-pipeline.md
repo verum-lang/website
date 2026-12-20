@@ -4,7 +4,7 @@ title: Kompilierungspipeline
 description: "Durchgängige Phasen des VBC-first-Compilers von Verum — Direkt-zu-AST-Parsing, Meta-Registrierung, Verifikation, semantische Analyse, VBC-Lowering, Monomorphisierung, Ausführung und Linking."
 locale: "de"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "1a7f86fa5e58d30b"
+canonicalSha256: "479b27bb3ecbd360"
 slug: "/de/docs/architecture/compilation-pipeline"
 ---
 
@@ -115,7 +115,7 @@ erzeugen oder auszuführen.
 
 ## Phase 1 — Lexikalische Analyse & Parsing {#phase-1-lexical-parsing}
 
-- Tokenisierung über `verum_lexer` (von `logos` erzeugter DFA).
+- Tokenisierung über `verum_lexer` (nativer, handgeschriebener Scanner ohne externe Abhängigkeiten mit O(1)-begrenzten Stack-Frames).
 - Prädiktives Recursive-Descent-Parsing über `verum_fast_parser` direkt in
   den Compiler-AST (`verum_ast::Module`).
 - Erkennung von Einstiegspunkten (`main`, `@test`, `@bench`).

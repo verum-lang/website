@@ -4,7 +4,7 @@ title: Карта крейтов
 description: "Документация Verum: карта крейтов."
 locale: "ru"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "2d4c4b1d01999516"
+canonicalSha256: "6f147fcc5f3a558c"
 slug: "/ru/docs/architecture/crate-map"
 ---
 
@@ -27,7 +27,7 @@ slug: "/ru/docs/architecture/crate-map"
 
 | Крейт | Назначение | Ключевые файлы |
 |-------|------------|----------------|
-| `verum_lexer`        | Токенизация через `logos`, а также лексический анализ с сохранением пробелов и комментариев (trivia) для инструментов IDE. | `token.rs`, `lexer.rs`, `lossless.rs` |
+| `verum_lexer`        | Собственный рукописный сканер без сторонних зависимостей с ограниченным O(1) стеком, а также лексический анализ с сохранением пробелов и комментариев (trivia) для инструментов IDE. | `scanner.rs`, `unicode_tables.rs`, `token.rs`, `lexer.rs`, `lossless.rs` |
 | `verum_fast_parser`  | Основной парсер рекурсивного спуска — разбор напрямую в AST без накладных расходов на дерево без потерь. Активный парсер, используемый конвейером компиляции. | `decl.rs`, `expr.rs`, `ty.rs`, `stmt.rs`, `pattern.rs`, `proof.rs`, `parser.rs`, `recovery.rs`, `attr_validation.rs`, `safe_interpolation.rs` |
 | `verum_parser`       | Парсер для IDE: без потерь (`syntax_bridge::LosslessParser`) и инкрементальный (`IncrementalDocument`). Не участвует в тракте компиляции (им владеет `verum_fast_parser`), но используется `verum_lsp` для форматирования, диагностики и семантических токенов, а также в `vtest` и интеграционных тестах. | `syntax_bridge.rs`, `incremental.rs`, `ast_sink.rs`, `recovery_parser.rs` |
 | `verum_ast`          | Определения узлов AST, реестр метафункций (`meta_fn.rs`) и структурное кодирование определений исходного кода. | `expr.rs`, `ty.rs`, `pattern.rs`, `decl.rs`, `meta_fn.rs`, `source_definition.rs` |
