@@ -62,16 +62,169 @@ export function localeSwitchHref(route: string): string {
 }
 
 export interface SiteStrings {
-  skipToContent: string;
-  homeAria: string;
   mainNavAria: string;
   mobileNavTitle: string;
   openNav: string;
   closeNav: string;
-  browseSections: string;
   inThisSection: string;
   mobileDocNavAria: string;
   docSectionsAria: string;
+  searchButtonFull: string;
+  themeLabel: string;
+  themeChoose: string;
+  themeLight: string;
+  themeDark: string;
+  themeSystem: string;
+  themeCurrent: string;
+  localeAria: string;
+}
+
+export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
+  en: {
+    mainNavAria: 'Main navigation',
+    mobileNavTitle: 'Navigation',
+    openNav: 'Open navigation',
+    closeNav: 'Close navigation',
+    inThisSection: 'In this section',
+    mobileDocNavAria: 'Mobile documentation sections',
+    docSectionsAria: 'Documentation sections',
+    searchButtonFull: 'Search all documentation',
+    themeLabel: 'Color theme',
+    themeChoose: 'Choose color theme',
+    themeLight: 'Light',
+    themeDark: 'Dark',
+    themeSystem: 'System',
+    themeCurrent: 'current',
+    localeAria: 'Language',
+  },
+  ru: {
+    mainNavAria: 'Основная навигация',
+    mobileNavTitle: 'Навигация',
+    openNav: 'Открыть навигацию',
+    closeNav: 'Закрыть меню',
+    inThisSection: 'В этом разделе',
+    mobileDocNavAria: 'Разделы документации',
+    docSectionsAria: 'Разделы документации',
+    searchButtonFull: 'Искать по всей документации',
+    themeLabel: 'Тема оформления',
+    themeChoose: 'Выбрать тему оформления',
+    themeLight: 'Светлая',
+    themeDark: 'Тёмная',
+    themeSystem: 'Системная',
+    themeCurrent: 'текущая',
+    localeAria: 'Язык интерфейса',
+  },
+  uk: {
+    mainNavAria: 'Основна навігація',
+    mobileNavTitle: 'Навігація',
+    openNav: 'Відкрити навігацію',
+    closeNav: 'Закрити меню',
+    inThisSection: 'У цьому розділі',
+    mobileDocNavAria: 'Розділи документації',
+    docSectionsAria: 'Розділи документації',
+    searchButtonFull: 'Шукати по всій документації',
+    themeLabel: 'Тема оформлення',
+    themeChoose: 'Вибрати тему оформлення',
+    themeLight: 'Світла',
+    themeDark: 'Темна',
+    themeSystem: 'Системна',
+    themeCurrent: 'поточна',
+    localeAria: 'Мова інтерфейсу',
+  },
+  es: {
+    mainNavAria: 'Navegación principal',
+    mobileNavTitle: 'Navegación',
+    openNav: 'Abrir navegación',
+    closeNav: 'Cerrar menú',
+    inThisSection: 'En esta sección',
+    mobileDocNavAria: 'Secciones de documentación móvil',
+    docSectionsAria: 'Secciones de documentación',
+    searchButtonFull: 'Buscar en toda la documentación',
+    themeLabel: 'Tema de color',
+    themeChoose: 'Elegir tema de color',
+    themeLight: 'Claro',
+    themeDark: 'Oscuro',
+    themeSystem: 'Sistema',
+    themeCurrent: 'actual',
+    localeAria: 'Idioma',
+  },
+  fr: {
+    mainNavAria: 'Navigation principale',
+    mobileNavTitle: 'Navigation',
+    openNav: 'Ouvrir la navigation',
+    closeNav: 'Fermer le menu',
+    inThisSection: 'Dans cette section',
+    mobileDocNavAria: 'Sections de la documentation',
+    docSectionsAria: 'Sections de la documentation',
+    searchButtonFull: 'Rechercher dans toute la documentation',
+    themeLabel: 'Thème de couleur',
+    themeChoose: 'Choisir le thème de couleur',
+    themeLight: 'Clair',
+    themeDark: 'Sombre',
+    themeSystem: 'Système',
+    themeCurrent: 'actuel',
+    localeAria: 'Langue',
+  },
+  de: {
+    mainNavAria: 'Hauptnavigation',
+    mobileNavTitle: 'Navigation',
+    openNav: 'Navigation öffnen',
+    closeNav: 'Menü schließen',
+    inThisSection: 'In diesem Abschnitt',
+    mobileDocNavAria: 'Dokumentationsabschnitte',
+    docSectionsAria: 'Dokumentationsabschnitte',
+    searchButtonFull: 'Gesamte Dokumentation durchsuchen',
+    themeLabel: 'Farbschema',
+    themeChoose: 'Farbschema wählen',
+    themeLight: 'Hell',
+    themeDark: 'Dunkel',
+    themeSystem: 'System',
+    themeCurrent: 'aktuell',
+    localeAria: 'Sprache',
+  },
+  ja: {
+    mainNavAria: 'メインナビゲーション',
+    mobileNavTitle: 'ナビゲーション',
+    openNav: 'ナビゲーションを開く',
+    closeNav: 'メニューを閉じる',
+    inThisSection: 'このセクション内',
+    mobileDocNavAria: 'ドキュメントセクション',
+    docSectionsAria: 'ドキュメントセクション',
+    searchButtonFull: '全ドキュメントを検索',
+    themeLabel: 'カラーテーマ',
+    themeChoose: 'カラーテーマを選択',
+    themeLight: 'ライト',
+    themeDark: 'ダーク',
+    themeSystem: 'システム',
+    themeCurrent: '現在',
+    localeAria: '言語',
+  },
+  zh: {
+    mainNavAria: '主导航',
+    mobileNavTitle: '导航',
+    openNav: '打开导航',
+    closeNav: '关闭菜单',
+    inThisSection: '本节目录',
+    mobileDocNavAria: '文档栏目',
+    docSectionsAria: '文档栏目',
+    searchButtonFull: '搜索全部文档',
+    themeLabel: '配色主题',
+    themeChoose: '选择配色主题',
+    themeLight: '浅色',
+    themeDark: '深色',
+    themeSystem: '跟随系统',
+    themeCurrent: '当前',
+    localeAria: '语言',
+  },
+};
+
+// Keep static page copy in a separate literal so the client bundle can omit it.
+// Keep server-rendered copy separate so the browser only loads text used
+// by interactive controls. Each locale supplies every document label.
+export interface DocumentStrings {
+  skipToContent: string;
+  homeAria: string;
+  browseSections: string;
   onThisPage: string;
   pageOptions: string;
   pageSectionsAria: string;
@@ -85,14 +238,6 @@ export interface SiteStrings {
   next: string;
   readAsMarkdown: string;
   agentIndex: string;
-  searchButtonFull: string;
-  themeLabel: string;
-  themeChoose: string;
-  themeLight: string;
-  themeDark: string;
-  themeSystem: string;
-  themeCurrent: string;
-  localeAria: string;
   footerTagline: string;
   footerArchLink: string;
   footerNavAria: string;
@@ -104,21 +249,17 @@ export interface SiteStrings {
   areaColumn: string;
   limitationColumn: string;
   conformanceAriaPrefix: string;
-  conformanceStatuses: Record<string, [string, string]>;
+  conformanceStatuses: Record<
+    'complete' | 'stable' | 'partial' | 'regression-only' | 'undocumented' | 'unverified',
+    readonly [label: string, description: string]
+  >;
 }
 
-export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
+export const DOCUMENT_STRINGS: Record<SiteLocale, DocumentStrings> = {
   en: {
     skipToContent: 'Skip to content',
     homeAria: 'Verum home',
-    mainNavAria: 'Main navigation',
-    mobileNavTitle: 'Navigation',
-    openNav: 'Open navigation',
-    closeNav: 'Close navigation',
     browseSections: 'Browse sections',
-    inThisSection: 'In this section',
-    mobileDocNavAria: 'Mobile documentation sections',
-    docSectionsAria: 'Documentation sections',
     onThisPage: 'On this page',
     pageOptions: 'Page options',
     pageSectionsAria: 'Page sections',
@@ -132,14 +273,6 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
     next: 'Next',
     readAsMarkdown: 'Read as Markdown ↗',
     agentIndex: 'Agent index ↗',
-    searchButtonFull: 'Search all documentation',
-    themeLabel: 'Color theme',
-    themeChoose: 'Choose color theme',
-    themeLight: 'Light',
-    themeDark: 'Dark',
-    themeSystem: 'System',
-    themeCurrent: 'current',
-    localeAria: 'Language',
     footerTagline:
       'A systems language, bytecode and native execution platform, standard library, and verification toolchain designed together.',
     footerArchLink: 'Inspect the platform architecture →',
@@ -182,14 +315,7 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
   ru: {
     skipToContent: 'Перейти к содержимому',
     homeAria: 'Verum — главная',
-    mainNavAria: 'Основная навигация',
-    mobileNavTitle: 'Навигация',
-    openNav: 'Открыть навигацию',
-    closeNav: 'Закрыть меню',
     browseSections: 'Разделы сайта',
-    inThisSection: 'В этом разделе',
-    mobileDocNavAria: 'Разделы документации',
-    docSectionsAria: 'Разделы документации',
     onThisPage: 'На этой странице',
     pageOptions: 'Параметры страницы',
     pageSectionsAria: 'Разделы страницы',
@@ -203,14 +329,6 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
     next: 'Далее',
     readAsMarkdown: 'Открыть как Markdown ↗',
     agentIndex: 'Индекс для агентов ↗',
-    searchButtonFull: 'Искать по всей документации',
-    themeLabel: 'Тема оформления',
-    themeChoose: 'Выбрать тему оформления',
-    themeLight: 'Светлая',
-    themeDark: 'Тёмная',
-    themeSystem: 'Системная',
-    themeCurrent: 'текущая',
-    localeAria: 'Язык интерфейса',
     footerTagline:
       'Системный язык программирования, байткод и нативное исполнение, стандартная библиотека и инструментарий верификации как единая платформа.',
     footerArchLink: 'Изучить архитектуру платформы →',
@@ -253,14 +371,7 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
   uk: {
     skipToContent: 'Перейти до вмісту',
     homeAria: 'Verum — головна',
-    mainNavAria: 'Основна навігація',
-    mobileNavTitle: 'Навігація',
-    openNav: 'Відкрити навігацію',
-    closeNav: 'Закрити меню',
     browseSections: 'Розділи сайту',
-    inThisSection: 'У цьому розділі',
-    mobileDocNavAria: 'Розділи документації',
-    docSectionsAria: 'Розділи документації',
     onThisPage: 'На цій сторінці',
     pageOptions: 'Параметри сторінки',
     pageSectionsAria: 'Розділи сторінки',
@@ -274,14 +385,6 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
     next: 'Далі',
     readAsMarkdown: 'Відкрити як Markdown ↗',
     agentIndex: 'Індекс для агентів ↗',
-    searchButtonFull: 'Шукати по всій документації',
-    themeLabel: 'Тема оформлення',
-    themeChoose: 'Вибрати тему оформлення',
-    themeLight: 'Світла',
-    themeDark: 'Темна',
-    themeSystem: 'Системна',
-    themeCurrent: 'поточна',
-    localeAria: 'Мова інтерфейсу',
     footerTagline:
       'Системна мова програмування, байткод і нативне виконання, стандартна бібліотека та інструментарій верифікації як єдина платформа.',
     footerArchLink: 'Ознайомитися з архітектурою платформи →',
@@ -324,14 +427,7 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
   es: {
     skipToContent: 'Saltar al contenido',
     homeAria: 'Inicio de Verum',
-    mainNavAria: 'Navegación principal',
-    mobileNavTitle: 'Navegación',
-    openNav: 'Abrir navegación',
-    closeNav: 'Cerrar menú',
     browseSections: 'Explorar secciones',
-    inThisSection: 'En esta sección',
-    mobileDocNavAria: 'Secciones de documentación móvil',
-    docSectionsAria: 'Secciones de documentación',
     onThisPage: 'En esta página',
     pageOptions: 'Opciones de página',
     pageSectionsAria: 'Secciones de la página',
@@ -345,14 +441,6 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
     next: 'Siguiente',
     readAsMarkdown: 'Leer como Markdown ↗',
     agentIndex: 'Índice para agentes ↗',
-    searchButtonFull: 'Buscar en toda la documentación',
-    themeLabel: 'Tema de color',
-    themeChoose: 'Elegir tema de color',
-    themeLight: 'Claro',
-    themeDark: 'Oscuro',
-    themeSystem: 'Sistema',
-    themeCurrent: 'actual',
-    localeAria: 'Idioma',
     footerTagline:
       'Un lenguaje de sistemas, plataforma de ejecución en bytecode y nativa, biblioteca estándar y herramientas de verificación diseñadas conjuntamente.',
     footerArchLink: 'Explorar la arquitectura de la plataforma →',
@@ -395,14 +483,7 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
   fr: {
     skipToContent: 'Aller au contenu',
     homeAria: 'Accueil Verum',
-    mainNavAria: 'Navigation principale',
-    mobileNavTitle: 'Navigation',
-    openNav: 'Ouvrir la navigation',
-    closeNav: 'Fermer le menu',
     browseSections: 'Parcourir les sections',
-    inThisSection: 'Dans cette section',
-    mobileDocNavAria: 'Sections de la documentation',
-    docSectionsAria: 'Sections de la documentation',
     onThisPage: 'Sur cette page',
     pageOptions: 'Options de la page',
     pageSectionsAria: 'Sections de la page',
@@ -416,14 +497,6 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
     next: 'Suivant',
     readAsMarkdown: 'Lire en Markdown ↗',
     agentIndex: 'Index pour agents ↗',
-    searchButtonFull: 'Rechercher dans toute la documentation',
-    themeLabel: 'Thème de couleur',
-    themeChoose: 'Choisir le thème de couleur',
-    themeLight: 'Clair',
-    themeDark: 'Sombre',
-    themeSystem: 'Système',
-    themeCurrent: 'actuel',
-    localeAria: 'Langue',
     footerTagline:
       'Un langage système, un moteur d’exécution bytecode et natif, une bibliothèque standard et une chaîne de vérification conçus comme une seule plateforme.',
     footerArchLink: 'Explorer l’architecture de la plateforme →',
@@ -466,14 +539,7 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
   de: {
     skipToContent: 'Zum Inhalt springen',
     homeAria: 'Verum Startseite',
-    mainNavAria: 'Hauptnavigation',
-    mobileNavTitle: 'Navigation',
-    openNav: 'Navigation öffnen',
-    closeNav: 'Menü schließen',
     browseSections: 'Bereiche durchsuchen',
-    inThisSection: 'In diesem Abschnitt',
-    mobileDocNavAria: 'Dokumentationsabschnitte',
-    docSectionsAria: 'Dokumentationsabschnitte',
     onThisPage: 'Auf dieser Seite',
     pageOptions: 'Seitenoptionen',
     pageSectionsAria: 'Seitenabschnitte',
@@ -487,14 +553,6 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
     next: 'Weiter',
     readAsMarkdown: 'Als Markdown lesen ↗',
     agentIndex: 'Agenten-Index ↗',
-    searchButtonFull: 'Gesamte Dokumentation durchsuchen',
-    themeLabel: 'Farbschema',
-    themeChoose: 'Farbschema wählen',
-    themeLight: 'Hell',
-    themeDark: 'Dunkel',
-    themeSystem: 'System',
-    themeCurrent: 'aktuell',
-    localeAria: 'Sprache',
     footerTagline:
       'Eine Systemprogrammiersprache, Bytecode- und native Ausführungsplattform, Standardbibliothek und Verifikations-Toolchain aus einem Guss.',
     footerArchLink: 'Plattformarchitektur erkunden →',
@@ -537,14 +595,7 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
   ja: {
     skipToContent: '本文へスキップ',
     homeAria: 'Verum ホーム',
-    mainNavAria: 'メインナビゲーション',
-    mobileNavTitle: 'ナビゲーション',
-    openNav: 'ナビゲーションを開く',
-    closeNav: 'メニューを閉じる',
     browseSections: 'セクション一覧',
-    inThisSection: 'このセクション内',
-    mobileDocNavAria: 'ドキュメントセクション',
-    docSectionsAria: 'ドキュメントセクション',
     onThisPage: 'このページの内容',
     pageOptions: 'ページオプション',
     pageSectionsAria: 'ページ内セクション',
@@ -558,14 +609,6 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
     next: '次へ',
     readAsMarkdown: 'Markdown で表示 ↗',
     agentIndex: 'エージェント用インデックス ↗',
-    searchButtonFull: '全ドキュメントを検索',
-    themeLabel: 'カラーテーマ',
-    themeChoose: 'カラーテーマを選択',
-    themeLight: 'ライト',
-    themeDark: 'ダーク',
-    themeSystem: 'システム',
-    themeCurrent: '現在',
-    localeAria: '言語',
     footerTagline:
       'システムプログラミング言語、バイトコードおよびネイティブ実行基盤、標準ライブラリ、検証ツールチェーンを一体設計したプラットフォーム。',
     footerArchLink: 'プラットフォームアーキテクチャを見る →',
@@ -608,14 +651,7 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
   zh: {
     skipToContent: '跳至正文',
     homeAria: 'Verum 首页',
-    mainNavAria: '主导航',
-    mobileNavTitle: '导航',
-    openNav: '打开导航',
-    closeNav: '关闭菜单',
     browseSections: '浏览栏目',
-    inThisSection: '本节目录',
-    mobileDocNavAria: '文档栏目',
-    docSectionsAria: '文档栏目',
     onThisPage: '本页目录',
     pageOptions: '页面选项',
     pageSectionsAria: '页面章节',
@@ -629,14 +665,6 @@ export const SITE_STRINGS: Record<SiteLocale, SiteStrings> = {
     next: '下一页',
     readAsMarkdown: '以 Markdown 阅读 ↗',
     agentIndex: '智能体索引 ↗',
-    searchButtonFull: '搜索全部文档',
-    themeLabel: '配色主题',
-    themeChoose: '选择配色主题',
-    themeLight: '浅色',
-    themeDark: '深色',
-    themeSystem: '跟随系统',
-    themeCurrent: '当前',
-    localeAria: '语言',
     footerTagline:
       '一体化设计的系统编程语言、字节码与原生执行引擎、标准库以及形式化验证工具链平台。',
     footerArchLink: '查看平台架构 →',

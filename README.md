@@ -17,7 +17,7 @@ pnpm install --frozen-lockfile
 
 ## GitHub Pages
 
-Pushes to `main` enter a release queue. GitHub Actions installs the locked dependencies, builds the site, runs the browser suite, checks the Pages archive and deploys it to [verum-lang.org](https://verum-lang.org/). A failed build stops before deployment. The final job checks the live manifest against the exact upload and verifies the home, search and introductory pages, title indexes, Pagefind metadata, WebAssembly modules, language filters and the Japanese segmentation table. It also verifies a sample of full-text index and result files for each language. A failed live check reports a problem with the deployed site and does not roll it back.
+Pushes to `main` enter a release queue. GitHub Actions installs the locked dependencies, builds the site, runs the browser suite, checks the Pages archive and deploys it to [verum-lang.org](https://verum-lang.org/). A failed build stops before deployment. The final job checks the live manifest against the exact upload and verifies the home, search and introductory pages, their startup scripts and styles, title indexes, Pagefind metadata, WebAssembly modules, language filters and the Japanese segmentation table. It also verifies a sample of full-text index and result files for each language. A failed live check reports a problem with the deployed site and does not roll it back.
 
 The source build uses the dedicated registry reader `verum_website_ci`. Set `OMNITRON_REGISTRY_READ_USER` as an Actions variable and `OMNITRON_REGISTRY_READ_PASSWORD` as a repository Actions secret available to the build job. Keep the reader's package permissions in sync with the lockfile, including pnpm itself. Pull requests run public checks without using registry credentials.
 
@@ -60,6 +60,8 @@ omnitron stack start verum-docs dev --working-tree
 Run `node --test scripts/test-translations.mjs scripts/test-check-routes.js scripts/test-live-pages.mjs` and `python3 -B scripts/test-pages-artifact.py` to exercise the release checks with valid and deliberately invalid inputs. Set `LUMEN_OUT_DIR` to use a separate output directory for a full build and its checks.
 
 ## Search and rendering
+
+Mobile search checks start in a fresh browser context for each language, with and without a worker. Navigation has 13 seconds to reach DOMContentLoaded. The first full-text result must appear within 5 seconds of input. The Playwright attachment `search-startup` records the request timeline for each case, including failed starts.
 
 The current page language selects the Lumen search dialog, Pagefind index and title index. Exact title and first-heading matches take priority over body matches. Queries wait 90 ms after typing, or until IME composition ends. The dialog reuses successful results within the same session. If a Pagefind index, language filter or result fragment fails to load, Lumen retries the failed file once. A second failure displays a localized error. The reader can search again in the same dialog.
 

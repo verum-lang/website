@@ -1,3 +1,4 @@
+import { attributes } from './html-attributes.mjs';
 import { checkSegments, segmentFile } from './check-segments.mjs';
 import { createHash } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -27,6 +28,29 @@ async function read(path, check, request, sleep) {
       await sleep(2000 * 2 ** attempt);
     }
   }
+}
+
+// A current HTML document can still point at an unavailable script or style.
+// Inspect only verified markup and request each shared startup asset once.
+function startupAssets(path, html) {
+  const assets = new Set();
+  const entries = [];
+  for (const [tag, kind] of html.matchAll(/<(script|link)\b[^>]*>/gi)) {
+    const { type, src, href, rel, as } = attributes(tag);
+    let url;
+    if (kind.toLowerCase() === 'script') {
+      if (type !== 'module' || !src) continue;
+      entries.push(src);
+      url = src;
+    } else {
+      if (rel !== 'modulepreload' && rel !== 'stylesheet' && !(rel === 'preload' && as === 'style')) continue;
+      url = href;
+    }
+    if (!/^\/assets\/[\w.-]+\.(?:js|css)$/.test(url)) throw new Error(path + ': unexpected startup asset ' + url);
+    assets.add(url.slice(1));
+  }
+  if (entries.length !== 1) throw new Error(path + ': expected one client entry');
+  return assets;
 }
 
 export async function verifyPublication(expected, request = fetch, sleep = wait) {
@@ -79,8 +103,15 @@ export async function verifyPublication(expected, request = fetch, sleep = wait)
     }
   }
 
-  for (const path of targets) await checked(path);
-  return targets.size + clients.length + 4; // Entry, segmentation table and both card URLs.
+  const startup = new Set();
+  for (const path of targets) {
+    const bytes = await checked(path);
+    if (path.endsWith('index.html')) {
+      for (const file of startupAssets(path, bytes.toString('utf8'))) startup.add(file);
+    }
+  }
+  for (const path of startup) await checked(path);
+  return targets.size + startup.size + clients.length + 4; // Entry, segmentation table and both card URLs.
 }
 
 if (import.meta.main) {

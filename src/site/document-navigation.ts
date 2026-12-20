@@ -1,7 +1,7 @@
 import type { LumenPageLayoutProps, LumenSidebarItem } from '@omnitron-dev/lumen';
 import type { DocPaginationProps } from '@omnitron-dev/lumen-ui/layout';
 import type { DocSidebarItem } from '@omnitron-dev/prism/components/doc-layout';
-import { SITE_STRINGS, type SiteLocale } from './i18n.ts';
+import { DOCUMENT_STRINGS, type SiteLocale } from './i18n.ts';
 
 type Document = LumenPageLayoutProps['document'];
 type Category = Extract<LumenSidebarItem, { type: 'category' }>;
@@ -16,7 +16,7 @@ export function documentNavigation(
   locale: SiteLocale = 'en',
 ): { navigation: DocSidebarItem[]; pagination: DocPaginationProps; parents: readonly Category[] } {
   const pages = new Map<string, Page>();
-  const strings = SITE_STRINGS[locale];
+  const strings = DOCUMENT_STRINGS[locale];
   const overviewLabel = strings.overviewLabel;
 
   function addPage(doc: Document, categories: readonly Category[]) {

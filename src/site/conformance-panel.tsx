@@ -1,5 +1,5 @@
 import React, { Children, cloneElement, isValidElement, type ReactNode } from 'react';
-import { SITE_STRINGS, type SiteLocale } from './i18n.ts';
+import { DOCUMENT_STRINGS, type SiteLocale } from './i18n.ts';
 
 export interface ConformanceDefect {
   area: string;
@@ -8,38 +8,11 @@ export interface ConformanceDefect {
 
 export interface ConformanceMetadata {
   status: keyof typeof CONFORMANCE_STATUSES;
-  label: string;
-  description: string;
   detail?: string;
   defects?: ConformanceDefect[];
 }
 
-export const CONFORMANCE_STATUSES = {
-  complete: [
-    'complete',
-    'All public APIs, algebraic laws and cross-module integration have conformance coverage on the interpreter and native AOT paths.',
-  ],
-  stable: [
-    'stable',
-    'The covered interpreter suite passes. Native parity and broader coverage require separate evidence.',
-  ],
-  partial: [
-    'partial',
-    'A subset of the API has conformance coverage. Consult the documented backend and API limitations.',
-  ],
-  'regression-only': [
-    'regression-only',
-    'Upstream defects block public API paths. Regression controls record the failing shapes and any working subset.',
-  ],
-  undocumented: [
-    'unaudited',
-    'No conformance assessment is published for this surface; consult the module documentation and tests.',
-  ],
-  unverified: [
-    'unverified',
-    'No conformance result is asserted for this surface. This is neither a passing nor a failing result.',
-  ],
-} as const;
+export const CONFORMANCE_STATUSES = DOCUMENT_STRINGS.en.conformanceStatuses;
 
 export function parseConformanceFrontmatter(frontmatter: Record<string, unknown> | undefined): ConformanceMetadata | null {
   if (!frontmatter) return null;
@@ -85,24 +58,22 @@ export function parseConformanceFrontmatter(frontmatter: Record<string, unknown>
   }
 
   const key = status as keyof typeof CONFORMANCE_STATUSES;
-  const [label, description] = CONFORMANCE_STATUSES[key];
   return {
     status: key,
-    label,
-    description,
     detail: detail as string | undefined,
     defects: defects as ConformanceDefect[] | undefined,
   };
 }
 
 export function ConformancePanel({ metadata, locale = 'en' }: { metadata: ConformanceMetadata; locale?: SiteLocale }) {
-  const strings = SITE_STRINGS[locale];
-  const [displayLabel, displayDescription] = strings.conformanceStatuses[metadata.status] ?? [metadata.label, metadata.description];
+  const strings = DOCUMENT_STRINGS[locale];
+  const [canonicalLabel] = CONFORMANCE_STATUSES[metadata.status];
+  const [displayLabel, displayDescription] = strings.conformanceStatuses[metadata.status];
   const paragraphs = metadata.detail ? metadata.detail.split(/\n\s*\n/).filter(Boolean) : [];
   return (
     <aside
       className="conformance-status"
-      data-conformance-status={metadata.label}
+      data-conformance-status={canonicalLabel}
       aria-label={`${strings.conformanceAriaPrefix}: ${displayLabel}`}
     >
       <div className="conformance-status__header">

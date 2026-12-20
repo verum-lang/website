@@ -1,3 +1,4 @@
+import { attributes } from './html-attributes.mjs';
 import { checkSegments, segmentFile } from './check-segments.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
@@ -118,14 +119,6 @@ for (const asset of requiredStudioAssets) {
 // alive in V8. Copy only the small keys that outlive the page being checked.
 function detached(value) {
   return Buffer.from(value).toString();
-}
-
-function attributes(tag) {
-  const result = Object.create(null);
-  for (const [, name, value, single] of tag.matchAll(/\s([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
-    result[name.toLowerCase()] = value ?? single;
-  }
-  return result;
 }
 
 function publicPath(route) {

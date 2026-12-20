@@ -19,8 +19,8 @@ import { ThemeSelectorPlaceholder } from './theme-selector.tsx';
 import { LocaleSelector } from './locale-selector.tsx';
 import { MainNavigation, MobileNavigation, StaticLocaleNavigation, SECTIONS_BY_LOCALE } from './navigation.tsx';
 import {
+  DOCUMENT_STRINGS,
   LOCALE_INFO,
-  SITE_STRINGS,
   SUPPORTED_LOCALES,
   localeFromRoute,
   localizeRoute,
@@ -160,7 +160,7 @@ const LOCALE_SIDEBAR_PREFIX_RE = /^(?:ru|uk|es|fr|de|ja|zh)-/;
 export function SiteLayout({ children, document: doc, documents, config }: LumenPageLayoutProps) {
   if (!doc.routePath) throw new Error(`Page document has no public route: ${doc.id}`);
   const locale = resolveLocale(doc.locale ?? localeFromRoute(doc.routePath));
-  const strings = SITE_STRINGS[locale];
+  const strings = DOCUMENT_STRINGS[locale];
   const sections = SECTIONS_BY_LOCALE[locale];
   const footerGroups = buildFooterGroups(locale);
 
