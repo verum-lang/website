@@ -3,13 +3,13 @@ title: Canales (MPSC, difusión, un solo uso)
 description: Paso de mensajes entre tareas — acotado, no acotado, difusión, un solo uso y los patrones que acompañan a cada uno.
 locale: "es"
 canonicalId: "cookbook/channels"
-canonicalSha256: "8af08fdbeb1ab06a"
+canonicalSha256: "c9ed9aeca800e303"
 slug: "/es/docs/cookbook/channels"
 ---
 
 # Canales {#channels}
 
-Un canal es una cola de mensajes tipada entre tareas. Verum incluye cuatro
+Un canal es una cola de mensajes tipada entre tareas. `core.async` incluye cuatro
 variantes:
 
 | Constructor                 | Emisores | Receptores | Garantías                                  |
@@ -22,12 +22,14 @@ variantes:
 `bounded_channel<T>(n)` y `unbounded_channel<T>()` son alias de las
 dos primeras filas: el mismo par de funciones bajo los nombres que un lector
 proveniente de otro lenguaje espera. Cada una de ellas toma su
-capacidad POSICIONALMENTE: un argumento de llamada en Verum es una expresión, nunca
+capacidad posicionalmente: un argumento de llamada en Verum es una expresión, nunca
 `name: value`.
 
 ## MPSC: el caballo de batalla {#mpsc-the-workhorse}
 
 ```verum
+mount core.async.channel.{bounded, Receiver, Sender};
+
 let (tx, mut rx) = bounded<Event>(100);
 
 // Productor — la forma bloqueante, desde una función ordinaria:
@@ -44,14 +46,14 @@ async fn consume(mut rx: Receiver<Event>) {
 ```
 
 Cada dirección tiene una forma bloqueante y una suspensiva, y son
-MÉTODOS DISTINTOS — nada es implícitamente asíncrono:
+métodos distintos — nada es implícitamente asíncrono:
 
 | Objetivo                    | Emisor                  | Receptor           |
 |-----------------------------|-------------------------|--------------------|
 | bloquear el hilo            | `send(v)`               | `recv()`           |
 | suspender la tarea          | `send_async(v).await`   | `recv_fut().await` |
 | no esperar nunca            | `try_send(v)`           | `try_recv()`       |
-| bloquear con fecha límite   | `send_timeout(v, d)`    | —                  |
+| bloquear con plazo límite   | `send_timeout(v, d)`    | —                  |
 
 - **`send`** devuelve `Result<(), SendError<T>>`; en un canal acotado
   que esté lleno se aparca en un futex hasta que un receptor extrae un elemento.
@@ -59,9 +61,16 @@ MÉTODOS DISTINTOS — nada es implícitamente asíncrono:
   `Result`: si está lleno cede `Pending` y registra el despertador (waker).
 - **`try_send`** devuelve `Result.Err(TrySendError.Full(value))` en lugar
   de esperar, devolviendo el valor para que nada se pierda.
+- **`send_timeout`** espera hasta `duration` a que haya espacio en un
+  canal acotado y devuelve `Result.Err(SendError(value))` al vencer el
+  tiempo de espera o al cerrarse.
 - **`recv`** devuelve `Maybe<T>`; **`try_recv`** devuelve
   `Result<T, TryRecvError>` y responde `TryRecvError.Empty`
-  de inmediato.
+  de inmediato. `Receiver<T>` también implementa `Future`, `Stream` y
+  `AsyncIterator`, de modo que `for await e in rx { ... }` funciona
+  directamente.
+- **`send_cancellable`** y **`recv_cancellable`** aceptan un
+  `&CancellationToken` para cancelación cooperativa.
 - **Cerrar el canal** hace que las llamadas `recv` pendientes devuelvan
   `Maybe.None` y `send` devuelva `Result.Err(SendError(value))` — el
   error devuelve el valor.
@@ -107,42 +116,50 @@ descartar el último emisor es lo que señala «no hay más datos»: el
 ## One-shot: canal de respuesta de un solo uso {#one-shot-single-use-reply-channel}
 
 ```verum
-async fn with_reply<T>(req: Request) -> Result<T, Error>
-    using [Worker]
-{
+mount core.async.channel.{oneshot, OneshotSender, Sender};
+
+type Job<T> is {
+    req:   Request,
+    reply: OneshotSender<Result<T, Error>>,
+};
+
+async fn with_reply<T>(jobs: &Sender<Job<T>>, req: Request) -> Result<T, Error> {
     let (tx, rx) = oneshot<Result<T, Error>>();
-    Worker.enqueue(Job { req, reply: tx });
+    jobs.send_async(Job { req, reply: tx }).await
+        .map_err(|_| Error.new("worker queue closed"))?;
     rx.await.map_err(|_| Error.new("worker dropped"))?
 }
 ```
 
 Úsalo cuando el receptor espera **exactamente una** respuesta a una petición.
-Un canal `oneshot` es más económico que un `MPSC` de capacidad 1.
+Un canal `oneshot` es más económico que un canal MPSC de capacidad 1.
 
 ## Difusión (broadcast): distribución en abanico {#broadcast-fan-out}
 
 ```verum
+mount core.async.{broadcast_channel};
+
 let (tx, rx_first) = broadcast_channel<ConfigChange>(64);
 
-// `subscribe()` vive en el EMISOR y entrega un receptor adicional.
+// `subscribe()` vive en el emisor y entrega un receptor adicional.
 // El receptor propio del par ya está suscrito.
 let rx_audit = tx.subscribe();
 
 spawn async move {
-    let mut rx = rx_first;
+    let rx = rx_first;
     while let Result.Ok(change) = rx.recv().await {
         apply_config(change);
     }
 };
 
 spawn async move {
-    let mut rx = rx_audit;
+    let rx = rx_audit;
     while let Result.Ok(change) = rx.recv().await {
         audit(change);
     }
 };
 
-// Publicar a todos los suscriptores. `send` aquí NO es un futuro: devuelve
+// Publicar a todos los suscriptores. `send` aquí es síncrono: devuelve
 // `Result<Int, BroadcastSendError<T>>`, y el `Int` indica a cuántos
 // receptores llegó el mensaje.
 let reached = tx.send(ConfigChange.Reload).unwrap();
@@ -150,9 +167,10 @@ let reached = tx.send(ConfigChange.Reload).unwrap();
 
 Los suscriptores que se retrasen más de `capacity` mensajes reciben
 `Result.Err(BroadcastRecvError.Lagged(n))` — un tipo de error distinto
-al lado MPSC, con solo dos variantes, `Closed` y `Lagged(Int)`
-— y luego reanudan desde el mensaje más antiguo aún retenido. Estrategias para
-manejar el retraso:
+al lado MPSC, con dos variantes, `Closed` y `Lagged(Int)` — y luego
+reanudan desde el mensaje más antiguo aún retenido (usa
+`broadcast_channel_with(capacity, policy)` con `LagPolicy` si prefieres
+`DropOldest` o `DropSlowReceiver`). Estrategias para manejar el retraso:
 
 - **Tolerar**: leerlo, omitir y seguir adelante.
 - **Abortar**: salir del bucle — el origen esperaba que mantuvieras el ritmo.
@@ -162,9 +180,9 @@ manejar el retraso:
 ## `select` sobre múltiples canales {#select-over-multiple-channels}
 
 ```verum
-async fn merge(mut a: Receiver<Msg>, mut b: Receiver<Msg>)
-   
-{
+mount core.async.{Receiver, sleep};
+
+async fn merge(mut a: Receiver<Msg>, mut b: Receiver<Msg>) {
     loop {
         select {
             m = a.recv_fut().await => match m {
@@ -195,16 +213,20 @@ porque una cola de trabajador llena suspende al alimentador igual que lo haría
 una compartida.
 
 ```verum
-async fn process<T>(items: List<T>,
-                    workers: Int,
-                    f: fn(T) -> Future<Output = ()>)
-{
+mount core.async.{Future};
+mount core.async.channel.{bounded, Sender};
+
+async fn process<T, Fut: Future<Output = ()>>(
+    items: List<T>,
+    workers: Int { self > 0 },
+    f: fn(T) -> Fut,
+) {
     let mut senders: List<Sender<T>> = List.new();
 
     nursery {
         // Una cola acotada por trabajador.
         for _ in 0..workers {
-            let (tx, mut rx) = bounded<T>(2);
+            let (tx, rx) = bounded<T>(2);
             senders.push(tx);
             spawn async move {
                 while let Maybe.Some(item) = rx.recv_fut().await {
@@ -228,7 +250,7 @@ async fn process<T>(items: List<T>,
 
 La capacidad de cada cola limita el trabajo pendiente en ese trabajador, y
 `send_async` se suspende cuando el trabajador elegido es lento: contrapresión
-natural. Usar una sola cola COMPARTIDA requeriría un receptor que
+natural. Usar una sola cola compartida requeriría un receptor que
 varias tareas pudieran leer, lo cual este canal evita deliberadamente
 ofrecer; consulta la receta de `select` de arriba para la forma que fusiona
 varios canales en un único consumidor.
@@ -244,7 +266,7 @@ type TopicMsg is {
 let (tx, _rx) = broadcast_channel<TopicMsg>(1024);
 
 // Suscriptor con filtro — un receptor por suscriptor, desde el emisor:
-let mut rx = tx.subscribe();
+let rx = tx.subscribe();
 spawn async move {
     while let Result.Ok(msg) = rx.recv().await {
         if msg.topic.starts_with("alerts.") {
@@ -265,7 +287,7 @@ type Request is {
     reply: OneshotSender<Response>,
 };
 
-let (tx, mut rx) = bounded<Request>(100);
+let (tx, rx) = bounded<Request>(100);
 
 // Trabajador:
 spawn async move {
@@ -301,7 +323,7 @@ drop(tx);
 Este es el comportamiento correcto: así detectan los consumidores el «fin». Observa el
 orden: la cola acumulada no se descarta, de modo que un consumidor sigue leyendo
 todo lo que ya estaba en cola antes de ver `Maybe.None`. `rx.close()` es
-el otro extremo del mismo interruptor, para cuando el CONSUMIDOR es quien
+el otro extremo del mismo interruptor, para cuando el consumidor es quien
 termina.
 
 ### Retener el receptor mientras se hace trabajo lento por mensaje {#holding-the-receiver-while-doing-slow-work-per-message}
@@ -350,7 +372,7 @@ alimentador es la forma canónica de señalar el fin de entrada a los consumidor
   patrones de paralelismo acotado.
 - **[Planificador](/es/docs/cookbook/scheduler)** — despacho de tareas consciente de
   prioridades.
-- **[Resiliencia](/es/docs/cookbook/resilience)** — reintentos y disyuntores
-  (circuit breakers) sobre patrones de canales.
+- **[Resiliencia](/es/docs/cookbook/resilience)** — reintentos e interruptores
+  de circuito (circuit breakers) sobre patrones de canales.
 - **[Tutorial de tubería asíncrona](/es/docs/tutorials/async-pipeline)** —
   ejemplo con forma de producción que usa los cuatro tipos de canal.

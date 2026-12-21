@@ -3,7 +3,7 @@ title: Eingaben mit Verfeinerungstypen validieren
 description: Validierung zum Teil des Typs machen — kein verstreutes Bündel von if/else-Abfragen.
 locale: "de"
 canonicalId: "cookbook/validation"
-canonicalSha256: "152fa1f89c40f775"
+canonicalSha256: "898b40aeda3d6d8e"
 slug: "/de/docs/cookbook/validation"
 ---
 
@@ -11,7 +11,7 @@ slug: "/de/docs/cookbook/validation"
 
 Eingabevalidierung ist die typische Stelle, an der Programme
 `if some_check(x) { return Error; }`-Rauschen ansammeln. Verfeinerungstypen
-erfassen die Prüfung direkt im Typ — einmalig.
+und validierte Newtypes erfassen die Invariante direkt im Typ — einmalig.
 
 ### Das übliche Problem {#the-usual-problem}
 
@@ -27,84 +27,130 @@ fn register(email: Text, age: Int) -> Result<User, Error> {
 
 ### Verfeinerungs-Variante {#refinement-version}
 
-```verum
-type Email is Text { self.matches(rx#"^[^@\s]+@[^@\s]+\.[^@\s]+$") };
-type Age   is Int  { 0 <= self && self <= 150 };
+Verwenden Sie Verfeinerungstypen für entscheidbare Grenzen (`Age`,
+`NonEmptyName`) und ein nominales Newtype, wenn die Validierung
+Laufzeit-Musterabgleich erfordert (`Email`):
 
-fn register(email: Email, age: Age) -> User { ... }
+```verum
+type Age          is Int  { 0 <= self && self <= 150 };
+type NonEmptyName is Text { self.len() > 0 };
+type Email        is (Text);          // wird nur über parse_email konstruiert
+
+fn register(email: Email, age: Age, name: NonEmptyName) -> User { ... }
 ```
 
-`register` kann keine ungültigen Daten mehr empfangen. Irgendwo an der
-Systemgrenze konvertieren Sie jedoch Roheingaben in verfeinerte Werte —
-genau dort lebt die Validierung, einmalig.
+`register` kann keine ungültigen Daten mehr empfangen. An der Systemgrenze
+konvertieren Sie Roheingaben in verfeinerte und validierte Werte — genau
+dort lebt die Validierung, einmalig.
 
 ### Die Parsing-Grenze {#the-parsing-boundary}
 
 ```verum
+mount core.text.regex.{Regex};
+
 fn parse_email(raw: &Text) -> Result<Email, ValidationError> {
-    if raw.matches(rx#"^[^@\s]+@[^@\s]+\.[^@\s]+$") {
-        Result.Ok(raw.to_string())        // Typprüfung stuft zu Email hoch
+    let pattern = Regex.new("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").unwrap();
+    if pattern.is_match(raw.clone()) {
+        Result.Ok(Email(raw.clone()))
     } else {
-        Result.Err(ValidationError.InvalidEmail(raw.to_string()))
+        Result.Err(ValidationError.InvalidEmail(raw.clone()))
     }
 }
 
 fn parse_age(raw: &Text) -> Result<Age, ValidationError> {
     let n: Int = raw.parse_int()
-        .map_err(|_| ValidationError.NotANumber(raw.to_string()))?;
+        .map_err(|_| ValidationError.NotANumber(raw.clone()))?;
     if n < 0 || n > 150 {
         Result.Err(ValidationError.AgeOutOfRange(n))
     } else {
-        Result.Ok(n)
+        Result.Ok(n)                      // Zweigbedingung beweist 0 <= n && n <= 150
+    }
+}
+
+fn parse_name(raw: &Text) -> Result<NonEmptyName, ValidationError> {
+    if raw.len() > 0 {
+        Result.Ok(raw.clone())
+    } else {
+        Result.Err(ValidationError.EmptyField("name"))
     }
 }
 ```
 
-Ab diesem Punkt sind `Email` und `Age` bewiesen — nachgelagerter Code
-vertraut ihnen ohne erneute Prüfung.
+Ab diesem Punkt sind `Email`, `Age` und `NonEmptyName` gesichert —
+nachgelagerter Code vertraut ihnen ohne erneute Prüfung.
 
 ### Validierungen zusammensetzen — mehrere Fehler auf einmal {#composing-validations-multiple-errors-at-once}
 
 ```verum
+mount core.encoding.json.{JsonValue};
+
 type ValidationError is
     | InvalidEmail(Text)
     | NotANumber(Text)
     | AgeOutOfRange(Int)
-    | MissingField(Text);
+    | EmptyField(Text)
+    | MissingField(Text)
+    | ExpectedObject;
 
-fn parse_form(raw: &Data) -> Result<Registration, List<ValidationError>> {
-    let mut errors = [];
-    let email = match raw.get(&"email").and_then(Data.as_text) {
-        Maybe.Some(e) => parse_email(e).map_err(|err| { errors.push(err); }),
-        Maybe.None    => { errors.push(ValidationError.MissingField("email".to_string())); Result.Err(()) }
+type Registration is {
+    email: Email,
+    age:   Age,
+    name:  NonEmptyName,
+};
+
+fn parse_form(raw: &JsonValue) -> Result<Registration, List<ValidationError>> {
+    let fields = match raw.as_object() {
+        Maybe.Some(obj) => obj,
+        Maybe.None      => return Result.Err([ValidationError.ExpectedObject]),
     };
-    let age = match raw.get(&"age").and_then(Data.as_text) {
-        Maybe.Some(a) => parse_age(a).map_err(|err| { errors.push(err); }),
-        Maybe.None    => { errors.push(ValidationError.MissingField("age".to_string())); Result.Err(()) }
+
+    let mut errors: List<ValidationError> = List.new();
+
+    let email = match fields.get(&"email").and_then(|v| v.as_string()) {
+        Maybe.Some(e) => parse_email(&e).map_err(|err| { errors.push(err); }),
+        Maybe.None    => { errors.push(ValidationError.MissingField("email")); Result.Err(()) }
+    };
+    let age = match fields.get(&"age").and_then(|v| v.as_string()) {
+        Maybe.Some(a) => parse_age(&a).map_err(|err| { errors.push(err); }),
+        Maybe.None    => { errors.push(ValidationError.MissingField("age")); Result.Err(()) }
+    };
+    let name = match fields.get(&"name").and_then(|v| v.as_string()) {
+        Maybe.Some(n) => parse_name(&n).map_err(|err| { errors.push(err); }),
+        Maybe.None    => { errors.push(ValidationError.MissingField("name")); Result.Err(()) }
     };
 
     if !errors.is_empty() { return Result.Err(errors); }
     Result.Ok(Registration {
         email: email.unwrap(),
         age:   age.unwrap(),
+        name:  name.unwrap(),
     })
 }
 ```
 
-### `@derive(Validate)` für Records {#derive-validate-for-records}
+### Records an der Grenze validieren {#validating-records-at-the-boundary}
+
+Verum bietet weder ein `@derive(Validate)`-Makro noch einen generischen
+Deserialisierer `parse_json<T>`. Parsen Sie die Eingabe explizit mit
+`core.encoding.json.parse_strict` und übergeben Sie das `JsonValue` an
+Ihren Grenz-Dekodierer:
 
 ```verum
-@derive(Deserialize, Validate)
-type Registration is {
-    @validate(email) email: Text,
-    @validate(min = 0, max = 150) age: Int,
-    @validate(min_length = 1) name: Text,
-    @validate(url) homepage: Maybe<Text>,
-};
+mount core.encoding.json.{JsonError, parse_strict};
+
+type DecodeError is
+    | Syntax(JsonError)
+    | Invalid(List<ValidationError>);
+
+fn decode_registration(raw: &Text) -> Result<Registration, DecodeError> {
+    let doc = parse_strict(raw, 64 * 1024).map_err(DecodeError.Syntax)?;
+    parse_form(&doc).map_err(DecodeError.Invalid)
+}
 ```
 
-Deserialisierung + Validierung erfolgen in einem Durchgang, wenn Sie
-`parse_json<Registration>(&raw)` aufrufen.
+Syntaxfehler (`JsonError`) bleiben von Schema- und
+Domänenvalidierungsfehlern (`List<ValidationError>`) getrennt, und jedes
+Feld in `Registration` trägt seine verifizierte Invariante.
 
 ### Verfeinerungen, die von anderen Feldern abhängen {#refinements-that-depend-on-other-fields}
 
@@ -117,28 +163,48 @@ type Event is {
 // Die Verfeinerung auf Record-Ebene wird bei der Konstruktion verifiziert.
 ```
 
+Konstruieren Sie bei der Aktualisierung gekoppelter Felder einen neuen
+Wert, statt ein einzelnes Feld direkt zu mutieren, damit die Invariante
+über jeden beobachtbaren Zustand hinweg gilt.
+
 ### Wenn Validierung teuer ist {#when-validation-is-expensive}
 
-Wenn `is_valid_checksum(&bytes)` eine Laufzeit von O(n) hat, legen Sie es
-nicht in ein Verfeinerungsprädikat — das erzwingt eine erneute Verifikation
-bei jeder Konvertierung. Stattdessen:
+Wenn `is_valid_checksum(&bytes)` eine Laufzeit von `O(n)` hat, legen Sie
+es nicht in ein Verfeinerungsprädikat — das erzwingt eine erneute
+Verifikation bei jeder Konvertierung. Kapseln Sie stattdessen die Nutzlast
+in einem nominalen Newtype, dessen Konstruktor der einzige Weg ist, es zu
+erzeugen:
 
 ```verum
-type Checksummed is Text;          // nur ein Marker
+type Checksummed is (Text);
+
+implement Checksummed {
+    public fn as_text(&self) -> &Text { &self.0 }
+}
+
 fn checksum(raw: &Text) -> Result<Checksummed, ChecksumError> {
-    if is_valid_checksum(raw.as_bytes()) { Result.Ok(raw.to_string()) }
-    else { Result.Err(ChecksumError.Invalid) }
+    if is_valid_checksum(raw.as_bytes()) {
+        Result.Ok(Checksummed(raw.clone()))
+    } else {
+        Result.Err(ChecksumError.Invalid)
+    }
 }
 ```
 
-Das Typsystem verfolgt, dass wir validiert haben, ohne die Prüfung erneut
+Da `type Checksummed is (Text);` ein eigenständiger Newtype ist (anders
+als ein transparenter Alias `type Checksummed is Text;`), erzwingt das
+Typsystem, dass Aufrufer `checksum` durchlaufen, ohne die Prüfung erneut
 auszuführen.
 
 ### Siehe auch {#see-also}
 
 - **[Verfeinerungsmuster](/de/docs/cookbook/refinements)** — häufige
   Verfeinerungsidiome.
+- **[JSON parsen und validieren](/de/docs/cookbook/json)** — striktes
+  JSON-Parsen und explizites Dekodieren von Records.
+- **[Abgleich regulärer Ausdrücke](/de/docs/cookbook/regex)** — Kompilieren
+  und Abgleichen von Mustern mit `core.text.regex`.
 - **[Sprache → Verfeinerungstypen](/de/docs/language/refinement-types)** —
   Syntaxreferenz.
-- **[Verifikation → Verfeinerungsreflektion](/de/docs/verification/refinement-reflection)**
-  — wann ein Prädikat Reflektion benötigt.
+- **[Verifikation → Verfeinerungsreflexion](/de/docs/verification/refinement-reflection)**
+  — wann ein Prädikat Reflexion benötigt.

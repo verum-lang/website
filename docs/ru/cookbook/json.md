@@ -3,7 +3,7 @@ title: Разбор и валидация JSON
 description: Разбор текста во время выполнения в JsonValue, проверка прикладных полей и формирование JSON-вывода.
 locale: "ru"
 canonicalId: "cookbook/json"
-canonicalSha256: "31d21f9e36ce0cf1"
+canonicalSha256: "4007b10dbd384079"
 slug: "/ru/docs/cookbook/json"
 ---
 
@@ -47,9 +47,12 @@ fn compact_json(source: &Text) -> Result<Text, JsonError> {
 ведёт себя так же. Все эти точки входа сохраняют встроенные ограничения реализации на
 глубину вложенности, длину строк и размер коллекций.
 
-Для байтового ввода обработайте `Text.from_utf8(bytes)` до разбора, если некорректный
-UTF-8 должен отклоняться. Вместо этого `decode_bytes` использует преобразование с заменой (lossy) и
-парсер совместимости.
+Для ограниченного байтового ввода, поступающего как `&[Byte]`, используйте
+`decode_bytes_strict(bytes, max_bytes)` — эта функция отклоняет некорректный UTF-8 на его
+исходной байтовой позиции, соблюдает ограничение `max_bytes` и запрещает повторяющиеся
+декодированные ключи объектов. Вы также можете проверить UTF-8 заранее с помощью
+`Text.from_utf8(bytes)` перед вызовом `parse_strict`. Напротив, `decode_bytes` использует
+преобразование UTF-8 с заменой (lossy) и парсер совместимости.
 
 ## Явное декодирование типизированной записи {#decode-a-typed-record-explicitly}
 
@@ -109,17 +112,21 @@ fn parse_config(source: &Text) -> Result<ServerConfig, ConfigError> {
 ## Чтение динамических значений {#read-dynamic-values}
 
 Оставляйте значение в виде `JsonValue`, если его структура определяется во время выполнения.
-Методы доступа возвращают `Maybe`, позволяя явно обрабатывать отсутствующие или несоответствующие по типу
-значения:
+Методы доступа возвращают `Maybe` (а `is_null()` возвращает `Bool`), позволяя явно обрабатывать
+отсутствующие или несоответствующие по типу значения:
 
 | Метод доступа | Результат |
 |---|---|
+| `is_null()` | `Bool` |
 | `as_bool()` | `Maybe<Bool>` |
 | `as_int()` | `Maybe<Int>`; только целочисленный вариант |
 | `as_float()` | `Maybe<Float>`; также преобразует целочисленный вариант |
 | `as_string()` | `Maybe<Text>`; клонирует строковое содержимое |
 | `as_array()` | `Maybe<&List<JsonValue>>` |
 | `as_object()` | `Maybe<&Map<Text, JsonValue>>` |
+
+Также экспортируются изменяемые методы доступа `as_array_mut()` и `as_object_mut()`, а также
+псевдоним `JsonMap` для `Map<Text, JsonValue>`.
 
 `core.base.data.parse_json(input: Text)` — отдельный парсер, возвращающий
 `Result<Data, DataError>`. У `Data` и `JsonValue` разные варианты и
@@ -129,8 +136,8 @@ fn parse_config(source: &Text) -> Result<ServerConfig, ConfigError> {
 
 ## Построение JSON-вывода {#build-json-output}
 
-Сконструируйте `JsonValue` и передайте его в `stringify` или `stringify_pretty`.
-Продолжая пример с `ServerConfig` выше:
+Сконструируйте `JsonValue` и передайте его в `stringify`, `encode` (псевдоним для `stringify`)
+или `stringify_pretty`. Продолжая пример с `ServerConfig` выше:
 
 ```verum
 mount core.collections.Map;
@@ -155,9 +162,10 @@ fn config_json(config: &ServerConfig) -> Text {
 
 ## Обработка ошибок парсера {#handle-parser-errors}
 
-`JsonError` — это запись. Читайте её поля `line`, `column` и `message` для
-диагностики или сопоставляйте `kind` для конкретной политики обработки. Позиции начинаются с единицы,
-а столбцы считают исходные байты.
+`JsonError` — это запись. Читайте её поля `line`, `column`, `byte_offset` и `message` для
+диагностики или сопоставляйте `kind` для конкретной политики обработки. Номера строк и столбцов
+начинаются с единицы (столбцы отсчитывают исходные байты), а `byte_offset` отсчитывается с нуля
+от начала ввода.
 
 ```verum
 mount core.encoding.json.parse_strict;

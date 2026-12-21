@@ -3,7 +3,7 @@ title: Coercion-Marker
 description: "Wie ein Typ explizit an den typübergreifenden Coercions des Compilers teilnimmt — und warum Container dies niemals tun dürfen."
 locale: "de"
 canonicalId: "language/coercion-markers"
-canonicalSha256: "e9fc1eaaf60e662e"
+canonicalSha256: "d25a0d1299b77612"
 slug: "/de/docs/language/coercion-markers"
 ---
 
@@ -30,15 +30,15 @@ Marker funktionieren für Ihre eigenen Typen, nicht nur für die der Standardbib
 | Marker | Was die Implementierung bewirkt | Implementieren für |
 |--------|----------------------------------|--------------------|
 | `IntCoercible` | Der Typ unifiziert in beide Richtungen mit `Int`. | Ein Newtype, dessen Laufzeitrepräsentation ein Integer **ist**: `FileDesc`, `Port`, `Duration` (Nanosekunden), `MachPort`, `VmAddress`. |
-| `SizedNumeric` | Integer-Typen mit fester Größe koerzieren wechselseitig (`USize` ↔ `UInt64`, `Int32` ↔ `I32`). | Numerische Aliase fester Größe. Im Benutzercode selten nötig. |
+| `SizedNumeric` | Numerische Typen fester Größe koerzieren wechselseitig (`USize` ↔ `UInt64`, `Int32` ↔ `Int64`, `Duration` ↔ `Int64`). | Skalare numerische Wrapper fester Größe wie `Duration` und `Instant`. Im Benutzercode selten nötig. |
 | `TensorLike` | `Float ↔ Tensor<Float>` in der Arithmetik, sodass `tensor + 1.0` kein Lifting benötigt. | Tensorförmige Werte: `DynTensor`, `Vector`. |
 | `RangeLike` | Der Typ unifiziert mit einem `(start, end)`-Tupel, sodass Slice-Notation komponierbar ist. | Typen, die eine Intervallform darstellen: `Range`, `RangeInclusive`. |
 | `ArrayCoercible` | Array-Literale (`[1, 2, 3]`) unifizieren an Verwendungsstellen mit dem Typ. | Sequenz-Container: `List`, `Deque`. |
-| `BytewiseFfi` | Der Typ unifiziert für FFI mit `[Byte]` / `[UInt8]`. | Typen, deren Speicherlayout ein gepacktes C-Struct-Byte-Abbild **ist**: `Sockaddr`. Niemals ein höherrangiger Wrapper wie `SocketStream`. |
+| `BytewiseFfi` | Der Typ unifiziert für FFI mit `[Byte]` / `[UInt8]`. | Typen, deren Speicherlayout ein gepacktes C-Struct-Byte-Abbild **ist**: `Sockaddr`, `SockaddrIn`. Niemals ein höherrangiger Wrapper wie `SocketStream`. |
 
 `ArrayCoercible` stellt Typkompatibilität her. Seine Implementierung liefert keine Laufzeitkonvertierung für einen Container und ändert auch nicht die Speicherung eines bestehenden Werts. Die unterstützte [Array-zu-List-Rückgabekonvertierung](./types.md#returning-an-array-as-a-list) allokiert und kopiert an der Rückgabegrenze einer Funktion oder Closure. Andere Verwendungsstellen benötigen eigene Konvertierungsunterstützung.
 
-`Indexable` liegt ebenfalls in `core/base/coercion.vr`, ist aber nur ein **deklarativer Marker** — der Unifikator liest ihn nicht, und seine Implementierung bewirkt heute kein Compilerverhalten. Indizierung (`xs[i]`) funktioniert auch ohne ihn.
+`Indexable` liegt ebenfalls in `core/base/coercion.vr`, ist aber nur ein **deklarativer Marker** — der Unifikator liest ihn nicht, und seine Implementierung löst kein Coercion-Verhalten des Compilers aus. Indizierung (`xs[i]`) funktioniert auch ohne ihn.
 
 ## Die entscheidende Regel {#the-rule-that-matters}
 
@@ -59,7 +59,7 @@ print(z + 1);          // gibt bei jedem Lauf eine andere große Zahl aus
 
 Dasselbe Muster gilt für `let y: Int = xs;` bei einer Liste und für ein Konstruktorargument: `Maybe.Some(xs.first())` baut `Maybe<Maybe<Int>>`, wo `Maybe<Int>` versprochen ist.
 
-Alle drei werden heute abgewiesen:
+Alle drei werden vom Typprüfer abgewiesen:
 
 ```
 error<E400>: Type mismatch: expected 'Int', found 'List<Int>'

@@ -3,13 +3,13 @@ title: チャネル（MPSC、ブロードキャスト、ワンショット）
 description: タスク間のメッセージパッシング — 有界、無界、ブロードキャスト、ワンショット、およびそれぞれに適したパターン。
 locale: "ja"
 canonicalId: "cookbook/channels"
-canonicalSha256: "8af08fdbeb1ab06a"
+canonicalSha256: "c9ed9aeca800e303"
 slug: "/ja/docs/cookbook/channels"
 ---
 
 # チャネル {#channels}
 
-チャネルとは、タスク間でやり取りされる型付きのメッセージキューです。Verum には 4 種類のチャネルが用意されています。
+チャネルとは、タスク間でやり取りされる型付きのメッセージキューです。`core.async` には 4 種類のチャネルが用意されています。
 
 | コンストラクタ                 | 送信側 | 受信側 | 保証内容                                |
 |-----------------------------|---------|-----------|-------------------------------------------|
@@ -18,11 +18,13 @@ slug: "/ja/docs/cookbook/channels"
 | `broadcast_channel<T>(n)`   | 複数    | 複数      | すべての受信側が全メッセージを受信。遅延時は最古から破棄。 |
 | `oneshot<T>()`              | 単一     | 単一       | 単一の値。配信されるか破棄されるかのいずれか。 |
 
-`bounded_channel<T>(n)` と `unbounded_channel<T>()` は最初の 2 行のエイリアスであり、他言語から来た読者が期待する名前で同じ関数ペアを提供するものです。いずれも容量は**位置引数**として受け取ります（Verum の呼び出し引数は式であり、`name: value` 形式ではありません）。
+`bounded_channel<T>(n)` と `unbounded_channel<T>()` は最初の 2 行のエイリアスであり、他言語から来た読者が期待する名前で同じ関数ペアを提供するものです。いずれも容量は位置引数として受け取ります（Verum の呼び出し引数は式であり、`name: value` 形式ではありません）。
 
 ## MPSC — 基本の主力チャネル {#mpsc-the-workhorse}
 
 ```verum
+mount core.async.channel.{bounded, Receiver, Sender};
+
 let (tx, mut rx) = bounded<Event>(100);
 
 // 送信側 — 通常の関数からのブロッキング形式:
@@ -38,7 +40,7 @@ async fn consume(mut rx: Receiver<Event>) {
 }
 ```
 
-送受信の各方向にはブロッキング形式とサスペンド形式があり、それらは**別のメソッド**として分かれています。暗黙に非同期になるものはありません。
+送受信の各方向にはブロッキング形式とサスペンド形式があり、それらは別のメソッドとして分かれています。暗黙に非同期になるものはありません。
 
 | 用途                        | 送信側                  | 受信側           |
 |-----------------------------|-------------------------|--------------------|
@@ -50,7 +52,9 @@ async fn consume(mut rx: Receiver<Event>) {
 - **`send`** は `Result<(), SendError<T>>` を返します。有界チャネルが満杯の場合は、受信側が要素を取り出すまで futex 上で待機します。
 - **`send_async`** は同じ `Result` を出力とする `SendFut<T>` を返します。満杯の場合は `Pending` を返して waker を登録します。
 - **`try_send`** は待機せず `Result.Err(TrySendError.Full(value))` を返し、値が失われないように呼び出し元へ値を返却します。
-- **`recv`** は `Maybe<T>` を返します。**`try_recv`** は `Result<T, TryRecvError>` を返し、空であれば即座に `TryRecvError.Empty` を返します。
+- **`send_timeout`** は有界チャネルに空きができるまで最大 `duration` 待機し、タイムアウトまたはクローズ時には `Result.Err(SendError(value))` を返します。
+- **`recv`** は `Maybe<T>` を返します。**`try_recv`** は `Result<T, TryRecvError>` を返し、空であれば即座に `TryRecvError.Empty` を返します。また、`Receiver<T>` は `Future`、`Stream`、および `AsyncIterator` を実装しているため、`for await e in rx { ... }` がそのまま動作します。
+- **`send_cancellable`** と **`recv_cancellable`** は協調的キャンセルのために `&CancellationToken` を受け取ります。
 - **チャネルをクローズすると**、待機中の `recv` 呼び出しは `Maybe.None` を返し、`send` は `Result.Err(SendError(value))` を返します（エラーが値を保持して返します）。
 
 ### 有界 vs 無界 {#bounded-vs-unbounded}
@@ -88,46 +92,54 @@ drop(tx);      // 元のハンドルを drop しておき、N 個のクローン
 ## ワンショット — 1 回限りの応答チャネル {#one-shot-single-use-reply-channel}
 
 ```verum
-async fn with_reply<T>(req: Request) -> Result<T, Error>
-    using [Worker]
-{
+mount core.async.channel.{oneshot, OneshotSender, Sender};
+
+type Job<T> is {
+    req:   Request,
+    reply: OneshotSender<Result<T, Error>>,
+};
+
+async fn with_reply<T>(jobs: &Sender<Job<T>>, req: Request) -> Result<T, Error> {
     let (tx, rx) = oneshot<Result<T, Error>>();
-    Worker.enqueue(Job { req, reply: tx });
+    jobs.send_async(Job { req, reply: tx }).await
+        .map_err(|_| Error.new("worker queue closed"))?;
     rx.await.map_err(|_| Error.new("worker dropped"))?
 }
 ```
 
-受信側がリクエストに対して**厳密に 1 回だけ**応答を期待する場合に使用します。`oneshot` チャネルは容量 1 の `MPSC` より軽量です。
+受信側がリクエストに対して**厳密に 1 回だけ**応答を期待する場合に使用します。`oneshot` チャネルは容量 1 の MPSC チャネルより軽量です。
 
 ## ブロードキャスト — ファンアウト {#broadcast-fan-out}
 
 ```verum
+mount core.async.{broadcast_channel};
+
 let (tx, rx_first) = broadcast_channel<ConfigChange>(64);
 
-// `subscribe()` は送信側（SENDER）のメソッドで、追加の受信側を払い出します。
+// `subscribe()` は送信側のメソッドで、追加の受信側を払い出します。
 // ペアの元の受信側はすでに購読済みです。
 let rx_audit = tx.subscribe();
 
 spawn async move {
-    let mut rx = rx_first;
+    let rx = rx_first;
     while let Result.Ok(change) = rx.recv().await {
         apply_config(change);
     }
 };
 
 spawn async move {
-    let mut rx = rx_audit;
+    let rx = rx_audit;
     while let Result.Ok(change) = rx.recv().await {
         audit(change);
     }
 };
 
-// 全購読者へ配信します。ここでの `send` は Future ではなく、
-// `Result<Int, BroadcastSendError<T>>` を返し、`Int` はメッセージが届いた受信側数を表します。
+// 全購読者へ配信します。ここでの `send` は同期的であり、
+// `Result<Int, BroadcastSendError<T>>` を返します。`Int` はメッセージが届いた受信側数です。
 let reached = tx.send(ConfigChange.Reload).unwrap();
 ```
 
-`capacity` 件を超えて遅延した購読者は `Result.Err(BroadcastRecvError.Lagged(n))`（`Closed` と `Lagged(Int)` の 2 バリアントのみを持つ、MPSC とは別のエラー型）を受け取り、その後は保持されている最古のメッセージから再開します。遅延への対処方針は次のとおりです。
+`capacity` 件を超えて遅延した購読者は `Result.Err(BroadcastRecvError.Lagged(n))`（`Closed` と `Lagged(Int)` の 2 バリアントを持つ、MPSC とは別のエラー型）を受け取り、その後は保持されている最古のメッセージから再開します（代わりに `DropOldest` や `DropSlowReceiver` を使いたい場合は、`LagPolicy` とともに `broadcast_channel_with(capacity, policy)` を使用してください）。遅延への対処方針は次のとおりです。
 
 - **許容する**: エラーを読み飛ばして処理を続行します。
 - **中断する**: ループを抜けます（上流が追従を前提としている場合）。
@@ -136,9 +148,9 @@ let reached = tx.send(ConfigChange.Reload).unwrap();
 ## 複数チャネルに対する `select` {#select-over-multiple-channels}
 
 ```verum
-async fn merge(mut a: Receiver<Msg>, mut b: Receiver<Msg>)
-   
-{
+mount core.async.{Receiver, sleep};
+
+async fn merge(mut a: Receiver<Msg>, mut b: Receiver<Msg>) {
     loop {
         select {
             m = a.recv_fut().await => match m {
@@ -164,16 +176,20 @@ async fn merge(mut a: Receiver<Msg>, mut b: Receiver<Msg>)
 MPSC チャネルの受信側は**1 つだけ**であり、`Receiver<T>` はクローン不可であることが宣言上も明示されています。そのためワーカープールではワーカーごとに 1 つずつチャネルを持たせ、投入側がラウンドロビンで配分します。あるワーカーのキューが満杯になれば共有キューと同様に投入側がサスペンドするため、バックプレッシャーの効果は同じです。
 
 ```verum
-async fn process<T>(items: List<T>,
-                    workers: Int,
-                    f: fn(T) -> Future<Output = ()>)
-{
+mount core.async.{Future};
+mount core.async.channel.{bounded, Sender};
+
+async fn process<T, Fut: Future<Output = ()>>(
+    items: List<T>,
+    workers: Int { self > 0 },
+    f: fn(T) -> Fut,
+) {
     let mut senders: List<Sender<T>> = List.new();
 
     nursery {
         // ワーカーごとに 1 つの有界キューを用意する。
         for _ in 0..workers {
-            let (tx, mut rx) = bounded<T>(2);
+            let (tx, rx) = bounded<T>(2);
             senders.push(tx);
             spawn async move {
                 while let Maybe.Some(item) = rx.recv_fut().await {
@@ -208,7 +224,7 @@ type TopicMsg is {
 let (tx, _rx) = broadcast_channel<TopicMsg>(1024);
 
 // フィルタ付き購読者 — 送信側から購読者ごとに 1 つの受信側を作成:
-let mut rx = tx.subscribe();
+let rx = tx.subscribe();
 spawn async move {
     while let Result.Ok(msg) = rx.recv().await {
         if msg.topic.starts_with("alerts.") {
@@ -228,7 +244,7 @@ type Request is {
     reply: OneshotSender<Response>,
 };
 
-let (tx, mut rx) = bounded<Request>(100);
+let (tx, rx) = bounded<Request>(100);
 
 // ワーカー:
 spawn async move {

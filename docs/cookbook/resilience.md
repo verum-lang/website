@@ -18,47 +18,64 @@ This page shows each individually and then how to stack them.
 ## 1. Timeouts
 
 ```verum
+mount core.async.{timeout};
+mount core.net.http.{HttpError, Response};
+mount core.net.url.{Url};
+
 async fn call_with_budget(url: &Url) -> Result<Bytes, Error>
     using [Http]
 {
     match timeout(5.secs(), Http.get(url)).await {
-        Result.Ok(resp) => resp.body().await.map_err(Error.from),
-        Result.Err(_)   => Result.Err(Error.Timeout),
+        Result.Ok(Result.Ok(resp)) => resp.body().await.map_err(Error.from),
+        Result.Ok(Result.Err(e))   => Result.Err(Error.from(e)),
+        Result.Err(_)              => Result.Err(Error.Timeout),
     }
 }
 ```
 
 `timeout(duration, future)` cancels the inner future if it hasn't
-completed by `duration`. The cancellation is cooperative — the
-inner future's own `.await` points are where the cancel fires.
+completed by `duration` and returns `Result<F.Output, TimeoutError>`.
+The cancellation is cooperative — the inner future's own `.await`
+points are where the cancel fires.
 
 ### Deadline propagation
 
-A **deadline** is the absolute time by which something must finish,
-rather than a fresh-per-call timeout. Useful in RPC chains:
+A **deadline** is the absolute time by which an entire call chain must
+finish, rather than a fresh-per-call timeout. Useful in RPC chains:
 
 ```verum
-async fn handle(req: Request) -> Response
+mount core.async.{timeout};
+mount core.context.standard.{Clock, Database};
+mount core.time.{Duration, Instant};
+
+context Deadline {
+    fn get() -> Instant;
+}
+
+async fn handle(req: Request) -> Result<Response, Error>
     using [Database, Clock]
 {
-    let deadline = Clock.now() + Duration.from_header(&req.headers)
-        .unwrap_or(3.secs());
+    let budget = parse_timeout_header(&req.headers).unwrap_or(3.secs());
+    let deadline = Clock.now() + budget;
 
     provide Deadline = deadline in {
         let user = lookup_user(req.id).await?;      // sees deadline
         let orders = fetch_orders(user.id).await?;  // sees deadline
-        compose(user, orders)
+        Result.Ok(compose(user, orders))
     }
 }
 
-async fn fetch_orders(uid: UserId) -> List<Order>
-    using [Database, Deadline]
+async fn fetch_orders(uid: UserId) -> Result<List<Order>, Error>
+    using [Database, Clock, Deadline]
 {
     let remaining = Deadline.get() - Clock.now();
-    if remaining <= Duration.ZERO {
+    if remaining <= Duration.zero() {
         return Result.Err(Error.Deadline);
     }
-    timeout(remaining, query_orders(uid)).await?
+    match timeout(remaining, query_orders(uid)).await {
+        Result.Ok(res) => res,
+        Result.Err(_)  => Result.Err(Error.Deadline),
+    }
 }
 ```
 
@@ -67,77 +84,119 @@ The outermost call sets it; every inner call honours it.
 
 ## 2. Retry with exponential backoff
 
+For async operations, use `core.async.backoff.Backoff` together with
+`core.async.timer.sleep`:
+
 ```verum
+mount core.async.backoff.{Backoff};
+mount core.async.timer.{sleep};
+
 async fn robust(url: &Url) -> Result<Bytes, Error>
     using [Http]
 {
-    execute_with_retry_config(
-        || async { Http.get(url).await?.body().await },
-        RetryConfig {
-            max_attempts: 5,
-            initial_backoff_ms: 200,
-            max_backoff_ms: 10_000,
-            backoff_factor: 2.0,
-            jitter: true,
-            retry_on: |e| matches_transient_error(e),
-        },
-    ).await
+    let mut backoff = Backoff.exponential_full_jitter(200.millis(), 10.secs())
+        .with_max_attempts(5);
+
+    loop {
+        match fetch_body(url).await {
+            Result.Ok(bytes) => return Result.Ok(bytes),
+            Result.Err(err) if !is_transient(&err) => return Result.Err(err),
+            Result.Err(err) => match backoff.next_delay() {
+                Maybe.Some(wait) => sleep(wait).await,
+                Maybe.None       => return Result.Err(err),
+            },
+        }
+    }
 }
 ```
 
+For synchronous operations, the standard library also provides:
+
+- `core.base.retry`: `RetryOptions<E>`, `RetryBackoff` (`None`, `Immediate`,
+  `Linear`, `Exponential`, `ExponentialJitter`, `Jittered`), and
+  `retry_with_strategy(operation, options)` (plus `retry`, `retry_jittered`,
+  `retry_linear`, and `retry_immediate`).
+- `core.async`: `RetryConfig.new(max_attempts, initial_delay_ms, max_delay_ms, backoff_factor)`
+  and `execute_with_retry_config(op, config)` for synchronous `fn() -> Result<T, Text>`
+  closures.
+
 ### Jitter
 
-Set `jitter: true`. Without jitter, *N* clients that fail at the same
-instant will all retry at the same instant, hammering the server.
-With jitter, each client retries at a random time in the window.
+Prefer `Backoff.exponential_full_jitter` or
+`Backoff.exponential_decorrelated` (or `RetryBackoff.ExponentialJitter`
+for synchronous retries). Without jitter, *N* clients that fail at the
+same instant will all retry at the same instant, hammering the server.
+With jitter, each client spreads its retry across the window.
 
 ### Retry predicate
 
-`retry_on` lets you choose which errors are worth retrying. Common
-shape:
+Filter errors so permanent failures fail fast instead of burning retries:
 
 ```verum
+mount core.net.http.{HttpError};
+
 fn is_transient(e: &Error) -> Bool {
     match e {
         Error.Timeout => true,
-        Error.Network(NetworkError.TemporaryFailure) => true,
-        Error.Http(HttpError.Status(503 | 504 | 429)) => true,
-        Error.Http(HttpError.Status(_)) => false,     // permanent
+        Error.Http(HttpError.Timeout) => true,
+        Error.Http(HttpError.ConnectionFailed(_)) => true,
+        Error.Http(HttpError.IoFailure(_)) => true,
+        Error.Status(429 | 502 | 503 | 504) => true,
+        Error.Status(_) => false,     // permanent 4xx / non-retryable status
         _ => false,
     }
 }
 ```
 
-4xx (except 429) usually indicates a permanent caller bug; don't
-retry.
+4xx responses (except 429) usually indicate a permanent caller bug;
+do not retry them.
 
 ## 3. Circuit breaker
 
-```verum
-let breaker = Shared.new(CircuitBreaker.new(CircuitBreakerConfig {
-    failure_threshold: 5,
-    reset_timeout_ms: 30_000,
-    half_open_max_calls: 1,
-}));
+`CircuitBreaker` (`core.async.spawn_with`, re-exported from `core.async`)
+mutates its state machine on `is_call_allowed`, `record_success`, and
+`record_failure` (all three take `&mut self`). Wrap it in
+`Shared<Mutex<CircuitBreaker>>` when sharing it across tasks, and
+release the lock before any `.await`:
 
-async fn call_breaker(b: &CircuitBreaker, url: &Url)
+```verum
+mount core.async.{CircuitBreaker, CircuitBreakerConfig};
+mount core.sync.{Mutex};
+
+let breaker = Shared.new(Mutex.new(CircuitBreaker.new(
+    CircuitBreakerConfig.new(5, 30_000, 1),
+)));
+
+async fn call_breaker(b: &Mutex<CircuitBreaker>, url: &Url)
     -> Result<Bytes, Error>
     using [Http]
 {
-    if !b.is_call_allowed() {
+    let allowed = {
+        let mut guard = b.lock().unwrap_or_else(|p| p.into_inner());
+        guard.is_call_allowed()
+    };
+    if !allowed {
         return Result.Err(Error.CircuitOpen);
     }
-    match Http.get(url).await {
-        Result.Ok(r)  => {
-            match r.body().await {
-                Result.Ok(v)  => { b.record_success(); Result.Ok(v) }
-                Result.Err(e) => { b.record_failure(); Result.Err(Error.from(e)) }
-            }
+
+    match fetch_body(url).await {
+        Result.Ok(v) => {
+            let mut guard = b.lock().unwrap_or_else(|p| p.into_inner());
+            guard.record_success();
+            Result.Ok(v)
         }
-        Result.Err(e) => { b.record_failure(); Result.Err(Error.from(e)) }
+        Result.Err(e) => {
+            let mut guard = b.lock().unwrap_or_else(|p| p.into_inner());
+            guard.record_failure();
+            Result.Err(e)
+        }
     }
 }
 ```
+
+For Weft HTTP handlers, `core.net.proxy.circuit_breaker.CircuitBreakerLayer`
+provides a lock-free atomic middleware wrapper (`CircuitBreakerLayer.new(5, 30_000, 2)`
+or `CircuitBreakerLayer.default()`).
 
 State machine:
 
@@ -150,50 +209,66 @@ stateDiagram-v2
     HalfOpen --> Open: failure
 ```
 
-- **Closed**: calls flow; failures increment a counter.
-- **Open**: calls fail fast; periodic cooldown.
-- **HalfOpen**: limited trial calls; if they succeed, return to
-  Closed; if any fail, back to Open.
+- **Closed**: calls flow; failures increment `failure_count`.
+- **Open**: calls fail fast until `reset_timeout_ms` elapses.
+- **HalfOpen**: up to `half_open_max_calls` trial calls are admitted;
+  a success returns to **Closed**, while any failure trips back to **Open**.
 
-Tune the thresholds to match your SLO. `failure_threshold: 5` over
-`reset_timeout_ms: 30_000` says "five failures within 30 s trips the
-breaker".
+Tune the thresholds to match your SLO. `CircuitBreakerConfig.new(5, 30_000, 1)`
+trips after five failures, waits 30 s before entering **HalfOpen**, and
+admits one trial call at a time.
 
 ## 4. Bulkhead — isolation
 
 A bulkhead is a concurrency cap that prevents one subsystem from
-consuming all resources:
+consuming all resources. Use `core.async.semaphore.AsyncSemaphore` in
+async code (`core.sync.semaphore.Semaphore` is the thread-blocking
+counterpart):
 
 ```verum
-let db_sem = Shared.new(Semaphore.new(20));    // max 20 DB calls in flight
-let ai_sem = Shared.new(Semaphore.new(2));     // max 2 AI calls (expensive)
+mount core.async.semaphore.{AsyncSemaphore};
+mount core.context.standard.{Database};
 
-async fn handle_request(req: Request) -> Response
-    using [Database, AiClient]
+context Summarizer {
+    async fn summarise(rows: &QueryResult) -> Result<Summary, Error>;
+}
+
+let db_sem = AsyncSemaphore.new(20);    // max 20 DB calls in flight
+let ai_sem = AsyncSemaphore.new(2);     // max 2 AI calls (expensive)
+
+async fn handle_request(
+    sql: Text,
+    db_sem: &AsyncSemaphore,
+    ai_sem: &AsyncSemaphore,
+) -> Result<Response, Error>
+    using [Database, Summarizer]
 {
-    let db_permit = db_sem.acquire().await;
-    let rows = Database.query(&req, List.new()).await?;
+    let db_permit = db_sem.acquire().await.map_err(|_| Error.Overloaded)?;
+    let rows = Database.query(sql, List.new()).map_err(Error.from)?;
     drop(db_permit);
 
-    let ai_permit = ai_sem.acquire().await;
-    let summary = AiClient.summarise(&rows).await?;
+    let ai_permit = ai_sem.acquire().await.map_err(|_| Error.Overloaded)?;
+    let summary = Summarizer.summarise(&rows).await?;
     drop(ai_permit);
 
-    Response.new(summary)
+    Result.Ok(Response.new(summary))
 }
 ```
 
-Without `ai_sem`, a burst of AI calls could consume all task slots
-and starve the database handlers. With it, AI calls queue while the
-DB side stays responsive.
+`AsyncSemaphore` already manages its shared state internally and hands
+out an RAII `SemaphorePermit` that returns the permit on drop. Without
+`ai_sem`, a burst of slow summarization calls could starve the database
+handlers. With it, excess calls wait for a permit while the database
+side stays responsive.
 
 ## 5. Rate limiter
 
-`RateLimiter` is a PROTOCOL with a single, synchronous method, and the
-shipped implementations are the concrete types:
+`RateLimiter` is a protocol with a single synchronous method, and the
+standard library ships concrete implementations in `core.net.proxy.rate_limit`:
 
 ```verum
 mount core.net.proxy.rate_limit.{RateLimiter, RateDecision, TokenBucket};
+mount core.time.{Duration, Instant};
 
 public type RateLimiter is protocol {
     fn try_admit(&mut self, cost: UInt64, now: Instant) -> RateDecision;
@@ -202,59 +277,96 @@ public type RateLimiter is protocol {
 public type RateDecision is Admit | NotNow(Duration);
 ```
 
-`TokenBucket.new(capacity, rate_per_s)` — capacity is the burst, so
-"100/s with a burst of 10" is `TokenBucket.new(10, 100)`:
+`TokenBucket.new(capacity, rate_per_s)` takes burst capacity first and
+refill rate second, so "100/s with a burst of 10" is
+`TokenBucket.new(10_u64, 100_u64)`:
 
 ```verum
-let mut limiter = TokenBucket.new(10, 100);
+mount core.async.timer.{sleep};
+mount core.net.proxy.rate_limit.{RateDecision, TokenBucket};
+mount core.time.{Instant};
+
+let mut limiter = TokenBucket.new(10_u64, 100_u64);
 
 async fn outbound(req: &Request, limiter: &mut TokenBucket)
     -> Result<Response, Error>
     using [Http]
 {
-    match limiter.try_admit(1, Instant.now()) {
-        RateDecision.Admit       => Http.send(req).await,
+    match limiter.try_admit(1_u64, Instant.now()) {
+        RateDecision.Admit        => Http.send(req).await,
         RateDecision.NotNow(wait) => {
-            sleep(wait).await;          // YOUR pacing policy
+            sleep(wait).await;          // caller chooses pacing policy
             Http.send(req).await
         }
     }
 }
 ```
 
-**The waiting is yours to write, and that is the difference worth
-knowing.** `try_admit` DECIDES; it does not queue, block or await. It
-hands back `NotNow(Duration)` — how long until the next token — and the
-caller chooses whether to sleep, shed the request, or fail fast. This
-page previously showed `limiter.acquire(1).await`, which promised a
-limiter that parks the task for you. No such method exists, and code
-written against it would neither compile nor pace anything.
+`try_admit` is strictly a decision — it never blocks, queues, or parks a
+task. When the bucket is empty, it returns `RateDecision.NotNow(Duration)`
+telling you how long until the next token is available, leaving you to
+choose whether to sleep, shed load, or fail fast with HTTP 429. When
+shared across async tasks, guard the limiter with
+`Shared<Mutex<TokenBucket>>` and release the lock before `sleep(wait).await`.
 
 `LeakyBucket.new(capacity, rate_per_s)` and
 `SlidingWindow.new(limit, window_ms)` implement the same protocol for
-strict pacing and for fixed-window counting; `KeyedRateLimiter` wraps
-any of them per key.
+output smoothing and sliding-window counting; `KeyedRateLimiter` fans
+limiters out per key.
 
 ## The full stack — composing everything
 
 ```verum
-async fn resilient_call(url: &Url, b: &CircuitBreaker, limiter: &RateLimiter)
-    -> Result<Bytes, Error>
+mount core.async.{CircuitBreaker, timeout};
+mount core.async.backoff.{Backoff};
+mount core.async.timer.{sleep};
+mount core.net.proxy.rate_limit.{RateDecision, TokenBucket};
+mount core.sync.{Mutex};
+mount core.time.{Instant};
+
+async fn resilient_call(
+    url: &Url,
+    breaker: &Mutex<CircuitBreaker>,
+    limiter: &Mutex<TokenBucket>,
+) -> Result<Bytes, Error>
     using [Http]
 {
-    limiter.acquire(1).await;                            // rate limit
-    timeout(10.secs(),                                // global deadline
-        execute_with_retry_config(
-            || call_breaker(b, url),                    // retry + breaker
-            RetryConfig.exponential(3, 200.millis())),
-    ).await?
+    let mut backoff = Backoff.exponential_full_jitter(200.millis(), 5.secs())
+        .with_max_attempts(3);
+
+    loop {
+        // Rate-limit each attempt (including retries)
+        let decision = {
+            let mut guard = limiter.lock().unwrap_or_else(|p| p.into_inner());
+            guard.try_admit(1_u64, Instant.now())
+        };
+        if let RateDecision.NotNow(wait) = decision {
+            sleep(wait).await;
+        }
+
+        // Per-attempt timeout wrapping the circuit-breaker-guarded call
+        let attempt = match timeout(10.secs(), call_breaker(breaker, url)).await {
+            Result.Ok(res) => res,
+            Result.Err(_)  => Result.Err(Error.Timeout),
+        };
+
+        match attempt {
+            Result.Ok(bytes) => return Result.Ok(bytes),
+            Result.Err(err) if !is_transient(&err) => return Result.Err(err),
+            Result.Err(err) => match backoff.next_delay() {
+                Maybe.Some(wait) => sleep(wait).await,
+                Maybe.None       => return Result.Err(err),
+            },
+        }
+    }
 }
 ```
 
-Inside-out: **rate limit → breaker → retry → timeout**. The rate
-limiter is outermost so throttling applies even on retry storms. The
-timeout is innermost inside the retry stack (each attempt has its
-own budget) — swap if you want a global budget across retries.
+Inside-out: **circuit breaker → per-attempt timeout → retry → rate limit**.
+Checking the rate limiter on each attempt ensures retry storms stay
+within your outbound budget. Putting `timeout` around each attempt gives
+every try its own budget; wrap the entire `loop` in `timeout` instead
+when you need a single end-to-end deadline.
 
 ## Cancellation plays nicely
 
@@ -266,57 +378,71 @@ nursery(timeout: 30.secs()) {
     spawn resilient_call(&url_a, &breaker, &limiter);
     spawn resilient_call(&url_b, &breaker, &limiter);
 }
-// On timeout: both calls are cancelled; breakers/retries honour the
-// cancellation and return promptly.
+// On timeout: both calls are cancelled; sleeps, timeouts, and retries
+// honour cancellation at their next .await point.
 ```
 
 ## Observability
 
-Each primitive exposes metrics:
+Emit resilience telemetry through the standard `Metrics` context
+(`core.context.standard.Metrics`):
 
 ```verum
-let metrics = breaker.metrics();
-print(f"state: {metrics.state}");            // Closed | Open | HalfOpen
-print(f"failure count: {metrics.failures}");
-print(f"last trip: {metrics.last_trip_at}");
+mount core.async.{CircuitBreaker, CircuitState};
+mount core.context.standard.{Metrics};
 
-let rl_metrics = limiter.metrics();
-print(f"throttled: {rl_metrics.throttled_count}");
-```
-
-Route these to a `Metrics` context (see
-[`stdlib/sys`](/docs/stdlib/sys)) for dashboards.
-
-## Testing resilience code
-
-Use a `FakeClock` + injectable `Http` mock:
-
-```verum
-@test
-async fn breaker_trips_after_five_failures() {
-    let mut mock_http = MockHttp.new()
-        .on_get(url, || Result.Err(HttpError.Timeout));
-    let breaker = CircuitBreaker.new(CircuitBreakerConfig {
-        failure_threshold: 5, ..Default.default()
-    });
-
-    provide Http = mock_http in {
-        for _ in 0..5 {
-            let _ = call_breaker(&breaker, &url).await;
-        }
-        assert(!breaker.is_call_allowed());
-    }
+fn report_breaker(breaker: &CircuitBreaker)
+    using [Metrics]
+{
+    let state_code = match breaker.state {
+        CircuitState.Closed   => 0.0,
+        CircuitState.Open     => 1.0,
+        CircuitState.HalfOpen => 2.0,
+    };
+    Metrics.gauge("upstream.breaker.state", state_code);
+    Metrics.gauge("upstream.breaker.failures", breaker.failure_count as Float);
 }
 ```
 
+Increment a counter whenever `try_admit` returns `RateDecision.NotNow(_)`
+or a retry fires (`Metrics.increment("upstream.rate_limited")`), and
+route `Metrics` to your dashboard exporter (see
+[`stdlib/context`](/docs/stdlib/context)).
+
+## Testing resilience code
+
+Verify breaker transitions deterministically in unit tests without
+real network traffic:
+
+```verum
+mount core.async.{CircuitBreaker, CircuitBreakerConfig, CircuitState};
+
+@test
+fn breaker_trips_after_five_failures() {
+    let mut breaker = CircuitBreaker.new(CircuitBreakerConfig.new(5, 30_000, 1));
+
+    for _ in 0..5 {
+        assert(breaker.is_call_allowed());
+        breaker.record_failure();
+    }
+
+    assert(breaker.state is CircuitState.Open);
+    assert(!breaker.is_call_allowed());
+}
+```
+
+For end-to-end async tests, supply stub implementations of `Clock` and
+`Http` through `provide ... in { ... }` so deadlines and failure modes
+are reproducible without wall-clock sleeps.
+
 ## See also
 
-- **[`stdlib/async`](/docs/stdlib/async)** — `timeout`, `RateLimiter`,
-  `CircuitBreaker`, `execute_with_retry_config`.
+- **[`stdlib/async`](/docs/stdlib/async)** — `timeout`, `AsyncSemaphore`,
+  `Backoff`, `CircuitBreaker`, `execute_with_retry_config`.
 - **[HTTP client](/docs/cookbook/http-client)** — retries on real
   requests.
 - **[TCP](/docs/cookbook/tcp)** — for lower-level socket resilience.
 - **[Scheduler](/docs/cookbook/scheduler)** — bulkhead composition at
-  the task-level.
+  the task level.
 - **[Performance](/docs/guides/performance)** — resilience vs. tail
   latency.

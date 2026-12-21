@@ -3,7 +3,7 @@ title: JSON のパースと検証
 description: 実行時テキストを JsonValue にパースし、アプリケーションフィールドを検証して JSON 出力を構築します。
 locale: "ja"
 canonicalId: "cookbook/json"
-canonicalSha256: "31d21f9e36ce0cf1"
+canonicalSha256: "4007b10dbd384079"
 slug: "/ja/docs/cookbook/json"
 ---
 
@@ -32,7 +32,7 @@ fn compact_json(source: &Text) -> Result<Text, JsonError> {
 
 互換用エントリポイントの `parse(source: &Text)` には呼び出し側が指定するドキュメントバイト上限がなく、キーが重複した場合は最後の値を採用します。`decode` も同じ挙動をとります。これらのエントリポイントはすべて、実装側のネスト深度・文字列長・コレクション要素数の制限を引き続き適用します。
 
-バイト列の入力に対して不正な UTF-8 を拒否する必要がある場合は、パース前に `Text.from_utf8(bytes)` を処理してください。一方、`decode_bytes` は損失のある変換（lossy conversion）と互換パーサーを使用します。
+`&[Byte]` として到着する上限付きワイヤー入力には、`decode_bytes_strict(bytes, max_bytes)` を使用してください — これは不正な UTF-8 を元のバイト位置で拒否し、`max_bytes` を強制して、重複するデコード済みオブジェクトキーを拒否します。`parse_strict` を呼び出す前に `Text.from_utf8(bytes)` で UTF-8 を事前検証することもできます。一方、`decode_bytes` は損失のある UTF-8 変換（lossy conversion）と互換パーサーを使用します。
 
 ## 型付きレコードを明示的にデコードする {#decode-a-typed-record-explicitly}
 
@@ -84,10 +84,11 @@ fn parse_config(source: &Text) -> Result<ServerConfig, ConfigError> {
 
 ## 動的な値を読み取る {#read-dynamic-values}
 
-実行時に形状が決まる場合は、値を `JsonValue` のまま保持してください。アクセサは `Maybe` を返すため、欠落や型の不一致を明示的に処理できます：
+実行時に形状が決まる場合は、値を `JsonValue` のまま保持してください。アクセサは `Maybe` を返し（`is_null()` は `Bool` を返します）、欠落や型の不一致を明示的に処理できます：
 
 | アクセサ | 戻り値 |
 |---|---|
+| `is_null()` | `Bool` |
 | `as_bool()` | `Maybe<Bool>` |
 | `as_int()` | `Maybe<Int>`（整数バリアントのみ） |
 | `as_float()` | `Maybe<Float>`（整数バリアントも変換） |
@@ -95,11 +96,13 @@ fn parse_config(source: &Text) -> Result<ServerConfig, ConfigError> {
 | `as_array()` | `Maybe<&List<JsonValue>>` |
 | `as_object()` | `Maybe<&Map<Text, JsonValue>>` |
 
+可変アクセサ `as_array_mut()` および `as_object_mut()` に加え、`Map<Text, JsonValue>` のエイリアスである `JsonMap` もエクスポートされています。
+
 `core.base.data.parse_json(input: Text)` は `Result<Data, DataError>` を返す別のパーサーです。`Data` と `JsonValue` ではバリアントもアクセサも異なります。JSON パーサーは `Data.try_into<User>()` のようなレコード変換を提供していないため、上記の明示的なデコード手法または別途実装されたデシリアライザを使用してください。
 
 ## JSON 出力の構築 {#build-json-output}
 
-`JsonValue` を構築し、`stringify` または `stringify_pretty` に渡します。上記の `ServerConfig` の続きを示します：
+`JsonValue` を構築し、`stringify`、`encode`（`stringify` のエイリアス）、または `stringify_pretty` に渡します。上記の `ServerConfig` の続きを示します：
 
 ```verum
 mount core.collections.Map;
@@ -120,7 +123,7 @@ fn config_json(config: &ServerConfig) -> Text {
 
 ## パーサーエラーの処理 {#handle-parser-errors}
 
-`JsonError` はレコード型です。診断メッセージには `line`、`column`、および `message` フィールドを読み取り、特定のポリシー分岐には `kind` でマッチさせてください。位置は 1 始まりで、列番号はソースのバイト数をカウントします。
+`JsonError` はレコード型です。診断メッセージには `line`、`column`、`byte_offset`、および `message` フィールドを読み取り、特定のポリシー分岐には `kind` でマッチさせてください。行および列の位置は 1 始まり（列番号はソースのバイト数をカウント）であり、`byte_offset` は入力の先頭からの 0 始まりです。
 
 ```verum
 mount core.encoding.json.parse_strict;

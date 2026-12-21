@@ -3,16 +3,16 @@ title: Patrones de refinamiento que realmente usarás
 description: Modelado de dominio con tipos de refinamiento — los modismos habituales y sus compromisos.
 locale: "es"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "c9435fa13d965e72"
+canonicalSha256: "b48cefbca543d6d3"
 slug: "/es/docs/cookbook/refinements"
 ---
 
 # Patrones de refinamiento {#refinement-patterns}
 
 Los tipos de refinamiento asocian un predicado a un tipo: todo valor
-del refinamiento debe satisfacer el predicado. El solucionador SMT
-comprueba esto en tiempo de compilación; no hay coste en tiempo de
-ejecución salvo que el refinamiento atraviese una frontera dinámica
+del refinamiento debe satisfacer el predicado. El motor de verificación
+formal comprueba esto en tiempo de compilación; no hay coste en tiempo de
+ejecución salvo que el refinamiento se valide en una frontera dinámica
 (deserialización, FFI).
 
 Para la gramática y los detalles formales, véase
@@ -22,10 +22,10 @@ página es el menú de recetas.
 ## Cotas numéricas {#numeric-bounds}
 
 ```verum
-type Positive<T: Numeric>  is T { self > T.zero() };
-type NonZero<T: Numeric>   is T { self != T.zero() };
-type NonNeg<T: Numeric>    is T { self >= T.zero() };
-type Negative<T: Numeric>  is T { self < T.zero() };
+type Positive<T: Numeric + Zero + Ord> is T { self > T.zero() };
+type NonZero<T: Numeric + Zero + Eq>   is T { self != T.zero() };
+type NonNeg<T: Numeric + Zero + Ord>   is T { self >= T.zero() };
+type Negative<T: Numeric + Zero + Ord> is T { self < T.zero() };
 
 type Percentage            is Float { 0.0 <= self && self <= 100.0 };
 type UnitInterval          is Float { 0.0 <= self && self <= 1.0 };
@@ -36,7 +36,7 @@ type HttpStatus            is Int   { 100 <= self && self <= 599 };
 type UnixTimestamp         is Int   { 0 <= self && self <= 253_402_300_799 };
 ```
 
-La aritmética preserva los refinamientos cuando el solucionador SMT
+La aritmética preserva los refinamientos cuando el motor de verificación
 puede demostrarlo:
 
 ```verum
@@ -46,24 +46,24 @@ fn double(p: Positive<Int>) -> Positive<Int> {
 ```
 
 Para operaciones que no preservan el predicado de forma evidente, el
-compilador pide una demostración — normalmente un `@verify(formal)` o
+compilador pide una demostración — normalmente `@verify(formal)` o
 un `ensures` explícito.
 
 ## Colecciones indexadas por longitud {#length-indexed-collections}
 
 ```verum
-type NonEmpty<T>           is List<T> { self.len() > 0 };
-type AtLeast<T, const N: Int>   is List<T> { self.len() >= N };
-type AtMost<T, const N: Int>    is List<T> { self.len() <= N };
-type ExactLen<T, const N: Int>  is List<T> { self.len() == N };
+type NonEmpty<T>              is List<T> { self.len() > 0 };
+type AtLeast<T, N: meta Int>  is List<T> { self.len() >= N };
+type AtMost<T, N: meta Int>   is List<T> { self.len() <= N };
+type ExactLen<T, N: meta Int> is List<T> { self.len() == N };
 
 fn first<T: Copy>(xs: &NonEmpty<T>) -> T {
     xs[0]                                // el indexado es seguro — el refinamiento lo demuestra
 }
 
 fn average(xs: &NonEmpty<Float>) -> Float {
-    let sum: Float = xs.iter().sum();
-    sum / (xs.len() as Float)            // división segura — len > 0
+    let total: Float = xs.sum();
+    total / (xs.len() as Float)          // división segura — len > 0
 }
 ```
 
@@ -86,34 +86,64 @@ el tipo, no en un predicado.
 ## Invariantes estructurales {#structural-invariants}
 
 ```verum
-type Sorted<T: Ord>        is List<T> { self.is_sorted() };
-type Unique<T: Eq + Hash>  is List<T> { self.is_unique() };
-type Palindrome            is Text   { self == self.reversed() };
-type UpperCase             is Text   { self == self.to_upper() };
-type NoWhitespace          is Text   { !self.contains_whitespace() };
-type AsciiOnly             is Text   { self.chars().all(|c| c.is_ascii()) };
+type Sorted<T: Ord> is List<T> { self.is_sorted() };
+type Unique<T: Eq>  is List<T> {
+    forall i in 0..self.len(), j in (i + 1)..self.len(). self[i] != self[j]
+};
+type Palindrome     is Text { self == self.reverse() };
+type UpperCase      is Text { self == self.to_upper() };
+type NoWhitespace   is Text { !self.chars().any(|c| c.is_whitespace()) };
+type AsciiOnly      is Text { self.is_ascii() };
 ```
 
-Algunos de estos predicados (`is_sorted`, `is_unique`) no son nativos
-de SMT — requieren reflexión; véase
+Los predicados expresados mediante funciones definidas por el usuario en
+lugar de aritmética integrada o cuantificadores acotados requieren
+reflexión; véase
 [verification/refinement-reflection](/es/docs/verification/refinement-reflection).
 
 ## Texto validado por patrón {#pattern-validated-text}
 
+Para invariantes de longitud y clases de caracteres, refina `Text`
+directamente con predicados decidibles:
+
 ```verum
-type Email    is Text { self.matches(rx#"^[^@\s]+@[^@\s]+\.[^@\s]+$") };
-type IPv4Text is Text { self.matches(rx#"^(\d{1,3}\.){3}\d{1,3}$") };
-type UUIDText is Text { self.len() == 36 && self.matches(rx#"^[0-9a-f-]{36}$") };
-type ISBN     is Text { self.matches(rx#"^\d{9}[\dX]$") || self.matches(rx#"^\d{13}$") };
-type Slug     is Text { self.matches(rx#"^[a-z0-9][a-z0-9-]*$") };
-type Hex64    is Text { self.len() == 16 && self.matches(rx#"^[0-9a-f]+$") };
+type NonEmptyText is Text { self.len() > 0 };
+type AsciiToken   is Text {
+    self.len() > 0 && self.is_ascii() && !self.chars().any(|c| c.is_whitespace())
+};
+type Hex64        is Text {
+    self.len() == 16 && self.chars().all(|c| c.is_ascii_hexdigit())
+};
 ```
 
-Los literales etiquetados `rx#` se validan en tiempo de compilación
-(véase [language/tagged-literals](/es/docs/language/tagged-literals));
-se sabe que la propia expresión regular está bien formada, y el
-solucionador SMT razona sobre la pertenencia usando la teoría de
-expresiones regulares.
+Para formatos completos de expresiones regulares (correos electrónicos,
+slugs, UUID), **no** llames a `self.matches(...)` en un predicado de
+refinamiento: `Text.matches` itera sobre apariciones literales de
+subcadenas en lugar de evaluar una expresión regular, y la comprobación
+de refinamientos en tiempo de compilación no descarga llamadas
+arbitrarias a expresiones regulares en tiempo de ejecución. Valida esos
+formatos una sola vez en la frontera del sistema con
+`core.text.regex.Regex.new` y envuelve el valor validado en un *newtype*
+nominal:
+
+```verum
+mount core.text.regex.{Regex};
+
+type Email is (Text);
+
+fn parse_email(raw: Text) -> Maybe<Email> {
+    let pattern = Regex.new("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").unwrap();
+    if pattern.is_match(raw.clone()) {
+        Maybe.Some(Email(raw))
+    } else {
+        Maybe.None
+    }
+}
+```
+
+Véase [cookbook/regex](/es/docs/cookbook/regex) y
+[cookbook/validation](/es/docs/cookbook/validation) para patrones
+completos de validación en la frontera.
 
 ## Refinamientos entre parámetros {#cross-parameter-refinements}
 
@@ -133,16 +163,18 @@ El refinamiento de retorno es el resultado acotado.
 Para restricciones complejas entre parámetros, usa `requires`:
 
 ```verum
-fn substring(s: &Text, start: Int, len: Int) -> &Text
+fn slice_range(s: &Text, start: Int, len: Int) -> Text
     requires 0 <= start
+    requires 0 <= len
     requires start + len <= s.len()
 {
-    &s[start..start + len]
+    s.substring(start, start + len)
 }
 ```
 
-La obligación SMT en cada punto de llamada es `0 ≤ start ∧ start + len ≤ s.len()`;
-si falla cualquiera de las dos, falla la compilación.
+La obligación de verificación en cada punto de llamada es
+`0 <= start && 0 <= len && start + len <= s.len()`; si alguna cláusula
+no se cumple, la compilación rechaza la llamada.
 
 ## Invariantes a nivel de registro {#record-level-invariants}
 
@@ -151,16 +183,18 @@ vinculando campos entre sí:
 
 ```verum
 type BankAccount is {
-    balance:       Float { self >= 0.0 },
+    balance:        Float { self >= 0.0 },
     account_number: Text  { self.len() == 10 },
-    owner:         NonEmpty<Char>,
+    owner:          Text  { self.len() > 0 },
+    last_activity:  Maybe<Instant>,
 }
 where self.balance == 0.0 || self.last_activity.is_some();
 ```
 
-El `where` final es un predicado sobre todo el registro: «si el saldo es
-cero, debe haber una `last_activity` registrada» — el tipo de
-invariante que solo puede enunciarse sobre múltiples campos.
+El `where` final es un predicado sobre todo el registro: «siempre que
+`balance` sea distinto de cero, debe registrarse una marca de tiempo
+`last_activity`» — el tipo de invariante que solo puede enunciarse sobre
+múltiples campos.
 
 ### Refinamientos de tuplas {#tuple-refinements}
 
@@ -174,28 +208,31 @@ fn duration(r: TimeRange) -> Duration {
 
 ## Invariantes que sobreviven a las operaciones {#invariants-that-survive-operations}
 
-Usa `where ensures` en métodos mutantes para preservar los refinamientos:
+Usa cláusulas `ensures` en funciones mutantes para preservar los refinamientos:
 
 ```verum
 fn insert_sorted<T: Ord>(xs: &mut Sorted<T>, x: T)
-    where ensures self.is_sorted(),
-          ensures self.len() == old(self.len()) + 1
+    ensures xs.is_sorted()
+    ensures xs.len() == old(xs.len()) + 1
 {
     let pos = xs.partition_point(|y| *y < x);
     xs.insert(pos, x);
 }
 ```
 
-El solucionador SMT descarga la demostración: la inserción en
-`partition_point` preserva el orden y la longitud aumenta en 1.
+El motor de verificación formal descarga las poscondiciones: la
+inserción en `partition_point` preserva el orden y la longitud aumenta
+en 1.
 
 ### Observación de solo lectura {#read-only-observation}
 
 Los métodos que solo *observan* un valor refinado son gratuitos:
 
 ```verum
-implement Sorted<T: Ord> {
-    fn max(&self) -> Maybe<&T> where self.len() > 0 {
+implement<T: Ord> Sorted<T> {
+    fn max(&self) -> Maybe<T>
+        requires self.len() > 0
+    {
         self.last()                      // el último elemento es el máximo (está ordenado)
     }
 }
@@ -214,45 +251,46 @@ fn is_valid(u: &User) -> Bool {
     u.email.is_some() && u.age >= 0
 }
 
-fn validate(u: &User) -> Bool { self => u.email.is_some() } {
+fn validate(u: &User) -> Bool { self implies u.email.is_some() } {
     is_valid(u)
 }
 ```
 
-El refinamiento `{ self => u.email.is_some() }` sobre un retorno `Bool`
-dice: «si el resultado es verdadero, se cumple `u.email.is_some()`». Es
-útil para *predicados refinados* — devolver un indicador junto con un
-invariante.
+El refinamiento `{ self implies u.email.is_some() }` sobre un retorno
+`Bool` dice: «si el resultado es verdadero, se cumple
+`u.email.is_some()`». Es útil para *predicados refinados* — devolver un
+indicador junto con un invariante.
 
-## Usar refinamientos que el solucionador ya comprende {#using-refinements-the-solver-already-understands}
+## Usar refinamientos que el motor ya comprende {#using-refinements-the-engine-already-understands}
 
-A veces el predicado ya es nativo de SMT — aritmética, indexado,
-cuantificadores acotados — y no necesita reflexión en absoluto:
+A veces el predicado cae directamente en teorías decidibles integradas —
+aritmética, operaciones bit a bit, indexado, cuantificadores acotados —
+y no necesita reflexión en absoluto:
 
 ```verum
-type NonNegative is Float { self >= 0.0 };              // nativo de SMT
-type Bounded     is Int   { 0 <= self && self <= 100 }; // nativo de SMT
-type Power2      is Int   { self & (self - 1) == 0 };   // a nivel de bits, nativo de SMT
+type NonNegative is Float { self >= 0.0 };               // aritmética decidible
+type Bounded     is Int   { 0 <= self && self <= 100 };  // aritmética decidible
+type Power2      is Int   { self > 0 && (self & (self - 1)) == 0 }; // operaciones bit a bit
 ```
 
-`is_sorted()`, `is_palindrome()` e `is_cyclic()` sí necesitan reflexión —
-escribe la función auxiliar de modo que califique (pura, una sola
+Las funciones auxiliares estructurales personalizadas necesitan reflexión
+— escribe la función auxiliar de modo que califique (pura, una sola
 expresión):
 
 ```verum
-public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {
-    forall i in 0..xs.len() - 1. xs[i] <= xs[i + 1]
+public pure fn is_sorted_asc<T: Ord>(xs: &List<T>) -> Bool {
+    forall i in 0..(xs.len() - 1). xs[i] <= xs[i + 1]
 }
 
-type Sorted<T: Ord> is List<T> { is_sorted(self) };
+type SortedAsc<T: Ord> is List<T> { is_sorted_asc(self) };
 ```
 
 Véase [verification/refinement-reflection](/es/docs/verification/refinement-reflection).
 
 ## Conversión y coerción {#conversion-and-coercion}
 
-Los tipos refinados son **subtipos** de su tipo base. Puedes estrecharlos
-mediante coincidencia de patrones:
+Los tipos refinados son **subtipos** de su tipo base. La ampliación desde
+un tipo refinado a su tipo base es automática:
 
 ```verum
 fn demote(p: Positive<Int>) -> Int {
@@ -260,17 +298,23 @@ fn demote(p: Positive<Int>) -> Int {
 }
 ```
 
-Para estrechar (`Int` → `Positive`), debes demostrar el predicado:
+Para estrechar (`Int` → `Positive<Int>`), debes demostrar el predicado:
 
 ```verum
 fn try_positive(x: Int) -> Maybe<Positive<Int>> {
-    if x > 0 { Maybe.Some(x) }          // verificado por el solucionador
+    if x > 0 { Maybe.Some(x) }          // la condición de la rama demuestra self > 0
     else     { Maybe.None }
 }
 ```
 
-La rama `if x > 0` proporciona al solucionador SMT el hecho que necesita
-para demostrar que `x` satisface el predicado `self > 0`.
+La rama `if x > 0` proporciona al motor de verificación el hecho que
+necesita para demostrar que `x` satisface `self > 0`. Ten en cuenta que
+las comprobaciones de refinamiento se aplican a parámetros, retornos,
+campos, enlaces `let`, cargas útiles de variantes y tipos de
+refinamiento con nombre — no a predicados en línea sin envolver
+colocados dentro de un argumento de tipo genérico (como
+`Result<Int { self >= 0 }, E>`). Coloca el refinamiento en un tipo de
+dominio con nombre o directamente en el tipo de retorno.
 
 ## Problemas frecuentes {#pitfalls}
 
@@ -302,15 +346,16 @@ y convierte con `.sort()` solo cuando se necesite el orden.
 
 Los refinamientos sobre `&mut T` rastrean invariantes entre
 observaciones, pero un `Shared<Mutex<T>>` que contiene un `T` refinado
-solo verifica el refinamiento cuando se libera el cerrojo — entre
-`lock().await` y `drop(guard)`, el valor puede estar transitoriamente
-fuera de especificación. Diseña los refinamientos para que se cumplan en
-los **puntos de liberación**, no a mitad de la mutación.
+solo hace cumplir el invariante en las fronteras de bloqueo — entre
+adquirir la guarda mediante `lock()` y `drop(guard)`, las mutaciones
+intermedias pueden dejar el valor interno transitoriamente fuera de
+especificación. Diseña los refinamientos para que se cumplan en los
+**puntos de liberación**, no a mitad de la mutación.
 
 ### Coste en tiempo de compilación {#cost-at-compile-time}
 
-Los refinamientos pesados ralentizan el motor SMT. Si los tiempos de
-compilación crecen demasiado, anota los puntos críticos con
+Los refinamientos pesados aumentan el tiempo de verificación. Si los
+tiempos de compilación crecen, anota los puntos críticos con
 `@verify(fast)` o usa `@verify(runtime)` en las rutas no críticas.
 
 ## Véase también {#see-also}

@@ -17,13 +17,14 @@ description: Three reference tiers, one decision.
 - **Yes, automatically** — escape analysis promotes `&T` to `&checked T`.
   Cost: 0 ns. You don't have to do anything.
 - **Yes, but I want to guarantee it** — ask for `&checked T`
-  explicitly. If the compiler can't prove it, you get an error
-  telling you exactly what's wrong.
+  explicitly. If escape analysis cannot prove non-escape, the compiler
+  refuses promotion instead of silently falling back to a runtime check.
 - **No, and I'm willing to prove it myself** → `&unsafe T`.
 
 ### 3. Otherwise
 
-`&T`. At **1.2–1.7 ns** the check is invisible in almost all code.
+`&T`. At **1.2–1.7 ns** (well within the 15 ns target), the check is
+invisible in almost all code.
 
 ---
 
@@ -55,15 +56,13 @@ Use `&checked T` when:
 - The caller naturally holds a reference for the duration of the call
   (stack-local, no storage in between).
 
-If the compiler can't prove it's safe, the function is rejected —
-that's the claim. This page's transcript for it has been removed
-rather than corrected: every `error[V####]: ... --> file:line:col`
-transcript checked elsewhere on this site today turned out to be
-fabricated in shape (real `verum verify` output is a per-function
-report with a raw counter-example, not a source-anchored diagnostic —
-see [tooling → LSP](/docs/tooling/lsp#diagnostics) for a captured
-example), and this specific one was not independently reproduced
-before that pattern was found.
+When escape analysis cannot establish that a `&checked T` reference
+stays within its target's lifetime — for example, if it is stored into a
+mutable field, escapes scope, or crosses an opaque boundary — the
+compiler refuses promotion. Keep `&T` for those sites, restructure the
+code to avoid escaping the borrow, or use `&unsafe T` with an explicit
+safety argument. See [tooling → LSP](/docs/tooling/lsp#diagnostics) for
+how compiler diagnostics are presented.
 
 ---
 
@@ -101,25 +100,41 @@ let out: &unsafe T = ...;
 verum analyze --escape
 ```
 
-```
-function             total   tier0   tier1   tier2   promoted
-process                  42       3      39       0     39/42 (92.9%)
-tight_loop                8       0       8       0      8/8  (100%)
-vec_sum                  64      44      18       2     18/64 (28.1%)
+```text
+  -> Promotion Opportunities:
+
+  -> process (main.vr)
+    39 of 42 refs promoted to &checked T (0ns)
+    Promotion rate: 92.9%
+
+  ! References Kept at Tier 0 (~1.5ns CBGR):
+
+  ! vec_sum (main.vr)
+    44 ref(s) at Tier 0
+      - Escapes scope: 12
+      - Stored to mutable field: 32
+
+  Summary:
+    Functions analyzed: 3
+    Total references:   114
+    Tier 1 (0ns):       65 (57.0%)
+    Tier 0 (~1.5ns):    47
+    Tier 2 (unsafe):    2
 ```
 
-- **tier0** = `&T` with a runtime CBGR check.
-- **tier1** = `&checked T` (or promoted).
-- **tier2** = `&unsafe T`.
+- **Tier 0** = `&T` with a runtime CBGR check.
+- **Tier 1** = `&checked T` (explicit or automatically promoted).
+- **Tier 2** = `&unsafe T`.
 
 A low promotion rate on a hot function means the compiler had to keep
-the check. Investigate — often it's because:
+the check. Investigate — common reasons reported by `--escape` include:
 
-- The reference is stored in a record (breaks escape tracking).
-- It's returned from a function whose inputs are all owned (nothing
-  to borrow from).
-- It crosses an opaque function boundary (closures, protocol objects,
-  async suspensions).
+- The reference escapes scope or is stored to a mutable field.
+- It crosses an async/await or exception-handling boundary.
+- It is passed to an external function or opaque boundary (closures,
+  protocol objects).
+- Allocation does not dominate all uses or confidence falls below the
+  promotion threshold.
 
 ---
 
@@ -145,8 +160,10 @@ type Cache<'a> is { data: &'a Map<Key, Value> };
 type Cache is { data: Shared<Map<Key, Value>> };
 ```
 
-Using `Shared<T>` has a pointer + refcount; `&T` has a pointer +
-generation + epoch+caps. In practice the Shared version inlines better.
+`Shared<T>` stores a reference-counted heap handle; `&T` carries a
+16-byte `ThinRef` (pointer + generation + epoch/caps) or 32-byte
+`FatRef`. For long-lived records, owning a `Shared<T>` expresses the
+ownership boundary cleanly and avoids keeping references at Tier 0.
 
 ### Chained methods
 

@@ -3,7 +3,7 @@ title: JSON parsen und validieren
 description: Laufzeit-Text in JsonValue parsen, Anwendungsfelder validieren und JSON-Ausgabe erstellen.
 locale: "de"
 canonicalId: "cookbook/json"
-canonicalSha256: "31d21f9e36ce0cf1"
+canonicalSha256: "4007b10dbd384079"
 slug: "/de/docs/cookbook/json"
 ---
 
@@ -54,9 +54,13 @@ Schlüssel den letzten Wert. `decode` verhält sich genauso. Alle diese
 Einstiegspunkte behalten die Verschachtelungs-, String- und Sammlungsgrenzen
 der Implementierung bei.
 
-Bei Byte-Eingaben verarbeiten Sie vor dem Parsen `Text.from_utf8(bytes)`,
-falls ungültiges UTF-8 abgewiesen werden muss. `decode_bytes` verwendet
-stattdessen eine verlustbehaftete Konvertierung und den Kompatibilitäts-Parser.
+Für begrenzte Byte-Eingaben vom Typ `&[Byte]` verwenden Sie
+`decode_bytes_strict(bytes, max_bytes)` — es weist ungültiges UTF-8 an
+seiner ursprünglichen Byte-Position ab, erzwingt `max_bytes` und lehnt
+doppelte dekodierte Objektschlüssel ab. Sie können UTF-8 auch vorab mit
+`Text.from_utf8(bytes)` validieren, bevor Sie `parse_strict` aufrufen. Im
+Gegensatz dazu verwendet `decode_bytes` eine verlustbehaftete
+UTF-8-Konvertierung und den Kompatibilitäts-Parser.
 
 ## Einen typisierten Record explizit dekodieren {#decode-a-typed-record-explicitly}
 
@@ -118,17 +122,23 @@ erfolgreiches JSON-Parsen allein legt keine dieser Regeln fest.
 ## Dynamische Werte lesen {#read-dynamic-values}
 
 Belassen Sie den Wert als `JsonValue`, wenn seine Form erst zur Laufzeit
-feststeht. Zugriffsmethoden geben `Maybe` zurück, sodass fehlende oder
-falsch typisierte Werte explizit behandelt werden können:
+feststeht. Zugriffsmethoden geben `Maybe` zurück (und `is_null()` gibt
+`Bool` zurück), sodass fehlende oder falsch typisierte Werte explizit
+behandelt werden können:
 
 | Zugriffsmethode | Ergebnis |
 |---|---|
+| `is_null()` | `Bool` |
 | `as_bool()` | `Maybe<Bool>` |
 | `as_int()` | `Maybe<Int>`; nur die Ganzzahl-Variante |
 | `as_float()` | `Maybe<Float>`; konvertiert auch die Ganzzahl-Variante |
 | `as_string()` | `Maybe<Text>`; klont die String-Nutzlast |
 | `as_array()` | `Maybe<&List<JsonValue>>` |
 | `as_object()` | `Maybe<&Map<Text, JsonValue>>` |
+
+Veränderliche Zugriffsmethoden `as_array_mut()` und `as_object_mut()`
+sowie der Alias `JsonMap` für `Map<Text, JsonValue>` werden ebenfalls
+exportiert.
 
 `core.base.data.parse_json(input: Text)` ist ein separater Parser, der
 `Result<Data, DataError>` zurückgibt. `Data` und `JsonValue` haben
@@ -139,8 +149,9 @@ Deserialisierer.
 
 ## JSON-Ausgabe erstellen {#build-json-output}
 
-Konstruieren Sie ein `JsonValue` und übergeben Sie es an `stringify` oder
-`stringify_pretty`. Fortsetzung mit `ServerConfig` von oben:
+Konstruieren Sie ein `JsonValue` und übergeben Sie es an `stringify`,
+`encode` (Alias für `stringify`) oder `stringify_pretty`. Fortsetzung mit
+`ServerConfig` von oben:
 
 ```verum
 mount core.collections.Map;
@@ -166,10 +177,11 @@ zurückgegebenen Text über Ihre gewählte I/O-API.
 
 ## Parser-Fehler behandeln {#handle-parser-errors}
 
-`JsonError` ist ein Record. Lesen Sie seine Felder `line`, `column` und
-`message` für eine Diagnosemeldung aus, oder matchen Sie auf `kind` für eine
-bestimmte Fehlerstrategie. Positionen sind einsbasiert, und Spalten zählen
-Quelltext-Bytes.
+`JsonError` ist ein Record. Lesen Sie seine Felder `line`, `column`,
+`byte_offset` und `message` für eine Diagnosemeldung aus, oder matchen Sie
+auf `kind` für eine bestimmte Fehlerstrategie. Zeilen- und Spaltenpositionen
+sind einsbasiert (wobei Spalten Quelltext-Bytes zählen), und `byte_offset`
+ist nullbasiert ab dem Beginn der Eingabe.
 
 ```verum
 mount core.encoding.json.parse_strict;

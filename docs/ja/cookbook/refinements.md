@@ -3,23 +3,23 @@ title: "実際に使える篩型パターン"
 description: "篩型によるドメインモデリング — よく使われるイディオムとそのトレードオフ。"
 locale: "ja"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "c9435fa13d965e72"
+canonicalSha256: "b48cefbca543d6d3"
 slug: "/ja/docs/cookbook/refinements"
 ---
 
 # 篩型パターン {#refinement-patterns}
 
-篩型は型に述語を付与し、その篩型のすべての値が述語を満たさなければならないようにします。SMT ソルバーがコンパイル時にこれを検証するため、動的境界（デシリアライズ、FFI）を通じて篩が外に出ない限り、実行時コストはかかりません。
+篩型は型に述語を付与し、その篩型のすべての値が述語を満たさなければならないようにします。形式検証エンジンがコンパイル時にこれを検査するため、動的境界（デシリアライズ、FFI）で篩が検証されない限り、実行時コストはかかりません。
 
 文法および形式的な詳細については、[language/refinement-types](/ja/docs/language/refinement-types) を参照してください。このページはレシピ集です。
 
 ## 数値境界 {#numeric-bounds}
 
 ```verum
-type Positive<T: Numeric>  is T { self > T.zero() };
-type NonZero<T: Numeric>   is T { self != T.zero() };
-type NonNeg<T: Numeric>    is T { self >= T.zero() };
-type Negative<T: Numeric>  is T { self < T.zero() };
+type Positive<T: Numeric + Zero + Ord> is T { self > T.zero() };
+type NonZero<T: Numeric + Zero + Eq>   is T { self != T.zero() };
+type NonNeg<T: Numeric + Zero + Ord>   is T { self >= T.zero() };
+type Negative<T: Numeric + Zero + Ord> is T { self < T.zero() };
 
 type Percentage            is Float { 0.0 <= self && self <= 100.0 };
 type UnitInterval          is Float { 0.0 <= self && self <= 1.0 };
@@ -30,7 +30,7 @@ type HttpStatus            is Int   { 100 <= self && self <= 599 };
 type UnixTimestamp         is Int   { 0 <= self && self <= 253_402_300_799 };
 ```
 
-SMT ソルバーが証明できる範囲では、算術演算後も篩型が保持されます：
+検証エンジンが証明できる範囲では、算術演算後も篩型が保持されます：
 
 ```verum
 fn double(p: Positive<Int>) -> Positive<Int> {
@@ -38,23 +38,23 @@ fn double(p: Positive<Int>) -> Positive<Int> {
 }
 ```
 
-保存性が自明でない演算については、コンパイラが証明を要求します — 通常は `@verify(formal)` を 1 つ付けるか、明示的な `ensures` を記述します。
+述語の保存が自明でない演算については、コンパイラが証明を要求します — 通常は `@verify(formal)` または明示的な `ensures` を記述します。
 
 ## 長さインデックス付きコレクション {#length-indexed-collections}
 
 ```verum
-type NonEmpty<T>           is List<T> { self.len() > 0 };
-type AtLeast<T, const N: Int>   is List<T> { self.len() >= N };
-type AtMost<T, const N: Int>    is List<T> { self.len() <= N };
-type ExactLen<T, const N: Int>  is List<T> { self.len() == N };
+type NonEmpty<T>              is List<T> { self.len() > 0 };
+type AtLeast<T, N: meta Int>  is List<T> { self.len() >= N };
+type AtMost<T, N: meta Int>   is List<T> { self.len() <= N };
+type ExactLen<T, N: meta Int> is List<T> { self.len() == N };
 
 fn first<T: Copy>(xs: &NonEmpty<T>) -> T {
     xs[0]                                // インデックスアクセスは安全 — 篩型が証明する
 }
 
 fn average(xs: &NonEmpty<Float>) -> Float {
-    let sum: Float = xs.iter().sum();
-    sum / (xs.len() as Float)            // 除算は安全 — len > 0
+    let total: Float = xs.sum();
+    total / (xs.len() as Float)          // 除算は安全 — len > 0
 }
 ```
 
@@ -75,28 +75,50 @@ fn dot(a: &Vec3, b: &Vec3) -> Float {
 ## 構造的不変条件 {#structural-invariants}
 
 ```verum
-type Sorted<T: Ord>        is List<T> { self.is_sorted() };
-type Unique<T: Eq + Hash>  is List<T> { self.is_unique() };
-type Palindrome            is Text   { self == self.reversed() };
-type UpperCase             is Text   { self == self.to_upper() };
-type NoWhitespace          is Text   { !self.contains_whitespace() };
-type AsciiOnly             is Text   { self.chars().all(|c| c.is_ascii()) };
+type Sorted<T: Ord> is List<T> { self.is_sorted() };
+type Unique<T: Eq>  is List<T> {
+    forall i in 0..self.len(), j in (i + 1)..self.len(). self[i] != self[j]
+};
+type Palindrome     is Text { self == self.reverse() };
+type UpperCase      is Text { self == self.to_upper() };
+type NoWhitespace   is Text { !self.chars().any(|c| c.is_whitespace()) };
+type AsciiOnly      is Text { self.is_ascii() };
 ```
 
-これらの述語の一部（`is_sorted`、`is_unique`）は SMT ネイティブではないため、リフレクションを必要とします。[verification/refinement-reflection](/ja/docs/verification/refinement-reflection) を参照してください。
+組み込みの算術や有界量化子ではなくユーザー定義関数によって表現された述語にはリフレクションが必要です。[verification/refinement-reflection](/ja/docs/verification/refinement-reflection) を参照してください。
 
 ## パターン検証済みテキスト {#pattern-validated-text}
 
+長さや文字クラスの不変条件については、決定可能な述語を使って `Text` を直接篩型にします：
+
 ```verum
-type Email    is Text { self.matches(rx#"^[^@\s]+@[^@\s]+\.[^@\s]+$") };
-type IPv4Text is Text { self.matches(rx#"^(\d{1,3}\.){3}\d{1,3}$") };
-type UUIDText is Text { self.len() == 36 && self.matches(rx#"^[0-9a-f-]{36}$") };
-type ISBN     is Text { self.matches(rx#"^\d{9}[\dX]$") || self.matches(rx#"^\d{13}$") };
-type Slug     is Text { self.matches(rx#"^[a-z0-9][a-z0-9-]*$") };
-type Hex64    is Text { self.len() == 16 && self.matches(rx#"^[0-9a-f]+$") };
+type NonEmptyText is Text { self.len() > 0 };
+type AsciiToken   is Text {
+    self.len() > 0 && self.is_ascii() && !self.chars().any(|c| c.is_whitespace())
+};
+type Hex64        is Text {
+    self.len() == 16 && self.chars().all(|c| c.is_ascii_hexdigit())
+};
 ```
 
-`rx#` タグ付きリテラルはコンパイル時に検証されます（[language/tagged-literals](/ja/docs/language/tagged-literals) 参照）。正規表現自体が整形式であることが保証され、SMT ソルバーは正規表現理論を用いて所属関係を推論します。
+完全な正規表現フォーマット（メールアドレス、スラッグ、UUID など）に対しては、篩述語内で `self.matches(...)` を呼び出さ**ないでください**。`Text.matches` は正規表現を評価するのではなくリテラル部分文字列の出現を反復するものであり、コンパイル時の篩検査は任意の実行時正規表現呼び出しを解消しません。これらのフォーマットはシステム境界で `core.text.regex.Regex.new` を使って一度だけ検証し、検証済みの値を名前付きニュータイプでラップします：
+
+```verum
+mount core.text.regex.{Regex};
+
+type Email is (Text);
+
+fn parse_email(raw: Text) -> Maybe<Email> {
+    let pattern = Regex.new("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").unwrap();
+    if pattern.is_match(raw.clone()) {
+        Maybe.Some(Email(raw))
+    } else {
+        Maybe.None
+    }
+}
+```
+
+境界バリデーションの完全なパターンについては、[cookbook/regex](/ja/docs/cookbook/regex) および [cookbook/validation](/ja/docs/cookbook/validation) を参照してください。
 
 ## パラメータ間の篩 {#cross-parameter-refinements}
 
@@ -115,15 +137,16 @@ fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int { self >= lo && self <=
 複雑なパラメータ間の制約には `requires` を使用します：
 
 ```verum
-fn substring(s: &Text, start: Int, len: Int) -> &Text
+fn slice_range(s: &Text, start: Int, len: Int) -> Text
     requires 0 <= start
+    requires 0 <= len
     requires start + len <= s.len()
 {
-    &s[start..start + len]
+    s.substring(start, start + len)
 }
 ```
 
-各呼び出し箇所での SMT 検証義務は `0 ≤ start ∧ start + len ≤ s.len()` となり、いずれかを満たせない場合はコンパイルに失敗します。
+各呼び出し箇所での検証義務は `0 <= start && 0 <= len && start + len <= s.len()` となり、いずれかの節を満たせない場合、コンパイル時にその呼び出しが拒否されます。
 
 ## レコードレベルの不変条件 {#record-level-invariants}
 
@@ -133,12 +156,13 @@ fn substring(s: &Text, start: Int, len: Int) -> &Text
 type BankAccount is {
     balance:        Float { self >= 0.0 },
     account_number: Text  { self.len() == 10 },
-    owner:          NonEmpty<Char>,
+    owner:          Text  { self.len() > 0 },
+    last_activity:  Maybe<Instant>,
 }
 where self.balance == 0.0 || self.last_activity.is_some();
 ```
 
-末尾の `where` はレコード全体の述語であり、「残高がゼロでなければ `last_activity` が記録されていなければならない」といった、複数フィールドにまたがる不変条件を記述できます。
+末尾の `where` はレコード全体の述語であり、「`balance` がゼロでなければ `last_activity` のタイムスタンプが記録されていなければならない」といった、複数フィールドにまたがる不変条件を記述できます。
 
 ### タプルの篩 {#tuple-refinements}
 
@@ -152,27 +176,29 @@ fn duration(r: TimeRange) -> Duration {
 
 ## 操作をまたいで維持される不変条件 {#invariants-that-survive-operations}
 
-ミューテーションを行うメソッドで篩型を保持するには `where ensures` を使用します：
+ミューテーションを行う関数で篩型を保持するには `ensures` 節を使用します：
 
 ```verum
 fn insert_sorted<T: Ord>(xs: &mut Sorted<T>, x: T)
-    where ensures self.is_sorted(),
-          ensures self.len() == old(self.len()) + 1
+    ensures xs.is_sorted()
+    ensures xs.len() == old(xs.len()) + 1
 {
     let pos = xs.partition_point(|y| *y < x);
     xs.insert(pos, x);
 }
 ```
 
-SMT ソルバーがこの証明を解消（discharge）します。`partition_point` への挿入はソート済み性を保ち、長さは 1 増加します。
+形式検証エンジンが事後条件を解消（discharge）します。`partition_point` への挿入はソート済み性を保ち、長さは 1 増加します。
 
 ### 読み取り専用の観測 {#read-only-observation}
 
 篩型の値を*観測*するだけのメソッドにはコストがかかりません：
 
 ```verum
-implement Sorted<T: Ord> {
-    fn max(&self) -> Maybe<&T> where self.len() > 0 {
+implement<T: Ord> Sorted<T> {
+    fn max(&self) -> Maybe<T>
+        requires self.len() > 0
+    {
         self.last()                      // 末尾要素が最大値（ソート済みのため）
     }
 }
@@ -191,38 +217,38 @@ fn is_valid(u: &User) -> Bool {
     u.email.is_some() && u.age >= 0
 }
 
-fn validate(u: &User) -> Bool { self => u.email.is_some() } {
+fn validate(u: &User) -> Bool { self implies u.email.is_some() } {
     is_valid(u)
 }
 ```
 
-`Bool` の戻り値に対する `{ self => u.email.is_some() }` という篩は、「結果が true ならば `u.email.is_some()` が成り立つ」ことを意味します。フラグと不変条件を同時に返す*篩付き述語*に有用です。
+`Bool` の戻り値に対する `{ self implies u.email.is_some() }` という篩は、「結果が true ならば `u.email.is_some()` が成り立つ」ことを意味します。フラグと不変条件を同時に返す*篩付き述語*に有用です。
 
-## ソルバーが既に理解している篩を使う {#using-refinements-the-solver-already-understands}
+## エンジンが既に理解している篩を使う {#using-refinements-the-engine-already-understands}
 
-述語がすでに SMT ネイティブ（算術、インデックス参照、有界量化子）である場合、リフレクションは一切不要です：
+述語が組み込みの決定可能な理論（算術、ビット演算、インデックス参照、有界量化子）の範囲内に直接収まる場合、リフレクションは一切不要です：
 
 ```verum
-type NonNegative is Float { self >= 0.0 };              // SMT ネイティブ
-type Bounded     is Int   { 0 <= self && self <= 100 }; // SMT ネイティブ
-type Power2      is Int   { self & (self - 1) == 0 };   // ビット演算、SMT ネイティブ
+type NonNegative is Float { self >= 0.0 };               // 決定可能な算術
+type Bounded     is Int   { 0 <= self && self <= 100 };  // 決定可能な算術
+type Power2      is Int   { self > 0 && (self & (self - 1)) == 0 }; // ビット演算
 ```
 
-`is_sorted()`、`is_palindrome()`、`is_cyclic()` にはリフレクションが必要です — 適格要件（純粋・単一式）を満たすようにヘルパーを記述してください：
+独自の構造的ヘルパーにはリフレクションが必要です — 適格要件（純粋・単一式）を満たすようにヘルパーを記述してください：
 
 ```verum
-public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {
-    forall i in 0..xs.len() - 1. xs[i] <= xs[i + 1]
+public pure fn is_sorted_asc<T: Ord>(xs: &List<T>) -> Bool {
+    forall i in 0..(xs.len() - 1). xs[i] <= xs[i + 1]
 }
 
-type Sorted<T: Ord> is List<T> { is_sorted(self) };
+type SortedAsc<T: Ord> is List<T> { is_sorted_asc(self) };
 ```
 
 [verification/refinement-reflection](/ja/docs/verification/refinement-reflection) を参照してください。
 
 ## 変換と強制型変換 {#conversion-and-coercion}
 
-篩型はその基底型の**部分型**です。パターンマッチで絞り込むこともできます：
+篩型はその基底型の**部分型**です。篩型から基底型への拡幅（widening）は自動的に行われます：
 
 ```verum
 fn demote(p: Positive<Int>) -> Int {
@@ -230,16 +256,16 @@ fn demote(p: Positive<Int>) -> Int {
 }
 ```
 
-基底型から篩型へ狭める（`Int → Positive`）には、述語を証明する必要があります：
+基底型から篩型へ狭める（`Int` → `Positive<Int>`）には、述語を証明する必要があります：
 
 ```verum
 fn try_positive(x: Int) -> Maybe<Positive<Int>> {
-    if x > 0 { Maybe.Some(x) }          // ソルバーによって検証される
+    if x > 0 { Maybe.Some(x) }          // 分岐条件が self > 0 を証明する
     else     { Maybe.None }
 }
 ```
 
-`if x > 0` の分岐が、`x` が `self > 0` の述語を満たすことを証明するために必要な事実を SMT ソルバーに与えます。
+`if x > 0` の分岐が、`x` が `self > 0` を満たすことを証明するために必要な事実を検証エンジンに与えます。なお、篩検査が強制されるのはパラメータ、戻り値、フィールド、`let` バインディング、バリアントペイロード、および名前付き篩型であり、ジェネリック型引数の内側に直接置かれたインライン述語（`Result<Int { self >= 0 }, E>` など）には適用されません。篩は名前付きのドメイン型に付与するか、戻り値型に直接記述してください。
 
 ## 落とし穴 {#pitfalls}
 
@@ -263,11 +289,11 @@ fn try_positive(x: Int) -> Maybe<Positive<Int>> {
 
 ### 可変共有状態に対する篩型 {#refinements-on-mutable-shared-state}
 
-`&mut T` 上の篩型は観測をまたいで不変条件を追跡しますが、篩付き `T` を保持する `Shared<Mutex<T>>` はロックが解放されたときにのみ篩を検証します。`lock().await` と `drop(guard)` の間では、値が一時的に仕様外になることがあります。篩型はミューテーションの途中ではなく**解放ポイント**で成り立つように設計してください。
+`&mut T` 上の篩型は観測をまたいで不変条件を追跡しますが、篩付き `T` を保持する `Shared<Mutex<T>>` はロック境界でのみ不変条件を強制します — `lock()` でガードを取得してから `drop(guard)` するまでの間、途中のミューテーションによって内部の値が一時的に仕様外になることがあります。篩型はミューテーションの途中ではなく**解放ポイント**で成り立つように設計してください。
 
 ### コンパイル時のコスト {#cost-at-compile-time}
 
-重い篩型は SMT エンジンを遅くします。コンパイル時間が膨らんだ場合は、負荷の高い箇所に `@verify(fast)` を注釈するか、非クリティカルなパスで `@verify(runtime)` を使用してください。
+重い篩型は検証時間を増加させます。ビルド時間が膨らんだ場合は、負荷の高い箇所に `@verify(fast)` を注釈するか、非クリティカルなパスで `@verify(runtime)` を使用してください。
 
 ## 関連項目 {#see-also}
 

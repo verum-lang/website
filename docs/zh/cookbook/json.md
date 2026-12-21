@@ -3,7 +3,7 @@ title: 解析与验证 JSON
 description: 将运行期文本解析为 JsonValue、验证应用字段并构建 JSON 输出。
 locale: "zh"
 canonicalId: "cookbook/json"
-canonicalSha256: "31d21f9e36ce0cf1"
+canonicalSha256: "4007b10dbd384079"
 slug: "/zh/docs/cookbook/json"
 ---
 
@@ -32,7 +32,7 @@ fn compact_json(source: &Text) -> Result<Text, JsonError> {
 
 兼容性入口 `parse(source: &Text)` 没有由调用方指定的文档字节上限，并且对于重复键会保留最后一个值。`decode` 具有相同的行为。所有这些入口都保留了实现本身的嵌套深度、字符串长度和集合大小限制。
 
-对于字节输入，如果必须拒绝无效的 UTF-8，请在解析前先处理 `Text.from_utf8(bytes)`。`decode_bytes` 则改用有损转换并调用兼容性解析器。
+对于以 `&[Byte]` 形式到达的有界传输输入，请使用 `decode_bytes_strict(bytes, max_bytes)`——它会在原始字节位置拒绝无效的 UTF-8，强制执行 `max_bytes` 上限，并拒绝解码后的重复对象键。你也可以在调用 `parse_strict` 之前，先使用 `Text.from_utf8(bytes)` 预先校验 UTF-8。相比之下，`decode_bytes` 使用有损 UTF-8 转换并调用兼容性解析器。
 
 ## 显式解码类型化记录 {#decode-a-typed-record-explicitly}
 
@@ -84,10 +84,11 @@ fn parse_config(source: &Text) -> Result<ServerConfig, ConfigError> {
 
 ## 读取动态值 {#read-dynamic-values}
 
-当值的结构是在运行期决定的时，请将其保留为 `JsonValue`。各个访问器返回 `Maybe`，使你能够显式处理缺失值或类型不匹配的值：
+当值的结构是在运行期决定的时，请将其保留为 `JsonValue`。各个访问器返回 `Maybe`（`is_null()` 返回 `Bool`），使你能够显式处理缺失值或类型不匹配的值：
 
 | 访问器 | 返回值 |
 |---|---|
+| `is_null()` | `Bool` |
 | `as_bool()` | `Maybe<Bool>` |
 | `as_int()` | `Maybe<Int>`；仅匹配整数变体 |
 | `as_float()` | `Maybe<Float>`；也会转换整数变体 |
@@ -95,11 +96,13 @@ fn parse_config(source: &Text) -> Result<ServerConfig, ConfigError> {
 | `as_array()` | `Maybe<&List<JsonValue>>` |
 | `as_object()` | `Maybe<&Map<Text, JsonValue>>` |
 
+模块还导出了可变访问器 `as_array_mut()` 和 `as_object_mut()`，以及 `Map<Text, JsonValue>` 的别名 `JsonMap`。
+
 `core.base.data.parse_json(input: Text)` 是另一个独立的解析器，返回 `Result<Data, DataError>`。`Data` 与 `JsonValue` 拥有不同的变体和访问器。JSON 解析器不提供类似 `Data.try_into<User>()` 的记录转换；请使用上文的显式解码方法或单独实现的反序列化器。
 
 ## 构建 JSON 输出 {#build-json-output}
 
-构造一个 `JsonValue` 并将其传给 `stringify` 或 `stringify_pretty`。沿用上面的 `ServerConfig`：
+构造一个 `JsonValue` 并将其传给 `stringify`、`encode`（`stringify` 的别名）或 `stringify_pretty`。沿用上面的 `ServerConfig`：
 
 ```verum
 mount core.collections.Map;
@@ -120,7 +123,7 @@ fn config_json(config: &ServerConfig) -> Text {
 
 ## 处理解析器错误 {#handle-parser-errors}
 
-`JsonError` 是一个记录类型。你可以读取它的 `line`、`column` 和 `message` 字段以输出诊断信息，或匹配 `kind` 以实现特定策略。行号和列号均从 1 开始计数，且列号按源文本字节数计算。
+`JsonError` 是一个记录类型。你可以读取它的 `line`、`column`、`byte_offset` 和 `message` 字段以输出诊断信息，或匹配 `kind` 以实现特定策略。行号和列号均从 1 开始计数（其中列号按源文本字节数计算），而 `byte_offset` 则从输入起始处以 0 为起点计数。
 
 ```verum
 mount core.encoding.json.parse_strict;

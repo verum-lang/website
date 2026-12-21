@@ -3,14 +3,14 @@ title: "Canaux (MPSC, broadcast, one-shot)"
 description: "Échange de messages entre tâches — bornés, non bornés, broadcast, one-shot et les patrons associés."
 locale: "fr"
 canonicalId: "cookbook/channels"
-canonicalSha256: "8af08fdbeb1ab06a"
+canonicalSha256: "c9ed9aeca800e303"
 slug: "/fr/docs/cookbook/channels"
 ---
 
 # Canaux {#channels}
 
-Un canal est une file de messages typée entre tâches. Verum propose quatre
-variantes :
+Un canal est une file de messages typée entre tâches. `core.async` propose
+quatre variantes :
 
 | Constructeur                | Émetteurs | Récepteurs | Garanties                                 |
 |-----------------------------|-----------|------------|-------------------------------------------|
@@ -22,12 +22,14 @@ variantes :
 `bounded_channel<T>(n)` et `unbounded_channel<T>()` sont des alias des
 deux premières lignes — la même paire de fonctions sous les noms qu'un lecteur
 venant d'un autre langage attend. Chacun d'eux prend sa capacité de manière
-POSITIONNELLE : un argument d'appel en Verum est une expression, jamais
+positionnelle : un argument d'appel en Verum est une expression, jamais
 `name: value`.
 
 ## MPSC — le cheval de bataille {#mpsc-the-workhorse}
 
 ```verum
+mount core.async.channel.{bounded, Receiver, Sender};
+
 let (tx, mut rx) = bounded<Event>(100);
 
 // Producteur — la forme bloquante, depuis une fonction ordinaire :
@@ -43,8 +45,8 @@ async fn consume(mut rx: Receiver<Event>) {
 }
 ```
 
-Chaque sens dispose d'une forme bloquante et d'une forme suspendante, et ce sont des
-MÉTHODES DIFFÉRENTES — rien n'est implicitement asynchrone :
+Chaque sens dispose d'une forme bloquante et d'une forme suspendante, et ce sont
+des méthodes distinctes — rien n'est implicitement asynchrone :
 
 | Besoin                      | Émetteur                | Récepteur          |
 |-----------------------------|-------------------------|--------------------|
@@ -59,9 +61,15 @@ MÉTHODES DIFFÉRENTES — rien n'est implicitement asynchrone :
   `Result` — s'il est plein, il produit `Pending` et enregistre le waker.
 - **`try_send`** renvoie `Result.Err(TrySendError.Full(value))` plutôt
   que d'attendre, en restituant la valeur afin que rien ne soit perdu.
+- **`send_timeout`** attend jusqu'à `duration` qu'une place se libère sur un
+  canal borné et renvoie `Result.Err(SendError(value))` en cas d'expiration du
+  délai ou de fermeture.
 - **`recv`** renvoie `Maybe<T>` ; **`try_recv`** renvoie
   `Result<T, TryRecvError>` et répond `TryRecvError.Empty`
-  immédiatement.
+  immédiatement. `Receiver<T>` implémente aussi `Future`, `Stream` et
+  `AsyncIterator`, si bien que `for await e in rx { ... }` fonctionne directement.
+- **`send_cancellable`** et **`recv_cancellable`** acceptent un
+  `&CancellationToken` pour l'annulation coopérative.
 - **Fermer le canal** fait que les appels `recv` en attente renvoient
   `Maybe.None` et `send` renvoie `Result.Err(SendError(value))` — l'erreur
   restitue la valeur.
@@ -107,42 +115,50 @@ libérer le dernier émetteur est ce qui signale « plus de données » : le
 ## One-shot — canal de réponse à usage unique {#one-shot-single-use-reply-channel}
 
 ```verum
-async fn with_reply<T>(req: Request) -> Result<T, Error>
-    using [Worker]
-{
+mount core.async.channel.{oneshot, OneshotSender, Sender};
+
+type Job<T> is {
+    req:   Request,
+    reply: OneshotSender<Result<T, Error>>,
+};
+
+async fn with_reply<T>(jobs: &Sender<Job<T>>, req: Request) -> Result<T, Error> {
     let (tx, rx) = oneshot<Result<T, Error>>();
-    Worker.enqueue(Job { req, reply: tx });
+    jobs.send_async(Job { req, reply: tx }).await
+        .map_err(|_| Error.new("worker queue closed"))?;
     rx.await.map_err(|_| Error.new("worker dropped"))?
 }
 ```
 
 À utiliser lorsque le récepteur attend **exactement une** réponse à une requête.
-Un canal `oneshot` est moins coûteux qu'un `MPSC` de capacité 1.
+Un canal `oneshot` est moins coûteux qu'un canal MPSC de capacité 1.
 
 ## Broadcast — diffusion en éventail {#broadcast-fan-out}
 
 ```verum
+mount core.async.{broadcast_channel};
+
 let (tx, rx_first) = broadcast_channel<ConfigChange>(64);
 
-// `subscribe()` vit sur l'ÉMETTEUR, et délivre un récepteur supplémentaire.
+// `subscribe()` vit sur l'émetteur, et délivre un récepteur supplémentaire.
 // Le propre récepteur de la paire est déjà abonné.
 let rx_audit = tx.subscribe();
 
 spawn async move {
-    let mut rx = rx_first;
+    let rx = rx_first;
     while let Result.Ok(change) = rx.recv().await {
         apply_config(change);
     }
 };
 
 spawn async move {
-    let mut rx = rx_audit;
+    let rx = rx_audit;
     while let Result.Ok(change) = rx.recv().await {
         audit(change);
     }
 };
 
-// Publier vers tous les abonnés. `send` ici n'est PAS un future : il renvoie
+// Publier vers tous les abonnés. `send` ici est synchrone : il renvoie
 // `Result<Int, BroadcastSendError<T>>`, et l'`Int` indique combien de
 // récepteurs le message a atteints.
 let reached = tx.send(ConfigChange.Reload).unwrap();
@@ -150,9 +166,10 @@ let reached = tx.send(ConfigChange.Reload).unwrap();
 
 Les abonnés qui prennent plus de `capacity` messages de retard reçoivent
 `Result.Err(BroadcastRecvError.Lagged(n))` — un type d'erreur différent
-du côté MPSC, avec seulement deux variantes, `Closed` et `Lagged(Int)`
-— puis reprennent à partir du message le plus ancien encore conservé. Stratégies pour
-gérer le retard :
+du côté MPSC, avec deux variantes, `Closed` et `Lagged(Int)` —
+puis reprennent à partir du message le plus ancien encore conservé (utilisez
+`broadcast_channel_with(capacity, policy)` avec `LagPolicy` si vous préférez
+`DropOldest` ou `DropSlowReceiver`). Stratégies pour gérer le retard :
 
 - **Tolérer** : lisez-le, ignorez le trou, continuez.
 - **Abandonner** : sortez de la boucle — l'amont s'attendait à ce que vous suiviez la cadence.
@@ -162,9 +179,9 @@ gérer le retard :
 ## `select` sur plusieurs canaux {#select-over-multiple-channels}
 
 ```verum
-async fn merge(mut a: Receiver<Msg>, mut b: Receiver<Msg>)
-   
-{
+mount core.async.{Receiver, sleep};
+
+async fn merge(mut a: Receiver<Msg>, mut b: Receiver<Msg>) {
     loop {
         select {
             m = a.recv_fut().await => match m {
@@ -189,21 +206,26 @@ Voir [language/async-concurrency](/fr/docs/language/async-concurrency#select).
 ## Patron de contre-pression — file de travail bornée {#backpressure-pattern-bounded-work-queue}
 
 Un canal MPSC n'a qu'**un seul** récepteur — `Receiver<T>` n'est pas clonable,
-et la déclaration l'indique explicitement. Un POOL de workers reçoit donc chacun
-son propre canal, et l'alimentateur distribue en tourniquet (round-robin) ; la contre-pression est identique,
-car une file de worker pleine suspend l'alimentateur tout comme le ferait une file partagée.
+et la déclaration l'indique explicitement. Un pool de workers reçoit donc chacun
+son propre canal, et l'alimentateur distribue en tourniquet (round-robin) ; la
+contre-pression est identique, car une file de worker pleine suspend
+l'alimentateur tout comme le ferait une file partagée.
 
 ```verum
-async fn process<T>(items: List<T>,
-                    workers: Int,
-                    f: fn(T) -> Future<Output = ()>)
-{
+mount core.async.{Future};
+mount core.async.channel.{bounded, Sender};
+
+async fn process<T, Fut: Future<Output = ()>>(
+    items: List<T>,
+    workers: Int { self > 0 },
+    f: fn(T) -> Fut,
+) {
     let mut senders: List<Sender<T>> = List.new();
 
     nursery {
         // Une file bornée par worker.
         for _ in 0..workers {
-            let (tx, mut rx) = bounded<T>(2);
+            let (tx, rx) = bounded<T>(2);
             senders.push(tx);
             spawn async move {
                 while let Maybe.Some(item) = rx.recv_fut().await {
@@ -227,9 +249,9 @@ async fn process<T>(items: List<T>,
 
 La capacité de chaque file plafonne le travail en attente sur ce worker, et
 `send_async` suspend lorsque le worker choisi est lent — une
-contre-pression naturelle. Utiliser à la place une seule file PARTAGÉE exigerait un récepteur que
-plusieurs tâches puissent lire, ce que ce canal ne fournit délibérément
-pas ; voir la recette `select` ci-dessus pour la forme qui fusionne
+contre-pression naturelle. Utiliser à la place une seule file partagée exigerait
+un récepteur que plusieurs tâches puissent lire, ce que ce canal ne fournit
+délibérément pas ; voir la recette `select` ci-dessus pour la forme qui fusionne
 plusieurs canaux vers un seul consommateur.
 
 ## Pub/sub — broadcast avec filtres par sujet {#pub-sub-broadcast-with-topic-filters}
@@ -243,7 +265,7 @@ type TopicMsg is {
 let (tx, _rx) = broadcast_channel<TopicMsg>(1024);
 
 // Abonné avec filtre — un récepteur par abonné, depuis l'émetteur :
-let mut rx = tx.subscribe();
+let rx = tx.subscribe();
 spawn async move {
     while let Result.Ok(msg) = rx.recv().await {
         if msg.topic.starts_with("alerts.") {
@@ -264,7 +286,7 @@ type Request is {
     reply: OneshotSender<Response>,
 };
 
-let (tx, mut rx) = bounded<Request>(100);
+let (tx, rx) = bounded<Request>(100);
 
 // Worker :
 spawn async move {
@@ -300,7 +322,7 @@ drop(tx);
 C'est le comportement attendu — c'est ainsi que les consommateurs détectent « terminé ». Notez
 l'ordre : l'arriéré n'est pas jeté, si bien qu'un consommateur lit encore
 tout ce qui est déjà en file avant de voir `Maybe.None`. `rx.close()` est
-l'autre extrémité du même interrupteur, pour le cas où c'est le CONSOMMATEUR qui
+l'autre extrémité du même interrupteur, pour le cas où c'est le consommateur qui
 a terminé.
 
 ### Retenir le récepteur pendant un traitement lent par message {#holding-the-receiver-while-doing-slow-work-per-message}

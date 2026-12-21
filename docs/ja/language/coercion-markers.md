@@ -3,7 +3,7 @@ title: 強制変換マーカー
 description: "型がコンパイラの型間強制変換へオプトインする方法と、コンテナを決してオプトインさせてはならない理由。"
 locale: "ja"
 canonicalId: "language/coercion-markers"
-canonicalSha256: "e9fc1eaaf60e662e"
+canonicalSha256: "d25a0d1299b77612"
 slug: "/ja/docs/language/coercion-markers"
 ---
 
@@ -30,15 +30,15 @@ takes_int(Fd(7))   // 8
 | マーカー | 実装によって得られること | 実装すべき対象 |
 |----------|--------------------------|----------------|
 | `IntCoercible` | その型が `Int` と双方向に単一化される。 | 実行時表現そのものが整数**である**ニュータイプ: `FileDesc`、`Port`、`Duration`（ナノ秒）、`MachPort`、`VmAddress`。 |
-| `SizedNumeric` | サイズ付き整数型同士が相互に強制変換される（`USize` ↔ `UInt64`、`Int32` ↔ `I32`）。 | サイズ付き数値型のエイリアス。ユーザーコードで必要になることは稀。 |
+| `SizedNumeric` | サイズ付き数値型同士が相互に強制変換される（`USize` ↔ `UInt64`、`Int32` ↔ `Int64`、`Duration` ↔ `Int64`）。 | `Duration` や `Instant` のようなサイズ付き数値スカラーラッパー。ユーザーコードで必要になることは稀。 |
 | `TensorLike` | 算術演算で `Float ↔ Tensor<Float>` となり、`tensor + 1.0` にリフトが不要になる。 | テンソル形状の値: `DynTensor`、`Vector`。 |
 | `RangeLike` | その型が `(start, end)` タプルと単一化され、スライス記法と合成できる。 | 区間形状を表す型: `Range`、`RangeInclusive`。 |
 | `ArrayCoercible` | 配列リテラル（`[1, 2, 3]`）が使用箇所でその型と単一化される。 | シーケンスコンテナ: `List`、`Deque`。 |
-| `BytewiseFfi` | FFI 向けに `[Byte]` / `[UInt8]` と単一化される。 | メモリ内レイアウトがパック済み C 構造体のバイトミラー**である**型: `Sockaddr`。`SocketStream` のような高レベルラッパーには絶対に使わない。 |
+| `BytewiseFfi` | FFI 向けに `[Byte]` / `[UInt8]` と単一化される。 | メモリ内レイアウトがパック済み C 構造体のバイトミラー**である**型: `Sockaddr`、`SockaddrIn`。`SocketStream` のような高レベルラッパーには絶対に使わない。 |
 
 `ArrayCoercible` は型の互換性を確立するものです。これを実装しても、コンテナの実行時変換が提供されたり、既存の値の格納形式が変わったりするわけではありません。サポートされている[配列からリストへの戻り値変換](./types.md#returning-an-array-as-a-list)は、関数またはクロージャの戻り境界で割り当てとコピーを行います。他の使用箇所では、それぞれ固有の変換サポートが必要です。
 
-`Indexable` も `core/base/coercion.vr` に存在しますが、これは**宣言的なマーカーにすぎず**、単一化器はこれを読み取りません。実装しても現在のコンパイラでは特別な挙動は得られません。添字アクセス（`xs[i]`）はこれなしでも動作します。
+`Indexable` も `core/base/coercion.vr` に存在しますが、これは**宣言的なマーカーにすぎず**、単一化器はこれを読み取りません。実装してもコンパイラの強制変換挙動は一切発生しません。添字アクセス（`xs[i]`）はこれなしでも動作します。
 
 ## 重要なルール {#the-rule-that-matters}
 
@@ -59,7 +59,7 @@ print(z + 1);          // 実行のたびに異なる巨大な数値が出力さ
 
 リストに対する `let y: Int = xs;` や、コンストラクタ引数（`Maybe<Int>` が期待されている場所で `Maybe.Some(xs.first())` が `Maybe<Maybe<Int>>` を構築してしまう場合）でも同じ構造の問題が起きます。
 
-現在、これら 3 つはすべて拒否されます。
+これら 3 つはすべて型チェッカーによって拒否されます：
 
 ```
 error<E400>: Type mismatch: expected 'Int', found 'List<Int>'

@@ -3,13 +3,13 @@ title: 通道（MPSC、广播、一次性）
 description: 任务间的消息传递——有界、无界、广播、一次性通道，以及各自适用的模式。
 locale: "zh"
 canonicalId: "cookbook/channels"
-canonicalSha256: "8af08fdbeb1ab06a"
+canonicalSha256: "c9ed9aeca800e303"
 slug: "/zh/docs/cookbook/channels"
 ---
 
 # 通道 {#channels}
 
-通道是任务之间带有类型的消息队列。Verum 提供四种类型：
+通道是任务之间带有类型的消息队列。`core.async` 提供四种通道类型：
 
 | 构造函数 | 发送端 | 接收端 | 语义保证 |
 |---|---|---|---|
@@ -23,6 +23,8 @@ slug: "/zh/docs/cookbook/channels"
 ## MPSC — 主力通道 {#mpsc-the-workhorse}
 
 ```verum
+mount core.async.channel.{bounded, Receiver, Sender};
+
 let (tx, mut rx) = bounded<Event>(100);
 
 // 生产者 — 阻塞形式，在普通函数中调用：
@@ -38,7 +40,7 @@ async fn consume(mut rx: Receiver<Event>) {
 }
 ```
 
-每个方向都提供阻塞式和挂起式两种形式，它们是**不同的方法**——不存在隐式的异步行为：
+每个方向都提供阻塞式和挂起式两种形式，它们是不同的方法——不存在隐式的异步行为：
 
 | 需求 | 发送端 | 接收端 |
 |---|---|---|
@@ -50,7 +52,9 @@ async fn consume(mut rx: Receiver<Event>) {
 - **`send`** 返回 `Result<(), SendError<T>>`；当有界通道已满时，它会在 futex 上休眠等待，直到接收端取出一条消息。
 - **`send_async`** 返回一个 `SendFut<T>`，其输出同样是该 `Result`——通道满时返回 `Pending` 并注册唤醒器（waker）。
 - **`try_send`** 不会等待，而是直接返回 `Result.Err(TrySendError.Full(value))`，将原值退回以确保不丢失数据。
-- **`recv`** 返回 `Maybe<T>`；**`try_recv`** 返回 `Result<T, TryRecvError>`，队列为空时立即返回 `TryRecvError.Empty`。
+- **`send_timeout`** 在有界通道上最多等待 `duration` 以腾出空间，若超时或通道已关闭则返回 `Result.Err(SendError(value))`。
+- **`recv`** 返回 `Maybe<T>`；**`try_recv`** 返回 `Result<T, TryRecvError>`，队列为空时立即返回 `TryRecvError.Empty`。`Receiver<T>` 还实现了 `Future`、`Stream` 和 `AsyncIterator`，因此可以直接使用 `for await e in rx { ... }`。
+- **`send_cancellable`** 和 **`recv_cancellable`** 接受 `&CancellationToken` 以支持协作式取消。
 - **关闭通道**会使挂起中的 `recv` 调用返回 `Maybe.None`，并使 `send` 返回 `Result.Err(SendError(value))`——错误值中会带回未发送的数据。
 
 ### 有界 vs 无界 {#bounded-vs-unbounded}
@@ -62,7 +66,7 @@ let (tx, rx) = bounded<Event>(100);                 // 有界
 let (tx, rx) = channel<Event>();                    // 无界
 ```
 
-无界通道仅适用于队列深度在设计上必然很小的场景（例如每个心跳周期发送一次信号）。由高速生产者喂入数据的无界通道，本质上就是一颗随时会在高负载下引爆的**内存溢出（OOM）炸弹**。
+无界通道仅适用于队列深度在设计上必然很小的场景（例如每个心跳周期发送一次信号）。由高速生产者喂入数据的无界通道，本质上就是一颗随时会在高负载下引爆的**内存溢出（OOM）缺陷**。
 
 ### 多生产者 {#multiple-producers}
 
@@ -88,11 +92,17 @@ drop(tx);      // 丢弃原始发送端，这样 N 个克隆全部结束时即�
 ## 一次性通道 — 单次应答通道 {#one-shot-single-use-reply-channel}
 
 ```verum
-async fn with_reply<T>(req: Request) -> Result<T, Error>
-    using [Worker]
-{
+mount core.async.channel.{oneshot, OneshotSender, Sender};
+
+type Job<T> is {
+    req:   Request,
+    reply: OneshotSender<Result<T, Error>>,
+};
+
+async fn with_reply<T>(jobs: &Sender<Job<T>>, req: Request) -> Result<T, Error> {
     let (tx, rx) = oneshot<Result<T, Error>>();
-    Worker.enqueue(Job { req, reply: tx });
+    jobs.send_async(Job { req, reply: tx }).await
+        .map_err(|_| Error.new("worker queue closed"))?;
     rx.await.map_err(|_| Error.new("worker dropped"))?
 }
 ```
@@ -102,6 +112,8 @@ async fn with_reply<T>(req: Request) -> Result<T, Error>
 ## 广播通道 — 扇出 {#broadcast-fan-out}
 
 ```verum
+mount core.async.{broadcast_channel};
+
 let (tx, rx_first) = broadcast_channel<ConfigChange>(64);
 
 // `subscribe()` 定义在发送端上，用于分发出一个新的接收端。
@@ -109,25 +121,25 @@ let (tx, rx_first) = broadcast_channel<ConfigChange>(64);
 let rx_audit = tx.subscribe();
 
 spawn async move {
-    let mut rx = rx_first;
+    let rx = rx_first;
     while let Result.Ok(change) = rx.recv().await {
         apply_config(change);
     }
 };
 
 spawn async move {
-    let mut rx = rx_audit;
+    let rx = rx_audit;
     while let Result.Ok(change) = rx.recv().await {
         audit(change);
     }
 };
 
-// 向所有订阅者发布消息。此处的 `send` 不是 future：它返回
+// 向所有订阅者发布消息。此处的 `send` 是同步的：它返回
 // `Result<Int, BroadcastSendError<T>>`，其中的 `Int` 表示消息送达了多少个接收端。
 let reached = tx.send(ConfigChange.Reload).unwrap();
 ```
 
-如果订阅者落后超过 `capacity` 条消息，将会收到 `Result.Err(BroadcastRecvError.Lagged(n))`——这是不同于 MPSC 侧的另一套错误类型，仅包含 `Closed` 和 `Lagged(Int)` 两个变体——随后会从队列中仍保留的最旧消息处继续读取。应对滞后的常见策略有：
+如果订阅者落后超过 `capacity` 条消息，将会收到 `Result.Err(BroadcastRecvError.Lagged(n))`——这是不同于 MPSC 侧的另一套错误类型，仅包含 `Closed` 和 `Lagged(Int)` 两个变体——随后会从队列中仍保留的最旧消息处继续读取（如果你希望改用 `DropOldest` 或 `DropSlowReceiver` 策略，请搭配 `LagPolicy` 使用 `broadcast_channel_with(capacity, policy)`）。应对滞后的常见策略有：
 
 - **容忍**：读取错误后跳过，继续处理后续消息。
 - **退出**：跳出循环——上游原本期望你能跟上节奏。
@@ -136,9 +148,9 @@ let reached = tx.send(ConfigChange.Reload).unwrap();
 ## 在多个通道上执行 `select` {#select-over-multiple-channels}
 
 ```verum
-async fn merge(mut a: Receiver<Msg>, mut b: Receiver<Msg>)
+mount core.async.{Receiver, sleep};
 
-{
+async fn merge(mut a: Receiver<Msg>, mut b: Receiver<Msg>) {
     loop {
         select {
             m = a.recv_fut().await => match m {
@@ -164,16 +176,20 @@ async fn merge(mut a: Receiver<Msg>, mut b: Receiver<Msg>)
 MPSC 通道只有**一个**接收端——`Receiver<T>` 不可克隆，其声明已经明确了这一点。因此，工作池（worker pool）会为每个工作协程分配一条通道，并由投递方进行轮询分发；其背压效果完全等价，因为当某个工作队列满时，投递方同样会被挂起，就像共享队列一样。
 
 ```verum
-async fn process<T>(items: List<T>,
-                    workers: Int,
-                    f: fn(T) -> Future<Output = ()>)
-{
+mount core.async.{Future};
+mount core.async.channel.{bounded, Sender};
+
+async fn process<T, Fut: Future<Output = ()>>(
+    items: List<T>,
+    workers: Int { self > 0 },
+    f: fn(T) -> Fut,
+) {
     let mut senders: List<Sender<T>> = List.new();
 
     nursery {
         // 每个工作协程拥有一个有界队列。
         for _ in 0..workers {
-            let (tx, mut rx) = bounded<T>(2);
+            let (tx, rx) = bounded<T>(2);
             senders.push(tx);
             spawn async move {
                 while let Maybe.Some(item) = rx.recv_fut().await {
@@ -208,7 +224,7 @@ type TopicMsg is {
 let (tx, _rx) = broadcast_channel<TopicMsg>(1024);
 
 // 带过滤器的订阅者 — 通过发送端为每个订阅者创建一个接收端：
-let mut rx = tx.subscribe();
+let rx = tx.subscribe();
 spawn async move {
     while let Result.Ok(msg) = rx.recv().await {
         if msg.topic.starts_with("alerts.") {
@@ -228,7 +244,7 @@ type Request is {
     reply: OneshotSender<Response>,
 };
 
-let (tx, mut rx) = bounded<Request>(100);
+let (tx, rx) = bounded<Request>(100);
 
 // 工作协程：
 spawn async move {
@@ -260,7 +276,7 @@ drop(tx);
 // 队列排空后 rx.recv() 返回 Maybe.None —— 这不是错误，只是 EOF
 ```
 
-这是符合预期的行为——消费者正是借此判断“全部完成”。注意其顺序：队列中积压的数据不会被丢弃，消费者会先把已入队的所有消息读完，之后才会收到 `Maybe.None`。当**消费者**这一侧先结束时，对应的另一端开关是 `rx.close()`。
+这是符合预期的行为——消费者正是借此判断“全部完成”。注意其顺序：队列中积压的数据不会被丢弃，消费者会先把已入队的所有消息读完，之后才会收到 `Maybe.None`。当消费者这一侧先结束时，对应的另一端开关是 `rx.close()`。
 
 ### 在处理耗时较长的消息期间一直占用接收端 {#holding-the-receiver-while-doing-slow-work-per-message}
 

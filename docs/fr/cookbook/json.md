@@ -3,7 +3,7 @@ title: "Analyser et valider du JSON"
 description: "Analyser du texte à l'exécution en JsonValue, valider les champs applicatifs et construire une sortie JSON."
 locale: "fr"
 canonicalId: "cookbook/json"
-canonicalSha256: "31d21f9e36ce0cf1"
+canonicalSha256: "4007b10dbd384079"
 slug: "/fr/docs/cookbook/json"
 ---
 
@@ -48,9 +48,13 @@ fournie par l'appelant et conserve la dernière valeur pour une clé répétée.
 suit ce même comportement. Tous ces points d'entrée conservent les limites d'imbrication,
 de chaînes et de collections de l'implémentation.
 
-Pour une entrée en octets, gérez `Text.from_utf8(bytes)` avant l'analyse si l'UTF-8
-invalide doit être refusé. `decode_bytes` utilise à la place une conversion avec perte et
-l'analyseur de compatibilité.
+Pour une entrée réseau bornée arrivant sous forme de `&[Byte]`, utilisez
+`decode_bytes_strict(bytes, max_bytes)` — elle rejette l'UTF-8 invalide à sa
+position d'octet d'origine, applique `max_bytes` et refuse les clés d'objet
+décodées en double. Vous pouvez aussi valider l'UTF-8 en amont avec
+`Text.from_utf8(bytes)` avant d'appeler `parse_strict`. À l'inverse,
+`decode_bytes` utilise une conversion UTF-8 avec perte et l'analyseur de
+compatibilité.
 
 ## Décoder explicitement un enregistrement typé {#decode-a-typed-record-explicitly}
 
@@ -110,17 +114,21 @@ votre décodeur. Une analyse JSON réussie seule n'établit aucune de ces politi
 ## Lire des valeurs dynamiques {#read-dynamic-values}
 
 Conservez la valeur sous forme de `JsonValue` lorsque sa structure est déterminée à l'exécution.
-Les accesseurs renvoient `Maybe`, ce qui permet de traiter explicitement les valeurs manquantes
-ou de mauvais type :
+Les accesseurs renvoient `Maybe` (et `is_null()` renvoie `Bool`), ce qui permet de traiter
+explicitement les valeurs manquantes ou de mauvais type :
 
 | Accesseur | Résultat |
 |---|---|
+| `is_null()` | `Bool` |
 | `as_bool()` | `Maybe<Bool>` |
 | `as_int()` | `Maybe<Int>` ; uniquement la variante entière |
 | `as_float()` | `Maybe<Float>` ; convertit également la variante entière |
 | `as_string()` | `Maybe<Text>` ; clone la charge utile de la chaîne |
 | `as_array()` | `Maybe<&List<JsonValue>>` |
 | `as_object()` | `Maybe<&Map<Text, JsonValue>>` |
+
+Les accesseurs mutables `as_array_mut()` et `as_object_mut()`, ainsi que l'alias
+`JsonMap` pour `Map<Text, JsonValue>`, sont également exportés.
 
 `core.base.data.parse_json(input: Text)` est un analyseur distinct renvoyant
 `Result<Data, DataError>`. `Data` et `JsonValue` ont des variantes et des
@@ -130,8 +138,8 @@ implémenté séparément.
 
 ## Construire une sortie JSON {#build-json-output}
 
-Construisez une `JsonValue` et passez-la à `stringify` ou `stringify_pretty`.
-En reprenant l'exemple `ServerConfig` ci-dessus :
+Construisez une `JsonValue` et passez-la à `stringify`, `encode` (alias de
+`stringify`) ou `stringify_pretty`. En reprenant l'exemple `ServerConfig` ci-dessus :
 
 ```verum
 mount core.collections.Map;
@@ -156,9 +164,11 @@ de formatage. Écrivez le texte retourné via l'API d'E/S de votre choix.
 
 ## Gérer les erreurs d'analyse {#handle-parser-errors}
 
-`JsonError` est un enregistrement. Lisez ses champs `line`, `column` et `message` pour obtenir un
-diagnostic, ou faites un filtrage par motif sur `kind` pour une politique particulière. Les positions commencent à un,
-et les colonnes comptent les octets de la source.
+`JsonError` est un enregistrement. Lisez ses champs `line`, `column`,
+`byte_offset` et `message` pour obtenir un diagnostic, ou faites un filtrage par
+motif sur `kind` pour une politique particulière. Les positions de ligne et de
+colonne commencent à un (les colonnes comptant les octets de la source), et
+`byte_offset` commence à zéro depuis le début de l'entrée.
 
 ```verum
 mount core.encoding.json.parse_strict;

@@ -30,11 +30,11 @@ Markers work for your own types, not only for the standard library's.
 | Marker | What implementing it buys | Implement it for |
 |--------|---------------------------|------------------|
 | `IntCoercible` | The type unifies with `Int` in both directions. | A newtype whose runtime representation **is** an integer: `FileDesc`, `Port`, `Duration` (nanoseconds), `MachPort`, `VmAddress`. |
-| `SizedNumeric` | Sized integer types cross-coerce with each other (`USize` ↔ `UInt64`, `Int32` ↔ `I32`). | Sized numeric aliases. Rarely needed in user code. |
+| `SizedNumeric` | Sized numeric types cross-coerce with each other (`USize` ↔ `UInt64`, `Int32` ↔ `Int64`, `Duration` ↔ `Int64`). | Sized numeric scalar wrappers such as `Duration` and `Instant`. Rarely needed in user code. |
 | `TensorLike` | `Float ↔ Tensor<Float>` in arithmetic, so `tensor + 1.0` needs no lift. | Tensor-shaped values: `DynTensor`, `Vector`. |
 | `RangeLike` | The type unifies with a `(start, end)` tuple, so slice notation composes. | Types presenting an interval shape: `Range`, `RangeInclusive`. |
 | `ArrayCoercible` | Array literals (`[1, 2, 3]`) unify with the type at use sites. | Sequence containers: `List`, `Deque`. |
-| `BytewiseFfi` | The type unifies with `[Byte]` / `[UInt8]` for FFI. | Types whose in-memory layout **is** a packed C-struct byte mirror: `Sockaddr`. Never a higher-level wrapper like `SocketStream`. |
+| `BytewiseFfi` | The type unifies with `[Byte]` / `[UInt8]` for FFI. | Types whose in-memory layout **is** a packed C-struct byte mirror: `Sockaddr`, `SockaddrIn`. Never a higher-level wrapper like `SocketStream`. |
 
 `ArrayCoercible` establishes type compatibility. Implementing it does not
 provide a runtime conversion for a container or change an existing value's
@@ -44,8 +44,8 @@ allocates and copies at a function or closure's return boundary. Other use
 sites need their own conversion support.
 
 `Indexable` also lives in `core/base/coercion.vr`, but it is a **declarative
-marker only** — the unifier does not read it, and implementing it buys no
-compiler behaviour today. Indexing (`xs[i]`) works without it.
+marker only** — the unifier does not read it, and implementing it triggers no
+compiler coercion behaviour. Indexing (`xs[i]`) works without it.
 
 ## The rule that matters
 
@@ -74,7 +74,7 @@ The same shape applies to `let y: Int = xs;` for a list, and to a
 constructor argument: `Maybe.Some(xs.first())` builds `Maybe<Maybe<Int>>`
 where `Maybe<Int>` is promised.
 
-All three are rejected today:
+All three are rejected by the type checker:
 
 ```
 error<E400>: Type mismatch: expected 'Int', found 'List<Int>'

@@ -3,13 +3,13 @@ title: "Канали (MPSC, широкомовні, одноразові)"
 description: "Передавання повідомлень між задачами — обмежені, необмежені, широкомовні, одноразові та пов'язані з ними патерни."
 locale: "uk"
 canonicalId: "cookbook/channels"
-canonicalSha256: "8af08fdbeb1ab06a"
+canonicalSha256: "c9ed9aeca800e303"
 slug: "/uk/docs/cookbook/channels"
 ---
 
 # Канали {#channels}
 
-Канал — це типізована черга повідомлень між задачами. Verum постачає
+Канал — це типізована черга повідомлень між задачами. `core.async` надає
 чотири різновиди:
 
 | Конструктор                 | Відправники | Отримувачі | Гарантії                                          |
@@ -21,12 +21,14 @@ slug: "/uk/docs/cookbook/channels"
 
 `bounded_channel<T>(n)` та `unbounded_channel<T>()` є псевдонімами перших
 двох рядків — та сама пара функцій під іменами, яких очікує читач із
-досвідом інших мов. Кожна з них приймає свою місткість ПОЗИЦІЙНО:
+досвідом інших мов. Кожна з них приймає свою місткість позиційно:
 аргумент виклику у Verum — це вираз, ніколи не `name: value`.
 
 ## MPSC — робоча конячка {#mpsc-the-workhorse}
 
 ```verum
+mount core.async.channel.{bounded, Receiver, Sender};
+
 let (tx, mut rx) = bounded<Event>(100);
 
 // Виробник — блокувальна форма, зі звичайної функції:
@@ -42,8 +44,8 @@ async fn consume(mut rx: Receiver<Event>) {
 }
 ```
 
-Кожен напрямок має блокувальну форму та форму з призупиненням, і це РІЗНІ
-МЕТОДИ — ніщо не є неявно асинхронним:
+Кожен напрямок має блокувальну форму та форму з призупиненням, і це різні
+методи — ніщо не є неявно асинхронним:
 
 | Потреба                     | Відправник              | Отримувач          |
 |-----------------------------|-------------------------|--------------------|
@@ -58,8 +60,15 @@ async fn consume(mut rx: Receiver<Event>) {
   `Result` — при заповненні повертає `Pending` і реєструє waker.
 - **`try_send`** повертає `Result.Err(TrySendError.Full(value))` замість
   очікування, віддаючи значення назад, щоб нічого не втратити.
+- **`send_timeout`** чекає до `duration` на появу місця в обмеженому
+  каналі та повертає `Result.Err(SendError(value))` у разі таймауту або
+  закриття.
 - **`recv`** повертає `Maybe<T>`; **`try_recv`** повертає
   `Result<T, TryRecvError>` і негайно відповідає `TryRecvError.Empty`.
+  `Receiver<T>` також реалізує `Future`, `Stream` та `AsyncIterator`,
+  тож `for await e in rx { ... }` працює безпосередньо.
+- **`send_cancellable`** та **`recv_cancellable`** приймають
+  `&CancellationToken` для кооперативного скасування.
 - **Закриття каналу** змушує очікувальні виклики `recv` повертати
   `Maybe.None`, а `send` — повертати `Result.Err(SendError(value))` —
   помилка повертає значення назад.
@@ -105,42 +114,50 @@ drop(tx);      // скидаємо оригінал, щоб після заве�
 ## Одноразовий канал — канал одноразової відповіді {#one-shot-single-use-reply-channel}
 
 ```verum
-async fn with_reply<T>(req: Request) -> Result<T, Error>
-    using [Worker]
-{
+mount core.async.channel.{oneshot, OneshotSender, Sender};
+
+type Job<T> is {
+    req:   Request,
+    reply: OneshotSender<Result<T, Error>>,
+};
+
+async fn with_reply<T>(jobs: &Sender<Job<T>>, req: Request) -> Result<T, Error> {
     let (tx, rx) = oneshot<Result<T, Error>>();
-    Worker.enqueue(Job { req, reply: tx });
+    jobs.send_async(Job { req, reply: tx }).await
+        .map_err(|_| Error.new("worker queue closed"))?;
     rx.await.map_err(|_| Error.new("worker dropped"))?
 }
 ```
 
 Використовуйте, коли отримувач очікує **рівно одну** відповідь на запит.
-Канал `oneshot` дешевший за `MPSC` місткістю 1.
+Канал `oneshot` дешевший за MPSC-канал місткістю 1.
 
 ## Широкомовний канал — розгалуження (fan-out) {#broadcast-fan-out}
 
 ```verum
+mount core.async.{broadcast_channel};
+
 let (tx, rx_first) = broadcast_channel<ConfigChange>(64);
 
-// `subscribe()` живе на ВІДПРАВНИКУ й видає ще одного отримувача.
+// `subscribe()` живе на відправнику й видає ще одного отримувача.
 // Власний отримувач пари вже підписаний.
 let rx_audit = tx.subscribe();
 
 spawn async move {
-    let mut rx = rx_first;
+    let rx = rx_first;
     while let Result.Ok(change) = rx.recv().await {
         apply_config(change);
     }
 };
 
 spawn async move {
-    let mut rx = rx_audit;
+    let rx = rx_audit;
     while let Result.Ok(change) = rx.recv().await {
         audit(change);
     }
 };
 
-// Публікація всім підписникам. `send` тут НЕ є футурою: він повертає
+// Публікація всім підписникам. `send` тут синхронний: він повертає
 // `Result<Int, BroadcastSendError<T>>`, де `Int` — кількість
 // отримувачів, до яких дійшло повідомлення.
 let reached = tx.send(ConfigChange.Reload).unwrap();
@@ -148,9 +165,11 @@ let reached = tx.send(ConfigChange.Reload).unwrap();
 
 Підписники, які відстали більш ніж на `capacity` повідомлень, отримують
 `Result.Err(BroadcastRecvError.Lagged(n))` — інший тип помилки, ніж у
-MPSC, лише з двома варіантами `Closed` та `Lagged(Int)` — а потім
-продовжують із найстарішого повідомлення, що ще зберігається. Стратегії
-обробки відставання:
+MPSC, із двома варіантами `Closed` та `Lagged(Int)` — а потім
+продовжують із найстарішого повідомлення, що ще зберігається (використовуйте
+`broadcast_channel_with(capacity, policy)` із `LagPolicy`, якщо натомість
+потрібні `DropOldest` або `DropSlowReceiver`). Стратегії обробки
+відставання:
 
 - **Терпіти**: прочитати, пропустити, рухатися далі.
 - **Перервати**: вийти з циклу — відправник очікував, що ви встигатимете.
@@ -160,9 +179,9 @@ MPSC, лише з двома варіантами `Closed` та `Lagged(Int)` �
 ## `select` над кількома каналами {#select-over-multiple-channels}
 
 ```verum
-async fn merge(mut a: Receiver<Msg>, mut b: Receiver<Msg>)
-   
-{
+mount core.async.{Receiver, sleep};
+
+async fn merge(mut a: Receiver<Msg>, mut b: Receiver<Msg>) {
     loop {
         select {
             m = a.recv_fut().await => match m {
@@ -187,22 +206,26 @@ async fn merge(mut a: Receiver<Msg>, mut b: Receiver<Msg>)
 ## Патерн зворотного тиску — обмежена черга робіт {#backpressure-pattern-bounded-work-queue}
 
 Канал MPSC має **одного** отримувача — `Receiver<T>` не можна клонувати,
-і саме оголошення про це каже. Тому ПУЛ обробників отримує по одному
+і саме оголошення про це каже. Тому пул обробників отримує по одному
 каналу на кожного обробника, а постачальник розподіляє задачі по колу
 (round-robin); зворотний тиск такий самий, бо заповнена черга обробника
 призупиняє постачальника так само, як і спільна.
 
 ```verum
-async fn process<T>(items: List<T>,
-                    workers: Int,
-                    f: fn(T) -> Future<Output = ()>)
-{
+mount core.async.{Future};
+mount core.async.channel.{bounded, Sender};
+
+async fn process<T, Fut: Future<Output = ()>>(
+    items: List<T>,
+    workers: Int { self > 0 },
+    f: fn(T) -> Fut,
+) {
     let mut senders: List<Sender<T>> = List.new();
 
     nursery {
         // Одна обмежена черга на кожного обробника.
         for _ in 0..workers {
-            let (tx, mut rx) = bounded<T>(2);
+            let (tx, rx) = bounded<T>(2);
             senders.push(tx);
             spawn async move {
                 while let Maybe.Some(item) = rx.recv_fut().await {
@@ -226,7 +249,7 @@ async fn process<T>(items: List<T>,
 
 Місткість кожної черги обмежує обсяг невиконаної роботи для відповідного
 обробника, і `send_async` призупиняється, коли обраний обробник повільний
-— природний зворотний тиск. Використання однієї СПІЛЬНОЇ черги вимагало б
+— природний зворотний тиск. Використання однієї спільної черги вимагало б
 отримувача, з якого можуть читати кілька задач, чого цей канал навмисно не
 надає; дивіться рецепт `select` вище, якщо потрібно злити кілька каналів
 в одного споживача.
@@ -242,7 +265,7 @@ type TopicMsg is {
 let (tx, _rx) = broadcast_channel<TopicMsg>(1024);
 
 // Підписник із фільтром — по одному отримувачу на підписника, від відправника:
-let mut rx = tx.subscribe();
+let rx = tx.subscribe();
 spawn async move {
     while let Result.Ok(msg) = rx.recv().await {
         if msg.topic.starts_with("alerts.") {
@@ -264,7 +287,7 @@ type Request is {
     reply: OneshotSender<Response>,
 };
 
-let (tx, mut rx) = bounded<Request>(100);
+let (tx, rx) = bounded<Request>(100);
 
 // Обробник:
 spawn async move {
@@ -301,7 +324,7 @@ drop(tx);
 увагу на порядок: накопичена черга не відкидається, тож споживач
 дочитує все, що вже стоїть у черзі, перш ніж побачить `Maybe.None`.
 `rx.close()` — це інший бік того самого перемикача на випадок, коли
-завершує роботу саме СПОЖИВАЧ.
+завершує роботу саме споживач.
 
 ### Утримання отримувача під час повільної обробки кожного повідомлення {#holding-the-receiver-while-doing-slow-work-per-message}
 
@@ -351,7 +374,7 @@ drop(tx);    // скинути основний дескриптор
   із патернами обмеженого паралелізму.
 - **[Планувальник](/uk/docs/cookbook/scheduler)** — диспетчеризація задач
   із урахуванням пріоритетів.
-- **[Відмовостійкість](/uk/docs/cookbook/resilience)** — повторні спроби /
-  запобіжники (circuit breakers) поверх патернів каналів.
+- **[Стійкість до збоїв](/uk/docs/cookbook/resilience)** — повторні спроби /
+  автоматичні вимикачі поверх патернів каналів.
 - **[Посібник з асинхронного конвеєра](/uk/docs/tutorials/async-pipeline)** —
   приклад виробничого рівня з використанням усіх чотирьох типів каналів.

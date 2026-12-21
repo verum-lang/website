@@ -3,16 +3,16 @@ title: "Паттерны уточнений, которые вы действи�
 description: "Моделирование предметной области с помощью типов-уточнений — распространённые идиомы и их компромиссы."
 locale: "ru"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "c9435fa13d965e72"
+canonicalSha256: "b48cefbca543d6d3"
 slug: "/ru/docs/cookbook/refinements"
 ---
 
 # Паттерны уточнений {#refinement-patterns}
 
 Типы-уточнения прикрепляют предикат к типу: каждое значение такого уточнения
-должно удовлетворять предикату. SMT-решатель проверяет это на этапе компиляции;
-накладные расходы во время выполнения отсутствуют, если только уточнение не
-проходит через динамическую границу (десериализация, FFI).
+должно удовлетворять предикату. Движок формальной верификации проверяет это на
+этапе компиляции; накладные расходы во время выполнения отсутствуют, если только
+уточнение не валидируется на динамической границе (десериализация, FFI).
 
 Грамматику и формальные детали см. в разделе
 [language/refinement-types](/ru/docs/language/refinement-types). Эта страница —
@@ -21,10 +21,10 @@ slug: "/ru/docs/cookbook/refinements"
 ## Числовые границы {#numeric-bounds}
 
 ```verum
-type Positive<T: Numeric>  is T { self > T.zero() };
-type NonZero<T: Numeric>   is T { self != T.zero() };
-type NonNeg<T: Numeric>    is T { self >= T.zero() };
-type Negative<T: Numeric>  is T { self < T.zero() };
+type Positive<T: Numeric + Zero + Ord> is T { self > T.zero() };
+type NonZero<T: Numeric + Zero + Eq>   is T { self != T.zero() };
+type NonNeg<T: Numeric + Zero + Ord>   is T { self >= T.zero() };
+type Negative<T: Numeric + Zero + Ord> is T { self < T.zero() };
 
 type Percentage            is Float { 0.0 <= self && self <= 100.0 };
 type UnitInterval          is Float { 0.0 <= self && self <= 1.0 };
@@ -35,7 +35,7 @@ type HttpStatus            is Int   { 100 <= self && self <= 599 };
 type UnixTimestamp         is Int   { 0 <= self && self <= 253_402_300_799 };
 ```
 
-Арифметика сохраняет уточнения там, где SMT-решатель может это доказать:
+Арифметика сохраняет уточнения там, где движок верификации может это доказать:
 
 ```verum
 fn double(p: Positive<Int>) -> Positive<Int> {
@@ -49,18 +49,18 @@ fn double(p: Positive<Int>) -> Positive<Int> {
 ## Коллекции, индексированные по длине {#length-indexed-collections}
 
 ```verum
-type NonEmpty<T>           is List<T> { self.len() > 0 };
-type AtLeast<T, const N: Int>   is List<T> { self.len() >= N };
-type AtMost<T, const N: Int>    is List<T> { self.len() <= N };
-type ExactLen<T, const N: Int>  is List<T> { self.len() == N };
+type NonEmpty<T>              is List<T> { self.len() > 0 };
+type AtLeast<T, N: meta Int>  is List<T> { self.len() >= N };
+type AtMost<T, N: meta Int>   is List<T> { self.len() <= N };
+type ExactLen<T, N: meta Int> is List<T> { self.len() == N };
 
 fn first<T: Copy>(xs: &NonEmpty<T>) -> T {
     xs[0]                                // индексирование безопасно — уточнение доказывает это
 }
 
 fn average(xs: &NonEmpty<Float>) -> Float {
-    let sum: Float = xs.iter().sum();
-    sum / (xs.len() as Float)            // деление безопасно — len > 0
+    let total: Float = xs.sum();
+    total / (xs.len() as Float)          // деление безопасно — len > 0
 }
 ```
 
@@ -82,33 +82,61 @@ fn dot(a: &Vec3, b: &Vec3) -> Float {
 ## Структурные инварианты {#structural-invariants}
 
 ```verum
-type Sorted<T: Ord>        is List<T> { self.is_sorted() };
-type Unique<T: Eq + Hash>  is List<T> { self.is_unique() };
-type Palindrome            is Text   { self == self.reversed() };
-type UpperCase             is Text   { self == self.to_upper() };
-type NoWhitespace          is Text   { !self.contains_whitespace() };
-type AsciiOnly             is Text   { self.chars().all(|c| c.is_ascii()) };
+type Sorted<T: Ord> is List<T> { self.is_sorted() };
+type Unique<T: Eq>  is List<T> {
+    forall i in 0..self.len(), j in (i + 1)..self.len(). self[i] != self[j]
+};
+type Palindrome     is Text { self == self.reverse() };
+type UpperCase      is Text { self == self.to_upper() };
+type NoWhitespace   is Text { !self.chars().any(|c| c.is_whitespace()) };
+type AsciiOnly      is Text { self.is_ascii() };
 ```
 
-Некоторые из этих предикатов (`is_sorted`, `is_unique`) не являются нативными для
-SMT — им требуется отражение; см.
+Предикаты, выраженные через пользовательские функции, а не через встроенную
+арифметику или ограниченные кванторы, требуют отражения; см.
 [verification/refinement-reflection](/ru/docs/verification/refinement-reflection).
 
 ## Текст, проверенный по шаблону {#pattern-validated-text}
 
+Для инвариантов длины и классов символов уточняйте `Text` напрямую с помощью
+разрешимых предикатов:
+
 ```verum
-type Email    is Text { self.matches(rx#"^[^@\s]+@[^@\s]+\.[^@\s]+$") };
-type IPv4Text is Text { self.matches(rx#"^(\d{1,3}\.){3}\d{1,3}$") };
-type UUIDText is Text { self.len() == 36 && self.matches(rx#"^[0-9a-f-]{36}$") };
-type ISBN     is Text { self.matches(rx#"^\d{9}[\dX]$") || self.matches(rx#"^\d{13}$") };
-type Slug     is Text { self.matches(rx#"^[a-z0-9][a-z0-9-]*$") };
-type Hex64    is Text { self.len() == 16 && self.matches(rx#"^[0-9a-f]+$") };
+type NonEmptyText is Text { self.len() > 0 };
+type AsciiToken   is Text {
+    self.len() > 0 && self.is_ascii() && !self.chars().any(|c| c.is_whitespace())
+};
+type Hex64        is Text {
+    self.len() == 16 && self.chars().all(|c| c.is_ascii_hexdigit())
+};
 ```
 
-Тегированные литералы `rx#` проверяются на этапе компиляции (см.
-[language/tagged-literals](/ru/docs/language/tagged-literals)); корректность
-самого регулярного выражения известна заранее, и SMT-решатель рассуждает о
-принадлежности с помощью теории регулярных выражений.
+Для полноценных форматов на основе регулярных выражений (email, slug, UUID)
+**не** вызывайте `self.matches(...)` в предикате уточнения: `Text.matches`
+перебирает буквальные вхождения подстроки, а не вычисляет регулярное выражение,
+и проверка уточнений на этапе компиляции не доказывает произвольные вызовы
+регулярных выражений времени выполнения. Проверяйте такие форматы один раз на
+границе системы с помощью `core.text.regex.Regex.new` и оборачивайте
+проверенное значение в номинальный ньютайп:
+
+```verum
+mount core.text.regex.{Regex};
+
+type Email is (Text);
+
+fn parse_email(raw: Text) -> Maybe<Email> {
+    let pattern = Regex.new("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").unwrap();
+    if pattern.is_match(raw.clone()) {
+        Maybe.Some(Email(raw))
+    } else {
+        Maybe.None
+    }
+}
+```
+
+Полные паттерны валидации на границе системы см. в
+[cookbook/regex](/ru/docs/cookbook/regex) и
+[cookbook/validation](/ru/docs/cookbook/validation).
 
 ## Межаргументные уточнения {#cross-parameter-refinements}
 
@@ -128,16 +156,18 @@ fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int { self >= lo && self <=
 Для сложных межаргументных ограничений используйте `requires`:
 
 ```verum
-fn substring(s: &Text, start: Int, len: Int) -> &Text
+fn slice_range(s: &Text, start: Int, len: Int) -> Text
     requires 0 <= start
+    requires 0 <= len
     requires start + len <= s.len()
 {
-    &s[start..start + len]
+    s.substring(start, start + len)
 }
 ```
 
-Обязательство SMT в каждом месте вызова — `0 ≤ start ∧ start + len ≤ s.len()`;
-не выполните любое из них, и компиляция завершится ошибкой.
+Обязательство верификации в каждом месте вызова —
+`0 <= start && 0 <= len && start + len <= s.len()`; если не выполнить любое из
+условий, компилятор отклонит вызов.
 
 ## Инварианты на уровне записи {#record-level-invariants}
 
@@ -146,16 +176,17 @@ fn substring(s: &Text, start: Int, len: Int) -> &Text
 
 ```verum
 type BankAccount is {
-    balance:       Float { self >= 0.0 },
+    balance:        Float { self >= 0.0 },
     account_number: Text  { self.len() == 10 },
-    owner:         NonEmpty<Char>,
+    owner:          Text  { self.len() > 0 },
+    last_activity:  Maybe<Instant>,
 }
 where self.balance == 0.0 || self.last_activity.is_some();
 ```
 
-Завершающее предложение `where` — это предикат для всей записи: «если баланс
-равен нулю, должна быть зафиксирована `last_activity`» — инвариант такого рода
-можно задать только поверх нескольких полей.
+Завершающее предложение `where` — это предикат для всей записи: «если `balance`
+отличен от нуля, должна быть зафиксирована метка времени `last_activity`» —
+инвариант такого рода можно задать только поверх нескольких полей.
 
 ### Уточнения кортежей {#tuple-refinements}
 
@@ -169,28 +200,30 @@ fn duration(r: TimeRange) -> Duration {
 
 ## Инварианты, сохраняющиеся после операций {#invariants-that-survive-operations}
 
-Используйте `where ensures` у мутирующих методов для сохранения уточнений:
+Используйте предложения `ensures` у мутирующих функций для сохранения уточнений:
 
 ```verum
 fn insert_sorted<T: Ord>(xs: &mut Sorted<T>, x: T)
-    where ensures self.is_sorted(),
-          ensures self.len() == old(self.len()) + 1
+    ensures xs.is_sorted()
+    ensures xs.len() == old(xs.len()) + 1
 {
     let pos = xs.partition_point(|y| *y < x);
     xs.insert(pos, x);
 }
 ```
 
-SMT-решатель закрывает доказательство: вставка в позицию `partition_point`
-сохраняет отсортированность, а длина увеличивается на 1.
+Движок формальной верификации доказывает постусловия: вставка в позицию
+`partition_point` сохраняет отсортированность, а длина увеличивается на 1.
 
 ### Наблюдение только для чтения {#read-only-observation}
 
 Методы, которые лишь *наблюдают* уточнённое значение, ничего не стоят:
 
 ```verum
-implement Sorted<T: Ord> {
-    fn max(&self) -> Maybe<&T> where self.len() > 0 {
+implement<T: Ord> Sorted<T> {
+    fn max(&self) -> Maybe<T>
+        requires self.len() > 0
+    {
         self.last()                      // последний элемент является максимумом (отсортировано)
     }
 }
@@ -209,43 +242,45 @@ fn is_valid(u: &User) -> Bool {
     u.email.is_some() && u.age >= 0
 }
 
-fn validate(u: &User) -> Bool { self => u.email.is_some() } {
+fn validate(u: &User) -> Bool { self implies u.email.is_some() } {
     is_valid(u)
 }
 ```
 
-Уточнение `{ self => u.email.is_some() }` на возвращаемом `Bool` говорит:
+Уточнение `{ self implies u.email.is_some() }` на возвращаемом `Bool` говорит:
 «если результат истинен, то выполняется `u.email.is_some()`». Удобно для
 *уточнённых предикатов* — возврата флага вместе с инвариантом.
 
-## Использование уточнений, которые решатель уже понимает {#using-refinements-the-solver-already-understands}
+## Использование уточнений, которые движок уже понимает {#using-refinements-the-engine-already-understands}
 
-Иногда предикат уже нативен для SMT — арифметика, индексирование, ограниченные
-кванторы — и вовсе не нуждается в отражении:
+Иногда предикат непосредственно попадает во встроенные разрешимые теории —
+арифметику, побитовые операции, индексирование, ограниченные кванторы — и вовсе
+не нуждается в отражении:
 
 ```verum
-type NonNegative is Float { self >= 0.0 };              // нативно для SMT
-type Bounded     is Int   { 0 <= self && self <= 100 }; // нативно для SMT
-type Power2      is Int   { self & (self - 1) == 0 };   // битовые операции, нативно для SMT
+type NonNegative is Float { self >= 0.0 };               // разрешимая арифметика
+type Bounded     is Int   { 0 <= self && self <= 100 };  // разрешимая арифметика
+type Power2      is Int   { self > 0 && (self & (self - 1)) == 0 }; // побитовые операции
 ```
 
-А вот `is_sorted()`, `is_palindrome()`, `is_cyclic()` отражения требуют —
-напишите вспомогательную функцию так, чтобы она проходила отбор (чистая, одно выражение):
+Пользовательские структурные вспомогательные функции требуют отражения —
+напишите такую функцию так, чтобы она подходила под требования (чистая, одно
+выражение):
 
 ```verum
-public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {
-    forall i in 0..xs.len() - 1. xs[i] <= xs[i + 1]
+public pure fn is_sorted_asc<T: Ord>(xs: &List<T>) -> Bool {
+    forall i in 0..(xs.len() - 1). xs[i] <= xs[i + 1]
 }
 
-type Sorted<T: Ord> is List<T> { is_sorted(self) };
+type SortedAsc<T: Ord> is List<T> { is_sorted_asc(self) };
 ```
 
 См. [verification/refinement-reflection](/ru/docs/verification/refinement-reflection).
 
 ## Преобразования и приведение типов {#conversion-and-coercion}
 
-Уточнённые типы являются **подтипами** своего базового типа. Расширение
-выполняется автоматически, сужение — при сопоставлении или проверке:
+Уточнённые типы являются **подтипами** своего базового типа. Расширение от
+уточнённого типа к базовому выполняется автоматически:
 
 ```verum
 fn demote(p: Positive<Int>) -> Int {
@@ -253,17 +288,22 @@ fn demote(p: Positive<Int>) -> Int {
 }
 ```
 
-Чтобы сузить (`Int → Positive`), необходимо доказать предикат:
+Чтобы сузить (`Int` → `Positive<Int>`), необходимо доказать предикат:
 
 ```verum
 fn try_positive(x: Int) -> Maybe<Positive<Int>> {
-    if x > 0 { Maybe.Some(x) }          // проверено решателем
+    if x > 0 { Maybe.Some(x) }          // условие ветки доказывает self > 0
     else     { Maybe.None }
 }
 ```
 
-Ветка `if x > 0` даёт SMT-решателю факт, необходимый для доказательства того,
-что `x` удовлетворяет предикату `self > 0`.
+Ветка `if x > 0` даёт движку верификации факт, необходимый для доказательства
+того, что `x` удовлетворяет `self > 0`. Обратите внимание, что проверки
+уточнений выполняются для параметров, возвращаемых значений, полей, привязок
+`let`, полезных нагрузок вариантов и именованных типов-уточнений — но не для
+голых встроенных предикатов, помещённых прямо внутрь аргумента обобщённого типа
+(например, `Result<Int { self >= 0 }, E>`). Помещайте уточнение в именованный
+доменный тип или непосредственно на возвращаемый тип.
 
 ## Подводные камни {#pitfalls}
 
@@ -275,7 +315,7 @@ fn try_positive(x: Int) -> Maybe<Positive<Int>> {
 
 Предпочитайте уточнения, когда:
 - Инвариант является предусловием безопасности (индексирование, деление).
-- Инвариант критически важен для корректности (`balance ≥ 0`).
+- Инвариант критически важен для корректности (balance ≥ 0).
 - Именно на границе этого типа инвариант имеет значение.
 
 Избегайте уточнений, когда:
@@ -292,14 +332,15 @@ fn try_positive(x: Int) -> Maybe<Positive<Int>> {
 ### Уточнения на мутабельном разделяемом состоянии {#refinements-on-mutable-shared-state}
 
 Уточнения на `&mut T` отслеживают инварианты между наблюдениями, но
-`Shared<Mutex<T>>`, хранящий уточнённое значение `T`, проверяет уточнение только
-при освобождении блокировки — между `lock().await` и `drop(guard)` значение может
-временно нарушать спецификацию. Проектируйте уточнения так, чтобы они выполнялись
-в **точках освобождения**, а не в середине мутации.
+`Shared<Mutex<T>>`, хранящий уточнённый `T`, обеспечивает соблюдение инварианта
+только на границах блокировки — между получением гарда через `lock()` и
+`drop(guard)` промежуточные мутации могут временно оставлять внутреннее значение
+за пределами спецификации. Проектируйте уточнения так, чтобы они выполнялись в
+**точках освобождения**, а не в середине мутации.
 
 ### Затраты на этапе компиляции {#cost-at-compile-time}
 
-Тяжёлые уточнения замедляют движок SMT. Если время компиляции раздувается,
+Тяжёлые уточнения увеличивают время верификации. Если время сборки растёт,
 аннотируйте горячие места `@verify(fast)` или используйте `@verify(runtime)` на
 некритичных путях.
 

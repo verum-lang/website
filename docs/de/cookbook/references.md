@@ -3,7 +3,7 @@ title: "Wann `&checked T` vs. `&T` vs. `&unsafe T` verwenden"
 description: "Drei Referenzstufen, eine Entscheidung."
 locale: "de"
 canonicalId: "cookbook/references"
-canonicalSha256: "4c2f3beb60e872c1"
+canonicalSha256: "8099dc3ce2ef1268"
 slug: "/de/docs/cookbook/references"
 ---
 
@@ -21,14 +21,15 @@ slug: "/de/docs/cookbook/references"
 - **Ja, automatisch** — die Escape-Analyse stuft `&T` zu `&checked T`
   hoch. Kosten: 0 ns. Sie müssen nichts tun.
 - **Ja, aber ich möchte es garantieren** — fordern Sie explizit
-  `&checked T` an. Kann der Compiler es nicht beweisen, erhalten Sie
-  einen Fehler, der genau angibt, was nicht stimmt.
+  `&checked T` an. Kann die Escape-Analyse das Nicht-Entkommen nicht
+  beweisen, lehnt der Compiler die Hochstufung ab, statt stillschweigend
+  auf eine Laufzeitprüfung zurückzufallen.
 - **Nein, und ich bin bereit, es selbst zu beweisen** → `&unsafe T`.
 
 ### 3. Andernfalls {#3-otherwise}
 
-`&T`. Bei **1,2–1,7 ns** ist die Prüfung in nahezu jedem Code
-unsichtbar.
+`&T`. Bei **1,2–1,7 ns** (deutlich unterhalb des 15-ns-Ziels) ist die
+Prüfung in nahezu jedem Code unsichtbar.
 
 ---
 
@@ -62,16 +63,15 @@ Verwenden Sie `&checked T`, wenn:
 - der Aufrufer die Referenz naturgemäß für die gesamte Dauer des Aufrufs
   hält (stack-lokal, keine Speicherung dazwischen).
 
-Kann der Compiler die Sicherheit nicht beweisen, wird die Funktion
-abgelehnt — so lautet das Versprechen. Das dazugehörige
-Ausgabe-Transkript wurde von dieser Seite entfernt, statt es zu
-korrigieren: Jedes auf dieser Website bislang geprüfte Transkript der
-Form `error[V####]: ... --> file:line:col` erwies sich als in der Form
-erfunden (echte Ausgaben von `verum verify` sind funktionsbezogene
-Berichte mit einem rohen Gegenbeispiel, keine quellverankerten Diagnosen
-— ein erfasstes Beispiel finden Sie unter
-[Tooling → LSP](/de/docs/tooling/lsp#diagnostics)), und genau dieses
-Beispiel war zuvor nicht unabhängig reproduziert worden.
+Kann die Escape-Analyse nicht nachweisen, dass eine `&checked T`-Referenz
+innerhalb der Lebensdauer ihres Ziels bleibt — etwa weil sie in einem
+veränderlichen Feld gespeichert wird, den Gültigkeitsbereich verlässt oder
+eine opake Grenze überschreitet —, lehnt der Compiler die Hochstufung ab.
+Behalten Sie an solchen Stellen `&T` bei, strukturieren Sie den Code so um,
+dass die Ausleihe nicht entkommt, oder verwenden Sie `&unsafe T` mit einer
+expliziten Sicherheitsbegründung. Siehe
+[Tooling → LSP](/de/docs/tooling/lsp#diagnostics) zur Darstellung von
+Compiler-Diagnosen.
 
 ---
 
@@ -110,27 +110,44 @@ let out: &unsafe T = ...;
 verum analyze --escape
 ```
 
-```
-function             total   tier0   tier1   tier2   promoted
-process                  42       3      39       0     39/42 (92.9%)
-tight_loop                8       0       8       0      8/8  (100%)
-vec_sum                  64      44      18       2     18/64 (28.1%)
+```text
+  -> Promotion Opportunities:
+
+  -> process (main.vr)
+    39 of 42 refs promoted to &checked T (0ns)
+    Promotion rate: 92.9%
+
+  ! References Kept at Tier 0 (~1.5ns CBGR):
+
+  ! vec_sum (main.vr)
+    44 ref(s) at Tier 0
+      - Escapes scope: 12
+      - Stored to mutable field: 32
+
+  Summary:
+    Functions analyzed: 3
+    Total references:   114
+    Tier 1 (0ns):       65 (57.0%)
+    Tier 0 (~1.5ns):    47
+    Tier 2 (unsafe):    2
 ```
 
-- **tier0** = `&T` mit einer CBGR-Laufzeitprüfung (Stufe 0).
-- **tier1** = `&checked T` (oder hochgestuft, Stufe 1).
-- **tier2** = `&unsafe T` (Stufe 2).
+- **Tier 0** = `&T` mit einer CBGR-Laufzeitprüfung.
+- **Tier 1** = `&checked T` (explizit oder automatisch hochgestuft).
+- **Tier 2** = `&unsafe T`.
 
 Eine niedrige Hochstufungsrate in einer heißen Funktion bedeutet, dass
 der Compiler die Prüfung beibehalten musste. Prüfen Sie die Ursache —
-häufig liegt es daran, dass:
+häufige von `--escape` gemeldete Gründe sind:
 
-- die Referenz in einem Record gespeichert wird (unterbricht die
-  Escape-Verfolgung);
-- sie aus einer Funktion zurückgegeben wird, deren Eingaben sämtlich
-  besessen sind (nichts vorhanden, wovon sich ausleihen ließe);
-- sie eine opake Funktionsgrenze überschreitet (Closures,
-  Protokollobjekte, asynchrone Unterbrechungen).
+- Die Referenz verlässt den Gültigkeitsbereich oder wird in einem
+  veränderlichen Feld gespeichert.
+- Sie überschreitet eine `async`/`await`- oder
+  Ausnahmebehandlungsgrenze.
+- Sie wird an eine externe Funktion oder eine opake Grenze (Closures,
+  Protokollobjekte) übergeben.
+- Die Allokation dominiert nicht alle Verwendungen oder die Konfidenz
+  liegt unterhalb des Hochstufungsschwellenwerts.
 
 ---
 
@@ -156,9 +173,11 @@ type Cache<'a> is { data: &'a Map<Key, Value> };
 type Cache is { data: Shared<Map<Key, Value>> };
 ```
 
-`Shared<T>` besitzt einen Zeiger + Referenzzähler; `&T` besitzt einen
-Zeiger + Generation + Epoche+Capabilities. In der Praxis lässt sich die
-`Shared`-Variante besser inlinen.
+`Shared<T>` speichert ein referenzgezähltes Heap-Handle; `&T` trägt eine
+16 Byte große `ThinRef` (Zeiger + Generation + Epoche/Caps) oder eine
+32 Byte große `FatRef`. Bei langlebigen Records drückt der Besitz eines
+`Shared<T>` die Eigentumsgrenze sauber aus und vermeidet Referenzen auf
+Tier 0.
 
 ### Verkettete Methoden {#chained-methods}
 

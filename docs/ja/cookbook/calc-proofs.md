@@ -3,13 +3,13 @@ title: "`calc` を使った小規模な証明の記述"
 description: 代数計算のようにステップごとに読める等式証明。
 locale: "ja"
 canonicalId: "cookbook/calc-proofs"
-canonicalSha256: "8cdd6a1e121817b9"
+canonicalSha256: "cf0ede26c53089dc"
 slug: "/ja/docs/cookbook/calc-proofs"
 ---
 
 # `calc` 証明 {#calc-proofs}
 
-`calc` ブロックは、タクティクや補題によって正当化された一連の変形ステップを並べることで等式を証明します。代数の計算過程のように読むことができます。
+`calc` ブロックは、タクティクや補題によって正当化された一連の変形ステップを並べることで、等式や順序関係を証明します。代数の計算過程のように読むことができます。
 
 ### 最も単純な連鎖 {#the-simplest-chain}
 
@@ -25,7 +25,7 @@ theorem squaring(a: Int, b: Int): (a + b) * (a + b) == a*a + 2*a*b + b*b {
 }
 ```
 
-各 `==` が 1 つのステップを表し、`{ by … }` がその書き換えを正当化します。
+各 `==` が 1 つのステップを表します。`{ by ... }` ブロックがその書き換えを正当化します（後置形式の `== target by justification` も記述できます）。
 
 ### 異なる関係記号の混在 {#mixed-relations}
 
@@ -33,27 +33,34 @@ theorem squaring(a: Int, b: Int): (a + b) * (a + b) == a*a + 2*a*b + b*b {
 theorem bounded(x: Int { 0 <= self && self <= 10 }): x + 1 <= 11 {
     calc {
         x + 1
-      <= { by refinement_bound } 10 + 1
-      == { by arithmetic }       11
+      <= { by omega }      10 + 1
+      == { by arithmetic } 11
     }
 }
 ```
 
-連鎖の中では `==`、`<=`、`<`、`>=`、`>` を（一方向の単調性を保つ範囲で）混在させることができます。最終的な関係は、連鎖の中で**最も緩い**関係になります。
+連鎖の中では `==`、`<=`、`<`、`>=`、`>` を（一方向の単調性を保つ範囲で）混在させることができます。連鎖によって確立される最終的な関係は、使用された中で**最も緩い**関係になります。
 
 ### 名前付き補題の利用 {#with-a-named-lemma}
 
 ```verum
-lemma reverse_reverse<T>(xs: List<T>): xs.reversed().reversed() == xs {
+pure fn rev<T>(xs: List<T>) -> List<T> {
+    match xs {
+        [] => [],
+        [head, ..tail] => rev(tail).concat([head]),
+    }
+}
+
+lemma rev_involutive<T>(xs: List<T>): rev(rev(xs)) == xs {
     proof by induction xs {
-        case []            => qed
+        case [] => qed
         case [head, ..tail] => {
             calc {
-                [head, ..tail].reversed().reversed()
-              == { by unfold reversed }        (tail.reversed().concat([head])).reversed()
-              == { by reverse_append_lemma} [head].concat(tail.reversed().reversed())
-              == { by ih }                  [head].concat(tail)
-              == { by unfold concat }          [head, ..tail]
+                rev(rev([head, ..tail]))
+              == { by unfold rev }           rev(rev(tail).concat([head]))
+              == { by reverse_append_lemma } [head].concat(rev(rev(tail)))
+              == { by IH }                   [head].concat(tail)
+              == { by unfold concat }        [head, ..tail]
             };
             qed
         }
@@ -61,27 +68,31 @@ lemma reverse_reverse<T>(xs: List<T>): xs.reversed().reversed() == xs {
 }
 ```
 
-`by ih` は帰納法の仮定（inductive hypothesis）を参照します。これは `induction` の内部でのみ利用できます。
+`by IH`（または `by induction_hypothesis`）は、`induction` 証明の内部で帰納法の仮定（inductive hypothesis）を参照します。
 
 ### 最初の n 項の和の証明 {#sum-of-first-n-proof}
 
 ```verum
-lemma sum_first_n(n: Int { self >= 0 }): sum(0..=n) == n * (n + 1) / 2 {
+pure fn sum_to(n: Int { self >= 0 }) -> Int {
+    if n == 0 { 0 } else { sum_to(n - 1) + n }
+}
+
+lemma sum_first_n(n: Int { self >= 0 }): sum_to(n) == n * (n + 1) / 2 {
     proof by induction n {
         case 0 => {
             calc {
-                sum(0..=0)
-              == { by unfold sum }    0
-              == { by arithmetic } 0 * (0 + 1) / 2
+                sum_to(0)
+              == { by unfold sum_to } 0
+              == { by arithmetic }    0 * (0 + 1) / 2
             }
         }
         case k + 1 => {
             calc {
-                sum(0..=k+1)
-              == { by unfold sum }    sum(0..=k) + (k+1)
-              == { by ih }         k*(k+1)/2 + (k+1)
-              == { by ring }       (k+1)*(k+2)/2
-              == { by arithmetic } (k+1) * ((k+1) + 1) / 2
+                sum_to(k + 1)
+              == { by unfold sum_to } sum_to(k) + (k + 1)
+              == { by IH }            k * (k + 1) / 2 + (k + 1)
+              == { by ring }          (k + 1) * (k + 2) / 2
+              == { by arithmetic }    (k + 1) * ((k + 1) + 1) / 2
             }
         }
     }
@@ -90,38 +101,40 @@ lemma sum_first_n(n: Int { self >= 0 }): sum(0..=n) == n * (n + 1) / 2 {
 
 ### 名前付きタクティク {#named-tactics}
 
-よく使われる `by` タクティクは次のとおりです。
+`calc` ステップでよく使われる `by` による正当化は次のとおりです。
 
 | タクティク | 用途 |
 |---|---|
-| `by auto` | SMT およびその他すべての手段を試行する |
+| `by auto` | 自動検証ラダー全体を実行する（自明・構造的・形式検証による解消） |
 | `by omega` | 線形整数算術 |
 | `by ring` | 環の公理による書き換え |
-| `by simp [rules]` | 単純化規則による書き換え |
-| `by arithmetic` | `omega + ring` のエイリアス |
-| `by def NAME` | `NAME` の定義を展開する |
+| `by field` | 体の公理による書き換え |
+| `by simp [rules]` | 任意の補題リストを用いた単純化による書き換え |
+| `by arithmetic` | 自動証明器による整数算術の解消 |
+| `by unfold NAME` | `NAME` の定義を展開する（引数なしの `by definition` / `by def` も可） |
 | `by distributivity`, `by commutativity`, `by associativity` | 代数法則 |
-| `by ih` | 帰納法の仮定（`induction` 内部） |
-| `by <lemma_name>` | 以前に証明済みの補題を参照する |
+| `by precondition`, `by assumption` | スコープ内の事前条件または仮定からステップを閉じる |
+| `by IH` | 帰納法の仮定（`induction` 内部；エイリアス：`by induction_hypothesis`） |
+| `by <lemma_name>` | 以前に証明済みの補題を参照する（`by apply <lemma_name>` の短縮形） |
 
 ### なぜ `calc` を使うのか？ {#why-calc}
 
 単一の `by auto` と比べたときの利点は次のとおりです。
 
 - **可読性**: 各ステップに*なぜ*成り立つのかが明記されるため、コードレビューで有用です。
-- **堅牢性**: いずれかのステップが失敗した場合、どこで失敗したかを正確に特定できます。
+- **堅牢性**: いずれかのステップが失敗した場合、どのステップで失敗したかを正確に特定できます。
 - **合成可能性**: 名前付きの補題が再利用可能な構成要素になります。
-- **高速性**: SMT が各ステップを個別に解くため、1 つの巨大なゴールを解くよりも小さなステップに分けたほうが高速です。
+- **高速性**: 形式検証エンジンが各ステップを個別に解消するため、1 つの巨大なゴールを検証するよりも小さな局所ステップに分けたほうが高速です。
 
 ### `calc` だけでは不十分な場合 {#when-calc-isn-t-enough}
 
-- ケース分けが必要な証明 → 証明ブロック内で対象式に対して `match` を使用します。
-- 帰納法が必要な場合 → `by induction x { case ... => calc { ... } }` で包みます。
-- 関数の外延性を使う場合 → `by ext; calc { ... }` を使用します。
-- 高階推論が必要な場合 → 明示的な証明項へフォールバックします。
+- ケース分けが必要な証明 → `proof by cases x { case ... => ... }` を使用します。
+- 帰納法が必要な場合 → `proof by induction x { case ... => calc { ... } }` で包みます。
+- 中間の事実が必要な場合 → `calc` ブロックの前に `have h: P by ...;` で導入します。
+- パス等式や高階推論が必要な場合 → `by cubical`、構造化証明ステップ、または明示的な証明項（`proof = ...`）を組み合わせます。
 
 ### 関連項目 {#see-also}
 
 - **[検証 → 証明](/ja/docs/verification/proofs)** — 完全なタクティク DSL。
 - **[検証済みデータ構造チュートリアル](/ja/docs/tutorials/verified-data-structure)**
-  — 実践におけるループ不変条件と SMT 検証。
+  — 実践におけるループ不変条件と形式検証。

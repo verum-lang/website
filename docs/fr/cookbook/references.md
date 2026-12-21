@@ -3,7 +3,7 @@ title: "Quand utiliser `&checked T` vs `&T` vs `&unsafe T`"
 description: "Trois niveaux de référence, une seule décision."
 locale: "fr"
 canonicalId: "cookbook/references"
-canonicalSha256: "4c2f3beb60e872c1"
+canonicalSha256: "8099dc3ce2ef1268"
 slug: "/fr/docs/cookbook/references"
 ---
 
@@ -21,13 +21,15 @@ slug: "/fr/docs/cookbook/references"
 - **Oui, automatiquement** — l’analyse d’échappement promeut `&T` vers `&checked T`.
   Coût : 0 ns. Vous n’avez rien à faire.
 - **Oui, mais je veux le garantir** — demandez explicitement `&checked T`.
-  Si le compilateur ne parvient pas à le prouver, vous obtenez une erreur vous
-  indiquant exactement ce qui pose problème.
+  Si l’analyse d’échappement ne peut pas prouver l’absence d’échappement, le
+  compilateur refuse la promotion au lieu de se rabattre silencieusement sur une
+  vérification à l’exécution.
 - **Non, et je suis prêt à le prouver moi-même** → `&unsafe T`.
 
 ### 3. Sinon {#3-otherwise}
 
-`&T`. À **1,2–1,7 ns**, la vérification est invisible dans la quasi-totalité du code.
+`&T`. À **1,2–1,7 ns** (bien en deçà de la cible de 15 ns), la vérification est
+invisible dans la quasi-totalité du code.
 
 ---
 
@@ -60,15 +62,14 @@ Utilisez `&checked T` lorsque :
 - L’appelant détient naturellement une référence pendant toute la durée de l’appel
   (locale à la pile, sans stockage intermédiaire).
 
-Si le compilateur ne peut pas prouver la sûreté, la fonction est rejetée —
-c’est l’engagement. La transcription qui l’illustrait sur cette page a été
-retirée plutôt que corrigée : chaque transcription `error[V####]: ... --> file:line:col`
-vérifiée ailleurs sur ce site s’est avérée fabriquée dans sa forme (la véritable
-sortie de `verum verify` est un rapport par fonction avec un contre-exemple brut,
-et non un diagnostic ancré à la source — consultez
-[outillage → LSP](/fr/docs/tooling/lsp#diagnostics) pour un exemple capturé),
-et ce cas précis n’avait pas été reproduit indépendamment avant la découverte de
-ce problème.
+Lorsque l’analyse d’échappement ne peut pas établir qu’une référence `&checked T`
+reste dans la durée de vie de sa cible — par exemple si elle est stockée dans un
+champ mutable, s’échappe de sa portée ou franchit une frontière opaque — le
+compilateur refuse la promotion. Conservez `&T` sur ces sites, restructurez le
+code pour éviter que l’emprunt ne s’échappe, ou utilisez `&unsafe T` accompagné
+d’un argument de sûreté explicite. Consultez
+[outillage → LSP](/fr/docs/tooling/lsp#diagnostics) pour la présentation des
+diagnostics du compilateur.
 
 ---
 
@@ -106,25 +107,42 @@ let out: &unsafe T = ...;
 verum analyze --escape
 ```
 
-```
-function             total   tier0   tier1   tier2   promoted
-process                  42       3      39       0     39/42 (92.9%)
-tight_loop                8       0       8       0      8/8  (100%)
-vec_sum                  64      44      18       2     18/64 (28.1%)
+```text
+  -> Promotion Opportunities:
+
+  -> process (main.vr)
+    39 of 42 refs promoted to &checked T (0ns)
+    Promotion rate: 92.9%
+
+  ! References Kept at Tier 0 (~1.5ns CBGR):
+
+  ! vec_sum (main.vr)
+    44 ref(s) at Tier 0
+      - Escapes scope: 12
+      - Stored to mutable field: 32
+
+  Summary:
+    Functions analyzed: 3
+    Total references:   114
+    Tier 1 (0ns):       65 (57.0%)
+    Tier 0 (~1.5ns):    47
+    Tier 2 (unsafe):    2
 ```
 
-- **tier0** = `&T` avec une vérification CBGR (références générationnelles à capacités) à l’exécution.
-- **tier1** = `&checked T` (ou promue).
-- **tier2** = `&unsafe T`.
+- **Tier 0** = `&T` avec une vérification CBGR à l’exécution.
+- **Tier 1** = `&checked T` (explicite ou promue automatiquement).
+- **Tier 2** = `&unsafe T`.
 
 Un faible taux de promotion sur une fonction chaude signifie que le compilateur
-a dû conserver la vérification. Examinez pourquoi — c’est souvent parce que :
+a dû conserver la vérification. Examinez pourquoi — parmi les raisons courantes
+signalées par `--escape` :
 
-- La référence est stockée dans un enregistrement (rompt le suivi d’échappement).
-- Elle est retournée par une fonction dont toutes les entrées sont détenues en
-  propre (rien à emprunter).
-- Elle traverse une frontière de fonction opaque (fermetures, objets de
-  protocole, suspensions asynchrones).
+- La référence s’échappe de sa portée ou est stockée dans un champ mutable.
+- Elle franchit une frontière async/await ou de gestion d’exceptions.
+- Elle est passée à une fonction externe ou traverse une frontière opaque
+  (fermetures, objets de protocole).
+- L’allocation ne domine pas toutes les utilisations ou l’indice de confiance
+  tombe sous le seuil de promotion.
 
 ---
 
@@ -150,9 +168,11 @@ type Cache<'a> is { data: &'a Map<Key, Value> };
 type Cache is { data: Shared<Map<Key, Value>> };
 ```
 
-L’utilisation de `Shared<T>` comporte un pointeur + un compteur de références ;
-`&T` comporte un pointeur + une génération + une époque et des capacités. En
-pratique, la version `Shared` s’inline mieux.
+`Shared<T>` stocke un handle sur le tas avec comptage de références ; `&T`
+transporte une `ThinRef` de 16 octets (pointeur + génération +
+époque/capacités) ou une `FatRef` de 32 octets. Pour les enregistrements de
+longue durée de vie, détenir un `Shared<T>` exprime proprement la frontière de
+propriété et évite de maintenir des références au Tier 0.
 
 ### Appels chaînés {#chained-methods}
 

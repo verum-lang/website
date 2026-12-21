@@ -5,8 +5,8 @@ description: Equational proofs that read like algebra — step by step.
 
 # `calc` proofs
 
-A `calc` block proves an equality by showing a chain of steps, each
-justified by a tactic or lemma. It reads like algebra homework.
+A `calc` block proves an equality or ordering relation by showing a chain of
+steps, each justified by a tactic or lemma. It reads like algebra homework.
 
 ### The simplest chain
 
@@ -22,7 +22,8 @@ theorem squaring(a: Int, b: Int): (a + b) * (a + b) == a*a + 2*a*b + b*b {
 }
 ```
 
-Each `==` is a step. The `{ by … }` justifies the rewrite.
+Each `==` is a step. The `{ by ... }` block justifies the rewrite (you can also
+write the postfix form `== target by justification`).
 
 ### Mixed relations
 
@@ -30,28 +31,35 @@ Each `==` is a step. The `{ by … }` justifies the rewrite.
 theorem bounded(x: Int { 0 <= self && self <= 10 }): x + 1 <= 11 {
     calc {
         x + 1
-      <= { by refinement_bound } 10 + 1
-      == { by arithmetic }       11
+      <= { by omega }      10 + 1
+      == { by arithmetic } 11
     }
 }
 ```
 
-A chain can mix `==`, `<=`, `<`, `>=`, `>` (monotonic in one
-direction). Final relation is the **loosest** in the chain.
+A chain can mix `==`, `<=`, `<`, `>=`, `>` (monotonic in one direction). The
+final relation established by the chain is the **loosest** relation used.
 
 ### With a named lemma
 
 ```verum
-lemma reverse_reverse<T>(xs: List<T>): xs.reversed().reversed() == xs {
+pure fn rev<T>(xs: List<T>) -> List<T> {
+    match xs {
+        [] => [],
+        [head, ..tail] => rev(tail).concat([head]),
+    }
+}
+
+lemma rev_involutive<T>(xs: List<T>): rev(rev(xs)) == xs {
     proof by induction xs {
-        case []            => qed
+        case [] => qed
         case [head, ..tail] => {
             calc {
-                [head, ..tail].reversed().reversed()
-              == { by unfold reversed }        (tail.reversed().concat([head])).reversed()
-              == { by reverse_append_lemma} [head].concat(tail.reversed().reversed())
-              == { by ih }                  [head].concat(tail)
-              == { by unfold concat }          [head, ..tail]
+                rev(rev([head, ..tail]))
+              == { by unfold rev }           rev(rev(tail).concat([head]))
+              == { by reverse_append_lemma } [head].concat(rev(rev(tail)))
+              == { by IH }                   [head].concat(tail)
+              == { by unfold concat }        [head, ..tail]
             };
             qed
         }
@@ -59,28 +67,32 @@ lemma reverse_reverse<T>(xs: List<T>): xs.reversed().reversed() == xs {
 }
 ```
 
-`by ih` references the inductive hypothesis — available when inside
-`induction`.
+`by IH` (or `by induction_hypothesis`) references the inductive hypothesis
+inside an `induction` proof.
 
 ### Sum-of-first-n proof
 
 ```verum
-lemma sum_first_n(n: Int { self >= 0 }): sum(0..=n) == n * (n + 1) / 2 {
+pure fn sum_to(n: Int { self >= 0 }) -> Int {
+    if n == 0 { 0 } else { sum_to(n - 1) + n }
+}
+
+lemma sum_first_n(n: Int { self >= 0 }): sum_to(n) == n * (n + 1) / 2 {
     proof by induction n {
         case 0 => {
             calc {
-                sum(0..=0)
-              == { by unfold sum }    0
-              == { by arithmetic } 0 * (0 + 1) / 2
+                sum_to(0)
+              == { by unfold sum_to } 0
+              == { by arithmetic }    0 * (0 + 1) / 2
             }
         }
         case k + 1 => {
             calc {
-                sum(0..=k+1)
-              == { by unfold sum }    sum(0..=k) + (k+1)
-              == { by ih }         k*(k+1)/2 + (k+1)
-              == { by ring }       (k+1)*(k+2)/2
-              == { by arithmetic } (k+1) * ((k+1) + 1) / 2
+                sum_to(k + 1)
+              == { by unfold sum_to } sum_to(k) + (k + 1)
+              == { by IH }            k * (k + 1) / 2 + (k + 1)
+              == { by ring }          (k + 1) * (k + 2) / 2
+              == { by arithmetic }    (k + 1) * ((k + 1) + 1) / 2
             }
         }
     }
@@ -89,42 +101,44 @@ lemma sum_first_n(n: Int { self >= 0 }): sum(0..=n) == n * (n + 1) / 2 {
 
 ### Named tactics
 
-Common `by` tactics:
+Common `by` justifications in `calc` steps:
 
 | Tactic | Use |
 |---|---|
-| `by auto` | try SMT + everything else |
+| `by auto` | run the full automated verification ladder (trivial, structural, and formal discharge) |
 | `by omega` | linear integer arithmetic |
 | `by ring` | ring-axiom rewriting |
-| `by simp [rules]` | simplification rewriting |
-| `by arithmetic` | alias for `omega + ring` |
-| `by def NAME` | unfold definition of `NAME` |
+| `by field` | field-axiom rewriting |
+| `by simp [rules]` | simplification rewriting with optional lemma list |
+| `by arithmetic` | integer arithmetic discharge via the automated prover |
+| `by unfold NAME` | unfold definition of `NAME` (or bare `by definition` / `by def` without an argument) |
 | `by distributivity`, `by commutativity`, `by associativity` | algebraic laws |
-| `by ih` | inductive hypothesis (inside `induction`) |
-| `by <lemma_name>` | reference a previously-proven lemma |
+| `by precondition`, `by assumption` | close a step from in-scope preconditions or hypotheses |
+| `by IH` | inductive hypothesis (inside `induction`; alias: `by induction_hypothesis`) |
+| `by <lemma_name>` | reference a previously proven lemma (shorthand for `by apply <lemma_name>`) |
 
 ### Why `calc`?
 
 Compared to a single `by auto`:
 
 - **Readable**: each step documents *why* — useful in code review.
-- **Robust**: if one step fails, you know exactly which.
+- **Robust**: if one step fails, you know exactly which step failed.
 - **Compositional**: named lemmas become reusable building blocks.
-- **Fast**: SMT solves each step separately; small steps are
-  faster than one huge goal.
+- **Fast**: the formal verification engine discharges each step separately;
+  small local steps verify faster than one monolithic goal.
 
 ### When `calc` isn't enough
 
-- Proof requires case-split → use `match` on the scrutinee inside
-  the proof block.
-- Requires induction → wrap in `by induction x { case ... => calc { ... } }`.
-- Uses function extensionality → `by ext; calc { ... }`.
-- Requires higher-order reasoning → fall back to explicit proof
-  terms.
+- Proof requires case-splitting → use `proof by cases x { case ... => ... }`.
+- Requires induction → wrap in `proof by induction x { case ... => calc { ... } }`.
+- Requires intermediate facts → introduce them with `have h: P by ...;` before
+  the `calc` block.
+- Requires path equality or higher-order reasoning → combine `by cubical`,
+  structured proof steps, or explicit proof terms (`proof = ...`).
 
 ### See also
 
 - **[Verification → proofs](/docs/verification/proofs)** — full tactic
   DSL.
 - **[Verified data structure tutorial](/docs/tutorials/verified-data-structure)**
-  — loop invariants + SMT verification in practice.
+  — loop invariants and formal verification in practice.

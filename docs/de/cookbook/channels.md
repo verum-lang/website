@@ -3,13 +3,13 @@ title: Kanäle (MPSC, Broadcast, One-Shot)
 description: Nachrichtenübermittlung zwischen Tasks — begrenzt, unbegrenzt, Broadcast, One-Shot und die zugehörigen Muster.
 locale: "de"
 canonicalId: "cookbook/channels"
-canonicalSha256: "8af08fdbeb1ab06a"
+canonicalSha256: "c9ed9aeca800e303"
 slug: "/de/docs/cookbook/channels"
 ---
 
 # Kanäle {#channels}
 
-Ein Kanal ist eine typisierte Nachrichtenwarteschlange zwischen Tasks. Verum liefert vier
+Ein Kanal ist eine typisierte Nachrichtenwarteschlange zwischen Tasks. `core.async` liefert vier
 Varianten mit:
 
 | Konstruktor                 | Sender  | Empfänger | Garantien                                 |
@@ -22,12 +22,14 @@ Varianten mit:
 `bounded_channel<T>(n)` und `unbounded_channel<T>()` sind Aliase für die
 ersten beiden Zeilen — dasselbe Funktionspaar unter den Namen, die Leserinnen und Leser
 aus anderen Sprachen erwarten. Jede dieser Funktionen nimmt ihre Kapazität
-POSITIONAL entgegen: Ein Aufrufargument ist in Verum immer ein Ausdruck, niemals
+positional entgegen: Ein Aufrufargument ist in Verum immer ein Ausdruck, niemals
 `name: value`.
 
 ## MPSC — das Arbeitstier {#mpsc-the-workhorse}
 
 ```verum
+mount core.async.channel.{bounded, Receiver, Sender};
+
 let (tx, mut rx) = bounded<Event>(100);
 
 // Erzeuger — die blockierende Form aus einer gewöhnlichen Funktion:
@@ -44,7 +46,7 @@ async fn consume(mut rx: Receiver<Event>) {
 ```
 
 Jede Richtung besitzt eine blockierende und eine suspendierende Form, und es sind
-UNTERSCHIEDLICHE METHODEN — nichts ist implizit asynchron:
+unterschiedliche Methoden — nichts ist implizit asynchron:
 
 | Ziel                         | Sender                  | Empfänger          |
 |------------------------------|-------------------------|--------------------|
@@ -59,8 +61,14 @@ UNTERSCHIEDLICHE METHODEN — nichts ist implizit asynchron:
   `Result` ist — ist der Kanal voll, liefert es `Pending` und registriert den Waker.
 - **`try_send`** gibt `Result.Err(TrySendError.Full(value))` zurück, statt
   zu warten, und reicht den Wert zurück, damit nichts verloren geht.
+- **`send_timeout`** wartet bis zu `duration` auf freien Platz in einem begrenzten
+  Kanal und gibt bei Timeout oder Schließung `Result.Err(SendError(value))` zurück.
 - **`recv`** gibt `Maybe<T>` zurück; **`try_recv`** gibt
   `Result<T, TryRecvError>` zurück und antwortet sofort mit `TryRecvError.Empty`.
+  `Receiver<T>` implementiert außerdem `Future`, `Stream` und `AsyncIterator`,
+  sodass `for await e in rx { ... }` direkt funktioniert.
+- **`send_cancellable`** und **`recv_cancellable`** akzeptieren ein
+  `&CancellationToken` für kooperativen Abbruch.
 - **Das Schließen des Kanals** lässt ausstehende `recv`-Aufrufe
   `Maybe.None` und `send`-Aufrufe `Result.Err(SendError(value))` zurückgeben — der
   Fehler trägt den Wert zurück.
@@ -105,42 +113,50 @@ Verbrauchers antwortet mit `Maybe.None`, sobald die Warteschlange geleert ist.
 ## One-Shot — Einweg-Antwortkanal {#one-shot-single-use-reply-channel}
 
 ```verum
-async fn with_reply<T>(req: Request) -> Result<T, Error>
-    using [Worker]
-{
+mount core.async.channel.{oneshot, OneshotSender, Sender};
+
+type Job<T> is {
+    req:   Request,
+    reply: OneshotSender<Result<T, Error>>,
+};
+
+async fn with_reply<T>(jobs: &Sender<Job<T>>, req: Request) -> Result<T, Error> {
     let (tx, rx) = oneshot<Result<T, Error>>();
-    Worker.enqueue(Job { req, reply: tx });
+    jobs.send_async(Job { req, reply: tx }).await
+        .map_err(|_| Error.new("worker queue closed"))?;
     rx.await.map_err(|_| Error.new("worker dropped"))?
 }
 ```
 
 Verwenden Sie ihn, wenn der Empfänger **genau eine** Antwort auf eine Anfrage erwartet.
-Ein `oneshot`-Kanal ist günstiger als ein `MPSC` mit Kapazität 1.
+Ein `oneshot`-Kanal ist günstiger als ein MPSC-Kanal mit Kapazität 1.
 
 ## Broadcast — Fan-out {#broadcast-fan-out}
 
 ```verum
+mount core.async.{broadcast_channel};
+
 let (tx, rx_first) = broadcast_channel<ConfigChange>(64);
 
-// `subscribe()` lebt auf dem SENDER und gibt einen weiteren Empfänger aus.
+// `subscribe()` lebt auf dem Sender und gibt einen weiteren Empfänger aus.
 // Der eigene Empfänger des Paares ist bereits abonniert.
 let rx_audit = tx.subscribe();
 
 spawn async move {
-    let mut rx = rx_first;
+    let rx = rx_first;
     while let Result.Ok(change) = rx.recv().await {
         apply_config(change);
     }
 };
 
 spawn async move {
-    let mut rx = rx_audit;
+    let rx = rx_audit;
     while let Result.Ok(change) = rx.recv().await {
         audit(change);
     }
 };
 
-// An alle Abonnenten veröffentlichen. `send` ist hier KEIN Future: Es gibt
+// An alle Abonnenten veröffentlichen. `send` ist hier synchron: Es gibt
 // `Result<Int, BroadcastSendError<T>>` zurück, und das `Int` gibt an, wie viele
 // Empfänger die Nachricht erreicht hat.
 let reached = tx.send(ConfigChange.Reload).unwrap();
@@ -148,8 +164,10 @@ let reached = tx.send(ConfigChange.Reload).unwrap();
 
 Abonnenten, die um mehr als `capacity` Nachrichten zurückfallen, erhalten
 `Result.Err(BroadcastRecvError.Lagged(n))` — ein anderer Fehlertyp
-als auf der MPSC-Seite, mit nur zwei Varianten, `Closed` und `Lagged(Int)`
-— und setzen danach bei der ältesten noch vorgehaltenen Nachricht fort. Strategien
+als auf der MPSC-Seite, mit zwei Varianten, `Closed` und `Lagged(Int)`
+— und setzen danach bei der ältesten noch vorgehaltenen Nachricht fort
+(verwenden Sie `broadcast_channel_with(capacity, policy)` mit `LagPolicy`,
+wenn Sie stattdessen `DropOldest` oder `DropSlowReceiver` wünschen). Strategien
 für den Umgang mit Rückstand:
 
 - **Tolerieren**: lesen, überspringen, weitermachen.
@@ -160,9 +178,9 @@ für den Umgang mit Rückstand:
 ## `select` über mehrere Kanäle {#select-over-multiple-channels}
 
 ```verum
-async fn merge(mut a: Receiver<Msg>, mut b: Receiver<Msg>)
-   
-{
+mount core.async.{Receiver, sleep};
+
+async fn merge(mut a: Receiver<Msg>, mut b: Receiver<Msg>) {
     loop {
         select {
             m = a.recv_fut().await => match m {
@@ -187,21 +205,25 @@ Siehe [language/async-concurrency](/de/docs/language/async-concurrency#select).
 ## Gegendruck-Muster — begrenzte Arbeitswarteschlange {#backpressure-pattern-bounded-work-queue}
 
 Ein MPSC-Kanal hat **einen** Empfänger — `Receiver<T>` ist nicht klonbar,
-und die Deklaration drückt das direkt aus. Ein Worker-POOL erhält daher jeweils einen
+und die Deklaration drückt das direkt aus. Ein Worker-Pool erhält daher jeweils einen
 eigenen Kanal, und der Feeder verteilt im Round-Robin-Verfahren; der Gegendruck ist derselbe,
 da eine volle Worker-Warteschlange den Feeder genauso suspendiert wie eine gemeinsame.
 
 ```verum
-async fn process<T>(items: List<T>,
-                    workers: Int,
-                    f: fn(T) -> Future<Output = ()>)
-{
+mount core.async.{Future};
+mount core.async.channel.{bounded, Sender};
+
+async fn process<T, Fut: Future<Output = ()>>(
+    items: List<T>,
+    workers: Int { self > 0 },
+    f: fn(T) -> Fut,
+) {
     let mut senders: List<Sender<T>> = List.new();
 
     nursery {
         // Eine begrenzte Warteschlange pro Worker.
         for _ in 0..workers {
-            let (tx, mut rx) = bounded<T>(2);
+            let (tx, rx) = bounded<T>(2);
             senders.push(tx);
             spawn async move {
                 while let Maybe.Some(item) = rx.recv_fut().await {
@@ -225,7 +247,7 @@ async fn process<T>(items: List<T>,
 
 Die Kapazität jeder Warteschlange begrenzt die ausstehende Arbeit an diesem Worker, und
 `send_async` suspendiert, wenn der gewählte Worker langsam ist — natürlicher
-Gegendruck. Eine einzige GEMEINSAME Warteschlange zu verwenden würde stattdessen einen Empfänger
+Gegendruck. Eine einzige gemeinsame Warteschlange zu verwenden würde stattdessen einen Empfänger
 erfordern, von dem mehrere Tasks lesen können, was dieser Kanal bewusst nicht
 anbietet; siehe das `select`-Rezept oben für die Form, die mehrere
 Kanäle zu einem Verbraucher zusammenführt.
@@ -241,7 +263,7 @@ type TopicMsg is {
 let (tx, _rx) = broadcast_channel<TopicMsg>(1024);
 
 // Abonnent mit Filter — ein Empfänger pro Abonnent, vom Sender:
-let mut rx = tx.subscribe();
+let rx = tx.subscribe();
 spawn async move {
     while let Result.Ok(msg) = rx.recv().await {
         if msg.topic.starts_with("alerts.") {
@@ -262,7 +284,7 @@ type Request is {
     reply: OneshotSender<Response>,
 };
 
-let (tx, mut rx) = bounded<Request>(100);
+let (tx, rx) = bounded<Request>(100);
 
 // Worker:
 spawn async move {
@@ -298,7 +320,7 @@ drop(tx);
 Dies ist das beabsichtigte Verhalten — so erkennen Verbraucher „fertig“. Beachten Sie die
 Reihenfolge: Der Rückstau wird nicht verworfen, sodass ein Verbraucher noch alles
 bereits Eingereihte liest, bevor er `Maybe.None` sieht. `rx.close()` ist
-das andere Ende desselben Schalters, wenn der VERBRAUCHER derjenige ist, der
+das andere Ende desselben Schalters, wenn der Verbraucher derjenige ist, der
 fertig ist.
 
 ### Den Empfänger halten, während langsame Arbeit pro Nachricht erledigt wird {#holding-the-receiver-while-doing-slow-work-per-message}

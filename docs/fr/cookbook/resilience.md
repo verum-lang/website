@@ -3,7 +3,7 @@ title: "Délais d'expiration, nouvelles tentatives, disjoncteurs, cloisonnements
 description: "Modèles pour gérer gracieusement les défaillances face à des services distants instables."
 locale: "fr"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "c79903022301d445"
+canonicalSha256: "b90cf00b25183310"
 slug: "/fr/docs/cookbook/resilience"
 ---
 
@@ -22,47 +22,65 @@ Cette page présente chacune d'elles individuellement, puis montre comment les e
 ## 1. Délais d'expiration {#1-timeouts}
 
 ```verum
+mount core.async.{timeout};
+mount core.net.http.{HttpError, Response};
+mount core.net.url.{Url};
+
 async fn call_with_budget(url: &Url) -> Result<Bytes, Error>
     using [Http]
 {
     match timeout(5.secs(), Http.get(url)).await {
-        Result.Ok(resp) => resp.body().await.map_err(Error.from),
-        Result.Err(_)   => Result.Err(Error.Timeout),
+        Result.Ok(Result.Ok(resp)) => resp.body().await.map_err(Error.from),
+        Result.Ok(Result.Err(e))   => Result.Err(Error.from(e)),
+        Result.Err(_)              => Result.Err(Error.Timeout),
     }
 }
 ```
 
 `timeout(duration, future)` annule la future interne si elle ne s'est pas
-terminée avant `duration`. L'annulation est coopérative — les points `.await`
-propres de la future interne sont les endroits où l'annulation s'exécute.
+terminée avant `duration` et renvoie `Result<F.Output, TimeoutError>`.
+L'annulation est coopérative — les points `.await` propres de la future interne
+sont les endroits où l'annulation s'exécute.
 
 ### Propagation de l'échéance {#deadline-propagation}
 
-Une **échéance (deadline)** est l'instant absolu avant lequel une opération
-doit se terminer, plutôt qu'un délai d'expiration renouvelé à chaque appel. Utile dans les chaînes RPC :
+Une **échéance (deadline)** est l'instant absolu avant lequel toute une chaîne
+d'appels doit se terminer, plutôt qu'un délai d'expiration renouvelé à chaque
+appel. Utile dans les chaînes RPC :
 
 ```verum
-async fn handle(req: Request) -> Response
+mount core.async.{timeout};
+mount core.context.standard.{Clock, Database};
+mount core.time.{Duration, Instant};
+
+context Deadline {
+    fn get() -> Instant;
+}
+
+async fn handle(req: Request) -> Result<Response, Error>
     using [Database, Clock]
 {
-    let deadline = Clock.now() + Duration.from_header(&req.headers)
-        .unwrap_or(3.secs());
+    let budget = parse_timeout_header(&req.headers).unwrap_or(3.secs());
+    let deadline = Clock.now() + budget;
 
     provide Deadline = deadline in {
         let user = lookup_user(req.id).await?;      // voit l'échéance
         let orders = fetch_orders(user.id).await?;  // voit l'échéance
-        compose(user, orders)
+        Result.Ok(compose(user, orders))
     }
 }
 
-async fn fetch_orders(uid: UserId) -> List<Order>
-    using [Database, Deadline]
+async fn fetch_orders(uid: UserId) -> Result<List<Order>, Error>
+    using [Database, Clock, Deadline]
 {
     let remaining = Deadline.get() - Clock.now();
-    if remaining <= Duration.ZERO {
+    if remaining <= Duration.zero() {
         return Result.Err(Error.Deadline);
     }
-    timeout(remaining, query_orders(uid)).await?
+    match timeout(remaining, query_orders(uid)).await {
+        Result.Ok(res) => res,
+        Result.Err(_)  => Result.Err(Error.Deadline),
+    }
 }
 ```
 
@@ -71,77 +89,120 @@ imbriqués. L'appel le plus externe le fixe ; chaque appel interne le respecte.
 
 ## 2. Nouvelle tentative avec recul exponentiel {#2-retry-with-exponential-backoff}
 
+Pour les opérations asynchrones, utilisez `core.async.backoff.Backoff` avec
+`core.async.timer.sleep` :
+
 ```verum
+mount core.async.backoff.{Backoff};
+mount core.async.timer.{sleep};
+
 async fn robust(url: &Url) -> Result<Bytes, Error>
     using [Http]
 {
-    execute_with_retry_config(
-        || async { Http.get(url).await?.body().await },
-        RetryConfig {
-            max_attempts: 5,
-            initial_backoff_ms: 200,
-            max_backoff_ms: 10_000,
-            backoff_factor: 2.0,
-            jitter: true,
-            retry_on: |e| matches_transient_error(e),
-        },
-    ).await
+    let mut backoff = Backoff.exponential_full_jitter(200.millis(), 10.secs())
+        .with_max_attempts(5);
+
+    loop {
+        match fetch_body(url).await {
+            Result.Ok(bytes) => return Result.Ok(bytes),
+            Result.Err(err) if !is_transient(&err) => return Result.Err(err),
+            Result.Err(err) => match backoff.next_delay() {
+                Maybe.Some(wait) => sleep(wait).await,
+                Maybe.None       => return Result.Err(err),
+            },
+        }
+    }
 }
 ```
 
+Pour les opérations synchrones, la bibliothèque standard fournit également :
+
+- `core.base.retry` : `RetryOptions<E>`, `RetryBackoff` (`None`, `Immediate`,
+  `Linear`, `Exponential`, `ExponentialJitter`, `Jittered`) et
+  `retry_with_strategy(operation, options)` (ainsi que `retry`, `retry_jittered`,
+  `retry_linear` et `retry_immediate`).
+- `core.async` : `RetryConfig.new(max_attempts, initial_delay_ms, max_delay_ms, backoff_factor)`
+  et `execute_with_retry_config(op, config)` pour les fermetures synchrones
+  `fn() -> Result<T, Text>`.
+
 ### Gigue {#jitter}
 
-Définissez `jitter: true`. Sans gigue, *N* clients qui échouent au même
-instant réessaieront tous au même instant, submergeant le serveur.
-Avec la gigue, chaque client réessaie à un instant aléatoire dans la fenêtre.
+Privilégiez `Backoff.exponential_full_jitter` ou
+`Backoff.exponential_decorrelated` (ou `RetryBackoff.ExponentialJitter` pour
+les nouvelles tentatives synchrones). Sans gigue, *N* clients qui échouent au
+même instant réessaieront tous au même instant, submergeant le serveur. Avec la
+gigue, chaque client étale sa nouvelle tentative sur la fenêtre.
 
 ### Prédicat de nouvelle tentative {#retry-predicate}
 
-`retry_on` vous permet de choisir les erreurs qui méritent une nouvelle tentative. Forme
-courante :
+Filtrez les erreurs afin que les défaillances permanentes échouent rapidement au
+lieu de gaspiller des tentatives :
 
 ```verum
+mount core.net.http.{HttpError};
+
 fn is_transient(e: &Error) -> Bool {
     match e {
         Error.Timeout => true,
-        Error.Network(NetworkError.TemporaryFailure) => true,
-        Error.Http(HttpError.Status(503 | 504 | 429)) => true,
-        Error.Http(HttpError.Status(_)) => false,     // permanente
+        Error.Http(HttpError.Timeout) => true,
+        Error.Http(HttpError.ConnectionFailed(_)) => true,
+        Error.Http(HttpError.IoFailure(_)) => true,
+        Error.Status(429 | 502 | 503 | 504) => true,
+        Error.Status(_) => false,     // code 4xx permanent / statut non réessayable
         _ => false,
     }
 }
 ```
 
-Les codes 4xx (sauf 429) indiquent généralement un bogue permanent côté appelant ; ne
-réessayez pas.
+Les réponses 4xx (sauf 429) indiquent généralement un bogue permanent côté
+appelant ; ne les réessayez pas.
 
 ## 3. Disjoncteur {#3-circuit-breaker}
 
-```verum
-let breaker = Shared.new(CircuitBreaker.new(CircuitBreakerConfig {
-    failure_threshold: 5,
-    reset_timeout_ms: 30_000,
-    half_open_max_calls: 1,
-}));
+`CircuitBreaker` (`core.async.spawn_with`, réexporté depuis `core.async`) fait
+évoluer sa machine à états via `is_call_allowed`, `record_success` et
+`record_failure` (tous trois prennent `&mut self`). Enveloppez-le dans
+`Shared<Mutex<CircuitBreaker>>` pour le partager entre tâches, et relâchez le
+verrou avant tout `.await` :
 
-async fn call_breaker(b: &CircuitBreaker, url: &Url)
+```verum
+mount core.async.{CircuitBreaker, CircuitBreakerConfig};
+mount core.sync.{Mutex};
+
+let breaker = Shared.new(Mutex.new(CircuitBreaker.new(
+    CircuitBreakerConfig.new(5, 30_000, 1),
+)));
+
+async fn call_breaker(b: &Mutex<CircuitBreaker>, url: &Url)
     -> Result<Bytes, Error>
     using [Http]
 {
-    if !b.is_call_allowed() {
+    let allowed = {
+        let mut guard = b.lock().unwrap_or_else(|p| p.into_inner());
+        guard.is_call_allowed()
+    };
+    if !allowed {
         return Result.Err(Error.CircuitOpen);
     }
-    match Http.get(url).await {
-        Result.Ok(r)  => {
-            match r.body().await {
-                Result.Ok(v)  => { b.record_success(); Result.Ok(v) }
-                Result.Err(e) => { b.record_failure(); Result.Err(Error.from(e)) }
-            }
+
+    match fetch_body(url).await {
+        Result.Ok(v) => {
+            let mut guard = b.lock().unwrap_or_else(|p| p.into_inner());
+            guard.record_success();
+            Result.Ok(v)
         }
-        Result.Err(e) => { b.record_failure(); Result.Err(Error.from(e)) }
+        Result.Err(e) => {
+            let mut guard = b.lock().unwrap_or_else(|p| p.into_inner());
+            guard.record_failure();
+            Result.Err(e)
+        }
     }
 }
 ```
+
+Pour les gestionnaires HTTP Weft, `core.net.proxy.circuit_breaker.CircuitBreakerLayer`
+fournit un middleware atomique sans verrou (`CircuitBreakerLayer.new(5, 30_000, 2)`
+ou `CircuitBreakerLayer.default()`).
 
 Machine à états :
 
@@ -154,50 +215,67 @@ stateDiagram-v2
     HalfOpen --> Open: échec
 ```
 
-- **Closed** : les appels passent ; les échecs incrémentent un compteur.
-- **Open** : les appels échouent immédiatement ; période de refroidissement.
-- **HalfOpen** : nombre limité d'appels d'essai ; s'ils réussissent, retour à
-  `Closed` ; si l'un échoue, retour à `Open`.
+- **Closed** : les appels passent ; les échecs incrémentent `failure_count`.
+- **Open** : les appels échouent immédiatement jusqu'à ce que `reset_timeout_ms` soit écoulé.
+- **HalfOpen** : jusqu'à `half_open_max_calls` appels d'essai sont admis ; un
+  succès ramène à **Closed**, tandis que tout échec rebascule vers **Open**.
 
-Ajustez les seuils à votre SLO. `failure_threshold: 5` avec
-`reset_timeout_ms: 30_000` signifie « cinq échecs en 30 s déclenchent le
-disjoncteur ».
+Ajustez les seuils à votre SLO. `CircuitBreakerConfig.new(5, 30_000, 1)` se
+déclenche après cinq échecs, attend 30 s avant de passer en **HalfOpen** et
+admet un seul appel d'essai à la fois.
 
 ## 4. Cloisonnement — isolation {#4-bulkhead-isolation}
 
 Un cloisonnement est un plafond de concurrence qui empêche un sous-système de
-consommer toutes les ressources :
+consommer toutes les ressources. Utilisez `core.async.semaphore.AsyncSemaphore`
+dans le code asynchrone (`core.sync.semaphore.Semaphore` est l'équivalent
+bloquant sur fil) :
 
 ```verum
-let db_sem = Shared.new(Semaphore.new(20));    // max 20 appels BD en cours
-let ai_sem = Shared.new(Semaphore.new(2));     // max 2 appels IA (coûteux)
+mount core.async.semaphore.{AsyncSemaphore};
+mount core.context.standard.{Database};
 
-async fn handle_request(req: Request) -> Response
-    using [Database, AiClient]
+context Summarizer {
+    async fn summarise(rows: &QueryResult) -> Result<Summary, Error>;
+}
+
+let db_sem = AsyncSemaphore.new(20);    // max 20 appels BD en cours
+let ai_sem = AsyncSemaphore.new(2);     // max 2 appels IA (coûteux)
+
+async fn handle_request(
+    sql: Text,
+    db_sem: &AsyncSemaphore,
+    ai_sem: &AsyncSemaphore,
+) -> Result<Response, Error>
+    using [Database, Summarizer]
 {
-    let db_permit = db_sem.acquire().await;
-    let rows = Database.query(&req, List.new()).await?;
+    let db_permit = db_sem.acquire().await.map_err(|_| Error.Overloaded)?;
+    let rows = Database.query(sql, List.new()).map_err(Error.from)?;
     drop(db_permit);
 
-    let ai_permit = ai_sem.acquire().await;
-    let summary = AiClient.summarise(&rows).await?;
+    let ai_permit = ai_sem.acquire().await.map_err(|_| Error.Overloaded)?;
+    let summary = Summarizer.summarise(&rows).await?;
     drop(ai_permit);
 
-    Response.new(summary)
+    Result.Ok(Response.new(summary))
 }
 ```
 
-Sans `ai_sem`, une rafale d'appels IA pourrait consommer tous les créneaux de tâches
-et affamer les gestionnaires de base de données. Avec lui, les appels IA attendent en file tandis que
-le côté BD reste réactif.
+`AsyncSemaphore` gère déjà son état partagé en interne et délivre un
+`SemaphorePermit` RAII qui restitue le permis à sa destruction. Sans `ai_sem`,
+une rafale d'appels de synthèse lents pourrait affamer les gestionnaires de base
+de données. Avec lui, les appels excédentaires attendent un permis tandis que le
+côté base de données reste réactif.
 
 ## 5. Limiteur de débit {#5-rate-limiter}
 
-`RateLimiter` est un PROTOCOLE doté d'une unique méthode synchrone, et les
-implémentations livrées sont les types concrets :
+`RateLimiter` est un protocole doté d'une unique méthode synchrone, et la
+bibliothèque standard fournit des implémentations concrètes dans
+`core.net.proxy.rate_limit` :
 
 ```verum
 mount core.net.proxy.rate_limit.{RateLimiter, RateDecision, TokenBucket};
+mount core.time.{Duration, Instant};
 
 public type RateLimiter is protocol {
     fn try_admit(&mut self, cost: UInt64, now: Instant) -> RateDecision;
@@ -206,117 +284,172 @@ public type RateLimiter is protocol {
 public type RateDecision is Admit | NotNow(Duration);
 ```
 
-`TokenBucket.new(capacity, rate_per_s)` — `capacity` représente la rafale, donc
-« 100/s avec une rafale de 10 » s'écrit `TokenBucket.new(10, 100)` :
+`TokenBucket.new(capacity, rate_per_s)` prend d'abord la capacité de rafale puis
+le débit de remplissage, donc « 100/s avec une rafale de 10 » s'écrit
+`TokenBucket.new(10_u64, 100_u64)` :
 
 ```verum
-let mut limiter = TokenBucket.new(10, 100);
+mount core.async.timer.{sleep};
+mount core.net.proxy.rate_limit.{RateDecision, TokenBucket};
+mount core.time.{Instant};
+
+let mut limiter = TokenBucket.new(10_u64, 100_u64);
 
 async fn outbound(req: &Request, limiter: &mut TokenBucket)
     -> Result<Response, Error>
     using [Http]
 {
-    match limiter.try_admit(1, Instant.now()) {
-        RateDecision.Admit       => Http.send(req).await,
+    match limiter.try_admit(1_u64, Instant.now()) {
+        RateDecision.Admit        => Http.send(req).await,
         RateDecision.NotNow(wait) => {
-            sleep(wait).await;          // VOTRE politique de cadencement
+            sleep(wait).await;          // l'appelant choisit la politique de cadencement
             Http.send(req).await
         }
     }
 }
 ```
 
-**C'est à vous d'écrire l'attente, et c'est une nuance essentielle à
-connaître.** `try_admit` DÉCIDE ; il ne met pas en file, ne bloque pas et n'attend pas. Il
-renvoie `NotNow(Duration)` — le temps jusqu'au prochain jeton — et
-l'appelant choisit s'il faut dormir, rejeter la requête ou échouer rapidement. Cette
-page montrait auparavant `limiter.acquire(1).await`, qui promettait un
-limiteur mettant la tâche en attente pour vous. Aucune méthode de ce type n'existe, et un code
-écrit avec elle ne compilerait pas et ne cadencerait rien.
+`try_admit` est strictement une décision — il ne bloque, ne met en file ni ne
+suspend jamais une tâche. Lorsque le seau est vide, il renvoie
+`RateDecision.NotNow(Duration)` en indiquant le délai avant la disponibilité du
+prochain jeton, ce qui vous laisse choisir de dormir, de délester la charge ou
+d'échouer rapidement avec un code HTTP 429. Lorsqu'il est partagé entre tâches
+asynchrones, protégez le limiteur par `Shared<Mutex<TokenBucket>>` et relâchez
+le verrou avant `sleep(wait).await`.
 
 `LeakyBucket.new(capacity, rate_per_s)` et
-`SlidingWindow.new(limit, window_ms)` implémentent le même protocole pour un
-cadencement strict et un comptage sur fenêtre fixe ; `KeyedRateLimiter` encapsule
-n'importe lequel d'entre eux par clé.
+`SlidingWindow.new(limit, window_ms)` implémentent le même protocole pour le
+lissage de sortie et le comptage sur fenêtre glissante ; `KeyedRateLimiter`
+décline les limiteurs par clé.
 
 ## La pile complète — tout composer {#the-full-stack-composing-everything}
 
 ```verum
-async fn resilient_call(url: &Url, b: &CircuitBreaker, limiter: &RateLimiter)
-    -> Result<Bytes, Error>
+mount core.async.{CircuitBreaker, timeout};
+mount core.async.backoff.{Backoff};
+mount core.async.timer.{sleep};
+mount core.net.proxy.rate_limit.{RateDecision, TokenBucket};
+mount core.sync.{Mutex};
+mount core.time.{Instant};
+
+async fn resilient_call(
+    url: &Url,
+    breaker: &Mutex<CircuitBreaker>,
+    limiter: &Mutex<TokenBucket>,
+) -> Result<Bytes, Error>
     using [Http]
 {
-    limiter.acquire(1).await;                            // limitation de débit
-    timeout(10.secs(),                                   // échéance globale
-        execute_with_retry_config(
-            || call_breaker(b, url),                     // nouvelle tentative + disjoncteur
-            RetryConfig.exponential(3, 200.millis())),
-    ).await?
+    let mut backoff = Backoff.exponential_full_jitter(200.millis(), 5.secs())
+        .with_max_attempts(3);
+
+    loop {
+        // Limiter le débit à chaque tentative (y compris les nouvelles tentatives)
+        let decision = {
+            let mut guard = limiter.lock().unwrap_or_else(|p| p.into_inner());
+            guard.try_admit(1_u64, Instant.now())
+        };
+        if let RateDecision.NotNow(wait) = decision {
+            sleep(wait).await;
+        }
+
+        // Délai d'expiration par tentative autour de l'appel protégé par le disjoncteur
+        let attempt = match timeout(10.secs(), call_breaker(breaker, url)).await {
+            Result.Ok(res) => res,
+            Result.Err(_)  => Result.Err(Error.Timeout),
+        };
+
+        match attempt {
+            Result.Ok(bytes) => return Result.Ok(bytes),
+            Result.Err(err) if !is_transient(&err) => return Result.Err(err),
+            Result.Err(err) => match backoff.next_delay() {
+                Maybe.Some(wait) => sleep(wait).await,
+                Maybe.None       => return Result.Err(err),
+            },
+        }
+    }
 }
 ```
 
-De l'intérieur vers l'extérieur : **limiteur de débit → disjoncteur → nouvelle tentative → délai d'expiration**. Le limiteur de
-débit est le plus externe afin que la régulation s'applique même lors des tempêtes de nouvelles tentatives. Le
-délai d'expiration est le plus interne dans la pile de nouvelles tentatives (chaque tentative a son
-propre budget) — inversez-les si vous voulez un budget global sur l'ensemble des tentatives.
+De l'intérieur vers l'extérieur : **disjoncteur → délai d'expiration par
+tentative → nouvelle tentative → limitation de débit**. Vérifier le limiteur de
+débit à chaque tentative garantit que les tempêtes de nouvelles tentatives
+restent dans votre budget sortant. Placer `timeout` autour de chaque tentative
+donne à chaque essai son propre budget ; enveloppez plutôt l'ensemble de la
+boucle `loop` dans `timeout` lorsque vous souhaitez une échéance globale de bout
+en bout.
 
 ## L'annulation coopère proprement {#cancellation-plays-nicely}
 
-Toutes ces cinq primitives coopèrent avec l'annulation structurée de
-Verum :
+Toutes ces cinq primitives coopèrent avec l'annulation structurée de Verum :
 
 ```verum
 nursery(timeout: 30.secs()) {
     spawn resilient_call(&url_a, &breaker, &limiter);
     spawn resilient_call(&url_b, &breaker, &limiter);
 }
-// À l'expiration du délai : les deux appels sont annulés ; disjoncteurs et
-// nouvelles tentatives respectent l'annulation et rendent la main promptement.
+// À l'expiration du délai : les deux appels sont annulés ; les attentes,
+// délais d'expiration et nouvelles tentatives respectent l'annulation à leur prochain point .await.
 ```
 
 ## Observabilité {#observability}
 
-Chaque primitive expose des métriques :
+Émettez la télémétrie de résilience via le contexte standard `Metrics`
+(`core.context.standard.Metrics`) :
 
 ```verum
-let metrics = breaker.metrics();
-print(f"state: {metrics.state}");            // Closed | Open | HalfOpen
-print(f"failure count: {metrics.failures}");
-print(f"last trip: {metrics.last_trip_at}");
+mount core.async.{CircuitBreaker, CircuitState};
+mount core.context.standard.{Metrics};
 
-let rl_metrics = limiter.metrics();
-print(f"throttled: {rl_metrics.throttled_count}");
-```
-
-Acheminez-les vers un contexte `Metrics` (voir
-[`stdlib/sys`](/fr/docs/stdlib/sys)) pour les tableaux de bord.
-
-## Tester le code de résilience {#testing-resilience-code}
-
-Utilisez une `FakeClock` et un mock `Http` injectable :
-
-```verum
-@test
-async fn breaker_trips_after_five_failures() {
-    let mut mock_http = MockHttp.new()
-        .on_get(url, || Result.Err(HttpError.Timeout));
-    let breaker = CircuitBreaker.new(CircuitBreakerConfig {
-        failure_threshold: 5, ..Default.default()
-    });
-
-    provide Http = mock_http in {
-        for _ in 0..5 {
-            let _ = call_breaker(&breaker, &url).await;
-        }
-        assert(!breaker.is_call_allowed());
-    }
+fn report_breaker(breaker: &CircuitBreaker)
+    using [Metrics]
+{
+    let state_code = match breaker.state {
+        CircuitState.Closed   => 0.0,
+        CircuitState.Open     => 1.0,
+        CircuitState.HalfOpen => 2.0,
+    };
+    Metrics.gauge("upstream.breaker.state", state_code);
+    Metrics.gauge("upstream.breaker.failures", breaker.failure_count as Float);
 }
 ```
 
+Incrémentez un compteur chaque fois que `try_admit` renvoie
+`RateDecision.NotNow(_)` ou qu'une nouvelle tentative se déclenche
+(`Metrics.increment("upstream.rate_limited")`), et acheminez `Metrics` vers
+l'exportateur de votre tableau de bord (voir
+[`stdlib/context`](/fr/docs/stdlib/context)).
+
+## Tester le code de résilience {#testing-resilience-code}
+
+Vérifiez les transitions du disjoncteur de manière déterministe dans des tests
+unitaires sans véritable trafic réseau :
+
+```verum
+mount core.async.{CircuitBreaker, CircuitBreakerConfig, CircuitState};
+
+@test
+fn breaker_trips_after_five_failures() {
+    let mut breaker = CircuitBreaker.new(CircuitBreakerConfig.new(5, 30_000, 1));
+
+    for _ in 0..5 {
+        assert(breaker.is_call_allowed());
+        breaker.record_failure();
+    }
+
+    assert(breaker.state is CircuitState.Open);
+    assert(!breaker.is_call_allowed());
+}
+```
+
+Pour les tests asynchrones de bout en bout, fournissez des implémentations
+bouchons de `Clock` et `Http` via `provide ... in { ... }` afin que les
+échéances et les modes de défaillance soient reproductibles sans attentes en
+temps réel.
+
 ## Voir aussi {#see-also}
 
-- **[`stdlib/async`](/fr/docs/stdlib/async)** — `timeout`, `RateLimiter`,
-  `CircuitBreaker`, `execute_with_retry_config`.
+- **[`stdlib/async`](/fr/docs/stdlib/async)** — `timeout`, `AsyncSemaphore`,
+  `Backoff`, `CircuitBreaker`, `execute_with_retry_config`.
 - **[Client HTTP](/fr/docs/cookbook/http-client)** — nouvelles tentatives sur des
   requêtes réelles.
 - **[TCP](/fr/docs/cookbook/tcp)** — pour la résilience au niveau bas des sockets.

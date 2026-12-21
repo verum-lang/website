@@ -5,7 +5,7 @@ description: Message-passing between tasks — bounded, unbounded, broadcast, on
 
 # Channels
 
-A channel is a typed message queue between tasks. Verum ships four
+A channel is a typed message queue between tasks. `core.async` ships four
 flavours:
 
 | Constructor                 | Senders | Receivers | Guarantees                                |
@@ -18,12 +18,14 @@ flavours:
 `bounded_channel<T>(n)` and `unbounded_channel<T>()` are aliases of the
 first two rows — the same pair of functions under the names a reader
 coming from another language expects. Every one of them takes its
-capacity POSITIONALLY: a call argument in Verum is an expression, never
+capacity positionally: a call argument in Verum is an expression, never
 `name: value`.
 
 ## MPSC — the workhorse
 
 ```verum
+mount core.async.channel.{bounded, Receiver, Sender};
+
 let (tx, mut rx) = bounded<Event>(100);
 
 // Producer — the blocking form, from an ordinary function:
@@ -40,7 +42,7 @@ async fn consume(mut rx: Receiver<Event>) {
 ```
 
 Each direction has a blocking form and a suspending one, and they are
-DIFFERENT METHODS — nothing is implicitly async:
+distinct methods — nothing is implicitly async:
 
 | Want                        | Sender                  | Receiver           |
 |-----------------------------|-------------------------|--------------------|
@@ -55,9 +57,15 @@ DIFFERENT METHODS — nothing is implicitly async:
   `Result` — on full it yields `Pending` and registers the waker.
 - **`try_send`** returns `Result.Err(TrySendError.Full(value))` rather
   than waiting, handing the value back so nothing is lost.
+- **`send_timeout`** waits up to `duration` for space on a bounded
+  channel and returns `Result.Err(SendError(value))` on timeout or
+  closure.
 - **`recv`** returns `Maybe<T>`; **`try_recv`** returns
   `Result<T, TryRecvError>` and answers `TryRecvError.Empty`
-  immediately.
+  immediately. `Receiver<T>` also implements `Future`, `Stream`, and
+  `AsyncIterator`, so `for await e in rx { ... }` works directly.
+- **`send_cancellable`** and **`recv_cancellable`** accept a
+  `&CancellationToken` for cooperative cancellation.
 - **Closing the channel** makes pending `recv` calls return
   `Maybe.None` and `send` return `Result.Err(SendError(value))` — the
   error carries the value back.
@@ -103,42 +111,50 @@ consumer's `recv` answers `Maybe.None` once the queue is drained.
 ## One-shot — single-use reply channel
 
 ```verum
-async fn with_reply<T>(req: Request) -> Result<T, Error>
-    using [Worker]
-{
+mount core.async.channel.{oneshot, OneshotSender, Sender};
+
+type Job<T> is {
+    req:   Request,
+    reply: OneshotSender<Result<T, Error>>,
+};
+
+async fn with_reply<T>(jobs: &Sender<Job<T>>, req: Request) -> Result<T, Error> {
     let (tx, rx) = oneshot<Result<T, Error>>();
-    Worker.enqueue(Job { req, reply: tx });
+    jobs.send_async(Job { req, reply: tx }).await
+        .map_err(|_| Error.new("worker queue closed"))?;
     rx.await.map_err(|_| Error.new("worker dropped"))?
 }
 ```
 
 Use when the receiver expects **exactly one** response to a request.
-A `oneshot` channel is cheaper than an `MPSC` of capacity 1.
+A `oneshot` channel is cheaper than an MPSC channel of capacity 1.
 
 ## Broadcast — fan-out
 
 ```verum
+mount core.async.{broadcast_channel};
+
 let (tx, rx_first) = broadcast_channel<ConfigChange>(64);
 
-// `subscribe()` lives on the SENDER, and hands out one more receiver.
+// `subscribe()` lives on the sender, and hands out one more receiver.
 // The pair's own receiver is already subscribed.
 let rx_audit = tx.subscribe();
 
 spawn async move {
-    let mut rx = rx_first;
+    let rx = rx_first;
     while let Result.Ok(change) = rx.recv().await {
         apply_config(change);
     }
 };
 
 spawn async move {
-    let mut rx = rx_audit;
+    let rx = rx_audit;
     while let Result.Ok(change) = rx.recv().await {
         audit(change);
     }
 };
 
-// Publish to all subscribers. `send` here is NOT a future: it returns
+// Publish to all subscribers. `send` here is synchronous: it returns
 // `Result<Int, BroadcastSendError<T>>`, and the `Int` is how many
 // receivers the message reached.
 let reached = tx.send(ConfigChange.Reload).unwrap();
@@ -146,9 +162,10 @@ let reached = tx.send(ConfigChange.Reload).unwrap();
 
 Subscribers that fall more than `capacity` messages behind receive
 `Result.Err(BroadcastRecvError.Lagged(n))` — a different error type
-from the MPSC side, with just two variants, `Closed` and `Lagged(Int)`
-— and then resume from the oldest message still held. Strategies for
-handling lag:
+from the MPSC side, with two variants, `Closed` and `Lagged(Int)` —
+and then resume from the oldest message still held (use
+`broadcast_channel_with(capacity, policy)` with `LagPolicy` if you want
+`DropOldest` or `DropSlowReceiver` instead). Strategies for handling lag:
 
 - **Tolerate**: read it, skip, keep going.
 - **Bail**: break the loop — upstream expected you to keep up.
@@ -158,9 +175,9 @@ handling lag:
 ## `select` over multiple channels
 
 ```verum
-async fn merge(mut a: Receiver<Msg>, mut b: Receiver<Msg>)
-   
-{
+mount core.async.{Receiver, sleep};
+
+async fn merge(mut a: Receiver<Msg>, mut b: Receiver<Msg>) {
     loop {
         select {
             m = a.recv_fut().await => match m {
@@ -185,22 +202,26 @@ See [language/async-concurrency](/docs/language/async-concurrency#select).
 ## Backpressure pattern — bounded work queue
 
 An MPSC channel has **one** receiver — `Receiver<T>` is not cloneable,
-and the declaration says so in place. A worker POOL therefore gets one
+and the declaration says so in place. A worker pool therefore gets one
 channel each, and the feeder round-robins; the backpressure is the same,
 because a full worker queue suspends the feeder just as a shared one
 would.
 
 ```verum
-async fn process<T>(items: List<T>,
-                    workers: Int,
-                    f: fn(T) -> Future<Output = ()>)
-{
+mount core.async.{Future};
+mount core.async.channel.{bounded, Sender};
+
+async fn process<T, Fut: Future<Output = ()>>(
+    items: List<T>,
+    workers: Int { self > 0 },
+    f: fn(T) -> Fut,
+) {
     let mut senders: List<Sender<T>> = List.new();
 
     nursery {
         // One bounded queue per worker.
         for _ in 0..workers {
-            let (tx, mut rx) = bounded<T>(2);
+            let (tx, rx) = bounded<T>(2);
             senders.push(tx);
             spawn async move {
                 while let Maybe.Some(item) = rx.recv_fut().await {
@@ -224,7 +245,7 @@ async fn process<T>(items: List<T>,
 
 Each queue's capacity caps the work outstanding at that worker, and
 `send_async` suspends when the chosen worker is slow — natural
-backpressure. Using one SHARED queue instead would need a receiver that
+backpressure. Using one shared queue instead would need a receiver that
 several tasks can read, which this channel deliberately does not
 provide; see the `select` recipe above for the shape that merges
 several channels into one consumer.
@@ -240,7 +261,7 @@ type TopicMsg is {
 let (tx, _rx) = broadcast_channel<TopicMsg>(1024);
 
 // Subscriber with filter — one receiver per subscriber, from the sender:
-let mut rx = tx.subscribe();
+let rx = tx.subscribe();
 spawn async move {
     while let Result.Ok(msg) = rx.recv().await {
         if msg.topic.starts_with("alerts.") {
@@ -261,7 +282,7 @@ type Request is {
     reply: OneshotSender<Response>,
 };
 
-let (tx, mut rx) = bounded<Request>(100);
+let (tx, rx) = bounded<Request>(100);
 
 // Worker:
 spawn async move {
@@ -297,7 +318,7 @@ drop(tx);
 This is correct behaviour — it's how consumers detect "done". Note the
 order: the backlog is not discarded, so a consumer still reads
 everything already queued before it sees `Maybe.None`. `rx.close()` is
-the other end of the same switch, for when the CONSUMER is the one that
+the other end of the same switch, for when the consumer is the one that
 is finished.
 
 ### Holding the receiver while doing slow work per message

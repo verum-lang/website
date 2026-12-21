@@ -3,7 +3,7 @@ title: Marqueurs de coercition
 description: Comment un type opte pour les coercitions inter-types du compilateur — et pourquoi les conteneurs ne doivent jamais y souscrire.
 locale: "fr"
 canonicalId: "language/coercion-markers"
-canonicalSha256: "e9fc1eaaf60e662e"
+canonicalSha256: "d25a0d1299b77612"
 slug: "/fr/docs/language/coercion-markers"
 ---
 
@@ -34,11 +34,11 @@ Les marqueurs fonctionnent pour vos propres types, pas uniquement pour ceux de l
 | Marqueur | Ce que son implémentation apporte | L’implémenter pour |
 |----------|-----------------------------------|--------------------|
 | `IntCoercible` | Le type s’unifie avec `Int` dans les deux sens. | Un nouveau type dont la représentation à l’exécution **est** un entier : `FileDesc`, `Port`, `Duration` (nanosecondes), `MachPort`, `VmAddress`. |
-| `SizedNumeric` | Les types entiers dimensionnés se convertissent mutuellement (`USize` ↔ `UInt64`, `Int32` ↔ `I32`). | Alias numériques dimensionnés. Rarement nécessaire dans le code utilisateur. |
+| `SizedNumeric` | Les types numériques dimensionnés opèrent une coercition mutuelle (`USize` ↔ `UInt64`, `Int32` ↔ `Int64`, `Duration` ↔ `Int64`). | Enveloppes scalaires numériques dimensionnées telles que `Duration` et `Instant`. Rarement nécessaire dans le code utilisateur. |
 | `TensorLike` | `Float ↔ Tensor<Float>` en arithmétique, afin que `tensor + 1.0` ne nécessite pas de relèvement. | Valeurs en forme de tenseur : `DynTensor`, `Vector`. |
 | `RangeLike` | Le type s’unifie avec un tuple `(start, end)`, afin que la notation de tranche se compose. | Types présentant une forme d’intervalle : `Range`, `RangeInclusive`. |
 | `ArrayCoercible` | Les littéraux de tableau (`[1, 2, 3]`) s’unifient avec le type sur les sites d’utilisation. | Conteneurs de séquences : `List`, `Deque`. |
-| `BytewiseFfi` | Le type s’unifie avec `[Byte]` / `[UInt8]` pour la FFI. | Types dont la disposition en mémoire **est** un miroir d’octets d’une structure C compactée : `Sockaddr`. Jamais une enveloppe de plus haut niveau comme `SocketStream`. |
+| `BytewiseFfi` | Le type s’unifie avec `[Byte]` / `[UInt8]` pour la FFI. | Types dont la disposition en mémoire **est** un miroir d’octets d’une structure C compactée : `Sockaddr`, `SockaddrIn`. Jamais une enveloppe de plus haut niveau comme `SocketStream`. |
 
 `ArrayCoercible` établit la compatibilité de types. L’implémenter ne fournit
 pas de conversion à l’exécution pour un conteneur ni ne modifie le stockage d’une valeur
@@ -47,8 +47,8 @@ prise en charge alloue et copie à la frontière de retour d’une fonction ou d
 d’utilisation nécessitent leur propre prise en charge de conversion.
 
 `Indexable` réside également dans `core/base/coercion.vr`, mais il s’agit d’un **marqueur
-déclaratif uniquement** — l’unificateur ne le lit pas, et son implémentation n’apporte aucun
-comportement du compilateur aujourd’hui. L’indexation (`xs[i]`) fonctionne sans lui.
+déclaratif uniquement** — l’unificateur ne le lit pas, et son implémentation ne déclenche
+aucun comportement de coercition du compilateur. L’indexation (`xs[i]`) fonctionne sans lui.
 
 ## La règle essentielle {#the-rule-that-matters}
 
@@ -77,7 +77,7 @@ Le même schéma s’applique à `let y: Int = xs;` pour une liste, et à un
 argument de constructeur : `Maybe.Some(xs.first())` construit `Maybe<Maybe<Int>>`
 là où `Maybe<Int>` est promis.
 
-Tous trois sont rejetés aujourd’hui :
+Tous trois sont rejetés par le vérificateur de types :
 
 ```
 error<E400>: Type mismatch: expected 'Int', found 'List<Int>'

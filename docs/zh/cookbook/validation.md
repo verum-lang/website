@@ -3,13 +3,13 @@ title: 使用精化类型校验输入
 description: 让校验成为类型的一部分——而非四处散落的 if/else。
 locale: "zh"
 canonicalId: "cookbook/validation"
-canonicalSha256: "152fa1f89c40f775"
+canonicalSha256: "898b40aeda3d6d8e"
 slug: "/zh/docs/cookbook/validation"
 ---
 
 # 使用精化类型校验输入 {#validate-input-with-refinement-types}
 
-输入校验是程序中最容易堆积 `if some_check(x) { return Error; }` 噪音的地方。精化类型将校验逻辑直接固化在类型本身之中，一处定义，处处受用。
+输入校验是程序中最容易堆积 `if some_check(x) { return Error; }` 噪音的地方。精化类型与经校验的新类型将不变量一次性固化在类型本身之中。
 
 ### 常见痛点 {#the-usual-problem}
 
@@ -25,80 +25,120 @@ fn register(email: Text, age: Int) -> Result<User, Error> {
 
 ### 精化类型版本 {#refinement-version}
 
-```verum
-type Email is Text { self.matches(rx#"^[^@\s]+@[^@\s]+\.[^@\s]+$") };
-type Age   is Int  { 0 <= self && self <= 150 };
+对于可判定的范围约束（`Age`、`NonEmptyName`）使用精化类型；当校验需要运行期模式匹配（`Email`）时，则使用名义新类型：
 
-fn register(email: Email, age: Age) -> User { ... }
+```verum
+type Age          is Int  { 0 <= self && self <= 150 };
+type NonEmptyName is Text { self.len() > 0 };
+type Email        is (Text);          // 仅通过 parse_email 构造
+
+fn register(email: Email, age: Age, name: NonEmptyName) -> User { ... }
 ```
 
-`register` 再也不可能收到无效数据。不过在系统边界的某处，你仍需要将原始输入转换为经过精化的值——那里就是唯一需要编写校验逻辑的地方。
+`register` 再也不可能收到无效数据。在系统边界处，你将原始输入转换为经精化与校验的值——校验逻辑就集中写在那里，且仅此一处。
 
 ### 解析边界 {#the-parsing-boundary}
 
 ```verum
+mount core.text.regex.{Regex};
+
 fn parse_email(raw: &Text) -> Result<Email, ValidationError> {
-    if raw.matches(rx#"^[^@\s]+@[^@\s]+\.[^@\s]+$") {
-        Result.Ok(raw.to_string())        // 类型检查将其提升为 Email
+    let pattern = Regex.new("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").unwrap();
+    if pattern.is_match(raw.clone()) {
+        Result.Ok(Email(raw.clone()))
     } else {
-        Result.Err(ValidationError.InvalidEmail(raw.to_string()))
+        Result.Err(ValidationError.InvalidEmail(raw.clone()))
     }
 }
 
 fn parse_age(raw: &Text) -> Result<Age, ValidationError> {
     let n: Int = raw.parse_int()
-        .map_err(|_| ValidationError.NotANumber(raw.to_string()))?;
+        .map_err(|_| ValidationError.NotANumber(raw.clone()))?;
     if n < 0 || n > 150 {
         Result.Err(ValidationError.AgeOutOfRange(n))
     } else {
-        Result.Ok(n)
+        Result.Ok(n)                      // 分支事实证明 0 <= n && n <= 150
+    }
+}
+
+fn parse_name(raw: &Text) -> Result<NonEmptyName, ValidationError> {
+    if raw.len() > 0 {
+        Result.Ok(raw.clone())
+    } else {
+        Result.Err(ValidationError.EmptyField("name"))
     }
 }
 ```
 
-过了这一边界之后，`Email` 和 `Age` 就已得到证明——下游代码无需重复检查即可信任它们。
+至此，`Email`、`Age` 与 `NonEmptyName` 均已确立——下游代码无需重复检查即可信任它们。
 
 ### 组合校验——一次收集多个错误 {#composing-validations-multiple-errors-at-once}
 
 ```verum
+mount core.encoding.json.{JsonValue};
+
 type ValidationError is
     | InvalidEmail(Text)
     | NotANumber(Text)
     | AgeOutOfRange(Int)
-    | MissingField(Text);
+    | EmptyField(Text)
+    | MissingField(Text)
+    | ExpectedObject;
 
-fn parse_form(raw: &Data) -> Result<Registration, List<ValidationError>> {
-    let mut errors = [];
-    let email = match raw.get(&"email").and_then(Data.as_text) {
-        Maybe.Some(e) => parse_email(e).map_err(|err| { errors.push(err); }),
-        Maybe.None    => { errors.push(ValidationError.MissingField("email".to_string())); Result.Err(()) }
+type Registration is {
+    email: Email,
+    age:   Age,
+    name:  NonEmptyName,
+};
+
+fn parse_form(raw: &JsonValue) -> Result<Registration, List<ValidationError>> {
+    let fields = match raw.as_object() {
+        Maybe.Some(obj) => obj,
+        Maybe.None      => return Result.Err([ValidationError.ExpectedObject]),
     };
-    let age = match raw.get(&"age").and_then(Data.as_text) {
-        Maybe.Some(a) => parse_age(a).map_err(|err| { errors.push(err); }),
-        Maybe.None    => { errors.push(ValidationError.MissingField("age".to_string())); Result.Err(()) }
+
+    let mut errors: List<ValidationError> = List.new();
+
+    let email = match fields.get(&"email").and_then(|v| v.as_string()) {
+        Maybe.Some(e) => parse_email(&e).map_err(|err| { errors.push(err); }),
+        Maybe.None    => { errors.push(ValidationError.MissingField("email")); Result.Err(()) }
+    };
+    let age = match fields.get(&"age").and_then(|v| v.as_string()) {
+        Maybe.Some(a) => parse_age(&a).map_err(|err| { errors.push(err); }),
+        Maybe.None    => { errors.push(ValidationError.MissingField("age")); Result.Err(()) }
+    };
+    let name = match fields.get(&"name").and_then(|v| v.as_string()) {
+        Maybe.Some(n) => parse_name(&n).map_err(|err| { errors.push(err); }),
+        Maybe.None    => { errors.push(ValidationError.MissingField("name")); Result.Err(()) }
     };
 
     if !errors.is_empty() { return Result.Err(errors); }
     Result.Ok(Registration {
         email: email.unwrap(),
         age:   age.unwrap(),
+        name:  name.unwrap(),
     })
 }
 ```
 
-### 为记录类型使用 `@derive(Validate)` {#derive-validate-for-records}
+### 在边界处校验记录 {#validating-records-at-the-boundary}
+
+Verum 不提供 `@derive(Validate)` 宏，也不提供泛型的 `parse_json<T>` 反序列化器。请使用 `core.encoding.json.parse_strict` 显式解析传输载荷，再将得到的 `JsonValue` 传入边界解码器：
 
 ```verum
-@derive(Deserialize, Validate)
-type Registration is {
-    @validate(email) email: Text,
-    @validate(min = 0, max = 150) age: Int,
-    @validate(min_length = 1) name: Text,
-    @validate(url) homepage: Maybe<Text>,
-};
+mount core.encoding.json.{JsonError, parse_strict};
+
+type DecodeError is
+    | Syntax(JsonError)
+    | Invalid(List<ValidationError>);
+
+fn decode_registration(raw: &Text) -> Result<Registration, DecodeError> {
+    let doc = parse_strict(raw, 64 * 1024).map_err(DecodeError.Syntax)?;
+    parse_form(&doc).map_err(DecodeError.Invalid)
+}
 ```
 
-调用 `parse_json<Registration>(&raw)` 时，反序列化与校验会在同一次遍历中完成。
+语法错误（`JsonError`）与模式及领域校验错误（`List<ValidationError>`）保持分离，而 `Registration` 中的每一个字段都携带了已验证的不变量。
 
 ### 依赖于其他字段的精化约束 {#refinements-that-depend-on-other-fields}
 
@@ -111,22 +151,34 @@ type Event is {
 // 记录级精化约束会在构造时进行验证。
 ```
 
+更新相互关联的字段时，请构造一个新值而非就地修改单个字段，以确保不变量在每一个可观察状态中都始终成立。
+
 ### 当校验代价高昂时 {#when-validation-is-expensive}
 
-如果 `is_valid_checksum(&bytes)` 的时间复杂度为 O(n)，请不要把它写进精化谓词——否则每次类型转换都会触发重新验证。替代做法如下：
+如果 `is_valid_checksum(&bytes)` 的时间复杂度为 `O(n)`，请不要把它放进精化谓词——否则每次类型转换都会被迫重新验证。相反，请将载荷包装在一个名义新类型中，使其构造器成为生成该值的唯一入口：
 
 ```verum
-type Checksummed is Text;          // 仅作为标记类型
+type Checksummed is (Text);
+
+implement Checksummed {
+    public fn as_text(&self) -> &Text { &self.0 }
+}
+
 fn checksum(raw: &Text) -> Result<Checksummed, ChecksumError> {
-    if is_valid_checksum(raw.as_bytes()) { Result.Ok(raw.to_string()) }
-    else { Result.Err(ChecksumError.Invalid) }
+    if is_valid_checksum(raw.as_bytes()) {
+        Result.Ok(Checksummed(raw.clone()))
+    } else {
+        Result.Err(ChecksumError.Invalid)
+    }
 }
 ```
 
-类型系统会跟踪我们已完成校验的事实，而无需重复执行校验。
+由于 `type Checksummed is (Text);` 是一个独立的新类型（不同于透明别名 `type Checksummed is Text;`），类型系统会强制调用方经过 `checksum` 校验，且无需重复运行检查。
 
 ### 延伸阅读 {#see-also}
 
 - **[精化模式](/zh/docs/cookbook/refinements)** — 常见精化惯用法。
+- **[解析与验证 JSON](/zh/docs/cookbook/json)** — 严格 JSON 解析与显式记录解码。
+- **[正则表达式匹配](/zh/docs/cookbook/regex)** — 使用 `core.text.regex` 编译并匹配模式。
 - **[语言 → 精化类型](/zh/docs/language/refinement-types)** — 语法参考。
 - **[验证 → 精化反射](/zh/docs/verification/refinement-reflection)** — 当谓词需要反射时如何处理。

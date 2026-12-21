@@ -3,16 +3,16 @@ title: "Verfeinerungsmuster für die Praxis"
 description: "Domänenmodellierung mit Verfeinerungstypen – gängige Idiome und ihre Kompromisse."
 locale: "de"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "c9435fa13d965e72"
+canonicalSha256: "b48cefbca543d6d3"
 slug: "/de/docs/cookbook/refinements"
 ---
 
 # Verfeinerungsmuster {#refinement-patterns}
 
 Verfeinerungstypen heften einem Typ ein Prädikat an: Jeder Wert des
-Verfeinerungstyps muss das Prädikat erfüllen. Der SMT-Solver prüft dies
-zur Kompilierzeit; es entstehen keine Laufzeitkosten, sofern die
-Verfeinerung nicht über eine dynamische Grenze entweicht
+Verfeinerungstyps muss das Prädikat erfüllen. Die formale Verifikations-Engine
+prüft dies zur Kompilierzeit; es entstehen keine Laufzeitkosten, sofern die
+Verfeinerung nicht an einer dynamischen Grenze validiert wird
 (Deserialisierung, FFI).
 
 Für Grammatik und formale Details siehe
@@ -22,10 +22,10 @@ Seite ist die Rezeptsammlung.
 ## Numerische Grenzen {#numeric-bounds}
 
 ```verum
-type Positive<T: Numeric>  is T { self > T.zero() };
-type NonZero<T: Numeric>   is T { self != T.zero() };
-type NonNeg<T: Numeric>    is T { self >= T.zero() };
-type Negative<T: Numeric>  is T { self < T.zero() };
+type Positive<T: Numeric + Zero + Ord> is T { self > T.zero() };
+type NonZero<T: Numeric + Zero + Eq>   is T { self != T.zero() };
+type NonNeg<T: Numeric + Zero + Ord>   is T { self >= T.zero() };
+type Negative<T: Numeric + Zero + Ord> is T { self < T.zero() };
 
 type Percentage            is Float { 0.0 <= self && self <= 100.0 };
 type UnitInterval          is Float { 0.0 <= self && self <= 1.0 };
@@ -36,8 +36,8 @@ type HttpStatus            is Int   { 100 <= self && self <= 599 };
 type UnixTimestamp         is Int   { 0 <= self && self <= 253_402_300_799 };
 ```
 
-Arithmetik erhält Verfeinerungen dort, wo der SMT-Solver dies beweisen
-kann:
+Arithmetik erhält Verfeinerungen dort, wo die Verifikations-Engine dies
+beweisen kann:
 
 ```verum
 fn double(p: Positive<Int>) -> Positive<Int> {
@@ -45,25 +45,25 @@ fn double(p: Positive<Int>) -> Positive<Int> {
 }
 ```
 
-Bei Operationen, die die Invariante nicht offensichtlich bewahren,
-verlangt der Compiler einen Beweis — meist ein `@verify(formal)` oder
-ein explizites `ensures`.
+Bei Operationen, die das Prädikat nicht offensichtlich bewahren,
+verlangt der Compiler einen Beweis — meist `@verify(formal)` oder ein
+explizites `ensures`.
 
 ## Längenindizierte Kollektionen {#length-indexed-collections}
 
 ```verum
-type NonEmpty<T>           is List<T> { self.len() > 0 };
-type AtLeast<T, const N: Int>   is List<T> { self.len() >= N };
-type AtMost<T, const N: Int>    is List<T> { self.len() <= N };
-type ExactLen<T, const N: Int>  is List<T> { self.len() == N };
+type NonEmpty<T>              is List<T> { self.len() > 0 };
+type AtLeast<T, N: meta Int>  is List<T> { self.len() >= N };
+type AtMost<T, N: meta Int>   is List<T> { self.len() <= N };
+type ExactLen<T, N: meta Int> is List<T> { self.len() == N };
 
 fn first<T: Copy>(xs: &NonEmpty<T>) -> T {
     xs[0]                                // Indizierung ist sicher — die Verfeinerung beweist es
 }
 
 fn average(xs: &NonEmpty<Float>) -> Float {
-    let sum: Float = xs.iter().sum();
-    sum / (xs.len() as Float)            // Division sicher — len > 0
+    let total: Float = xs.sum();
+    total / (xs.len() as Float)          // Division sicher — len > 0
 }
 ```
 
@@ -86,33 +86,63 @@ fn dot(a: &Vec3, b: &Vec3) -> Float {
 ## Strukturelle Invarianten {#structural-invariants}
 
 ```verum
-type Sorted<T: Ord>        is List<T> { self.is_sorted() };
-type Unique<T: Eq + Hash>  is List<T> { self.is_unique() };
-type Palindrome            is Text   { self == self.reversed() };
-type UpperCase             is Text   { self == self.to_upper() };
-type NoWhitespace          is Text   { !self.contains_whitespace() };
-type AsciiOnly             is Text   { self.chars().all(|c| c.is_ascii()) };
+type Sorted<T: Ord> is List<T> { self.is_sorted() };
+type Unique<T: Eq>  is List<T> {
+    forall i in 0..self.len(), j in (i + 1)..self.len(). self[i] != self[j]
+};
+type Palindrome     is Text { self == self.reverse() };
+type UpperCase      is Text { self == self.to_upper() };
+type NoWhitespace   is Text { !self.chars().any(|c| c.is_whitespace()) };
+type AsciiOnly      is Text { self.is_ascii() };
 ```
 
-Einige dieser Prädikate (`is_sorted`, `is_unique`) sind nicht
-SMT-nativ — sie erfordern Reflexion; siehe
+Prädikate, die durch benutzerdefinierte Funktionen statt durch eingebaute
+Arithmetik oder beschränkte Quantoren ausgedrückt werden, erfordern
+Reflexion; siehe
 [verification/refinement-reflection](/de/docs/verification/refinement-reflection).
 
 ## Mustervalidierter Text {#pattern-validated-text}
 
+Für Längen- und Zeichenklassen-Invarianten verfeinern Sie `Text` direkt
+mit entscheidbaren Prädikaten:
+
 ```verum
-type Email    is Text { self.matches(rx#"^[^@\s]+@[^@\s]+\.[^@\s]+$") };
-type IPv4Text is Text { self.matches(rx#"^(\d{1,3}\.){3}\d{1,3}$") };
-type UUIDText is Text { self.len() == 36 && self.matches(rx#"^[0-9a-f-]{36}$") };
-type ISBN     is Text { self.matches(rx#"^\d{9}[\dX]$") || self.matches(rx#"^\d{13}$") };
-type Slug     is Text { self.matches(rx#"^[a-z0-9][a-z0-9-]*$") };
-type Hex64    is Text { self.len() == 16 && self.matches(rx#"^[0-9a-f]+$") };
+type NonEmptyText is Text { self.len() > 0 };
+type AsciiToken   is Text {
+    self.len() > 0 && self.is_ascii() && !self.chars().any(|c| c.is_whitespace())
+};
+type Hex64        is Text {
+    self.len() == 16 && self.chars().all(|c| c.is_ascii_hexdigit())
+};
 ```
 
-Tagged-Literale mit `rx#` werden zur Kompilierzeit validiert (siehe
-[language/tagged-literals](/de/docs/language/tagged-literals)); der
-reguläre Ausdruck selbst ist nachweislich wohlgeformt, und der
-SMT-Solver schließt mithilfe der Regex-Theorie über Zugehörigkeit.
+Verwenden Sie für vollständige Regex-Formate (E-Mail-Adressen, Slugs,
+UUIDs) **nicht** `self.matches(...)` in einem Verfeinerungsprädikat:
+`Text.matches` iteriert über literale Teilstring-Vorkommen, statt einen
+regulären Ausdruck auszuwerten, und die Verfeinerungsprüfung zur
+Kompilierzeit entlädt keine beliebigen Laufzeit-Regex-Aufrufe. Validieren
+Sie solche Formate einmalig an der Systemgrenze mit
+`core.text.regex.Regex.new` und kapseln Sie den validierten Wert in einem
+nominalen Newtype:
+
+```verum
+mount core.text.regex.{Regex};
+
+type Email is (Text);
+
+fn parse_email(raw: Text) -> Maybe<Email> {
+    let pattern = Regex.new("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").unwrap();
+    if pattern.is_match(raw.clone()) {
+        Maybe.Some(Email(raw))
+    } else {
+        Maybe.None
+    }
+}
+```
+
+Siehe [cookbook/regex](/de/docs/cookbook/regex) und
+[cookbook/validation](/de/docs/cookbook/validation) für vollständige
+Muster zur Grenzvalidierung.
 
 ## Parameterübergreifende Verfeinerungen {#cross-parameter-refinements}
 
@@ -133,17 +163,18 @@ Für komplexe parameterübergreifende Bedingungen verwenden Sie
 `requires`:
 
 ```verum
-fn substring(s: &Text, start: Int, len: Int) -> &Text
+fn slice_range(s: &Text, start: Int, len: Int) -> Text
     requires 0 <= start
+    requires 0 <= len
     requires start + len <= s.len()
 {
-    &s[start..start + len]
+    s.substring(start, start + len)
 }
 ```
 
-Die SMT-Verpflichtung an jeder Aufrufstelle lautet `0 ≤ start ∧ start +
-len ≤ s.len()`; wird eine der beiden verletzt, schlägt die Kompilierung
-fehl.
+Die Verifikationsverpflichtung an jeder Aufrufstelle lautet
+`0 <= start && 0 <= len && start + len <= s.len()`; wird eine Klausel
+verletzt, lehnt die Kompilierung den Aufruf ab.
 
 ## Invarianten auf Record-Ebene {#record-level-invariants}
 
@@ -152,16 +183,17 @@ und verknüpft Felder miteinander:
 
 ```verum
 type BankAccount is {
-    balance:       Float { self >= 0.0 },
+    balance:        Float { self >= 0.0 },
     account_number: Text  { self.len() == 10 },
-    owner:         NonEmpty<Char>,
+    owner:          Text  { self.len() > 0 },
+    last_activity:  Maybe<Instant>,
 }
 where self.balance == 0.0 || self.last_activity.is_some();
 ```
 
 Das nachgestellte `where` ist ein Prädikat über den gesamten Record:
-„Ist der Kontostand gleich null, muss eine letzte Aktivität erfasst
-sein“ — genau die Art von Invariante, die sich nur über mehrere Felder
+„Immer wenn `balance` ungleich null ist, muss ein `last_activity`-Zeitstempel
+erfasst sein“ — genau die Art von Invariante, die sich nur über mehrere Felder
 hinweg formulieren lässt.
 
 ### Tupel-Verfeinerungen {#tuple-refinements}
@@ -176,21 +208,21 @@ fn duration(r: TimeRange) -> Duration {
 
 ## Invarianten, die Operationen überdauern {#invariants-that-survive-operations}
 
-Verwenden Sie `where ensures` bei mutierenden Methoden, um
+Verwenden Sie `ensures`-Klauseln bei mutierenden Funktionen, um
 Verfeinerungen zu erhalten:
 
 ```verum
 fn insert_sorted<T: Ord>(xs: &mut Sorted<T>, x: T)
-    where ensures self.is_sorted(),
-          ensures self.len() == old(self.len()) + 1
+    ensures xs.is_sorted()
+    ensures xs.len() == old(xs.len()) + 1
 {
     let pos = xs.partition_point(|y| *y < x);
     xs.insert(pos, x);
 }
 ```
 
-Der SMT-Solver entlädt den Beweis: Einfügen an `partition_point`
-bewahrt die Sortiertheit, und die Länge wächst um 1.
+Die formale Verifikations-Engine entlädt die Nachbedingungen: Einfügen
+an `partition_point` bewahrt die Sortiertheit, und die Länge wächst um 1.
 
 ### Nur-lesende Beobachtung {#read-only-observation}
 
@@ -198,8 +230,10 @@ Methoden, die einen verfeinerten Wert lediglich *beobachten*, sind
 kostenlos:
 
 ```verum
-implement Sorted<T: Ord> {
-    fn max(&self) -> Maybe<&T> where self.len() > 0 {
+implement<T: Ord> Sorted<T> {
+    fn max(&self) -> Maybe<T>
+        requires self.len() > 0
+    {
         self.last()                      // letztes Element ist Maximum (sortiert)
     }
 }
@@ -218,45 +252,46 @@ fn is_valid(u: &User) -> Bool {
     u.email.is_some() && u.age >= 0
 }
 
-fn validate(u: &User) -> Bool { self => u.email.is_some() } {
+fn validate(u: &User) -> Bool { self implies u.email.is_some() } {
     is_valid(u)
 }
 ```
 
-Die Verfeinerung `{ self => u.email.is_some() }` auf einem
+Die Verfeinerung `{ self implies u.email.is_some() }` auf einem
 `Bool`-Rückgabewert besagt: „Ist das Ergebnis wahr, so gilt
 `u.email.is_some()`.“ Nützlich für *verfeinerte Prädikate* — das
 Zurückgeben eines Flags samt Invariante.
 
-## Verfeinerungen nutzen, die der Solver bereits versteht {#using-refinements-the-solver-already-understands}
+## Verfeinerungen nutzen, die die Engine bereits versteht {#using-refinements-the-engine-already-understands}
 
-Manchmal ist das Prädikat bereits SMT-nativ — Arithmetik, Indizierung,
-beschränkte Quantoren — und benötigt keinerlei Reflexion:
+Manchmal liegt das Prädikat direkt in eingebauten entscheidbaren Theorien —
+Arithmetik, bitweise Operationen, Indizierung, beschränkte Quantoren — und
+benötigt keinerlei Reflexion:
 
 ```verum
-type NonNegative is Float { self >= 0.0 };              // SMT-nativ
-type Bounded     is Int   { 0 <= self && self <= 100 }; // SMT-nativ
-type Power2      is Int   { self & (self - 1) == 0 };   // bitweise, SMT-nativ
+type NonNegative is Float { self >= 0.0 };               // entscheidbare Arithmetik
+type Bounded     is Int   { 0 <= self && self <= 100 };  // entscheidbare Arithmetik
+type Power2      is Int   { self > 0 && (self & (self - 1)) == 0 }; // bitweise
 ```
 
-`is_sorted()`, `is_palindrome()`, `is_cyclic()` hingegen benötigen
-Reflexion — schreiben Sie die Hilfsfunktion so, dass sie sich
-qualifiziert (rein, ein Ausdruck):
+Eigene strukturelle Hilfsfunktionen benötigen Reflexion — schreiben Sie
+die Hilfsfunktion so, dass sie sich qualifiziert (rein, ein einzelner
+Ausdruck):
 
 ```verum
-public pure fn is_sorted<T: Ord>(xs: &List<T>) -> Bool {
-    forall i in 0..xs.len() - 1. xs[i] <= xs[i + 1]
+public pure fn is_sorted_asc<T: Ord>(xs: &List<T>) -> Bool {
+    forall i in 0..(xs.len() - 1). xs[i] <= xs[i + 1]
 }
 
-type Sorted<T: Ord> is List<T> { is_sorted(self) };
+type SortedAsc<T: Ord> is List<T> { is_sorted_asc(self) };
 ```
 
 Siehe [verification/refinement-reflection](/de/docs/verification/refinement-reflection).
 
 ## Konvertierung und Koersion {#conversion-and-coercion}
 
-Verfeinerte Typen sind **Subtypen** ihres Basistyps. Sie können beim
-Pattern-Matching einschränken:
+Verfeinerte Typen sind **Subtypen** ihres Basistyps. Die Erweiterung von
+einem verfeinerten Typ auf seinen Basistyp erfolgt automatisch:
 
 ```verum
 fn demote(p: Positive<Int>) -> Int {
@@ -264,17 +299,23 @@ fn demote(p: Positive<Int>) -> Int {
 }
 ```
 
-Um zu verengen (`Int` → `Positive`), müssen Sie das Prädikat beweisen:
+Um zu verengen (`Int` → `Positive<Int>`), müssen Sie das Prädikat beweisen:
 
 ```verum
 fn try_positive(x: Int) -> Maybe<Positive<Int>> {
-    if x > 0 { Maybe.Some(x) }          // vom Solver verifiziert
+    if x > 0 { Maybe.Some(x) }          // Zweigbedingung beweist self > 0
     else     { Maybe.None }
 }
 ```
 
-Der Zweig `if x > 0` liefert dem SMT-Solver die Tatsache, die er
-benötigt, um zu beweisen, dass `x` das Prädikat `self > 0` erfüllt.
+Der Zweig `if x > 0` liefert der Verifikations-Engine die Tatsache, die sie
+benötigt, um zu beweisen, dass `x` das Prädikat `self > 0` erfüllt. Beachten
+Sie, dass Verfeinerungsprüfungen an Parametern, Rückgabewerten, Feldern,
+`let`-Bindungen, Varianten-Nutzlasten und benannten Verfeinerungstypen
+durchgesetzt werden — nicht an bloßen Inline-Prädikaten innerhalb eines
+generischen Typarguments (wie `Result<Int { self >= 0 }, E>`). Platzieren
+Sie die Verfeinerung auf einem benannten Domänentyp oder direkt am
+Rückgabetyp.
 
 ## Fallstricke {#pitfalls}
 
@@ -307,15 +348,16 @@ Sortiertheit benötigt wird.
 
 Verfeinerungen auf `&mut T` verfolgen Invarianten über Beobachtungen
 hinweg, aber ein `Shared<Mutex<T>>`, das ein verfeinertes `T` hält,
-verifiziert die Verfeinerung erst bei Freigabe des Locks — zwischen
-`lock().await` und `drop(guard)` darf der Wert vorübergehend außerhalb
-der Spezifikation liegen. Entwerfen Sie Verfeinerungen so, dass sie an
-**Freigabepunkten** gelten, nicht mitten in der Mutation.
+erzwingt die Invariante nur an Lock-Grenzen — zwischen dem Erwerb des
+Guards über `lock()` und `drop(guard)` können Zwischenmutationen den
+inneren Wert vorübergehend außerhalb der Spezifikation lassen. Entwerfen
+Sie Verfeinerungen so, dass sie an **Freigabepunkten** gelten, nicht
+mitten in der Mutation.
 
 ### Kosten zur Kompilierzeit {#cost-at-compile-time}
 
-Starke Verfeinerungen verlangsamen die SMT-Engine. Blähen sich die
-Kompilierzeiten auf, annotieren Sie Hotspots mit `@verify(fast)` oder
+Starke Verfeinerungen erhöhen die Verifikationszeit. Wachsen die
+Build-Zeiten an, annotieren Sie Hotspots mit `@verify(fast)` oder
 verwenden Sie `@verify(runtime)` auf nicht-kritischen Pfaden.
 
 ## Siehe auch {#see-also}

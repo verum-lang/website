@@ -3,7 +3,7 @@ title: 强制转换标记
 description: 类型如何显式选择加入编译器的跨类型强制转换——以及容器绝不能选择加入的原因。
 locale: "zh"
 canonicalId: "language/coercion-markers"
-canonicalSha256: "e9fc1eaaf60e662e"
+canonicalSha256: "d25a0d1299b77612"
 slug: "/zh/docs/language/coercion-markers"
 ---
 
@@ -30,15 +30,15 @@ takes_int(Fd(7))   // 8
 | 标记 | 实现后获得的能力 | 适用类型 |
 |------|------------------|----------|
 | `IntCoercible` | 该类型可与 `Int` 双向合一。 | 运行时表示**就是**一个整数的新类型：`FileDesc`、`Port`、`Duration`（纳秒）、`MachPort`、`VmAddress`。 |
-| `SizedNumeric` | 定长整数类型彼此之间可相互强制转换（`USize` ↔ `UInt64`、`Int32` ↔ `I32`）。 | 定长数值类型别名。在用户代码中很少需要。 |
+| `SizedNumeric` | 定长数值类型彼此之间可相互强制转换（`USize` ↔ `UInt64`、`Int32` ↔ `Int64`、`Duration` ↔ `Int64`）。 | `Duration`、`Instant` 等定长数值标量包装类型。在用户代码中很少需要。 |
 | `TensorLike` | 在算术运算中支持 `Float ↔ Tensor<Float>`，从而使 `tensor + 1.0` 无需显式提升。 | 张量形态的值：`DynTensor`、`Vector`。 |
 | `RangeLike` | 该类型可与 `(start, end)` 元组合一，从而与切片记法组合使用。 | 呈现区间形态的类型：`Range`、`RangeInclusive`。 |
 | `ArrayCoercible` | 数组字面量（`[1, 2, 3]`）在使用点与该类型合一。 | 序列容器：`List`、`Deque`。 |
-| `BytewiseFfi` | 该类型在 FFI 中可与 `[Byte]` / `[UInt8]` 合一。 | 内存布局**就是**紧凑 C 结构体字节镜像的类型：`Sockaddr`。绝不能用于 `SocketStream` 这类高层包装器。 |
+| `BytewiseFfi` | 该类型在 FFI 中可与 `[Byte]` / `[UInt8]` 合一。 | 内存布局**就是**紧凑 C 结构体字节镜像的类型：`Sockaddr`、`SockaddrIn`。绝不能用于 `SocketStream` 这类高层包装器。 |
 
 `ArrayCoercible` 建立的是类型兼容性。实现它既不会为容器提供运行时转换，也不会改变已有值的存储方式。受支持的[将数组作为列表返回的转换](./types.md#returning-an-array-as-a-list)会在函数或闭包的返回边界执行分配与拷贝。其他使用点则需要各自独立的转换支持。
 
-`core/base/coercion.vr` 中还存在一个 `Indexable`，但它**仅作为声明性标记**——合一器不会读取它，实现它目前也不会获得任何编译器行为。索引操作（`xs[i]`）无需它即可工作。
+`core/base/coercion.vr` 中还存在一个 `Indexable`，但它**仅作为声明性标记**——合一器不会读取它，实现它不会触发任何编译器强制转换行为。索引操作（`xs[i]`）无需它即可工作。
 
 ## 至关重要的原则 {#the-rule-that-matters}
 
@@ -59,7 +59,7 @@ print(z + 1);          // 打印出一个每次运行都不同的大整数
 
 同样的情形也适用于列表的 `let y: Int = xs;`，以及构造器参数：`Maybe.Some(xs.first())` 在承诺 `Maybe<Int>` 的地方构造出了 `Maybe<Maybe<Int>>`。
 
-这三种情况在当前都会被编译器拒绝：
+这三种情况都会被类型检查器拒绝：
 
 ```
 error<E400>: Type mismatch: expected 'Int', found 'List<Int>'

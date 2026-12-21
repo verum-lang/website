@@ -44,9 +44,12 @@ document byte bound and keeps the last value for a repeated key. `decode`
 uses that same behavior. All these entry points retain the implementation's
 nesting, string and collection limits.
 
-For byte input, handle `Text.from_utf8(bytes)` before parsing if invalid
-UTF-8 must be refused. `decode_bytes` instead uses a lossy conversion and
-the compatibility parser.
+For bounded wire input arriving as `&[Byte]`, use
+`decode_bytes_strict(bytes, max_bytes)` — it rejects invalid UTF-8 at its
+original byte position, enforces `max_bytes`, and refuses duplicate decoded
+object keys. You can also validate UTF-8 upfront with `Text.from_utf8(bytes)`
+before calling `parse_strict`. By contrast, `decode_bytes` uses a lossy UTF-8
+conversion and the compatibility parser.
 
 ## Decode a typed record explicitly
 
@@ -106,17 +109,21 @@ your decoder. A successful JSON parse alone establishes none of those policies.
 ## Read dynamic values
 
 Keep the value as `JsonValue` when its shape is determined at runtime.
-Accessors return `Maybe`, allowing missing or wrong-kind values to be handled
-explicitly:
+Accessors return `Maybe` (and `is_null()` returns `Bool`), allowing missing
+or wrong-kind values to be handled explicitly:
 
 | Accessor | Result |
 |---|---|
+| `is_null()` | `Bool` |
 | `as_bool()` | `Maybe<Bool>` |
 | `as_int()` | `Maybe<Int>`; only the integer variant |
 | `as_float()` | `Maybe<Float>`; also converts the integer variant |
 | `as_string()` | `Maybe<Text>`; clones the string payload |
 | `as_array()` | `Maybe<&List<JsonValue>>` |
 | `as_object()` | `Maybe<&Map<Text, JsonValue>>` |
+
+Mutable accessors `as_array_mut()` and `as_object_mut()`, along with the
+`JsonMap` alias for `Map<Text, JsonValue>`, are also exported.
 
 `core.base.data.parse_json(input: Text)` is a separate parser returning
 `Result<Data, DataError>`. `Data` and `JsonValue` have different variants and
@@ -126,8 +133,8 @@ implemented deserializer.
 
 ## Build JSON output
 
-Construct a `JsonValue` and pass it to `stringify` or `stringify_pretty`.
-Continuing with `ServerConfig` above:
+Construct a `JsonValue` and pass it to `stringify`, `encode` (alias for
+`stringify`), or `stringify_pretty`. Continuing with `ServerConfig` above:
 
 ```verum
 mount core.collections.Map;
@@ -152,9 +159,10 @@ parameter. Write the returned text through your chosen I/O API.
 
 ## Handle parser errors
 
-`JsonError` is a record. Read its `line`, `column` and `message` fields for a
-diagnostic, or match `kind` for a particular policy. Positions are one-based,
-and columns count source bytes.
+`JsonError` is a record. Read its `line`, `column`, `byte_offset` and
+`message` fields for a diagnostic, or match `kind` for a particular policy.
+Line and column positions are one-based (with columns counting source bytes),
+and `byte_offset` is zero-based from the start of the input.
 
 ```verum
 mount core.encoding.json.parse_strict;

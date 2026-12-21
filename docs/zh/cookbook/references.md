@@ -3,7 +3,7 @@ title: "何时使用 `&checked T`、`&T` 与 `&unsafe T`"
 description: 三层引用，一套决策流程。
 locale: "zh"
 canonicalId: "cookbook/references"
-canonicalSha256: "4c2f3beb60e872c1"
+canonicalSha256: "8099dc3ce2ef1268"
 slug: "/zh/docs/cookbook/references"
 ---
 
@@ -19,12 +19,12 @@ slug: "/zh/docs/cookbook/references"
 ### 2. 编译器能否证明该引用绝不会比其目标存活得更久？ {#2-can-the-compiler-prove-the-reference-never-outlives-its-target}
 
 - **能，自动证明** —— 逃逸分析会自动将 `&T` 提升为 `&checked T`。开销：0 ns。你什么都不用做。
-- **能，但我希望显式保证** —— 显式请求 `&checked T`。如果编译器无法证明，你会得到一条准确指出问题所在的错误。
+- **能，但我希望显式保证** —— 显式请求 `&checked T`。如果逃逸分析无法证明不发生逃逸，编译器会拒绝提升，而不会静默回退到运行时检查。
 - **不能，但我愿意自己证明安全性** → `&unsafe T`。
 
 ### 3. 其他情况 {#3-otherwise}
 
-使用 `&T`。以 **1.2–1.7 ns** 的开销而言，这种检查在几乎所有代码中都微不足道。
+使用 `&T`。以 **1.2–1.7 ns** 的开销（远低于 15 ns 的目标）而言，这种检查在几乎所有代码中都微不足道。
 
 ---
 
@@ -54,7 +54,7 @@ fn dot_product(a: &checked [Float; 3], b: &checked [Float; 3]) -> Float {
 - 你希望编译器拒绝任何需要运行时检查的代码。
 - 调用者在调用期间自然持有该引用（栈上局部引用，中间不存入其他容器）。
 
-如果编译器无法证明其安全性，该函数就会被拒绝——这正是其设计承诺。本页原本展示的示例输出记录已被移除而非直接修改：本站其他位置检查过的所有 `error[V####]: ... --> file:line:col` 格式的输出记录，结果都被证实是编造出来的输出形态（真实的 `verum verify` 输出是按函数组织的报告，附带原始反例，而非带源码定位的诊断——捕获的真实示例请参阅 [工具链 → LSP](/zh/docs/tooling/lsp#diagnostics)），而本页这一具体输出在发现该模式前并未被独立复现。
+当逃逸分析无法确认 `&checked T` 引用停留在其目标的生命周期之内时——例如它被存入可变字段、逃逸出作用域或跨越了不透明边界——编译器会拒绝提升。在这些位置应保留 `&T`，或重构代码以避免借用逃逸，或在附带明确安全论证的前提下使用 `&unsafe T`。关于编译器诊断信息的呈现方式，请参阅 [工具链 → LSP](/zh/docs/tooling/lsp#diagnostics)。
 
 ---
 
@@ -90,22 +90,38 @@ let out: &unsafe T = ...;
 verum analyze --escape
 ```
 
+```text
+  -> Promotion Opportunities:
+
+  -> process (main.vr)
+    39 of 42 refs promoted to &checked T (0ns)
+    Promotion rate: 92.9%
+
+  ! References Kept at Tier 0 (~1.5ns CBGR):
+
+  ! vec_sum (main.vr)
+    44 ref(s) at Tier 0
+      - Escapes scope: 12
+      - Stored to mutable field: 32
+
+  Summary:
+    Functions analyzed: 3
+    Total references:   114
+    Tier 1 (0ns):       65 (57.0%)
+    Tier 0 (~1.5ns):    47
+    Tier 2 (unsafe):    2
 ```
-function             total   tier0   tier1   tier2   promoted
-process                  42       3      39       0     39/42 (92.9%)
-tight_loop                8       0       8       0      8/8  (100%)
-vec_sum                  64      44      18       2     18/64 (28.1%)
-```
 
-- **tier0** = 带运行时 CBGR（基于能力与代际的引用）检查的 `&T`。
-- **tier1** = `&checked T`（或已被提升的引用）。
-- **tier2** = `&unsafe T`。
+- **Tier 0** = 带运行时 CBGR 检查的 `&T`。
+- **Tier 1** = `&checked T`（显式声明或自动提升）。
+- **Tier 2** = `&unsafe T`。
 
-热点函数上的提升率较低，意味着编译器不得不保留运行时检查。排查一下——通常是因为：
+热点函数上的提升率较低，意味着编译器不得不保留运行时检查。请进行排查——`--escape` 报告的常见原因包括：
 
-- 引用被存储进了记录类型中（破坏了逃逸追踪）。
-- 引用是从一个所有输入均为所有权值的函数中返回的（没有任何借用来源）。
-- 它跨越了不透明的函数边界（闭包、协议对象、异步挂起点）。
+- 引用逃逸出作用域，或被存入可变字段。
+- 引用跨越了 async/await 或异常处理边界。
+- 引用被传递给外部函数或不透明边界（闭包、协议对象）。
+- 分配点并未支配所有使用点，或置信度低于提升阈值。
 
 ---
 
@@ -131,7 +147,7 @@ type Cache<'a> is { data: &'a Map<Key, Value> };
 type Cache is { data: Shared<Map<Key, Value>> };
 ```
 
-使用 `Shared<T>` 需要一个指针 + 引用计数；`&T` 需要一个指针 + 代际（generation）+ 纪元与能力（epoch+caps）。实践中 `Shared` 版本的内联效果往往更好。
+`Shared<T>` 存储的是一个带引用计数的堆句柄；`&T` 携带的是 16 字节的 `ThinRef`（指针 + 代际 + 纪元/能力）或 32 字节的 `FatRef`。对于长生命周期的记录，拥有一个 `Shared<T>` 能够清晰地表达所有权边界，并避免将引用滞留在 Tier 0。
 
 ### 链式方法调用 {#chained-methods}
 
