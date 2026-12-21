@@ -51,7 +51,7 @@ development, build, or GPU servers:
 | `--host <IP_OR_HOST>` | `VERUM_STUDIO_HOST` | `127.0.0.1` | Bind interface IP or hostname (`127.0.0.1`, `::1`, `0.0.0.0`, `::`, or a specific LAN / WireGuard / Tailscale IP). |
 | `--port <PORT>` | — | `0` | Explicit TCP listen port for remote nodes, reverse proxies, or containers (`0` selects an available port). |
 | `--public-origin <ORIGIN>` (repeatable) | `VERUM_STUDIO_PUBLIC_ORIGIN` (comma-separated) | *(none)* | Pin allowed `Host` and `Origin` headers behind an HTTPS reverse proxy (e.g. `https://studio.node1.example.com`). |
-| `--token <TOKEN>` | `VERUM_STUDIO_TOKEN` | *(generated)* | Optional pre-shared session token (`>= 24` chars). When omitted, Studio generates a fresh 256-bit CSPRNG token on startup. |
+| `--token <TOKEN>` | `VERUM_STUDIO_TOKEN` | *(generated)* | Optional pre-shared session token (`>= 24` printable non-whitespace chars). When omitted, Studio generates a fresh 256-bit CSPRNG token on startup. |
 
 By default, Studio binds to `127.0.0.1` with strict DNS-rebinding protection and
 accepts both `127.0.0.1:<port>` and `localhost:<port>`, which works directly
@@ -95,6 +95,23 @@ verum studio /srv/project \
 Studio pins both `Host` and `Origin` to the declared public origins and sends
 `X-Accel-Buffering: no` automatically on its Server-Sent Events stream
 (`GET /events`) so reverse proxies deliver live updates without buffering.
+
+**4. Wildcard interface bind (`0.0.0.0` or `::`) for containers or remote nodes:**
+
+```bash
+verum studio /srv/project \
+  --host 0.0.0.0 \
+  --port 7788 \
+  --token "$VERUM_STUDIO_TOKEN"
+```
+
+When bound to a wildcard address without `--public-origin`, Studio accepts any
+syntactically valid `Host` header provided the browser `Origin` matches the same
+host and port. Add `--public-origin` whenever you want to restrict `Host` and
+`Origin` to specific public endpoints. On startup, Studio prints the tokenized
+access URL (`http://<bind>/#<token>`, or `<public-origin>/#<token>` alongside
+`Listening on: http://<bind>`) and emits a remote-mode transport reminder when
+bound beyond loopback.
 
 :::caution{title="Security and execution boundaries"}
 Constant-time Bearer token authentication is mandatory on every `/api` and

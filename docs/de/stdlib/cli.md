@@ -1,12 +1,12 @@
 ---
 sidebar_position: 30
 title: "core.cli — deklaratives CLI-Framework"
-description: "Kommandozeilenwerkzeuge auf Verum-Art bauen: typisierte Argument-Protokolle (FromArg / ValueEnum), fließender App.new-Builder, kombinatorbasierter Parser, Meinten-Sie-Diagnosen, sysexits-konforme Exit-Codes und (Phase 1) deklaratives @command-Derive."
+description: "Kommandozeilenwerkzeuge auf Verum-Art bauen: typisierte Argument-Protokolle (FromArg / ValueEnum), fließender AppBuilder.new-Builder, kombinatorbasierter Parser, Meinten-Sie-Diagnosen, sysexits-konforme Exit-Codes und deklarative @command-Syntax."
 status: regression-only
 slug: "/de/docs/stdlib/cli"
 locale: "de"
 canonicalId: "stdlib/cli"
-canonicalSha256: "8668b37157cb01bf"
+canonicalSha256: "d8f296fb2ace661d"
 ---
 
 # `core.cli` — deklaratives CLI-Framework {#core-cli-declarative-cli-framework}
@@ -137,17 +137,15 @@ fn main(args: Args) -> ExitCode {
 }
 ```
 
-Das Makro `@command` inspiziert die Felder des Records, klassifiziert jedes
-anhand seiner `@flag`- / `@arg`- / `@subcommand`-Annotation (Flag / Positional /
-Unterkommando) und erzeugt eine `App<Args>`-Builder-Kette, die `core.cli.runtime`
-antreibt.
+Das Attribut `@command` veranschaulicht die geplante deklarative Oberfläche,
+die einer `AppBuilder`-Kette entspricht und `CommandSpec` sowie `App` für
+`core.cli.runtime` erzeugt.
 
-## 3. Builder-API — `App.new` (Phase 0) {#3-builder-api-app-new-phase-0}
+## 3. Builder-API — `AppBuilder.new` {#3-builder-api-app-new-phase-0}
 
 Wenn Sie volle Kontrolle benötigen — programmatische Spezifikationserzeugung,
 dynamische Registrierung von Unterkommandos, benutzerdefinierte
-Vervollständigungslogik — greifen Sie auf den Builder zurück. Genau dazu
-expandiert `@command`:
+Vervollständigungslogik — bauen Sie den Befehlsbaum direkt mit `AppBuilder`:
 
 Der Builder ist `AppBuilder`, und er nimmt den Namen UND die einzeilige
 Beschreibung gemeinsam entgegen — es gibt keinen `.about(…)`-Schritt. Ob ein
@@ -187,15 +185,6 @@ Schritte brauchen:
     ArgSpec.required(name, help)   ArgSpec.optional(name, help)
     ArgSpec.variadic(name, help)
     FlagSpec.switch(long, help)    FlagSpec.value(long, help)
-
-:::caution{title="Läuft auf Stufe 0 noch nicht"}
-`CommandSpec.new` initialisiert sein Feld `settings` mit `Default.default()`,
-und dieser Aufruf dispatcht im gesamten Programm nach NAMEN statt nach dem
-deklarierten Typ des Feldes — er landet bei `GitRevision.default` und bricht
-mit einer Panic ab. Daher kann `AppBuilder.new(…)` heute im Interpreter nicht
-zurückkehren. Die obigen Signaturen sind aus den `implement`-Blöcken abgelesen
-und zeigen, wie die API aussieht, sobald der Dispatch behoben ist.
-:::
 
 Eine `App` kann auf mehrere Arten aufgerufen werden:
 
@@ -277,24 +266,24 @@ jede Komponente als Untermodul von `core.cli` bereit:
 
 | Modul | Zweck |
 |---|---|
-| `core.cli.spec`         | `CommandSpec`, `ArgSpec`, `FlagSpec`, `Group`, `Arity` |
+| `core.cli.spec`         | `CommandSpec`, `ArgSpec`, `FlagSpec`, `ArgGroup`, `Arity` |
 | `core.cli.types`        | Protokolle `FromArg`, `ValueEnum`, `ArgKind` |
-| `core.cli.error`        | `ParseError`, `ParseDiagnostic` |
-| `core.cli.parser`       | kombinatorbasierter argv-Parser (`Parser<A>`) |
+| `core.cli.error`        | `ParseError`, `ParseDiagnostic`, `ExitCode` |
+| `core.cli.parser`       | kombinatorbasierter argv-Parser (`Parser<A>`, `parse_argv`) |
 | `core.cli.help`         | adaptiver Hilfe-Renderer (verwendet `core.term.style`) |
-| `core.cli.builder`      | fließende `App.new(…)`-Kette |
-| `core.cli.runtime`      | `App<E>`-Laufzeitumgebung + Dispatcher |
-| `core.cli.derive`       | Makro-Unterstützung für `@command`-Derive |
+| `core.cli.builder`      | fließende `AppBuilder.new(…)`-Kette |
+| `core.cli.runtime`      | `App`-Laufzeitumgebung + `HandlerContext`-Dispatcher |
+| `core.cli.derive`       | Metadaten-Unterstützung für `@command`-Derive |
 | `core.cli.completion`   | Generierung von Shell-Vervollständigungsskripten (bash, zsh, fish, powershell) |
 | `core.cli.manpage`      | `man(1)`-Format-Renderer |
 | `core.cli.config`       | XDG-artige Konfigurationsdatei-Auflösung |
-| `core.cli.frontmatter`  | YAML-/TOML-Frontmatter-Parsing im `verum`-Skriptstil |
-| `core.cli.permissions`  | Auflösung der `--allow=…`- / `--deny=…`-Capabilities |
+| `core.cli.frontmatter`  | Parser für `//! ---`-Metadatenblöcke (TOML-Teilmenge) in Bibliotheks-CLIs |
+| `core.cli.permissions`  | grobgranulare Befehlsprüfungen über `Permission` / `PermissionPolicy` |
 | `core.cli.repl`         | interaktiver REPL-Host |
-| `core.cli.plugin`       | Plugin-Erkennung (Drop-in-Binärdateien `verum-foo`) |
-| `core.cli.json_schema`  | JSON-Schema-Export jeder `App`-Spezifikation |
+| `core.cli.plugin`       | explizites `PluginManifest`- / `PluginRegistry`-Modell |
+| `core.cli.json_schema`  | JSON-Schema-Export jeder `CommandSpec`-Spezifikation |
 | `core.cli.refinement`   | Argumentvalidatoren mit Verfeinerungstypen (`Int { self > 0 }` usw.) |
-| `core.cli.testing`      | `@test`-Modus-Harness für Golden-CLI-Tests |
+| `core.cli.testing`      | Parser-, Fuzzing- und Snapshot-Hilfsfunktionen für `@test` |
 
 ## 6. Exit-Code-Disziplin {#6-exit-code-discipline}
 
@@ -329,38 +318,55 @@ Sie direkt `env.exit(n)` auf.
 
 ## 7. Berechtigungsintegration {#7-permissions-integration}
 
-`core.cli.permissions` implementiert die Flag-Familie
-`--allow=<scope>[=<target>]`. Sie liest dieselbe Richtlinienspezifikation, die
-auch die Verum-Laufzeitumgebung berücksichtigt (siehe
-[Berechtigungen im Skript-Modus](../getting-started/script-mode.md)), sodass die
-Oberfläche Ihrer CLI mit der eines Skripts identisch ist:
+`core.cli.permissions` definiert grobgranulare `Permission`-Capabilities
+(`FilesystemRead`, `FilesystemWrite`, `NetworkOutbound`, `NetworkInbound`,
+`ProcessSpawn`, `EnvRead`, `EnvWrite`, `RawSyscall(Text)`, `NoPerm`), einen
+`PermissionPolicy`-Container (`unrestricted()`, `empty()`, `grant(...)`,
+`allows(...)`) sowie `check_command(&spec, &required, &policy)`:
 
-```bash
-$ wave --allow=net=tcp:api.example.com:443 --count 3 Maxim
+```verum
+mount core.cli.permissions.{Permission, PermissionPolicy, check_command};
+mount core.cli.spec.CommandSpec;
+
+let cmd = CommandSpec.new("fetch", "Fetch remote data");
+let policy = PermissionPolicy.empty().grant(Permission.NetworkOutbound);
+assert(check_command(&cmd, &List.from([Permission.NetworkOutbound]), &policy).is_ok());
+assert(check_command(&cmd, &List.from([Permission.FilesystemWrite]), &policy).is_err());
 ```
 
-Eine Verweigerung einer Capability beendet mit `143`, und die Diagnose nennt
-den verweigerten Geltungsbereich.
+`check_command` liefert `Result.Err(ParseError)` mit dem Namen der ersten
+fehlenden Berechtigung; Anwendungen, die Verweigerungen direkt auf einen
+Exit-Code abbilden, verwenden `ExitCode.NoPerm` (`77`). Für durch die CLI
+durchgesetztes Skript-Sandboxing mit `--allow=<scope>[=<targets>]` und
+`--deny-all` siehe [Berechtigungen im Skript-Modus](../getting-started/script-mode.md).
 
 ## 8. Testen {#8-testing}
 
-`core.cli.testing` stellt einen `@test`-Modus-Harness bereit:
+`core.cli.testing` stellt In-Process-Hilfsfunktionen für argv-Parsing, Fuzzing
+und Snapshot-Vergleiche bereit (`try_parse`, `argv_of`, `fuzz_one`,
+`snapshot_help`, `snapshot_text`, `SimResult`):
 
 ```verum
+mount core.cli.builder.{AppBuilder, FlagBuilder};
+mount core.cli.spec.ArgSpec;
+mount core.cli.testing.{try_parse, argv_of, fuzz_one};
+
 @test
 fn parses_count_flag() {
-    let app = build_app();
-    let parsed = app.parse(List.from([
-        "wave", "Maxim", "--count", "3"
-    ])).unwrap();
-    assert_eq(parsed.count, 3);
-    assert_eq(parsed.name, Text.from("Maxim"));
+    let spec = AppBuilder.new("wave", "Greet")
+        .arg(ArgSpec.required("name", "Who to greet"))
+        .flag(FlagBuilder.value("count", "Repeat count").short('n').default("1").build())
+        .build();
+    let argv = argv_of(List.from(["Maxim", "--count", "3"]));
+    assert(try_parse(&spec, argv.clone()).is_ok());
+    let sim = fuzz_one(&spec, argv);
+    assert(sim.ok());
 }
 ```
 
-Golden-CLI-Tests — der Abgleich von stdout / stderr / Exit-Code eines
-CLI-Aufrufs gegen eine eingecheckte Referenz — werden über
-`core.cli.testing.GoldenSession` unterstützt.
+Verwenden Sie `snapshot_help(&spec, &expected)` oder
+`snapshot_text(&actual, &expected, &label)`, um gerenderte Hilfetexte,
+Vervollständigungen oder Manpages mit einer erwarteten Zeichenkette abzugleichen.
 
 ## 9. Plugin-Erkennung {#9-plugin-discovery}
 

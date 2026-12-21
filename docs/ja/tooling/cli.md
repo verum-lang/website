@@ -4,7 +4,7 @@ title: CLI
 description: "Verum ドキュメント: CLI。"
 locale: "ja"
 canonicalId: "tooling/cli"
-canonicalSha256: "5f729106983dd55a"
+canonicalSha256: "62db1aeb2e819bc0"
 slug: "/ja/docs/tooling/cli"
 ---
 
@@ -27,8 +27,9 @@ verum deps list [--tree]
 
 ```bash
 verum build [--release] [--target TRIPLE] [--lto thin|full] [--timings]
-verum run [PATH] [--interp | --aot] [-- args...]
-verum check [PATH] [--workspace] [--parse-only]
+verum run [PATH] [-e EXPR] [--interp | --aot | --tier interpret|aot|check] \
+          [--allow SCOPE]... [--allow-all | --deny-all] [-- args...]
+verum check [PATH] [--workspace] [--parse-only] [--script]
 verum test  [--filter STR] [--exact] [--skip PAT] [--include-ignored] \
             [--ignored] [--list] [--interp | --aot] \
             [--format pretty|terse|json|junit|tap|sarif] \
@@ -38,7 +39,7 @@ verum bench [--filter STR] [--interp | --aot] \
             [--min-samples N] [--max-samples N] [--sample-size N] \
             [--save-baseline NAME | --baseline NAME] \
             [--noise-threshold PCT] [--format table|json|csv|markdown]
-verum watch [<command>] [--clear]
+verum watch [<command|script.vr>] [--clear] [--aot] [-- args...]
 ```
 
 `verum run app.vr` はデフォルトでインタプリタを使用します。`verum run` または `verum run ./my-project` でプロジェクトを実行する場合は、マニフェストの `[codegen].tier`（デフォルトは `"aot"`）が使用されます。バックエンドを明示的に選択するには `--interp` または `--aot` を指定します。`--tier interpret` と `--tier aot` も同等の名前付きセレクタです。`--release` は、選択されたバックエンドを上書きせずにビルド設定を変更します。優先順位と設定については [実行モード](/ja/docs/architecture/runtime-tiers#selecting-the-execution-mode) を参照してください。
@@ -47,17 +48,19 @@ verum watch [<command>] [--clear]
 
 ### スクリプトの呼び出し {#script-invocation}
 
-**単一ファイルスクリプト**では、`#!` シェバン行を使用することで、`fn main()` で囲まずにトップレベル文を記述できます。`run` サブコマンドなしの `verum file.vr` および `./file.vr` による直接実行は、どちらも同じ単一ファイルランナーを使用し、デフォルトでインタプリタを使用します。スクリプトをネイティブコードにコンパイルするには `verum run --aot file.vr` を使用します。この場合もシェバンによってスクリプト構文解析が有効になります。
+**単一ファイルスクリプト**では、`#!` シェバン行またはインラインの `// /// script` メタデータブロックを使用することで、`fn main()` で囲まずにトップレベル文を記述できます。`run` サブコマンドなしの `verum file.vr` および `./file.vr` による直接実行には先頭バイトの `#!` シェバンが必要であり、デフォルトでインタプリタを使用します。スクリプトをネイティブコードにコンパイルするには `verum run --aot file.vr`（または `// /// script` フロントマターの `[profile] tier = 1`）を使用します。ワンライナーやパイプラインには `verum -e '<code_or_expr>'` または標準入力からの `verum -` を利用できます。
 
 ```bash
 $ cat hello.vr
 #!/usr/bin/env verum
 print("hello");
-$ ./hello.vr        # OS レベルのシェバン実行（先に chmod +x を実行）
-$ verum hello.vr    # `run` なしの短縮呼び出し
+$ ./hello.vr                    # OS レベルのシェバン実行（先に chmod +x を実行）
+$ verum hello.vr                # `run` なしの短縮呼び出し（#! が必要）
+$ verum -e '21 * 2'             # インライン式（42 を自動出力）
+$ echo 'print(42);' | verum -   # 標準入力からスクリプトを実行
 ```
 
-シェバンのない `.vr` ファイルには明示的な `verum run` 形式を使用する必要があります。短縮形式を呼び出すと、`verum run` の使用を案内する実行可能なアドバイスが表示されます。完全な仕様、終了コードの伝播、およびロードマップは **[入門 → スクリプトモード](/ja/docs/getting-started/script-mode)** に記載されています。
+シェバンのない `.vr` ファイルには明示的な `verum run` 形式を使用する必要があります。短縮形式を呼び出すと、`verum run` の使用を案内する実行可能なアドバイスが表示されます。完全な仕様、フロントマターのスキーマ、および終了コードの伝播は **[入門 → スクリプトモード](/ja/docs/getting-started/script-mode)** に記載されています。
 
 #### 権限フラグ {#permission-flags}
 
@@ -495,8 +498,12 @@ verum diagnose clean [--yes]
 
 ```bash
 verum repl [--preload FILE] [--skip-verify]
-verum studio [DIRECTORY] [--port PORT] [--codex PATH] [--proof PATH]
+verum studio [WORKSPACE] [--host IP_OR_HOST] [--port PORT] \
+             [--public-origin ORIGIN]... [--token TOKEN] \
+             [--codex PATH] [--agy PATH] [--proof PATH]
 ```
+
+`verum studio`（エイリアス `verum playground`）のデフォルトは `--host 127.0.0.1`、`--port 0`（エフェメラルポート）です。リモートノード、LAN/VPN、または HTTPS リバースプロキシ経由でのホスティングには、`--host`（`VERUM_STUDIO_HOST`）、`--port`、`--public-origin`（`VERUM_STUDIO_PUBLIC_ORIGIN`）、および任意の事前共有 `--token`（`VERUM_STUDIO_TOKEN`、空白を含まない印字可能文字 24 文字以上）を指定します。Bearer トークン認証は常に必須であり、ループバック外へバインドする場合は HTTPS リバースプロキシ、WireGuard/Tailscale、または SSH ポートフォワーディングで TLS を終端してください。詳細は **[Verum Studio — ローカルおよびリモートノードホスティング](./studio.md#local-and-remote-node-hosting)** を参照してください。
 
 ## パッケージング {#packaging}
 

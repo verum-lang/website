@@ -6,7 +6,7 @@ status: regression-only
 slug: "/de/docs/stdlib/shell"
 locale: "de"
 canonicalId: "stdlib/shell"
-canonicalSha256: "9e03e9af71b3c478"
+canonicalSha256: "d3ec98418db3d1c6"
 ---
 
 # `core.shell` — Typisiertes Shell-Scripting {#core-shell-typed-shell-scripting}
@@ -41,7 +41,7 @@ Nach dieser einen `mount`-Zeile hat der Aufrufer Zugriff auf:
 - `Transducer<A,B>` — komponierbare Stream-Operatoren
 - `GitCmd` / `DockerCmd` — typisierte Befehls-DSLs
 - `cp` / `mv` / `rm` / `mkdir_p` / `cat` / `write` / `which` — eingebaute Befehle
-- `Fd` / `TempFile` / `FileLock` — CBGR-verwaltete Ressourcen
+- `ShellFd` / `TempFile` / `FileLock` / `SharedFd` — CBGR-verwaltete Ressourcen
 - `ShellContext` / `PermissionSet` / `MockLayer` — DI-Primitive
 - `Escaper` / `ShellEscape` / `ShellRaw` — Escape-Protokoll
 - `ShellResult` / `ShellError` — Rückgabe- / Fehlertypen
@@ -110,28 +110,36 @@ trifft genau ein Byte.
 ## 3. Shell-Dispatch über getaggte Literale {#3-tagged-literal-shell-dispatch}
 
 ```verum
-let users = sh#"awk -F: '{print $1}' /etc/passwd"?;
-let count = sh#"echo {users.len()} users"?;
+let passwd = sh#"awk -F: '{print $1}' /etc/passwd".run_check().await?;
+let users = passwd.lines();
+let count_str = f"{users.len()}";
+let summary = sh#"echo ${count_str} users".run_check().await?;
 ```
 
-`sh#"..."` arbeitet auf Parser-Ebene — der Inhalt wird *zur Kompilierzeit*
-gegen die Escape-Richtlinie des Projekts validiert, und die Interpolation
-(`{expr}`) wird über den umgebenden Gültigkeitsbereich typgeprüft. Es gibt keine
-String-Konkatenation zur Laufzeit; Injection ist strukturell unmöglich.
+`sh#"..."` konstruiert einen `ShellCommand`-Wert, ohne ihn sofort auszuführen;
+rufen Sie `.run().await` oder `.run_check().await?` zur Ausführung auf. Jede
+`${expr}`-Interpolation wird automatisch über `Escaper` / `ShellEscape`
+maskiert, sodass eingebettete Werte als einzelne sichere Shell-Tokens erhalten
+bleiben. Verwenden Sie `$unsafe{expr}` innerhalb eines `unsafe`-Blocks nur, wenn
+Sie bewusst vertrauenswürdige Shell-Syntax einfügen möchten.
 
 ## 4. Typisierte Pipelines + Transducer {#4-typed-pipelines-transducers}
 
 ```verum
-let result: Pipeline<Text, List<Int>> = pipeline()
-    | filter(|line| !line.starts_with("#"))
-    | map(|line| parse_int(line))
-    | collect();
+let pipe = pipeline()
+    .with_command("cat metrics.txt")
+    .with_filter(|line| !line.starts_with("#"))
+    .with_map(|line| line.trim().to_text())
+    .with_take(10);
 
-result.run(stdin)?
+let result = pipe.run().await?;
 ```
 
-Jede Stufe trägt ihre Eingabe-/Ausgabetypen im Typparameter von `Pipeline<A,B>`.
-Ein `core.base.iterator.Transducer<A, B>` transformiert einen Reducer über `B`
+`pipeline()` liefert eine `Pipeline<Text, Text>`, deren Befehlsstufen über
+Shell-Pipes (`|`) verbunden werden und deren Zeilenstufen (`with_filter`,
+`with_map`, `with_take`, `with_drop`, `with_transducer`) in deklarierter
+Reihenfolge auf der erfassten Standardausgabe laufen. Ein
+`core.base.iterator.Transducer<A, B>` transformiert einen Reducer über `B`
 in einen Reducer über `A`. Jeder Aufruf wählt seinen Akkumulatortyp.
 
 `core.shell.transducer.transduce_into(xs, transform, initial, sink)` konsumiert
@@ -187,7 +195,7 @@ let log = sh(&cmd.render()).await.ok()?;
 
 let build = DockerCmd.Build {
     context:    PathBuf.from("."),
-    tag:        DockerImage.parse("myapp:latest"),
+    tag:        DockerImage.parse("myapp:latest")?,
     file:       Maybe.Some(PathBuf.from("./Dockerfile")),
     target:     Maybe.None,
     no_cache:   false,
@@ -200,19 +208,19 @@ Der Wert der DSL liegt im RENDERING: Jedes Feld durchläuft die Quoting-Regeln
 des Hosts (`render_for(flav)` wählt einen anderen `ShellFlavour`), sodass ein
 Branch-Name oder ein Tag mit Leerzeichen oder Anführungszeichen nicht aus seinem
 Argument ausbrechen kann.
-Jede Methode entspricht einem Flag; falsch geschriebene Flags existieren nicht
-als Methoden, sodass Tippfehler bereits zur Kompilierzeit auffallen.
+Jedes Variantenfeld entspricht einem typisierten Flag oder Operanden, sodass
+falsch geschriebene Namen bereits zur Kompilierzeit als Fehler auffallen.
 
 ## 6. CBGR-verwaltete Ressourcen {#6-cbgr-managed-resources}
 
-`Fd`, `TempFile`, `FileLock` sind CBGR-Stufe-0-Referenzen: Das Öffnen alloziert,
-das Verlassen des Gültigkeitsbereichs gibt mit der passenden Bereinigungsprimitive
-(`close(2)`, `unlink(2)`, `flock(LOCK_UN)`) wieder frei. Es ist keine
-`defer`-Zeremonie nötig.
+`ShellFd`, `TempFile`, `FileLock` und `SharedFd` besitzen ihre
+Betriebssystem-Handles und geben sie beim Verlassen des Gültigkeitsbereichs
+automatisch frei (`close`, `unlink`, Freigabe der Advisory-Sperre) — ohne
+`defer`-Zeremonie.
 
 ```verum
 {
-    let lock: FileLock = file_lock("/var/lock/myapp")?;
+    let lock: FileLock = FileLock.lock_exclusive(&Path.from_str("/var/lock/myapp"))?;
     // Exklusive Sperre wird für die Lebensdauer von `lock` gehalten
     do_critical_work();
 }  // Sperre wird hier automatisch freigegeben
@@ -257,7 +265,11 @@ Beispiel `*.example.invalid:443` oder `[::1]:22`. Ein Aufrufer, der Port null
 
 `core.shell.permissions.parse_frontmatter` liest `// !@permission(...)`-Direktiven,
 beginnt mit einer Deny-All-Richtlinie und sammelt die aufgeführten Freigaben ein.
-Ein Skript ohne Direktive erhält `PermissionSet.unrestricted()`.
+Ein Skript ohne Direktive erhält `PermissionSet.unrestricted()`. Für durch die
+CLI auf Tier 0 und Tier 1 AOT durchgesetzte Skriptberechtigungen verwenden Sie
+den TOML-Frontmatter-Block `// /// script` mit `permissions = [...]` sowie
+`verum run --allow` / `--deny-all` (siehe
+[Skriptmodus](../getting-started/script-mode.md#frontmatter)).
 
 ## 8. `MockLayer` — testbare Shell-Skripte {#8-mocklayer-testable-shell-scripts}
 

@@ -6,7 +6,7 @@ status: regression-only
 slug: "/zh/docs/stdlib/shell"
 locale: "zh"
 canonicalId: "stdlib/shell"
-canonicalSha256: "9e03e9af71b3c478"
+canonicalSha256: "d3ec98418db3d1c6"
 ---
 
 # `core.shell` — 类型化 Shell 脚本编程 {#core-shell-typed-shell-scripting}
@@ -32,7 +32,7 @@ mount core.shell.*;
 - `Transducer<A,B>` —— 可组合的流操作符
 - `GitCmd` / `DockerCmd` —— 类型化命令 DSL
 - `cp` / `mv` / `rm` / `mkdir_p` / `cat` / `write` / `which` —— 内建命令
-- `Fd` / `TempFile` / `FileLock` —— 受 CBGR 管理的资源
+- `ShellFd` / `TempFile` / `FileLock` / `SharedFd` —— 受 CBGR 管理的资源
 - `ShellContext` / `PermissionSet` / `MockLayer` —— 依赖注入（DI）原语
 - `Escaper` / `ShellEscape` / `ShellRaw` —— 转义协议
 - `ShellResult` / `ShellError` —— 返回与错误类型
@@ -73,24 +73,27 @@ mount core.shell.*;
 ## 3. 标记字面量 Shell 调度 {#3-tagged-literal-shell-dispatch}
 
 ```verum
-let users = sh#"awk -F: '{print $1}' /etc/passwd"?;
-let count = sh#"echo {users.len()} users"?;
+let passwd = sh#"awk -F: '{print $1}' /etc/passwd".run_check().await?;
+let users = passwd.lines();
+let count_str = f"{users.len()}";
+let summary = sh#"echo ${count_str} users".run_check().await?;
 ```
 
-`sh#"..."` 属于解析器级别语法——其内容会在*编译期*依据项目的转义策略完成校验，而插值表达式（`{expr}`）则会结合外围作用域进行类型检查。整个过程不存在运行时字符串拼接；命令注入在结构上是不可能的。
+`sh#"..."` 会构造一个 `ShellCommand` 值而不会立即执行；调用 `.run().await` 或 `.run_check().await?` 即可运行。每个 `${expr}` 插值都会通过 `Escaper` / `ShellEscape` 自动转义，确保嵌入值始终作为单个安全的 Shell 词元传递。仅当有意拼接受信任的 Shell 语法时，才在 `unsafe` 块中使用 `$unsafe{expr}`。
 
 ## 4. 类型化管道与转换器 {#4-typed-pipelines-transducers}
 
 ```verum
-let result: Pipeline<Text, List<Int>> = pipeline()
-    | filter(|line| !line.starts_with("#"))
-    | map(|line| parse_int(line))
-    | collect();
+let pipe = pipeline()
+    .with_command("cat metrics.txt")
+    .with_filter(|line| !line.starts_with("#"))
+    .with_map(|line| line.trim().to_text())
+    .with_take(10);
 
-result.run(stdin)?
+let result = pipe.run().await?;
 ```
 
-每个阶段都在 `Pipeline<A,B>` 类型参数中携带其输入/输出类型。`core.base.iterator.Transducer<A, B>` 将针对 `B` 的归约器（reducer）转换为针对 `A` 的归约器。每次调用均可选择其自身的累加器类型。
+`pipeline()` 返回 `Pipeline<Text, Text>`：其中的命令阶段通过 Shell 管道（`|`）串联，行处理阶段（`with_filter`、`with_map`、`with_take`、`with_drop`、`with_transducer`）则按声明顺序作用于捕获的标准输出。`core.base.iterator.Transducer<A, B>` 将针对 `B` 的归约器（reducer）转换为针对 `A` 的归约器。每次调用均可选择其自身的累加器类型。
 
 `core.shell.transducer.transduce_into(xs, transform, initial, sink)` 按输入顺序消费列表。恒等变换（identity）将每一项直接传递给接收器（sink）。返回 `ReduceResult.Reduced(acc)` 会在处理下一项之前提前停止。空列表则不调用接收器并直接返回初始累加器。
 
@@ -125,7 +128,7 @@ let log = sh(&cmd.render()).await.ok()?;
 
 let build = DockerCmd.Build {
     context:    PathBuf.from("."),
-    tag:        DockerImage.parse("myapp:latest"),
+    tag:        DockerImage.parse("myapp:latest")?,
     file:       Maybe.Some(PathBuf.from("./Dockerfile")),
     target:     Maybe.None,
     no_cache:   false,
@@ -135,18 +138,18 @@ let img = sh(&build.render()).await.ok()?;
 ```
 
 DSL 的核心价值在于**渲染（RENDERING）**：每个字段都会经过宿主的引号转义规则（`render_for(flav)` 可选择不同的 `ShellFlavour`），因此包含空格或引号的分支名或标签绝对无法逃逸出其参数边界。
-每个字段都对应一个命令行选项；拼写错误的标志在类型中根本不存在，因此拼写错误会在编译期暴露。
+每个变体字段都对应类型化的标志或操作数，因此拼写错误的名称会在编译期直接报错。
 
 ## 6. 受 CBGR 管理的资源 {#6-cbgr-managed-resources}
 
-`Fd`、`TempFile` 和 `FileLock` 均为 CBGR Tier 0 引用：打开即分配，离开作用域即自动调用正确的清理原语（`close(2)`、`unlink(2)`、`flock(LOCK_UN)`）释放。无需编写繁琐的 `defer` 仪式。
+`ShellFd`、`TempFile`、`FileLock` 与 `SharedFd` 拥有各自的操作系统句柄，在离开作用域析构时自动释放（`close`、`unlink`、释放建议性文件锁），无需繁琐的 `defer` 仪式。
 
 ```verum
 {
-    let lock: FileLock = file_lock("/var/lock/myapp")?;
+    let lock: FileLock = FileLock.lock_exclusive(&Path.from_str("/var/lock/myapp"))?;
     // 在 `lock` 的生命周期内持有排他锁
     do_critical_work();
-}  // // 锁在此处自动释放
+}  // 锁在此处自动释放
 ```
 
 ## 7. Shell 权限 {#7-shell-permissions}
@@ -170,7 +173,7 @@ fn main() {
 
 使用 `with_net` 配置精确主机、通配域名以及 IPv4 或 IPv6 网段。在末尾附加端口即可限制端口规则，例如 `*.example.invalid:443` 或 `[::1]:22`。传入端口零的调用方表示仅请求主机检查。
 
-`core.shell.permissions.parse_frontmatter` 会读取 `// !@permission(...)` 指令，从全拒绝（deny-all）策略起步并收集列出的授权。未包含任何指令的脚本默认获得 `PermissionSet.unrestricted()`。
+`core.shell.permissions.parse_frontmatter` 会读取 `// !@permission(...)` 指令，从全拒绝（deny-all）策略起步并收集列出的授权。未包含任何指令的脚本默认获得 `PermissionSet.unrestricted()`。若需在 Tier 0 与 Tier 1 AOT 上由 CLI 强制执行脚本权限，请使用 `// /// script` TOML 中的 `permissions = [...]` 与 `verum run --allow` / `--deny-all`（参见[脚本模式](../getting-started/script-mode.md#frontmatter)）。
 
 ## 8. MockLayer — 可测试的 Shell 脚本 {#8-mocklayer-testable-shell-scripts}
 

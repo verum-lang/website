@@ -1,12 +1,12 @@
 ---
 sidebar_position: 30
 title: "core.cli — 声明式 CLI 框架"
-description: "以 Verum 方式构建命令行工具：类型化参数协议（FromArg / ValueEnum）、流式 App.new 构建器、基于组合子的解析器、“你是不是想输入”诊断提示、符合 sysexits 的退出码，以及（第一阶段）声明式 @command 派生。"
+description: "以 Verum 方式构建命令行工具：类型化参数协议（FromArg / ValueEnum）、流式 AppBuilder.new 构建器、基于组合子的解析器、“你是不是想输入”诊断提示、符合 sysexits 的退出码，以及声明式 @command 语法。"
 status: regression-only
 slug: "/zh/docs/stdlib/cli"
 locale: "zh"
 canonicalId: "stdlib/cli"
-canonicalSha256: "8668b37157cb01bf"
+canonicalSha256: "d8f296fb2ace661d"
 ---
 
 # `core.cli` — 声明式 CLI 框架 {#core-cli-declarative-cli-framework}
@@ -99,11 +99,11 @@ fn main(args: Args) -> ExitCode {
 }
 ```
 
-`@command` 宏会检查记录的字段，根据 `@flag` / `@arg` / `@subcommand` 注解对每个字段进行分类，并生成驱动 `core.cli.runtime` 的 `App<Args>` 构建器调用链。
+`@command` 属性展示了规划中的声明式语法界面，对应生成 `CommandSpec` 与 `App` 以驱动 `core.cli.runtime` 的 `AppBuilder` 构建链。
 
-## 3. 构建器 API —— `App.new`（第零阶段） {#3-builder-api-app-new-phase-0}
+## 3. 构建器 API —— `AppBuilder.new` {#3-builder-api-app-new-phase-0}
 
-当你需要完全控制时——例如程序化生成规范、动态注册子命令、自定义补全逻辑——可以下沉到构建器层。这正是 `@command` 展开后的形式：
+当你需要完全控制时——例如程序化生成规范、动态注册子命令、自定义补全逻辑——请直接使用 `AppBuilder` 构建命令树：
 
 构建器为 `AppBuilder`，它同时接收命令名和单行描述——没有 `.about(…)` 步骤。标志是带值还是开关取决于其构造函数（`FlagSpec.value` 与 `FlagSpec.switch`），而不是 `.takes_value()` 构建器方法；并且每个规范构造函数都将帮助文本作为第二个参数。
 
@@ -132,10 +132,6 @@ let app = App.from_spec(spec);
     ArgSpec.required(name, help)   ArgSpec.optional(name, help)
     ArgSpec.variadic(name, help)
     FlagSpec.switch(long, help)    FlagSpec.value(long, help)
-
-:::caution{title="在 Tier 0 下尚不可运行"}
-`CommandSpec.new` 使用 `Default.default()` 初始化其 `settings` 字段，而该调用目前按名称在整个程序范围内分发，而非按字段的声明类型分发——它会落到 `GitRevision.default` 上并触发 panic。因此目前在解释器中无法从 `AppBuilder.new(…)` 返回。上述接口形态读取自 `implement` 块，代表分发机制修复后的 API 形态。
-:::
 
 `App` 可以通过以下几种方式调用：
 
@@ -195,24 +191,24 @@ fn main() {
 
 | 模块 | 用途 |
 |---|---|
-| `core.cli.spec`         | `CommandSpec`、`ArgSpec`、`FlagSpec`、`Group`、`Arity` |
+| `core.cli.spec`         | `CommandSpec`、`ArgSpec`、`FlagSpec`、`ArgGroup`、`Arity` |
 | `core.cli.types`        | `FromArg`、`ValueEnum`、`ArgKind` 协议 |
-| `core.cli.error`        | `ParseError`、`ParseDiagnostic` |
-| `core.cli.parser`       | 基于组合子的 argv 解析器（`Parser<A>`） |
+| `core.cli.error`        | `ParseError`、`ParseDiagnostic`、`ExitCode` |
+| `core.cli.parser`       | 基于组合子的 argv 解析器（`Parser<A>`、`parse_argv`） |
 | `core.cli.help`         | 自适应帮助渲染器（使用 `core.term.style`） |
-| `core.cli.builder`      | 流式 `App.new(…)` 调用链 |
-| `core.cli.runtime`      | `App<E>` 运行时 + 分发器 |
-| `core.cli.derive`       | `@command` 派生宏支持 |
+| `core.cli.builder`      | 流式 `AppBuilder.new(…)` 调用链 |
+| `core.cli.runtime`      | `App` 运行时 + `HandlerContext` 分发器 |
+| `core.cli.derive`       | `@command` 派生元数据支持 |
 | `core.cli.completion`   | Shell 补全脚本生成（bash、zsh、fish、powershell） |
 | `core.cli.manpage`      | `man(1)` 格式渲染器 |
 | `core.cli.config`       | XDG 风格配置文件解析 |
-| `core.cli.frontmatter`  | 面向 `verum` 脚本风格的 YAML / TOML frontmatter 解析 |
-| `core.cli.permissions`  | `--allow=…` / `--deny=…` 能力权限解析 |
+| `core.cli.frontmatter`  | 面向库级 CLI 的 `//! ---` TOML 子集元数据解析器 |
+| `core.cli.permissions`  | 粗粒度 `Permission` / `PermissionPolicy` 命令权限检查 |
 | `core.cli.repl`         | 交互式 REPL 宿主 |
-| `core.cli.plugin`       | 插件发现（即插即用的 `verum-foo` 二进制文件） |
-| `core.cli.json_schema`  | 任意 `App` 规范的 JSON-schema 导出 |
+| `core.cli.plugin`       | 显式 `PluginManifest` / `PluginRegistry` 模型 |
+| `core.cli.json_schema`  | 任意 `CommandSpec` 的 JSON-schema 导出 |
 | `core.cli.refinement`   | 精化类型（refinement-typed）参数校验器（`Int { self > 0 }` 等） |
-| `core.cli.testing`      | 面向黄金 CLI 测试的 `@test` 模式测试框架 |
+| `core.cli.testing`      | 面向 `@test` 的解析、模糊测试与快照辅助工具 |
 
 ## 6. 退出码规范 {#6-exit-code-discipline}
 
@@ -243,31 +239,43 @@ Verum CLI 遵循 BSD `sysexits.h` 家族规范。`ExitCode` 携带规范成员�
 
 ## 7. 权限集成 {#7-permissions-integration}
 
-`core.cli.permissions` 实现了 `--allow=<scope>[=<target>]` 标志家族。它读取与 Verum 运行时相同的策略规范（参见[脚本模式权限](../getting-started/script-mode.md)），因此你的 CLI 对外接口与脚本完全一致：
+`core.cli.permissions` 定义了粗粒度 `Permission` 能力（`FilesystemRead`、`FilesystemWrite`、`NetworkOutbound`、`NetworkInbound`、`ProcessSpawn`、`EnvRead`、`EnvWrite`、`RawSyscall(Text)`、`NoPerm`）、`PermissionPolicy` 容器（`unrestricted()`、`empty()`、`grant(...)`、`allows(...)`）以及 `check_command(&spec, &required, &policy)`：
 
-```bash
-$ wave --allow=net=tcp:api.example.com:443 --count 3 Maxim
+```verum
+mount core.cli.permissions.{Permission, PermissionPolicy, check_command};
+mount core.cli.spec.CommandSpec;
+
+let cmd = CommandSpec.new("fetch", "Fetch remote data");
+let policy = PermissionPolicy.empty().grant(Permission.NetworkOutbound);
+assert(check_command(&cmd, &List.from([Permission.NetworkOutbound]), &policy).is_ok());
+assert(check_command(&cmd, &List.from([Permission.FilesystemWrite]), &policy).is_err());
 ```
 
-能力被拒绝时以退出码 `143` 退出，诊断信息会指明被拒绝的作用域。
+`check_command` 会在缺少所需权限时返回指明首个缺失权限的 `Result.Err(ParseError)`；将权限拒绝直接映射为进程退出码的应用应使用 `ExitCode.NoPerm`（`77`）。由 CLI 强制执行的 `--allow=<scope>[=<targets>]` 与 `--deny-all` 脚本沙箱权限，请参阅[脚本模式权限](../getting-started/script-mode.md)。
 
 ## 8. 测试 {#8-testing}
 
-`core.cli.testing` 提供了 `@test` 模式测试框架：
+`core.cli.testing` 提供进程内 argv 解析、模糊测试与快照比对辅助函数（`try_parse`、`argv_of`、`fuzz_one`、`snapshot_help`、`snapshot_text`、`SimResult`）：
 
 ```verum
+mount core.cli.builder.{AppBuilder, FlagBuilder};
+mount core.cli.spec.ArgSpec;
+mount core.cli.testing.{try_parse, argv_of, fuzz_one};
+
 @test
 fn parses_count_flag() {
-    let app = build_app();
-    let parsed = app.parse(List.from([
-        "wave", "Maxim", "--count", "3"
-    ])).unwrap();
-    assert_eq(parsed.count, 3);
-    assert_eq(parsed.name, Text.from("Maxim"));
+    let spec = AppBuilder.new("wave", "Greet")
+        .arg(ArgSpec.required("name", "Who to greet"))
+        .flag(FlagBuilder.value("count", "Repeat count").short('n').default("1").build())
+        .build();
+    let argv = argv_of(List.from(["Maxim", "--count", "3"]));
+    assert(try_parse(&spec, argv.clone()).is_ok());
+    let sim = fuzz_one(&spec, argv);
+    assert(sim.ok());
 }
 ```
 
-`core.cli.testing.GoldenSession` 还支持黄金 CLI 测试——将 CLI 调用的 stdout / stderr / 退出码与检入代码库的参考基线进行比对。
+使用 `snapshot_help(&spec, &expected)` 或 `snapshot_text(&actual, &expected, &label)` 可将渲染生成的帮助文本、补全脚本或手册页与预期字符串进行比对。
 
 ## 9. 插件发现 {#9-plugin-discovery}
 

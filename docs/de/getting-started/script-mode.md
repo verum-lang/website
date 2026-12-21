@@ -4,7 +4,7 @@ title: Skriptmodus
 description: Einzeldatei-Verum-Skripte ohne Boilerplate, mit Inline-Auswertung, bedarfsgesteuertem Prelude, Exit-Code-Weitergabe, granularen Berechtigungen sowie Interpreter- oder nativer AOT-Ausführung.
 locale: "de"
 canonicalId: "getting-started/script-mode"
-canonicalSha256: "30cbf2a59fcdbcdb"
+canonicalSha256: "d6689888bea60206"
 slug: "/de/docs/getting-started/script-mode"
 ---
 
@@ -235,14 +235,18 @@ print(f"mode={mode}");
 
 Erkannte Felder:
 
-- `verum`: Minimale Verum-Toolchain-Versionsanforderung (vor Ausführung geprüft).
-- `dependencies`: Inline-Registry-, Git- oder lokale `path`-Cog-Abhängigkeiten. Lokale
+- `verum`: Minimale Verum-Toolchain-Versionsanforderung (Semver-Spezifikation, vor der Ausführung geprüft).
+- `dependencies`: Inline-Cog-Abhängigkeiten in Kurzform (`"json@1"`) oder als Tabelle
+  (`{ name = "helpers", path = "./helpers", version = "...", git = "..." }`). Lokale
   `path`-Abhängigkeiten werden auch von `verum lsp` automatisch für Hover,
   Vervollständigungen, Diagnosen und Sprung zur Definition aufgelöst.
 - `permissions`: Granulare Berechtigungsfreigaben, die zur Laufzeit durchgesetzt werden.
+- `edition`: Sprach-Edition (informativ).
 - `[profile]`: Skriptspezifische Ausführungsstandards (`tier = 0 | 1`, `opt-level = 0..=3`,
-  `verify = "runtime" | "auto" | "static" | "proof" | "thorough"`). Mit `tier = 1` wird
+  `verify = "auto" | "runtime" | "proof" | "thorough" | "certified"`). Mit `tier = 1` wird
   automatisch die gecachte Tier-1-AOT-Ausführung gewählt, ohne `--aot` anzugeben.
+- `[run]`: Laufzeit-Standardwerte einschließlich `default-permissions = [...]`, die mit
+  `permissions` und CLI-`--allow`-Flags zusammengeführt werden.
 
 ---
 

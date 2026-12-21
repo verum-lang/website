@@ -4,7 +4,7 @@ title: CLI
 description: "Documentation Verum : CLI."
 locale: "fr"
 canonicalId: "tooling/cli"
-canonicalSha256: "5f729106983dd55a"
+canonicalSha256: "62db1aeb2e819bc0"
 slug: "/fr/docs/tooling/cli"
 ---
 
@@ -29,8 +29,9 @@ verum deps list [--tree]
 
 ```bash
 verum build [--release] [--target TRIPLE] [--lto thin|full] [--timings]
-verum run [PATH] [--interp | --aot] [-- args...]
-verum check [PATH] [--workspace] [--parse-only]
+verum run [PATH] [-e EXPR] [--interp | --aot | --tier interpret|aot|check] \
+          [--allow SCOPE]... [--allow-all | --deny-all] [-- args...]
+verum check [PATH] [--workspace] [--parse-only] [--script]
 verum test  [--filter STR] [--exact] [--skip PAT] [--include-ignored] \
             [--ignored] [--list] [--interp | --aot] \
             [--format pretty|terse|json|junit|tap|sarif] \
@@ -40,7 +41,7 @@ verum bench [--filter STR] [--interp | --aot] \
             [--min-samples N] [--max-samples N] [--sample-size N] \
             [--save-baseline NAME | --baseline NAME] \
             [--noise-threshold PCT] [--format table|json|csv|markdown]
-verum watch [<command>] [--clear]
+verum watch [<command|script.vr>] [--clear] [--aot] [-- args...]
 ```
 
 `verum run app.vr` utilise l'interpréteur par défaut. L'exécution d'un projet avec
@@ -58,26 +59,30 @@ Consultez [points d'entrée](/fr/docs/getting-started/project-structure#entry-po
 
 ### Invocation de script {#script-invocation}
 
-Les **scripts mono-fichiers** utilisent une ligne shebang `#!` pour activer les
-instructions de premier niveau sans fonction englobante `fn main()`. L'invocation directe `verum file.vr`
-(sans sous-commande `run`) et l'exécution directe `./file.vr` utilisent le même
-exécuteur mono-fichier et recourent par défaut à l'interpréteur. Pour compiler un script
-en code natif, utilisez `verum run --aot file.vr` ; le shebang active toujours
-l'analyse en mode script.
+Les **scripts mono-fichiers** utilisent une ligne shebang `#!` ou un bloc de
+métadonnées en ligne `// /// script` pour activer les instructions de premier
+niveau sans fonction englobante `fn main()`. L'invocation directe `verum file.vr`
+(sans sous-commande `run`) et l'exécution directe `./file.vr` requièrent un
+shebang `#!` à l'octet 0 et recourent par défaut à l'interpréteur. Pour compiler
+un script en code natif, utilisez `verum run --aot file.vr` (ou définissez
+`[profile] tier = 1` dans `// /// script`) ; l'en-tête de script active toujours
+l'analyse en mode script. Pour des commandes en une ligne ou des pipelines,
+utilisez `verum -e '<code_or_expr>'` ou transmettez la source via `verum -`.
 
 ```bash
 $ cat hello.vr
 #!/usr/bin/env verum
 print("hello");
-$ ./hello.vr        # exécution shebang au niveau du système (chmod +x d'abord)
-$ verum hello.vr    # invocation directe, sans `run`
+$ ./hello.vr                    # exécution shebang au niveau du système (chmod +x d'abord)
+$ verum hello.vr                # invocation directe sans `run` (requiert #!)
+$ verum -e '21 * 2'             # expression en ligne (affiche automatiquement 42)
+$ echo 'print(42);' | verum -   # script lu sur l'entrée standard
 ```
 
-Un fichier `.vr` dépourvu de shebang doit utiliser la forme explicite `verum
-run` — le raccourci direct affiche un avis exploitable
-qui renvoie vers `verum run`. Le contrat complet, la propagation du code
-de sortie et la feuille de route figurent dans **[Premiers pas → Mode
-script](/fr/docs/getting-started/script-mode)**.
+Un fichier `.vr` dépourvu de shebang doit utiliser la forme explicite `verum run`
+— le raccourci direct affiche un avis exploitable qui renvoie vers `verum run`.
+Le contrat complet, le schéma du frontmatter et la propagation du code de sortie
+figurent dans **[Premiers pas → Mode script](/fr/docs/getting-started/script-mode)**.
 
 #### Indicateurs de permission {#permission-flags}
 
@@ -701,8 +706,20 @@ verum diagnose clean [--yes]
 
 ```bash
 verum repl [--preload FILE] [--skip-verify]
-verum studio [DIRECTORY] [--port PORT] [--codex PATH] [--proof PATH]
+verum studio [WORKSPACE] [--host IP_OR_HOST] [--port PORT] \
+             [--public-origin ORIGIN]... [--token TOKEN] \
+             [--codex PATH] [--agy PATH] [--proof PATH]
 ```
+
+`verum studio` (alias `verum playground`) utilise par défaut `--host 127.0.0.1`
+et `--port 0` (port éphémère). Pour l'hébergement sur nœud distant, en LAN/VPN
+ou derrière un proxy inverse HTTPS, configurez `--host` (`VERUM_STUDIO_HOST`),
+`--port`, `--public-origin` (`VERUM_STUDIO_PUBLIC_ORIGIN`) ainsi qu'un jeton
+prépartagé facultatif `--token` (`VERUM_STUDIO_TOKEN`, au moins 24 caractères
+imprimables sans espaces). L'authentification par jeton Bearer est toujours
+obligatoire ; terminez TLS via un proxy inverse HTTPS, WireGuard/Tailscale ou
+une redirection de ports SSH lorsque vous écoutez au-delà du loopback. Voir
+**[Verum Studio — Hébergement local et sur nœud distant](./studio.md#local-and-remote-node-hosting)**.
 
 ## Empaquetage {#packaging}
 

@@ -4,7 +4,7 @@ title: Режим скриптів
 description: Однофайлові скрипти Verum без шаблонного коду з inline-виконанням, прелюдією за запитом, кодами завершення, гранулярними дозволами та запуском в інтерпретаторі або нативному AOT.
 locale: "uk"
 canonicalId: "getting-started/script-mode"
-canonicalSha256: "30cbf2a59fcdbcdb"
+canonicalSha256: "d6689888bea60206"
 slug: "/uk/docs/getting-started/script-mode"
 ---
 
@@ -233,14 +233,18 @@ print(f"mode={mode}");
 
 Підтримувані поля:
 
-- `verum`: мінімальна необхідна версія інструментарію Verum.
-- `dependencies`: залежності реєстру, git або локальні `path`-залежності.
+- `verum`: мінімальна необхідна версія інструментарію Verum (специфікація semver, перевіряється перед запуском).
+- `dependencies`: вбудовані cog-залежності у стислій формі (`"json@1"`) або у вигляді
+  таблиці (`{ name = "helpers", path = "./helpers", version = "...", git = "..." }`).
   Локальні `path`-залежності також автоматично розв'язуються в `verum lsp` для
   підказок, автодоповнення, діагностики та переходу до визначення.
 - `permissions`: гранулярні дозволи, які перевіряє середовище виконання.
+- `edition`: рядок редакції мови (інформаційне поле).
 - `[profile]`: параметри запуску скрипта (`tier = 0 | 1`, `opt-level = 0..=3`,
-  `verify = "runtime" | "auto" | "static" | "proof" | "thorough"`). Вказівка
+  `verify = "auto" | "runtime" | "proof" | "thorough" | "certified"`). Вказівка
   `tier = 1` автоматично обирає кешоване виконання Tier-1 AOT без прапорця `--aot`.
+- `[run]`: типові параметри виконання, зокрема `default-permissions = [...]`, що
+  об'єднуються з `permissions` і прапорцями CLI `--allow`.
 
 ---
 

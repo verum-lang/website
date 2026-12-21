@@ -4,7 +4,7 @@ title: Verum Studio
 description: "Ein browserbasierter grafischer Arbeitsbereich für lokales und Remote-Node-Editing von Verum, interaktives VBC-Debugging, Proof Infoview, CBGR-Heraufstufung, Checkpoints und geprüfte Agenten-Zusammenarbeit."
 locale: "de"
 canonicalId: "tooling/studio"
-canonicalSha256: "15ca245e78b6c929"
+canonicalSha256: "2bbcbf8da3ab3b74"
 slug: "/de/docs/tooling/studio"
 ---
 
@@ -60,7 +60,7 @@ wie das Hosting auf entfernten Entwicklungs-, Build- oder GPU-Servern:
 | `--host <IP_OR_HOST>` | `VERUM_STUDIO_HOST` | `127.0.0.1` | Schnittstellen-IP oder Hostname für das Binding (`127.0.0.1`, `::1`, `0.0.0.0`, `::` oder eine spezifische LAN-/WireGuard-/Tailscale-IP). |
 | `--port <PORT>` | — | `0` | Expliziter TCP-Listen-Port für entfernte Knoten, Reverse-Proxys oder Container (`0` wählt einen freien Port). |
 | `--public-origin <ORIGIN>` (wiederholbar) | `VERUM_STUDIO_PUBLIC_ORIGIN` (kommagetrennt) | *(keiner)* | Zulässige `Host`- und `Origin`-Header hinter einem HTTPS-Reverse-Proxy festlegen (z. B. `https://studio.node1.example.com`). |
-| `--token <TOKEN>` | `VERUM_STUDIO_TOKEN` | *(generiert)* | Optionales vorab geteiltes Sitzungstoken (`>= 24` Zeichen). Bei Weglassen erzeugt Studio beim Start ein frisches 256-Bit-CSPRNG-Token. |
+| `--token <TOKEN>` | `VERUM_STUDIO_TOKEN` | *(generiert)* | Optionales vorab geteiltes Sitzungstoken (`>= 24` druckbare Zeichen ohne Leerzeichen). Bei Weglassen erzeugt Studio beim Start ein frisches 256-Bit-CSPRNG-Token. |
 
 Standardmäßig bindet Studio mit striktem DNS-Rebinding-Schutz an `127.0.0.1`
 und akzeptiert sowohl `127.0.0.1:<port>` als auch `localhost:<port>`, was
@@ -105,6 +105,24 @@ Studio pinnt sowohl `Host` als auch `Origin` auf die deklarierten öffentlichen
 Origins und sendet automatisch `X-Accel-Buffering: no` auf seinem
 Server-Sent-Events-Stream (`GET /events`), damit Reverse-Proxys Live-Updates
 ohne Pufferung ausliefern.
+
+**4. Wildcard-Interface-Bindung (`0.0.0.0` oder `::`) für Container oder Remote-Nodes:**
+
+```bash
+verum studio /srv/project \
+  --host 0.0.0.0 \
+  --port 7788 \
+  --token "$VERUM_STUDIO_TOKEN"
+```
+
+Bei Bindung an eine Wildcard-Adresse ohne `--public-origin` akzeptiert Studio
+jeden syntaktisch gültigen `Host`-Header, sofern der `Origin`-Header des
+Browsers exakt demselben Host und Port entspricht. Geben Sie `--public-origin`
+an, um `Host` und `Origin` auf bestimmte öffentliche Endpunkte einzuschränken.
+Beim Start gibt Studio die Zugriffs-URL mit Token aus
+(`http://<bind>/#<token>` bzw. `<public-origin>/#<token>` zusammen mit
+`Listening on: http://<bind>`) und weist bei Bindung außerhalb von Loopback auf
+die Absicherung des Transports hin.
 
 :::caution{title="Sicherheits- und Ausführungsgrenzen"}
 Zeitkonstante Bearer-Token-Authentifizierung ist bei jeder `/api`- und

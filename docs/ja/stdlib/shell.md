@@ -6,7 +6,7 @@ status: regression-only
 slug: "/ja/docs/stdlib/shell"
 locale: "ja"
 canonicalId: "stdlib/shell"
-canonicalSha256: "9e03e9af71b3c478"
+canonicalSha256: "d3ec98418db3d1c6"
 ---
 
 # `core.shell` — 型付きシェルスクリプト {#core-shell-typed-shell-scripting}
@@ -32,7 +32,7 @@ mount core.shell.*;
 - `Transducer<A,B>` — 合成可能なストリーム演算子
 - `GitCmd` / `DockerCmd` — 型付きコマンド DSL
 - `cp` / `mv` / `rm` / `mkdir_p` / `cat` / `write` / `which` — 組み込み操作
-- `Fd` / `TempFile` / `FileLock` — CBGR 管理リソース
+- `ShellFd` / `TempFile` / `FileLock` / `SharedFd` — CBGR 管理リソース
 - `ShellContext` / `PermissionSet` / `MockLayer` — DI プリミティブ
 - `Escaper` / `ShellEscape` / `ShellRaw` — エスケーププロトコル
 - `ShellResult` / `ShellError` — 戻り値型 / エラー型
@@ -73,24 +73,27 @@ mount core.shell.*;
 ## 3. タグ付きリテラルによるシェルディスパッチ {#3-tagged-literal-shell-dispatch}
 
 ```verum
-let users = sh#"awk -F: '{print $1}' /etc/passwd"?;
-let count = sh#"echo {users.len()} users"?;
+let passwd = sh#"awk -F: '{print $1}' /etc/passwd".run_check().await?;
+let users = passwd.lines();
+let count_str = f"{users.len()}";
+let summary = sh#"echo ${count_str} users".run_check().await?;
 ```
 
-`sh#"..."` はパーサーレベルです。内容は *コンパイル時に* プロジェクトのエスケープポリシーに対して検証され、式展開（`{expr}`）は周囲のスコープを通じて型検査されます。実行時の文字列連結は行われないため、インジェクションは構造的に不可能です。
+`sh#"..."` は即座に実行せず `ShellCommand` 値を構築します。実行するには `.run().await` または `.run_check().await?` を呼び出します。すべての `${expr}` 展開は `Escaper` / `ShellEscape` を通じて自動エスケープされ、埋め込まれた値は安全な単一シェルトークンとして保たれます。信頼済みシェル構文を意図的に展開する場合のみ、`unsafe` ブロック内で `$unsafe{expr}` を使用してください。
 
 ## 4. 型付きパイプライン + トランスデューサ {#4-typed-pipelines-transducers}
 
 ```verum
-let result: Pipeline<Text, List<Int>> = pipeline()
-    | filter(|line| !line.starts_with("#"))
-    | map(|line| parse_int(line))
-    | collect();
+let pipe = pipeline()
+    .with_command("cat metrics.txt")
+    .with_filter(|line| !line.starts_with("#"))
+    .with_map(|line| line.trim().to_text())
+    .with_take(10);
 
-result.run(stdin)?
+let result = pipe.run().await?;
 ```
 
-各ステージは `Pipeline<A,B>` パラメータに入出力型を保持します。`core.base.iterator.Transducer<A, B>` は `B` 上のリデューサを `A` 上のリデューサに変換します。各呼び出しでアキュムレータ型を選択できます。
+`pipeline()` は `Pipeline<Text, Text>` を返します。コマンドステージはシェルパイプ（`|`）で連結され、行ステージ（`with_filter`、`with_map`、`with_take`、`with_drop`、`with_transducer`）は捕捉した標準出力に対して宣言順で実行されます。`core.base.iterator.Transducer<A, B>` は `B` 上のリデューサを `A` 上のリデューサに変換します。各呼び出しでアキュムレータ型を選択できます。
 
 `core.shell.transducer.transduce_into(xs, transform, initial, sink)` はリストを入力順に消費します。恒等変換は各要素をシンクへ渡します。`ReduceResult.Reduced(acc)` を返すと次の要素の前に停止します。空リストはシンクを呼び出さずに初期アキュムレータを返します。
 
@@ -125,7 +128,7 @@ let log = sh(&cmd.render()).await.ok()?;
 
 let build = DockerCmd.Build {
     context:    PathBuf.from("."),
-    tag:        DockerImage.parse("myapp:latest"),
+    tag:        DockerImage.parse("myapp:latest")?,
     file:       Maybe.Some(PathBuf.from("./Dockerfile")),
     target:     Maybe.None,
     no_cache:   false,
@@ -134,15 +137,15 @@ let build = DockerCmd.Build {
 let img = sh(&build.render()).await.ok()?;
 ```
 
-この DSL の価値は **レンダリング** にあります。すべてのフィールドはホストのクォートルールを通るため（`render_for(flav)` で別の `ShellFlavour` を選択可能）、スペースやクォートを含むブランチ名やタグが引数から脱出することはありません。各メソッド（フィールド）はフラグに対応しており、スペルミスのフラグは存在しないため、タイプミスはコンパイル時に検出されます。
+この DSL の価値は **レンダリング** にあります。すべてのフィールドはホストのクォートルールを通るため（`render_for(flav)` で別の `ShellFlavour` を選択可能）、スペースやクォートを含むブランチ名やタグが引数から脱出することはありません。各バリアントのフィールドは型付きのフラグまたはオペランドに対応しており、スペルミスの名前はコンパイルエラーとして検出されます。
 
 ## 6. CBGR 管理リソース {#6-cbgr-managed-resources}
 
-`Fd`、`TempFile`、`FileLock` は CBGR Tier 0 参照です。開くと割り当てられ、スコープを抜けると適切なクリーンアッププリミティブ（`close(2)`、`unlink(2)`、`flock(LOCK_UN)`）で解放されます。`defer` の定型句は不要です。
+`ShellFd`、`TempFile`、`FileLock`、`SharedFd` はそれぞれの OS ハンドルを所有し、スコープ終了時のドロップで自動的に解放（`close`、`unlink`、アドバイザリロック解除）するため、`defer` の定型句は不要です。
 
 ```verum
 {
-    let lock: FileLock = file_lock("/var/lock/myapp")?;
+    let lock: FileLock = FileLock.lock_exclusive(&Path.from_str("/var/lock/myapp"))?;
     // `lock` の生存期間中は排他ロックを保持
     do_critical_work();
 }  // ここでロックは自動的に解放されます
@@ -169,7 +172,7 @@ fn main() {
 
 `with_net` は完全一致ホスト、ワイルドカードドメイン、および IPv4 または IPv6 ネットワークに使用します。`*.example.invalid:443` や `[::1]:22` のようにポートを付加してルールを制限できます。ポート 0 を渡した呼び出し元はホストのみの検査を要求します。
 
-`core.shell.permissions.parse_frontmatter` は `// !@permission(...)` ディレクティブを読み取り、deny-all ポリシーから始めて列挙された許可を収集します。ディレクティブのないスクリプトには `PermissionSet.unrestricted()` が与えられます。
+`core.shell.permissions.parse_frontmatter` は `// !@permission(...)` ディレクティブを読み取り、deny-all ポリシーから始めて列挙された許可を収集します。ディレクティブのないスクリプトには `PermissionSet.unrestricted()` が与えられます。Tier 0 と Tier 1 AOT にわたり CLI が強制するスクリプト権限には、`// /// script` TOML の `permissions = [...]` フロントマターと `verum run --allow` / `--deny-all` を使用してください（[スクリプトモード](../getting-started/script-mode.md#frontmatter) を参照）。
 
 ## 8. MockLayer — テスト可能なシェルスクリプト {#8-mocklayer-testable-shell-scripts}
 

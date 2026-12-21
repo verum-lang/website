@@ -3,7 +3,7 @@ title: Scripts shell
 description: "Scripts shell de qualité production avec échappement sûr vis-à-vis des types, concurrence structurée, DSL de commandes typés et vérification."
 locale: "fr"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "3549bc84aaf56024"
+canonicalSha256: "a3f074e93c2d0ec4"
 slug: "/fr/docs/cookbook/shell-scripting"
 ---
 
@@ -19,7 +19,7 @@ mount core.shell.*;
 ```
 
 Cela met à portée l'exécuteur (`run`, `sh`, `Executor`), les aides à la concurrence
-structurée (`background`, `parallel`, `nursery`), la diffusion en continu (`stream_lines`),
+structurée (`background`, `parallel`, `parallel_bounded`, `fail_fast`, `fanout`), la diffusion en continu (`stream_lines`),
 les DSL de commandes typés (`git`, `docker`, `kubectl`), les primitives intégrées (`cp`, `which`,
 `mkdir_p`), les invites interactives (`input`, `confirm`, `password`), les indicateurs de
 progression (`Progress`, `Spinner`), ainsi que les aides de configuration à types de raffinement.
@@ -66,7 +66,7 @@ async fn tail_service_errors() -> Result<(), ShellError> using [ShellContext] {
 async fn show_current_commit() -> Result<(), ShellError> using [ShellContext] {
     let result = sh#"git rev-parse --short HEAD".run_check().await?;
     let hash: Text = result.text();      // stdout, espaces de bord supprimés
-    println(&f"current commit: {hash}");
+    print(f"current commit: {hash}");
     Result.Ok(())
 }
 ```
@@ -100,7 +100,7 @@ disponible de manière générale est `core.encoding.json.parse`, qui renvoie un
 ```verum
 mount core.encoding.json.{parse, JsonValue, JsonError};
 
-type Pod is { name: Text, ready: Bool }
+type Pod is { name: Text, ready: Bool };
 
 async fn pod_count() -> Result<Int, ShellError> using [ShellContext] {
     let result = sh#"kubectl get pods -o json".run_check().await?;
@@ -141,7 +141,7 @@ async fn ci() using [ShellContext] {
 
 ```verum
 async fn tail_logs() using [ShellContext] {
-    for await line in stream_lines("journalctl -u myservice -f") {
+    for await line in stream_lines(&"journalctl -u myservice -f".into()) {
         let line = line?;
         if line.contains("FATAL") { alert(&line).await; }
     }
@@ -153,12 +153,12 @@ Pour les producteurs très rapides, utilisez la variante bornée avec une politi
 ```verum
 let mut stream = stream_lines_bounded(
     &"vmstat 1".into(),
-    StreamConfig.lossy(buffer: 16),
+    StreamConfig.lossy(16),
 ).await?;
 stream.for_each(|line| {
     update_metrics(line);
     true
-}).await;
+}).await?;
 ```
 
 ### Annulation avec délai de grâce {#cancellation-with-grace-period}
@@ -166,8 +166,8 @@ stream.for_each(|line| {
 ```verum
 let token = CancellationToken.with_timeout(d#"30s");
 match sh_with_cancel(&"./long-task.sh".into(), &token, d#"5s").await {
-    Ok(r)  => println(&r.text()),
-    Err(ShellError.Cancelled { reason, .. }) => println(&f"stopped: {reason}"),
+    Ok(r)  => print(r.text()),
+    Err(ShellError.Cancelled { reason, .. }) => print(f"stopped: {reason}"),
     Err(e) => die(&f"{e}", 1),
 }
 ```
@@ -179,7 +179,7 @@ puis escalade vers `SIGKILL` — conformément aux conventions standard d'arrêt
 
 ```verum
 let exec = Executor.new()
-    .with_retry(RetryPolicy.simple(5))
+    .with_retry(ShellRetryPolicy.simple(5))
     .with_timeout(d#"30s");
 let result = exec.run_idempotent(&"./flaky-deploy.sh".into(), []).await?;
 ```
@@ -309,40 +309,63 @@ fn download_finished(spinner: Spinner, bytes: Int) -> SpinnerStop {
 
 ## Permissions (en-tête) {#permissions-frontmatter}
 
-Ajoutez une liste d'autorisations explicite en haut de tout script `.vr`. La porte de
-permissions à l'exécution refuse tout ce qui n'est pas déclaré :
+Pour les scripts Verum autonomes exécutés via `verum` ou `verum run`, déclarez
+les autorisations appliquées à l'exécution dans un bloc de métadonnées TOML
+`// /// script` (et étendez-les ou remplacez-les avec `--allow`, `--allow-all`
+ou `--deny-all`) :
 
 ```verum
 #!/usr/bin/env verum
+// /// script
+// permissions = ["run=git,kubectl", "fs:read=/etc/kube", "net=api.github.com:443"]
+// ///
+
+mount core.shell.*;
+
+let status = sh#"git status".run_check().await?;
+print(status.text());
+```
+
+Consultez [Mode script — Bac à sable par permissions](../getting-started/script-mode.md#frontmatter)
+pour la grammaire complète des permissions CLI en Tier 0 et Tier 1 AOT.
+
+Au niveau bibliothèque, `core.shell.permissions.parse_frontmatter` et
+`bootstrap_from_file` analysent également les directives `// !@permission(...)`
+en un `PermissionSet` / `ShellContext` interrogeable directement (`check_run`,
+`check_fs_read`, `check_fs_write`, `check_net`, `check_env`) :
+
+```verum
 // !@permission(run: ["git", "kubectl"])
 // !@permission(fs_read: ["/etc/kube/*"])
 // !@permission(net: ["api.github.com:443"])
 
 mount core.shell.*;
 
-async fn main() -> Result<(), ShellError> using [ShellContext] {
-    let ctx = bootstrap_from_file(&PathBuf.from("script.vr").as_path())?;
-    provide ShellContext = ctx;
-    sh#"git status".run_check().await?;     // OK — `git` est autorisé
-    sh#"curl ...".run_check().await?;       // PermissionDenied à l'exécution
-    Result.Ok(())
+fn load_shell_policy() -> Result<ShellContext, ShellError> {
+    bootstrap_from_file(&PathBuf.from("script.vr").as_path())
 }
 ```
 
 ## Testabilité — contexte simulé {#testability-mock-context}
 
-Testez unitairement vos scripts sans lancer de processus réels :
+Construisez des réponses simulées `ShellContext.mock([...])` pour tester la
+logique shell sans lancer de processus réels :
 
 ```verum
 @test
-async fn deploy_runs_kubectl_in_order() {
-    provide ShellContext = ShellContext.mock([
+fn mock_context_records_responses() {
+    let ctx = ShellContext.mock([
         MockResponse.success("kubectl apply".into(), "created".into()),
         MockResponse.success("kubectl rollout".into(), "rolled out".into()),
     ]);
-    deploy_v2(&config).await?;
+    // Transmettez `ctx` explicitement aux fonctions testées ;
+    // `provide ShellContext = ctx` n'est pas encore relié à la
+    // répartition de `sh()` / `sh_check()` dans `core.shell.exec`.
 }
 ```
+
+Voir [stdlib → shell (`MockLayer`)](../stdlib/shell.md#8-mocklayer-testable-shell-scripts)
+pour les limites actuelles de la répartition de `ShellContext`.
 
 ## Voir aussi {#see-also}
 

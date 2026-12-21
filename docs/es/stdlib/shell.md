@@ -6,7 +6,7 @@ status: regression-only
 slug: "/es/docs/stdlib/shell"
 locale: "es"
 canonicalId: "stdlib/shell"
-canonicalSha256: "9e03e9af71b3c478"
+canonicalSha256: "d3ec98418db3d1c6"
 ---
 
 # `core.shell` — scripting de shell tipado {#core-shell-typed-shell-scripting}
@@ -32,7 +32,7 @@ Tras esta única línea `mount`, el llamador tiene acceso a:
 - `Transducer<A,B>` — operadores de flujo componibles
 - `GitCmd` / `DockerCmd` — DSLs de comandos tipados
 - `cp` / `mv` / `rm` / `mkdir_p` / `cat` / `write` / `which` — funciones integradas
-- `Fd` / `TempFile` / `FileLock` — recursos gestionados por CBGR
+- `ShellFd` / `TempFile` / `FileLock` / `SharedFd` — recursos gestionados por CBGR
 - `ShellContext` / `PermissionSet` / `MockLayer` — primitivas de inyección de dependencias
 - `Escaper` / `ShellEscape` / `ShellRaw` — protocolo de escape
 - `ShellResult` / `ShellError` — tipos de retorno y de error
@@ -73,24 +73,37 @@ Un llamador en otro módulo puede construir una variante de `ShellError` o vincu
 ## 3. Despacho de shell mediante literal etiquetado {#3-tagged-literal-shell-dispatch}
 
 ```verum
-let users = sh#"awk -F: '{print $1}' /etc/passwd"?;
-let count = sh#"echo {users.len()} users"?;
+let passwd = sh#"awk -F: '{print $1}' /etc/passwd".run_check().await?;
+let users = passwd.lines();
+let count_str = f"{users.len()}";
+let summary = sh#"echo ${count_str} users".run_check().await?;
 ```
 
-`sh#"..."` opera a nivel de analizador sintáctico: el contenido se valida contra la política de escape del proyecto *en tiempo de compilación*, y la interpolación (`{expr}`) se comprueba por tipos a través del ámbito circundante. No hay concatenación de cadenas en tiempo de ejecución; la inyección es estructuralmente imposible.
+`sh#"..."` construye un valor `ShellCommand` sin ejecutarlo de inmediato; llama
+a `.run().await` o `.run_check().await?` para ejecutarlo. Cada interpolación
+`${expr}` se escapa automáticamente a través de `Escaper` / `ShellEscape` para
+que los valores incrustados permanezcan como un único argumento seguro de shell.
+Usa `$unsafe{expr}` dentro de un bloque `unsafe` solo cuando desees insertar
+sintaxis de shell de confianza de forma deliberada.
 
 ## 4. Tuberías tipadas + transductores {#4-typed-pipelines-transducers}
 
 ```verum
-let result: Pipeline<Text, List<Int>> = pipeline()
-    | filter(|line| !line.starts_with("#"))
-    | map(|line| parse_int(line))
-    | collect();
+let pipe = pipeline()
+    .with_command("cat metrics.txt")
+    .with_filter(|line| !line.starts_with("#"))
+    .with_map(|line| line.trim().to_text())
+    .with_take(10);
 
-result.run(stdin)?
+let result = pipe.run().await?;
 ```
 
-Cada etapa transporta sus tipos de entrada y salida en el parámetro `Pipeline<A,B>`. Un `core.base.iterator.Transducer<A, B>` transforma un reductor sobre `B` en un reductor sobre `A`. Cada llamada elige su tipo de acumulador.
+`pipeline()` devuelve un `Pipeline<Text, Text>` cuyas etapas de comando se unen
+con tuberías de shell (`|`) y cuyas etapas de línea (`with_filter`, `with_map`,
+`with_take`, `with_drop`, `with_transducer`) se ejecutan en orden declarado
+sobre la salida estándar capturada. Un `core.base.iterator.Transducer<A, B>`
+transforma un reductor sobre `B` en un reductor sobre `A`. Cada llamada elige
+su tipo de acumulador.
 
 `core.shell.transducer.transduce_into(xs, transform, initial, sink)` consume la lista en orden de entrada. La transformación identidad pasa cada elemento al sumidero (`sink`). Devolver `ReduceResult.Reduced(acc)` detiene el proceso antes del siguiente elemento. Una lista vacía devuelve el acumulador inicial sin llamar al sumidero.
 
@@ -125,7 +138,7 @@ let log = sh(&cmd.render()).await.ok()?;
 
 let build = DockerCmd.Build {
     context:    PathBuf.from("."),
-    tag:        DockerImage.parse("myapp:latest"),
+    tag:        DockerImage.parse("myapp:latest")?,
     file:       Maybe.Some(PathBuf.from("./Dockerfile")),
     target:     Maybe.None,
     no_cache:   false,
@@ -134,15 +147,17 @@ let build = DockerCmd.Build {
 let img = sh(&build.render()).await.ok()?;
 ```
 
-El valor del DSL reside en el RENDERIZADO: cada campo pasa por las reglas de entrecomillado del host (`render_for(flav)` selecciona un `ShellFlavour` diferente), por lo que un nombre de rama o una etiqueta que contenga un espacio o una comilla no puede escapar de su argumento. Cada método o campo corresponde a una opción; las opciones mal escritas no existen en el tipo, de modo que los errores tipográficos afloran en tiempo de compilación.
+El valor del DSL reside en el RENDERIZADO: cada campo pasa por las reglas de entrecomillado del host (`render_for(flav)` selecciona un `ShellFlavour` diferente), por lo que un nombre de rama o una etiqueta que contenga un espacio o una comilla no puede escapar de su argumento. Cada campo de variante corresponde a una opción o operando tipado, de modo que los nombres mal escritos producen errores en tiempo de compilación.
 
 ## 6. Recursos gestionados por CBGR {#6-cbgr-managed-resources}
 
-`Fd`, `TempFile` y `FileLock` son referencias CBGR de Nivel 0: abrir asigna el recurso y salir del ámbito lo desasigna con la primitiva de limpieza correcta (`close(2)`, `unlink(2)`, `flock(LOCK_UN)`). No hay ceremonia de `defer`.
+`ShellFd`, `TempFile`, `FileLock` y `SharedFd` son propietarios de sus
+descriptores del sistema operativo y los liberan automáticamente al soltarse
+(`close`, `unlink`, desbloqueo consultivo) sin ceremonia de `defer`.
 
 ```verum
 {
-    let lock: FileLock = file_lock("/var/lock/myapp")?;
+    let lock: FileLock = FileLock.lock_exclusive(&Path.from_str("/var/lock/myapp"))?;
     // bloqueo exclusivo mantenido durante la vida útil de `lock`
     do_critical_work();
 }  // el bloqueo se libera aquí automáticamente
@@ -169,7 +184,7 @@ Use `with_fs_read` y `with_fs_write` para reglas de ruta. Ambas comprobaciones c
 
 Use `with_net` para hosts exactos, dominios con comodín y redes IPv4 o IPv6. Añada un puerto para restringir una regla, por ejemplo `*.example.invalid:443` o `[::1]:22`. Un llamador que pasa el puerto cero solicita una comprobación solo de host.
 
-`core.shell.permissions.parse_frontmatter` lee directivas `// !@permission(...)`, comenzando con una política de denegación total y recopilando las concesiones listadas. Un script sin directiva recibe `PermissionSet.unrestricted()`.
+`core.shell.permissions.parse_frontmatter` lee directivas `// !@permission(...)`, comenzando con una política de denegación total y recopilando las concesiones listadas. Un script sin directiva recibe `PermissionSet.unrestricted()`. Para permisos de script aplicados por la CLI en Tier 0 y Tier 1 AOT, utiliza el bloque TOML `// /// script` con `permissions = [...]` y `verum run --allow` / `--deny-all` (consulta [Modo script](../getting-started/script-mode.md#frontmatter)).
 
 ## 8. `MockLayer` — scripts de shell comprobables mediante pruebas {#8-mocklayer-testable-shell-scripts}
 

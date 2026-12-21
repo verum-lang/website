@@ -4,7 +4,7 @@ title: "命令行界面 (CLI)"
 description: "Verum 文档：命令行界面 (CLI)。"
 locale: "zh"
 canonicalId: "tooling/cli"
-canonicalSha256: "5f729106983dd55a"
+canonicalSha256: "62db1aeb2e819bc0"
 slug: "/zh/docs/tooling/cli"
 ---
 
@@ -27,8 +27,9 @@ verum deps list [--tree]
 
 ```bash
 verum build [--release] [--target TRIPLE] [--lto thin|full] [--timings]
-verum run [PATH] [--interp | --aot] [-- args...]
-verum check [PATH] [--workspace] [--parse-only]
+verum run [PATH] [-e EXPR] [--interp | --aot | --tier interpret|aot|check] \
+          [--allow SCOPE]... [--allow-all | --deny-all] [-- args...]
+verum check [PATH] [--workspace] [--parse-only] [--script]
 verum test  [--filter STR] [--exact] [--skip PAT] [--include-ignored] \
             [--ignored] [--list] [--interp | --aot] \
             [--format pretty|terse|json|junit|tap|sarif] \
@@ -38,7 +39,7 @@ verum bench [--filter STR] [--interp | --aot] \
             [--min-samples N] [--max-samples N] [--sample-size N] \
             [--save-baseline NAME | --baseline NAME] \
             [--noise-threshold PCT] [--format table|json|csv|markdown]
-verum watch [<command>] [--clear]
+verum watch [<command|script.vr>] [--clear] [--aot] [-- args...]
 ```
 
 `verum run app.vr` 默认使用解释器。使用 `verum run` 或 `verum run ./my-project` 运行项目时，会读取清单中的 `[codegen].tier`（默认值为 `"aot"`）。传递 `--interp` 或 `--aot` 可显式选择后端；`--tier interpret` 与 `--tier aot` 为等效的命名选择器。`--release` 会更改构建设置，而不会覆盖所选后端。优先级与配置详见[执行模式](/zh/docs/architecture/runtime-tiers#selecting-the-execution-mode)。
@@ -47,17 +48,19 @@ verum watch [<command>] [--clear]
 
 ### 脚本调用 {#script-invocation}
 
-**单文件脚本**使用 `#!` shebang 行，以便在不包裹 `fn main()` 的情况下支持顶层语句。直接调用 `verum file.vr`（不带 `run` 子命令）与 `./file.vr` 直接执行均使用同一个单文件运行器，并默认采用解释器。若要将脚本编译为原生代码，请使用 `verum run --aot file.vr`；shebang 仍然会启用脚本解析。
+**单文件脚本**使用 `#!` shebang 行或内联 `// /// script` 元数据块，以便在不包裹 `fn main()` 的情况下支持顶层语句。直接调用 `verum file.vr`（不带 `run` 子命令）与 `./file.vr` 直接执行均要求第 0 字节处带有 `#!` shebang，并默认采用解释器。若要将脚本编译为原生代码，请使用 `verum run --aot file.vr`（或在 `// /// script` 中设置 `[profile] tier = 1`）；脚本头部同样会启用脚本解析。快速单行脚本或管道可使用 `verum -e '<code_or_expr>'` 或通过 `verum -` 从标准输入读取源码。
 
 ```bash
 $ cat hello.vr
 #!/usr/bin/env verum
 print("hello");
-$ ./hello.vr        # 操作系统级 shebang 执行（需先 chmod +x）
-$ verum hello.vr    # 裸调用，不带 `run`
+$ ./hello.vr                    # 操作系统级 shebang 执行（需先 chmod +x）
+$ verum hello.vr                # 裸调用，不带 `run`（需要 #!）
+$ verum -e '21 * 2'             # 内联表达式（自动输出 42）
+$ echo 'print(42);' | verum -   # 从标准输入执行脚本
 ```
 
-缺少 shebang 的 `.vr` 文件必须使用显式的 `verum run` 形式——裸简写会给出可操作的提示，指回 `verum run`。完整契约、退出码传播与路线图见 **[快速入门 → 脚本模式](/zh/docs/getting-started/script-mode)**。
+缺少 shebang 的 `.vr` 文件必须使用显式的 `verum run` 形式——裸简写会给出可操作的提示，指回 `verum run`。完整契约、frontmatter 架构与退出码传播见 **[快速入门 → 脚本模式](/zh/docs/getting-started/script-mode)**。
 
 #### 权限标志 {#permission-flags}
 
@@ -495,8 +498,12 @@ verum diagnose clean [--yes]
 
 ```bash
 verum repl [--preload FILE] [--skip-verify]
-verum studio [DIRECTORY] [--port PORT] [--codex PATH] [--proof PATH]
+verum studio [WORKSPACE] [--host IP_OR_HOST] [--port PORT] \
+             [--public-origin ORIGIN]... [--token TOKEN] \
+             [--codex PATH] [--agy PATH] [--proof PATH]
 ```
+
+`verum studio`（别名 `verum playground`）默认绑定 `--host 127.0.0.1` 与 `--port 0`（自动选择临时端口）。在远程节点、局域网/VPN 或 HTTPS 反向代理后托管时，请配置 `--host`（`VERUM_STUDIO_HOST`）、`--port`、`--public-origin`（`VERUM_STUDIO_PUBLIC_ORIGIN`）以及可选的预共享 `--token`（`VERUM_STUDIO_TOKEN`，不少于 24 个非空白可打印字符）。Bearer 令牌认证始终强制启用；绑定到回环之外时请通过 HTTPS 反向代理、WireGuard/Tailscale 或 SSH 端口转发终结 TLS。详见 **[Verum Studio — 本地与远程节点托管](./studio.md#local-and-remote-node-hosting)**。
 
 ## 打包 {#packaging}
 

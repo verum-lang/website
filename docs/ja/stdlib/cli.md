@@ -1,12 +1,12 @@
 ---
 sidebar_position: 30
 title: "core.cli — 宣言的 CLI フレームワーク"
-description: "Verum 流のコマンドラインツール構築：型付き引数プロトコル（FromArg / ValueEnum）、流暢な App.new ビルダー、コンビネータベースのパーサー、もしかして（did-you-mean）診断、sysexits 準拠の終了コード、および（Phase 1）宣言的 @command derive。"
+description: "Verum 流のコマンドラインツール構築：型付き引数プロトコル（FromArg / ValueEnum）、流暢な AppBuilder.new ビルダー、コンビネータベースのパーサー、もしかして（did-you-mean）診断、sysexits 準拠の終了コード、および宣言的 @command 構文。"
 status: regression-only
 slug: "/ja/docs/stdlib/cli"
 locale: "ja"
 canonicalId: "stdlib/cli"
-canonicalSha256: "8668b37157cb01bf"
+canonicalSha256: "d8f296fb2ace661d"
 ---
 
 # `core.cli` — 宣言的 CLI フレームワーク {#core-cli-declarative-cli-framework}
@@ -100,11 +100,11 @@ fn main(args: Args) -> ExitCode {
 }
 ```
 
-`@command` マクロはレコードのフィールドを検査し、それぞれの `@flag` / `@arg` / `@subcommand` アノテーションによって各フィールドを分類（フラグ / 位置引数 / サブコマンド）し、`core.cli.runtime` を駆動する `App<Args>` ビルダーチェーンを生成します。
+`@command` 属性は計画されている宣言的サーフェスを示すものであり、`core.cli.runtime` 向けに `CommandSpec` と `App` を生成する `AppBuilder` チェーンに対応します。
 
-## 3. ビルダー API — `App.new`（Phase 0） {#3-builder-api-app-new-phase-0}
+## 3. ビルダー API — `AppBuilder.new` {#3-builder-api-app-new-phase-0}
 
-プログラムによる仕様生成、動的なサブコマンド登録、カスタム補完ロジックなど、完全な制御が必要な場合はビルダーに降りてください。これは `@command` が展開される先の API です。
+プログラムによる仕様生成、動的なサブコマンド登録、カスタム補完ロジックなど、完全な制御が必要な場合は `AppBuilder` を使ってコマンドツリーを直接構築します。
 
 ビルダーは `AppBuilder` であり、コマンド名と 1 行の説明を一緒に受け取ります — `.about(…)` ステップはありません。フラグが値を取るかスイッチかは `.takes_value()` ビルダーではなくコンストラクタ（`FlagSpec.value` 対 `FlagSpec.switch`）によって選択され、すべての仕様コンストラクタは第 2 引数としてヘルプテキストを受け取ります。
 
@@ -133,10 +133,6 @@ let app = App.from_spec(spec);
     ArgSpec.required(name, help)   ArgSpec.optional(name, help)
     ArgSpec.variadic(name, help)
     FlagSpec.switch(long, help)    FlagSpec.value(long, help)
-
-:::caution{title="Tier 0 ではまだ動作しません"}
-`CommandSpec.new` は `settings` フィールドを `Default.default()` で初期化しますが、その呼び出しがフィールドの宣言された型ではなくプログラム全体の「名前」でディスパッチされるため、`GitRevision.default` に着地してパニックします。したがって、現在のところ `AppBuilder.new(…)` はインタプリタ内で戻ることができません。上記の形状は `implement` ブロックから読み取ったものであり、ディスパッチが修正された後の API の姿です。
-:::
 
 `App` はいくつかの方法で呼び出すことができます。
 
@@ -196,24 +192,24 @@ fn main() {
 
 | モジュール | 目的 |
 |---|---|
-| `core.cli.spec`         | `CommandSpec`, `ArgSpec`, `FlagSpec`, `Group`, `Arity` |
+| `core.cli.spec`         | `CommandSpec`, `ArgSpec`, `FlagSpec`, `ArgGroup`, `Arity` |
 | `core.cli.types`        | `FromArg`, `ValueEnum`, `ArgKind` プロトコル |
-| `core.cli.error`        | `ParseError`, `ParseDiagnostic` |
-| `core.cli.parser`       | コンビネータベースの argv パーサー（`Parser<A>`） |
+| `core.cli.error`        | `ParseError`, `ParseDiagnostic`, `ExitCode` |
+| `core.cli.parser`       | コンビネータベースの argv パーサー（`Parser<A>`, `parse_argv`） |
 | `core.cli.help`         | 適応型ヘルプレンダラ（`core.term.style` を使用） |
-| `core.cli.builder`      | 流暢な `App.new(…)` チェーン |
-| `core.cli.runtime`      | `App<E>` ランタイム + ディスパッチャ |
-| `core.cli.derive`       | `@command` derive マクロサポート |
+| `core.cli.builder`      | 流暢な `AppBuilder.new(…)` チェーン |
+| `core.cli.runtime`      | `App` ランタイム + `HandlerContext` ディスパッチャ |
+| `core.cli.derive`       | `@command` derive メタデータサポート |
 | `core.cli.completion`   | シェル補完スクリプト生成（bash, zsh, fish, powershell） |
 | `core.cli.manpage`      | `man(1)` 形式レンダラ |
 | `core.cli.config`       | XDG スタイルの設定ファイル解決 |
-| `core.cli.frontmatter`  | `verum` スクリプトスタイル向けの YAML / TOML フロントマター解析 |
-| `core.cli.permissions`  | `--allow=…` / `--deny=…` ケイパビリティ解決 |
+| `core.cli.frontmatter`  | ライブラリ CLI 向け `//! ---` TOML サブセットメタデータパーサー |
+| `core.cli.permissions`  | 粗粒度 `Permission` / `PermissionPolicy` コマンド検査 |
 | `core.cli.repl`         | インタラクティブ REPL ホスト |
-| `core.cli.plugin`       | プラグイン検出（ドロップイン `verum-foo` バイナリ） |
-| `core.cli.json_schema`  | 任意の `App` 仕様の JSON スキーマエクスポート |
+| `core.cli.plugin`       | 明示的な `PluginManifest` / `PluginRegistry` モデル |
+| `core.cli.json_schema`  | 任意の `CommandSpec` の JSON スキーマエクスポート |
 | `core.cli.refinement`   | 篩型付き引数バリデータ（`Int { self > 0 }` など） |
-| `core.cli.testing`      | ゴールデン CLI テスト用の `@test` モードハーネス |
+| `core.cli.testing`      | `@test` 用パーサー・ファズ・スナップショットヘルパー |
 
 ## 6. 終了コード規律 {#6-exit-code-discipline}
 
@@ -244,31 +240,43 @@ Verum の CLI は BSD の `sysexits.h` ファミリに従います。`ExitCode` 
 
 ## 7. パーミッション統合 {#7-permissions-integration}
 
-`core.cli.permissions` は `--allow=<scope>[=<target>]` フラグファミリを実装します。これは Verum ランタイムが尊重するのと同じポリシー仕様を読み取るため（[スクリプトモードのパーミッション](../getting-started/script-mode.md)を参照）、CLI のサーフェスはスクリプトと同一になります。
+`core.cli.permissions` は粗粒度の `Permission` ケイパビリティ（`FilesystemRead`、`FilesystemWrite`、`NetworkOutbound`、`NetworkInbound`、`ProcessSpawn`、`EnvRead`、`EnvWrite`、`RawSyscall(Text)`、`NoPerm`）、`PermissionPolicy` コンテナ（`unrestricted()`、`empty()`、`grant(...)`、`allows(...)`）、および `check_command(&spec, &required, &policy)` を定義します。
 
-```bash
-$ wave --allow=net=tcp:api.example.com:443 --count 3 Maxim
+```verum
+mount core.cli.permissions.{Permission, PermissionPolicy, check_command};
+mount core.cli.spec.CommandSpec;
+
+let cmd = CommandSpec.new("fetch", "Fetch remote data");
+let policy = PermissionPolicy.empty().grant(Permission.NetworkOutbound);
+assert(check_command(&cmd, &List.from([Permission.NetworkOutbound]), &policy).is_ok());
+assert(check_command(&cmd, &List.from([Permission.FilesystemWrite]), &policy).is_err());
 ```
 
-ケイパビリティ拒否は終了コード `143` で終了し、診断には拒否されたスコープが明記されます。
+`check_command` は不足している最初の権限名を記した `Result.Err(ParseError)` を返します。拒否をプロセス終了コードへ直接対応付けるアプリケーションでは `ExitCode.NoPerm`（`77`）を使用します。CLI が強制する `--allow=<scope>[=<targets>]` および `--deny-all` によるスクリプトサンドボックスについては [スクリプトモードのパーミッション](../getting-started/script-mode.md) を参照してください。
 
 ## 8. テスト {#8-testing}
 
-`core.cli.testing` は `@test` モードのハーネスを提供します。
+`core.cli.testing` はインプロセスの argv 解析、ファジング、スナップショット比較ヘルパー（`try_parse`、`argv_of`、`fuzz_one`、`snapshot_help`、`snapshot_text`、`SimResult`）を提供します。
 
 ```verum
+mount core.cli.builder.{AppBuilder, FlagBuilder};
+mount core.cli.spec.ArgSpec;
+mount core.cli.testing.{try_parse, argv_of, fuzz_one};
+
 @test
 fn parses_count_flag() {
-    let app = build_app();
-    let parsed = app.parse(List.from([
-        "wave", "Maxim", "--count", "3"
-    ])).unwrap();
-    assert_eq(parsed.count, 3);
-    assert_eq(parsed.name, Text.from("Maxim"));
+    let spec = AppBuilder.new("wave", "Greet")
+        .arg(ArgSpec.required("name", "Who to greet"))
+        .flag(FlagBuilder.value("count", "Repeat count").short('n').default("1").build())
+        .build();
+    let argv = argv_of(List.from(["Maxim", "--count", "3"]));
+    assert(try_parse(&spec, argv.clone()).is_ok());
+    let sim = fuzz_one(&spec, argv);
+    assert(sim.ok());
 }
 ```
 
-ゴールデン CLI テスト（CLI 呼び出しの stdout / stderr / 終了コードをチェックイン済みの参照出力と差分比較するテスト）は `core.cli.testing.GoldenSession` を通じてサポートされています。
+レンダリングされたヘルプ・補完・man ページ出力を期待文字列と差分比較するには `snapshot_help(&spec, &expected)` または `snapshot_text(&actual, &expected, &label)` を使用します。
 
 ## 9. プラグイン検出 {#9-plugin-discovery}
 

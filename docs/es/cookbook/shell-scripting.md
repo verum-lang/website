@@ -3,7 +3,7 @@ title: "Scripting de shell"
 description: "Scripts de shell con calidad de producción, escape seguro por tipos, concurrencia estructurada, DSL de comandos tipados y verificación."
 locale: "es"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "3549bc84aaf56024"
+canonicalSha256: "a3f074e93c2d0ec4"
 slug: "/es/docs/cookbook/shell-scripting"
 ---
 
@@ -19,7 +19,7 @@ mount core.shell.*;
 ```
 
 Esto pone en ámbito el ejecutor (`run`, `sh`, `Executor`), los auxiliares de
-concurrencia estructurada (`background`, `parallel`, `nursery`), flujo continuo
+concurrencia estructurada (`background`, `parallel`, `parallel_bounded`, `fail_fast`, `fanout`), flujo continuo
 (`stream_lines`), DSL de comandos tipados (`git`, `docker`, `kubectl`),
 funciones integradas (`cp`, `which`, `mkdir_p`), entradas interactivas
 (`input`, `confirm`, `password`), indicadores de progreso (`Progress`,
@@ -66,7 +66,7 @@ async fn tail_service_errors() -> Result<(), ShellError> using [ShellContext] {
 async fn show_current_commit() -> Result<(), ShellError> using [ShellContext] {
     let result = sh#"git rev-parse --short HEAD".run_check().await?;
     let hash: Text = result.text();      // stdout, recortado
-    println(&f"current commit: {hash}");
+    print(f"current commit: {hash}");
     Result.Ok(())
 }
 ```
@@ -101,7 +101,7 @@ recorres manualmente:
 ```verum
 mount core.encoding.json.{parse, JsonValue, JsonError};
 
-type Pod is { name: Text, ready: Bool }
+type Pod is { name: Text, ready: Bool };
 
 async fn pod_count() -> Result<Int, ShellError> using [ShellContext] {
     let result = sh#"kubectl get pods -o json".run_check().await?;
@@ -142,7 +142,7 @@ async fn ci() using [ShellContext] {
 
 ```verum
 async fn tail_logs() using [ShellContext] {
-    for await line in stream_lines("journalctl -u myservice -f") {
+    for await line in stream_lines(&"journalctl -u myservice -f".into()) {
         let line = line?;
         if line.contains("FATAL") { alert(&line).await; }
     }
@@ -155,12 +155,12 @@ desbordamiento:
 ```verum
 let mut stream = stream_lines_bounded(
     &"vmstat 1".into(),
-    StreamConfig.lossy(buffer: 16),
+    StreamConfig.lossy(16),
 ).await?;
 stream.for_each(|line| {
     update_metrics(line);
     true
-}).await;
+}).await?;
 ```
 
 ### Cancelación con periodo de gracia {#cancellation-with-grace-period}
@@ -168,8 +168,8 @@ stream.for_each(|line| {
 ```verum
 let token = CancellationToken.with_timeout(d#"30s");
 match sh_with_cancel(&"./long-task.sh".into(), &token, d#"5s").await {
-    Ok(r)  => println(&r.text()),
-    Err(ShellError.Cancelled { reason, .. }) => println(&f"stopped: {reason}"),
+    Ok(r)  => print(r.text()),
+    Err(ShellError.Cancelled { reason, .. }) => print(f"stopped: {reason}"),
     Err(e) => die(&f"{e}", 1),
 }
 ```
@@ -182,7 +182,7 @@ Unix.
 
 ```verum
 let exec = Executor.new()
-    .with_retry(RetryPolicy.simple(5))
+    .with_retry(ShellRetryPolicy.simple(5))
     .with_timeout(d#"30s");
 let result = exec.run_idempotent(&"./flaky-deploy.sh".into(), []).await?;
 ```
@@ -317,41 +317,63 @@ fn download_finished(spinner: Spinner, bytes: Int) -> SpinnerStop {
 
 ## Permisos (cabecera) {#permissions-frontmatter}
 
-Añade una lista explícita de permisos al inicio de cualquier script `.vr`. La
-puerta de permisos en tiempo de ejecución deniega todo lo que no esté
-declarado:
+Para scripts independientes de Verum ejecutados con `verum` o `verum run`,
+declara los permisos exigidos en tiempo de ejecución dentro de un bloque de
+metadatos TOML `// /// script` (y amplíalos o anúlalos con `--allow`,
+`--allow-all` o `--deny-all`):
 
 ```verum
 #!/usr/bin/env verum
+// /// script
+// permissions = ["run=git,kubectl", "fs:read=/etc/kube", "net=api.github.com:443"]
+// ///
+
+mount core.shell.*;
+
+let status = sh#"git status".run_check().await?;
+print(status.text());
+```
+
+Consulta [Modo script — Aislamiento de scripts con permisos](../getting-started/script-mode.md#frontmatter)
+para conocer la gramática completa de permisos de la CLI en Tier 0 y Tier 1 AOT.
+
+A nivel de biblioteca, `core.shell.permissions.parse_frontmatter` y
+`bootstrap_from_file` también analizan directivas `// !@permission(...)` en un
+`PermissionSet` / `ShellContext` que puedes comprobar directamente (`check_run`,
+`check_fs_read`, `check_fs_write`, `check_net`, `check_env`):
+
+```verum
 // !@permission(run: ["git", "kubectl"])
 // !@permission(fs_read: ["/etc/kube/*"])
 // !@permission(net: ["api.github.com:443"])
 
 mount core.shell.*;
 
-async fn main() -> Result<(), ShellError> using [ShellContext] {
-    let ctx = bootstrap_from_file(&PathBuf.from("script.vr").as_path())?;
-    provide ShellContext = ctx;
-    sh#"git status".run_check().await?;     // OK — `git` está permitido
-    sh#"curl ...".run_check().await?;       // PermissionDenied en ejecución
-    Result.Ok(())
+fn load_shell_policy() -> Result<ShellContext, ShellError> {
+    bootstrap_from_file(&PathBuf.from("script.vr").as_path())
 }
 ```
 
 ## Comprobabilidad: contexto simulado (mock) {#testability-mock-context}
 
-Haz pruebas unitarias de tus scripts sin lanzar procesos reales:
+Construye respuestas simuladas `ShellContext.mock([...])` para probar lógica de
+shell sin lanzar procesos reales:
 
 ```verum
 @test
-async fn deploy_runs_kubectl_in_order() {
-    provide ShellContext = ShellContext.mock([
+fn mock_context_records_responses() {
+    let ctx = ShellContext.mock([
         MockResponse.success("kubectl apply".into(), "created".into()),
         MockResponse.success("kubectl rollout".into(), "rolled out".into()),
     ]);
-    deploy_v2(&config).await?;
+    // Pasa `ctx` explícitamente a las funciones auxiliares bajo prueba;
+    // `provide ShellContext = ctx` todavía no está conectado al despacho
+    // de `sh()` / `sh_check()` en `core.shell.exec`.
 }
 ```
+
+Consulta [stdlib → shell (`MockLayer`)](../stdlib/shell.md#8-mocklayer-testable-shell-scripts)
+para ver las limitaciones actuales del despacho de `ShellContext`.
 
 ## Véase también {#see-also}
 

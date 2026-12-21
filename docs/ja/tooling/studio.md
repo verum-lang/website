@@ -4,7 +4,7 @@ title: Verum Studio
 description: "ローカルおよびリモートノードでの Verum 編集、インタラクティブ VBC デバッグ、Proof Infoview、CBGR 昇格、チェックポイント、およびレビュー済みエージェント協働のためのブラウザーベースのグラフィカルワークスペース。"
 locale: "ja"
 canonicalId: "tooling/studio"
-canonicalSha256: "15ca245e78b6c929"
+canonicalSha256: "2bbcbf8da3ab3b74"
 slug: "/ja/docs/tooling/studio"
 ---
 
@@ -51,7 +51,7 @@ Studio は `PATH` 上のデフォルト実行ファイル名を参照します�
 | `--host <IP_OR_HOST>` | `VERUM_STUDIO_HOST` | `127.0.0.1` | バインドするインターフェース IP またはホスト名（`127.0.0.1`、`::1`、`0.0.0.0`、`::`、または特定の LAN / WireGuard / Tailscale IP）。 |
 | `--port <PORT>` | — | `0` | リモートノード、リバースプロキシ、またはコンテナー向けの明示的な TCP リッスンポート（`0` は空きポートを自動選択）。 |
 | `--public-origin <ORIGIN>`（複数指定可） | `VERUM_STUDIO_PUBLIC_ORIGIN`（カンマ区切り） | *（なし）* | HTTPS リバースプロキシ配下で許可される `Host` および `Origin` ヘッダーを固定します（例：`https://studio.node1.example.com`）。 |
-| `--token <TOKEN>` | `VERUM_STUDIO_TOKEN` | *（自動生成）* | 任意の事前共有セッショントークン（24 文字以上）。省略した場合、Studio は起動時に新しい 256 ビット CSPRNG トークンを生成します。 |
+| `--token <TOKEN>` | `VERUM_STUDIO_TOKEN` | *（自動生成）* | 任意の事前共有セッショントークン（空白を含まない印字可能文字 24 文字以上）。省略した場合、Studio は起動時に新しい 256 ビット CSPRNG トークンを生成します。 |
 
 デフォルトでは、Studio は厳格な DNS リバインディング保護とともに `127.0.0.1` にバインドし、`127.0.0.1:<port>` と `localhost:<port>` の両方を受け入れます。これは SSH ポートフォワーディング経由でそのまま動作します。
 
@@ -88,6 +88,17 @@ verum studio /srv/project \
 ```
 
 Studio は `Host` と `Origin` の両方を宣言された公開オリジンに固定し、Server-Sent Events ストリーム（`GET /events`）上で `X-Accel-Buffering: no` を自動送信することで、リバースプロキシがバッファリングせずにライブ更新を配信できるようにします。
+
+**4. コンテナやリモートノード向けのワイルドカードバインド（`0.0.0.0` または `::`）:**
+
+```bash
+verum studio /srv/project \
+  --host 0.0.0.0 \
+  --port 7788 \
+  --token "$VERUM_STUDIO_TOKEN"
+```
+
+`--public-origin` を指定せずにワイルドカードアドレスへバインドした場合、Studio はブラウザーの `Origin` が同じホスト・ポートに一致する限り構文上有効な任意の `Host` ヘッダーを受け入れます。特定の公開エンドポイントに限定したい場合は `--public-origin` を指定してください。起動時に Studio はトークン付きアクセス URL（`http://<bind>/#<token>`、または `<public-origin>/#<token>` と `Listening on: http://<bind>`）を表示し、ループバック外にバインドしている場合はトランスポート保護の注意メッセージも出力します。
 
 :::caution{title="セキュリティと実行境界"}
 すべての `/api` および `/events` リクエストで定数時間の Bearer トークン認証が必須であり、クロスオリジンの CSRF リクエストは拒否されます。Studio はバインドされたリスナー上で平文の HTTP を話します。ループバック外に Studio を公開する場合は、必ず HTTPS リバースプロキシ、WireGuard、Tailscale、または SSH トンネルを介してトランスポート暗号化を終端してください。送信されたプログラムはリモートホストアカウントの OS 権限で実行されるため、信頼できるコードのみを開いて実行してください。外側の実時間および出力のバジェットはリソース制限であり、OS のサンドボックスではありません。複数ユーザーによる共同編集はサポートされていません。

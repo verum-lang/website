@@ -65,13 +65,22 @@ Flags:
 
 ### `verum run [FILE]`
 
-Run a project or a single `.vr` file.
+Run a single `.vr` file (interpreter default), a project directory (configured
+`[codegen].tier`, defaulting to `aot`), or `-` to execute a script from
+standard input.
 
 Flags:
-- `--interp` — interpreter (default).
-- `--aot` — LLVM AOT, mutually exclusive with `--interp`.
-- `--release`.
-- `--timings`.
+- `-e, --eval <EXPR>` — evaluate inline Verum code or an expression directly
+  in memory (pure expressions auto-print; multi-statement scripts run verbatim).
+- `--interp` — run via the Tier 0 VBC interpreter (overrides the project tier).
+- `--aot` — compile to native via LLVM AOT and run; mutually exclusive with `--interp`.
+- `--tier <interpret|aot|check>` — explicit execution tier selector overriding `[codegen].tier`.
+- `-r, --release` — build with release optimizations without changing the selected tier.
+- `--timings` — print per-phase compilation timings.
+- `--allow <SCOPE>` (repeatable) — add a script permission grant (`<kind>[=<targets>]`,
+  e.g. `fs:read=./data`, `net=api.example.com:443`, `env=APP_MODE`).
+- `--allow-all` — grant every script permission kind unconditionally; mutually exclusive with `--deny-all`.
+- `--deny-all` — drop all script permissions, including frontmatter grants; mutually exclusive with `--allow-all`.
 - `--stdin-filepath PATH` — resolve interpreted stdin (`-`) as this project file
   without writing it, including its project imports.
 - `--stdin-mode source|script` — parsing policy for that stdin entry. `source`
@@ -79,8 +88,9 @@ Flags:
   top-level statements. Requires `--stdin-filepath`; omitted mode preserves the
   CLI stdin scripting default. Imported files retain their source-declared mode.
 - Arguments after `--` are forwarded to the program.
-- `--runtime-report FILE` — write bounded CBGR errors and VBC method-dispatch measurements; requires
-  `--interp` and a source file, stdin (`-`) or expression (`-e`), not a project run.
+- `--runtime-report FILE` — write bounded CBGR errors, VBC method-dispatch
+  measurements, and async task outcomes; requires `--interp` and a source file,
+  stdin (`-`) or expression (`-e`), not a project run.
   The output must be a new file; existing files and symlinks are refused.
 - `--runtime-run-id ID` — optional invocation identity for `--runtime-report`;
   otherwise a UUID is generated. Accepts 1–128 ASCII letters, digits, `-`, `_` or `.`.
@@ -282,11 +292,13 @@ Flags:
 
 ### `verum watch [COMMAND]`
 
-Rebuild on source change. `COMMAND` defaults to `build`.
+Watch for source changes and rebuild a project (`build`, `test`, `run`) or
+re-run a standalone `.vr` script. `COMMAND` defaults to `build`. Arguments
+after `--` are forwarded to a watched script.
 
 Flags:
-- `--clear` — clear the terminal between runs.
-- `--skip-verify`.
+- `--clear` — clear the terminal before each run.
+- `--aot` — compile and run a watched script with Tier 1 AOT instead of the interpreter.
 
 ## Verification
 
@@ -706,11 +718,17 @@ Flags:
   reverse-proxy hosting (e.g. `https://studio.node1.example.com`; also
   comma-separated `VERUM_STUDIO_PUBLIC_ORIGIN`). Pins allowed `Host` and
   `Origin` headers.
-- `--token <TOKEN>` — optional pre-shared Bearer session token (`>= 24` chars;
-  also `VERUM_STUDIO_TOKEN`). When omitted, Studio generates a fresh 256-bit
-  CSPRNG token on startup.
+- `--token <TOKEN>` — optional pre-shared Bearer session token (`>= 24`
+  printable non-whitespace chars; also `VERUM_STUDIO_TOKEN`). When omitted,
+  Studio generates a fresh 256-bit CSPRNG token on startup.
 - `--codex <PATH>` / `--agy <PATH>` — select local Codex or Antigravity CLI executables.
 - `--proof <PATH>` — select the `verum-source-replay` source proof worker.
+
+When bound to a wildcard address (`0.0.0.0` or `::`) without `--public-origin`,
+Studio requires the browser `Origin` host and port to match `Host`. Studio
+serves plain HTTP on its bound listener; terminate TLS through an HTTPS reverse
+proxy, WireGuard/Tailscale, or SSH port forwarding when exposing Studio beyond
+loopback.
 
 See **[Verum Studio](/studio)** and **[Studio Reference Manual](../tooling/studio.md#local-and-remote-node-hosting)**.
 

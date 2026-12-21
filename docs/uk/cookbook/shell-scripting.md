@@ -3,7 +3,7 @@ title: Скрипти оболонки
 description: Скрипти оболонки промислової якості з типобезпечним екрануванням, структурованою конкурентністю, типізованими DSL команд і верифікацією.
 locale: "uk"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "3549bc84aaf56024"
+canonicalSha256: "a3f074e93c2d0ec4"
 slug: "/uk/docs/cookbook/shell-scripting"
 ---
 
@@ -19,7 +19,7 @@ mount core.shell.*;
 ```
 
 Це вводить у область видимості виконавець (`run`, `sh`, `Executor`), допоміжні засоби
-структурованої конкурентності (`background`, `parallel`, `nursery`), потокове читання (`stream_lines`),
+структурованої конкурентності (`background`, `parallel`, `parallel_bounded`, `fail_fast`, `fanout`), потокове читання (`stream_lines`),
 типізовані DSL команд (`git`, `docker`, `kubectl`), вбудовані утиліти (`cp`, `which`,
 `mkdir_p`), інтерактивні запити (`input`, `confirm`, `password`), індикатори
 прогресу (`Progress`, `Spinner`) та допоміжні засоби конфігурації з типами-уточненнями.
@@ -66,7 +66,7 @@ async fn tail_service_errors() -> Result<(), ShellError> using [ShellContext] {
 async fn show_current_commit() -> Result<(), ShellError> using [ShellContext] {
     let result = sh#"git rev-parse --short HEAD".run_check().await?;
     let hash: Text = result.text();      // stdout, без крайніх пробілів
-    println(&f"current commit: {hash}");
+    print(f"current commit: {hash}");
     Result.Ok(())
 }
 ```
@@ -99,7 +99,7 @@ async fn feature_commit_count() -> Result<Int, ShellError> using [ShellContext] 
 ```verum
 mount core.encoding.json.{parse, JsonValue, JsonError};
 
-type Pod is { name: Text, ready: Bool }
+type Pod is { name: Text, ready: Bool };
 
 async fn pod_count() -> Result<Int, ShellError> using [ShellContext] {
     let result = sh#"kubectl get pods -o json".run_check().await?;
@@ -140,7 +140,7 @@ async fn ci() using [ShellContext] {
 
 ```verum
 async fn tail_logs() using [ShellContext] {
-    for await line in stream_lines("journalctl -u myservice -f") {
+    for await line in stream_lines(&"journalctl -u myservice -f".into()) {
         let line = line?;
         if line.contains("FATAL") { alert(&line).await; }
     }
@@ -152,12 +152,12 @@ async fn tail_logs() using [ShellContext] {
 ```verum
 let mut stream = stream_lines_bounded(
     &"vmstat 1".into(),
-    StreamConfig.lossy(buffer: 16),
+    StreamConfig.lossy(16),
 ).await?;
 stream.for_each(|line| {
     update_metrics(line);
     true
-}).await;
+}).await?;
 ```
 
 ### Скасування з пільговим періодом {#cancellation-with-grace-period}
@@ -165,8 +165,8 @@ stream.for_each(|line| {
 ```verum
 let token = CancellationToken.with_timeout(d#"30s");
 match sh_with_cancel(&"./long-task.sh".into(), &token, d#"5s").await {
-    Ok(r)  => println(&r.text()),
-    Err(ShellError.Cancelled { reason, .. }) => println(&f"stopped: {reason}"),
+    Ok(r)  => print(r.text()),
+    Err(ShellError.Cancelled { reason, .. }) => print(f"stopped: {reason}"),
     Err(e) => die(&f"{e}", 1),
 }
 ```
@@ -178,7 +178,7 @@ match sh_with_cancel(&"./long-task.sh".into(), &token, d#"5s").await {
 
 ```verum
 let exec = Executor.new()
-    .with_retry(RetryPolicy.simple(5))
+    .with_retry(ShellRetryPolicy.simple(5))
     .with_timeout(d#"30s");
 let result = exec.run_idempotent(&"./flaky-deploy.sh".into(), []).await?;
 ```
@@ -308,40 +308,63 @@ fn download_finished(spinner: Spinner, bytes: Int) -> SpinnerStop {
 
 ## Дозволи (frontmatter) {#permissions-frontmatter}
 
-Додайте явний список дозволів на початку будь-якого `.vr`-скрипту. Захист дозволів
-часу виконання забороняє все, що не оголошено:
+Для автономних скриптів Verum, що запускаються через `verum` або `verum run`,
+оголошуйте примусові дозволи можливостей у TOML-блоці метаданих `// /// script`
+(і розширюйте або перевизначайте їх прапорцями `--allow`, `--allow-all` чи
+`--deny-all`):
 
 ```verum
 #!/usr/bin/env verum
+// /// script
+// permissions = ["run=git,kubectl", "fs:read=/etc/kube", "net=api.github.com:443"]
+// ///
+
+mount core.shell.*;
+
+let status = sh#"git status".run_check().await?;
+print(status.text());
+```
+
+Повну граматику дозволів CLI для Tier 0 і Tier 1 AOT див. у розділі
+[Режим скриптів — Ізоляція скриптів за допомогою дозволів](../getting-started/script-mode.md#frontmatter).
+
+На рівні бібліотеки `core.shell.permissions.parse_frontmatter` та
+`bootstrap_from_file` також розбирають директиви `// !@permission(...)` у
+`PermissionSet` / `ShellContext`, який можна перевіряти напряму (`check_run`,
+`check_fs_read`, `check_fs_write`, `check_net`, `check_env`):
+
+```verum
 // !@permission(run: ["git", "kubectl"])
 // !@permission(fs_read: ["/etc/kube/*"])
 // !@permission(net: ["api.github.com:443"])
 
 mount core.shell.*;
 
-async fn main() -> Result<(), ShellError> using [ShellContext] {
-    let ctx = bootstrap_from_file(&PathBuf.from("script.vr").as_path())?;
-    provide ShellContext = ctx;
-    sh#"git status".run_check().await?;     // OK — `git` у списку дозволів
-    sh#"curl ...".run_check().await?;       // PermissionDenied під час виконання
-    Result.Ok(())
+fn load_shell_policy() -> Result<ShellContext, ShellError> {
+    bootstrap_from_file(&PathBuf.from("script.vr").as_path())
 }
 ```
 
 ## Тестованість — підставний контекст {#testability-mock-context}
 
-Модульно тестуйте скрипти без запуску реальних процесів:
+Формуйте заготовлені відповіді `ShellContext.mock([...])` для тестування
+shell-логіки без запуску реальних процесів:
 
 ```verum
 @test
-async fn deploy_runs_kubectl_in_order() {
-    provide ShellContext = ShellContext.mock([
+fn mock_context_records_responses() {
+    let ctx = ShellContext.mock([
         MockResponse.success("kubectl apply".into(), "created".into()),
         MockResponse.success("kubectl rollout".into(), "rolled out".into()),
     ]);
-    deploy_v2(&config).await?;
+    // Передавайте `ctx` явно у тестовані допоміжні функції;
+    // `provide ShellContext = ctx` ще не під'єднано до диспетчеризації
+    // `sh()` / `sh_check()` у `core.shell.exec`.
 }
 ```
+
+Див. [stdlib → shell (`MockLayer`)](../stdlib/shell.md#8-mocklayer-testable-shell-scripts)
+щодо поточних обмежень диспетчеризації `ShellContext`.
 
 ## Дивіться також {#see-also}
 

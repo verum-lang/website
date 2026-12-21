@@ -4,7 +4,7 @@ title: "CLI 命令"
 description: "Verum 文档：CLI 命令。"
 locale: "zh"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "aeb7d08cc0e6c7ac"
+canonicalSha256: "223b34e4007f9b55"
 slug: "/zh/docs/reference/cli-commands"
 ---
 
@@ -67,17 +67,22 @@ slug: "/zh/docs/reference/cli-commands"
 
 ### `verum run [FILE]` {#verum-run-file}
 
-运行项目或单个 `.vr` 文件。
+运行单个 `.vr` 文件（默认使用解释器）、项目目录（使用配置的 `[codegen].tier`，默认为 `aot`），或通过 `-` 从标准输入执行脚本。
 
 标志：
-- `--interp` — 解释器（默认）。
-- `--aot` — LLVM AOT，与 `--interp` 互斥。
-- `--release`。
-- `--timings`。
+- `-e, --eval <EXPR>` — 直接在内存中求值内联 Verum 代码或表达式（纯表达式会自动打印结果；多语句脚本按原样运行）。
+- `--interp` — 通过 Tier 0 VBC 解释器运行（覆盖项目执行层设置）。
+- `--aot` — 通过 LLVM AOT 编译为原生可执行文件并运行，与 `--interp` 互斥。
+- `--tier <interpret|aot|check>` — 显式选择执行层，覆盖 `[codegen].tier`。
+- `-r, --release` — 启用发布优化构建，但不改变所选执行层。
+- `--timings` — 输出各编译阶段耗时。
+- `--allow <SCOPE>`（可重复）— 授予脚本权限（`<kind>[=<targets>]`，例如 `fs:read=./data`、`net=api.example.com:443`、`env=APP_MODE`）。
+- `--allow-all` — 无条件授予全部脚本权限类别；与 `--deny-all` 互斥。
+- `--deny-all` — 撤回全部脚本权限（含 frontmatter 声明）；与 `--allow-all` 互斥。
 - `--stdin-filepath PATH` — 将从标准输入读取的源码（`-`）按此项目文件路径解析（无需实际写入磁盘），包括其项目导入。
 - `--stdin-mode source|script` — 该标准输入入口的解析策略。`source` 保留模块声明与脚本头部；`script` 同时允许裸顶层语句。必须配合 `--stdin-filepath` 使用；省略该标志时保留 CLI 标准输入脚本的默认行为。导入的文件保留其源文件中声明的模式。
 - `--` 之后的参数将转发给目标程序。
-- `--runtime-report FILE` — 写出有界的 CBGR（基于能力与代际的引用）错误与 VBC（Verum 字节码）方法分派测量数据；要求使用 `--interp` 且目标为源文件、标准输入（`-`）或表达式（`-e`），不能用于项目运行。输出必须是新建文件；已存在的文件与符号链接会被拒绝。
+- `--runtime-report FILE` — 写出有界的 CBGR（基于能力与代际的引用）错误、VBC（Verum 字节码）方法分派测量数据以及异步任务结果；要求使用 `--interp` 且目标为源文件、标准输入（`-`）或表达式（`-e`），不能用于项目运行。输出必须是新建文件；已存在的文件与符号链接会被拒绝。
 - `--runtime-run-id ID` — `--runtime-report` 的可选调用标识；否则自动生成 UUID。接受 1–128 个 ASCII 字母、数字、`-`、`_` 或 `.`。
 
 运行时报告会分别标识提交的源字节与 CLI 准备后的源码。对于 `-e`，提交的源码是生成的 `print` 语句。若编译器拒绝该输入，则观测数据不可用；终止进程可能会留下不完整的报告。使用方在使用报告前必须检查 schema、运行标识和源码哈希。捕获限制与源码导航请参阅 [Studio 运行时观测](../tooling/studio.md#inspect-runtime-diagnostics)。运行时观测并不能证明未执行路径的内存安全性。
@@ -209,11 +214,11 @@ Verum 的静态分析套件。可通过 `verum.toml` 中的 `[lint]` 块配置�
 
 ### `verum watch [COMMAND]` {#verum-watch-command}
 
-源码变更时自动重新构建。`COMMAND` 默认为 `build`。
+监听源码变更并重新构建项目（`build`、`test`、`run`）或重新运行独立 `.vr` 脚本。`COMMAND` 默认为 `build`。`--` 之后的参数会转发给被监听脚本。
 
 标志：
-- `--clear` — 每次运行之间清空终端。
-- `--skip-verify`。
+- `--clear` — 每次运行前清空终端。
+- `--aot` — 使用 Tier 1 AOT 而非解释器编译并运行被监听脚本。
 
 ## 验证 {#verification}
 
@@ -518,9 +523,11 @@ SMT 证书检查与适配器报告。结构检查不等同于逻辑证明回放�
 - `--host <IP_OR_HOST>` — 绑定的网络接口 IP 或主机名（默认 `127.0.0.1`；也可通过 `VERUM_STUDIO_HOST` 指定）。远程节点托管时可使用 `0.0.0.0`、`::` 或具体的局域网 / WireGuard / Tailscale IP。
 - `--port <PORT>` — TCP 监听端口（`0` 表示自动选择可用的临时端口）。
 - `--public-origin <ORIGIN>`（可重复）— 反向代理托管时显式声明的公开来源（如 `https://studio.node1.example.com`；也可通过逗号分隔的 `VERUM_STUDIO_PUBLIC_ORIGIN` 指定）。用于锁定允许的 `Host` 与 `Origin` 请求头。
-- `--token <TOKEN>` — 可选的预共享 Bearer 会话令牌（不少于 24 个字符；也可通过 `VERUM_STUDIO_TOKEN` 指定）。省略时，Studio 会在启动时生成全新的 256 位 CSPRNG 令牌。
+- `--token <TOKEN>` — 可选的预共享 Bearer 会话令牌（不少于 24 个非空白可打印字符；也可通过 `VERUM_STUDIO_TOKEN` 指定）。省略时，Studio 会在启动时生成全新的 256 位 CSPRNG 令牌。
 - `--codex <PATH>` / `--agy <PATH>` — 指定本地 Codex 或 Antigravity CLI 可执行文件路径。
 - `--proof <PATH>` — 指定 `verum-source-replay` 源码证明工作进程路径。
+
+在未指定 `--public-origin` 时绑定通配地址（`0.0.0.0` 或 `::`），Studio 要求浏览器的 `Origin` 主机和端口与 `Host` 一致。Studio 在绑定监听器上使用明文 HTTP；将其暴露到回环之外时，请通过 HTTPS 反向代理、WireGuard/Tailscale 或 SSH 端口转发终结 TLS。
 
 请参阅 **[Verum Studio](/zh/studio)** 与 **[Studio 参考手册](../tooling/studio.md#local-and-remote-node-hosting)**。
 

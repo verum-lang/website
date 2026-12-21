@@ -4,7 +4,7 @@ title: "脚本模式"
 description: "零样板单文件 Verum 脚本：支持内联求值、按需脚本 prelude、退出码传播、细粒度权限控制，以及解释器或原生 AOT 执行。"
 locale: "zh"
 canonicalId: "getting-started/script-mode"
-canonicalSha256: "30cbf2a59fcdbcdb"
+canonicalSha256: "d6689888bea60206"
 slug: "/zh/docs/getting-started/script-mode"
 ---
 
@@ -204,10 +204,12 @@ print(f"mode={mode}");
 
 支持的字段：
 
-- `verum`：最低 Verum 工具链版本要求（执行前检查）。
-- `dependencies`：内联仓库、Git 或本地 `path` cog 依赖。本地 `path` 依赖同样会被 `verum lsp` 自动解析，用于悬停提示、补全、诊断和跳转定义。
+- `verum`：最低 Verum 工具链版本要求（semver 约束，执行前检查）。
+- `dependencies`：内联 cog 依赖，支持简写形式（`"json@1"`）或表格式写法（`{ name = "helpers", path = "./helpers", version = "...", git = "..." }`）。本地 `path` 依赖同样会被 `verum lsp` 自动解析，用于悬停提示、补全、诊断和跳转定义。
 - `permissions`：由运行时强制执行的细粒度权限授予。
-- `[profile]`：脚本级默认执行配置（`tier = 0 | 1`、`opt-level = 0..=3`、`verify = "runtime" | "auto" | "static" | "proof" | "thorough"`）。设置 `tier = 1` 后，无需传递 `--aot` 即可自动采用缓存的 Tier 1 AOT 执行。
+- `edition`：语言版本代号（信息性字段）。
+- `[profile]`：脚本级默认执行配置（`tier = 0 | 1`、`opt-level = 0..=3`、`verify = "auto" | "runtime" | "proof" | "thorough" | "certified"`）。设置 `tier = 1` 后，无需传递 `--aot` 即可自动采用缓存的 Tier 1 AOT 执行。
+- `[run]`：运行期默认设置（包括 `default-permissions = [...]`），会与 `permissions` 和 CLI `--allow` 标志合并生效。
 
 ---
 

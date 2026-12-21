@@ -3,7 +3,7 @@ title: "シェルスクリプト"
 description: "型安全なエスケープ、構造化並行性、型付きコマンド DSL、および検証を備えたプロダクション品質のシェルスクリプト。"
 locale: "ja"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "3549bc84aaf56024"
+canonicalSha256: "a3f074e93c2d0ec4"
 slug: "/ja/docs/cookbook/shell-scripting"
 ---
 
@@ -15,7 +15,7 @@ Verum のシェルスクリプトフレームワーク（`core/shell/`）は、�
 mount core.shell.*;
 ```
 
-これにより、エグゼキュータ（`run`、`sh`、`Executor`）、構造化並行性ヘルパー（`background`、`parallel`、`nursery`）、ストリーミング（`stream_lines`）、型付きコマンド DSL（`git`、`docker`、`kubectl`）、組み込み関数（`cp`、`which`、`mkdir_p`）、対話プロンプト（`input`、`confirm`、`password`）、進捗インジケータ（`Progress`、`Spinner`）、および篩型付き設定ヘルパーがスコープに導入されます。
+これにより、エグゼキュータ（`run`、`sh`、`Executor`）、構造化並行性ヘルパー（`background`、`parallel`、`parallel_bounded`、`fail_fast`、`fanout`）、ストリーミング（`stream_lines`）、型付きコマンド DSL（`git`、`docker`、`kubectl`）、組み込み関数（`cp`、`which`、`mkdir_p`）、対話プロンプト（`input`、`confirm`、`password`）、進捗インジケータ（`Progress`、`Spinner`）、および篩型付き設定ヘルパーがスコープに導入されます。
 
 完全な API リファレンスについては [stdlib → shell](../stdlib/shell.md) を参照してください。
 
@@ -52,7 +52,7 @@ async fn tail_service_errors() -> Result<(), ShellError> using [ShellContext] {
 async fn show_current_commit() -> Result<(), ShellError> using [ShellContext] {
     let result = sh#"git rev-parse --short HEAD".run_check().await?;
     let hash: Text = result.text();      // stdout（前後の空白を除去済み）
-    println(&f"current commit: {hash}");
+    print(f"current commit: {hash}");
     Result.Ok(())
 }
 ```
@@ -80,7 +80,7 @@ async fn feature_commit_count() -> Result<Int, ShellError> using [ShellContext] 
 ```verum
 mount core.encoding.json.{parse, JsonValue, JsonError};
 
-type Pod is { name: Text, ready: Bool }
+type Pod is { name: Text, ready: Bool };
 
 async fn pod_count() -> Result<Int, ShellError> using [ShellContext] {
     let result = sh#"kubectl get pods -o json".run_check().await?;
@@ -118,7 +118,7 @@ async fn ci() using [ShellContext] {
 
 ```verum
 async fn tail_logs() using [ShellContext] {
-    for await line in stream_lines("journalctl -u myservice -f") {
+    for await line in stream_lines(&"journalctl -u myservice -f".into()) {
         let line = line?;
         if line.contains("FATAL") { alert(&line).await; }
     }
@@ -130,12 +130,12 @@ async fn tail_logs() using [ShellContext] {
 ```verum
 let mut stream = stream_lines_bounded(
     &"vmstat 1".into(),
-    StreamConfig.lossy(buffer: 16),
+    StreamConfig.lossy(16),
 ).await?;
 stream.for_each(|line| {
     update_metrics(line);
     true
-}).await;
+}).await?;
 ```
 
 ### 猶予期間付きキャンセル {#cancellation-with-grace-period}
@@ -143,8 +143,8 @@ stream.for_each(|line| {
 ```verum
 let token = CancellationToken.with_timeout(d#"30s");
 match sh_with_cancel(&"./long-task.sh".into(), &token, d#"5s").await {
-    Ok(r)  => println(&r.text()),
-    Err(ShellError.Cancelled { reason, .. }) => println(&f"stopped: {reason}"),
+    Ok(r)  => print(r.text()),
+    Err(ShellError.Cancelled { reason, .. }) => print(f"stopped: {reason}"),
     Err(e) => die(&f"{e}", 1),
 }
 ```
@@ -155,7 +155,7 @@ match sh_with_cancel(&"./long-task.sh".into(), &token, d#"5s").await {
 
 ```verum
 let exec = Executor.new()
-    .with_retry(RetryPolicy.simple(5))
+    .with_retry(ShellRetryPolicy.simple(5))
     .with_timeout(d#"30s");
 let result = exec.run_idempotent(&"./flaky-deploy.sh".into(), []).await?;
 ```
@@ -276,39 +276,54 @@ fn download_finished(spinner: Spinner, bytes: Int) -> SpinnerStop {
 
 ## パーミッション（フロントマター） {#permissions-frontmatter}
 
-任意の `.vr` スクリプトの先頭に明示的な許可リストを追加します。ランタイムのパーミッションゲートは、宣言されていないあらゆる操作を拒否します。
+`verum` または `verum run` で実行する単体 Verum スクリプトでは、`// /// script` TOML メタデータブロックに強制適用される権限を宣言します（`--allow`、`--allow-all`、`--deny-all` で追加または上書きできます）。
 
 ```verum
 #!/usr/bin/env verum
+// /// script
+// permissions = ["run=git,kubectl", "fs:read=/etc/kube", "net=api.github.com:443"]
+// ///
+
+mount core.shell.*;
+
+let status = sh#"git status".run_check().await?;
+print(status.text());
+```
+
+Tier 0 と Tier 1 AOT にまたがる CLI 権限の完全な文法は [スクリプトモード — 権限によるサンドボックス](../getting-started/script-mode.md#frontmatter) を参照してください。
+
+ライブラリレベルでは、`core.shell.permissions.parse_frontmatter` と `bootstrap_from_file` を使って `// !@permission(...)` ディレクティブを `PermissionSet` / `ShellContext` として解析し、直接検査することもできます（`check_run`、`check_fs_read`、`check_fs_write`、`check_net`、`check_env`）。
+
+```verum
 // !@permission(run: ["git", "kubectl"])
 // !@permission(fs_read: ["/etc/kube/*"])
 // !@permission(net: ["api.github.com:443"])
 
 mount core.shell.*;
 
-async fn main() -> Result<(), ShellError> using [ShellContext] {
-    let ctx = bootstrap_from_file(&PathBuf.from("script.vr").as_path())?;
-    provide ShellContext = ctx;
-    sh#"git status".run_check().await?;     // OK — `git` は許可リストに含まれている
-    sh#"curl ...".run_check().await?;       // 実行時に PermissionDenied になる
-    Result.Ok(())
+fn load_shell_policy() -> Result<ShellContext, ShellError> {
+    bootstrap_from_file(&PathBuf.from("script.vr").as_path())
 }
 ```
 
 ## テスタビリティ — モックコンテキスト {#testability-mock-context}
 
-実際のプロセスを起動せずにスクリプトを単体テストできます。
+実際のプロセスを起動せずにシェルロジックをテストするため、`ShellContext.mock([...])` で固定応答を構築します。
 
 ```verum
 @test
-async fn deploy_runs_kubectl_in_order() {
-    provide ShellContext = ShellContext.mock([
+fn mock_context_records_responses() {
+    let ctx = ShellContext.mock([
         MockResponse.success("kubectl apply".into(), "created".into()),
         MockResponse.success("kubectl rollout".into(), "rolled out".into()),
     ]);
-    deploy_v2(&config).await?;
+    // テスト対象のヘルパーへ `ctx` を明示的に渡します。
+    // `provide ShellContext = ctx` は `core.shell.exec` の
+    // `sh()` / `sh_check()` ディスパッチにはまだ接続されていません。
 }
 ```
+
+現在の `ShellContext` ディスパッチの制限については [stdlib → shell（`MockLayer`）](../stdlib/shell.md#8-mocklayer-testable-shell-scripts) を参照してください。
 
 ## 関連項目 {#see-also}
 

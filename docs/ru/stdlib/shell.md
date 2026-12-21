@@ -6,7 +6,7 @@ status: regression-only
 slug: "/ru/docs/stdlib/shell"
 locale: "ru"
 canonicalId: "stdlib/shell"
-canonicalSha256: "9e03e9af71b3c478"
+canonicalSha256: "d3ec98418db3d1c6"
 ---
 
 # `core.shell` — типизированные сценарии оболочки {#core-shell-typed-shell-scripting}
@@ -42,7 +42,7 @@ mount core.shell.*;
 - `Transducer<A,B>` — компонуемые операторы потоков
 - `GitCmd` / `DockerCmd` — типизированные DSL для команд
 - `cp` / `mv` / `rm` / `mkdir_p` / `cat` / `write` / `which` — встроенные команды
-- `Fd` / `TempFile` / `FileLock` — ресурсы под управлением CBGR
+- `ShellFd` / `TempFile` / `FileLock` / `SharedFd` — ресурсы под управлением CBGR
 - `ShellContext` / `PermissionSet` / `MockLayer` — примитивы внедрения зависимостей (DI)
 - `Escaper` / `ShellEscape` / `ShellRaw` — протокол экранирования
 - `ShellResult` / `ShellError` — типы возврата и ошибок
@@ -96,29 +96,37 @@ mount core.shell.*;
 ## 3. Запуск оболочки через тегированный литерал {#3-tagged-literal-shell-dispatch}
 
 ```verum
-let users = sh#"awk -F: '{print $1}' /etc/passwd"?;
-let count = sh#"echo {users.len()} users"?;
+let passwd = sh#"awk -F: '{print $1}' /etc/passwd".run_check().await?;
+let users = passwd.lines();
+let count_str = f"{users.len()}";
+let summary = sh#"echo ${count_str} users".run_check().await?;
 ```
 
-`sh#"..."` обрабатывается на уровне парсера — содержимое проверяется на
-соответствие политике экранирования проекта *во время компиляции*, а
-интерполяция (`{expr}`) проверяется типами в окружающем контексте. Конкатенации
-строк во время выполнения нет; инъекция команд структурно невозможна.
+`sh#"..."` конструирует значение `ShellCommand`, не запуская команду сразу;
+для выполнения вызовите `.run().await` или `.run_check().await?`. Каждая
+интерполяция `${expr}` автоматически экранируется через `Escaper` /
+`ShellEscape`, чтобы встроенные значения оставались одиночными безопасными
+аргументами оболочки. Используйте `$unsafe{expr}` внутри блока `unsafe` только
+при намеренной подстановке доверенного синтаксиса оболочки.
 
 ## 4. Типизированные конвейеры + трансдьюсеры {#4-typed-pipelines-transducers}
 
 ```verum
-let result: Pipeline<Text, List<Int>> = pipeline()
-    | filter(|line| !line.starts_with("#"))
-    | map(|line| parse_int(line))
-    | collect();
+let pipe = pipeline()
+    .with_command("cat metrics.txt")
+    .with_filter(|line| !line.starts_with("#"))
+    .with_map(|line| line.trim().to_text())
+    .with_take(10);
 
-result.run(stdin)?
+let result = pipe.run().await?;
 ```
 
-Каждый этап переносит свои типы входа и выхода в параметре `Pipeline<A,B>`.
-`core.base.iterator.Transducer<A, B>` преобразует редьюсер над `B` в редьюсер
-над `A`. Каждый вызов выбирает собственный тип аккумулятора.
+`pipeline()` возвращает `Pipeline<Text, Text>`, командные этапы которого
+соединяются через каналы оболочки (`|`), а строковые этапы (`with_filter`,
+`with_map`, `with_take`, `with_drop`, `with_transducer`) выполняются в
+объявленном порядке над перехваченным stdout. `core.base.iterator.Transducer<A, B>`
+преобразует редьюсер над `B` в редьюсер над `A`. Каждый вызов выбирает
+собственный тип аккумулятора.
 
 `core.shell.transducer.transduce_into(xs, transform, initial, sink)` потребляет
 список в порядке следования элементов. Тождественное преобразование передаёт
@@ -171,7 +179,7 @@ let log = sh(&cmd.render()).await.ok()?;
 
 let build = DockerCmd.Build {
     context:    PathBuf.from("."),
-    tag:        DockerImage.parse("myapp:latest"),
+    tag:        DockerImage.parse("myapp:latest")?,
     file:       Maybe.Some(PathBuf.from("./Dockerfile")),
     target:     Maybe.None,
     no_cache:   false,
@@ -184,19 +192,18 @@ let img = sh(&build.render()).await.ok()?;
 правила экранирования целевой среды (`render_for(flav)` выбирает другой
 `ShellFlavour`), поэтому имя ветки или тег, содержащие пробел или кавычку, не
 могут вырваться за пределы своего аргумента.
-Каждый метод соответствует флагу; несуществующих флагов с опечатками нет как
-методов, поэтому опечатки выявляются на этапе компиляции.
+Каждое поле варианта соответствует типизированному флагу или операнду, поэтому
+опечатки в именах выявляются как ошибки компиляции.
 
 ## 6. Ресурсы под управлением CBGR {#6-cbgr-managed-resources}
 
-`Fd`, `TempFile`, `FileLock` являются ссылками CBGR Уровня 0:
-открытие выделяет ресурс, выход из области видимости освобождает его с помощью
-соответствующего примитива очистки (`close(2)`, `unlink(2)`, `flock(LOCK_UN)`).
-Церемония с `defer` не требуется.
+`ShellFd`, `TempFile`, `FileLock` и `SharedFd` владеют своими дескрипторами ОС
+и освобождают их автоматически при уничтожении (`close`, `unlink`, снятие
+рекомендательной блокировки) без церемонии с `defer`.
 
 ```verum
 {
-    let lock: FileLock = file_lock("/var/lock/myapp")?;
+    let lock: FileLock = FileLock.lock_exclusive(&Path.from_str("/var/lock/myapp"))?;
     // эксклюзивная блокировка удерживается на время жизни `lock`
     do_critical_work();
 }  // блокировка снимается здесь автоматически
@@ -241,7 +248,10 @@ IPv6. Добавьте порт, чтобы ограничить правило,
 `core.shell.permissions.parse_frontmatter` считывает директивы
 `// !@permission(...)`, начиная с политики полного запрета и собирая
 перечисленные разрешения. Сценарий без директивы получает
-`PermissionSet.unrestricted()`.
+`PermissionSet.unrestricted()`. Для принудительных разрешений CLI на уровнях
+Tier 0 и Tier 1 AOT используйте TOML-метаданные `// /// script` с полем
+`permissions = [...]` и флаги `verum run --allow` / `--deny-all` (см.
+[Режим скриптов](../getting-started/script-mode.md#frontmatter)).
 
 ## 8. `MockLayer` — тестируемые сценарии оболочки {#8-mocklayer-testable-shell-scripts}
 

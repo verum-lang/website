@@ -4,7 +4,7 @@ title: CLI コマンド
 description: "Verum ドキュメント: CLI コマンド。"
 locale: "ja"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "aeb7d08cc0e6c7ac"
+canonicalSha256: "223b34e4007f9b55"
 slug: "/ja/docs/reference/cli-commands"
 ---
 
@@ -68,17 +68,22 @@ slug: "/ja/docs/reference/cli-commands"
 
 ### `verum run [FILE]` {#verum-run-file}
 
-プロジェクトまたは単一の `.vr` ファイルを実行します。
+単一の `.vr` ファイル（デフォルトはインタープリタ）、プロジェクトディレクトリ（設定された `[codegen].tier`、デフォルトは `aot`）、または標準入力からスクリプトを実行する `-` を実行します。
 
 フラグ:
-- `--interp` — インタープリタで実行します（デフォルト）。
-- `--aot` — LLVM AOT で実行します（`--interp` と排他的です）。
-- `--release`。
-- `--timings`。
+- `-e, --eval <EXPR>` — インラインの Verum コードまたは式をメモリ上で直接評価します（純粋な式は自動出力され、複数文のスクリプトはそのまま実行されます）。
+- `--interp` — Tier 0 VBC インタープリタで実行します（プロジェクトの実行ティアを上書きします）。
+- `--aot` — LLVM AOT でネイティブコンパイルして実行します（`--interp` と排他的です）。
+- `--tier <interpret|aot|check>` — `[codegen].tier` を上書きする明示的な実行ティア指定。
+- `-r, --release` — 選択されたティアを変更せずにリリース最適化付きでビルドします。
+- `--timings` — コンパイルフェーズごとの所要時間を出力します。
+- `--allow <SCOPE>`（複数回指定可能） — スクリプトの権限を追加付与します（`<kind>[=<targets>]` 形式、例: `fs:read=./data`、`net=api.example.com:443`、`env=APP_MODE`）。
+- `--allow-all` — すべてのスクリプト権限種別を無条件で付与します（`--deny-all` と排他的）。
+- `--deny-all` — フロントマター宣言を含むすべてのスクリプト権限を無効化します（`--allow-all` と排他的）。
 - `--stdin-filepath PATH` — 標準入力（`-`）から読み込んだコードを、ファイルに書き出すことなくこのプロジェクトファイルとして解決します（プロジェクト内のインポートも含みます）。
 - `--stdin-mode source|script` — その標準入力エントリに対する構文解析ポリシーを指定します。`source` はモジュール宣言とスクリプトヘッダーを保持します。`script` はトップレベルの裸の文も許可します。`--stdin-filepath` が必須です。省略した場合、CLI の標準入力スクリプト用デフォルト動作が維持されます。インポートされたファイルは、それぞれのソースで宣言されたモードを保持します。
 - `--` より後の引数はプログラムにそのまま渡されます。
-- `--runtime-report FILE` — 有界の CBGR（ケイパビリティ付き世代参照）エラーと VBC（Verum バイトコード）メソッドディスパッチ計測結果を書き出します。`--interp` とソースファイル、標準入力（`-`）、または式（`-e`）の指定が必須であり、プロジェクト実行では使用できません。出力先は新規ファイルでなければならず、既存ファイルやシンボリックリンクは拒否されます。
+- `--runtime-report FILE` — 有界の CBGR（ケイパビリティ付き世代参照）エラー、VBC（Verum バイトコード）メソッドディスパッチ計測結果、および非同期タスクの結果を書き出します。`--interp` とソースファイル、標準入力（`-`）、または式（`-e`）の指定が必須であり、プロジェクト実行では使用できません。出力先は新規ファイルでなければならず、既存ファイルやシンボリックリンクは拒否されます。
 - `--runtime-run-id ID` — `--runtime-report` 用の任意の実行識別子です。省略時は UUID が生成されます。1〜128 文字の ASCII 英数字、`-`、`_`、`.` を指定できます。
 
 ランタイムレポートは、提出されたソースバイト列と CLI が準備したソースを別個に識別します。`-e` の場合、提出されたソースは生成された `print` 文になります。コンパイラが拒否した場合は観測結果が得られず、プロセスを強制終了すると不完全なレポートが残ることがあります。コンシューマは利用前にスキーマ、実行識別子、ソースハッシュを確認する必要があります。キャプチャ制限およびソースナビゲーションについては、[Studio のランタイム観測](../tooling/studio.md#inspect-runtime-diagnostics)を参照してください。ランタイム観測は、未実行パスのメモリ安全性を確立するものではありません。
@@ -210,11 +215,11 @@ Verum の静的解析スイートです。`verum.toml` の `[lint]` ブロック
 
 ### `verum watch [COMMAND]` {#verum-watch-command}
 
-ソース変更時に再ビルドします。`COMMAND` のデフォルトは `build` です。
+ソース変更を監視し、プロジェクト（`build`、`test`、`run`）を再ビルドするか、単体の `.vr` スクリプトを再実行します。`COMMAND` のデフォルトは `build` です。`--` 以降の引数は監視対象スクリプトへ転送されます。
 
 フラグ:
-- `--clear` — 実行の合間にターミナルをクリアします。
-- `--skip-verify`。
+- `--clear` — 各実行の前にターミナルをクリアします。
+- `--aot` — 監視対象スクリプトをインタープリタではなく Tier 1 AOT でコンパイル・実行します。
 
 ## 検証 {#verification}
 
@@ -519,9 +524,11 @@ Cubical / HoTT プリミティブカタログです。サブコマンド:
 - `--host <IP_OR_HOST>` — バインドするインターフェース IP またはホスト名（デフォルト `127.0.0.1`、`VERUM_STUDIO_HOST` でも指定可能）。リモートノードホスティングには `0.0.0.0`、`::`、または特定の LAN / WireGuard / Tailscale IP を使用します。
 - `--port <PORT>` — TCP 待受ポート（`0` を指定すると空いているエフェメラルポートを選択します）。
 - `--public-origin <ORIGIN>`（複数回指定可能） — リバースプロキシ経由で公開する際の明示的なパブリックオリジン（例: `https://studio.node1.example.com`、カンマ区切りの `VERUM_STUDIO_PUBLIC_ORIGIN` でも指定可能）。許可される `Host` および `Origin` ヘッダーを固定します。
-- `--token <TOKEN>` — 任意の事前共有 Bearer セッショントークン（`>= 24` 文字、`VERUM_STUDIO_TOKEN` でも指定可能）。省略した場合、Studio は起動時に新しい 256 ビット CSPRNG トークンを生成します。
+- `--token <TOKEN>` — 任意の事前共有 Bearer セッショントークン（空白を含まない印字可能文字 24 文字以上、`VERUM_STUDIO_TOKEN` でも指定可能）。省略した場合、Studio は起動時に新しい 256 ビット CSPRNG トークンを生成します。
 - `--codex <PATH>` / `--agy <PATH>` — ローカルの Codex または Antigravity CLI 実行ファイルを指定します。
 - `--proof <PATH>` — `verum-source-replay` ソース証明ワーカーを指定します。
+
+`--public-origin` なしでワイルドカードアドレス（`0.0.0.0` または `::`）にバインドした場合、Studio はブラウザーの `Origin` のホスト・ポートが `Host` と一致することを要求します。Studio はバインド先リスナーで平文 HTTP を提供するため、ループバック外に公開する際は HTTPS リバースプロキシ、WireGuard/Tailscale、または SSH ポートフォワーディングで TLS を終端してください。
 
 **[Verum Studio](/ja/studio)** および **[Studio リファレンスマニュアル](../tooling/studio.md#local-and-remote-node-hosting)** を参照してください。
 

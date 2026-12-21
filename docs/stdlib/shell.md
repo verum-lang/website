@@ -38,7 +38,7 @@ After this one mount line, the caller has access to:
 - `Transducer<A,B>` — composable stream operators
 - `GitCmd` / `DockerCmd` — typed command DSLs
 - `cp` / `mv` / `rm` / `mkdir_p` / `cat` / `write` / `which` — built-ins
-- `Fd` / `TempFile` / `FileLock` — CBGR-managed resources
+- `ShellFd` / `TempFile` / `FileLock` / `SharedFd` — CBGR-managed resources
 - `ShellContext` / `PermissionSet` / `MockLayer` — DI primitives
 - `Escaper` / `ShellEscape` / `ShellRaw` — escape protocol
 - `ShellResult` / `ShellError` — return / error types
@@ -91,30 +91,35 @@ or more complete directory components. The pattern matches `file` and
 ## 3. Tagged-literal shell dispatch
 
 ```verum
-let users = sh#"awk -F: '{print $1}' /etc/passwd"?;
-let count = sh#"echo {users.len()} users"?;
+let passwd = sh#"awk -F: '{print $1}' /etc/passwd".run_check().await?;
+let users = passwd.lines();
+let count_str = f"{users.len()}";
+let summary = sh#"echo ${count_str} users".run_check().await?;
 ```
 
-`sh#"..."` is parser-level — the contents are validated against
-the project's escape policy *at compile time*, and interpolation
-(`{expr}`) is type-checked through the surrounding scope. There
-is no runtime string-concatenation; injection is structurally
-impossible.
+`sh#"..."` constructs a `ShellCommand` value without running it immediately;
+call `.run().await` or `.run_check().await?` to execute. Every `${expr}`
+interpolation is automatically escaped through `Escaper` / `ShellEscape` so
+embedded values stay single safe shell tokens. Use `$unsafe{expr}` inside an
+`unsafe` block only when splicing trusted shell syntax deliberately.
 
 ## 4. Typed pipelines + transducers
 
 ```verum
-let result: Pipeline<Text, List<Int>> = pipeline()
-    | filter(|line| !line.starts_with("#"))
-    | map(|line| parse_int(line))
-    | collect();
+let pipe = pipeline()
+    .with_command("cat metrics.txt")
+    .with_filter(|line| !line.starts_with("#"))
+    .with_map(|line| line.trim().to_text())
+    .with_take(10);
 
-result.run(stdin)?
+let result = pipe.run().await?;
 ```
 
-Each stage carries its input/output types in the `Pipeline<A,B>`
-parameter. A `core.base.iterator.Transducer<A, B>` transforms a reducer over
-`B` into a reducer over `A`. Each call chooses its accumulator type.
+`pipeline()` returns a `Pipeline<Text, Text>` whose command stages join with
+shell pipes (`|`) and whose line stages (`with_filter`, `with_map`,
+`with_take`, `with_drop`, `with_transducer`) run in declared order over
+captured stdout. A `core.base.iterator.Transducer<A, B>` transforms a reducer
+over `B` into a reducer over `A`. Each call chooses its accumulator type.
 
 `core.shell.transducer.transduce_into(xs, transform, initial, sink)` consumes
 the list in input order. The identity transformation passes each item to the
@@ -164,7 +169,7 @@ let log = sh(&cmd.render()).await.ok()?;
 
 let build = DockerCmd.Build {
     context:    PathBuf.from("."),
-    tag:        DockerImage.parse("myapp:latest"),
+    tag:        DockerImage.parse("myapp:latest")?,
     file:       Maybe.Some(PathBuf.from("./Dockerfile")),
     target:     Maybe.None,
     no_cache:   false,
@@ -177,22 +182,21 @@ The value of the DSL is the RENDERING: every field goes through the
 host's quoting rules (`render_for(flav)` picks a different
 `ShellFlavour`), so a branch name or a tag containing a space or a quote
 cannot break out of its argument.
-Each method maps to a flag; misspelled flags do not exist as
-methods, so typos surface at compile time.
+Each variant field maps to a typed flag or operand, so misspelled names
+surface as compile-time errors.
 
 ## 6. CBGR-managed resources
 
-`Fd`, `TempFile`, `FileLock` are CBGR-tier-0 references:
-opening allocates, going out of scope deallocates with the
-correct cleanup primitive (`close(2)`, `unlink(2)`, `flock(LOCK_UN)`).
-There is no `defer` ceremony.
+`ShellFd`, `TempFile`, `FileLock`, and `SharedFd` own their OS handles and
+release them automatically on drop (`close`, `unlink`, advisory unlock)
+without `defer` ceremony.
 
 ```verum
 {
-    let lock: FileLock = file_lock("/var/lock/myapp")?;
+    let lock: FileLock = FileLock.lock_exclusive(&Path.from_str("/var/lock/myapp"))?;
     // exclusive lock held for the lifetime of `lock`
     do_critical_work();
-}  // // lock released here, automatically
+}  // lock released here, automatically
 ```
 
 ## 7. Shell permissions
@@ -216,7 +220,7 @@ Use `with_fs_read` and `with_fs_write` for path rules. The two checks compare an
 
 Use `with_net` for exact hosts, wildcard domains and IPv4 or IPv6 networks. Append a port to restrict a rule, for example `*.example.invalid:443` or `[::1]:22`. A caller that passes port zero requests a host-only check.
 
-`core.shell.permissions.parse_frontmatter` reads `// !@permission(...)` directives, starting with a deny-all policy and collecting the listed grants. A script without a directive receives `PermissionSet.unrestricted()`.
+`core.shell.permissions.parse_frontmatter` reads `// !@permission(...)` directives, starting with a deny-all policy and collecting the listed grants. A script without a directive receives `PermissionSet.unrestricted()`. For CLI-enforced script permissions across Tier 0 and Tier 1 AOT, use `// /// script` TOML `permissions = [...]` frontmatter and `verum run --allow` / `--deny-all` (see [Script mode](../getting-started/script-mode.md#frontmatter)).
 
 ## 8. MockLayer — testable shell scripts
 

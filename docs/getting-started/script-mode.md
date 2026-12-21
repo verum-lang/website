@@ -235,15 +235,19 @@ print(f"mode={mode}");
 
 Recognised fields:
 
-- `verum`: Minimum Verum toolchain version requirement (checked before execution).
-- `dependencies`: Inline registry, git, or local `path` cog dependencies. Local
-  `path` dependencies are also resolved automatically by `verum lsp` for hover,
-  completions, diagnostics, and go-to-definition.
+- `verum`: Minimum Verum toolchain version requirement (semver spec, checked before execution).
+- `dependencies`: Inline cog dependencies in short form (`"json@1"`) or long-form
+  tables (`{ name = "helpers", path = "./helpers", version = "...", git = "..." }`).
+  Local `path` dependencies are also resolved automatically by `verum lsp` for
+  hover, completions, diagnostics, and go-to-definition.
 - `permissions`: Granular capability grants enforced by the runtime.
+- `edition`: Language edition string (informational).
 - `[profile]`: Per-script execution defaults (`tier = 0 | 1`, `opt-level = 0..=3`,
-  `verify = "runtime" | "auto" | "static" | "proof" | "thorough"`). Setting
+  `verify = "auto" | "runtime" | "proof" | "thorough" | "certified"`). Setting
   `tier = 1` automatically selects cached Tier-1 AOT execution without passing
   `--aot`.
+- `[run]`: Run-time defaults, including `default-permissions = [...]`, merged
+  alongside `permissions` and CLI `--allow` flags.
 
 ---
 

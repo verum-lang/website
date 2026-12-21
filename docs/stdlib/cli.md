@@ -1,7 +1,7 @@
 ---
 sidebar_position: 30
 title: "core.cli — declarative CLI framework"
-description: "Build command-line tools the Verum way: typed argument protocols (FromArg / ValueEnum), fluent App.new builder, combinator-based parser, did-you-mean diagnostics, sysexits-aligned exit codes, and (Phase 1) declarative @command derive."
+description: "Build command-line tools the Verum way: typed argument protocols (FromArg / ValueEnum), fluent AppBuilder.new builder, combinator-based parser, did-you-mean diagnostics, sysexits-aligned exit codes, and declarative @command syntax."
 status: regression-only
 slug: /docs/stdlib/cli
 ---
@@ -130,16 +130,15 @@ fn main(args: Args) -> ExitCode {
 }
 ```
 
-The `@command` macro inspects the record's fields, classifies each
-(flag / positional / subcommand) by its `@flag` / `@arg` /
-`@subcommand` annotation, and emits an `App<Args>` builder chain
-that drives `core.cli.runtime`.
+The `@command` attribute illustrates the planned declarative surface, which
+mirrors an `AppBuilder` chain producing a `CommandSpec` and `App` for
+`core.cli.runtime`.
 
-## 3. Builder API — `App.new` (Phase 0)
+## 3. Builder API — `AppBuilder.new` {#3-builder-api-app-new-phase-0}
 
 When you need full control — programmatic spec generation, dynamic
-subcommand registration, custom completion logic — drop down to the
-builder.  This is what `@command` expands to:
+subcommand registration, custom completion logic — build the command tree
+directly with `AppBuilder`:
 
 The builder is `AppBuilder`, and it takes the name AND the one-line
 description together — there is no `.about(…)` step. A flag's
@@ -177,16 +176,6 @@ in `.build()` and yields the corresponding spec. Use the `ArgSpec` /
     ArgSpec.required(name, help)   ArgSpec.optional(name, help)
     ArgSpec.variadic(name, help)
     FlagSpec.switch(long, help)    FlagSpec.value(long, help)
-
-:::caution{title="Does not run yet at Tier 0"}
-`CommandSpec.new` initialises its `settings` field with
-`Default.default()`, and that call dispatches by NAME across the whole
-program rather than by the field's declared type — it lands on
-`GitRevision.default` and panics. So `AppBuilder.new(…)` cannot return
-in the interpreter today. The shapes above are read
-off the `implement` blocks and are what the API will be once the
-dispatch is fixed.
-:::
 
 An `App` can be invoked several ways:
 
@@ -266,24 +255,24 @@ each component as a sub-module of `core.cli`:
 
 | Module | Purpose |
 |---|---|
-| `core.cli.spec`         | `CommandSpec`, `ArgSpec`, `FlagSpec`, `Group`, `Arity` |
+| `core.cli.spec`         | `CommandSpec`, `ArgSpec`, `FlagSpec`, `ArgGroup`, `Arity` |
 | `core.cli.types`        | `FromArg`, `ValueEnum`, `ArgKind` protocols |
-| `core.cli.error`        | `ParseError`, `ParseDiagnostic` |
-| `core.cli.parser`       | combinator-based argv parser (`Parser<A>`) |
+| `core.cli.error`        | `ParseError`, `ParseDiagnostic`, `ExitCode` |
+| `core.cli.parser`       | combinator-based argv parser (`Parser<A>`, `parse_argv`) |
 | `core.cli.help`         | adaptive help renderer (uses `core.term.style`) |
-| `core.cli.builder`      | fluent `App.new(…)` chain |
-| `core.cli.runtime`      | `App<E>` runtime + dispatcher |
-| `core.cli.derive`       | `@command` derive macro support |
+| `core.cli.builder`      | fluent `AppBuilder.new(…)` chain |
+| `core.cli.runtime`      | `App` runtime + `HandlerContext` dispatcher |
+| `core.cli.derive`       | `@command` derive metadata support |
 | `core.cli.completion`   | shell-completion script generation (bash, zsh, fish, powershell) |
 | `core.cli.manpage`      | `man(1)`-format renderer |
 | `core.cli.config`       | XDG-style config-file resolution |
-| `core.cli.frontmatter`  | YAML / TOML frontmatter parsing for `verum`-script style |
-| `core.cli.permissions`  | `--allow=…` / `--deny=…` capability resolution |
+| `core.cli.frontmatter`  | `//! ---` TOML-subset metadata block parser for library CLIs |
+| `core.cli.permissions`  | coarse-grained `Permission` / `PermissionPolicy` command checks |
 | `core.cli.repl`         | interactive REPL host |
-| `core.cli.plugin`       | plugin discovery (drop-in `verum-foo` binaries) |
-| `core.cli.json_schema`  | JSON-schema export of any `App` spec |
+| `core.cli.plugin`       | explicit `PluginManifest` / `PluginRegistry` model |
+| `core.cli.json_schema`  | JSON-schema export of any `CommandSpec` |
 | `core.cli.refinement`   | refinement-typed arg validators (`Int { self > 0 }`, etc.) |
-| `core.cli.testing`      | `@test`-mode harness for golden CLI tests |
+| `core.cli.testing`      | `@test`-mode parser, fuzz, and snapshot helpers |
 
 ## 6. Exit-code discipline
 
@@ -318,37 +307,54 @@ the POSIX number (`Ok` → 0, `Usage` → 2, `DataErr` → 65, …). There is no
 
 ## 7. Permissions integration
 
-`core.cli.permissions` implements the `--allow=<scope>[=<target>]`
-flag family.  It reads the same policy spec the Verum runtime
-honours (see [Script mode permissions](../getting-started/script-mode.md)),
-so your CLI's surface is identical to a script's:
+`core.cli.permissions` defines coarse-grained `Permission` capabilities
+(`FilesystemRead`, `FilesystemWrite`, `NetworkOutbound`, `NetworkInbound`,
+`ProcessSpawn`, `EnvRead`, `EnvWrite`, `RawSyscall(Text)`, `NoPerm`), a
+`PermissionPolicy` container (`unrestricted()`, `empty()`, `grant(...)`,
+`allows(...)`), and `check_command(&spec, &required, &policy)`:
 
-```bash
-$ wave --allow=net=tcp:api.example.com:443 --count 3 Maxim
+```verum
+mount core.cli.permissions.{Permission, PermissionPolicy, check_command};
+mount core.cli.spec.CommandSpec;
+
+let cmd = CommandSpec.new("fetch", "Fetch remote data");
+let policy = PermissionPolicy.empty().grant(Permission.NetworkOutbound);
+assert(check_command(&cmd, &List.from([Permission.NetworkOutbound]), &policy).is_ok());
+assert(check_command(&cmd, &List.from([Permission.FilesystemWrite]), &policy).is_err());
 ```
 
-A capability denial exits `143` and the diagnostic names the
-denied scope.
+`check_command` returns `Result.Err(ParseError)` naming the first missing
+permission; applications mapping denials directly to a process exit code use
+`ExitCode.NoPerm` (`77`). For CLI-enforced `--allow=<scope>[=<targets>]` and
+`--deny-all` script sandboxing, see
+[Script mode permissions](../getting-started/script-mode.md).
 
 ## 8. Testing
 
-`core.cli.testing` provides a `@test`-mode harness:
+`core.cli.testing` provides in-process argv parsing, fuzzing, and snapshot
+helpers (`try_parse`, `argv_of`, `fuzz_one`, `snapshot_help`, `snapshot_text`,
+`SimResult`):
 
 ```verum
+mount core.cli.builder.{AppBuilder, FlagBuilder};
+mount core.cli.spec.ArgSpec;
+mount core.cli.testing.{try_parse, argv_of, fuzz_one};
+
 @test
 fn parses_count_flag() {
-    let app = build_app();
-    let parsed = app.parse(List.from([
-        "wave", "Maxim", "--count", "3"
-    ])).unwrap();
-    assert_eq(parsed.count, 3);
-    assert_eq(parsed.name, Text.from("Maxim"));
+    let spec = AppBuilder.new("wave", "Greet")
+        .arg(ArgSpec.required("name", "Who to greet"))
+        .flag(FlagBuilder.value("count", "Repeat count").short('n').default("1").build())
+        .build();
+    let argv = argv_of(List.from(["Maxim", "--count", "3"]));
+    assert(try_parse(&spec, argv.clone()).is_ok());
+    let sim = fuzz_one(&spec, argv);
+    assert(sim.ok());
 }
 ```
 
-Golden CLI tests — diff a CLI invocation's stdout / stderr / exit
-code against a checked-in reference — are supported via
-`core.cli.testing.GoldenSession`.
+Use `snapshot_help(&spec, &expected)` or `snapshot_text(&actual, &expected, &label)`
+to diff rendered help, completion, or manpage output against an expected string.
 
 ## 9. Plugin discovery
 

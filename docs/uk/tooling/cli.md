@@ -4,7 +4,7 @@ title: CLI
 description: "Документація Verum: CLI."
 locale: "uk"
 canonicalId: "tooling/cli"
-canonicalSha256: "5f729106983dd55a"
+canonicalSha256: "62db1aeb2e819bc0"
 slug: "/uk/docs/tooling/cli"
 ---
 
@@ -29,8 +29,9 @@ verum deps list [--tree]
 
 ```bash
 verum build [--release] [--target TRIPLE] [--lto thin|full] [--timings]
-verum run [PATH] [--interp | --aot] [-- args...]
-verum check [PATH] [--workspace] [--parse-only]
+verum run [PATH] [-e EXPR] [--interp | --aot | --tier interpret|aot|check] \
+          [--allow SCOPE]... [--allow-all | --deny-all] [-- args...]
+verum check [PATH] [--workspace] [--parse-only] [--script]
 verum test  [--filter STR] [--exact] [--skip PAT] [--include-ignored] \
             [--ignored] [--list] [--interp | --aot] \
             [--format pretty|terse|json|junit|tap|sarif] \
@@ -40,7 +41,7 @@ verum bench [--filter STR] [--interp | --aot] \
             [--min-samples N] [--max-samples N] [--sample-size N] \
             [--save-baseline NAME | --baseline NAME] \
             [--noise-threshold PCT] [--format table|json|csv|markdown]
-verum watch [<command>] [--clear]
+verum watch [<command|script.vr>] [--clear] [--aot] [-- args...]
 ```
 
 `verum run app.vr` типово використовує інтерпретатор. Запуск проєкту за допомогою
@@ -58,26 +59,30 @@ verum watch [<command>] [--clear]
 
 ### Виклик скриптів {#script-invocation}
 
-**Однофайлові скрипти** використовують рядок shebang `#!`, щоб дозволити інструкції
-верхнього рівня без обгортання у `fn main()`. Простий виклик `verum file.vr`
-(без підкоманди `run`) і прямий запуск `./file.vr` використовують той самий
-виконавець для одного файлу й типово працюють через інтерпретатор. Щоб скомпілювати скрипт
-у нативний код, використайте `verum run --aot file.vr`; shebang усе одно вмикає
-розбір у режимі скрипту.
+**Однофайлові скрипти** використовують рядок shebang `#!` або вбудований блок
+метаданих `// /// script`, щоб дозволити інструкції верхнього рівня без
+обгортання у `fn main()`. Простий виклик `verum file.vr` (без підкоманди `run`)
+і прямий запуск `./file.vr` вимагають shebang `#!` у байті 0 та типово працюють
+через інтерпретатор. Щоб скомпілювати скрипт у нативний код, використайте
+`verum run --aot file.vr` (або вкажіть `[profile] tier = 1` у `// /// script`);
+заголовок скрипту все одно вмикає розбір у режимі скрипту. Для швидких
+однорядкових команд і конвеєрів використовуйте `verum -e '<code_or_expr>'` або
+передавайте код у `verum -`.
 
 ```bash
 $ cat hello.vr
 #!/usr/bin/env verum
 print("hello");
-$ ./hello.vr        # запуск через shebang на рівні ОС (спочатку chmod +x)
-$ verum hello.vr    # прямий виклик, без `run`
+$ ./hello.vr                    # запуск через shebang на рівні ОС (спочатку chmod +x)
+$ verum hello.vr                # прямий виклик без `run` (потрібен #!)
+$ verum -e '21 * 2'             # обчислення виразу (автоматично виводить 42)
+$ echo 'print(42);' | verum -   # скрипт зі стандартного вводу
 ```
 
-Файл `.vr` без shebang повинен використовувати явну форму `verum
-run` — скорочений виклик виводить практичну підказку,
-яка вказує на `verum run`. Повний контракт, поширення кодів виходу
-та дорожня карта наведені в розділі **[Початок роботи → Режим
-скриптів](/uk/docs/getting-started/script-mode)**.
+Файл `.vr` без shebang повинен використовувати явну форму `verum run` —
+скорочений виклик виводить практичну підказку, яка вказує на `verum run`.
+Повний контракт, схема frontmatter та поширення кодів виходу наведені в розділі
+**[Початок роботи → Режим скриптів](/uk/docs/getting-started/script-mode)**.
 
 #### Прапорці дозволів {#permission-flags}
 
@@ -699,8 +704,21 @@ verum diagnose clean [--yes]
 
 ```bash
 verum repl [--preload FILE] [--skip-verify]
-verum studio [DIRECTORY] [--port PORT] [--codex PATH] [--proof PATH]
+verum studio [WORKSPACE] [--host IP_OR_HOST] [--port PORT] \
+             [--public-origin ORIGIN]... [--token TOKEN] \
+             [--codex PATH] [--agy PATH] [--proof PATH]
 ```
+
+`verum studio` (псевдонім `verum playground`) типово використовує
+`--host 127.0.0.1` і `--port 0` (ефемерний порт). Для розміщення на віддаленому
+вузлі, у LAN/VPN або за зворотним проксі HTTPS налаштуйте `--host`
+(`VERUM_STUDIO_HOST`), `--port`, `--public-origin`
+(`VERUM_STUDIO_PUBLIC_ORIGIN`) та необов'язковий попередньо узгоджений `--token`
+(`VERUM_STUDIO_TOKEN`, щонайменше 24 друковані непробільні символи).
+Автентифікація за Bearer-токеном обов'язкова завжди; під час прив'язки поза
+loopback термінуйте TLS через зворотний проксі HTTPS, WireGuard/Tailscale або
+прокидання портів SSH. Див.
+**[Verum Studio — Локальний і віддалений хостинг](./studio.md#local-and-remote-node-hosting)**.
 
 ## Пакування {#packaging}
 

@@ -4,7 +4,7 @@ title: Mode script
 description: Scripts Verum mono-fichier sans code répétitif, avec évaluation en ligne, prélude à la demande, propagation des codes de sortie, permissions granulaires et exécution interprétée ou native AOT.
 locale: "fr"
 canonicalId: "getting-started/script-mode"
-canonicalSha256: "30cbf2a59fcdbcdb"
+canonicalSha256: "d6689888bea60206"
 slug: "/fr/docs/getting-started/script-mode"
 ---
 
@@ -238,14 +238,18 @@ print(f"mode={mode}");
 
 Champs reconnus :
 
-- `verum` : version minimale requise de la chaîne d’outils Verum.
-- `dependencies` : dépendances de registre, git ou locales `path`. Les
-  dépendances `path` sont automatiquement résolues par `verum lsp` pour le
+- `verum` : version minimale requise de la chaîne d’outils Verum (contrainte semver vérifiée avant l’exécution).
+- `dependencies` : dépendances cog en forme courte (`"json@1"`) ou sous forme de
+  table détaillée (`{ name = "helpers", path = "./helpers", version = "...", git = "..." }`).
+  Les dépendances `path` sont automatiquement résolues par `verum lsp` pour le
   survol, la complétion, les diagnostics et la navigation vers les définitions.
 - `permissions` : autorisations granulaires appliquées à l’exécution.
+- `edition` : chaîne d’édition du langage (à titre informatif).
 - `[profile]` : options d’exécution propres au script (`tier = 0 | 1`,
-  `opt-level = 0..=3`, `verify = "runtime" | "auto" | "static" | "proof" | "thorough"`).
+  `opt-level = 0..=3`, `verify = "auto" | "runtime" | "proof" | "thorough" | "certified"`).
   Définir `tier = 1` active automatiquement le mode AOT en cache sans `--aot`.
+- `[run]` : paramètres d’exécution par défaut, dont `default-permissions = [...]`,
+  fusionnés avec `permissions` et les options CLI `--allow`.
 
 ---
 

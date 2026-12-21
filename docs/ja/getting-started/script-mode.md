@@ -4,7 +4,7 @@ title: "スクリプトモード"
 description: "ボイラープレート不要の単一ファイル Verum スクリプト。インライン評価、オンデマンド prelude、終了コード伝播、細粒度パーミッション、およびインタプリタ実行またはネイティブ AOT 実行をサポート。"
 locale: "ja"
 canonicalId: "getting-started/script-mode"
-canonicalSha256: "30cbf2a59fcdbcdb"
+canonicalSha256: "d6689888bea60206"
 slug: "/ja/docs/getting-started/script-mode"
 ---
 
@@ -204,10 +204,12 @@ print(f"mode={mode}");
 
 認識されるフィールド:
 
-- `verum`: 必要な Verum ツールチェーンの最小バージョン（実行前に検証）。
-- `dependencies`: インラインのレジストリ・Git・ローカル `path` cog 依存関係。ローカル `path` 依存関係は `verum lsp` にも自動解決され、ホバー・補完・診断・定義ジャンプに反映されます。
+- `verum`: 必要な Verum ツールチェーンの最小バージョン（semver 指定、実行前に検証）。
+- `dependencies`: 短縮形式（`"json@1"`）または詳細テーブル形式（`{ name = "helpers", path = "./helpers", version = "...", git = "..." }`）のインライン cog 依存関係。ローカル `path` 依存関係は `verum lsp` にも自動解決され、ホバー・補完・診断・定義ジャンプに反映されます。
 - `permissions`: ランタイムが強制する細粒度の権限付与。
-- `[profile]`: スクリプトごとの既定実行設定（`tier = 0 | 1`、`opt-level = 0..=3`、`verify = "runtime" | "auto" | "static" | "proof" | "thorough"`）。`tier = 1` を指定すると、`--aot` を付けなくてもキャッシュ済み Tier 1 AOT 実行が自動選択されます。
+- `edition`: 言語エディション文字列（情報提供用）。
+- `[profile]`: スクリプトごとの既定実行設定（`tier = 0 | 1`、`opt-level = 0..=3`、`verify = "auto" | "runtime" | "proof" | "thorough" | "certified"`）。`tier = 1` を指定すると、`--aot` を付けなくてもキャッシュ済み Tier 1 AOT 実行が自動選択されます。
+- `[run]`: `default-permissions = [...]` を含む実行時既定値。`permissions` および CLI の `--allow` フラグと統合されます。
 
 ---
 

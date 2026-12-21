@@ -3,7 +3,7 @@ title: Shell 脚本编程
 description: 具备类型安全转义、结构化并发、类型化命令 DSL 与形式化验证的生产级 Shell 脚本。
 locale: "zh"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "3549bc84aaf56024"
+canonicalSha256: "a3f074e93c2d0ec4"
 slug: "/zh/docs/cookbook/shell-scripting"
 ---
 
@@ -15,7 +15,7 @@ Verum 的 Shell 脚本框架（`core/shell/`）用完全类型化、可验证的
 mount core.shell.*;
 ```
 
-该语句会将执行器（`run`、`sh`、`Executor`）、结构化并发辅助函数（`background`、`parallel`、`nursery`）、流式读取（`stream_lines`）、类型化命令 DSL（`git`、`docker`、`kubectl`）、内置命令（`cp`、`which`、`mkdir_p`）、交互式提示（`input`、`confirm`、`password`）、进度指示器（`Progress`、`Spinner`）以及基于精化类型的配置辅助工具引入作用域。
+该语句会将执行器（`run`、`sh`、`Executor`）、结构化并发辅助函数（`background`、`parallel`、`parallel_bounded`、`fail_fast`、`fanout`）、流式读取（`stream_lines`）、类型化命令 DSL（`git`、`docker`、`kubectl`）、内置命令（`cp`、`which`、`mkdir_p`）、交互式提示（`input`、`confirm`、`password`）、进度指示器（`Progress`、`Spinner`）以及基于精化类型的配置辅助工具引入作用域。
 
 完整 API 参考请见 [stdlib → shell](../stdlib/shell.md)。
 
@@ -52,7 +52,7 @@ async fn tail_service_errors() -> Result<(), ShellError> using [ShellContext] {
 async fn show_current_commit() -> Result<(), ShellError> using [ShellContext] {
     let result = sh#"git rev-parse --short HEAD".run_check().await?;
     let hash: Text = result.text();      // 标准输出，已去除首尾空白
-    println(&f"current commit: {hash}");
+    print(f"current commit: {hash}");
     Result.Ok(())
 }
 ```
@@ -80,7 +80,7 @@ async fn feature_commit_count() -> Result<Int, ShellError> using [ShellContext] 
 ```verum
 mount core.encoding.json.{parse, JsonValue, JsonError};
 
-type Pod is { name: Text, ready: Bool }
+type Pod is { name: Text, ready: Bool };
 
 async fn pod_count() -> Result<Int, ShellError> using [ShellContext] {
     let result = sh#"kubectl get pods -o json".run_check().await?;
@@ -118,7 +118,7 @@ async fn ci() using [ShellContext] {
 
 ```verum
 async fn tail_logs() using [ShellContext] {
-    for await line in stream_lines("journalctl -u myservice -f") {
+    for await line in stream_lines(&"journalctl -u myservice -f".into()) {
         let line = line?;
         if line.contains("FATAL") { alert(&line).await; }
     }
@@ -130,12 +130,12 @@ async fn tail_logs() using [ShellContext] {
 ```verum
 let mut stream = stream_lines_bounded(
     &"vmstat 1".into(),
-    StreamConfig.lossy(buffer: 16),
+    StreamConfig.lossy(16),
 ).await?;
 stream.for_each(|line| {
     update_metrics(line);
     true
-}).await;
+}).await?;
 ```
 
 ### 带宽限期的取消 {#cancellation-with-grace-period}
@@ -143,8 +143,8 @@ stream.for_each(|line| {
 ```verum
 let token = CancellationToken.with_timeout(d#"30s");
 match sh_with_cancel(&"./long-task.sh".into(), &token, d#"5s").await {
-    Ok(r)  => println(&r.text()),
-    Err(ShellError.Cancelled { reason, .. }) => println(&f"stopped: {reason}"),
+    Ok(r)  => print(r.text()),
+    Err(ShellError.Cancelled { reason, .. }) => print(f"stopped: {reason}"),
     Err(e) => die(&f"{e}", 1),
 }
 ```
@@ -155,7 +155,7 @@ match sh_with_cancel(&"./long-task.sh".into(), &token, d#"5s").await {
 
 ```verum
 let exec = Executor.new()
-    .with_retry(RetryPolicy.simple(5))
+    .with_retry(ShellRetryPolicy.simple(5))
     .with_timeout(d#"30s");
 let result = exec.run_idempotent(&"./flaky-deploy.sh".into(), []).await?;
 ```
@@ -276,39 +276,53 @@ fn download_finished(spinner: Spinner, bytes: Int) -> SpinnerStop {
 
 ## 权限（Frontmatter） {#permissions-frontmatter}
 
-在任何 `.vr` 脚本顶部添加显式白名单。运行时权限门控会拒绝任何未声明的操作：
+对于通过 `verum` 或 `verum run` 执行的独立 Verum 脚本，请在 `// /// script` TOML 元数据块中声明运行时强制执行的能力授权（并可通过 `--allow`、`--allow-all` 或 `--deny-all` 扩展或覆盖）：
 
 ```verum
 #!/usr/bin/env verum
+// /// script
+// permissions = ["run=git,kubectl", "fs:read=/etc/kube", "net=api.github.com:443"]
+// ///
+
+mount core.shell.*;
+
+let status = sh#"git status".run_check().await?;
+print(status.text());
+```
+
+跨 Tier 0 与 Tier 1 AOT 的完整 CLI 权限语法见 [脚本模式 — 使用权限沙箱隔离脚本](../getting-started/script-mode.md#frontmatter)。
+
+在库层级上，`core.shell.permissions.parse_frontmatter` 与 `bootstrap_from_file` 也会将 `// !@permission(...)` 指令解析为可直接检查的 `PermissionSet` / `ShellContext`（`check_run`、`check_fs_read`、`check_fs_write`、`check_net`、`check_env`）：
+
+```verum
 // !@permission(run: ["git", "kubectl"])
 // !@permission(fs_read: ["/etc/kube/*"])
 // !@permission(net: ["api.github.com:443"])
 
 mount core.shell.*;
 
-async fn main() -> Result<(), ShellError> using [ShellContext] {
-    let ctx = bootstrap_from_file(&PathBuf.from("script.vr").as_path())?;
-    provide ShellContext = ctx;
-    sh#"git status".run_check().await?;     // 正常——`git` 在白名单中
-    sh#"curl ...".run_check().await?;       // 运行时报错 PermissionDenied
-    Result.Ok(())
+fn load_shell_policy() -> Result<ShellContext, ShellError> {
+    bootstrap_from_file(&PathBuf.from("script.vr").as_path())
 }
 ```
 
 ## 可测试性——Mock 上下文 {#testability-mock-context}
 
-无需派生真实进程即可对脚本进行单元测试：
+构造预设响应 `ShellContext.mock([...])`，以便在不派生真实进程的情况下测试 Shell 逻辑：
 
 ```verum
 @test
-async fn deploy_runs_kubectl_in_order() {
-    provide ShellContext = ShellContext.mock([
+fn mock_context_records_responses() {
+    let ctx = ShellContext.mock([
         MockResponse.success("kubectl apply".into(), "created".into()),
         MockResponse.success("kubectl rollout".into(), "rolled out".into()),
     ]);
-    deploy_v2(&config).await?;
+    // 将 `ctx` 显式传递给待测辅助函数；`provide ShellContext = ctx`
+    // 尚未接入 `core.shell.exec` 中的 `sh()` / `sh_check()` 分派。
 }
 ```
+
+当前 `ShellContext` 分派限制详见 [stdlib → shell（`MockLayer`）](../stdlib/shell.md#8-mocklayer-testable-shell-scripts)。
 
 ## 延伸阅读 {#see-also}
 

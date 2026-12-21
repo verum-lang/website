@@ -4,7 +4,7 @@ title: Verum Studio
 description: "Un espace de travail graphique dans le navigateur pour l'édition Verum en local et sur nœud distant, le débogage VBC interactif, Proof Infoview, la promotion CBGR, les points de contrôle et la collaboration supervisée avec des agents."
 locale: "fr"
 canonicalId: "tooling/studio"
-canonicalSha256: "15ca245e78b6c929"
+canonicalSha256: "2bbcbf8da3ab3b74"
 slug: "/fr/docs/tooling/studio"
 ---
 
@@ -56,7 +56,7 @@ l'hébergement sur des serveurs distants de développement, de compilation ou GP
 | `--host <IP_OR_HOST>` | `VERUM_STUDIO_HOST` | `127.0.0.1` | Adresse IP d'interface ou nom d'hôte à lier (`127.0.0.1`, `::1`, `0.0.0.0`, `::`, ou une adresse IP LAN / WireGuard / Tailscale précise). |
 | `--port <PORT>` | — | `0` | Port TCP d'écoute explicite pour les nœuds distants, proxys inverses ou conteneurs (`0` sélectionne un port disponible). |
 | `--public-origin <ORIGIN>` (répétable) | `VERUM_STUDIO_PUBLIC_ORIGIN` (séparé par des virgules) | *(aucune)* | Épingle les en-têtes `Host` et `Origin` autorisés derrière un proxy inverse HTTPS (par ex. `https://studio.node1.example.com`). |
-| `--token <TOKEN>` | `VERUM_STUDIO_TOKEN` | *(généré)* | Jeton de session prépartagé facultatif (`>= 24` caractères). Lorsqu'il est omis, Studio génère un jeton CSPRNG frais de 256 bits au démarrage. |
+| `--token <TOKEN>` | `VERUM_STUDIO_TOKEN` | *(généré)* | Jeton de session prépartagé facultatif (`>= 24` caractères imprimables sans espaces). Lorsqu'il est omis, Studio génère un jeton CSPRNG frais de 256 bits au démarrage. |
 
 Par défaut, Studio écoute sur `127.0.0.1` avec une protection stricte contre le
 DNS-rebinding et accepte aussi bien `127.0.0.1:<port>` que `localhost:<port>`, ce qui
@@ -100,6 +100,24 @@ verum studio /srv/project \
 Studio épingle `Host` et `Origin` aux origines publiques déclarées et envoie
 automatiquement `X-Accel-Buffering: no` sur son flux Server-Sent Events (`GET /events`)
 afin que les proxys inverses délivrent les mises à jour en direct sans mise en tampon.
+
+**4. Liaison sur interface générique (`0.0.0.0` ou `::`) pour conteneurs ou nœuds distants :**
+
+```bash
+verum studio /srv/project \
+  --host 0.0.0.0 \
+  --port 7788 \
+  --token "$VERUM_STUDIO_TOKEN"
+```
+
+En cas de liaison sur une adresse générique sans `--public-origin`, Studio
+accepte tout en-tête `Host` syntaxiquement valide à condition que l'en-tête
+`Origin` du navigateur corresponde exactement au même hôte et au même port.
+Ajoutez `--public-origin` dès que vous souhaitez restreindre `Host` et `Origin`
+à des points d'accès publics précis. Au démarrage, Studio affiche l'URL d'accès
+avec jeton (`http://<bind>/#<token>`, ou `<public-origin>/#<token>` accompagné
+de `Listening on: http://<bind>`) ainsi qu'un rappel de sécurité transport en
+mode distant.
 
 :::caution{title="Limites de sécurité et d'exécution"}
 L'authentification par jeton Bearer à temps constant est obligatoire sur chaque requête

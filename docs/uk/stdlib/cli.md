@@ -1,12 +1,12 @@
 ---
 sidebar_position: 30
 title: "core.cli — декларативний фреймворк CLI"
-description: "Створення інструментів командного рядка у стилі Verum: типізовані протоколи аргументів (FromArg / ValueEnum), плавний конструктор App.new, парсер на основі комбінаторів, діагностика з підказками, коди виходу за стандартом sysexits і (Фаза 1) декларативний @command."
+description: "Створення інструментів командного рядка у стилі Verum: типізовані протоколи аргументів (FromArg / ValueEnum), плавний конструктор AppBuilder.new, парсер на основі комбінаторів, діагностика з підказками, коди виходу за стандартом sysexits і декларативний синтаксис @command."
 status: regression-only
 slug: "/uk/docs/stdlib/cli"
 locale: "uk"
 canonicalId: "stdlib/cli"
-canonicalSha256: "8668b37157cb01bf"
+canonicalSha256: "d8f296fb2ace661d"
 ---
 
 # `core.cli` — декларативний фреймворк CLI {#core-cli-declarative-cli-framework}
@@ -133,16 +133,15 @@ fn main(args: Args) -> ExitCode {
 }
 ```
 
-Макрос `@command` інспектує поля запису, класифікує кожне з них
-(прапорець / позиційний / підкоманда) за його анотацією `@flag` / `@arg` /
-`@subcommand` та генерує ланцюжок конструктора `App<Args>`,
-який керує `core.cli.runtime`.
+Атрибут `@command` ілюструє плановану декларативну поверхню, що відповідає
+ланцюжку `AppBuilder`, який створює `CommandSpec` і `App` для
+`core.cli.runtime`.
 
-## 3. Builder API — `App.new` (Фаза 0) {#3-builder-api-app-new-phase-0}
+## 3. Builder API — `AppBuilder.new` {#3-builder-api-app-new-phase-0}
 
 Коли потрібен повний контроль — програмна генерація специфікацій, динамічна
-реєстрація підкоманд, власна логіка автодоповнення — спустіться на рівень
-конструктора. Саме до цього розгортається `@command`:
+реєстрація підкоманд, власна логіка автодоповнення — будуйте дерево команд
+безпосередньо за допомогою `AppBuilder`:
 
 Конструктором є `AppBuilder`, і він приймає ім'я ТА однорядковий
 опис разом — кроку `.about(…)` немає. Природа прапорця («зі значенням» або
@@ -180,16 +179,6 @@ let app = App.from_spec(spec);
     ArgSpec.required(name, help)   ArgSpec.optional(name, help)
     ArgSpec.variadic(name, help)
     FlagSpec.switch(long, help)    FlagSpec.value(long, help)
-
-:::caution{title="Ще не виконується на Рівні 0"}
-`CommandSpec.new` ініціалізує своє поле `settings` викликом
-`Default.default()`, і цей виклик диспетчеризується за ІМЕНЕМ по всій
-програмі, а не за оголошеним типом поля — він потрапляє на
-`GitRevision.default` і панікує. Тож `AppBuilder.new(…)` сьогодні не може
-повернути значення в інтерпретаторі. Наведені вище форми зчитані
-з блоків `implement` і описують API таким, яким він буде після виправлення
-диспетчеризації.
-:::
 
 `App` можна викликати кількома способами:
 
@@ -269,24 +258,24 @@ fn main() {
 
 | Модуль | Призначення |
 |---|---|
-| `core.cli.spec`         | `CommandSpec`, `ArgSpec`, `FlagSpec`, `Group`, `Arity` |
+| `core.cli.spec`         | `CommandSpec`, `ArgSpec`, `FlagSpec`, `ArgGroup`, `Arity` |
 | `core.cli.types`        | протоколи `FromArg`, `ValueEnum`, `ArgKind` |
-| `core.cli.error`        | `ParseError`, `ParseDiagnostic` |
-| `core.cli.parser`       | парсер argv на основі комбінаторів (`Parser<A>`) |
+| `core.cli.error`        | `ParseError`, `ParseDiagnostic`, `ExitCode` |
+| `core.cli.parser`       | парсер argv на основі комбінаторів (`Parser<A>`, `parse_argv`) |
 | `core.cli.help`         | адаптивний рендерер довідки (використовує `core.term.style`) |
-| `core.cli.builder`      | плавний ланцюжок `App.new(…)` |
-| `core.cli.runtime`      | середовище виконання `App<E>` + диспетчер |
-| `core.cli.derive`       | підтримка макросу виведення `@command` |
+| `core.cli.builder`      | плавний ланцюжок `AppBuilder.new(…)` |
+| `core.cli.runtime`      | середовище виконання `App` + диспетчер `HandlerContext` |
+| `core.cli.derive`       | підтримка метаданих виведення `@command` |
 | `core.cli.completion`   | генерація скриптів автодоповнення оболонки (bash, zsh, fish, powershell) |
 | `core.cli.manpage`      | рендерер формату `man(1)` |
 | `core.cli.config`       | розв'язання конфігураційних файлів у стилі XDG |
-| `core.cli.frontmatter`  | розбір YAML / TOML frontmatter у стилі скриптів `verum` |
-| `core.cli.permissions`  | розв'язання повноважень `--allow=…` / `--deny=…` |
+| `core.cli.frontmatter`  | парсер блоків метаданих `//! ---` (підмножина TOML) для бібліотечних CLI |
+| `core.cli.permissions`  | крупнозернисті перевірки команд `Permission` / `PermissionPolicy` |
 | `core.cli.repl`         | інтерактивний хост REPL |
-| `core.cli.plugin`       | виявлення плагінів (зовнішні двійкові файли `verum-foo`) |
-| `core.cli.json_schema`  | експорт JSON-схеми будь-якої специфікації `App` |
+| `core.cli.plugin`       | явна модель `PluginManifest` / `PluginRegistry` |
+| `core.cli.json_schema`  | експорт JSON-схеми будь-якої специфікації `CommandSpec` |
 | `core.cli.refinement`   | валідатори аргументів із типами-уточненнями (`Int { self > 0 }`, тощо) |
-| `core.cli.testing`      | тестовий каркас режиму `@test` для golden-тестів CLI |
+| `core.cli.testing`      | допоміжні засоби розбору, фазингу та знімків для `@test` |
 
 ## 6. Дисципліна кодів виходу {#6-exit-code-discipline}
 
@@ -321,37 +310,55 @@ fn main() {
 
 ## 7. Інтеграція з дозволами {#7-permissions-integration}
 
-`core.cli.permissions` реалізує сімейство прапорців `--allow=<scope>[=<target>]`.
-Воно читає ту саму специфікацію політики, якої дотримується середовище виконання
-Verum (див. [Дозволи режиму скрипту](../getting-started/script-mode.md)),
-тож інтерфейс вашого CLI ідентичний скрипту:
+`core.cli.permissions` визначає крупнозернисті повноваження `Permission`
+(`FilesystemRead`, `FilesystemWrite`, `NetworkOutbound`, `NetworkInbound`,
+`ProcessSpawn`, `EnvRead`, `EnvWrite`, `RawSyscall(Text)`, `NoPerm`), контейнер
+`PermissionPolicy` (`unrestricted()`, `empty()`, `grant(...)`, `allows(...)`)
+та `check_command(&spec, &required, &policy)`:
 
-```bash
-$ wave --allow=net=tcp:api.example.com:443 --count 3 Maxim
+```verum
+mount core.cli.permissions.{Permission, PermissionPolicy, check_command};
+mount core.cli.spec.CommandSpec;
+
+let cmd = CommandSpec.new("fetch", "Fetch remote data");
+let policy = PermissionPolicy.empty().grant(Permission.NetworkOutbound);
+assert(check_command(&cmd, &List.from([Permission.NetworkOutbound]), &policy).is_ok());
+assert(check_command(&cmd, &List.from([Permission.FilesystemWrite]), &policy).is_err());
 ```
 
-Відмова в повноваженні завершується з кодом `143`, а діагностика називає
-відхилену область дії.
+`check_command` повертає `Result.Err(ParseError)` із назвою першого відсутнього
+повноваження; застосунки, що відображають відмови безпосередньо на код виходу
+процесу, використовують `ExitCode.NoPerm` (`77`). Для прапорців ізоляції
+скриптів `--allow=<scope>[=<targets>]` і `--deny-all`, які примусово виконує
+CLI, див. [Дозволи режиму скрипту](../getting-started/script-mode.md).
 
 ## 8. Тестування {#8-testing}
 
-`core.cli.testing` надає тестовий каркас режиму `@test`:
+`core.cli.testing` надає внутрішньопроцесні допоміжні засоби розбору argv,
+фазингу та перевірки знімків (`try_parse`, `argv_of`, `fuzz_one`,
+`snapshot_help`, `snapshot_text`, `SimResult`):
 
 ```verum
+mount core.cli.builder.{AppBuilder, FlagBuilder};
+mount core.cli.spec.ArgSpec;
+mount core.cli.testing.{try_parse, argv_of, fuzz_one};
+
 @test
 fn parses_count_flag() {
-    let app = build_app();
-    let parsed = app.parse(List.from([
-        "wave", "Maxim", "--count", "3"
-    ])).unwrap();
-    assert_eq(parsed.count, 3);
-    assert_eq(parsed.name, Text.from("Maxim"));
+    let spec = AppBuilder.new("wave", "Greet")
+        .arg(ArgSpec.required("name", "Who to greet"))
+        .flag(FlagBuilder.value("count", "Repeat count").short('n').default("1").build())
+        .build();
+    let argv = argv_of(List.from(["Maxim", "--count", "3"]));
+    assert(try_parse(&spec, argv.clone()).is_ok());
+    let sim = fuzz_one(&spec, argv);
+    assert(sim.ok());
 }
 ```
 
-Golden-тести CLI — порівняння stdout / stderr / коду виходу виклику CLI
-зі збереженим у репозиторії еталоном — підтримуються через
-`core.cli.testing.GoldenSession`.
+Використовуйте `snapshot_help(&spec, &expected)` або
+`snapshot_text(&actual, &expected, &label)`, щоб порівняти згенеровану довідку,
+автодоповнення чи man-сторінку з очікуваним текстом.
 
 ## 9. Виявлення плагінів {#9-plugin-discovery}
 

@@ -4,7 +4,7 @@ title: Verum Studio
 description: 面向本地与远程节点 Verum 编辑、交互式 VBC 调试、Proof Infoview、CBGR 提升、检查点以及经审核智能体协作的浏览器图形化工作区。
 locale: "zh"
 canonicalId: "tooling/studio"
-canonicalSha256: "15ca245e78b6c929"
+canonicalSha256: "2bbcbf8da3ab3b74"
 slug: "/zh/docs/tooling/studio"
 ---
 
@@ -50,7 +50,7 @@ Studio 会在 `PATH` 中查找默认可执行文件名称。
 | `--host <IP_OR_HOST>` | `VERUM_STUDIO_HOST` | `127.0.0.1` | 绑定接口 IP 或主机名（`127.0.0.1`、`::1`、`0.0.0.0`、`::`，或指定的局域网 / WireGuard / Tailscale IP）。 |
 | `--port <PORT>` | — | `0` | 供远程节点、反向代理或容器使用的显式 TCP 监听端口（`0` 表示自动选择可用端口）。 |
 | `--public-origin <ORIGIN>`（可重复） | `VERUM_STUDIO_PUBLIC_ORIGIN`（逗号分隔） | *（无）* | 在 HTTPS 反向代理后锁定允许的 `Host` 与 `Origin` 请求头（例如 `https://studio.node1.example.com`）。 |
-| `--token <TOKEN>` | `VERUM_STUDIO_TOKEN` | *（自动生成）* | 可选的预共享会话令牌（不少于 24 个字符）。省略时，Studio 在启动时生成全新的 256 位 CSPRNG 令牌。 |
+| `--token <TOKEN>` | `VERUM_STUDIO_TOKEN` | *（自动生成）* | 可选的预共享会话令牌（不少于 24 个非空白可打印字符）。省略时，Studio 在启动时生成全新的 256 位 CSPRNG 令牌。 |
 
 默认情况下，Studio 绑定至 `127.0.0.1` 并启用严格的 DNS 重绑定防护，同时接受 `127.0.0.1:<port>` 与 `localhost:<port>`，可直接配合 SSH 端口转发使用。
 
@@ -87,6 +87,17 @@ verum studio /srv/project \
 ```
 
 Studio 会同时将 `Host` 与 `Origin` 锁定至声明的公开来源，并在其服务器推送事件流（`GET /events`）上自动发送 `X-Accel-Buffering: no`，确保反向代理无缓冲地转发实时更新。
+
+**4. 面向容器或远程节点的通配接口绑定（`0.0.0.0` 或 `::`）：**
+
+```bash
+verum studio /srv/project \
+  --host 0.0.0.0 \
+  --port 7788 \
+  --token "$VERUM_STUDIO_TOKEN"
+```
+
+在未指定 `--public-origin` 时绑定通配地址，只要浏览器的 `Origin` 与同一主机和端口一致，Studio 即接受任何语法有效的 `Host` 请求头；若需将 `Host` 与 `Origin` 限制到指定公开入口，请添加 `--public-origin`。启动时，Studio 会输出带令牌的访问 URL（`http://<bind>/#<token>`，或 `<public-origin>/#<token>` 及 `Listening on: http://<bind>`），并在绑定至回环之外时打印远程模式传输安全提示。
 
 :::caution{title="安全与执行边界"}
 每个 `/api` 与 `/events` 请求均强制要求恒定时间 Bearer 令牌认证，跨站 CSRF 请求会被拒绝。Studio 在其绑定监听器上使用明文 HTTP：将 Studio 暴露到回环之外时，务必通过 HTTPS 反向代理、WireGuard、Tailscale 或 SSH 隧道终结传输层加密。提交的程序以远程宿主账户的操作系统权限运行——请仅打开并执行你信任的代码。外层的挂钟时间与输出预算属于资源限制，而非操作系统级沙箱。不支持多用户协同编辑。

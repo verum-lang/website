@@ -4,7 +4,7 @@ title: CLI-Befehle
 description: "Verum-Dokumentation: CLI-Befehle."
 locale: "de"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "aeb7d08cc0e6c7ac"
+canonicalSha256: "223b34e4007f9b55"
 slug: "/de/docs/reference/cli-commands"
 ---
 
@@ -69,13 +69,23 @@ Flags:
 
 ### `verum run [FILE]` {#verum-run-file}
 
-Führt ein Projekt oder eine einzelne `.vr`-Datei aus.
+Führt eine einzelne `.vr`-Datei (standardmäßig im Interpreter), ein
+Projektverzeichnis (konfiguriertes `[codegen].tier`, Standard `aot`) oder `-`
+zum Ausführen eines Skripts aus der Standardeingabe aus.
 
 Flags:
-- `--interp` — Interpreter (Standard).
-- `--aot` — LLVM-AOT, schließt sich gegenseitig mit `--interp` aus.
-- `--release`.
-- `--timings`.
+- `-e, --eval <EXPR>` — wertet Inline-Verum-Code oder einen Ausdruck direkt im
+  Speicher aus (reine Ausdrücke werden automatisch ausgegeben; mehrteilige
+  Skripte laufen unverändert).
+- `--interp` — Ausführung über den Tier-0-VBC-Interpreter (überschreibt die Projektstufe).
+- `--aot` — nativ per LLVM-AOT kompilieren und ausführen; schließt sich gegenseitig mit `--interp` aus.
+- `--tier <interpret|aot|check>` — expliziter Ausführungsstufen-Selektor, überschreibt `[codegen].tier`.
+- `-r, --release` — mit Release-Optimierungen bauen, ohne die gewählte Stufe zu ändern.
+- `--timings` — Kompilierungszeiten je Phase ausgeben.
+- `--allow <SCOPE>` (wiederholbar) — gewährt eine Skriptberechtigung (`<kind>[=<targets>]`,
+  z. B. `fs:read=./data`, `net=api.example.com:443`, `env=APP_MODE`).
+- `--allow-all` — gewährt alle Skriptberechtigungsarten bedingungslos; schließt sich mit `--deny-all` aus.
+- `--deny-all` — entzieht alle Skriptberechtigungen einschließlich Frontmatter-Freigaben; schließt sich mit `--allow-all` aus.
 - `--stdin-filepath PATH` — löst interpretiertes `stdin` (`-`) als diese Projektdatei auf,
   ohne sie zu schreiben, einschließlich ihrer Projektimporte.
 - `--stdin-mode source|script` — Parsing-Richtlinie für diesen `stdin`-Einstieg. `source`
@@ -83,9 +93,10 @@ Flags:
   Anweisungen auf oberster Ebene. Erfordert `--stdin-filepath`; ohne Angabe bleibt der
   CLI-Standard für `stdin`-Skripting erhalten. Importierte Dateien behalten ihren im Quelltext deklarierten Modus.
 - Argumente nach `--` werden an das Programm weitergereicht.
-- `--runtime-report FILE` — schreibt begrenzte CBGR-Fehler und VBC-Methoden-Dispatch-Messungen; erfordert
-  `--interp` und eine Quelldatei, `stdin` (`-`) oder einen Ausdruck (`-e`), keinen Projektlauf.
-  Die Ausgabe muss eine neue Datei sein; bestehende Dateien und Symlinks werden abgelehnt.
+- `--runtime-report FILE` — schreibt begrenzte CBGR-Fehler, VBC-Methoden-Dispatch-Messungen
+  und Ergebnisse asynchroner Tasks; erfordert `--interp` und eine Quelldatei, `stdin` (`-`)
+  oder einen Ausdruck (`-e`), keinen Projektlauf. Die Ausgabe muss eine neue Datei sein;
+  bestehende Dateien und Symlinks werden abgelehnt.
 - `--runtime-run-id ID` — optionale Aufrufidentität für `--runtime-report`;
   andernfalls wird eine UUID generiert. Akzeptiert 1–128 ASCII-Buchstaben, Ziffern, `-`, `_` oder `.`.
 
@@ -287,11 +298,13 @@ Flags:
 
 ### `verum watch [COMMAND]` {#verum-watch-command}
 
-Erstellt bei Quelltextänderungen neu. `COMMAND` ist standardmäßig `build`.
+Überwacht Quelltextänderungen und erstellt ein Projekt (`build`, `test`, `run`)
+neu oder führt ein eigenständiges `.vr`-Skript erneut aus. `COMMAND` ist
+standardmäßig `build`. Argumente nach `--` werden an das überwachte Skript weitergereicht.
 
 Flags:
-- `--clear` — leert das Terminal zwischen den Läufen.
-- `--skip-verify`.
+- `--clear` — leert das Terminal vor jedem Lauf.
+- `--aot` — kompiliert und startet das überwachte Skript mit Tier-1-AOT statt des Interpreters.
 
 ## Verifikation {#verification}
 
@@ -714,11 +727,17 @@ Flags:
   kommagetrennt über `VERUM_STUDIO_PUBLIC_ORIGIN`). Pinnt zulässige `Host`- und
   `Origin`-Header.
 - `--token <TOKEN>` — optionales vorab geteiltes Bearer-Sitzungstoken (`>= 24`
-  Zeichen; auch über `VERUM_STUDIO_TOKEN`). Bei Weglassen erzeugt Studio beim
+  druckbare Zeichen ohne Leerzeichen; auch über `VERUM_STUDIO_TOKEN`). Bei Weglassen erzeugt Studio beim
   Start ein frisches 256-Bit-CSPRNG-Token.
 - `--codex <PATH>` / `--agy <PATH>` — lokale Codex- oder Antigravity-CLI-Binärdateien
   auswählen.
 - `--proof <PATH>` — Quell-Beweis-Worker `verum-source-replay` auswählen.
+
+Bei Bindung an eine Wildcard-Adresse (`0.0.0.0` oder `::`) ohne
+`--public-origin` verlangt Studio, dass Host und Port von `Origin` mit `Host`
+übereinstimmen. Studio spricht auf seinem Listener unverschlüsseltes HTTP;
+terminieren Sie TLS über einen HTTPS-Reverse-Proxy, WireGuard/Tailscale oder
+SSH-Portweiterleitung, wenn Studio außerhalb von Loopback erreichbar ist.
 
 Siehe **[Verum Studio](/de/studio)** und **[Studio-Referenzhandbuch](../tooling/studio.md#local-and-remote-node-hosting)**.
 

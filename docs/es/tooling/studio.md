@@ -4,7 +4,7 @@ title: Verum Studio
 description: "Un espacio de trabajo gráfico basado en navegador para edición local y en nodo remoto de Verum, depuración interactiva de VBC, Proof Infoview, promoción CBGR, puntos de control y colaboración revisada con agentes."
 locale: "es"
 canonicalId: "tooling/studio"
-canonicalSha256: "15ca245e78b6c929"
+canonicalSha256: "2bbcbf8da3ab3b74"
 slug: "/es/docs/tooling/studio"
 ---
 
@@ -55,7 +55,7 @@ remotos de desarrollo, compilación o GPU:
 | `--host <IP_OR_HOST>` | `VERUM_STUDIO_HOST` | `127.0.0.1` | IP o nombre de host de interfaz en la que escuchar (`127.0.0.1`, `::1`, `0.0.0.0`, `::`, o una IP concreta de LAN / WireGuard / Tailscale). |
 | `--port <PORT>` | — | `0` | Puerto TCP explícito de escucha para nodos remotos, proxies inversos o contenedores (`0` selecciona un puerto disponible). |
 | `--public-origin <ORIGIN>` (repetible) | `VERUM_STUDIO_PUBLIC_ORIGIN` (separada por comas) | *(ninguno)* | Fija las cabeceras `Host` y `Origin` permitidas detrás de un proxy inverso HTTPS (p. ej. `https://studio.node1.example.com`). |
-| `--token <TOKEN>` | `VERUM_STUDIO_TOKEN` | *(generado)* | Token de sesión precompartido opcional (`>= 24` caracteres). Cuando se omite, Studio genera un nuevo token CSPRNG de 256 bits al iniciar. |
+| `--token <TOKEN>` | `VERUM_STUDIO_TOKEN` | *(generado)* | Token de sesión precompartido opcional (`>= 24` caracteres imprimibles sin espacios). Cuando se omite, Studio genera un nuevo token CSPRNG de 256 bits al iniciar. |
 
 Por defecto, Studio se vincula a `127.0.0.1` con protección estricta contra reenlace de DNS y
 acepta tanto `127.0.0.1:<port>` como `localhost:<port>`, lo que funciona directamente a través
@@ -99,6 +99,24 @@ Studio fija tanto `Host` como `Origin` a los orígenes públicos declarados y en
 automáticamente `X-Accel-Buffering: no` en su flujo de eventos enviados por el servidor
 (`GET /events`) para que los proxies inversos entreguen las actualizaciones en vivo sin
 almacenarlas en búfer.
+
+**4. Enlace comodín de interfaz (`0.0.0.0` o `::`) para contenedores o nodos remotos:**
+
+```bash
+verum studio /srv/project \
+  --host 0.0.0.0 \
+  --port 7788 \
+  --token "$VERUM_STUDIO_TOKEN"
+```
+
+Al vincularse a una dirección comodín sin `--public-origin`, Studio acepta
+cualquier cabecera `Host` sintácticamente válida siempre que la cabecera `Origin`
+del navegador coincida con el mismo host y puerto. Añada `--public-origin`
+cuando desee restringir `Host` y `Origin` a puntos de entrada públicos
+específicos. Al iniciar, Studio imprime la URL de acceso con token
+(`http://<bind>/#<token>`, o `<public-origin>/#<token>` junto con
+`Listening on: http://<bind>`) y muestra un aviso de transporte remoto cuando
+escucha fuera de loopback.
 
 :::caution{title="Límites de seguridad y ejecución"}
 La autenticación con token Bearer en tiempo constante es obligatoria en cada solicitud `/api` y

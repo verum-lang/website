@@ -4,7 +4,7 @@ title: Comandos de la CLI
 description: "Documentación de Verum: Comandos de la CLI."
 locale: "es"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "aeb7d08cc0e6c7ac"
+canonicalSha256: "223b34e4007f9b55"
 slug: "/es/docs/reference/cli-commands"
 ---
 
@@ -69,13 +69,23 @@ Opciones:
 
 ### `verum run [FILE]` {#verum-run-file}
 
-Ejecuta un proyecto o un archivo `.vr` individual.
+Ejecuta un archivo `.vr` individual (intérprete por defecto), un directorio de
+proyecto (`[codegen].tier`, por defecto `aot`) o `-` para ejecutar un script
+desde la entrada estándar.
 
 Opciones:
-- `--interp` — intérprete (valor predeterminado).
-- `--aot` — LLVM AOT, mutuamente excluyente con `--interp`.
-- `--release`.
-- `--timings`.
+- `-e, --eval <EXPR>` — evalúa código o una expresión de Verum en memoria (las
+  expresiones puras se imprimen automáticamente; los scripts con múltiples
+  sentencias se ejecutan tal cual).
+- `--interp` — ejecuta mediante el intérprete VBC Tier 0 (anula el nivel del proyecto).
+- `--aot` — compila a binario nativo con LLVM AOT y ejecuta; mutuamente excluyente con `--interp`.
+- `--tier <interpret|aot|check>` — selector explícito del nivel de ejecución que anula `[codegen].tier`.
+- `-r, --release` — compila con optimizaciones de lanzamiento sin cambiar el nivel seleccionado.
+- `--timings` — muestra los tiempos por fase de compilación.
+- `--allow <SCOPE>` (repetible) — concede un permiso de script (`<kind>[=<targets>]`,
+  p. ej. `fs:read=./data`, `net=api.example.com:443`, `env=APP_MODE`).
+- `--allow-all` — concede todos los tipos de permisos de script sin restricciones; mutuamente excluyente con `--deny-all`.
+- `--deny-all` — revoca todos los permisos del script, incluidos los del frontmatter; mutuamente excluyente con `--allow-all`.
 - `--stdin-filepath PATH` — resuelve la entrada estándar (`-`) interpretada como este archivo de proyecto
   sin escribirlo en disco, incluidas sus importaciones del proyecto.
 - `--stdin-mode source|script` — política de análisis sintáctico para esa entrada por stdin. `source`
@@ -83,9 +93,10 @@ Opciones:
   de nivel superior. Requiere `--stdin-filepath`; omitir el modo conserva el comportamiento predeterminado
   de scripting por stdin de la CLI. Los archivos importados conservan su modo declarado en el código fuente.
 - Los argumentos posteriores a `--` se reenvían al programa.
-- `--runtime-report FILE` — escribe errores de CBGR acotados y mediciones de despacho de métodos VBC; requiere
-  `--interp` y un archivo fuente, stdin (`-`) o expresión (`-e`), no una ejecución de proyecto.
-  La salida debe ser un archivo nuevo; se rechazan los archivos existentes y enlaces simbólicos.
+- `--runtime-report FILE` — escribe errores de CBGR acotados, mediciones de despacho de métodos VBC
+  y resultados de tareas asíncronas; requiere `--interp` y un archivo fuente, stdin (`-`) o expresión
+  (`-e`), no una ejecución de proyecto. La salida debe ser un archivo nuevo; se rechazan los archivos
+  existentes y enlaces simbólicos.
 - `--runtime-run-id ID` — identidad de invocación opcional para `--runtime-report`;
   en caso contrario se genera un UUID. Acepta de 1 a 128 letras ASCII, dígitos, `-`, `_` o `.`.
 
@@ -285,11 +296,13 @@ Opciones:
 
 ### `verum watch [COMMAND]` {#verum-watch-command}
 
-Recompila ante cambios en el código fuente. `COMMAND` toma por defecto `build`.
+Observa cambios en el código fuente y recompila un proyecto (`build`, `test`,
+`run`) o vuelve a ejecutar un script `.vr` independiente. `COMMAND` toma por
+defecto `build`. Los argumentos posteriores a `--` se reenvían al script observado.
 
 Opciones:
-- `--clear` — limpia la terminal entre ejecuciones.
-- `--skip-verify`.
+- `--clear` — limpia la terminal antes de cada ejecución.
+- `--aot` — compila y ejecuta el script observado con Tier 1 AOT en lugar del intérprete.
 
 ## Verificación {#verification}
 
@@ -711,12 +724,18 @@ Opciones:
   `https://studio.node1.example.com`; también `VERUM_STUDIO_PUBLIC_ORIGIN`
   separado por comas). Fija las cabeceras `Host` y `Origin` permitidas.
 - `--token <TOKEN>` — token de sesión Bearer precompartido opcional (`>= 24`
-  caracteres; también `VERUM_STUDIO_TOKEN`). Cuando se omite, Studio genera un
+  caracteres imprimibles sin espacios; también `VERUM_STUDIO_TOKEN`). Cuando se omite, Studio genera un
   nuevo token CSPRNG de 256 bits al iniciar.
 - `--codex <PATH>` / `--agy <PATH>` — selecciona ejecutables locales de la CLI de
   Codex o Antigravity.
 - `--proof <PATH>` — selecciona el trabajador de pruebas de código fuente
   `verum-source-replay`.
+
+Cuando se vincula a una dirección comodín (`0.0.0.0` o `::`) sin
+`--public-origin`, Studio exige que el host y el puerto de `Origin` coincidan
+con `Host`. Studio sirve HTTP en texto plano en su puerto de escucha; termina
+TLS mediante un proxy inverso HTTPS, WireGuard/Tailscale o reenvío de puertos
+SSH cuando expongas Studio fuera de loopback.
 
 Consulte **[Verum Studio](/es/studio)** y **[Manual de referencia de Studio](../tooling/studio.md#local-and-remote-node-hosting)**.
 

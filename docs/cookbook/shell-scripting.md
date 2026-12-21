@@ -15,11 +15,11 @@ mount core.shell.*;
 ```
 
 This brings the executor (`run`, `sh`, `Executor`), structured concurrency
-helpers (`background`, `parallel`, `nursery`), streaming (`stream_lines`),
-typed command DSLs (`git`, `docker`, `kubectl`), built-ins (`cp`, `which`,
-`mkdir_p`), interactive prompts (`input`, `confirm`, `password`), progress
-indicators (`Progress`, `Spinner`), and the refinement-typed config helpers
-into scope.
+helpers (`background`, `parallel`, `parallel_bounded`, `fail_fast`, `fanout`),
+streaming (`stream_lines`), typed command DSLs (`git`, `docker`, `kubectl`),
+built-ins (`cp`, `which`, `mkdir_p`), interactive prompts (`input`, `confirm`,
+`password`), progress indicators (`Progress`, `Spinner`), and the
+refinement-typed config helpers into scope.
 
 For the full API reference see
 [stdlib → shell](../stdlib/shell.md).
@@ -63,7 +63,7 @@ async fn tail_service_errors() -> Result<(), ShellError> using [ShellContext] {
 async fn show_current_commit() -> Result<(), ShellError> using [ShellContext] {
     let result = sh#"git rev-parse --short HEAD".run_check().await?;
     let hash: Text = result.text();      // stdout, trimmed
-    println(&f"current commit: {hash}");
+    print(f"current commit: {hash}");
     Result.Ok(())
 }
 ```
@@ -97,7 +97,7 @@ untyped `JsonValue` tree you walk by hand:
 ```verum
 mount core.encoding.json.{parse, JsonValue, JsonError};
 
-type Pod is { name: Text, ready: Bool }
+type Pod is { name: Text, ready: Bool };
 
 async fn pod_count() -> Result<Int, ShellError> using [ShellContext] {
     let result = sh#"kubectl get pods -o json".run_check().await?;
@@ -138,7 +138,7 @@ async fn ci() using [ShellContext] {
 
 ```verum
 async fn tail_logs() using [ShellContext] {
-    for await line in stream_lines("journalctl -u myservice -f") {
+    for await line in stream_lines(&"journalctl -u myservice -f".into()) {
         let line = line?;
         if line.contains("FATAL") { alert(&line).await; }
     }
@@ -150,12 +150,12 @@ For very fast producers, use the bounded variant with explicit overflow policy:
 ```verum
 let mut stream = stream_lines_bounded(
     &"vmstat 1".into(),
-    StreamConfig.lossy(buffer: 16),
+    StreamConfig.lossy(16),
 ).await?;
 stream.for_each(|line| {
     update_metrics(line);
     true
-}).await;
+}).await?;
 ```
 
 ### Cancellation with grace period
@@ -163,8 +163,8 @@ stream.for_each(|line| {
 ```verum
 let token = CancellationToken.with_timeout(d#"30s");
 match sh_with_cancel(&"./long-task.sh".into(), &token, d#"5s").await {
-    Ok(r)  => println(&r.text()),
-    Err(ShellError.Cancelled { reason, .. }) => println(&f"stopped: {reason}"),
+    Ok(r)  => print(r.text()),
+    Err(ShellError.Cancelled { reason, .. }) => print(f"stopped: {reason}"),
     Err(e) => die(&f"{e}", 1),
 }
 ```
@@ -176,7 +176,7 @@ then escalates to `SIGKILL` — matching standard Unix shutdown conventions.
 
 ```verum
 let exec = Executor.new()
-    .with_retry(RetryPolicy.simple(5))
+    .with_retry(ShellRetryPolicy.simple(5))
     .with_timeout(d#"30s");
 let result = exec.run_idempotent(&"./flaky-deploy.sh".into(), []).await?;
 ```
@@ -306,40 +306,61 @@ fn download_finished(spinner: Spinner, bytes: Int) -> SpinnerStop {
 
 ## Permissions (frontmatter)
 
-Add an explicit allow-list at the top of any `.vr` script. The runtime
-permission gate denies anything not declared:
+For standalone Verum scripts executed via `verum` or `verum run`, declare
+enforced capability grants in a `// /// script` TOML metadata block (and
+override or extend them with `--allow`, `--allow-all`, or `--deny-all`):
 
 ```verum
 #!/usr/bin/env verum
+// /// script
+// permissions = ["run=git,kubectl", "fs:read=/etc/kube", "net=api.github.com:443"]
+// ///
+
+mount core.shell.*;
+
+let status = sh#"git status".run_check().await?;
+print(status.text());
+```
+
+See [Script mode — Sandboxing scripts with permissions](../getting-started/script-mode.md#frontmatter)
+for the full CLI permission grammar across Tier 0 and Tier 1 AOT.
+
+At the library level, `core.shell.permissions.parse_frontmatter` and
+`bootstrap_from_file` also parse `// !@permission(...)` directives into a
+`PermissionSet` / `ShellContext` that you can inspect directly (`check_run`,
+`check_fs_read`, `check_fs_write`, `check_net`, `check_env`):
+
+```verum
 // !@permission(run: ["git", "kubectl"])
 // !@permission(fs_read: ["/etc/kube/*"])
 // !@permission(net: ["api.github.com:443"])
 
 mount core.shell.*;
 
-async fn main() -> Result<(), ShellError> using [ShellContext] {
-    let ctx = bootstrap_from_file(&PathBuf.from("script.vr").as_path())?;
-    provide ShellContext = ctx;
-    sh#"git status".run_check().await?;     // OK — `git` is allow-listed
-    sh#"curl ...".run_check().await?;       // PermissionDenied at runtime
-    Result.Ok(())
+fn load_shell_policy() -> Result<ShellContext, ShellError> {
+    bootstrap_from_file(&PathBuf.from("script.vr").as_path())
 }
 ```
 
 ## Testability — mock context
 
-Unit-test scripts without spawning real processes:
+Construct canned `ShellContext.mock([...])` responses for testing shell logic
+without spawning real processes:
 
 ```verum
 @test
-async fn deploy_runs_kubectl_in_order() {
-    provide ShellContext = ShellContext.mock([
+fn mock_context_records_responses() {
+    let ctx = ShellContext.mock([
         MockResponse.success("kubectl apply".into(), "created".into()),
         MockResponse.success("kubectl rollout".into(), "rolled out".into()),
     ]);
-    deploy_v2(&config).await?;
+    // Pass `ctx` explicitly to helpers under test; `provide ShellContext = ctx`
+    // is not yet wired into `core.shell.exec`'s `sh()` / `sh_check()` dispatch.
 }
 ```
+
+See [stdlib → shell (`MockLayer`)](../stdlib/shell.md#8-mocklayer-testable-shell-scripts)
+for current `ShellContext` dispatch limitations.
 
 ## See also
 

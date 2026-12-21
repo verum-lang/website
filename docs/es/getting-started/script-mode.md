@@ -4,7 +4,7 @@ title: Modo script
 description: Scripts Verum de un solo archivo sin código repetitivo, con evaluación en línea, preludio bajo demanda, propagación de códigos de salida, permisos granulares y ejecución interpretada o nativa AOT.
 locale: "es"
 canonicalId: "getting-started/script-mode"
-canonicalSha256: "30cbf2a59fcdbcdb"
+canonicalSha256: "d6689888bea60206"
 slug: "/es/docs/getting-started/script-mode"
 ---
 
@@ -238,15 +238,19 @@ print(f"mode={mode}");
 
 Campos reconocidos:
 
-- `verum`: versión mínima requerida de la cadena de herramientas Verum.
-- `dependencies`: dependencias de registro, git o locales `path`. `verum lsp`
+- `verum`: versión mínima requerida de la cadena de herramientas Verum (especificación semver, comprobada antes de la ejecución).
+- `dependencies`: dependencias cog en formato corto (`"json@1"`) o en tabla larga
+  (`{ name = "helpers", path = "./helpers", version = "...", git = "..." }`). `verum lsp`
   resuelve automáticamente las dependencias `path` para documentación emergente,
   autocompletado, diagnósticos e ir a definición.
 - `permissions`: concesiones granulares aplicadas en tiempo de ejecución.
+- `edition`: cadena de edición del lenguaje (informativa).
 - `[profile]`: valores predeterminados por script (`tier = 0 | 1`,
-  `opt-level = 0..=3`, `verify = "runtime" | "auto" | "static" | "proof" | "thorough"`).
+  `opt-level = 0..=3`, `verify = "auto" | "runtime" | "proof" | "thorough" | "certified"`).
   Indicar `tier = 1` selecciona automáticamente la ejecución AOT en caché sin
   necesidad de pasar `--aot`.
+- `[run]`: valores predeterminados de ejecución, incluido `default-permissions = [...]`,
+  combinados con `permissions` y las opciones CLI `--allow`.
 
 ---
 

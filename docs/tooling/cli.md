@@ -25,8 +25,9 @@ verum deps list [--tree]
 
 ```bash
 verum build [--release] [--target TRIPLE] [--lto thin|full] [--timings]
-verum run [PATH] [--interp | --aot] [-- args...]
-verum check [PATH] [--workspace] [--parse-only]
+verum run [PATH] [-e EXPR] [--interp | --aot | --tier interpret|aot|check] \
+          [--allow SCOPE]... [--allow-all | --deny-all] [-- args...]
+verum check [PATH] [--workspace] [--parse-only] [--script]
 verum test  [--filter STR] [--exact] [--skip PAT] [--include-ignored] \
             [--ignored] [--list] [--interp | --aot] \
             [--format pretty|terse|json|junit|tap|sarif] \
@@ -36,7 +37,7 @@ verum bench [--filter STR] [--interp | --aot] \
             [--min-samples N] [--max-samples N] [--sample-size N] \
             [--save-baseline NAME | --baseline NAME] \
             [--noise-threshold PCT] [--format table|json|csv|markdown]
-verum watch [<command>] [--clear]
+verum watch [<command|script.vr>] [--clear] [--aot] [-- args...]
 ```
 
 `verum run app.vr` defaults to the interpreter. Running a project with
@@ -54,25 +55,29 @@ See [entry points](/docs/getting-started/project-structure#entry-points).
 
 ### Script invocation
 
-**Single-file scripts** use a `#!` shebang line to enable top-level
-statements without an enclosing `fn main()`. Bare `verum file.vr`
-(no `run` subcommand) and `./file.vr` direct exec use the same
-single-file runner and default to the interpreter. To compile a script
-to native code, use `verum run --aot file.vr`; the shebang still enables
-script parsing.
+**Single-file scripts** use a `#!` shebang line or an inline `// /// script`
+metadata block to enable top-level statements without an enclosing `fn main()`.
+Bare `verum file.vr` (no `run` subcommand) and `./file.vr` direct exec require
+a `#!` shebang at byte 0 and default to the interpreter. To compile a script
+to native code, use `verum run --aot file.vr` (or set `[profile] tier = 1` in
+`// /// script` frontmatter); the script header still enables script parsing.
+For quick one-liners and shell pipelines, use `verum -e '<code_or_expr>'` or
+pipe source to `verum -`.
 
 ```bash
 $ cat hello.vr
 #!/usr/bin/env verum
 print("hello");
-$ ./hello.vr        # OS-level shebang exec (chmod +x first)
-$ verum hello.vr    # bare invocation, no `run`
+$ ./hello.vr                    # OS-level shebang exec (chmod +x first)
+$ verum hello.vr                # bare invocation, no `run` (requires #!)
+$ verum -e '21 * 2'             # inline expression (auto-prints 42)
+$ echo 'print(42);' | verum -   # script from standard input
 ```
 
 A `.vr` file lacking the shebang must use the explicit `verum
 run` form — the bare shorthand surfaces an actionable advisory
-that points back at `verum run`. Full contract, exit-code
-propagation, and roadmap live in **[Getting Started → Script
+that points back at `verum run`. Full contract, frontmatter schema, and exit-code
+propagation live in **[Getting Started → Script
 mode](/docs/getting-started/script-mode)**.
 
 #### Permission flags
@@ -700,8 +705,19 @@ verum diagnose clean [--yes]
 
 ```bash
 verum repl [--preload FILE] [--skip-verify]
-verum studio [DIRECTORY] [--port PORT] [--codex PATH] [--proof PATH]
+verum studio [WORKSPACE] [--host IP_OR_HOST] [--port PORT] \
+             [--public-origin ORIGIN]... [--token TOKEN] \
+             [--codex PATH] [--agy PATH] [--proof PATH]
 ```
+
+`verum studio` (alias `verum playground`) defaults to `--host 127.0.0.1` and
+`--port 0` (ephemeral port). For remote-node, LAN/VPN, or HTTPS reverse-proxy
+hosting, configure `--host` (`VERUM_STUDIO_HOST`), `--port`, `--public-origin`
+(`VERUM_STUDIO_PUBLIC_ORIGIN`), and an optional pre-shared `--token`
+(`VERUM_STUDIO_TOKEN`, at least 24 printable non-whitespace characters). Bearer
+token authentication is always required; terminate TLS via an HTTPS reverse
+proxy, WireGuard/Tailscale, or SSH port forwarding when binding beyond loopback.
+See **[Verum Studio — Local and remote-node hosting](./studio.md#local-and-remote-node-hosting)**.
 
 ## Packaging
 

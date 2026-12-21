@@ -4,7 +4,7 @@ title: CLI
 description: "Документация Verum: интерфейс командной строки (CLI)."
 locale: "ru"
 canonicalId: "tooling/cli"
-canonicalSha256: "5f729106983dd55a"
+canonicalSha256: "62db1aeb2e819bc0"
 slug: "/ru/docs/tooling/cli"
 ---
 
@@ -29,8 +29,9 @@ verum deps list [--tree]
 
 ```bash
 verum build [--release] [--target TRIPLE] [--lto thin|full] [--timings]
-verum run [PATH] [--interp | --aot] [-- args...]
-verum check [PATH] [--workspace] [--parse-only]
+verum run [PATH] [-e EXPR] [--interp | --aot | --tier interpret|aot|check] \
+          [--allow SCOPE]... [--allow-all | --deny-all] [-- args...]
+verum check [PATH] [--workspace] [--parse-only] [--script]
 verum test  [--filter STR] [--exact] [--skip PAT] [--include-ignored] \
             [--ignored] [--list] [--interp | --aot] \
             [--format pretty|terse|json|junit|tap|sarif] \
@@ -40,7 +41,7 @@ verum bench [--filter STR] [--interp | --aot] \
             [--min-samples N] [--max-samples N] [--sample-size N] \
             [--save-baseline NAME | --baseline NAME] \
             [--noise-threshold PCT] [--format table|json|csv|markdown]
-verum watch [<command>] [--clear]
+verum watch [<command|script.vr>] [--clear] [--aot] [-- args...]
 ```
 
 `verum run app.vr` по умолчанию использует интерпретатор. При запуске проекта
@@ -60,25 +61,29 @@ verum watch [<command>] [--clear]
 
 ### Вызов сценариев {#script-invocation}
 
-**Однофайловые сценарии** используют строку shebang `#!`, позволяющую размещать
-инструкции верхнего уровня без оборачивающей функции `fn main()`. Простой вызов
-`verum file.vr` (без подкоманды `run`) и прямой запуск `./file.vr` используют
-один и тот же исполнитель однофайловых сценариев и по умолчанию запускают
-интерпретатор. Чтобы скомпилировать сценарий в нативный код, используйте
-`verum run --aot file.vr`; строка shebang по-прежнему включает разбор в режиме
-сценария.
+**Однофайловые сценарии** используют строку shebang `#!` или встроенный блок
+метаданных `// /// script`, позволяющие размещать инструкции верхнего уровня
+без оборачивающей функции `fn main()`. Простой вызов `verum file.vr` (без
+подкоманды `run`) и прямой запуск `./file.vr` требуют shebang `#!` в нулевом
+байте и по умолчанию запускают интерпретатор. Чтобы скомпилировать сценарий в
+нативный код, используйте `verum run --aot file.vr` (либо укажите
+`[profile] tier = 1` в `// /// script`); заголовок сценария по-прежнему включает
+разбор в режиме сценария. Для однострочников и конвейеров используйте
+`verum -e '<code_or_expr>'` или передавайте исходный код через `verum -`.
 
 ```bash
 $ cat hello.vr
 #!/usr/bin/env verum
 print("hello");
-$ ./hello.vr        # запуск через shebang на уровне ОС (сначала выполните chmod +x)
-$ verum hello.vr    # простой вызов без `run`
+$ ./hello.vr                    # запуск через shebang на уровне ОС (сначала выполните chmod +x)
+$ verum hello.vr                # простой вызов без `run` (требует #!)
+$ verum -e '21 * 2'             # вычисление выражения (автоматически выводит 42)
+$ echo 'print(42);' | verum -   # запуск сценария из стандартного ввода
 ```
 
 Файл `.vr` без строки shebang необходимо запускать в явной форме `verum run` —
 сокращённый вызов выводит практическую подсказку, указывающую на `verum run`.
-Полный контракт, распространение кода завершения и план развития приведены в
+Полный контракт, схема метаданных и распространение кода завершения приведены в
 разделе
 **[Начало работы → Режим сценариев](/ru/docs/getting-started/script-mode)**.
 
@@ -734,8 +739,21 @@ verum diagnose clean [--yes]
 
 ```bash
 verum repl [--preload FILE] [--skip-verify]
-verum studio [DIRECTORY] [--port PORT] [--codex PATH] [--proof PATH]
+verum studio [WORKSPACE] [--host IP_OR_HOST] [--port PORT] \
+             [--public-origin ORIGIN]... [--token TOKEN] \
+             [--codex PATH] [--agy PATH] [--proof PATH]
 ```
+
+Команда `verum studio` (псевдоним `verum playground`) по умолчанию использует
+`--host 127.0.0.1` и `--port 0` (эфемерный порт). Для размещения на удалённом
+узле, в LAN/VPN или за обратным прокси HTTPS задайте `--host`
+(`VERUM_STUDIO_HOST`), `--port`, `--public-origin`
+(`VERUM_STUDIO_PUBLIC_ORIGIN`) и необязательный предварительно заданный
+`--token` (`VERUM_STUDIO_TOKEN`, не менее 24 печатных непробельных символов).
+Аутентификация по Bearer-токену обязательна всегда; при привязке за пределами
+loopback терминируйте TLS через обратный прокси HTTPS, WireGuard/Tailscale или
+проброс портов SSH. См.
+**[Verum Studio — Локальный и удалённый хостинг](./studio.md#local-and-remote-node-hosting)**.
 
 ## Работа с пакетами {#packaging}
 
