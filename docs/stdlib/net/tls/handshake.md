@@ -16,7 +16,7 @@ The client state carries the data needed for the next message.
 
 ```verum
 // Every arm carries an `Sm` suffix — the bare names are the state
-// STRUCTS, and the sum's arms must not collide with them.
+// record types, and the sum's arms must not collide with them.
 public type ClientSm is
       StartSm { config: Tls13ClientConfig }
     | WaitServerHelloSm(WaitServerHello)
@@ -38,8 +38,8 @@ With X25519 selected, the QUIC client can emit an Initial flight containing
 the TLS ClientHello, its 32-byte random and a 32-byte X25519 public share.
 This path runs in the interpreter from source and serialized bytecode.
 
-`ServerConfig.new` takes a leaf-first DER certificate chain, a `CertSigner`,
-a `DhePool`, the accepted groups, the ALPN preferences, and the cipher suites.
+`ServerConfig.new` takes a leaf-first DER certificate chain, a `Heap<dyn CertSigner>`,
+a `Heap<dyn DhePool>`, the accepted groups, the ALPN preferences, and the cipher suites.
 Each server handshake draws a fresh `ServerHello.random`. Connections using a
 shared policy use the same signer and ask the configured pool for their own
 ephemeral keypair. The lock on the pool covers only that request.
@@ -79,18 +79,20 @@ its prefix returns `CodecError.Overflow`. The public `vec_u8`, `vec_u16` and
 
 For a PSK offer, construct each identity with `PskIdentity.new(identity, age)`,
 then pass the identities and their corresponding binders to `OfferedPsks.new`.
-Both constructors return a `Result`. An identity contains 1–65,535 bytes.
+Both constructors return `Result<..., CodecError>`. An identity contains 1–65,535 bytes.
 `encode_binders` writes one byte of length for each 32–255-byte binder.
-An empty offer or a different number of identities and binders is rejected.
+An empty offer, a binder shorter than 32 bytes, or a different number of identities
+and binders is rejected with `CodecError.InvalidValue`.
 
 Configure `ExactMatchResolver` from `core.net.tls13.handshake.sni_resolver` with
 `with_exact(host, identity)`, `with_wildcard(pattern, identity)` and
-`with_default(identity)`. Each method returns the configured resolver.
+`with_default(identity)`. Each method returns the configured resolver; a wildcard
+pattern must begin with `*.` or `with_wildcard` leaves the resolver unchanged.
 `ServerIdentity.new(chain, signer)` keeps the leaf-first certificate chain
 and signing backend together. An exact host takes precedence over a wildcard,
 which matches one nonempty label. The default covers unmatched or absent
-names. A resolver with no matching entry or default returns `NoMatch` or
-`NoSniProvided`.
+names. A resolver with no matching entry or default returns `SniResolveError.NoMatch`
+or `SniResolveError.NoSniProvided`.
 
 The interpreter currently reports an error when it releases the last
 owned handle to a dynamically implemented `CertSigner`.
@@ -254,7 +256,8 @@ resumed / 0-RTT variant; Appendix C the HRR variant.
 - **KeyUpdate (§4.6.3):** request key rotation; peer SHOULD respond
   with its own KeyUpdate. Both sides derive next-generation traffic
   secrets via `HKDF-Expand-Label(current, "traffic upd", "", len)`.
-  V2 theorem discharges the monotonicity obligation.
+  V2 theorem discharges the monotonicity obligation (see
+  [`v2_key_update_theorem`](#references)).
 - **NewSessionTicket (§4.6.1):** server issues resumption material
   bound to the master secret; may carry `early_data` extension
   advertising `max_early_data_size` for 0-RTT.
@@ -276,13 +279,14 @@ age mask, issue time and early-data limit in the encrypted ticket. The
 maximum lifetime is seven days. A zero lifetime disables resumption.
 
 `verify_offered_psks(key, offer, suite, truncated_hash, now_unix)` returns
-the selected identity index and an early-data byte limit. An age difference
-of more than ten seconds permits 1-RTT resumption with a zero early-data
-limit. Only the first offered identity can receive early data. The server
-still needs its deployment's replay protection before accepting 0-RTT.
-A mismatched binder on a selected ticket fails the handshake. The verifier
-skips expired tickets, future issue times and older ticket formats that
-carry no authenticated lifetime.
+`Result<ResumedSession, ResumeVerifyError>`, where `selected_identity()` gives
+the 0-based selected identity index and `early_data_limit()` gives the early-data
+byte limit. An age difference of more than ten seconds permits 1-RTT resumption
+with a zero early-data limit. Only the first offered identity can receive early
+data. The server still needs its deployment's replay protection before accepting
+0-RTT. A mismatched binder on a selected ticket fails the handshake with
+`ResumeVerifyError.BinderMismatch`. The verifier skips expired tickets, future
+issue times and older ticket formats that carry no authenticated lifetime.
 
 ## References
 
@@ -303,6 +307,7 @@ carry no authenticated lifetime.
 - `vcs/specs/L2-standard/net/tls13/fragment_reassembler.vr`
 - `vcs/specs/L2-standard/net/tls13/version_codepoints.vr`
 - `vcs/specs/L2-standard/net/tls13/derive_secret_label_bytes.vr`
+- `vcs/specs/L2-standard/net/tls13/v2_key_update_theorem.vr`
 - `vcs/specs/L2-standard/net/kat/rfc8448_simple_1rtt.vr`
 - `vcs/specs/L2-standard/net/kat/rfc8448_resumed_appendix_b.vr`
 - `vcs/specs/L2-standard/net/kat/rfc8448_hrr_appendix_c.vr`

@@ -5,7 +5,7 @@ description: "Створення tar-архівів, інспектування 
 status: regression-only
 locale: "uk"
 canonicalId: "stdlib/archive"
-canonicalSha256: "f1744d8968d54c4c"
+canonicalSha256: "d864643dbbf15478"
 slug: "/uk/docs/stdlib/archive"
 ---
 
@@ -82,7 +82,8 @@ fn main() {
 
 `write_archive(&List<TarEntry>)` повертає `Result<List<Byte>, TarError>`, що містить
 нестиснені байти tar. Вона не записує файли, не стискає результат і не надає
-дозволу на розпакування записів. Щоб обгорнути байти tar у gzip, передайте їх до
+дозволу на розпакування записів. Щоб обгорнути байти tar у gzip, передайте їх
+разом із рівнем стиснення та вихідним буфером до
 [`Gzip.encode`](/uk/docs/stdlib/compress).
 
 ## Суворе читання повного потоку {#strict-complete-stream-reading}
@@ -127,8 +128,8 @@ fn main() {
 
 Збої через перевищення лімітів повертають `TarReadError.LimitExceeded(TarReadLimit)`
 із зазначенням відповідного бюджету. Інші помилки розрізняють некоректні заголовки,
-вирівнювання, термінатори, хвостові дані та записи розширень. `Format(TarError)` зберігає
-базову помилку заголовка або числа; `InvalidLimits` відхиляє від'ємний бюджет.
+вирівнювання, термінатори, хвостові дані та записи розширень. `TarReadError.Format(TarError)`
+зберігає базову помилку заголовка або числа; `TarReadError.InvalidLimits` відхиляє від'ємний бюджет.
 
 ### Допуск на рівні застосунку {#application-admission}
 
@@ -191,13 +192,13 @@ fn main() {
 |---|---|---|---|
 | `Tar` | `tar` | `tar` | `TarFormat` |
 | `Zip` | `zip` | `zip`, `jar` | Не реалізовано. |
-| `Ar` | `ar` | `a` | Не реалізовано. |
+| `Ar` | `ar` | `a`, `ar` | Не реалізовано. |
 | `Cpio` | `cpio` | `cpio` | Не реалізовано. |
 
 `archive_algorithm_tag` та `archive_algorithm_extensions` приймають
 `&ArchiveAlgorithm`; вони ідентифікують вибраний формат без інспектування байтів.
-Недоступні адаптери повертають `ArchiveError.UnsupportedAlgorithm`. Помилки формату
-використовують `ArchiveError.Format(Text)`; непідтримувані записи використовують `InvalidEntry(Text)`.
+Недоступні адаптери повертають `ArchiveError.UnsupportedAlgorithm(ArchiveAlgorithm)`. Помилки формату
+використовують `ArchiveError.Format(Text)`; непідтримувані записи використовують `ArchiveError.InvalidEntry(Text)`.
 
 ## Посилання на реалізацію {#implementation-references}
 

@@ -5,7 +5,7 @@ description: "Créer des archives tar, inspecter des vues d’entrées emprunté
 status: regression-only
 locale: "fr"
 canonicalId: "stdlib/archive"
-canonicalSha256: "f1744d8968d54c4c"
+canonicalSha256: "d864643dbbf15478"
 slug: "/fr/docs/stdlib/archive"
 ---
 
@@ -81,7 +81,8 @@ Les fonctions suivantes résident dans `core.archive.tar` et renvoient `TarEntry
 
 `write_archive(&List<TarEntry>)` renvoie `Result<List<Byte>, TarError>` contenant
 des octets tar non compressés. Elle n’écrit pas de fichiers, ne compresse pas le résultat et n’accorde
-pas la permission d’extraire les entrées. Pour envelopper les octets tar dans gzip, passez-les à
+pas la permission d’extraire les entrées. Pour envelopper les octets tar dans gzip,
+passez-les avec un niveau de compression et un tampon de sortie à
 [`Gzip.encode`](/fr/docs/stdlib/compress).
 
 ## Lecture stricte de flux complet {#strict-complete-stream-reading}
@@ -125,8 +126,9 @@ moins 1024 octets en entrée pour ses deux blocs de terminaison.
 
 Les dépassements de limite renvoient `TarReadError.LimitExceeded(TarReadLimit)` identifiant le
 budget. Les autres erreurs distinguent les en-têtes, remplissages, terminateurs, données finales
-et enregistrements d’extension malformés. `Format(TarError)` conserve l’erreur d’en-tête
-ou numérique sous-jacente ; `InvalidLimits` rejette un budget négatif.
+et enregistrements d’extension malformés. `TarReadError.Format(TarError)` conserve
+l’erreur d’en-tête ou numérique sous-jacente ; `TarReadError.InvalidLimits` rejette
+un budget négatif.
 
 ### Admission applicative {#application-admission}
 
@@ -187,13 +189,14 @@ cette fabrique est rejetée.
 |---|---|---|---|
 | `Tar` | `tar` | `tar` | `TarFormat` |
 | `Zip` | `zip` | `zip`, `jar` | Non implémenté. |
-| `Ar` | `ar` | `a` | Non implémenté. |
+| `Ar` | `ar` | `a`, `ar` | Non implémenté. |
 | `Cpio` | `cpio` | `cpio` | Non implémenté. |
 
 `archive_algorithm_tag` et `archive_algorithm_extensions` prennent
 `&ArchiveAlgorithm` ; elles identifient un format sélectionné sans inspecter d’octets.
-Les adaptateurs indisponibles renvoient `ArchiveError.UnsupportedAlgorithm`. Les erreurs de format
-utilisent `ArchiveError.Format(Text)` ; les entrées non prises en charge utilisent `InvalidEntry(Text)`.
+Les adaptateurs indisponibles renvoient `ArchiveError.UnsupportedAlgorithm(ArchiveAlgorithm)`.
+Les erreurs de format utilisent `ArchiveError.Format(Text)` ; les entrées non prises en charge
+utilisent `ArchiveError.InvalidEntry(Text)`.
 
 ## Références d’implémentation {#implementation-references}
 

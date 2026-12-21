@@ -78,7 +78,7 @@ packet-number bytes with a mask derived from the ciphertext sample:
 ```
 sample = ciphertext[offset_of_PN_start + 4 ..= offset_of_PN_start + 19]   (16 bytes)
 mask   = first 5 bytes of:
-           * AES-128-ECB(hp_key, sample)              — AES suite
+           * AES-128-ECB / AES-256-ECB(hp_key, sample) — AES-128 / AES-256 suite
            * ChaCha20(hp_key, counter = u32_le(sample[0..4]),
                               nonce   = sample[4..16],
                               zeros)                  — ChaCha20 suite
@@ -99,11 +99,11 @@ API:
 
 ```verum
 mount core.net.quic.crypto.header_protection.{
-    HpKey, compute_hp_mask, apply_hp_mask,
+    HpKey, HpMask, compute_hp_mask, apply_hp_mask,
 };
 
-let mask: [Byte; 5] = compute_hp_mask(&hp_key, &sample);
-apply_hp_mask(&mut wire, pn_offset, pn_len, &mask, /* is_long */ true);
+let mask: HpMask = compute_hp_mask(&hp_key, &sample);
+apply_hp_mask(&mut wire, /* is_long */ true, pn_offset, pn_len, &mask);
 ```
 
 KATs:
@@ -135,16 +135,19 @@ RETRY_INTEGRITY_NONCE_V1 = 0x461599d35d632bf2239825bb
 ```
 
 Pass the length-prefixed original destination ID and the received Retry bytes
-preceding the tag as one slice to `compute_retry_integrity_tag(pseudo)`.
-`verify_retry_integrity_tag(pseudo, &wire_tag)` checks the 16-byte tag.
+preceding the tag as one slice to `compute_retry_integrity_tag(pseudo)`, which
+returns the `[Byte; 16]` tag directly. `verify_retry_integrity_tag(pseudo, &wire_tag)`
+returns `Bool` after checking the 16-byte tag.
 
-At the connection layer, call `accept_retry(wire, original_dcid, client_scid)`
-with the entire received packet. It checks the destination ID and authenticates
-the original header bytes, including the low four bits of the first byte.
-On success, `into_parts()` returns the server's source ID, the retry token,
-the client write keys and the server write keys. Use that ID as the
-destination for the next Initial. The opaque key handles support QUIC packet
-protection in their respective directions. [RFC 9001 Appendix A.4](https://www.rfc-editor.org/rfc/rfc9001#appendix-A.4)
+At the connection layer (`core.net.quic.connection_sm.retry`), call
+`accept_retry(wire, original_dcid, client_scid)` with the entire received
+packet. It returns `Result<RetryAcceptOutcome, RetryError>`, checking the
+destination ID and authenticating the original header bytes, including the low
+four bits of the first byte. On success, `into_parts()` returns
+`(ConnectionId, List<Byte>, QuicSpaceKeys, QuicSpaceKeys)` — the server's source
+ID, the retry token, the client write keys and the server write keys. Use that
+ID as the destination for the next Initial. The opaque key handles support QUIC
+packet protection in their respective directions. [RFC 9001 Appendix A.4](https://www.rfc-editor.org/rfc/rfc9001#appendix-A.4)
 
 ## Key update (§6)
 
@@ -157,9 +160,10 @@ key_N+1            = HKDF-Expand-Label(current_secret_N+1, "quic key", "", key_l
 iv_N+1             = HKDF-Expand-Label(current_secret_N+1, "quic iv",  "", 12)
 ```
 
-`rotate_space_keys(secret, current_keys)` derives the next directional
-traffic secret, packet key and IV. The returned packet keys retain the
-header-protection key. The Key Phase bit of a short header distinguishes
+`rotate_space_keys(secret, current_keys)` (`core.net.quic.connection_sm.keys`)
+returns `Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>` containing the
+next directional traffic secret, packet key and IV. The returned packet keys
+retain the header-protection key. The Key Phase bit of a short header distinguishes
 successive generations. The sender can initiate another update after an ACK
 confirms a packet from the current generation. [RFC 9001 §6](https://www.rfc-editor.org/rfc/rfc9001.html#section-6)
 

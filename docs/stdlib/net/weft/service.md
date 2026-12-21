@@ -16,7 +16,7 @@ A `Service<Req, Resp>` handles requests of type `Req` and returns `Result<Resp, 
 | `Poll.Ready(Result.Ok(()))` | Returns a permit for one request. |
 | `Poll.Ready(Result.Err(error))` | Returns that error and completes the future. |
 
-A service that returns `Pending` arranges a wake when another poll can make progress. This example schedules an immediate retry on its first poll. A queue-backed service can retain the waker until space becomes available.
+A service that returns `Poll.Pending` arranges a wake when another poll can make progress. This example schedules an immediate retry on its first poll. A queue-backed service can retain the waker until space becomes available.
 
 ```verum
 mount core.net.weft.service.{Service, Permit, ready};
@@ -49,7 +49,7 @@ async fn add(counter: &mut Counter, amount: Int) -> Result<Int, Int> {
 }
 ```
 
-`dispatch` consumes its permit. Finish using that permit before requesting another one from the same service. The compiler rejects a second dispatch through a moved permit. Callers must also preserve exclusive access across separate `await` expressions. Polling a completed readiness future again panics.
+`Permit` and `PollReadyFuture` are `affine` types, and `dispatch` consumes its permit. Finish using that permit before requesting another one from the same service. The compiler rejects a second dispatch through a moved permit. Callers must also preserve exclusive access across separate `await` expressions. Polling a completed readiness future again panics.
 
 ## Wrap a service with a layer
 
@@ -77,9 +77,9 @@ fn setting_value(layer: &Setting) -> &Int {
 
 ## Set a request deadline
 
-Use `TimeoutLayer.ms(limit)` from `core.net.weft.timeout` with a `Handler`. Pass the layer by reference to `ServiceBuilder.layer` and call `build()` to obtain the `TimeoutHandler`. Each request gets a fresh deadline. A nonpositive budget returns `WeftError.Timeout` before dispatch. A positive duration rounds up to the next whole millisecond when necessary.
+Use `TimeoutLayer.ms(limit)`, `TimeoutLayer.secs(seconds)`, or `TimeoutLayer.new(duration)` from `core.net.weft.timeout` with a `Handler`. Pass the layer by reference to `ServiceBuilder.layer` and call `build()` to obtain the `TimeoutHandler` (which wraps the inner handler in `Shared<H>`). Each request gets a fresh deadline. A nonpositive budget returns `WeftError.Timeout` before dispatch. A positive duration rounds up to the next whole millisecond when necessary.
 
-A successful handler response keeps its status and body. A handler that returns `WeftError.BadRequest` keeps its message. A custom error uses its `IntoResponse` implementation, so a response with status 422 keeps that status. An expired request returns `WeftError.Timeout`, which maps to HTTP 504.
+A successful handler response keeps its status and body. A handler that returns `WeftError.BadRequest` keeps its message because `WeftError`'s `IntoResponse.into_route_result` preserves framework errors as `Result.Err`. A custom error uses its `IntoResponse` implementation, so a response with status 422 keeps that status. An expired request returns `WeftError.Timeout`, which maps to HTTP 504.
 
 The interpreter waits for the request task and its children to finish. Suspension points can interrupt a pending handler. Blocking code, or a handler that catches interruption, can extend the wait. Native lowering of the generic request task is unavailable.
 

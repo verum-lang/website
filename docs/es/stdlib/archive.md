@@ -5,7 +5,7 @@ description: "Cree archivos tar, inspeccione vistas de entrada prestadas y valid
 status: regression-only
 locale: "es"
 canonicalId: "stdlib/archive"
-canonicalSha256: "f1744d8968d54c4c"
+canonicalSha256: "d864643dbbf15478"
 slug: "/es/docs/stdlib/archive"
 ---
 
@@ -81,7 +81,8 @@ Las siguientes funciones residen en `core.archive.tar` y devuelven `TarEntry`:
 
 `write_archive(&List<TarEntry>)` devuelve `Result<List<Byte>, TarError>` con
 bytes tar sin comprimir. No escribe archivos, no comprime el resultado ni otorga
-permiso para extraer entradas. Para envolver los bytes tar en gzip, páselos a
+permiso para extraer entradas. Para envolver los bytes tar en gzip, páselos con
+un nivel de compresión y un búfer de salida a
 [`Gzip.encode`](/es/docs/stdlib/compress).
 
 ## Lectura estricta de flujo completo {#strict-complete-stream-reading}
@@ -125,8 +126,9 @@ menos 1024 bytes de entrada para sus dos bloques terminadores.
 
 Los fallos de límite devuelven `TarReadError.LimitExceeded(TarReadLimit)` identificando el
 presupuesto. Otros errores distinguen cabeceras malformadas, relleno, terminadores,
-datos finales y registros de extensión. `Format(TarError)` conserva el error subyacente
-de cabecera o numérico; `InvalidLimits` rechaza un presupuesto negativo.
+datos finales y registros de extensión. `TarReadError.Format(TarError)` conserva
+el error subyacente de cabecera o numérico; `TarReadError.InvalidLimits` rechaza
+un presupuesto negativo.
 
 ### Admisión en la aplicación {#application-admission}
 
@@ -187,13 +189,14 @@ esa factoría sea rechazada.
 |---|---|---|---|
 | `Tar` | `tar` | `tar` | `TarFormat` |
 | `Zip` | `zip` | `zip`, `jar` | Sin implementar. |
-| `Ar` | `ar` | `a` | Sin implementar. |
+| `Ar` | `ar` | `a`, `ar` | Sin implementar. |
 | `Cpio` | `cpio` | `cpio` | Sin implementar. |
 
 `archive_algorithm_tag` y `archive_algorithm_extensions` aceptan
 `&ArchiveAlgorithm`; identifican un formato seleccionado sin inspeccionar bytes.
-Los adaptadores no disponibles devuelven `ArchiveError.UnsupportedAlgorithm`. Los errores de formato
-usan `ArchiveError.Format(Text)`; las entradas no soportadas usan `InvalidEntry(Text)`.
+Los adaptadores no disponibles devuelven `ArchiveError.UnsupportedAlgorithm(ArchiveAlgorithm)`.
+Los errores de formato usan `ArchiveError.Format(Text)`; las entradas no soportadas
+usan `ArchiveError.InvalidEntry(Text)`.
 
 ## Referencias de implementación {#implementation-references}
 

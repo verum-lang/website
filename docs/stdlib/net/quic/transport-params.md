@@ -23,9 +23,10 @@ parameters (preferred_address) carry a sub-structure.
 
 A new connection enforces its local receive limits immediately. Remote send
 credit starts at zero. After authenticating the peer's transport parameters,
-call `install_peer_parameters(params)` on the handshake-phase connection to
-install the peer's initial byte and stream limits. A repeated call or a
-parameter set that fails the bounds check returns an error.
+call `install_peer_parameters(params)` on `QuicConnectionSm<Handshaking>` to
+install the peer's initial byte and stream limits. It returns
+`Result<(), QuicError>`, rejecting a repeated call or a parameter set that fails
+the bounds check.
 
 ## Parameter catalogue
 
@@ -42,7 +43,7 @@ parameter set that fails the bounds check returns an error.
 | 0x08 | `initial_max_streams_bidi` | varint | 0 | both (≤ 2⁶⁰) |
 | 0x09 | `initial_max_streams_uni` | varint | 0 | both (≤ 2⁶⁰) |
 | 0x0A | `ack_delay_exponent` | varint u8 | 3 | both (≤ 20) |
-| 0x0B | `max_ack_delay` | varint ms | 25 | both |
+| 0x0B | `max_ack_delay` | varint ms | 25 | both (< 16384) |
 | 0x0C | `disable_active_migration` | flag | absent | both |
 | 0x0D | `preferred_address` | struct | absent | server only |
 | 0x0E | `active_connection_id_limit` | varint | 2 | both (≥ 2) |
@@ -77,7 +78,9 @@ public type TransportParams is {
 };
 ```
 
-`TransportParams.defaults()` returns RFC 9000 §18.2 defaults.
+`TransportParams.defaults()` returns RFC 9000 §18.2 defaults. The record fields
+are scoped to `core.net.quic`; external callers construct values through
+`defaults()`, `client_defaults()`, `server_defaults()`, or `decode(...)`.
 
 ## Bounds theorem (V9)
 
@@ -95,7 +98,7 @@ max_udp_payload_size         ≥ 1200    (MIN_MAX_UDP_PAYLOAD_SIZE)
 
 The public decoder checks these bounds before returning `TransportParams`. The largest accepted acknowledgment delay is 16383 milliseconds.
 
-Decoding rejects a repeated parameter ID, including an unknown ID. A single unknown parameter is skipped. If the declared length exceeds the available bytes, decoding returns `TpError.Truncated`. An invalid numeric value returns `TpError.InvalidValue`.
+Decoding rejects a repeated parameter ID, including an unknown ID. A single unknown parameter is skipped. If the declared length exceeds the available bytes, decoding returns `TpError.Truncated`. Malformed varints return `TpError.VarintFailure`; wrong fixed or flag lengths (or trailing bytes inside a varint value) return `TpError.InvalidLength`; invalid numeric values or duplicate IDs return `TpError.InvalidValue`.
 
 ## Wire encoding
 
@@ -151,9 +154,9 @@ length is a single byte followed by the CID bytes. See
 `TransportParams.defaults()` constructs the RFC defaults for absent parameters.
 `TransportParams.client_defaults()` and `TransportParams.server_defaults()`
 construct the local advertisements used by the endpoint builders, including
-their connection and per-stream windows. The public encoder accepts either
-profile or the borrow returned by the options' `transport_params()` method. The decoder accepts the extension
-payload and returns a `Result`.
+their connection and per-stream windows. `encode(params: &TransportParams, out: &mut List<Byte>)`
+accepts either profile or the borrow returned by the options' `transport_params()` method.
+`decode(buf: &[Byte])` returns `Result<TransportParams, TpError>`.
 
 ```verum
 mount core.collections.list.{List};

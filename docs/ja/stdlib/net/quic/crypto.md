@@ -4,7 +4,7 @@ title: "QUIC 暗号処理 (RFC 9001)"
 description: "Initial シークレット導出、パケットごとの AEAD seal/open、ヘッダ保護、Retry 整合性タグ、および鍵更新。"
 locale: "ja"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "5cf03a8a2004defc"
+canonicalSha256: "ad9376a46c3df12e"
 slug: "/ja/docs/stdlib/net/quic/crypto"
 ---
 
@@ -77,7 +77,7 @@ tag         = last 16 bytes of ciphertext
 ```
 sample = ciphertext[offset_of_PN_start + 4 ..= offset_of_PN_start + 19]   (16 バイト)
 mask   = 以下の先頭 5 バイト:
-           * AES-128-ECB(hp_key, sample)              — AES スイート
+           * AES-128-ECB / AES-256-ECB(hp_key, sample) — AES-128 / AES-256 スイート
            * ChaCha20(hp_key, counter = u32_le(sample[0..4]),
                               nonce   = sample[4..16],
                               zeros)                  — ChaCha20 スイート
@@ -97,11 +97,11 @@ API：
 
 ```verum
 mount core.net.quic.crypto.header_protection.{
-    HpKey, compute_hp_mask, apply_hp_mask,
+    HpKey, HpMask, compute_hp_mask, apply_hp_mask,
 };
 
-let mask: [Byte; 5] = compute_hp_mask(&hp_key, &sample);
-apply_hp_mask(&mut wire, pn_offset, pn_len, &mask, /* is_long */ true);
+let mask: HpMask = compute_hp_mask(&hp_key, &sample);
+apply_hp_mask(&mut wire, /* is_long */ true, pn_offset, pn_len, &mask);
 ```
 
 KAT：
@@ -132,14 +132,18 @@ RETRY_INTEGRITY_NONCE_V1 = 0x461599d35d632bf2239825bb
 ```
 
 長さプレフィックス付きの元の宛先 ID とタグの直前までの受信済み Retry バイト列を
-1 つのスライスとして `compute_retry_integrity_tag(pseudo)` に渡します。
-`verify_retry_integrity_tag(pseudo, &wire_tag)` は 16 バイトのタグを検証します。
+1 つのスライスとして `compute_retry_integrity_tag(pseudo)` に渡すと、`[Byte; 16]` の
+タグが直接返されます。`verify_retry_integrity_tag(pseudo, &wire_tag)` は 16 バイトの
+タグを検証し、`Bool` を返します。
 
-接続層では、受信したパケット全体を渡して `accept_retry(wire, original_dcid, client_scid)` を
-呼び出します。これにより宛先 ID が検証され、先頭バイトの下位 4 ビットを含む元のヘッダバイト列が
-認証されます。成功すると、`into_parts()` がサーバーの送信元 ID、Retry トークン、
-クライアント書き込み鍵、およびサーバー書き込み鍵を返します。次の Initial の宛先としてその ID を
-使用してください。不透明な鍵ハンドルは、それぞれの方向における QUIC パケット保護をサポートします。
+接続層（`core.net.quic.connection_sm.retry`）では、受信したパケット全体を渡して
+`accept_retry(wire, original_dcid, client_scid)` を呼び出します。この関数は
+`Result<RetryAcceptOutcome, RetryError>` を返し、宛先 ID を検証するとともに、
+先頭バイトの下位 4 ビットを含む元のヘッダバイト列を認証します。成功すると、
+`into_parts()` が `(ConnectionId, List<Byte>, QuicSpaceKeys, QuicSpaceKeys)` —
+サーバーの送信元 ID、Retry トークン、クライアント書き込み鍵、およびサーバー書き込み鍵 — を返します。
+次の Initial の宛先としてその ID を使用してください。不透明な鍵ハンドルは、それぞれの方向における
+QUIC パケット保護をサポートします。
 [RFC 9001 Appendix A.4](https://www.rfc-editor.org/rfc/rfc9001#appendix-A.4)
 
 ## 鍵更新 (§6) {#key-update-6}
@@ -153,10 +157,12 @@ key_N+1            = HKDF-Expand-Label(current_secret_N+1, "quic key", "", key_l
 iv_N+1             = HKDF-Expand-Label(current_secret_N+1, "quic iv",  "", 12)
 ```
 
-`rotate_space_keys(secret, current_keys)` は次の方向のトラフィックシークレット、パケット鍵、
-および IV を導出します。返されるパケット鍵はヘッダ保護鍵を保持します。ショートヘッダの Key Phase ビットが
-連続する世代を区別します。送信者は、現在の世代のパケットを ACK が確認した後に、
-次の更新を開始できます。[RFC 9001 §6](https://www.rfc-editor.org/rfc/rfc9001.html#section-6)
+`rotate_space_keys(secret, current_keys)`（`core.net.quic.connection_sm.keys`）は、
+次の方向のトラフィックシークレット、パケット鍵、および IV を含む
+`Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>` を返します。返されるパケット鍵は
+ヘッダ保護鍵を保持します。ショートヘッダの Key Phase ビットが連続する世代を区別します。
+送信者は、現在の世代のパケットを ACK が確認した後に、次の更新を開始できます。
+[RFC 9001 §6](https://www.rfc-editor.org/rfc/rfc9001.html#section-6)
 
 ## CRYPTO ストリーム再構成 {#crypto-stream-reassembly}
 

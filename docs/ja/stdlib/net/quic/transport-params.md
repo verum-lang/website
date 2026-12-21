@@ -4,7 +4,7 @@ title: "QUIC トランスポートパラメータ (RFC 9000 §18)"
 description: "ワイヤレイアウト、全パラメータカタログ、V9 境界定理、およびエンコード／デコード規律。"
 locale: "ja"
 canonicalId: "stdlib/net/quic/transport-params"
-canonicalSha256: "e68f04b04953e067"
+canonicalSha256: "811f0058c02de8df"
 slug: "/ja/docs/stdlib/net/quic/transport-params"
 ---
 
@@ -25,9 +25,10 @@ Transport Parameter {
 長さゼロの値を持ち、複合パラメータ（preferred_address）はサブ構造を運びます。
 
 新しい接続は、ローカルの受信制限を直ちに適用します。リモートの送信クレジットはゼロから開始します。
-ピアのトランスポートパラメータを認証した後、ハンドシェイクフェーズの接続上で
+ピアのトランスポートパラメータを認証した後、`QuicConnectionSm<Handshaking>` 上で
 `install_peer_parameters(params)` を呼び出し、ピアの初期バイト制限およびストリーム制限を
-インストールします。重複した呼び出しや境界チェックに失敗するパラメータセットはエラーを返します。
+インストールします。このメソッドは `Result<(), QuicError>` を返し、重複した呼び出しや
+境界チェックに失敗するパラメータセットを拒否します。
 
 ## パラメータカタログ {#parameter-catalogue}
 
@@ -44,7 +45,7 @@ Transport Parameter {
 | 0x08 | `initial_max_streams_bidi` | varint | 0 | 両方 (≤ 2⁶⁰) |
 | 0x09 | `initial_max_streams_uni` | varint | 0 | 両方 (≤ 2⁶⁰) |
 | 0x0A | `ack_delay_exponent` | varint u8 | 3 | 両方 (≤ 20) |
-| 0x0B | `max_ack_delay` | varint ms | 25 | 両方 |
+| 0x0B | `max_ack_delay` | varint ms | 25 | 両方 (< 16384) |
 | 0x0C | `disable_active_migration` | フラグ | なし | 両方 |
 | 0x0D | `preferred_address` | 構造体 | なし | サーバーのみ |
 | 0x0E | `active_connection_id_limit` | varint | 2 | 両方 (≥ 2) |
@@ -79,7 +80,7 @@ public type TransportParams is {
 };
 ```
 
-`TransportParams.defaults()` は RFC 9000 §18.2 のデフォルト値を返します。
+`TransportParams.defaults()` は RFC 9000 §18.2 のデフォルト値を返します。レコードのフィールドは `core.net.quic` にスコープが限定されているため、外部の呼び出し元は `defaults()`、`client_defaults()`、`server_defaults()`、または `decode(...)` を通じて値を構築します。
 
 ## 境界定理 (V9) {#bounds-theorem-v9}
 
@@ -100,7 +101,7 @@ max_udp_payload_size         ≥ 1200    (MIN_MAX_UDP_PAYLOAD_SIZE)
 
 デコード処理は、未知の ID を含め重複したパラメータ ID を拒否します。単一の未知のパラメータは
 スキップされます。宣言された長さが利用可能なバイト数を超える場合、デコードは `TpError.Truncated` を
-返します。無効な数値は `TpError.InvalidValue` を返します。
+返します。不正な varint は `TpError.VarintFailure` を、固定長やフラグ長の誤り（または varint 値内の末尾の余剰バイト）は `TpError.InvalidLength` を、無効な数値や重複 ID は `TpError.InvalidValue` を返します。
 
 ## ワイヤエンコーディング {#wire-encoding}
 
@@ -155,8 +156,7 @@ IPv4 または IPv6 のいずれかは、すべてゼロにすることで「提
 `TransportParams.defaults()` は欠落しているパラメータに対する RFC デフォルト値を構築します。
 `TransportParams.client_defaults()` と `TransportParams.server_defaults()` は、接続および
 ストリームごとのウィンドウを含め、エンドポイントビルダーが使用するローカル通知を構築します。
-公開エンコーダは、いずれのプロファイルまたはオプションの `transport_params()` メソッドが返す借用の
-どちらでも受け取ります。デコーダは拡張ペイロードを受け取り、`Result` を返します。
+`encode(params: &TransportParams, out: &mut List<Byte>)` は、いずれのプロファイルまたはオプションの `transport_params()` メソッドが返す借用のどちらでも受け取ります。`decode(buf: &[Byte])` は `Result<TransportParams, TpError>` を返します。
 
 ```verum
 mount core.collections.list.{List};

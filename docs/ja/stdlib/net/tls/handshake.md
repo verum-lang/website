@@ -4,7 +4,7 @@ title: "TLS 1.3 ハンドシェイク（RFC 8446 §4）"
 description: "型付き状態のクライアントおよびサーバーハンドシェイク状態マシン、メッセージレイアウト、およびトランスクリプトの畳み込み。"
 locale: "ja"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "2d8f2e4dda872b7f"
+canonicalSha256: "45023dd84ece1c4c"
 slug: "/ja/docs/stdlib/net/tls/handshake"
 ---
 
@@ -17,7 +17,7 @@ slug: "/ja/docs/stdlib/net/tls/handshake"
 クライアントの状態は、次のメッセージに必要なデータを保持します。
 
 ```verum
-// すべてのバリアントは `Sm` 接尾辞を持ちます — 素の名前は状態構造体であり、
+// すべてのバリアントは `Sm` 接尾辞を持ちます — 素の名前は状態レコード型であり、
 // 直和型のアームがそれらと衝突しないようにするためです。
 public type ClientSm is
       StartSm { config: Tls13ClientConfig }
@@ -33,7 +33,7 @@ public type ClientSm is
 
 `ClientSm.start()` は `LocalDhePool` からエフェメラル鍵ペアを取得します。独自のエフェメラル鍵ソースを持つアプリケーションは、`start_with_key_pool` に `DhePool` を渡すことができます。`DheKeyPair.from_x25519_secret` は、呼び出し元が提供した新しい秘密鍵から公開鍵側を導出します。クライアントは各公開鍵共有を送信し、一致する秘密鍵側を ServerHello 用に保持します。X25519 が選択されている場合、QUIC クライアントは TLS ClientHello、その 32 バイトの乱数、および 32 バイトの X25519 公開鍵共有を含む Initial フライトを送出できます。このパスは、ソースおよびシリアライズされたバイトコードからインタプリタ上で実行されます。
 
-`ServerConfig.new` は、リーフ先頭の DER 証明書チェーン、`CertSigner`、`DhePool`、受け入れるグループ、ALPN 優先設定、および暗号スイートを受け取ります。各サーバーハンドシェイクは新しい `ServerHello.random` を生成します。共有ポリシーを使用する接続は同じ署名者（signer）を使用し、構成されたプールに対してそれぞれ自身のエフェメラル鍵ペアを要求します。プールのロックはその要求の間だけ取得されます。
+`ServerConfig.new` は、リーフ先頭の DER 証明書チェーン、`Heap<dyn CertSigner>`、`Heap<dyn DhePool>`、受け入れるグループ、ALPN 優先設定、および暗号スイートを受け取ります。各サーバーハンドシェイクは新しい `ServerHello.random` を生成します。共有ポリシーを使用する接続は同じ署名者（signer）を使用し、構成されたプールに対してそれぞれ自身のエフェメラル鍵ペアを要求します。プールのロックはその要求の間だけ取得されます。
 
 `ServerSm` は ClientHello を待機し、自身のフライトを生成し、接続済みセッションを報告する前にクライアントの Finished を検証します。
 
@@ -63,9 +63,9 @@ public type ClientSm is
 
 エンコーダは出力内に長さ領域を予約し、本体の処理が成功した後にその値を埋めます。ライターが失敗した場合、すでに追記されたバイトは保持されます。本体がプレフィックスに対して大きすぎる場合は `CodecError.Overflow` を返します。公開関数 `vec_u8`、`vec_u16`、および `vec_u24` には同期ライターが必要です。
 
-PSK オファーを作成するには、`PskIdentity.new(identity, age)` で各アイデンティティを構築し、アイデンティティのリストと対応するバインダーを `OfferedPsks.new` に渡します。どちらのコンストラクタも `Result` を返します。アイデンティティは 1〜65,535 バイトを含みます。`encode_binders` は、32〜255 バイトの各バインダーに対して 1 バイトの長さを書き込みます。空のオファー、またはアイデンティティとバインダーの数が一致しない場合は拒否されます。
+PSK オファーを作成するには、`PskIdentity.new(identity, age)` で各アイデンティティを構築し、アイデンティティのリストと対応するバインダーを `OfferedPsks.new` に渡します。どちらのコンストラクタも `Result<..., CodecError>` を返します。アイデンティティは 1〜65,535 バイトを含みます。`encode_binders` は、32〜255 バイトの各バインダーに対して 1 バイトの長さを書き込みます。空のオファー、32 バイト未満のバインダー、またはアイデンティティとバインダーの数が一致しない場合は `CodecError.InvalidValue` で拒否されます。
 
-`core.net.tls13.handshake.sni_resolver` の `ExactMatchResolver` は、`with_exact(host, identity)`、`with_wildcard(pattern, identity)`、および `with_default(identity)` で構成します。各メソッドは構成済みのリゾルバを返します。`ServerIdentity.new(chain, signer)` は、リーフ先頭の証明書チェーンと署名バックエンドをひとまとめに保持します。完全一致のホストはワイルドカードよりも優先され、ワイルドカードは 1 つの空でないラベルに一致します。デフォルトは、一致しない名前または名前が欠落している場合をカバーします。一致するエントリもデフォルトも持たないリゾルバは、`NoMatch` または `NoSniProvided` を返します。
+`core.net.tls13.handshake.sni_resolver` の `ExactMatchResolver` は、`with_exact(host, identity)`、`with_wildcard(pattern, identity)`、および `with_default(identity)` で構成します。各メソッドは構成済みのリゾルバを返します。ワイルドカードパターンは `*.` で始まる必要があり、そうでない場合 `with_wildcard` はリゾルバを変更せずに返します。`ServerIdentity.new(chain, signer)` は、リーフ先頭の証明書チェーンと署名バックエンドをひとまとめに保持します。完全一致のホストはワイルドカードよりも優先され、ワイルドカードは 1 つの空でないラベルに一致します。デフォルトは、一致しない名前または名前が欠落している場合をカバーします。一致するエントリもデフォルトも持たないリゾルバは、`SniResolveError.NoMatch` または `SniResolveError.NoSniProvided` を返します。
 
 現在、インタプリタは動的に実装された `CertSigner` への最後の所有ハンドルを解放する際にエラーを報告します。
 
@@ -188,7 +188,7 @@ RFC 8448 Appendix A は、このフローのバイト単位の厳密なトラン
 
 ## ポストハンドシェイク {#post-handshake}
 
-- **KeyUpdate（§4.6.3）:** 鍵ローテーションを要求します。ピアは自身の KeyUpdate で応答すべきです（SHOULD）。双方は `HKDF-Expand-Label(current, "traffic upd", "", len)` を介して次世代のトラフィックシークレットを導出します。V2 定理が単調性義務を充足します。
+- **KeyUpdate（§4.6.3）:** 鍵ローテーションを要求します。ピアは自身の KeyUpdate で応答すべきです（SHOULD）。双方は `HKDF-Expand-Label(current, "traffic upd", "", len)` を介して次世代のトラフィックシークレットを導出します。V2 定理が単調性義務を充足します（[`v2_key_update_theorem`](#references) を参照）。
 - **NewSessionTicket（§4.6.1）:** サーバーはマスターシークレットに束縛された再開マテリアルを発行します。0-RTT 用の `max_early_data_size` を通知する `early_data` 拡張機能を含む場合があります。
 - **CertificateRequest（§4.6.2）:** ポストハンドシェイク相互認証 — クライアントの `post_handshake_auth` 拡張機能が ClientHello 時にオプトインします。
 
@@ -196,7 +196,7 @@ RFC 8448 Appendix A は、このフローのバイト単位の厳密なトラン
 
 `client_session_from_nst` は、受信した `NewSessionTicket` からクライアントセッションを作成します。そのセッションで `offer_identity(now)` を呼び出すと、不透明なアイデンティティと現在のマスクされた経過時間が生成されます。発行者は、暗号化チケット内で有効期間、経過時間マスク、発行時刻、およびアーリーデータ上限を認証します。最大有効期間は 7 日間です。有効期間 0 はセッション再開を無効にします。
 
-`verify_offered_psks(key, offer, suite, truncated_hash, now_unix)` は、選択されたアイデンティティのインデックスとアーリーデータのバイト上限を返します。経過時間の差が 10 秒を超える場合、アーリーデータ上限 0 で 1-RTT 再開が許可されます。アーリーデータを受け取れるのは、最初に提示されたアイデンティティのみです。サーバーは、0-RTT を受け入れる前に、自身のデプロイメントにおけるリプレイ保護を依然として必要とします。選択されたチケットでバインダーが一致しない場合、ハンドシェイクは失敗します。検証器は、期限切れのチケット、未来の発行時刻、および認証された有効期間を持たない古いチケット形式をスキップします。
+`verify_offered_psks(key, offer, suite, truncated_hash, now_unix)` は `Result<ResumedSession, ResumeVerifyError>` を返し、`selected_identity()` が 0 始まりの選択済みアイデンティティのインデックスを、`early_data_limit()` がアーリーデータのバイト上限を返します。経過時間の差が 10 秒を超える場合、アーリーデータ上限 0 で 1-RTT 再開が許可されます。アーリーデータを受け取れるのは、最初に提示されたアイデンティティのみです。サーバーは、0-RTT を受け入れる前に、自身のデプロイメントにおけるリプレイ保護を依然として必要とします。選択されたチケットでバインダーが一致しない場合、ハンドシェイクは `ResumeVerifyError.BinderMismatch` で失敗します。検証器は、期限切れのチケット、未来の発行時刻、および認証された有効期間を持たない古いチケット形式をスキップします。
 
 ## 参照 {#references}
 
@@ -217,6 +217,7 @@ RFC 8448 Appendix A は、このフローのバイト単位の厳密なトラン
 - `vcs/specs/L2-standard/net/tls13/fragment_reassembler.vr`
 - `vcs/specs/L2-standard/net/tls13/version_codepoints.vr`
 - `vcs/specs/L2-standard/net/tls13/derive_secret_label_bytes.vr`
+- `vcs/specs/L2-standard/net/tls13/v2_key_update_theorem.vr`
 - `vcs/specs/L2-standard/net/kat/rfc8448_simple_1rtt.vr`
 - `vcs/specs/L2-standard/net/kat/rfc8448_resumed_appendix_b.vr`
 - `vcs/specs/L2-standard/net/kat/rfc8448_hrr_appendix_c.vr`

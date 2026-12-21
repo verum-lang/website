@@ -3,7 +3,7 @@ title: "nursery による構造化並行性"
 description: "子タスクをグループ化し、ブロックの末尾で合流させ、型付き障害をリカバリします。"
 locale: "ja"
 canonicalId: "cookbook/nursery"
-canonicalSha256: "147cefc9c448dbda"
+canonicalSha256: "a0db337f54fd4326"
 slug: "/ja/docs/cookbook/nursery"
 ---
 
@@ -55,36 +55,44 @@ public async fn recover_step() -> Int {
 ## 有界並列性 {#bounded-parallelism}
 
 ```verum
-async fn process_bounded<T, U>(
+mount core.async.semaphore.AsyncSemaphore;
+mount core.base.memory.Shared;
+mount core.sync.mutex.Mutex;
+
+async fn process_bounded<T, U, F>(
     items: List<T>,
     concurrency: Int,
-    f: fn(T) -> Future<Output = Result<U, Error>>,
+    f: fn(T) -> F,
 ) -> Result<List<U>, Error>
+where
+    F: Future<Output = Result<U, Error>> + Send,
 {
-    let sem = Shared.new(Semaphore.new(concurrency));
-    let out = Shared.new(Mutex.new(Vec.with_capacity(items.len())));
+    let sem = Shared.new(AsyncSemaphore.new(concurrency));
+    let out = Shared.new(Mutex.new(List.with_capacity(items.len())));
 
     nursery(on_error: cancel_all) {
         for item in items {
             let sem = sem.clone();
             let out = out.clone();
             spawn async move {
-                let _permit = sem.acquire().await;
+                let _permit = sem.get().acquire().await.unwrap();
                 let r = f(item).await?;
-                out.lock().await.push(r);
-                Result.Ok<(), Error>(())
+                out.get().lock().unwrap().push(r);
+                Result.Ok(())
             };
         }
     }
 
-    Result.Ok(out.lock().await.drain().collect())
+    let mut guard = out.get().lock().unwrap();
+    let len = guard.len();
+    Result.Ok(guard.drain(0, len).collect())
 }
 
 // 使用例:
-let results = process_bounded(urls, 16, |u| Http.get(u)).await?;
+let results = process_bounded(urls, 16, |u| client.get(u)).await?;
 ```
 
-セマフォが同時実行数の上限を提供します。正常終了時、nursery は子タスクを合流させます。
+`AsyncSemaphore`（`core.async.semaphore`）がノンブロッキングな同時実行数の上限を提供します。`Mutex.lock()`（`core.sync.mutex`）は同期操作であり、`.await` の完了後にのみ取得します。正常終了時、nursery は子タスクを合流させます。
 
 ## スーパービジョン付きファイア・アンド・フォーゲット {#fire-and-forget-with-supervision}
 
@@ -93,7 +101,7 @@ let results = process_bounded(urls, 16, |u| Http.get(u)).await?;
 `Supervisor` はツリー内に実装を持たない**プロトコル**であり、`SupervisorHandle` がその具象型です。子タスクの開始関数は `ChildSpec` のフィールドではなく `supervise` への引数であり、`ChildSpec` にはポリシーのみが含まれます：`name`、`restart`、`shutdown_timeout_ms`、`max_restarts`、`restart_window_secs`、`priority`。
 
 ```verum
-async fn main() using [Logger] {
+async fn main() -> Result<(), SupervisorError> using [Logger] {
     let sup = SupervisorHandle.root(SupervisorConfig.one_for_one("root"));
 
     sup.supervise(
@@ -127,18 +135,21 @@ nursery はタスクを途中でキャンセルすることがあるため、「
 
 ```verum
 // 誤り: キャンセル時に `result` に不整合な部分状態が含まれる可能性がある
-let mut result = Vec.new();
+let mut result = List.new();
 nursery {
     for x in items { spawn async { result.push(transform(x).await); }; }
 }
 // （構文的に拒否される: `result` が Mutex なしで可変共有されている）
 
-// 正解: result のスコープを nursery 本体に限定する
+// 正解: result のスコープを nursery 本体に限定し、`.await` の後にのみロックする
 let result = nursery {
-    let m = Shared.new(Mutex.new(Vec.new()));
+    let m = Shared.new(Mutex.new(List.new()));
     for x in items {
         let m = m.clone();
-        spawn async move { m.lock().await.push(transform(x).await); };
+        spawn async move {
+            let v = transform(x).await;
+            m.get().lock().unwrap().push(v);
+        };
     }
     m
 };
@@ -146,7 +157,7 @@ let result = nursery {
 
 ### 再起動には `Supervisor` を使用する {#use-a-supervisor-for-restart}
 
-`nursery` タスクは失敗時に再起動されません。「ワーカーがクラッシュしたら新しいものを起動する」必要がある長時間稼働サービスには、`Supervisor` を使用してください。
+`nursery` タスクは失敗時に再起動されません。「ワーカーがクラッシュしたら新しいものを起動する」必要がある長時間稼働サービスには、`SupervisorHandle` を使用してください。
 
 ### `nursery` なしの `spawn` も依然として合法 {#a-spawn-without-a-nursery-is-still-legal}
 

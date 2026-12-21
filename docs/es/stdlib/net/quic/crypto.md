@@ -4,7 +4,7 @@ title: Criptografía QUIC (RFC 9001)
 description: Derivación del secreto inicial, AEAD seal/open por paquete, protección de cabecera, etiqueta de integridad de Retry y actualización de claves.
 locale: "es"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "5cf03a8a2004defc"
+canonicalSha256: "ad9376a46c3df12e"
 slug: "/es/docs/stdlib/net/quic/crypto"
 ---
 
@@ -83,7 +83,7 @@ de paquete con una máscara derivada de la muestra del texto cifrado:
 ```
 sample = ciphertext[offset_of_PN_start + 4 ..= offset_of_PN_start + 19]   (16 bytes)
 mask   = primeros 5 bytes de:
-           * AES-128-ECB(hp_key, sample)              — conjunto AES
+           * AES-128-ECB / AES-256-ECB(hp_key, sample) — conjunto AES-128 / AES-256
            * ChaCha20(hp_key, counter = u32_le(sample[0..4]),
                               nonce   = sample[4..16],
                               zeros)                  — conjunto ChaCha20
@@ -104,11 +104,11 @@ API:
 
 ```verum
 mount core.net.quic.crypto.header_protection.{
-    HpKey, compute_hp_mask, apply_hp_mask,
+    HpKey, HpMask, compute_hp_mask, apply_hp_mask,
 };
 
-let mask: [Byte; 5] = compute_hp_mask(&hp_key, &sample);
-apply_hp_mask(&mut wire, pn_offset, pn_len, &mask, /* is_long */ true);
+let mask: HpMask = compute_hp_mask(&hp_key, &sample);
+apply_hp_mask(&mut wire, /* is_long */ true, pn_offset, pn_len, &mask);
 ```
 
 KATs:
@@ -141,18 +141,20 @@ RETRY_INTEGRITY_NONCE_V1 = 0x461599d35d632bf2239825bb
 
 Pase el ID de destino original con prefijo de longitud y los bytes de Retry
 recibidos que preceden a la etiqueta como un único slice a
-`compute_retry_integrity_tag(pseudo)`.
-`verify_retry_integrity_tag(pseudo, &wire_tag)` comprueba la etiqueta de
-16 bytes.
+`compute_retry_integrity_tag(pseudo)`, que devuelve la etiqueta `[Byte; 16]`
+directamente. `verify_retry_integrity_tag(pseudo, &wire_tag)` devuelve `Bool`
+tras comprobar la etiqueta de 16 bytes.
 
-En la capa de conexión, llame a `accept_retry(wire, original_dcid, client_scid)`
-con todo el paquete recibido. Comprueba el ID de destino y autentica los bytes
-originales de la cabecera, incluidos los cuatro bits bajos del primer byte. En
-caso de éxito, `into_parts()` devuelve el ID de origen del servidor, el token de
-reintento, las claves de escritura del cliente y las claves de escritura del
-servidor. Use ese ID como destino para el siguiente Initial. Los identificadores
-de clave opacos admiten protección de paquetes QUIC en sus respectivas
-direcciones. [Apéndice A.4 del RFC 9001](https://www.rfc-editor.org/rfc/rfc9001#appendix-A.4)
+En la capa de conexión (`core.net.quic.connection_sm.retry`), llame a
+`accept_retry(wire, original_dcid, client_scid)` con todo el paquete recibido.
+Devuelve `Result<RetryAcceptOutcome, RetryError>`, comprueba el ID de destino y
+autentica los bytes originales de la cabecera, incluidos los cuatro bits bajos
+del primer byte. En caso de éxito, `into_parts()` devuelve
+`(ConnectionId, List<Byte>, QuicSpaceKeys, QuicSpaceKeys)` — el ID de origen
+del servidor, el token de reintento, las claves de escritura del cliente y las
+claves de escritura del servidor. Use ese ID como destino para el siguiente
+Initial. Los identificadores de clave opacos admiten protección de paquetes QUIC
+en sus respectivas direcciones. [Apéndice A.4 del RFC 9001](https://www.rfc-editor.org/rfc/rfc9001#appendix-A.4)
 
 ## Actualización de claves (§6) {#key-update-6}
 
@@ -165,11 +167,13 @@ key_N+1            = HKDF-Expand-Label(current_secret_N+1, "quic key", "", key_l
 iv_N+1             = HKDF-Expand-Label(current_secret_N+1, "quic iv",  "", 12)
 ```
 
-`rotate_space_keys(secret, current_keys)` deriva el siguiente secreto de tráfico
-direccional, la clave de paquete y el IV. Las claves de paquete devueltas
-conservan la clave de protección de cabecera. El bit Key Phase de una cabecera
-corta distingue generaciones sucesivas. El emisor puede iniciar otra
-actualización después de que un ACK confirme un paquete de la generación actual.
+`rotate_space_keys(secret, current_keys)` (`core.net.quic.connection_sm.keys`)
+devuelve `Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>` con el siguiente
+secreto de tráfico direccional, la clave de paquete y el IV. Las claves de
+paquete devueltas conservan la clave de protección de cabecera. El bit Key Phase
+de una cabecera corta distingue generaciones sucesivas. El emisor puede iniciar
+otra actualización después de que un ACK confirme un paquete de la generación
+actual.
 [RFC 9001 §6](https://www.rfc-editor.org/rfc/rfc9001.html#section-6)
 
 ## Reensamblado del flujo CRYPTO {#crypto-stream-reassembly}

@@ -59,36 +59,46 @@ scheduling behavior is described in the language reference. [Nursery options](/d
 ## Bounded parallelism
 
 ```verum
-async fn process_bounded<T, U>(
+mount core.async.semaphore.AsyncSemaphore;
+mount core.base.memory.Shared;
+mount core.sync.mutex.Mutex;
+
+async fn process_bounded<T, U, F>(
     items: List<T>,
     concurrency: Int,
-    f: fn(T) -> Future<Output = Result<U, Error>>,
+    f: fn(T) -> F,
 ) -> Result<List<U>, Error>
+where
+    F: Future<Output = Result<U, Error>> + Send,
 {
-    let sem = Shared.new(Semaphore.new(concurrency));
-    let out = Shared.new(Mutex.new(Vec.with_capacity(items.len())));
+    let sem = Shared.new(AsyncSemaphore.new(concurrency));
+    let out = Shared.new(Mutex.new(List.with_capacity(items.len())));
 
     nursery(on_error: cancel_all) {
         for item in items {
             let sem = sem.clone();
             let out = out.clone();
             spawn async move {
-                let _permit = sem.acquire().await;
+                let _permit = sem.get().acquire().await.unwrap();
                 let r = f(item).await?;
-                out.lock().await.push(r);
-                Result.Ok<(), Error>(())
+                out.get().lock().unwrap().push(r);
+                Result.Ok(())
             };
         }
     }
 
-    Result.Ok(out.lock().await.drain().collect())
+    let mut guard = out.get().lock().unwrap();
+    let len = guard.len();
+    Result.Ok(guard.drain(0, len).collect())
 }
 
 // Usage:
-let results = process_bounded(urls, 16, |u| Http.get(u)).await?;
+let results = process_bounded(urls, 16, |u| client.get(u)).await?;
 ```
 
-The semaphore supplies the concurrency limit. On normal exit the nursery joins the children.
+`AsyncSemaphore` (`core.async.semaphore`) supplies the non-blocking concurrency
+limit; `Mutex.lock()` (`core.sync.mutex`) is synchronous and is acquired only
+after `.await` completes. On normal exit the nursery joins the children.
 
 ## Fire-and-forget with supervision
 
@@ -102,7 +112,7 @@ only policy: `name`, `restart`, `shutdown_timeout_ms`, `max_restarts`,
 `restart_window_secs`, `priority`.
 
 ```verum
-async fn main() using [Logger] {
+async fn main() -> Result<(), SupervisorError> using [Logger] {
     let sup = SupervisorHandle.root(SupervisorConfig.one_for_one("root"));
 
     sup.supervise(
@@ -142,18 +152,21 @@ half-built state:
 
 ```verum
 // Wrong: `result` may contain inconsistent partial state on cancel
-let mut result = Vec.new();
+let mut result = List.new();
 nursery {
     for x in items { spawn async { result.push(transform(x).await); }; }
 }
 // (syntactically rejected: `result` is shared mutably without Mutex)
 
-// Right: scope result to the nursery's body
+// Right: scope result to the nursery's body and lock only after `.await`
 let result = nursery {
-    let m = Shared.new(Mutex.new(Vec.new()));
+    let m = Shared.new(Mutex.new(List.new()));
     for x in items {
         let m = m.clone();
-        spawn async move { m.lock().await.push(transform(x).await); };
+        spawn async move {
+            let v = transform(x).await;
+            m.get().lock().unwrap().push(v);
+        };
     }
     m
 };
@@ -163,7 +176,7 @@ let result = nursery {
 
 `nursery` tasks are not restarted on failure. For long-running
 services that need "if the worker crashes, start a new one", use
-`Supervisor`.
+`SupervisorHandle`.
 
 ### A `spawn` without a `nursery` is still legal
 

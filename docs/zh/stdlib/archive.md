@@ -5,7 +5,7 @@ description: 创建 tar 归档、检查借用的条目视图，以及校验完�
 status: regression-only
 locale: "zh"
 canonicalId: "stdlib/archive"
-canonicalSha256: "f1744d8968d54c4c"
+canonicalSha256: "d864643dbbf15478"
 slug: "/zh/docs/stdlib/archive"
 ---
 
@@ -70,7 +70,7 @@ fn main() {
 | `entry_for_symlink_with_mode` | `path: Text`, `target: Text`, `mode: Int`, `mtime: Int` |
 | `entry_for_hardlink` | `path: Text`, `target: Text`, `mode: Int`, `mtime: Int` |
 
-`write_archive(&List<TarEntry>)` 返回包含未压缩 tar 字节的 `Result<List<Byte>, TarError>`。它不会写入文件、压缩结果，也不授予解包提取条目的权限。若要用 gzip 封装 tar 字节，请将其传给 [`Gzip.encode`](/zh/docs/stdlib/compress)。
+`write_archive(&List<TarEntry>)` 返回包含未压缩 tar 字节的 `Result<List<Byte>, TarError>`。它不会写入文件、压缩结果，也不授予解包提取条目的权限。若要用 gzip 封装 tar 字节，请将其连同压缩级别与输出缓冲区一并传给 [`Gzip.encode`](/zh/docs/stdlib/compress)。
 
 ## 严格的完整流读取 {#strict-complete-stream-reading}
 
@@ -100,7 +100,7 @@ fn main() {
 | `max_text_bytes` | 单个已解码文本字段的长度。 |
 | `max_trailing_padding_bytes` | 必需结束块之后的零填充字节数。 |
 
-超出限制会返回 `TarReadError.LimitExceeded(TarReadLimit)` 并标明超出预算的项。其他错误类型用于区分格式错误的文件头、填充、终止符、尾部数据与扩展记录。`Format(TarError)` 保留底层的文件头或数值错误；`InvalidLimits` 用于拒绝负值预算。
+超出限制会返回 `TarReadError.LimitExceeded(TarReadLimit)` 并标明超出预算的项。其他错误类型用于区分格式错误的文件头、填充、终止符、尾部数据与扩展记录。`TarReadError.Format(TarError)` 保留底层的文件头或数值错误；`TarReadError.InvalidLimits` 用于拒绝负值预算。
 
 ### 应用准入校验 {#application-admission}
 
@@ -135,10 +135,10 @@ fn main() {
 |---|---|---|---|
 | `Tar` | `tar` | `tar` | `TarFormat` |
 | `Zip` | `zip` | `zip`, `jar` | 未实现。 |
-| `Ar` | `ar` | `a` | 未实现。 |
+| `Ar` | `ar` | `a`, `ar` | 未实现。 |
 | `Cpio` | `cpio` | `cpio` | 未实现。 |
 
-`archive_algorithm_tag` 和 `archive_algorithm_extensions` 接收 `&ArchiveAlgorithm`；它们无需检查字节即可识别所选格式。不可用的适配器会返回 `ArchiveError.UnsupportedAlgorithm`。格式错误使用 `ArchiveError.Format(Text)`；不受支持的条目使用 `InvalidEntry(Text)`。
+`archive_algorithm_tag` 和 `archive_algorithm_extensions` 接收 `&ArchiveAlgorithm`；它们无需检查字节即可识别所选格式。不可用的适配器会返回 `ArchiveError.UnsupportedAlgorithm(ArchiveAlgorithm)`。格式错误使用 `ArchiveError.Format(Text)`；不受支持的条目使用 `ArchiveError.InvalidEntry(Text)`。
 
 ## 实现参考 {#implementation-references}
 

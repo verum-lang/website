@@ -4,7 +4,7 @@ title: "QUIC-Kryptographie (RFC 9001)"
 description: "Ableitung des Initial-Secrets, paketweises AEAD-Seal/Open, Header-Schutz, Retry-Integritäts-Tag und Schlüsselaktualisierung."
 locale: "de"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "5cf03a8a2004defc"
+canonicalSha256: "ad9376a46c3df12e"
 slug: "/de/docs/stdlib/net/quic/crypto"
 ---
 
@@ -82,7 +82,7 @@ Paketnummer-Bytes mit einer Maske, die aus dem Geheimtext-Sample abgeleitet wird
 ```
 sample = ciphertext[offset_of_PN_start + 4 ..= offset_of_PN_start + 19]   (16 Bytes)
 mask   = erste 5 Bytes von:
-           * AES-128-ECB(hp_key, sample)              — AES-Suite
+           * AES-128-ECB / AES-256-ECB(hp_key, sample) — AES-128- / AES-256-Suite
            * ChaCha20(hp_key, counter = u32_le(sample[0..4]),
                               nonce   = sample[4..16],
                               zeros)                  — ChaCha20-Suite
@@ -103,11 +103,11 @@ API:
 
 ```verum
 mount core.net.quic.crypto.header_protection.{
-    HpKey, compute_hp_mask, apply_hp_mask,
+    HpKey, HpMask, compute_hp_mask, apply_hp_mask,
 };
 
-let mask: [Byte; 5] = compute_hp_mask(&hp_key, &sample);
-apply_hp_mask(&mut wire, pn_offset, pn_len, &mask, /* is_long */ true);
+let mask: HpMask = compute_hp_mask(&hp_key, &sample);
+apply_hp_mask(&mut wire, /* is_long */ true, pn_offset, pn_len, &mask);
 ```
 
 KATs:
@@ -141,16 +141,20 @@ RETRY_INTEGRITY_NONCE_V1 = 0x461599d35d632bf2239825bb
 
 Übergeben Sie die längenpräfixierte ursprüngliche Ziel-ID und die empfangenen
 Retry-Bytes vor dem Tag als ein einziges Slice an
-`compute_retry_integrity_tag(pseudo)`.
-`verify_retry_integrity_tag(pseudo, &wire_tag)` prüft das 16-Byte-Tag.
+`compute_retry_integrity_tag(pseudo)`, das den `[Byte; 16]`-Tag direkt zurückgibt.
+`verify_retry_integrity_tag(pseudo, &wire_tag)` gibt nach der Prüfung des
+16-Byte-Tags `Bool` zurück.
 
-Rufen Sie auf der Verbindungsebene `accept_retry(wire, original_dcid, client_scid)`
-mit dem gesamten empfangenen Paket auf. Es prüft die Ziel-ID und authentifiziert
-die ursprünglichen Header-Bytes einschließlich der unteren vier Bits des ersten
-Bytes. Bei Erfolg liefert `into_parts()` die Quell-ID des Servers, das
-Retry-Token, die Client-Schreibschlüssel und die Server-Schreibschlüssel.
-Verwenden Sie diese ID als Ziel für das nächste Initial-Paket. Die opaken
-Schlüssel-Handles unterstützen QUIC-Paketschutz in ihren jeweiligen Richtungen.
+Rufen Sie auf der Verbindungsebene (`core.net.quic.connection_sm.retry`)
+`accept_retry(wire, original_dcid, client_scid)` mit dem gesamten empfangenen
+Paket auf. Es gibt `Result<RetryAcceptOutcome, RetryError>` zurück, prüft die
+Ziel-ID und authentifiziert die ursprünglichen Header-Bytes einschließlich der
+unteren vier Bits des ersten Bytes. Bei Erfolg liefert `into_parts()`
+`(ConnectionId, List<Byte>, QuicSpaceKeys, QuicSpaceKeys)` — die Quell-ID des
+Servers, das Retry-Token, die Client-Schreibschlüssel und die
+Server-Schreibschlüssel. Verwenden Sie diese ID als Ziel für das nächste
+Initial-Paket. Die opaken Schlüssel-Handles unterstützen QUIC-Paketschutz in
+ihren jeweiligen Richtungen.
 [RFC 9001 Anhang A.4](https://www.rfc-editor.org/rfc/rfc9001#appendix-A.4)
 
 ## Schlüsselaktualisierung (§6) {#key-update-6}
@@ -164,12 +168,13 @@ key_N+1            = HKDF-Expand-Label(current_secret_N+1, "quic key", "", key_l
 iv_N+1             = HKDF-Expand-Label(current_secret_N+1, "quic iv",  "", 12)
 ```
 
-`rotate_space_keys(secret, current_keys)` leitet das nächste gerichtete
-Traffic-Secret, den Paketschlüssel und den IV ab. Die zurückgegebenen
-Paketschlüssel behalten den Header-Schutzschlüssel bei. Das Key-Phase-Bit eines
-Short-Headers unterscheidet aufeinanderfolgende Generationen. Der Sender kann
-eine weitere Aktualisierung einleiten, nachdem ein ACK ein Paket der aktuellen
-Generation bestätigt hat.
+`rotate_space_keys(secret, current_keys)` (`core.net.quic.connection_sm.keys`)
+gibt `Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>` zurück, das das
+nächste gerichtete Traffic-Secret, den Paketschlüssel und den IV enthält. Die
+zurückgegebenen Paketschlüssel behalten den Header-Schutzschlüssel bei. Das
+Key-Phase-Bit eines Short-Headers unterscheidet aufeinanderfolgende
+Generationen. Der Sender kann eine weitere Aktualisierung einleiten, nachdem ein
+ACK ein Paket der aktuellen Generation bestätigt hat.
 [RFC 9001 §6](https://www.rfc-editor.org/rfc/rfc9001.html#section-6)
 
 ## CRYPTO-Stream-Reassemblierung {#crypto-stream-reassembly}

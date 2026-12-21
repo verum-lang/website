@@ -9,9 +9,8 @@ A generator is a function that produces a sequence **lazily**,
 suspending between values instead of computing them all up front.
 Verum has two flavours:
 
-- `fn*` — sync generator, returns `Iterator<T>`.
-- `async fn*` — async generator, returns `Stream<T>` (consume with
-  `for await`).
+- `fn*` — sync generator, produces an iterator (`Iterator<Item = T>`).
+- `async fn*` — async generator, produces an async iterator (`AsyncIterator<Item = T>`, consume with `for await`). The lower-level poll-based counterpart in the standard library is `Stream<Item = T>` (`core.async.stream`), whose `StreamExt` protocol supplies stream combinators.
 
 The bytecode interpreter can reject a `fn*` generator's first resume when it
 has a value parameter, before its first `yield`. The standard library also
@@ -64,7 +63,7 @@ local variables become fields of the state.
 ### Parameterised
 
 ```verum
-fn* take_from(n: Int, iter: impl Iterator<Int>) -> Int {
+fn* take_from<I: Iterator<Item = Int>>(n: Int, iter: I) -> Int {
     let mut i = 0;
     for x in iter {
         if i >= n { return; }
@@ -120,8 +119,9 @@ async fn* lines_from(path: &Path) -> Result<Text, IoError>
     using [FileSystem]
 {
     // `AsyncFile.open` takes the path as `&Text`, not `&Path`.
+    // `BufReader<R: Read>` wraps the underlying `File` via `into_inner()`.
     let file = AsyncFile.open(&path.to_text()).await?;
-    let mut reader = BufReader.new(file);
+    let mut reader = BufReader.new(file.into_inner());
 
     loop {
         // `next_line_async` answers `IoResult<Maybe<Text>>` — EOF is
@@ -129,7 +129,7 @@ async fn* lines_from(path: &Path) -> Result<Text, IoError>
         // `read_line_async`.
         match reader.next_line_async().await {
             Result.Ok(Maybe.None)       => return,                  // EOF
-            Result.Ok(Maybe.Some(line)) => yield Result.Ok(line.trim_end().to_text()),
+            Result.Ok(Maybe.Some(line)) => yield Result.Ok(line.trim_end()),
             Result.Err(e)               => yield Result.Err(e),
         }
     }
@@ -143,7 +143,7 @@ async fn print_file(path: &Path) using [FileSystem, IO] {
     for await result in lines_from(path) {
         match result {
             Result.Ok(line) => print(line),
-            Result.Err(e)   => { eprint(f"{e:?}"); break; }
+            Result.Err(e)   => { eprint(&f"{e:?}"); break; }
         }
     }
 }
@@ -154,48 +154,57 @@ the next item, so the consumer and producer take turns cooperatively.
 
 ### Streams are combinator-friendly
 
-An `async fn*` returns `Stream<T>`; the `Stream` protocol has:
+`core.async.stream.StreamExt` extends `Stream` with combinators and sinks:
 
 | adapter | adapter | adapter |
 |---|---|---|
-| `.map(\|x\| f(x))` | `.filter(\|x\| pred(x))` | `.take(n)` |
-| `.skip(n)` | `.chunks(size)` | `.window(size)` |
-| `.throttle(duration)` | `.timeout(duration)` | `.flatten()` |
-| `.flat_map(\|x\| stream_expr)` | `.buffer(max_in_flight)` | `.buffer_unordered(max_in_flight)` |
-| `.merge(other)` | `.zip(other)` | `.scan(init, \|acc, x\| update)` |
-| `.fold_async(init, \|acc, x\| future)` |  |  |
+| `.map(\|x\| f(x))` | `.then(\|x\| future)` | `.filter(\|x\| pred(x))` |
+| `.filter_map(\|x\| maybe)` | `.take(n)` | `.skip(n)` |
+| `.chunks(size)` | `.window(duration)` | `.throttle(count, per)` |
+| `.debounce(duration)` | `.sample(interval)` | `.buffered(capacity)` |
+| `.flatten()` | `.flat_map(\|x\| stream_expr)` | `.chain(other)` |
+| `.merge(other)` | `.zip(other)` | `.scan(init, \|state, x\| update)` |
+| `.fold(init, \|acc, x\| next)` | `.for_each_concurrent(limit, \|x\| future)` | `.collect()` |
 
-Example: concurrent HTTP fetches with bounded parallelism:
+Example: fetching a list of URLs through a `Stream` pipeline with `Http1Client`:
 
 ```verum
-async fn fetch_all(urls: &List<Url>) -> List<Bytes>
-    using [Http]
-{
-    stream.iter(urls.iter())
-        .map(|u| Http.get(u.clone()))
-        .buffer_unordered(16)                   // 16 concurrent, order undefined
-        .filter_map(|r| async { r.ok() })
-        .map(|resp| resp.body().await.unwrap())
-        .collect<List<_>>()
+mount core.async.stream.{iter, StreamExt};
+mount core.net.http1_client.Http1Client;
+
+async fn fetch_all(client: &Http1Client, urls: List<Text>) -> List<List<Byte>> {
+    iter(urls.into_iter())
+        .then(|url| client.get(url))
+        .filter_map(|res| res.ok())
+        .map(|resp| resp.into_body())
+        .collect<List<List<Byte>>>()
         .await
 }
 ```
 
+Use `.for_each_concurrent(Maybe.Some(16), |url| ...)` when you need bounded
+parallelism across in-flight futures instead of sequential `.then(...)`.
+
 ## Closing a generator
 
-Generators that hold file handles / sockets / channel receivers
-release them in their `Drop` impl. Explicit `close()` is rarely
-needed but is available:
+Language generators (`fn*`) release captured resources when dropped and do not
+define a `.close()` method. Standard-library generator types in
+`core.async.generator` (`Generator`, `AsyncGenerator`, `FnGenerator`,
+`UnfoldGenerator`, `RangeGenerator`, `RepeatGenerator`, `SuccessorGenerator`)
+provide explicit `close()` and `has_next()` methods for deterministic early
+cleanup:
 
 ```verum
-let mut gen = fibonacci();
-print(f"{gen.next().unwrap()}");       // 0
-print(f"{gen.next().unwrap()}");       // 1
-gen.close();                             // release captured resources
+mount core.async.generator.generator_range;
+
+let mut g = generator_range(0, 100);
+print(f"{g.next().unwrap()}");         // 0
+print(f"{g.next().unwrap()}");         // 1
+g.close();                             // release state and mark exhausted
+assert(!g.has_next());
 ```
 
-Dropping `gen` without `close()` has the same effect, unless you
-want deterministic cleanup at a specific point.
+After `close()`, subsequent calls to `.next()` return `Maybe.None`.
 
 ## Error propagation from generators
 
@@ -206,11 +215,11 @@ async fn* try_lines(path: &Path) throws(IoError) -> Text
     using [FileSystem]
 {
     let file = AsyncFile.open(&path.to_text()).await?;
-    let mut reader = BufReader.new(file);
+    let mut reader = BufReader.new(file.into_inner());
     loop {
         match reader.next_line_async().await? {
             Maybe.None       => return,                 // EOF
-            Maybe.Some(line) => yield line.trim_end().to_text(),
+            Maybe.Some(line) => yield line.trim_end(),
         }
     }
 }
@@ -276,9 +285,9 @@ sequence. If you need a final value, yield it and then return.
 
 ```verum
 fn* until_zero(xs: &List<Int>) -> Int {
-    for &x in xs {
-        if x == 0 { yield 0; return; }
-        yield x;
+    for x in xs.iter() {
+        if *x == 0 { yield 0; return; }
+        yield *x;
     }
 }
 ```

@@ -4,7 +4,7 @@ description: "Prozesssignale unter Linux und macOS abonnieren"
 status: partial
 locale: "de"
 canonicalId: "stdlib/signal"
-canonicalSha256: "4528714d95bf8946"
+canonicalSha256: "815ca6cc3481298b"
 slug: "/de/docs/stdlib/signal"
 ---
 
@@ -22,7 +22,7 @@ Unter Linux und macOS verwenden Sie `core.signal`, um auf ein Prozesssignal zu w
 | `shutdown_signals()` | Das erste beobachtete `Signal.Int`, `Signal.Term` oder `Signal.Hup` |
 | `wait_for(signals)` | Ein Signal aus dem übergebenen Slice |
 
-Jede Funktion ist asynchron und liefert ein `Result` mit dem Fehlertyp `SignalStreamError`. `wait_for` liefert bei einem leeren Slice `EmptySubscription`.
+Jede Funktion ist asynchron und liefert ein `Result` mit dem Fehlertyp `SignalStreamError` (`Result<(), SignalStreamError>` für `ctrl_c`, `terminate` und `hup`; `Result<Signal, SignalStreamError>` für `shutdown_signals` und `wait_for`). `wait_for` liefert bei einem leeren Slice `SignalStreamError.EmptySubscription`.
 
 ## Ein Abonnement offen halten {#keep-a-subscription-open}
 
@@ -38,8 +38,8 @@ fn window_changes() -> Result<SignalStream, SignalStreamError> {
 }
 ```
 
-- `stream.try_next()` liefert `Ok(Some(signal))` bei einer ausstehenden Benachrichtigung oder `Ok(None)`, wenn keine vorliegt. Es erwirbt die Registry-Sperre und kehrt zurück, ohne auf eine Zustellung zu warten.
-- `stream.next().await` liefert `Some(Ok(signal))` bei Zustellung und `Some(Err(error))` bei einem Polling-Fehler. Ein leerer Stream liefert sofort `None`. Ein aktiver Stream fragt nach einem asynchronen Sleep von 20 ms erneut ab, wenn nichts aussteht.
+- `stream.try_next()` liefert `Result.Ok(Maybe.Some(signal))` bei einer ausstehenden Benachrichtigung oder `Result.Ok(Maybe.None)`, wenn keine vorliegt. Es erwirbt die Registry-Sperre und kehrt zurück, ohne auf eine Zustellung zu warten.
+- `stream.next().await` liefert `Maybe.Some(Result.Ok(signal))` bei Zustellung und `Maybe.Some(Result.Err(error))` bei einem Polling-Fehler. Ein leerer Stream liefert sofort `Maybe.None`. Ein aktiver Stream fragt nach einem asynchronen Sleep von 20 ms erneut ab, wenn nichts aussteht.
 - `SignalStream` implementiert `AsyncIterator` mit dem Elementtyp `Result<Signal, SignalStreamError>`.
 
 Jedes Abonnement beginnt beim aktuellen Zustellungszustand. Zwei überlappende Abonnements können beide eine spätere Zustellung beobachten, und das Abfragen des einen lässt die Benachrichtigung des anderen verfügbar. Das Wiederholen eines Signals in der Eingabe erzeugt ein einziges Abonnement für dieses Signal. Mehrere Zustellungen können zu einer einzigen Benachrichtigung zusammengefasst werden.
@@ -48,7 +48,7 @@ Jedes Abonnement beginnt beim aktuellen Zustellungszustand. Zwei überlappende A
 
 Der Prozess behält jede Kernel-Überwachung (Watch) für seine gesamte Lebensdauer bei, auch nachdem einzelne Streams gedroppt wurden. Stimmen Sie direkte Änderungen an der Disposition desselben Signals mit diesem Eigentümer ab. Schlägt die Registrierung einer Signalmenge teilweise fehl, bleiben bereits erfolgreiche Registrierungen im Besitz des Prozesses.
 
-`Uncatchable(signal)` kennzeichnet `Signal.Kill` oder `Signal.Stop`. `OperatingSystem(signal, error)` bewahrt einen Plattformfehler beim Registrieren oder Abfragen der Überwachung. `Poisoned` meldet eine vergiftete Registry-Sperre. `SequenceExhausted(signal)` meldet die Erschöpfung der Benachrichtigungssequenz für dieses Signal.
+`SignalStreamError.Uncatchable(signal)` kennzeichnet `Signal.Kill` oder `Signal.Stop`. `SignalStreamError.OperatingSystem(signal, error)` bewahrt einen Plattformfehler beim Registrieren oder Abfragen der Überwachung. `SignalStreamError.Poisoned` meldet eine vergiftete Registry-Sperre. `SignalStreamError.SequenceExhausted(signal)` meldet die Erschöpfung der Benachrichtigungssequenz für dieses Signal.
 
 ## Automatische Callbacks {#automatic-callbacks}
 
@@ -60,29 +60,32 @@ einmal für diesen Batch. Eine nachfolgende Registrierung ersetzt den Callback f
 künftige Zustellungen.
 
 `raise_signal` kann zurückkehren, bevor der Worker den Callback aufruft. Ein
-Aufrufer, der den Abschluss beobachten muss, kann auf einen atomaren Zähler
-warten, der vom Handler aktualisiert wird.
+Aufrufer, der den Abschluss beobachten muss, kann auf einen atomaren Zähler oder
+ein `core.sys.signal.SignalFlag` (`set()`, `clear()`, `take()`, `is_set()`)
+warten, das vom Handler aktualisiert wird.
 
 `core.shell.signal.SignalGuard.install(signal, handler)` verknüpft den Callback
 mit einem Guard. Das Freigeben des aktuellen Guards stellt die vorherige
 Betriebssystem-Disposition wieder her. Das Freigeben eines älteren Guards lässt
 dessen Ersatz aktiv. Ein Callback, der Daten erfasst (captures), liefert bei
-`on_signal` `RequiresOwnedRegistration(signal)` zurück. Verwenden Sie eine
-bereichsgebundene Registrierung (Scoped Registration), um zu steuern, wo und wann
-ein solcher Callback ausgeführt wird.
+`on_signal` `SignalError.RequiresOwnedRegistration(signal)` zurück. Verwenden
+Sie eine bereichsgebundene Registrierung (Scoped Registration), um zu steuern,
+wo und wann ein solcher Callback ausgeführt wird.
 
 ## Bereichsgebundene Callback-Zustellung {#scoped-callback-delivery}
 
 Unter macOS und Linux erwirbt `core.sys.signal.SignalRegistration.install(signal, handler)`
-eine Überwachung und speichert eine synchrone `fn()`. Der Handler kann Daten
-erfassen, die für die Dauer der Registrierung gültig bleiben. Rufen Sie
-`dispatch_pending()` auf dem Thread auf, der den Handler ausführen soll. Es
-gibt `Ok(true)` nach einem Callback für einen nichtleeren Signal-Batch zurück,
-oder `Ok(false)`, wenn die Überwachung ruhig ist.
+eine Überwachung und speichert eine synchrone `fn()` in einer `affine`-Registrierung.
+Der Handler kann Daten erfassen, die für die Dauer der Registrierung gültig
+bleiben. Rufen Sie `dispatch_pending()` auf dem Thread auf, der den Handler
+ausführen soll. Es gibt `Result.Ok(true)` nach einem Callback für einen
+nichtleeren Signal-Batch zurück, oder `Result.Ok(false)`, wenn die Überwachung
+ruhig ist.
 
 `registration.replace(handler)` gibt die Registrierung mit ihrem neuen Callback
 zurück. Der neue Callback empfängt jede ausstehende Benachrichtigung. `close()`
-stellt die vorherige Disposition wieder her. Eine bereichsgebundene Registrierung
+(oder das Droppen der Registrierung) stellt die vorherige Disposition wieder
+her. Eine bereichsgebundene Registrierung
 verhindert, dass andere Überwachungen sowie die rohen Operationen `ignore_signal`
 und `reset_signal` ihre Disposition ändern. Ohne aktive Überwachung installiert
 `ignore_signal` die Ignorier-Aktion des Betriebssystems und `reset_signal` stellt

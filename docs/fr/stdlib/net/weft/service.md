@@ -4,7 +4,7 @@ title: Service / Layer / ServiceBuilder
 description: "Interroger la disponibilité d’un service Weft, distribuer une requête avec un permis et composer des couches par emprunt."
 locale: "fr"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "aecea3068fdc4114"
+canonicalSha256: "b74fd39e15df6c38"
 slug: "/fr/docs/stdlib/net/weft/service"
 ---
 
@@ -20,7 +20,7 @@ Un `Service<Req, Resp>` traite des requêtes de type `Req` et renvoie `Result<Re
 | `Poll.Ready(Result.Ok(()))` | Renvoie un permis pour une requête. |
 | `Poll.Ready(Result.Err(error))` | Renvoie cette erreur et termine la future. |
 
-Un service qui renvoie `Pending` planifie un réveil lorsqu’une nouvelle interrogation peut progresser. Cet exemple programme une nouvelle tentative immédiate lors de sa première interrogation. Un service adossé à une file d’attente peut conserver le réveilleur jusqu’à ce que de l’espace se libère.
+Un service qui renvoie `Poll.Pending` planifie un réveil lorsqu’une nouvelle interrogation peut progresser. Cet exemple programme une nouvelle tentative immédiate lors de sa première interrogation. Un service adossé à une file d’attente peut conserver le réveilleur jusqu’à ce que de l’espace se libère.
 
 ```verum
 mount core.net.weft.service.{Service, Permit, ready};
@@ -53,7 +53,7 @@ async fn add(counter: &mut Counter, amount: Int) -> Result<Int, Int> {
 }
 ```
 
-`dispatch` consomme son permis. Terminez d’utiliser ce permis avant d’en demander un autre au même service. Le compilateur rejette un second envoi via un permis déplacé. Les appelants doivent également préserver l’accès exclusif à travers des expressions `await` distinctes. Interroger de nouveau une future de disponibilité déjà terminée provoque une panique.
+`Permit` et `PollReadyFuture` sont des types `affine`, et `dispatch` consomme son permis. Terminez d’utiliser ce permis avant d’en demander un autre au même service. Le compilateur rejette un second envoi via un permis déplacé. Les appelants doivent également préserver l’accès exclusif à travers des expressions `await` distinctes. Interroger de nouveau une future de disponibilité déjà terminée provoque une panique.
 
 ## Envelopper un service avec une couche {#wrap-a-service-with-a-layer}
 
@@ -81,9 +81,9 @@ fn setting_value(layer: &Setting) -> &Int {
 
 ## Définir une échéance de requête {#set-a-request-deadline}
 
-Utilisez `TimeoutLayer.ms(limit)` de `core.net.weft.timeout` avec un `Handler`. Passez la couche par référence à `ServiceBuilder.layer` et appelez `build()` pour obtenir le `TimeoutHandler`. Chaque requête reçoit une nouvelle échéance. Un budget nul ou négatif renvoie `WeftError.Timeout` avant la distribution. Une durée positive est arrondie à la milliseconde entière supérieure si nécessaire.
+Utilisez `TimeoutLayer.ms(limit)`, `TimeoutLayer.secs(seconds)` ou `TimeoutLayer.new(duration)` de `core.net.weft.timeout` avec un `Handler`. Passez la couche par référence à `ServiceBuilder.layer` et appelez `build()` pour obtenir le `TimeoutHandler` (qui enveloppe le gestionnaire interne dans `Shared<H>`). Chaque requête reçoit une nouvelle échéance. Un budget nul ou négatif renvoie `WeftError.Timeout` avant la distribution. Une durée positive est arrondie à la milliseconde entière supérieure si nécessaire.
 
-Une réponse réussie du gestionnaire conserve son statut et son corps. Un gestionnaire qui renvoie `WeftError.BadRequest` conserve son message. Une erreur personnalisée utilise son implémentation `IntoResponse`, de sorte qu’une réponse avec le statut 422 conserve ce statut. Une requête expirée renvoie `WeftError.Timeout`, ce qui correspond au code HTTP 504.
+Une réponse réussie du gestionnaire conserve son statut et son corps. Un gestionnaire qui renvoie `WeftError.BadRequest` conserve son message parce que `IntoResponse.into_route_result` sur `WeftError` préserve les erreurs du framework sous forme de `Result.Err`. Une erreur personnalisée utilise son implémentation `IntoResponse`, de sorte qu’une réponse avec le statut 422 conserve ce statut. Une requête expirée renvoie `WeftError.Timeout`, ce qui correspond au code HTTP 504.
 
 L’interpréteur attend que la tâche de requête et ses tâches enfants se terminent. Les points de suspension peuvent interrompre un gestionnaire en attente. Du code bloquant, ou un gestionnaire qui intercepte l’interruption, peut prolonger l’attente. L’abaissement natif de la tâche de requête générique n’est pas disponible.
 

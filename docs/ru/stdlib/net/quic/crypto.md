@@ -4,7 +4,7 @@ title: "Криптография QUIC (RFC 9001)"
 description: "Выработка начальных секретов, AEAD-запечатывание и открытие на уровне пакетов, защита заголовка, тег целостности Retry и обновление ключей."
 locale: "ru"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "5cf03a8a2004defc"
+canonicalSha256: "ad9376a46c3df12e"
 slug: "/ru/docs/stdlib/net/quic/crypto"
 ---
 
@@ -63,7 +63,7 @@ tag         = последние 16 байт шифротекста
 ```
 sample = ciphertext[offset_of_PN_start + 4 ..= offset_of_PN_start + 19]   (16 байт)
 mask   = первые 5 байт от:
-           * AES-128-ECB(hp_key, sample)              — набор AES
+           * AES-128-ECB / AES-256-ECB(hp_key, sample) — набор AES-128 / AES-256
            * ChaCha20(hp_key, counter = u32_le(sample[0..4]),
                               nonce   = sample[4..16],
                               zeros)                  — набор ChaCha20
@@ -80,11 +80,11 @@ API:
 
 ```verum
 mount core.net.quic.crypto.header_protection.{
-    HpKey, compute_hp_mask, apply_hp_mask,
+    HpKey, HpMask, compute_hp_mask, apply_hp_mask,
 };
 
-let mask: [Byte; 5] = compute_hp_mask(&hp_key, &sample);
-apply_hp_mask(&mut wire, pn_offset, pn_len, &mask, /* is_long */ true);
+let mask: HpMask = compute_hp_mask(&hp_key, &sample);
+apply_hp_mask(&mut wire, /* is_long */ true, pn_offset, pn_len, &mask);
 ```
 
 Контрольные тесты (KAT):
@@ -112,9 +112,9 @@ RETRY_INTEGRITY_KEY_V1   = 0xbe0c690b9f66575a1d766b54e368c84e
 RETRY_INTEGRITY_NONCE_V1 = 0x461599d35d632bf2239825bb
 ```
 
-Передайте исходный идентификатор назначения с префиксом длины и полученные байты Retry, предшествующие тегу, единым срезом в `compute_retry_integrity_tag(pseudo)`. `verify_retry_integrity_tag(pseudo, &wire_tag)` проверяет 16-байтовый тег.
+Передайте исходный идентификатор назначения с префиксом длины и полученные байты Retry, предшествующие тегу, единым срезом в `compute_retry_integrity_tag(pseudo)`, которая напрямую возвращает тег `[Byte; 16]`. `verify_retry_integrity_tag(pseudo, &wire_tag)` возвращает `Bool` после проверки 16-байтового тега.
 
-На уровне соединения вызовите `accept_retry(wire, original_dcid, client_scid)`, передав весь полученный пакет целиком. Функция проверяет идентификатор назначения и аутентифицирует исходные байты заголовка, включая младшие четыре бита первого байта. При успехе `into_parts()` возвращает исходный идентификатор сервера, токен Retry, ключи записи клиента и ключи записи сервера. Используйте этот идентификатор в качестве назначения для следующего пакета Initial. Непрозрачные дескрипторы ключей обеспечивают защиту пакетов QUIC в соответствующих направлениях. [RFC 9001, приложение A.4](https://www.rfc-editor.org/rfc/rfc9001#appendix-A.4)
+На уровне соединения (`core.net.quic.connection_sm.retry`) вызовите `accept_retry(wire, original_dcid, client_scid)`, передав весь полученный пакет целиком. Функция возвращает `Result<RetryAcceptOutcome, RetryError>`, проверяет идентификатор назначения и аутентифицирует исходные байты заголовка, включая младшие четыре бита первого байта. При успехе `into_parts()` возвращает `(ConnectionId, List<Byte>, QuicSpaceKeys, QuicSpaceKeys)` — исходный идентификатор сервера, токен Retry, ключи записи клиента и ключи записи сервера. Используйте этот идентификатор в качестве назначения для следующего пакета Initial. Непрозрачные дескрипторы ключей обеспечивают защиту пакетов QUIC в соответствующих направлениях. [RFC 9001, приложение A.4](https://www.rfc-editor.org/rfc/rfc9001#appendix-A.4)
 
 ## Обновление ключей (§6) {#key-update-6}
 
@@ -126,7 +126,7 @@ key_N+1            = HKDF-Expand-Label(current_secret_N+1, "quic key", "", key_l
 iv_N+1             = HKDF-Expand-Label(current_secret_N+1, "quic iv",  "", 12)
 ```
 
-`rotate_space_keys(secret, current_keys)` вырабатывает следующий направленный секрет трафика, ключ пакета и вектор инициализации (IV). Возвращаемые ключи пакета сохраняют исходный ключ защиты заголовка. Бит фазы ключа (Key Phase) короткого заголовка различает последовательные поколения ключей. Отправитель может инициировать следующее обновление после того, как ACK подтвердит пакет текущего поколения. [RFC 9001 §6](https://www.rfc-editor.org/rfc/rfc9001.html#section-6)
+`rotate_space_keys(secret, current_keys)` (`core.net.quic.connection_sm.keys`) возвращает `Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>`, содержащий следующий направленный секрет трафика, ключ пакета и вектор инициализации (IV). Возвращаемые ключи пакета сохраняют исходный ключ защиты заголовка. Бит фазы ключа (Key Phase) короткого заголовка различает последовательные поколения ключей. Отправитель может инициировать следующее обновление после того, как ACK подтвердит пакет текущего поколения. [RFC 9001 §6](https://www.rfc-editor.org/rfc/rfc9001.html#section-6)
 
 ## Повторная сборка потока CRYPTO {#crypto-stream-reassembly}
 

@@ -5,7 +5,7 @@ description: "tar アーカイブの作成、借用されたエントリビュ�
 status: regression-only
 locale: "ja"
 canonicalId: "stdlib/archive"
-canonicalSha256: "f1744d8968d54c4c"
+canonicalSha256: "d864643dbbf15478"
 slug: "/ja/docs/stdlib/archive"
 ---
 
@@ -70,7 +70,7 @@ fn main() {
 | `entry_for_symlink_with_mode` | `path: Text`, `target: Text`, `mode: Int`, `mtime: Int` |
 | `entry_for_hardlink` | `path: Text`, `target: Text`, `mode: Int`, `mtime: Int` |
 
-`write_archive(&List<TarEntry>)` は、非圧縮の tar バイト列を含む `Result<List<Byte>, TarError>` を返します。ファイルを書き込んだり、結果を圧縮したり、エントリを展開する権限を付与したりすることはありません。tar バイト列を gzip でラップするには、[`Gzip.encode`](/ja/docs/stdlib/compress) に渡してください。
+`write_archive(&List<TarEntry>)` は、非圧縮の tar バイト列を含む `Result<List<Byte>, TarError>` を返します。ファイルを書き込んだり、結果を圧縮したり、エントリを展開する権限を付与したりすることはありません。tar バイト列を gzip でラップするには、圧縮レベルと出力バッファとともに [`Gzip.encode`](/ja/docs/stdlib/compress) に渡してください。
 
 ## 厳格な完全ストリーム読み取り {#strict-complete-stream-reading}
 
@@ -100,7 +100,7 @@ fn main() {
 | `max_text_bytes` | デコードされたテキストフィールドの長さ。 |
 | `max_trailing_padding_bytes` | 必須の終了ブロックの後に続くゼロパディング。 |
 
-制限超過の失敗では、バジェットを識別する `TarReadError.LimitExceeded(TarReadLimit)` が返されます。その他のエラーは、不正なヘッダ、パディング、終端ブロック、末尾データ、および拡張レコードを区別します。`Format(TarError)` は元のヘッダまたは数値エラーを保持し、`InvalidLimits` は負のバジェットを拒否します。
+制限超過の失敗では、バジェットを識別する `TarReadError.LimitExceeded(TarReadLimit)` が返されます。その他のエラーは、不正なヘッダ、パディング、終端ブロック、末尾データ、および拡張レコードを区別します。`TarReadError.Format(TarError)` は元のヘッダまたは数値エラーを保持し、`TarReadError.InvalidLimits` は負のバジェットを拒否します。
 
 ### アプリケーションの受け入れ {#application-admission}
 
@@ -135,10 +135,10 @@ fn main() {
 |---|---|---|---|
 | `Tar` | `tar` | `tar` | `TarFormat` |
 | `Zip` | `zip` | `zip`, `jar` | 未実装。 |
-| `Ar` | `ar` | `a` | 未実装。 |
+| `Ar` | `ar` | `a`, `ar` | 未実装。 |
 | `Cpio` | `cpio` | `cpio` | 未実装。 |
 
-`archive_algorithm_tag` および `archive_algorithm_extensions` は `&ArchiveAlgorithm` を受け取り、バイト列を検査せずに選択されたフォーマットを識別します。利用できないアダプタは `ArchiveError.UnsupportedAlgorithm` を返します。フォーマットエラーは `ArchiveError.Format(Text)` を、サポートされていないエントリは `InvalidEntry(Text)` を使用します。
+`archive_algorithm_tag` および `archive_algorithm_extensions` は `&ArchiveAlgorithm` を受け取り、バイト列を検査せずに選択されたフォーマットを識別します。利用できないアダプタは `ArchiveError.UnsupportedAlgorithm(ArchiveAlgorithm)` を返します。フォーマットエラーは `ArchiveError.Format(Text)` を、サポートされていないエントリは `ArchiveError.InvalidEntry(Text)` を使用します。
 
 ## 実装リファレンス {#implementation-references}
 

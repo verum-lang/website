@@ -4,7 +4,7 @@ title: Parámetros de transporte QUIC (RFC 9000 §18)
 description: Disposición en el cable, catálogo completo de parámetros, teorema de cotas V9 y disciplina de codificación y decodificación.
 locale: "es"
 canonicalId: "stdlib/net/quic/transport-params"
-canonicalSha256: "e68f04b04953e067"
+canonicalSha256: "811f0058c02de8df"
 slug: "/es/docs/stdlib/net/quic/transport-params"
 ---
 
@@ -27,10 +27,10 @@ los parámetros complejos (`preferred_address`) transportan una subestructura.
 
 Una conexión nueva aplica inmediatamente sus límites locales de recepción. El
 crédito de envío remoto comienza en cero. Después de autenticar los parámetros
-de transporte del par, llame a `install_peer_parameters(params)` en la conexión
-en fase handshake para instalar los límites iniciales de bytes y flujos del
-par. Una llamada repetida o un conjunto de parámetros que no supere la
-comprobación de cotas devuelve un error.
+de transporte del par, llame a `install_peer_parameters(params)` en
+`QuicConnectionSm<Handshaking>` para instalar los límites iniciales de bytes y
+flujos del par. Devuelve `Result<(), QuicError>`, rechazando una llamada
+repetida o un conjunto de parámetros que no supere la comprobación de cotas.
 
 ## Catálogo de parámetros {#parameter-catalogue}
 
@@ -47,7 +47,7 @@ comprobación de cotas devuelve un error.
 | 0x08 | `initial_max_streams_bidi` | varint | 0 | ambos (≤ 2⁶⁰) |
 | 0x09 | `initial_max_streams_uni` | varint | 0 | ambos (≤ 2⁶⁰) |
 | 0x0A | `ack_delay_exponent` | varint u8 | 3 | ambos (≤ 20) |
-| 0x0B | `max_ack_delay` | varint ms | 25 | ambos |
+| 0x0B | `max_ack_delay` | varint ms | 25 | ambos (< 16384) |
 | 0x0C | `disable_active_migration` | indicador | ausente | ambos |
 | 0x0D | `preferred_address` | struct | ausente | solo servidor |
 | 0x0E | `active_connection_id_limit` | varint | 2 | ambos (≥ 2) |
@@ -83,7 +83,9 @@ public type TransportParams is {
 ```
 
 `TransportParams.defaults()` devuelve los valores predeterminados del RFC 9000
-§18.2.
+§18.2. Los campos del registro están restringidos a `core.net.quic`; los
+llamadores externos construyen valores mediante `defaults()`,
+`client_defaults()`, `server_defaults()` o `decode(...)`.
 
 ## Teorema de cotas (V9) {#bounds-theorem-v9}
 
@@ -106,8 +108,11 @@ aceptado es de 16383 milisegundos.
 
 La decodificación rechaza un ID de parámetro repetido, incluido un ID
 desconocido. Un único parámetro desconocido se omite. Si la longitud declarada
-supera los bytes disponibles, la decodificación devuelve `TpError.Truncated`. Un
-valor numérico inválido devuelve `TpError.InvalidValue`.
+supera los bytes disponibles, la decodificación devuelve `TpError.Truncated`.
+Los varints malformados devuelven `TpError.VarintFailure`; las longitudes fijas
+o de indicador incorrectas (o los bytes sobrantes dentro de un valor varint)
+devuelven `TpError.InvalidLength`; los valores numéricos inválidos o los ID
+duplicados devuelven `TpError.InvalidValue`.
 
 ## Codificación en el cable {#wire-encoding}
 
@@ -165,9 +170,9 @@ longitud del CID es un único byte seguido de los bytes del CID. Véase
 para parámetros ausentes. `TransportParams.client_defaults()` y
 `TransportParams.server_defaults()` construyen los anuncios locales usados por
 los constructores de extremo, incluidas sus ventanas de conexión y por flujo.
-El codificador público acepta cualquiera de los dos perfiles o el préstamo
-devuelto por el método `transport_params()` de las opciones. El decodificador
-acepta la carga útil de la extensión y devuelve un `Result`.
+`encode(params: &TransportParams, out: &mut List<Byte>)` acepta cualquiera de
+los dos perfiles o el préstamo devuelto por el método `transport_params()` de
+las opciones. `decode(buf: &[Byte])` devuelve `Result<TransportParams, TpError>`.
 
 ```verum
 mount core.collections.list.{List};

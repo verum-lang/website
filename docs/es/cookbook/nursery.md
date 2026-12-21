@@ -3,7 +3,7 @@ title: Concurrencia estructurada con nursery
 description: Agrupa tareas hijas, únelas al final de un bloque y recupera un fallo tipado.
 locale: "es"
 canonicalId: "cookbook/nursery"
-canonicalSha256: "147cefc9c448dbda"
+canonicalSha256: "a0db337f54fd4326"
 slug: "/es/docs/cookbook/nursery"
 ---
 
@@ -65,37 +65,46 @@ lenguaje: [Opciones de nursery](/es/docs/language/async-concurrency#options).
 ## Paralelismo acotado {#bounded-parallelism}
 
 ```verum
-async fn process_bounded<T, U>(
+mount core.async.semaphore.AsyncSemaphore;
+mount core.base.memory.Shared;
+mount core.sync.mutex.Mutex;
+
+async fn process_bounded<T, U, F>(
     items: List<T>,
     concurrency: Int,
-    f: fn(T) -> Future<Output = Result<U, Error>>,
+    f: fn(T) -> F,
 ) -> Result<List<U>, Error>
+where
+    F: Future<Output = Result<U, Error>> + Send,
 {
-    let sem = Shared.new(Semaphore.new(concurrency));
-    let out = Shared.new(Mutex.new(Vec.with_capacity(items.len())));
+    let sem = Shared.new(AsyncSemaphore.new(concurrency));
+    let out = Shared.new(Mutex.new(List.with_capacity(items.len())));
 
     nursery(on_error: cancel_all) {
         for item in items {
             let sem = sem.clone();
             let out = out.clone();
             spawn async move {
-                let _permit = sem.acquire().await;
+                let _permit = sem.get().acquire().await.unwrap();
                 let r = f(item).await?;
-                out.lock().await.push(r);
-                Result.Ok<(), Error>(())
+                out.get().lock().unwrap().push(r);
+                Result.Ok(())
             };
         }
     }
 
-    Result.Ok(out.lock().await.drain().collect())
+    let mut guard = out.get().lock().unwrap();
+    let len = guard.len();
+    Result.Ok(guard.drain(0, len).collect())
 }
 
 // Uso:
-let results = process_bounded(urls, 16, |u| Http.get(u)).await?;
+let results = process_bounded(urls, 16, |u| client.get(u)).await?;
 ```
 
-El semáforo aporta el límite de concurrencia. En la salida normal, el
-nursery une las tareas hijas.
+`AsyncSemaphore` (`core.async.semaphore`) aporta el límite de concurrencia sin
+bloqueo; `Mutex.lock()` (`core.sync.mutex`) es síncrono y se adquiere solo
+después de completar `.await`. En la salida normal, el nursery une las tareas hijas.
 
 ## Ejecución sin espera con supervisión {#fire-and-forget-with-supervision}
 
@@ -110,7 +119,7 @@ especificación — `ChildSpec` solo transporta la política: `name`,
 y `priority`.
 
 ```verum
-async fn main() using [Logger] {
+async fn main() -> Result<(), SupervisorError> using [Logger] {
     let sup = SupervisorHandle.root(SupervisorConfig.one_for_one("root"));
 
     sup.supervise(
@@ -152,18 +161,21 @@ Un nursery puede cancelar una tarea a mitad de ejecución; acceder hacia
 
 ```verum
 // Incorrecto: `result` puede contener estado parcial inconsistente al cancelar
-let mut result = Vec.new();
+let mut result = List.new();
 nursery {
     for x in items { spawn async { result.push(transform(x).await); }; }
 }
 // (rechazado sintácticamente: `result` se comparte de forma mutable sin Mutex)
 
-// Correcto: acota `result` al cuerpo del nursery
+// Correcto: acota `result` al cuerpo del nursery y bloquea solo tras `.await`
 let result = nursery {
-    let m = Shared.new(Mutex.new(Vec.new()));
+    let m = Shared.new(Mutex.new(List.new()));
     for x in items {
         let m = m.clone();
-        spawn async move { m.lock().await.push(transform(x).await); };
+        spawn async move {
+            let v = transform(x).await;
+            m.get().lock().unwrap().push(v);
+        };
     }
     m
 };
@@ -173,7 +185,7 @@ let result = nursery {
 
 Las tareas de un `nursery` no se reinician al fallar. Para servicios de
 larga duración que necesiten «si el trabajador falla, inicia uno nuevo»,
-usa `Supervisor`.
+usa `SupervisorHandle`.
 
 ### Un `spawn` sin `nursery` sigue siendo válido {#a-spawn-without-a-nursery-is-still-legal}
 

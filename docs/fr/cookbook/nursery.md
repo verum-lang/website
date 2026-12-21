@@ -3,7 +3,7 @@ title: Concurrence structurée avec nursery
 description: Regrouper des tâches enfants, les joindre à la fin d’un bloc et récupérer une erreur typée.
 locale: "fr"
 canonicalId: "cookbook/nursery"
-canonicalSha256: "147cefc9c448dbda"
+canonicalSha256: "a0db337f54fd4326"
 slug: "/fr/docs/cookbook/nursery"
 ---
 
@@ -64,37 +64,46 @@ langage. [Options de nursery](/fr/docs/language/async-concurrency#options)
 ## Parallélisme borné {#bounded-parallelism}
 
 ```verum
-async fn process_bounded<T, U>(
+mount core.async.semaphore.AsyncSemaphore;
+mount core.base.memory.Shared;
+mount core.sync.mutex.Mutex;
+
+async fn process_bounded<T, U, F>(
     items: List<T>,
     concurrency: Int,
-    f: fn(T) -> Future<Output = Result<U, Error>>,
+    f: fn(T) -> F,
 ) -> Result<List<U>, Error>
+where
+    F: Future<Output = Result<U, Error>> + Send,
 {
-    let sem = Shared.new(Semaphore.new(concurrency));
-    let out = Shared.new(Mutex.new(Vec.with_capacity(items.len())));
+    let sem = Shared.new(AsyncSemaphore.new(concurrency));
+    let out = Shared.new(Mutex.new(List.with_capacity(items.len())));
 
     nursery(on_error: cancel_all) {
         for item in items {
             let sem = sem.clone();
             let out = out.clone();
             spawn async move {
-                let _permit = sem.acquire().await;
+                let _permit = sem.get().acquire().await.unwrap();
                 let r = f(item).await?;
-                out.lock().await.push(r);
-                Result.Ok<(), Error>(())
+                out.get().lock().unwrap().push(r);
+                Result.Ok(())
             };
         }
     }
 
-    Result.Ok(out.lock().await.drain().collect())
+    let mut guard = out.get().lock().unwrap();
+    let len = guard.len();
+    Result.Ok(guard.drain(0, len).collect())
 }
 
 // Utilisation :
-let results = process_bounded(urls, 16, |u| Http.get(u)).await?;
+let results = process_bounded(urls, 16, |u| client.get(u)).await?;
 ```
 
-Le sémaphore fournit la limite de concurrence. À la sortie normale, la nursery
-joint les tâches enfants.
+`AsyncSemaphore` (`core.async.semaphore`) fournit la limite de concurrence non
+bloquante ; `Mutex.lock()` (`core.sync.mutex`) est synchrone et n’est acquis
+qu’une fois `.await` terminé. À la sortie normale, la nursery joint les tâches enfants.
 
 ## Lancement supervisé sans attente {#fire-and-forget-with-supervision}
 
@@ -108,7 +117,7 @@ enfant est un argument de `supervise`, et non un champ de sa spécification —
 `max_restarts`, `restart_window_secs`, `priority`.
 
 ```verum
-async fn main() using [Logger] {
+async fn main() -> Result<(), SupervisorError> using [Logger] {
     let sup = SupervisorHandle.root(SupervisorConfig.one_for_one("root"));
 
     sup.supervise(
@@ -149,18 +158,21 @@ risque de laisser fuiter un état partiellement construit :
 
 ```verum
 // Incorrect : `result` peut contenir un état partiel incohérent en cas d'annulation
-let mut result = Vec.new();
+let mut result = List.new();
 nursery {
     for x in items { spawn async { result.push(transform(x).await); }; }
 }
 // (rejeté syntaxiquement : `result` est partagé de façon mutable sans Mutex)
 
-// Correct : limitez la portée du résultat au corps de la nursery
+// Correct : limitez la portée du résultat au corps de la nursery et ne verrouillez qu'après `.await`
 let result = nursery {
-    let m = Shared.new(Mutex.new(Vec.new()));
+    let m = Shared.new(Mutex.new(List.new()));
     for x in items {
         let m = m.clone();
-        spawn async move { m.lock().await.push(transform(x).await); };
+        spawn async move {
+            let v = transform(x).await;
+            m.get().lock().unwrap().push(v);
+        };
     }
     m
 };
@@ -170,7 +182,7 @@ let result = nursery {
 
 Les tâches d’une `nursery` ne sont pas redémarrées en cas d’échec. Pour les
 services de longue durée qui ont besoin de « si le travailleur plante, en
-démarrer un nouveau », utilisez `Supervisor`.
+démarrer un nouveau », utilisez `SupervisorHandle`.
 
 ### Un `spawn` sans `nursery` reste légal {#a-spawn-without-a-nursery-is-still-legal}
 

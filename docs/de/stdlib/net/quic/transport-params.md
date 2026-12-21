@@ -4,7 +4,7 @@ title: "QUIC-Transportparameter (RFC 9000 §18)"
 description: "Wire-Layout, vollständiger Parameterkatalog, V9-Schrankentheorem und Encode-/Decode-Disziplin."
 locale: "de"
 canonicalId: "stdlib/net/quic/transport-params"
-canonicalSha256: "e68f04b04953e067"
+canonicalSha256: "811f0058c02de8df"
 slug: "/de/docs/stdlib/net/quic/transport-params"
 ---
 
@@ -29,9 +29,10 @@ Parameter (`preferred_address`) tragen eine Unterstruktur.
 Eine neue Verbindung setzt ihre lokalen Empfangslimits sofort durch. Das
 entfernte Sendeguthaben startet bei null. Nach Authentifizierung der
 Transportparameter der Gegenstelle rufen Sie `install_peer_parameters(params)`
-auf der Verbindung in der Handshake-Phase auf, um die anfänglichen Byte- und
-Stream-Limits der Gegenstelle zu installieren. Ein wiederholter Aufruf oder ein
-Parametersatz, der die Schrankenprüfung nicht besteht, gibt einen Fehler zurück.
+auf `QuicConnectionSm<Handshaking>` auf, um die anfänglichen Byte- und
+Stream-Limits der Gegenstelle zu installieren. Die Methode gibt
+`Result<(), QuicError>` zurück und weist einen wiederholten Aufruf oder einen
+Parametersatz zurück, der die Schrankenprüfung nicht besteht.
 
 ## Parameterkatalog {#parameter-catalogue}
 
@@ -48,7 +49,7 @@ Parametersatz, der die Schrankenprüfung nicht besteht, gibt einen Fehler zurüc
 | 0x08 | `initial_max_streams_bidi` | Varint | 0 | beide (≤ 2⁶⁰) |
 | 0x09 | `initial_max_streams_uni` | Varint | 0 | beide (≤ 2⁶⁰) |
 | 0x0A | `ack_delay_exponent` | Varint u8 | 3 | beide (≤ 20) |
-| 0x0B | `max_ack_delay` | Varint ms | 25 | beide |
+| 0x0B | `max_ack_delay` | Varint ms | 25 | beide (< 16384) |
 | 0x0C | `disable_active_migration` | Flag | abwesend | beide |
 | 0x0D | `preferred_address` | Struct | abwesend | nur Server |
 | 0x0E | `active_connection_id_limit` | Varint | 2 | beide (≥ 2) |
@@ -84,6 +85,9 @@ public type TransportParams is {
 ```
 
 `TransportParams.defaults()` gibt die Standardwerte nach RFC 9000 §18.2 zurück.
+Die Record-Felder sind auf `core.net.quic` beschränkt; externe Aufrufer
+konstruieren Werte über `defaults()`, `client_defaults()`, `server_defaults()`
+oder `decode(...)`.
 
 ## Schrankentheorem (V9) {#bounds-theorem-v9}
 
@@ -106,8 +110,10 @@ Millisekunden.
 Die Dekodierung weist eine wiederholte Parameter-ID zurück, einschließlich einer
 unbekannten ID. Ein einzelner unbekannter Parameter wird übersprungen.
 Überschreitet die angegebene Länge die verfügbaren Bytes, gibt die Dekodierung
-`TpError.Truncated` zurück. Ein ungültiger numerischer Wert liefert
-`TpError.InvalidValue`.
+`TpError.Truncated` zurück. Fehlerhafte Varints liefern `TpError.VarintFailure`;
+falsche feste Längen oder Flag-Längen (sowie nachlaufende Bytes innerhalb eines
+Varint-Werts) liefern `TpError.InvalidLength`; ungültige numerische Werte oder
+doppelte IDs liefern `TpError.InvalidValue`.
 
 ## Wire-Kodierung {#wire-encoding}
 
@@ -164,10 +170,10 @@ CID-Bytes. Siehe [`preferred_address_roundtrip`](#references).
 Parameter. `TransportParams.client_defaults()` und
 `TransportParams.server_defaults()` konstruieren die lokalen Ankündigungen, die
 von den Endpunkt-Buildern verwendet werden, einschließlich ihrer Verbindungs-
-und Per-Stream-Fenster. Der öffentliche Encoder akzeptiert beide Profile oder
-die Ausleihe, die von der Methode `transport_params()` der Optionen
-zurückgegeben wird. Der Decoder akzeptiert die Erweiterungs-Nutzdaten und gibt
-ein `Result` zurück.
+und Per-Stream-Fenster. `encode(params: &TransportParams, out: &mut List<Byte>)`
+akzeptiert beide Profile oder die Ausleihe, die von der Methode
+`transport_params()` der Optionen zurückgegeben wird. `decode(buf: &[Byte])`
+gibt `Result<TransportParams, TpError>` zurück.
 
 ```verum
 mount core.collections.list.{List};

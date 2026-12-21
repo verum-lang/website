@@ -18,7 +18,7 @@ On Linux and macOS, use `core.signal` to wait for a process signal or to keep a 
 | `shutdown_signals()` | The first observed `Signal.Int`, `Signal.Term`, or `Signal.Hup` |
 | `wait_for(signals)` | One signal from the supplied slice |
 
-Each function is asynchronous and returns a `Result` with error type `SignalStreamError`. `wait_for` returns `EmptySubscription` for an empty slice.
+Each function is asynchronous and returns a `Result` with error type `SignalStreamError` (`Result<(), SignalStreamError>` for `ctrl_c`, `terminate`, and `hup`; `Result<Signal, SignalStreamError>` for `shutdown_signals` and `wait_for`). `wait_for` returns `SignalStreamError.EmptySubscription` for an empty slice.
 
 ## Keep a subscription open
 
@@ -34,8 +34,8 @@ fn window_changes() -> Result<SignalStream, SignalStreamError> {
 }
 ```
 
-- `stream.try_next()` returns `Ok(Some(signal))` for a pending notification or `Ok(None)` when there is none. It acquires the registry lock and returns without waiting for a delivery.
-- `stream.next().await` returns `Some(Ok(signal))` on delivery and `Some(Err(error))` on a polling failure. An empty stream returns `None` immediately. An active stream polls again after an asynchronous 20 ms sleep when nothing is pending.
+- `stream.try_next()` returns `Result.Ok(Maybe.Some(signal))` for a pending notification or `Result.Ok(Maybe.None)` when there is none. It acquires the registry lock and returns without waiting for a delivery.
+- `stream.next().await` returns `Maybe.Some(Result.Ok(signal))` on delivery and `Maybe.Some(Result.Err(error))` on a polling failure. An empty stream returns `Maybe.None` immediately. An active stream polls again after an asynchronous 20 ms sleep when nothing is pending.
 - `SignalStream` implements `AsyncIterator` with item type `Result<Signal, SignalStreamError>`.
 
 Each subscription starts at the current delivery state. Two overlapping subscriptions can both observe a later delivery, and polling one leaves the other's notification available. Repeating a signal in the input creates one subscription to that signal. Multiple deliveries can coalesce into one notification.
@@ -44,7 +44,7 @@ Each subscription starts at the current delivery state. Two overlapping subscrip
 
 The process retains each kernel watch for its lifetime, including after individual streams are dropped. Coordinate any direct changes to the same signal's disposition with that owner. If registering a set fails partway, registrations that already succeeded remain owned by the process.
 
-`Uncatchable(signal)` identifies `Signal.Kill` or `Signal.Stop`. `OperatingSystem(signal, error)` preserves a platform error from registering or polling the watch. `Poisoned` reports a poisoned registry lock. `SequenceExhausted(signal)` reports exhaustion of the notification sequence for that signal.
+`SignalStreamError.Uncatchable(signal)` identifies `Signal.Kill` or `Signal.Stop`. `SignalStreamError.OperatingSystem(signal, error)` preserves a platform error from registering or polling the watch. `SignalStreamError.Poisoned` reports a poisoned registry lock. `SignalStreamError.SequenceExhausted(signal)` reports exhaustion of the notification sequence for that signal.
 
 ## Automatic callbacks
 
@@ -55,26 +55,31 @@ instances of a signal before the worker runs. The callback runs once for that
 batch. A subsequent registration replaces the callback for future deliveries.
 
 `raise_signal` can return before the worker invokes the callback. A caller that
-needs to observe completion can wait for an atomic counter updated by the handler.
+needs to observe completion can wait for an atomic counter or a
+`core.sys.signal.SignalFlag` (`set()`, `clear()`, `take()`, `is_set()`) updated
+by the handler.
 
 `core.shell.signal.SignalGuard.install(signal, handler)` associates the callback
 with a guard. Releasing the current guard restores the previous operating-system
 disposition. Releasing an older guard leaves its replacement active. A callback
-that captures data returns `RequiresOwnedRegistration(signal)` from `on_signal`.
-Use a scoped registration to control where and when such a callback runs.
+that captures data returns `SignalError.RequiresOwnedRegistration(signal)` from
+`on_signal`. Use a scoped registration to control where and when such a callback
+runs.
 
 ## Scoped callback delivery
 
 On macOS and Linux, `core.sys.signal.SignalRegistration.install(signal, handler)`
-acquires a watch and stores a synchronous `fn()`. The handler can capture data
-that remains valid for the registration. Call `dispatch_pending()` on the thread
-that should run the handler. It returns `Ok(true)` after one callback for a
-nonempty batch of signals, or `Ok(false)` when the watch is quiet.
+acquires a watch and stores a synchronous `fn()` in an `affine` registration.
+The handler can capture data that remains valid for the registration. Call
+`dispatch_pending()` on the thread that should run the handler. It returns
+`Result.Ok(true)` after one callback for a nonempty batch of signals, or
+`Result.Ok(false)` when the watch is quiet.
 
 `registration.replace(handler)` returns the registration with its new callback.
-The new callback receives any pending notification. `close()` restores the
-previous disposition. A scoped registration prevents other watches and the raw
-`ignore_signal` and `reset_signal` operations from changing its disposition.
+The new callback receives any pending notification. `close()` (or dropping the
+registration) restores the previous disposition. A scoped registration prevents
+other watches and the raw `ignore_signal` and `reset_signal` operations from
+changing its disposition.
 With no active watch, `ignore_signal` installs the operating system's ignore
 action and `reset_signal` reinstates its default action. Both reject `Signal.Kill`
 and `Signal.Stop`.

@@ -3,7 +3,7 @@ title: Strukturierte Nebenläufigkeit mit nursery
 description: Kind-Tasks gruppieren, am Blockende zusammenführen und einen typisierten Fehler abfangen.
 locale: "de"
 canonicalId: "cookbook/nursery"
-canonicalSha256: "147cefc9c448dbda"
+canonicalSha256: "a0db337f54fd4326"
 slug: "/de/docs/cookbook/nursery"
 ---
 
@@ -66,37 +66,47 @@ beschrieben. [Nursery-Optionen](/de/docs/language/async-concurrency#options)
 ## Begrenzte Parallelität {#bounded-parallelism}
 
 ```verum
-async fn process_bounded<T, U>(
+mount core.async.semaphore.AsyncSemaphore;
+mount core.base.memory.Shared;
+mount core.sync.mutex.Mutex;
+
+async fn process_bounded<T, U, F>(
     items: List<T>,
     concurrency: Int,
-    f: fn(T) -> Future<Output = Result<U, Error>>,
+    f: fn(T) -> F,
 ) -> Result<List<U>, Error>
+where
+    F: Future<Output = Result<U, Error>> + Send,
 {
-    let sem = Shared.new(Semaphore.new(concurrency));
-    let out = Shared.new(Mutex.new(Vec.with_capacity(items.len())));
+    let sem = Shared.new(AsyncSemaphore.new(concurrency));
+    let out = Shared.new(Mutex.new(List.with_capacity(items.len())));
 
     nursery(on_error: cancel_all) {
         for item in items {
             let sem = sem.clone();
             let out = out.clone();
             spawn async move {
-                let _permit = sem.acquire().await;
+                let _permit = sem.get().acquire().await.unwrap();
                 let r = f(item).await?;
-                out.lock().await.push(r);
-                Result.Ok<(), Error>(())
+                out.get().lock().unwrap().push(r);
+                Result.Ok(())
             };
         }
     }
 
-    Result.Ok(out.lock().await.drain().collect())
+    let mut guard = out.get().lock().unwrap();
+    let len = guard.len();
+    Result.Ok(guard.drain(0, len).collect())
 }
 
 // Verwendung:
-let results = process_bounded(urls, 16, |u| Http.get(u)).await?;
+let results = process_bounded(urls, 16, |u| client.get(u)).await?;
 ```
 
-Der Semaphor liefert das Parallelitätslimit. Beim regulären Verlassen
-führt die nursery alle Kind-Tasks zusammen.
+`AsyncSemaphore` (`core.async.semaphore`) liefert das nicht-blockierende
+Parallelitätslimit; `Mutex.lock()` (`core.sync.mutex`) ist synchron und wird
+erst nach Abschluss von `.await` angefordert. Beim regulären Verlassen führt die
+nursery alle Kind-Tasks zusammen.
 
 ## Fire-and-Forget mit Supervision {#fire-and-forget-with-supervision}
 
@@ -111,7 +121,7 @@ Spezifikation — `ChildSpec` trägt nur Richtlinien: `name`, `restart`,
 `priority`.
 
 ```verum
-async fn main() using [Logger] {
+async fn main() -> Result<(), SupervisorError> using [Logger] {
     let sup = SupervisorHandle.root(SupervisorConfig.one_for_one("root"));
 
     sup.supervise(
@@ -153,18 +163,21 @@ Eine nursery kann einen Task mittendrin abbrechen; der Zugriff nach
 
 ```verum
 // Falsch: `result` kann bei Abbruch inkonsistenten Teilzustand enthalten
-let mut result = Vec.new();
+let mut result = List.new();
 nursery {
     for x in items { spawn async { result.push(transform(x).await); }; }
 }
 // (syntaktisch abgelehnt: `result` wird ohne Mutex veränderlich geteilt)
 
-// Richtig: `result` auf den Rumpf der nursery beschränken
+// Richtig: `result` auf den Rumpf der nursery beschränken und erst nach `.await` sperren
 let result = nursery {
-    let m = Shared.new(Mutex.new(Vec.new()));
+    let m = Shared.new(Mutex.new(List.new()));
     for x in items {
         let m = m.clone();
-        spawn async move { m.lock().await.push(transform(x).await); };
+        spawn async move {
+            let v = transform(x).await;
+            m.get().lock().unwrap().push(v);
+        };
     }
     m
 };
@@ -174,7 +187,7 @@ let result = nursery {
 
 `nursery`-Tasks werden bei einem Fehlschlag nicht neu gestartet. Für
 langlebige Dienste nach dem Prinzip *„Wenn der Worker abstürzt, starte
-einen neuen“* verwenden Sie `Supervisor`.
+einen neuen“* verwenden Sie `SupervisorHandle`.
 
 ### Ein `spawn` ohne `nursery` ist weiterhin zulässig {#a-spawn-without-a-nursery-is-still-legal}
 

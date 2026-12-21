@@ -4,7 +4,7 @@ title: QUIC 传输参数 (RFC 9000 §18)
 description: 线格式布局、完整参数目录、V9 界限定理以及编解码规程。
 locale: "zh"
 canonicalId: "stdlib/net/quic/transport-params"
-canonicalSha256: "e68f04b04953e067"
+canonicalSha256: "811f0058c02de8df"
 slug: "/zh/docs/stdlib/net/quic/transport-params"
 ---
 
@@ -22,7 +22,7 @@ Transport Parameter {
 
 标量参数在值区域内将其值编码为一个 QUIC 变长整数；标志参数的值长度为零；复杂参数（preferred_address）携带一个子结构。
 
-新连接会立即强制执行其本地接收限制。远端发送额度初始为零。在认证了对端的传输参数后，在握手阶段的连接上调用 `install_peer_parameters(params)`，以安装对端的初始字节与流限制。重复调用或未通过界限检查的参数集将返回错误。
+新连接会立即强制执行其本地接收限制。远端发送额度初始为零。在认证了对端的传输参数后，在 `QuicConnectionSm<Handshaking>` 上调用 `install_peer_parameters(params)`，以安装对端的初始字节与流限制。该方法返回 `Result<(), QuicError>`，会拒绝重复调用或未通过界限检查的参数集。
 
 ## 参数目录 {#parameter-catalogue}
 
@@ -39,7 +39,7 @@ Transport Parameter {
 | 0x08 | `initial_max_streams_bidi` | 变长整数 | 0 | 双方 (≤ 2⁶⁰) |
 | 0x09 | `initial_max_streams_uni` | 变长整数 | 0 | 双方 (≤ 2⁶⁰) |
 | 0x0A | `ack_delay_exponent` | 变长整数 u8 | 3 | 双方 (≤ 20) |
-| 0x0B | `max_ack_delay` | 变长整数 ms | 25 | 双方 |
+| 0x0B | `max_ack_delay` | 变长整数 ms | 25 | 双方 (< 16384) |
 | 0x0C | `disable_active_migration` | 标志 | 缺省 | 双方 |
 | 0x0D | `preferred_address` | 结构体 | 缺省 | 仅服务器 |
 | 0x0E | `active_connection_id_limit` | 变长整数 | 2 | 双方 (≥ 2) |
@@ -74,7 +74,7 @@ public type TransportParams is {
 };
 ```
 
-`TransportParams.defaults()` 返回 RFC 9000 §18.2 默认值。
+`TransportParams.defaults()` 返回 RFC 9000 §18.2 默认值。记录字段的作用域限于 `core.net.quic`；外部调用方通过 `defaults()`、`client_defaults()`、`server_defaults()` 或 `decode(...)` 构造值。
 
 ## 界限定理 (V9) {#bounds-theorem-v9}
 
@@ -91,7 +91,7 @@ max_udp_payload_size         ≥ 1200    (MIN_MAX_UDP_PAYLOAD_SIZE)
 
 公共解码器会在返回 `TransportParams` 之前检查这些界限。可接受的最大确认延迟为 16383 毫秒。
 
-解码会拒绝重复的参数 ID（包括未知 ID）。单个未知参数会被跳过。若声明的长度超出可用字节数，解码会返回 `TpError.Truncated`。非法的数值会返回 `TpError.InvalidValue`。
+解码会拒绝重复的参数 ID（包括未知 ID）。单个未知参数会被跳过。若声明的长度超出可用字节数，解码会返回 `TpError.Truncated`。格式错误的变长整数会返回 `TpError.VarintFailure`；错误的固定长度或标志长度（以及变长整数值内部多余的尾部字节）会返回 `TpError.InvalidLength`；非法的数值或重复 ID 会返回 `TpError.InvalidValue`。
 
 ## 线格式编码 {#wire-encoding}
 
@@ -133,7 +133,7 @@ IPv4 或 IPv6 均可为全零，表示“未提供”。CID 长度为单字节�
 
 ## API {#api}
 
-`TransportParams.defaults()` 为缺省参数构造 RFC 默认值。`TransportParams.client_defaults()` 和 `TransportParams.server_defaults()` 构造由端点构建器使用的本地通告，包括其连接窗口和每流窗口。公共编码器同时接受任一配置档案，或由选项的 `transport_params()` 方法返回的借用。解码器接收扩展载荷并返回一个 `Result`。
+`TransportParams.defaults()` 为缺省参数构造 RFC 默认值。`TransportParams.client_defaults()` 和 `TransportParams.server_defaults()` 构造由端点构建器使用的本地通告，包括其连接窗口和每流窗口。`encode(params: &TransportParams, out: &mut List<Byte>)` 同时接受任一配置档案，或由选项的 `transport_params()` 方法返回的借用。`decode(buf: &[Byte])` 返回 `Result<TransportParams, TpError>`。
 
 ```verum
 mount core.collections.list.{List};

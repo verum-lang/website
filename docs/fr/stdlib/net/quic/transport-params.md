@@ -4,7 +4,7 @@ title: Paramètres de transport QUIC (RFC 9000 §18)
 description: "Disposition sur le fil, catalogue complet des paramètres, théorème de bornes V9 et discipline d’encodage/décodage."
 locale: "fr"
 canonicalId: "stdlib/net/quic/transport-params"
-canonicalSha256: "e68f04b04953e067"
+canonicalSha256: "811f0058c02de8df"
 slug: "/fr/docs/stdlib/net/quic/transport-params"
 ---
 
@@ -27,10 +27,10 @@ les paramètres complexes (`preferred_address`) transportent une sous-structure.
 
 Une nouvelle connexion applique immédiatement ses limites locales de réception.
 Le crédit d’envoi distant démarre à zéro. Après avoir authentifié les paramètres
-de transport du pair, appelez `install_peer_parameters(params)` sur la connexion
-en phase de négociation pour installer les limites initiales d’octets et de
-flux du pair. Un appel répété ou un ensemble de paramètres qui échoue à la
-vérification des bornes renvoie une erreur.
+de transport du pair, appelez `install_peer_parameters(params)` sur
+`QuicConnectionSm<Handshaking>` pour installer les limites initiales d’octets
+et de flux du pair. Elle renvoie `Result<(), QuicError>`, rejetant un appel
+répété ou un ensemble de paramètres qui échoue à la vérification des bornes.
 
 ## Catalogue des paramètres {#parameter-catalogue}
 
@@ -47,7 +47,7 @@ vérification des bornes renvoie une erreur.
 | 0x08 | `initial_max_streams_bidi` | varint | 0 | les deux (≤ 2⁶⁰) |
 | 0x09 | `initial_max_streams_uni` | varint | 0 | les deux (≤ 2⁶⁰) |
 | 0x0A | `ack_delay_exponent` | varint u8 | 3 | les deux (≤ 20) |
-| 0x0B | `max_ack_delay` | varint ms | 25 | les deux |
+| 0x0B | `max_ack_delay` | varint ms | 25 | les deux (< 16384) |
 | 0x0C | `disable_active_migration` | indicateur | absent | les deux |
 | 0x0D | `preferred_address` | structure | absent | serveur uniquement |
 | 0x0E | `active_connection_id_limit` | varint | 2 | les deux (≥ 2) |
@@ -83,6 +83,9 @@ public type TransportParams is {
 ```
 
 `TransportParams.defaults()` renvoie les valeurs par défaut de la RFC 9000 §18.2.
+Les champs de l’enregistrement ont une portée limitée à `core.net.quic` ; les
+appelants externes construisent des valeurs via `defaults()`, `client_defaults()`,
+`server_defaults()` ou `decode(...)`.
 
 ## Théorème de bornes (V9) {#bounds-theorem-v9}
 
@@ -104,8 +107,11 @@ plus grand délai d’acquittement accepté est 16383 millisecondes.
 
 Le décodage rejette un ID de paramètre répété, y compris un ID inconnu. Un
 paramètre inconnu unique est ignoré. Si la longueur déclarée dépasse les octets
-disponibles, le décodage renvoie `TpError.Truncated`. Une valeur numérique
-invalide renvoie `TpError.InvalidValue`.
+disponibles, le décodage renvoie `TpError.Truncated`. Les varints mal formés
+renvoient `TpError.VarintFailure` ; les longueurs fixes ou d’indicateur
+incorrectes (ou les octets excédentaires à l’intérieur d’une valeur varint)
+renvoient `TpError.InvalidLength` ; les valeurs numériques invalides ou les ID
+dupliqués renvoient `TpError.InvalidValue`.
 
 ## Encodage sur le fil {#wire-encoding}
 
@@ -163,9 +169,10 @@ longueur du CID est un octet unique suivi des octets du CID. Voir
 paramètres absents. `TransportParams.client_defaults()` et
 `TransportParams.server_defaults()` construisent les annonces locales utilisées
 par les constructeurs de points d’extrémité, y compris leurs fenêtres de
-connexion et par flux. L’encodeur public accepte l’un ou l’autre profil ou
-l’emprunt renvoyé par la méthode `transport_params()` des options. Le décodeur
-accepte la charge utile de l’extension et renvoie un `Result`.
+connexion et par flux. `encode(params: &TransportParams, out: &mut List<Byte>)`
+accepte l’un ou l’autre profil ou l’emprunt renvoyé par la méthode
+`transport_params()` des options. `decode(buf: &[Byte])` renvoie
+`Result<TransportParams, TpError>`.
 
 ```verum
 mount core.collections.list.{List};

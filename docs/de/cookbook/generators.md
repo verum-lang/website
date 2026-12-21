@@ -3,7 +3,7 @@ title: Generatoren (synchron und asynchron)
 description: 'fn* und async fn* — verzögerte Sequenzen mit yield, Kombinatoren, Fehlerpropagation und Gegendruck (Backpressure).'
 locale: "de"
 canonicalId: "cookbook/generators"
-canonicalSha256: "459156cf8046bff5"
+canonicalSha256: "c31320358f6ce561"
 slug: "/de/docs/cookbook/generators"
 ---
 
@@ -13,9 +13,8 @@ Ein Generator ist eine Funktion, die eine Sequenz **verzögert (lazy)** erzeugt
 und zwischen den einzelnen Werten pausiert, statt alle vorab zu berechnen.
 Verum bietet zwei Varianten:
 
-- `fn*` — synchroner Generator, gibt `Iterator<T>` zurück.
-- `async fn*` — asynchroner Generator, gibt `Stream<T>` zurück (Verbrauch mit
-  `for await`).
+- `fn*` — synchroner Generator, erzeugt einen Iterator (`Iterator<Item = T>`).
+- `async fn*` — asynchroner Generator, erzeugt einen asynchronen Iterator (`AsyncIterator<Item = T>`, Verbrauch mit `for await`). Das tieferliegende poll-basierte Gegenstück in der Standardbibliothek ist `Stream<Item = T>` (`core.async.stream`), dessen Protokoll `StreamExt` Stream-Kombinatoren bereitstellt.
 
 Der Bytecode-Interpreter kann die erste Wiederaufnahme eines `fn*`-Generators
 ablehnen, wenn dieser einen Wertparameter hat, noch vor seinem ersten `yield`.
@@ -70,7 +69,7 @@ werden zu Feldern des Zustands.
 ### Parametrisiert {#parameterised}
 
 ```verum
-fn* take_from(n: Int, iter: impl Iterator<Int>) -> Int {
+fn* take_from<I: Iterator<Item = Int>>(n: Int, iter: I) -> Int {
     let mut i = 0;
     for x in iter {
         if i >= n { return; }
@@ -129,15 +128,16 @@ async fn* lines_from(path: &Path) -> Result<Text, IoError>
     using [FileSystem]
 {
     // `AsyncFile.open` erwartet den Pfad als `&Text`, nicht als `&Path`.
+    // `BufReader<R: Read>` umschließt die zugrunde liegende `File` über `into_inner()`.
     let file = AsyncFile.open(&path.to_text()).await?;
-    let mut reader = BufReader.new(file);
+    let mut reader = BufReader.new(file.into_inner());
 
     loop {
         // `next_line_async` liefert `IoResult<Maybe<Text>>` — EOF ist
         // `Maybe.None`, kein Null-Byte-Zähler. Es gibt kein `read_line_async`.
         match reader.next_line_async().await {
             Result.Ok(Maybe.None)       => return,                  // EOF
-            Result.Ok(Maybe.Some(line)) => yield Result.Ok(line.trim_end().to_text()),
+            Result.Ok(Maybe.Some(line)) => yield Result.Ok(line.trim_end()),
             Result.Err(e)               => yield Result.Err(e),
         }
     }
@@ -151,7 +151,7 @@ async fn print_file(path: &Path) using [FileSystem, IO] {
     for await result in lines_from(path) {
         match result {
             Result.Ok(line) => print(line),
-            Result.Err(e)   => { eprint(f"{e:?}"); break; }
+            Result.Err(e)   => { eprint(&f"{e:?}"); break; }
         }
     }
 }
@@ -163,48 +163,58 @@ abwechseln.
 
 ### Streams sind kombinatorfreundlich {#streams-are-combinator-friendly}
 
-Ein `async fn*` gibt `Stream<T>` zurück; das `Stream`-Protokoll bietet:
+`core.async.stream.StreamExt` erweitert `Stream` um Kombinatoren und Senken:
 
 | Adapter | Adapter | Adapter |
 |---|---|---|
-| `.map(\|x\| f(x))` | `.filter(\|x\| pred(x))` | `.take(n)` |
-| `.skip(n)` | `.chunks(size)` | `.window(size)` |
-| `.throttle(duration)` | `.timeout(duration)` | `.flatten()` |
-| `.flat_map(\|x\| stream_expr)` | `.buffer(max_in_flight)` | `.buffer_unordered(max_in_flight)` |
-| `.merge(other)` | `.zip(other)` | `.scan(init, \|acc, x\| update)` |
-| `.fold_async(init, \|acc, x\| future)` |  |  |
+| `.map(\|x\| f(x))` | `.then(\|x\| future)` | `.filter(\|x\| pred(x))` |
+| `.filter_map(\|x\| maybe)` | `.take(n)` | `.skip(n)` |
+| `.chunks(size)` | `.window(duration)` | `.throttle(count, per)` |
+| `.debounce(duration)` | `.sample(interval)` | `.buffered(capacity)` |
+| `.flatten()` | `.flat_map(\|x\| stream_expr)` | `.chain(other)` |
+| `.merge(other)` | `.zip(other)` | `.scan(init, \|state, x\| update)` |
+| `.fold(init, \|acc, x\| next)` | `.for_each_concurrent(limit, \|x\| future)` | `.collect()` |
 
-Beispiel: nebenläufige HTTP-Abrufe mit begrenzter Parallelität:
+Beispiel: Abrufen einer Liste von URLs über eine `Stream`-Pipeline mit `Http1Client`:
 
 ```verum
-async fn fetch_all(urls: &List<Url>) -> List<Bytes>
-    using [Http]
-{
-    stream.iter(urls.iter())
-        .map(|u| Http.get(u.clone()))
-        .buffer_unordered(16)                   // 16 nebenläufig, Reihenfolge undefiniert
-        .filter_map(|r| async { r.ok() })
-        .map(|resp| resp.body().await.unwrap())
-        .collect<List<_>>()
+mount core.async.stream.{iter, StreamExt};
+mount core.net.http1_client.Http1Client;
+
+async fn fetch_all(client: &Http1Client, urls: List<Text>) -> List<List<Byte>> {
+    iter(urls.into_iter())
+        .then(|url| client.get(url))
+        .filter_map(|res| res.ok())
+        .map(|resp| resp.into_body())
+        .collect<List<List<Byte>>>()
         .await
 }
 ```
 
+Verwenden Sie `.for_each_concurrent(Maybe.Some(16), |url| ...)`, wenn Sie
+begrenzte Parallelität über laufende Futures hinweg statt sequenziellem `.then(...)`
+benötigen.
+
 ## Einen Generator schließen {#closing-a-generator}
 
-Generatoren, die Datei-Handles, Sockets oder Channel-Empfänger halten, geben
-diese in ihrer `Drop`-Implementierung frei. Ein explizites `close()` ist
-selten erforderlich, steht aber zur Verfügung:
+Sprachgeneratoren (`fn*`) geben erfasste Ressourcen beim Verwerfen frei und
+definieren keine Methode `.close()`. Die Generatortypen der Standardbibliothek in
+`core.async.generator` (`Generator`, `AsyncGenerator`, `FnGenerator`,
+`UnfoldGenerator`, `RangeGenerator`, `RepeatGenerator`, `SuccessorGenerator`)
+bieten explizite Methoden `close()` und `has_next()` für eine deterministische
+vorzeitige Bereinigung:
 
 ```verum
-let mut gen = fibonacci();
-print(f"{gen.next().unwrap()}");       // 0
-print(f"{gen.next().unwrap()}");       // 1
-gen.close();                             // erfasste Ressourcen freigeben
+mount core.async.generator.generator_range;
+
+let mut g = generator_range(0, 100);
+print(f"{g.next().unwrap()}");         // 0
+print(f"{g.next().unwrap()}");         // 1
+g.close();                             // Zustand freigeben und als erschöpft markieren
+assert(!g.has_next());
 ```
 
-`gen` ohne `close()` zu verwerfen hat denselben Effekt, es sei denn, Sie
-benötigen deterministische Bereinigung an einem bestimmten Punkt.
+Nach `close()` liefern nachfolgende Aufrufe von `.next()` `Maybe.None`.
 
 ## Fehlerpropagation aus Generatoren {#error-propagation-from-generators}
 
@@ -215,11 +225,11 @@ async fn* try_lines(path: &Path) throws(IoError) -> Text
     using [FileSystem]
 {
     let file = AsyncFile.open(&path.to_text()).await?;
-    let mut reader = BufReader.new(file);
+    let mut reader = BufReader.new(file.into_inner());
     loop {
         match reader.next_line_async().await? {
             Maybe.None       => return,                 // EOF
-            Maybe.Some(line) => yield line.trim_end().to_text(),
+            Maybe.Some(line) => yield line.trim_end(),
         }
     }
 }
@@ -286,9 +296,9 @@ liefern Sie ihn per `yield` und beenden Sie dann mit `return`.
 
 ```verum
 fn* until_zero(xs: &List<Int>) -> Int {
-    for &x in xs {
-        if x == 0 { yield 0; return; }
-        yield x;
+    for x in xs.iter() {
+        if *x == 0 { yield 0; return; }
+        yield *x;
     }
 }
 ```

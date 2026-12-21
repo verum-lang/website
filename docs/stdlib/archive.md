@@ -77,8 +77,8 @@ The following functions live in `core.archive.tar` and return `TarEntry`:
 
 `write_archive(&List<TarEntry>)` returns `Result<List<Byte>, TarError>` containing
 uncompressed tar bytes. It does not write files, compress the result or grant
-permission to extract entries. To wrap the tar bytes in gzip, pass them to
-[`Gzip.encode`](/docs/stdlib/compress).
+permission to extract entries. To wrap the tar bytes in gzip, pass them with a
+compression level and output buffer to [`Gzip.encode`](/docs/stdlib/compress).
 
 ## Strict complete-stream reading
 
@@ -121,8 +121,9 @@ least 1024 input bytes for its two terminating blocks.
 
 Limit failures return `TarReadError.LimitExceeded(TarReadLimit)` identifying the
 budget. Other errors distinguish malformed headers, padding, terminators,
-trailing data and extension records. `Format(TarError)` retains the underlying
-header or numeric error; `InvalidLimits` rejects a negative budget.
+trailing data and extension records. `TarReadError.Format(TarError)` retains the
+underlying header or numeric error; `TarReadError.InvalidLimits` rejects a
+negative budget.
 
 ### Application admission
 
@@ -183,13 +184,14 @@ that factory is rejected.
 |---|---|---|---|
 | `Tar` | `tar` | `tar` | `TarFormat` |
 | `Zip` | `zip` | `zip`, `jar` | Unimplemented. |
-| `Ar` | `ar` | `a` | Unimplemented. |
+| `Ar` | `ar` | `a`, `ar` | Unimplemented. |
 | `Cpio` | `cpio` | `cpio` | Unimplemented. |
 
 `archive_algorithm_tag` and `archive_algorithm_extensions` take
 `&ArchiveAlgorithm`; they identify a selected format without inspecting bytes.
-Unavailable adapters return `ArchiveError.UnsupportedAlgorithm`. Format errors
-use `ArchiveError.Format(Text)`; unsupported entries use `InvalidEntry(Text)`.
+Unavailable adapters return `ArchiveError.UnsupportedAlgorithm(ArchiveAlgorithm)`.
+Format errors use `ArchiveError.Format(Text)`; unsupported entries use
+`ArchiveError.InvalidEntry(Text)`.
 
 ## Implementation references
 

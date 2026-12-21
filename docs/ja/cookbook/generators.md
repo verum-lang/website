@@ -3,7 +3,7 @@ title: ジェネレータ（同期および非同期）
 description: 'fn* と async fn* — yield を用いた遅延シーケンス、コンビネータ、エラー伝播、バックプレッシャー。'
 locale: "ja"
 canonicalId: "cookbook/generators"
-canonicalSha256: "459156cf8046bff5"
+canonicalSha256: "c31320358f6ce561"
 slug: "/ja/docs/cookbook/generators"
 ---
 
@@ -11,8 +11,8 @@ slug: "/ja/docs/cookbook/generators"
 
 ジェネレータとは、すべての値をあらかじめ計算するのではなく、値と値の間で処理を一時停止しながらシーケンスを**遅延評価で（lazily）**生成する関数です。Verum には 2 種類のジェネレータがあります：
 
-- `fn*` — 同期ジェネレータ、`Iterator<T>` を返します。
-- `async fn*` — 非同期ジェネレータ、`Stream<T>` を返します（`for await` で消費します）。
+- `fn*` — 同期ジェネレータ、イテレータ（`Iterator<Item = T>`）を生成します。
+- `async fn*` — 非同期ジェネレータ、非同期イテレータ（`AsyncIterator<Item = T>`、`for await` で消費）を生成します。標準ライブラリにおけるより低レベルのポーリングベースの対応物は `Stream<Item = T>`（`core.async.stream`）であり、その `StreamExt` プロトコルがストリームコンビネータを提供します。
 
 バイトコードインタープリタでは、値パラメータを持つ `fn*` ジェネレータの最初の再開（resume）が、最初の `yield` に到達する前に拒否される場合があります。標準ライブラリには、yield したり、保留中の作業を報告したり、完了時に状態を解放したりできるコールバックベースのイテレータやストリームも用意されています（[標準ライブラリのジェネレータコンストラクタ](/ja/docs/stdlib/async#generators)）。
 
@@ -54,7 +54,7 @@ fn* parser_tokens(src: &Text) -> Token {
 ### パラメータ化 {#parameterised}
 
 ```verum
-fn* take_from(n: Int, iter: impl Iterator<Int>) -> Int {
+fn* take_from<I: Iterator<Item = Int>>(n: Int, iter: I) -> Int {
     let mut i = 0;
     for x in iter {
         if i >= n { return; }
@@ -105,8 +105,9 @@ async fn* lines_from(path: &Path) -> Result<Text, IoError>
     using [FileSystem]
 {
     // `AsyncFile.open` は `&Path` ではなく `&Text` でパスを受け取ります。
+    // `BufReader<R: Read>` は `into_inner()` 経由で内部の `File` をラップします。
     let file = AsyncFile.open(&path.to_text()).await?;
-    let mut reader = BufReader.new(file);
+    let mut reader = BufReader.new(file.into_inner());
 
     loop {
         // `next_line_async` は `IoResult<Maybe<Text>>` を返します — EOF は
@@ -114,7 +115,7 @@ async fn* lines_from(path: &Path) -> Result<Text, IoError>
         // 存在しません。
         match reader.next_line_async().await {
             Result.Ok(Maybe.None)       => return,                  // EOF
-            Result.Ok(Maybe.Some(line)) => yield Result.Ok(line.trim_end().to_text()),
+            Result.Ok(Maybe.Some(line)) => yield Result.Ok(line.trim_end()),
             Result.Err(e)               => yield Result.Err(e),
         }
     }
@@ -128,7 +129,7 @@ async fn print_file(path: &Path) using [FileSystem, IO] {
     for await result in lines_from(path) {
         match result {
             Result.Ok(line) => print(line),
-            Result.Err(e)   => { eprint(f"{e:?}"); break; }
+            Result.Err(e)   => { eprint(&f"{e:?}"); break; }
         }
     }
 }
@@ -138,45 +139,51 @@ async fn print_file(path: &Path) using [FileSystem, IO] {
 
 ### ストリームはコンビネータと親和性が高い {#streams-are-combinator-friendly}
 
-`async fn*` は `Stream<T>` を返します。`Stream` プロトコルには以下のアダプタがあります：
+`core.async.stream.StreamExt` は `Stream` をコンビネータとシンクで拡張します：
 
 | アダプタ | アダプタ | アダプタ |
 |---|---|---|
-| `.map(\|x\| f(x))` | `.filter(\|x\| pred(x))` | `.take(n)` |
-| `.skip(n)` | `.chunks(size)` | `.window(size)` |
-| `.throttle(duration)` | `.timeout(duration)` | `.flatten()` |
-| `.flat_map(\|x\| stream_expr)` | `.buffer(max_in_flight)` | `.buffer_unordered(max_in_flight)` |
-| `.merge(other)` | `.zip(other)` | `.scan(init, \|acc, x\| update)` |
-| `.fold_async(init, \|acc, x\| future)` |  |  |
+| `.map(\|x\| f(x))` | `.then(\|x\| future)` | `.filter(\|x\| pred(x))` |
+| `.filter_map(\|x\| maybe)` | `.take(n)` | `.skip(n)` |
+| `.chunks(size)` | `.window(duration)` | `.throttle(count, per)` |
+| `.debounce(duration)` | `.sample(interval)` | `.buffered(capacity)` |
+| `.flatten()` | `.flat_map(\|x\| stream_expr)` | `.chain(other)` |
+| `.merge(other)` | `.zip(other)` | `.scan(init, \|state, x\| update)` |
+| `.fold(init, \|acc, x\| next)` | `.for_each_concurrent(limit, \|x\| future)` | `.collect()` |
 
-例：並列度を制限した並行 HTTP フェッチ：
+例：`Http1Client` と `Stream` パイプラインによる URL リストの取得：
 
 ```verum
-async fn fetch_all(urls: &List<Url>) -> List<Bytes>
-    using [Http]
-{
-    stream.iter(urls.iter())
-        .map(|u| Http.get(u.clone()))
-        .buffer_unordered(16)                   // 16 並行、順序不定
-        .filter_map(|r| async { r.ok() })
-        .map(|resp| resp.body().await.unwrap())
-        .collect<List<_>>()
+mount core.async.stream.{iter, StreamExt};
+mount core.net.http1_client.Http1Client;
+
+async fn fetch_all(client: &Http1Client, urls: List<Text>) -> List<List<Byte>> {
+    iter(urls.into_iter())
+        .then(|url| client.get(url))
+        .filter_map(|res| res.ok())
+        .map(|resp| resp.into_body())
+        .collect<List<List<Byte>>>()
         .await
 }
 ```
 
+逐次的な `.then(...)` の代わりに、実行中の Future に対して並列度の上限を設けて並行処理したい場合は `.for_each_concurrent(Maybe.Some(16), |url| ...)` を使用してください。
+
 ## ジェネレータのクローズ {#closing-a-generator}
 
-ファイルハンドルやソケット、チャネル受信側などを保持するジェネレータは、`Drop` 実装によってそれらを解放します。明示的な `close()` が必要になることは稀ですが、利用可能です：
+言語ジェネレータ（`fn*`）はドロップ時にキャプチャしたリソースを解放し、`.close()` メソッドは定義しません。標準ライブラリ `core.async.generator` のジェネレータ型（`Generator`、`AsyncGenerator`、`FnGenerator`、`UnfoldGenerator`、`RangeGenerator`、`RepeatGenerator`、`SuccessorGenerator`）は、決定論的な早期クリーンアップのために明示的な `close()` および `has_next()` メソッドを提供します：
 
 ```verum
-let mut gen = fibonacci();
-print(f"{gen.next().unwrap()}");       // 0
-print(f"{gen.next().unwrap()}");       // 1
-gen.close();                             // キャプチャしたリソースを解放
+mount core.async.generator.generator_range;
+
+let mut g = generator_range(0, 100);
+print(f"{g.next().unwrap()}");         // 0
+print(f"{g.next().unwrap()}");         // 1
+g.close();                             // 状態を解放して終了済みにする
+assert(!g.has_next());
 ```
 
-特定のタイミングで決定論的にクリーンアップしたい場合を除き、`close()` を呼ばずに `gen` をドロップしても同じ効果が得られます。
+`close()` の後、以降の `.next()` 呼び出しは `Maybe.None` を返します。
 
 ## ジェネレータからのエラー伝播 {#error-propagation-from-generators}
 
@@ -187,11 +194,11 @@ async fn* try_lines(path: &Path) throws(IoError) -> Text
     using [FileSystem]
 {
     let file = AsyncFile.open(&path.to_text()).await?;
-    let mut reader = BufReader.new(file);
+    let mut reader = BufReader.new(file.into_inner());
     loop {
         match reader.next_line_async().await? {
             Maybe.None       => return,                 // EOF
-            Maybe.Some(line) => yield line.trim_end().to_text(),
+            Maybe.Some(line) => yield line.trim_end(),
         }
     }
 }
@@ -250,9 +257,9 @@ fn main() {
 
 ```verum
 fn* until_zero(xs: &List<Int>) -> Int {
-    for &x in xs {
-        if x == 0 { yield 0; return; }
-        yield x;
+    for x in xs.iter() {
+        if *x == 0 { yield 0; return; }
+        yield *x;
     }
 }
 ```

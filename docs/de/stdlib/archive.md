@@ -5,7 +5,7 @@ description: "Tar-Archive erstellen, entliehene Eintragssichten inspizieren und 
 status: regression-only
 locale: "de"
 canonicalId: "stdlib/archive"
-canonicalSha256: "f1744d8968d54c4c"
+canonicalSha256: "d864643dbbf15478"
 slug: "/de/docs/stdlib/archive"
 ---
 
@@ -87,7 +87,8 @@ Die folgenden Funktionen liegen in `core.archive.tar` und liefern `TarEntry`:
 `write_archive(&List<TarEntry>)` gibt `Result<List<Byte>, TarError>` mit
 unkomprimierten Tar-Bytes zurück. Es schreibt keine Dateien, komprimiert das
 Ergebnis nicht und erteilt keine Berechtigung zum Entpacken von Einträgen. Um
-die Tar-Bytes in Gzip einzupacken, übergeben Sie sie an
+die Tar-Bytes in Gzip einzupacken, übergeben Sie sie mit einer
+Komprimierungsstufe und einem Ausgabepuffer an
 [`Gzip.encode`](/de/docs/stdlib/compress).
 
 ## Striktes Lesen vollständiger Streams {#strict-complete-stream-reading}
@@ -136,8 +137,8 @@ Abschlussblöcke.
 Limit-Überschreitungen geben `TarReadError.LimitExceeded(TarReadLimit)` mit
 Angabe des Budgets zurück. Andere Fehler unterscheiden zwischen fehlerhaften
 Headern, Padding, Terminatoren, nachlaufenden Daten und Erweiterungsdatensätzen.
-`Format(TarError)` bewahrt den zugrunde liegenden Header- oder Zahlenfehler;
-`InvalidLimits` weist ein negatives Budget zurück.
+`TarReadError.Format(TarError)` bewahrt den zugrunde liegenden Header- oder
+Zahlenfehler; `TarReadError.InvalidLimits` weist ein negatives Budget zurück.
 
 ### Anwendungsseitige Zulassung {#application-admission}
 
@@ -203,14 +204,15 @@ Sie den konkreten Adapter, wenn diese Factory abgelehnt wird.
 |---|---|---|---|
 | `Tar` | `tar` | `tar` | `TarFormat` |
 | `Zip` | `zip` | `zip`, `jar` | Nicht implementiert. |
-| `Ar` | `ar` | `a` | Nicht implementiert. |
+| `Ar` | `ar` | `a`, `ar` | Nicht implementiert. |
 | `Cpio` | `cpio` | `cpio` | Nicht implementiert. |
 
 `archive_algorithm_tag` und `archive_algorithm_extensions` nehmen
 `&ArchiveAlgorithm`; sie identifizieren ein gewähltes Format, ohne Bytes zu
-inspizieren. Nicht verfügbare Adapter geben `ArchiveError.UnsupportedAlgorithm`
-zurück. Formatfehler nutzen `ArchiveError.Format(Text)`; nicht unterstützte
-Einträge nutzen `InvalidEntry(Text)`.
+inspizieren. Nicht verfügbare Adapter geben
+`ArchiveError.UnsupportedAlgorithm(ArchiveAlgorithm)` zurück. Formatfehler
+nutzen `ArchiveError.Format(Text)`; nicht unterstützte Einträge nutzen
+`ArchiveError.InvalidEntry(Text)`.
 
 ## Implementierungsreferenzen {#implementation-references}
 

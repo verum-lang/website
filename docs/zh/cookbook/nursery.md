@@ -3,7 +3,7 @@ title: 使用 nursery 的结构化并发
 description: 将子任务分组，在块结束时汇合它们，并恢复带类型的失败。
 locale: "zh"
 canonicalId: "cookbook/nursery"
-canonicalSha256: "147cefc9c448dbda"
+canonicalSha256: "a0db337f54fd4326"
 slug: "/zh/docs/cookbook/nursery"
 ---
 
@@ -55,36 +55,44 @@ public async fn recover_step() -> Int {
 ## 有界并行 {#bounded-parallelism}
 
 ```verum
-async fn process_bounded<T, U>(
+mount core.async.semaphore.AsyncSemaphore;
+mount core.base.memory.Shared;
+mount core.sync.mutex.Mutex;
+
+async fn process_bounded<T, U, F>(
     items: List<T>,
     concurrency: Int,
-    f: fn(T) -> Future<Output = Result<U, Error>>,
+    f: fn(T) -> F,
 ) -> Result<List<U>, Error>
+where
+    F: Future<Output = Result<U, Error>> + Send,
 {
-    let sem = Shared.new(Semaphore.new(concurrency));
-    let out = Shared.new(Mutex.new(Vec.with_capacity(items.len())));
+    let sem = Shared.new(AsyncSemaphore.new(concurrency));
+    let out = Shared.new(Mutex.new(List.with_capacity(items.len())));
 
     nursery(on_error: cancel_all) {
         for item in items {
             let sem = sem.clone();
             let out = out.clone();
             spawn async move {
-                let _permit = sem.acquire().await;
+                let _permit = sem.get().acquire().await.unwrap();
                 let r = f(item).await?;
-                out.lock().await.push(r);
-                Result.Ok<(), Error>(())
+                out.get().lock().unwrap().push(r);
+                Result.Ok(())
             };
         }
     }
 
-    Result.Ok(out.lock().await.drain().collect())
+    let mut guard = out.get().lock().unwrap();
+    let len = guard.len();
+    Result.Ok(guard.drain(0, len).collect())
 }
 
 // 用法：
-let results = process_bounded(urls, 16, |u| Http.get(u)).await?;
+let results = process_bounded(urls, 16, |u| client.get(u)).await?;
 ```
 
-信号量负责提供并发数上限。在正常退出时，nursery 会汇合所有子任务。
+`AsyncSemaphore`（`core.async.semaphore`）提供非阻塞的并发上限；`Mutex.lock()`（`core.sync.mutex`）是同步调用，仅在 `.await` 完成后获取。在正常退出时，nursery 会汇合所有子任务。
 
 ## 带监督的即发即弃任务 {#fire-and-forget-with-supervision}
 
@@ -93,7 +101,7 @@ let results = process_bounded(urls, 16, |u| Http.get(u)).await?;
 `Supervisor` 是一个在代码树中暂无实现者的**协议**；`SupervisorHandle` 才是具体的实现类型。子任务的启动函数是传给 `supervise` 的参数，而不是其规格中的字段——`ChildSpec` 仅携带策略配置：`name`、`restart`、`shutdown_timeout_ms`、`max_restarts`、`restart_window_secs`、`priority`。
 
 ```verum
-async fn main() using [Logger] {
+async fn main() -> Result<(), SupervisorError> using [Logger] {
     let sup = SupervisorHandle.root(SupervisorConfig.one_for_one("root"));
 
     sup.supervise(
@@ -128,18 +136,21 @@ nursery 可能会在中途取消任务；伸向“外部”可能会泄漏构建
 
 ```verum
 // 错误：发生取消时，`result` 可能包含不一致的部分状态
-let mut result = Vec.new();
+let mut result = List.new();
 nursery {
     for x in items { spawn async { result.push(transform(x).await); }; }
 }
 // （语法上也会被拒绝：`result` 在没有 Mutex 的情况下被可变共享）
 
-// 正确：将结果作用域限制在 nursery 代码块内部
+// 正确：将结果作用域限制在 nursery 代码块内部，并仅在 `.await` 之后加锁
 let result = nursery {
-    let m = Shared.new(Mutex.new(Vec.new()));
+    let m = Shared.new(Mutex.new(List.new()));
     for x in items {
         let m = m.clone();
-        spawn async move { m.lock().await.push(transform(x).await); };
+        spawn async move {
+            let v = transform(x).await;
+            m.get().lock().unwrap().push(v);
+        };
     }
     m
 };
@@ -147,7 +158,7 @@ let result = nursery {
 
 ### 需要重启时请使用 `Supervisor` {#use-a-supervisor-for-restart}
 
-`nursery` 中的任务在失败时不会重启。对于需要“如果工作任务崩溃就启动一个新任务”的长期运行服务，请使用 `Supervisor`。
+`nursery` 中的任务在失败时不会重启。对于需要“如果工作任务崩溃就启动一个新任务”的长期运行服务，请使用 `SupervisorHandle`。
 
 ### 不在 `nursery` 中的 `spawn` 依然合法 {#a-spawn-without-a-nursery-is-still-legal}
 

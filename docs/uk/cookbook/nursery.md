@@ -3,7 +3,7 @@ title: "Структурована конкурентність із nursery"
 description: "Групування дочірніх задач, очікування їх завершення наприкінці блоку та перехоплення типізованих помилок."
 locale: "uk"
 canonicalId: "cookbook/nursery"
-canonicalSha256: "147cefc9c448dbda"
+canonicalSha256: "a0db337f54fd4326"
 slug: "/uk/docs/cookbook/nursery"
 ---
 
@@ -65,37 +65,47 @@ public async fn recover_step() -> Int {
 ## Обмежений паралелізм {#bounded-parallelism}
 
 ```verum
-async fn process_bounded<T, U>(
+mount core.async.semaphore.AsyncSemaphore;
+mount core.base.memory.Shared;
+mount core.sync.mutex.Mutex;
+
+async fn process_bounded<T, U, F>(
     items: List<T>,
     concurrency: Int,
-    f: fn(T) -> Future<Output = Result<U, Error>>,
+    f: fn(T) -> F,
 ) -> Result<List<U>, Error>
+where
+    F: Future<Output = Result<U, Error>> + Send,
 {
-    let sem = Shared.new(Semaphore.new(concurrency));
-    let out = Shared.new(Mutex.new(Vec.with_capacity(items.len())));
+    let sem = Shared.new(AsyncSemaphore.new(concurrency));
+    let out = Shared.new(Mutex.new(List.with_capacity(items.len())));
 
     nursery(on_error: cancel_all) {
         for item in items {
             let sem = sem.clone();
             let out = out.clone();
             spawn async move {
-                let _permit = sem.acquire().await;
+                let _permit = sem.get().acquire().await.unwrap();
                 let r = f(item).await?;
-                out.lock().await.push(r);
-                Result.Ok<(), Error>(())
+                out.get().lock().unwrap().push(r);
+                Result.Ok(())
             };
         }
     }
 
-    Result.Ok(out.lock().await.drain().collect())
+    let mut guard = out.get().lock().unwrap();
+    let len = guard.len();
+    Result.Ok(guard.drain(0, len).collect())
 }
 
 // Використання:
-let results = process_bounded(urls, 16, |u| Http.get(u)).await?;
+let results = process_bounded(urls, 16, |u| client.get(u)).await?;
 ```
 
-Семафор забезпечує обмеження рівня паралелізму. При нормальному виході
-`nursery` очікує завершення дочірніх задач.
+`AsyncSemaphore` (`core.async.semaphore`) забезпечує неблокувальне обмеження
+рівня паралелізму; `Mutex.lock()` (`core.sync.mutex`) є синхронним і захоплюється
+лише після завершення `.await`. При нормальному виході `nursery` очікує
+завершення дочірніх задач.
 
 ## Запуск у фоні з наглядом {#fire-and-forget-with-supervision}
 
@@ -109,7 +119,7 @@ let results = process_bounded(urls, 16, |u| Http.get(u)).await?;
 `max_restarts`, `restart_window_secs`, `priority`.
 
 ```verum
-async fn main() using [Logger] {
+async fn main() -> Result<(), SupervisorError> using [Logger] {
     let sup = SupervisorHandle.root(SupervisorConfig.one_for_one("root"));
 
     sup.supervise(
@@ -151,18 +161,21 @@ async fn main() using [Logger] {
 
 ```verum
 // Неправильно: `result` може містити неузгоджений частковий стан при скасуванні
-let mut result = Vec.new();
+let mut result = List.new();
 nursery {
     for x in items { spawn async { result.push(transform(x).await); }; }
 }
 // (синтаксично відхилено: `result` використовується спільно зі змінюваністю без Mutex)
 
-// Правильно: обмежити область видимості результату тілом nursery
+// Правильно: обмежити область видимості результату тілом nursery і блокувати м'ютекс після `.await`
 let result = nursery {
-    let m = Shared.new(Mutex.new(Vec.new()));
+    let m = Shared.new(Mutex.new(List.new()));
     for x in items {
         let m = m.clone();
-        spawn async move { m.lock().await.push(transform(x).await); };
+        spawn async move {
+            let v = transform(x).await;
+            m.get().lock().unwrap().push(v);
+        };
     }
     m
 };
@@ -172,7 +185,7 @@ let result = nursery {
 
 Задачі `nursery` не перезапускаються у разі збою. Для довготривалих
 сервісів, яким потрібно «якщо виконавець впав — запустити нового»,
-використовуйте `Supervisor`.
+використовуйте `SupervisorHandle`.
 
 ### `spawn` без `nursery` усе ще законний {#a-spawn-without-a-nursery-is-still-legal}
 

@@ -5,7 +5,7 @@ description: "Создание tar-архивов, инспекция заимс
 status: regression-only
 locale: "ru"
 canonicalId: "stdlib/archive"
-canonicalSha256: "f1744d8968d54c4c"
+canonicalSha256: "d864643dbbf15478"
 slug: "/ru/docs/stdlib/archive"
 ---
 
@@ -87,7 +87,8 @@ fn main() {
 `write_archive(&List<TarEntry>)` возвращает `Result<List<Byte>, TarError>`,
 содержащий несжатые байты tar. Она не записывает файлы на диск, не сжимает
 результат и не даёт разрешения на извлечение записей. Чтобы обернуть байты tar
-в gzip, передайте их в [`Gzip.encode`](/ru/docs/stdlib/compress).
+в gzip, передайте их вместе с уровнем сжатия и выходным буфером в
+[`Gzip.encode`](/ru/docs/stdlib/compress).
 
 ## Строгое чтение полного потока {#strict-complete-stream-reading}
 
@@ -137,8 +138,8 @@ fn main() {
 При превышении лимита возвращается `TarReadError.LimitExceeded(TarReadLimit)` с
 указанием исчерпанного бюджета. Другие ошибки различают повреждённые
 заголовки, выравнивание, терминаторы, хвостовые данные и записи расширений.
-`Format(TarError)` сохраняет исходную ошибку заголовка или числа;
-`InvalidLimits` отклоняет отрицательный бюджет.
+`TarReadError.Format(TarError)` сохраняет исходную ошибку заголовка или числа;
+`TarReadError.InvalidLimits` отклоняет отрицательный бюджет.
 
 ### Прикладной допуск {#application-admission}
 
@@ -203,14 +204,14 @@ fn main() {
 |---|---|---|---|
 | `Tar` | `tar` | `tar` | `TarFormat` |
 | `Zip` | `zip` | `zip`, `jar` | Не реализовано. |
-| `Ar` | `ar` | `a` | Не реализовано. |
+| `Ar` | `ar` | `a`, `ar` | Не реализовано. |
 | `Cpio` | `cpio` | `cpio` | Не реализовано. |
 
 `archive_algorithm_tag` и `archive_algorithm_extensions` принимают
 `&ArchiveAlgorithm`; они определяют выбранный формат без инспекции байтов.
-Недоступные адаптеры возвращают `ArchiveError.UnsupportedAlgorithm`. Ошибки
-формата используют `ArchiveError.Format(Text)`; неподдерживаемые записи —
-`InvalidEntry(Text)`.
+Недоступные адаптеры возвращают `ArchiveError.UnsupportedAlgorithm(ArchiveAlgorithm)`.
+Ошибки формата используют `ArchiveError.Format(Text)`; неподдерживаемые записи —
+`ArchiveError.InvalidEntry(Text)`.
 
 ## Ссылки на реализацию {#implementation-references}
 

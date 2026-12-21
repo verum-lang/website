@@ -4,7 +4,7 @@ title: Poignée de main TLS 1.3 (RFC 8446 §4)
 description: Machines à états typés client et serveur de la poignée de main, agencements des messages et repliement de la transcription.
 locale: "fr"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "2d8f2e4dda872b7f"
+canonicalSha256: "45023dd84ece1c4c"
 slug: "/fr/docs/stdlib/net/tls/handshake"
 ---
 
@@ -20,7 +20,7 @@ L'état du client transporte les données nécessaires pour le message suivant.
 
 ```verum
 // Chaque branche porte un suffixe `Sm` — les noms nus sont les
-// STRUCTURES d'état, et les branches du type somme ne doivent pas entrer en collision avec elles.
+// types d'enregistrements d'état, et les branches du type somme ne doivent pas entrer en collision avec eux.
 public type ClientSm is
       StartSm { config: Tls13ClientConfig }
     | WaitServerHelloSm(WaitServerHello)
@@ -44,7 +44,7 @@ publique X25519 de 32 octets. Ce chemin s'exécute dans l'interpréteur à
 partir du code source et du bytecode sérialisé.
 
 `ServerConfig.new` prend une chaîne de certificats DER commençant par la
-feuille, un `CertSigner`, un `DhePool`, les groupes acceptés, les préférences
+feuille, un `Heap<dyn CertSigner>`, un `Heap<dyn DhePool>`, les groupes acceptés, les préférences
 ALPN et les suites cryptographiques. Chaque poignée de main serveur tire un
 nouvel aléa `ServerHello.random`. Les connexions utilisant une politique
 partagée utilisent le même signataire et demandent au pool configuré leur
@@ -87,19 +87,21 @@ synchrone.
 
 Pour une offre PSK, construisez chaque identité avec
 `PskIdentity.new(identity, age)`, puis passez les identités et leurs lieurs
-correspondants à `OfferedPsks.new`. Les deux constructeurs renvoient un
-`Result`. Une identité contient de 1 à 65 535 octets. `encode_binders` écrit
-un octet de longueur pour chaque lieur de 32 à 255 octets. Une offre vide ou
-un nombre différent d'identités et de lieurs est rejeté.
+correspondants à `OfferedPsks.new`. Les deux constructeurs renvoient
+`Result<..., CodecError>`. Une identité contient de 1 à 65 535 octets. `encode_binders` écrit
+un octet de longueur pour chaque lieur de 32 à 255 octets. Une offre vide, un lieur
+de moins de 32 octets ou un nombre différent d'identités et de lieurs est rejeté avec
+`CodecError.InvalidValue`.
 
 Configurez `ExactMatchResolver` depuis `core.net.tls13.handshake.sni_resolver`
 avec `with_exact(host, identity)`, `with_wildcard(pattern, identity)` et
-`with_default(identity)`. Chaque méthode renvoie le résolveur configuré.
+`with_default(identity)`. Chaque méthode renvoie le résolveur configuré ; un motif
+joker doit commencer par `*.`, sinon `with_wildcard` laisse le résolveur inchangé.
 `ServerIdentity.new(chain, signer)` maintient ensemble la chaîne de certificats
 commençant par la feuille et le moteur de signature. Un hôte exact prévaut sur
 un joker, qui correspond à une étiquette non vide. La valeur par défaut couvre
 les noms non correspondants ou absents. Un résolveur sans entrée correspondante
-ni valeur par défaut renvoie `NoMatch` ou `NoSniProvided`.
+ni valeur par défaut renvoie `SniResolveError.NoMatch` ou `SniResolveError.NoSniProvided`.
 
 L'interpréteur signale actuellement une erreur lorsqu'il libère le dernier
 descripteur détenu vers un `CertSigner` implémenté dynamiquement.
@@ -266,7 +268,8 @@ variante reprise / 0-RTT ; l'annexe C la variante HRR.
   répondre avec son propre KeyUpdate. Les deux parties dérivent les secrets de
   trafic de génération suivante via
   `HKDF-Expand-Label(current, "traffic upd", "", len)`.
-  Le théorème V2 décharge l'obligation de monotonie.
+  Le théorème V2 décharge l'obligation de monotonie (voir
+  [`v2_key_update_theorem`](#references)).
 - **NewSessionTicket (§4.6.1) :** le serveur émet un matériau de reprise lié au
   secret maître ; peut porter l'extension `early_data` annonçant
   `max_early_data_size` pour le 0-RTT.
@@ -291,14 +294,16 @@ précoces dans le ticket chiffré. La durée de vie maximale est de sept jours. 
 durée de vie nulle désactive la reprise.
 
 `verify_offered_psks(key, offer, suite, truncated_hash, now_unix)` renvoie
-l'indice d'identité sélectionné et une limite d'octets de données précoces. Une
-différence d'âge supérieure à dix secondes autorise une reprise 1-RTT avec une
-limite de données précoces nulle. Seule la première identité proposée peut
-recevoir des données précoces. Le serveur a toujours besoin de la protection
-anti-rejeu de son déploiement avant d'accepter le 0-RTT. Un lieur discordant
-sur un ticket sélectionné fait échouer la poignée de main. Le vérificateur
-ignore les tickets expirés, les heures d'émission futures et les anciens formats
-de ticket ne portant aucune durée de vie authentifiée.
+`Result<ResumedSession, ResumeVerifyError>`, où `selected_identity()` donne
+l'indice d'identité sélectionné (indexé à partir de 0) et `early_data_limit()`
+donne la limite d'octets de données précoces. Une différence d'âge supérieure à
+dix secondes autorise une reprise 1-RTT avec une limite de données précoces
+nulle. Seule la première identité proposée peut recevoir des données précoces.
+Le serveur a toujours besoin de la protection anti-rejeu de son déploiement
+avant d'accepter le 0-RTT. Un lieur discordant sur un ticket sélectionné fait
+échouer la poignée de main avec `ResumeVerifyError.BinderMismatch`. Le
+vérificateur ignore les tickets expirés, les heures d'émission futures et les
+anciens formats de ticket ne portant aucune durée de vie authentifiée.
 
 ## Références {#references}
 
@@ -319,6 +324,7 @@ de ticket ne portant aucune durée de vie authentifiée.
 - `vcs/specs/L2-standard/net/tls13/fragment_reassembler.vr`
 - `vcs/specs/L2-standard/net/tls13/version_codepoints.vr`
 - `vcs/specs/L2-standard/net/tls13/derive_secret_label_bytes.vr`
+- `vcs/specs/L2-standard/net/tls13/v2_key_update_theorem.vr`
 - `vcs/specs/L2-standard/net/kat/rfc8448_simple_1rtt.vr`
 - `vcs/specs/L2-standard/net/kat/rfc8448_resumed_appendix_b.vr`
 - `vcs/specs/L2-standard/net/kat/rfc8448_hrr_appendix_c.vr`

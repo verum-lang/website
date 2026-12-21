@@ -4,7 +4,7 @@ title: "Service / Layer / ServiceBuilder"
 description: "Weft サービスの準備完了状態をポーリングし、パーミットを用いてリクエストをディスパッチし、借用を伴うレイヤーを合成します。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "aecea3068fdc4114"
+canonicalSha256: "b74fd39e15df6c38"
 slug: "/ja/docs/stdlib/net/weft/service"
 ---
 
@@ -20,7 +20,7 @@ slug: "/ja/docs/stdlib/net/weft/service"
 | `Poll.Ready(Result.Ok(()))` | 1リクエスト分のパーミットを返します。 |
 | `Poll.Ready(Result.Err(error))` | そのエラーを返し、フューチャーを完了します。 |
 
-`Pending` を返すサービスは、次のポーリングで処理を前進できる状態になったときにウェイクアップを手配します。次の例では、最初のポーリング時に即座にリトライをスケジュールしています。キューを背後に持つサービスでは、空きができるまで Waker を保持できます。
+`Poll.Pending` を返すサービスは、次のポーリングで処理を前進できる状態になったときにウェイクアップを手配します。次の例では、最初のポーリング時に即座にリトライをスケジュールしています。キューを背後に持つサービスでは、空きができるまで Waker を保持できます。
 
 ```verum
 mount core.net.weft.service.{Service, Permit, ready};
@@ -53,7 +53,7 @@ async fn add(counter: &mut Counter, amount: Int) -> Result<Int, Int> {
 }
 ```
 
-`dispatch` はパーミットを消費します。同じサービスから別のパーミットを要求する前に、そのパーミットの使用を完了してください。ムーブ済みのパーミットを通じて2回目のディスパッチを行うと、コンパイラが拒否します。また、呼び出し側は個別の `await` 式をまたいで排他的アクセスを維持する必要があります。完了済みの準備完了フューチャーを再度ポーリングするとパニックします。
+`Permit` と `PollReadyFuture` は `affine` 型であり、`dispatch` はパーミットを消費します。同じサービスから別のパーミットを要求する前に、そのパーミットの使用を完了してください。ムーブ済みのパーミットを通じて2回目のディスパッチを行うと、コンパイラが拒否します。また、呼び出し側は個別の `await` 式をまたいで排他的アクセスを維持する必要があります。完了済みの準備完了フューチャーを再度ポーリングするとパニックします。
 
 ## レイヤーによるサービスのラップ {#wrap-a-service-with-a-layer}
 
@@ -81,9 +81,9 @@ fn setting_value(layer: &Setting) -> &Int {
 
 ## リクエストデッドラインの設定 {#set-a-request-deadline}
 
-`Handler` に対して `core.net.weft.timeout` の `TimeoutLayer.ms(limit)` を使用します。レイヤーを参照で `ServiceBuilder.layer` に渡し、`build()` を呼び出して `TimeoutHandler` を取得します。各リクエストには新しいデッドラインが割り当てられます。0以下の予算を指定すると、ディスパッチ前に `WeftError.Timeout` が返されます。正の期間は必要に応じて次の整数ミリ秒へ切り上げられます。
+`Handler` に対して `core.net.weft.timeout` の `TimeoutLayer.ms(limit)`、`TimeoutLayer.secs(seconds)`、または `TimeoutLayer.new(duration)` を使用します。レイヤーを参照で `ServiceBuilder.layer` に渡し、`build()` を呼び出して `TimeoutHandler`（内部ハンドラを `Shared<H>` でラップします）を取得します。各リクエストには新しいデッドラインが割り当てられます。0以下の予算を指定すると、ディスパッチ前に `WeftError.Timeout` が返されます。正の期間は必要に応じて次の整数ミリ秒へ切り上げられます。
 
-ハンドラが成功レスポンスを返した場合、そのステータスとボディは保持されます。ハンドラが `WeftError.BadRequest` を返した場合は、そのメッセージが保持されます。カスタムエラーはその `IntoResponse` 実装を使用するため、ステータス 422 のレスポンスはそのステータスを保持します。期限切れのリクエストは `WeftError.Timeout` を返し、HTTP 504 にマップされます。
+ハンドラが成功レスポンスを返した場合、そのステータスとボディは保持されます。ハンドラが `WeftError.BadRequest` を返した場合は、`WeftError` の `IntoResponse.into_route_result` がフレームワークエラーを `Result.Err` のまま保持するため、そのメッセージが維持されます。カスタムエラーはその `IntoResponse` 実装を使用するため、ステータス 422 のレスポンスはそのステータスを保持します。期限切れのリクエストは `WeftError.Timeout` を返し、HTTP 504 にマップされます。
 
 インタプリタはリクエストタスクとその子タスクの終了を待機します。中断ポイント（サスペンションポイント）により保留中のハンドラを中断できます。ブロッキングコードや、中断を捕捉するハンドラは待機時間を延長させる可能性があります。ジェネリックなリクエストタスクのネイティブローワリングは利用できません。
 

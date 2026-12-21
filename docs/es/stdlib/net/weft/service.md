@@ -4,7 +4,7 @@ title: Service / Layer / ServiceBuilder
 description: Sondea la disponibilidad de un servicio Weft, despacha una petición con un permiso y compone capas por préstamo.
 locale: "es"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "aecea3068fdc4114"
+canonicalSha256: "b74fd39e15df6c38"
 slug: "/es/docs/stdlib/net/weft/service"
 ---
 
@@ -20,7 +20,7 @@ Un `Service<Req, Resp>` maneja peticiones de tipo `Req` y devuelve `Result<Resp,
 | `Poll.Ready(Result.Ok(()))` | Devuelve un permiso para una petición. |
 | `Poll.Ready(Result.Err(error))` | Devuelve ese error y completa el futuro. |
 
-Un servicio que devuelve `Pending` organiza un despertar cuando otro sondeo pueda avanzar. Este ejemplo programa un reintento inmediato en su primer sondeo. Un servicio respaldado por cola puede retener el despertador hasta que haya espacio disponible.
+Un servicio que devuelve `Poll.Pending` organiza un despertar cuando otro sondeo pueda avanzar. Este ejemplo programa un reintento inmediato en su primer sondeo. Un servicio respaldado por cola puede retener el despertador hasta que haya espacio disponible.
 
 ```verum
 mount core.net.weft.service.{Service, Permit, ready};
@@ -53,7 +53,7 @@ async fn add(counter: &mut Counter, amount: Int) -> Result<Int, Int> {
 }
 ```
 
-`dispatch` consume su permiso. Termina de usar ese permiso antes de solicitar otro al mismo servicio. El compilador rechaza un segundo despacho a través de un permiso movido. Quienes llaman también deben preservar el acceso exclusivo entre expresiones `await` separadas. Volver a sondear un futuro de disponibilidad ya completado provoca un pánico.
+`Permit` y `PollReadyFuture` son tipos `affine`, y `dispatch` consume su permiso. Termina de usar ese permiso antes de solicitar otro al mismo servicio. El compilador rechaza un segundo despacho a través de un permiso movido. Quienes llaman también deben preservar el acceso exclusivo entre expresiones `await` separadas. Volver a sondear un futuro de disponibilidad ya completado provoca un pánico.
 
 ## Envolver un servicio con una capa {#wrap-a-service-with-a-layer}
 
@@ -81,9 +81,9 @@ fn setting_value(layer: &Setting) -> &Int {
 
 ## Establecer un plazo límite de petición {#set-a-request-deadline}
 
-Usa `TimeoutLayer.ms(limit)` de `core.net.weft.timeout` con un `Handler`. Pasa la capa por referencia a `ServiceBuilder.layer` y llama a `build()` para obtener el `TimeoutHandler`. Cada petición recibe un plazo límite nuevo. Un presupuesto no positivo devuelve `WeftError.Timeout` antes del despacho. Una duración positiva se redondea hacia arriba al siguiente milisegundo entero cuando es necesario.
+Usa `TimeoutLayer.ms(limit)`, `TimeoutLayer.secs(seconds)` o `TimeoutLayer.new(duration)` de `core.net.weft.timeout` con un `Handler`. Pasa la capa por referencia a `ServiceBuilder.layer` y llama a `build()` para obtener el `TimeoutHandler` (que envuelve el manejador interno en `Shared<H>`). Cada petición recibe un plazo límite nuevo. Un presupuesto no positivo devuelve `WeftError.Timeout` antes del despacho. Una duración positiva se redondea hacia arriba al siguiente milisegundo entero cuando es necesario.
 
-Una respuesta exitosa del manejador conserva su estado y cuerpo. Un manejador que devuelva `WeftError.BadRequest` conserva su mensaje. Un error personalizado utiliza su implementación de `IntoResponse`, por lo que una respuesta con estado 422 conserva ese estado. Una petición expirada devuelve `WeftError.Timeout`, que se asigna a HTTP 504.
+Una respuesta exitosa del manejador conserva su estado y cuerpo. Un manejador que devuelva `WeftError.BadRequest` conserva su mensaje porque `IntoResponse.into_route_result` en `WeftError` preserva los errores del framework como `Result.Err`. Un error personalizado utiliza su implementación de `IntoResponse`, por lo que una respuesta con estado 422 conserva ese estado. Una petición expirada devuelve `WeftError.Timeout`, que se asigna a HTTP 504.
 
 El intérprete espera a que finalicen la tarea de la petición y sus hijas. Los puntos de suspensión pueden interrumpir un manejador pendiente. El código bloqueante, o un manejador que capture la interrupción, puede prolongar la espera. La reducción nativa de la tarea de petición genérica no está disponible.
 

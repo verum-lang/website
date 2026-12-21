@@ -4,7 +4,7 @@ title: QUIC 密码学 (RFC 9001)
 description: 初始密钥派生、逐包 AEAD 封装/解封、标头保护、Retry 完整性标签与密钥更新。
 locale: "zh"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "5cf03a8a2004defc"
+canonicalSha256: "ad9376a46c3df12e"
 slug: "/zh/docs/stdlib/net/quic/crypto"
 ---
 
@@ -63,7 +63,7 @@ tag         = last 16 bytes of ciphertext
 ```
 sample = ciphertext[offset_of_PN_start + 4 ..= offset_of_PN_start + 19]   (16 字节)
 mask   = 以下结果的前 5 个字节：
-           * AES-128-ECB(hp_key, sample)              — AES 套件
+           * AES-128-ECB / AES-256-ECB(hp_key, sample) — AES-128 / AES-256 套件
            * ChaCha20(hp_key, counter = u32_le(sample[0..4]),
                               nonce   = sample[4..16],
                               zeros)                  — ChaCha20 套件
@@ -80,11 +80,11 @@ API：
 
 ```verum
 mount core.net.quic.crypto.header_protection.{
-    HpKey, compute_hp_mask, apply_hp_mask,
+    HpKey, HpMask, compute_hp_mask, apply_hp_mask,
 };
 
-let mask: [Byte; 5] = compute_hp_mask(&hp_key, &sample);
-apply_hp_mask(&mut wire, pn_offset, pn_len, &mask, /* is_long */ true);
+let mask: HpMask = compute_hp_mask(&hp_key, &sample);
+apply_hp_mask(&mut wire, /* is_long */ true, pn_offset, pn_len, &mask);
 ```
 
 KAT：
@@ -112,9 +112,9 @@ RETRY_INTEGRITY_KEY_V1   = 0xbe0c690b9f66575a1d766b54e368c84e
 RETRY_INTEGRITY_NONCE_V1 = 0x461599d35d632bf2239825bb
 ```
 
-将带长度前缀的原始目标 ID 与标签之前收到的 Retry 字节作为单个切片传给 `compute_retry_integrity_tag(pseudo)`。`verify_retry_integrity_tag(pseudo, &wire_tag)` 用于校验这 16 字节标签。
+将带长度前缀的原始目标 ID 与标签之前收到的 Retry 字节作为单个切片传给 `compute_retry_integrity_tag(pseudo)`，该函数直接返回 `[Byte; 16]` 标签。`verify_retry_integrity_tag(pseudo, &wire_tag)` 在校验这 16 字节标签后返回 `Bool`。
 
-在连接层，使用收到的完整数据包调用 `accept_retry(wire, original_dcid, client_scid)`。它会检查目标 ID 并认证原始标头字节，包括首字节的低四位。成功后，`into_parts()` 返回服务器的源 ID、重试令牌、客户端写入密钥和服务器写入密钥。将该 ID 用作下一个 Initial 的目标 ID。不透明密钥句柄在其各自方向上支持 QUIC 数据包保护。[RFC 9001 附录 A.4](https://www.rfc-editor.org/rfc/rfc9001#appendix-A.4)
+在连接层（`core.net.quic.connection_sm.retry`），使用收到的完整数据包调用 `accept_retry(wire, original_dcid, client_scid)`。它返回 `Result<RetryAcceptOutcome, RetryError>`，检查目标 ID 并认证原始标头字节，包括首字节的低四位。成功后，`into_parts()` 返回 `(ConnectionId, List<Byte>, QuicSpaceKeys, QuicSpaceKeys)`——服务器的源 ID、重试令牌、客户端写入密钥和服务器写入密钥。将该 ID 用作下一个 Initial 的目标 ID。不透明密钥句柄在其各自方向上支持 QUIC 数据包保护。[RFC 9001 附录 A.4](https://www.rfc-editor.org/rfc/rfc9001#appendix-A.4)
 
 ## 密钥更新 (§6) {#key-update-6}
 
@@ -126,7 +126,7 @@ key_N+1            = HKDF-Expand-Label(current_secret_N+1, "quic key", "", key_l
 iv_N+1             = HKDF-Expand-Label(current_secret_N+1, "quic iv",  "", 12)
 ```
 
-`rotate_space_keys(secret, current_keys)` 派生下一个方向的流量密钥、数据包密钥和 IV。返回的数据包密钥保留原有的标头保护密钥。短标头的 Key Phase 位用于区分连续的代次。当 ACK 确认了来自当前代次的数据包后，发送端即可发起另一次更新。[RFC 9001 §6](https://www.rfc-editor.org/rfc/rfc9001.html#section-6)
+`rotate_space_keys(secret, current_keys)`（`core.net.quic.connection_sm.keys`）返回 `Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>`，其中包含下一个方向的流量密钥、数据包密钥和 IV。返回的数据包密钥保留原有的标头保护密钥。短标头的 Key Phase 位用于区分连续的代次。当 ACK 确认了来自当前代次的数据包后，发送端即可发起另一次更新。[RFC 9001 §6](https://www.rfc-editor.org/rfc/rfc9001.html#section-6)
 
 ## CRYPTO 流重组 {#crypto-stream-reassembly}
 

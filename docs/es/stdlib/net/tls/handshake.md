@@ -4,7 +4,7 @@ title: "Handshake de TLS 1.3 (RFC 8446 §4)"
 description: "Máquinas de estados tipados de handshake para cliente y servidor, disposiciones de mensajes y plegado del transcript."
 locale: "es"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "2d8f2e4dda872b7f"
+canonicalSha256: "45023dd84ece1c4c"
 slug: "/es/docs/stdlib/net/tls/handshake"
 ---
 
@@ -20,7 +20,7 @@ El estado del cliente transporta los datos necesarios para el mensaje siguiente.
 
 ```verum
 // Cada variante lleva el sufijo `Sm` — los nombres sin sufijo son los
-// STRUCTS de estado, y las variantes del tipo suma no deben colisionar con ellos.
+// tipos registro de estado, y las variantes del tipo suma no deben colisionar con ellos.
 public type ClientSm is
       StartSm { config: Tls13ClientConfig }
     | WaitServerHelloSm(WaitServerHello)
@@ -44,7 +44,7 @@ bytes y una parte pública X25519 de 32 bytes. Esta ruta se ejecuta en el
 intérprete tanto desde código fuente como desde bytecode serializado.
 
 `ServerConfig.new` recibe una cadena de certificados DER comenzando por el
-certificado hoja (leaf-first), un `CertSigner`, un `DhePool`, los grupos
+certificado hoja (leaf-first), un `Heap<dyn CertSigner>`, un `Heap<dyn DhePool>`, los grupos
 aceptados, las preferencias de ALPN y las suites de cifrado. Cada handshake
 del servidor extrae un `ServerHello.random` nuevo. Las conexiones que utilizan
 una política compartida usan el mismo firmante y solicitan al pool configurado
@@ -87,19 +87,21 @@ requieren un escritor síncrono.
 
 Para una oferta PSK, construya cada identidad con `PskIdentity.new(identity, age)`
 y luego pase las identidades y sus binders correspondientes a `OfferedPsks.new`.
-Ambos constructores devuelven un `Result`. Una identidad contiene entre 1 y
+Ambos constructores devuelven `Result<..., CodecError>`. Una identidad contiene entre 1 y
 65 535 bytes. `encode_binders` escribe un byte de longitud para cada binder de
-entre 32 y 255 bytes. Se rechaza una oferta vacía o un número distinto de
-identidades y binders.
+entre 32 y 255 bytes. Una oferta vacía, un binder de menos de 32 bytes o un número distinto de
+identidades y binders se rechaza con `CodecError.InvalidValue`.
 
 Configure `ExactMatchResolver` de `core.net.tls13.handshake.sni_resolver` con
 `with_exact(host, identity)`, `with_wildcard(pattern, identity)` y
-`with_default(identity)`. Cada método devuelve el resolvedor configurado.
+`with_default(identity)`. Cada método devuelve el resolvedor configurado; un patrón
+comodín debe comenzar con `*.` o `with_wildcard` deja el resolvedor sin cambios.
 `ServerIdentity.new(chain, signer)` mantiene juntos la cadena de certificados
 leaf-first y el backend de firma. Un host exacto tiene prioridad sobre un
 comodín, que coincide con una etiqueta no vacía. El valor predeterminado cubre
 nombres no emparejados o ausentes. Un resolvedor sin entrada coincidente ni
-valor predeterminado devuelve `NoMatch` o `NoSniProvided`.
+valor predeterminado devuelve `SniResolveError.NoMatch` o
+`SniResolveError.NoSniProvided`.
 
 Actualmente, el intérprete informa un error cuando libera el último manejador
 en propiedad de un `CertSigner` implementado dinámicamente.
@@ -266,7 +268,7 @@ reanudada / 0-RTT; el Apéndice C, la variante HRR.
   responder con su propio `KeyUpdate`. Ambos lados derivan los secretos de
   tráfico de la siguiente generación mediante
   `HKDF-Expand-Label(current, "traffic upd", "", len)`. El teorema V2 descarga
-  la obligación de monotonicidad.
+  la obligación de monotonicidad (véase [`v2_key_update_theorem`](#references)).
 - **NewSessionTicket (§4.6.1):** el servidor emite material de reanudación
   vinculado al secreto maestro; puede portar la extensión `early_data` que
   anuncia `max_early_data_size` para 0-RTT.
@@ -289,15 +291,17 @@ autentica el tiempo de vida, la máscara de antigüedad, el instante de emisión
 el límite de datos tempranos dentro del ticket cifrado. El tiempo de vida
 máximo es de siete días. Un tiempo de vida de cero desactiva la reanudación.
 
-`verify_offered_psks(key, offer, suite, truncated_hash, now_unix)` devuelve el
-índice de identidad seleccionado y un límite en bytes de datos tempranos. Una
-diferencia de antigüedad superior a diez segundos permite la reanudación en
-1-RTT con un límite de datos tempranos de cero. Solo la primera identidad
-ofrecida puede recibir datos tempranos. El servidor sigue necesitando la
-protección anti-repetición de su despliegue antes de aceptar 0-RTT. Un binder
-que no coincida en un ticket seleccionado hace fallar el handshake. El
-verificador omite los tickets caducados, los tiempos de emisión futuros y los
-formatos de ticket antiguos que no portan un tiempo de vida autenticado.
+`verify_offered_psks(key, offer, suite, truncated_hash, now_unix)` devuelve
+`Result<ResumedSession, ResumeVerifyError>`, donde `selected_identity()` indica
+el índice de identidad seleccionado (basado en 0) y `early_data_limit()` indica
+el límite en bytes de datos tempranos. Una diferencia de antigüedad superior a
+diez segundos permite la reanudación en 1-RTT con un límite de datos tempranos
+de cero. Solo la primera identidad ofrecida puede recibir datos tempranos. El
+servidor sigue necesitando la protección anti-repetición de su despliegue antes
+de aceptar 0-RTT. Un binder que no coincida en un ticket seleccionado hace
+fallar el handshake con `ResumeVerifyError.BinderMismatch`. El verificador
+omite los tickets caducados, los tiempos de emisión futuros y los formatos de
+ticket antiguos que no portan un tiempo de vida autenticado.
 
 ## Referencias {#references}
 
@@ -318,6 +322,7 @@ formatos de ticket antiguos que no portan un tiempo de vida autenticado.
 - `vcs/specs/L2-standard/net/tls13/fragment_reassembler.vr`
 - `vcs/specs/L2-standard/net/tls13/version_codepoints.vr`
 - `vcs/specs/L2-standard/net/tls13/derive_secret_label_bytes.vr`
+- `vcs/specs/L2-standard/net/tls13/v2_key_update_theorem.vr`
 - `vcs/specs/L2-standard/net/kat/rfc8448_simple_1rtt.vr`
 - `vcs/specs/L2-standard/net/kat/rfc8448_resumed_appendix_b.vr`
 - `vcs/specs/L2-standard/net/kat/rfc8448_hrr_appendix_c.vr`

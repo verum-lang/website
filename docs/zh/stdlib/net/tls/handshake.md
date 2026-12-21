@@ -4,7 +4,7 @@ title: "TLS 1.3 握手（RFC 8446 §4）"
 description: "类型化状态的客户端与服务端握手状态机、消息布局以及交互记录（transcript）折叠。"
 locale: "zh"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "2d8f2e4dda872b7f"
+canonicalSha256: "45023dd84ece1c4c"
 slug: "/zh/docs/stdlib/net/tls/handshake"
 ---
 
@@ -17,7 +17,7 @@ slug: "/zh/docs/stdlib/net/tls/handshake"
 客户端状态携带下一条消息所需的数据。
 
 ```verum
-// 每个分支都带有 `Sm` 后缀 —— 裸名称是状态结构体，
+// 每个分支都带有 `Sm` 后缀 —— 裸名称是状态记录类型，
 // 和类型的变体分支不得与其冲突。
 public type ClientSm is
       StartSm { config: Tls13ClientConfig }
@@ -33,7 +33,7 @@ public type ClientSm is
 
 `ClientSm.start()` 从 `LocalDhePool` 获取临时密钥对。拥有自有临时密钥源的应用程序可以将一个 `DhePool` 传递给 `start_with_key_pool`。`DheKeyPair.from_x25519_secret` 从调用方提供的新鲜私钥派生出公钥部分。客户端发送每个公钥共享，并为 ServerHello 保留匹配的私钥部分。在选中 X25519 时，QUIC 客户端可以发出包含 TLS ClientHello、其 32 字节随机数以及 32 字节 X25519 公钥共享的 Initial 报文群（flight）。该路径在解释器中可从源码和序列化字节码运行。
 
-`ServerConfig.new` 接收一个叶子优先（leaf-first）的 DER 证书链、一个 `CertSigner`、一个 `DhePool`、可接受的命名组、ALPN 偏好以及密码套件。每次服务端握手都会抽取一个新鲜的 `ServerHello.random`。使用共享策略的连接共用同一个签名器，并向配置好的密钥池请求各自独立的临时密钥对。密钥池上的锁仅覆盖该次请求。
+`ServerConfig.new` 接收一个叶子优先（leaf-first）的 DER 证书链、一个 `Heap<dyn CertSigner>`、一个 `Heap<dyn DhePool>`、可接受的命名组、ALPN 偏好以及密码套件。每次服务端握手都会抽取一个新鲜的 `ServerHello.random`。使用共享策略的连接共用同一个签名器，并向配置好的密钥池请求各自独立的临时密钥对。密钥池上的锁仅覆盖该次请求。
 
 `ServerSm` 等待 ClientHello，生成其响应报文群，并在报告已连接会话之前验证客户端的 Finished。
 
@@ -63,9 +63,9 @@ public type ClientSm is
 
 编码器在输出中预留长度字段，并在主体写入成功后填充它。写入失败的 writer 会保留其已追加的字节。若主体大小超出其前缀所能表示的范围，则返回 `CodecError.Overflow`。公开的 `vec_u8`、`vec_u16` 和 `vec_u24` 函数要求传入同步 writer。
 
-对于 PSK 提供（offer），使用 `PskIdentity.new(identity, age)` 构造每个身份标识，然后将身份标识及其对应的绑定器传递给 `OfferedPsks.new`。这两个构造函数均返回 `Result`。一个身份标识包含 1–65,535 字节。`encode_binders` 为每个 32–255 字节的绑定器写入 1 字节的长度。空 offer 或身份标识与绑定器数量不一致的 offer 均会被拒绝。
+对于 PSK 提供（offer），使用 `PskIdentity.new(identity, age)` 构造每个身份标识，然后将身份标识及其对应的绑定器传递给 `OfferedPsks.new`。这两个构造函数均返回 `Result<..., CodecError>`。一个身份标识包含 1–65,535 字节。`encode_binders` 为每个 32–255 字节的绑定器写入 1 字节的长度。空 offer、短于 32 字节的绑定器或身份标识与绑定器数量不一致的 offer 均会以 `CodecError.InvalidValue` 拒绝。
 
-可通过 `with_exact(host, identity)`、`with_wildcard(pattern, identity)` 和 `with_default(identity)` 配置来自 `core.net.tls13.handshake.sni_resolver` 的 `ExactMatchResolver`。每个方法都返回配置后的解析器。`ServerIdentity.new(chain, signer)` 将叶子优先的证书链与签名后端保存在一起。精确主机名优先于通配符，而通配符匹配单个非空标签。默认项覆盖未匹配或缺失名称的情况。既无匹配项也无默认项的解析器会返回 `NoMatch` 或 `NoSniProvided`。
+可通过 `with_exact(host, identity)`、`with_wildcard(pattern, identity)` 和 `with_default(identity)` 配置来自 `core.net.tls13.handshake.sni_resolver` 的 `ExactMatchResolver`。每个方法都返回配置后的解析器；通配符模式必须以 `*.` 开头，否则 `with_wildcard` 会保持解析器不变。`ServerIdentity.new(chain, signer)` 将叶子优先的证书链与签名后端保存在一起。精确主机名优先于通配符，而通配符匹配单个非空标签。默认项覆盖未匹配或缺失名称的情况。既无匹配项也无默认项的解析器会返回 `SniResolveError.NoMatch` 或 `SniResolveError.NoSniProvided`。
 
 当前解释器在释放指向动态实现的 `CertSigner` 的最后一个所有权句柄时会报错。
 
@@ -188,7 +188,7 @@ RFC 8448 附录 A 固定了该流程的逐字节精确交互记录 —— 参见
 
 ## 握手后阶段 {#post-handshake}
 
-- **KeyUpdate（§4.6.3）：** 请求密钥轮换；对端应当以自己的 KeyUpdate 作为响应。双方均通过 `HKDF-Expand-Label(current, "traffic upd", "", len)` 派生下一代流量密钥。V2 定理解除（discharge）其单调性证明义务。
+- **KeyUpdate（§4.6.3）：** 请求密钥轮换；对端应当以自己的 KeyUpdate 作为响应。双方均通过 `HKDF-Expand-Label(current, "traffic upd", "", len)` 派生下一代流量密钥。V2 定理解除其单调性证明义务（参见 [`v2_key_update_theorem`](#references)）。
 - **NewSessionTicket（§4.6.1）：** 服务端签发绑定到主密钥（master secret）的会话恢复材料；可携带 `early_data` 扩展以通告 0-RTT 的 `max_early_data_size`。
 - **CertificateRequest（§4.6.2）：** 握手后双向认证 —— 客户端在 ClientHello 阶段通过 `post_handshake_auth` 扩展选择加入该能力。
 
@@ -196,7 +196,7 @@ RFC 8448 附录 A 固定了该流程的逐字节精确交互记录 —— 参见
 
 `client_session_from_nst` 从收到的 `NewSessionTicket` 创建客户端会话。在该会话上调用 `offer_identity(now)` 可生成其不透明身份标识和当前掩码年龄。签发方在加密票据中对生命周期、年龄掩码、签发时间和早期数据限制进行认证。最大生命周期为七天。零生命周期会禁用会话恢复。
 
-`verify_offered_psks(key, offer, suite, truncated_hash, now_unix)` 返回选定的身份标识索引和早期数据字节上限。若年龄差超过十秒，则允许进行早期数据上限为零的 1-RTT 会话恢复。只有第一个提供的身份标识可以接收早期数据。服务端在接收 0-RTT 之前仍需要其部署环境自身的重放保护。选定票据上的绑定器不匹配会导致握手失败。验证器会跳过过期票据、未来的签发时间以及未携带已认证生命周期的旧票据格式。
+`verify_offered_psks(key, offer, suite, truncated_hash, now_unix)` 返回 `Result<ResumedSession, ResumeVerifyError>`，其中 `selected_identity()` 返回从 0 开始的选定身份标识索引，`early_data_limit()` 返回早期数据字节上限。若年龄差超过十秒，则允许进行早期数据上限为零的 1-RTT 会话恢复。只有第一个提供的身份标识可以接收早期数据。服务端在接收 0-RTT 之前仍需要其部署环境自身的重放保护。选定票据上的绑定器不匹配会导致握手以 `ResumeVerifyError.BinderMismatch` 失败。验证器会跳过过期票据、未来的签发时间以及未携带已认证生命周期的旧票据格式。
 
 ## 参考 {#references}
 
@@ -217,6 +217,7 @@ RFC 8448 附录 A 固定了该流程的逐字节精确交互记录 —— 参见
 - `vcs/specs/L2-standard/net/tls13/fragment_reassembler.vr`
 - `vcs/specs/L2-standard/net/tls13/version_codepoints.vr`
 - `vcs/specs/L2-standard/net/tls13/derive_secret_label_bytes.vr`
+- `vcs/specs/L2-standard/net/tls13/v2_key_update_theorem.vr`
 - `vcs/specs/L2-standard/net/kat/rfc8448_simple_1rtt.vr`
 - `vcs/specs/L2-standard/net/kat/rfc8448_resumed_appendix_b.vr`
 - `vcs/specs/L2-standard/net/kat/rfc8448_hrr_appendix_c.vr`

@@ -4,7 +4,7 @@ title: Cryptographie QUIC (RFC 9001)
 description: "Dérivation du secret Initial, chiffrement/déchiffrement AEAD par paquet, protection d’en-tête, balise d’intégrité Retry et mise à jour de clé."
 locale: "fr"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "5cf03a8a2004defc"
+canonicalSha256: "ad9376a46c3df12e"
 slug: "/fr/docs/stdlib/net/quic/crypto"
 ---
 
@@ -83,7 +83,7 @@ du numéro de paquet avec un masque dérivé de l’échantillon de texte chiffr
 ```
 sample = ciphertext[offset_of_PN_start + 4 ..= offset_of_PN_start + 19]   (16 octets)
 mask   = 5 premiers octets de :
-           * AES-128-ECB(hp_key, sample)              — suite AES
+           * AES-128-ECB / AES-256-ECB(hp_key, sample) — suite AES-128 / AES-256
            * ChaCha20(hp_key, counter = u32_le(sample[0..4]),
                               nonce   = sample[4..16],
                               zeros)                  — suite ChaCha20
@@ -104,11 +104,11 @@ API :
 
 ```verum
 mount core.net.quic.crypto.header_protection.{
-    HpKey, compute_hp_mask, apply_hp_mask,
+    HpKey, HpMask, compute_hp_mask, apply_hp_mask,
 };
 
-let mask: [Byte; 5] = compute_hp_mask(&hp_key, &sample);
-apply_hp_mask(&mut wire, pn_offset, pn_len, &mask, /* is_long */ true);
+let mask: HpMask = compute_hp_mask(&hp_key, &sample);
+apply_hp_mask(&mut wire, /* is_long */ true, pn_offset, pn_len, &mask);
 ```
 
 KAT :
@@ -142,17 +142,20 @@ RETRY_INTEGRITY_NONCE_V1 = 0x461599d35d632bf2239825bb
 
 Passez l’ID de destination d’origine préfixé par sa longueur et les octets Retry
 reçus précédant la balise en une seule tranche à
-`compute_retry_integrity_tag(pseudo)`.
-`verify_retry_integrity_tag(pseudo, &wire_tag)` vérifie la balise de 16 octets.
+`compute_retry_integrity_tag(pseudo)`, qui renvoie directement la balise
+`[Byte; 16]`. `verify_retry_integrity_tag(pseudo, &wire_tag)` renvoie `Bool`
+après vérification de la balise de 16 octets.
 
-Au niveau de la connexion, appelez `accept_retry(wire, original_dcid, client_scid)`
-avec l’intégralité du paquet reçu. Elle vérifie l’ID de destination et
-authentifie les octets de l’en-tête d’origine, y compris les quatre bits de
-poids faible du premier octet. En cas de succès, `into_parts()` renvoie l’ID
-source du serveur, le jeton Retry, les clés d’écriture du client et les clés
-d’écriture du serveur. Utilisez cet ID comme destination pour l’Initial suivant.
-Les handles de clés opaques prennent en charge la protection des paquets QUIC
-dans leurs sens respectifs. [RFC 9001 Annexe A.4](https://www.rfc-editor.org/rfc/rfc9001#appendix-A.4)
+Au niveau de la connexion (`core.net.quic.connection_sm.retry`), appelez
+`accept_retry(wire, original_dcid, client_scid)` avec l’intégralité du paquet
+reçu. Elle renvoie `Result<RetryAcceptOutcome, RetryError>`, vérifie l’ID de
+destination et authentifie les octets de l’en-tête d’origine, y compris les
+quatre bits de poids faible du premier octet. En cas de succès, `into_parts()`
+renvoie `(ConnectionId, List<Byte>, QuicSpaceKeys, QuicSpaceKeys)` — l’ID source
+du serveur, le jeton Retry, les clés d’écriture du client et les clés d’écriture
+du serveur. Utilisez cet ID comme destination pour l’Initial suivant. Les
+handles de clés opaques prennent en charge la protection des paquets QUIC dans
+leurs sens respectifs. [RFC 9001 Annexe A.4](https://www.rfc-editor.org/rfc/rfc9001#appendix-A.4)
 
 ## Mise à jour de clé (§6) {#key-update-6}
 
@@ -165,11 +168,13 @@ key_N+1            = HKDF-Expand-Label(current_secret_N+1, "quic key", "", key_l
 iv_N+1             = HKDF-Expand-Label(current_secret_N+1, "quic iv",  "", 12)
 ```
 
-`rotate_space_keys(secret, current_keys)` dérive le secret de trafic
-directionnel, la clé de paquet et l’IV suivants. Les clés de paquet renvoyées
-conservent la clé de protection d’en-tête. Le bit Key Phase d’un en-tête court
-distingue les générations successives. L’expéditeur peut initier une autre
-mise à jour après qu’un ACK a confirmé un paquet de la génération courante.
+`rotate_space_keys(secret, current_keys)` (`core.net.quic.connection_sm.keys`)
+renvoie `Result<(TrafficSecret, QuicSpaceKeys), QuicKeyError>` contenant le
+secret de trafic directionnel, la clé de paquet et l’IV suivants. Les clés de
+paquet renvoyées conservent la clé de protection d’en-tête. Le bit Key Phase
+d’un en-tête court distingue les générations successives. L’expéditeur peut
+initier une autre mise à jour après qu’un ACK a confirmé un paquet de la
+génération courante.
 [RFC 9001 §6](https://www.rfc-editor.org/rfc/rfc9001.html#section-6)
 
 ## Réassemblage du flux CRYPTO {#crypto-stream-reassembly}

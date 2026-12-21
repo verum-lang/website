@@ -4,7 +4,7 @@ title: "TLS 1.3-Handshake (RFC 8446 §4)"
 description: "Typsichere Zustandsautomaten für Client- und Server-Handshake, Nachrichtenlayouts und Transkript-Faltung."
 locale: "de"
 canonicalId: "stdlib/net/tls/handshake"
-canonicalSha256: "2d8f2e4dda872b7f"
+canonicalSha256: "45023dd84ece1c4c"
 slug: "/de/docs/stdlib/net/tls/handshake"
 ---
 
@@ -20,7 +20,7 @@ Der Client-Zustand trägt die für die nächste Nachricht benötigten Daten.
 
 ```verum
 // Jede Variante trägt das Suffix `Sm` — die reinen Namen sind die Zustands-
-// STRUKTUREN, und die Varianten des Summentyps dürfen nicht mit ihnen kollidieren.
+// Record-Typen, und die Varianten des Summentyps dürfen nicht mit ihnen kollidieren.
 public type ClientSm is
       StartSm { config: Tls13ClientConfig }
     | WaitServerHelloSm(WaitServerHello)
@@ -42,8 +42,8 @@ Ist X25519 ausgewählt, kann der QUIC-Client einen Initial-Flight senden, der
 das TLS-ClientHello, seinen 32-Byte-Random und einen öffentlichen 32-Byte-X25519-Share enthält.
 Dieser Pfad läuft im Interpreter sowohl aus dem Quelltext als auch aus serialisiertem Bytecode.
 
-`ServerConfig.new` nimmt eine Leaf-first-DER-Zertifikatskette, einen `CertSigner`,
-einen `DhePool`, die akzeptierten Gruppen, die ALPN-Präferenzen und die Cipher-Suites entgegen.
+`ServerConfig.new` nimmt eine Leaf-first-DER-Zertifikatskette, ein `Heap<dyn CertSigner>`,
+ein `Heap<dyn DhePool>`, die akzeptierten Gruppen, die ALPN-Präferenzen und die Cipher-Suites entgegen.
 Jeder Server-Handshake zieht ein frisches `ServerHello.random`. Verbindungen mit einer
 gemeinsamen Richtlinie nutzen denselben Signer und fordern beim konfigurierten Pool ihr eigenes
 ephemeres Schlüsselpaar an. Die Sperre auf dem Pool deckt nur diese Anfrage ab.
@@ -83,18 +83,20 @@ Präfix zu großer Rumpf liefert `CodecError.Overflow`. Die öffentlichen Funkti
 
 Für ein PSK-Angebot konstruieren Sie jede Identität mit `PskIdentity.new(identity, age)`
 und übergeben anschließend die Identitäten samt zugehörigen Bindern an `OfferedPsks.new`.
-Beide Konstruktoren geben ein `Result` zurück. Eine Identität umfasst 1–65.535 Bytes.
+Beide Konstruktoren geben `Result<..., CodecError>` zurück. Eine Identität umfasst 1–65.535 Bytes.
 `encode_binders` schreibt ein Längenbyte für jeden 32–255 Bytes langen Binder.
-Ein leeres Angebot oder eine unterschiedliche Anzahl an Identitäten und Bindern wird abgelehnt.
+Ein leeres Angebot, ein Binder mit weniger als 32 Bytes oder eine unterschiedliche Anzahl an
+Identitäten und Bindern wird mit `CodecError.InvalidValue` abgelehnt.
 
 Konfigurieren Sie `ExactMatchResolver` aus `core.net.tls13.handshake.sni_resolver` mit
 `with_exact(host, identity)`, `with_wildcard(pattern, identity)` und
-`with_default(identity)`. Jede Methode gibt den konfigurierten Resolver zurück.
+`with_default(identity)`. Jede Methode gibt den konfigurierten Resolver zurück; ein
+Wildcard-Muster muss mit `*.` beginnen, andernfalls lässt `with_wildcard` den Resolver unverändert.
 `ServerIdentity.new(chain, signer)` hält die Leaf-first-Zertifikatskette
 und das Signier-Backend zusammen. Ein exakter Host hat Vorrang vor einem Wildcard-Muster,
 das auf genau ein nichtleeres Label passt. Der Standard deckt nicht übereinstimmende oder fehlende
-Namen ab. Ein Resolver ohne passenden Eintrag oder Standard gibt `NoMatch` oder
-`NoSniProvided` zurück.
+Namen ab. Ein Resolver ohne passenden Eintrag oder Standard gibt `SniResolveError.NoMatch` oder
+`SniResolveError.NoSniProvided` zurück.
 
 Der Interpreter meldet derzeit einen Fehler, wenn er das letzte
 besessene Handle auf einen dynamisch implementierten `CertSigner` freigibt.
@@ -258,7 +260,8 @@ wiederaufgenommene / 0-RTT-Variante; Anhang C die HRR-Variante.
 - **KeyUpdate (§4.6.3):** fordert eine Schlüsselrotation an; der Peer SOLLTE
   mit einem eigenen KeyUpdate antworten. Beide Seiten leiten Traffic-Secrets der
   nächsten Generation über `HKDF-Expand-Label(current, "traffic upd", "", len)` ab.
-  Das V2-Theorem entlädt die Monotonieverpflichtung.
+  Das V2-Theorem entlädt die Monotonieverpflichtung (siehe
+  [`v2_key_update_theorem`](#references)).
 - **NewSessionTicket (§4.6.1):** der Server gibt Wiederaufnahmematerial aus, das
   an das Master-Secret gebunden ist; kann die Erweiterung `early_data` tragen,
   die `max_early_data_size` für 0-RTT ankündigt.
@@ -280,13 +283,16 @@ Altersmaske, Ausstellungszeit und Early-Data-Limit im verschlüsselten Ticket. D
 maximale Lebensdauer beträgt sieben Tage. Eine Lebensdauer von null deaktiviert die Wiederaufnahme.
 
 `verify_offered_psks(key, offer, suite, truncated_hash, now_unix)` gibt
-den ausgewählten Identitätsindex und ein Early-Data-Bytelimit zurück. Eine Altersdifferenz
-von mehr als zehn Sekunden erlaubt eine 1-RTT-Wiederaufnahme mit einem Early-Data-Limit von null.
-Nur die erste angebotene Identität kann Early Data empfangen. Der Server
-benötigt weiterhin den Replay-Schutz seines Deployments, bevor er 0-RTT akzeptiert.
-Ein nicht passender Binder bei einem ausgewählten Ticket lässt den Handshake fehlschlagen. Der Prüfer
-überspringt abgelaufene Tickets, in der Zukunft liegende Ausstellungszeiten und ältere Ticketformate, die
-keine authentifizierte Lebensdauer tragen.
+`Result<ResumedSession, ResumeVerifyError>` zurück, wobei `selected_identity()`
+den 0-basierten ausgewählten Identitätsindex und `early_data_limit()` das
+Early-Data-Bytelimit liefert. Eine Altersdifferenz von mehr als zehn Sekunden
+erlaubt eine 1-RTT-Wiederaufnahme mit einem Early-Data-Limit von null. Nur die
+erste angebotene Identität kann Early Data empfangen. Der Server benötigt
+weiterhin den Replay-Schutz seines Deployments, bevor er 0-RTT akzeptiert. Ein
+nicht passender Binder bei einem ausgewählten Ticket lässt den Handshake mit
+`ResumeVerifyError.BinderMismatch` fehlschlagen. Der Prüfer überspringt
+abgelaufene Tickets, in der Zukunft liegende Ausstellungszeiten und ältere
+Ticketformate, die keine authentifizierte Lebensdauer tragen.
 
 ## Referenzen {#references}
 
@@ -307,6 +313,7 @@ keine authentifizierte Lebensdauer tragen.
 - `vcs/specs/L2-standard/net/tls13/fragment_reassembler.vr`
 - `vcs/specs/L2-standard/net/tls13/version_codepoints.vr`
 - `vcs/specs/L2-standard/net/tls13/derive_secret_label_bytes.vr`
+- `vcs/specs/L2-standard/net/tls13/v2_key_update_theorem.vr`
 - `vcs/specs/L2-standard/net/kat/rfc8448_simple_1rtt.vr`
 - `vcs/specs/L2-standard/net/kat/rfc8448_resumed_appendix_b.vr`
 - `vcs/specs/L2-standard/net/kat/rfc8448_hrr_appendix_c.vr`

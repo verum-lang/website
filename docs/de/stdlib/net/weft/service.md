@@ -4,7 +4,7 @@ title: Service / Layer / ServiceBuilder
 description: Einen Weft-Service auf Bereitschaft prüfen, eine Anfrage mit einer Genehmigung (Permit) absenden und ausleihende Layer zusammensetzen.
 locale: "de"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "aecea3068fdc4114"
+canonicalSha256: "b74fd39e15df6c38"
 slug: "/de/docs/stdlib/net/weft/service"
 ---
 
@@ -23,7 +23,7 @@ vor jedem Aufruf auf Kapazität zu warten.
 | `Poll.Ready(Result.Ok(()))` | Gibt ein Permit für eine Anfrage zurück. |
 | `Poll.Ready(Result.Err(error))` | Gibt diesen Fehler zurück und schließt das Future ab. |
 
-Ein Service, der `Pending` zurückgibt, veranlasst ein Aufwecken, sobald ein
+Ein Service, der `Poll.Pending` zurückgibt, veranlasst ein Aufwecken, sobald ein
 weiterer Poll Fortschritt erzielen kann. Dieses Beispiel plant bei seinem
 ersten Poll einen sofortigen Neuversuch ein. Ein Queue-gestützter Service kann
 den Waker behalten, bis Platz verfügbar wird.
@@ -59,7 +59,7 @@ async fn add(counter: &mut Counter, amount: Int) -> Result<Int, Int> {
 }
 ```
 
-`dispatch` konsumiert sein Permit. Schließen Sie die Verwendung dieses Permits
+`Permit` und `PollReadyFuture` sind `affine`-Typen, und `dispatch` konsumiert sein Permit. Schließen Sie die Verwendung dieses Permits
 ab, bevor Sie ein weiteres von demselben Service anfordern. Der Compiler weist
 eine zweite Absendung über ein verschobenes Permit zurück. Aufrufer müssen
 zudem exklusiven Zugriff über getrennte `await`-Ausdrücke hinweg wahren. Ein
@@ -98,18 +98,21 @@ unverändert zurückgibt.
 
 ## Eine Anfrage-Frist festlegen {#set-a-request-deadline}
 
-Verwenden Sie `TimeoutLayer.ms(limit)` aus `core.net.weft.timeout` mit einem
-`Handler`. Übergeben Sie den Layer per Referenz an `ServiceBuilder.layer` und
-rufen Sie `build()` auf, um den `TimeoutHandler` zu erhalten. Jede Anfrage
-erhält eine frische Frist. Ein nicht-positives Budget gibt noch vor dem
-Dispatching `WeftError.Timeout` zurück. Eine positive Dauer wird bei Bedarf auf
-die nächste volle Millisekunde aufgerundet.
+Verwenden Sie `TimeoutLayer.ms(limit)`, `TimeoutLayer.secs(seconds)` oder
+`TimeoutLayer.new(duration)` aus `core.net.weft.timeout` mit einem `Handler`.
+Übergeben Sie den Layer per Referenz an `ServiceBuilder.layer` und rufen Sie
+`build()` auf, um den `TimeoutHandler` zu erhalten (der den inneren Handler in
+`Shared<H>` einbettet). Jede Anfrage erhält eine frische Frist. Ein
+nicht-positives Budget gibt noch vor dem Dispatching `WeftError.Timeout` zurück.
+Eine positive Dauer wird bei Bedarf auf die nächste volle Millisekunde aufgerundet.
 
 Eine erfolgreiche Handler-Antwort behält ihren Status und Body. Ein Handler,
-der `WeftError.BadRequest` zurückgibt, behält seine Meldung. Ein
-benutzerdefinierter Fehler nutzt seine `IntoResponse`-Implementierung, sodass
-eine Antwort mit Status 422 diesen Status behält. Eine abgelaufene Anfrage
-gibt `WeftError.Timeout` zurück, was auf HTTP 504 abgebildet wird.
+der `WeftError.BadRequest` zurückgibt, behält seine Meldung, weil die
+`IntoResponse.into_route_result`-Implementierung von `WeftError` Framework-Fehler
+als `Result.Err` erhält. Ein benutzerdefinierter Fehler nutzt seine
+`IntoResponse`-Implementierung, sodass eine Antwort mit Status 422 diesen Status
+behält. Eine abgelaufene Anfrage gibt `WeftError.Timeout` zurück, was auf HTTP
+504 abgebildet wird.
 
 Der Interpreter wartet auf den Abschluss des Anfrage-Tasks und seiner Kinder.
 Unterbrechungspunkte können einen ausstehenden Handler unterbrechen.

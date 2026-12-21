@@ -3,7 +3,7 @@ title: 生成器（同步与异步）
 description: "fn* 与 async fn* — 使用 yield 的惰性序列、组合子、错误传播与背压。"
 locale: "zh"
 canonicalId: "cookbook/generators"
-canonicalSha256: "459156cf8046bff5"
+canonicalSha256: "c31320358f6ce561"
 slug: "/zh/docs/cookbook/generators"
 ---
 
@@ -11,8 +11,8 @@ slug: "/zh/docs/cookbook/generators"
 
 生成器是一种**惰性**生成序列的函数，它在产出各个值之间挂起，而不是预先一次性计算出所有结果。Verum 提供两种形式：
 
-- `fn*` — 同步生成器，返回 `Iterator<T>`。
-- `async fn*` — 异步生成器，返回 `Stream<T>`（使用 `for await` 消费）。
+- `fn*` — 同步生成器，生成迭代器（`Iterator<Item = T>`）。
+- `async fn*` — 异步生成器，生成异步迭代器（`AsyncIterator<Item = T>`，使用 `for await` 消费）。标准库中更底层的基于轮询的对应接口是 `Stream<Item = T>`（`core.async.stream`），其 `StreamExt` 协议提供了流组合子。
 
 当 `fn*` 生成器带有值参数时，字节码解释器可能会在其首次 `yield` 之前的第一次恢复时拒绝执行。标准库还提供了基于回调的迭代器和流，它们支持让出执行权、报告待处理工作以及在完成时释放自身状态。详见[标准库生成器构造器](/zh/docs/stdlib/async#generators)。
 
@@ -54,7 +54,7 @@ fn* parser_tokens(src: &Text) -> Token {
 ### 参数化生成器 {#parameterised}
 
 ```verum
-fn* take_from(n: Int, iter: impl Iterator<Int>) -> Int {
+fn* take_from<I: Iterator<Item = Int>>(n: Int, iter: I) -> Int {
     let mut i = 0;
     for x in iter {
         if i >= n { return; }
@@ -105,15 +105,16 @@ async fn* lines_from(path: &Path) -> Result<Text, IoError>
     using [FileSystem]
 {
     // `AsyncFile.open` 接受 `&Text` 形式的路径，而非 `&Path`。
+    // `BufReader<R: Read>` 通过 `into_inner()` 包装底层的 `File`。
     let file = AsyncFile.open(&path.to_text()).await?;
-    let mut reader = BufReader.new(file);
+    let mut reader = BufReader.new(file.into_inner());
 
     loop {
         // `next_line_async` 返回 `IoResult<Maybe<Text>>` — 文件末尾（EOF）是
         // `Maybe.None`，而不是零字节计数。不存在 `read_line_async`。
         match reader.next_line_async().await {
             Result.Ok(Maybe.None)       => return,                  // EOF
-            Result.Ok(Maybe.Some(line)) => yield Result.Ok(line.trim_end().to_text()),
+            Result.Ok(Maybe.Some(line)) => yield Result.Ok(line.trim_end()),
             Result.Err(e)               => yield Result.Err(e),
         }
     }
@@ -127,7 +128,7 @@ async fn print_file(path: &Path) using [FileSystem, IO] {
     for await result in lines_from(path) {
         match result {
             Result.Ok(line) => print(line),
-            Result.Err(e)   => { eprint(f"{e:?}"); break; }
+            Result.Err(e)   => { eprint(&f"{e:?}"); break; }
         }
     }
 }
@@ -137,45 +138,51 @@ async fn print_file(path: &Path) using [FileSystem, IO] {
 
 ### 流对组合子友好 {#streams-are-combinator-friendly}
 
-`async fn*` 返回 `Stream<T>`；`Stream` 协议提供以下方法：
+`core.async.stream.StreamExt` 为 `Stream` 扩展了组合子与终端操作：
 
 | 适配器 | 适配器 | 适配器 |
 |---|---|---|
-| `.map(\|x\| f(x))` | `.filter(\|x\| pred(x))` | `.take(n)` |
-| `.skip(n)` | `.chunks(size)` | `.window(size)` |
-| `.throttle(duration)` | `.timeout(duration)` | `.flatten()` |
-| `.flat_map(\|x\| stream_expr)` | `.buffer(max_in_flight)` | `.buffer_unordered(max_in_flight)` |
-| `.merge(other)` | `.zip(other)` | `.scan(init, \|acc, x\| update)` |
-| `.fold_async(init, \|acc, x\| future)` |  |  |
+| `.map(\|x\| f(x))` | `.then(\|x\| future)` | `.filter(\|x\| pred(x))` |
+| `.filter_map(\|x\| maybe)` | `.take(n)` | `.skip(n)` |
+| `.chunks(size)` | `.window(duration)` | `.throttle(count, per)` |
+| `.debounce(duration)` | `.sample(interval)` | `.buffered(capacity)` |
+| `.flatten()` | `.flat_map(\|x\| stream_expr)` | `.chain(other)` |
+| `.merge(other)` | `.zip(other)` | `.scan(init, \|state, x\| update)` |
+| `.fold(init, \|acc, x\| next)` | `.for_each_concurrent(limit, \|x\| future)` | `.collect()` |
 
-示例：有界并发度的 HTTP 请求：
+示例：使用 `Http1Client` 通过 `Stream` 管道获取一组 URL：
 
 ```verum
-async fn fetch_all(urls: &List<Url>) -> List<Bytes>
-    using [Http]
-{
-    stream.iter(urls.iter())
-        .map(|u| Http.get(u.clone()))
-        .buffer_unordered(16)                   // 最多 16 个并发，顺序不保证
-        .filter_map(|r| async { r.ok() })
-        .map(|resp| resp.body().await.unwrap())
-        .collect<List<_>>()
+mount core.async.stream.{iter, StreamExt};
+mount core.net.http1_client.Http1Client;
+
+async fn fetch_all(client: &Http1Client, urls: List<Text>) -> List<List<Byte>> {
+    iter(urls.into_iter())
+        .then(|url| client.get(url))
+        .filter_map(|res| res.ok())
+        .map(|resp| resp.into_body())
+        .collect<List<List<Byte>>>()
         .await
 }
 ```
 
+当你需要在进行中的 Future 之间实现有界并发而非顺序 `.then(...)` 时，请使用 `.for_each_concurrent(Maybe.Some(16), |url| ...)`。
+
 ## 关闭生成器 {#closing-a-generator}
 
-持有文件句柄、套接字或通道接收端的生成器会在其 `Drop` 实现中释放这些资源。很少需要显式调用 `close()`，但该接口是可用的：
+语言层生成器（`fn*`）在被丢弃时释放其捕获的资源，不定义 `.close()` 方法。标准库 `core.async.generator` 中的生成器类型（`Generator`、`AsyncGenerator`、`FnGenerator`、`UnfoldGenerator`、`RangeGenerator`、`RepeatGenerator`、`SuccessorGenerator`）提供了显式的 `close()` 与 `has_next()` 方法，用于确定性地提前清理：
 
 ```verum
-let mut gen = fibonacci();
-print(f"{gen.next().unwrap()}");       // 0
-print(f"{gen.next().unwrap()}");       // 1
-gen.close();                             // 释放捕获的资源
+mount core.async.generator.generator_range;
+
+let mut g = generator_range(0, 100);
+print(f"{g.next().unwrap()}");         // 0
+print(f"{g.next().unwrap()}");         // 1
+g.close();                             // 释放状态并标记为已耗尽
+assert(!g.has_next());
 ```
 
-不调用 `close()` 而直接丢弃 `gen` 具有相同的效果，除非你希望在特定时刻确定性地清理资源。
+调用 `close()` 之后，后续的 `.next()` 调用都会返回 `Maybe.None`。
 
 ## 从生成器传播错误 {#error-propagation-from-generators}
 
@@ -186,11 +193,11 @@ async fn* try_lines(path: &Path) throws(IoError) -> Text
     using [FileSystem]
 {
     let file = AsyncFile.open(&path.to_text()).await?;
-    let mut reader = BufReader.new(file);
+    let mut reader = BufReader.new(file.into_inner());
     loop {
         match reader.next_line_async().await? {
             Maybe.None       => return,                 // EOF
-            Maybe.Some(line) => yield line.trim_end().to_text(),
+            Maybe.Some(line) => yield line.trim_end(),
         }
     }
 }
@@ -249,9 +256,9 @@ fn main() {
 
 ```verum
 fn* until_zero(xs: &List<Int>) -> Int {
-    for &x in xs {
-        if x == 0 { yield 0; return; }
-        yield x;
+    for x in xs.iter() {
+        if *x == 0 { yield 0; return; }
+        yield *x;
     }
 }
 ```
