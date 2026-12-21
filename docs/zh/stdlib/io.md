@@ -6,24 +6,20 @@ status: partial
 status_detail: "解释器一致性测试覆盖了 I/O 各子模块中的纯数据与构造路径。Reader、Writer、Cursor 和 File 的读/写/定位操作仍受限于基于 mount 作用域感知的方法分发。实时 I/O 与进程执行需要单独的测试夹具覆盖。"
 status_defects:
   - area: "io.protocols"
-    summary: "Sink.write / EmptyReader.read / Cursor.read 错误地分发到 sys_read/sys_write（裸名称遮蔽）"
-  - area: "io.protocols"
-    summary: "Cursor<T> 被定义了两次（protocols.vr 与 buffer.vr 别名冲突）"
+    summary: "Sink.write / EmptyReader.read / Cursor.read 在裸名称遮蔽下可能错误分发到 sys_read/sys_write"
   - area: "io.protocols"
     summary: "在 IoResult<T> 上使用 `?` 运算符通过 Err 传播时会丢失 StreamError.kind"
-  - area: "io.path"
-    summary: "PathBuf.push 经由嵌套结构体字段出现 Text 相等性漂移（长度已做局部修复；eq 漂移仍存在）"
   - area: "io.file"
-    summary: "实时 I/O 需要临时目录 / 测试夹具"
+    summary: "Windows 平台 File.open/read/write 包装器尚未实现（core.io.fs 已提供 Windows 目录、元数据与 ReadDir 包装器）"
   - area: "io.fs"
-    summary: "FileType 仅有 4 个变体（POSIX 为 8 个）—— 未暴露块设备/字符设备/FIFO/套接字"
+    summary: "FileType 暴露 4 个变体（File、Dir、Symlink、Unknown），而非全部 POSIX 特殊文件类型"
   - area: "io.process"
-    summary: "Command.{spawn,output,status} 返回 Result<_,Text> 而非 IoResult<T>；Output.stdout 返回 Text 而非字节"
+    summary: "Command.{spawn,output,status} 返回 Result<_, Text> 而非 IoResult<T>；Output.stdout 返回 Text 而非原始字节"
   - area: "io.engine"
-    summary: "IoEngine.new/destroy 需要沙箱测试夹具；通过 engine.poll 实现的真正异步 I/O 仍在计划中"
+    summary: "通过 IoEngine.poll 进行的异步 I/O 轮询在各平台上仍为部分支持"
 locale: "zh"
 canonicalId: "stdlib/io"
-canonicalSha256: "c802c2d838714fc3"
+canonicalSha256: "fcb91b212c28c80d"
 slug: "/zh/docs/stdlib/io"
 ---
 
@@ -35,20 +31,20 @@ slug: "/zh/docs/stdlib/io"
 
 | 模块 | 状态 | 一致性测试套件 |
 |---|---|---|
-| `protocols.vr` | **部分实现（partial）** | [core-tests/io/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/protocols) —— 60 余项测试固定了 IoErrorKind（20 个变体）、StreamError、SeekFrom、POSIX 稳定 errno 表与 IoResult。因 Reader/Writer/Cursor 方法分发问题，有 11 项标记为 @ignore（#io-1）。 |
-| `buffer.vr` | **部分实现（partial）** | [core-tests/io/buffer](https://github.com/verum-lang/verum/tree/main/core-tests/io/buffer) —— 常量（DEFAULT_BUF_CAPACITY=8192、MIN_BUF_CAPACITY=64）以及 FdReader、BufferCursor、BufReader、BufWriter 的构造。因方法接口问题，有 7 项标记为 @ignore（#io-1）。 |
-| `path.vr` | **部分实现（partial）** | [core-tests/io/path](https://github.com/verum-lang/verum/tree/main/core-tests/io/path) —— 40 余项测试固定了 Path 不可变接口（parent、file_name、file_stem、extension、starts_with、ends_with、strip_prefix）、Component（5 个变体）以及 PathBuf 构造。PathBuf 可变接口（push/pop/set_extension）部分受阻于 #io-4。 |
-| `stdio.vr` | **部分实现（partial）** | [core-tests/io/stdio](https://github.com/verum-lang/verum/tree/main/core-tests/io/stdio) —— 工厂函数（stdin/stdout/stderr）、锁构造、print/println/eprint/eprintln（实时执行，无 panic）。读/写方法受阻于 #io-1。 |
-| `file.vr` | **部分实现（partial）** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) —— O_* 常量（POSIX 稳定值）、OpenOptions 流式构造器、File.options 工厂函数。文件 I/O 受阻于 #io-1 + #io-8（临时目录测试夹具）。 |
-| `fs.vr` | **部分实现（partial）** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) —— FileType（4 个变体）+ 谓词、Permissions 模式往返转换。实时文件系统操作受阻于 #io-1 + #io-8。 |
-| `process.vr` | **部分实现（partial）** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) —— Stdio（3 个变体）、基于 POSIX waitpid 编码的 ExitStatus、Command 流式构造器。实时进程启动受阻于 #io-1 + #io-8。 |
+| `protocols.vr` | **部分实现（partial）** | [core-tests/io/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/protocols) —— 已覆盖 `IoErrorKind`（20 个变体）、`StreamError`、`SeekFrom`、POSIX `errno` 映射与 `IoResult`；部分协议方法分发仍受裸名称遮蔽限制。 |
+| `buffer.vr` | **部分实现（partial）** | [core-tests/io/buffer](https://github.com/verum-lang/verum/tree/main/core-tests/io/buffer) —— 缓冲区容量常量（`DEFAULT_BUF_CAPACITY=8192`、`MIN_BUF_CAPACITY=64`）以及 `FdReader`、`BufferCursor`（`Cursor<T>`）、`BufReader`、`BufWriter` 的构造。 |
+| `path.vr` | **部分实现（partial）** | [core-tests/io/path](https://github.com/verum-lang/verum/tree/main/core-tests/io/path) —— `Path` 不可变接口（`parent`、`file_name`、`file_stem`、`extension`、`starts_with`、`ends_with`、`strip_prefix`）、`Component` 变体，以及 `PathBuf` 的构造与 `push` 变更操作。 |
+| `stdio.vr` | **部分实现（partial）** | [core-tests/io/stdio](https://github.com/verum-lang/verum/tree/main/core-tests/io/stdio) —— 工厂函数（`stdin`/`stdout`/`stderr`）、锁包装器及 `print`/`println`/`eprint`/`eprintln`；锁包装器目前尚未提供互斥保护。 |
+| `file.vr` | **部分实现（partial）** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) —— `O_*` 常量、`OpenOptions` 流式构造器与 `File.options` 工厂函数；Windows 文件打开/读/写包装器尚未实现。 |
+| `fs.vr` | **部分实现（partial）** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) —— `FileType`（4 个变体）、`Permissions` 模式往返转换，以及 POSIX 与 Windows 下的目录、元数据与 `ReadDir` 操作。 |
+| `process.vr` | **部分实现（partial）** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) —— `Stdio`（3 个变体）、基于 POSIX `waitpid` 编码的 `ExitStatus` 及 `Command` 流式构造器。 |
 | `async_protocols.vr` | **部分实现（partial）** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) —— 读、写与刷新 Future 的构造。写轮询测试覆盖了挂起、部分进展、完成以及 I/O 错误。 |
-| `engine.vr` | **部分实现（partial）** | [core-tests/io/engine](https://github.com/verum-lang/verum/tree/main/core-tests/io/engine) —— 容量常量与 IoEvent 的 Read/Write/ReadWrite 标志定律。引擎生命周期受阻于 #io-16（沙箱测试夹具）。 |
-| `mod.vr` | **部分实现（partial）** | [core-tests/io/mod](https://github.com/verum-lang/verum/tree/main/core-tests/io/mod) —— 已验证 IoError = StreamError 别名；以及 IoErrorKind / SeekFrom / IoResult / print 函数通过 `core.io.*` 的可达性。 |
+| `engine.vr` | **部分实现（partial）** | [core-tests/io/engine](https://github.com/verum-lang/verum/tree/main/core-tests/io/engine) —— 容量常量与 `IoEvent` 的 `Read`/`Write`/`ReadWrite` 标志定律。 |
+| `mod.vr` | **部分实现（partial）** | [core-tests/io/mod](https://github.com/verum-lang/verum/tree/main/core-tests/io/mod) —— `StreamError` 的 `IoError` 别名，以及 `IoErrorKind` / `SeekFrom` / `IoResult` / `print` 通过 `core.io.*` 的可达性。 |
 
 | 源文件 | 内容说明 |
 |---|---|
-| `protocols.vr` | `Read`、`Write`、`Seek`、`BufRead` 协议；`StreamError`、`IoErrorKind`（20 个变体）、`IoResult<T>`、`SeekFrom`；`EmptyReader`、`ByteRepeat`、`Sink`、`Cursor<T>`、`Chain`、`Take`；`BytesIter`、`LinesIter`、`SplitIter` |
+| `protocols.vr` | `Read`、`Write`、`Seek`、`BufRead` 协议；`StreamError`、`IoErrorKind`（20 个变体）、`IoResult<T>`、`SeekFrom`；`EmptyReader`、`ByteRepeat`、`Sink`、`Chain`、`Take`；`BytesIter`、`LinesIter`、`SplitIter` |
 | `async_protocols.vr` | `AsyncRead`、`AsyncWrite`、`AsyncBufRead`；`ReadFuture<R>`、`WriteFuture<W>`、`FlushFuture<W>`；`read_async`、`write_async`、`flush_async` |
 | `file.vr` | `File`、`OpenOptions`、`BufReader`、`BufWriter`；`O_RDONLY`/`O_WRONLY`/`O_RDWR`/`O_CREAT`/`O_EXCL`/`O_TRUNC`/`O_APPEND`；`read`、`read_to_string`、`write`、`write_bytes` |
 | `stdio.vr` | `Stdin`、`Stdout`、`Stderr`（及各自的锁）；`print`/`println`/`eprint`/`eprintln`；`read_line`、`read_int`、`read_float` |
@@ -340,7 +336,7 @@ const MIN_BUF_CAPACITY: Int = 64;
 
 ```verum
 BufferCursor.new(inner: T) -> BufferCursor<T>
-// `Cursor<T>` 是 `BufferCursor<T>` 的别名（参见未解决缺陷 §1 —— 与 protocols.vr 中的 Cursor 别名冲突）。
+// `Cursor<T>` 是 `core.io.buffer` 中 `BufferCursor<T>` 的规范别名。
 c.position() -> Int
 c.set_position(pos: Int)
 c.get_ref() / c.get_mut() / c.into_inner()
@@ -361,7 +357,7 @@ r.raw_fd() -> Int
 // 其内部遵循 EINTR 重试规则。
 ```
 
-### 惯用行处理（#io-1 之后） {#idiomatic-line-processing-post-io-1}
+### 惯用行处理 {#idiomatic-line-processing-post-io-1}
 
 > **未解决缺陷 —— 此模式在 AOT 下会崩溃。** 已在
 > `docs/by-example/19-file-io` 上验证：解释器能够打印每一行，
@@ -398,7 +394,7 @@ stdin() -> Stdin
 stdout() -> Stdout
 stderr() -> Stderr
 
-// 加锁（目前为空操作标记 —— 无实际互斥锁，参见任务 #io-7）：
+// 加锁（目前为空操作标记 —— 不提供互斥保护）：
 stdin().lock() -> StdinLock
 stdout().lock() -> StdoutLock
 stderr().lock() -> StderrLock
@@ -479,15 +475,6 @@ pb.set_extension(ext: &Text) -> Bool
 pb.clear() / pb.reserve(additional: Int)
 pb.capacity() -> Int
 ```
-
-> **未解决缺陷** (#io-4)：对 `PathBuf.push` 追加相对路径组件时，在
-> 分隔符+后缀拼接之后会出现 Text 相等性漂移。其字节内容本身是正确的
-> （`/home/user` + `docs` 长度为 15），但直接对 push 构造出的形式与
-> 字面量构造出的形式调用 `Text.eq` 会失败——很可能是经由嵌套结构体
-> 字段访问执行 push/push_str 链时未保持 Text 的某个不变量（短字符串内联
-> 状态或哈希缓存）。长度问题已做局部修复（曾为 28 → 现为 15）；相等性
-> 漂移已固定记录于
-> [`core-tests/io/path/regression_test.vr §A`](https://github.com/verum-lang/verum/blob/main/core-tests/io/path/regression_test.vr)。
 
 ### `Component` {#component}
 
@@ -661,9 +648,8 @@ c.status() -> Result<ExitStatus, Text>
 c.spawn() -> Result<Child, Text>
 ```
 
-> **未解决缺陷** (#io-13)：`Command` 返回 `Result<_, Text>` 而非
-> `IoResult<_>` —— 这丢失了 `core.io` 其余部分所保留的结构化
-> `IoErrorKind` 信息。将在未来版本中迁移至 `IoResult<T>`。
+> **已知限制：** `Command` 目前返回 `Result<_, Text>` 而非 `IoResult<_>`，
+> 这会丢失 `core.io` 其余部分所保留的结构化 `IoErrorKind` 值。
 
 ### Child {#child}
 
@@ -722,17 +708,14 @@ e.is_valid() -> Bool
 type EmptyReader is ();              // 始终返回 0 字节
 type ByteRepeat is { byte: Byte };   // 无限返回指定字节
 type Sink is ();                     // 丢弃所有输入的写入器
-type Cursor<T> is { inner: T, pos: Int };  // 内存中的 Read/Write/Seek
 
 empty_reader() -> EmptyReader
 repeat_byte(byte: Byte) -> ByteRepeat
 sink() -> Sink
 ```
 
-> **未解决缺陷** (#io-2)：`Cursor<T>` 在 `buffer.vr` 中也通过别名
-> `Cursor<T> = BufferCursor<T>` 被再次定义。在 mount 处采用先到先胜的
-> 名称解析策略，会静默选中其中一个定义。
-> 临时应对方法：直接从某个明确路径导入。
+内存中的 `Cursor<T>` 在 `core.io.buffer` 中规范定义为
+`public type Cursor<T> is BufferCursor<T>;`，并由 `core.io` 重新导出。
 
 ### 适配器读取器 {#adapter-readers}
 
@@ -755,34 +738,31 @@ type SplitIter<R: BufRead>;          // Iterator<IoResult<List<Byte>>>
 
 ---
 
-## 未解决缺陷 {#open-defects}
+## 已知限制 {#open-defects}
 
-以下缺陷类别均记录在 `core-tests/io/<sub>/audit.md` 中：
+`core.io` 当前存在以下限制：
 
-| 标签 | 标题 | 范围 |
-|---|---|---|
-| #io-1 | 支持 mount 作用域感知的 `lookup_function` 方法分发 | VBC 代码生成 3-5 天；阻塞 protocols.vr 中所定义类型上的 Read/Write/Seek/BufRead 方法分发 |
-| #io-2 | 消除 protocols.vr 与 buffer.vr 之间 `Cursor<T>` 的重复定义 | 标准库重构，在 #io-1 之后约 0.5 天 |
-| #io-4 | `PathBuf.push` 经由嵌套结构体字段导致的 Text 相等性漂移 | 已合入局部针对性修复；更深层的 VBC 代码生成工作约 2-3 天 |
-| #io-5 | `Path.file_name` 末尾分隔符的字符与字节处理隐患 | 标准库 0.5 天 |
-| #io-7 | 为 `Stdin.lock` / `Stdout.lock` / `Stderr.lock` 实现真正的互斥锁定 | 标准库 1-2 天 |
-| #io-8 | core-tests 中的临时目录 / 测试夹具框架 | 基础设施 1 天 |
-| #io-9 | Windows 打开标志映射（O_BINARY 等） | 标准库 0.5 天 |
-| #io-10 | 决定 POSIX 8 种 FileType 的扩展方案 | API 设计 |
-| #io-11 | Windows 平台 Permissions 实现 | 标准库 1-2 天 |
-| #io-12 | `Output.stdout_bytes` / `stderr_bytes` 原始字节访问器 | 标准库 0.5 天 |
-| #io-13 | 将 `Command.{spawn,output,status}` 迁移至 `IoResult<T>` | 标准库 1 天 |
-| #io-14 | `ExitStatus` 中完整的 32 位 Windows 退出码 | 标准库 0.5 天 |
-| #io-15 | 基于 io_uring / kqueue / IOCP 的真正异步 I/O | core.io.engine 1-2 周 |
-| #io-16 | 沙箱化的 `IoEngine` 测试夹具 | 基础设施 1 天 |
+| 领域 | 当前限制 |
+|---|---|
+| 协议方法分发 | 裸名称遮蔽可能导致 `protocols.vr` 中定义的适配器（`EmptyReader`、`Sink`）上的 `Read`/`Write`/`Seek`/`BufRead` 方法分发错误。 |
+| `Path.file_name` | 路径末尾分隔符需要在字符与字节边界处谨慎处理。 |
+| 标准流锁 | `Stdin.lock`、`Stdout.lock` 和 `Stderr.lock` 目前作为不提供互斥保护的标记包装器工作。 |
+| `FileType` | 暴露四个变体（`File`、`Dir`、`Symlink`、`Unknown`），不包含 POSIX 设备、FIFO 或套接字等特殊文件类型。 |
+| `Command` / `Output` | `Command.{spawn, output, status}` 返回 `Result<_, Text>` 而非 `IoResult<T>`，`Output.stdout`/`stderr` 返回 `Text` 而非原始字节。 |
+| `ExitStatus`（Windows） | 使用 POSIX `waitpid` 状态编码，而非完整的 32 位 Windows 退出码。 |
+| `IoEngine` | 跨平台异步 I/O 多路复用（`io_uring` / `kqueue` / IOCP）仍为部分支持。 |
 
-:::danger{title="Windows 文件 I/O 尚未实现"}
+:::danger{title="Windows 平台 `File` I/O 尚未实现"}
 
-上面表格中的两行 Windows 条目（#io-9 打开标志映射、#io-11 权限）读起来像是对一个已能运行的移植版本所做的收尾工作。事实并非如此。**目前完全不存在 Windows 文件层**，具体数字很容易核实：`core/sys/windows/kernel32.vr` 总共只声明了**三个** `public fn safe_*` 包装函数，其中仅有 `safe_close` 这一个属于文件操作。`open`、`read`、`write`、`lseek`、`fstat`、`fsync`、`ftruncate` 和 `dup` 没有任何可调用的包装函数，因此 `core/io/file.vr` 和 `core/io/fs.vr` 均无法绑定它们。`file.vr` 的 `@cfg(target_os = "windows")` mount 块仅绑定了 `safe_close`、`Stat` 和标志常量，此外别无他物。`fs.vr` 则只绑定了一个名称 `GetFileAttributesW` —— 一个没有函数体的原始外部声明 —— 且从未调用过它，所以整个 Windows 文件系统接口实际上只是一个没有任何调用方能触达的孤立函数导入。
+尽管 `Path` / `PathBuf` 路径解析可在所有平台上正常工作，且 `core/io/fs.vr`
+已通过 `core.sys.windows.kernel32` 绑定了 Windows 下的目录、元数据、删除、
+重命名、硬链接、规范化、当前目录与 `ReadDir` 操作，但**`core/io/file.vr`
+尚未提供 Windows 下的 `File.open`、`read`、`write`、`seek` 或 `sync`
+包装器**。在 Windows 上，`core/io/file.vr` 目前仅绑定了 `safe_close`、`Stat`
+以及定位起点常量。
 
-因此，本页中所有关于文件、目录和路径实际操作的描述均仅针对 **Linux 与 macOS**。路径解析——`Path`、`PathBuf`、`Prefix`、`MAIN_SEPARATOR`——属于纯文本操作，在所有平台上都能正常工作，这也是上文出现的 Windows 拼写确实存在的原因。但打开文件并不行。
-
-此处明确指出这一点，而不让读者从缺口表中自行推测，是因为如果有人看到 #io-9 那句“0.5 天”的估算就贸然面向 Windows 发布程序，只会在运行时才发现无法工作。
+因此，文件句柄操作（`File.open`、`File.create`、`OpenOptions.open`、
+`read_to_string`、`write`）目前仅面向 **Linux 与 macOS**。
 
 :::
 

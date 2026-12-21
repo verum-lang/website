@@ -178,19 +178,22 @@ Absent: `csv` → `CsvData`, `cypher` → `CypherQuery`, **`d`/`date` →
 `Urn`, `xpath` → `XPathExpr`.
 
 Present and usable as types: `Regex`, `GlobPattern`, `JsonPath`,
-`JsonValue`, `PathBuf`, `Url`, `Uuid`, `Duration` — but the literal
-stores a plain string at run time for every tag, so a method call on one
-dispatches against a `Text`. The regex page has the measured
-consequence, including a call that silently answers the wrong question
-and one that crashes.
+`JsonValue`, `PathBuf`, `Url`, `Uuid`, `Duration`, and `ShellCommand`.
+Unlike the other tags—which currently store a plain string at runtime so method
+calls dispatch against `Text`—**`sh#"..."` lowers directly into
+`core.shell.command.ShellCommand`** (`ShellCommand.new(...)`) with automatic
+POSIX escaping on `${expr}` via `Escaper.posix` and explicit `$unsafe{expr}`
+unescaped splices across both Tier 0 and Tier 1 AOT (see
+[Script mode → `sh#` literals](/docs/getting-started/script-mode#top-level-statements)).
+For the other tags, the regex page documents the current plain-string behavior.
 
 The two halves of the compiler also disagree about `url#`: one table
 says `Url`, another says `Uri`, and `Uri` is declared nowhere — the
 checker will report a missing method "for type `Uri`" on a type that
 does not exist.
 
-Treat this page as the intended surface. For anything you run today,
-construct through the type's own constructor.
+Except for `sh#"..."`, treat the tag registry below as the intended surface and
+construct typed values through each type's own constructor when running code.
 :::
 
 ### Identifiers
@@ -250,7 +253,7 @@ tensor#"..."                  → Tensor
 ### Code / script
 
 ```verum
-sh#"..."                      → ShellCmd
+sh#"..."                      → ShellCommand  // POSIX-escaped `${expr}` + `$unsafe{expr}` splice
 css#"..."                     → CssDoc
 lua#"..."                     → LuaScript
 asm#"..."                     → AsmBlock

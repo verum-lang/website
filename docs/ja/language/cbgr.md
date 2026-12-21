@@ -4,7 +4,7 @@ title: CBGR（ケイパビリティ付き世代参照）
 description: "Verum ドキュメント: CBGR（ケイパビリティ付き世代参照）。"
 locale: "ja"
 canonicalId: "language/cbgr"
-canonicalSha256: "8f6be8a814e256b6"
+canonicalSha256: "7cf4a0c3fd024afb"
 slug: "/ja/docs/language/cbgr"
 ---
 
@@ -99,7 +99,7 @@ fn deref(r: ThinRef<T>) -> &T {
 
 `ReadWrite` は `Read` と `Write` を付与し、`Admin` はすべてを付与するため、ケイパビリティを手放すのに特別な手続きは不要です — 単に値を渡すだけです。逆にケイパビリティを新たに獲得することは拒否されます（「ケイパビリティは譲り渡すことはできても、獲得することはできない」）。
 
-（なお、`db.readonly()` のようなメソッドはありません。減衰は呼び出し時に、パラメータに宣言されたケイパビリティ集合に基づいて行われます。）
+`db.readonly()` のようなメソッドはありません。減衰は呼び出し時にパラメータに宣言されたケイパビリティ集合に基づいて直接行われます。ローカルな読み取り専用借用権限は固定幅の生ストア（`store_byte`、`store_i32`、`store_i64`、および生の `*ptr = value`）でもネイティブに強制されるため、不変借用から導出されたポインタが読み取り専用保護を回避することはできません。
 
 ## 検査が省略される条件 {#when-the-check-is-elided}
 

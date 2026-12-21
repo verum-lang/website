@@ -4,7 +4,7 @@ title: CBGR
 description: "Verum 文档：CBGR（基于能力与代际的引用）。"
 locale: "zh"
 canonicalId: "language/cbgr"
-canonicalSha256: "8f6be8a814e256b6"
+canonicalSha256: "7cf4a0c3fd024afb"
 slug: "/zh/docs/language/cbgr"
 ---
 
@@ -99,7 +99,7 @@ fn deref(r: ThinRef<T>) -> &T {
 
 `ReadWrite` 授予 `Read` 与 `Write`，而 `Admin` 授予全部权限，因此放弃能力无需任何仪式——直接传入值即可。而尝试获取能力则会被拒绝：“能力只能被交出，绝不能被索取”。
 
-（在此之前，连收窄都会被拒绝，并且给出的是放宽方向的报错信息。并不存在 `db.readonly()` 这样的方法；衰减是在调用点根据参数所声明的能力集自动完成的。）
+并不存在 `db.readonly()` 这样的方法；衰减直接在调用点根据参数所声明的能力集自动完成。局部只读借用权限也会在定宽原始写入（`store_byte`、`store_i32`、`store_i64` 以及原始 `*ptr = value`）上原生强制执行，因此从不可变借用派生的指针无法绕过只读保护。
 
 ## 何时会省略检查 {#when-the-check-is-elided}
 

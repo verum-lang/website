@@ -13,7 +13,7 @@ status_defects:
     summary: "Нативная компиляция может отклонять вызовы через обобщённый инициализатор. Обёртка, перенаправляющая ссылку на сохранённую запись, может завершиться сбоем, когда вызывающий код читает поле."
 locale: "ru"
 canonicalId: "stdlib/sync"
-canonicalSha256: "6d28caeb25111ac3"
+canonicalSha256: "c5285a6d2cc74a21"
 slug: "/ru/docs/stdlib/sync"
 ---
 
@@ -388,31 +388,20 @@ wg.try_wait() -> Bool                     // неблокирующий
 
 ### Таблица дескрипторов интерпретатора Уровня 0 {#tier-0-interpreter-handle-table}
 
-Интерпретатор в `crates/verum_vbc/src/interpreter/waitgroup.rs`
-предоставляет настоящую потокобезопасную таблицу дескрипторов для `WaitGroup`. До исправления
-внутренние функции (`__waitgroup_new_raw`, `__waitgroup_add_raw`,
-`__waitgroup_done_raw`, `__waitgroup_wait_raw`,
-`__waitgroup_try_wait_raw`, `__waitgroup_destroy_raw`) были инертными заглушками
-без действия, которые всегда возвращали 0/1 — каждый тест на соответствие незаметно
-проходил при неверном состоянии счётчика (`try_wait` возвращал `true` даже
-для неисчерпанной группы). Таблица дескрипторов выделяет свежие
-монотонно возрастающие дескрипторы при каждом `new()`, отслеживает счётчик для каждой `WaitGroup`
-под `Mutex` и ограничивает `done()` при нулевом счётчике (вместо
-переполнения снизу).
+Интерпретатор (`crates/verum_vbc/src/interpreter/waitgroup.rs`) предоставляет
+потокобезопасную таблицу дескрипторов для `WaitGroup` (`__waitgroup_new_raw`,
+`__waitgroup_add_raw`, `__waitgroup_done_raw`, `__waitgroup_wait_raw`,
+`__waitgroup_try_wait_raw`, `__waitgroup_destroy_raw`). Таблица дескрипторов
+выделяет свежие монотонно возрастающие дескрипторы при каждом `new()`,
+отслеживает счётчик каждой группы под `Mutex` и ограничивает `done()` на уже
+обнулённом счётчике вместо переполнения снизу.
 
-### Удаление перехвата `"add"` для записей с одним полем {#single-field-record-add-intercept-removed}
+### Диспетчеризация методов на однопольном `WaitGroup` {#single-field-record-add-intercept-removed}
 
-В `crates/verum_vbc/src/interpreter/dispatch_table/handlers/method_dispatch.rs:4059`
-присутствовал перехват `"add"` с уклоном в сторону `Duration`, который срабатывал для любого получателя `is_int()`
-и вычислял `v + other`. В сочетании с оптимизацией
-распаковки записей с одним полем в Verum это приводило к тому, что
-`WaitGroup { handle: Int }.add(delta)` незаметно отбрасывал вызов
-базовой встроенной функции `__waitgroup_add_raw` и возвращал простое
-`handle + delta` — искажая каждый тест на соответствие, ожидавший
-инкремента счётчика. Перехват был удалён; `Add.add` для `Duration`
-продолжает диспетчеризироваться через своё тело на стороне Verum + встроенную функцию
-`time_duration_add`. Та же область дефекта, что и в
-[аудите распаковки записей Duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration/audit.md#section-g).
+Даже при распаковке записей с одним полем `WaitGroup.add(delta)`
+диспетчеризуется через собственное тело метода `WaitGroup` и
+`__waitgroup_add_raw`, тогда как `Add.add` для `Duration` диспетчеризуется
+отдельно через тело из стандартной библиотеки и `time_duration_add`.
 
 ---
 
@@ -445,8 +434,9 @@ type Sync is protocol {};      // &T можно разделять между п
 ### Явный отказ от реализации {#opting-out}
 
 ```verum
-type MyType<T>: !Sync = ...;             // в обобщённом ограничении
+// Исключение Sync в обобщённых ограничениях или условных реализациях протоколов:
 fn requires_not_sync<T: !Sync>(x: T) { ... }
+implement<T> MyProtocol for T where T: Send + !Sync { ... }
 ```
 
 ---
@@ -455,15 +445,21 @@ fn requires_not_sync<T: !Sync>(x: T) { ... }
 
 ```verum
 public module prelude {
-    public mount super.{Mutex, MutexGuard, RwLock, AtomicInt, AtomicBool, Send, Sync};
+    public mount super.Mutex;
+    public mount super.MutexGuard;
+    public mount super.RwLock;
+    public mount super.AtomicInt;
+    public mount super.AtomicBool;
+    public mount super.Send;
+    public mount super.Sync;
 }
 ```
 
-Добавьте в свой файл с помощью:
+Импортируйте либо кураторскую прелюдию, либо полный набор реэкспортов `core.sync`:
 
 ```verum
-mount core.sync.*;              // подмодуля `prelude` нет — `mod.vr`
-                                // напрямую реэкспортирует 35 имён
+mount core.sync.prelude.*;      // основные типы синхронизации и маркеры Send/Sync
+mount core.sync.*;              // все реэкспорты модуля
 ```
 
 ---

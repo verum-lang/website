@@ -136,9 +136,11 @@ At compile time the direction is checked, and both halves were checked with a co
 giving a capability away needs no ceremony — pass the value. Acquiring
 one is refused: "a capability may be given away, never acquired".
 
-(Until that date the narrowing was refused too, and with the widening
-message. There is no `db.readonly()` method; attenuation happens at the
-call, from the parameter's declared capability set.)
+There is no `db.readonly()` method; attenuation happens directly at the call
+site from the parameter's declared capability set. Local read-only borrow grants
+are also enforced natively across fixed-width raw stores (`store_byte`,
+`store_i32`, `store_i64`, and raw `*ptr = value`), so a pointer derived from an
+immutable borrow cannot bypass read-only protection.
 
 ## When the check is elided
 

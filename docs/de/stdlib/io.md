@@ -6,24 +6,20 @@ status: partial
 status_detail: "Die Interpreter-Konformität deckt reine Daten- und Konstruktionspfade über die I/O-Submodule hinweg ab. Read, Write und Seek auf Reader, Writer, Cursor und File bleiben durch die Mount-Scope-abhängige Methodendispatsch-Auflösung eingeschränkt. Live-I/O und Prozessausführung erfordern eine eigene Fixture-Abdeckung."
 status_defects:
   - area: "io.protocols"
-    summary: "Sink.write / EmptyReader.read / Cursor.read dispatchen fälschlich an sys_read/sys_write (Überdeckung durch unqualifizierten Namen)"
-  - area: "io.protocols"
-    summary: "Cursor<T> doppelt definiert (protocols.vr + Alias in buffer.vr)"
+    summary: "Sink.write / EmptyReader.read / Cursor.read können bei Überdeckung durch unqualifizierte Namen fälschlich an sys_read/sys_write dispatchen"
   - area: "io.protocols"
     summary: "Der `?`-Operator auf IoResult<T> verliert StreamError.kind bei der Err-Weitergabe"
-  - area: "io.path"
-    summary: "Text-Gleichheitsabweichung bei PathBuf.push über verschachteltes Struct-Feld (chirurgischer Fix für Länge gelandet; eq-Abweichung besteht fort)"
   - area: "io.file"
-    summary: "Live-I/O erfordert Temp-Dir-/Fixture-Harness"
+    summary: "Windows-Wrapper für File.open/read/write sind noch nicht implementiert (core.io.fs stellt Windows-Wrapper für Verzeichnisse, Metadaten und ReadDir bereit)"
   - area: "io.fs"
-    summary: "FileType hat nur 4 Varianten (gegenüber 8 in POSIX) — Block-/Zeichengerät/FIFO/Socket nicht verfügbar"
+    summary: "FileType stellt 4 Varianten (File, Dir, Symlink, Unknown) statt aller speziellen POSIX-Dateitypen bereit"
   - area: "io.process"
-    summary: "Command.{spawn,output,status} geben Result<_,Text> statt IoResult<T> zurück; Output.stdout liefert Text statt Bytes"
+    summary: "Command.{spawn,output,status} geben Result<_, Text> statt IoResult<T> zurück; Output.stdout liefert Text statt Rohbytes"
   - area: "io.engine"
-    summary: "IoEngine.new/destroy benötigt Sandbox-Test-Harness; echtes asynchrones I/O über engine.poll noch in Planung"
+    summary: "Asynchrones I/O-Polling über IoEngine.poll bleibt plattformübergreifend teilweise"
 locale: "de"
 canonicalId: "stdlib/io"
-canonicalSha256: "c802c2d838714fc3"
+canonicalSha256: "fcb91b212c28c80d"
 slug: "/de/docs/stdlib/io"
 ---
 
@@ -37,20 +33,20 @@ Varianten werden bereitgestellt.
 
 | Modul | Status | Konformitätssuite |
 |---|---|---|
-| `protocols.vr` | **partial** | [core-tests/io/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/protocols) — über 60 Tests fixieren das 20-variantige IoErrorKind, StreamError, SeekFrom, die POSIX-stabile errno-Tabelle und IoResult. 11 mit @ignore markiert wegen Methoden-Dispatch auf Reader/Writer/Cursor (#io-1). |
-| `buffer.vr` | **partial** | [core-tests/io/buffer](https://github.com/verum-lang/verum/tree/main/core-tests/io/buffer) — Konstanten (DEFAULT_BUF_CAPACITY=8192, MIN_BUF_CAPACITY=64) + Konstruktion von FdReader, BufferCursor, BufReader, BufWriter. 7 mit @ignore markiert auf der Methodenoberfläche (#io-1). |
-| `path.vr` | **partial** | [core-tests/io/path](https://github.com/verum-lang/verum/tree/main/core-tests/io/path) — über 40 Tests fixieren die unveränderliche Oberfläche von Path (parent, file_name, file_stem, extension, starts_with, ends_with, strip_prefix), das 5-variantige Component und die Konstruktion von PathBuf. Die veränderliche Oberfläche von PathBuf (push/pop/set_extension) ist teilweise durch #io-4 blockiert. |
-| `stdio.vr` | **partial** | [core-tests/io/stdio](https://github.com/verum-lang/verum/tree/main/core-tests/io/stdio) — Factory-Funktionen (stdin/stdout/stderr), Lock-Konstruktion, print/println/eprint/eprintln (live, ohne Panic). Read-/Write-Methoden durch #io-1 blockiert. |
-| `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — O_*-Konstanten (POSIX-stabile Werte), Fluent-Builder OpenOptions, Factory File.options. Datei-I/O durch #io-1 + #io-8 (Temp-Dir-Harness) blockiert. |
-| `fs.vr` | **partial** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) — 4-variantiges FileType + Prädikate, Modus-Roundtrip für Permissions. Live-Dateisystemoperationen durch #io-1 + #io-8 blockiert. |
-| `process.vr` | **partial** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) — 3-variantiges Stdio, ExitStatus über POSIX-waitpid-Kodierung, Fluent-Builder Command. Live-Spawn durch #io-1 + #io-8 blockiert. |
+| `protocols.vr` | **partial** | [core-tests/io/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/protocols) — `IoErrorKind` (20 Varianten), `StreamError`, `SeekFrom`, POSIX-`errno`-Abbildung und `IoResult` sind abgedeckt; einige Protokoll-Methodendispatches bleiben durch Überdeckung unqualifizierter Namen eingeschränkt. |
+| `buffer.vr` | **partial** | [core-tests/io/buffer](https://github.com/verum-lang/verum/tree/main/core-tests/io/buffer) — Pufferkapazitätskonstanten (`DEFAULT_BUF_CAPACITY=8192`, `MIN_BUF_CAPACITY=64`) sowie Konstruktion von `FdReader`, `BufferCursor` (`Cursor<T>`), `BufReader` und `BufWriter`. |
+| `path.vr` | **partial** | [core-tests/io/path](https://github.com/verum-lang/verum/tree/main/core-tests/io/path) — unveränderliche `Path`-Oberfläche (`parent`, `file_name`, `file_stem`, `extension`, `starts_with`, `ends_with`, `strip_prefix`), `Component`-Varianten sowie `PathBuf`-Konstruktion und `push`-Mutation. |
+| `stdio.vr` | **partial** | [core-tests/io/stdio](https://github.com/verum-lang/verum/tree/main/core-tests/io/stdio) — Factory-Funktionen (`stdin`/`stdout`/`stderr`), Lock-Wrapper und `print`/`println`/`eprint`/`eprintln`; die Lock-Wrapper bieten noch keine wechselseitige Ausschließung. |
+| `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — `O_*`-Konstanten, Fluent-Builder `OpenOptions` und Factory `File.options`; Windows-Wrapper zum Öffnen/Lesen/Schreiben von Dateien sind noch nicht implementiert. |
+| `fs.vr` | **partial** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) — `FileType` (4 Varianten), `Permissions`-Modus-Roundtrip sowie POSIX- und Windows-Operationen für Verzeichnisse, Metadaten und `ReadDir`. |
+| `process.vr` | **partial** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) — `Stdio` (3 Varianten), `ExitStatus` über POSIX-`waitpid`-Kodierung und Fluent-Builder `Command`. |
 | `async_protocols.vr` | **partial** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — Konstruktion von Read-, Write- und Flush-Futures. Write-Polling deckt Pending, Teilfortschritt, Abschluss und I/O-Fehler ab. |
-| `engine.vr` | **partial** | [core-tests/io/engine](https://github.com/verum-lang/verum/tree/main/core-tests/io/engine) — Kapazitätskonstanten + Flag-Gesetze für IoEvent Read/Write/ReadWrite. Engine-Lebenszyklus durch #io-16 (Sandbox-Test-Harness) blockiert. |
-| `mod.vr` | **partial** | [core-tests/io/mod](https://github.com/verum-lang/verum/tree/main/core-tests/io/mod) — Alias IoError = StreamError verifiziert; Erreichbarkeit von IoErrorKind / SeekFrom / IoResult / print-Funktionen über `core.io.*`. |
+| `engine.vr` | **partial** | [core-tests/io/engine](https://github.com/verum-lang/verum/tree/main/core-tests/io/engine) — Kapazitätskonstanten und `IoEvent`-Flag-Gesetze für `Read`/`Write`/`ReadWrite`. |
+| `mod.vr` | **partial** | [core-tests/io/mod](https://github.com/verum-lang/verum/tree/main/core-tests/io/mod) — `IoError`-Alias für `StreamError` sowie Erreichbarkeit von `IoErrorKind` / `SeekFrom` / `IoResult` / `print` über `core.io.*`. |
 
 | Quelldatei | Inhalt |
 |---|---|
-| `protocols.vr` | Protokolle `Read`, `Write`, `Seek`, `BufRead`; `StreamError`, `IoErrorKind` (20 Varianten), `IoResult<T>`, `SeekFrom`; `EmptyReader`, `ByteRepeat`, `Sink`, `Cursor<T>`, `Chain`, `Take`; `BytesIter`, `LinesIter`, `SplitIter` |
+| `protocols.vr` | Protokolle `Read`, `Write`, `Seek`, `BufRead`; `StreamError`, `IoErrorKind` (20 Varianten), `IoResult<T>`, `SeekFrom`; `EmptyReader`, `ByteRepeat`, `Sink`, `Chain`, `Take`; `BytesIter`, `LinesIter`, `SplitIter` |
 | `async_protocols.vr` | `AsyncRead`, `AsyncWrite`, `AsyncBufRead`; `ReadFuture<R>`, `WriteFuture<W>`, `FlushFuture<W>`; `read_async`, `write_async`, `flush_async` |
 | `file.vr` | `File`, `OpenOptions`, `BufReader`, `BufWriter`; `O_RDONLY`/`O_WRONLY`/`O_RDWR`/`O_CREAT`/`O_EXCL`/`O_TRUNC`/`O_APPEND`; `read`, `read_to_string`, `write`, `write_bytes` |
 | `stdio.vr` | `Stdin`, `Stdout`, `Stderr` (und Locks); `print`/`println`/`eprint`/`eprintln`; `read_line`, `read_int`, `read_float` |
@@ -390,7 +386,7 @@ oder `into_inner()` den Fehler. Wiederholen Sie ab der gemeldeten Byte-Anzahl.
 
 ```verum
 BufferCursor.new(inner: T) -> BufferCursor<T>
-// `Cursor<T>` ist ein Alias für `BufferCursor<T>` (siehe offener Defekt §1 — Alias-Kollision mit protocols.vr Cursor).
+// `Cursor<T>` ist der kanonische Alias für `BufferCursor<T>` in `core.io.buffer`.
 c.position() -> Int
 c.set_position(pos: Int)
 c.get_ref() / c.get_mut() / c.into_inner()
@@ -411,7 +407,7 @@ r.raw_fd() -> Int
 // das EINTR-Wiederholungen intern berücksichtigt.
 ```
 
-### Idiomatische Zeilenverarbeitung (nach #io-1) {#idiomatic-line-processing-post-io-1}
+### Idiomatische Zeilenverarbeitung {#idiomatic-line-processing-post-io-1}
 
 > **Offener Defekt — dieses Muster stürzt unter AOT ab.** Geprüft
 > an `docs/by-example/19-file-io`: Der Interpreter gibt jede Zeile aus und
@@ -448,7 +444,7 @@ stdin() -> Stdin
 stdout() -> Stdout
 stderr() -> Stderr
 
-// Sperren (derzeit ein No-Op-Marker — keine echte wechselseitige Ausschließung, siehe Task #io-7):
+// Sperren (derzeit ein No-Op-Marker — bietet keine wechselseitige Ausschließung):
 stdin().lock() -> StdinLock
 stdout().lock() -> StdoutLock
 stderr().lock() -> StderrLock
@@ -530,16 +526,6 @@ pb.set_extension(ext: &Text) -> Bool
 pb.clear() / pb.reserve(additional: Int)
 pb.capacity() -> Int
 ```
-
-> **Offener Defekt** (#io-4): `PathBuf.push` einer relativen Komponente weist
-> nach der Verkettung von Trennzeichen+Suffix eine Text-Gleichheitsabweichung auf. Der
-> Byte-Inhalt ist korrekt (Länge 15 für `/home/user` + `docs`), aber der
-> direkte Vergleich `Text.eq` zwischen der per `push` gebauten Form und der als Literal gebauten
-> Form schlägt fehl — wahrscheinlich eine Text-Invariante (Small-String-Inline-Zustand oder
-> Hash-Cache), die über die `push`/`push_str`-Kette beim Zugriff auf ein verschachteltes
-> Struct-Feld nicht erhalten bleibt. Ein chirurgischer Fix für die Länge ist gelandet (war 28 →
-> jetzt 15); die Gleichheitsabweichung ist in
-> [`core-tests/io/path/regression_test.vr §A`](https://github.com/verum-lang/verum/blob/main/core-tests/io/path/regression_test.vr) dokumentiert.
 
 ### `Component` {#component}
 
@@ -721,10 +707,9 @@ c.status() -> Result<ExitStatus, Text>
 c.spawn() -> Result<Child, Text>
 ```
 
-> **Offener Defekt** (#io-13): `Command` gibt `Result<_, Text>` zurück und nicht
-> `IoResult<_>` — dadurch gehen strukturierte `IoErrorKind`-Informationen verloren, die der
-> Rest von `core.io` trägt. Migration auf `IoResult<T>` in einer zukünftigen
-> Version.
+> **Bekannte Einschränkung:** `Command` gibt derzeit `Result<_, Text>` statt
+> `IoResult<_>` zurück, wodurch die strukturierten `IoErrorKind`-Werte verloren
+> gehen, die der Rest von `core.io` trägt.
 
 ### Child {#child}
 
@@ -785,17 +770,15 @@ e.is_valid() -> Bool
 type EmptyReader is ();              // immer 0 Bytes
 type ByteRepeat is { byte: Byte };   // liefert endlos das angegebene Byte
 type Sink is ();                     // Writer, der jede Eingabe verwirft
-type Cursor<T> is { inner: T, pos: Int };  // Read/Write/Seek im Speicher
 
 empty_reader() -> EmptyReader
 repeat_byte(byte: Byte) -> ByteRepeat
 sink() -> Sink
 ```
 
-> **Offener Defekt** (#io-2): `Cursor<T>` ist auch in `buffer.vr`
-> über den Alias `Cursor<T> = BufferCursor<T>` definiert. Die First-Wins-Auflösung
-> an der Mount-Stelle wählt stillschweigend eine Definition gegenüber der anderen.
-> Taktische Abhilfe: direkt über einen konkreten Pfad importieren.
+Das speicherinterne `Cursor<T>` ist kanonisch in `core.io.buffer` als
+`public type Cursor<T> is BufferCursor<T>;` definiert und wird aus `core.io`
+reexportiert.
 
 ### Adapter-Reader {#adapter-readers}
 
@@ -818,50 +801,32 @@ type SplitIter<R: BufRead>;          // Iterator<IoResult<List<Byte>>>
 
 ---
 
-## Offene Defekte {#open-defects}
+## Bekannte Einschränkungen {#open-defects}
 
-Die folgenden Defektklassen werden in `core-tests/io/<sub>/audit.md` verfolgt:
+Derzeit gelten in `core.io` die folgenden Einschränkungen:
 
-| Tag | Titel | Umfang |
-|---|---|---|
-| #io-1 | Mount-Scope-abhängiges `lookup_function` für Methodendispatsch | VBC-Codegen 3–5 Tage; blockiert Read/Write/Seek/BufRead-Methodendispatsch auf Typen aus protocols.vr |
-| #io-2 | `Cursor<T>` zwischen protocols.vr und buffer.vr deduplizieren | Stdlib-Refactoring 0,5 Tage nach #io-1 |
-| #io-4 | Text-Gleichheitsabweichung bei `PathBuf.push` über verschachteltes Struct-Feld | partieller chirurgischer Fix gelandet; tiefere VBC-Codegen-Arbeit 2–3 Tage |
-| #io-5 | `Path.file_name`-Gefahr bei abschließendem Trennzeichen (Char/Byte) | Stdlib 0,5 Tage |
-| #io-7 | Echtes exklusives Sperren für `Stdin.lock` / `Stdout.lock` / `Stderr.lock` | Stdlib 1–2 Tage |
-| #io-8 | Temp-Dir-/Fixture-Harness in core-tests | Infrastruktur 1 Tag |
-| #io-9 | Windows-Open-Flag-Abbildung (`O_BINARY` usw.) | Stdlib 0,5 Tage |
-| #io-10 | Über POSIX-8-Typen-Erweiterung für FileType entscheiden | API-Design |
-| #io-11 | Permissions-Implementierung für Windows | Stdlib 1–2 Tage |
-| #io-12 | Rohe Akzessoren `Output.stdout_bytes` / `stderr_bytes` | Stdlib 0,5 Tage |
-| #io-13 | `Command.{spawn,output,status}` auf `IoResult<T>` migrieren | Stdlib 1 Tag |
-| #io-14 | Vollständiger 32-Bit-Windows-Exit-Code in `ExitStatus` | Stdlib 0,5 Tage |
-| #io-15 | Echtes asynchrones I/O über io_uring / kqueue / IOCP | core.io.engine 1–2 Wochen |
-| #io-16 | Sandbox-Test-Harness für `IoEngine` | Infrastruktur 1 Tag |
+| Bereich | Aktuelle Einschränkung |
+|---|---|
+| Protokoll-Methodendispatsch | Überdeckung durch unqualifizierte Namen kann `Read`/`Write`/`Seek`/`BufRead`-Methoden auf in `protocols.vr` definierten Adaptern (`EmptyReader`, `Sink`) fehlleiten. |
+| `Path.file_name` | Abschließende Pfadtrennzeichen erfordern besondere Sorgfalt an Zeichen-/Byte-Grenzen. |
+| Standard-Stream-Locks | `Stdin.lock`, `Stdout.lock` und `Stderr.lock` fungieren derzeit als Marker-Wrapper ohne wechselseitige Ausschließung. |
+| `FileType` | Stellt vier Varianten (`File`, `Dir`, `Symlink`, `Unknown`) statt spezieller POSIX-Dateitypen (Geräte, FIFO, Sockets) bereit. |
+| `Command` / `Output` | `Command.{spawn, output, status}` geben `Result<_, Text>` statt `IoResult<T>` zurück, und `Output.stdout`/`stderr` liefern `Text` statt Rohbytes. |
+| `ExitStatus` (Windows) | Verwendet POSIX-`waitpid`-Statuskodierung statt vollständiger 32-Bit-Windows-Exit-Codes. |
+| `IoEngine` | Plattformübergreifendes asynchrones I/O-Multiplexing (`io_uring` / `kqueue` / IOCP) bleibt teilweise. |
 
-:::danger{title="Windows-Datei-I/O ist nicht implementiert"}
+:::danger{title="Windows-`File`-I/O ist noch nicht implementiert"}
 
-Die beiden Windows-Zeilen oben (#io-9 Open-Flag-Abbildung, #io-11 Permissions)
-lesen sich wie der Feinschliff an einer funktionierenden Portierung. Das sind sie nicht. **Es existiert
-überhaupt keine Windows-Dateischicht**, und die Zahl lässt sich leicht überprüfen:
-`core/sys/windows/kernel32.vr` deklariert insgesamt **drei** `public fn safe_*`-Wrapper,
-von denen genau einer — `safe_close` — eine Dateioperation ist. `open`, `read`,
-`write`, `lseek`, `fstat`, `fsync`, `ftruncate` und `dup` haben keinen aufrufbaren Wrapper,
-und weder `core/io/file.vr` noch `core/io/fs.vr` können sie einbinden. Der
-`@cfg(target_os = "windows")`-Mount-Block von `file.vr` bindet `safe_close`, `Stat` und
-die Flag-Konstanten, und sonst nichts. Derjenige von `fs.vr` bindet genau einen Namen,
-`GetFileAttributesW` — eine rohe Extern-Deklaration ohne Rumpf — und
-ruft sie dann niemals auf; damit besteht die gesamte Windows-Dateisystemoberfläche aus einem Mount
-einer einzigen Funktion, die nichts erreicht.
+Während das `Path`-/`PathBuf`-Parsing auf allen Plattformen funktioniert und
+`core/io/fs.vr` Windows-Operationen für Verzeichnisse, Metadaten, Löschen,
+Umbenennen, Hardlinks, Kanonisierung, aktuelles Verzeichnis und `ReadDir` über
+`core.sys.windows.kernel32` einbindet, **stellt `core/io/file.vr` noch keine
+Windows-Wrapper für `File.open`, `read`, `write`, `seek` oder `sync` bereit**.
+Unter Windows bindet `core/io/file.vr` derzeit nur `safe_close`, `Stat` und
+Seek-Ursprungskonstanten.
 
-Alles auf dieser Seite, das Dateien, Verzeichnisse und Pfade beschreibt, gilt daher
-für **Linux und macOS**. Pfad-Parsing — `Path`, `PathBuf`, `Prefix`,
-`MAIN_SEPARATOR` — ist reine Textmanipulation und funktioniert tatsächlich überall,
-weshalb die obigen Windows-Schreibweisen real sind. Das Öffnen einer Datei ist es nicht.
-
-Dies wird hier ausdrücklich festgehalten, statt es aus der Lückentabelle ableiten zu lassen,
-denn wer auf Basis der Schätzung „0,5 Tage“ bei #io-9 für Windows ausliefert,
-wird es zur Laufzeit erfahren.
+Dateihandle-Operationen (`File.open`, `File.create`, `OpenOptions.open`,
+`read_to_string`, `write`) zielen daher derzeit auf **Linux und macOS** ab.
 
 :::
 

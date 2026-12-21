@@ -13,7 +13,7 @@ status_defects:
     summary: "Die native Kompilierung kann Aufrufe über einen generischen Initialisierer ablehnen. Ein Wrapper, der eine Referenz auf einen gespeicherten Record weiterleitet, kann fehlschlagen, wenn der Aufrufer ein Feld liest."
 locale: "de"
 canonicalId: "stdlib/sync"
-canonicalSha256: "6d28caeb25111ac3"
+canonicalSha256: "c5285a6d2cc74a21"
 slug: "/de/docs/stdlib/sync"
 ---
 
@@ -454,31 +454,20 @@ wg.try_wait() -> Bool                     // nicht-blockierend
 
 ### Handle-Tabelle des Stufe-0-Interpreters {#tier-0-interpreter-handle-table}
 
-Der Interpreter in `crates/verum_vbc/src/interpreter/waitgroup.rs` stellt
-eine echte, thread-sichere Handle-Tabelle für `WaitGroup` bereit. Vor der
-Behebung waren die Intrinsics (`__waitgroup_new_raw`, `__waitgroup_add_raw`,
-`__waitgroup_done_raw`, `__waitgroup_wait_raw`, `__waitgroup_try_wait_raw`,
-`__waitgroup_destroy_raw`) wirkungslose No-Op-Stubs, die immer 0/1 zurückgaben
-— jeder Konformitätstest bestand stillschweigend bei falschem Zählerzustand
-(`try_wait` gab selbst bei einer nicht geleerten Gruppe `true` zurück). Die
-Handle-Tabelle vergibt bei jedem `new()` frische, monoton steigende Handles,
-verfolgt einen Zähler pro `WaitGroup` unter einem `Mutex` und klemmt `done()`
-bei einem geleerten Zähler (statt einen Unterlauf auszulösen).
+Der Interpreter (`crates/verum_vbc/src/interpreter/waitgroup.rs`) stellt eine
+thread-sichere Handle-Tabelle für `WaitGroup` bereit (`__waitgroup_new_raw`,
+`__waitgroup_add_raw`, `__waitgroup_done_raw`, `__waitgroup_wait_raw`,
+`__waitgroup_try_wait_raw`, `__waitgroup_destroy_raw`). Die Tabelle vergibt bei
+jedem `new()` frische, monoton steigende Handles, verwaltet den Zähler jeder
+Gruppe unter einem `Mutex` und klemmt `done()` bei einem bereits geleerten
+Zähler statt eines Unterlaufs.
 
-### Abfangen von `"add"` bei Einfeld-Records entfernt {#single-field-record-add-intercept-removed}
+### Methodendispatch für das Einfeld-Record `WaitGroup` {#single-field-record-add-intercept-removed}
 
-`crates/verum_vbc/src/interpreter/dispatch_table/handlers/method_dispatch.rs:4059`
-enthielt ein auf `Duration` ausgerichtetes Abfangen von `"add"`, das für
-jeden `is_int()`-Empfänger auslöste und `v + other` berechnete. In
-Kombination mit Verums Unboxing-Optimierung für Einfeld-Records führte dies
-dazu, dass `WaitGroup { handle: Int }.add(delta)` den Aufruf an das
-zugrunde liegende `__waitgroup_add_raw`-Intrinsic stillschweigend verwarf und
-stattdessen ein bloßes `handle + delta` zurückgab — was jeden
-Konformitätstest korrumpierte, der eine Zählererhöhung erwartete. Dieses
-Abfangen wurde entfernt; `Add.add` von `Duration` wird weiterhin über seinen
-Verum-seitigen Rumpf + das `time_duration_add`-Intrinsic aufgelöst. Dieselbe
-Defektoberfläche wie im
-[Duration-Record-Unboxing-Audit](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration/audit.md#section-g).
+Auch bei aktivem Unboxing von Einfeld-Records wird `WaitGroup.add(delta)` über
+den eigenen Methodenrumpf von `WaitGroup` und `__waitgroup_add_raw` aufgelöst,
+während `Add.add` von `Duration` separat über seinen Standardbibliotheksrumpf
+und `time_duration_add` auflöst.
 
 ---
 
@@ -511,8 +500,9 @@ type Sync is protocol {};      // &T kann zwischen Threads geteilt werden
 ### Abwählen der Ableitung {#opting-out}
 
 ```verum
-type MyType<T>: !Sync = ...;             // in einer generischen Einschränkung
+// Sync in generischen Einschränkungen oder bedingten Protokollimplementierungen ausschließen:
 fn requires_not_sync<T: !Sync>(x: T) { ... }
+implement<T> MyProtocol for T where T: Send + !Sync { ... }
 ```
 
 ---
@@ -521,15 +511,21 @@ fn requires_not_sync<T: !Sync>(x: T) { ... }
 
 ```verum
 public module prelude {
-    public mount super.{Mutex, MutexGuard, RwLock, AtomicInt, AtomicBool, Send, Sync};
+    public mount super.Mutex;
+    public mount super.MutexGuard;
+    public mount super.RwLock;
+    public mount super.AtomicInt;
+    public mount super.AtomicBool;
+    public mount super.Send;
+    public mount super.Sync;
 }
 ```
 
-Fügen Sie es Ihrer Datei hinzu mit:
+Importieren Sie entweder das kuratierte Prelude oder die vollständige `core.sync`-Oberfläche:
 
 ```verum
-mount core.sync.*;              // kein `prelude`-Submodul — `mod.vr`
-                                // re-exportiert 35 Namen direkt
+mount core.sync.prelude.*;      // kuratierte Synchronisationstypen & Send/Sync-Marker
+mount core.sync.*;              // vollständige Modul-Re-Exports
 ```
 
 ---

@@ -13,7 +13,7 @@ status_defects:
     summary: "La compilación nativa puede rechazar llamadas a través de un inicializador genérico. Un envoltorio que reenvía una referencia a un registro almacenado puede fallar cuando su llamador lee un campo."
 locale: "es"
 canonicalId: "stdlib/sync"
-canonicalSha256: "6d28caeb25111ac3"
+canonicalSha256: "c5285a6d2cc74a21"
 slug: "/es/docs/stdlib/sync"
 ---
 
@@ -392,31 +392,21 @@ wg.try_wait() -> Bool                     // no bloqueante
 
 ### Tabla de manejadores del intérprete de Nivel 0 {#tier-0-interpreter-handle-table}
 
-El intérprete en `crates/verum_vbc/src/interpreter/waitgroup.rs`
-proporciona una tabla de manejadores real y segura para hilos para `WaitGroup`. Antes de la corrección, los
-intrínsecos (`__waitgroup_new_raw`, `__waitgroup_add_raw`,
-`__waitgroup_done_raw`, `__waitgroup_wait_raw`,
-`__waitgroup_try_wait_raw`, `__waitgroup_destroy_raw`) eran stubs inactivos sin efecto
-que siempre devolvían 0/1 — cada prueba de conformidad pasaba
-silenciosamente frente al estado incorrecto del contador (`try_wait` devolvía true incluso
-en un grupo no vaciado). La tabla de manejadores asigna identificadores frescos y
-monotónicamente crecientes en cada `new()`, rastrea un contador por `WaitGroup`
-bajo un `Mutex` y fija `done()` en cero sobre un contador ya vaciado (en lugar de
-producir un desbordamiento negativo).
+El intérprete (`crates/verum_vbc/src/interpreter/waitgroup.rs`) proporciona una
+tabla de manejadores segura para hilos que respalda a `WaitGroup`
+(`__waitgroup_new_raw`, `__waitgroup_add_raw`, `__waitgroup_done_raw`,
+`__waitgroup_wait_raw`, `__waitgroup_try_wait_raw`, `__waitgroup_destroy_raw`).
+La tabla asigna manejadores frescos y monotónicamente crecientes en cada
+`new()`, rastrea el contador de cada grupo bajo un `Mutex` y acota `done()` en
+un contador ya vaciado en lugar de provocar un desbordamiento negativo.
 
-### Eliminación de la interceptación de `"add"` en registros de un solo campo {#single-field-record-add-intercept-removed}
+### Despacho de métodos en `WaitGroup` de un solo campo {#single-field-record-add-intercept-removed}
 
-`crates/verum_vbc/src/interpreter/dispatch_table/handlers/method_dispatch.rs:4059`
-tenía una interceptación de `"add"` sesgada hacia `Duration` que se disparaba para cualquier receptor `is_int()`
-y calculaba `v + other`. Combinado con la optimización de Verum de
-desempaquetado de registros de un solo campo, esto provocaba que
-`WaitGroup { handle: Int }.add(delta)` descartara silenciosamente la llamada al
-intrínseco subyacente `__waitgroup_add_raw` y devolviera en su lugar un simple
-`handle + delta` — corrompiendo toda prueba de conformidad que
-esperaba un incremento del contador. La interceptación se ha eliminado;
-`Add.add` de `Duration` sigue despachando a través de su cuerpo en el lado de Verum + el
-intrínseco `time_duration_add`. Misma superficie de defecto que la
-[auditoría de desempaquetado de registros de Duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration/audit.md#section-g).
+Incluso bajo el desempaquetado de registros de un solo campo,
+`WaitGroup.add(delta)` despacha a través del cuerpo de método propio de
+`WaitGroup` y `__waitgroup_add_raw`, mientras que `Add.add` de `Duration`
+despacha por separado mediante su cuerpo de biblioteca estándar y
+`time_duration_add`.
 
 ---
 
@@ -450,8 +440,9 @@ type Sync is protocol {};      // &T puede compartirse entre hilos
 ### Exclusión explícita {#opting-out}
 
 ```verum
-type MyType<T>: !Sync = ...;             // en una restricción genérica
+// Excluir Sync en restricciones genéricas o implementaciones condicionales de protocolos:
 fn requires_not_sync<T: !Sync>(x: T) { ... }
+implement<T> MyProtocol for T where T: Send + !Sync { ... }
 ```
 
 ---
@@ -460,15 +451,21 @@ fn requires_not_sync<T: !Sync>(x: T) { ... }
 
 ```verum
 public module prelude {
-    public mount super.{Mutex, MutexGuard, RwLock, AtomicInt, AtomicBool, Send, Sync};
+    public mount super.Mutex;
+    public mount super.MutexGuard;
+    public mount super.RwLock;
+    public mount super.AtomicInt;
+    public mount super.AtomicBool;
+    public mount super.Send;
+    public mount super.Sync;
 }
 ```
 
-Agréguelo a su archivo con:
+Importa el preludio seleccionado o toda la superficie de `core.sync`:
 
 ```verum
-mount core.sync.*;              // no hay submódulo `prelude` — `mod.vr`
-                                // reexporta 35 nombres directamente
+mount core.sync.prelude.*;      // tipos principales de sincronización y marcadores Send/Sync
+mount core.sync.*;              // todas las reexportaciones del módulo
 ```
 
 ---

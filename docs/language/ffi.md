@@ -84,7 +84,7 @@ public fn verum_add(a: Int, b: Int) -> Int {
 }
 ```
 
-An `@extern("C") pub fn` is emitted with C linkage. Its name must be
+An `@extern("C") public fn` is emitted with C linkage. Its name must be
 a valid C identifier.
 
 ## Boundary contracts
@@ -160,6 +160,13 @@ These contracts become SMT obligations at every call site.
 - Dereferencing is `unsafe`.
 - `null` is a legal value; `ptr.is_null()` checks.
 - No CBGR protection — these are pure addresses.
+- **Mutable out-parameters on pointer aliases**: taking
+  `&mut handle as *mut Handle` on a mutable local or parameter whose type is a
+  raw-pointer alias (such as `type Handle is *mut Byte;` or `PthreadT`)
+  addresses the binding's stack slot rather than the stored pointer value. C
+  functions that populate an out-parameter (`*mut Handle`) write the new handle
+  directly back to the caller's binding in both Tier 0 and Tier 1 AOT, while
+  immutable borrows (`&ptr`) continue to enforce read-only access.
 
 ## Layout
 

@@ -4,7 +4,7 @@ title: Intrinsic-, Value-Copy- & ABI-Verträge
 description: Compiler- und Laufzeitinvarianten für VBC-Intrinsic-Dispatch, zurückgegebene Referenzen, Value-Copying, FFI-Bytepuffer, Cross-Target-Lowering und beschränkte Stack-Traversierung.
 locale: "de"
 canonicalId: "architecture/intrinsic-and-abi-contracts"
-canonicalSha256: "44d02e282599c275"
+canonicalSha256: "9afd7d6e55d00801"
 slug: "/de/docs/architecture/intrinsic-and-abi-contracts"
 ---
 
@@ -287,7 +287,7 @@ Die Block-End-Übergabe wird durch `ResultDemand` gesteuert: Wenn ein umschließ
 | Festes Array `[T; N]` | Exakt `N` Elemente gemäß Elementdeklaration kopieren (Prüfung von Leserecht, aktivem Umfang, Format und exakter Länge) |
 | Registriertes `List<T>` oder `Deque<T>` | Unabhängigen Backing-Speicher allozieren und initialisierte Elemente kopieren |
 | Registriertes `Map<K, V>` | Unabhängige Tabelle allozieren und belegte Schlüssel und Werte kopieren |
-| Registriertes `Shared<T>` / `Weak<T>` | Flachen Handle-Wrapper allozieren und Zähler atomar über `RetainCopy` behalten |
+| Registriertes `Shared<T>` / `Weak<T>` | Flachen Handle-Wrapper allozieren und Zähler atomar über `RetainCopy` behalten (unter Wahrung der Slot-Schreibrechte beim nativen Lowering) |
 
 Jede `CloneTyped`-Ausführung ist **transaktional**:
 
@@ -295,6 +295,7 @@ Jede `CloneTyped`-Ausführung ist **transaktional**:
 - Ergebnisse werden erst veröffentlicht, nachdem jedes Retain erfolgreich war; bei jedem Fehler wird neu allozierter Speicher freigegeben und es werden ausschließlich die Retain-Inkremente der aktuellen Transaktion zurückgerollt.
 - Wiederholte besessene Kinder werden unabhängig kopiert; Zyklen durch besessenen Speicher werden abgelehnt (`CopyFailure::OwnedCycle`), während Zyklen durch `Shared<T>` oder Referenzen nicht traversiert werden.
 - Fehlercodes (`InvalidStorage`, `OwnedCycle`, `WorkLimit`, `AllocationLimit`, `AllocationFailure`, `RetainRefused`, `RollbackFailure`) fallen niemals auf flaches Aliasing zurück.
+- Rohspeicher-Schreiboperationen fester Breite (`store_byte`, `store_i32`, `store_i64` und rohes `*ptr = v`) verfolgen das Schicksal des adressierten Slots und erzwingen lokale Nur-Lese-Ausleihrechte nativ sowohl in Stufe 1 AOT als auch in Stufe 0, indem Schreibzugriffe über Zeiger aus unveränderlichen Ausleihen abgelehnt werden.
 
 ---
 
@@ -359,6 +360,7 @@ Sowohl `RefSlice` als auch Slice-Konsumenten (`Unslice`, `SliceLen`, `Subslice`,
 - **Niemals ein Slice mit `transmute` umwandeln**: `transmute(slice)` reinterpretiert die 32-Byte-Deskriptorbits von `FatRef`, anstatt `slice.ptr` zu extrahieren, wodurch C-Schreibzugriffe den Deskriptor statt des Puffers korrumpieren.
 - **Slices statt Rohzeiger in sicheren Wrappern akzeptieren**: Sichere FFI-Helfer nehmen `&[Byte]` / `&mut [Byte]` entgegen und rufen `.as_ptr()` / `.as_mut_ptr()` innerhalb des Wrappers auf.
 - **Skalare und Records sind keine untypisierten Bytepuffer**: Casten Sie niemals `&scalar as &unsafe Byte` oder `&record as &unsafe Byte` für eine rohe `void*`-Nutzlast — serialisieren Sie untypisierte Bytes in ein gepacktes `[Byte; N]`. Deklarieren Sie für typisierte C-Structs `@repr(C)`: Zeiger-Feldzugriffe `(*p).field` verwenden den Byte-Offset der Ziel-ABI, und fremde Aufrufe mit fester Signatur, die einen konkreten `@repr(C)`-Record aus booleschen und ganzzahligen Feldern ausleihen, packen dessen Verum-Wort-Slots in ein ausgerichtetes C-Temporary und kopieren veränderliche Felder bei Rückkehr zurück.
+- **Veränderliche Ausgabeparameter für Rohzeiger-Aliase**: Das Nehmen von `&mut handle as *mut Handle` auf einer veränderlichen lokalen Bindung oder einem Parameter, dessen Typ ein Rohzeiger-Alias ist (wie `type Handle is *mut Byte;` oder `PthreadT`), adressiert den Stack-Slot der Bindung statt des gespeicherten Zeigerwerts, sodass C-Ausgabeparameter (`*mut Handle`) Handles auf beiden Stufen sauber zurückschreiben können, während Prüfungen unveränderlicher Ausleihen auf `&ptr` erhalten bleiben.
 
 ### Plattformspezifisches `sockaddr`-Layout {#per-platform-sockaddr-layout}
 

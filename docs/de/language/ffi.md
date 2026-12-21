@@ -4,7 +4,7 @@ title: FFI
 description: "Verum-Dokumentation: FFI."
 locale: "de"
 canonicalId: "language/ffi"
-canonicalSha256: "46a0d73dcdeb496d"
+canonicalSha256: "cb82bb6d73c4a653"
 slug: "/de/docs/language/ffi"
 ---
 
@@ -92,7 +92,7 @@ public fn verum_add(a: Int, b: Int) -> Int {
 }
 ```
 
-Ein `@extern("C") pub fn` wird mit C-Linkage ausgegeben. Sein Name muss
+Ein `@extern("C") public fn` wird mit C-Linkage ausgegeben. Sein Name muss
 ein gültiger C-Bezeichner sein.
 
 ## Schnittstellenverträge {#boundary-contracts}
@@ -170,6 +170,14 @@ Diese Verträge werden an jeder Aufrufstelle zu SMT-Verpflichtungen.
 - Das Dereferenzieren ist `unsafe`.
 - `null` ist ein zulässiger Wert; `ptr.is_null()` prüft darauf.
 - Kein CBGR-Schutz – dies sind reine Adressen.
+- **Veränderliche Ausgabeparameter bei Zeigeraliasen**: `&mut handle as *mut Handle`
+  auf einer veränderlichen lokalen Variablen oder einem Parameter, deren Typ ein
+  Rohzeigeralias ist (wie `type Handle is *mut Byte;` oder `PthreadT`), adressiert
+  den Stack-Slot der Bindung statt des gespeicherten Zeigerwerts. C-Funktionen,
+  die einen Ausgabeparameter (`*mut Handle`) befüllen, schreiben das neue Handle
+  sowohl in Stufe 0 als auch in Stufe-1-AOT direkt in die Bindung des Aufrufers
+  zurück, während unveränderliche Ausleihen (`&ptr`) weiterhin Nur-Lese-Zugriff
+  durchsetzen.
 
 ## Speicherlayout {#layout}
 

@@ -4,7 +4,7 @@ title: タグ付きリテラル
 description: "コンパイル時検証付きリテラル — sql#、json#、rx#、url#、d# など。"
 locale: "ja"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "4623b0bc67222724"
+canonicalSha256: "5e6bc2e21c7a3f0a"
 slug: "/ja/docs/language/tagged-literals"
 ---
 
@@ -148,11 +148,11 @@ grep -rnE '^ *(public |pub )?type +DateTime\b' core/ --include='*.vr'   # 何も
 
 存在しない型: `csv` → `CsvData`、`cypher` → `CypherQuery`、**`d`/`date` → `DateTime`**、`email` → `Email`、`gql` → `GraphQLQuery`、`mime` → `MimeType`、`sparql` → `SparqlQuery`、`sql` → `SqlQuery`、`urn` → `Urn`、`xpath` → `XPathExpr`。
 
-存在し型として利用可能なもの: `Regex`、`GlobPattern`、`JsonPath`、`JsonValue`、`PathBuf`、`Url`、`Uuid`、`Duration` — ただし、すべてのタグについて実行時のリテラルは単なる文字列を保持しているため、これらに対してメソッドを呼び出すと `Text` に対してディスパッチされます。これによる実測済みの影響（誤った結果を黙って返す呼び出しやクラッシュする呼び出しを含む）は正規表現のページに記載されています。
+存在し型として利用可能なもの: `Regex`、`GlobPattern`、`JsonPath`、`JsonValue`、`PathBuf`、`Url`、`Uuid`、`Duration`、および `ShellCommand`。実行時に単なる文字列を保持してメソッド呼び出しが `Text` へディスパッチされる他のタグとは異なり、**`sh#"..."` は `core.shell.command.ShellCommand`**（`ShellCommand.new(...)`）へ直接ローワリングされ、Tier 0 と Tier 1 AOT の両方で `Escaper.posix` による `${expr}` の自動 POSIX エスケープと明示的な非エスケープ展開 `$unsafe{expr}` を備えています（[スクリプトモード → `sh#` リテラル](/ja/docs/getting-started/script-mode#top-level-statements) を参照）。その他のタグにおける現在のプレーン文字列としての挙動は、正規表現のページに記載されています。
 
 さらに、`url#` についてはコンパイラの 2 つの箇所で食い違いがあります。一方のテーブルでは `Url`、もう一方では `Uri` とされており、`Uri` はどこにも宣言されていません。そのため、存在しない型に対する `"for type Uri"` のメソッド欠落エラーがチェッカから報告されます。
 
-このページは意図された設計サーフェスとして参照してください。現時点で実際に実行するコードでは、各型自身のコンストラクタ経由で値を構築してください。
+`sh#"..."` を除き、以下のタグ一覧は意図された設計サーフェスとして参照し、実行するコードでは各型自身のコンストラクタ経由で型付き値を構築してください。
 :::
 
 ### 識別子 {#identifiers}
@@ -211,7 +211,7 @@ tensor#"..."                  → Tensor
 ### コード・スクリプト {#code-script}
 
 ```verum
-sh#"..."                      → ShellCmd
+sh#"..."                      → ShellCommand  // POSIX エスケープ `${expr}` + `$unsafe{expr}` 展開
 css#"..."                     → CssDoc
 lua#"..."                     → LuaScript
 asm#"..."                     → AsmBlock

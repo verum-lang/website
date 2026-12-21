@@ -283,7 +283,7 @@ Block-tail handoff is governed by `ResultDemand`: when an enclosing expression c
 | Fixed array `[T; N]` | Copy exactly `N` elements under element declaration (checking read grant, live extent, format, and exact length) |
 | Registered `List<T>` or `Deque<T>` | Allocate independent backing storage and copy initialized elements |
 | Registered `Map<K, V>` | Allocate independent table and copy occupied keys and values |
-| Registered `Shared<T>` / `Weak<T>` | Allocate shallow handle wrapper and atomically retain counter via `RetainCopy` |
+| Registered `Shared<T>` / `Weak<T>` | Allocate shallow handle wrapper and atomically retain counter via `RetainCopy` (preserving slot write grants across native lowering) |
 
 Every `CloneTyped` execution is **transactional**:
 
@@ -291,6 +291,7 @@ Every `CloneTyped` execution is **transactional**:
 - Results publish only after every retain succeeds; on any failure, newly allocated storage is released and only the current transaction's retain increments are rolled back.
 - Repeated owned children copy independently; cycles through owned storage are rejected (`CopyFailure::OwnedCycle`), while cycles through `Shared<T>` or references are not traversed.
 - Failure codes (`InvalidStorage`, `OwnedCycle`, `WorkLimit`, `AllocationLimit`, `AllocationFailure`, `RetainRefused`, `RollbackFailure`) never fall back to shallow aliasing.
+- Fixed-width raw memory stores (`store_byte`, `store_i32`, `store_i64` and raw `*ptr = v`) track the addressed slot's fate and enforce local read-only borrow grants natively in Tier 1 AOT as well as Tier 0, rejecting writes through pointers derived from immutable borrows.
 
 ---
 
@@ -355,6 +356,7 @@ Both `RefSlice` and slice consumers (`Unslice`, `SliceLen`, `Subslice`, `SplitAt
 - **Never `transmute` a slice**: `transmute(slice)` reinterprets the 32-byte `FatRef` descriptor bits rather than extracting `slice.ptr`, causing C writes to corrupt the descriptor instead of the buffer.
 - **Accept slices, never raw pointers, in safe wrappers**: safe FFI helpers take `&[Byte]` / `&mut [Byte]` and invoke `.as_ptr()` / `.as_mut_ptr()` inside the wrapper.
 - **Scalars and records are not untyped byte buffers**: never cast `&scalar as &unsafe Byte` or `&record as &unsafe Byte` for a raw `void*` payload — serialize untyped bytes into a packed `[Byte; N]`. For typed C structs, declare `@repr(C)`: pointer field accesses `(*p).field` use the target ABI byte offset, and fixed-signature foreign calls borrowing a concrete `@repr(C)` record of Boolean and integer fields pack its Verum word slots into an aligned C temporary and copy mutable fields back on return.
+- **Mutable out-parameters for raw-pointer aliases**: taking `&mut handle as *mut Handle` on a mutable local or parameter whose type is a raw-pointer alias (such as `type Handle is *mut Byte;` or `PthreadT`) addresses the binding's stack slot rather than the stored pointer value, allowing C out-parameters (`*mut Handle`) to write handles back cleanly in both tiers while preserving immutable borrow checks on `&ptr`.
 
 ### Per-Platform `sockaddr` Layout
 

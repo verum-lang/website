@@ -21,17 +21,17 @@ The four lifecycle states are:
 
 | Status | Meaning | API stability |
 |---|---|---|
-| **🟢 Theorem(v0.1+)** | Implementation complete, mechanised proof attached, tier-aligned test suite green on both `--interp` and `--aot`. | Stable — additions only, no breaking changes inside the major version. |
-| **🟡 Conjecture(v0.1)** | Implementation complete; proof in progress; tests passing in at least one tier. | Stable in spirit — may receive bug-fix breakage if a defect surface forces a rename. |
-| **🟠 Draft(vX)** | Implementation incomplete or partially gated behind feature flags; API may still shift. | Unstable — pin a specific Verum version. |
-| **⚫ Deprecated** | Superseded by another module; kept for source-level compatibility until next major version. | Will be removed — migrate per the deprecation note. |
+| **Theorem** | Implementation complete, mechanised proof attached, tier-aligned test suite green on both `--interp` and `--aot`. | Stable — additions only, no breaking changes inside the major version. |
+| **Conjecture** | Implementation complete; proof in progress; tests passing in at least one tier. | Stable in spirit — may receive bug-fix breakage if a defect surface forces a rename. |
+| **Draft** | Implementation incomplete or partially gated behind feature flags; API may still shift. | Unstable — pin a specific Verum version. |
+| **Deprecated** | Superseded by another module; kept for source-level compatibility until next major version. | Will be removed — migrate per the deprecation note. |
 
 Orthogonal coverage axes:
 
 | Axis | Symbols | Meaning |
 |---|---|---|
 | **Tier** | `--interp` ✓ / `--aot` ✓ | Both tiers exercise the module's public surface; `--interp` is mandatory, `--aot` is "tier-aligned" gate. |
-| **Test coverage** | 🟢 full / 🟡 partial / 🔴 none | "Full" requires `core-tests/<x>/<y>/{unit,property,integration,regression}_test.vr` + `audit.md`. |
+| **Test coverage** | full / partial / none | "Full" requires unit, property, integration, and regression suites under `core-tests/<x>/<y>/`. |
 
 ### `core.mem` per-module status
 
@@ -40,22 +40,22 @@ source file PLUS the test-coverage state in `core-tests/mem/`.
 
 | File | Lifecycle | Tier | Tests | Notes |
 |---|---|---|---|---|
-| `capability.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/capability/` — 4 files + audit |
-| `header.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/header/` — 4 files + audit |
-| `size_class.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/size_class/` — 4 files + audit; uncovered `clz_u64 → ctlz` + PAGE_HEADER_SIZE drift defects (both closed) |
-| `thin_ref.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/thin_ref/` — constructor field round-trips, `.message()` and `.eq()` are covered under the interpreter. Field lookup uses the field name across string-interning namespaces; see audit §8. |
-| `fat_ref.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/fat_ref/` — 4 files + audit (static-shape only) |
-| `hazard.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/hazard/` — live `hazard_stats()`, `force_reclaim_all()`, and `cleanup_thread_hazards()` pass under the interpreter (see audit §8) |
-| `epoch.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/epoch/` — `core-tests/mem/epoch/` — the read and write surface is covered. Epoch advance goes through the same scalar cell and atomic operations that `current_epoch` and the reset helper use, so a test-driven advance and a real one cannot diverge. |
-| `allocator.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/allocator/` — static-shape + live cbgr_alloc round-trip via public `Heap<T>` / `Shared<T>` (audit §A closed); §B realloc-cross-boundary + §C ctx-allocator + §D protocol-impls + §E AllocStats + §F AOT sweep open |
-| `arena.vr` | Theorem | partial | 🟢 full | `core-tests/mem/arena/` — `core-tests/mem/arena/` — the constants, the `ArenaConfig` constructors (`default`, `fixed`, `custom`), a disjointness sweep over the four `ArenaError` variants and the message payload of each are all covered, as is the live allocation lifecycle. |
-| `segment.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/segment/` — Mimalloc-style 32 MiB chunks |
-| `heap.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/heap/` — thread-local fast path; live heap_alloc lifted via public `Heap.new` (audit §B closed); HeapError 7-variant + HeapStats 8-field surface exhausted + From&lt;SegmentError&gt; lift covered (audit §D closed) |
-| `diagnostics.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/diagnostics/` — read-only observer surface |
-| `cap_audit.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/cap_audit/` — capability transition events |
-| `cap_audit_ring.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/cap_audit_ring/` — lock-free SPMC ring |
-| `mem_raw.vr` (in `core.intrinsics.runtime`) | Theorem | `--interp` ✓ · `--aot` ✓ | 🟢 full | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` — see `core-tests/intrinsics/` |
-| `mod.vr` (module root) | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/mod/` — module-root types (`UseAfterFreeError`, `RevocationError`, `CbgrTier`), execution-tier accessors and umbrella re-exports through `mount core.mem.{Name}` have interpreter coverage. The audit records the field-layout and capability-binding checks. |
+| `capability.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/capability/` — capability bits, masks, and attenuation laws |
+| `header.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/header/` — 32-byte `AllocationHeader` layout and generation/epoch accessors |
+| `size_class.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/size_class/` — size-class lookup, alignment, and page-header sizing |
+| `thin_ref.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/thin_ref/` — constructor field round-trips, `.message()`, and `.eq()` are covered under the interpreter |
+| `fat_ref.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/fat_ref/` — 32-byte fat-reference layout and metadata accessors |
+| `hazard.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/hazard/` — live `hazard_stats()`, `force_reclaim_all()`, and `cleanup_thread_hazards()` pass under the interpreter |
+| `epoch.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/epoch/` — the read and write surface is covered; epoch advance shares the same scalar cell and atomic operations as `current_epoch` and the reset helper |
+| `allocator.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/allocator/` — static shapes and live `cbgr_alloc` round-trips via `Heap<T>` / `Shared<T>`; cross-boundary `realloc`, context-allocator, and full AOT sweeps remain partial |
+| `arena.vr` | Theorem | partial | full | `core-tests/mem/arena/` — constants, `ArenaConfig` constructors (`default`, `fixed`, `custom`), `ArenaError` variant payloads, and live allocation lifecycle |
+| `segment.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/segment/` — Mimalloc-style 32 MiB chunks |
+| `heap.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/heap/` — thread-local fast path, live `Heap.new`, `HeapError` variants, `HeapStats` fields, and `From<SegmentError>` conversion |
+| `diagnostics.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/diagnostics/` — read-only observer surface |
+| `cap_audit.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/cap_audit/` — capability transition events |
+| `cap_audit_ring.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/cap_audit_ring/` — lock-free SPMC ring |
+| `mem_raw.vr` (in `core.intrinsics.runtime`) | Theorem | `--interp` ✓ · `--aot` ✓ | full | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` and raw load/store primitives — see `core-tests/intrinsics/` |
+| `mod.vr` (module root) | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/mod/` — module-root types (`UseAfterFreeError`, `RevocationError`, `CbgrTier`), execution-tier accessors, and umbrella re-exports through `mount core.mem.{Name}` |
 
 The dedicated-suite-pending modules are tracked in
 `core-tests/INVENTORY.md`; new modules graduate to `--interp` ✓ · `--aot` ✓
@@ -447,6 +447,11 @@ fn with_global_allocator() -> Result<Int, AllocError> {
     write_byte()
 }
 ```
+
+Fixed-width raw stores (`store_byte`, `store_i32`, `store_i64`, and raw
+`*ptr = value`) track local slot write grants natively in Tier 1 AOT as well as
+Tier 0, refusing writes through pointers derived from read-only borrows while
+preserving retained allocation write grants across `retain_copy`.
 
 ### Slab heap statistics
 

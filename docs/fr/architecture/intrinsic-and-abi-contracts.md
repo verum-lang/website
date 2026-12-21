@@ -4,7 +4,7 @@ title: Contrats d’intrinsèques, de copie de valeurs et d’ABI
 description: Invariants du compilateur et de l’exécutable régissant la distribution d’intrinsèques VBC, les références retournées, la copie de valeurs, les tampons d’octets FFI, l’abaissement multi-cibles et le parcours borné de pile.
 locale: "fr"
 canonicalId: "architecture/intrinsic-and-abi-contracts"
-canonicalSha256: "44d02e282599c275"
+canonicalSha256: "9afd7d6e55d00801"
 slug: "/fr/docs/architecture/intrinsic-and-abi-contracts"
 ---
 
@@ -287,7 +287,7 @@ La transmission de queue de bloc est régie par `ResultDemand` : lorsqu’une ex
 | Tableau fixe `[T; N]` | Copie exactement `N` éléments selon la déclaration d’élément (vérification de l’autorisation de lecture, de l’étendue active, du format et de la longueur exacte) |
 | `List<T>` ou `Deque<T>` enregistré | Alloue un stockage sous-jacent indépendant et copie les éléments initialisés |
 | `Map<K, V>` enregistré | Alloue une table indépendante et copie les clés et valeurs occupées |
-| `Shared<T>` / `Weak<T>` enregistré | Alloue une enveloppe de descripteur superficielle et retient atomiquement le compteur via `RetainCopy` |
+| `Shared<T>` / `Weak<T>` enregistré | Alloue une enveloppe de descripteur superficielle et retient atomiquement le compteur via `RetainCopy` (en préservant les droits d’écriture des emplacements lors de l’abaissement natif) |
 
 Chaque exécution de `CloneTyped` est **transactionnelle** :
 
@@ -295,6 +295,7 @@ Chaque exécution de `CloneTyped` est **transactionnelle** :
 - Les résultats ne sont publiés qu’après réussite de chaque rétention ; en cas d’échec, le stockage nouvellement alloué est libéré et seuls les incréments de rétention de la transaction courante sont annulés.
 - Les enfants détenus répétés sont copiés indépendamment ; les cycles à travers le stockage détenu sont rejetés (`CopyFailure::OwnedCycle`), tandis que les cycles à travers `Shared<T>` ou les références ne sont pas parcourus.
 - Les codes d’échec (`InvalidStorage`, `OwnedCycle`, `WorkLimit`, `AllocationLimit`, `AllocationFailure`, `RetainRefused`, `RollbackFailure`) ne se replient jamais sur un alias superficiel.
+- Les écritures mémoire brutes de largeur fixe (`store_byte`, `store_i32`, `store_i64` et `*ptr = v`) suivent le devenir de l’emplacement adressé et appliquent nativement les autorisations locales d’emprunt en lecture seule en Niveau 1 AOT comme en Niveau 0, en rejetant les écritures via des pointeurs dérivés d’emprunts immuables.
 
 ---
 
@@ -359,6 +360,7 @@ Tant `RefSlice` que les consommateurs de tranches (`Unslice`, `SliceLen`, `Subsl
 - **Ne jamais utiliser `transmute` sur une tranche** : `transmute(slice)` réinterprète les bits du descripteur `FatRef` de 32 octets au lieu d’extraire `slice.ptr`, ce qui provoque la corruption du descripteur par les écritures C au lieu du tampon.
 - **Accepter des tranches, jamais des pointeurs bruts, dans les enveloppes sûres** : les assistants FFI sûrs prennent `&[Byte]` / `&mut [Byte]` et appellent `.as_ptr()` / `.as_mut_ptr()` à l’intérieur de l’enveloppe.
 - **Les scalaires et enregistrements ne sont pas des tampons d’octets non typés** : ne jamais transtyper `&scalar as &unsafe Byte` ou `&record as &unsafe Byte` pour une charge utile `void*` brute — sérialiser les octets non typés dans un `[Byte; N]` compacté. Pour les structures C typées, déclarer `@repr(C)` : les accès aux champs par pointeur `(*p).field` utilisent le décalage d’octets de l’ABI cible, et les appels étrangers à signature fixe empruntant un enregistrement concret `@repr(C)` composé de champs booléens et entiers compactent ses emplacements de mots Verum dans un temporaire C aligné puis recopient les champs mutables au retour.
+- **Paramètres de sortie mutables pour alias de pointeurs bruts** : prendre `&mut handle as *mut Handle` sur une variable locale ou un paramètre mutable dont le type est un alias de pointeur brut (comme `type Handle is *mut Byte;` ou `PthreadT`) adresse l’emplacement de pile de la liaison plutôt que la valeur de pointeur stockée, permettant aux paramètres de sortie C (`*mut Handle`) d’écrire proprement les descripteurs en retour sur les deux niveaux tout en préservant les vérifications d’emprunt immuable sur `&ptr`.
 
 ### Disposition de `sockaddr` par plateforme {#per-platform-sockaddr-layout}
 

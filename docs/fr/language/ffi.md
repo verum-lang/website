@@ -4,7 +4,7 @@ title: FFI
 description: "Documentation Verum : FFI."
 locale: "fr"
 canonicalId: "language/ffi"
-canonicalSha256: "46a0d73dcdeb496d"
+canonicalSha256: "cb82bb6d73c4a653"
 slug: "/fr/docs/language/ffi"
 ---
 
@@ -90,7 +90,7 @@ public fn verum_add(a: Int, b: Int) -> Int {
 }
 ```
 
-Une fonction `@extern("C") pub fn` est émise avec une liaison C. Son nom doit
+Une fonction `@extern("C") public fn` est émise avec une liaison C. Son nom doit
 être un identifiant C valide.
 
 ## Contrats de frontière {#boundary-contracts}
@@ -168,6 +168,14 @@ Ces contrats deviennent des obligations SMT à chaque site d’appel.
 - Le déréférencement est `unsafe`.
 - `null` est une valeur légale ; `ptr.is_null()` effectue la vérification.
 - Aucune protection CBGR — ce sont de pures adresses.
+- **Paramètres de sortie mutables sur alias de pointeurs** : prendre
+  `&mut handle as *mut Handle` sur une variable locale ou un paramètre mutable
+  dont le type est un alias de pointeur brut (comme `type Handle is *mut Byte;`
+  ou `PthreadT`) adresse l’emplacement de pile de la liaison plutôt que la
+  valeur de pointeur stockée. Les fonctions C qui remplissent un paramètre de
+  sortie (`*mut Handle`) écrivent directement le nouveau descripteur dans la
+  liaison de l’appelant en Niveau 0 comme en Niveau 1 AOT, tandis que les
+  emprunts immuables (`&ptr`) continuent d’imposer l’accès en lecture seule.
 
 ## Disposition mémoire {#layout}
 

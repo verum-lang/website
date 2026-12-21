@@ -6,24 +6,20 @@ status: partial
 status_detail: "Відповідність в інтерпретаторі покриває шляхи, пов’язані лише з даними та конструюванням, у підмодулях введення-виведення. Операції read/write/seek для Reader, Writer, Cursor та File залишаються обмеженими диспетчеризацією методів з урахуванням області видимості mount. Живе введення-виведення та виконання процесів потребують окремого тестового покриття з фікстурами."
 status_defects:
   - area: "Протоколи (io.protocols)"
-    summary: "Sink.write / EmptyReader.read / Cursor.read помилково диспетчеризуються до sys_read/sys_write (перекриття простим іменем)"
-  - area: "Протоколи (io.protocols)"
-    summary: "Cursor<T> визначено двічі (protocols.vr + псевдонім у buffer.vr)"
+    summary: "Sink.write / EmptyReader.read / Cursor.read можуть помилково диспетчеризуватися до sys_read/sys_write за перекриття простим іменем"
   - area: "Протоколи (io.protocols)"
     summary: "Оператор `?` для IoResult<T> втрачає StreamError.kind під час поширення Err"
-  - area: "Шляхи (io.path)"
-    summary: "Дрейф рівності Text у PathBuf.push через вкладене поле структури (точкове виправлення для довжини вже внесено; дрейф рівності залишається)"
   - area: "Файли (io.file)"
-    summary: "Живе введення-виведення потребує тимчасового каталогу / інфраструктури фікстур"
+    summary: "Обгортки File.open/read/write для Windows ще не реалізовано (core.io.fs надає обгортки каталогів, метаданих і ReadDir для Windows)"
   - area: "Файлова система (io.fs)"
-    summary: "FileType має лише 4 варіанти (проти 8 у POSIX) — блокові/символьні пристрої, fifo та сокети не виведені"
+    summary: "FileType надає 4 варіанти (File, Dir, Symlink, Unknown), а не всі спеціальні типи файлів POSIX"
   - area: "Процеси (io.process)"
-    summary: "Command.{spawn,output,status} повертають Result<_,Text> замість IoResult<T>; Output.stdout повертає Text, а не байти"
+    summary: "Command.{spawn,output,status} повертають Result<_, Text> замість IoResult<T>; Output.stdout повертає Text, а не сирі байти"
   - area: "Рушій I/O (io.engine)"
-    summary: "IoEngine.new/destroy потребує ізольованої тестової інфраструктури; справжнє асинхронне введення-виведення через engine.poll усе ще в планах"
+    summary: "Асинхронне опитування введення-виведення через IoEngine.poll залишається частковим на різних платформах"
 locale: "uk"
 canonicalId: "stdlib/io"
-canonicalSha256: "c802c2d838714fc3"
+canonicalSha256: "fcb91b212c28c80d"
 slug: "/uk/docs/stdlib/io"
 ---
 
@@ -35,20 +31,20 @@ slug: "/uk/docs/stdlib/io"
 
 | Модуль | Стан | Набір тестів відповідності |
 |---|---|---|
-| `protocols.vr` | **partial** | [core-tests/io/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/protocols) — понад 60 тестів закріплюють 20-варіантний IoErrorKind, StreamError, SeekFrom, стабільну для POSIX таблицю errno, IoResult. 11 позначено @ignore через диспетчеризацію методів Reader/Writer/Cursor (#io-1). |
-| `buffer.vr` | **partial** | [core-tests/io/buffer](https://github.com/verum-lang/verum/tree/main/core-tests/io/buffer) — константи (DEFAULT_BUF_CAPACITY=8192, MIN_BUF_CAPACITY=64) + конструювання FdReader, BufferCursor, BufReader, BufWriter. 7 позначено @ignore через поверхню методів (#io-1). |
-| `path.vr` | **partial** | [core-tests/io/path](https://github.com/verum-lang/verum/tree/main/core-tests/io/path) — понад 40 тестів закріплюють незмінну поверхню Path (parent, file_name, file_stem, extension, starts_with, ends_with, strip_prefix), 5-варіантний Component, конструювання PathBuf. Змінна поверхня PathBuf (push/pop/set_extension) частково обмежена #io-4. |
-| `stdio.vr` | **partial** | [core-tests/io/stdio](https://github.com/verum-lang/verum/tree/main/core-tests/io/stdio) — фабричні функції (stdin/stdout/stderr), конструювання блокувань, print/println/eprint/eprintln (наживо, без паніки). Методи читання/запису обмежені #io-1. |
-| `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — константи O_* (POSIX-стабільні значення), текучий будівник OpenOptions, фабрика File.options. Файлове введення-виведення обмежене #io-1 + #io-8 (інфраструктура тимчасових каталогів). |
-| `fs.vr` | **partial** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) — 4-варіантний FileType + предикати, двостороннє перетворення режиму Permissions. Живі операції ФС обмежені #io-1 + #io-8. |
-| `process.vr` | **partial** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) — 3-варіантний Stdio, ExitStatus поверх кодування POSIX waitpid, текучий будівник Command. Живе породження процесів обмежене #io-1 + #io-8. |
+| `protocols.vr` | **partial** | [core-tests/io/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/protocols) — покрито `IoErrorKind` (20 варіантів), `StreamError`, `SeekFrom`, відповідність POSIX `errno` та `IoResult`; частина викликів методів протоколів залишається обмеженою перекриттям простими іменами. |
+| `buffer.vr` | **partial** | [core-tests/io/buffer](https://github.com/verum-lang/verum/tree/main/core-tests/io/buffer) — константи місткості буфера (`DEFAULT_BUF_CAPACITY=8192`, `MIN_BUF_CAPACITY=64`) і конструювання `FdReader`, `BufferCursor` (`Cursor<T>`), `BufReader`, `BufWriter`. |
+| `path.vr` | **partial** | [core-tests/io/path](https://github.com/verum-lang/verum/tree/main/core-tests/io/path) — незмінна поверхня `Path` (`parent`, `file_name`, `file_stem`, `extension`, `starts_with`, `ends_with`, `strip_prefix`), варіанти `Component`, а також конструювання `PathBuf` і мутація `push`. |
+| `stdio.vr` | **partial** | [core-tests/io/stdio](https://github.com/verum-lang/verum/tree/main/core-tests/io/stdio) — фабричні функції (`stdin`/`stdout`/`stderr`), обгортки блокувань і `print`/`println`/`eprint`/`eprintln`; обгортки блокувань поки не забезпечують взаємного виключення. |
+| `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — константи `O_*`, текучий будівник `OpenOptions` і фабрика `File.options`; обгортки відкриття/читання/запису файлів для Windows ще не реалізовано. |
+| `fs.vr` | **partial** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) — `FileType` (4 варіанти), двостороннє перетворення режиму `Permissions`, а також операції каталогів, метаданих і `ReadDir` для POSIX і Windows. |
+| `process.vr` | **partial** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) — `Stdio` (3 варіанти), `ExitStatus` поверх кодування POSIX `waitpid` і текучий будівник `Command`. |
 | `async_protocols.vr` | **partial** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — конструювання майбутніх значень читання, запису та скидання буфера. Опитування запису покриває стани очікування, часткового прогресу, завершення та помилок введення-виведення. |
-| `engine.vr` | **partial** | [core-tests/io/engine](https://github.com/verum-lang/verum/tree/main/core-tests/io/engine) — константи місткості + закони прапорців IoEvent Read/Write/ReadWrite. Життєвий цикл рушія обмежений #io-16 (ізольована тестова інфраструктура). |
-| `mod.vr` | **partial** | [core-tests/io/mod](https://github.com/verum-lang/verum/tree/main/core-tests/io/mod) — перевірено псевдонім IoError = StreamError; досяжність IoErrorKind / SeekFrom / IoResult / функції print через `core.io.*`. |
+| `engine.vr` | **partial** | [core-tests/io/engine](https://github.com/verum-lang/verum/tree/main/core-tests/io/engine) — константи місткості та закони прапорців `IoEvent` `Read`/`Write`/`ReadWrite`. |
+| `mod.vr` | **partial** | [core-tests/io/mod](https://github.com/verum-lang/verum/tree/main/core-tests/io/mod) — псевдонім `IoError` для `StreamError` і досяжність `IoErrorKind` / `SeekFrom` / `IoResult` / `print` через `core.io.*`. |
 
 | Вихідний файл | Що в ньому |
 |---|---|
-| `protocols.vr` | протоколи `Read`, `Write`, `Seek`, `BufRead`; `StreamError`, `IoErrorKind` (20 варіантів), `IoResult<T>`, `SeekFrom`; `EmptyReader`, `ByteRepeat`, `Sink`, `Cursor<T>`, `Chain`, `Take`; `BytesIter`, `LinesIter`, `SplitIter` |
+| `protocols.vr` | протоколи `Read`, `Write`, `Seek`, `BufRead`; `StreamError`, `IoErrorKind` (20 варіантів), `IoResult<T>`, `SeekFrom`; `EmptyReader`, `ByteRepeat`, `Sink`, `Chain`, `Take`; `BytesIter`, `LinesIter`, `SplitIter` |
 | `async_protocols.vr` | `AsyncRead`, `AsyncWrite`, `AsyncBufRead`; `ReadFuture<R>`, `WriteFuture<W>`, `FlushFuture<W>`; `read_async`, `write_async`, `flush_async` |
 | `file.vr` | `File`, `OpenOptions`, `BufReader`, `BufWriter`; `O_RDONLY`/`O_WRONLY`/`O_RDWR`/`O_CREAT`/`O_EXCL`/`O_TRUNC`/`O_APPEND`; `read`, `read_to_string`, `write`, `write_bytes` |
 | `stdio.vr` | `Stdin`, `Stdout`, `Stderr` (та блокування); `print`/`println`/`eprint`/`eprintln`; `read_line`, `read_int`, `read_float` |
@@ -340,7 +336,7 @@ const MIN_BUF_CAPACITY: Int = 64;
 
 ```verum
 BufferCursor.new(inner: T) -> BufferCursor<T>
-// `Cursor<T>` є псевдонімом для `BufferCursor<T>` (див. відкритий дефект §1 — колізія псевдонімів із Cursor у protocols.vr).
+// `Cursor<T>` є канонічним псевдонімом для `BufferCursor<T>` у `core.io.buffer`.
 c.position() -> Int
 c.set_position(pos: Int)
 c.get_ref() / c.get_mut() / c.into_inner()
@@ -361,7 +357,7 @@ r.raw_fd() -> Int
 // який усередині забезпечує повторні спроби за EINTR.
 ```
 
-### Ідіоматична порядкова обробка (після #io-1) {#idiomatic-line-processing-post-io-1}
+### Ідіоматична порядкова обробка {#idiomatic-line-processing-post-io-1}
 
 > **Відкритий дефект — цей шаблон аварійно завершується під AOT.** Перевірено
 > на `docs/by-example/19-file-io`: інтерпретатор виводить кожен рядок, а
@@ -398,7 +394,7 @@ stdin() -> Stdin
 stdout() -> Stdout
 stderr() -> Stderr
 
-// Блокування (наразі маркер-заглушка — без фактичного взаємного виключення, див. задачу #io-7):
+// Блокування (наразі маркер-заглушка — не забезпечує взаємного виключення):
 stdin().lock() -> StdinLock
 stdout().lock() -> StdoutLock
 stderr().lock() -> StderrLock
@@ -479,16 +475,6 @@ pb.set_extension(ext: &Text) -> Bool
 pb.clear() / pb.reserve(additional: Int)
 pb.capacity() -> Int
 ```
-
-> **Відкритий дефект** (#io-4): `PathBuf.push` відносного компонента має
-> дрейф рівності `Text` після конкатенації роздільника й суфікса. Вміст
-> байтів коректний (довжина 15 для `/home/user` + `docs`), але
-> пряме `Text.eq` між формою, побудованою через `push`, і формою з літерала
-> не проходить — імовірно, через інваріант `Text` (стан вбудованого малого рядка або
-> кеш гешу), який не зберігається в ланцюжку `push`/`push_str` через вкладений
-> доступ до поля структури. Точкове виправлення для довжини вже внесено (було 28 →
-> тепер 15); дрейф рівності зафіксовано в
-> [`core-tests/io/path/regression_test.vr §A`](https://github.com/verum-lang/verum/blob/main/core-tests/io/path/regression_test.vr).
 
 ### `Component` {#component}
 
@@ -659,10 +645,9 @@ c.status() -> Result<ExitStatus, Text>
 c.spawn() -> Result<Child, Text>
 ```
 
-> **Відкритий дефект** (#io-13): `Command` повертає `Result<_, Text>`, а не
-> `IoResult<_>` — через це втрачається структурована інформація `IoErrorKind`, яку
-> несе решта `core.io`. Переведення на `IoResult<T>` заплановано в майбутньому
-> релізі.
+> **Відоме обмеження:** `Command` наразі повертає `Result<_, Text>` замість
+> `IoResult<_>`, через що втрачаються структуровані значення `IoErrorKind`, які
+> несе решта `core.io`.
 
 ### `Child` {#child}
 
@@ -721,17 +706,14 @@ e.is_valid() -> Bool
 type EmptyReader is ();              // завжди 0 байтів
 type ByteRepeat is { byte: Byte };   // нескінченно повертає заданий байт
 type Sink is ();                     // записувач, що відкидає весь увід
-type Cursor<T> is { inner: T, pos: Int };  // Read/Write/Seek у пам'яті
 
 empty_reader() -> EmptyReader
 repeat_byte(byte: Byte) -> ByteRepeat
 sink() -> Sink
 ```
 
-> **Відкритий дефект** (#io-2): `Cursor<T>` також визначено в `buffer.vr`
-> через псевдонім `Cursor<T> = BufferCursor<T>`. Розв’язання за принципом «хто перший»
-> у точці `mount` мовчки обирає одне визначення замість іншого.
-> Тактичне обхідне рішення: імпортуйте безпосередньо з одного конкретного шляху.
+Курсор у пам’яті `Cursor<T>` канонічно визначено в `core.io.buffer` як
+`public type Cursor<T> is BufferCursor<T>;` і реекспортовано з `core.io`.
 
 ### Читачі-адаптери {#adapter-readers}
 
@@ -754,34 +736,33 @@ type SplitIter<R: BufRead>;          // Iterator<IoResult<List<Byte>>>
 
 ---
 
-## Відкриті дефекти {#open-defects}
+## Відомі обмеження {#open-defects}
 
-Наведені нижче класи дефектів відстежуються в `core-tests/io/<sub>/audit.md`:
+Наразі для `core.io` діють такі обмеження:
 
-| Тег | Назва | Масштаб |
-|---|---|---|
-| #io-1 | `lookup_function` із урахуванням області видимості `mount` для диспетчеризації методів | кодогенерація VBC, 3–5 днів; блокує диспетчеризацію методів Read/Write/Seek/BufRead для типів, визначених у `protocols.vr` |
-| #io-2 | Дедуплікація `Cursor<T>` між `protocols.vr` і `buffer.vr` | рефакторинг стандартної бібліотеки, 0.5 дня після #io-1 |
-| #io-4 | Дрейф рівності `Text` у `PathBuf.push` через вкладене поле структури | часткове точкове виправлення вже внесено; глибша робота в кодогенерації VBC, 2–3 дні |
-| #io-5 | Ризик переплутування символів і байтів для завершального роздільника в `Path.file_name` | стандартна бібліотека, 0.5 дня |
-| #io-7 | Справжнє виключне блокування для `Stdin.lock` / `Stdout.lock` / `Stderr.lock` | стандартна бібліотека, 1–2 дні |
-| #io-8 | Інфраструктура тимчасових каталогів / фікстур у `core-tests` | інфраструктура, 1 день |
-| #io-9 | Відображення прапорців відкриття Windows (`O_BINARY` тощо) | стандартна бібліотека, 0.5 дня |
-| #io-10 | Рішення щодо розширення `FileType` до 8 типів POSIX | дизайн API |
-| #io-11 | Реалізація `Permissions` для Windows | стандартна бібліотека, 1–2 дні |
-| #io-12 | Сирі аксесори `Output.stdout_bytes` / `stderr_bytes` | стандартна бібліотека, 0.5 дня |
-| #io-13 | Переведення `Command.{spawn,output,status}` на `IoResult<T>` | стандартна бібліотека, 1 день |
-| #io-14 | Повний 32-бітний код виходу Windows у `ExitStatus` | стандартна бібліотека, 0.5 дня |
-| #io-15 | Справжнє асинхронне введення-виведення через io_uring / kqueue / IOCP | `core.io.engine`, 1–2 тижні |
-| #io-16 | Ізольована тестова інфраструктура для `IoEngine` | інфраструктура, 1 день |
+| Область | Поточне обмеження |
+|---|---|
+| Диспетчеризація методів протоколів | Перекриття простими іменами може призводити до помилкової диспетчеризації методів `Read`/`Write`/`Seek`/`BufRead` на адаптерах із `protocols.vr` (`EmptyReader`, `Sink`). |
+| `Path.file_name` | Завершальні роздільники шляху потребують обережної обробки на межах символів і байтів. |
+| Блокування стандартних потоків | `Stdin.lock`, `Stdout.lock` і `Stderr.lock` наразі працюють як маркерні обгортки без взаємного виключення. |
+| `FileType` | Надає чотири варіанти (`File`, `Dir`, `Symlink`, `Unknown`), без спеціальних типів файлів POSIX (пристрої, FIFO, сокети). |
+| `Command` / `Output` | `Command.{spawn, output, status}` повертають `Result<_, Text>` замість `IoResult<T>`, а `Output.stdout`/`stderr` повертають `Text` замість сирих байтів. |
+| `ExitStatus` (Windows) | Використовує POSIX-кодування статусу `waitpid` замість повних 32-бітних кодів завершення Windows. |
+| `IoEngine` | Кросплатформне асинхронне мультиплексування введення-виведення (`io_uring` / `kqueue` / IOCP) залишається частковим. |
 
-:::danger{title="Файлове введення-виведення на Windows не реалізовано"}
+:::danger{title="Файлове введення-виведення `File` для Windows ще не реалізовано"}
 
-Два наведені вище рядки для Windows (#io-9 відображення прапорців відкриття, #io-11 права доступу) звучать як завершальні штрихи над робочим портом. Це не так. **Файлового рівня для Windows немає взагалі**, і цю кількість легко перевірити: `core/sys/windows/kernel32.vr` оголошує загалом **три** обгортки `public fn safe_*`, з яких рівно одна — `safe_close` — є файловою операцією. `open`, `read`, `write`, `lseek`, `fstat`, `fsync`, `ftruncate` та `dup` не мають обгортки для виклику, і ні `core/io/file.vr`, ні `core/io/fs.vr` не можуть їх прив’язати. Блок `mount` із `@cfg(target_os = "windows")` у `file.vr` прив’язує `safe_close`, `Stat` і константи прапорців — і більше нічого. Відповідний блок у `fs.vr` прив’язує одне ім’я `GetFileAttributesW` — сире `extern`-оголошення без тіла — і потім ніколи його не викликає, тож уся поверхня файлової системи Windows зводиться до одного `mount` однієї функції, до якої ніщо не звертається.
+Хоча розбір шляхів `Path` / `PathBuf` працює на всіх платформах, а `core/io/fs.vr`
+прив’язує операції каталогів, метаданих, видалення, перейменування, жорстких
+посилань, канонізації, поточного каталогу та `ReadDir` у Windows через
+`core.sys.windows.kernel32`, **`core/io/file.vr` ще не надає обгорток
+`File.open`, `read`, `write`, `seek` і `sync` для Windows**. На Windows
+`core/io/file.vr` наразі прив’язує лише `safe_close`, `Stat` і константи початку
+відліку позиціонування.
 
-Усе на цій сторінці, що описує файли, каталоги та шляхи, стосується **Linux та macOS**. Розбір шляхів — `Path`, `PathBuf`, `Prefix`, `MAIN_SEPARATOR` — є чистою роботою з текстом і справді працює всюди, саме тому наведені вище написання для Windows є реальними. Відкриття файлу — ні.
-
-Це зазначено тут прямо, а не залишено на здогад із таблиці прогалин, оскільки читач, який випустить код під Windows, покладаючись на оцінку «0.5 дня» для #io-9, дізнається правду вже під час виконання.
+Тому операції з файловими дескрипторами (`File.open`, `File.create`,
+`OpenOptions.open`, `read_to_string`, `write`) зараз орієнтовані на **Linux і
+macOS**.
 
 :::
 

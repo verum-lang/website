@@ -4,7 +4,7 @@ title: Getaggte Literale
 description: "Zur Kompilierzeit validierte Literale — sql#, json#, rx#, url#, d# und mehr."
 locale: "de"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "4623b0bc67222724"
+canonicalSha256: "5e6bc2e21c7a3f0a"
 slug: "/de/docs/language/tagged-literals"
 ---
 
@@ -182,19 +182,25 @@ Nicht vorhanden: `csv` → `CsvData`, `cypher` → `CypherQuery`, **`d`/`date` �
 `Urn`, `xpath` → `XPathExpr`.
 
 Vorhanden und als Typen nutzbar: `Regex`, `GlobPattern`, `JsonPath`,
-`JsonValue`, `PathBuf`, `Url`, `Uuid`, `Duration` — aber das Literal
-speichert zur Laufzeit für jeden Tag eine einfache Zeichenkette, sodass ein Methodenaufruf darauf
-gegen ein `Text` dispatcht wird. Die Regex-Seite enthält die gemessene
-Konsequenz, einschließlich eines Aufrufs, der stillschweigend die falsche Frage beantwortet,
-und eines, der abstürzt.
+`JsonValue`, `PathBuf`, `Url`, `Uuid`, `Duration` und `ShellCommand`.
+Im Gegensatz zu den übrigen Tags — die zur Laufzeit derzeit eine einfache
+Zeichenkette speichern, sodass Methodenaufrufe gegen `Text` dispatcht werden —
+wird **`sh#"..."` direkt in `core.shell.command.ShellCommand` abgesenkt**
+(`ShellCommand.new(...)`), mit automatischem POSIX-Escaping für `${expr}` über
+`Escaper.posix` und expliziten unescapten Einfügungen `$unsafe{expr}` sowohl in
+Stufe 0 als auch in Stufe 1 AOT (siehe
+[Skriptmodus → `sh#`-Literale](/de/docs/getting-started/script-mode#top-level-statements)).
+Für die anderen Tags dokumentiert die Regex-Seite das derzeitige
+Klartext-Verhalten.
 
 Die beiden Hälften des Compilers widersprechen sich zudem bei `url#`: Eine Tabelle
 nennt `Url`, eine andere `Uri`, und `Uri` ist nirgendwo deklariert — der
 Prüfer meldet eine fehlende Methode „for type `Uri`“ auf einem Typ, der
 nicht existiert.
 
-Betrachten Sie diese Seite als die vorgesehene Oberfläche. Für alles, was Sie heute ausführen,
-konstruieren Sie Werte über den eigenen Konstruktor des jeweiligen Typs.
+Mit Ausnahme von `sh#"..."` betrachten Sie das folgende Tag-Verzeichnis als die
+vorgesehene Oberfläche und konstruieren typisierte Werte bei der Ausführung über
+den eigenen Konstruktor des jeweiligen Typs.
 :::
 
 ### Bezeichner {#identifiers}
@@ -254,7 +260,7 @@ tensor#"..."                  → Tensor
 ### Code / Skript {#code-script}
 
 ```verum
-sh#"..."                      → ShellCmd
+sh#"..."                      → ShellCommand  // POSIX-Escaping `${expr}` + `$unsafe{expr}`-Einfügung
 css#"..."                     → CssDoc
 lua#"..."                     → LuaScript
 asm#"..."                     → AsmBlock

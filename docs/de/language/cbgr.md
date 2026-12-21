@@ -4,7 +4,7 @@ title: CBGR
 description: "Verum-Dokumentation: CBGR."
 locale: "de"
 canonicalId: "language/cbgr"
-canonicalSha256: "8f6be8a814e256b6"
+canonicalSha256: "7cf4a0c3fd024afb"
 slug: "/de/docs/language/cbgr"
 ---
 
@@ -150,10 +150,12 @@ sodass das Weitergeben einer Capability keine Zeremonie erfordert —
 übergeben Sie einfach den Wert. Das Erwerben einer Capability wird
 abgewiesen: „eine Capability kann abgegeben, niemals erworben werden“.
 
-(Bis zu diesem Zeitpunkt wurde auch die Einschränkung abgewiesen, und
-zwar mit der Meldung für die Erweiterung. Es gibt keine Methode
-`db.readonly()`; die Abschwächung erfolgt beim Aufruf aus der
-deklarierten Capability-Menge des Parameters.)
+Es gibt keine Methode `db.readonly()`; die Abschwächung erfolgt direkt am
+Aufrufspunkt aus der deklarierten Capability-Menge des Parameters. Lokale
+Nur-Lese-Borrow-Berechtigungen werden auch bei rohen Schreibvorgängen fester
+Breite (`store_byte`, `store_i32`, `store_i64` und rohem `*ptr = value`) nativ
+durchgesetzt, sodass ein aus einer unveränderlichen Ausleihe abgeleiteter
+Zeiger den Schreibschutz nicht umgehen kann.
 
 ## Wann die Prüfung entfällt {#when-the-check-is-elided}
 

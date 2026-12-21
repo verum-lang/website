@@ -5,7 +5,7 @@ description: "CBGR (ссылки с поколениями и возможнос
 status: partial
 locale: "ru"
 canonicalId: "stdlib/mem"
-canonicalSha256: "37eccb76aafd36ba"
+canonicalSha256: "4c2b578d91e22857"
 slug: "/ru/docs/stdlib/mem"
 ---
 
@@ -19,17 +19,17 @@ slug: "/ru/docs/stdlib/mem"
 
 | Статус | Значение | Стабильность API |
 |---|---|---|
-| **🟢 Theorem(v0.1+)** | Реализация завершена, приложено механизированное доказательство, согласованный по уровням набор тестов проходит и на `--interp`, и на `--aot`. | Стабильный — только добавления, без критических изменений в пределах мажорной версии. |
-| **🟡 Conjecture(v0.1)** | Реализация завершена; доказательство в работе; тесты проходят как минимум на одном уровне. | По сути стабильный — возможны несовместимые изменения при исправлении ошибок, если дефект вынуждает переименовать сущность. |
-| **🟠 Draft(vX)** | Реализация не завершена или частично скрыта за флагами возможностей; API ещё может измениться. | Нестабильный — фиксируйте конкретную версию Verum. |
-| **⚫ Deprecated** | Заменён другим модулем; сохранён для совместимости на уровне исходного кода до следующей мажорной версии. | Будет удалён — выполните миграцию согласно примечанию об устаревании. |
+| **Theorem** | Реализация завершена, приложено механизированное доказательство, согласованный по уровням набор тестов проходит и на `--interp`, и на `--aot`. | Стабильный — только добавления, без критических изменений в пределах мажорной версии. |
+| **Conjecture** | Реализация завершена; доказательство в работе; тесты проходят как минимум на одном уровне. | По сути стабильный — возможны несовместимые изменения при исправлении ошибок, если дефект вынуждает переименовать сущность. |
+| **Draft** | Реализация не завершена или частично скрыта за флагами возможностей; API ещё может измениться. | Нестабильный — фиксируйте конкретную версию Verum. |
+| **Deprecated** | Заменён другим модулем; сохранён для совместимости на уровне исходного кода до следующей мажорной версии. | Будет удалён — выполните миграцию согласно примечанию об устаревании. |
 
 Ортогональные оси покрытия:
 
 | Ось | Обозначения | Значение |
 |---|---|---|
 | **Уровень** | `--interp` ✓ / `--aot` ✓ | Оба уровня задействуют публичный интерфейс модуля; `--interp` обязателен, `--aot` — «согласованная по уровням» проверка. |
-| **Покрытие тестами** | 🟢 full / 🟡 partial / 🔴 none | Статус «Full» требует наличия `core-tests/<x>/<y>/{unit,property,integration,regression}_test.vr` + `audit.md`. |
+| **Покрытие тестами** | full / partial / none | Статус «Full» требует наличия наборов unit-, property-, integration- и regression-тестов в `core-tests/<x>/<y>/`. |
 
 ### Статус по подмодулям `core.mem` {#core-mem-per-module-status}
 
@@ -37,22 +37,22 @@ slug: "/ru/docs/stdlib/mem"
 
 | Файл | Жизненный цикл | Уровень | Тесты | Примечания |
 |---|---|---|---|---|
-| `capability.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/capability/` — 4 файла + аудит |
-| `header.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/header/` — 4 файла + аудит |
-| `size_class.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/size_class/` — 4 файла + аудит; выявлены дефекты `clz_u64 → ctlz` + рассинхронизация PAGE_HEADER_SIZE (оба закрыты) |
-| `thin_ref.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/thin_ref/` — передача полей в конструктор и обратно, `.message()` и `.eq()` покрыты под интерпретатором. Поиск поля использует имя поля между пространствами имён интернирования строк; см. раздел 8 аудита. |
-| `fat_ref.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/fat_ref/` — 4 файла + аудит (только статическая форма) |
-| `hazard.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/hazard/` — реальные вызовы `hazard_stats()`, `force_reclaim_all()` и `cleanup_thread_hazards()` проходят под интерпретатором (см. раздел 8 аудита) |
-| `epoch.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/epoch/` — `core-tests/mem/epoch/` — поверхность чтения и записи покрыта. Продвижение эпохи проходит через ту же скалярную ячейку и атомарные операции, что используют `current_epoch` и вспомогательная функция сброса, поэтому тестовое и реальное продвижение не могут расходиться. |
-| `allocator.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/allocator/` — статическая форма + реальный цикл cbgr_alloc через публичные `Heap<T>` / `Shared<T>` (раздел §A аудита закрыт); §B realloc-cross-boundary + §C ctx-allocator + §D protocol-impls + §E AllocStats + §F AOT sweep открыты |
-| `arena.vr` | Theorem | partial | 🟢 full | `core-tests/mem/arena/` — `core-tests/mem/arena/` — константы, конструкторы `ArenaConfig` (`default`, `fixed`, `custom`), проверка непересечения четырёх вариантов `ArenaError` и полезная нагрузка сообщения каждого из них полностью покрыты, как и реальный жизненный цикл аллокации. |
-| `segment.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/segment/` — фрагменты по 32 МиБ в стиле Mimalloc |
-| `heap.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/heap/` — локальный для потока быстрый путь; реальный heap_alloc поднят через публичный `Heap.new` (раздел §B аудита закрыт); 7 вариантов HeapError + все 8 полей HeapStats + подъём From&lt;SegmentError&gt; покрыты (раздел §D аудита закрыт) |
-| `diagnostics.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/diagnostics/` — интерфейс наблюдателя только для чтения |
-| `cap_audit.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/cap_audit/` — события переходов возможностей |
-| `cap_audit_ring.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/cap_audit_ring/` — неблокирующий SPMC-кольцевой буфер |
-| `mem_raw.vr` (в `core.intrinsics.runtime`) | Theorem | `--interp` ✓ · `--aot` ✓ | 🟢 full | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` — см. `core-tests/intrinsics/` |
-| `mod.vr` (корень модуля) | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/mod/` — типы корня модуля (`UseAfterFreeError`, `RevocationError`, `CbgrTier`), методы доступа к уровню исполнения и зонтичные реэкспорты через `mount core.mem.{Name}` покрыты под интерпретатором. Аудит фиксирует проверки раскладки полей и привязки возможностей. |
+| `capability.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/capability/` — биты полномочий, маски и законы ослабления |
+| `header.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/header/` — 32-байтовая раскладка `AllocationHeader` и методы доступа к поколению и эпохе |
+| `size_class.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/size_class/` — поиск класса размера, выравнивание и размер заголовка страницы |
+| `thin_ref.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/thin_ref/` — передача полей в конструктор и обратно, `.message()` и `.eq()` покрыты под интерпретатором |
+| `fat_ref.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/fat_ref/` — 32-байтовая раскладка широкой ссылки и методы доступа к метаданным |
+| `hazard.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/hazard/` — реальные вызовы `hazard_stats()`, `force_reclaim_all()` и `cleanup_thread_hazards()` проходят под интерпретатором |
+| `epoch.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/epoch/` — поверхность чтения и записи покрыта; продвижение эпохи использует ту же скалярную ячейку и атомарные операции, что `current_epoch` и вспомогательная функция сброса |
+| `allocator.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/allocator/` — статические формы и реальный цикл `cbgr_alloc` через `Heap<T>` / `Shared<T>`; межграничный `realloc`, контекстный аллокатор и полные AOT-прогоны остаются частичными |
+| `arena.vr` | Theorem | partial | full | `core-tests/mem/arena/` — константы, конструкторы `ArenaConfig` (`default`, `fixed`, `custom`), полезная нагрузка вариантов `ArenaError` и реальный жизненный цикл аллокации |
+| `segment.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/segment/` — фрагменты по 32 МиБ в стиле Mimalloc |
+| `heap.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/heap/` — локальный для потока быстрый путь, реальный `Heap.new`, варианты `HeapError`, поля `HeapStats` и преобразование `From<SegmentError>` |
+| `diagnostics.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/diagnostics/` — интерфейс наблюдателя только для чтения |
+| `cap_audit.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/cap_audit/` — события переходов возможностей |
+| `cap_audit_ring.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/cap_audit_ring/` — неблокирующий SPMC-кольцевой буфер |
+| `mem_raw.vr` (в `core.intrinsics.runtime`) | Theorem | `--interp` ✓ · `--aot` ✓ | full | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` и сырые примитивы чтения/записи — см. `core-tests/intrinsics/` |
+| `mod.vr` (корень модуля) | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/mod/` — типы корня модуля (`UseAfterFreeError`, `RevocationError`, `CbgrTier`), методы доступа к уровню исполнения и зонтичные реэкспорты через `mount core.mem.{Name}` |
 
 Модули, для которых ожидаются отдельные наборы тестов, отслеживаются в `core-tests/INVENTORY.md`; новые модули переходят в статус `--interp` ✓ · `--aot` ✓ после добавления всех четырёх тестовых файлов **и** закрытия всех отложенных пунктов аудита на обоих уровнях.
 
@@ -367,6 +367,8 @@ fn with_global_allocator() -> Result<Int, AllocError> {
     write_byte()
 }
 ```
+
+Сырые записи фиксированной ширины (`store_byte`, `store_i32`, `store_i64` и сырое `*ptr = value`) нативно отслеживают локальные права записи слота как на Уровне 1 AOT, так и на Уровне 0, отклоняя запись через указатели, полученные из заимствований только для чтения, и сохраняя права записи удерживаемых аллокаций при `retain_copy`.
 
 ### Статистика слэб-кучи {#slab-heap-statistics}
 

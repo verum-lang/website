@@ -6,24 +6,20 @@ status: partial
 status_detail: "インタプリタの適合性テストでは、I/O サブモジュール全体におけるデータのみのパスと構築パスをカバーしています。Reader、Writer、Cursor、および File の read/write/seek は、マウントスコープを考慮したメソッドディスパッチの制限を依然として受けています。実 I/O およびプロセス実行には個別のフィクスチャによるカバレッジが必要です。"
 status_defects:
   - area: "io.protocols"
-    summary: "Sink.write / EmptyReader.read / Cursor.read が sys_read/sys_write に誤ディスパッチする（bare-name シャドウ）"
-  - area: "io.protocols"
-    summary: "Cursor<T> が二重定義されている（protocols.vr + buffer.vr のエイリアス）"
+    summary: "Sink.write / EmptyReader.read / Cursor.read は bare-name シャドウにより sys_read/sys_write に誤ディスパッチする場合がある"
   - area: "io.protocols"
     summary: "IoResult<T> に対する `?` 演算子が Err 伝播時に StreamError.kind を失う"
-  - area: "io.path"
-    summary: "ネストされた構造体フィールド経由の PathBuf.push で Text 等価性のドリフトが発生する（長さに対する局所修正は適用済み、eq ドリフトは残存）"
   - area: "io.file"
-    summary: "実 I/O には一時ディレクトリ / フィクスチャハーネスが必要"
+    summary: "Windows 向け File.open/read/write ラッパーは未実装（core.io.fs が Windows 向けディレクトリ・メタデータ・ReadDir ラッパーを提供）"
   - area: "io.fs"
-    summary: "FileType に 4 バリアントしかない（POSIX 8 種に対してブロック/キャラクタデバイス/FIFO/ソケットが未公開）"
+    summary: "FileType は POSIX 特殊ファイル種別全体ではなく 4 バリアント（File、Dir、Symlink、Unknown）を公開"
   - area: "io.process"
-    summary: "Command.{spawn,output,status} が IoResult<T> ではなく Result<_,Text> を返し、Output.stdout がバイト列ではなく Text を返す"
+    summary: "Command.{spawn,output,status} は IoResult<T> ではなく Result<_, Text> を返し、Output.stdout は生バイト列ではなく Text を返す"
   - area: "io.engine"
-    summary: "IoEngine.new/destroy にはサンドボックス化されたテストハーネスが必要であり、engine.poll による真の非同期 I/O は計画段階のまま"
+    summary: "IoEngine.poll による非同期 I/O ポーリングはプラットフォーム間で引き続き部分的"
 locale: "ja"
 canonicalId: "stdlib/io"
-canonicalSha256: "c802c2d838714fc3"
+canonicalSha256: "fcb91b212c28c80d"
 slug: "/ja/docs/stdlib/io"
 ---
 
@@ -35,20 +31,20 @@ slug: "/ja/docs/stdlib/io"
 
 | モジュール | ステータス | 適合性スイート |
 |---|---|---|
-| `protocols.vr` | **partial** | [core-tests/io/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/protocols) — 60 件以上のテストで IoErrorKind の 20 バリアント、StreamError、SeekFrom、POSIX 安定 errno テーブル、IoResult を固定検証。Reader/Writer/Cursor のメソッドディスパッチ（#io-1）により 11 件が @ignore。 |
-| `buffer.vr` | **partial** | [core-tests/io/buffer](https://github.com/verum-lang/verum/tree/main/core-tests/io/buffer) — 定数（DEFAULT_BUF_CAPACITY=8192、MIN_BUF_CAPACITY=64）および FdReader、BufferCursor、BufReader、BufWriter の構築をテスト。メソッドサーフェス（#io-1）により 7 件が @ignore。 |
-| `path.vr` | **partial** | [core-tests/io/path](https://github.com/verum-lang/verum/tree/main/core-tests/io/path) — 40 件以上のテストで Path のイミュータブルなサーフェス（parent、file_name、file_stem、extension、starts_with、ends_with、strip_prefix）、Component の 5 バリアント、PathBuf の構築を固定検証。PathBuf のミュータブルなサーフェス（push/pop/set_extension）は #io-4 により一部制限。 |
-| `stdio.vr` | **partial** | [core-tests/io/stdio](https://github.com/verum-lang/verum/tree/main/core-tests/io/stdio) — ファクトリ関数（stdin/stdout/stderr）、ロック構築、print/println/eprint/eprintln（実動作、パニックなし）。read/write メソッドは #io-1 により制限。 |
-| `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — O_* 定数（POSIX 安定値）、OpenOptions 流暢ビルダー、File.options ファクトリ。ファイル I/O は #io-1 + #io-8（一時ディレクトリハーネス）により制限。 |
-| `fs.vr` | **partial** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) — FileType 4 バリアント + 述語、Permissions モードのラウンドトリップ。実ファイルシステム操作は #io-1 + #io-8 により制限。 |
-| `process.vr` | **partial** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) — Stdio 3 バリアント、POSIX waitpid エンコーディングに基づく ExitStatus、Command 流暢ビルダー。実プロセス起動は #io-1 + #io-8 により制限。 |
+| `protocols.vr` | **partial** | [core-tests/io/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/protocols) — `IoErrorKind`（20 バリアント）、`StreamError`、`SeekFrom`、POSIX `errno` マッピング、および `IoResult` をカバー。一部のプロトコルメソッドディスパッチは引き続き bare-name シャドウの制限を受けます。 |
+| `buffer.vr` | **partial** | [core-tests/io/buffer](https://github.com/verum-lang/verum/tree/main/core-tests/io/buffer) — バッファ容量定数（`DEFAULT_BUF_CAPACITY=8192`、`MIN_BUF_CAPACITY=64`）および `FdReader`、`BufferCursor`（`Cursor<T>`）、`BufReader`、`BufWriter` の構築。 |
+| `path.vr` | **partial** | [core-tests/io/path](https://github.com/verum-lang/verum/tree/main/core-tests/io/path) — `Path` のイミュータブルなサーフェス（`parent`、`file_name`、`file_stem`、`extension`、`starts_with`、`ends_with`、`strip_prefix`）、`Component` バリアント、および `PathBuf` の構築と `push` 変更操作。 |
+| `stdio.vr` | **partial** | [core-tests/io/stdio](https://github.com/verum-lang/verum/tree/main/core-tests/io/stdio) — ファクトリ関数（`stdin`/`stdout`/`stderr`）、ロックラッパー、および `print`/`println`/`eprint`/`eprintln`。ロックラッパーはまだ相互排他を提供していません。 |
+| `file.vr` | **partial** | [core-tests/io/file](https://github.com/verum-lang/verum/tree/main/core-tests/io/file) — `O_*` 定数、`OpenOptions` 流暢ビルダー、および `File.options` ファクトリ。Windows 向けファイルのオープン／読み書きラッパーは未実装です。 |
+| `fs.vr` | **partial** | [core-tests/io/fs](https://github.com/verum-lang/verum/tree/main/core-tests/io/fs) — `FileType`（4 バリアント）、`Permissions` モードのラウンドトリップ、ならびに POSIX および Windows のディレクトリ・メタデータ・`ReadDir` 操作。 |
+| `process.vr` | **partial** | [core-tests/io/process](https://github.com/verum-lang/verum/tree/main/core-tests/io/process) — `Stdio`（3 バリアント）、POSIX `waitpid` エンコーディングに基づく `ExitStatus`、および `Command` 流暢ビルダー。 |
 | `async_protocols.vr` | **partial** | [core-tests/io/async_protocols](https://github.com/verum-lang/verum/tree/main/core-tests/io/async_protocols) — read、write、flush フューチャーの構築。書き込みポーリングでは保留、部分進捗、完了、および I/O エラーをカバー。 |
-| `engine.vr` | **partial** | [core-tests/io/engine](https://github.com/verum-lang/verum/tree/main/core-tests/io/engine) — 容量定数および IoEvent の Read/Write/ReadWrite フラグ則。エンジンのライフサイクルは #io-16（サンドボックス化テストハーネス）により制限。 |
-| `mod.vr` | **partial** | [core-tests/io/mod](https://github.com/verum-lang/verum/tree/main/core-tests/io/mod) — IoError = StreamError エイリアスを検証済み。`core.io.*` 経由での IoErrorKind / SeekFrom / IoResult / print 関数の到達性を確認。 |
+| `engine.vr` | **partial** | [core-tests/io/engine](https://github.com/verum-lang/verum/tree/main/core-tests/io/engine) — 容量定数および `IoEvent` の `Read`/`Write`/`ReadWrite` フラグ則。 |
+| `mod.vr` | **partial** | [core-tests/io/mod](https://github.com/verum-lang/verum/tree/main/core-tests/io/mod) — `StreamError` のエイリアス `IoError`、および `core.io.*` 経由での `IoErrorKind` / `SeekFrom` / `IoResult` / `print` の到達性。 |
 
 | ソースファイル | 内容 |
 |---|---|
-| `protocols.vr` | `Read`、`Write`、`Seek`、`BufRead` プロトコル。`StreamError`、`IoErrorKind`（20 バリアント）、`IoResult<T>`、`SeekFrom`、`EmptyReader`、`ByteRepeat`、`Sink`、`Cursor<T>`、`Chain`、`Take`、`BytesIter`、`LinesIter`、`SplitIter` |
+| `protocols.vr` | `Read`、`Write`、`Seek`、`BufRead` プロトコル。`StreamError`、`IoErrorKind`（20 バリアント）、`IoResult<T>`、`SeekFrom`、`EmptyReader`、`ByteRepeat`、`Sink`、`Chain`、`Take`、`BytesIter`、`LinesIter`、`SplitIter` |
 | `async_protocols.vr` | `AsyncRead`、`AsyncWrite`、`AsyncBufRead`、`ReadFuture<R>`、`WriteFuture<W>`、`FlushFuture<W>`、`read_async`、`write_async`、`flush_async` |
 | `file.vr` | `File`、`OpenOptions`、`BufReader`、`BufWriter`、`O_RDONLY`/`O_WRONLY`/`O_RDWR`/`O_CREAT`/`O_EXCL`/`O_TRUNC`/`O_APPEND`、`read`、`read_to_string`、`write`、`write_bytes` |
 | `stdio.vr` | `Stdin`、`Stdout`、`Stderr`（およびロック）、`print`/`println`/`eprint`/`eprintln`、`read_line`、`read_int`、`read_float` |
@@ -340,7 +336,7 @@ const MIN_BUF_CAPACITY: Int = 64;
 
 ```verum
 BufferCursor.new(inner: T) -> BufferCursor<T>
-// `Cursor<T>` は `BufferCursor<T>` のエイリアスです（未解決欠陥 §1 参照 — protocols.vr の Cursor とのエイリアス衝突）。
+// `Cursor<T>` は `core.io.buffer` における `BufferCursor<T>` の正規エイリアスです。
 c.position() -> Int
 c.set_position(pos: Int)
 c.get_ref() / c.get_mut() / c.into_inner()
@@ -361,7 +357,7 @@ r.raw_fd() -> Int
 // verum_fd_read_chunk にブリッジします。
 ```
 
-### イディオマティックな行処理（#io-1 以降） {#idiomatic-line-processing-post-io-1}
+### イディオマティックな行処理 {#idiomatic-line-processing-post-io-1}
 
 > **未解決欠陥 — このパターンは AOT 下でクラッシュします。**
 > `docs/by-example/19-file-io` で確認された動作です。インタプリタはすべての行を出力し、AOT バイナリもファイルの読み書き自体は正しく行いますが、最初の反復で `BufReader.read_until` の内部でフォールトします。フォールトアドレスはデータそのものです — `line one…` で始まるファイルでは `0x6c`（`'l'`）で、`Zebra…` で始まるファイルでは `0x5a`（`'Z'`）で、どちらも同じ命令においてフォールトします — すなわち、ループは参照を期待する箇所で要素の**値（VALUE）**を参照外ししています。原因は 1 層下にあります。`read_until` は `available.iter().enumerate()` を走査しますが、汎用イテレータアダプタが内部プロデューサの使用した参照規約を消去してしまいます。この問題が解消されるまで、行単位の読み取りはインタプリタ専用です。`read_to_string` と `write` はどちらのティアでも影響を受けません。
@@ -388,7 +384,7 @@ stdin() -> Stdin
 stdout() -> Stdout
 stderr() -> Stderr
 
-// ロック（現在は no-op マーカー — 実際の相互排他はありません、タスク #io-7 参照）:
+// ロック（現在は no-op マーカー — 相互排他を提供しません）:
 stdin().lock() -> StdinLock
 stdout().lock() -> StdoutLock
 stderr().lock() -> StderrLock
@@ -469,8 +465,6 @@ pb.set_extension(ext: &Text) -> Bool
 pb.clear() / pb.reserve(additional: Int)
 pb.capacity() -> Int
 ```
-
-> **未解決欠陥** (#io-4): 相対コンポーネントの `PathBuf.push` では、セパレータ+サフィックス連結後に Text 等価性のドリフトが発生します。バイト内容自体は正しく（`/home/user` + `docs` で長さ 15）、しかし push で構築した形式とリテラルで構築した形式との間で直接 `Text.eq` を行うと失敗します — おそらくネストされた構造体フィールドアクセスを経由する push/push_str チェーンにおいて、Text の不変条件（スモールストリングインライン状態またはハッシュキャッシュ）が保持されていないことが原因です。長さに対する局所修正は適用済みであり（以前は 28 → 現在は 15）、等価性ドリフトは [`core-tests/io/path/regression_test.vr §A`](https://github.com/verum-lang/verum/blob/main/core-tests/io/path/regression_test.vr) で固定されています。
 
 ### `Component` {#component}
 
@@ -639,7 +633,7 @@ c.status() -> Result<ExitStatus, Text>
 c.spawn() -> Result<Child, Text>
 ```
 
-> **未解決欠陥** (#io-13): `Command` は `IoResult<_>` ではなく `Result<_, Text>` を返します — `core.io` の他の部分が保持している構造化された `IoErrorKind` 情報が失われます。将来のリリースで `IoResult<T>` へ移行予定です。
+> **既知の制限事項:** `Command` は現在 `IoResult<_>` ではなく `Result<_, Text>` を返すため、`core.io` の他の部分が保持している構造化された `IoErrorKind` 値が失われます。
 
 ### Child {#child}
 
@@ -698,14 +692,13 @@ e.is_valid() -> Bool
 type EmptyReader is ();              // 常に 0 バイト
 type ByteRepeat is { byte: Byte };   // 指定されたバイトを永遠に返す
 type Sink is ();                     // すべての入力を破棄するライター
-type Cursor<T> is { inner: T, pos: Int };  // メモリ上の Read/Write/Seek
 
 empty_reader() -> EmptyReader
 repeat_byte(byte: Byte) -> ByteRepeat
 sink() -> Sink
 ```
 
-> **未解決欠陥** (#io-2): `Cursor<T>` は `buffer.vr` 内でもエイリアス `Cursor<T> = BufferCursor<T>` として定義されています。マウント箇所における先勝ち解決（first-wins resolution）により、一方の定義が他方を黙って上書き選択します。回避策として、特定の 1 つのパスから直接インポートしてください。
+メモリ上の `Cursor<T>` は `core.io.buffer` で `public type Cursor<T> is BufferCursor<T>;` として正規定義され、`core.io` から再エクスポートされます。
 
 ### アダプタリーダー {#adapter-readers}
 
@@ -728,34 +721,25 @@ type SplitIter<R: BufRead>;          // Iterator<IoResult<List<Byte>>>
 
 ---
 
-## 未解決の欠陥 {#open-defects}
+## 既知の制限事項 {#open-defects}
 
-以下の欠陥クラスは `core-tests/io/<sub>/audit.md` で追跡されています。
+現在、`core.io` 全体には以下の制限事項があります。
 
-| タグ | タイトル | スコープ |
-|---|---|---|
-| #io-1 | メソッドディスパッチ向けのマウントスコープを考慮した `lookup_function` | VBC（Verum バイトコード）コード生成 3–5 日。protocols.vr 定義型上の Read/Write/Seek/BufRead メソッドディスパッチをブロック |
-| #io-2 | protocols.vr と buffer.vr 間の `Cursor<T>` 重複解消 | #io-1 後の標準ライブラリリファクタ 0.5 日 |
-| #io-4 | ネストされた構造体フィールド経由の `PathBuf.push` における Text 等価性ドリフト | 部分的な局所修正は適用済み。より深い VBC（Verum バイトコード）コード生成作業 2–3 日 |
-| #io-5 | `Path.file_name` 末尾セパレータの文字・バイト混同リスク | 標準ライブラリ 0.5 日 |
-| #io-7 | `Stdin.lock` / `Stdout.lock` / `Stderr.lock` への真の排他ロック実装 | 標準ライブラリ 1–2 日 |
-| #io-8 | core-tests における一時ディレクトリ / フィクスチャハーネス | インフラ 1 日 |
-| #io-9 | Windows オープンフラグマッピング（O_BINARY など） | 標準ライブラリ 0.5 日 |
-| #io-10 | POSIX 8 種類 FileType 拡張の設計決定 | API 設計 |
-| #io-11 | Windows 向け Permissions 実装 | 標準ライブラリ 1–2 日 |
-| #io-12 | `Output.stdout_bytes` / `stderr_bytes` 生アクセサ | 標準ライブラリ 0.5 日 |
-| #io-13 | `Command.{spawn,output,status}` の `IoResult<T>` への移行 | 標準ライブラリ 1 日 |
-| #io-14 | `ExitStatus` における完全な 32 ビット Windows 終了コード対応 | 標準ライブラリ 0.5 日 |
-| #io-15 | io_uring / kqueue / IOCP を用いた真の非同期 I/O | core.io.engine 1–2 週間 |
-| #io-16 | サンドボックス化された `IoEngine` テストハーネス | インフラ 1 日 |
+| 領域 | 現在の制限事項 |
+|---|---|
+| プロトコルメソッドディスパッチ | bare-name シャドウにより、`protocols.vr` で定義されたアダプタ（`EmptyReader`、`Sink`）上の `Read`/`Write`/`Seek`/`BufRead` メソッドが誤ディスパッチされる場合があります。 |
+| `Path.file_name` | 末尾のパスセパレータでは、文字・バイト境界に関する注意深い扱いが必要です。 |
+| 標準ストリームのロック | `Stdin.lock`、`Stdout.lock`、`Stderr.lock` は現在、相互排他のないマーカーラッパーとして動作します。 |
+| `FileType` | POSIX のデバイス・FIFO・ソケット種別ではなく、4 つのバリアント（`File`、`Dir`、`Symlink`、`Unknown`）を公開しています。 |
+| `Command` / `Output` | `Command.{spawn, output, status}` は `IoResult<T>` ではなく `Result<_, Text>` を返し、`Output.stdout`/`stderr` は生バイト列ではなく `Text` を返します。 |
+| `ExitStatus`（Windows） | 完全な 32 ビット Windows 終了コードではなく、POSIX `waitpid` ステータスエンコーディングを使用しています。 |
+| `IoEngine` | クロスプラットフォームな非同期 I/O 多重化（`io_uring` / `kqueue` / IOCP）は引き続き部分的です。 |
 
-:::danger{title="Windows ファイル I/O は未実装です"}
+:::danger{title="Windows 向け `File` I/O はまだ実装されていません"}
 
-上の Windows 関連の 2 行（#io-9 オープンフラグマッピング、#io-11 パーミッション）は、動作する移植の最後の仕上げのように見えます。しかしそうではありません。**Windows のファイル層はまったく存在せず**、その数値は簡単に確認できます。`core/sys/windows/kernel32.vr` は合計で**3 つ**の `public fn safe_*` ラッパーしか宣言しておらず、そのうちファイル操作は正確に 1 つ（`safe_close`）だけです。`open`、`read`、`write`、`lseek`、`fstat`、`fsync`、`ftruncate`、および `dup` には呼び出すためのラッパーが存在せず、`core/io/file.vr` も `core/io/fs.vr` もそれらをバインドできません。`file.vr` の `@cfg(target_os = "windows")` マウントブロックは `safe_close`、`Stat`、およびフラグ定数のみをバインドしており、それ以外は何もありません。`fs.vr` のブロックは `GetFileAttributesW` という 1 つの名前（本体のない生の extern 宣言）だけをバインドしていますが、実際には一度も呼び出していないため、Windows ファイルシステムサーフェス全体が、どこからも到達されない 1 つの関数の 1 つのマウントだけという状態になっています。
+`Path` / `PathBuf` のパースはすべてのプラットフォームで動作し、`core/io/fs.vr` は `core.sys.windows.kernel32` を通じて Windows のディレクトリ、メタデータ、削除、リネーム、ハードリンク、正規化、カレントディレクトリ、および `ReadDir` 操作をバインドしていますが、**`core/io/file.vr` には Windows 向けの `File.open`、`read`、`write`、`seek`、`sync` ラッパーがまだ実装されていません**。Windows 上で `core/io/file.vr` が現在バインドしているのは、`safe_close`、`Stat`、およびシーク起点定数のみです。
 
-したがって、このページでファイル、ディレクトリ、およびパスについて記述されている内容はすべて **Linux および macOS** 向けです。パスのパース（`Path`、`PathBuf`、`Prefix`、`MAIN_SEPARATOR`）は純粋なテキスト操作であるためどこでも動作し、上記の Windows 向け表記が実在するのもそのためです。しかし、ファイルを開くことはできません。
-
-ギャップ表から推測させるのではなく、#io-9 の「0.5 日」という見積もりを頼りに Windows へ出荷した読者が実行時に初めて気付くことがないよう、ここに明記しています。
+したがって、ファイルハンドル操作（`File.open`、`File.create`、`OpenOptions.open`、`read_to_string`、`write`）は現在 **Linux および macOS** を対象としています。
 
 :::
 

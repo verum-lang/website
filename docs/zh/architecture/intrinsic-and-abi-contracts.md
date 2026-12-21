@@ -4,7 +4,7 @@ title: "内建函数、值复制与 ABI 契约"
 description: "约束 VBC 内建函数分发、返回引用、值复制、FFI 字节缓冲区、跨目标降级以及有界栈遍历的编译器与运行时不变量。"
 locale: "zh"
 canonicalId: "architecture/intrinsic-and-abi-contracts"
-canonicalSha256: "44d02e282599c275"
+canonicalSha256: "9afd7d6e55d00801"
 slug: "/zh/docs/architecture/intrinsic-and-abi-contracts"
 ---
 
@@ -287,7 +287,7 @@ VBC 代码生成在七个语法边界处发射携带声明的 `CloneTyped`（以
 | 定长数组 `[T; N]` | 按元素声明精确复制 `N` 个元素（检查读取授权、有效范围、格式与精确长度） |
 | 已注册的 `List<T>` 或 `Deque<T>` | 分配独立后备存储并复制已初始化元素 |
 | 已注册的 `Map<K, V>` | 分配独立哈希表并复制已占用的键和值 |
-| 已注册的 `Shared<T>` / `Weak<T>` | 分配浅层句柄包装器并通过 `RetainCopy` 原子保留计数 |
+| 已注册的 `Shared<T>` / `Weak<T>` | 分配浅层句柄包装器并通过 `RetainCopy` 原子保留计数（在原生降级期间保持槽位写权限） |
 
 每次 `CloneTyped` 执行都是**事务性的（transactional）**：
 
@@ -295,6 +295,7 @@ VBC 代码生成在七个语法边界处发射携带声明的 `CloneTyped`（以
 - 仅在所有保留递增均成功后才发布结果；一旦发生任何失败，新分配的存储将被释放，且仅回滚当前事务的保留计数递增。
 - 重复的自有子项独立复制；穿过自有存储的环会被拒绝（`CopyFailure::OwnedCycle`），而穿过 `Shared<T>` 或引用的环不会被遍历。
 - 失败码（`InvalidStorage`、`OwnedCycle`、`WorkLimit`、`AllocationLimit`、`AllocationFailure`、`RetainRefused`、`RollbackFailure`）绝不会回退为浅层别名共享。
+- 定宽原始内存写入（`store_byte`、`store_i32`、`store_i64` 及原始 `*ptr = v`）会跟踪所寻址槽位的生命周期，并在 Tier 1 AOT 与 Tier 0 中原生强制执行局部只读借用权限，拒绝通过不可变借用派生指针发起的写入。
 
 ---
 
@@ -359,6 +360,7 @@ Offset   Size   Field              Meaning
 - **绝不 `transmute` 切片**：`transmute(slice)` 重新解释的是 32 字节 `FatRef` 描述符的位模式，而不是提取 `slice.ptr`，会导致 C 写入操作破坏描述符而非缓冲区。
 - **在安全包装器中接受切片，而非裸指针**：安全的 FFI 辅助函数接受 `&[Byte]` / `&mut [Byte]`，并在包装器内部调用 `.as_ptr()` / `.as_mut_ptr()`。
 - **标量与记录不是无类型字节缓冲区**：绝不要为了原始 `void*` 载荷而将 `&scalar as &unsafe Byte` 或 `&record as &unsafe Byte` 进行强转——应将无类型字节序列化到紧凑 `[Byte; N]` 中。对于带类型的 C 结构体，请声明 `@repr(C)`：指针字段访问 `(*p).field` 使用目标 ABI 字节偏移，且借用由布尔值与整数字段组成的具体 `@repr(C)` 记录的定长签名外部调用，会将其 Verum 字槽位打包到对齐的 C 临时区中，并在返回时将可变字段复制回写。
+- **原始指针别名的可变输出参数**：对类型为原始指针别名（如 `type Handle is *mut Byte;` 或 `PthreadT`）的可变局部变量或参数取 `&mut handle as *mut Handle` 时，会寻址该绑定的栈槽位而非其中保存的指针值，从而使 C 输出参数（`*mut Handle`）在两个层级都能干净写回句柄，同时保持对 `&ptr` 的不可变借用检查。
 
 ### 按平台区分的 `sockaddr` 布局 {#per-platform-sockaddr-layout}
 

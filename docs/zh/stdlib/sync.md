@@ -13,7 +13,7 @@ status_defects:
     summary: "原生编译可能会拒绝通过泛型初始化器发起的调用。当调用方读取字段时，转发指向已存储记录的引用的包装器可能会失败。"
 locale: "zh"
 canonicalId: "stdlib/sync"
-canonicalSha256: "6d28caeb25111ac3"
+canonicalSha256: "c5285a6d2cc74a21"
 slug: "/zh/docs/stdlib/sync"
 ---
 
@@ -342,11 +342,11 @@ wg.try_wait() -> Bool                     // 非阻塞
 
 ### Tier-0 解释器句柄表 {#tier-0-interpreter-handle-table}
 
-位于 `crates/verum_vbc/src/interpreter/waitgroup.rs` 的解释器为 `WaitGroup` 提供了一个真实的线程安全句柄表。在修复之前，相关内联原语（`__waitgroup_new_raw`、`__waitgroup_add_raw`、`__waitgroup_done_raw`、`__waitgroup_wait_raw`、`__waitgroup_try_wait_raw`、`__waitgroup_destroy_raw`）只是始终返回 0/1 的空操作桩函数 —— 导致每项一致性测试都在错误的计数器状态下静默通过（例如即便等待组尚未归零，`try_wait` 也返回 true）。如今句柄表会为每次 `new()` 分配全新的单调递增句柄，在 `Mutex` 保护下跟踪每个 WaitGroup 的计数器，并在计数器已归零时对 `done()` 进行钳位处理（而不会发生下溢）。
+解释器（`crates/verum_vbc/src/interpreter/waitgroup.rs`）为 `WaitGroup` 提供线程安全的句柄表（`__waitgroup_new_raw`、`__waitgroup_add_raw`、`__waitgroup_done_raw`、`__waitgroup_wait_raw`、`__waitgroup_try_wait_raw`、`__waitgroup_destroy_raw`）。该句柄表在每次 `new()` 时分配全新的单调递增句柄，在 `Mutex` 保护下跟踪每个等待组的计数器，并在计数器已归零时对 `done()` 进行钳位处理而不是下溢。
 
-### 已移除单字段记录类型的 `"add"` 拦截 {#single-field-record-add-intercept-removed}
+### 单字段 `WaitGroup` 的方法分派 {#single-field-record-add-intercept-removed}
 
-`crates/verum_vbc/src/interpreter/dispatch_table/handlers/method_dispatch.rs:4059` 曾包含一个偏向 `Duration` 的 `"add"` 拦截逻辑，只要接收者满足 `is_int()` 就会触发并直接计算 `v + other`。结合 Verum 的单字段记录拆箱优化，这导致 `WaitGroup { handle: Int }.add(delta)` 静默丢弃了对底层 `__waitgroup_add_raw` 内联原语的调用，转而直接返回裸 `handle + delta` —— 从而破坏了每一项预期计数器递增的一致性测试。该拦截现已移除；`Duration` 的 `Add.add` 继续通过其 Verum 侧函数体与 `time_duration_add` 内联原语进行分派。这属于与 [Duration 记录拆箱审计](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration/audit.md#section-g) 相同的缺陷面。
+即使在单字段记录拆箱优化下，`WaitGroup.add(delta)` 仍通过 `WaitGroup` 自身的方法体和 `__waitgroup_add_raw` 分派，而 `Duration` 的 `Add.add` 则单独通过其标准库方法体和 `time_duration_add` 分派。
 
 ---
 
@@ -376,8 +376,9 @@ type Sync is protocol {};      // &T 可以跨线程共享
 ### 显式排除 {#opting-out}
 
 ```verum
-type MyType<T>: !Sync = ...;             // 在泛型约束中使用
+// 在泛型约束或条件协议实现中排除 Sync：
 fn requires_not_sync<T: !Sync>(x: T) { ... }
+implement<T> MyProtocol for T where T: Send + !Sync { ... }
 ```
 
 ---
@@ -386,15 +387,21 @@ fn requires_not_sync<T: !Sync>(x: T) { ... }
 
 ```verum
 public module prelude {
-    public mount super.{Mutex, MutexGuard, RwLock, AtomicInt, AtomicBool, Send, Sync};
+    public mount super.Mutex;
+    public mount super.MutexGuard;
+    public mount super.RwLock;
+    public mount super.AtomicInt;
+    public mount super.AtomicBool;
+    public mount super.Send;
+    public mount super.Sync;
 }
 ```
 
-通过以下方式添加到你的文件中：
+可按需导入精选预导入模块或 `core.sync` 的全部重导出项：
 
 ```verum
-mount core.sync.*;              // 没有 `prelude` 子模块 —— `mod.vr`
-                                // 直接重导出 35 个名称
+mount core.sync.prelude.*;      // 精选核心同步类型与 Send/Sync 标记
+mount core.sync.*;              // 模块全部重导出项
 ```
 
 ---

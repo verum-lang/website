@@ -5,7 +5,7 @@ description: Referencias generacionales basadas en capacidades — Heap, Shared,
 status: partial
 locale: "es"
 canonicalId: "stdlib/mem"
-canonicalSha256: "37eccb76aafd36ba"
+canonicalSha256: "4c2b578d91e22857"
 slug: "/es/docs/stdlib/mem"
 ---
 
@@ -25,17 +25,17 @@ fuente. Los cuatro estados del ciclo de vida son:
 
 | Estado | Significado | Estabilidad de la API |
 |---|---|---|
-| **🟢 Theorem(v0.1+)** | Implementación completa, prueba mecanizada adjunta, conjunto de pruebas alineado por niveles en verde tanto en `--interp` como en `--aot`. | Estable — solo adiciones, sin cambios incompatibles dentro de la versión mayor. |
-| **🟡 Conjecture(v0.1)** | Implementación completa; prueba en curso; pruebas aprobadas en al menos un nivel. | Estable en espíritu — puede recibir cambios por corrección de errores si una superficie de defectos obliga a renombrar. |
-| **🟠 Draft(vX)** | Implementación incompleta o parcialmente protegida tras indicadores de características; la API aún puede cambiar. | Inestable — fije una versión específica de Verum. |
-| **⚫ Deprecated** | Reemplazado por otro módulo; se mantiene por compatibilidad a nivel de código fuente hasta la próxima versión mayor. | Será eliminado — migre según la nota de obsolescencia. |
+| **Theorem** | Implementación completa, prueba mecanizada adjunta, conjunto de pruebas alineado por niveles en verde tanto en `--interp` como en `--aot`. | Estable — solo adiciones, sin cambios incompatibles dentro de la versión mayor. |
+| **Conjecture** | Implementación completa; prueba en curso; pruebas aprobadas en al menos un nivel. | Estable en espíritu — puede recibir cambios por corrección de errores si una superficie de defectos obliga a renombrar. |
+| **Draft** | Implementación incompleta o parcialmente protegida tras indicadores de características; la API aún puede cambiar. | Inestable — fije una versión específica de Verum. |
+| **Deprecated** | Reemplazado por otro módulo; se mantiene por compatibilidad a nivel de código fuente hasta la próxima versión mayor. | Será eliminado — migre según la nota de obsolescencia. |
 
 Ejes ortogonales de cobertura:
 
 | Eje | Símbolos | Significado |
 |---|---|---|
 | **Nivel** | `--interp` ✓ / `--aot` ✓ | Ambos niveles ejercitan la superficie pública del módulo; `--interp` es obligatorio y `--aot` es la puerta «alineada por niveles». |
-| **Cobertura de pruebas** | 🟢 full / 🟡 partial / 🔴 none | «Full» requiere `core-tests/<x>/<y>/{unit,property,integration,regression}_test.vr` + `audit.md`. |
+| **Cobertura de pruebas** | full / partial / none | «Full» requiere conjuntos de pruebas unitarias, de propiedades, de integración y de regresión en `core-tests/<x>/<y>/`. |
 
 ### Estado por módulo de `core.mem` {#core-mem-per-module-status}
 
@@ -44,22 +44,22 @@ fuente ADEMÁS del estado de cobertura de pruebas en `core-tests/mem/`.
 
 | Archivo | Ciclo de vida | Nivel | Pruebas | Notas |
 |---|---|---|---|---|
-| `capability.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/capability/` — 4 archivos + auditoría |
-| `header.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/header/` — 4 archivos + auditoría |
-| `size_class.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/size_class/` — 4 archivos + auditoría; descubrió defectos de `clz_u64 → ctlz` + deriva de PAGE_HEADER_SIZE (ambos cerrados) |
-| `thin_ref.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/thin_ref/` — los recorridos completos de campos del constructor, `.message()` y `.eq()` están cubiertos bajo el intérprete. La búsqueda de campos usa el nombre del campo entre espacios de nombres de internamiento de cadenas; véase auditoría §8. |
-| `fat_ref.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/fat_ref/` — 4 archivos + auditoría (solo forma estática) |
-| `hazard.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/hazard/` — `hazard_stats()`, `force_reclaim_all()` y `cleanup_thread_hazards()` en vivo pasan bajo el intérprete (véase auditoría §8) |
-| `epoch.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/epoch/` — `core-tests/mem/epoch/` — la superficie de lectura y escritura está cubierta. El avance de época pasa por la misma celda escalar y operaciones atómicas que usan `current_epoch` y el auxiliar de reinicio, de modo que un avance impulsado por pruebas y uno real no pueden divergir. |
-| `allocator.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/allocator/` — forma estática + recorrido completo de `cbgr_alloc` en vivo mediante `Heap<T>` / `Shared<T>` públicos (auditoría §A cerrada); §B realloc-cross-boundary + §C ctx-allocator + §D protocol-impls + §E AllocStats + §F barrido AOT abiertos |
-| `arena.vr` | Theorem | parcial | 🟢 full | `core-tests/mem/arena/` — `core-tests/mem/arena/` — las constantes, los constructores de `ArenaConfig` (`default`, `fixed`, `custom`), un barrido de disyunción sobre las cuatro variantes de `ArenaError` y la carga útil del mensaje de cada una están todos cubiertos, al igual que el ciclo de vida de asignación en vivo. |
-| `segment.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/segment/` — fragmentos de 32 MiB al estilo Mimalloc |
-| `heap.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/heap/` — ruta rápida local de hilo; `heap_alloc` en vivo elevado mediante `Heap.new` público (auditoría §B cerrada); superficie de 7 variantes de HeapError + 8 campos de HeapStats exhaustiva + elevación From&lt;SegmentError&gt; cubierta (auditoría §D cerrada) |
-| `diagnostics.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/diagnostics/` — superficie observadora de solo lectura |
-| `cap_audit.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/cap_audit/` — eventos de transición de capacidades |
-| `cap_audit_ring.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/cap_audit_ring/` — anillo SPMC libre de bloqueos |
-| `mem_raw.vr` (en `core.intrinsics.runtime`) | Theorem | `--interp` ✓ · `--aot` ✓ | 🟢 full | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` — véase `core-tests/intrinsics/` |
-| `mod.vr` (raíz del módulo) | Theorem | `--interp` ✓ · `--aot` pendiente | 🟢 full | `core-tests/mem/mod/` — los tipos de la raíz del módulo (`UseAfterFreeError`, `RevocationError`, `CbgrTier`), los accesores de nivel de ejecución y las reexportaciones generales mediante `mount core.mem.{Name}` tienen cobertura en el intérprete. La auditoría registra las comprobaciones de disposición de campos y vinculación de capacidades. |
+| `capability.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | full | `core-tests/mem/capability/` — bits de capacidad, máscaras y leyes de atenuación |
+| `header.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | full | `core-tests/mem/header/` — disposición de 32 bytes de `AllocationHeader` y accesores de generación y época |
+| `size_class.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | full | `core-tests/mem/size_class/` — búsqueda de clase de tamaño, alineación y tamaño del encabezado de página |
+| `thin_ref.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | full | `core-tests/mem/thin_ref/` — recorridos de campos del constructor, `.message()` y `.eq()` cubiertos bajo el intérprete |
+| `fat_ref.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | full | `core-tests/mem/fat_ref/` — disposición de 32 bytes de referencia ancha y accesores de metadatos |
+| `hazard.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | full | `core-tests/mem/hazard/` — `hazard_stats()`, `force_reclaim_all()` y `cleanup_thread_hazards()` en vivo pasan bajo el intérprete |
+| `epoch.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | full | `core-tests/mem/epoch/` — la superficie de lectura y escritura está cubierta; el avance de época comparte la misma celda escalar y operaciones atómicas que `current_epoch` y el auxiliar de reinicio |
+| `allocator.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | full | `core-tests/mem/allocator/` — formas estáticas y recorridos en vivo de `cbgr_alloc` mediante `Heap<T>` / `Shared<T>`; `realloc` entre límites, asignador contextual y barridos AOT completos siguen siendo parciales |
+| `arena.vr` | Theorem | parcial | full | `core-tests/mem/arena/` — constantes, constructores de `ArenaConfig` (`default`, `fixed`, `custom`), cargas de las variantes de `ArenaError` y ciclo de vida de asignación en vivo |
+| `segment.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | full | `core-tests/mem/segment/` — fragmentos de 32 MiB al estilo Mimalloc |
+| `heap.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | full | `core-tests/mem/heap/` — ruta rápida local de hilo, `Heap.new` en vivo, variantes de `HeapError`, campos de `HeapStats` y conversión `From<SegmentError>` |
+| `diagnostics.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | full | `core-tests/mem/diagnostics/` — superficie observadora de solo lectura |
+| `cap_audit.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | full | `core-tests/mem/cap_audit/` — eventos de transición de capacidades |
+| `cap_audit_ring.vr` | Theorem | `--interp` ✓ · `--aot` pendiente | full | `core-tests/mem/cap_audit_ring/` — anillo SPMC libre de bloqueos |
+| `mem_raw.vr` (en `core.intrinsics.runtime`) | Theorem | `--interp` ✓ · `--aot` ✓ | full | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` y primitivas crudas de lectura/escritura — véase `core-tests/intrinsics/` |
+| `mod.vr` (raíz del módulo) | Theorem | `--interp` ✓ · `--aot` pendiente | full | `core-tests/mem/mod/` — tipos de la raíz del módulo (`UseAfterFreeError`, `RevocationError`, `CbgrTier`), accesores de nivel de ejecución y reexportaciones generales mediante `mount core.mem.{Name}` |
 
 Los módulos con conjunto de pruebas dedicado pendiente se rastrean en
 `core-tests/INVENTORY.md`; los módulos nuevos pasan a `--interp` ✓ · `--aot` ✓
@@ -459,6 +459,8 @@ fn with_global_allocator() -> Result<Int, AllocError> {
     write_byte()
 }
 ```
+
+Las escrituras crudas de ancho fijo (`store_byte`, `store_i32`, `store_i64` y `*ptr = value` directo) rastrean de forma nativa los permisos de escritura de ranuras locales tanto en el Nivel 1 AOT como en el Nivel 0, rechazando escrituras mediante punteros derivados de préstamos de solo lectura mientras preservan los permisos de escritura de asignaciones retenidas a través de `retain_copy`.
 
 ### Estadísticas de montículo de losas {#slab-heap-statistics}
 

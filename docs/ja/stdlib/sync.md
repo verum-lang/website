@@ -13,7 +13,7 @@ status_defects:
     summary: "ネイティブコンパイルがジェネリック初期化子を介した呼び出しを拒否する場合があります。格納されたレコードへの参照を転送するラッパーでは、呼び出し元がフィールドを読み取る際に失敗することがあります。"
 locale: "ja"
 canonicalId: "stdlib/sync"
-canonicalSha256: "6d28caeb25111ac3"
+canonicalSha256: "c5285a6d2cc74a21"
 slug: "/ja/docs/stdlib/sync"
 ---
 
@@ -343,11 +343,11 @@ wg.try_wait() -> Bool                     // ノンブロッキング
 
 ### Tier 0 インタープリタのハンドルテーブル {#tier-0-interpreter-handle-table}
 
-`crates/verum_vbc/src/interpreter/waitgroup.rs` のインタープリタは、`WaitGroup` 用のスレッドセーフな実ハンドルテーブルを提供しています。修正前の組込み関数（`__waitgroup_new_raw`、`__waitgroup_add_raw`、`__waitgroup_done_raw`、`__waitgroup_wait_raw`、`__waitgroup_try_wait_raw`、`__waitgroup_destroy_raw`）は常に 0/1 を返す何もしないスタブであったため、すべての適合性テストが誤ったカウンタ状態に対してサイレントに通過していました（ドレインされていないグループでも `try_wait` が true を返すなど）。ハンドルテーブルは `new()` ごとに単調増加する新しいハンドルを割り当て、`Mutex` 配下で `WaitGroup` ごとのカウンタを追跡し、ドレイン済みカウンタに対する `done()` を（アンダーフローさせるのではなく）0 にクランプします。
+インタープリタ（`crates/verum_vbc/src/interpreter/waitgroup.rs`）は `WaitGroup` を支えるスレッドセーフなハンドルテーブル（`__waitgroup_new_raw`、`__waitgroup_add_raw`、`__waitgroup_done_raw`、`__waitgroup_wait_raw`、`__waitgroup_try_wait_raw`、`__waitgroup_destroy_raw`）を提供します。ハンドルテーブルは `new()` ごとに単調増加する新しいハンドルを割り当て、`Mutex` 配下で各グループのカウンタを追跡し、すでに 0 になったカウンタに対する `done()` をアンダーフローさせる代わりにクランプします。
 
-### 単一フィールドレコードに対する `"add"` インターセプトの削除 {#single-field-record-add-intercept-removed}
+### 単一フィールド `WaitGroup` のメソッドディスパッチ {#single-field-record-add-intercept-removed}
 
-`crates/verum_vbc/src/interpreter/dispatch_table/handlers/method_dispatch.rs:4059` には、任意の `is_int()` レシーバに対して発火し `v + other` を計算する Duration バイアスの `"add"` インターセプトが存在していました。これが Verum の単一フィールドレコードのアンボクシング最適化と組み合わさった結果、`WaitGroup { handle: Int }.add(delta)` が基盤となる `__waitgroup_add_raw` 組込み関数への呼び出しをサイレントに欠落させ、代わりに素の `handle + delta` を返してしまい、カウンタの増加を期待するすべての適合性テストを破壊していました。このインターセプトは削除されました。`Duration` の `Add.add` は引き続き Verum 側の本体と `time_duration_add` 組込み関数を介してディスパッチされます。これは [Duration レコードアンボクシング監査](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration/audit.md#section-g) と同一の不具合領域です。
+単一フィールドレコードのアンボクシング下でも、`WaitGroup.add(delta)` は `WaitGroup` 自身のメソッド本体および `__waitgroup_add_raw` を通じてディスパッチされ、`Duration` の `Add.add` は標準ライブラリ本体と `time_duration_add` を通じて個別にディスパッチされます。
 
 ---
 
@@ -377,8 +377,9 @@ type Sync is protocol {};      // &T をスレッド間で共有可能
 ### オプトアウト {#opting-out}
 
 ```verum
-type MyType<T>: !Sync = ...;             // ジェネリック境界内
+// ジェネリック境界や条件付きプロトコル実装で Sync を除外する:
 fn requires_not_sync<T: !Sync>(x: T) { ... }
+implement<T> MyProtocol for T where T: Send + !Sync { ... }
 ```
 
 ---
@@ -387,15 +388,21 @@ fn requires_not_sync<T: !Sync>(x: T) { ... }
 
 ```verum
 public module prelude {
-    public mount super.{Mutex, MutexGuard, RwLock, AtomicInt, AtomicBool, Send, Sync};
+    public mount super.Mutex;
+    public mount super.MutexGuard;
+    public mount super.RwLock;
+    public mount super.AtomicInt;
+    public mount super.AtomicBool;
+    public mount super.Send;
+    public mount super.Sync;
 }
 ```
 
-ファイルに追加するには次のように記述します。
+厳選されたプレリュード、または `core.sync` の全再エクスポートをインポートできます。
 
 ```verum
-mount core.sync.*;              // `prelude` サブモジュールはありません — `mod.vr` が
-                                // 35 個の名前を直接再エクスポートします
+mount core.sync.prelude.*;      // 主要な同期型と Send/Sync マーカー
+mount core.sync.*;              // モジュールの全再エクスポート
 ```
 
 ---

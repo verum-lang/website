@@ -4,7 +4,7 @@ title: FFI
 description: "Documentación de Verum: FFI."
 locale: "es"
 canonicalId: "language/ffi"
-canonicalSha256: "46a0d73dcdeb496d"
+canonicalSha256: "cb82bb6d73c4a653"
 slug: "/es/docs/language/ffi"
 ---
 
@@ -90,7 +90,7 @@ public fn verum_add(a: Int, b: Int) -> Int {
 }
 ```
 
-Una `pub fn` anotada con `@extern("C")` se emite con enlace de C. Su nombre
+Una `public fn` anotada con `@extern("C")` se emite con enlace de C. Su nombre
 debe ser un identificador de C válido.
 
 ## Contratos de frontera {#boundary-contracts}
@@ -166,6 +166,14 @@ Estos contratos se convierten en obligaciones SMT en cada punto de llamada.
 - Desreferenciar requiere `unsafe`.
 - `null` es un valor válido; `ptr.is_null()` lo comprueba.
 - Sin protección CBGR — son direcciones puras.
+- **Parámetros de salida mutables en alias de punteros**: tomar
+  `&mut handle as *mut Handle` sobre una variable local o parámetro mutable cuyo
+  tipo es un alias de puntero crudo (como `type Handle is *mut Byte;` o
+  `PthreadT`) direcciona la ranura de pila del enlace y no el valor de puntero
+  almacenado. Las funciones de C que rellenan un parámetro de salida
+  (`*mut Handle`) escriben el nuevo manejador directamente en el enlace del
+  invocador tanto en Nivel 0 como en Nivel 1 AOT, mientras que los préstamos
+  inmutables (`&ptr`) siguen haciendo cumplir el acceso de solo lectura.
 
 ## Disposición en memoria {#layout}
 

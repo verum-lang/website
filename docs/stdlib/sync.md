@@ -388,31 +388,20 @@ wg.try_wait() -> Bool                     // non-blocking
 
 ### Tier-0 interpreter handle-table
 
-The interpreter at `crates/verum_vbc/src/interpreter/waitgroup.rs`
-provides a real, thread-safe handle-table for WaitGroup. Pre-fix the
-intrinsics (`__waitgroup_new_raw`, `__waitgroup_add_raw`,
-`__waitgroup_done_raw`, `__waitgroup_wait_raw`,
-`__waitgroup_try_wait_raw`, `__waitgroup_destroy_raw`) were inert no-op
-stubs that always returned 0/1 — every conformance test silently
-passed against the wrong counter state (`try_wait` returning true even
-on a non-drained group). The handle-table allocates fresh,
-monotonically-increasing handles per `new()`, tracks a per-WG counter
-under a `Mutex`, and clamps `done()` on a drained counter (instead of
-underflowing).
+The interpreter (`crates/verum_vbc/src/interpreter/waitgroup.rs`) provides a
+thread-safe handle-table backing `WaitGroup` (`__waitgroup_new_raw`,
+`__waitgroup_add_raw`, `__waitgroup_done_raw`, `__waitgroup_wait_raw`,
+`__waitgroup_try_wait_raw`, `__waitgroup_destroy_raw`). The handle-table
+allocates fresh, monotonically increasing handles per `new()`, tracks each
+group's counter under a `Mutex`, and clamps `done()` on an already drained
+counter rather than underflowing.
 
-### Single-field-record `"add"` intercept removed
+### Method dispatch on single-field `WaitGroup` {#single-field-record-add-intercept-removed}
 
-`crates/verum_vbc/src/interpreter/dispatch_table/handlers/method_dispatch.rs:4059`
-had a Duration-bias `"add"` intercept that fired for any `is_int()`
-receiver and computed `v + other`. Combined with Verum's
-single-field-record unboxing optimisation, this caused
-`WaitGroup { handle: Int }.add(delta)` to silently drop the call to
-the underlying `__waitgroup_add_raw` intrinsic and return a bare
-`handle + delta` instead — corrupting every conformance test that
-expected a counter increment. The intercept has been removed; Duration's
-`Add.add` continues to dispatch through its Verum-side body + the
-`time_duration_add` intrinsic. Same defect surface as
-[Duration record-unboxing audit](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration/audit.md#section-g).
+Even under single-field-record unboxing, `WaitGroup.add(delta)` dispatches
+through `WaitGroup`'s own method body and `__waitgroup_add_raw`, while
+`Duration`'s `Add.add` dispatches separately through its standard-library body
+and `time_duration_add`.
 
 ---
 
@@ -446,8 +435,9 @@ type Sync is protocol {};      // &T can be shared across threads
 ### Opting out
 
 ```verum
-type MyType<T>: !Sync = ...;             // in a generic bound
+// Exclude Sync in generic bounds or conditional protocol implementations:
 fn requires_not_sync<T: !Sync>(x: T) { ... }
+implement<T> MyProtocol for T where T: Send + !Sync { ... }
 ```
 
 ---
@@ -456,15 +446,21 @@ fn requires_not_sync<T: !Sync>(x: T) { ... }
 
 ```verum
 public module prelude {
-    public mount super.{Mutex, MutexGuard, RwLock, AtomicInt, AtomicBool, Send, Sync};
+    public mount super.Mutex;
+    public mount super.MutexGuard;
+    public mount super.RwLock;
+    public mount super.AtomicInt;
+    public mount super.AtomicBool;
+    public mount super.Send;
+    public mount super.Sync;
 }
 ```
 
-Add to your file with:
+Import either the curated prelude or the full `core.sync` surface:
 
 ```verum
-mount core.sync.*;              // no `prelude` submodule — `mod.vr`
-                                // re-exports 35 names directly
+mount core.sync.prelude.*;      // curated core sync types & Send/Sync markers
+mount core.sync.*;              // full module re-exports
 ```
 
 ---

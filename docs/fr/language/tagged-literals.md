@@ -4,7 +4,7 @@ title: Littéraux étiquetés
 description: "Littéraux validés à la compilation — sql#, json#, rx#, url#, d#, et plus encore."
 locale: "fr"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "4623b0bc67222724"
+canonicalSha256: "5e6bc2e21c7a3f0a"
 slug: "/fr/docs/language/tagged-literals"
 ---
 
@@ -181,19 +181,25 @@ Absents : `csv` → `CsvData`, `cypher` → `CypherQuery`, **`d`/`date` →
 `Urn`, `xpath` → `XPathExpr`.
 
 Présents et utilisables comme types : `Regex`, `GlobPattern`, `JsonPath`,
-`JsonValue`, `PathBuf`, `Url`, `Uuid`, `Duration` — mais le littéral
-stocke une simple chaîne à l’exécution pour chaque étiquette, de sorte qu’un appel de méthode sur l’un d’eux
-est acheminé vers un `Text`. La page sur les expressions régulières en présente la conséquence
-mesurée, notamment un appel qui répond silencieusement à la mauvaise question
-et un autre qui plante.
+`JsonValue`, `PathBuf`, `Url`, `Uuid`, `Duration` et `ShellCommand`.
+Contrairement aux autres étiquettes — qui stockent actuellement une simple
+chaîne à l’exécution, de sorte que les appels de méthode sont acheminés vers
+`Text` — **`sh#"..."` est directement abaissé vers
+`core.shell.command.ShellCommand`** (`ShellCommand.new(...)`) avec échappement
+POSIX automatique de `${expr}` via `Escaper.posix` et insertion non échappée
+explicite `$unsafe{expr}` dans les deux niveaux (niveau 0 et niveau 1 AOT ; voir
+[Mode script → littéraux `sh#`](/fr/docs/getting-started/script-mode#top-level-statements)).
+Pour les autres étiquettes, la page sur les expressions régulières documente le
+comportement actuel de chaîne brute.
 
 Les deux moitiés du compilateur divergent également au sujet de `url#` : une table
 indique `Url`, une autre indique `Uri`, et `Uri` n’est déclaré nulle part — le
 vérificateur signale une méthode manquante « for type `Uri` » sur un type qui
 n’existe pas.
 
-Considérez cette page comme la surface visée. Pour tout code que vous exécutez aujourd’hui,
-construisez la valeur via le constructeur propre du type.
+À l’exception de `sh#"..."`, considérez le registre d’étiquettes ci-dessous
+comme la surface visée et construisez les valeurs typées via le constructeur
+propre de chaque type lors de l’exécution du code.
 :::
 
 ### Identifiants {#identifiers}
@@ -253,7 +259,7 @@ tensor#"..."                  → Tensor
 ### Code / script {#code-script}
 
 ```verum
-sh#"..."                      → ShellCmd
+sh#"..."                      → ShellCommand  // échappement POSIX `${expr}` + insertion `$unsafe{expr}`
 css#"..."                     → CssDoc
 lua#"..."                     → LuaScript
 asm#"..."                     → AsmBlock

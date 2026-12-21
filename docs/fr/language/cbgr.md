@@ -4,7 +4,7 @@ title: CBGR
 description: "Documentation Verum : CBGR (références générationnelles à capacités)."
 locale: "fr"
 canonicalId: "language/cbgr"
-canonicalSha256: "8f6be8a814e256b6"
+canonicalSha256: "7cf4a0c3fd024afb"
 slug: "/fr/docs/language/cbgr"
 ---
 
@@ -140,9 +140,12 @@ un branchement (~1 ns).
 céder une capacité ne demande aucune cérémonie — passez simplement la valeur. En acquérir
 une est refusé : « une capacité peut être cédée, jamais acquise ».
 
-(Jusqu’à cette date, la restriction était également refusée, avec le message
-d’élargissement. Il n’existe pas de méthode `db.readonly()` ; l’atténuation s’opère à
-l’appel, d’après l’ensemble de capacités déclaré par le paramètre.)
+Il n’existe pas de méthode `db.readonly()` ; l’atténuation s’opère directement
+au point d’appel d’après l’ensemble de capacités déclaré par le paramètre. Les
+autorisations locales d’emprunt en lecture seule sont également appliquées
+nativement lors des écritures brutes de largeur fixe (`store_byte`, `store_i32`,
+`store_i64` et `*ptr = value`), si bien qu’un pointeur dérivé d’un emprunt
+immuable ne peut pas contourner la protection en lecture seule.
 
 ## Quand la vérification est élidée {#when-the-check-is-elided}
 

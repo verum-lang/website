@@ -4,7 +4,7 @@ title: CBGR
 description: "Documentación de Verum: CBGR."
 locale: "es"
 canonicalId: "language/cbgr"
-canonicalSha256: "8f6be8a814e256b6"
+canonicalSha256: "7cf4a0c3fd024afb"
 slug: "/es/docs/language/cbgr"
 ---
 
@@ -140,9 +140,12 @@ En tiempo de compilación se comprueba la dirección, y ambas mitades se verific
 ceder una capacidad no requiere ceremonia — pasa el valor. Adquirir
 una se rechaza: «una capacidad puede cederse, nunca adquirirse».
 
-(Hasta esa fecha el estrechamiento también era rechazado, y con el mensaje
-de ampliación. No existe un método `db.readonly()`; la atenuación ocurre en la
-llamada, a partir del conjunto de capacidades declarado del parámetro.)
+No existe un método `db.readonly()`; la atenuación ocurre directamente en el
+punto de llamada a partir del conjunto de capacidades declarado del parámetro.
+Los permisos locales de préstamo de solo lectura también se hacen cumplir de
+forma nativa en las escrituras crudas de ancho fijo (`store_byte`, `store_i32`,
+`store_i64` y `*ptr = value`), de modo que un puntero derivado de un préstamo
+inmutable no puede eludir la protección de solo lectura.
 
 ## Cuándo se elide la comprobación {#when-the-check-is-elided}
 

@@ -5,7 +5,7 @@ description: 基于能力与代际的引用（CBGR）—— Heap、Shared、分�
 status: partial
 locale: "zh"
 canonicalId: "stdlib/mem"
-canonicalSha256: "37eccb76aafd36ba"
+canonicalSha256: "4c2b578d91e22857"
 slug: "/zh/docs/stdlib/mem"
 ---
 
@@ -19,17 +19,17 @@ CBGR（基于能力与代际的引用）、三层引用模型以及分配器栈�
 
 | 状态 | 含义 | API 稳定性 |
 |---|---|---|
-| **🟢 Theorem(v0.1+)** | 实现完整，已附带机械化证明，与层级对齐的测试套件在 `--interp` 和 `--aot` 下均已通过。 | 稳定 —— 仅作增补，在主版本内不作破坏性变更。 |
-| **🟡 Conjecture(v0.1)** | 实现完整；证明正在进行中；至少在一个层级中通过测试。 | 原则上稳定 —— 若缺陷面迫使重命名，可能会收到修复缺陷导致的破坏性变更。 |
-| **🟠 Draft(vX)** | 实现不完整或部分受特性标志门控；API 仍可能变动。 | 不稳定 —— 请固定特定的 Verum 版本。 |
-| **⚫ Deprecated** | 已被其他模块取代；为保持源码级兼容性而保留至下一个主版本。 | 将被移除 —— 请按弃用说明进行迁移。 |
+| **Theorem** | 实现完整，已附带机械化证明，与层级对齐的测试套件在 `--interp` 和 `--aot` 下均已通过。 | 稳定 —— 仅作增补，在主版本内不作破坏性变更。 |
+| **Conjecture** | 实现完整；证明正在进行中；至少在一个层级中通过测试。 | 原则上稳定 —— 若缺陷面迫使重命名，可能会收到修复缺陷导致的破坏性变更。 |
+| **Draft** | 实现不完整或部分受特性标志门控；API 仍可能变动。 | 不稳定 —— 请固定特定的 Verum 版本。 |
+| **Deprecated** | 已被其他模块取代；为保持源码级兼容性而保留至下一个主版本。 | 将被移除 —— 请按弃用说明进行迁移。 |
 
 正交覆盖率维度：
 
 | 维度 | 符号 | 含义 |
 |---|---|---|
 | **层级** | `--interp` ✓ / `--aot` ✓ | 两个层级均会验证该模块的公共接口；`--interp` 为强制要求，`--aot` 为“层级对齐”门控。 |
-| **测试覆盖率** | 🟢 full / 🟡 partial / 🔴 none | “full”要求具备 `core-tests/<x>/<y>/{unit,property,integration,regression}_test.vr` + `audit.md`。 |
+| **测试覆盖率** | full / partial / none | “full”要求在 `core-tests/<x>/<y>/` 下具备单元、属性、集成与回归测试套件。 |
 
 ### `core.mem` 各子模块状态 {#core-mem-per-module-status}
 
@@ -37,22 +37,22 @@ CBGR（基于能力与代际的引用）、三层引用模型以及分配器栈�
 
 | 文件 | 生命周期 | 层级 | 测试 | 备注 |
 |---|---|---|---|---|
-| `capability.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/capability/` — 4 个文件 + 审计报告 |
-| `header.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/header/` — 4 个文件 + 审计报告 |
-| `size_class.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/size_class/` — 4 个文件 + 审计报告；暴露了 `clz_u64 → ctlz` + `PAGE_HEADER_SIZE` 漂移缺陷（均已关闭） |
-| `thin_ref.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/thin_ref/` — 构造器字段往返、`.message()` 和 `.eq()` 已在解释器下覆盖。字段查找跨字符串驻留命名空间使用字段名；参见审计 §8。 |
-| `fat_ref.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/fat_ref/` — 4 个文件 + 审计报告（仅静态形态） |
-| `hazard.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/hazard/` — 实时调用 `hazard_stats()`、`force_reclaim_all()` 和 `cleanup_thread_hazards()` 在解释器下均通过（见审计 §8） |
-| `epoch.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/epoch/` — `core-tests/mem/epoch/` — 读写接口均已覆盖。纪元推进通过 `current_epoch` 与重置辅助函数所使用的同一标量单元和原子操作完成，因此测试驱动的推进与真实推进不会产生分歧。 |
-| `allocator.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/allocator/` — 静态形态 + 通过公共 `Heap<T>` / `Shared<T>` 进行实时 `cbgr_alloc` 往返（审计 §A 已关闭）；§B realloc 跨边界 + §C 上下文分配器 + §D 协议实现 + §E AllocStats + §F AOT 扫描仍开放 |
-| `arena.vr` | Theorem | partial | 🟢 full | `core-tests/mem/arena/` — `core-tests/mem/arena/` — 常量、`ArenaConfig` 构造器（`default`、`fixed`、`custom`）、四个 `ArenaError` 变体的不相交性扫描及各自的错误消息负载均已覆盖，实时分配生命周期亦已覆盖。 |
-| `segment.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/segment/` — Mimalloc 风格的 32 MiB 块 |
-| `heap.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/heap/` — 线程本地快速路径；已通过公共 `Heap.new` 提升实时 `heap_alloc`（审计 §B 已关闭）；`HeapError` 7 个变体 + `HeapStats` 8 个字段接口已穷尽覆盖，且 `From<SegmentError>` 提升已覆盖（审计 §D 已关闭） |
-| `diagnostics.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/diagnostics/` — 只读观察器接口 |
-| `cap_audit.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/cap_audit/` — 能力转换事件 |
-| `cap_audit_ring.vr` | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/cap_audit_ring/` — 无锁 SPMC 环形缓冲区 |
-| `mem_raw.vr`（位于 `core.intrinsics.runtime`） | Theorem | `--interp` ✓ · `--aot` ✓ | 🟢 full | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` — 参见 `core-tests/intrinsics/` |
-| `mod.vr`（模块根） | Theorem | `--interp` ✓ · `--aot` pending | 🟢 full | `core-tests/mem/mod/` — 模块根类型（`UseAfterFreeError`、`RevocationError`、`CbgrTier`）、执行层级访问器以及通过 `mount core.mem.{Name}` 进行的伞状重导出均已获得解释器覆盖。审计记录了字段布局与能力绑定检查。 |
+| `capability.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/capability/` — 能力位、掩码与衰减律 |
+| `header.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/header/` — 32 字节 `AllocationHeader` 布局及代数/纪元访问器 |
+| `size_class.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/size_class/` — 尺寸类查找、对齐与页头尺寸计算 |
+| `thin_ref.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/thin_ref/` — 构造器字段往返、`.message()` 与 `.eq()` 已在解释器下覆盖 |
+| `fat_ref.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/fat_ref/` — 32 字节宽引用布局与元数据访问器 |
+| `hazard.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/hazard/` — 实时调用 `hazard_stats()`、`force_reclaim_all()` 和 `cleanup_thread_hazards()` 在解释器下均通过 |
+| `epoch.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/epoch/` — 读写接口均已覆盖；纪元推进与 `current_epoch` 及重置辅助函数共享同一标量单元和原子操作 |
+| `allocator.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/allocator/` — 静态形态及通过 `Heap<T>` / `Shared<T>` 进行实时 `cbgr_alloc` 往返；跨边界 `realloc`、上下文分配器与完整 AOT 扫描仍为部分覆盖 |
+| `arena.vr` | Theorem | partial | full | `core-tests/mem/arena/` — 常量、`ArenaConfig` 构造器（`default`、`fixed`、`custom`）、`ArenaError` 变体负载及实时分配生命周期 |
+| `segment.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/segment/` — Mimalloc 风格的 32 MiB 块 |
+| `heap.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/heap/` — 线程本地快速路径、实时 `Heap.new`、`HeapError` 变体、`HeapStats` 字段与 `From<SegmentError>` 转换 |
+| `diagnostics.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/diagnostics/` — 只读观察器接口 |
+| `cap_audit.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/cap_audit/` — 能力转换事件 |
+| `cap_audit_ring.vr` | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/cap_audit_ring/` — 无锁 SPMC 环形缓冲区 |
+| `mem_raw.vr`（位于 `core.intrinsics.runtime`） | Theorem | `--interp` ✓ · `--aot` ✓ | full | `memcpy_addr`/`memmove_addr`/`memset_addr`/`memcmp_addr`/`strlen`/`strcmp` 及原始读写原语 — 参见 `core-tests/intrinsics/` |
+| `mod.vr`（模块根） | Theorem | `--interp` ✓ · `--aot` pending | full | `core-tests/mem/mod/` — 模块根类型（`UseAfterFreeError`、`RevocationError`、`CbgrTier`）、执行层级访问器以及通过 `mount core.mem.{Name}` 进行的伞状重导出 |
 
 待补齐专用套件的模块记录在 `core-tests/INVENTORY.md` 中；当全部四个测试文件落地**且**审计延期项在两个层级上全部关闭后，新模块即可晋级为 `--interp` ✓ · `--aot` ✓。
 
@@ -367,6 +367,8 @@ fn with_global_allocator() -> Result<Int, AllocError> {
     write_byte()
 }
 ```
+
+定宽原始存储（`store_byte`、`store_i32`、`store_i64` 以及原始 `*ptr = value`）在 Tier 1 AOT 与 Tier 0 下均原生跟踪局部槽位写权限，拒绝通过源自只读借用的指针执行写入，同时在 `retain_copy` 期间保留已持有分配的写权限。
 
 ### Slab 堆统计信息 {#slab-heap-statistics}
 

@@ -4,7 +4,7 @@ title: "标签字面量"
 description: "编译期校验的字面量 —— sql#、json#、rx#、url#、d# 等。"
 locale: "zh"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "4623b0bc67222724"
+canonicalSha256: "5e6bc2e21c7a3f0a"
 slug: "/zh/docs/language/tagged-literals"
 ---
 
@@ -148,11 +148,11 @@ grep -rnE '^ *(public |pub )?type +DateTime\b' core/ --include='*.vr'   # nothin
 
 缺失的类型：`csv` → `CsvData`、`cypher` → `CypherQuery`、**`d`/`date` → `DateTime`**、`email` → `Email`、`gql` → `GraphQLQuery`、`mime` → `MimeType`、`sparql` → `SparqlQuery`、`sql` → `SqlQuery`、`urn` → `Urn`、`xpath` → `XPathExpr`。
 
-存在且可作为类型使用的有：`Regex`、`GlobPattern`、`JsonPath`、`JsonValue`、`PathBuf`、`Url`、`Uuid`、`Duration`——但字面量在运行时对每个标签都仅存储普通字符串，因此在其上调用方法实际上是向 `Text` 分派。regex 页面记录了实测后果，包括一个静默给出错误答案的调用和一个直接崩溃的调用。
+存在且可作为类型使用的有：`Regex`、`GlobPattern`、`JsonPath`、`JsonValue`、`PathBuf`、`Url`、`Uuid`、`Duration` 以及 `ShellCommand`。与其他目前在运行时仅存储普通字符串、导致方法调用分派到 `Text` 的标签不同，**`sh#"..."` 会直接降级为 `core.shell.command.ShellCommand`**（`ShellCommand.new(...)`），并在 Tier 0 与 Tier 1 AOT 下均通过 `Escaper.posix` 自动对 `${expr}` 执行 POSIX 转义，同时支持显式不转义的 `$unsafe{expr}` 拼接（参见[脚本模式 → `sh#` 字面量](/zh/docs/getting-started/script-mode#top-level-statements)）。其余标签当前的普通字符串行为详见正则表达式页面。
 
 编译器的两半部分对 `url#` 也存在分歧：一张表写着 `Url`，另一张表写着 `Uri`，而 `Uri` 在任何地方都没有声明——检查器会在一个根本不存在的类型上报告“缺少类型 `Uri` 的方法”。
 
-请将本页视为预期设计界面。对于今天需要实际运行的任何代码，请通过类型自身的构造器来构造实例。
+除 `sh#"..."` 外，请将下方标签注册表视为预期设计界面，并在运行代码时通过各类型自身的构造器来构造带类型的值。
 :::
 
 ### 标识符 {#identifiers}
@@ -211,7 +211,7 @@ tensor#"..."                  → Tensor
 ### 代码与脚本 {#code-script}
 
 ```verum
-sh#"..."                      → ShellCmd
+sh#"..."                      → ShellCommand  // POSIX 转义 `${expr}` + `$unsafe{expr}` 拼接
 css#"..."                     → CssDoc
 lua#"..."                     → LuaScript
 asm#"..."                     → AsmBlock

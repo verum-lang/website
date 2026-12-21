@@ -4,7 +4,7 @@ title: Contratos de intrínsecos, copia de valores y ABI
 description: Invariantes del compilador y del entorno de ejecución que rigen el despacho de intrínsecos VBC, referencias devueltas, copia de valores, búferes de bytes FFI, descenso multiobjetivo y recorrido de pila acotado.
 locale: "es"
 canonicalId: "architecture/intrinsic-and-abi-contracts"
-canonicalSha256: "44d02e282599c275"
+canonicalSha256: "9afd7d6e55d00801"
 slug: "/es/docs/architecture/intrinsic-and-abi-contracts"
 ---
 
@@ -287,7 +287,7 @@ El traspaso al final de bloque se rige por `ResultDemand`: cuando una expresión
 | Arreglo fijo `[T; N]` | Copia exactamente `N` elementos bajo la declaración de elemento (comprobando permiso de lectura, extensión viva, formato y longitud exacta) |
 | `List<T>` o `Deque<T>` registrados | Asigna almacenamiento de respaldo independiente y copia los elementos inicializados |
 | `Map<K, V>` registrado | Asigna tabla independiente y copia las claves y valores ocupados |
-| `Shared<T>` / `Weak<T>` registrados | Asigna envoltorio de manejador superficial y retiene atómicamente el contador mediante `RetainCopy` |
+| `Shared<T>` / `Weak<T>` registrados | Asigna envoltorio de manejador superficial y retiene atómicamente el contador mediante `RetainCopy` (preservando permisos de escritura de ranuras durante la reducción nativa) |
 
 Toda ejecución de `CloneTyped` es **transaccional**:
 
@@ -295,6 +295,7 @@ Toda ejecución de `CloneTyped` es **transaccional**:
 - Los resultados se publican solo después de que cada retención tenga éxito; ante cualquier fallo, el almacenamiento recién asignado se libera y solo se revierten los incrementos de retención de la transacción actual.
 - Los hijos con propiedad repetidos se copian de forma independiente; los ciclos a través de almacenamiento con propiedad se rechazan (`CopyFailure::OwnedCycle`), mientras que los ciclos a través de `Shared<T>` o referencias no se recorren.
 - Los códigos de fallo (`InvalidStorage`, `OwnedCycle`, `WorkLimit`, `AllocationLimit`, `AllocationFailure`, `RetainRefused`, `RollbackFailure`) nunca recurren a aliasing superficial.
+- Las escrituras de memoria crudas de ancho fijo (`store_byte`, `store_i32`, `store_i64` y `*ptr = v`) rastrean el destino de la ranura direccionada y hacen cumplir de forma nativa los permisos locales de préstamo de solo lectura tanto en Nivel 1 AOT como en Nivel 0, rechazando escrituras mediante punteros derivados de préstamos inmutables.
 
 ---
 
@@ -359,6 +360,7 @@ Tanto `RefSlice` como los consumidores de cortes (`Unslice`, `SliceLen`, `Subsli
 - **Nunca usar `transmute` sobre un corte**: `transmute(slice)` reinterpreta los bits del descriptor `FatRef` de 32 bytes en lugar de extraer `slice.ptr`, lo que provoca que las escrituras en C corrompan el descriptor en vez del búfer.
 - **Aceptar cortes, nunca punteros sin procesar, en envoltorios seguros**: los auxiliares FFI seguros reciben `&[Byte]` / `&mut [Byte]` e invocan `.as_ptr()` / `.as_mut_ptr()` dentro del envoltorio.
 - **Los escalares y los registros no son búferes de bytes sin tipo**: nunca convierta `&scalar as &unsafe Byte` ni `&record as &unsafe Byte` para una carga útil `void*` sin procesar — serialice los bytes sin tipo en un `[Byte; N]` empaquetado. Para structs de C tipados, declare `@repr(C)`: los accesos a campos por puntero `(*p).field` usan el desplazamiento en bytes de la ABI del objetivo, y las llamadas externas de firma fija que toman prestado un registro `@repr(C)` concreto de campos booleanos y enteros empaquetan sus ranuras de palabra de Verum en un temporal de C alineado y copian de vuelta los campos mutables al retornar.
+- **Parámetros de salida mutables para alias de punteros crudos**: tomar `&mut handle as *mut Handle` sobre una variable local o parámetro mutable cuyo tipo es un alias de puntero crudo (como `type Handle is *mut Byte;` o `PthreadT`) direcciona la ranura de pila del enlace en lugar del valor de puntero almacenado, permitiendo que los parámetros de salida de C (`*mut Handle`) escriban los manejadores de vuelta limpiamente en ambos niveles preservando las comprobaciones de préstamo inmutable sobre `&ptr`.
 
 ### Disposición de `sockaddr` por plataforma {#per-platform-sockaddr-layout}
 

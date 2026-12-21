@@ -4,7 +4,7 @@ title: Literales etiquetados
 description: "Literales validados en tiempo de compilación — sql#, json#, rx#, url#, d#, y más."
 locale: "es"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "4623b0bc67222724"
+canonicalSha256: "5e6bc2e21c7a3f0a"
 slug: "/es/docs/language/tagged-literals"
 ---
 
@@ -186,20 +186,25 @@ Ausentes: `csv` → `CsvData`, `cypher` → `CypherQuery`, **`d`/`date` →
 `Urn`, `xpath` → `XPathExpr`.
 
 Presentes y utilizables como tipos: `Regex`, `GlobPattern`, `JsonPath`,
-`JsonValue`, `PathBuf`, `Url`, `Uuid`, `Duration` —pero el literal almacena
-una cadena plana en tiempo de ejecución para todas las etiquetas, por lo que
-una llamada a un método sobre uno se despacha contra un `Text`. La página de
-expresiones regulares muestra la consecuencia medida, incluida una llamada que
-responde silenciosamente a la pregunta equivocada y otra que provoca un fallo
-abrupto.
+`JsonValue`, `PathBuf`, `Url`, `Uuid`, `Duration` y `ShellCommand`.
+A diferencia del resto de etiquetas —que actualmente almacenan una cadena plana
+en tiempo de ejecución de modo que las llamadas a métodos se despachan contra
+`Text`—, **`sh#"..."` se reduce directamente a `core.shell.command.ShellCommand`**
+(`ShellCommand.new(...)`) con escape POSIX automático de `${expr}` mediante
+`Escaper.posix` e inserciones explícitas sin escape `$unsafe{expr}` tanto en el
+Nivel 0 como en el Nivel 1 AOT (véase
+[Modo de scripts → literales `sh#`](/es/docs/getting-started/script-mode#top-level-statements)).
+Para las demás etiquetas, la página de expresiones regulares documenta el
+comportamiento actual de cadena plana.
 
 Las dos mitades del compilador también discrepan sobre `url#`: una tabla dice
 `Url`, otra dice `Uri`, y `Uri` no está declarado en ninguna parte —el
 comprobador informará de un método faltante "for type `Uri`" sobre un tipo que
 no existe.
 
-Trate esta página como la superficie prevista. Para cualquier cosa que ejecute
-hoy, construya el valor mediante el constructor propio del tipo.
+Excepto por `sh#"..."`, trate el registro de etiquetas siguiente como la
+superficie prevista y construya los valores tipados mediante el constructor
+propio de cada tipo al ejecutar código.
 :::
 
 ### Identificadores {#identifiers}
@@ -259,7 +264,7 @@ tensor#"..."                  → Tensor
 ### Código / guiones {#code-script}
 
 ```verum
-sh#"..."                      → ShellCmd
+sh#"..."                      → ShellCommand  // escape POSIX `${expr}` + inserción `$unsafe{expr}`
 css#"..."                     → CssDoc
 lua#"..."                     → LuaScript
 asm#"..."                     → AsmBlock

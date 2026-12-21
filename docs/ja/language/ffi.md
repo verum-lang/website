@@ -4,7 +4,7 @@ title: FFI（外部関数インタフェース）
 description: "Verum ドキュメント: FFI（外部関数インタフェース）。"
 locale: "ja"
 canonicalId: "language/ffi"
-canonicalSha256: "46a0d73dcdeb496d"
+canonicalSha256: "cb82bb6d73c4a653"
 slug: "/ja/docs/language/ffi"
 ---
 
@@ -71,7 +71,7 @@ public fn verum_add(a: Int, b: Int) -> Int {
 }
 ```
 
-`@extern("C") pub fn` は C リンケージで出力されます。関数名は有効な C 識別子でなければなりません。
+`@extern("C") public fn` は C リンケージで出力されます。関数名は有効な C 識別子でなければなりません。
 
 ## 境界コントラクト {#boundary-contracts}
 
@@ -135,6 +135,7 @@ ffi MyLib {
 - 参照外しは `unsafe` です。
 - `null` は合法な値です。`ptr.is_null()` で検査します。
 - CBGR（ケイパビリティ付き世代参照）による保護はありません — これらは純粋なアドレスです。
+- **ポインタエイリアス上の可変出力パラメータ**: 生ポインタエイリアス型（`type Handle is *mut Byte;` や `PthreadT` など）の可変ローカル変数またはパラメータに対して `&mut handle as *mut Handle` を取得すると、格納されたポインタ値ではなくその束縛のスタックスロット自体がアドレッシングされます。出力パラメータ（`*mut Handle`）を書き込む C 関数は Tier 0 と Tier 1 AOT の両方で呼び出し元の束縛へ新しいハンドルを直接書き戻すことができ、不変借用（`&ptr`）は引き続き読み取り専用アクセスを強制します。
 
 ## レイアウト {#layout}
 

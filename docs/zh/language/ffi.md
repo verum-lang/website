@@ -4,7 +4,7 @@ title: FFI（外部函数接口）
 description: "Verum 文档：外部函数接口（FFI）。"
 locale: "zh"
 canonicalId: "language/ffi"
-canonicalSha256: "46a0d73dcdeb496d"
+canonicalSha256: "cb82bb6d73c4a653"
 slug: "/zh/docs/language/ffi"
 ---
 
@@ -71,7 +71,7 @@ public fn verum_add(a: Int, b: Int) -> Int {
 }
 ```
 
-带有 `@extern("C") pub fn` 的函数会以 C 链接方式生成。其名称必须是合法的 C 标识符。
+带有 `@extern("C") public fn` 的函数会以 C 链接方式生成。其名称必须是合法的 C 标识符。
 
 ## 边界契约 {#boundary-contracts}
 
@@ -135,6 +135,7 @@ ffi MyLib {
 - 解引用属于 `unsafe` 操作。
 - `null` 是合法值；使用 `ptr.is_null()` 进行检查。
 - 没有 CBGR（基于能力与代际的引用）保护——它们只是纯粹的内存地址。
+- **指针别名上的可变输出参数**：对类型为原始指针别名（如 `type Handle is *mut Byte;` 或 `PthreadT`）的可变局部变量或参数取 `&mut handle as *mut Handle` 时，会寻址该绑定自身的栈槽位而非其中保存的指针值。填充输出参数（`*mut Handle`）的 C 函数在 Tier 0 与 Tier 1 AOT 中都会将新句柄直接写回调用方绑定，而不可变借用（`&ptr`）仍会强制执行只读访问约束。
 
 ## 内存布局 {#layout}
 
