@@ -5,22 +5,25 @@ description: "Continuaciones delimitadas — álgebra de términos shift / reset
 status: regression-only
 locale: "es"
 canonicalId: "stdlib/control"
-canonicalSha256: "cbf9a16d6ecd3a0f"
+canonicalSha256: "44dce2afcf020713"
 slug: "/es/docs/stdlib/control"
 ---
 
 # `core.control` — Continuaciones delimitadas {#core-control-delimited-continuations}
 
-Álgebra de términos para **continuaciones delimitadas** mediante `shift` y `reset`.
+Álgebra de términos y reductor de paso pequeño para **continuaciones delimitadas**
+mediante `shift` y `reset`.
 
-El módulo expone el cálculo de continuaciones como una estructura de datos más
-sus reglas de reducción. Las propias primitivas de concurrencia de Verum — `async fn`,
-funciones generadoras (`fn*`) y la escalera de errores `Result` — no utilizan
-continuaciones de primera clase; se compilan directamente. Lo que este módulo le
-ofrece es una forma de **modelar**, **demostrar propiedades de** o **traducir**
-código procedente de lenguajes que sí usan shift/reset: manejadores de efectos de OCaml,
-`call/cc` de Scheme en forma delimitada, prompts delimitados de Racket, expresiones
-de computación de F\# y cualquier sistema de efectos algebraicos.
+El módulo expone el cálculo de continuaciones como una estructura de datos junto
+con análisis de variables libres, sustitución que evita captura, reducción de paso
+pequeño, normalización con presupuesto y equivalencia α. Las propias primitivas de
+concurrencia de Verum — `async fn`, funciones generadoras (`fn*`) y la escalera de
+errores `Result` — no utilizan continuaciones de primera clase; se compilan
+directamente. Lo que este módulo le ofrece es una forma de **modelar**, **demostrar
+propiedades de** o **traducir** código procedente de lenguajes que sí usan
+shift/reset: manejadores de efectos de OCaml, `call/cc` delimitado de Scheme,
+prompts delimitados de Racket, expresiones de computación de F\# y sistemas de
+efectos algebraicos.
 
 Use este módulo cuando desee:
 
@@ -31,50 +34,54 @@ Use este módulo cuando desee:
 
 ## Forma del módulo {#module-shape}
 
-| Archivo           | Contenido                                                                      |
-|-------------------|--------------------------------------------------------------------------------|
-| `continuation.vr` | Álgebra `CcTerm`, constructores inteligentes, predicados, sustitución que evita captura |
+| Archivo | Contenido |
+|---|---|
+| `continuation.vr` | `CcTerm`, `CcStep`, constructores inteligentes, `cc_is_value`, `cc_occurs_free`, `cc_substitute`, `cc_step`, `cc_normalise`, `cc_alpha_eq` |
 
-El módulo es intencionadamente pequeño. No hay ningún reductor aquí — la investigación
-del compilador de Verum utiliza [`verum_types.continuation_calculus`] (crate de
-Rust) para el motor de reducción real; la capa en Verum puro es el álgebra de tipos.
+`core.control.continuation` es el espejo a nivel de código fuente del núcleo de
+análisis `verum_types::continuation_calculus` del compilador, e incluye tanto el
+álgebra de términos como un reductor ejecutable de paso pequeño en Verum puro.
 
 ## Términos {#terms}
 
 ```verum
 public type CcTerm is
-    | Const  { payload: Text }                                       // valor atómico
-    | Var    { name: Text }                                          // x
-    | Lam    { param: Text, body: Heap<CcTerm> }                     // λx. body
-    | App    { func: Heap<CcTerm>, arg: Heap<CcTerm> }               // f arg
-    | Reset  { inner: Heap<CcTerm> }                                 // reset M
-    | Shift  { binder: Text, body: Heap<CcTerm> };                   // shift k. M
+    | Const { payload: Text }                                       // valor atómico
+    | Var   { name: Text }                                          // x
+    | Lam   { param: Text, body: Heap<CcTerm> }                     // λx. body
+    | App   { func: Heap<CcTerm>, arg: Heap<CcTerm> }               // f arg
+    | Reset { inner: Heap<CcTerm> }                                 // reset M
+    | Shift { binder: Text, body: Heap<CcTerm> };                   // shift k. M
 ```
 
 - `Const` — una carga útil de valor atómico. El campo `Text` es una etiqueta de forma
   libre; el cálculo es polimórfico sobre el dominio de valores.
 - `Var`, `Lam`, `App` — el núcleo ordinario del cálculo lambda.
 - `Reset` — un **delimitador**. Evaluar `reset M` evalúa `M` por completo,
-  pero cualquier `shift` dentro de `M` captura únicamente hasta este límite.
+  y cualquier `shift` dentro de `M` captura hasta este límite.
 - `Shift` — **captura de continuación**. Dentro de `reset`, `shift k. M`
   captura la computación circundante como `k` (un valor de continuación)
   y evalúa `M` con `k` ligado.
 
+`CcTerm` implementa `PartialEq`, `Eq`, `Display` y `Debug`. `PartialEq` / `Eq`
+comprueban la igualdad sintáctica (`λx. x` y `λy. y` resultan distintos); utilice
+`cc_alpha_eq` para la equivalencia α.
+
 ### Forma de los campos {#field-shape}
 
 Los hijos de `Lam`, `App`, `Reset` y `Shift` se almacenan en `Heap<T>`
-porque `CcTerm` es recursivo. La indirección en el montón (heap) es inevitable para
-una representación con tamaño conocido de un árbol no acotado.
+porque `CcTerm` es recursivo. La indirección en el montón (*heap*) proporciona
+una representación con tamaño conocido para un árbol sintáctico no acotado.
 
 ## Constructores inteligentes {#smart-constructors}
 
 ```verum
-public fn cc_const(payload: Text) -> CcTerm                 // constante atómica
-public fn cc_var(name: Text) -> CcTerm                      // variable libre
-public fn cc_lam(param: Text, body: CcTerm) -> CcTerm       // abstracción λ
-public fn cc_app(f: CcTerm, x: CcTerm) -> CcTerm            // aplicación
-public fn cc_reset(m: CcTerm) -> CcTerm                     // reset M
-public fn cc_shift(binder: Text, body: CcTerm) -> CcTerm    // shift k. M
+public fn cc_const(payload: Text) -> CcTerm;                 // constante atómica
+public fn cc_var(name: Text) -> CcTerm;                      // variable libre
+public fn cc_lam(param: Text, body: CcTerm) -> CcTerm;       // abstracción λ
+public fn cc_app(f: CcTerm, x: CcTerm) -> CcTerm;            // aplicación
+public fn cc_reset(m: CcTerm) -> CcTerm;                     // reset M
+public fn cc_shift(binder: Text, body: CcTerm) -> CcTerm;    // shift k. M
 ```
 
 Prefiera los constructores inteligentes a los constructores de variante sin procesar:
@@ -86,7 +93,7 @@ gestionan por usted el envoltorio con `Heap<T>`.
 
 Un término es un **valor** si no puede reducirse más por sí mismo. En este cálculo,
 solo `Const` y `Lam` son valores. Las variables, aplicaciones, `reset` y `shift`
-son todos redexes (o contienen redexes).
+no son valores.
 
 ```verum
 assert(cc_is_value(cc_const("42")));
@@ -94,29 +101,42 @@ assert(cc_is_value(cc_lam("x", cc_var("x"))));
 assert(!cc_is_value(cc_app(cc_lam("x", cc_var("x")), cc_const("y"))));
 ```
 
+### `cc_occurs_free(t: CcTerm, name: Text) -> Bool` {#ccoccursfree-t-ccterm-name-text-bool}
+
+Devuelve `true` si `name` aparece libre en `t`, es decir, no ligada por un
+`Lam` o `Shift` envolvente con el mismo nombre. Utilizado internamente por la
+sustitución que evita captura para decidir cuándo hace falta un renombramiento α.
+
+```verum
+assert(cc_occurs_free(cc_var("x"), "x"));
+assert(!cc_occurs_free(cc_lam("x", cc_var("x")), "x"));
+assert(!cc_occurs_free(cc_shift("k", cc_var("k")), "k"));
+```
+
 ## Sustitución que evita captura {#capture-avoiding-substitution}
 
 ### `cc_substitute(t: CcTerm, from: Text, to: CcTerm) -> CcTerm` {#ccsubstitute-t-ccterm-from-text-to-ccterm-ccterm}
 
 Sustituye `to` por cada aparición **libre** de la variable llamada `from` en `t`.
-Respeta el alcance de los ligadores: no sustituye bajo un `Lam` o `Shift` que
-vuelva a ligar `from`.
+Respeta el alcance de los ligadores: omite subtérminos sombreados bajo un `Lam` o
+`Shift` que vuelva a ligar `from`, y renombra por α cualquier ligador que
+capturaría una variable libre de `to`.
 
 ```verum
 let e = cc_lam("y", cc_app(cc_var("x"), cc_var("y")));
 // e = λy. x y
-let e' = cc_substitute(e, "x", cc_const("hello"));
-// e' = λy. "hello" y
+let e_sub = cc_substitute(e, "x", cc_const("hello"));
+// e_sub = λy. "hello" y
 ```
 
 ## Reglas de reducción {#reduction-rules}
 
-La semántica operacional de tres reglas:
+La semántica operacional de tres reglas de shift/reset:
 
 ```
 (λx. M) N                  ↦ M[x := N]                      (β)
 reset V                    ↦ V                              (cuando V es un valor)
-reset (E[shift k. M])      ↦ reset (M[k := λx. reset E[x]]) (captura-shift)
+reset (E[shift k. M])      ↦ reset (M[k := λx. reset E[x]]) (shift-capture)
 ```
 
 La **reducción β** es la aplicación de función ordinaria.
@@ -128,8 +148,9 @@ valor, el delimitador se elimina.
 que está estrictamente fuera de `shift` pero dentro de `reset`. La continuación
 capturada es `λx. reset E[x]`: una función que, al llamarse con `x`, vuelve a
 insertar `x` en el hueco de `E` y restablece el delimitador sobre la computación
-resultante para que el siguiente `shift` dentro de `E[x]` se ligue a *este* `reset`,
-no a algún otro exterior.
+resultante para que cualquier `shift` posterior dentro de `E[x]` se ligue a *este*
+`reset`, no a uno exterior. En `cc_step`, la regla de delimitador inmediato se
+dispara como `reset (shift k. M) ↦ reset (M[k := λx. reset x])`.
 
 ### Qué hace poderoso a `shift`/`reset` {#what-makes-shift-reset-powerful}
 
@@ -138,7 +159,7 @@ Una continuación capturada es un **valor de primera clase**:
 - Puede **llamarse cero veces** (abortar la continuación).
 - Puede **llamarse una vez** (el caso habitual: comportamiento tipo `yield`).
 - Puede **llamarse muchas veces** (búsqueda no determinista, retroceso /
-  backtracking, corrutinas).
+  *backtracking*, corrutinas).
 
 Casi toda construcción de control de orden superior se reduce a uno de estos patrones.
 
@@ -159,9 +180,9 @@ let producer =
     );
 ```
 
-Tras la reducción, `k` queda ligada a la continuación capturada `consume _`. El
-valor cedido por el generador es `"yield-value"`; invocar `k` con una nueva
-entrada hace avanzar el generador.
+Tras la reducción, `k` queda ligada a la continuación capturada; el valor cedido
+por el generador es `"yield-value"`, e invocar `k` con una nueva entrada hace
+avanzar el generador.
 
 ### Manejo de excepciones (captura de cero usos) {#exception-handling-zero-shot-capture}
 
@@ -181,8 +202,8 @@ let with_exception =
 ```
 
 Debido a que `k` no se usa, la computación circundante se **aborta** y se reemplaza
-por el valor del cuerpo de `shift`. Así es exactamente como se desazucaran `throw` y
-`try/recover` en algunos lenguajes.
+por el valor del cuerpo de `shift`. Así es como se desazucaran `throw` y
+`try/recover` en la semántica de paso de continuaciones.
 
 ### Elección no determinista (captura de múltiples usos) {#non-deterministic-choice-multi-shot-capture}
 
@@ -201,8 +222,8 @@ let non_det = cc_reset(cc_app(cc_var("consume"), choice_body));
 ```
 
 La continuación `k` se invoca dos veces. El resultado es un par de lo que la
-continuación produciría para cada una de las dos entradas posibles: el no
-determinismo angelical clásico.
+continuación produce para cada una de las dos entradas: el no determinismo
+angelical clásico.
 
 ## Por qué Verum distribuye esto como biblioteca y no como característica del lenguaje {#why-verum-ships-this-as-a-library-not-a-language-feature}
 
@@ -212,20 +233,20 @@ control:
 - `async fn` para la suspensión (se desazucara en una máquina de estados, sin
   continuaciones).
 - `fn*` / `async fn*` para generadores (protocolo iterador, sin continuaciones).
-- `Result<T, E>` + `?` para excepciones (tipos suma, sin desenrollado de pila).
+- `Result<T, E>` + `?` para errores recuperables (tipos suma, sin desenrollado de pila).
 - `panic` + `recover` para desenrollado (por tarea; sin captura de continuación).
 
 Esta pila es de **costo cero**, **interoperable con C** y **verificable**.
 Las continuaciones delimitadas de primera clase añadirían un costo en tiempo de
 ejecución — una copia de la pila de llamadas al capturar — y una carga de verificación.
-Al exponer el cálculo como un álgebra de términos pura, Verum le permite razonar
-sobre programas basados en continuaciones manteniendo predecible el tiempo de ejecución
-del lenguaje.
+Al exponer el cálculo como un álgebra de términos pura y un reductor, Verum le
+permite razonar sobre programas basados en continuaciones manteniendo predecible el
+tiempo de ejecución del lenguaje.
 
 ## Motor de reducción {#reduction-engine}
 
-Las tres reglas documentadas se distribuyen como un reductor de paso pequeño junto con
-la sustitución y la equivalencia α:
+Las tres reglas de reducción se distribuyen como un reductor de paso pequeño junto
+con el análisis de variables libres, la sustitución y la equivalencia α:
 
 ```verum
 public type CcStep is
@@ -237,22 +258,25 @@ public fn cc_normalise(t: CcTerm, gas: Int) -> (CcTerm, Int);
 public fn cc_alpha_eq(a: CcTerm, b: CcTerm) -> Bool;
 ```
 
-- `cc_step` dispara β en la cima de `App`, las reglas de valor/shift dentro de
-  `Reset`, y reduce bajo congruencias (bajo la cabeza y el argumento de `App`, bajo el
-  cuerpo de `Reset`). Un `Shift` fuera de cualquier `Reset` queda atascado, lo que
-  coincide con la semántica operacional del control delimitado.
-- La continuación capturada en la regla de captura de shift se reifica como
-  `λx. reset x` con un `x` fresco (elegido de modo que no oculte accidentalmente una
-  variable libre dentro de `body`).
-- `cc_normalise(t, gas)` ejecuta `cc_step` hasta alcanzar un punto fijo con un
+`CcStep` también implementa `PartialEq`, `Eq`, `Display` y `Debug`.
+
+- `cc_step` dispara β en la cima de `App`, las reglas de valor y `Shift`
+  inmediato dentro de `Reset`, y reduce bajo congruencias (bajo la cabeza y el
+  argumento de `App`, y bajo el cuerpo de `Reset`). Un `Shift` fuera de cualquier
+  `Reset` queda atascado, lo que coincide con la semántica operacional del control
+  delimitado.
+- La continuación capturada en la regla de shift inmediato se reifica como
+  `λx. reset x` con un `x` fresco (elegido de modo que no oculte una variable
+  libre dentro de `body`).
+- `cc_normalise(t, gas)` ejecuta la reducción hasta alcanzar un punto fijo con un
   presupuesto estricto de pasos, devolviendo `(final, steps_used)`.
   `steps_used < gas` significa que se alcanzó una forma normal.
 - `cc_alpha_eq` compara términos salvo renombramiento coherente de ligadores `Lam`
-  / `Shift`, mediante la misma técnica de seguimiento de profundidad que
+  / `Shift`, mediante recorrido paralelo con seguimiento de ámbito como
   [`cbpv_alpha_eq`](/es/docs/stdlib/eval).
 
 ```verum
-// reset (shift k. k 5) ↦ reset (5 5) … mediante la continuación reificada
+// reset (shift k. k '5) ↦ reset ((λx. reset x) '5) ↦ reset (reset '5) ↦ reset '5 ↦ '5
 let t = cc_reset(cc_shift("k",
     cc_app(cc_var("k"), cc_const("5"))));
 let (norm, steps) = cc_normalise(t, 100);
@@ -262,9 +286,9 @@ let (norm, steps) = cc_normalise(t, 100);
 
 - **[Async y concurrencia](/es/docs/language/async-concurrency)** —
   la propuesta de suspensión elegida por Verum.
-- **[`stdlib/eval`](/es/docs/stdlib/eval)** — un módulo diferente de reducción de
-  términos: evaluación de expresiones en tiempo de compilación.
+- **[`stdlib/eval`](/es/docs/stdlib/eval)** — álgebra de términos
+  Call-by-Push-Value y reductor de paso pequeño.
 - **[`stdlib/logic`](/es/docs/stdlib/logic)** — lógica a nivel de tipos,
-  ortogonal a esta álgebra de tiempo de ejecución.
+  ortogonal a esta álgebra de control.
 - Artículo: *A Monadic Framework for Delimited Continuations* (Dybvig,
   Peyton Jones, Sabry).

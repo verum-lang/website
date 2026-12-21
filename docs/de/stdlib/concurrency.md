@@ -5,7 +5,7 @@ description: π-Kalkül-Prozesse und Session-Typen — formale Grundlagen der Ne
 status: regression-only
 locale: "de"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "2f753be395ade1f7"
+canonicalSha256: "cb3877b6d6c02a2c"
 slug: "/de/docs/stdlib/concurrency"
 ---
 
@@ -13,14 +13,15 @@ slug: "/de/docs/stdlib/concurrency"
 
 Formale Modelle für nebenläufige Berechnungen: der **π-Kalkül** (für
 Prozesssemantik) und **Session-Typen** (für strukturierte
-Protokollbeschreibungen). Wird intern vom Compiler für
-Deadlock-Freiheits-Analysen sowie von Benutzercode verwendet, der auf
-Typebene über Protokolle argumentiert.
+Protokollbeschreibungen). Beide Module sind das benutzerseitige Spiegelbild der
+Compilerkerne `verum_types::pi_calculus` und `verum_types::session_types` und
+stellen algebraische Datentypen bereit, um nebenläufige Protokolle direkt in
+Verum zu modellieren und über sie zu argumentieren.
 
 | Datei | Inhalt |
 |---|---|
-| `process.vr` | `Process` (π-Kalkül), `substitute` |
-| `session.vr` | `Protocol` (Session-Typen), `dual`, `compatible` |
+| `process.vr` | `Process` (π-Kalkül), Smart-Konstruktoren, `free_names`, `substitute`, `alpha_eq` |
+| `session.vr` | `Protocol` (Session-Typen), Smart-Konstruktoren, `dual`, `compatible`, `protocols_equal` |
 
 Für Laufzeit-Nebenläufigkeit (Threads, Tasks, Channels) siehe
 [`async`](/de/docs/stdlib/async) und [`sync`](/de/docs/stdlib/sync).
@@ -32,30 +33,56 @@ Für Laufzeit-Nebenläufigkeit (Threads, Tasks, Channels) siehe
 ### Termalgebra `Process` {#process-term-algebra}
 
 ```verum
-type Process is
+public type Process is
     | Zero                                                               // 0 — inerter Prozess
-    | Par      { left: Heap<Process>, right: Heap<Process> }             // P | Q   — parallel
-    | Restrict { name: Text, body: Heap<Process> }                       // (νx) P  — Namenseinschränkung
-    | Send     { channel: Text, message: Text, cont: Heap<Process> }     // x⟨y⟩. P — auf x senden, Wert y
-    | Recv     { channel: Text, binder: Text, cont: Heap<Process> }      // x(z). P — auf x empfangen, z binden
-    | Replicate{ inner: Heap<Process> };                                 // !P      — unendliche Replikation
+    | Par       { left: Heap<Process>, right: Heap<Process> }            // P | Q   — parallel
+    | Restrict  { name: Text, body: Heap<Process> }                      // (νx) P  — Namenseinschränkung
+    | Send      { channel: Text, message: Text, cont: Heap<Process> }    // x⟨y⟩. P — auf x senden, Wert y
+    | Recv      { channel: Text, binder: Text, cont: Heap<Process> }     // x(z). P — auf x empfangen, z binden
+    | Replicate { inner: Heap<Process> };                                // !P      — unendliche Replikation
 ```
+
+`Process` implementiert `PartialEq`, `Eq`, `Display` und `Debug`. Beachten Sie,
+dass `PartialEq` / `Eq` **strukturelle (syntaktische)** Gleichheit prüfen:
+`(νx) P` und `(νy) P[x:=y]` sind unter `==` ungleich. Verwenden Sie `alpha_eq`
+für α-Äquivalenz.
 
 ### Smart-Konstruktoren {#smart-constructors}
 
 ```verum
-proc_zero() -> Process
-proc_par(p: Process, q: Process) -> Process
-proc_restrict(name: Text, body: Process) -> Process
-proc_send(channel: Text, message: Text, cont: Process) -> Process
-proc_recv(channel: Text, binder: Text, cont: Process) -> Process
-proc_replicate(inner: Process) -> Process
+public fn proc_zero() -> Process;
+public fn proc_par(p: Process, q: Process) -> Process;
+public fn proc_restrict(name: Text, body: Process) -> Process;
+public fn proc_send(channel: Text, message: Text, cont: Process) -> Process;
+public fn proc_recv(channel: Text, binder: Text, cont: Process) -> Process;
+public fn proc_replicate(inner: Process) -> Process;
 ```
 
-### Substitution {#substitution}
+### Freie Namen, Substitution und α-Äquivalenz {#free-names-substitution-and-α-equivalence}
 
 ```verum
-substitute(p: Process, from: Text, to: Text) -> Process   // Capture-vermeidend
+public fn free_names(p: &Process, out: &mut Set<Text>);
+public fn substitute(p: Process, from: Text, to: Text) -> Process; // Capture-vermeidend
+public fn alpha_eq(p: &Process, q: &Process) -> Bool;              // α-Äquivalenz auf De-Bruijn-Ebene
+```
+
+- `free_names` sammelt jeden Channel-, Nachrichten- oder Objektnamen, der
+  außerhalb des Geltungsbereichs eines umschließenden `Restrict`- oder
+  `Recv`-Binders auftritt.
+- `substitute` ersetzt freie Vorkommen von `from` durch `to` und benennt jeden
+  Binder (`Restrict` oder `Recv`) per α-Umbenennung um, der andernfalls `to`
+  einfangen würde.
+- `alpha_eq` vergleicht zwei Prozesse bis auf konsistente Umbenennung
+  gebundener Namen, indem beide Bäume parallel mit De-Bruijn-Ebenen durchlaufen
+  werden.
+
+```verum
+mount core.concurrency.process.{proc_restrict, proc_send, proc_zero, alpha_eq};
+
+let p = proc_restrict("x", proc_send("x", "msg", proc_zero()));
+let q = proc_restrict("y", proc_send("y", "msg", proc_zero()));
+assert(alpha_eq(&p, &q));
+assert(p != q); // strukturelles Eq vergleicht Binder-Schreibweisen wörtlich
 ```
 
 ### COMM-Regel {#comm-rule}
@@ -66,57 +93,61 @@ Die charakteristische π-Kalkül-Reduktion:
 x⟨y⟩. P  |  x(z). Q   →   P  |  Q[y/z]
 ```
 
-Wird direkt übersetzt: `proc_par(proc_send("x", "y", P), proc_recv("x", "z", Q))`
-reduziert sich bei übereinstimmenden Channel-Namen zu `proc_par(P, substitute(Q, "z", "y"))`.
+Wird direkt übersetzt: `proc_par(proc_send("x", "y", p), proc_recv("x", "z", q))`
+reduziert sich bei übereinstimmenden Channel-Namen zu `proc_par(p, substitute(q, "z", "y"))`.
 
 ---
 
 ## Session-Typen — `session.vr` {#session-types-session-vr}
 
-Beschreiben Kommunikationsprotokolle auf Typebene. Ein Session-Typ ist
-ein „Vertrag“, an den sich ein Channel zu halten verspricht.
+Beschreiben Kommunikationsprotokolle auf Typebene. Ein Session-Typ ist ein
+Vertrag, den ein Channel-Endpunkt einzuhalten verspricht.
 
 ### `Protocol` {#protocol}
 
 ```verum
-type Protocol is
-    | Send   { payload: Text, rest: Heap<Protocol> }       // !T. Rest — T senden, dann Rest
-    | Recv   { payload: Text, rest: Heap<Protocol> }       // ?T. Rest — T empfangen, dann Rest
-    | Offer  { left: Heap<Protocol>, right: Heap<Protocol> }  // S₁ & S₂ — Auswahl anbieten
-    | Select { left: Heap<Protocol>, right: Heap<Protocol> }  // S₁ ⊕ S₂ — Auswahl treffen
-    | End;                                                  // Protokollende
+public type Protocol is
+    | Send   { payload: Text, rest: Heap<Protocol> }          // !T. Rest — T senden, dann Rest
+    | Recv   { payload: Text, rest: Heap<Protocol> }          // ?T. Rest — T empfangen, dann Rest
+    | Offer  { left: Heap<Protocol>, right: Heap<Protocol> }  // S₁ ⊕ S₂ — Auswahl anbieten
+    | Select { left: Heap<Protocol>, right: Heap<Protocol> }  // S₁ & S₂ — Auswahl treffen
+    | End;                                                    // Protokollende
 ```
+
+`Protocol` implementiert `PartialEq`, `Eq`, `Display` und `Debug`.
 
 ### Smart-Konstruktoren {#smart-constructors-1}
 
 ```verum
-send(payload: Text, rest: Protocol) -> Protocol
-recv(payload: Text, rest: Protocol) -> Protocol
-offer(left: Protocol, right: Protocol) -> Protocol
-select(left: Protocol, right: Protocol) -> Protocol
-end() -> Protocol
+public fn send(payload: Text, rest: Protocol) -> Protocol;
+public fn recv(payload: Text, rest: Protocol) -> Protocol;
+public fn offer(left: Protocol, right: Protocol) -> Protocol;
+public fn select(left: Protocol, right: Protocol) -> Protocol;
+public fn end() -> Protocol;
 ```
 
 ### Dualität und Kompatibilität {#duality-and-compatibility}
 
 ```verum
-dual(p: Protocol) -> Protocol
+public fn dual(p: Protocol) -> Protocol;
     // send ↔ recv, offer ↔ select, end ↔ end
-compatible(a: Protocol, b: Protocol) -> Bool
-    // genau dann kompatibel, wenn b == dual(a)
-protocols_equal(a: Protocol, b: Protocol) -> Bool
+public fn compatible(a: Protocol, b: Protocol) -> Bool;
+    // genau dann kompatibel, wenn protocols_equal(dual(a), b)
+public fn protocols_equal(a: Protocol, b: Protocol) -> Bool;
 ```
 
 ### Beispiel — Login-dann-Abfrage-Protokoll {#example-login-then-query-protocol}
 
 ```verum
+mount core.concurrency.session.{send, recv, offer, select, end, compatible};
+
 // Sicht des Clients
 let client = send("Credentials",
                offer(
                  recv("UserData", end()),         // Erfolgszweig
                  recv("ErrorCode", end())));       // Fehlerzweig
 
-// Die Sicht des Servers muss exakt dual(client) sein:
+// Sicht des Servers ist dual(client):
 let server = recv("Credentials",
                select(
                  send("UserData", end()),
@@ -125,10 +156,9 @@ let server = recv("Credentials",
 assert(compatible(client, server));
 ```
 
-Der Compiler nutzt Session-Typen im Modul `verum_types.session_types`,
-um die Channel-Nutzung in `async`-Code typzuprüfen — und erkennt dabei
-Deadlocks, vergessene Handshakes und Protokollverletzungen bereits zur
-Kompilierzeit.
+Das Compilermodul `verum_types::session_types` nutzt diese Session-Typ-Algebra,
+um Channel-Protokolle zu analysieren — und erkennt dabei Deadlocks, vergessene
+Handshakes und Protokollabweichungen statisch.
 
 ---
 
@@ -142,23 +172,17 @@ Laufzeitprimitive. Sie sind als Verum-Datentypen offengelegt, damit Sie:
 - zwischen Systemen **übersetzen** können, die unterschiedliche Nebenläufigkeitskalküle
   verwenden (CSP ↔ π-Kalkül ↔ Aktoren);
 - **Eigenschaften beweisen** können (Deadlock-Freiheit, keine Channel-Nutzung nach dem Schließen,
-  Fortschritt) mithilfe der Termalgebra und gängiger Bisimulationstaktiken.
-
-Das eigene Modul `verum_types.session_types` des Compilers nutzt diese
-Daten zur **Typprüfung der Channel-Nutzung** in `async`-Code — Deadlocks,
-vergessene Handshakes und Protokollverletzungen werden zur Kompilierzeit
-erkannt, sobald der Programmierer das Protokoll eines Channels deklariert.
+  Fortschritt) mithilfe der Termalgebra und gängiger Bisimulationstechniken.
 
 ## Häufige Muster {#common-patterns}
 
-### Ein Client-Server-Protokoll mit Rekursion {#a-client-server-protocol-with-recursion}
+### Ein Client-Server-Protokoll mit endlicher Entfaltung {#a-client-server-protocol-with-finite-unfolding}
 
 ```verum
-// Echo-Server: Int empfangen, Int zurücksenden, Schleife.
+mount core.concurrency.session.{Protocol, send, recv, end};
+
+// Entfaltetes endliches Präfix eines Echo-Servers: Int empfangen, Int zurücksenden, wiederholen.
 fn echo_protocol() -> Protocol {
-    let rec = Protocol.Recv { payload: "Int", rest: Heap.new(/* tail */) };
-    // Ohne echte Rekursionsprimitive wird die Wiederholungsanzahl als
-    // Replikation oder als entfaltetes endliches Präfix dargestellt.
     recv("Int", send("Int", recv("Int", send("Int", end()))))
 }
 ```
@@ -166,52 +190,55 @@ fn echo_protocol() -> Protocol {
 ### Verzweigung: „entweder Erfolg oder Fehler“ {#branching-either-succeed-or-fail}
 
 ```verum
-// Der Client sendet Anmeldedaten, dann bietet der Server an:
-//   - Erfolg: UserData senden, Ende
-//   - Fehler: ErrorCode senden, Ende
-let client = send("Credentials",
-    offer(
-        recv("UserData", end()),
-        recv("ErrorCode", end()),
-    ));
-let server = dual(&client);
-assert(compatible(&client, &server));
+mount core.concurrency.session.{Protocol, send, recv, offer, end, dual, compatible};
+
+fn login_client() -> Protocol {
+    send("Credentials",
+        offer(
+            recv("UserData", end()),
+            recv("ErrorCode", end()),
+        ))
+}
+
+let server = dual(login_client());
+assert(compatible(login_client(), server));
 ```
 
 `offer` vs. `select`:
 
-- **`offer(a, b)`** — „die Gegenseite wählt; ich behandle jede Wahl“
-  (externe Auswahl).
-- **`select(a, b)`** — „ich wähle; die Gegenseite behandelt jede Wahl“
-  (interne Auswahl).
+- **`offer(a, b)`** (`S₁ ⊕ S₂`) — „der Gegenseite eine Auswahl anbieten; ich
+  behandle jeden Zweig, den sie wählt“ (externe Auswahl).
+- **`select(a, b)`** (`S₁ & S₂`) — „ich wähle den Zweig; die Gegenseite
+  behandelt jeden Zweig, den ich wähle“ (interne Auswahl).
 
-`dual` vertauscht `offer` ↔ `select`, passend zur Richtungsumkehr.
+`dual` vertauscht `offer` ↔ `select` und `send` ↔ `recv`, passend zur
+Richtungsumkehr, und `dual(dual(p)) == p`.
 
 ### Linearitätsprüfung {#linearity-checking}
 
-Session-Typen kodieren **Linearität** — jedes Channel-Handle darf
-genau einmal verwendet werden, bevor es konsumiert wird. Der Prüfer stellt sicher:
+Session-Typen kodieren **Linearität** — jedes Channel-Handle wird pro Schritt
+genau einmal verwendet, bevor zum Fortsetzungsprotokoll übergegangen wird:
 
-- Kein Channel wird nach `end` verwendet.
-- Kein Channel bleibt ungenutzt (außer bei `End`-Protokollen).
-- Kein doppeltes Senden oder doppeltes Empfangen auf demselben Handle.
+- Kein Channel wird nach `End` verwendet.
+- Kein Channel bleibt ungenutzt, solange noch Schritte offen sind.
+- Kein doppeltes Senden oder doppeltes Empfangen auf einem einzelnen Schritt-Handle.
 
 ## Zusammenspiel mit der Laufzeit {#interaction-with-the-runtime}
 
 Zur Laufzeit wird Session-typisierter Code zu gewöhnlichen Channel-Operationen
-kompiliert — `send`, `recv`, Pattern-Matching auf `Select`/`Offer`-Tags.
-Der Session-Typ wird **gelöscht (erased)**; übrig bleibt ein geradliniges
-typisiertes Channel-Protokoll ohne zusätzlichen Overhead über ein gewöhnliches
-Paar (`Sender<T>`, `Receiver<T>`) hinaus.
+kompiliert — `send`, `recv` und Pattern-Matching auf `Select`/`Offer`-Tags.
+Der Session-Typ wird **gelöscht (erased)**; übrig bleibt ein typisiertes
+Channel-Protokoll ohne zusätzlichen Overhead über ein gewöhnliches Paar
+(`Sender<T>`, `Receiver<T>`) hinaus.
 
 Siehe [`stdlib/async`](/de/docs/stdlib/async) für die Laufzeitschicht und
 [cookbook/channels](/de/docs/cookbook/channels) für die alltägliche Verwendung.
 
 ## Erweiterte Formen {#extended-forms}
 
-### π-Kalkül-Reduktionen {#π-calculus-reductions}
+### π-Kalkül-Kongruenzen {#π-calculus-congruences}
 
-Die COMM-Regel ist die einzige strukturelle Reduktion; Kongruenzen
+Die COMM-Regel ist die zentrale strukturelle Reduktion; Standard-Kongruenzen
 erweitern sie:
 
 ```
@@ -223,18 +250,17 @@ P | Q ≡ Q | P                            (Kommutativität)
 !P ≡ P | !P                              (Replikation entfaltet sich)
 ```
 
-Diese Kongruenzen sind definitorisch. Das Modul stellt die Termalgebra
-und das Capture-vermeidende `substitute` bereit; es liefert keinen Reduzierer
-und kein Kongruenzorakel. Bauen Sie diese Operationen aus `substitute` und
-Pattern-Matching auf `Process` auf.
+Diese Kongruenzen sind definitorisch. `core.concurrency.process` stellt die
+Termalgebra, `free_names`, das Capture-vermeidende `substitute` und `alpha_eq`
+bereit; bauen Sie Reduzierer oder Kongruenzprüfungen durch Pattern-Matching auf
+`Process` auf diesen Primitiven auf.
 
-### Multi-Party-Session-Typen {#multi-party-session-types}
+### Binäre vs. Multi-Party-Session-Typen {#binary-vs-multi-party-session-types}
 
-Einseitige Dualität genügt für 2-Parteien-Protokolle; für N-Parteien-Protokolle
-verwenden Sie **globale Typen** — diese projizieren auf den lokalen Typ jeder Rolle.
-Das aktuelle Modell von Verum unterstützt nur binäre Session-Typen;
-Multi-Party-Erweiterungen sind experimentell (siehe
-`vcs/specs/L3-extended/multi_party/`).
+`core.concurrency.session` modelliert **binäre** (Zwei-Parteien-)Session-Typen,
+bei denen einseitige Dualität (`dual`) die Kompatibilität bestimmt.
+Multi-Party-(N-Parteien-)Protokolle werden behandelt, indem eine globale
+Protokollspezifikation auf lokale Session-Typen pro Rolle projiziert wird.
 
 ## Querverweise {#cross-references}
 
@@ -243,8 +269,8 @@ Multi-Party-Erweiterungen sind experimentell (siehe
 - **[sync](/de/docs/stdlib/sync)** — Synchronisationsprimitive auf
   niedrigerer Ebene.
 - **[logic](/de/docs/stdlib/logic)** — lineare Logik, die Metatheorie hinter
-  Session-Typen (Session-Typen sind Propositionen der linearen Logik
-  unter einer Korrespondenz im Stil von Curry–Howard).
+  Session-Typen (Session-Typen entsprechen Propositionen der linearen Logik
+  unter der Curry–Howard-Korrespondenz).
 - **[control](/de/docs/stdlib/control)** — abgegrenzte Fortsetzungen (Delimited Continuations); können
   zur Kodierung von Session-Protokollen verwendet werden.
 - **[cookbook/channels](/de/docs/cookbook/channels)** — alltägliche

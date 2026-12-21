@@ -4,7 +4,7 @@ title: "cipher — AES + ChaCha20"
 description: 分组密码（AES）与流密码（ChaCha20）原语。由 AEAD 构造内部使用；极少直接使用。
 locale: "zh"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "a4d2d9c38557dbd6"
+canonicalSha256: "14aa14cd22510693"
 slug: "/zh/docs/stdlib/security/cipher"
 ---
 
@@ -14,7 +14,7 @@ slug: "/zh/docs/stdlib/security/cipher"
 
 Verum 内置两种对称密码，各自属于不同的*密码家族*：
 
-- **AES** — 一种*分组密码*。每次加密一个固定大小的分组（16 字节）。分组密码只有包装在某种*工作模式*（CTR、GCM、CBC、ECB 等）中时才成为实用的加密方案。
+- **AES** — 一种*分组密码*。每次加密或解密一个固定大小的分组（16 字节）。分组密码只有包装在某种*工作模式*（CTR、GCM、CBC、ECB 等）中时才成为实用的加密方案。
 - **ChaCha20** — 一种*流密码*。生成密钥流并与明文进行异或（XOR）。天然支持加密任意长度的数据；无需分组，也无需填充。
 
 在生产环境的 Verum 代码中，你几乎永远不需要直接使用它们——而是使用 [`aead`](/zh/docs/stdlib/security/aead) 层，它将每种密码与认证器配对，提供 TLS 1.3 和 QUIC 所需的完整封装/解封（seal/open）API。
@@ -22,28 +22,25 @@ Verum 内置两种对称密码，各自属于不同的*密码家族*：
 存在此模块的原因如下：
 
 1. AEAD 构造需要一个清晰、隔离、可审计的密码核心。将加密与认证分离可以使审计路径更清晰。
-2. 某些协议确实合法地使用原始密码——例如 QUIC 的**包头保护（header protection）**使用 AES-ECB（单分组，无模式）来掩码数据包编号。它直接基于 `aes.vr` 构建，绕过了 AEAD 层。
+2. 某些协议确实合法地使用原始密码——例如 QUIC 的**包头保护（header protection）**使用单分组 AES（无工作模式）来掩码数据包编号。它直接基于 `aes.vr` 构建，绕过了 AEAD 层。
 3. 在极少数情况下，应用程序需要定制的密钥流异或用法（例如自定义的流式协议）。
 
 如果你需要加密应用数据，**请跳过本页，直接使用 [`aead`](/zh/docs/stdlib/security/aead)。**
 
 ## 底层使用哪种密码算法？ {#which-cipher-underneath}
 
-这一选择仅体现在 AEAD 层中：
+这一选择主要体现在 AEAD 层中：
 
-| AEAD | 底层密码 | 最适用的平台 |
+| AEAD | 底层密码 | 纯软件恒定时间行为 |
 |---|---|---|
-| AES-128-GCM | AES-128 | 支持 AES-NI 的 x86_64、支持 AES 密码扩展的 ARMv8 |
-| AES-256-GCM | AES-256 | 同上 — 更高的安全余量 |
-| ChaCha20-Poly1305 | ChaCha20 | 没有 AES 硬件加速的主机（移动端、嵌入式、较老的 CPU） |
+| AES-128-GCM | AES-128 | 查表式纯 Verum 参考实现（参见[侧信道](#side-channels)） |
+| AES-256-GCM | AES-256 | 查表式纯 Verum 参考实现（256 位密钥） |
+| ChaCha20-Poly1305 | ChaCha20 | 在纯软件中天然恒定时间执行（仅使用 ARX 运算，无查表） |
 
-生产环境建议：
+选型指南：
 
-- 当你的服务器集群普遍具备硬件 AES 支持时，优先选择 **AES-128-GCM**。
-- 当部署到异构硬件、移动设备，或希望在纯软件中获得可预测的恒定时间行为时，优先选择 **ChaCha20-Poly1305**。
-- 当需要 256 位安全余量（长生命周期数据、严苛的威胁模型）时使用 **AES-256-GCM**。速度略慢，硬件支持相同。
-
-大多数浏览器在移动端偏好 ChaCha20-Poly1305，在桌面端偏好 AES-GCM。TLS 1.3 允许服务器根据客户端偏好进行协商。
+- 当需要在纯软件中获得可预测的恒定时间行为，或需要部署到多样化硬件上时，优先选择 **ChaCha20-Poly1305**。
+- 当协议兼容性要求使用 AES-GCM（例如 TLS 1.3 / QUIC 套件），或明确要求 256 位密钥安全余量时，使用 **AES-128-GCM** 或 **AES-256-GCM**。
 
 ---
 
@@ -53,7 +50,7 @@ Verum 内置两种对称密码，各自属于不同的*密码家族*：
 
 AES（高级加密标准，Advanced Encryption Standard）是世界上部署最广泛的对称密码（NIST FIPS 197，2001）。分组大小为 128 位，密钥长度为 128/192/256 位。Verum 支持 128 和 256 位——刻意省略了 AES-192，因为没有现代协议会协商使用它。
 
-AES 本身不是一个完整的加密方案——它是一个伪随机置换（PRP）。输入一个 16 字节分组和密钥，输出一个 16 字节的加密分组。要加密更长的数据，必须将其与**工作模式**结合——AEAD 使用 CTR，遗留系统使用 CBC，仅极少数特殊用途使用 ECB（如 QUIC 包头保护）。
+AES 本身不是一个完整的加密方案——它是一个伪随机置换（PRP）。输入一个 16 字节分组和密钥，输出一个 16 字节的变换后分组。要加密更长的数据，必须将其与**工作模式**结合——AEAD 使用 CTR/GCM，遗留系统互操作使用 CBC，仅极少数特殊用途使用单分组 ECB（如 QUIC 包头保护）。
 
 ### API {#api}
 
@@ -80,6 +77,8 @@ mount core.security.cipher.aes.{
     // 操作
     aes128_encrypt_block,
     aes256_encrypt_block,
+    aes128_decrypt_block,
+    aes256_decrypt_block,
 };
 
 implement RoundKeys128 {
@@ -92,6 +91,8 @@ implement RoundKeys256 {
 
 public fn aes128_encrypt_block(rk: &RoundKeys128, block: &mut [Byte; 16]);
 public fn aes256_encrypt_block(rk: &RoundKeys256, block: &mut [Byte; 16]);
+public fn aes128_decrypt_block(rk: &RoundKeys128, block: &mut [Byte; 16]);
+public fn aes256_decrypt_block(rk: &RoundKeys256, block: &mut [Byte; 16]);
 ```
 
 ### 概念：轮密钥、SubBytes、ShiftRows、MixColumns {#concepts-round-keys-subbytes-shiftrows-mixcolumns}
@@ -106,7 +107,7 @@ AES 按以下流程处理每个 16 字节分组：
    - **AddRoundKey** — 与下一轮密钥异或。
 3. 一轮**最终轮**，与完整轮相同，但省略 MixColumns。
 
-轮密钥序列（AES-128 为 44 个 `UInt32`，AES-256 为 60 个）通过 `RoundKeys*.expand` 从密码密钥一次性扩展得到。将其保存下来可以让 `encrypt_block` 跳过重复派生——每次 TLS 握手期间它会被调用数百万次。
+轮密钥序列（AES-128 为 44 个 `UInt32`，AES-256 为 60 个）通过 `RoundKeys128.expand` 或 `RoundKeys256.expand` 从密码密钥一次性扩展得到。将其保存下来可以让分组操作跳过在每个分组上的重复派生。
 
 ### 快速示例：加密单个分组 {#quick-example-encrypt-one-block}
 
@@ -155,15 +156,30 @@ fn encrypt_one_block_256() -> [Byte; 16] {
 }
 ```
 
-### 为什么没有解密函数？ {#why-no-decrypt-function}
+### 单分组解密（FIPS 197 §5.3） {#single-block-decryption-fips-197-5-3}
 
-理由很充分。本库支持的 AEAD 模式（GCM）**基于计数器模式（CTR）**——它们从不需要 `aes_decrypt_block`，因为解密时只需将相同的 CTR 密钥流与密文异或。所有现代 AEAD 都以这种方式工作；AES 逆向解密轮（InvSubBytes / InvShiftRows / InvMixColumns）是我们不提供支持的 CBC 模式的遗留产物。
+`aes128_decrypt_block` 与 `aes256_decrypt_block` 实现了 FIPS 197 §5.3 的逆密码（`InvShiftRows` → `InvSubBytes` → `AddRoundKey` → `InvMixColumns`），按逆轮次顺序遍历**同一份**已扩展的 `RoundKeys128` / `RoundKeys256` 轮密钥表，因此调用方无需单独维护解密密钥编排。
 
-如果你确实需要 AES 解密（用于遗留 CBC 系统），请提交 issue——它只是一个约 100 行的扩展，但我们拒绝默认提供它，以引导用户远离 CBC 而转向 AEAD。
+```verum
+mount core.security.cipher.aes.{
+    AesKey128, RoundKeys128,
+    aes128_encrypt_block, aes128_decrypt_block,
+};
+
+fn roundtrip_block(key: &AesKey128, plain: [Byte; 16]) -> [Byte; 16] {
+    let rk = RoundKeys128.expand(key);
+    let mut block = plain;
+    aes128_encrypt_block(&rk, &mut block);
+    aes128_decrypt_block(&rk, &mut block);
+    block
+}
+```
+
+诸如 AES-GCM 的现代 AEAD 模式基于计数器模式，加密与解密均只调用 `aes128_encrypt_block` / `aes256_encrypt_block`。逆分组函数仅供需要与分组模式协议互操作的调用方使用；对于应用数据，请始终优先使用 [`core.security.aead`](/zh/docs/stdlib/security/aead)。
 
 ### 为什么没有 AES-192？ {#why-no-aes-192}
 
-AES-192 提供了介于 AES-128 与 AES-256 之间的安全性，但代价是别扭的密钥长度（24 字节），硬件开销高且协议中极少使用。TLS 1.3 不协商 AES-192，QUIC 也不使用，几乎无人需要。排除它可以减小审计面。
+AES-192 提供了介于 AES-128 与 AES-256 之间的安全性，但代价是别扭且在协议中极少使用的密钥长度（24 字节）。TLS 1.3 不协商 AES-192，QUIC 也不协商使用它。排除它可以减小审计面。
 
 ### 算法深入解析（面向专业读者） {#algorithm-deep-dive-for-professionals}
 
@@ -182,44 +198,27 @@ for i in Nk..44:
 
 对于 AES-256（Nk = 8，Nr = 14，共 `4 * 15 = 60` 个字），循环还会按照规范执行 `if i mod Nk == 4: temp = SubWord(temp)`——每隔 4 个字多出一次 SubWord，以补偿更长的密钥编排。
 
-Verum 的 `RoundKeys*.expand` 是上述规范的直接翻译。
+Verum 的 `RoundKeys128.expand` 与 `RoundKeys256.expand` 是上述规范的直接翻译。
 
-#### 轮函数（FIPS 197 §5.1） {#round-function-fips-197-5-1}
+#### 轮函数（FIPS 197 §5.1 与 §5.3） {#round-function-fips-197-5-1-5-3}
 
-Verum 将 **SubBytes + ShiftRows** 合并为一次带索引的 S-盒读取（移位后的位置在代码生成时已知，因此我们可以直接读取正确的偏移量）。
+正向轮通过 256 字节的正向 S-盒（`SBOX`）读取 16 个状态字节，直接映射 ShiftRows 的列索引，应用 MixColumns，再与轮密钥异或。
 
-**MixColumns** 被编码为在 GF(2^8) 上乘以多项式 `{03}x^3 + {01}x^2 + {01}x + {02}`。辅助函数 `xtime` 实现乘以 `{02}`（左移并有条件地异或约简多项式 `{1b}`）；`xtime(x) ^ x` 即得到 `{03}x`。因此，完整的列变换只需异或和每字节少数几次 `xtime` 调用。
+**MixColumns** 在 GF(2^8) 上将每一列乘以多项式 `{03}x^3 + {01}x^2 + {01}x + {02}`。辅助函数 `xtime` 实现乘以 `{02}`（左移并使用约简多项式 `{1b}`）；`xtime(x) ^ x` 即得到 `{03}x`。逆向轮使用 `INV_SBOX`，并组合调用 `xtime` 构造用于 `InvMixColumns` 的 GF(2^8) 乘子 `{09}`、`{0b}`、`{0d}`、`{0e}`。
 
 #### 有限域算术 {#field-arithmetic}
 
-GF(2^8) 元素表示为 `Byte`（无符号 8 位整数）。AES 的约简多项式为 `x^8 + x^4 + x^3 + x + 1`（即 9 位值 `0x11b`，`xtime` 会隐式应用它）。所有算术均基于异或，唯独条件约简例外，且该条件约简通过最高有效位（MSB）掩码以无分支方式实现。
+GF(2^8) 元素表示为 `Byte`（无符号 8 位整数）。AES 的约简多项式为 `x^8 + x^4 + x^3 + x + 1`（即 9 位值 `0x11b`）。`xtime` 将字节左移 1 位、掩码截断为 8 位、测试最高位（`b & 0x80`），并在该位为 1 时条件异或 `0x1B`。
 
 ### 侧信道 {#side-channels}
 
-Verum 的参考实现 AES 使用标准的 256 字节 S-盒。**这在共享硬件上容易受到缓存时序（cache-timing）攻击**——同处一块物理 CPU 上的攻击者可以观察每次加密访问了哪些 S-盒缓存行，并通过统计恢复密钥字节。
+`core/security/cipher/aes.vr` 提供的是纯 Verum 参考实现，使用 256 字节查找表（`SBOX` 与 `INV_SBOX`）以及 `xtime` 中的数据相关分支。**对 256 字节 S-盒的查表访问在共享硬件上容易受到缓存时序（cache-timing）攻击**——同处一块物理 CPU 上的攻击者可以观察缓存行访问并统计恢复密钥字节。硬件 AES-NI / ARMv8 密码扩展替换不属于纯 Verum 参考模块的一部分。
 
-在生产环境中，请启用 `@cfg(feature = "crypto-accel")`——它会将 `aes{128,256}_encrypt_block` 和 `RoundKeys*.expand` 替换为硬件原语：
-
-- **Intel AES-NI** — `aesenc`、`aesdec`、`aeskeygenassist`。原生恒定时间执行；现代 CPU 上可达单周期吞吐。
-- **Intel VAES (AVX-512)** — 并行 4 路 AES；批量操作比标量 AES-NI 快约 4 倍。
-- **ARMv8 AES 密码扩展** — `aese`、`aesd`、`aesmc`、`aesimc` — 在现代 Apple Silicon、Neoverse 等平台上提供同等保证。
-
-所有这些指令在硬件设计上都是恒定时间执行的。参考实现则保留作为规范的“黄金”实现，通过 `vcs/specs/L1-core/security/run/` 中的基于属性的测试对加速路径进行差分测试。
-
-### 性能 {#performance}
-
-| 平台 | 参考实现（纯 Verum） | 硬件加速 |
-|---|---|---|
-| x86_64 Zen 4 + AES-NI | ~80 MiB/s | ~8 GiB/s |
-| x86_64 Zen 4 + VAES-512 | ~80 MiB/s | ~20 GiB/s |
-| ARMv8 Neoverse N1 + AES Ext | ~50 MiB/s | ~6 GiB/s |
-| ARMv8 Apple M2 Ext | ~60 MiB/s | ~10 GiB/s |
-
-对于单分组操作（QUIC 包头保护，每个数据包 8–12 个分组），即便是参考实现也完全足够——开销可以忽略不计。对于大吞吐量场景（AEAD 加密兆字节级数据），热路径上必须使用加速路径。
+当在缺乏硬件 AES 指令的共享或不可信硬件上需要恒定时间软件执行时，请优先使用 **ChaCha20**（通过 [`core.security.aead.chacha20_poly1305`](/zh/docs/stdlib/security/aead#chacha20-poly1305)），它仅使用恒定时间的 ARX 运算。
 
 ### 测试向量 — FIPS 197 附录 C {#test-vectors-fips-197-appendix-c}
 
-抽检结果逐字节精确匹配。表面测试请参阅 `vcs/specs/L1-core/security/aes_gcm.vr`，KAT 驱动的运行测试位于 `run/` 目录。
+单分组 AES-128（FIPS 197 附录 C.1）与 AES-256（附录 C.3）的加密/解密往返测试向量已在 `vcs/specs/L1-core/security/aes_block_kat.vr` 中验证，同时 AES-GCM 的接口检查位于 `vcs/specs/L1-core/security/aes_gcm.vr`。
 
 ---
 
@@ -236,8 +235,8 @@ ChaCha20 是由 Daniel J. Bernstein 设计的流密码，在 [RFC 8439](https://
 
 在以下场景中为首选方案：
 
-- 没有 AES 硬件加速的平台（大多数移动设备、部分嵌入式设备、较老的 x86）。
-- 对可预测的恒定时间行为有严格要求的场景。
+- 没有 AES 硬件加速的平台（移动端、嵌入式、较老的 CPU）。
+- 对可预测的恒定时间软件执行有严格要求的场景。
 - TLS 1.3 的 `TLS_CHACHA20_POLY1305_SHA256` 密码套件。
 
 ### API {#api-1}
@@ -280,19 +279,22 @@ fn derive_block() -> [Byte; 64] {
 }
 ```
 
-### 快速示例：加密消息 {#quick-example-encrypt-a-message}
+### 快速示例：加密与解密消息 {#quick-example-encrypt-and-decrypt-a-message}
 
 ```verum
 mount core.security.cipher.chacha20.{ChaChaKey, ChaChaNonce, chacha20_xor};
 
-fn encrypt(key: &ChaChaKey, nonce: &ChaChaNonce, pt: &[Byte]) -> List<Byte> {
-    let mut ct = List.with_capacity(pt.len());
-    chacha20_xor(key, 1, nonce, pt, &mut ct);   // 依据 RFC 8439，counter=1
-    ct
+fn xor_stream(key: &ChaChaKey, nonce: &ChaChaNonce, input: &[Byte]) -> List<Byte> {
+    let mut out = List.with_capacity(input.len());
+    chacha20_xor(key, 1, nonce, input, &mut out);   // 依据 RFC 8439，counter=1
+    out
 }
 
-// 解密与加密完全相同 — XOR 是其自身的逆运算
-let pt_again = encrypt(&key, &nonce, &ct);
+fn roundtrip(key: &ChaChaKey, nonce: &ChaChaNonce, pt: &[Byte]) -> List<Byte> {
+    let ct = xor_stream(key, nonce, pt);
+    // 解密与加密完全相同 — XOR 是其自身的逆运算
+    xor_stream(key, nonce, ct.as_slice())
+}
 ```
 
 ### 计数器起始值 {#counter-starting-value}
@@ -300,7 +302,7 @@ let pt_again = encrypt(&key, &nonce, &ct);
 - 计数器 **0** 保留用于在 ChaCha20-Poly1305 AEAD 中派生一次性 Poly1305 密钥。
 - 计数器 **1** 是正文加密的起始位置。
 
-如果你在 AEAD 之外使用原始 ChaCha20：需要完整密钥流时请从 `counter=0` 开始；如果为了互操作而遵循 RFC 8439 惯例，请从 `counter=1` 开始。
+如果你在 AEAD 之外使用原始 ChaCha20：需要完整密钥流时请从 `counter = 0` 开始；如果为了互操作而遵循 RFC 8439 惯例，请从 `counter = 1` 开始。
 
 ### 算法（面向专业读者） {#algorithm-for-professionals}
 
@@ -325,30 +327,20 @@ quarter_round(a, b, c, d):
     c += d;  b ^= c;  b = b.rotate_left(7);
 ```
 
-每一双轮（round）对以下元素应用四分之一轮：
+每一双轮（double-round）对以下元素应用四分之一轮：
 
 - 四个列四元组：(0,4,8,12)、(1,5,9,13)、(2,6,10,14)、(3,7,11,15)。
 - 四个对角线四元组：(0,5,10,15)、(1,6,11,12)、(2,7,8,13)、(3,4,9,14)。
 
-共 20 轮（= 10 轮列操作 + 10 轮对角线操作）。轮操作完成后，将初始状态加回并按小端序序列化 → 得到 64 字节。
+共 20 轮（= 10 轮列操作 + 10 轮对角线操作）。轮操作完成后，将初始状态加回（32 位回绕加法）并按小端序序列化 → 得到 64 字节。
 
 #### 计数器与 Nonce 演进 {#counter-and-nonce-evolution}
 
-每处理一个块，将 `counter` 加 1（回绕；若在相同 Nonce 下达到 2^32 个块，则协议安全性已被破坏）。整个消息期间 Nonce 保持不变。
-
-### 性能 {#performance-1}
-
-| 平台 | 参考实现（纯 Verum） | 硬件加速 |
-|---|---|---|
-| x86_64 AVX2 | ~300 MiB/s | ~2.5 GiB/s |
-| x86_64 AVX-512 | ~300 MiB/s | ~5 GiB/s |
-| ARMv8 NEON | ~250 MiB/s | ~2 GiB/s |
-
-ChaCha20 天然适合向量化——4 列恰好装入 SIMD 寄存器并并行处理。`@cfg(feature = "crypto-accel")` 替换会绑定到标准的 SSE3 / AVX2 / AVX-512 / NEON 实现。
+每处理一个块，`counter` 加 1（回绕；TLS 与 QUIC 等调用方会强制限制每个 Nonce 最多加密 2^32 × 64 字节明文，从而确保计数器在同一组密钥/Nonce 下绝不回绕）。整个消息期间 Nonce 保持不变。
 
 ### 侧信道 {#side-channels-1}
 
-ChaCha20 在软件中原生恒定时间执行——无查表，无依赖秘密数据的分支。参考实现保留了这一特性。不需要任何特殊硬件；即便是向量化变体也保持恒定时间。
+ChaCha20 在软件中原生恒定时间执行——无查表，无依赖秘密数据的分支。`core/security/cipher/chacha20.vr` 纯粹使用 32 位回绕加法、异或和循环移位实现各轮运算，无需特殊硬件即可在纯 Verum 中保持恒定时间执行。
 
 ### 测试向量 — RFC 8439 §2.3.2 {#test-vectors-rfc-8439-2-3-2}
 
@@ -361,13 +353,15 @@ block =
     d2826446079faa0914c2d705d98b02a2 b5129cd1de164eb9cbd083e8a2503c4e
 ```
 
+关于 ChaCha20 与 ChaCha20-Poly1305 的接口检查，请参阅 `vcs/specs/L1-core/security/chacha20_poly1305.vr`。
+
 ---
 
 ## 文件布局 {#file-layout}
 
 | 文件 | 职责 |
 |---|---|
-| `core/security/cipher/aes.vr` | AES-128 + AES-256 核心 |
+| `core/security/cipher/aes.vr` | AES-128 + AES-256 分组加密与解密核心 |
 | `core/security/cipher/chacha20.vr` | ChaCha20 分组 + XOR 流 |
 
 ## 相关模块 {#related-modules}

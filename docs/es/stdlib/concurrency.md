@@ -5,7 +5,7 @@ description: "Procesos del cálculo π y tipos de sesión — fundamentos formal
 status: regression-only
 locale: "es"
 canonicalId: "stdlib/concurrency"
-canonicalSha256: "2f753be395ade1f7"
+canonicalSha256: "cb3877b6d6c02a2c"
 slug: "/es/docs/stdlib/concurrency"
 ---
 
@@ -13,14 +13,15 @@ slug: "/es/docs/stdlib/concurrency"
 
 Modelos formales para la computación concurrente: el **cálculo π** (para
 semántica de procesos) y los **tipos de sesión** (para descripciones estructuradas
-de protocolos). Utilizados internamente por el compilador para análisis de ausencia
-de interbloqueos (deadlock-freedom) y por código de usuario que razona sobre protocolos
-a nivel de tipos.
+de protocolos). Ambos módulos son el espejo orientado al usuario de los núcleos
+`verum_types::pi_calculus` y `verum_types::session_types` del compilador, y
+ofrecen tipos de datos algebraicos para modelar y razonar sobre protocolos
+concurrentes directamente en Verum.
 
 | Archivo | Contenido |
 |---|---|
-| `process.vr` | `Process` (cálculo π), `substitute` |
-| `session.vr` | `Protocol` (tipos de sesión), `dual`, `compatible` |
+| `process.vr` | `Process` (cálculo π), constructores inteligentes, `free_names`, `substitute`, `alpha_eq` |
+| `session.vr` | `Protocol` (tipos de sesión), constructores inteligentes, `dual`, `compatible`, `protocols_equal` |
 
 Para la concurrencia en tiempo de ejecución (hilos, tareas, canales), véanse
 [`async`](/es/docs/stdlib/async) y [`sync`](/es/docs/stdlib/sync).
@@ -32,30 +33,54 @@ Para la concurrencia en tiempo de ejecución (hilos, tareas, canales), véanse
 ### Álgebra de términos `Process` {#process-term-algebra}
 
 ```verum
-type Process is
+public type Process is
     | Zero                                                               // 0 — proceso inerte
-    | Par      { left: Heap<Process>, right: Heap<Process> }             // P | Q   — paralelo
-    | Restrict { name: Text, body: Heap<Process> }                       // (νx) P  — restricción de nombre
-    | Send     { channel: Text, message: Text, cont: Heap<Process> }     // x⟨y⟩. P — enviar por x el valor y
-    | Recv     { channel: Text, binder: Text, cont: Heap<Process> }      // x(z). P — recibir por x, ligar z
-    | Replicate{ inner: Heap<Process> };                                 // !P      — replicación infinita
+    | Par       { left: Heap<Process>, right: Heap<Process> }            // P | Q   — paralelo
+    | Restrict  { name: Text, body: Heap<Process> }                      // (νx) P  — restricción de nombre
+    | Send      { channel: Text, message: Text, cont: Heap<Process> }    // x⟨y⟩. P — enviar por x el valor y
+    | Recv      { channel: Text, binder: Text, cont: Heap<Process> }     // x(z). P — recibir por x, ligar z
+    | Replicate { inner: Heap<Process> };                                // !P      — replicación infinita
 ```
+
+`Process` implementa `PartialEq`, `Eq`, `Display` y `Debug`. Tenga en cuenta
+que `PartialEq` / `Eq` comprueban la igualdad **estructural (sintáctica)**:
+`(νx) P` y `(νy) P[x:=y]` resultan distintos bajo `==`. Utilice `alpha_eq`
+para la equivalencia α.
 
 ### Constructores inteligentes {#smart-constructors}
 
 ```verum
-proc_zero() -> Process
-proc_par(p: Process, q: Process) -> Process
-proc_restrict(name: Text, body: Process) -> Process
-proc_send(channel: Text, message: Text, cont: Process) -> Process
-proc_recv(channel: Text, binder: Text, cont: Process) -> Process
-proc_replicate(inner: Process) -> Process
+public fn proc_zero() -> Process;
+public fn proc_par(p: Process, q: Process) -> Process;
+public fn proc_restrict(name: Text, body: Process) -> Process;
+public fn proc_send(channel: Text, message: Text, cont: Process) -> Process;
+public fn proc_recv(channel: Text, binder: Text, cont: Process) -> Process;
+public fn proc_replicate(inner: Process) -> Process;
 ```
 
-### Sustitución {#substitution}
+### Nombres libres, sustitución y equivalencia α {#free-names-substitution-and-α-equivalence}
 
 ```verum
-substitute(p: Process, from: Text, to: Text) -> Process   // evita captura
+public fn free_names(p: &Process, out: &mut Set<Text>);
+public fn substitute(p: Process, from: Text, to: Text) -> Process; // evita captura
+public fn alpha_eq(p: &Process, q: &Process) -> Bool;              // equivalencia α por niveles de De Bruijn
+```
+
+- `free_names` recopila cada nombre de canal, mensaje u objeto que aparece
+  fuera del alcance de un ligador envolvente `Restrict` o `Recv`.
+- `substitute` reemplaza las apariciones libres de `from` por `to`,
+  renombrando por α cualquier ligador (`Restrict` o `Recv`) que de otro modo
+  capturaría a `to`.
+- `alpha_eq` compara dos procesos módulo renombramiento coherente de nombres
+  ligados recorriendo ambos árboles en paralelo con niveles de De Bruijn.
+
+```verum
+mount core.concurrency.process.{proc_restrict, proc_send, proc_zero, alpha_eq};
+
+let p = proc_restrict("x", proc_send("x", "msg", proc_zero()));
+let q = proc_restrict("y", proc_send("y", "msg", proc_zero()));
+assert(alpha_eq(&p, &q));
+assert(p != q); // el Eq estructural compara literalmente la grafía de los ligadores
 ```
 
 ### Regla COMM {#comm-rule}
@@ -66,57 +91,61 @@ La reducción característica del cálculo π:
 x⟨y⟩. P  |  x(z). Q   →   P  |  Q[y/z]
 ```
 
-Se traduce directamente: `proc_par(proc_send("x", "y", P), proc_recv("x", "z", Q))`
-se reduce a `proc_par(P, substitute(Q, "z", "y"))` cuando los nombres de canal coinciden.
+Se traduce directamente: `proc_par(proc_send("x", "y", p), proc_recv("x", "z", q))`
+se reduce a `proc_par(p, substitute(q, "z", "y"))` cuando los nombres de canal coinciden.
 
 ---
 
 ## Tipos de sesión — `session.vr` {#session-types-session-vr}
 
 Describen protocolos de comunicación a nivel de tipos. Un tipo de sesión es
-un «contrato» que un canal promete seguir.
+un contrato que un extremo de canal promete seguir.
 
 ### `Protocol` {#protocol}
 
 ```verum
-type Protocol is
-    | Send   { payload: Text, rest: Heap<Protocol> }       // !T. Rest — enviar T, luego Rest
-    | Recv   { payload: Text, rest: Heap<Protocol> }       // ?T. Rest — recibir T, luego Rest
-    | Offer  { left: Heap<Protocol>, right: Heap<Protocol> }  // S₁ & S₂ — ofrecer una elección
-    | Select { left: Heap<Protocol>, right: Heap<Protocol> }  // S₁ ⊕ S₂ — realizar una elección
-    | End;                                                  // fin del protocolo
+public type Protocol is
+    | Send   { payload: Text, rest: Heap<Protocol> }          // !T. Rest — enviar T, luego Rest
+    | Recv   { payload: Text, rest: Heap<Protocol> }          // ?T. Rest — recibir T, luego Rest
+    | Offer  { left: Heap<Protocol>, right: Heap<Protocol> }  // S₁ ⊕ S₂ — ofrecer una elección
+    | Select { left: Heap<Protocol>, right: Heap<Protocol> }  // S₁ & S₂ — realizar una elección
+    | End;                                                    // fin del protocolo
 ```
+
+`Protocol` implementa `PartialEq`, `Eq`, `Display` y `Debug`.
 
 ### Constructores inteligentes {#smart-constructors-1}
 
 ```verum
-send(payload: Text, rest: Protocol) -> Protocol
-recv(payload: Text, rest: Protocol) -> Protocol
-offer(left: Protocol, right: Protocol) -> Protocol
-select(left: Protocol, right: Protocol) -> Protocol
-end() -> Protocol
+public fn send(payload: Text, rest: Protocol) -> Protocol;
+public fn recv(payload: Text, rest: Protocol) -> Protocol;
+public fn offer(left: Protocol, right: Protocol) -> Protocol;
+public fn select(left: Protocol, right: Protocol) -> Protocol;
+public fn end() -> Protocol;
 ```
 
 ### Dualidad y compatibilidad {#duality-and-compatibility}
 
 ```verum
-dual(p: Protocol) -> Protocol
+public fn dual(p: Protocol) -> Protocol;
     // send ↔ recv, offer ↔ select, end ↔ end
-compatible(a: Protocol, b: Protocol) -> Bool
-    // compatible si y solo si b == dual(a)
-protocols_equal(a: Protocol, b: Protocol) -> Bool
+public fn compatible(a: Protocol, b: Protocol) -> Bool;
+    // compatible si y solo si protocols_equal(dual(a), b)
+public fn protocols_equal(a: Protocol, b: Protocol) -> Bool;
 ```
 
 ### Ejemplo — protocolo de inicio de sesión seguido de consulta {#example-login-then-query-protocol}
 
 ```verum
+mount core.concurrency.session.{send, recv, offer, select, end, compatible};
+
 // Vista del cliente
 let client = send("Credentials",
                offer(
                  recv("UserData", end()),         // rama de éxito
                  recv("ErrorCode", end())));       // rama de fallo
 
-// La vista del servidor debe ser exactamente dual(client):
+// La vista del servidor es dual(client):
 let server = recv("Credentials",
                select(
                  send("UserData", end()),
@@ -125,10 +154,10 @@ let server = recv("Credentials",
 assert(compatible(client, server));
 ```
 
-El compilador utiliza los tipos de sesión en el módulo `verum_types.session_types`
-para comprobar el uso de canales en código `async` — detectando interbloqueos,
-saludos iniciales (handshakes) olvidados y violaciones de protocolo en tiempo
-de compilación.
+El módulo `verum_types::session_types` del compilador utiliza esta álgebra de
+tipos de sesión para analizar protocolos de canales, detectando interbloqueos,
+saludos iniciales (*handshakes*) olvidados y desajustes de protocolo de forma
+estática.
 
 ---
 
@@ -142,23 +171,18 @@ de tiempo de ejecución. Se exponen como tipos de datos de Verum para que pueda:
 - **Traducir** entre sistemas que utilizan diferentes cálculos de concurrencia
   (CSP ↔ cálculo π ↔ actores).
 - **Demostrar propiedades** (ausencia de interbloqueos, ausencia de uso de canales
-  tras el cierre, progreso) usando el álgebra de términos y tácticas estándar de bisimulación.
-
-El propio módulo `verum_types.session_types` del compilador utiliza estos datos
-para **comprobar los tipos del uso de canales** en código `async`: los interbloqueos,
-los handshakes olvidados y las violaciones de protocolo se detectan en tiempo de
-compilación cuando el programador declara el protocolo de un canal.
+  tras el cierre, progreso) usando el álgebra de términos y técnicas estándar de
+  bisimulación.
 
 ## Patrones comunes {#common-patterns}
 
-### Un protocolo cliente-servidor con recursión {#a-client-server-protocol-with-recursion}
+### Un protocolo cliente-servidor con despliegue finito {#a-client-server-protocol-with-finite-unfolding}
 
 ```verum
-// Servidor de eco: recibir Int, devolver Int en bucle.
+mount core.concurrency.session.{Protocol, send, recv, end};
+
+// Prefijo finito desplegado de un servidor de eco: recibir Int, devolver Int, repetir.
 fn echo_protocol() -> Protocol {
-    let rec = Protocol.Recv { payload: "Int", rest: Heap.new(/* tail */) };
-    // Sin una primitiva de recursión real, represente el número de repeticiones
-    // como replicación o como un prefijo finito desplegado.
     recv("Int", send("Int", recv("Int", send("Int", end()))))
 }
 ```
@@ -166,42 +190,45 @@ fn echo_protocol() -> Protocol {
 ### Ramificación: «o bien tiene éxito o bien falla» {#branching-either-succeed-or-fail}
 
 ```verum
-// El cliente envía credenciales; luego el servidor ofrece:
-//   - éxito: enviar datos de usuario, finalizar
-//   - fallo: enviar código de error, finalizar
-let client = send("Credentials",
-    offer(
-        recv("UserData", end()),
-        recv("ErrorCode", end()),
-    ));
-let server = dual(&client);
-assert(compatible(&client, &server));
+mount core.concurrency.session.{Protocol, send, recv, offer, end, dual, compatible};
+
+fn login_client() -> Protocol {
+    send("Credentials",
+        offer(
+            recv("UserData", end()),
+            recv("ErrorCode", end()),
+        ))
+}
+
+let server = dual(login_client());
+assert(compatible(login_client(), server));
 ```
 
 `offer` frente a `select`:
 
-- **`offer(a, b)`** — «la otra parte elige; yo manejo cualquiera de las dos»
-  (elección externa).
-- **`select(a, b)`** — «yo elijo; la otra parte maneja cualquiera de las dos»
-  (elección interna).
+- **`offer(a, b)`** (`S₁ ⊕ S₂`) — «ofrecer a la otra parte una elección; yo
+  manejo cualquiera de las ramas que elija» (elección externa).
+- **`select(a, b)`** (`S₁ & S₂`) — «yo selecciono la rama; la otra parte
+  maneja cualquiera que yo elija» (elección interna).
 
-`dual` intercambia `offer` ↔ `select` para coincidir con la inversión de dirección.
+`dual` intercambia `offer` ↔ `select` y `send` ↔ `recv` para coincidir con la
+inversión de dirección, y `dual(dual(p)) == p`.
 
 ### Comprobación de linealidad {#linearity-checking}
 
-Los tipos de sesión codifican **linealidad**: cada manejador de canal puede usarse
-exactamente una vez antes de consumirse. El verificador garantiza que:
+Los tipos de sesión codifican **linealidad**: cada manejador de canal se usa
+exactamente una vez por paso antes de avanzar al protocolo de continuación:
 
-- Ningún canal se utiliza después de `end`.
-- Ningún canal queda sin usar (salvo los protocolos `End`).
-- No hay doble envío ni doble recepción sobre un mismo manejador.
+- Ningún canal se utiliza después de `End`.
+- Ningún canal queda sin usar mientras queden pasos pendientes.
+- No hay doble envío ni doble recepción sobre un mismo manejador de paso.
 
 ## Interacción con el tiempo de ejecución {#interaction-with-the-runtime}
 
 En tiempo de ejecución, el código con tipos de sesión se compila en operaciones
-de canal ordinarias: `send`, `recv`, coincidencia de patrones sobre etiquetas
+de canal ordinarias: `send`, `recv` y coincidencia de patrones sobre etiquetas
 `Select`/`Offer`. El tipo de sesión se **borra**; lo que queda es un protocolo
-directo de canal tipado con sobrecarga cero más allá de un par ordinario
+de canal tipado sin sobrecarga más allá de un par ordinario
 (`Sender<T>`, `Receiver<T>`).
 
 Véase [`stdlib/async`](/es/docs/stdlib/async) para la capa de tiempo de ejecución, y
@@ -209,9 +236,10 @@ Véase [`stdlib/async`](/es/docs/stdlib/async) para la capa de tiempo de ejecuci
 
 ## Formas extendidas {#extended-forms}
 
-### Reducciones del cálculo π {#π-calculus-reductions}
+### Congruencias del cálculo π {#π-calculus-congruences}
 
-La regla COMM es la única reducción estructural; las congruencias la extienden:
+La regla COMM es la reducción estructural central; las congruencias estructurales
+estándar la extienden:
 
 ```
 P | 0 ≡ P                                (identidad)
@@ -222,17 +250,17 @@ P | Q ≡ Q | P                            (conmutatividad)
 !P ≡ P | !P                              (la replicación se despliega)
 ```
 
-Estas congruencias son definicionales. El módulo proporciona el álgebra de términos
-y `substitute` que evita captura; no suministra un reductor ni un oráculo de
-congruencias. Construya esas operaciones a partir de `substitute` y de la coincidencia
-de patrones sobre `Process`.
+Estas congruencias son definicionales. `core.concurrency.process` proporciona el
+álgebra de términos, `free_names`, `substitute` que evita captura y `alpha_eq`;
+construya reductores o comprobadores de congruencia sobre esas primitivas mediante
+coincidencia de patrones sobre `Process`.
 
-### Tipos de sesión multiparte {#multi-party-session-types}
+### Tipos de sesión binarios frente a multiparte {#binary-vs-multi-party-session-types}
 
-La dualidad de una sola parte basta para protocolos de 2 partes; para protocolos
-de N partes, utilice **tipos globales**: estos se proyectan en el tipo local de cada
-rol. El modelo actual de Verum solo admite tipos de sesión binarios; las extensiones
-multiparte son experimentales (véase `vcs/specs/L3-extended/multi_party/`).
+`core.concurrency.session` modela tipos de sesión **binarios** (de dos partes),
+donde la dualidad de una sola parte (`dual`) determina la compatibilidad. Los
+protocolos multiparte (de N partes) se manejan proyectando una especificación
+de protocolo global en tipos de sesión locales por rol.
 
 ## Referencias cruzadas {#cross-references}
 
@@ -240,8 +268,8 @@ multiparte son experimentales (véase `vcs/specs/L3-extended/multi_party/`).
   de los canales (`Sender`/`Receiver`).
 - **[sync](/es/docs/stdlib/sync)** — primitivas de sincronización de más bajo nivel.
 - **[logic](/es/docs/stdlib/logic)** — lógica lineal, la metateoría que respalda
-  los tipos de sesión (los tipos de sesión son proposiciones de lógica lineal bajo
-  la correspondencia de tipo Curry–Howard).
+  los tipos de sesión (los tipos de sesión corresponden a proposiciones de lógica
+  lineal bajo la correspondencia de Curry–Howard).
 - **[control](/es/docs/stdlib/control)** — continuaciones delimitadas; pueden
   usarse para codificar protocolos de sesión.
 - **[cookbook/channels](/es/docs/cookbook/channels)** — uso cotidiano de canales.

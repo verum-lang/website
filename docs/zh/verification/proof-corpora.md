@@ -4,7 +4,7 @@ title: 证明语料库
 description: "大规模证明语料库在 Verum 上的组织方式——布局、分层、状态追踪与发布门禁 CI。"
 locale: "zh"
 canonicalId: "verification/proof-corpora"
-canonicalSha256: "a11516a24f50859d"
+canonicalSha256: "1fd10521f2aad600"
 slug: "/zh/docs/verification/proof-corpora"
 ---
 
@@ -12,24 +12,25 @@ slug: "/zh/docs/verification/proof-corpora"
 
 Verum 的验证基础设施——分层的 `@verify(...)` 分派、
 `@framework(name, "citation")` 公理归属标注、LCF 风格的
-`verum_kernel`、`verum audit --framework-axioms`，以及
-`verum export --to {dedukti, coq, lean, metamath}`——旨在支持**任何**大规模证明语料库。
+`verum_kernel`、`verum audit --framework-axioms`、
+`verum audit --proof-honesty` 以及 `verum check-proof`——旨在支持**任何**大规模证明语料库。
 
 本页介绍 Verum 上的证明语料库是什么样子：它的 cog 布局、
-按信任度对定理进行分层的方式、CI 门禁强制执行的状态追踪映射，
-以及将语料库转化为可跨工具验证产物的发布工作流。
+按信任度对定理进行分层的方式、CI 强制执行的审计清单，
+以及让每一条可信假设和证明证书都保持可重放的发布工作流。
 
 ## 什么是证明语料库 {#what-a-proof-corpus-is}
 
 证明语料库是一个外部项目——Verum 包注册表中的一个 cog——它：
 
-1. 声明一组跨越特定数学或科学主题的定理、引理与推论。
-2. 通过 `@framework(name, …)` 标签对其定理进行分层，
-   以便通过 `verum audit --framework-axioms` 枚举可信边界。
+1. 声明一组跨越特定数学或科学主题的 `theorem`、`lemma`、`corollary` 与 `axiom` 项。
+2. 通过 `@framework(name, …)` 标签对其声明进行分层，
+   以便通过 `verum audit --framework-axioms` 枚举可信边界，
+   并通过 `verum audit --framework-conflicts` 检查相互一致性。
 3. 为发布门禁定理选用 `@verify(certified)` 策略，
-   为内部引理选用较低策略（Fast / Static / Formal / Thorough）。
-4. 生成经内核回放的证书，并与至少一个外部证明助手
-   （Lean / Coq / Dedukti / Metamath）进行交叉检查。
+   为内部引理选用较低策略（`fast` / `static` / `formal` / `proof` / `thorough`）。
+4. 通过可信内核（`verum check-proof`）重放原生证明证书（`verum-native/1`、`.vproof`），
+   使每一条被接纳的假设及其源码对应关系保持显式。
 
 语料库不是标准库（stdlib）扩展——它是 Verum 的*使用方*。
 Verum 的标准库提供基础原语（`core.math`、`core.theory_interop`、
@@ -40,8 +41,8 @@ Verum 的标准库提供基础原语（`core.math`、`core.theory_interop`、
 
 Verum 证明语料库是一个带有额外组织约定的普通 cog：
 
-- 包含研究配置清单的 `verum.toml`
-  （超时设置、`@verify` 默认值、允许的框架公理集）；
+- 包含研究配置清单的 `Verum.toml`
+  （超时设置、`[verify]` 默认值与命名配置档案、允许的框架公理集）；
 - 拆分为分层子目录的 `src/`，从基础层逐步过渡到更高层次的内容。
   物理与范畴论语料库使用的典型层级名称包括：
     - **foundations** —— 语料库的原子类型、不变量与平衡方程；
@@ -52,11 +53,10 @@ Verum 证明语料库是一个带有额外组织约定的普通 cog：
     - **hott** —— Lawvere 不动点式自指、路径值定理、HoTT 特有的恒等推理；
     - **core_theorems** —— 语料库围绕其组织的顶层结果；
     - **fundamental_closures** —— 下游使用方所引用的、受发布门禁约束的核心定理；
-- 包含回归测试与数值参考交叉检查的 `tests/` 目录树；
-- 包含 `coq/`、`lean/`、`dedukti/` 和 `metamath/` 子目录的 `certificates/` 目录树，
-  由 `verum export --to {coq, lean, dedukti, metamath}` 填充；
-- 自动重新生成的状态映射表 `theorem_index.md` ——
-  记录每条定理及其严谨度标签和框架公理依赖。
+- 包含回归测试、数值参考交叉检查以及验证篡改结论会被拒绝的负对照测试的 `tests/` 目录树；
+- 存放由 `verum check-proof` 检查的原生 `.vproof` 证书的 `certificates/` 目录树
+  （以及由 `verum export --to typed-ir` 或 `verum export --to owl2-fs` 生成的类型化 IR 或 OWL 2 本体导出文件）；
+- 由 `verum audit` 与 `verum verify --ladder --ladder-format json` 生成的机器审计报告。
 
 任何遵循此布局的语料库均可适用下文所述的发布门禁 CI 流程。
 
@@ -69,95 +69,96 @@ Verum 证明语料库是一个带有额外组织约定的普通 cog：
 |------|------|
 | **严谨核心（Rigorous core）** | 可在 Verum 的依值 / 精化 / 立方类型论中从第一性原理证明。这是最高严谨度层级；定理本身不带 `@framework` 标签。 |
 | **框架条件（Framework-conditional）** | 依赖于来自外部数学框架的假设性结论（例如 Lurie HTT、Schreiber DCCT、Connes 重构、Petz 分类、Arnold–Mather 突变论、Baez–Dolan 相干性）。每一项此类依赖都通过 `@framework(name, "citation")` 声明。 |
-| **分层 / 解释性（Stratified / interpretive）** | 混合严谨度内容——部分严谨、部分属于解释性论述；留待后续形式化。 |
+| **分层 / 解释性（Stratified / interpretive）** | 混合严谨度内容——部分严谨、部分属于解释性论述；与认证核心明确分离。 |
 | **杂项（Miscellaneous）** | 历史注记、推论以及定义展开。 |
 
 `@framework` 标记使这些层级可由机器检查：
-`verum audit --framework-axioms` 会枚举语料库中每一条框架条件定理及其引文。
+`verum audit --framework-axioms` 会枚举语料库中每一条框架条件声明及其引文，而
+`verum audit --framework-conflicts` 会拒绝互不兼容的基础组合（例如将 UIP 与单价公理配对使用）。
 
 ## 为何每项 Verum 特性对语料库都至关重要 {#why-every-verum-feature-matters-for-a-corpus}
 
 | Verum 特性 | 语料库使用场景 |
 |------------|----------------|
-| **精化类型（Refinement types）** | `type FiniteDim is Dimension { self == 7 };` 在类型层面固定域约束——SMT 在每个调用点消除兼容性义务，无需运行时检查。 |
+| **精化类型（Refinement types）** | `type FiniteDim is Dimension { self == 7 };` 在类型层面固定域约束——验证引擎在每个调用点消解兼容性义务，无需运行时检查。 |
 | **依值 Σ / Π 类型** | 长度索引数组（例如 Kraus 算子数组）；用于塔式构造的 Π 类型；用于谱三元组数据的 Σ 类型。 |
 | **立方同伦类型论（Cubical HoTT）** | 路径值定理（`Path<A>(ρ*, φ(ρ*))` 是计算性的而非公理性的）。难题元论证（Gödel-Lawvere 正性）需要路径类型。 |
 | **`@framework(...)`** | 来自 Lurie / Schreiber / Connes / Petz / Arnold–Mather / Baez–Dolan 的每条引文都是一个带类型的属性。`verum audit --framework-axioms` 会枚举精确集合。 |
-| **`verum verify`** | 通过 SMT 能力路由器消解精化与 `ensures` 义务。当某一步失败时，诊断信息会自动呈现反例。 |
-| **`verum export`** | 生成 Lean / Coq / Dedukti / Metamath 证书，并将每个框架公理标记以内联注释形式保留——外部审阅者可以在自己的公理体系下重放证明。 |
-| **`verum audit`** | 发布门禁审计器。列出从语料库公共 API 可达的任何定理所使用的完整框架公理集合。 |
+| **`verum verify`** | 通过验证能力路由器消解精化与 `ensures` 义务，并在 13 级策略阶梯上评估 `@verify(...)` 注解（`--ladder`）。当某一步失败时，诊断信息会自动呈现反例。 |
+| **`verum check-proof`** | 通过 `verum_kernel` 重放封闭的 `.vproof` 证书，包括宇宙提升元检查（`--meta-mode`）。 |
+| **`verum export`** | 输出带版本的类型化 IR（`--to typed-ir`）以及 OWL 2 函数语法本体（`--to owl2-fs`）。在启用精确的保陈述证明翻译之前，外部证明目标（`coq`、`lean`、`dedukti`、`agda`、`metamath`）会被拒绝；请参阅 **[证明导出](./proof-export.md)**。 |
+| **`verum audit`** | 发布门禁审计器。枚举框架公理（`--framework-axioms`）、检测基础冲突（`--framework-conflicts`）、检查语法级证明体形态（`--proof-honesty`）以及检查 `@verify(...)` 阶梯单调性（`--verify-ladder`）。 |
 
 ## 状态追踪 {#status-tracking}
 
-位于 `docs/theorem_index.md` 的机械化状态映射表（目前尚未生成——该文件尚不存在）
-由基于 `verum audit` 的脚本自动重新生成，为每条定理追踪以下信息：
+语料库直接依据机器可读的 CLI 输出追踪定理状态，而不是维护手工表格：
 
-- 严谨度层级（上述四个层级之一）；
-- `@framework` 依赖（如有）；
-- 该定理在何种验证策略下闭合
-  （`fast` / `static` / `formal` / `thorough` / `certified`）；
-- 各目标证明器的导出状态。
+- `verum audit --framework-axioms --format json` —— 每一项 `@framework` 依赖及引文；
+- `verum audit --proof-honesty --format json` —— 每一条顶层 `axiom`、`theorem`、`lemma` 与 `corollary` 的语法分类（含解析与源码诊断信息）；
+- `verum verify --ladder --ladder-format json` —— 贯穿验证阶梯的逐声明 `@verify(strategy)` 分派裁决。
 
-如果任何*严谨核心*定理退化为 `@verify(fast)` 或更低策略，
-发布门禁 CI 会使构建失败；当*框架条件*定理丢失某个框架标签
-（表明证明意外依赖了声明框架之外的内容）时，CI 会发出警告。
+语料库 CI 脚本将这些 JSON 报告与已提交的基线进行比对，因此任何退化——例如严谨核心定理降级为更粗粒度的 `@verify(...)` 策略、悄然引入新的 `@framework` 依赖，或出现意料之外的 `axiom` 或 `admit`——都会使构建明确失败。
 
 ## 发布门禁 CI 集成 {#release-gate-ci-integration}
 
 Verum 上证明语料库的典型 CI 流水线运行四个门禁：
 
-1. **解析 + 类型检查** —— `verum check --strict`。遇到任何类型错误即失败。
-2. **完整验证** —— `verum verify --mode proof --strategy certified`。
-   遇到任何未证明义务或内核回放不匹配即失败。
-3. **框架公理审计** —— `verum audit --framework-axioms --format json`。
-   将输出与已提交的基线对比；若公理集合悄然发生漂移，则 CI 失败。
-4. **跨工具导出往返** —— `verum export --to lean`，随后对导出文件调用 `lean`。
-   每周在专用矩阵上运行；报告失败但不阻塞主流程。
+1. **解析 + 类型检查** —— `verum check`。遇到任何解析或类型错误即失败。
+2. **完整验证** —— `verum verify --mode proof`（配合
+   `verum verify --ladder --ladder-format json` 强制执行每个声明所标注的 `@verify(...)` 策略）。
+   遇到任何未证明义务或验证失败即终止。
+3. **框架公理与冲突审计** ——
+   `verum audit --framework-axioms --format json` 与 `verum audit --framework-conflicts`。
+   将输出与已提交的基线对比；若可信公理集合发生漂移或引入了互不兼容的基础对，则 CI 失败。
+4. **证明诚实性清单 + 证书重放** ——
+   通过 `verum audit --proof-honesty --format json` 标出缺失的证明体、未证接纳或空洞契约，
+   并配合对语料库已提交 `.vproof` 证书的 `verum check-proof` 重放，以及确认篡改结论会被拒绝的负对照测试。
 
-对于最多约 300 条定理的语料库，在标准 GitHub Actions 运行器上
-整个序列可在 30 分钟内完成；更大的语料库需要分布式验证缓存
-（`--distributed-cache`）以控制在 1 小时的 CI 预算内。
+大型语料库可以启用逐定理闭包哈希缓存（`verum verify --closure-cache`）或共享分布式验证缓存（`verum verify --distributed-cache <URL>`），在各次 CI 运行之间复用已验证结果。
 
 ## 发布与复检 {#publication-and-re-check}
 
 一个语料库以三种产物的形式发布：
 
-1. **Verum 源码**（cog 本身）。任何拥有 Verum 工具链的人
-   都可以重新运行验证，并期望得到相同的 `sat/unsat/verified` 判定结果。
-2. **导出的证书**（`certificates/` 目录树）。任何拥有目标证明器内核的人
-   都可以在不运行 Verum 的情况下重新检查陈述集合。
-3. **审计报告**（来自 `verum audit --framework-axioms --format json`）。
-   任何阅读者都能一目了然地看到完整的可信边界。
+1. **Verum 源码**（cog 本身）。任何拥有 Verum 工具链的人都可以重新运行
+   `verum check` 和 `verum verify`，并复现完全相同的验证裁决。
+2. **原生证明证书**（`certificates/` 目录树中的 `.vproof` / `verum-native/1` 产物）。
+   审阅者可以通过 `verum check-proof`（包括 `--meta-mode`）重放这些证书，
+   并对配套的 `typed-ir` 或 `owl2-fs` 导出进行交叉检查。
+3. **审计报告**（来自 `verum audit --framework-axioms --format json` 和
+   `verum audit --proof-honesty --format json`）。任何阅读者都能一目了然地看到完整的可信边界与声明清单。
 
-三者结合，使语料库的声明可以在三个独立层面上接受检验：
-Verum 内核、各目标证明器内核，以及可供人工审阅的公理枚举。
+三者结合，使每一条结论都能跨 Verum 验证管线、可信内核检查器以及可供人工审阅的公理清单接受检验。
 
-## 提升进展：`@axiom` → `@theorem` {#promotion-progress-axiom-theorem}
+## 提升进展：`axiom` → `theorem` {#promotion-progress-axiom-theorem}
 
-衡量语料库的核心指标是其中有多少属于带有经内核复检的结构化证明体的
-*诚实 @theorem*，又有多少仍停留在 `() -> Bool ensures true` 占位符阶段。
-`verum audit --proof-honesty` 将每条公开定理 / 公理归类为五种类别之一，
-并将逐行统计与按谱系汇总的结果输出到 `audit-reports/proof-honesty.json`。
+`verum audit --proof-honesty` 提供一份**纯语法级（syntax-only）**清单
+（`schema_version: 3`、`evidence: "syntax-only"`、`kernel_replayed: false`），
+将每一条顶层 `axiom`、`theorem`、`lemma` 与 `corollary` 归类为九种类别之一
+（`axiom-placeholder`、`theorem-admitted`、`theorem-vacuous`、
+`theorem-no-proof-body`、`theorem-trivial-true`、`theorem-axiom-only`、
+`theorem-single-application`、`theorem-single-step`、`theorem-multi-step`），
+并以纯文本或 JSON（`--format json`）输出至标准输出。由于它只检查语法而不重放证书，
+请将其用于组织审阅工作，而非作为证明权威。
 
-将同义反复式 `@axiom` 转化为带见证参数的 `@theorem` 的提升模式如下：
+将假设性的 `axiom` 提升为真正的 `theorem` 需要满足以下四项要求：
 
-1. **找到该公理所讨论的自然载体协议** ——
-   verum-msfs-corpus 在 `&LAbsCandidate`、`&DualLAbsCandidate`、
-   `&DiakrisisPrimitive`、`&SSMembership`、`&StrictInclusionWitness`
-   和 `&OpenQuestion` 上实践了这一模式。
-2. **强化公理签名**，使其接收 `(p: &Carrier) -> Bool
-   [requires <prereq>] ensures p.<accessor>()`。
-3. **将下游定理提升为**带有结构化证明体的 `@theorem`：
-   `proof { apply <ax_n>(p); apply <ax_m>(p); }`。
-   内核复检轨迹会在每个引用点追踪所引用的每一条公理。
+1. **完整陈述数学命题** —— 保留其量词、作用域与显式假设，
+   而不是将其坍缩为空洞的 `ensures true` 或布尔访问器检查。
+2. **定义形式载体与关系** —— 将定理中的项连接到 `core.math.*` 下发布的接口
+   （或语料库自身的基础模块），并建立真实的不变量。
+3. **为该精确陈述构造经检查的证明项** —— 在定理签名中保持每一条剩余前提可见，
+   并在不引入静默接纳（admit）的前提下消解证明。
+4. **通过证书重放与负对照进行验证** —— 通过内核重放证明证书，
+   并确认实质性修改结论或削弱前提后会被拒绝。
 
-有关审计遍历器、分类语义、JSON 模式以及 `core.math.*` 下发布的完整载体协议清单，
+关于审计遍历器、全部九种分类、v3 JSON 模式以及语法清单与证书重放之间的边界，
 请参阅 **[证明诚实性审计](./proof-honesty.md)**。
 
 ## 另请参阅 {#see-also}
 
-- **[可信内核](./trusted-kernel.md)** —— 语料库中每条定理都要通过的 LCF 核心。
+- **[可信内核](./trusted-kernel.md)** —— 语料库中每份证书都要通过的 LCF 核心。
 - **[框架公理](./framework-axioms.md)** —— `@framework(name, "citation")` 如何显式化分层结构。
-- **[证明导出](./proof-export.md)** —— 各目标平台的证书格式与往返验证。
-- **[证明诚实性审计](./proof-honesty.md)** —— `verum audit --proof-honesty` 遍历器与用于 `@axiom` → `@theorem` 提升的 `core.math.*` 载体协议接口。
-- **[CLI 工作流](./cli-workflow.md)** —— `verum audit`、`verum verify`、`verum export` 命令参考。
+- **[证明导出](./proof-export.md)** —— 受接纳的导出目标、原生证书格式以及外部证明导出的前提条件。
+- **[证明诚实性审计](./proof-honesty.md)** —— `verum audit --proof-honesty` 遍历器、九类分类法以及 `axiom` → `theorem` 提升规范。
+- **[CLI 工作流](./cli-workflow.md)** —— `verum audit`、`verum verify`、`verum check-proof` 与 `verum export` 命令参考。

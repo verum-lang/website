@@ -4,7 +4,7 @@ title: Un servicio, cada característica
 description: "Un registro de paquetes construido con las características que Verum tiene y la mayoría de los lenguajes no: cada una se gana su lugar mediante una regla real."
 locale: "es"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "8e6a141742a3d636"
+canonicalSha256: "9de46e245b328168"
 slug: "/es/docs/guides/one-service-every-feature"
 ---
 
@@ -55,20 +55,20 @@ pure fn bump_patch(v: Version) -> Version
 }
 ```
 
-`ensures` es descargado por un solucionador SMT para **todas** las entradas. Una batería de pruebas
-toma muestras; esto no.
+`ensures` es descargado por el motor de verificación formal para **todas** las
+entradas. Una batería de pruebas toma muestras; esto no.
 
-`rank` es el caso interesante: su argumento es un registro cuyos *campos*
-portan el refinamiento, y el solucionador necesita `v.major >= 0`, un hecho que
-vive en el campo y no en el parámetro. Hasta hace poco ni siquiera
-llegaba al solucionador y esta prueba fallaba silenciosamente, algo que vale la pena
-decir abiertamente en una página sobre demostraciones. Ahora sí le llega.
+Ambas funciones transportan hechos a nivel de registro a través de la frontera de
+prueba:
 
-`bump_patch` todavía no se descarga: su poscondición nombra un campo
-del *resultado*, y un `result` vinculado a un literal de registro aún no
-alcanza los campos de ese literal. Queda escrito aquí en lugar de omitirlo en silencio:
-una guía que muestra solo lo que funciona te enseña a confiar en ello en los casos
-en los que no debería confiarse.
+- `rank` recibe un registro cuyos *campos* portan refinamientos (`v.major >= 0`,
+  `v.minor >= 0`, `v.patch >= 0`). El verificador propaga cada refinamiento de
+  campo al contexto de prueba de modo que se demuestra que la combinación lineal es
+  no negativa sin repetir las restricciones en `requires`.
+- `bump_patch` devuelve un literal de registro y enuncia su poscondición sobre un
+  campo de `result`. Los inicializadores explícitos `campo: valor` en un literal de
+  registro devuelto ligan directamente cada campo de `result`, por lo que
+  `result.patch > v.patch` también se descarga de forma estática.
 
 Cuando una poscondición no se cumple, el compilador no se limita a rechazarla:
 devuelve los valores que la rompen:
@@ -130,9 +130,10 @@ pure fn name_is_valid(n: PackageName) -> Bool {
 }
 ```
 
-Cinco propiedades computacionales —`Pure`, `IO`, `Async`, `Fallible`,
-`Mutates`— se **infieren a partir del cuerpo**. `pure` no es una promesa que el
-compilador acepte por fe; es una afirmación que comprueba:
+Las propiedades computacionales —incluidas `Pure`, `IO`, `Async`, `Fallible`,
+`Mutates`, `Spawns`, `Divergent` y `FFI`— se **infieren a partir del cuerpo**.
+`pure` no es una promesa que el compilador acepte por fe; es una afirmación que
+comprueba:
 
 ```
 pure fn a() -> Int { print("x"); 1 }         E503 … side effects: IO
@@ -265,7 +266,7 @@ pure fn size_of(b: &checked Blob) -> Int { b.size }
 
 | Nivel | Sintaxis | Costo | Quién sustenta el argumento |
 |---|---|---|---|
-| 0 | `&T` | ~1 ns medido | el tiempo de ejecución — una comparación de generación al desreferenciar |
+| 0 | `&T` | presupuesto `< 15 ns` | el tiempo de ejecución — una comparación de generación al desreferenciar |
 | 1 | `&checked T` | 0 | el compilador — el análisis de escape lo demostró |
 | 2 | `&unsafe T` | 0 | tú, y queda escrito explícitamente |
 
@@ -285,7 +286,6 @@ modificador desconocido ignorado silenciosamente.
 Lo que importa es la dirección de la carga de la prueba. El Nivel 0 es lo que obtienes al
 no escribir nada, de modo que el caso no considerado es el seguro, y bajar
 a un nivel más económico es deliberado, local y visible para el lector.
-
 
 ## En qué se traduce todo esto {#what-this-adds-up-to}
 

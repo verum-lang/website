@@ -4,7 +4,7 @@ title: 一个服务，用遍核心特性
 description: 用 Verum 独有而大多数语言不具备的特性构建软件包注册表——每项特性都立足于一条真实规则。
 locale: "zh"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "8e6a141742a3d636"
+canonicalSha256: "9de46e245b328168"
 slug: "/zh/docs/guides/one-service-every-feature"
 ---
 
@@ -46,11 +46,12 @@ pure fn bump_patch(v: Version) -> Version
 }
 ```
 
-`ensures` 由 SMT 求解器针对**所有**输入加以消解。测试套件只能抽样；而这种方式不会。
+`ensures` 由形式化验证引擎针对**所有**输入加以消解。测试套件只能抽样；而这种方式不会。
 
-`rank` 是个很有意思的例子：它的参数是一个其*字段*带有精化条件的记录类型，求解器需要 `v.major >= 0`——而这一事实依附在字段上，而非参数本身。直到不久前，这条信息还根本无法到达求解器，导致该证明静默失败；在探讨证明的页面上，这件事值得坦诚说出。现在它已经能顺利到达求解器了。
+这两个函数都将记录层面的事实带过了证明边界：
 
-`bump_patch` 目前仍无法消解：它的后置条件引用了*返回值*的一个字段，而绑定到记录字面量的 `result` 尚无法将信息传递至该字面量的字段。这里把它如实写出而非悄然省略——如果一份指南只展示能跑通的内容，只会误导你在不该信任的场景下盲目信任它。
+- `rank` 接收一个其*字段*携带精化条件的记录（`v.major >= 0`、`v.minor >= 0`、`v.patch >= 0`）。验证器会将每条字段精化传播进证明上下文，从而无需在 `requires` 中重复书写约束，即可证明该线性组合非负。
+- `bump_patch` 返回一个记录字面量，并在 `result` 的字段上声明后置条件。返回记录字面量中显式的 `field: value` 初始化项会直接绑定 `result` 的各个字段，因此 `result.patch > v.patch` 同样可以在静态阶段完成消解。
 
 当后置条件不成立时，编译器不只是简单拒绝——它还会把破坏该条件的反例值交还给你：
 
@@ -105,7 +106,7 @@ pure fn name_is_valid(n: PackageName) -> Bool {
 }
 ```
 
-五种计算属性——`Pure`、`IO`、`Async`、`Fallible`、`Mutates`——均**从函数体自动推导**。`pure` 并非编译器轻信的承诺，而是一项由它核验的声明：
+计算属性——包括 `Pure`、`IO`、`Async`、`Fallible`、`Mutates`、`Spawns`、`Divergent` 和 `FFI`——均**从函数体自动推导**。`pure` 并非编译器轻信的承诺，而是一项由它核验的声明：
 
 ```
 pure fn a() -> Int { print("x"); 1 }         E503 … side effects: IO
@@ -211,7 +212,7 @@ pure fn size_of(b: &checked Blob) -> Int { b.size }
 
 | 层级 | 语法 | 开销 | 由谁承担证明责任 |
 |---|---|---|---|
-| 0 | `&T` | 实测约 1 ns | 运行时 —— 解引用时进行代际比对 |
+| 0 | `&T` | `< 15 ns` 预算 | 运行时 —— 解引用时进行代际比对 |
 | 1 | `&checked T` | 0 | 编译器 —— 逃逸分析已证明其安全 |
 | 2 | `&unsafe T` | 0 | 开发者，且显式落于源码之中 |
 
@@ -227,7 +228,6 @@ fn leak() -> &checked Blob {
 层级集合也是封闭的——`&totallyfake T` 是语法解析错误，而不会被当作未知修饰符静默忽略。
 
 真正重要的是举证负担的方向。什么都不写得到的就是 Tier 0，因此未经深思的情况默认是安全的；而降级到更低开销的层级则是有意为之、局部可控且对读者显而易见的。
-
 
 ## 这合起来意味着什么 {#what-this-adds-up-to}
 

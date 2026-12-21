@@ -4,7 +4,7 @@ title: "Corpus de preuves"
 description: "Comment les corpus de preuves à grande échelle sont structurés sous Verum — organisation, stratification, suivi d'état et CI à porte de publication."
 locale: "fr"
 canonicalId: "verification/proof-corpora"
-canonicalSha256: "a11516a24f50859d"
+canonicalSha256: "1fd10521f2aad600"
 slug: "/fr/docs/verification/proof-corpora"
 ---
 
@@ -12,33 +12,34 @@ slug: "/fr/docs/verification/proof-corpora"
 
 L'infrastructure de vérification de Verum — la répartition en couches
 `@verify(...)`, l'attribution d'axiomes `@framework(name, "citation")`,
-le noyau `verum_kernel` de style LCF,
-`verum audit --framework-axioms` et `verum export
---to {dedukti, coq, lean, metamath}` — est conçue pour prendre en
-charge **tout** corpus de preuves à grande échelle.
+le noyau `verum_kernel` de style LCF, `verum audit --framework-axioms`,
+`verum audit --proof-honesty` et `verum check-proof` — est conçue pour
+prendre en charge **tout** corpus de preuves à grande échelle.
 
 Cette page décrit à quoi ressemble un corpus de preuves sous Verum :
 l'organisation de son cog, la manière dont il stratifie les théorèmes
-par niveau de confiance, la carte de suivi d'état imposée par la porte
-CI et le flux de publication qui transforme un corpus en un artefact
-vérifiable entre outils.
+par niveau de confiance, les inventaires d'audit appliqués en CI et le
+flux de publication qui garantit la rejouabilité de chaque hypothèse de
+confiance et de chaque certificat.
 
 ## Ce qu'est un corpus de preuves {#what-a-proof-corpus-is}
 
 Un corpus de preuves est un projet externe — un cog dans le registre
 de paquets de Verum — qui :
 
-1. Déclare une collection de théorèmes, lemmes et corollaires couvrant
-   un domaine mathématique ou scientifique défini.
-2. Stratifie ses théorèmes à l'aide de balises `@framework(name, …)`
+1. Déclare une collection d'éléments `theorem`, `lemma`, `corollary` et
+   `axiom` couvrant un domaine mathématique ou scientifique défini.
+2. Stratifie ses déclarations à l'aide de balises `@framework(name, …)`
    afin que la frontière de confiance soit énumérable via
-   `verum audit --framework-axioms`.
+   `verum audit --framework-axioms` et contrôlée pour sa cohérence
+   mutuelle via `verum audit --framework-conflicts`.
 3. Active la stratégie `@verify(certified)` pour les théorèmes soumis
-   à la porte de publication et des stratégies inférieures (`Fast` /
-   `Static` / `Formal` / `Thorough`) pour les lemmes internes.
-4. Émet des certificats rejoués par le noyau qui font l'objet d'une
-   vérification croisée avec au moins un assistant de preuve externe
-   (Lean / Coq / Dedukti / Metamath).
+   à la porte de publication et des stratégies inférieures (`fast` /
+   `static` / `formal` / `proof` / `thorough`) pour les lemmes internes.
+4. Rejoue des certificats de preuve natifs (`verum-native/1`, `.vproof`)
+   à travers le noyau de confiance (`verum check-proof`), en gardant
+   explicites chaque hypothèse admise et chaque correspondance avec les
+   sources.
 
 Un corpus n'est pas une extension de la stdlib — c'est un
 *consommateur* de Verum. La stdlib de Verum fournit les primitives
@@ -51,13 +52,12 @@ théorèmes propres à chaque discipline.
 Un corpus de preuves Verum est un cog ordinaire doté de conventions
 d'organisation supplémentaires :
 
-- un fichier `verum.toml` muni d'un manifeste de profil de recherche
-  (délais d'expiration, valeurs par défaut de `@verify`, ensemble
-  autorisé d'axiomes de cadre) ;
+- un fichier `Verum.toml` muni d'un manifeste de profil de recherche
+  (délais d'expiration, valeurs par défaut de `[verify]` et profils
+  nommés, ensemble autorisé d'axiomes de cadre) ;
 - `src/` découpé en sous-répertoires stratifiés, des fondations vers
-  des contenus de plus en plus stratifiés.
-  Noms de couches typiques utilisés par les corpus physiques ou
-  catégoriques :
+  des contenus de plus en plus stratifiés. Noms de couches typiques
+  utilisés par les corpus physiques ou catégoriques :
     - **foundations** — les types atomiques, invariants et équations
       d'équilibre du corpus ;
     - **combinatorial** — le contenu énumératif ou de structure finie
@@ -75,14 +75,15 @@ d'organisation supplémentaires :
       est organisé ;
     - **fundamental_closures** — les théorèmes phares soumis à la porte
       de publication que les consommateurs citent en aval ;
-- une arborescence `tests/` avec des contrôles croisés de régression et
-  de référence numérique ;
-- une arborescence `certificates/` contenant les sous-répertoires
-  `coq/`, `lean/`, `dedukti/` et `metamath/` alimentés par
-  `verum export --to {coq, lean, dedukti, metamath}` ;
-- un fichier `theorem_index.md` sous forme de carte d'état régénérée
-  automatiquement — chaque théorème avec son étiquette de rigueur et
-  ses dépendances aux axiomes de cadre.
+- une arborescence `tests/` avec des tests de régression, des contrôles
+  croisés de référence numérique et des témoins négatifs vérifiant que
+  des conclusions altérées sont rejetées ;
+- une arborescence `certificates/` contenant les certificats natifs
+  `.vproof` vérifiés par `verum check-proof` (ainsi que toute
+  exportation d'IR typée ou d'ontologie OWL 2 produite par
+  `verum export --to typed-ir` ou `verum export --to owl2-fs`) ;
+- des rapports d'audit générés automatiquement par `verum audit` et
+  `verum verify --ladder --ladder-format json`.
 
 Tout corpus qui respecte cette organisation est éligible au traitement
 CI de porte de publication décrit ci-dessous.
@@ -96,125 +97,144 @@ Les corpus qui mêlent contenu de cœur rigoureux et contenu conditionnel
 |-------------------------------|-------------|
 | **Cœur rigoureux**            | Prouvable à partir des premiers principes au sein de la théorie des types dépendants / de raffinement / cubique de Verum. Le niveau de rigueur le plus élevé ; aucune balise `@framework` sur le théorème lui-même. |
 | **Conditionnel à un cadre**   | Repose sur des résultats postulés issus de cadres mathématiques externes (par ex. Lurie HTT, Schreiber DCCT, reconstruction de Connes, classification de Petz, catastrophe d'Arnold–Mather, cohérence de Baez–Dolan). Chaque dépendance de ce type est déclarée via `@framework(name, "citation")`. |
-| **Stratifié / interprétatif** | Contenu de rigueur mixte — partiellement rigoureux, partiellement interprétatif ; différé à une formalisation ultérieure. |
+| **Stratifié / interprétatif** | Contenu de rigueur mixte — partiellement rigoureux, partiellement interprétatif ; clairement séparé du cœur certifié. |
 | **Divers**                    | Notes historiques, corollaires, dépliages définitionnels. |
 
 Les marqueurs `@framework` rendent les strates vérifiables
 mécaniquement : `verum audit --framework-axioms` énumère chaque
-théorème conditionnel à un cadre dans le corpus ainsi que ses
-citations.
+déclaration conditionnelle à un cadre dans le corpus ainsi que ses
+citations, et `verum audit --framework-conflicts` rejette les
+combinaisons de fondations incompatibles (telles que l'association d'UIP
+et de l'univalence).
 
 ## Pourquoi chaque fonctionnalité de Verum compte pour un corpus {#why-every-verum-feature-matters-for-a-corpus}
 
 | Fonctionnalité Verum        | Rôle dans le corpus |
 |-----------------------------|---------------------|
-| **Types de raffinement**    | `type FiniteDim is Dimension { self == 7 };` fixe une contrainte de domaine au niveau du type — le solveur SMT décharge la compatibilité à chaque site d'appel sans vérifications à l'exécution. |
+| **Types de raffinement**    | `type FiniteDim is Dimension { self == 7 };` fixe une contrainte de domaine au niveau du type — le moteur de vérification décharge la compatibilité à chaque site d'appel sans vérifications à l'exécution. |
 | **Σ / Π dépendants**        | Tableaux indexés par la longueur (par ex. d'opérateurs de Kraus) ; types Π pour les constructions en tour ; types Σ pour les données de triplets spectraux. |
 | **HoTT cubique**            | Théorèmes à valeurs de chemins (`Path<A>(ρ*, φ(ρ*))` est computationnel, pas axiomatique). Les méta-arguments des problèmes difficiles (positivité de Gödel–Lawvere) nécessitent des types de chemins. |
 | **`@framework(...)`**       | Chaque citation issue de Lurie / Schreiber / Connes / Petz / Arnold–Mather / Baez–Dolan est un attribut typé. `verum audit --framework-axioms` en énumère l'ensemble exact. |
-| **`verum verify`**          | Décharge les obligations de raffinement + `ensures` via le routeur de capacités SMT. Les contre-exemples remontent automatiquement dans le diagnostic lorsqu'une étape échoue. |
-| **`verum export`**          | Émet des certificats Lean / Coq / Dedukti / Metamath en conservant en ligne, sous forme de commentaire, chaque marqueur d'axiome de cadre — des relecteurs externes peuvent rejouer la preuve sous leur propre axiomatisation. |
-| **`verum audit`**           | L'auditeur de porte de publication. Liste l'ensemble complet des axiomes de cadre utilisés par tout théorème accessible depuis l'API publique du corpus. |
+| **`verum verify`**          | Décharge les obligations de raffinement et `ensures` via le routeur de capacités de vérification, et évalue les annotations `@verify(...)` sur l'échelle à 13 stratégies (`--ladder`). Les contre-exemples remontent automatiquement dans le diagnostic lorsqu'une étape échoue. |
+| **`verum check-proof`**     | Rejoue des certificats `.vproof` clos via `verum_kernel`, y compris les méta-vérifications d'élévation d'univers (`--meta-mode`). |
+| **`verum export`**          | Émet une IR typée versionnée (`--to typed-ir`) et des ontologies en syntaxe fonctionnelle OWL 2 (`--to owl2-fs`). Les cibles de preuve externes (`coq`, `lean`, `dedukti`, `agda`, `metamath`) sont rejetées tant qu'une traduction exacte des preuves préservant les énoncés n'est pas activée ; voir **[Exportation de preuves](./proof-export.md)**. |
+| **`verum audit`**           | L'auditeur de porte de publication. Énumère les axiomes de cadre (`--framework-axioms`), détecte les conflits de fondations (`--framework-conflicts`), vérifie les formes syntaxiques des corps de preuve (`--proof-honesty`) et contrôle la monotonie de l'échelle `@verify(...)` (`--verify-ladder`). |
 
 ## Suivi d'état {#status-tracking}
 
-Une carte d'état de mécanisation à l'emplacement `docs/theorem_index.md`
-(non générée aujourd'hui — le fichier n'existe pas) est régénérée
-automatiquement par un script adossé à `verum audit` et suit, pour
-chaque théorème :
+Les corpus suivent l'état des théorèmes directement à partir des sorties
+CLI lisibles par machine plutôt que par des tableaux maintenus à la main :
 
-- le niveau de rigueur (l'une des quatre strates ci-dessus) ;
-- les dépendances `@framework` (le cas échéant) ;
-- la stratégie de vérification sous laquelle il se clôt
-  (`fast` / `static` / `formal` / `thorough` / `certified`) ;
-- l'état d'exportation pour chaque prouveur cible.
+- `verum audit --framework-axioms --format json` — chaque dépendance
+  `@framework` et sa citation ;
+- `verum audit --proof-honesty --format json` — classification
+  syntaxique de chaque `axiom`, `theorem`, `lemma` et `corollary` de
+  premier niveau (y compris les diagnostics d'analyse syntaxique et de
+  source) ;
+- `verum verify --ladder --ladder-format json` — verdicts de répartition
+  `@verify(strategy)` par déclaration sur l'échelle de vérification.
 
-La CI à porte de publication fait échouer la compilation si un théorème
-du *cœur rigoureux* régresse à `@verify(fast)` ou en dessous, et émet un
-avertissement lorsqu'un théorème *conditionnel à un cadre* perd une
-balise de cadre (indiquant que la preuve dépend accidentellement d'un
-élément extérieur à son cadre déclaré).
+Un script CI du corpus compare ces rapports JSON aux références validées
+afin que toute régression — telle qu'un théorème du cœur rigoureux qui
+redescend vers une stratégie `@verify(...)` plus grossière, une nouvelle
+dépendance `@framework` silencieuse, ou un `axiom` ou `admit`
+inattendu — fasse explicitement échouer la compilation.
 
 ## Intégration CI à porte de publication {#release-gate-ci-integration}
 
 Un pipeline CI type pour un corpus de preuves sous Verum exécute
 quatre portes :
 
-1. **Analyse syntaxique + vérification de types** — `verum check --strict`.
-   Échoue à la moindre erreur de typage.
-2. **Vérification complète** — `verum verify --mode proof
-   --strategy certified`. Échoue sur toute obligation non prouvée ou
-   divergence lors du rejeu par le noyau.
-3. **Audit des axiomes de cadre** — `verum audit
-   --framework-axioms --format json`. La sortie est comparée à une
-   référence validée ; la CI échoue si l'ensemble d'axiomes dérive
-   silencieusement.
-4. **Aller-retour d'exportation entre outils** — `verum export --to
-   lean`, puis invocation de `lean` sur le fichier exporté. Exécuté
-   chaque semaine sur une matrice dédiée ; les échecs sont signalés
-   sans être bloquants.
+1. **Analyse syntaxique + vérification de types** — `verum check`.
+   Échoue à la moindre erreur d'analyse syntaxique ou de typage.
+2. **Vérification complète** — `verum verify --mode proof` (et
+   `verum verify --ladder --ladder-format json` pour appliquer la
+   stratégie `@verify(...)` déclarée par déclaration). Échoue sur toute
+   obligation non prouvée ou tout échec de vérification.
+3. **Audit des axiomes de cadre et des conflits** —
+   `verum audit --framework-axioms --format json` et
+   `verum audit --framework-conflicts`. La sortie est comparée à une
+   référence validée ; la CI échoue si l'ensemble des axiomes de
+   confiance dérive ou introduit une paire de fondations incompatible.
+4. **Inventaire d'honnêteté des preuves + rejeu des certificats** —
+   `verum audit --proof-honesty --format json` pour signaler les corps
+   de preuve manquants, les admissions ou les contrats vides, couplé à
+   `verum check-proof` sur les certificats `.vproof` validés du corpus
+   et à des tests témoins négatifs confirmant que des conclusions
+   altérées sont rejetées.
 
-La séquence complète s'exécute en moins de 30 minutes pour des corpus
-comptant jusqu'à ~300 théorèmes sur un exécuteur GitHub Actions
-standard ; les corpus plus volumineux nécessitent un cache de
-vérification distribué (`--distributed-cache`) pour rester dans des
-budgets CI d'une heure.
+Les corpus volumineux peuvent activer le cache par hachage de clôture
+par théorème (`verum verify --closure-cache`) ou un cache de
+vérification distribué partagé (`verum verify --distributed-cache <URL>`)
+pour réutiliser les résultats vérifiés entre les exécutions CI.
 
 ## Publication et re-vérification {#publication-and-re-check}
 
 Un corpus est livré sous forme de trois artefacts :
 
 1. **Les sources Verum** (le cog lui-même). Quiconque dispose d'une
-   chaîne d'outils Verum peut relancer la vérification et s'attendre au
-   même verdict `sat/unsat/verified`.
-2. **Les certificats exportés** (l'arborescence `certificates/`).
-   Quiconque dispose du noyau du prouveur cible peut re-vérifier
-   l'ensemble des énoncés sans exécuter Verum.
-3. **Le rapport d'audit** (issu de `verum audit
-   --framework-axioms --format json`). Quiconque le lit voit d'un seul
-   coup d'œil l'intégralité de la frontière de confiance.
+   chaîne d'outils Verum peut relancer `verum check` et `verum verify`
+   et reproduire exactement les mêmes verdicts de vérification.
+2. **Les certificats de preuve natifs** (l'arborescence `certificates/`
+   d'artefacts `.vproof` / `verum-native/1`). Les relecteurs peuvent les
+   rejouer via `verum check-proof` (y compris avec `--meta-mode`) et
+   effectuer des vérifications croisées sur toute exportation compagnon
+   `typed-ir` ou `owl2-fs`.
+3. **Les rapports d'audit** (issus de
+   `verum audit --framework-axioms --format json` et
+   `verum audit --proof-honesty --format json`). Quiconque les lit voit
+   d'un seul coup d'œil l'intégralité de la frontière de confiance et
+   l'inventaire des déclarations.
 
-Cette combinaison rend les assertions du corpus vérifiables à trois
-couches indépendantes : le noyau de Verum, le noyau de chaque prouveur
-cible et l'énumération d'axiomes relisible par un humain.
+Cette combinaison maintient chaque assertion vérifiable à travers le
+pipeline de vérification de Verum, le vérificateur du noyau de confiance
+et l'inventaire d'axiomes relisible par un humain.
 
-## Progression de promotion : `@axiom` → `@theorem` {#promotion-progress-axiom-theorem}
+## Progression de promotion : `axiom` → `theorem` {#promotion-progress-axiom-theorem}
 
-L'indicateur phare d'un corpus est la proportion constituée de
-*@theorem honnêtes* dotés d'un corps de preuve structuré re-vérifié par
-le noyau, par opposition aux emplacements réservés
-`() -> Bool ensures true`. `verum audit --proof-honesty` classe chaque
-théorème ou axiome public dans l'une des cinq catégories et émet des
-totaux par ligne et par lignée vers `audit-reports/proof-honesty.json`.
+`verum audit --proof-honesty` fournit un inventaire **purement
+syntaxique** (`schema_version: 3`, `evidence: "syntax-only"`,
+`kernel_replayed: false`) qui classe chaque `axiom`, `theorem`, `lemma`
+et `corollary` de premier niveau en neuf catégories
+(`axiom-placeholder`, `theorem-admitted`, `theorem-vacuous`,
+`theorem-no-proof-body`, `theorem-trivial-true`, `theorem-axiom-only`,
+`theorem-single-application`, `theorem-single-step`,
+`theorem-multi-step`) et écrit du texte brut ou du JSON (`--format json`)
+sur la sortie standard. Comme il inspecte la syntaxe plutôt que de
+rejouer les certificats, utilisez-le pour organiser la relecture plutôt
+que comme autorité de preuve.
 
-Le schéma de promotion qui convertit un `@axiom` tautologique en un
-`@theorem` paramétré par témoin consiste à :
+Promouvoir un `axiom` postulé en un véritable `theorem` exige de :
 
-1. **Identifier le protocole porteur naturel** sur lequel porte
-   l'axiome — le corpus verum-msfs-corpus met cela en œuvre sur
-   `&LAbsCandidate`, `&DualLAbsCandidate`, `&DiakrisisPrimitive`,
-   `&SSMembership`, `&StrictInclusionWitness`, `&OpenQuestion`.
-2. **Renforcer la signature de l'axiome** pour qu'elle prenne
-   `(p: &Carrier) -> Bool [requires <prereq>] ensures p.<accessor>()`.
-3. **Promouvoir les théorèmes en aval** en `@theorem` dotés de corps de
-   preuve structurés : `proof { apply <ax_n>(p); apply <ax_m>(p); }`.
-   La trace de re-vérification du noyau parcourt chaque axiome cité sur
-   chaque site.
+1. **Énoncer intégralement l'assertion mathématique** — préserver ses
+   quantificateurs, sa portée et ses hypothèses explicites plutôt que de
+   la réduire à un `ensures true` vide ou à une vérification d'accesseur
+   booléen.
+2. **Définir les porteurs formels et les relations** — relier les termes
+   du théorème aux interfaces livrées sous `core.math.*` (ou aux propres
+   modules de fondation du corpus) assorties de véritables invariants.
+3. **Construire un terme de preuve vérifié de cet énoncé exact** —
+   garder chaque prémisse restante visible dans la signature du théorème
+   et décharger la preuve sans admissions silencieuses.
+4. **Vérifier par rejeu de certificat et témoins négatifs** — rejouer le
+   certificat à travers le noyau et confirmer que des conclusions
+   substantiellement altérées ou des prémisses affaiblies sont rejetées.
 
 Voir **[Audit d'honnêteté des preuves](./proof-honesty.md)** pour le
-parcours d'audit, la sémantique de classification, le schéma JSON et
-l'inventaire complet des protocoles porteurs livrés sous `core.math.*`.
+parcours d'audit, les neuf catégories de classification, le schéma JSON
+v3 et la frontière entre inventaires syntaxiques et rejeu de certificats.
 
 ## Voir aussi {#see-also}
 
 - **[Noyau de confiance](./trusted-kernel.md)** — le cœur LCF par lequel
-  passent tous les théorèmes d'un corpus.
+  passent les certificats de chaque corpus.
 - **[Axiomes de cadre](./framework-axioms.md)** — comment
   `@framework(name, "citation")` met en évidence la stratification.
-- **[Exportation de preuves](./proof-export.md)** — formats de
-  certificats par cible et vérification par aller-retour.
+- **[Exportation de preuves](./proof-export.md)** — cibles d'exportation
+  admises, formats de certificats natifs et conditions de l'exportation
+  de preuves externes.
 - **[Audit d'honnêteté des preuves](./proof-honesty.md)** — parcours
-  `verum audit --proof-honesty` et surface de protocoles porteurs
-  `core.math.*` pour les promotions `@axiom` → `@theorem`.
+  `verum audit --proof-honesty`, classification en neuf catégories et
+  discipline de promotion `axiom` → `theorem`.
 - **[Flux CLI](./cli-workflow.md)** — référence des commandes
-  `verum audit`, `verum verify` et `verum export`.
+  `verum audit`, `verum verify`, `verum check-proof` et `verum export`.

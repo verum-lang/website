@@ -4,7 +4,7 @@ title: cipher — AES + ChaCha20
 description: Primitivas de cifrado por bloques (AES) y cifrado en flujo (ChaCha20). Utilizadas internamente por las construcciones AEAD; rara vez se usan de forma directa.
 locale: "es"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "a4d2d9c38557dbd6"
+canonicalSha256: "14aa14cd22510693"
 slug: "/es/docs/stdlib/security/cipher"
 ---
 
@@ -14,7 +14,7 @@ slug: "/es/docs/stdlib/security/cipher"
 
 Verum incluye dos cifrados simétricos, cada uno de una *familia* distinta:
 
-- **AES** — un *cifrado por bloques*. Cifra un bloque de tamaño fijo
+- **AES** — un *cifrado por bloques*. Cifra o descifra un bloque de tamaño fijo
   (16 bytes) a la vez. Los cifrados por bloques se convierten en esquemas de cifrado útiles
   solo cuando se envuelven en un *modo* (CTR, GCM, CBC, ECB, …).
 - **ChaCha20** — un *cifrado en flujo*. Produce un flujo de claves que se combina con
@@ -32,7 +32,7 @@ Este módulo existe porque:
    Separar el cifrado de la autenticación hace más clara la
    traza de auditoría.
 2. Algunos protocolos usan legítimamente cifrados sin procesar — p. ej., la **protección de
-   cabecera** de QUIC utiliza AES-ECB (bloque único, sin modo) para
+   cabecera** de QUIC utiliza AES de un solo bloque (sin modo) para
    enmascarar números de paquete. Eso se construye directamente a partir de `aes.vr`,
    omitiendo la capa AEAD.
 3. En raras ocasiones, una aplicación requiere un uso personalizado de XOR con flujo de claves
@@ -43,28 +43,22 @@ Si desea cifrar datos de aplicación, **omita esta página y use
 
 ## ¿Qué cifrado hay debajo? {#which-cipher-underneath}
 
-La elección solo aparece en la capa AEAD:
+La elección aparece principalmente en la capa AEAD:
 
-| AEAD | Cifrado subyacente | Ideal en |
+| AEAD | Cifrado subyacente | Comportamiento en tiempo constante en software |
 |---|---|---|
-| AES-128-GCM | AES-128 | x86_64 con AES-NI, ARMv8 con AES Crypto Ext |
-| AES-256-GCM | AES-256 | lo mismo — mayor margen de seguridad |
-| ChaCha20-Poly1305 | ChaCha20 | equipos sin hardware AES (móviles, embebidos, CPUs antiguas) |
+| AES-128-GCM | AES-128 | Referencia en Verum puro basada en tablas (véase [Canales laterales](#side-channels)) |
+| AES-256-GCM | AES-256 | Referencia en Verum puro basada en tablas (clave de 256 bits) |
+| ChaCha20-Poly1305 | ChaCha20 | Naturalmente en tiempo constante en software puro (solo ARX, sin búsquedas en tablas) |
 
-Recomendación para producción:
+Guía de selección:
 
-- Prefiera **AES-128-GCM** cuando el AES por hardware esté disponible en toda
-  su flota.
-- Prefiera **ChaCha20-Poly1305** cuando despliegue en hardware heterogéneo,
-  dispositivos móviles o cuando desee un comportamiento en tiempo constante
-  predecible en software puro.
-- **AES-256-GCM** — úselo cuando necesite un margen de seguridad de 256 bits
-  (datos de larga duración, modelo de amenazas paranoico). Ligeramente más lento, mismo
-  soporte de hardware.
-
-La mayoría de los navegadores prefieren ChaCha20-Poly1305 en móviles y AES-GCM en
-escritorio. TLS 1.3 permite al servidor negociar en función de las preferencias del
-cliente.
+- Prefiera **ChaCha20-Poly1305** cuando necesite un comportamiento predecible
+  en tiempo constante en software puro o cuando despliegue en hardware
+  heterogéneo.
+- Use **AES-128-GCM** o **AES-256-GCM** cuando la compatibilidad del protocolo
+  exija AES-GCM (p. ej., suites de TLS 1.3 / QUIC) o cuando se requiera un
+  margen de clave de 256 bits.
 
 ---
 
@@ -79,9 +73,10 @@ omite intencionadamente porque ningún protocolo moderno lo negocia.
 
 AES por sí solo no es un esquema de cifrado — es una permutación
 pseudoaleatoria (PRP). Se le entrega un bloque de 16 bytes + una clave y devuelve
-un bloque cifrado de 16 bytes. Para cifrar datos más largos se combina
-con un **modo de operación** — CTR para AEAD, CBC para sistemas heredados,
-ECB únicamente para usos especializados muy poco frecuentes (protección de cabecera en QUIC).
+un bloque transformado de 16 bytes. Para cifrar datos más largos se combina
+con un **modo de operación** — CTR/GCM para AEAD, CBC para interoperabilidad
+heredada, ECB de un solo bloque únicamente para usos especializados muy poco
+frecuentes (protección de cabecera en QUIC).
 
 ### API {#api}
 
@@ -108,6 +103,8 @@ mount core.security.cipher.aes.{
     // Operaciones
     aes128_encrypt_block,
     aes256_encrypt_block,
+    aes128_decrypt_block,
+    aes256_decrypt_block,
 };
 
 implement RoundKeys128 {
@@ -120,6 +117,8 @@ implement RoundKeys256 {
 
 public fn aes128_encrypt_block(rk: &RoundKeys128, block: &mut [Byte; 16]);
 public fn aes256_encrypt_block(rk: &RoundKeys256, block: &mut [Byte; 16]);
+public fn aes128_decrypt_block(rk: &RoundKeys128, block: &mut [Byte; 16]);
+public fn aes256_decrypt_block(rk: &RoundKeys256, block: &mut [Byte; 16]);
 ```
 
 ### Conceptos — claves de ronda, SubBytes, ShiftRows, MixColumns {#concepts-round-keys-subbytes-shiftrows-mixcolumns}
@@ -139,9 +138,9 @@ AES procesa cada bloque de 16 bytes mediante:
    MixColumns.
 
 La secuencia de claves de ronda (44 `UInt32` para AES-128, 60 para
-AES-256) se expande una sola vez a partir de la clave de cifrado mediante `RoundKeys*.expand`.
-Almacenarlas permite que `encrypt_block` omita la rederivación — se invoca
-millones de veces en cada negociación TLS.
+AES-256) se expande una sola vez a partir de la clave de cifrado mediante
+`RoundKeys128.expand` o `RoundKeys256.expand`. Almacenarlas permite que
+las operaciones de bloque omitan la rederivación en cada bloque.
 
 ### Ejemplo rápido — cifrar un bloque {#quick-example-encrypt-one-block}
 
@@ -190,25 +189,41 @@ fn encrypt_one_block_256() -> [Byte; 16] {
 }
 ```
 
-### ¿Por qué no hay función de descifrado? {#why-no-decrypt-function}
+### Descifrado de un solo bloque (FIPS 197 §5.3) {#single-block-decryption-fips-197-5-3}
 
-Por una buena razón. Los modos AEAD que admite esta biblioteca (GCM) están
-**basados en modo contador** — nunca necesitan `aes_decrypt_block`
-porque el descifrado ejecuta el mismo flujo de claves CTR combinado con XOR sobre el
-texto cifrado. Todo AEAD moderno funciona así; las rondas de descifrado de AES
-(InvSubBytes / InvShiftRows / InvMixColumns) son una reliquia del modo CBC,
-el cual no distribuimos.
+`aes128_decrypt_block` y `aes256_decrypt_block` implementan el cifrado inverso
+de FIPS 197 §5.3 (`InvShiftRows` → `InvSubBytes` → `AddRoundKey` →
+`InvMixColumns`) recorriendo la **misma** planificación expandida `RoundKeys128` /
+`RoundKeys256` en orden inverso de rondas, de modo que los invocadores no
+necesitan una planificación de claves de descifrado separada.
 
-Si necesita descifrado AES (para CBC heredado), abra un *issue* — es
-una extensión de unas 100 líneas, pero declinamos incluirla por defecto porque
-orienta a los usuarios a alejarse de CBC en favor de AEAD.
+```verum
+mount core.security.cipher.aes.{
+    AesKey128, RoundKeys128,
+    aes128_encrypt_block, aes128_decrypt_block,
+};
+
+fn roundtrip_block(key: &AesKey128, plain: [Byte; 16]) -> [Byte; 16] {
+    let rk = RoundKeys128.expand(key);
+    let mut block = plain;
+    aes128_encrypt_block(&rk, &mut block);
+    aes128_decrypt_block(&rk, &mut block);
+    block
+}
+```
+
+Los modos AEAD modernos, como AES-GCM, están basados en modo contador e invocan
+únicamente `aes128_encrypt_block` / `aes256_encrypt_block` tanto para cifrar
+como para descifrar. Las funciones inversas de bloque existen para invocadores
+que interoperan con protocolos en modo bloque; para datos de aplicación,
+prefiera siempre [`core.security.aead`](/es/docs/stdlib/security/aead).
 
 ### ¿Por qué no hay AES-192? {#why-no-aes-192}
 
 AES-192 ofrece una seguridad intermedia entre AES-128 y AES-256 a costa de
-un tamaño de clave incómodo (24 bytes) que resulta costoso en hardware y
-poco habitual en protocolos. TLS 1.3 no negocia AES-192; QUIC tampoco;
-nadie lo solicita. Excluirlo mantiene más reducida la superficie de auditoría.
+un tamaño de clave incómodo (24 bytes) que resulta poco habitual en protocolos.
+TLS 1.3 no negocia AES-192 y QUIC tampoco lo negocia. Excluirlo mantiene más
+reducida la superficie de auditoría.
 
 ### Análisis en profundidad del algoritmo — para profesionales {#algorithm-deep-dive-for-professionals}
 
@@ -230,71 +245,53 @@ también realiza `if i mod Nk == 4: temp = SubWord(temp)` para cumplir con la
 especificación — esta operación SubWord adicional cada 4 palabras compensa la planificación
 de claves más larga.
 
-`RoundKeys*.expand` de Verum es una traducción directa.
+`RoundKeys128.expand` y `RoundKeys256.expand` de Verum son traducciones
+directas.
 
-#### Función de ronda (FIPS 197 §5.1) {#round-function-fips-197-5-1}
+#### Función de ronda (FIPS 197 §5.1 y §5.3) {#round-function-fips-197-5-1-5-3}
 
-Verum combina **SubBytes + ShiftRows** en una sola lectura indexada de
-S-box (las posiciones desplazadas se conocen en tiempo de emisión de código,
-por lo que leemos directamente el desplazamiento correcto).
+La ronda directa lee los 16 bytes de estado a través de la S-box directa de
+256 bytes (`SBOX`), mapea directamente los índices de columna de ShiftRows,
+aplica MixColumns y aplica XOR con la clave de ronda.
 
-**MixColumns** se codifica como multiplicación por el polinomio
-`{03}x^3 + {01}x^2 + {01}x + {02}` en GF(2^8). La función auxiliar `xtime`
-implementa la multiplicación por `{02}` (desplazamiento a la izquierda con XOR
-condicional del polinomio de reducción `{1b}`); `xtime(x) ^ x` da `{03}x`.
-La transformación completa de columna solo necesita, por tanto, XOR y unas cuantas
-llamadas a xtime por byte.
+**MixColumns** multiplica cada columna por `{03}x^3 + {01}x^2 + {01}x + {02}`
+en GF(2^8). La función auxiliar `xtime` implementa la multiplicación por `{02}`
+(desplazamiento a la izquierda con polinomio de reducción `{1b}`);
+`xtime(x) ^ x` da `{03}x`. La ronda inversa usa `INV_SBOX` y compone `xtime`
+para formar los multiplicadores de GF(2^8) `{09}`, `{0b}`, `{0d}`, `{0e}` para
+`InvMixColumns`.
 
 #### Aritmética de cuerpos {#field-arithmetic}
 
-Los elementos de GF(2^8) se representan como `Byte` (entero de 8 bits sin signo). El
-polinomio de reducción para AES es `x^8 + x^4 + x^3 + x + 1` (= 0x11b
-como valor de 9 bits, que `xtime` aplica implícitamente). Toda la aritmética
-se basa en XOR excepto la reducción condicional, que carece de
-ramificaciones mediante la máscara del bit más significativo (MSB).
+Los elementos de GF(2^8) se representan como `Byte` (entero de 8 bits sin signo).
+El polinomio de reducción para AES es `x^8 + x^4 + x^3 + x + 1` (= `0x11b`
+como valor de 9 bits). `xtime` desplaza 1 bit a la izquierda, aplica una máscara
+a 8 bits, comprueba el bit alto (`b & 0x80`) y aplica XOR condicional con `0x1B`
+cuando está activo.
 
 ### Canales laterales {#side-channels}
 
-El AES de referencia de Verum utiliza la S-box estándar de 256 bytes. **Esto es
-susceptible a ataques por temporización de caché en hardware compartido** — un atacante
-colocado en la misma CPU física puede observar qué líneas de caché de la S-box
-se accedieron en cada cifrado y recuperar bytes de la clave
-estadísticamente.
+`core/security/cipher/aes.vr` distribuye la implementación de referencia en
+Verum puro mediante tablas de búsqueda de 256 bytes (`SBOX` e `INV_SBOX`) y una
+ramificación dependiente de datos en `xtime`. **Las búsquedas en una S-box de
+256 bytes son susceptibles a ataques por temporización de caché en hardware
+compartido**: un atacante ubicado en la misma CPU física puede observar los
+accesos a líneas de caché y recuperar bytes de la clave estadísticamente. La
+sustitución por hardware AES-NI / Extensiones Criptográficas de ARMv8 no forma
+parte del módulo de referencia en Verum puro.
 
-Para producción, habilite `@cfg(feature = "crypto-accel")` — esto
-sustituye `aes{128,256}_encrypt_block` y `RoundKeys*.expand`
-por primitivas de hardware:
-
-- **Intel AES-NI** — `aesenc`, `aesdec`, `aeskeygenassist`. En tiempo constante
-  de forma nativa; rendimiento de ciclo único en CPUs modernas.
-- **Intel VAES (AVX-512)** — AES paralelo de 4 vías; ~4× más rápido que
-  AES-NI escalar para operaciones masivas.
-- **Extensiones criptográficas AES de ARMv8** — `aese`, `aesd`, `aesmc`, `aesimc`
-  — garantías equivalentes en Apple Silicon moderno, Neoverse, etc.
-
-Todas ellas se ejecutan en tiempo constante por diseño de hardware. La
-implementación de referencia se conserva como la implementación «dorada» canónica
-frente a la cual se prueban diferencialmente las rutas aceleradas mediante
-pruebas basadas en propiedades en `vcs/specs/L1-core/security/run/`.
-
-### Rendimiento {#performance}
-
-| Plataforma | Referencia (Verum puro) | Acelerado |
-|---|---|---|
-| x86_64 Zen 4 + AES-NI | ~80 MiB/s | ~8 GiB/s |
-| x86_64 Zen 4 + VAES-512 | ~80 MiB/s | ~20 GiB/s |
-| ARMv8 Neoverse N1 + AES Ext | ~50 MiB/s | ~6 GiB/s |
-| ARMv8 Apple M2 Ext | ~60 MiB/s | ~10 GiB/s |
-
-Para operaciones de bloque único (protección de cabecera en QUIC, 8–12 bloques
-por paquete), incluso la implementación de referencia es adecuada — la sobrecarga es
-despreciable. Para procesamiento masivo (AEAD cifrando megabytes), la ruta acelerada
-es obligatoria en rutas críticas.
+Cuando se requiera ejecución en tiempo constante en software sobre hardware
+compartido o no confiable sin instrucciones AES de hardware, prefiera
+**ChaCha20** (a través de
+[`core.security.aead.chacha20_poly1305`](/es/docs/stdlib/security/aead#chacha20-poly1305)),
+que utiliza únicamente operaciones ARX en tiempo constante.
 
 ### Vectores de prueba — FIPS 197 Apéndice C {#test-vectors-fips-197-appendix-c}
 
-Las comprobaciones puntuales pasan de forma exacta byte a byte. Consulte `vcs/specs/L1-core/security/aes_gcm.vr`
-para pruebas de superficie y las ejecuciones dirigidas por KAT en `run/`.
+Los vectores de ida y vuelta de cifrado/descifrado de un solo bloque de AES-128
+(FIPS 197 Apéndice C.1) y AES-256 (Apéndice C.3) se verifican en
+`vcs/specs/L1-core/security/aes_block_kat.vr`, junto con las comprobaciones de
+superficie de AES-GCM en `vcs/specs/L1-core/security/aes_gcm.vr`.
 
 ---
 
@@ -314,9 +311,8 @@ Características clave:
 
 Opción preferida para:
 
-- Plataformas sin hardware AES (la mayoría de los móviles, algunos embebidos, x86
-  antiguos).
-- Situaciones donde importa un comportamiento predecible en tiempo constante.
+- Plataformas sin hardware AES (móviles, embebidos, CPUs antiguas).
+- Situaciones donde importa una ejecución predecible en tiempo constante en software.
 - La suite de cifrado `TLS_CHACHA20_POLY1305_SHA256` de TLS 1.3.
 
 ### API {#api-1}
@@ -359,19 +355,22 @@ fn derive_block() -> [Byte; 64] {
 }
 ```
 
-### Ejemplo rápido — cifrar un mensaje {#quick-example-encrypt-a-message}
+### Ejemplo rápido — cifrar y descifrar un mensaje {#quick-example-encrypt-and-decrypt-a-message}
 
 ```verum
 mount core.security.cipher.chacha20.{ChaChaKey, ChaChaNonce, chacha20_xor};
 
-fn encrypt(key: &ChaChaKey, nonce: &ChaChaNonce, pt: &[Byte]) -> List<Byte> {
-    let mut ct = List.with_capacity(pt.len());
-    chacha20_xor(key, 1, nonce, pt, &mut ct);   // counter=1 según RFC 8439
-    ct
+fn xor_stream(key: &ChaChaKey, nonce: &ChaChaNonce, input: &[Byte]) -> List<Byte> {
+    let mut out = List.with_capacity(input.len());
+    chacha20_xor(key, 1, nonce, input, &mut out);   // counter=1 según RFC 8439
+    out
 }
 
-// el descifrado es idéntico — XOR es su propio inverso
-let pt_again = encrypt(&key, &nonce, &ct);
+fn roundtrip(key: &ChaChaKey, nonce: &ChaChaNonce, pt: &[Byte]) -> List<Byte> {
+    let ct = xor_stream(key, nonce, pt);
+    // El descifrado es idéntico — XOR es su propio inverso
+    xor_stream(key, nonce, ct.as_slice())
+}
 ```
 
 ### Valor inicial del contador {#counter-starting-value}
@@ -380,8 +379,8 @@ let pt_again = encrypt(&key, &nonce, &ct);
   uso en el AEAD ChaCha20-Poly1305.
 - El contador **1** es donde comienza el cifrado del cuerpo.
 
-Si utiliza ChaCha20 sin procesar fuera del AEAD, empiece en
-counter=0 si necesita el flujo de claves completo; empiece en counter=1 si
+Si utiliza ChaCha20 sin procesar fuera del AEAD, empiece en `counter = 0`
+si necesita el flujo de claves completo; empiece en `counter = 1` si
 sigue las convenciones de RFC 8439 para interoperabilidad.
 
 ### Algoritmo — para profesionales {#algorithm-for-professionals}
@@ -407,38 +406,29 @@ quarter_round(a, b, c, d):
     c += d;  b ^= c;  b = b.rotate_left(7);
 ```
 
-Una ronda aplica el *quarter-round* a:
+Una doble ronda aplica el *quarter-round* a:
 
 - Cuatro cuartetos de columna: (0,4,8,12), (1,5,9,13), (2,6,10,14), (3,7,11,15).
 - Cuatro cuartetos diagonales: (0,5,10,15), (1,6,11,12), (2,7,8,13), (3,4,9,14).
 
 En total 20 rondas (= 10 de columna + 10 diagonales). Tras las rondas, se suma
-de nuevo el estado inicial y se serializa en *little-endian* → 64 bytes.
+de nuevo el estado inicial (suma de 32 bits con desbordamiento modular) y se
+serializa en *little-endian* → 64 bytes.
 
 #### Evolución del contador y del nonce {#counter-and-nonce-evolution}
 
-Por cada bloque, se incrementa `counter` en 1 (con desbordamiento modular; un despliegue que
-alcance 2^32 bloques con el mismo nonce rompe el protocolo). El
-nonce permanece fijo durante todo el mensaje.
-
-### Rendimiento {#performance-1}
-
-| Plataforma | Referencia (Verum puro) | Acelerado |
-|---|---|---|
-| x86_64 AVX2 | ~300 MiB/s | ~2.5 GiB/s |
-| x86_64 AVX-512 | ~300 MiB/s | ~5 GiB/s |
-| ARMv8 NEON | ~250 MiB/s | ~2 GiB/s |
-
-ChaCha20 se vectoriza de forma natural — 4 columnas caben en registros SIMD
-y se procesan en paralelo. La sustitución `@cfg(feature = "crypto-accel")`
-se enlaza con las implementaciones estándar SSE3 / AVX2 / AVX-512 / NEON.
+Por cada bloque, `counter` se incrementa en 1 (con desbordamiento modular; los
+invocadores como TLS y QUIC exigen el máximo de 2^32 × 64 bytes de texto plano
+por nonce para que un contador nunca se desborde bajo el mismo par clave/nonce).
+El nonce permanece fijo durante todo el mensaje.
 
 ### Canales laterales {#side-channels-1}
 
 ChaCha20 es nativamente en tiempo constante en software — sin búsquedas en tablas,
-sin ramificaciones sobre secretos. La implementación de referencia preserva esto.
-No se necesita hardware especial; incluso las variantes vectorizadas siguen siendo
-en tiempo constante.
+sin ramificaciones sobre secretos. `core/security/cipher/chacha20.vr` implementa
+las rondas exclusivamente con suma de 32 bits con desbordamiento modular, XOR y
+rotación de bits, preservando la ejecución en tiempo constante en Verum puro sin
+hardware especial.
 
 ### Vectores de prueba — RFC 8439 §2.3.2 {#test-vectors-rfc-8439-2-3-2}
 
@@ -451,13 +441,16 @@ block =
     d2826446079faa0914c2d705d98b02a2 b5129cd1de164eb9cbd083e8a2503c4e
 ```
 
+Consulte `vcs/specs/L1-core/security/chacha20_poly1305.vr` para las
+comprobaciones de superficie de ChaCha20 y ChaCha20-Poly1305.
+
 ---
 
 ## Estructura de archivos {#file-layout}
 
 | Archivo | Rol |
 |---|---|
-| `core/security/cipher/aes.vr` | Núcleo de AES-128 + AES-256 |
+| `core/security/cipher/aes.vr` | Núcleo de cifrado y descifrado de bloques AES-128 + AES-256 |
 | `core/security/cipher/chacha20.vr` | Bloque ChaCha20 + flujo XOR |
 
 ## Módulos relacionados {#related-modules}

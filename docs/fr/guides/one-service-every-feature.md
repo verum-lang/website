@@ -4,7 +4,7 @@ title: Un service, chaque fonctionnalité
 description: Un registre de paquets construit avec les fonctionnalités que Verum possède et que la plupart des langages n'ont pas — chacune justifiant sa place sur une règle réelle.
 locale: "fr"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "8e6a141742a3d636"
+canonicalSha256: "9de46e245b328168"
 slug: "/fr/docs/guides/one-service-every-feature"
 ---
 
@@ -54,20 +54,19 @@ pure fn bump_patch(v: Version) -> Version
 }
 ```
 
-`ensures` est déchargé par un solveur SMT pour **toutes** les entrées. Une suite de tests
+`ensures` est déchargé par le moteur de vérification formelle pour **toutes** les entrées. Une suite de tests
 échantillonne ; ceci ne le fait pas.
 
-`rank` est le cas intéressant : son argument est un enregistrement dont les *champs*
-portent le raffinement, et le solveur a besoin de `v.major >= 0` — un fait qui
-réside sur le champ, et non sur le paramètre. Jusqu'à récemment, il n'atteignait
-pas du tout le solveur et cette preuve échouait silencieusement, ce qui mérite
-d'être dit ouvertement sur une page consacrée aux preuves. Elle l'atteint désormais.
+Les deux fonctions transportent des faits au niveau des enregistrements à travers la frontière de preuve :
 
-`bump_patch` ne se décharge pas encore : sa postcondition nomme un champ
-du *résultat*, et un `result` lié à un littéral d'enregistrement n'atteint pas encore
-les champs de ce littéral. Écrit ici plutôt que passé sous silence —
-un guide qui ne montre que ce qui fonctionne vous apprend à lui faire confiance dans les cas
-où il ne faut pas lui faire confiance.
+- `rank` reçoit un enregistrement dont les *champs* portent des raffinements (`v.major >= 0`,
+  `v.minor >= 0`, `v.patch >= 0`). Le vérificateur propage chaque raffinement de champ
+  dans le contexte de preuve afin que la combinaison linéaire soit prouvée
+  non négative sans répéter les contraintes dans `requires`.
+- `bump_patch` retourne un littéral d'enregistrement et énonce sa postcondition sur
+  un champ de `result`. Les initialiseurs explicites `field: value` dans un
+  littéral d'enregistrement retourné lient directement chaque champ de `result`, de sorte que
+  `result.patch > v.patch` se décharge statiquement lui aussi.
 
 Lorsqu'une postcondition ne tient pas, le compilateur ne se contente pas de refuser —
 il renvoie les valeurs qui la mettent en défaut :
@@ -129,9 +128,10 @@ pure fn name_is_valid(n: PackageName) -> Bool {
 }
 ```
 
-Cinq propriétés computationnelles — `Pure`, `IO`, `Async`, `Fallible`,
-`Mutates` — sont **inférées à partir du corps**. `pure` n'est pas une promesse que le
-compilateur croit sur parole ; c'est une affirmation qu'il vérifie :
+Les propriétés computationnelles — dont `Pure`, `IO`, `Async`, `Fallible`,
+`Mutates`, `Spawns`, `Divergent` et `FFI` — sont **inférées à partir du
+corps**. `pure` n'est pas une promesse que le compilateur croit sur parole ;
+c'est une affirmation qu'il vérifie :
 
 ```
 pure fn a() -> Int { print("x"); 1 }         E503 … side effects: IO
@@ -264,7 +264,7 @@ pure fn size_of(b: &checked Blob) -> Int { b.size }
 
 | Niveau | Syntaxe | Coût | Qui porte l'argument de sûreté |
 |---|---|---|---|
-| 0 | `&T` | ~1 ns mesuré | l'exécution — une comparaison de génération au déréférencement |
+| 0 | `&T` | budget `< 15 ns` | l'exécution — une comparaison de génération au déréférencement |
 | 1 | `&checked T` | 0 | le compilateur — l'analyse d'échappement l'a prouvé |
 | 2 | `&unsafe T` | 0 | vous, et c'est écrit noir sur blanc |
 
@@ -284,7 +284,6 @@ modificateur inconnu ignoré silencieusement.
 Ce qui importe, c'est le sens de la charge de la preuve. Le Niveau 0 est ce que vous obtenez en
 n'écrivant rien, si bien que le cas irréfléchi est le cas sûr, et descendre
 vers un niveau moins coûteux est délibéré, local et visible pour le lecteur.
-
 
 ## Ce que tout cela forme au total {#what-this-adds-up-to}
 

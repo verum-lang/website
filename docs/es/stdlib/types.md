@@ -4,20 +4,25 @@ description: Clases polimórficas (kinds), teoría cuantitativa de tipos (QTT) y
 status: regression-only
 locale: "es"
 canonicalId: "stdlib/types"
-canonicalSha256: "24f98905f7122aca"
+canonicalSha256: "fb7daf5388d3053b"
 slug: "/es/docs/stdlib/types"
 ---
 
 # `core.types` — primitivas avanzadas del sistema de tipos {#core-types-advanced-type-system-primitives}
 
-Este módulo es la superficie orientada al usuario de la maquinaria de investigación
-del compilador. Expone tres vocabularios ortogonales:
+Este módulo es la superficie orientada al usuario de la maquinaria avanzada del
+sistema de tipos del compilador. Expone tres vocabularios ortogonales:
 
 | Submódulo | Teoría | Cita principal |
 |-----------|--------|----------------|
 | `core.types.poly_kinds` | Clases polimórficas (*poly kinds*) + unificación de clases | Weirich, Hsu, Eisenberg. *System FC with Explicit Kind Equality*. ICFP 2013. |
 | `core.types.qtt` | Teoría cuantitativa de tipos (consciente de recursos) | Atkey. *Syntax and Semantics of Quantitative Type Theory*. LICS 2018. |
 | `core.types.two_level` | Teoría de tipos de dos niveles (separación de fases) | Annenkov, Capriotti, Kraus, Sattler. *Two-Level Type Theory and Applications*. MSCS 2023. |
+
+`core.types` también reexporta los tipos y funciones principales seleccionados de
+los tres submódulos en el nivel superior (por lo que `mount core.types.{Kind,
+Quantity, Layer};` funciona directamente), junto con alias primitivos breves
+inyectados por el compilador (`U8`, `I32`, `F64`, …).
 
 La mayor parte del código de aplicación nunca toca estos módulos — son el
 vocabulario que hablan las extensiones de verificación formal, las bibliotecas
@@ -27,11 +32,11 @@ permanece una capa más arriba en `core.base.*`, donde `Maybe`, `Result`, `List`
 
 ## Relación con el compilador {#relationship-to-the-compiler}
 
-`core.types.*` ES la definición autoritativa de estos vocabularios;
-el crate del compilador `verum_types` consume las declaraciones de la biblioteca estándar.
-No existe ninguna lista paralela codificada de forma rígida de clases / etiquetas de uso / capas
-en `verum_types` — extender aquí los tipos de la biblioteca estándar extiende
-directamente el razonamiento del compilador.
+Cada submódulo en `core.types.*` es el **espejo a nivel de código fuente** del
+módulo correspondiente del compilador en `verum_types`, mantenido en paralelo a
+nivel de API para que las herramientas en espacio de usuario (bibliotecas de
+macros, DSL tipados, andamiaje de pruebas) puedan razonar con exactamente las
+mismas álgebras que exige el compilador:
 
 ```text
 ┌──────────────────────────┐      ┌──────────────────────────┐
@@ -42,8 +47,8 @@ directamente el razonamiento del compilador.
 └──────────────────────────┘      └──────────────────────────┘
 ┌──────────────────────────┐      ┌──────────────────────────┐
 │  core.types.qtt          │      │  verum_types             │
-│  (Quantity, add,         │─────▶│  ::qtt_usage             │
-│   UsageCount, violation) │      │  ::qtt_walker            │
+│  (Quantity, UsageMap,    │─────▶│  ::qtt_usage             │
+│   check_usage, violation)│      │  ::qtt_walker            │
 └──────────────────────────┘      └──────────────────────────┘
 ┌──────────────────────────┐      ┌──────────────────────────┐
 │  core.types.two_level    │      │  verum_types             │
@@ -55,93 +60,118 @@ directamente el razonamiento del compilador.
 ## `core.types.poly_kinds` — clases polimórficas {#core-types-polykinds-polymorphic-kinds}
 
 Hindley-Milner a nivel de clases (*kinds*): variables de clase, tres constructores
-de clase (`Type`, `Constraint`, `→`) y unificación de clases con comprobación
-de ocurrencia (*occurs-check*). El comprobador de tipos lo consume al inferir las clases
-de los constructores de tipos declarados por el usuario (tipos genéricos, protocolos y
-parámetros de clase superior).
+de clase (`Type`, `Constraint`, `→`) y unificación de clases de primer orden de
+Robinson con comprobación de ocurrencia (*occurs-check*). Es el espejo de
+`verum_types::poly_kinds`, que infiere clases para tipos genéricos declarados por
+el usuario, protocolos y parámetros de clase superior.
 
 ### Superficie {#surface}
 
 ```verum
-public type Kind is
-    | KType                                                    // *
-    | KConstraint                                              // la flecha de clase de tipos
-    | KArrow { domain: Heap<Kind>, codomain: Heap<Kind> }      // K₁ → K₂
-    | KVar { name: Text };                                     // κ, cuantificable
+public type affine Kind is
+    | KType                                                     // *
+    | KConstraint                                               // la clase de restricción de protocolo
+    | KArrow { domain: Shared<Kind>, codomain: Shared<Kind> }   // K₁ → K₂
+    | KVar { name: Text };                                      // κ, cuantificable
+
+public type KindError is
+    | Mismatch        { lhs: Kind, rhs: Kind }
+    | OccursCheck     { var: Text, in_kind: Kind }
+    | OverApplication { kind: Kind, arg: Kind };
+
+public type KindSubst is { entries: Map<Text, Kind> };
+
+public type KindApplication is {
+    result: Kind,
+    bindings: KindSubst,
+};
 
 public fn k_type() -> Kind;
 public fn k_constraint() -> Kind;
 public fn k_arrow(a: Kind, b: Kind) -> Kind;
 public fn k_var(name: Text) -> Kind;
+
+public fn subst_empty() -> KindSubst;
+public fn subst_single(name: Text, kind: Kind) -> KindSubst;
+public fn subst_lookup(s: &KindSubst, var_name: Text) -> Maybe<Kind>;
+public fn subst_size(s: &KindSubst) -> Int;
 ```
+
+`Kind` implementa `Clone`, `PartialEq`, `Eq`, `Display` y `Debug`.
+`KindError` implementa `PartialEq`, `Eq`, `Display` y `Debug`.
 
 ### Unificación {#unification}
 
-El unificador completo de primer orden al estilo Robinson forma parte de este módulo.
-Devuelve un `KindUnifyResult` discriminado como `KindOk { bindings:
-List<KindBinding> }` (la sustitución más general que hace
-`a ≡ b`) o `KindError { reason: Text }` (desajuste estructural /
-fallo de comprobación de ocurrencia).
+El unificador completo de primer orden al estilo Robinson forma parte de este módulo
+y devuelve `Result<KindSubst, KindError>` — `Result.Ok(subst)` con la sustitución
+más general que hace `a ≡ b`, o un `KindError` estructurado (`Mismatch` u
+`OccursCheck`):
 
 ```verum
-public fn kind_unify(a: Kind, b: Kind) -> KindUnifyResult;
-public fn kind_apply(bindings: List<KindBinding>, k: Kind) -> Kind;
+public fn kind_unify(a: Kind, b: Kind) -> Result<KindSubst, KindError>;
+public fn kind_apply(s: &KindSubst, k: Kind) -> Kind;
+public fn kind_compose(s1: &KindSubst, s2: &KindSubst) -> KindSubst;
 public fn kind_occurs(k: Kind, var_name: Text) -> Bool;
 ```
 
 La comprobación de ocurrencia descarta ciclos como `α ~ * → α` que de otro
 modo se expandirían a una clase infinita. `kind_apply` recorre una clase
-sustituyendo cada `KVar` cuyo nombre tenga un enlace — es idempotente
-una vez que la sustitución está en forma normal.
+sustituyendo cada `KVar` presente en `s` (idempotente una vez que la sustitución
+está en forma normal), y `kind_compose(s1, s2)` calcula `s2 ∘ s1` (aplica `s1` y
+luego `s2`).
 
 ```verum
-mount core.types.poly_kinds.{k_type, k_arrow, k_var, kind_unify};
-```
+mount core.types.poly_kinds.{
+    k_type, k_arrow, k_var, kind_unify, subst_lookup,
+};
 
-| | |
-|---|---|
-| `// (α → *) ~ (* → β) ⇒ α ↦ *, β ↦ *` |  |
-| `let lhs = k_arrow(k_var("α"), k_type())` |  |
-| `let rhs = k_arrow(k_type(), k_var("β"))` |  |
-| `match kind_unify(lhs, rhs) {` |  |
-| `KindUnifyResult.KindOk { bindings } => /* α ↦ *, β ↦ * */ ,` |  |
-| `KindUnifyResult.KindError { reason } => panic(reason),` |  |
-| `}` |  |
+// (α → *) ~ (* → β) ⇒ α ↦ *, β ↦ *
+let lhs = k_arrow(k_var("α"), k_type());
+let rhs = k_arrow(k_type(), k_var("β"));
+match kind_unify(lhs, rhs) {
+    Result.Ok(subst) => {
+        let alpha = subst_lookup(&subst, "α");
+        let beta = subst_lookup(&subst, "β");
+        assert(alpha.is_some() && beta.is_some());
+    },
+    Result.Err(err) => panic(f"{err}"),
+}
+```
 
 ### Auxiliares de conveniencia {#convenience-helpers}
 
 ```verum
 public fn is_concrete(k: Kind) -> Bool;
 public fn kind_arity(k: Kind) -> Int;
-public fn apply_args(k: Kind, args: List<Kind>) -> KindUnifyResult;
-public fn free_vars(k: Kind) -> List<Text>;
+public fn apply_args(k: Kind, args: List<Kind>) -> Result<KindApplication, KindError>;
+public fn free_vars(k: Kind) -> Set<Text>;
 ```
 
 - `is_concrete` — cada hoja es `KType` / `KConstraint`; sin `KVar`
   en ninguna parte. Forma de producción tras completarse la inferencia.
 - `kind_arity` — recuento de niveles `KArrow` en la espina derecha.
   `Type` tiene aridad 0; `Type → Type → Type` tiene aridad 2.
-- `apply_args` — unifica en cadena una lista de clases de argumento a lo largo de la
-  espina, devolviendo la clase resultante bajo la sustitución
-  unificadora. Falla por sobreaplicación o por cualquier desajuste
-  por pares.
-- `free_vars` — recopila cada nombre de `KVar` (con duplicados;
-  quienes necesiten un conjunto recorren la lista una vez).
+- `apply_args` — unifica en cadena una lista de clases de argumento a lo largo de
+  la espina de flechas, devolviendo `Result.Ok(KindApplication { result, bindings })`
+  o `Result.Err(KindError.OverApplication { .. })` / un error de unificación.
+- `free_vars` — recopila el `Set<Text>` sin duplicados de cada nombre de `KVar`
+  libre en `k`.
 
 ### Consumidores típicos {#typical-consumers}
 
-- **Protocolos de clase superior**: `protocol Functor { type F<_>; … }` —
-  el parámetro de tipo `F<_>` se infiere con clase `* → *`.
-- **Coherencia de clases de tipos** sobre constructores de tipos: p. ej., `Monad<M<_>>
-  extends Applicative<M<_>>` requiere tanto a `M` con clase `* → *`.
+- **Protocolos de clase superior**: `type Functor is protocol { type F<_>; … };`
+  — el parámetro de tipo `F<_>` se infiere con clase `* → *`.
+- **Jerarquías de protocolos** sobre constructores de tipos: p. ej., `Monad<M<_>>`
+  que extiende `Applicative<M<_>>` requiere a ambos `M` con clase `* → *`.
 - **Contenedores heterogéneos**: `HList` / `HMap` codifican su lista
   de clases de elementos a nivel de clase y unifican las clases por elemento frente a
   `* → *` cuando el contenedor mapea sobre sus elementos.
 
 ## `core.types.qtt` — teoría cuantitativa de tipos {#core-types-qtt-quantitative-type-theory}
 
-Cada enlace lleva una *cantidad* — un elemento del semianillo
-`{0, 1, ω}` (borrado / lineal / sin restricciones). El sistema de tipos
+Cada enlace lleva una *cantidad* — un elemento del semianillo de recursos
+`{0, 1, ω}` extendido con recuentos afines acotados `AtMost { n }`
+(borrado / lineal / sin restricciones / como máximo `n`). El sistema de tipos
 exige estos recuentos en tiempo de compilación, evitando *fugas de recursos*
 (enlace lineal usado cero veces) y *violaciones de aliasing* (enlace
 lineal usado dos veces).
@@ -155,6 +185,9 @@ public type Quantity is
     | Many                            // reutilización sin restricciones
     | AtMost { n: Int{>= 0} };        // afín (como máximo n usos)
 
+public const QTT_SATURATION: Int = 1 << 30;
+
+public fn normalize_quantity(q: Quantity) -> Quantity;
 public fn allows(q: Quantity, uses: Int{>= 0}) -> Bool;
 
 // Composición secuencial (suma de usos a lo largo de la secuenciación con `let`).
@@ -163,7 +196,7 @@ public fn add_quantity(a: Quantity, b: Quantity) -> Quantity;
 // Composición multiplicativa (escalado bajo ligadores λ).
 public fn mul_quantity(a: Quantity, b: Quantity) -> Quantity;
 
-// Ordenamiento de subcantidades: Zero ≤ One ≤ AtMost(n) ≤ Many.
+// Ordenamiento de subcantidades: Zero ≤ One ≤ AtMost(n) ≤ Many (para n >= 1).
 public fn is_sub(a: Quantity, b: Quantity) -> Bool;
 public fn quantity_eq(a: Quantity, b: Quantity) -> Bool;
 public fn top_quantity() -> Quantity;        // Many
@@ -174,30 +207,35 @@ El álgebra:
 
 | Operación | Identidad | Absorbente | Nota |
 |-----------|-----------|------------|------|
-| `add_quantity` | `Zero` | `Many` | flujo secuencial de `let` |
-| `mul_quantity` | `One`  | `Zero`/`Many` | escalado bajo λ |
-| `is_sub`       | reflexiva, antisimétrica, transitiva | — | dirige la coerción de cantidades |
+| `add_quantity` | `Zero` | `Many` | flujo secuencial de `let` (satura en `QTT_SATURATION`) |
+| `mul_quantity` | `One` | `Zero` / `Many` | escalado bajo λ (`Many × Zero == Zero`) |
+| `is_sub` | reflexiva, antisimétrica, transitiva | — | dirige la coerción de cantidades |
 
-`add_quantity` es la operación de composición secuencial: cuando un
-enlace fluye a través de ambas ramas de una secuencia, el uso observado
-se suma. `mul_quantity` es a lo que recurres al escalar
-bajo un ligador — si un parámetro se usa `outer` veces en el
-cuerpo de la función y la entidad ligada se anotó con `inner`, el
-uso efectivo de esa entidad por punto de llamada es `outer × inner`.
+`normalize_quantity` colapsa `AtMost { n: 0 }` a `Zero` y `AtMost { n: m }` para
+`m > QTT_SATURATION` a `Many`, manteniendo `AtMost { n: 1 }` distinto de `One`
+(ya que `AtMost { n: 1 }` permite cero usos mientras que `One` exige exactamente
+uno).
 
-La implementación es total y la escala `AtMost` conserva recuentos
-exactos en lugar de colapsar prematuramente a `Many`, lo que
-preserva una retroalimentación útil de refinamiento.
+`add_quantity` es la composición secuencial: cuando un enlace fluye a través de
+dos pasos secuenciales, el uso observado se suma. `mul_quantity` escala bajo un
+ligador: si un parámetro se usa `outer` veces en un cuerpo y el valor ligado
+lleva la cantidad `inner`, su uso efectivo por punto de llamada es `outer × inner`.
+Ambas operaciones saturan a `Many` en `QTT_SATURATION` (`1 << 30`) para que el
+refinamiento `Int{>= 0}` en `AtMost.n` nunca desborde.
 
 ### Seguimiento de uso {#usage-tracking}
 
 ```verum
 public type UsageCount is { runtime: Int{>= 0} };
 public type TrackedBinding is { name: Text, declared: Quantity };
+public type UsageMap is { counts: Map<Text, Int> };
 
-// Observa la capitalización — OverUse / UnderUse — y que solo OverUse
-// transporta el recuento observado: un subuso es «menos de lo declarado»,
-// y la declaración lo dice todo.
+public fn usage_empty() -> UsageMap;
+public fn record_use(usage: &mut UsageMap, name: Text);
+public fn usage_of(usage: &UsageMap, name: Text) -> Int;
+public fn merge_sequential(a: &UsageMap, b: &UsageMap) -> UsageMap;
+public fn merge_branches_max(a: &UsageMap, b: &UsageMap) -> UsageMap;
+
 public type QttViolation is
     | OverUse  { binding: Text, observed: Int, declared: Quantity }
     | UnderUse { binding: Text, declared: Quantity }
@@ -208,10 +246,28 @@ public fn check_binding(
     declared: Quantity,
     observed: Int{>= 0},
 ) -> Maybe<QttViolation>;
+
+public fn check_usage(
+    bindings: List<TrackedBinding>,
+    usage: &UsageMap,
+) -> List<QttViolation>;
 ```
 
-`check_binding` es la consulta atómica por enlace que el compilador ejecuta sobre
-cada cuerpo de función. Primero normaliza la cantidad declarada y luego:
+`Quantity`, `UsageCount`, `TrackedBinding` y `QttViolation` implementan
+`PartialEq`, `Eq`, `Clone`, `Display` y `Debug` (`UsageCount` también implementa
+`Copy`). `UsageMap` omite intencionadamente `Eq` y `Display` porque la iteración
+sobre entradas de un mapa no tiene orden canónico: inspeccione los recuentos a
+través de `usage_of`.
+
+- `merge_sequential` suma los recuentos de uso punto a punto a lo largo de
+  sentencias secuenciales (`stmt1; stmt2`).
+- `merge_branches_max` toma el máximo punto a punto entre ramas alternativas de
+  flujo de control (`if`/`else`, ramas `match`).
+- `check_binding` comprueba un enlace frente a un recuento observado;
+  `check_usage` comprueba la `List<TrackedBinding>` de un ámbito completo frente
+  a un `UsageMap`, devolviendo todas las violaciones en orden de declaración.
+
+`check_binding` normaliza primero la cantidad declarada y luego aplica:
 
 | declarado | observado | veredicto |
 |---|---|---|
@@ -221,24 +277,21 @@ cada cuerpo de función. Primero normaliza la cantidad declarada y luego:
 | `AtMost { n }` | `> n` | `OverUse` |
 | `Many` | cualquiera | `None` |
 
-Por lo tanto, `One` con `observed != 1` constituye dos violaciones DISTINTAS, no
-una: cero usos es subuso y dos es sobreuso, y solo la rama de sobreuso
-transporta el recuento — un subuso no tiene nada que informar más allá de la
-declaración.
+`One` con `observed != 1` produce dos violaciones distintas: cero usos produce
+`UnderUse` y dos o más producen `OverUse` (con el recuento observado).
 
 ### Consumidores típicos {#typical-consumers-1}
 
 - **Descriptores de archivos, sockets, canales** — los enlaces lineales impiden
   el uso tras cierre, el doble cierre y la fuga sin cierre.
-- **Futuros de un solo disparo** (`oneshot.Sender`) — la operación `send`
+- **Canales de un solo disparo** (`oneshot.Sender`) — la operación `send`
   consume el emisor con cantidad `One`.
 - **Tokens de capacidad** — secretos, autorización de ámbito de sesión,
-  nonces criptográficos; la cantidad `Zero` hace que el token sea borrable
-  tras la verificación.
+  nonces criptográficos; la cantidad `Zero` hace que los tokens exclusivos de
+  prueba sean borrables tras la verificación.
 
 Consulta [`language/linearity`](/es/docs/language/linearity) para ver la sintaxis
-superficial que se apoya en QTT (el modificador `affine` y la restricción de protocolo
-`linear`).
+superficial que se apoya en QTT (los modificadores de tipo `affine` y `linear`).
 
 ## `core.types.two_level` — separación de fases 2LTT {#core-types-twolevel-2ltt-phase-separation}
 
@@ -250,8 +303,9 @@ los universos en dos capas:
 - **Strict** — satisface el principio de unicidad de pruebas de identidad (UIP);
   la igualdad es decidible; sin computación de caminos.
 
-La superficie de la biblioteca estándar permite al compilador decidir en qué capa
-vive cada universo y aplica la regla de coerción unidireccional.
+La superficie de la biblioteca estándar es espejo de `verum_types::two_level`
+para que las herramientas puedan modelar capas de universos y hacer cumplir la
+regla de coerción unidireccional.
 
 ### Superficie {#surface-2}
 
@@ -260,8 +314,9 @@ public type Layer is
     | Fibrant                         // HoTT / cúbica — UIP no se cumple
     | Strict;                         // UIP se cumple — igualdad decidible
 
-public fn layer_flows_to(lo: Layer, hi: Layer) -> Bool;   // Fib ≼ Strict
-public fn layer_mix(a: Layer, b: Layer) -> Layer;         // contagio de estrictez
+public fn layer_flows_to(lo: Layer, hi: Layer) -> Bool;    // Fib ≼ Strict
+public fn layer_mix(a: Layer, b: Layer) -> Layer;          // contagio de estrictez
+public fn layer_mix_all(layers: List<Layer>) -> Layer;     // plegado con identidad Fibrant
 
 public type StratifiedUniverse is {
     layer: Layer,
@@ -283,40 +338,45 @@ public fn check_layer_flow(actual: StratifiedUniverse,
                            expected: StratifiedUniverse) -> LayerVerdict;
 ```
 
+`Layer`, `StratifiedUniverse` y `LayerVerdict` implementan `PartialEq`, `Eq`,
+`Clone`, `Display` y `Debug`. `Layer` también implementa `Copy` y `Ord`
+(`Layer.Fibrant < Layer.Strict`, coincidiendo con `layer_flows_to`).
+
 ### Los dos invariantes {#the-two-invariants}
 
 1. **Flujo de capas** — `Fibrant ≼ Strict`. Un universo fibrante coacciona
    *hacia* un universo estricto del mismo nivel, pero no al revés.
    `universe_coerces_to` exige esto mediante un requisito de igualdad de
-   nivel (las capas viven en una secuencia separada por grados; no hay
-   cambio de nivel en la frontera entre capas).
-
+   nivel (no hay cambio de nivel en la frontera entre capas).
 2. **Contagio de estrictez** — si cualquier componente de un tipo suma/producto/Σ
-   lleva la capa Strict, el conjunto lleva Strict. `layer_mix`
+   lleva la capa `Strict`, el conjunto lleva `Strict`. `layer_mix`
    es conmutativa y calcula el supremo en el retículo
-   `Strict > Fibrant`.
+   `Strict > Fibrant`; `layer_mix_all` pliega una lista de capas con identidad
+   `Layer.Fibrant`.
 
 ### Compuerta de solidez {#soundness-gate}
 
 `check_layer_flow(actual, expected)` devuelve `LayerVerdict.LayerOk`
 solo cuando el universo real puede aparecer legalmente donde se requiere
-`expected`. Los dos modos de fallo afloran por separado para que el
-diagnóstico del compilador pueda distinguir «nivel de universo incorrecto» de
-«se intentó usar un tipo estricto donde se requería uno fibrante».
+`expected`. Los dos modos de fallo afloran por separado para que el diagnóstico
+distinga «nivel de universo incorrecto» (`LevelMismatch`) de «se intentó usar un
+tipo estricto donde se requería uno fibrante» (`StrictInFibrant`).
 
 ### Consumidores típicos {#typical-consumers-2}
 
 - **Tipos de refinamiento** — los predicados de refinamiento se evalúan en la
-  capa Strict (su aritmética de índices debe terminar y respetar
-  UIP). `core.types.two_level` es la forma en que el compilador mantiene
-  los índices normalizados por refinamiento fuera de la capa polimórfica de caminos.
-- **Biblioteca estándar de HoTT cúbica** (`core.math.hott.*`) — los tipos de caminos,
-  `transport`, `hcomp` y `Glue` viven íntegramente en Fibrant; las pruebas
-  importadas de bibliotecas de igualdad decidible (p. ej., lemas de conjuntos
-  finitos) son estrictas y se coaccionan hacia dentro mediante `universe_coerces_to`.
-- **Fases de metaprogramación** — las expresiones `@meta` por etapas viven en
-  Strict (la reducción en tiempo de compilación respeta UIP); el universo en tiempo de ejecución
-  que aloja el código expandido es Fibrant.
+  capa `Strict` (la aritmética de índices termina y respeta UIP). Los valores
+  fibrantes pueden coaccionarse hacia contextos `Strict` al mismo nivel mediante
+  `universe_coerces_to`, mientras que `check_layer_flow` impide que las
+  igualdades exclusivas de la capa estricta se filtren de vuelta a computaciones
+  de caminos fibrantes.
+- **Biblioteca estándar de HoTT cúbica** (`core.math.hott`, `core.math.cubical`)
+  — los tipos de caminos, `transport`, `hcomp` y `Glue` viven en `Fibrant`;
+  mezclar un tipo `Strict` en una definición fibrante se detecta como
+  `StrictInFibrant`.
+- **Fases de metaprogramación** — las reducciones `@meta` por etapas operan en
+  `Strict` (igualdad decidible en tiempo de compilación), separadas limpiamente
+  del código fibrante en tiempo de ejecución o polimórfico en caminos.
 
 ## Cómo interactúan estos tres {#how-these-three-interact}
 
@@ -338,21 +398,22 @@ dentro de un universo fibrante tiene:
   la estructura homotópica del módulo).
 
 Las tres comprobaciones son independientes y conmutan: el compilador ejecuta
-primero la inferencia de clases (determina siquiera si los tipos están
-bien formados), luego el análisis de uso QTT y después el flujo de capas. Un error en
+primero la inferencia de clases (determina si los tipos están bien formados),
+luego el análisis de uso QTT y después el flujo de capas. Un error en
 cualquiera de las fases se informa como un diagnóstico independiente.
 
 ## Cuándo recurrir aquí {#when-to-reach-here}
 
 Casi nunca desde código de aplicación. Las bibliotecas que necesitan:
 
-- **Despacho de clases de tipos sobre clases distintas de `Type`** — p. ej., un
-  `Traversable` genérico abstraído sobre la clase del contenedor.
+- **Despacho de protocolos de clase superior sobre clases distintas de `Type`** —
+  p. ej., un `Traversable` genérico abstraído sobre la clase del contenedor.
 - **Seguimiento de recursos lineales más allá de tipos `affine`** — p. ej., un
   protocolo con tipos de sesión donde deba enviarse exactamente un mensaje por estado.
-- **Computación por etapas** donde los valores en tiempo de compilación tienen tipos
-  distintos de los valores en tiempo de ejecución — p. ej., una expresión regular compilada cuya
-  forma compilada vive en Strict y cuyo emparejador vive en Fibrant.
+- **Computación por etapas** donde los valores en tiempo de compilación tienen
+  capas de universo distintas de los tipos fibrantes — p. ej., una expresión
+  regular compilada cuya representación en tiempo de compilación vive en `Strict`
+  y cuya interfaz en tiempo de ejecución está separada por el flujo de capas.
 
 …importan estos módulos. Todo lo demás permanece una capa más arriba en
 `core.base.*`.

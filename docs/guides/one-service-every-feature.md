@@ -51,20 +51,19 @@ pure fn bump_patch(v: Version) -> Version
 }
 ```
 
-`ensures` is discharged by an SMT solver for **all** inputs. A test suite
-samples; this does not.
+`ensures` is discharged by the formal verification engine for **all**
+inputs. A test suite samples; this does not.
 
-`rank` is the interesting one: its argument is a record whose *fields*
-carry the refinement, and the solver needs `v.major >= 0` — a fact that
-lives on the field, not on the parameter. Until recently it did not
-reach the solver at all and this proof silently failed, which is worth
-saying out loud on a page about proofs. It reaches it now.
+Both functions carry record-level facts across the proof boundary:
 
-`bump_patch` still does not discharge: its postcondition names a field
-of the *result*, and a `result` bound to a record literal does not yet
-reach that literal's fields. Written here rather than quietly omitted —
-a guide that shows only what works teaches you to trust it in the cases
-where it should not be trusted.
+- `rank` takes a record whose *fields* carry refinements (`v.major >= 0`,
+  `v.minor >= 0`, `v.patch >= 0`). The verifier propagates each field
+  refinement into the proof context so the linear combination is proved
+  non-negative without repeating the constraints in `requires`.
+- `bump_patch` returns a record literal and states its postcondition on
+  a field of `result`. Explicit `field: value` initialisers in a
+  returned record literal bind each field of `result` directly, so
+  `result.patch > v.patch` discharges statically as well.
 
 When a postcondition does not hold, the compiler does not merely refuse —
 it hands back the values that break it:
@@ -126,9 +125,10 @@ pure fn name_is_valid(n: PackageName) -> Bool {
 }
 ```
 
-Five computational properties — `Pure`, `IO`, `Async`, `Fallible`,
-`Mutates` — are **inferred from the body**. `pure` is not a promise the
-compiler takes on faith; it is a claim it checks:
+Computational properties — including `Pure`, `IO`, `Async`, `Fallible`,
+`Mutates`, `Spawns`, `Divergent`, and `FFI` — are **inferred from the
+body**. `pure` is not a promise the compiler takes on faith; it is a
+claim it checks:
 
 ```
 pure fn a() -> Int { print("x"); 1 }         E503 … side effects: IO
@@ -261,7 +261,7 @@ pure fn size_of(b: &checked Blob) -> Int { b.size }
 
 | Tier | Syntax | Cost | Who carries the argument |
 |---|---|---|---|
-| 0 | `&T` | ~1 ns measured | the runtime — a generation compare on deref |
+| 0 | `&T` | `< 15 ns` budget | the runtime — a generation compare on deref |
 | 1 | `&checked T` | 0 | the compiler — escape analysis proved it |
 | 2 | `&unsafe T` | 0 | you, and it is written down |
 
@@ -281,7 +281,6 @@ unknown modifier quietly ignored.
 What matters is the direction of the burden. Tier 0 is what you get by
 writing nothing, so the unconsidered case is the safe one, and dropping
 to a cheaper tier is deliberate, local, and visible to a reader.
-
 
 ## What this adds up to
 

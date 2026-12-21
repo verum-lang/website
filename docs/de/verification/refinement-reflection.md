@@ -4,53 +4,67 @@ title: Verfeinerungsreflexion
 description: "Reine Funktionen werden zu SMT-Definitionen, sodass Verfeinerungen und Theoreme dasselbe Vokabular verwenden können wie Ihr Programm."
 locale: "de"
 canonicalId: "verification/refinement-reflection"
-canonicalSha256: "7f76ea8b58aa56e3"
+canonicalSha256: "a4dfa314563660a3"
 slug: "/de/docs/verification/refinement-reflection"
 ---
 
 # Verfeinerungsreflexion {#refinement-reflection}
 
 Verfeinerungsprädikate und Theoremziele können Ihre eigenen Funktionen aufrufen —
-aber der Solver weiß nur dann, was ein Aufruf *bedeutet*, wenn die Funktion in die
-SMT-Logik **reflektiert** wurde. Reflexion ist die Art und Weise, wie Verum das
-Verfeinerungsvokabular um die Prädikate erweitert, die ein Programm bereits definiert.
+aber die Verifikations-Engine weiß nur dann, was ein Aufruf *bedeutet*, wenn die
+Funktion in die SMT-Logik **reflektiert** wurde. Reflexion ist die Art und Weise,
+wie Verum das Verfeinerungsvokabular um die Prädikate erweitert, die ein Programm
+bereits definiert.
 
 Diese Seite erklärt, was reflektiert wird, worin eine reflektierte Funktion
-übersetzt wird und wo die Grenze derzeit verläuft.
+übersetzt wird und wo die Reflexionsgrenze verläuft.
 
 ## Das Problem {#the-problem}
 
 Die Verfeinerungssprache ist bewusst entscheidbar: Arithmetik, Boolesche Werte,
-Vergleiche. Deshalb braucht `self.len() > 0` keine Kunstgriffe.
+Vergleiche. Deshalb braucht `self.len() > 0` keine zusätzlichen Annotationen.
 
-Realistische Invarianten erfordern Domänenprädikate. Ist ein Zeuge vollständig? Ist
-ein Baum balanciert? Erfüllt eine Konfiguration ihre Schichtbedingungen? Diese gehören
-Ihnen; der Solver kennt sie nicht, solange sie ihm nicht mitgeteilt werden.
+Realistische Invarianten erfordern Domänenprädikate. Ist ein Zeuge vollständig?
+Ist ein Baum balanciert? Erfüllt eine Konfiguration ihre Schichtbedingungen?
+Diese gehören Ihnen; die Verifikations-Engine kennt sie nicht, solange sie ihr
+nicht mitgeteilt werden.
 
-Entscheidend ist, *wie* sie mitgeteilt werden. Ein unreflektiertes `p(w)` erreicht den
-Solver als opake Anwendung ohne definierendes Axiom: Ziele, die es erwähnen, sind
-weder wahr noch falsch, sondern unbeschränkt — was sich als unbewiesenes Ziel zeigt,
-selbst wenn die Tatsache wörtlich als Hypothese vorliegt.
+Entscheidend ist, *wie* sie mitgeteilt werden. Ein unreflektiertes `p(w)` erreicht
+die Verifikations-Engine als opake Anwendung ohne definierendes Axiom: Ziele, die
+es erwähnen, sind weder wahr noch falsch, sondern unbeschränkt — was sich als
+unbewiesenes Ziel zeigt, selbst wenn die Tatsache wörtlich als Hypothese vorliegt.
 
 ## Was reflektiert wird {#what-gets-reflected}
 
 Reflexion geschieht automatisch — es muss kein Attribut geschrieben werden. Jede
-Funktion im Modul wird dem Reflektor angeboten und aufgenommen, wenn sie folgende
-Bedingungen erfüllt:
+Funktion im Modul wird dem Reflektor angeboten und erhält genau dann ein
+definierendes Axiom, wenn sie folgende Bedingungen erfüllt:
 
-- **Rein (Pure)** — deklariert keine Kontexte (`using [...]` macht eine Funktion
+- **Kontextfrei** — deklariert keine Kontexte (`using [...]` macht eine Funktion
   ungeeignet; ihr Ergebnis könnte von injiziertem Zustand abhängen).
-- **Geradlinig (Straight-line)** — der Körper ist ein einzelner Ausdruck oder ein
-  Block aus `let`-Bindungen und Early-Return-Guards, der in einem Endausdruck endet.
-  Alles andere — eine Schleife, ein `match` mit Payload-Mustern, eine Mutation —
-  lehnt die gesamte Reflexion ab, statt nur einen Teil davon zu reflektieren.
-- **Parametrisiert** — nullstellige Funktionen sind Konstanten, keine Definitionen,
-  deren Entfaltung sich lohnt.
-- **Ausdrückbar** — der Körper lässt sich in das unten stehende SMT-Fragment übersetzen.
+- **Parametrisiert mit einem Rumpf** — nullstellige Funktionen sind Konstanten
+  statt entfalteter Definitionen, und Deklarationen ohne Rumpf haben nichts zu
+  entfalten.
+- **Zu einem einzelnen Ausdruck faltbar** — der Rumpf ist ein einzelner Ausdruck
+  oder ein Block, der in einem Endausdruck endet und dessen Anweisungen aus
+  `let`-Bindungen, einfachen `=`-Neuzuweisungen an lokal eingeführte Variablen,
+  Early-Return-Guards (`if c { return e; }`) sowie `while`-Schleifen mit
+  konstanter Durchlaufzahl bestehen (entrollt innerhalb der Faltungsbudgets von
+  256 Anweisungen und der Knotenanzahl `VERUM_FOLD_TERM_BUDGET`, standardmäßig
+  200.000 Knoten).
+- **Ausdrückbar** — der gefaltete Rumpf lässt sich in das unten stehende
+  SMT-LIB-Fragment übersetzen.
 
-Eine Funktion, die eine dieser Bedingungen nicht erfüllt, wird einfach nicht
-reflektiert: Sie bleibt ein uninterpretiertes Symbol. Es wird niemals ein falsches
-Axiom ausgegeben — der Übersetzer lehnt lieber ab, als zu approximieren.
+Wenn eine als `pure` deklarierte Funktion (die nicht `async`, kein Generator,
+nicht `extern` und nicht `throws` ist) einen Rumpf besitzt, der nicht gefaltet
+oder übersetzt werden kann — zum Beispiel eine Schleife mit dynamischer Schranke
+oder ein nicht unterstützter Operator —, gibt die Reflexion eine **opake
+Deklaration** `(declare-fun f (S…) R)` ohne definierendes Axiom aus. Das erhält
+die Kongruenz (`f(x) == f(x)`) und hält Ziele, die `f` nennen, wohlgeformt, ohne
+ein inkorrektes Axiom zu riskieren. Nicht-`pure`, nullstellige, rumpflose oder
+kontextbehaftete Funktionen werden vollständig abgelehnt. Es wird niemals ein
+falsches Axiom ausgegeben — der Übersetzer lehnt ab oder bleibt opak, statt zu
+approximieren.
 
 ```verum
 // Reflektiert: rein, ein Ausdruck, parametrisiert.
@@ -96,53 +110,65 @@ public pure fn chain_predicate(w: &Witness) -> Bool {
 | Ganzzahl- / Boolesche / Gleitkomma-Literale | `42`, `true`, `3.5` |
 | Parameter und Variablen | bloße Symbole |
 | `+ - * / %` | `+ - * div mod` |
+| `& \| ^` auf Ganzzahlen | 64-Bit-vorzeichenbehafteter `int2bv` / `bv2nat`-Roundtrip |
 | `== != < <= > >=` | `= (not (= …)) < <= > >=` |
 | `&& \|\| ! =>` | `and or not =>` |
 | `if c { t } else { e }` | `(ite c t e)` |
 | `f(a, b)` | `(f a b)` |
 | `match k { K.A => …, K.B => … }` über nullstellige Varianten | von rechts nach links aufgebaute `ite`-Kette, bewacht durch `(= k path_K.A)` |
 | `match r { K.A(x) => … }` mit Payload-Bindung | bewacht durch `(Verum!is!K!A r)`, wobei `x` an `(Verum!payload!K!A!0 r)` gebunden wird |
-| `let x = e; …` | in das Folgende eingesetzt |
+| `let x = e; …` und einfache lokale Neuzuweisung `x = e;` | in das Folgende eingesetzt |
 | `if c { return t; } rest` | `(ite c t rest)` |
+| `while`-Schleife mit konstanter Durchlaufzahl | entrollt durch Konstantenfaltung der Bedingung gegen die aktuellen Bindungen |
 | `w.field` | `(Verum!proj!W!field w)` |
+| `a.0` (Positionszugriff auf Tupel oder Newtype) | `(Verum!tuple!Verum!<T>!0 a)` |
+| `xs[i]` (Indizierung) | `(Verum!index!<Sort> xs i)` |
 | `p.method(args)`, einschließlich Ketten | `(Verum!method!P!method p args…)` |
+| `e as T` (erweiternder Cast) | übersetzt `e` direkt |
 
 Ein Konstruktor mit Payload ist keine Konstante, sodass sein Zweig nicht auf
 Gleichheit mit einer solchen prüfen kann. Er erhält eine **Diskriminante** — ein
 Prädikat auf dem Scrutinee — und jede Payload-Position erhält eine **Projektion**,
-zusammen mit drei Fakten: Irgendein Konstruktor gilt, keine zwei gelten zusammen, und
-die Diskriminante eines nullstelligen Konstruktors ist genau die Gleichheit mit seiner
-Konstante. Letzteres sorgt dafür, dass ein `match`, das beide Zweigarten mischt, mit
-sich selbst konsistent bleibt.
+zusammen mit drei Fakten: Irgendein Konstruktor gilt, keine zwei gelten zusammen,
+und die Diskriminante eines nullstelligen Konstruktors ist genau die Gleichheit
+mit seiner Konstante. Letzteres sorgt dafür, dass ein `match`, das beide
+Zweigarten mischt, mit sich selbst konsistent bleibt.
 
-Die Record-Zeilen unten ermöglichen es überhaupt erst, ein Prädikat über einen
-**Record-Zeugen** oder einen **Protokoll-Empfänger** zu reflektieren. Beide werden zu
-uninterpretierten Projektionssymbolen über der Sorte des Empfängers abgesenkt: Der
-Solver erfährt nichts über den *Wert* des Feldes, sondern nur, dass ein Empfänger immer
-auf genau einen Wert projiziert — und genau das brauchen ein Feldkonjunktionskörper
-und eine Hypothese über denselben Empfänger, um zusammenzufinden.
+Die Zeilen für Records, Positionszugriffe, Indizierungen und Methoden ermöglichen
+es überhaupt erst, ein Prädikat über einen **Record-Zeugen**, ein **Newtype**
+oder einen **Protokoll-Empfänger** zu reflektieren. Sie werden zu
+uninterpretierten Projektionssymbolen über der Sorte des Empfängers abgesenkt:
+Die Verifikations-Engine erfährt nichts über den *Wert* des Feldes, sondern nur,
+dass ein Empfänger immer auf genau einen Wert projiziert — und genau das brauchen
+ein Feldkonjunktionskörper und eine Hypothese über denselben Empfänger, um
+zusammenzufinden.
 
-Alles andere — Schleifen, bewachte `match`-Zweige, ein `if`, dessen Block mehr tut
-als einen Wert zurückzugeben, ein `..`-Restmuster — lässt die Funktion unreflektiert,
-statt sie falsch zu übersetzen. Starten Sie mit `VERUM_LOG=debug`, um zu sehen, an
-welchem Gate eine Funktion gescheitert ist:
+Alles außerhalb dieses Fragments — `while`-Schleifen mit nicht-konstanter
+Durchlaufzahl, zusammengesetzte Zuweisungen (`+=`), Schreibzugriffe auf Felder
+oder Indizes, destrukturierende `let`-Muster, bewachte `match`-Zweige, ein `if`,
+dessen Block mehr tut als einen Wert zurückzugeben, oder ein Rumpf, der die
+Faltungsbudgets überschreitet — fällt auf eine opake Deklaration zurück (bei
+`pure`-Funktionen) oder lehnt die Reflexion ab, statt falsch zu übersetzen.
+Starten Sie mit `VERUM_LOG=debug`, um zu sehen, an welchem Gate eine Funktion
+gelandet ist:
 
 ```text
-reflection declined `a_guard`: body does not translate: field access
-on a value whose named type is unknown to reflection: .None
+reflection declared `dynamic_sum` OPAQUE: body has a statement that is neither a `let`, an assignment to a local, nor an early-return guard — signature only, no body axiom
 ```
 
-Die `let`- und Guard-Zeilen sind Substitutionen in einen Körper, dem der Solver danach
-vertraut; ihre REIHENFOLGE ist daher Teil des Vertrags: Ein Guard wird mit den zuvor
-geschriebenen Bindungen gefaltet und mit keiner der nachfolgenden, weil eine Bindung
-nach einem Guard nur erreicht wird, wenn der Guard nicht gegriffen hat — was genau
-dem `else`-Zweig entspricht, zu dem dieser Guard wird.
+Die Zeilen für `let`, lokale Neuzuweisung und Guards sind Substitutionen in einen
+Rumpf, dem die Verifikations-Engine danach vertraut; ihre REIHENFOLGE ist daher
+Teil des Vertrags: Ein Guard wird mit den zuvor geschriebenen Bindungen gefaltet
+und mit keiner der nachfolgenden, weil eine Bindung nach einem Guard nur erreicht
+wird, wenn der Guard nicht gegriffen hat — was genau dem `else`-Zweig entspricht,
+zu dem dieser Guard wird.
 
 ## Sorten {#sorts}
 
 Eine reflektierte Signatur muss dieselben Sorten benennen wie die Zielseite, sonst
-geben beide widersprüchliche Symbole aus und der Solver behandelt sie als
-zusammenhanglos. Beide Übersetzer antworten daher aus einer einzigen Autorität:
+geben beide widersprüchliche Symbole aus und die Verifikations-Engine behandelt
+sie als zusammenhanglos. Beide Übersetzer antworten daher aus einer einzigen
+Autorität:
 
 | Verum-Typ | Sorte |
 |---|---|
@@ -150,31 +176,36 @@ zusammenhanglos. Beide Übersetzer antworten daher aus einer einzigen Autorität
 | `Float`-Familie | `Real` |
 | `Bool` | `Bool` |
 | `Text` | `String` |
-| `&T` | die Sorte von `T` — eine Referenz trägt die Fakten ihres Referenten |
-| ein im Programm deklarierter Record- oder Variantentyp | `Verum!<Name>`, uninterpretiert |
-| eine Varianten-KONSTANTE `K.A` | `Verum!K` — dieselbe Sorte, die ihre Parameter tragen |
-| alles andere, einschließlich eines Generics wie `List<T>` | `Int` |
+| `&T`, `&checked T`, `&unsafe T` | die Sorte von `T` — alle drei Referenzstufen tragen die Fakten ihres Referenten |
+| verfeinerte Typen `T{ ... }` | die Sorte von `T` |
+| ein Record, eine Variante, ein Newtype oder eine generische Instanziierung (`Witness`, `Hash<32>`, `List<T>`) | `Verum!<Name>`, uninterpretiert |
+| eine Variantenkonstante `K.A` | `Verum!K` — dieselbe Sorte, die ihre Parameter tragen |
+| der eigene bare Typparameter `T` der Funktion in `fn f<T>(x: T)` | `Int` |
+| jeder andere unbenannte strukturelle Typ | `Verum!<Tag>` — gemeinsames Form-Tag mit dem Zielübersetzer |
 
-Ein vom Programm deklarierter Typ ist **unter seinem eigenen Namen** opak, niemals ein
-Skalar. Diese Unterscheidung ist tragend: `Int` für einen Record einzusetzen, macht
-eine Projektion zu Arithmetik ohne Bedeutung, und ein Solver kann dann Dinge darüber
-„beweisen“.
+Ein vom Programm deklarierter Typ ist **unter seinem eigenen Namen** opak, niemals
+ein Skalar. Diese Unterscheidung ist tragend: `Int` für einen Record einzusetzen,
+macht eine Projektion zu Arithmetik ohne Bedeutung, und eine Entlade-Engine kann
+dann unzusammenhängende Dinge darüber „beweisen“. Generische Instanziierungen
+wie `Hash<32>` oder `List<Authority>` teilen die opake Sorte ihres
+Basiskonstruktors (`Verum!Hash`, `Verum!List`), sodass Feld- und
+Methodenprojektionen über Instanziierungen hinweg aufgelöst werden.
 
-Die letzte Zeile ist die andere Hälfte. `List<Authority>` ist kein Name, für den der
-Verifizierer eine Form kennt, und jeder generische Typ würde in dieselbe opake Sorte
-kollabieren, wenn er eine bekäme — daher bleibt er `Int`, was die Zielseite einem
-solchen Wert gibt, und beide stimmen überein.
+Der eigene bare Typparameter einer Funktion (`T` in `fn ident<T>(x: T) -> T`) ist
+die andere Hälfte: Er steht für den Typ des Aufrufers statt für einen im Modul
+deklarierten nominalen Typ, sodass sowohl die reflektierte Signatur als auch die
+Zielseite ihn auf `Int` abbilden und beide an jeder Aufrufstelle übereinstimmen.
 
-Typen, die ein Modul über `mount` einbindet, zählen als deklariert: Die Formen stammen
-aus jedem Modul, das die Prüfung geladen hat, nicht nur aus der gerade verifizierten
-Datei.
+Typen, die ein Modul über `mount` einbindet, zählen als deklariert: Die Formen
+stammen aus jedem Modul, das die Prüfung geladen hat, nicht nur aus der gerade
+verifizierten Datei.
 
 ## Was aus einer reflektierten Funktion wird {#what-a-reflected-function-becomes}
 
-Zwei Zeilen pro Funktion, plus die Deklarationen, die ihr Körper benötigt:
+Zwei Zeilen pro Funktion, plus die Deklarationen, die ihr Rumpf benötigt:
 
 ```smt2
-; Deklarationen, von denen der Körper abhängt
+; Deklarationen, von denen der Rumpf abhängt
 (declare-sort Verum!Witness 0)
 (declare-fun Verum!proj!Witness!pnt_asymptotic (Verum!Witness) Bool)
 
@@ -185,20 +216,22 @@ Zwei Zeilen pro Funktion, plus die Deklarationen, die ihr Körper benötigt:
 ```
 
 Sortendeklarationen werden vor den Funktionen ausgegeben, die sie verwenden, und
-identische Deklarationen aus mehreren Funktionen werden einmalig ausgegeben.
+identische Deklarationen aus mehreren Funktionen werden einmalig ausgegeben. Eine
+opake `pure`-Funktion gibt nur ihre `(declare-fun …)`-Zeile sowie alle
+erforderlichen `(declare-sort …)`-Zeilen aus, ohne `(assert (forall …))`-Axiom.
 
 ## Das Abschluss-Gate {#the-closure-gate}
 
-Ein Körper, der ein Symbol nennt, das der Block nie deklariert, lässt den Solver den
-**gesamten** Block zurückweisen — jede Reflexion im Modul, nicht nur die fehlerhafte.
-Die Registry schließt sich daher unter ihrem Aufrufgraphen ab: Ein Eintrag, dessen
-Körper etwas referenziert, das weder deklariert noch reflektiert ist, wird verworfen,
-und dies iteriert bis zu einem Fixpunkt, weil das Verwerfen eines Eintrags dessen
-Aufrufer öffnen kann.
+Ein Rumpf, der ein Symbol nennt, das der Block nie deklariert, lässt die
+Verifikations-Engine den **gesamten** Block zurückweisen — jede Reflexion im
+Modul, nicht nur die fehlerhafte. Die Registry schließt sich daher unter ihrem
+Aufrufgraphen ab: Ein Eintrag, dessen Rumpf etwas referenziert, das weder
+deklariert noch reflektiert ist, wird verworfen, und dies iteriert bis zu einem
+Fixpunkt, weil das Verwerfen eines Eintrags dessen Aufrufer öffnen kann.
 
 Jedes Verwerfen wird gemeldet, niemals stillschweigend vollzogen:
 
-```
+```text
 warning: refinement reflection: skipping `chain_predicate` — its body
 references `helper`, which is neither a parameter nor another reflected
 function; reflecting it would invalidate the module's entire SMT block.
@@ -206,8 +239,9 @@ Other reflections are unaffected.
 ```
 
 Diese Warnung als „das Aggregat ist nicht reflektierbar“ zu lesen, ist die falsche
-Schlussfolgerung — sie nennt das *Blatt*, das gescheitert ist. Machen Sie das Blatt
-reflektierbar, und das Aggregat folgt.
+Schlussfolgerung — sie nennt das *Blatt*, das gescheitert ist. Machen Sie das
+Blatt reflektierbar (oder markieren Sie es als `pure`, sodass es eine opake
+Deklaration erhält), und das Aggregat folgt.
 
 ## Sehen, was geschehen ist {#seeing-what-happened}
 
@@ -221,29 +255,33 @@ $ VERUM_TRACE_PROOFS=1 verum verify src/witness.vr
 [proof-trace] tactic Apply { … } on `pnt_predicate(w)` -> OK, 0 subgoal(s)
 ```
 
-Der Trace nennt die Taktik, das Ziel vor ihr, wie ein Lemma instanziiert wurde und —
-wenn die Unifikation fehlschlägt — beide Seiten des Fehlschlags. Siehe
+Der Trace nennt die Taktik, das Ziel vor ihr, wie ein Lemma instanziiert wurde
+und — wenn die Unifikation fehlschlägt — beide Seiten des Fehlschlags. Siehe
 **[Beweisaufrichtigkeit](/de/docs/verification/proof-honesty)** für die umfassendere
 Disziplin, zu der dies gehört.
 
-## Aktuelle Grenze {#current-boundary}
+## Reflexionsgrenze {#current-boundary}
 
-Reflexion ist heute **nicht-rekursiv**: Eine Funktion, deren Körper sich selbst
-aufruft, wird nicht aufgenommen, und es gibt keine durch `decreases` geprüfte rekursive
-Kodierung. Strukturelle Prädikate über rekursiven Daten (Baumbalance, Sortiertheit
-einer Cons-Liste) werden daher als Protokollmethoden oder Record-Felder formuliert und
-über ihre Projektionen statt durch Entfaltung untersucht.
+Reflexion ist **nicht-rekursiv**: Eine Funktion, deren Rumpf sich selbst aufruft,
+wird nicht entfaltet, und es gibt keine durch `decreases` geprüfte rekursive
+Kodierung. Strukturelle Prädikate über rekursiven Daten (Baumbalance,
+Sortiertheit einer Cons-Liste) werden daher als Protokollmethoden oder
+Record-Felder formuliert und über ihre Projektionen statt durch Entfaltung
+untersucht.
 
-Körper mit mehreren Anweisungen, Schleifen und Variantenmuster mit Payload liegen
-ebenfalls außerhalb des Fragments. Wo ein Prädikat diese benötigt, ist es die ehrliche
-Form, die Funktion unreflektiert zu lassen und die von ihr garantierten Fakten als
-explizite `requires` / `ensures` am Theorem zu formulieren, das sie verwendet.
+Schleifen mit nicht-konstanter Durchlaufzahl, bewachte `match`-Zweige,
+zusammengesetzte Zuweisungen, Schreibzugriffe auf Felder oder Indizes sowie
+verengende Ganzzahl-Casts liegen ebenfalls außerhalb des entfalteten Fragments.
+Wo ein Prädikat diese benötigt, lassen Sie die Funktion unreflektiert (oder opak
+unter `pure`) und formulieren Sie die von ihr garantierten Fakten als explizite
+`requires`- / `ensures`-Verträge an der Funktion oder dem Theorem, das sie
+verwendet.
 
 ## Verwandtes {#related}
 
 - **[Graduelle Verifikation](/de/docs/verification/gradual-verification)** —
   die dreizehn Strategien und wo die SMT-Schicht auf der Leiter steht.
-- **[SMT-Routing](/de/docs/verification/smt-routing)** — welcher Solver
-  eine Verpflichtung erhält und warum.
+- **[SMT-Routing](/de/docs/verification/smt-routing)** — wie das
+  Verifikations-Routing eine Verpflichtung verteilt und warum.
 - **[Beweisaufrichtigkeit](/de/docs/verification/proof-honesty)** — was ein Urteil
   beanspruchen darf und wie es angeben muss, woher es stammt.

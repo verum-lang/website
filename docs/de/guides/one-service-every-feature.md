@@ -1,10 +1,10 @@
 ---
 sidebar_position: 8
 title: Ein Dienst, jedes Feature
-description: Eine Paket-Registry, gebaut mit den Features, die Verum bietet und die meisten Sprachen nicht haben – jedes verdient sich seinen Platz anhand einer realen Regel.
+description: Eine Paket-Registry, gebaut mit den Features, die Verum bietet und die meisten Sprachen nicht haben — jedes verdient sich seinen Platz anhand einer realen Regel.
 locale: "de"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "8e6a141742a3d636"
+canonicalSha256: "9de46e245b328168"
 slug: "/de/docs/guides/one-service-every-feature"
 ---
 
@@ -55,20 +55,19 @@ pure fn bump_patch(v: Version) -> Version
 }
 ```
 
-`ensures` wird von einem SMT-Solver für **alle** Eingaben entladen. Eine Testsuite
+`ensures` wird von der formalen Verifikations-Engine für **alle** Eingaben entladen. Eine Testsuite
 nimmt Stichproben; dies hier nicht.
 
-`rank` ist der interessante Fall: Sein Argument ist ein Record, dessen *Felder*
-die Verfeinerung tragen, und der Solver benötigt `v.major >= 0` — eine Tatsache, die
-am Feld hängt, nicht am Parameter. Bis vor kurzem erreichte sie den
-Solver überhaupt nicht und dieser Beweis schlug stillschweigend fehl, was auf einer Seite über
-Beweise offen gesagt werden sollte. Jetzt erreicht sie ihn.
+Beide Funktionen transportieren Fakten auf Record-Ebene über die Beweisgrenze hinweg:
 
-`bump_patch` wird weiterhin nicht entladen: Seine Nachbedingung benennt ein Feld
-des *Ergebnisses* (`result`), und ein an ein Record-Literal gebundenes `result` erreicht
-die Felder dieses Literals noch nicht. Das steht hier, statt stillschweigend weggelassen zu werden —
-ein Leitfaden, der nur zeigt, was funktioniert, lehrt Sie, ihm auch in Fällen zu vertrauen,
-in denen man ihm nicht vertrauen sollte.
+- `rank` nimmt einen Record entgegen, dessen *Felder* Verfeinerungen tragen (`v.major >= 0`,
+  `v.minor >= 0`, `v.patch >= 0`). Der Verifizierer propagiert jede Feldverfeinerung in den
+  Beweiskontext, sodass die Linearkombination als nicht-negativ bewiesen wird, ohne die
+  Einschränkungen in `requires` wiederholen zu müssen.
+- `bump_patch` gibt ein Record-Literal zurück und formuliert seine Nachbedingung über ein
+  Feld von `result`. Explizite `field: value`-Initialisierer in einem zurückgegebenen
+  Record-Literal binden jedes Feld von `result` direkt, sodass auch `result.patch > v.patch`
+  statisch entladen wird.
 
 Wenn eine Nachbedingung nicht gilt, lehnt der Compiler nicht einfach ab —
 er gibt die Werte zurück, die sie brechen:
@@ -130,8 +129,8 @@ pure fn name_is_valid(n: PackageName) -> Bool {
 }
 ```
 
-Fünf Berechnungseigenschaften — `Pure`, `IO`, `Async`, `Fallible`,
-`Mutates` — werden **aus dem Rumpf abgeleitet**. `pure` ist kein Versprechen, das der
+Berechnungseigenschaften — darunter `Pure`, `IO`, `Async`, `Fallible`,
+`Mutates`, `Spawns`, `Divergent` und `FFI` — werden **aus dem Rumpf abgeleitet**. `pure` ist kein Versprechen, das der
 Compiler auf Treu und Glauben hinnimmt; es ist eine Behauptung, die er prüft:
 
 ```
@@ -265,7 +264,7 @@ pure fn size_of(b: &checked Blob) -> Int { b.size }
 
 | Stufe | Syntax | Kosten | Wer trägt das Argument |
 |---|---|---|---|
-| 0 | `&T` | ~1 ns gemessen | die Laufzeit — ein Generationenvergleich beim Dereferenzieren |
+| 0 | `&T` | `< 15 ns` Budget | die Laufzeit — ein Generationenvergleich beim Dereferenzieren |
 | 1 | `&checked T` | 0 | der Compiler — die Escape-Analyse hat es bewiesen |
 | 2 | `&unsafe T` | 0 | Sie, und es steht im Code |
 
@@ -285,7 +284,6 @@ unbekannter Modifikator, der stillschweigend ignoriert wird.
 Entscheidend ist die Richtung der Beweislast. Stufe 0 ist das, was Sie bekommen, wenn Sie
 nichts schreiben, sodass der unbedachte Fall der sichere ist, und der Wechsel
 auf eine günstigere Stufe bewusst, lokal und für jeden Leser sichtbar bleibt.
-
 
 ## Was unterm Strich herauskommt {#what-this-adds-up-to}
 
