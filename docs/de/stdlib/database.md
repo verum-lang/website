@@ -4,7 +4,7 @@ description: "Spindle — Verums einheitliches Multi-Backend-Datenbank-Framework
 status: partial
 locale: "de"
 canonicalId: "stdlib/database"
-canonicalSha256: "7fbbea1669f0212d"
+canonicalSha256: "1dc3260477b50dc3"
 slug: "/de/docs/stdlib/database"
 ---
 
@@ -99,13 +99,14 @@ loom ist ausdrücklich *kein* abgeschottetes Silo. Es verwendet:
 `Database.from_connection(connection)` übernimmt den Besitz einer offenen `SqliteNativeConnection` und bewahrt deren Zugriffsmodus sowie jede aktive Transaktion.
 
 ```verum
-mount core.database.sqlite.native.l7_api.{Database, DbError,
-    open_memory_db, open_readwrite};
+mount core.database.sqlite.native.l7_api.{Database, SqliteApiDbError,
+    open_memory_db, open_admin};
 mount core.database.sqlite.native.l6_session.{ConnectionMode};
 
 fn example() -> Result<(), SqliteApiDbError> {
     // Drei Capability-Stufen — nur lesend / lesend-schreibend / Admin (DDL).
-    let mut db: Database = open_readwrite()?;
+    // DDL (`CREATE TABLE`) erfordert `open_admin()` (`ConnectionMode.CmAdmin`).
+    let mut db: Database = open_admin()?;
 
     db.execute(&"CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL)".into())?;
     db.execute(&"INSERT INTO users (id, name) VALUES (1, 'alice'), (2, 'bob')".into())?;
@@ -123,18 +124,18 @@ fn example() -> Result<(), SqliteApiDbError> {
 
 | Modus | Darf SELECT | Darf INSERT / UPDATE / DELETE | Darf CREATE / DROP / ALTER |
 |------|------------|------------------------------|---------------------------|
-| `ConnectionMode.CmRead` | ✓ | — | — |
-| `ConnectionMode.CmWrite` | ✓ | ✓ | — |
-| `ConnectionMode.CmAdmin` | ✓ | ✓ | ✓ |
+| `ConnectionMode.CmRead` | Ja | — | — |
+| `ConnectionMode.CmWrite` | Ja | Ja | — |
+| `ConnectionMode.CmAdmin` | Ja | Ja | Ja |
 
 Der Versuch einer Operation oberhalb der eigenen Capability schlägt sofort mit
-`DbError.DbReadonly` oder `DbError.DbAuthDenied` fehl — noch *bevor* die
-Anweisung die VDBE erreicht, sodass kein Teileffekt durchsickern kann.
+`SqliteApiDbError.DbReadonly` oder `SqliteApiDbError.DbAuthDenied` fehl — noch
+*bevor* die Anweisung die VDBE erreicht, sodass kein Teileffekt durchsickern kann.
 
 ## L7 — öffentliche API {#l7-public-api}
 
 ```verum
-public type Database is { conn: Connection };
+public type Database is { conn: SqliteNativeConnection };
 
 implement Database {
     public fn prepare(&self, sql: &Text) -> Result<PreparedStatement, SqliteApiDbError>;
@@ -161,7 +162,7 @@ implement Database {
 
 ### Affine `Transaction` {#affine-transaction}
 
-`Transaction` ist als `affine` deklariert: Sie erlaubt **höchstens eine
+`SqliteTransaction` ist als `affine` deklariert: Sie erlaubt **höchstens eine
 verbrauchende Nutzung**. Die Deklaration erzwingt keinen Verbrauch vor dem
 Verlassen des Gültigkeitsbereichs. `linear` oder `@must_consume` drücken die
 stärkere lokale Verbrauchspflicht aus; diese Transaktions-Handles besitzen keine
@@ -177,7 +178,7 @@ Tokens beweist ebenfalls nicht, dass die Datenbankoperation erfolgreich war:
 Ein abschließender Aufruf kann nach Übernahme des Besitzes einen Fehler zurückgeben.
 
 ```verum
-public type affine Transaction is {
+public type affine SqliteTransaction is {
     started_at_depth: Int,    // Snapshot der Tx-Tiefe zur Plausibilitätsprüfung
     kind: TxKind,             // Deferred / Immediate / Exclusive
 };
@@ -292,7 +293,10 @@ dieselbe Datei sind, gibt `DbMisuse` zurück.
 
 Acht Beobachtungsoberflächen (`commit` / `rollback` / `update` /
 `pre_update` / `authorizer` / `busy` / `progress` / `trace`) lassen sich
-über `Database.set_*_hook` einhängen. Der letzte Abonnent gewinnt.
+über freie Funktionen in `core.database.sqlite.native.l7_api` einhängen
+(`set_commit_hook`, `set_rollback_hook`, `set_update_hook`,
+`set_pre_update_hook`, `set_authorizer`, `set_busy_handler`,
+`set_progress_handler`, `set_trace_hook`). Der letzte Abonnent gewinnt.
 
 ```verum
 mount core.database.sqlite.native.ext.hooks.{CommitHook, CommitDecision, CdAllow};
@@ -357,7 +361,7 @@ fn replace_first_byte(db: &mut Database, rowid: Int64, value: Byte) -> Result<()
 }
 ```
 
-`blob_bytes` gibt die beim Öffnen erfasste Größe zurück. Auch eine leere Operation prüft Handle, Offset und Schreibberechtigung. Ein fehlgeschlagenes `blob_reopen` macht das Handle ungültig. Der native Row-Store identifiziert Zeilen derzeit über ihre Position; schließen Sie Handles daher, bevor Sie Zeilen in der Tabelle löschen oder neu anordnen.
+`blob_bytes` gibt die beim Öffnen erfasste Größe zurück. Auch eine leere Operation prüft Handle, Offset und Schreibberechtigung. Ein fehlgeschlagenes `blob_reopen` macht das Handle ungültig. Der native Row-Store identifiziert Zeilen über ihre Position; schließen Sie Handles daher, bevor Sie Zeilen in der Tabelle löschen oder neu anordnen.
 
 ### Caching kompilierter Statement-IDs {#caching-compiled-statement-ids}
 
@@ -519,9 +523,9 @@ SQLite stellt `introspect(&mut conn)` in `core.database.sqlite.introspect`
 bereit. Es liest die Engine-Version aus `sqlite_version()` und prüft die
 Speicherklasse sowie Position der Katalogfelder. Eine fehlende Version, eine
 fehlerhafte Zeile oder eine bekannte Tabelle ohne Spaltenmetadaten liefert einen
-Datenbankfehler. Der nativen SQL-Engine fehlt noch die Zeilengenerierung für
-Katalog-PRAGMAs, sodass ein vollständiger Live-SQLite-Schema-Snapshot weiterhin
-nicht verfügbar ist.
+Datenbankfehler. Der nativen SQL-Engine fehlt die Zeilengenerierung für
+Katalog-PRAGMAs, sodass ein vollständiger Live-SQLite-Schema-Snapshot nicht
+verfügbar ist.
 
 ### Einträge im Migrationsjournal {#migration-journal-entries}
 
@@ -544,15 +548,15 @@ Dieselben Architekturmuster erstrecken sich auf die übrigen Backends:
 
 | Capability | SQLite | Postgres | MySQL |
 |---|---|---|---|
-| Affine Transaktion | ✓ `Transaction` | ✓ `PgTransaction` | ✓ `MysqlTransaction` |
-| Abfrageabbruch | (sqlite3_interrupt) | ✓ `cancel_running_query` | (KILL — ausstehend) |
-| LISTEN/NOTIFY-Pubsub | (kein Äquivalent) | ✓ `listen` / `notify` / `take_notifications` | (Binlog — ausstehend) |
-| COPY-Masseneinfügung | (Transaktions-Stapel) | ✓ `copy_in_text_lines` / `copy_out_bytes` | (LOAD DATA — ausstehend) |
-| Vorbereitete Statements | ✓ `prepare` | ✓ Erweitertes Protokoll | ✓ `prepare` / `execute_prepared` |
-| Online-Backup | ✓ `backup_*` | (pg_basebackup — serverseitig) | (mysqldump — serverseitig) |
-| Hooks | ✓ commit/rollback/update | (logische Replikation — Server) | (Binlog — Server) |
-| Typisiertes Pragma | ✓ `pragma_*` | (kein Äquivalent) | (kein Äquivalent) |
-| BLOB-E/A | ✓ `blob_*` | (Large Objects — ausstehend) | (Server-BLOB) |
+| Affine Transaktion | `SqliteTransaction` | `PgTransaction` | `MysqlTransaction` |
+| Abfrageabbruch | `(sqlite3_interrupt)` | `cancel_running_query` | `cancel_running_query` / `cancel_session` (`AsyncMysqlConnection`) |
+| LISTEN/NOTIFY / Replikationsstream | `(kein Äquivalent)` | `listen` / `notify` / `take_notifications` | Binlog-Streaming (`BinlogConfig`, `connect_binlog_async`) |
+| Masseneinfügung | `(Transaktions-Stapel)` | `copy_in_text_lines` / `copy_out_bytes` | `load_data_local_async` / `LoadDataCsvConfig` |
+| Vorbereitete Statements | `prepare` | Erweitertes Protokoll | `prepare` / `execute_prepared` |
+| Online-Backup | `backup_*` | `(pg_basebackup — serverseitig)` | `(mysqldump — serverseitig)` |
+| Hooks | commit / rollback / update | `(logische Replikation — Server)` | `(Binlog — Server)` |
+| Typisiertes Pragma | `pragma_*` | `(kein Äquivalent)` | `(kein Äquivalent)` |
+| BLOB-E/A | `blob_*` | `bytea`-Werte (Large Objects nicht verfügbar) | Server-BLOB |
 
 ### `SqliteApiDbError` — getaggter Summentyp im SQLSTATE-Stil {#sqliteapidberror-sqlstate-style-tagged-sum}
 
@@ -610,7 +614,7 @@ public type SqliteApiDbError is
     | DbCompileError(CompileError) // Parser / Resolver / Planer
     | DbConnectionError(ConnectionError)
     | DbStmtError(StmtError)
-    | DbUnsupported(Text);         // SQL-Funktion noch nicht implementiert
+    | DbUnsupported(Text);         // nicht unterstützte SQL-Funktion
 ```
 
 Die Abbildung von L6-Fehlern auf `SqliteApiDbError` erfolgt in
@@ -650,8 +654,8 @@ entsprechenden Anfangswerte.
 |---------|---------|
 | `MemDbVfs` | Rein im Arbeitsspeicher für `:memory:`-Datenbanken und DST-Läufe |
 | `MockVfs` | Fehlerinjektion — `pwrite_returns_short`, `fsync_fails`, geplante Verzögerungen — für Determinismus-Tests |
-| `PosixVfs` | Produktives Linux-/macOS-Backend; `open` + `pread` + `pwrite` + `fsync` + POSIX-Advisory-Locking |
-| `Win32Vfs` | Ausstehend — Win32-Datei-Handles + `LockFileEx` |
+| `PosixVfs` | Linux-/macOS-Backend; `open` + `pread` + `pwrite` + `fsync` + POSIX-Advisory-Locking |
+| `Win32Vfs` | Nicht verfügbar — ein VFS für Windows-Datei-Handles / `LockFileEx` ist nicht enthalten |
 
 ### SQLite-Sperrung in fünf Zuständen {#five-state-sqlite-locking}
 
@@ -723,7 +727,7 @@ Operation stößt, etwa auf eine positionale Parameterbindung.
 
 Klassische Pipeline: Lexer → Parser → AST → Resolver (Namensbindung +
 Typaffinität) → Planer (Suchraum-Kostenmodell) → Codegen
-(VDBE-Bytecode). Aktuell abgedeckt:
+(VDBE-Bytecode). Unterstützte SQL-Oberfläche:
 
 | Kategorie | Oberfläche |
 |----------|---------|
@@ -829,7 +833,7 @@ Die Kataloge sind lose nach Themen geordnet:
 | **Kodierung / Werte / Typen** | `varint_encode_api`, `serial_type_api`, `record_*`, `text_encoding`, `utf8_validator`, `affinity_matrix_api`, `numeric_affinity_coerce_api`, `text_to_int_strict_api`, `numeric_literal_parser_api`, `nocase_icu_compat_api`, `nocase_ascii_fold`, `collation_policy_api`, `expr_collation_carry`, `unicode_class_collations`, `utf16_codec` | ~20 |
 | **DDL- / DML-Oberfläche** | `alter_table_api`, `compound_select_api`, `insert_on_conflict_api`, `update_from_api`, `vacuum_into_api`, `vacuum_truncate_api`, `incremental_vacuum_api`, `truncate_optimization`, `default_value_api`, `unique_constraint_api`, `partial_index_api`, `expr_index_api`, `generated_col_api`, `virtual_column_api`, `cte_api`, `recursive_cte_queue`, `upsert_api`, `returning_clause_api`, `returning_clause_shape`, `case_when_api`, `view_variants_api`, `drop_view_api`, `drop_modules_keepset_api`, `trigger_action_api`, `deferred_fk_api`, `fk_trigger_interaction`, `fkey_check_api`, `check_tri_valued_api`, `having_clause_api`, `nullif_coalesce_api`, `row_value_api`, `limit_clause_validator`, `order_by_term_api`, `window_frame_api`, `window_partition_api`, `full_outer_join_api`, `pragma_*` | ~50 |
 | **Diagnose / Introspektion** | `dbstatus_op_codes`, `db_status_api`, `db_release_memory_per_conn_api`, `stmt_status_op_codes`, `set_authorizer_codes`, `mutex_class_api`, `scanstatus_v2_op_codes`, `scanstatus_v2`, `integrity_walker_api`, `cell_size_check_pragma`, `eqp_node_emitter`, `bytecode_vtab_row_shape`, `random_vtab_api`, `random_bytes_stream_api`, `dbsig_path_helper`, `print_format_api`, `printf_api`, `sqlite3_str_builder_api`, `bytecode_vtab_api`, `column_origin_name_api` | ~25 |
-| **Sonstiges / Kataloge aus Wellen 1–30** | `sqlar_api`, `csv_vtab_api`, `dbpage_vtab_api`, `client_data`, `keyword_api`, `extended_codes`, `iocap_flags`, `shm_flags`, `access_flags`, `sync_flags`, `lock_modes`, `pragma_op_list`, `autovacuum_pages_api`, `cksm_file`, `interrupt_deadline`, `result_codes`, `limits_api`, `scanstatus_v2`, `pcache_methods`, `mem_methods`, `bind_pointer`, `value_api`, `context_api`, `hooks_api`, `master_journal_api`, `transition_table_api` | ~40 |
+| **Weitere API- und Laufzeitkataloge** | `sqlar_api`, `csv_vtab_api`, `dbpage_vtab_api`, `client_data`, `keyword_api`, `extended_codes`, `iocap_flags`, `shm_flags`, `access_flags`, `sync_flags`, `lock_modes`, `pragma_op_list`, `autovacuum_pages_api`, `cksm_file`, `interrupt_deadline`, `result_codes`, `limits_api`, `scanstatus_v2`, `pcache_methods`, `mem_methods`, `bind_pointer`, `value_api`, `context_api`, `hooks_api`, `master_journal_api`, `transition_table_api` | ~40 |
 
 Der SQLite-String-Builder zählt Bytes. Würde ein Anhängen sein Limit
 überschreiten, behält der Builder den bisherigen Inhalt und meldet
@@ -844,19 +848,16 @@ bei ungültigem UTF-8 `FErr(SQLITE_MISMATCH)`.
 
 ## Schichtweises Datei-Inventar {#layer-by-layer-file-inventory}
 
-| Schicht | Dateien | Schwerpunkte |
-|-------|-------|-----------|
-| **L0 VFS**       | 9   | `posix_vfs.vr`, `memdb_vfs.vr`, `mock_vfs.vr`, `locking.vr`, `shm.vr`, `clock.vr`, `registry.vr` |
-| **L1 Pager**     | 12  | `pager.vr`, `actor.vr`, `page_cache.vr`, `db_header.vr`, `recovery.vr`, `checkpointer.vr`, `journal/` |
-| **L2 Record**    | 7   | `record.vr`, `varint.vr`, `affinity.vr`, `collation.vr`, `type_coercion.vr`, `strict.vr` |
-| **L3 B-Baum**    | 7   | `btree.vr`, `cursor.vr`, `balance.vr`, `overflow.vr`, `page_layout.vr`, `integrity.vr` |
-| **L4 VDBE**      | 7   | `interpreter.vr`, `opcode.vr`, `program.vr`, `register.vr`, `optimizer.vr`, `cursor_table.vr` |
-| **L5 SQL**       | 15  | `lexer.vr`, `parser/`, `ast.vr`, `resolver.vr`, `planner.vr`, `codegen.vr`, `compile.vr` |
-| **L6 Sitzung**   | 5   | `connection.vr`, `statement.vr`, `schema_cache.vr`, `bridge.vr` |
-| **L7 API**       | 2   | `database.vr` |
-
-Die Engine umfasst insgesamt rund 62 Dateien; einschließlich der Kataloge und
-Hilfsmodule zählt der gesamte SQLite-kompatible Baum etwa 1.400 Dateien.
+| Schicht | Schwerpunkte |
+|-------|-----------|
+| **L0 VFS**       | `posix_vfs.vr`, `memdb_vfs.vr`, `mock_vfs.vr`, `locking.vr`, `shm.vr`, `clock.vr`, `registry.vr`, `vfs_protocol.vr` |
+| **L1 Pager**     | `pager.vr`, `actor.vr`, `page_cache.vr`, `db_header.vr`, `recovery.vr`, `checkpointer.vr`, `savepoint.vr`, `snapshot.vr`, `wal_*.vr`, `journal/` |
+| **L2 Record**    | `record.vr`, `varint.vr`, `affinity.vr`, `collation.vr`, `type_coercion.vr`, `strict.vr` |
+| **L3 B-Baum**    | `btree.vr`, `btree_ops.vr`, `cursor.vr`, `cursor_seek.vr`, `balance.vr`, `overflow.vr`, `page_layout.vr`, `integrity.vr` |
+| **L4 VDBE**      | `interpreter.vr`, `opcode.vr`, `program.vr`, `register.vr`, `optimizer.vr`, `cursor_table.vr`, `ssa/` |
+| **L5 SQL**       | `lexer.vr`, `parser/`, `ast.vr`, `resolver.vr`, `planner.vr`, `plan_passes.vr`, `codegen.vr`, `compile.vr` |
+| **L6 Sitzung**   | `connection.vr`, `statement.vr`, `statement_lifecycle.vr`, `schema_cache.vr`, `row_store.vr`, `bridge.vr` |
+| **L7 API**       | `database.vr`, `transaction.vr`, `backup.vr`, `blob.vr`, `hooks.vr`, `hook_registry.vr`, `pragma_api.vr`, `typed_connection.vr` |
 
 ## Namenskonventionen {#naming-conventions}
 
@@ -939,25 +940,25 @@ Zwei CI-Guardrails erzwingen die tragendsten Invarianten:
   Kontrolle `page_roundtrip.vr` lief durch; sie belegt keine mehrseitige
   Abdeckung.
 
-* **`PosixVfs`** — produktionsreif: Pfade zu echten Datenbanken laufen über
-  `safe_open_raw`, um eine Rekursion des Stufe-0-Interpreters bei der
-  Parameterkonversion von `&[Byte]` zu umgehen. Alle 5 kritischen
-  L0-Primitive (`random_bytes`, `current_time`, `file_size`, `truncate`,
-  `access`) sind an echte Syscalls angebunden; die Integration von
-  `core.sys.locking` und `core.sys.durability` ist vorhanden. Der Shm-Pfad
-  (`MappedFileShm`) für den prozessübergreifenden WAL-Index steht noch aus.
+* **`PosixVfs`** — dateigestützte Pfade laufen über `safe_open_raw`, um eine
+  Rekursion des Stufe-0-Interpreters bei der Parameterkonversion von `&[Byte]`
+  zu vermeiden. Die L0-Primitive (`random_bytes`, `current_time`, `file_size`,
+  `truncate`, `access`) sind neben `core.sys.locking` und
+  `core.sys.durability` an Betriebssystem-Syscalls angebunden.
+  `MappedFileShm` hält pfadmarkierte Regionen im prozesslokalen Speicher;
+  dateigestütztes Betriebssystem-`mmap`-Sharing des WAL-Index über unabhängige
+  Prozesse hinweg ist nicht verfügbar.
 
-* **Dateiformat-Parität mit C-SQLite** — ein Diagnoserahmen öffnet echte
-  SQLite-3.x-Dateien Ende-zu-Ende über den produktiven VFS-Pfad; die
-  vollständige Kompatibilität von `parse_header → schema_walker → SELECT` ist
-  weiterhin in Arbeit.
+* **Dateiformat-Parität mit C-SQLite** — ein Diagnoserahmen öffnet
+  SQLite-3.x-Dateien über den VFS-Pfad, während die vollständige
+  Ende-zu-Ende-Kompatibilität von `parse_header → schema_walker → SELECT` für
+  beliebige externe SQLite-Dateien teilweise gegeben ist.
 
 * **VBC-Interpreter `&[T]`-Parameterkonversion** — der Stufe-0-Interpreter kann
   bei der Übergabe eines Slice als Funktionsargument an Rekursionsgrenzen stoßen.
   Workaround: Stellen Sie einen parallelen `_raw`-Einstiegspunkt bereit, der
   `&Byte` statt `&[Byte]` entgegennimmt; `PosixVfs.open` routet aus diesem Grund
-  über `safe_open_raw`, bis die Slice-Argumentkonversion in der VBC-Laufzeit
-  behoben ist.
+  über `safe_open_raw`.
 
 * **Stdlib-modulübergreifende `impl`-Block-Methoden.** `compile_module_items_lenient`
   der VBC-Codegenerierung kann stillschweigend `impl`-Block-Methoden

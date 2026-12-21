@@ -1,18 +1,17 @@
 ---
 sidebar_position: 9
 title: Transport — Byte-Duplex-Protokoll
-description: WeftTransport — abstrakter Byte-Duplex mit abbrechbarem Lesevorgang, Blanket-Implementierung für TcpStream, Grundlage für einfaches TCP, TLS, UDS, vsock und künftige bidirektionale QUIC-Stream-Träger.
+description: WeftTransport — abstraktes Byte-Duplex-Protokoll über List<Byte> mit abbruchbewussten Lesevorgängen, Phasenfristen und Blanket-Implementierung für TcpStream.
 locale: "de"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "9a6097fa64fafabc"
+canonicalSha256: "9aa3516251634965"
 slug: "/de/docs/stdlib/net/weft/transport"
 ---
 
 # `core.net.weft.transport` {#core-net-weft-transport}
 
 Infrastruktur, die es der HTTP/1.1-Verbindungspipeline ermöglicht, einheitlich
-über einfaches TCP, TLS-umhülltes TCP, Unix-Domain-Sockets und (künftig)
-bidirektionale QUIC-Streams zu arbeiten.
+über einfaches TCP, TLS-umhülltes TCP und andere Byte-Duplex-Träger zu arbeiten.
 
 Quelle: `core/net/weft/transport.vr`.
 
@@ -23,8 +22,8 @@ public type WeftTransport is protocol {
     /// Peer-Adresse für Logging, Tracing und Zugriffslisten.
     fn peer_addr(&self) -> Result<SocketAddr, IoError>;
 
-    /// Führt einen nicht-blockierenden Leseversuch aus. `Pending` muss `buf`
-    /// unverändert lassen und einen erneuten Poll anfordern, damit Abbruch und
+    /// Führt einen nicht-blockierenden Leseversuch aus. `Pending` lässt `buf`
+    /// unverändert und fordert einen erneuten Poll an, damit Abbruch und
     /// Fristen zwischen den Versuchen beobachtbar bleiben.
     fn poll_transport_read(&mut self, cx: &mut Context, buf: &mut List<Byte>) -> Poll<Result<Int, IoError>>;
 
@@ -38,8 +37,7 @@ public type WeftTransport is protocol {
         token: &CancellationToken,
     ) -> Result<Result<Int, IoError>, CancellationError>;
 
-    /// Schreibvorgang — darf partiell sein; die Verbindungspipeline
-    /// wiederholt, bis `buf` vollständig geleert ist.
+    /// Führt einen Schreibversuch aus und meldet die Anzahl akzeptierter Bytes.
     async fn write_async(&mut self, buf: &List<Byte>) -> Result<Int, IoError>;
 
     /// Übernimmt den Besitz eines Frames und meldet Erfolg, sobald alle Bytes geschrieben wurden.
@@ -55,9 +53,56 @@ Implementierer **müssen** bei `read_cancellable` abbruchbewusst sein — genau
 dadurch erreicht das Shutdown-Token des Listeners verfügbare Lesevorgänge in
 begrenzter Zeit.
 
-`write_async` **darf** einen Abbruch ignorieren — einmal begonnene Antworten
-sollten stets zu Ende geschrieben werden. Die harte Stopp-Phase des geordneten
-Herunterfahrens ist das Sicherheitsventil für blockierte Schreibvorgänge.
+`write_async` und `write_frame` **dürfen** einen Abbruch ignorieren — einmal
+begonnene Antworten sollten zu Ende geschrieben werden. Die harte Stopp-Phase
+des geordneten Herunterfahrens ist das Sicherheitsventil für blockierte
+Schreibvorgänge.
+
+## Phasenfristen und `WeftReadFuture` {#phase-deadlines-and-weftreadfuture}
+
+Neben `WeftTransport` stellt `core.net.weft.transport` explizite,
+fristbewusste und abbrechbare Polling-Primitive bereit:
+
+```verum
+public type WeftReadError is
+    | Io(IoError)
+    | Cancelled(CancellationError)
+    | TimedOut;
+
+public fn read_deadline(ms: Int) -> Maybe<Instant>;
+public fn read_deadline_elapsed(deadline: Maybe<Instant>, now: Instant) -> Bool;
+
+public type WeftReadFuture<T: WeftTransport> is {
+    stream: &mut T,
+    buf: &mut List<Byte>,
+    token: &CancellationToken,
+    deadline: Maybe<Instant>,
+};
+
+public fn read_until<T: WeftTransport>(
+    stream: &mut T,
+    buf: &mut List<Byte>,
+    token: &CancellationToken,
+    deadline: Maybe<Instant>,
+) -> WeftReadFuture<T>;
+
+public async fn transport_read_cancellable<T: WeftTransport>(
+    stream: &mut T,
+    buf: &mut List<Byte>,
+    token: &CancellationToken,
+) -> Result<Result<Int, IoError>, CancellationError>;
+```
+
+`read_deadline(ms)` wandelt ein positives Millisekunden-Budget in einen
+absoluten monotonen `Instant` um (`0` oder negative Werte liefern `Maybe.None`
+und deaktivieren das Budget). Das Konstruieren eines `WeftReadFuture` über
+`read_until` führt keine E/A aus. Bei jedem `poll` prüft es zuerst
+`token.throw_if_cancelled()`, dann
+`read_deadline_elapsed(deadline, Instant.now())` und ruft erst danach
+`poll_transport_read` auf — ein Abbruch hat somit Vorrang, wenn er mit
+Bereitschaft oder Fristablauf zusammenfällt. `transport_read_cancellable`
+adaptiert `read_until` mit `Maybe.None` auf die verschachtelte Form
+`Result<Result<Int, IoError>, CancellationError>`.
 
 ## Blanket-Implementierung für `TcpStream` {#blanket-impl-for-tcpstream}
 
@@ -66,7 +111,11 @@ mount core.net.tcp.{TcpStream, Shutdown};
 
 implement WeftTransport for TcpStream {
     fn peer_addr(&self) -> Result<SocketAddr, IoError> {
-        TcpStream.peer_addr(self)
+        self.peer_addr()
+    }
+
+    fn poll_transport_read(&mut self, cx: &mut Context, buf: &mut List<Byte>) -> Poll<Result<Int, IoError>> {
+        self.poll_read(cx, buf)
     }
 
     async fn read_cancellable(
@@ -74,64 +123,71 @@ implement WeftTransport for TcpStream {
         buf: &mut List<Byte>,
         token: &CancellationToken,
     ) -> Result<Result<Int, IoError>, CancellationError> {
-        TcpStream.read_cancellable(self, buf, token).await
+        transport_read_cancellable(self, buf, token).await
     }
 
     async fn write_async(&mut self, buf: &List<Byte>) -> Result<Int, IoError> {
-        TcpStream.write_async(self, buf).await
+        self.write_async(buf).await
+    }
+
+    async fn write_frame(&mut self, bytes: List<Byte>) -> Result<(), IoError> {
+        self.write_all_bytes(bytes.as_slice()).await
     }
 
     async fn shutdown_write(&mut self) -> Result<(), IoError> {
-        TcpStream.shutdown(self, Shutdown.Write)
+        self.shutdown(Shutdown.Write)
     }
 }
 ```
 
-`TcpStream` stellt die hier erwarteten Methoden bereits bereit — die separate
-Definition des Protokolls erlaubt eine Blanket-Implementierung, ohne das
-zugrunde liegende TCP-Modul anzufassen, und schafft einen einheitlichen
-Bindungspunkt für TLS-, UDS-, vsock- und bidirektionale QUIC-Stream-Adapter.
+Die von `core.net.tcp` getrennte Definition des Protokolls ermöglicht es
+`TcpStream`, `WeftTransport` über eine Blanket-Implementierung anzunehmen,
+während TLS-Adapter und eigene Transporte einen einheitlichen Bindungspunkt
+erhalten.
 
 ## Weitere Implementierer {#other-implementors}
 
 | Typ | Modul | Hinweise |
 |---|---|---|
-| `TcpStream` | `core.net.tcp` | Blanket-Implementierung, diese Datei. |
-| `TlsTransport` | `core.net.weft.tls` | Stellt dem HTTP-Runner einen aufgebauten `TlsStream` bereit. |
-| `UnixStream` | `core.net.unix` | UDS — Blanket-Implementierung im Unix-Modul. |
-| `VsockStream` | — | Noch nicht implementiert (vsock für VM-Host-Sonderfälle). |
-| `QuicBidiStream` | — | Noch nicht implementiert (bidirektionaler QUIC-Stream-Transport). |
-| `MemPipe` | Tests | In-Memory-Transport für Unit-Tests. |
+| `TcpStream` | `core.net.tcp` | Blanket-Implementierung in `core.net.weft.transport`. |
+| `TlsTransport` | `core.net.weft.tls` | Stellt HTTP- und WebSocket-Runnern einen aufgebauten `TlsStream` bereit. |
+| Eigene / Mock-Transporte | Anwendungs- oder Testcode | Jeder Typ, der `WeftTransport` implementiert (etwa eine In-Memory-Pipe für Tests), funktioniert mit `serve_http1` und `WsSession`. |
 
-## Warum `List<Int>`-Puffer? {#why-list-buffers}
+Implementierungen von `WeftTransport` für Unix-Domain-Sockets (`UnixStream`),
+vsock und bidirektionale QUIC-Streams sind in `core.net.weft` nicht enthalten.
 
-Die bestehende Socket-Schicht der Stdlib marshallt Bytes über `List<Int>`
-(siehe `core.net.tcp`). Das Transport-Protokoll behält diese Form bei, um eine
-disruptive Überarbeitung der gesamten Stdlib zu vermeiden. Eine künftige
-Migration auf `List<Byte>` ändert nur diese eine
-Datei, ohne die Verbindungspipeline anzutasten.
+## Byte-typisierte Puffer {#byte-typed-buffers}
+
+`WeftTransport` reicht `List<Byte>` durchgängig über `poll_transport_read`,
+`read_cancellable`, `write_async` und `write_frame` weiter und entspricht damit
+unmittelbar `AsyncRead` und `AsyncWrite` ohne Elementkonvertierung pro `await`.
 
 ## Abbruchvertrag {#cancellation-contract}
 
-Das äußere `Result<_, CancellationError>` ist der Abbruchkanal: Wird das Token
-abgebrochen, gibt `read_cancellable` `Err(CancellationError.Cancelled)` zurück,
-statt unbegrenzt zu blockieren. Die Laufzeit registriert einen Abbruch-Handler,
-der den verfügbaren Kernel-Syscall `recv` abbricht.
+In `read_cancellable` transportiert das äußere `Result<_, CancellationError>`
+den Abbruch: Löst das Token aus, gibt `WeftReadFuture.poll`
+`WeftReadError.Cancelled(reason)` zurück und `transport_read_cancellable`
+bildet dies auf `Result.Err(reason)` ab. Das innere `Result<Int, IoError>`
+transportiert das reguläre Leseergebnis: gelesene Bytes oder einen I/O-Fehler,
+wobei `0` EOF / sauberes Schließen anzeigt.
 
-Das innere `Result<Int, IoError>` ist das normale Leseergebnis: gelesene Bytes
-oder ein I/O-Fehler. `0` bedeutet EOF / sauberes Schließen.
+Zwischen ausstehenden Polls weckt `WeftReadFuture` den `Waker` des Aufrufers,
+sodass Abbruch und Phasenfristen beim kooperativen Polling auch dann
+beobachtbar bleiben, wenn kein Bereitschaftsereignis des Transports eintrifft;
+dieses kooperative erneute Pollen ist kein geparktes Reaktor-Aufwecken und
+garantiert keine bestimmte Aufwecklatenz.
 
-`write_async` besitzt keinen äußeren Abbruchkanal — hat die Laufzeit einmal
-einen Puffer an den Kernel übergeben, wäre das Zurückziehen von Race-Conditions
-betroffen und die Komplexität nicht wert. Muss ein Schreibvorgang unterbrochen
-werden, ruft der Listener `shutdown_write` auf, um den Socket halb zu schließen;
-der nächste Schreibvorgang schlägt fehl und der Verbindungs-Task kann
-zurückkehren.
+`write_async` und `write_frame` stellen keinen äußeren Abbruchkanal bereit —
+hat die Laufzeit einmal einen Puffer an den Kernel übergeben, wäre das
+Zurückziehen von Race-Conditions betroffen. Muss ein Schreibvorgang beim harten
+Herunterfahren unterbrochen werden, ruft der Listener `shutdown_write` auf, um
+den Socket halb zu schließen, sodass nachfolgende Schreibvorgänge fehlschlagen
+und der Verbindungs-Task enden kann.
 
 ## Status {#status}
 
-- **Implementierung**: Protokoll plus `TcpStream`-Blanket-Implementierung; UDS- und vsock-Transporte sind noch nicht implementiert.
-- **Konformität**: implizit getestet durch jede Suite, die Transporte nutzt.
+- **Implementierung**: `WeftTransport`-Protokoll, Hilfsfunktionen `WeftReadFuture` / `read_until` / `read_deadline`, Blanket-Implementierung für `TcpStream` sowie der `TlsTransport`-Adapter.
+- **Einschränkungen**: Eingebaute `WeftTransport`-Adapter für Unix-Domain-Sockets, vsock und bidirektionale QUIC-Streams sind nicht verfügbar; `WeftReadFuture` stützt sich auf kooperatives erneutes Pollen statt auf Reaktor-Parken.
 
 ## Weiterführende Dokumentation {#related-documentation}
 

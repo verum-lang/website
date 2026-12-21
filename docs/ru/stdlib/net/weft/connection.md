@@ -1,18 +1,20 @@
 ---
 sidebar_position: 8
 title: "Connection — конвейер HTTP/1.1"
-description: "Посоединенный цикл keep-alive HTTP/1.1 с декодированием chunked transfer encoding, ограничением размера полезной нагрузки, согласованием закрытия соединения при дренировании и отменой на каждом чтении."
+description: "Посоединенный цикл keep-alive HTTP/1.1 с декодированием входящего chunked-кодирования, фазовыми дедлайнами, ограничением размера полезной нагрузки, согласованием закрытия соединения при дренировании и отменой на каждом чтении."
 locale: "ru"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "76458da1830d7462"
+canonicalSha256: "858215eb25ad2d8e"
 slug: "/ru/docs/stdlib/net/weft/connection"
 ---
 
 # `core.net.weft.connection` {#core-net-weft-connection}
 
 Посоединенный конвейер HTTP/1.1. Одна порождённая задача ведёт одиночный
-поток TCP / TLS / vsock / UDS через цикл keep-alive до тех пор, пока
-клиент не закроет соединение, слушатель не начнёт дренирование или не сработает токен отмены.
+поток `WeftTransport` (обычный TCP, TCP с обёрткой TLS или пользовательский транспорт)
+через цикл keep-alive, пока поступают запросы, и завершает работу, когда
+клиент закрывает соединение, слушатель переходит в режим дренирования, истекает
+дедлайн или срабатывает токен отмены.
 
 Исходный код: `core/net/weft/connection.vr`.
 
@@ -20,9 +22,14 @@ slug: "/ru/docs/stdlib/net/weft/connection"
 
 ```verum
 public type ConnectionConfig is {
-    max_request_size: Int,           // по умолчанию 1 МиБ
-    read_buffer_capacity: Int,       // по умолчанию 16 КиБ
-    keep_alive: Bool,                // по умолчанию true
+    max_request_size: Int,                  // по умолчанию 1 МиБ
+    read_buffer_capacity: Int,              // по умолчанию 16 КиБ
+    keep_alive: Bool,                       // по умолчанию true
+    header_deadline_ms: Int,                // по умолчанию 5_000 (0 отключает)
+    body_deadline_ms: Int,                  // по умолчанию 30_000 (0 отключает)
+    idle_deadline_ms: Int,                  // по умолчанию 60_000 (0 отключает)
+    pool: Maybe<Shared<BufferPool>>,        // по умолчанию Maybe.None
+    arena_pool: Maybe<Shared<ArenaPool>>,   // по умолчанию Maybe.None
 };
 
 implement ConnectionConfig {
@@ -31,12 +38,23 @@ implement ConnectionConfig {
             max_request_size: 1 * 1024 * 1024,
             read_buffer_capacity: 16 * 1024,
             keep_alive: true,
+            header_deadline_ms: 5_000,
+            body_deadline_ms: 30_000,
+            idle_deadline_ms: 60_000,
+            pool: Maybe.None,
+            arena_pool: Maybe.None,
         }
     }
+
+    public fn with_pool(self, pool: Shared<BufferPool>) -> ConnectionConfig;
+    public fn with_arena_pool(self, arena_pool: Shared<ArenaPool>) -> ConnectionConfig;
 }
 ```
 
 Переопределения на уровне слушателя передаются через `ListenerConfig.connection`.
+Подключение `with_pool` арендует один слот `BufferHandle` на сообщение и зеркалирует
+входящие чтения в этот блок памяти; подключение `with_arena_pool` арендует по-запросную
+`ArenaLease`, чья арена сбрасывается при удалении.
 
 ## `serve_http1` — точка входа конвейера {#servehttp1-the-pipeline-entry-point}
 
@@ -47,7 +65,7 @@ public async fn serve_http1<T: WeftTransport, S: Handler>(
     app: &S,
     token: CancellationToken,
     draining: Shared<AtomicBool>,
-    config: ConnectionConfig,
+    mut config: ConnectionConfig,
 ) -> Result<(), ConnError>;
 ```
 
@@ -57,27 +75,37 @@ HTTP/1.1 заимствует этот обработчик для каждог�
 Поведение:
 
 1. **Проверка токена** в начале каждой итерации цикла. Если отменён,
-   возвращается `Err(Cancelled)`.
+   возвращается `Result.Err(ConnError.Cancelled)`.
 2. **Проверка дренирования** — если установлен флаг `draining` на уровне слушателя,
-   следующий ответ получает заголовок `Connection: close`, и
-   цикл завершается после отправки сообщения.
-3. **Чтение запроса** — накопление байтов до тех пор, пока парсер не объявит
-   `Done { consumed, body_len, body_start }` или `Error`.
+   keep-alive отключается для следующего сообщения, поэтому ответ получает
+   заголовок `Connection: close`, и цикл завершается после его записи.
+3. **Чтение запроса** — накопление байтов через `read_until` с активным
+   фазовым дедлайном (`header_deadline_ms` для первого запроса; `idle_deadline_ms`
+   до первого байта последующих запросов в режиме keep-alive с переключением на
+   `header_deadline_ms` при получении первого байта) и передача данных в `HttpParser`
+   до получения `ParseProgress.Done { consumed, body_len, body_start }` или
+   `ParseProgress.Error`. Превышение `max_request_size` возвращает `413`
+   (`ConnError.TooLarge`); истечение дедлайна возвращает `408` (`ConnError.ReadTimeout`).
 4. **Метка времени пребывания** — запись `x-weft-submitted-at` (мс), чтобы
    слой допуска CoDel ниже по конвейеру мог вычислить время в очереди.
    Любое значение, присланное клиентом, сохраняется как
    `x-weft-submitted-at-client` для выявления попыток инъекции.
-5. **Чтение тела** — content-length или chunked. Жёсткий предел на уровне
-   `max_request_size`. Превышение возвращает 413.
-6. **Диспетчеризация** в `app.handle(request)`. Успех или
-   ошибка, отрендеренная через `IntoResponse`.
+5. **Чтение тела** — content-length или chunked под действием `body_deadline_ms`.
+   Жёсткий предел на уровне `max_request_size`. Слишком большие тела возвращают `413`
+   (`ConnError.TooLarge`), некорректные фрагменты — `400` (`ConnError.Parse`), а
+   таймауты чтения тела — `408` (`ConnError.ReadTimeout`).
+6. **Диспетчеризация** в `app.handle(request)` внутри барьера паники `try ... recover`.
+   Ошибки обработчика рендерятся через `IntoResponse`; паника обработчика формирует
+   общий ответ `500 Internal Server Error` с заголовком `Connection: close`, не
+   раскрывая полезную нагрузку паники.
 7. **Простановка** `Connection: keep-alive` или `Connection: close` в
    ответе на основе версии HTTP, заголовка запроса `Connection`,
-   конфигурации сервера и состояния дренирования.
-8. **Запись ответа** — устойчива к частичной записи; повторяет попытки, пока
-   буфер не будет полностью опустошён. Ошибки ввода-вывода возвращают `Err(Io)`.
+   конфигурации сервера, восстановления после паники и состояния дренирования.
+8. **Запись ответа** — сериализация фрейма ответа в `List<Byte>` и отправка
+   через `stream.write_frame(out).await`. Ошибки ввода-вывода возвращают
+   `Result.Err(ConnError.IoFailed(e))`.
 9. **Продолжение или возврат** — `KeepAlive.Continue` сохраняет соединение;
-   `KeepAlive.Close` завершает цикл.
+   `KeepAlive.Close` завершает цикл чисто, возвращая `Result.Ok(())`.
 
 ## `ConnError` — типизированные ошибки цикла соединения {#connerror-typed-connection-loop-errors}
 
@@ -113,7 +141,7 @@ public type ConnError is
 
 Декодирование входящих фрагментов (chunks) проходит через `ChunkedDecoder` из
 `core.net.http_parser`. Декодеру подаются срезы накопленного буфера,
-и он выдаёт:
+и он выдаёт варианты `ChunkProgress`:
 
 - `ChunkOutput { consumed, data_start, data_len }` для полезной нагрузки каждого
   фрагмента (соединение добавляет `data_len` байт в буфер вывода тела);
@@ -122,14 +150,14 @@ public type ConnError is
 - `ChunkNeedMore`, когда требуется больше байт (соединение читает
   дополнительные данные из потока и подаёт заново);
 - `ChunkErr(error)` при нарушении протокола — соединение записывает
-  ответ 400 и возвращает ошибку.
+  ответ 400 и возвращает `ConnError.Parse(error)`.
 
 Жёсткий предел на общий размер декодированного тела равен `max_request_size`.
 Злонамеренный или неисправный клиент не может исчерпать память, передавая
 фрагменты бесконечно.
 
-Исходящая фрагментация (потоковая отдача ответа сервером) сейчас работает
-по схеме с фиксированным content-length; потоковая передача ответов с chunked-кодированием пока не реализована.
+Серверные ответы используют фрейминг с фиксированным content-length; потоковая
+передача ответов с chunked-кодированием недоступна.
 
 ## Решение о keep-alive {#keep-alive-decision}
 
@@ -157,32 +185,34 @@ fn decide_keep_alive(
 
 ## Распространение отмены {#cancellation-propagation}
 
-Каждый вызов `read_cancellable` и `write_response` проверяет
-токен отмены. Схема работы:
+Каждое чтение заголовков и тела использует `read_until` с `CancellationToken`
+соединения и активным фазовым дедлайном. Схема работы:
 
 1. `accept_loop` клонирует токен уровня слушателя в порождённую
    задачу.
-2. `serve_http1` опрашивает токен в начале каждой итерации цикла.
-3. Внутри `read_cancellable` среда выполнения регистрирует обработчик
-   отмены, который отменяет активный системный вызов ядра `recv`.
-4. Точки `await` обработчика также могут видеть тот же токен,
-   распространённый через `provide CancellationToken = ...`.
+2. `serve_http1` проверяет `token.is_cancelled()` в начале каждой итерации цикла.
+3. Внутри `read_until` каждый опрос проверяет `token.throw_if_cancelled()` и
+   фазовый дедлайн перед вызовом `poll_transport_read`.
+4. Точки `await` обработчика также могут наблюдать тот же токен, когда он
+   распространяется через `provide CancellationToken = ...`.
 
-Результат: при запросе завершения работы каждое доступное соединение
-видит отмену в пределах `idle_timeout` до следующего чтения или
-раньше, если идёт запись. Не существует предела, после которого
-медленный клиент мог бы удерживать соединение живым после завершения работы.
+При запросе завершения работы каждое простаивающее или читающее соединение
+наблюдает отмену на следующем опросе либо в пределах `idle_deadline_ms` /
+`header_deadline_ms`, тогда как активный вызов `write_frame` завершает передачу
+ответа, если только транспорт не отказывает и не полузакрыт.
 
 ## Статус {#status}
 
-- **Реализация**: keep-alive, входящий chunked, учёт дренирования,
-  контроль 413, сквозная отмена.
-- **Соответствие**: покрывается тестами `hello_world`, `slow_loris_pool_exhaustion`
-  и `graceful_shutdown`.
-- **Текущие ограничения**: исходящий chunked (потоковая отдача сервером),
-  конвейеризация HTTP/1.1 (несколько запросов в полёте на одном
-  соединении), побочный механизм HTTP upgrade (например, обновление до WebSocket
-  обрабатывается отдельным `WsRunner`).
+- **Реализация**: keep-alive, декодирование входящего chunked-кодирования,
+  дедлайны заголовков/тела/простоя, согласование закрытия с учётом дренирования,
+  ответы 408/413/400/500, опциональная привязка `BufferPool` и `ArenaPool` и
+  отмена на каждом чтении.
+- **Соответствие**: покрывается наборами тестов `hello_world`,
+  `slow_loris_pool_exhaustion` и `graceful_shutdown`.
+- **Ограничения**: исходящее chunked-кодирование (потоковая отдача ответов сервером),
+  конвейеризация HTTP/1.1 (несколько запросов в полёте на одном соединении) и
+  побочный механизм HTTP upgrade (обновление до WebSocket обрабатывается
+  отдельным `WsRunner`).
 
 ## Связанная документация {#related-documentation}
 

@@ -1,16 +1,16 @@
 ---
 sidebar_position: 1
 title: "Weft — 検証可能なサーバフレームワーク"
-description: "Service / Layer / Handler / Router、トランスポート、篩型ルート、スーパーバイザ統合、決定論的シミュレーション、WASM フィルタ、SPIFFE アイデンティティを備えたプロダクショングレードの Verum Web フレームワーク。"
+description: "Service / Layer / Handler / Router、トランスポート、篩型ルート、スーパーバイザ統合、決定論的シミュレーション、WASM フィルタ、SPIFFE アイデンティティを備えた Verum サーバフレームワーク。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "0253589144028864"
+canonicalSha256: "1b631d6780e2e25e"
 slug: "/ja/docs/stdlib/net/weft/overview"
 ---
 
 # `core.net.weft` {#core-net-weft}
 
-Weft（織り手の緯糸 *weft* — 経糸を織物に結びつける横糸に由来）は Verum のサーバフレームワークです。axum のようなエルゴノミクス、Pingora のようなパフォーマンス、OTP スーパーバイズドな Cowboy のようなレジリエンスを備え — **さらに検証可能**です。篩型ルート、計算特性チェック付きミドルウェア、依存型プロトコル状態機械、構造的に並行なコネクションナーサリーを提供します。
+Weft（織り手の緯糸 *weft* — 経糸を織物に結びつける横糸に由来）は Verum のサーバフレームワークです。合成可能なサービスレイヤーとルーティングに、篩型ルート、ミドルウェアに対する計算特性チェック、依存型プロトコル状態機械、OTP スタイルのスーパービジョン、および構造的に並行なコネクションナーサリーを組み合わせています。
 
 :::caution{title="リスナーおよびシャットダウンのカバー範囲"}
 
@@ -19,8 +19,7 @@ Weft（織り手の緯糸 *weft* — 経糸を織物に結びつける横糸に�
 インタプリタの HTTP 制御はバイナリレスポンス、ヘッダデッドライン、および読み取り前のキャンセルをカバーしています。ミューテックスガードのライフタイムは未完成のままであり、ネイティブのキャンセル伝播およびエンドツーエンドのサービングには別途検証が必要です。以下の API はこれらの制限に従う契約として扱ってください。[非同期バックエンドのカバー範囲](/ja/docs/stdlib/async#backend-coverage)および[ガードライフタイム](/ja/docs/language/async-concurrency#mutex-rwlock)を参照してください。
 :::
 
-
-このページはフレームワークのナビゲーションリファレンスです。各セクションは、機能領域を実際に実装している `core/net/weft/*.vr` モジュールとその適合性ステータスに対応付けています。
+このページはフレームワークのナビゲーションリファレンスです。各セクションは、機能領域を実装している `core/net/weft/*.vr` モジュールに対応付けています。
 
 ## アーキテクチャピラミッド {#architectural-pyramid}
 
@@ -52,37 +51,39 @@ Weft（織り手の緯糸 *weft* — 経糸を織物に結びつける横糸に�
 |---|---|---|
 | `service` | `core/net/weft/service.vr` | `Service<Req,Resp>` + `Layer<Inner>` + `ServiceBuilder<S>` + `Identity` レイヤー。 |
 | `error` | `core/net/weft/error.vr` | `IntoResponse` プロトコル、`WeftError` 分類体系、`WeftErrorCategory`、`ExtractRejection`。 |
-| `response_ext` | `core/net/weft/response_ext.vr` | レスポンスビルダー: `resp_status`、`resp_text`、`resp_with_header`、`resp_with_body_text`、`resp_ok`。 |
+| `response_ext` | `core/net/weft/response_ext.vr` | 自由関数レスポンスビルダー: `resp_status`、`resp_ok`、`resp_text`、`resp_json`、`resp_not_found`、`resp_bad_request`、`resp_internal_error`、`resp_with_header`、`resp_with_body_text`、`resp_with_body_bytes`。 |
 | `handler` | `core/net/weft/handler.vr` | `WeftRequest`、`Handler` プロトコル、エクストラクタ（`PathParam<T>`、`QueryParam<T>`、`BodyBytes`、`BodyText`）、`ClosureHandler`。 |
 | `json_extractor` | `core/net/weft/json_extractor.vr` | 5つのゲート（content-type / サイズ上限 / UTF-8 / パース / マテリアライズ）を備えた `Json<T>` エクストラクタおよび `JsonDeserialize<T>` プロトコル。 |
 | `router` | `core/net/weft/router.vr` | 基数木ルータ: `route()`、`get()`、`post()`、`put()`、`delete()`、`patch()`、`nest()`、`fallback()`。 |
-| `transport` | `core/net/weft/transport.vr` | `TcpStream` に対するブランケット実装を備えた `WeftTransport` バイト全二重プロトコル。 |
-| `connection` | `core/net/weft/connection.vr` | コネクション単位の HTTP/1.1 パイプライン（keep-alive、chunked、ドレイン、`serve_http1`）。 |
+| `transport` | `core/net/weft/transport.vr` | `WeftTransport` バイト全二重プロトコル、`WeftReadError`、`WeftReadFuture<T>`、`read_until`、および `TcpStream` に対するブランケット実装。 |
+| `connection` | `core/net/weft/connection.vr` | コネクション単位の HTTP/1.1 パイプライン（keep-alive、チャンク入力、デッドライン、ドレイン、`serve_http1`）。 |
 | `listener` | `core/net/weft/listener.vr` | `Server<H>` および accept ループ、`ConnectionRunner` プロトコル、`PlainHttp1Runner`、`SO_REUSEPORT`、2フェーズシャットダウン。 |
-| `app` | `core/net/weft/app.vr` | `WeftApp.new(handler).bind(addr).serve()` およびスーパーバイザ統合用の `child_spec()`。 |
-| `tls` | `core/net/weft/tls.vr` | `TlsTransport` + `TlsHttp1Runner` + `Server<H>.serve_tls(cfg)`、暗号処理の重複なし。 |
+| `io_uring_accept` | `core/net/weft/io_uring_accept.vr` | `IoUringAcceptConfig`、`IoUringAcceptStrategy`、`BlockingAcceptStrategy`、`MultiShotAcceptStrategy`、`select_accept_strategy`。 |
+| `app` | `core/net/weft/app.vr` | `WeftApp.new(handler).bind(addr)` およびスーパーバイザ統合用の `child_spec()`。 |
+| `tls` | `core/net/weft/tls.vr` | `core.net.tls` を再利用する `TlsTransport` + `TlsHttp1Runner` + `Server<H>.serve_tls(cfg)`。 |
 | `http2` | `core/net/weft/http2.vr` | `Http2Limits`（Rapid-Reset 対策の厳格なデフォルト値）、`Http2cRunner`、`Server.serve_h2c()`。 |
-| `http3` | `core/net/weft/http3.vr` | `WeftQuicConfig`、`Http3WeftServer<H>`、耐量子ハイブリッド TLS デフォルト設定。 |
-| `h3` | `core/net/weft/h3.vr` | WebTransport / Datagrams / Multipath QUIC サーバアダプタ。 |
-| `h3_priority` | `core/net/weft/h3_priority.vr` | RFC 9218 Extensible Priorities — 緊急度 0..7 + incremental フラグ。 |
+| `http3` | `core/net/weft/http3.vr` | `WeftQuicConfig`、`Http3WeftServer<H>`、`emit_streaming_response`、耐量子ハイブリッド TLS デフォルト設定。 |
+| `h3` | `core/net/weft/h3.vr` | `WarpQuicConfig`、`WarpH3Server<H>`、`WarpRequestHandler<H>` — `core.net.h3.server` 上の HTTP/3 サーバアダプタ。 |
+| `h3_conversion` | `core/net/weft/h3_conversion.vr` | トランスポート非依存の HTTP/3 変換ヘルパー（`h3_to_weft_request`、`weft_to_h3_response`、`error_to_h3_response`）。 |
+| `h3_priority` | `core/net/weft/h3_priority.vr` | RFC 9218 Extensible Priorities — 緊急度 0..7 + incremental フラグ（`PrioritySlot`、`extract`、`header_is_valid`）。 |
 | `zero_rtt_gate` | `core/net/weft/zero_rtt_gate.vr` | `ZeroRttGateLayer` は早期データとしてマークされたリクエストにポリシーを適用します。拒否されたリクエストはデフォルトで HTTP 425 を受け取ります。転送されたリクエストは内部ハンドラのエラー型を保持します。 |
 | `websocket` | `core/net/weft/websocket.vr` | RFC 6455 完全ハンドシェイク、CONT 再構成、自動 PONG、Close エコー、`WsServer<H>`。 |
-| `rpc` | `core/net/weft/rpc.vr` | Connect-RPC（gRPC とワイヤ互換） — 17個のステータスコードおよび HTTP マッピング、`Router.rpc_unary()`。 |
+| `rpc` | `core/net/weft/rpc.vr` | Connect-RPC（gRPC とワイヤ互換） — 17個のステータスコードおよび HTTP マッピング、`rpc_unary()`。 |
 | `arena_pool` | `core/net/weft/arena_pool.vr` | ドロップ時リセットの RAII を備えたリクエスト単位のアリーナリース、CBGR（ケイパビリティ付き世代参照）による O(1) 世代無効化。 |
-| `bufpool` | `core/net/weft/bufpool.vr` | io_uring 登録済みバッファ最適化向けに設計されたバッファプール（ランタイムの登録済みバッファ組込み関数は未実装）。 |
-| `backpressure` | `core/net/weft/backpressure.vr` | `ConcurrencyLimitLayer`、`RateLimitLayer`、`LoadShedLayer`、`CoDelLayer`（滞在時間アドミッション）、テナント公平な WFQ。 |
+| `bufpool` | `core/net/weft/bufpool.vr` | Linux の `register_with_iouring` / `unregister_iouring` をサポートし、その他のターゲットではプレーンなプールスロットを使用する固定スロットバイトバッファプール（`BufferPool`、アフィン型 `BufferHandle`）。 |
+| `backpressure` | `core/net/weft/backpressure.vr` | `ConcurrencyLimitLayer`、`RateLimitLayer`、`LoadShedLayer`、`CoDelLayer`（滞在時間アドミッション）、テナント公平な `WfqLayer`。 |
 | `adaptive` | `core/net/weft/adaptive.vr` | `AdaptiveConcurrencyLayer` — Vegas アルゴリズムの移植。 |
 | `timeout` | `core/net/weft/timeout.vr` | `TimeoutLayer.ms(N)` によるリクエスト単位のデッドライン伝播。 |
 | `tracing` | `core/net/weft/tracing.vr` | W3C Trace Context 伝播、`TracingLayer`。 |
 | `metrics` | `core/net/weft/metrics.vr` | Prometheus テキスト形式レジストリ、標準的な RPS / レイテンシヒストグラム / 接続数メトリクス。 |
 | `metrics_otlp` | `core/net/weft/metrics_otlp.vr` | OTLP/gRPC + OTLP/HTTP+JSON プッシュエクスポータ、テールベースサンプリングフック、Exemplar 付与。 |
 | `health` | `core/net/weft/health.vr` | Liveness、登録された Readiness チェック、およびシャットダウントークン。 |
-| `refined_routes` | `core/net/weft/refined_routes.vr` | `PathRefinement<T>` およびファクトリ（`int_between`、`text_one_of`、`slug`）; 言語の篩システムへの橋渡し。 |
+| `refined_routes` | `core/net/weft/refined_routes.vr` | `PathRefinement<T>`、ファクトリ（`int_between`、`text_one_of`、`slug`）、およびエクストラクタ（`refined_path_int`、`refined_path_text`）。 |
 | `spiffe` | `core/net/weft/spiffe.vr` | `Principal`、`SpiffeAuthLayer<P>`（JWT / mTLS）、`TrustBundleProvider`。 |
 | `dst` | `core/net/weft/dst.vr` | 決定論的シミュレーションテスト（DST）プリミティブ — `TestClock`、`SeededRng`、`SimNetworkConfig`、`TaskSchedule`、`WeftSimulator`。 |
 | `wasm_filter` | `core/net/weft/wasm_filter.vr` | `WasmFilter.load_from_bytes` は最小ヘッダ長と Wasm マジックナンバーを検査します。レイヤーは呼び出し回数をカウントし、エラー型を保持したまま各リクエストを内部ハンドラへ転送します。モジュールの実行およびリソース上限制御は利用できません。 |
 
-**合計:** 32個の weft モジュール、加えて `core/net/proxy/` — L7 リバースプロキシキット（下記参照）。
+**合計:** `core/net/weft/mod.vr` から再エクスポートされる 33 個の weft サブモジュール、加えて `core/net/proxy/` — L7 リバースプロキシキット（下記参照）。
 
 ## Liveness と Readiness {#liveness-and-readiness}
 
@@ -105,45 +106,23 @@ Weft（織り手の緯糸 *weft* — 経糸を織物に結びつける横糸に�
 
 ## 20行で書く Hello World {#hello-world-in-20-lines}
 
-:::note{title="`Response.ok(...)` は存在せず、ライブラリ内でも一切使用されていませんでした"}
-
-確認済み: `Response.ok` は `core/` 内のどこにも存在せず、この型の構築コード自体も一切存在しません。
-
-```
-grep -rl 'Response\.ok' core/ --include='*.vr' | wc -l      # 0
-grep -rl 'Response\.new(' core/ --include='*.vr' | wc -l    # 0
-```
-
-`core/net/http.vr` は `Response` をビルダーとして宣言しており（`new(status)`、`.status()`、`.body(List<Byte>)`、`.header()`）、`Response.new(StatusCode.ok())` はコンパイルできます。
-
-この乖離が見過ごされていた理由も述べておく価値があります。`core/` 内のどこも `http.Response` を構築していないのです。型は宣言されており、weft ハンドラはシグネチャでそれを受け渡していますが、実際に構築するコードパスがなかったため、コンパイル結果がこのページと矛盾することがありませんでした。`core/net/weft/app.vr` のドキュメントコメントにも同じ誤りがあり、3つ目の表記（`Response.text(...)`、これも存在しない）が使われています。
-
-:::
-
-
 ```verum
 @runtime(work_stealing)
-mount core.net.weft.{Router, Method, WeftApp, WeftRequest};
-mount core.net.http.{Request, Response, StatusCode};
+mount core.net.weft.{Router, Method, WeftApp, WeftRequest, resp_ok, resp_text};
+mount core.net.http.{Response, StatusCode};
 
-async fn hello() -> Response {
-    // `Response.ok(body)` ではありません — そのコンストラクタは存在しません。この型は
-    // ビルダーです: `new(status)`、次に `.status()`、`.body(List<Byte>)`、
-    // および `.header(name, value)`。`StatusCode.ok()` が 200 です。
-    Response.new(StatusCode.ok())
+async fn hello(_req: WeftRequest) -> Response {
+    // `resp_ok()` および `resp_text(...)` は `core.net.weft.response_ext` にあり、
+    // `Response.new(StatusCode.ok())` をラップします。
+    resp_ok()
 }
 
-// パスパラメータはシグネチャ内で分解束縛するのではなくリクエストから読み取ります:
-// `PathParam(name): PathParam<Text>` のようなパターンは axum スタイルの
-// エクストラクタであり、Verum ではパースされません — パラメータには
-// タプルバリアントパターンではなく識別子を取ります。`WeftRequest` がキャプチャを保持し、
-// `path_param` / `path_param_int` / `query_param` を提供します。
+// パスパラメータは `WeftRequest`（`path_param`、`path_param_int`、`query_param`）または
+// `core.net.weft.handler` のヘルパーエクストラクタ（`path_text`、`path_int`）から読み取ります。
 async fn echo_name(req: WeftRequest) -> Response {
     match req.path_param(&"name") {
-        Maybe.Some(name) =>
-            Response.new(StatusCode.ok()).body(f"Hello, {name}!".into_bytes()),
-        Maybe.None =>
-            Response.new(StatusCode.ok()).body("no name".into_bytes()),
+        Maybe.Some(name) => resp_text(f"Hello, {name}!"),
+        Maybe.None       => resp_text("no name"),
     }
 }
 
@@ -152,11 +131,7 @@ async fn main() {
         .route("/", Method.Get, hello)
         .route("/hello/:name", Method.Get, echo_name);
 
-    // `bind` は `Result<Server<_>, Text>` を返します — アドレス使用中は
-    // ここではパニックではなく通常のエラーです — そのため `Result` ではなく
-    // `Server` 上にある `serve` を呼ぶ前にアンラップします。
-    // 失敗し得る2つのステップがあり、両方のエラーは `Text` です: `bind` は
-    // アドレス使用中で失敗し得て、`serve` は accept ループで失敗し得ます。
+    // `bind` は `Result<Server<H>, Text>` を返します — `serve` を呼ぶ前にアンラップします。
     let outcome = match WeftApp.new(app).bind("0.0.0.0:8080") {
         Result.Ok(server) => server.serve().await,
         Result.Err(e)     => Result.Err(e),
@@ -169,19 +144,13 @@ async fn main() {
 
 :::note{title="Weft ハンドラが返す `Response` の実体"}
 
-weft 独自のものではなく、`core/net/weft/mod.vr` が再エクスポートしています。
+`core/net/weft/mod.vr` は `core.net.http` を再エクスポートしています。
 
 ```verum
 public mount core.net.http.{Response, StatusCode, Method, Headers, Version};
 ```
 
-したがってビルダーは `core/net/http.vr` のもの（`new(status)`、`status(code)`、`body(bytes)`、`header(name, value)`、200 には `StatusCode.ok()`）です。`ok(body)` も `text(body)` も存在しません — `core/net/weft/app.vr` 自身のドキュメントコメントも後者を使おうとしていますが、それも定義されていません。テキストボディ付きの 200 は次のようになります。
-
-```verum
-Response.new(StatusCode.ok()).body(text.into_bytes())
-```
-
-HTTP/3 ページにある `H3Response.ok(body)` と混同しないでください。あちらは実在し（`core/net/h3/request.vr:139`）、`List<Byte>` を受け取ります。同じ単語ですが別の型であり、ショートカットを持つのは片方だけです。
+レスポンスの構築には、`core.net.http.Response` のビルダーメソッド（`Response.new(status)`、`.status(code)`、`.body(bytes)`、`.header(name, value)` と `StatusCode.ok()`）か、`core.net.weft.response_ext` の自由関数（`resp_ok()`、`resp_text(body)`、`resp_json(body)`、`resp_status(status)`、`resp_with_header`、`resp_with_body_text`、`resp_with_body_bytes`）のいずれかを使用してください。`Response` 自体には `Response.ok(...)` や `Response.text(...)` といった静的コンストラクタはありません。`List<Byte>` を受け取る別個の HTTP/3 レスポンス型である `core.net.h3.request` の `H3Response.ok(body)` と混同しないでください。
 :::
 
 ## DI、バリデーション、エラー処理を備えた REST API {#rest-api-with-di-validation-errors}
@@ -190,9 +159,8 @@ HTTP/3 ページにある `H3Response.ok(body)` と混同しないでくださ�
 @runtime(work_stealing)
 mount core.net.weft.*;
 mount core.runtime.{SupervisorHandle, ChildSpec};
-// `SupervisorConfig` は `SupervisorHandle.root` のパラメータ型であり、
-// `core/runtime/mod.vr` はそれを再エクスポートしていません — ファイルサブモジュールが
-// 解決できる唯一のパスです。
+// `SupervisorConfig` は `SupervisorHandle.root` のパラメータ型です。
+// `core.runtime.supervisor` からマウントします。
 mount core.runtime.supervisor.{SupervisorConfig};
 mount core.database.postgres.{PgAdapter, PgConfig};
 
@@ -209,8 +177,8 @@ type ApiError is
 implement IntoResponse for ApiError {
     fn into_response(self) -> Response {
         match self {
-            ApiError.NotFound     => resp_not_found(),
-            // `resp_bad_request()` は引数をとりません — ボディは
+            ApiError.NotFound      => resp_not_found(),
+            // `resp_bad_request()` は引数をとりません。ボディは
             // `resp_with_body_text` で付与します。
             ApiError.Validation(m) => resp_with_body_text(resp_bad_request(), m),
             _                      => resp_internal_error(),
@@ -218,43 +186,40 @@ implement IntoResponse for ApiError {
     }
 }
 
-async fn get_user(PathParam(id): PathParam<UserId>)
+async fn get_user(req: WeftRequest)
     -> Result<Json<User>, ApiError>
     using [Database]
 {
-    // `find_user` は狭義の `Database` コンテキスト（query / execute / begin /
-    // commit / rollback / is_connected）上に構築する独自のヘルパです —
-    // ドメインクエリはその一部ではありません。
+    let raw_id = match req.path_param_int(&"id") {
+        Maybe.Some(n) if n >= 1 => n,
+        _ => return Result.Err(ApiError.Validation("id must be >= 1")),
+    };
+    let id: UserId = raw_id;
     let user = find_user(id)
         .map_err(|e| ApiError.Internal(f"{e}"))?;
     match user {
-        Some(u) => Ok(Json { inner: u }),
-        None    => Err(ApiError.NotFound),
+        Maybe.Some(u) => Result.Ok(Json { inner: u }),
+        Maybe.None    => Result.Err(ApiError.NotFound),
     }
 }
 
 async fn main() using [Config] {
     // `layer` は `Router` ではなく `ServiceBuilder` に属します: ルータが
-    // 最内部のサービスであり、ビルダーがそれをラップします。`core/net/weft/service.vr`
-    // および `timeout.vr` の例を参照してください。
+    // 最内部のサービスであり、ビルダーがそれをラップします。
     let router = Router.new()
         .route("/users/:id", Method.Get, get_user);
 
     let app = ServiceBuilder.new(router)
         .layer(TracingLayer.new())
         .layer(TimeoutLayer.ms(5000))
-        .layer(RateLimitLayer.new(1000, 100))     // rps, burst — 2つの Int
-        .layer(SpiffeAuthLayer.jwt(Config.get_or("jwt.secret", "")))
+        .layer(RateLimitLayer.new(1000, 100))     // rps, burst
+        .layer(SpiffeAuthLayer.jwt(load_trust_bundles()))
         .build();
 
-    // `Supervisor` はプロトコルであり、実装する型はありません —
-    // `SupervisorHandle` が具象型です。ツリーの最上位には `root`、
-    // サブツリーには `new` を使用します。
+    // `SupervisorHandle` が具象スーパーバイザハンドルです（ツリーの最上位には `root`、
+    // サブツリーには `new` を使用します）。
     let root = SupervisorHandle.root(SupervisorConfig.one_for_one("api"));
 
-    // 起動関数は spec ではなく `supervise` に属します: ChildSpec は
-    // 再起動ポリシー、タイムアウト、優先度を保持し、ファクトリが
-    // 呼び出しのもう一方の半分となります。
     root.supervise(
         || PgAdapter.connect(&PgConfig.new(
                Config.get_or("db.host", "localhost"),
@@ -266,10 +231,6 @@ async fn main() using [Config] {
         ChildSpec.permanent("db"),
     ).await?;
     root.supervise(
-        // `bind` は `Result<Server<H>, Text>` を返し、`serve` は
-        // `Server` のメソッドであるため、結果を最初にアンラップします —
-        // `?.` ではなく `let` を使います: `?.` はオプショナルチェーン演算子であり、
-        // `Maybe` を通じて解決され、`Result` に対してはノーオペレーションになります。
         || {
             let server = WeftApp.new(app).bind("0.0.0.0:8080")?;
             server.serve()
@@ -283,25 +244,31 @@ async fn main() using [Config] {
 
 ## 5つの際立った機能 {#five-distinguishing-capabilities}
 
-これら5つのアーキテクチャの柱は他のエコシステムにも個々には存在しますが、**それらの交点は他のどこにも存在しません**。
+これら 5 つのアーキテクチャの柱が 1 つのサーバフレームワークに統合されています。
 
 ### 1. 篩型ルート {#1-refinement-typed-routes}
 
+`core.net.weft.refined_routes` は `PathRefinement<T>`、ファクトリコンストラクタ（`int_between`、`text_one_of`、`slug`）、および検査済みエクストラクタ（`refined_path_int`、`refined_path_text`）を用いて URL キャプチャの抽出を Verum の篩型へ橋渡しします。
+
 ```verum
+mount core.net.weft.{
+    WeftRequest, Response, ExtractRejection,
+    text_one_of, int_between, refined_path_text, refined_path_int,
+};
+
 type ValidApiVersion is Text where |s| { s == "v1" || s == "v2" || s == "v3" };
 type UserId is Int where |n| { n >= 1 && n <= 1_000_000_000 };
 
-async fn get_user(
-    PathParam(version): PathParam<ValidApiVersion>,
-    PathParam(id): PathParam<UserId>,
-) -> Json<User> {
-    // SMT ソルバは version が v1/v2/v3 のいずれかであり、
-    // id が [1, 10^9] の範囲内であることをすでに証明済みです。防御的チェックは
-    // 証明可能に不要となり、unwrap() スタイルのパニックは構造的に不可能になります。
+async fn get_user(req: WeftRequest) -> Result<Response, ExtractRejection> {
+    let ver_rule = text_one_of("version", ["v1", "v2", "v3"]);
+    let id_rule  = int_between("id", 1, 1_000_000_000);
+    let version: ValidApiVersion = refined_path_text(&req, &ver_rule)?;
+    let id: UserId               = refined_path_int(&req, &id_rule)?;
+    // 抽出が完了すると、`ValidApiVersion` と `UserId` に依存する下流コードは
+    // 篩述語を静的に満たします。
+    serve_user(version, id).await
 }
 ```
-
-新しいバージョンを含めるように `ValidApiVersion` を拡張し忘れた場合、古いエンドポイント `/api/v4/...` は本番環境での 4xx ではなく**コンパイル時**に失敗します。
 
 ### 2. 計算特性型付きミドルウェア {#2-effect-typed-middleware}
 
@@ -319,15 +286,15 @@ async fn get_user(
 
 プールは取得された各スロットに対して1つのアフィンな `BufferHandle` を発行します。ハンドルを別の束縛に代入するとリースが移動します。スロットを検査したり書き込んだりするにはハンドルを借用します。所有者がスコープを抜けると、スロットは再び利用可能になります。
 
-`BufferHandle.slot()` は割り当て内のバイトオフセットと長さを返します。`handle.write_at(data)` は入力スライスからスロットの先頭へコピーし、スロット長を上限としてコピーしたバイト数を返します。これはハンドルへの共有参照を受け取ります。呼び出し側はコピー後に入力を再利用または変更できます。`build_iovecs()` はオフセットの昇順でスロットごとに1つの記述子を返します。それらの記述子を使用する I/O が完了するまでプールを生存させておいてください。Linux では、プールを解放する前に同じドライバから固定バッファの登録を解除してください。
+`BufferHandle.slot()` は割り当て内のバイトオフセットと長さを返します。`handle.write_at(data)` は入力スライスからスロットの先頭へコピーし、スロット長を上限としてコピーしたバイト数を返します。これはハンドルへの共有参照を受け取ります。呼び出し側はコピー後に入力を再利用または変更できます。`build_iovecs()` はオフセットの昇順でスロットごとに1つの記述子を返します。それらの記述子を使用する I/O がアクティブな間はプールを生存させておいてください。Linux では、プールを解放する前に同じドライバから固定バッファの登録を解除してください。
 
 ### 4. ルートアーキテクチャとしてのスーパービジョンツリー {#4-supervision-tree-as-the-root-architecture}
 
-`core.runtime.supervisor` は型安全な `ChildSpec` API とともに完全な OTP 戦略（OneForOne / OneForAll / RestForOne）を提供します。BEAM エコシステム以外では、このような仕組みを提供するサーバフレームワークは他にありません — Tokio / Hyper / Seastar / Netty は Tokio の `JoinError::Panic` と手動処理に頼っています。（意図的に Rust 表記を用いています — この文は Verum ではなく他エコシステムの API についての記述です。Verum 自身のバリアントは `JoinError.Panicked` です。）
+`core.runtime.supervisor` は型安全な `ChildSpec` API とともに完全な OTP 戦略（OneForOne / OneForAll / RestForOne）を提供します。BEAM エコシステム以外では、ほとんどのサーバフレームワークが手動のパニックリカバリに頼っています（Rust の Tokio における `JoinError::Panic` など。Verum 自身のバリアントは `JoinError.Panicked` です）。
 
 ### 5. ナーサリースコープのコネクション {#5-nursery-scoped-connections}
 
-コネクションは `core.async.nursery` です。関連するすべてのタスク（リーダー、ライター、ハートビート、ストリームごとの多重化）はその子タスクとなります。キャンセルツリーにより、構造上、切り離されたタスクがコネクションより長く生存することはあり得ません。
+コネクションは `core.async.nursery` です。関連するすべてのタスク（リーダー、ライター、ハートビート、ストリームごとの多重化）はその子タスクとなります。キャンセルツリーにより、切り離されたタスクがコネクションより長く生存することを構造上防ぎます。
 
 ## パフォーマンス目標 {#performance-targets}
 
@@ -367,7 +334,7 @@ fn main() {
 }
 ```
 
-`core/net/tcp.vr` と io-engine 非同期レイヤーを経由する完全な Weft スタックは、現在 AOT のみを経由します。Tier-0 のシステムコールエミュレーション（`syscall_raw` を介した `accept4`、`read`、`write`）は未実装です。
+`core/net/tcp.vr` と io-engine 非同期レイヤーを経由する完全な Weft スタックは AOT コンパイルを通じて実行されます。Tier-0 のシステムコールエミュレーション（`syscall_raw` を介した `accept4`、`read`、`write`）は利用できません。
 
 ## 関連ドキュメント {#related-documentation}
 

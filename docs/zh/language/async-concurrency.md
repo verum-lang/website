@@ -4,7 +4,7 @@ title: 异步与并发
 description: "Verum 文档：异步与并发。"
 locale: "zh"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "d81ceb86eecf76a9"
+canonicalSha256: "c479ce3fcb461abc"
 slug: "/zh/docs/language/async-concurrency"
 ---
 
@@ -43,14 +43,14 @@ fn main() {
 | 被 await 的表达式 | 驱动完成的机制 |
 |---|---|
 | 实现 `Future` 的显式值 | 其 `poll` 方法返回 `Poll.Pending` 或 `Poll.Ready(value)`；`.await` 产出所声明的 `Output`。 |
-| 由 `spawn` 关键字推断出的句柄 | 派生任务完成，在当前关键字路径上产出其主体结果。 |
+| 由 `spawn` 关键字推断出的句柄 | 派生任务完成，产出其主体结果。 |
 | 直接调用 `async fn` | 立即计算得到的结果；调用本身不会创建 future。 |
 
 显式协议声明在 `core.async.future` 中。其 `Output` 是一个关联类型，因此 future 可以产出标量、记录类型或 `Result<T, E>`。`Poll.Ready(Result.Err(error))` 表示该 future 已完成并带有错误；它与 `Poll.Pending` 不同。
 
 来自归档模块且其 `Output` 经由泛型或重命名类型别名展开的所有权型 future（例如产出 `IoResult<Int>` 的 `WriteFuture<TcpStream>`）会在 `.await` 处直接解析其所有权输出布局；而跨挂起或返回边界携带借用引用的 future 会被借用检查（`E312`）拒绝。
 
-**已知限制：** 在已验证的所有权包装器之外，任意嵌套泛型 future 输出和自定义关联类型组合仍需在你的应用程序所使用的执行模式下验证。
+**已知限制：** 在已验证的所有权包装器之外，任意嵌套泛型 future 输出和自定义关联类型组合需要在你的应用程序所使用的执行模式下验证。
 
 ## `spawn` {#spawn}
 
@@ -67,9 +67,9 @@ let handle = spawn { fetch(url).await };
 
 句柄完成机制与显式 `Future.poll` 机制独立于直接 `async fn` 调用的立即降级之外。
 
-标准库中的 `core.async.task.JoinHandle<T>` 将 `Future.Output` 声明为 `Result<T, JoinError>`。关键字的任务表示与这个库记录类型目前尚未共享同一套受检查的完成路径：由关键字推断得到的句柄可以直接产出 `T`。库类型注解既不保证支持取消，也不会插入 join-error 层。关于其区别——尤其是当 `T` 本身也是 `Result` 时——请参阅[任务结果边界](/zh/docs/cookbook/async-basics#task-results-and-join-errors)。
+标准库中的 `core.async.task.JoinHandle<T>` 将 `Future.Output` 声明为 `Result<T, JoinError>`。关键字的任务表示与这个库记录类型并不共享同一套受检查的完成路径：由关键字推断得到的句柄可以直接产出 `T`。库类型注解既不保证支持取消，也不会插入 join-error 层。关于其区别——尤其是当 `T` 本身也是 `Result` 时——请参阅[任务结果边界](/zh/docs/cookbook/async-basics#task-results-and-join-errors)。
 
-**已知限制：** 对同一个句柄进行两次 await 目前会被接受。不要依赖检查器来强制执行单消费者句柄纪律。在收集任务结果时，请按值消耗句柄。
+**已知限制：** 对同一个句柄进行两次 await 会被接受。不要依赖检查器来强制执行单消费者句柄纪律。在收集任务结果时，请按值消耗句柄。
 
 ### 上下文转发 {#context-forwarding}
 
@@ -122,9 +122,9 @@ async fn main() {
 
 使用 `biased` 时，每轮扫描都会从第一个分支开始。否则，选择会随机挑选一个起始分支并循环访问各分支。随机顺序不提供确定性的公平性或延迟保证。
 
-具名 future 以及通过字段或引用访问的 future 会被借用：`poll` 所做的修改（包括替换接收者）对其所有者依然可见。临时 future 归属于本次 `select`。它们的清理会在所选分支体执行之前运行，而被丢弃的就绪结果会使用其声明的输出类型进行清理。不受支持的所有权元数据会被拒绝；该清理路径尚不支持递归的拥有型声明图。
+具名 future 以及通过字段或引用访问的 future 会被借用：`poll` 所做的修改（包括替换接收者）对其所有者依然可见。临时 future 归属于本次 `select`。它们的清理会在所选分支体执行之前运行，而被丢弃的就绪结果会使用其声明的输出类型进行清理。不受支持的所有权元数据会被拒绝；该清理路径不支持递归的拥有型声明图。
 
-**执行限制：** 驱动器在 pending 扫描之间进行协作式让步，目前尚不会挂起等待就绪通知。阻塞的 `poll` 方法会阻塞驱动器，而永久处于 pending 状态的 `select` 会持续轮询。对于通用的可扩展异步执行，仍然需要完整的异步状态机降级与 reactor 集成。
+**执行限制：** 驱动器在 pending 扫描之间进行协作式让步，不会挂起等待就绪通知。阻塞的 `poll` 方法会阻塞驱动器，而永久处于 pending 状态的 `select` 会持续轮询。对于通用的可扩展异步执行，需要完整的异步状态机降级与 reactor 集成。
 
 ## `nursery` —— 结构化并发 {#nursery-structured-concurrency}
 
@@ -157,14 +157,14 @@ public async fn recover_step() -> Int {
 | 选项 | 可接受的源码类型或值 | 解释器行为 |
 |---|---|---|
 | `timeout` | `Duration` 或整数毫秒 | 整数用于设定以毫秒为单位的单调截止时间。超时会在协作式挂起点中断处于 pending 状态的子任务，并在它们退出后报告 `NurseryError.Timeout`。 |
-| `max_tasks` | `Int` | 记录配置的上限。当前调度器可能会启动更多任务。 |
+| `max_tasks` | `Int` | 记录配置的上限。解释器调度器可能会启动更多任务。 |
 | `on_error` | `cancel_all`、`wait_all`、`fail_fast` | 记录错误处理策略。在主体结束时，解释器会等待所有子任务，包括某任务失败后剩余的同级任务。默认值为 `cancel_all`。 |
 
 ### 完成与恢复 {#completion-and-recovery}
 
 成功完成的 `nursery` 会返回其主体的值。当子任务发生失败时，父任务会收到一个 `NurseryError`。`recover` 块可以返回一个与主体类型相同的替代值。没有 `recover` 块的 `nursery` 会向上传播该失败。从子任务逃逸出的源码 `throw 37` 会呈现为带有消息 `unhandled exception: 37` 的 `NurseryError.Panic`。
 
-超时会记录在调度器观测到过期时有多少直接子任务处于 pending 状态、以及有多少已成功完成。阻塞自身线程或捕获中断的任务可能会延长等待时间。主体原有的异常会在清理后保留。`on_cancel` 语法仍需要调度器对外部取消的支持。
+超时会记录在调度器观测到过期时有多少直接子任务处于 pending 状态、以及有多少已成功完成。阻塞自身线程或捕获中断的任务可能会延长等待时间。主体原有的异常会在清理后保留。`on_cancel` 语法需要外部调度器的取消支持，而该支持在解释器中不可用。
 
 ## 生成器：`fn*` 与 `async fn*` {#generators-fn-and-async-fn}
 
@@ -224,11 +224,12 @@ for_await_loop = 'for' , 'await' , pattern , 'in' , expression
 ## `join` / `try_join` {#join-tryjoin}
 
 ```verum
-let (a, b, c) = join(fetch(u1), fetch(u2), fetch(u3)).await;
+let (a, b)    = join(fetch(u1), fetch(u2)).await;
+let (a, b, c) = join3(fetch(u1), fetch(u2), fetch(u3)).await;
 let (a, b)    = try_join(fetch(u1), fetch(u2)).await?;
 ```
 
-`join` 等待全部任务完成；`try_join` 会在第一个 `Err` 出现时快速失败。
+`join`、`join3`、`join4`、`join5` 和 `join_all` 等待所有 future 完成；`try_join`、`try_join3` 和 `try_join_all` 会在第一个 `Err` 出现时快速失败。
 
 ## 通道 {#channels}
 
@@ -258,11 +259,13 @@ consume(rx).await
 ## 原子操作 {#atomics}
 
 ```verum
+mount core.sync.atomic.{AtomicInt, MemoryOrdering};
+
 let counter = AtomicInt.new(0);
-counter.fetch_add(1, MemoryOrder.SeqCst);
+counter.fetch_add(1, MemoryOrdering.SeqCst);
 ```
 
-`sync.atomic` 暴露了带有显式内存序（`Relaxed`、`Acquire`、`Release`、`AcqRel`、`SeqCst`）的标准原子类型。
+`core.sync.atomic` 暴露了带有显式内存序（`Relaxed`、`Acquire`、`Release`、`AcqRel`、`SeqCst`）的标准原子类型。
 
 ## Mutex / RwLock {#mutex-rwlock}
 
@@ -270,7 +273,7 @@ counter.fetch_add(1, MemoryOrder.SeqCst);
 
 守卫通过 `Deref` 提供对其受保护值的访问。访问权限与资源生命周期是两个不同的契约：通过守卫成功读取值，并不说明丢弃（drop）它就一定会解锁互斥锁。
 
-**已知限制：** 两个后端中的守卫生命周期目前均不完整。解释器可能在守卫仍处于作用域内时就报告互斥锁已解锁；原生代码清理则可能在退出作用域后仍保持锁持有状态。在使用守卫期间以及释放时都请验证所有权状态；通用的原生 RAII 与取消清理尚未建立。请参阅[引用与资源生命周期](/zh/docs/language/references#resource-lifetime)。
+**已知限制：** 两个后端中的守卫生命周期均不完整。解释器可能在守卫仍处于作用域内时就报告互斥锁已解锁；原生代码清理则可能在退出作用域后仍保持锁持有状态。在使用守卫期间以及释放时都请验证所有权状态；通用的原生 RAII 与取消清理并未确立。请参阅[引用与资源生命周期](/zh/docs/language/references#resource-lifetime)。
 
 ## 工作窃取执行器 {#work-stealing-executor}
 
@@ -295,15 +298,17 @@ async_worker_threads = 0          # 自动确定工作线程数
 ### 带有限并发的扇出 / 扇入 {#fan-out-fan-in-with-bounded-concurrency}
 
 ```verum
+mount core.async.semaphore.AsyncSemaphore;
+
 async fn process_bounded<T, U>(items: List<T>, workers: Int,
                                f: fn(T) -> Future<Output=U>) -> List<U>
 {
-    let sem = Shared.new(Semaphore.new(workers));
+    let sem = Shared.new(AsyncSemaphore.new(workers));
     nursery(on_error: cancel_all) {
         let handles: List<_> = items.into_iter().map(|item| {
             let sem = sem.clone();
             spawn async {
-                let _permit = sem.acquire().await;
+                let _permit = sem.acquire().await.unwrap();
                 f(item).await
             }
         }).collect();

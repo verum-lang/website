@@ -1,18 +1,20 @@
 ---
 sidebar_position: 8
 title: "Conexión — tubería HTTP/1.1"
-description: "Bucle keep-alive HTTP/1.1 por conexión con codificación de transferencia fragmentada, límite de tamaño de carga útil, negociación de cierre de conexión consciente del drenado y cancelación en cada lectura."
+description: "Bucle keep-alive HTTP/1.1 por conexión con decodificación fragmentada de entrada, plazos límite por fase, límite de tamaño de carga útil, negociación de cierre de conexión consciente del drenado y cancelación en cada lectura."
 locale: "es"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "76458da1830d7462"
+canonicalSha256: "858215eb25ad2d8e"
 slug: "/es/docs/stdlib/net/weft/connection"
 ---
 
 # `core.net.weft.connection` {#core-net-weft-connection}
 
 Tubería HTTP/1.1 por conexión. Una única tarea lanzada impulsa un flujo
-TCP / TLS / vsock / UDS a través del bucle keep-alive hasta que el cliente
-cierra, el listener drena o se activa el token de cancelación.
+`WeftTransport` (TCP plano, TCP envuelto en TLS o un transporte personalizado)
+a través del bucle keep-alive mientras llegan solicitudes, saliendo cuando el
+cliente cierra, el listener drena, vence un plazo límite o se activa el token de
+cancelación.
 
 Fuente: `core/net/weft/connection.vr`.
 
@@ -20,9 +22,14 @@ Fuente: `core/net/weft/connection.vr`.
 
 ```verum
 public type ConnectionConfig is {
-    max_request_size: Int,           // por defecto 1 MiB
-    read_buffer_capacity: Int,       // por defecto 16 KiB
-    keep_alive: Bool,                // por defecto true
+    max_request_size: Int,                  // por defecto 1 MiB
+    read_buffer_capacity: Int,              // por defecto 16 KiB
+    keep_alive: Bool,                       // por defecto true
+    header_deadline_ms: Int,                // por defecto 5_000 (0 desactiva)
+    body_deadline_ms: Int,                  // por defecto 30_000 (0 desactiva)
+    idle_deadline_ms: Int,                  // por defecto 60_000 (0 desactiva)
+    pool: Maybe<Shared<BufferPool>>,        // por defecto Maybe.None
+    arena_pool: Maybe<Shared<ArenaPool>>,   // por defecto Maybe.None
 };
 
 implement ConnectionConfig {
@@ -31,13 +38,23 @@ implement ConnectionConfig {
             max_request_size: 1 * 1024 * 1024,
             read_buffer_capacity: 16 * 1024,
             keep_alive: true,
+            header_deadline_ms: 5_000,
+            body_deadline_ms: 30_000,
+            idle_deadline_ms: 60_000,
+            pool: Maybe.None,
+            arena_pool: Maybe.None,
         }
     }
+
+    public fn with_pool(self, pool: Shared<BufferPool>) -> ConnectionConfig;
+    public fn with_arena_pool(self, arena_pool: Shared<ArenaPool>) -> ConnectionConfig;
 }
 ```
 
-Las anulaciones a nivel de listener fluyen a través de
-`ListenerConfig.connection`.
+Las anulaciones a nivel de listener fluyen a través de `ListenerConfig.connection`.
+Activar `with_pool` concede una ranura `BufferHandle` por mensaje y refleja las
+lecturas entrantes en ese bloque; activar `with_arena_pool` concede un
+`ArenaLease` por solicitud cuya arena se reinicia al descartarse.
 
 ## `serve_http1` — el punto de entrada de la tubería {#servehttp1-the-pipeline-entry-point}
 
@@ -48,7 +65,7 @@ public async fn serve_http1<T: WeftTransport, S: Handler>(
     app: &S,
     token: CancellationToken,
     draining: Shared<AtomicBool>,
-    config: ConnectionConfig,
+    mut config: ConnectionConfig,
 ) -> Result<(), ConnError>;
 ```
 
@@ -58,27 +75,40 @@ HTTP/1.1 toma prestado ese manejador a lo largo de cada solicitud.
 Comportamiento:
 
 1. **Comprobación de token** al inicio de cada iteración del bucle. Si está
-   cancelado, devuelve `Err(Cancelled)`.
+   cancelado, devuelve `Result.Err(ConnError.Cancelled)`.
 2. **Comprobación de drenado** — si la bandera `draining` a nivel de listener
-   está activa, la respuesta siguiente se marca con `Connection: close` y el
-   bucle sale después del mensaje.
-3. **Lectura de la solicitud** — acumula bytes hasta que el analizador declara
-   `Done { consumed, body_len, body_start }` o `Error`.
+   está activa, se desactiva keep-alive para el siguiente mensaje de modo que la
+   respuesta se marca con `Connection: close` y el bucle sale tras escribirla.
+3. **Lectura de la solicitud** — acumula bytes mediante `read_until` con el
+   plazo límite de fase activo (`header_deadline_ms` en la primera solicitud;
+   `idle_deadline_ms` antes del primer byte de solicitudes keep-alive
+   posteriores, cambiando a `header_deadline_ms` al llegar el primer byte) y
+   alimenta `HttpParser` para obtener
+   `ParseProgress.Done { consumed, body_len, body_start }` o `ParseProgress.Error`.
+   Superar `max_request_size` devuelve `413` (`ConnError.TooLarge`); el
+   vencimiento de un plazo límite devuelve `408` (`ConnError.ReadTimeout`).
 4. **Marca de tiempo de permanencia** — registra `x-weft-submitted-at` (ms) para
    que la capa de admisión CoDel pueda calcular el tiempo en cola aguas abajo.
    Cualquier valor suministrado por el cliente se preserva como
    `x-weft-submitted-at-client` para detectar intentos de inyección.
-5. **Lectura del cuerpo** — content-length o fragmentado (chunked). Tope estricto
-   en `max_request_size`. El truncamiento devuelve 413.
-6. **Despacho** a `app.handle(request)`. Éxito o error renderizado mediante
-   `IntoResponse`.
+5. **Lectura del cuerpo** — content-length o fragmentado (chunked) bajo
+   `body_deadline_ms`. Tope estricto en `max_request_size`. Los cuerpos
+   excedidos devuelven `413` (`ConnError.TooLarge`), los fragmentos malformados
+   devuelven `400` (`ConnError.Parse`) y los tiempos de espera agotados del
+   cuerpo devuelven `408` (`ConnError.ReadTimeout`).
+6. **Despacho** a `app.handle(request)` dentro de una barrera de pánico
+   `try ... recover`. Los errores del manejador se renderizan mediante
+   `IntoResponse`; un pánico del manejador produce un `500 Internal Server Error`
+   genérico con `Connection: close` sin reproducir la carga útil del pánico.
 7. **Marcado** de `Connection: keep-alive` o `Connection: close` en la
    respuesta en función de la versión HTTP, la cabecera `Connection` de la
-   solicitud, la configuración del servidor y el estado de drenado.
-8. **Escritura de la respuesta** — tolerante a escrituras parciales; reintenta
-   hasta vaciar completamente el búfer. Los errores de E/S devuelven `Err(Io)`.
+   solicitud, la configuración del servidor, la recuperación de pánico y el
+   estado de drenado.
+8. **Escritura de la respuesta** — serializa la trama de respuesta en `List<Byte>`
+   y la envía mediante `stream.write_frame(out).await`. Los errores de E/S
+   devuelven `Result.Err(ConnError.IoFailed(e))`.
 9. **Bucle o retorno** — `KeepAlive.Continue` mantiene la conexión;
-   `KeepAlive.Close` sale.
+   `KeepAlive.Close` sale limpiamente con `Result.Ok(())`.
 
 ## `ConnError` — errores tipados del bucle de conexión {#connerror-typed-connection-loop-errors}
 
@@ -114,7 +144,7 @@ instrumentar cada capa intermedia.
 
 La decodificación fragmentada (chunked) de entrada pasa por `ChunkedDecoder` de
 `core.net.http_parser`. El decodificador recibe porciones del búfer acumulado y
-emite:
+emite variantes de `ChunkProgress`:
 
 - `ChunkOutput { consumed, data_start, data_len }` por cada carga útil de
   fragmento (la conexión añade `data_len` bytes al búfer de salida del cuerpo);
@@ -123,15 +153,14 @@ emite:
 - `ChunkNeedMore` cuando se necesitan más bytes (la conexión lee más del flujo
   y vuelve a alimentar al decodificador);
 - `ChunkErr(error)` ante una violación de protocolo — la conexión escribe una
-  respuesta 400 y devuelve el error.
+  respuesta 400 y devuelve `ConnError.Parse(error)`.
 
 El tope estricto sobre el tamaño total del cuerpo decodificado es
 `max_request_size`. Un cliente malicioso o defectuoso no puede agotar la memoria
 enviando fragmentos indefinidamente.
 
-La fragmentación de salida (transmisión en flujo de respuestas del lado del
-servidor) sigue actualmente un flujo de longitud de contenido fija; la transmisión
-de respuestas fragmentadas aún no está implementada.
+Las respuestas del lado del servidor utilizan entramado de longitud de contenido
+fija; la transmisión en flujo de respuestas fragmentadas no está disponible.
 
 ## Decisión de keep-alive {#keep-alive-decision}
 
@@ -159,32 +188,33 @@ La comparación utiliza `eq_ignore_case` rápido en ASCII sobre el valor prestad
 
 ## Propagación de cancelación {#cancellation-propagation}
 
-Cada `read_cancellable` y `write_response` comprueba el token de cancelación.
-El flujo:
+Cada lectura de cabeceras y de cuerpo utiliza `read_until` con el
+`CancellationToken` de la conexión y el plazo límite de fase activo. El flujo:
 
 1. `accept_loop` clona el token a nivel de listener dentro de la tarea lanzada.
-2. `serve_http1` sondea el token al inicio de cada iteración del bucle.
-3. Dentro de `read_cancellable`, el entorno de ejecución registra un manejador
-   de cancelación que cancela la llamada al sistema `recv` disponible del kernel.
-4. Los puntos `await` del manejador también pueden ver el mismo token propagado
-   mediante `provide CancellationToken = ...`.
+2. `serve_http1` comprueba `token.is_cancelled()` al inicio de cada iteración del bucle.
+3. Dentro de `read_until`, cada sondeo comprueba `token.throw_if_cancelled()` y el
+   plazo límite de fase antes de invocar `poll_transport_read`.
+4. Los puntos `await` del manejador también pueden observar el mismo token cuando
+   se propaga mediante `provide CancellationToken = ...`.
 
-Resultado: cuando se solicita el apagado, toda conexión disponible ve la
-cancelación dentro de `idle_timeout` desde la siguiente lectura, o antes si hay
-una escritura en curso. No existe ningún plazo mediante el cual un cliente lento
-pueda mantener viva una conexión más allá del apagado.
+Cuando se solicita el apagado, toda conexión inactiva o en lectura observa la
+cancelación en su siguiente sondeo o dentro de `idle_deadline_ms` /
+`header_deadline_ms`, mientras que un `write_frame` activo termina de transmitir
+su respuesta salvo que el transporte falle o esté semicerrado.
 
 ## Estado {#status}
 
-- **Implementación**: keep-alive, entrada fragmentada, consciente del
-  drenado, aplicación de 413, cancelación en todo el recorrido.
-- **Conformidad**: cubierta por las pruebas `hello_world`,
+- **Implementación**: keep-alive, decodificación fragmentada de entrada, plazos
+  límite de cabecera/cuerpo/inactividad, negociación de cierre consciente del
+  drenado, respuestas 408/413/400/500, integración opcional con `BufferPool` y
+  `ArenaPool`, y cancelación por lectura.
+- **Conformidad**: cubierta por las suites `hello_world`,
   `slow_loris_pool_exhaustion` y `graceful_shutdown`.
-- **Limitaciones actuales**: salida fragmentada (transmisión
-  en flujo del lado del servidor), pipelining HTTP/1.1 (múltiples solicitudes en
-  vuelo sobre una misma conexión), mecanismo de banda lateral para actualización
-  HTTP (p. ej., la actualización a WebSocket la gestiona un `WsRunner`
-  separado).
+- **Limitaciones**: salida de respuesta fragmentada (transmisión en flujo del
+  lado del servidor), pipelining HTTP/1.1 (múltiples solicitudes en vuelo sobre
+  una misma conexión) y manejo de banda lateral para actualización HTTP (la
+  actualización a WebSocket la gestiona un `WsRunner` separado).
 
 ## Documentación relacionada {#related-documentation}
 

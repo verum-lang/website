@@ -1,14 +1,13 @@
 ---
 sidebar_position: 9
 title: Transport — byte-duplex protocol
-description: WeftTransport — abstract byte-duplex with cancellation-aware read, blanket impl for TcpStream, foundation for plain TCP, TLS, UDS, vsock, and future QUIC bidi-stream carriers.
+description: WeftTransport — abstract byte-duplex protocol over List<Byte> with cancellation-aware reads, phase deadlines, and blanket TcpStream implementation.
 ---
 
 # `core.net.weft.transport`
 
 Plumbing that lets the HTTP/1.1 connection pipeline work uniformly
-over plain TCP, TLS-wrapped TCP, Unix-domain sockets, and (eventually)
-QUIC bidirectional streams.
+over plain TCP, TLS-wrapped TCP, and other byte-duplex carriers.
 
 Source: `core/net/weft/transport.vr`.
 
@@ -19,8 +18,8 @@ public type WeftTransport is protocol {
     /// Peer address for logging, tracing, and access lists.
     fn peer_addr(&self) -> Result<SocketAddr, IoError>;
 
-    /// Perform one nonblocking read attempt. Pending must leave `buf`
-    /// unchanged and request another poll so cancellation and deadlines
+    /// Perform one nonblocking read attempt. Pending leaves `buf`
+    /// unchanged and requests another poll so cancellation and deadlines
     /// remain observable between attempts.
     fn poll_transport_read(&mut self, cx: &mut Context, buf: &mut List<Byte>) -> Poll<Result<Int, IoError>>;
 
@@ -34,8 +33,7 @@ public type WeftTransport is protocol {
         token: &CancellationToken,
     ) -> Result<Result<Int, IoError>, CancellationError>;
 
-    /// Write — may be partial; the connection pipeline retries
-    /// until `buf` is fully drained.
+    /// Perform one write attempt and report the number of bytes accepted.
     async fn write_async(&mut self, buf: &List<Byte>) -> Result<Int, IoError>;
 
     /// Take ownership of a frame and return success once every byte was written.
@@ -51,9 +49,54 @@ Implementors **must** be cancellation-aware on `read_cancellable` —
 this is what lets the listener's shutdown token reach available
 reads in bounded time.
 
-`write_async` **may** ignore cancellation — responses should always
-finish writing once started. The hard-stop phase of graceful
-shutdown is the safety valve for stuck writes.
+`write_async` and `write_frame` **may** ignore cancellation — responses should
+finish writing once started. The hard-stop phase of graceful shutdown is the
+safety valve for stuck writes.
+
+## Phase deadlines and `WeftReadFuture`
+
+Alongside `WeftTransport`, `core.net.weft.transport` provides explicit
+deadline-aware, cancellable polling primitives:
+
+```verum
+public type WeftReadError is
+    | Io(IoError)
+    | Cancelled(CancellationError)
+    | TimedOut;
+
+public fn read_deadline(ms: Int) -> Maybe<Instant>;
+public fn read_deadline_elapsed(deadline: Maybe<Instant>, now: Instant) -> Bool;
+
+public type WeftReadFuture<T: WeftTransport> is {
+    stream: &mut T,
+    buf: &mut List<Byte>,
+    token: &CancellationToken,
+    deadline: Maybe<Instant>,
+};
+
+public fn read_until<T: WeftTransport>(
+    stream: &mut T,
+    buf: &mut List<Byte>,
+    token: &CancellationToken,
+    deadline: Maybe<Instant>,
+) -> WeftReadFuture<T>;
+
+public async fn transport_read_cancellable<T: WeftTransport>(
+    stream: &mut T,
+    buf: &mut List<Byte>,
+    token: &CancellationToken,
+) -> Result<Result<Int, IoError>, CancellationError>;
+```
+
+`read_deadline(ms)` converts a positive millisecond budget into an absolute
+monotonic `Instant` (`0` or negative values return `Maybe.None`, disabling the
+budget). Constructing `WeftReadFuture` via `read_until` performs no I/O. On
+each `poll`, it checks `token.throw_if_cancelled()` first, then
+`read_deadline_elapsed(deadline, Instant.now())`, and only then invokes
+`poll_transport_read` — so cancellation takes precedence if it coincides with
+readiness or deadline expiry. `transport_read_cancellable` adapts `read_until`
+with `Maybe.None` to the nested `Result<Result<Int, IoError>, CancellationError>`
+shape.
 
 ## Blanket impl for `TcpStream`
 
@@ -62,7 +105,11 @@ mount core.net.tcp.{TcpStream, Shutdown};
 
 implement WeftTransport for TcpStream {
     fn peer_addr(&self) -> Result<SocketAddr, IoError> {
-        TcpStream.peer_addr(self)
+        self.peer_addr()
+    }
+
+    fn poll_transport_read(&mut self, cx: &mut Context, buf: &mut List<Byte>) -> Poll<Result<Int, IoError>> {
+        self.poll_read(cx, buf)
     }
 
     async fn read_cancellable(
@@ -70,64 +117,69 @@ implement WeftTransport for TcpStream {
         buf: &mut List<Byte>,
         token: &CancellationToken,
     ) -> Result<Result<Int, IoError>, CancellationError> {
-        TcpStream.read_cancellable(self, buf, token).await
+        transport_read_cancellable(self, buf, token).await
     }
 
     async fn write_async(&mut self, buf: &List<Byte>) -> Result<Int, IoError> {
-        TcpStream.write_async(self, buf).await
+        self.write_async(buf).await
+    }
+
+    async fn write_frame(&mut self, bytes: List<Byte>) -> Result<(), IoError> {
+        self.write_all_bytes(bytes.as_slice()).await
     }
 
     async fn shutdown_write(&mut self) -> Result<(), IoError> {
-        TcpStream.shutdown(self, Shutdown.Write)
+        self.shutdown(Shutdown.Write)
     }
 }
 ```
 
-`TcpStream` already exposes the methods expected here — defining
-the protocol separately lets us add a blanket impl without touching
-the underlying TCP module, and gives a single binding point for
-TLS, UDS, vsock, and QUIC bidi-stream adapters.
+Defining the protocol separately from `core.net.tcp` lets `TcpStream` adopt
+`WeftTransport` via a blanket implementation while giving TLS adapters and
+custom transports a single binding point.
 
 ## Other implementors
 
 | Type | Module | Notes |
 |---|---|---|
-| `TcpStream` | `core.net.tcp` | Blanket impl, this file. |
-| `TlsTransport` | `core.net.weft.tls` | Exposes an established `TlsStream` to the HTTP runner. |
-| `UnixStream` | `core.net.unix` | UDS — blanket impl in the unix module. |
-| `VsockStream` | — | Not yet implemented (vsock for VM-host edge cases). |
-| `QuicBidiStream` | — | Not yet implemented (bidirectional QUIC stream transport). |
-| `MemPipe` | testing | In-memory transport for unit tests. |
+| `TcpStream` | `core.net.tcp` | Blanket impl in `core.net.weft.transport`. |
+| `TlsTransport` | `core.net.weft.tls` | Exposes an established `TlsStream` to HTTP and WebSocket runners. |
+| Custom / mock transports | User or test code | Any type implementing `WeftTransport` (such as an in-memory pipe for tests) works with `serve_http1` and `WsSession`. |
 
-## Why `List<Int>` buffers?
+Unix-domain socket (`UnixStream`), vsock, and QUIC bidirectional-stream
+implementations of `WeftTransport` are not included in `core.net.weft`.
 
-The existing stdlib socket layer marshals bytes through `List<Int>`
-(see `core.net.tcp`). The transport protocol preserves that shape
-to avoid a disruptive stdlib-wide rewrite. A future migration to
-`List<Byte>` changes this single file without
-touching the connection pipeline.
+## Byte-typed buffers
+
+`WeftTransport` passes `List<Byte>` end-to-end across `poll_transport_read`,
+`read_cancellable`, `write_async`, and `write_frame`, matching `AsyncRead` and
+`AsyncWrite` directly with zero per-await element conversion.
 
 ## Cancellation contract
 
-The outer `Result<_, CancellationError>` is the cancellation
-channel: when the token cancels, `read_cancellable` returns
-`Err(CancellationError.Cancelled)` rather than blocking
-indefinitely. The runtime registers a cancellation handler that
-cancels the available kernel `recv` syscall.
+In `read_cancellable`, the outer `Result<_, CancellationError>` carries
+cancellation: when the token fires, `WeftReadFuture.poll` returns
+`WeftReadError.Cancelled(reason)` and `transport_read_cancellable` maps that
+to `Result.Err(reason)`. The inner `Result<Int, IoError>` carries the normal
+read outcome: bytes read or an I/O error, with `0` indicating EOF / clean
+close.
 
-The inner `Result<Int, IoError>` is the normal read outcome: bytes
-read or an I/O error. `0` means EOF / clean close.
+Between pending polls, `WeftReadFuture` wakes the caller's `Waker` so
+cancellation and phase deadlines remain observable under cooperative polling
+even if a transport readiness event does not arrive; this cooperative re-poll
+is not a parked reactor wakeup and does not guarantee a particular wakeup
+latency.
 
-`write_async` does not have the outer cancellation channel — once
-the runtime hands a buffer to the kernel, retracting it is racy and
-not worth the complexity. If a write must be interrupted, the
-listener calls `shutdown_write` to half-close the socket; the next
-write will fail and the connection task can return.
+`write_async` and `write_frame` do not expose an outer cancellation channel —
+once the runtime hands a buffer to the kernel, retracting it is racy. When a
+write must be interrupted during hard shutdown, the listener calls
+`shutdown_write` to half-close the socket so subsequent writes fail and the
+connection task can exit.
 
 ## Status
 
-- **Implementation**: protocol plus `TcpStream` blanket impl; UDS and vsock transports are not yet implemented.
-- **Conformance**: implicitly tested by every transport-using suite.
+- **Implementation**: `WeftTransport` protocol, `WeftReadFuture` / `read_until` / `read_deadline` helpers, blanket `TcpStream` implementation, and `TlsTransport` adapter.
+- **Limitations**: built-in `WeftTransport` adapters for Unix-domain sockets, vsock, and QUIC bidirectional streams are unavailable; `WeftReadFuture` relies on cooperative re-polling rather than reactor parking.
 
 ## Related documentation
 

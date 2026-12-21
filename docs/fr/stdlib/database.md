@@ -4,7 +4,7 @@ description: "Spindle — le framework de base de données unifié multi-backend
 status: partial
 locale: "fr"
 canonicalId: "stdlib/database"
-canonicalSha256: "7fbbea1669f0212d"
+canonicalSha256: "1dc3260477b50dc3"
 slug: "/fr/docs/stdlib/database"
 ---
 
@@ -107,13 +107,14 @@ loom n’est explicitement *pas* un silo autonome. Il utilise :
 ouverte, en préservant son mode d’accès et toute transaction active.
 
 ```verum
-mount core.database.sqlite.native.l7_api.{Database, DbError,
-    open_memory_db, open_readwrite};
+mount core.database.sqlite.native.l7_api.{Database, SqliteApiDbError,
+    open_memory_db, open_admin};
 mount core.database.sqlite.native.l6_session.{ConnectionMode};
 
 fn example() -> Result<(), SqliteApiDbError> {
     // Trois niveaux de capacité — lecture seule / lecture-écriture / admin (DDL).
-    let mut db: Database = open_readwrite()?;
+    // Le DDL (`CREATE TABLE`) requiert `open_admin()` (`ConnectionMode.CmAdmin`).
+    let mut db: Database = open_admin()?;
 
     db.execute(&"CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL)".into())?;
     db.execute(&"INSERT INTO users (id, name) VALUES (1, 'alice'), (2, 'bob')".into())?;
@@ -131,18 +132,19 @@ fn example() -> Result<(), SqliteApiDbError> {
 
 | Mode | Peut SELECT | Peut INSERT / UPDATE / DELETE | Peut CREATE / DROP / ALTER |
 |------|-------------|-------------------------------|----------------------------|
-| `ConnectionMode.CmRead` | ✓ | — | — |
-| `ConnectionMode.CmWrite` | ✓ | ✓ | — |
-| `ConnectionMode.CmAdmin` | ✓ | ✓ | ✓ |
+| `ConnectionMode.CmRead` | Oui | — | — |
+| `ConnectionMode.CmWrite` | Oui | Oui | — |
+| `ConnectionMode.CmAdmin` | Oui | Oui | Oui |
 
 Tenter une opération dépassant votre capacité échoue immédiatement avec
-`DbError.DbReadonly` ou `DbError.DbAuthDenied` — remontée *avant* que
-l’instruction n’atteigne la VDBE, afin qu’aucun effet partiel ne puisse fuiter.
+`SqliteApiDbError.DbReadonly` ou `SqliteApiDbError.DbAuthDenied` — remontée
+*avant* que l’instruction n’atteigne la VDBE, afin qu’aucun effet partiel ne
+puisse fuiter.
 
 ## L7 — API publique {#l7-public-api}
 
 ```verum
-public type Database is { conn: Connection };
+public type Database is { conn: SqliteNativeConnection };
 
 implement Database {
     public fn prepare(&self, sql: &Text) -> Result<PreparedStatement, SqliteApiDbError>;
@@ -169,7 +171,7 @@ implement Database {
 
 ### `Transaction` affine {#affine-transaction}
 
-`Transaction` est déclaré `affine` : il autorise **au plus une utilisation
+`SqliteTransaction` est déclaré `affine` : il autorise **au plus une utilisation
 consommatrice**. La déclaration n’impose pas la consommation avant la sortie de
 portée. `linear` ou `@must_consume` exprime l’obligation locale de consommation
 plus stricte ; ces descripteurs de transaction n’ont ni l’un ni l’autre. Voir
@@ -185,7 +187,7 @@ non plus que l’opération de base de données a réussi : un appel terminal pe
 retourner une erreur après avoir pris possession du jeton.
 
 ```verum
-public type affine Transaction is {
+public type affine SqliteTransaction is {
     started_at_depth: Int,    // instantané de profondeur tx pour vérification de cohérence
     kind: TxKind,             // Deferred / Immediate / Exclusive
 };
@@ -319,8 +321,11 @@ copie dont la source et la destination désignent le même fichier retourne
 ### Hooks au niveau de la connexion {#connection-level-hooks}
 
 Huit surfaces d’observation (`commit` / `rollback` / `update` / `pre_update` /
-`authorizer` / `busy` / `progress` / `trace`) se branchent via
-`Database.set_*_hook`. Le dernier abonné l’emporte.
+`authorizer` / `busy` / `progress` / `trace`) se branchent via des fonctions
+libres dans `core.database.sqlite.native.l7_api` (`set_commit_hook`,
+`set_rollback_hook`, `set_update_hook`, `set_pre_update_hook`,
+`set_authorizer`, `set_busy_handler`, `set_progress_handler`, `set_trace_hook`).
+Le dernier abonné l’emporte.
 
 ```verum
 mount core.database.sqlite.native.ext.hooks.{CommitHook, CommitDecision, CdAllow};
@@ -389,10 +394,10 @@ fn replace_first_byte(db: &mut Database, rowid: Int64, value: Byte) -> Result<()
 ```
 
 `blob_bytes` retourne la taille enregistrée à l’ouverture. Une opération vide
-vérifie tout de même le descripteur, le décalage et la permission d’écriture. Un
-échec de `blob_reopen` invalide le descripteur. Le stockage natif de lignes
-identifie actuellement les lignes par position : fermez donc les descripteurs
-avant de supprimer ou de réordonner des lignes dans la table.
+vérifie le descripteur, le décalage et la permission d’écriture. Un échec de
+`blob_reopen` invalide le descripteur. Le stockage natif de lignes identifie
+les lignes par position : fermez donc les descripteurs avant de supprimer ou de
+réordonner des lignes dans la table.
 
 ### Mise en cache des identifiants de requêtes compilées {#caching-compiled-statement-ids}
 
@@ -604,9 +609,9 @@ SQLite expose `introspect(&mut conn)` dans `core.database.sqlite.introspect`. Il
 lit la version du moteur depuis `sqlite_version()` et vérifie la classe de
 stockage ainsi que la position des champs du catalogue. Une version manquante,
 une ligne mal formée ou une table connue sans métadonnées de colonnes retourne
-une erreur de base de données. Le moteur SQL natif ne génère pas encore les
-lignes pour les PRAGMA du catalogue, si bien qu’un instantané complet du schéma
-SQLite en direct reste indisponible.
+une erreur de base de données. Le moteur SQL natif ne génère pas de lignes pour
+les PRAGMA du catalogue, si bien qu’un instantané complet du schéma SQLite en
+direct est indisponible.
 
 ### Entrées du journal de migration {#migration-journal-entries}
 
@@ -629,15 +634,15 @@ Les mêmes motifs architecturaux s’étendent aux autres backends :
 
 | Capacité | SQLite | Postgres | MySQL |
 |---|---|---|---|
-| Transaction affine | ✓ `Transaction` | ✓ `PgTransaction` | ✓ `MysqlTransaction` |
-| Annulation de requête | (sqlite3_interrupt) | ✓ `cancel_running_query` | (KILL — en attente) |
-| Publication/abonnement LISTEN/NOTIFY | (pas d’équivalent) | ✓ `listen` / `notify` / `take_notifications` | (binlog — en attente) |
-| Ingestion en masse COPY | (lot transactionnel) | ✓ `copy_in_text_lines` / `copy_out_bytes` | (LOAD DATA — en attente) |
-| Requêtes préparées | ✓ `prepare` | ✓ protocole étendu | ✓ `prepare` / `execute_prepared` |
-| Sauvegarde en ligne | ✓ `backup_*` | (pg_basebackup — côté serveur) | (mysqldump — côté serveur) |
-| Hooks | ✓ commit/rollback/update | (réplication logique — serveur) | (binlog — serveur) |
-| Pragma typé | ✓ `pragma_*` | (pas d’équivalent) | (pas d’équivalent) |
-| E/S BLOB | ✓ `blob_*` | (objets volumineux — en attente) | (BLOB serveur) |
+| Transaction affine | `SqliteTransaction` | `PgTransaction` | `MysqlTransaction` |
+| Annulation de requête | `(sqlite3_interrupt)` | `cancel_running_query` | `cancel_running_query` / `cancel_session` (`AsyncMysqlConnection`) |
+| LISTEN/NOTIFY / flux de réplication | `(pas d’équivalent)` | `listen` / `notify` / `take_notifications` | Diffusion binlog (`BinlogConfig`, `connect_binlog_async`) |
+| Ingestion en masse | `(lot transactionnel)` | `copy_in_text_lines` / `copy_out_bytes` | `load_data_local_async` / `LoadDataCsvConfig` |
+| Requêtes préparées | `prepare` | protocole étendu | `prepare` / `execute_prepared` |
+| Sauvegarde en ligne | `backup_*` | `(pg_basebackup — côté serveur)` | `(mysqldump — côté serveur)` |
+| Hooks | commit / rollback / update | `(réplication logique — serveur)` | `(binlog — serveur)` |
+| Pragma typé | `pragma_*` | `(pas d’équivalent)` | `(pas d’équivalent)` |
+| E/S BLOB | `blob_*` | valeurs bytea (objets volumineux indisponibles) | BLOB serveur |
 
 ### `SqliteApiDbError` — type somme étiqueté de style SQLSTATE {#sqliteapidberror-sqlstate-style-tagged-sum}
 
@@ -694,7 +699,7 @@ public type SqliteApiDbError is
     | DbCompileError(CompileError) // analyseur / résolveur / planificateur
     | DbConnectionError(ConnectionError)
     | DbStmtError(StmtError)
-    | DbUnsupported(Text);         // fonctionnalité SQL pas encore implémentée
+    | DbUnsupported(Text);         // fonctionnalité SQL non prise en charge
 ```
 
 La correspondance entre les erreurs L6 et `SqliteApiDbError` est assurée par
@@ -733,8 +738,8 @@ les valeurs initiales correspondantes.
 |---------|------|
 | `MemDbVfs` | Purement en mémoire pour les bases `:memory:` et les exécutions DST |
 | `MockVfs` | Injection de pannes — `pwrite_returns_short`, `fsync_fails`, délais planifiés — pour les tests de déterminisme |
-| `PosixVfs` | Backend de production Linux / macOS ; `open` + `pread` + `pwrite` + `fsync` + verrouillage consultatif POSIX |
-| `Win32Vfs` | En attente — descripteurs de fichiers Win32 + `LockFileEx` |
+| `PosixVfs` | Backend Linux / macOS ; `open` + `pread` + `pwrite` + `fsync` + verrouillage consultatif POSIX |
+| `Win32Vfs` | Indisponible — le VFS basé sur les descripteurs de fichiers Windows / `LockFileEx` n’est pas livré |
 
 ### Verrouillage SQLite à cinq états {#five-state-sqlite-locking}
 
@@ -810,7 +815,7 @@ comme une liaison de paramètre positionnel.
 
 Pipeline classique : lexeur → analyseur syntaxique → AST → résolveur (liaison de
 noms + affinité de type) → planificateur (modèle de coût sur espace de recherche)
-→ génération de code (bytecode VDBE). Couvre actuellement :
+→ génération de code (bytecode VDBE). Surface SQL prise en charge :
 
 | Catégorie | Surface |
 |-----------|---------|
@@ -918,7 +923,7 @@ Les catalogues sont organisés librement par thème :
 | **Encodage / valeurs / types** | `varint_encode_api`, `serial_type_api`, `record_*`, `text_encoding`, `utf8_validator`, `affinity_matrix_api`, `numeric_affinity_coerce_api`, `text_to_int_strict_api`, `numeric_literal_parser_api`, `nocase_icu_compat_api`, `nocase_ascii_fold`, `collation_policy_api`, `expr_collation_carry`, `unicode_class_collations`, `utf16_codec` | ~20 |
 | **Surface DDL / DML** | `alter_table_api`, `compound_select_api`, `insert_on_conflict_api`, `update_from_api`, `vacuum_into_api`, `vacuum_truncate_api`, `incremental_vacuum_api`, `truncate_optimization`, `default_value_api`, `unique_constraint_api`, `partial_index_api`, `expr_index_api`, `generated_col_api`, `virtual_column_api`, `cte_api`, `recursive_cte_queue`, `upsert_api`, `returning_clause_api`, `returning_clause_shape`, `case_when_api`, `view_variants_api`, `drop_view_api`, `drop_modules_keepset_api`, `trigger_action_api`, `deferred_fk_api`, `fk_trigger_interaction`, `fkey_check_api`, `check_tri_valued_api`, `having_clause_api`, `nullif_coalesce_api`, `row_value_api`, `limit_clause_validator`, `order_by_term_api`, `window_frame_api`, `window_partition_api`, `full_outer_join_api`, `pragma_*` | ~50 |
 | **Diagnostics / introspection** | `dbstatus_op_codes`, `db_status_api`, `db_release_memory_per_conn_api`, `stmt_status_op_codes`, `set_authorizer_codes`, `mutex_class_api`, `scanstatus_v2_op_codes`, `scanstatus_v2`, `integrity_walker_api`, `cell_size_check_pragma`, `eqp_node_emitter`, `bytecode_vtab_row_shape`, `random_vtab_api`, `random_bytes_stream_api`, `dbsig_path_helper`, `print_format_api`, `printf_api`, `sqlite3_str_builder_api`, `bytecode_vtab_api`, `column_origin_name_api` | ~25 |
-| **Divers / catalogues des vagues 1 à 30** | `sqlar_api`, `csv_vtab_api`, `dbpage_vtab_api`, `client_data`, `keyword_api`, `extended_codes`, `iocap_flags`, `shm_flags`, `access_flags`, `sync_flags`, `lock_modes`, `pragma_op_list`, `autovacuum_pages_api`, `cksm_file`, `interrupt_deadline`, `result_codes`, `limits_api`, `scanstatus_v2`, `pcache_methods`, `mem_methods`, `bind_pointer`, `value_api`, `context_api`, `hooks_api`, `master_journal_api`, `transition_table_api` | ~40 |
+| **Catalogues API et d’exécution supplémentaires** | `sqlar_api`, `csv_vtab_api`, `dbpage_vtab_api`, `client_data`, `keyword_api`, `extended_codes`, `iocap_flags`, `shm_flags`, `access_flags`, `sync_flags`, `lock_modes`, `pragma_op_list`, `autovacuum_pages_api`, `cksm_file`, `interrupt_deadline`, `result_codes`, `limits_api`, `scanstatus_v2`, `pcache_methods`, `mem_methods`, `bind_pointer`, `value_api`, `context_api`, `hooks_api`, `master_journal_api`, `transition_table_api` | ~40 |
 
 Le constructeur de chaînes SQLite compte en octets. Si un ajout devait dépasser
 sa limite, le constructeur conserve le contenu précédent et signale
@@ -932,20 +937,16 @@ lire un résultat texte. Il valide les octets accumulés et retourne
 
 ## Inventaire des fichiers couche par couche {#layer-by-layer-file-inventory}
 
-| Couche | Fichiers | Points clés |
-|--------|----------|-------------|
-| **L0 VFS**       | 9   | `posix_vfs.vr`, `memdb_vfs.vr`, `mock_vfs.vr`, `locking.vr`, `shm.vr`, `clock.vr`, `registry.vr` |
-| **L1 Pager**     | 12  | `pager.vr`, `actor.vr`, `page_cache.vr`, `db_header.vr`, `recovery.vr`, `checkpointer.vr`, `journal/` |
-| **L2 Record**    | 7   | `record.vr`, `varint.vr`, `affinity.vr`, `collation.vr`, `type_coercion.vr`, `strict.vr` |
-| **L3 B-tree**    | 7   | `btree.vr`, `cursor.vr`, `balance.vr`, `overflow.vr`, `page_layout.vr`, `integrity.vr` |
-| **L4 VDBE**      | 7   | `interpreter.vr`, `opcode.vr`, `program.vr`, `register.vr`, `optimizer.vr`, `cursor_table.vr` |
-| **L5 SQL**       | 15  | `lexer.vr`, `parser/`, `ast.vr`, `resolver.vr`, `planner.vr`, `codegen.vr`, `compile.vr` |
-| **L6 Session**   | 5   | `connection.vr`, `statement.vr`, `schema_cache.vr`, `bridge.vr` |
-| **L7 API**       | 2   | `database.vr` |
-
-Le moteur représente environ 62 fichiers ; en incluant les catalogues et les
-modules auxiliaires, l’arborescence complète compatible SQLite compte ~1 400
-fichiers.
+| Couche | Points clés |
+|--------|-------------|
+| **L0 VFS**       | `posix_vfs.vr`, `memdb_vfs.vr`, `mock_vfs.vr`, `locking.vr`, `shm.vr`, `clock.vr`, `registry.vr`, `vfs_protocol.vr` |
+| **L1 Pager**     | `pager.vr`, `actor.vr`, `page_cache.vr`, `db_header.vr`, `recovery.vr`, `checkpointer.vr`, `savepoint.vr`, `snapshot.vr`, `wal_*.vr`, `journal/` |
+| **L2 Record**    | `record.vr`, `varint.vr`, `affinity.vr`, `collation.vr`, `type_coercion.vr`, `strict.vr` |
+| **L3 B-tree**    | `btree.vr`, `btree_ops.vr`, `cursor.vr`, `cursor_seek.vr`, `balance.vr`, `overflow.vr`, `page_layout.vr`, `integrity.vr` |
+| **L4 VDBE**      | `interpreter.vr`, `opcode.vr`, `program.vr`, `register.vr`, `optimizer.vr`, `cursor_table.vr`, `ssa/` |
+| **L5 SQL**       | `lexer.vr`, `parser/`, `ast.vr`, `resolver.vr`, `planner.vr`, `plan_passes.vr`, `codegen.vr`, `compile.vr` |
+| **L6 Session**   | `connection.vr`, `statement.vr`, `statement_lifecycle.vr`, `schema_cache.vr`, `row_store.vr`, `bridge.vr` |
+| **L7 API**       | `database.vr`, `transaction.vr`, `backup.vr`, `blob.vr`, `hooks.vr`, `hook_registry.vr`, `pragma_api.vr`, `typed_connection.vr` |
 
 ## Conventions de nommage {#naming-conventions}
 
@@ -1029,26 +1030,26 @@ Deux garde-fous CI appliquent les invariants les plus critiques :
   contrôle sur une seule page `page_roundtrip.vr` s’est terminé ; il n’établit
   pas la couverture multi-page.
 
-* **`PosixVfs`** — prêt pour la production : les chemins de bases de données
-  réelles passent par `safe_open_raw` pour contourner une récursion de
-  l’interpréteur de Niveau 0 dans la coercition du paramètre `&[Byte]`. Les
-  5 primitives L0 critiques (`random_bytes`, `current_time`, `file_size`,
-  `truncate`, `access`) sont câblées sur de vrais appels système ;
-  l’intégration de `core.sys.locking` et `core.sys.durability` est en place.
-  Le chemin shm (`MappedFileShm`) pour l’index WAL inter-processus reste en
-  attente.
+* **`PosixVfs`** — les chemins adossés à des fichiers passent par
+  `safe_open_raw` pour éviter une récursion de l’interpréteur de Niveau 0 dans
+  la coercition du paramètre `&[Byte]`. Les primitives L0 (`random_bytes`,
+  `current_time`, `file_size`, `truncate`, `access`) sont câblées sur des appels
+  système du système d’exploitation aux côtés de `core.sys.locking` et
+  `core.sys.durability`. `MappedFileShm` conserve des régions étiquetées par
+  chemin en mémoire locale au processus ; le partage de l’index WAL entre
+  processus indépendants via `mmap` adossé à un fichier du système
+  d’exploitation est indisponible.
 
 * **Parité de format de fichier avec C-SQLite** — un harnais de diagnostic
-  ouvre de vrais fichiers SQLite 3.x de bout en bout via le chemin VFS de
-  production ; la compatibilité complète
-  `parse_header → schema_walker → SELECT` reste en cours.
+  ouvre des fichiers SQLite 3.x via le chemin VFS, tandis que la compatibilité
+  complète de bout en bout `parse_header → schema_walker → SELECT` sur des
+  fichiers SQLite externes arbitraires reste partielle.
 
 * **Coercition du paramètre `&[T]` dans l’interpréteur VBC** — l’interpréteur
   de Niveau 0 peut atteindre des limites de récursion lors du passage d’une
   tranche en argument de fonction. Contournement : fournir une entrée
-  parallèle `_raw` qui prend `&Byte` au lieu de `&[Byte]` ; `PosixVfs.open`
-  passe par `safe_open_raw` pour cette raison en attendant la correction de la
-  coercition des arguments de tranche dans l’environnement d’exécution VBC.
+  parallèle `_raw` prenant `&Byte` au lieu de `&[Byte]` ; `PosixVfs.open`
+  passe par `safe_open_raw` pour cette raison.
 
 * **Méthodes de blocs impl inter-modules de la bibliothèque standard.** La
   fonction `compile_module_items_lenient` de la génération de code VBC peut

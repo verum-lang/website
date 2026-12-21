@@ -1,16 +1,16 @@
 ---
 sidebar_position: 8
 title: "连接 —— HTTP/1.1 流水线"
-description: "单连接 HTTP/1.1 保活循环，支持分块传输编码、载荷大小上限、感知排空的连接关闭协商以及贯穿每次读取的取消传播。"
+description: "单连接 HTTP/1.1 保活循环，支持分块输入解码、阶段截止时间、载荷大小上限、感知排空的连接关闭协商以及每次读取时的取消检查。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "76458da1830d7462"
+canonicalSha256: "858215eb25ad2d8e"
 slug: "/zh/docs/stdlib/net/weft/connection"
 ---
 
 # `core.net.weft.connection` {#core-net-weft-connection}
 
-单连接 HTTP/1.1 流水线。一个派生任务驱动单个 TCP / TLS / vsock / UDS 流在保活（keep-alive）循环中运行，直到客户端关闭连接、监听器排空或取消令牌触发。
+单连接 HTTP/1.1 流水线。一个派生任务驱动单个 `WeftTransport` 流（纯 TCP、TLS 封装的 TCP 或自定义传输）在请求持续到达期间运行保活（keep-alive）循环，并在客户端关闭连接、监听器排空、截止时间到期或取消令牌触发时退出。
 
 源码：`core/net/weft/connection.vr`。
 
@@ -18,9 +18,14 @@ slug: "/zh/docs/stdlib/net/weft/connection"
 
 ```verum
 public type ConnectionConfig is {
-    max_request_size: Int,           // 默认 1 MiB
-    read_buffer_capacity: Int,       // 默认 16 KiB
-    keep_alive: Bool,                // 默认 true
+    max_request_size: Int,                  // 默认 1 MiB
+    read_buffer_capacity: Int,              // 默认 16 KiB
+    keep_alive: Bool,                       // 默认 true
+    header_deadline_ms: Int,                // 默认 5_000（0 表示禁用）
+    body_deadline_ms: Int,                  // 默认 30_000（0 表示禁用）
+    idle_deadline_ms: Int,                  // 默认 60_000（0 表示禁用）
+    pool: Maybe<Shared<BufferPool>>,        // 默认 Maybe.None
+    arena_pool: Maybe<Shared<ArenaPool>>,   // 默认 Maybe.None
 };
 
 implement ConnectionConfig {
@@ -29,12 +34,20 @@ implement ConnectionConfig {
             max_request_size: 1 * 1024 * 1024,
             read_buffer_capacity: 16 * 1024,
             keep_alive: true,
+            header_deadline_ms: 5_000,
+            body_deadline_ms: 30_000,
+            idle_deadline_ms: 60_000,
+            pool: Maybe.None,
+            arena_pool: Maybe.None,
         }
     }
+
+    public fn with_pool(self, pool: Shared<BufferPool>) -> ConnectionConfig;
+    public fn with_arena_pool(self, arena_pool: Shared<ArenaPool>) -> ConnectionConfig;
 }
 ```
 
-监听器级别的覆盖配置通过 `ListenerConfig.connection` 向下传递。
+监听器级别的覆盖配置通过 `ListenerConfig.connection` 向下传递。启用 `with_pool` 会为每条消息租用一个 `BufferHandle` 槽位并将入站读取镜像至该内存块；启用 `with_arena_pool` 则会为每个请求租用一个 `ArenaLease`，其 arena 在丢弃时自动重置。
 
 ## `serve_http1` —— 流水线入口点 {#servehttp1-the-pipeline-entry-point}
 
@@ -45,7 +58,7 @@ public async fn serve_http1<T: WeftTransport, S: Handler>(
     app: &S,
     token: CancellationToken,
     draining: Shared<AtomicBool>,
-    config: ConnectionConfig,
+    mut config: ConnectionConfig,
 ) -> Result<(), ConnError>;
 ```
 
@@ -53,15 +66,15 @@ public async fn serve_http1<T: WeftTransport, S: Handler>(
 
 行为：
 
-1. 在每次循环迭代顶部进行**令牌检查**。如果已取消，则返回 `Err(Cancelled)`。
-2. **排空检查** —— 如果设置了监听器级别的 `draining` 标志，则即将发出的响应会被标记为 `Connection: close`，并在消息发送后退出循环。
-3. **读取请求** —— 累积字节，直到解析器声明 `Done { consumed, body_len, body_start }` 或 `Error`。
+1. 在每次循环迭代顶部进行**令牌检查**。如果已取消，则返回 `Result.Err(ConnError.Cancelled)`。
+2. **排空检查** —— 如果设置了监听器级别的 `draining` 标志，则会为下一条消息禁用保活（keep-alive），使响应被标记为 `Connection: close`，并在写出响应后退出循环。
+3. **读取请求** —— 通过 `read_until` 按活动的阶段截止时间累积字节（首个请求使用 `header_deadline_ms`；后续保活请求在收到首字节前使用 `idle_deadline_ms`，收到首字节后切换为 `header_deadline_ms`），并馈入 `HttpParser` 以获取 `ParseProgress.Done { consumed, body_len, body_start }` 或 `ParseProgress.Error`。超出 `max_request_size` 返回 `413`（`ConnError.TooLarge`）；截止时间到期返回 `408`（`ConnError.ReadTimeout`）。
 4. **驻留时间打标** —— 记录 `x-weft-submitted-at`（毫秒），以便下游的 CoDel 准入层计算排队时间。客户端提供的任何同名值都会被保留为 `x-weft-submitted-at-client`，以检测注入尝试。
-5. **读取请求体** —— 基于 `content-length` 或分块编码。硬性上限为 `max_request_size`。截断时返回 413。
-6. **分发**至 `app.handle(request)`。返回成功响应或经 `IntoResponse` 渲染的错误。
-7. 根据 HTTP 版本、请求的 `Connection` 头、服务器配置以及排空状态，在响应上**标记** `Connection: keep-alive` 或 `Connection: close`。
-8. **写入响应** —— 容忍部分写入；持续重试直到缓冲区完全排空。I/O 错误返回 `Err(Io)`。
-9. **继续循环或返回** —— `KeepAlive.Continue` 保持连接；`KeepAlive.Close` 退出。
+5. **读取请求体** —— 在 `body_deadline_ms` 约束下按 `content-length` 或分块编码读取。硬性上限为 `max_request_size`。超大请求体返回 `413`（`ConnError.TooLarge`），畸形分块返回 `400`（`ConnError.Parse`），请求体超时返回 `408`（`ConnError.ReadTimeout`）。
+6. **分发** —— 在 `try ... recover` panic 围栏内分发至 `app.handle(request)`。处理器错误通过 `IntoResponse` 渲染；处理器 panic 会生成通用的 `500 Internal Server Error` 并附带 `Connection: close`，且不会回显 panic 载荷。
+7. **标记** —— 根据 HTTP 版本、请求的 `Connection` 头、服务器配置、panic 恢复状态以及排空状态，在响应上标记 `Connection: keep-alive` 或 `Connection: close`。
+8. **写入响应** —— 将响应帧序列化为 `List<Byte>` 并通过 `stream.write_frame(out).await` 发送。I/O 错误返回 `Result.Err(ConnError.IoFailed(e))`。
+9. **继续循环或返回** —— `KeepAlive.Continue` 保持连接；`KeepAlive.Close` 以 `Result.Ok(())` 干净退出。
 
 ## `ConnError` —— 类型化的连接循环错误 {#connerror-typed-connection-loop-errors}
 
@@ -87,16 +100,16 @@ public type ConnError is
 
 ## 分块传输编码 {#chunked-transfer-encoding}
 
-输入分块解码通过来自 `core.net.http_parser` 的 `ChunkedDecoder` 完成。向解码器馈入累积的缓冲区切片后，它会输出：
+输入分块解码通过来自 `core.net.http_parser` 的 `ChunkedDecoder` 完成。向解码器馈入累积的缓冲区切片后，它会输出 `ChunkProgress` 变体：
 
 - `ChunkOutput { consumed, data_start, data_len }`，对应每个分块的载荷（连接会将 `data_len` 字节追加到请求体输出缓冲区）；
 - `ChunkEnd { consumed }`，出现在零长度块及尾部（trailer）终止符之后。该计数包含最后的空行。
 - `ChunkNeedMore`，当需要更多字节时返回（连接从流中读取更多数据并重新馈入）；
-- `ChunkErr(error)`，发生协议违规时返回 —— 连接写出 400 响应并返回该错误。
+- `ChunkErr(error)`，发生协议违规时返回 —— 连接写出 400 响应并返回 `ConnError.Parse(error)`。
 
 已解码请求体总大小的硬性上限为 `max_request_size`。恶意或有缺陷的客户端无法通过无限流式发送分块来耗尽内存。
 
-输出分块（服务端响应流式传输）目前为固定 `content-length` 流程；分块响应流式传输尚未实现。
+服务端响应采用固定 `content-length` 成帧方式；分块响应流式传输不可用。
 
 ## 保活决策 {#keep-alive-decision}
 
@@ -119,20 +132,20 @@ fn decide_keep_alive(
 
 ## 取消传播 {#cancellation-propagation}
 
-每次 `read_cancellable` 和 `write_response` 都会检查取消令牌。流程如下：
+每次请求头和请求体读取都会使用带有连接 `CancellationToken` 及活动阶段截止时间的 `read_until`。流程如下：
 
 1. `accept_loop` 将监听器级别的令牌克隆到派生出的任务中。
-2. `serve_http1` 在每次循环迭代顶部轮询该令牌。
-3. 在 `read_cancellable` 内部，运行时注册一个取消处理器，用于取消可用的内核 `recv` 系统调用。
-4. 处理器的 `await` 点也可以通过 `provide CancellationToken = ...` 看到同一传播的令牌。
+2. `serve_http1` 在每次循环迭代顶部检查 `token.is_cancelled()`。
+3. 在 `read_until` 内部，每次轮询都会在调用 `poll_transport_read` 之前检查 `token.throw_if_cancelled()` 与阶段截止时间。
+4. 当通过 `provide CancellationToken = ...` 传播时，处理器的 `await` 点也能观测到同一令牌。
 
-结果：当请求关闭时，每个可用连接都会在 `idle_timeout` 内于下一次读取时感知到取消；若正在写入则会更快感知。不存在慢客户端能够将连接拖延至关闭之后仍保持存活的最后期限漏洞。
+当请求关闭时，每个处于空闲或读取状态的连接都会在下一次轮询时或在 `idle_deadline_ms` / `header_deadline_ms` 内观测到取消信号，而正在进行的 `write_frame` 会完成其响应传输，除非传输发生故障或被半关闭。
 
 ## 状态 {#status}
 
-- **实现**：keep-alive、分块输入、感知排空、413 强制限制、全链路取消传播。
-- **一致性**：已由 `hello_world`、`slow_loris_pool_exhaustion` 和 `graceful_shutdown` 测试覆盖。
-- **当前限制**：分块输出（服务端流式传输）、HTTP/1.1 管线化（单个连接上同时存在多个在途请求）、HTTP 升级带外机制（例如 WebSocket 升级由独立的 `WsRunner` 处理）。
+- **实现**：keep-alive、分块输入解码、请求头/请求体/空闲截止时间、感知排空的关闭协商、408/413/400/500 响应、可选的 `BufferPool` 与 `ArenaPool` 接入，以及按次读取取消。
+- **一致性**：由 `hello_world`、`slow_loris_pool_exhaustion` 和 `graceful_shutdown` 测试套件覆盖。
+- **限制**：分块响应输出（服务端流式传输）、HTTP/1.1 管线化（单个连接上同时存在多个在途请求），以及 HTTP 升级带外处理（WebSocket 升级由独立的 `WsRunner` 处理）。
 
 ## 相关文档 {#related-documentation}
 

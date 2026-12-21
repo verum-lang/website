@@ -4,7 +4,7 @@ title: 非同期と並行性
 description: "Verum ドキュメント: 非同期と並行性。"
 locale: "ja"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "d81ceb86eecf76a9"
+canonicalSha256: "c479ce3fcb461abc"
 slug: "/ja/docs/language/async-concurrency"
 ---
 
@@ -43,14 +43,14 @@ fn main() {
 | `.await` される式 | 完了を駆動するもの |
 |---|---|
 | `Future` を実装する明示的な値 | その `poll` メソッドが `Poll.Pending` または `Poll.Ready(value)` を返し、`.await` は宣言された `Output` を生成する。 |
-| `spawn` キーワードから推論されたハンドル | スポーンされたタスクの完了。現在のキーワードパス上で本体の結果を生成する。 |
+| `spawn` キーワードから推論されたハンドル | スポーンされたタスクの完了。本体の結果を生成する。 |
 | 直接の `async fn` 呼び出し | 先行計算された結果。呼び出し自体は Future を生成しない。 |
 
 明示的なプロトコルは `core.async.future` で宣言されています。その `Output` は関連型であるため、Future はスカラー、レコード、あるいは `Result<T, E>` を返すことができます。`Poll.Ready(Result.Err(error))` は Future がエラーで完了したことを意味し、`Poll.Pending` とは区別されます。
 
 ジェネリックまたは別名化された型エイリアスを介して `Output` が展開されるアーカイブ済みの所有型 Future（たとえば `IoResult<Int>` を生成する `WriteFuture<TcpStream>`）は、`.await` 時点で所有出力レイアウトを直接解決します。一方、中断や返却の境界をまたいで借用参照を保持する Future は借用検査（`E312`）によって拒否されます。
 
-**既知の制限事項:** 検証済みの所有ラッパー以外の任意のネストされたジェネリック Future 出力やカスタム関連型の組み合わせについては、引き続きアプリケーションで使用する実行モードでの検証が必要です。
+**既知の制限事項:** 検証済みの所有ラッパー以外の任意のネストされたジェネリック Future 出力やカスタム関連型の組み合わせについては、アプリケーションで使用する実行モードでの検証が必要です。
 
 ## `spawn` {#spawn}
 
@@ -67,7 +67,7 @@ let handle = spawn { fetch(url).await };
 
 ハンドルの完了と明示的な `Future.poll` は、直接の `async fn` 呼び出しの先行評価ローワリングとは異なるメカニズムです。
 
-ライブラリ `core.async.task.JoinHandle<T>` は `Future.Output` として `Result<T, JoinError>` を宣言しています。キーワードのタスク表現とこのライブラリレコードは、まだ単一のチェック済み完了パスを共有していません。推論されたキーワードハンドルは `T` を直接返すことがあります。ライブラリの型注釈を付けても、キャンセルサポートが確立されたり JoinError レイヤーが挿入されたりするわけではありません。特に `T` 自体が `Result` である場合の区別については、[タスク結果の境界](/ja/docs/cookbook/async-basics#task-results-and-join-errors) を参照してください。
+ライブラリ `core.async.task.JoinHandle<T>` は `Future.Output` として `Result<T, JoinError>` を宣言しています。キーワードのタスク表現とこのライブラリレコードは、単一のチェック済み完了パスを共有していません。推論されたキーワードハンドルは `T` を直接返すことがあります。ライブラリの型注釈を付けても、キャンセルサポートが確立されたり JoinError レイヤーが挿入されたりするわけではありません。特に `T` 自体が `Result` である場合の区別については、[タスク結果の境界](/ja/docs/cookbook/async-basics#task-results-and-join-errors) を参照してください。
 
 **既知の制限事項:** 同じハンドルを 2 回 `.await` することが許可されていました。単一コンシューマ（single-consumer）のハンドル規律の強制をチェッカに依存しないでください。タスク結果を収集する際は、ハンドルを値渡しで消費してください。
 
@@ -122,9 +122,9 @@ async fn main() {
 
 `biased` を指定すると、各スイープは常に最初のアームから開始されます。指定しない場合、選択はランダムな開始アームを選び、巡回的にアームを訪問します。ランダム順序は決定的な公平性やレイテンシ上限を保証しません。
 
-名前付き Future およびフィールドや参照を通じて到達される Future は借用されます。`poll` による変更（レシーバの置き換えを含む）は所有者からも可視のまま残ります。一時的な Future は選択に所有されます。それらのクリーンアップは選択された本体の前に実行され、破棄された準備完了結果は宣言された出力型を使ってクリーンアップされます。未サポートの所有権メタデータは拒否され、再帰的な所有宣言グラフはまだこのクリーンアップパスでサポートされていません。
+名前付き Future およびフィールドや参照を通じて到達される Future は借用されます。`poll` による変更（レシーバの置き換えを含む）は所有者からも可視のまま残ります。一時的な Future は選択に所有されます。それらのクリーンアップは選択された本体の前に実行され、破棄された準備完了結果は宣言された出力型を使ってクリーンアップされます。未サポートの所有権メタデータは拒否され、再帰的な所有宣言グラフはこのクリーンアップパスではサポートされていません。
 
-**実行上の制限:** ドライバは保留中のスイープ間で協調的にイールド（yield）しますが、準備完了通知によるパーク（待機）はまだ行いません。ブロッキングを行う `poll` メソッドはドライバをブロックし、恒久的に保留中の選択はポーリングを継続し続けます。汎用でスケーラブルな非同期実行には、完全な非同期ステートマシンへのローワリングとリアクタ統合が引き続き必要です。
+**実行上の制限:** ドライバは保留中のスイープ間で協調的にイールド（yield）しますが、準備完了通知によるパーク（待機）は行いません。ブロッキングを行う `poll` メソッドはドライバをブロックし、恒久的に保留中の選択はポーリングを継続し続けます。汎用でスケーラブルな非同期実行には、完全な非同期ステートマシンへのローワリングとリアクタ統合が必要です。
 
 ## `nursery` — 構造化並行性 {#nursery-structured-concurrency}
 
@@ -157,14 +157,14 @@ public async fn recover_step() -> Int {
 | オプション | 受け付けるソース型または値 | インタプリタの動作 |
 |---|---|---|
 | `timeout` | `Duration` または整数ミリ秒 | 整数はミリ秒単位の単調デッドラインを設定します。期限切れになると協調的中断ポイントで保留中の子タスクに割り込み、子タスクの終了後に `NurseryError.Timeout` を報告します。 |
-| `max_tasks` | `Int` | 設定された上限を記録します。現在のスケジューラはそれより多くのタスクを開始する場合があります。 |
+| `max_tasks` | `Int` | 設定された上限を記録します。インタプリタのスケジューラはそれより多くのタスクを開始する場合があります。 |
 | `on_error` | `cancel_all`、`wait_all`、`fail_fast` | ポリシーを記録します。本体の終了時、インタプリタは失敗後の残りの兄弟タスクを含めて子タスクを待機します。デフォルトは `cancel_all` です。 |
 
 ### 完了とリカバリ {#completion-and-recovery}
 
 成功したナーサリは本体の値を返します。子タスクが失敗すると、親は `NurseryError` を受け取ります。`recover` ブロックは本体と同じ型の代替値を返すことができます。`recover` ブロックのないナーサリは失敗を伝播させます。子タスクから脱出した `throw 37` は、メッセージ `unhandled exception: 37` を持つ `NurseryError.Panic` として現れます。
 
-タイムアウトは、スケジューラが期限切れを観測した時点で保留中だった直接の子タスク数と、正常終了していた子タスク数を記録します。スレッドをブロックするタスクや割り込みを捕捉するタスクは、待機時間を延長させる可能性があります。本体からの元の例外はクリーンアップ後も保持されます。`on_cancel` 構文には、外部キャンセルに対するスケジューラのサポートが引き続き必要です。
+タイムアウトは、スケジューラが期限切れを観測した時点で保留中だった直接の子タスク数と、正常終了していた子タスク数を記録します。スレッドをブロックするタスクや割り込みを捕捉するタスクは、待機時間を延長させる可能性があります。本体からの元の例外はクリーンアップ後も保持されます。`on_cancel` 構文には、インタプリタでは利用できない外部スケジューラからのキャンセルサポートが必要です。
 
 ## ジェネレータ: `fn*` と `async fn*` {#generators-fn-and-async-fn}
 
@@ -224,11 +224,12 @@ for_await_loop = 'for' , 'await' , pattern , 'in' , expression
 ## `join` / `try_join` {#join-tryjoin}
 
 ```verum
-let (a, b, c) = join(fetch(u1), fetch(u2), fetch(u3)).await;
+let (a, b)    = join(fetch(u1), fetch(u2)).await;
+let (a, b, c) = join3(fetch(u1), fetch(u2), fetch(u3)).await;
 let (a, b)    = try_join(fetch(u1), fetch(u2)).await?;
 ```
 
-`join` はすべてを待機し、`try_join` は最初の `Err` で即座に失敗します（fail fast）。
+`join`、`join3`、`join4`、`join5`、および `join_all` はすべての Future を待機し、`try_join`、`try_join3`、および `try_join_all` は最初の `Err` で即座に失敗します（fail fast）。
 
 ## チャネル {#channels}
 
@@ -258,11 +259,13 @@ consume(rx).await
 ## アトミック型 {#atomics}
 
 ```verum
+mount core.sync.atomic.{AtomicInt, MemoryOrdering};
+
 let counter = AtomicInt.new(0);
-counter.fetch_add(1, MemoryOrder.SeqCst);
+counter.fetch_add(1, MemoryOrdering.SeqCst);
 ```
 
-`sync.atomic` は、明示的なメモリオーダリング（`Relaxed`、`Acquire`、`Release`、`AcqRel`、`SeqCst`）を備えた標準のアトミック型を公開しています。
+`core.sync.atomic` は、明示的なメモリオーダリング（`Relaxed`、`Acquire`、`Release`、`AcqRel`、`SeqCst`）を備えた標準のアトミック型を公開しています。
 
 ## Mutex / RwLock {#mutex-rwlock}
 
@@ -270,7 +273,7 @@ counter.fetch_add(1, MemoryOrder.SeqCst);
 
 ガードは `Deref` を通じて保護された値へのアクセスを提供します。アクセスとリソースライフタイムは別個の契約であり、ガード経由の読み取りが成功したとしても、それをドロップした際にミューテックスがアンロックされることの実証にはなりません。
 
-**既知の制限事項:** ガードのライフタイムは両バックエンドで不完全です。インタプリタでは、ガードがまだスコープ内にあるにもかかわらずミューテックスがアンロックされたと報告される場合があります。ネイティブのクリーンアップでは、スコープ脱出後にロックが保持されたままになる場合があります。解放時だけでなくガード使用中の所有権も検証してください。一般的なネイティブ RAII とキャンセル時のクリーンアップは確立されていません。[参照とリソースライフタイム](/ja/docs/language/references#resource-lifetime) を参照してください。
+**既知の制限事項:** ガードのライフタイムは両バックエンドで不完全です。インタプリタでは、ガードがスコープ内に残っているにもかかわらずミューテックスがアンロックされたと報告される場合があります。ネイティブのクリーンアップでは、スコープ脱出後にロックが保持されたままになる場合があります。解放時だけでなくガード使用中の所有権も検証してください。一般的なネイティブ RAII とキャンセル時のクリーンアップは確立されていません。[参照とリソースライフタイム](/ja/docs/language/references#resource-lifetime) を参照してください。
 
 ## ワークスティーリングエグゼキュータ {#work-stealing-executor}
 
@@ -295,15 +298,17 @@ async_worker_threads = 0          # ワーカー数の自動決定
 ### 有界並行性によるファンアウト / ファンイン {#fan-out-fan-in-with-bounded-concurrency}
 
 ```verum
+mount core.async.semaphore.AsyncSemaphore;
+
 async fn process_bounded<T, U>(items: List<T>, workers: Int,
                                f: fn(T) -> Future<Output=U>) -> List<U>
 {
-    let sem = Shared.new(Semaphore.new(workers));
+    let sem = Shared.new(AsyncSemaphore.new(workers));
     nursery(on_error: cancel_all) {
         let handles: List<_> = items.into_iter().map(|item| {
             let sem = sem.clone();
             spawn async {
-                let _permit = sem.acquire().await;
+                let _permit = sem.acquire().await.unwrap();
                 f(item).await
             }
         }).collect();

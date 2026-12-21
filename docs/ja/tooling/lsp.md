@@ -4,13 +4,13 @@ title: LSP
 description: Language Server Protocol 3.17 — 診断、補完、ホバー、篩型の反例、CBGR ヒント。
 locale: "ja"
 canonicalId: "tooling/lsp"
-canonicalSha256: "5235ac8711ab482d"
+canonicalSha256: "b0dcabcbbacebc49"
 slug: "/ja/docs/tooling/lsp"
 ---
 
 # 言語サーバー {#language-server}
 
-`verum lsp` は標準入出力上で **Language Server Protocol 3.17** サーバーを実行します。すべての主要なエディタから接続でき、サーバーはインデクシング基盤を [Studio](/ja/docs/tooling/studio) および REPL と共有しています。
+`verum lsp` はデフォルトで標準入出力上で **Language Server Protocol 3.17** サーバーを実行し、`--transport socket --port <PORT>`（`127.0.0.1` 上の TCP）および `--transport pipe`（Unix ドメインソケット `/tmp/verum-lsp.sock` または Windows 名前付きパイプ `\\.\pipe\verum-lsp`）もサポートしています。すべての主要なエディタから接続でき、サーバーはインデクシング基盤を [Studio](/ja/docs/tooling/studio) および REPL と共有しています。
 
 ## 機能 {#features}
 
@@ -18,7 +18,7 @@ slug: "/ja/docs/tooling/lsp"
 
 開かれているドキュメントは、キャプチャされたプロジェクトソース世代に対してパースおよび型チェックが行われます。本サービスは、モジュール候補の解決、エクスポート可視性、インポート解決、および宣言の準備をコンパイラと共有しています。そのため、プロジェクトの型、関数、エイリアス、再エクスポートは、同一のソースレジストリから診断、インポート済み名前の補完、ホバー、および定義ジャンプへ供給されます。
 
-`#!` で始まるソースファイル（UTF-8 BOM を持つファイルを含む）はスクリプトとして解析されます。それらのトップレベル文にはコンパイラのスクリプトスコープが使用され、診断情報には元のソース位置が保持されます。スクリプトヘッダを持たないファイルはデフォルトでモジュール構文を使用します。クライアントはエントリを `languageId: "verum-script"` として明示的に開くことでトップレベル文を許可したり、`"verum"` としてソース宣言を保持したりできます。このモードはそのドキュメントに属し、プロジェクトリビジョンに関与し、インクリメンタル編集後も維持されます。ただし、インポートされたファイルでのスクリプト構文は許可されません。モードを変更するには、対応する言語 ID でドキュメントを閉じて開き直してください。Studio はこの共通ポリシーを実行オプションとして公開しています。
+`#!` で始まるソースファイル（UTF-8 BOM に対応）またはインラインの `// /// script` フロントマターブロックで始まるソースファイルはスクリプトとして解析されます。それらのトップレベル文にはコンパイラのスクリプトスコープが使用され、診断情報には元のソース位置が保持されます。`// /// script` ... `// ///` フロントマターブロックでローカルの `path` 依存関係が宣言されている場合 — テーブル配列形式（`dependencies = [{ name = "helper", path = "./helper" }]`）またはテーブル形式（`[dependencies]` / `helper = { path = "./helper" }`）のいずれであっても — 言語サーバーは `verum.toml` を必要とせずに、診断、ホバー、補完、および定義へ移動のためにそれらのローカルモジュールを自動的に抽出・解決します。スクリプトヘッダを持たないファイルはデフォルトでモジュール構文を使用します。クライアントはエントリを `languageId: "verum-script"` として明示的に開くことでトップレベル文を許可したり、`"verum"` としてソース宣言を保持したりできます。このモードはそのドキュメントに属し、プロジェクトリビジョンに関与し、インクリメンタル編集後も維持されます。ただし、インポートされたファイルでのスクリプト構文は許可されません。モードを変更するには、対応する言語 ID でドキュメントを閉じて開き直してください。Studio はこの共通ポリシーを実行オプションとして公開しています。
 
 `Verum.toml` または `verum.toml` マニフェストは cog 名とローカルパス依存関係を提供し、`src/` ディレクトリが存在する場合はそこをソースルートとして選択します。マニフェストがない場合、ワークスペースディレクトリがそのままソースルートになります。開かれているバッファはキャプチャされたディスク内容より優先されます。有効な依存関係の内容が変更されると、ドキュメントバージョンが変わっていないコンシューマも含め、開かれているコンシューマが再チェックされます。変更されていない保存済みソースを開閉した場合は、他のドキュメントの解析結果が再利用されます。ソースレイアウト内で編集された依存関係を閉じるとディスク上の内容が復元され、内容が異なる場合はコンシューマが無効化されます。一度も保存されていないファイルを閉じると、その宣言が世代から削除されます。再利用は、失敗したルックアップやエイリアスを含め、チェッカーが実際に読み取ったモジュールデータに基づいています。無関係な編集では、完了したチェックを保持したままプロジェクト世代レシートを進めることができます。再エクスポート、観測された宣言の変更、および新たに解決可能になったインポートは、その再利用を無効化します。カタログスキャンは保守的にカタログ全体に依存します。ファイルウォッチャ通知および解析リクエストも、ディスク上のソースやマニフェストの変更を検出します。
 
@@ -46,8 +46,11 @@ slug: "/ja/docs/tooling/lsp"
 - **参照の検索** — プロトコルメソッドのディスパッチを含みます。mount された関数については、インポートエイリアス経由の呼び出しも含めて、開かれているファイル全体で宣言を追跡します。同名のローカルバインディングは別の宣言に属します。
 - **ドキュメントシンボル** — トップレベル項目の折りたたみ可能なツリー。
 - **ワークスペースシンボル** — cog を横断するあいまい検索。
+- **ドキュメントハイライトとリンク** — 同一シンボルのハイライト表示とクリック可能な `mount` リンク。
+- **選択範囲と折りたたみ範囲** — 構文を意識した選択の拡大・縮小およびコードの折りたたみ。
 - **コール階層** — この関数を誰が呼び出しているか、この関数が何を呼び出しているか。
 - **型階層** — どの型がこのプロトコルを実装しているか、どのプロトコルがそれを拡張しているか。
+- **コードレンズとインラインデバッグ値** — 実行可能なエントリポイントとデバッガの値検査。
 
 ### 編集支援 {#editing}
 
@@ -73,7 +76,7 @@ slug: "/ja/docs/tooling/lsp"
 
 ### フォーマット {#formatting}
 
-- `verum fmt` による**ファイル全体および選択範囲のフォーマット**。
+- `verum fmt` による**ファイル全体、選択範囲、および入力時フォーマット**（`}`、`;`、`\n`、および `|>` パイプライン向けの `>` でトリガー。`fmt.enabled` が `false` の場合は LSP 内蔵フォーマッタにフォールバック）。
 - `.verumfmt.toml` による設定が可能：
 
 ```toml
@@ -131,7 +134,7 @@ space_around_arrow = true
 | `fmt.enabled` | bool | `true` | `textDocument/formatting` を `verum fmt` にルーティングします（`false` の場合は LSP 内蔵フォーマッタにフォールバック）。 |
 | `fmt.binary` | string \| null | `null` | フォーマットに使用する `verum` バイナリの明示的なパス（`null` の場合は `PATH` を使用）。 |
 
-サーバーは `initialize` 時にこれらのキーを一度適用し、`workspace/didChangeConfiguration` を受け取るたびに再適用します。キャッシュはその場で `resize` されるため、新しい容量が許す限りウォームエントリは維持されます。
+サーバーは `initialize` 時にこれらのキーを一度適用し、`workspace/didChangeConfiguration` を受け取るたびに再適用します。キャッシュはその場で `resize` されるため、新しい容量が許す限りウォームエントリは維持されます。なお、`verum_lsp` は `verum.toml` の `[lsp]` セクションではなく、LSP の `initializationOptions` および `workspace/didChangeConfiguration` から設定を読み取ります。
 
 ### エディタ側のオーバーライド（VS Code） {#editor-side-overrides-vs-code}
 
@@ -250,19 +253,23 @@ args = ["lsp"]
 
 標準の LSP 3.17 に加えて、Verum サーバーは次の JSON-RPC メソッドをルーティングします。
 
-| メソッド | ステータス | 用途 |
-|------------------------------|--------|-------------------------------------------------------------------------------------------------------------|
-| `verum/validateRefinement` | 稼働中 | カーソル位置の篩型を検証します。反例とクイックフィックス編集を含む `{ status, valid, diagnostics, performance_ms }` を返します。 |
-| `verum/promoteToChecked` | 稼働中 | 証明コメント付きで `&T` → `&checked T` にアップグレードします。適用すべき `TextEdit` 一覧を返します。 |
-| `verum/inferRefinement` | 稼働中 | シンボルの使用箇所から最もタイトな篩型を推論します。`{ inferred_type, confidence, usages, edits }` を返します。 |
-| `verum/getEscapeAnalysis` | 稼働中 | カーソル下の参照シジルに対する CBGR エスケープ解析レポート。`{ markdown, range, sigil, tier, derefCostNs, promotable }` を返します。 |
-| `verum/getProfile` | 稼働中 | ダッシュボード webview で使用される、キャッシュ済みのドキュメント単位コンパイル / CBGR プロファイリングサマリーを返します。 |
+| メソッド | 用途 |
+|------------------------------|-------------------------------------------------------------------------------------------------------------|
+| `verum/validateRefinement` | カーソル位置の篩型を検証します。反例とクイックフィックス編集を含む `{ status, valid, diagnostics, performance_ms }` を返します。 |
+| `verum/promoteToChecked` | 証明コメント付きで `&T` → `&checked T` にアップグレードします。適用すべき `TextEdit` 一覧を返します。 |
+| `verum/inferRefinement` | シンボルの使用箇所から最もタイトな篩型を推論します。`{ inferred_type, confidence, usages, edits }` を返します。 |
+| `verum/getEscapeAnalysis` | カーソル下の参照シジルに対する CBGR エスケープ解析レポート。`{ markdown, range, sigil, tier, derefCostNs, promotable }` を返します。 |
+| `verum/getProfile` | ダッシュボード webview で使用される、キャッシュ済みのドキュメント単位コンパイル / CBGR プロファイリングサマリーを返します。 |
+| `verum/documentSnapshot` | 開かれているドキュメントの `verum-document-analysis/1`（ソースハッシュ、バージョン、診断、宣言、コンテキスト、mount 情報、依存関係の診断）を返します。 |
+| `verum/documentEvidence` | 開かれているドキュメントスナップショットに対する構造化された検証・解析エビデンスを返します。 |
+| `verum/projectSnapshot` | 開かれているドキュメントおよびソース依存関係にわたる `verum-project-analysis/1`（`coverage: "open-documents-and-source-dependencies"`）を、インポートトポロジおよびライブラリメタデータを含めて返します。 |
+| `verum/checkSnapshot` | 開かれているドキュメント（ウォームパス）または一時的な代替ドラフトソースをチェックし、返却時に開かれているバッファを復元します。 |
 
 これらのメソッドは LSP サービスのカスタムメソッドチェーンを通じて登録されます。篩型メソッドを駆動する SMT アダプタセッションは、非同期ランタイムから隔離された専用の OS スレッド（`verum-smt-worker`）上で実行されるため、`Send` 境界を越える Future が非 `Send` なアダプタバインディング型を捕捉することはありません。
 
 ## 解析リビジョンと検証結果 {#analysis-revisions-and-verification-outcomes}
 
-`verum/documentSnapshot` は `{ textDocument: { uri }, version }` を受け取り、`verum-document-analysis/1`（正確なソースハッシュ、バージョン、コンパイラ診断、宣言範囲、コンテキスト要件、および mount 情報）を返します。バージョンが一致しない場合は `ContentModified` で拒否されます。`verum/projectSnapshot` は `coverage: "analyzed-documents-only"` として解析済みドキュメントのスナップショットを返しますが、これはプロジェクト全体の証明ではありません。[Studio](./studio.md) および [VS Code 拡張機能](./vscode-extension.md) はこれらの共通射影を利用します。
+`verum/documentSnapshot` は `{ textDocument: { uri }, version }` を受け取り、`verum-document-analysis/1`（正確なソースハッシュ、バージョン、コンパイラ診断、宣言範囲、コンテキスト要件、および mount 情報）を返します。バージョンが一致しない場合は `ContentModified` で拒否されます。`verum/documentEvidence` は開かれているドキュメントスナップショットの構造化エビデンスを検査し、`verum/checkSnapshot` はウォームな開かれているバッファまたは一時的なドラフトソースのいずれかをチェックして、終了時に開かれているバッファを復元します。`verum/projectSnapshot` は開かれているドキュメントおよびソース依存関係にわたる `verum-project-analysis/1` を `coverage: "open-documents-and-source-dependencies"` として返しますが、これはプロジェクト全体の証明ではありません。[Studio](./studio.md) および [VS Code 拡張機能](./vscode-extension.md) はこれらの共通射影を利用します。
 
 篩型メソッドは `text_document`、`include_proof`、`inferred_type`、`performance_ms` のような snake_case フィールドを使用します。対象ドキュメントは LSP セッション内で開かれている必要があります。`verum/validateRefinement` は次のいずれかを報告します。
 
@@ -285,13 +292,13 @@ args = ["lsp"]
 
 ## ロギングと診断 {#logging-and-diagnostics}
 
-詳細ログを有効にするには次のように実行します。
+stdio モードでは `stdout` と `stderr` が LSP JSON-RPC ストリームを運ぶため、`verum lsp` はサーバーのトレーシングログを `/tmp/verum-lsp.log` に追記します。
 
 ```bash
-VERUM_LSP_LOG=debug verum lsp   # 詳細なサーバーログを標準エラー出力に出力
+tail -f /tmp/verum-lsp.log
 ```
 
-あるいは、エディタの `trace` レベルを `"verbose"` に設定してください。ログにはリクエストの所要時間、キャッシュヒット率、およびソルバーディスパッチの判断が含まれます。
+また、エディタの LSP トレースレベルを `"verbose"` に設定すると、JSON-RPC メッセージ、リクエストの所要時間、キャッシュヒット率、および検証ワーカーの判断をエディタの出力パネルで直接確認できます。
 
 ## 敵対的入力に対する堅牢性 {#robustness-against-adversarial-input}
 

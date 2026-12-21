@@ -4,7 +4,7 @@ title: Asynchronität & Nebenläufigkeit
 description: "Verum-Dokumentation: Asynchronität & Nebenläufigkeit."
 locale: "de"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "d81ceb86eecf76a9"
+canonicalSha256: "c479ce3fcb461abc"
 slug: "/de/docs/language/async-concurrency"
 ---
 
@@ -43,14 +43,14 @@ Es gibt drei verschiedene Fälle:
 | Erwarteter Ausdruck (`await`) | Was den Abschluss vorantreibt |
 |---|---|
 | Ein expliziter Wert, der `Future` implementiert | Seine Methode `poll` gibt `Poll.Pending` oder `Poll.Ready(value)` zurück; `.await` liefert das deklarierte `Output`. |
-| Ein aus dem Schlüsselwort `spawn` inferiertes Handle | Abschluss des gestarteten Tasks, der auf dem aktuellen Schlüsselwort-Pfad das Ergebnis seines Rumpfes liefert. |
+| Ein aus dem Schlüsselwort `spawn` inferiertes Handle | Abschluss des gestarteten Tasks, der das Ergebnis seines Rumpfes liefert. |
 | Ein direkter Aufruf einer `async fn` | Sein eager berechnetes Ergebnis; der Aufruf selbst erzeugt kein Future. |
 
 Das explizite Protokoll ist in `core.async.future` deklariert. Sein `Output` ist ein assoziierter Typ, sodass ein Future einen Skalar, einen Record oder `Result<T, E>` liefern kann. `Poll.Ready(Result.Err(error))` bedeutet, dass das Future mit einem Fehler abgeschlossen wurde; dies unterscheidet sich von `Poll.Pending`.
 
 Eigentumsbesitzende archivierte Futures, deren `Output` über generische oder umbenannte Typaliase expandiert — wie `WriteFuture<TcpStream>` mit dem Ergebnis `IoResult<Int>` — lösen ihr eigenes Ausgabelayout direkt bei `.await` auf, während Futures, die entliehene Referenzen über Aussetzungs- oder Rückgabegrenzen hinweg tragen, durch die Ausleihprüfung (`E312`) abgewiesen werden.
 
-**Bekannte Einschränkung:** Beliebige verschachtelte generische Future-Ausgaben und benutzerdefinierte Kombinationen assoziierter Typen außerhalb geprüfter besitzender Wrapper erfordern weiterhin eine Überprüfung in dem von Ihrer Anwendung genutzten Ausführungsmodus.
+**Bekannte Einschränkung:** Beliebige verschachtelte generische Future-Ausgaben und benutzerdefinierte Kombinationen assoziierter Typen außerhalb geprüfter besitzender Wrapper erfordern eine Überprüfung in dem von Ihrer Anwendung genutzten Ausführungsmodus.
 
 ## `spawn` {#spawn}
 
@@ -67,7 +67,7 @@ let handle = spawn { fetch(url).await };
 
 Der Abschluss eines Handles und explizites `Future.poll` sind vom Eager-Lowering eines direkten `async fn`-Aufrufs getrennte Mechanismen.
 
-Die Bibliothek `core.async.task.JoinHandle<T>` deklariert ein `Future.Output` vom Typ `Result<T, JoinError>`. Die Task-Repräsentation des Schlüsselworts und dieser Bibliotheks-Record teilen noch keinen gemeinsamen geprüften Abschlusspfad: Ein inferiertes Schlüsselwort-Handle kann direkt `T` liefern. Eine Typannotation aus der Bibliothek begründet weder Abbruchunterstützung noch fügt sie eine Join-Error-Schicht ein. Siehe [Task-Ergebnisgrenzen](/de/docs/cookbook/async-basics#task-results-and-join-errors) für die Unterscheidung, insbesondere wenn `T` selbst ein `Result` ist.
+Die Bibliothek `core.async.task.JoinHandle<T>` deklariert ein `Future.Output` vom Typ `Result<T, JoinError>`. Die Task-Repräsentation des Schlüsselworts und dieser Bibliotheks-Record teilen keinen gemeinsamen geprüften Abschlusspfad: Ein inferiertes Schlüsselwort-Handle kann direkt `T` liefern. Eine Typannotation aus der Bibliothek begründet weder Abbruchunterstützung noch fügt sie eine Join-Error-Schicht ein. Siehe [Task-Ergebnisgrenzen](/de/docs/cookbook/async-basics#task-results-and-join-errors) für die Unterscheidung, insbesondere wenn `T` selbst ein `Result` ist.
 
 **Bekannte Einschränkung:** Das zweimalige Awaiten desselben Handles wurde akzeptiert. Verlassen Sie sich nicht darauf, dass die Prüfung eine Single-Consumer-Handle-Disziplin erzwingt. Konsumieren Sie Handles per Wert (by value), wenn Sie Task-Ergebnisse einsammeln.
 
@@ -122,9 +122,9 @@ Guards laufen einmalig in Quellcode-Reihenfolge beim Eintritt in die Auswahl. Ei
 
 Mit `biased` beginnt jeder Durchlauf beim ersten Zweig. Andernfalls wählt `select` einen zufälligen Startzweig und besucht die Zweige zyklisch. Zufällige Reihenfolge bietet keine deterministische Fairness- oder Latenzschranke.
 
-Benannte Futures sowie Futures, die über Felder oder Referenzen erreicht werden, werden ausgeliehen (borrowed): Änderungen durch `poll`, einschließlich des Ersetzens des Empfängers, bleiben für ihren Eigentümer sichtbar. Temporäre Futures gehören der Auswahl. Ihre Bereinigung läuft vor dem ausgewählten Rumpf, und ein verworfenes bereites Ergebnis wird anhand seines deklarierten Ausgabetyps bereinigt. Nicht unterstützte Ownership-Metadaten werden abgewiesen; rekursive Deklarationsgraphen mit Eigentumsübergang werden von diesem Bereinigungspfad noch nicht unterstützt.
+Benannte Futures sowie Futures, die über Felder oder Referenzen erreicht werden, werden ausgeliehen (borrowed): Änderungen durch `poll`, einschließlich des Ersetzens des Empfängers, bleiben für ihren Eigentümer sichtbar. Temporäre Futures gehören der Auswahl. Ihre Bereinigung läuft vor dem ausgewählten Rumpf, und ein verworfenes bereites Ergebnis wird anhand seines deklarierten Ausgabetyps bereinigt. Nicht unterstützte Ownership-Metadaten werden abgewiesen; rekursive Deklarationsgraphen mit Eigentumsübergang werden von diesem Bereinigungspfad nicht unterstützt.
 
-**Ausführungsgrenze:** Der Treiber gibt zwischen ausstehenden Durchläufen kooperativ ab. Er parkt noch nicht auf Bereitschaftsbenachrichtigungen. Eine blockierende `poll`-Methode blockiert den Treiber, und eine dauerhaft ausstehende Auswahl kann weiter pollen. Vollständiges Async-State-Machine-Lowering und Reactor-Integration bleiben für eine allgemein skalierbare asynchrone Ausführung erforderlich.
+**Ausführungsgrenze:** Der Treiber gibt zwischen ausstehenden Durchläufen kooperativ ab. Er parkt nicht auf Bereitschaftsbenachrichtigungen. Eine blockierende `poll`-Methode blockiert den Treiber, und eine dauerhaft ausstehende Auswahl kann weiter pollen. Vollständiges Async-State-Machine-Lowering und Reactor-Integration sind für eine allgemein skalierbare asynchrone Ausführung erforderlich.
 
 ## `nursery` — strukturierte Nebenläufigkeit {#nursery-structured-concurrency}
 
@@ -157,14 +157,14 @@ public async fn recover_step() -> Int {
 | Option | Akzeptierter Quelltyp oder Werte | Interpreter-Verhalten |
 |---|---|---|
 | `timeout` | `Duration` oder ganzzahlige Millisekunden | Ein Integer setzt eine monotone Frist in Millisekunden. Ablauf unterbricht ausstehende Kinder an kooperativen Unterbrechungspunkten und meldet `NurseryError.Timeout`, nachdem sie beendet sind. |
-| `max_tasks` | `Int` | Zeichnet das konfigurierte Limit auf. Der aktuelle Scheduler kann mehr Tasks starten. |
+| `max_tasks` | `Int` | Zeichnet das konfigurierte Limit auf. Der Interpreter-Scheduler kann mehr Tasks starten. |
 | `on_error` | `cancel_all`, `wait_all`, `fail_fast` | Zeichnet die Richtlinie auf. Am Ende des Rumpfes wartet der Interpreter auf die Kinder, einschließlich verbleibender Geschwister-Tasks nach einem Fehler. Standard ist `cancel_all`. |
 
 ### Abschluss und Wiederherstellung {#completion-and-recovery}
 
 Eine erfolgreiche Nursery gibt den Wert ihres Rumpfes zurück. Bei einem Fehler eines Kindes erhält der Eltern-Task einen `NurseryError`. Ein `recover`-Block kann einen Ersatzwert desselben Typs wie der Rumpf zurückgeben. Eine Nursery ohne `recover`-Block propagiert den Fehler weiter. Ein aus einem Kind entkommendes `throw 37` erscheint als `NurseryError.Panic` mit der Meldung `unhandled exception: 37`.
 
-Das Timeout erfasst, wie viele direkte Kinder noch ausstanden und wie viele erfolgreich abgeschlossen hatten, als der Scheduler den Ablauf beobachtete. Ein Task, der seinen Thread blockiert oder die Unterbrechung abfängt, kann das Warten verlängern. Die ursprüngliche Ausnahme aus dem Rumpf übersteht die Bereinigung. Die `on_cancel`-Syntax erfordert noch Scheduler-Unterstützung für externen Abbruch.
+Das Timeout erfasst, wie viele direkte Kinder noch ausstanden und wie viele erfolgreich abgeschlossen hatten, als der Scheduler den Ablauf beobachtete. Ein Task, der seinen Thread blockiert oder die Unterbrechung abfängt, kann das Warten verlängern. Die ursprüngliche Ausnahme aus dem Rumpf übersteht die Bereinigung. Die `on_cancel`-Syntax erfordert externe Scheduler-Unterstützung für Abbruch, die im Interpreter nicht verfügbar ist.
 
 ## Generatoren: `fn*` und `async fn*` {#generators-fn-and-async-fn}
 
@@ -224,11 +224,12 @@ Der Abbruch ist kooperativ. Ein Task wird als abgebrochen markiert; das nächste
 ## `join` / `try_join` {#join-tryjoin}
 
 ```verum
-let (a, b, c) = join(fetch(u1), fetch(u2), fetch(u3)).await;
+let (a, b)    = join(fetch(u1), fetch(u2)).await;
+let (a, b, c) = join3(fetch(u1), fetch(u2), fetch(u3)).await;
 let (a, b)    = try_join(fetch(u1), fetch(u2)).await?;
 ```
 
-`join` wartet auf alle; `try_join` scheitert sofort (fail fast) beim ersten `Err`.
+`join`, `join3`, `join4`, `join5` und `join_all` warten auf alle Futures; `try_join`, `try_join3` und `try_join_all` scheitern sofort (fail fast) beim ersten `Err`.
 
 ## Kanäle {#channels}
 
@@ -258,11 +259,13 @@ Beide werden automatisch abgeleitet. Verwenden Sie `!Send` / `!Sync`, um explizi
 ## Atomics {#atomics}
 
 ```verum
+mount core.sync.atomic.{AtomicInt, MemoryOrdering};
+
 let counter = AtomicInt.new(0);
-counter.fetch_add(1, MemoryOrder.SeqCst);
+counter.fetch_add(1, MemoryOrdering.SeqCst);
 ```
 
-`sync.atomic` stellt die Standard-Atomic-Typen mit expliziter Speicherordnung (`Relaxed`, `Acquire`, `Release`, `AcqRel`, `SeqCst`) bereit.
+`core.sync.atomic` stellt die Standard-Atomic-Typen mit expliziter Speicherordnung (`Relaxed`, `Acquire`, `Release`, `AcqRel`, `SeqCst`) bereit.
 
 ## Mutex / RwLock {#mutex-rwlock}
 
@@ -270,7 +273,7 @@ counter.fetch_add(1, MemoryOrder.SeqCst);
 
 Ein Guard gewährt über `Deref` Zugriff auf den geschützten Wert. Zugriff und Ressourcenlebensdauer sind getrennte Verträge: Ein erfolgreicher Lesezugriff über einen Guard belegt nicht, dass sein Verwerfen (Drop) den Mutex entsperrt.
 
-**Bekannte Einschränkung:** Die Guard-Lebensdauer ist in beiden Backends unvollständig. Der Interpreter kann einen Mutex als entsperrt melden, während sein Guard noch im Gültigkeitsbereich liegt. Die native Bereinigung kann eine Sperre nach dem Verlassen des Gültigkeitsbereichs gehalten lassen. Überprüfen Sie die Eigentümerschaft sowohl während der Verwendung des Guards als auch bei der Freigabe; allgemeines natives RAII und Abbruchbereinigung sind nicht etabliert. Siehe [Referenzen und Ressourcenlebensdauer](/de/docs/language/references#resource-lifetime).
+**Bekannte Einschränkung:** Die Guard-Lebensdauer ist in beiden Backends unvollständig. Der Interpreter kann einen Mutex als entsperrt melden, während sein Guard im Gültigkeitsbereich verbleibt. Die native Bereinigung kann eine Sperre nach dem Verlassen des Gültigkeitsbereichs gehalten lassen. Überprüfen Sie die Eigentümerschaft sowohl während der Verwendung des Guards als auch bei der Freigabe; allgemeines natives RAII und Abbruchbereinigung sind nicht etabliert. Siehe [Referenzen und Ressourcenlebensdauer](/de/docs/language/references#resource-lifetime).
 
 ## Work-Stealing-Executor {#work-stealing-executor}
 
@@ -295,15 +298,17 @@ Der Ausführungsmodus wird separat über `[codegen].tier` oder die CLI-Flags gew
 ### Fan-out / Fan-in mit begrenzter Nebenläufigkeit {#fan-out-fan-in-with-bounded-concurrency}
 
 ```verum
+mount core.async.semaphore.AsyncSemaphore;
+
 async fn process_bounded<T, U>(items: List<T>, workers: Int,
                                f: fn(T) -> Future<Output=U>) -> List<U>
 {
-    let sem = Shared.new(Semaphore.new(workers));
+    let sem = Shared.new(AsyncSemaphore.new(workers));
     nursery(on_error: cancel_all) {
         let handles: List<_> = items.into_iter().map(|item| {
             let sem = sem.clone();
             spawn async {
-                let _permit = sem.acquire().await;
+                let _permit = sem.acquire().await.unwrap();
                 f(item).await
             }
         }).collect();

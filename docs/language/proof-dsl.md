@@ -51,7 +51,7 @@ A theorem is a named proposition with a proof.
 
 ```verum
 theorem add_comm(a: Int, b: Int)
-    ensures result == a + b == b + a
+    ensures a + b == b + a
 {
     proof by auto
 }
@@ -116,7 +116,7 @@ Semantics:
 
 Use sparingly — each axiom is a leak in the trust model.
 
-#### Protocol-level axioms (T1-R)
+#### Protocol-level axioms
 
 Axioms can live inside a protocol body. They become part of the
 protocol's **theory** — every `implement` block for that protocol
@@ -142,9 +142,15 @@ type Group is protocol {
 };
 ```
 
-The parser and AST capture protocol axioms. Automatic discharge at
-`implement` sites is not available; models must discharge axioms manually
-via top-level theorems that reference the implementation's concrete operations.
+During verification, every `implement P for T` block instantiates each axiom of
+`P` against `T`'s concrete operations and checks them fail-closed:
+
+- Explicit `proof <name> by <tactic>;` clauses inside the `implement` block
+  must match a declared axiom of `P` (unknown names are rejected) and close
+  every subgoal without disallowed `admit`/`sorry`.
+- Protocol axioms without an explicit `proof` clause are discharged
+  automatically by the verification backend (`auto`), refuting law-violating
+  implementations with a counterexample rather than accepting them silently.
 
 ### `corollary` — consequences
 
@@ -255,7 +261,7 @@ sequences; support depends on the selected proof backend.
 Proof syntax is checked without discarding supplied evidence. Strong and
 well-founded induction keep their distinct method identities; well-founded
 induction requires its `ordered_by` relation. The legacy tactic backend refuses
-both methods until it has checked eliminator and well-foundedness evidence;
+both methods without checked eliminator and well-foundedness evidence;
 it does not substitute ordinary induction. Unknown method names are rejected.
 Nested method or term bodies used as individual structured proof steps,
 `using` modifiers and unsupported tactic configuration blocks are also rejected.
@@ -265,11 +271,11 @@ corollary's conclusion explicitly; `given` and `from` clauses are not supported.
 Type annotations on structured proof `let` bindings are retained in the syntax
 tree. Retention is separate from verification: the legacy tactic backend
 refuses local definitions, existential witness extraction and pattern-binding
-operations until it can check
-scope, typing and definedness. It must not turn a computed value into an
-assumed proposition or introduce an equation about an existing free name.
-The [source proof profiles](../tooling/proof-repl.md) specify the forms that can
-currently produce checked certificates.
+operations because it does not check their scope, typing and definedness.
+It must not turn a computed value into an assumed proposition or introduce an
+equation about an existing free name.
+The [source proof profiles](../tooling/proof-repl.md) specify the forms that
+produce checked certificates.
 
 ### `proof = term`
 
@@ -308,8 +314,8 @@ theorem nonnegative_double(n: Int)
   close its own conclusion.
 - A bare tactic is checked against the actual active goal. Failure is an error,
   even when another tactic could prove the theorem.
-- `obtain` is parsed, but the legacy backend refuses it until scoped witness
-  introduction is checked.
+- `obtain` is parsed, and the legacy backend refuses it because scoped witness
+  introduction is unchecked.
 
 ### Case coverage and induction obligations
 
@@ -462,10 +468,10 @@ theorem day_conv_symmetric<C: Category<Int, Int>>(
 This example comes from inside the Day convolution module. Its contract
 checks that exchanging the presheaves preserves the stored base-category handle.
 
-The parser treats the mid-decl `@attr(args)` position as a tactic /
-hint marker — it is discarded at AST level but preserved for proof
-tooling. Decl-level attribute semantics are unchanged; both
-placements accept the same `formal | certified | runtime` arguments.
+The parser attaches mid-declaration `@attr(args)` attributes to the
+declaration's attribute list alongside leading attributes, so verification
+admission honors the requested regime identically in both placements
+(`formal | certified | runtime`).
 
 ## Quantifiers
 
@@ -501,14 +507,14 @@ has explicit admission limits. Unsupported syntax and exhausted resources do
 not count as proved statements. Independent Lean replay provides a separate
 check of supported certificates, not a proof of the whole Rust compiler.
 
-The project exporter currently refuses foreign proof targets because it does
-not yet preserve complete typed source statements. There is no supported
+The project exporter refuses foreign proof targets because it does not
+preserve complete typed source statements. There is no supported
 `verum check --export-proofs` certificate shortcut. The retained renderer
 components preserve supported explicit arguments and refuse proof bodies whose
 propositions, bindings or generic instantiations they cannot translate. A
 fallback or unfinished scaffold is not a certificate. See
 [Proof Export](/docs/verification/proof-export) for artifact meanings and the
-conditions required before a foreign target can be enabled.
+conditions required for foreign proof targets.
 
 ## See also
 

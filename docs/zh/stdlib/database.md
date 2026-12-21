@@ -4,7 +4,7 @@ description: 'Spindle — Verum 统一的多后端数据库框架（SQLite、Pos
 status: partial
 locale: "zh"
 canonicalId: "stdlib/database"
-canonicalSha256: "7fbbea1669f0212d"
+canonicalSha256: "1dc3260477b50dc3"
 slug: "/zh/docs/stdlib/database"
 ---
 
@@ -77,13 +77,14 @@ loom 明确*不是*一个自给自足的孤岛。它复用了以下标准库组�
 `Database.from_connection(connection)` 接管一个已打开的 `SqliteNativeConnection` 的所有权，并保留其访问模式及任何活动事务。
 
 ```verum
-mount core.database.sqlite.native.l7_api.{Database, DbError,
-    open_memory_db, open_readwrite};
+mount core.database.sqlite.native.l7_api.{Database, SqliteApiDbError,
+    open_memory_db, open_admin};
 mount core.database.sqlite.native.l6_session.{ConnectionMode};
 
 fn example() -> Result<(), SqliteApiDbError> {
     // 三个能力级别 — 只读 / 读写 / 管理（DDL）。
-    let mut db: Database = open_readwrite()?;
+    // DDL（`CREATE TABLE`）需要 `open_admin()`（`ConnectionMode.CmAdmin`）。
+    let mut db: Database = open_admin()?;
 
     db.execute(&"CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL)".into())?;
     db.execute(&"INSERT INTO users (id, name) VALUES (1, 'alice'), (2, 'bob')".into())?;
@@ -101,16 +102,16 @@ fn example() -> Result<(), SqliteApiDbError> {
 
 | 模式 | 可执行 SELECT | 可执行 INSERT / UPDATE / DELETE | 可执行 CREATE / DROP / ALTER |
 |------|---------------|----------------------------------|------------------------------|
-| `ConnectionMode.CmRead` | ✓ | — | — |
-| `ConnectionMode.CmWrite` | ✓ | ✓ | — |
-| `ConnectionMode.CmAdmin` | ✓ | ✓ | ✓ |
+| `ConnectionMode.CmRead` | 是 | — | — |
+| `ConnectionMode.CmWrite` | 是 | 是 | — |
+| `ConnectionMode.CmAdmin` | 是 | 是 | 是 |
 
-尝试超出当前能力的操作会快速失败并返回 `DbError.DbReadonly` 或 `DbError.DbAuthDenied`——该错误在语句到达 VDBE *之前*就会暴露，因此不会泄露任何部分副作用。
+尝试超出所持能力的操作会快速失败并返回 `SqliteApiDbError.DbReadonly` 或 `SqliteApiDbError.DbAuthDenied`——该错误在语句到达 VDBE *之前*就会暴露，因此不会泄露任何部分副作用。
 
 ## L7 — 公共 API {#l7-public-api}
 
 ```verum
-public type Database is { conn: Connection };
+public type Database is { conn: SqliteNativeConnection };
 
 implement Database {
     public fn prepare(&self, sql: &Text) -> Result<PreparedStatement, SqliteApiDbError>;
@@ -137,12 +138,12 @@ implement Database {
 
 ### 仿射 `Transaction` {#affine-transaction}
 
-`Transaction` 被声明为 `affine`：它允许**至多一次消耗性使用**。该声明并不要求在离开作用域前必须消耗它。`linear` 或 `@must_consume` 才表达更强的局部消耗义务；这些事务句柄两者都不具备。参见[线性类型](/zh/docs/language/linearity)。
+`SqliteTransaction` 被声明为 `affine`：它允许**至多一次消耗性使用**。该声明并不要求在离开作用域前必须消耗它。`linear` 或 `@must_consume` 才表达更强的局部消耗义务；这些事务句柄两者都不具备。参见[线性类型](/zh/docs/language/linearity)。
 
 调用者必须使用 `commit_tx` 或 `rollback_tx` 显式结束手动打开的事务，并处理返回的错误。这是一项 API 使用要求，而非从 `affine` 推导出的保证。提前返回、panic 或取消操作可能会绕过终结调用。这些路径上的自动回滚和资源清理在两种执行后端上均未得到确立。消耗令牌也不能证明数据库操作已成功：终结调用在获取所有权后仍可能返回错误。
 
 ```verum
-public type affine Transaction is {
+public type affine SqliteTransaction is {
     started_at_depth: Int,    // 用于健全性检查的事务深度快照
     kind: TxKind,             // Deferred（延迟）/ Immediate（立即）/ Exclusive（独占）
 };
@@ -220,7 +221,7 @@ fn snapshot_to(source: &Database, path: &Text) -> Result<(), SqliteApiDbError> {
 
 ### 连接级钩子 {#connection-level-hooks}
 
-八个观测面（`commit` / `rollback` / `update` / `pre_update` / `authorizer` / `busy` / `progress` / `trace`）可通过 `Database.set_*_hook` 接入。后注册的订阅者覆盖前者。
+八个观测面（`commit` / `rollback` / `update` / `pre_update` / `authorizer` / `busy` / `progress` / `trace`）可通过 `core.database.sqlite.native.l7_api` 中的自由函数接入（`set_commit_hook`、`set_rollback_hook`、`set_update_hook`、`set_pre_update_hook`、`set_authorizer`、`set_busy_handler`、`set_progress_handler`、`set_trace_hook`）。后注册的订阅者覆盖前者。
 
 ```verum
 mount core.database.sqlite.native.ext.hooks.{CommitHook, CommitDecision, CdAllow};
@@ -267,7 +268,7 @@ fn replace_first_byte(db: &mut Database, rowid: Int64, value: Byte) -> Result<()
 }
 ```
 
-`blob_bytes` 返回打开时记录的大小。即使是空操作也仍会检查句柄、偏移量和写权限。失败的 `blob_reopen` 会使句柄失效。原生行存储目前按位置标识行，因此在删除或重排表中的行之前请关闭句柄。
+`blob_bytes` 返回打开时记录的大小。即使是空操作也仍会检查句柄、偏移量和写权限。失败的 `blob_reopen` 会使句柄失效。原生行存储按位置标识行，因此在删除或重排表中的行之前请关闭句柄。
 
 ### 缓存已编译语句 ID {#caching-compiled-statement-ids}
 
@@ -350,7 +351,7 @@ PostgreSQL 和 MySQL 在各自适配器的 `introspect` 模块中公开了 `intr
 
 复合外键将每个本地列与其对应的引用列配对保存。PostgreSQL 适配器会按约束顺序读取这些配对，包括外键以不同于唯一索引的顺序列出被引用列的情况。
 
-SQLite 在 `core.database.sqlite.introspect` 中公开了 `introspect(&mut conn)`。它从 `sqlite_version()` 读取引擎版本，并检查目录字段的存储类型与位置。缺少版本、畸形行或缺少列元数据的已知表都会返回数据库错误。原生 SQL 引擎目前仍缺少目录 PRAGMA 的行生成支持，因此完整的实时 SQLite 模式快照尚不可用。
+SQLite 在 `core.database.sqlite.introspect` 中公开了 `introspect(&mut conn)`。它从 `sqlite_version()` 读取引擎版本，并检查目录字段的存储类型与位置。缺少版本、畸形行或缺少列元数据的已知表都会返回数据库错误。原生 SQL 引擎缺少目录 PRAGMA 的行生成支持，因此完整的实时 SQLite 模式快照不可用。
 
 ### 迁移日志条目 {#migration-journal-entries}
 
@@ -364,15 +365,15 @@ SQLite 在 `core.database.sqlite.introspect` 中公开了 `introspect(&mut conn)
 
 | 能力 | SQLite | Postgres | MySQL |
 |---|---|---|---|
-| 仿射事务 | ✓ `Transaction` | ✓ `PgTransaction` | ✓ `MysqlTransaction` |
-| 查询取消 | (`sqlite3_interrupt`) | ✓ `cancel_running_query` | (KILL — 待实现) |
-| LISTEN/NOTIFY 发布订阅 | (无等价物) | ✓ `listen` / `notify` / `take_notifications` | (binlog — 待实现) |
-| COPY 批量导入 | (事务批处理) | ✓ `copy_in_text_lines` / `copy_out_bytes` | (LOAD DATA — 待实现) |
-| 预处理语句 | ✓ `prepare` | ✓ 扩展协议 | ✓ `prepare` / `execute_prepared` |
-| 在线备份 | ✓ `backup_*` | (`pg_basebackup` — 服务端) | (`mysqldump` — 服务端) |
-| 钩子 | ✓ commit/rollback/update | (逻辑复制 — 服务端) | (binlog — 服务端) |
-| 类型化 Pragma | ✓ `pragma_*` | (无等价物) | (无等价物) |
-| BLOB I/O | ✓ `blob_*` | (大对象 — 待实现) | (服务端 BLOB) |
+| 仿射事务 | `SqliteTransaction` | `PgTransaction` | `MysqlTransaction` |
+| 查询取消 | (`sqlite3_interrupt`) | `cancel_running_query` | `cancel_running_query` / `cancel_session`（`AsyncMysqlConnection`） |
+| LISTEN/NOTIFY / 复制流 | (无等价物) | `listen` / `notify` / `take_notifications` | Binlog 流式传输（`BinlogConfig`、`connect_binlog_async`） |
+| 批量导入 | (事务批处理) | `copy_in_text_lines` / `copy_out_bytes` | `load_data_local_async` / `LoadDataCsvConfig` |
+| 预处理语句 | `prepare` | 扩展协议 | `prepare` / `execute_prepared` |
+| 在线备份 | `backup_*` | (`pg_basebackup` — 服务端) | (`mysqldump` — 服务端) |
+| 钩子 | commit / rollback / update | (逻辑复制 — 服务端) | (binlog — 服务端) |
+| 类型化 Pragma | `pragma_*` | (无等价物) | (无等价物) |
+| BLOB I/O | `blob_*` | bytea 值（大对象不可用） | 服务端 BLOB |
 
 ### `SqliteApiDbError` — SQLSTATE 风格的带标签和类型 {#sqliteapidberror-sqlstate-style-tagged-sum}
 
@@ -406,7 +407,7 @@ public type SqliteApiDbError is
     | DbCompileError(CompileError) // 解析器 / 名称解析器 / 规划器
     | DbConnectionError(ConnectionError)
     | DbStmtError(StmtError)
-    | DbUnsupported(Text);         // 尚未实现的 SQL 特性
+    | DbUnsupported(Text);         // 不受支持的 SQL 特性
 ```
 
 从 L6 错误到 `SqliteApiDbError` 的映射在 `db_error_from_conn` 中完成——L6 的 `ConnectionError.NotWritable` 变为 `DbReadonly`，`NotAdmin` 变为 `DbAuthDenied`，以此类推。更底层的 VDBE 执行错误则包装在 `DbStmtError` 之下。
@@ -435,8 +436,8 @@ public type VfsProtocol is protocol {
 |------|------|
 | `MemDbVfs` | 纯内存实现，用于 `:memory:` 数据库和 DST 运行 |
 | `MockVfs` | 故障注入——`pwrite_returns_short`、`fsync_fails`、调度延迟——用于确定性测试 |
-| `PosixVfs` | 生产级 Linux / macOS 后端；`open` + `pread` + `pwrite` + `fsync` + POSIX 建议锁 |
-| `Win32Vfs` | 待实现 — Win32 文件句柄 + `LockFileEx` |
+| `PosixVfs` | Linux / macOS 后端；`open` + `pread` + `pwrite` + `fsync` + POSIX 建议锁 |
+| `Win32Vfs` | 不可用 — 未提供 Windows 文件句柄 / `LockFileEx` VFS |
 
 ### 五态 SQLite 锁机制 {#five-state-sqlite-locking}
 
@@ -485,7 +486,7 @@ public type StepResult is
 
 ## L5 — SQL 前端 {#l5-sql-frontend}
 
-经典流水线：词法分析器 → 解析器 → AST → 名称解析器（名称绑定 + 类型亲和性）→ 规划器（搜索空间代价模型）→ 代码生成（VDBE 字节码）。当前覆盖范围如下：
+经典流水线：词法分析器 → 解析器 → AST → 名称解析器（名称绑定 + 类型亲和性）→ 规划器（搜索空间代价模型）→ 代码生成（VDBE 字节码）。受支持的 SQL 语法范围：
 
 | 类别 | 支持范围 |
 |------|----------|
@@ -553,7 +554,7 @@ public type StepResult is
 | **编码 / 值 / 类型** | `varint_encode_api`、`serial_type_api`、`record_*`、`text_encoding`、`utf8_validator`、`affinity_matrix_api`、`numeric_affinity_coerce_api`、`text_to_int_strict_api`、`numeric_literal_parser_api`、`nocase_icu_compat_api`、`nocase_ascii_fold`、`collation_policy_api`、`expr_collation_carry`、`unicode_class_collations`、`utf16_codec` | ~20 |
 | **DDL / DML 接口** | `alter_table_api`、`compound_select_api`、`insert_on_conflict_api`、`update_from_api`、`vacuum_into_api`、`vacuum_truncate_api`、`incremental_vacuum_api`、`truncate_optimization`、`default_value_api`、`unique_constraint_api`、`partial_index_api`、`expr_index_api`、`generated_col_api`、`virtual_column_api`、`cte_api`、`recursive_cte_queue`、`upsert_api`、`returning_clause_api`、`returning_clause_shape`、`case_when_api`、`view_variants_api`、`drop_view_api`、`drop_modules_keepset_api`、`trigger_action_api`、`deferred_fk_api`、`fk_trigger_interaction`、`fkey_check_api`、`check_tri_valued_api`、`having_clause_api`、`nullif_coalesce_api`、`row_value_api`、`limit_clause_validator`、`order_by_term_api`、`window_frame_api`、`window_partition_api`、`full_outer_join_api`、`pragma_*` | ~50 |
 | **诊断 / 自省** | `dbstatus_op_codes`、`db_status_api`、`db_release_memory_per_conn_api`、`stmt_status_op_codes`、`set_authorizer_codes`、`mutex_class_api`、`scanstatus_v2_op_codes`、`scanstatus_v2`、`integrity_walker_api`、`cell_size_check_pragma`、`eqp_node_emitter`、`bytecode_vtab_row_shape`、`random_vtab_api`、`random_bytes_stream_api`、`dbsig_path_helper`、`print_format_api`、`printf_api`、`sqlite3_str_builder_api`、`bytecode_vtab_api`、`column_origin_name_api` | ~25 |
-| **杂项 / 第 1–30 波目录模块** | `sqlar_api`、`csv_vtab_api`、`dbpage_vtab_api`、`client_data`、`keyword_api`、`extended_codes`、`iocap_flags`、`shm_flags`、`access_flags`、`sync_flags`、`lock_modes`、`pragma_op_list`、`autovacuum_pages_api`、`cksm_file`、`interrupt_deadline`、`result_codes`、`limits_api`、`scanstatus_v2`、`pcache_methods`、`mem_methods`、`bind_pointer`、`value_api`、`context_api`、`hooks_api`、`master_journal_api`、`transition_table_api` | ~40 |
+| **附加 API 与运行时目录模块** | `sqlar_api`、`csv_vtab_api`、`dbpage_vtab_api`、`client_data`、`keyword_api`、`extended_codes`、`iocap_flags`、`shm_flags`、`access_flags`、`sync_flags`、`lock_modes`、`pragma_op_list`、`autovacuum_pages_api`、`cksm_file`、`interrupt_deadline`、`result_codes`、`limits_api`、`scanstatus_v2`、`pcache_methods`、`mem_methods`、`bind_pointer`、`value_api`、`context_api`、`hooks_api`、`master_journal_api`、`transition_table_api` | ~40 |
 
 SQLite 字符串构建器按字节计数。如果一次追加将超出其限制，构建器会保留先前的全部内容并报告 `SQLITE_TOOBIG`。在调用 `reset` 之前，后续追加均会保留该错误。此规则同时适用于文本追加和重复单字节追加。
 
@@ -561,18 +562,16 @@ SQLite 字符串构建器按字节计数。如果一次追加将超出其限制�
 
 ## 逐层文件清单 {#layer-by-layer-file-inventory}
 
-| 层级 | 文件数 | 核心文件 |
-|------|--------|----------|
-| **L0 VFS**       | 9   | `posix_vfs.vr`、`memdb_vfs.vr`、`mock_vfs.vr`、`locking.vr`、`shm.vr`、`clock.vr`、`registry.vr` |
-| **L1 Pager**     | 12  | `pager.vr`、`actor.vr`、`page_cache.vr`、`db_header.vr`、`recovery.vr`、`checkpointer.vr`、`journal/` |
-| **L2 Record**    | 7   | `record.vr`、`varint.vr`、`affinity.vr`、`collation.vr`、`type_coercion.vr`、`strict.vr` |
-| **L3 B-tree**    | 7   | `btree.vr`、`cursor.vr`、`balance.vr`、`overflow.vr`、`page_layout.vr`、`integrity.vr` |
-| **L4 VDBE**      | 7   | `interpreter.vr`、`opcode.vr`、`program.vr`、`register.vr`、`optimizer.vr`、`cursor_table.vr` |
-| **L5 SQL**       | 15  | `lexer.vr`、`parser/`、`ast.vr`、`resolver.vr`、`planner.vr`、`codegen.vr`、`compile.vr` |
-| **L6 Session**   | 5   | `connection.vr`、`statement.vr`、`schema_cache.vr`、`bridge.vr` |
-| **L7 API**       | 2   | `database.vr` |
-
-引擎本体合计约 62 个文件；若计入目录模块与辅助模块，完整的 SQLite 兼容树约有 1,400 个文件。
+| 层级 | 核心文件 |
+|------|----------|
+| **L0 VFS**       | `posix_vfs.vr`、`memdb_vfs.vr`、`mock_vfs.vr`、`locking.vr`、`shm.vr`、`clock.vr`、`registry.vr`、`vfs_protocol.vr` |
+| **L1 Pager**     | `pager.vr`、`actor.vr`、`page_cache.vr`、`db_header.vr`、`recovery.vr`、`checkpointer.vr`、`savepoint.vr`、`snapshot.vr`、`wal_*.vr`、`journal/` |
+| **L2 Record**    | `record.vr`、`varint.vr`、`affinity.vr`、`collation.vr`、`type_coercion.vr`、`strict.vr` |
+| **L3 B-tree**    | `btree.vr`、`btree_ops.vr`、`cursor.vr`、`cursor_seek.vr`、`balance.vr`、`overflow.vr`、`page_layout.vr`、`integrity.vr` |
+| **L4 VDBE**      | `interpreter.vr`、`opcode.vr`、`program.vr`、`register.vr`、`optimizer.vr`、`cursor_table.vr`、`ssa/` |
+| **L5 SQL**       | `lexer.vr`、`parser/`、`ast.vr`、`resolver.vr`、`planner.vr`、`plan_passes.vr`、`codegen.vr`、`compile.vr` |
+| **L6 Session**   | `connection.vr`、`statement.vr`、`statement_lifecycle.vr`、`schema_cache.vr`、`row_store.vr`、`bridge.vr` |
+| **L7 API**       | `database.vr`、`transaction.vr`、`backup.vr`、`blob.vr`、`hooks.vr`、`hook_registry.vr`、`pragma_api.vr`、`typed_connection.vr` |
 
 ## 命名约定 {#naming-conventions}
 
@@ -605,7 +604,7 @@ SQLite 字符串构建器按字节计数。如果一次追加将超出其限制�
 
 ## 已知限制 {#known-limitations}
 
-* **多页分页器往返（Multi-page pager round-trip）** — `memdb_pager_roundtrip.vr` 声明为 `@test: typecheck-pass` 而非 `run-*`：多页往返测试在记录的对照组中未能完成。类型检查耗时不到一秒，但执行在三分钟内未产生任何输出（包括 `main` 中的第一个 `print`）。原因尚未明确；这并不能证明存在分页器或集合增长瓶颈。
+* **多页分页器往返（Multi-page pager round-trip）** — `memdb_pager_roundtrip.vr` 声明为 `@test: typecheck-pass` 而非 `run-*`：多页往返测试在记录的对照组中未能完成。类型检查耗时不到一秒，但执行在三分钟内未产生任何输出（包括 `main` 中的第一个 `print`）。原因未明；这并不能证明存在分页器或集合增长瓶颈。
 
   另一项包含 512,000 个元素的 `List<Byte>.push` 对照实验在数秒内完成。可使用以下命令复现该对比：
 
@@ -616,11 +615,11 @@ SQLite 字符串构建器按字节计数。如果一次追加将超出其限制�
 
   这些是记录的对照实验，而非性能保证。单页的 `page_roundtrip.vr` 对照实验已完成；它并不代表多页覆盖。
 
-* **`PosixVfs`** — 生产就绪：真实数据库路径通过 `safe_open_raw` 路由，以绕过 `&[Byte]` 参数强制转换中的 Tier 0 解释器递归问题。全部 5 个关键 L0 原语（`random_bytes`、`current_time`、`file_size`、`truncate`、`access`）均已接入真实系统调用；与 `core.sys.locking` 和 `core.sys.durability` 的集成也已就位。用于跨进程 WAL 索引的共享内存路径（`MappedFileShm`）仍待实现。
+* **`PosixVfs`** — 基于文件的路径通过 `safe_open_raw` 路由，以避免 `&[Byte]` 参数强制转换中的 Tier-0 解释器递归问题。L0 原语（`random_bytes`、`current_time`、`file_size`、`truncate`、`access`）与 `core.sys.locking` 和 `core.sys.durability` 一同接入了操作系统系统调用。`MappedFileShm` 在进程本地内存中保留按路径标记的区域；跨独立进程的操作系统文件支持 `mmap` WAL 索引共享不可用。
 
-* **与 C-SQLite 的文件格式对等** — 诊断测试框架已可通过生产 VFS 路径端到端打开真实的 SQLite 3.x 文件；完整的 `parse_header → schema_walker → SELECT` 兼容性仍在进行中。
+* **与 C-SQLite 的文件格式对等** — 诊断测试框架可通过 VFS 路径打开 SQLite 3.x 文件，而针对任意外部 SQLite 文件的完整端到端 `parse_header → schema_walker → SELECT` 兼容性为部分支持。
 
-* **VBC 解释器 `&[T]` 参数强制转换** — 当将切片作为函数参数传递时，Tier 0 解释器可能会触及递归限制。变通方案：提供一个并行的 `_raw` 入口，接收 `&Byte` 而非 `&[Byte]`；在 VBC 运行时修复切片参数强制转换之前，`PosixVfs.open` 出于此原因通过 `safe_open_raw` 进行路由。
+* **VBC 解释器 `&[T]` 参数强制转换** — 将切片作为函数参数传递时，Tier-0 解释器可能会触及递归限制。变通方案：提供一个并行的 `_raw` 入口，接收 `&Byte` 而非 `&[Byte]`；`PosixVfs.open` 出于此原因通过 `safe_open_raw` 路由。
 
 * **标准库跨模块 impl 块方法。** VBC 代码生成的 `compile_module_items_lenient` 可能会静默丢弃函数体中引用了在调用点不可见的跨模块函数的 impl 块方法。被丢弃的方法会在模块加载时以如下形式的警告暴露出来：
 

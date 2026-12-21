@@ -1,14 +1,15 @@
 ---
 sidebar_position: 8
 title: Connection — HTTP/1.1 pipeline
-description: Per-connection HTTP/1.1 keep-alive loop with chunked transfer encoding, payload-size cap, drain-aware connection-close negotiation, and cancellation through every read.
+description: Per-connection HTTP/1.1 keep-alive loop with chunked input decoding, phase deadlines, payload-size cap, drain-aware connection-close negotiation, and cancellation on every read.
 ---
 
 # `core.net.weft.connection`
 
 Per-connection HTTP/1.1 pipeline. One spawned task drives a single
-TCP / TLS / vsock / UDS stream through the keep-alive loop until
-the client closes, the listener drains, or the cancellation token
+`WeftTransport` stream (plain TCP, TLS-wrapped TCP, or a custom transport)
+through the keep-alive loop while requests arrive, exiting when the client
+closes, the listener drains, a deadline elapses, or the cancellation token
 fires.
 
 Source: `core/net/weft/connection.vr`.
@@ -17,9 +18,14 @@ Source: `core/net/weft/connection.vr`.
 
 ```verum
 public type ConnectionConfig is {
-    max_request_size: Int,           // default 1 MiB
-    read_buffer_capacity: Int,       // default 16 KiB
-    keep_alive: Bool,                // default true
+    max_request_size: Int,                  // default 1 MiB
+    read_buffer_capacity: Int,              // default 16 KiB
+    keep_alive: Bool,                       // default true
+    header_deadline_ms: Int,                // default 5_000 (0 disables)
+    body_deadline_ms: Int,                  // default 30_000 (0 disables)
+    idle_deadline_ms: Int,                  // default 60_000 (0 disables)
+    pool: Maybe<Shared<BufferPool>>,        // default Maybe.None
+    arena_pool: Maybe<Shared<ArenaPool>>,   // default Maybe.None
 };
 
 implement ConnectionConfig {
@@ -28,12 +34,23 @@ implement ConnectionConfig {
             max_request_size: 1 * 1024 * 1024,
             read_buffer_capacity: 16 * 1024,
             keep_alive: true,
+            header_deadline_ms: 5_000,
+            body_deadline_ms: 30_000,
+            idle_deadline_ms: 60_000,
+            pool: Maybe.None,
+            arena_pool: Maybe.None,
         }
     }
+
+    public fn with_pool(self, pool: Shared<BufferPool>) -> ConnectionConfig;
+    public fn with_arena_pool(self, arena_pool: Shared<ArenaPool>) -> ConnectionConfig;
 }
 ```
 
-Listener-level overrides flow through `ListenerConfig.connection`.
+Listener-level overrides flow through `ListenerConfig.connection`. Opting into
+`with_pool` leases one `BufferHandle` slot per message and mirrors incoming
+reads into that slab; opting into `with_arena_pool` leases a per-request
+`ArenaLease` whose arena resets on drop.
 
 ## `serve_http1` — the pipeline entry point
 
@@ -44,7 +61,7 @@ public async fn serve_http1<T: WeftTransport, S: Handler>(
     app: &S,
     token: CancellationToken,
     draining: Shared<AtomicBool>,
-    config: ConnectionConfig,
+    mut config: ConnectionConfig,
 ) -> Result<(), ConnError>;
 ```
 
@@ -54,27 +71,37 @@ HTTP/1.1 loop borrows that handler across each request.
 Behaviour:
 
 1. **Token check** at the top of every loop iteration. If cancelled,
-   return `Err(Cancelled)`.
+   return `Result.Err(ConnError.Cancelled)`.
 2. **Drain check** — if the listener-level `draining` flag is set,
-   the upcoming response is stamped `Connection: close` and the
-   loop exits after the message.
-3. **Read request** — accumulate bytes until the parser declares
-   `Done { consumed, body_len, body_start }` or `Error`.
+   keep-alive is disabled for the next message so the response is
+   stamped `Connection: close` and the loop exits after writing it.
+3. **Read request** — accumulate bytes via `read_until` with the active
+   phase deadline (`header_deadline_ms` on the first request; `idle_deadline_ms`
+   before the first byte of subsequent keep-alive requests, switching to
+   `header_deadline_ms` on the first byte) and feed `HttpParser` to obtain
+   `ParseProgress.Done { consumed, body_len, body_start }` or `ParseProgress.Error`.
+   Exceeding `max_request_size` returns `413` (`ConnError.TooLarge`); a deadline
+   expiry returns `408` (`ConnError.ReadTimeout`).
 4. **Sojourn-time stamp** — record `x-weft-submitted-at` (ms) so
    the CoDel admission layer can compute queue-time downstream.
    Any client-supplied value is preserved as
    `x-weft-submitted-at-client` to detect injection attempts.
-5. **Body read** — content-length or chunked. Hard cap at
-   `max_request_size`. Truncation returns 413.
-6. **Dispatch** to `app.handle(request)`. Success or
-   `IntoResponse`-rendered error.
+5. **Body read** — content-length or chunked under `body_deadline_ms`. Hard cap
+   at `max_request_size`. Oversized bodies return `413` (`ConnError.TooLarge`),
+   malformed chunks return `400` (`ConnError.Parse`), and body timeouts return
+   `408` (`ConnError.ReadTimeout`).
+6. **Dispatch** to `app.handle(request)` inside a `try ... recover` panic fence.
+   Handler errors render through `IntoResponse`; a handler panic produces a
+   generic `500 Internal Server Error` with `Connection: close` without echoing
+   the panic payload.
 7. **Stamp** `Connection: keep-alive` or `Connection: close` on the
    response based on HTTP version, request `Connection` header,
-   server config, and drain state.
-8. **Write response** — partial-write tolerant; retries until the
-   buffer is fully drained. I/O errors return `Err(Io)`.
+   server config, panic recovery, and drain state.
+8. **Write response** — serialize the response frame into `List<Byte>` and send
+   it via `stream.write_frame(out).await`. I/O errors return
+   `Result.Err(ConnError.IoFailed(e))`.
 9. **Loop or return** — `KeepAlive.Continue` keeps the connection;
-   `KeepAlive.Close` exits.
+   `KeepAlive.Close` exits cleanly with `Result.Ok(())`.
 
 ## `ConnError` — typed connection-loop errors
 
@@ -90,7 +117,7 @@ public type ConnError is
     | HandlerError(WeftError);
 ```
 
-These never reach the client as wire bytes — they're internal
+These never reach the client as wire bytes — they are internal
 classifications for logging and metrics. The wire response was
 already written (or could not be written) by the time the error
 surfaces.
@@ -111,7 +138,7 @@ layer between.
 
 Input chunked decoding goes through `ChunkedDecoder` from
 `core.net.http_parser`. The decoder is fed accumulated buffer
-slices and emits:
+slices and emits `ChunkProgress` variants:
 
 - `ChunkOutput { consumed, data_start, data_len }` for each chunk's
   payload (the connection appends `data_len` bytes to the body
@@ -121,14 +148,14 @@ slices and emits:
 - `ChunkNeedMore` when more bytes are needed (the connection reads
   more from the stream and re-feeds);
 - `ChunkErr(error)` on protocol violation — the connection writes
-  a 400 response and returns the error.
+  a 400 response and returns `ConnError.Parse(error)`.
 
 The hard cap on total decoded body size is `max_request_size`. A
-malicious or buggy client cannot blow memory by streaming chunks
+malicious or buggy client cannot exhaust memory by streaming chunks
 indefinitely.
 
-Output chunking (server-side response streaming) is currently a
-fixed-content-length flow; chunked response streaming is not yet implemented.
+Server-side responses use fixed-content-length framing; chunked response
+streaming is unavailable.
 
 ## Keep-alive decision
 
@@ -156,32 +183,33 @@ no fresh `Text` allocation per request.
 
 ## Cancellation propagation
 
-Every `read_cancellable` and `write_response` checks the
-cancellation token. The flow:
+Every header and body read uses `read_until` with the connection's
+`CancellationToken` and active phase deadline. The flow:
 
 1. `accept_loop` clones the listener-level token into the spawned
    task.
-2. `serve_http1` polls the token at the top of every loop iteration.
-3. Inside `read_cancellable`, the runtime registers a cancel
-   handler that cancels the available kernel `recv` syscall.
-4. The handler's `await` points may also see the same token
+2. `serve_http1` checks `token.is_cancelled()` at the top of every loop iteration.
+3. Inside `read_until`, each poll checks `token.throw_if_cancelled()` and the
+   phase deadline before calling `poll_transport_read`.
+4. The handler's `await` points can also observe the same token when
    propagated through `provide CancellationToken = ...`.
 
-Result: when shutdown is requested, every available connection
-sees cancellation within `idle_timeout` of the next read or
-sooner if a write is in progress. There is no deadline by which a
-slow client can keep a connection alive past shutdown.
+When shutdown is requested, every idle or reading connection observes
+cancellation on its next poll or within `idle_deadline_ms` / `header_deadline_ms`,
+while an active `write_frame` finishes transmitting its response unless the
+transport fails or is half-closed.
 
 ## Status
 
-- **Implementation**: keep-alive, chunked input, drain-aware,
-  413 enforcement, cancellation throughout.
+- **Implementation**: keep-alive, chunked input decoding, header/body/idle
+  deadlines, drain-aware close negotiation, 408/413/400/500 responses,
+  optional `BufferPool` and `ArenaPool` wiring, and per-read cancellation.
 - **Conformance**: covered by `hello_world`, `slow_loris_pool_exhaustion`,
-  and `graceful_shutdown` tests.
-- **Current limitations**: chunked output (server-side
-  streaming), HTTP/1.1 pipelining (multiple requests in flight on a
-  single connection), HTTP upgrade sideband mechanism (e.g. WebSocket
-  upgrade is handled by a separate `WsRunner`).
+  and `graceful_shutdown` suites.
+- **Limitations**: chunked response output (server-side streaming),
+  HTTP/1.1 pipelining (multiple requests in flight on a single connection),
+  and HTTP upgrade sideband handling (WebSocket upgrade is handled by a
+  separate `WsRunner`).
 
 ## Related documentation
 

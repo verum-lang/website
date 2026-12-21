@@ -1,19 +1,20 @@
 ---
 sidebar_position: 8
 title: Connexion — pipeline HTTP/1.1
-description: Boucle keep-alive HTTP/1.1 par connexion avec encodage de transfert en morceaux, plafond de taille de charge utile, négociation de fermeture sensible à la vidange et annulation à chaque lecture.
+description: Boucle keep-alive HTTP/1.1 par connexion avec décodage d’entrée en morceaux, échéances de phase, plafond de taille de charge utile, négociation de fermeture sensible à la vidange et annulation à chaque lecture.
 locale: "fr"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "76458da1830d7462"
+canonicalSha256: "858215eb25ad2d8e"
 slug: "/fr/docs/stdlib/net/weft/connection"
 ---
 
 # `core.net.weft.connection` {#core-net-weft-connection}
 
 Pipeline HTTP/1.1 par connexion. Une tâche lancée pilote un unique flux
-TCP / TLS / vsock / UDS à travers la boucle keep-alive jusqu'à ce que le
-client ferme, que l'écouteur se vidange ou que le jeton d'annulation se
-déclenche.
+`WeftTransport` (TCP brut, TCP encapsulé dans TLS ou un transport personnalisé)
+à travers la boucle keep-alive tant que des requêtes arrivent, et s'arrête
+lorsque le client ferme la connexion, que l'écouteur se vidange, qu'une
+échéance expire ou que le jeton d'annulation se déclenche.
 
 Source : `core/net/weft/connection.vr`.
 
@@ -21,9 +22,14 @@ Source : `core/net/weft/connection.vr`.
 
 ```verum
 public type ConnectionConfig is {
-    max_request_size: Int,           // défaut 1 MiB
-    read_buffer_capacity: Int,       // défaut 16 KiB
-    keep_alive: Bool,                // défaut true
+    max_request_size: Int,                  // défaut 1 MiB
+    read_buffer_capacity: Int,              // défaut 16 KiB
+    keep_alive: Bool,                       // défaut true
+    header_deadline_ms: Int,                // défaut 5_000 (0 désactive)
+    body_deadline_ms: Int,                  // défaut 30_000 (0 désactive)
+    idle_deadline_ms: Int,                  // défaut 60_000 (0 désactive)
+    pool: Maybe<Shared<BufferPool>>,        // défaut Maybe.None
+    arena_pool: Maybe<Shared<ArenaPool>>,   // défaut Maybe.None
 };
 
 implement ConnectionConfig {
@@ -32,12 +38,24 @@ implement ConnectionConfig {
             max_request_size: 1 * 1024 * 1024,
             read_buffer_capacity: 16 * 1024,
             keep_alive: true,
+            header_deadline_ms: 5_000,
+            body_deadline_ms: 30_000,
+            idle_deadline_ms: 60_000,
+            pool: Maybe.None,
+            arena_pool: Maybe.None,
         }
     }
+
+    public fn with_pool(self, pool: Shared<BufferPool>) -> ConnectionConfig;
+    public fn with_arena_pool(self, arena_pool: Shared<ArenaPool>) -> ConnectionConfig;
 }
 ```
 
-Les surcharges au niveau de l'écouteur transitent par `ListenerConfig.connection`.
+Les surcharges au niveau de l'écouteur transitent par
+`ListenerConfig.connection`. Activer `with_pool` loue un créneau `BufferHandle`
+par message et recopie les lectures entrantes dans ce bloc ; activer
+`with_arena_pool` loue un `ArenaLease` par requête dont l'arène est
+réinitialisée à la libération.
 
 ## `serve_http1` — le point d'entrée du pipeline {#servehttp1-the-pipeline-entry-point}
 
@@ -48,7 +66,7 @@ public async fn serve_http1<T: WeftTransport, S: Handler>(
     app: &S,
     token: CancellationToken,
     draining: Shared<AtomicBool>,
-    config: ConnectionConfig,
+    mut config: ConnectionConfig,
 ) -> Result<(), ConnError>;
 ```
 
@@ -58,28 +76,42 @@ La boucle HTTP/1.1 emprunte ce gestionnaire pour chaque requête.
 Comportement :
 
 1. **Vérification du jeton** au début de chaque itération de la boucle. S'il est
-   annulé, renvoie `Err(Cancelled)`.
+   annulé, renvoie `Result.Err(ConnError.Cancelled)`.
 2. **Vérification de vidange** — si le drapeau `draining` au niveau de
-   l'écouteur est positionné, la réponse à venir est marquée
-   `Connection: close` et la boucle se termine après le message.
-3. **Lecture de la requête** — accumule des octets jusqu'à ce que l'analyseur
-   déclare `Done { consumed, body_len, body_start }` ou `Error`.
+   l'écouteur est positionné, le mode keep-alive est désactivé pour le message
+   suivant afin que la réponse soit marquée `Connection: close` et que la
+   boucle se termine après son écriture.
+3. **Lecture de la requête** — accumule les octets via `read_until` avec
+   l'échéance de phase active (`header_deadline_ms` sur la première requête ;
+   `idle_deadline_ms` avant le premier octet des requêtes keep-alive suivantes,
+   puis bascule sur `header_deadline_ms` dès le premier octet) et alimente
+   `HttpParser` pour obtenir
+   `ParseProgress.Done { consumed, body_len, body_start }` ou
+   `ParseProgress.Error`. Dépasser `max_request_size` renvoie `413`
+   (`ConnError.TooLarge`) ; l'expiration d'une échéance renvoie `408`
+   (`ConnError.ReadTimeout`).
 4. **Horodatage du temps de séjour** — enregistre `x-weft-submitted-at` (ms)
    afin que la couche d'admission CoDel puisse calculer le temps de mise en file
    en aval. Toute valeur fournie par le client est préservée sous
    `x-weft-submitted-at-client` pour détecter les tentatives d'injection.
-5. **Lecture du corps** — `content-length` ou encodage en morceaux (chunked).
-   Plafond strict à `max_request_size`. Toute troncature renvoie 413.
-6. **Distribution** à `app.handle(request)`. Succès ou erreur rendue via
-   `IntoResponse`.
+5. **Lecture du corps** — `content-length` ou encodage en morceaux (chunked)
+   sous `body_deadline_ms`. Plafond strict à `max_request_size`. Les corps
+   trop volumineux renvoient `413` (`ConnError.TooLarge`), les morceaux mal
+   formés renvoient `400` (`ConnError.Parse`) et les dépassements de délai du
+   corps renvoient `408` (`ConnError.ReadTimeout`).
+6. **Distribution** à `app.handle(request)` à l'intérieur d'une barrière de
+   panique `try ... recover`. Les erreurs du gestionnaire sont rendues via
+   `IntoResponse` ; une panique du gestionnaire produit un code générique
+   `500 Internal Server Error` avec `Connection: close` sans renvoyer la
+   charge utile de la panique.
 7. **Marquage** de `Connection: keep-alive` ou `Connection: close` sur la
    réponse selon la version HTTP, l'en-tête `Connection` de la requête, la
-   configuration du serveur et l'état de vidange.
-8. **Écriture de la réponse** — tolérante aux écritures partielles ; réessaie
-   jusqu'à ce que le tampon soit entièrement vidé. Les erreurs d'E/S renvoient
-   `Err(Io)`.
+   configuration du serveur, la récupération de panique et l'état de vidange.
+8. **Écriture de la réponse** — sérialise la trame de réponse dans `List<Byte>`
+   et l'envoie via `stream.write_frame(out).await`. Les erreurs d'E/S renvoient
+   `Result.Err(ConnError.IoFailed(e))`.
 9. **Boucler ou retourner** — `KeepAlive.Continue` maintient la connexion ;
-   `KeepAlive.Close` quitte.
+   `KeepAlive.Close` quitte proprement avec `Result.Ok(())`.
 
 ## `ConnError` — erreurs typées de boucle de connexion {#connerror-typed-connection-loop-errors}
 
@@ -116,7 +148,7 @@ chaque couche intermédiaire.
 
 Le décodage des morceaux en entrée passe par `ChunkedDecoder` depuis
 `core.net.http_parser`. Le décodeur reçoit des tranches du tampon accumulé et
-émet :
+émet des variantes `ChunkProgress` :
 
 - `ChunkOutput { consumed, data_start, data_len }` pour la charge utile de
   chaque morceau (la connexion ajoute `data_len` octets au tampon de sortie
@@ -126,15 +158,14 @@ Le décodage des morceaux en entrée passe par `ChunkedDecoder` depuis
 - `ChunkNeedMore` lorsqu'il faut davantage d'octets (la connexion lit davantage
   depuis le flux et réalimente) ;
 - `ChunkErr(error)` en cas de violation du protocole — la connexion écrit une
-  réponse 400 et renvoie l'erreur.
+  réponse 400 et renvoie `ConnError.Parse(error)`.
 
 Le plafond strict sur la taille totale du corps décodé est `max_request_size`.
 Un client malveillant ou défectueux ne peut pas épuiser la mémoire en envoyant
 des morceaux indéfiniment.
 
-Le découpage en morceaux en sortie (streaming de réponse côté serveur) est
-actuellement un flux à `content-length` fixe ; le streaming de réponses en morceaux
-n'est pas encore implémenté.
+Les réponses côté serveur utilisent un cadrage à longueur de contenu fixe ; le
+streaming de réponses en morceaux est indisponible.
 
 ## Décision keep-alive {#keep-alive-decision}
 
@@ -148,8 +179,8 @@ fn decide_keep_alive(
 
 Règles :
 
-- Si la configuration du serveur désactive keep-alive ou que l'écouteur est en
-  cours de vidange, renvoie `false`.
+- Si la configuration du serveur désactive keep-alive ou que l'écouteur se
+  vidange, renvoie `false`.
 - Pour HTTP/1.1 : keep-alive **sauf si** le client a envoyé
   `Connection: close`.
 - Pour HTTP/1.0 : keep-alive **uniquement si** le client a envoyé
@@ -162,31 +193,36 @@ empruntée — aucune nouvelle allocation de `Text` par requête.
 
 ## Propagation de l'annulation {#cancellation-propagation}
 
-Chaque `read_cancellable` et `write_response` vérifie le jeton d'annulation.
-Le déroulement :
+Chaque lecture d'en-tête et de corps utilise `read_until` avec le
+`CancellationToken` de la connexion et l'échéance de phase active. Le
+déroulement :
 
 1. `accept_loop` clone le jeton au niveau de l'écouteur dans la tâche lancée.
-2. `serve_http1` interroge le jeton au début de chaque itération de boucle.
-3. Dans `read_cancellable`, le moteur d'exécution enregistre un gestionnaire
-   d'annulation qui annule l'appel système noyau `recv` disponible.
-4. Les points `await` du gestionnaire peuvent aussi voir le même jeton propagé
-   via `provide CancellationToken = ...`.
+2. `serve_http1` vérifie `token.is_cancelled()` au début de chaque itération de
+   la boucle.
+3. Dans `read_until`, chaque sondage vérifie `token.throw_if_cancelled()` et
+   l'échéance de phase avant d'appeler `poll_transport_read`.
+4. Les points `await` du gestionnaire peuvent également observer le même jeton
+   lorsqu'il est propagé via `provide CancellationToken = ...`.
 
-Résultat : lorsqu'un arrêt est demandé, chaque connexion disponible voit
-l'annulation dans le délai `idle_timeout` de la prochaine lecture, ou plus tôt
-si une écriture est en cours. Il n'existe aucune échéance permettant à un
-client lent de maintenir une connexion en vie après l'arrêt.
+Lorsqu'un arrêt est demandé, chaque connexion inactive ou en lecture observe
+l'annulation lors de son prochain sondage ou dans le délai
+`idle_deadline_ms` / `header_deadline_ms`, tandis qu'un `write_frame` actif
+achève la transmission de sa réponse sauf si le transport échoue ou est
+demi-fermé.
 
 ## Statut {#status}
 
-- **Implémentation** : keep-alive, entrée en morceaux, sensible à la
-  vidange, application du 413, annulation de bout en bout.
-- **Conformité** : couverte par les tests `hello_world`,
+- **Implémentation** : keep-alive, décodage d'entrée en morceaux, échéances
+  d'en-tête/corps/inactivité, négociation de fermeture sensible à la vidange,
+  réponses 408/413/400/500, câblage optionnel de `BufferPool` et `ArenaPool`,
+  et annulation à chaque lecture.
+- **Conformité** : couverte par les suites `hello_world`,
   `slow_loris_pool_exhaustion` et `graceful_shutdown`.
-- **Limitations actuelles** : sortie en morceaux (streaming
-  côté serveur), pipelining HTTP/1.1 (plusieurs requêtes en vol sur une même
-  connexion), mécanisme hors bande de mise à niveau HTTP (par ex., la mise à
-  niveau WebSocket est gérée par un `WsRunner` distinct).
+- **Limitations** : sortie en morceaux (streaming côté serveur), pipelining
+  HTTP/1.1 (plusieurs requêtes en vol sur une même connexion) et gestion hors
+  bande de mise à niveau HTTP (la mise à niveau WebSocket est gérée par un
+  `WsRunner` distinct).
 
 ## Documentation connexe {#related-documentation}
 

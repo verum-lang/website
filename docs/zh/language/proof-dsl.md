@@ -4,7 +4,7 @@ title: 证明 DSL
 description: "Verum 中的定理、引理、策略与演算式证明。"
 locale: "zh"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "afcd309640993a0e"
+canonicalSha256: "a17ea2d56ff6e93e"
 slug: "/zh/docs/language/proof-dsl"
 ---
 
@@ -50,7 +50,7 @@ fn probe() -> Int {
 
 ```verum
 theorem add_comm(a: Int, b: Int)
-    ensures result == a + b == b + a
+    ensures a + b == b + a
 {
     proof by auto
 }
@@ -113,7 +113,7 @@ axiom positive_square(x: Int)
 
 请谨慎使用——每条公理都是信任模型中的一个缺口。
 
-#### 协议级公理 (T1-R) {#protocol-level-axioms-t1-r}
+#### 协议级公理 {#protocol-level-axioms}
 
 公理可以驻留在协议体内部。它们会成为该协议**理论（theory）**的
 一部分——该协议的每一个 `implement` 块都对每条公理负有证明义务，
@@ -138,9 +138,10 @@ type Group is protocol {
 };
 ```
 
-解析器和 AST 会捕获协议公理。目前尚不支持在 `implement` 站点
-自动消解；模型必须通过引用该实现具体操作的顶层定理来手动消解
-这些公理。
+在验证期间，每个 `implement P for T` 块都会针对 `T` 的具体操作实例化 `P` 的每条公理，并以失效即拒绝（fail-closed）的方式进行检查：
+
+- `implement` 块中显式的 `proof <name> by <tactic>;` 子句必须匹配 `P` 中声明的某条公理（未知名称会被拒绝），并在不使用被禁止的 `admit`/`sorry` 的前提下闭合所有子目标。
+- 未给出显式 `proof` 子句的协议公理会由验证后端（`auto`）自动消解，对违反公理律的实现返回反例予以反驳，而非静默接受。
 
 ### `corollary` —— 推论 {#corollary-consequences}
 
@@ -249,18 +250,18 @@ theorem distributivity(a: Int, b: Int, c: Int)
 
 证明语法会在不丢弃所提供证据的前提下接受检查。强归纳（strong
 induction）与良基归纳（well-founded induction）保留各自的独立
-方法身份；良基归纳需要其 `ordered_by` 关系。旧版策略后端在检查
-消去子（eliminator）与良基性证据之前会拒绝这两种方法；它不会用
+方法身份；良基归纳需要其 `ordered_by` 关系。旧版策略后端在缺少
+受检消去子（eliminator）与良基性证据时会拒绝这两种方法；它不会用
 普通归纳加以替代。未知的方法名会被拒绝。将嵌套方法或证明项体用作
 单个结构化证明步骤、`using` 修饰符以及不受支持的策略配置块同样
 会被拒绝。请使用普通的类型化定理参数表示具名假设，并显式陈述推论
 的结论；不支持 `given` 与 `from` 子句。
 
 结构化证明 `let` 绑定上的类型注解会保留在语法树中。保留与验证
-相互独立：在能够检查作用域、类型以及可定义性之前，旧版策略后端
-会拒绝局部定义、存在见证提取以及模式绑定操作。它不得将计算值
+相互独立：旧版策略后端会拒绝局部定义、存在见证提取以及模式绑定操作，
+因为它不检查这些操作的作用域、类型与可定义性。它不得将计算值
 转化为假设命题，也不得引入关于已有自由名称的等式。[源码证明
-配置文件](../tooling/proof-repl.md)规定了当前能够生成受检证书的
+配置文件](../tooling/proof-repl.md)规定了能够生成受检证书的
 具体形式。
 
 ### `proof = term` {#proof-term}
@@ -298,10 +299,10 @@ theorem nonnegative_double(n: Int)
   省略依据（justification）不会授予归纳假设。
 - `show prop by ...` 检查所陈述的命题；外层证明还必须闭合其自身的
   结论。
-- 裸策略（bare tactic）会针对当前实际的活动目标进行检查。即使
+- 裸策略（bare tactic）会针对实际的活动目标进行检查。即使
   存在其他能够证明该定理的策略，失败仍会报错。
-- `obtain` 可被解析，但在检查带作用域的见证引入之前，旧版后端会
-  拒绝它。
+- `obtain` 可被解析，但旧版后端会拒绝它，因为带作用域的见证引入
+  未经过检查。
 
 ### 分支覆盖与归纳义务 {#case-coverage-and-induction-obligations}
 
@@ -444,9 +445,9 @@ theorem day_conv_symmetric<C: Category<Int, Int>>(
 该示例取自 Day 卷积模块内部。其契约检查交换两个预层（presheaf）后，
 所存储的基范畴句柄保持不变。
 
-解析器将声明中段的 `@attr(args)` 位置视为策略 / 提示标记——它会在
-AST 层面被丢弃，但会为证明工具链保留。声明级属性的语义不变；
-两种放置位置都接受相同的 `formal | certified | runtime` 参数。
+解析器会将声明中段的 `@attr(args)` 属性与前置属性一同附加到声明的
+属性列表中，因此验证准入在两种放置位置下均以相同方式遵循所请求的
+模式（`formal | certified | runtime`）。
 
 ## 量词 {#quantifiers}
 
@@ -480,11 +481,11 @@ theorem zero_exists(): exists n: Int. n == 0
 语句。独立的 Lean 回放提供对受支持证书的独立检查，但并非对整个
 Rust 编译器的证明。
 
-项目导出器目前会拒绝外部证明目标，因为它尚不能保留完整的类型化
-源码语句。目前不存在受支持的 `verum check --export-proofs` 证书
-捷径。保留的渲染器组件会保留受支持的显式参数，并拒绝其无法翻译
-命题、绑定或泛型实例化的证明体。回退机制或未完成的脚手架不构成
-证书。关于产物含义及启用外部目标所需条件，请参阅[证明导出](/zh/docs/verification/proof-export)。
+项目导出器会拒绝外部证明目标，因为它不能保留完整的类型化源码语句。
+不存在受支持的 `verum check --export-proofs` 证书捷径。保留的渲染器
+组件会保留受支持的显式参数，并拒绝其无法翻译命题、绑定或泛型实例化
+的证明体。回退机制或未完成的脚手架不构成证书。关于产物含义及外部
+证明目标所需的条件，请参阅[证明导出](/zh/docs/verification/proof-export)。
 
 ## 另请参阅 {#see-also}
 

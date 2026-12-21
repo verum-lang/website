@@ -4,7 +4,7 @@ title: DSL de pruebas
 description: Teoremas, lemas, tácticas y pruebas calculacionales en Verum.
 locale: "es"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "afcd309640993a0e"
+canonicalSha256: "a17ea2d56ff6e93e"
 slug: "/es/docs/language/proof-dsl"
 ---
 
@@ -56,7 +56,7 @@ Un teorema es una proposición con nombre acompañada de una prueba.
 
 ```verum
 theorem add_comm(a: Int, b: Int)
-    ensures result == a + b == b + a
+    ensures a + b == b + a
 {
     proof by auto
 }
@@ -120,7 +120,7 @@ Semántica:
 
 Úselo con moderación: cada axioma es una brecha en el modelo de confianza.
 
-#### Axiomas a nivel de protocolo (T1-R) {#protocol-level-axioms-t1-r}
+#### Axiomas a nivel de protocolo {#protocol-level-axioms}
 
 Los axiomas pueden residir dentro del cuerpo de un protocolo. Pasan a formar
 parte de la **teoría** del protocolo: cada bloque `implement` de ese protocolo
@@ -146,10 +146,18 @@ type Group is protocol {
 };
 ```
 
-El analizador sintáctico y el AST capturan los axiomas de protocolo. La descarga
-automática en los sitios `implement` no está disponible; los modelos deben
-descargar los axiomas manualmente mediante teoremas de nivel superior que
-referencien las operaciones concretas de la implementación.
+Durante la verificación, cada bloque `implement P for T` instancia cada axioma
+de `P` sobre las operaciones concretas de `T` y los comprueba con cierre seguro
+(*fail-closed*):
+
+- Las cláusulas explícitas `proof <name> by <tactic>;` dentro del bloque
+  `implement` deben coincidir con un axioma declarado de `P` (los nombres
+  desconocidos se rechazan) y cerrar cada subobjetivo sin `admit`/`sorry` no
+  permitidos.
+- Los axiomas de protocolo sin una cláusula `proof` explícita se descargan
+  automáticamente mediante el backend de verificación (`auto`), refutando con
+  un contraejemplo las implementaciones que violen las leyes en lugar de
+  aceptarlas silenciosamente.
 
 ### `corollary` — consecuencias {#corollary-consequences}
 
@@ -264,9 +272,9 @@ pruebas seleccionado.
 La sintaxis de prueba se comprueba sin descartar la evidencia proporcionada. La
 inducción fuerte y la inducción bien fundada conservan sus identidades de método
 distintas; la inducción bien fundada requiere su relación `ordered_by`. El
-backend de tácticas heredado rechaza ambos métodos hasta haber comprobado la
-evidencia de eliminador y de buena fundación; no los sustituye por inducción
-ordinaria. Los nombres de método desconocidos se rechazan. También se rechazan
+backend de tácticas heredado rechaza ambos métodos sin evidencia comprobada de
+eliminador y de buena fundación; no los sustituye por inducción ordinaria. Los
+nombres de método desconocidos se rechazan. También se rechazan
 los cuerpos de método o de término anidados usados como pasos de prueba
 estructurados individuales, los modificadores `using` y los bloques de
 configuración de tácticas no soportados. Use parámetros de teorema tipados
@@ -276,11 +284,11 @@ un corolario; las cláusulas `given` y `from` no están soportadas.
 Las anotaciones de tipo en enlaces `let` de pruebas estructuradas se conservan
 en el árbol sintáctico. La conservación es independiente de la verificación: el
 backend de tácticas heredado rechaza definiciones locales, extracción de testigos
-existenciales y operaciones de enlace por patrones hasta que pueda comprobar el
-ámbito, el tipado y la buena definición. No debe convertir un valor calculado en
+existenciales y operaciones de enlace por patrones porque no comprueba su
+ámbito, tipado ni buena definición. No debe convertir un valor calculado en
 una proposición asumida ni introducir una ecuación sobre un nombre libre
 existente. Los [perfiles de prueba en código fuente](../tooling/proof-repl.md)
-especifican las formas que actualmente pueden producir certificados comprobados.
+especifican las formas que producen certificados comprobados.
 
 ### `proof = term` {#proof-term}
 
@@ -319,8 +327,8 @@ theorem nonnegative_double(n: Int)
   también debe cerrar su propia conclusión.
 - Una táctica desnuda se comprueba contra el objetivo activo real. Un fallo es
   un error, incluso cuando otra táctica pudiera demostrar el teorema.
-- `obtain` se analiza sintácticamente, pero el backend heredado lo rechaza hasta
-  que se compruebe la introducción de testigos con ámbito.
+- `obtain` se analiza sintácticamente, y el backend heredado lo rechaza porque la
+  introducción de testigos con ámbito no está comprobada.
 
 ### Cobertura de casos y obligaciones de inducción {#case-coverage-and-induction-obligations}
 
@@ -475,11 +483,11 @@ Este ejemplo proviene del interior del módulo de convolución de Day. Su
 contrato comprueba que intercambiar los prehazes preserva el identificador
 de la categoría base almacenado.
 
-El analizador sintáctico trata la posición intermedia `@attr(args)` como un
-marcador de táctica / sugerencia: se descarta a nivel de AST, pero se conserva
-para las herramientas de prueba. La semántica de los atributos a nivel de
-declaración no cambia; ambas ubicaciones aceptan los mismos argumentos
-`formal | certified | runtime`.
+El analizador sintáctico adjunta los atributos `@attr(args)` en posición
+intermedia a la lista de atributos de la declaración junto con los atributos
+iniciales, de modo que la admisión de verificación respeta el régimen
+solicitado de manera idéntica en ambas ubicaciones
+(`formal | certified | runtime`).
 
 ## Cuantificadores {#quantifiers}
 
@@ -519,16 +527,16 @@ como enunciados demostrados. La reproducción independiente en Lean ofrece una
 comprobación separada de los certificados soportados, no una prueba de todo el
 compilador en Rust.
 
-El exportador del proyecto actualmente rechaza objetivos de prueba externos
-porque aún no conserva enunciados de código fuente completos y tipados. No existe
-ningún atajo de certificado soportado mediante `verum check --export-proofs`. Los
+El exportador del proyecto rechaza objetivos de prueba externos porque no
+conserva enunciados de código fuente completos y tipados. No existe ningún
+atajo de certificado soportado mediante `verum check --export-proofs`. Los
 componentes de renderizado conservados preservan los argumentos explícitos
 soportados y rechazan los cuerpos de prueba cuyas proposiciones, enlaces o
 instanciaciones genéricas no pueden traducir. Un respaldo alternativo o un
 andamiaje inacabado no constituye un certificado. Véase
 [Exportación de pruebas](/es/docs/verification/proof-export) para el significado
-de los artefactos y las condiciones necesarias antes de poder habilitar un
-objetivo externo.
+de los artefactos y las condiciones requeridas para los objetivos de prueba
+externos.
 
 ## Véase también {#see-also}
 

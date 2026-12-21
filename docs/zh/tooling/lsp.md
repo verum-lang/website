@@ -4,13 +4,13 @@ title: LSP
 description: Language Server Protocol 3.17 — 诊断、补全、悬停、精化反例、CBGR 提示。
 locale: "zh"
 canonicalId: "tooling/lsp"
-canonicalSha256: "5235ac8711ab482d"
+canonicalSha256: "b0dcabcbbacebc49"
 slug: "/zh/docs/tooling/lsp"
 ---
 
 # 语言服务器 {#language-server}
 
-`verum lsp` 通过 stdin/stdout 运行 **Language Server Protocol 3.17** 服务器。所有主流编辑器均可连接。该服务器与 [Studio](/zh/docs/tooling/studio) 及 REPL 共用同一套索引基础设施。
+`verum lsp` 默认通过 stdin/stdout 运行 **Language Server Protocol 3.17** 服务器，同时支持 `--transport socket --port <PORT>`（监听 `127.0.0.1` 上的 TCP）与 `--transport pipe`（Unix 域套接字 `/tmp/verum-lsp.sock` 或 Windows 命名管道 `\\.\pipe\verum-lsp`）。所有主流编辑器均可连接。该服务器与 [Studio](/zh/docs/tooling/studio) 及 REPL 共用同一套索引基础设施。
 
 ## 功能特性 {#features}
 
@@ -18,7 +18,7 @@ slug: "/zh/docs/tooling/lsp"
 
 打开的文档会基于捕获的项目源码代际（generation）进行解析和类型检查。该服务与编译器共用模块候选解析、导出可见性、导入解析以及声明准备机制。因此，项目类型、函数、别名和重导出（re-export）均从同一份源码注册表向诊断、导入名称补全、悬停信息以及定义跳转提供数据。
 
-以 `#!` 开头的源文件（包括带有 UTF-8 BOM 的文件）会作为脚本进行分析。其顶层语句使用编译器的脚本作用域，且诊断保留原始源码位置。不带脚本头的文件默认使用模块语法。客户端可以显式地以 `languageId: "verum-script"` 打开条目以允许顶层语句，或使用 `"verum"` 以保留源声明。该模式归属于对应文档，参与项目修订版计算，并在增量编辑中保持不变。它不会授权在被导入文件中使用脚本语法。如需切换模式，请关闭文档并用对应的语言 ID 重新打开。Studio 在其执行选项中公开了这一共享策略。
+以 `#!` 开头（兼容 UTF-8 BOM）或带有内联 `// /// script` frontmatter 代码块的源文件会作为脚本进行分析。其顶层语句使用编译器的脚本作用域，且诊断保留原始源码位置。当 `// /// script` ... `// ///` frontmatter 代码块声明了本地 `path` 依赖——无论是表数组形式（`dependencies = [{ name = "helper", path = "./helper" }]`）还是表形式（`[dependencies]` / `helper = { path = "./helper" }`）——语言服务器都会自动提取并解析这些本地模块，用于诊断、悬停提示、补全与跳转到定义，无需 `verum.toml`。不带脚本头的文件默认使用模块语法。客户端可以显式地以 `languageId: "verum-script"` 打开条目以允许顶层语句，或使用 `"verum"` 以保留源声明。该模式归属于对应文档，参与项目修订版计算，并在增量编辑中保持不变。它不会授权在被导入文件中使用脚本语法。如需切换模式，请关闭文档并用对应的语言 ID 重新打开。Studio 在其执行选项中公开了这一共享策略。
 
 `Verum.toml` 或 `verum.toml` 清单提供 cog 名称和本地路径依赖，并在存在 `src/` 目录时选择其作为源码根目录。若无清单文件，则将工作区目录作为源码根目录。打开的缓冲区会覆盖捕获的磁盘内容。有效依赖内容发生变化时，会重新检查已打开的使用方（consumer），包括文档版本号尚未改变的使用方。打开或关闭未修改的已保存源文件会复用其他文档的分析结果。关闭源码布局中经过编辑的依赖会恢复其磁盘内容，并在内容不同时使使用方失效。关闭从未保存的文件会从当前代际中移除其声明。复用机制基于检查器实际读取的模块数据，包括失败的查找与别名。无关编辑可以保留已完成的检查结果，同时推进其项目代际回执。重导出、被观测声明的变更以及新近可解析的导入会使该复用失效；目录扫描会保守地依赖于完整目录。文件监视器通知与分析请求同样会检测发生变更的磁盘源码和清单。
 
@@ -46,8 +46,11 @@ slug: "/zh/docs/tooling/lsp"
 - **查找引用** —— 包括协议方法派发。对于通过 `mount` 引入的函数，服务器会跨已打开文件追踪该声明，包括通过导入别名进行的调用。同名的局部绑定属于不同的声明。
 - **文档符号** —— 顶层项的可折叠树状结构。
 - **工作区符号** —— 跨 cog 的模糊搜索。
+- **文档高亮与链接** —— 同符号高亮以及可点击的 `mount` 链接。
+- **选择范围与折叠范围** —— 语法感知的扩大/缩小选择与代码折叠。
 - **调用层次结构** —— 谁调用了该函数，以及它调用了谁。
 - **类型层次结构** —— 谁实现了该协议，谁扩展了该协议。
+- **代码透镜与内联调试值** —— 可运行入口点与调试器值检查。
 
 ### 编辑辅助 {#editing}
 
@@ -73,7 +76,7 @@ slug: "/zh/docs/tooling/lsp"
 
 ### 格式化 {#formatting}
 
-- 通过 `verum fmt` 实现**整文件与选区格式化**。
+- 通过 `verum fmt` 实现**整文件、选区与键入时格式化**（在输入 `}`、`;`、`\n` 以及用于 `|>` 管道的 `>` 时触发；当 `fmt.enabled` 为 `false` 时回退到 LSP 内置格式化器）。
 - 可通过 `.verumfmt.toml` 配置：
 
 ```toml
@@ -131,7 +134,7 @@ space_around_arrow = true
 | `fmt.enabled` | bool | `true` | 将 `textDocument/formatting` 路由至 `verum fmt`（`false` 时回退到 LSP 内置格式化器）。 |
 | `fmt.binary` | string \| null | `null` | 用于格式化的 `verum` 二进制文件显式路径（`null` 表示使用 `PATH`）。 |
 
-服务器会在 `initialize` 时应用一次这些键，并在每次收到 `workspace/didChangeConfiguration` 时重新应用。缓存会就地执行 `resize` —— 新容量允许范围内的热缓存条目将被保留。
+服务器会在 `initialize` 时应用一次这些键，并在每次收到 `workspace/didChangeConfiguration` 时重新应用。缓存会就地执行 `resize` —— 新容量允许范围内的热缓存条目将被保留。注意：`verum_lsp` 从 LSP 的 `initializationOptions` 与 `workspace/didChangeConfiguration` 读取配置，而不是从 `verum.toml` 中的 `[lsp]` 配置节读取。
 
 ### 编辑器侧覆盖配置（VS Code） {#editor-side-overrides-vs-code}
 
@@ -250,19 +253,23 @@ args = ["lsp"]
 
 在标准 LSP 3.17 之外，Verum 服务器还路由以下 JSON-RPC 方法：
 
-| 方法                         | 状态 | 用途                                                                                                        |
-|------------------------------|--------|-------------------------------------------------------------------------------------------------------------|
-| `verum/validateRefinement`   | live   | 验证光标位置处的精化；返回 `{ status, valid, diagnostics, performance_ms }`，附带反例和快速修复编辑。 |
-| `verum/promoteToChecked`     | live   | 附带证明注释将 `&T` 升级为 `&checked T`；返回要应用的 `TextEdit` 列表。                                     |
-| `verum/inferRefinement`      | live   | 从使用点推导某个符号的最紧精化类型；返回 `{ inferred_type, confidence, usages, edits }`。                   |
-| `verum/getEscapeAnalysis`    | live   | 光标下引用符号的 CBGR 逃逸分析报告；返回 `{ markdown, range, sigil, tier, derefCostNs, promotable }`。     |
-| `verum/getProfile`           | live   | 返回仪表板 webview 使用的按文档缓存的编译 / CBGR 性能分析摘要。                                             |
+| 方法                         | 用途                                                                                                        |
+|------------------------------|-------------------------------------------------------------------------------------------------------------|
+| `verum/validateRefinement`   | 验证光标位置处的精化；返回 `{ status, valid, diagnostics, performance_ms }`，附带反例和快速修复编辑。 |
+| `verum/promoteToChecked`     | 附带证明注释将 `&T` 升级为 `&checked T`；返回要应用的 `TextEdit` 列表。                                     |
+| `verum/inferRefinement`      | 从使用点推导某个符号的最紧精化类型；返回 `{ inferred_type, confidence, usages, edits }`。                   |
+| `verum/getEscapeAnalysis`    | 光标下引用符号的 CBGR 逃逸分析报告；返回 `{ markdown, range, sigil, tier, derefCostNs, promotable }`。     |
+| `verum/getProfile`           | 返回仪表板 webview 使用的按文档缓存的编译 / CBGR 性能分析摘要。                                             |
+| `verum/documentSnapshot`     | 为已打开文档返回 `verum-document-analysis/1`（源码哈希、版本号、诊断、声明、上下文、挂载项、依赖诊断）。    |
+| `verum/documentEvidence`     | 为已打开文档快照返回结构化的验证与分析证据。                                                                |
+| `verum/projectSnapshot`      | 跨已打开文档与源码依赖返回 `verum-project-analysis/1`（`coverage: "open-documents-and-source-dependencies"`），包含导入拓扑与库元数据。 |
+| `verum/checkSnapshot`        | 检查已打开文档（热路径）或临时替代草稿源码，并在返回时恢复已打开的缓冲区。                                  |
 
 这些方法通过 LSP 服务的自定义方法链注册。驱动精化方法的 SMT 适配器会话运行在隔离于异步运行时的专用 OS 线程（`verum-smt-worker`）上，因此跨越 `Send` 边界的 future 绝不会捕获非 `Send` 的适配器绑定类型。
 
 ## 分析修订版与验证结果 {#analysis-revisions-and-verification-outcomes}
 
-`verum/documentSnapshot` 接收 `{ textDocument: { uri }, version }` 并返回 `verum-document-analysis/1`：包含精确的源码哈希、版本号、编译器诊断、声明范围、上下文需求以及挂载项。版本号不匹配时将以 `ContentModified` 拒绝请求。`verum/projectSnapshot` 返回已分析的文档快照，且带有 `coverage: "analyzed-documents-only"`；它并非全项目证明。[Studio](./studio.md) 与 [VS Code 扩展](./vscode-extension.md) 消费这些共享投影。
+`verum/documentSnapshot` 接收 `{ textDocument: { uri }, version }` 并返回 `verum-document-analysis/1`：包含精确的源码哈希、版本号、编译器诊断、声明范围、上下文需求以及挂载项。版本号不匹配时将以 `ContentModified` 拒绝请求。`verum/documentEvidence` 用于检查已打开文档快照的结构化证据，`verum/checkSnapshot` 则可检查热路径中的已打开缓冲区或临时草稿源码，并在退出时恢复已打开的缓冲区。`verum/projectSnapshot` 跨已打开文档与源码依赖返回 `verum-project-analysis/1`，且带有 `coverage: "open-documents-and-source-dependencies"`；它并非全项目证明。[Studio](./studio.md) 与 [VS Code 扩展](./vscode-extension.md) 消费这些共享投影。
 
 精化方法使用 snake_case 字段：`text_document`、`include_proof`、`inferred_type` 和 `performance_ms`。目标文档必须在当前 LSP 会话中处于打开状态。`verum/validateRefinement` 会报告以下状态之一：
 
@@ -285,13 +292,13 @@ args = ["lsp"]
 
 ## 日志与诊断 {#logging-and-diagnostics}
 
-启用详细日志：
+由于在 stdio 模式下 `stdout` 与 `stderr` 用于承载 LSP JSON-RPC 流，`verum lsp` 会将服务器追踪日志追加写入 `/tmp/verum-lsp.log`：
 
 ```bash
-VERUM_LSP_LOG=debug verum lsp   # 将详细的服务器日志输出至 stderr
+tail -f /tmp/verum-lsp.log
 ```
 
-或者将编辑器的 `trace` 级别设为 `"verbose"`。日志中包含请求耗时、缓存命中率以及求解器派发决策。
+你也可以将编辑器的 LSP 追踪级别设为 `"verbose"`，直接在编辑器的输出面板中查看 JSON-RPC 消息、请求耗时、缓存命中率以及验证工作线程的决策。
 
 ## 针对恶意输入的健壮性 {#robustness-against-adversarial-input}
 

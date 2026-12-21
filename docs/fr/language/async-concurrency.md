@@ -4,7 +4,7 @@ title: Asynchronisme et concurrence
 description: "Documentation Verum : Asynchronisme et concurrence."
 locale: "fr"
 canonicalId: "language/async-concurrency"
-canonicalSha256: "d81ceb86eecf76a9"
+canonicalSha256: "c479ce3fcb461abc"
 slug: "/fr/docs/language/async-concurrency"
 ---
 
@@ -63,7 +63,7 @@ On distingue trois cas :
 | Expression attendue | Ce qui pilote l’achèvement |
 |---|---|
 | Une valeur explicite implémentant `Future` | Sa méthode `poll` renvoie `Poll.Pending` ou `Poll.Ready(value)` ; `.await` produit le type `Output` déclaré. |
-| Un descripteur inféré depuis le mot-clé `spawn` | L’achèvement de la tâche engendrée, produisant le résultat de son corps sur le chemin actuel du mot-clé. |
+| Un descripteur inféré depuis le mot-clé `spawn` | L’achèvement de la tâche engendrée, produisant le résultat de son corps. |
 | Un appel direct à `async fn` | Son résultat calculé immédiatement ; l’appel lui-même ne crée pas de future. |
 
 Le protocole explicite est déclaré dans `core.async.future`. Son `Output`
@@ -80,8 +80,8 @@ suspension ou de retour sont rejetées par la vérification d’emprunts (`E312`
 
 **Limitation connue :** les sorties arbitraires de futures génériques imbriquées
 et les combinaisons personnalisées de types associés en dehors des enveloppes
-propriétaires vérifiées nécessitent encore une vérification dans le mode
-d’exécution utilisé par votre application.
+propriétaires vérifiées nécessitent une vérification dans le mode d’exécution
+utilisé par votre application.
 
 ## `spawn` {#spawn}
 
@@ -102,7 +102,7 @@ de l’abaissement immédiat d’un appel direct à `async fn`.
 
 La bibliothèque `core.async.task.JoinHandle<T>` déclare un `Future.Output` de type
 `Result<T, JoinError>`. La représentation de tâche du mot-clé et cet enregistrement de bibliothèque
-ne partagent pas encore un chemin d’achèvement vérifié unique : un descripteur inféré par le mot-clé
+ne partagent pas un chemin d’achèvement vérifié unique : un descripteur inféré par le mot-clé
 peut produire `T` directement. Une annotation de type de bibliothèque n’établit pas
 la prise en charge de l’annulation ni n’insère de couche d’erreur de jonction. Voir
 [frontières de résultat des tâches](/fr/docs/cookbook/async-basics#task-results-and-join-errors)
@@ -184,13 +184,13 @@ les mutations effectuées par `poll`, y compris le remplacement du récepteur, r
 visibles pour leur propriétaire. Les futures temporaires appartiennent à la sélection. Leur
 nettoyage s’exécute avant le corps sélectionné, et un résultat prêt écarté est
 nettoyé selon son type de sortie déclaré. Les métadonnées de possession non prises en charge
-sont refusées ; les graphes de déclarations possédées récursives ne sont pas encore pris en charge par
+sont refusées ; les graphes de déclarations possédées récursives ne sont pas pris en charge par
 ce chemin de nettoyage.
 
 **Limite d’exécution :** le pilote cède la main coopérativement entre les balayages en attente.
-Il ne se met pas encore en veille sur des notifications de disponibilité. Une méthode `poll`
-bloquante bloque le pilote, et une sélection perpétuellement en attente peut continuer à interroger.
-L’abaissement complet en machine à états asynchrone et l’intégration du réacteur restent nécessaires
+Il ne se met pas en veille sur des notifications de disponibilité. Une méthode `poll`
+bloquante bloque le pilote, et une sélection perpétuellement en attente continue d’interroger.
+L’abaissement complet en machine à états asynchrone et l’intégration du réacteur sont nécessaires
 pour une exécution asynchrone extensible générale.
 
 ## `nursery` — concurrence structurée {#nursery-structured-concurrency}
@@ -230,7 +230,7 @@ public async fn recover_step() -> Int {
 | Option | Type ou valeurs sources acceptés | Comportement de l’interpréteur |
 |---|---|---|
 | `timeout` | `Duration` ou entier en millisecondes | Un entier fixe une échéance monotone en millisecondes. Son expiration interrompt les enfants en attente aux points de suspension coopératifs et signale `NurseryError.Timeout` après leur arrêt. |
-| `max_tasks` | `Int` | Enregistre la limite configurée. L’ordonnanceur actuel peut démarrer davantage de tâches. |
+| `max_tasks` | `Int` | Enregistre la limite configurée. L’ordonnanceur de l’interpréteur peut démarrer davantage de tâches. |
 | `on_error` | `cancel_all`, `wait_all`, `fail_fast` | Enregistre la politique. À la fin du corps, l’interpréteur attend les enfants, y compris les tâches sœurs restantes après un échec. La valeur par défaut est `cancel_all`. |
 
 ### Achèvement et récupération {#completion-and-recovery}
@@ -246,7 +246,8 @@ Le délai d’expiration enregistre combien d’enfants directs étaient en atte
 s’étaient terminés avec succès lorsque l’ordonnanceur a constaté l’expiration. Une tâche
 qui bloque son fil d’exécution, ou qui intercepte l’interruption, peut prolonger l’attente.
 L’exception d’origine du corps survit au nettoyage. La syntaxe `on_cancel`
-nécessite encore la prise en charge de l’annulation externe par l’ordonnanceur.
+nécessite une prise en charge de l’annulation par un ordonnanceur externe qui
+est indisponible dans l’interpréteur.
 
 ## Générateurs : `fn*` et `async fn*` {#generators-fn-and-async-fn}
 
@@ -316,11 +317,14 @@ garantit pas qu’une garde a été libérée.
 ## `join` / `try_join` {#join-tryjoin}
 
 ```verum
-let (a, b, c) = join(fetch(u1), fetch(u2), fetch(u3)).await;
+let (a, b)    = join(fetch(u1), fetch(u2)).await;
+let (a, b, c) = join3(fetch(u1), fetch(u2), fetch(u3)).await;
 let (a, b)    = try_join(fetch(u1), fetch(u2)).await?;
 ```
 
-`join` attend tout le monde ; `try_join` échoue rapidement dès le premier `Err`.
+`join`, `join3`, `join4`, `join5` et `join_all` attendent toutes les futures ;
+`try_join`, `try_join3` et `try_join_all` échouent rapidement dès le premier
+`Err`.
 
 ## Canaux {#channels}
 
@@ -364,11 +368,13 @@ Tous deux sont dérivés automatiquement. Utilisez `!Send` / `!Sync` pour vous e
 ## Atomiques {#atomics}
 
 ```verum
+mount core.sync.atomic.{AtomicInt, MemoryOrdering};
+
 let counter = AtomicInt.new(0);
-counter.fetch_add(1, MemoryOrder.SeqCst);
+counter.fetch_add(1, MemoryOrdering.SeqCst);
 ```
 
-`sync.atomic` expose les types atomiques standard avec un ordre mémoire
+`core.sync.atomic` expose les types atomiques standard avec un ordre mémoire
 explicite (`Relaxed`, `Acquire`, `Release`, `AcqRel`, `SeqCst`).
 
 ## Mutex / RwLock {#mutex-rwlock}
@@ -384,7 +390,7 @@ garde ne démontre pas que sa destruction déverrouille le mutex.
 
 **Limitation connue :** la durée de vie des gardes est incomplète
 dans les deux moteurs d’exécution. L’interpréteur peut signaler un mutex déverrouillé alors que sa
-garde est encore dans la portée. Le nettoyage natif peut laisser un verrou détenu après la
+garde demeure dans la portée. Le nettoyage natif peut laisser un verrou détenu après la
 sortie de portée. Vérifiez la possession pendant l’utilisation de la garde ainsi qu’à sa libération ;
 le RAII natif général et le nettoyage sur annulation ne sont pas garantis. Voir
 [références et durée de vie des ressources](/fr/docs/language/references#resource-lifetime).
@@ -419,15 +425,17 @@ options de ligne de commande. Les profils d’exécution proposés sont décrits
 ### Déploiement / regroupement avec concurrence bornée {#fan-out-fan-in-with-bounded-concurrency}
 
 ```verum
+mount core.async.semaphore.AsyncSemaphore;
+
 async fn process_bounded<T, U>(items: List<T>, workers: Int,
                                f: fn(T) -> Future<Output=U>) -> List<U>
 {
-    let sem = Shared.new(Semaphore.new(workers));
+    let sem = Shared.new(AsyncSemaphore.new(workers));
     nursery(on_error: cancel_all) {
         let handles: List<_> = items.into_iter().map(|item| {
             let sem = sem.clone();
             spawn async {
-                let _permit = sem.acquire().await;
+                let _permit = sem.acquire().await.unwrap();
                 f(item).await
             }
         }).collect();

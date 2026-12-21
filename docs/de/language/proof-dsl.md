@@ -4,7 +4,7 @@ title: Beweis-DSL
 description: Theoreme, Lemmata, Taktiken und Kalkulationsbeweise in Verum.
 locale: "de"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "afcd309640993a0e"
+canonicalSha256: "a17ea2d56ff6e93e"
 slug: "/de/docs/language/proof-dsl"
 ---
 
@@ -56,7 +56,7 @@ Ein Theorem ist eine benannte Aussage mit einem Beweis.
 
 ```verum
 theorem add_comm(a: Int, b: Int)
-    ensures result == a + b == b + a
+    ensures a + b == b + a
 {
     proof by auto
 }
@@ -120,7 +120,7 @@ Semantik:
 
 Sparsam verwenden — jedes Axiom ist ein Leck im Vertrauensmodell.
 
-#### Axiome auf Protokollebene (T1-R) {#protocol-level-axioms-t1-r}
+#### Axiome auf Protokollebene {#protocol-level-axioms}
 
 Axiome können im Rumpf eines Protokolls stehen. Sie werden Teil der
 **Theorie** des Protokolls — jeder `implement`-Block für dieses Protokoll
@@ -146,10 +146,17 @@ type Group is protocol {
 };
 ```
 
-Parser und AST erfassen Protokoll-Axiome. Eine automatische Entladung an
-`implement`-Stellen ist nicht verfügbar; Modelle müssen Axiome manuell über
-Theoreme auf oberster Ebene entladen, die auf die konkreten Operationen der
-Implementierung verweisen.
+Bei der Verifikation instanziiert jeder Block `implement P for T` jedes Axiom
+von `P` gegen die konkreten Operationen von `T` und prüft sie fail-closed:
+
+- Explizite Klauseln `proof <name> by <tactic>;` innerhalb des
+  `implement`-Blocks müssen einem deklarierten Axiom von `P` entsprechen
+  (unbekannte Namen werden abgewiesen) und jedes Teilziel ohne unzulässiges
+  `admit`/`sorry` schließen.
+- Protokoll-Axiome ohne explizite `proof`-Klausel werden automatisch vom
+  Verifikations-Backend (`auto`) entladen, wobei gesetzverletzende
+  Implementierungen mit einem Gegenbeispiel widerlegt werden, statt sie
+  stillschweigend zu akzeptieren.
 
 ### `corollary` — Folgerungen {#corollary-consequences}
 
@@ -262,8 +269,8 @@ Beweis-Backend ab.
 Die Beweissyntax wird geprüft, ohne übergebene Evidenz zu verwerfen. Starke
 und wohlfundierte Induktion behalten ihre eigenständigen Methodenidentitäten;
 wohlfundierte Induktion verlangt ihre `ordered_by`-Relation. Das Legacy-Taktik-Backend
-weist beide Methoden ab, bis es Eliminator- und Wohlfundiertheits-Evidenz geprüft
-hat; es ersetzt sie nicht durch gewöhnliche Induktion. Unbekannte Methodennamen
+weist beide Methoden ohne geprüfte Eliminator- und Wohlfundiertheits-Evidenz ab;
+es ersetzt sie nicht durch gewöhnliche Induktion. Unbekannte Methodennamen
 werden abgewiesen. Verschachtelte Methoden- oder Termrümpfe als einzelne
 strukturierte Beweisschritte, `using`-Modifikatoren und nicht unterstützte
 Taktik-Konfigurationsblöcke werden ebenfalls abgewiesen. Verwenden Sie
@@ -274,11 +281,11 @@ nicht unterstützt.
 Typannotationen an `let`-Bindungen in strukturierten Beweisen bleiben im
 Syntaxbaum erhalten. Diese Beibehaltung ist von der Verifikation getrennt: Das
 Legacy-Taktik-Backend weist lokale Definitionen, existenzielle Zeugenextraktion
-und musterbindende Operationen ab, bis es Gültigkeitsbereich, Typisierung und
-Definiertheit prüfen kann. Es darf keinen berechneten Wert in eine angenommene
-Aussage umwandeln oder eine Gleichung über einen bestehenden freien Namen
-einführen. Die [Quelltext-Beweisprofile](../tooling/proof-repl.md) legen fest,
-welche Formen derzeit geprüfte Zertifikate erzeugen können.
+und musterbindende Operationen ab, weil es deren Gültigkeitsbereich, Typisierung
+und Definiertheit nicht prüft. Es darf keinen berechneten Wert in eine
+angenommene Aussage umwandeln oder eine Gleichung über einen bestehenden freien
+Namen einführen. Die [Quelltext-Beweisprofile](../tooling/proof-repl.md) legen
+fest, welche Formen geprüfte Zertifikate erzeugen.
 
 ### `proof = term` {#proof-term}
 
@@ -317,8 +324,8 @@ theorem nonnegative_double(n: Int)
   muss außerdem seine eigene Konklusion abschließen.
 - Eine bloße Taktik wird gegen das tatsächlich aktive Beweisziel geprüft. Ein
   Fehlschlag ist ein Fehler, selbst wenn eine andere Taktik das Theorem beweisen könnte.
-- `obtain` wird geparst, aber vom Legacy-Backend abgewiesen, bis eine
-  bereichsgebundene Zeugeneinführung geprüft wird.
+- `obtain` wird geparst und vom Legacy-Backend abgewiesen, weil eine
+  bereichsgebundene Zeugeneinführung nicht geprüft wird.
 
 ### Fallabdeckung und Induktionsverpflichtungen {#case-coverage-and-induction-obligations}
 
@@ -473,11 +480,10 @@ theorem day_conv_symmetric<C: Category<Int, Int>>(
 Dieses Beispiel stammt aus dem Modul für Day-Faltung. Sein Vertrag prüft, dass
 das Vertauschen der Prägarben das gespeicherte Basiskategorie-Handle bewahrt.
 
-Der Parser behandelt die `@attr(args)`-Position mitten in der Deklaration als
-Taktik-/Hinweis-Marker — sie wird auf AST-Ebene verworfen, aber für
-Beweiswerkzeuge bewahrt. Die Attributsemantik auf Deklarationsebene bleibt
-unverändert; beide Platzierungen akzeptieren dieselben Argumente
-`formal | certified | runtime`.
+Der Parser fügt mitten in der Deklaration stehende `@attr(args)`-Attribute
+zusammen mit vorangestellten Attributen in die Attributliste der Deklaration
+ein, sodass die Verifikationszulassung den angeforderten Modus an beiden Stellen
+identisch berücksichtigt (`formal | certified | runtime`).
 
 ## Quantoren {#quantifiers}
 
@@ -516,15 +522,14 @@ erschöpfte Ressourcen zählen nicht als bewiesene Aussagen. Unabhängiges
 Lean-Replay liefert eine gesonderte Prüfung unterstützter Zertifikate, keinen
 Beweis für den gesamten Rust-Compiler.
 
-Der Projektexporter weist fremde Beweisziele derzeit ab, weil er vollständige
-typisierte Quelltextaussagen noch nicht bewahrt. Es gibt keine unterstützte
+Der Projektexporter weist fremde Beweisziele ab, weil er keine vollständigen
+typisierten Quelltextaussagen bewahrt. Es gibt keine unterstützte
 Zertifikats-Abkürzung über `verum check --export-proofs`. Die beibehaltenen
 Renderer-Komponenten bewahren unterstützte explizite Argumente und weisen
 Beweisrümpfe ab, deren Aussagen, Bindungen oder generische Instanziierungen
 sie nicht übersetzen können. Ein Fallback oder unfertiges Gerüst ist kein
 Zertifikat. Siehe [Beweisexport](/de/docs/verification/proof-export) für die
-Bedeutung von Artefakten und die Bedingungen, die vor dem Aktivieren eines
-Fremdziels erfüllt sein müssen.
+Bedeutung von Artefakten und die Voraussetzungen für fremde Beweisziele.
 
 ## Siehe auch {#see-also}
 

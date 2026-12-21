@@ -1,21 +1,20 @@
 ---
 sidebar_position: 1
 title: "Weft — верифицируемый серверный фреймворк"
-description: "Service / Layer / Handler / Router, транспорты, маршруты с типами-уточнениями, интеграция с супервизором, детерминированное симуляционное тестирование, WASM-фильтры, идентичность SPIFFE. Серверный веб-фреймворк Verum промышленного уровня."
+description: "Service / Layer / Handler / Router, транспорты, маршруты с типами-уточнениями, интеграция с супервизором, детерминированное симуляционное тестирование, WASM-фильтры, идентичность SPIFFE. Серверный фреймворк Verum."
 locale: "ru"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "0253589144028864"
+canonicalSha256: "1b631d6780e2e25e"
 slug: "/ru/docs/stdlib/net/weft/overview"
 ---
 
 # `core.net.weft` {#core-net-weft}
 
 Weft (от ткацкого *weft* — «уток», поперечная нить, связывающая основу в
-ткань) — это серверный фреймворк Verum. Он спроектирован быть эргономичным,
-как axum, производительным, как Pingora, отказоустойчивым, как управляемый OTP-супервизором
-Cowboy — **и верифицируемым**: маршруты с типами-уточнениями, промежуточное ПО с проверкой
-вычислительных свойств, конечно-автоматные протоколы с зависимыми типами, структурно
-конкурентные `nursery` для соединений.
+ткань) — это серверный фреймворк Verum. Он объединяет компонуемые слои сервисов
+и маршрутизацию с маршрутами с типами-уточнениями, проверкой вычислительных свойств
+промежуточного ПО, конечно-автоматными протоколами с зависимыми типами, супервизией
+в стиле OTP и структурно конкурентными `nursery` для соединений.
 
 :::caution{title="Покрытие слушателя и завершения работы"}
 
@@ -31,10 +30,8 @@ HTTP-проверки интерпретатора охватывают бина
 [время жизни гарда](/ru/docs/language/async-concurrency#mutex-rwlock).
 :::
 
-
 Эта страница служит навигационным справочником фреймворка. Каждый раздел
-сопоставляет функциональную область с конкретным модулем `core/net/weft/*.vr`, который
-её реализует, и его статусом соответствия.
+сопоставляет функциональную область с модулем `core/net/weft/*.vr`, который её реализует.
 
 ## Архитектурная пирамида {#architectural-pyramid}
 
@@ -69,37 +66,39 @@ OTP-дерева. Дерево описывается декларативно �
 |---|---|---|
 | `service` | `core/net/weft/service.vr` | `Service<Req,Resp>` + `Layer<Inner>` + `ServiceBuilder<S>` + слой `Identity`. |
 | `error` | `core/net/weft/error.vr` | Протокол `IntoResponse`, таксономия `WeftError`, `WeftErrorCategory`, `ExtractRejection`. |
-| `response_ext` | `core/net/weft/response_ext.vr` | Конструкторы ответов: `resp_status`, `resp_text`, `resp_with_header`, `resp_with_body_text`, `resp_ok`. |
+| `response_ext` | `core/net/weft/response_ext.vr` | Свободные функции-конструкторы ответов: `resp_status`, `resp_ok`, `resp_text`, `resp_json`, `resp_not_found`, `resp_bad_request`, `resp_internal_error`, `resp_with_header`, `resp_with_body_text`, `resp_with_body_bytes`. |
 | `handler` | `core/net/weft/handler.vr` | `WeftRequest`, протокол `Handler`, экстракторы (`PathParam<T>`, `QueryParam<T>`, `BodyBytes`, `BodyText`), `ClosureHandler`. |
 | `json_extractor` | `core/net/weft/json_extractor.vr` | Экстрактор `Json<T>` с пятью проверками (content-type / лимит размера / UTF-8 / разбор / материализация) и протокол `JsonDeserialize<T>`. |
 | `router` | `core/net/weft/router.vr` | Маршрутизатор на радикс-дереве: `route()`, `get()`, `post()`, `put()`, `delete()`, `patch()`, `nest()`, `fallback()`. |
-| `transport` | `core/net/weft/transport.vr` | Двунаправленный байтовый протокол `WeftTransport` со сплошной реализацией для `TcpStream`. |
-| `connection` | `core/net/weft/connection.vr` | Посоединительный конвейер HTTP/1.1 (keep-alive, chunked, дренирование, `serve_http1`). |
+| `transport` | `core/net/weft/transport.vr` | Двунаправленный байтовый протокол `WeftTransport`, `WeftReadError`, `WeftReadFuture<T>`, `read_until` и сплошная реализация для `TcpStream`. |
+| `connection` | `core/net/weft/connection.vr` | Посоединительный конвейер HTTP/1.1 (keep-alive, входящий chunked, дедлайны, дренирование, `serve_http1`). |
 | `listener` | `core/net/weft/listener.vr` | `Server<H>` и цикл accept, протокол `ConnectionRunner`, `PlainHttp1Runner`, `SO_REUSEPORT`, двухфазное завершение. |
-| `app` | `core/net/weft/app.vr` | `WeftApp.new(handler).bind(addr).serve()` и `child_spec()` для интеграции с супервизором. |
-| `tls` | `core/net/weft/tls.vr` | `TlsTransport` + `TlsHttp1Runner` + `Server<H>.serve_tls(cfg)`, без дублирования криптографии. |
+| `io_uring_accept` | `core/net/weft/io_uring_accept.vr` | `IoUringAcceptConfig`, `IoUringAcceptStrategy`, `BlockingAcceptStrategy`, `MultiShotAcceptStrategy`, `select_accept_strategy`. |
+| `app` | `core/net/weft/app.vr` | `WeftApp.new(handler).bind(addr)` и `child_spec()` для интеграции с супервизором. |
+| `tls` | `core/net/weft/tls.vr` | `TlsTransport` + `TlsHttp1Runner` + `Server<H>.serve_tls(cfg)` с переиспользованием `core.net.tls`. |
 | `http2` | `core/net/weft/http2.vr` | `Http2Limits` (жёсткие умолчания против Rapid-Reset), `Http2cRunner`, `Server.serve_h2c()`. |
-| `http3` | `core/net/weft/http3.vr` | `WeftQuicConfig`, `Http3WeftServer<H>`, постквантовые гибридные настройки TLS по умолчанию. |
-| `h3` | `core/net/weft/h3.vr` | Серверный адаптер WebTransport / Datagrams / Multipath QUIC. |
-| `h3_priority` | `core/net/weft/h3_priority.vr` | Расширяемые приоритеты RFC 9218 — срочность 0..7 и флаг инкрементальности. |
+| `http3` | `core/net/weft/http3.vr` | `WeftQuicConfig`, `Http3WeftServer<H>`, `emit_streaming_response`, постквантовые гибридные настройки TLS по умолчанию. |
+| `h3` | `core/net/weft/h3.vr` | `WarpQuicConfig`, `WarpH3Server<H>`, `WarpRequestHandler<H>` — серверный адаптер HTTP/3 поверх `core.net.h3.server`. |
+| `h3_conversion` | `core/net/weft/h3_conversion.vr` | Не зависящие от транспорта вспомогательные функции преобразования HTTP/3 (`h3_to_weft_request`, `weft_to_h3_response`, `error_to_h3_response`). |
+| `h3_priority` | `core/net/weft/h3_priority.vr` | Расширяемые приоритеты RFC 9218 — срочность 0..7 и флаг инкрементальности (`PrioritySlot`, `extract`, `header_is_valid`). |
 | `zero_rtt_gate` | `core/net/weft/zero_rtt_gate.vr` | `ZeroRttGateLayer` применяет политику к запросам, помеченным как ранние данные (early data). Отклонённые запросы по умолчанию получают HTTP 425. Перенаправленные запросы сохраняют тип ошибки внутреннего обработчика. |
 | `websocket` | `core/net/weft/websocket.vr` | Полное рукопожатие RFC 6455, сборка CONT, авто-PONG, эхо Close, `WsServer<H>`. |
-| `rpc` | `core/net/weft/rpc.vr` | Connect-RPC (совместимый по формату передачи с gRPC) — 17 кодов состояния, отображение на HTTP и `Router.rpc_unary()`. |
+| `rpc` | `core/net/weft/rpc.vr` | Connect-RPC (совместимый по формату передачи с gRPC) — 17 кодов состояния, отображение на HTTP и `rpc_unary()`. |
 | `arena_pool` | `core/net/weft/arena_pool.vr` | Аренда по-запросной арены с RAII-сбросом при удалении; поколенческая инвалидация за O(1) на базе CBGR (ссылок с поколениями и возможностями). |
-| `bufpool` | `core/net/weft/bufpool.vr` | Пул буферов, спроектированный для оптимизации зарегистрированных буферов io_uring (интринсик зарегистрированных буферов среды выполнения пока не реализован). |
-| `backpressure` | `core/net/weft/backpressure.vr` | `ConcurrencyLimitLayer`, `RateLimitLayer`, `LoadShedLayer`, `CoDelLayer` (допуск по времени пребывания), справедливое для арендаторов WFQ. |
+| `bufpool` | `core/net/weft/bufpool.vr` | Пул байтовых буферов с фиксированными слотами (`BufferPool`, аффинный `BufferHandle`) с поддержкой `register_with_iouring` / `unregister_iouring` в Linux и обычными слотами пула на остальных платформах. |
+| `backpressure` | `core/net/weft/backpressure.vr` | `ConcurrencyLimitLayer`, `RateLimitLayer`, `LoadShedLayer`, `CoDelLayer` (допуск по времени пребывания), справедливый для арендаторов `WfqLayer`. |
 | `adaptive` | `core/net/weft/adaptive.vr` | `AdaptiveConcurrencyLayer` — порт алгоритма Vegas. |
 | `timeout` | `core/net/weft/timeout.vr` | `TimeoutLayer.ms(N)` — по-запросное распространение дедлайнов. |
 | `tracing` | `core/net/weft/tracing.vr` | Распространение W3C Trace Context, `TracingLayer`. |
 | `metrics` | `core/net/weft/metrics.vr` | Реестр в текстовом формате Prometheus, стандартные метрики RPS / гистограммы задержек / числа соединений. |
 | `metrics_otlp` | `core/net/weft/metrics_otlp.vr` | Push-экспортёр OTLP/gRPC + OTLP/HTTP+JSON, хуки хвостового семплирования, прикрепление экземпляров. |
 | `health` | `core/net/weft/health.vr` | Проверки живучести, зарегистрированные проверки готовности и токены завершения работы. |
-| `refined_routes` | `core/net/weft/refined_routes.vr` | `PathRefinement<T>` и фабрики (`int_between`, `text_one_of`, `slug`); связующий слой с языковой системой типов-уточнений. |
+| `refined_routes` | `core/net/weft/refined_routes.vr` | `PathRefinement<T>`, фабрики (`int_between`, `text_one_of`, `slug`) и экстракторы (`refined_path_int`, `refined_path_text`). |
 | `spiffe` | `core/net/weft/spiffe.vr` | `Principal`, `SpiffeAuthLayer<P>` (JWT / mTLS), `TrustBundleProvider`. |
 | `dst` | `core/net/weft/dst.vr` | Примитивы детерминированного симуляционного тестирования — `TestClock`, `SeededRng`, `SimNetworkConfig`, `TaskSchedule`, `WeftSimulator`. |
 | `wasm_filter` | `core/net/weft/wasm_filter.vr` | `WasmFilter.load_from_bytes` проверяет минимальную длину заголовка и магическое число Wasm. Слой подсчитывает вызовы и перенаправляет каждый запрос внутреннему обработчику, сохраняя его тип ошибки. Исполнение модулей и контроль лимитов ресурсов недоступны. |
 
-**Итого:** 32 модуля weft, плюс `core/net/proxy/` — набор L7 обратного прокси (см. ниже).
+**Итого:** 33 подмодуля weft, реэкспортируемых `core/net/weft/mod.vr`, плюс `core/net/proxy/` — набор L7 обратного прокси (см. ниже).
 
 ## Живучесть и готовность (liveness и readiness) {#liveness-and-readiness}
 
@@ -122,54 +121,24 @@ OTP-дерева. Дерево описывается декларативно �
 
 ## Hello world за 20 строк {#hello-world-in-20-lines}
 
-:::note{title="`Response.ok(...)` не существовало — и ничего в библиотеке его тоже не использовало"}
-
-Проверено: `Response.ok` не
-существует нигде в `core/`, как и какое бы то ни было конструирование этого типа
-вообще:
-
-```
-grep -rl 'Response\.ok' core/ --include='*.vr' | wc -l      # 0
-grep -rl 'Response\.new(' core/ --include='*.vr' | wc -l    # 0
-```
-
-`core/net/http.vr` объявляет `Response` как строитель — `new(status)`,
-`.status()`, `.body(List<Byte>)`, `.header()` — и
-`Response.new(StatusCode.ok())` компилируется.
-
-Стоит пояснить, ПОЧЕМУ расхождение оставалось незамеченным: ничто в `core/`
-вообще не конструирует `http.Response`. Тип объявлен, обработчики weft
-передают его в своих сигнатурах, но ни одна ветка кода его не строит —
-поэтому ни одна компиляция не вступала в противоречие со страницей. `core/net/weft/app.vr`
-несёт ту же ошибку в собственном комментарии документации, причём в третьем варианте написания
-(`Response.text(...)`, также отсутствующем).
-
-:::
-
-
 ```verum
 @runtime(work_stealing)
-mount core.net.weft.{Router, Method, WeftApp, WeftRequest};
-mount core.net.http.{Request, Response, StatusCode};
+mount core.net.weft.{Router, Method, WeftApp, WeftRequest, resp_ok, resp_text};
+mount core.net.http.{Response, StatusCode};
 
-async fn hello() -> Response {
-    // НЕ `Response.ok(body)` — такого конструктора не существует. Тип
-    // является строителем: `new(status)`, затем `.status()`, `.body(List<Byte>)`
-    // и `.header(name, value)`. `StatusCode.ok()` даёт 200.
-    Response.new(StatusCode.ok())
+async fn hello(_req: WeftRequest) -> Response {
+    // `resp_ok()` и `resp_text(...)` определены в `core.net.weft.response_ext`
+    // и оборачивают `Response.new(StatusCode.ok())`.
+    resp_ok()
 }
 
-// Параметр пути читается из запроса, а не деструктурируется в
-// сигнатуре: шаблон вроде `PathParam(name): PathParam<Text>` — это экстрактор в стиле axum,
-// который не разбирается в Verum: параметр принимает
-// идентификатор, а не кортежно-вариантный шаблон. `WeftRequest` хранит
-// захваты и предоставляет `path_param` / `path_param_int` / `query_param`.
+// Параметры пути читаются из `WeftRequest` (`path_param`, `path_param_int`,
+// `query_param`) или через вспомогательные экстракторы из `core.net.weft.handler`
+// (`path_text`, `path_int`).
 async fn echo_name(req: WeftRequest) -> Response {
     match req.path_param(&"name") {
-        Maybe.Some(name) =>
-            Response.new(StatusCode.ok()).body(f"Hello, {name}!".into_bytes()),
-        Maybe.None =>
-            Response.new(StatusCode.ok()).body("no name".into_bytes()),
+        Maybe.Some(name) => resp_text(f"Hello, {name}!"),
+        Maybe.None       => resp_text("no name"),
     }
 }
 
@@ -178,11 +147,7 @@ async fn main() {
         .route("/", Method.Get, hello)
         .route("/hello/:name", Method.Get, echo_name);
 
-    // `bind` возвращает `Result<Server<_>, Text>` — уже занятый адрес
-    // здесь является обычной ошибкой, а не паникой — поэтому его нужно распаковать
-    // до `serve`, который определён на `Server`, а не на `Result`.
-    // Два потенциально ошибочных шага, и обе ошибки имеют тип `Text`: `bind` может
-    // завершиться ошибкой при занятом адресе, `serve` — в цикле accept.
+    // `bind` возвращает `Result<Server<H>, Text>` — распакуйте его перед вызовом `serve`.
     let outcome = match WeftApp.new(app).bind("0.0.0.0:8080") {
         Result.Ok(server) => server.serve().await,
         Result.Err(e)     => Result.Err(e),
@@ -195,25 +160,20 @@ async fn main() {
 
 :::note{title="Какой `Response` возвращает обработчик weft"}
 
-Не собственный тип weft — `core/net/weft/mod.vr` реэкспортирует его:
+`core/net/weft/mod.vr` реэкспортирует `core.net.http`:
 
 ```verum
 public mount core.net.http.{Response, StatusCode, Method, Headers, Version};
 ```
 
-Таким образом, конструкторы принадлежат `core/net/http.vr`: `new(status)`, `status(code)`,
-`body(bytes)`, `header(name, value)`, где `StatusCode.ok()` задаёт статус
-200. Здесь нет ни `ok(body)`, ни `text(body)` — `core/net/weft/app.vr`
-упоминает последний в собственном комментарии документации, но он также не
-определён. Ответ 200 с текстовым телом записывается так:
-
-```verum
-Response.new(StatusCode.ok()).body(text.into_bytes())
-```
-
-Не путайте его с `H3Response.ok(body)` на страницах про HTTP/3,
-который реален (`core/net/h3/request.vr:139`) и принимает `List<Byte>`.
-Слово то же, тип другой, и сокращение есть только у одного из них.
+Создавайте ответы либо методами строителя `core.net.http.Response` —
+`Response.new(status)`, `.status(code)`, `.body(bytes)`, `.header(name, value)`
+с `StatusCode.ok()` — либо свободными функциями из `core.net.weft.response_ext`
+(`resp_ok()`, `resp_text(body)`, `resp_json(body)`, `resp_status(status)`,
+`resp_with_header`, `resp_with_body_text`, `resp_with_body_bytes`). У самого
+`Response` нет статических конструкторов `Response.ok(...)` и `Response.text(...)`;
+не путайте его с `H3Response.ok(body)` в `core.net.h3.request`, который является
+отдельным типом ответа HTTP/3, принимающим `List<Byte>`.
 :::
 
 ## REST API с DI, валидацией и ошибками {#rest-api-with-di-validation-errors}
@@ -222,9 +182,8 @@ Response.new(StatusCode.ok()).body(text.into_bytes())
 @runtime(work_stealing)
 mount core.net.weft.*;
 mount core.runtime.{SupervisorHandle, ChildSpec};
-// `SupervisorConfig` — это тип параметра `SupervisorHandle.root`, и
-// `core/runtime/mod.vr` его не реэкспортирует — файловый подмодуль является
-// единственным путём, который разрешается.
+// `SupervisorConfig` — это тип параметра `SupervisorHandle.root`;
+// монтируйте его из `core.runtime.supervisor`.
 mount core.runtime.supervisor.{SupervisorConfig};
 mount core.database.postgres.{PgAdapter, PgConfig};
 
@@ -241,52 +200,49 @@ type ApiError is
 implement IntoResponse for ApiError {
     fn into_response(self) -> Response {
         match self {
-            ApiError.NotFound     => resp_not_found(),
-            // `resp_bad_request()` не принимает аргументов — тело
-            // прикрепляется через `resp_with_body_text`.
+            ApiError.NotFound      => resp_not_found(),
+            // `resp_bad_request()` не принимает аргументов; прикрепите тело через
+            // `resp_with_body_text`.
             ApiError.Validation(m) => resp_with_body_text(resp_bad_request(), m),
             _                      => resp_internal_error(),
         }
     }
 }
 
-async fn get_user(PathParam(id): PathParam<UserId>)
+async fn get_user(req: WeftRequest)
     -> Result<Json<User>, ApiError>
     using [Database]
 {
-    // `find_user` — ваша собственная вспомогательная функция поверх узкого контекста
-    // `Database` (query / execute / begin / commit / rollback /
-    // is_connected) — доменные запросы не являются его частью.
+    let raw_id = match req.path_param_int(&"id") {
+        Maybe.Some(n) if n >= 1 => n,
+        _ => return Result.Err(ApiError.Validation("id must be >= 1")),
+    };
+    let id: UserId = raw_id;
     let user = find_user(id)
         .map_err(|e| ApiError.Internal(f"{e}"))?;
     match user {
-        Some(u) => Ok(Json { inner: u }),
-        None    => Err(ApiError.NotFound),
+        Maybe.Some(u) => Result.Ok(Json { inner: u }),
+        Maybe.None    => Result.Err(ApiError.NotFound),
     }
 }
 
 async fn main() using [Config] {
     // `layer` принадлежит `ServiceBuilder`, а не `Router`: маршрутизатор является
-    // самым внутренним сервисом, и строитель оборачивает его. См.
-    // `core/net/weft/service.vr` и пример в `timeout.vr`.
+    // самым внутренним сервисом, и строитель оборачивает его.
     let router = Router.new()
         .route("/users/:id", Method.Get, get_user);
 
     let app = ServiceBuilder.new(router)
         .layer(TracingLayer.new())
         .layer(TimeoutLayer.ms(5000))
-        .layer(RateLimitLayer.new(1000, 100))     // rps, всплеск — два Int
-        .layer(SpiffeAuthLayer.jwt(Config.get_or("jwt.secret", "")))
+        .layer(RateLimitLayer.new(1000, 100))     // rps, всплеск
+        .layer(SpiffeAuthLayer.jwt(load_trust_bundles()))
         .build();
 
-    // `Supervisor` — это ПРОТОКОЛ, и ничто его не реализует —
-    // конкретным является `SupervisorHandle`. `root` для вершины
-    // дерева, `new` для поддерева.
+    // `SupervisorHandle` — конкретный дескриптор супервизора (`root` для вершины
+    // дерева, `new` для поддерева).
     let root = SupervisorHandle.root(SupervisorConfig.one_for_one("api"));
 
-    // Функция запуска принадлежит `supervise`, а не спецификации:
-    // ChildSpec хранит политику перезапуска, тайм-ауты и приоритет, а
-    // фабрика является второй половиной вызова.
     root.supervise(
         || PgAdapter.connect(&PgConfig.new(
                Config.get_or("db.host", "localhost"),
@@ -298,10 +254,6 @@ async fn main() using [Config] {
         ChildSpec.permanent("db"),
     ).await?;
     root.supervise(
-        // `bind` возвращает `Result<Server<H>, Text>`, а `serve` принадлежит
-        // `Server`, поэтому результат сначала распаковывается — в `let`, а не
-        // через `?.`: это оператор ОПЦИОНАЛЬНОЙ ЦЕПОЧКИ, который
-        // работает с `Maybe` и является пустой операцией для `Result`.
         || {
             let server = WeftApp.new(app).bind("0.0.0.0:8080")?;
             server.serve()
@@ -315,28 +267,33 @@ async fn main() using [Config] {
 
 ## Пять отличительных возможностей {#five-distinguishing-capabilities}
 
-Эти пять архитектурных столпов существуют по отдельности в других экосистемах;
-**их пересечения нет больше нигде**.
+Эти пять архитектурных столпов объединены в одном серверном фреймворке:
 
 ### 1. Маршруты с типами-уточнениями {#1-refinement-typed-routes}
 
+`core.net.weft.refined_routes` связывает извлечение параметров URL с типами-уточнениями
+Verum через `PathRefinement<T>`, фабричные конструкторы (`int_between`, `text_one_of`,
+`slug`) и проверяемые экстракторы (`refined_path_int`, `refined_path_text`):
+
 ```verum
+mount core.net.weft.{
+    WeftRequest, Response, ExtractRejection,
+    text_one_of, int_between, refined_path_text, refined_path_int,
+};
+
 type ValidApiVersion is Text where |s| { s == "v1" || s == "v2" || s == "v3" };
 type UserId is Int where |n| { n >= 1 && n <= 1_000_000_000 };
 
-async fn get_user(
-    PathParam(version): PathParam<ValidApiVersion>,
-    PathParam(id): PathParam<UserId>,
-) -> Json<User> {
-    // SMT-решатель уже доказал, что version — одно из v1/v2/v3,
-    // а id лежит в [1, 10^9]. Защитные проверки становятся доказуемо
-    // ненужными; паники в стиле unwrap() структурно невозможны.
+async fn get_user(req: WeftRequest) -> Result<Response, ExtractRejection> {
+    let ver_rule = text_one_of("version", ["v1", "v2", "v3"]);
+    let id_rule  = int_between("id", 1, 1_000_000_000);
+    let version: ValidApiVersion = refined_path_text(&req, &ver_rule)?;
+    let id: UserId               = refined_path_int(&req, &id_rule)?;
+    // После извлечения нижестоящий код, опирающийся на `ValidApiVersion` и
+    // `UserId`, статически удовлетворяет предикатам уточнений.
+    serve_user(version, id).await
 }
 ```
-
-Если кто-то забудет расширить `ValidApiVersion`, включив новую
-версию, старая конечная точка `/api/v4/...` сломается **на этапе компиляции**,
-а не ответит 4xx в продакшене.
 
 ### 2. Промежуточное ПО с проверкой вычислительных свойств {#2-effect-typed-middleware}
 
@@ -372,25 +329,22 @@ async fn get_user(
 и возвращает количество скопированных байтов вплоть до длины слота. Метод принимает разделяемую
 ссылку на дескриптор. Вызывающий код может переиспользовать или изменять входные данные после копирования. `build_iovecs()` возвращает по одному
 дескриптору на слот в порядке возрастания смещения. Сохраняйте пул живым, пока ввод-вывод,
-использующий эти дескрипторы, не завершится. В Linux отрегистрируйте фиксированные буферы
+использующий эти дескрипторы, активен. В Linux отрегистрируйте фиксированные буферы
 у того же драйвера перед освобождением пула.
 
 ### 4. Дерево супервизоров как корневая архитектура {#4-supervision-tree-as-the-root-architecture}
 
 `core.runtime.supervisor` поставляет полные стратегии OTP (OneForOne /
 OneForAll / RestForOne) с типобезопасным API `ChildSpec`. За пределами
-экосистемы BEAM ни один другой серверный фреймворк не предоставляет этого — Tokio /
-Hyper / Seastar / Netty полагаются на `JoinError::Panic` из Tokio и ручную
-обработку. (Это написание из Rust, и оно приведено намеренно — данное предложение описывает
-API другой экосистемы, а не Verum. Собственный вариант в Verum называется
-`JoinError.Panicked`.)
+экосистемы BEAM большинство серверных фреймворков полагаются на ручное восстановление
+после паники (например, `JoinError::Panic` из Tokio в Rust; собственный вариант в
+Verum называется `JoinError.Panicked`).
 
 ### 5. Соединения в области видимости nursery {#5-nursery-scoped-connections}
 
 Соединение — это `core.async.nursery`. Все связанные задачи (читатель,
 писатель, пульс, мультиплексирование по потокам) являются её дочерними задачами. Дерево
-отмены гарантирует по построению: ни одна отсоединившаяся задача не переживёт
-соединение.
+отмены по построению не позволяет отсоединённым задачам пережить соединение.
 
 ## Целевые показатели производительности {#performance-targets}
 
@@ -438,9 +392,8 @@ fn main() {
 ```
 
 Полный стек Weft — через `core/net/tcp.vr` и асинхронный уровень
-io-engine — в настоящее время работает только через AOT; эмуляция системных вызовов Уровня 0
-(`accept4`, `read`, `write` через `syscall_raw`) пока не
-реализована.
+io-engine — выполняется через компиляцию AOT; эмуляция системных вызовов Уровня 0
+(`accept4`, `read`, `write` через `syscall_raw`) недоступна.
 
 ## Связанная документация {#related-documentation}
 

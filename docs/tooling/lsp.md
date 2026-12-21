@@ -7,8 +7,10 @@ description: Language Server Protocol 3.17 — diagnostics, completion, hover, r
 # Language Server
 
 `verum lsp` runs a **Language Server Protocol 3.17** server over
-stdin/stdout. Every major editor can connect. The server shares its
-indexing infrastructure with
+stdin/stdout by default, and also supports `--transport socket --port <PORT>`
+(TCP on `127.0.0.1`) and `--transport pipe` (Unix domain socket
+`/tmp/verum-lsp.sock` or Windows named pipe `\\.\pipe\verum-lsp`). Every major
+editor can connect. The server shares its indexing infrastructure with
 [Studio](/docs/tooling/studio) and the REPL.
 
 ## Features
@@ -21,16 +23,22 @@ import resolution and declaration preparation with the compiler. Project types,
 functions, aliases and re-exports therefore feed diagnostics, imported-name
 completion, hover and definition navigation from the same source registry.
 
-Source files beginning with `#!` are analyzed as scripts, including files with
-a UTF-8 BOM. Their top-level statements use the compiler's script scope, and
-diagnostics retain original source positions. Files without a script header
-use module syntax by default. Clients can explicitly open an entry with
-`languageId: "verum-script"` to permit top-level statements, or `"verum"` to
-preserve source declarations. The mode belongs to that document, participates
-in the project revision and survives incremental edits. It does not authorize
-script syntax in imported files. To change the mode, close and reopen the
-document with the corresponding language ID. Studio exposes this shared policy
-in its execution options.
+Source files beginning with `#!` (UTF-8 BOM-tolerant) or an inline
+`// /// script` frontmatter block are analyzed as scripts. Their top-level
+statements use the compiler's script scope, and diagnostics retain original
+source positions. When a `// /// script` ... `// ///` frontmatter block
+declares local `path` dependencies — either in array-of-tables form
+(`dependencies = [{ name = "helper", path = "./helper" }]`) or table form
+(`[dependencies]` / `helper = { path = "./helper" }`) — the language server
+extracts and resolves those local modules automatically for diagnostics, hover,
+completion, and go-to-definition without requiring a `verum.toml`. Files
+without a script header use module syntax by default. Clients can explicitly
+open an entry with `languageId: "verum-script"` to permit top-level statements,
+or `"verum"` to preserve source declarations. The mode belongs to that
+document, participates in the project revision and survives incremental edits.
+It does not authorize script syntax in imported files. To change the mode,
+close and reopen the document with the corresponding language ID. Studio
+exposes this shared policy in its execution options.
 
 A `Verum.toml` or `verum.toml` manifest supplies the cog name and local path
 dependencies, and selects `src/` as the source root when that directory exists.
@@ -130,8 +138,14 @@ every recovered parser diagnostic is emitted at its exact offending token span.
   same name belongs to a different declaration.
 - **Document symbols** — collapsible tree of top-level items.
 - **Workspace symbols** — fuzzy-search across cogs.
+- **Document highlights & links** — same-symbol highlighting and clickable
+  `mount` links.
+- **Selection & folding ranges** — syntax-aware expand/shrink selection and
+  code folding.
 - **Call hierarchy** — who calls this function, who does it call.
 - **Type hierarchy** — who implements this protocol, who extends that.
+- **Code lens & inline debug values** — runnable entry points and debugger
+  value inspection.
 
 ### Editing
 
@@ -169,7 +183,9 @@ every recovered parser diagnostic is emitted at its exact offending token span.
 
 ### Formatting
 
-- **Full-file and range formatting** via `verum fmt`.
+- **Full-file, range, and on-type formatting** (triggered on `}`, `;`, `\n`, and
+  `>` for `|>` pipelines) via `verum fmt` (with in-LSP fallback when
+  `fmt.enabled` is `false`).
 - Configurable via `.verumfmt.toml`:
 
 ```toml
@@ -237,7 +253,9 @@ extension wires these keys directly to `verum.lsp.*` / `verum.cbgr.*` /
 The server applies these keys once at `initialize` time and re-applies
 them every time it sees `workspace/didChangeConfiguration`. The cache
 gets `resize`d in place — warm entries survive when the new capacity
-allows.
+allows. Note that `verum_lsp` reads its configuration from LSP
+`initializationOptions` and `workspace/didChangeConfiguration`, not from a
+`[lsp]` section in `verum.toml`.
 
 ### Editor-side overrides (VS Code)
 
@@ -370,13 +388,17 @@ filetype `.vr`.
 
 Beyond standard LSP 3.17, the Verum server routes these JSON-RPC methods:
 
-| Method                       | Status | Purpose                                                                                                     |
-|------------------------------|--------|-------------------------------------------------------------------------------------------------------------|
-| `verum/validateRefinement`   | live   | Validate the refinement at a cursor position; returns `{ status, valid, diagnostics, performance_ms }` with counter-examples and quick-fix edits. |
-| `verum/promoteToChecked`     | live   | Upgrade `&T` → `&checked T` with proof comment; returns the `TextEdit`s to apply.                           |
-| `verum/inferRefinement`      | live   | Infer the tightest refinement type for a symbol from its usages; returns `{ inferred_type, confidence, usages, edits }`. |
-| `verum/getEscapeAnalysis`    | live   | CBGR escape-analysis report for the reference sigil under the cursor; returns `{ markdown, range, sigil, tier, derefCostNs, promotable }`. |
-| `verum/getProfile`           | live   | Return the cached per-document compilation / CBGR profiling summary used by the dashboard webview.           |
+| Method                       | Purpose                                                                                                     |
+|------------------------------|-------------------------------------------------------------------------------------------------------------|
+| `verum/validateRefinement`   | Validate the refinement at a cursor position; returns `{ status, valid, diagnostics, performance_ms }` with counter-examples and quick-fix edits. |
+| `verum/promoteToChecked`     | Upgrade `&T` → `&checked T` with proof comment; returns the `TextEdit`s to apply.                           |
+| `verum/inferRefinement`      | Infer the tightest refinement type for a symbol from its usages; returns `{ inferred_type, confidence, usages, edits }`. |
+| `verum/getEscapeAnalysis`    | CBGR escape-analysis report for the reference sigil under the cursor; returns `{ markdown, range, sigil, tier, derefCostNs, promotable }`. |
+| `verum/getProfile`           | Return the cached per-document compilation / CBGR profiling summary used by the dashboard webview.           |
+| `verum/documentSnapshot`     | Return `verum-document-analysis/1` for an open document (source hash, version, diagnostics, declarations, contexts, mounts, dependency diagnostics). |
+| `verum/documentEvidence`     | Return structured verification and analysis evidence for an open document snapshot.                          |
+| `verum/projectSnapshot`      | Return `verum-project-analysis/1` across open documents and source dependencies (`coverage: "open-documents-and-source-dependencies"`), including import topology and library metadata. |
+| `verum/checkSnapshot`        | Check an open document (warm path) or a transient alternate draft source while restoring the open buffer on return. |
 
 These methods are registered through the LSP service's
 custom-method chain. The SMT-adapter session driving the refinement
@@ -389,8 +411,12 @@ isolated from the async runtime, so the futures that cross the
 `verum/documentSnapshot` accepts `{ textDocument: { uri }, version }` and returns
 `verum-document-analysis/1`: the exact source hash, version, compiler diagnostics,
 declaration ranges, context requirements and mounts. A mismatched version is
-refused with `ContentModified`. `verum/projectSnapshot` returns analyzed document
-snapshots with `coverage: "analyzed-documents-only"`; it is not a whole-project
+refused with `ContentModified`. `verum/documentEvidence` inspects structured
+evidence for an open document snapshot, and `verum/checkSnapshot` checks either
+the warm open buffer or a transient draft source while restoring the open
+buffer on exit. `verum/projectSnapshot` returns `verum-project-analysis/1`
+across open documents and source dependencies with
+`coverage: "open-documents-and-source-dependencies"`; it is not a whole-project
 proof. [Studio](./studio.md) and the [VS Code extension](./vscode-extension.md)
 consume these shared projections.
 
@@ -437,14 +463,16 @@ responsive on large workspaces:
 
 ## Logging and diagnostics
 
-Enable verbose logging:
+Because `stdout` and `stderr` carry the LSP JSON-RPC stream in stdio mode,
+`verum lsp` appends server tracing logs to `/tmp/verum-lsp.log`:
 
 ```bash
-VERUM_LSP_LOG=debug verum lsp   # verbose server logs to stderr
+tail -f /tmp/verum-lsp.log
 ```
 
-Or set the editor's `trace` level to `"verbose"`. Logs include
-request timing, cache hit rates, and solver dispatch decisions.
+You can also set the editor's LSP trace level to `"verbose"` to inspect the
+JSON-RPC messages, request timing, cache hit rates, and verification worker
+decisions directly in your editor's output panel.
 
 ## Robustness against adversarial input
 

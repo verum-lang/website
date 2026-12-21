@@ -1,16 +1,16 @@
 ---
 sidebar_position: 9
 title: Transport — 字节双工协议
-description: "WeftTransport — 带有可取消读取的抽象字节双工协议，为 TcpStream 提供毯式实现，并作为纯 TCP、TLS、UDS、vsock 及未来 QUIC 双向流载体的基础。"
+description: "WeftTransport — 基于 List<Byte> 的抽象字节双工协议，支持取消感知读取、阶段截止时间，并提供 TcpStream 毯式实现。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/transport"
-canonicalSha256: "9a6097fa64fafabc"
+canonicalSha256: "9aa3516251634965"
 slug: "/zh/docs/stdlib/net/weft/transport"
 ---
 
 # `core.net.weft.transport` {#core-net-weft-transport}
 
-使 HTTP/1.1 连接流水线能够以统一方式运行在纯 TCP、TLS 封装的 TCP、Unix 域套接字以及（最终的）QUIC 双向流之上的底层机制。
+使 HTTP/1.1 连接流水线能够以统一方式运行在纯 TCP、TLS 封装的 TCP 以及其他字节双工传输载体之上的底层机制。
 
 源码：`core/net/weft/transport.vr`。
 
@@ -21,7 +21,7 @@ public type WeftTransport is protocol {
     /// 用于日志记录、追踪和访问列表的对端地址。
     fn peer_addr(&self) -> Result<SocketAddr, IoError>;
 
-    /// 执行一次非阻塞读取尝试。返回 `Pending` 时必须保持 `buf` 不变并请求再次轮询，
+    /// 执行一次非阻塞读取尝试。返回 `Pending` 时会保持 `buf` 不变并请求再次轮询，
     /// 以便在两次尝试之间保持取消信号与截止时间可见。
     fn poll_transport_read(&mut self, cx: &mut Context, buf: &mut List<Byte>) -> Poll<Result<Int, IoError>>;
 
@@ -34,8 +34,7 @@ public type WeftTransport is protocol {
         token: &CancellationToken,
     ) -> Result<Result<Int, IoError>, CancellationError>;
 
-    /// 写入 — 可能是部分写入；连接流水线会不断重试，
-    /// 直到 `buf` 完全写空为止。
+    /// 执行一次写入尝试，并报告已接受的字节数。
     async fn write_async(&mut self, buf: &List<Byte>) -> Result<Int, IoError>;
 
     /// 接管帧的所有权，并在全部字节写入完成后返回成功。
@@ -49,7 +48,43 @@ public type WeftTransport is protocol {
 
 实现者**必须**在 `read_cancellable` 上支持取消感知——正是这一点使监听器的关闭令牌能够在有界时间内到达可用读取操作。
 
-`write_async` **可以**忽略取消——响应一旦开始写入就应当尽量写完。优雅关闭中的硬停止阶段是应对写入卡死的安全阀。
+`write_async` 和 `write_frame` **可以**忽略取消——响应一旦开始写入就应当尽量写完。优雅关闭中的硬停止阶段是应对写入卡死的安全阀。
+
+## 阶段截止时间与 `WeftReadFuture` {#phase-deadlines-and-weftreadfuture}
+
+除 `WeftTransport` 之外，`core.net.weft.transport` 还提供显式的、具备截止时间感知能力的可取消轮询原语：
+
+```verum
+public type WeftReadError is
+    | Io(IoError)
+    | Cancelled(CancellationError)
+    | TimedOut;
+
+public fn read_deadline(ms: Int) -> Maybe<Instant>;
+public fn read_deadline_elapsed(deadline: Maybe<Instant>, now: Instant) -> Bool;
+
+public type WeftReadFuture<T: WeftTransport> is {
+    stream: &mut T,
+    buf: &mut List<Byte>,
+    token: &CancellationToken,
+    deadline: Maybe<Instant>,
+};
+
+public fn read_until<T: WeftTransport>(
+    stream: &mut T,
+    buf: &mut List<Byte>,
+    token: &CancellationToken,
+    deadline: Maybe<Instant>,
+) -> WeftReadFuture<T>;
+
+public async fn transport_read_cancellable<T: WeftTransport>(
+    stream: &mut T,
+    buf: &mut List<Byte>,
+    token: &CancellationToken,
+) -> Result<Result<Int, IoError>, CancellationError>;
+```
+
+`read_deadline(ms)` 将正数毫秒预算转换为绝对单调时钟 `Instant`（`0` 或负值返回 `Maybe.None`，即禁用该预算）。通过 `read_until` 构造 `WeftReadFuture` 不会执行任何 I/O。每次调用 `poll` 时，它首先检查 `token.throw_if_cancelled()`，再检查 `read_deadline_elapsed(deadline, Instant.now())`，最后才调用 `poll_transport_read`——因此当取消信号与就绪状态或截止时间到期同时发生时，取消具有最高优先级。`transport_read_cancellable` 通过向 `read_until` 传入 `Maybe.None`，将其适配为嵌套的 `Result<Result<Int, IoError>, CancellationError>` 形态。
 
 ## `TcpStream` 的毯式实现 {#blanket-impl-for-tcpstream}
 
@@ -58,7 +93,11 @@ mount core.net.tcp.{TcpStream, Shutdown};
 
 implement WeftTransport for TcpStream {
     fn peer_addr(&self) -> Result<SocketAddr, IoError> {
-        TcpStream.peer_addr(self)
+        self.peer_addr()
+    }
+
+    fn poll_transport_read(&mut self, cx: &mut Context, buf: &mut List<Byte>) -> Poll<Result<Int, IoError>> {
+        self.poll_read(cx, buf)
     }
 
     async fn read_cancellable(
@@ -66,48 +105,51 @@ implement WeftTransport for TcpStream {
         buf: &mut List<Byte>,
         token: &CancellationToken,
     ) -> Result<Result<Int, IoError>, CancellationError> {
-        TcpStream.read_cancellable(self, buf, token).await
+        transport_read_cancellable(self, buf, token).await
     }
 
     async fn write_async(&mut self, buf: &List<Byte>) -> Result<Int, IoError> {
-        TcpStream.write_async(self, buf).await
+        self.write_async(buf).await
+    }
+
+    async fn write_frame(&mut self, bytes: List<Byte>) -> Result<(), IoError> {
+        self.write_all_bytes(bytes.as_slice()).await
     }
 
     async fn shutdown_write(&mut self) -> Result<(), IoError> {
-        TcpStream.shutdown(self, Shutdown.Write)
+        self.shutdown(Shutdown.Write)
     }
 }
 ```
 
-`TcpStream` 已经暴露了这里所需的方法——将协议单独定义，使我们无需修改底层 TCP 模块即可添加毯式实现，并为 TLS、UDS、vsock 和 QUIC 双向流适配器提供了统一的绑定点。
+将该协议与 `core.net.tcp` 分离定义，使 `TcpStream` 能够通过毯式实现接入 `WeftTransport`，同时为 TLS 适配器和自定义传输提供统一的绑定点。
 
 ## 其他实现者 {#other-implementors}
 
 | 类型 | 模块 | 说明 |
 |---|---|---|
-| `TcpStream` | `core.net.tcp` | 毯式实现，位于本文件。 |
-| `TlsTransport` | `core.net.weft.tls` | 向 HTTP 运行器暴露已建立的 `TlsStream`。 |
-| `UnixStream` | `core.net.unix` | UDS — 毯式实现位于 unix 模块中。 |
-| `VsockStream` | — | 尚未实现（用于 VM-宿主机边界场景的 vsock）。 |
-| `QuicBidiStream` | — | 尚未实现（双向 QUIC 流传输载体）。 |
-| `MemPipe` | 测试用 | 用于单元测试的内存传输。 |
+| `TcpStream` | `core.net.tcp` | 位于 `core.net.weft.transport` 中的毯式实现。 |
+| `TlsTransport` | `core.net.weft.tls` | 向 HTTP 和 WebSocket 运行器暴露已建立的 `TlsStream`。 |
+| 自定义 / 模拟传输 | 用户代码或测试代码 | 任何实现 `WeftTransport` 的类型（例如测试用的内存管道）均可配合 `serve_http1` 与 `WsSession` 使用。 |
 
-## 为什么使用 `List<Int>` 缓冲区？ {#why-list-buffers}
+`core.net.weft` 未包含针对 Unix 域套接字（`UnixStream`）、vsock 或 QUIC 双向流的 `WeftTransport` 实现。
 
-现有的标准库套接字层通过 `List<Int>` 编排字节（参见 `core.net.tcp`）。传输协议保留这一形态，以避免对整个标准库进行破坏性重写。未来向 `List<Byte>` 的迁移只需修改这一个文件，而无需触动连接流水线。
+## 字节类型缓冲区 {#byte-typed-buffers}
+
+`WeftTransport` 在 `poll_transport_read`、`read_cancellable`、`write_async` 和 `write_frame` 之间端到端传递 `List<Byte>`，与 `AsyncRead` 和 `AsyncWrite` 直接匹配，无需在每次 await 时进行元素类型转换。
 
 ## 取消契约 {#cancellation-contract}
 
-外层 `Result<_, CancellationError>` 是取消通道：当令牌被取消时，`read_cancellable` 会返回 `Err(CancellationError.Cancelled)`，而不是无限期阻塞。运行时会注册一个取消处理器，用以取消可用的内核 `recv` 系统调用。
+在 `read_cancellable` 中，外层 `Result<_, CancellationError>` 承载取消信号：当令牌触发时，`WeftReadFuture.poll` 返回 `WeftReadError.Cancelled(reason)`，而 `transport_read_cancellable` 将其映射为 `Result.Err(reason)`。内层 `Result<Int, IoError>` 承载正常的读取结果：已读取的字节数或 I/O 错误，其中 `0` 表示 EOF / 干净关闭。
 
-内层 `Result<Int, IoError>` 是正常的读取结果：已读取的字节数或 I/O 错误。`0` 表示 EOF / 干净关闭。
+在多次 pending 轮询之间，`WeftReadFuture` 会唤醒调用方的 `Waker`，使得即便未收到传输就绪事件，取消信号与阶段截止时间在协作式轮询下依然保持可见；这种协作式重新轮询并非挂起式反应器（reactor）唤醒，也不保证特定的唤醒延迟。
 
-`write_async` 没有外层取消通道——一旦运行时将缓冲区交给内核，再将其撤回存在竞态且不值得引入这种复杂性。如果必须中断写入，监听器会调用 `shutdown_write` 来半关闭套接字；下一次写入将失败，连接任务随后即可返回。
+`write_async` 与 `write_frame` 不暴露外层取消通道——一旦运行时将缓冲区交给内核，再将其撤回存在竞态。在硬关闭期间必须中断写入时，监听器会调用 `shutdown_write` 半关闭套接字，使后续写入失败，从而让连接任务退出。
 
 ## 状态 {#status}
 
-- **实现**：协议以及 `TcpStream` 毯式实现；UDS 与 vsock 传输尚未实现。
-- **一致性**：由每个使用传输层的测试套件隐式测试。
+- **实现**：`WeftTransport` 协议、`WeftReadFuture` / `read_until` / `read_deadline` 辅助组件、`TcpStream` 毯式实现以及 `TlsTransport` 适配器。
+- **限制**：未提供针对 Unix 域套接字、vsock 和 QUIC 双向流的内置 `WeftTransport` 适配器；`WeftReadFuture` 依赖协作式重新轮询而非反应器挂起。
 
 ## 相关文档 {#related-documentation}
 

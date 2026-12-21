@@ -59,7 +59,7 @@ There are three distinct cases:
 | Awaited expression | What drives completion |
 |---|---|
 | An explicit value implementing `Future` | Its `poll` method returns `Poll.Pending` or `Poll.Ready(value)`; `.await` yields the declared `Output`. |
-| A handle inferred from the `spawn` keyword | Completion of the spawned task, yielding its body's result on the current keyword path. |
+| A handle inferred from the `spawn` keyword | Completion of the spawned task, yielding its body's result. |
 | A direct `async fn` call | Its eagerly computed result; the call itself does not create a future. |
 
 The explicit protocol is declared in `core.async.future`. Its `Output`
@@ -74,7 +74,7 @@ references across suspension or return boundaries are rejected by loan checking
 (`E312`).
 
 **Known limitation:** arbitrary nested generic future outputs and custom
-associated-type combinations outside verified owned wrappers still require
+associated-type combinations outside verified owned wrappers require
 verification in the execution mode your application uses.
 
 ## `spawn`
@@ -96,7 +96,7 @@ from the eager lowering of a direct `async fn` call.
 
 The library `core.async.task.JoinHandle<T>` declares a `Future.Output` of
 `Result<T, JoinError>`. The keyword's task representation and this library
-record do not yet share one checked completion path: an inferred keyword
+record do not share one checked completion path: an inferred keyword
 handle can yield `T` directly. A library type annotation does not establish
 cancellation support or insert a join-error layer. See
 [task result boundaries](/docs/cookbook/async-basics#task-results-and-join-errors)
@@ -178,13 +178,13 @@ mutations made by `poll`, including replacement of the receiver, remain
 visible to their owner. Temporary futures belong to the selection. Their
 cleanup runs before the selected body, and a discarded ready result is
 cleaned up using its declared output type. Unsupported ownership metadata
-is refused; recursive owned declaration graphs are not yet supported by
+is refused; recursive owned declaration graphs are unsupported by
 this cleanup path.
 
 **Execution limit:** the driver yields cooperatively between pending sweeps.
-It does not yet park on readiness notifications. A blocking `poll` method
-blocks the driver, and a permanently pending selection can keep polling.
-Full async state-machine lowering and reactor integration remain necessary
+It does not park on readiness notifications. A blocking `poll` method
+blocks the driver, and a permanently pending selection keeps polling.
+Full async state-machine lowering and reactor integration are required
 for general scalable asynchronous execution.
 
 ## `nursery` — structured concurrency
@@ -224,7 +224,7 @@ public async fn recover_step() -> Int {
 | Option | Accepted source type or values | Interpreter behavior |
 |---|---|---|
 | `timeout` | `Duration` or integer milliseconds | An integer sets a monotonic deadline in milliseconds. Expiry interrupts pending children at cooperative suspension points and reports `NurseryError.Timeout` after they retire. |
-| `max_tasks` | `Int` | Records the configured limit. The current scheduler can start more tasks. |
+| `max_tasks` | `Int` | Records the configured limit. The interpreter scheduler can start more tasks. |
 | `on_error` | `cancel_all`, `wait_all`, `fail_fast` | Records the policy. At the end of the body the interpreter waits for the children, including remaining siblings after a failure. The default is `cancel_all`. |
 
 ### Completion and recovery
@@ -240,7 +240,8 @@ The timeout records how many direct children were pending and how many
 had finished successfully when the scheduler observed expiry. A task
 that blocks its thread, or catches the interruption, can extend the wait.
 The original exception from the body survives cleanup. The `on_cancel`
-syntax still requires scheduler support for external cancellation.
+syntax requires external scheduler cancellation support that is unavailable
+in the interpreter.
 
 ## Generators: `fn*` and `async fn*`
 
@@ -310,11 +311,13 @@ establish that a guard has been released.
 ## `join` / `try_join`
 
 ```verum
-let (a, b, c) = join(fetch(u1), fetch(u2), fetch(u3)).await;
+let (a, b)    = join(fetch(u1), fetch(u2)).await;
+let (a, b, c) = join3(fetch(u1), fetch(u2), fetch(u3)).await;
 let (a, b)    = try_join(fetch(u1), fetch(u2)).await?;
 ```
 
-`join` waits for all; `try_join` fails fast on the first `Err`.
+`join`, `join3`, `join4`, `join5`, and `join_all` wait for all futures;
+`try_join`, `try_join3`, and `try_join_all` fail fast on the first `Err`.
 
 ## Channels
 
@@ -357,11 +360,13 @@ Both are auto-derived. Use `!Send` / `!Sync` to opt out explicitly.
 ## Atomics
 
 ```verum
+mount core.sync.atomic.{AtomicInt, MemoryOrdering};
+
 let counter = AtomicInt.new(0);
-counter.fetch_add(1, MemoryOrder.SeqCst);
+counter.fetch_add(1, MemoryOrdering.SeqCst);
 ```
 
-`sync.atomic` exposes the standard atomic types with explicit memory
+`core.sync.atomic` exposes the standard atomic types with explicit memory
 ordering (`Relaxed`, `Acquire`, `Release`, `AcqRel`, `SeqCst`).
 
 ## Mutex / RwLock
@@ -377,7 +382,7 @@ guard does not demonstrate that dropping it unlocks the mutex.
 
 **Known limitation:** guard lifetime is incomplete
 in both backends. The interpreter can report a mutex unlocked while its
-guard is still in scope. Native cleanup can leave a lock held after
+guard remains in scope. Native cleanup can leave a lock held after
 scope exit. Verify ownership during guard use as well as release;
 general native RAII and cancellation cleanup are not established. See
 [references and resource lifetime](/docs/language/references#resource-lifetime).
@@ -412,15 +417,17 @@ CLI flags. The proposed runtime profiles are described in
 ### Fan-out / fan-in with bounded concurrency
 
 ```verum
+mount core.async.semaphore.AsyncSemaphore;
+
 async fn process_bounded<T, U>(items: List<T>, workers: Int,
                                f: fn(T) -> Future<Output=U>) -> List<U>
 {
-    let sem = Shared.new(Semaphore.new(workers));
+    let sem = Shared.new(AsyncSemaphore.new(workers));
     nursery(on_error: cancel_all) {
         let handles: List<_> = items.into_iter().map(|item| {
             let sem = sem.clone();
             spawn async {
-                let _permit = sem.acquire().await;
+                let _permit = sem.acquire().await.unwrap();
                 f(item).await
             }
         }).collect();

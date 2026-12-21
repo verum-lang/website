@@ -4,7 +4,7 @@ title: DSL de preuve
 description: Théorèmes, lemmes, tactiques et preuves calculatoires en Verum.
 locale: "fr"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "afcd309640993a0e"
+canonicalSha256: "a17ea2d56ff6e93e"
 slug: "/fr/docs/language/proof-dsl"
 ---
 
@@ -55,7 +55,7 @@ Un théorème est une proposition nommée accompagnée d'une preuve.
 
 ```verum
 theorem add_comm(a: Int, b: Int)
-    ensures result == a + b == b + a
+    ensures a + b == b + a
 {
     proof by auto
 }
@@ -119,7 +119,7 @@ Sémantique :
 
 À utiliser avec parcimonie — chaque axiome constitue une brèche dans le modèle de confiance.
 
-#### Axiomes au niveau du protocole (T1-R) {#protocol-level-axioms-t1-r}
+#### Axiomes au niveau du protocole {#protocol-level-axioms}
 
 Les axiomes peuvent figurer dans le corps d'un protocole. Ils font alors partie de la
 **théorie** du protocole — chaque bloc `implement` pour ce protocole
@@ -145,9 +145,18 @@ type Group is protocol {
 };
 ```
 
-L'analyseur syntaxique et l'AST capturent les axiomes de protocole. La décharge automatique
-aux sites `implement` n'est pas disponible ; les modèles doivent décharger les axiomes manuellement
-via des théorèmes de haut niveau qui référencent les opérations concrètes de l'implémentation.
+Lors de la vérification, chaque bloc `implement P for T` instancie chaque
+axiome de `P` sur les opérations concrètes de `T` et les vérifie en mode fermé
+sur échec (*fail-closed*) :
+
+- Les clauses explicites `proof <name> by <tactic>;` à l'intérieur du bloc
+  `implement` doivent correspondre à un axiome déclaré de `P` (les noms
+  inconnus sont rejetés) et fermer chaque sous-but sans recours non autorisé
+  à `admit`/`sorry`.
+- Les axiomes de protocole sans clause `proof` explicite sont déchargés
+  automatiquement par le backend de vérification (`auto`), qui réfute les
+  implémentations violant les lois à l'aide d'un contre-exemple plutôt que de
+  les accepter silencieusement.
 
 ### `corollary` — conséquences {#corollary-consequences}
 
@@ -258,7 +267,7 @@ de tactiques ordinaires ; leur prise en charge dépend du backend de preuve sél
 La syntaxe des preuves est vérifiée sans rejeter les éléments de preuve fournis. L'induction
 forte et l'induction bien fondée conservent leurs identités de méthode distinctes ; l'induction
 bien fondée exige sa relation `ordered_by`. Le backend de tactiques hérité refuse
-les deux méthodes tant qu'il n'a pas vérifié l'éliminateur et la preuve de bonne fondation ;
+les deux méthodes en l'absence d'éliminateur vérifié et de preuve de bonne fondation ;
 il ne leur substitue pas l'induction ordinaire. Les noms de méthodes inconnus sont rejetés.
 Les corps de méthodes ou de termes imbriqués utilisés comme étapes individuelles d'une preuve structurée,
 les modificateurs `using` et les blocs de configuration de tactiques non pris en charge sont également rejetés.
@@ -268,10 +277,10 @@ la conclusion d'un corollaire ; les clauses `given` et `from` ne sont pas prises
 Les annotations de type sur les liaisons `let` d'une preuve structurée sont conservées dans l'arbre
 syntaxique. Cette conservation est distincte de la vérification : le backend de tactiques hérité
 refuse les définitions locales, l'extraction de témoins existentiels et les opérations de liaison par motifs
-tant qu'il ne peut pas vérifier la portée, le typage et la définition. Il ne doit pas transformer une
+car il ne vérifie pas leur portée, leur typage ni leur définition. Il ne doit pas transformer une
 valeur calculée en proposition supposée ni introduire une équation portant sur un nom libre existant.
-Les [profils de preuve source](../tooling/proof-repl.md) précisent les formes capables de
-produire actuellement des certificats vérifiés.
+Les [profils de preuve source](../tooling/proof-repl.md) précisent les formes qui
+produisent des certificats vérifiés.
 
 ### `proof = term` {#proof-term}
 
@@ -310,7 +319,7 @@ theorem nonnegative_double(n: Int)
   fermer sa propre conclusion.
 - Une tactique nue est vérifiée par rapport au but actif réel. L'échec est une erreur,
   même lorsqu'une autre tactique pourrait prouver le théorème.
-- `obtain` est analysé syntaxiquement, mais le backend hérité le refuse tant que
+- `obtain` est analysé syntaxiquement, et le backend hérité le refuse car
   l'introduction de témoin à portée limitée n'est pas vérifiée.
 
 ### Couverture des cas et obligations d'induction {#case-coverage-and-induction-obligations}
@@ -464,10 +473,10 @@ theorem day_conv_symmetric<C: Category<Int, Int>>(
 Cet exemple provient du module de convolution de Day. Son contrat vérifie
 que l'échange des préfaisceaux préserve le descripteur de catégorie de base stocké.
 
-L'analyseur syntaxique traite la position `@attr(args)` en milieu de déclaration comme un marqueur
-de tactique / d'indice — il est écarté au niveau de l'AST mais conservé pour l'outillage de
-preuve. La sémantique des attributs au niveau de la déclaration reste inchangée ; les deux
-placements acceptent les mêmes arguments `formal | certified | runtime`.
+L'analyseur syntaxique rattache les attributs `@attr(args)` placés en milieu de
+déclaration à la liste d'attributs de la déclaration aux côtés des attributs de
+tête, de sorte que l'admission de vérification honore le régime demandé de
+manière identique dans les deux placements (`formal | certified | runtime`).
 
 ## Quantificateurs {#quantifiers}
 
@@ -503,14 +512,15 @@ a des limites d'admission explicites. La syntaxe non prise en charge et les ress
 comptent pas comme des énoncés prouvés. Le rejeu indépendant en Lean fournit une vérification
 distincte des certificats pris en charge, et non une preuve de l'ensemble du compilateur Rust.
 
-L'exportateur du projet refuse actuellement les cibles de preuve externes car il ne
-préserve pas encore des énoncés source typés complets. Il n'existe pas de raccourci de
-certificat `verum check --export-proofs` pris en charge. Les composants de rendu conservés
-préservent les arguments explicites pris en charge et refusent les corps de preuve dont ils ne
-peuvent pas traduire les propositions, les liaisons ou les instanciations génériques. Une
-solution de repli ou un squelette inachevé n'est pas un certificat. Voir
-[Export de preuves](/fr/docs/verification/proof-export) pour la signification des artefacts et les
-conditions requises avant qu'une cible externe puisse être activée.
+L'exportateur du projet refuse les cibles de preuve externes car il ne préserve
+pas des énoncés source typés complets. Il n'existe pas de raccourci de
+certificat `verum check --export-proofs` pris en charge. Les composants de rendu
+conservés préservent les arguments explicites pris en charge et refusent les
+corps de preuve dont ils ne peuvent pas traduire les propositions, les liaisons
+ou les instanciations génériques. Une solution de repli ou un squelette inachevé
+n'est pas un certificat. Voir
+[Export de preuves](/fr/docs/verification/proof-export) pour la signification
+des artefacts et les conditions requises pour les cibles de preuve externes.
 
 ## Voir aussi {#see-also}
 
