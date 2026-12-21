@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` はツリー内で最も脆弱なモジュールです — 整数レシーバに対する負符号（negation）がディスパッチされず、それに起因して下流の失敗が連鎖しています。`bigint` は完全です。"
 locale: "ja"
 canonicalId: "stdlib/text"
-canonicalSha256: "d2290a6f07619bb0"
+canonicalSha256: "41c6139ab2528a82"
 slug: "/ja/docs/stdlib/text"
 ---
 
@@ -379,7 +379,7 @@ s += "!";                                      // AddAssign 経由
 
 - **バイトインデックス ≠ 文字インデックス** — `s.find("…") -> Maybe<Int>` はバイトオフセットを返します。文字オフセットでスライスするには `byte_index_of_char` または `char_indices()` が必要です。
 - **リテラルストレージは共有される** — `truncate` はリテラルをバッキングとする値を短縮する前に、所有されたストレージを作成します。UTF-8 文字境界を保持し、負の長さを拒否します。`clear` も同じ切り詰め操作を使用します。
-- **可変な `Text` に対する挿入・ポップは `&mut Char` の参照外しを呼び出す** — 未解決の不具合クラスについては `core-tests/text/char/audit.md §A` を参照してください。
+- **可変な `Text` への挿入・ポップ** — `&mut Char` の参照外しを伴う文字の挿入・削除メソッドには一部のディスパッチ経路で既知の制限があります。文字列を段階的に構築する場合は `TextBuilder` またはスライスベースの構築を推奨します。
 
 ### エラー型 {#error-types}
 
@@ -916,40 +916,37 @@ fn word_freq(text: &Text) -> Map<Text, Int> {
 }
 ```
 
-## 適合性と不具合 {#conformance-defects}
+## 適合性と既知の制限事項 {#conformance-defects}
 
-`core-tests/text/` スイートが契約を固定しており、各サブモジュールには未解決の不具合とドリフト箇所を記録した独自の `audit.md` があります。
+`core-tests/text/` スイートが各サブモジュールの契約を検証しています。
 
-| サブモジュール | ステータス | ゲートとなっている要因 | 監査ログ |
-|---|---|---|---|
-| `text/text` | **partial** | Tier 1 で §Y が未解決のまま残っています。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/text/audit.md) |
-| `text/char` | **partial** | 2 件の軽微な `@ignore` ピン留め — §B の残余と §D のプローブ。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/char/audit.md) |
-| `text/case_fold` | **stable** | 上流の `Text.eq` 連鎖問題を除きグリーン。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold/audit.md) |
-| `text/builder` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/builder/audit.md) |
-| `text/format` | **stable** | 監査ログに §H の回避策が記載されています。対応するコード生成回帰テストは `@ignore` のまま残っています。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/format/audit.md) |
-| `text/regex` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/regex/audit.md) |
-| `text/tagged_literals` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/tagged_literals/audit.md) |
-| `text/numeric/decimal` | **partial** | §A の `Int.neg` ディスパッチ、およびそれに続く §B / §C の連鎖。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/decimal/audit.md) |
-| `text/numeric/bigint` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigint/audit.md) |
-| `text/numeric/bigdecimal` | **partial** | コンストラクタおよび符号ガードは成立。add / mul は bigint クローズからの連鎖待ち。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigdecimal/audit.md) |
-| `text/numeric/rational` | **stable** | bigint クローズからの連鎖で安定。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/rational/audit.md) |
-| `text/numeric/modular` | **stable** | §A の推移的ブロックの外側ではグリーン。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/modular/audit.md) |
+| サブモジュール | ステータス | 現在の注記 |
+|---|---|---|
+| `text/text` | **partial** | AOT ユーザーコードにおける `core.text.ParseError` と `core.cli.error.ParseError` のマウントスコープ名解決は引き続き制限があります。 |
+| `text/char` | **partial** | 基本的な Unicode 分類およびエンコードはインタプリタで通過します。軽微な境界ケースの回帰テストは引き続き追跡中です。 |
+| `text/case_fold` | **stable** | Unicode ケースフォールディングの適合性全体がインタプリタで通過します。 |
+| `text/builder` | **stable** | — |
+| `text/format` | **stable** | `&Primitive` フォーマットヘルパーでは明示的なローカル参照外し束縛を使用しています（下記参照）。 |
+| `text/regex` | **stable** | — |
+| `text/tagged_literals` | **stable** | — |
+| `text/numeric/decimal` | **partial** | 算術符号反転および依存演算は部分的です。 |
+| `text/numeric/bigint` | **stable** | — |
+| `text/numeric/bigdecimal` | **partial** | コンストラクタと符号ガードは通過します。加算と乗算は部分的です。 |
+| `text/numeric/rational` | **stable** | — |
+| `text/numeric/modular` | **stable** | — |
 
-### 最も影響度の高い未解決不具合 {#highest-leverage-open-defects}
+### 主なコンパイラおよびランタイムの制限事項 {#highest-leverage-open-defects}
 
-AOT のマウントスコープに関する不具合を解消すると、AOT パス上で残っているテストのギャップへ波及的に解消が進みます：
+2 つのコンパイラレベルの制限事項が `core.text` の利用者に影響します。
 
-| ID | 対象領域 | 見積もり工数 | ブロック解除されるテスト |
-|---|---|---|---:|
-| §Y | ユーザーコードで `core.text.ParseError` が `core.cli.error.ParseError` に勝つよう、AOT 型チェッカがマウントスコープ名（mount-scoped names）を尊重するようにする | 中（`crates/verum_types/src/infer/modules.rs`） | 1 件 + その他不明（AOT パス） |
-| §H | `compile_method_call` における基本的な `(&Primitive).value_self_method()` の自動参照外し（標準ライブラリに回避策を適用済み。コード生成修正は `regression_h_ref_int_to_hex_auto_deref_pinned` として `@ignore`） | 複数セッション（VBC コード生成） | 1 件（かつ標準ライブラリ全体における let 束縛による参照外し規律の義務を解消） |
-
-インタプリタの管理対象と残りのバックエンド制限は [`core-tests/text/text/audit.md`](https://github.com/verum-lang/verum/tree/main/core-tests/text/text/audit.md) に記録されています。
-AOT マウントスコープの仮説については §Y を、参照の自動参照外しの不具合については [`core-tests/text/format/audit.md`](https://github.com/verum-lang/verum/tree/main/core-tests/text/format/audit.md) の §H を参照してください。後者に対して標準ライブラリではローカルの let 束縛による回避策を使用していますが、コンパイラ側の問題自体がクローズされたわけではありません。
+| 領域 | 現在の制限事項 |
+|---|---|
+| AOT のマウントスコープ名解決 | ネイティブ AOT ビルドでは、ユーザーコード内の非修飾 `ParseError` が `core.text.ParseError` と `core.cli.error.ParseError` の間で衝突する場合があります。両方のモジュールをマウントする場合はパスを明示的に修飾してください。 |
+| プリミティブに対する参照の自動参照外し | `&Primitive` パラメータに対して値レシーバメソッドを直接呼び出す（`value.to_hex()`）と、参照外しされたスカラー値ではなく参照ビットが渡される場合があります。`core.text.format` は明示的なローカル参照外し束縛でこれを回避しています。 |
 
 #### フォーマット契約 {#formatting-contract}
 
-`public fn f(value: &Primitive)` の形状を持ち、`value` に対して値レシーバ（value-self）メソッドを呼び出す標準ライブラリのフリー関数は、**すべて**ローカル束縛を介して参照外しを実体化しなければなりません：
+`public fn f(value: &Primitive)` の形状を持ち、`value` に対して値レシーバ（value-self）メソッドを呼び出す標準ライブラリのフリー関数は、ローカル束縛を介して参照外しを実体化します。
 
 ```verum
 public fn format_hex(value: &Int) -> Text {
@@ -958,11 +955,11 @@ public fn format_hex(value: &Int) -> Text {
 }
 ```
 
-素のままの `value.to_hex()` 形式は、CBGR（ケイパビリティ付き世代参照）ポインタビットを暗黙のうちに `self: Int` 引数として渡してしまい（ディスパッチャが参照レジスタを値レジスタとして扱うため）、ゴミの値が出力されます — `format_hex(&255)` は `"ff"` ではなく `"-6c00000002"` を返していました。`(*value).to_hex()` という短縮表記も、現在の Tier 0 コード生成によって素のレシーバディスパッチへと畳み込まれてしまうため**維持されません**。同様のパターンは `format_lower_exp` / `format_upper_exp`（`float_to_exp(*value, 6, false)` を使用）ですでに確立されています。
+`value.to_hex()` を直接呼び出すと参照外しされた `Int` 値ではなく CBGR 参照レジスタが渡され、`(*value).to_hex()` もインタプリタでは同じディスパッチ形式へ畳み込まれます。`let v: Int = *value;` として実体化することでスカラー値が正しく渡されます（`float_to_exp(*value, 6, false)` を用いる `format_lower_exp` および `format_upper_exp` と同じパターンです）。
 
-#### §B クローズによって固定されたアーキテクチャ上のルール {#architectural-rule-pinned-by-the-b-close}
+#### プリミティブメソッドディスパッチ契約 {#architectural-rule-pinned-by-the-b-close}
 
-別種（foreign-kind）の `Value` に NaN ボクシングされるすべてのプリミティブ型（`Char → Int`、`Byte → Int`、`Float32 → Float` など）は、通常のユーザー側メソッド呼び出しサイトから組み込みオペコードへのローワリング（lowering）が発火しないすべての `&mut` 引数メソッドについて、`CallM` パス上のインターセプトを登録して**いなければなりません**。`CharSubOpcode` / `ByteSubOpcode` / … といった組み込みパスはインラインローワリングされる呼び出し形式（`@intrinsic("…")` 宣言）をカバーしますが、通常のユーザー側の `ch.encode_utf8(...)` は `CallM` にローワリングされます。`CallM` はレシーバのランタイム種別をキーにしてディスパッチを行い、`Char` のランタイム種別は `Int` です。インターセプトがなければ、そのような呼び出しはすべて `"method '…' not found on receiver of runtime kind 'Int'"` というパニックを引き起こします。固定ルール：`crates/verum_vbc/src/interpreter/dispatch_table/handlers/` 内のすべての `<Foreign>SubOpcode::<Method>` アームを grep し、対応する処理が `method_dispatch::handle_call_method` インターセプトチェーンに存在することを確認してください。
+基盤となる NaN ボクシングされたランタイム種別を共有するプリミティブ型（`Char → Int`、`Byte → Int`、`Float32 → Float`）では、動的メソッドディスパッチがレシーバのランタイム種別をキーにするため、通常のユーザーメソッド呼び出し箇所（`ch.encode_utf8(...)` など）で `@intrinsic("...")` ローワリングが発動しない `&mut` 引数メソッドについて、明示的なメソッドディスパッチハンドラが必要になります。
 
 ## 関連項目 {#see-also}
 

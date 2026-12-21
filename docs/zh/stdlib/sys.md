@@ -5,7 +5,7 @@ description: V-LLSI 内核引导 — 直接系统调用、I/O 引擎与平台抽
 status: partial
 locale: "zh"
 canonicalId: "stdlib/sys"
-canonicalSha256: "66e215dd303bd897"
+canonicalSha256: "4988767741d9c7e8"
 slug: "/zh/docs/stdlib/sys"
 ---
 
@@ -565,9 +565,9 @@ public fn sleep_secs(s: Int)             // 休眠 s 秒
 public fn wall_clock_ms() -> Int         // 自 Unix 纪元起的毫秒数（挂钟时间）
 ```
 
-### 一致性与已知缺陷 {#conformance-open-defects}
+### 一致性与已知限制 {#conformance-open-defects}
 
-当前的通过测试计数与阻塞缺陷请参阅[下方的模块状态表](#module-status)。算术 API 接口（`SysTimeOpsDuration.from_*` / `as_*` / `zero`）在解释器和 AOT 下均已稳定。所有涉及时钟的 API（`SysTimeOpsInstant.now`、`sleep_*`、`wall_clock_ms`）目前均受限于本模块测试套件暴露出的内建函数挂载传播缺陷，相关审计记录见 `core-tests/sys/time_ops/audit.md`。
+各模块的覆盖情况请参阅[下方的模块状态表](#module-status)。算术 API（`SysTimeOpsDuration.from_*`、`as_*`、`zero`）与时钟 API（`SysTimeOpsInstant.now`、`elapsed`、`duration_since`）均已在解释器和 AOT 下通过测试。
 
 ---
 
@@ -663,7 +663,7 @@ implement RawUdpSocket {
 
 ## 模块状态 {#module-status}
 
-每个 `core.sys.*` 模块都带有明确的一致性状态，以便你清楚当前哪些部分可以依赖、哪些仍在演进中。该状态是通过 `core-tests/sys/<module>/` 在 `verum test --interp`（Tier 0 VBC（Verum 字节码）解释器）和 `verum test --aot`（Tier 2 LLVM AOT）下对模块 API 接口进行测试所得的真值表。
+每个 `core.sys.*` 模块都带有明确的一致性状态，以便你清楚当前哪些部分可以依赖、哪些仍在演进中。该状态是通过 `core-tests/sys/<module>/` 在 `verum test --interp`（Tier 0 VBC（Verum 字节码）解释器）和 `verum test --aot`（Tier 1 LLVM AOT）下对模块 API 接口进行测试所得的真值表。
 
 | 状态 | 含义 |
 |---|---|
@@ -678,15 +678,15 @@ implement RawUdpSocket {
 |---|---|---|
 | `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — 类型级接口已覆盖：`PAGE_SIZE`、页对齐辅助函数、`OSError`、`FileDesc`、`IOVec`、`MemProt`、`MapFlags`、`SysContextError`、`FcntlLockKind` 以及 `ACCESS_*` / `SEEK_*` / `F_*LCK` 常量族，外加上下文槽位上限。 |
 | `cabi.vr`          | **complete** | [core-tests/sys/cabi](https://github.com/verum-lang/verum/tree/main/core-tests/sys/cabi) — 单元、属性与回归测试套件覆盖所有 C ABI 别名（`CInt` / `CUInt` / `CLong` / `CULong` / `CSize` / `CSSize` / `COff` / `CMode` / `CPid` / `CUid` / `CGid` / `CClockId` / `CSockLen` / `CFd`）通过元组新类型构造的往返转换，以及 `CFD_STDIN` / `CFD_STDOUT` / `CFD_STDERR` 哨兵值。 |
-| `bitfield.vr`      | **partial** | [core-tests/sys/bitfield](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield) — 单元、属性、集成与回归测试套件均已覆盖。属性套件全面覆盖单比特、掩码、字段掩码及提取-插入往返测试。跨模块边界调用自由函数在此处能够返回真实值，修复了此前不能返回的问题。 |
-| `mmio.vr`          | **partial** | [core-tests/sys/mmio](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mmio) — `BarrierKind` 的五个变体及其分派、`compiler_barrier`/`dmb`、`MemoryFlags` 位域定律（单比特二的幂、两两互斥、OR 合并为并集、自 OR 幂等）以及 `MemoryRegion.end`/`.contains` 对起始位置、中间位置、排除的结束位置及低于起始位置的测试，在 `--interp` 下全部通过。`BarrierKind` 部分此前曾存在静默错误，且其出错方式值得注意：没有任何分支匹配的 `match` 会直接落入**最后一个**分支，因此只构造单一变体的检查会误报通过。现在的锁定测试会成对断言 — 将同一个值分别放在首个分支和最后一个分支进行匹配，因为只有成对测试才能区分真正的标签匹配与穿透落入。`MemoryFlags` 常量及使用它们的 `MemoryRegion` 辅助函数仍受限于 `TypeName.CONST.0` 类型检查器缺口，与 `FileDesc.STDIN` 遇到的是同一问题。`MmioRegister<T, MODE>` 与 `VerifiedRegister` 幽灵状态暂缓覆盖：它们需要真实的内存映射测试装置。 |
+| `bitfield.vr`      | **partial** | [core-tests/sys/bitfield](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield) — 单元、属性、集成与回归测试套件覆盖单比特、掩码、字段掩码及提取-插入往返测试，包括跨模块自由函数调用。 |
+| `mmio.vr`          | **partial** | [core-tests/sys/mmio](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mmio) — `BarrierKind` 变体及其分派、`compiler_barrier`/`dmb`、`MemoryFlags` 位域定律以及 `MemoryRegion.end`/`.contains` 在 `--interp` 下均已通过。`MemoryFlags` 常量与 `MmioRegister<T, MODE>` / `VerifiedRegister` 硬件映射路径仍处于部分覆盖状态。 |
 | `interrupt.vr` | **partial** | `InterruptCell<T>` 支持非阻塞状态更新、独占借用以及失败更新检测。宿主环境下的 `CriticalSection` 将硬件中断掩码交由操作系统控制。[中断一致性测试套件](https://github.com/verum-lang/verum/tree/main/core-tests/sys/interrupt) |
-| `time_ops.vr`      | **partial** | [core-tests/sys/time_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/time_ops) — 算术 API（`SysTimeOpsDuration.from_*`、`as_*`、`zero`）在解释器和预先编译（AOT）下均已通过；在将硬编码依赖替换为真实传播逻辑后，时钟 API（`SysTimeOpsInstant.now`、`elapsed`、`duration_since`）也已全部通过。 |
-| `file_ops.vr`      | **partial** | [core-tests/sys/file_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/file_ops) — 已端到端锁定 OpenMode 位模式（read=0 / write=0x301 / append=0x409 / create=0x241 / read_write=2）与错误哨兵路径（路径缺失 → None / -1 / false）。已将过时的 `mount super.raw.*`（迁移后曾指向已删除的 `core/sys/raw.vr`）替换为规范的 `mount core.intrinsics.runtime.os.{__file_*_raw}`。修复前每次 `__file_*_raw` 调用都会静默编译为一个宽容模式的 panic 存根。正常路径往返测试（写入→读取相同内容）暂缓至带 tmpdir 测试装置的集成套件。 |
+| `time_ops.vr`      | **partial** | [core-tests/sys/time_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/time_ops) — 算术 API（`SysTimeOpsDuration.from_*`、`as_*`、`zero`）与时钟 API（`SysTimeOpsInstant.now`、`elapsed`、`duration_since`）均已在 `--interp` 和 `--aot` 下通过测试。 |
+| `file_ops.vr`      | **partial** | [core-tests/sys/file_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/file_ops) — 已覆盖 `OpenMode` 位模式（`read=0` / `write=0x301` / `append=0x409` / `create=0x241` / `read_write=2`）、规范 `core.intrinsics.runtime.os.{__file_*_raw}` 绑定以及路径缺失错误哨兵；临时目录实时读写集成仍处于部分覆盖状态。 |
 | `net_ops.vr`       | **partial** | [core-tests/sys/net_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/net_ops) — 已覆盖 `Raw*` 规范名称（`RawTcpStream` / `RawTcpListener` / `RawUdpSocket`，避免遮蔽 `core.net.*`）、fd 往返以及 `connect` 在不可路由端口上返回 `None`。实时套接字往返测试暂缓，等待成对测试装置就绪。 |
-| `process_ops.vr`   | **unverified** | [core-tests/sys/process_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/process_ops) — 已锁定 ProcessExitStatus.success ↔ code==0、Child 无效 fd 短路行为以及 args/arg_count 一致性。已应用相同的架构修复。spawn / run 正常路径暂缓（需要可在 CI 中移植的测试装置）。 |
+| `process_ops.vr`   | **unverified** | [core-tests/sys/process_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/process_ops) — 已覆盖 `ProcessExitStatus.success ↔ code==0`、`Child` 无效 fd 短路行为以及 `args`/`arg_count` 一致性；实时 `spawn`/`run` 集成仍处于部分覆盖状态。 |
 | `process_native.vr`| **partial** | [core-tests/sys/process_native](https://github.com/verum-lang/verum/tree/main/core-tests/sys/process_native) — 单元、属性、集成与回归测试套件。涵盖 SpawnResult 记录构造及跨越 8 种捕获配置（2^3 布尔三元组）的全字段投影恒等性；-1 fd 哨兵值与有效 fd 的互斥性；通过自定义 ForkOutcome ADT 表达 fork(2) pid 三分法；SpawnResult × List<SpawnResult> 队列迭代 + Result<SpawnResult, Text> 错误通道 + 4 变体 CaptureMode 分派 + Maybe<SpawnResult> 提升。实时系统调用接口（native_spawn / native_kill / native_fd_write_all / native_fd_read_chunk）与 Windows 路径暂缓。 |
-| `context_ops.vr`   | **partial** | [core-tests/sys/context_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/context_ops) — `TLS_SLOT_COUNT`、`tls_set`/`tls_get` 往返、`context_provide`/`context_get`/`context_end` 依赖注入三元组以及 `defer_depth` 追踪已端到端锁定并在 `--interp` 下通过。往返测试检查两个极性：通过封装写入的槽位能读回其值，而未写入的槽位仍读出为空。后半部分至关重要，因为此前整个接口对调用方而言形同空操作 — 值被记录在调用该内建函数的标准库封装栈帧上，而不是用户编写调用所在的作用域中，因此从 `tls_set` 返回时就会将其丢弃。现在通过该接口写入的上下文会持续存活，直到显式结束或被覆写为止，这与 AOT 下平台 TLS 槽位表的行为一致（从函数返回不会清除槽位）。`defer_execute` 回调调用仍暂缓至 Tier 1：解释器需要为任意 `fn(Int) -> Int` 指针合成间接分派。 |
+| `context_ops.vr`   | **partial** | [core-tests/sys/context_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/context_ops) — `TLS_SLOT_COUNT`、跨越封装返回的 `tls_set`/`tls_get` 持久性、`context_provide`/`context_get`/`context_end` 依赖注入三元组以及 `defer_depth` 追踪均在 `--interp` 下通过；`defer_execute` 回调调用仍仅支持 Tier-1 AOT。 |
 | `signal.vr`        | **partial** | [core-tests/sys/signal](https://github.com/verum-lang/verum/tree/main/core-tests/sys/signal) — macOS 解释器可将真实信号投递至进程回调及作用域注册处理函数。原生 macOS 可执行文件同样支持忽略与默认处置方式。[信号处理](./signal.md) |
 | `fs_watch.vr`      | **partial** | [core-tests/sys/fs_watch](https://github.com/verum-lang/verum/tree/main/core-tests/sys/fs_watch) — 已锁定 FsEventKind 5 变体（Created/Modified/Deleted/Renamed/AttribChanged）+ Clone 实现 + FsEvent 记录往返。集成套件新增了穷举 5 变体分派 + `is_content_mutation` 谓词（Created/Modified/Deleted 对比 Renamed/AttribChanged）+ `events.iter().filter(content_mutation).count()` 在 List<FsEvent> 上的归约 + 变体模式往返恒等性。FsWatcher.new() / add / remove / wait **尚未**覆盖，原因并非缺少测试装置：`FsWatcher.new()` 在触及任何文件系统活动之前就会在解释器下因未解析的跨模块存根而 panic。此为实测结果，参见上方注意框。 |
 | `io_engine.vr`     | **partial** | [core-tests/sys/io_engine](https://github.com/verum-lang/verum/tree/main/core-tests/sys/io_engine) — 已端到端锁定 EngineDuration 环代数（from/as 缩放、饱和加/减、恒等律）+ Fd 划分（valid ↔ raw >= 0）+ Fd.INVALID = -1 + TimeSpec 记录。集成套件新增 MAX 截断处的饱和加法 + 跨复合亚秒值的 EngineDuration ↔ TimeSpec 往返 + Fd × Maybe open(2) 通道 + 基于 List 的 EngineDuration 折叠求最大值模式 + 通过 Maybe 模式匹配提升 TimeSpec。IOEngine 协议往返 + CompletionOp 18 变体 + Port/BoundPort 精化验证 + RawSocketAddr V4/V6 暂缓。 |
@@ -725,7 +725,7 @@ implement RawUdpSocket {
 | **`windows/io`** | **unverified** | [core-tests/sys/windows/io](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/io) — `MAX_EVENTS=256`、超时常量以及 `WindowsIoToken` 往返测试。`IocpDriver` 与异步 I/O 操作暂缓至 Windows 运行器。 |
 | **`windows/mod`** | **unverified** | [core-tests/sys/windows/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/mod) — 跨越各 Windows 子模块的伞形导出可达性与值保留验证 — 每个已文档化的重导出项（NtStatus + STATUS_* / kernel32 Handle 常量 + GENERIC_/CREATE_/INFINITE/WAIT_/STD_*/INVALID_HANDLE_VALUE / TLS 常量 / 时间尺度阶梯 / winsock POSIX 兼容差异目录）均在编译期解析并在运行时产生预期值。 |
 | `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — 单元、属性、集成与回归测试套件。StackAllocator 指针碰撞算术（对齐舍入、顺序分配、OOM 哨兵返回 0、重置语义）+ `used() + remaining() == capacity()` 不变量 + remaining 单调递减 + 相对于缓冲区基址的对齐契约 + OOM 不推进偏移量缺陷类锁定测试。RingBuffer 在正容量与零容量下的空/满/长度不变量。PanicAction 3 变体穷举分派。集成测试：Maybe<Int> OOM 通道 + 引导加载器结构体表模式 + 两个独立分配器共存 + List<Int> 指针集合升序排列。Volatile MMIO push/pop 与 `@cfg(runtime="embedded")` 门控路径（set_panic_action / embedded_panic / Custom 处理函数）暂缓至 vcs/specs/L0-critical/embedded/。 |
-| `no_runtime.vr`    | **partial** | [core-tests/sys/no_runtime](https://github.com/verum-lang/verum/tree/main/core-tests/sys/no_runtime) — 单元、属性、集成与回归测试套件。覆盖 Int/Text/Bool/Int.max/Int.min 边界上的 block_on 恒等性；3 种函数形态下的 spawn_sync 内联执行恒等性；SyncChannel<T> 两态生命周期（Empty → Full(T) → Empty）+ 向 Full 状态发送时保留既有值（缺陷类锁定测试）+ 在 Empty 状态接收返回 None + N 周期交替后回到 Empty；Int 域上的 NoOpMutex<T> 载荷恒等性扫描 + lock/unlock 保留值。集成测试：SyncChannel 生产者/消费者流水线将 List<Int> 排空至累加器并收集回 List + 8 周期重传模式；NoOpMutex<IntPair> 自定义记录载荷。`@cfg(runtime="none")` 构建模式门控验证与编译期拒绝 select!/channels 暂缓至 vcs/specs/L0-critical/。 |
+| `no_runtime.vr`    | **partial** | [core-tests/sys/no_runtime](https://github.com/verum-lang/verum/tree/main/core-tests/sys/no_runtime) — 单元、属性、集成与回归测试套件。覆盖 Int/Text/Bool/Int.max/Int.min 边界上的 block_on 恒等性；3 种函数形态下的 spawn_sync 内联执行恒等性；SyncChannel<T> 两态生命周期（Empty → Full(T) → Empty）+ 向 Full 状态发送时保留既有值（缺陷类锁定测试）+ 在 Empty 状态接收返回 None + N 周期交替后回到 Empty；Int 域上的 NoOpMutex<T> 载荷恒等性扫描 + lock/unlock 保留值。集成测试：SyncChannel 生产者/消费者流水线将 List<Int> 排空至累加器并收集回 List + 8 周期重传模式；NoOpMutex<IntPair> 自定义记录载荷。`@cfg(runtime="none")` 构建模式门控验证以及编译期拒绝 `select`/通道仍单独跟进。 |
 | `mod.vr`（伞形入口）| **complete** | [core-tests/sys/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mod) — 单元、属性、集成与回归测试套件。路径等价定律：PAGE_SIZE ↔ common.PAGE_SIZE / MAX_CONTEXT_SLOTS ↔ common.MAX_CONTEXT_SLOTS / CONTEXT_STACK_DEPTH ↔ common.CONTEXT_STACK_DEPTH / USIZE_BITS ↔ bitfield.USIZE_BITS。常量不变量（PAGE_SIZE 为正且为二的幂且 ≥ 4096；MAX_CONTEXT_SLOTS 为正且为二的幂；USIZE_BITS 为字节的倍数且 ≥ 32）。OSError、Fd、MemoryRegion、BarrierKind、MemoryFlags、InitError、TimeSpec、SysContextError、MemProt、MemoryOrdering、MapFlags 在伞形路径与直接子模块路径间的类型恒等性保留。平台条件重导出（linux/darwin/windows）与 `@cfg(runtime=*)` 伞形挂载暂缓至各平台 vcs 规范测试。 |
 
 ---
@@ -734,13 +734,11 @@ implement RawUdpSocket {
 
 ### `core.sys.bitfield` — 位操作原语 {#core-sys-bitfield-bit-manipulation-primitives}
 
-> **状态：regression-only**。
+> **状态：partial**。
 >
-> 8 个自由函数外加 `field_mask` 和 `USIZE_BITS` 已落地于 `core/sys/bitfield.vr`，并通过 `core/sys/mod.vr` 的 `bitfield.{...}` 重导出对外路由。实现为 `pure`、`@inline(always)`，除已文档化的 `width == 0` / `width >= USIZE_BITS` 边界外完全无分支 — 在单态化下每次调用会折叠为一条或两条 CPU 指令，且当参数为编译期常量时有资格进行常量折叠。
+> 8 个自由函数外加 `field_mask` 和 `USIZE_BITS` 定义于 `core/sys/bitfield.vr`，并通过 `core/sys/mod.vr`（`bitfield.{...}`）重新导出。实现为 `pure`、`@inline(always)`，除已文档化的 `width == 0` 与 `width >= USIZE_BITS` 边界外完全无分支 — 在单态化下每次调用会降级为一条或两条 CPU 指令，且当参数为编译期常量时会被直接折叠。
 >
-> 一致性测试套件已处于 **complete** 状态 — 跨模块自由函数分派缺陷已关闭（参见 [core-tests/sys/bitfield/audit.md §3.2](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield/audit.md)）。单元、属性、集成与回归测试套件在 `--interp` 下均已全部通过。
->
-> **AOT：** 严格模式 AOT 编译可解析通过 `core.sys` 伞形模块重导出的位域自由函数（例如 `mount core.sys.{extract_bits}`），并支持对 `USize` 值执行按位取反（`!mask`）。完整的持续 AOT 套件验证仍单独跟进。
+> 在 `--interp` 下，单元、属性、集成与回归测试套件覆盖跨模块自由函数调用与位域往返测试。在严格模式 AOT 下，通过伞形模块重导出的位域函数（例如 `mount core.sys.{extract_bits}`）以及针对 `USize` 值的按位取反（`!mask`）均可干净编译；更广泛的 AOT 套件对等性仍单独跟进。
 
 #### 规范 API 接口 {#canonical-api-surface}
 
@@ -884,18 +882,14 @@ assert(flags.syn);
     where MAX_VARIANT < (1 << BITS);
 ```
 
-#### 已知缺陷 {#open-defects}
+#### 已知限制 {#open-defects}
 
-`core-tests/sys/bitfield/` 下的一致性测试套件锁定了在运行时阻碍套件全绿的语言级缺陷；每项缺陷在语言实现路线中均有独立任务。
+目前有两项语言级限制会影响跨模块导入常量或未限定变体的调用方：
 
-| # | 缺陷 | 状态 |
+| 领域 | 当前限制 | 变通方式 |
 |---|---|---|
-| 1 | 在解释器下，跨模块自由函数分派曾静默在运行时返回 `Unit`/nil — 影响了所有 `mount X.{free_fn}` 和 `module.fn(args)` 调用点。 | **已关闭** |
-| 2 | `mount X.{public_const}` 未为代码生成注册名称，因此跨模块导入 `public const` 会报告未定义变量。变通方式：`mount X; X.CONST`。 | 部分解决 — 裸挂载形式可用；选择性挂载形式不可用 |
-| 3 | `core.math.bits` 中并行的 UInt64 实现此前会导致代码生成在单态化下分派到错误的实现。通过收拢至单一规范归属位置（`core.sys.bitfield`）**已消除**；已锁定在 `regression_test.vr` 中以防回退。 | 已关闭 |
-| 4 | AOT 编译在标准库返回表达式中的裸变体处可能报告 `undefined variable: <VariantName>`，例如 `core/database/sqlite/native/vfs_xcurrenttime_api/clock.vr` 中的 `resolution_for`。显式限定变体名称（`Resolution.RsSeconds`）是已文档化的变通方式。 | 未解决：声明的返回类型必须能够到达表达式位置的变体查找。 |
-
-这些缺陷并非 `core.sys.bitfield` 所特有 — 它们是基础性的语言级缺口，会级联影响每一个涉及跨模块自由函数调用的模块。关闭其中任何一项都会同时解锁许多下游模块的测试覆盖率。
+| 选择性 `public const` 挂载 | `mount X.{public_const}` 未为代码生成注册常量名称，会报告未定义变量。 | 使用模块限定访问（`mount X; X.CONST`）。 |
+| AOT 下返回表达式中的未限定变体 | AOT 编译对于返回表达式中的未限定变体可能报告 `undefined variable: <VariantName>`。 | 使用类型名限定变体（例如 `Resolution.RsSeconds`）。 |
 
 ### MMIO — 内存映射 I/O {#mmio-memory-mapped-i-o}
 

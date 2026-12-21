@@ -4,7 +4,7 @@ title: CLI
 description: "Documentation Verum : CLI."
 locale: "fr"
 canonicalId: "tooling/cli"
-canonicalSha256: "62db1aeb2e819bc0"
+canonicalSha256: "a074961076402aa5"
 slug: "/fr/docs/tooling/cli"
 ---
 
@@ -661,9 +661,14 @@ Un message tel que `source dependencies changed while loading` nomme une
 déclaration dont la vérification de type précédente dépendait d'un registre de modules
 différent. Recherchez la consultation, l'alias de module ou le catalogue modifié dans le
 message. Une déclaration conflictuelle signifie que deux définitions ont été présentées
-sous un même nom qualifié. Le compilateur refuse de réutiliser l'un ou l'autre des résultats
-incohérents. Si cela se produit dans un projet propre, incluez les importations, la cible,
-la version du CLI et le diagnostic exact dans le rapport de bogue.
+sous un même nom qualifié. Les déclarations d’appelables en conflit signalent
+les deux emplacements physiques `file:line:column` sous `--interp` (niveau 0)
+comme sous `--aot` (niveau 1), dans les sorties de diagnostic lisibles
+(`pretty`) et structurées (`--format json`), en citant le nom en conflit une
+seule fois sans exposer d’identifiants internes de fonction. Le compilateur
+refuse de réutiliser l'un ou l'autre des résultats incohérents. Si cela se
+produit dans un projet propre, incluez les importations, la cible, la version
+du CLI et le diagnostic exact dans le rapport de bogue.
 
 Conservez tous les zéros initiaux. `verum explain E0801` explique un échec lors de la
 spécialisation de code générique pour une compilation native. Vérifiez le premier message pour connaître le

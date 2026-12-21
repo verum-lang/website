@@ -5,7 +5,7 @@ description: "Duration, Instant, SystemTime, Interval — монотонний �
 status: partial
 locale: "uk"
 canonicalId: "stdlib/time"
-canonicalSha256: "68a27c2fe22d9018"
+canonicalSha256: "10476b3a9e632421"
 slug: "/uk/docs/stdlib/time"
 ---
 
@@ -32,7 +32,7 @@ slug: "/uk/docs/stdlib/time"
 контракт, що й [`core.base`](./base.md#module-status) та
 [`core.collections`](./collections.md#module-status). Рядок статусу —
 це таблиця істинності щодо публічного API модуля, перевіреного набором
-`core-tests/time/<module>/` на обох рівнях: Рівень 0 (інтерпретатор) і Рівень 2
+`core-tests/time/<module>/` на обох рівнях: Рівень 0 (інтерпретатор) і Рівень 1
 (AOT). Розбіжність між рівнями сама по собі є помилкою тесту.
 
 | Статус | Значення |
@@ -47,13 +47,13 @@ slug: "/uk/docs/stdlib/time"
 | Модуль | Статус | Набір тестів відповідності |
 |---|---|---|
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) — конструктори й аксесори на основі записів, знакове розкладання, від'ємний вивід `Debug` та захист множення `Int.MIN × -1` мають регресійне покриття. Сортування записів та `d / Int` у тестовому конвеєрі залишаються зафіксованими обмеженнями. Ширша нативна ревалідація очікує виконання. |
-| `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — зелений під інтерпретатором; AOT проходить більшу частину набору (залишається невеликий хвіст; модульний піднабір повторно проходить 34/34 — залишкові збої є нестабільністю збою компіляції шару 4, а не дефектами значень; історична пара шляхів помилок ЗАКРИТА чотирма послідовними виправленнями, що завершилися контрактом правдоподібності без тексту). |
+| `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — проходить під інтерпретатором і покриває розбір людиночитаних тривалостей та ISO 8601 разом зі структурованими шляхами помилок; ширша валідація паритету з AOT відстежується окремо. |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` та `Time.monotonic` використовують `core.intrinsics.runtime.time.monotonic_nanos`. Знакова арифметика та оборотні перетворення записів мають сфокусовані контрольні тести; сортування записів залишається зафіксованим. Годинник відлічується відносно процесу, тому контрольні тести віднімання мають починатися не з нуля. |
-| `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — інтерпретатор 55/56 (1 червоний = зафіксоване сортування). Нормалізовані з переносом знакові `checked_add`/`checked_sub` (інваріант `nanos ∈ [0,1e9)` для від'ємних тривалостей до виправлення тримався лише випадково); **семантика знакової шкали часу** — `Maybe.None` сигналізує лише переповнення Int64, доепохові результати є валідними (узгоджено з `from_timestamp(-100)`); `from_timestamp_millis` нормалізує від'ємні вхідні значення через `floor`. Зафіксовано в `regression_test.vr §B–§D`. |
+| `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — нормалізовані з переносом знакові `checked_add`/`checked_sub` зі збереженням `nanos ∈ [0, 1e9)`, семантика знакової шкали часу, де `Maybe.None` сигналізує переповнення `Int64`, а доепохові мітки часу залишаються валідними (узгоджено з `from_timestamp(-100)`), та нормалізація від'ємних вхідних значень через `floor` у `from_timestamp_millis`. Сортування записів залишається відомим обмеженням. |
 | `interval.vr` | **stable** | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — покриття інтерпретатором включає блокувальну інтеграцію `tick()` та обмеження від'ємного періоду. Живе асинхронне опитування потребує окремого покриття виконавцем. |
-| `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — зелений під інтерпретатором. **Форматування до 1970 року виправлено** (розбиття днів з усіченням → евклідове; `format_utc(-1)` до виправлення видавав `"1970-01-01T00:00:01Z"`), оборотне перетворення зафіксовано (`regression_test.vr §E`). Модульні тести зміщень самі містили дефект (дати 2026 року з очікуваннями, прив'язаними до епохи) — виправлено. |
-| `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — весь набір проходить під інтерпретатором, включно з floor-семантикою `decompose` та вирівнюванням хвилин для моментів до епохи. |
-| `julian.vr` | **partial** | [core-tests/time/julian](https://github.com/verum-lang/verum/tree/main/core-tests/time/julian) — зелений під інтерпретатором і всі тести, крім одного, під AOT — найкращий у сімействі, оскільки це чиста Int/Float-математика без обходу байтових зрізів. |
+| `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — покриття інтерпретатором включає форматування в UTC і зі зміщеннями, евклідове розбиття днів до 1970 року та оборотний розбір. |
+| `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — покриття інтерпретатором включає floor-семантику `decompose` та вирівнювання хвилин для моментів до епохи. |
+| `julian.vr` | **partial** | [core-tests/time/julian](https://github.com/verum-lang/verum/tree/main/core-tests/time/julian) — чисті календарні перетворення на `Int`/`Float` проходять під інтерпретатором і покривають майже всі випадки під AOT. |
 | `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — сфокусовані контрольні тести інтерпретатора покривають від'ємні тривалості сну, оборотні перетворення конструкторів/аксесорів живого годинника, обрамлення monotonic/Instant та блокування `Interval.tick()`, поведінку при пропущеному та нульовому періодах. |
 
 Покриття інтерпретатором і нативне покриття є роздільними. Помодульні
@@ -63,10 +63,10 @@ slug: "/uk/docs/stdlib/time"
 визначеного в [конвенції статусів](./status-convention.md).
 
 Таблиця статусів є істиною часу виконання, а не анотацією `lifecycle`
-у файлі: `lifecycle: Lifecycle.Theorem("v0.1")` — це життєвий цикл *специфікації*
-(що обіцяє контракт); таблиця вище — це життєвий цикл *реалізації*
-(що середовище виконання надає зараз).
-Коли вони розходяться, джерелом істини для викликачів є таблиця.
+у файлі: `lifecycle: Lifecycle.Definition` в `@arch_module(...)` є оголошенням
+життєвого циклу вихідного модуля, тоді як таблиця вище фіксує те, що середовище
+виконання надає зараз. Коли вони розходяться, джерелом істини для викликачів є
+таблиця.
 
 ---
 
@@ -475,19 +475,19 @@ public fn julian_from_mjd(mjd: Float64) -> Float64;
 
 ---
 
-## Відкриті дефекти {#open-defects}
+## Відомі обмеження {#open-defects}
 
 `Duration` є знаковим: `Duration.nanos(-1).as_nanos()` і
 `Duration.from_nanos(-1).as_nanos()` обидва повертають `-1`, а
 `duration_parse.parse(&Text.from("-15m"))` приймає від'ємний інтервал.
-`duration_since` повідомляє про `Overflow` за межами наносекундного діапазону Int64,
+`duration_since` повідомляє про `Overflow` за межами наносекундного діапазону `Int64`,
 а не зациклює результат. Решту обмежень наведено нижче.
 
-| ID | Модуль | Область | Шлях вирішення |
-|---|---|---|---|
-| `cron §A` | `cron.vr` | Немає підтримки розширень vixie-cron (`@hourly`/`W`/`L`/`#n`). | Задокументована прогалина функціональності; очікувана форма — прапорець конструктора `extensions: bool`. |
-| `rfc3339 §A/§B/§C` | `rfc3339.vr` | Бракує фіксації тестів для порожньої дробової частки / усічення 10+ цифр / зміщення поза діапазоном. | Тести для цих трьох випадків плюс граничний захист. |
-| `interval §A/§B` | `interval.vr` | Блокувальний `Interval.tick()` та тести живого опитування `AsyncInterval.poll_next` заблоковані маркером `@slow` + обв'язкою виконавця. | Зафіксувати в `vcs/specs/L2-standard/async/` після появи обв'язки виконавця. |
+| Модуль | Поточне обмеження | Примітки |
+|---|---|---|
+| `cron.vr` | Немає підтримки розширень vixie-cron (`@hourly`/`W`/`L`/`#n`). | Розбираються лише стандартні 5-польні вирази crontab POSIX. |
+| `rfc3339.vr` | Граничні перевірки порожньої дробової частки, усічення 10+ цифр дробової частки та зміщень поза діапазоном залишаються частковими. | За вимоги суворого відхилення валідуйте недовірені вхідні дані на межах. |
+| `interval.vr` | Живе асинхронне опитування `AsyncInterval.poll_next` потребує активного асинхронного виконавця. | Блокувальний `Interval.tick()` покрито напряму під інтерпретатором. |
 
 ## Див. також {#see-also}
 

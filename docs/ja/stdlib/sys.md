@@ -5,7 +5,7 @@ description: "V-LLSI カーネルブートストラップ — 直接システム
 status: partial
 locale: "ja"
 canonicalId: "stdlib/sys"
-canonicalSha256: "66e215dd303bd897"
+canonicalSha256: "4988767741d9c7e8"
 slug: "/ja/docs/stdlib/sys"
 ---
 
@@ -570,9 +570,9 @@ public fn sleep_secs(s: Int)             // s 秒間スリープする
 public fn wall_clock_ms() -> Int         // Unix エポックからのミリ秒（ウォールクロック）
 ```
 
-### 適合性と未解決の欠陥 {#conformance-open-defects}
+### 適合性と既知の制限 {#conformance-open-defects}
 
-現在のパスしたテスト数およびブロッキング欠陥については、[下記のモジュールステータステーブル](#module-status)を参照してください。算術 API サーフェス（`SysTimeOpsDuration.from_*` / `as_*` / `zero`）はインタプリタと AOT の両方で安定しています。クロックに触れるすべての API（`SysTimeOpsInstant.now`、`sleep_*`、`wall_clock_ms`）は現在、このモジュールのスイートで顕在化した組み込み関数マウント伝播の欠陥によってゲートされており、`core-tests/sys/time_ops/audit.md` で監査されています。
+モジュール別のカバレッジについては[下記のモジュールステータステーブル](#module-status)を参照してください。算術 API（`SysTimeOpsDuration.from_*`、`as_*`、`zero`）とクロック API（`SysTimeOpsInstant.now`、`elapsed`、`duration_since`）のいずれも、インタプリタおよび AOT の両方でパスします。
 
 ---
 
@@ -668,7 +668,7 @@ implement RawUdpSocket {
 
 ## モジュールステータス {#module-status}
 
-各 `core.sys.*` モジュールは明示的な適合性ステータスを持ち、現在信頼できる部分とまだ開発中の部分を把握できるようになっています。このステータスは、`verum test --interp`（Tier 0 VBC（Verum バイトコード）インタプリタ）および `verum test --aot`（Tier 2 LLVM AOT）の両方で `core-tests/sys/<module>/` によって検証された、モジュールの API サーフェスに対する真理値表です。
+各 `core.sys.*` モジュールは明示的な適合性ステータスを持ち、現在信頼できる部分とまだ開発中の部分を把握できるようになっています。このステータスは、`verum test --interp`（Tier 0 VBC（Verum バイトコード）インタプリタ）および `verum test --aot`（Tier 1 LLVM AOT）の両方で `core-tests/sys/<module>/` によって検証された、モジュールの API サーフェスに対する真理値表です。
 
 | ステータス | 意味 |
 |---|---|
@@ -683,15 +683,15 @@ implement RawUdpSocket {
 |---|---|---|
 | `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — 型レベルのサーフェスをカバーしています: `PAGE_SIZE`、ページアラインメントヘルパー、`OSError`、`FileDesc`、`IOVec`、`MemProt`、`MapFlags`、`SysContextError`、`FcntlLockKind`、および `ACCESS_*` / `SEEK_*` / `F_*LCK` 定数ファミリー、さらにコンテキストスロット上限。 |
 | `cabi.vr`          | **complete** | [core-tests/sys/cabi](https://github.com/verum-lang/verum/tree/main/core-tests/sys/cabi) — ユニット、プロパティ、および回帰スイートが、すべての C ABI エイリアス（`CInt` / `CUInt` / `CLong` / `CULong` / `CSize` / `CSSize` / `COff` / `CMode` / `CPid` / `CUid` / `CGid` / `CClockId` / `CSockLen` / `CFd`）のタプルニュータイプ構築を通じたラウンドトリップと、`CFD_STDIN` / `CFD_STDOUT` / `CFD_STDERR` センチネルをカバーしています。 |
-| `bitfield.vr`      | **partial** | [core-tests/sys/bitfield](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield) — ユニット、プロパティ、統合、回帰の各スイートをすべてカバーしています。プロパティスイートは単一ビット、マスク、フィールドマスク、および抽出・挿入のラウンドトリップを網羅します。モジュール境界を越えたフリー関数の呼び出しは、以前とは異なり実際の値を返すようになっています。 |
-| `mmio.vr`          | **partial** | [core-tests/sys/mmio](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mmio) — `BarrierKind` の 5 つのバリアントとそのディスパッチ、`compiler_barrier`/`dmb`、`MemoryFlags` ビットフィールド法則（単一ビットの 2 のべき乗性、ペアワイズの互いに素、OR による和集合の合成、自己 OR のべき等性）、および start、中間、除外終端、start 未満に対する `MemoryRegion.end`/`.contains` が `--interp` 下で全件パスしています。`BarrierKind` 側の実装は最近まで暗黙に誤っており、その誤り方は知っておく価値があります: どのアームにも一致しない `match` が**最後**のアームへフォールスルーしていたため、1 つのバリアントしか構築しないチェックはパスしてしまっていたのです。現在はこのペア（同じ値を最初のアームに対してと最後のアームに対しての両方でアサート）によって固定されており、そのペアだけが真のタグ一致とフォールスルーを区別できます。`MemoryFlags` 定数とそれを消費する `MemoryRegion` ヘルパーは、`FileDesc.STDIN` が直面しているのと同じ `TypeName.CONST.0` 型チェッカーのギャップにより依然としてゲートされています。`MmioRegister<T, MODE>` と `VerifiedRegister` ゴースト状態は保留中です（実際のメモリマップドフィクスチャが必要なため）。 |
+| `bitfield.vr`      | **partial** | [core-tests/sys/bitfield](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield) — ユニット、プロパティ、統合、回帰の各スイートが、モジュール横断のフリー関数呼び出しを含め、単一ビット、マスク、フィールドマスク、および抽出・挿入のラウンドトリップをカバーしています。 |
+| `mmio.vr`          | **partial** | [core-tests/sys/mmio](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mmio) — `BarrierKind` バリアントとディスパッチ、`compiler_barrier`/`dmb`、`MemoryFlags` ビットフィールド法則、および `MemoryRegion.end`/`.contains` は `--interp` 下でパスします。`MemoryFlags` 定数と `MmioRegister<T, MODE>` / `VerifiedRegister` ハードウェアマップ経路は引き続き部分的です。 |
 | `interrupt.vr` | **partial** | `InterruptCell<T>` はノンブロッキングな状態更新、排他借用、および失敗した更新の検出をサポートします。ホスト環境の `CriticalSection` はハードウェア割り込みマスクを OS の制御下に残します。[割り込み適合性スイート](https://github.com/verum-lang/verum/tree/main/core-tests/sys/interrupt) |
-| `time_ops.vr`      | **partial** | [core-tests/sys/time_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/time_ops) — 算術 API（`SysTimeOpsDuration.from_*`、`as_*`、`zero`）はインタプリタと先行コンパイル（AOT）の両方でパスしており、クロック API（`SysTimeOpsInstant.now`、`elapsed`、`duration_since`）もハードコードされた依存関係を実際の伝播に置き換える修正の後にパスしています。 |
-| `file_ops.vr`      | **partial** | [core-tests/sys/file_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/file_ops) — OpenMode ビットパターン（read=0 / write=0x301 / append=0x409 / create=0x241 / read_write=2）＋エラーセンチネルパス（存在しないパス → None / -1 / false）がエンドツーエンドで固定されています。古い `mount super.raw.*`（移行後に削除された `core/sys/raw.vr` を指していた）を正規の `mount core.intrinsics.runtime.os.{__file_*_raw}` に置き換えました。修正前はすべての `__file_*_raw` 呼び出しが暗黙に lenient パニックスタブへコンパイルされていました。正常系ラウンドトリップ（同一内容の書き込み→読み取り）は tmpdir フィクスチャを伴う統合スイートへ保留されています。 |
+| `time_ops.vr`      | **partial** | [core-tests/sys/time_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/time_ops) — 算術 API（`SysTimeOpsDuration.from_*`、`as_*`、`zero`）とクロック API（`SysTimeOpsInstant.now`、`elapsed`、`duration_since`）の両方が `--interp` および `--aot` 下でパスします。 |
+| `file_ops.vr`      | **partial** | [core-tests/sys/file_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/file_ops) — `OpenMode` ビットパターン（`read=0` / `write=0x301` / `append=0x409` / `create=0x241` / `read_write=2`）、正規の `core.intrinsics.runtime.os.{__file_*_raw}` バインディング、およびパス欠如エラーセンチネルがカバーされています。一時ディレクトリでのライブ読み書き統合は引き続き部分的です。 |
 | `net_ops.vr`       | **partial** | [core-tests/sys/net_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/net_ops) — `Raw*` 正規名（`core.net.*` のシャドウイングを回避する `RawTcpStream` / `RawTcpListener` / `RawUdpSocket`）、fd ラウンドトリップ、および到達不能ポートでの `connect` による `None` 返却がカバーされています。ライブソケットのラウンドトリップはフィクスチャペア待ちで保留中です。 |
-| `process_ops.vr`   | **unverified** | [core-tests/sys/process_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/process_ops) — ProcessExitStatus.success ↔ code==0 ＋ Child の無効 fd 短絡評価 ＋ args/arg_count の整合性が固定されています。同じアーキテクチャ上の修正が適用済みです。spawn / run の正常系は保留中です（CI で移植可能なフィクスチャが必要）。 |
+| `process_ops.vr`   | **unverified** | [core-tests/sys/process_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/process_ops) — `ProcessExitStatus.success ↔ code==0`、`Child` の無効 fd 短絡評価、および `args`/`arg_count` の整合性がカバーされています。ライブ `spawn`/`run` 統合は引き続き部分的です。 |
 | `process_native.vr`| **partial** | [core-tests/sys/process_native](https://github.com/verum-lang/verum/tree/main/core-tests/sys/process_native) — ユニット、プロパティ、統合、回帰の各スイート。SpawnResult レコード構築＋ 8 通りのキャプチャ設定（2^3 の Bool 三つ組）にわたる全フィールド射影の恒等性、-1 fd センチネルと有効 fd の互いに素、カスタム ForkOutcome ADT を通じた fork(2) pid の三分法、SpawnResult × List<SpawnResult> フリート反復＋ Result<SpawnResult, Text> エラーファネル＋ 4 バリアント CaptureMode ディスパッチ＋ Maybe<SpawnResult> リフトをカバーします。ライブシステムコールサーフェス（native_spawn / native_kill / native_fd_write_all / native_fd_read_chunk）＋ Windows パスは保留中です。 |
-| `context_ops.vr`   | **partial** | [core-tests/sys/context_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/context_ops) — `TLS_SLOT_COUNT`、`tls_set`/`tls_get` ラウンドトリップ、`context_provide`/`context_get`/`context_end` の DI 三つ組、および `defer_depth` 追跡がエンドツーエンドで固定され、`--interp` 下でパスしています。ラウンドトリップは両極性で検査されています: ラッパー経由で書き込まれたスロットはその値を読み戻し、何も書き込まれていないスロットは依然として不在（absent）と読み取られます。この後半が重要である理由は、以前はサーフェス全体が呼び出し側にとってノーオペレーションだったためです — 値はユーザーが呼び出しを書いたスコープではなく、組み込み関数を呼び出した標準ライブラリラッパーのスタックフレームに対して記録されていたため、`tls_set` から戻ると破棄されていました。現在、このサーフェス経由で書き込まれたコンテキストは明示的に終了または上書きされるまで存続し、関数から戻ってもスロットがクリアされない AOT 下のプラットフォーム TLS スロットテーブルと同じ振る舞いをします。`defer_execute` コールバック呼び出しは引き続き Tier-1 へ保留されています: インタプリタは任意の `fn(Int) -> Int` ポインタに対する間接ディスパッチを合成する必要があるためです。 |
+| `context_ops.vr`   | **partial** | [core-tests/sys/context_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/context_ops) — `TLS_SLOT_COUNT`、ラッパーリターンをまたぐ `tls_set`/`tls_get` の永続性、`context_provide`/`context_get`/`context_end` の DI 三つ組、および `defer_depth` 追跡が `--interp` 下でパスします。`defer_execute` コールバック呼び出しは引き続き Tier-1 AOT のみです。 |
 | `signal.vr`        | **partial** | [core-tests/sys/signal](https://github.com/verum-lang/verum/tree/main/core-tests/sys/signal) — macOS インタプリタはプロセスコールバックおよびスコープ付き登録へ実際のシグナルを配信します。ネイティブの macOS 実行可能ファイルは、無視（ignored）およびデフォルト（default）のディスポジションもサポートします。[シグナル処理](./signal.md) |
 | `fs_watch.vr`      | **partial** | [core-tests/sys/fs_watch](https://github.com/verum-lang/verum/tree/main/core-tests/sys/fs_watch) — FsEventKind 5 バリアント（Created/Modified/Deleted/Renamed/AttribChanged）＋ Clone 実装＋ FsEvent レコードラウンドトリップが固定されています。統合スイートには、網羅的な 5 バリアントディスパッチ＋ `is_content_mutation` 述語（Created/Modified/Deleted 対 Renamed/AttribChanged）＋ List<FsEvent> 上での `events.iter().filter(content_mutation).count()` 簡約＋バリアントパターンのラウンドトリップ恒等性が含まれます。FsWatcher.new() / add / remove / wait はカバーされて**いません**。その理由はフィクスチャの欠如ではなく、`FsWatcher.new()` がファイルシステム操作に到達する前に未解決のクロスモジュールスタブによってインタプリタ上でパニックするためです。実測済み。上記の注意ボックスを参照してください。 |
 | `io_engine.vr`     | **partial** | [core-tests/sys/io_engine](https://github.com/verum-lang/verum/tree/main/core-tests/sys/io_engine) — EngineDuration 環代数（from/as スケーリング、飽和加算/減算、恒等法則）＋ Fd 分割（valid ↔ raw >= 0）＋ Fd.INVALID = -1 ＋ TimeSpec レコードがエンドツーエンドで固定されています。統合スイートには、MAX クランプでの saturating_add ＋複合サブ秒値にわたる EngineDuration ↔ TimeSpec ラウンドトリップ＋ Fd × Maybe open(2) ファネル＋ List 上の畳み込みによる EngineDuration 最大値パターン＋ Maybe パターンマッチを介した TimeSpec リフトが含まれます。IOEngine プロトコルラウンドトリップ＋ CompletionOp 18 バリアント＋ Port/BoundPort 篩検証＋ RawSocketAddr V4/V6 は保留中です。 |
@@ -730,7 +730,7 @@ implement RawUdpSocket {
 | **`windows/io`** | **unverified** | [core-tests/sys/windows/io](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/io) — `MAX_EVENTS=256`、タイムアウト定数、および `WindowsIoToken` ラウンドトリップ。`IocpDriver` および非同期 I/O 操作は Windows ランナーへ保留中です。 |
 | **`windows/mod`** | **unverified** | [core-tests/sys/windows/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/mod) — Windows サブモジュール全体にわたるアンブレラ到達可能性と値保持 — 文書化されたすべての再エクスポート（NtStatus + STATUS_* / kernel32 Handle 定数 + GENERIC_/CREATE_/INFINITE/WAIT_/STD_*/INVALID_HANDLE_VALUE / TLS 定数 / 時間スケール階層 / winsock POSIX 互換分岐カタログ）がコンパイル時に解決され、実行時に期待値を生成します。 |
 | `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — ユニット、プロパティ、統合、回帰の各スイート。StackAllocator バンプ算術（アラインメント丸め、連続割り当て、OOM センチネルによる 0 返却、リセットセマンティクス）＋ `used() + remaining() == capacity()` 不変条件＋残量の単調減少＋バッファベースに対するアラインメント契約＋ OOM がオフセットを進めないことの欠陥クラスピン留め。正およびゼロ容量にわたる RingBuffer の空/満杯/len 不変条件。PanicAction 3 バリアント網羅ディスパッチ。統合: Maybe<Int> OOM ファネル＋ブートローダ構造体テーブルパターン＋ 2 つの独立アロケータの共存＋ List<Int> ポインタ収集の昇順。Volatile MMIO push/pop ＋ @cfg(runtime="embedded") ゲートパス（set_panic_action / embedded_panic / カスタムハンドラ）は vcs/specs/L0-critical/embedded/ へ保留中です。 |
-| `no_runtime.vr`    | **partial** | [core-tests/sys/no_runtime](https://github.com/verum-lang/verum/tree/main/core-tests/sys/no_runtime) — ユニット、プロパティ、統合、回帰の各スイート。Int/Text/Bool/Int.max/Int.min 境界にわたる block_on 恒等性、3 つの関数形状にわたる spawn_sync インライン実行恒等性、SyncChannel<T> の 2 状態ライフサイクル（Empty → Full(T) → Empty）＋ Full 時の send が既存値を保持すること（欠陥クラスピン留め）＋ Empty 時の recv が None であること＋ N サイクル交互実行で Empty へ戻ること、Int ドメインにわたる NoOpMutex<T> ペイロード恒等性スイープ＋ lock/unlock による値保持。統合: List<Int> をアキュムレータへドレインし受信値を List へ回収し戻す SyncChannel プロデューサ/コンシューマパイプライン＋ 8 サイクル再送パターン、NoOpMutex<IntPair> カスタムレコードペイロード。@cfg(runtime="none") ビルドモードゲート検証＋コンパイル時の select!/チャネル拒否は vcs/specs/L0-critical/ へ保留中です。 |
+| `no_runtime.vr`    | **partial** | [core-tests/sys/no_runtime](https://github.com/verum-lang/verum/tree/main/core-tests/sys/no_runtime) — ユニット、プロパティ、統合、回帰の各スイート。Int/Text/Bool/Int.max/Int.min 境界にわたる block_on 恒等性、3 つの関数形状にわたる spawn_sync インライン実行恒等性、SyncChannel<T> の 2 状態ライフサイクル（Empty → Full(T) → Empty）＋ Full 時の send が既存値を保持すること（欠陥クラスピン留め）＋ Empty 時の recv が None であること＋ N サイクル交互実行で Empty へ戻ること、Int ドメインにわたる NoOpMutex<T> ペイロード恒等性スイープ＋ lock/unlock による値保持。統合: List<Int> をアキュムレータへドレインし受信値を List へ回収し戻す SyncChannel プロデューサ/コンシューマパイプライン＋ 8 サイクル再送パターン、NoOpMutex<IntPair> カスタムレコードペイロード。@cfg(runtime="none") ビルドモードゲート検証とコンパイル時の `select`/チャネル拒否は別途追跡されています。 |
 | `mod.vr` (umbrella)| **complete** | [core-tests/sys/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mod) — ユニット、プロパティ、統合、回帰の各スイート。パス同値性法則: PAGE_SIZE ↔ common.PAGE_SIZE / MAX_CONTEXT_SLOTS ↔ common.MAX_CONTEXT_SLOTS / CONTEXT_STACK_DEPTH ↔ common.CONTEXT_STACK_DEPTH / USIZE_BITS ↔ bitfield.USIZE_BITS。定数不変条件（PAGE_SIZE が正＋ 2 のべき乗＋ ≥ 4096、MAX_CONTEXT_SLOTS が正＋ 2 のべき乗、USIZE_BITS がバイトの倍数＋ ≥ 32）。OSError、Fd、MemoryRegion、BarrierKind、MemoryFlags、InitError、TimeSpec、SysContextError、MemProt、MemoryOrdering、MapFlags に対するアンブレラと直接サブモジュールパス間での型同一性保持。プラットフォーム条件付き再エクスポート（linux/darwin/windows）＋ @cfg(runtime=*) アンブレラマウントはプラットフォームごとの vcs スペックへ保留中です。 |
 
 ---
@@ -740,13 +740,11 @@ implement RawUdpSocket {
 
 ### `core.sys.bitfield` — ビット操作プリミティブ {#core-sys-bitfield-bit-manipulation-primitives}
 
-> **ステータス: regression-only**.
+> **ステータス: partial**.
 >
-> 8 つのフリー関数に加えて `field_mask` と `USIZE_BITS` が `core/sys/bitfield.vr` に実装されており、`core/sys/mod.vr` の `bitfield.{...}` 再エクスポートを通じて提供されています。実装は `pure`、かつ `@inline(always)` であり、文書化された `width == 0` / `width >= USIZE_BITS` の境界を除いて分岐がありません — 単相化（monomorphisation）の下では各呼び出しが 1〜2 個の CPU 命令に畳み込まれ、引数がコンパイル時定数であれば定数畳み込みの対象となります。
+> 8 つのフリー関数に加えて `field_mask` と `USIZE_BITS` が `core/sys/bitfield.vr` に定義され、`core/sys/mod.vr`（`bitfield.{...}`）を通じて再エクスポートされています。実装は `pure`、`@inline(always)` であり、文書化された `width == 0` および `width >= USIZE_BITS` の境界を除いて分岐がありません — 単相化の下では各呼び出しが 1〜2 個の CPU 命令に降下し、引数がコンパイル時定数であれば畳み込まれます。
 >
-> 適合性スイートは **complete** です — モジュール横断のフリー関数ディスパッチ欠陥は解消されました（[core-tests/sys/bitfield/audit.md §3.2](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield/audit.md) を参照）。ユニット、プロパティ、統合、回帰の各スイートはすべて `--interp` 下でパスしています。
->
-> **AOT:** 厳格な AOT コンパイルでは、`core.sys` アンブレラを通じて再エクスポートされる bitfield のフリー関数（`mount core.sys.{extract_bits}` など）を解決でき、`USize` 値に対するビット単位 NOT（`!mask`）も受け入れます。AOT スイート全体の継続的な検証は別途管理されています。
+> `--interp` 下では、ユニット、プロパティ、統合、回帰の各スイートがモジュール横断のフリー関数呼び出しとビットフィールドのラウンドトリップをカバーしています。厳格な AOT では、アンブレラ経由のビットフィールド再エクスポート（`mount core.sys.{extract_bits}` など）および `USize` 値に対するビット単位 NOT（`!mask`）がクリーンにコンパイルされます。より広範な AOT スイートのパリティは別途追跡されています。
 
 #### 正規の API サーフェス {#canonical-api-surface}
 
@@ -890,18 +888,14 @@ assert(flags.syn);
     where MAX_VARIANT < (1 << BITS);
 ```
 
-#### 未解決の欠陥 {#open-defects}
+#### 既知の制限 {#open-defects}
 
-`core-tests/sys/bitfield/` 下の適合性スイートは、実行時にスイートが完全にパスするのを妨げている 3 つの言語レベルの欠陥を固定しています。それぞれに言語実装トラック上の専用タスクが割り当てられています。
+現在、モジュールをまたいで定数や未修飾バリアントをインポートする呼び出し側に影響する言語レベルの制限が 2 つあります。
 
-| # | 欠陥 | ステータス |
+| 領域 | 現在の制限 | 回避策 |
 |---|---|---|
-| 1 | モジュール横断のフリー関数ディスパッチが、インタプリタ実行時に暗黙に `Unit`/nil を返していました — すべての `mount X.{free_fn}` および `module.fn(args)` 呼び出し箇所に影響していました。 | **クローズ済み** |
-| 2 | `mount X.{public_const}` がコード生成用に名前を登録しないため、`public const` のモジュール横断インポートで未定義変数エラーが報告されます。回避策: `mount X; X.CONST`。 | 部分的 — 裸の mount 形式は動作しますが、選択的形式は動作しません |
-| 3 | `core.math.bits` 内の並行する UInt64 実装により、以前は単相化のもとでコード生成が誤った実装へディスパッチしていました。単一の正規配置先（`core.sys.bitfield`）へ統合することで**解消済み**であり、再発防止のため `regression_test.vr` に固定されています。 | クローズ済み |
-| 4 | AOT コンパイルにおいて、標準ライブラリの return 式内の裸のバリアント（`core/database/sqlite/native/vfs_xcurrenttime_api/clock.vr` の `resolution_for` など）に対して `undefined variable: <VariantName>` が報告されることがあります。バリアントを修飾する（`Resolution.RsSeconds`）ことが文書化された回避策です。 | 未解決: 宣言の戻り値型が式位置のバリアントルックアップへ到達する必要があります。 |
-
-これらの欠陥は `core.sys.bitfield` 固有のものではありません — モジュール横断のフリー関数呼び出しを利用するあらゆるモジュールに波及する、基盤となる言語レベルのギャップです。これらのうちいずれかを解消すれば、下流の多くのモジュールで同時にカバレッジが解放されます。
+| 選択的な `public const` マウント | `mount X.{public_const}` はコード生成用に定数名を登録しないため、未定義変数エラーを報告します。 | モジュール修飾アクセス（`mount X; X.CONST`）を使用します。 |
+| AOT 下での return 式内の未修飾バリアント | AOT コンパイルにおいて、return 式内の未修飾バリアントに対して `undefined variable: <VariantName>` が報告されることがあります。 | バリアントを型名で修飾します（例: `Resolution.RsSeconds`）。 |
 
 ### MMIO — メモリマップド I/O {#mmio-memory-mapped-i-o}
 

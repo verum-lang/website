@@ -4,7 +4,7 @@ title: Testen
 description: "Verum-Dokumentation: Testen."
 locale: "de"
 canonicalId: "tooling/testing"
-canonicalSha256: "1268124608710bcd"
+canonicalSha256: "a5124c1bd5bb5acd"
 slug: "/de/docs/tooling/testing"
 ---
 
@@ -148,7 +148,7 @@ test result: FAILED. 2 passed; 1 failed; 1 ignored; 4 total; finished in 4ms
 | `tap` | TAP v13 mit YAML-Fehlerblöcken — klassische CI-Meta-Runner, Perl-Toolchains, `prove` und die meisten Enterprise-Dashboards. |
 | `sarif` | SARIF 2.1.0 — Uploads für GitHub Code Scanning, Azure-DevOps-Sicherheits-Dashboards, Pipelines zur Aggregation statischer Analyse. |
 
-Ein ausgeführter Test meldet sein `outcome` und `duration_ms`. Eine Kompilierungsablehnung hat das `outcome` `compile-error`. Sein `error` enthält den Grund des Compilers, einschließlich Quelldiagnosecodes und Meldungen, sofern verfügbar. Abgefangene `stdout` und `stderr` erscheinen, sofern nicht leer. Ein isolierter AOT-Fehler enthält den `exit_code` oder das Unix-`signal` des Testprozesses, sofern bekannt. Ein Worker, der fehlschlägt, bevor er einen nativen Teststatus erzeugt, meldet seine eigene Beendigung.
+Ein ausgeführter Test meldet sein `outcome` und `duration_ms`. Eine Kompilierungsablehnung hat das `outcome` `compile-error`. Sein `error` enthält den Grund des Compilers, einschließlich Quelldiagnosecodes und Meldungen, sofern verfügbar. Bei kollidierenden aufrufbaren Deklarationen (etwa wenn eine Testdatei eine bereits in `src/main.vr` definierte Hilfsfunktion erneut deklariert) melden sowohl `--interp` als auch `--aot` beide physischen Quellpositionen `file:line:column` in der `pretty`- wie auch der `json`-Ausgabe, ohne interne Funktionskennungen preiszugeben. Abgefangene `stdout` und `stderr` erscheinen, sofern nicht leer. Ein isolierter AOT-Fehler enthält den `exit_code` oder das Unix-`signal` des Testprozesses, sofern bekannt. Ein Worker, der fehlschlägt, bevor er einen nativen Teststatus erzeugt, meldet seine eigene Beendigung.
 
 Beispiel (gekürzt):
 

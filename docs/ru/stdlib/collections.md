@@ -5,7 +5,7 @@ description: "List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — все �
 status: partial
 locale: "ru"
 canonicalId: "stdlib/collections"
-canonicalSha256: "5efe4bc0ba7cdcf8"
+canonicalSha256: "ba8b623d61a1dbc9"
 slug: "/ru/docs/stdlib/collections"
 ---
 
@@ -52,8 +52,8 @@ slug: "/ru/docs/stdlib/collections"
 | `map.vr`            | **partial** | [core-tests/collections/map](https://github.com/verum-lang/verum/tree/main/core-tests/collections/map) — покрытие в интерпретаторе включает поиск, вставку, удаление и изменение через `get_mut`. Операции с записями (`Entry`), вспомогательные итераторы и копирование словарей остаются неполными. См. [Поддержка Map](#map-support). Нативное покрытие результатами интерпретатора не подтверждается. |
 | `set.vr`            | **partial** | [core-tests/collections/set](https://github.com/verum-lang/verum/tree/main/core-tests/collections/set) — модульные, property-, интеграционные и закреплённые регрессионные тесты. `Set.insert` возвращает `Bool`; `Set.union` и `Set.intersection` автоматически разыменовывают CBGR-ссылки (ссылки с поколениями и полномочиями) искомых значений. |
 | `multiset.vr` | **partial** | [core-tests/collections/multiset](https://github.com/verum-lang/verum/tree/main/core-tests/collections/multiset) — конструкторы, заимствующие запросы, алгебра кратностей и прерываемое удержание (`retain`) проходят в интерпретаторе. Нативная вставка дубликата с аффинным ключом может сообщить неверную кратность. [Multiset](#multiset-hash-bag-with-multiplicities). |
-| `deque.vr`          | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) — активный набор соответствия проходит в интерпретаторе. Добавлены разделы 8–14 (`get` / `get_mut` после циклического переноса / `contains` / `clear`+повторное заполнение / `with_capacity` / граничные случаи одноэлементного дека / многократный `push_front` / опустошение через `drain` с повторным заполнением / чередование `push`-`pop`). Порядок полей в объявлении типа стандартной библиотеки совпадает с выделением памяти в перехватчиках времени выполнения. |
-| `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — покрыты конструирование, `push_pop` и `replace` во всех вариантах, `try_push`, одноэлементные кучи, вставка в любом порядке, дубликаты, преобразования списков, `clear` и массовое извлечение (`drain`). Внутренняя реализация перенесена с сырых чтений указателей на безопасные индексные аксессоры. |
+| `deque.vr`          | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) — покрытие в интерпретаторе включает `get`, `get_mut` при циклическом переносе, `contains`, `clear` + повторное заполнение, `with_capacity`, граничные случаи одноэлементного дека, многократный `push_front`, опустошение через `drain` с повторным заполнением и чередование `push`/`pop`. |
+| `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — покрыты конструирование, `push_pop` и `replace` во всех вариантах, `try_push`, одноэлементные кучи, вставка в любом порядке, дубликаты, преобразования списков, `clear` и массовое извлечение (`drain`) поверх безопасных индексных аксессоров. |
 | `btree.vr` | partial | Интерпретатор поддерживает вставку, изменяемый поиск и удаление в заполненных словарях. Тесты проверяют расщепление корня, слияние и упорядочение пользовательских ключей. [Тесты B-дерева](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — в интерпретаторе покрыты заимствующий доступ, поиск по ключу, устойчивая сортировка аффинных элементов, последовательные чанки, а также первый результат итераторов окон и разбиений. [Утилиты для срезов](#slice-utilities-slice-vr) |
 | `lru.vr` | **partial** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — в интерпретаторе покрыты порядок недавнего использования, коллизии и возврат владеющих заменяемых значений. [Кэши](#caches) |
@@ -1131,30 +1131,27 @@ let recent_total: Float = last_minute.iter().map(|m| m.value).sum();
 
 ## Утилиты для срезов (`slice.vr`) {#slice-utilities-slice-vr}
 
-> **Статус: regression-only**.
-> `&[T]` — тип уровня исходного кода для «заимствованного представления непрерывного
-> участка `T`», но в среде выполнения VBC (байткод Verum) получатели-срезы имеют вид
-> `List`, поэтому методы, объявленные в `implement<T> [T] { ... }`, которые
-> ТАКЖЕ не присутствуют на `List<T>`, диспетчеризуются через CallM и паникуют с
-> `method 'List.<name>' not found`. Рабочая поверхность — методы,
-> имеющие параллельную реализацию на `List<T>`, — проверена тестами соответствия
-> на `--interp`:
+> **Статус: partial**.
+> `&[T]` — тип уровня исходного кода для заимствованного представления
+> непрерывного участка `T`, но в среде выполнения VBC получатели-срезы разделяют
+> вид времени выполнения `List`, поэтому методы, объявленные в
+> `implement<T> [T] { ... }`, которые также не присутствуют на `List<T>`,
+> диспетчеризуются через `CallM` и могут завершаться сбоем с
+> `method 'List.<name>' not found`. Рабочая поверхность — методы, имеющие
+> параллельную реализацию на `List<T>`, — проверена тестами соответствия под
+> `--interp`:
 >
 > | Метод | Соответствие |
 > |---|---|
-> | `len`, `is_empty`, `first`, `last`, `get` | зелёный |
-> | `slice(a,b)`, `slice_from`, `slice_to`, `split_at` | зелёный |
-> | `min`, `max`, `contains` | зелёный |
-> | `iter()` → `SliceIter.next()` | зелёный |
+> | `len`, `is_empty`, `first`, `last`, `get` | поддерживается |
+> | `slice(a,b)`, `slice_from`, `slice_to`, `split_at` | поддерживается |
+> | `min`, `max`, `contains` | поддерживается |
+> | `iter()` → `SliceIter.next()` | поддерживается |
 >
-> Поверхность, специфичная только для срезов — `eq_slice`, `cmp_slice`, `to_list`,
-> `binary_search`, `partition_point`, `position` / `rposition`,
-> `is_sorted`, `starts_with` / `ends_with` —
-> заблокирована архитектурным исправлением, дающим `&[T]` отдельный
-> вид времени выполнения (или обучающим кодогенерацию порождать `Call(Slice.<m>_fid)`
-> вместо `CallM`, когда статический тип получателя — `&[T]`).
-> Дефекты закреплены в
-> `core-tests/collections/slice/regression_test.vr` §A–§E.
+> Методы, специфичные только для срезов (`eq_slice`, `cmp_slice`, `to_list`,
+> `binary_search`, `partition_point`, `position` / `rposition`, `is_sorted`,
+> `starts_with` / `ends_with`), остаются ограниченными до появления выделенной
+> диспетчеризации методов срезов для `&[T]` во всех точках вызова.
 
 `&[T]` — общий тип для «заимствованного представления непрерывного участка
 `T`». Вызовы `.iter()` и индексация всех коллекций выдают срезы там, где это

@@ -28,7 +28,7 @@ Each `core.time.*` module carries an explicit conformance status — same
 contract as [`core.base`](./base.md#module-status) and
 [`core.collections`](./collections.md#module-status). The status row is
 the truth-table over the module's public API exercised by
-`core-tests/time/<module>/` under both Tier 0 (interpreter) and Tier 2
+`core-tests/time/<module>/` under both Tier 0 (interpreter) and Tier 1
 (AOT). Disagreement between tiers is itself a test failure.
 
 | Status | Meaning |
@@ -43,13 +43,13 @@ the truth-table over the module's public API exercised by
 | Module | Status | Conformance suite |
 |---|---|---|
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) — record-based constructors/accessors, signed decomposition, negative Debug output and the `Int.MIN × -1` multiplication guard have regression coverage. Sorting records and test-pipeline `d / Int` remain pinned limitations. Broader native revalidation is pending. |
-| `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — green under the interpreter; AOT passes most of the suite (a small tail remains; the unit sub-suite re-runs to 34/34 — residual failures are the layer-4 compile-crash flake, not value defects; the historical error-path pair is CLOSED via four stacked fixes ending in the text-free plausibility contract). |
+| `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — passes under the interpreter and covers human-readable and ISO 8601 duration parsing along with structured error paths; broader AOT parity validation remains tracked. |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` and `Time.monotonic` use `core.intrinsics.runtime.time.monotonic_nanos`. Signed arithmetic and record round-trips have focused controls; record sorting remains pinned. The clock is process-relative, so subtraction controls must start away from zero. |
-| `system_time.vr`    | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — interp 55/56 (1 red = sort pin). Carry-normalised signed `checked_add`/`checked_sub` (the `nanos ∈ [0,1e9)` invariant held for negative durations pre-fix only by luck); **signed-timeline semantics** — `Maybe.None` signals Int64 overflow only, pre-epoch results are valid (consistent with `from_timestamp(-100)`); `from_timestamp_millis` floor-normalises negative inputs. Pinned in `regression_test.vr §B–§D`. |
+| `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — carry-normalised signed `checked_add`/`checked_sub` preserving `nanos ∈ [0, 1e9)`, signed-timeline semantics where `Maybe.None` signals `Int64` overflow while pre-epoch timestamps remain valid (consistent with `from_timestamp(-100)`), and floor-normalised negative inputs in `from_timestamp_millis`. Record sorting remains a known limitation. |
 | `interval.vr` | **stable** | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — interpreter coverage includes blocking `tick()` integration and the negative-period clamp. Live async polling requires separate executor coverage. |
-| `rfc3339.vr`        | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — green under the interpreter. **Pre-1970 formatting fixed** (truncating→Euclidean day split; `format_utc(-1)` rendered "1970-01-01T00:00:01Z" pre-fix) and round-trip pinned (`regression_test.vr §E`). Offset unit tests were themselves defective (2026 dates with epoch-anchored expectations) — corrected. |
-| `cron.vr`           | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — the full suite passes under the interpreter, including the floor semantics of `decompose` and minute alignment for instants before the epoch.  |
-| `julian.vr`         | **partial** | [core-tests/time/julian](https://github.com/verum-lang/verum/tree/main/core-tests/time/julian) — green under the interpreter, and all but one case under AOT — the best of the family, being pure Int/Float math with no byte-slice walking. |
+| `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — interpreter coverage includes UTC and offset formatting, Euclidean pre-1970 day splitting, and round-trip parsing. |
+| `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — interpreter coverage includes the floor semantics of `decompose` and minute alignment for instants before the epoch. |
+| `julian.vr` | **partial** | [core-tests/time/julian](https://github.com/verum-lang/verum/tree/main/core-tests/time/julian) — pure `Int`/`Float` calendar conversions pass under the interpreter and cover nearly all cases under AOT. |
 | `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — focused interpreter controls cover negative sleep durations, live-clock constructor/accessor round-trips, monotonic/Instant bracketing and `Interval.tick()` blocking, missed-period and zero-period behaviour. |
 
 Interpreter coverage and native coverage are separate. The per-module audits
@@ -58,10 +58,10 @@ A `stable` interpreter result does not establish AOT parity; promotion to
 `complete` requires the coverage defined in the [status convention](./status-convention.md).
 
 The status table is the runtime truth, not the file's `lifecycle`
-annotation: `lifecycle: Lifecycle.Theorem("v0.1")` is the *spec*
-lifecycle (what the contract promises); the table above is the
-*implementation* lifecycle (what the runtime currently delivers).
-When the two diverge, the table is the source of truth for callers.
+annotation: `lifecycle: Lifecycle.Definition` in `@arch_module(...)` is the
+source-module lifecycle declaration, whereas the table above records what the
+runtime currently delivers. When the two diverge, the table is the source of
+truth for callers.
 
 ---
 
@@ -470,19 +470,19 @@ losslessly for ±80 million years around 1970.
 
 ---
 
-## Open defects
+## Known limitations {#open-defects}
 
 `Duration` is signed: `Duration.nanos(-1).as_nanos()` and
 `Duration.from_nanos(-1).as_nanos()` both return `-1`, and
 `duration_parse.parse(&Text.from("-15m"))` accepts a negative span.
-`duration_since` reports `Overflow` beyond the Int64 nanosecond range
+`duration_since` reports `Overflow` beyond the `Int64` nanosecond range
 rather than wrapping the result. Remaining limitations are listed below.
 
-| ID | Module | Surface | Resolution path |
-|---|---|---|---|
-| `cron §A` | `cron.vr` | No support for vixie-cron extensions (`@hourly`/`W`/`L`/`#n`). | A documented feature gap; the shape it would take is an `extensions: bool` constructor flag. |
-| `rfc3339 §A/§B/§C` | `rfc3339.vr` | Empty fraction / 10+ digit truncation / out-of-range offset pins missing. | Pins for the three cases plus a boundary guard. |
-| `interval §A/§B` | `interval.vr` | Blocking `Interval.tick()` and `AsyncInterval.poll_next` live-poll tests gated on `@slow` marker + executor harness. | Pin in `vcs/specs/L2-standard/async/` once executor harness lands. |
+| Module | Current limitation | Notes |
+|---|---|---|
+| `cron.vr` | No support for vixie-cron extensions (`@hourly`/`W`/`L`/`#n`). | Only standard 5-field POSIX crontab expressions are parsed. |
+| `rfc3339.vr` | Empty fractional parts, 10+ digit fractional truncation, and out-of-range offset boundary checks remain partial. | Validate untrusted inputs at boundaries when strict rejection is required. |
+| `interval.vr` | Live async polling of `AsyncInterval.poll_next` requires an active async executor. | Blocking `Interval.tick()` is covered directly under the interpreter. |
 
 ## See also
 

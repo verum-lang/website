@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` — наиболее слабый модуль в дереве: отрицание на целочисленном получателе не диспетчеризуется, из чего следуют остальные сбои ниже по цепочке. Модуль `bigint` завершён."
 locale: "ru"
 canonicalId: "stdlib/text"
-canonicalSha256: "d2290a6f07619bb0"
+canonicalSha256: "41c6139ab2528a82"
 slug: "/ru/docs/stdlib/text"
 ---
 
@@ -411,8 +411,10 @@ s += "!";                                      // через AddAssign
 - **Хранилище литералов разделяется** — `truncate` создаёт владеющее хранилище перед
   укорочением значения, опирающегося на литерал. Метод сохраняет границы символов UTF-8
   и отклоняет отрицательные длины. `clear` использует ту же операцию усечения.
-- **Вставка / извлечение из конца изменяемого `Text` вызывает разыменование `&mut Char`** —
-  см. `core-tests/text/char/audit.md §A` для описания активного класса дефектов.
+- **Вставка / извлечение на изменяемом `Text`** — методы вставки и удаления
+  символов, задействующие разыменование `&mut Char`, имеют известные ограничения
+  на некоторых путях диспетчеризации; при инкрементальном построении строк
+  предпочитайте `TextBuilder` или сборку из срезов.
 
 ### Типы ошибок {#error-types}
 
@@ -984,48 +986,39 @@ fn word_freq(text: &Text) -> Map<Text, Int> {
 }
 ```
 
-## Соответствие и дефекты {#conformance-defects}
+## Соответствие и известные ограничения {#conformance-defects}
 
-Набор `core-tests/text/` закрепляет контракт; каждый подмодуль имеет
-собственный файл `audit.md`, перечисляющий открытые дефекты и области расхождения.
+Набор `core-tests/text/` закрепляет контракт по каждому подмодулю:
 
-| Подмодуль | Статус | Что блокирует | Аудит |
-|---|---|---|---|
-| `text/text` | **partial** | §Y остаётся открытым на Уровне 1. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/text/audit.md) |
-| `text/char` | **partial** | Два незначительных закрепления `@ignore` — остаток §B и проверка §D. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/char/audit.md) |
-| `text/case_fold` | **stable** | Зелёный вне вышестоящего каскада `Text.eq`. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold/audit.md) |
-| `text/builder` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/builder/audit.md) |
-| `text/format` | **stable** | В аудите описан обходной путь §H; соответствующий регрессионный тест генерации кода остаётся под `@ignore`. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/format/audit.md) |
-| `text/regex` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/regex/audit.md) |
-| `text/tagged_literals` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/tagged_literals/audit.md) |
-| `text/numeric/decimal` | **partial** | §A диспетчеризация `Int.neg`, затем каскад §B / §C. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/decimal/audit.md) |
-| `text/numeric/bigint` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigint/audit.md) |
-| `text/numeric/bigdecimal` | **partial** | Конструкторы и проверки знака работают; add / mul каскадно следуют из закрытия bigint. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigdecimal/audit.md) |
-| `text/numeric/rational` | **stable** | Каскадно следует из закрытия bigint. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/rational/audit.md) |
-| `text/numeric/modular` | **stable** | Вне транзитивной блокировки §A. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/modular/audit.md) |
+| Подмодуль | Статус | Текущие примечания |
+|---|---|---|
+| `text/text` | **partial** | Разрешение имён с учётом области видимости `mount` для `core.text.ParseError` против `core.cli.error.ParseError` остаётся ограниченным в пользовательском AOT-коде. |
+| `text/char` | **partial** | Базовая классификация и кодирование Unicode проходят под интерпретатором; отдельные граничные регрессии остаются на отслеживании. |
+| `text/case_fold` | **stable** | Полное соответствие Unicode case-folding проходит под интерпретатором. |
+| `text/builder` | **stable** | — |
+| `text/format` | **stable** | Использует явные локальные привязки разыменования для вспомогательных функций форматирования `&Primitive` (см. ниже). |
+| `text/regex` | **stable** | — |
+| `text/tagged_literals` | **stable** | — |
+| `text/numeric/decimal` | **partial** | Арифметическое отрицание и зависимые операции остаются частичными. |
+| `text/numeric/bigint` | **stable** | — |
+| `text/numeric/bigdecimal` | **partial** | Конструкторы и проверки знака проходят; сложение и умножение остаются частичными. |
+| `text/numeric/rational` | **stable** | — |
+| `text/numeric/modular` | **stable** | — |
 
-### Открытые дефекты с наибольшим влиянием {#highest-leverage-open-defects}
+### Ключевые ограничения компилятора и среды выполнения {#highest-leverage-open-defects}
 
-Закрытие дефекта области видимости `mount` в AOT каскадно устранит оставшиеся
-пробелы в тестах на пути AOT:
+На пользователей `core.text` влияют два ограничения уровня компилятора:
 
-| ID | Область | Оценка трудоёмкости | Разблокированные тесты |
-|---|---|---|---:|
-| §Y | Средство проверки типов AOT учитывает имена в области видимости `mount`, чтобы `core.text.ParseError` побеждал `core.cli.error.ParseError` в пользовательском коде | средняя (`crates/verum_types/src/infer/modules.rs`) | 1 + неизвестное число других (путь AOT) |
-| §H | Фундаментальное авто-разыменование `(&Primitive).value_self_method()` в `compile_method_call` (обходной путь внесён в stdlib; исправление генерации кода помечено `@ignore` как `regression_h_ref_int_to_hex_auto_deref_pinned`) | многосессионная задача в генерации кода VBC (байткода Verum) | 1 (и снимает требование дисциплины let-привязки с разыменованием по всей стандартной библиотеке) |
-
-Проверки интерпретатора и оставшиеся ограничения бэкенда зафиксированы в
-[`core-tests/text/text/audit.md`](https://github.com/verum-lang/verum/tree/main/core-tests/text/text/audit.md).
-См. §Y относительно гипотезы об области видимости `mount` в AOT и
-[`core-tests/text/format/audit.md`](https://github.com/verum-lang/verum/tree/main/core-tests/text/format/audit.md)
-§H относительно дефекта авто-разыменования ссылок. Библиотека использует обходной путь с локальной
-let-привязкой для последнего; это не закрывает ошибку компилятора.
+| Область | Текущее ограничение |
+|---|---|
+| Разрешение имён с учётом `mount` в AOT | В нативных AOT-сборках неквалифицированное имя `ParseError` в пользовательском коде может конфликтовать между `core.text.ParseError` и `core.cli.error.ParseError`; явно квалифицируйте путь при импорте обоих модулей. |
+| Авто-разыменование ссылок на примитивы | Прямой вызов метода с получателем по значению на параметре `&Primitive` (`value.to_hex()`) может передавать биты ссылки вместо разыменованного скаляра; `core.text.format` избегает этого через явные локальные привязки разыменования. |
 
 #### Контракт форматирования {#formatting-contract}
 
-Каждая свободная функция стандартной библиотеки вида `public fn f(value: &Primitive)`,
-вызывающая на `value` метод с получателем по значению (`self`), ОБЯЗАНА материализовать разыменование
-через локальную привязку:
+Свободные функции стандартной библиотеки вида `public fn f(value: &Primitive)`,
+вызывающие на `value` метод с получателем по значению (`self`), материализуют
+разыменование через локальную привязку:
 
 ```verum
 public fn format_hex(value: &Int) -> Text {
@@ -1034,28 +1027,21 @@ public fn format_hex(value: &Int) -> Text {
 }
 ```
 
-Голая форма `value.to_hex()` молча передаёт биты указателя CBGR (ссылки с поколениями и полномочиями)
-в качестве аргумента `self: Int` (диспетчер трактует регистр ссылки
-как регистр значения) и порождает мусор — `format_hex(&255)`
-возвращал `"-6c00000002"` вместо `"ff"`. Сокращённая запись `(*value).to_hex()`
-текущей генерацией кода Уровня 0 сворачивается обратно в диспетчеризацию с голым получателем
-и НЕ сохраняется. Аналогичный шаблон уже
-используется в `format_lower_exp` / `format_upper_exp` (которые применяют
-`float_to_exp(*value, 6, false)`).
+Прямой вызов `value.to_hex()` передаёт регистр CBGR-ссылки вместо
+разыменованного значения `Int`, а сокращённая запись `(*value).to_hex()` в
+интерпретаторе сворачивается обратно к той же форме диспетчеризации.
+Материализация `let v: Int = *value;` гарантирует чистую передачу скалярного
+значения (тот же шаблон используется в `format_lower_exp` и `format_upper_exp`
+через `float_to_exp(*value, 6, false)`).
 
-#### Архитектурное правило, зафиксированное при закрытии §B {#architectural-rule-pinned-by-the-b-close}
+#### Контракт диспетчеризации методов примитивов {#architectural-rule-pinned-by-the-b-close}
 
-Каждый примитивный тип, который при NaN-боксировании преобразуется в `Value` стороннего вида (`Char →
-Int`, `Byte → Int`, `Float32 → Float`, …), ОБЯЗАН иметь перехват на пути `CallM`,
-зарегистрированный для каждого метода с аргументом `&mut`, чьё снижение в опкод интринсика
-НЕ срабатывает из обычных пользовательских мест вызова метода. Интринсик-пути CharSubOpcode / ByteSubOpcode / …
-покрывают форму вызова со встраиваемым снижением (объявления `@intrinsic("…")`), но
-обычный пользовательский вызов `ch.encode_utf8(...)` снижается в CallM, который индексируется
-по виду получателя во время выполнения — а вид `Char` во время выполнения равен `Int`.
-Без перехвата каждый такой вызов паникует с сообщением `"method '…' not
-found on receiver of runtime kind 'Int'"`. Закрепление: выполните grep по всем
-ветвям `<Foreign>SubOpcode::<Method>` в `crates/verum_vbc/src/interpreter/dispatch_table/handlers/`
-и убедитесь, что их аналог присутствует в цепочке перехвата `method_dispatch::handle_call_method`.
+Примитивные типы, разделяющие базовый NaN-упакованный вид во время выполнения
+(`Char → Int`, `Byte → Int`, `Float32 → Float`), требуют явных обработчиков
+диспетчеризации методов для методов с аргументом `&mut`, чьё понижение
+`@intrinsic("...")` не срабатывает в обычных пользовательских точках вызова
+методов (например, `ch.encode_utf8(...)`), поскольку динамическая
+диспетчеризация методов индексируется по виду получателя во время выполнения.
 
 ## См. также {#see-also}
 

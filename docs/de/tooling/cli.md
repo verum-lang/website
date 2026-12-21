@@ -4,7 +4,7 @@ title: CLI
 description: "Verum-Dokumentation: CLI."
 locale: "de"
 canonicalId: "tooling/cli"
-canonicalSha256: "62db1aeb2e819bc0"
+canonicalSha256: "a074961076402aa5"
 slug: "/de/docs/tooling/cli"
 ---
 
@@ -661,9 +661,15 @@ Eine Meldung wie `source dependencies changed while loading` benennt eine
 Deklaration, deren frühere Typprüfung von einer anderen Modul-Registry
 abhing. Suchen Sie in der Meldung nach der geänderten Suche, dem Modulalias oder dem Katalog.
 Eine widersprüchliche Deklaration bedeutet, dass zwei Definitionen unter
-einem qualifizierten Namen vorgelegt wurden. Der Compiler weigert sich, eines der inkonsistenten
-Ergebnisse wiederzuverwenden. Tritt dies in einem sauberen Projekt auf, fügen Sie Importe, Ziel,
-CLI-Version und genaue Diagnose dem Fehlerbericht bei.
+einem qualifizierten Namen vorgelegt wurden. Kollidierende aufrufbare
+Deklarationen melden sowohl unter `--interp` (Stufe 0) als auch unter `--aot`
+(Stufe 1) beide physischen Quellpositionen `file:line:column` in der
+menschenlesbaren (`pretty`) wie auch in der strukturierten (`--format json`)
+Diagnoseausgabe und nennen den kollidierenden Namen einmal, ohne interne
+Funktionskennungen preiszugeben. Der Compiler weigert sich, eines der
+inkonsistenten Ergebnisse wiederzuverwenden. Tritt dies in einem sauberen
+Projekt auf, fügen Sie Importe, Ziel, CLI-Version und genaue Diagnose dem
+Fehlerbericht bei.
 
 Behalten Sie führende Nullen bei. `verum explain E0801` erläutert einen Fehler bei der
 Spezialisierung generischen Codes für einen nativen Build. Prüfen Sie die erste Meldung auf den

@@ -5,7 +5,7 @@ description: List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — jede sema
 status: partial
 locale: "de"
 canonicalId: "stdlib/collections"
-canonicalSha256: "5efe4bc0ba7cdcf8"
+canonicalSha256: "ba8b623d61a1dbc9"
 slug: "/de/docs/stdlib/collections"
 ---
 
@@ -54,8 +54,8 @@ jede `List`-Methode oder eine andere Sammlung.
 | `map.vr`            | **partial** | [core-tests/collections/map](https://github.com/verum-lang/verum/tree/main/core-tests/collections/map) — Die Interpreter-Abdeckung umfasst Lookup, Einfügen, Entfernen und Mutation über `get_mut`. Entry-Operationen, Iterator-Helfer und das Kopieren von Maps sind weiterhin unvollständig. Siehe [Map-Unterstützung](#map-support). Die native Abdeckung ist durch Interpreter-Ergebnisse nicht belegt. |
 | `set.vr`            | **partial** | [core-tests/collections/set](https://github.com/verum-lang/verum/tree/main/core-tests/collections/set) — Unit-, Property-, Integrations- und festgehaltene Regressionsabdeckung. `Set.insert` gibt `Bool` zurück; `Set.union` und `Set.intersection` dereferenzieren CBGR-Referenz-Suchwerte automatisch. |
 | `multiset.vr` | **partial** | [core-tests/collections/multiset](https://github.com/verum-lang/verum/tree/main/core-tests/collections/multiset) — Konstruktoren, ausgeliehene Abfragen, Zählalgebra und unterbrochene Aufbewahrung (`retain`) bestehen im Interpreter. Das native Einfügen von Duplikaten mit einem affinen Schlüssel kann eine falsche Anzahl melden. [Multiset](#multiset-hash-bag-with-multiplicities). |
-| `deque.vr`          | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) — Die aktive Konformitätssuite ist unter dem Interpreter grün. Abschnitte 8–14 hinzugefügt (`get` / `get_mut` nach Wrap-around / `contains` / `clear`+Wiederbefüllen / `with_capacity` / Singleton-Randfälle / wiederholtes `push_front` / vollständiges Leeren und Wiederbefüllen / abwechselndes `push`-`pop`). Die Feldreihenfolge der Stdlib-Typdeklaration stimmt mit der Laufzeit-Intercept-Allokation überein. |
-| `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — Konstruktion, `push_pop` und `replace` in jeder Variante, `try_push`, Singletons, Einfügen in beliebiger Reihenfolge, Duplikate, Listenkonvertierungen, `clear` und vollständiges Leeren (`drain`) sind abgedeckt. Die Internals wurden von rohen Zeigerlesezugriffen auf sichere indizierte Zugriffsfunktionen umgestellt. |
+| `deque.vr`          | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) — Die Interpreter-Abdeckung umfasst `get`, `get_mut` über Wrap-around hinweg, `contains`, `clear` + Wiederbefüllen, `with_capacity`, Singleton-Randfälle, wiederholtes `push_front`, vollständiges Leeren mit Wiederbefüllen sowie abwechselndes `push`/`pop`. |
+| `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — Konstruktion, `push_pop` und `replace` in jeder Variante, `try_push`, Singletons, Einfügen in beliebiger Reihenfolge, Duplikate, Listenkonvertierungen, `clear` und vollständiges Leeren (`drain`) sind über sichere indizierte Zugriffsfunktionen abgedeckt. |
 | `btree.vr` | partial | Der Interpreter unterstützt Einfügen, veränderliches Nachschlagen und Entfernen bei gefüllten Maps. Tests prüfen Wurzel-Splits, Merges und die Sortierung benutzerdefinierter Schlüssel. [B-Baum-Tests](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — Ausgeliehener Zugriff, Suche nach Schlüssel, stabile Sortierung affiner Elemente, aufeinanderfolgende Chunks sowie das erste Ergebnis von Window- und Split-Iteratoren sind im Interpreter abgedeckt. [Slice-Hilfsfunktionen](#slice-utilities-slice-vr) |
 | `lru.vr` | **partial** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — Aktualitätsreihenfolge, Kollisionen und eigene Ersatzwerte sind im Interpreter abgedeckt. [Caches](#caches) |
@@ -1131,30 +1131,26 @@ let recent_total: Float = last_minute.iter().map(|m| m.value).sum();
 
 ## Slice-Hilfsfunktionen (`slice.vr`) {#slice-utilities-slice-vr}
 
-> **Status: regression-only**.
-> `&[T]` ist der Quellcode-Typ für eine „ausgeliehene Sicht auf eine zusammenhängende
-> Folge von `T`“, aber zur VBC-Laufzeit tragen Slice-Empfänger eine `List`-Art,
-> sodass Methoden, die in `implement<T> [T] { ... }` deklariert sind, jedoch NICHT auch
+> **Status: partial**.
+> `&[T]` ist der Quellcode-Typ für eine ausgeliehene Sicht auf eine zusammenhängende
+> Folge von `T`, aber zur VBC-Laufzeit teilen Slice-Empfänger die Laufzeitart `List`,
+> sodass Methoden, die in `implement<T> [T] { ... }` deklariert sind, jedoch nicht auch
 > auf `List<T>` vorhanden sind, über `CallM` dispatchen und mit
-> `method 'List.<name>' not found` eine Panic auslösen. Die funktionierende Oberfläche —
+> `method 'List.<name>' not found` fehlschlagen können. Die funktionierende Oberfläche —
 > Methoden mit einer parallelen `List<T>`-Implementierung — ist unter `--interp`
 > konformitätsgetestet:
 >
 > | Methode | Konformität |
 > |---|---|
-> | `len`, `is_empty`, `first`, `last`, `get` | grün |
-> | `slice(a,b)`, `slice_from`, `slice_to`, `split_at` | grün |
-> | `min`, `max`, `contains` | grün |
-> | `iter()` → `SliceIter.next()` | grün |
+> | `len`, `is_empty`, `first`, `last`, `get` | unterstützt |
+> | `slice(a,b)`, `slice_from`, `slice_to`, `split_at` | unterstützt |
+> | `min`, `max`, `contains` | unterstützt |
+> | `iter()` → `SliceIter.next()` | unterstützt |
 >
-> Die reine Slice-Oberfläche — `eq_slice`, `cmp_slice`, `to_list`,
-> `binary_search`, `partition_point`, `position` / `rposition`,
-> `is_sorted`, `starts_with` / `ends_with` —
-> wartet auf die Architekturkorrektur, die `&[T]` eine eigene Laufzeitart gibt
-> (oder dem Codegen beibringt, `Call(Slice.<m>_fid)` statt `CallM` zu emittieren,
-> wenn der statische Typ des Empfängers `&[T]` ist).
-> Defekte festgehalten in
-> `core-tests/collections/slice/regression_test.vr` §A–§E.
+> Reine Slice-Methoden — `eq_slice`, `cmp_slice`, `to_list`, `binary_search`,
+> `partition_point`, `position` / `rposition`, `is_sorted`, `starts_with` /
+> `ends_with` — bleiben eingeschränkt, bis `&[T]` an allen Aufrufstellen einen
+> dedizierten Slice-Methodendispatsch erhält.
 
 `&[T]` ist der geteilte Typ für „ausgeliehene Sicht auf eine zusammenhängende Folge von
 `T`“. `.iter()` und Indizierung aller Sammlungen liefern Slices, wo es sinnvoll ist.

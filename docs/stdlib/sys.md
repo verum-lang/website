@@ -674,15 +674,12 @@ public fn sleep_secs(s: Int)             // sleep for s seconds
 public fn wall_clock_ms() -> Int         // milliseconds since Unix epoch (wall clock)
 ```
 
-### Conformance & open defects
+### Conformance & known limitations {#conformance-open-defects}
 
-See [the module-status table below](#module-status) for the current
-green-test count and the gating defects. Arithmetic API surface
-(`SysTimeOpsDuration.from_*` / `as_*` / `zero`) is stable in both
-interpreter and AOT. Every clock-touching API (`SysTimeOpsInstant.now`,
-`sleep_*`, `wall_clock_ms`) is currently gated by
-the intrinsic-mount propagation defect surfaced by this module's
-suite, audited in `core-tests/sys/time_ops/audit.md`.
+See [the module-status table below](#module-status) for per-module coverage.
+Both the arithmetic API (`SysTimeOpsDuration.from_*`, `as_*`, `zero`) and
+the clock API (`SysTimeOpsInstant.now`, `elapsed`, `duration_since`) pass
+under the interpreter and AOT.
 
 ---
 
@@ -804,7 +801,7 @@ Each `core.sys.*` module carries an explicit conformance status so you
 know what you can rely on today versus what is still in flight. The
 status is the truth-table over the module's API surface as exercised
 by `core-tests/sys/<module>/` under both `verum test --interp` (Tier 0
-VBC interpreter) and `verum test --aot` (Tier 2 LLVM AOT).
+VBC interpreter) and `verum test --aot` (Tier 1 LLVM AOT).
 
 | Status | Meaning |
 |---|---|
@@ -819,15 +816,15 @@ VBC interpreter) and `verum test --aot` (Tier 2 LLVM AOT).
 |---|---|---|
 | `common.vr`        | **partial** | [core-tests/sys/common](https://github.com/verum-lang/verum/tree/main/core-tests/sys/common) — the type-level surface is covered: `PAGE_SIZE`, the page-alignment helpers, `OSError`, `FileDesc`, `IOVec`, `MemProt`, `MapFlags`, `SysContextError`, `FcntlLockKind` and the `ACCESS_*` / `SEEK_*` / `F_*LCK` constant families, plus the context-slot limits.  |
 | `cabi.vr`          | **complete** | [core-tests/sys/cabi](https://github.com/verum-lang/verum/tree/main/core-tests/sys/cabi) — unit, property, and regression suites cover every C ABI alias (`CInt` / `CUInt` / `CLong` / `CULong` / `CSize` / `CSSize` / `COff` / `CMode` / `CPid` / `CUid` / `CGid` / `CClockId` / `CSockLen` / `CFd`) round-tripping through tuple-newtype construction and the `CFD_STDIN` / `CFD_STDOUT` / `CFD_STDERR` sentinels. |
-| `bitfield.vr`      | **partial** | [core-tests/sys/bitfield](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield) — unit, property, integration and regression suites all covered. The property suite sweeps single-bit, mask, field-mask and extract-insert round trips. Calling a free function across a module boundary returns a real value here, which it did not before. |
-| `mmio.vr`          | **partial** | [core-tests/sys/mmio](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mmio) — `BarrierKind`'s five variants and their dispatch, `compiler_barrier`/`dmb`, the `MemoryFlags` bitfield laws (single-bit power-of-two, pairwise disjointness, OR combines to the union, self-OR idempotent) and `MemoryRegion.end`/`.contains` over start, middle, the excluded end and below-start, all green under `--interp`. The `BarrierKind` half was silently wrong until recently and the way it was wrong is worth knowing: a `match` whose arms never matched fell through to the LAST arm, so a check that only ever constructed one variant passed. The pin now asserts the pair — the same value against its arm first and against its arm last — because only that pair distinguishes a real tag match from a fall-through. `MemoryFlags` constants and the `MemoryRegion` helpers that consume them remain gated by the `TypeName.CONST.0` typechecker gap, the same one `FileDesc.STDIN` hits. `MmioRegister<T, MODE>` and the `VerifiedRegister` ghost state are deferred: they need a real memory-mapped fixture. |
+| `bitfield.vr`      | **partial** | [core-tests/sys/bitfield](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield) — unit, property, integration, and regression suites cover single-bit, mask, field-mask, and extract-insert round-trips, including cross-module free-function calls. |
+| `mmio.vr`          | **partial** | [core-tests/sys/mmio](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mmio) — `BarrierKind` variants and dispatch, `compiler_barrier`/`dmb`, `MemoryFlags` bitfield laws, and `MemoryRegion.end`/`.contains` pass under `--interp`. `MemoryFlags` constants and `MmioRegister<T, MODE>` / `VerifiedRegister` hardware-mapped paths remain partial. |
 | `interrupt.vr` | **partial** | `InterruptCell<T>` supports nonblocking state updates, exclusive borrows and detection of a failed update. Hosted `CriticalSection` leaves the hardware interrupt mask under OS control. [Interrupt conformance suite](https://github.com/verum-lang/verum/tree/main/core-tests/sys/interrupt) |
-| `time_ops.vr`      | **partial** | [core-tests/sys/time_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/time_ops) — the arithmetic API (`SysTimeOpsDuration.from_*`, `as_*`, `zero`) is green under both the interpreter and ahead-of-time compilation, and the clock API (`SysTimeOpsInstant.now`, `elapsed`, `duration_since`) is green after a fix that replaced a hardcoded dependency with real propagation. |
-| `file_ops.vr`      | **partial** | [core-tests/sys/file_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/file_ops) — OpenMode bit-patterns (read=0 / write=0x301 / append=0x409 / create=0x241 / read_write=2) + error-sentinel paths (missing path → None / -1 / false) pinned end-to-end. replaced stale `mount super.raw.*` (pointed at deleted `core/sys/raw.vr` post-migration) with canonical `mount core.intrinsics.runtime.os.{__file_*_raw}`. Pre-fix every `__file_*_raw` call silently compiled to a lenient panic-stub. Happy-path round-trip (write→read of same content) deferred to integration suite with tmpdir fixture. |
+| `time_ops.vr`      | **partial** | [core-tests/sys/time_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/time_ops) — both the arithmetic API (`SysTimeOpsDuration.from_*`, `as_*`, `zero`) and the clock API (`SysTimeOpsInstant.now`, `elapsed`, `duration_since`) pass under `--interp` and `--aot`. |
+| `file_ops.vr`      | **partial** | [core-tests/sys/file_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/file_ops) — `OpenMode` bit-patterns (`read=0` / `write=0x301` / `append=0x409` / `create=0x241` / `read_write=2`), canonical `core.intrinsics.runtime.os.{__file_*_raw}` bindings, and missing-path error sentinels are covered; live temp-dir read/write integration remains partial. |
 | `net_ops.vr`       | **partial** | [core-tests/sys/net_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/net_ops) — `Raw*` canonical names (`RawTcpStream` / `RawTcpListener` / `RawUdpSocket`, avoiding `core.net.*` shadowing), fd round-trip, and `connect` returning `None` on unroutable ports are covered. Live socket round-trips remain deferred pending a fixture pair. |
-| `process_ops.vr`   | **unverified** | [core-tests/sys/process_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/process_ops) — ProcessExitStatus.success ↔ code==0 + Child invalid-fd short-circuit + args/arg_count coherence pinned. same architectural fix. spawn / run happy path deferred (needs CI-portable fixture). |
+| `process_ops.vr`   | **unverified** | [core-tests/sys/process_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/process_ops) — `ProcessExitStatus.success ↔ code==0`, `Child` invalid-fd short-circuit, and `args`/`arg_count` coherence are covered; live `spawn`/`run` integration remains partial. |
 | `process_native.vr`| **partial** | [core-tests/sys/process_native](https://github.com/verum-lang/verum/tree/main/core-tests/sys/process_native) — Unit, property, integration and regression suites. SpawnResult record construction + every-field projection identity across 8 capture configurations (2^3 Bool triples); -1 fd sentinel disjointness from valid fds; fork(2) pid trichotomy via custom ForkOutcome ADT; SpawnResult × List<SpawnResult> fleet iteration + Result<SpawnResult, Text> error funnel + 4-variant CaptureMode dispatch + Maybe<SpawnResult> lift. Live syscall surface (native_spawn / native_kill / native_fd_write_all / native_fd_read_chunk) + Windows path deferred. |
-| `context_ops.vr`   | **partial** | [core-tests/sys/context_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/context_ops) — `TLS_SLOT_COUNT`, the `tls_set`/`tls_get` round-trip, the `context_provide`/`context_get`/`context_end` DI triple and `defer_depth` tracking are pinned end-to-end and green under `--interp`. The round-trip is checked at both polarities: a slot written through the wrapper reads back its value, and a slot nothing wrote still reads absent. That second half matters because the whole surface used to be a no-op for its callers — the value was recorded against the stack frame of the stdlib wrapper that called the intrinsic, not the scope the user wrote the call in, so returning from `tls_set` discarded it. A context written through this surface now lives until it is explicitly ended or overwritten, which is what the platform TLS slot table does under AOT, where returning from a function does not clear a slot. `defer_execute` callback invocation remains deferred to Tier-1: the interpreter would have to synthesise indirect dispatch for an arbitrary `fn(Int) -> Int` pointer. |
+| `context_ops.vr`   | **partial** | [core-tests/sys/context_ops](https://github.com/verum-lang/verum/tree/main/core-tests/sys/context_ops) — `TLS_SLOT_COUNT`, `tls_set`/`tls_get` persistence across wrapper returns, the `context_provide`/`context_get`/`context_end` DI triple, and `defer_depth` tracking pass under `--interp`; `defer_execute` callback invocation remains Tier-1 AOT only. |
 | `signal.vr`        | **partial** | [core-tests/sys/signal](https://github.com/verum-lang/verum/tree/main/core-tests/sys/signal) — the macOS interpreter delivers real signals to process callbacks and scoped registrations. The native macOS executable also supports ignored and default dispositions. [Signal handling](./signal.md) |
 | `fs_watch.vr`      | **partial** | [core-tests/sys/fs_watch](https://github.com/verum-lang/verum/tree/main/core-tests/sys/fs_watch) — FsEventKind 5-variant (Created/Modified/Deleted/Renamed/AttribChanged) + Clone impl + FsEvent record round-trip pinned. Integration suite adds exhaustive 5-variant dispatch + `is_content_mutation` predicate (Created/Modified/Deleted vs Renamed/AttribChanged) + `events.iter().filter(content_mutation).count()` reduction over List<FsEvent> + variant pattern round-trip identity. FsWatcher.new() / add / remove / wait are NOT covered, and the reason is not a missing fixture: `FsWatcher.new()` panics under the interpreter with an unresolved cross-module stub before any filesystem activity is reached. Measured; see the caution box above. |
 | `io_engine.vr`     | **partial** | [core-tests/sys/io_engine](https://github.com/verum-lang/verum/tree/main/core-tests/sys/io_engine) — EngineDuration ring algebra (from/as scaling, saturating add/sub, identity laws) + Fd partition (valid ↔ raw >= 0) + Fd.INVALID = -1 + TimeSpec record pinned end-to-end. Integration suite adds saturating_add at MAX clamp + EngineDuration ↔ TimeSpec round-trip across compound sub-second values + Fd × Maybe open(2) funnel + EngineDuration max-via-fold pattern over List + TimeSpec lift through Maybe pattern-match. IOEngine protocol round-trip + CompletionOp 18-variant + Port/BoundPort refinement validation + RawSocketAddr V4/V6 deferred. |
@@ -866,7 +863,7 @@ VBC interpreter) and `verum test --aot` (Tier 2 LLVM AOT).
 | **`windows/io`** | **unverified** | [core-tests/sys/windows/io](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/io) — `MAX_EVENTS=256`, timeout constants, and `WindowsIoToken` round-trips. `IocpDriver` and async I/O operations deferred to Windows runner. |
 | **`windows/mod`** | **unverified** | [core-tests/sys/windows/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/windows/mod) — Umbrella reachability and value preservation across the Windows submodules — every documented re-export (NtStatus + STATUS_* / kernel32 Handle constants + GENERIC_/CREATE_/INFINITE/WAIT_/STD_*/INVALID_HANDLE_VALUE / TLS constants / time scale ladder / winsock POSIX-compat divergence catalogue) resolves at compile time and produces the expected value at runtime. |
 | `embedded.vr`      | **partial** | [core-tests/sys/embedded](https://github.com/verum-lang/verum/tree/main/core-tests/sys/embedded) — Unit, property, integration and regression suites. StackAllocator bump arithmetic (alignment rounding, sequential allocs, OOM sentinel returns 0, reset semantics) + `used() + remaining() == capacity()` invariant + remaining monotone-decreasing + alignment-relative-to-buffer-base contract + OOM-does-NOT-advance-offset defect-class pin. RingBuffer empty/full/len invariants over positive + zero capacities. PanicAction 3-variant exhaustive dispatch. Integration: Maybe<Int> OOM funnel + bootloader struct-table pattern + two-independent-allocators coexistence + List<Int> pointer-collection ascending-order. Volatile MMIO push/pop + @cfg(runtime="embedded") gated paths (set_panic_action / embedded_panic / Custom handler) deferred to vcs/specs/L0-critical/embedded/. |
-| `no_runtime.vr`    | **partial** | [core-tests/sys/no_runtime](https://github.com/verum-lang/verum/tree/main/core-tests/sys/no_runtime) — Unit, property, integration and regression suites. block_on identity over Int/Text/Bool/Int.max/Int.min boundaries; spawn_sync inline-execution identity over 3 function shapes; SyncChannel<T> two-state lifecycle (Empty → Full(T) → Empty) + send-on-Full preserves existing (defect-class pin) + recv-on-Empty is None + N-cycle alternation returns to Empty; NoOpMutex<T> payload-identity sweep over Int domain + lock/unlock preserves value. Integration: SyncChannel producer/consumer pipeline draining List<Int> into accumulator + collecting received back into List + 8-cycle retransmit pattern; NoOpMutex<IntPair> custom-record payload. @cfg(runtime="none") build-mode gate verification + compile-time select!/channels rejection deferred to vcs/specs/L0-critical/. |
+| `no_runtime.vr`    | **partial** | [core-tests/sys/no_runtime](https://github.com/verum-lang/verum/tree/main/core-tests/sys/no_runtime) — Unit, property, integration and regression suites. block_on identity over Int/Text/Bool/Int.max/Int.min boundaries; spawn_sync inline-execution identity over 3 function shapes; SyncChannel<T> two-state lifecycle (Empty → Full(T) → Empty) + send-on-Full preserves existing (defect-class pin) + recv-on-Empty is None + N-cycle alternation returns to Empty; NoOpMutex<T> payload-identity sweep over Int domain + lock/unlock preserves value. Integration: SyncChannel producer/consumer pipeline draining List<Int> into accumulator + collecting received back into List + 8-cycle retransmit pattern; NoOpMutex<IntPair> custom-record payload. @cfg(runtime="none") build-mode gate verification and compile-time `select`/channel rejection remain tracked separately. |
 | `mod.vr` (umbrella)| **complete** | [core-tests/sys/mod](https://github.com/verum-lang/verum/tree/main/core-tests/sys/mod) — Unit, property, integration and regression suites. Path-equivalence laws: PAGE_SIZE ↔ common.PAGE_SIZE / MAX_CONTEXT_SLOTS ↔ common.MAX_CONTEXT_SLOTS / CONTEXT_STACK_DEPTH ↔ common.CONTEXT_STACK_DEPTH / USIZE_BITS ↔ bitfield.USIZE_BITS. Constant invariants (PAGE_SIZE positive + power-of-two + ≥ 4096; MAX_CONTEXT_SLOTS positive + power-of-two; USIZE_BITS byte-multiple + ≥ 32). Type-identity preservation across umbrella + direct submodule paths for OSError, Fd, MemoryRegion, BarrierKind, MemoryFlags, InitError, TimeSpec, SysContextError, MemProt, MemoryOrdering, MapFlags. Platform-conditional re-exports (linux/darwin/windows) + @cfg(runtime=*) umbrella mounts deferred to per-platform vcs specs. |
 
 ---
@@ -875,29 +872,20 @@ VBC interpreter) and `verum test --aot` (Tier 2 LLVM AOT).
 
 ### `core.sys.bitfield` — bit-manipulation primitives
 
-> **Status: regression-only**.
+> **Status: partial**.
 >
-> The 8 free functions plus `field_mask` and `USIZE_BITS` are landed in
-> `core/sys/bitfield.vr` and route through `core/sys/mod.vr`'s
-> `bitfield.{...}` re-export. Implementation is `pure`,
-> `@inline(always)`, branchless except at the documented
-> `width == 0` / `width >= USIZE_BITS` boundaries — under
-> monomorphisation each call collapses to one or two CPU instructions
-> and is eligible for constant folding when the arguments are
-> compile-time constants.
+> The 8 free functions plus `field_mask` and `USIZE_BITS` are defined in
+> `core/sys/bitfield.vr` and re-exported through `core/sys/mod.vr` (`bitfield.{...}`).
+> The implementation is `pure`, `@inline(always)`, and branchless except at the
+> documented `width == 0` and `width >= USIZE_BITS` boundaries — under
+> monomorphisation each call lowers to one or two CPU instructions and folds
+> when arguments are compile-time constants.
 >
-> The conformance suite is **complete** — the
-> cross-module free-function dispatch defect is closed
-> (see
-> [core-tests/sys/bitfield/audit.md §3.2](https://github.com/verum-lang/verum/tree/main/core-tests/sys/bitfield/audit.md)).
-> Unit, property, integration and regression suites are all
-> green under `--interp`.
->
-> **AOT:** strict AOT compilation resolves bitfield free functions
-> re-exported through the `core.sys` umbrella (such as
-> `mount core.sys.{extract_bits}`) and accepts bitwise-NOT (`!mask`) on
-> `USize` values. Full sustained AOT suite validation remains tracked
-> separately.
+> Under `--interp`, unit, property, integration, and regression suites cover
+> cross-module free-function calls and bitfield round-trips. Under strict AOT,
+> umbrella bitfield re-exports (such as `mount core.sys.{extract_bits}`) and
+> bitwise-NOT (`!mask`) on `USize` values compile cleanly; broader AOT suite
+> parity remains tracked separately.
 
 #### Canonical API surface
 
@@ -1059,23 +1047,15 @@ Compile-time verification helpers (used by `@bitfield` lowering):
     where MAX_VARIANT < (1 << BITS);
 ```
 
-#### Open defects
+#### Known limitations {#open-defects}
 
-The conformance suite under `core-tests/sys/bitfield/` pins three
-language-level defects that block the suite from turning green at
-runtime; each has its own task on the language-implementation track.
+Two language-level limitations currently affect callers importing constants or
+bare variants across modules:
 
-| # | Defect | Status |
+| Area | Current limitation | Workaround |
 |---|---|---|
-| 1 | Cross-module free-function dispatch silently returned `Unit`/nil at run time under the interpreter — it affected every `mount X.{free_fn}` and `module.fn(args)` call site. | **closed** |
-| 2 | `mount X.{public_const}` does not register the name for code generation, so a cross-module import of a `public const` reports an undefined variable. Workaround: `mount X; X.CONST`. | partial — the bare-mount form works; the selective form does not |
-| 3 | Parallel UInt64 implementations in `core.math.bits` previously caused codegen to dispatch to the wrong implementation under monomorphisation. **Eliminated** by collapsing to the single canonical home (`core.sys.bitfield`); pinned in `regression_test.vr` to prevent re-introduction. | closed |
-| 4 | AOT compilation can report `undefined variable: <VariantName>` for a bare variant in a stdlib return expression, such as `resolution_for` in `core/database/sqlite/native/vfs_xcurrenttime_api/clock.vr`. Qualifying the variant (`Resolution.RsSeconds`) is the documented workaround. | Open: declaration return types must reach expression-position variant lookup. |
-
-These defects are NOT specific to `core.sys.bitfield` — they are
-foundational language-level gaps that cascade into every module that
-exercises cross-module free-function calls. Closing any of them
-unlocks coverage in many downstream modules at once.
+| Selective `public const` mounts | `mount X.{public_const}` does not register the constant name for code generation, reporting an undefined variable. | Use module-qualified access (`mount X; X.CONST`). |
+| Bare variant return expressions under AOT | AOT compilation can report `undefined variable: <VariantName>` for an unqualified variant in a return expression. | Qualify the variant with its type name (for example, `Resolution.RsSeconds`). |
 
 ### MMIO — memory-mapped I/O
 

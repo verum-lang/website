@@ -660,9 +660,13 @@ A message such as `source dependencies changed while loading` names a
 declaration whose earlier type check depended on a different module
 registry. Look for the changed lookup, module alias or catalog in the
 message. A conflicting declaration means two definitions were presented
-under one qualified name. The compiler refuses to reuse either inconsistent
-result. If this happens in a clean project, include the imports, target,
-CLI version and exact diagnostic in the bug report.
+under one qualified name. Conflicting callable declarations report both
+physical `file:line:column` source locations in both `--interp` (Tier 0) and
+`--aot` (Tier 1) across human-readable (`pretty`) and structured
+(`--format json`) diagnostic output, quoting the conflicting callable name once
+without exposing internal function identifiers. The compiler refuses to reuse
+either inconsistent result. If this happens in a clean project, include the
+imports, target, CLI version and exact diagnostic in the bug report.
 
 Keep any leading zeros. `verum explain E0801` explains a failure while
 specializing generic code for a native build. Check the first message for the

@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` 是代码树中最薄弱的模块——整数接收器上的取反（negation）未能分派，其下游的失败均由此引发。`bigint` 已完整实现。"
 locale: "zh"
 canonicalId: "stdlib/text"
-canonicalSha256: "d2290a6f07619bb0"
+canonicalSha256: "41c6139ab2528a82"
 slug: "/zh/docs/stdlib/text"
 ---
 
@@ -400,8 +400,7 @@ s += "!";                                      // 通过 AddAssign
   按字符偏移量切片需要使用 `byte_index_of_char` 或 `char_indices()`。
 - **字面量存储是共享的** —— `truncate` 在缩短由字面量支持的文本值之前会创建拥有所有权的存储。
   它会保持 UTF-8 字符边界并拒绝负长度。`clear` 使用相同的截断操作。
-- **在可变 Text 上插入 / 弹出元素会触发 `&mut Char` 解引用** ——
-  有关该活跃缺陷类别，请参阅 `core-tests/text/char/audit.md §A`。
+- **在可变 `Text` 上插入 / 弹出字符** —— 涉及 `&mut Char` 解引用的字符插入与删除方法在某些分派路径上存在已知限制；增量构造字符串时请优先使用 `TextBuilder` 或基于切片的构造方式。
 
 ### 错误类型 {#error-types}
 
@@ -964,45 +963,37 @@ fn word_freq(text: &Text) -> Map<Text, Int> {
 }
 ```
 
-## 一致性与缺陷 {#conformance-defects}
+## 一致性与已知限制 {#conformance-defects}
 
-`core-tests/text/` 套件锁定了上述契约；每个子模块均有各自的
-`audit.md`，用于记录已知缺陷与漂移表面。
+`core-tests/text/` 套件为每个子模块锁定了契约：
 
-| 子模块 | 状态 | 阻塞原因 | 审计记录 |
-|---|---|---|---|
-| `text/text` | **partial** | §Y 在 Tier 1 下仍未关闭。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/text/audit.md) |
-| `text/char` | **partial** | 两个次要 `@ignore` 定位用例——§B 遗留项与 §D 探测项。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/char/audit.md) |
-| `text/case_fold` | **stable** | 除上游 `Text.eq` 级联问题外全部通过。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold/audit.md) |
-| `text/builder` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/builder/audit.md) |
-| `text/format` | **stable** | 审计文档描述了 §H 变通方案；对应的代码生成回归测试仍标记为 `@ignore`。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/format/audit.md) |
-| `text/regex` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/regex/audit.md) |
-| `text/tagged_literals` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/tagged_literals/audit.md) |
-| `text/numeric/decimal` | **partial** | §A `Int.neg` 分派问题，及其后的 §B / §C 级联问题。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/decimal/audit.md) |
-| `text/numeric/bigint` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigint/audit.md) |
-| `text/numeric/bigdecimal` | **partial** | 构造器与符号守卫通过；`add` / `mul` 受 bigint 关闭级联影响。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigdecimal/audit.md) |
-| `text/numeric/rational` | **stable** | 随 bigint 关闭而级联通过。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/rational/audit.md) |
-| `text/numeric/modular` | **stable** | 处于 §A 传递阻塞范围之外。 | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/modular/audit.md) |
+| 子模块 | 状态 | 当前说明 |
+|---|---|---|
+| `text/text` | **partial** | AOT 用户代码中 `core.text.ParseError` 与 `core.cli.error.ParseError` 的挂载作用域名称消歧仍存在限制。 |
+| `text/char` | **partial** | 核心 Unicode 分类与编码在解释器下通过；少量边界回归仍在跟进中。 |
+| `text/case_fold` | **stable** | 完整 Unicode 大小写折叠一致性在解释器下通过。 |
+| `text/builder` | **stable** | — |
+| `text/format` | **stable** | 对 `&Primitive` 格式化辅助函数采用显式局部解引用绑定（见下文）。 |
+| `text/regex` | **stable** | — |
+| `text/tagged_literals` | **stable** | — |
+| `text/numeric/decimal` | **partial** | 算术取反及相关运算仍为部分支持。 |
+| `text/numeric/bigint` | **stable** | — |
+| `text/numeric/bigdecimal` | **partial** | 构造器与符号守卫通过；加法与乘法仍为部分支持。 |
+| `text/numeric/rational` | **stable** | — |
+| `text/numeric/modular` | **stable** | — |
 
-### 最高杠杆率的已知缺陷 {#highest-leverage-open-defects}
+### 关键编译器与运行时限制 {#highest-leverage-open-defects}
 
-关闭 AOT 挂载作用域（mount-scope）缺陷将级联打通 AOT 路径上剩余的测试缺口：
+两项编译器级限制会影响下游 `core.text` 用户：
 
-| ID | 表面 | 预估工作量 | 解锁测试数 |
-|---|---|---|---:|
-| §Y | AOT 类型检查器遵循挂载作用域名称，使 `core.text.ParseError` 在用户代码中优先于 `core.cli.error.ParseError` | 中等（`crates/verum_types/src/infer/modules.rs`） | 1 + 未知数量的其他用例（AOT 路径） |
-| §H | `compile_method_call` 中基础性的 `(&Primitive).value_self_method()` 自动解引用（标准库中已落地变通方案；代码生成修复仍以 `regression_h_ref_int_to_hex_auto_deref_pinned` 标记为 `@ignore`） | 跨会话 VBC（Verum 字节码）代码生成 | 1（并可移除整个标准库中通过 let 绑定显式解引用的强制约定） |
-
-解释器控制项与剩余后端限制记录于
-[`core-tests/text/text/audit.md`](https://github.com/verum-lang/verum/tree/main/core-tests/text/text/audit.md)。
-AOT 挂载作用域假设请参阅 §Y，引用自动解引用缺陷请参阅
-[`core-tests/text/format/audit.md`](https://github.com/verum-lang/verum/tree/main/core-tests/text/format/audit.md)
-§H。标准库对后者采用了局部 `let` 绑定的变通方案；但这并未关闭编译器本身的问题。
+| 领域 | 当前限制 |
+|---|---|
+| AOT 挂载作用域名称解析 | 在原生 AOT 构建中，用户代码里未限定的 `ParseError` 可能在 `core.text.ParseError` 与 `core.cli.error.ParseError` 之间发生冲突；同时挂载两个模块时请显式限定路径。 |
+| 基础类型引用自动解引用 | 直接在 `&Primitive` 参数上调用值接收器方法（`value.to_hex()`）可能传入引用位而非解引用后的标量值；`core.text.format` 通过显式局部解引用绑定规避此问题。 |
 
 #### 格式化契约 {#formatting-contract}
 
-每个形如 `public fn f(value: &Primitive)` 且在 `value` 上调用值接收器方法（value-self method）的标准库自由函数，
-**必须**通过局部变量绑定物化该解引用：
+形如 `public fn f(value: &Primitive)` 且在 `value` 上调用值接收器方法的标准库自由函数，通过局部变量绑定物化该解引用：
 
 ```verum
 public fn format_hex(value: &Int) -> Text {
@@ -1011,21 +1002,11 @@ public fn format_hex(value: &Int) -> Text {
 }
 ```
 
-裸写 `value.to_hex()` 会静默将 CBGR（基于能力与代际的引用）指针位作为 `self: Int` 参数传递
-（分派器会将引用寄存器当成值寄存器处理）并产生乱码——`format_hex(&255)` 曾返回 `"-6c00000002"` 而非 `"ff"`。
-`(*value).to_hex()` 简写会被当前的 Tier 0 代码生成折叠回裸接收器分派，因此**无法保留**解引用语义。
-`format_lower_exp` / `format_upper_exp`（使用 `float_to_exp(*value, 6, false)`）已经确立了同类模式。
+直接调用 `value.to_hex()` 会传入 CBGR 引用寄存器而非解引用后的 `Int` 值，而 `(*value).to_hex()` 在解释器中会折叠回相同的分派形式。通过 `let v: Int = *value;` 物化可确保干净地传递标量值（与 `format_lower_exp` 和 `format_upper_exp` 通过 `float_to_exp(*value, 6, false)` 采用的模式相同）。
 
-#### 由 §B 修复锁定的架构规则 {#architectural-rule-pinned-by-the-b-close}
+#### 基础类型方法分派契约 {#architectural-rule-pinned-by-the-b-close}
 
-凡是会 NaN 装箱为外来种类 `Value` 的基础类型（`Char → Int`、`Byte → Int`、`Float32 → Float` 等），
-对于所有其内建操作码（intrinsic-opcode）降级不会从常规用户侧方法调用点触发的 `&mut` 参数方法，
-**必须**注册一条 `CallM` 路径拦截。`CharSubOpcode` / `ByteSubOpcode` / … 内建路径覆盖了内联降级调用形态
-（`@intrinsic("…")` 声明），但普通的用户侧 `ch.encode_utf8(...)` 会降级为 `CallM`，
-该指令按接收器的运行时种类（runtime kind）进行键控——而 `Char` 的运行时种类是 `Int`。
-若没有该拦截，每次此类调用都会因 `"method '…' not found on receiver of runtime kind 'Int'"` 而 panic。
-校验方式：在 `crates/verum_vbc/src/interpreter/dispatch_table/handlers/` 中搜索每一个
-`<Foreign>SubOpcode::<Method>` 分支，并确保其姊妹分支位于 `method_dispatch::handle_call_method` 拦截链中。
+共享底层 NaN 装箱运行时种类的基础类型（`Char → Int`、`Byte → Int`、`Float32 → Float`）在动态方法分派中按接收器的运行时种类索引，因此对于在常规用户方法调用点（如 `ch.encode_utf8(...)`）不会触发 `@intrinsic("...")` 降级的 `&mut` 参数方法，需要显式的方法分派处理器。
 
 ## 另请参阅 {#see-also}
 

@@ -4,7 +4,7 @@ title: Tests
 description: "Documentation Verum : Tests."
 locale: "fr"
 canonicalId: "tooling/testing"
-canonicalSha256: "1268124608710bcd"
+canonicalSha256: "a5124c1bd5bb5acd"
 slug: "/fr/docs/tooling/testing"
 ---
 
@@ -196,10 +196,15 @@ document analysable :
 Un test exécuté rapporte son `outcome` et sa `duration_ms`. Un refus de
 compilation a pour issue `compile-error`. Son champ `error` contient le motif du
 compilateur, incluant les codes et messages de diagnostic source lorsqu’ils sont
-disponibles. Les flux `stdout` et `stderr` capturés apparaissent lorsqu’ils ne
-sont pas vides. Un échec AOT isolé inclut l’`exit_code` ou le `signal` Unix du
-processus de test lorsqu’il est connu. Un travailleur qui échoue avant de
-produire un statut de test natif signale sa propre terminaison.
+disponibles. Pour les déclarations d’appelables en conflit (par exemple
+lorsqu’un fichier de test redéclare un utilitaire déjà défini dans
+`src/main.vr`), `--interp` et `--aot` signalent tous deux les deux emplacements
+physiques `file:line:column` dans les sorties `pretty` et `json`, sans exposer
+d’identifiants internes de fonction. Les flux `stdout` et `stderr` capturés
+apparaissent lorsqu’ils ne sont pas vides. Un échec AOT isolé inclut
+l’`exit_code` ou le `signal` Unix du processus de test lorsqu’il est connu. Un
+travailleur qui échoue avant de produire un statut de test natif signale sa
+propre terminaison.
 
 Exemple (abrégé) :
 

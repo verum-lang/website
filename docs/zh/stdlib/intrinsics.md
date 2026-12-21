@@ -5,7 +5,7 @@ description: "700+ 个编译器内建函数——涵盖算术、位运算、浮�
 status: partial
 locale: "zh"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "c0afb0542a7c3a35"
+canonicalSha256: "3fa55256af9a60f1"
 slug: "/zh/docs/stdlib/intrinsics"
 ---
 
@@ -659,7 +659,7 @@ simd_reduce_xor<V, T>(v: V) -> T
 | `DTYPE_I16` | 6 | | `DTYPE_COMPLEX128` | 14 |
 | `DTYPE_I8` | 7 | | | |
 
-读取（`tensor_get_scalar → Float`）与写入（`tensor_set_scalar`、填充、`from_slice` 复制）在两个方向上都会执行**数据类型转换**，包括 F32 和整数张量。
+读取（`tensor_get_scalar → Float`）与写入（`tensor_set_scalar`、填充、`from_slice` 复制）在两个方向上都会执行**数据类型转换**，包括 F32 和整数张量。原生张量分配、切片初始化与释放（`verum_tensor_free`）均根据张量头中存储的 `u8` `dtype` 计算底层缓冲区字节大小（`DTYPE_COMPLEX128` 每元素 `16` 字节，标量 dtype 每元素 `8` 字节），从而保证分配与释放的宽度始终一致。
 
 ### 操作码表 {#op-code-tables}
 

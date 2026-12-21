@@ -19,7 +19,7 @@ status_defects:
     summary: "sleep を跨いだ経過時間の計測はインタプリタ下で信頼性がありません。代わりに両側で直接クロックを読み取ってください。"
 locale: "ja"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "6676d643aa631629"
+canonicalSha256: "d31a429f205d533a"
 slug: "/ja/docs/stdlib/runtime"
 ---
 
@@ -33,7 +33,7 @@ runtime モジュールは、言語がオペレーティングシステムと接
 
 ## サブモジュールステータスの概要 {#submodule-status-overview}
 
-以下の表は、`core-tests/runtime/<sub>/audit.md` における各サブモジュールの監査結果を反映したものです。未解決の欠陥一覧と保留中アクションの優先順位を確認するには、各行の監査リンクを参照してください。
+以下の表は、`core-tests/runtime/` 全体における各サブモジュールの適合ステータスをまとめたものです。
 
 | モジュール | ステータス | 備考 |
 |---|---|---|
@@ -47,7 +47,7 @@ runtime モジュールは、言語がオペレーティングシステムと接
 | `runtime.async_ops` | partial | sleep を跨いで計測した経過時間の信頼性がない |
 | `runtime.ctx_bridge` | partial | 1 つのコンテキストスロットへの並列書き込みに整合性がない |
 | `runtime.pool` | partial | submit と join は動作。ハンドルを通じた値の取得は補完中 |
-| `runtime.thread` | partial | macOS ネイティブスレッドは spawn、join、detach をサポート。インタプリタはコールスタックをキャプチャでき、ネイティブスレッドの生成は拒否する |
+| `runtime.thread` | partial | `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))` に明示的に限定（FreeBSD はモジュール境界で除外）。macOS ネイティブスレッドは spawn、join、detach をサポートし、インタプリタはコールスタックをキャプチャしてネイティブスレッドの生成を拒否する |
 | `runtime.config` | partial | 2 つの表示パスが未完了 |
 | `runtime.stack_alloc` | partial | スタック、アリーナ、プールの各アロケーションはソースコンパイルおよび保存済み VBC（Verum バイトコード）で動作。定数ジェネリックメソッドのアーカイブ検索には別途制限あり |
 | `runtime.recovery` | partial | スコープガード上の外部 `Drop` 実装が実行されない |
@@ -419,7 +419,7 @@ public type CircuitBreakerError<E> is
 
 ## スレッド — `runtime.thread` {#threads-runtime-thread}
 
-OS レベルのスレッドです。スレッド機能を持つプロファイル（`full`、`no_async`）でのみ利用可能です。`single_thread`、`no_heap`、`embedded` では停止されています。
+OS レベルのスレッドです。スレッド機能を持つプロファイル（`full`、`no_async`）でのみ利用可能です。`single_thread`、`no_heap`、`embedded` では停止されています。このモジュールはサポート対象プラットフォーム境界として `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))` を宣言しており、FreeBSD はホスト実装へフォールバックせずモジュール境界で除外されます。
 
 macOS では、`ThreadId.current()` と `Thread.current_id()` が呼び出し元スレッドの Darwin カーネル識別子を返します。イールドしてもその同一性は保持されます。`Thread.available_parallelism()` はプロセスが利用可能なプロセッサ数を報告します。`Thread.sleep_ms(n)` と `Thread.sleep(duration)` は呼び出し元スレッドを停止させます。0 または負の期間は即座に戻ります。スケジューリングの影響により、正の期間のスリープは要求より長く続くことがあります。
 

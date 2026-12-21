@@ -19,7 +19,7 @@ status_defects:
     summary: "Das Messen der verstrichenen Zeit über ein sleep hinweg ist unter dem Interpreter unzuverlässig. Lesen Sie stattdessen die Uhr auf beiden Seiten direkt aus."
 locale: "de"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "6676d643aa631629"
+canonicalSha256: "d31a429f205d533a"
 slug: "/de/docs/stdlib/runtime"
 ---
 
@@ -42,10 +42,8 @@ Profilen implementiert werden; Einträge mit *(Record)* sind konkrete Typen.
 
 ## Submodul-Statusübersicht {#submodule-status-overview}
 
-Die folgende Tabelle spiegelt die Audit-Ergebnisse pro Submodul unter
-`core-tests/runtime/<sub>/audit.md` wider. Klicken Sie auf den Audit-Link
-jeder Zeile für die vollständige Liste offener Mängel sowie die Rangfolge
-zurückgestellter Maßnahmen.
+Die folgende Tabelle fasst den Konformitätsstatus der Submodule unter
+`core-tests/runtime/` zusammen.
 
 | Modul | Status | Hinweise |
 |---|---|---|
@@ -59,7 +57,7 @@ zurückgestellter Maßnahmen.
 | `runtime.async_ops` | partial | verstrichene Zeit über ein Sleep ist unzuverlässig |
 | `runtime.ctx_bridge` | partial | parallele Schreibzugriffe auf denselben Kontext-Slot sind nicht kohärent |
 | `runtime.pool` | partial | Submit und Join laufen; Wertabruf über ein Handle wird noch vervollständigt |
-| `runtime.thread` | partial | Native macOS-Threads unterstützen Spawn, Join und Detach. Der Interpreter kann seinen Aufruf-Stack erfassen und lehnt native Thread-Erstellung ab. |
+| `runtime.thread` | partial | Explizit auf `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))` begrenzt (FreeBSD ist an der Modulgrenze ausgeschlossen). Native macOS-Threads unterstützen Spawn, Join und Detach; der Interpreter erfasst seinen Aufruf-Stack und lehnt native Thread-Erstellung ab. |
 | `runtime.config` | partial | zwei Display-Pfade ausstehend |
 | `runtime.stack_alloc` | partial | Stack-, Arena- und Pool-Allokationen laufen in quellkompiliertem und gespeichertem VBC (Verum Bytecode); die Archivsuche für Const-Generic-Methoden hat eine separate Einschränkung. |
 | `runtime.recovery` | partial | eine fremde `Drop`-Implementierung auf einem Scope-Guard wird nicht ausgeführt |
@@ -559,7 +557,10 @@ geteilten Zustand gedacht. `RuntimeRecoveryStrategy` wählt zwischen beiden.
 
 Betriebssystem-Threads. Nur auf Profilen verfügbar, die Threading
 unterstützen (`full`, `no_async`). Ausgesetzt auf `single_thread`, `no_heap`,
-`embedded`.
+`embedded`. Das Modul deklariert
+`@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))`
+als unterstützte Plattformgrenze; FreeBSD wird an der Modulgrenze
+ausgeschlossen, statt auf eine Host-Implementierung zurückzufallen.
 
 Unter macOS geben `ThreadId.current()` und `Thread.current_id()` die
 Darwin-Kernel-Kennung für den aufrufenden Thread zurück. Ein Yielding bewahrt

@@ -19,7 +19,7 @@ status_defects:
     summary: "La mesure du temps écoulé à travers un sleep n’est pas fiable sous l’interpréteur. Lisez directement l’horloge de part et d’autre à la place."
 locale: "fr"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "6676d643aa631629"
+canonicalSha256: "d31a429f205d533a"
 slug: "/fr/docs/stdlib/runtime"
 ---
 
@@ -43,10 +43,8 @@ sont des types concrets.
 
 ## Vue d’ensemble du statut des sous-modules {#submodule-status-overview}
 
-Le tableau ci-dessous reflète les résultats d’audit par sous-module dans
-`core-tests/runtime/<sub>/audit.md`. Cliquez sur le lien d’audit de chaque
-ligne pour consulter la liste complète des défauts ouverts et le classement des
-actions différées.
+Le tableau ci-dessous résume l’état de conformité par sous-module dans
+`core-tests/runtime/`.
 
 | Module | Statut | Notes |
 |---|---|---|
@@ -60,7 +58,7 @@ actions différées.
 | `runtime.async_ops` | partiel | le temps écoulé mesuré à travers un sleep n’est pas fiable |
 | `runtime.ctx_bridge` | partiel | les écritures parallèles vers un même emplacement de contexte ne sont pas cohérentes |
 | `runtime.pool` | partiel | submit et join s’exécutent ; la récupération d’une valeur via un handle est en cours d’achèvement |
-| `runtime.thread` | partiel | les threads natifs macOS prennent en charge spawn, join et detach. L’interpréteur peut capturer sa pile d’appels et refuse la création de threads natifs. |
+| `runtime.thread` | partiel | Explicitement restreint à `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))` (FreeBSD est exclu à la frontière du module). Les threads natifs macOS prennent en charge spawn, join et detach ; l’interpréteur capture sa pile d’appels et refuse la création de threads natifs. |
 | `runtime.config` | partiel | deux chemins d’affichage en attente |
 | `runtime.stack_alloc` | partiel | les allocations sur pile, arène et pool fonctionnent en VBC compilé depuis la source et sauvegardé ; la recherche dans l’archive pour les méthodes à génériques constants présente une limitation distincte. |
 | `runtime.recovery` | partiel | une implémentation `Drop` étrangère sur une garde de portée n’est pas exécutée |
@@ -552,7 +550,10 @@ entre les deux.
 
 Threads au niveau du système d’exploitation. Disponibles uniquement sur les
 profils disposant du multithreading (`full`, `no_async`). Suspendus sur
-`single_thread`, `no_heap`, `embedded`.
+`single_thread`, `no_heap`, `embedded`. Le module déclare
+`@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))`
+comme frontière de plateformes prises en charge ; FreeBSD est exclu à la
+frontière du module plutôt que de retomber sur une implémentation hôte.
 
 Sur macOS, `ThreadId.current()` et `Thread.current_id()` renvoient
 l’identifiant noyau Darwin du thread appelant. L’appel à `yield` préserve cette

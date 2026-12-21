@@ -5,7 +5,7 @@ description: "Duration、Instant、SystemTime、Interval —— 单调时间与�
 status: partial
 locale: "zh"
 canonicalId: "stdlib/time"
-canonicalSha256: "68a27c2fe22d9018"
+canonicalSha256: "10476b3a9e632421"
 slug: "/zh/docs/stdlib/time"
 ---
 
@@ -27,7 +27,7 @@ slug: "/zh/docs/stdlib/time"
 
 ## 模块状态 {#module-status}
 
-每个 `core.time.*` 模块都带有明确的一致性状态标识——其契约与 [`core.base`](./base.md#module-status) 及 [`core.collections`](./collections.md#module-status) 相同。状态行是该模块公开 API 在 Tier 0（解释器）与 Tier 2（AOT）下由 `core-tests/time/<module>/` 测试得到的真值表。两个层级之间的结果不一致本身即视为测试失败。
+每个 `core.time.*` 模块都带有明确的一致性状态标识——其契约与 [`core.base`](./base.md#module-status) 及 [`core.collections`](./collections.md#module-status) 相同。状态行是该模块公开 API 在 Tier 0（解释器）与 Tier 1（AOT）下由 `core-tests/time/<module>/` 测试得到的真值表。两个层级之间的结果不一致本身即视为测试失败。
 
 | 状态 | 含义 |
 |---|---|
@@ -41,18 +41,18 @@ slug: "/zh/docs/stdlib/time"
 | 模块 | 状态 | 一致性测试套件 |
 |---|---|---|
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) —— 基于记录类型的构造器/访问器、有符号分解、负数 `Debug` 输出以及 `Int.MIN × -1` 乘法保护均已有回归测试覆盖。记录排序与测试流水线 `d / Int` 仍为已记录的限制。更广泛的原生后端重新验证尚待完成。 |
-| `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) —— 在解释器下全绿通过；AOT 通过了套件中的绝大多数用例（仅余少量尾项；单元子套件重跑结果为 34/34——残余失败属于第 4 层编译崩溃偶发问题，而非值计算缺陷；历史上的错误路径对已通过四项叠加修复关闭，最终落定为无文本合理性契约）。 |
+| `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) —— 在解释器下通过，覆盖人类可读与 ISO 8601 时长解析及结构化错误路径；更广泛的 AOT 对等验证仍在跟进中。 |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) —— `Instant.now` 与 `Time.monotonic` 使用 `core.intrinsics.runtime.time.monotonic_nanos`。有符号算术与记录往返已有针对性对照测试；记录排序仍被锁定。该时钟是进程相对的，因此减法对照测试必须从非零起点开始。 |
-| `system_time.vr`    | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) —— 解释器 55/56（1 个失败项为已锁定的排序问题）。带进位规范化的有符号 `checked_add`/`checked_sub`（修复前负数时长下的 `nanos ∈ [0,1e9)` 不变量只是碰巧成立）；**有符号时间线语义**——`Maybe.None` 仅用于表示 Int64 溢出，纪元前的结果均有效（与 `from_timestamp(-100)` 保持一致）；`from_timestamp_millis` 对负输入执行向下取整规范化。已锁定在 `regression_test.vr §B–§D` 中。 |
+| `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) —— 带进位规范化且保持 `nanos ∈ [0, 1e9)` 的有符号 `checked_add`/`checked_sub`、以 `Maybe.None` 表示 `Int64` 溢出而纪元前时间戳依然有效的有符号时间线语义（与 `from_timestamp(-100)` 一致），以及 `from_timestamp_millis` 中对负输入的向下取整规范化。记录排序仍为已知限制。 |
 | `interval.vr` | **stable** | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) —— 解释器覆盖范围包括阻塞式 `tick()` 集成与负周期钳制。在线异步轮询需要独立的执行器测试覆盖。 |
-| `rfc3339.vr`        | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) —— 在解释器下全绿通过。**已修复 1970 年之前的格式化**（从截断改为欧几里得天数拆分；修复前 `format_utc(-1)` 会渲染为 `"1970-01-01T00:00:01Z"`）并已锁定往返测试（`regression_test.vr §E`）。原先的偏移量单元测试本身存在缺陷（将 2026 年日期与锚定纪元的预期值混用）——现已修正。 |
-| `cron.vr`           | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) —— 完整测试套件在解释器下通过，包括 `decompose` 的向下取整语义以及纪元前时间点的分钟对齐。 |
-| `julian.vr`         | **partial** | [core-tests/time/julian](https://github.com/verum-lang/verum/tree/main/core-tests/time/julian) —— 在解释器下全绿通过，在 AOT 下除一个用例外其余全部通过——作为纯 Int/Float 数学运算且不涉及字节切片遍历，它是该系列中表现最好的模块。 |
+| `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) —— 解释器覆盖范围包括 UTC 与带偏移量格式化、1970 年之前的欧几里得天数拆分以及往返解析。 |
+| `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) —— 解释器覆盖范围包括 `decompose` 的向下取整语义以及纪元前时间点的分钟对齐。 |
+| `julian.vr` | **partial** | [core-tests/time/julian](https://github.com/verum-lang/verum/tree/main/core-tests/time/julian) —— 纯 `Int`/`Float` 历法转换在解释器下通过，并在 AOT 下覆盖了几乎全部用例。 |
 | `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) —— 针对性解释器对照测试覆盖了负休眠时长、实时时钟构造器/访问器往返、单调时钟/Instant 区间界定以及 `Interval.tick()` 阻塞、错过周期与零周期行为。 |
 
 解释器覆盖范围与原生后端覆盖范围是分开统计的。各模块的审计记录了待完成的原生检查，包括字节切片遍历和基于方法分派的路径。解释器达到 `stable` 并不代表已具备 AOT 对等性；晋升至 `complete` 需要满足[状态约定](./status-convention.md)中定义的覆盖要求。
 
-状态表代表运行时实测真值，而非文件中的 `lifecycle` 注解：`lifecycle: Lifecycle.Theorem("v0.1")` 是*规范*生命周期（契约所承诺的能力）；上表则是*实现*生命周期（运行时当前实际交付的能力）。当二者出现分歧时，调用方应以上表为准。
+状态表代表运行时实测真值，而非文件中的 `lifecycle` 注解：`@arch_module(...)` 中的 `lifecycle: Lifecycle.Definition` 是源码模块的生命周期声明，而上表记录了运行时当前实际交付的能力。当二者出现分歧时，调用方应以上表为准。
 
 ---
 
@@ -420,15 +420,15 @@ public fn julian_from_mjd(mjd: Float64) -> Float64;
 
 ---
 
-## 已知缺陷 {#open-defects}
+## 已知限制 {#open-defects}
 
-`Duration` 是有符号的：`Duration.nanos(-1).as_nanos()` 与 `Duration.from_nanos(-1).as_nanos()` 均返回 `-1`，并且 `duration_parse.parse(&Text.from("-15m"))` 接受负时间跨度。`duration_since` 在超出 Int64 纳秒范围时会报告 `Overflow`，而不是对结果回绕。其余已知限制如下表所示。
+`Duration` 是有符号的：`Duration.nanos(-1).as_nanos()` 与 `Duration.from_nanos(-1).as_nanos()` 均返回 `-1`，并且 `duration_parse.parse(&Text.from("-15m"))` 接受负时间跨度。`duration_since` 在超出 `Int64` 纳秒范围时会报告 `Overflow`，而不是对结果回绕。其余限制如下表所示。
 
-| ID | 模块 | 涉及接口 | 解决路径 |
-|---|---|---|---|
-| `cron §A` | `cron.vr` | 不支持 vixie-cron 扩展语法（`@hourly`/`W`/`L`/`#n`）。 | 已记录的功能缺口；计划采用的形式为 `extensions: bool` 构造器标志。 |
-| `rfc3339 §A/§B/§C` | `rfc3339.vr` | 缺少空小数部分 / 10 位以上截断 / 越界偏移量的锁定测试。 | 为这三种情形补充锁定测试及边界防护。 |
-| `interval §A/§B` | `interval.vr` | 阻塞式 `Interval.tick()` 与 `AsyncInterval.poll_next` 在线轮询测试受限于 `@slow` 标记与执行器测试框架。 | 待执行器测试框架落地后在 `vcs/specs/L2-standard/async/` 中锁定。 |
+| 模块 | 当前限制 | 备注 |
+|---|---|---|
+| `cron.vr` | 不支持 vixie-cron 扩展语法（`@hourly`/`W`/`L`/`#n`）。 | 仅解析标准 5 字段 POSIX crontab 表达式。 |
+| `rfc3339.vr` | 空小数部分、超过 10 位的小数截断及越界偏移量的边界检查仍为部分支持。 | 需要严格拒绝时请在边界处校验不可信输入。 |
+| `interval.vr` | `AsyncInterval.poll_next` 的在线异步轮询需要处于活动状态的异步执行器。 | 阻塞式 `Interval.tick()` 已在解释器下直接覆盖。 |
 
 ## 另见 {#see-also}
 

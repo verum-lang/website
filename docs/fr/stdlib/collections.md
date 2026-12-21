@@ -5,7 +5,7 @@ description: List, Map, Set, Deque, BinaryHeap, BTreeMap, BTreeSet — toutes le
 status: partial
 locale: "fr"
 canonicalId: "stdlib/collections"
-canonicalSha256: "5efe4bc0ba7cdcf8"
+canonicalSha256: "ba8b623d61a1dbc9"
 slug: "/fr/docs/stdlib/collections"
 ---
 
@@ -40,8 +40,8 @@ Les statuts des modules enregistrent la couverture de conformité, et non une ga
 | `map.vr`            | **partial** | [core-tests/collections/map](https://github.com/verum-lang/verum/tree/main/core-tests/collections/map) — la couverture sous l’interpréteur inclut la recherche, l’insertion, la suppression et la mutation via `get_mut`. Les opérations d’entrée, les assistants d’itérateurs et la copie de tables restent incomplets. Voir [Prise en charge de Map](#map-support). La couverture native n’est pas établie par les résultats de l’interpréteur. |
 | `set.vr`            | **partial** | [core-tests/collections/set](https://github.com/verum-lang/verum/tree/main/core-tests/collections/set) — couverture unitaire, par propriétés, d’intégration et de régressions figées. `Set.insert` renvoie `Bool` ; `Set.union` et `Set.intersection` déréférencent automatiquement les valeurs recherchées passées par référence CBGR. |
 | `multiset.vr` | **partial** | [core-tests/collections/multiset](https://github.com/verum-lang/verum/tree/main/core-tests/collections/multiset) — les constructeurs, les requêtes par emprunt, l’algèbre des compteurs et la rétention interrompue réussissent dans l’interpréteur. L’insertion native de doublons avec une clé affine peut signaler une multiplicité erronée. [Multiset](#multiset-hash-bag-with-multiplicities). |
-| `deque.vr`          | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) — la suite de conformité active est au vert sous l’interpréteur. Sections 8–14 ajoutées (`get` / `get_mut` après rebouclage / `contains` / `clear`+remplissage / `with_capacity` / cas limites de singleton / `push_front` répétés / vidage complet puis remplissage / alternance `push`-`pop`). L’ordre des champs dans la déclaration de type de la stdlib correspond à l’allocation d’interception à l’exécution. |
-| `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — la construction, `push_pop` et `replace` dans chaque variante, `try_push`, les singletons, l’insertion dans les deux ordres, les doublons, les conversions de listes, `clear` et le vidage en masse sont tous couverts. L’implémentation interne a quitté les lectures par pointeur brut pour les accesseurs indexés sûrs. |
+| `deque.vr`          | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) — la couverture sous l’interpréteur inclut `get`, `get_mut` lors du rebouclage, `contains`, `clear` + remplissage, `with_capacity`, les cas limites de singleton, `push_front` répétés, vidage complet suivi de remplissage et alternance `push`/`pop`. |
+| `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — la construction, `push_pop` et `replace` dans chaque variante, `try_push`, les singletons, l’insertion dans les deux ordres, les doublons, les conversions de listes, `clear` et le vidage en masse sont couverts à l’aide d’accesseurs indexés sûrs. |
 | `btree.vr` | partial | L’interpréteur prend en charge l’insertion, la recherche mutable et la suppression sur les tables peuplées. Les tests exercent les scissions de racine, les fusions et l’ordonnancement de clés définies par l’utilisateur. [Tests B-tree](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — l’accès par emprunt, la recherche par clé, le tri stable d’éléments affines, les blocs successifs et le premier résultat des itérateurs par fenêtres et par découpage sont couverts dans l’interpréteur. [Utilitaires de tranches](#slice-utilities-slice-vr) |
 | `lru.vr` | **partial** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — la récence, les collisions et les valeurs de remplacement possédées sont couvertes dans l’interpréteur. [Caches](#caches) |
@@ -920,18 +920,17 @@ let recent_total: Float = last_minute.iter().map(|m| m.value).sum();
 
 ## Utilitaires de tranches (`slice.vr`) {#slice-utilities-slice-vr}
 
-> **Statut : regression-only**.
-> `&[T]` est le type au niveau source pour une « vue empruntée d’une suite contiguë de `T` », mais dans l’environnement d’exécution VBC (Verum Bytecode), les récepteurs de tranches portent un genre `List`, de sorte que les méthodes déclarées dans `implement<T> [T] { ... }` qui ne sont PAS AUSSI présentes sur `List<T>` sont distribuées via `CallM` et paniquent avec `method 'List.<name>' not found`. La surface fonctionnelle — les méthodes disposant d’une implémentation parallèle sur `List<T>` — est testée en conformité avec `--interp` :
+> **Statut : partial**.
+> `&[T]` est le type au niveau source pour une vue empruntée d’une suite contiguë de `T`, mais dans l’environnement d’exécution VBC, les récepteurs de tranches partagent le genre d’exécution `List`, de sorte que les méthodes déclarées dans `implement<T> [T] { ... }` qui ne sont pas aussi présentes sur `List<T>` sont distribuées via `CallM` et peuvent échouer avec `method 'List.<name>' not found`. La surface fonctionnelle — les méthodes disposant d’une implémentation parallèle sur `List<T>` — est testée en conformité sous `--interp` :
 >
 > | Méthode | Conformité |
 > |---|---|
-> | `len`, `is_empty`, `first`, `last`, `get` | vert |
-> | `slice(a,b)`, `slice_from`, `slice_to`, `split_at` | vert |
-> | `min`, `max`, `contains` | vert |
-> | `iter()` → `SliceIter.next()` | vert |
+> | `len`, `is_empty`, `first`, `last`, `get` | pris en charge |
+> | `slice(a,b)`, `slice_from`, `slice_to`, `split_at` | pris en charge |
+> | `min`, `max`, `contains` | pris en charge |
+> | `iter()` → `SliceIter.next()` | pris en charge |
 >
-> La surface propre aux tranches — `eq_slice`, `cmp_slice`, `to_list`, `binary_search`, `partition_point`, `position` / `rposition`, `is_sorted`, `starts_with` / `ends_with` — est bloquée par le correctif architectural visant à doter `&[T]` d’un genre d’exécution distinct (ou à apprendre à la génération de code à émettre `Call(Slice.<m>_fid)` plutôt que `CallM` lorsque le type statique du récepteur est `&[T]`).
-> Défauts figés dans `core-tests/collections/slice/regression_test.vr` §A–§E.
+> Les méthodes propres aux tranches — `eq_slice`, `cmp_slice`, `to_list`, `binary_search`, `partition_point`, `position` / `rposition`, `is_sorted`, `starts_with` / `ends_with` — restent limitées tant que `&[T]` ne bénéficie pas d’une distribution dédiée des méthodes de tranche sur l’ensemble des sites d’appel.
 
 `&[T]` est le type partagé pour une « vue empruntée d’une suite contiguë de `T` ». Les appels à `.iter()` et l’indexation des collections produisent des tranches partout où cela a un sens.
 

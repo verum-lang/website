@@ -5,7 +5,7 @@ description: "Duration, Instant, SystemTime, Interval — temps monotone et heur
 status: partial
 locale: "fr"
 canonicalId: "stdlib/time"
-canonicalSha256: "68a27c2fe22d9018"
+canonicalSha256: "10476b3a9e632421"
 slug: "/fr/docs/stdlib/time"
 ---
 
@@ -31,7 +31,7 @@ Chaque module `core.time.*` porte un statut de conformité explicite — même
 contrat que [`core.base`](./base.md#module-status) et
 [`core.collections`](./collections.md#module-status). La ligne de statut constitue la
 table de vérité sur l’API publique du module exercée par
-`core-tests/time/<module>/` sous le Niveau 0 (interpréteur) et le Niveau 2
+`core-tests/time/<module>/` sous le Niveau 0 (interpréteur) et le Niveau 1
 (AOT). Tout désaccord entre les niveaux constitue en soi un échec de test.
 
 | Statut | Signification |
@@ -46,13 +46,13 @@ table de vérité sur l’API publique du module exercée par
 | Module | Statut | Suite de conformité |
 |---|---|---|
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) — les constructeurs/accesseurs basés sur enregistrements, la décomposition signée, la sortie `Debug` négative et la garde de multiplication `Int.MIN × -1` disposent d’une couverture de régression. Le tri d’enregistrements et `d / Int` dans le pipeline de test restent des limitations connues. Une revalidation native plus large est en attente. |
-| `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — vert sous l’interpréteur ; l’AOT passe la majeure partie de la suite (une petite queue demeure ; la sous-suite unitaire repasse à 34/34 — les échecs résiduels relèvent de l’instabilité de plantage à la compilation de couche 4, et non de défauts de valeur ; la paire historique sur le chemin d’erreur est CLOSE via quatre correctifs empilés aboutissant au contrat de plausibilité sans texte). |
+| `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — passe sous l’interpréteur et couvre l’analyse de durées lisibles et ISO 8601 ainsi que les chemins d’erreur structurés ; une validation plus large de parité AOT reste suivie. |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` et `Time.monotonic` utilisent `core.intrinsics.runtime.time.monotonic_nanos`. L’arithmétique signée et les allers-retours d’enregistrements disposent de contrôles ciblés ; le tri d’enregistrements reste figé. L’horloge est relative au processus, donc les contrôles de soustraction doivent partir loin de zéro. |
-| `system_time.vr`    | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — interpréteur 55/56 (1 rouge = épinglage du tri). `checked_add`/`checked_sub` signés avec normalisation par retenue (l’invariant `nanos ∈ [0,1e9)` ne tenait pour les durées négatives avant correctif que par chance) ; **sémantique de chronologie signée** — `Maybe.None` signale uniquement un débordement Int64, les résultats antérieurs à l’époque sont valides (cohérent avec `from_timestamp(-100)`) ; `from_timestamp_millis` normalise par partie entière inférieure les entrées négatives. Épinglé dans `regression_test.vr §B–§D`. |
+| `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — `checked_add`/`checked_sub` signés avec normalisation par retenue préservant `nanos ∈ [0, 1e9)`, sémantique de chronologie signée où `Maybe.None` signale un débordement `Int64` tandis que les horodatages antérieurs à l’époque restent valides (cohérent avec `from_timestamp(-100)`), et normalisation par partie entière inférieure des entrées négatives dans `from_timestamp_millis`. Le tri d’enregistrements reste une limitation connue. |
 | `interval.vr` | **stable** | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — la couverture de l’interpréteur inclut l’intégration bloquante de `tick()` et le bornage des périodes négatives. Le scrutin (*polling*) asynchrone en direct nécessite une couverture distincte de l’exécuteur. |
-| `rfc3339.vr`        | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — vert sous l’interpréteur. **Formatage pré-1970 corrigé** (découpage en jours tronquant → euclidien ; `format_utc(-1)` affichait "1970-01-01T00:00:01Z" avant le correctif) et aller-retour épinglé (`regression_test.vr §E`). Les tests unitaires de décalage étaient eux-mêmes défectueux (dates de 2026 avec des attentes ancrées à l’époque) — corrigés. |
-| `cron.vr`           | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — la suite complète passe sous l’interpréteur, y compris la sémantique de partie entière inférieure de `decompose` et l’alignement à la minute pour les instants antérieurs à l’époque. |
-| `julian.vr`         | **partial** | [core-tests/time/julian](https://github.com/verum-lang/verum/tree/main/core-tests/time/julian) — vert sous l’interpréteur, et tous les cas sauf un sous AOT — le meilleur de la famille, étant du pur calcul Int/Float sans parcours de tranches d’octets. |
+| `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — la couverture de l’interpréteur inclut le formatage UTC et avec décalage, le découpage euclidien des jours avant 1970 et l’analyse aller-retour. |
+| `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — la couverture de l’interpréteur inclut la sémantique de partie entière inférieure de `decompose` et l’alignement à la minute pour les instants antérieurs à l’époque. |
+| `julian.vr` | **partial** | [core-tests/time/julian](https://github.com/verum-lang/verum/tree/main/core-tests/time/julian) — les conversions calendaires pures sur `Int`/`Float` passent sous l’interpréteur et couvrent presque tous les cas sous AOT. |
 | `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — des contrôles ciblés sous interpréteur couvrent les durées de sommeil négatives, les allers-retours constructeur/accesseur sur horloge réelle, l’encadrement monotone/`Instant` et le blocage de `Interval.tick()`, ainsi que le comportement en période manquée et période nulle. |
 
 La couverture interpréteur et la couverture native sont distinctes. Les audits par
@@ -62,10 +62,10 @@ interpréteur n’établit pas la parité AOT ; la promotion vers `complete` exi
 couverture définie dans la [convention de statut](./status-convention.md).
 
 Le tableau de statut fait foi à l’exécution, et non l’annotation `lifecycle` du
-fichier : `lifecycle: Lifecycle.Theorem("v0.1")` est le cycle de vie de
-*spécification* (ce que le contrat promet) ; le tableau ci-dessus est le cycle de
-vie *d’implémentation* (ce que l’environnement d’exécution fournit actuellement).
-Lorsque les deux divergent, le tableau fait autorité pour les appelants.
+fichier : `lifecycle: Lifecycle.Definition` dans `@arch_module(...)` est la
+déclaration de cycle de vie du module source, tandis que le tableau ci-dessus
+consigne ce que l’environnement d’exécution fournit actuellement. Lorsque les
+deux divergent, le tableau fait autorité pour les appelants.
 
 ---
 
@@ -481,20 +481,20 @@ résolution à la milliseconde sans perte sur ±80 millions d’années autour d
 
 ---
 
-## Défauts ouverts {#open-defects}
+## Limitations connues {#open-defects}
 
 `Duration` est signée : `Duration.nanos(-1).as_nanos()` et
 `Duration.from_nanos(-1).as_nanos()` renvoient toutes deux `-1`, et
 `duration_parse.parse(&Text.from("-15m"))` accepte une durée négative.
-`duration_since` signale `Overflow` au-delà de la plage Int64 en nanosecondes
+`duration_since` signale `Overflow` au-delà de la plage `Int64` en nanosecondes
 plutôt que d’enrouler le résultat. Les limitations restantes sont répertoriées
 ci-dessous.
 
-| ID | Module | Surface | Piste de résolution |
-|---|---|---|---|
-| `cron §A` | `cron.vr` | Pas de prise en charge des extensions vixie-cron (`@hourly`/`W`/`L`/`#n`). | Une lacune fonctionnelle documentée ; la forme qu’elle prendrait est un indicateur de constructeur `extensions: bool`. |
-| `rfc3339 §A/§B/§C` | `rfc3339.vr` | Jalons manquants pour fraction vide / troncature à 10+ chiffres / décalage hors plage. | Jalons pour les trois cas plus une garde aux bornes. |
-| `interval §A/§B` | `interval.vr` | Tests en direct bloquants de `Interval.tick()` et `AsyncInterval.poll_next` conditionnés au marqueur `@slow` + harnais d’exécuteur. | À épingler dans `vcs/specs/L2-standard/async/` une fois le harnais d’exécuteur atterri. |
+| Module | Limitation actuelle | Notes |
+|---|---|---|
+| `cron.vr` | Pas de prise en charge des extensions vixie-cron (`@hourly`/`W`/`L`/`#n`). | Seules les expressions crontab POSIX standard à 5 champs sont analysées. |
+| `rfc3339.vr` | Les vérifications aux bornes pour fraction vide, troncature au-delà de 10 chiffres fractionnaires et décalage hors plage restent partielles. | Validez les entrées non fiables aux frontières lorsqu’un rejet strict est requis. |
+| `interval.vr` | Le scrutin asynchrone en direct de `AsyncInterval.poll_next` exige un exécuteur asynchrone actif. | `Interval.tick()` bloquant est couvert directement sous l’interpréteur. |
 
 ## Voir aussi {#see-also}
 

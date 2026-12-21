@@ -5,7 +5,7 @@ description: "List、Map、Set、Deque、BinaryHeap、BTreeMap、BTreeSet — �
 status: partial
 locale: "ja"
 canonicalId: "stdlib/collections"
-canonicalSha256: "5efe4bc0ba7cdcf8"
+canonicalSha256: "ba8b623d61a1dbc9"
 slug: "/ja/docs/stdlib/collections"
 ---
 
@@ -40,8 +40,8 @@ slug: "/ja/docs/stdlib/collections"
 | `map.vr`            | **partial** | [core-tests/collections/map](https://github.com/verum-lang/verum/tree/main/core-tests/collections/map) — インタプリタのカバレッジには検索、挿入、削除、および `get_mut` を介した変更が含まれます。Entry 操作、イテレータヘルパー、およびマップのコピーは未完成のままです。[Map のサポート](#map-support)を参照してください。インタプリタの結果によってネイティブカバレッジが保証されるわけではありません。 |
 | `set.vr`            | **partial** | [core-tests/collections/set](https://github.com/verum-lang/verum/tree/main/core-tests/collections/set) — ユニットテスト、プロパティテスト、統合テスト、および固定リグレッションテストによるカバレッジがあります。`Set.insert` は `Bool` を返し、`Set.union` および `Set.intersection` は CBGR（ケイパビリティ付き世代参照）の参照要素を自動逆参照します。 |
 | `multiset.vr` | **partial** | [core-tests/collections/multiset](https://github.com/verum-lang/verum/tree/main/core-tests/collections/multiset) — コンストラクタ、借用クエリ、個数代数、および中断された retain 処理がインタプリタで合格しています。ネイティブ実行では、アフィン型キーの重複挿入で誤った個数が報告されることがあります。[Multiset](#multiset-hash-bag-with-multiplicities)を参照してください。 |
-| `deque.vr`          | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) — アクティブな適合性スイートはインタプリタ上でグリーンです。セクション 8〜14 が追加されました（get / ラップアラウンド後の get_mut / contains / clear+refill / with_capacity / 単一要素のエッジケース / 連続した push_front / 空になるまでの drain 後の再補充 / 交互の push-pop）。標準ライブラリの型宣言フィールド順はランタイムインターセプトの割り当てと一致しています。 |
-| `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — 構築、各バリアントでの `push_pop` と `replace`、`try_push`、単一要素、いずれの順序での挿入、重複要素、リスト変換、`clear`、および一括 drain がすべてカバーされています。内部実装は生ポインタ読み取りから安全なインデックス付きアクセサへ移行しました。 |
+| `deque.vr`          | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) — インタプリタカバレッジには `get`、ラップアラウンド時の `get_mut`、`contains`、`clear` + 再補充、`with_capacity`、単一要素エッジケース、連続 `push_front`、空までの drain 後の再補充、および交互の `push`/`pop` が含まれます。 |
+| `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — 構築、各バリアントでの `push_pop` と `replace`、`try_push`、単一要素、いずれの順序での挿入、重複要素、リスト変換、`clear`、および一括 drain が安全なインデックス付きアクセサを用いてカバーされています。 |
 | `btree.vr` | partial | インタプリタはデータが入ったマップに対する挿入、可変検索、削除をサポートしています。テストではルート分割、マージ、およびユーザー定義キーの順序付けを検証しています。[B-tree テスト](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — 借用アクセス、キーによる検索、アフィン要素の安定ソート、連続した chunks、および window イテレータと split イテレータの最初の結果がインタプリタでカバーされています。[スライスユーティリティ](#slice-utilities-slice-vr) |
 | `lru.vr` | **partial** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — 最近使用順（recency）、衝突、および所有された置換値がインタプリタでカバーされています。[キャッシュ](#caches) |
@@ -918,18 +918,17 @@ let recent_total: Float = last_minute.iter().map(|m| m.value).sum();
 
 ## スライスユーティリティ（`slice.vr`） {#slice-utilities-slice-vr}
 
-> **ステータス: regression-only**。
-> `&[T]` は「連続した `T` の並びへの借用ビュー」を表すソースレベルの型ですが、VBC（Verum バイトコード）ランタイムではスライスレシーバが `List` の種別（kind）を保持するため、`implement<T> [T] { ... }` で宣言されていて `List<T>` には**存在しない**メソッドは CallM 経由でディスパッチされ、`method 'List.<name>' not found` でパニックします。動作するサーフェス（`List<T>` にも並列実装が存在するメソッド）は `--interp` 上で適合性テスト済みです。
+> **ステータス: partial**。
+> `&[T]` は連続した `T` の並びへの借用ビューを表すソースレベルの型ですが、VBC ランタイムではスライスレシーバが `List` と同じランタイム種別を共有するため、`implement<T> [T] { ... }` で宣言されていて `List<T>` には存在しないメソッドは `CallM` 経由でディスパッチされ、`method 'List.<name>' not found` で失敗する場合があります。`List<T>` に並列実装が存在するメソッドは `--interp` 上で適合性テスト済みです。
 >
 > | メソッド | 適合性 |
 > |---|---|
-> | `len`、`is_empty`、`first`、`last`、`get` | green |
-> | `slice(a,b)`、`slice_from`、`slice_to`、`split_at` | green |
-> | `min`、`max`、`contains` | green |
-> | `iter()` → `SliceIter.next()` | green |
+> | `len`、`is_empty`、`first`、`last`、`get` | サポート済み |
+> | `slice(a,b)`、`slice_from`、`slice_to`、`split_at` | サポート済み |
+> | `min`、`max`、`contains` | サポート済み |
+> | `iter()` → `SliceIter.next()` | サポート済み |
 >
-> スライス専用のサーフェス（`eq_slice`、`cmp_slice`、`to_list`、`binary_search`、`partition_point`、`position` / `rposition`、`is_sorted`、`starts_with` / `ends_with`）は、`&[T]` に固有のランタイム種別を与える（あるいはレシーバの静的型が `&[T]` の場合にコード生成が `CallM` ではなく `Call(Slice.<m>_fid)` を出力するようにする）アーキテクチャ上の修正待ちによってブロックされています。
-> 不具合は `core-tests/collections/slice/regression_test.vr` §A–§E に固定されています。
+> スライス専用メソッド（`eq_slice`、`cmp_slice`、`to_list`、`binary_search`、`partition_point`、`position` / `rposition`、`is_sorted`、`starts_with` / `ends_with`）は、すべての呼び出し箇所で `&[T]` に専用のスライスメソッドディスパッチが与えられるまで引き続き制限があります。
 
 `&[T]` は「連続した `T` の並びへの借用ビュー」を表す共有型です。すべてのコレクションの `.iter()` やインデックス操作は、適切な箇所でスライスを返します。
 

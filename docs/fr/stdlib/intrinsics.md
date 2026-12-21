@@ -5,7 +5,7 @@ description: "Plus de 700 intrinsèques du compilateur — arithmétique, opéra
 status: partial
 locale: "fr"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "c0afb0542a7c3a35"
+canonicalSha256: "3fa55256af9a60f1"
 slug: "/fr/docs/stdlib/intrinsics"
 ---
 
@@ -973,7 +973,13 @@ Passez ces constantes à `tensor_new` / `tensor_fill` / `tensor_from_slice` /
 
 Les lectures (`tensor_get_scalar → Float`) et les écritures (`tensor_set_scalar`,
 remplissages, copies `from_slice`) effectuent une **conversion de dtype** dans
-les deux sens, y compris pour les tenseurs F32 et entiers.
+les deux sens, y compris pour les tenseurs F32 et entiers. L’allocation native
+de tenseurs, l’initialisation depuis une tranche et la libération
+(`verum_tensor_free`) calculent la taille en octets du tampon sous-jacent à
+partir du `dtype` `u8` enregistré dans l’en-tête du tenseur (`16` octets par
+élément pour `DTYPE_COMPLEX128`, `8` octets par élément pour les dtypes
+scalaires), garantissant l’accord constant des largeurs d’allocation et de
+libération.
 
 ### Tables de codes opératoires {#op-code-tables}
 

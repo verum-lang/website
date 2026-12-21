@@ -19,7 +19,7 @@ status_defects:
     summary: "在解释器下跨休眠（sleep）测量经过的时间并不可靠。请改为直接在两端读取时钟。"
 locale: "zh"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "6676d643aa631629"
+canonicalSha256: "d31a429f205d533a"
 slug: "/zh/docs/stdlib/runtime"
 ---
 
@@ -33,7 +33,7 @@ slug: "/zh/docs/stdlib/runtime"
 
 ## 子模块状态概览 {#submodule-status-overview}
 
-下表对应 `core-tests/runtime/<sub>/audit.md` 中各子模块的审计结论。点击每行的审计链接即可查看完整的未决缺陷列表及延后处理事项排序。
+下表汇总了 `core-tests/runtime/` 下各子模块的一致性状态。
 
 | 模块 | 状态 | 备注 |
 |---|---|---|
@@ -47,7 +47,7 @@ slug: "/zh/docs/stdlib/runtime"
 | `runtime.async_ops` | partial | 跨 sleep 测量经过的时间不可靠 |
 | `runtime.ctx_bridge` | partial | 多个任务并行写入同一上下文槽位尚未保证一致性 |
 | `runtime.pool` | partial | 提交与 join 可运行；通过句柄获取返回值的功能仍在完善中 |
-| `runtime.thread` | partial | macOS 原生线程支持 spawn、join 与 detach。解释器可捕获其调用栈，并拒绝创建原生线程。 |
+| `runtime.thread` | partial | 显式限定于 `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))`（FreeBSD 在模块边界被排除）。macOS 原生线程支持 spawn、join 与 detach；解释器可捕获调用栈并拒绝创建原生线程。 |
 | `runtime.config` | partial | 仍有两条展示路径待完善 |
 | `runtime.stack_alloc` | partial | 栈、区域和对象池分配可在源码编译与已保存的 VBC 中运行；通过归档文件查找 const 泛型方法存在单独的限制。 |
 | `runtime.recovery` | partial | 作用域守卫上的外部 `Drop` 实现不会被执行 |
@@ -418,7 +418,7 @@ public type CircuitBreakerError<E> is
 
 ## 线程 — `runtime.thread` {#threads-runtime-thread}
 
-操作系统级线程。仅在具备线程支持的配置文件中可用（`full`、`no_async`）；在 `single_thread`、`no_heap` 与 `embedded` 中不可用。
+操作系统级线程。仅在具备线程支持的配置文件中可用（`full`、`no_async`）；在 `single_thread`、`no_heap` 与 `embedded` 中不可用。该模块将 `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))` 声明为其受支持的平台边界；FreeBSD 在模块边界被排除，而不会回退到宿主实现。
 
 在 macOS 上，`ThreadId.current()` 与 `Thread.current_id()` 返回调用线程的 Darwin 内核标识符。让出调度（yield）会保留该身份。`Thread.available_parallelism()` 报告当前进程可用的处理器数量。`Thread.sleep_ms(n)` 与 `Thread.sleep(duration)` 会挂起调用线程。零或负的时长会立即返回。由于调度延迟，正时长的休眠可能比请求的时间更久。
 

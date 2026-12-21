@@ -182,7 +182,11 @@ document:
 
 An executed test reports its `outcome` and `duration_ms`. A compilation
 refusal has outcome `compile-error`. Its `error` contains the compiler's
-reason, including source diagnostic codes and messages when available.
+reason, including source diagnostic codes and messages when available. For
+conflicting callable declarations (for example, when a test file redeclares a
+helper already defined in `src/main.vr`), both `--interp` and `--aot` report
+both physical `file:line:column` source locations in both `pretty` and `json`
+output without exposing internal function identifiers.
 Captured `stdout` and `stderr` appear when nonempty. An isolated AOT failure
 includes the test process's `exit_code` or Unix `signal` when known. A worker
 that fails before producing a native test status reports its own termination.

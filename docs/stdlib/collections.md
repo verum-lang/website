@@ -49,8 +49,8 @@ cover those operations, not every `List` method or another collection.
 | `map.vr`            | **partial** | [core-tests/collections/map](https://github.com/verum-lang/verum/tree/main/core-tests/collections/map) — interpreter coverage includes lookup, insertion, removal and mutation through `get_mut`. Entry operations, iterator helpers and map copying remain incomplete. See [Map support](#map-support). Native coverage is not established by interpreter results. |
 | `set.vr`            | **partial** | [core-tests/collections/set](https://github.com/verum-lang/verum/tree/main/core-tests/collections/set) — unit, property, integration, and pinned regression coverage. `Set.insert` returns `Bool`; `Set.union` and `Set.intersection` auto-deref CBGR ref needles. |
 | `multiset.vr` | **partial** | [core-tests/collections/multiset](https://github.com/verum-lang/verum/tree/main/core-tests/collections/multiset) — constructors, borrowed queries, count algebra and interrupted retention pass in the interpreter. Native duplicate insertion with an affine key can report the wrong count. [Multiset](#multiset-hash-bag-with-multiplicities). |
-| `deque.vr`          | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) — the active conformance suite is green under the interpreter. Sections 8–14 added (get / get_mut after wrap-around / contains / clear+refill / with_capacity / singleton edge cases / repeated push_front / drain-to-empty refill / alternating push-pop). Stdlib type-decl field order matches runtime intercept allocation. |
-| `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — construction, `push_pop` and `replace` in every variant, `try_push`, singletons, insertion in either order, duplicates, the list conversions, `clear` and bulk drain are all covered. The internals moved off raw pointer reads onto the safe indexed accessors.  |
+| `deque.vr`          | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) — interpreter coverage includes `get`, `get_mut` across wrap-around, `contains`, `clear` + refill, `with_capacity`, singleton edge cases, repeated `push_front`, drain-to-empty refill, and alternating push/pop. |
+| `heap.vr`           | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) — construction, `push_pop` and `replace` in every variant, `try_push`, singletons, insertion in either order, duplicates, list conversions, `clear`, and bulk drain are covered using safe indexed accessors. |
 | `btree.vr` | partial | The interpreter supports insertion, mutable lookup and removal on populated maps. Tests exercise root splits, merging, and ordering of user-defined keys. [B-tree tests](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) — borrowed access, searching by key, stable ordering of affine elements, successive chunks and the first result of window and split iterators are covered in the interpreter. [Slice utilities](#slice-utilities-slice-vr) |
 | `lru.vr` | **partial** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) — recency, collisions and owned replacement values are covered in the interpreter. [Caches](#caches) |
@@ -1128,30 +1128,26 @@ let recent_total: Float = last_minute.iter().map(|m| m.value).sum();
 
 ## Slice utilities (`slice.vr`)
 
-> **Status: regression-only**.
-> `&[T]` is the source-level type for "borrowed view of a contiguous
-> run of `T`", but at the VBC runtime slice receivers carry a `List`
-> kind, so methods declared in `implement<T> [T] { ... }` that are
-> not ALSO present on `List<T>` dispatch through CallM and panic with
+> **Status: partial**.
+> `&[T]` is the source-level type for a borrowed view of a contiguous
+> run of `T`, but at the VBC runtime slice receivers share the `List`
+> runtime kind, so methods declared in `implement<T> [T] { ... }` that are
+> not also present on `List<T>` dispatch through `CallM` and can fail with
 > `method 'List.<name>' not found`. The working surface — methods
 > with a parallel `List<T>` implementation — is conformance-tested
-> on `--interp`:
+> under `--interp`:
 >
 > | Method | Conformance |
 > |---|---|
-> | `len`, `is_empty`, `first`, `last`, `get` | green |
-> | `slice(a,b)`, `slice_from`, `slice_to`, `split_at` | green |
-> | `min`, `max`, `contains` | green |
-> | `iter()` → `SliceIter.next()` | green |
+> | `len`, `is_empty`, `first`, `last`, `get` | supported |
+> | `slice(a,b)`, `slice_from`, `slice_to`, `split_at` | supported |
+> | `min`, `max`, `contains` | supported |
+> | `iter()` → `SliceIter.next()` | supported |
 >
-> The slice-only surface — `eq_slice`, `cmp_slice`, `to_list`,
+> Slice-only methods — `eq_slice`, `cmp_slice`, `to_list`,
 > `binary_search`, `partition_point`, `position` / `rposition`,
-> `is_sorted`, `starts_with` / `ends_with` —
-> is gated on the architectural fix to give `&[T]` a distinct
-> runtime kind (or to teach codegen to emit `Call(Slice.<m>_fid)`
-> rather than `CallM` when the receiver's static type is `&[T]`).
-> Defects pinned in
-> `core-tests/collections/slice/regression_test.vr` §A–§E.
+> `is_sorted`, `starts_with` / `ends_with` — remain limited until `&[T]`
+> receives dedicated slice method dispatch across all call sites.
 
 `&[T]` is the shared type for "borrowed view of a contiguous run of
 `T`". All collections' `.iter()` and indexing yield slices where it

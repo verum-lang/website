@@ -5,7 +5,7 @@ description: "700以上のコンパイラ組み込み関数 — 算術、ビッ�
 status: partial
 locale: "ja"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "c0afb0542a7c3a35"
+canonicalSha256: "3fa55256af9a60f1"
 slug: "/ja/docs/stdlib/intrinsics"
 ---
 
@@ -662,7 +662,7 @@ simd_reduce_xor<V, T>(v: V) -> T
 | `DTYPE_I16` | 6 | | `DTYPE_COMPLEX128` | 14 |
 | `DTYPE_I8` | 7 | | | |
 
-読み取り（`tensor_get_scalar → Float`）および書き込み（`tensor_set_scalar`、fill、`from_slice` コピー）は、F32 および整数テンソルを含め、双方向で**データ型変換**を行います。
+読み取り（`tensor_get_scalar → Float`）および書き込み（`tensor_set_scalar`、fill、`from_slice` コピー）は、F32 および整数テンソルを含め、双方向で**データ型変換**を行います。ネイティブのテンソル確保、スライス初期化、および解放（`verum_tensor_free`）は、テンソルヘッダに格納された `u8` の `dtype` からバッキングバッファのバイトサイズ（`DTYPE_COMPLEX128` は要素あたり `16` バイト、スカラー dtype は要素あたり `8` バイト）を算出するため、確保幅と解放幅が常に一致します。
 
 ### オペコード表 {#op-code-tables}
 

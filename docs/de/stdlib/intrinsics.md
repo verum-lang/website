@@ -5,7 +5,7 @@ description: "700+ Compiler-Intrinsics — Arithmetik, Bitoperationen, Gleitkomm
 status: partial
 locale: "de"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "c0afb0542a7c3a35"
+canonicalSha256: "3fa55256af9a60f1"
 slug: "/de/docs/stdlib/intrinsics"
 ---
 
@@ -916,7 +916,11 @@ Interpreter-Zweigen und AOT-Absenkung geteilt wird.
 
 Lesezugriffe (`tensor_get_scalar → Float`) und Schreibzugriffe (`tensor_set_scalar`,
 Fills, `from_slice`-Kopien) sind in beiden Richtungen **Dtype-konvertierend**,
-einschließlich F32- und Ganzzahl-Tensoren.
+einschließlich F32- und Ganzzahl-Tensoren. Die native Tensor-Allokation,
+Slice-Initialisierung und Freigabe (`verum_tensor_free`) berechnen die
+Bytegröße des Datenpuffers aus dem im Tensor-Header gespeicherten `u8`-`dtype`
+(`16` Bytes pro Element für `DTYPE_COMPLEX128`, `8` Bytes pro Element für
+skalare Dtypes), sodass Allokations- und Freigabebreiten stets übereinstimmen.
 
 ### Opcode-Tabellen {#op-code-tables}
 

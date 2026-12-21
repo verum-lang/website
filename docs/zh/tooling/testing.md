@@ -4,7 +4,7 @@ title: 测试
 description: "Verum 文档：测试。"
 locale: "zh"
 canonicalId: "tooling/testing"
-canonicalSha256: "1268124608710bcd"
+canonicalSha256: "a5124c1bd5bb5acd"
 slug: "/zh/docs/tooling/testing"
 ---
 
@@ -142,7 +142,7 @@ test result: FAILED. 2 passed; 1 failed; 1 ignored; 4 total; finished in 4ms
 | `tap` | 带 YAML 错误块的 TAP v13 —— 经典 CI 元运行器、Perl 工具链、`prove` 及大多数企业级仪表盘。 |
 | `sarif` | SARIF 2.1.0 —— GitHub Code Scanning 上传、Azure DevOps 安全仪表盘、静态分析聚合管线。 |
 
-已执行的测试会报告其 `outcome` 与 `duration_ms`。编译被拒绝的测试其 `outcome` 为 `compile-error`，其中的 `error` 字段包含编译器的拒绝原因（在可用时包含源码诊断码与消息）。若捕获的 `stdout` 与 `stderr` 非空则会一并呈现。隔离的 AOT 失败在已知时会包含测试进程的 `exit_code` 或 Unix `signal`。若工作进程在产出原生测试状态前意外终止，则会报告自身的终止状态。
+已执行的测试会报告其 `outcome` 与 `duration_ms`。编译被拒绝的测试其 `outcome` 为 `compile-error`，其中的 `error` 字段包含编译器的拒绝原因（在可用时包含源码诊断码与消息）。当出现冲突的可调用声明时（例如测试文件重复声明了 `src/main.vr` 中已定义的辅助函数），`--interp` 与 `--aot` 在 `pretty` 和 `json` 输出中都会同时报告两处物理源码位置 `file:line:column`，且不会暴露内部函数标识符。若捕获的 `stdout` 与 `stderr` 非空则会一并呈现。隔离的 AOT 失败在已知时会包含测试进程的 `exit_code` 或 Unix `signal`。若工作进程在产出原生测试状态前意外终止，则会报告自身的终止状态。
 
 示例（精简）：
 

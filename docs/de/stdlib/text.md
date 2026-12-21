@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` ist das schwächste Modul im Baum — die Negation auf einem Ganzzahl-Empfänger wird nicht dispatcht, und die nachgelagerten Fehler ergeben sich daraus. `bigint` ist vollständig."
 locale: "de"
 canonicalId: "stdlib/text"
-canonicalSha256: "d2290a6f07619bb0"
+canonicalSha256: "41c6139ab2528a82"
 slug: "/de/docs/stdlib/text"
 ---
 
@@ -422,8 +422,11 @@ s += "!";                                      // über AddAssign
 - **Literal-Speicher wird gemeinsam genutzt** — `truncate` legt besessenen Speicher an, bevor
   ein durch ein Literal gestützter Wert verkürzt wird. Es bewahrt UTF-8-Zeichengrenzen
   und lehnt negative Längen ab. `clear` nutzt dieselbe Kürzungsoperation.
-- **Einfügen / Entfernen am Ende eines veränderbaren `Text` löst `&mut Char`-Deref aus** —
-  siehe `core-tests/text/char/audit.md §A` für die aktive Defektklasse.
+- **Einfügen / Entfernen auf veränderbarem `Text`** — Zeichen-Einfüge- und
+  Entfernungsmethoden, die eine `&mut Char`-Dereferenzierung erfordern, haben
+  bekannte Einschränkungen auf manchen Dispatch-Pfaden; bevorzugen Sie beim
+  schrittweisen Aufbau von Zeichenketten `TextBuilder` oder Slice-basierte
+  Konstruktion.
 
 ### Fehlertypen {#error-types}
 
@@ -995,48 +998,39 @@ fn word_freq(text: &Text) -> Map<Text, Int> {
 }
 ```
 
-## Konformität & Defekte {#conformance-defects}
+## Konformität & bekannte Einschränkungen {#conformance-defects}
 
-Die Suite `core-tests/text/` fixiert den Vertrag; jedes Untermodul besitzt eine
-eigene `audit.md`, die offene Defekte + Drift-Flächen katalogisiert.
+Die Suite `core-tests/text/` sichert den Vertrag für jedes Untermodul ab:
 
-| Untermodul | Status | Wodurch blockiert | Audit |
-|---|---|---|---|
-| `text/text` | **partial** | §Y bleibt auf Stufe 1 offen. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/text/audit.md) |
-| `text/char` | **partial** | Zwei kleinere `@ignore`-Markierungen — der §B-Rest und die §D-Prüfung. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/char/audit.md) |
-| `text/case_fold` | **stable** | Grün außerhalb der vorgelagerten `Text.eq`-Kaskade. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold/audit.md) |
-| `text/builder` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/builder/audit.md) |
-| `text/format` | **stable** | Das Audit beschreibt den §H-Workaround; die zugehörige Codegen-Regression bleibt mit `@ignore` markiert. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/format/audit.md) |
-| `text/regex` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/regex/audit.md) |
-| `text/tagged_literals` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/tagged_literals/audit.md) |
-| `text/numeric/decimal` | **partial** | §A `Int.neg`-Dispatch, danach die §B- / §C-Kaskade. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/decimal/audit.md) |
-| `text/numeric/bigint` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigint/audit.md) |
-| `text/numeric/bigdecimal` | **partial** | Konstruktoren und Vorzeichen-Guards halten; add / mul kaskadieren vom `bigint`-Abschluss. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigdecimal/audit.md) |
-| `text/numeric/rational` | **stable** | Kaskadiert vom `bigint`-Abschluss. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/rational/audit.md) |
-| `text/numeric/modular` | **stable** | Außerhalb der transitiven §A-Blockade. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/modular/audit.md) |
+| Untermodul | Status | Aktuelle Hinweise |
+|---|---|---|
+| `text/text` | **partial** | Die mount-gebundene Namensdisambiguierung zwischen `core.text.ParseError` und `core.cli.error.ParseError` bleibt im AOT-Benutzercode eingeschränkt. |
+| `text/char` | **partial** | Grundlegende Unicode-Klassifikation und -Kodierung bestehen unter dem Interpreter; kleinere Randfall-Regressionen werden weiter verfolgt. |
+| `text/case_fold` | **stable** | Vollständige Unicode-Case-Folding-Konformität besteht unter dem Interpreter. |
+| `text/builder` | **stable** | — |
+| `text/format` | **stable** | Verwendet explizite lokale Dereferenzierungsbindungen für `&Primitive`-Formatierungshelfer (siehe unten). |
+| `text/regex` | **stable** | — |
+| `text/tagged_literals` | **stable** | — |
+| `text/numeric/decimal` | **partial** | Arithmetische Negation und abhängige Operationen bleiben teilweise. |
+| `text/numeric/bigint` | **stable** | — |
+| `text/numeric/bigdecimal` | **partial** | Konstruktoren und Vorzeichen-Guards bestehen; Addition und Multiplikation bleiben teilweise. |
+| `text/numeric/rational` | **stable** | — |
+| `text/numeric/modular` | **stable** | — |
 
-### Offene Defekte mit höchster Hebelwirkung {#highest-leverage-open-defects}
+### Wesentliche Compiler- und Laufzeit-Einschränkungen {#highest-leverage-open-defects}
 
-Das Schließen des AOT-Mount-Scope-Defekts würde sich kaskadierend auf die verbleibenden
-Testlücken im AOT-Pfad auswirken:
+Zwei Compiler-Einschränkungen betreffen nachgelagerte Benutzer von `core.text`:
 
-| ID | Fläche | Geschätzter Aufwand | Entsperrte Tests |
-|---|---|---|---:|
-| §Y | AOT-Typprüfer berücksichtigt mount-gebundene Namen, sodass `core.text.ParseError` im Benutzercode Vorrang vor `core.cli.error.ParseError` hat | mittel (`crates/verum_types/src/infer/modules.rs`) | 1 + unbekannte weitere (AOT-Pfad) |
-| §H | Grundlegendes `(&Primitive).value_self_method()`-Auto-Deref in `compile_method_call` (Workaround in der Standardbibliothek gelandet; Codegen-Fix mit `@ignore` als `regression_h_ref_int_to_hex_auto_deref_pinned` markiert) | sitzungsübergreifend VBC (Verum Bytecode)-Codegen | 1 (und entfernt die Pflicht zur `let`-Bindungs-Dereferenzierungsdisziplin in der gesamten Standardbibliothek) |
-
-Die Interpreter-Kontrollen und verbleibenden Backend-Einschränkungen sind in
-[`core-tests/text/text/audit.md`](https://github.com/verum-lang/verum/tree/main/core-tests/text/text/audit.md) erfasst.
-Konsultieren Sie §Y für die Hypothese zum AOT-Mount-Scope und
-[`core-tests/text/format/audit.md`](https://github.com/verum-lang/verum/tree/main/core-tests/text/format/audit.md)
-§H für den Referenz-Auto-Dereferenzierungsdefekt. Die Bibliothek nutzt für Letzteres einen lokalen
-`let`-Bindungs-Workaround; das Compiler-Problem wird dadurch nicht geschlossen.
+| Bereich | Aktuelle Einschränkung |
+|---|---|
+| Mount-gebundene Namensauflösung in AOT | In nativen AOT-Builds kann ein unqualifiziertes `ParseError` im Benutzercode zwischen `core.text.ParseError` und `core.cli.error.ParseError` kollidieren; qualifizieren Sie den Pfad explizit, wenn beide Module eingebunden sind. |
+| Automatische Referenz-Dereferenzierung auf Primitiven | Der direkte Aufruf einer Value-Receiver-Methode auf einem `&Primitive`-Parameter (`value.to_hex()`) kann Referenz-Bits statt des dereferenzierten Skalars übergeben; `core.text.format` vermeidet dies durch explizite lokale Dereferenzierungsbindungen. |
 
 #### Formatierungsvertrag {#formatting-contract}
 
-Jede freie Funktion der Standardbibliothek der Form `public fn f(value: &Primitive)`,
-die eine Value-Self-Methode auf `value` aufruft, MUSS die Dereferenzierung
-über eine lokale Bindung materialisieren:
+Freie Funktionen der Standardbibliothek der Form `public fn f(value: &Primitive)`,
+die eine Value-Self-Methode auf `value` aufrufen, materialisieren die
+Dereferenzierung über eine lokale Bindung:
 
 ```verum
 public fn format_hex(value: &Int) -> Text {
@@ -1045,29 +1039,21 @@ public fn format_hex(value: &Int) -> Text {
 }
 ```
 
-Die bloße Form `value.to_hex()` übergibt stillschweigend die CBGR-Zeiger-Bits
-als `self: Int`-Argument (der Dispatcher behandelt das Referenzregister
-als Wertregister) und liefert Datenmüll — `format_hex(&255)`
-gab `"-6c00000002"` statt `"ff"` zurück. Die Kurzform `(*value).to_hex()`
-wird vom aktuellen Stufe-0-Codegen wieder in den Dispatch auf dem bloßen Empfänger gefaltet
-und überlebt NICHT. Ein Geschwistermuster ist bereits
-durch `format_lower_exp` / `format_upper_exp` etabliert (die `float_to_exp(*value, 6, false)` verwenden).
+Der direkte Aufruf `value.to_hex()` übergibt das CBGR-Referenzregister statt
+des dereferenzierten `Int`-Werts, und `(*value).to_hex()` wird im Interpreter
+wieder auf dieselbe Dispatch-Form zurückgefaltet. Das Materialisieren von
+`let v: Int = *value;` stellt sicher, dass der Skalarwert sauber übergeben wird
+(dasselbe Muster wie in `format_lower_exp` und `format_upper_exp` über
+`float_to_exp(*value, 6, false)`).
 
-#### Durch den §B-Abschluss verankerte Architekturregel {#architectural-rule-pinned-by-the-b-close}
+#### Methodendispatsch-Vertrag für Primitive {#architectural-rule-pinned-by-the-b-close}
 
-Jeder primitive Typ, der per NaN-Boxing auf eine `Value` fremder Art abgebildet wird (`Char →
-Int`, `Byte → Int`, `Float32 → Float`, …), MUSS einen `CallM`-Pfad-Intercept
-für jede Methode mit `&mut`-Argument registriert haben, deren Intrinsic-Opcode-Lowering
-an regulären benutzerseitigen Methodenaufrufstellen NICHT auslöst.
-Die Intrinsic-Pfade `CharSubOpcode` / `ByteSubOpcode` / … decken
-die inline-gelowerte Aufrufform (`@intrinsic("…")`-Deklarationen) ab, aber ein
-einfaches benutzerseitiges `ch.encode_utf8(...)` wird zu `CallM` gelowert, das nach
-der Laufzeitart des Empfängers geschlüsselt ist — und die Laufzeitart von `Char` ist `Int`.
-Ohne einen Intercept panikt jeder solche Aufruf mit „method '…' not
-found on receiver of runtime kind 'Int'“. Fixierung: Per `grep` jeden
-`<Foreign>SubOpcode::<Method>`-Arm in `crates/verum_vbc/src/interpreter/dispatch_table/handlers/`
-aufsuchen und sicherstellen, dass sein Gegenstück in der Intercept-Kette
-`method_dispatch::handle_call_method` sitzt.
+Primitive Typen, die dieselbe zugrunde liegende NaN-boxed-Laufzeitart teilen
+(`Char → Int`, `Byte → Int`, `Float32 → Float`), erfordern explizite
+Methodendispatsch-Handler für Methoden mit `&mut`-Argument, deren
+`@intrinsic("...")`-Lowering an gewöhnlichen benutzerseitigen Aufrufstellen
+nicht greift (wie `ch.encode_utf8(...)`), da der dynamische Methodendispatsch
+nach der Laufzeitart des Empfängers geschlüsselt ist.
 
 ## Siehe auch {#see-also}
 

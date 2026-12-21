@@ -4,7 +4,7 @@ title: テスト
 description: "Verum ドキュメント: テスト。"
 locale: "ja"
 canonicalId: "tooling/testing"
-canonicalSha256: "1268124608710bcd"
+canonicalSha256: "a5124c1bd5bb5acd"
 slug: "/ja/docs/tooling/testing"
 ---
 
@@ -142,7 +142,7 @@ test result: FAILED. 2 passed; 1 failed; 1 ignored; 4 total; finished in 4ms
 | `tap` | YAML エラーブロック付き TAP v13 — 従来型 CI メタランナー、Perl ツールチェーン、`prove`、および多くのエンタープライズダッシュボード。 |
 | `sarif` | SARIF 2.1.0 — GitHub Code Scanning アップロード、Azure DevOps セキュリティダッシュボード、静的解析集約パイプライン。 |
 
-実行されたテストは `outcome` と `duration_ms` を報告します。コンパイル拒否の場合、`outcome` は `compile-error` になります。その `error` にはコンパイラの理由が含まれ、利用可能な場合はソース診断コードとメッセージも含まれます。空でない場合、キャプチャされた `stdout` と `stderr` が出力されます。分離された AOT 失敗には、判明している場合テストプロセスの `exit_code` または Unix `signal` が含まれます。ネイティブのテストステータスを生成する前に失敗したワーカーは、自身の終了情報を報告します。
+実行されたテストは `outcome` と `duration_ms` を報告します。コンパイル拒否の場合、`outcome` は `compile-error` になります。その `error` にはコンパイラの理由が含まれ、利用可能な場合はソース診断コードとメッセージも含まれます。呼び出し可能な宣言が競合する場合（たとえば、テストファイルが `src/main.vr` で既に定義されているヘルパー関数を再宣言した場合）、`--interp` と `--aot` のどちらも、内部関数識別子を露出させることなく `pretty` 出力と `json` 出力の両方で双方の物理ソース位置 `file:line:column` を報告します。空でない場合、キャプチャされた `stdout` と `stderr` が出力されます。分離された AOT 失敗には、判明している場合テストプロセスの `exit_code` または Unix `signal` が含まれます。ネイティブのテストステータスを生成する前に失敗したワーカーは、自身の終了情報を報告します。
 
 例（抜粋）：
 

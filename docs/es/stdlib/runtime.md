@@ -19,7 +19,7 @@ status_defects:
     summary: "Medir el tiempo transcurrido durante una suspensión (sleep) no es fiable bajo el intérprete. Lea el reloj directamente en ambos extremos en su lugar."
 locale: "es"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "6676d643aa631629"
+canonicalSha256: "d31a429f205d533a"
 slug: "/es/docs/stdlib/runtime"
 ---
 
@@ -43,9 +43,8 @@ concretos.
 
 ## Resumen del estado de los submódulos {#submodule-status-overview}
 
-La tabla siguiente refleja los hallazgos de la auditoría por submódulo en
-`core-tests/runtime/<sub>/audit.md`. Haga clic en el enlace de auditoría de cada fila
-para consultar la lista completa de defectos abiertos y la clasificación de acciones diferidas.
+La tabla siguiente resume el estado de conformidad por submódulo en
+`core-tests/runtime/`.
 
 | Módulo | Estado | Notas |
 |---|---|---|
@@ -59,7 +58,7 @@ para consultar la lista completa de defectos abiertos y la clasificación de acc
 | `runtime.async_ops` | parcial | el tiempo transcurrido medido durante una suspensión no es fiable |
 | `runtime.ctx_bridge` | parcial | las escrituras paralelas en una misma ranura de contexto no son coherentes |
 | `runtime.pool` | parcial | envío y unión funcionan; la recuperación de un valor mediante un identificador está en desarrollo |
-| `runtime.thread` | parcial | los hilos nativos en macOS admiten creación, unión y desvinculación. El intérprete puede capturar su pila de llamadas y rechaza la creación de hilos nativos. |
+| `runtime.thread` | parcial | Acotado explícitamente a `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))` (FreeBSD queda excluido en el límite del módulo). Los hilos nativos en macOS admiten creación, unión y desvinculación; el intérprete captura su pila de llamadas y rechaza la creación de hilos nativos. |
 | `runtime.config` | parcial | dos rutas de visualización pendientes |
 | `runtime.stack_alloc` | parcial | Las asignaciones de pila, arena y pool se ejecutan en VBC compilado desde fuente y guardado; la búsqueda en archivo para métodos con genéricos constantes tiene una limitación aparte. |
 | `runtime.recovery` | parcial | una implementación externa de `Drop` sobre un guarda de ámbito no se ejecuta |
@@ -532,7 +531,10 @@ tareas. `RuntimeRecoveryStrategy` selecciona entre ellas.
 
 Hilos a nivel del sistema operativo. Disponibles únicamente en los perfiles que cuentan con
 hilos (`full`, `no_async`). Suspendidos en `single_thread`, `no_heap`,
-`embedded`.
+`embedded`. El módulo declara
+`@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))`
+como su límite de plataformas admitidas; FreeBSD queda excluido en el límite
+del módulo en lugar de recurrir a una implementación del host.
 
 En macOS, `ThreadId.current()` y `Thread.current_id()` devuelven el identificador del
 kernel Darwin para el hilo llamador. Ceder la ejecución conserva esa identidad.

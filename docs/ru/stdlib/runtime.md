@@ -19,7 +19,7 @@ status_defects:
     summary: "Измерение прошедшего времени через sleep ненадёжно в интерпретаторе. Считывайте часы напрямую по обе стороны ожидания."
 locale: "ru"
 canonicalId: "stdlib/runtime"
-canonicalSha256: "6676d643aa631629"
+canonicalSha256: "d31a429f205d533a"
 slug: "/ru/docs/stdlib/runtime"
 ---
 
@@ -43,9 +43,7 @@ slug: "/ru/docs/stdlib/runtime"
 
 ## Обзор статуса подмодулей {#submodule-status-overview}
 
-Таблица ниже отражает результаты аудита каждого подмодуля в
-`core-tests/runtime/<sub>/audit.md`. Переходите по ссылке аудита в каждой строке,
-чтобы увидеть полный список открытых дефектов и ранжирование отложенных действий.
+Таблица ниже суммирует статус соответствия подмодулей в `core-tests/runtime/`.
 
 | Модуль | Статус | Примечания |
 |---|---|---|
@@ -59,7 +57,7 @@ slug: "/ru/docs/stdlib/runtime"
 | `runtime.async_ops` | partial | прошедшее время, измеренное через sleep, ненадёжно |
 | `runtime.ctx_bridge` | partial | параллельная запись в один слот контекста не когерентна |
 | `runtime.pool` | partial | отправка и join работают; получение значения через дескриптор дорабатывается |
-| `runtime.thread` | partial | нативные потоки macOS поддерживают spawn, join и detach. Интерпретатор умеет захватывать стек вызовов и отклоняет создание нативных потоков. |
+| `runtime.thread` | partial | Явно ограничено границей `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))` (FreeBSD исключена на границе модуля). Нативные потоки macOS поддерживают spawn, join и detach; интерпретатор умеет захватывать стек вызовов и отклоняет создание нативных потоков. |
 | `runtime.config` | partial | два пути отображения ожидают реализации |
 | `runtime.stack_alloc` | partial | Стековые, аренные и пуловые аллокации работают в скомпилированном из исходников и сохранённом VBC (байткоде Verum); поиск в архиве для методов с const-generic имеет отдельное ограничение. |
 | `runtime.recovery` | partial | внешняя реализация `Drop` на страже области видимости (scope guard) не выполняется |
@@ -534,7 +532,10 @@ public type CircuitBreakerError<E> is
 
 Потоки уровня ОС. Доступны только в профилях, поддерживающих многопоточность
 (`full`, `no_async`). Отключены в `single_thread`, `no_heap`,
-`embedded`.
+`embedded`. Модуль объявляет
+`@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))`
+в качестве поддерживаемой платформенной границы; FreeBSD исключена на границе
+модуля, вместо отката к реализации хоста.
 
 На macOS `ThreadId.current()` и `Thread.current_id()` возвращают идентификатор ядра
 Darwin для вызывающего потока. Передача управления (`yield`) сохраняет эту идентичность.

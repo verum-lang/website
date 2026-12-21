@@ -4,7 +4,7 @@ title: Pruebas
 description: "Documentación de Verum: Pruebas."
 locale: "es"
 canonicalId: "tooling/testing"
-canonicalSha256: "1268124608710bcd"
+canonicalSha256: "a5124c1bd5bb5acd"
 slug: "/es/docs/tooling/testing"
 ---
 
@@ -197,10 +197,15 @@ analizable:
 Una prueba ejecutada informa su `outcome` y `duration_ms`. Un rechazo de
 compilación tiene outcome `compile-error`. Su campo `error` contiene el motivo
 del compilador, incluidos códigos de diagnóstico y mensajes de origen cuando
-están disponibles. Se incluyen `stdout` y `stderr` capturados cuando no están
-vacíos. Un fallo aislado en AOT incluye `exit_code` o la `signal` Unix del
-proceso de prueba cuando se conoce. Un trabajador que falla antes de producir
-un estado de prueba nativo informa su propia terminación.
+están disponibles. Para declaraciones invocables en conflicto (por ejemplo,
+cuando un archivo de prueba vuelve a declarar una función auxiliar ya definida
+en `src/main.vr`), tanto `--interp` como `--aot` informan ambas ubicaciones
+físicas `file:line:column` tanto en la salida `pretty` como en `json`, sin
+exponer identificadores internos de función. Se incluyen `stdout` y `stderr`
+capturados cuando no están vacíos. Un fallo aislado en AOT incluye `exit_code`
+o la `signal` Unix del proceso de prueba cuando se conoce. Un trabajador que
+falla antes de producir un estado de prueba nativo informa su propia
+terminación.
 
 Ejemplo (abreviado):
 

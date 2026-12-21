@@ -5,7 +5,7 @@ description: "Duration、Instant、SystemTime、Interval — 単調増加時刻�
 status: partial
 locale: "ja"
 canonicalId: "stdlib/time"
-canonicalSha256: "68a27c2fe22d9018"
+canonicalSha256: "10476b3a9e632421"
 slug: "/ja/docs/stdlib/time"
 ---
 
@@ -30,7 +30,7 @@ slug: "/ja/docs/stdlib/time"
 
 各 `core.time.*` モジュールは明示的な適合性ステータスを持ちます — [`core.base`](./base.md#module-status) や
 [`core.collections`](./collections.md#module-status) と同じ契約です。ステータス行は、
-Tier 0（インタプリタ）および Tier 2（AOT）の両方で `core-tests/time/<module>/` によって
+Tier 0（インタプリタ）および Tier 1（AOT）の両方で `core-tests/time/<module>/` によって
 実行されたモジュールの公開 API に対する真理値表です。ティア間の不一致はそれ自体がテスト失敗となります。
 
 | ステータス | 意味 |
@@ -45,13 +45,13 @@ Tier 0（インタプリタ）および Tier 2（AOT）の両方で `core-tests/
 | モジュール | ステータス | 適合性スイート |
 |---|---|---|
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) — レコードベースのコンストラクタ／アクセサ、符号付き分解、負の値の Debug 出力、および `Int.MIN × -1` 乗算ガードにはリグレッションカバレッジがあります。レコードのソートとテストパイプラインの `d / Int` は既知の制限として固定されたままです。より広範なネイティブ再検証は保留中です。 |
-| `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — インタプリタでグリーン、AOT でもスイートの大半がパスします（わずかな残余があり、ユニットサブスイートの再実行は 34/34 です — 残りの失敗は値の欠陥ではなく layer-4 コンパイルクラッシュのフレイキーな挙動であり、歴史的なエラーパスのペアはテキスト不要の妥当性契約に至る 4 つの積み重ね修正によってクローズ済みです）。 |
+| `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — インタプリタで通過し、人間可読および ISO 8601 形式の時間長パースと構造化エラーパスをカバーしています。より広範な AOT パリティ検証は引き続き追跡中です。 |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` と `Time.monotonic` は `core.intrinsics.runtime.time.monotonic_nanos` を使用します。符号付き算術とレコードのラウンドトリップには重点的なコントロールがあり、レコードのソートは引き続き固定されています。クロックはプロセス相対であるため、減算コントロールはゼロから離れた値で開始する必要があります。 |
-| `system_time.vr`    | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — インタプリタ 55/56（1 件の失敗はソートピン）。キャリー正規化された符号付き `checked_add`/`checked_sub`（修正前は負の時間長に対して `nanos ∈ [0,1e9)` 不変条件が偶然保たれていただけでした）、**符号付きタイムライン意味論** — `Maybe.None` は Int64 オーバーフローのみを通知し、エポック前の結果も有効です（`from_timestamp(-100)` と一貫）。`from_timestamp_millis` は負の入力をフロア正規化します。`regression_test.vr §B–§D` で固定済み。 |
+| `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — `nanos ∈ [0, 1e9)` を維持するキャリー正規化済み符号付き `checked_add`/`checked_sub`、`Maybe.None` が `Int64` オーバーフローを示す一方でエポック前のタイムスタンプも有効とする符号付きタイムライン意味論（`from_timestamp(-100)` と一貫）、および `from_timestamp_millis` での負入力のフロア正規化を備えます。レコードのソートは既知の制限事項のままです。 |
 | `interval.vr` | **stable** | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — インタプリタカバレッジにはブロッキング `tick()` の統合と負の周期クランプが含まれます。ライブ非同期ポーリングには別途エグゼキュータカバレッジが必要です。 |
-| `rfc3339.vr`        | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — インタプリタでグリーン。**1970 年以前のフォーマットを修正済み**（切り捨て→ユークリッド日分割；修正前は `format_utc(-1)` が "1970-01-01T00:00:01Z" を出力していました）およびラウンドトリップを固定済み（`regression_test.vr §E`）。オフセットのユニットテスト自体に欠陥があったため（エポック基準の期待値を持つ 2026 年の日付）、修正済みです。 |
-| `cron.vr`           | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — `decompose` のフロア意味論およびエポック前の瞬間に対する分アライメントを含め、全スイートがインタプリタでパスします。 |
-| `julian.vr`         | **partial** | [core-tests/time/julian](https://github.com/verum-lang/verum/tree/main/core-tests/time/julian) — インタプリタでグリーン、AOT でも 1 件を除きすべてパスします — バイトスライス走査を含まない純粋な Int/Float 演算であるため、同ファミリー内で最良の状態です。 |
+| `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — インタプリタカバレッジには UTC およびオフセット形式のフォーマット、1970 年以前のユークリッド日分割、およびラウンドトリップパースが含まれます。 |
+| `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — インタプリタカバレッジには `decompose` のフロア意味論とエポック前の瞬間に対する分アライメントが含まれます。 |
+| `julian.vr` | **partial** | [core-tests/time/julian](https://github.com/verum-lang/verum/tree/main/core-tests/time/julian) — 純粋な `Int`/`Float` カレンダー変換はインタプリタで通過し、AOT でもほぼすべてのケースをカバーします。 |
 | `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — 重点的なインタプリタコントロールが負のスリープ時間長、ライブクロックのコンストラクタ／アクセサのラウンドトリップ、monotonic/Instant のブラケット、および `Interval.tick()` のブロッキング、ミス周期、ゼロ周期の挙動をカバーしています。 |
 
 インタプリタカバレッジとネイティブカバレッジは別個です。各モジュールの監査には、
@@ -60,8 +60,8 @@ Tier 0（インタプリタ）および Tier 2（AOT）の両方で `core-tests/
 `complete` への昇格には、[ステータス規約](./status-convention.md)で定義されたカバレッジが必要です。
 
 ステータステーブルはファイルの `lifecycle` アノテーションではなく、実行時の真実を表します。
-`lifecycle: Lifecycle.Theorem("v0.1")` は*仕様*のライフサイクル（契約が約束するもの）であり、
-上記のテーブルは*実装*のライフサイクル（ランタイムが現在提供しているもの）です。
+`@arch_module(...)` の `lifecycle: Lifecycle.Definition` はソースモジュールのライフサイクル宣言であり、
+上記のテーブルはランタイムが現在提供している内容を記録しています。
 両者が乖離する場合、呼び出し元にとってはテーブルが信頼できる情報源となります。
 
 ---
@@ -465,19 +465,19 @@ public fn julian_from_mjd(mjd: Float64) -> Float64;
 
 ---
 
-## 未解決の欠陥 {#open-defects}
+## 既知の制限事項 {#open-defects}
 
 `Duration` は符号付きです：`Duration.nanos(-1).as_nanos()` と
 `Duration.from_nanos(-1).as_nanos()` はどちらも `-1` を返し、
 `duration_parse.parse(&Text.from("-15m"))` は負の時間幅を受理します。
-`duration_since` は Int64 ナノ秒の範囲を超えると結果をラップするのではなく
+`duration_since` は `Int64` ナノ秒の範囲を超えると結果をラップするのではなく
 `Overflow` を報告します。残りの制限事項は以下の通りです。
 
-| ID | モジュール | 対象範囲 | 解決方針 |
-|---|---|---|---|
-| `cron §A` | `cron.vr` | vixie-cron 拡張（`@hourly`/`W`/`L`/`#n`）のサポートなし。 | 文書化済みの機能ギャップ。想定される形状は `extensions: bool` コンストラクタフラグです。 |
-| `rfc3339 §A/§B/§C` | `rfc3339.vr` | 空の小数部 / 10 桁以上の切り捨て / 範囲外オフセットのピンが欠如。 | これら 3 ケースのピンと境界ガードを追加します。 |
-| `interval §A/§B` | `interval.vr` | ブロッキング `Interval.tick()` と `AsyncInterval.poll_next` のライブポールテストが `@slow` マーカーとエグゼキュータハーネスでゲートされています。 | エグゼキュータハーネスが実装され次第 `vcs/specs/L2-standard/async/` にピンを配置します。 |
+| モジュール | 現在の制限事項 | 注記 |
+|---|---|---|
+| `cron.vr` | vixie-cron 拡張（`@hourly`/`W`/`L`/`#n`）のサポートはありません。 | 標準の 5 フィールド POSIX crontab 式のみがパースされます。 |
+| `rfc3339.vr` | 空の小数部、10 桁以上の小数切り捨て、および範囲外オフセットの境界チェックは部分的です。 | 厳格な拒否が必要な場合は、境界で信頼できない入力を検証してください。 |
+| `interval.vr` | `AsyncInterval.poll_next` のライブ非同期ポーリングにはアクティブな非同期エグゼキュータが必要です。 | ブロッキング `Interval.tick()` はインタプリタ上で直接カバーされています。 |
 
 ## 関連項目 {#see-also}
 

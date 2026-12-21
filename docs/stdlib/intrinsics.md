@@ -911,7 +911,12 @@ Pass these to `tensor_new` / `tensor_fill` / `tensor_from_slice` /
 
 Reads (`tensor_get_scalar → Float`) and writes (`tensor_set_scalar`,
 fills, `from_slice` copies) are **dtype-converting** in both
-directions, including F32 and integer tensors.
+directions, including F32 and integer tensors. Native tensor allocation,
+slice initialization, and deallocation (`verum_tensor_free`) compute
+backing-buffer byte sizes from the stored `u8` `dtype` in the tensor
+header (`16` bytes per element for `DTYPE_COMPLEX128`, `8` bytes per
+element for scalar dtypes) so allocation and deallocation widths always
+match.
 
 ### Op-code tables
 

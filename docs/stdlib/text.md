@@ -418,8 +418,10 @@ s += "!";                                      // via AddAssign
 - **Literal storage is shared** — `truncate` creates owned storage before
   shortening a literal-backed value. It preserves UTF-8 character boundaries
   and rejects negative lengths. `clear` uses the same truncation operation.
-- **Inserting / popping on a mutable Text invokes `&mut Char` deref** —
-  see `core-tests/text/char/audit.md §A` for the active defect class.
+- **Inserting / popping on a mutable Text** — character insertion and
+  removal methods involving `&mut Char` dereferencing have known limitations
+  on some dispatch paths; prefer `TextBuilder` or slice-based construction
+  when building strings incrementally.
 
 ### Error types
 
@@ -991,48 +993,39 @@ fn word_freq(text: &Text) -> Map<Text, Int> {
 }
 ```
 
-## Conformance & defects
+## Conformance and known limitations {#conformance-defects}
 
-The `core-tests/text/` suite pins the contract; each submodule has its
-own `audit.md` cataloguing open defects + drift surfaces.
+The `core-tests/text/` suite pins the contract across each submodule:
 
-| Submodule | Status | What gates it | Audit |
-|---|---|---|---|
-| `text/text` | **partial** | §Y remains open at Tier 1. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/text/audit.md) |
-| `text/char` | **partial** | Two minor `@ignore` pins — the §B residual and the §D probe. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/char/audit.md) |
-| `text/case_fold` | **stable** | Green outside the upstream `Text.eq` cascade. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/case_fold/audit.md) |
-| `text/builder` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/builder/audit.md) |
-| `text/format` | **stable** | The audit describes the §H workaround; the corresponding codegen regression remains `@ignore`d. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/format/audit.md) |
-| `text/regex` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/regex/audit.md) |
-| `text/tagged_literals` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/tagged_literals/audit.md) |
-| `text/numeric/decimal` | **partial** | §A `Int.neg` dispatch, then the §B / §C cascade. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/decimal/audit.md) |
-| `text/numeric/bigint` | **stable** | — | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigint/audit.md) |
-| `text/numeric/bigdecimal` | **partial** | Constructors and sign guards hold; add / mul cascade from the bigint close. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/bigdecimal/audit.md) |
-| `text/numeric/rational` | **stable** | Cascading from the bigint close. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/rational/audit.md) |
-| `text/numeric/modular` | **stable** | Outside the §A transitive block. | [audit.md](https://github.com/verum-lang/verum/tree/main/core-tests/text/numeric/modular/audit.md) |
+| Submodule | Status | Current notes |
+|---|---|---|
+| `text/text` | **partial** | Mount-scoped name disambiguation for `core.text.ParseError` vs `core.cli.error.ParseError` remains limited in AOT user code. |
+| `text/char` | **partial** | Core Unicode classification and encoding pass under the interpreter; minor edge-case regressions remain tracked. |
+| `text/case_fold` | **stable** | Full Unicode case-folding conformance passes under the interpreter. |
+| `text/builder` | **stable** | — |
+| `text/format` | **stable** | Uses explicit local dereference bindings for `&Primitive` formatting helpers (see below). |
+| `text/regex` | **stable** | — |
+| `text/tagged_literals` | **stable** | — |
+| `text/numeric/decimal` | **partial** | Arithmetic negation and dependent operations remain partial. |
+| `text/numeric/bigint` | **stable** | — |
+| `text/numeric/bigdecimal` | **partial** | Constructors and sign guards pass; addition and multiplication remain partial. |
+| `text/numeric/rational` | **stable** | — |
+| `text/numeric/modular` | **stable** | — |
 
-### Highest-leverage open defects
+### Key compiler and runtime limitations {#highest-leverage-open-defects}
 
-Closing the AOT mount-scope defect would cascade through the remaining
-test gaps on the AOT path:
+Two compiler-level limitations affect downstream `core.text` users:
 
-| ID | Surface | Estimated effort | Tests unblocked |
-|---|---|---|---:|
-| §Y | AOT typechecker honours mount-scoped names so `core.text.ParseError` wins over `core.cli.error.ParseError` in user code | medium (`crates/verum_types/src/infer/modules.rs`) | 1 + unknown others (AOT path) |
-| §H | Fundamental `(&Primitive).value_self_method()` auto-deref in `compile_method_call` (workaround landed in stdlib; codegen fix `@ignore`d as `regression_h_ref_int_to_hex_auto_deref_pinned`) | multi-session VBC codegen | 1 (and removes the let-binding-deref discipline obligation across the stdlib) |
+| Area | Current limitation |
+|---|---|
+| AOT mount-scoped name resolution | In native AOT builds, unqualified `ParseError` in user code can collide between `core.text.ParseError` and `core.cli.error.ParseError`; qualify the path explicitly when both modules are mounted. |
+| Reference auto-dereference on primitives | Calling a value-receiver method directly on a `&Primitive` parameter (`value.to_hex()`) can pass reference bits instead of the dereferenced scalar; `core.text.format` avoids this via explicit local dereference bindings. |
 
-The interpreter controls and remaining backend limitations are recorded in
-[`core-tests/text/text/audit.md`](https://github.com/verum-lang/verum/tree/main/core-tests/text/text/audit.md).
-Consult §Y for the AOT mount-scope hypothesis and
-[`core-tests/text/format/audit.md`](https://github.com/verum-lang/verum/tree/main/core-tests/text/format/audit.md)
-§H for the reference auto-dereference defect. The library uses a local
-let-binding workaround for the latter; that does not close the compiler issue.
+#### Formatting contract {#formatting-contract}
 
-#### Formatting contract
-
-Every stdlib free function of shape `public fn f(value: &Primitive)`
-that calls a value-self method on `value` MUST materialise the deref
-via local binding:
+Standard-library free functions of shape `public fn f(value: &Primitive)` that
+call a value-self method on `value` materialise the dereference through a
+local binding:
 
 ```verum
 public fn format_hex(value: &Int) -> Text {
@@ -1041,30 +1034,19 @@ public fn format_hex(value: &Int) -> Text {
 }
 ```
 
-The bare `value.to_hex()` form silently passes the CBGR pointer bits
-as the `self: Int` arg (the dispatcher treats the reference register
-as the value register) and produces garbage — `format_hex(&255)`
-returned `"-6c00000002"` instead of `"ff"`.  The `(*value).to_hex()`
-shorthand is folded back into the bare-receiver dispatch by current
-Tier-0 codegen and does NOT survive.  Sibling pattern already
-established by `format_lower_exp` / `format_upper_exp` (which use
-`float_to_exp(*value, 6, false)`).
+Calling `value.to_hex()` directly passes the CBGR reference register rather
+than the dereferenced `Int` value, and `(*value).to_hex()` folds back into
+the same dispatch form in the interpreter. Materialising `let v: Int = *value;`
+ensures the scalar value is passed cleanly (the same pattern used by
+`format_lower_exp` and `format_upper_exp` via `float_to_exp(*value, 6, false)`).
 
-#### Architectural rule pinned by the §B close
+#### Primitive method dispatch contract {#architectural-rule-pinned-by-the-b-close}
 
-Every primitive type that NaN-boxes to a foreign-kind `Value` (`Char →
-Int`, `Byte → Int`, `Float32 → Float`, …) MUST have a `CallM`-path
-intercept registered for every `&mut`-arg method whose intrinsic-
-opcode lowering does NOT fire from regular user-side method-call
-sites.  The CharSubOpcode / ByteSubOpcode / … intrinsic paths cover
-the inline-lowered call shape (`@intrinsic("…")` declarations), but
-plain user-side `ch.encode_utf8(...)` lowers to CallM, which is keyed
-on the receiver's runtime kind — and Char's runtime kind is Int.
-Without an intercept, every such call panics with "method '…' not
-found on receiver of runtime kind 'Int'".  Pin: grep for every
-`<Foreign>SubOpcode::<Method>` arm in `crates/verum_vbc/src/interpreter/dispatch_table/handlers/`
-and ensure its sibling sits in the `method_dispatch::handle_call_method`
-intercept chain.
+Primitive types that share an underlying NaN-boxed runtime kind (`Char → Int`,
+`Byte → Int`, `Float32 → Float`) require explicit method-dispatch handlers for
+`&mut`-argument methods whose `@intrinsic("...")` lowering does not trigger at
+ordinary user method-call sites (such as `ch.encode_utf8(...)`), because
+dynamic method dispatch keys on the receiver's runtime kind.
 
 ## See also
 

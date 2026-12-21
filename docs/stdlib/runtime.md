@@ -39,9 +39,8 @@ types.
 
 ## Submodule status overview
 
-The table below mirrors the per-submodule audit findings at
-`core-tests/runtime/<sub>/audit.md`. Click each row's audit link
-for the full open-defects list + deferred-action ranking.
+The table below summarizes per-submodule conformance status across
+`core-tests/runtime/`.
 
 | Module | Status | Notes |
 |---|---|---|
@@ -55,7 +54,7 @@ for the full open-defects list + deferred-action ranking.
 | `runtime.async_ops` | partial | elapsed time measured across a sleep is unreliable |
 | `runtime.ctx_bridge` | partial | parallel writes to one context slot are not coherent |
 | `runtime.pool` | partial | submit and join run; retrieving a value through a handle is being filled in |
-| `runtime.thread` | partial | macOS native threads support spawn, join and detach. The interpreter can capture its call stack and refuses native thread creation. |
+| `runtime.thread` | partial | Explicitly scoped to `@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))` (FreeBSD is excluded at the module boundary). macOS native threads support spawn, join and detach; the interpreter captures its call stack and refuses native thread creation. |
 | `runtime.config` | partial | two display paths pending |
 | `runtime.stack_alloc` | partial | Stack, arena and pool allocations run in source-compiled and saved VBC; archive lookup for const-generic methods has a separate limitation. |
 | `runtime.recovery` | partial | a foreign `Drop` implementation on a scope guard is not run |
@@ -529,7 +528,10 @@ tasks. `RuntimeRecoveryStrategy` selects between them.
 
 OS-level threads. Available only on profiles that have threading
 (`full`, `no_async`). Suspended on `single_thread`, `no_heap`,
-`embedded`.
+`embedded`. The module declares
+`@cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))`
+as its supported platform boundary; FreeBSD is excluded at the module
+boundary rather than falling back to a host implementation.
 
 On macOS, `ThreadId.current()` and `Thread.current_id()` return the Darwin
 kernel identifier for the calling thread. Yielding preserves that identity.

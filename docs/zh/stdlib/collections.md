@@ -5,7 +5,7 @@ description: "List、Map、Set、Deque、BinaryHeap、BTreeMap、BTreeSet ——
 status: partial
 locale: "zh"
 canonicalId: "stdlib/collections"
-canonicalSha256: "5efe4bc0ba7cdcf8"
+canonicalSha256: "ba8b623d61a1dbc9"
 slug: "/zh/docs/stdlib/collections"
 ---
 
@@ -44,8 +44,8 @@ slug: "/zh/docs/stdlib/collections"
 | `map.vr` | **partial** | [core-tests/collections/map](https://github.com/verum-lang/verum/tree/main/core-tests/collections/map) —— 解释器覆盖范围包括查找、插入、移除以及通过 `get_mut` 进行可变修改。Entry 操作、迭代器辅助方法与映射复制尚不完整。参见 [Map 支持情况](#map-support)。解释器结果并不代表已建立原生支持。 |
 | `set.vr` | **partial** | [core-tests/collections/set](https://github.com/verum-lang/verum/tree/main/core-tests/collections/set) —— 包含单元测试、属性测试、集成测试与固定的回归测试。`Set.insert` 返回 `Bool`；`Set.union` 与 `Set.intersection` 会自动解引用 CBGR（基于能力与代际的引用）引用查找键。 |
 | `multiset.vr` | **partial** | [core-tests/collections/multiset](https://github.com/verum-lang/verum/tree/main/core-tests/collections/multiset) —— 构造器、借用查询、计数代数以及中断保留（interrupted retention）在解释器中通过。原生环境下对仿射键重复插入可能会报告错误的计数。[Multiset](#multiset-hash-bag-with-multiplicities)。 |
-| `deque.vr` | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) —— 活跃一致性测试套件在解释器下全部通过。已新增第 8–14 节（`get` / 环形回绕后的 `get_mut` / `contains` / 清空后重新填充 / `with_capacity` / 单元素边界情况 / 连续 `push_front` / 耗尽至空后再填充 / 交替压入弹出）。标准库类型声明字段顺序与运行时拦截分配相匹配。 |
-| `heap.vr` | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) —— 构造、所有变体的 `push_pop` 与 `replace`、`try_push`、单元素、正反序插入、重复元素、列表转换、`clear` 以及批量耗尽（bulk drain）均已覆盖。内部实现已从裸指针读取迁移至安全的索引访问器。 |
+| `deque.vr` | **partial** | [core-tests/collections/deque](https://github.com/verum-lang/verum/tree/main/core-tests/collections/deque) —— 解释器覆盖范围包括 `get`、环形回绕时的 `get_mut`、`contains`、`clear` 后重新填充、`with_capacity`、单元素边界情况、连续 `push_front`、耗尽至空后再填充以及交替压入/弹出。 |
+| `heap.vr` | **partial** | [core-tests/collections/heap](https://github.com/verum-lang/verum/tree/main/core-tests/collections/heap) —— 基于安全的索引访问器覆盖了构造、各变体的 `push_pop` 与 `replace`、`try_push`、单元素、正反序插入、重复元素、列表转换、`clear` 以及批量耗尽。 |
 | `btree.vr` | partial | 解释器支持已填充映射上的插入、可变查找与移除。测试覆盖根节点分裂、合并以及用户定义键的排序。[B 树测试](https://github.com/verum-lang/verum/tree/main/core-tests/collections/btree) |
 | `slice.vr` | **partial** | [core-tests/collections/slice](https://github.com/verum-lang/verum/tree/main/core-tests/collections/slice) —— 借用访问、按键搜索、仿射元素的稳定排序、连续分块（chunks），以及窗口（window）与分割（split）迭代器的首个结果在解释器中均已覆盖。[切片工具](#slice-utilities-slice-vr) |
 | `lru.vr` | **partial** | [core-tests/collections/lru](https://github.com/verum-lang/verum/tree/main/core-tests/collections/lru) —— 最近使用顺序、冲突以及拥有所有权的替换值在解释器中均已覆盖。[缓存](#caches) |
@@ -987,21 +987,17 @@ let recent_total: Float = last_minute.iter().map(|m| m.value).sum();
 
 ## 切片工具（`slice.vr`） {#slice-utilities-slice-vr}
 
-> **状态：regression-only。**
-> `&[T]` 在源码层面是“连续一段 `T` 的借用视图”类型，但在 VBC（Verum 字节码）运行时中，切片接收者携带的是 `List` 类型标识，因此声明在 `implement<T> [T] { ... }` 中、却未**同时**存在于 `List<T>` 上的方法会通过 `CallM` 分派并因 `method 'List.<name>' not found` 而触发 panic。目前可用的接口 —— 即在 `List<T>` 上有并行实现的方法 —— 已在 `--interp` 下通过一致性测试：
+> **状态：partial。**
+> `&[T]` 在源码层面表示对连续一段 `T` 的借用视图，但在 VBC 运行时中，切片接收者与 `List` 共享运行时种类，因此声明在 `implement<T> [T] { ... }` 中、但未同时存在于 `List<T>` 上的方法会通过 `CallM` 分派，并可能因 `method 'List.<name>' not found` 失败。在 `List<T>` 上具有并行实现的方法已在 `--interp` 下通过一致性测试：
 >
 > | 方法 | 一致性 |
 > |---|---|
-> | `len`, `is_empty`, `first`, `last`, `get` | 通过（green） |
-> | `slice(a,b)`, `slice_from`, `slice_to`, `split_at` | 通过（green） |
-> | `min`, `max`, `contains` | 通过（green） |
-> | `iter()` → `SliceIter.next()` | 通过（green） |
+> | `len`, `is_empty`, `first`, `last`, `get` | 支持 |
+> | `slice(a,b)`, `slice_from`, `slice_to`, `split_at` | 支持 |
+> | `min`, `max`, `contains` | 支持 |
+> | `iter()` → `SliceIter.next()` | 支持 |
 >
-> 仅属于切片的方法接口 —— `eq_slice`、`cmp_slice`、`to_list`、
-> `binary_search`、`partition_point`、`position` / `rposition`、
-> `is_sorted`、`starts_with` / `ends_with` ——
-> 受限于尚未落地的架构修复：需为 `&[T]` 赋予独立的运行时种类（或让代码生成在接收者静态类型为 `&[T]` 时发射 `Call(Slice.<m>_fid)` 而非 `CallM`）。
-> 相关缺陷固定于 `core-tests/collections/slice/regression_test.vr` §A–§E。
+> 仅属于切片的方法（`eq_slice`、`cmp_slice`、`to_list`、`binary_search`、`partition_point`、`position` / `rposition`、`is_sorted`、`starts_with` / `ends_with`）在 `&[T]` 于所有调用点获得专用切片方法分派之前仍存在限制。
 
 `&[T]` 是表示“连续一段 `T` 的借用视图”的共享类型。在合理之处，所有集合的 `.iter()` 与索引操作都会产出切片。
 

@@ -5,7 +5,7 @@ description: "Más de 700 intrínsecos del compilador: aritmética, operaciones 
 status: partial
 locale: "es"
 canonicalId: "stdlib/intrinsics"
-canonicalSha256: "c0afb0542a7c3a35"
+canonicalSha256: "3fa55256af9a60f1"
 slug: "/es/docs/stdlib/intrinsics"
 ---
 
@@ -920,7 +920,12 @@ Pase estas constantes a `tensor_new` / `tensor_fill` / `tensor_from_slice` /
 
 Las lecturas (`tensor_get_scalar → Float`) y escrituras (`tensor_set_scalar`,
 rellenos, copias `from_slice`) **convierten el tipo de datos** en ambas
-direcciones, incluidos los tensores F32 y enteros.
+direcciones, incluidos los tensores F32 y enteros. La asignación nativa de
+tensores, la inicialización desde slices y la liberación (`verum_tensor_free`)
+calculan el tamaño en bytes del búfer de respaldo a partir del `dtype` `u8`
+almacenado en la cabecera del tensor (`16` bytes por elemento para
+`DTYPE_COMPLEX128` y `8` bytes por elemento para los tipos escalares), de modo
+que los anchos de asignación y liberación siempre coinciden.
 
 ### Tablas de códigos de operación {#op-code-tables}
 

@@ -5,7 +5,7 @@ description: "Duration, Instant, SystemTime, Interval — monotone Zeit und Echt
 status: partial
 locale: "de"
 canonicalId: "stdlib/time"
-canonicalSha256: "68a27c2fe22d9018"
+canonicalSha256: "10476b3a9e632421"
 slug: "/de/docs/stdlib/time"
 ---
 
@@ -33,7 +33,7 @@ Vertrag wie bei [`core.base`](./base.md#module-status) und
 [`core.collections`](./collections.md#module-status). Die Statuszeile ist die
 Wahrheitstabelle über die öffentliche API des Moduls, getestet durch
 `core-tests/time/<module>/` sowohl unter Stufe 0 (Interpreter) als auch
-Stufe 2 (AOT). Abweichungen zwischen den Stufen gelten selbst als Testfehler.
+Stufe 1 (AOT). Abweichungen zwischen den Stufen gelten selbst als Testfehler.
 
 | Status | Bedeutung |
 |---|---|
@@ -47,13 +47,13 @@ Stufe 2 (AOT). Abweichungen zwischen den Stufen gelten selbst als Testfehler.
 | Modul | Status | Konformitätssuite |
 |---|---|---|
 | `duration.vr` | **partial** | [core-tests/time/duration](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration) — Record-basierte Konstruktoren/Accessoren, vorzeichenbehaftete Zerlegung, negative Debug-Ausgabe und der Multiplikationsschutz `Int.MIN × -1` verfügen über Regressionsabdeckung. Das Sortieren von Records und `d / Int` in der Test-Pipeline bleiben bekannte Einschränkungen. Eine breitere native Revalidierung steht noch aus. |
-| `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — grün im Interpreter; AOT besteht den Großteil der Suite (ein kleiner Rest verbleibt; die Unit-Teilsuite läuft wiederholbar zu 34/34 durch — verbleibende Fehlschläge stammen vom Layer-4-Compile-Crash-Flake, nicht von Wertdefekten; das historische Fehlerpfad-Paar ist über vier gestapelte Korrekturen bis hin zum textfreien Plausibilitätsvertrag GESCHLOSSEN). |
+| `duration_parse.vr` | **stable** | [core-tests/time/duration_parse](https://github.com/verum-lang/verum/tree/main/core-tests/time/duration_parse) — besteht unter dem Interpreter und deckt menschenlesbares sowie ISO-8601-Dauer-Parsing samt strukturierter Fehlerpfade ab; eine breitere AOT-Paritätsvalidierung wird weiter verfolgt. |
 | `instant.vr` | **unverified** | [core-tests/time/instant](https://github.com/verum-lang/verum/tree/main/core-tests/time/instant) — `Instant.now` und `Time.monotonic` nutzen `core.intrinsics.runtime.time.monotonic_nanos`. Vorzeichenbehaftete Arithmetik und Record-Roundtrips verfügen über gezielte Kontrollen; das Sortieren von Records bleibt eingeschränkt. Die Uhr ist prozessrelativ, daher müssen Subtraktionskontrollen abseits von Null starten. |
-| `system_time.vr`    | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — Interpreter 55/56 (1 rot = Sortier-Pin). Übertragsnormalisiertes vorzeichenbehaftetes `checked_add`/`checked_sub` (die Invariante `nanos ∈ [0,1e9)` galt vor dem Fix für negative Zeitspannen nur zufällig); **vorzeichenbehaftete Zeitachsen-Semantik** — `Maybe.None` signalisiert ausschließlich Int64-Überlauf, Ergebnisse vor der Epoche sind gültig (konsistent mit `from_timestamp(-100)`); `from_timestamp_millis` normalisiert negative Eingaben per Abrundung (`floor`). Abgesichert in `regression_test.vr §B–§D`. |
+| `system_time.vr` | **stable** | [core-tests/time/system_time](https://github.com/verum-lang/verum/tree/main/core-tests/time/system_time) — übertragsnormalisiertes vorzeichenbehaftetes `checked_add`/`checked_sub` mit Erhalt von `nanos ∈ [0, 1e9)`, vorzeichenbehaftete Zeitachsen-Semantik, bei der `Maybe.None` einen `Int64`-Überlauf signalisiert während Zeitstempel vor der Epoche gültig bleiben (konsistent mit `from_timestamp(-100)`), sowie per Abrundung (`floor`) normalisierte negative Eingaben in `from_timestamp_millis`. Das Sortieren von Records bleibt eine bekannte Einschränkung. |
 | `interval.vr` | **stable** | [core-tests/time/interval](https://github.com/verum-lang/verum/tree/main/core-tests/time/interval) — die Interpreter-Abdeckung umfasst blockierende `tick()`-Integration und das Klemmen negativer Perioden. Live-Async-Polling erfordert separate Executor-Abdeckung. |
-| `rfc3339.vr`        | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — grün im Interpreter. **Formatierung vor 1970 korrigiert** (trunkierende → euklidische Tagesaufteilung; `format_utc(-1)` lieferte vor dem Fix `"1970-01-01T00:00:01Z"`) und Roundtrip abgesichert (`regression_test.vr §E`). Offset-Unit-Tests waren selbst fehlerhaft (2026er-Daten mit epochenverankerten Erwartungen) — korrigiert. |
-| `cron.vr`           | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — die vollständige Suite läuft im Interpreter durch, einschließlich der Floor-Semantik von `decompose` und der Minutenausrichtung für Zeitpunkte vor der Epoche. |
-| `julian.vr`         | **partial** | [core-tests/time/julian](https://github.com/verum-lang/verum/tree/main/core-tests/time/julian) — grün im Interpreter und bis auf einen Fall auch unter AOT — das beste Modul der Familie, da es reine Int/Float-Mathematik ohne Byte-Slice-Durchlauf verwendet. |
+| `rfc3339.vr` | **stable** | [core-tests/time/rfc3339](https://github.com/verum-lang/verum/tree/main/core-tests/time/rfc3339) — die Interpreter-Abdeckung umfasst UTC- und Offset-Formatierung, euklidische Tagesaufteilung vor 1970 sowie Roundtrip-Parsing. |
+| `cron.vr` | **stable** | [core-tests/time/cron](https://github.com/verum-lang/verum/tree/main/core-tests/time/cron) — die Interpreter-Abdeckung umfasst die Floor-Semantik von `decompose` und die Minutenausrichtung für Zeitpunkte vor der Epoche. |
+| `julian.vr` | **partial** | [core-tests/time/julian](https://github.com/verum-lang/verum/tree/main/core-tests/time/julian) — reine `Int`/`Float`-Kalenderumrechnungen bestehen unter dem Interpreter und decken nahezu alle Fälle unter AOT ab. |
 | `mod.vr` | **unverified** | [core-tests/time/mod](https://github.com/verum-lang/verum/tree/main/core-tests/time/mod) — gezielte Interpreter-Kontrollen decken negative Sleep-Dauern, Live-Clock-Konstruktor/Accessor-Roundtrips, Monotonic/Instant-Eingrenzung sowie `Interval.tick()`-Blockierung, verpasste Perioden und Null-Perioden-Verhalten ab. |
 
 Interpreter-Abdeckung und native Abdeckung sind getrennt. Die modulbezogenen
@@ -63,9 +63,9 @@ keine AOT-Parität; ein Aufstieg nach `complete` erfordert die in der
 [Statuskonvention](./status-convention.md) definierte Abdeckung.
 
 Die Statustabelle ist die Laufzeitwahrheit, nicht die `lifecycle`-Annotation der
-Datei: `lifecycle: Lifecycle.Theorem("v0.1")` ist der *Spezifikations*-Lebenszyklus
-(was der Vertrag zusichert); die obige Tabelle ist der *Implementierungs*-Lebenszyklus
-(was die Laufzeit aktuell liefert). Weichen beide voneinander ab, ist die Tabelle
+Datei: `lifecycle: Lifecycle.Definition` in `@arch_module(...)` ist die
+Lebenszyklus-Deklaration des Quellmoduls, während die obige Tabelle festhält,
+was die Laufzeit aktuell liefert. Weichen beide voneinander ab, ist die Tabelle
 für Aufrufer die maßgebliche Quelle.
 
 ---
@@ -484,20 +484,20 @@ Millisekundenauflösung verlustfrei für ±80 Millionen Jahre um 1970.
 
 ---
 
-## Offene Defekte {#open-defects}
+## Bekannte Einschränkungen {#open-defects}
 
 `Duration` ist vorzeichenbehaftet: `Duration.nanos(-1).as_nanos()` und
 `Duration.from_nanos(-1).as_nanos()` liefern beide `-1`, und
 `duration_parse.parse(&Text.from("-15m"))` akzeptiert eine negative Spanne.
-`duration_since` meldet jenseits des Int64-Nanosekundenbereichs `Overflow`,
+`duration_since` meldet jenseits des `Int64`-Nanosekundenbereichs `Overflow`,
 statt das Ergebnis zu überlaufen (`wrapping`). Verbleibende Einschränkungen sind
 nachfolgend aufgeführt.
 
-| ID | Modul | Oberfläche | Lösungspfad |
-|---|---|---|---|
-| `cron §A` | `cron.vr` | Keine Unterstützung für Vixie-Cron-Erweiterungen (`@hourly`/`W`/`L`/`#n`). | Dokumentierte Funktionslücke; vorgesehene Form ist ein Konstruktor-Flag `extensions: bool`. |
-| `rfc3339 §A/§B/§C` | `rfc3339.vr` | Absicherungen für leeren Bruchteil / Kürzung ab 10 Ziffern / Offset außerhalb des Bereichs fehlen. | Test-Pins für die drei Fälle plus eine Bereichsgrenzen-Prüfung. |
-| `interval §A/§B` | `interval.vr` | Blockierendes `Interval.tick()` und Live-Poll-Tests für `AsyncInterval.poll_next` durch `@slow`-Marker + Executor-Harness blockiert. | In `vcs/specs/L2-standard/async/` absichern, sobald der Executor-Harness landet. |
+| Modul | Aktuelle Einschränkung | Hinweise |
+|---|---|---|
+| `cron.vr` | Keine Unterstützung für Vixie-Cron-Erweiterungen (`@hourly`/`W`/`L`/`#n`). | Es werden ausschließlich standardmäßige 5-Feld-POSIX-Crontab-Ausdrücke geparst. |
+| `rfc3339.vr` | Grenzprüfungen für leeren Bruchteil, Kürzung ab 10 Nachkommastellen und Offsets außerhalb des Bereichs bleiben teilweise. | Validieren Sie nicht vertrauenswürdige Eingaben an den Grenzen, wenn eine strikte Ablehnung erforderlich ist. |
+| `interval.vr` | Live-Async-Polling von `AsyncInterval.poll_next` erfordert einen aktiven Async-Executor. | Blockierendes `Interval.tick()` ist direkt unter dem Interpreter abgedeckt. |
 
 ## Siehe auch {#see-also}
 
