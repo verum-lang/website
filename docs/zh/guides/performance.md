@@ -4,7 +4,7 @@ title: 性能指南
 description: 测量、理解并优化 Verum 程序的性能。
 locale: "zh"
 canonicalId: "guides/performance"
-canonicalSha256: "054d29cff787be0f"
+canonicalSha256: "d41a32ef8b94e960"
 slug: "/zh/docs/guides/performance"
 ---
 
@@ -107,7 +107,7 @@ target-cpu = "x86_64-v3"
 
 ### 通过 `core.simd` 显式使用 SIMD {#explicit-simd-via-core-simd}
 
-显式 SIMD 要求已知的部署目标。平台 CPU 特性查询目前缺乏可执行实现，因此 `@cfg(target_has_feature("avx2"))` 无法确立目标机器支持 AVX2。仅在部署目标明确保证支持时才选用对应指令。
+显式 SIMD 要求已知的部署目标。平台 CPU 特性查询没有可执行实现，因此 `@cfg(target_has_feature("avx2"))` 无法确立目标机器支持 AVX2。仅在部署目标明确保证支持时才选用对应指令。
 
 参见 [`simd`](/zh/docs/stdlib/simd)。
 
@@ -118,9 +118,9 @@ target-cpu = "x86_64-v3"
 fn hot_kernel(data: &[Float]) -> Float { ... }
 ```
 
-:::caution{title="尚未生成分发代码"}
+:::caution{title="单版本编译"}
 
-编译器会接受该属性并记录其变体，但目前尚未发出对应代码：函数仍只依据其单一函数体编译一次，不会生成 CPUID 分发逻辑。请确保回退分支自身也是正确的，因为当前只有它会真正运行。
+编译器会接受该属性并记录其变体，但仅会生成单一的已编译函数体，而不会生成运行时 CPUID 分发逻辑。请确保默认实现本身完整且正确，因为它是唯一会被执行的版本。
 
 :::
 
@@ -157,7 +157,7 @@ fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
 
 ### 剖析引导优化（PGO） {#profile-guided-optimisation}
 
-`verum build` 目前不支持剖析引导优化（`--pgo`）。对于发布构建，请改用链接时优化（LTO）与构建配置档：
+`verum build` 不支持剖析引导优化（`--pgo`）。对于发布构建，请改用链接时优化（LTO）与构建配置档：
 
 ```bash
 verum build --release --lto full
@@ -266,9 +266,9 @@ lto = "thin"
 
 `verum build --timings` 可展示时间消耗分布。常见热点包括：
 
-- 泛型密集代码中的 Phase 4（语义分析 + CBGR）。
-- 当大量 `@verify(formal)` 函数包含庞大证明义务时的 Phase 3a / Phase 4 验证。
-- 启用 `full` LTO 时的 Phase 7（AOT：VBC → LLVM）。
+- 泛型密集代码中的语义分析与 CBGR 逃逸分析。
+- 当大量 `@verify(formal)` 函数包含庞大证明义务时的形式化验证。
+- 启用 `full` LTO 时的原生 AOT 降级（VBC 至 LLVM）。
 
 ## 另请参阅 {#see-also}
 

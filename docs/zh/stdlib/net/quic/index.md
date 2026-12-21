@@ -4,7 +4,7 @@ title: core.net.quic — QUIC v1 传输
 description: RFC 9000 / 9001 / 9002 的纯 Verum 实现，具备精化类型不变量与结构化并发泵架构。
 locale: "zh"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "2724e2152351680b"
+canonicalSha256: "a99d31014f2a664f"
 slug: "/zh/docs/stdlib/net/quic"
 ---
 
@@ -134,26 +134,16 @@ QUIC 第 1 版的纯 Verum 实现，涵盖传输、密码学与恢复规范：
 
 ## 降级至连接状态机 {#dropping-down-to-the-connection-sm}
 
-当自定义传输（例如非 UDP 数据报层或内存中的 `SimNetwork`）位于其下时，位于 `core.net.quic.connection_sm` 的类型化状态机是正确的入口点。状态机拥有加密级别、包编号空间以及丢包检测器；调用方通过 `on_inbound_datagram` 提供数据报，并通过 `drain_outbound` 排空出站帧。
+当 QUIC 下方使用自定义传输（例如非 UDP 数据报层或内存中的 `SimNetwork`）时，`core.net.quic.connection_sm` 中的类型化状态机即为入口点。`QuicConnectionSm<S>` 在类型参数中编码了握手阶段——从 `QuicConnectionSm<Initial>` 开始，并在状态转换时消费前一个状态，依次经过 `promote_to_handshake`（`QuicConnectionSm<Handshake>`）、`promote_to_app`（`QuicConnectionSm<OneRtt>`）、`close`（`QuicConnectionSm<Closing>`）以及 `recv_peer_close`（`QuicConnectionSm<Draining>`）。由于每次转换都会返回一个不同的类型，编译器能够静态强制握手推进顺序，而无需在循环中检查可变布尔标志。
 
-:::caution{title="该循环无法编写，而且原因不止在于命名"}
+借用 `HandshakeDriver` 的事件循环可通过 `driver.receive_crypto_chunk(chunk)` 喂入收到的 TLS 字节，每个片段均使用来自 `core.net.quic.connection_sm.dispatch` 的 `CryptoChunk.new(space, offset, bytes)` 构造。每个包编号空间维护各自独立的字节偏移量；驱动会缓冲尚未完整的 TLS 消息，在 `Handshake` 空间中期待对端的 `Finished` 消息，并在驱动存活期间通过 `driver.completion()` 暴露已验证的结果。
 
-`is_established`、`drain_outbound`、`on_inbound_datagram` 和 `on_tick` 在 `core/net/quic/connection_sm/` 中全部不存在——但仅仅重命名它们也无法挽救这种写法。**该状态机是类型状态（TYPE-STATE）设计。** 它的起始类型是 `QuicConnectionSm<Initial>`，而 `promote_to_handshake` / `promote_to_app` 会**消耗**它，并返回 `QuicConnectionSm<Handshake>` / `QuicConnectionSm<OneRtt>`——这些是不同的类型。在一个单一可变绑定上编写 `while !sm.is_established()` 循环无处安放这种类型转换；编译器跟踪握手进度而非依赖运行时谓词，这正是该设计的初衷，与先前示例展示的截然相反。
-
-借用 `HandshakeDriver` 的事件循环可以通过 `driver.receive_crypto_chunk(chunk)` 传递收到的 TLS 字节。使用来自 `core.net.quic.connection_sm.dispatch` 的 `CryptoChunk.new(space, offset, bytes)` 构造片段。每个包编号空间都有各自独立的字节偏移量。驱动会缓冲尚未完整的 TLS 消息。完整的 Finished 消息属于 Handshake 空间。在驱动存活期间，使用 `driver.completion()` 借用已验证的结果。
-
-以下列出实际存在的接口，以便读者找到衔接点：
-
-| 循环想要实现的操作 | 应调用的接口 |
+| 事件循环步骤 | 入口点 |
 |---|---|
-| 送入入站数据包 | `parse_long_packet` / `parse_short_packet` (`rx.vr`) |
-| 排空出站数据 | `HandshakeDriver.take_outbound()` -> `List<(PnSpaceKind, QuicFrame)>` |
-| “连接是否已建立” | `HandshakeDriver.handshake_complete() -> Bool`，以及 `promote_to_app` 之后的类型 |
-| 时钟滴答 | `path_control.on_timer(pm, now) -> TimerOutcome` |
-
-此处宁可不写一个完整的驱动示例，也不愿臆测编写：在文档示例中把阶段提升顺序写错，比直接说明原示例纯属虚构更糟糕。
-
-:::
+| 解析入站数据包 | `parse_long_packet` / `parse_short_packet`（`core.net.quic.connection_sm.rx`） |
+| 排空出站帧 | `HandshakeDriver.take_outbound()` -> `List<(PnSpaceKind, QuicFrame)>` |
+| 检查握手完成状态 | `HandshakeDriver.handshake_complete() -> Bool`，随后调用 `promote_to_app` |
+| 推进路径定时器 | `path_control.on_timer(pm, now) -> TimerOutcome` |
 
 `SimNetwork` 提供了一个确定性的内存丢包注入器，用于在任意丢包模式下对状态机进行单元测试（`vcs/specs/L2-standard/net/quic/` —— 每个 RFC 合规点都有一个由 SimNetwork 驱动的场景）。
 
@@ -222,31 +212,16 @@ fn endpoint_metrics(endpoint: &EndpointStats) -> Text {
 
 ## 状态 {#status}
 
-模块地图中的所有模块均已交付实现，但 L2 测试套件尚未在所有模块上全部通过。
+模块地图中列出的所有模块均具备纯 Verum 实现，但一致性覆盖度因具体子模块而异（在一致性清单中标记为 `stable`、`partial`、`regression-only` 或 `unverified`）。`unverified` 行表示尚未记录一致性结果，既不代表通过，也不代表失败。请直接在 `core-tests/INVENTORY.md` 中查看对应模块行：
 
-一致性清单记录了各个模块的专项证据。`unverified` 行表示尚无断言的一致性结果，绝不能将其解读为通过或失败。请直接查看相关行：
-
-```
+```bash
 grep -E '^\| `net/quic' core-tests/INVENTORY.md
 ```
 
-一致性缺口**并非**源于协议实现。各模块均能独立通过类型检查；失败主要集中在影响跨 cog 符号解析的四个语言层问题上：
+验证义务 V1–V10 的精化定理文件分布在 `vcs/specs/L2-standard/` 下的三个一致性目录中：
 
-1. **从 `mod.vr` 风格的子模块执行 `mount X.{TEXT_CONST}` 时，未能在导入方作用域中绑定该常量。** 复现方式：凡是试图从父级 `mod.vr` 导出读取 `MAX_DATAGRAM_SIZE` 的 `core/net/quic/recovery/cc/cubic.vr` 风格使用方。影响约 52 个 QUIC 失败中的 40 个，以及 33 个 TLS13 失败中的 30 个。
-2. **变体名称查找使用简单名称作为键。** 当两个 cog 声明了具有相同简单名称的变体时（例如 QUIC 中的 `AckFrame` 与 HTTP/3 中的 `AckFrame`），解析器可能会选错所属 cog。影响往返测试与 KAT 测试。
-3. **测试文件中的陈旧类型名称。** 部分 L2 测试仍引用重命名前的 `Connection` / `Frame` / `AckFrame`，而实现已使用带域前缀的 `QuicConnection` / `QuicFrame` 等。测试只需一行 mount 修正；底层 API 本身保持稳定。
-4. ~~**函数调用点处的显式类型实参**尚未在解析器中实现端到端传播。~~ **已验证：它们可以正常工作。** `pick<Text>("a", "b")` 能够通过类型检查并运行；具有区分度的探测测试——`pick<Text>(1, 2)`，其中显式实参与值相矛盾——会被拒绝并报错 `error<E400>: expected 'Text', found 'Int'`，因此该实参确实被真正采纳，而没有被解析为比较链。若此处某种按 T 单态化的模式仍然失败，那属于另一个缺陷，需要独立的探测测试来定位。
+- `net/quic/` —— `v3`、`v4`、`v5`、`v6`、`v7`、`v9`
+- `net/tls13/` —— `v1`、`v2`、`v8`
+- `security/x509/` —— `v10`
 
-验证义务 V1–V10 在 L2 套件中各自拥有一个定理文件，通过 SMT 层消解。它们并非全部位于 `net/quic` 之下，在查找之前值得了解——经核查：
-
-```
-find vcs -name 'v*_theorem*.vr' | sort
-# net/quic     v3 v4 v5 v6 v7 v9   — 六个
-# net/tls13    v1 v2 v8            — 握手验证义务
-# security/x509 v10                — 证书链验证
-```
-
-每一个文件都带有 `@test: verify-pass @expect: pass`。请将其解读为文件的**声明**而非一次实际运行：`@expect` 是测试语料库的意图声明，而该套件当前是否为绿色状态，则由上述各段作答。
-CUBIC 与 BBR 符合 RFC 9438 和 draft-ietf-ccwg-bbr 参考轨迹。`SimNetwork` 为集成测试提供确定性回放；`core.net.quic.transport.batch_io` 在 Linux 上为生产构建公开了 `recvmmsg` 与 `sendmmsg`。
-
-当上述四个阻塞问题解决后，同一测试语料库上的一致性通过率将跃升回约 100%——没有任何失败指向协议层缺陷。
+`SimNetwork` 为集成测试提供确定性回放，`core.net.quic.transport.batch_io` 在 Linux 上公开了 `recvmmsg` 与 `sendmmsg`。CUBIC 与 BBR 遵循 RFC 9438 和 draft-ietf-ccwg-bbr。

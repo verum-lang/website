@@ -4,7 +4,7 @@ title: Reparación de pruebas
 description: "Documentación de Verum: Reparación de pruebas."
 locale: "es"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "318c2c8ea9536530"
+canonicalSha256: "8ff62d8ea413417d"
 slug: "/es/docs/tooling/proof-repair"
 ---
 
@@ -73,15 +73,17 @@ antemano y el mensaje de error indica la clave faltante.
 ### Ejemplos {#examples}
 
 ```bash
-$ verum proof-repair --kind unbound-name --field name=foo_lemma
-Failure kind: unbound-name
+$ verum proof-repair --kind apply-mismatch \
+    --field lemma_name=add_comm \
+    --field actual_conclusion="a + b == b + a" \
+    --field goal="x + 0 == x"
+Failure kind: apply-mismatch
 Suggestions (2):
 
-  1. [0.80 | has_placeholders] mount <module>.{foo_lemma};
-     ↪ unbound name — add a `mount` declaration importing the symbol from its defining module
-     📖 https://docs.verum.lang/kernel/module-system
-  2. [0.50 | speculative]      // `foo_lemma` is undefined.  Did you mean a lemma in scope?
-     ↪ unbound name — query the suggestion engine for near-miss alternatives
+  1. [0.78 | has_placeholders] // `add_comm` concludes:  a + b == b + a
+     ↪ applied lemma's conclusion does not unify with the current goal
+  2. [0.35 | maybe_incorrect] apply auto;
+     ↪ fall back to the auto tactic — automated proof search may discharge the goal automatically
 ```
 
 ```bash
@@ -230,18 +232,15 @@ catálogos locales de atajos del proyecto. La interfaz CLI permanece idéntica;
 las sugerencias combinadas se reordenan por puntuación, resolviendo los empates
 por orden de origen.
 
-## Integración futura {#future-integration}
+## Alcance de invocación {#future-integration}
 
-La CLI actual requiere que el usuario proporcione `--kind` + campos
-estructurados manualmente. El camino natural en producción es la proyección
-automática: cada rechazo del núcleo durante `verum verify` se asigna a una
-clase de fallo tipada, el emisor de diagnósticos invoca el motor de reparación
-en línea y los consumidores de IDE ven sugerencias de reparación ordenadas en
-cada diagnóstico de error de tipo, fallo de refinamiento o rechazo del núcleo
-sin necesidad de activación explícita.
-
-Esa proyección está en desarrollo; la interfaz CLI se distribuye ahora para que
-las herramientas externas puedan integrarse hoy contra el esquema JSON estable.
+`verum proof-repair` acepta `--kind` y entradas estructuradas `--field key=value`
+de forma explícita en la línea de comandos y emite sugerencias de reparación
+ordenadas en texto plano o en JSON versionado (`schema_version: 1`). Las
+integraciones de IDE y los scripts de automatización invocan el comando
+directamente con metadatos de fallo extraídos de los diagnósticos del
+compilador o de verificación, en lugar de emplear una proyección automática en
+línea dentro de `verum verify`.
 
 ## Referencias cruzadas {#cross-references}
 

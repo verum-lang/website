@@ -4,7 +4,7 @@ title: "ランタイムティアとプロファイル"
 description: "実行モード（インタープリタ vs AOT）、CBGR 安全性ティア、および標準ライブラリを分類する 6 つのランタイムプロファイル — 各軸で実装済みの事項を明記。"
 locale: "ja"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "a8a95e4598996882"
+canonicalSha256: "05f27f8680f1f112"
 slug: "/ja/docs/architecture/runtime-tiers"
 ---
 
@@ -49,7 +49,7 @@ VBC インタープリタは LLVM コンパイルステップを経ずにバイ�
   - *システムコール形状のサーフェス* — ファイル I/O、環境変数操作、stdin / stdout、シェルプロセス起動、ネットワーキング。インタープリタはこれらの呼び出しをホスト側のランタイムハンドラで処理します。一部はネットワーキングを含め Rust `std` および libc を使用します。これは、クリーンターゲットでの CLI 互換性と AOT との API セマンティクスの一致を条件として、ホストインタープリタでは許可されています。ネイティブインターセプトは直接システムコールを意味するわけではありません。[ホスト契約と AOT 契約の分離](/ja/docs/architecture/no-libc-architecture) を参照してください。
   - *標準ライブラリのカノニカルファクトリ* — 契約が固定された既知のコンストラクタ（`Path.new`、`Text.new`、`Text.with_capacity`、`Text.from_str`、`Text.from_char` など）。インタープリタは標準ライブラリ本体を再実行せずに正規の値を返します。
 
-現在ネイティブレイヤーでカバーされているサーフェスは次のとおりです。
+ネイティブインターセプトレイヤーで処理されるサーフェスは次のとおりです。
 
 | サーフェス        | 例                                                     |
 |-------------------|--------------------------------------------------------|
@@ -131,11 +131,9 @@ CBGR 解析はエスケープ、ライフタイム、エイリアシング、お
 
 :::caution{title="ランタイムプロファイルの選択について"}
 
-**既知の制限事項:** 属性は記述されており、標準ライブラリもそれに従って整理されていますが、**プロファイルを実際に選択する手段はまだありません。** 確認済みの事実として、`@cfg(runtime = "X")` は既知の cfg キーではありません — `TargetConfig::matches` が処理するのは `target_os`、`target_arch`、`target_family`、`target_pointer_width`、`target_endian`、`target_env`、`target_vendor`、および `feature` であり、それ以外はすべて `custom` マップへフォールスルーします。そのマップを設定できるのは `CompilerOptions::with_cfg_custom` のみですが、`verum_cli` 内のどこからも呼ばれていません。`--cfg` フラグは存在せず、`[build]` マニフェストセクションである `BuildConfig` にも `runtime` フィールドはありません（そのフィールドは `target`、`opt_level`、`incremental`、`lto`、`codegen_units`、`panic`、`subsystem` です）。
+**既知の制限事項:** 標準ライブラリは `@cfg(runtime = "...")` 属性でモジュールに注釈を付けていますが、`verum_cli` はプロファイルセレクタを公開していません。`TargetConfig::matches` は `target_os`、`target_arch`、`target_family`、`target_pointer_width`、`target_endian`、`target_env`、`target_vendor`、および `feature` を評価し、その他のすべてのキーは `CompilerOptions::with_cfg_custom` 経由でのみ設定される `custom` マップへ委譲します。`verum_cli` には `--cfg` フラグが存在せず、`verum.toml` の `[build]` にも `runtime` フィールドはありません（そのフィールドは `target`、`opt_level`、`incremental`、`lto`、`codegen_units`、`panic`、および `subsystem` です）。
 
-現在この値が影響を及ぼす唯一の箇所は標準ライブラリのベイク処理です。`verum_compiler::module_utils` 内の `DEFAULT_EXCLUDED_RUNTIMES = ["embedded", "none"]` は、属性を評価するのではなく**名前の一致**によってこれら 2 つを持つファイルを除外します — 残りの 4 つが含まれたままになるのもそのためです。
-
-したがって、以下の表は意図された分類体系として読み、その後のビルド時拒否に関する段落も現在の挙動ではなく設計上の意図としてお読みください。
+標準ライブラリのプリコンパイル時、`verum_compiler::module_utils` 内の `DEFAULT_EXCLUDED_RUNTIMES = ["embedded", "none"]` が属性値に基づいてこれら 2 つのプロファイルタグを持つファイルを除外し、残りの 4 つのプロファイルはアーカイブにコンパイルされたまま残ります。
 :::
 
 | プロファイル     | エグゼキュータ          | ヒープ           | スレッド      | I/O ドライバ                 | 用途                                 |
@@ -147,9 +145,7 @@ CBGR 解析はエスケープ、ライフタイム、エイリアシング、お
 | `embedded`       | —                       | スタックのみ     | 現在スレッドのみ | MMIO / レジスタのみ          | マイクロコントローラ、フリースタンディング |
 | `none`           | —                       | スタックのみ     | 現在スレッドのみ | なし                         | ランタイム一切なし — `core/sys/no_runtime.vr` |
 
-意図されているものの未実装の仕様として、プロファイルがサポートしない機能を使用するプログラムは実行時失敗ではなく**ビルド時エラー**になるべきです（例: `runtime = "no_heap"` を `Heap<T>` から割り当てを行う任意の推移的依存関係とリンクすることを `verum build` が拒否する）。現在そのチェックを実装している箇所はありません。
-
-このページの以前の版で記載していた `[build] runtime = "…"` キーは存在せず、`verum.toml` に記述しても何も選択されません。また、`no_heap` がフォールバックするための `core/stack` モジュールも存在せず、`core/collections` はどのプロファイルからも除外されていません。
+`no_heap` のもとで推移的な `Heap<T>` 割り当てのリンクを拒否するといったビルド時のプロファイル強制は、`verum build` では行われません。`verum.toml` の `[build]` 配下に `runtime = "..."` と記述しても効果はなく、`core/collections` は別の `core/stack` モジュールに置き換えられるのではなく、除外対象以外のすべてのプロファイルでコンパイルされます。
 
 ## 非同期スケジューラ {#async-scheduler}
 

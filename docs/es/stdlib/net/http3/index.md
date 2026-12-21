@@ -4,7 +4,7 @@ title: "core.net.h3 — HTTP/3 + QPACK"
 description: "HTTP/3 en Verum puro (RFC 9114) + QPACK (RFC 9204) + prioridades extensibles (RFC 9218): fachadas de cliente y servidor sobre el transporte core.net.quic."
 locale: "es"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "455b7d53f2db9d2a"
+canonicalSha256: "81a44d8a5e5e26ed"
 slug: "/es/docs/stdlib/net/http3"
 ---
 
@@ -71,8 +71,8 @@ extensión `TRACE` se asigna a `Method.Trace`, y un método no soportado devuelv
 Para proporcionar campos repetidos en una respuesta, añada cada valor a un
 `Headers` y páselo a `Response.with_headers(headers)`. La conversión de Weft
 conserva el estado, los campos ordenados y el cuerpo. En macOS, el compilador
-nativo rechaza actualmente una conversión que lee un arreglo empaquetado a
-través del flujo de control. El intérprete ejecuta la misma conversión.
+nativo rechaza una conversión que lee un arreglo empaquetado a través del flujo
+de control; el intérprete ejecuta la misma conversión.
 
 ```verum
 mount core.net.h3.request.H3Response;
@@ -101,8 +101,8 @@ una sola vez, después de FIN. Las respuestas informativas dejan abierto el fluj
 para la respuesta final. Los campos finales de una respuesta permanecen
 separados de sus cabeceras iniciales. DATA antes de las cabeceras iniciales y
 FIN dentro de una trama parcial son errores. Estas rutas de envío y recepción
-se ejecutan en el intérprete. En macOS, la compilación nativa se detiene
-actualmente en el arreglo de trabajo de tamaño fijo del decodificador Huffman.
+se ejecutan en el intérprete; en macOS, la compilación nativa se detiene
+en el arreglo de trabajo de tamaño fijo del decodificador Huffman.
 
 ## Ajustes de conexión y transporte {#connection-settings-and-transport}
 
@@ -115,8 +115,8 @@ flujo de control. Véase [Tramas HTTP/3](/es/docs/stdlib/net/http3/frames).
 El controlador de conexión HTTP/3 acepta bytes de flujo QUIC y encola
 escrituras salientes. El cliente de alto nivel resuelve un par y construye el
 estado HTTP/3. Su lectura de transporte devuelve un lote vacío y su escritura
-descarta el lote, por lo que una solicitud mediante esta fachada aún no puede
-recibir una respuesta de red. `H3Server.bind` abre un extremo UDP y devuelve un
+descarta el lote, por lo que una solicitud mediante esta fachada no recibe
+una respuesta de red. `H3Server.bind` abre un extremo UDP y devuelve un
 error de enlace para una dirección inválida o un puerto ocupado. Pase el puerto
 cero para solicitar un puerto disponible, lea la dirección enlazada con
 `local_addr()` y libérela con `close().await`. Cada solicitud completada recibe
@@ -218,14 +218,18 @@ tabla dinámica de QPACK incluye uno):
 
 ## Estado {#status}
 
-Se incluyen las fachadas de cliente y servidor. La línea base de QPACK
-(`max_table_capacity=0`) está lista para producción; las extensiones de
-codificador con tabla dinámica están preparadas en esquema para la v1.1. La suite
-de conformidad L2: **24/24** pruebas exactas a nivel de bytes y de superficie que
-cubren cada tipo de trama, la codificación completa de instrucciones QPACK y
-secciones de campos, el análisis de prioridades y el ciclo de vida del emisor de
-empuje. El códec de Huffman del RFC 9204 coincide byte por byte con la tabla
-canónica de HPACK ([`rfc9204_qpack_huffman`](#see-also)).
+`core.net.h3` y `core.net.http3` proporcionan el códec de tramas HTTP/3 en
+Verum puro, primitivas QPACK de tabla estática y dinámica, análisis de
+prioridades RFC 9218, emisor de empuje del servidor y fachadas de cliente y
+servidor. La cobertura de conformidad en `net/h3` y `net/http3` es parcial,
+con cobertura en el intérprete para las suites de tramas, QPACK, prioridades
+y empuje junto con comprobaciones nativas AOT dirigidas (tipos de trama,
+varints, DATA, GOAWAY, SETTINGS y prefijos de flujo de control). Las sesiones
+QPACK con tabla dinámica requieren planificación explícita por parte del
+llamador para flujos bloqueados, y la compilación nativa en macOS alcanza las
+limitaciones de reducción de arreglos empaquetados y del arreglo de trabajo
+de Huffman señaladas anteriormente. Consulte `core-tests/INVENTORY.md` para
+ver las filas de conformidad por submódulo.
 
 ## Véase también {#see-also}
 

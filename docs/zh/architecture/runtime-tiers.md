@@ -4,7 +4,7 @@ title: 运行时层级与配置文件
 description: "执行模式（解释器 vs AOT）、CBGR 安全层级，以及标准库按其组织的六种运行时配置文件 —— 并标明各维度当前的已实现状态。"
 locale: "zh"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "a8a95e4598996882"
+canonicalSha256: "05f27f8680f1f112"
 slug: "/zh/docs/architecture/runtime-tiers"
 ---
 
@@ -49,7 +49,7 @@ VBC 解释器无需经过 LLVM 编译步骤即可直接执行字节码。它适�
   - *系统调用形态的表面* —— 文件 I/O、环境变量操作、stdin / stdout、shell 进程派生、网络通信。解释器通过宿主侧运行时处理程序为这些调用提供服务。其中部分实现使用了 Rust `std` 与 libc（包括网络部分）。这在宿主解释器中是允许的，前提是满足干净目标平台的 CLI 兼容性并与 AOT 保持相同的 API 语义。原生拦截并不意味着直接系统调用；参见[独立的宿主与 AOT 契约](/zh/docs/architecture/no-libc-architecture)。
   - *规范标准库工厂* —— 契约固定的知名构造器（`Path.new`、`Text.new`、`Text.with_capacity`、`Text.from_str`、`Text.from_char`……）。解释器直接返回规范值，而无需重新遍历标准库函数体。
 
-当前由原生层覆盖的表面：
+由原生拦截层处理的表面：
 
 | 表面 | 示例 |
 |-------------------|--------------------------------------------------------|
@@ -131,11 +131,9 @@ CBGR 分析会综合考量逃逸、生命周期、别名以及控制流事实。
 
 :::caution{title="运行时配置文件选择"}
 
-**已知限制：** 属性已经写就，标准库也已按其组织完毕，但**目前还没有办法选择某个配置文件**。已验证：`@cfg(runtime = "X")` 并非已知的 cfg 键——`TargetConfig::matches` 处理 `target_os`、`target_arch`、`target_family`、`target_pointer_width`、`target_endian`、`target_env`、`target_vendor` 与 `feature`，其余所有键都会落入一个 `custom` 映射。该映射仅由 `CompilerOptions::with_cfg_custom` 填充，而 `verum_cli` 中没有任何代码调用它；CLI 中没有 `--cfg` 标志，且 `BuildConfig`（即 `[build]` 清单节）也没有 `runtime` 字段（其字段为 `target`、`opt_level`、`incremental`、`lto`、`codegen_units`、`panic`、`subsystem`）。
+**已知限制：** 标准库使用 `@cfg(runtime = "...")` 属性标注模块，但 `verum_cli` 未提供配置文件选择器。`TargetConfig::matches` 求值 `target_os`、`target_arch`、`target_family`、`target_pointer_width`、`target_endian`、`target_env`、`target_vendor` 与 `feature`，并将所有其他键委派给仅通过 `CompilerOptions::with_cfg_custom` 填充的 `custom` 映射。`verum_cli` 没有 `--cfg` 标志，`verum.toml` 中的 `[build]` 也没有 `runtime` 字段（其字段为 `target`、`opt_level`、`incremental`、`lto`、`codegen_units`、`panic` 与 `subsystem`）。
 
-目前该值唯一产生效果的地方在于标准库烘焙阶段：`verum_compiler::module_utils` 中的 `DEFAULT_EXCLUDED_RUNTIMES = ["embedded", "none"]` 会按**名称**匹配该属性而非对其求值，从而丢弃携带这两个值的文件——这也是另外四个配置文件得以保留的原因。
-
-因此，请将下表视为预期设计的分类法，并将紧随其后的构建期拒绝说明视为设计意图而非当前行为。
+在标准库预编译期间，`verum_compiler::module_utils` 中的 `DEFAULT_EXCLUDED_RUNTIMES = ["embedded", "none"]` 会按属性值排除携带这两个配置文件标签的文件，而其余四个配置文件仍保留并编译进归档中。
 :::
 
 | 配置文件 | 执行器 | 堆 | 线程 | I/O 驱动 | 适用场景 |
@@ -147,9 +145,7 @@ CBGR 分析会综合考量逃逸、生命周期、别名以及控制流事实。
 | `embedded`       | —                       | 仅栈              | 仅当前线程    | 仅 MMIO / 寄存器        | 微控制器、独立无宿主环境 |
 | `none`           | —                       | 仅栈              | 仅当前线程    | 无                      | 完全无运行时 —— `core/sys/no_runtime.vr` |
 
-**设计意图，尚未构建：** 若程序使用了其配置文件不支持的特性，应当报出**构建期错误**而非运行时失败——例如 `verum build` 拒绝将 `runtime = "no_heap"` 链接到任何会从 `Heap<T>` 分配内存的传递依赖。目前尚未实现该检查。
-
-本页早期版本中展示过的 `[build] runtime = "…"` 键并不存在；将其写入 `verum.toml` 不会选中任何配置。同时也不存在供 `no_heap` 回退使用的 `core/stack` 模块——`core/collections` 并不会被任何配置文件排除。
+`verum build` 不执行构建期配置文件强制检查——例如在 `no_heap` 下拒绝链接传递性的 `Heap<T>` 分配。在 `verum.toml` 的 `[build]` 下写入 `runtime = "..."` 不会产生任何效果，且 `core/collections` 会在所有未被排除的配置文件中编译，而不会被单独的 `core/stack` 模块替代。
 
 ## 异步调度器 {#async-scheduler}
 

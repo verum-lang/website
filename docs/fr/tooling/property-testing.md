@@ -4,7 +4,7 @@ title: Tests par propriétés
 description: "Documentation Verum : Tests par propriétés."
 locale: "fr"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "63c359e3bd28aaa8"
+canonicalSha256: "4bb7b53e7bc312b2"
 slug: "/fr/docs/tooling/property-testing"
 ---
 
@@ -19,11 +19,11 @@ de spécifications de générateurs : `Int{ it > 0 && it <= 100 }` est produit d
 les bornes sans effort supplémentaire.
 
 :::tip{title="Tous les extraits de cette page passent `verum check`"}
-Les exemples de cette page n’utilisent que des attributs et une bibliothèque
-standard qui existent aujourd’hui (`@property`, `@property(runs = N, seed = 0x…)`,
-générateurs primitifs, bornes `Int{…}` pilotées par raffinement, et toutes les
-assertions de `core.base.panic`). Copiez-collez n’importe lequel dans `tests/*.vr`
-et il compilera.
+Les exemples de cette page utilisent des attributs, générateurs et
+assertions pris en charge par `verum check` et `verum test` (`@property`,
+`@property(runs = N, seed = 0x…)`, générateurs intégrés, bornes `Int{…}`
+pilotées par raffinement et assertions issues de `core.base.panic`). Copiez
+n’importe lequel dans `tests/*.vr` pour l’exécuter directement.
 :::
 
 ```verum
@@ -103,17 +103,25 @@ pas offrir sans relancer tout le processus à chaque itération — un surcoût 
 | Type | Générateur | Biais aux cas limites |
 |------|------------|-----------------------|
 | `Bool` | tirage équiprobable | — |
-| `Int` | biaisé vers les petites valeurs, croissance exponentielle vers l’extérieur | `{0, 1, -1, MIN, MAX, 2, -2, 100, -100}` 15 % du temps |
+| `Int`, `Int64`, `ISize` | biaisé vers les petites valeurs, croissance exponentielle vers l’extérieur | `{0, 1, -1, MIN, MAX, 2, -2, 100, -100}` 15 % du temps |
+| `Int8`, `Int16`, `Int32` (et `I8`, `I16`, `I32`) | uniforme sur la plage exacte de la largeur signée | — |
+| `UInt8`/`Byte`, `UInt16`, `UInt32` (et `U8`, `U16`, `U32`) | uniforme sur la plage exacte de la largeur non signée | — |
+| `UInt64`, `U64`, `USize`, `Nat` | plage entière signée 64 bits non négative `[0, 2^63 - 1]` | — |
 | `Int{ lo <= it && it <= hi }` (ou `> 0`, `< N`, etc.) | uniforme dans les bornes | — |
-| `Nat` | `Int{ it >= 0 }` | — |
-| `Byte` | `Int{ 0 <= it && it <= 255 }` | — |
-| `Float` | IEEE 754 f64 | `{±0, ±1, ±∞, NaN, MIN_POSITIVE, EPSILON, MAX, MIN}` 15 % du temps |
+| `Float`, `F32`, `F64` | IEEE 754 f64 | `{±0, ±1, ±∞, NaN, MIN_POSITIVE, EPSILON, MAX, MIN}` 15 % du temps |
 | `Text` | longueur ∈ `[0..32]`, 80 % ASCII imprimable, 20 % exotique (NUL, DEL, marques combinantes, CJK, emoji, plan supplémentaire) | la chaîne vide est une cible de réduction peu coûteuse |
+| `Ordering` | uniforme sur `Less`, `Equal`, `Greater` | réduit vers `Equal` |
+| `Unit` / `()` | valeur unité `()` | — |
+| `Maybe<T>` | `None` ou `Some(gen(T))` | réduit `Some(v)` vers `None` et réduit la valeur interne |
+| `Result<T, E>` | `Ok(gen(T))` ou `Err(gen(E))` | réduit la charge utile interne |
+| `List<T>` | longueur ∈ `[0..8]` avec des éléments issus de `gen(T)` | supprime des éléments, divise la longueur par deux, réduit les éléments |
+| `(T1, T2, …)` | tuple élément par élément issu du générateur de chaque composante | réduit chaque position indépendamment |
+| `&T`, `&mut T`, `&checked T`, `&unsafe T`, `Heap<T>`, `Shared<T>` | enveloppe transparente au-dessus de `gen(T)` | hérite du comportement de réduction interne |
 
-Les types absents de ce tableau sont refusés proprement : l’exécuteur signale
-un diagnostic clair et laisse la propriété sans effet. Les générateurs pour
-`List<T>`, `Maybe<T>`, les tuples et les enregistrements définis par
-l’utilisateur ne sont pas encore implémentés.
+Les types absents de ce registre (tels que les enregistrements définis par
+l’utilisateur ou les types sommes personnalisés) journalisent un avertissement
+et se rabattent sur la valeur unité `()` plutôt que de synthétiser des champs
+structurels.
 
 ## Générateurs guidés par le raffinement {#refinement-driven-generators}
 
@@ -131,7 +139,7 @@ fn tiny_positive(x: Int{ it > 0 && it <= 100 }) {
 
 En interne, `extract_bounds` parcourt l’AST du prédicat et collecte toute
 comparaison entière simple portant sur le lieur implicite `it`. Les formes
-actuellement reconnues sont :
+reconnues sont :
 
 | Forme | Interprétation |
 |-------|----------------|
@@ -159,11 +167,15 @@ générée — ainsi les réductions ne sortent jamais du domaine de raffinement
   la longueur par deux, dans le respect de `max_len`.
 - `Float(x)` réduit vers 0, puis `trunc(x)`, puis `x/2`.
 - `Bool(true)` réduit vers `false` ; `false` est minimal.
+- `Ordering` réduit `Less` et `Greater` vers `Equal`.
+- `Maybe<T>`, `Result<T, E>`, `List<T>` et les tuples se réduisent
+  structurellement (en privilégiant `None` ou des listes plus courtes) et
+  réduisent récursivement les valeurs internes.
 
 Le réducteur parcourt chaque position d’entrée indépendamment, essaie chaque
 candidat et accepte le premier qui continue d’échouer. Lorsqu’une position ne
-peut plus être réduite, il passe à la suivante. Budget : `--property-max-shrinks 500`
-par défaut.
+peut plus être réduite, il passe à la suivante, jusqu’à un budget fixe de 500
+tentatives de réduction par propriété en échec.
 
 Un exemple pathologique — une identité volontairement fausse :
 
@@ -309,7 +321,7 @@ L’implémentation PBT de Verum s’appuie sur des décennies d’état de l’
 | **Hypothesis** (Python) | Base de régressions, sémantique de rejeu en premier, biais aux cas limites, élagage automatique après correction. |
 | **Hedgehog** (Haskell/F#) | Réduction intégrée — les réductions font partie de la valeur générée, et non d’une classe de types `Shrink` séparée. Élimine la classe de bogues de dérive entre réducteur et générateur. |
 | **PropTest** (Rust) | Conventions de base de régressions sur fichier, détection de régressions par seuil de bruit. |
-| **FastCheck** (JS) | Rejeu via chaîne courte — notre idiome `--property-seed 0x…`. |
+| **FastCheck** (JS) | Rejeu via chaîne courte — notre option de rejeu `-Z test.property_seed=0x…`. |
 
 Chaque ligne correspond à un acquis dont l’utilisateur Verum hérite *gratuitement* :
 le sous-système de générateurs, la base de régressions et l’ergonomie de rejeu
@@ -334,8 +346,8 @@ d’échecs ne sont pas des bibliothèques ajoutées après coup — ils sont in
 - **Les réductions sont gloutonnes, pas optimales.** Pour de très grands arbres
   d’entrée, le parcours glouton peut s’arrêter à un minimum local encore distant
   de deux réductions du cas véritablement minimal. Le budget de réduction est fixé
-  à 100 et suffit pour la majorité des échecs ; l’option `--max-shrinks` qui
-  permettrait de l’augmenter n’est pas acceptée par `verum test`.
+  à 500 tentatives par propriété en échec, et `verum test` n’accepte pas d’option
+  CLI pour le modifier.
 
 ## Voir aussi {#related}
 

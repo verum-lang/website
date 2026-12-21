@@ -4,7 +4,7 @@ title: Eigenschaftsbasiertes Testen
 description: "Verum-Dokumentation: Eigenschaftsbasiertes Testen."
 locale: "de"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "63c359e3bd28aaa8"
+canonicalSha256: "4bb7b53e7bc312b2"
 slug: "/de/docs/tooling/property-testing"
 ---
 
@@ -13,7 +13,7 @@ slug: "/de/docs/tooling/property-testing"
 Verum bietet erstklassiges eigenschaftsbasiertes Testen (Property-based Testing, PBT). Markieren Sie eine Funktion mit `@property`, geben Sie ihr typisierte Parameter, und das Testgerüst füttert sie mit zufälligen Eingaben — standardmäßig 100 — und führt bei einem Fehlschlag ein integriertes Shrinking durch. Kein externes Crate. Kein `Arbitrary`-Boilerplate. Verfeinerungstypen dienen zugleich als Generatorspezifikationen: `Int{ it > 0 && it <= 100 }` wird ohne Zusatzaufwand innerhalb der Grenzen erzeugt.
 
 :::tip{title="Alle Codebeispiele auf dieser Seite bestehen `verum check`"}
-Beispiele auf dieser Seite verwenden ausschließlich Attribute und Standardbibliotheksfunktionen, die heute existieren (`@property`, `@property(runs = N, seed = 0x…)`, primitive Generatoren, verfeinerungsgetriebene `Int{…}`-Schranken, jede Assertion in `core.base.panic`). Kopieren Sie beliebige davon in `tests/*.vr`, und sie kompilieren.
+Beispiele auf dieser Seite verwenden Attribute, Generatoren und Assertions, die von `verum check` und `verum test` unterstützt werden (`@property`, `@property(runs = N, seed = 0x…)`, eingebaute Generatoren, verfeinerungsgetriebene `Int{…}`-Schranken und Assertions aus `core.base.panic`). Kopieren Sie beliebige davon in `tests/*.vr`, um sie direkt auszuführen.
 :::
 
 ```verum
@@ -85,14 +85,22 @@ Property-Tests laufen immer über den Stufe-0-Interpreter, selbst bei `--aot`. D
 | Typ | Generator | Randfall-Gewichtung |
 |---|---|---|
 | `Bool` | fairer Münzwurf | — |
-| `Int` | gewichtet hin zu kleinen Beträgen, exponentiell nach außen | `{0, 1, -1, MIN, MAX, 2, -2, 100, -100}` in 15 % der Fälle |
+| `Int`, `Int64`, `ISize` | gewichtet hin zu kleinen Beträgen, exponentiell nach außen | `{0, 1, -1, MIN, MAX, 2, -2, 100, -100}` in 15 % der Fälle |
+| `Int8`, `Int16`, `Int32` (und `I8`, `I16`, `I32`) | gleichverteilt über den exakten Bereich der vorzeichenbehafteten Bitbreite | — |
+| `UInt8`/`Byte`, `UInt16`, `UInt32` (und `U8`, `U16`, `U32`) | gleichverteilt über den exakten Bereich der vorzeichenlosen Bitbreite | — |
+| `UInt64`, `U64`, `USize`, `Nat` | nichtnegativer vorzeichenbehafteter 64-Bit-Bereich `[0, 2^63 - 1]` | — |
 | `Int{ lo <= it && it <= hi }` (oder `> 0`, `< N` usw.) | gleichverteilt in den Grenzen | — |
-| `Nat` | `Int{ it >= 0 }` | — |
-| `Byte` | `Int{ 0 <= it && it <= 255 }` | — |
-| `Float` | IEEE 754 f64 | `{±0, ±1, ±∞, NaN, MIN_POSITIVE, EPSILON, MAX, MIN}` in 15 % der Fälle |
+| `Float`, `F32`, `F64` | IEEE 754 f64 | `{±0, ±1, ±∞, NaN, MIN_POSITIVE, EPSILON, MAX, MIN}` in 15 % der Fälle |
 | `Text` | Länge ∈ `[0..32]`, 80 % druckbares ASCII, 20 % exotisch (NUL, DEL, kombinierende Zeichen, CJK, Emoji, Supplementary Plane) | leerer String ist ein günstiges Shrink-Ziel |
+| `Ordering` | gleichverteilt über `Less`, `Equal`, `Greater` | shrinkt in Richtung `Equal` |
+| `Unit` / `()` | Einheitswert `()` | — |
+| `Maybe<T>` | `None` oder `Some(gen(T))` | shrinkt `Some(v)` in Richtung `None` sowie innere Werte |
+| `Result<T, E>` | `Ok(gen(T))` oder `Err(gen(E))` | shrinkt die innere Nutzlast |
+| `List<T>` | Länge ∈ `[0..8]` mit Elementen aus `gen(T)` | lässt Elemente weg, halbiert Länge, shrinkt Elemente |
+| `(T1, T2, …)` | elementweises Tupel aus dem Generator jeder Komponente | shrinkt jede Position unabhängig |
+| `&T`, `&mut T`, `&checked T`, `&unsafe T`, `Heap<T>`, `Shared<T>` | transparenter Wrapper über `gen(T)` | erbt das innere Shrink-Verhalten |
 
-Typen außerhalb dieser Tabelle werden geordnet abgelehnt: Der Runner gibt eine klare Diagnose aus und belässt das Property als No-Op. Generatoren für `List<T>`, `Maybe<T>`, Tupel und benutzerdefinierte Records sind noch nicht implementiert.
+Typen außerhalb dieser Registry (wie benutzerdefinierte Records oder eigene Summentypen) protokollieren eine Warnung und fallen auf den Einheitswert `()` zurück, statt strukturelle Felder zu synthetisieren.
 
 ## Verfeinerungsgesteuerte Generatoren {#refinement-driven-generators}
 
@@ -106,7 +114,7 @@ fn tiny_positive(x: Int{ it > 0 && it <= 100 }) {
 }
 ```
 
-Unter der Haube durchläuft `extract_bounds` den Prädikat-AST und sammelt jeden einfachen Ganzzahlvergleich gegen den impliziten Binder `it`. Die aktuell erkannten Formen:
+Unter der Haube durchläuft `extract_bounds` den Prädikat-AST und sammelt jeden einfachen Ganzzahlvergleich gegen den impliziten Binder `it`. Die erkannten Formen:
 
 | Form | Interpretation |
 |---|---|
@@ -126,8 +134,10 @@ Wenn ein Property fehlschlägt, führt das Testgerüst ein Greedy-Shrinking durc
 - `Text { value, max_len }` shrinkt durch Weglassen von Zeichen und Halbieren der Länge unter Einhaltung von `max_len`.
 - `Float(x)` shrinkt in Richtung 0, dann `trunc(x)`, dann `x/2`.
 - `Bool(true)` shrinkt zu `false`; `false` ist minimal.
+- `Ordering` shrinkt `Less` und `Greater` zu `Equal`.
+- `Maybe<T>`, `Result<T, E>`, `List<T>` und Tupel shrinken strukturell (bevorzugt `None` oder kürzere Listen) und shrinken innere Werte rekursiv.
 
-Der Shrinker geht jede Eingabeposition unabhängig durch, probiert jeden Kandidaten aus und übernimmt den ersten, der weiterhin fehlschlägt. Lässt sich eine Position nicht weiter verkleinern, rückt er zur nächsten vor. Budget: `--property-max-shrinks 500` standardmäßig.
+Der Shrinker geht jede Eingabeposition unabhängig durch, probiert jeden Kandidaten aus und übernimmt den ersten, der weiterhin fehlschlägt. Lässt sich eine Position nicht weiter verkleinern, rückt er zur nächsten vor — bis zu einem festen Budget von 500 Shrink-Versuchen pro fehlschlagendem Property.
 
 Ein pathologisches Beispiel — eine absichtlich falsche Identität:
 
@@ -260,7 +270,7 @@ Verums PBT-Implementierung schöpft aus jahrzehntelanger Vorarbeit:
 | **Hypothesis** (Python) | Regressionsdatenbank, Replay-First-Semantik, Randfall-Gewichtung, automatisches Bereinigen bei Behebung. |
 | **Hedgehog** (Haskell/F#) | Integriertes Shrinking — Shrinks sind Teil des erzeugten Werts, keine separate `Shrink`-Typklasse. Beseitigt die Fehlerklasse „Shrinker weicht vom Generator ab“. |
 | **PropTest** (Rust) | Dateigestützte Konventionen für die Regressions-DB, Regressionserkennung mit Rauschschwelle. |
-| **FastCheck** (JS) | Replay über kurze Zeichenkette — unser Idiom `--property-seed 0x…`. |
+| **FastCheck** (JS) | Replay über kurze Zeichenkette — unser Replay-Flag `-Z test.property_seed=0x…`. |
 
 Jede Zeile ist etwas, das eine Verum-Nutzerin oder ein Verum-Nutzer *kostenlos* erbt: Das Generatorsubsystem, die Regressionsdatenbank und die Ergonomie der Fehlerwiedergabe sind keine angeflanschten Bibliotheken — sie sind in `verum test` eingebaut.
 
@@ -269,7 +279,7 @@ Jede Zeile ist etwas, das eine Verum-Nutzerin oder ein Verum-Nutzer *kostenlos* 
 - **Die 100M-Operationsgrenze des Interpreters ist im PBT-Runner deaktiviert.** Ein Benchmark oder Property mit einer engen inneren Schleife würde sonst an das Sicherheitslimit von Stufe 0 stoßen. Der CLI-Runner hebt es sowohl für `verum bench` als auch für die Ausführung von `@property` auf.
 - **`@property` nutzt immer den Interpreter.** `--aot` auf der CLI ändert daran nichts: Native Binärdateien können keine Argumentinjektion pro Iteration ohne Prozess-Neustart entgegennehmen. Das Mischen von `@property` und `@test` in derselben Datei ist problemlos möglich — `@test` befolgt `--tier` wie gewohnt.
 - **Nur AST-sichtbare Schranken.** `Int{ it > 0 && it <= N }` mit einer benannten Konstante `N` funktioniert, wenn die Konstante beim Parsen geinlined wird; andernfalls fällt das Testgerüst auf unbeschränkt zurück. Bevorzugen Sie Inline-Literale für Verfeinerungen, die von `@property` verwendet werden.
-- **Shrinks sind greedy, nicht optimal.** Bei sehr großen Eingabebäumen kann der Greedy-Durchlauf in einem lokalen Minimum enden, das noch zwei Shrinks vom tatsächlich minimalen Fall entfernt ist. Das Shrink-Budget liegt fest bei 100 und reicht für die meisten Fehlschläge aus; das Flag `--max-shrinks`, das es erhöhen würde, wird von `verum test` nicht akzeptiert.
+- **Shrinks sind greedy, nicht optimal.** Bei sehr großen Eingabebäumen kann der Greedy-Durchlauf in einem lokalen Minimum enden, das noch zwei Shrinks vom tatsächlich minimalen Fall entfernt ist. Das Shrink-Budget liegt fest bei 500 Versuchen pro fehlschlagendem Property, und `verum test` akzeptiert kein CLI-Flag, um es zu überschreiben.
 
 ## Verwandte Themen {#related}
 

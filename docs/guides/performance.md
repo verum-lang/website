@@ -125,7 +125,7 @@ will confirm the promotion was possible.
 ### Explicit SIMD via `core.simd`
 
 Explicit SIMD requires a known deployment target. The platform CPU-feature
-query currently lacks an executable implementation, so
+query has no executable implementation, so
 `@cfg(target_has_feature("avx2"))` cannot establish that the target supports
 AVX2. Choose instructions only when the deployment target guarantees them.
 
@@ -138,12 +138,12 @@ See [`simd`](/docs/stdlib/simd).
 fn hot_kernel(data: &[Float]) -> Float { ... }
 ```
 
-:::caution{title="Not yet dispatching"}
+:::caution{title="Single-version compilation"}
 
 The attribute is accepted and its variants are recorded, but the compiler
-does not yet emit them: the function is compiled once, from its single
-body, and no CPUID dispatch is generated. Write the fallback so that it is
-correct on its own, because today it is the only version that runs.
+emits a single compiled body without runtime CPUID dispatch. Write the
+default implementation so that it is complete and correct on its own, as it
+is the only version executed.
 
 :::
 
@@ -181,7 +181,7 @@ fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
 
 ### Profile-guided optimisation
 
-Profile-guided optimisation (`--pgo`) is not currently supported by `verum build`. For release builds, use link-time optimisation and build profiles instead:
+Profile-guided optimisation (`--pgo`) is not supported by `verum build`. For release builds, use link-time optimisation and build profiles instead:
 
 ```bash
 verum build --release --lto full
@@ -283,7 +283,7 @@ Whenever possible, bound the quantifier: `forall x in 0..n. P(x)`.
 ### Reflect common predicates
 
 Instead of inlining a 10-line predicate in 50 different refinements,
-extract it to a a reflected function. The solver reuses the axiom across
+extract it to a reflected function. The solver reuses the axiom across
 obligations.
 
 ## Compile-time performance
@@ -303,10 +303,10 @@ lto = "thin"
 
 `verum build --timings` shows where the time goes. Typical hotspots:
 
-- Phase 4 (semantic + CBGR) in generics-heavy code.
-- Phase 3a / Phase 4 verification when many `@verify(formal)` functions
-  have large obligations.
-- Phase 7 (AOT: VBC → LLVM) when LTO is `full`.
+- Semantic analysis and CBGR escape analysis in generics-heavy code.
+- Formal verification when many `@verify(formal)` functions carry large
+  obligations.
+- Native AOT lowering (VBC to LLVM) when LTO is `full`.
 
 ## See also
 

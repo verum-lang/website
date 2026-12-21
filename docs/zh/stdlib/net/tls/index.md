@@ -4,7 +4,7 @@ title: "core.net.tls13 — TLS 1.3"
 description: "基于纯 Verum 实现的 RFC 8446 + RFC 8449 + RFC 8879，具备类型化握手阶段、精化证明的交互记录以及经 SMT 检查的会话不变量。"
 locale: "zh"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "fb7f6e44c9f61070"
+canonicalSha256: "95a4e41f6e6248be"
 slug: "/zh/docs/stdlib/net/tls"
 ---
 
@@ -166,19 +166,8 @@ zero_salt                        PSK (or zero)
 
 ## 状态 {#status}
 
-完整的握手路径（1-RTT + 0-RTT）+ 会话恢复 + HRR 已就绪。服务端握手后认证已接入；防重放以两种独立策略（布隆过滤器 + 单调时钟）实现。
+`core.net.tls13` 实现了 RFC 8446 的 1-RTT 与 0-RTT 握手状态机、HKDF 密钥调度、HelloRetryRequest、服务端握手后认证、防重放缓存（布隆过滤器与打击寄存器策略）、记录保护以及 Linux kTLS 卸载，底层由纯 Verum 的 X25519 与 Ed25519 原语支撑。
 
-L2 一致性测试尚未在整个模块上全部通过。已测试的范围请查阅各模块审计与一致性清单；此处不作全模块通过率断言。
+解释器中对 `core.net.tls13` 各子模块的一致性覆盖为部分覆盖，且公开的 `TlsClient` API 未暴露用于呈递已保存票据并发送早期应用数据的恢复会话客户端构造函数。有关各子模块的一致性状态请查阅 `core-tests/INVENTORY.md`，有关 RFC 8448 已知答案轨迹与经 SMT 解除的精化定理（`V1`、`V2`、`V8`）请查阅 `vcs/specs/L2-standard/net/tls13/`。
 
-差距**不在** TLS 协议代码本身：各实现模块均可独立通过类型检查，V1 / V2 / V8 定理仍能通过 SMT 层解除，且 RFC 8448 参考向量（`rfc8448_simple_1rtt`、`rfc8448_hrr_appendix_c`、`rfc8448_resumed_appendix_b`）作为独立脚本运行时能计算出正确的中间密钥。
-
-33 处失败集中归因于 QUIC 状态节中所述的相同四个跨 cog 符号解析问题：
-
-1. 从 `mod.vr` 风格的子模块执行 `mount X.{TEXT_CONST}` 不会绑定该常量 —— 影响各握手阶段标签常量（`LABEL_CLIENT_IN`、`LABEL_QUIC_KEY`、`LABEL_FINISHED` 等）。
-2. 变体名称的简单名称键控（Variant-name simple-name keying） —— 影响跨 `tls13.extension` 与 `tls13.handshake.messages` 同名的扩展标签构造函数。
-3. 过时的类型名称 —— 少数 KAT 文件引用了重命名之前的类型。
-4. 调用点处的显式类型实参 —— 影响接收 `T` 并需要调用 `T.from_bytes(...)` 的泛型辅助函数。
-
-当这些编译器问题关闭后，TLS 测试套件在同一测试语料上即可回到 100 % 区间。
-
-安全性审计（密钥比较的恒定时间纪律、密钥字节的 drop 时清零、降级防护、安全 RNG、0-RTT 重放保护、畸形输入健壮性、DoS 攻击面）已单独记录成文，且全部六个跟踪项均已关闭。
+整个模块的安全实践强制执行恒定时间密钥比较、密钥字节缓冲区释放时清零、协议降级防护、平台 CSPRNG 熵源、0-RTT 重放保护以及畸形输入拒绝。

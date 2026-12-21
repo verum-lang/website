@@ -14,11 +14,10 @@ types double as generator specifications: `Int{ it > 0 && it <= 100 }`
 is produced within bound for free.
 
 :::tip{title="All snippets on this page pass `verum check`"}
-Examples on this page exercise only attributes and stdlib that exist
-today (`@property`, `@property(runs = N, seed = 0x…)`, primitive
-generators, refinement-driven `Int{…}` bounds, every assertion in
-`core.base.panic`). Copy-paste any of them into `tests/*.vr` and
-they compile.
+Examples on this page use attributes, generators, and assertions supported
+by `verum check` and `verum test` (`@property`, `@property(runs = N, seed = 0x…)`,
+built-in generators, refinement-driven `Int{…}` bounds, and assertions from
+`core.base.panic`). Copy any of them into `tests/*.vr` to run them directly.
 :::
 
 ```verum
@@ -97,17 +96,24 @@ benchmark-quality numbers PBT needs.
 | Type | Generator | Edge-case bias |
 |------|-----------|----------------|
 | `Bool` | fair coin | — |
-| `Int` | biased toward small magnitudes, exponential outward | `{0, 1, -1, MIN, MAX, 2, -2, 100, -100}` 15 % of the time |
+| `Int`, `Int64`, `ISize` | biased toward small magnitudes, exponential outward | `{0, 1, -1, MIN, MAX, 2, -2, 100, -100}` 15 % of the time |
+| `Int8`, `Int16`, `Int32` (and `I8`, `I16`, `I32`) | uniform across the signed width's exact range | — |
+| `UInt8`/`Byte`, `UInt16`, `UInt32` (and `U8`, `U16`, `U32`) | uniform across the unsigned width's exact range | — |
+| `UInt64`, `U64`, `USize`, `Nat` | non-negative signed 64-bit range `[0, 2^63 - 1]` | — |
 | `Int{ lo <= it && it <= hi }` (or `> 0`, `< N`, etc.) | uniform in bound | — |
-| `Nat` | `Int{ it >= 0 }` | — |
-| `Byte` | `Int{ 0 <= it && it <= 255 }` | — |
-| `Float` | IEEE 754 f64 | `{±0, ±1, ±∞, NaN, MIN_POSITIVE, EPSILON, MAX, MIN}` 15 % of the time |
+| `Float`, `F32`, `F64` | IEEE 754 f64 | `{±0, ±1, ±∞, NaN, MIN_POSITIVE, EPSILON, MAX, MIN}` 15 % of the time |
 | `Text` | length ∈ `[0..32]`, 80 % ASCII printable, 20 % exotic (NUL, DEL, combining marks, CJK, emoji, Supplementary Plane) | empty string is a cheap shrink target |
+| `Ordering` | uniform over `Less`, `Equal`, `Greater` | shrinks toward `Equal` |
+| `Unit` / `()` | unit value `()` | — |
+| `Maybe<T>` | `None` or `Some(gen(T))` | shrinks `Some(v)` toward `None` and inner shrinks |
+| `Result<T, E>` | `Ok(gen(T))` or `Err(gen(E))` | shrinks inner payload |
+| `List<T>` | length ∈ `[0..8]` with elements from `gen(T)` | drops elements, halves length, shrinks elements |
+| `(T1, T2, …)` | element-wise tuple from each component's generator | shrinks each position independently |
+| `&T`, `&mut T`, `&checked T`, `&unsafe T`, `Heap<T>`, `Shared<T>` | transparent wrapper over `gen(T)` | inherits inner shrink behaviour |
 
-Types not in the table are gracefully refused: the runner reports a
-clear diagnostic and leaves the property as a no-op. Generators for
-`List<T>`, `Maybe<T>`, tuples, and user-defined records are not yet
-implemented.
+Types outside this registry (such as user-defined records or custom sum
+types) log a warning and fall back to the unit value `()` rather than
+synthesising structural fields.
 
 ## Refinement-driven generators
 
@@ -125,7 +131,7 @@ fn tiny_positive(x: Int{ it > 0 && it <= 100 }) {
 
 Under the hood, `extract_bounds` walks the predicate AST and collects
 any simple integer comparison against the implicit `it` binder. The
-currently-recognised shapes:
+recognised shapes:
 
 | Form | Interpretation |
 |------|----------------|
@@ -153,11 +159,14 @@ shrinks never escape the refinement domain:
   length, respecting `max_len`.
 - `Float(x)` shrinks toward 0, then `trunc(x)`, then `x/2`.
 - `Bool(true)` shrinks to `false`; `false` is minimal.
+- `Ordering` shrinks `Less` and `Greater` to `Equal`.
+- `Maybe<T>`, `Result<T, E>`, `List<T>`, and tuples shrink structurally
+  (preferring `None` or shorter lists) and recursively shrink inner values.
 
 The shrinker walks every input position independently, tries each
 candidate, and accepts the first one that still fails. When a
-position can no longer be shrunk it moves on. Budget: `--property-
-max-shrinks 500` by default.
+position can no longer be shrunk it moves on, up to a fixed budget of
+500 shrink attempts per failing property.
 
 A pathological example — an intentionally-wrong identity:
 
@@ -301,7 +310,7 @@ Verum's PBT implementation draws from decades of prior art:
 | **Hypothesis** (Python) | Regression database, replay-first semantics, edge-case bias, auto-prune on fix. |
 | **Hedgehog** (Haskell/F#) | Integrated shrinking — shrinks are part of the generated value, not a separate `Shrink` typeclass. Eliminates the "shrinker drifted from generator" class of bugs. |
 | **PropTest** (Rust) | File-backed regression DB conventions, noise-threshold regression detection. |
-| **FastCheck** (JS) | Replay-via-short-string — our `--property-seed 0x…` idiom. |
+| **FastCheck** (JS) | Replay-via-short-string — our `-Z test.property_seed=0x…` replay flag. |
 
 Each row is something a Verum user inherits *for free*: the
 generator subsystem, the regression DB, and the failure-replay
@@ -324,9 +333,9 @@ ergonomics are not bolt-on libraries — they are built into
   for refinements used by `@property`.
 - **Shrinks are greedy, not optimal.** For very large input trees the
   greedy walk can terminate at a local minimum that's still two shrinks
-  away from the truly minimal case. The shrink budget is fixed at 100
-  and is enough for most failures; the `--max-shrinks` flag that would
-  raise it is not accepted by `verum test`.
+  away from the truly minimal case. The shrink budget is fixed at 500
+  attempts per failing property, and `verum test` does not accept a CLI
+  flag to override it.
 
 ## Related
 

@@ -4,7 +4,7 @@ title: Pruebas basadas en propiedades
 description: "Documentación de Verum: Pruebas basadas en propiedades."
 locale: "es"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "63c359e3bd28aaa8"
+canonicalSha256: "4bb7b53e7bc312b2"
 slug: "/es/docs/tooling/property-testing"
 ---
 
@@ -19,10 +19,11 @@ generador: `Int{ it > 0 && it <= 100 }` se genera dentro de los límites sin
 trabajo adicional.
 
 :::tip{title="Todos los fragmentos de esta página superan `verum check`"}
-Los ejemplos de esta página ejercitan únicamente atributos y biblioteca estándar
-que existen hoy (`@property`, `@property(runs = N, seed = 0x…)`, generadores
-primitivos, cotas `Int{…}` guiadas por refinamiento y todas las aserciones de
-`core.base.panic`). Cópialos y pégalos en `tests/*.vr` y compilarán.
+Los ejemplos de esta página usan atributos, generadores y aserciones admitidos
+por `verum check` y `verum test` (`@property`, `@property(runs = N, seed = 0x…)`,
+generadores integrados, cotas `Int{…}` guiadas por refinamiento y aserciones de
+`core.base.panic`). Copia cualquiera de ellos en `tests/*.vr` para ejecutarlos
+directamente.
 :::
 
 ```verum
@@ -100,17 +101,24 @@ rendimiento que necesita el PBT.
 | Tipo | Generador | Sesgo a casos límite |
 |------|-----------|----------------------|
 | `Bool` | moneda equilibrada | — |
-| `Int` | sesgado hacia magnitudes pequeñas, exponencial hacia los extremos | `{0, 1, -1, MIN, MAX, 2, -2, 100, -100}` el 15 % de las veces |
+| `Int`, `Int64`, `ISize` | sesgado hacia magnitudes pequeñas, exponencial hacia los extremos | `{0, 1, -1, MIN, MAX, 2, -2, 100, -100}` el 15 % de las veces |
+| `Int8`, `Int16`, `Int32` (y `I8`, `I16`, `I32`) | uniforme en el rango exacto del ancho con signo | — |
+| `UInt8`/`Byte`, `UInt16`, `UInt32` (y `U8`, `U16`, `U32`) | uniforme en el rango exacto del ancho sin signo | — |
+| `UInt64`, `U64`, `USize`, `Nat` | rango no negativo de 64 bits con signo `[0, 2^63 - 1]` | — |
 | `Int{ lo <= it && it <= hi }` (o `> 0`, `< N`, etc.) | uniforme dentro de la cota | — |
-| `Nat` | `Int{ it >= 0 }` | — |
-| `Byte` | `Int{ 0 <= it && it <= 255 }` | — |
-| `Float` | IEEE 754 f64 | `{±0, ±1, ±∞, NaN, MIN_POSITIVE, EPSILON, MAX, MIN}` el 15 % de las veces |
+| `Float`, `F32`, `F64` | IEEE 754 f64 | `{±0, ±1, ±∞, NaN, MIN_POSITIVE, EPSILON, MAX, MIN}` el 15 % de las veces |
 | `Text` | longitud ∈ `[0..32]`, 80 % ASCII imprimible, 20 % exótico (NUL, DEL, marcas combinadas, CJK, emoji, plano suplementario) | la cadena vacía es un objetivo de reducción barato |
+| `Ordering` | uniforme sobre `Less`, `Equal`, `Greater` | se reduce hacia `Equal` |
+| `Unit` / `()` | valor unidad `()` | — |
+| `Maybe<T>` | `None` o `Some(gen(T))` | reduce `Some(v)` hacia `None` y aplica reducciones internas |
+| `Result<T, E>` | `Ok(gen(T))` o `Err(gen(E))` | reduce la carga interna |
+| `List<T>` | longitud ∈ `[0..8]` con elementos de `gen(T)` | descarta elementos, divide la longitud a la mitad, reduce elementos |
+| `(T1, T2, …)` | tupla elemento a elemento desde el generador de cada componente | reduce cada posición independientemente |
+| `&T`, `&mut T`, `&checked T`, `&unsafe T`, `Heap<T>`, `Shared<T>` | envoltorio transparente sobre `gen(T)` | hereda el comportamiento interno de reducción |
 
-Los tipos que no figuran en la tabla se rechazan con elegancia: el ejecutor
-emite un diagnóstico claro y deja la propiedad sin efecto. Los generadores para
-`List<T>`, `Maybe<T>`, tuplas y registros definidos por el usuario aún no están
-implementados.
+Los tipos fuera de este registro (como registros definidos por el usuario o
+tipos suma personalizados) registran una advertencia y recurren al valor unidad
+`()` en lugar de sintetizar campos estructurales.
 
 ## Generadores guiados por tipos de refinamiento {#refinement-driven-generators}
 
@@ -128,7 +136,7 @@ fn tiny_positive(x: Int{ it > 0 && it <= 100 }) {
 
 Internamente, `extract_bounds` recorre el AST del predicado y recopila cualquier
 comparación entera simple contra el vinculador implícito `it`. Las formas
-reconocidas actualmente son:
+reconocidas son:
 
 | Forma | Interpretación |
 |-------|----------------|
@@ -157,11 +165,15 @@ generó, de modo que las reducciones nunca escapan del dominio de refinamiento:
   longitud a la mitad, respetando `max_len`.
 - `Float(x)` se reduce hacia 0, luego `trunc(x)` y después `x/2`.
 - `Bool(true)` se reduce a `false`; `false` ya es mínimo.
+- `Ordering` reduce `Less` y `Greater` a `Equal`.
+- `Maybe<T>`, `Result<T, E>`, `List<T>` y las tuplas se reducen estructuralmente
+  (prefiriendo `None` o listas más cortas) y reducen recursivamente los valores
+  internos.
 
 El reductor recorre cada posición de entrada independientemente, prueba cada
 candidato y acepta el primero que sigue fallando. Cuando una posición ya no se
-puede reducir, avanza a la siguiente. Presupuesto predeterminado:
-`--property-max-shrinks 500`.
+puede reducir, avanza a la siguiente, hasta un presupuesto fijo de 500 intentos
+de reducción por propiedad fallida.
 
 Un ejemplo patológico —una identidad deliberadamente errónea:
 
@@ -307,7 +319,7 @@ La implementación de PBT en Verum se apoya en décadas de trabajo previo:
 | **Hypothesis** (Python) | Base de datos de regresiones, semántica de reproducción prioritaria, sesgo a casos límite y poda automática tras corrección. |
 | **Hedgehog** (Haskell/F#) | Reducción integrada: las reducciones forman parte del valor generado, no una clase de tipos `Shrink` separada. Elimina la clase de errores donde «el reductor divergió del generador». |
 | **PropTest** (Rust) | Convenciones de BD de regresiones respaldada por archivo, detección de regresiones con umbral de ruido. |
-| **FastCheck** (JS) | Reproducción mediante cadena corta — nuestro modismo `--property-seed 0x…`. |
+| **FastCheck** (JS) | Reproducción mediante cadena corta — nuestra opción de reproducción `-Z test.property_seed=0x…`. |
 
 Cada fila representa algo que un usuario de Verum hereda *gratis*: el subsistema
 de generadores, la BD de regresiones y la ergonomía de reproducción de fallos
@@ -331,8 +343,8 @@ no son bibliotecas añadidas a posteriori — están integradas en `verum test`.
 - **Las reducciones son codiciosas, no óptimas.** Para árboles de entrada muy
   grandes, el recorrido codicioso puede detenerse en un mínimo local que aún
   esté a dos reducciones del caso verdaderamente mínimo. El presupuesto de
-  reducción está fijado en 100 y basta para la mayoría de los fallos; el flag
-  `--max-shrinks` que lo aumentaría no es aceptado por `verum test`.
+  reducción está fijado en 500 intentos por propiedad fallida, y `verum test`
+  no acepta ninguna opción CLI para modificarlo.
 
 ## Relacionado {#related}
 

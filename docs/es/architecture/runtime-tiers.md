@@ -4,7 +4,7 @@ title: Niveles y perfiles de ejecución
 description: "Modos de ejecución (intérprete frente a AOT), niveles de seguridad CBGR y los seis perfiles de ejecución según los cuales se organiza la stdlib — indicando qué está implementado en cada eje."
 locale: "es"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "a8a95e4598996882"
+canonicalSha256: "05f27f8680f1f112"
 slug: "/es/docs/architecture/runtime-tiers"
 ---
 
@@ -82,7 +82,7 @@ ejecutar sus cuerpos de bytecode. Dos clases de superficie fluyen por esta capa:
     …). El intérprete devuelve el valor canónico sin volver a recorrer el cuerpo
     en la stdlib.
 
-Superficies cubiertas actualmente por la capa nativa:
+Superficies atendidas por la capa de intercepción nativa:
 
 | Superficie | Ejemplos |
 |------------|----------|
@@ -205,16 +205,21 @@ atributos `@cfg(runtime = "…")`.
 
 :::caution{title="Selección de perfil de ejecución"}
 
-**Limitación conocida:** los atributos están escritos y la stdlib está organizada según ellos. **Todavía no hay forma de seleccionar un perfil.** Verificado: `@cfg(runtime = "X")` no es una clave cfg conocida — `TargetConfig::matches` maneja `target_os`, `target_arch`, `target_family`, `target_pointer_width`, `target_endian`, `target_env`, `target_vendor` y `feature`, y delega en un mapa `custom` todo lo demás. Ese mapa solo se rellena mediante `CompilerOptions::with_cfg_custom`, al que nada en `verum_cli` llama; no existe ninguna opción `--cfg`, y `BuildConfig` —la sección `[build]` del manifiesto— no tiene campo `runtime` (sus campos son `target`, `opt_level`, `incremental`, `lto`, `codegen_units`, `panic`, `subsystem`).
+**Limitación conocida:** la biblioteca estándar anota los módulos con atributos
+`@cfg(runtime = "...")`, pero `verum_cli` no expone ningún selector de perfiles.
+`TargetConfig::matches` evalúa `target_os`, `target_arch`, `target_family`,
+`target_pointer_width`, `target_endian`, `target_env`, `target_vendor` y
+`feature`, y delega el resto de claves en un mapa `custom` que solo se rellena
+mediante `CompilerOptions::with_cfg_custom`. `verum_cli` no dispone de una
+opción `--cfg`, y `[build]` en `verum.toml` no tiene campo `runtime` (sus
+campos son `target`, `opt_level`, `incremental`, `lto`, `codegen_units`,
+`panic` y `subsystem`).
 
-El único lugar donde el valor tiene efecto hoy es el empaquetado de la stdlib:
+Durante la precompilación de la biblioteca estándar,
 `DEFAULT_EXCLUDED_RUNTIMES = ["embedded", "none"]` en
-`verum_compiler::module_utils` descarta los archivos que llevan esos dos,
-emparejando el atributo por NOMBRE en lugar de evaluarlo — que es también
-la razón por la que los otros cuatro permanecen incluidos.
-
-Por lo tanto, lea la tabla siguiente como la taxonomía prevista, y el párrafo
-posterior sobre el rechazo en tiempo de compilación como intención más que como comportamiento actual.
+`verum_compiler::module_utils` excluye los archivos que llevan esas dos
+etiquetas de perfil por el valor del atributo, mientras que los cuatro
+perfiles restantes permanecen compilados en el archivo.
 :::
 
 | Perfil | Ejecutor | Montículo (Heap) | Hilos | Controlador de E/S | Caso de uso |
@@ -226,16 +231,11 @@ posterior sobre el rechazo en tiempo de compilación como intención más que co
 | `embedded` | — | Solo pila | Solo actual | Solo MMIO / registros | Microcontroladores, *freestanding* |
 | `none` | — | Solo pila | Solo actual | Ninguno | Sin entorno de ejecución en absoluto — `core/sys/no_runtime.vr` |
 
-PREVISTO, aún no construido: un programa que use una característica no admitida por su
-perfil debería producir un **error en tiempo de compilación** en lugar de un fallo en
-tiempo de ejecución — `verum build` rechazando enlazar `runtime = "no_heap"` contra
-cualquier dependencia transitiva que asigne desde `Heap<T>`. Nada implementa esa
-comprobación hoy.
-
-La clave `[build] runtime = "…"` que mostraban versiones anteriores de esta página
-no existe; escribirla en `verum.toml` no selecciona nada. Tampoco existe un módulo
-`core/stack` al que `no_heap` pueda recurrir — `core/collections` no está excluido
-por ningún perfil.
+La aplicación de perfiles en tiempo de compilación —como rechazar el enlazado
+de una asignación transitiva de `Heap<T>` bajo `no_heap`— no es realizada por
+`verum build`. Escribir `runtime = "..."` bajo `[build]` en `verum.toml` no
+tiene efecto, y `core/collections` se compila en todos los perfiles no
+excluidos en lugar de sustituirse por un módulo `core/stack` independiente.
 
 ## Planificador asíncrono {#async-scheduler}
 

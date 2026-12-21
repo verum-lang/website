@@ -4,7 +4,7 @@ title: "core.net.quic — QUIC v1 トランスポート"
 description: "篩型による不変条件と構造化並行性ポンプアーキテクチャを備えた、RFC 9000 / 9001 / 9002 の純粋 Verum 実装。"
 locale: "ja"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "2724e2152351680b"
+canonicalSha256: "a99d31014f2a664f"
 slug: "/ja/docs/stdlib/net/quic"
 ---
 
@@ -177,41 +177,16 @@ Initial は、キャパシティに空きがあれば接続を作成します。
 
 ## 接続 SM へのドロップダウン {#dropping-down-to-the-connection-sm}
 
-カスタムトランスポート（例：非 UDP データグラム層やインメモリの `SimNetwork`）を下に据える場合、
-`core.net.quic.connection_sm` の型付き SM が適切なエントリポイントになります。SM は暗号化レベル、
-パケット番号空間、および損失検出器を所有し、呼び出し側は `on_inbound_datagram` 経由で
-データグラムを供給して `drain_outbound` 経由で送信フレームを取り出します。
+カスタムトランスポート（非 UDP データグラム層やインメモリの `SimNetwork` など）を QUIC の下に据える場合、`core.net.quic.connection_sm` の型付き状態機械がエントリポイントになります。`QuicConnectionSm<S>` はハンドシェイクのフェーズを型パラメータにエンコードします。`QuicConnectionSm<Initial>` から始まり、`promote_to_handshake`（`QuicConnectionSm<Handshake>`）、`promote_to_app`（`QuicConnectionSm<OneRtt>`）、`close`（`QuicConnectionSm<Closing>`）、および `recv_peer_close`（`QuicConnectionSm<Draining>`）の各遷移で直前の状態を消費します。各遷移が異なる型を返すため、ループ内でミュータブルな真偽値フラグを検査するのではなく、コンパイラがハンドシェイクの進行を静的に強制します。
 
-:::caution{title="そのループは記述できない。しかも名前だけの問題ではない"}
+`HandshakeDriver` を借用するイベントループは、`core.net.quic.connection_sm.dispatch` の `CryptoChunk.new(space, offset, bytes)` で各フラグメントを構築し、`driver.receive_crypto_chunk(chunk)` によって受信した TLS バイト列を供給します。各パケット番号空間は独立したバイトオフセットを保持します。ドライバは不完全な TLS メッセージをバッファリングし、ピアの `Finished` メッセージが `Handshake` 空間に属することを前提とし、ドライバが生存している間 `driver.completion()` を通じて検証済み結果を公開します。
 
-`is_established`、`drain_outbound`、`on_inbound_datagram`、および `on_tick` はいずれも
-`core/net/quic/connection_sm/` には存在しません — しかし名前を変更してもその形は成立しません。
-**この SM は型状態（TYPE-STATE）です。** すなわち `QuicConnectionSm<Initial>` であり、
-`promote_to_handshake` / `promote_to_app` はそれを消費（CONSUME）して異なる型である
-`QuicConnectionSm<Handshake>` / `QuicConnectionSm<OneRtt>` を返します。単一のミュータブル束縛に対する
-`while !sm.is_established()` ループにはその遷移を置く場所がありません。実行時述語ではなく
-コンパイラがハンドシェイクを追跡することこそが設計の要点であり、例が示していたものとは真逆です。
-
-`HandshakeDriver` を借用するイベントループは、`driver.receive_crypto_chunk(chunk)` を使って
-受信した TLS バイト列を転送できます。フラグメントは `core.net.quic.connection_sm.dispatch` の
-`CryptoChunk.new(space, offset, bytes)` で構築します。各パケット番号空間は独自のバイトオフセットを
-持ちます。ドライバは不完全な TLS メッセージをバッファリングします。完全な Finished メッセージは
-Handshake 空間に属します。ドライバの生存期間中に検証済み結果を借用するには `driver.completion()` を
-使用してください。
-
-読者が継ぎ目を見つけられるよう、実際に存在する構成要素を示します：
-
-| ループが求めていたもの | 呼び出すべきもの |
+| イベントループのステップ | エントリポイント |
 |---|---|
-| 受信パケットの供給 | `parse_long_packet` / `parse_short_packet` (`rx.vr`) |
-| 送信データの取り出し | `HandshakeDriver.take_outbound()` -> `List<(PnSpaceKind, QuicFrame)>` |
-| 「確立済みか」の判定 | `HandshakeDriver.handshake_complete() -> Bool`、および `promote_to_app` 後の型 |
-| ティック処理 | `path_control.on_timer(pm, now) -> TimerOutcome` |
-
-ドキュメントの例で昇格順序を誤ることは、その例が架空のものであったと述べることよりも悪いため、
-ここで推測に基づく動作ドライバの例は記述していません。
-
-:::
+| 受信パケットのパース | `parse_long_packet` / `parse_short_packet` (`core.net.quic.connection_sm.rx`) |
+| 送信フレームの取り出し | `HandshakeDriver.take_outbound()` -> `List<(PnSpaceKind, QuicFrame)>` |
+| ハンドシェイク完了の確認 | `HandshakeDriver.handshake_complete() -> Bool`、続けて `promote_to_app` |
+| パスタイマーの進行 | `path_control.on_timer(pm, now) -> TimerOutcome` |
 
 `SimNetwork` は、任意の損失パターンの下で SM を単体テストするための決定論的・インメモリな
 パケット損失インジェクタを提供します（`vcs/specs/L2-standard/net/quic/` — すべての RFC
@@ -305,52 +280,16 @@ fn endpoint_metrics(endpoint: &EndpointStats) -> Text {
 
 ## ステータス {#status}
 
-マップ内のすべてのモジュールは実装が出荷されていますが、L2 スイートはそれらのすべてに対して
-通過しているわけではありません。
+マップに記載されたすべてのモジュールには純粋 Verum による実装がありますが、適合性カバレッジはサブモジュールごとに異なります（適合性インベントリ上で `stable`、`partial`、`regression-only`、または `unverified`）。`unverified` の行には適合性結果が記録されておらず、合格でも失敗でもありません。各モジュールの行は `core-tests/INVENTORY.md` で直接確認してください。
 
-適合性インベントリにはモジュール固有の証跡が記録されています。`unverified` の行には主張された
-適合性結果がなく、合格とも失敗とも解釈してはなりません。関連する行を直接確認してください。
-
-```
+```bash
 grep -E '^\| `net/quic' core-tests/INVENTORY.md
 ```
 
-適合性のギャップはプロトコル実装に起因するものでは**ありません**。モジュール単体の型チェックは
-通過しており、失敗はクロス cog シンボル解決に影響する 4 つの言語層の問題に集中しています。
+義務 V1〜V10 に対応する篩型定理ファイルは、`vcs/specs/L2-standard/` 配下の 3 つの適合性ディレクトリに分かれて配置されています。
 
-1. **`mod.vr` スタイルのサブモジュールからの `mount X.{TEXT_CONST}` が、インポート側のスコープに
-   定数を束縛しない。** 再現手順：親の `mod.vr` エクスポートから `MAX_DATAGRAM_SIZE` を
-   読み取ろうとする `core/net/quic/recovery/cc/cubic.vr` スタイルのすべての利用者。
-   52 件の QUIC 失敗のうち約 40 件、および 33 件の TLS13 失敗のうち 30 件に影響します。
-2. **バリアント名検索が単純名キーを使用している。** 2 つの cog が同じ単純名のバリアント
-   （例：QUIC の `AckFrame` と HTTP/3 の `AckFrame`）を宣言すると、リゾルバが誤った所属 cog を
-   選択することがあります。ラウンドトリップおよび KAT テストに影響します。
-3. **テストファイル内の古い型名。** 一部の L2 テストはリネーム前の `Connection` / `Frame` /
-   `AckFrame` を参照していますが、実装はドメイン接頭辞付きの `QuicConnection` / `QuicFrame`
-   などを使用しています。テスト側で 1 行の mount 修正が必要です。基盤となる API は安定しています。
-4. ~~**関数呼び出し箇所での明示的な型引数**が、リゾルバを通じてエンドツーエンドでまだ伝播されない。~~
-   **確認済み：動作します。** `pick<Text>("a", "b")` は型チェックを通過して実行されます。
-   判別プローブ — 明示的引数が値と矛盾する `pick<Text>(1, 2)` — は
-   `error<E400>: expected 'Text', found 'Int'` で拒否されるため、引数は比較連鎖として
-   パースされるのではなく実際に尊重されています。もしここで特定の型 `T` ごとの単相化パターンが
-   失敗し続けるなら、それは別の欠陥であり独自のプローブが必要です。
+- `net/quic/` — `v3`、`v4`、`v5`、`v6`、`v7`、`v9`
+- `net/tls13/` — `v1`、`v2`、`v8`
+- `security/x509/` — `v10`
 
-検証義務 V1〜V10 はそれぞれ L2 スイート内に定理ファイルを持ち、SMT 層を通じて解除されます。
-それらがすべて `net/quic` 配下にあるわけではないため、探す前に確認しておくと有用です（確認済み）：
-
-```
-find vcs -name 'v*_theorem*.vr' | sort
-# net/quic      v3 v4 v5 v6 v7 v9   — 6 件
-# net/tls13     v1 v2 v8            — ハンドシェイク義務
-# security/x509 v10                 — チェーン検証
-```
-
-いずれも `@test: verify-pass @expect: pass` を持ちます。これは実際の実行結果ではなく、
-ファイルが**宣言しているもの**として読んでください。`@expect` はコーパスによる意図の表明であり、
-現在スイートがグリーンであるかどうかは上記の段落で回答したとおりです。
-CUBIC と BBR は RFC 9438 および draft-ietf-ccwg-bbr のリファレンストレースと一致します。
-`SimNetwork` は統合テスト用の決定論的リプレイを提供し、`core.net.quic.transport.batch_io` は
-本番ビルド向けに Linux 下で `recvmmsg` と `sendmmsg` を公開します。
-
-上記の 4 つのブロッカーが解消されれば、同じテストコーパス上で適合性数値は約 100% に戻ります —
-プロトコルレベルの欠陥を指し示す失敗は 1 つもありません。
+`SimNetwork` は統合テスト向けの決定論的リプレイを提供し、`core.net.quic.transport.batch_io` は Linux 上で `recvmmsg` と `sendmmsg` を公開します。CUBIC と BBR は RFC 9438 および draft-ietf-ccwg-bbr に準拠しています。

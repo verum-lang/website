@@ -80,7 +80,7 @@ through this layer:
     …).  The interpreter returns the canonical value without
     re-walking the stdlib body.
 
-Surfaces currently covered by the native layer:
+Surfaces handled by the native intercept layer:
 
 | Surface           | Examples                                               |
 |-------------------|--------------------------------------------------------|
@@ -202,25 +202,20 @@ is intended to use. The standard library marks these groups with
 
 :::caution{title="Runtime profile selection"}
 
-**Known limitation:** the attributes are written and the stdlib is organised by them. **There
-is no way to select a profile yet.** Verified: `@cfg(runtime = "X")` is
-not a known cfg key — `TargetConfig::matches` handles `target_os`,
+**Known limitation:** the standard library annotates modules with
+`@cfg(runtime = "...")` attributes, but `verum_cli` does not expose a
+profile selector. `TargetConfig::matches` evaluates `target_os`,
 `target_arch`, `target_family`, `target_pointer_width`, `target_endian`,
-`target_env`, `target_vendor` and `feature`, and falls through to a
-`custom` map for everything else. That map is populated only by
-`CompilerOptions::with_cfg_custom`, which nothing in `verum_cli` calls;
-there is no `--cfg` flag, and `BuildConfig` — the `[build]` manifest
-section — has no `runtime` field (its fields are `target`, `opt_level`,
-`incremental`, `lto`, `codegen_units`, `panic`, `subsystem`).
+`target_env`, `target_vendor`, and `feature`, and delegates all other keys
+to a `custom` map populated only via `CompilerOptions::with_cfg_custom`.
+`verum_cli` has no `--cfg` flag, and `[build]` in `verum.toml` has no
+`runtime` field (its fields are `target`, `opt_level`, `incremental`, `lto`,
+`codegen_units`, `panic`, and `subsystem`).
 
-The one place the value has an effect today is the stdlib bake:
-`DEFAULT_EXCLUDED_RUNTIMES = ["embedded", "none"]` in
-`verum_compiler::module_utils` drops the files carrying those two,
-matching the attribute by NAME rather than evaluating it — which is
-also why the other four stay in.
-
-So read the table below as the intended taxonomy, and the paragraph
-after it about build-time refusal as intent rather than behaviour.
+During standard-library precompilation, `DEFAULT_EXCLUDED_RUNTIMES =
+["embedded", "none"]` in `verum_compiler::module_utils` excludes files
+carrying those two profile tags by attribute value, while the remaining four
+profiles stay compiled into the archive.
 :::
 
 | Profile          | Executor                | Heap              | Threads       | I/O driver              | Use case                             |
@@ -232,16 +227,11 @@ after it about build-time refusal as intent rather than behaviour.
 | `embedded`       | —                       | Stack only        | Current only  | MMIO / registers only   | Microcontrollers, freestanding       |
 | `none`           | —                       | Stack only        | Current only  | None                    | No runtime at all — `core/sys/no_runtime.vr` |
 
-INTENDED, not yet built: a program that uses a feature its profile does
-not support should be a **build-time error** rather than a runtime
-failure — `verum build` refusing to link `runtime = "no_heap"` against
-any transitive dependency that allocates from `Heap<T>`. Nothing
-implements that check today.
-
-The `[build] runtime = "…"` key that earlier versions of this page
-showed does not exist; writing it into `verum.toml` selects nothing.
-Nor is there a `core/stack` module for `no_heap` to fall back to —
-`core/collections` is not excluded by any profile.
+Build-time profile enforcement — such as refusing to link a transitive
+`Heap<T>` allocation under `no_heap` — is not performed by `verum build`.
+Writing `runtime = "..."` under `[build]` in `verum.toml` has no effect, and
+`core/collections` is compiled across all non-excluded profiles rather than
+replaced by a separate `core/stack` module.
 
 ## Async scheduler
 

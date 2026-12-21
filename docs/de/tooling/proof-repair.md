@@ -4,7 +4,7 @@ title: Beweisreparatur
 description: "Verum-Dokumentation: Beweisreparatur."
 locale: "de"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "318c2c8ea9536530"
+canonicalSha256: "8ff62d8ea413417d"
 slug: "/de/docs/tooling/proof-repair"
 ---
 
@@ -64,15 +64,17 @@ verum proof-repair --kind <K> [--field key=value]… \
 ### Beispiele {#examples}
 
 ```bash
-$ verum proof-repair --kind unbound-name --field name=foo_lemma
-Failure kind: unbound-name
+$ verum proof-repair --kind apply-mismatch \
+    --field lemma_name=add_comm \
+    --field actual_conclusion="a + b == b + a" \
+    --field goal="x + 0 == x"
+Failure kind: apply-mismatch
 Suggestions (2):
 
-  1. [0.80 | has_placeholders] mount <module>.{foo_lemma};
-     ↪ unbound name — add a `mount` declaration importing the symbol from its defining module
-     📖 https://docs.verum.lang/kernel/module-system
-  2. [0.50 | speculative]      // `foo_lemma` is undefined.  Did you mean a lemma in scope?
-     ↪ unbound name — query the suggestion engine for near-miss alternatives
+  1. [0.78 | has_placeholders] // `add_comm` concludes:  a + b == b + a
+     ↪ applied lemma's conclusion does not unify with the current goal
+  2. [0.35 | maybe_incorrect] apply auto;
+     ↪ fall back to the auto tactic — automated proof search may discharge the goal automatically
 ```
 
 ```bash
@@ -192,11 +194,9 @@ Der `doc_link` in jedem Vorschlag öffnet sich im Browser, wenn der Benutzer bei
 
 Projektspezifische Engines lassen sich neben dem Standardkatalog einklinken — LLM-Reparatur-Adapter, MSFS-korpusbewusste Adapter, projektspezifische Abkürzungskataloge. Die CLI-Oberfläche bleibt gleich; zusammengeführte Vorschläge werden nach Score neu gereiht, wobei bei Gleichstand die Quellreihenfolge entscheidet.
 
-## Zukünftige Integration {#future-integration}
+## Aufrufumfang {#future-integration}
 
-Die aktuelle CLI setzt voraus, dass Benutzer `--kind` + strukturierte Felder manuell übergeben. Der natürliche Produktionspfad ist die automatische Projektion: Jede Kernel-Ablehnung während `verum verify` wird auf eine typisierte Fehlerart abgebildet, der Diagnose-Emitter ruft die Reparatur-Engine inline auf, und IDE-Konsumenten sehen ohne Opt-in gerankte Reparaturvorschläge in jeder Typfehler-, Verfeinerungsfehler- und Kernel-Ablehnungsdiagnose.
-
-Diese Projektion befindet sich in Umsetzung; die CLI-Oberfläche steht bereits heute bereit, damit externe Werkzeuge gegen das stabile JSON-Schema angebunden werden können.
+`verum proof-repair` nimmt `--kind` und strukturierte `--field key=value`-Eingaben explizit über die Befehlszeile entgegen und gibt gerankte Reparaturvorschläge als Klartext oder versioniertes JSON (`schema_version: 1`) aus. IDE-Integrationen und Automatisierungsskripte rufen den Befehl direkt mit Fehler-Metadaten aus Compiler- oder Verifikationsdiagnosen auf, anstatt auf eine automatische Inline-Projektion innerhalb von `verum verify` zurückzugreifen.
 
 ## Querverweise {#cross-references}
 

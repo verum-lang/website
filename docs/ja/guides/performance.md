@@ -4,7 +4,7 @@ title: パフォーマンス
 description: Verum のパフォーマンスを計測し、理解し、改善するためのガイド。
 locale: "ja"
 canonicalId: "guides/performance"
-canonicalSha256: "054d29cff787be0f"
+canonicalSha256: "d41a32ef8b94e960"
 slug: "/ja/docs/guides/performance"
 ---
 
@@ -107,7 +107,7 @@ target-cpu = "x86_64-v3"
 
 ### `core.simd` による明示的な SIMD {#explicit-simd-via-core-simd}
 
-明示的な SIMD には既知のデプロイターゲットが必要です。プラットフォームの CPU 機能クエリには現在実行可能な実装がないため、`@cfg(target_has_feature("avx2"))` はターゲットが AVX2 をサポートしていることを確立できません。デプロイ先のターゲットが保証する命令のみを選択してください。
+明示的な SIMD には既知のデプロイターゲットが必要です。プラットフォームの CPU 機能クエリには実行可能な実装がないため、`@cfg(target_has_feature("avx2"))` はターゲットが AVX2 をサポートしていることを確立できません。デプロイ先のターゲットが保証する命令のみを選択してください。
 
 詳細は [`simd`](/ja/docs/stdlib/simd) を参照してください。
 
@@ -118,9 +118,9 @@ target-cpu = "x86_64-v3"
 fn hot_kernel(data: &[Float]) -> Float { ... }
 ```
 
-:::caution{title="まだディスパッチされていません"}
+:::caution{title="単一バージョンコンパイル"}
 
-この属性は受理され、バリアントも記録されますが、コンパイラはまだそれらを出力しません。関数は単一の本体から 1 度だけコンパイルされ、CPUID ディスパッチは生成されません。現時点で実行されるのはその単一バージョンのみであるため、フォールバック実装単体で正しく動作するように記述してください。
+この属性は受理され、バリアントも記録されますが、コンパイラは実行時 CPUID ディスパッチを行わず単一のコンパイル済み本体のみを出力します。実行されるのはその単一バージョンのみであるため、デフォルト実装単体で完全かつ正しく動作するように記述してください。
 
 :::
 
@@ -157,7 +157,7 @@ fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
 
 ### プロファイルガイド最適化（PGO） {#profile-guided-optimisation}
 
-プロファイル誘導最適化（`--pgo`）は現在 `verum build` ではサポートされていません。リリースビルドには、代わりにリンク時最適化（LTO）とビルドプロファイルを使用してください:
+プロファイル誘導最適化（`--pgo`）は `verum build` ではサポートされていません。リリースビルドには、代わりにリンク時最適化（LTO）とビルドプロファイルを使用してください:
 
 ```bash
 verum build --release --lto full
@@ -266,9 +266,9 @@ lto = "thin"
 
 `verum build --timings` で時間の内訳を確認できます。典型的なホットスポットは次のとおりです。
 
-- ジェネリクスを多用するコードにおける Phase 4（意味解析 + CBGR）。
-- 多数の `@verify(formal)` 関数が大きな証明義務を持つ場合の Phase 3a / Phase 4 検証。
-- LTO が `full` の場合の Phase 7（AOT: VBC → LLVM）。
+- ジェネリクスを多用するコードにおける意味解析および CBGR エスケープ解析。
+- 多数の `@verify(formal)` 関数が大きな証明義務を持つ場合の形式検証。
+- LTO が `full` の場合のネイティブ AOT ローワリング（VBC から LLVM へ）。
 
 ## 関連項目 {#see-also}
 

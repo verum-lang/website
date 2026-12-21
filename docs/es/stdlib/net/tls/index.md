@@ -4,7 +4,7 @@ title: "core.net.tls13 — TLS 1.3"
 description: "Implementación en Verum puro de RFC 8446 + RFC 8449 + RFC 8879 con fases de handshake tipadas, transcripts demostrados por refinamiento e invariantes de sesión verificados por SMT."
 locale: "es"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "fb7f6e44c9f61070"
+canonicalSha256: "95a4e41f6e6248be"
 slug: "/es/docs/stdlib/net/tls"
 ---
 
@@ -237,41 +237,21 @@ autenticación post-handshake permanecen todos en Verum).
 
 ## Estado {#status}
 
-Se entrega la ruta completa de handshake (1-RTT + 0-RTT) + reanudación + HRR.
-La autenticación post-handshake del lado del servidor está conectada; la
-protección anti-repetición se entrega como dos estrategias independientes
-(filtro de Bloom + reloj monótono).
+`core.net.tls13` implementa la máquina de estados del handshake 1-RTT y 0-RTT
+de RFC 8446, el esquema de claves HKDF, `HelloRetryRequest`, la autenticación
+post-handshake del lado del servidor, cachés anti-repetición (estrategias de
+filtro de Bloom y registro de impactos), protección de registros y descarga a
+kTLS en Linux, respaldado por primitivas X25519 y Ed25519 en Verum puro.
 
-La conformidad L2 no pasa sobre todo el módulo. Consulte las auditorías por
-módulo y el inventario de conformidad para la superficie probada; no se afirma
-aquí ninguna tasa de aprobación global del módulo.
+La cobertura de conformidad entre los submódulos de `core.net.tls13` es parcial
+en el intérprete, y la API pública de `TlsClient` no expone un constructor de
+cliente reanudado para presentar un ticket guardado con datos tempranos de
+aplicación. Consulte `core-tests/INVENTORY.md` para ver el estado de
+conformidad por submódulo, y `vcs/specs/L2-standard/net/tls13/` para las trazas
+de respuesta conocida de RFC 8448 y los teoremas de refinamiento descargados
+por SMT (`V1`, `V2`, `V8`).
 
-La brecha **no** está en el código del protocolo TLS: todos los módulos de
-implementación pasan el chequeo de tipos de forma independiente, los teoremas
-V1 / V2 / V8 siguen descargándose a través de la capa SMT y los vectores de
-referencia RFC 8448 (`rfc8448_simple_1rtt`, `rfc8448_hrr_appendix_c`,
-`rfc8448_resumed_appendix_b`) calculan los secretos intermedios correctos
-cuando se ejecutan como scripts independientes.
-
-Los 33 fallos se agrupan en los mismos cuatro problemas de resolución de
-símbolos entre cogs descritos en la sección de estado de QUIC:
-
-1. `mount X.{TEXT_CONST}` desde un submódulo de estilo `mod.vr` no enlaza la
-   constante — afecta a las constantes de etiqueta por etapa de handshake
-   (`LABEL_CLIENT_IN`, `LABEL_QUIC_KEY`, `LABEL_FINISHED`, etc.).
-2. Indexación por nombre simple de nombres de variantes — afecta a los
-   constructores de etiquetas de extensión que comparten nombres entre
-   `tls13.extension` y `tls13.handshake.messages`.
-3. Nombres de tipo obsoletos — unos pocos archivos KAT hacen referencia a tipos
-   anteriores a su renombrado.
-4. Argumentos de tipo explícitos en el sitio de llamada — afecta a ayudantes
-   genéricos que toman `T` y necesitan llamar a `T.from_bytes(...)`.
-
-Cuando estos problemas del compilador se cierren, la suite de TLS volverá a la
-franja del 100 % sobre el mismo corpus de pruebas.
-
-La auditoría (disciplina en tiempo constante en la comparación de secretos,
-puesta a cero al liberar bytes secretos, prevención de degradación, RNG seguro,
-protección contra repetición de 0-RTT, robustez ante entradas malformadas y
-superficie DoS) está documentada por separado y tiene sus seis elementos bajo
-seguimiento cerrados.
+La higiene de seguridad en todo el módulo exige comparación de secretos en
+tiempo constante, puesta a cero al liberar búferes de bytes secretos,
+prevención de degradación de protocolo, entropía CSPRNG de la plataforma,
+protección contra repetición de 0-RTT y rechazo de entradas malformadas.

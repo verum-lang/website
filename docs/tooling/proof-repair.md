@@ -69,15 +69,17 @@ up front and the error message names the missing key.
 ### Examples
 
 ```bash
-$ verum proof-repair --kind unbound-name --field name=foo_lemma
-Failure kind: unbound-name
+$ verum proof-repair --kind apply-mismatch \
+    --field lemma_name=add_comm \
+    --field actual_conclusion="a + b == b + a" \
+    --field goal="x + 0 == x"
+Failure kind: apply-mismatch
 Suggestions (2):
 
-  1. [0.80 | has_placeholders] mount <module>.{foo_lemma};
-     ↪ unbound name — add a `mount` declaration importing the symbol from its defining module
-     📖 https://docs.verum.lang/kernel/module-system
-  2. [0.50 | speculative]      // `foo_lemma` is undefined.  Did you mean a lemma in scope?
-     ↪ unbound name — query the suggestion engine for near-miss alternatives
+  1. [0.78 | has_placeholders] // `add_comm` concludes:  a + b == b + a
+     ↪ applied lemma's conclusion does not unify with the current goal
+  2. [0.35 | maybe_incorrect] apply auto;
+     ↪ fall back to the auto tactic — automated proof search may discharge the goal automatically
 ```
 
 ```bash
@@ -226,18 +228,14 @@ shortcut catalogues.  The CLI surface stays the same; merged
 suggestions are re-ranked by score with ties broken by source
 order.
 
-## Future integration
+## Invocation scope {#future-integration}
 
-The current CLI requires the user to supply `--kind` + structured
-fields manually.  The natural production path is automatic
-projection: every kernel rejection during `verum verify` maps to a
-typed failure kind, the diagnostic emitter calls the repair engine
-inline, and IDE consumers see ranked repair suggestions in every
-type-error / refinement-failure / kernel-rejection diagnostic
-without opt-in.
-
-That projection is in flight; the CLI surface ships now so external
-tooling can be wired against the stable JSON schema today.
+`verum proof-repair` accepts `--kind` and structured `--field key=value`
+inputs explicitly on the command line and emits ranked repair suggestions
+in plain text or versioned JSON (`schema_version: 1`). IDE integrations and
+automation scripts invoke the command directly using failure metadata
+extracted from compiler or verification diagnostics rather than automatic
+inline projection inside `verum verify`.
 
 ## Cross-references
 

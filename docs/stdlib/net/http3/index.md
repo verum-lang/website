@@ -64,9 +64,9 @@ header fields keep their order. The extension method `TRACE` maps to
 
 To supply repeated fields in a response, append each value to a `Headers`
 and pass it to `Response.with_headers(headers)`. The Weft conversion preserves
-the status, ordered fields and body. On macOS the native compiler currently
-declines a conversion that reads a packed array across control flow. The
-interpreter executes the same conversion.
+the status, ordered fields and body. On macOS the native compiler declines a
+conversion that reads a packed array across control flow; the interpreter
+executes the same conversion.
 
 ```verum
 mount core.net.h3.request.H3Response;
@@ -94,9 +94,9 @@ bytes and FIN flag. A peer can receive the frame one byte at a time.
 once, after FIN. Informational responses leave the stream open for the final
 response. A response's trailing fields stay separate from its initial
 headers. DATA before the initial headers and FIN within a partial frame
-are errors. These send and receive paths execute in the interpreter.
-On macOS native compilation currently stops on the Huffman decoder's
-fixed-size working array.
+are errors. These send and receive paths execute in the interpreter; on
+macOS native compilation stops on the Huffman decoder's fixed-size working
+array.
 
 ## Connection settings and transport
 
@@ -109,7 +109,7 @@ control-stream frame. See [HTTP/3 frames](/docs/stdlib/net/http3/frames).
 The HTTP/3 connection driver accepts QUIC stream bytes and queues outbound
 writes. The high-level client resolves a peer and builds the HTTP/3 state.
 Its transport read returns an empty batch and its write discards the batch,
-so a request through this facade cannot yet receive a network response.
+so a request through this facade does not receive a network response.
 `H3Server.bind` opens a UDP endpoint and returns a bind error for an invalid
 address or an occupied port. Pass port zero to request an available port,
 read the bound address with `local_addr()`, and release it with `close().await`.
@@ -199,13 +199,16 @@ dynamic table carries one):
 
 ## Status
 
-Client + server facades ship. QPACK baseline (`max_table_capacity=0`)
-is production-ready; dynamic-table encoder extensions are scaffolded
-for v1.1. The L2 conformance suite: **24/24** byte-exact + surface
-tests covering every frame type, full QPACK instruction + field
-section encoding, priority parsing, and the push emitter lifecycle.
-The RFC 9204 Huffman codec passes byte-for-byte against the
-canonical HPACK table ([`rfc9204_qpack_huffman`](#see-also)).
+`core.net.h3` and `core.net.http3` provide the pure-Verum HTTP/3 frame
+codec, static- and dynamic-table QPACK primitives, RFC 9218 priority
+parsing, server push emitter, and client/server facades. Conformance
+coverage across `net/h3` and `net/http3` is partial, with interpreter
+coverage for the frame, QPACK, priority, and push suites alongside targeted
+native AOT checks (frame types, varints, DATA, GOAWAY, SETTINGS, and
+control-stream prefixes). Dynamic-table QPACK sessions require explicit
+caller scheduling for blocked streams, and native compilation on macOS hits
+the packed-array and Huffman working-array lowering limitations noted above.
+Consult `core-tests/INVENTORY.md` for per-submodule conformance rows.
 
 ## See also
 

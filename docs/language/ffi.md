@@ -33,18 +33,17 @@ writes `42` at both tiers — but the format argument above is a C
 length-prefixed with no terminator, so the callee reads past the end
 until it finds a zero byte somewhere in the heap.
 
-It fails by luck, which is why it is easy to miss. In one session three
-formats worked and one did not, and the only difference was the byte
-that happened to follow them:
+Failure depends on adjacent heap memory, which makes it easy to miss.
+Strings of identical length can behave differently depending on whatever
+byte happens to follow them in memory:
 
 ```
-"%ld"      worked        "%d"       worked
-"%ld-x"    worked        "abcde"    worked
-"%ld-%ld"  garbage
+"%ld"      succeeds if followed by 0      "%d"       succeeds if followed by 0
+"%ld-x"    succeeds if followed by 0      "abcde"    succeeds if followed by 0
+"%ld-%ld"  reads past end into adjacent bytes
 ```
 
-Two of those are five characters long, so length is not the axis. Build
-the C string yourself with an explicit `0` byte, or pass a byte slice
+Build the C string yourself with an explicit `0` byte, or pass a byte slice
 together with its length where the callee accepts one.
 
 :::
@@ -182,12 +181,36 @@ type CStruct is {
 };
 ```
 
-The interpreter lays out fixed-size array fields inline, including arrays of
-records and nested arrays. It converts between the declared native layout and
-the actual Verum storage in both directions; a fixed array is not replaced with
-a pointer. Array extents must resolve to positive constants. Incompatible
-storage, excessive nesting and oversized fields are rejected before a foreign
-call.
+Inline fixed-size array fields `[T; N]` inside `@repr(C)` records and
+extern-referenced records carry exact C ABI extent, alignment, and element
+storage across both source compilation and the serialized VBC wire format,
+including arrays of records and nested arrays. Layout resolution expands
+through declared type aliases (such as `type CcBytes is [Byte; 20];`),
+transparent single-field newtypes (`type Handle is (*mut Byte);`), unit enums
+carrying an explicit integer representation (`@repr(UInt8)`, `@repr(Int32)`,
+and other fixed-width integer representations), nested inline modules, and
+single-function `@ffi("...") extern fn` declarations in addition to
+`extern "C"` and `ffi` blocks.
+
+The interpreter marshals between the declared C layout and live Verum element
+storage in both directions; an inline fixed array is laid out directly within
+the record rather than replaced with a pointer.
+
+Layout validation fails closed at compile time rather than silently
+fabricating pointer-sized fields:
+
+- Array extents must resolve to positive constants within the layout size
+  limit, and aggregate nesting and alias expansion are depth-bounded (at most
+  8 levels).
+- Unsupported non-C field types — `Tuple`, unsized `Slice`, `Text`, generic
+  types, unresolved type paths, sum types without an explicit integer
+  `@repr(...)`, cyclic or over-deep type aliases, and recursive by-value
+  records — are compile-time errors.
+- Fixed arrays `[T; N]` (directly or through a type alias) cannot be passed
+  or returned by value in foreign function signatures. Pass a pointer or
+  reference instead: `&[T; N]`, `&mut [T; N]`, `&unsafe [T; N]`,
+  `*const [T; N]`, and `*mut [T; N]` remain valid pointer parameters
+  (`CType::Ptr`).
 
 On 64-bit ARM and x86 targets, an AOT caller can lend a locally constructed
 flat `@repr(C)` record of Boolean and integer fields to a fixed-signature
@@ -196,9 +219,12 @@ For a mutable parameter it copies the fields back after the call. For example,
 Darwin `kevent` reports four available bytes for a pipe containing four bytes.
 Its signed filter and the full pointer-sized user value reach the caller.
 
-The compiler must be able to identify the record's allocation and match its
-declared field names and types. Native adaptation rejects a record whose
-storage is unknown, an inline array or a nested record requiring conversion.
+The native AOT backend must be able to identify the record's allocation and
+match its declared field names and types. Native lowering fails closed —
+rather than passing raw Verum object headers — on by-value aggregate returns,
+by-value aggregate parameters requiring field adaptation, unadapted variadic
+or indirect aggregate calls, records with unknown storage, and layouts with
+inline arrays or nested records requiring conversion.
 
 `@repr(transparent)` for newtype wrappers:
 

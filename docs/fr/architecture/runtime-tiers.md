@@ -4,7 +4,7 @@ title: "Niveaux et profils d’exécution"
 description: "Modes d’exécution (interpréteur vs AOT), niveaux de sûreté CBGR et les six profils d’exécution selon lesquels la stdlib est organisée — avec indication de ce qui est implémenté sur chaque axe."
 locale: "fr"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "a8a95e4598996882"
+canonicalSha256: "05f27f8680f1f112"
 slug: "/fr/docs/architecture/runtime-tiers"
 ---
 
@@ -83,7 +83,7 @@ par cette couche :
     …). L’interpréteur renvoie la valeur canonique sans
     parcourir à nouveau le corps de la stdlib.
 
-Surfaces actuellement couvertes par la couche native :
+Surfaces traitées par la couche d’interception native :
 
 | Surface             | Exemples                                               |
 |---------------------|--------------------------------------------------------|
@@ -205,25 +205,21 @@ attributs `@cfg(runtime = "…")`.
 
 :::caution{title="Sélection de profil d’exécution"}
 
-**Limitation connue :** les attributs sont écrits et la stdlib est organisée selon eux. **Il
-n’existe encore aucun moyen de sélectionner un profil.** Vérifié : `@cfg(runtime = "X")` n’est
-pas une clé cfg reconnue — `TargetConfig::matches` gère `target_os`,
-`target_arch`, `target_family`, `target_pointer_width`, `target_endian`,
-`target_env`, `target_vendor` et `feature`, et retombe sur une table
-`custom` pour tout le reste. Cette table n’est remplie que par
-`CompilerOptions::with_cfg_custom`, que rien dans `verum_cli` n’appelle ;
-il n’existe pas d’option `--cfg`, et `BuildConfig` — la section `[build]`
-du manifeste — n’a pas de champ `runtime` (ses champs sont `target`, `opt_level`,
-`incremental`, `lto`, `codegen_units`, `panic`, `subsystem`).
+**Limitation connue :** la bibliothèque standard annote les modules avec des
+attributs `@cfg(runtime = "...")`, mais `verum_cli` n’expose aucun sélecteur
+de profil. `TargetConfig::matches` évalue `target_os`, `target_arch`,
+`target_family`, `target_pointer_width`, `target_endian`, `target_env`,
+`target_vendor` et `feature`, et délègue toutes les autres clés à une table
+`custom` remplie uniquement via `CompilerOptions::with_cfg_custom`.
+`verum_cli` ne dispose pas d’option `--cfg`, et `[build]` dans `verum.toml`
+n’a pas de champ `runtime` (ses champs sont `target`, `opt_level`,
+`incremental`, `lto`, `codegen_units`, `panic` et `subsystem`).
 
-Le seul endroit où la valeur produit aujourd’hui un effet est la cuisson de la stdlib :
+Lors de la précompilation de la bibliothèque standard,
 `DEFAULT_EXCLUDED_RUNTIMES = ["embedded", "none"]` dans
-`verum_compiler::module_utils` écarte les fichiers portant ces deux valeurs,
-en faisant correspondre l’attribut par NOM plutôt qu’en l’évaluant — ce qui
-explique aussi pourquoi les quatre autres restent inclus.
-
-Lisez donc le tableau ci-dessous comme la taxonomie visée, et le paragraphe
-qui le suit sur le refus à la compilation comme une intention plutôt que comme un comportement effectif.
+`verum_compiler::module_utils` exclut les fichiers portant ces deux
+étiquettes de profil d’après la valeur d’attribut, tandis que les quatre
+autres profils restent compilés dans l’archive.
 :::
 
 | Profil           | Exécuteur               | Tas                   | Threads       | Pilote d’E/S                | Cas d’usage                              |
@@ -235,16 +231,11 @@ qui le suit sur le refus à la compilation comme une intention plutôt que comme
 | `embedded`       | —                       | Pile uniquement       | Courant seul  | MMIO / registres uniquement | Microcontrôleurs, freestanding           |
 | `none`           | —                       | Pile uniquement       | Courant seul  | Aucun                       | Aucun runtime du tout — `core/sys/no_runtime.vr` |
 
-PRÉVU, pas encore implémenté : un programme utilisant une fonctionnalité que son profil
-ne prend pas en charge devrait produire une **erreur à la compilation** plutôt qu’un échec
-à l’exécution — `verum build` refusant de lier `runtime = "no_heap"` avec
-toute dépendance transitive qui alloue sur `Heap<T>`. Rien
-n’implémente cette vérification aujourd’hui.
-
-La clé `[build] runtime = "…"` que montraient les versions précédentes de cette page
-n’existe pas ; l’écrire dans `verum.toml` ne sélectionne rien.
-Il n’existe pas non plus de module `core/stack` vers lequel `no_heap` puisse se replier —
-`core/collections` n’est exclu par aucun profil.
+L’application des profils à la compilation — telle que le refus de lier une
+allocation transitive sur `Heap<T>` sous `no_heap` — n’est pas effectuée par
+`verum build`. Écrire `runtime = "..."` sous `[build]` dans `verum.toml` est
+sans effet, et `core/collections` est compilé pour tous les profils non
+exclus au lieu d’être remplacé par un module `core/stack` distinct.
 
 ## Ordonnanceur asynchrone {#async-scheduler}
 

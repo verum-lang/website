@@ -4,7 +4,7 @@ title: FFI
 description: "Documentación de Verum: FFI."
 locale: "es"
 canonicalId: "language/ffi"
-canonicalSha256: "cb82bb6d73c4a653"
+canonicalSha256: "b1fe1ed7bf1c3859"
 slug: "/es/docs/language/ffi"
 ---
 
@@ -37,18 +37,17 @@ escribe `42` en ambos niveles —, pero el argumento de formato anterior es un
 prefijo de longitud sin terminador, por lo que la función llamada lee más allá
 del final hasta encontrar un byte cero en algún lugar del montículo (*heap*).
 
-Falla por azar, razón por la cual es fácil pasarlo por alto. En una sesión tres
-formatos funcionaron y uno no, y la única diferencia fue el byte que
-casualmente les seguía:
+El fallo depende de la memoria adyacente del montículo, lo que lo hace
+fácil de pasar por alto. Cadenas de idéntica longitud pueden comportarse de
+forma distinta según el byte que casualmente les siga en memoria:
 
 ```
-"%ld"      funcionó      "%d"       funcionó
-"%ld-x"    funcionó      "abcde"    funcionó
-"%ld-%ld"  basura
+"%ld"      funciona si le sigue un 0      "%d"       funciona si le sigue un 0
+"%ld-x"    funciona si le sigue un 0      "abcde"    funciona si le sigue un 0
+"%ld-%ld"  lee más allá del final en los bytes adyacentes
 ```
 
-Dos de ellos tienen cinco caracteres, así que la longitud no es el factor
-determinante. Construya usted mismo la cadena de C con un byte `0` explícito,
+Construya usted mismo la cadena de C con un byte `0` explícito,
 o pase una porción de bytes (*byte slice*) junto con su longitud cuando la
 función llamada acepte una.
 
@@ -189,13 +188,39 @@ type CStruct is {
 };
 ```
 
-El intérprete dispone los campos de arreglo de tamaño fijo en línea, incluidos
-los arreglos de registros y los arreglos anidados. Convierte en ambas
-direcciones entre la disposición nativa declarada y el almacenamiento real
-de Verum; un arreglo fijo no se sustituye por un puntero. Las extensiones de
-los arreglos deben resolverse a constantes positivas. El almacenamiento
-incompatible, el anidamiento excesivo y los campos sobredimensionados se
-rechazan antes de una llamada externa.
+Los campos de arreglo de tamaño fijo en línea `[T; N]` dentro de registros
+`@repr(C)` y registros referenciados externamente conservan con exactitud la
+extensión, alineación y almacenamiento de elementos de la ABI de C tanto en la
+compilación desde fuente como en el formato de transmisión VBC serializado,
+incluidos los arreglos de registros y los arreglos anidados. La resolución de
+disposición se expande a través de alias de tipo declarados (como
+`type CcBytes is [Byte; 20];`), nuevos tipos (*newtypes*) transparentes de un
+solo campo (`type Handle is (*mut Byte);`), enumeraciones unitarias con una
+representación entera explícita (`@repr(UInt8)`, `@repr(Int32)` y otras
+representaciones enteras de ancho fijo), módulos en línea anidados y
+declaraciones de función única `@ffi("...") extern fn`, además de bloques
+`extern "C"` y `ffi`.
+
+El intérprete realiza el serializado (*marshalling*) en ambas direcciones entre
+la disposición de C declarada y el almacenamiento vivo de elementos de Verum; un
+arreglo fijo en línea se dispone directamente dentro del registro en lugar de
+sustituirse por un puntero.
+
+La validación de disposición falla de forma segura en tiempo de compilación en
+lugar de fabricar silenciosamente campos del tamaño de un puntero:
+
+- Las extensiones de los arreglos deben resolverse a constantes positivas dentro
+  del límite de tamaño de disposición, y el anidamiento de agregados y la
+  expansión de alias están acotados en profundidad (como máximo 8 niveles).
+- Los tipos de campo no compatibles con C —`Tuple`, `Slice` sin tamaño fijo,
+  `Text`, tipos genéricos, rutas de tipo sin resolver, tipos suma sin un
+  `@repr(...)` entero explícito, alias de tipo cíclicos o demasiado profundos y
+  registros recursivos por valor— producen errores en tiempo de compilación.
+- Los arreglos fijos `[T; N]` (directamente o a través de un alias de tipo) no
+  pueden pasarse ni devolverse por valor en firmas de funciones externas. Pase
+  en su lugar un puntero o una referencia: `&[T; N]`, `&mut [T; N]`,
+  `&unsafe [T; N]`, `*const [T; N]` y `*mut [T; N]` siguen siendo parámetros de
+  puntero válidos (`CType::Ptr`).
 
 En objetivos ARM y x86 de 64 bits, un llamador AOT puede prestar un registro
 `@repr(C)` plano construido localmente, compuesto por campos booleanos y enteros,
@@ -205,10 +230,13 @@ vuelta tras la llamada. Por ejemplo, `kevent` en Darwin informa cuatro bytes
 disponibles para una tubería que contiene cuatro bytes. Su filtro con signo y
 el valor de usuario completo de tamaño de puntero llegan a quien llama.
 
-El compilador debe poder identificar la asignación del registro y hacer
-coincidir sus nombres y tipos de campo declarados. La adaptación nativa rechaza
-un registro cuyo almacenamiento sea desconocido, un arreglo en línea o un
-registro anidado que requiera conversión.
+El backend nativo AOT debe poder identificar la asignación del registro y hacer
+coincidir sus nombres y tipos de campo declarados. La reducción nativa falla de
+forma segura —en lugar de pasar cabeceras de objeto de Verum sin procesar— en
+retornos de agregados por valor, parámetros de agregados por valor que requieran
+adaptación de campos, llamadas a agregados variádicas o indirectas sin adaptar,
+registros con almacenamiento desconocido y disposiciones con arreglos en línea o
+registros anidados que requieran conversión.
 
 `@repr(transparent)` para envoltorios de nuevo tipo (*newtype*):
 

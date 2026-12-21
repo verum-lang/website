@@ -4,7 +4,7 @@ title: Performance
 description: Verum-Performance messen, verstehen und verbessern.
 locale: "de"
 canonicalId: "guides/performance"
-canonicalSha256: "054d29cff787be0f"
+canonicalSha256: "d41a32ef8b94e960"
 slug: "/de/docs/guides/performance"
 ---
 
@@ -128,8 +128,8 @@ bestätigt dann, dass die Hochstufung möglich war.
 
 ### Explizites SIMD über `core.simd` {#explicit-simd-via-core-simd}
 
-Explizites SIMD erfordert ein bekanntes Deployment-Ziel. Der Plattform-CPU-Feature-Abfrage
-fehlt derzeit eine ausführbare Implementierung, sodass
+Explizites SIMD erfordert ein bekanntes Deployment-Ziel. Die Plattform-CPU-Feature-Abfrage
+besitzt keine ausführbare Implementierung, sodass
 `@cfg(target_has_feature("avx2"))` nicht feststellen kann, dass das Ziel
 AVX2 unterstützt. Wählen Sie Instruktionen nur dann, wenn das Deployment-Ziel sie garantiert.
 
@@ -142,12 +142,13 @@ Siehe [`simd`](/de/docs/stdlib/simd).
 fn hot_kernel(data: &[Float]) -> Float { ... }
 ```
 
-:::caution{title="Dispatch noch nicht aktiv"}
+:::caution{title="Kompilierung einer einzelnen Version"}
 
-Das Attribut wird akzeptiert und seine Varianten werden erfasst, aber der Compiler
-emittiert sie noch nicht: Die Funktion wird einmal aus ihrem einzigen
-Rumpf kompiliert, und es wird kein CPUID-Dispatch generiert. Schreiben Sie den Fallback so, dass er
-für sich allein korrekt ist, denn heute ist er die einzige Version, die läuft.
+Das Attribut wird akzeptiert und seine Varianten werden erfasst, aber der
+Compiler erzeugt nur einen einzigen kompilierten Funktionsrumpf ohne
+Laufzeit-CPUID-Dispatch. Schreiben Sie die Standardimplementierung so, dass
+sie für sich allein vollständig und korrekt ist, da sie die einzige
+ausgeführte Version ist.
 
 :::
 
@@ -185,7 +186,7 @@ fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
 
 ### Profilgestützte Optimierung {#profile-guided-optimisation}
 
-Profilgestützte Optimierung (`--pgo`) wird von `verum build` derzeit nicht unterstützt. Verwenden Sie für Release-Builds stattdessen Link-Time-Optimierung (LTO) und Build-Profile:
+Profilgestützte Optimierung (`--pgo`) wird von `verum build` nicht unterstützt. Verwenden Sie für Release-Builds stattdessen Link-Time-Optimierung (LTO) und Build-Profile:
 
 ```bash
 verum build --release --lto full
@@ -307,10 +308,10 @@ lto = "thin"
 
 `verum build --timings` zeigt, wohin die Zeit fließt. Typische Hotspots:
 
-- Phase 4 (Semantik + CBGR) in stark generischem Code.
-- Phase 3a / Phase 4 Verifikation, wenn viele `@verify(formal)`-Funktionen
-  große Verpflichtungen haben.
-- Phase 7 (AOT: VBC → LLVM), wenn LTO auf `full` steht.
+- Semantische Analyse und CBGR-Escape-Analyse in stark generischem Code.
+- Formale Verifikation, wenn viele `@verify(formal)`-Funktionen große
+  Verpflichtungen tragen.
+- Natives AOT-Lowering (VBC nach LLVM), wenn LTO auf `full` steht.
 
 ## Siehe auch {#see-also}
 

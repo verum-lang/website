@@ -189,41 +189,31 @@ credential after the UDP port has been released.
 
 ## Dropping down to the connection SM
 
-The typed SM at `core.net.quic.connection_sm` is the right entry
-point when a custom transport (e.g., a non-UDP datagram layer or an
-in-memory `SimNetwork`) sits under it. The SM owns encryption levels,
-packet-number spaces, and the loss detector; the caller supplies
-datagrams via `on_inbound_datagram` and drains outbound frames via
-`drain_outbound`.
+The typed state machine in `core.net.quic.connection_sm` is the entry point
+when a custom transport (such as a non-UDP datagram layer or the in-memory
+`SimNetwork`) sits beneath QUIC. `QuicConnectionSm<S>` encodes the handshake
+phase in its type parameter — starting at `QuicConnectionSm<Initial>` and
+consuming the previous state on transition through `promote_to_handshake`
+(`QuicConnectionSm<Handshake>`), `promote_to_app` (`QuicConnectionSm<OneRtt>`),
+`close` (`QuicConnectionSm<Closing>`), and `recv_peer_close`
+(`QuicConnectionSm<Draining>`). Because each transition returns a distinct
+type, the compiler enforces handshake progression statically rather than
+checking a mutable boolean flag in a loop.
 
-:::caution{title="That loop cannot be written, and not because of the names"}
+An event loop that borrows a `HandshakeDriver` feeds received TLS bytes with
+`driver.receive_crypto_chunk(chunk)`, constructing each fragment via
+`CryptoChunk.new(space, offset, bytes)` from
+`core.net.quic.connection_sm.dispatch`. Each packet-number space maintains
+independent byte offsets; the driver buffers incomplete TLS messages, expects
+the peer's `Finished` message in the `Handshake` space, and exposes the
+verified result through `driver.completion()` while the driver remains alive.
 
-`is_established`, `drain_outbound`, `on_inbound_datagram` and `on_tick`
-are all absent from `core/net/quic/connection_sm/` — but renaming them
-would not save the shape. **The SM is TYPE-STATE.** It is
-`QuicConnectionSm<Initial>`, and `promote_to_handshake` / `promote_to_app`
-CONSUME it and return `QuicConnectionSm<Handshake>` /
-`QuicConnectionSm<OneRtt>` — different types. A `while !sm.is_established()`
-loop over one mutable binding has nowhere to put that transition; the
-compiler tracks the handshake instead of a runtime predicate, which is
-the point of the design and the opposite of what the example showed.
-
-An event loop that borrows a `HandshakeDriver` can transfer received TLS bytes with `driver.receive_crypto_chunk(chunk)`. Construct the fragment with `CryptoChunk.new(space, offset, bytes)` from `core.net.quic.connection_sm.dispatch`. Each packet number space has its own byte offsets. The driver buffers an incomplete TLS message. A complete Finished message belongs to the Handshake space. Use `driver.completion()` to borrow the verified result while the driver is alive.
-
-The pieces that do exist, so a reader can find the seam:
-
-| what the loop wanted | what to call |
+| Event-loop step | Entry point |
 |---|---|
-| feed an inbound packet | `parse_long_packet` / `parse_short_packet` (`rx.vr`) |
-| drain outbound | `HandshakeDriver.take_outbound()` -> `List<(PnSpaceKind, QuicFrame)>` |
-| "is it established" | `HandshakeDriver.handshake_complete() -> Bool`, and the type after `promote_to_app` |
-| a tick | `path_control.on_timer(pm, now) -> TimerOutcome` |
-
-A worked driver is not written here rather than guessed at: getting the
-promotion order wrong in a documentation example is worse than saying
-the example was fiction.
-
-:::
+| Parse an inbound packet | `parse_long_packet` / `parse_short_packet` (`core.net.quic.connection_sm.rx`) |
+| Drain outbound frames | `HandshakeDriver.take_outbound()` -> `List<(PnSpaceKind, QuicFrame)>` |
+| Check handshake completion | `HandshakeDriver.handshake_complete() -> Bool`, then `promote_to_app` |
+| Advance path timers | `path_control.on_timer(pm, now) -> TimerOutcome` |
 
 `SimNetwork` provides a deterministic, in-memory packet-loss injector
 for unit-testing the SM under arbitrary loss patterns
@@ -323,65 +313,23 @@ contracts, and KAT file references:
 
 ## Status
 
-All modules in the map have shipped implementations, and the L2 suite
-does not pass over all of them.
+All modules listed in the map have pure-Verum implementations, while
+conformance coverage varies by submodule (`stable`, `partial`,
+`regression-only`, or `unverified` in the conformance inventory). An
+`unverified` row has no recorded conformance result and is neither a pass
+nor a failure. Inspect the module rows directly in `core-tests/INVENTORY.md`:
 
-The conformance inventory records the module-specific evidence. An
-`unverified` row has no asserted conformance result and must not be
-read as either a pass or a failure. Inspect the relevant rows directly:
-
-```
+```bash
 grep -E '^\| `net/quic' core-tests/INVENTORY.md
 ```
 
-The conformance gap is **not** in protocol implementation. The
-modules pass standalone type-check; the failures cluster into four
-language-layer issues that affect cross-cog symbol resolution:
+Refinement theorem files for obligations V1–V10 live across three
+conformance directories under `vcs/specs/L2-standard/`:
 
-1. **`mount X.{TEXT_CONST}` from a `mod.vr`-style submodule does not
-   bind the constant in the importer's scope.** Reproducer: every
-   `core/net/quic/recovery/cc/cubic.vr`-style consumer that tries
-   to read `MAX_DATAGRAM_SIZE` from the parent `mod.vr` exports.
-   Affects approximately 40 of the 52 QUIC failures and 30 of the
-   33 TLS13 failures.
-2. **Variant-name lookup uses simple-name keying.** When two cogs
-   declare a variant with the same simple name (e.g. `AckFrame` in
-   QUIC and `AckFrame` in HTTP/3), the resolver may pick the wrong
-   home cog. Affects roundtrip and KAT tests.
-3. **Stale type names in test files.** Some L2 tests reference the
-   pre-rename `Connection` / `Frame` / `AckFrame` while the
-   implementation uses domain-prefixed `QuicConnection` / `QuicFrame`
-   / etc. Tests need a one-line mount fix; the underlying API is
-   stable.
-4. ~~**Explicit type arguments at function call site** are not yet
-   propagated end-to-end through the resolver.~~ **Checked: they work.** `pick<Text>("a", "b")` type-checks and runs;
-   the discriminating probe — `pick<Text>(1, 2)`, where the explicit
-   argument contradicts the values — is refused with
-   `error<E400>: expected 'Text', found 'Int'`, so the argument is
-   genuinely honoured rather than parsed as a comparison chain. If a
-   per-T monomorphisation pattern here still fails, it is a different
-   defect and needs its own probe.
+- `net/quic/` — `v3`, `v4`, `v5`, `v6`, `v7`, `v9`
+- `net/tls13/` — `v1`, `v2`, `v8`
+- `security/x509/` — `v10`
 
-Verification obligations V1–V10 each have a theorem file in the L2
-suite, discharged via the SMT layer. They are not all under `net/quic`,
-which is worth knowing before you go looking — checked:
-
-```
-find vcs -name 'v*_theorem*.vr' | sort
-# net/quic     v3 v4 v5 v6 v7 v9   — six
-# net/tls13    v1 v2 v8            — the handshake obligations
-# security/x509 v10                — chain validation
-```
-
-Every one carries `@test: verify-pass @expect: pass`. Read that as what
-the file DECLARES rather than as a run: `@expect` is the corpus's
-statement of intent, and whether the suite is green today is the
-question the paragraphs above answer.
-CUBIC and BBR match RFC 9438 and draft-ietf-ccwg-bbr reference traces.
-`SimNetwork` provides deterministic replay for integration tests;
-`core.net.quic.transport.batch_io` exposes `recvmmsg` and `sendmmsg`
-under Linux for production builds.
-
-When the four blockers above close, the conformance numbers jump
-back to roughly 100 % on the same test corpus — none of the
-failures point at protocol-level defects.
+`SimNetwork` provides deterministic replay for integration tests, and
+`core.net.quic.transport.batch_io` exposes `recvmmsg` and `sendmmsg` on
+Linux. CUBIC and BBR follow RFC 9438 and draft-ietf-ccwg-bbr.

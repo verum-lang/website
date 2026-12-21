@@ -4,7 +4,7 @@ title: "Исправление доказательств"
 description: "Документация Verum: исправление доказательств."
 locale: "ru"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "318c2c8ea9536530"
+canonicalSha256: "8ff62d8ea413417d"
 slug: "/ru/docs/tooling/proof-repair"
 ---
 
@@ -64,15 +64,17 @@ verum proof-repair --kind <K> [--field key=value]… \
 ### Примеры {#examples}
 
 ```bash
-$ verum proof-repair --kind unbound-name --field name=foo_lemma
-Failure kind: unbound-name
+$ verum proof-repair --kind apply-mismatch \
+    --field lemma_name=add_comm \
+    --field actual_conclusion="a + b == b + a" \
+    --field goal="x + 0 == x"
+Failure kind: apply-mismatch
 Suggestions (2):
 
-  1. [0.80 | has_placeholders] mount <module>.{foo_lemma};
-     ↪ unbound name — add a `mount` declaration importing the symbol from its defining module
-     📖 https://docs.verum.lang/kernel/module-system
-  2. [0.50 | speculative]      // `foo_lemma` is undefined.  Did you mean a lemma in scope?
-     ↪ unbound name — query the suggestion engine for near-miss alternatives
+  1. [0.78 | has_placeholders] // `add_comm` concludes:  a + b == b + a
+     ↪ applied lemma's conclusion does not unify with the current goal
+  2. [0.35 | maybe_incorrect] apply auto;
+     ↪ fall back to the auto tactic — automated proof search may discharge the goal automatically
 ```
 
 ```bash
@@ -192,11 +194,9 @@ verum proof-repair --kind unbound-name --field name=foo_lemma --format json \
 
 Локальные для проекта движки подключаются наряду со стандартным каталогом — адаптеры исправления на базе LLM, адаптеры, учитывающие корпус MSFS, локальные для проекта каталоги сокращений. CLI-интерфейс остаётся неизменным; объединённые предложения повторно ранжируются по оценке с разрешением равенства по порядку источников.
 
-## Будущая интеграция {#future-integration}
+## Область вызова {#future-integration}
 
-Текущий CLI требует, чтобы пользователь передавал `--kind` и структурированные поля вручную. Естественный путь для продакшена — автоматическая проекция: каждое отклонение ядра во время `verum verify` отображается в типизированный вид сбоя, генератор диагностик вызывает движок исправлений непосредственно, а потребители в IDE видят ранжированные предложения по исправлению в каждой диагностике ошибки типа, сбоя типа-уточнения или отклонения ядра без дополнительного включения.
-
-Эта проекция находится в разработке; CLI-интерфейс поставляется уже сейчас, чтобы внешние инструменты могли опираться на стабильную JSON-схему уже сегодня.
+Команда `verum proof-repair` принимает `--kind` и структурированные параметры `--field key=value` явно в командной строке и выдаёт ранжированные предложения по исправлению в обычном тексте или версионированном JSON (`schema_version: 1`). Интеграции с IDE и сценарии автоматизации вызывают эту команду напрямую, передавая метаданные сбоя, извлечённые из диагностик компилятора или верификации, а не через автоматическую встроенную проекцию внутри `verum verify`.
 
 ## Перекрёстные ссылки {#cross-references}
 

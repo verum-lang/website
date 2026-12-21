@@ -4,7 +4,7 @@ title: 証明修復
 description: "Verum ドキュメント: 証明修復。"
 locale: "ja"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "318c2c8ea9536530"
+canonicalSha256: "8ff62d8ea413417d"
 slug: "/ja/docs/tooling/proof-repair"
 ---
 
@@ -64,15 +64,17 @@ verum proof-repair --kind <K> [--field key=value]… \
 ### 例 {#examples}
 
 ```bash
-$ verum proof-repair --kind unbound-name --field name=foo_lemma
-Failure kind: unbound-name
+$ verum proof-repair --kind apply-mismatch \
+    --field lemma_name=add_comm \
+    --field actual_conclusion="a + b == b + a" \
+    --field goal="x + 0 == x"
+Failure kind: apply-mismatch
 Suggestions (2):
 
-  1. [0.80 | has_placeholders] mount <module>.{foo_lemma};
-     ↪ unbound name — add a `mount` declaration importing the symbol from its defining module
-     📖 https://docs.verum.lang/kernel/module-system
-  2. [0.50 | speculative]      // `foo_lemma` is undefined.  Did you mean a lemma in scope?
-     ↪ unbound name — query the suggestion engine for near-miss alternatives
+  1. [0.78 | has_placeholders] // `add_comm` concludes:  a + b == b + a
+     ↪ applied lemma's conclusion does not unify with the current goal
+  2. [0.35 | maybe_incorrect] apply auto;
+     ↪ fall back to the auto tactic — automated proof search may discharge the goal automatically
 ```
 
 ```bash
@@ -191,11 +193,9 @@ verum proof-repair --kind unbound-name --field name=foo_lemma --format json \
 
 プロジェクト固有のエンジンをデフォルトのカタログと並べてプラグインできます — LLM 修復アダプタ、MSFS コーパス対応アダプタ、プロジェクト固有のショートカットカタログなどです。CLI サーフェスは変わらず、統合された提案はスコア順に再ランク付けされます（同点はソース順で決定）。
 
-## 将来の統合 {#future-integration}
+## 呼び出し範囲 {#future-integration}
 
-現在の CLI では、利用者が `--kind` と構造化フィールドを手動で指定する必要があります。自然な本番パスは自動射影（automatic projection）です。`verum verify` 中のあらゆるカーネル拒否が型付き失敗種別にマッピングされ、診断エミッタがインラインで修復エンジンを呼び出し、IDE の利用者はオプトインなしですべての型エラー／篩失敗／カーネル拒否診断の中にランク付けされた修復提案を見られるようになります。
-
-その射影は進行中ですが、外部ツールが安定した JSON スキーマに対して今すぐ連携できるよう、CLI サーフェスは先行して提供されています。
+`verum proof-repair` は、コマンドラインから `--kind` および構造化された `--field key=value` 入力を明示的に受け取り、ランク付けされた修復提案をプレーンテキストまたはバージョン付き JSON（`schema_version: 1`）で出力します。IDE 統合および自動化スクリプトは、`verum verify` 内部の自動インライン射影ではなく、コンパイラや検証の診断メッセージから抽出した失敗メタデータを用いてこのコマンドを直接呼び出します。
 
 ## 相互参照 {#cross-references}
 

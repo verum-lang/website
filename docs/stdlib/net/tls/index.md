@@ -227,37 +227,20 @@ in Verum).
 
 ## Status
 
-Full handshake path (1-RTT + 0-RTT) + resumption + HRR ships.
-Server-side post-handshake auth is wired; anti-replay ships as two
-independent strategies (bloom-filter + monotonic clock).
+`core.net.tls13` implements the RFC 8446 1-RTT and 0-RTT handshake state
+machine, HKDF key schedule, HelloRetryRequest, server-side post-handshake
+authentication, anti-replay caches (bloom-filter and strike-register
+strategies), record protection, and Linux kTLS offload, backed by pure-Verum
+X25519 and Ed25519 primitives.
 
-L2 conformance does not pass over the whole module. Consult the
-per-module audits and conformance inventory for the tested surface; no
-module-wide pass rate is asserted here.
+Conformance coverage across `core.net.tls13` submodules is partial in the
+interpreter, and a resumed-client constructor for presenting a saved ticket
+with early application data is not exposed on the public `TlsClient` API.
+Inspect `core-tests/INVENTORY.md` for per-submodule conformance status, and
+`vcs/specs/L2-standard/net/tls13/` for the RFC 8448 known-answer traces and
+SMT-discharged refinement theorems (`V1`, `V2`, `V8`).
 
-The gap is **not** in TLS protocol code: the implementation modules
-all type-check standalone, the V1 / V2 / V8 theorems still discharge
-through the SMT layer, and the RFC 8448 reference vectors (`rfc8448_simple_1rtt`,
-`rfc8448_hrr_appendix_c`, `rfc8448_resumed_appendix_b`) compute the
-correct intermediate secrets when run as standalone scripts.
-
-The 33 failures cluster into the same four cross-cog symbol-resolution
-issues described in the QUIC status section:
-
-1. `mount X.{TEXT_CONST}` from a `mod.vr`-style submodule does not
-   bind the constant — affects per-handshake-stage label constants
-   (`LABEL_CLIENT_IN`, `LABEL_QUIC_KEY`, `LABEL_FINISHED`, etc.).
-2. Variant-name simple-name keying — affects extension-tag
-   constructors that share names across `tls13.extension` and
-   `tls13.handshake.messages`.
-3. Stale type names — a few KAT files reference pre-rename types.
-4. Explicit type arguments at call site — affects generic helpers
-   that take `T` and need to call `T.from_bytes(...)`.
-
-When these compiler issues close, the TLS suite returns to the
-100 % band on the same test corpus.
-
-The audit (constant-time discipline on secret compare,
-zeroise-on-drop for secret bytes, downgrade prevention, secure RNG,
-0-RTT replay protection, malformed-input robustness, DoS surface)
-is documented separately and has all six tracked items closed.
+Security hygiene across the module enforces constant-time secret comparison,
+zeroisation on drop for secret byte buffers, protocol downgrade prevention,
+platform CSPRNG entropy, 0-RTT replay protection, and malformed-input
+rejection.

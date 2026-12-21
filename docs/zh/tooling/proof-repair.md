@@ -4,7 +4,7 @@ title: 证明修复
 description: "Verum 文档：证明修复。"
 locale: "zh"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "318c2c8ea9536530"
+canonicalSha256: "8ff62d8ea413417d"
 slug: "/zh/docs/tooling/proof-repair"
 ---
 
@@ -65,15 +65,17 @@ verum proof-repair --kind <K> [--field key=value]… \
 ### 示例 {#examples}
 
 ```bash
-$ verum proof-repair --kind unbound-name --field name=foo_lemma
-Failure kind: unbound-name
+$ verum proof-repair --kind apply-mismatch \
+    --field lemma_name=add_comm \
+    --field actual_conclusion="a + b == b + a" \
+    --field goal="x + 0 == x"
+Failure kind: apply-mismatch
 Suggestions (2):
 
-  1. [0.80 | has_placeholders] mount <module>.{foo_lemma};
-     ↪ unbound name — add a `mount` declaration importing the symbol from its defining module
-     📖 https://docs.verum.lang/kernel/module-system
-  2. [0.50 | speculative]      // `foo_lemma` is undefined.  Did you mean a lemma in scope?
-     ↪ unbound name — query the suggestion engine for near-miss alternatives
+  1. [0.78 | has_placeholders] // `add_comm` concludes:  a + b == b + a
+     ↪ applied lemma's conclusion does not unify with the current goal
+  2. [0.35 | maybe_incorrect] apply auto;
+     ↪ fall back to the auto tactic — automated proof search may discharge the goal automatically
 ```
 
 ```bash
@@ -192,11 +194,9 @@ verum proof-repair --kind unbound-name --field name=foo_lemma --format json \
 
 项目本地引擎可以与默认目录并列接入——例如 LLM 修复适配器、感知 MSFS 语料库的适配器、项目本地快捷方式目录。CLI 接口保持不变；合并后的建议会按评分重新排序，评分相同时按来源顺序打破平局。
 
-## 未来集成 {#future-integration}
+## 调用范围 {#future-integration}
 
-当前的 CLI 需要用户手动提供 `--kind` 和结构化字段。自然的生产路径是自动投影：在 `verum verify` 期间发生的每一次内核拒绝都会映射到带类型的失败类别，诊断发射器会内联调用修复引擎，IDE 消费端无需额外启用即可在每一条类型错误 / 精化失败 / 内核拒绝诊断中看到排序后的修复建议。
-
-该投影机制正在推进中；CLI 接口现已率先交付，以便外部工具链今天即可针对稳定的 JSON 模式进行对接。
+`verum proof-repair` 在命令行上显式接受 `--kind` 与结构化的 `--field key=value` 输入，并以纯文本或带版本的 JSON（`schema_version: 1`）输出按评分排序的修复建议。IDE 集成与自动化脚本直接利用从编译器或验证诊断中提取的失败元数据调用该命令，而非在 `verum verify` 内部进行自动内联投影。
 
 ## 交叉引用 {#cross-references}
 

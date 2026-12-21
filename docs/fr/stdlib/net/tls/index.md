@@ -4,7 +4,7 @@ title: core.net.tls13 — TLS 1.3
 description: Implémentation en Verum pur des RFC 8446, RFC 8449 et RFC 8879 avec phases de poignée de main typées, transcriptions prouvées par raffinement et invariants de session vérifiés par SMT.
 locale: "fr"
 canonicalId: "stdlib/net/tls/index"
-canonicalSha256: "fb7f6e44c9f61070"
+canonicalSha256: "95a4e41f6e6248be"
 slug: "/fr/docs/stdlib/net/tls"
 ---
 
@@ -236,40 +236,22 @@ Verum).
 
 ## Statut {#status}
 
-Le chemin complet de poignée de main (1-RTT + 0-RTT) + la reprise + HRR sont
-livrés. L'authentification post-poignée de main côté serveur est câblée ;
-l'anti-rejeu est livré sous forme de deux stratégies indépendantes (filtre de
-Bloom + horloge monotone).
+`core.net.tls13` implémente la machine à états de poignée de main 1-RTT et
+0-RTT de la RFC 8446, le calendrier de clés HKDF, HelloRetryRequest,
+l’authentification post-poignée de main côté serveur, les caches anti-rejeu
+(stratégies par filtre de Bloom et par registre de frappe), la protection des
+enregistrements et le délestage kTLS sous Linux, le tout adossé à des primitives
+X25519 et Ed25519 en Verum pur.
 
-La conformité L2 ne réussit pas sur l'ensemble du module. Consultez les audits
-par module et l'inventaire de conformité pour connaître la surface testée ;
-aucun taux de réussite global sur le module n'est revendiqué ici.
+La couverture de conformité des sous-modules de `core.net.tls13` est partielle
+dans l’interpréteur, et aucun constructeur de client repris permettant de
+présenter un ticket enregistré avec des données applicatives précoces n’est
+exposé dans l’API publique `TlsClient`. Consultez `core-tests/INVENTORY.md`
+pour l’état de conformité par sous-module, et `vcs/specs/L2-standard/net/tls13/`
+pour les traces à réponse connue RFC 8448 et les théorèmes de raffinement
+déchargés par SMT (`V1`, `V2`, `V8`).
 
-L'écart ne se situe **pas** dans le code du protocole TLS : tous les modules
-d'implémentation passent la vérification de types de manière autonome, les
-théorèmes V1 / V2 / V8 se déchargent toujours via la couche SMT, et les vecteurs
-de référence RFC 8448 (`rfc8448_simple_1rtt`, `rfc8448_hrr_appendix_c`,
-`rfc8448_resumed_appendix_b`) calculent les secrets intermédiaires corrects
-lorsqu'ils sont exécutés comme scripts autonomes.
-
-Les 33 échecs se regroupent dans les quatre mêmes problèmes de résolution de
-symboles inter-cog décrits dans la section de statut de QUIC :
-
-1. `mount X.{TEXT_CONST}` depuis un sous-module de style `mod.vr` ne lie pas la
-   constante — affecte les constantes d'étiquette par étape de poignée de main
-   (`LABEL_CLIENT_IN`, `LABEL_QUIC_KEY`, `LABEL_FINISHED`, etc.).
-2. Indexation par nom simple des noms de variantes — affecte les constructeurs
-   d'étiquettes d'extension qui partagent des noms entre `tls13.extension` et
-   `tls13.handshake.messages`.
-3. Noms de types obsolètes — quelques fichiers KAT font référence à des types
-   antérieurs à leur renommage.
-4. Arguments de type explicites au site d'appel — affecte les assistants
-   génériques qui prennent `T` et doivent appeler `T.from_bytes(...)`.
-
-Lorsque ces problèmes du compilateur seront résolus, la suite TLS reviendra dans
-la bande des 100 % sur le même corpus de tests.
-
-L'audit (discipline en temps constant sur la comparaison des secrets, mise à
-zéro à la destruction pour les octets secrets, prévention de rétrogradation,
-RNG sûr, protection anti-rejeu 0-RTT, robustesse aux entrées malformées,
-surface DoS) est documenté séparément et ses six points suivis sont tous clos.
+L’hygiène de sécurité à travers le module impose la comparaison de secrets en
+temps constant, la mise à zéro à la destruction des tampons d’octets secrets,
+la prévention de rétrogradation protocolaire, l’entropie CSPRNG de la
+plateforme, la protection anti-rejeu 0-RTT et le rejet des entrées malformées.

@@ -4,7 +4,7 @@ title: "core.net.h3 — HTTP/3 + QPACK"
 description: "Implémentation purement Verum de HTTP/3 (RFC 9114), QPACK (RFC 9204) et des priorités extensibles (RFC 9218) — façades client et serveur au-dessus du transport core.net.quic."
 locale: "fr"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "455b7d53f2db9d2a"
+canonicalSha256: "81a44d8a5e5e26ed"
 slug: "/fr/docs/stdlib/net/http3"
 ---
 
@@ -72,8 +72,8 @@ charge renvoie `WeftError.MethodNotAllowed`.
 Pour fournir des champs répétés dans une réponse, ajoutez chaque valeur à un
 `Headers` et passez-le à `Response.with_headers(headers)`. La conversion Weft
 préserve le statut, les champs ordonnés et le corps. Sous macOS, le compilateur
-natif refuse actuellement une conversion qui lit un tableau compacté à travers
-le flot de contrôle. L’interpréteur exécute la même conversion.
+natif refuse une conversion qui lit un tableau compacté à travers le flot de
+contrôle ; l’interpréteur exécute la même conversion.
 
 ```verum
 mount core.net.h3.request.H3Response;
@@ -103,9 +103,9 @@ les messages terminés une seule fois, après FIN. Les réponses d’information
 laissent le flux ouvert pour la réponse finale. Les champs de fin d’une
 réponse restent séparés de ses en-têtes initiaux. DATA avant les en-têtes
 initiaux et FIN au sein d’une trame partielle sont des erreurs. Ces chemins
-d’envoi et de réception s’exécutent dans l’interpréteur. Sous macOS, la
-compilation native s’arrête actuellement sur le tableau de travail de taille
-fixe du décodeur Huffman.
+d’envoi et de réception s’exécutent dans l’interpréteur ; sous macOS, la
+compilation native s’arrête sur le tableau de travail de taille fixe du
+décodeur Huffman.
 
 ## Paramètres de connexion et transport {#connection-settings-and-transport}
 
@@ -119,8 +119,8 @@ les écrit dans sa première trame sur le flux de contrôle. Voir
 Le pilote de connexion HTTP/3 accepte des octets de flux QUIC et met en file
 les écritures sortantes. Le client de haut niveau résout un pair et construit
 l’état HTTP/3. Sa lecture de transport renvoie un lot vide et son écriture
-écarte le lot, de sorte qu’une requête via cette façade ne peut pas encore
-recevoir de réponse réseau. `H3Server.bind` ouvre un point de terminaison UDP
+écarte le lot, de sorte qu’une requête via cette façade ne reçoit pas de
+réponse réseau. `H3Server.bind` ouvre un point de terminaison UDP
 et renvoie une erreur de liaison pour une adresse invalide ou un port occupé.
 Passez le port zéro pour demander un port disponible, lisez l’adresse liée
 avec `local_addr()`, et libérez-la avec `close().await`. Chaque requête
@@ -221,14 +221,19 @@ octet, mais la table dynamique QPACK en porte un) :
 
 ## Statut {#status}
 
-Les façades client + serveur sont livrées. La base QPACK (`max_table_capacity=0`)
-est prête pour la production ; les extensions d’encodeur à table dynamique
-sont préparées pour la v1.1. La suite de conformité L2 : **24/24** tests
-exacts au niveau octet et d’interface couvrant chaque type de trame, l’encodage
-complet des instructions + sections de champs QPACK, l’analyse des priorités
-et le cycle de vie de l’émetteur de poussée. Le codec Huffman RFC 9204 passe
-octet pour octet par rapport à la table HPACK canonique
-([`rfc9204_qpack_huffman`](#see-also)).
+`core.net.h3` et `core.net.http3` fournissent le codec de trames HTTP/3 en
+Verum pur, les primitives QPACK à table statique et dynamique, l’analyse
+des priorités RFC 9218, l’émetteur de poussée serveur et les façades
+client/serveur. La couverture de conformité sur `net/h3` et `net/http3` est
+partielle, avec une couverture interpréteur pour les suites de trames,
+QPACK, priorités et poussée serveur aux côtés de vérifications AOT natives
+ciblées (types de trames, varints, DATA, GOAWAY, SETTINGS et préfixes de
+flux de contrôle). Les sessions QPACK à table dynamique nécessitent une
+planification explicite par l’appelant pour les flux bloqués, et la
+compilation native sous macOS se heurte aux limitations d’abaissement des
+tableaux compactés et du tableau de travail Huffman mentionnées ci-dessus.
+Consultez `core-tests/INVENTORY.md` pour les lignes de conformité par
+sous-module.
 
 ## Voir aussi {#see-also}
 

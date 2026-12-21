@@ -4,7 +4,7 @@ title: FFI
 description: "Documentation Verum : FFI."
 locale: "fr"
 canonicalId: "language/ffi"
-canonicalSha256: "cb82bb6d73c4a653"
+canonicalSha256: "b1fe1ed7bf1c3859"
 slug: "/fr/docs/language/ffi"
 ---
 
@@ -37,18 +37,17 @@ Un appel variadique fonctionne — `snprintf(buf, 32, fmt, 42)` renvoie 2 et
 préfixé par sa longueur sans terminateur nul, de sorte que l’appelé lit au-delà
 de la fin jusqu’à trouver un octet nul quelque part dans le tas.
 
-Cela échoue au petit bonheur la chance, ce qui explique pourquoi c’est facile
-à manquer. Au cours d’une session, trois formats ont fonctionné et un a échoué,
-et la seule différence était l’octet qui se trouvait juste après eux :
+L’échec dépend de la mémoire adjacente sur le tas, ce qui le rend facile à
+manquer. Des chaînes de longueur identique peuvent se comporter différemment
+selon l’octet qui se trouve par hasard juste après elles en mémoire :
 
 ```
-"%ld"      a fonctionné   "%d"       a fonctionné
-"%ld-x"    a fonctionné   "abcde"    a fonctionné
-"%ld-%ld"  données incohérentes
+"%ld"      réussit si suivi de 0      "%d"       réussit si suivi de 0
+"%ld-x"    réussit si suivi de 0      "abcde"    réussit si suivi de 0
+"%ld-%ld"  lit au-delà de la fin dans les octets adjacents
 ```
 
-Deux d’entre eux font cinq caractères de long : la longueur n’est donc pas le
-critère. Construisez la chaîne C vous-même avec un octet `0` explicite, ou
+Construisez la chaîne C vous-même avec un octet `0` explicite, ou
 passez une tranche d’octets accompagnée de sa longueur lorsque l’appelé en
 accepte une.
 
@@ -191,13 +190,40 @@ type CStruct is {
 };
 ```
 
-L’interpréteur dispose les champs tableaux de taille fixe en ligne, y compris
-les tableaux d’enregistrements et les tableaux imbriqués. Il convertit dans
-les deux sens entre la disposition native déclarée et le stockage Verum réel ;
-un tableau fixe n’est pas remplacé par un pointeur. Les dimensions de tableau
-doivent se résoudre en constantes positives. Un stockage incompatible, une
-imbrication excessive et des champs surdimensionnés sont rejetés avant tout
-appel étranger.
+Les champs tableaux de taille fixe en ligne `[T; N]` dans les enregistrements
+`@repr(C)` et les enregistrements référencés par des déclarations externes
+portent exactement la dimension, l’alignement et le stockage des éléments de
+l’ABI C, tant à la compilation du source que dans le format filaire VBC
+sérialisé, y compris pour les tableaux d’enregistrements et les tableaux
+imbriqués. La résolution de disposition se déploie à travers les alias de types
+déclarés (tels que `type CcBytes is [Byte; 20];`), les newtypes transparents à
+champ unique (`type Handle is (*mut Byte);`), les énumérations unitaires
+portant une représentation entière explicite (`@repr(UInt8)`, `@repr(Int32)` et
+autres représentations entières de largeur fixe), les modules imbriqués en ligne
+et les déclarations de fonction unique `@ffi("...") extern fn` en plus des blocs
+`extern "C"` et `ffi`.
+
+L’interpréteur effectue le marshalling dans les deux sens entre la disposition C
+déclarée et le stockage réel des éléments Verum ; un tableau fixe en ligne est
+disposé directement au sein de l’enregistrement plutôt que remplacé par un
+pointeur.
+
+La validation de la disposition échoue de manière fermée à la compilation au
+lieu de fabriquer silencieusement des champs de taille pointeur :
+
+- Les dimensions de tableau doivent se résoudre en constantes positives dans la
+  limite de taille de disposition, et l’imbrication d’agrégats ainsi que
+  l’expansion d’alias sont bornées en profondeur (au plus 8 niveaux).
+- Les types de champs non C non pris en charge — `Tuple`, `Slice` non
+  dimensionné, `Text`, types génériques, chemins de types non résolus, types
+  sommes sans `@repr(...)` entier explicite, alias de types cycliques ou trop
+  profonds, et enregistrements récursifs passés par valeur — constituent des
+  erreurs de compilation.
+- Les tableaux fixes `[T; N]` (directement ou via un alias de type) ne peuvent
+  être ni passés ni renvoyés par valeur dans les signatures de fonctions
+  étrangères. Passez plutôt un pointeur ou une référence : `&[T; N]`,
+  `&mut [T; N]`, `&unsafe [T; N]`, `*const [T; N]` et `*mut [T; N]` restent des
+  paramètres pointeurs valides (`CType::Ptr`).
 
 Sur les cibles ARM et x86 64 bits, un appelant AOT peut prêter un
 enregistrement `@repr(C)` plat construit localement, composé de champs
@@ -208,10 +234,14 @@ quatre octets disponibles pour un tube contenant quatre octets. Son filtre
 signé et la valeur utilisateur complète de taille pointeur parviennent à
 l’appelant.
 
-Le compilateur doit pouvoir identifier l’allocation de l’enregistrement et faire
-correspondre ses noms et types de champs déclarés. L’adaptation native rejette
-un enregistrement dont le stockage est inconnu, un tableau en ligne ou un
-enregistrement imbriqué nécessitant une conversion.
+Le backend AOT natif doit pouvoir identifier l’allocation de l’enregistrement et
+faire correspondre ses noms et types de champs déclarés. L’abaissement natif
+échoue de manière fermée — plutôt que de passer des en-têtes d’objets Verum
+bruts — sur les retours d’agrégats par valeur, les paramètres d’agrégats par
+valeur nécessitant une adaptation de champs, les appels variadiques ou indirects
+sur agrégats non adaptés, les enregistrements dont le stockage est inconnu, et
+les dispositions contenant des tableaux en ligne ou des enregistrements imbriqués
+nécessitant une conversion.
 
 `@repr(transparent)` pour les enveloppes newtype :
 

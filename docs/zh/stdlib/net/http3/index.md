@@ -4,7 +4,7 @@ title: "core.net.h3 — HTTP/3 + QPACK"
 description: "纯 Verum 实现的 HTTP/3（RFC 9114）+ QPACK（RFC 9204）+ 可扩展优先级（RFC 9218）—— 构建于 core.net.quic 传输层之上的客户端与服务端外观。"
 locale: "zh"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "455b7d53f2db9d2a"
+canonicalSha256: "81a44d8a5e5e26ed"
 slug: "/zh/docs/stdlib/net/http3"
 ---
 
@@ -48,7 +48,7 @@ HTTP/3、QPACK 头部压缩以及可扩展优先级方案的纯 Verum 实现：
 
 `H3Request.body_bytes()` 借用载荷。使用 `into_parts()` 消费请求时，依次产出其方法、协议方案、授权信息、请求目标、普通字段和主体。Weft 在第一个 `?` 处拆分请求目标。目标 `/cogs` 与 `/cogs?` 分别产生缺省查询和空查询。HTTP/3 授权信息提供 `host` 值。其他重复的头字段保持其顺序。扩展方法 `TRACE` 映射到 `Method.Trace`，不支持的方法返回 `WeftError.MethodNotAllowed`。
 
-要在响应中提供重复字段，请将每个值追加到 `Headers` 中并传递给 `Response.with_headers(headers)`。Weft 转换会保留状态码、有序字段和主体。在 macOS 上，原生编译器当前会拒绝跨控制流读取紧凑数组的转换；解释器可以执行相同的转换。
+要在响应中提供重复字段，请将每个值追加到 `Headers` 中并传递给 `Response.with_headers(headers)`。Weft 转换会保留状态码、有序字段和主体。在 macOS 上，原生编译器会拒绝跨控制流读取紧凑数组的转换；解释器可以执行相同的转换。
 
 ```verum
 mount core.net.h3.request.H3Response;
@@ -67,13 +67,13 @@ fn example_response() -> H3Response {
 
 `H3Connection.send_response(stream_id, &response)` 会排队发送一个以 `:status` 开头的 HEADERS 帧、一个用于非空主体的 DATA 帧，以及一个用于非空尾部的第二个 HEADERS 帧。排队的写入带有 FIN 标志。调用 `drain_outbound()` 可取出编码后的流字节。
 
-在每个出站 `StreamWrite` 上调用 `into_parts()` 以提取其流 ID、字节和 FIN 标志。对端可以一次接收一个字节的帧数据。`take_request()` 和 `take_response(stream_id)` 在 FIN 之后一次性交付完整消息。信息性响应会保持流打开以等待最终响应。响应的尾部字段与初始头部保持分离。在初始头部之前出现 DATA 以及在部分帧内出现 FIN 均属于错误。这些发送与接收路径在解释器中执行。在 macOS 上，原生编译当前会在 Huffman 解码器的固定大小工作数组处中止。
+在每个出站 `StreamWrite` 上调用 `into_parts()` 以提取其流 ID、字节和 FIN 标志。对端可以一次接收一个字节的帧数据。`take_request()` 和 `take_response(stream_id)` 在 FIN 之后一次性交付完整消息。信息性响应会保持流打开以等待最终响应。响应的尾部字段与初始头部保持分离。在初始头部之前出现 DATA 以及在部分帧内出现 FIN 均属于错误。这些发送与接收路径在解释器中执行；在 macOS 上，原生编译会在 Huffman 解码器的固定大小工作数组处中止。
 
 ## 连接设置与传输 {#connection-settings-and-transport}
 
 `H3Settings.defaults()` 将字段节大小限制留空未指定。使用 `with_field_section_limit(maximum)` 可通告有限的限制（包括零）。将生成的设置传递给 `ClientOptions.with_settings` 或 `ServerOptions.with_settings`。连接会在其首个控制流帧中写入这些设置。参见 [HTTP/3 帧](/zh/docs/stdlib/net/http3/frames)。
 
-HTTP/3 连接驱动器接收 QUIC 流字节并排队出站写入。高层客户端解析对端并构建 HTTP/3 状态。其传输读取返回空批次，传输写入会丢弃批次，因此通过该外观发起的请求目前尚无法接收网络响应。`H3Server.bind` 打开一个 UDP 端点，并在地址无效或端口被占用时返回绑定错误。传入端口零可请求可用端口，通过 `local_addr()` 读取已绑定的地址，并通过 `close().await` 释放它。每个已完成的请求都会触发一次处理程序调用。服务端从已认证的 QUIC 流中读取请求体，并在同一条流上发送响应头与响应体。当其所属任务被取消时，监听器会释放其套接字。
+HTTP/3 连接驱动器接收 QUIC 流字节并排队出站写入。高层客户端解析对端并构建 HTTP/3 状态。其传输读取返回空批次，传输写入会丢弃批次，因此通过该外观发起的请求不会接收网络响应。`H3Server.bind` 打开一个 UDP 端点，并在地址无效或端口被占用时返回绑定错误。传入端口零可请求可用端口，通过 `local_addr()` 读取已绑定的地址，并通过 `close().await` 释放它。每个已完成的请求都会触发一次处理程序调用。服务端从已认证的 QUIC 流中读取请求体，并在同一条流上发送响应头与响应体。当其所属任务被取消时，监听器会释放其套接字。
 
 两个客户端构造器均要求提供带有主机的 HTTPS URL。当授权信息省略端口时它们使用端口 443，并在 HTTP 授权信息中保留显式端口。带方括号的 IPv6 字面量在本地解析。用户信息与请求路径从授权信息中排除。恢复连接的构造器在解析对端之前会拒绝大于票据允许额度（allowance）的早期数据（early data）。
 
@@ -136,7 +136,7 @@ H3 不变量（H3 的主体是字节级搬运，但 QPACK 动态表携带了一�
 
 ## 状态 {#status}
 
-客户端 + 服务端外观均已提供。QPACK 基线（`max_table_capacity=0`）已可用于生产环境；动态表编码器扩展已为 v1.1 搭好框架。L2 一致性套件包含 **24/24** 项精确字节与接口测试，覆盖每种帧类型、完整 QPACK 指令与字段节编码、优先级解析以及推送发射器生命周期。RFC 9204 Huffman 编解码器逐字节通过了规范 HPACK 表的验证（[`rfc9204_qpack_huffman`](#see-also)）。
+`core.net.h3` 与 `core.net.http3` 提供了纯 Verum 实现的 HTTP/3 帧编解码器、静态表与动态表 QPACK 原语、RFC 9218 优先级解析、服务端推送发射器以及客户端/服务端外观。`net/h3` 与 `net/http3` 的一致性覆盖为部分覆盖，包含针对帧、QPACK、优先级与推送套件的解释器覆盖，以及面向特定目标的原生 AOT 检查（帧类型、变长整数、DATA、GOAWAY、SETTINGS 与控制流前缀）。动态表 QPACK 会话需要调用方显式调度受阻流，且 macOS 上的原生编译会遇到上文所述的紧凑数组与 Huffman 工作数组降级限制。请查阅 `core-tests/INVENTORY.md` 了解各子模块的一致性条目。
 
 ## 另请参阅 {#see-also}
 

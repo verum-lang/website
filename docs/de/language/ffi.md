@@ -4,7 +4,7 @@ title: FFI
 description: "Verum-Dokumentation: FFI."
 locale: "de"
 canonicalId: "language/ffi"
-canonicalSha256: "cb82bb6d73c4a653"
+canonicalSha256: "b1fe1ed7bf1c3859"
 slug: "/de/docs/language/ffi"
 ---
 
@@ -38,17 +38,17 @@ Zeiger. `Text` ist längenpräfigiert und besitzt keinen Null-Terminator,
 sodass der Aufgerufene über das Ende hinausliest, bis er irgendwo auf
 dem Heap ein Nullbyte findet.
 
-Es schlägt nach Zufall fehl, weshalb es leicht übersehen wird. In einer
-Sitzung funktionierten drei Formate und eines nicht, und der einzige
-Unterschied war das Byte, das zufällig dahinter lag:
+Ob ein Fehler auftritt, hängt vom angrenzenden Heap-Speicher ab, weshalb er
+leicht übersehen wird. Zeichenketten identischer Länge können sich
+unterschiedlich verhalten, je nachdem, welches Byte im Speicher zufällig
+dahinter liegt:
 
 ```
-"%ld"      worked        "%d"       worked
-"%ld-x"    worked        "abcde"    worked
-"%ld-%ld"  garbage
+"%ld"      gelingt, falls 0 folgt         "%d"       gelingt, falls 0 folgt
+"%ld-x"    gelingt, falls 0 folgt         "abcde"    gelingt, falls 0 folgt
+"%ld-%ld"  liest über das Ende hinaus in angrenzende Bytes
 ```
 
-Zwei davon sind fünf Zeichen lang, die Länge ist also nicht die Ursache.
 Erstellen Sie den C-String selbst mit einem expliziten `0`-Byte oder
 übergeben Sie einen Byte-Slice zusammen mit seiner Länge, sofern der
 Aufgerufene dies akzeptiert.
@@ -193,13 +193,36 @@ type CStruct is {
 };
 ```
 
-Der Interpreter legt Array-Felder fester Größe inline ab, einschließlich
-Arrays von Records und verschachtelter Arrays. Er konvertiert in beide
-Richtungen zwischen dem deklarierten nativen Layout und der
-tatsächlichen Verum-Speicherung; ein festes Array wird nicht durch einen
-Zeiger ersetzt. Array-Ausdehnungen müssen zu positiven Konstanten
-aufgelöst werden. Inkompatible Speicherung, übermäßige Verschachtelung
-und übergroße Felder werden vor einem Fremdaufruf abgelehnt.
+Inline-Array-Felder fester Größe `[T; N]` innerhalb von `@repr(C)`-Records und
+extern referenzierten Records tragen exakte C-ABI-Ausdehnung, Ausrichtung und
+Elementspeicherung sowohl bei der Quellcode-Kompilierung als auch im
+serialisierten VBC-Wire-Format, einschließlich Arrays von Records und
+verschachtelter Arrays. Die Layout-Auflösung expandiert über deklarierte
+Typaliase (wie `type CcBytes is [Byte; 20];`), transparente Einzelfeld-Newtypes
+(`type Handle is (*mut Byte);`), Unit-Enums mit expliziter Ganzzahlrepräsentation
+(`@repr(UInt8)`, `@repr(Int32)` und andere Ganzzahlrepräsentationen fester
+Breite), verschachtelte Inline-Module sowie Einzelfunktions-Deklarationen der
+Form `@ffi("...") extern fn` zusätzlich zu `extern "C"`- und `ffi`-Blöcken.
+
+Der Interpreter führt das Marshalling zwischen dem deklarierten C-Layout und dem
+aktiven Verum-Elementspeicher in beide Richtungen durch; ein Inline-Array fester
+Größe wird direkt im Record abgelegt und nicht durch einen Zeiger ersetzt.
+
+Die Layout-Validierung bricht zur Kompilierzeit sicher ab (*fail-closed*), statt
+stillschweigend zeigergroße Felder zu erzeugen:
+
+- Array-Ausdehnungen müssen zu positiven Konstanten innerhalb des
+  Layout-Größenlimits aufgelöst werden, und Aggregatverschachtelung sowie
+  Alias-Expansion sind tiefenbeschränkt (höchstens 8 Ebenen).
+- Nicht unterstützte Nicht-C-Feldtypen — `Tuple`, `Slice` ohne feste Größe,
+  `Text`, generische Typen, unaufgelöste Typpfade, Summentypen ohne explizites
+  Ganzzahl-`@repr(...)`, zyklische oder zu tief verschachtelte Typaliase sowie
+  rekursive Wert-Records — sind Kompilierzeitfehler.
+- Feste Arrays `[T; N]` (direkt oder über einen Typalias) können in
+  Fremdfunktionssignaturen nicht per Wert übergeben oder zurückgegeben werden.
+  Übergeben Sie stattdessen einen Zeiger oder eine Referenz: `&[T; N]`,
+  `&mut [T; N]`, `&unsafe [T; N]`, `*const [T; N]` und `*mut [T; N]` bleiben
+  gültige Zeigerparameter (`CType::Ptr`).
 
 Auf 64-Bit-ARM- und x86-Zielen kann ein AOT-Aufrufer einen lokal
 konstruierten, flachen `@repr(C)`-Record aus booleschen und
@@ -210,11 +233,13 @@ Beispielsweise meldet Darwins `kevent` vier verfügbare Bytes für eine
 Pipe mit vier Bytes. Sein vorzeichenbehafteter Filter und der
 vollständige Benutzerwert in Zeigergröße erreichen den Aufrufer.
 
-Der Compiler muss die Allokation des Records identifizieren und seine
-deklarierten Feldnamen und -typen abgleichen können. Die native
-Anpassung lehnt einen Record ab, dessen Speicherung unbekannt ist, der
-ein Inline-Array enthält oder einen verschachtelten Record mit
-erforderlicher Konvertierung aufweist.
+Das native AOT-Backend muss die Allokation des Records identifizieren und seine
+deklarierten Feldnamen und -typen abgleichen können. Das native Lowering bricht
+sicher ab — statt rohe Verum-Objekt-Header weiterzureichen — bei
+Wert-Rückgaben von Aggregaten, Wert-Parametern von Aggregaten mit erforderlicher
+Feldanpassung, unangepassten variadischen oder indirekten Aggregataufrufen,
+Records mit unbekannter Speicherung sowie Layouts mit Inline-Arrays oder
+verschachtelten Records, die eine Konvertierung erfordern.
 
 `@repr(transparent)` für Newtype-Wrapper:
 

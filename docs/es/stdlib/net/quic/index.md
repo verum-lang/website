@@ -4,7 +4,7 @@ title: core.net.quic — transporte QUIC v1
 description: Implementación pura en Verum de RFC 9000 / 9001 / 9002 con invariantes con tipos de refinamiento y arquitectura de bomba con concurrencia estructurada.
 locale: "es"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "2724e2152351680b"
+canonicalSha256: "a99d31014f2a664f"
 slug: "/es/docs/stdlib/net/quic"
 ---
 
@@ -197,49 +197,33 @@ de que el puerto UDP haya sido liberado.
 
 ## Descenso a la máquina de estados de conexión {#dropping-down-to-the-connection-sm}
 
-La SM tipada en `core.net.quic.connection_sm` es el punto de entrada adecuado
-cuando debajo se sitúa un transporte personalizado (por ejemplo, una capa de
-datagramas distinta de UDP o una `SimNetwork` en memoria). La SM es dueña de
-los niveles de cifrado, los espacios de números de paquete y el detector de
-pérdidas; el llamador suministra datagramas mediante `on_inbound_datagram` y
-drena las tramas salientes mediante `drain_outbound`.
+La máquina de estados tipada en `core.net.quic.connection_sm` es el punto de
+entrada cuando debajo de QUIC se sitúa un transporte personalizado (como una
+capa de datagramas distinta de UDP o la `SimNetwork` en memoria).
+`QuicConnectionSm<S>` codifica la fase del handshake en su parámetro de tipo —
+comenzando en `QuicConnectionSm<Initial>` y consumiendo el estado anterior en
+cada transición mediante `promote_to_handshake` (`QuicConnectionSm<Handshake>`),
+`promote_to_app` (`QuicConnectionSm<OneRtt>`), `close`
+(`QuicConnectionSm<Closing>`) y `recv_peer_close`
+(`QuicConnectionSm<Draining>`). Dado que cada transición devuelve un tipo
+distinto, el compilador exige estáticamente la progresión del handshake en lugar
+de comprobar un indicador booleano mutable en un bucle.
 
-:::caution{title="Ese bucle no se puede escribir, y no es por los nombres"}
-
-`is_established`, `drain_outbound`, `on_inbound_datagram` y `on_tick` están
-todos ausentes de `core/net/quic/connection_sm/`, pero cambiarles el nombre
-tampoco salvaría la forma. **La SM es DE ESTADO EN TIPOS (TYPE-STATE).** Es
-`QuicConnectionSm<Initial>`, y `promote_to_handshake` / `promote_to_app` la
-CONSUMEN y devuelven `QuicConnectionSm<Handshake>` /
-`QuicConnectionSm<OneRtt>`, tipos diferentes. Un bucle
-`while !sm.is_established()` sobre una única vinculación mutable no tiene dónde
-colocar esa transición; el compilador rastrea el handshake en lugar de un
-predicado en tiempo de ejecución, que es la razón de ser del diseño y lo
-opuesto a lo que mostraba el ejemplo.
-
-Un bucle de eventos que toma prestado un `HandshakeDriver` puede transferir
-bytes TLS recibidos con `driver.receive_crypto_chunk(chunk)`. Construya el
+Un bucle de eventos que toma prestado un `HandshakeDriver` suministra los bytes
+TLS recibidos mediante `driver.receive_crypto_chunk(chunk)`, construyendo cada
 fragmento con `CryptoChunk.new(space, offset, bytes)` desde
 `core.net.quic.connection_sm.dispatch`. Cada espacio de números de paquete
-tiene sus propios desplazamientos en bytes. El controlador almacena en búfer
-un mensaje TLS incompleto. Un mensaje Finished completo pertenece al espacio
-Handshake. Use `driver.completion()` para tomar prestado el resultado
-verificado mientras el controlador esté vivo.
+mantiene desplazamientos en bytes independientes; el controlador almacena en
+búfer los mensajes TLS incompletos, espera el mensaje `Finished` del par en el
+espacio `Handshake` y expone el resultado verificado mediante
+`driver.completion()` mientras el controlador permanezca vivo.
 
-Las piezas que sí existen, para que el lector pueda encontrar la costura:
-
-| lo que el bucle quería | qué llamar |
+| Paso del bucle de eventos | Punto de entrada |
 |---|---|
-| alimentar un paquete entrante | `parse_long_packet` / `parse_short_packet` (`rx.vr`) |
-| drenar salientes | `HandshakeDriver.take_outbound()` -> `List<(PnSpaceKind, QuicFrame)>` |
-| «está establecido» | `HandshakeDriver.handshake_complete() -> Bool`, y el tipo tras `promote_to_app` |
-| un pulso (tick) | `path_control.on_timer(pm, now) -> TimerOutcome` |
-
-No se escribe aquí un controlador completo antes que adivinarlo: equivocarse
-en el orden de promoción en un ejemplo de documentación es peor que decir que
-el ejemplo era ficticio.
-
-:::
+| Analizar un paquete entrante | `parse_long_packet` / `parse_short_packet` (`core.net.quic.connection_sm.rx`) |
+| Drenar tramas salientes | `HandshakeDriver.take_outbound()` -> `List<(PnSpaceKind, QuicFrame)>` |
+| Comprobar finalización del handshake | `HandshakeDriver.handshake_complete() -> Bool`, luego `promote_to_app` |
+| Avanzar temporizadores de ruta | `path_control.on_timer(pm, now) -> TimerOutcome` |
 
 `SimNetwork` proporciona un inyector determinista de pérdida de paquetes en
 memoria para pruebas unitarias de la SM bajo patrones de pérdida arbitrarios
@@ -344,69 +328,24 @@ contratos de refinamiento y referencias a archivos KAT:
 
 ## Estado {#status}
 
-Todos los módulos del mapa cuentan con implementaciones distribuidas, y la
-suite L2 no aprueba sobre todos ellos.
+Todos los módulos enumerados en el mapa cuentan con implementaciones en Verum
+puro, mientras que la cobertura de conformidad varía según el submódulo
+(`stable`, `partial`, `regression-only` o `unverified` en el inventario de
+conformidad). Una fila `unverified` no tiene ningún resultado de conformidad
+registrado y no es ni aprobada ni fallida. Inspeccione directamente las filas
+de módulos en `core-tests/INVENTORY.md`:
 
-El inventario de conformidad registra la evidencia específica de cada módulo.
-Una fila `unverified` no tiene ningún resultado de conformidad afirmado y no
-debe interpretarse ni como aprobada ni como fallida. Inspeccione directamente
-las filas pertinentes:
-
-```
+```bash
 grep -E '^\| `net/quic' core-tests/INVENTORY.md
 ```
 
-La brecha de conformidad **no** está en la implementación del protocolo. Los
-módulos pasan la comprobación de tipos independiente; los fallos se agrupan en
-cuatro incidencias de la capa del lenguaje que afectan a la resolución de
-símbolos entre cogs:
+Los archivos de teoremas de refinamiento para las obligaciones V1–V10 se
+distribuyen en tres directorios de conformidad bajo `vcs/specs/L2-standard/`:
 
-1. **`mount X.{TEXT_CONST}` desde un submódulo de estilo `mod.vr` no vincula la
-   constante en el ámbito del importador.** Reproductor: todo consumidor de
-   estilo `core/net/quic/recovery/cc/cubic.vr` que intenta leer
-   `MAX_DATAGRAM_SIZE` de las exportaciones del `mod.vr` padre. Afecta a
-   aproximadamente 40 de los 52 fallos de QUIC y a 30 de los 33 fallos de
-   TLS13.
-2. **La búsqueda de nombres de variantes utiliza claves por nombre simple.**
-   Cuando dos cogs declaran una variante con el mismo nombre simple (por
-   ejemplo, `AckFrame` en QUIC y `AckFrame` en HTTP/3), el resolvedor puede
-   elegir el cog de origen incorrecto. Afecta a las pruebas de ida y vuelta
-   (roundtrip) y KAT.
-3. **Nombres de tipo obsoletos en archivos de prueba.** Algunas pruebas L2
-   hacen referencia a los nombres anteriores al cambio `Connection` / `Frame` /
-   `AckFrame` mientras que la implementación utiliza los prefijados por dominio
-   `QuicConnection` / `QuicFrame`, etc. Las pruebas necesitan una corrección de
-   una línea en `mount`; la API subyacente es estable.
-4. ~~**Los argumentos de tipo explícitos en el sitio de llamada de función** aún
-   no se propagan de extremo a extremo a través del resolvedor.~~
-   **Comprobado: funcionan.** `pick<Text>("a", "b")` supera la comprobación de
-   tipos y se ejecuta; la sonda discriminante —`pick<Text>(1, 2)`, donde el
-   argumento explícito contradice los valores— se rechaza con
-   `error<E400>: expected 'Text', found 'Int'`, por lo que el argumento se
-   respeta genuinamente en lugar de analizarse como una cadena de
-   comparaciones. Si algún patrón de monomorfización por `T` aquí sigue
-   fallando, se trata de un defecto distinto y necesita su propia sonda.
+- `net/quic/` — `v3`, `v4`, `v5`, `v6`, `v7`, `v9`
+- `net/tls13/` — `v1`, `v2`, `v8`
+- `security/x509/` — `v10`
 
-Cada una de las obligaciones de verificación V1–V10 tiene un archivo de
-teorema en la suite L2, descargado a través de la capa SMT. No todos están
-bajo `net/quic`, lo cual conviene saber antes de buscarlos — comprobado:
-
-```
-find vcs -name 'v*_theorem*.vr' | sort
-# net/quic      v3 v4 v5 v6 v7 v9   — seis
-# net/tls13     v1 v2 v8            — las obligaciones del handshake
-# security/x509 v10                 — validación de cadena
-```
-
-Cada uno lleva `@test: verify-pass @expect: pass`. Léase eso como lo que el
-archivo DECLARA y no como una ejecución: `@expect` es la declaración de
-intención del corpus, y si la suite está en verde hoy es la pregunta que
-responden los párrafos anteriores. CUBIC y BBR coinciden con las trazas de
-referencia del RFC 9438 y draft-ietf-ccwg-bbr. `SimNetwork` proporciona
-reproducción determinista para pruebas de integración;
-`core.net.quic.transport.batch_io` expone `recvmmsg` y `sendmmsg` en Linux
-para compilaciones de producción.
-
-Cuando se cierren los cuatro bloqueos anteriores, las cifras de conformidad
-volverán aproximadamente al 100 % sobre el mismo corpus de pruebas: ninguno de
-los fallos apunta a defectos a nivel de protocolo.
+`SimNetwork` proporciona reproducción determinista para pruebas de integración,
+y `core.net.quic.transport.batch_io` expone `recvmmsg` y `sendmmsg` en Linux.
+CUBIC y BBR siguen RFC 9438 y `draft-ietf-ccwg-bbr`.

@@ -4,7 +4,7 @@ title: Performances
 description: Mesurer, comprendre et améliorer les performances en Verum.
 locale: "fr"
 canonicalId: "guides/performance"
-canonicalSha256: "054d29cff787be0f"
+canonicalSha256: "d41a32ef8b94e960"
 slug: "/fr/docs/guides/performance"
 ---
 
@@ -129,7 +129,7 @@ confirmera que la promotion était possible.
 ### SIMD explicite via `core.simd` {#explicit-simd-via-core-simd}
 
 Le SIMD explicite nécessite une cible de déploiement connue. La requête de capacités CPU
-de la plateforme ne dispose pas encore d'implémentation exécutable, si bien que
+de la plateforme ne dispose d'aucune implémentation exécutable, si bien que
 `@cfg(target_has_feature("avx2"))` ne peut pas établir que la cible prend en charge
 AVX2. Ne choisissez des instructions que lorsque la cible de déploiement les garantit.
 
@@ -142,12 +142,12 @@ Voir [`simd`](/fr/docs/stdlib/simd).
 fn hot_kernel(data: &[Float]) -> Float { ... }
 ```
 
-:::caution{title="Dispatch pas encore actif"}
+:::caution{title="Compilation en version unique"}
 
 L'attribut est accepté et ses variantes sont enregistrées, mais le compilateur
-ne les émet pas encore : la fonction est compilée une seule fois, à partir de son unique
-corps, et aucun dispatch CPUID n'est généré. Écrivez le chemin de repli de sorte qu'il soit
-correct par lui-même, car aujourd'hui c'est la seule version qui s'exécute.
+émet un unique corps compilé sans dispatch CPUID à l'exécution. Écrivez
+l'implémentation par défaut de sorte qu'elle soit complète et correcte par
+elle-même, car c'est la seule version exécutée.
 
 :::
 
@@ -185,7 +185,7 @@ fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
 
 ### Optimisation guidée par profil (PGO) {#profile-guided-optimisation}
 
-L’optimisation guidée par profil (`--pgo`) n’est pas prise en charge actuellement par `verum build`. Pour les compilations de production, utilisez plutôt l’optimisation à l’édition de liens (LTO) et les profils de compilation :
+L’optimisation guidée par profil (`--pgo`) n’est pas prise en charge par `verum build`. Pour les compilations de production, utilisez plutôt l’optimisation à l’édition de liens (LTO) et les profils de compilation :
 
 ```bash
 verum build --release --lto full
@@ -307,10 +307,10 @@ lto = "thin"
 
 `verum build --timings` indique où passe le temps. Points chauds typiques :
 
-- Phase 4 (sémantique + CBGR) dans le code riche en génériques.
-- Vérification Phase 3a / Phase 4 lorsque de nombreuses fonctions `@verify(formal)`
+- Analyse sémantique et analyse d'échappement CBGR dans le code riche en génériques.
+- Vérification formelle lorsque de nombreuses fonctions `@verify(formal)`
   comportent de grandes obligations.
-- Phase 7 (AOT : VBC → LLVM) lorsque le LTO est réglé sur `full`.
+- Abaissement AOT natif (VBC vers LLVM) lorsque le LTO est réglé sur `full`.
 
 ## Voir aussi {#see-also}
 

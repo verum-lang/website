@@ -4,7 +4,7 @@ title: core.net.h3 — HTTP/3 + QPACK
 description: "Reine Verum-Implementierung von HTTP/3 (RFC 9114) + QPACK (RFC 9204) + erweiterbaren Prioritäten (RFC 9218) — Client- und Server-Fassaden über dem Transport core.net.quic."
 locale: "de"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "455b7d53f2db9d2a"
+canonicalSha256: "81a44d8a5e5e26ed"
 slug: "/de/docs/stdlib/net/http3"
 ---
 
@@ -69,8 +69,8 @@ Header-Felder behalten ihre Reihenfolge. Die Erweiterungsmethode `TRACE` wird au
 
 Um wiederholte Felder in einer Antwort anzugeben, fügen Sie jeden Wert an ein `Headers` an
 und übergeben Sie es an `Response.with_headers(headers)`. Die Weft-Konvertierung bewahrt
-Status, geordnete Felder und Body. Unter macOS lehnt der native Compiler derzeit
-eine Konvertierung ab, die ein gepacktes Array über Kontrollfluss hinweg liest. Der
+Status, geordnete Felder und Body. Unter macOS lehnt der native Compiler eine
+Konvertierung ab, die ein gepacktes Array über Kontrollfluss hinweg liest; der
 Interpreter führt dieselbe Konvertierung aus.
 
 ```verum
@@ -99,8 +99,8 @@ Bytes und FIN-Flag zu übernehmen. Ein Peer kann den Frame Byte für Byte empfan
 einmalig nach FIN aus. Informative Antworten lassen den Stream für die endgültige
 Antwort offen. Die Trailer-Felder einer Antwort bleiben von ihren initialen
 Headern getrennt. DATA vor den initialen Headern und FIN innerhalb eines unvollständigen Frames
-sind Fehler. Diese Sende- und Empfangspfade werden im Interpreter ausgeführt.
-Unter macOS bricht die native Kompilierung derzeit beim Arbeitsarray fester Größe
+sind Fehler. Diese Sende- und Empfangspfade werden im Interpreter ausgeführt;
+unter macOS bricht die native Kompilierung beim Arbeitsarray fester Größe
 des Huffman-Decoders ab.
 
 ## Verbindungseinstellungen und Transport {#connection-settings-and-transport}
@@ -114,7 +114,7 @@ Control-Stream-Frame. Siehe [HTTP/3-Frames](/de/docs/stdlib/net/http3/frames).
 Der HTTP/3-Verbindungstreiber nimmt QUIC-Stream-Bytes entgegen und reiht ausgehende
 Schreibvorgänge ein. Der High-Level-Client löst einen Peer auf und baut den HTTP/3-Zustand auf.
 Sein Transport-Lesevorgang gibt einen leeren Batch zurück und sein Schreibvorgang verwirft den Batch,
-sodass eine Anfrage über diese Fassade noch keine Netzwerkantwort empfangen kann.
+sodass eine Anfrage über diese Fassade keine Netzwerkantwort empfängt.
 `H3Server.bind` öffnet einen UDP-Endpunkt und gibt bei einer ungültigen
 Adresse oder einem belegten Port einen Bind-Fehler zurück. Übergeben Sie Port Null, um einen verfügbaren Port anzufordern,
 lesen Sie die gebundene Adresse mit `local_addr()` aus und geben Sie ihn mit `close().await` frei.
@@ -204,13 +204,18 @@ trägt eine):
 
 ## Status {#status}
 
-Client- + Server-Fassaden sind enthalten. Die QPACK-Basislinie (`max_table_capacity=0`)
-ist produktionsreif; Erweiterungen für den Dynamic-Table-Encoder sind für v1.1 vorgemerkt.
-Die L2-Konformitätssuite: **24/24** bytegenaue + API-Oberflächen-Tests,
-die jeden Frame-Typ, vollständige QPACK-Instruktions- + Feldabschnittskodierung,
-Prioritäts-Parsing und den Lebenszyklus des Push-Emitters abdecken.
-Der RFC-9204-Huffman-Codec besteht Byte für Byte gegen die
-kanonische HPACK-Tabelle ([`rfc9204_qpack_huffman`](#see-also)).
+`core.net.h3` und `core.net.http3` stellen den HTTP/3-Frame-Codec in reinem
+Verum, QPACK-Primitive für statische und dynamische Tabellen, RFC-9218-Prioritäts-Parsing,
+den Server-Push-Emitter sowie Client- und Server-Fassaden bereit. Die
+Konformitätsabdeckung über `net/h3` und `net/http3` hinweg ist partiell und
+umfasst Interpreter-Abdeckung für die Frame-, QPACK-, Prioritäts- und
+Push-Suites neben gezielten nativen AOT-Prüfungen (Frame-Typen, Varints,
+DATA, GOAWAY, SETTINGS und Control-Stream-Präfixe). QPACK-Sitzungen mit
+dynamischer Tabelle erfordern eine explizite Planung durch den Aufrufer für
+blockierte Streams, und die native Kompilierung unter macOS stößt auf die oben
+genannten Lowering-Einschränkungen bei gepackten Arrays und dem
+Huffman-Arbeitsarray. Konsultieren Sie `core-tests/INVENTORY.md` für die
+Konformitätszeilen pro Submodul.
 
 ## Siehe auch {#see-also}
 
