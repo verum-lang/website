@@ -4,7 +4,7 @@ title: "Часті запитання (FAQ)"
 description: "Відповіді на запитання, які виникають ще до встановлення."
 locale: "uk"
 canonicalId: "guides/faq"
-canonicalSha256: "ed41b81f2b38d5f7"
+canonicalSha256: "447b7e531c7b521b"
 slug: "/uk/docs/guides/faq"
 ---
 
@@ -143,7 +143,7 @@ type NonEmpty is List { self.len() > 0 };
 
 ### Підтримка IDE? {#ide-support}
 
-Повноцінний LSP 3.17. Розширення для VS Code (`verum-lang.verum`), конфігурація для
+Повноцінний LSP 3.17. Розширення для VS Code ([Verum for VS Code](https://marketplace.visualstudio.com/items?itemName=MaximSereda.verum-vscode)), конфігурація для
 Neovim та конфігурація `lsp-mode` для Emacs описані у розділі [Встановлення](/uk/docs/getting-started/installation).
 Можливості: діагностика в реальному часі з контрприкладами, автодоповнення,
 підказки виведених типів (inlay type hints), підказки рівнів посилань CBGR, підказки уточнень,

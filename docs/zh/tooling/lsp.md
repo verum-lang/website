@@ -4,7 +4,7 @@ title: LSP
 description: Language Server Protocol 3.17 — 诊断、补全、悬停、精化反例、CBGR 提示。
 locale: "zh"
 canonicalId: "tooling/lsp"
-canonicalSha256: "b0dcabcbbacebc49"
+canonicalSha256: "46f5e4da64985a4c"
 slug: "/zh/docs/tooling/lsp"
 ---
 
@@ -182,8 +182,10 @@ space_around_arrow = true
 
 ### VS Code {#vs-code}
 
-```
-ext install verum-lang.verum
+从 Marketplace 安装 [Verum for VS Code](https://marketplace.visualstudio.com/items?itemName=MaximSereda.verum-vscode)，或在终端中运行以下命令。此扩展需要 VS Code 1.150 或更高版本。
+
+```bash
+code --install-extension MaximSereda.verum-vscode
 ```
 
 VS Code 扩展独有的功能：

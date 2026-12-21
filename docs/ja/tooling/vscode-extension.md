@@ -4,27 +4,27 @@ title: VS Code 拡張機能
 description: "Visual Studio Code 用 Verum 言語サポート — シンタックス、LSP、インレイヒント、デバッガー、プロファイルダッシュボード。"
 locale: "ja"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "a1c23c6a48c429de"
+canonicalSha256: "47b634f3baa6017c"
 slug: "/ja/docs/tooling/vscode-extension"
 ---
 
 # VS Code 拡張機能 {#vs-code-extension}
 
-**Verum Language Support** 拡張機能は、Verum の主要な IDE 統合です。これは `verum lsp` と `verum dap` の薄い VS Code ラッパーであり、重い処理（構文解析、型チェック、篩検証、CBGR（ケイパビリティ付き世代参照）解析、SMT ベースの検証）は `verum` バイナリ側で行われます。拡張機能はエディター側のインターフェース（シンタックスハイライト、スニペット、コマンド、インレイヒント、コードアクション、プロファイルダッシュボード、デバッグ統合）を提供します。
+**Verum for VS Code** 拡張機能は、Verum の主要な IDE 統合です。これは `verum lsp` と `verum dap` の薄い VS Code ラッパーであり、重い処理（構文解析、型チェック、篩検証、CBGR（ケイパビリティ付き世代参照）解析、SMT ベースの検証）は `verum` バイナリ側で行われます。拡張機能はエディター側のインターフェース（シンタックスハイライト、スニペット、コマンド、インレイヒント、コードアクション、プロファイルダッシュボード、デバッグ統合）を提供します。
 
 ## インストール {#install}
 
 ### Marketplace から {#from-the-marketplace}
 
-```
-ext install verum-lang.verum
+Marketplace から [Verum for VS Code](https://marketplace.visualstudio.com/items?itemName=MaximSereda.verum-vscode) をインストールするか、ターミナルで次のコマンドを実行します。VS Code 1.150 以降が必要です。
+
+```bash
+code --install-extension MaximSereda.verum-vscode
 ```
 
 ### `.vsix` ファイルから {#from-a-vsix-file}
 
-```bash
-code --install-extension ./verum-language.vsix
-```
+拡張機能ビューの **…** メニューから「VSIX からのインストール…」を選択し、ダウンロードした `verum-vscode-<version>.vsix` ファイルを開きます。
 
 拡張機能を使用するには、`$PATH` 上に `verum` バイナリが必要です（または `verum.lsp.serverPath` に絶対パスを設定してください）。[インストール](/ja/docs/getting-started/installation)に従ってツールチェーンをインストールしてください。
 

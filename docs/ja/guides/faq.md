@@ -4,7 +4,7 @@ title: FAQ
 description: インストール前に気になる疑問への回答集。
 locale: "ja"
 canonicalId: "guides/faq"
-canonicalSha256: "ed41b81f2b38d5f7"
+canonicalSha256: "447b7e531c7b521b"
 slug: "/ja/docs/guides/faq"
 ---
 
@@ -101,7 +101,7 @@ Verum に `Vec` はありません。[意味的誠実さ（Semantic honesty）](
 
 ### IDE サポートはありますか？ {#ide-support}
 
-LSP 3.17 に完全対応しています。VS Code 拡張（`verum-lang.verum`）、Neovim 設定、Emacs `lsp-mode` 設定が [インストールガイド](/ja/docs/getting-started/installation) に掲載されています。
+LSP 3.17 に完全対応しています。VS Code 拡張（[Verum for VS Code](https://marketplace.visualstudio.com/items?itemName=MaximSereda.verum-vscode)）、Neovim 設定、Emacs `lsp-mode` 設定が [インストールガイド](/ja/docs/getting-started/installation) に掲載されています。
 反例付きのリアルタイム診断、補完、インレイ型ヒント、CBGR 参照ティアのヒント、篩のヒント、クイックフィックスといった機能を提供します。
 
 ### デバッガはありますか？ {#debugger}

@@ -4,7 +4,7 @@ title: 常见问题
 description: 在你安装之前就可能想问的问题解答。
 locale: "zh"
 canonicalId: "guides/faq"
-canonicalSha256: "ed41b81f2b38d5f7"
+canonicalSha256: "447b7e531c7b521b"
 slug: "/zh/docs/guides/faq"
 ---
 
@@ -95,7 +95,7 @@ Verum 中没有 `Vec`。[语义诚实](/zh/docs/foundations/semantic-honesty)：
 
 ### IDE 支持如何？ {#ide-support}
 
-完整的 LSP 3.17 支持。VS Code 扩展（`verum-lang.verum`）、Neovim 配置以及 Emacs `lsp-mode` 配置见[安装指南](/zh/docs/getting-started/installation)。支持的功能包括：附带反例的实时诊断、代码补全、内联类型提示、CBGR 引用层级提示、精化提示以及快速修复。
+完整的 LSP 3.17 支持。VS Code 扩展（[Verum for VS Code](https://marketplace.visualstudio.com/items?itemName=MaximSereda.verum-vscode)）、Neovim 配置以及 Emacs `lsp-mode` 配置见[安装指南](/zh/docs/getting-started/installation)。支持的功能包括：附带反例的实时诊断、代码补全、内联类型提示、CBGR 引用层级提示、精化提示以及快速修复。
 
 ### 调试器呢？ {#debugger}
 

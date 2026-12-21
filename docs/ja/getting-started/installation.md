@@ -4,7 +4,7 @@ title: インストール
 description: Verum をインストール — Linux、macOS、Windows 向けの日次ビルド済み dev バイナリの取得、またはソースからのビルド方法を解説します。
 locale: "ja"
 canonicalId: "getting-started/installation"
-canonicalSha256: "7cafd354d741dca8"
+canonicalSha256: "75883c36ccc650f6"
 slug: "/ja/docs/getting-started/installation"
 ---
 
@@ -443,10 +443,10 @@ target_features = []
 
 ### VS Code {#vs-code}
 
-**Verum Language Support** 拡張機能をインストールします。
+Marketplace から [Verum for VS Code](https://marketplace.visualstudio.com/items?itemName=MaximSereda.verum-vscode) をインストールするか、ターミナルで次のコマンドを実行します。VS Code 1.150 以降が必要です。
 
-```
-ext install verum-lang.verum
+```bash
+code --install-extension MaximSereda.verum-vscode
 ```
 
 拡張機能は `$PATH` 上の `verum` を自動検出し、任意の `.vr` ファイルで `verum lsp` を起動します。機能一覧、コマンド、設定、およびトラブルシューティングの詳細は **[VS Code 拡張機能](/ja/docs/tooling/vscode-extension)** を参照してください。

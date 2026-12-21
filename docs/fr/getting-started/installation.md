@@ -4,7 +4,7 @@ title: Installation
 description: "Installer Verum — récupérer une build quotidienne précompilée dev pour Linux, macOS ou Windows, ou compiler depuis les sources."
 locale: "fr"
 canonicalId: "getting-started/installation"
-canonicalSha256: "7cafd354d741dca8"
+canonicalSha256: "75883c36ccc650f6"
 slug: "/fr/docs/getting-started/installation"
 ---
 
@@ -621,10 +621,10 @@ de la couche d’installation.
 
 ### VS Code {#vs-code}
 
-Installez l’extension **Verum Language Support** :
+Installez [Verum for VS Code](https://marketplace.visualstudio.com/items?itemName=MaximSereda.verum-vscode) depuis le Marketplace ou exécutez la commande suivante dans un terminal. VS Code 1.150 ou une version ultérieure est nécessaire.
 
-```
-ext install verum-lang.verum
+```bash
+code --install-extension MaximSereda.verum-vscode
 ```
 
 L’extension détecte automatiquement `verum` dans `$PATH` et lance `verum lsp`

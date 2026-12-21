@@ -4,7 +4,7 @@ title: 安装
 description: 安装 Verum——获取 Linux、macOS 或 Windows 的每日预构建 dev 版本，或从源码构建。
 locale: "zh"
 canonicalId: "getting-started/installation"
-canonicalSha256: "7cafd354d741dca8"
+canonicalSha256: "75883c36ccc650f6"
 slug: "/zh/docs/getting-started/installation"
 ---
 
@@ -444,10 +444,10 @@ target_features = []
 
 ### VS Code {#vs-code}
 
-安装 **Verum Language Support** 扩展：
+从 Marketplace 安装 [Verum for VS Code](https://marketplace.visualstudio.com/items?itemName=MaximSereda.verum-vscode)，或在终端中运行以下命令。此扩展需要 VS Code 1.150 或更高版本。
 
-```
-ext install verum-lang.verum
+```bash
+code --install-extension MaximSereda.verum-vscode
 ```
 
 该扩展会自动检测 `$PATH` 中的 `verum`，并在打开任意 `.vr` 文件时启动 `verum lsp`。完整的功能列表、命令、配置项和故障排查请参阅 **[VS Code 扩展](/zh/docs/tooling/vscode-extension)**。
