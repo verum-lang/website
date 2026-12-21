@@ -4,7 +4,7 @@ title: "API リファレンス — スタイル"
 description: "Color、Rgb、Hsl、Style、Modifier、Theme、ColorProfile のスタイル API リファレンス。"
 locale: "ja"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "d90eb992974f41db"
+canonicalSha256: "bdd10a6a1dfcd678"
 slug: "/ja/docs/stdlib/term/reference/api-style"
 ---
 
@@ -32,28 +32,29 @@ public type Color is
 
 16 色の ANSI カラーは `Base16(Int)` インデックスではなく**バリアント**です。`Color.DarkRed` はインデックスを表す定数ではなくコンストラクタです。また `Lab` アームも存在しません。`Lab` は知覚的な色処理のために `Rgb.to_lab()` から取得する別の型であり、ターミナルに描画を指示する色ではありません。
 
-| | |
-|---|---|
-| `// よく使う定数` |  |
-| `Color.Black  Color.DarkRed` |  |
-| `Color.DarkGreen  Color.DarkYellow` |  |
-| `Color.DarkBlue Color.DarkMagenta Color.DarkCyan  Color.Grey` |  |
-| `Color.DarkGrey Color.Red` |  |
-| `Color.Green` |  |
-| `Color.Yellow` |  |
-| `Color.Blue` |  |
-| `Color.Magenta  Color.Cyan` |  |
-| `Color.White` |  |
+| 標準 ANSI カラー | 明色バリアント |
+| --- | --- |
+| `Color.Black`, `Color.DarkRed`, `Color.DarkGreen`, `Color.DarkYellow`, `Color.DarkBlue`, `Color.DarkMagenta`, `Color.DarkCyan`, `Color.Grey` | `Color.DarkGrey`, `Color.Red`, `Color.Green`, `Color.Yellow`, `Color.Blue`, `Color.Magenta`, `Color.Cyan`, `Color.White` |
 
-```verum
-Rgb.new(r: UInt8, g: UInt8, b: UInt8) -> Rgb
-Rgb.from_hex(hex: &Text) -> Maybe<Rgb>          // "#RRGGBB" または "RRGGBB"
+### `Rgb` および `Hsl` のメソッド {#rgb-and-hsl-methods}
 
-Hsl.new(h: Float, s: Float, l: Float) -> Hsl    // h は [0,360]、s/l は [0,1]
-Hsl.to_rgb(&self) -> Rgb
-Hsl.lighten(&self, f: Float) -> Hsl
-Hsl.darken(&self, f: Float) -> Hsl
-```
+| 型 | メソッド | シグネチャ |
+| --- | --- | --- |
+| `Rgb` | `new` | `Rgb.new(r: UInt8, g: UInt8, b: UInt8) -> Rgb` |
+| `Rgb` | `from_hex` | `Rgb.from_hex(hex: &Text) -> Maybe<Rgb>`（`"#RRGGBB"` または `"RRGGBB"`） |
+| `Rgb` | `to_lab` | `fn to_lab(&self) -> Lab` |
+| `Rgb` | `to_hsl` | `fn to_hsl(&self) -> Hsl` |
+| `Rgb` | `lighten` | `fn lighten(&self, factor: Float) -> Rgb` |
+| `Rgb` | `darken` | `fn darken(&self, factor: Float) -> Rgb` |
+| `Rgb` | `lerp` | `fn lerp(&self, other: &Rgb, t: Float) -> Rgb` |
+| `Rgb` | `gradient` | `Rgb.gradient(from: Rgb, to: Rgb, steps: Int) -> List<Rgb>` |
+| `Rgb` | `perceptual_distance` | `fn perceptual_distance(&self, other: &Rgb) -> Float` |
+| `Rgb` | `to_ansi256` | `fn to_ansi256(&self) -> Int` |
+| `Rgb` | `to_base16` | `fn to_base16(&self) -> Color` |
+| `Rgb` | `luminance` | `fn luminance(&self) -> Float` |
+| `Hsl` | `new` | `Hsl.new(h: Float, s: Float, l: Float) -> Hsl`（`h` は `[0, 360)`、`s`/`l` は `[0, 1]`） |
+| `Hsl` | `to_rgb` | `fn to_rgb(&self) -> Rgb` |
+| `Hsl` | `from_rgb` | `Hsl.from_rgb(rgb: &Rgb) -> Hsl` |
 
 ## `Style` {#style}
 
@@ -70,18 +71,24 @@ public type Style is {
 API サーフェスは次のとおりです。
 
 ```text
-Style.DEFAULT                                 // すべて None / 空
+Style.DEFAULT                                  // すべて None / 空
 Style.new() -> Style
-    .fg(c: Color) -> Self
-    .bg(c: Color) -> Self
-    .underline_color(c: Color) -> Self
-    .bold()       .italic()     .dim()
-    .underlined() .reversed()   .crossed_out()
-    .not_bold()   .not_italic() .not_underlined()   // sub_modifier セット
-    .has_modifier(m: Modifier) -> Bool
-    .patch(other: Style) -> Style             // マージ。`other` が優先
-    .hyperlink(url: &Text) -> Self
+Style.reset() -> Style                         // fg/bg/underline_color = Some(Color.Reset)
+    .fg(color: Color) -> Style
+    .bg(color: Color) -> Style
+    .underline_color(color: Color) -> Style
+    .bold()            .dim()          .italic()
+    .underlined()      .slow_blink()   .rapid_blink()
+    .reversed()        .hidden()       .crossed_out()
+    .overlined()       .double_underlined() .curly_underlined()
+    .not_bold()        .not_dim()      .not_italic()    .not_underlined()
+    .patch(other: Style) -> Style              // マージ。`other` が優先
+    .has_modifier(modifier: Modifier) -> Bool
+    .has_fg() -> Bool
+    .has_bg() -> Bool
 ```
+
+OSC 8 ハイパーリンクは `Style` ではなく、`core.term.style.hyperlink` を介して `TextSpan` に付与されます。下記の[ハイパーリンク](#hyperlinks)を参照してください。
 
 ## `Modifier` {#modifier}
 
@@ -89,25 +96,19 @@ Style.new() -> Style
 public type Modifier is { bits: UInt16 };
 ```
 
-| | |
-|---|---|
-| `Modifier.NONE` |  |
-| `Modifier.BOLD` |  |
-| `Modifier.DIM` |  |
-| `Modifier.ITALIC` |  |
-| `Modifier.UNDERLINED` |  |
-| `Modifier.DOUBLE_UNDERLINED Modifier.CURLY_UNDERLINED` |  |
-| `Modifier.SLOW_BLINK` |  |
-| `Modifier.RAPID_BLINK` |  |
-| `Modifier.REVERSED` |  |
-| `Modifier.HIDDEN` |  |
-| `Modifier.CROSSED_OUT` |  |
-| `Modifier.OVERLINED` |  |
-| `fn contains(&self, m: Modifier) -> Bool` |  |
-| `fn union(&self, m: Modifier)` |  |
-| `-> Modifier` |  |
-| `fn intersect(&self, m: Modifier) -> Modifier` |  |
-| `fn difference(&self, m: Modifier) -> Modifier` |  |
+定数: `Modifier.NONE`、`Modifier.BOLD`、`Modifier.DIM`、`Modifier.ITALIC`、`Modifier.UNDERLINED`、`Modifier.SLOW_BLINK`、`Modifier.RAPID_BLINK`、`Modifier.REVERSED`、`Modifier.HIDDEN`、`Modifier.CROSSED_OUT`、`Modifier.OVERLINED`、`Modifier.DOUBLE_UNDERLINED`、`Modifier.CURLY_UNDERLINED`。
+
+| メソッド | シグネチャ |
+| --- | --- |
+| `new` | `Modifier.new() -> Modifier` |
+| `union` | `fn union(self, other: Modifier) -> Modifier` |
+| `intersection` | `fn intersection(self, other: Modifier) -> Modifier` |
+| `difference` | `fn difference(self, other: Modifier) -> Modifier` |
+| `symmetric_difference` | `fn symmetric_difference(self, other: Modifier) -> Modifier` |
+| `insert` | `fn insert(self, other: Modifier) -> Modifier` |
+| `remove` | `fn remove(self, other: Modifier) -> Modifier` |
+| `contains` | `fn contains(&self, flag: Modifier) -> Bool` |
+| `is_empty` | `fn is_empty(&self) -> Bool` |
 
 
 ## `Theme` {#theme}
@@ -134,10 +135,12 @@ public type Theme is {
 
 `surface_alt`、`muted`、`accent` といったフィールドはありません。近い名前は `surface_dim`、`text_muted`、`primary` であり、`on_*` ロールは色付き背景の**上に**何を描画するかを指定します。これは 3 つの名前のパレットでは表現できない組み合わせです。
 
-| | |
-|---|---|
-| `Theme.dark()  -> Theme` |  |
-| `Theme.light() -> Theme` |  |
+| メソッド | シグネチャ |
+| --- | --- |
+| `dark` | `Theme.dark() -> Theme` |
+| `light` | `Theme.light() -> Theme` |
+| `auto_detect` | `Theme.auto_detect(bg_color: Maybe<Rgb>) -> Theme` |
+| `role` | `fn role(&self, name: &Text) -> Style` |
 
 
 ## `ColorProfile` {#colorprofile}
@@ -145,10 +148,10 @@ public type Theme is {
 ```verum
 public type ColorProfile is NoColor | Base16 | Ansi256 | TrueColor;
 
-public fn adapt_color(c: Color, profile: ColorProfile) -> Color;
+public fn adapt_color(color: Color, profile: ColorProfile) -> Color;
 ```
 
-`adapt_color` は CIELAB 知覚距離を用いて対象プロファイル内で表現可能な最も近い色を探索します。TrueColor 入力を 16 色環境へフォールバックする際に最適な選択肢です。
+`adapt_color` は CIELAB 知覚距離を用いて対象プロファイル内で表現可能な最も近い色を探索します。TrueColor 入力を 16 色環境へフォールバックする際に最適な選択肢です。`core.term.style.profile`（および `core.term.style`）では、スタンドアロンの `Rgb` ヘルパー関数 `darken`、`lighten`、`lerp_color`、`gradient` もエクスポートされています。
 
 ## テキストビルダー DSL {#text-builder-dsl}
 
@@ -157,30 +160,35 @@ public fn adapt_color(c: Color, profile: ColorProfile) -> Color;
 ```verum
 mount core.term.style.text_builder.*;
 
-bold(t: Text) -> TextSpan
-italic(t: Text) -> TextSpan
-dim(t: Text) -> TextSpan
-underlined(t: Text) -> TextSpan
-crossed_out(t: Text) -> TextSpan
-reversed(t: Text) -> TextSpan
+public fn bold(text: Text) -> TextSpan;
+public fn italic(text: Text) -> TextSpan;
+public fn dim(text: Text) -> TextSpan;
+public fn underlined(text: Text) -> TextSpan;
+public fn crossed_out(text: Text) -> TextSpan;
+public fn reversed(text: Text) -> TextSpan;
 
-fg(t: Text, c: Color) -> TextSpan       bg(t: Text, c: Color) -> TextSpan
-red(t: Text) -> TextSpan    green(t: Text) -> TextSpan    blue(t: Text) -> TextSpan
-yellow(t: Text) -> TextSpan cyan(t: Text) -> TextSpan     magenta(t: Text) -> TextSpan
-white(t: Text) -> TextSpan  grey(t: Text) -> TextSpan
+public fn fg(text: Text, color: Color) -> TextSpan;
+public fn bg(text: Text, color: Color) -> TextSpan;
+public fn red(text: Text) -> TextSpan;
+public fn green(text: Text) -> TextSpan;
+public fn blue(text: Text) -> TextSpan;
+public fn yellow(text: Text) -> TextSpan;
+public fn cyan(text: Text) -> TextSpan;
+public fn magenta(text: Text) -> TextSpan;
+public fn white(text: Text) -> TextSpan;
+public fn grey(text: Text) -> TextSpan;
 ```
 
-:::note{title="インタプリタのスタイル制御"}
-記録されているコントロールでは、修飾子の変更、前景色、およびスタイルなしの生スパンが明確に区別されます。
+:::note{title="スパンのスタイルを検査する"}
+`Style` と `Modifier` のフィールドは非公開です。スパンの解決済みスタイルは、公開クエリメソッド `has_modifier` と `has_fg` を通じて検査します。
 
 ```text
-bold("x")            add_modifier.bits=1  has_fg=false
-green("x")           add_modifier.bits=0  has_fg=true
-TextSpan.raw("x")    add_modifier.bits=0  has_fg=false
-Modifier.BOLD.bits=1
+bold("x").style()           has_modifier(Modifier.BOLD)=true   has_fg()=false
+green("x").style()          has_modifier(Modifier.BOLD)=false  has_fg()=true
+TextSpan.raw("x").style()   has_modifier(Modifier.BOLD)=false  has_fg()=false
 ```
 
-何もせず解決するだけのヘルパーであれば 3 つすべてに同じスタイルを与えてしまいますが、`bold` は厳密に `Modifier.BOLD` のみを設定して色を設定せず、`green` は色のみを設定して修飾子を設定せず、`raw` はどちらも設定しません。
+`bold` は前景色なしで `Modifier.BOLD` を設定し、`green` は修飾子なしで前景色を設定し、`TextSpan.raw` はどちらも設定しません。
 :::
 
 ## カラーユーティリティ {#color-utilities}
@@ -188,6 +196,30 @@ Modifier.BOLD.bits=1
 ```verum
 mount core.term.style.color_utils.*;
 
-fn hex(s: &Text) -> Color               // 解析エラー時はパニック
-fn hex_gradient(a: &Text, b: &Text, steps: Int) -> List<Rgb>
+public fn hex(h: Text) -> Color;
+public fn rgb(r: Int, g: Int, b: Int) -> Color;
+public fn gray(brightness: Int) -> Color;
+public fn hex_gradient(from_hex: Text, to_hex: Text, steps: Int) -> List<Color>;
 ```
+
+`hex` は `"#RRGGBB"` または `"RRGGBB"` を受け付け、無効な入力の場合は `Color.White` にフォールバックします（パニックしません）。`hex_gradient` は無効な端点文字列を白として扱い、`List<Color>` を返します。
+
+## ハイパーリンク {#hyperlinks}
+
+`core.term.style.hyperlink` は OSC 8 ターミナルハイパーリンクを提供し、`TextSpan` に `fn hyperlink(self, uri: Text) -> HyperlinkSpan` を拡張します。
+
+```verum
+public type HyperlinkSpan is {
+    span: TextSpan,
+    uri: Text,
+};
+
+public fn is_safe_uri_for_osc(uri: &Text) -> Bool;
+public fn write_hyperlink(
+    writer: &mut (dyn EscapeWriter),
+    uri: &Text,
+    text: &Text,
+) -> IoResult<()>;
+```
+
+`write_hyperlink` は `is_safe_uri_for_osc` で `uri` を検証し、C0 制御バイト（`< 0x20`）または DEL（`0x7F`）が含まれる場合は `IoErrorKind.InvalidInput` を返して、OSC 8 シーケンスの意図しない途中終了を防ぎます。

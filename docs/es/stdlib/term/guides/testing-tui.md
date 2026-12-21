@@ -4,7 +4,7 @@ title: Pruebas de aplicaciones TUI
 description: Pruebas unitarias para `update`, pruebas de instantáneas para `view` y pruebas de integración con un terminal virtual.
 locale: "es"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "1ca0ea433fcdc824"
+canonicalSha256: "800d6be12a655feb"
 slug: "/es/docs/stdlib/term/guides/testing-tui"
 ---
 
@@ -86,67 +86,46 @@ comparar diferencias.
 
 ## 3. Pruebas de integración con un terminal virtual {#3-integration-tests-with-a-virtual-terminal}
 
-:::caution{title="No incluido"}
-Nada de esta sección existe. `VirtualTerminal`, `ManualRuntime`,
-`type_keys`, `expect_row`, `run_one_frame` y
-`block_on_with_fake_clock` no están presentes en `core/`. La búsqueda en el
-código fuente para esta superficie de pruebas propuesta es:
-
-```
-grep -rlE 'VirtualTerminal|ManualRuntime|type_keys|expect_row|\
-run_one_frame|block_on_with_fake_clock' core/ --include='*.vr' | wc -l   # 0
-```
-
-La forma mostrada a continuación es
-el aspecto que tendría dicho entorno de pruebas; hoy en día, las capas 1 y 2
-constituyen toda la funcionalidad disponible, y cubren más de lo que parece
-porque `update` es puro y `view` renderiza en un `Buffer` de su propiedad.
+:::caution{title="Sin entorno de terminal virtual"}
+`core.term` proporciona siete submódulos (`raw`, `event`, `style`, `render`,
+`layout`, `widget` y `app`). No incluye un módulo `core.term.testing`, ni un
+entorno de terminal virtual, ni un ejecutor asíncrono con reloj simulado.
 :::
 
-Para pruebas que requieran recorridos completos evento → Msg → renderizado,
-controle un terminal simulado:
+Para probar recorridos completos de varios pasos evento → `Msg` → renderizado en
+memoria, construya valores `Event` directamente con `KeyEvent.press` (o
+decodifique secuencias de bytes sin procesar mediante `InputParser` de
+`core.term.event`), páselos a `handle_event` y `update`, y renderice el modelo
+resultante en un `Buffer`:
 
 ```verum
-// SOLO FORMA — ninguno de estos nombres existe; véase la advertencia anterior.
-let mut vt = VirtualTerminal.new(80, 24);
-let mut app = MyModel.new();
+mount core.term.event.{Event, KeyCode, KeyEvent};
+mount core.term.layout.Rect;
+mount core.term.render.Buffer;
 
-vt.type_keys("hello\n");
-vt.run_one_frame(&mut app);
-vt.expect_row(0).contains("Hello, hello!");
+@test
+fn key_event_updates_and_renders_buffer() {
+    let mut m = CounterModel { count: 0 };
+    let ev = Event.Key(KeyEvent.press(KeyCode.Up));
+    if let Maybe.Some(msg) = m.handle_event(ev) {
+        let cmd = m.update(msg);
+        assert(cmd.is_noop());
+    }
+    assert_eq(m.count, 1);
 
-vt.paste("pasted text");
-vt.run_one_frame(&mut app);
-vt.expect_row(1).contains("pasted text");
+    let mut buf = Buffer.new(30, 5);
+    m.widget().render(Rect.new(0, 0, 30, 5), &mut buf);
+    assert_eq(buf.to_lines()[0], "╭─ Counter: 1 ──────────────╮");
+}
 ```
-
-Un `VirtualTerminal` de este tipo POSEERÍA un `EscapeWriter` en memoria, un
-`EventStream` simulado y un `Buffer`, de modo que alimentarlo con eventos y
-ejecutar ciclos reprodujera de forma determinista el bucle real del terminal.
-Hoy no existe ningún módulo `core.term.testing`: todo `core/term` consta de
-`app`, `event`, `layout`, `raw`, `render`, `style` y `widget`.
 
 ### Asincronía determinista {#deterministic-async}
 
-Para pruebas de `Command.Async`, reemplace el ejecutor del tiempo de ejecución
-por uno manual:
-
-```verum
-// SOLO FORMA — `ManualRuntime` y `block_on_with_fake_clock` tampoco
-// existen.
-let mut rt = ManualRuntime.new();
-let (done_rx, result) = rt.block_on_with_fake_clock(
-    run_async(my_model),
-    |events| {
-        events.push(Msg.Tick(Instant.from_nanos(0)));
-        events.push(Msg.Tick(Instant.from_nanos(0) + Duration.from_secs(1)));
-    },
-);
-```
-
-Un `ManualRuntime` así NUNCA programaría temporizadores reales, y `sleep(d)`
-retornaría al instante con el reloj simulado avanzado en `d`. El tiempo verbal
-importa: nada en `core/` hace esto actualmente.
+Dado que `core.term.app` no proporciona un ejecutor manual ni de reloj simulado,
+pruebe el comportamiento asíncrono y temporizado verificando los valores `Command`
+que devuelve `update` (`Command.Async`, `Command.Tick`, `Command.Batch`,
+`Command.Sequence`) y probando directamente el `AppFuture<Msg>` subyacente o las
+funciones auxiliares.
 
 ## Qué probar y qué omitir {#what-to-test-what-to-skip}
 
@@ -155,23 +134,21 @@ Pruebe:
 * Cada transición `Msg` → estado en `update` (camino feliz y casos límite).
 * `view` para cada forma significativa del modelo (vacío, cargando, error,
   con datos).
-* Enrutamiento de comandos: asegúrese de que `Command.task` se devuelva desde
-  los mensajes correctos y con las entradas correctas.
-* Despachadores de teclas: correspondencia entre combinaciones de teclas y
-  mensajes `Msg`.
+* Enrutamiento de comandos: asegúrese de que `task(...)` (`Command.Async`) y
+  otros constructores de comandos de `core.term.app.command` se devuelvan desde
+  los mensajes `Msg` correctos.
+* Despachadores de teclas: correspondencia entre entradas `Event` / `KeyEvent` y
+  mensajes `Msg` mediante `handle_event`.
 
 No pruebe:
 
 * El bucle de eventos del tiempo de ejecución en sí (confíe en el marco).
 * La salida exacta en bytes de secuencias de escape (el algoritmo de
   diferencias puede cambiar).
-* El comportamiento dependiente del tiempo con relojes reales. No hay ningún
-  reloj simulado al que recurrir —`ManualRuntime` es el diseño esbozado
-  arriba, no un tipo que pueda instanciar—, así que compruebe el `Command` que
-  DEVUELVE su `update` (`Command.Async`, `Command.Tick`) y deje la espera al
-  tiempo de ejecución. Esa comprobación es pura y es la que detecta una
-  transición incorrecta; una prueba que realmente espere no detecta nada
-  adicional.
+* El comportamiento dependiente del tiempo con relojes reales. Compruebe el
+  `Command` que devuelve su `update` (`Command.Async`, `Command.Tick`) y deje
+  la espera al tiempo de ejecución. Esa comprobación es pura y detecta una
+  transición incorrecta sin necesidad de esperar.
 
 ## Instantáneas en CI {#ci-snapshots}
 

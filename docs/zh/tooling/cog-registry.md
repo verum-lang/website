@@ -4,7 +4,7 @@ title: 本地 Cog 清单注册表
 description: "Verum 文档：本地 Cog 清单注册表。"
 locale: "zh"
 canonicalId: "tooling/cog-registry"
-canonicalSha256: "78034f1668ecd58f"
+canonicalSha256: "29eab14c593812a7"
 slug: "/zh/docs/tooling/cog-registry"
 ---
 
@@ -46,7 +46,7 @@ verum cog-registry seed-demo [--output FORMAT]
 
 `--root` 用于选择文件系统目录。省略时，CLI 会在当前目录及其祖先目录中查找 `Verum.toml`（同时接受旧版 `verum.toml`），并使用 `<project>/target/.verum_cache/cog-registry`。在项目外使用时请显式提供根目录。若根目录尚不存在，打开根目录时会自动创建它，包括 `lookup` 和 `mirror` 命令。
 
-`--registry-id` 默认为 `local`。它仅用于标记本地注册表，既不选择网络服务，也不认证发布者或更改存储路径。清单文件保存在 `<root>/<sanitized-name>/<version>.json`。
+`--registry-id` 默认为 `local`。它仅用于标记本地注册表，既不选择网络服务，也不认证发布者或更改存储路径。清单文件保存在 `<root>/<sanitized-name>/<version>.json`，其中除 ASCII 字母数字、`.`、`-` 和 `_` 之外的字符都会被替换为 `_`。
 
 `--version` 接受 `major.minor.patch` 及可选的非空 `-prerelease` 后缀。三个数值分量必须能放入无符号 32 位整数。这些命令接受精确版本号，而非依赖版本区间。
 
@@ -204,6 +204,6 @@ CLI 的信封检查会对清单中的字符串应用上述公式。它不会单�
 ## 相关工具与实现 {#related-tools-and-implementation}
 
 - [Cog 包](/zh/docs/tooling/cog-packages)介绍了源码包命令和项目依赖管理。
-- [SMT 证书回放](/zh/docs/tooling/cert-replay)文档说明了独立的证书工具；本地清单目录不会调用它们。
+- [SMT 证书检查](/zh/docs/tooling/cert-replay)文档说明了独立的证书检查工具；本地清单目录不会调用它们。
 - [CLI 处理器](https://github.com/verum-lang/verum/blob/main/crates/verum_cli/src/commands/cog_registry.rs)定义了命令校验、输出及退出行为。
 - [注册表库](https://github.com/verum-lang/verum/blob/main/crates/verum_verification/src/cog_registry.rs)定义了 `CogManifest`、信封计算、本地存储与镜像策略。

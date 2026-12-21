@@ -4,7 +4,7 @@ title: ローカル cog マニフェストレジストリ
 description: "Verum ドキュメント：ローカル cog マニフェストレジストリ。"
 locale: "ja"
 canonicalId: "tooling/cog-registry"
-canonicalSha256: "78034f1668ecd58f"
+canonicalSha256: "29eab14c593812a7"
 slug: "/ja/docs/tooling/cog-registry"
 ---
 
@@ -60,7 +60,7 @@ verum cog-registry seed-demo [--output FORMAT]
 自動的に作成されます。
 
 `--registry-id` のデフォルトは `local` です。これはローカルレジストリのラベル付けを行うものであり、ネットワークサービスの選択、
-公開者の認証、またはストレージパスの変更を行うものではありません。マニフェストは `<root>/<sanitized-name>/<version>.json` に保存されます。
+公開者の認証、またはストレージパスの変更を行うものではありません。マニフェストは `<root>/<sanitized-name>/<version>.json` に保存され、ASCII 英数字・`.`・`-`・`_` 以外の文字は `_` に置換されます。
 
 `--version` には `major.minor.patch` と任意の空でない `-prerelease` 接尾辞を指定します。3 つの数値要素は
 符号なし 32 ビット整数に収まる必要があります。これらのコマンドは依存関係バージョン範囲ではなく厳密なバージョンを受け付けます。
@@ -244,7 +244,7 @@ Rust ライブラリを統合する呼び出し元向けには、明示的に渡
 ## 関連ツールと実装 {#related-tools-and-implementation}
 
 - [Cog パッケージ](/ja/docs/tooling/cog-packages) では、ソースパッケージコマンドとプロジェクト依存関係について説明しています。
-- [SMT 証明書リプレイ](/ja/docs/tooling/cert-replay) では、別個の証明書ツールについて説明しています。ローカルマニフェストカタログはそれらを呼び出しません。
+- [SMT 証明書の検査](/ja/docs/tooling/cert-replay) では、別個の証明書検査ツールについて説明しています。ローカルマニフェストカタログはそれらを呼び出しません。
 - [CLI ハンドラ](https://github.com/verum-lang/verum/blob/main/crates/verum_cli/src/commands/cog_registry.rs) が
   コマンドの検証、出力、および終了動作を定義しています。
 - [レジストリライブラリ](https://github.com/verum-lang/verum/blob/main/crates/verum_verification/src/cog_registry.rs) が

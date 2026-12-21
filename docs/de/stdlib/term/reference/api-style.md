@@ -4,7 +4,7 @@ title: "API-Referenz – Stil"
 description: "API-Referenz für Color, Rgb, Hsl, Style, Modifier, Theme und ColorProfile."
 locale: "de"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "d90eb992974f41db"
+canonicalSha256: "bdd10a6a1dfcd678"
 slug: "/de/docs/stdlib/term/reference/api-style"
 ---
 
@@ -37,28 +37,29 @@ steht. Es gibt auch keinen `Lab`-Zweig: `Lab` ist ein eigener Typ, der über
 `Rgb.to_lab()` für wahrnehmungsbezogene Berechnungen erreicht wird, niemals
 eine Farbe, die ein Terminal direkt rendern soll.
 
-| | |
-|---|---|
-| `// Häufige Konstanten` |  |
-| `Color.Black  Color.DarkRed` |  |
-| `Color.DarkGreen  Color.DarkYellow` |  |
-| `Color.DarkBlue Color.DarkMagenta Color.DarkCyan  Color.Grey` |  |
-| `Color.DarkGrey Color.Red` |  |
-| `Color.Green` |  |
-| `Color.Yellow` |  |
-| `Color.Blue` |  |
-| `Color.Magenta  Color.Cyan` |  |
-| `Color.White` |  |
+| Standard-ANSI-Farben | Helle Varianten |
+| --- | --- |
+| `Color.Black`, `Color.DarkRed`, `Color.DarkGreen`, `Color.DarkYellow`, `Color.DarkBlue`, `Color.DarkMagenta`, `Color.DarkCyan`, `Color.Grey` | `Color.DarkGrey`, `Color.Red`, `Color.Green`, `Color.Yellow`, `Color.Blue`, `Color.Magenta`, `Color.Cyan`, `Color.White` |
 
-```verum
-Rgb.new(r: UInt8, g: UInt8, b: UInt8) -> Rgb
-Rgb.from_hex(hex: &Text) -> Maybe<Rgb>          // "#RRGGBB" oder "RRGGBB"
+### Methoden von `Rgb` und `Hsl` {#rgb-and-hsl-methods}
 
-Hsl.new(h: Float, s: Float, l: Float) -> Hsl    // h in [0,360], s/l in [0,1]
-Hsl.to_rgb(&self) -> Rgb
-Hsl.lighten(&self, f: Float) -> Hsl
-Hsl.darken(&self, f: Float) -> Hsl
-```
+| Typ | Methode | Signatur |
+| --- | --- | --- |
+| `Rgb` | `new` | `Rgb.new(r: UInt8, g: UInt8, b: UInt8) -> Rgb` |
+| `Rgb` | `from_hex` | `Rgb.from_hex(hex: &Text) -> Maybe<Rgb>` (`"#RRGGBB"` oder `"RRGGBB"`) |
+| `Rgb` | `to_lab` | `fn to_lab(&self) -> Lab` |
+| `Rgb` | `to_hsl` | `fn to_hsl(&self) -> Hsl` |
+| `Rgb` | `lighten` | `fn lighten(&self, factor: Float) -> Rgb` |
+| `Rgb` | `darken` | `fn darken(&self, factor: Float) -> Rgb` |
+| `Rgb` | `lerp` | `fn lerp(&self, other: &Rgb, t: Float) -> Rgb` |
+| `Rgb` | `gradient` | `Rgb.gradient(from: Rgb, to: Rgb, steps: Int) -> List<Rgb>` |
+| `Rgb` | `perceptual_distance` | `fn perceptual_distance(&self, other: &Rgb) -> Float` |
+| `Rgb` | `to_ansi256` | `fn to_ansi256(&self) -> Int` |
+| `Rgb` | `to_base16` | `fn to_base16(&self) -> Color` |
+| `Rgb` | `luminance` | `fn luminance(&self) -> Float` |
+| `Hsl` | `new` | `Hsl.new(h: Float, s: Float, l: Float) -> Hsl` (`h` in `[0, 360)`, `s`/`l` in `[0, 1]`) |
+| `Hsl` | `to_rgb` | `fn to_rgb(&self) -> Rgb` |
+| `Hsl` | `from_rgb` | `Hsl.from_rgb(rgb: &Rgb) -> Hsl` |
 
 ## `Style` {#style}
 
@@ -75,18 +76,25 @@ public type Style is {
 Die Oberfläche:
 
 ```text
-Style.DEFAULT                                 // alles None / leer
+Style.DEFAULT                                  // alles None / leer
 Style.new() -> Style
-    .fg(c: Color) -> Self
-    .bg(c: Color) -> Self
-    .underline_color(c: Color) -> Self
-    .bold()       .italic()     .dim()
-    .underlined() .reversed()   .crossed_out()
-    .not_bold()   .not_italic() .not_underlined()   // die sub_modifier-Menge
-    .has_modifier(m: Modifier) -> Bool
-    .patch(other: Style) -> Style             // zusammenführen; `other` gewinnt
-    .hyperlink(url: &Text) -> Self
+Style.reset() -> Style                         // fg/bg/underline_color = Some(Color.Reset)
+    .fg(color: Color) -> Style
+    .bg(color: Color) -> Style
+    .underline_color(color: Color) -> Style
+    .bold()            .dim()          .italic()
+    .underlined()      .slow_blink()   .rapid_blink()
+    .reversed()        .hidden()       .crossed_out()
+    .overlined()       .double_underlined() .curly_underlined()
+    .not_bold()        .not_dim()      .not_italic()    .not_underlined()
+    .patch(other: Style) -> Style              // zusammenführen; `other` gewinnt
+    .has_modifier(modifier: Modifier) -> Bool
+    .has_fg() -> Bool
+    .has_bg() -> Bool
 ```
+
+OSC-8-Hyperlinks werden über `core.term.style.hyperlink` an `TextSpan` angehängt,
+nicht an `Style`; siehe [Hyperlinks](#hyperlinks) unten.
 
 ## `Modifier` {#modifier}
 
@@ -94,25 +102,22 @@ Style.new() -> Style
 public type Modifier is { bits: UInt16 };
 ```
 
-| | |
-|---|---|
-| `Modifier.NONE` |  |
-| `Modifier.BOLD` |  |
-| `Modifier.DIM` |  |
-| `Modifier.ITALIC` |  |
-| `Modifier.UNDERLINED` |  |
-| `Modifier.DOUBLE_UNDERLINED Modifier.CURLY_UNDERLINED` |  |
-| `Modifier.SLOW_BLINK` |  |
-| `Modifier.RAPID_BLINK` |  |
-| `Modifier.REVERSED` |  |
-| `Modifier.HIDDEN` |  |
-| `Modifier.CROSSED_OUT` |  |
-| `Modifier.OVERLINED` |  |
-| `fn contains(&self, m: Modifier) -> Bool` |  |
-| `fn union(&self, m: Modifier)` |  |
-| `-> Modifier` |  |
-| `fn intersect(&self, m: Modifier) -> Modifier` |  |
-| `fn difference(&self, m: Modifier) -> Modifier` |  |
+Konstanten: `Modifier.NONE`, `Modifier.BOLD`, `Modifier.DIM`, `Modifier.ITALIC`,
+`Modifier.UNDERLINED`, `Modifier.SLOW_BLINK`, `Modifier.RAPID_BLINK`,
+`Modifier.REVERSED`, `Modifier.HIDDEN`, `Modifier.CROSSED_OUT`,
+`Modifier.OVERLINED`, `Modifier.DOUBLE_UNDERLINED`, `Modifier.CURLY_UNDERLINED`.
+
+| Methode | Signatur |
+| --- | --- |
+| `new` | `Modifier.new() -> Modifier` |
+| `union` | `fn union(self, other: Modifier) -> Modifier` |
+| `intersection` | `fn intersection(self, other: Modifier) -> Modifier` |
+| `difference` | `fn difference(self, other: Modifier) -> Modifier` |
+| `symmetric_difference` | `fn symmetric_difference(self, other: Modifier) -> Modifier` |
+| `insert` | `fn insert(self, other: Modifier) -> Modifier` |
+| `remove` | `fn remove(self, other: Modifier) -> Modifier` |
+| `contains` | `fn contains(&self, flag: Modifier) -> Bool` |
+| `is_empty` | `fn is_empty(&self) -> Bool` |
 
 
 ## `Theme` {#theme}
@@ -142,10 +147,12 @@ Es gibt kein `surface_alt`, `muted` oder `accent`. Die nächstliegenden Namen si
 AUF einem farbigen Hintergrund gezeichnet werden soll – eine Paarung, die die
 Drei-Namen-Palette nicht ausdrücken konnte.
 
-| | |
-|---|---|
-| `Theme.dark()  -> Theme` |  |
-| `Theme.light() -> Theme` |  |
+| Methode | Signatur |
+| --- | --- |
+| `dark` | `Theme.dark() -> Theme` |
+| `light` | `Theme.light() -> Theme` |
+| `auto_detect` | `Theme.auto_detect(bg_color: Maybe<Rgb>) -> Theme` |
+| `role` | `fn role(&self, name: &Text) -> Style` |
 
 
 ## `ColorProfile` {#colorprofile}
@@ -153,12 +160,14 @@ Drei-Namen-Palette nicht ausdrücken konnte.
 ```verum
 public type ColorProfile is NoColor | Base16 | Ansi256 | TrueColor;
 
-public fn adapt_color(c: Color, profile: ColorProfile) -> Color;
+public fn adapt_color(color: Color, profile: ColorProfile) -> Color;
 ```
 
 `adapt_color` verwendet den wahrnehmungsbezogenen CIELAB-Abstand, um die
 nächstgelegene darstellbare Farbe im Zielprofil zu finden – die richtige Wahl
-für 16-Farben-Fallbacks bei ansonsten TrueColor-Eingaben.
+für 16-Farben-Fallbacks bei ansonsten TrueColor-Eingaben. `core.term.style.profile`
+(und `core.term.style`) exportieren außerdem eigenständige `Rgb`-Hilfsfunktionen:
+`darken`, `lighten`, `lerp_color` und `gradient`.
 
 ## Text-Builder-DSL {#text-builder-dsl}
 
@@ -169,33 +178,37 @@ und ihn hier zu schreiben ist keine Kurzform.
 ```verum
 mount core.term.style.text_builder.*;
 
-bold(t: Text) -> TextSpan
-italic(t: Text) -> TextSpan
-dim(t: Text) -> TextSpan
-underlined(t: Text) -> TextSpan
-crossed_out(t: Text) -> TextSpan
-reversed(t: Text) -> TextSpan
+public fn bold(text: Text) -> TextSpan;
+public fn italic(text: Text) -> TextSpan;
+public fn dim(text: Text) -> TextSpan;
+public fn underlined(text: Text) -> TextSpan;
+public fn crossed_out(text: Text) -> TextSpan;
+public fn reversed(text: Text) -> TextSpan;
 
-fg(t: Text, c: Color) -> TextSpan       bg(t: Text, c: Color) -> TextSpan
-red(t: Text) -> TextSpan    green(t: Text) -> TextSpan    blue(t: Text) -> TextSpan
-yellow(t: Text) -> TextSpan cyan(t: Text) -> TextSpan     magenta(t: Text) -> TextSpan
-white(t: Text) -> TextSpan  grey(t: Text) -> TextSpan
+public fn fg(text: Text, color: Color) -> TextSpan;
+public fn bg(text: Text, color: Color) -> TextSpan;
+public fn red(text: Text) -> TextSpan;
+public fn green(text: Text) -> TextSpan;
+public fn blue(text: Text) -> TextSpan;
+public fn yellow(text: Text) -> TextSpan;
+public fn cyan(text: Text) -> TextSpan;
+public fn magenta(text: Text) -> TextSpan;
+public fn white(text: Text) -> TextSpan;
+public fn grey(text: Text) -> TextSpan;
 ```
 
-:::note{title="Stil-Kontrollen im Interpreter"}
-Die erfassten Kontrollen unterscheiden zwischen Modifikatoränderungen,
-Vordergrundfarbe und einem ungestylten Roh-Span:
+:::note{title="Span-Stile inspizieren"}
+`Style` und `Modifier` halten ihre Felder privat. Prüfen Sie den aufgelösten
+Stil eines Spans über die öffentlichen Abfragemethoden `has_modifier` und `has_fg`:
 
 ```text
-bold("x")            add_modifier.bits=1  has_fg=false
-green("x")           add_modifier.bits=0  has_fg=true
-TextSpan.raw("x")    add_modifier.bits=0  has_fg=false
-Modifier.BOLD.bits=1
+bold("x").style()           has_modifier(Modifier.BOLD)=true   has_fg()=false
+green("x").style()          has_modifier(Modifier.BOLD)=false  has_fg()=true
+TextSpan.raw("x").style()   has_modifier(Modifier.BOLD)=false  has_fg()=false
 ```
 
-Ein Hilfsprogramm, das auflöst und nichts tut, würde allen dreien denselben
-Stil geben. `bold` setzt genau `Modifier.BOLD` und keine Farbe, `green` setzt
-eine Farbe und keinen Modifikator, `raw` setzt keines von beiden.
+`bold` setzt `Modifier.BOLD` ohne Vordergrundfarbe, `green` setzt eine
+Vordergrundfarbe ohne Modifikator, und `TextSpan.raw` setzt keines von beiden.
 :::
 
 ## Farb-Hilfsfunktionen {#color-utilities}
@@ -203,6 +216,35 @@ eine Farbe und keinen Modifikator, `raw` setzt keines von beiden.
 ```verum
 mount core.term.style.color_utils.*;
 
-fn hex(s: &Text) -> Color               // Panic bei Parse-Fehler
-fn hex_gradient(a: &Text, b: &Text, steps: Int) -> List<Rgb>
+public fn hex(h: Text) -> Color;
+public fn rgb(r: Int, g: Int, b: Int) -> Color;
+public fn gray(brightness: Int) -> Color;
+public fn hex_gradient(from_hex: Text, to_hex: Text, steps: Int) -> List<Color>;
 ```
+
+`hex` akzeptiert `"#RRGGBB"` oder `"RRGGBB"` und fällt bei ungültiger Eingabe
+auf `Color.White` zurück (es löst keine Panic aus). `hex_gradient` verwendet bei
+ungültigen Endpunkt-Zeichenketten standardmäßig Weiß und gibt `List<Color>` zurück.
+
+## Hyperlinks {#hyperlinks}
+
+`core.term.style.hyperlink` stellt OSC-8-Terminal-Hyperlinks bereit und erweitert
+`TextSpan` um `fn hyperlink(self, uri: Text) -> HyperlinkSpan`:
+
+```verum
+public type HyperlinkSpan is {
+    span: TextSpan,
+    uri: Text,
+};
+
+public fn is_safe_uri_for_osc(uri: &Text) -> Bool;
+public fn write_hyperlink(
+    writer: &mut (dyn EscapeWriter),
+    uri: &Text,
+    text: &Text,
+) -> IoResult<()>;
+```
+
+`write_hyperlink` validiert `uri` mit `is_safe_uri_for_osc` und gibt
+`IoErrorKind.InvalidInput` zurück, falls ein C0-Steuerbyte (`< 0x20`) oder
+DEL (`0x7F`) enthalten ist, um ein vorzeitiges Beenden der OSC-8-Sequenz zu verhindern.

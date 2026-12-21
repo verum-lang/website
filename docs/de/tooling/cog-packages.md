@@ -4,7 +4,7 @@ title: "Cog-Pakete"
 description: "Verum-Dokumentation: Cog-Pakete."
 locale: "de"
 canonicalId: "tooling/cog-packages"
-canonicalSha256: "10c4d77905c52e6f"
+canonicalSha256: "3046a8f5ae2c660b"
 slug: "/de/docs/tooling/cog-packages"
 ---
 
@@ -84,10 +84,11 @@ Die Archiverstellung prüft den Abschluss des tar-Streams, des gzip-Streams und 
 abschließenden Ausgabe-Flush. Ein Fehler in einer dieser Phasen lässt den Befehl vor
 dem Hochladen fehlschlagen, auch während eines Probelaufs.
 
-Ein echter Upload liest `VERUM_REGISTRY_TOKEN` oder die Zugangsdatendatei des
-Paketbefehls und sendet eine Bearer-authentifizierte Anfrage. Stellen Sie das Token
-über Ihre Shell- oder CI-Secret-Konfiguration bereit. Der Paketbefehl besitzt keinen
-Login-Unterbefehl.
+Ein echter Upload liest `VERUM_REGISTRY_TOKEN` oder die Zugangsdatendatei
+(`<config_dir>/verum/credentials`, wobei nach einer Zeile `token = "..."`
+gesucht wird) und sendet eine Bearer-authentifizierte Anfrage. Stellen Sie das
+Token über Ihre Shell- oder CI-Secret-Konfiguration bereit. Die CLI besitzt
+keinen `login`-Unterbefehl.
 
 Das Veröffentlichen aus einem Git-Arbeitsbaum mit nicht committeten Änderungen wird
 abgelehnt, sofern `--allow-dirty` nicht angegeben wird. Ein Probelauf erlaubt einen
@@ -135,8 +136,10 @@ LICENSE            # erste verfügbare LICENSE-Variante, falls vorhanden
 ```
 
 Der Manifest-Eintrag lautet stets `Verum.toml`, auch bei Projekten, die den
-Legacy-Dateinamen in Kleinbuchstaben verwenden. Kompilierter Bytecode, generierte
-API-Dokumentation und Beweiszertifikate werden von diesem Befehl nicht erzeugt.
+Legacy-Dateinamen in Kleinbuchstaben verwenden. Symlinks und nicht-reguläre
+Dateien in `src/` oder bei den archivierten Wurzeleinträgen werden abgelehnt.
+Kompilierter Bytecode, generierte API-Dokumentation und Beweiszertifikate
+werden von diesem Befehl nicht erzeugt.
 
 Veröffentlichungsmetadaten enthalten Identität, beschreibende Felder, Abhängigkeiten,
 Features und die SHA-256-Prüfsumme der exakten Archivbytes. Die Standardlimits des
@@ -250,9 +253,14 @@ verum deps list --tree
 verum tree --duplicates --depth 3
 ```
 
-`deps add` und `deps remove` akzeptieren `--dev` oder `--build`, um die
-Abhängigkeitstabelle auszuwählen. `deps update` akzeptiert optional einen Paketnamen.
-Diese Befehle bieten kein `--require-verification`-Flag.
+`deps add` akzeptiert `--version` (Standardwert `"*"`, wenn nicht angegeben)
+sowie `--dev` oder `--build`, um `[dev_dependencies]` oder `[build_dependencies]`
+anstelle von `[dependencies]` auszuwählen. `deps remove` entfernt nur aus der
+ausgewählten Tabelle, wenn `--dev` oder `--build` angegeben ist, oder aus allen
+drei Tabellen, wenn keines der beiden Flags übergeben wird. `deps list` gibt
+`[dependencies]` und `[dev_dependencies]` aus (nicht `[build_dependencies]`).
+`deps update` arbeitet auf `[dependencies]` und akzeptiert optional einen
+Paketnamen. Diese Befehle bieten kein `--require-verification`-Flag.
 
 `deps update` erfordert eine erfolgreiche Antwort des Versionsindex. Netzwerk- und
 HTTP-Fehler, fehlerhafte Antworten sowie das Fehlen passender, nicht zurückgezogener

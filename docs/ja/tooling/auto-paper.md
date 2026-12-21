@@ -4,18 +4,17 @@ title: 自動論文生成ツール
 description: "Verum ドキュメント：自動論文生成ツール。"
 locale: "ja"
 canonicalId: "tooling/auto-paper"
-canonicalSha256: "c25171b75b70b0e1"
+canonicalSha256: "61ccad16b17c32cf"
 slug: "/ja/docs/tooling/auto-paper"
 ---
 
 # `verum doc-render` — 自動論文ドキュメント生成ツール {#verum-doc-render-auto-paper-documentation-generator}
 
-Verum コーパスは、形式証明であると同時に論文草稿でもあります。このツールが登場する以前は、
-プロジェクト側で `.vr` コーパスとは別に `paper.tex` を管理する必要がありました。
-つまり信頼できる唯一の情報源（Single Source of Truth）が 2 つに分裂し、形式証明と人間向けの文章を手動で同期するリスクを抱えていたのです。
-**`verum doc-render` はコーパスを信頼できる唯一の情報源にします**。公開されているすべての
-`@theorem` / `@lemma` / `@corollary` / `@axiom` 宣言を走査し、型付きレコードへ射影して、
-`.vr` ファイルから直接 Markdown / LaTeX / HTML を出力します。
+Verum コーパスは、形式証明であると同時に論文草稿としても機能します。
+**`verum doc-render` は `.vr` コーパスを信頼できる唯一の情報源（Single Source of Truth）にします**。
+プロジェクト内のすべての `theorem`、`lemma`、`corollary`、`axiom` 宣言
+（`--public` 指定時は `public` 宣言のみ）を走査し、各項目を型付きの `DocItem` へ射影して、
+`.vr` ファイルから直接 Markdown、LaTeX、または HTML を出力します。
 
 ## 出力される成果物 {#what-you-get}
 
@@ -23,14 +22,14 @@ Verum コーパスは、形式証明であると同時に論文草稿でもあ�
   各宣言は標準的な `theorem` / `lemma` / `corollary` / `axiom` 環境と、
   相互参照可能な `\label` を使用します。公理（axiom）には `\begin{proof}` を出力しません。
 - **Markdown** — CommonMark 準拠の Web 向け出力です。ページ上部の目次（TOC）、
-  アンカー ID、番号付きの証明ステップ一覧、およびインラインのクロージャハッシュ注記を含みます。
+  アンカー ID、番号付きの証明ステップ一覧、およびオプションのクロージャハッシュ注記を含みます。
 - **HTML** — 宣言ごとにセマンティックな `<article class="verum-item verum-{kind}">` を生成し、
   アンカー ID とトップレベルナビゲーションを備えます。
   静的サイトジェネレーターへそのまま組み込めます。
-- **DOT / JSON 引用グラフ** — 各定理の推移的な引用閉包を Graphviz の有向グラフ
+- **DOT / JSON 引用グラフ** — 各宣言の引用エッジを Graphviz の有向グラフ
   （またはエッジリスト JSON）として出力します。
-- **壊れた相互参照の監査** — 未解決の `apply X;` / `\ref{X}` 参照が 1 つでもあると
-  非ゼロの終了コードで失敗する CI ゲートです。
+- **壊れた相互参照の監査** — コーパス内の引用を検証し、未解決参照が 1 つでもあると
+  非ゼロの終了コードで終了する CI ゲートです。
 
 ## サブコマンドリファレンス {#subcommand-reference}
 
@@ -90,7 +89,7 @@ theorem yoneda_full_faithful(...)
 2. `apply yoneda_lemma`
 3. `auto`
 
-**Cites:** [`yoneda_lemma`](#ref:yoneda_lemma)
+**Cites:** [`yoneda_lemma`](#ref-yoneda-lemma)
 
 **Framework citations:**
 
@@ -105,7 +104,7 @@ theorem yoneda_full_faithful(...)
 
 ```latex
 \begin{theorem}[yoneda\_full\_faithful]
-\label{theorem:yoneda_full_faithful}
+\label{theorem:yoneda\_full\_faithful}
 The Yoneda embedding ...
 
 \(\text{forall (X Y: C). hom(X, Y) ≃ Nat(Y(X), Y(Y))}\)
@@ -121,9 +120,17 @@ The Yoneda embedding ...
 \textit{Closure hash:} \texttt{7b2a90c4...}
 ```
 
-HTML 出力では、LaTeX の `\label` や Markdown のアンカーと一致するアンカー ID を持つ
-`<article>` ブロックが出力されます。
-これにより、**3 つのフォーマットすべてで安定した相互参照が機能します**。
+HTML 出力では、`<kind>:<name>` から導出された `id` 属性を持つ対応する
+`<article>` ブロックが出力されます（Markdown は非英数字を `-` に正規化し、
+LaTeX は `\label` 内のアンダースコアをエスケープし、HTML は `<kind>:<name>` を
+そのまま保持します）。
+
+現在の CLI 射影（`crates/verum_cli/src/commands/doc_render.rs`）では、
+シグネチャは `<kind> <name>(...)` として整形され、パース済み AST から
+`requires` / `ensures` 節と最大 50 行の証明本体が射影され、`@framework(...)`
+属性がフレームワーク引用に反映されます。また、`docstring`、`closure_hash`、
+および `source_line` は、`verum_verification::doc_render` ライブラリ API を
+通じて `DocItem` に設定されない限り、空文字列 / `None` / `1` が既定値となります。
 
 ### `graph` {#graph}
 
@@ -166,9 +173,12 @@ JSON 出力はエッジリスト形式であり、独自の可視化ツールで
 
 ### `check-refs` {#check-refs}
 
-壊れた引用を監査します。証明本体内の `apply X;` のうち、その `X` がコーパス内の
-他の項目へ解決されないものはすべて未解決参照（ダングリング参照）とみなされます。
-CI での利用に適しており、壊れた引用が 1 つでもあれば非ゼロの終了コードを返します。
+`DocCorpus::validate_cross_refs` を用いてコーパス全体の相互参照を検証します。
+他のコーパス項目と一致しない引用先はすべて壊れた参照として報告され、非ゼロ終了コードで
+終了します。CLI が `.vr` ファイルからコーパスを構築する際、2 パス AST コレクタが
+射影済みコーパスの許可リストに対して証明引用をフィルタリングする点に注意してください。
+`verum_verification::doc_render` を介して `DocCorpus` を直接構築またはデシリアライズする
+呼び出し元は、任意の引用リストを検証することもできます。
 
 ```bash
 $ verum doc-render check-refs
@@ -195,9 +205,9 @@ JSON 出力：
 
 ## 再現性エンベロープ {#reproducibility-envelope}
 
-レンダリングされた各命題には、オプションで**クロージャハッシュ**が付与されます。
-これは [`cache-closure`](/ja/docs/tooling/incremental-cache) キャッシュで使用されるものと同一のハッシュです。
-レンダリングされた論文の読者は、次のコマンドを実行できます：
+各 `DocItem` にはオプションの**クロージャハッシュ**（`closure_hash`）を付与できます。
+これは [`verum cache-closure`](/ja/docs/tooling/incremental-cache) が使用するのと同じハッシュ形式です。
+レンダリング項目にこれが設定されている場合、レンダリングされた論文の読者は次のコマンドを実行できます：
 
 ```bash
 verum cache-closure decide yoneda_full_faithful \
@@ -206,37 +216,44 @@ verum cache-closure decide yoneda_full_faithful \
     --cite framework_lurie_htt
 ```
 
-これにより、読んでいる命題がカーネル検証済みの命題そのものであることを確認できます。
-レンダリングされた主張とカーネル成果物の双方が同一のフィンガープリントから生成されるため、
-乖離が生じる可能性がなくなり、LaTeX と Verum の二重管理リスクが解消されます。
+これにより、ローカルのクロージャキャッシュに対して命題を確認できます。現在の
+CLI による `verum doc-render render` 射影では `closure_hash` は未設定（`None`）のままとなるため、
+レンダリング出力にクロージャハッシュを埋め込む場合は `verum_verification::doc_render` 経由で
+`DocItem.closure_hash` を設定してください。
 
 ## 引用抽出 {#citation-extraction}
 
-レンダラーは、証明本体から名前の形状マッチングによって引用を抽出します：
+引用抽出は、パース済み AST に対する 2 パス処理で実行されます：
 
-- `_lemma`、`_thm`、`_theorem`、`_axiom` で終わる識別子。
-- `lemma_`、`thm_` で始まる識別子。
+1. **許可リストの構築**（`build_citation_allowlist`）— コーパス内のすべての射影済み
+   `theorem`、`lemma`、`corollary`、`axiom` の裸の名前を収集します（`--public` が有効な場合はその対象に限定されます）。
+2. **AST 証明走査**（`collect_proof_citations`）— タクティック位置（`apply`、`rewrite`、
+   `exact`、`simp`、`auto with [...]`、`unfold`、構造化された `have`/`show`/`suffices`/`calc`/`cases`
+   ステップ、および式）にわたって各証明本体を訪問し、修飾パスを末尾セグメントに射影して、
+   コーパス許可リストでフィルタリングし、自己引用を除外します。
 
-偽陰性（取りこぼし）は許容されます（引用グラフは過大評価ではなく過小評価の側に倒れます）。
-偽陽性（誤検出）はバリデータ上で（解決不能な名前として）壊れた参照として検出されます。
-つまり、*認識しやすい接尾辞や接頭辞を補題の名前に付ける*という規約に従うことで、
-証明が自動的にドキュメント化されるというメリットがあります。
+抽出は識別子の命名ヒューリスティックではなく型付き AST 上で動作するため、
+引用グラフに含めるために宣言へ特別な接頭辞や接尾辞を付ける必要はありません。
 
 ## 可視性フィルタリング {#visibility-filtering}
 
-`--public` は本番環境で最もよく使われるオプションであり、`public` とマークされた宣言のみに
-出力を制限します。プロジェクト内部の補題はコーパス内に留まり（IDE 上では引き続き参照可能）、
+`--public` は `public` とマークされた宣言のみに出力を制限します。
+プロジェクト内部の補題はコーパス内に留まり（IDE 上では引き続き参照可能）、
 公開される論文には含まれません。
 
 ```verum
-public theorem yoneda_full_faithful(...)
-    ensures /* ... */
-    proof by /* ... */;
+public theorem add_comm(a: Int, b: Int)
+    ensures a + b == b + a
+{
+    proof by omega
+}
 
-// 内部ヘルパーであり、論文草稿には出力されません。
-lemma yoneda_internal_step(...)
-    ensures /* ... */
-    proof by /* ... */;
+// 内部ヘルパー。--public 指定時は除外されます。
+lemma add_zero_right(a: Int)
+    ensures a + 0 == a
+{
+    proof by omega
+}
 ```
 
 ## 典型的な CI ワークフロー {#typical-ci-workflow}
@@ -252,13 +269,13 @@ verum doc-render graph  --format dot   --public | dot -Tsvg -opaper/figs/citatio
 ```
 
 このリリースワークフローは `verum verify --closure-cache` を実行する同じジョブに
-組み込むことができ、CI 実行のたびに再検証済みの論文草稿を生成できます。
+組み込むことができ、レンダリング出力を再生成する前に毎回 CI 実行でコーパスを検証できます。
 
 ## 相互参照 {#cross-references}
 
-- **[タクティックカタログ](/ja/docs/tooling/tactic-catalogue)** — すべてのコンビネータは安定した
-  `doc_anchor` を持っており、証明ステップを埋め込む際にレンダラーがフォーマット横断で安定した
-  ハイパーリンクを生成するために使用します。
+- **[タクティックカタログ](/ja/docs/tooling/tactic-catalogue)** — 証明本体内で使用される
+  タクティックコンビネータのリファレンスです（デフォルトのレンダラーは証明ステップを
+  プレーンなコード項目として出力します）。
 - **[インクリメンタルキャッシュ](/ja/docs/tooling/incremental-cache)** — 再現性エンベロープを支える
   クロージャハッシュの仕組みです。
 - **[検証 → 証明コーパス](/ja/docs/verification/proof-corpora)**

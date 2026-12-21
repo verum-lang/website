@@ -6,7 +6,7 @@ status: regression-only
 slug: "/fr/docs/stdlib/money"
 locale: "fr"
 canonicalId: "stdlib/money"
-canonicalSha256: "87a0e29eb22f6840"
+canonicalSha256: "e475893ef2a9ae7b"
 ---
 
 # `core.money` {#core-money}
@@ -18,8 +18,10 @@ l’échelle de la plus petite unité de sa devise.
 
 `Currency.code()` emprunte le code de la devise sous forme de `&Text`.
 `Currency.minor_units()` renvoie sa précision décimale sous forme d’`Int`.
-Utilisez les fabriques prédéfinies ci-dessous, ou appelez
-`Currency.new(code, minor_units)` pour un descripteur personnalisé.
+`Currency.eq(&other)` (et `==`) compare uniquement les codes ISO. Utilisez les
+fabriques prédéfinies ci-dessous, ou appelez `Currency.new(code, minor_units)`
+pour un descripteur personnalisé. `core.money` réexporte `Currency`, les 25
+fabriques prédéfinies, `Money` et `MoneyError` à la racine du module.
 
 ### Devises prédéfinies {#predefined-currencies}
 
@@ -42,11 +44,15 @@ demandée.
 vérifie que son échelle correspond à `currency.minor_units()`. Une
 incompatibilité renvoie `MoneyError.ScaleMismatch` avec les échelles attendue
 et réelle. `money.amount()` emprunte le montant exact pour inspection.
+`is_zero()`, `is_negative()`, `is_positive()`, `abs()`, `neg()` et `to_text()`
+(au format `"<amount> <CODE>"`) fonctionnent sans échec sur toute valeur
+`Money`.
 
 ## Arithmétique et partage {#arithmetic-and-splitting}
 
-`add`, `sub` et `compare` exigent des codes de devise et des précisions
-d’unités divisionnaires identiques. Des codes différents produisent
+`add`, `sub`, `compare` ainsi que les utilitaires de comparaison `eq`, `lt`,
+`gt`, `le` et `ge` exigent des codes de devise et des précisions d’unités
+divisionnaires identiques. Des codes différents produisent
 `MoneyError.CurrencyMismatch`. Des descripteurs ayant le même code et des
 précisions différentes produisent `MoneyError.ScaleMismatch`. Pour la conversion
 de devise, l’appelant fournit un taux de change.

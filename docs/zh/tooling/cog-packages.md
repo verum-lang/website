@@ -4,7 +4,7 @@ title: Cog 包
 description: "Verum 文档：Cog 包。"
 locale: "zh"
 canonicalId: "tooling/cog-packages"
-canonicalSha256: "10c4d77905c52e6f"
+canonicalSha256: "3046a8f5ae2c660b"
 slug: "/zh/docs/tooling/cog-packages"
 ---
 
@@ -71,9 +71,9 @@ verum package publish
 归档创建过程会检查 tar 流、gzip 流以及最终输出刷盘的完整性。
 其中任一阶段出错都会在上传前使命令失败，包括试运行期间。
 
-正式上传会读取 `VERUM_REGISTRY_TOKEN` 或包命令的凭据文件，并发送带 Bearer 认证的请求。
+正式上传会读取 `VERUM_REGISTRY_TOKEN` 或凭据文件（`<config_dir>/verum/credentials`，查找其中的 `token = "..."` 行），并发送带 Bearer 认证的请求。
 请通过 shell 或 CI 密钥配置提供该令牌。
-包命令没有 login 子命令。
+CLI 没有 `login` 子命令。
 
 从存在未提交更改的 Git 工作树发布会被拒绝，除非传入 `--allow-dirty`。
 试运行允许脏工作树。
@@ -109,6 +109,7 @@ LICENSE            # 最先匹配到的 LICENSE 变体（若存在）
 ```
 
 清单条目始终为 `Verum.toml`，包括使用旧版小写文件名的项目。
+`src/` 中或归档根条目中的符号链接及非常规文件会被拒绝。
 该命令不会生成编译后的字节码、生成的 API 文档或证明证书。
 
 发布元数据携带包标识、描述性字段、依赖项、特性列表以及精确归档字节的 SHA-256 校验和。
@@ -198,8 +199,10 @@ verum deps list --tree
 verum tree --duplicates --depth 3
 ```
 
-`deps add` 和 `deps remove` 支持通过 `--dev` 或 `--build` 选择依赖表。
-`deps update` 可选接受一个包名。
+`deps add` 接受 `--version`（省略时默认为 `"*"`）以及 `--dev` 或 `--build`，用于选择 `[dev_dependencies]` 或 `[build_dependencies]` 而非 `[dependencies]`。
+`deps remove` 在提供 `--dev` 或 `--build` 时仅从所选表中移除，未提供这两个标志时则从全部三张表中移除。
+`deps list` 会输出 `[dependencies]` 和 `[dev_dependencies]`（不包含 `[build_dependencies]`）。
+`deps update` 作用于 `[dependencies]`，可选接受一个包名。
 这些命令不提供 `--require-verification` 标志。
 
 `deps update` 需要版本索引端点返回成功响应。

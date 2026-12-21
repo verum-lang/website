@@ -4,7 +4,7 @@ title: Paquetes cog
 description: "Documentación de Verum: Paquetes cog."
 locale: "es"
 canonicalId: "tooling/cog-packages"
-canonicalSha256: "10c4d77905c52e6f"
+canonicalSha256: "3046a8f5ae2c660b"
 slug: "/es/docs/tooling/cog-packages"
 ---
 
@@ -79,9 +79,10 @@ La creación del archivo verifica la finalización del flujo tar, del flujo gzip
 volcado final de salida. Un error en cualquiera de estas etapas hace fallar el comando antes
 de la subida, incluso durante un simulacro.
 
-Una subida real lee `VERUM_REGISTRY_TOKEN` o el archivo de credenciales del comando de
-paquetes y envía una petición autenticada con bearer. Suministre el token mediante su
-shell o la configuración de secretos de CI. El comando de paquetes no tiene subcomando `login`.
+Una subida real lee `VERUM_REGISTRY_TOKEN` o el archivo de credenciales
+(`<config_dir>/verum/credentials`, buscando una línea `token = "..."`) y envía
+una petición autenticada con bearer. Suministre el token mediante su shell o la
+configuración de secretos de CI. La CLI no tiene subcomando `login`.
 
 La publicación desde un árbol de trabajo Git con cambios sin confirmar se rechaza a menos que
 se suministre `--allow-dirty`. Un simulacro permite un árbol sucio. La compilación, las pruebas,
@@ -125,8 +126,9 @@ LICENSE            # primera variante disponible de LICENSE, cuando está presen
 ```
 
 La entrada del manifiesto es siempre `Verum.toml`, incluso en proyectos que usan el
-nombre de archivo heredado en minúsculas. Este comando no genera bytecode compilado,
-documentación de API generada ni certificados de prueba.
+nombre de archivo heredado en minúsculas. Se rechazan los enlaces simbólicos y los
+archivos no regulares en `src/` o en las entradas raíz archivadas. Este comando no
+genera bytecode compilado, documentación de API generada ni certificados de prueba.
 
 Los metadatos de publicación contienen identidad, campos descriptivos, dependencias,
 características y la suma de verificación SHA-256 de los bytes exactos del archivo. Los límites
@@ -234,9 +236,14 @@ verum deps list --tree
 verum tree --duplicates --depth 3
 ```
 
-`deps add` y `deps remove` aceptan `--dev` o `--build` para seleccionar la tabla de
-dependencias. `deps update` acepta opcionalmente el nombre de un paquete. Estos comandos no exponen
-ninguna bandera `--require-verification`.
+`deps add` acepta `--version` (con valor predeterminado `"*"` cuando se omite)
+y `--dev` o `--build` para seleccionar `[dev_dependencies]` o `[build_dependencies]`
+en lugar de `[dependencies]`. `deps remove` elimina únicamente de la tabla
+seleccionada cuando se especifica `--dev` o `--build`, o de las tres tablas
+cuando no se suministra ninguna de las dos banderas. `deps list` muestra
+`[dependencies]` y `[dev_dependencies]` (no `[build_dependencies]`). `deps update`
+opera sobre `[dependencies]` y acepta opcionalmente el nombre de un paquete.
+Estos comandos no exponen ninguna bandera `--require-verification`.
 
 `deps update` requiere una respuesta exitosa del índice de versiones. Los fallos de red y HTTP,
 las respuestas mal formadas y la falta de versiones coincidentes no retiradas (`non-yanked`) son

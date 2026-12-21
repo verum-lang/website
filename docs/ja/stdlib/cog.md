@@ -5,7 +5,7 @@ description: "マニフェスト解析、コンパイル済みアーカイブ検
 status: regression-only
 locale: "ja"
 canonicalId: "stdlib/cog"
-canonicalSha256: "775c8f3fbcc9219e"
+canonicalSha256: "b2b010f2b4e0866e"
 slug: "/ja/docs/stdlib/cog"
 ---
 
@@ -68,7 +68,7 @@ public type DependencySpec is {
 };
 ```
 
-`parse_text(source)` は TOML を `CogManifest` にパースし、`parse_value(value)` は既存の `ConfigValue` を受け取ります。`format_text` と `format_value` は逆変換を行います。必須フィールドが欠落している場合は `ManifestError.MissingField` を返します。
+`parse_text(&source)` は TOML を `Result<CogManifest, ManifestError>` にパースし、`parse_value(&value)` は既存の `ConfigValue` を受け取ります。`format_text(&manifest)` は `Result<Text, ManifestError>` を返し、`format_value(&manifest)` は `ConfigValue` を生成します。必須フィールドが欠落している場合は `ManifestError.MissingField` を返します。`default_features` は `[features]` 内の `"default"` キーから設定され、省略または未認識の `[language].profile` 値は `LanguageProfile.Application` にフォールバックし、`is_valid_cog_name(&name)` は `CogName` の構文を明示的に検査します（`parse_text` はパース済み名に対してこれを自動実行しません）。
 
 ライブラリは `[dev-dependencies]` と `[build-dependencies]` を読み取りますが、[ホスト CLI マニフェスト](/ja/docs/reference/verum-toml#dependencies-devdependencies-builddependencies)ではアンダースコアを使用します。またライブラリは、CLI の依存関係パーサーが拒否する依存関係ごとのレジストリおよびワークスペースソースを表現します。ツールを構築する際はこれらを別個のスキーマとして扱い、両者間で変換を行うにはすべてのフィールドを明示的に検証する必要があります。
 
@@ -91,9 +91,9 @@ public type DependencySpec is {
 | 制約除去済み | 0x40 |
 | プロトコル詳細除去済み | 0x80 |
 
-`read_header(&bytes)` は `ArchiveHeader` を返します。`read_archive_bytes(&bytes)` は UTF-8 名、重複名、依存関係インデックス、およびペイロード境界を含むインデックスを検証します。結果の `CogArchive` は `header()` および入力全体の小文字 16 進 SHA-256 である `sha256()` を公開します。`find_module` は一致する `ModuleEntry` を返し、`module_bytes` は圧縮アーカイブにおける圧縮接頭辞を含め、格納されたバイト列を借用します。`total_payload_size` は格納サイズの合計を返します。
+`read_header(&bytes)` は `Result<ArchiveHeader, ArchiveError>` を返します。`read_archive_bytes(&bytes)` は UTF-8 名、重複名、依存関係インデックス、およびペイロード境界を含むインデックスを検証し、`Result<CogArchive, ArchiveError>` を返します。結果の `CogArchive` は `header()` および入力全体の小文字 16 進 SHA-256 である `sha256()` を公開します。`find_module` は `Maybe<&ModuleEntry>` を返し、`module_bytes` は圧縮アーカイブにおける圧縮接頭辞を含め格納されたバイト列を借用する `Maybe<&List<Byte>>` を返します。`total_payload_size` は格納サイズの合計を返します。ヘッダフラグヘルパー `is_stdlib`、`is_compressed`、`has_debug_info`、`has_source_map`、および `is_stripped` は `ArchiveHeader.flags` を検査します。
 
-`dependency_graph` は名前をその依存関係の名前にマッピングします。`topological_order` は依存先を先頭とする順序を返し、循環を報告します。非同期の `read_archive(&path)` は `core.io.file.read_async` を通じて読み取ります。ファイルエラーは元の `StreamError` を `ArchiveError.IoFailure` 内に保持するため、呼び出し元はその `kind()` を検査できます。
+`dependency_graph` はモジュール名をその依存関係の名前にマッピングします。`topological_order` は依存先を先頭とする順序で `Result<List<Text>, Text>` を返し、循環を報告します。非同期の `read_archive(&path)` は `core.io.file.read_async` を通じて読み取ります。ファイルエラーは元の `StreamError` を `ArchiveError.IoFailure` 内に保持するため、呼び出し元はその `kind()` を検査できます。
 
 [Verum リーダー](https://github.com/verum-lang/verum/blob/main/core/cog/archive.vr)および[アーカイブライター](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/archive.rs)。
 
@@ -117,7 +117,7 @@ public fn verify_cog(
 
 `CogSignature` は `public_key`、`signature`、`manifest_sha256`、`source_sha256`、および `signed_at` を保持します。署名対象メッセージは 2 つの生 SHA-256 ダイジェストを連結したものであり、マニフェストダイジェストが先頭になります。呼び出し元が正規 JSON 表現を供給する必要があり、署名関数は JSON の正規化を行いません。タイムスタンプはエンベロープに記録され、署名対象メッセージの一部ではありません。
 
-`verify_cog` は両方のダイジェストを再計算してエンベロープと比較し、その公開鍵を用いて署名を検証します。呼び出し元は、この鍵が認可された公開者に属することを別途確立する必要があります。`verify_cog_precomputed_hashes` は既存の 2 つのダイジェストを受け取り、入力バイト列のハッシュ計算をスキップします。それらのダイジェストの出所は呼び出し元が責任を持ちます。
+`verify_cog` は両方のダイジェストを再計算してエンベロープと比較し、その公開鍵を用いて署名を検証します。呼び出し元は、この鍵が認可された公開者に属することを別途確立する必要があります。`verify_cog_precomputed_hashes` は既存の 2 つの `&[Byte; 32]` ダイジェストを受け取り、入力バイト列のハッシュ計算をスキップします。それらのダイジェストの出所は呼び出し元が責任を持ちます。`signing_message` は `sign_cog` が署名する 64 バイトの連結ダイジェストペイロードを計算して返します。
 
 これらのライブラリ署名は、[ソース公開プロトコル](/ja/docs/tooling/cog-packages#source-archive)では受け入れられません。
 

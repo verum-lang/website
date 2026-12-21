@@ -5,7 +5,7 @@ description: "Библиотечные API Verum для разбора мани�
 status: regression-only
 locale: "ru"
 canonicalId: "stdlib/cog"
-canonicalSha256: "775c8f3fbcc9219e"
+canonicalSha256: "b2b010f2b4e0866e"
 slug: "/ru/docs/stdlib/cog"
 ---
 
@@ -78,10 +78,15 @@ public type DependencySpec is {
 };
 ```
 
-`parse_text(source)` разбирает TOML в `CogManifest`; `parse_value(value)`
-принимает уже существующий `ConfigValue`. `format_text` и `format_value`
-выполняют обратное преобразование. Отсутствие обязательных полей возвращает
-`ManifestError.MissingField`.
+`parse_text(&source)` разбирает TOML в `Result<CogManifest, ManifestError>`;
+`parse_value(&value)` принимает уже существующий `ConfigValue`.
+`format_text(&manifest)` возвращает `Result<Text, ManifestError>`, а
+`format_value(&manifest)` формирует `ConfigValue`. Отсутствие обязательных полей
+возвращает `ManifestError.MissingField`. Поле `default_features` заполняется из
+ключа `"default"` внутри `[features]`, отсутствующие или нераспознанные значения
+`[language].profile` по умолчанию переходят к `LanguageProfile.Application`, а
+`is_valid_cog_name(&name)` проверяет синтаксис `CogName` явно (`parse_text` не
+вызывает эту проверку для разобранных имён).
 
 Библиотека читает `[dev-dependencies]` и `[build-dependencies]`, тогда как
 [манифест CLI хоста](/ru/docs/reference/verum-toml#dependencies-devdependencies-builddependencies)
@@ -118,19 +123,24 @@ little-endian `UInt64`.
 | Ограничения удалены | 0x40 |
 | Детали протоколов удалены | 0x80 |
 
-`read_header(&bytes)` возвращает `ArchiveHeader`. `read_archive_bytes(&bytes)`
-валидирует индекс, включая имена UTF-8, дублирующиеся имена, индексы
-зависимостей и границы полезной нагрузки. Полученный `CogArchive` предоставляет
+`read_header(&bytes)` возвращает `Result<ArchiveHeader, ArchiveError>`.
+`read_archive_bytes(&bytes)` валидирует индекс, включая имена UTF-8,
+дублирующиеся имена, индексы зависимостей и границы полезной нагрузки, возвращая
+`Result<CogArchive, ArchiveError>`. Полученный `CogArchive` предоставляет
 `header()` и `sha256()` — строковый SHA-256 всего входа в нижнем регистре в
-шестнадцатеричной записи. `find_module` возвращает подходящий `ModuleEntry`, а
-`module_bytes` заимствует его сохранённые байты, включая префикс сжатия в
-сжатом архиве. `total_payload_size` суммирует сохранённые размеры.
+шестнадцатеричной записи. `find_module` возвращает `Maybe<&ModuleEntry>`, а
+`module_bytes` возвращает `Maybe<&List<Byte>>`, заимствуя сохранённые байты,
+включая префикс сжатия в сжатом архиве. `total_payload_size` суммирует
+сохранённые размеры. Вспомогательные функции проверки флагов заголовка
+`is_stdlib`, `is_compressed`, `has_debug_info`, `has_source_map` и `is_stripped`
+инспектируют `ArchiveHeader.flags`.
 
-`dependency_graph` отображает имена в имена их зависимостей.
-`topological_order` возвращает порядок «сначала зависимости» и сообщает о
-циклах. Асинхронная функция `read_archive(&path)` читает через
-`core.io.file.read_async`. Файловые ошибки несут исходную `StreamError` в
-`ArchiveError.IoFailure`, чтобы вызывающая сторона могла проверить её `kind()`.
+`dependency_graph` отображает имена модулей в имена их зависимостей.
+`topological_order` возвращает `Result<List<Text>, Text>` в порядке «сначала
+зависимости» и сообщает о циклах. Асинхронная функция `read_archive(&path)`
+читает через `core.io.file.read_async`. Файловые ошибки несут исходную
+`StreamError` в `ArchiveError.IoFailure`, чтобы вызывающая сторона могла
+проверить её `kind()`.
 
 [Читатель на Verum](https://github.com/verum-lang/verum/blob/main/core/cog/archive.vr)
 и [писатель архивов](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/archive.rs).
@@ -164,9 +174,11 @@ public fn verify_cog(
 `verify_cog` заново вычисляет оба дайджеста, сравнивает их с конвертом и
 проверяет подпись по его открытому ключу. Вызывающая сторона обязана отдельно
 установить, что этот ключ принадлежит авторизованному издателю.
-`verify_cog_precomputed_hashes` принимает два готовых дайджеста и пропускает
-хэширование входных байтов; ответственность за происхождение этих дайджестов
-лежит на вызывающей стороне.
+`verify_cog_precomputed_hashes` принимает два готовых дайджеста `&[Byte; 32]` и
+пропускает хэширование входных байтов; ответственность за происхождение этих
+дайджестов лежит на вызывающей стороне. `signing_message` вычисляет и возвращает
+64-байтовую полезную нагрузку из конкатенации двух дайджестов, подписываемую
+функцией `sign_cog`.
 
 Эти библиотечные подписи не принимаются
 [протоколом публикации исходников](/ru/docs/tooling/cog-packages#source-archive).

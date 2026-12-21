@@ -4,7 +4,7 @@ title: "Registre local de manifestes cog"
 description: "Documentation Verum : registre local de manifestes cog."
 locale: "fr"
 canonicalId: "tooling/cog-registry"
-canonicalSha256: "78034f1668ecd58f"
+canonicalSha256: "29eab14c593812a7"
 slug: "/fr/docs/tooling/cog-registry"
 ---
 
@@ -65,7 +65,8 @@ y compris pour les commandes `lookup` et de miroir.
 
 `--registry-id` vaut `local` par défaut. Il étiquette le registre local ; il ne
 sélectionne aucun service réseau, n’authentifie aucun éditeur et ne modifie pas le chemin de stockage.
-Les manifestes sont stockés sous `<root>/<sanitized-name>/<version>.json`.
+Les manifestes sont stockés sous `<root>/<sanitized-name>/<version>.json`, où les
+caractères autres que les caractères alphanumériques ASCII, `.`, `-` et `_` sont remplacés par `_`.
 
 `--version` attend `major.minor.patch` avec un suffixe optionnel non vide `-prerelease`.
 Les trois composantes numériques doivent tenir dans des entiers non signés de 32 bits. Ces
@@ -269,8 +270,8 @@ les commandes CLI ci-dessus n’activent pas ces contrôles.
 
 - [Paquets Cog](/fr/docs/tooling/cog-packages) décrit les commandes de paquets sources et
   les dépendances de projet.
-- [Rejeu de certificats SMT](/fr/docs/tooling/cert-replay) documente des outils de certificats
-  distincts ; le catalogue local de manifestes ne les invoque pas.
+- [Inspection de certificats SMT](/fr/docs/tooling/cert-replay) documente des outils
+  distincts d’inspection de certificats ; le catalogue local de manifestes ne les invoque pas.
 - Les [gestionnaires CLI](https://github.com/verum-lang/verum/blob/main/crates/verum_cli/src/commands/cog_registry.rs)
   définissent la validation des commandes, les sorties et les codes de sortie.
 - La [bibliothèque du registre](https://github.com/verum-lang/verum/blob/main/crates/verum_verification/src/cog_registry.rs)

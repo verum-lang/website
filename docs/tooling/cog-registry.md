@@ -61,7 +61,8 @@ including for lookup and mirror commands.
 
 `--registry-id` defaults to `local`. It labels the local registry; it does not
 select a network service, authenticate a publisher or change the storage path.
-Manifests are stored under `<root>/<sanitized-name>/<version>.json`.
+Manifests are stored under `<root>/<sanitized-name>/<version>.json`, where
+characters outside ASCII alphanumerics, `.`, `-`, and `_` are replaced with `_`.
 
 `--version` takes `major.minor.patch` with an optional nonempty `-prerelease`
 suffix. The three numeric components must fit unsigned 32-bit integers. These
@@ -265,8 +266,9 @@ the CLI commands above do not enable those checks.
 
 - [Cog packages](/docs/tooling/cog-packages) describes source package commands and
   project dependencies.
-- [SMT certificate replay](/docs/tooling/cert-replay) documents separate certificate
-  tools; the local manifest catalogue does not invoke them.
+- [SMT certificate inspection](/docs/tooling/cert-replay) documents separate
+  certificate inspection tools; the local manifest catalogue does not invoke
+  them.
 - The [CLI handlers](https://github.com/verum-lang/verum/blob/main/crates/verum_cli/src/commands/cog_registry.rs)
   define command validation, output and exit behavior.
 - The [registry library](https://github.com/verum-lang/verum/blob/main/crates/verum_verification/src/cog_registry.rs)

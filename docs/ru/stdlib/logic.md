@@ -1,17 +1,17 @@
 ---
 sidebar_position: 6
 title: logic
-description: "Модальная логика (Крипке) и линейная логика — метатеория сессионных типов, возможностей (capabilities) и аффинных модификаторов."
+description: "Модальная логика (Крипке), линейная логика и логика разделения — метатеория сессионных типов, возможностей (capabilities), аффинных модификаторов и рассуждений о форме кучи."
 status: regression-only
 locale: "ru"
 canonicalId: "stdlib/logic"
-canonicalSha256: "82bdd1dc9b4588ca"
+canonicalSha256: "0c0fa49923ba3883"
 slug: "/ru/docs/stdlib/logic"
 ---
 
-# `core.logic` — модальная и линейная логика {#core-logic-modal-and-linear-logic}
+# `core.logic` — модальная, линейная и логика разделения {#core-logic-modal-and-linear-logic}
 
-Алгебры термов для двух логических систем, используемых в качестве метатеории Verum:
+Алгебры термов для трёх логических систем, используемых в качестве метатеории Verum:
 
 - **Модальная логика Крипке** (`kripke.vr`) — миры, достижимость,
   модальности `□ / ◇`. Применяется для рассуждений о свойствах, зависящих от
@@ -19,16 +19,20 @@ slug: "/ru/docs/stdlib/logic"
 - **Линейная логика** (`linear.vr`) — мультипликативные / аддитивные /
   экспоненциальные связки. Применяется в анализе линейности, сессионных
   типах и аффинных / линейных модификаторах.
+- **Логика разделения** (`separation.vr`) — высказывания о форме кучи,
+  разделяющая конъюнкция, тройки Хоара и уровни возможностей кучи для
+  верификации с состоянием.
 
 Большинству прикладного кода никогда не требуется импортировать этот модуль напрямую.
 Модули существуют для того, чтобы *спецификации*, на которые опирается компилятор Verum,
 сами были выражены на Verum, могли доказываться компилятором и были доступны для
 пользовательского кода с интенсивным использованием доказательств, которому нужно рассуждать об этих системах.
 
-| Файл        | Содержимое                                                          |
-|-------------|---------------------------------------------------------------------|
-| `kripke.vr` | `World`, `KripkeEdge`, `KripkeFrame`, `ModalForm`, `WorldFact`, `Valuation`, `evaluate` |
-| `linear.vr` | `LinForm` + умные конструкторы + двойственности + предикаты         |
+| Файл            | Содержимое                                                                                                                     |
+|-----------------|--------------------------------------------------------------------------------------------------------------------------------|
+| `kripke.vr`     | `World`, `KripkeEdge`, `KripkeFrame`, `ModalForm`, `WorldFact`, `Valuation`, `evaluate`, предикаты фреймов, утилиты графового представления |
+| `linear.vr`     | `LinForm`, умные конструкторы, структурные предикаты, нормализатор NNF, структурные утилиты                                    |
+| `separation.vr` | `HeapPredicate`, `HoareTriple`, `Capability`, умные конструкторы, предикаты классификации                                      |
 
 ---
 
@@ -49,7 +53,10 @@ public fn accessible(f: &KripkeFrame, w: &World) -> List<World>;
 ```
 
 **Фрейм Крипке** — это множество миров плюс бинарное отношение достижимости.
-Модальные формулы вычисляются **в конкретном мире**.
+Модальные формулы вычисляются **в конкретном мире**. Модуль также предоставляет
+вспомогательные функции преобразования в графовое представление
+(`kripke_edge_to_graph`, `kripke_edges_as_graph` и `kripke_out_edges`), которые
+проецируют рёбра Крипке в `core.collections.graph.Edge<World, ()>`.
 
 ### Оценки {#valuations}
 
@@ -105,14 +112,15 @@ public fn evaluate(
 
 ### Классы фреймов {#frame-classes}
 
-| Класс | Аксиома        | Ограничение на достижимость              |
-|-------|----------------|------------------------------------------|
-| K     | (нет)          | Без ограничений — базовая модальная логика. |
-| T     | □p → p         | Рефлексивность — каждый мир видит сам себя. |
-| B     | p → □◇p        | Симметричность.                          |
-| 4     | □p → □□p       | Транзитивность. S4 = T + 4.              |
-| 5     | ◇p → □◇p       | Евклидовость.                            |
-| S5    | (T + B + 4)    | Отношение эквивалентности — универсальное. |
+| Класс | Аксиома        | Ограничение на достижимость                           |
+|-------|----------------|-------------------------------------------------------|
+| K     | (нет)          | Без ограничений — базовая модальная логика.           |
+| D     | □p → ◇p        | Сериальность — каждый мир видит хотя бы один мир.     |
+| T     | □p → p         | Рефлексивность — каждый мир видит сам себя.           |
+| B     | p → □◇p        | Симметричность.                                       |
+| 4     | □p → □□p       | Транзитивность. S4 = T + 4.                           |
+| 5     | ◇p → □◇p       | Евклидовость.                                         |
+| S5    | (T + B + 4)    | Отношение эквивалентности — универсальное.            |
 
 Верификатор возможностей (capabilities) Verum использует **S4** для рассуждений о
 монотонно растущем свидетельстве.
@@ -120,18 +128,25 @@ public fn evaluate(
 ### Пример {#example}
 
 ```verum
-mount core.logic.kripke.{world, edge, frame, valuation, world_fact, modal_atom, modal_box, evaluate};
+mount core.logic.kripke.{
+    world, edge, frame, valuation, world_fact, modal_atom, modal_box, evaluate,
+};
 
-let source = world("w0");
-let target = world("w1");
-let model = frame([source.clone(), target.clone()], [edge(source.clone(), target.clone())]);
-let v = valuation([world_fact(&target, "p", true)]);
-let atom = modal_atom("p");
-let necessary = modal_box(modal_atom("p"));
+fn main() {
+    let source = world("w0");
+    let target = world("w1");
+    let model = frame(
+        [source.clone(), target.clone()],
+        [edge(source.clone(), target.clone())],
+    );
+    let v = valuation([world_fact(&target, "p", true)]);
+    let atom = modal_atom("p");
+    let necessary = modal_box(modal_atom("p"));
 
-assert(evaluate(&necessary, &model, &v, &source));
-assert(!evaluate(&atom, &model, &v, &source));
-assert(evaluate(&atom, &model, &v, &target));
+    assert(evaluate(&necessary, &model, &v, &source));
+    assert(!evaluate(&atom, &model, &v, &source));
+    assert(evaluate(&atom, &model, &v, &target));
+}
 ```
 
 ---
@@ -141,7 +156,7 @@ assert(evaluate(&atom, &model, &v, &target));
 ### Связки {#connectives}
 
 ```verum
-type LinForm is
+public type LinForm is
     | Atom     { name: Text }                                          // пропозициональный атом
     | MTensor  { left: Heap<LinForm>, right: Heap<LinForm> }           // A ⊗ B   — мультипликативная конъюнкция («MTensor» во избежание конфликта с `math.tensor.Tensor`)
     | Par      { left: Heap<LinForm>, right: Heap<LinForm> }           // A ⅋ B   — мультипликативная дизъюнкция
@@ -161,21 +176,20 @@ type LinForm is
 ## Умные конструкторы {#smart-constructors}
 
 ```verum
-lin_atom(name: Text) -> LinForm
+public fn lin_atom(name: Text) -> LinForm;
 
-lin_tensor(a: LinForm, b: LinForm) -> LinForm
-lin_par(a: LinForm, b: LinForm) -> LinForm
-lin_with(a: LinForm, b: LinForm) -> LinForm
-lin_plus(a: LinForm, b: LinForm) -> LinForm
+public fn lin_tensor(a: LinForm, b: LinForm) -> LinForm;
+public fn lin_par(a: LinForm, b: LinForm) -> LinForm;
+public fn lin_with(a: LinForm, b: LinForm) -> LinForm;
+public fn lin_plus(a: LinForm, b: LinForm) -> LinForm;
 
-lin_of_course(a: LinForm) -> LinForm
-lin_why_not(a: LinForm) -> LinForm
+public fn lin_of_course(a: LinForm) -> LinForm;
+public fn lin_why_not(a: LinForm) -> LinForm;
 
-lin_dual(a: LinForm) -> LinForm
+public fn lin_dual(a: LinForm) -> LinForm;
 
-// Производная связка
-lin_lolli(a: LinForm, b: LinForm) -> LinForm
-    // A ⊸ B := A^⊥ ⅋ B  (линейная импликация)
+// Производная связка: A ⊸ B := A^⊥ ⅋ B (линейная импликация)
+public fn lin_lolli(a: LinForm, b: LinForm) -> LinForm;
 ```
 
 ---
@@ -183,17 +197,23 @@ lin_lolli(a: LinForm, b: LinForm) -> LinForm
 ## Предикаты {#predicates}
 
 ```verum
+// Истинно т. и т. к., когда f — это OfCourse (!A), WhyNot (?A) или Top (⊤) —
+// допускает и ослабление, и сокращение в классической линейной логике.
 public fn is_unrestricted(f: LinForm) -> Bool;
-    // истинно т. и т. к., когда f имеет вид !A — можно свободно дублировать
 
+// Делегирует в is_unrestricted(f); классифицирует те же три формы.
 public fn is_weakenable(f: LinForm) -> Bool;
-    // истинно т. и т. к., когда f имеет вид !A — можно свободно отбрасывать
 ```
 
 По умолчанию высказывание **линейно** (должно быть использовано ровно один раз).
-Модальности `!` / `?` ослабляют это требование:
-- `!A` всегда допускает повторное использование и отбрасывание.
-- `?A` — двойственная модальность, сторона «обещания».
+В `core.logic.linear` обе функции `is_unrestricted` и `is_weakenable` возвращают
+`true` для одних и тех же трёх форм:
+- `!A` (`OfCourse`) — экспоненциальная модальность, допускающая ослабление и сокращение.
+- `?A` (`WhyNot`) — двойственная экспоненциальная модальность, допускающая ослабление и сокращение.
+- `⊤` (`Top`) — аддитивная истина, поглощающая любой окружающий контекст.
+
+`One` (`1`), `Bottom` (`⊥`), `Zero` (`0`), голые атомы и все остальные связки
+возвращают `false`.
 
 ---
 
@@ -240,10 +260,16 @@ public fn lin_atom_count(f: LinForm) -> Int;
 - `lin_atom_count` — количество листьев `Atom`.
 
 ```verum
-let f = lin_dual(lin_tensor(lin_atom("A"), lin_atom("B")));
-let g = lin_to_nnf(f);
-// g ≡ lin_par(lin_dual(lin_atom("A")), lin_dual(lin_atom("B")))
-assert(lin_is_nnf(g));
+mount core.logic.linear.{
+    lin_atom, lin_tensor, lin_dual, lin_to_nnf, lin_is_nnf,
+};
+
+fn main() {
+    let f = lin_dual(lin_tensor(lin_atom("A"), lin_atom("B")));
+    let g = lin_to_nnf(f);
+    // g равно lin_par(lin_dual(lin_atom("A")), lin_dual(lin_atom("B")))
+    assert(lin_is_nnf(g));
+}
 ```
 
 ## Общезначимость во фрейме + предикаты соответствия аксиомам (Крипке) {#frame-validity-axiom-correspondence-predicates-kripke}
@@ -264,15 +290,88 @@ public fn is_euclidean(f: KripkeFrame) -> Bool;    // аксиома 5
 public fn is_s5(f: KripkeFrame) -> Bool;           // T + 4 + B
 ```
 
-Каждый вызов заимствует формулу и модель, поэтому одну и ту же формулу можно проверять
-в разных мирах и сравнивать с другими формулами. Структурное равенство сравнивает
-операторы, атомы и упорядоченных потомков. Семантическая эквивалентность проверяет
+`evaluate`, `valid_in_frame` и `semantically_equivalent` заимствуют формулу и
+модель (`&KripkeFrame`, `&Valuation`, `&ModalForm`), поэтому одну и ту же
+формулу можно проверять в разных мирах и сравнивать с другими формулами.
+Структурное равенство (`PartialEq` / `Eq` для `ModalForm`) сравнивает операторы,
+атомы и упорядоченных потомков. Семантическая эквивалентность проверяет
 истинностные значения в каждом мире переданной модели.
 
 `valid_in_frame` поднимает по-мировое `evaluate` до суждения уровня фрейма
-«выполняется в каждом мире». Пять предикатов свойств фрейма соответствуют
-модальным аксиомам из таблицы выше — проверка `is_reflexive(f) && is_transitive(f) && is_symmetric(f)`
-служит мостом от `evaluate` к утверждению «этот фрейм является моделью S5».
+«выполняется в каждом мире». Предикаты свойств фрейма (`is_serial`,
+`is_reflexive`, `is_transitive`, `is_symmetric`, `is_euclidean` и `is_s5`)
+принимают `KripkeFrame` по значению и соответствуют модальным аксиомам из
+таблицы выше — проверка `is_s5(f)` (рефлексивность, транзитивность и
+симметричность) выделяет модель S5.
+
+---
+
+## Логика разделения — `separation.vr` {#separation-logic-separation-vr}
+
+`core.logic.separation` предоставляет пропозициональную поверхность для
+рассуждений о форме кучи: пустая куча (`emp`), одиночная ячейка (`addr ↦ value`),
+разделяющая конъюнкция (`P ∗ Q`), стабильная на куче конъюнкция (`P ∧ Q`),
+чистые высказывания, именованные предикаты, тройки Хоара и уровни возможностей
+кучи.
+
+```verum
+public type HeapPredicate is
+    | Emp
+    | PointsTo { addr: Text, value: Text }
+    | Sep { lhs: Heap<HeapPredicate>, rhs: Heap<HeapPredicate> }
+    | And { lhs: Heap<HeapPredicate>, rhs: Heap<HeapPredicate> }
+    | Pure { prop: Text }
+    | Named { name: Text, args: Text };
+
+public type HoareTriple is {
+    pre: HeapPredicate,
+    command: Text,
+    post: HeapPredicate,
+};
+
+public type Capability is
+    | Read
+    | Write
+    | Own
+    | NoCap;
+
+public fn emp() -> HeapPredicate;
+public fn points_to(addr: Text, value: Text) -> HeapPredicate;
+public fn sep_conj(lhs: HeapPredicate, rhs: HeapPredicate) -> HeapPredicate;
+public fn heap_and(lhs: HeapPredicate, rhs: HeapPredicate) -> HeapPredicate;
+public fn pure(prop: Text) -> HeapPredicate;
+public fn named(name: Text, args: Text) -> HeapPredicate;
+
+public fn is_emp(p: HeapPredicate) -> Bool;
+public fn is_pure(p: HeapPredicate) -> Bool;
+public fn is_separating_conjunction(p: HeapPredicate) -> Bool;
+
+public fn hoare(pre: HeapPredicate, command: Text, post: HeapPredicate) -> HoareTriple;
+public fn can_read(c: Capability) -> Bool;
+public fn can_write(c: Capability) -> Bool;
+public fn linear_to_separation(f: LinForm) -> Maybe<HeapPredicate>;
+```
+
+- `can_read` возвращает `true` для `Read`, `Write` и `Own` и `false` для
+  `NoCap`. `can_write` возвращает `true` только для `Write` и `Own`.
+- `is_pure` возвращает `true` для `HeapPredicate.Pure` и рекурсивно для
+  `HeapPredicate.And`, когда оба конъюнкта чистые.
+- `linear_to_separation` в настоящее время является заглушкой, которая всегда
+  возвращает `Maybe.None`.
+
+```verum
+mount core.logic.separation.{
+    emp, points_to, sep_conj, hoare, is_emp, is_separating_conjunction,
+};
+
+fn main() {
+    let pre = sep_conj(points_to("a", "av"), points_to("b", "bv"));
+    let post = sep_conj(points_to("a", "bv"), points_to("b", "av"));
+    let _spec = hoare(pre, "swap(a, b)", post);
+    assert(is_emp(emp()));
+    assert(is_separating_conjunction(sep_conj(points_to("a", "1"), points_to("b", "2"))));
+}
+```
 
 ---
 
@@ -293,18 +392,22 @@ public fn is_s5(f: KripkeFrame) -> Bool;           // T + 4 + B
 ## Пример {#example-1}
 
 ```verum
-// Ресурс, который можно либо прочитать, либо записать, но только один раз.
-let read_or_write = lin_with(
-    lin_atom("ReadDB"),
-    lin_atom("WriteDB"),
-);
+mount core.logic.linear.{lin_atom, lin_with, lin_dual};
 
-// Эквивалентно записи на Verum:
-//   Database with [Read] & Database with [Write]
+fn main() {
+    // Ресурс, который можно либо прочитать, либо записать, но только один раз.
+    let read_or_write = lin_with(
+        lin_atom("ReadDB"),
+        lin_atom("WriteDB"),
+    );
 
-// Двойственный тип:
-let req = lin_dual(read_or_write);
-// = ReadDB^⊥ ⊕ WriteDB^⊥  — «обещание обслужить либо запрос на чтение, либо на запись»
+    // Эквивалентно записи на Verum:
+    //   Database with [Read] & Database with [Write]
+
+    // Двойственный тип: ReadDB^⊥ ⊕ WriteDB^⊥
+    // («обещание обслужить либо запрос на чтение, либо на запись»)
+    let _req = lin_dual(read_or_write);
+}
 ```
 
 ---

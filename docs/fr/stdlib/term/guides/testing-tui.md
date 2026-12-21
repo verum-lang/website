@@ -4,7 +4,7 @@ title: Tester les applications TUI
 description: "Tests unitaires pour `update`, tests par instantané pour `view` et tests d’intégration avec un terminal virtuel."
 locale: "fr"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "1ca0ea433fcdc824"
+canonicalSha256: "800d6be12a655feb"
 slug: "/fr/docs/stdlib/term/guides/testing-tui"
 ---
 
@@ -84,67 +84,45 @@ fichier vous-même ; rien dans la bibliothèque ne gère le cycle écriture-puis
 
 ## 3. Tests d’intégration avec un terminal virtuel {#3-integration-tests-with-a-virtual-terminal}
 
-:::caution{title="Non livré"}
-Rien de cette section n’existe actuellement. `VirtualTerminal`, `ManualRuntime`,
-`type_keys`, `expect_row`, `run_one_frame` et
-`block_on_with_fake_clock` sont absents de `core/`. La recherche dans les sources
-pour cette surface de test envisagée est :
-
-```
-grep -rlE 'VirtualTerminal|ManualRuntime|type_keys|expect_row|\
-run_one_frame|block_on_with_fake_clock' core/ --include='*.vr' | wc -l   # 0
-```
-
-La forme ci-dessous montre à quoi
-ressemblerait un tel harnais de test ; aujourd’hui, les couches 1 et 2 constituent
-toute l’histoire, et elles couvrent plus qu’il n’y paraît parce que
-`update` est pur et que `view` effectue son rendu dans un `Buffer` que vous possédez.
+:::caution{title="Aucun harnais de terminal virtuel"}
+`core.term` fournit sept sous-modules (`raw`, `event`, `style`, `render`,
+`layout`, `widget` et `app`). Il ne propose ni module `core.term.testing`, ni
+harnais de terminal virtuel, ni exécuteur asynchrone à horloge simulée.
 :::
 
-Pour les tests qui nécessitent de véritables allers-retours événement → Msg → rendu, pilotez un
-terminal simulé :
+Pour tester en mémoire des allers-retours multi-étapes événement → `Msg` → rendu,
+construisez directement des valeurs `Event` avec `KeyEvent.press` (ou décodez des
+séquences d’octets brutes via `InputParser` de `core.term.event`), passez-les à
+`handle_event` et `update`, puis effectuez le rendu du modèle obtenu dans un `Buffer` :
 
 ```verum
-// FORME UNIQUEMENT — aucun de ces noms n’existe ; voir l’avertissement ci-dessus.
-let mut vt = VirtualTerminal.new(80, 24);
-let mut app = MyModel.new();
+mount core.term.event.{Event, KeyCode, KeyEvent};
+mount core.term.layout.Rect;
+mount core.term.render.Buffer;
 
-vt.type_keys("hello\n");
-vt.run_one_frame(&mut app);
-vt.expect_row(0).contains("Hello, hello!");
+@test
+fn key_event_updates_and_renders_buffer() {
+    let mut m = CounterModel { count: 0 };
+    let ev = Event.Key(KeyEvent.press(KeyCode.Up));
+    if let Maybe.Some(msg) = m.handle_event(ev) {
+        let cmd = m.update(msg);
+        assert(cmd.is_noop());
+    }
+    assert_eq(m.count, 1);
 
-vt.paste("pasted text");
-vt.run_one_frame(&mut app);
-vt.expect_row(1).contains("pasted text");
+    let mut buf = Buffer.new(30, 5);
+    m.widget().render(Rect.new(0, 0, 30, 5), &mut buf);
+    assert_eq(buf.to_lines()[0], "╭─ Counter: 1 ──────────────╮");
+}
 ```
-
-Un tel `VirtualTerminal` POSSÉDERAIT un `EscapeWriter` en mémoire, un faux
-`EventStream` et un `Buffer`, de sorte qu’en lui fournissant des événements et en exécutant
-des battements d’horloge, il reproduirait de manière déterministe la vraie boucle de terminal. Il n’existe pas de
-module `core.term.testing` aujourd’hui — l’ensemble de `core/term` se compose de `app`,
-`event`, `layout`, `raw`, `render`, `style` et `widget`.
 
 ### Asynchrone déterministe {#deterministic-async}
 
-Pour tester `Command.Async`, remplacez l’exécuteur du moteur d’exécution par un
-exécuteur manuel :
-
-```verum
-// FORME UNIQUEMENT — `ManualRuntime` et `block_on_with_fake_clock`
-// n’existent pas non plus.
-let mut rt = ManualRuntime.new();
-let (done_rx, result) = rt.block_on_with_fake_clock(
-    run_async(my_model),
-    |events| {
-        events.push(Msg.Tick(Instant.from_nanos(0)));
-        events.push(Msg.Tick(Instant.from_nanos(0) + Duration.from_secs(1)));
-    },
-);
-```
-
-Un tel `ManualRuntime` NE planifierait jamais de véritables temporisateurs, et `sleep(d)`
-RETOURNERAIT instantanément avec l’horloge simulée avancée de `d`. Le
-temps verbal compte : rien dans `core/` ne fait cela aujourd’hui.
+Comme `core.term.app` ne fournit pas d’exécuteur manuel ni d’horloge simulée,
+testez le comportement asynchrone et temporisé en vérifiant les valeurs `Command`
+retournées par `update` (`Command.Async`, `Command.Tick`, `Command.Batch`,
+`Command.Sequence`) et en testant directement l’`AppFuture<Msg>` sous-jacent ou
+les fonctions auxiliaires.
 
 ## Ce qu’il faut tester, ce qu’il faut ignorer {#what-to-test-what-to-skip}
 
@@ -152,20 +130,20 @@ temps verbal compte : rien dans `core/` ne fait cela aujourd’hui.
 
 * Chaque transition `Msg` → état dans `update` (cas nominal + cas limites).
 * `view` pour chaque forme significative du modèle (vide, chargement, erreur, rempli).
-* Routage des commandes : vérifier que `Command.task` est retourné pour les bons
-  `Msg` et avec les bonnes entrées.
-* Répartiteurs de touches : associer les combinaisons de touches aux `Msg`.
+* Routage des commandes : vérifier que `task(...)` (`Command.Async`) et les autres
+  constructeurs de commandes de `core.term.app.command` sont retournés pour les
+  bons `Msg`.
+* Répartiteurs de touches : associer les entrées `Event` / `KeyEvent` aux `Msg`
+  via `handle_event`.
 
 À ne pas tester :
 
 * La boucle d’événements du moteur d’exécution elle-même (faites confiance au framework).
 * La sortie exacte en octets des séquences d’échappement (l’algorithme de diff peut changer).
-* Les comportements dépendant du temps avec des horloges réelles. Il n’existe pas de fausse horloge
-  à invoquer — `ManualRuntime` est la forme esquissée ci-dessus, pas un
-  type que vous pouvez nommer — donc vérifiez plutôt la `Command` que votre `update`
-  RETOURNE (`Command.Async`, `Command.Tick`) et laissez l’attente au
-  moteur d’exécution. Cette vérification est pure, et c’est elle qui détecte une
-  mauvaise transition ; un test qui dort réellement ne détecte rien de plus.
+* Les comportements dépendant du temps avec des horloges réelles. Vérifiez la
+  `Command` retournée par votre `update` (`Command.Async`, `Command.Tick`) et
+  laissez l’attente au moteur d’exécution. Cette vérification est pure et détecte
+  une mauvaise transition sans dormir.
 
 ## Instantanés en CI {#ci-snapshots}
 

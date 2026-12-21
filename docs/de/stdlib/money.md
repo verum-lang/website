@@ -6,7 +6,7 @@ status: regression-only
 slug: "/de/docs/stdlib/money"
 locale: "de"
 canonicalId: "stdlib/money"
-canonicalSha256: "87a0e29eb22f6840"
+canonicalSha256: "e475893ef2a9ae7b"
 ---
 
 # `core.money` {#core-money}
@@ -15,7 +15,7 @@ canonicalSha256: "87a0e29eb22f6840"
 
 ## Currency {#currency}
 
-`Currency.code()` entleiht den Währungscode als `&Text`. `Currency.minor_units()` gibt dessen Dezimalpräzision als `Int` zurück. Verwenden Sie die vordefinierten Fabriken unten oder rufen Sie `Currency.new(code, minor_units)` für einen benutzerdefinierten Deskriptor auf.
+`Currency.code()` entleiht den Währungscode als `&Text`. `Currency.minor_units()` gibt dessen Dezimalpräzision als `Int` zurück. `Currency.eq(&other)` (und `==`) vergleicht nur die ISO-Codes. Verwenden Sie die vordefinierten Fabriken unten oder rufen Sie `Currency.new(code, minor_units)` für einen benutzerdefinierten Deskriptor auf. `core.money` re-exportiert `Currency`, alle 25 vordefinierten Fabriken, `Money` und `MoneyError` direkt am Modulwurzelpunkt.
 
 ### Vordefinierte Währungen {#predefined-currencies}
 
@@ -29,11 +29,11 @@ canonicalSha256: "87a0e29eb22f6840"
 
 `Money.from_minor_units(units, currency)` akzeptiert eine vorzeichenbehaftete `BigInt`-Anzahl von Untereinheiten. `Money.zero(currency)` konstruiert Null mit derselben Skalierung. Beide geben `Result<Money, MoneyError>` zurück. Fordert eine benutzerdefinierte Währung eine Skalierung außerhalb von `0..=1024`, lautet der Fehler `MoneyError.Underlying` mit `BigDecimalError.ScaleOutOfRange` und der angeforderten Skalierung.
 
-`Money.from_amount(amount, currency)` akzeptiert ein bestehendes `BigDecimal` und prüft, ob dessen Skalierung mit `currency.minor_units()` übereinstimmt. Eine Abweichung gibt `MoneyError.ScaleMismatch` mit der erwarteten und tatsächlichen Skalierung zurück. `money.amount()` entleiht den exakten Betrag zur Inspektion.
+`Money.from_amount(amount, currency)` akzeptiert ein bestehendes `BigDecimal` und prüft, ob dessen Skalierung mit `currency.minor_units()` übereinstimmt. Eine Abweichung gibt `MoneyError.ScaleMismatch` mit der erwarteten und tatsächlichen Skalierung zurück. `money.amount()` entleiht den exakten Betrag zur Inspektion. `is_zero()`, `is_negative()`, `is_positive()`, `abs()`, `neg()` und `to_text()` (im Format `"<amount> <CODE>"`) arbeiten ohne Fehlschlag auf jedem `Money`-Wert.
 
 ## Arithmetik und Aufteilung {#arithmetic-and-splitting}
 
-`add`, `sub` und `compare` erfordern übereinstimmende Währungscodes und Untereinheiten-Präzision. Unterschiedliche Codes liefern `MoneyError.CurrencyMismatch`. Deskriptoren mit demselben Code und unterschiedlichen Präzisionen liefern `MoneyError.ScaleMismatch`. Für eine Währungsumrechnung stellt der Aufrufer einen Wechselkurs bereit.
+`add`, `sub`, `compare` sowie die Vergleichshilfen `eq`, `lt`, `gt`, `le` und `ge` erfordern übereinstimmende Währungscodes und Untereinheiten-Präzision. Unterschiedliche Codes liefern `MoneyError.CurrencyMismatch`. Deskriptoren mit demselben Code und unterschiedlichen Präzisionen liefern `MoneyError.ScaleMismatch`. Für eine Währungsumrechnung stellt der Aufrufer einen Wechselkurs bereit.
 
 `mul_scalar` und `div_scalar` akzeptieren ein `BigDecimal` und einen `RoundingMode`. Sie runden das Ergebnis auf die Präzision der Währung. Division durch null liefert `MoneyError.DivByZero`.
 

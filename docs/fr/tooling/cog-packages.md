@@ -4,7 +4,7 @@ title: "Paquets Cog"
 description: "Documentation Verum : paquets Cog."
 locale: "fr"
 canonicalId: "tooling/cog-packages"
-canonicalSha256: "10c4d77905c52e6f"
+canonicalSha256: "3046a8f5ae2c660b"
 slug: "/fr/docs/tooling/cog-packages"
 ---
 
@@ -79,9 +79,10 @@ La création de l’archive vérifie l’achèvement du flux tar, du flux gzip e
 vidage final de sortie. Une erreur à l’une de ces étapes fait échouer la commande avant le
 téléversement, y compris lors d’un essai à blanc.
 
-Un téléversement réel lit `VERUM_REGISTRY_TOKEN` ou le fichier d’identifiants de la commande
-de paquet et envoie une requête authentifiée par jeton bearer. Fournissez le jeton via votre
-shell ou la configuration des secrets CI. La commande de paquet ne possède pas de sous-commande `login`.
+Un téléversement réel lit `VERUM_REGISTRY_TOKEN` ou le fichier d’identifiants
+(`<config_dir>/verum/credentials`, en recherchant une ligne `token = "..."`) et
+envoie une requête authentifiée par jeton bearer. Fournissez le jeton via votre
+shell ou la configuration des secrets CI. La CLI ne possède pas de sous-commande `login`.
 
 La publication depuis une copie de travail Git contenant des modifications non validées est refusée, sauf
 si `--allow-dirty` est fourni. Un essai à blanc autorise une arborescence modifiée. La compilation, les tests,
@@ -125,8 +126,9 @@ LICENSE            # première variante de LICENSE disponible, le cas échéant
 ```
 
 L’entrée du manifeste est toujours `Verum.toml`, y compris pour les projets utilisant
-l’ancien nom de fichier en minuscules. Le bytecode compilé, la documentation d’API générée et
-les certificats de preuve ne sont pas produits par cette commande.
+l’ancien nom de fichier en minuscules. Les liens symboliques et les fichiers non réguliers
+dans `src/` ou parmi les entrées racine archivées sont refusés. Le bytecode compilé, la
+documentation d’API générée et les certificats de preuve ne sont pas produits par cette commande.
 
 Les métadonnées de publication transportent l’identité, les champs descriptifs, les dépendances,
 les fonctionnalités et la somme de contrôle SHA-256 des octets exacts de l’archive. Les limites client par défaut
@@ -234,8 +236,13 @@ verum deps list --tree
 verum tree --duplicates --depth 3
 ```
 
-`deps add` et `deps remove` acceptent `--dev` ou `--build` pour sélectionner la table
-de dépendances. `deps update` accepte facultativement un nom de paquet. Ces commandes n’exposent
+`deps add` accepte `--version` (qui vaut `"*"` par défaut s’il est omis) ainsi que
+`--dev` ou `--build` pour sélectionner `[dev_dependencies]` ou `[build_dependencies]`
+au lieu de `[dependencies]`. `deps remove` supprime uniquement dans la table
+sélectionnée lorsque `--dev` ou `--build` est indiqué, ou dans les trois tables
+si aucun des deux drapeaux n’est fourni. `deps list` affiche `[dependencies]` et
+`[dev_dependencies]` (et non `[build_dependencies]`). `deps update` opère sur
+`[dependencies]` et accepte facultativement un nom de paquet. Ces commandes n’exposent
 aucun drapeau `--require-verification`.
 
 `deps update` exige une réponse réussie d’index de versions. Les échecs réseau et HTTP,

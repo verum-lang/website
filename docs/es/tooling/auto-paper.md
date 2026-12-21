@@ -4,19 +4,18 @@ title: Generador automático de artículos
 description: "Documentación de Verum: Generador automático de artículos."
 locale: "es"
 canonicalId: "tooling/auto-paper"
-canonicalSha256: "c25171b75b70b0e1"
+canonicalSha256: "61ccad16b17c32cf"
 slug: "/es/docs/tooling/auto-paper"
 ---
 
 # `verum doc-render` — Generador automático de documentación y artículos {#verum-doc-render-auto-paper-documentation-generator}
 
-Un corpus de Verum ES tanto una prueba formal COMO un borrador de artículo. Antes de esta herramienta,
-un proyecto debía mantener `paper.tex` junto al corpus `.vr`:
-dos fuentes de verdad, con el riesgo de desincronización manual entre la prueba formal y la
-prosa humana. **`verum doc-render` convierte el corpus en la única
-fuente de verdad**: recorre cada declaración pública `@theorem` / `@lemma` /
-`@corollary` / `@axiom`, la proyecta en un registro tipado
-y emite Markdown / LaTeX / HTML directamente desde sus archivos `.vr`.
+Un corpus de Verum sirve tanto como prueba formal como borrador de artículo.
+**`verum doc-render` convierte el corpus `.vr` en la única fuente de verdad**:
+recorre cada declaración `theorem`, `lemma`, `corollary` y `axiom` del proyecto
+(o solo las declaraciones `public` con `--public`), proyecta cada elemento en
+un `DocItem` tipado y emite Markdown, LaTeX o HTML directamente desde sus
+archivos `.vr`.
 
 ## Qué obtiene {#what-you-get}
 
@@ -25,15 +24,16 @@ y emite Markdown / LaTeX / HTML directamente desde sus archivos `.vr`.
   `theorem` / `lemma` / `corollary` / `axiom` con una etiqueta
   `\label` referenciable de forma cruzada. Los axiomas no emiten `\begin{proof}`.
 - **Markdown** — salida web compatible con CommonMark con una
-  tabla de contenido al inicio de la página, identificadores de ancla, listas numeradas de pasos de prueba y avisos en línea del
-  hash de clausura.
+  tabla de contenido al inicio de la página, identificadores de ancla, listas
+  numeradas de pasos de prueba y avisos opcionales del hash de clausura.
 - **HTML** — un bloque semántico `<article class="verum-item verum-{kind}">`
   por declaración, con identificadores de ancla y navegación de nivel superior.
   Listo para integrar en un generador de sitios estáticos.
-- **Grafo de citas DOT / JSON** — la clausura transitiva de citas de cada teorema
+- **Grafo de citas DOT / JSON** — las aristas de citación de cada declaración
   como un grafo dirigido de Graphviz (o una lista de aristas en JSON).
-- **Auditoría de referencias cruzadas rotas** — compuerta de CI que falla con código distinto de cero ante
-  cualquier destino colgante de `apply X;` / `\ref{X}`.
+- **Auditoría de referencias cruzadas rotas** — compuerta de CI que valida las
+  citas del corpus y finaliza con código distinto de cero ante cualquier
+  referencia colgante.
 
 ## Referencia de subcomandos {#subcommand-reference}
 
@@ -95,7 +95,7 @@ theorem yoneda_full_faithful(...)
 2. `apply yoneda_lemma`
 3. `auto`
 
-**Cites:** [`yoneda_lemma`](#ref:yoneda_lemma)
+**Cites:** [`yoneda_lemma`](#ref-yoneda-lemma)
 
 **Framework citations:**
 
@@ -110,7 +110,7 @@ Salida en LaTeX para el mismo elemento:
 
 ```latex
 \begin{theorem}[yoneda\_full\_faithful]
-\label{theorem:yoneda_full_faithful}
+\label{theorem:yoneda\_full\_faithful}
 The Yoneda embedding ...
 
 \(\text{forall (X Y: C). hom(X, Y) ≃ Nat(Y(X), Y(Y))}\)
@@ -126,9 +126,18 @@ The Yoneda embedding ...
 \textit{Closure hash:} \texttt{7b2a90c4...}
 ```
 
-La salida en HTML incluye los bloques `<article>` correspondientes con
-identificadores de ancla que coinciden con las etiquetas `\label` de LaTeX y las anclas de Markdown:
-**las referencias cruzadas estables funcionan en los tres formatos**.
+La salida en HTML emite los bloques `<article>` correspondientes con atributos
+`id` derivados de `<kind>:<name>` (Markdown normaliza los caracteres no
+alfanuméricos a `-`, LaTeX escapa los guiones bajos en `\label` y HTML conserva
+`<kind>:<name>`).
+
+En la proyección actual de la CLI (`crates/verum_cli/src/commands/doc_render.rs`),
+las firmas se formatean como `<kind> <name>(...)`, las cláusulas `requires` /
+`ensures` y hasta 50 líneas del cuerpo de la prueba se proyectan desde el AST
+analizado, los atributos `@framework(...)` rellenan las citas de marco, y
+`docstring`, `closure_hash` y `source_line` toman por defecto cadena vacía /
+`None` / `1` salvo que se suministren en `DocItem` a través de la API de
+biblioteca `verum_verification::doc_render`.
 
 ### `graph` {#graph}
 
@@ -173,9 +182,14 @@ personalizadas:
 
 ### `check-refs` {#check-refs}
 
-Audita citas rotas: cada `apply X;` dentro del cuerpo de una prueba cuya
-`X` no se resuelva hacia otro elemento del corpus es una referencia
-colgante. Apto para CI: salida distinta de cero ante cualquier cita rota.
+Valida las referencias cruzadas en todo el corpus mediante
+`DocCorpus::validate_cross_refs`: cualquier destino de citación que no coincida
+con otro elemento del corpus se informa como roto y provoca una salida distinta
+de cero. Tenga en cuenta que, cuando la CLI construye un corpus a partir de
+archivos `.vr`, su recolector AST de dos pasadas filtra las citas de pruebas
+con la lista de elementos proyectados del corpus; quienes construyan o
+deserialicen `DocCorpus` directamente mediante `verum_verification::doc_render`
+también pueden validar listas arbitrarias de citas.
 
 ```bash
 $ verum doc-render check-refs
@@ -202,10 +216,10 @@ Salida en JSON:
 
 ## Envolvente de reproducibilidad {#reproducibility-envelope}
 
-Cada enunciado renderizado incluye un **hash de clausura** opcional:
-el mismo hash que utiliza la caché
-[`cache-closure`](/es/docs/tooling/incremental-cache).
-Quienes lean el artículo renderizado pueden ejecutar:
+Cada `DocItem` incluye un **hash de clausura** opcional (`closure_hash`): el
+mismo formato de hash que utiliza [`verum cache-closure`](/es/docs/tooling/incremental-cache).
+Cuando está rellenado en los elementos renderizados, quienes lean el artículo
+pueden ejecutar:
 
 ```bash
 verum cache-closure decide yoneda_full_faithful \
@@ -214,41 +228,49 @@ verum cache-closure decide yoneda_full_faithful \
     --cite framework_lurie_htt
 ```
 
-…para confirmar que el enunciado que están leyendo es el mismo que
-fue comprobado por el núcleo. Esto elimina el riesgo de doble fuente entre LaTeX y
-Verum: no hay posibilidad de deriva entre la afirmación renderizada y el
-artefacto del núcleo, porque ambos provienen de la misma huella digital.
+para comprobar el enunciado frente a una caché local de clausuras. La
+proyección CLI de `verum doc-render render` actualmente deja `closure_hash` sin
+establecer (`None`); rellene `DocItem.closure_hash` a través de
+`verum_verification::doc_render` cuando desee incrustar hashes de clausura en
+la salida renderizada.
 
 ## Extracción de citas {#citation-extraction}
 
-El renderizador extrae citas de los cuerpos de prueba mediante coincidencia de forma de
-nombres:
+La extracción de citas se ejecuta en dos pasadas sobre el AST analizado:
 
-- Identificadores terminados en `_lemma`, `_thm`, `_theorem`, `_axiom`.
-- Identificadores que comienzan por `lemma_`, `thm_`.
+1. **Construcción de la lista permitida** (`build_citation_allowlist`) — recoge
+   el nombre simple de cada `theorem`, `lemma`, `corollary` y `axiom` proyectado
+   en el corpus (sujeto a `--public` si está habilitado).
+2. **Recorrido AST de la prueba** (`collect_proof_citations`) — visita cada
+   cuerpo de prueba a través de las posiciones de táctica (`apply`, `rewrite`,
+   `exact`, `simp`, `auto with [...]`, `unfold`, pasos estructurados
+   `have`/`show`/`suffices`/`calc`/`cases` y expresiones), proyecta las rutas
+   calificadas a su segmento final, filtra frente a la lista permitida del
+   corpus y descarta las autocitas.
 
-Los falsos negativos son aceptables (el grafo de citas subestima
-en lugar de sobreestimar). Los falsos positivos aparecen como referencias rotas
-en el validador (nombres que no se resuelven). Esto significa que conviene
-seguir la convención de *nombrar sus lemas con un sufijo o prefijo reconocible*:
-sus pruebas se autodocumentan.
+Dado que la extracción opera sobre el AST tipado en lugar de heurísticas de
+nombres de identificadores, las declaraciones no necesitan prefijos ni sufijos
+especiales para aparecer en el grafo de citas.
 
 ## Filtrado de visibilidad {#visibility-filtering}
 
-`--public` es la opción de producción más habitual: restringe la
-salida a las declaraciones marcadas como `public`. Los lemas internos del proyecto
-permanecen en el corpus (su IDE los sigue viendo), pero no aparecen
-en el artículo publicado.
+`--public` restringe la salida a las declaraciones marcadas como `public`. Los
+lemas internos del proyecto permanecen en el corpus (su IDE los sigue viendo),
+pero no aparecen en el artículo publicado.
 
 ```verum
-public theorem yoneda_full_faithful(...)
-    ensures /* ... */
-    proof by /* ... */;
+public theorem add_comm(a: Int, b: Int)
+    ensures a + b == b + a
+{
+    proof by omega
+}
 
-// Auxiliar interno, no exportado al borrador del artículo.
-lemma yoneda_internal_step(...)
-    ensures /* ... */
-    proof by /* ... */;
+// Auxiliar interno, excluido cuando se pasa --public.
+lemma add_zero_right(a: Int)
+    ensures a + 0 == a
+{
+    proof by omega
+}
 ```
 
 ## Flujo de trabajo típico en CI {#typical-ci-workflow}
@@ -264,15 +286,15 @@ verum doc-render graph  --format dot   --public | dot -Tsvg -opaper/figs/citatio
 ```
 
 El flujo de trabajo de lanzamiento puede conectarse al mismo trabajo que ejecuta
-`verum verify --closure-cache` para que cada ejecución de CI produzca un
-borrador de artículo vuelto a comprobar.
+`verum verify --closure-cache` para que cada ejecución de CI verifique el corpus
+antes de regenerar las salidas renderizadas.
 
 ## Referencias cruzadas {#cross-references}
 
-- **[Catálogo de tácticas](/es/docs/tooling/tactic-catalogue)** — cada
-  combinador lleva un `doc_anchor` estable; el renderizador los utiliza
-  para hipervínculos estables entre formatos cuando se incrustan pasos de
-  prueba.
+- **[Catálogo de tácticas](/es/docs/tooling/tactic-catalogue)** — referencia de
+  los combinadores de tácticas usados dentro de los cuerpos de prueba (el
+  renderizador predeterminado emite los pasos de prueba como elementos de código
+  plano).
 - **[Caché incremental](/es/docs/tooling/incremental-cache)** — el
   hash de clausura que impulsa la envolvente de reproducibilidad.
 - **[Verificación → corpus de pruebas](/es/docs/verification/proof-corpora)**

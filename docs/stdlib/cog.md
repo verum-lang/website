@@ -73,9 +73,14 @@ public type DependencySpec is {
 };
 ```
 
-`parse_text(source)` parses TOML into `CogManifest`; `parse_value(value)` accepts
-an existing `ConfigValue`. `format_text` and `format_value` perform the reverse
-conversion. Missing required fields return `ManifestError.MissingField`.
+`parse_text(&source)` parses TOML into `Result<CogManifest, ManifestError>`;
+`parse_value(&value)` accepts an existing `ConfigValue`. `format_text(&manifest)`
+returns `Result<Text, ManifestError>`, and `format_value(&manifest)` produces a
+`ConfigValue`. Missing required fields return `ManifestError.MissingField`.
+`default_features` is populated from the `"default"` key inside `[features]`,
+omitted or unrecognized `[language].profile` values default to
+`LanguageProfile.Application`, and `is_valid_cog_name(&name)` checks the
+`CogName` syntax explicitly (`parse_text` does not run it on parsed names).
 
 The library reads `[dev-dependencies]` and `[build-dependencies]`, while the
 [host CLI manifest](/docs/reference/verum-toml#dependencies-devdependencies-builddependencies)
@@ -110,19 +115,22 @@ of the original module, interpreted as a little-endian `UInt64`.
 | Constraints stripped | 0x40 |
 | Protocol details stripped | 0x80 |
 
-`read_header(&bytes)` returns an `ArchiveHeader`.
+`read_header(&bytes)` returns `Result<ArchiveHeader, ArchiveError>`.
 `read_archive_bytes(&bytes)` validates the index, including UTF-8 names,
-duplicate names, dependency indices and payload bounds. The resulting
-`CogArchive` exposes `header()` and `sha256()`, the lowercase hex SHA-256 of
-the entire input. `find_module` returns the matching `ModuleEntry`, and
-`module_bytes` borrows its stored bytes, including the compression prefix in
-a compressed archive. `total_payload_size` sums the stored sizes.
+duplicate names, dependency indices and payload bounds, returning
+`Result<CogArchive, ArchiveError>`. The resulting `CogArchive` exposes
+`header()` and `sha256()`, the lowercase hex SHA-256 of the entire input.
+`find_module` returns `Maybe<&ModuleEntry>`, and `module_bytes` returns
+`Maybe<&List<Byte>>` borrowing its stored bytes, including the compression
+prefix in a compressed archive. `total_payload_size` sums the stored sizes.
+Header flag helpers `is_stdlib`, `is_compressed`, `has_debug_info`,
+`has_source_map` and `is_stripped` inspect `ArchiveHeader.flags`.
 
-`dependency_graph` maps names to the names of their dependencies.
-`topological_order` returns dependency-first order and reports cycles.
-The asynchronous `read_archive(&path)` reads through `core.io.file.read_async`.
-File errors carry their original `StreamError` in `ArchiveError.IoFailure`,
-so callers can inspect its `kind()`.
+`dependency_graph` maps module names to the names of their dependencies.
+`topological_order` returns `Result<List<Text>, Text>` in dependency-first order
+and reports cycles. The asynchronous `read_archive(&path)` reads through
+`core.io.file.read_async`. File errors carry their original `StreamError` in
+`ArchiveError.IoFailure`, so callers can inspect its `kind()`.
 
 [Verum reader](https://github.com/verum-lang/verum/blob/main/core/cog/archive.vr)
 and [archive writer](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/archive.rs).
@@ -155,8 +163,10 @@ The timestamp is recorded in the envelope and is not part of the signed message.
 `verify_cog` recomputes both digests, compares them with the envelope, and checks
 the signature using its public key. The caller must separately establish that
 this key belongs to an authorized publisher.
-`verify_cog_precomputed_hashes` accepts two existing digests and skips hashing
-the input bytes; the caller owns the provenance of those digests.
+`verify_cog_precomputed_hashes` accepts two existing `&[Byte; 32]` digests and
+skips hashing the input bytes; the caller owns the provenance of those digests.
+`signing_message` computes and returns the 64-byte concatenated digest payload
+signed by `sign_cog`.
 
 These library signatures are not accepted by the
 [source publication protocol](/docs/tooling/cog-packages#source-archive).

@@ -6,7 +6,7 @@ status: regression-only
 slug: "/es/docs/stdlib/money"
 locale: "es"
 canonicalId: "stdlib/money"
-canonicalSha256: "87a0e29eb22f6840"
+canonicalSha256: "e475893ef2a9ae7b"
 ---
 
 # `core.money` {#core-money}
@@ -17,9 +17,11 @@ escala correspondiente a la unidad menor de su divisa.
 ## Divisa {#currency}
 
 `Currency.code()` toma prestado el código de divisa como `&Text`.
-`Currency.minor_units()` devuelve su precisión decimal como un `Int`. Use las
+`Currency.minor_units()` devuelve su precisión decimal como un `Int`.
+`Currency.eq(&other)` (y `==`) compara únicamente los códigos ISO. Use las
 fábricas predefinidas siguientes o llame a `Currency.new(code, minor_units)` para
-obtener un descriptor personalizado.
+obtener un descriptor personalizado. `core.money` reexporta `Currency`, las 25
+fábricas predefinidas, `Money` y `MoneyError` en la raíz del módulo.
 
 ### Divisas predefinidas {#predefined-currencies}
 
@@ -41,11 +43,15 @@ una escala fuera de `0..=1024`, el error es `MoneyError.Underlying` con
 comprueba que su escala coincida con `currency.minor_units()`. Una discrepancia
 devuelve `MoneyError.ScaleMismatch` con la escala esperada y la real.
 `money.amount()` toma prestado el importe exacto para su inspección.
+`is_zero()`, `is_negative()`, `is_positive()`, `abs()`, `neg()` y `to_text()`
+(con el formato `"<amount> <CODE>"`) operan sobre cualquier valor `Money` sin
+fallar.
 
 ## Aritmética y reparto {#arithmetic-and-splitting}
 
-`add`, `sub` y `compare` requieren códigos de divisa y precisiones de unidades
-menores coincidentes. Códigos distintos producen `MoneyError.CurrencyMismatch`.
+`add`, `sub`, `compare` y las funciones auxiliares de comparación `eq`, `lt`,
+`gt`, `le` y `ge` requieren códigos de divisa y precisiones de unidades menores
+coincidentes. Códigos distintos producen `MoneyError.CurrencyMismatch`.
 Descriptores con el mismo código y distinta precisión producen
 `MoneyError.ScaleMismatch`. Para conversión de divisas, el llamador proporciona
 un tipo de cambio.

@@ -5,7 +5,7 @@ description: 用于清单元数据、已编译归档检查、签名与依赖解�
 status: regression-only
 locale: "zh"
 canonicalId: "stdlib/cog"
-canonicalSha256: "775c8f3fbcc9219e"
+canonicalSha256: "b2b010f2b4e0866e"
 slug: "/zh/docs/stdlib/cog"
 ---
 
@@ -68,7 +68,7 @@ public type DependencySpec is {
 };
 ```
 
-`parse_text(source)` 将 TOML 解析为 `CogManifest`；`parse_value(value)` 接收现有的 `ConfigValue`。`format_text` 和 `format_value` 执行反向转换。缺少必填字段会返回 `ManifestError.MissingField`。
+`parse_text(&source)` 将 TOML 解析为 `Result<CogManifest, ManifestError>`；`parse_value(&value)` 接收现有的 `ConfigValue`。`format_text(&manifest)` 返回 `Result<Text, ManifestError>`，`format_value(&manifest)` 生成 `ConfigValue`。缺少必填字段会返回 `ManifestError.MissingField`。`default_features` 由 `[features]` 内的 `"default"` 键填充，省略或未识别的 `[language].profile` 值会默认回退为 `LanguageProfile.Application`，而 `is_valid_cog_name(&name)` 用于显式检查 `CogName` 语法（`parse_text` 不会对解析出的名称执行该检查）。
 
 本库读取 `[dev-dependencies]` 和 `[build-dependencies]`，而[宿主 CLI 清单](/zh/docs/reference/verum-toml#dependencies-devdependencies-builddependencies)使用下划线命名。此外，本库还表示 CLI 依赖解析器会拒绝的按依赖配置的注册表来源与工作区来源。构建工具时请将它们视为不同的模式；在两者之间转换需要对每个字段进行显式校验。
 
@@ -91,9 +91,9 @@ public type DependencySpec is {
 | 已剥离约束 | 0x40 |
 | 已剥离协议细节 | 0x80 |
 
-`read_header(&bytes)` 返回 `ArchiveHeader`。`read_archive_bytes(&bytes)` 校验索引，包括 UTF-8 名称、重复名称、依赖索引以及载荷边界。生成的 `CogArchive` 暴露了 `header()` 与 `sha256()`（整个输入的小写十六进制 SHA-256）。`find_module` 返回匹配的 `ModuleEntry`，`module_bytes` 借用其存储的字节（在压缩归档中包括压缩前缀）。`total_payload_size` 对存储大小求和。
+`read_header(&bytes)` 返回 `Result<ArchiveHeader, ArchiveError>`。`read_archive_bytes(&bytes)` 校验索引（包括 UTF-8 名称、重复名称、依赖索引以及载荷边界），并返回 `Result<CogArchive, ArchiveError>`。生成的 `CogArchive` 暴露了 `header()` 与 `sha256()`（整个输入的小写十六进制 SHA-256）。`find_module` 返回 `Maybe<&ModuleEntry>`，`module_bytes` 返回借用存储字节的 `Maybe<&List<Byte>>`（在压缩归档中包括压缩前缀）。`total_payload_size` 对存储大小求和。文件头标志辅助函数 `is_stdlib`、`is_compressed`、`has_debug_info`、`has_source_map` 和 `is_stripped` 用于检查 `ArchiveHeader.flags`。
 
-`dependency_graph` 将名称映射到其依赖项的名称。`topological_order` 返回依赖优先顺序并报告循环依赖。异步的 `read_archive(&path)` 通过 `core.io.file.read_async` 进行读取。文件错误会在 `ArchiveError.IoFailure` 中保留原始 `StreamError`，以便调用方检查其 `kind()`。
+`dependency_graph` 将模块名称映射到其依赖项的名称。`topological_order` 按依赖优先顺序返回 `Result<List<Text>, Text>` 并报告循环依赖。异步的 `read_archive(&path)` 通过 `core.io.file.read_async` 进行读取。文件错误会在 `ArchiveError.IoFailure` 中保留原始 `StreamError`，以便调用方检查其 `kind()`。
 
 [Verum 读取器](https://github.com/verum-lang/verum/blob/main/core/cog/archive.vr)与[归档写入器](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/archive.rs)。
 
@@ -117,7 +117,7 @@ public fn verify_cog(
 
 `CogSignature` 携带 `public_key`、`signature`、`manifest_sha256`、`source_sha256` 与 `signed_at`。被签名的消息是两个原始 SHA-256 摘要的拼接，其中清单摘要在前。调用方需自行提供规范 JSON 表示；签名函数不会对 JSON 进行规范化。时间戳记录在信封中，不是被签名消息的一部分。
 
-`verify_cog` 会重新计算两个摘要，与信封中的值比较，并使用其中的公钥验证签名。调用方必须单独确认该公钥属于授权发布者。`verify_cog_precomputed_hashes` 接收两个预先计算好的摘要并跳过对输入字节的哈希计算；调用方需自行保证这些摘要的来源可信。
+`verify_cog` 会重新计算两个摘要，与信封中的值比较，并使用其中的公钥验证签名。调用方必须单独确认该公钥属于授权发布者。`verify_cog_precomputed_hashes` 接收两个现有的 `&[Byte; 32]` 摘要并跳过对输入字节的哈希计算；调用方需自行保证这些摘要的来源可信。`signing_message` 计算并返回 `sign_cog` 所签名的 64 字节拼接摘要载荷。
 
 这些库级签名不被[源码发布协议](/zh/docs/tooling/cog-packages#source-archive)接受。
 

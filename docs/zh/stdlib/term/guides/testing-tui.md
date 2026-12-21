@@ -4,7 +4,7 @@ title: 测试 TUI 应用
 description: "针对 `update` 的单元测试、针对 `view` 的快照测试以及基于虚拟终端的集成测试。"
 locale: "zh"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "1ca0ea433fcdc824"
+canonicalSha256: "800d6be12a655feb"
 slug: "/zh/docs/stdlib/term/guides/testing-tui"
 ---
 
@@ -73,52 +73,36 @@ fn counter_renders_expected_frame() {
 
 ## 3. 使用虚拟终端进行集成测试 {#3-integration-tests-with-a-virtual-terminal}
 
-:::caution{title="尚未发布"}
-本节所述内容目前均未实现。`VirtualTerminal`、`ManualRuntime`、`type_keys`、`expect_row`、`run_one_frame` 和 `block_on_with_fake_clock` 在 `core/` 中均不存在。针对该拟议测试接口的源码搜索结果如下：
-
-```
-grep -rlE 'VirtualTerminal|ManualRuntime|type_keys|expect_row|\
-run_one_frame|block_on_with_fake_clock' core/ --include='*.vr' | wc -l   # 0
-```
-
-下方展示的是此类测试框架的预期形态；目前第 1 层与第 2 层即为全部可用能力，而且由于 `update` 是纯函数且 `view` 渲染到你所拥有的 `Buffer` 中，这两层实际覆盖的范围比表面上看起来要大得多。
+:::caution{title="无虚拟终端测试框架"}
+`core.term` 提供七个子模块（`raw`、`event`、`style`、`render`、`layout`、`widget` 和 `app`）。它不提供 `core.term.testing` 模块、虚拟终端测试框架或带虚拟时钟的异步执行器。
 :::
 
-对于需要完整“事件 → Msg → 渲染”往返的测试，可以驱动一个模拟终端：
+若要在内存中测试多步“事件 → `Msg` → 渲染”往返流程，可以直接用 `KeyEvent.press` 构造 `Event` 值（或通过 `core.term.event` 中的 `InputParser` 解码原始字节序列），将其传给 `handle_event` 和 `update`，再将结果模型渲染到 `Buffer` 中：
 
 ```verum
-// 仅展示形态 —— 这些名称均不存在；请参见上方注意事项。
-let mut vt = VirtualTerminal.new(80, 24);
-let mut app = MyModel.new();
+mount core.term.event.{Event, KeyCode, KeyEvent};
+mount core.term.layout.Rect;
+mount core.term.render.Buffer;
 
-vt.type_keys("hello\n");
-vt.run_one_frame(&mut app);
-vt.expect_row(0).contains("Hello, hello!");
+@test
+fn key_event_updates_and_renders_buffer() {
+    let mut m = CounterModel { count: 0 };
+    let ev = Event.Key(KeyEvent.press(KeyCode.Up));
+    if let Maybe.Some(msg) = m.handle_event(ev) {
+        let cmd = m.update(msg);
+        assert(cmd.is_noop());
+    }
+    assert_eq(m.count, 1);
 
-vt.paste("pasted text");
-vt.run_one_frame(&mut app);
-vt.expect_row(1).contains("pasted text");
+    let mut buf = Buffer.new(30, 5);
+    m.widget().render(Rect.new(0, 0, 30, 5), &mut buf);
+    assert_eq(buf.to_lines()[0], "╭─ Counter: 1 ──────────────╮");
+}
 ```
-
-这样的 `VirtualTerminal` **将会**拥有一个内存中的 `EscapeWriter`、一个模拟的 `EventStream` 以及一个 `Buffer`，从而通过向其输入事件并运行帧周期来确定性地复现真实终端循环。目前并不存在 `core.term.testing` 模块——整个 `core/term` 仅包含 `app`、`event`、`layout`、`raw`、`render`、`style` 和 `widget`。
 
 ### 确定性异步测试 {#deterministic-async}
 
-为了测试 `Command.Async`，可以将运行时的执行器替换为手动执行器：
-
-```verum
-// 仅展示形态 —— `ManualRuntime` 和 `block_on_with_fake_clock` 同样不存在。
-let mut rt = ManualRuntime.new();
-let (done_rx, result) = rt.block_on_with_fake_clock(
-    run_async(my_model),
-    |events| {
-        events.push(Msg.Tick(Instant.from_nanos(0)));
-        events.push(Msg.Tick(Instant.from_nanos(0) + Duration.from_secs(1)));
-    },
-);
-```
-
-这样的 `ManualRuntime` **绝不会**调度真实定时器，且 `sleep(d)` **会**立即返回并将模拟时钟推进 `d`。这里的时态非常重要：目前 `core/` 中尚未实现这些功能。
+由于 `core.term.app` 不提供手动执行器或虚拟时钟执行器，请通过对 `update` 返回的 `Command` 值（`Command.Async`、`Command.Tick`、`Command.Batch`、`Command.Sequence`）进行断言，并直接测试底层的 `AppFuture<Msg>` 或辅助函数来验证异步与定时行为。
 
 ## 该测什么，该跳过什么 {#what-to-test-what-to-skip}
 
@@ -126,14 +110,14 @@ let (done_rx, result) = rt.block_on_with_fake_clock(
 
 * `update` 中每一条 `Msg` → 状态转移（正常路径 + 边界情况）。
 * 每种关键模型形态（空状态、加载中、错误、已填充数据）下的 `view`。
-* 命令路由：确保正确的 `Msg` 携带着正确的输入返回 `Command.task`。
-* 按键分发器：将组合键映射到对应的 `Msg`。
+* 命令路由：确保正确的 `Msg` 返回 `task(...)`（`Command.Async`）以及 `core.term.app.command` 中的其他命令构造器。
+* 按键分发器：通过 `handle_event` 将 `Event` / `KeyEvent` 输入映射到对应的 `Msg`。
 
 不要测试：
 
 * 运行时自身的事件循环（信任框架即可）。
 * 精确的转义序列字节输出（差异算法未来可能会调整）。
-* 依赖真实时钟的计时行为。目前没有可用的虚拟时钟——`ManualRuntime` 只是上文勾勒的设计形态，而非当前可引用的类型——因此请直接针对你的 `update` **返回的** `Command`（`Command.Async`、`Command.Tick`）做断言，将实际等待交给运行时处理。该检查是纯函数级别的，恰好能捕获错误的状态转移；而真正执行休眠（sleep）的测试并不会额外捕获更多问题。
+* 依赖真实时钟的计时行为。请针对你的 `update` 返回的 `Command`（`Command.Async`、`Command.Tick`）做断言，将实际等待交给运行时处理。该检查是纯函数级别的，无需休眠即可捕获错误的状态转移。
 
 ## CI 快照 {#ci-snapshots}
 

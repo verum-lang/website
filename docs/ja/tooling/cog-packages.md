@@ -4,7 +4,7 @@ title: Cog パッケージ
 description: "Verum ドキュメント：Cog パッケージ。"
 locale: "ja"
 canonicalId: "tooling/cog-packages"
-canonicalSha256: "10c4d77905c52e6f"
+canonicalSha256: "3046a8f5ae2c660b"
 slug: "/ja/docs/tooling/cog-packages"
 ---
 
@@ -72,9 +72,10 @@ SHA-256 ダイジェストを計算し、公開メタデータとサイズ制限
 アーカイブ作成時には、tar ストリームの完了、gzip ストリームの完了、および最終出力のフラッシュが検証されます。
 これらの段階のいずれかでエラーが発生すると、ドライラン中を含め、アップロード前にコマンドが失敗します。
 
-実際のアップロードでは `VERUM_REGISTRY_TOKEN` またはパッケージコマンドの認証情報ファイルを読み込み、
+実際のアップロードでは `VERUM_REGISTRY_TOKEN` または認証情報ファイル
+（`<config_dir>/verum/credentials` 内の `token = "..."` 行）を読み込み、
 ベアラ認証付きのリクエストを送信します。トークンはシェルまたは CI のシークレット設定から渡してください。
-パッケージコマンドにログイン用のサブコマンドはありません。
+CLI に `login` サブコマンドはありません。
 
 未コミットの変更がある Git 作業ツリーからの公開は、`--allow-dirty` を指定しない限り拒否されます。
 ドライランはダーティな作業ツリーでも許可されます。コンパイル、テスト、リント、および以前のリリースとの互換性チェックは
@@ -113,6 +114,7 @@ LICENSE            # 存在する場合は最初に見つかった LICENSE バ�
 ```
 
 レガシーな小文字ファイル名を使用しているプロジェクトを含め、マニフェストのエントリ名は常に `Verum.toml` です。
+`src/` 内またはアーカイブ対象ルートエントリにおけるシンボリックリンクおよび通常ファイル以外のエントリは拒否されます。
 コンパイル済みバイトコード、生成された API ドキュメント、および証明証明書はこのコマンドでは生成されません。
 
 公開メタデータには、識別情報、記述フィールド、依存関係、フィーチャー、および正確なアーカイブバイト列の
@@ -204,8 +206,13 @@ verum deps list --tree
 verum tree --duplicates --depth 3
 ```
 
-`deps add` および `deps remove` は、`--dev` または `--build` を受け付けて対象の依存関係テーブルを選択します。
-`deps update` はオプションで 1 つのパッケージ名を受け付けます。これらのコマンドには `--require-verification` フラグはありません。
+`deps add` は `--version`（省略時は `"*"` が既定値）および `[dependencies]` の代わりに
+`[dev_dependencies]` または `[build_dependencies]` を選択する `--dev` / `--build` を受け付けます。
+`deps remove` は `--dev` または `--build` 指定時は選択されたテーブルのみから削除し、
+いずれも指定しない場合は 3 つのテーブルすべてから削除します。`deps list` は `[dependencies]` と
+`[dev_dependencies]` を出力します（`[build_dependencies]` は対象外）。`deps update` は
+`[dependencies]` に対して動作し、オプションで 1 つのパッケージ名を受け付けます。
+これらのコマンドには `--require-verification` フラグはありません。
 
 `deps update` には成功するバージョンインデックスレスポンスが必須です。ネットワークや HTTP の失敗、
 不正な形式のレスポンス、およびヤンク（yank）されていない一致バージョンの欠如はエラーであり、依存関係が最新であることを

@@ -4,7 +4,7 @@ title: "Lokale Cog-Manifest-Registry"
 description: "Verum-Dokumentation: Lokale Cog-Manifest-Registry."
 locale: "de"
 canonicalId: "tooling/cog-registry"
-canonicalSha256: "78034f1668ecd58f"
+canonicalSha256: "29eab14c593812a7"
 slug: "/de/docs/tooling/cog-registry"
 ---
 
@@ -70,7 +70,8 @@ Verzeichnis an, falls es noch nicht existiert — auch bei `lookup`- und `mirror
 `--registry-id` ist standardmäßig `local`. Es beschriftet die lokale Registry; es
 wählt keinen Netzwerkdienst aus, authentifiziert keinen Herausgeber und ändert nicht
 den Speicherpfad. Manifeste werden unter `<root>/<sanitized-name>/<version>.json`
-gespeichert.
+gespeichert, wobei Zeichen außerhalb von ASCII-alphanumerischen Zeichen, `.`, `-`
+und `_` durch `_` ersetzt werden.
 
 `--version` erwartet `major.minor.patch` mit einem optionalen nicht-leeren
 `-prerelease`-Suffix. Die drei numerischen Komponenten müssen in vorzeichenlose
@@ -281,8 +282,8 @@ Bibliotheks-APIs; die obigen CLI-Befehle aktivieren diese Prüfungen nicht.
 
 - [Cog-Pakete](/de/docs/tooling/cog-packages) beschreibt Befehle für Quellpakete und
   Projektabhängigkeiten.
-- [SMT-Zertifikats-Replay](/de/docs/tooling/cert-replay) dokumentiert separate
-  Zertifikatswerkzeuge; der lokale Manifestkatalog ruft sie nicht auf.
+- [SMT-Zertifikatsinspektion](/de/docs/tooling/cert-replay) dokumentiert separate
+  Zertifikatsinspektionswerkzeuge; der lokale Manifestkatalog ruft sie nicht auf.
 - Die [CLI-Handler](https://github.com/verum-lang/verum/blob/main/crates/verum_cli/src/commands/cog_registry.rs)
   definieren Befehlsvalidierung, Ausgabe und Exit-Verhalten.
 - Die [Registry-Bibliothek](https://github.com/verum-lang/verum/blob/main/crates/verum_verification/src/cog_registry.rs)

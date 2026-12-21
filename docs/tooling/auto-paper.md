@@ -6,31 +6,29 @@ description: "Verum documentation: Auto-paper generator."
 
 # `verum doc-render` — Auto-paper documentation generator
 
-A Verum corpus IS a formal proof AND a paper draft.  Pre-this-tool
-a project had to maintain `paper.tex` alongside the `.vr` corpus —
-two sources of truth, manual sync risk across the formal proof + the
-human prose.  **`verum doc-render` makes the corpus the single
-source of truth**: it walks every public `@theorem` / `@lemma` /
-`@corollary` / `@axiom` declaration, projects it into a typed
-record, and emits Markdown / LaTeX / HTML directly from your `.vr`
-files.
+A Verum corpus serves as both a formal proof and a paper draft.
+**`verum doc-render` makes the `.vr` corpus the single source of truth**:
+it walks every `theorem`, `lemma`, `corollary`, and `axiom` declaration
+in the project (or only `public` declarations with `--public`), projects
+each item into a typed `DocItem`, and emits Markdown, LaTeX, or HTML
+directly from your `.vr` files.
 
 ## What you get
 
-- **LaTeX** — paper draft compatible with arXiv / Zenodo
-  templates.  Each declaration uses the canonical
+- **LaTeX** — paper draft body compatible with arXiv / Zenodo
+  templates. Each declaration uses the canonical
   `theorem` / `lemma` / `corollary` / `axiom` environment with a
-  cross-referenceable `\label`.  Axioms emit no `\begin{proof}`.
+  cross-referenceable `\label`. Axioms emit no `\begin{proof}`.
 - **Markdown** — CommonMark-friendly web output with a top-of-page
-  TOC, anchor IDs, numbered proof-step lists, and inline
+  TOC, anchor IDs, numbered proof-step lists, and optional
   closure-hash callouts.
 - **HTML** — semantic `<article class="verum-item verum-{kind}">`
   per declaration, with anchor IDs and a top-level navigation.
   Drop into a static-site generator.
-- **DOT / JSON citation graph** — every theorem's transitive
-  citation closure as a Graphviz digraph (or edge-list JSON).
-- **Broken-cross-reference audit** — CI gate that fails non-zero on
-  any dangling `apply X;` / `\ref{X}` target.
+- **DOT / JSON citation graph** — every declaration's citation edges
+  as a Graphviz digraph (or edge-list JSON).
+- **Broken-cross-reference audit** — CI gate that validates corpus
+  citations and exits non-zero on any dangling reference.
 
 ## Subcommand reference
 
@@ -92,7 +90,7 @@ theorem yoneda_full_faithful(...)
 2. `apply yoneda_lemma`
 3. `auto`
 
-**Cites:** [`yoneda_lemma`](#ref:yoneda_lemma)
+**Cites:** [`yoneda_lemma`](#ref-yoneda-lemma)
 
 **Framework citations:**
 
@@ -107,7 +105,7 @@ LaTeX output for the same item:
 
 ```latex
 \begin{theorem}[yoneda\_full\_faithful]
-\label{theorem:yoneda_full_faithful}
+\label{theorem:yoneda\_full\_faithful}
 The Yoneda embedding ...
 
 \(\text{forall (X Y: C). hom(X, Y) ≃ Nat(Y(X), Y(Y))}\)
@@ -123,9 +121,17 @@ The Yoneda embedding ...
 \textit{Closure hash:} \texttt{7b2a90c4...}
 ```
 
-HTML output ships the corresponding `<article>` blocks with
-anchor IDs matching the LaTeX `\label`s and Markdown anchors —
-**stable cross-references work across all three formats**.
+HTML output emits corresponding `<article>` blocks with `id` attributes
+derived from `<kind>:<name>` (Markdown normalizes non-alphanumeric
+characters to `-`, LaTeX escapes underscores in `\label`, and HTML keeps
+`<kind>:<name>`).
+
+In the current CLI projection (`crates/verum_cli/src/commands/doc_render.rs`),
+signatures are formatted as `<kind> <name>(...)`, `requires` / `ensures`
+clauses and up to 50 proof-body lines are projected from the parsed AST,
+`@framework(...)` attributes populate framework citations, and `docstring`,
+`closure_hash`, and `source_line` default to empty / `None` / `1` unless
+supplied on `DocItem` through the `verum_verification::doc_render` library API.
 
 ### `graph`
 
@@ -170,9 +176,14 @@ tooling:
 
 ### `check-refs`
 
-Audits broken citations: every `apply X;` in a proof body whose
-`X` doesn't resolve to another corpus item is a dangling
-reference.  CI-friendly: non-zero exit on any broken citation.
+Validates cross-references across the corpus using
+`DocCorpus::validate_cross_refs`: any citation target that does not match
+another corpus item is reported as broken and exits non-zero. Note that
+when the CLI builds a corpus from `.vr` files, its two-pass AST collector
+filters proof citations against the projected corpus allowlist; callers
+that construct or deserialize `DocCorpus` directly via
+`verum_verification::doc_render` can also validate arbitrary citation
+lists.
 
 ```bash
 $ verum doc-render check-refs
@@ -199,10 +210,9 @@ JSON output:
 
 ## Reproducibility envelope
 
-Every rendered statement carries an optional **closure hash** —
-the same hash the
-[`cache-closure`](/docs/tooling/incremental-cache) cache uses.
-Readers of the rendered paper can run:
+Every `DocItem` carries an optional **closure hash** (`closure_hash`) —
+the same hash format used by [`verum cache-closure`](/docs/tooling/incremental-cache).
+When populated on rendered items, readers of the rendered paper can run:
 
 ```bash
 verum cache-closure decide yoneda_full_faithful \
@@ -211,42 +221,49 @@ verum cache-closure decide yoneda_full_faithful \
     --cite framework_lurie_htt
 ```
 
-…to confirm the statement they're reading is the statement that
-was kernel-checked.  This eliminates the LaTeX / Verum
-dual-source risk: there is no possible drift between the
-rendered claim and the kernel artefact, because both come from
-the same fingerprint.
+to check the statement against a local closure cache. The CLI's
+`verum doc-render render` projection currently leaves `closure_hash`
+unset (`None`); populate `DocItem.closure_hash` via
+`verum_verification::doc_render` when embedding closure hashes in
+rendered output.
 
 ## Citation extraction
 
-The renderer extracts citations from proof bodies via name-shape
-matching:
+Citation extraction runs in two passes over the parsed AST:
 
-- Identifiers ending in `_lemma`, `_thm`, `_theorem`, `_axiom`.
-- Identifiers starting with `lemma_`, `thm_`.
+1. **Allowlist construction** (`build_citation_allowlist`) — collects
+   the bare name of every projected `theorem`, `lemma`, `corollary`, and
+   `axiom` in the corpus (subject to `--public` if enabled).
+2. **AST proof walk** (`collect_proof_citations`) — visits each proof
+   body across tactic positions (`apply`, `rewrite`, `exact`, `simp`,
+   `auto with [...]`, `unfold`, structured `have`/`show`/`suffices`/
+   `calc`/`cases` steps, and expressions), projects qualified paths to
+   their final segment, filters against the corpus allowlist, and drops
+   self-citations.
 
-False negatives are acceptable (the citation graph under-counts
-rather than over-counts).  False positives surface as broken refs
-in the validator (non-resolving names).  This means the convention
-of *naming your lemmas with a recognisable suffix or prefix* is
-worth following — your proofs auto-document themselves.
+Because extraction operates on the typed AST rather than identifier
+naming heuristics, declarations do not need special prefixes or suffixes
+to appear in the citation graph.
 
 ## Visibility filtering
 
-`--public` is the most common production option: it restricts
-output to declarations marked `public`.  Project-internal lemmas
-remain in the corpus (your IDE still sees them) but don't appear
-in the published paper.
+`--public` restricts output to declarations marked `public`.
+Project-internal lemmas remain in the corpus (your IDE still sees them)
+but do not appear in the published paper.
 
 ```verum
-public theorem yoneda_full_faithful(...)
-    ensures /* ... */
-    proof by /* ... */;
+public theorem add_comm(a: Int, b: Int)
+    ensures a + b == b + a
+{
+    proof by omega
+}
 
-// Internal helper, not exported to the paper draft.
-lemma yoneda_internal_step(...)
-    ensures /* ... */
-    proof by /* ... */;
+// Internal helper, excluded when --public is passed.
+lemma add_zero_right(a: Int)
+    ensures a + 0 == a
+{
+    proof by omega
+}
 ```
 
 ## Typical CI workflow
@@ -262,15 +279,14 @@ verum doc-render graph  --format dot   --public | dot -Tsvg -opaper/figs/citatio
 ```
 
 The release workflow can be wired into the same job that runs
-`verum verify --closure-cache` so every CI run produces a
-re-checked paper draft.
+`verum verify --closure-cache` so every CI run verifies the corpus
+before regenerating rendered outputs.
 
 ## Cross-references
 
-- **[Tactic catalogue](/docs/tooling/tactic-catalogue)** — every
-  combinator carries a stable `doc_anchor`; the renderer uses
-  these for cross-format-stable hyperlinks when proof steps are
-  embedded.
+- **[Tactic catalogue](/docs/tooling/tactic-catalogue)** — reference for
+  tactic combinators used inside proof bodies (the default renderer emits
+  proof steps as plain code items).
 - **[Incremental cache](/docs/tooling/incremental-cache)** — the
   closure-hash that powers the reproducibility envelope.
 - **[Verification → proof corpora](/docs/verification/proof-corpora)**

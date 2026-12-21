@@ -4,7 +4,7 @@ title: "TUI アプリケーションのテスト"
 description: "`update` の単体テスト、`view` のスナップショットテスト、および仮想ターミナルを用いた結合テスト。"
 locale: "ja"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "1ca0ea433fcdc824"
+canonicalSha256: "800d6be12a655feb"
 slug: "/ja/docs/stdlib/term/guides/testing-tui"
 ---
 
@@ -73,53 +73,36 @@ fn counter_renders_expected_frame() {
 
 ## 3. 仮想ターミナルを用いた結合テスト {#3-integration-tests-with-a-virtual-terminal}
 
-:::caution{title="未提供"}
-このセクションの機能はいずれも実装されていません。`VirtualTerminal`、`ManualRuntime`、`type_keys`、`expect_row`、`run_one_frame`、および `block_on_with_fake_clock` は `core/` に存在しません。この提案段階のテストサーフェスに対するソース検索結果は次のとおりです。
-
-```
-grep -rlE 'VirtualTerminal|ManualRuntime|type_keys|expect_row|\
-run_one_frame|block_on_with_fake_clock' core/ --include='*.vr' | wc -l   # 0
-```
-
-以下のコードはそうしたテストハーネスの想定インターフェースを示すものです。現時点では第 1 層と第 2 層がすべてですが、`update` が純粋であり、`view` が自前で所有する `Buffer` に描画するため、見た目以上に広い範囲をカバーできます。
+:::caution{title="仮想ターミナルハーネスはありません"}
+`core.term` は 7 つのサブモジュール（`raw`、`event`、`style`、`render`、`layout`、`widget`、`app`）を提供します。`core.term.testing` モジュール、仮想ターミナルハーネス、およびフェイククロック付き非同期エグゼキュータは同梱されていません。
 :::
 
-イベント → Msg → 描画という実際の往復処理をテストするには、モックターミナルを駆動します。
+イベント → `Msg` → 描画という複数ステップの往復処理をインメモリでテストするには、`KeyEvent.press` で `Event` 値を直接構築し（または `core.term.event` の `InputParser` で生バイト列をデコードし）、それらを `handle_event` と `update` に渡して、得られたモデルを `Buffer` に描画します。
 
 ```verum
-// イメージのみ — これらの名前はいずれも存在しません。上記の警告を参照してください。
-let mut vt = VirtualTerminal.new(80, 24);
-let mut app = MyModel.new();
+mount core.term.event.{Event, KeyCode, KeyEvent};
+mount core.term.layout.Rect;
+mount core.term.render.Buffer;
 
-vt.type_keys("hello\n");
-vt.run_one_frame(&mut app);
-vt.expect_row(0).contains("Hello, hello!");
+@test
+fn key_event_updates_and_renders_buffer() {
+    let mut m = CounterModel { count: 0 };
+    let ev = Event.Key(KeyEvent.press(KeyCode.Up));
+    if let Maybe.Some(msg) = m.handle_event(ev) {
+        let cmd = m.update(msg);
+        assert(cmd.is_noop());
+    }
+    assert_eq(m.count, 1);
 
-vt.paste("pasted text");
-vt.run_one_frame(&mut app);
-vt.expect_row(1).contains("pasted text");
+    let mut buf = Buffer.new(30, 5);
+    m.widget().render(Rect.new(0, 0, 30, 5), &mut buf);
+    assert_eq(buf.to_lines()[0], "╭─ Counter: 1 ──────────────╮");
+}
 ```
-
-このような `VirtualTerminal` は、インメモリの `EscapeWriter`、フェイクの `EventStream`、および `Buffer` を所有し、イベントを供給してティックを実行することで実際のターミナルループを決定論的に再現する**想定**です。現在、`core.term.testing` モジュールは存在しません。`core/term` の全体構成は `app`、`event`、`layout`、`raw`、`render`、`style`、および `widget` のみです。
 
 ### 決定論的非同期処理 {#deterministic-async}
 
-`Command.Async` をテストするには、ランタイムのエグゼキュータを手動のエグゼキュータに置き換えます。
-
-```verum
-// イメージのみ — `ManualRuntime` と `block_on_with_fake_clock` も
-// 存在しません。
-let mut rt = ManualRuntime.new();
-let (done_rx, result) = rt.block_on_with_fake_clock(
-    run_async(my_model),
-    |events| {
-        events.push(Msg.Tick(Instant.from_nanos(0)));
-        events.push(Msg.Tick(Instant.from_nanos(0) + Duration.from_secs(1)));
-    },
-);
-```
-
-このような `ManualRuntime` は実際のタイマーを一切スケジュールせず、`sleep(d)` はシミュレートされたクロックを `d` だけ進めて即座に返る**想定**です。時制が重要であり、現在の `core/` にはこれを実現する機能はありません。
+`core.term.app` は手動エグゼキュータやフェイククロックエグゼキュータを提供していないため、非同期およびタイマー駆動の振る舞いは、`update` が返す `Command` 値（`Command.Async`、`Command.Tick`、`Command.Batch`、`Command.Sequence`）をアサートし、基盤となる `AppFuture<Msg>` やヘルパー関数を直接テストすることで検証します。
 
 ## テストすべき項目、スキップすべき項目 {#what-to-test-what-to-skip}
 
@@ -127,14 +110,14 @@ let (done_rx, result) = rt.block_on_with_fake_clock(
 
 * `update` におけるすべての `Msg` → 状態遷移（正常系とエッジケース）。
 * モデルの主要な各状態（空、読み込み中、エラー、データあり）に対する `view`。
-* コマンドのルーティング: 適切な `Msg` に対して適切な入力で `Command.task` が返されることの確認。
-* キーディスパッチャ: キーの組み合わせから `Msg` へのマッピング。
+* コマンドのルーティング: 適切な `Msg` から `task(...)`（`Command.Async`）や `core.term.app.command` の各種コマンドビルダーが返されることの確認。
+* キーディスパッチャ: `handle_event` を通じた `Event` / `KeyEvent` 入力から `Msg` へのマッピング。
 
 テストしなくてよい項目:
 
 * ランタイムのイベントループ自体（フレームワークの動作を信頼します）。
 * エスケープシーケンスの厳密なバイト出力（差分アルゴリズムは変更される可能性があるため）。
-* 実際のクロックを用いたタイミング依存の振る舞い。使用できるフェイククロックは存在せず、`ManualRuntime` は上記で示した構想に過ぎない型であり、コード上で指定できる型ではありません。したがって、`update` が**返す** `Command`（`Command.Async`、`Command.Tick`）をアサートし、待機処理はランタイムに委ねてください。この検証は純粋であり、誤った状態遷移を的確に検出できます。実際にスリープするテストを書いても、それ以上の検証にはなりません。
+* 実際のクロックを用いたタイミング依存の振る舞い。`update` が返す `Command`（`Command.Async`、`Command.Tick`）をアサートし、待機処理はランタイムに委ねてください。この検証は純粋であり、スリープせずに誤った状態遷移を検出できます。
 
 ## CI スナップショット {#ci-snapshots}
 

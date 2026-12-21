@@ -4,7 +4,7 @@ title: Registro local de manifiestos cog
 description: "Documentación de Verum: Registro local de manifiestos cog."
 locale: "es"
 canonicalId: "tooling/cog-registry"
-canonicalSha256: "78034f1668ecd58f"
+canonicalSha256: "29eab14c593812a7"
 slug: "/es/docs/tooling/cog-registry"
 ---
 
@@ -65,7 +65,8 @@ incluyendo para los comandos `lookup` y `mirror`.
 
 `--registry-id` tiene como valor predeterminado `local`. Etiqueta el registro local; no
 selecciona un servicio de red, no autentica a un publicador ni cambia la ruta de almacenamiento.
-Los manifiestos se almacenan bajo `<root>/<sanitized-name>/<version>.json`.
+Los manifiestos se almacenan bajo `<root>/<sanitized-name>/<version>.json`, donde
+los caracteres distintos de alfanuméricos ASCII, `.`, `-` y `_` se reemplazan por `_`.
 
 `--version` acepta `major.minor.patch` con un sufijo opcional no vacío `-prerelease`.
 Los tres componentes numéricos deben caber en enteros sin signo de 32 bits. Estos
@@ -269,8 +270,8 @@ los comandos de la CLI anteriores no habilitan esas comprobaciones.
 
 - [Paquetes cog](/es/docs/tooling/cog-packages) describe los comandos de paquetes fuente y las
   dependencias de proyecto.
-- [Reproducción de certificados SMT](/es/docs/tooling/cert-replay) documenta herramientas de certificados
-  independientes; el catálogo local de manifiestos no las invoca.
+- [Inspección de certificados SMT](/es/docs/tooling/cert-replay) documenta herramientas
+  independientes de inspección de certificados; el catálogo local de manifiestos no las invoca.
 - Los [manejadores de la CLI](https://github.com/verum-lang/verum/blob/main/crates/verum_cli/src/commands/cog_registry.rs)
   definen la validación de comandos, la salida y el comportamiento de códigos de salida.
 - La [biblioteca del registro](https://github.com/verum-lang/verum/blob/main/crates/verum_verification/src/cog_registry.rs)

@@ -6,7 +6,7 @@ status: regression-only
 slug: "/uk/docs/stdlib/money"
 locale: "uk"
 canonicalId: "stdlib/money"
-canonicalSha256: "87a0e29eb22f6840"
+canonicalSha256: "e475893ef2a9ae7b"
 ---
 
 # `core.money` {#core-money}
@@ -15,7 +15,7 @@ canonicalSha256: "87a0e29eb22f6840"
 
 ## Валюта {#currency}
 
-`Currency.code()` позичає код валюти як `&Text`. `Currency.minor_units()` повертає її десяткову точність як `Int`. Використовуйте наведені нижче попередньо визначені фабрики або викликайте `Currency.new(code, minor_units)` для власного дескриптора.
+`Currency.code()` позичає код валюти як `&Text`. `Currency.minor_units()` повертає її десяткову точність як `Int`. `Currency.eq(&other)` (і `==`) порівнює лише ISO-коди. Використовуйте наведені нижче попередньо визначені фабрики або викликайте `Currency.new(code, minor_units)` для власного дескриптора. `core.money` реекспортує `Currency`, усі 25 попередньо визначених фабрик, `Money` та `MoneyError` у корені модуля.
 
 ### Попередньо визначені валюти {#predefined-currencies}
 
@@ -29,11 +29,11 @@ canonicalSha256: "87a0e29eb22f6840"
 
 `Money.from_minor_units(units, currency)` приймає знакову кількість розмінних одиниць типу `BigInt`. `Money.zero(currency)` конструює нуль із тим самим масштабом. Обидва методи повертають `Result<Money, MoneyError>`. Якщо власна валюта запитує масштаб поза межами `0..=1024`, повертається помилка `MoneyError.Underlying` із `BigDecimalError.ScaleOutOfRange` та запитаним масштабом.
 
-`Money.from_amount(amount, currency)` приймає наявний `BigDecimal` і перевіряє, чи збігається його масштаб із `currency.minor_units()`. Невідповідність повертає `MoneyError.ScaleMismatch` з очікуваним і фактичним масштабами. `money.amount()` позичає точну суму для інспектування.
+`Money.from_amount(amount, currency)` приймає наявний `BigDecimal` і перевіряє, чи збігається його масштаб із `currency.minor_units()`. Невідповідність повертає `MoneyError.ScaleMismatch` з очікуваним і фактичним масштабами. `money.amount()` позичає точну суму для інспектування. Методи `is_zero()`, `is_negative()`, `is_positive()`, `abs()`, `neg()` та `to_text()` (форматує `"<amount> <CODE>"`) працюють на будь-якому значенні `Money` без помилок.
 
 ## Арифметика та поділ {#arithmetic-and-splitting}
 
-`add`, `sub` і `compare` вимагають збігу кодів валют і точності розмінних одиниць. Різні коди дають `MoneyError.CurrencyMismatch`. Дескриптори з однаковим кодом, але різною точністю дають `MoneyError.ScaleMismatch`. Для конвертації валют сторона виклику надає обмінний курс.
+`add`, `sub`, `compare`, а також допоміжні порівняння `eq`, `lt`, `gt`, `le` і `ge` вимагають збігу кодів валют і точності розмінних одиниць. Різні коди дають `MoneyError.CurrencyMismatch`. Дескриптори з однаковим кодом, але різною точністю дають `MoneyError.ScaleMismatch`. Для конвертації валют сторона виклику надає обмінний курс.
 
 `mul_scalar` і `div_scalar` приймають `BigDecimal` та `RoundingMode`. Вони округлюють результат до точності валюти. Ділення на нуль дає `MoneyError.DivByZero`.
 

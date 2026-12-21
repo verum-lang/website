@@ -6,7 +6,7 @@ status: regression-only
 slug: "/ja/docs/stdlib/money"
 locale: "ja"
 canonicalId: "stdlib/money"
-canonicalSha256: "87a0e29eb22f6840"
+canonicalSha256: "e475893ef2a9ae7b"
 ---
 
 # `core.money` {#core-money}
@@ -15,7 +15,7 @@ canonicalSha256: "87a0e29eb22f6840"
 
 ## Currency {#currency}
 
-`Currency.code()` は通貨コードを `&Text` として借用します。`Currency.minor_units()` はその十進精度を `Int` として返します。下記の定義済みファクトリを使用するか、カスタム通貨記述子を作成するには `Currency.new(code, minor_units)` を呼び出してください。
+`Currency.code()` は通貨コードを `&Text` として借用します。`Currency.minor_units()` はその十進精度を `Int` として返します。`Currency.eq(&other)`（および `==`）は ISO コードのみを比較します。下記の定義済みファクトリを使用するか、カスタム通貨記述子を作成するには `Currency.new(code, minor_units)` を呼び出してください。`core.money` はモジュールルートで `Currency`、25 個すべての定義済みファクトリ、`Money`、および `MoneyError` を再エクスポートします。
 
 ### 定義済み通貨 {#predefined-currencies}
 
@@ -29,11 +29,11 @@ canonicalSha256: "87a0e29eb22f6840"
 
 `Money.from_minor_units(units, currency)` は最小単位の符号付きカウントである `BigInt` を受け取ります。`Money.zero(currency)` は同じスケールでゼロを構築します。どちらも `Result<Money, MoneyError>` を返します。カスタム通貨で `0..=1024` の範囲外のスケールが要求された場合、エラーは `BigDecimalError.ScaleOutOfRange` と要求されたスケールを保持する `MoneyError.Underlying` になります。
 
-`Money.from_amount(amount, currency)` は既存の `BigDecimal` を受け取り、そのスケールが `currency.minor_units()` と一致するかを検査します。不一致の場合は、期待されるスケールと実際のスケールを伴う `MoneyError.ScaleMismatch` を返します。`money.amount()` は検査のために正確な金額を借用します。
+`Money.from_amount(amount, currency)` は既存の `BigDecimal` を受け取り、そのスケールが `currency.minor_units()` と一致するかを検査します。不一致の場合は、期待されるスケールと実際のスケールを伴う `MoneyError.ScaleMismatch` を返します。`money.amount()` は検査のために正確な金額を借用します。`is_zero()`、`is_negative()`、`is_positive()`、`abs()`、`neg()`、および `to_text()`（`"<amount> <CODE>"` 形式で整形）は任意の `Money` 値に対して失敗することなく動作します。
 
 ## 算術演算と分割 {#arithmetic-and-splitting}
 
-`add`、`sub`、および `compare` では、通貨コードと最小単位精度が一致している必要があります。コードが異なる場合は `MoneyError.CurrencyMismatch` になります。同じコードで精度が異なる記述子の場合は `MoneyError.ScaleMismatch` になります。通貨換算を行う場合は、呼び出し元が為替レートを指定します。
+`add`、`sub`、`compare`、および比較ヘルパー `eq`、`lt`、`gt`、`le`、`ge` では、通貨コードと最小単位精度が一致している必要があります。コードが異なる場合は `MoneyError.CurrencyMismatch` になります。同じコードで精度が異なる記述子の場合は `MoneyError.ScaleMismatch` になります。通貨換算を行う場合は、呼び出し元が為替レートを指定します。
 
 `mul_scalar` と `div_scalar` は `BigDecimal` と `RoundingMode` を受け取ります。これらは結果を通貨の精度へ丸めます。ゼロ除算は `MoneyError.DivByZero` になります。
 

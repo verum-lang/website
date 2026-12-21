@@ -4,7 +4,7 @@ title: "TUI-Apps testen"
 description: "Unit-Tests für `update`, Snapshot-Tests für `view` und Integrationstests mit einem virtuellen Terminal."
 locale: "de"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "1ca0ea433fcdc824"
+canonicalSha256: "800d6be12a655feb"
 slug: "/de/docs/stdlib/term/guides/testing-tui"
 ---
 
@@ -88,68 +88,45 @@ Schreib-und-Diff-Ablauf für Sie.
 
 ## 3. Integrationstests mit einem virtuellen Terminal {#3-integration-tests-with-a-virtual-terminal}
 
-:::caution{title="Nicht ausgeliefert"}
-Nichts aus diesem Abschnitt existiert. `VirtualTerminal`, `ManualRuntime`,
-`type_keys`, `expect_row`, `run_one_frame` und
-`block_on_with_fake_clock` sind in `core/` nicht vorhanden. Die Quellcode-Suche
-nach dieser vorgeschlagenen Testoberfläche lautet:
-
-```
-grep -rlE 'VirtualTerminal|ManualRuntime|type_keys|expect_row|\
-run_one_frame|block_on_with_fake_clock' core/ --include='*.vr' | wc -l   # 0
-```
-
-Die folgende Darstellung zeigt, wie eine solche Testumgebung aussehen würde;
-heute bilden die Schichten 1 und 2 die gesamte Lösung, und sie decken mehr ab,
-als es zunächst scheint, da `update` rein ist und `view` in einen `Buffer`
-rendert, den Sie selbst besitzen.
+:::caution{title="Kein virtueller Terminal-Harness"}
+`core.term` stellt sieben Untermodule bereit (`raw`, `event`, `style`, `render`,
+`layout`, `widget` und `app`). Es liefert kein Modul `core.term.testing`, keinen
+virtuellen Terminal-Harness und keinen Async-Executor mit simulierter Uhr aus.
 :::
 
-Für Tests, die echte Durchläufe von Event → Msg → Render benötigen, steuern Sie
-ein Mock-Terminal an:
+Um mehrstufige Durchläufe von Ereignis → `Msg` → Rendering im Speicher zu testen,
+erstellen Sie `Event`-Werte direkt mit `KeyEvent.press` (oder dekodieren Sie rohe
+Bytesequenzen über `InputParser` aus `core.term.event`), übergeben Sie sie an
+`handle_event` und `update` und rendern Sie das resultierende Modell in einen `Buffer`:
 
 ```verum
-// NUR SKIZZE — keiner dieser Namen existiert; siehe den Warnhinweis oben.
-let mut vt = VirtualTerminal.new(80, 24);
-let mut app = MyModel.new();
+mount core.term.event.{Event, KeyCode, KeyEvent};
+mount core.term.layout.Rect;
+mount core.term.render.Buffer;
 
-vt.type_keys("hello\n");
-vt.run_one_frame(&mut app);
-vt.expect_row(0).contains("Hello, hello!");
+@test
+fn key_event_updates_and_renders_buffer() {
+    let mut m = CounterModel { count: 0 };
+    let ev = Event.Key(KeyEvent.press(KeyCode.Up));
+    if let Maybe.Some(msg) = m.handle_event(ev) {
+        let cmd = m.update(msg);
+        assert(cmd.is_noop());
+    }
+    assert_eq(m.count, 1);
 
-vt.paste("pasted text");
-vt.run_one_frame(&mut app);
-vt.expect_row(1).contains("pasted text");
+    let mut buf = Buffer.new(30, 5);
+    m.widget().render(Rect.new(0, 0, 30, 5), &mut buf);
+    assert_eq(buf.to_lines()[0], "╭─ Counter: 1 ──────────────╮");
+}
 ```
-
-Ein solches `VirtualTerminal` WÜRDE einen In-Memory-`EscapeWriter`, einen
-simulierten `EventStream` und einen `Buffer` besitzen, sodass das Einspeisen von
-Ereignissen und Ausführen von Ticks die echte Terminal-Schleife deterministisch
-reproduziert. Ein Modul `core.term.testing` existiert heute nicht – das
-gesamte `core/term` besteht aus `app`, `event`, `layout`, `raw`, `render`,
-`style` und `widget`.
 
 ### Deterministische Asynchronität {#deterministic-async}
 
-Für Tests von `Command.Async` ersetzen Sie den Executor der Laufzeit durch
-einen manuellen:
-
-```verum
-// NUR SKIZZE — `ManualRuntime` und `block_on_with_fake_clock` existieren
-// ebenfalls nicht.
-let mut rt = ManualRuntime.new();
-let (done_rx, result) = rt.block_on_with_fake_clock(
-    run_async(my_model),
-    |events| {
-        events.push(Msg.Tick(Instant.from_nanos(0)));
-        events.push(Msg.Tick(Instant.from_nanos(0) + Duration.from_secs(1)));
-    },
-);
-```
-
-Eine solche `ManualRuntime` WÜRDE niemals echte Timer planen, und `sleep(d)`
-WÜRDE sofort mit einer um `d` vorgerückten simulierten Uhr zurückkehren. Der
-Konjunktiv ist entscheidend: Nichts in `core/` leistet dies heute.
+Da `core.term.app` keinen manuellen Executor oder Executor mit simulierter Uhr
+bereitstellt, testen Sie asynchrones und zeitgesteuertes Verhalten, indem Sie
+die von `update` zurückgegebenen `Command`-Werte (`Command.Async`, `Command.Tick`,
+`Command.Batch`, `Command.Sequence`) prüfen und das zugrunde liegende
+`AppFuture<Msg>` oder Hilfsfunktionen direkt testen.
 
 ## Was getestet und was übersprungen werden sollte {#what-to-test-what-to-skip}
 
@@ -157,21 +134,20 @@ Testen Sie:
 
 * Jeden Übergang `Msg` → Zustand in `update` (Normalfall + Randfälle).
 * `view` für jede wesentliche Modellform (leer, ladend, Fehler, befüllt).
-* Command-Routing: Stellen Sie sicher, dass `Command.task` bei den richtigen
-  Msgs und mit den richtigen Eingaben zurückgegeben wird.
-* Tasten-Dispatcher: ordnen Sie Tastenkombinationen den passenden Msgs zu.
+* Command-Routing: Stellen Sie sicher, dass `task(...)` (`Command.Async`) und
+  andere Befehls-Builder aus `core.term.app.command` für die richtigen Msgs
+  zurückgegeben werden.
+* Tasten-Dispatcher: ordnen Sie `Event`- / `KeyEvent`-Eingaben über `handle_event`
+  den passenden Msgs zu.
 
 Testen Sie nicht:
 
 * Die Ereignisschleife der Laufzeit selbst (vertrauen Sie dem Framework).
 * Exakte Byte-Ausgaben von Escape-Sequenzen (der Diff-Algorithmus kann sich ändern).
-* Zeitabhängiges Verhalten mit echten Uhren. Es gibt keine simulierte Uhr, auf
-  die man zurückgreifen könnte – `ManualRuntime` ist die oben skizzierte Form,
-  kein Typ, den Sie benennen können –, prüfen Sie daher auf das `Command`, das
-  Ihr `update` ZURÜCKGIBT (`Command.Async`, `Command.Tick`), und überlassen Sie
-  das Warten der Laufzeit. Diese Prüfung ist rein und deckt einen falschen
-  Übergang zuverlässig auf; ein Test, der tatsächlich schläft, erkennt nichts
-  Zusätzliches.
+* Zeitabhängiges Verhalten mit echten Uhren. Prüfen Sie auf das `Command`, das
+  Ihr `update` zurückgibt (`Command.Async`, `Command.Tick`), und überlassen Sie
+  das Warten der Laufzeit. Diese Prüfung ist rein und erkennt einen falschen
+  Übergang, ohne zu schlafen.
 
 ## CI-Snapshots {#ci-snapshots}
 

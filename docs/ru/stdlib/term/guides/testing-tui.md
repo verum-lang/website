@@ -4,7 +4,7 @@ title: Тестирование TUI-приложений
 description: "Модульные тесты для `update`, тесты снимков для `view` и интеграционные тесты с виртуальным терминалом."
 locale: "ru"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "1ca0ea433fcdc824"
+canonicalSha256: "800d6be12a655feb"
 slug: "/ru/docs/stdlib/term/guides/testing-tui"
 ---
 
@@ -85,66 +85,46 @@ fn counter_renders_expected_frame() {
 
 ## 3. Интеграционные тесты с виртуальным терминалом {#3-integration-tests-with-a-virtual-terminal}
 
-:::caution{title="Не поставляется"}
-Ничего из этого раздела не существует. `VirtualTerminal`, `ManualRuntime`,
-`type_keys`, `expect_row`, `run_one_frame` и `block_on_with_fake_clock`
-отсутствуют в `core/`. Поиск по исходному коду для этой предполагаемой тестовой
-поверхности даёт:
-
-```
-grep -rlE 'VirtualTerminal|ManualRuntime|type_keys|expect_row|\
-run_one_frame|block_on_with_fake_clock' core/ --include='*.vr' | wc -l   # 0
-```
-
-Приведённая ниже форма показывает, как могла бы выглядеть такая тестовая оснастка;
-на сегодняшний день всё сводится к уровням 1 и 2, и они покрывают больше, чем кажется
-на первый взгляд, поскольку `update` — чистая функция, а `view` рендерит в
-принадлежащий вам `Buffer`.
+:::caution{title="Оснастка виртуального терминала отсутствует"}
+`core.term` предоставляет семь подмодулей (`raw`, `event`, `style`, `render`,
+`layout`, `widget` и `app`). Он не поставляет модуль `core.term.testing`,
+оснастку виртуального терминала или асинхронный исполнитель с фиктивными часами.
 :::
 
-Для тестов, которым нужны реальные полные циклы «событие → Msg → рендеринг»,
-используйте фиктивный (mock) терминал:
+Чтобы протестировать многошаговые циклы «событие → `Msg` → рендеринг» в памяти,
+создавайте значения `Event` напрямую с помощью `KeyEvent.press` (или декодируйте
+сырые последовательности байтов через `InputParser` из `core.term.event`),
+передавайте их в `handle_event` и `update`, а полученную модель рендерите в
+`Buffer`:
 
 ```verum
-// ТОЛЬКО НАБРОСОК ФОРМЫ — ни одного из этих имён не существует; см. предупреждение выше.
-let mut vt = VirtualTerminal.new(80, 24);
-let mut app = MyModel.new();
+mount core.term.event.{Event, KeyCode, KeyEvent};
+mount core.term.layout.Rect;
+mount core.term.render.Buffer;
 
-vt.type_keys("hello\n");
-vt.run_one_frame(&mut app);
-vt.expect_row(0).contains("Hello, hello!");
+@test
+fn key_event_updates_and_renders_buffer() {
+    let mut m = CounterModel { count: 0 };
+    let ev = Event.Key(KeyEvent.press(KeyCode.Up));
+    if let Maybe.Some(msg) = m.handle_event(ev) {
+        let cmd = m.update(msg);
+        assert(cmd.is_noop());
+    }
+    assert_eq(m.count, 1);
 
-vt.paste("pasted text");
-vt.run_one_frame(&mut app);
-vt.expect_row(1).contains("pasted text");
+    let mut buf = Buffer.new(30, 5);
+    m.widget().render(Rect.new(0, 0, 30, 5), &mut buf);
+    assert_eq(buf.to_lines()[0], "╭─ Counter: 1 ──────────────╮");
+}
 ```
-
-Такой `VirtualTerminal` ВЛАДЕЛ БЫ размещённым в памяти `EscapeWriter`, фиктивным
-`EventStream` и `Buffer`, чтобы подача событий и запуск тиков детерминированно
-воспроизводили реальный цикл терминала. На сегодняшний день модуля
-`core.term.testing` не существует — весь `core/term` состоит из `app`,
-`event`, `layout`, `raw`, `render`, `style` и `widget`.
 
 ### Детерминированная асинхронность {#deterministic-async}
 
-Для тестов `Command.Async` замените исполнитель среды выполнения на ручной:
-
-```verum
-// ТОЛЬКО НАБРОСОК ФОРМЫ — `ManualRuntime` и `block_on_with_fake_clock` также
-// не существуют.
-let mut rt = ManualRuntime.new();
-let (done_rx, result) = rt.block_on_with_fake_clock(
-    run_async(my_model),
-    |events| {
-        events.push(Msg.Tick(Instant.from_nanos(0)));
-        events.push(Msg.Tick(Instant.from_nanos(0) + Duration.from_secs(1)));
-    },
-);
-```
-
-Такой `ManualRuntime` НИКОГДА не планировал бы реальные таймеры, а `sleep(d)`
-ВОЗВРАЩАЛ бы управление мгновенно, продвигая симулированные часы на `d`. Время
-глагола здесь важно: на сегодняшний день в `core/` ничего подобного нет.
+Поскольку `core.term.app` не предоставляет ручного исполнителя или исполнителя с
+фиктивными часами, тестируйте асинхронное и привязанное ко времени поведение,
+проверяя значения `Command`, возвращаемые из `update` (`Command.Async`,
+`Command.Tick`, `Command.Batch`, `Command.Sequence`), и тестируя лежащий в их
+основе `AppFuture<Msg>` или вспомогательные функции напрямую.
 
 ## Что тестировать, а что пропускать {#what-to-test-what-to-skip}
 
@@ -152,20 +132,19 @@ let (done_rx, result) = rt.block_on_with_fake_clock(
 
 * Каждый переход `Msg` → состояние в `update` (штатный сценарий и граничные случаи).
 * `view` для каждой значимой формы модели (пустая, загрузка, ошибка, заполненная).
-* Маршрутизацию команд: убедитесь, что `Command.task` возвращается из нужных
-  `Msg` и с правильными входными данными.
-* Диспетчеры клавиш: отображение комбинаций клавиш в `Msg`.
+* Маршрутизацию команд: убедитесь, что `task(...)` (`Command.Async`) и другие
+  конструкторы команд из `core.term.app.command` возвращаются из нужных `Msg`.
+* Диспетчеры клавиш: отображение входных `Event` / `KeyEvent` в `Msg` через
+  `handle_event`.
 
 Не тестируйте:
 
 * Сам цикл событий среды выполнения (доверяйте фреймворку).
 * Точный побайтовый вывод escape-последовательностей (алгоритм diff может измениться).
-* Поведение, зависящее от времени, с реальными часами. Под рукой нет фиктивных
-  часов — `ManualRuntime` является лишь формой, описанной выше, а не типом,
-  на который можно сослаться, — поэтому проверяйте `Command`, который
-  ВОЗВРАЩАЕТ ваш `update` (`Command.Async`, `Command.Tick`), а ожидание оставьте
-  среде выполнения. Эта проверка чистая, и именно она отлавливает неверный
-  переход; тест, который действительно вызывает sleep, ничего дополнительного не поймает.
+* Поведение, зависящее от времени, с реальными часами. Проверяйте `Command`,
+  возвращаемый вашим `update` (`Command.Async`, `Command.Tick`), а ожидание
+  оставьте среде выполнения. Эта проверка чистая, и она отлавливает неверный
+  переход без вызова sleep.
 
 ## Снимки в CI {#ci-snapshots}
 

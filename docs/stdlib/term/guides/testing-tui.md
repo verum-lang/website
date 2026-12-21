@@ -80,67 +80,45 @@ file yourself; nothing in the library does the write-then-diff dance.
 
 ## 3. Integration tests with a virtual terminal
 
-:::caution{title="Not shipped"}
-None of this section exists. `VirtualTerminal`, `ManualRuntime`,
-`type_keys`, `expect_row`, `run_one_frame` and
-`block_on_with_fake_clock` are absent from `core/`. The source search
-for this proposed testing surface is:
-
-```
-grep -rlE 'VirtualTerminal|ManualRuntime|type_keys|expect_row|\
-run_one_frame|block_on_with_fake_clock' core/ --include='*.vr' | wc -l   # 0
-```
-
-The shape below is
-what such a harness would look like; today, layers 1 and 2 are the
-whole story, and they cover more than they look like they do because
-`update` is pure and `view` renders into a `Buffer` you own.
+:::caution{title="No virtual terminal harness"}
+`core.term` provides seven submodules (`raw`, `event`, `style`, `render`,
+`layout`, `widget`, and `app`). It does not ship a `core.term.testing`
+module, a virtual terminal harness, or a fake-clock async executor.
 :::
 
-For tests that need real event → Msg → render round-trips, drive a mock
-terminal:
+To test multi-step event → `Msg` → render round-trips in memory, construct
+`Event` values directly with `KeyEvent.press` (or decode raw byte sequences
+through `InputParser` from `core.term.event`), pass them to `handle_event`
+and `update`, and render the resulting model into a `Buffer`:
 
 ```verum
-// SHAPE ONLY — none of these names exists; see the caution above.
-let mut vt = VirtualTerminal.new(80, 24);
-let mut app = MyModel.new();
+mount core.term.event.{Event, KeyCode, KeyEvent};
+mount core.term.layout.Rect;
+mount core.term.render.Buffer;
 
-vt.type_keys("hello\n");
-vt.run_one_frame(&mut app);
-vt.expect_row(0).contains("Hello, hello!");
+@test
+fn key_event_updates_and_renders_buffer() {
+    let mut m = CounterModel { count: 0 };
+    let ev = Event.Key(KeyEvent.press(KeyCode.Up));
+    if let Maybe.Some(msg) = m.handle_event(ev) {
+        let cmd = m.update(msg);
+        assert(cmd.is_noop());
+    }
+    assert_eq(m.count, 1);
 
-vt.paste("pasted text");
-vt.run_one_frame(&mut app);
-vt.expect_row(1).contains("pasted text");
+    let mut buf = Buffer.new(30, 5);
+    m.widget().render(Rect.new(0, 0, 30, 5), &mut buf);
+    assert_eq(buf.to_lines()[0], "╭─ Counter: 1 ──────────────╮");
+}
 ```
-
-Such a `VirtualTerminal` WOULD own an in-memory `EscapeWriter`, a fake
-`EventStream` and a `Buffer`, so that feeding it events and running
-ticks reproduced the real terminal loop deterministically. There is no
-`core.term.testing` module today — the whole of `core/term` is `app`,
-`event`, `layout`, `raw`, `render`, `style` and `widget`.
 
 ### Deterministic async
 
-For tests of `Command.Async`, replace the runtime's executor with a
-manual one:
-
-```verum
-// SHAPE ONLY — `ManualRuntime` and `block_on_with_fake_clock` do not
-// exist either.
-let mut rt = ManualRuntime.new();
-let (done_rx, result) = rt.block_on_with_fake_clock(
-    run_async(my_model),
-    |events| {
-        events.push(Msg.Tick(Instant.from_nanos(0)));
-        events.push(Msg.Tick(Instant.from_nanos(0) + Duration.from_secs(1)));
-    },
-);
-```
-
-Such a `ManualRuntime` WOULD never schedule real timers, and `sleep(d)`
-WOULD return instantly with the simulated clock advanced by `d`. The
-tense matters: nothing in `core/` does this today.
+Because `core.term.app` does not provide a manual or fake-clock executor,
+test asynchronous and timed behavior by asserting on the `Command` values
+that `update` returns (`Command.Async`, `Command.Tick`, `Command.Batch`,
+`Command.Sequence`) and testing the underlying `AppFuture<Msg>` or helper
+functions directly.
 
 ## What to test, what to skip
 
@@ -148,20 +126,18 @@ Test:
 
 * Every `Msg` → state transition in `update` (happy path + edge cases).
 * `view` for each significant model shape (empty, loading, error, populated).
-* Command routing: make sure `Command.task` is returned from the right
-  Msgs and with the right inputs.
-* Key dispatchers: map key combos to Msgs.
+* Command routing: make sure `task(...)` (`Command.Async`) and other command
+  builders from `core.term.app.command` are returned from the right Msgs.
+* Key dispatchers: map `Event` / `KeyEvent` inputs to Msgs via `handle_event`.
 
 Don't test:
 
 * The runtime's event loop itself (trust the framework).
 * Exact escape-sequence byte output (the diff algorithm may change).
-* Timing-dependent behaviour with real clocks. There is no fake clock
-  to reach for — `ManualRuntime` is the shape sketched above, not a
-  type you can name — so assert on the `Command` your `update`
-  RETURNS (`Command.Async`, `Command.Tick`) and leave the waiting to
-  the runtime. That check is pure, and it is the one that catches a
-  wrong transition; a test that actually sleeps catches nothing extra.
+* Timing-dependent behaviour with real clocks. Assert on the `Command`
+  your `update` returns (`Command.Async`, `Command.Tick`) and leave the
+  waiting to the runtime. That check is pure, and it catches a wrong
+  transition without sleeping.
 
 ## CI snapshots
 

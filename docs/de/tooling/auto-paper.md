@@ -4,19 +4,18 @@ title: "Auto-Paper-Generator"
 description: "Verum-Dokumentation: Auto-Paper-Generator."
 locale: "de"
 canonicalId: "tooling/auto-paper"
-canonicalSha256: "c25171b75b70b0e1"
+canonicalSha256: "61ccad16b17c32cf"
 slug: "/de/docs/tooling/auto-paper"
 ---
 
 # `verum doc-render` — Auto-Paper-Dokumentationsgenerator {#verum-doc-render-auto-paper-documentation-generator}
 
-Ein Verum-Korpus IST zugleich ein formaler Beweis UND ein Paper-Entwurf. Vor Einführung dieses Werkzeugs
-musste ein Projekt neben dem `.vr`-Korpus eine separate `paper.tex`-Datei pflegen —
-zwei Informationsquellen (Sources of Truth), mit dem Risiko manueller Synchronisationsfehler zwischen formalem Beweis und
-menschlichem Fließtext. **`verum doc-render` macht den Korpus zur einzigen
-Single Source of Truth**: Es durchläuft jede öffentliche `@theorem`- / `@lemma`- /
-`@corollary`- / `@axiom`-Deklaration, projiziert sie in ein typisiertes
-Record und gibt Markdown / LaTeX / HTML direkt aus Ihren `.vr`-Dateien aus.
+Ein Verum-Korpus dient zugleich als formaler Beweis und als Paper-Entwurf.
+**`verum doc-render` macht den `.vr`-Korpus zur einzigen Single Source of Truth**:
+Es durchläuft jede `theorem`-, `lemma`-, `corollary`- und `axiom`-Deklaration
+im Projekt (oder nur `public`-Deklarationen mit `--public`), projiziert jedes
+Element in ein typisiertes `DocItem` und gibt Markdown, LaTeX oder HTML direkt
+aus Ihren `.vr`-Dateien aus.
 
 ## Was Sie erhalten {#what-you-get}
 
@@ -25,15 +24,16 @@ Record und gibt Markdown / LaTeX / HTML direkt aus Ihren `.vr`-Dateien aus.
   `theorem`- / `lemma`- / `corollary`- / `axiom`-Umgebung mit einem
   querverweisbaren `\label`. Axiome geben kein `\begin{proof}` aus.
 - **Markdown** — CommonMark-kompatible Web-Ausgabe mit einem Inhaltsverzeichnis
-  am Seitenanfang, Anker-IDs, nummerierten Beweisschrittlisten und Inline-Hinweisen
-  auf den Closure-Hash.
+  am Seitenanfang, Anker-IDs, nummerierten Beweisschrittlisten und optionalen
+  Hinweisen auf den Closure-Hash.
 - **HTML** — semantisches `<article class="verum-item verum-{kind}">`
   pro Deklaration, mit Anker-IDs und einer Navigation auf oberster Ebene.
   Direkt einsetzbar in einem Static-Site-Generator.
-- **DOT- / JSON-Zitationsgraph** — der transitive Zitationsabschluss jedes Theorems
-  als Graphviz-Digraph (oder als Kantenliste im JSON-Format).
-- **Prüfung auf defekte Querverweise** — CI-Gate, das bei jedem verwaisten
-  `apply X;`- / `\ref{X}`-Ziel mit einem Exit-Code ungleich null fehlschlägt.
+- **DOT- / JSON-Zitationsgraph** — die Zitationskanten jeder Deklaration als
+  Graphviz-Digraph (oder als Kantenliste im JSON-Format).
+- **Prüfung auf defekte Querverweise** — CI-Gate, das Korpus-Zitationen
+  validiert und bei jeder verwaisten Referenz mit einem Exit-Code ungleich null
+  beendet wird.
 
 ## Befehlsreferenz {#subcommand-reference}
 
@@ -95,7 +95,7 @@ theorem yoneda_full_faithful(...)
 2. `apply yoneda_lemma`
 3. `auto`
 
-**Cites:** [`yoneda_lemma`](#ref:yoneda_lemma)
+**Cites:** [`yoneda_lemma`](#ref-yoneda-lemma)
 
 **Framework citations:**
 
@@ -110,7 +110,7 @@ LaTeX-Ausgabe für denselben Eintrag:
 
 ```latex
 \begin{theorem}[yoneda\_full\_faithful]
-\label{theorem:yoneda_full_faithful}
+\label{theorem:yoneda\_full\_faithful}
 The Yoneda embedding ...
 
 \(\text{forall (X Y: C). hom(X, Y) ≃ Nat(Y(X), Y(Y))}\)
@@ -126,9 +126,18 @@ The Yoneda embedding ...
 \textit{Closure hash:} \texttt{7b2a90c4...}
 ```
 
-Die HTML-Ausgabe liefert die entsprechenden `<article>`-Blöcke mit
-Anker-IDs, die den LaTeX-`\label`-Einträgen und Markdown-Ankern entsprechen —
-**stabile Querverweise funktionieren über alle drei Formate hinweg**.
+Die HTML-Ausgabe erzeugt entsprechende `<article>`-Blöcke mit `id`-Attributen,
+die aus `<kind>:<name>` abgeleitet sind (Markdown normalisiert nicht-alphanumerische
+Zeichen zu `-`, LaTeX maskiert Unterstriche in `\label`, und HTML behält
+`<kind>:<name>` bei).
+
+In der aktuellen CLI-Projektion (`crates/verum_cli/src/commands/doc_render.rs`)
+werden Signaturen als `<kind> <name>(...)` formatiert, `requires`-/`ensures`-Klauseln
+sowie bis zu 50 Zeilen des Beweisrumpfs aus dem geparsten AST projiziert,
+`@framework(...)`-Attribute befüllen Framework-Zitationen, und `docstring`,
+`closure_hash` sowie `source_line` bleiben leer / `None` / `1`, sofern sie
+nicht über die Bibliotheks-API `verum_verification::doc_render` auf `DocItem`
+gesetzt werden.
 
 ### `graph` {#graph}
 
@@ -173,9 +182,14 @@ Visualisierungswerkzeuge:
 
 ### `check-refs` {#check-refs}
 
-Prüft auf defekte Zitationen: Jedes `apply X;` in einem Beweisrumpf, dessen
-`X` nicht zu einem anderen Korpus-Eintrag aufgelöst werden kann, ist eine
-verwaiste Referenz. CI-freundlich: Exit-Code ungleich null bei jeder defekten Zitation.
+Validiert Querverweise im gesamten Korpus mit `DocCorpus::validate_cross_refs`:
+Jedes Zitationsziel, das keinem anderen Korpus-Eintrag entspricht, wird als
+defekt gemeldet und führt zu einem Exit-Code ungleich null. Beachten Sie, dass
+die CLI beim Aufbau eines Korpus aus `.vr`-Dateien mit ihrem zweistufigen
+AST-Sammler Beweiszitationen gegen die projizierte Korpus-Allowlist filtert;
+Aufrufer, die `DocCorpus` direkt über `verum_verification::doc_render`
+konstruieren oder deserialisieren, können auch beliebige Zitationslisten
+validieren.
 
 ```bash
 $ verum doc-render check-refs
@@ -202,10 +216,10 @@ JSON-Ausgabe:
 
 ## Reproduzierbarkeitsumschlag {#reproducibility-envelope}
 
-Jede gerenderte Aussage trägt einen optionalen **Closure-Hash** —
-denselben Hash, den auch der
-[`cache-closure`](/de/docs/tooling/incremental-cache)-Cache verwendet.
-Leser des gerenderten Papers können Folgendes ausführen:
+Jedes `DocItem` trägt einen optionalen **Closure-Hash** (`closure_hash`) —
+dasselbe Hash-Format, das auch [`verum cache-closure`](/de/docs/tooling/incremental-cache)
+verwendet. Wenn er bei gerenderten Einträgen befüllt ist, können Leser des
+gerenderten Papers Folgendes ausführen:
 
 ```bash
 verum cache-closure decide yoneda_full_faithful \
@@ -214,40 +228,47 @@ verum cache-closure decide yoneda_full_faithful \
     --cite framework_lurie_htt
 ```
 
-… um zu bestätigen, dass die gelesene Aussage exakt die Aussage ist, die
-vom Kernel geprüft wurde. Dies beseitigt das LaTeX- / Verum-Risiko zweier
-getrennter Quellen: Zwischen der gerenderten Behauptung und dem Kernel-Artefakt
-kann es keine Abweichung geben, da beide aus demselben Fingerabdruck stammen.
+um die Aussage gegen einen lokalen Closure-Cache zu prüfen. Die CLI-Projektion
+`verum doc-render render` lässt `closure_hash` derzeit ungesetzt (`None`);
+befüllen Sie `DocItem.closure_hash` über `verum_verification::doc_render`, wenn
+Sie Closure-Hashes in die gerenderte Ausgabe einbetten möchten.
 
 ## Extraktion von Zitationen {#citation-extraction}
 
-Der Renderer extrahiert Zitationen aus Beweisrümpfen mittels Namensmuster-Abgleich:
+Die Zitationsextraktion läuft in zwei Durchläufen über den geparsten AST:
 
-- Bezeichner, die auf `_lemma`, `_thm`, `_theorem`, `_axiom` enden.
-- Bezeichner, die mit `lemma_`, `thm_` beginnen.
+1. **Aufbau der Allowlist** (`build_citation_allowlist`) — sammelt den reinen
+   Namen jeder projizierten `theorem`-, `lemma`-, `corollary`- und
+   `axiom`-Deklaration im Korpus (gegebenenfalls eingeschränkt durch `--public`).
+2. **AST-Beweisdurchlauf** (`collect_proof_citations`) — besucht jeden
+   Beweisrumpf über Taktikpositionen hinweg (`apply`, `rewrite`, `exact`,
+   `simp`, `auto with [...]`, `unfold`, strukturierte `have`-/`show`-/`suffices`-/`calc`-/`cases`-Schritte
+   sowie Ausdrücke), projiziert qualifizierte Pfade auf ihr letztes Segment,
+   filtert gegen die Korpus-Allowlist und verwirft Selbstzitationen.
 
-Falsch-Negative sind akzeptabel (der Zitationsgraph zählt eher zu wenig
-als zu viel). Falsch-Positive erscheinen im Validator als defekte Referenzen
-(nicht auflösbare Namen). Daher lohnt es sich, die Konvention zu befolgen,
-*Lemmas mit einem erkennbaren Suffix oder Prefix zu benennen* — Ihre Beweise
-dokumentieren sich dadurch selbst.
+Da die Extraktion auf dem typisierten AST statt auf Namensheuristiken arbeitet,
+benötigen Deklarationen keine besonderen Präfixe oder Suffixe, um im
+Zitationsgraphen zu erscheinen.
 
 ## Sichtbarkeitsfilterung {#visibility-filtering}
 
-`--public` ist die gebräuchlichste Produktionsoption: Sie beschränkt die
-Ausgabe auf Deklarationen, die als `public` markiert sind. Projektinterne Lemmas
-verbleiben im Korpus (Ihre IDE sieht sie weiterhin), erscheinen jedoch nicht
-im veröffentlichten Paper.
+`--public` beschränkt die Ausgabe auf Deklarationen, die als `public` markiert
+sind. Projektinterne Lemmas verbleiben im Korpus (Ihre IDE sieht sie weiterhin),
+erscheinen jedoch nicht im veröffentlichten Paper.
 
 ```verum
-public theorem yoneda_full_faithful(...)
-    ensures /* ... */
-    proof by /* ... */;
+public theorem add_comm(a: Int, b: Int)
+    ensures a + b == b + a
+{
+    proof by omega
+}
 
-// Interner Helfer, wird nicht in den Paper-Entwurf exportiert.
-lemma yoneda_internal_step(...)
-    ensures /* ... */
-    proof by /* ... */;
+// Interner Helfer, bei Übergabe von --public ausgeschlossen.
+lemma add_zero_right(a: Int)
+    ensures a + 0 == a
+{
+    proof by omega
+}
 ```
 
 ## Typischer CI-Workflow {#typical-ci-workflow}
@@ -263,15 +284,14 @@ verum doc-render graph  --format dot   --public | dot -Tsvg -opaper/figs/citatio
 ```
 
 Der Release-Workflow lässt sich in denselben Job einbinden, der
-`verum verify --closure-cache` ausführt, sodass jeder CI-Lauf einen
-erneut geprüften Paper-Entwurf erzeugt.
+`verum verify --closure-cache` ausführt, sodass jeder CI-Lauf den Korpus
+verifiziert, bevor die gerenderten Ausgaben neu erzeugt werden.
 
 ## Querverweise {#cross-references}
 
-- **[Taktik-Katalog](/de/docs/tooling/tactic-catalogue)** — jeder
-  Kombinator trägt einen stabilen `doc_anchor`; der Renderer verwendet
-  diese für formatübergreifend stabile Hyperlinks, wenn Beweisschritte
-  eingebettet werden.
+- **[Taktik-Katalog](/de/docs/tooling/tactic-catalogue)** — Referenz für
+  Taktik-Kombinatoren in Beweisrümpfen (der Standard-Renderer gibt
+  Beweisschritte als einfache Code-Einträge aus).
 - **[Inkrementeller Cache](/de/docs/tooling/incremental-cache)** — der
   Closure-Hash, der den Reproduzierbarkeitsumschlag speist.
 - **[Verifikation → Beweiskorpora](/de/docs/verification/proof-corpora)**

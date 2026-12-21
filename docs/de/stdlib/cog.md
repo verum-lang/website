@@ -5,7 +5,7 @@ description: "Verum-Bibliotheks-APIs für Manifeste, Inspektion kompilierter Arc
 status: regression-only
 locale: "de"
 canonicalId: "stdlib/cog"
-canonicalSha256: "775c8f3fbcc9219e"
+canonicalSha256: "b2b010f2b4e0866e"
 slug: "/de/docs/stdlib/cog"
 ---
 
@@ -78,10 +78,15 @@ public type DependencySpec is {
 };
 ```
 
-`parse_text(source)` parst TOML in ein `CogManifest`; `parse_value(value)`
-akzeptiert einen vorhandenen `ConfigValue`. `format_text` und `format_value`
-führen die umgekehrte Konvertierung durch. Fehlende Pflichtfelder geben
-`ManifestError.MissingField` zurück.
+`parse_text(&source)` parst TOML in `Result<CogManifest, ManifestError>`;
+`parse_value(&value)` akzeptiert einen vorhandenen `ConfigValue`.
+`format_text(&manifest)` gibt `Result<Text, ManifestError>` zurück, und
+`format_value(&manifest)` erzeugt einen `ConfigValue`. Fehlende Pflichtfelder
+geben `ManifestError.MissingField` zurück. `default_features` wird aus dem
+Schlüssel `"default"` innerhalb von `[features]` befüllt, fehlende oder nicht
+erkannte Werte für `[language].profile` fallen auf `LanguageProfile.Application`
+zurück, und `is_valid_cog_name(&name)` prüft die `CogName`-Syntax explizit
+(`parse_text` führt diese Prüfung auf geparsten Namen nicht aus).
 
 Die Bibliothek liest `[dev-dependencies]` und `[build-dependencies]`, während
 das [Manifest der Host-CLI](/de/docs/reference/verum-toml#dependencies-devdependencies-builddependencies)
@@ -119,21 +124,24 @@ BLAKE3-Digest-Bytes des ursprünglichen Moduls, interpretiert als Little-Endian
 | Einschränkungen entfernt | 0x40 |
 | Protokolldetails entfernt | 0x80 |
 
-`read_header(&bytes)` gibt einen `ArchiveHeader` zurück.
+`read_header(&bytes)` gibt `Result<ArchiveHeader, ArchiveError>` zurück.
 `read_archive_bytes(&bytes)` validiert den Index, einschließlich UTF-8-Namen,
-doppelter Namen, Abhängigkeitsindizes und Payload-Grenzen. Das resultierende
-`CogArchive` stellt `header()` und `sha256()` bereit, den kleingeschriebenen
-Hex-SHA-256 der gesamten Eingabe. `find_module` gibt den passenden
-`ModuleEntry` zurück, und `module_bytes` leiht dessen gespeicherte Bytes aus,
-einschließlich des Komprimierungspräfixes in einem komprimierten Archiv.
-`total_payload_size` summiert die gespeicherten Größen.
+doppelter Namen, Abhängigkeitsindizes und Payload-Grenzen, und gibt
+`Result<CogArchive, ArchiveError>` zurück. Das resultierende `CogArchive`
+stellt `header()` und `sha256()` bereit, den kleingeschriebenen Hex-SHA-256 der
+gesamten Eingabe. `find_module` gibt `Maybe<&ModuleEntry>` zurück, und
+`module_bytes` gibt `Maybe<&List<Byte>>` zurück, das dessen gespeicherte Bytes
+ausleiht, einschließlich des Komprimierungspräfixes in einem komprimierten
+Archiv. `total_payload_size` summiert die gespeicherten Größen. Die
+Header-Flag-Hilfsfunktionen `is_stdlib`, `is_compressed`, `has_debug_info`,
+`has_source_map` und `is_stripped` inspizieren `ArchiveHeader.flags`.
 
-`dependency_graph` bildet Namen auf die Namen ihrer Abhängigkeiten ab.
-`topological_order` gibt die Reihenfolge beginnend bei den Abhängigkeiten
-zurück und meldet Zyklen. Das asynchrone `read_archive(&path)` liest über
-`core.io.file.read_async`. Dateifehler tragen ihren ursprünglichen
-`StreamError` in `ArchiveError.IoFailure`, sodass Aufrufer dessen `kind()`
-untersuchen können.
+`dependency_graph` bildet Modulnamen auf die Namen ihrer Abhängigkeiten ab.
+`topological_order` gibt `Result<List<Text>, Text>` in der Reihenfolge beginnend
+bei den Abhängigkeiten zurück und meldet Zyklen. Das asynchrone
+`read_archive(&path)` liest über `core.io.file.read_async`. Dateifehler tragen
+ihren ursprünglichen `StreamError` in `ArchiveError.IoFailure`, sodass Aufrufer
+dessen `kind()` untersuchen können.
 
 [Verum-Reader](https://github.com/verum-lang/verum/blob/main/core/cog/archive.vr)
 und [Archiv-Writer](https://github.com/verum-lang/verum/blob/main/crates/verum_vbc/src/archive.rs).
@@ -167,9 +175,11 @@ nicht Teil der signierten Nachricht.
 `verify_cog` berechnet beide Digests neu, vergleicht sie mit dem Umschlag und
 prüft die Signatur mithilfe ihres öffentlichen Schlüssels. Der Aufrufer muss
 gesondert nachweisen, dass dieser Schlüssel einem autorisierten Herausgeber
-gehört. `verify_cog_precomputed_hashes` akzeptiert zwei vorhandene Digests und
-überspringt das Hashing der Eingabebytes; der Aufrufer trägt die Verantwortung
-für die Herkunft dieser Digests.
+gehört. `verify_cog_precomputed_hashes` akzeptiert zwei vorhandene
+`&[Byte; 32]`-Digests und überspringt das Hashing der Eingabebytes; der Aufrufer
+trägt die Verantwortung für die Herkunft dieser Digests. `signing_message`
+berechnet und gibt die 64-Byte-Nutzlast der konkatenierten Digests zurück, die
+von `sign_cog` signiert wird.
 
 Diese Bibliothekssignaturen werden vom
 [Quell-Veröffentlichungsprotokoll](/de/docs/tooling/cog-packages#source-archive)
