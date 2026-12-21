@@ -5,7 +5,7 @@ description: "同一名称下的两种随机性，让开发者在 mount 行上�
 status: partial
 locale: "zh"
 canonicalId: "stdlib/random"
-canonicalSha256: "62a88dd7f1d1fe86"
+canonicalSha256: "5f83fa07291c77af"
 slug: "/zh/docs/stdlib/random"
 ---
 
@@ -28,12 +28,14 @@ slug: "/zh/docs/stdlib/random"
 
 ## `core.random.secure` {#core-random-secure}
 
-`core.random.secure` 通过运行时内建函数 `@intrinsic("random_u64")` 从操作系统 CSPRNG 获取熵，在 Tier 1 AOT 中按目标三元组（target triple）降级为：
+`core.random.secure` 通过运行时 VBC 随机操作（`RandomU64`，经由 `@intrinsic("random_u64")` 暴露，以及 `RandomFloat`）从操作系统 CSPRNG 获取熵。Tier 0 解释执行与 Tier 1 AOT 均通过单一经检查的操作系统 CSPRNG 权威源降级这些抽取操作：
 
 - **Linux** → 直接调用 `getrandom(2)` 系统调用并在遇到 `EINTR` 时重试（不依赖 libc）。
 - **macOS** → 通过 `libSystem` 调用 `getentropy(3)`。
-- **Windows** → `ProcessPrng`。
-- **其他目标** → 直接中止进程（不提供回退随机源）。
+- **Windows** → `BCryptGenRandom`（Tier 0）/ `ProcessPrng`（Tier 1 AOT）。
+- **其他目标** → 直接中止进程（不提供基于时钟种子或用户态 PRNG 的回退）。
+
+浮点抽取从密码学 64 位字的高 53 位提取 `[0.0, 1.0)` 区间内均匀分布的 IEEE 754 `Float`（`(bits >> 11) * 2^-53`），从而使 `[0.0, 1.0)` 内每个可表示的二进有理值等概率出现，且舍入绝不会产生 `1.0`。带范围缩放的 `RandomFloat` 抽取会校验数值型 `Float`/`Int` 边界（遇到非数值操作数时以类型不匹配拒绝），并在解释器与原生代码生成两侧均保持浮点寄存器类型。
 
 需要可返回错误的字节切片熵源抽取的底层运行时与分配器代码（例如 `core.mem.init_encoding_keys` 中的堆指针编码密钥播种）会调用 `core.sys.common.random_bytes(buf: &mut [Byte]) -> Result<(), OSError>`。在 Linux 上该函数发起直接 `getrandom(2)` 系统调用；在 Windows 上调用 `BCryptGenRandom`；在 macOS 上通过 `core.sys.darwin.libsystem.safe_getentropy(buf, len)` 以 256 字节分块获取，而 `safe_getentropy` 在 Tier 0 与 Tier 1 AOT 中均经由 `@intrinsic("sys_getentropy", buf, len)` 分派（校验 `0 <= len <= 256` 且当 `len > 0` 时 `buf` 非空）。在 Tier 1 AOT 中，`verum_sys_getentropy` 按目标三元组使用真实操作系统熵源——Darwin 上为 `getentropy` 与 `__error`，Linux 上为在 `-EINTR` 时重试的直接内联 `SYS_GETRANDOM` 系统调用循环，Windows 上为 `ProcessPrng`，不支持的目标返回 `-ENOSYS`——不包含任何清零占位实现，也不在既定操作系统 ABI 之外引入 libc。
 
@@ -78,6 +80,11 @@ let salt: List<Byte> = secure_random_bytes(16); // 分配新列表的便捷形�
 ### 失败绝不静默 {#failure-is-not-silent}
 
 安全随机性请求要么成功，要么立即中止进程。这里刻意不提供 PRNG 回退路径，也不提供“尽力而为”的路径：调用方请求安全随机性，是因为密钥、随机数、盐或会话令牌依赖于它，而一个可猜测的答案比没有答案更糟糕——它会静默失败、通过所有测试，最终被攻击者而非我们自己发现。
+
+### 字节码线格式编码与带检查的无符号算术 {#bytecode-wire-encoding-and-checked-unsigned-arithmetic}
+
+- **`0xFF` 转义线格式封装。** `RandomU64` 与 `RandomFloat` 编码在带长度前缀的 `0xFF` 转义扩展操作码封装（envelope）内，且解码器会拒绝封装内的多余尾随操作数字节。旧版未转义的裸 RNG 操作码仅出于迁移目的仍可解码，并在重新编码之前于执行前被拒绝。
+- **带检查的无符号除法与取模。** 在 VBC 解释器与原生 AOT 降级两端，无符号整数除法与取模（`UDivI` 与 `UModI`）会跨内联整数、装箱 64 位整数与 128 位整数检查操作数类型。将较窄的 64 位无符号整数与 128 位操作数混合运算时，会对 64 位比特模式执行零扩展（保留第 63 位而非符号扩展）；非整数操作数会触发类型不匹配错误，零除数则会清晰地触发除零错误。
 
 ## `core.random.deterministic` {#core-random-deterministic}
 

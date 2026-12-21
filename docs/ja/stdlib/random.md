@@ -5,7 +5,7 @@ description: 1 つの名前のもとに 2 種類の乱数生成器を用意し�
 status: partial
 locale: "ja"
 canonicalId: "stdlib/random"
-canonicalSha256: "62a88dd7f1d1fe86"
+canonicalSha256: "5f83fa07291c77af"
 slug: "/ja/docs/stdlib/random"
 ---
 
@@ -28,12 +28,14 @@ slug: "/ja/docs/stdlib/random"
 
 ## `core.random.secure` {#core-random-secure}
 
-`core.random.secure` は、ランタイム組み込み関数 `@intrinsic("random_u64")` を通じて OS の CSPRNG からエントロピーを取得します。Tier 1 AOT ではターゲットトリプルに応じて次のようにローワリングされます。
+`core.random.secure` は、ランタイムの VBC 乱数操作（`@intrinsic("random_u64")` 経由で公開される `RandomU64`、および `RandomFloat`）を通じて OS の CSPRNG からエントロピーを取得します。Tier 0 インタプリタ実行と Tier 1 AOT の双方が、単一の検査済み OS CSPRNG 権限を通じてこれらの取得をローワリングします。
 
 - **Linux** → `EINTR` 時に再試行する直接 `getrandom(2)` システムコール（libc 非依存）。
 - **macOS** → `libSystem` 経由の `getentropy(3)`。
-- **Windows** → `ProcessPrng`。
-- **その他のターゲット** → プロセス異常終了（フォールバックソースは提供しません）。
+- **Windows** → `BCryptGenRandom`（Tier 0）/ `ProcessPrng`（Tier 1 AOT）。
+- **その他のターゲット** → プロセス異常終了（クロックシードやユーザーランド PRNG へのフォールバックは行いません）。
+
+浮動小数点の乱数取得では、暗号学的に生成された 64 ビット語の上位 53 ビットから `[0.0, 1.0)` の一様な IEEE 754 `Float` を抽出する（`(bits >> 11) * 2^-53`）ため、`[0.0, 1.0)` 内の表現可能なすべての二進有理数値が等確率となり、丸めによって `1.0` が生成されることはありません。範囲スケーリングされた `RandomFloat` 取得では、数値の `Float`/`Int` 境界が検証され（非数値オペランドは型不一致で拒否されます）、インタプリタとネイティブコード生成の双方で浮動小数点レジスタ型が保持されます。
 
 失敗を返し得るバイトスライスへの取得を必要とする低レベルなランタイムやアロケータのコード（`core.mem.init_encoding_keys` におけるヒープポインタ符号化鍵のシード生成など）は、`core.sys.common.random_bytes(buf: &mut [Byte]) -> Result<(), OSError>` を呼び出します。Linux では直接 `getrandom(2)` システムコールを発行し、Windows では `BCryptGenRandom` を呼び出し、macOS では `core.sys.darwin.libsystem.safe_getentropy(buf, len)` を使って 256 バイト単位で取得します。`safe_getentropy` は Tier 0 と Tier 1 AOT の双方で `@intrinsic("sys_getentropy", buf, len)` を経由してディスパッチされ、`0 <= len <= 256` および `len > 0` 時の非ヌル `buf` を検証します。Tier 1 AOT の `verum_sys_getentropy` はターゲットトリプルごとの OS エントロピー（Darwin の `getentropy` + `__error`、Linux の `-EINTR` を再試行する直接インライン `SYS_GETRANDOM` システムコールループ、Windows の `ProcessPrng`、未対応ターゲットでは `-ENOSYS`）を使用し、ゼロ埋めスタブや文書化された OS ABI 以外の libc を一切使いません。
 
@@ -78,6 +80,11 @@ let salt: List<Byte> = secure_random_bytes(16); // 新規割り当てを行う�
 ### 失敗は黙殺されない {#failure-is-not-silent}
 
 安全な乱数の要求は、成功するかプロセスを停止するかのどちらかです。PRNG へのフォールバックや「ベストエフォート」の経路は意図的に存在しません。呼び出し元が安全な乱数を要求するのは、鍵、ナンス、ソルト、またはセッショントークンがそれに依存しているからであり、推測可能な応答は無応答よりも悪い結果をもたらします — 静かに失敗してあらゆるテストを通過し、開発者ではなく攻撃者によって発見されてしまうからです。
+
+### バイトコードのワイヤエンコーディングと検査付き符号なし演算 {#bytecode-wire-encoding-and-checked-unsigned-arithmetic}
+
+- **`0xFF` エスケープ付きワイヤエンベロープ。** `RandomU64` および `RandomFloat` は長さプレフィックス付きの `0xFF` エスケープ拡張オペコードエンベロープ内にエンコードされ、デコーダはエンベロープ内の余剰オペランドバイトを拒否します。従来のエスケープされていない生 RNG オペコードは移行目的でのみデコード可能であり、再エンコードされるまで実行前に拒否されます。
+- **検査付き符号なし除算および剰余。** VBC インタプリタとネイティブ AOT ローワリングの双方で、符号なし整数除算および剰余（`UDivI` および `UModI`）はインライン整数、ボックス化 64 ビット整数、128 ビット整数にわたってオペランド型を検査します。狭い 64 ビット符号なし整数と 128 ビットオペランドを混在させる場合、64 ビットのビットパターンはゼロ拡張され（符号拡張ではなくビット 63 を保持）、非整数オペランドは型不一致エラーを発生させ、ゼロ除算はクリーンにゼロ除算エラーを送出します。
 
 ## `core.random.deterministic` {#core-random-deterministic}
 

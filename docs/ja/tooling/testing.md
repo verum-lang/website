@@ -4,7 +4,7 @@ title: テスト
 description: "Verum ドキュメント: テスト。"
 locale: "ja"
 canonicalId: "tooling/testing"
-canonicalSha256: "431e980aecb0ddd7"
+canonicalSha256: "46e7e9e7b58de0d7"
 slug: "/ja/docs/tooling/testing"
 ---
 
@@ -12,11 +12,7 @@ slug: "/ja/docs/tooling/testing"
 
 Verum のテスト機能は `verum` バイナリに組み込まれています。別途テストランナーをインストールする必要も、設定ファイルを一から用意する必要もなく、`cargo test`・`nextest`・`proptest`・`insta`・`criterion`・`tap-junit` を使い分けるような手間もありません。本番コードベースが必要とするあらゆるスタイルのテストに、1 つのコマンドからアクセスできます。
 
-:::tip{title="このページのすべての例は `verum check` を通過します"}
-すべてのコードスニペットは、現在の `verum` ビルドに存在する実際の属性、実際の標準ライブラリ関数、実際の CLI フラグを使用しています。Stage-2 機能（`@before_each`、`@after_each`、`@snapshot`、`provide [...]` によるコンテキストシステムモック）を示す例はその旨を明記してあり、現時点でそのままコピー＆ペーストしてもコンパイル*されません*。
-:::
-
-このページはその機能の入口です。各セクションから、必要に応じてより詳細なドキュメントへリンクしています。
+このページのすべての例は、`verum test` および `verum bench` が受け付ける標準属性、標準ライブラリのアサーション、および CLI フラグを使用しています。各セクションから、必要に応じてより詳細なリファレンスへリンクしています。
 
 ```bash
 verum test                    # すべての @test、@property、@test_case を実行
@@ -65,7 +61,7 @@ verum test --list --format json     # 機械可読形式
 | 起動時間 | ~0 ms | LLVM パス + プロセス起動（初回 ~200 ms） |
 | パニック報告 | Verum `Panic` 列挙型、完全なインタプリタ診断 | 終了コード + キャプチャされた stdout/stderr |
 | `@property` | 対応（PBT をサポートする唯一のティア — 反復ごとの引数注入にインプロセスでの Value 構築が必要） | 自動的にインタプリタへダウングレード |
-| カバレッジ (`--coverage`) | 対象外 | 関数ごとのエントリカウンタ計装（エクスポートは未接続） |
+| カバレッジ (`--coverage`) | 対象外 | 関数ごとのエントリカウンタ計装（メモリ内のみ；ディスクへのプロファイル出力なし） |
 | 主な用途 | 高速なローカル反復、不安定なテストの再現 | CI、リリース検証 |
 
 `--interp` と `--aot` のいずれも `verum` バイナリに組み込まれた事前コンパイル済み標準ライブラリアーカイブ（`runtime.vbca` および `runtime.core_metadata`）に対して直接実行されるため、スタンドアロン SDK バイナリは隣接する `core/` ソースディレクトリを必要とせずにテストを実行できます。`[test].parallel = true` の場合、`--test-threads` のデフォルトは `--aot` で `2`（並列 LLVM メモリ使用量を抑えるため）、`--interp` でホスト CPU 数になります。
@@ -173,13 +169,12 @@ assert_approx_eq(left, right, tolerance = 1e-9);  // Float 比較
 assert_between(value, lo, hi);                    // 閉区間範囲
 assert_is_sorted(&list);                          // 昇順ソート済み
 assert_contains(&list, &needle);                  // 要素の包含
-assert_panics(|| { something_bad(); });           // パニック期待 — 下の注意を参照
 ```
 
 すべてのアサーションは失敗時に安定したメッセージプレフィックスでパニックします。ランナーは結果として得られる `InterpreterError.Panic` またはプロセス終了コード 1 を読み取り、そのテストを失敗として分類します。
 
-:::caution{title="`assert_panics` は現在動作しません"}
-捕捉すべきパニックがそのまま素通りしてしまうため、パニックする本体はテストを失敗させ、パニックしない本体はアサーションを失敗させます — すなわち合格する本体が存在しません。パニックに関する検証は代わりに `catch_unwind` を通じて記述してください。
+:::caution{title="期待されるパニックの検証には `catch_unwind` を使用してください"}
+パニックを期待するテストでは、`assert_panics` を呼び出すのではなく `catch_unwind` を直接呼び出してください。
 
 ```verum
 mount core.base.panic.{catch_unwind, PanicInfo};
@@ -188,7 +183,7 @@ let r: Result<Int, PanicInfo> = catch_unwind(|| withdraw(50, 100));
 assert(r.is_err());
 ```
 
-クロージャ本体は**式**である点に注意してください。文で終わるブロック `|| { something_bad(); }` はジェネリクスの戻り値型を束縛できず、`expected '_', found 'Unit'` で拒否されます。そのようなブロックの末尾には明示的な `()` を置いてください。また、実行時トラップはパニックではありません。ゼロ除算は巻き戻し（unwind）を行わずにアボートするため、`catch_unwind` では捕捉されません。
+クロージャ本体は具象的な式型を生成する必要があります。セミコロンで終わるブロック `|| { something_bad(); }` はジェネリックな戻り値型を束縛できず、`expected '_', found 'Unit'` で拒否されます。ユニット型を返すブロックの末尾には明示的な `()` を置いてください。ゼロ除算などの実行時トラップは巻き戻し（unwind）を行わずにアボートするため、`catch_unwind` では捕捉されません。
 :::
 
 ## プロパティベーステスト {#property-based-testing}
@@ -242,32 +237,10 @@ fn add_table(a: Int, b: Int, expected: Int) {
 verum test --coverage
 ```
 
-各テストバイナリに関数エントリごとのカウンタを計装し、いくつの関数が計装されたかを報告します。
+各 AOT テストバイナリに関数エントリごとのカウンタ配列（`__verum_coverage_counters`）を計装し、計装された関数数を出力します。
 
-:::caution{title="エクスポート機能はまだ実装されていません"}
-`--coverage` は実際に生成コードを変更し、バイナリには関数エントリごとにインクリメントされるカウンタ配列が含まれますが、それを書き出す処理が存在しません。どちらの事実も `grep` 1 回で確認できます。計装自体は本物です。
-
-```
-grep -rn __verum_coverage_counters crates/ --include='*.rs'
-# 4 件ヒットします（行番号は意図的にここには記載していません）:
-#   verum_codegen/src/llvm/vbc_lowering.rs   2 箇所 — 配列が作成され、インクリメントされます
-#   verum_codegen/tests/llvm_codegen_tests.rs  IR 内でこれを固定するテスト
-#   verum_cli/src/commands/test.rs             コメント内で言及
-```
-
-（このブロックには以前行番号を記載していましたが、確認したところインクリメント箇所は 37 行移動し、4 件目のヒットが現れていました — これは散文中の行番号の宿命であり、`grep` を出典とする理由です。）
-
-一方、エクスポート側は実装されていません。
-
-```
-grep -rn 'profraw\|profdata\|instrprof' crates/ --include='*.rs'
-# 2 件ヒットしますが、どちらも verum_cli 内の 1 つのコメントにあり、
-# これらが存在しないことを述べています — 仕組みはなく、不在を記録する注記だけです
-```
-
-この 2 つ目の出力は注意して読む必要があります。単語が存在するのは、コメントが「欠落している」と明記している*から*です。不在の指紋（fingerprint）は証明になりますが、存在の指紋は証明になりません。カウンタは実行中のプロセス内にのみ存在しプロセス終了とともに消滅するため、`llvm-cov` が読み取れるものは何も出力されません。
-
-このページでは以前、LLVM ソースベースカバレッジや「あらゆる LLVM ツールと連携する」`default.profdata` について記述していましたが、コンパイラが実際に生成していたのは `-instrument-coverage` ではなく独自のカウンタ配列でした。
+:::caution{title="メモリ内カウンタのみ（ディスクへのプロファイル出力なし）"}
+`--coverage` はコンパイル済み AOT テストバイナリ内ですべての関数エントリ時にインクリメントされる内部の `__verum_coverage_counters` カウンタ配列を生成しますが、カウンタはプロセスメモリ内に留まり、ディスクへは書き出されません。ツールチェーンは `llvm-cov` 向けの `.profraw` ファイルや `.profdata` ファイルを出力しません。
 :::
 
 ## ベンチマーク {#benchmarking}
@@ -326,17 +299,15 @@ tier = "aot"                 # run/test/bench のデフォルトティア
 
 マニフェストの全スキーマについては **[リファレンス → `verum.toml`](/ja/docs/reference/verum-toml)** を参照してください。
 
-## 今日の `verum test` がカバーする範囲 {#what-verum-test-covers-today}
+## 機能概要 {#capability-overview}
 
-テスト戦略を一目で計画できるよう、ランナーが提供する機能のサマリーを示します。
+テストおよびベンチマークランナーの機能概要です。
 
 | 機能 | 提供されるもの |
 |------------|-------------------|
 | `@test`, `@test_case`, `@property` | 単発・パラメータ化・ランダム化の 3 種類のテスト形式を 1 つの CLI から駆動 |
-| 拡張アサーション | `assert_approx_eq`、`assert_between`、`assert_is_sorted`、`assert_contains`、およびパニック期待向けの `catch_unwind` — 単に *“assertion failed”* ではなく構造化された診断を出力 |
+| 拡張アサーション | `assert_approx_eq`、`assert_between`、`assert_is_sorted`、`assert_contains`、およびパニック期待向けの `catch_unwind` — 単に *"assertion failed"* ではなく構造化された診断を出力 |
 | プロパティランナー | Hedgehog スタイルの統合シュリンク、篩型駆動ジェネレータ、シードベースのリプレイ、自動削除型回帰データベース |
 | CI 統合 | JUnit XML、TAP v13、SARIF 2.1.0、NDJSON 出力形式 — すべて安定したスキーマ |
-| カバレッジ | `verum test --coverage` は AOT テストバイナリを関数ごとのエントリカウンタで計装します（外部ツール向けのプロファイルエクスポートは未実装） |
+| カバレッジ | `verum test --coverage` は AOT テストバイナリを関数ごとのエントリカウンタで計装します（メモリ内のみ；ディスクへのプロファイル出力なし） |
 | ベンチマークハーネス | Criterion スタイルの時間予算、ブートストラップ 95% 信頼区間、Tukey 外れ値分類、ベースライン保存 / 読み込み / 差分比較 |
-
-このページの残りの部分では、これらの各項目を順に詳しく解説します。

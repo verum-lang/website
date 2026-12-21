@@ -5,7 +5,7 @@ description: "Dos tipos de aleatoriedad bajo un mismo nombre, para que la elecci
 status: partial
 locale: "es"
 canonicalId: "stdlib/random"
-canonicalSha256: "62a88dd7f1d1fe86"
+canonicalSha256: "5f83fa07291c77af"
 slug: "/es/docs/stdlib/random"
 ---
 
@@ -39,13 +39,24 @@ simulación reproducible.
 ## `core.random.secure` {#core-random-secure}
 
 `core.random.secure` extrae entropía del CSPRNG del sistema operativo mediante
-el intrínseco en tiempo de ejecución `@intrinsic("random_u64")`, que en Tier 1 AOT
-se reduce según la terna objetivo (*target triple*) a:
+las operaciones aleatorias VBC en tiempo de ejecución (`RandomU64`, expuesta
+mediante `@intrinsic("random_u64")`, y `RandomFloat`). Tanto la interpretación
+de Nivel 0 como el AOT de Nivel 1 reducen estas extracciones a través de una
+única autoridad verificada de CSPRNG del sistema operativo:
 
 - **Linux** → llamada directa al sistema `getrandom(2)` reintentando `EINTR` (sin libc).
 - **macOS** → `getentropy(3)` a través de `libSystem`.
-- **Windows** → `ProcessPrng`.
-- **Otros destinos** → terminación abrupta del proceso (no se ofrece ninguna fuente de respaldo).
+- **Windows** → `BCryptGenRandom` (Nivel 0) / `ProcessPrng` (Nivel 1 AOT).
+- **Otros destinos** → terminación abrupta del proceso (sin respaldo sembrado por reloj ni PRNG en espacio de usuario).
+
+Las extracciones en punto flotante obtienen un `Float` IEEE 754 uniforme en
+`[0.0, 1.0)` a partir de los 53 bits superiores de una palabra criptográfica de
+64 bits (`(bits >> 11) * 2^-53`), de modo que cada valor diádico representable
+en `[0.0, 1.0)` es equiprobable y el redondeo nunca produce `1.0`. Las
+extracciones `RandomFloat` escaladas por rango validan los límites numéricos
+`Float`/`Int` (rechazando operandos no numéricos con un error de discordancia de
+tipos) y preservan el tipado de registros flotantes tanto en el intérprete como
+en la generación de código nativo.
 
 El código de bajo nivel del entorno de ejecución y del asignador que necesita
 una extracción falible sobre una porción de bytes (como la inicialización de las
@@ -127,6 +138,23 @@ pide aleatoriedad segura porque de ella depende una clave, nonce, sal o token de
 sesión, y una respuesta predecible es peor que ninguna respuesta:
 falla en silencio, pasa todas las pruebas y termina siendo descubierta por un atacante
 antes que por nosotros.
+
+### Codificación en cable del bytecode y aritmética sin signo comprobada {#bytecode-wire-encoding-and-checked-unsigned-arithmetic}
+
+- **Envolvente en cable con escape `0xFF`.** `RandomU64` y `RandomFloat` se
+  codifican dentro de la envolvente de códigos de operación extendidos con
+  escape `0xFF` y prefijo de longitud, y el decodificador rechaza los bytes de
+  operando sobrantes dentro de una envolvente. Los códigos de operación RNG
+  heredados sin escape siguen siendo decodificables solo para migración y se
+  rechazan antes de la ejecución hasta que se vuelvan a codificar.
+- **División y módulo sin signo comprobados.** Tanto en el intérprete VBC como
+  en la reducción AOT nativa, la división y el módulo de enteros sin signo
+  (`UDivI` y `UModI`) comprueban los tipos de los operandos en enteros en línea,
+  enteros empaquetados (*boxed*) de 64 bits y enteros de 128 bits. Mezclar un
+  entero sin signo estrecho de 64 bits con un operando de 128 bits extiende con
+  ceros el patrón de bits de 64 bits (preservando el bit 63 en lugar de extender
+  el signo), los operandos no enteros lanzan un error de discordancia de tipos y
+  un divisor cero lanza limpiamente una división por cero.
 
 ## `core.random.deterministic` {#core-random-deterministic}
 

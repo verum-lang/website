@@ -102,6 +102,25 @@ Explicit source-library directories can be supplied through the startup
 Custom build feature selection, file-relative mounts and binary archive loading
 remain compiler build responsibilities.
 
+### Lossless IDE syntax tree
+
+Open documents are parsed through the lossless incremental syntax-tree pipeline
+(`LosslessParser` / `EventBasedParser` with `AstSink`), preserving verbatim
+round-trip source text alongside the semantic AST used for diagnostics,
+navigation, and refactoring.
+
+Protocol declarations across every surface spelling — `protocol`,
+`context protocol`, `context type ... is protocol`, `type ... is protocol`, and
+`unsafe type ... is protocol` — delegate directly to the canonical compiler
+grammar rather than a separate reduced parser. Both the lossless concrete
+syntax tree and the lowered canonical `TypeDecl` protocol carrier retain exact
+`FileId` identity, byte-accurate spans, contiguous leading outer attributes
+(such as `@cfg` and `@deprecated`), visibility modifiers (including restricted
+`public(in ...)`), generic parameters, `extends` bounds, `where` and
+`where meta` clauses, associated types and constants, and context method
+signatures. When syntax recovery runs inside a malformed protocol declaration,
+every recovered parser diagnostic is emitted at its exact offending token span.
+
 ### Code navigation
 
 - **Go to definition / declaration / type definition / implementation.**
@@ -437,9 +456,9 @@ arbitrary document text and a cursor position must terminate
 without crashing, even on:
 
 - **Multi-byte UTF-8 cursors** — combining accents (`U+0301`),
-  emoji (`🦀`, 4 bytes), CJK identifiers (`测试`, `函数`), Greek
-  / Cyrillic / Hebrew / Arabic letters in identifier or comment
-  position.  The cursor position transported by LSP can land
+  4-byte supplementary-plane code points (`U+1F980`), CJK identifiers
+  (`测试`, `函数`), Greek / Cyrillic / Hebrew / Arabic letters in identifier or
+  comment position.  The cursor position transported by LSP can land
   inside a multi-byte sequence (UTF-16 ↔ UTF-8 column rounding);
   the server clamps to the nearest preceding char boundary
   rather than panicking on the slice.

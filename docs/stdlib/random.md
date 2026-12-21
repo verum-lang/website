@@ -35,13 +35,21 @@ reproducible simulation.
 ## `core.random.secure`
 
 `core.random.secure` draws from the operating system CSPRNG through the
-runtime intrinsic `@intrinsic("random_u64")`, which in Tier 1 AOT lowers
-by target triple to:
+runtime VBC random operations (`RandomU64`, exposed via
+`@intrinsic("random_u64")`, and `RandomFloat`). Both Tier 0 interpretation and
+Tier 1 AOT lower these draws through a single checked OS CSPRNG authority:
 
 - **Linux** → direct `getrandom(2)` syscall retrying `EINTR` (no libc).
 - **macOS** → `getentropy(3)` through `libSystem`.
-- **Windows** → `ProcessPrng`.
-- **Other targets** → process abort (no fallback source is claimed).
+- **Windows** → `BCryptGenRandom` (Tier 0) / `ProcessPrng` (Tier 1 AOT).
+- **Other targets** → process abort (no clock-seeded or userland PRNG fallback).
+
+Floating-point draws extract a uniform IEEE 754 `Float` in `[0.0, 1.0)` from
+the top 53 bits of a cryptographic 64-bit word (`(bits >> 11) * 2^-53`), so
+every representable dyadic value in `[0.0, 1.0)` is equally likely and rounding
+never produces `1.0`. Range-scaled `RandomFloat` draws validate numeric
+`Float`/`Int` bounds (rejecting non-numeric operands with a type mismatch) and
+preserve float register typing across both the interpreter and native codegen.
 
 Low-level runtime and allocator code that needs a fallible byte-slice
 draw (such as heap pointer-encoding key seeding in
@@ -120,6 +128,21 @@ caller asks for secure randomness because a key, nonce, salt or session
 token depends on it, and a guessable answer is worse than no answer —
 it fails silently, passes every test, and is found by an attacker
 rather than by us.
+
+### Bytecode wire encoding and checked unsigned arithmetic
+
+- **`0xFF`-escaped wire envelope.** `RandomU64` and `RandomFloat` encode inside
+  the length-prefixed `0xFF`-escaped extended-opcode envelope, and the decoder
+  rejects trailing operand bytes within an envelope. Legacy unescaped bare RNG
+  opcodes remain decodable only for migration and are rejected before execution
+  until re-encoded.
+- **Checked unsigned division and modulo.** Across both the VBC interpreter and
+  native AOT lowering, unsigned integer division and modulo (`UDivI` and
+  `UModI`) check operand types across inline integers, boxed 64-bit integers,
+  and 128-bit integers. Mixing a narrow 64-bit unsigned integer with a 128-bit
+  operand zero-extends the 64-bit bit pattern (preserving bit 63 rather than
+  sign-extending), non-integer operands raise a type-mismatch error, and a zero
+  divisor raises division-by-zero cleanly.
 
 ## `core.random.deterministic`
 

@@ -4,7 +4,7 @@ title: 测试
 description: "Verum 文档：测试。"
 locale: "zh"
 canonicalId: "tooling/testing"
-canonicalSha256: "431e980aecb0ddd7"
+canonicalSha256: "46e7e9e7b58de0d7"
 slug: "/zh/docs/tooling/testing"
 ---
 
@@ -12,11 +12,7 @@ slug: "/zh/docs/tooling/testing"
 
 Verum 的测试能力直接内置在 `verum` 二进制文件中。无需安装单独的测试运行器，无需引导配置文件，也没有 `cargo test`、`nextest`、`proptest`、`insta`、`criterion`、`tap-junit` 之间的分裂——生产级代码库所需的每一种测试风格均可通过同一条命令完成。
 
-:::tip{title="本页中的所有示例均可通过 `verum check`"}
-每个代码片段均使用当前 `verum` 构建中真实存在的属性、标准库函数与 CLI 标志。展示第二阶段特性（`@before_each`、`@after_each`、`@snapshot`、通过 `provide [...]` 实现的上下文系统模拟）的示例已明确标注——目前直接复制粘贴它们将*无法*编译。
-:::
-
-本页是该测试体系的入口指南。各小节会在适用之处链接到更深入的专题文档。
+本页中的每个示例均使用标准属性、标准库断言以及 `verum test` 和 `verum bench` 所接受的 CLI 标志。各小节会在适用之处链接到更深入的参考文档。
 
 ```bash
 verum test                    # 运行所有 @test、@property、@test_case
@@ -65,7 +61,7 @@ verum test --list --format json     # 机器可读格式
 | 启动开销 | ~0 ms | LLVM 路径 + 进程启动（首次约 200 ms） |
 | Panic 报告 | Verum `Panic` 枚举，完整解释器诊断 | 退出码 + 捕获的 stdout/stderr |
 | `@property` | 支持（唯一支持 PBT 的层级——逐次迭代参数注入需要进程内 Value 构造） | 自动降级为解释器执行 |
-| 覆盖率（`--coverage`） | 不适用 | 按函数入口计数的插桩（导出尚未接入） |
+| 覆盖率（`--coverage`） | 不适用 | 按函数入口计数的插桩（仅驻留内存；无磁盘分析文件导出） |
 | 典型用途 | 快速本地迭代、偶发故障复现 | CI、发布验证 |
 
 `--interp` 和 `--aot` 均直接使用 `verum` 二进制文件内嵌的预编译标准库归档（`runtime.vbca` 与 `runtime.core_metadata`）运行，因此独立 SDK 二进制文件无需相邻的 `core/` 源码目录即可执行测试。当 `[test].parallel = true` 时，`--test-threads` 在 `--aot` 下默认为 `2`（用于限制并发 LLVM 内存占用），在 `--interp` 下默认为宿主机 CPU 核心数。
@@ -173,13 +169,12 @@ assert_approx_eq(left, right, tolerance = 1e-9);  // 浮点数比较
 assert_between(value, lo, hi);                    // 闭区间检查
 assert_is_sorted(&list);                          // 升序检查
 assert_contains(&list, &needle);                  // 成员包含检查
-assert_panics(|| { something_bad(); });           // 预期发生 panic —— 请参见下方注意事项
 ```
 
 每条断言在失败时都会携带稳定的消息前缀触发 panic；运行器读取由此产生的 `InterpreterError.Panic` 或退出码 1，并将该测试归类为失败。
 
-:::caution{title="`assert_panics` 当前无法正常工作"}
-它本应捕获的 panic 会直接穿透它，因此会触发 panic 的函数体会导致测试失败，而不触发 panic 的函数体又会导致断言失败——不存在任何能让它通过的函数体。请改用 `catch_unwind` 编写 panic 断言逻辑：
+:::caution{title="使用 `catch_unwind` 断言预期的 panic"}
+对于预期触发 panic 的测试，请直接调用 `catch_unwind`，而不要调用 `assert_panics`：
 
 ```verum
 mount core.base.panic.{catch_unwind, PanicInfo};
@@ -188,7 +183,7 @@ let r: Result<Int, PanicInfo> = catch_unwind(|| withdraw(50, 100));
 assert(r.is_err());
 ```
 
-注意闭包体必须是一个**表达式**。以语句结尾的代码块——`|| { something_bad(); }`——无法绑定泛型的返回类型，会被拒绝并报错 `expected '_', found 'Unit'`；请在此类代码块末尾显式加上 `()`。此外，运行时陷阱（runtime trap）并非 panic：除以零会直接中止（abort）而不会展开栈，因此 `catch_unwind` 无法捕获它。
+闭包体必须产生具体的表达式类型。以分号结尾的代码块——`|| { something_bad(); }`——无法绑定泛型的返回类型，会被拒绝并报错 `expected '_', found 'Unit'`；返回单元类型的代码块请在末尾显式加上 `()`。除以零等运行时陷阱会直接中止（abort）而不会展开栈，因此 `catch_unwind` 不会拦截它们。
 :::
 
 ## 基于属性的测试 {#property-based-testing}
@@ -242,32 +237,10 @@ fn add_table(a: Int, b: Int, expected: Int) {
 verum test --coverage
 ```
 
-为每个测试二进制文件插桩一个按函数统计的入口计数器，并报告已完成插桩的函数数量。
+为每个 AOT 测试二进制文件插桩一个按函数统计的入口计数器数组（`__verum_coverage_counters`），并打印已完成插桩的函数数量。
 
-:::caution{title="导出功能尚未实现"}
-`--coverage` 确实会修改生成的代码——二进制文件中包含一个在每次函数入口时递增的计数器数组——但目前没有任何逻辑将其写出。这两部分各用一条 grep 即可验证。插桩本身是真实存在的：
-
-```
-grep -rn __verum_coverage_counters crates/ --include='*.rs'
-# 共有四处命中，此处刻意不写明具体行号：
-#   verum_codegen/src/llvm/vbc_lowering.rs   两处 —— 创建数组，并对其递增
-#   verum_codegen/tests/llvm_codegen_tests.rs  一处测试在 IR 中固定了该行为
-#   verum_cli/src/commands/test.rs             在注释中提及该符号
-```
-
-（这段内容曾引用过具体行号。核查时发现递增位置已移动了三十七行，且出现了第四处命中——这正是行号写入散文的常见宿命，也是以 grep 命令作为引证的原因。）
-
-而导出功能并不存在：
-
-```
-grep -rn 'profraw\|profdata\|instrprof' crates/ --include='*.rs'
-# 两处命中，均位于 verum_cli 的同一条注释内，说明这些机制并不存在 ——
-# 这里没有任何实现代码，只有记录其缺失的说明
-```
-
-第二条输出值得仔细看清：这些词之所以出现，*正是因为*注释说明了它们缺失。缺失的指纹才是证明；单纯出现的指纹不是。计数器仅存在于运行中的进程内，并随进程退出而消失，因此没有任何可供 `llvm-cov` 读取的数据。
-
-本页此前曾描述过 LLVM 基于源码的覆盖率以及“可与所有 LLVM 工具配合使用”的 `default.profdata`。编译器从未发射过此类内容——这里的插桩是一个自定义计数器数组，而非 `-instrument-coverage`。
+:::caution{title="仅驻留内存的计数器（无磁盘分析文件导出）"}
+`--coverage` 会在编译后的 AOT 测试二进制文件中发射一个内部计数器数组 `__verum_coverage_counters`，并在每次函数入口处递增，但这些计数器仅停留在进程内存中，不会刷新到磁盘。工具链不会为 `llvm-cov` 生成 `.profraw` 或 `.profdata` 文件。
 :::
 
 ## 基准测试 {#benchmarking}
@@ -326,9 +299,9 @@ tier = "aot"                 # run/test/bench 的默认层级
 
 完整清单模式请参阅 **[参考 → `verum.toml`](/zh/docs/reference/verum-toml)**。
 
-## `verum test` 当前涵盖的能力 {#what-verum-test-covers-today}
+## 能力概览 {#capability-overview}
 
-以下按能力维度概览测试运行器当前提供的功能，方便您快速规划测试策略：
+以下按能力维度概览测试与基准测试运行器提供的功能：
 
 | 能力 | 为您带来的收益 |
 |------------|-------------------|
@@ -336,7 +309,5 @@ tier = "aot"                 # run/test/bench 的默认层级
 | 扩展断言 | `assert_approx_eq`、`assert_between`、`assert_is_sorted`、`assert_contains`，以及用于预期 panic 的 `catch_unwind` —— 每一项均打印结构化诊断信息，而不仅仅是 *“assertion failed”* |
 | 属性运行器 | Hedgehog 风格集成收缩、精化类型驱动的生成器、基于种子的回放、自动清理回归数据库 |
 | CI 集成 | JUnit XML、TAP v13、SARIF 2.1.0、NDJSON 输出格式 —— 均为稳定模式 |
-| 覆盖率 | `verum test --coverage` 为 AOT 测试二进制文件插桩按函数入口计数器（向外部工具导出分析文件尚未实现） |
+| 覆盖率 | `verum test --coverage` 为 AOT 测试二进制文件插桩按函数入口计数器（仅驻留内存；无磁盘分析文件导出） |
 | 基准测试框架 | Criterion 风格时间预算、自助法 95% 置信区间、Tukey 离群值分类、基线保存 / 加载 / 差异对比 |
-
-本页其余部分将逐一展开介绍上述各项能力。

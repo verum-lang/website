@@ -4,7 +4,7 @@ title: 余パターンと余帰納
 description: "観測による無限データ構造 — `cofix`、余パターン本体、および生産性。"
 locale: "ja"
 canonicalId: "language/copatterns"
-canonicalSha256: "6a92e244d1a2946f"
+canonicalSha256: "a1a42f906734e5e2"
 slug: "/ja/docs/language/copatterns"
 ---
 
@@ -82,17 +82,8 @@ cofix fn bad() -> Stream<Int> {
 
 これは帰納法の停止性チェックの双対です。帰納法は入力が小さくなることを要求し、余帰納法は出力が大きくなることを要求します。
 
-:::warning{title="現在の実装では、この拒否は生産性チェックによるものではありません"}
-生産的な定義と非生産的な定義のどちらも**同じ**診断メッセージを出力するため、現在の拒否は生産性チェックが働いた結果ではありません。
-
-    cofix fn nats_from(n: Int) -> Stream<Int> { .head => n, .tail => ... }
-      -> error: Type inference for expression kind 'copattern body'
-                requires additional context.
-
-    cofix fn bad() -> Stream<Int> { .head => bad().head(), .tail => bad() }
-      -> まったく同じエラー
-
-余パターン本体は現時点でまったく型チェックを通らないため、対照群も対象と同じように失敗します。したがって、このページの `bad()` に対する否定テストは誤った理由で通過してしまいます。パイプラインには `check_cofix_productivity` が存在し呼び出されてもいますが、型推論が先に停止するため到達しません。適合性仕様 `070_copattern_basic.vr` には `@expect: pass` が付いていますが、9 件のエラーを報告します。
+:::warning{title="余パターンにおける型推論の制限"}
+パーサーは余パターン本体を持つ `cofix` 関数を受理し、コンパイラには構造的な生産性チェック（`check_cofix_productivity`）が組み込まれていますが、`copattern body` 式の型推論は未完成であるため、生産性チェックが実行される前に生産的な定義と非生産的な定義の双方で `Type inference for expression kind 'copattern body' requires additional context` が報告されます。
 :::
 
 ## 余帰納的プロトコル {#coinductive-protocols}
@@ -118,28 +109,13 @@ type Conway is protocol {
 
 ハミング数列（2^i · 3^j · 5^k の形の数）は、余帰納的定義の教科書的な例です。
 
-:::caution{title="この例は現在の環境ではコンパイルできません"}
-これは現在の動作ではなく、この機能が意図する記述の形で書かれています。2 つの点が欠けており、いずれも確認済みです。
-
-* 余パターン本体はまだ型推論に失敗します（上記の警告と同じ診断メッセージ）。したがって `hamming()` は型チェックを通りません。
-* `merge3` と `map_stream` は `core/` のどこにも宣言されておらず、ここでは `.take(10)` も利用できません。このページの `Stream<T>` プロトコルが宣言しているのは `.head` と `.tail` のみで、それ以外は何も宣言していません。
-
-  ```bash
-  grep -rlE '\b(merge3|map_stream)\b' core/ --include='*.vr' | wc -l   # 0
-  grep -n 'fn take' core/async/stream.vr                              # :211, :216
-  ```
-
-  単語境界 `\b` を付けているのには理由があります。付けないと最初のコマンドは `core/async/stream.vr` の `fn test_map_stream()` に対して **1** を返してしまいますが、これは関数名にその文字列が含まれているだけだからです。
-
-  2 番目のコマンドは、一見すると動作しそうに読める理由を示しています。`core.async.stream` には別の非同期 `Stream` に対する `take` が実際に存在するためです。
-
-定義の全体像としてお読みください。前のセクションで示した `.head`/`.tail` の走査部分が、現在実際に書ける範囲です。
+:::caution{title="余帰納的定義の例示"}
+`merge3` および `map_stream` は `core/` のエクスポートではなくユーザー定義のストリームコンビネータです（`map_stream` と `take` は次のセクションで示します。`core.async.stream` は無関係な非同期 `Stream` を提供します）。また、余パターン本体には上記の型推論の制限があるため、この定義は実行可能なスニペットではなく余パターンの形状を示す例として扱ってください。
 :::
 
 ```verum
-// コンパイル不可 — 上記の注意を参照してください。`merge3`、`map_stream`、`.take` は
-// この `Stream` に対して宣言されておらず、余パターン本体の型推論も未実装です。
-// そのままコピーして動かすスニペットではなく、定義の形を示すためのものです。
+// 余パターンの形状の例示（ユーザー定義の `merge3` と `map_stream` に依存し、
+// 上記の余パターン型推論の制限を受けます）。
 cofix fn hamming() -> Stream<Int> {
     .head => 1,
     .tail => merge3(
@@ -150,7 +126,7 @@ cofix fn hamming() -> Stream<Int> {
 }
 
 fn main() {
-    let first_ten: List<Int> = hamming().take(10).collect();
+    let first_ten: List<Int> = take(hamming(), 10);
     // [1, 2, 3, 4, 5, 6, 8, 9, 10, 12]
     print(first_ten);
 }
@@ -181,23 +157,9 @@ fn take<T>(s: Stream<T>, n: Int) -> List<T> {
 
 ## 双模倣証明 {#bisimulation-proofs}
 
-2 つのストリームが等しいことを証明するには、双模倣（bisimulation）が必要です。すなわち、`.head` が一致することと、2 つの `.tail` の間に双模倣が成り立つことを示します。検証器にはこれが実装されており、`verum_smt::coinductive::CoinductiveChecker` が形式検証器を通じてストリームの等価性を検証しますが、現在これは Rust 側からしか到達できません。表層のタクティクはまだ存在せず、`bisimulation` は `grammar/verum.ebnf` のどこにも現れません。以下のブロックは `expected proof step (have, show, suffices, let, obtain, …)` で拒否されます。
+2 つのストリームが等しいことを証明するには、双模倣（bisimulation）が必要です。すなわち、`.head` が一致することと、2 つの `.tail` 観測の間に双模倣関係が成り立つことを示します。検証サブシステムには内部的な余帰納的双模倣チェック（`CoinductiveChecker`）が含まれていますが、`bisimulation` は `grammar/verum.ebnf` における表層タクティクではなく、Verum ソースに `proof by bisimulation` と記述すると証明ステップパーサーによって拒否されます。
 
-表層構文として意図されている形は次のとおりです。
-
-```verum
-// 未サポート: `bisimulation` は表層タクティクではありません — 上記参照
-theorem nat_plus_zero(n: Int)
-    ensures nats_from(n) == map_stream(|x| x + 0, nats_from(n))
-{
-    proof by bisimulation {
-        head_step => by omega,
-        tail_step => by induction,
-    }
-}
-```
-
-余帰納的な値の間のパス等価性と `cubical` タクティクについては、[verification/cubical-hott](/ja/docs/verification/cubical-hott) を参照してください。
+パス等価性と `cubical` タクティクについては、[verification/cubical-hott](/ja/docs/verification/cubical-hott) を参照してください。
 
 ## `cofix` と `async` {#cofix-and-async}
 
@@ -232,5 +194,5 @@ async cofix fn readings() -> AsyncStream<Reading>
 
 - **[パターン](/ja/docs/language/patterns)** — **帰納的**な分解について。
 - **[関数 → ジェネレータ](/ja/docs/language/functions#generator-functions)**。
-- **[証明 DSL](/ja/docs/language/proof-dsl)** — `bisimulation` タクティク。
+- **[証明 DSL](/ja/docs/language/proof-dsl)** — 構造化証明と表層タクティク。
 - **[verification/cubical-hott](/ja/docs/verification/cubical-hott)**。

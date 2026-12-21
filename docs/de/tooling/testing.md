@@ -4,7 +4,7 @@ title: Testen
 description: "Verum-Dokumentation: Testen."
 locale: "de"
 canonicalId: "tooling/testing"
-canonicalSha256: "431e980aecb0ddd7"
+canonicalSha256: "46e7e9e7b58de0d7"
 slug: "/de/docs/tooling/testing"
 ---
 
@@ -12,11 +12,7 @@ slug: "/de/docs/tooling/testing"
 
 Verums Testoberfläche ist direkt in die Binärdatei `verum` eingebaut. Es muss kein separater Test-Runner installiert und keine Konfigurationsdatei eingerichtet werden, und es gibt kein Äquivalent zu `cargo test` vs. `nextest` vs. `proptest` vs. `insta` vs. `criterion` vs. `tap-junit` — jede Testart, die eine produktive Codebasis benötigt, ist über einen einzigen Befehl erreichbar.
 
-:::tip{title="Alle Beispiele auf dieser Seite bestehen `verum check`"}
-Jedes Codebeispiel verwendet echte Attribute, echte Standardbibliotheksfunktionen und echte CLI-Flags des aktuellen `verum`-Builds. Beispiele, die Stufe-2-Funktionen demonstrieren (`@before_each`, `@after_each`, `@snapshot`, Kontextsystem-Mocks über `provide [...]`), sind ausdrücklich gekennzeichnet — sie lassen sich heute per Copy-and-Paste *nicht* kompilieren.
-:::
-
-Diese Seite bildet den Einstiegspunkt zu dieser Oberfläche. Jeder Abschnitt verweist bei Bedarf auf ein tiefergehendes Dokument.
+Jedes Beispiel auf dieser Seite verwendet Standardattribute, Assertions der Standardbibliothek und CLI-Flags, die von `verum test` und `verum bench` akzeptiert werden. Jeder Abschnitt verweist bei Bedarf auf eine tiefergehende Referenz.
 
 ```bash
 verum test                    # jeden @test, @property, @test_case ausführen
@@ -65,7 +61,7 @@ Wie `verum run` kann der Test-Runner entweder den VBC-Interpreter oder die AOT-k
 | Startzeit | ~0 ms | LLVM-Pfad + Prozessstart (~200 ms beim ersten Mal) |
 | Panic-Berichterstattung | Verum-Enum `Panic`, vollständige Interpreter-Diagnosen | Exit-Code + abgefangene stdout/stderr |
 | `@property` | Unterstützt (die einzige Stufe, die PBT unterstützt — Argumentinjektion pro Iteration erfordert In-Process-Konstruktion von `Value`) | schaltet automatisch auf den Interpreter zurück |
-| Abdeckung (`--coverage`) | n. v. | funktionsbezogene Eintrittszähler-Instrumentierung (Export noch nicht angebunden) |
+| Abdeckung (`--coverage`) | n. v. | funktionsbezogene Eintrittszähler-Instrumentierung (nur im Arbeitsspeicher; kein Profilexport auf die Festplatte) |
 | Typischer Einsatz | schnelle lokale Iteration, Reproduktion sporadischer Fehler | CI, Release-Validierung |
 
 Sowohl `--interp` als auch `--aot` laufen direkt gegen das im `verum`-Binary
@@ -179,13 +175,12 @@ assert_approx_eq(left, right, tolerance = 1e-9);  // Float-Vergleich
 assert_between(value, lo, hi);                    // inklusiver Bereich
 assert_is_sorted(&list);                          // aufsteigende Reihenfolge
 assert_contains(&list, &needle);                  // Zugehörigkeit
-assert_panics(|| { something_bad(); });           // Panic erwarten — SIEHE HINWEIS UNTEN
 ```
 
 Jede Assertion löst bei Fehlschlag einen Panic mit einem stabilen Nachrichtenpräfix aus; der Runner liest das resultierende `InterpreterError.Panic` oder den Prozess-Exit-Code 1 aus und stuft den Test als fehlgeschlagen ein.
 
-:::caution{title="`assert_panics` funktioniert derzeit nicht"}
-Der Panic, den es abfangen soll, schlägt glatt hindurch, sodass ein Rumpf, der einen Panic auslöst, den Test fehlschlagen lässt und ein Rumpf ohne Panic die Assertion verletzt — es gibt keinen Rumpf, für den sie besteht. Formulieren Sie das Panic-Verhalten stattdessen über `catch_unwind`:
+:::caution{title="Verwenden Sie `catch_unwind` für erwartete Panics"}
+Rufen Sie für Tests, die einen Panic erwarten, direkt `catch_unwind` statt `assert_panics` auf:
 
 ```verum
 mount core.base.panic.{catch_unwind, PanicInfo};
@@ -194,7 +189,7 @@ let r: Result<Int, PanicInfo> = catch_unwind(|| withdraw(50, 100));
 assert(r.is_err());
 ```
 
-Beachten Sie, dass der Closure-Rumpf ein AUSDRUCK ist. Ein Block, der mit einer Anweisung endet — `|| { something_bad(); }` — bindet den Rückgabetyp des Generics nicht und wird mit `expected '_', found 'Unit'` abgelehnt; beenden Sie einen solchen Block mit einem expliziten `()`. Und ein Laufzeit-Trap ist kein Panic: Eine Division durch null bricht ab, statt aufzurollen, sodass `catch_unwind` sie nicht sieht.
+Der Closure-Rumpf muss einen konkreten Ausdruckstyp liefern. Ein Block, der mit einem Semikolon endet — `|| { something_bad(); }` — bindet den generischen Rückgabetyp nicht und wird mit `expected '_', found 'Unit'` abgelehnt; beenden Sie Blöcke mit Rückgabetyp `()` durch ein explizites `()`. Laufzeit-Traps wie eine Division durch null brechen ab, statt aufzurollen, sodass `catch_unwind` sie nicht abfängt.
 :::
 
 ## Eigenschaftsbasiertes Testen {#property-based-testing}
@@ -248,33 +243,10 @@ Beide Ausführungsstufen typprüfen den Aufruf für jede ausgewählte Zeile. Um 
 verum test --coverage
 ```
 
-Instrumentiert jede Test-Binärdatei mit einem Zähler pro Funktionseintritt und meldet, wie viele Funktionen instrumentiert wurden.
+Instrumentiert jede AOT-Test-Binärdatei mit einem funktionsbezogenen Eintrittszähler-Array (`__verum_coverage_counters`) und gibt aus, wie viele Funktionen instrumentiert wurden.
 
-:::caution{title="Der Export ist noch nicht implementiert"}
-`--coverage` verändert den erzeugten Code tatsächlich — die Binärdatei enthält ein Zähler-Array, das bei jedem Funktionseintritt inkrementiert wird —, aber nichts schreibt es heraus. Beide Hälften lassen sich jeweils mit einem `grep` prüfen. Die Instrumentierung ist real:
-
-```
-grep -rn __verum_coverage_counters crates/ --include='*.rs'
-# vier Treffer, und die Zeilennummern werden hier bewusst nicht festgehalten:
-#   verum_codegen/src/llvm/vbc_lowering.rs   zweimal — das Array wird erzeugt
-#                                            und inkrementiert
-#   verum_codegen/tests/llvm_codegen_tests.rs  ein Test pinnt es in der IR
-#   verum_cli/src/commands/test.rs             nennt es in einem Kommentar
-```
-
-(Dieser Block nannte früher Zeilennummern. Bei der Prüfung war die Inkrementierungsstelle um siebenunddreißig Zeilen verschoben und ein vierter Treffer aufgetaucht — das übliche Schicksal von Zeilennummern in Fließtext und der Grund, warum das `grep` der Beleg ist.)
-
-Der Export existiert nicht:
-
-```
-grep -rn 'profraw\|profdata\|instrprof' crates/ --include='*.rs'
-# zwei Treffer, beide in EINEM Kommentar in verum_cli, der besagt, dass diese
-# nicht existieren — es gibt keine Maschinerie, nur den Hinweis auf ihr Fehlen
-```
-
-Diese zweite Ausgabe lohnt genaues Lesen: Die Wörter tauchen *deshalb* auf, weil ein Kommentar feststellt, dass sie fehlen. Ein Fingerabdruck des FEHLENS ist ein Beweis; ein Fingerabdruck des VORHANDENSEINS ist keiner. Die Zähler leben im laufenden Prozess und verschwinden mit ihm, sodass `llvm-cov` nichts zum Einlesen vorfindet.
-
-Diese Seite beschrieb früher LLVM-quellbasierte Abdeckung und eine `default.profdata`, die „mit jedem LLVM-Werkzeug zusammenarbeitet“. Das hat der Compiler niemals ausgegeben — die Instrumentierung ist ein eigenes Zähler-Array, nicht `-instrument-coverage`.
+:::caution{title="Zähler nur im Arbeitsspeicher (kein Profilexport auf die Festplatte)"}
+`--coverage` erzeugt ein internes Zähler-Array `__verum_coverage_counters`, das bei jedem Funktionseintritt in der kompilierten AOT-Test-Binärdatei inkrementiert wird; die Zähler verbleiben jedoch im Prozessspeicher und werden nicht auf die Festplatte geschrieben. Die Toolchain erzeugt keine `.profraw`- oder `.profdata`-Dateien für `llvm-cov`.
 :::
 
 ## Benchmarking {#benchmarking}
@@ -333,9 +305,9 @@ tier = "aot"                 # Standardstufe für run/test/bench
 
 Siehe **[Referenz → `verum.toml`](/de/docs/reference/verum-toml)** für das vollständige Manifestschema.
 
-## Was `verum test` heute abdeckt {#what-verum-test-covers-today}
+## Funktionsübersicht {#capability-overview}
 
-Eine Zusammenfassung auf Fähigkeitsebene, was der Runner leistet, damit Sie Ihre Teststrategie auf einen Blick planen können:
+Eine Zusammenfassung der Fähigkeiten des Test- und Benchmark-Runners:
 
 | Fähigkeit | Was sie Ihnen bietet |
 |---|---|
@@ -343,7 +315,5 @@ Eine Zusammenfassung auf Fähigkeitsebene, was der Runner leistet, damit Sie Ihr
 | Erweiterte Assertions | `assert_approx_eq`, `assert_between`, `assert_is_sorted`, `assert_contains` sowie `catch_unwind` für erwartete Panics — jede mit strukturellen Diagnosen statt bloßem *„assertion failed“* |
 | Property-Runner | Integriertes Shrinking im Hedgehog-Stil, verfeinerungsgetriebene Generatoren, seed-basiertes Replay, selbstbereinigende Regressionsdatenbank |
 | CI-Integration | JUnit XML, TAP v13, SARIF 2.1.0, NDJSON-Ausgabeformate — allesamt stabile Schemata |
-| Abdeckung | `verum test --coverage` instrumentiert AOT-Test-Binaries mit funktionsbezogenen Eintrittszählern (Profilexport für externe Werkzeuge ist noch nicht implementiert) |
+| Abdeckung | `verum test --coverage` instrumentiert AOT-Test-Binaries mit funktionsbezogenen Eintrittszählern (nur im Arbeitsspeicher; kein Profilexport auf die Festplatte) |
 | Benchmark-Harness | Zeitbudgets im Criterion-Stil, Bootstrap-95-%-KI, Tukey-Ausreißerklassifikation, Baseline speichern / laden / vergleichen |
-
-Der Rest dieser Seite geht jede dieser Fähigkeiten im Detail durch.

@@ -227,6 +227,50 @@ position, including when the implementation uses a different parameter
 name. Callers can pass a local buffer through either a generic protocol
 bound or a dynamic protocol receiver.
 
+### Default parameter values
+
+Trailing parameters can declare default value expressions evaluated whenever a
+call omits those arguments:
+
+```verum
+const seed: Int = 42;
+
+fn with_seed(value: Int = seed) -> Int {
+    value
+}
+
+fn caller() -> Int {
+    let seed = 7;
+    with_seed()   // evaluates to 42 using the declaring module's seed
+}
+```
+
+Default argument evaluation enforces four compile-time contracts:
+
+- **Lexical scope isolation.** An omitted default expression evaluates in its
+  declaring module's lexical scope (resolving the declaring module's constants,
+  helpers, types, and receiver scope). It never captures caller locals,
+  caller-module bindings, caller return-type hints, or caller generic bindings.
+- **Cycle and depth rejection.** Direct and mutual cyclic default argument
+  chains are rejected at compile time, and nested default argument elaboration
+  is bounded to a maximum nesting depth of 8.
+- **Declared scalar carriers.** Serialized literal defaults are validated
+  against the parameter's declared semantic scalar carrier rather than an
+  erased pointer ABI slot or textual type hint. Pointer-width integer aliases
+  (`USize`, `UIntSize`, `usize`, `ISize`, `IntSize`, `isize`, and transparent
+  type aliases over them) retain their signedness and full 64-bit domain
+  (`0..=18446744073709551615` for `USize`;
+  `-9223372036854775808..=9223372036854775807` for `ISize`). Integer literal
+  suffixes must match the declared carrier; out-of-range literals, mismatched
+  suffixes, and scalar literal defaults on raw pointers or unsafe references
+  (`*const T`, `*mut T`, `&unsafe T`) are rejected.
+- **Archive-imported defaults.** Scalar literal defaults serialize in module
+  metadata and replay across compiled archive boundaries with full carrier
+  checking. Non-literal default expressions depend on their defining lexical
+  scope and are rejected with an explicit diagnostic when omitted in a call to
+  an archive-imported function rather than silently failing or reporting a
+  wrong-arity error.
+
 ### Names in function types
 
 A named input in a function type can appear in later input types and in
@@ -594,7 +638,7 @@ This function returns `9`: both calls access the same cell. Sharing a
 callable does not promise independent state or thread safety. Explicit
 references retain their reference type and remain subject to borrow and
 lifetime rules; this ownership check does not prove those rules by itself.
-Mutable capture cells do not yet carry the typed lifecycle needed for owned
+Mutable capture cells do not carry the typed lifecycle needed for owned
 callable arguments or captured callable owners. Those boundaries refuse the
 unsupported carrier; local cell-based invocation remains available in the
 interpreter.
@@ -617,14 +661,13 @@ fn probe() -> Int {
 This function returns `7`. Different instantiations retain separate type
 arguments. Invocation, synchronous callbacks and panic recovery use the
 closure's own evidence. Native specialization follows closure creation and
-specializes nested bodies, removing dynamic type arguments. Native execution
-currently requires the callable's exact producer to remain available to the
-lowerer. Immutable environments formed and copied locally have typed
+specializes nested bodies, removing dynamic type arguments. Native execution requires the callable's exact producer to remain available to
+the lowerer. Immutable environments formed and copied locally have typed
 lifecycles; callable values crossing parameters, return values, aggregate
-storage or control-flow joins can still be refused when their producer
-contract cannot be established. Neither a matching signature nor a pointer
-with the expected shape grants that missing authority. Complete reclamation
-of all named function values and mutable environments is not yet established.
+storage or control-flow joins are refused when their producer contract cannot
+be established. Neither a matching signature nor a pointer with the expected
+shape grants that missing authority. Complete reclamation of all named function
+values and mutable environments is outside the native lowering contract.
 
 Missing arguments, unresolved associated types and ambiguous legacy generic
 slots are refused. A named generic function value needs a complete expected

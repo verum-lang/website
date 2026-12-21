@@ -1,374 +1,264 @@
 ---
 title: "正規表現マッチング"
-description: "コンパイル時チェック付き正規表現 — マッチ、キャプチャ、置換、反復、フラグ、Unicode。"
+description: "core.text.regex による正規表現 — マッチ、検索、キャプチャ、置換、分割、およびサポートされる構文。"
 locale: "ja"
 canonicalId: "cookbook/regex"
-canonicalSha256: "b86931339ec79336"
+canonicalSha256: "27236072e3804793"
 slug: "/ja/docs/cookbook/regex"
 ---
 
 # 正規表現 {#regex}
 
-:::danger{title="rx#&quot;...&quot; は現在動作しません — Regex.new を使用してください"}
+Verum の正規表現は `core.text.regex` に配置されています。コンパイル済みパターンは `Regex.new(pattern)` で構築します。この関数は構文を検証し、再利用可能な `RxProg` マッチングプログラムを 1 回だけコンパイルして `Result<Regex, RegexError>` を返します。
 
-同一プログラム内で同じパターンの 2 つの書き方を検証した結果です：
+:::caution{title="実行可能なコードでは rx# リテラルではなく Regex.new を使用してください"}
 
-```verum
-Regex.new("abc")?.find("xabcy")     // Some(abc)   正常
-rx#"abc".find("xabcy")              // None        誤り（かつサイレント）
-rx#"abc".is_match("xabcy")          // クラッシュ: ヌルポインタ参照外し
-```
+`rx#"..."` タグ付きリテラルは型チェック上は `Regex` になりますが、実行時には `Regex.new` を呼び出す代わりに通常の `Text` 定数へローワリングされます。そのため、`rx#"..."` リテラルに対して `.find` を呼び出すと `Text.find` にディスパッチされ（パターン文字列の中から対象文字列を検索する）、`.is_match` は実行時に失敗します。
 
-このリテラルは型チェック上は `Regex` になりますが、実行時には単なる `Text` であるため、`.find` は `Text.find` に解決され、パターン文字列の中から対象文字列（SUBJECT）を検索してしまいます。両者を入れ替えると「動く」ことからそれが分かります：`rx#"xabcy".find("abc")` は通常の文字列 `"xabcy".find("abc")` とバイト単位で同一の `Some(1)` を返します。
-
-**一般的な呼び出しではこれがサイレントに発生します。** マッチしないはずの入力に対してテストされたパターンは、誤った理由で正しい答えを返します。不具合はマッチするはずの入力でしか表面化しません。
-
-修正されるまでは、`Result` を返すコンストラクタ経由で正規表現を構築してください：
+実行するコードでは、常に `Regex.new` でパターンを構築してください：
 
 ```verum
 mount core.text.regex.{Regex};
 
-match Regex.new("^[^@\s]+@[^@\s]+\.[^@\s]+$") {
-    Result.Ok(rx)  => { if rx.is_match(input) { print("valid"); } }
-    Result.Err(e)  => { print("bad pattern"); }
+fn check_email(input: Text) {
+    match Regex.new("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$") {
+        Result.Ok(rx) => {
+            if rx.is_match(input) {
+                print("valid");
+            }
+        }
+        Result.Err(e) => {
+            print(f"bad pattern: {e}");
+        }
+    }
 }
 ```
 
-このページの各 `rx#` コードブロックは意図された構文で記述されたまま残しています。API が本来目指している形状として読み取り、実際に実行するコードでは `Regex.new` を使用してください。
+タグ付きリテラルの字句文法については、[language/tagged-literals](/ja/docs/language/tagged-literals#pattern-matching) を参照してください。
 :::
-
-Verum におけるすべての正規表現は本来、`rx#` タグ付きリテラルの背後に置かれ、**コンパイル時**にパターンを検証するように設計されています。不正な正規表現は実行時例外ではなくコンパイルエラーになります。
-
-`rx#"..."` の完全な字句文法については、[language/tagged-literals](/ja/docs/language/tagged-literals#pattern-matching) を参照してください。
 
 ## 基本的なマッチ {#basic-match}
 
-```verum
-let email = rx#"^[^@\s]+@[^@\s]+\.[^@\s]+$";
+`is_match` は、入力 `Text` のいずれかの箇所でパターンがマッチするかをテストします。文字列全体の一致を要求する場合は `^` と `$` でアンカー指定します。
 
-if email.is_match(input) {
-    print("valid");
+```verum
+mount core.text.regex.{Regex};
+
+fn check_lines(line: Text) -> Result<Bool, Text> {
+    let anywhere = Regex.new("error").map_err(|e| e.message)?;
+    let at_start = Regex.new("^error").map_err(|e| e.message)?;
+    let at_end = Regex.new("error$").map_err(|e| e.message)?;
+    let exact = Regex.new("^error$").map_err(|e| e.message)?;
+
+    let _a = anywhere.is_match(line.clone());  // 行が "error" を含む場合に true
+    let _b = at_start.is_match(line.clone());  // 行が "error" で始まる場合に true
+    let _c = at_end.is_match(line.clone());    // 行が "error" で終わる場合に true
+    Result.Ok(exact.is_match(line))            // 行が "error" と完全一致する場合のみ true
 }
-```
-
-`matches` は入力**全体**がパターンを満たすか（アンカー付きマッチ相当）をテストします。部分一致には `is_match` を使用します。
-
-```verum
-rx#"error".is_match(line)           // 行が "error" を含む場合に true
-rx#"^error".is_match(line)          // 行が "error" で始まる場合のみ
-rx#"error$".is_match(line)          // 行が "error" で終わる場合のみ
 ```
 
 ## 検索 — 最初の一致 {#find-first-match}
 
-```verum
-let date = rx#"(\d{4})-(\d{2})-(\d{2})";
-
-if let Maybe.Some(m) = date.find(&text) {
-    print(f"match at {m.start()}..{m.end()}: {m.as_str()}");
-}
-```
-
-`find` は `Maybe<Match>` を返します。`Match` は以下を持ちます：
-
-- `.start() -> Int` — マッチ開始位置のバイトオフセット。
-- `.end() -> Int` — マッチ終了直後のバイトオフセット。
-- `.as_str() -> &Text` — マッチした部分文字列。
-- `.range() -> Range<Int>` — `start()..end()` のショートカット。
-
-## キャプチャ {#captures}
-
-```verum
-if let Maybe.Some(caps) = date.captures(&"Event on 2026-04-15 today") {
-    let year  = caps.get(1).unwrap().as_str();      // "2026"
-    let month = caps.get(2).unwrap().as_str();      // "04"
-    let day   = caps.get(3).unwrap().as_str();      // "15"
-}
-```
-
-番号付きグループ：
-
-- `caps.get(0)` — マッチ全体。
-- `caps.get(n)` — *n* 番目のキャプチャグループ（1 始まり）。
-- `caps.len()` — グループ数 + 1（全体マッチ分）。
-
-## 名前付きキャプチャ {#named-captures}
-
-:::danger{title="パーサーに受理されません — 位置指定グループを使用してください"}
-
-`(?P<name>...)` と `(?<name>...)` はどちらもコンパイル時に拒否される一方、`([0-9]{4})` は受理されます。エンジンが宣言しているのは位置指定キャプチャグループのみであり、グループ 0 が全体マッチとなります。
-
-```verum
-// 意図された構文（現在は拒否される）
-let pat = rx#"(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})";
-
-// 受理される構文
-let pat = rx#"(\d{4})-(\d{2})-(\d{2})";
-```
-
-`captures` はグループを順番に返すため、位置で読み取ってください。
-:::
-
-## すべての一致を反復する {#iterate-all-matches}
-
-```verum
-// `find_all` は先行評価で `List<Text>` を返す — `find_iter` は存在せず、
-// 各要素はすでに Text であるため `.as_str()` は不要。
-let tokens = rx#"\w+";
-for m in tokens.find_all(text) {
-    print(f"token: {m}");
-}
-
-// `captures` は最初の一致のみに対して `Maybe<List<Text>>` を返す —
-// グループ 0 が全体マッチ、1.. が各グループ。`captures_iter` や
-// `.get(i)` を持つ `Captures` オブジェクトは存在しない。
-let pairs = rx#"(\w+)\s*=\s*(\w+)";
-match pairs.captures(config) {
-    Maybe.Some(caps) => apply(caps[1], caps[2]),
-    Maybe.None       => {}
-}
-```
-
-:::caution{title="どちらも遅延評価ではなく、全一致のキャプチャもありません"}
-
-`Regex` が持つのは `as_str` / `captures` / `find` / `find_all` / `is_match` / `new` / `replace` / `replace_all` / `split` です。`find_all` は返却前に `List<Text>` 全体を構築するため、大きな入力に対しては結果を消費するかどうかに関係なくすべての一致を割り当てます。このセクションでは以前、両方の形式が遅延評価であると主張していましたが、それは存在しないメソッドに関するパフォーマンス上の約束でした。
-
-現在、**すべて**の一致のキャプチャを走査するには、自分でループを記述する必要があります：まず `find_all` で一致テキストを取得し、それぞれに対して `captures` を呼び出します。
-
-:::
-
-## 置換 {#replace}
-
-```verum
-// 最初の一致を置換:
-let first = rx#"\bfoo\b".replace(&s, "bar");
-
-// すべて置換:
-let all = rx#"\bfoo\b".replace_all(&s, "bar");
-
-// 置換文字列内でのグループ参照（番号付き）:
-let reformat = rx#"(\d{4})-(\d{2})-(\d{2})".replace_all(&text, "$3/$2/$1");
-
-// 置換文字列内での名前付きグループ:
-let rewritten = rx#"(?<year>\d{4})-(?<month>\d{2})"
-    .replace_all(&text, "${month}-${year}");
-```
-
-### 関数を使った置換 {#replace-with-a-function}
-
-置換内にロジックを含める場合：
-
-```verum
-let censored = rx#"\b\w{8,}\b".replace_all_with(&text, |m| {
-    m.as_str().chars().map(|_| '*').collect<Text>()
-});
-```
-
-クロージャは各 `Match` を受け取り、置換後の `Text` を返します。
-
-## 分割 {#split}
-
-```verum
-let sep = rx#"[\s,]+";
-let tokens: List<Text> = sep
-    .split(&text)
-    .filter(|s| !s.is_empty())
-    .map(|s| s.to_text())
-    .collect();
-```
-
-`split` は正規表現で区切られた部分文字列のイテレータを返します。
-
-### 上限付きの分割 {#split-with-a-limit}
-
-```verum
-let first_three: List<Text> = sep.splitn(&text, 3).collect();
-// 最大 3 要素；残りのテキストはすべて最後の要素に入る。
-```
-
-## 型述語として {#as-a-type-predicate}
-
-これが設計上意図されている形状であり、そのまま記述しています：
-
-```verum
-type Email  is Text { self.matches(rx#"^[^@\s]+@[^@\s]+\.[^@\s]+$") };
-type UUIDv4 is Text { self.matches(rx#"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$") };
-type Slug   is Text { self.matches(rx#"^[a-z0-9]+(-[a-z0-9]+)*$") };
-type Phone  is Text { self.matches(rx#"^\+?\d[\d\s-]{7,}$") };
-```
-
-:::warning{title="現在はどれも強制されませんが、このページでは以前そのように説明していました"}
-
-3 つの独立した理由が確認されており、そのうち 1 つだけでも強制されない十分な理由になります：
-
-* `Text.matches(&self, pattern: &Text) -> TextMatches` は **`Text`** を受け取り、**イテレータ**を返します（`Bool` ではありません）。述語ではなく、正規表現も受け取りません。
-* `rx#"..."` は実行時には `Text` であるため（冒頭の囲みを参照）、引数も正規表現ではありません。
-* 関数を**呼び出す**篩述語はソルバーによって決定されません — 制約が強制されないことを示す `W0500` を伴ってコンパイルされます。その警告が正直なシグナルであり、型自体はあらゆる値を受け入れてしまいます。
-
-上記の `Slug` の行では `(?:` も取り除かれています。非キャプチャグループはエンジンのパーサーによって拒否されるためです。ここでは通常の `(` グループで同じ役割を果たし、受理されます。
-
-1 つ目の理由は自分でも確認できます — 宣言自体が引数と戻り値を明示しています：
-
-```bash
-grep -n 'public fn matches' core/text/text.vr
-```
-
-これが実装されるまではコード内で検証してください — 値がプログラムに入る境界で `Regex.new` を使って正規表現を構築し、`is_match` をチェックしてください。
-:::
-
-## フラグ {#flags}
-
-:::danger{title="エンジンはインラインフラグを一切受け付けません"}
-
-以下のすべてがパターンパーサーによって**拒否**されます — フラグなしのパターンを対照群として `Regex.new` で検証済みです：
-
-| 記述 | 判定 |
-|---|---|
-| `(?i)hello` | コンパイル時に拒否 |
-| `(?m)^start` | コンパイル時に拒否 |
-| `(?s).` | コンパイル時に拒否 |
-| `(?x)…` | コンパイル時に拒否 |
-| `(?-u)\d+` | コンパイル時に拒否 |
-| `hello`（対照） | マッチする |
-
-ご自身で実行してみてください — 最終行の対照群があることで、「フラグが未対応」なのか「テストハーネスが壊れている」のかを切り分けられます：
+`find` は最初にマッチした部分文字列を含む `Maybe<Text>` を返し、マッチしない場合は `Maybe.None` を返します：
 
 ```verum
 mount core.text.regex.{Regex};
 
-fn probe(pat: Text, subj: Text) {
-    match Regex.new(pat) {
-        Result.Ok(r)  => { print(f"{pat} -> {r.is_match(subj)}"); }
-        Result.Err(_) => { print(f"{pat} -> rejected at compile"); }
+fn first_date(text: Text) {
+    let date = Regex.new("(\\d{4})-(\\d{2})-(\\d{2})").unwrap();
+    if let Maybe.Some(matched) = date.find(text) {
+        print(f"matched date: {matched}");
     }
-}
-
-fn main() {
-    probe("(?i)hello", "HELLO");
-    probe("hello", "hello");       // 対照群
 }
 ```
 
-非キャプチャグループ `(?:…)` も拒否されます。キャプチャが不要な場合は、通常の `(…)` グループが受理され、同じ働きをします。
+## キャプチャ {#captures}
 
-エンジンが宣言上サポートしているのは、リテラルおよびエスケープされたリテラル、範囲指定と否定を含む文字クラス、グループを含む任意のアトムに対する貪欲量指定子 `*` `+` `?` `{m}` `{m,}` `{m,n}`、トップレベルおよびグループ内の選択 `|`、アンカー `^` と `$`、および位置指定キャプチャグループです。`\d` `\w` `\s` とその否定は **ASCII** であり、`.` は改行以外の任意のバイトにマッチします。
+`captures` は `text` に対してパターンを実行し、最初の一致に対する `Maybe<List<Text>>` を返します：
 
-大文字・小文字を区別しないマッチを行うには、マッチ前に対象文字列を小文字化するか、文字クラスに選択肢を書き下してください：`[Hh]ello`。
+- `caps[0]` — マッチ全体。
+- `caps[i]`（`i >= 1`） — *i* 番目の位置指定キャプチャグループ（1 始まり）。
+- マッチに関与しなかった省略可能グループは、空の `Text` 値（`""`）として現れます。
+
+```verum
+mount core.text.regex.{Regex};
+
+fn parse_date(text: Text) {
+    let date = Regex.new("(\\d{4})-(\\d{2})-(\\d{2})").unwrap();
+    if let Maybe.Some(caps) = date.captures(text) {
+        let year = caps[1];   // 例: "2026"
+        let month = caps[2];  // 例: "04"
+        let day = caps[3];    // 例: "15"
+        print(f"{year}/{month}/{day}");
+    }
+}
+```
+
+## 名前付きキャプチャ {#named-captures}
+
+名前付きキャプチャグループ（`(?<name>...)` および `(?P<name>...)`）はパターンパーサーによって拒否されます。エンジンがサポートするのは位置指定キャプチャグループのみであり、グループ `0` がマッチ全体、`1..N` が括弧で囲まれたグループとして `captures` が返す `List<Text>` からインデックスで読み取られます。
+
+## すべての一致を反復する {#iterate-all-matches}
+
+`find_all` は入力全体を先行評価で走査し、重複しないすべての一致を `List<Text>` として返します：
+
+```verum
+mount core.text.regex.{Regex};
+
+fn print_tokens(text: Text) {
+    let tokens = Regex.new("\\w+").unwrap();
+    for token in tokens.find_all(text) {
+        print(f"token: {token}");
+    }
+}
+```
+
+`Regex` は 9 つのメソッドを公開します：`new`、`is_match`、`find`、`find_all`、`captures`、`replace`、`replace_all`、`split`、`as_str`。`find_all` と `split` はいずれも `List<Text>` を先行評価で割り当て、`captures` は最初の一致のみのグループを返します。すべての一致からキャプチャグループを抽出するには、`find_all` を実行し、マッチした各部分文字列に対して `captures` を呼び出してください。
+
+## 置換 {#replace}
+
+`replace` は最初の一致を書き換え、`replace_all` は重複しないすべての一致を書き換えます。どちらも、1 始まりの位置指定キャプチャ後方参照（`$1`、`$2`、…）をサポートする置換用 `Text` を受け取ります：
+
+```verum
+mount core.text.regex.{Regex};
+
+fn rewrite_examples(input: Text, date_text: Text) {
+    let word = Regex.new("foo").unwrap();
+    let _first = word.replace(input.clone(), "bar");
+    let _all = word.replace_all(input, "bar");
+
+    let date = Regex.new("(\\d{4})-(\\d{2})-(\\d{2})").unwrap();
+    let _reformatted = date.replace_all(date_text, "$3/$2/$1");
+}
+```
+
+### カスタム置換ロジック {#custom-replacement-logic}
+
+`Regex` が提供するのは文字列ベースの置換のみ（`replace` および `replace_all`）であり、クロージャベースの置換コールバックはありません。一致ごとに計算を行う書き換えが必要な場合は、`find_all`（または `captures`）が返す一致結果を反復処理し、Verum コード内で出力文字列を組み立ててください。
+
+## 分割 {#split}
+
+`split` はすべての一致箇所で入力を分割し、`List<Text>` を返します：
+
+```verum
+mount core.text.regex.{Regex};
+
+fn split_fields(text: Text) -> List<Text> {
+    let sep = Regex.new("[\\s,]+").unwrap();
+    let mut tokens: List<Text> = List.new();
+    for part in sep.split(text) {
+        if !part.is_empty() {
+            tokens.push(part);
+        }
+    }
+    tokens
+}
+```
+
+## 入力文字列の検証 {#validating-input-strings}
+
+`Text.matches` は正規表現述語を評価するのではなくリテラル `Text` の出現箇所を反復処理するものであり、コンパイル時の篩検査は述語内の任意の実行時関数呼び出しを解消しません。構造化された文字列は、プログラムの境界で `Regex.new` により `Regex` を構築し、`is_match` でテストして検証してください：
+
+```verum
+mount core.text.regex.{Regex};
+
+fn is_valid_slug(candidate: Text) -> Bool {
+    let slug = Regex.new("^[a-z0-9]+(-[a-z0-9]+)*$").unwrap();
+    slug.is_match(candidate)
+}
+```
+
+## サポートされるパターン構文とフラグ {#supported-pattern-syntax-and-flags}
+
+`core.text.regex_engine` のパターンパーサーは以下を受理します：
+
+- リテラルおよびエスケープされたリテラル（`\.`、`\$`、`\\`、`\n`、`\t`、`\r`）。
+- 範囲指定とクラス内エスケープを含む文字クラス `[a-z]` および否定文字クラス `[^...]`。
+- ASCII 短縮文字クラス `\d`、`\w`、`\s` およびそれらの否定 `\D`、`\W`、`\S`。
+- `\n` 以外の任意のバイトにマッチする `.`。
+- キャプチャグループを含む任意のアトムに対する貪欲量指定子 `*`、`+`、`?`、`{m}`、`{m,}`、`{m,n}`（最後の反復のキャプチャセマンティクスとゼロ幅反復保護付き）。
+- トップレベルおよびグループ内の選択 `|`（最左優先）。
+- 行アンカー `^` および `$`。
+- 位置指定キャプチャグループ `(...)`。
+
+不正な形式や未対応の構文は、パースが停止したバイトオフセットを報告する `Result.Err(RegexError)` を返します。
+
+:::caution{title="インラインフラグはサポートされていません"}
+
+インラインフラグ指示子（`(?i)`、`(?m)`、`(?s)`、`(?x)`、`(?-u)`）は `Regex.new` によって拒否されます：
+
+| パターン | 結果 |
+|---|---|
+| `(?i)hello` | `Result.Err`（拒否） |
+| `(?m)^start` | `Result.Err`（拒否） |
+| `(?s).` | `Result.Err`（拒否） |
+| `(?x)a b` | `Result.Err`（拒否） |
+| `(?-u)\d+` | `Result.Err`（拒否） |
+| `hello` | `Result.Ok`（マッチ） |
+
+大文字・小文字を区別しないマッチを行うには、マッチ前に入力の大文字・小文字を正規化するか、`[Hh]ello` のように文字クラス内に選択肢を列挙してください。
 :::
 
 ## Unicode サポート {#unicode-support}
 
-:::danger{title="非対応です — エンジンはバイト指向であり、文字クラスは ASCII のみです"}
-
-このセクションは以前は逆のことを書いていました。
+純粋 Verum 製の正規表現エンジンは**バイト指向**であり、その短縮文字クラス（`\d`、`\w`、`\s`、`\D`、`\W`、`\S`）は **ASCII のみ**です。Unicode プロパティクラス（`\p{...}`、`\P{...}`）は `Regex.new` によって拒否され、`.` は `\n` 以外の任意の 1 バイトにマッチします。
 
 ```verum
-Regex.new("\\w+")?.is_match("привет")   // false
-Regex.new("\\w+")?.is_match("abc")      // true   — 対照群
-Regex.new("\\p{L}+")                    // コンパイル時に拒否
+mount core.text.regex.{Regex};
+
+fn ascii_demo() {
+    let word = Regex.new("\\w+").unwrap();
+    assert(!word.is_match("привет"));
+    assert(word.is_match("abc"));
+}
 ```
 
-`\d` `\w` `\s` とその否定は ASCII です。`.` は改行以外の任意のバイトにマッチします。すべての `\p{...}` / `\P{...}` 形式はパーサーによって拒否され、`(?-u)` も同様です — オフにすべき Unicode モード自体が存在しません。
-
-非 ASCII テキストにマッチさせるには、求めるバイトや文字を文字クラスに書き並べるか、正規表現に渡す前に入力を絞り込んでください。
-:::
+非 ASCII テキストをマッチさせるには、明示的なリテラルにマッチさせるか、正規表現エンジンを呼び出す前に文字を正規化・分類してください。
 
 ## 非キャプチャグループ {#non-capturing-groups}
 
-:::danger{title="(?:...) はパーサーによって拒否されます"}
-
-`(?:abc)+` はコンパイル時に拒否される一方、`(abc)+` は受理されます。キャプチャが不要な箇所では通常のグループを使って無視してください — 選択や量指定子は同じように動作します。
+非キャプチャグループ `(?:...)` はパターンパーサーによって拒否されます。キャプチャした値が不要な場合に選択や量指定子をグループ化するには、通常の括弧グループ `(...)` を使用してください：
 
 ```verum
-// 意図された構文（現在は拒否される）
-let words = rx#"(?:word1|word2|word3)";
+mount core.text.regex.{Regex};
 
-// 受理される構文
-let words = rx#"(word1|word2|word3)";
+let words = Regex.new("(word1|word2|word3)").unwrap();
 ```
-:::
 
 ## 先読み・後読み {#lookaround}
 
-:::danger{title="先読み・後読みは受け付けられず、線形時間であるという記述も誤りでした"}
-
-`(?=...)`、`(?!...)`、`(?<=...)`、`(?<!...)` はすべてコンパイル時に拒否されます。
-
-このセクションでは以前、先読み・後読みの制限により「エンジンが線形時間（RE2 クラス）に保たれるため、破滅的バックトラックは起きない」とも書かれていました。エンジン自身の宣言はその逆を述べています。つまり、あらゆるバックトラッカーと同様に最悪計算量が指数時間となるバックトラックマッチャーです。信頼できない入力に対してパターンを実行する場合は、その前提で扱ってください。
-
-どちらもそれぞれ 1 つのコマンドで確認できます：
-
-```bash
-# パーサーの判定 — 上記フラグ欄の probe を "foo(?=bar)" で実行
-# 計算量に関するエンジン自身の記述:
-grep -n 'backtrack' core/text/regex_engine.vr
-```
-
-周囲のコンテキストをマッチの一部として表現して後でトリミングするか、判定を 2 つのマッチに分割してください。
-:::
-
-## ビルダーを使った置換 {#substitution-in-a-builder}
-
-:::caution{title="クロージャによる置換は利用できません"}
-`RegexReplaceBuilder`、`with_closure`、`replace_all_with` は存在しません。`Regex` が提供するのは 2 つの置換メソッドのみで、どちらも置換用の**文字列**を受け取ります：
-
-```verum
-rx.replace(text, replacement)        // 最初の一致
-rx.replace_all(text, replacement)    // すべての一致
-```
-
-一致ごとの計算を行うには、開発者自身で一致を反復処理して出力を構築してください — エンジンが開発者のコードをコールバックすることはありません。
-:::
-
-大文字・小文字の変換、マークアップでの囲み、またはコンテキストに応じた書き換えに役立ちます。
+先読みおよび後読みアサーション（`(?=...)`、`(?!...)`、`(?<=...)`、`(?<!...)`）は `Regex.new` によって拒否されます。周囲のコンテキストをマッチの一部として表現して内側のキャプチャグループを抽出するか、判定を 2 つのマッチに分割してください。
 
 ## パフォーマンス上の注意 {#performance-notes}
 
-エンジン自身の宣言および `core/text/regex.vr` に照らし合わせて確認済みです。このセクションに以前含まれていた 5 つの主張のうち 3 つは誤りであり、その 3 つはいずれも読者に実害を与える方向の誤りでした。
-
-- **コンパイルは 1 回ではなく、呼び出しごとに行われます。** すべてのメソッドが生のパターンをエンジンに渡し、エンジンが毎回再パースします。正規表現を `const` や `static` に束縛しても保存されるのはパターン文字列であり、コンパイル済みプログラムではありません — このセクションでは以前それを高速化手法として推奨していましたが、何の効果もありません。
-- **RE2 ではなくバックトラッカーです。** エンジンは「あらゆるバックトラッカーと同様に最悪ケースは指数時間」と宣言しています。適合性コーパスや通常のバリデーションパターンではおおよそ線形時間で動作しますが、それは保証ではありません。**信頼できないソースからのパターンを実行しないでください。また、信頼できない入力に対するネストした量指定子には注意してください。**
-- **Unicode ではなく ASCII です。** 上記の Unicode サポートのセクションを参照してください。
-- **リテラル一致を優先してください**：単に「含む」または「で始まる」だけを判定したい場合は、`Text.contains` / `Text.starts_with` を使用してください。この助言自体は有効ですが、その横に添えられていた「10 倍高速」という数値は、リポジトリ内にそれを測定するものが一切ないため撤回されました。
+- **`Regex.new` で 1 回だけコンパイルされます。** `Regex.new` はパターンを内部の `RxProg` プログラムへ 1 回だけパースし、各メソッドは再パースせずに `&self.program` を借用します。`Regex` 値は一度構築して、繰り返しの検索で再利用してください。
+- **バックトラック計算量。** エンジンはバックトラックマッチャーであり、ネストした量指定子や曖昧な量指定子を含むパターンでは最悪計算量が指数時間になります。信頼できないパターンの実行や、信頼できない入力に対するネストした量指定子の使用は避けてください。
+- **バイト指向の ASCII マッチング。** 短縮文字クラスは ASCII バイト範囲にマッチします。
+- **リテラル `Text` 操作を優先してください。** 固定の部分文字列や接頭辞を調べるだけでよい場合は、正規表現を構築する代わりに `Text.contains`、`Text.starts_with`、`Text.ends_with` を優先してください。
 
 ## 落とし穴 {#pitfalls}
 
 ### メタ文字のエスケープ {#metacharacter-escaping}
 
-生複数行リテラル（`rx#"""..."""`）では、バックスラッシュを二重にする必要はありません：
-
-```verum
-rx#"""\d+"""                   // 1 つ以上の数字にマッチ
-rx#"\d+"                        // 同じ、1 行形式
-```
-
-単一引用の `rx#"..."` では、バックスラッシュは通常の文字列ルールに従ってエスケープされるため、`\\d+` はエスケープ処理後に `\d+` になります。複雑なパターンには三重引用を推奨します。
+通常の文字列リテラル（`"..."`）内ではバックスラッシュが文字列エスケープ規則に従うため、正規表現のエスケープには二重バックスラッシュが必要です（`"\\d+"`、`"\\s+"`、`"\\."`）。
 
 ### アンカー指定 {#anchoring}
 
-- `rx#"\d+"` — 数字が現れる**任意の箇所**にマッチします。
-- `rx#"^\d+$"` — 文字列全体が数字である場合**のみ**マッチします。
-- `rx#"^\d+"` — 先頭に数字が現れる場合のみマッチします。
+- `Regex.new("\\d+")` は文字列内の**任意の箇所**の数字にマッチします。
+- `Regex.new("^\\d+$")` は文字列全体が数字である場合**のみ**マッチします。
+- `Regex.new("^\\d+")` は先頭に数字が現れる場合のみマッチします。
 
-文字列全体の判定には `matches()`、任意箇所の判定には `is_match()` を使用してください。
+### 構造化フォーマット {#structured-formats}
 
-### HTML/JSON/SQL のパースに正規表現を使わない {#don-t-use-regex-for-html-json-sql-parsing}
+ネストした HTML、JSON、SQL を正規表現でパースしないでください。再帰的な文法には専用のパーサーや標準ライブラリの構造化デコーダを使用してください。
 
-代わりにタグ付きリテラル（`html#`、`json#`、`sql#`）を使用してください — これらは実際の文法でパースを行い、ネストやコメントを正しく処理し、型付きアクセスを提供します。正規表現は真に正規言語的なパターンにのみ使用してください。
+### 貪欲な量指定子 {#greedy-quantifiers}
 
-### `\b` は Unicode 対応 {#b-is-unicode-aware}
-
-デフォルトでは `\b` は Unicode の単語境界を使用します。これは ASCII のみの場合より低速です。入力が ASCII であることが分かっている場合は `(?-u)\b` を使用してください。
-
-### デフォルトで貪欲（Greedy） {#greedy-by-default}
-
-`rx#"<.+>"` は*可能な限り長く*マッチします — `<a><b>` に対しては文字列全体にマッチします。非貪欲マッチには `<.+?>`、文字クラスによる除外には `<[^>]+>` を使用してください。
+量指定子（`*`、`+`、`?`、`{m,n}`）は貪欲です — `"<.+>"` は `"<a><b>"` に対して最初の `<` から最後の `>` までにマッチします。代わりに `"<[^>]+>"` のように文字クラスを制限してください。
 
 ## 関連項目 {#see-also}
 
-- **[language/tagged-literals](/ja/docs/language/tagged-literals)** —
-  `rx#` ファミリー。
-- **[`stdlib/text`](/ja/docs/stdlib/text)** — `Regex`、`Match`、
-  `Captures`、`RegexBuilder`。
-- **[バリデーション](/ja/docs/cookbook/validation)** — 正規表現チェックを組み込んだ篩型ベースのバリデーション。
-- **[篩型パターン](/ja/docs/cookbook/refinements)** — 篩型における正規表現。
+- **[language/tagged-literals](/ja/docs/language/tagged-literals)** — `rx#` を含むタグ付きリテラルの字句構文。
+- **[`stdlib/text`](/ja/docs/stdlib/text)** — `Text` 操作および `Regex`。
+- **[バリデーション](/ja/docs/cookbook/validation)** — 境界バリデーションパターン。
+- **[篩型パターン](/ja/docs/cookbook/refinements)** — 検証済みドメイン値のための篩型。

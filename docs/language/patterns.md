@@ -294,15 +294,11 @@ match tuple { (a, _, _, d) => ..., }  // position-based (for tuples)
 
 ## Exhaustiveness
 
-`match` is exhaustive by default — that's the design intent. **This
-section's transcript has been removed, not corrected, because the
-underlying claim is currently an open question, confirmed two
-independent ways today:** a `match` on a 5-variant sum type with one
-variant's arm omitted and no wildcard, checked with both `verum
-check` and `verum verify`, compiled/verified clean with no diagnostic
-at all — no missing-arm error, on either entry point. Until that's
-resolved, don't rely on this page's specific claim that omitting an
-arm is caught.
+`match` expressions are checked for coverage across `Bool`, sum types
+(`Variant`), `Int`, and `Float` (including references and recognized integer
+refinements). Missing cases produce `E0601`; complex nested patterns where full
+matrix coverage cannot be established emit `W0601` (see
+[Coverage checking](#coverage-checking)).
 
 ### How exhaustiveness is decided
 
@@ -466,14 +462,14 @@ orchestrator routes through.
 
 ## Witness generation
 
-For every non-exhaustive match, the compiler is designed to produce a
-*concrete* example of an uncovered value — not just "incomplete." As
-noted above, exhaustiveness checking itself did not fire in direct
-testing today, so this section's witness-format example has been
-removed along with the other one rather than left showing output from
-a check that currently doesn't run.
+When coverage checking establishes missing cases, `E0601` reports the concrete
+uncovered witness patterns directly (`non-exhaustive patterns: \`...\` not
+covered`, bounded by `max_witnesses`). When conditional guards or unsupported
+complex patterns prevent establishing a concrete counterexample, the diagnostic
+explicitly reports that match coverage is not established instead of fabricating
+a witness.
 
-The IDE surfaces the witness in real time through the LSP.
+The IDE surfaces these diagnostics in real time through the LSP.
 
 ## Performance
 

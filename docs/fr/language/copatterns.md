@@ -4,7 +4,7 @@ title: "Copatterns et coinduction"
 description: "Structures de données infinies par observations — `cofix`, corps de copattern et productivité."
 locale: "fr"
 canonicalId: "language/copatterns"
-canonicalSha256: "6a92e244d1a2946f"
+canonicalSha256: "a1a42f906734e5e2"
 slug: "/fr/docs/language/copatterns"
 ---
 
@@ -82,17 +82,14 @@ cofix fn bad() -> Stream<Int> {
 
 C'est le dual du contrôle de terminaison de l'induction : l'induction exige que l'entrée rétrécisse ; la coinduction exige que la sortie croisse.
 
-:::warning{title="Le contrôle de productivité ne peut pas être ce qui le rejette aujourd'hui"}
-La définition productive et la définition improductive produisent le **même** diagnostic ; le rejet ne vient donc pas du contrôle de productivité.
-
-    cofix fn nats_from(n: Int) -> Stream<Int> { .head => n, .tail => ... }
-      -> error: Type inference for expression kind 'copattern body'
-                requires additional context.
-
-    cofix fn bad() -> Stream<Int> { .head => bad().head(), .tail => bad() }
-      -> erreur identique
-
-Un corps de copattern ne passe pas du tout le contrôle de types — le témoin échoue exactement comme le sujet — de sorte qu'un test négatif sur le `bad()` de cette page réussirait pour la mauvaise raison. `check_cofix_productivity` existe dans le pipeline et est appelé ; il n'est pas atteint, car l'inférence s'arrête avant. La spécification de conformité `070_copattern_basic.vr` porte `@expect: pass` et signale neuf erreurs.
+:::warning{title="Limitation de l'inférence de types pour les copatterns"}
+L'analyseur syntaxique accepte les fonctions `cofix` dotées de corps de
+copattern et le compilateur câble la vérification structurelle de productivité
+(`check_cofix_productivity`), mais l'inférence de types pour les expressions de
+type `copattern body` est incomplète et signale
+`Type inference for expression kind 'copattern body' requires additional context`
+tant pour les définitions productives qu'improductives avant que le contrôle de
+productivité ne s'exécute.
 :::
 
 ## Protocoles coinductifs {#coinductive-protocols}
@@ -118,28 +115,19 @@ Tout protocole dont les méthodes renvoient le même protocole (ou un autre type
 
 La suite de Hamming (nombres de la forme 2^i · 3^j · 5^k) est un cas d'école de définition coinductive.
 
-:::caution{title="Cet exemple ne compile pas aujourd'hui"}
-Il est écrit tel que la fonctionnalité est censée se lire, et non tel qu'elle se comporte actuellement. Deux éléments manquent, tous deux vérifiés :
-
-* les corps de copattern échouent encore à l'inférence, avec le même diagnostic que dans l'avertissement ci-dessus — `hamming()` ne passe donc pas le contrôle de types ;
-* `merge3` et `map_stream` ne sont déclarés nulle part dans `core/`, et `.take(10)` n'est pas disponible ici : le protocole `Stream<T>` sur cette page déclare `.head` et `.tail` et rien d'autre.
-
-  ```bash
-  grep -rlE '\b(merge3|map_stream)\b' core/ --include='*.vr' | wc -l   # 0
-  grep -n 'fn take' core/async/stream.vr                              # :211, :216
-  ```
-
-  Les délimiteurs de mot ont leur importance : sans eux, la première commande répond **1**, sur `fn test_map_stream()` dans `core/async/stream.vr` — un test dont le nom contient simplement la chaîne.
-
-  La seconde commande explique pourquoi l'appel semble devoir fonctionner : `core.async.stream` possède bien un `take`, sur un autre `Stream`, asynchrone.
-
-Lisez-le comme la forme de la définition. Le parcours par `.head`/`.tail` dans la section ci-dessus est la partie que vous pouvez écrire aujourd'hui.
+:::caution{title="Définition coinductive illustrative"}
+`merge3` et `map_stream` sont des combinateurs de flux définis par
+l'utilisateur plutôt que des exports de `core/` (`map_stream` et `take` sont
+présentés dans la section suivante ; `core.async.stream` fournit un `Stream`
+asynchrone sans rapport). Les corps de copattern sont également soumis à la
+limitation d'inférence de types signalée ci-dessus : considérez cette
+définition comme une illustration de la forme des copatterns plutôt que comme
+un extrait exécutable.
 :::
 
 ```verum
-// ne compile pas — voir la mise en garde ci-dessus. `merge3`, `map_stream` et
-// `.take` ne sont pas déclarés pour ce `Stream`, et les corps de copattern ne
-// s'infèrent pas encore. Ceci montre la forme de la définition, pas un extrait à copier-coller.
+// Forme illustrative de copattern (dépend de `merge3` et `map_stream` définis
+// par l'utilisateur, et soumise à la limitation d'inférence ci-dessus).
 cofix fn hamming() -> Stream<Int> {
     .head => 1,
     .tail => merge3(
@@ -150,7 +138,7 @@ cofix fn hamming() -> Stream<Int> {
 }
 
 fn main() {
-    let first_ten: List<Int> = hamming().take(10).collect();
+    let first_ten: List<Int> = take(hamming(), 10);
     // [1, 2, 3, 4, 5, 6, 8, 9, 10, 12]
     print(first_ten);
 }
@@ -181,23 +169,15 @@ fn take<T>(s: Stream<T>, n: Int) -> List<T> {
 
 ## Preuves par bisimulation {#bisimulation-proofs}
 
-Pour prouver que deux flux sont égaux, il faut une bisimulation : accord sur `.head`, et une bisimulation sur les deux `.tail`. Le vérificateur l'implémente — `verum_smt::coinductive::CoinductiveChecker` décharge l'égalité de flux via le vérificateur formel — mais il n'est accessible que depuis Rust aujourd'hui. Il n'existe pas de tactique de surface : `bisimulation` n'apparaît nulle part dans `grammar/verum.ebnf`, et le bloc ci-dessous est rejeté avec `expected proof step (have, show, suffices, let, obtain, …)`.
+Prouver que deux flux sont égaux exige une bisimulation : accord sur `.head`,
+et une relation de bisimulation sur les deux observations `.tail`. Bien que le
+sous-système de vérification inclue un contrôle interne de bisimulation
+coinductive (`CoinductiveChecker`), `bisimulation` n'est pas une tactique de
+surface dans `grammar/verum.ebnf` — écrire `proof by bisimulation` dans un
+source Verum est rejeté par l'analyseur d'étapes de preuve.
 
-La forme que la syntaxe de surface est censée prendre :
-
-```verum
-// pas encore pris en charge : `bisimulation` n'est pas une tactique de surface — voir ci-dessus
-theorem nat_plus_zero(n: Int)
-    ensures nats_from(n) == map_stream(|x| x + 0, nats_from(n))
-{
-    proof by bisimulation {
-        head_step => by omega,
-        tail_step => by induction,
-    }
-}
-```
-
-Consultez [verification/cubical-hott](/fr/docs/verification/cubical-hott) pour les égalités de chemins entre valeurs coinductives et la tactique `cubical`.
+Consultez [verification/cubical-hott](/fr/docs/verification/cubical-hott) pour
+les égalités de chemins et la tactique `cubical`.
 
 ## `cofix` et `async` {#cofix-and-async}
 
@@ -232,5 +212,5 @@ Utilisez les générateurs pour les producteurs centrés sur le flot de contrôl
 
 - **[Motifs](/fr/docs/language/patterns)** — pour la déstructuration **inductive**.
 - **[Fonctions → générateurs](/fr/docs/language/functions#generator-functions)**.
-- **[DSL de preuve](/fr/docs/language/proof-dsl)** — tactique `bisimulation`.
+- **[DSL de preuve](/fr/docs/language/proof-dsl)** — preuves structurées et tactiques de surface.
 - **[verification/cubical-hott](/fr/docs/verification/cubical-hott)**.

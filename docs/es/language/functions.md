@@ -4,7 +4,7 @@ title: Funciones
 description: "Documentación de Verum: Funciones."
 locale: "es"
 canonicalId: "language/functions"
-canonicalSha256: "d7369d21cfb0cadd"
+canonicalSha256: "30e954f9108fbd56"
 slug: "/es/docs/language/functions"
 ---
 
@@ -244,6 +244,57 @@ Una implementación de protocolo hereda este requisito en la posición del
 receptor o del argumento, incluso cuando la implementación utiliza un nombre de
 parámetro distinto. Quienes llaman pueden pasar un búfer local mediante una
 restricción de protocolo genérico o un receptor de protocolo dinámico.
+
+### Valores por defecto de parámetros {#default-parameter-values}
+
+Los parámetros finales pueden declarar expresiones de valor por defecto que se
+evalúan siempre que una llamada omita esos argumentos:
+
+```verum
+const seed: Int = 42;
+
+fn with_seed(value: Int = seed) -> Int {
+    value
+}
+
+fn caller() -> Int {
+    let seed = 7;
+    with_seed()   // se evalúa a 42 usando el `seed` del módulo declarante
+}
+```
+
+La evaluación de argumentos por defecto hace cumplir cuatro contratos en tiempo
+de compilación:
+
+- **Aislamiento de ámbito léxico.** Una expresión de valor por defecto omitida
+  se evalúa en el ámbito léxico de su módulo declarante (resolviendo las
+  constantes, funciones auxiliares, tipos y ámbito de receptor del módulo
+  declarante). Nunca captura variables locales del llamador, enlaces del módulo
+  llamador, pistas de tipo de retorno del llamador ni enlaces genéricos del
+  llamador.
+- **Rechazo de ciclos y profundidad.** Las cadenas cíclicas directas y mutuas de
+  argumentos por defecto se rechazan en tiempo de compilación, y la elaboración
+  de argumentos por defecto anidados está acotada a una profundidad máxima de
+  anidamiento de 8.
+- **Portadores escalares declarados.** Los valores por defecto literales
+  serializados se validan frente al portador escalar semántico declarado del
+  parámetro en lugar de frente a una ranura ABI de puntero borrado o una pista
+  textual de tipo. Los alias de enteros con ancho de puntero (`USize`,
+  `UIntSize`, `usize`, `ISize`, `IntSize`, `isize`, y los alias de tipo
+  transparentes sobre ellos) conservan su signo y todo su dominio de 64 bits
+  (`0..=18446744073709551615` para `USize`;
+  `-9223372036854775808..=9223372036854775807` para `ISize`). Los sufijos de
+  literales enteros deben coincidir con el portador declarado; se rechazan los
+  literales fuera de rango, los sufijos discordantes y los valores por defecto
+  literales escalares sobre punteros sin procesar o referencias inseguras
+  (`*const T`, `*mut T`, `&unsafe T`).
+- **Valores por defecto importados desde archivos compilados.** Los valores por
+  defecto literales escalares se serializan en los metadatos del módulo y se
+  reproducen a través de fronteras de archivos compilados con comprobación
+  completa del portador. Las expresiones por defecto no literales dependen de su
+  ámbito léxico de definición y se rechazan con un diagnóstico explícito cuando
+  se omiten en una llamada a una función importada desde un archivo compilado,
+  en lugar de fallar en silencio o informar un error de aridad incorrecta.
 
 ### Nombres en tipos de función {#names-in-function-types}
 
@@ -625,7 +676,7 @@ Esta función devuelve `9`: ambas llamadas acceden a la misma celda. Compartir
 un invocable no promete estado independiente ni seguridad entre hilos. Las
 referencias explícitas conservan su tipo de referencia y permanecen sujetas a
 las reglas de préstamo y tiempo de vida; esta comprobación de propiedad no
-demuestra esas reglas por sí sola. Las celdas de captura mutable aún no portan
+demuestra esas reglas por sí sola. Las celdas de captura mutable no portan
 el ciclo de vida tipado necesario para argumentos invocables en propiedad ni
 para propietarios invocables capturados. Esas fronteras rechazan el portador no
 admitido; la invocación local basada en celdas sigue disponible en el
@@ -652,14 +703,14 @@ tipo separados. La invocación, las retrollamadas síncronas y la recuperación
 ante pánico utilizan la evidencia propia de la clausura. La especialización
 nativa sigue la creación de la clausura y especializa los cuerpos anidados,
 eliminando los argumentos de tipo dinámicos. La ejecución nativa requiere
-actualmente que el productor exacto del invocable permanezca disponible para
+que el productor exacto del invocable permanezca disponible para
 el reductor (*lowerer*). Los entornos inmutables formados y copiados localmente
 tienen ciclos de vida tipados; los valores invocables que cruzan parámetros,
-valores de retorno, almacenamiento agregado o uniones de flujo de control aún
-pueden rechazarse cuando no puede establecerse su contrato de productor. Ni
+valores de retorno, almacenamiento agregado o uniones de flujo de control
+se rechazan cuando no puede establecerse su contrato de productor. Ni
 una firma coincidente ni un puntero con la forma esperada otorgan esa
-autoridad faltante. Aún no se ha establecido la recuperación completa de todos
-los valores de función con nombre y entornos mutables.
+autoridad faltante. La recuperación completa de todos los valores de función
+con nombre y entornos mutables queda fuera del contrato de reducción nativa.
 
 Los argumentos faltantes, los tipos asociados sin resolver y las ranuras
 genéricas heredadas ambiguas se rechazan. Un valor de función genérica con

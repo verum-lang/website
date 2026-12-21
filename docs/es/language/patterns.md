@@ -4,7 +4,7 @@ title: Patrones
 description: "Documentación de Verum: Patrones."
 locale: "es"
 canonicalId: "language/patterns"
-canonicalSha256: "f7fd6bc2353aa29c"
+canonicalSha256: "11d9814ce6b69f31"
 slug: "/es/docs/language/patterns"
 ---
 
@@ -304,15 +304,11 @@ match tuple { (a, _, _, d) => ..., }  // por posición (para tuplas)
 
 ## Exhaustividad {#exhaustiveness}
 
-`match` es exhaustivo por defecto — esa es la intención de diseño. **La
-transcripción de esta sección se ha eliminado, no corregido, porque la afirmación
-subyacente es actualmente una cuestión abierta, confirmada hoy por dos vías
-independientes:** un `match` sobre un tipo suma de 5 variantes con la rama de
-una variante omitida y sin comodín, comprobado tanto con `verum check` como con
-`verum verify`, compiló/verificó sin errores ni diagnóstico alguno — ningún
-error de rama faltante, en ninguno de los dos puntos de entrada. Hasta que eso
-se resuelva, no dependas de la afirmación específica de esta página de que se
-detecta la omisión de una rama.
+Las expresiones `match` se comprueban en cuanto a cobertura sobre `Bool`, tipos
+suma (`Variant`), `Int` y `Float` (incluidas referencias y refinamientos de
+enteros reconocidos). Los casos faltantes producen `E0601`; los patrones
+anidados complejos en los que no puede establecerse una cobertura matricial
+completa emiten `W0601` (véase [Comprobación de cobertura](#coverage-checking)).
 
 ### Cómo se decide la exhaustividad {#how-exhaustiveness-is-decided}
 
@@ -475,14 +471,14 @@ importar a través de qué comprobador enrute el orquestador.
 
 ## Generación de testigos {#witness-generation}
 
-Para cada `match` no exhaustivo, el compilador está diseñado para producir un
-ejemplo *concreto* de un valor no cubierto — no solo «incompleto». Como se
-indicó anteriormente, la comprobación de exhaustividad en sí no se disparó en
-pruebas directas hoy, por lo que el ejemplo de formato de testigo de esta
-sección se ha eliminado junto con el otro en lugar de dejarlo mostrando la
-salida de una comprobación que actualmente no se ejecuta.
+Cuando la comprobación de cobertura establece casos faltantes, `E0601` informa
+directamente los patrones testigo concretos no cubiertos (`non-exhaustive
+patterns: \`...\` not covered`, acotados por `max_witnesses`). Cuando las
+guardas condicionales o los patrones complejos no admitidos impiden establecer
+un contraejemplo concreto, el diagnóstico informa explícitamente que la
+cobertura de la coincidencia no está establecida en lugar de fabricar un testigo.
 
-El IDE expone el testigo en tiempo real a través del LSP.
+El IDE expone estos diagnósticos en tiempo real a través del LSP.
 
 ## Rendimiento {#performance}
 

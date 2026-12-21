@@ -4,7 +4,7 @@ title: "Kontinuierliches Benchmarking"
 description: "Verum-Dokumentation: Kontinuierliches Benchmarking."
 locale: "de"
 canonicalId: "tooling/benchmarking"
-canonicalSha256: "6ee12cfdfb54042e"
+canonicalSha256: "9b1d822a9a8acf5a"
 slug: "/de/docs/tooling/benchmarking"
 ---
 
@@ -25,8 +25,7 @@ Verum vergleicht fünf Beweisassistenten:
 
 - **Verum** — das System, das wir gegen die übrigen messen.
 - **Coq** (auch über den Alias `rocq` erreichbar) — `coqc`.
-- **Lean 4** / **Mathlib** (Aliase: `lean`, `mathlib`,
-  `mathlib4`) — `lean`.
+- **Lean 4** / **Mathlib** (Aliase: `lean`, `mathlib`) — `lean`.
 - **Isabelle/HOL** (Aliase: `isabelle/hol`, `hol`) — `isabelle`.
 - **Agda** — `agda`.
 
@@ -49,7 +48,7 @@ pro Suite aggregiert.
 | `cross_format_exports` | größer ist besser | Unabhängige Kernel-Formate, die den Beweis erneut prüfen. Verum-Ziel: 4 (Coq + Lean + Isabelle + Dedukti); fremde Systeme prüfen nur sich selbst erneut ⇒ 1. |
 | `tactic_coverage_percent` | größer ist besser | Anteil (`[0, 100]`) der Standard-Verpflichtungen, welche die Taktikbibliothek über 1-Zeilen-Aufrufe schließt. |
 | `trust_diversification_count` | größer ist besser | Anzahl unterschiedlicher Kernel im Vertrauenskreis, die bei jedem Theorem übereinstimmen. |
-| `llm_acceptance_percent` | größer ist besser | Anteil (`[0, 100]`) der von einem LLM vorgeschlagenen Beweise, die den Kernel passieren. Nur Verum unterstützt dies heute über die LCF-artige Fail-Closed-Schleife (siehe **[LLM-Taktikprotokoll](/de/docs/tooling/llm-tactic)**); vergleichbare Systeme liegen bei 0 %. |
+| `llm_acceptance_percent` | größer ist besser | Anteil (`[0, 100]`) der von einem LLM vorgeschlagenen Beweise, die den Kernel passieren. Verum unterstützt dies über die LCF-artige Fail-Closed-Schleife (siehe **[LLM-Taktikprotokoll](/de/docs/tooling/llm-tactic)**); vergleichbare Systeme liegen bei 0 %. |
 
 `verum benchmark metrics` gibt diese Liste zusammen mit der Richtung
 `higher_is_better` aus.
@@ -96,16 +95,16 @@ $ verum benchmark compare --suite-name mathlib-basics \
 
 | Metric | verum | coq | lean4 | isabelle | agda |
 |---|---|---|---|---|---|
-| `kernel_loc` | 5,000 LOC ⭐ | 200,000 LOC | 50,000 LOC | 10,000 LOC | 30,000 LOC |
-| `lines_per_second` | 50,000 LOC/s ⭐ | 20,000 LOC/s | 30,000 LOC/s | 25,000 LOC/s | 15,000 LOC/s |
-| `cross_format_exports` | 4 ⭐ | 1 | 1 | 1 | 1 |
-| `llm_acceptance_percent` | 65.0% ⭐ | 0.0% | 0.0% | 0.0% | 0.0% |
+| `kernel_loc` | 5,000 LOC (leader) | 200,000 LOC | 50,000 LOC | 10,000 LOC | 30,000 LOC |
+| `lines_per_second` | 50,000 LOC/s (leader) | 20,000 LOC/s | 30,000 LOC/s | 25,000 LOC/s | 15,000 LOC/s |
+| `cross_format_exports` | 4 (leader) | 1 | 1 | 1 | 1 |
+| `llm_acceptance_percent` | 65.0% (leader) | 0.0% | 0.0% | 0.0% | 0.0% |
 ```
 
-Die Markierung `⭐` kennzeichnet die führende Zelle je Metrik. Die Markdown-Ausgabe
-lässt sich direkt in eine Release-Ankündigung oder eine Vergleichsseite einfügen.
-Die JSON-Ausgabe liefert die vollständige strukturierte Matrix sowie eine
-`leaders`-Zusammenfassung für CI-Gates.
+Der Markdown-Formatierer hängt pro Metrik eine Spitzenreiter-Markierung an die
+führende Zelle an. Die Markdown-Ausgabe lässt sich direkt in Release-Hinweise
+oder Vergleichsseiten einfügen. Die JSON-Ausgabe liefert die vollständige
+strukturierte Matrix sowie eine `leaders`-Zusammenfassung für CI-Gates.
 
 ### `metrics` {#metrics}
 
@@ -130,10 +129,10 @@ Benchmark metrics (9):
   llm_acceptance_percent            higher is better
 ```
 
-## V0- vs. V1-Produktions-Runner {#v0-vs-v1-production-runners}
+## Referenz-Runner und Produktions-Backends {#reference-runners-and-production-backends}
 
-V0 liefert **Mock-Runner** aus, die vordefinierte Werte entsprechend den
-dokumentierten Aussagen über die Systemlandschaft ausgeben:
+Die CLI liefert deterministische **Referenz-Runner (`mock`)** aus, die feste
+Ausgangswerte entsprechend den dokumentierten Vergleichsdimensionen ausgeben:
 
 - Verum-Kernel-TCB: auf ein Audit-Budget für einen einzelnen Prüfer / eine
   einzelne Sitzung begrenzt — die Teilmenge der Vertrauensgrenze, die Urteile
@@ -145,9 +144,8 @@ dokumentierten Aussagen über die Systemlandschaft ausgeben:
   Größenordnungen von rund hunderttausend Zeilen OCaml, der Kernel von Lean 4
   liegt im Bereich von mehreren zehntausend Zeilen, Isabelle im unteren
   zehntausender Bereich, und Agda hat eine ähnliche Größe. Verums kleinere TCB
-  ist der Kern des LCF-artigen Designs — im Rest dieses Benchmarks geht es
-  darum zu messen, ob diese kleinere Oberfläche dennoch all das abfängt, was
-  die größeren erfassen.
+  ist der Kern des LCF-artigen Designs — der Benchmark vergleicht, ob diese
+  kleinere Oberfläche dieselben Beweisverpflichtungen abfängt wie die größeren.
 - Kompilierungsgeschwindigkeit: Zielwert ≥ 50 KLOC/s für Verum; gängige
   Ahead-of-Time-Compiler im Vergleichsfeld liegen typischerweise im Bereich
   von 15–30 KLOC/s.
@@ -155,17 +153,14 @@ dokumentierten Aussagen über die Systemlandschaft ausgeben:
   spekulative Taktiken in Akzeptieren-oder-Ablehnen-Urteile um; das gängige
   Vergleichsfeld besitzt keine vergleichbare Funktion.
 
-Diese vordefinierten Werte sind **Platzhalter für die Protokollform**, keine
-realen Messungen. Ab V1 werden Produktions-Runner eingesetzt, die tatsächlich
-`coqc` / `lean` / `isabelle` / `agda` aufrufen und Laufzeiten auf der Festplatte
-messen. Die Trait-Oberfläche bleibt unverändert, sodass CLI / Dokumentation /
-CI-Skripte identisch weiterfunktionieren.
-
-Der Zweck der Auslieferung von V0 heute: Schema, Matrixform, den Vertrag zur
-Ermittlung des Spitzenreiters sowie die JSON- / Markdown- / CSV-Ausgabeformate
-festzuzurren. Sobald die Produktions-Runner landen, wird jeder CI-Workflow, der
-bereits `verum benchmark compare --format json` konsumiert, automatisch
-aufgewertet.
+Diese deterministischen Ausgangswerte validieren die Protokollform, die
+Matrix-Aggregation, den Vertrag zur Spitzenreiter-Erkennung sowie die
+Ausgabeschemata `plain` / `json` / `markdown` / `csv` — sie sind **keine**
+Live-Laufzeitmessungen externer `coqc`-, `lean`-, `isabelle`- oder
+`agda`-Binärdateien. Runner für externe Werkzeuge binden sich über dieselbe
+`BenchmarkRunner`-Schnittstelle an und geben exakt dieselben Schemata aus,
+sodass CI-Workflows, die `verum benchmark compare --format json` konsumieren,
+keine Schemaänderungen erfordern.
 
 ## Reproduzierbarkeitsumschlag {#reproducibility-envelope}
 
@@ -199,8 +194,8 @@ beliebigen System sofort auffällt:
 ```bash
 # .github/workflows/bench.yml — läuft wöchentlich
 verum benchmark compare --suite-name mathcomp-basics \
-    --format json > today.json
-LEADER=$(jq -r '.leaders[] | select(.metric == "kernel_loc").leader' today.json)
+    --format json > benchmark-matrix.json
+LEADER=$(jq -r '.leaders[] | select(.metric == "kernel_loc").leader' benchmark-matrix.json)
 [ "$LEADER" = "verum" ] || (echo "kernel_loc leadership lost" && exit 1)
 ```
 
@@ -245,8 +240,8 @@ kernel_loc,coq,200000,false
 
 ### Markdown (`compare --format markdown`) {#markdown-compare-format-markdown}
 
-Eine Pivot-Tabelle, in der die führende Zelle mit `⭐` markiert ist (siehe
-Live-Demo oben). Direkt in Release-Ankündigungen einfügbar.
+Eine Pivot-Tabelle, die je Metrik die führende Zelle markiert (siehe Beispiel
+oben), formatiert für Release-Hinweise und Vergleichstabellen.
 
 ## Querverweise {#cross-references}
 

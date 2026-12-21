@@ -4,7 +4,7 @@ title: LSP
 description: Language Server Protocol 3.17 — 诊断、补全、悬停、精化反例、CBGR 提示。
 locale: "zh"
 canonicalId: "tooling/lsp"
-canonicalSha256: "b3c52ae3055d06fe"
+canonicalSha256: "5235ac8711ab482d"
 slug: "/zh/docs/tooling/lsp"
 ---
 
@@ -33,6 +33,12 @@ slug: "/zh/docs/tooling/lsp"
 诊断范围归属于产生它们的文件和源码修订版。在导入依赖时发现的错误会发布到该依赖上，包括已关闭的文件；诊断拉取响应会将其作为相关文档报告一并返回。文档快照会在 `dependency_diagnostics` 中单独暴露这些错误（附带源 URI 和 SHA-256），与当前缓冲区的诊断区分开。Unicode 列采用 LSP UTF-16 坐标。
 
 `verum/documentSnapshot` 与 `verum/projectSnapshot` 请求会向 Studio、VS Code 的架构视图以及经过审查的代理工具公开这些相同的声明、已解析绑定、源码哈希、项目修订版和捕获问题。源码捕获受限于最多 4,096 个文件、单文件 512 KiB 以及总计 64 MiB；超出任意限制时会报告分析不可用，而不会保留旧代际的结果。可通过启动时的 `initializationOptions.libraryRoots` 映射（从 cog 名称映射到绝对源码根目录）显式提供源码库目录。自定义构建特性选择、文件相对挂载以及二进制归档加载仍属于编译器构建职责。
+
+### 无损 IDE 语法树 {#lossless-ide-syntax-tree}
+
+已打开的文档会经由无损增量语法树管线（`LosslessParser` / 搭配 `AstSink` 的 `EventBasedParser`）进行解析，在保留可逐字往返（round-trip）的源文本的同时，构建供诊断、导航和重构使用的语义 AST。
+
+所有表层写法的协议声明——`protocol`、`context protocol`、`context type ... is protocol`、`type ... is protocol` 以及 `unsafe type ... is protocol`——都直接委派给规范的编译器文法，而非独立的精简解析器。无损具体语法树与降级后的规范 `TypeDecl` 协议载体均完整保留精确的 `FileId` 标识、字节精确的源码跨度（span）、连续的前置外部属性（如 `@cfg` 与 `@deprecated`）、可见性修饰符（包括受限可见性 `public(in ...)`）、泛型参数、`extends` 约束、`where` 与 `where meta` 子句、关联类型与关联常量，以及上下文方法签名。当语法恢复在格式错误的协议声明内部运行时，每一条恢复出的解析器诊断都会在其精确的出错词元跨度处发出。
 
 ### 代码导航 {#code-navigation}
 
@@ -291,7 +297,7 @@ VERUM_LSP_LOG=debug verum lsp   # 将详细的服务器日志输出至 stderr
 
 LSP 运行在编辑器进程内或作为长生命周期服务器子进程运行；任何请求处理器中的 panic 都会导致语言服务器连接中断并迫使手动重启。Verum 的 LSP 恪守严格的**对任意输入均不 panic（no-panic-on-any-input）** 契约：每一个接收任意文档文本与光标位置的入口都必须在不崩溃的前提下终止，即便面对以下输入：
 
-- **多字节 UTF-8 光标** —— 组合重音符（`U+0301`）、emoji（`🦀`，4 字节）、CJK 标识符（`测试`、`函数`）、位于标识符或注释位置中的希腊 / 西里尔 / 希伯来 / 阿拉伯字母。由 LSP 传输的光标位置可能落在多字节序列内部（UTF-16 ↔ UTF-8 列舍入）；服务器会将其向下对齐到最近的前导字符边界，而不是在切片时 panic。
+- **多字节 UTF-8 光标** —— 组合重音符（`U+0301`）、4 字节辅助平面码点（`U+1F980`）、CJK 标识符（`测试`、`函数`）、位于标识符或注释位置中的希腊 / 西里尔 / 希伯来 / 阿拉伯字母。由 LSP 传输的光标位置可能落在多字节序列内部（UTF-16 ↔ UTF-8 列舍入）；服务器会将其向下对齐到最近的前导字符边界，而不是在切片时 panic。
 - **不配对的分隔符**（例如 `((((((`、`}}}}}}`、交错的 `({[<({[<({[<`）。
 - **截断的词元** —— 在单词中间被截断的任意关键字与结构形式。
 - **病态结构输入** —— 256 层嵌套泛型、1000 个分支的 `match`、1000 步方法链、256 层堆叠的 `@inline` 属性、64 KB 单行文本、10 万行空行文档。

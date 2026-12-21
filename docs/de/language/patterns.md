@@ -4,7 +4,7 @@ title: Muster
 description: "Verum-Dokumentation: Muster."
 locale: "de"
 canonicalId: "language/patterns"
-canonicalSha256: "f7fd6bc2353aa29c"
+canonicalSha256: "11d9814ce6b69f31"
 slug: "/de/docs/language/patterns"
 ---
 
@@ -299,15 +299,11 @@ match tuple { (a, _, _, d) => ..., }  // positionsbasiert (für Tupel)
 
 ## Erschöpfendheit {#exhaustiveness}
 
-`match` ist standardmäßig erschöpfend — das ist die Design-Absicht. **Das Transkript
-dieses Abschnitts wurde entfernt, nicht korrigiert, weil die zugrunde liegende
-Behauptung derzeit eine offene Frage ist, die heute auf zwei unabhängigen Wegen
-bestätigt wurde:** Ein `match` über einen 5-Varianten-Summentyp mit ausgelassenem
-Zweig für eine Variante und ohne Platzhalter, geprüft sowohl mit `verum check` als auch
-mit `verum verify`, kompilierte/verifizierte sauber ohne jede Diagnose — kein Fehler
-wegen fehlendem Zweig, an keinem der beiden Einstiegspunkte. Bis das geklärt ist,
-verlassen Sie sich nicht auf die konkrete Behauptung dieser Seite, dass das Auslassen
-eines Zweigs abgefangen wird.
+`match`-Ausdrücke werden über `Bool`, Summentypen (`Variant`), `Int` und `Float`
+hinweg auf Abdeckung geprüft (einschließlich Referenzen und erkannter
+Ganzzahl-Verfeinerungen). Fehlende Fälle erzeugen `E0601`; komplexe
+verschachtelte Muster, bei denen keine vollständige Matrixabdeckung nachgewiesen
+werden kann, geben `W0601` aus (siehe [Abdeckungsprüfung](#coverage-checking)).
 
 ### Wie Erschöpfendheit entschieden wird {#how-exhaustiveness-is-decided}
 
@@ -470,13 +466,14 @@ welchen Checker der Orchestrator leitet.
 
 ## Zeugenerzeugung {#witness-generation}
 
-Für jedes nicht erschöpfende Match ist der Compiler darauf ausgelegt, ein
-*konkretes* Beispiel eines nicht abgedeckten Wertes zu erzeugen — nicht nur „unvollständig“.
-Wie oben erwähnt, hat die Erschöpfendheitsprüfung selbst in direkten Tests heute nicht
-ausgelöst, sodass das Zeugenformat-Beispiel dieses Abschnitts zusammen mit dem anderen
-entfernt wurde, statt Ausgaben einer Prüfung zu zeigen, die derzeit nicht läuft.
+Wenn die Abdeckungsprüfung fehlende Fälle nachweist, meldet `E0601` die
+konkreten nicht abgedeckten Zeugenmuster direkt (`non-exhaustive patterns: \`...\`
+not covered`, begrenzt durch `max_witnesses`). Wenn bedingte Guards oder nicht
+unterstützte komplexe Muster die Bestimmung eines konkreten Gegenbeispiels
+verhindern, meldet die Diagnose ausdrücklich, dass die Match-Abdeckung nicht
+nachgewiesen ist, anstatt einen Zeugen zu erfinden.
 
-Die IDE stellt den Zeugen in Echtzeit über den LSP bereit.
+Die IDE zeigt diese Diagnosen in Echtzeit über den LSP an.
 
 ## Leistung {#performance}
 

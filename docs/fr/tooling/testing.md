@@ -4,7 +4,7 @@ title: Tests
 description: "Documentation Verum : Tests."
 locale: "fr"
 canonicalId: "tooling/testing"
-canonicalSha256: "431e980aecb0ddd7"
+canonicalSha256: "46e7e9e7b58de0d7"
 slug: "/fr/docs/tooling/testing"
 ---
 
@@ -17,17 +17,10 @@ configuration à amorcer, et rien d’équivalent à `cargo test` vs `nextest` v
 dont une base de code de production a besoin sont accessibles depuis une seule
 commande.
 
-:::tip{title="Tous les exemples de cette page passent `verum check`"}
-Chaque extrait de code utilise des attributs réels, des fonctions réelles de la
-bibliothèque standard et des options CLI réelles de la version actuelle de
-`verum`. Les exemples qui illustrent des fonctionnalités de niveau Stage-2
-(`@before_each`, `@after_each`, `@snapshot`, simulations du système de
-contextes via `provide [...]`) sont explicitement signalés — les copier-coller
-aujourd’hui ne compilera *pas*.
-:::
-
-Cette page constitue le point d’entrée de cette surface. Chaque section renvoie
-le cas échéant vers un document plus détaillé.
+Chaque exemple de cette page utilise des attributs standard, des assertions de
+la bibliothèque standard et des options CLI acceptées par `verum test` et
+`verum bench`. Chaque section renvoie le cas échéant vers une référence plus
+détaillée.
 
 ```bash
 verum test                    # exécute tous les @test, @property, @test_case
@@ -100,7 +93,7 @@ signalement des modes d’échec et les performances :
 | Démarrage | ~0 ms | chemin LLVM + lancement de processus (~200 ms la première fois) |
 | Signalement de panique | énumération `Panic` Verum, diagnostics complets de l’interpréteur | code de sortie + stdout/stderr capturés |
 | `@property` | Pris en charge (seul niveau prenant en charge les PBT — l’injection d’arguments par itération exige la construction de `Value` dans le processus) | rétrograde automatiquement vers l’interpréteur |
-| Couverture (`--coverage`) | n/d | instrumentation par compteurs d’entrée par fonction (exportation non encore reliée) |
+| Couverture (`--coverage`) | n/d | instrumentation par compteurs d’entrée par fonction (en mémoire uniquement ; aucune exportation de profil sur disque) |
 | Usage typique | itération locale rapide, reproduction de tests instables | CI, validation de release |
 
 `--interp` et `--aot` s’exécutent tous deux directement sur l’archive
@@ -235,18 +228,15 @@ assert_approx_eq(left, right, tolerance = 1e-9);  // Comparaison de Float
 assert_between(value, lo, hi);                    // intervalle inclusif
 assert_is_sorted(&list);                          // ordre croissant
 assert_contains(&list, &needle);                  // appartenance
-assert_panics(|| { something_bad(); });           // attend une panique — VOIR LA NOTE CI-DESSOUS
 ```
 
 Chaque assertion panique en cas d’échec avec un préfixe de message stable ;
 l’exécuteur lit l’`InterpreterError.Panic` résultant ou le code de sortie `1`
 du processus et classe le test comme échoué.
 
-:::caution{title="`assert_panics` ne fonctionne pas actuellement"}
-la panique qu’elle est censée intercepter la traverse de part en part, de sorte
-qu’un corps qui panique fait échouer le test et qu’un corps qui ne panique pas
-fait échouer l’assertion — il n’existe aucun corps pour lequel elle réussit.
-Écrivez plutôt la loi de panique via `catch_unwind` :
+:::caution{title="Utilisez `catch_unwind` pour vérifier les paniques attendues"}
+Pour les tests qui attendent une panique, invoquez directement `catch_unwind`
+plutôt que d’appeler `assert_panics` :
 
 ```verum
 mount core.base.panic.{catch_unwind, PanicInfo};
@@ -255,12 +245,12 @@ let r: Result<Int, PanicInfo> = catch_unwind(|| withdraw(50, 100));
 assert(r.is_err());
 ```
 
-Notez que le corps de la fermeture est une EXPRESSION. Un bloc se terminant par
-une instruction — `|| { something_bad(); }` — ne lie pas le type de retour du
-générique et est refusé avec `expected '_', found 'Unit'` ; terminez un tel bloc
-par un `()` explicite. Par ailleurs, une trappe d’exécution n’est pas une
-panique : la division par zéro avorte au lieu de dérouler la pile, donc
-`catch_unwind` ne la voit pas.
+Le corps de la fermeture doit produire un type d’expression concret. Un bloc se
+terminant par un point-virgule — `|| { something_bad(); }` — ne lie pas le type
+de retour générique et est refusé avec `expected '_', found 'Unit'` ; terminez
+les blocs renvoyant l’unité par un `()` explicite. Les trappes d’exécution
+telles que la division par zéro avortent au lieu de dérouler la pile, si bien
+que `catch_unwind` ne les intercepte pas.
 :::
 
 ## Tests fondés sur les propriétés {#property-based-testing}
@@ -338,47 +328,16 @@ fonctions actives du fichier de test peuvent encore empêcher la compilation.
 verum test --coverage
 ```
 
-Instrumente chaque binaire de test avec un compteur d’entrée par fonction et
-indique combien de fonctions ont été instrumentées.
+Instrumente chaque binaire de test AOT avec un tableau de compteurs d’entrée par
+fonction (`__verum_coverage_counters`) et affiche le nombre de fonctions
+instrumentées.
 
-:::caution{title="L’exportation n’est pas encore implémentée"}
-`--coverage` modifie bel et bien le code généré — le binaire embarque un tableau
-de compteurs incrémenté à chaque entrée de fonction — mais rien ne l’écrit sur
-disque. Les deux moitiés tiennent chacune en un `grep`. L’instrumentation est
-réelle :
-
-```
-grep -rn __verum_coverage_counters crates/ --include='*.rs'
-# quatre occurrences, et les numéros de ligne ne sont volontairement pas inscrits ici :
-#   verum_codegen/src/llvm/vbc_lowering.rs   deux fois — le tableau est créé,
-#                                            et il est incrémenté
-#   verum_codegen/tests/llvm_codegen_tests.rs  un test le verrouille dans l’IR
-#   verum_cli/src/commands/test.rs             le nomme dans un commentaire
-```
-
-(Ce bloc citait autrefois des numéros de ligne. Après vérification, le site
-d’incrémentation s’était déplacé de trente-sept lignes et une quatrième occurrence
-était apparue — ce qui est le sort normal d’un numéro de ligne en prose, et la
-raison pour laquelle le `grep` fait foi.)
-
-L’exportation, elle, ne l’est pas :
-
-```
-grep -rn 'profraw\|profdata\|instrprof' crates/ --include='*.rs'
-# deux occurrences, toutes deux dans UN seul commentaire de verum_cli disant qu’ils
-# n’existent pas — il n’y a aucune machinerie, seulement la note signalant son absence
-```
-
-Cette seconde sortie mérite d’être lue attentivement : les mots sont présents
-*parce qu’un* commentaire indique qu’ils manquent. Une empreinte d’ABSENCE est
-une preuve ; une empreinte de PRÉSENCE ne l’est pas. Les compteurs vivent dans
-le processus en cours d’exécution et disparaissent avec lui : il n’y a donc rien
-que `llvm-cov` puisse lire.
-
-Cette page décrivait précédemment une couverture basée sur les sources LLVM et
-un fichier `default.profdata` qui « fonctionne avec chaque outil LLVM ». Ce
-n’était jamais ce qu’émettait le compilateur — l’instrumentation est un tableau
-de compteurs spécifique, pas `-instrument-coverage`.
+:::caution{title="Compteurs en mémoire uniquement (aucune exportation de profil sur disque)"}
+`--coverage` émet un tableau interne de compteurs `__verum_coverage_counters`
+incrémenté à chaque entrée de fonction dans le binaire de test AOT compilé, mais
+les compteurs restent dans la mémoire du processus et ne sont pas écrits sur
+disque. La chaîne d’outils n’émet pas de fichiers `.profraw` ni `.profdata`
+pour `llvm-cov`.
 :::
 
 ## Tests de performance {#benchmarking}
@@ -457,10 +416,9 @@ tier = "aot"                 # niveau par défaut pour run/test/bench
 Consultez **[Référence → `verum.toml`](/fr/docs/reference/verum-toml)** pour le
 schéma complet du manifeste.
 
-## Ce que `verum test` couvre aujourd’hui {#what-verum-test-covers-today}
+## Aperçu des capacités {#capability-overview}
 
-Un résumé par capacité de ce que l’exécuteur propose, afin que vous puissiez
-planifier votre stratégie de test d’un coup d’œil :
+Un résumé par capacité de l’exécuteur de tests et de benchmarks :
 
 | Capacité | Ce qu’elle vous apporte |
 |----------|-------------------------|
@@ -468,7 +426,5 @@ planifier votre stratégie de test d’un coup d’œil :
 | Assertions étendues | `assert_approx_eq`, `assert_between`, `assert_is_sorted`, `assert_contains`, ainsi que `catch_unwind` pour les paniques attendues — chacune affichant des diagnostics structurels, pas seulement *« assertion failed »* |
 | Exécuteur de propriétés | Réduction intégrée de style Hedgehog, générateurs guidés par types de raffinement, rejeu par graine, base de régressions à élagage automatique |
 | Intégration CI | Formats de sortie JUnit XML, TAP v13, SARIF 2.1.0, NDJSON — tous dotés de schémas stables |
-| Couverture | `verum test --coverage` instrumente les binaires de test AOT avec des compteurs d’entrée par fonction (l’exportation de profils vers des outils externes n’est pas encore implémentée) |
+| Couverture | `verum test --coverage` instrumente les binaires de test AOT avec des compteurs d’entrée par fonction (en mémoire uniquement ; aucune exportation de profil sur disque) |
 | Harnais de performance | Budgets temporels de style Criterion, IC bootstrap à 95 %, classification des valeurs aberrantes de Tukey, sauvegarde / chargement / comparaison de références |
-
-Le reste de cette page détaille chacun de ces points.

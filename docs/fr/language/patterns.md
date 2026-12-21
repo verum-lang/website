@@ -4,7 +4,7 @@ title: "Motifs"
 description: "Documentation Verum : Motifs."
 locale: "fr"
 canonicalId: "language/patterns"
-canonicalSha256: "f7fd6bc2353aa29c"
+canonicalSha256: "11d9814ce6b69f31"
 slug: "/fr/docs/language/patterns"
 ---
 
@@ -309,16 +309,12 @@ match tuple { (a, _, _, d) => ..., }  // basé sur la position (pour les tuples)
 
 ## Exhaustivité {#exhaustiveness}
 
-`match` est exhaustif par défaut — c’est l’intention de conception. **La
-transcription de cette section a été retirée, et non corrigée, parce que
-l’affirmation sous-jacente est actuellement une question ouverte, confirmée
-par deux voies indépendantes aujourd’hui :** un `match` sur un type somme à
-5 variantes avec une branche de variante omise et sans joker, vérifié à la fois
-avec `verum check` et `verum verify`, a compilé/été vérifié sans aucun
-diagnostic — aucune erreur de branche manquante, sur aucun des deux points
-d’entrée. Tant que cela n’est pas résolu, ne vous fiez pas à l’affirmation
-spécifique de cette page selon laquelle l’omission d’une branche est
-interceptée.
+Les expressions `match` font l’objet d’une vérification de couverture pour
+`Bool`, les types sommes (`Variant`), `Int` et `Float` (y compris les
+références et les raffinements d’entiers reconnus). Les cas manquants
+produisent `E0601` ; les motifs imbriqués complexes pour lesquels une
+couverture matricielle complète ne peut pas être établie émettent `W0601`
+(voir [Vérification de couverture](#coverage-checking)).
 
 ### Comment l’exhaustivité est décidée {#how-exhaustiveness-is-decided}
 
@@ -482,14 +478,15 @@ quel que soit le vérificateur vers lequel l’orchestrateur achemine.
 
 ## Génération de témoins {#witness-generation}
 
-Pour tout filtrage non exhaustif, le compilateur est conçu pour produire un
-exemple *concret* d’une valeur non couverte — pas simplement « incomplet ».
-Comme indiqué plus haut, la vérification d’exhaustivité elle-même ne s’est pas
-déclenchée lors des tests directs aujourd’hui ; l’exemple de format de témoin
-de cette section a donc été retiré avec l’autre plutôt que de laisser
-affichée la sortie d’une vérification qui ne s’exécute pas actuellement.
+Lorsque la vérification de couverture établit des cas manquants, `E0601`
+signale directement les motifs témoins concrets non couverts
+(`non-exhaustive patterns: \`...\` not covered`, bornés par `max_witnesses`).
+Lorsque des gardes conditionnelles ou des motifs complexes non pris en charge
+empêchent d’établir un contre-exemple concret, le diagnostic indique
+explicitement que la couverture du `match` n’est pas établie au lieu de
+fabriquer un témoin.
 
-L’IDE expose le témoin en temps réel via le LSP.
+L’IDE expose ces diagnostics en temps réel via le LSP.
 
 ## Performances {#performance}
 

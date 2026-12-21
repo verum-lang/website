@@ -1,458 +1,345 @@
 ---
 title: Correspondance par expressions régulières
-description: "Expressions régulières vérifiées à la compilation — correspondance, captures, remplacement, itération, drapeaux, Unicode."
+description: "Expressions régulières avec core.text.regex — correspondance, recherche, captures, remplacement, découpage et syntaxe prise en charge."
 locale: "fr"
 canonicalId: "cookbook/regex"
-canonicalSha256: "b86931339ec79336"
+canonicalSha256: "27236072e3804793"
 slug: "/fr/docs/cookbook/regex"
 ---
 
 # Regex {#regex}
 
-:::danger{title="rx#&quot;...&quot; ne fonctionne pas aujourd’hui — utilisez Regex.new"}
+Les expressions régulières en Verum résident dans `core.text.regex`. Construisez
+un motif compilé avec `Regex.new(pattern)`, qui valide la syntaxe et compile une
+seule fois un programme de correspondance réutilisable `RxProg`, en retournant
+`Result<Regex, RegexError>`.
 
-Vérifié avec les deux écritures du même motif dans un seul programme :
+:::caution{title="Utilisez Regex.new plutôt que les littéraux rx# dans le code exécutable"}
 
-```verum
-Regex.new("abc")?.find("xabcy")     // Some(abc)   correct
-rx#"abc".find("xabcy")              // None        FAUX, et silencieux
-rx#"abc".is_match("xabcy")          // plante : déréférencement de pointeur nul
-```
+Le littéral étiqueté `rx#"..."` passe le contrôle de types comme un `Regex`,
+mais s’abaisse en une simple constante `Text` à l’exécution plutôt que
+d’appeler `Regex.new`. Appeler `.find` sur un littéral `rx#"..."` renvoie donc
+vers `Text.find` (cherchant le sujet dans le motif), et `.is_match` échoue à
+l’exécution.
 
-Le littéral passe le contrôle de types comme un `Regex` mais reste un simple
-`Text` à l’exécution, si bien que `.find` se résout vers `Text.find` et cherche
-le SUJET dans le MOTIF. L’indice révélateur est qu’inverser les deux fait que
-cela « marche » : `rx#"xabcy".find("abc")` répond `Some(1)`, identique à
-l’octet près à `"xabcy".find("abc")` sur une chaîne ordinaire.
-
-**C’est silencieux sur l’appel courant.** Un motif testé sur une entrée qui ne
-doit PAS correspondre renvoie la bonne réponse pour la mauvaise raison ;
-l’échec n’apparaît que sur une entrée qui devrait correspondre.
-
-En attendant la correction, construisez vos expressions régulières via le
-constructeur, qui retourne un `Result` :
+Construisez toujours les motifs avec `Regex.new` dans le code exécutable :
 
 ```verum
 mount core.text.regex.{Regex};
 
-match Regex.new("^[^@\s]+@[^@\s]+\.[^@\s]+$") {
-    Result.Ok(rx)  => { if rx.is_match(input) { print("valid"); } }
-    Result.Err(e)  => { print("bad pattern"); }
+fn check_email(input: Text) {
+    match Regex.new("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$") {
+        Result.Ok(rx) => {
+            if rx.is_match(input) {
+                print("valid");
+            }
+        }
+        Result.Err(e) => {
+            print(f"bad pattern: {e}");
+        }
+    }
 }
 ```
 
-Chaque bloc `rx#` de cette page est écrit dans la syntaxe prévue et conservé
-tel quel ; lisez-les comme la forme que vise l’API, et utilisez `Regex.new` dans
-le code que vous exécutez.
-:::
-
-Toutes les expressions régulières en Verum ont vocation à passer par le littéral
-étiqueté `rx#`, qui valide le motif à la **compilation**. Une expression
-régulière invalide est une erreur de compilation, pas une exception à l’exécution.
-
-Pour la grammaire lexicale complète de `rx#"..."`, consultez
+Pour la grammaire lexicale des littéraux étiquetés, consultez
 [language/tagged-literals](/fr/docs/language/tagged-literals#pattern-matching).
+:::
 
 ## Correspondance de base {#basic-match}
 
-```verum
-let email = rx#"^[^@\s]+@[^@\s]+\.[^@\s]+$";
-
-if email.is_match(input) {
-    print("valid");
-}
-```
-
-`matches` teste si l’entrée **entière** satisfait le motif (équivalent à une
-correspondance ancrée). Pour une correspondance partielle, utilisez `is_match`.
-
-```verum
-rx#"error".is_match(line)           // true si la ligne contient "error"
-rx#"^error".is_match(line)          // uniquement si la ligne commence par "error"
-rx#"error$".is_match(line)          // uniquement si la ligne se termine par "error"
-```
-
-## Find — première correspondance {#find-first-match}
-
-```verum
-let date = rx#"(\d{4})-(\d{2})-(\d{2})";
-
-if let Maybe.Some(m) = date.find(&text) {
-    print(f"match at {m.start()}..{m.end()}: {m.as_str()}");
-}
-```
-
-`find` retourne `Maybe<Match>` ; `Match` fournit :
-
-- `.start() -> Int` — décalage en octets du début de la correspondance.
-- `.end() -> Int` — décalage en octets juste après la correspondance.
-- `.as_str() -> &Text` — la sous-chaîne correspondante.
-- `.range() -> Range<Int>` — raccourci pour `start()..end()`.
-
-## Captures {#captures}
-
-```verum
-if let Maybe.Some(caps) = date.captures(&"Event on 2026-04-15 today") {
-    let year  = caps.get(1).unwrap().as_str();      // "2026"
-    let month = caps.get(2).unwrap().as_str();      // "04"
-    let day   = caps.get(3).unwrap().as_str();      // "15"
-}
-```
-
-Groupes numérotés :
-
-- `caps.get(0)` — la correspondance entière.
-- `caps.get(n)` — le *n*-ième groupe de capture (indexation à partir de 1).
-- `caps.len()` — nombre de groupes + 1 (pour la correspondance complète).
-
-## Captures nommées {#named-captures}
-
-:::danger{title="Non accepté par l’analyseur syntaxique — utilisez des groupes positionnels"}
-
-`(?P<name>...)` comme `(?<name>...)` sont tous deux rejetés à la compilation,
-tandis que `([0-9]{4})` est accepté. Le moteur ne déclare que des groupes de
-capture positionnels, avec le groupe 0 pour la correspondance complète.
-
-```verum
-// prévu, et rejeté aujourd'hui
-let pat = rx#"(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})";
-
-// accepté
-let pat = rx#"(\d{4})-(\d{2})-(\d{2})";
-```
-
-`captures` retourne les groupes dans l’ordre : lisez-les donc par position.
-:::
-
-## Itérer sur toutes les correspondances {#iterate-all-matches}
-
-```verum
-// `find_all` renvoie une `List<Text>`, IMMÉDIATEMENT (non paresseuse) — il n'existe pas
-// de `find_iter`, et les correspondances sont déjà des Text, donc pas de `.as_str()`.
-let tokens = rx#"\w+";
-for m in tokens.find_all(text) {
-    print(f"token: {m}");
-}
-
-// `captures` renvoie `Maybe<List<Text>>` pour la PREMIÈRE correspondance seulement —
-// le groupe 0 est la correspondance entière, 1.. sont les groupes. Il n'existe ni
-// `captures_iter` ni objet `Captures` avec `.get(i)`.
-let pairs = rx#"(\w+)\s*=\s*(\w+)";
-match pairs.captures(config) {
-    Maybe.Some(caps) => apply(caps[1], caps[2]),
-    Maybe.None       => {}
-}
-```
-
-:::caution{title="Aucune des deux n’est paresseuse, et il n’existe pas de captures sur toutes les correspondances"}
-
-`Regex` se compose de `as_str` / `captures` / `find` / `find_all` / `is_match` /
-`new` / `replace` / `replace_all` / `split`. `find_all` construit toute la
-`List<Text>` avant de retourner, donc sur une grande entrée il alloue toutes les
-correspondances, que vous les consommiez ou non — cette section prétendait
-auparavant que les deux formes étaient paresseuses, ce qui constituait une
-promesse de performance sur des méthodes qui n’existent pas.
-
-Pour parcourir les captures de CHAQUE correspondance, vous devez actuellement
-boucler vous-même : `find_all` pour les textes correspondants, puis `captures`
-sur chacun d’eux.
-
-:::
-
-## Remplacer {#replace}
-
-```verum
-// Remplacer la première occurrence :
-let first = rx#"\bfoo\b".replace(&s, "bar");
-
-// Tout remplacer :
-let all = rx#"\bfoo\b".replace_all(&s, "bar");
-
-// Références de groupe dans le remplacement (numérotées) :
-let reformat = rx#"(\d{4})-(\d{2})-(\d{2})".replace_all(&text, "$3/$2/$1");
-
-// Groupes nommés dans le remplacement :
-let rewritten = rx#"(?<year>\d{4})-(?<month>\d{2})"
-    .replace_all(&text, "${month}-${year}");
-```
-
-### Remplacer avec une fonction {#replace-with-a-function}
-
-Pour placer de la logique dans le remplacement :
-
-```verum
-let censored = rx#"\b\w{8,}\b".replace_all_with(&text, |m| {
-    m.as_str().chars().map(|_| '*').collect<Text>()
-});
-```
-
-La fermeture reçoit chaque `Match` et retourne le `Text` de remplacement.
-
-## Découper {#split}
-
-```verum
-let sep = rx#"[\s,]+";
-let tokens: List<Text> = sep
-    .split(&text)
-    .filter(|s| !s.is_empty())
-    .map(|s| s.to_text())
-    .collect();
-```
-
-`split` retourne un itérateur des sous-chaînes séparées par l’expression régulière.
-
-### Découper avec une limite {#split-with-a-limit}
-
-```verum
-let first_three: List<Text> = sep.splitn(&text, 3).collect();
-// Au plus 3 éléments ; tout texte restant se trouve dans le dernier.
-```
-
-## Comme prédicat de type {#as-a-type-predicate}
-
-Voici la forme prévue par la conception, conservée telle quelle ici :
-
-```verum
-type Email  is Text { self.matches(rx#"^[^@\s]+@[^@\s]+\.[^@\s]+$") };
-type UUIDv4 is Text { self.matches(rx#"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$") };
-type Slug   is Text { self.matches(rx#"^[a-z0-9]+(-[a-z0-9]+)*$") };
-type Phone  is Text { self.matches(rx#"^\+?\d[\d\s-]{7,}$") };
-```
-
-:::warning{title="Rien de tout cela n’est appliqué aujourd’hui, et cette page affirmait auparavant le contraire"}
-
-Vérifié — trois raisons distinctes, dont chacune suffit à elle seule :
-
-* `Text.matches(&self, pattern: &Text) -> TextMatches` prend un **`Text`** et
-  retourne un **itérateur**, pas un `Bool`. Ce n’est pas un prédicat, et il ne
-  prend pas d’expression régulière.
-* `rx#"..."` est un `Text` à l’exécution (voir l’encadré en haut de page), donc
-  l’argument n’est pas non plus une expression régulière.
-* Un prédicat de raffinement qui APPELLE une fonction n’est pas décidé par le
-  solveur — il compile avec un `W0500` indiquant que la contrainte n’est pas
-  appliquée. Cet avertissement est le signal honnête ; le type admet toujours
-  n’importe quelle valeur.
-
-La ligne `Slug` ci-dessus a également perdu son `(?:` : les groupes non
-capturants sont rejetés par l’analyseur du moteur. Un groupe ordinaire `(` fait
-le même travail ici et est accepté.
-
-Vérifiez la première raison par vous-même — la déclaration indique ce qu’elle
-prend et ce qu’elle retourne :
-
-```bash
-grep -n 'public fn matches' core/text/text.vr
-```
-
-Validez dans le code en attendant que cela soit disponible — construisez l’expression
-régulière avec `Regex.new` et vérifiez son `is_match` à la frontière où la
-valeur entre dans votre programme.
-:::
-
-## Drapeaux {#flags}
-
-:::danger{title="Le moteur n’accepte aucun drapeau en ligne"}
-
-Chacun de ceux-ci est REJETÉ par l’analyseur de motifs — vérifié via
-`Regex.new`, avec un motif sans drapeau comme témoin :
-
-| écrit | verdict |
-|---|---|
-| `(?i)hello` | rejeté à la compilation |
-| `(?m)^start` | rejeté à la compilation |
-| `(?s).` | rejeté à la compilation |
-| `(?x)…` | rejeté à la compilation |
-| `(?-u)\d+` | rejeté à la compilation |
-| `hello` (témoin) | correspond |
-
-Exécutez-le vous-même — le témoin de la dernière ligne permet de distinguer
-« le drapeau n’est pas pris en charge » de « le banc d’essai est cassé » :
+`is_match` teste si le motif correspond n’importe où dans le `Text` d’entrée.
+Ancrez avec `^` et `$` pour exiger une correspondance sur la chaîne entière.
 
 ```verum
 mount core.text.regex.{Regex};
 
-fn probe(pat: Text, subj: Text) {
-    match Regex.new(pat) {
-        Result.Ok(r)  => { print(f"{pat} -> {r.is_match(subj)}"); }
-        Result.Err(_) => { print(f"{pat} -> rejected at compile"); }
-    }
-}
+fn check_lines(line: Text) -> Result<Bool, Text> {
+    let anywhere = Regex.new("error").map_err(|e| e.message)?;
+    let at_start = Regex.new("^error").map_err(|e| e.message)?;
+    let at_end = Regex.new("error$").map_err(|e| e.message)?;
+    let exact = Regex.new("^error$").map_err(|e| e.message)?;
 
-fn main() {
-    probe("(?i)hello", "HELLO");
-    probe("hello", "hello");       // le témoin
+    let _a = anywhere.is_match(line.clone());  // true si la ligne contient "error"
+    let _b = at_start.is_match(line.clone());  // true si la ligne commence par "error"
+    let _c = at_end.is_match(line.clone());    // true si la ligne se termine par "error"
+    Result.Ok(exact.is_match(line))            // true uniquement si la ligne vaut "error"
 }
 ```
 
-Les groupes non capturants `(?:…)` sont également rejetés ; un simple groupe
-`(…)` est accepté et produit le même effet lorsque vous n’avez pas besoin de
-la capture.
+## Recherche — première correspondance {#find-first-match}
 
-Ce que le moteur prend effectivement en charge, d’après sa propre déclaration :
-les littéraux et littéraux échappés, les classes de caractères avec intervalles
-et négation, les quantificateurs avides `*` `+` `?` `{m}` `{m,}` `{m,n}` sur
-tout atome y compris les groupes, l’alternance `|` au premier niveau et dans
-les groupes, les ancres `^` et `$`, et les groupes de capture positionnels.
-`\d` `\w` `\s` et leurs négations sont **ASCII**, et `.` correspond à tout
-octet sauf un saut de ligne.
+`find` retourne `Maybe<Text>` contenant la première sous-chaîne correspondante,
+ou `Maybe.None` lorsqu’il n’existe aucune correspondance :
 
-Pour l’insensibilité à la casse, passez le sujet en minuscules avant la
-recherche, ou écrivez explicitement les alternatives dans la classe : `[Hh]ello`.
+```verum
+mount core.text.regex.{Regex};
+
+fn first_date(text: Text) {
+    let date = Regex.new("(\\d{4})-(\\d{2})-(\\d{2})").unwrap();
+    if let Maybe.Some(matched) = date.find(text) {
+        print(f"matched date: {matched}");
+    }
+}
+```
+
+## Captures {#captures}
+
+`captures` exécute le motif sur `text` et retourne `Maybe<List<Text>>` pour la
+première correspondance :
+
+- `caps[0]` — la correspondance entière.
+- `caps[i]` (pour `i >= 1`) — le *i*-ième groupe de capture positionnel
+  (indexé à partir de 1).
+- Les groupes optionnels n’ayant pas participé apparaissent sous forme de
+  valeurs `Text` vides (`""`).
+
+```verum
+mount core.text.regex.{Regex};
+
+fn parse_date(text: Text) {
+    let date = Regex.new("(\\d{4})-(\\d{2})-(\\d{2})").unwrap();
+    if let Maybe.Some(caps) = date.captures(text) {
+        let year = caps[1];   // par ex. "2026"
+        let month = caps[2];  // par ex. "04"
+        let day = caps[3];    // par ex. "15"
+        print(f"{year}/{month}/{day}");
+    }
+}
+```
+
+## Captures nommées {#named-captures}
+
+Les groupes de capture nommés (`(?<name>...)` et `(?P<name>...)`) sont rejetés
+par l’analyseur de motifs. Le moteur ne prend en charge que les groupes de
+capture positionnels, avec le groupe `0` pour la correspondance entière et
+`1..N` pour les groupes entre parenthèses lus par indice dans la `List<Text>`
+retournée par `captures`.
+
+## Itérer sur toutes les correspondances {#iterate-all-matches}
+
+`find_all` parcourt immédiatement toute l’entrée et retourne chaque
+correspondance sans chevauchement sous forme de `List<Text>` :
+
+```verum
+mount core.text.regex.{Regex};
+
+fn print_tokens(text: Text) {
+    let tokens = Regex.new("\\w+").unwrap();
+    for token in tokens.find_all(text) {
+        print(f"token: {token}");
+    }
+}
+```
+
+`Regex` expose neuf méthodes : `new`, `is_match`, `find`, `find_all`,
+`captures`, `replace`, `replace_all`, `split` et `as_str`. `find_all` comme
+`split` allouent une `List<Text>` de manière gloutonne, et `captures` retourne
+les groupes pour la première correspondance uniquement. Pour extraire les
+groupes de capture de chaque correspondance, exécutez `find_all` puis appelez
+`captures` sur chaque sous-chaîne correspondante.
+
+## Remplacer {#replace}
+
+`replace` réécrit la première correspondance et `replace_all` réécrit chaque
+correspondance sans chevauchement. Toutes deux acceptent un `Text` de
+remplacement prenant en charge les références arrière de capture positionnelle
+indexées à partir de 1 (`$1`, `$2`, ...) :
+
+```verum
+mount core.text.regex.{Regex};
+
+fn rewrite_examples(input: Text, date_text: Text) {
+    let word = Regex.new("foo").unwrap();
+    let _first = word.replace(input.clone(), "bar");
+    let _all = word.replace_all(input, "bar");
+
+    let date = Regex.new("(\\d{4})-(\\d{2})-(\\d{2})").unwrap();
+    let _reformatted = date.replace_all(date_text, "$3/$2/$1");
+}
+```
+
+### Logique de remplacement personnalisée {#custom-replacement-logic}
+
+`Regex` fournit uniquement un remplacement fondé sur des chaînes (`replace` et
+`replace_all`) ; il n’existe pas de rappel de remplacement par fermeture. Pour
+des réécritures calculées par correspondance, itérez sur les correspondances
+retournées par `find_all` (ou `captures`) et assemblez la chaîne de sortie en
+code Verum.
+
+## Découper {#split}
+
+`split` partitionne l’entrée à chaque correspondance et retourne une
+`List<Text>` :
+
+```verum
+mount core.text.regex.{Regex};
+
+fn split_fields(text: Text) -> List<Text> {
+    let sep = Regex.new("[\\s,]+").unwrap();
+    let mut tokens: List<Text> = List.new();
+    for part in sep.split(text) {
+        if !part.is_empty() {
+            tokens.push(part);
+        }
+    }
+    tokens
+}
+```
+
+## Valider des chaînes en entrée {#validating-input-strings}
+
+`Text.matches` itère sur les occurrences littérales de `Text` plutôt que
+d’évaluer un prédicat d’expression régulière, et la vérification des
+raffinements à la compilation ne décharge pas d’appels arbitraires à des
+fonctions d’exécution dans les prédicats. Validez les chaînes structurées aux
+frontières du programme en construisant un `Regex` avec `Regex.new` et en
+testant `is_match` :
+
+```verum
+mount core.text.regex.{Regex};
+
+fn is_valid_slug(candidate: Text) -> Bool {
+    let slug = Regex.new("^[a-z0-9]+(-[a-z0-9]+)*$").unwrap();
+    slug.is_match(candidate)
+}
+```
+
+## Syntaxe de motifs et drapeaux pris en charge {#supported-pattern-syntax-and-flags}
+
+L’analyseur de motifs dans `core.text.regex_engine` accepte :
+
+- Les littéraux et littéraux échappés (`\.`, `\$`, `\\`, `\n`, `\t`, `\r`).
+- Les classes de caractères `[a-z]` et classes niées `[^...]` avec intervalles
+  et échappements internes à la classe.
+- Les classes abrégées ASCII `\d`, `\w`, `\s` et leurs négations `\D`, `\W`,
+  `\S`.
+- `.` correspondant à tout octet sauf `\n`.
+- Les quantificateurs avides `*`, `+`, `?`, `{m}`, `{m,}`, `{m,n}` sur tout
+  atome, y compris les groupes de capture (avec sémantique de capture de la
+  dernière répétition et protection contre les répétitions de largeur nulle).
+- L’alternance `|` au premier niveau et à l’intérieur des groupes (le plus à
+  gauche d’abord).
+- Les ancres de ligne `^` et `$`.
+- Les groupes de capture positionnels `(...)`.
+
+Les constructions mal formées ou non prises en charge retournent
+`Result.Err(RegexError)` en indiquant le décalage en octets où l’analyse s’est
+arrêtée.
+
+:::caution{title="Les drapeaux en ligne ne sont pas pris en charge"}
+
+Les directives de drapeaux en ligne (`(?i)`, `(?m)`, `(?s)`, `(?x)`, `(?-u)`)
+sont rejetées par `Regex.new` :
+
+| Motif | Résultat |
+|---|---|
+| `(?i)hello` | `Result.Err` (rejeté) |
+| `(?m)^start` | `Result.Err` (rejeté) |
+| `(?s).` | `Result.Err` (rejeté) |
+| `(?x)a b` | `Result.Err` (rejeté) |
+| `(?-u)\d+` | `Result.Err` (rejeté) |
+| `hello` | `Result.Ok` (correspond) |
+
+Pour une correspondance insensible à la casse, normalisez la casse de l’entrée
+avant la recherche ou énumérez les alternatives dans une classe de caractères
+telle que `[Hh]ello`.
 :::
 
 ## Prise en charge Unicode {#unicode-support}
 
-:::danger{title="Il n’y en a aucune — le moteur est orienté octets et ses classes sont ASCII"}
-
-Cette section affirmait auparavant le contraire.
+Le moteur d’expressions régulières en Verum pur est **orienté octets** et ses
+classes abrégées (`\d`, `\w`, `\s`, `\D`, `\W`, `\S`) sont **uniquement
+ASCII**. Les classes de propriétés Unicode (`\p{...}`, `\P{...}`) sont rejetées
+par `Regex.new`, et `.` correspond à n’importe quel octet unique autre que `\n`.
 
 ```verum
-Regex.new("\\w+")?.is_match("привет")   // false
-Regex.new("\\w+")?.is_match("abc")      // true   — le témoin
-Regex.new("\\p{L}+")                    // rejeté à la compilation
+mount core.text.regex.{Regex};
+
+fn ascii_demo() {
+    let word = Regex.new("\\w+").unwrap();
+    assert(!word.is_match("привет"));
+    assert(word.is_match("abc"));
+}
 ```
 
-`\d` `\w` `\s` et leurs négations sont ASCII ; `.` correspond à tout octet sauf
-un saut de ligne. Toute forme `\p{...}` / `\P{...}` est rejetée par l’analyseur,
-tout comme `(?-u)` — il n’y a pas de mode Unicode à désactiver.
-
-Faites correspondre du texte non-ASCII en écrivant explicitement les octets ou les
-caractères souhaités dans une classe, ou en filtrant l’entrée avant qu’elle
-n’atteigne l’expression régulière.
-:::
+Pour une correspondance non-ASCII, utilisez des littéraux explicites ou
+normalisez / classifiez les caractères avant d’appeler le moteur d’expressions
+régulières.
 
 ## Groupes non capturants {#non-capturing-groups}
 
-:::danger{title="(?:...) est rejeté par l’analyseur syntaxique"}
-
-`(?:abc)+` est refusé à la compilation alors que `(abc)+` est accepté. Lorsque
-vous n’avez pas besoin de la capture, utilisez un groupe ordinaire et ignorez-le
-— l’alternance et le quantificateur se comportent à l’identique.
+Les groupes non capturants `(?:...)` sont rejetés par l’analyseur de motifs.
+Utilisez des groupes entre parenthèses ordinaires `(...)` pour regrouper une
+alternance ou des quantificateurs lorsque vous n’avez pas besoin de la valeur
+capturée :
 
 ```verum
-// prévu, et rejeté aujourd'hui
-let words = rx#"(?:word1|word2|word3)";
+mount core.text.regex.{Regex};
 
-// accepté
-let words = rx#"(word1|word2|word3)";
+let words = Regex.new("(word1|word2|word3)").unwrap();
 ```
-:::
 
 ## Lookaround {#lookaround}
 
-:::danger{title="Aucun lookaround n’est accepté, et l’affirmation de linéarité était également erronée"}
-
-`(?=...)`, `(?!...)`, `(?<=...)` et `(?<!...)` sont tous rejetés à la
-compilation.
-
-Cette section affirmait aussi que le lookaround « maintient le moteur linéaire
-(classe RE2) — aucun retour arrière catastrophique n’est possible ». La
-propre déclaration du moteur dit l’inverse : il s’agit d’un moteur à retour
-arrière (backtracking) dont le pire cas est exponentiel, comme tout backtracker.
-Traitez en conséquence tout motif exécuté sur une entrée non fiable.
-
-Les deux affirmations se vérifient chacune en une commande :
-
-```bash
-# le verdict de l'analyseur — exécutez la sonde de l'encadré Drapeaux avec "foo(?=bar)"
-# les propres mots du moteur sur sa complexité :
-grep -n 'backtrack' core/text/regex_engine.vr
-```
-
-Exprimez le contexte environnant comme partie de la correspondance puis rognez-le
-ensuite, ou scindez la décision en deux correspondances.
-:::
-
-## Substitution dans un constructeur {#substitution-in-a-builder}
-
-:::caution{title="Le remplacement par fermeture n’est pas disponible"}
-Il n’existe ni `RegexReplaceBuilder`, ni `with_closure`, ni `replace_all_with`.
-`Regex` propose deux remplacements et tous deux prennent une **chaîne** de
-remplacement :
-
-```verum
-rx.replace(text, replacement)        // première correspondance
-rx.replace_all(text, replacement)    // toutes les correspondances
-```
-
-Pour un calcul par correspondance, itérez vous-même sur les correspondances et
-construisez la sortie — le moteur n’appellera pas votre code en rappel.
-:::
-
-Utile pour les transformations de casse, le balisage englobant ou les
-réécritures sensibles au contexte.
+Les assertions de recherche avant et arrière (*lookahead* et *lookbehind* :
+`(?=...)`, `(?!...)`, `(?<=...)`, `(?<!...)`) sont rejetées par `Regex.new`.
+Exprimez le contexte environnant comme partie de la correspondance puis
+extrayez le groupe de capture interne, ou scindez la vérification en deux
+correspondances.
 
 ## Notes de performance {#performance-notes}
 
-Vérifié par rapport à la déclaration du moteur lui-même et à
-`core/text/regex.vr`. Trois des cinq affirmations que cette section contenait
-auparavant étaient fausses, et toutes trois étaient fausses dans un sens
-préjudiciable au lecteur.
-
-- **La compilation a lieu à chaque appel, pas une seule fois.** Chaque méthode
-  passe le motif brut au moteur, qui le réanalyse. Lier l’expression régulière
-  à un `const` ou à un `static` stocke le motif, pas un programme compilé — la
-  section recommandait auparavant cela comme accélération et cela n’apporte rien.
-- **C’est un BACKTRACKER, pas RE2.** Le moteur déclare « pire cas exponentiel
-  comme tout backtracker » ; le corpus de conformité et les motifs de validation
-  courants sont quasi linéaires, ce qui ne constitue pas une garantie.
-  **N’exécutez pas de motif provenant d’une source non fiable, et soyez prudent
-  avec les quantificateurs imbriqués sur des entrées non fiables.**
-- **ASCII, pas Unicode.** Voir la section Unicode ci-dessus.
-- **Préférez les correspondances littérales** : si vous avez simplement besoin de
-  « contient » ou « commence par », utilisez `Text.contains` / `Text.starts_with`.
-  Ce conseil reste valable ; le chiffre « 10× plus rapide » qui l’accompagnait
-  est retiré, car rien dans le dépôt ne le mesure.
+- **Compilé une seule fois dans `Regex.new`.** `Regex.new` analyse le motif une
+  seule fois dans un programme interne `RxProg` ; chaque méthode emprunte
+  `&self.program` sans réanalyser. Construisez les valeurs `Regex` une seule
+  fois et réutilisez-les pour des recherches répétées.
+- **Complexité par retour arrière.** Le moteur est un analyseur à retour
+  arrière (*backtracking*) dont le temps dans le pire cas est exponentiel sur
+  les motifs comportant des quantificateurs imbriqués ou ambigus. Évitez
+  d’exécuter des motifs non fiables ou des quantificateurs imbriqués sur des
+  entrées non fiables.
+- **Correspondance ASCII orientée octets.** Les classes abrégées correspondent
+  à des plages d’octets ASCII.
+- **Préférez les opérations littérales sur `Text`.** Pour tester la présence
+  d’une sous-chaîne fixe ou d’un préfixe, préférez `Text.contains`,
+  `Text.starts_with` ou `Text.ends_with` à la construction d’une expression
+  régulière.
 
 ## Pièges courants {#pitfalls}
 
 ### Échappement des métacaractères {#metacharacter-escaping}
 
-En mode brut multiligne (`rx#"""..."""`), les barres obliques inverses n’ont
-pas besoin d’être doublées :
-
-```verum
-rx#"""\d+"""                   // correspond à un ou plusieurs chiffres
-rx#"\d+"                        // identique, sur une seule ligne
-```
-
-Dans `rx#"..."` entre guillemets simples, les barres obliques inverses suivent
-les règles habituelles d’échappement des chaînes, donc `\\d+` devient `\d+`
-après traitement. Privilégiez les guillemets triples pour les motifs complexes.
+À l’intérieur des littéraux de chaîne ordinaires (`"..."`), les barres obliques
+inverses suivent les règles d’échappement des chaînes ; les échappements
+d’expressions régulières requièrent donc des barres obliques inverses doublées
+(`"\\d+"`, `"\\s+"`, `"\\."`).
 
 ### Ancrage {#anchoring}
 
-- `rx#"\d+"` — correspond **partout** où apparaissent des chiffres.
-- `rx#"^\d+$"` — correspond **uniquement** si toute la chaîne est constituée de chiffres.
-- `rx#"^\d+"` — correspond uniquement si des chiffres apparaissent au début.
+- `Regex.new("\\d+")` correspond aux chiffres **n’importe où** dans la chaîne.
+- `Regex.new("^\\d+$")` correspond **uniquement** lorsque la chaîne entière
+  est composée de chiffres.
+- `Regex.new("^\\d+")` correspond uniquement lorsque des chiffres apparaissent
+  au début.
 
-Utilisez `matches()` pour la chaîne complète, `is_match()` pour n’importe où.
+### Formats structurés {#structured-formats}
 
-### N’utilisez pas de regex pour analyser du HTML/JSON/SQL {#don-t-use-regex-for-html-json-sql-parsing}
+N’analysez pas de HTML, de JSON ou de SQL imbriqués avec des expressions
+régulières. Utilisez des analyseurs dédiés ou les décodeurs structurés de la
+bibliothèque standard pour les grammaires récursives.
 
-Utilisez plutôt les littéraux étiquetés (`html#`, `json#`, `sql#`) — ils
-analysent avec de véritables grammaires, gèrent correctement l’imbrication et les
-commentaires, et offrent un accès typé. Les regex servent aux motifs réellement
-réguliers.
+### Quantificateurs avides {#greedy-quantifiers}
 
-### `\b` est sensible à Unicode {#b-is-unicode-aware}
-
-Par défaut, `\b` utilise les frontières de mots Unicode ; c’est plus lent que
-l’ASCII seul. Utilisez `(?-u)\b` si vous savez que votre entrée est ASCII.
-
-### Avide par défaut {#greedy-by-default}
-
-`rx#"<.+>"` correspond *autant que possible* — dans `<a><b>`, il correspond à
-toute la chaîne. Utilisez `<.+?>` pour un quantificateur non avide, ou `<[^>]+>`
-pour une exclusion par classe de caractères.
+Les quantificateurs (`*`, `+`, `?`, `{m,n}`) sont avides — `"<.+>"` correspond
+du premier `<` jusqu’au dernier `>` sur `"<a><b>"`. Restreignez plutôt la classe
+de caractères, par exemple `"<[^>]+>"`.
 
 ## Voir aussi {#see-also}
 
-- **[language/tagged-literals](/fr/docs/language/tagged-literals)** —
-  la famille `rx#`.
-- **[`stdlib/text`](/fr/docs/stdlib/text)** — `Regex`, `Match`,
-  `Captures`, `RegexBuilder`.
-- **[Validation](/fr/docs/cookbook/validation)** — validation basée sur les
-  raffinements intégrant des vérifications par regex.
-- **[Motifs de raffinement](/fr/docs/cookbook/refinements)** — expressions
-  régulières dans les raffinements.
+- **[language/tagged-literals](/fr/docs/language/tagged-literals)** — syntaxe
+  lexicale des littéraux étiquetés incluant `rx#`.
+- **[`stdlib/text`](/fr/docs/stdlib/text)** — opérations sur `Text` et `Regex`.
+- **[Validation](/fr/docs/cookbook/validation)** — schémas de validation aux
+  frontières.
+- **[Motifs de raffinement](/fr/docs/cookbook/refinements)** — types de
+  raffinement pour les valeurs de domaine validées.

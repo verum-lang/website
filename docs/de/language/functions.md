@@ -4,7 +4,7 @@ title: Funktionen
 description: "Verum-Dokumentation: Funktionen."
 locale: "de"
 canonicalId: "language/functions"
-canonicalSha256: "d7369d21cfb0cadd"
+canonicalSha256: "30e954f9108fbd56"
 slug: "/de/docs/language/functions"
 ---
 
@@ -266,6 +266,57 @@ oder Argumentposition, einschließlich dann, wenn die Implementierung
 einen anderen Parameternamen verwendet. Aufrufer können einen lokalen
 Puffer entweder über eine generische Protokollschranke oder über einen
 dynamischen Protokollempfänger übergeben.
+
+### Standardparameterwerte {#default-parameter-values}
+
+Nachgestellte Parameter können Standardwert-Ausdrücke deklarieren, die immer
+dann ausgewertet werden, wenn ein Aufruf diese Argumente weglässt:
+
+```verum
+const seed: Int = 42;
+
+fn with_seed(value: Int = seed) -> Int {
+    value
+}
+
+fn caller() -> Int {
+    let seed = 7;
+    with_seed()   // wertet zu 42 aus und nutzt das `seed` des deklarierenden Moduls
+}
+```
+
+Die Auswertung von Standardargumenten setzt vier Kompilierzeit-Verträge durch:
+
+- **Lexikalische Bereichsisolation.** Ein weggelassener Standardausdruck wird
+  im lexikalischen Gültigkeitsbereich seines deklarierenden Moduls ausgewertet
+  (und löst dessen Konstanten, Hilfsfunktionen, Typen und Empfängerbereich auf).
+  Er fängt niemals lokale Variablen des Aufrufers, Bindungen des
+  Aufrufermoduls, Rückgabetyp-Hinweise des Aufrufers oder generische Bindungen
+  des Aufrufers ein.
+- **Ablehnung von Zyklen und übermäßiger Tiefe.** Direkte und wechselseitige
+  zyklische Standardargument-Ketten werden zur Kompilierzeit abgelehnt, und
+  verschachtelte Standardargument-Elaboration ist auf eine maximale
+  Verschachtelungstiefe von 8 begrenzt.
+- **Deklarierte skalare Träger.** Serialisierte literale Standardwerte werden
+  gegen den deklarierten semantischen skalaren Träger des Parameters validiert
+  und nicht gegen einen gelöschten Zeiger-ABI-Slot oder einen textuellen
+  Typhinweis. Zeigerbreite Ganzzahl-Aliase (`USize`, `UIntSize`, `usize`,
+  `ISize`, `IntSize`, `isize` sowie transparente Typ-Aliase darüber) behalten
+  ihre Vorzeichenbehaftung und den vollständigen 64-Bit-Wertebereich
+  (`0..=18446744073709551615` für `USize`;
+  `-9223372036854775808..=9223372036854775807` für `ISize`). Suffixe von
+  Ganzzahlliteralen müssen zum deklarierten Träger passen; Literale außerhalb
+  des Wertebereichs, nicht passende Suffixe sowie skalare literale
+  Standardwerte auf rohen Zeigern oder unsicheren Referenzen (`*const T`,
+  `*mut T`, `&unsafe T`) werden abgelehnt.
+- **Aus Archiven importierte Standardwerte.** Skalare literale Standardwerte
+  werden in Modulmetadaten serialisiert und über kompilierte Archivgrenzen
+  hinweg mit vollständiger Trägerprüfung wiedergegeben. Nicht-literale
+  Standardausdrücke hängen von ihrem definierenden lexikalischen
+  Gültigkeitsbereich ab und werden mit einer expliziten Diagnose abgelehnt,
+  wenn sie bei einem Aufruf einer aus einem Archiv importierten Funktion
+  weggelassen werden, anstatt stillschweigend fehlzuschlagen oder einen
+  Stelligkeitsfehler (Arity-Fehler) zu melden.
 
 ### Namen in Funktionstypen {#names-in-function-types}
 
@@ -673,7 +724,7 @@ zu. Das Teilen eines Aufrufbaren garantiert weder unabhängigen Zustand
 noch Thread-Sicherheit. Explizite Referenzen behalten ihren Referenztyp
 und bleiben den Ausleih- und Lebensdauerregeln unterworfen; diese
 Eigentumsprüfung beweist diese Regeln für sich allein nicht.
-Veränderliche Capture-Zellen tragen noch nicht den typisierten
+Veränderliche Capture-Zellen tragen nicht den typisierten
 Lebenszyklus, der für eigene aufrufbare Argumente oder eingefangene
 aufrufbare Eigentümer benötigt wird. Diese Grenzen lehnen den nicht
 unterstützten Träger ab; der lokale zellbasierte Aufruf bleibt im
@@ -700,16 +751,16 @@ getrennte Typargumente. Aufruf, synchrone Callbacks und
 Panic-Wiederherstellung nutzen den eigenen Nachweis des Closures. Die
 native Spezialisierung folgt der Closure-Erzeugung und spezialisiert
 verschachtelte Rümpfe, wobei dynamische Typargumente entfernt werden.
-Die native Ausführung erfordert derzeit, dass der exakte Erzeuger des
+Die native Ausführung erfordert, dass der exakte Erzeuger des
 Aufrufbaren für den Lowerer verfügbar bleibt. Unveränderliche
 Umgebungen, die lokal gebildet und kopiert werden, haben typisierte
 Lebenszyklen; Funktionswerte, die Parameter, Rückgabewerte,
-Aggregatspeicher oder Kontrollfluss-Zusammenführungen kreuzen, können
-weiterhin abgelehnt werden, wenn ihr Erzeugervertrag nicht festgestellt
-werden kann. Weder eine passende Signatur noch ein Zeiger mit der
-erwarteten Form verleiht diese fehlende Autorität. Eine vollständige
-Rückgewinnung aller benannten Funktionswerte und veränderlichen
-Umgebungen ist noch nicht etabliert.
+Aggregatspeicher oder Kontrollfluss-Zusammenführungen kreuzen, werden
+abgelehnt, wenn ihr Erzeugervertrag nicht festgestellt werden kann.
+Weder eine passende Signatur noch ein Zeiger mit der erwarteten Form
+verleiht diese fehlende Autorität. Eine vollständige Rückgewinnung
+aller benannten Funktionswerte und veränderlichen Umgebungen liegt
+außerhalb des nativen Lowering-Vertrags.
 
 Fehlende Argumente, unaufgelöste assoziierte Typen und mehrdeutige
 Legacy-Generic-Slots werden abgelehnt. Ein benannter generischer

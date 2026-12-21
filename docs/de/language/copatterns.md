@@ -4,7 +4,7 @@ title: Copatterns & Koinduktion
 description: "Unendliche Datenstrukturen durch Beobachtungen — `cofix`, Copattern-Rümpfe und Produktivität."
 locale: "de"
 canonicalId: "language/copatterns"
-canonicalSha256: "6a92e244d1a2946f"
+canonicalSha256: "a1a42f906734e5e2"
 slug: "/de/docs/language/copatterns"
 ---
 
@@ -82,17 +82,8 @@ cofix fn bad() -> Stream<Int> {
 
 Dies ist das Dual zur Terminierungsprüfung bei der Induktion: Induktion verlangt, dass die Eingabe kleiner wird; Koinduktion verlangt, dass die Ausgabe wächst.
 
-:::warning{title="Die Produktivitätsprüfung ist derzeit nicht der Grund für die Zurückweisung"}
-Sowohl die produktive Definition als auch die unproduktive erzeugen **dieselbe** Diagnosemeldung; die Zurückweisung stammt also nicht von der Produktivitätsprüfung.
-
-    cofix fn nats_from(n: Int) -> Stream<Int> { .head => n, .tail => ... }
-      -> error: Type inference for expression kind 'copattern body'
-                requires additional context.
-
-    cofix fn bad() -> Stream<Int> { .head => bad().head(), .tail => bad() }
-      -> dieselbe Fehlermeldung
-
-Ein Copattern-Rumpf durchläuft die Typinferenz derzeit überhaupt nicht — die Kontrollprobe scheitert genauso wie das Gegenbeispiel —, sodass ein Negativtest auf das obige `bad()` aus dem falschen Grund bestehen würde. `check_cofix_productivity` existiert zwar in der Pipeline und wird aufgerufen, wird aber nicht erreicht, da die Inferenz zuvor abbricht. Die Konformitätsspezifikation `070_copattern_basic.vr` trägt `@expect: pass` und meldet neun Fehler.
+:::warning{title="Einschränkung der Typinferenz bei Copatterns"}
+Der Parser akzeptiert `cofix`-Funktionen mit Copattern-Rümpfen und der Compiler bindet die strukturelle Produktivitätsprüfung (`check_cofix_productivity`) ein, jedoch ist die Typinferenz für `copattern body`-Ausdrücke unvollständig und meldet sowohl für produktive als auch für unproduktive Definitionen `Type inference for expression kind 'copattern body' requires additional context`, bevor die Produktivitätsprüfung ausgeführt wird.
 :::
 
 ## Koinduktive Protokolle {#coinductive-protocols}
@@ -118,29 +109,13 @@ Jedes Protokoll, dessen Methoden dasselbe Protokoll (oder einen anderen koindukt
 
 Die Hamming-Folge (Zahlen der Form 2^i · 3^j · 5^k) ist ein klassisches Beispiel einer koinduktiven Definition.
 
-:::caution{title="Dieses Beispiel kompiliert derzeit nicht"}
-Es zeigt, wie die Sprachfunktion gedacht ist, nicht wie sie sich aktuell verhält. Zwei Dinge fehlen, beide wurden überprüft:
-
-* Copattern-Rümpfe scheitern weiterhin in der Typinferenz mit derselben Diagnose wie in der Warnung oben — `hamming()` durchläuft die Typprüfung also nicht;
-* `merge3` und `map_stream` sind nirgendwo in `core/` deklariert, und `.take(10)` steht hier nicht zur Verfügung: Das Protokoll `Stream<T>` auf dieser Seite deklariert `.head` und `.tail` und nichts weiter.
-
-  ```bash
-  grep -rlE '\b(merge3|map_stream)\b' core/ --include='*.vr' | wc -l   # 0
-  grep -n 'fn take' core/async/stream.vr                              # :211, :216
-  ```
-
-  Die Wortgrenzen sind entscheidend: Ohne sie liefert der erste Befehl **1**, nämlich bei `fn test_map_stream()` in `core/async/stream.vr` — einem Test, dessen Name die Zeichenkette lediglich enthält.
-
-  Der zweite Befehl erklärt, warum der Aufruf plausibel wirkt: `core.async.stream` besitzt tatsächlich ein `take`, allerdings auf einem anderen, asynchronen `Stream`.
-
-Lesen Sie das Beispiel als strukturelle Skizze der Definition. Der `.head`/`.tail`-Durchlauf im Abschnitt zuvor ist der Teil, den Sie heute bereits schreiben können.
+:::caution{title="Veranschaulichende koinduktive Definition"}
+`merge3` und `map_stream` sind benutzerdefinierte Stream-Kombinatoren und keine `core/`-Exporte (`map_stream` und `take` werden im nächsten Abschnitt gezeigt; `core.async.stream` stellt einen davon unabhängigen asynchronen `Stream` bereit). Copattern-Rümpfe unterliegen zudem der oben genannten Einschränkung bei der Typinferenz; betrachten Sie diese Definition daher als Veranschaulichung der Copattern-Struktur und nicht als ausführbaren Codeausschnitt.
 :::
 
 ```verum
-// Kompiliert nicht — siehe Warnhinweis oben. `merge3`, `map_stream` und
-// `.take` sind für diesen `Stream` nicht deklariert, und Copattern-Rümpfe
-// werden noch nicht inferiert. Dies ist die Skizze der Definition, kein
-// direkt ausführbares Codebeispiel.
+// Veranschaulichende Copattern-Struktur (setzt benutzerdefiniertes `merge3`
+// und `map_stream` voraus und unterliegt der obigen Inferenz-Einschränkung).
 cofix fn hamming() -> Stream<Int> {
     .head => 1,
     .tail => merge3(
@@ -151,7 +126,7 @@ cofix fn hamming() -> Stream<Int> {
 }
 
 fn main() {
-    let first_ten: List<Int> = hamming().take(10).collect();
+    let first_ten: List<Int> = take(hamming(), 10);
     // [1, 2, 3, 4, 5, 6, 8, 9, 10, 12]
     print(first_ten);
 }
@@ -182,23 +157,9 @@ fn take<T>(s: Stream<T>, n: Int) -> List<T> {
 
 ## Bisimulationsbeweise {#bisimulation-proofs}
 
-Um zu beweisen, dass zwei Streams gleich sind, benötigt man Bisimulation: Übereinstimmung auf `.head` und eine Bisimulation auf den beiden `.tail`-Werten. Der Verifizierer implementiert dies — `verum_smt::coinductive::CoinductiveChecker` entlädt Stream-Gleichheit über den formalen Verifizierer —, ist aber heute nur aus Rust heraus erreichbar. Es gibt noch keine Oberflächen-Taktik: `bisimulation` kommt nirgendwo in `grammar/verum.ebnf` vor, und der folgende Block wird mit `expected proof step (have, show, suffices, let, obtain, …)` zurückgewiesen.
+Der Gleichheitsbeweis für zwei Streams erfordert Bisimulation: Übereinstimmung bei `.head` sowie eine Bisimulationsrelation auf den beiden `.tail`-Beobachtungen. Obwohl das Verifikations-Subsystem intern eine koinduktive Bisimulationsprüfung (`CoinductiveChecker`) umfasst, ist `bisimulation` keine Oberflächen-Taktik in `grammar/verum.ebnf` — `proof by bisimulation` im Verum-Quelltext wird vom Beweisschritt-Parser abgelehnt.
 
-Die geplante Gestalt der Oberflächensyntax:
-
-```verum
-// Noch nicht unterstützt: `bisimulation` ist keine Oberflächen-Taktik — siehe oben
-theorem nat_plus_zero(n: Int)
-    ensures nats_from(n) == map_stream(|x| x + 0, nats_from(n))
-{
-    proof by bisimulation {
-        head_step => by omega,
-        tail_step => by induction,
-    }
-}
-```
-
-Siehe [verification/cubical-hott](/de/docs/verification/cubical-hott) für Pfadgleichheiten zwischen koinduktiven Werten und die `cubical`-Taktik.
+Siehe [verification/cubical-hott](/de/docs/verification/cubical-hott) für Pfadgleichheiten und die `cubical`-Taktik.
 
 ## `cofix` und `async` {#cofix-and-async}
 
@@ -233,5 +194,5 @@ Verwenden Sie Generatoren für kontrollflusslastige Erzeuger; verwenden Sie `cof
 
 - **[Muster](/de/docs/language/patterns)** — für **induktive** Destrukturierung.
 - **[Funktionen → Generatoren](/de/docs/language/functions#generator-functions)**.
-- **[Beweis-DSL](/de/docs/language/proof-dsl)** — Taktik `bisimulation`.
+- **[Beweis-DSL](/de/docs/language/proof-dsl)** — strukturierte Beweise und Oberflächen-Taktiken.
 - **[verification/cubical-hott](/de/docs/verification/cubical-hott)**.

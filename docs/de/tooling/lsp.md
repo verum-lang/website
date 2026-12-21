@@ -4,7 +4,7 @@ title: LSP
 description: Language Server Protocol 3.17 — Diagnosen, Vervollständigung, Hover, Verfeinerungs-Gegenbeispiele, CBGR-Hinweise.
 locale: "de"
 canonicalId: "tooling/lsp"
-canonicalSha256: "b3c52ae3055d06fe"
+canonicalSha256: "5235ac8711ab482d"
 slug: "/de/docs/tooling/lsp"
 ---
 
@@ -124,6 +124,27 @@ die Zuordnung `initializationOptions.libraryRoots` von Cog-Name auf die
 absolute Quellwurzel übergeben werden. Benutzerdefinierte Build-Feature-Auswahl,
 dateirelative Mounts und das Laden binärer Archive bleiben Aufgaben des
 Compiler-Builds.
+
+### Verlustfreier IDE-Syntaxbaum {#lossless-ide-syntax-tree}
+
+Geöffnete Dokumente werden durch die verlustfreie, inkrementelle
+Syntaxbaum-Pipeline (`LosslessParser` / `EventBasedParser` mit `AstSink`)
+geparst und bewahren den exakten Quelltext für verlustfreies Round-Tripping
+neben dem semantischen AST für Diagnosen, Navigation und Refactoring.
+
+Protokolldeklarationen in jeder Oberflächenschreibweise — `protocol`,
+`context protocol`, `context type ... is protocol`, `type ... is protocol` und
+`unsafe type ... is protocol` — delegieren direkt an die kanonische
+Compiler-Grammatik statt an einen separaten reduzierten Parser. Sowohl der
+verlustfreie konkrete Syntaxbaum als auch der abgesenkte kanonische
+`TypeDecl`-Protokollträger behalten die exakte `FileId`-Identität,
+bytegenaue Spans, zusammenhängende vorangestellte äußere Attribute (wie
+`@cfg` und `@deprecated`), Sichtbarkeitsmodifikatoren (einschließlich
+eingeschränktem `public(in ...)`), generische Parameter, `extends`-Schranken,
+`where`- und `where meta`-Klauseln, assoziierte Typen und Konstanten sowie
+Kontextmethoden-Signaturen bei. Greift die Syntaxwiederherstellung innerhalb
+einer fehlerhaften Protokolldeklaration, wird jede wiederhergestellte
+Parser-Diagnose exakt an dem Span des fehlerhaften Tokens ausgegeben.
 
 ### Codenavigation {#code-navigation}
 
@@ -480,9 +501,9 @@ Einstiegspunkt, der beliebigen Dokumenttext und eine Cursor-Position
 entgegennimmt, muss ohne Absturz terminieren — selbst bei:
 
 - **Multi-Byte-UTF-8-Cursorn** — kombinierenden Akzenten (`U+0301`),
-  Emoji (`🦀`, 4 Bytes), CJK-Bezeichnern (`测试`, `函数`), griechischen /
-  kyrillischen / hebräischen / arabischen Buchstaben in Bezeichner- oder
-  Kommentarposition. Die über LSP übertragene Cursor-Position kann innerhalb
+  4-Byte-Codepoints aus den Zusatzebenen (`U+1F980`), CJK-Bezeichnern
+  (`测试`, `函数`), griechischen / kyrillischen / hebräischen / arabischen
+  Buchstaben in Bezeichner- oder Kommentarposition. Die über LSP übertragene Cursor-Position kann innerhalb
   einer Multi-Byte-Sequenz landen (UTF-16 ↔ UTF-8-Spaltenrundung); der Server
   klemmt auf die nächstvorhergehende Zeichengrenze, statt beim Slicing zu
   paniken.

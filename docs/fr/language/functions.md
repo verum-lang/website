@@ -4,7 +4,7 @@ title: Fonctions
 description: "Documentation Verum : Fonctions."
 locale: "fr"
 canonicalId: "language/functions"
-canonicalSha256: "d7369d21cfb0cadd"
+canonicalSha256: "30e954f9108fbd56"
 slug: "/fr/docs/language/functions"
 ---
 
@@ -130,6 +130,30 @@ La même annotation sur `&self` ou `&mut self` limite l’emprunt du récepteur 
 Une méthode telle que `pair.exchange(first, last)` peut renvoyer les deux valeurs précédentes et stocker deux nouvelles références. Chaque nouveau référent doit rester en vie tant que l’appelant utilise la référence stockée correspondante.
 
 Une implémentation de protocole hérite de cette exigence à la position du récepteur ou de l’argument, y compris lorsque l’implémentation utilise un nom de paramètre différent. Les appelants peuvent passer un tampon local soit via une borne de protocole générique, soit via un récepteur de protocole dynamique.
+
+### Valeurs de paramètres par défaut {#default-parameter-values}
+
+Les paramètres finaux peuvent déclarer des expressions de valeur par défaut évaluées chaque fois qu’un appel omet ces arguments :
+
+```verum
+const seed: Int = 42;
+
+fn with_seed(value: Int = seed) -> Int {
+    value
+}
+
+fn caller() -> Int {
+    let seed = 7;
+    with_seed()   // s’évalue à 42 avec le `seed` du module déclarant
+}
+```
+
+L’évaluation des arguments par défaut applique quatre contrats à la compilation :
+
+- **Isolation de la portée lexicale.** Une expression par défaut omise s’évalue dans la portée lexicale de son module déclarant (résolvant les constantes, utilitaires, types et la portée du récepteur de ce module). Elle ne capture jamais les variables locales de l’appelant, les liaisons du module appelant, les indications de type de retour de l’appelant ni les liaisons génériques de l’appelant.
+- **Rejet des cycles et de la profondeur excessive.** Les chaînes cycliques directes et mutuelles d’arguments par défaut sont rejetées à la compilation, et l’élaboration imbriquée d’arguments par défaut est bornée à une profondeur d’imbrication maximale de 8.
+- **Porteurs scalaires déclarés.** Les valeurs par défaut littérales sérialisées sont validées par rapport au porteur scalaire sémantique déclaré du paramètre plutôt qu’à un emplacement ABI de pointeur effacé ou à une indication textuelle de type. Les alias d’entiers de largeur de pointeur (`USize`, `UIntSize`, `usize`, `ISize`, `IntSize`, `isize`, ainsi que les alias de type transparents qui les recouvrent) conservent leur signe et leur domaine complet sur 64 bits (`0..=18446744073709551615` pour `USize` ; `-9223372036854775808..=9223372036854775807` pour `ISize`). Les suffixes de littéraux entiers doivent correspondre au porteur déclaré ; les littéraux hors plage, les suffixes incompatibles et les valeurs par défaut littérales scalaires sur des pointeurs bruts ou des références non sûres (`*const T`, `*mut T`, `&unsafe T`) sont rejetés.
+- **Valeurs par défaut importées depuis une archive.** Les valeurs par défaut littérales scalaires sont sérialisées dans les métadonnées de module et rejouées à travers les frontières d’archives compilées avec vérification complète du porteur. Les expressions par défaut non littérales dépendent de leur portée lexicale de définition et sont rejetées avec un diagnostic explicite lorsqu’elles sont omises dans un appel à une fonction importée d’une archive, plutôt que d’échouer silencieusement ou de signaler une erreur d’arité incorrecte.
 
 ### Noms dans les types de fonctions {#names-in-function-types}
 
@@ -470,7 +494,7 @@ Partager un appelable ne promet ni un état indépendant ni la sûreté des fils
 d’exécution. Les références explicites conservent leur type de référence et
 restent soumises aux règles d’emprunt et de durée de vie ; cette vérification
 de propriété ne prouve pas ces règles à elle seule. Les cellules de capture
-mutables ne portent pas encore le cycle de vie typé nécessaire pour les
+mutables ne portent pas le cycle de vie typé nécessaire pour les
 arguments appelables possédés ou les propriétaires appelables capturés. Ces
 frontières refusent le porteur non pris en charge ; l’invocation locale basée
 sur des cellules reste disponible dans l’interpréteur.
@@ -496,15 +520,15 @@ arguments de type distincts. L’invocation, les rappels synchrones et la
 récupération après panique utilisent les propres preuves de la fermeture. La
 spécialisation native suit la création de la fermeture et spécialise les corps
 imbriqués, supprimant les arguments de type dynamiques. L’exécution native
-requiert actuellement que le producteur exact de l’appelable reste disponible
+requiert que le producteur exact de l’appelable reste disponible
 pour l’abaisseur. Les environnements immuables formés et copiés localement ont
 des cycles de vie typés ; les valeurs appelables traversant des paramètres, des
 valeurs de retour, un stockage d’agrégat ou des jonctions de flux de contrôle
-peuvent encore être refusées lorsque leur contrat de producteur ne peut pas
+sont refusées lorsque leur contrat de producteur ne peut pas
 être établi. Ni une signature correspondante ni un pointeur ayant la forme
 attendue n’accorde cette autorité manquante. La récupération complète de toutes
-les valeurs de fonctions nommées et de tous les environnements mutables n’est
-pas encore établie.
+les valeurs de fonctions nommées et de tous les environnements mutables sort
+du contrat d’abaissement natif.
 
 Les arguments manquants, les types associés non résolus et les emplacements
 génériques hérités ambigus sont refusés. Une valeur de fonction générique

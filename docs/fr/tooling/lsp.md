@@ -4,7 +4,7 @@ title: "LSP"
 description: "Language Server Protocol 3.17 — diagnostics, complétion, survol, contre-exemples de raffinement, indications CBGR."
 locale: "fr"
 canonicalId: "tooling/lsp"
-canonicalSha256: "b3c52ae3055d06fe"
+canonicalSha256: "5235ac8711ab482d"
 slug: "/fr/docs/tooling/lsp"
 ---
 
@@ -138,6 +138,27 @@ cog à la racine source absolue. La sélection de fonctionnalités de
 compilation personnalisées, les montages relatifs au fichier et le
 chargement d’archives binaires restent des responsabilités de compilation
 du compilateur.
+
+### Arbre syntaxique d’IDE sans perte {#lossless-ide-syntax-tree}
+
+Les documents ouverts sont analysés par le pipeline incrémental d’arbre
+syntaxique sans perte (`LosslessParser` / `EventBasedParser` avec `AstSink`),
+qui préserve à l’identique le texte source en aller-retour parallèlement à
+l’AST sémantique utilisé pour les diagnostics, la navigation et le refactoring.
+
+Les déclarations de protocoles dans toutes leurs formes de surface — `protocol`,
+`context protocol`, `context type ... is protocol`, `type ... is protocol` et
+`unsafe type ... is protocol` — délèguent directement à la grammaire canonique
+du compilateur plutôt qu’à un analyseur réduit distinct. L’arbre syntaxique
+concret sans perte comme le porteur canonique abaissé `TypeDecl` du protocole
+conservent l’identité exacte `FileId`, les plages exactes à l’octet près, les
+attributs externes de tête contigus (tels que `@cfg` et `@deprecated`), les
+modificateurs de visibilité (y compris `public(in ...)` restreint), les
+paramètres génériques, les bornes `extends`, les clauses `where` et
+`where meta`, les types et constantes associés ainsi que les signatures de
+méthodes de contexte. Lorsque la récupération syntaxique s’exécute à
+l’intérieur d’une déclaration de protocole mal formée, chaque diagnostic
+d’analyseur récupéré est émis sur la plage exacte du jeton fautif.
 
 ### Navigation dans le code {#code-navigation}
 
@@ -503,12 +524,12 @@ document arbitraire et une position de curseur doit se terminer sans
 planter, même sur :
 
 - **Curseurs UTF-8 multi-octets** — accents combinants (`U+0301`),
-  émoji (`🦀`, 4 octets), identifiants CJK (`测试`, `函数`), lettres
-  grecques / cyrilliques / hébraïques / arabes en position d’identifiant
-  ou de commentaire. La position du curseur transportée par LSP peut
-  tomber à l’intérieur d’une séquence multi-octets (arrondi de colonne
-  UTF-16 ↔ UTF-8) ; le serveur borne vers la frontière de caractère
-  précédente la plus proche plutôt que de paniquer lors du découpage.
+  points de code sur 4 octets du plan supplémentaire (`U+1F980`), identifiants
+  CJK (`测试`, `函数`), lettres grecques / cyrilliques / hébraïques / arabes
+  en position d’identifiant ou de commentaire. La position du curseur
+  transportée par LSP peut tomber à l’intérieur d’une séquence multi-octets
+  (arrondi de colonne UTF-16 ↔ UTF-8) ; le serveur borne vers la frontière de
+  caractère précédente la plus proche plutôt que de paniquer lors du découpage.
 - **Délimiteurs déséquilibrés** (par ex. `((((((`, `}}}}}}`,
   `({[<({[<({[<` entrelacés).
 - **Jetons tronqués** — chaque mot-clé et forme structurelle coupés en

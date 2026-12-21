@@ -21,8 +21,7 @@ Verum benchmarks five proof assistants:
 
 - **Verum** — what we're benchmarking against the rest.
 - **Coq** (also reachable via the `rocq` alias) — `coqc`.
-- **Lean 4** / **Mathlib** (aliases: `lean`, `mathlib`,
-  `mathlib4`) — `lean`.
+- **Lean 4** / **Mathlib** (aliases: `lean`, `mathlib`) — `lean`.
 - **Isabelle/HOL** (aliases: `isabelle/hol`, `hol`) — `isabelle`.
 - **Agda** — `agda`.
 
@@ -45,7 +44,7 @@ Per-theorem metrics aggregate to a per-suite leader board via the
 | `cross_format_exports` | higher is better | Independent kernel formats that re-check the proof.  Verum target: 4 (Coq + Lean + Isabelle + Dedukti); foreign systems re-check themselves only ⇒ 1. |
 | `tactic_coverage_percent` | higher is better | Fraction (`[0, 100]`) of standard obligations the tactic library closes via 1-line invocations. |
 | `trust_diversification_count` | higher is better | Number of distinct kernels in the trust circle that agree on each theorem. |
-| `llm_acceptance_percent` | higher is better | Fraction (`[0, 100]`) of LLM-proposed proofs that pass the kernel.  Only Verum supports this today via the LCF-style fail-closed loop (see **[LLM tactic protocol](/docs/tooling/llm-tactic)**); comparable systems baseline at 0%. |
+| `llm_acceptance_percent` | higher is better | Fraction (`[0, 100]`) of LLM-proposed proofs that pass the kernel.  Verum supports this via the LCF-style fail-closed loop (see **[LLM tactic protocol](/docs/tooling/llm-tactic)**); comparable systems baseline at 0%. |
 
 `verum benchmark metrics` prints this list with the
 `higher_is_better` direction.
@@ -92,16 +91,16 @@ $ verum benchmark compare --suite-name mathlib-basics \
 
 | Metric | verum | coq | lean4 | isabelle | agda |
 |---|---|---|---|---|---|
-| `kernel_loc` | 5,000 LOC ⭐ | 200,000 LOC | 50,000 LOC | 10,000 LOC | 30,000 LOC |
-| `lines_per_second` | 50,000 LOC/s ⭐ | 20,000 LOC/s | 30,000 LOC/s | 25,000 LOC/s | 15,000 LOC/s |
-| `cross_format_exports` | 4 ⭐ | 1 | 1 | 1 | 1 |
-| `llm_acceptance_percent` | 65.0% ⭐ | 0.0% | 0.0% | 0.0% | 0.0% |
+| `kernel_loc` | 5,000 LOC (leader) | 200,000 LOC | 50,000 LOC | 10,000 LOC | 30,000 LOC |
+| `lines_per_second` | 50,000 LOC/s (leader) | 20,000 LOC/s | 30,000 LOC/s | 25,000 LOC/s | 15,000 LOC/s |
+| `cross_format_exports` | 4 (leader) | 1 | 1 | 1 | 1 |
+| `llm_acceptance_percent` | 65.0% (leader) | 0.0% | 0.0% | 0.0% | 0.0% |
 ```
 
-The `⭐` marker decorates the leader cell per metric.  Markdown
-output is direct-paste-able into a release announcement or a
-comparison page.  JSON output ships the full structured matrix
-plus a `leaders` summary suitable for CI gates.
+The Markdown formatter appends a leader marker to the winning cell per metric.
+Markdown output can be pasted directly into release notes or comparison pages.
+JSON output emits the full structured matrix plus a `leaders` summary suitable
+for CI gates.
 
 ### `metrics`
 
@@ -126,10 +125,10 @@ Benchmark metrics (9):
   llm_acceptance_percent            higher is better
 ```
 
-## V0 vs V1 production runners
+## Reference runners and production backends
 
-V0 ships **mock runners** that emit canned values reflecting the
-documented landscape claims:
+The CLI ships deterministic **reference (`mock`) runners** that emit fixed
+baseline figures reflecting the documented landscape dimensions:
 
 - Verum kernel TCB: held to a single-reviewer / single-session
   audit budget — the trust-boundary subset that produces
@@ -142,9 +141,9 @@ documented landscape claims:
   thousand lines of OCaml, Lean 4's kernel is in the tens of
   thousands, Isabelle is in the low tens of thousands, and
   Agda is similarly sized. Verum's smaller TCB is the point of
-  the LCF-style design — the rest of this benchmark is about
-  measuring whether that smaller surface still catches what
-  the larger ones do.
+  the LCF-style design — the benchmark compares whether that
+  smaller surface catches the same proof obligations as the
+  larger ones.
 - Compilation speed: target ≥ 50 KLOC/s for Verum; mainstream
   ahead-of-time compilers in the comparison set typically
   measure in the 15–30 KLOC/s range.
@@ -152,17 +151,13 @@ documented landscape claims:
   speculative tactics into accept-or-reject verdicts; the
   mainstream comparison set has no equivalent feature.
 
-These canned values are **placeholders for the protocol shape**, not
-real measurements.  V1+ swaps in production runners that actually
-invoke `coqc` / `lean` / `isabelle` / `agda` and measure timings on
-disk.  The trait surface is unchanged, so the CLI / docs / CI
-scripts continue to work identically.
-
-The point of shipping V0 today: lock in the schema, the matrix
-shape, the leader-detection contract, the JSON / markdown / csv
-output formats.  Once production runners land, every CI workflow
-that already consumes `verum benchmark compare --format json`
-auto-upgrades.
+These deterministic baseline values validate the protocol shape,
+matrix aggregation, leader-detection contract, and `plain` / `json` /
+`markdown` / `csv` output schemas — they are **not** live wall-clock
+invocations of external `coqc`, `lean`, `isabelle`, or `agda` binaries.
+External-tool runners plug into the same `BenchmarkRunner` interface
+and emit the exact same schemas, so CI workflows consuming
+`verum benchmark compare --format json` require no schema changes.
 
 ## Reproducibility envelope
 
@@ -196,8 +191,8 @@ surfaces immediately:
 ```bash
 # .github/workflows/bench.yml — runs weekly
 verum benchmark compare --suite-name mathcomp-basics \
-    --format json > today.json
-LEADER=$(jq -r '.leaders[] | select(.metric == "kernel_loc").leader' today.json)
+    --format json > benchmark-matrix.json
+LEADER=$(jq -r '.leaders[] | select(.metric == "kernel_loc").leader' benchmark-matrix.json)
 [ "$LEADER" = "verum" ] || (echo "kernel_loc leadership lost" && exit 1)
 ```
 
@@ -242,8 +237,8 @@ kernel_loc,coq,200000,false
 
 ### Markdown (`compare --format markdown`)
 
-A pivot table with the leader cell decorated as `⭐` (see live demo
-above).  Direct-paste-able into release announcements.
+A pivot table marking the leader cell per metric (see example above),
+formatted for release notes and comparison tables.
 
 ## Cross-references
 

@@ -4,7 +4,7 @@ title: 継続的ベンチマーク
 description: "Verum ドキュメント：継続的ベンチマーク。"
 locale: "ja"
 canonicalId: "tooling/benchmarking"
-canonicalSha256: "6ee12cfdfb54042e"
+canonicalSha256: "9b1d822a9a8acf5a"
 slug: "/ja/docs/tooling/benchmarking"
 ---
 
@@ -23,7 +23,7 @@ Verum は次の 5 つの証明支援系をベンチマーク対象とします�
 
 - **Verum** — 他システムとの比較対象となる本システムです。
 - **Coq**（`rocq` エイリアスでも指定可能） — `coqc`。
-- **Lean 4** / **Mathlib**（エイリアス：`lean`、`mathlib`、`mathlib4`） — `lean`。
+- **Lean 4** / **Mathlib**（エイリアス：`lean`、`mathlib`） — `lean`。
 - **Isabelle/HOL**（エイリアス：`isabelle/hol`、`hol`） — `isabelle`。
 - **Agda** — `agda`。
 
@@ -44,7 +44,7 @@ Unix タイムスタンプ、およびオプションの再現性エンベロー
 | `cross_format_exports` | 大きいほど良い | 証明を再検証できる独立したカーネルフォーマット数。Verum の目標は 4（Coq + Lean + Isabelle + Dedukti）。他システムは自身のみを再検証するため 1 となります。 |
 | `tactic_coverage_percent` | 大きいほど良い | 標準的な証明義務のうち、1 行の呼び出しでタクティックライブラリが閉じられる割合（`[0, 100]`）。 |
 | `trust_diversification_count` | 大きいほど良い | 各定理について合意する、信頼サークル内の異なるカーネル数。 |
-| `llm_acceptance_percent` | 大きいほど良い | LLM が提案した証明のうち、カーネルを通過した割合（`[0, 100]`）。現在これをサポートしているのは LCF スタイルのフェイルクローズドループを備えた Verum のみであり（**[LLM タクティックプロトコル](/ja/docs/tooling/llm-tactic)** を参照）、比較対象システムは 0% となります。 |
+| `llm_acceptance_percent` | 大きいほど良い | LLM が提案した証明のうち、カーネルを通過した割合（`[0, 100]`）。Verum は LCF スタイルのフェイルクローズドループを通じてこれをサポートしており（**[LLM タクティックプロトコル](/ja/docs/tooling/llm-tactic)** を参照）、比較対象システムは 0% を基準値とします。 |
 
 `verum benchmark metrics` を実行すると、この一覧と `higher_is_better` の方向が出力されます。
 
@@ -90,14 +90,14 @@ $ verum benchmark compare --suite-name mathlib-basics \
 
 | Metric | verum | coq | lean4 | isabelle | agda |
 |---|---|---|---|---|---|
-| `kernel_loc` | 5,000 LOC ⭐ | 200,000 LOC | 50,000 LOC | 10,000 LOC | 30,000 LOC |
-| `lines_per_second` | 50,000 LOC/s ⭐ | 20,000 LOC/s | 30,000 LOC/s | 25,000 LOC/s | 15,000 LOC/s |
-| `cross_format_exports` | 4 ⭐ | 1 | 1 | 1 | 1 |
-| `llm_acceptance_percent` | 65.0% ⭐ | 0.0% | 0.0% | 0.0% | 0.0% |
+| `kernel_loc` | 5,000 LOC (leader) | 200,000 LOC | 50,000 LOC | 10,000 LOC | 30,000 LOC |
+| `lines_per_second` | 50,000 LOC/s (leader) | 20,000 LOC/s | 30,000 LOC/s | 25,000 LOC/s | 15,000 LOC/s |
+| `cross_format_exports` | 4 (leader) | 1 | 1 | 1 | 1 |
+| `llm_acceptance_percent` | 65.0% (leader) | 0.0% | 0.0% | 0.0% | 0.0% |
 ```
 
-`⭐` マーカーは各メトリクスのトップ（リーダー）のセルに付きます。Markdown 出力は
-リリースアナウンスや比較ページへそのまま貼り付け可能です。JSON 出力には構造化された
+Markdown フォーマッタは、各メトリクスで首位となったセルにリーダーマーカーを付加します。Markdown 出力は
+リリースノートや比較ページへそのまま貼り付け可能です。JSON 出力には構造化された
 完全なマトリクスに加えて、CI ゲートに適した `leaders` サマリーが含まれます。
 
 ### `metrics` {#metrics}
@@ -122,9 +122,9 @@ Benchmark metrics (9):
   llm_acceptance_percent            higher is better
 ```
 
-## V0 と V1 の本番ランナー {#v0-vs-v1-production-runners}
+## リファレンスランナーと本番バックエンド {#reference-runners-and-production-backends}
 
-V0 には、文書化されたランドスケープ上の主張を反映した定型値を出力する**モックランナー**が搭載されています：
+CLI には、文書化されたランドスケープ軸を反映した固定の基準値を出力する決定論的な**リファレンス（`mock`）ランナー**が搭載されています：
 
 - Verum カーネル TCB：1 人のレビュアー／1 回のセッションで監査可能な予算内に抑えられています。
   これは判定を下す信頼境界のサブセットを対象とします。周辺のカーネル基盤（apply-graph、
@@ -132,22 +132,19 @@ V0 には、文書化されたランドスケープ上の主張を反映した�
   消費する側であるため、主張する TCB の外側に位置します。対照的に、主流の証明支援系が持つ
   信頼基盤はおよそ 2 桁大きい規模です。Coq のカーネルは数十万行規模の OCaml、Lean 4 の
   カーネルは数万行規模、Isabelle は 1〜2 万行規模、Agda も同程度の規模です。Verum の
-  より小さな TCB こそが LCF スタイル設計の要諦であり、このベンチマークの残りの部分は、
-  その小さなサーフェスで大きいものと同等の検証を捕捉できるかを測定するためのものです。
+  より小さな TCB こそが LCF スタイル設計の要諦であり、このベンチマークはその小さなサーフェスが
+  より大きなシステムと同じ証明義務を捕捉できるかを比較します。
 - コンパイル速度：Verum の目標は ≥ 50 KLOC/s です。比較対象の主流の事前コンパイラ（AOT）は
   通常 15〜30 KLOC/s の範囲で測定されます。
 - LLM 受容率：Verum の LCF スタイルのフェイルクローズドループは、投機的なタクティックを
   受理または拒否の判定へと変換します。主流の比較対象システムには同等の機能がありません。
 
-これらの定型値は**プロトコル形状のためのプレースホルダ**であり、実測値ではありません。
-V1 以降では、実際に `coqc` / `lean` / `isabelle` / `agda` を起動してディスク上でタイミングを
-計測する本番ランナーへと置き換えられます。トレイトのサーフェスは変更されないため、CLI・
-ドキュメント・CI スクリプトはそのまま同一に動作し続けます。
-
-現時点で V0 を出荷する狙いは、スキーマ、マトリクス形状、リーダー検出コントラクト、および
-JSON / markdown / csv 出力フォーマットを固定することにあります。本番ランナーが実装されれば、
-すでに `verum benchmark compare --format json` を利用しているすべての CI ワークフローが
-自動的にアップグレードされます。
+これらの決定論的な基準値は、プロトコル形状、マトリクス集約、リーダー検出コントラクト、および
+`plain` / `json` / `markdown` / `csv` 出力スキーマを検証するためのものであり、外部の `coqc`、
+`lean`、`isabelle`、`agda` バイナリに対する実際のウォールクロック実行では**ありません**。
+外部ツールランナーは同じ `BenchmarkRunner` インターフェースに組み込まれ、まったく同一のスキーマを
+出力するため、`verum benchmark compare --format json` を利用する CI ワークフローはスキーマの
+変更なしにそのまま動作します。
 
 ## 再現性エンベロープ {#reproducibility-envelope}
 
@@ -178,8 +175,8 @@ JSON / markdown / csv 出力フォーマットを固定することにありま�
 ```bash
 # .github/workflows/bench.yml — 毎週実行
 verum benchmark compare --suite-name mathcomp-basics \
-    --format json > today.json
-LEADER=$(jq -r '.leaders[] | select(.metric == "kernel_loc").leader' today.json)
+    --format json > benchmark-matrix.json
+LEADER=$(jq -r '.leaders[] | select(.metric == "kernel_loc").leader' benchmark-matrix.json)
 [ "$LEADER" = "verum" ] || (echo "kernel_loc leadership lost" && exit 1)
 ```
 
@@ -224,8 +221,8 @@ kernel_loc,coq,200000,false
 
 ### Markdown（`compare --format markdown`） {#markdown-compare-format-markdown}
 
-リーダーのセルを `⭐` で装飾したピボットテーブルです（上記のライブデモを参照）。
-リリースアナウンスへそのまま貼り付け可能です。
+各メトリクスのリーダーセルに印を付けたピボットテーブルです（上記の例を参照）。
+リリースノートや比較表にそのまま使える形式で出力されます。
 
 ## 相互参照 {#cross-references}
 

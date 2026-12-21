@@ -4,7 +4,7 @@ title: Copatrones y coinducción
 description: Estructuras de datos infinitas mediante observaciones — `cofix`, cuerpos de copatrones y productividad.
 locale: "es"
 canonicalId: "language/copatterns"
-canonicalSha256: "6a92e244d1a2946f"
+canonicalSha256: "a1a42f906734e5e2"
 slug: "/es/docs/language/copatterns"
 ---
 
@@ -98,23 +98,14 @@ cofix fn bad() -> Stream<Int> {
 Esta es la dual de la comprobación de terminación de la inducción: la inducción
 exige que la entrada se reduzca; la coinducción exige que la salida crezca.
 
-:::warning{title="La comprobación de productividad no puede ser lo que lo rechaza hoy"}
-La definición productiva y la improductiva producen el **mismo** diagnóstico,
-por lo que el rechazo no proviene de la comprobación de productividad.
-
-    cofix fn nats_from(n: Int) -> Stream<Int> { .head => n, .tail => ... }
-      -> error: Type inference for expression kind 'copattern body'
-                requires additional context.
-
-    cofix fn bad() -> Stream<Int> { .head => bad().head(), .tail => bad() }
-      -> el mismo error idéntico
-
-Un cuerpo de copatrón no supera la comprobación de tipos en absoluto —el
-control falla exactamente igual que el sujeto—, de modo que una prueba negativa
-sobre el `bad()` de esta página pasaría por el motivo equivocado.
-`check_cofix_productivity` existe en el *pipeline* y se invoca; no llega a
-alcanzarse porque la inferencia se detiene antes. La especificación de conformidad
-`070_copattern_basic.vr` lleva `@expect: pass` e informa nueve errores.
+:::warning{title="Limitación en la inferencia de tipos de copatrones"}
+El analizador sintáctico acepta funciones `cofix` con cuerpos de copatrón y el
+compilador conecta la comprobación estructural de productividad
+(`check_cofix_productivity`), pero la inferencia de tipos para expresiones de
+tipo `copattern body` está incompleta e informa
+`Type inference for expression kind 'copattern body' requires additional context`
+tanto para definiciones productivas como improductivas antes de que se ejecute
+la comprobación de productividad.
 :::
 
 ## Protocolos coinductivos {#coinductive-protocols}
@@ -142,39 +133,18 @@ coinductivo) es admisible como objetivo de `cofix`.
 La sucesión de Hamming (números de la forma 2^i · 3^j · 5^k) es una definición
 coinductiva clásica de libro de texto.
 
-:::caution{title="Este ejemplo no compila hoy"}
-Está escrito tal como la característica debe leerse, no tal como se comporta
-actualmente. Faltan dos cosas, ambas verificadas:
-
-* los cuerpos de copatrón todavía fallan en la inferencia, con el mismo
-  diagnóstico que la advertencia anterior, por lo que `hamming()` no supera
-  la comprobación de tipos;
-* `merge3` y `map_stream` no están declarados en ningún lugar de `core/`, y
-  `.take(10)` no está disponible aquí: el protocolo `Stream<T>` de esta página
-  declara `.head` y `.tail` y nada más.
-
-  ```bash
-  grep -rlE '\b(merge3|map_stream)\b' core/ --include='*.vr' | wc -l   # 0
-  grep -n 'fn take' core/async/stream.vr                              # :211, :216
-  ```
-
-  Los límites de palabra merecen su lugar: sin ellos, el primer comando
-  responde **1**, en `fn test_map_stream()` dentro de `core/async/stream.vr` —
-  una prueba cuyo nombre simplemente contiene esa cadena.
-
-  El segundo comando es la razón por la que la llamada parece que debería
-  funcionar: `core.async.stream` sí tiene un `take`, en un `Stream`
-  asíncrono distinto.
-
-Léelo como la forma de la definición. El recorrido `.head`/`.tail` de la sección
-anterior es la parte que puedes escribir hoy.
+:::caution{title="Definición coinductiva ilustrativa"}
+`merge3` y `map_stream` son combinadores de flujo definidos por el usuario en
+lugar de exportaciones de `core/` (`map_stream` y `take` se muestran en la
+sección siguiente; `core.async.stream` proporciona un `Stream` asíncrono no
+relacionado). Los cuerpos de copatrón también están sujetos a la limitación de
+inferencia de tipos señalada más arriba, así que interpreta esta definición como
+una ilustración de la forma de los copatrones y no como un fragmento ejecutable.
 :::
 
 ```verum
-// no compila — véase la precaución anterior. `merge3`, `map_stream` y
-// `.take` no están declarados para este `Stream`, y los cuerpos de copatrón
-// aún no infieren tipos. Esta es la forma de la definición, no un fragmento para
-// copiar y pegar.
+// Forma ilustrativa de copatrón (depende de `merge3` y `map_stream`
+// definidos por el usuario, y sujeta a la limitación de inferencia de copatrones anterior).
 cofix fn hamming() -> Stream<Int> {
     .head => 1,
     .tail => merge3(
@@ -185,7 +155,7 @@ cofix fn hamming() -> Stream<Int> {
 }
 
 fn main() {
-    let first_ten: List<Int> = hamming().take(10).collect();
+    let first_ten: List<Int> = take(hamming(), 10);
     // [1, 2, 3, 4, 5, 6, 8, 9, 10, 12]
     print(first_ten);
 }
@@ -218,30 +188,15 @@ coinductiva; ambos nunca se mezclan en el mismo lado de la definición.
 
 ## Pruebas por bisimulación {#bisimulation-proofs}
 
-Para demostrar que dos flujos son iguales necesitas bisimulación: coincidencia
-en `.head` y una bisimulación sobre ambos `.tail`. El verificador lo implementa
-—`verum_smt::coinductive::CoinductiveChecker` descarga la igualdad de flujos
-mediante el verificador formal—, pero hoy solo es alcanzable desde Rust. No hay táctica en la
-sintaxis superficial: `bisimulation` no aparece en ningún lugar de
-`grammar/verum.ebnf`, y el bloque siguiente se rechaza con `expected proof step
-(have, show, suffices, let, obtain, …)`.
-
-La forma que está destinada a tomar la sintaxis superficial:
-
-```verum
-// aún no soportado: `bisimulation` no es una táctica superficial — véase arriba
-theorem nat_plus_zero(n: Int)
-    ensures nats_from(n) == map_stream(|x| x + 0, nats_from(n))
-{
-    proof by bisimulation {
-        head_step => by omega,
-        tail_step => by induction,
-    }
-}
-```
+Demostrar que dos flujos son iguales requiere bisimulación: coincidencia en
+`.head` y una relación de bisimulación sobre ambas observaciones `.tail`. Aunque
+el subsistema de verificación incluye comprobación interna de bisimulación
+coinductiva (`CoinductiveChecker`), `bisimulation` no es una táctica superficial
+en `grammar/verum.ebnf` — escribir `proof by bisimulation` en código fuente de
+Verum es rechazado por el analizador de pasos de prueba.
 
 Consulta [verification/cubical-hott](/es/docs/verification/cubical-hott) para
-igualdades de camino entre valores coinductivos y la táctica `cubical`.
+igualdades de camino y la táctica `cubical`.
 
 ## `cofix` y `async` {#cofix-and-async}
 
@@ -282,5 +237,5 @@ para valores infinitos centrados en el flujo de datos.
 
 - **[Patrones](/es/docs/language/patterns)** — para desestructuración **inductiva**.
 - **[Funciones → generadores](/es/docs/language/functions#generator-functions)**.
-- **[DSL de pruebas](/es/docs/language/proof-dsl)** — táctica `bisimulation`.
+- **[DSL de pruebas](/es/docs/language/proof-dsl)** — pruebas estructuradas y tácticas superficiales.
 - **[verification/cubical-hott](/es/docs/verification/cubical-hott)**.

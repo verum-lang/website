@@ -4,7 +4,7 @@ title: 余模式与余归纳
 description: 通过观测定义无限数据结构——`cofix`、余模式函数体与生产性。
 locale: "zh"
 canonicalId: "language/copatterns"
-canonicalSha256: "6a92e244d1a2946f"
+canonicalSha256: "a1a42f906734e5e2"
 slug: "/zh/docs/language/copatterns"
 ---
 
@@ -82,17 +82,8 @@ cofix fn bad() -> Stream<Int> {
 
 这与归纳法的终止性检查恰好对偶：归纳要求输入缩小；余归纳要求输出增长。
 
-:::warning{title="如今拒绝它的并不是生产性检查"}
-有生产性的定义和无生产性的定义如今会产生**完全相同**的诊断信息，因此拒绝并非来自生产性检查。
-
-    cofix fn nats_from(n: Int) -> Stream<Int> { .head => n, .tail => ... }
-      -> error: Type inference for expression kind 'copattern body'
-                requires additional context.
-
-    cofix fn bad() -> Stream<Int> { .head => bad().head(), .tail => bad() }
-      -> 完全相同的错误
-
-余模式函数体目前根本无法通过类型检查——对照测试与受测代码以完全相同的方式失败——因此针对本页 `bad()` 的负向测试会因错误的原因而通过。管线中确实存在并会调用 `check_cofix_productivity`，但由于类型推断先一步中止，实际并未执行到它。一致性规范 `070_copattern_basic.vr` 带有 `@expect: pass` 标记，目前报告九个错误。
+:::warning{title="余模式类型推断限制"}
+解析器接受带有余模式函数体的 `cofix` 函数，编译器也接入了结构化生产性检查（`check_cofix_productivity`），但针对 `copattern body` 表达式的类型推断尚不完整，会在生产性检查执行前对有生产性和无生产性的定义均报告 `Type inference for expression kind 'copattern body' requires additional context`。
 :::
 
 ## 余归纳协议 {#coinductive-protocols}
@@ -118,28 +109,13 @@ type Conway is protocol {
 
 汉明序列（形如 2^i · 3^j · 5^k 的数）是教科书级的余归纳定义。
 
-:::caution{title="此示例目前无法编译"}
-这里展示的是该特性在设计上的预期写法，而非当前实际行为。目前缺少两部分，均已核实：
-
-* 余模式函数体仍然无法通过类型推断，诊断信息与上方的警告相同——因此 `hamming()` 无法通过类型检查；
-* `merge3` 和 `map_stream` 在 `core/` 中均无声明，且 `.take(10)` 在此处也不可用：本页中的 `Stream<T>` 协议仅声明了 `.head` 和 `.tail`，没有其他方法。
-
-  ```bash
-  grep -rlE '\b(merge3|map_stream)\b' core/ --include='*.vr' | wc -l   # 0
-  grep -n 'fn take' core/async/stream.vr                              # :211, :216
-  ```
-
-  单词边界在这里非常关键：若不加词边界，第一条命令会返回 **1**，匹配到 `core/async/stream.vr` 中的 `fn test_map_stream()`——一个名字里恰好包含该字符串的测试函数。
-
-  第二条命令则是该调用看起来似乎应该能工作的原因：`core.async.stream` 中确实有一个 `take`，但它属于另一个异步 `Stream`。
-
-请将其视为定义形态的展示。上方章节中对 `.head`/`.tail` 的说明才是当前可写出的部分。
+:::caution{title="示意性余归纳定义"}
+`merge3` 与 `map_stream` 是用户自定义的流组合子，而非 `core/` 导出项（`map_stream` 与 `take` 在下一节给出；`core.async.stream` 提供的是互不相关的异步 `Stream`）。余模式函数体同样受上述类型推断限制约束，因此请将该定义视为余模式形态的示意，而非可直接运行的代码片段。
 :::
 
 ```verum
-// 目前无法编译——参见上方注意框。`merge3`、`map_stream` 和 `.take`
-// 未针对此 `Stream` 声明，且余模式函数体尚不支持类型推断。
-// 这里展示的是定义形态，而非可直接粘贴运行的代码片段。
+// 示意性余模式形态（依赖用户自定义的 `merge3` 与 `map_stream`，
+// 且受上述余模式类型推断限制约束）。
 cofix fn hamming() -> Stream<Int> {
     .head => 1,
     .tail => merge3(
@@ -150,7 +126,7 @@ cofix fn hamming() -> Stream<Int> {
 }
 
 fn main() {
-    let first_ten: List<Int> = hamming().take(10).collect();
+    let first_ten: List<Int> = take(hamming(), 10);
     // [1, 2, 3, 4, 5, 6, 8, 9, 10, 12]
     print(first_ten);
 }
@@ -181,23 +157,9 @@ fn take<T>(s: Stream<T>, n: Int) -> List<T> {
 
 ## 互模拟证明 {#bisimulation-proofs}
 
-要证明两个流相等，你需要互模拟（bisimulation）：`.head` 上一致，且两个 `.tail` 之间也存在互模拟。验证器实现了这一机制——`verum_smt::coinductive::CoinductiveChecker` 通过形式化验证器消解流相等性——但目前仅能从 Rust 内部访问。表面语法中尚未提供策略：`bisimulation` 并未出现在 `grammar/verum.ebnf` 中，下面这段代码块会被拒绝并报错 `expected proof step (have, show, suffices, let, obtain, …)`。
+要证明两个流相等需要互模拟（bisimulation）：在 `.head` 上一致，并在两个 `.tail` 观测之间存在互模拟关系。尽管验证子系统包含内部的余归纳互模拟检查（`CoinductiveChecker`），但 `bisimulation` 并非 `grammar/verum.ebnf` 中的表层策略——在 Verum 源码中编写 `proof by bisimulation` 会被证明步骤解析器拒绝。
 
-表面语法的预期形态如下：
-
-```verum
-// 尚不支持：`bisimulation` 尚非表面策略——参见上文
-theorem nat_plus_zero(n: Int)
-    ensures nats_from(n) == map_stream(|x| x + 0, nats_from(n))
-{
-    proof by bisimulation {
-        head_step => by omega,
-        tail_step => by induction,
-    }
-}
-```
-
-关于余归纳值之间的路径相等以及 `cubical` 策略，请参阅 [verification/cubical-hott](/zh/docs/verification/cubical-hott)。
+关于路径相等以及 `cubical` 策略，请参阅 [verification/cubical-hott](/zh/docs/verification/cubical-hott)。
 
 ## `cofix` 与 `async` {#cofix-and-async}
 
@@ -232,5 +194,5 @@ async cofix fn readings() -> AsyncStream<Reading>
 
 - **[模式](/zh/docs/language/patterns)** —— 用于**归纳**解构。
 - **[函数 → 生成器](/zh/docs/language/functions#generator-functions)**。
-- **[证明 DSL](/zh/docs/language/proof-dsl)** —— `bisimulation` 策略。
+- **[证明 DSL](/zh/docs/language/proof-dsl)** —— 结构化证明与表层策略。
 - **[verification/cubical-hott](/zh/docs/verification/cubical-hott)**。

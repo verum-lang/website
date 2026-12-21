@@ -5,7 +5,7 @@ description: "Zwei Arten von Zufälligkeit unter einem Namen, sodass die Entsche
 status: partial
 locale: "de"
 canonicalId: "stdlib/random"
-canonicalSha256: "62a88dd7f1d1fe86"
+canonicalSha256: "5f83fa07291c77af"
 slug: "/de/docs/stdlib/random"
 ---
 
@@ -38,13 +38,24 @@ und zugleich für eine reproduzierbare Simulation so wertvoll.
 ## `core.random.secure` {#core-random-secure}
 
 `core.random.secure` bezieht Entropie aus dem Betriebssystem-CSPRNG über die
-Laufzeit-Intrinsic `@intrinsic("random_u64")`, die in Tier 1 AOT je nach
-Ziel-Triple wie folgt abgesenkt wird:
+Laufzeit-VBC-Zufallsoperationen (`RandomU64`, bereitgestellt über
+`@intrinsic("random_u64")`, sowie `RandomFloat`). Sowohl die Tier-0-Interpretation
+als auch Tier 1 AOT senken diese Ziehungen über eine einzige geprüfte
+OS-CSPRNG-Instanz ab:
 
 - **Linux** → direkter `getrandom(2)`-Syscall mit Wiederholung bei `EINTR` (ohne libc).
 - **macOS** → `getentropy(3)` über `libSystem`.
-- **Windows** → `ProcessPrng`.
-- **Andere Ziele** → Prozessabbruch (es wird keine Fallback-Quelle beansprucht).
+- **Windows** → `BCryptGenRandom` (Tier 0) / `ProcessPrng` (Tier 1 AOT).
+- **Andere Ziele** → Prozessabbruch (kein zeitgesäter oder Userland-PRNG-Fallback).
+
+Gleitkommaziehungen extrahieren ein gleichverteiltes IEEE-754-`Float` in
+`[0.0, 1.0)` aus den oberen 53 Bits eines kryptografischen 64-Bit-Worts
+(`(bits >> 11) * 2^-53`), sodass jeder darstellbare dyadische Wert in
+`[0.0, 1.0)` gleich wahrscheinlich ist und Rundung niemals `1.0` erzeugt.
+Bereichsskalierte `RandomFloat`-Ziehungen validieren numerische
+`Float`/`Int`-Grenzen (nicht-numerische Operanden werden mit einer
+Typunverträglichkeit abgelehnt) und bewahren die Gleitkomma-Registertypisierung
+sowohl im Interpreter als auch in der nativen Codegenerierung.
 
 Systemnaher Laufzeit- und Allokatorcode, der eine fehlbare Ziehung in einen
 Byte-Slice benötigt (etwa die Initialisierung der Heap-Zeigerkodierungsschlüssel
@@ -125,6 +136,24 @@ Aufrufer fordert sichere Zufälligkeit an, weil ein Schlüssel, eine Nonce, ein 
 davon abhängt, und eine erratbare Antwort ist schlimmer als gar keine Antwort —
 sie versagt still, besteht jeden Test und wird eher von einem Angreifer gefunden
 als von uns.
+
+### Bytecode-Wire-Kodierung und geprüfte vorzeichenlose Arithmetik {#bytecode-wire-encoding-and-checked-unsigned-arithmetic}
+
+- **Mit `0xFF` eingeleiteter Wire-Umschlag.** `RandomU64` und `RandomFloat`
+  werden im längenpräfigierten, mit `0xFF` eingeleiteten
+  Extended-Opcode-Umschlag kodiert, und der Decoder lehnt überschüssige
+  Operanden-Bytes innerhalb eines Umschlags ab. Veraltete unescapte reine
+  RNG-Opcodes bleiben ausschließlich zur Migration dekodierbar und werden vor
+  der Ausführung abgelehnt, bis sie neu kodiert wurden.
+- **Geprüfte vorzeichenlose Division und Modulo.** Sowohl im VBC-Interpreter
+  als auch im nativen AOT-Lowering prüfen vorzeichenlose Ganzzahldivision und
+  Modulo (`UDivI` und `UModI`) die Operandentypen über Inline-Ganzzahlen,
+  geboxte 64-Bit-Ganzzahlen und 128-Bit-Ganzzahlen hinweg. Beim Mischen einer
+  schmalen vorzeichenlosen 64-Bit-Ganzzahl mit einem 128-Bit-Operanden wird
+  das 64-Bit-Bitmuster mit Nullen erweitert (Bit 63 bleibt erhalten, statt
+  vorzeichenerweitert zu werden), nicht-ganzzahlige Operanden lösen einen
+  Typfehler aus, und ein Divisor von null löst sauber eine Division durch null
+  aus.
 
 ## `core.random.deterministic` {#core-random-deterministic}
 

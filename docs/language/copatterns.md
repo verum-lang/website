@@ -94,25 +94,13 @@ cofix fn bad() -> Stream<Int> {
 This is the dual of induction's termination check: induction demands
 the input shrink; coinduction demands the output grow.
 
-:::warning{title="The productivity check cannot be what rejects it today"}
-the productive
-definition and the unproductive one
-produce the **same** diagnostic, so the rejection is not the productivity
-check speaking.
-
-    cofix fn nats_from(n: Int) -> Stream<Int> { .head => n, .tail => ... }
-      -> error: Type inference for expression kind 'copattern body'
-                requires additional context.
-
-    cofix fn bad() -> Stream<Int> { .head => bad().head(), .tail => bad() }
-      -> the identical error
-
-A copattern body does not typecheck at all — the control fails exactly
-as the subject does — so a negative test on this page's `bad()` would
-pass for the wrong reason. `check_cofix_productivity` exists in the
-pipeline and is called; it is not reached, because inference stops
-first. The conformance spec `070_copattern_basic.vr` carries
-`@expect: pass` and reports nine errors.
+:::warning{title="Copattern type-inference limitation"}
+The parser accepts `cofix` functions with copattern bodies and the compiler
+wires structural productivity checking (`check_cofix_productivity`), but type
+inference for `copattern body` expressions is incomplete and reports
+`Type inference for expression kind 'copattern body' requires additional context`
+for both productive and unproductive definitions before productivity checking
+runs.
 :::
 
 ## Coinductive protocols
@@ -140,38 +128,18 @@ coinductive type) is admissible as a `cofix` target.
 The Hamming sequence (numbers of the form 2^i · 3^j · 5^k) is a
 textbook coinductive definition.
 
-:::caution{title="This example does not compile today"}
-It is written the way the feature is meant to read, not the way it
-currently behaves. Two things are missing, both checked:
-
-* copattern bodies still fail inference, the same diagnostic as the
-  warning above — so `hamming()` does not typecheck;
-* `merge3` and `map_stream` are declared nowhere in `core/`, and
-  `.take(10)` is not available here: the `Stream<T>` protocol on this
-  page declares `.head` and `.tail` and nothing else.
-
-  ```bash
-  grep -rlE '\b(merge3|map_stream)\b' core/ --include='*.vr' | wc -l   # 0
-  grep -n 'fn take' core/async/stream.vr                              # :211, :216
-  ```
-
-  The word boundaries earn their place: without them the first command
-  answers **1**, on `fn test_map_stream()` in `core/async/stream.vr` —
-  a test whose name merely contains the string.
-
-  The second command is the reason the call reads as though it should
-  work: `core.async.stream` does have a `take`, on a different,
-  asynchronous `Stream`.
-
-Read it as the shape of the definition. The `.head`/`.tail` walk in
-the section above is the part you can write today.
+:::caution{title="Illustrative coinductive definition"}
+`merge3` and `map_stream` are user-defined stream combinators rather than
+`core/` exports (`map_stream` and `take` are shown in the next section;
+`core.async.stream` provides an unrelated asynchronous `Stream`). Copattern
+bodies are also subject to the type-inference limitation noted above, so treat
+this definition as illustrating the copattern shape rather than a runnable
+snippet.
 :::
 
 ```verum
-// does not compile — see the caution above. `merge3`, `map_stream` and
-// `.take` are not declared for this `Stream`, and copattern bodies do
-// not yet infer. This is the shape of the definition, not a snippet to
-// paste.
+// Illustrative copattern shape (depends on user-defined `merge3` and
+// `map_stream`, and subject to the copattern inference limitation above).
 cofix fn hamming() -> Stream<Int> {
     .head => 1,
     .tail => merge3(
@@ -182,7 +150,7 @@ cofix fn hamming() -> Stream<Int> {
 }
 
 fn main() {
-    let first_ten: List<Int> = hamming().take(10).collect();
+    let first_ten: List<Int> = take(hamming(), 10);
     // [1, 2, 3, 4, 5, 6, 8, 9, 10, 12]
     print(first_ten);
 }
@@ -216,30 +184,15 @@ side of the definition.
 
 ## Bisimulation proofs
 
-To prove two streams equal you need bisimulation: agreement on `.head`,
-and a bisimulation on the two `.tail`s. The verifier implements it —
-`verum_smt::coinductive::CoinductiveChecker` discharges stream equality
-through the formal verifier — but it is reachable only from Rust today. There is no
-surface tactic: `bisimulation` appears nowhere in `grammar/verum.ebnf`,
-and the block below is rejected with `expected proof step (have, show,
-suffices, let, obtain, …)`.
-
-The shape the surface syntax is meant to take:
-
-```verum
-// not yet supported: `bisimulation` is not a surface tactic — see above
-theorem nat_plus_zero(n: Int)
-    ensures nats_from(n) == map_stream(|x| x + 0, nats_from(n))
-{
-    proof by bisimulation {
-        head_step => by omega,
-        tail_step => by induction,
-    }
-}
-```
+Proving two streams equal requires bisimulation: agreement on `.head`, and a
+bisimulation relation on the two `.tail` observations. While the verification
+subsystem includes internal coinductive bisimulation checking
+(`CoinductiveChecker`), `bisimulation` is not a surface tactic in
+`grammar/verum.ebnf` — writing `proof by bisimulation` in Verum source is
+rejected by the proof-step parser.
 
 See [verification/cubical-hott](/docs/verification/cubical-hott) for
-path equalities between coinductive values and the `cubical` tactic.
+path equalities and the `cubical` tactic.
 
 ## `cofix` and `async`
 
@@ -281,5 +234,5 @@ data-flow-heavy infinite values.
 
 - **[Patterns](/docs/language/patterns)** — for **inductive** destructuring.
 - **[Functions → generators](/docs/language/functions#generator-functions)**.
-- **[Proof DSL](/docs/language/proof-dsl)** — `bisimulation` tactic.
+- **[Proof DSL](/docs/language/proof-dsl)** — structured proofs and surface tactics.
 - **[verification/cubical-hott](/docs/verification/cubical-hott)**.

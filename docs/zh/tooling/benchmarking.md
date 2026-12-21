@@ -4,7 +4,7 @@ title: 持续基准测试
 description: "Verum 文档：持续基准测试。"
 locale: "zh"
 canonicalId: "tooling/benchmarking"
-canonicalSha256: "6ee12cfdfb54042e"
+canonicalSha256: "9b1d822a9a8acf5a"
 slug: "/zh/docs/tooling/benchmarking"
 ---
 
@@ -20,7 +20,7 @@ Verum 对五种证明辅助器进行基准测试：
 
 - **Verum** —— 与其他系统进行对比的主体。
 - **Coq**（也可通过别名 `rocq` 指定）—— `coqc`。
-- **Lean 4** / **Mathlib**（别名：`lean`、`mathlib`、`mathlib4`）—— `lean`。
+- **Lean 4** / **Mathlib**（别名：`lean`、`mathlib`）—— `lean`。
 - **Isabelle/HOL**（别名：`isabelle/hol`、`hol`）—— `isabelle`。
 - **Agda** —— `agda`。
 
@@ -38,7 +38,7 @@ Verum 对五种证明辅助器进行基准测试：
 | `cross_format_exports` | 越大越好 | 可重新检查该证明的独立内核格式数量。Verum 目标为 4（Coq + Lean + Isabelle + Dedukti）；外部系统仅能自我复查 ⇒ 1。 |
 | `tactic_coverage_percent` | 越大越好 | 策略库通过单行调用即可闭合的标准验证义务比例（`[0, 100]`）。 |
 | `trust_diversification_count` | 越大越好 | 信任圈内对每条定理达成一致的不同内核数量。 |
-| `llm_acceptance_percent` | 越大越好 | LLM 提议的证明中通过内核检查的比例（`[0, 100]`）。目前仅 Verum 通过 LCF 风格的失效关闭（fail-closed）闭环支持此项（见 **[LLM 策略协议](/zh/docs/tooling/llm-tactic)**）；同类对比系统的基线为 0%。 |
+| `llm_acceptance_percent` | 越大越好 | LLM 提议的证明中通过内核检查的比例（`[0, 100]`）。Verum 通过 LCF 风格的失效关闭（fail-closed）闭环支持此项（见 **[LLM 策略协议](/zh/docs/tooling/llm-tactic)**）；同类对比系统的基线为 0%。 |
 
 `verum benchmark metrics` 会打印该列表及其 `higher_is_better` 方向。
 
@@ -81,13 +81,13 @@ $ verum benchmark compare --suite-name mathlib-basics \
 
 | Metric | verum | coq | lean4 | isabelle | agda |
 |---|---|---|---|---|---|
-| `kernel_loc` | 5,000 LOC ⭐ | 200,000 LOC | 50,000 LOC | 10,000 LOC | 30,000 LOC |
-| `lines_per_second` | 50,000 LOC/s ⭐ | 20,000 LOC/s | 30,000 LOC/s | 25,000 LOC/s | 15,000 LOC/s |
-| `cross_format_exports` | 4 ⭐ | 1 | 1 | 1 | 1 |
-| `llm_acceptance_percent` | 65.0% ⭐ | 0.0% | 0.0% | 0.0% | 0.0% |
+| `kernel_loc` | 5,000 LOC (leader) | 200,000 LOC | 50,000 LOC | 10,000 LOC | 30,000 LOC |
+| `lines_per_second` | 50,000 LOC/s (leader) | 20,000 LOC/s | 30,000 LOC/s | 25,000 LOC/s | 15,000 LOC/s |
+| `cross_format_exports` | 4 (leader) | 1 | 1 | 1 | 1 |
+| `llm_acceptance_percent` | 65.0% (leader) | 0.0% | 0.0% | 0.0% | 0.0% |
 ```
 
-`⭐` 标记用于标出每项指标的领先单元格。Markdown 输出可直接粘贴到发布公告或对比页面中。JSON 输出会附带完整的结构化矩阵以及适用于 CI 门禁的 `leaders` 摘要。
+Markdown 格式化器会为每项指标的领先单元格附加领先者标记。Markdown 输出可直接粘贴到发布说明或对比页面中。JSON 输出会附带完整的结构化矩阵以及适用于 CI 门禁的 `leaders` 摘要。
 
 ### `metrics` {#metrics}
 
@@ -110,17 +110,15 @@ Benchmark metrics (9):
   llm_acceptance_percent            higher is better
 ```
 
-## V0 与 V1 生产运行器 {#v0-vs-v1-production-runners}
+## 参考运行器与生产后端 {#reference-runners-and-production-backends}
 
-V0 阶段提供**模拟运行器（mock runners）**，输出反映文档中生态主张的预设数值：
+CLI 内置确定性的**参考（`mock`）运行器**，输出反映文档所述生态维度的固定基线数值：
 
-- Verum 内核 TCB：控制在单名审阅者 / 单次会话即可审计的预算内——即产出判决的信任边界子集。外围内核基础设施（apply-graph、ATS-V 调度、bridge-audit）虽然位于同一 crate 中，但消费而非产出内核判决，因此处于所声称的 TCB 之外。相比之下，主流证明辅助器的可信基大约高出两个数量级：Coq 内核约为十万行级 OCaml 代码，Lean 4 内核为数万行级，Isabelle 为一万行出头，Agda 体量相近。Verum 更小的 TCB 正是 LCF 风格设计的意义所在——而本基准测试的其余部分则旨在衡量：这样更精简的受信任面是否仍能捕获大型内核所能捕获的问题。
+- Verum 内核 TCB：控制在单名审阅者 / 单次会话即可审计的预算内——即产出判决的信任边界子集。外围内核基础设施（apply-graph、ATS-V 调度、bridge-audit）虽然位于同一 crate 中，但消费而非产出内核判决，因此处于所声称的 TCB 之外。相比之下，主流证明辅助器的可信基大约高出两个数量级：Coq 内核约为十万行级 OCaml 代码，Lean 4 内核为数万行级，Isabelle 为一万行出头，Agda 体量相近。Verum 更小的 TCB 正是 LCF 风格设计的意义所在——本基准测试旨在对比这样更精简的受信任面是否能捕获与大型内核相同的证明义务。
 - 编译速度：Verum 目标 ≥ 50 KLOC/s；对比集中主流预先编译器通常在 15–30 KLOC/s 区间。
 - LLM 接受率：Verum 的 LCF 风格失效关闭闭环将推测性策略转化为“接受或拒绝”的明确判决；主流对比集中尚无等价特性。
 
-这些预设值只是**用于确定协议形态的占位数据**，而非真实测量值。V1+ 将换用生产运行器，在磁盘上实际调用 `coqc` / `lean` / `isabelle` / `agda` 并测量真实耗时。trait 接口保持不变，因此 CLI / 文档 / CI 脚本可以无缝继续工作。
-
-如今发布 V0 的意义在于：先锁定 schema、矩阵形态、领先者判定契约以及 JSON / markdown / csv 输出格式。一旦生产运行器就位，所有已经消费 `verum benchmark compare --format json` 的 CI 工作流都会自动升级。
+这些确定性基线数值用于验证协议形态、矩阵聚合、领先者判定契约以及 `plain` / `json` / `markdown` / `csv` 输出 Schema——它们**并非**对外部 `coqc`、`lean`、`isabelle` 或 `agda` 二进制文件的实时挂钟调用。外部工具运行器接入同一个 `BenchmarkRunner` 接口并输出完全一致的 Schema，因此消费 `verum benchmark compare --format json` 的 CI 工作流无需任何 Schema 变更。
 
 ## 可复现性信封 {#reproducibility-envelope}
 
@@ -147,8 +145,8 @@ V0 阶段提供**模拟运行器（mock runners）**，输出反映文档中生�
 ```bash
 # .github/workflows/bench.yml — 每周运行
 verum benchmark compare --suite-name mathcomp-basics \
-    --format json > today.json
-LEADER=$(jq -r '.leaders[] | select(.metric == "kernel_loc").leader' today.json)
+    --format json > benchmark-matrix.json
+LEADER=$(jq -r '.leaders[] | select(.metric == "kernel_loc").leader' benchmark-matrix.json)
 [ "$LEADER" = "verum" ] || (echo "kernel_loc leadership lost" && exit 1)
 ```
 
@@ -193,7 +191,7 @@ kernel_loc,coq,200000,false
 
 ### Markdown (`compare --format markdown`) {#markdown-compare-format-markdown}
 
-一个透视表，其中领先单元格用 `⭐` 标出（见上方实况示例），可直接粘贴到发布公告中。
+按指标标出领先单元格的透视表（见上方示例），格式适用于发布说明与对比表格。
 
 ## 交叉参考 {#cross-references}
 

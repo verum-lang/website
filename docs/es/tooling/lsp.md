@@ -4,7 +4,7 @@ title: LSP
 description: "Language Server Protocol 3.17 — diagnósticos, autocompletado, información al pasar el cursor, contraejemplos de refinamiento y sugerencias de CBGR."
 locale: "es"
 canonicalId: "tooling/lsp"
-canonicalSha256: "b3c52ae3055d06fe"
+canonicalSha256: "5235ac8711ab482d"
 slug: "/es/docs/tooling/lsp"
 ---
 
@@ -105,6 +105,27 @@ Pueden suministrarse directorios explícitos de bibliotecas fuente mediante el m
 `initializationOptions.libraryRoots` de nombre de cog a raíz de fuentes absoluta.
 La selección personalizada de características de compilación, los `mount` relativos a archivo y la carga de archivos binarios
 siguen siendo responsabilidades de compilación del compilador.
+
+### Árbol sintáctico sin pérdidas del IDE {#lossless-ide-syntax-tree}
+
+Los documentos abiertos se analizan mediante la canalización de árbol sintáctico
+incremental sin pérdidas (`LosslessParser` / `EventBasedParser` con `AstSink`),
+preservando el texto fuente literal de ida y vuelta junto con el AST semántico
+utilizado para diagnósticos, navegación y refactorización.
+
+Las declaraciones de protocolo en todas sus grafías superficiales —`protocol`,
+`context protocol`, `context type ... is protocol`, `type ... is protocol` y
+`unsafe type ... is protocol`— delegan directamente en la gramática canónica del
+compilador en lugar de un analizador reducido separado. Tanto el árbol sintáctico
+concreto sin pérdidas como el portador canónico de protocolo `TypeDecl` reducido
+conservan la identidad exacta de `FileId`, intervalos exactos a nivel de byte,
+atributos externos precedentes contiguos (como `@cfg` y `@deprecated`),
+modificadores de visibilidad (incluido `public(in ...)` restringido), parámetros
+genéricos, restricciones `extends`, cláusulas `where` y `where meta`, tipos y
+constantes asociados, y firmas de métodos de contexto. Cuando se ejecuta la
+recuperación sintáctica dentro de una declaración de protocolo mal formada, cada
+diagnóstico recuperado del analizador se emite en el intervalo exacto del token
+infractor.
 
 ### Navegación de código {#code-navigation}
 
@@ -442,10 +463,10 @@ texto de documento arbitrario y una posición del cursor debe terminar
 sin fallar, incluso con:
 
 - **Cursores UTF-8 multibyte** — acentos combinados (`U+0301`),
-  emojis (`🦀`, 4 bytes), identificadores CJK (`测试`, `函数`), letras griegas
-  / cirílicas / hebreas / árabes en posición de identificador o comentario.
-  La posición del cursor transportada por LSP puede caer
-  dentro de una secuencia multibyte (redondeo de columnas UTF-16 ↔ UTF-8);
+  puntos de código del plano suplementario de 4 bytes (`U+1F980`), identificadores
+  CJK (`测试`, `函数`), letras griegas / cirílicas / hebreas / árabes en posición
+  de identificador o comentario.  La posición del cursor transportada por LSP
+  puede caer dentro de una secuencia multibyte (redondeo de columnas UTF-16 ↔ UTF-8);
   el servidor ajusta al límite de carácter anterior más cercano
   en lugar de entrar en pánico al rebanar (*slice*).
 - **Delimitadores desbalanceados** (p. ej. `((((((`, `}}}}}}`,

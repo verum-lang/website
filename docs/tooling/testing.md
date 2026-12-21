@@ -12,16 +12,9 @@ and nothing equivalent to `cargo test` vs `nextest` vs `proptest` vs
 `insta` vs `criterion` vs `tap-junit` — every style of testing a
 production codebase needs is reachable from one command.
 
-:::tip{title="All examples on this page pass `verum check`"}
-Every code snippet uses real attributes, real stdlib functions, and
-real CLI flags as of the current `verum` build. Examples that
-demonstrate Stage-2 features (`@before_each`, `@after_each`,
-`@snapshot`, context-system mocks via `provide [...]`) are explicitly
-called out — copy-pasting them today will *not* compile.
-:::
-
-This page is the entry point to that surface. Each section links to a
-deeper document where applicable.
+Every example on this page uses standard attributes, standard-library
+assertions, and CLI flags accepted by `verum test` and `verum bench`. Each
+section links to a deeper reference where applicable.
 
 ```bash
 verum test                    # run every @test, @property, @test_case
@@ -89,7 +82,7 @@ tests; differences are in failure-mode reporting and performance:
 | Startup | ~0 ms | LLVM path + process spawn (~200 ms first time) |
 | Panic reporting | Verum `Panic` enum, full interpreter diagnostics | exit code + captured stdout/stderr |
 | `@property` | Supported (the only tier that supports PBT — per-iteration argument injection requires in-process Value construction) | downgrades to interpreter automatically |
-| Coverage (`--coverage`) | n/a | per-function entry counter instrumentation (export not yet wired) |
+| Coverage (`--coverage`) | n/a | per-function entry counter instrumentation (in-memory only; no disk profile export) |
 | Typical use | fast local iteration, flaky-test reproduction | CI, release validation |
 
 Both `--interp` and `--aot` run directly against the `verum` binary's embedded
@@ -220,18 +213,15 @@ assert_approx_eq(left, right, tolerance = 1e-9);  // Float compare
 assert_between(value, lo, hi);                    // inclusive range
 assert_is_sorted(&list);                          // ascending order
 assert_contains(&list, &needle);                  // membership
-assert_panics(|| { something_bad(); });           // expect panic — SEE THE NOTE BELOW
 ```
 
 Every assertion panics on failure with a stable message prefix; the
 runner reads the resulting `InterpreterError.Panic` or process exit
 code 1 and categorises the test as failed.
 
-:::caution{title="`assert_panics` does not currently work"}
-the panic it is meant to catch walks straight
-through it, so a body that panics fails the test and a body that does not
-fails the assertion — there is no body for which it passes. Write the
-panic law through `catch_unwind` instead:
+:::caution{title="Use `catch_unwind` to assert expected panics"}
+For tests that expect a panic, invoke `catch_unwind` directly rather than
+calling `assert_panics`:
 
 ```verum
 mount core.base.panic.{catch_unwind, PanicInfo};
@@ -240,11 +230,11 @@ let r: Result<Int, PanicInfo> = catch_unwind(|| withdraw(50, 100));
 assert(r.is_err());
 ```
 
-Note the closure body is an EXPRESSION. A block ending in a statement —
-`|| { something_bad(); }` — does not bind the generic's return type and
-is refused with `expected '_', found 'Unit'`; end such a block with an
-explicit `()`. And a runtime trap is not a panic: division by zero aborts
-rather than unwinding, so `catch_unwind` does not see it.
+The closure body must produce a concrete expression type. A block ending in a
+semicolon — `|| { something_bad(); }` — does not bind the generic return type
+and is refused with `expected '_', found 'Unit'`; end unit-returning blocks
+with an explicit `()`. Runtime traps such as division by zero abort rather than
+unwinding, so `catch_unwind` does not intercept them.
 :::
 
 ## Property-based testing
@@ -320,46 +310,14 @@ function bodies can still prevent compilation.
 verum test --coverage
 ```
 
-Instruments each test binary with a per-function entry counter and
-reports how many functions were instrumented.
+Instruments each AOT test binary with a per-function entry counter array
+(`__verum_coverage_counters`) and prints how many functions were instrumented.
 
-:::caution{title="Export is not implemented yet"}
-`--coverage` really does change the generated code — the binary carries
-a counter array that is incremented on every function entry — but
-nothing writes it out. Both halves are one
-grep each. The instrumentation is real:
-
-```
-grep -rn __verum_coverage_counters crates/ --include='*.rs'
-# four hits, and the line numbers deliberately are not written down here:
-#   verum_codegen/src/llvm/vbc_lowering.rs   twice — the array is created,
-#                                            and it is incremented
-#   verum_codegen/tests/llvm_codegen_tests.rs  a test pins it in the IR
-#   verum_cli/src/commands/test.rs             names it in a comment
-```
-
-(This block used to cite lines. Checked, the increment
-site had moved by thirty-seven lines and a fourth hit had appeared —
-which is the normal fate of a line number in prose, and the reason the
-grep is the citation.)
-
-The export is not:
-
-```
-grep -rn 'profraw\|profdata\|instrprof' crates/ --include='*.rs'
-# two hits, both inside ONE comment in verum_cli that says these do
-# not exist — there is no machinery, only the note recording its absence
-```
-
-That second output is worth reading carefully: the words are present
-*because* a comment states they are missing. A fingerprint of ABSENCE is
-proof; a fingerprint of PRESENCE is not. The counters live in the running
-process and go away with it, so there is nothing for `llvm-cov` to read.
-
-This page previously described LLVM source-based coverage and a
-`default.profdata` that "works with every LLVM tool". That was never
-what the compiler emitted — the instrumentation is a bespoke counter
-array, not `-instrument-coverage`.
+:::caution{title="In-memory counters only (no disk profile export)"}
+`--coverage` emits an internal `__verum_coverage_counters` counter array that
+is incremented on every function entry in the compiled AOT test binary, but the
+counters remain in process memory and are not flushed to disk. The toolchain
+does not emit `.profraw` or `.profdata` files for `llvm-cov`.
 :::
 
 ## Benchmarking
@@ -435,18 +393,15 @@ tier = "aot"                 # default tier for run/test/bench
 See **[Reference → `verum.toml`](/docs/reference/verum-toml)** for the
 full manifest schema.
 
-## What `verum test` covers today
+## Capability overview
 
-A capability-level summary of what the runner does, so you can plan
-your test strategy at a glance:
+A capability-level summary of the test and benchmark runner:
 
 | Capability | What it gives you |
 |------------|-------------------|
 | `@test`, `@test_case`, `@property` | Three test shapes — single, parametrised, randomised — driven from one CLI |
-| Extended assertions | `assert_approx_eq`, `assert_between`, `assert_is_sorted`, `assert_contains`, plus `catch_unwind` for expected panics — each printing structural diagnostics, not just *“assertion failed”* |
+| Extended assertions | `assert_approx_eq`, `assert_between`, `assert_is_sorted`, `assert_contains`, plus `catch_unwind` for expected panics — each printing structural diagnostics, not just *"assertion failed"* |
 | Property runner | Hedgehog-style integrated shrinking, refinement-type-driven generators, seed-based replay, auto-pruning regression database |
 | CI integration | JUnit XML, TAP v13, SARIF 2.1.0, NDJSON output formats — all stable schemas |
-| Coverage | `verum test --coverage` instruments AOT test binaries with per-function entry counters (profile export to external tools is not yet implemented) |
+| Coverage | `verum test --coverage` instruments AOT test binaries with per-function entry counters (in-memory only; no disk profile export) |
 | Bench harness | Criterion-style time budgets, bootstrap 95 % CI, Tukey outlier classification, baseline save / load / diff |
-
-The rest of this page works through each of those in detail.

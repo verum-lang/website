@@ -4,7 +4,7 @@ title: 模式
 description: "Verum 文档：模式。"
 locale: "zh"
 canonicalId: "language/patterns"
-canonicalSha256: "f7fd6bc2353aa29c"
+canonicalSha256: "11d9814ce6b69f31"
 slug: "/zh/docs/language/patterns"
 ---
 
@@ -260,7 +260,7 @@ match tuple { (a, _, _, d) => ..., }  // 基于位置（用于元组）
 
 ## 穷尽性 {#exhaustiveness}
 
-默认情况下，`match` 是穷尽的——这是其设计意图。**本节的示例记录已被移除而非直接修改，因为该断言背后的实际表现目前仍是一个开放问题，今天已通过两种独立方式得以确认：**对一个 5 变体的和类型执行 `match` 时省略其中一个变体的分支且不写通配符，分别使用 `verum check` 与 `verum verify` 检查，均在无任何诊断信息的情况下干净通过编译与验证——两个入口均未报出缺失分支错误。在该问题解决之前，请勿依赖本页关于“省略分支会被捕获”的具体断言。
+`match` 表达式会对 `Bool`、和类型（`Variant`）、`Int` 与 `Float`（包括引用和可识别的整数精化）执行覆盖检查。缺失情况会产生 `E0601`；当复杂嵌套模式无法确立完整的矩阵覆盖时，会发出 `W0601`（参见[覆盖检查](#coverage-checking)）。
 
 ### 穷尽性如何判定 {#how-exhaustiveness-is-decided}
 
@@ -405,9 +405,9 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 
 ## 反例见证生成 {#witness-generation}
 
-对于每一个非穷尽的 match，编译器在设计上都会生成一个未覆盖值的*具体*示例——而不仅仅是笼统提示“不完整”。如前所述，今天在直接测试中穷尽性检查本身并未触发，因此本节的反例格式示例也随同另一处示例一并移除，以免展示当前实际并未运行的检查输出。
+当覆盖检查确立存在缺失情况时，`E0601` 会直接报告具体的未覆盖反例见证模式（``non-exhaustive patterns: `...` not covered``，数量受 `max_witnesses` 限制）。当条件守卫或不受支持的复杂模式导致无法确立具体反例时，诊断信息会明确报告匹配覆盖性尚未确立，而不会凭空构造反例见证。
 
-IDE 会通过 LSP 实时展示该反例见证。
+IDE 会通过 LSP 实时展示这些诊断信息。
 
 ## 性能 {#performance}
 
