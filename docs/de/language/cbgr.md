@@ -19,7 +19,7 @@ als ein `malloc`, langsamer als ein Registerzugriff.
 Diese Seite erläutert die Grundidee. Details zu den Datenstrukturen
 finden Sie unter **[CBGR-Interna](/de/docs/architecture/cbgr-internals)**.
 
-## Das Problem {#the-problem}
+## Welches Problem löst CBGR? {#the-problem}
 
 Manuelle Speicherverwaltung stürzt ab, wenn Sie einen Zeiger
 dereferenzieren, nachdem sein Objekt freigegeben wurde. Garbage
@@ -79,7 +79,7 @@ und jeder Leser führt vor dem Vergleich ein `Acquire`-Load aus. Siehe
 **[Architektur → CBGR-Interna](/de/docs/architecture/cbgr-internals#allocationheader)**
 für das genaue Bitlayout.
 
-## Die Prüfung {#the-check}
+## Wie CBGR beim Dereferenzieren die Generation prüft {#the-check}
 
 ```
 fn deref(r: ThinRef<T>) -> &T {

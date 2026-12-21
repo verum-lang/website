@@ -102,7 +102,7 @@ for (const [language, passage] of Object.entries(passages)) {
 const competingPassages = [
   ['en', 'architecture/incremental-compilation', 'different inputs and validity conditions'],
   ['fr', 'architecture/incremental-compilation', 'des conditions de validité distinctes'],
-  ['es', 'verification/quantitative-types', 'rechazadas en tiempo'],
+  ['es', 'verification/quantitative-types', 'un único sistema de tipos'],
   ['de', 'stdlib/tracing', 'erhält seine eigene'],
 ];
 
@@ -113,6 +113,9 @@ for (const [language, slug, passage] of competingPassages) {
       if (!worker) await page.addInitScript(() => Object.defineProperty(window, 'Worker', { value: undefined }));
       const prefix = language === 'en' ? '' : '/' + language;
       const article = prefix + '/docs/' + slug + '/';
+      const source = new URL('../docs' + prefix + '/' + slug + '.md', import.meta.url);
+      const prose = readFileSync(source, 'utf8').replace(/\s+/gu, ' ');
+      expect(prose, 'Select a current passage from ' + source.pathname).toContain(passage);
       const fragments = [];
       page.context().on('request', request => {
         const path = new URL(request.url()).pathname;
