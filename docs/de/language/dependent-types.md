@@ -4,7 +4,7 @@ title: Abhängige Typen
 description: "Verum-Dokumentation: Abhängige Typen."
 locale: "de"
 canonicalId: "language/dependent-types"
-canonicalSha256: "350f878d2faf7e22"
+canonicalSha256: "d140ff99a80e2c05"
 slug: "/de/docs/language/dependent-types"
 ---
 
@@ -105,7 +105,7 @@ fn push<T>(v: List<T, n>, x: T) -> List<T, n + 1>
 :::caution{title="Es gibt keine explizite `Pi`-Oberflächensyntax"}
 `Π` ist der interne Name des Kernels für den abhängigen Funktionstyp, nichts, was man direkt schreibt. `type ReplicateOf<T> is Pi (n: Int) . [T; n];` führt zu einem Parse-Fehler — der Parser stoppt am `.`. Schreiben Sie die abhängige Funktion selbst in einer der beiden obigen Formen und lassen Sie sie elaborieren.
 
-Dasselbe gilt für die unten beschriebene Schreibweise mit implizitem Binder: `Pi { k: K } (m: Map<K, V>) . Maybe<V>` wird ebenfalls nicht geparst. Implizite Parameter stehen in der eigenen generischen Parameterliste der Funktion.
+Dasselbe gilt für die unten beschriebene Schreibweise mit implizitem Binder: `Pi { k: K } (m: Map<K, V>) . Maybe<V>` wird ebenfalls nicht geparst. Implizite Parameter stehen in der eigenen generischen Parameterliste der Funktion. In Theoremsignaturen, die unter `verum-source-pi-id/1` elaboriert werden, lassen sich abhängige Gesetzeshypothesen höherer Ordnung auch als rein Meta-parametrisierte Rang-2-Funktionstypen `fn<i: meta X>() -> E(...)` schreiben und per expliziter Termanwendung `law(j)` instanziieren, entsprechend `forall i: X. ...` im nativen Replay.
 :::
 
 ### Implizite Parameter {#implicit-parameters}
@@ -168,7 +168,7 @@ fn transport<A, B>(p: Path<Type>(A, B), x: A) -> B {
 }
 ```
 
-`@builtin_sym` und `@builtin_transport` lösen genau wie `@builtin_refl` oben `warning<E0410>: unknown meta-function` aus; der Block zeigt die vorgesehene Form, noch keine funktionierende.
+Wie `@builtin_refl` oben erreichen `@builtin_sym` und `@builtin_transport` ihre `CubicalExtended`-Bytecode-Zweige ohne `warning<E0410>`, während die Typinferenz `@builtin_*`-Aufrufen derzeit eine frische Typvariable zuweist — betrachten Sie diesen Block daher als vorgesehene Oberfläche und nicht als typgeprüfte Pfadgleichheit.
 
 Die Standardbibliothek liefert diese in `core/math/hott.vr` unter dem Namen `HottPath` aus — hier der Lesbarkeit halber als `Path` geschrieben; übernehmen Sie die Namen also aus der Bibliothek und nicht aus diesem Block. Die `@builtin_*`-Intrinsics auf der rechten Seite sind vom Compiler tatsächlich an die VBC-Opcode-Familie `CubicalExtended` gebunden, jeweils ein Zweig in `verum_vbc::codegen::expressions::try_compile_builtin`.
 
@@ -349,7 +349,7 @@ Der Formfehler ist ein Typfehler, kein Laufzeit-`DimensionError`. Siehe **[Kochb
 
 ## Verhältnis zum vertrauenswürdigen Kernel {#relation-to-the-trusted-kernel}
 
-Π, Σ, Path, HComp, Transport, Glue und das induktive Eliminationsprinzip besitzen jeweils eine eigene Typisierungsregel in `verum_kernel`. Beweise abhängiger Typen erreichen den Kernel als `CoreTerm`-Werte mit exakt erhaltener Domain-/Codomain-Struktur, sodass die App-Regel des Kernels Argumente capture-avoiding in Codomains substituiert und die Path-Regel Endpunkttypen gegen den Träger prüft.
+Π, Σ, Path, reflexives `Transport` und induktive Elimination besitzen jeweils dedizierte Typisierungsregeln in `verum_kernel` (während benannte `HComp` und `Glue` derzeit mit `UnsupportedCubical` abgewiesen werden), und portables `verum-native/1`-Zertifikats-Replay lebt in `verum_proof`. Beweise abhängiger Typen erreichen den Kernel als `CoreTerm`-Werte mit exakt erhaltener Domain-/Codomain-Struktur, sodass die App-Regel des Kernels Argumente capture-avoiding in Codomains substituiert und die Path-Regel Endpunkttypen gegen den Träger prüft.
 
 Der Kernel ist der **alleinige** vertrauenswürdige Prüfer — ein Fehler im kubischen NbE-Evaluator, im abhängigen Elaborator oder in einer Taktik kann niemals ein falsches Theorem akzeptieren; er kann lediglich daran scheitern, einen gültigen Beweisterm zu konstruieren, oder an der Kernel-Schranke scheitern.
 
@@ -360,7 +360,7 @@ Siehe **[Architektur → vertrauenswürdiger Kernel](/de/docs/architecture/trust
 - **[Kubisch & HoTT](/de/docs/verification/cubical-hott)** — vertiefte Behandlung kubischer Funktionen.
 - **[Beweise](/de/docs/verification/proofs)** — Theorem-/Lemma-/Proof-DSL.
 - **[Framework-Axiome](/de/docs/verification/framework-axioms)** — Postulieren abhängiger Ergebnisse aus der externen Mathematik (Lurie HTT ∞-Topos-Ergebnisse, Connes-Rekonstruktion usw.), damit geschichtete Korpora prüfbar bleiben.
-- **[Architektur → vertrauenswürdiger Kernel](/de/docs/architecture/trusted-kernel)** — die Prüfschleife im LCF-Stil und die 18 aktiven Typisierungsregeln.
+- **[Architektur → vertrauenswürdiger Kernel](/de/docs/architecture/trusted-kernel)** — die Prüfschleife im LCF-Stil, portables `verum-native/1`-Replay und Kernel-Regelgrenzen.
 - **[Kochbuch → formsichere Tensoren](/de/docs/cookbook/shape-safe)**
 - **[Kochbuch → calc-Beweise](/de/docs/cookbook/calc-proofs)** — Schreiben von Gleichheitsbeweisen mit `Path` und der Beweis-DSL.
 - **[Tutorial: Verifizierte Datenstrukturen](/de/docs/tutorials/verified-data-structure)** — abhängige Typen treffen auf SMT-verifizierte Invarianten.

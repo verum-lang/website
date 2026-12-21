@@ -4,7 +4,7 @@ title: Reproducción nativa de pruebas
 description: "Documentación de Verum: Reproducción nativa de pruebas."
 locale: "es"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "e1462abd0b6a6386"
+canonicalSha256: "ccab2c5fbd0fcf98"
 slug: "/es/docs/tooling/native-proof-replay"
 ---
 
@@ -998,7 +998,14 @@ pueden seleccionar ni ampliar el presupuesto del verificador.
 La política de admisión predeterminada permite 1 MiB de entrada, 65,536 nodos
 de término y universo, y profundidad estructural lógica 128. Una comprobación
 iterativa de envoltura JSON acota el anidamiento físico antes de decodificar;
-los límites lógicos se comprueban por separado. La política predeterminada del
+los límites lógicos se comprueban por separado. `verum_source_proof` aplica la
+misma comprobación iterativa de envoltura JSON con pila `O(1)`
+(`REPORT_JSON_NESTING_LIMIT` / `RECEIPT_JSON_NESTING_LIMIT`) junto con los
+límites estructurales de `AdmissionLimits` en `SourceReport::decode_bounded` y
+`SourceReport::decode_for`, de modo que los informes de prueba serializados
+válidos y los recibos persistidos de Studio con más de 128 contenedores JSON se
+decodifican sin problemas sobre pilas ordinarias sin topar con un tope fijo de
+128 contenedores del analizador. La política predeterminada del
 trabajador permite cinco segundos de tiempo de reloj, tres segundos de tiempo de
 CPU, una pila de 16 MiB, 64 KiB de salida y un umbral de terminación por
 memoria de 512 MiB. Estos son valores predeterminados del verificador, no

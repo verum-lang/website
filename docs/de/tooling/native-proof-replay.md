@@ -4,7 +4,7 @@ title: Natives Beweis-Replay
 description: "Verum-Dokumentation: Natives Beweis-Replay."
 locale: "de"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "e1462abd0b6a6386"
+canonicalSha256: "ccab2c5fbd0fcf98"
 slug: "/de/docs/tooling/native-proof-replay"
 ---
 
@@ -1021,7 +1021,14 @@ auswählen noch vergrößern.
 Die Standard-Zulassungsrichtlinie erlaubt 1 MiB Eingabe, 65.536 Term- und
 Universumsknoten sowie eine logische strukturelle Tiefe von 128. Eine iterative
 JSON-Envelope-Prüfung begrenzt die physische Verschachtelung vor dem
-Dekodieren; logische Schranken werden getrennt geprüft. Die
+Dekodieren; logische Schranken werden getrennt geprüft. `verum_source_proof`
+wendet dieselbe iterative JSON-Envelope-Prüfung mit `O(1)`-Stackbedarf
+(`REPORT_JSON_NESTING_LIMIT` / `RECEIPT_JSON_NESTING_LIMIT`) zusammen mit den
+strukturellen `AdmissionLimits`-Schranken in `SourceReport::decode_bounded` und
+`SourceReport::decode_for` an, sodass gültige serialisierte Beweisberichte und
+persistierte Studio-Quittungen mit mehr als 128 JSON-Containern sauber auf
+gewöhnlichen Stacks dekodiert werden, ohne an ein festes 128-Container-Limit
+des Parsers zu stoßen. Die
 Standard-Worker-Richtlinie erlaubt fünf Sekunden Echtzeit (Wall Time), drei
 Sekunden CPU-Zeit, einen 16 MiB Stack, 64 KiB Ausgabe sowie eine
 Speicherabbruchschwelle von 512 MiB. Dies sind Verifizierer-Vorgaben, keine

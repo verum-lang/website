@@ -4,7 +4,7 @@ title: 依赖类型
 description: "Verum 文档：依赖类型。"
 locale: "zh"
 canonicalId: "language/dependent-types"
-canonicalSha256: "350f878d2faf7e22"
+canonicalSha256: "d140ff99a80e2c05"
 slug: "/zh/docs/language/dependent-types"
 ---
 
@@ -106,7 +106,7 @@ fn push<T>(v: List<T, n>, x: T) -> List<T, n + 1>
 :::caution{title="不存在显式的 `Pi` 表面语法"}
 `Π` 是内核对依赖函数类型的命名，而不是你在代码里写出的关键字。`type ReplicateOf<T> is Pi (n: Int) . [T; n];` 会导致解析错误——解析器会在 `.` 处停下。请按上述两种形式之一直接编写依赖函数本身，并让编译器将其繁饰为 Π-类型。
 
-下文描述的隐式绑定写法同理：`Pi { k: K } (m: Map<K, V>) . Maybe<V>` 同样无法通过解析。隐式参数直接写在函数自身的泛型列表中。
+下文描述的隐式绑定写法同理：`Pi { k: K } (m: Map<K, V>) . Maybe<V>` 同样无法通过解析。隐式参数直接写在函数自身的泛型列表中。在 `verum-source-pi-id/1` 下繁饰的定理签名中，高阶依值定律假设也可以写作纯元参数的二阶函数类型 `fn<i: meta X>() -> E(...)`，并通过显式项应用 `law(j)` 实例化，在原生重放下与 `forall i: X. ...` 一致。
 :::
 
 ### 隐式参数 {#implicit-parameters}
@@ -169,7 +169,7 @@ fn transport<A, B>(p: Path<Type>(A, B), x: A) -> B {
 }
 ```
 
-`@builtin_sym` 和 `@builtin_transport` 与上方的 `@builtin_refl` 一样会触发 `warning<E0410>: unknown meta-function`；此处代码块展示的是预期形态，而非当前可直接运行的代码。
+与上方的 `@builtin_refl` 一样，`@builtin_sym` 和 `@builtin_transport` 均不会触发 `warning<E0410>` 且能到达对应的 `CubicalExtended` 字节码分支，但类型推断目前仍为 `@builtin_*` 调用分配新鲜类型变量——因此请将该代码块视为预期表层形态，而非受类型强制约束的路径相等性。
 
 标准库在 `core/math/hott.vr` 中以 `HottPath` 为名提供这些定义——此处为便于阅读写作 `Path`，因此请从标准库而非本代码块中复制名称。右侧的 `@builtin_*` 内建原语确实被编译器绑定到了 `CubicalExtended` VBC（Verum 字节码）操作码族，在 `verum_vbc::codegen::expressions::try_compile_builtin` 中各占一个分支。
 
@@ -350,7 +350,7 @@ fn caller() {
 
 ## 与可信内核的关系 {#relation-to-the-trusted-kernel}
 
-Π、Σ、Path、HComp、Transport、Glue 以及归纳消去原理在 `verum_kernel` 中各自拥有专属的类型规则。依赖类型证明以保留精确域/陪域结构的 `CoreTerm` 值传入内核，因此内核的 App 规则会以避开变量捕获的方式将实参代入陪域，Path 规则则会对照载体类型检查端点类型。
+Π、Σ、Path、自反 `Transport` 以及归纳消去在 `verum_kernel` 中各自拥有专属的类型规则（而具名 `HComp` 与 `Glue` 目前会以 `UnsupportedCubical` 拒绝），可移植的 `verum-native/1` 证书重放则位于 `verum_proof`。依赖类型证明以保留精确域/陪域结构的 `CoreTerm` 值传入内核，因此内核的 App 规则会以避开变量捕获的方式将实参代入陪域，Path 规则则会对照载体类型检查端点类型。
 
 内核是**唯一的**可信检查器——立方 NbE 求值器、依赖繁饰器或策略中的缺陷永远不可能接受一条错误定理；它最多只能导致无法构造出有效证明项，或在内核关卡处被拒绝。
 
@@ -361,7 +361,7 @@ fn caller() {
 - **[立方类型论与 HoTT](/zh/docs/verification/cubical-hott)** —— 深入介绍立方类型论特性。
 - **[证明](/zh/docs/verification/proofs)** —— theorem/lemma/proof DSL。
 - **[框架公理](/zh/docs/verification/framework-axioms)** —— 公理化引入来自外部数学的依赖结果（如 Lurie HTT ∞-topos 结果、Connes 重构定理等），使分层语料库保持可审计性。
-- **[架构 → 可信内核](/zh/docs/architecture/trusted-kernel)** —— LCF 风格的检查循环以及 18 条生效的类型规则。
+- **[架构 → 可信内核](/zh/docs/architecture/trusted-kernel)** —— LCF 风格的检查循环、可移植 `verum-native/1` 重放及内核规则边界。
 - **[实践指南 → 形状安全张量](/zh/docs/cookbook/shape-safe)**
 - **[实践指南 → 等式推演证明](/zh/docs/cookbook/calc-proofs)** —— 使用 `Path` 与证明 DSL 编写等式证明。
 - **[经验证的数据结构教程](/zh/docs/tutorials/verified-data-structure)** —— 依赖类型与经 SMT 验证的不变量相结合。

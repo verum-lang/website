@@ -4,7 +4,7 @@ title: Génériques
 description: Paramètres de type, bornes, HKT, types existentiels, annotations de sorte, polymorphisme de contexte, polymorphisme d’univers.
 locale: "fr"
 canonicalId: "language/generics"
-canonicalSha256: "a19b270889942650"
+canonicalSha256: "77ff4bb03b0e050f"
 slug: "/fr/docs/language/generics"
 ---
 
@@ -490,6 +490,15 @@ d’accumulateurs.
 Le nom `R` est dans la portée à l’intérieur du type de fonction du champ. Lors
 de la construction du champ, le paramètre de fermeture `sink` reçoit son type
 à partir de cette déclaration.
+
+Dans les signatures de théorèmes dépendants vérifiées sous
+`verum-source-pi-id/1`, un type de fonction de rang 2 peut aussi quantifier
+uniquement sur des méta-paramètres avec une liste vide de paramètres de valeur
+— tel que `fn<i: meta X>() -> E(w(r(i)), w(i))` — sans nécessiter d’argument
+factice à l’exécution. L’application explicite d’un terme (`law(j)`) instancie
+le méta-paramètre lié et s’élabore vers le même produit dépendant que
+`forall i: X. ...` lors du rejeu natif de preuves ; voir
+[Profil de vérification pour systèmes de connaissances](/fr/docs/verification/knowledge-systems#exact-verum-source-profile).
 
 ## Paramètres de durée de vie / région {#lifetime-region-parameters}
 

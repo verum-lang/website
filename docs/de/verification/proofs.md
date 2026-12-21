@@ -4,7 +4,7 @@ title: Beweise
 description: "Verum-Dokumentation: Beweise."
 locale: "de"
 canonicalId: "verification/proofs"
-canonicalSha256: "e4df80d1624046b8"
+canonicalSha256: "f51d4da76e665320"
 slug: "/de/docs/verification/proofs"
 ---
 
@@ -136,11 +136,18 @@ Snd / PathTy / Refl / PathOver / HComp / Transport / Glue / Refine / Quotient /
 QuotIntro / QuotElim / Inductive / Elim / Axiom sowie der Operatoren
 Diakrisis ε/α + modal + kohäsiv (∫ ⊣ ♭ ⊣ ♯). Die vollständige Regeltaxonomie
 zählt 38 benannte Kernel-Regeln auf (`KernelRule` in
-`proof_tree.rs::full_list()`); die vollständige Liste finden Sie unter
-[vertrauenswürdiger Kernel](/de/docs/architecture/trusted-kernel). Der einzige
-Konstruktor, der nicht in sich geschlossen ist, ist `SmtProof`, dessen Prüfung an
-`replay_smt_cert` delegiert und einen prüfbaren Zeugen aus dem Beweis-Trace des
-Solvers rekonstruiert.
+`proof_tree.rs::full_list()`); die vollständige Liste sowie die genauen
+Prüfgrenzen finden Sie unter [vertrauenswürdiger Kernel](/de/docs/architecture/trusted-kernel)
+(benannte `HComp`- und `Glue`-Terme liefern derzeit `UnsupportedCubical`, und
+`replay_smt_cert` prüft Zertifikatsumschlag und Verpflichtungs-Hash, bevor
+`KernelError::UnsupportedSmtCertificate` zurückgegeben wird, solange keine
+geprüfte Regel-für-Regel-Rekonstruktion verfügbar ist). Das portable Replay
+geschlossener Beweise (`verum-native/1` und das explizit gewählte
+`verum-native-funext/1`) läuft über die dualen Substitutions- und NbE-Prüfer in
+`verum_proof`, und exakte Top-Level-Theoreme (einschließlich rein
+Meta-parametrisierter abhängiger Rang-2-Gesetzeshypothesen
+`fn<i: meta X>() -> E(...)`, die über `law(j)` instanziiert werden) werden über
+`verum_source_proof` elaboriert.
 
 Deshalb liegen Taktiken *außerhalb* von Verums Trusted Computing Base — eine
 fehlerhafte Taktik scheitert entweder beim Konstruieren eines Beweisterms oder

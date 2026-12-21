@@ -4,7 +4,7 @@ title: 泛型
 description: 类型参数、约束边界、高阶类型（HKT）、存在类型、种类标注、上下文多态与宇宙多态。
 locale: "zh"
 canonicalId: "language/generics"
-canonicalSha256: "a19b270889942650"
+canonicalSha256: "77ff4bb03b0e050f"
 slug: "/zh/docs/language/generics"
 ---
 
@@ -361,6 +361,8 @@ fn example() -> Bool {
 两次调用消费的都是整数元素。第一个归约器将元素累加到一个整数累加器中；第二个则在遇到等于 7 的元素时更新布尔值。如果将特化为整数累加器的函数赋给 `step` 会失败，因为该字段还必须能接受其他累加器类型。
 
 名称 `R` 在字段的函数类型内部处于作用域中。构造该字段时，闭包参数 `sink` 会从该声明中获得其类型。
+
+在 `verum-source-pi-id/1` 下检查的依值定理签名中，二阶多态函数类型也可以在空值参数列表上仅对元参数量化——例如 `fn<i: meta X>() -> E(w(r(i)), w(i))`——无需任何占位的运行时参数。显式项应用（`law(j)`）会实例化该绑定元参数，并在原生证明重放下繁饰为与 `forall i: X. ...` 相同的依值积；请参阅[知识系统验证配置文件](/zh/docs/verification/knowledge-systems#exact-verum-source-profile)。
 
 ## 生命周期 / 区域参数 {#lifetime-region-parameters}
 

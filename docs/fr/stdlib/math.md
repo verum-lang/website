@@ -5,7 +5,7 @@ description: "Pile mathématique en couches — libm, algèbre linéaire, calcul
 status: partial
 locale: "fr"
 canonicalId: "stdlib/math"
-canonicalSha256: "92bb57e09a0c434c"
+canonicalSha256: "4ee7bb440fcd6a11"
 slug: "/fr/docs/stdlib/math"
 ---
 
@@ -196,12 +196,12 @@ intrinsèques, mais utilisant des types de raffinement pour documenter les invar
 
 ### `math.libm` {#math-libm}
 
-libm en Verum pur. `sin`, `cos`, `exp`, `log`, `pow`, etc. — toutes implémentées au-dessus
-des primitives au niveau bit ci-dessus. Aucune dépendance à la bibliothèque C. **Voir
-l'encadré en haut de la Couche 1** — les fonctions du même nom situées une couche plus haut
-sont actuellement affectées par un défaut de résolution de noms de la stdlib ; ce module est
-pris dans la même collision (il déclare certains des mêmes noms nus) et n'a pas été vérifié
-indépendamment.
+Bibliothèque mathématique scalaire en Verum pur (`sin`, `cos`, `exp`, `log`, `pow`, etc.)
+implémentée au-dessus des primitives au niveau bit ci-dessus sans aucune dépendance à la
+bibliothèque C. Notez que `core.math.libm.atan` / `atan2` utilisent actuellement une courte
+série polynomiale près de `|x| = 1` ; préférez `core.math.elementary` pour `atan`/`atan2`
+avec réduction de domaine ou `core.math.ieee754_deterministic` pour des résultats
+correctement arrondis.
 
 ---
 
@@ -254,10 +254,14 @@ L'erreur maximale enregistrée sur `[−40, 40]` est `1.65e-10` ; il s'agit d'un
 numérique borné, et non d'une garantie sur toutes les entrées flottantes. `atan2` utilise la
 même implémentation.
 
-**Deux `atan`, et le nom nu n'est pas le plus exact.** `core.math.libm` délègue à un
-`@intrinsic("atan2")`, il répond donc exactement ; `core.math.elementary` est en Verum pur
-et répond à environ 1e-10 près. Un `mount core.math.*` nu se résout vers celui d'ELEMENTARY.
-Nommez le module explicitement lorsque les derniers chiffres comptent.
+**Trois implémentations d'`atan`.** `core.math.elementary.atan` / `atan2` applique une
+réduction de domaine et atteint une précision d'environ `1.65e-10`
+(`atan(1.0) ≈ 0.7853981636`) ; `core.math.libm.atan` / `atan2` évalue actuellement une
+courte série de Taylor près de `|x| = 1` (`atan(1.0) ≈ 0.7543`) ; et
+`core.math.ieee754_deterministic.atan` / `atan2` utilise des encadrements adaptatifs en
+virgule fixe pour des résultats binary64 correctement arrondis
+(`atan(1.0) = 0.7853981633974483`). Un `mount core.math.*` nu se résout vers
+`core.math.elementary` ; nommez le module explicitement lorsqu'un arrondi strict importe.
 
 `core.math.elementary.asin` et `acos` prennent des valeurs dans `[−1, 1]` et renvoient des
 radians. À `0.5`, les résultats sont π/6 et π/3 à la précision flottante près. Près de `1`,
@@ -324,8 +328,8 @@ sqrt_safe(x) / log_safe(x) / asin_safe(x) / acos_safe(x)
 sinh / cosh / tanh                     asinh / acosh / atanh
 ```
 
-La plupart des chemins généraux de ce module sont actuellement défectueux — voir l'encadré
-en haut de la Couche 1.
+Fonctions hyperboliques et hyperboliques inverses en Verum pur construites sur
+`core.math.elementary` (`exp`, `log`, `sqrt`).
 
 ### `math.special` {#math-special}
 
@@ -335,8 +339,8 @@ beta(x, y) / lbeta(x, y)
 erf(x) / erfc(x) / erfinv(x)
 ```
 
-Chaque fonction ici appelle `log`/`exp`/`sqrt`/`sin`/`cos` — voir l'encadré en haut de la
-Couche 1 ; considérez ce module comme non vérifié jusqu'à ce que cela soit résolu.
+Fonctions spéciales en Verum pur (approximations de Lanczos / Stirling et
+développements en série) construites sur `core.math.elementary`.
 
 ---
 
@@ -1515,7 +1519,7 @@ offrent des garanties différentes.
 - **`topology/`** — topologie générale, variétés, homologie.
 - **`analysis/`** — analyse réelle, analyse fonctionnelle, théorie de la mesure.
 - **`logic/`** — propositions-comme-types, termes de preuve, décidabilité.
-- **`hott/`** — HoTT cubique : `I`, `Path`, `refl`, `transport`, `hcomp`, `Equiv`,
+- **`hott/`** — HoTT cubique : `I`, `HottPath`, `refl`, `transport`, `hcomp`, `Equiv`,
   `IsContr`, `IsProp`, `ua`, `funext`, `S1`, `Susp`, `Trunc`, `Quotient`. Un fournisseur de
   quotient `Q` utilise une relation `R` implémentant `QuotientRelation<A>`. Pour une paire
   ordonnée `(a, b)`, `R.at(a, b)` donne le type de son témoin. Étant donné un témoin de ce

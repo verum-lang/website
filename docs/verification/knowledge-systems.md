@@ -50,7 +50,25 @@ public theorem composition(a: Type, b: Type, c: Type,
 In this **logical profile**, function types denote total dependent functions.
 This does not certify termination or contracts of arbitrary executable functions.
 The supported fragment includes explicit types/universes, dependent function
-families, application, equality/identity types and supported proof constructors.
+families, meta-only rank-2 dependent law hypotheses (`fn<i: meta X>() -> E(...)`,
+instantiated directly via explicit term application `law(j)` without a dummy
+runtime argument and elaborating to the same dependent product as
+`forall i: X. ...`), application, equality/identity types and supported proof
+constructors. For example:
+
+```verum
+theorem apply_even(
+    X: Type,
+    Y: Type,
+    r: fn(X) -> X,
+    w: fn(X) -> Y,
+    E: fn(Y, Y) -> Type,
+    even: fn<i: meta X>() -> E(w(r(i)), w(i)),
+    j: X
+): E(w(r(j)), w(j))
+proof = even(j);
+```
+
 Unknown names are rejected; imports and unrelated top-level axioms are not
 silently admitted to the selected theorem's context. Library imports, effects,
 recursive definitions and unsupported syntax need their own checked extensions.
@@ -180,7 +198,13 @@ A successful report contains the complete source SHA-256, declaration byte span
 and digest, the elaborator identity, ordered telescope, scoped conclusion,
 universe correspondence and native judgment. The elaborator identity covers
 the parser and translation implementation; the native checker has a separate
-identity. Both substitution and normalization-by-evaluation replay must agree.
+identity. Both substitution and normalization-by-evaluation replay must agree
+(under `verum-native/1` or explicitly selected `verum-native-funext/1`).
+Consumers decode worker output through `SourceReport::decode_bounded` or
+`SourceReport::decode_for`, which apply an iterative `O(1)`-stack JSON container
+envelope check (`REPORT_JSON_NESTING_LIMIT`) alongside `AdmissionLimits`
+structural bounds so valid proof reports deeper than 128 JSON containers decode
+cleanly on ordinary thread stacks.
 Source hashing identifies the input; it does not prove the translation correct.
 Independent statement/term oracles and adversarial scope tests exercise that
 additional boundary.

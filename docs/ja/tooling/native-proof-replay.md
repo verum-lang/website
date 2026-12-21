@@ -4,7 +4,7 @@ title: "ネイティブ証明リプレイ"
 description: "Verum ドキュメント: ネイティブ証明リプレイ。"
 locale: "ja"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "e1462abd0b6a6386"
+canonicalSha256: "ccab2c5fbd0fcf98"
 slug: "/ja/docs/tooling/native-proof-replay"
 ---
 
@@ -678,6 +678,7 @@ Rust のマシンコード、一般的な外部プログラム、またはサマ
 
 デフォルトの受入ポリシーでは、入力 1 MiB、項および宇宙ノード 65,536 個、および論理構造深さ 128 が許可されます。
 反復的な JSON エンベロープ検査がデコード前に物理的ネストを上界づけ、論理境界は個別に検査されます。
+`verum_source_proof` は `SourceReport::decode_bounded` および `SourceReport::decode_for` において、`AdmissionLimits` の構造境界とともに同じ `O(1)` スタックの反復 JSON エンベロープ検査（`REPORT_JSON_NESTING_LIMIT` / `RECEIPT_JSON_NESTING_LIMIT`）を適用するため、128 個を超える JSON コンテナを含む正当なシリアライズ済み証明レポートや永続化された Studio レシートも固定の 128 コンテナパーサ上限に達することなく通常のスタック上でデコードできます。
 デフォルトのワーカーポリシーでは、ウォール時間 5 秒、CPU 時間 3 秒、スタック 16 MiB、出力 64 KiB、およびメモリ終了しきい値 512 MiB が許可されます。
 これらは検証器のデフォルトであり、数学的定理のサイズに対する制限ではありません。
 

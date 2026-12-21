@@ -4,7 +4,7 @@ title: "Preuves"
 description: "Documentation Verum : Preuves."
 locale: "fr"
 canonicalId: "verification/proofs"
-canonicalSha256: "e4df80d1624046b8"
+canonicalSha256: "f51d4da76e665320"
 slug: "/fr/docs/verification/proofs"
 ---
 
@@ -138,9 +138,16 @@ Diakrisis ε/α + modaux + cohésifs (∫ ⊣ ♭ ⊣ ♯). La taxonomie complè
 règles énumère 38 règles de noyau nommées (`KernelRule` dans
 `proof_tree.rs::full_list()`) ; voir
 [noyau de confiance](/fr/docs/architecture/trusted-kernel) pour la liste
-complète. Le seul constructeur qui n’est pas autonome est `SmtProof`, dont la
-vérification répartit vers `replay_smt_cert` et reconstruit un témoin
-vérifiable à partir de la trace de preuve du solveur.
+complète et les limites exactes d’application (`HComp` et `Glue` nommés
+renvoient actuellement `UnsupportedCubical`, et `replay_smt_cert` valide
+l’enveloppe du certificat ainsi que le hachage d’obligation avant de renvoyer
+`KernelError::UnsupportedSmtCertificate` tant qu’une reconstruction vérifiée
+règle par règle n’est pas disponible). Le rejeu portable des preuves fermées
+(`verum-native/1` et l’option `verum-native-funext/1`) s’exécute via le double
+vérificateur par substitution et NbE de `verum_proof`, tandis que les théorèmes
+exacts de niveau supérieur (y compris les hypothèses de lois dépendantes de
+rang 2 uniquement sur méta-paramètres `fn<i: meta X>() -> E(...)` instanciées
+via `law(j)`) s’élaborent via `verum_source_proof`.
 
 C’est la raison pour laquelle les tactiques sont *en dehors* de la base de
 confiance de Verum — une tactique boguée soit échoue à construire un terme de

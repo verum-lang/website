@@ -4,7 +4,7 @@ title: 原生证明回放
 description: "Verum 文档：原生证明回放。"
 locale: "zh"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "e1462abd0b6a6386"
+canonicalSha256: "ccab2c5fbd0fcf98"
 slug: "/zh/docs/tooling/native-proof-replay"
 ---
 
@@ -627,6 +627,7 @@ Rust 编译器、经过审查的源码选择以及 MIR 翻译器仍属于可信�
 
 默认准入策略允许 1 MiB 输入、65,536 个项与宇宙节点以及 128 的逻辑结构深度。
 迭代式 JSON 信封检查会在解码前限制物理嵌套深度；逻辑边界则单独检查。
+`verum_source_proof` 在 `SourceReport::decode_bounded` 与 `SourceReport::decode_for` 中结合 `AdmissionLimits` 结构边界应用同样的 `O(1)` 栈空间迭代 JSON 信封检查（`REPORT_JSON_NESTING_LIMIT` / `RECEIPT_JSON_NESTING_LIMIT`），因此超过 128 层 JSON 容器的有效序列化证明报告和持久化 Studio 回执都能在普通栈上干净解码，不会触及解析器固定的 128 容器上限。
 默认工作进程策略允许 5 秒挂钟时间、3 秒 CPU 时间、16 MiB 栈空间、64 KiB 输出以及 512 MiB 内存终止阈值。
 这些是验证器的默认值，而非对数学定理大小的限制。
 

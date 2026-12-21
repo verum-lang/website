@@ -4,7 +4,7 @@ title: "知识系统验证配置文件"
 description: "面向 Noesis 及其他管理理论、假设与验证证据的系统的可复现证明项配置文件与显式集成契约。"
 locale: "zh"
 canonicalId: "verification/knowledge-systems"
-canonicalSha256: "94e71f09a65f02d3"
+canonicalSha256: "b44712bedf912996"
 slug: "/zh/docs/verification/knowledge-systems"
 ---
 
@@ -46,8 +46,25 @@ public theorem composition(a: Type, b: Type, c: Type,
 ```
 
 在此**逻辑配置文件**中，函数类型表示全依赖函数。这并不认证任意可执行
-函数的终止性或契约。受支持的片段包括显式类型/宇宙、依赖函数族、
-应用、相等/恒等类型以及受支持的证明构造子。未知名称会被拒绝；导入和
+函数的终止性或契约。受支持的片段包括显式类型/宇宙、依赖函数族、纯元参数二阶依值定律假设
+（`fn<i: meta X>() -> E(...)`，无需占位运行时参数即可直接通过显式项应用
+`law(j)` 实例化，并繁饰为与 `forall i: X. ...` 相同的依值积）、应用、
+相等/恒等类型以及受支持的证明构造子。例如：
+
+```verum
+theorem apply_even(
+    X: Type,
+    Y: Type,
+    r: fn(X) -> X,
+    w: fn(X) -> Y,
+    E: fn(Y, Y) -> Type,
+    even: fn<i: meta X>() -> E(w(r(i)), w(i)),
+    j: X
+): E(w(r(j)), w(j))
+proof = even(j);
+```
+
+未知名称会被拒绝；导入和
 无关的顶层公理不会被静默准入所选定理的上下文。库导入、副作用、递归
 定义和不受支持的语法需要各自独立的受检扩展。
 
@@ -162,7 +179,11 @@ CPU、栈和内存限制。直接使用工作进程属于底层接口；挂钟�
 成功的报告包含完整源码 SHA-256、声明字节跨度与摘要、繁饰器标识、
 有序望远镜（ordered telescope）、作用域结论、宇宙对应关系和原生判断。
 繁饰器标识涵盖解析器与翻译实现；原生检查器拥有独立标识。替换回放和
-求值规范化（NbE）回放必须达成一致。源码哈希仅用于标识输入，并不证明
+求值规范化（NbE）回放必须达成一致（在 `verum-native/1` 或显式选定的
+`verum-native-funext/1` 下）。消费方通过 `SourceReport::decode_bounded` 或
+`SourceReport::decode_for` 解码工作进程输出，它们结合 `AdmissionLimits`
+结构边界执行 `O(1)` 栈空间的迭代式 JSON 容器信封检查（`REPORT_JSON_NESTING_LIMIT`），
+从而使超过 128 层 JSON 容器的有效证明报告在普通线程栈上也能干净解码。源码哈希仅用于标识输入，并不证明
 翻译本身正确。独立陈述/项预言机与对抗性作用域测试负责检验这一额外边界。
 
 Noesis 将此载体准入为 `application/vnd.verum.source+json`。只有可信

@@ -5,7 +5,7 @@ description: "階層化数学スタック — libm、線形代数、微分積分
 status: partial
 locale: "ja"
 canonicalId: "stdlib/math"
-canonicalSha256: "92bb57e09a0c434c"
+canonicalSha256: "4ee7bb440fcd6a11"
 slug: "/ja/docs/stdlib/math"
 ---
 
@@ -135,7 +135,7 @@ bitreverse(x)
 
 ### `math.libm` {#math-libm}
 
-純粋 Verum 実装の libm です。`sin`、`cos`、`exp`、`log`、`pow` など、すべて上記のビットレベルプリミティブ上に実装されています。C ライブラリへの依存はありません。**Layer 1 先頭のコールアウトを参照してください** — 1 つ上のレイヤーにある同名関数は現在標準ライブラリの名前解決の不具合の影響を受けており、このモジュールも同じ名前衝突に巻き込まれているため（同じ裸の名前をいくつか宣言しています）、独立した検証は行われていません。
+上記のビットレベルプリミティブ上に C ライブラリ依存なしで実装された純粋 Verum スカラー数学ライブラリ（`sin`、`cos`、`exp`、`log`、`pow` など）です。なお `core.math.libm.atan` / `atan2` は現在 `|x| = 1` 付近で短い多項式級数を使用しているため、範囲縮小付きの `atan`/`atan2` には `core.math.elementary`、正しく丸められた結果には `core.math.ieee754_deterministic` を選択してください。
 
 ---
 
@@ -174,7 +174,7 @@ input   elementary atan       reference
 
 `[−40, 40]` 上で記録された最大誤差は `1.65e-10` です。これは有界な数値対照であり、すべての浮動小数点入力に対する保証ではありません。`atan2` も同じ実装を使用します。
 
-**2 つの `atan` が存在し、裸の名前は厳密な方ではありません。** `core.math.libm` は `@intrinsic("atan2")` に委譲するため厳密に答えますが、`core.math.elementary` は純粋 Verum であり精度は約 1e-10 です。裸の `mount core.math.*` は ELEMENTARY 側に解決されます。末尾の桁が重要な場合はモジュール名を明示してください。
+**3 つの `atan` 実装。** `core.math.elementary.atan` / `atan2` は範囲縮小を用いて約 `1.65e-10` の精度を達成します（`atan(1.0) ≈ 0.7853981636`）。`core.math.libm.atan` / `atan2` は現在 `|x| = 1` 付近で短いテイラー級数を評価します（`atan(1.0) ≈ 0.7543`）。そして `core.math.ieee754_deterministic.atan` / `atan2` は適応的な固定小数点包含区間を用いて正しく丸められた binary64 結果を返します（`atan(1.0) = 0.7853981633974483`）。裸の `mount core.math.*` は `core.math.elementary` に解決されます。厳密な丸めが重要な場合はモジュール名を明示してください。
 
 `core.math.elementary.asin` および `acos` は `[−1, 1]` の値を受け取り、ラジアンを返します。`0.5` における結果は浮動小数点精度で π/6 および π/3 になります。`1` の付近では、`acos` は微小角を直接計算します。値域が不明な入力に対しては、`asin_safe` および `acos_safe` が NaN または区間外の値に対して `None` を返します。
 :::
@@ -238,7 +238,7 @@ sqrt_safe(x) / log_safe(x) / asin_safe(x) / acos_safe(x)
 sinh / cosh / tanh                     asinh / acosh / atanh
 ```
 
-このモジュールの一般ケースパスのほとんどは現在破損しています — Layer 1 先頭のコールアウトを参照してください。
+`core.math.elementary`（`exp`、`log`、`sqrt`）上に構築された純粋 Verum の双曲線関数および逆双曲線関数です。
 
 ### `math.special` {#math-special}
 
@@ -248,7 +248,7 @@ beta(x, y) / lbeta(x, y)
 erf(x) / erfc(x) / erfinv(x)
 ```
 
-ここのすべての関数は `log`/`exp`/`sqrt`/`sin`/`cos` を呼び出します — Layer 1 先頭のコールアウトを参照してください。修正が入るまでこのモジュールは未検証として扱ってください。
+`core.math.elementary` 上に構築された純粋 Verum の特殊関数（Lanczos／Stirling 近似および級数展開）です。
 
 ---
 
@@ -916,7 +916,7 @@ RAGPipeline.new(embedder, generator, vector_store)
 - **`topology/`** — 点集合位相、多様体、ホモロジー。
 - **`analysis/`** — 実解析、関数解析、測度論。
 - **`logic/`** — 型としての命題、証明項、決定可能性。
-- **`hott/`** — キュービカル HoTT：`I`、`Path`、`refl`、`transport`、`hcomp`、`Equiv`、`IsContr`、`IsProp`、`ua`、`funext`、`S1`、`Susp`、`Trunc`、`Quotient`。商プロバイダ `Q` は `QuotientRelation<A>` を実装する関係 `R` を使用します。順序対 `(a, b)` に対して、`R.at(a, b)` はその証拠の型を与えます。その型の証人が与えられると、`Q.relate(a, b, witness)` は `Q.class(a)` から `Q.class(b)` へのパスを返します。
+- **`hott/`** — キュービカル HoTT：`I`、`HottPath`、`refl`、`transport`、`hcomp`、`Equiv`、`IsContr`、`IsProp`、`ua`、`funext`、`S1`、`Susp`、`Trunc`、`Quotient`。商プロバイダ `Q` は `QuotientRelation<A>` を実装する関係 `R` を使用します。順序対 `(a, b)` に対して、`R.at(a, b)` はその証拠の型を与えます。その型の証人が与えられると、`Q.relate(a, b, witness)` は `Q.class(a)` から `Q.class(b)` へのパスを返します。
 - **`cubical/`** — 区間演算、`Face`、`comp`、`Glue`。
 - **`simplicial/`** — `SimplicialSet`、`KanComplex`、`InfinityGroupoid`。
 - **`infinity_category/`** — `QuasiCategory`、`InfinityFunctor`、`MappingSpace`。

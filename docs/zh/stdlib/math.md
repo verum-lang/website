@@ -5,7 +5,7 @@ description: "分层数学栈 —— libm、线性代数、微积分、张量、
 status: partial
 locale: "zh"
 canonicalId: "stdlib/math"
-canonicalSha256: "92bb57e09a0c434c"
+canonicalSha256: "4ee7bb440fcd6a11"
 slug: "/zh/docs/stdlib/math"
 ---
 
@@ -126,7 +126,7 @@ bitreverse(x)
 
 ### `math.libm` {#math-libm}
 
-纯 Verum 实现的 libm。`sin`、`cos`、`exp`、`log`、`pow` 等 —— 全部基于上述位级原语实现。无 C 语言库依赖。**请参见第 1 层顶部的提示框** —— 上一层的同名函数目前受到标准库名称解析缺陷的影响；本模块卷入了同一名称冲突中（它声明了一些相同的裸名称），且尚未经过独立验证。
+纯 Verum 标量数学库（`sin`、`cos`、`exp`、`log`、`pow` 等），完全基于上述位级原语实现，无 C 语言库依赖。注意 `core.math.libm.atan` / `atan2` 目前在 `|x| = 1` 附近采用较短的多项式级数；如需范围缩减的 `atan`/`atan2` 请优先使用 `core.math.elementary`，如需正确舍入的结果请使用 `core.math.ieee754_deterministic`。
 
 ---
 
@@ -165,7 +165,7 @@ input   elementary atan       reference
 
 在 `[−40, 40]` 上记录的最大误差为 `1.65e-10`；这是有界数值对照结果，并不代表对所有浮点输入的保证。`atan2` 使用相同的实现。
 
-**存在两个 `atan`，且裸名称并非精确的那一个。** `core.math.libm` 委托给 `@intrinsic("atan2")`，因此给出精确答案；`core.math.elementary` 是纯 Verum 实现，精度约为 1e-10。裸的 `mount core.math.*` 会解析到 ELEMENTARY 版本。当最后几位数字至关重要时，请显式指定模块名。
+**三种 `atan` 实现。** `core.math.elementary.atan` / `atan2` 使用范围缩减，精度约 `1.65e-10`（`atan(1.0) ≈ 0.7853981636`）；`core.math.libm.atan` / `atan2` 目前在 `|x| = 1` 附近求值截断的泰勒级数（`atan(1.0) ≈ 0.7543`）；而 `core.math.ieee754_deterministic.atan` / `atan2` 使用自适应定点包围区间给出正确舍入的 binary64 结果（`atan(1.0) = 0.7853981633974483`）。裸的 `mount core.math.*` 会解析到 `core.math.elementary`；在需要严格舍入时请显式指定模块名。
 
 `core.math.elementary.asin` 和 `acos` 接受 `[−1, 1]` 内的值并返回弧度。在 `0.5` 处的结果在浮点精度内为 π/6 和 π/3。在接近 `1` 时，`acos` 直接计算小角度。对于范围未知的输入，`asin_safe` 和 `acos_safe` 在遇到 NaN 或区间外的值时返回 `None`。
 :::
@@ -229,7 +229,7 @@ sqrt_safe(x) / log_safe(x) / asin_safe(x) / acos_safe(x)
 sinh / cosh / tanh                     asinh / acosh / atanh
 ```
 
-该模块的大多数常规路径目前处于损坏状态 —— 请参见第 1 层顶部的提示框。
+基于 `core.math.elementary`（`exp`、`log`、`sqrt`）构建的纯 Verum 双曲函数与反双曲函数。
 
 ### `math.special` {#math-special}
 
@@ -239,7 +239,7 @@ beta(x, y) / lbeta(x, y)
 erf(x) / erfc(x) / erfinv(x)
 ```
 
-此处的每个函数都会调用 `log`/`exp`/`sqrt`/`sin`/`cos` —— 请参见第 1 层顶部的提示框；在该问题解决之前，请将此模块视为未验证状态。
+基于 `core.math.elementary` 构建的纯 Verum 特殊函数（Lanczos / Stirling 近似与级数展开）。
 
 ---
 
@@ -908,7 +908,7 @@ RAGPipeline.new(embedder, generator, vector_store)
 - **`topology/`** — 点集拓扑、流形、同调。
 - **`analysis/`** — 实分析、泛函分析、测度论。
 - **`logic/`** — 命题即类型（propositions-as-types）、证明项、可判定性。
-- **`hott/`** — 立方 HoTT：`I`、`Path`、`refl`、`transport`、`hcomp`、`Equiv`、`IsContr`、`IsProp`、`ua`、`funext`、`S1`、`Susp`、`Trunc`、`Quotient`。商提供程序 `Q` 使用实现 `QuotientRelation<A>` 的关系 `R`。对于有序对 `(a, b)`，`R.at(a, b)` 给出其证据的类型。给定该类型的见证，`Q.relate(a, b, witness)` 返回从 `Q.class(a)` 到 `Q.class(b)` 的路径。
+- **`hott/`** — 立方 HoTT：`I`、`HottPath`、`refl`、`transport`、`hcomp`、`Equiv`、`IsContr`、`IsProp`、`ua`、`funext`、`S1`、`Susp`、`Trunc`、`Quotient`。商提供程序 `Q` 使用实现 `QuotientRelation<A>` 的关系 `R`。对于有序对 `(a, b)`，`R.at(a, b)` 给出其证据的类型。给定该类型的见证，`Q.relate(a, b, witness)` 返回从 `Q.class(a)` 到 `Q.class(b)` 的路径。
 - **`cubical/`** — 区间运算、`Face`、`comp`、`Glue`。
 - **`simplicial/`** — `SimplicialSet`、`KanComplex`、`InfinityGroupoid`。
 - **`infinity_category/`** — `QuasiCategory`、`InfinityFunctor`、`MappingSpace`。

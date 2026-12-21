@@ -4,7 +4,7 @@ title: Verum Studio
 description: 面向本地与远程节点 Verum 编辑、交互式 VBC 调试、Proof Infoview、CBGR 提升、检查点以及经审核智能体协作的浏览器图形化工作区。
 locale: "zh"
 canonicalId: "tooling/studio"
-canonicalSha256: "2bbcbf8da3ab3b74"
+canonicalSha256: "c75b60c37fc25c1c"
 slug: "/zh/docs/tooling/studio"
 ---
 
@@ -510,6 +510,7 @@ Studio 会根据该请求、当前的源码繁饰器（elaborator）与原生检
 不受支持的源码结构会与被拒绝的契约明确区分开来。
 工作进程崩溃、报告不匹配或缺失属于存疑状态；耗尽资源限制也不等同于定理被拒绝。
 证明产物拥有独立于普通进程文本的源码工作进程输出预算，因此完整的已检查证明包不会被截断到控制台流限制。
+Studio 在普通线程栈上通过有界迭代式 JSON 信封检查来解码工作进程报告（`SourceReport::decode_for`）以及持久化的证明任务回执（结合 `RECEIPT_JSON_NESTING_LIMIT` 与 `AdmissionLimits` 结构预算的 `decode_bounded_json`），因此超过 128 层 JSON 容器的深层证明报告在实时运行与重启重载后均能干净通过校验。
 
 ### Proof Infoview 与 CBGR 热图 {#proof-infoview-and-cbgr-heatmap}
 

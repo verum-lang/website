@@ -4,7 +4,7 @@ title: 依存型
 description: "Verum ドキュメント: 依存型。"
 locale: "ja"
 canonicalId: "language/dependent-types"
-canonicalSha256: "350f878d2faf7e22"
+canonicalSha256: "d140ff99a80e2c05"
 slug: "/ja/docs/language/dependent-types"
 ---
 
@@ -105,7 +105,7 @@ fn push<T>(v: List<T, n>, x: T) -> List<T, n + 1>
 :::caution{title="明示的な `Pi` 表層構文はありません"}
 `Π` は依存関数型に対するカーネル側の名称であり、ユーザーコードに記述するものではありません。`type ReplicateOf<T> is Pi (n: Int) . [T; n];` はパースエラーになり、パーサは `.` の位置で停止します。上記の 2 つの形式のいずれかで依存関数自体を記述し、エラボレーションに任せてください。
 
-以下で説明する暗黙バインダの表記も同様です。`Pi { k: K } (m: Map<K, V>) . Maybe<V>` もパースできません。暗黙パラメータは関数自身のジェネリックパラメータに記述します。
+以下で説明する暗黙バインダの表記も同様です。`Pi { k: K } (m: Map<K, V>) . Maybe<V>` もパースできません。暗黙パラメータは関数自身のジェネリックパラメータに記述します。`verum-source-pi-id/1` でエラボレートされる定理シグネチャでは、高階の依存法則仮定をメタ専用のランク 2 関数型 `fn<i: meta X>() -> E(...)` として記述し、明示的な項適用 `law(j)` で具体化することもでき、ネイティブリプレイでは `forall i: X. ...` と一致します。
 :::
 
 ### 暗黙パラメータ {#implicit-parameters}
@@ -168,7 +168,7 @@ fn transport<A, B>(p: Path<Type>(A, B), x: A) -> B {
 }
 ```
 
-`@builtin_sym` と `@builtin_transport` は上記の `@builtin_refl` と同様に `warning<E0410>: unknown meta-function` を発生させます。このブロックは意図された形を示すものであり、現時点で動作するものではありません。
+上記の `@builtin_refl` と同様に、`@builtin_sym` と `@builtin_transport` は `warning<E0410>` を出さずに `CubicalExtended` バイトコードアームに到達しますが、型推論は現在 `@builtin_*` 呼び出しに新しい型変数を割り当てるため、このブロックは型強制されるパス等価性ではなく意図された表層構文として扱ってください。
 
 標準ライブラリはこれらを `core/math/hott.vr` にて `HottPath` という名前で提供しています — ここでは読みやすさのために `Path` と表記しているため、このブロックからではなくライブラリから名前をコピーしてください。右辺の `@builtin_*` 組み込み関数は、`verum_vbc::codegen::expressions::try_compile_builtin` の各アームによって、実際にコンパイラ内で `CubicalExtended` VBC（Verum バイトコード）オペコード群に結び付けられています。
 
@@ -349,7 +349,7 @@ fn caller() {
 
 ## 信頼カーネルとの関係 {#relation-to-the-trusted-kernel}
 
-Π、Σ、Path、HComp、Transport、Glue、および帰納的除去規則には、それぞれ `verum_kernel` 内に専用の型付け規則があります。依存型の証明は、ドメイン／コドメイン構造をそのまま保持した `CoreTerm` 値として信頼カーネルに到達するため、信頼カーネルの App 規則は捕捉回避的（capture-avoiding）に引数をコドメインへ代入し、Path 規則はキャリアに対して端点の型を検査します。
+Π、Σ、Path、反射的な `Transport`、および帰納的除去にはそれぞれ `verum_kernel` 内に専用の型付け規則があり（一方、名前付き `HComp` と `Glue` は現在 `UnsupportedCubical` で拒否されます）、ポータブルな `verum-native/1` 証明書リプレイは `verum_proof` に存在します。依存型の証明は、ドメイン／コドメイン構造をそのまま保持した `CoreTerm` 値として信頼カーネルに到達するため、信頼カーネルの App 規則は捕捉回避的（capture-avoiding）に引数をコドメインへ代入し、Path 規則はキャリアに対して端点の型を検査します。
 
 信頼カーネルは**唯一の**信頼されたチェッカです — キュービカル NbE 評価器、依存エラボレータ、あるいはタクティクのバグによって偽の定理が受け入れられることはなく、有効な証明項の構築に失敗するか、信頼カーネルのゲートで失敗するだけです。
 
@@ -360,7 +360,7 @@ fn caller() {
 - **[キュービカル & HoTT](/ja/docs/verification/cubical-hott)** — キュービカル機能のより詳細な解説。
 - **[証明](/ja/docs/verification/proofs)** — theorem / lemma / proof DSL。
 - **[フレームワーク公理](/ja/docs/verification/framework-axioms)** — 外部の数学（Lurie HTT ∞-topos の結果、Connes 再構成など）からの依存的結果を公理化し、階層化されたコーパスを監査可能に保つ方法。
-- **[アーキテクチャ → 信頼カーネル](/ja/docs/architecture/trusted-kernel)** — LCF スタイルの検査ループと 18 個の有効な型付け規則。
+- **[アーキテクチャ → 信頼カーネル](/ja/docs/architecture/trusted-kernel)** — LCF スタイルの検査ループ、ポータブルな `verum-native/1` リプレイ、およびカーネル規則の境界。
 - **[クックブック → シェイプ安全テンソル](/ja/docs/cookbook/shape-safe)**
 - **[クックブック → calc 証明](/ja/docs/cookbook/calc-proofs)** — `Path` と証明 DSL を使った等式証明の記述。
 - **[検証済みデータ構造チュートリアル](/ja/docs/tutorials/verified-data-structure)** — 依存型と SMT 検証済み不変条件の融合。

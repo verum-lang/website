@@ -4,7 +4,7 @@ title: Perfil de verificación para sistemas de conocimiento
 description: Un perfil reproducible de términos de prueba y un contrato de integración explícito para Noesis y otros sistemas que gestionan teorías, suposiciones y evidencia de verificación.
 locale: "es"
 canonicalId: "verification/knowledge-systems"
-canonicalSha256: "94e71f09a65f02d3"
+canonicalSha256: "b44712bedf912996"
 slug: "/es/docs/verification/knowledge-systems"
 ---
 
@@ -54,7 +54,25 @@ public theorem composition(a: Type, b: Type, c: Type,
 En este **perfil lógico**, los tipos de función denotan funciones dependientes totales.
 Esto no certifica la terminación ni los contratos de funciones ejecutables arbitrarias.
 El fragmento soportado incluye tipos/universos explícitos, familias de funciones
-dependientes, aplicación, tipos de igualdad/identidad y constructores de prueba soportados.
+dependientes, hipótesis de leyes dependientes de rango 2 solo con metaparámetros
+(`fn<i: meta X>() -> E(...)`, instanciadas directamente mediante aplicación
+explícita de término `law(j)` sin un argumento ficticio en tiempo de ejecución y
+elaboradas al mismo producto dependiente que `forall i: X. ...`), aplicación,
+tipos de igualdad/identidad y constructores de prueba soportados. Por ejemplo:
+
+```verum
+theorem apply_even(
+    X: Type,
+    Y: Type,
+    r: fn(X) -> X,
+    w: fn(X) -> Y,
+    E: fn(Y, Y) -> Type,
+    even: fn<i: meta X>() -> E(w(r(i)), w(i)),
+    j: X
+): E(w(r(j)), w(j))
+proof = even(j);
+```
+
 Los nombres desconocidos se rechazan; las importaciones y los axiomas de nivel superior no relacionados no se
 admiten silenciosamente en el contexto del teorema seleccionado. Las importaciones de bibliotecas, efectos,
 definiciones recursivas y sintaxis no soportada necesitan sus propias extensiones verificadas.
@@ -184,7 +202,12 @@ Un informe exitoso contiene el SHA-256 completo del código fuente, el intervalo
 la identidad del elaborador, el telescopio ordenado, la conclusión con alcance,
 la correspondencia de universos y el juicio nativo. La identidad del elaborador cubre
 la implementación del analizador y de la traducción; el verificador nativo tiene una identidad
-separada. Tanto la reproducción por sustitución como la reproducción por normalización mediante evaluación deben coincidir.
+separada. Tanto la reproducción por sustitución como la reproducción por normalización mediante evaluación deben coincidir
+(bajo `verum-native/1` o el perfil seleccionado explícitamente `verum-native-funext/1`).
+Los consumidores decodifican la salida del trabajador mediante `SourceReport::decode_bounded` o
+`SourceReport::decode_for`, que aplican una comprobación iterativa de envoltura de contenedores JSON con pila `O(1)`
+(`REPORT_JSON_NESTING_LIMIT`) junto con los límites estructurales de `AdmissionLimits`, de modo que los informes de prueba
+válidos con más de 128 contenedores JSON se decodifican limpiamente en pilas de hilos ordinarias.
 El hash del código fuente identifica la entrada; no demuestra que la traducción sea correcta.
 Oráculos independientes de enunciados/términos y pruebas de alcance adversarias ejercitan esa
 frontera adicional.

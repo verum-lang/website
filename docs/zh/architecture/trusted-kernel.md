@@ -4,7 +4,7 @@ title: 内核信任边界
 description: 独立的 verum_proof 双重检查器（verum-native/1）、verum_source_proof 进程外边界、更广泛的 verum_kernel CoreTerm 基础设施，以及证书回放、求解器证明声明和审计注册表的确切保证。
 locale: "zh"
 canonicalId: "architecture/trusted-kernel"
-canonicalSha256: "60fa6afaf0223f9d"
+canonicalSha256: "3038a58a7633c7b3"
 slug: "/zh/docs/architecture/trusted-kernel"
 ---
 
@@ -20,7 +20,7 @@ crate 的名称并不足以指明实际执行了哪份信任契约。
 |---|---|---|---|
 | `admission::replay`（`verum-native/1`） | `verum_proof` | 严格的 JSON `Judgment`（`profile`、`statement`、`certificate`），由 `proof_checker`（代换 + WHNF）与 `proof_checker_nbe`（NbE）**双方**共同检查 | 在选定的基础理论（`Intensional` 或可选启用的 `FunctionExtensionality`）下，两种算法均在 `statement == claimed_type` 处接受该封闭 `Term` |
 | `process::worker_with_limits`（`verum-proof`） | `verum_proof` | 在带有操作系统 `setrlimit` 上限与挂钟时间监督的隔离子进程中检查同一 `verum-native/1` 判断 | 与双重检查器相同的裁决，外加一份经过校验的 `WorkerReceipt`，将不受信任的输入与宿主进程隔离开来 |
-| `replay` / `SourceReport::validate_for` | `verum_source_proof` | 严格的 `SourceRequest`（`verum-source-pi-id/1` 或 `verum-source-finite/1`），经由 `verum_fast_parser` 解析并在隔离工作进程中繁饰为 `verum-native/1` 判断 | 精确的 UTF-8 源码字节与跨度匹配 SHA-256 绑定，且繁饰后的判断通过 `verum_proof`；**不**认证编译器降级或原生执行 |
+| `replay` / `SourceReport::decode_for` | `verum_source_proof` | 严格的 `SourceRequest`（`verum-source-pi-id/1` 或 `verum-source-finite/1`），经由 `verum_fast_parser` 解析并在隔离工作进程中繁饰为 `verum-native/1` 判断 | 精确的 UTF-8 源码字节与跨度匹配 SHA-256 绑定，有界解码强制执行 JSON 信封与 `AdmissionLimits` 预算，且繁饰后的判断通过 `verum_proof`；**不**认证编译器降级或原生执行 |
 | `proof_checker::Certificate::verify` 与 `proof_checker_nbe::verify_certificate` | `verum_proof`（由 `verum_kernel` 重新导出） | 封闭 `Term` 与 `claimed_type` | 针对依值函数、序对、恒等类型、一阶/索引数据类型以及局部定义的直接单算法检查 |
 | `infer` / `verify_full` / `verify_with_inductives` | `verum_kernel` | 更广泛的命名 `CoreTerm`、上下文以及公理/归纳类型注册表 | 在该 API 的规则及已注册假设下的接受 |
 | `replay_smt_cert` / `replay_smt_cert_with_obligation` | `verum_kernel` | `SmtCertificate` 信封与预期证明义务哈希 | 信封检查与目标关联，随后在具备逐规则受检重构之前显式拒绝（`KernelError::UnsupportedSmtCertificate`） |
@@ -88,14 +88,20 @@ Unix 上的 `RLIMIT_AS`）与父进程挂钟监督的隔离子进程中执行证
 `verum_proof` 之上提供可选启用的精确源码繁饰：
 
 - **两个显式配置文件**：`verum-source-pi-id/1` 繁饰选定的顶层
-  `theorem`、`lemma` 或 `corollary` 声明（拒绝带有需要显式语义之属性的声明）；
+  `theorem`、`lemma` 或 `corollary` 声明（包括以 `forall` 书写的依值积或通过
+  显式项应用 `law(j)` 实例化的纯元参数二阶依值定律假设
+  `fn<i: meta X>() -> E(...)`，同时拒绝带有需要显式语义之属性的声明）；
   `verum-source-finite/1` 检查全有限源码片段的契约。
 - **精确源码绑定**：每份 `SourceReport` 都绑定完整源码字节的 SHA-256 摘要、精确的
   UTF-8 声明跨度、繁饰器身份，以及嵌入的 `verum-native/1` `Report` 与
   `Judgment`（`SourceOutcome`：`Verified`、`Rejected`、`Unsupported`、`Inconclusive`、`Unavailable`）。
-- **进程外隔离**：不受信任的源码请求在有界工作进程（`WORKER_LIMITS`，`verum-source-proof`
-  二进制文件）中运行，而非在服务器或 IDE 进程内直接运行。调用方通过
-  `SourceReport::validate_for(&request)` 校验工作进程输出，以核验配置文件、声明、源码/跨度哈希、繁饰器身份以及原生检查器一致性。
+- **进程外隔离与有界报告解码**：不受信任的源码请求在有界工作进程
+  （`WORKER_LIMITS`，`verum-source-replay` 二进制文件）中运行，而非在服务器或
+  IDE 进程内直接运行。调用方通过 `SourceReport::decode_for(&bytes, &request)`
+  （或 `SourceReport::decode_bounded` + `validate_for`）解码并校验工作进程输出，
+  在核验配置文件、声明、源码/跨度哈希、繁饰器身份及原生检查器一致性之前，先执行
+  `O(1)` 栈空间的迭代式 JSON 信封检查（`REPORT_JSON_NESTING_LIMIT`）并强制执行
+  `AdmissionLimits` 结构边界——从而在普通栈上处理超过 128 层 JSON 容器的有效证明报告。
 - **作用域限制**：两种源码配置文件均不认证编译器降级、字节码执行或原生代码生成。
 
 ## CoreTerm 演算 {#the-coreterm-calculus}

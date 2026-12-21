@@ -4,7 +4,7 @@ title: "Types dépendants"
 description: "Documentation de Verum : Types dépendants."
 locale: "fr"
 canonicalId: "language/dependent-types"
-canonicalSha256: "350f878d2faf7e22"
+canonicalSha256: "d140ff99a80e2c05"
 slug: "/fr/docs/language/dependent-types"
 ---
 
@@ -105,7 +105,7 @@ fn push<T>(v: List<T, n>, x: T) -> List<T, n + 1>
 :::caution{title="Il n'existe pas de syntaxe de surface explicite `Pi`"}
 `Π` est le nom employé par le noyau pour le type de fonction dépendante, pas quelque chose que vous écrivez. `type ReplicateOf<T> is Pi (n: Int) . [T; n];` est une erreur de syntaxe — l'analyseur s'arrête au `.`. Écrivez la fonction dépendante elle-même, sous l'une des deux formes ci-dessus, et laissez-la s'élaborer.
 
-Il en va de même pour la syntaxe à lieur implicite décrite ci-dessous : `Pi { k: K } (m: Map<K, V>) . Maybe<V>` ne s'analyse pas non plus. Les paramètres implicites s'écrivent dans les génériques propres de la fonction.
+Il en va de même pour la syntaxe à lieur implicite décrite ci-dessous : `Pi { k: K } (m: Map<K, V>) . Maybe<V>` ne s'analyse pas non plus. Les paramètres implicites s'écrivent dans les génériques propres de la fonction. Dans les signatures de théorèmes élaborées sous `verum-source-pi-id/1`, les hypothèses de lois dépendantes d’ordre supérieur peuvent également s’écrire comme des types de fonctions de rang 2 uniquement sur méta-paramètres `fn<i: meta X>() -> E(...)` et s’instancier par application explicite d’un terme `law(j)`, correspondant à `forall i: X. ...` lors du rejeu natif.
 :::
 
 ### Paramètres implicites {#implicit-parameters}
@@ -168,7 +168,7 @@ fn transport<A, B>(p: Path<Type>(A, B), x: A) -> B {
 }
 ```
 
-`@builtin_sym` et `@builtin_transport` déclenchent `warning<E0410>: unknown meta-function` exactement comme `@builtin_refl` ci-dessus ; le bloc représente la forme prévue, et non une forme fonctionnelle.
+Comme `@builtin_refl` ci-dessus, `@builtin_sym` et `@builtin_transport` atteignent leurs branches de bytecode `CubicalExtended` sans `warning<E0410>`, tandis que l’inférence de types attribue actuellement une variable de type fraîche aux appels `@builtin_*` — considérez donc ce bloc comme la surface prévue plutôt que comme une égalité de chemins garantie par le typage.
 
 La bibliothèque standard fournit ces éléments dans `core/math/hott.vr` sous le nom `HottPath` — écrit `Path` ici pour la lisibilité, copiez donc les noms depuis la bibliothèque plutôt que depuis ce bloc. Les intrinsèques `@builtin_*` du côté droit sont réellement liées à la famille d'opcodes VBC `CubicalExtended` par le compilateur, à raison d'une branche chacune dans `verum_vbc::codegen::expressions::try_compile_builtin`.
 
@@ -350,7 +350,7 @@ L'erreur de forme est une incompatibilité de types, pas une `DimensionError` à
 
 ## Lien avec le noyau de confiance {#relation-to-the-trusted-kernel}
 
-Π, Σ, Path, HComp, Transport, Glue et le principe d'élimination inductive disposent chacun d'une règle de typage dédiée dans `verum_kernel`. Les preuves des types dépendants atteignent le noyau sous forme de valeurs `CoreTerm` en préservant exactement la structure domaine / codomaine, de sorte que la règle App du noyau substitue les arguments dans les codomaines en évitant la capture et que la règle Path vérifie les types d'extrémités par rapport au support.
+Π, Σ, Path, `Transport` réflexif et l’élimination inductive disposent chacun de règles de typage dédiées dans `verum_kernel` (tandis que `HComp` et `Glue` nommés sont actuellement refusés avec `UnsupportedCubical`), et le rejeu portable des certificats `verum-native/1` réside dans `verum_proof`. Les preuves des types dépendants atteignent le noyau sous forme de valeurs `CoreTerm` en préservant exactement la structure domaine / codomaine, de sorte que la règle App du noyau substitue les arguments dans les codomaines en évitant la capture et que la règle Path vérifie les types d'extrémités par rapport au support.
 
 Le noyau est le **seul** vérificateur de confiance — un bogue dans l'évaluateur NbE cubique, l'élaborateur dépendant ou une tactique ne peut pas faire accepter un théorème faux ; il peut seulement échouer à construire un terme de preuve valide ou échouer au contrôle du noyau.
 
@@ -361,7 +361,7 @@ Consultez **[Architecture → noyau de confiance](/fr/docs/architecture/trusted-
 - **[Cubique et HoTT](/fr/docs/verification/cubical-hott)** — traitement plus approfondi des fonctionnalités cubiques.
 - **[Preuves](/fr/docs/verification/proofs)** — DSL de théorèmes / lemmes / preuves.
 - **[Axiomes de cadre](/fr/docs/verification/framework-axioms)** — postuler des résultats dépendants issus des mathématiques externes (résultats sur les ∞-topos de Lurie HTT, reconstruction de Connes, etc.) afin que les corpus stratifiés restent auditables.
-- **[Architecture → noyau de confiance](/fr/docs/architecture/trusted-kernel)** — la boucle de vérification de style LCF et les 18 règles de typage actives.
+- **[Architecture → noyau de confiance](/fr/docs/architecture/trusted-kernel)** — la boucle de vérification de style LCF, le rejeu portable `verum-native/1` et les limites des règles du noyau.
 - **[Livre de recettes → tenseurs à forme vérifiée](/fr/docs/cookbook/shape-safe)**
 - **[Livre de recettes → preuves calc](/fr/docs/cookbook/calc-proofs)** — écrire des preuves équationnelles avec `Path` et le DSL de preuve.
 - **[Tutoriel sur les structures de données vérifiées](/fr/docs/tutorials/verified-data-structure)** — les types dépendants rencontrent les invariants vérifiés par SMT.

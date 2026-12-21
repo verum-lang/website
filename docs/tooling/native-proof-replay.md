@@ -870,7 +870,13 @@ select or enlarge the verifier's budget.
 
 The default admission policy allows 1 MiB of input, 65,536 term and universe
 nodes, and logical structural depth 128. An iterative JSON envelope check bounds
-physical nesting before decoding; logical bounds are checked separately. The
+physical nesting before decoding; logical bounds are checked separately.
+`verum_source_proof` applies the same iterative `O(1)`-stack JSON envelope check
+(`REPORT_JSON_NESTING_LIMIT` / `RECEIPT_JSON_NESTING_LIMIT`) together with
+`AdmissionLimits` structural bounds in `SourceReport::decode_bounded` and
+`SourceReport::decode_for`, so valid serialized proof reports and persisted
+Studio receipts deeper than 128 JSON containers decode cleanly on ordinary
+stacks without hitting a fixed 128-container parser cap. The
 default worker policy allows five seconds of wall time, three seconds of CPU
 time, a 16 MiB stack, 64 KiB of output and a 512 MiB memory termination threshold.
 These are verifier defaults, not limits on the size of mathematical theorems.

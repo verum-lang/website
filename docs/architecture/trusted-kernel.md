@@ -20,7 +20,7 @@ requires distinguishing the following surfaces.
 |---|---|---|---|
 | `admission::replay` (`verum-native/1`) | `verum_proof` | Strict JSON `Judgment` (`profile`, `statement`, `certificate`), checked by **both** `proof_checker` (substitution + WHNF) and `proof_checker_nbe` (NbE) | Both algorithms accept the closed `Term` at `statement == claimed_type` under the selected foundation (`Intensional` or opt-in `FunctionExtensionality`) |
 | `process::worker_with_limits` (`verum-proof`) | `verum_proof` | Same `verum-native/1` judgment in an isolated child process with OS `setrlimit` ceilings and wall-clock supervision | Same dual-checker verdict, plus a verified `WorkerReceipt` isolating untrusted inputs from the host process |
-| `replay` / `SourceReport::validate_for` | `verum_source_proof` | Strict `SourceRequest` (`verum-source-pi-id/1` or `verum-source-finite/1`), parsed via `verum_fast_parser` and elaborated to a `verum-native/1` judgment in an isolated worker | Exact UTF-8 source bytes and spans match SHA-256 bindings and the elaborated judgment passes `verum_proof`; does **not** certify compiler lowering or native execution |
+| `replay` / `SourceReport::decode_for` | `verum_source_proof` | Strict `SourceRequest` (`verum-source-pi-id/1` or `verum-source-finite/1`), parsed via `verum_fast_parser` and elaborated to a `verum-native/1` judgment in an isolated worker | Exact UTF-8 source bytes and spans match SHA-256 bindings, bounded decoding enforces JSON envelope and `AdmissionLimits` budgets, and the elaborated judgment passes `verum_proof`; does **not** certify compiler lowering or native execution |
 | `proof_checker::Certificate::verify` & `proof_checker_nbe::verify_certificate` | `verum_proof` (re-exported by `verum_kernel`) | Closed `Term` and `claimed_type` | Direct single-algorithm check over dependent functions, pairs, identity types, first-order/indexed datatypes, and local definitions |
 | `infer` / `verify_full` / `verify_with_inductives` | `verum_kernel` | Broader named `CoreTerm`, context, and axiom/inductive registries | Acceptance under that API's rules and registered assumptions |
 | `replay_smt_cert` / `replay_smt_cert_with_obligation` | `verum_kernel` | `SmtCertificate` envelope and expected obligation hash | Envelope checks and goal association, followed by explicit refusal (`KernelError::UnsupportedSmtCertificate`) until checked rule-by-rule reconstruction is available |
@@ -106,19 +106,27 @@ the returned `WorkerReceipt` before accepting the verdict.
 of the production parser (`verum_fast_parser`) and `verum_proof`:
 
 - **Two explicit profiles**: `verum-source-pi-id/1` elaborates a selected
-  top-level `theorem`, `lemma`, or `corollary` declaration (refusing
-  declarations with attributes that require explicit semantics);
-  `verum-source-finite/1` checks contracts of a total finite source fragment.
+  top-level `theorem`, `lemma`, or `corollary` declaration (including dependent
+  products written with `forall` or meta-only rank-2 dependent law hypotheses
+  `fn<i: meta X>() -> E(...)` instantiated via explicit term application
+  `law(j)`, while refusing declarations with attributes that require explicit
+  semantics); `verum-source-finite/1` checks contracts of a total finite source
+  fragment.
 - **Exact source binding**: every `SourceReport` binds the SHA-256 digest of
   the full source bytes, the exact UTF-8 declaration span, the elaborator
   identity, and the embedded `verum-native/1` `Report` and `Judgment`
   (`SourceOutcome`: `Verified`, `Rejected`, `Unsupported`, `Inconclusive`,
   `Unavailable`).
-- **Out-of-process isolation**: untrusted source requests run in a bounded
-  worker process (`WORKER_LIMITS`, `verum-source-proof` binary) rather than
-  in-process inside a server or IDE. Callers validate worker output via
-  `SourceReport::validate_for(&request)` to verify profile, declaration,
-  source/span hashes, elaborator identity, and native checker consistency.
+- **Out-of-process isolation and bounded report decoding**: untrusted source
+  requests run in a bounded worker process (`WORKER_LIMITS`,
+  `verum-source-replay` binary) rather than in-process inside a server or IDE.
+  Callers decode and validate worker output via `SourceReport::decode_for(&bytes, &request)`
+  (or `SourceReport::decode_bounded` + `validate_for`), which performs an
+  iterative `O(1)`-stack JSON envelope check (`REPORT_JSON_NESTING_LIMIT`) and
+  enforces `AdmissionLimits` structural bounds—handling valid proof reports
+  deeper than 128 JSON containers on ordinary stacks—before verifying profile,
+  declaration, source/span hashes, elaborator identity, and native checker
+  consistency.
 - **Scope limit**: neither source profile certifies compiler lowering,
   bytecode execution, or native code generation.
 

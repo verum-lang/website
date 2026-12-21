@@ -4,7 +4,7 @@ title: Verum Studio
 description: "Ein browserbasierter grafischer Arbeitsbereich für lokales und Remote-Node-Editing von Verum, interaktives VBC-Debugging, Proof Infoview, CBGR-Heraufstufung, Checkpoints und geprüfte Agenten-Zusammenarbeit."
 locale: "de"
 canonicalId: "tooling/studio"
-canonicalSha256: "2bbcbf8da3ab3b74"
+canonicalSha256: "c75b60c37fc25c1c"
 slug: "/de/docs/tooling/studio"
 ---
 
@@ -706,7 +706,13 @@ Ein Worker-Absturz sowie ein nicht passender oder fehlender Bericht sind nicht
 schlüssig; das Ausschöpfen eines Ressourcenlimits ist kein abgelehntes Theorem.
 Beweisartefakte besitzen das Ausgabebudget des Quell-Workers, getrennt von
 gewöhnlichem Prozesstext, sodass vollständige geprüfte Bündel nicht auf das
-Konsolenstrom-Limit gekürzt werden.
+Konsolenstrom-Limit gekürzt werden. Studio dekodiert Worker-Berichte
+(`SourceReport::decode_for`) und persistierte Beweis-Job-Quittungen
+(`decode_bounded_json` mit `RECEIPT_JSON_NESTING_LIMIT` und strukturellen
+`AdmissionLimits`-Budgets) über eine begrenzte iterative JSON-Envelope-Prüfung
+auf gewöhnlichen Stacks, sodass tiefe Beweisberichte mit mehr als 128
+JSON-Containern sowohl im laufenden Betrieb als auch beim Neuladen nach einem
+Neustart sauber validiert werden.
 
 ### Proof Infoview und CBGR-Heatmap {#proof-infoview-and-cbgr-heatmap}
 

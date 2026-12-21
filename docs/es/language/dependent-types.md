@@ -4,7 +4,7 @@ title: Tipos dependientes
 description: "Documentación de Verum: Tipos dependientes."
 locale: "es"
 canonicalId: "language/dependent-types"
-canonicalSha256: "350f878d2faf7e22"
+canonicalSha256: "d140ff99a80e2c05"
 slug: "/es/docs/language/dependent-types"
 ---
 
@@ -144,6 +144,11 @@ elabore.
 Lo mismo aplica a la escritura de ligador implícito descrita a continuación:
 `Pi { k: K } (m: Map<K, V>) . Maybe<V>` tampoco se analiza sintácticamente.
 Los parámetros implícitos se escriben en la propia lista de genéricos de la función.
+En firmas de teoremas elaboradas bajo `verum-source-pi-id/1`, las hipótesis de leyes
+dependientes de orden superior también pueden escribirse como tipos de función de
+rango 2 solo con metaparámetros `fn<i: meta X>() -> E(...)` e instanciarse mediante
+aplicación explícita de término `law(j)`, coincidiendo con `forall i: X. ...` en la
+reproducción nativa.
 :::
 
 ### Parámetros implícitos {#implicit-parameters}
@@ -220,9 +225,11 @@ fn transport<A, B>(p: Path<Type>(A, B), x: A) -> B {
 }
 ```
 
-`@builtin_sym` y `@builtin_transport` generan `warning<E0410>: unknown
-meta-function` exactamente igual que `@builtin_refl` arriba; el bloque es la
-forma prevista, no una funcional.
+Al igual que `@builtin_refl` arriba, `@builtin_sym` y `@builtin_transport`
+alcanzan sus ramas de bytecode `CubicalExtended` sin `warning<E0410>`, mientras
+que la inferencia de tipos asigna actualmente a las llamadas `@builtin_*` una
+variable de tipo fresca —por lo que conviene leer este bloque como la superficie
+prevista más que como igualdad de caminos exigida por el sistema de tipos.
 
 La `stdlib` incluye estos en `core/math/hott.vr` bajo el nombre `HottPath`
 —escrito `Path` aquí por legibilidad, así que copia los nombres desde la
@@ -448,8 +455,10 @@ para ver el `Tensor<Dims, T>` de la `stdlib` que generaliza este patrón.
 
 ## Relación con el núcleo confiable {#relation-to-the-trusted-kernel}
 
-Π, Σ, Path, HComp, Transport, Glue y el principio de eliminación inductiva
-tienen cada uno una regla de tipado dedicada en `verum_kernel`. Las pruebas de
+Π, Σ, Path, `Transport` reflexivo y la eliminación inductiva tienen cada uno
+reglas de tipado dedicadas en `verum_kernel` (mientras que `HComp` y `Glue` con
+nombre se rechazan actualmente con `UnsupportedCubical`), y la reproducción
+portable de certificados `verum-native/1` reside en `verum_proof`. Las pruebas de
 tipos dependientes llegan al núcleo como valores `CoreTerm` con la estructura
 exacta de dominio / codominio preservada, de modo que la regla `App` del núcleo
 sustituye argumentos en los codominios evitando capturas y la regla `Path`
@@ -473,7 +482,7 @@ para ver la tabla completa de reglas de tipado.
   Lurie HTT, reconstrucción de Connes, etc.) para que los corpus estratificados
   sigan siendo auditables.
 - **[Arquitectura → núcleo confiable](/es/docs/architecture/trusted-kernel)**
-  — el bucle de verificación al estilo LCF y las 18 reglas de tipado activas.
+  — el bucle de verificación al estilo LCF, la reproducción portable `verum-native/1` y los límites de las reglas del núcleo.
 - **[Recetario → tensores seguros por forma](/es/docs/cookbook/shape-safe)**
 - **[Recetario → pruebas `calc`](/es/docs/cookbook/calc-proofs)** — escritura
   de pruebas ecuacionales con `Path` y el DSL de pruebas.

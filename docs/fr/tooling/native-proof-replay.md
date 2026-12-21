@@ -4,7 +4,7 @@ title: Rejeu de preuves natif
 description: "Documentation Verum : Rejeu de preuves natif."
 locale: "fr"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "e1462abd0b6a6386"
+canonicalSha256: "ccab2c5fbd0fcf98"
 slug: "/fr/docs/tooling/native-proof-replay"
 ---
 
@@ -975,7 +975,13 @@ sélectionner ni élargir le budget du vérificateur.
 La politique d’admission par défaut autorise 1 Mio d’entrée, 65 536 nœuds de termes et
 d’univers, et une profondeur structurelle logique de 128. Une vérification itérative
 d’enveloppe JSON borne l’imbrication physique avant le décodage ; les bornes logiques sont
-vérifiées séparément. La politique par défaut du travailleur autorise cinq secondes de
+vérifiées séparément. `verum_source_proof` applique cette même vérification itérative
+d’enveloppe JSON en espace de pile `O(1)` (`REPORT_JSON_NESTING_LIMIT` /
+`RECEIPT_JSON_NESTING_LIMIT`) conjointement avec les bornes structurelles d’`AdmissionLimits`
+dans `SourceReport::decode_bounded` et `SourceReport::decode_for`, permettant aux rapports de
+preuve sérialisés valides et aux reçus persistés de Studio dépassant 128 conteneurs JSON de se
+décoder proprement sur des piles ordinaires sans heurter un plafond fixe de 128 conteneurs du
+parseur. La politique par défaut du travailleur autorise cinq secondes de
 temps réel, trois secondes de temps CPU, une pile de 16 Mio, 64 Kio de sortie et un seuil
 d’arrêt mémoire de 512 Mio. Il s’agit de valeurs par défaut du vérificateur, et non de
 limites sur la taille des théorèmes mathématiques.

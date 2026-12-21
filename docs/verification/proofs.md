@@ -134,9 +134,15 @@ Axiom plus the Diakrisis ε/α + modal + cohesive (∫ ⊣ ♭ ⊣ ♯)
 operators. The full rule taxonomy enumerates 38 named kernel
 rules (`KernelRule` in `proof_tree.rs::full_list()`); see
 [trusted kernel](/docs/architecture/trusted-kernel) for the
-complete list. The one constructor that is not self-contained is
-`SmtProof`, whose check dispatches to `replay_smt_cert` and
-reconstructs a checkable witness from the solver's proof trace.
+complete list and exact enforcement boundaries (named `HComp` and `Glue`
+currently return `UnsupportedCubical`, and `replay_smt_cert` validates the
+certificate envelope and obligation hash before returning
+`KernelError::UnsupportedSmtCertificate` until checked rule-by-rule
+reconstruction is available). Portable closed proof replay (`verum-native/1`
+and opt-in `verum-native-funext/1`) runs through `verum_proof`'s dual
+substitution + NbE checkers, and exact top-level theorems (including meta-only
+rank-2 dependent law hypotheses `fn<i: meta X>() -> E(...)` instantiated via
+`law(j)`) elaborate through `verum_source_proof`.
 
 This is why tactics are *outside* Verum's trusted computing base —
 a buggy tactic either fails to build a proof term or builds an

@@ -137,7 +137,11 @@ function itself, in one of the two forms above, and let it elaborate.
 
 The same applies to the implicit-binder spelling described below:
 `Pi { k: K } (m: Map<K, V>) . Maybe<V>` does not parse either.
-Implicit parameters are written on the function's own generics.
+Implicit parameters are written on the function's own generics. In theorem
+signatures elaborated under `verum-source-pi-id/1`, higher-order dependent law
+hypotheses can also be written as meta-only rank-2 function types
+`fn<i: meta X>() -> E(...)` and instantiated via explicit term application
+`law(j)`, matching `forall i: X. ...` under native replay.
 :::
 
 ### Implicit parameters
@@ -215,7 +219,10 @@ fn transport<A, B>(p: Path<Type>(A, B), x: A) -> B {
 }
 ```
 
-`@builtin_sym` and `@builtin_transport` draw `warning<E0410>: unknown meta-function` exactly as `@builtin_refl` does above; the block is the intended shape, not a working one.
+Like `@builtin_refl` above, `@builtin_sym` and `@builtin_transport` reach their
+`CubicalExtended` bytecode arms without `warning<E0410>`, while type inference
+currently assigns `@builtin_*` calls a fresh type variable—so treat this block
+as the intended surface rather than type-enforced path equality.
 
 The stdlib ships these in `core/math/hott.vr` under the name
 `HottPath` — spelled `Path` here for readability, so copy the names
@@ -440,12 +447,13 @@ for the stdlib `Tensor<Dims, T>` that generalises this pattern.
 
 ## Relation to the trusted kernel
 
-Π, Σ, Path, HComp, Transport, Glue, and the inductive elimination
-principle each have a dedicated typing rule in `verum_kernel`.
-Dependent-type proofs reach the kernel as `CoreTerm` values with
-the exact domain / codomain structure preserved, so the kernel's
-App rule substitutes arguments into codomains capture-avoidingly
-and the Path rule checks endpoint types against the carrier.
+Π, Σ, Path, reflexive `Transport`, and inductive elimination each have
+dedicated typing rules in `verum_kernel` (while named `HComp` and `Glue` are
+currently refused with `UnsupportedCubical`), and portable `verum-native/1`
+certificate replay lives in `verum_proof`. Dependent-type proofs reach the
+kernel as `CoreTerm` values with the exact domain / codomain structure
+preserved, so the kernel's App rule substitutes arguments into codomains
+capture-avoidingly and the Path rule checks endpoint types against the carrier.
 
 The kernel is the **sole** trusted checker — a bug in the cubical
 NbE evaluator, the dependent elaborator, or a tactic cannot accept
@@ -465,7 +473,7 @@ for the full typing-rule table.
   (Lurie HTT ∞-topos results, Connes reconstruction, etc.) so
   stratified corpora stay audit-able.
 - **[Architecture → trusted kernel](/docs/architecture/trusted-kernel)**
-  — the LCF-style check loop and the 18 active typing rules.
+  — the LCF-style check loop, portable `verum-native/1` replay, and kernel rule boundaries.
 - **[Cookbook → shape-safe tensors](/docs/cookbook/shape-safe)**
 - **[Cookbook → calc proofs](/docs/cookbook/calc-proofs)** — writing
   equational proofs with `Path` and the proof DSL.

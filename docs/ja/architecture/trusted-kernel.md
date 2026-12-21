@@ -4,7 +4,7 @@ title: "カーネル信頼境界"
 description: "スタンドアロンな verum_proof デュアルチェッカ（verum-native/1）、verum_source_proof アウトオブプロセス境界、より広範な verum_kernel CoreTerm インフラストラクチャ、および証明書リプレイ、ソルバ証明、監査レジストリの厳密な保証。"
 locale: "ja"
 canonicalId: "architecture/trusted-kernel"
-canonicalSha256: "60fa6afaf0223f9d"
+canonicalSha256: "3038a58a7633c7b3"
 slug: "/ja/docs/architecture/trusted-kernel"
 ---
 
@@ -21,7 +21,7 @@ Verum は証明の構築と証明の検査を分離しています。
 |---|---|---|---|
 | `admission::replay`（`verum-native/1`） | `verum_proof` | 厳格な JSON `Judgment`（`profile`、`statement`、`certificate`）。`proof_checker`（代入 + WHNF）と `proof_checker_nbe`（NbE）の**両方**によって検査される | 選択された基盤（`Intensional` またはオプトインの `FunctionExtensionality`）のもとで、両方のアルゴリズムが `statement == claimed_type` における閉じた `Term` を受理すること |
 | `process::worker_with_limits`（`verum-proof`） | `verum_proof` | OS の `setrlimit` 上限および実時間監視を備えた隔離子プロセス内での同じ `verum-native/1` 判定 | 同じデュアルチェッカ判定に加え、信頼できない入力をホストプロセスから隔離した検証済み `WorkerReceipt` |
-| `replay` / `SourceReport::validate_for` | `verum_source_proof` | 厳格な `SourceRequest`（`verum-source-pi-id/1` または `verum-source-finite/1`）。隔離ワーカー内で `verum_fast_parser` によりパースされ、`verum-native/1` 判定へエラボレートされる | 正確な UTF-8 ソースバイト列とスパンが SHA-256 バインディングと一致し、エラボレートされた判定が `verum_proof` を通過すること。コンパイラの低下処理やネイティブ実行を保証するものでは**ない** |
+| `replay` / `SourceReport::decode_for` | `verum_source_proof` | 厳格な `SourceRequest`（`verum-source-pi-id/1` または `verum-source-finite/1`）。隔離ワーカー内で `verum_fast_parser` によりパースされ、`verum-native/1` 判定へエラボレートされる | 正確な UTF-8 ソースバイト列とスパンが SHA-256 バインディングと一致し、有界デコードが JSON エンベロープおよび `AdmissionLimits` バジェットを強制したうえで、エラボレートされた判定が `verum_proof` を通過すること。コンパイラの低下処理やネイティブ実行を保証するものでは**ない** |
 | `proof_checker::Certificate::verify` および `proof_checker_nbe::verify_certificate` | `verum_proof`（`verum_kernel` により再エクスポート） | 閉じた `Term` と `claimed_type` | 依存関数、ペア、同一性型、一階／添字付きデータ型、およびローカル定義に対する単一アルゴリズムでの直接検査 |
 | `infer` / `verify_full` / `verify_with_inductives` | `verum_kernel` | より広範な名前付き `CoreTerm`、コンテキスト、および公理／帰納型レジストリ | 当該 API の規則および登録された仮定のもとでの受理 |
 | `replay_smt_cert` / `replay_smt_cert_with_obligation` | `verum_kernel` | `SmtCertificate` エンベロープと期待される義務ハッシュ | エンベロープ検査とゴール関連付けに続き、規則ごとの検査付き再構成が利用可能になるまでの明示的な拒否（`KernelError::UnsupportedSmtCertificate`） |
@@ -84,9 +84,9 @@ AST から最小ゴールへのブリッジは、定理パラメータおよび 
 
 `crates/verum_source_proof` は、本番パーサ（`verum_fast_parser`）および `verum_proof` の上に、オプトイン型の厳密ソースエラボレーションを提供します。
 
-- **2 つの明示的プロファイル**: `verum-source-pi-id/1` は選択されたトップレベルの `theorem`、`lemma`、または `corollary` 宣言をエラボレートします（明示的な意味論を必要とする属性を持つ宣言は拒否します）。`verum-source-finite/1` は全域的な有限ソースフラグメントの契約を検査します。
+- **2 つの明示的プロファイル**: `verum-source-pi-id/1` は選択されたトップレベルの `theorem`、`lemma`、または `corollary` 宣言をエラボレートします（`forall` で記述された依存積や、明示的な項適用 `law(j)` で具体化されるメタ専用ランク 2 依存法則仮定 `fn<i: meta X>() -> E(...)` を含み、明示的な意味論を必要とする属性を持つ宣言は拒否します）。`verum-source-finite/1` は全域的な有限ソースフラグメントの契約を検査します。
 - **厳密なソースバインディング**: すべての `SourceReport` は、完全なソースバイト列の SHA-256 ダイジェスト、正確な UTF-8 宣言スパン、エラボレータ識別子、および埋め込まれた `verum-native/1` の `Report` と `Judgment` を結びつけます（`SourceOutcome`: `Verified`、`Rejected`、`Unsupported`、`Inconclusive`、`Unavailable`）。
-- **アウトオブプロセス隔離**: 信頼できないソースリクエストは、サーバーや IDE のインプロセスではなく、境界付けられたワーカープロセス（`WORKER_LIMITS`、`verum-source-proof` バイナリ）で実行されます。呼び出し元は `SourceReport::validate_for(&request)` を通じてワーカー出力を検証し、プロファイル、宣言、ソース／スパンハッシュ、エラボレータ識別子、およびネイティブチェッカの一貫性を確認します。
+- **アウトオブプロセス隔離と有界レポートデコード**: 信頼できないソースリクエストは、サーバーや IDE のインプロセスではなく、境界付けられたワーカープロセス（`WORKER_LIMITS`、`verum-source-replay` バイナリ）で実行されます。呼び出し元は `SourceReport::decode_for(&bytes, &request)`（または `SourceReport::decode_bounded` + `validate_for`）を通じてワーカー出力をデコード・検証します。これにより `O(1)` スタックの反復 JSON エンベロープ検査（`REPORT_JSON_NESTING_LIMIT`）と `AdmissionLimits` 構造境界が強制され、128 個を超える JSON コンテナを含む正当な証明レポートも通常のスタック上で処理したうえで、プロファイル、宣言、ソース／スパンハッシュ、エラボレータ識別子、およびネイティブチェッカの一貫性を確認します。
 - **スコープの限界**: いずれのソースプロファイルも、コンパイラの低下処理、バイトコード実行、またはネイティブコード生成を認証するものではありません。
 
 ## CoreTerm 計算体系 {#the-coreterm-calculus}

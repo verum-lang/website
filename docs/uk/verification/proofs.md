@@ -4,7 +4,7 @@ title: "Доведення"
 description: "Документація Verum: Доведення."
 locale: "uk"
 canonicalId: "verification/proofs"
-canonicalSha256: "e4df80d1624046b8"
+canonicalSha256: "f51d4da76e665320"
 slug: "/uk/docs/verification/proofs"
 ---
 
@@ -135,10 +135,17 @@ Fst / Snd / PathTy / Refl / PathOver / HComp / Transport / Glue /
 Refine / Quotient / QuotIntro / QuotElim / Inductive / Elim /
 Axiom плюс оператори Diakrisis ε/α + модальні + когезійні (∫ ⊣ ♭ ⊣ ♯).
 Повна таксономія правил перелічує 38 іменованих правил ядра
-(`KernelRule` у `proof_tree.rs::full_list()`); повний список див. у
-[довірене ядро](/uk/docs/architecture/trusted-kernel). Єдиний конструктор, який не є самодостатнім, — це
-`SmtProof`, перевірка якого диспетчеризується до `replay_smt_cert` і
-відновлює придатного для перевірки свідка зі сліду доведення солвера.
+(`KernelRule` у `proof_tree.rs::full_list()`); повний список і точні межі
+перевірки див. у [довірене ядро](/uk/docs/architecture/trusted-kernel)
+(іменовані `HComp` і `Glue` наразі повертають `UnsupportedCubical`, а
+`replay_smt_cert` перевіряє оболонку сертифіката й хеш зобов'язання, після
+чого повертає `KernelError::UnsupportedSmtCertificate`, доки не буде доступне
+перевірене покрокове відновлення). Портативне відтворення замкнутих доведень
+(`verum-native/1` та опціональне `verum-native-funext/1`) виконується подвійним
+перевірячем підстановки та NbE у `verum_proof`, а точні теореми верхнього рівня
+(включно з гіпотезами залежних законів рангу 2 лише з мета-параметрами
+`fn<i: meta X>() -> E(...)`, що інстанціюються через `law(j)`) елаборуються в
+`verum_source_proof`.
 
 Саме тому тактики перебувають *поза* довіреною обчислювальною базою Verum —
 помилкова тактика або не може побудувати терм доведення, або будує

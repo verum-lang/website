@@ -5,7 +5,7 @@ description: "Pila matemática por capas: libm, álgebra lineal, cálculo, tenso
 status: partial
 locale: "es"
 canonicalId: "stdlib/math"
-canonicalSha256: "92bb57e09a0c434c"
+canonicalSha256: "4ee7bb440fcd6a11"
 slug: "/es/docs/stdlib/math"
 ---
 
@@ -195,13 +195,12 @@ utilizando tipos de refinamiento para documentar invariantes).
 
 ### `math.libm` {#math-libm}
 
-libm en Verum puro. `sin`, `cos`, `exp`, `log`, `pow`, etc. — todas
-implementadas sobre las primitivas a nivel de bit anteriores. Sin dependencia de la
-biblioteca C. **Consulta el aviso al inicio de la Capa 1**: las funciones
-con el mismo nombre de la capa superior están actualmente afectadas por un defecto
-de resolución de nombres en la stdlib; este módulo está involucrado en la misma
-colisión (declara algunos de los mismos nombres simples) y no ha sido
-verificado de forma independiente.
+Biblioteca matemática escalar en Verum puro (`sin`, `cos`, `exp`, `log`, `pow`, etc.)
+implementada sobre las primitivas a nivel de bit anteriores sin dependencia de la
+biblioteca C. Ten en cuenta que `core.math.libm.atan` / `atan2` usan actualmente una
+serie polinómica corta cerca de `|x| = 1`; prefiere `core.math.elementary` para
+`atan`/`atan2` con reducción de rango o `core.math.ieee754_deterministic` para
+resultados correctamente redondeados.
 
 ---
 
@@ -254,11 +253,15 @@ El error máximo registrado en `[−40, 40]` es `1.65e-10`; esto es un
 control numérico acotado, no una garantía sobre todas las entradas de coma flotante.
 `atan2` utiliza la misma implementación.
 
-**Dos `atan`, y el nombre simple no es el exacto.** `core.math.libm`
-delega en un `@intrinsic("atan2")`, por lo que responde exactamente;
-`core.math.elementary` es Verum puro y responde con aproximadamente 1e-10. Un
-`mount core.math.*` simple resuelve al de ELEMENTARY. Indica explícitamente el módulo cuando
-importen los últimos dígitos.
+**Tres implementaciones de `atan`.** `core.math.elementary.atan` / `atan2` usa
+reducción de rango y alcanza una precisión de alrededor de `1.65e-10`
+(`atan(1.0) ≈ 0.7853981636`); `core.math.libm.atan` / `atan2` evalúa actualmente
+una serie de Taylor corta cerca de `|x| = 1` (`atan(1.0) ≈ 0.7543`); y
+`core.math.ieee754_deterministic.atan` / `atan2` utiliza encierros adaptativos de
+punto fijo para resultados binary64 correctamente redondeados
+(`atan(1.0) = 0.7853981633974483`). Un `mount core.math.*` simple resuelve a
+`core.math.elementary`; nombra el módulo explícitamente cuando el redondeo
+estricto importe.
 
 `core.math.elementary.asin` y `acos` toman valores en `[−1, 1]` y
 devuelven radianes. En `0.5` los resultados son π/6 y π/3 con precisión de coma
@@ -326,8 +329,8 @@ sqrt_safe(x) / log_safe(x) / asin_safe(x) / acos_safe(x)
 sinh / cosh / tanh                     asinh / acosh / atanh
 ```
 
-La mayoría de las rutas del caso general de este módulo están actualmente rotas — consulta
-el aviso al inicio de la Capa 1.
+Funciones hiperbólicas e hiperbólicas inversas en Verum puro construidas sobre
+`core.math.elementary` (`exp`, `log`, `sqrt`).
 
 ### `math.special` {#math-special}
 
@@ -337,9 +340,8 @@ beta(x, y) / lbeta(x, y)
 erf(x) / erfc(x) / erfinv(x)
 ```
 
-Cada función aquí invoca a `log`/`exp`/`sqrt`/`sin`/`cos` — consulta
-el aviso al inicio de la Capa 1; considera este módulo como no verificado
-hasta que eso se resuelva.
+Funciones especiales en Verum puro (aproximaciones de Lanczos / Stirling y
+desarrollos en serie) construidas sobre `core.math.elementary`.
 
 ---
 
@@ -1372,7 +1374,7 @@ garantías diferentes.
 - **`topology/`** — topología general (point-set), variedades, homología.
 - **`analysis/`** — análisis real, funcional y teoría de la medida.
 - **`logic/`** — proposiciones como tipos, términos de prueba, decidibilidad.
-- **`hott/`** — HoTT cúbica: `I`, `Path`, `refl`, `transport`, `hcomp`,
+- **`hott/`** — HoTT cúbica: `I`, `HottPath`, `refl`, `transport`, `hcomp`,
   `Equiv`, `IsContr`, `IsProp`, `ua`, `funext`, `S1`, `Susp`, `Trunc`,
   `Quotient`. Un proveedor de cociente `Q` usa una relación `R` que implementa
   `QuotientRelation<A>`. Para un par ordenado `(a, b)`, `R.at(a, b)` da el

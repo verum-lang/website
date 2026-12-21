@@ -610,7 +610,12 @@ Unsupported source constructs remain distinct from rejected contracts. A worker
 crash, mismatched or missing report is inconclusive; exhausting a resource limit
 is not a rejected theorem. Proof artifacts have the source worker's output
 budget, separate from ordinary process text, so complete checked bundles are
-not truncated to the console stream limit.
+not truncated to the console stream limit. Studio decodes worker reports
+(`SourceReport::decode_for`) and persisted proof job receipts
+(`decode_bounded_json` with `RECEIPT_JSON_NESTING_LIMIT` and `AdmissionLimits`
+structural budgets) through a bounded iterative JSON envelope check on ordinary
+stacks, so deep proof reports exceeding 128 JSON containers validate cleanly
+both live and across restart reloads.
 
 ### Proof Infoview and CBGR heatmap {#proof-infoview-and-cbgr-heatmap}
 

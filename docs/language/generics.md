@@ -461,6 +461,14 @@ because the field also accepts other accumulator types.
 The name `R` is in scope inside the field's function type. When constructing
 the field, the closure parameter `sink` gets its type from that declaration.
 
+In dependent theorem signatures checked under `verum-source-pi-id/1`, a rank-2
+function type may also quantify purely over meta parameters with an empty
+value-parameter list—such as `fn<i: meta X>() -> E(w(r(i)), w(i))`—requiring no
+dummy runtime parameter. Explicit term application (`law(j)`) instantiates the
+bound meta parameter and elaborates to the same dependent product as
+`forall i: X. ...` under native proof replay; see
+[Knowledge-System Verification Profile](/docs/verification/knowledge-systems#exact-verum-source-profile).
+
 ## Lifetime / region parameters
 
 The grammar accepts a lifetime wherever a type parameter may appear,

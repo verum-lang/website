@@ -4,7 +4,7 @@ title: Pruebas
 description: "Documentación de Verum: Pruebas."
 locale: "es"
 canonicalId: "verification/proofs"
-canonicalSha256: "e4df80d1624046b8"
+canonicalSha256: "f51d4da76e665320"
 slug: "/es/docs/verification/proofs"
 ---
 
@@ -137,9 +137,16 @@ Axiom más los operadores de Diakrisis ε/α + modales + cohesivos (∫ ⊣ ♭ 
 La taxonomía completa de reglas enumera 38 reglas de núcleo nombradas
 (`KernelRule` en `proof_tree.rs::full_list()`); consulte
 [núcleo confiable](/es/docs/architecture/trusted-kernel) para ver la
-lista completa. El único constructor que no es autocontenido es
-`SmtProof`, cuya comprobación despacha a `replay_smt_cert` y
-reconstruye un testigo verificable a partir de la traza de prueba del solucionador.
+lista completa y los límites exactos de comprobación (`HComp` y `Glue` con
+nombre devuelven actualmente `UnsupportedCubical`, y `replay_smt_cert` valida
+la envoltura del certificado y el hash de la obligación antes de devolver
+`KernelError::UnsupportedSmtCertificate` hasta que esté disponible la
+reconstrucción regla por regla comprobada). La reproducción portable de pruebas
+cerradas (`verum-native/1` y la opción `verum-native-funext/1`) se ejecuta
+mediante los verificadores duales de sustitución y NbE de `verum_proof`, y los
+teoremas de nivel superior exactos (incluidas las hipótesis de leyes
+dependientes de rango 2 solo con metaparámetros `fn<i: meta X>() -> E(...)`
+instanciadas mediante `law(j)`) se elaboran a través de `verum_source_proof`.
 
 Esta es la razón por la que las tácticas están *fuera* de la base de cómputo confiable de Verum:
 una táctica con errores o bien falla al construir un término de prueba o construye uno

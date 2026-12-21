@@ -4,7 +4,7 @@ title: 证明
 description: "Verum 文档：证明。"
 locale: "zh"
 canonicalId: "verification/proofs"
-canonicalSha256: "e4df80d1624046b8"
+canonicalSha256: "f51d4da76e665320"
 slug: "/zh/docs/verification/proofs"
 ---
 
@@ -123,7 +123,7 @@ theorem sum_first_n(n: Int { self >= 0 }): sum(0..=n) == n * (n+1) / 2 {
 
 ## 机器检查 {#machine-checking}
 
-每一个证明项——无论是手写的、由策略生成的，还是从 SMT 证书重建的——最终都会到达 **`verum_kernel`**，即 LCF 风格的可信检查器。内核针对每一个 `CoreTerm` 构造子（Var / Universe / Pi / Lam / App / Sigma / Pair / Fst / Snd / PathTy / Refl / PathOver / HComp / Transport / Glue / Refine / Quotient / QuotIntro / QuotElim / Inductive / Elim / Axiom，外加 Diakrisis ε/α、模态及凝聚（∫ ⊣ ♭ ⊣ ♯）算子）使用对应的类型规则，对其声明类型重新进行类型检查。完整的规则分类体系共列举了 38 条具名内核规则（`proof_tree.rs::full_list()` 中的 `KernelRule`）；完整列表请参阅[可信内核](/zh/docs/architecture/trusted-kernel)。唯一非自包含的构造子是 `SmtProof`，其检查会分发给 `replay_smt_cert`，并从求解器的证明轨迹中重建可检查的见证项。
+每一个证明项——无论是手写的、由策略生成的，还是从 SMT 证书重建的——最终都会到达 **`verum_kernel`**，即 LCF 风格的可信检查器。内核针对每一个 `CoreTerm` 构造子（Var / Universe / Pi / Lam / App / Sigma / Pair / Fst / Snd / PathTy / Refl / PathOver / HComp / Transport / Glue / Refine / Quotient / QuotIntro / QuotElim / Inductive / Elim / Axiom，外加 Diakrisis ε/α、模态及凝聚（∫ ⊣ ♭ ⊣ ♯）算子）使用对应的类型规则，对其声明类型重新进行类型检查。完整的规则分类体系共列举了 38 条具名内核规则（`proof_tree.rs::full_list()` 中的 `KernelRule`）；完整列表与精确的执行边界请参阅[可信内核](/zh/docs/architecture/trusted-kernel)（具名 `HComp` 与 `Glue` 目前返回 `UnsupportedCubical`，而 `replay_smt_cert` 在校验完证书信封与义务哈希后会返回 `KernelError::UnsupportedSmtCertificate`，直至逐规则经校验的重建可用）。可移植的封闭证明重放（`verum-native/1` 与可选启用的 `verum-native-funext/1`）由 `verum_proof` 的替换 + NbE 双检查器执行，精确顶层定理（包括通过 `law(j)` 实例化的纯元参数二阶依值定律假设 `fn<i: meta X>() -> E(...)`）则通过 `verum_source_proof` 繁饰。
 
 正因如此，所有策略都位于 Verum 的可信计算基（TCB）*之外*——有缺陷的策略要么无法构造出证明项，要么构造出类型错误、被内核拒绝的证明项；它绝不可能把虚假的定理偷渡过这道门控。
 

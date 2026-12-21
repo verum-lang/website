@@ -4,7 +4,7 @@ title: Generics
 description: "Typparameter, Schranken, HKT, Existenztypen, Kind-Annotationen, Kontextpolymorphie, Universumspolymorphie."
 locale: "de"
 canonicalId: "language/generics"
-canonicalSha256: "a19b270889942650"
+canonicalSha256: "77ff4bb03b0e050f"
 slug: "/de/docs/language/generics"
 ---
 
@@ -502,6 +502,14 @@ schlägt fehl, weil das Feld auch andere Akkumulatortypen akzeptiert.
 Der Name `R` ist innerhalb des Funktionstyps des Feldes im Gültigkeitsbereich.
 Beim Konstruieren des Feldes erhält der Closure-Parameter `sink` seinen
 Typ aus dieser Deklaration.
+
+In abhängigen Theoremsignaturen unter `verum-source-pi-id/1` kann ein
+Rang-2-Funktionstyp auch ausschließlich über Meta-Parameter mit leerer
+Werteparameterliste quantifizieren — etwa `fn<i: meta X>() -> E(w(r(i)), w(i))`
+— ohne einen Dummy-Laufzeitparameter zu benötigen. Explizite Termanwendung
+(`law(j)`) instanziiert den gebundenen Meta-Parameter und elaboriert beim
+nativen Beweis-Replay zu demselben abhängigen Produkt wie `forall i: X. ...`;
+siehe [Verifikationsprofil für Wissenssysteme](/de/docs/verification/knowledge-systems#exact-verum-source-profile).
 
 ## Lebensdauer- / Regionsparameter {#lifetime-region-parameters}
 

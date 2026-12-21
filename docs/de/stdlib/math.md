@@ -5,7 +5,7 @@ description: "Geschichteter Mathematik-Stack — libm, linalg, Analysis, Tensore
 status: partial
 locale: "de"
 canonicalId: "stdlib/math"
-canonicalSha256: "92bb57e09a0c434c"
+canonicalSha256: "4ee7bb440fcd6a11"
 slug: "/de/docs/stdlib/math"
 ---
 
@@ -206,13 +206,12 @@ Verwendung von Verfeinerungstypen zur Dokumentation von Invarianten).
 
 ### `math.libm` {#math-libm}
 
-Reine Verum-libm. `sin`, `cos`, `exp`, `log`, `pow` usw. — alle implementiert
-auf Basis der obigen Bit-Level-Primitive. Keine Abhängigkeit von einer
-C-Bibliothek. **Siehe den Hinweis am Anfang von Ebene 1** — die gleichnamigen
-Funktionen eine Ebene höher sind derzeit von einem Stdlib-Defekt bei der
-Namensauflösung betroffen; dieses Modul ist in dieselbe Kollision verwickelt (es
-deklariert einige derselben unqualifizierten Namen) und wurde nicht unabhängig
-verifiziert.
+Skalare Mathematikbibliothek in reinem Verum (`sin`, `cos`, `exp`, `log`, `pow` usw.),
+implementiert auf Basis der obigen Bit-Level-Primitive ohne Abhängigkeit von einer
+C-Bibliothek. Beachten Sie, dass `core.math.libm.atan` / `atan2` derzeit nahe `|x| = 1`
+eine kurze Polynomreihe verwenden; bevorzugen Sie `core.math.elementary` für
+bereichsreduziertes `atan`/`atan2` oder `core.math.ieee754_deterministic` für korrekt
+gerundete Ergebnisse.
 
 ---
 
@@ -267,11 +266,15 @@ Der aufgezeichnete Maximalfehler über `[−40, 40]` beträgt `1.65e-10`; dies i
 eine begrenzte numerische Kontrolle, keine Garantie über alle
 Gleitkommaeingaben. `atan2` verwendet dieselbe Implementierung.
 
-**Zwei `atan`-Funktionen, und der unqualifizierte Name ist nicht die exakte.**
-`core.math.libm` delegiert an ein `@intrinsic("atan2")` und antwortet daher
-exakt; `core.math.elementary` ist reines Verum und antwortet auf etwa 1e-10
-genau. Ein unqualifiziertes `mount core.math.*` löst zur ELEMENTARY-Variante auf.
-Benennen Sie das Modul explizit, wenn es auf die letzten Stellen ankommt.
+**Drei `atan`-Implementierungen.** `core.math.elementary.atan` / `atan2` nutzt
+Bereichsreduktion und erreicht eine Genauigkeit von etwa `1.65e-10`
+(`atan(1.0) ≈ 0.7853981636`); `core.math.libm.atan` / `atan2` wertet derzeit nahe
+`|x| = 1` eine kurze Taylor-Reihe aus (`atan(1.0) ≈ 0.7543`); und
+`core.math.ieee754_deterministic.atan` / `atan2` nutzt adaptive
+Festkomma-Einschließungen für korrekt gerundete Binary64-Ergebnisse
+(`atan(1.0) = 0.7853981633974483`). Ein unqualifiziertes `mount core.math.*` löst
+zu `core.math.elementary` auf; benennen Sie das Modul explizit, wenn strenge
+Rundung entscheidend ist.
 
 `core.math.elementary.asin` und `acos` nehmen Werte in `[−1, 1]` entgegen und
 geben Radiant zurück. Bei `0.5` sind die Ergebnisse auf Gleitkommapräzision
@@ -339,8 +342,8 @@ sqrt_safe(x) / log_safe(x) / asin_safe(x) / acos_safe(x)
 sinh / cosh / tanh                     asinh / acosh / atanh
 ```
 
-Die meisten Pfade für den allgemeinen Fall in diesem Modul sind derzeit defekt —
-siehe den Hinweis am Anfang von Ebene 1.
+Hyperbolische und inverse hyperbolische Funktionen in reinem Verum auf Basis von
+`core.math.elementary` (`exp`, `log`, `sqrt`).
 
 ### `math.special` {#math-special}
 
@@ -350,9 +353,8 @@ beta(x, y) / lbeta(x, y)
 erf(x) / erfc(x) / erfinv(x)
 ```
 
-Jede Funktion hier ruft `log`/`exp`/`sqrt`/`sin`/`cos` auf — siehe den Hinweis
-am Anfang von Ebene 1; behandeln Sie dieses Modul als unverifiziert, bis dies
-behoben ist.
+Spezielle Funktionen in reinem Verum (Lanczos-/Stirling-Approximationen und
+Reihenentwicklungen) auf Basis von `core.math.elementary`.
 
 ---
 
@@ -1627,7 +1629,7 @@ und ein vom Kernel geprüfter Beweis bieten unterschiedliche Garantien.
 - **`topology/`** — mengentheoretische Topologie, Mannigfaltigkeiten, Homologie.
 - **`analysis/`** — reelle Analysis, Funktionalanalysis, Maßtheorie.
 - **`logic/`** — Aussagen als Typen (Propositions-as-Types), Beweisterme, Entscheidbarkeit.
-- **`hott/`** — kubische HoTT: `I`, `Path`, `refl`, `transport`, `hcomp`,
+- **`hott/`** — kubische HoTT: `I`, `HottPath`, `refl`, `transport`, `hcomp`,
   `Equiv`, `IsContr`, `IsProp`, `ua`, `funext`, `S1`, `Susp`, `Trunc`,
   `Quotient`. Ein Quotienten-Provider `Q` nutzt eine Relation `R`, die
   `QuotientRelation<A>` implementiert. Für ein geordnetes Paar `(a, b)` liefert

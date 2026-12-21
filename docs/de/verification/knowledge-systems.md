@@ -4,7 +4,7 @@ title: "Verifikationsprofil für Wissenssysteme"
 description: "Ein reproduzierbares Beweisterm-Profil und ein expliziter Integrationsvertrag für Noesis und andere Systeme, die Theorien, Annahmen und Verifikationsnachweise verwalten."
 locale: "de"
 canonicalId: "verification/knowledge-systems"
-canonicalSha256: "94e71f09a65f02d3"
+canonicalSha256: "b44712bedf912996"
 slug: "/de/docs/verification/knowledge-systems"
 ---
 
@@ -54,7 +54,25 @@ public theorem composition(a: Type, b: Type, c: Type,
 In diesem **logischen Profil** bezeichnen Funktionstypen totale abhängige Funktionen.
 Dies zertifiziert weder die Terminierung noch die Verträge beliebiger ausführbarer Funktionen.
 Das unterstützte Fragment umfasst explizite Typen/Universen, abhängige Funktionsfamilien,
-Applikation, Gleichheits-/Identitätstypen und unterstützte Beweiskonstruktoren.
+rein Meta-parametrisierte abhängige Rang-2-Gesetzeshypothesen
+(`fn<i: meta X>() -> E(...)`, die ohne Dummy-Laufzeitargument direkt durch
+explizite Termanwendung `law(j)` instanziiert werden und zu demselben abhängigen
+Produkt wie `forall i: X. ...` elaborieren), Applikation, Gleichheits-/Identitätstypen
+und unterstützte Beweiskonstruktoren. Zum Beispiel:
+
+```verum
+theorem apply_even(
+    X: Type,
+    Y: Type,
+    r: fn(X) -> X,
+    w: fn(X) -> Y,
+    E: fn(Y, Y) -> Type,
+    even: fn<i: meta X>() -> E(w(r(i)), w(i)),
+    j: X
+): E(w(r(j)), w(j))
+proof = even(j);
+```
+
 Unbekannte Namen werden zurückgewiesen; Importe und unzusammenhängende Top-Level-Axiome werden nicht
 stillschweigend in den Kontext des ausgewählten Theorems aufgenommen. Bibliotheksimporte, Effekte,
 rekursive Definitionen und nicht unterstützte Syntax benötigen ihre eigenen geprüften Erweiterungen.
@@ -184,7 +202,13 @@ Ein erfolgreicher Bericht enthält den vollständigen Quell-SHA-256, Byte-Spanne
 und Digest der Deklaration, die Elaborator-Identität, das geordnete Teleskop, die bereichsgebundene Konklusion,
 die Universums-Korrespondenz und das native Urteil. Die Elaborator-Identität deckt
 die Parser- und Übersetzungsimplementierung ab; der native Prüfer besitzt eine eigene
-Identität. Sowohl Substitutions- als auch Normalization-by-Evaluation-Replay müssen übereinstimmen.
+Identität. Sowohl Substitutions- als auch Normalization-by-Evaluation-Replay müssen
+übereinstimmen (unter `verum-native/1` oder explizit gewähltem `verum-native-funext/1`).
+Aufrufer dekodieren die Worker-Ausgabe über `SourceReport::decode_bounded` oder
+`SourceReport::decode_for`, die eine iterative JSON-Container-Envelope-Prüfung mit
+`O(1)`-Stackbedarf (`REPORT_JSON_NESTING_LIMIT`) zusammen mit strukturellen
+`AdmissionLimits`-Schranken ausführen, sodass gültige Beweisberichte mit mehr als
+128 JSON-Containern sauber auf gewöhnlichen Thread-Stacks dekodiert werden.
 Das Hashing der Quelle identifiziert die Eingabe; es beweist nicht die Korrektheit der Übersetzung.
 Unabhängige Aussage-/Term-Orakel und adversariale Scope-Tests prüfen diese
 zusätzliche Grenze.

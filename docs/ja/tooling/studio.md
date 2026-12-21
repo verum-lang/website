@@ -4,7 +4,7 @@ title: Verum Studio
 description: "ローカルおよびリモートノードでの Verum 編集、インタラクティブ VBC デバッグ、Proof Infoview、CBGR 昇格、チェックポイント、およびレビュー済みエージェント協働のためのブラウザーベースのグラフィカルワークスペース。"
 locale: "ja"
 canonicalId: "tooling/studio"
-canonicalSha256: "2bbcbf8da3ab3b74"
+canonicalSha256: "c75b60c37fc25c1c"
 slug: "/ja/docs/tooling/studio"
 ---
 
@@ -530,6 +530,7 @@ Studio はワーカーの応答をそのリクエスト、現在のソースエ�
 未サポートのソース構文は拒否されたコントラクトとは区別されます。
 ワーカーのクラッシュ、レポートの不一致または欠落は判定不能となり、リソース制限の超過は定理の拒否とはみなされません。
 証明アーティファクトには通常のプロセステキストとは別のソースワーカー用出力バジェットが設定されているため、完全にチェックされたバンドルがコンソールストリーム上限で切り詰められることはありません。
+Studio は通常のスタック上で有界な反復 JSON エンベロープ検査を用いてワーカーレポート（`SourceReport::decode_for`）および永続化された証明ジョブレシート（`RECEIPT_JSON_NESTING_LIMIT` と `AdmissionLimits` 構造バジェットを伴う `decode_bounded_json`）をデコードするため、128 個を超える JSON コンテナを含む深い証明レポートも実行時および再起動後の再読み込みで問題なく検証されます。
 
 ### Proof Infoview と CBGR ヒートマップ {#proof-infoview-and-cbgr-heatmap}
 

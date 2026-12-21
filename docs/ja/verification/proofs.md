@@ -4,7 +4,7 @@ title: 証明
 description: "Verum ドキュメント: 証明。"
 locale: "ja"
 canonicalId: "verification/proofs"
-canonicalSha256: "e4df80d1624046b8"
+canonicalSha256: "f51d4da76e665320"
 slug: "/ja/docs/verification/proofs"
 ---
 
@@ -123,7 +123,7 @@ theorem sum_first_n(n: Int { self >= 0 }): sum(0..=n) == n * (n+1) / 2 {
 
 ## 機械検査 {#machine-checking}
 
-手書きされたもの、タクティクが生成したもの、あるいは SMT 証明書から生成されたものの別を問わず、すべての証明項は LCF スタイルの信頼カーネルである **`verum_kernel`** に到達します。カーネルは各 `CoreTerm` コンストラクタ — Var / Universe / Pi / Lam / App / Sigma / Pair / Fst / Snd / PathTy / Refl / PathOver / HComp / Transport / Glue / Refine / Quotient / QuotIntro / QuotElim / Inductive / Elim / Axiom に加え、Diakrisis の ε/α + 様相 + 密着（∫ ⊣ ♭ ⊣ ♯）演算子 — に対応する型付け規則を用いて、宣言された型に対して証明項を再検査します。完全な規則分類では 38 個の名前付きカーネル規則（`proof_tree.rs::full_list()` 内の `KernelRule`）が列挙されています。完全な一覧は[信頼カーネル](/ja/docs/architecture/trusted-kernel)を参照してください。唯一自己完結していないコンストラクタは `SmtProof` であり、その検査は `replay_smt_cert` にディスパッチされて、ソルバーの証明トレースから検査可能な証人を再構築します。
+手書きされたもの、タクティクが生成したもの、あるいは SMT 証明書から生成されたものの別を問わず、すべての証明項は LCF スタイルの信頼カーネルである **`verum_kernel`** に到達します。カーネルは各 `CoreTerm` コンストラクタ — Var / Universe / Pi / Lam / App / Sigma / Pair / Fst / Snd / PathTy / Refl / PathOver / HComp / Transport / Glue / Refine / Quotient / QuotIntro / QuotElim / Inductive / Elim / Axiom に加え、Diakrisis の ε/α + 様相 + 密着（∫ ⊣ ♭ ⊣ ♯）演算子 — に対応する型付け規則を用いて、宣言された型に対して証明項を再検査します。完全な規則分類では 38 個の名前付きカーネル規則（`proof_tree.rs::full_list()` 内の `KernelRule`）が列挙されています。完全な一覧と正確な強制境界は[信頼カーネル](/ja/docs/architecture/trusted-kernel)を参照してください（名前付き `HComp` と `Glue` は現在 `UnsupportedCubical` を返し、`replay_smt_cert` は検証済みの規則単位再構築が利用可能になるまで証明書エンベロープと義務ハッシュを検証したうえで `KernelError::UnsupportedSmtCertificate` を返します）。ポータブルな閉証明リプレイ（`verum-native/1` およびオプトインの `verum-native-funext/1`）は `verum_proof` の代入＋NbE 二重チェッカで実行され、厳密なトップレベル定理（`law(j)` で具体化されるメタ専用ランク 2 依存法則仮定 `fn<i: meta X>() -> E(...)` を含む）は `verum_source_proof` を通じてエラボレートされます。
 
 これが、タクティクが Verum の信頼計算基盤（TCB）の*外側*に位置する理由です。バグのあるタクティクは、証明項の構築に失敗するか、カーネルが拒否する不正な型付きの項を構築するかのいずれかであり、偽の定理をゲートに通すことはできません。
 

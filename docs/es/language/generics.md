@@ -4,7 +4,7 @@ title: Genéricos
 description: "Parámetros de tipo, restricciones, HKT, existenciales, anotaciones de kind, polimorfismo de contextos y polimorfismo de universos."
 locale: "es"
 canonicalId: "language/generics"
-canonicalSha256: "a19b270889942650"
+canonicalSha256: "77ff4bb03b0e050f"
 slug: "/es/docs/language/generics"
 ---
 
@@ -484,6 +484,15 @@ enteros falla porque el campo también acepta otros tipos de acumulador.
 El nombre `R` está en ámbito dentro del tipo de función del campo. Al
 construir el campo, el parámetro de clausura `sink` obtiene su tipo de esa
 declaración.
+
+En firmas de teoremas dependientes comprobadas bajo `verum-source-pi-id/1`, un
+tipo de función de rango 2 también puede cuantificar únicamente sobre
+metaparámetros con una lista vacía de parámetros de valor —por ejemplo,
+`fn<i: meta X>() -> E(w(r(i)), w(i))`— sin requerir ningún argumento ficticio
+en tiempo de ejecución. La aplicación explícita de término (`law(j)`) instancia
+el metaparámetro ligado y se elabora al mismo producto dependiente que
+`forall i: X. ...` bajo la reproducción nativa de pruebas; consulte
+[Perfil de verificación para sistemas de conocimiento](/es/docs/verification/knowledge-systems#exact-verum-source-profile).
 
 ## Parámetros de tiempo de vida / región {#lifetime-region-parameters}
 

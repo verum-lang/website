@@ -4,7 +4,7 @@ title: Límites de confianza del núcleo
 description: "El verificador dual independiente verum_proof (verum-native/1), el límite fuera de proceso de verum_source_proof, la infraestructura más amplia CoreTerm de verum_kernel y las garantías exactas de la reproducción de certificados, las atestaciones de solucionadores y los registros de auditoría."
 locale: "es"
 canonicalId: "architecture/trusted-kernel"
-canonicalSha256: "60fa6afaf0223f9d"
+canonicalSha256: "3038a58a7633c7b3"
 slug: "/es/docs/architecture/trusted-kernel"
 ---
 
@@ -24,7 +24,7 @@ fiable exige distinguir las siguientes superficies.
 |---|---|---|---|
 | `admission::replay` (`verum-native/1`) | `verum_proof` | JSON estricto `Judgment` (`profile`, `statement`, `certificate`), verificado por **ambos** `proof_checker` (sustitución + WHNF) y `proof_checker_nbe` (NbE) | Ambos algoritmos aceptan el `Term` cerrado con `statement == claimed_type` bajo el fundamento seleccionado (`Intensional` o `FunctionExtensionality` opcional) |
 | `process::worker_with_limits` (`verum-proof`) | `verum_proof` | El mismo juicio `verum-native/1` en un proceso hijo aislado con límites `setrlimit` del sistema operativo y supervisión de tiempo de reloj real | El mismo veredicto del verificador dual, más un `WorkerReceipt` verificado que aísla las entradas no confiables del proceso anfitrión |
-| `replay` / `SourceReport::validate_for` | `verum_source_proof` | `SourceRequest` estricto (`verum-source-pi-id/1` o `verum-source-finite/1`), analizado sintácticamente mediante `verum_fast_parser` y elaborado a un juicio `verum-native/1` en un trabajador aislado | Los bytes UTF-8 exactos y los rangos de código fuente coinciden con los enlaces SHA-256 y el juicio elaborado supera `verum_proof`; **no** certifica el descenso del compilador ni la ejecución nativa |
+| `replay` / `SourceReport::decode_for` | `verum_source_proof` | `SourceRequest` estricto (`verum-source-pi-id/1` o `verum-source-finite/1`), analizado sintácticamente mediante `verum_fast_parser` y elaborado a un juicio `verum-native/1` en un trabajador aislado | Los bytes UTF-8 exactos y los rangos de código fuente coinciden con los enlaces SHA-256, la decodificación acotada aplica los presupuestos de envoltura JSON y `AdmissionLimits`, y el juicio elaborado supera `verum_proof`; **no** certifica el descenso del compilador ni la ejecución nativa |
 | `proof_checker::Certificate::verify` y `proof_checker_nbe::verify_certificate` | `verum_proof` (reexportado por `verum_kernel`) | `Term` cerrado y `claimed_type` | Verificación directa mediante un único algoritmo sobre funciones dependientes, pares, tipos de identidad, tipos de datos de primer orden/indexados y definiciones locales |
 | `infer` / `verify_full` / `verify_with_inductives` | `verum_kernel` | `CoreTerm` con nombres más amplio, contexto y registros de axiomas/inductivos | Aceptación bajo las reglas y suposiciones registradas de esa API |
 | `replay_smt_cert` / `replay_smt_cert_with_obligation` | `verum_kernel` | Envoltorio `SmtCertificate` y hash de obligación esperado | Comprobaciones del envoltorio y asociación de objetivos, seguidas de un rechazo explícito (`KernelError::UnsupportedSmtCertificate`) hasta que exista una reconstrucción verificada regla por regla |
@@ -110,19 +110,25 @@ verificando el `WorkerReceipt` devuelto antes de aceptar el veredicto.
 sobre el analizador sintáctico de producción (`verum_fast_parser`) y `verum_proof`:
 
 - **Dos perfiles explícitos**: `verum-source-pi-id/1` elabora una declaración de nivel superior
-  seleccionada de tipo `theorem`, `lemma` o `corollary` (rechazando declaraciones con atributos
-  que requieran una semántica explícita);
+  seleccionada de tipo `theorem`, `lemma` o `corollary` (incluidos productos dependientes escritos
+  con `forall` o hipótesis de leyes dependientes de rango 2 solo con metaparámetros
+  `fn<i: meta X>() -> E(...)` instanciadas mediante aplicación explícita de término `law(j)`,
+  rechazando declaraciones con atributos que requieran una semántica explícita);
   `verum-source-finite/1` verifica contratos de un fragmento fuente finito total.
 - **Enlace exacto con el código fuente**: cada `SourceReport` vincula el resumen SHA-256 de
   todos los bytes del código fuente, el rango UTF-8 exacto de la declaración, la identidad del
   elaborador y el `Report` y `Judgment` de `verum-native/1` integrados
   (`SourceOutcome`: `Verified`, `Rejected`, `Unsupported`, `Inconclusive`,
   `Unavailable`).
-- **Aislamiento fuera de proceso**: las solicitudes de código fuente no confiables se ejecutan en un
-  proceso trabajador acotado (`WORKER_LIMITS`, binario `verum-source-proof`) en lugar de
-  en proceso dentro de un servidor o IDE. Los invocadores validan la salida del trabajador mediante
-  `SourceReport::validate_for(&request)` para comprobar la coherencia del perfil, la declaración,
-  los hashes de código fuente/rango, la identidad del elaborador y el verificador nativo.
+- **Aislamiento fuera de proceso y decodificación acotada de informes**: las solicitudes de código
+  fuente no confiables se ejecutan en un proceso trabajador acotado (`WORKER_LIMITS`, binario
+  `verum-source-replay`) en lugar de en proceso dentro de un servidor o IDE. Los invocadores
+  decodifican y validan la salida del trabajador mediante `SourceReport::decode_for(&bytes, &request)`
+  (o `SourceReport::decode_bounded` + `validate_for`), que ejecuta una comprobación iterativa de
+  envoltura JSON con pila `O(1)` (`REPORT_JSON_NESTING_LIMIT`) y aplica los límites estructurales
+  de `AdmissionLimits` —manejando informes de prueba válidos con más de 128 contenedores JSON en
+  pilas ordinarias— antes de comprobar la coherencia del perfil, la declaración, los hashes de
+  código fuente/rango, la identidad del elaborador y el verificador nativo.
 - **Límite de alcance**: ninguno de los dos perfiles de código fuente certifica el descenso del compilador,
   la ejecución en bytecode ni la generación de código nativo.
 

@@ -4,7 +4,7 @@ title: ジェネリクス
 description: "型パラメータ、境界、高階型（HKT）、存在型、カインド注釈、コンテキスト多相、ユニバース多相。"
 locale: "ja"
 canonicalId: "language/generics"
-canonicalSha256: "a19b270889942650"
+canonicalSha256: "77ff4bb03b0e050f"
 slug: "/ja/docs/language/generics"
 ---
 
@@ -361,6 +361,8 @@ fn example() -> Bool {
 どちらの呼び出しも整数要素を消費します。最初の reducer は要素を整数アキュムレータに加算し、2 番目は要素が 7 に等しいときに真偽値を更新します。整数アキュムレータに特殊化された関数を `step` に代入しようとすると、そのフィールドは他のアキュムレータ型も受け入れるため失敗します。
 
 名前 `R` はフィールドの関数型の内部でスコープに入っています。フィールドを構築する際、クロージャパラメータ `sink` はその宣言から型を取得します。
+
+`verum-source-pi-id/1` で検査される依存定理シグネチャでは、ランク 2 関数型が空の値パラメータリストでメタパラメータのみを量化することもできます（例: `fn<i: meta X>() -> E(w(r(i)), w(i))`）。ダミーの実行時引数は不要であり、明示的な項適用（`law(j)`）によって束縛メタパラメータが具体化され、ネイティブ証明リプレイでは `forall i: X. ...` と同一の依存積へとエラボレートされます。詳細は[知識システム検証プロファイル](/ja/docs/verification/knowledge-systems#exact-verum-source-profile)を参照してください。
 
 ## ライフタイム / リージョンパラメータ {#lifetime-region-parameters}
 

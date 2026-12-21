@@ -4,7 +4,7 @@ title: Profil de vérification pour systèmes de connaissances
 description: Un profil de termes de preuve reproductible et un contrat d’intégration explicite pour Noesis et d’autres systèmes qui gèrent des théories, des hypothèses et des preuves de vérification.
 locale: "fr"
 canonicalId: "verification/knowledge-systems"
-canonicalSha256: "94e71f09a65f02d3"
+canonicalSha256: "b44712bedf912996"
 slug: "/fr/docs/verification/knowledge-systems"
 ---
 
@@ -54,7 +54,25 @@ public theorem composition(a: Type, b: Type, c: Type,
 Dans ce **profil logique**, les types de fonctions désignent des fonctions dépendantes totales.
 Cela ne certifie pas la terminaison ni les contrats de fonctions exécutables arbitraires.
 Le fragment pris en charge comprend les types/univers explicites, les familles de fonctions
-dépendantes, l’application, les types d’égalité/d’identité et les constructeurs de preuve pris en charge.
+dépendantes, les hypothèses de lois dépendantes de rang 2 uniquement sur méta-paramètres
+(`fn<i: meta X>() -> E(...)`, instanciées directement par application explicite d’un terme
+`law(j)` sans argument factice à l’exécution et élaborées vers le même produit dépendant que
+`forall i: X. ...`), l’application, les types d’égalité/d’identité et les constructeurs de preuve
+pris en charge. Par exemple :
+
+```verum
+theorem apply_even(
+    X: Type,
+    Y: Type,
+    r: fn(X) -> X,
+    w: fn(X) -> Y,
+    E: fn(Y, Y) -> Type,
+    even: fn<i: meta X>() -> E(w(r(i)), w(i)),
+    j: X
+): E(w(r(j)), w(j))
+proof = even(j);
+```
+
 Les noms inconnus sont rejetés ; les imports et axiomes de haut niveau sans rapport ne sont pas
 admis silencieusement dans le contexte du théorème sélectionné. Les imports de bibliothèques, effets,
 définitions récursives et syntaxes non prises en charge nécessitent leurs propres extensions vérifiées.
@@ -183,7 +201,13 @@ Un rapport réussi contient le SHA-256 complet du source, l’intervalle d’oct
 de la déclaration, l’identité de l’élaborateur, le télescope ordonné, la conclusion à portée,
 la correspondance d’univers et le jugement natif. L’identité de l’élaborateur couvre
 l’analyseur syntaxique et l’implémentation de traduction ; le vérificateur natif possède une identité
-distincte. Les rejeux par substitution et par normalisation par évaluation doivent tous deux concorder.
+distincte. Les rejeux par substitution et par normalisation par évaluation doivent tous deux concorder
+(sous `verum-native/1` ou sous `verum-native-funext/1` explicitement sélectionné).
+Les consommateurs décodent la sortie du travailleur via `SourceReport::decode_bounded` ou
+`SourceReport::decode_for`, qui appliquent une vérification itérative d’enveloppe de conteneurs JSON
+en espace de pile `O(1)` (`REPORT_JSON_NESTING_LIMIT`) ainsi que les bornes structurelles
+d’`AdmissionLimits`, afin que les rapports de preuve valides dépassant 128 conteneurs JSON se
+décodent proprement sur des piles de threads ordinaires.
 Le hachage du source identifie l’entrée ; il ne prouve pas que la traduction est correcte.
 Des oracles indépendants énoncé/terme et des tests adversariaux de portée mettent cette
 frontière supplémentaire à l’épreuve.

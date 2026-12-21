@@ -195,13 +195,12 @@ using refinement types to document invariants).
 
 ### `math.libm`
 
-Pure-Verum libm. `sin`, `cos`, `exp`, `log`, `pow`, etc. — all
-implemented on top of the bit-level primitives above. No C library
-dependency. **See the callout at the top of Layer 1** — the same-named
-functions one layer up are currently affected by a stdlib
-name-resolution defect; this module is entangled in the same
-collision (it declares some of the same bare names) and has not been
-independently verified.
+Pure-Verum scalar math library (`sin`, `cos`, `exp`, `log`, `pow`, etc.)
+implemented on top of the bit-level primitives above with zero C library
+dependency. Note that `core.math.libm.atan` / `atan2` currently use a short
+polynomial series near `|x| = 1`; prefer `core.math.elementary` for
+range-reduced `atan`/`atan2` or `core.math.ieee754_deterministic` for
+correctly rounded results.
 
 ---
 
@@ -254,11 +253,14 @@ The recorded maximum error over `[−40, 40]` is `1.65e-10`; this is a
 bounded numerical control, not a guarantee over all floating-point inputs.
 `atan2` uses the same implementation.
 
-**Two `atan`s, and the bare name is not the exact one.** `core.math.libm`
-delegates to an `@intrinsic("atan2")`, so it answers exactly;
-`core.math.elementary` is pure Verum and answers to about 1e-10. A bare
-`mount core.math.*` resolves to the ELEMENTARY one. Name the module when
-the last digits matter.
+**Three `atan` implementations.** `core.math.elementary.atan` / `atan2` uses
+range reduction and achieves about `1.65e-10` accuracy (`atan(1.0) ≈ 0.7853981636`);
+`core.math.libm.atan` / `atan2` currently evaluates a short Taylor series near
+`|x| = 1` (`atan(1.0) ≈ 0.7543`); and `core.math.ieee754_deterministic.atan` /
+`atan2` uses adaptive fixed-point enclosures for correctly rounded binary64
+results (`atan(1.0) = 0.7853981633974483`). A bare `mount core.math.*` resolves
+to `core.math.elementary`; name the module explicitly when strict rounding
+matters.
 
 `core.math.elementary.asin` and `acos` take values in `[−1, 1]` and
 return radians. At `0.5` the results are π/6 and π/3 to floating-point
@@ -326,8 +328,8 @@ sqrt_safe(x) / log_safe(x) / asin_safe(x) / acos_safe(x)
 sinh / cosh / tanh                     asinh / acosh / atanh
 ```
 
-Most of this module's general-case paths are currently broken — see
-the callout at the top of Layer 1.
+Pure-Verum hyperbolic and inverse-hyperbolic functions built on `core.math.elementary`
+(`exp`, `log`, `sqrt`).
 
 ### `math.special`
 
@@ -337,9 +339,8 @@ beta(x, y) / lbeta(x, y)
 erf(x) / erfc(x) / erfinv(x)
 ```
 
-Every function here calls into `log`/`exp`/`sqrt`/`sin`/`cos` — see
-the callout at the top of Layer 1; treat this module as unverified
-until that lands.
+Pure-Verum special functions (Lanczos / Stirling approximations and series
+expansions) built on `core.math.elementary`.
 
 ---
 
@@ -1372,7 +1373,7 @@ different guarantees.
 - **`topology/`** — point-set topology, manifolds, homology.
 - **`analysis/`** — real, functional, measure theory.
 - **`logic/`** — propositions-as-types, proof terms, decidability.
-- **`hott/`** — cubical HoTT: `I`, `Path`, `refl`, `transport`, `hcomp`,
+- **`hott/`** — cubical HoTT: `I`, `HottPath`, `refl`, `transport`, `hcomp`,
   `Equiv`, `IsContr`, `IsProp`, `ua`, `funext`, `S1`, `Susp`, `Trunc`,
   `Quotient`. A quotient provider `Q` uses a relation `R` implementing
   `QuotientRelation<A>`. For an ordered pair `(a, b)`, `R.at(a, b)` gives the

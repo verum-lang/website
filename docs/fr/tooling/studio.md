@@ -4,7 +4,7 @@ title: Verum Studio
 description: "Un espace de travail graphique dans le navigateur pour l'édition Verum en local et sur nœud distant, le débogage VBC interactif, Proof Infoview, la promotion CBGR, les points de contrôle et la collaboration supervisée avec des agents."
 locale: "fr"
 canonicalId: "tooling/studio"
-canonicalSha256: "2bbcbf8da3ab3b74"
+canonicalSha256: "c75b60c37fc25c1c"
 slug: "/fr/docs/tooling/studio"
 ---
 
@@ -651,7 +651,12 @@ Les constructions source non prises en charge restent distinctes des contrats re
 plantage du worker, un rapport discordant ou manquant est non concluant ; l'épuisement d'une
 limite de ressources n'est pas un théorème rejeté. Les artefacts de preuve disposent du
 budget de sortie du worker source, distinct du texte de processus ordinaire, afin que les
-paquets complets vérifiés ne soient pas tronqués à la limite du flux de console.
+paquets complets vérifiés ne soient pas tronqués à la limite du flux de console. Studio décode
+les rapports du worker (`SourceReport::decode_for`) et les reçus persistés de tâches de preuve
+(`decode_bounded_json` avec `RECEIPT_JSON_NESTING_LIMIT` et les budgets structurels d'`AdmissionLimits`)
+via une vérification itérative bornée d'enveloppe JSON sur des piles ordinaires, si bien que
+les rapports de preuve profonds dépassant 128 conteneurs JSON sont validés proprement en direct
+comme lors des rechargements après redémarrage.
 
 ### Proof Infoview et carte thermique CBGR {#proof-infoview-and-cbgr-heatmap}
 
